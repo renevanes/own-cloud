@@ -16,6 +16,8 @@ import type { ClusterService, NodeRow } from "./service.js";
 
 const MIN = 60_000, ETMAAL = 24 * 60 * MIN;
 export const MELD_NA = 5 * MIN, HERSTART_NA = 10 * MIN, TUSSEN = 30 * MIN, MAX_PER_ETMAAL = 3;
+/** Zo lang laten we een server met rust die zegt dat hij gegevens terughaalt. */
+const TERUGHALEN_MAX = 4 * 60 * MIN;
 /** Korter dan dit niets gehoord telt nog niet. */
 const STIL_NA = 30_000;
 const SETTING = "stille_servers", ONRUST = "stil_onrust";
@@ -74,7 +76,8 @@ async function ronde(svc: ClusterService, nu: number, vraag: typeof vraagStand) 
     if (!svc.raft.isLeader()) return;
     if (doet === "terughalen") s.terughalen = nu;
     // Tijdens het terughalen antwoordt hij niet elke keer.
-    const haaltTerug = nu - (s.terughalen ?? 0) < 3 * MIN;
+    // En duurt het uren, dan zit het vast en helpt opnieuw beginnen.
+    const haaltTerug = nu - (s.terughalen ?? 0) < 3 * MIN && duur < TERUGHALEN_MAX * factor;
     if (duur < MELD_NA * factor) continue;
     const p = svc.cfg.providers[n.provider] && n.server_id ? svc.provider(n.provider) : null, kan = !!p?.restart;
     if (!s.gemeld) {

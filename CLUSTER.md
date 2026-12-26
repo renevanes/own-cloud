@@ -131,6 +131,13 @@ Zware acties mogen de cloud niet laten omvallen, en valt er toch een server om, 
 - **Stille server** (`src/cluster/stil.ts`): na 5 minuten een melding, na 10 minuten een herstart bij de aanbieder. Hooguit eens per half uur en
   drie keer per dag, en er wordt niets gewist. Dit kan bij Hetzner, Scaleway en UpCloud, ook via de Dienst; bij andere aanbieders blijft het bij de melding.
 - **Bijwerken** gaat pas door naar de volgende server als de vorige weer gezond en helemaal bij is.
+- **Geen patstelling** (`wieDoetMee` in `src/cluster/updates.ts`): een update wacht een half uur op een server die niet antwoordt. Daarna maakt de cloud
+  een volledige back-up en werken de andere servers zich bij, ook als er geen reserve is; de cloud is dan een paar minuten weg. Vanzelf hooguit eens per
+  dag, met **Nu bijwerken** meteen. De stille server wordt niet vervangen of gewist en volgt zodra hij weer meedoet. Kwam een versie ergens niet goed op,
+  dan gaat die versie niet vanzelf naar de rest; een nieuwere wel.
+- **Zichzelf helpen** (`src/cluster/redding.ts`): start de cloud op een server vier keer in een uur, dan zoekt die server zelf een nieuwere versie en vraagt
+  die aan, zonder de leider. Dat volgt de keuze voor bijwerken en de rustige lijn van klanten. Na het terughalen gaan halve kopieën weg, en opzij gezette
+  databases die helemaal in de nieuwe zitten.
 - **De app** toont een eigen scherm als de cloud niet antwoordt, probeert het zelf opnieuw en kan dan ook worden bijgewerkt (via GitHub).
 
 Naspelen met echte processen en een echte Caddy: `CADDY=/pad/naar/caddy npx tsx scripts/proef-storing.ts 1000`. Gemeten op 26-12-2026, met een lopende
@@ -150,7 +157,7 @@ hebt ingesteld onder **🐌 Waar draai ik → Software**:
 
 Zo gaat een update:
 
-1. Alleen als alle servers gezond zijn. De doelversie ligt vast als `image@sha256:…`, zodat elke server precies
+1. Alleen als alle servers gezond zijn, of als er een al een half uur stil is (zie "Storingen"). De doelversie ligt vast als `image@sha256:…`, zodat elke server precies
    hetzelfde krijgt, ook servers die tijdens de update nieuw worden aangemaakt.
 2. Eén server tegelijk: eerst de witness, dan de andere dataservers, de leider als laatste (na het overdragen van
    de leiding). Je cloud blijft al die tijd werken.
