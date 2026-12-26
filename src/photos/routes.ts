@@ -4,14 +4,15 @@ import os from "node:os";
 import type { FastifyInstance, FastifyReply, FastifyRequest } from "fastify";
 import { db } from "../db.js";
 import { requireAuth, uid } from "../auth.js";
-import { addPhotoFromFile, isMediaFile } from "./store.js";
+import { addPhotoFromFile, isMediaFile, LIST_COLS } from "./store.js";
 import { ensureLocal } from "../blobs.js";
 import { accessiblePhoto, resourceAccess, stopDelen, withSharing } from "../sharing.js";
 import { spoolUpload } from "../work.js";
 import { erbij } from "../delen/erbij.js";
 import { beeld, fotoRij, receptVan } from "./beeld.js";
 import { bewerkRoutes } from "./bewerken.js";
-import { fotosMet } from "./inhoud/index.js";
+import { herinneringRoutes } from "./herinneringen.js";
+import { fotosVoor, gebiedVan, plaatsRoutes } from "./plaatsen.js";
 
 interface PhotoRow { id: number; path: string; thumb_path: string | null; mime: string; filename: string; size: number }
 
@@ -32,14 +33,14 @@ export function sendFileRange(req: FastifyRequest, reply: FastifyReply, file: st
   return reply.send(fs.createReadStream(file));
 }
 
-const LIST_COLS = "id, filename, mime, width, height, taken_at, lat, lon, camera, description, is_video, is_favorite, (thumb_path IS NOT NULL) AS has_thumb, (SELECT b.gewijzigd FROM foto_bewerkingen b WHERE b.photo_id = photos.id) AS bewerkt";
 
 export function photoRoutes(app: FastifyInstance) {
   app.addHook("preHandler", requireAuth);
   bewerkRoutes(app);
+  void app.register(async (s) => plaatsRoutes(s)); void app.register(async (s) => herinneringRoutes(s));
 
   /** Tijdlijn, nieuwste eerst. Pagineren met ?before=<taken_at>&beforeId=<id>. */
-  app.get<{ Querystring: { before?: string; beforeId?: string; limit?: string; album?: string; favorites?: string; videos?: string; q?: string; trash?: string; tag?: string; person?: string } }>("/api/photos", async (req, reply) => {
+  app.get<{ Querystring: { before?: string; beforeId?: string; limit?: string; album?: string; favorites?: string; videos?: string; q?: string; trash?: string; tag?: string; person?: string; gebied?: string } }>("/api/photos", async (req, reply) => {
     const q = req.query;
     const limit = Math.min(Number(q.limit ?? 120), 500);
     if (q.album && !resourceAccess("album", Number(q.album), uid(req))) return reply.code(404).send({ error: "Niet gevonden" });
@@ -50,8 +51,9 @@ export function photoRoutes(app: FastifyInstance) {
     if (q.before) { where.push("(taken_at < ? OR (taken_at = ? AND id < ?))"); params.push(Number(q.before), Number(q.before), Number(q.beforeId ?? 1e15)); }
     if (q.favorites) where.push("is_favorite = 1");
     if (q.videos) where.push("is_video = 1");
-    if (q.q) { where.push("(filename LIKE ? OR description LIKE ? OR camera LIKE ? OR id IN (SELECT photo_id FROM photo_text WHERE text LIKE ?) OR id IN (SELECT value FROM json_each(?)))"); const like = `%${q.q}%`; params.push(like, like, like, like, JSON.stringify(await fotosMet(uid(req), q.q))); }
+    if (q.q) { where.push("(filename LIKE ? OR description LIKE ? OR camera LIKE ? OR id IN (SELECT photo_id FROM photo_text WHERE text LIKE ?) OR id IN (SELECT value FROM json_each(?)))"); const like = `%${q.q}%`; params.push(like, like, like, like, JSON.stringify(await fotosVoor(uid(req), q.q))); }
     if (q.person) { where.push("id IN (SELECT photo_id FROM faces WHERE person_id=? AND user_id=?)"); params.push(Number(q.person), uid(req)); }
+    if (q.gebied) { const g = gebiedVan(q.gebied); where.push("lat >= ? AND lat <= ? AND lon >= ? AND lon <= ?"); params.push(g.zuid, g.noord, g.west, g.oost); }
     if (q.tag) { where.push("id IN (SELECT photo_id FROM photo_tags WHERE tag=?)"); params.push(q.tag); }
     return db.prepare(`SELECT ${LIST_COLS} FROM photos WHERE ${where.join(" AND ")} ORDER BY taken_at DESC, id DESC LIMIT ?`).all(...params, limit);
   });

@@ -1,5 +1,19 @@
 [
   {
+    "version": "1.167",
+    "date": "2026-12-26",
+    "changes": [
+      "Podcasts, Radio en Nieuws zijn weg uit Uitbreidingen, met alles wat je erin bewaarde. Ook de radiowekker gaat niet meer af",
+      "De e-reader, Later lezen en de Spotify-backup blijven",
+      "Gmail op je telefoon: een handtekening die vanzelf onder je berichten staat.",
+      "Gmail op je telefoon: mailregels die nieuwe mail vanzelf archiveren, weggooien, een label of een ster geven.",
+      "Gmail op je telefoon: een afwezigheidsbericht met een einddatum. Iedereen krijgt het hooguit één keer per week.",
+      "Bij Foto's zie je je foto's op een echte kaart. Je zoomt in met je vingers, en een tik op een groepje laat de foto's van die plek zien. De kaart komt van je eigen cloud, dus er gaat geen locatie naar buiten.",
+      "Je zoekt foto's nu ook op plaats of land, zoals Rome of Italië, en bij een foto staat waar hij is gemaakt.",
+      "Bovenaan Foto's en op Vandaag staan je foto's van deze dag in eerdere jaren. Een dag of persoon die je niet wilt terugzien, kun je verbergen."
+    ]
+  },
+  {
     "version": "1.166",
     "date": "2026-12-26",
     "changes": [

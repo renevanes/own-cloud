@@ -26,7 +26,7 @@ import { vertaalBericht } from "./taal/berichten.js";
 import { kaartTekst } from "./contacten/kaart.js";
 import { contactAccessSql } from "./contacten/boeken.js";
 import { notitiesOverBinnen } from "./betekenis/index.js";
-import { fotosMet } from "./photos/inhoud/index.js";
+import { fotosVoor } from "./photos/plaatsen.js";
 
 export interface Zoekresultaat { id: number | string; titel: string; sub?: string; datum?: number | null; icoon?: string; naar?: string; [extra: string]: unknown }
 export interface Zoekbron {
@@ -191,7 +191,7 @@ export function zoekRoutes(app: FastifyInstance) {
     // Het zoekmodel voor foto's moet soms eerst laden. In de lijst met alles wachten we daar niet op: het scherm vraagt de foto's dan apart.
     let fotosVolgen = false;
     if (!alleen || alleen === "fotos") {
-      const raak = fotosMet(me, req.query.q).catch(() => []);
+      const raak = fotosVoor(me, req.query.q);
       k.fotos = alleen ? await raak : await Promise.race([raak, new Promise<undefined>((klaar) => { setTimeout(klaar, 600, undefined).unref(); })]);
       fotosVolgen = !k.fotos;
     }

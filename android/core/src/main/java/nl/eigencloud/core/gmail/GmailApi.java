@@ -1,9 +1,7 @@
 package nl.eigencloud.core.gmail;
 
 import java.io.File;
-import java.io.FileOutputStream;
 import java.io.IOException;
-import java.io.OutputStream;
 import java.text.SimpleDateFormat;
 import java.util.ArrayList;
 import java.util.Date;
@@ -110,6 +108,11 @@ public final class GmailApi {
                 case "POST /api/outbox/delete": return outboxDelete(b);
                 case "POST /api/sync": return syncNow();
                 case "PUT /api/settings": return settings(b);
+                case "PUT /api/signature": return signature(b);
+                case "PUT /api/away": need(); GmailAway.save(store, b, System.currentTimeMillis()); return ok(state());
+                case "GET /api/rules": return ok(rules());
+                case "POST /api/rules": return saveRule(b);
+                case "POST /api/rules/delete": return deleteRule(b);
                 case "GET /api/account": return account();
                 case "POST /api/forget": return forget();
                 case "POST /api/free": return free();
@@ -145,7 +148,8 @@ public final class GmailApi {
         for (GmailStore.Outgoing o : store.outbox()) outbox.add(o.toJson());
         return Json.obj("configured", c != null, "address", c == null ? null : c[0], "status", store.json("status"),
                 "settings", s == null ? new GmailSync.Settings().toJson() : s.settings().toJson(), "storage", store.storageBytes(),
-                "unread", c == null ? 0L : store.unread("inbox"), "outbox", outbox, "pending", store.pendingOps());
+                "unread", c == null ? 0L : store.unread("inbox"), "outbox", outbox, "pending", store.pendingOps(),
+                "signature", store.value("signature") == null ? "" : store.value("signature"), "away", GmailAway.view(store, System.currentTimeMillis()));
     }
 
     private Reply setup(Map<String, Object> b) throws IOException {
@@ -227,6 +231,77 @@ public final class GmailApi {
     private Reply free() {
         long freed = need().freeSpace();
         return ok(Json.obj("freed", freed, "storage", store.storageBytes()));
+    }
+
+    // ───────── Signature and rules ─────────
+
+    private Reply signature(Map<String, Object> b) {
+        need();
+        String s = Json.str(b, "signature") == null ? "" : Json.str(b, "signature").replace("\r\n", "\n").replaceAll("\\s+$", "");
+        if (s.length() > 2000) throw new IllegalArgumentException("Je handtekening is te lang");
+        store.put("signature", s.isEmpty() ? null : s);
+        return ok(state());
+    }
+
+    private List<Object> rules() {
+        List<Object> out = new ArrayList<>();
+        for (GmailRules.Rule r : GmailRules.load(store)) out.add(r.toJson());
+        return out;
+    }
+
+    private Reply saveRule(Map<String, Object> b) {
+        GmailSync s = need();
+        GmailRules.Rule rule = GmailRules.parse(b);
+        List<GmailRules.Rule> all = GmailRules.load(store);
+        int at = -1;
+        for (int i = 0; i < all.size(); i++) if (all.get(i).id.equals(rule.id)) at = i;
+        if (rule.id != null && at < 0) return new Reply(404, Json.obj("error", "Deze regel bestaat niet meer"));
+        if (at >= 0) all.set(at, rule);
+        else {
+            if (all.size() >= GmailRules.MAX) throw new IllegalArgumentException("Maximaal 100 mailregels");
+            rule.id = java.util.UUID.randomUUID().toString();
+            all.add(rule);
+        }
+        GmailRules.save(store, all);
+        long changed = Boolean.TRUE.equals(b.get("existing")) ? runOnInbox(s, rule) : 0;
+        return ok(Json.obj("ok", true, "id", rule.id, "changed", changed));
+    }
+
+    private Reply deleteRule(Map<String, Object> b) {
+        need();
+        List<GmailRules.Rule> all = GmailRules.load(store);
+        all.removeIf(r -> r.id.equals(Json.str(b, "id")));
+        GmailRules.save(store, all);
+        return ok(Json.obj("ok", true));
+    }
+
+    /** One rule on what is in the inbox now, with what the phone already has of it. Returns how many messages matched. */
+    private long runOnInbox(GmailSync s, GmailRules.Rule rule) {
+        List<GmailStore.Msg> inbox = new ArrayList<>();
+        for (;;) {
+            GmailStore.Msg last = inbox.isEmpty() ? null : inbox.get(inbox.size() - 1);
+            List<GmailStore.Msg> page = store.list("inbox", last == null ? 0 : last.date, last == null ? null : last.id, 500, null);
+            inbox.addAll(page);
+            if (page.size() < 500) break;
+        }
+        long n = 0;
+        for (GmailStore.Msg m : inbox) {
+            GmailRules.Outcome o;
+            try {
+                o = GmailRules.judge(java.util.Collections.singletonList(rule), m, new GmailRules.Content() {
+                    @Override public String text() { return m.body == GmailStore.NONE ? m.snippet : bodyText(m.id); }
+
+                    @Override public boolean attachment() { return m.attach; }
+                });
+            } catch (IOException e) {
+                continue;
+            }
+            if (!o.matched) continue;
+            s.applyOutcome(m, o);
+            n++;
+        }
+        if (n > 0) s.wake();
+        return n;
     }
 
     // ───────── Folders and lists ─────────
@@ -558,15 +633,7 @@ public final class GmailApi {
             }
         }
         if (total > 25L * 1024 * 1024) throw new IllegalArgumentException("De bijlagen zijn samen groter dan 25 MB; dat neemt Gmail niet aan");
-        String msgId = MailBuilder.newMessageId(cred[0]);
-        long seq = store.outboxCreate(msgId, d.subject, d.recipients(), replyTo);
-        File out = store.outboxFile(seq);
-        File tmp = new File(out.getPath() + ".tmp");
-        try (OutputStream o = new FileOutputStream(tmp)) {
-            MailBuilder.write(d, System.currentTimeMillis(), msgId, o);
-        }
-        if (!tmp.renameTo(out)) throw new IOException("Kon het bericht niet bewaren");
-        store.outboxReady(seq);
+        long seq = GmailAway.queue(store, d, cred[0], replyTo);
         for (File t : temps) t.delete();
         if (parent != null && !forward) {
             store.setFlag(replyTo, "answered", true);

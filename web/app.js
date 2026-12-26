@@ -753,7 +753,7 @@ async function verversFotos() {
   const beurt = fotoBeurt, aantal = Math.max(150, ph.items.length), rows = [];
   await features.gezin.refresh();
   if (ph.album) fillAlbums(await api("/api/albums"));
-  features.photos.tags();
+  features.photos.tags(); void features.herinneringen.ververs();
   let done = false;
   while (!done && rows.length < aantal) {
     if (beurt !== fotoBeurt) return false;
@@ -843,7 +843,7 @@ veegVlak($("#pvMedia"), { links: () => showPhoto(ph.index + 1), rechts: () => sh
 $("#photoDlg").addEventListener("close", () => { $("#pvMedia").innerHTML = ""; }); // ook met de terugknop: een filmpje speelt niet door
 
 async function initPhotos() {
-  features.photos.tags(); features.photos.onSearch(() => loadPhotos(true));
+  features.photos.tags(); features.photos.onSearch(() => loadPhotos(true)); void features.herinneringen.ververs();
   features.gezin.refresh();
   $("#photoFilter").onchange = (e) => { ph.filter = e.target.value; loadPhotos(true); };
   $("#albumButton").onclick = features.gezin.albums;

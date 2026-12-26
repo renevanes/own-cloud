@@ -46,7 +46,7 @@
       else if (d.saved) toast("Bewaard");
       $$(".atts [data-busy]").forEach((b) => { b.disabled = false; b.removeAttribute("data-busy"); });
     }
-    if (d.type === "mailto") openCompose({ to: decodeURIComponent(d.to || "") });
+    if (d.type === "mailto") (state ? Promise.resolve() : loadState()).then(() => openCompose({ to: decodeURIComponent(d.to || "") }));
     if (d.type === "notifications" && !d.allowed) $("#notifyMsg").textContent = "Meldingen staan uit voor deze app in de instellingen van je telefoon.";
     if (d.type === "error") toast(d.error);
   });
@@ -184,6 +184,7 @@
   window.__eigenBack = () => {
     if (!$("#drawer").hidden) { closeDrawer(); return true; }
     if (!$("#read").hidden && !$("#sheet").hidden) { $("#sheet").hidden = true; return true; }
+    if (!$("#settings").hidden && regels.terug()) return true;
     if (!$("#compose").hidden) { setTimeout(() => $("#cancelCompose").click()); return true; }
     return null; // verder gewoon een stap terug in de geschiedenis
   };
@@ -194,6 +195,7 @@
 
   // ── Status ──
   function renderStatus() {
+    renderAway();
     const el = $("#status");
     if (!state || !state.status) { el.textContent = ""; return; }
     const s = state.status, parts = [];
@@ -214,6 +216,15 @@
     el.innerHTML = esc(parts.join(" · ")) + (s.error ? ` <button class="link" id="retrySync">Opnieuw</button>` : "");
     if (s.error) $("#retrySync").onclick = () => { api("POST", "/api/sync").catch((e) => toast(e.message)); el.textContent = "Bijwerken…"; };
     renderOutbox();
+  }
+
+  const dag = (ms) => new Date(ms).toLocaleDateString("nl-NL", { weekday: "long", day: "numeric", month: "long" });
+  function renderAway() {
+    const a = (state && state.away) || {}, el = $("#awayBanner");
+    el.hidden = !a.active;
+    if (!a.active) return;
+    el.innerHTML = `Je afwezigheidsbericht staat aan tot en met ${esc(dag(a.until - 1))}. <button class="link" id="awayEdit">Wijzigen</button>`;
+    $("#awayEdit").onclick = () => { $("#awayForm").closest("details").open = true; location.hash = "#settings"; };
   }
 
   function renderOutbox() {
@@ -446,7 +457,7 @@
   });
 
   // ── Schrijven ──
-  let composing = null, files = [], fwdAttachments = [];
+  let composing = null, files = [], fwdAttachments = [], startText = "";
   function openCompose(c, replace) {
     composing = c || {};
     files = [];
@@ -456,7 +467,8 @@
     f.cc.value = c.cc || "";
     f.bcc.value = "";
     f.subject.value = c.subject || "";
-    f.text.value = c.text || "";
+    f.text.value = (state && state.signature ? "\n\n-- \n" + state.signature : "") + (c.text || "");
+    startText = f.text.value;
     $("#ccFields").hidden = !c.cc;
     $("#composeTitle").textContent = c.mode === "forward" ? "Doorsturen" : c.mode === "all" ? "Allen beantwoorden" : c.mode === "reply" ? "Beantwoorden" : "Nieuw bericht";
     $("#composeMsg").textContent = "";
@@ -470,7 +482,7 @@
   $("#ccToggle").addEventListener("click", () => { $("#ccFields").hidden = !$("#ccFields").hidden; });
   $("#cancelCompose").addEventListener("click", () => {
     const f = $("#composeForm");
-    if ((f.text.value.trim() || files.length) && !confirm("Dit bericht weggooien?")) return;
+    if ((f.text.value !== startText || files.length) && !confirm("Dit bericht weggooien?")) return;
     composing = null;
     history.back();
   });
@@ -524,6 +536,9 @@
     $("#showAccount").hidden = false;
     $("#accountMsg").textContent = "";
     fillSettings();
+    fillSignature();
+    fillAway();
+    regels.toon();
   }
   function fillSettings() {
     const st = state.settings || {};
@@ -535,6 +550,45 @@
     $("#notifyMsg").textContent = st.notify && G && G.notificationsAllowed && !G.notificationsAllowed() ? "Meldingen staan uit voor deze app in de instellingen van je telefoon." : "";
     $("#storageLine").textContent = "Op deze telefoon: " + size(state.storage || 0) + " aan berichten en bijlagen.";
   }
+  // Handtekening en afwezigheid. Niet in fillSettings: die loopt ook bij nieuwe mail, en dan ging weg wat je net typte.
+  const signatureForm = $("#signatureForm"), awayForm = $("#awayForm");
+  function fillSignature() { signatureForm.signature.value = state.signature || ""; $("[role=alert]", signatureForm).textContent = ""; }
+  signatureForm.addEventListener("submit", async (e) => {
+    e.preventDefault();
+    try { state = await api("PUT", "/api/signature", { signature: signatureForm.signature.value }); fillSignature(); toast("Handtekening opgeslagen"); }
+    catch (err) { $("[role=alert]", signatureForm).textContent = err.message; }
+  });
+  const dateInput = (ms) => { const d = new Date(ms); return d.getFullYear() + "-" + two(d.getMonth() + 1) + "-" + two(d.getDate()); };
+  /** Middernacht aan het begin van een gekozen dag (plus een aantal dagen), in de tijd van deze telefoon. */
+  const midnight = (v, plus) => { const p = v.split("-").map(Number); return new Date(p[0], p[1] - 1, p[2] + (plus || 0)).getTime(); };
+  const awayText = (until) => `Hallo,\n\nIk ben er tot en met ${dag(midnight(until))} niet. Daarna lees ik je bericht.`;
+  let shownUntil = "";
+  function fillAway() {
+    const a = state.away || {}, f = awayForm, day = 24 * 3600000;
+    f.from.value = dateInput(a.on ? a.from : Date.now());
+    f.until.value = shownUntil = dateInput(a.on ? a.until - 1 : Date.now() + 7 * day);
+    f.text.value = a.on ? a.text : awayText(shownUntil);
+    $("#awayState").textContent = a.active ? `Staat aan tot en met ${dag(a.until - 1)}.` : a.on ? `Gaat aan op ${dag(a.from)}.` : "";
+    $("#awaySave").textContent = a.on ? "Opslaan" : "Aanzetten";
+    $("#awayOff").hidden = !a.on;
+    $("[role=alert]", f).textContent = "";
+  }
+  // Zolang je de tekst niet zelf hebt aangepast, loopt de datum erin mee.
+  awayForm.until.addEventListener("change", () => {
+    const f = awayForm;
+    if (f.until.value && f.text.value === awayText(shownUntil)) { f.text.value = awayText(f.until.value); shownUntil = f.until.value; }
+  });
+  async function saveAway(body, done) {
+    try { state = await api("PUT", "/api/away", body); fillAway(); toast(done); } catch (err) { $("[role=alert]", awayForm).textContent = err.message; }
+  }
+  awayForm.addEventListener("submit", (e) => {
+    e.preventDefault();
+    const f = awayForm;
+    saveAway({ on: true, from: midnight(f.from.value), until: midnight(f.until.value, 1), text: f.text.value }, "Opgeslagen. Het stopt vanzelf.");
+  });
+  $("#awayOff").addEventListener("click", () => saveAway({ on: false }, "Je afwezigheidsbericht staat uit"));
+  const regels = window.gmailRegels($("#rules"), { api, esc, labels: () => boxes.filter((b) => !b.system).map((b) => b.name), klaar: refreshSoon });
+
   $("#settingsBack").addEventListener("click", () => history.back());
   async function saveSettings(patch) {
     try { state = await api("PUT", "/api/settings", patch); fillSettings(); toast("Opgeslagen"); } catch (e) { toast(e.message); fillSettings(); }
@@ -600,7 +654,7 @@
     }
   });
   $("#forget").addEventListener("click", async () => {
-    if (!confirm("Gmail van deze telefoon verwijderen?\n\nDe kopie op de telefoon en het app-wachtwoord gaan weg. In Gmail zelf verandert niets. Berichten die nog niet verstuurd zijn, gaan ook weg.")) return;
+    if (!confirm("Gmail van deze telefoon verwijderen?\n\nDe kopie op de telefoon en het app-wachtwoord gaan weg. In Gmail zelf verandert niets. Berichten die nog niet verstuurd zijn, je handtekening, je mailregels en je afwezigheidsbericht gaan ook weg.")) return;
     try {
       await api("POST", "/api/forget");
       toast("Verwijderd van deze telefoon");

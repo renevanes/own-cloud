@@ -1,5 +1,4 @@
-import { kenmerk } from "./feed.js";
-import { regel } from "./tekst.js";
+import { kenmerk, regel } from "./tekst.js";
 
 /** Het bestand waarmee elke browser bladwijzers uitwisselt (Netscape Bookmark File). Zonder netwerk of database. */
 export interface Bladwijzer { url: string; titel: string; map: string; datum: number }

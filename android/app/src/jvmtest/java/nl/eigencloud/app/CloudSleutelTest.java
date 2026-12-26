@@ -27,7 +27,7 @@ public final class CloudSleutelTest {
     }
 
     private static void watBijDeTelefoonHoortBlijftBijLoskoppelen() {
-        for (String k : new String[]{"clouds.actief", "clouds.teller", "slot", "slot.na", "speler.zweef", "taal", "updates", "update.version", "fouten", "fouten.tot", "bio.data", "ai.model", "dienst.own.url",
+        for (String k : new String[]{"clouds.actief", "clouds.teller", "slot", "slot.na", "taal", "updates", "update.version", "fouten", "fouten.tot", "bio.data", "ai.model", "dienst.own.url",
                 "invite.code", "agenda.backup", "takeout.wifi", "cloud.voorkeuze.uit"}) {
             check(k.equals(CloudSleutel.van(3, k)), k);
             check(!CloudSleutel.bij(0, k), k);

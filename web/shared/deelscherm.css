@@ -14,16 +14,16 @@
 .ds a:not(.btn, .ds-delen a), dialog[id$=Dlg] .ds-lees a { color: var(--accent); } :is(.ds, .dlg) a.btn.ghost { color: inherit; }
 @media (min-width: 901px) { .ds-delen { max-width: 480px; margin-left: 12px; } }
 @media (max-width: 900px) { .ds-delen a { font-size: 13.5px; } }
-/* Een plaatje met een icoon erachter (beeldVak in speler.js) */
+/* Een plaatje met een icoon erachter (beeldVak in deelscherm.js) */
 .hoes { position: relative; flex: none; display: grid; place-items: center; width: 48px; height: 48px; border-radius: 10px; overflow: hidden; background: var(--accent-soft); color: var(--accent); }
 .hoes img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; background: var(--sunk); }
 .sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
 /* Een lijst met artikelen en een artikel om te lezen (Nieuws en Later lezen) */
-:is([data-deel=nieuws], [data-deel=later-lezen]) .file-row b { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; white-space: normal; line-height: 1.3; }
-:is([data-deel=nieuws], [data-deel=later-lezen]) li.klaar b { color: var(--muted); font-weight: 400; }
-:is([data-deel=nieuws], [data-deel=later-lezen]) .file-row .hoes { width: 72px; height: 54px; border-radius: 10px; }
+[data-deel=later-lezen] .file-row b { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; white-space: normal; line-height: 1.3; }
+[data-deel=later-lezen] li.klaar b { color: var(--muted); font-weight: 400; }
+[data-deel=later-lezen] .file-row .hoes { width: 72px; height: 54px; border-radius: 10px; }
 .nieuws-bericht { max-width: 68ch; } .nieuws-bericht h2 { margin: 4px 0; font-size: 24px; line-height: 1.25; } .nieuws-bericht > .muted { margin: 0 0 10px; font-size: 14px; }
 .nieuws-beeld { display: block; width: 100%; max-height: 340px; object-fit: cover; border-radius: 14px; margin: 12px 0; }
 .nieuws-tekst { font-size: 17px; line-height: 1.6; overflow-wrap: anywhere; } .nieuws-tekst p { margin: 0 0 14px; } .nieuws-tekst h3 { margin: 20px 0 6px; font-size: 18px; }
-.nieuws-bericht .pod-acties, :is([data-deel=nieuws], [data-deel=later-lezen]) .pod-acties { display: flex; flex-wrap: wrap; gap: 8px; } :is([data-deel=nieuws], [data-deel=later-lezen]) .pod-acties [aria-pressed=true] { background: var(--accent-soft); color: var(--accent); }
+.nieuws-bericht .pod-acties, [data-deel=later-lezen] .pod-acties { display: flex; flex-wrap: wrap; gap: 8px; } [data-deel=later-lezen] .pod-acties [aria-pressed=true] { background: var(--accent-soft); color: var(--accent); }
 .nieuws-tekst .punt { padding-left: 18px; text-indent: -14px; } .nieuws-tekst blockquote { margin: 0 0 14px; padding-left: 14px; border-left: 3px solid var(--line); color: var(--muted); }

@@ -54,7 +54,6 @@
  "Testen…": "Testing…",
  "Gmail-instellingen wijzigen": "Change Gmail settings",
  "Nieuw app-wachtwoord werkt en is bewaard.": "New app password works and is saved.",
- "Gmail van deze telefoon verwijderen?\n\nDe kopie op de telefoon en het app-wachtwoord gaan weg. In Gmail zelf verandert niets. Berichten die nog niet verstuurd zijn, gaan ook weg.": "Remove Gmail from this phone?\n\nThe copy on the phone and the app password are removed. Nothing changes in Gmail itself. Messages that have not been sent yet are removed too.",
  "Verwijderd van deze telefoon": "Removed from this phone",
  "Gmail van deze telefoon verwijderen": "Remove Gmail from this phone",
  "Open dit scherm in de Eigen Cloud-app.": "Open this screen in the Eigen Cloud app.",
@@ -77,5 +76,12 @@
  "{0} vrijgemaakt": "{0} freed up",
  "wijziging": "change",
  "wijzigingen": "changes",
- "{0} {1} nog naar Gmail": "{0} {1} still going to Gmail"
+ "{0} {1} nog naar Gmail": "{0} {1} still going to Gmail",
+ "Je afwezigheidsbericht staat aan tot en met {0}.": "Your out-of-office message is on until {0} inclusive.",
+ "Handtekening opgeslagen": "Signature saved",
+ "Staat aan tot en met {0}.": "On until {0} inclusive.",
+ "Gaat aan op {0}.": "Turns on on {0}.",
+ "Opgeslagen. Het stopt vanzelf.": "Saved. It stops by itself.",
+ "Je afwezigheidsbericht staat uit": "Your out-of-office message is off",
+ "Gmail van deze telefoon verwijderen?\n\nDe kopie op de telefoon en het app-wachtwoord gaan weg. In Gmail zelf verandert niets. Berichten die nog niet verstuurd zijn, je handtekening, je mailregels en je afwezigheidsbericht gaan ook weg.": "Remove Gmail from this phone?\n\nThe copy on the phone and the app password are removed. Nothing changes in Gmail itself. Messages that have not been sent yet, your signature, your mail rules and your out-of-office message are removed too."
 }
