@@ -70,7 +70,7 @@ async function inviteOf(messageId: number): Promise<Invite | null> {
   const rows = db.prepare("SELECT path,size FROM attachments WHERE message_id=? AND (lower(mime) IN ('text/calendar','application/ics') OR lower(filename) LIKE '%.ics') ORDER BY id LIMIT 3").all(messageId) as { path: string; size: number }[];
   for (const a of rows) {
     if (a.size > MAX_ICS) continue;
-    const file = await ensureLocal(a.path);
+    const file = await ensureLocal(a.path, { stil: true });
     const invite = file ? parseInvite(fs.readFileSync(file, "utf8")) : null;
     if (invite) return invite;
   }

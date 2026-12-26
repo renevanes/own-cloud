@@ -21,6 +21,7 @@ import { runtime } from "../cluster/runtime.js";
 import { db } from "../db.js";
 import { bestandErbij } from "../delen/erbij.js";
 import { adem, zwaarRonde } from "../druk.js";
+import { FUNCTIE, alOud } from "../opslag/gebruik.js";
 import { netteNaam } from "../import/bestanden.js";
 import { koppeling, type Koppeling } from "../koppelingen/index.js";
 import { meld } from "../meldingen/index.js";
@@ -35,7 +36,7 @@ const MIN = 60_000, UUR = 60 * MIN;
 /** Zo vaak kijken we of er iets veranderde, en zo lang mag één account door voordat een ander aan de beurt is. */
 const ELKE = 10 * MIN, BEURT = 4 * MIN;
 
-registreerVertrek({ id: "gdrive", naam: "Google Drive en OneDrive bijhouden", eigen: true, tabellen: ["gdrive_ding", "gdrive_bron"] });
+registreerVertrek({ id: "gdrive", naam: "Google Drive en OneDrive bijhouden", eigen: true, tabellen: ["gdrive_ding", "gdrive_bron", "gdrive_bekeken"] });
 registreerSoort({ id: "cloud.googledrive", onderdeel: "cloud", naam: "Google Drive bijhouden", uitleg: "Als alles voor het eerst binnen is, of als het niet verder kan." });
 registreerSoort({ id: "cloud.onedrive", onderdeel: "cloud", naam: "OneDrive bijhouden", uitleg: "Als alles voor het eerst binnen is, of als het niet verder kan." });
 
@@ -83,6 +84,9 @@ function bewaar(b: Bron, dingen: DriveDing[]) {
       keer = CASE WHEN versie <> excluded.versie THEN 0 ELSE keer END, opnieuw = CASE WHEN versie <> excluded.versie THEN 0 ELSE opnieuw END, mis = CASE WHEN versie <> excluded.versie THEN NULL ELSE mis END,
       ouder = excluded.ouder, naam = excluded.naam, soort = excluded.soort, grootte = excluded.grootte, gewijzigd = excluded.gewijzigd, sha = excluded.sha, versie = excluded.versie, dicht = excluded.dicht, pas = excluded.pas, weg = 0`);
   db.transaction(() => { for (const d of dingen) zet.run(b.koppeling_id, d.id, b.user_id, d.parents?.[0] ?? null, d.name, d.mimeType, d.mimeType === MAP ? 1 : 0, Number(d.size) || 0, datum(d.modifiedTime), d.sha256Checksum?.toLowerCase() ?? null, d.versie ?? d.sha256Checksum?.toLowerCase() ?? d.modifiedTime ?? "", d.capabilities?.canDownload === false ? 1 : 0, b.pas); })();
+  if (runtime.featureMissing(FUNCTIE)) return;
+  const kijk = db.prepare("INSERT INTO gdrive_bekeken (koppeling_id, drive_id, user_id, at) VALUES (?,?,?,?) ON CONFLICT(koppeling_id, drive_id) DO UPDATE SET at = excluded.at WHERE at <> excluded.at");
+  db.transaction(() => { for (const d of dingen) if (d.viewedByMeTime && d.mimeType !== MAP) kijk.run(b.koppeling_id, d.id, b.user_id, datum(d.viewedByMeTime)); })();
 }
 
 async function leesLijst(b: Bron, k: Koppeling, tot: number): Promise<boolean> {
@@ -202,6 +206,9 @@ function herken(b: Bron, d: Ding, ouder: number): boolean {
 }
 const zelfdePlek = (b: Bron, d: Ding, ouder: number) => namen(naamVan(d)).map((n) => childByName(b.user_id, ouder, n)).find((f): f is FileRow => !!f && !f.is_folder && !bezet(f.id));
 
+/** Wanneer het daar voor het laatst is geopend of gewijzigd. */
+const laatstOpen = (d: Ding) => Math.max(d.gewijzigd, runtime.featureMissing(FUNCTIE) ? 0 : (db.prepare("SELECT at FROM gdrive_bekeken WHERE koppeling_id = ? AND drive_id = ?").pluck().get(d.koppeling_id, d.drive_id) as number | undefined) ?? 0);
+
 /** Eén bestand bijwerken. Zonder `gezet_sha` was het hier al bewerkt; dan komt een nieuwe versie van Google er altijd naast. */
 async function haal(b: Bron, k: Koppeling, d: Ding, tmp: string) {
   if (d.file_id !== null && !leeft(d.file_id)) throw new HierWeg();
@@ -223,10 +230,10 @@ async function haal(b: Bron, k: Koppeling, d: Ding, tmp: string) {
         const r = addFile(tmp, { ...doel, parent: er.parent_id, name: er.name }, true);
         // Zo weet ook een import van Takeout dat er hier niets aan gewijzigd is.
         db.prepare("UPDATE files SET created = ? WHERE id = ?").run(Math.max(Date.now(), r.file.updated), r.file.id);
-        return klaar(d, r.file);
+        alOud(r.file.path, laatstOpen(d)); return klaar(d, r.file);
       }
       const plek = er ? er.parent_id : ouder, naam = er ? naastNaam(er.name, lezerVan(b).merk) : netteNaam(naamVan(d)), r = addFile(tmp, { ...doel, parent: plek, name: freeName(b.user_id, plek, naam) });
-      bestandErbij(r.file.id, b.user_id); klaar(d, r.file, er ? "anders" : "");
+      bestandErbij(r.file.id, b.user_id); alOud(r.file.path, laatstOpen(d)); klaar(d, r.file, er ? "anders" : "");
     } finally { release(); }
   } finally { fs.rmSync(tmp, { force: true }); }
 }
@@ -313,7 +320,7 @@ export async function gdriveRonde(): Promise<void> {
 async function ronde() {
   const open = alleLezers().filter((d) => !blocked(d)); if (!runtime.isLeader() || !open.length) return;
   // De koppeling is weggehaald: wat al binnen is blijft staan, de rest hebben we niet meer nodig.
-  for (const t of ["gdrive_ding", "gdrive_bron"]) if (db.prepare(`SELECT 1 FROM ${t} WHERE koppeling_id NOT IN (SELECT id FROM koppelingen) LIMIT 1`).get()) db.prepare(`DELETE FROM ${t} WHERE koppeling_id NOT IN (SELECT id FROM koppelingen)`).run();
+  for (const t of ["gdrive_ding", "gdrive_bron", ...(runtime.featureMissing(FUNCTIE) ? [] : ["gdrive_bekeken"])]) if (db.prepare(`SELECT 1 FROM ${t} WHERE koppeling_id NOT IN (SELECT id FROM koppelingen) LIMIT 1`).get()) db.prepare(`DELETE FROM ${t} WHERE koppeling_id NOT IN (SELECT id FROM koppelingen)`).run();
   const kan = () => (db.prepare(`${BRON} WHERE k.fout IS NULL ORDER BY COALESCE(b.gekeken, 0)`).all() as Bron[]).filter((b) => open.includes(b.dienst) && getUser(b.user_id)?.status === "active" && aanDeBeurt(b, Date.now()));
   if (kan().length) await zwaarRonde("gdrive", async () => { for (const b of kan()) { await eenBron(bron(b.koppeling_id) ?? b); await adem(); } });
 }

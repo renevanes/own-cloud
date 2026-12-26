@@ -1,0 +1,4 @@
+.os-wijze, .os-opties .check { align-items: flex-start; padding: 8px 0; }
+.os-wijze input, .os-opties .check input { flex: none; width: auto; margin-top: 3px; }
+.os-wijze small, .os-opties small { display: block; color: var(--muted); }
+.os-hoe { margin: 0; padding-left: 22px; } .os-hoe li { padding: 3px 0; }

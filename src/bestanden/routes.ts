@@ -6,6 +6,7 @@ import { requireAuth, uid } from "../auth.js";
 import { integer, object, string } from "../apiContract.js";
 import { ensureLocal } from "../blobs.js";
 import { getUser } from "../users.js";
+import { plekRoutes } from "../opslag/plek.js";
 import { sendFileRange } from "../photos/routes.js";
 import { spoolUpload } from "../work.js";
 import { access, isShared, sharedWith } from "./delen.js";
@@ -95,6 +96,7 @@ export function bestandenRoutes(app: FastifyInstance) {
     };
   });
 
+  plekRoutes(app);
   app.get<{ Params: { id: string } }>("/api/bestanden/:id", async (req) => { const a = allowed(req, req.params.id); return show(req, a.file, a.root); });
 
   /** De naam achteraan is alleen voor de browser en de telefoon: daaraan geven die een download zijn naam. */

@@ -45,8 +45,11 @@ import { pakUit, staatHier } from "../ingepakt.js";
 import { kostenControles, kostenRonde, overzicht, type Stand } from "../kosten.js";
 import { adapters, getAdapter } from "./adapters.js";
 import { profielRonde, voorkeur } from "./profiel.js";
-import { SERVER_MIN, aanbieder, doetMee, klasse, laagBijSchrijven, laagVan, magVanServer, telOp } from "./lagen.js";
-import { Elders, lijsten, tempo, verdeelRonde, vraagUitArchief, type VerdeelStand } from "./verdelen.js";
+import { FUNCTIE } from "../opslag/gebruik.js";
+import { opties } from "../opslag/opties.js";
+import { ingepakt } from "./klein.js";
+import { SERVER_MIN, aanbieder, doetMee, klasse, laagBijSchrijven, laagVan, magVanServer, soortVan, telOp } from "./lagen.js";
+import { Elders, lijsten, tempo, tempoNu, verdeelRonde, vraagUitArchief, type VerdeelStand } from "./verdelen.js";
 import { door } from "../stroom.js";
 
 export interface NodeRow {
@@ -744,12 +747,19 @@ export class ClusterService {
       if (allOk) this.unqueueBlob(rel);
       else this.blobRetry.set(rel, this.retryAt());
     }));
+    // Bij een grote import loopt de schijf vol met wat al in de opslag staat: dan niet wachten op de volgende ronde.
+    if (rows.length) { const v = fs.statfsSync(this.dataDir); if (v.bavail < v.blocks * 0.15 && this.due("verdeelImport", 10 * 60_000)) this.verdeelNu(); }
   }
 
   /** Eén bestand naar één opslag, in de laag die bij het profiel past. Kent de opslag die laag toch niet, dan gewoon. */
   private async zetBlob(s: ObjectStore, rel: string, abs: string, size: number) {
-    const inhoud = () => door(fs.createReadStream(abs), new EncryptStream(this.keys.blobs!)), groot = encryptedSize(size);
-    const k = klasse(s.config, laagBijSchrijven(tempo(this) ?? null, s.config, this.cfg.stores, rel, groot));
+    const klein = opties((k) => this.getSetting(k)).opslagInpakken && soortVan(rel) && !runtime.featureMissing(FUNCTIE) ? await ingepakt(abs, rel, size, path.join(this.dataDir, "tmp")) : null;
+    try { await this.zetInhoud(s, rel, klein?.file ?? abs, klein?.size ?? size, !!klein); } finally { if (klein) fs.rmSync(klein.file, { force: true }); }
+    if (klein && this.raft.isLeader()) this.db!.prepare("INSERT INTO opslag_klein (rel, bytes) VALUES (?, ?) ON CONFLICT(rel) DO UPDATE SET bytes = excluded.bytes WHERE bytes <> excluded.bytes").run(rel, encryptedSize(klein.size));
+  }
+  private async zetInhoud(s: ObjectStore, rel: string, abs: string, size: number, klein: boolean) {
+    const inhoud = () => door(fs.createReadStream(abs), new EncryptStream(this.keys.blobs!, klein)), groot = encryptedSize(size);
+    const k = klasse(s.config, laagBijSchrijven(tempoNu(this, rel) ?? null, s.config, this.cfg.stores, rel, groot));
     if (k) try { return await s.put(`blobs/${rel}`, inhoud(), groot, k.naam); } catch { /* hieronder zonder klasse */ }
     await s.put(`blobs/${rel}`, inhoud(), groot);
   }
@@ -821,11 +831,11 @@ export class ClusterService {
       if (++n % 200 === 0) await new Promise((r) => setImmediate(r)); // op een trage schijf duurt kijken naar elk bestand lang
       if (!this.elders.has(rel) && !staatHier(path.join(this.dataDir, rel))) mist.push(rel);
     }
-    const t = tempo(this);
+    const tempoVan = tempo(this);
     // Een nieuwe server haalt niet eerst alles op om het daarna weer weg te doen: grote oude bestanden blijven in de opslag.
-    const l = t && mist.length ? await lijsten(this).catch(() => null) : null, oud: string[] = [];
+    const l = mist.some((rel) => tempoVan(rel)) ? await lijsten(this).catch(() => null) : null, oud: string[] = [];
     for (const rel of mist) {
-      const o = l ? [...l.values()].map((x) => x.get(rel)).filter((x) => x !== undefined) : [];
+      const t = tempoVan(rel), o = l ? [...l.values()].map((x) => x.get(rel)).filter((x) => x !== undefined) : [];
       if (t && o.length && doetMee(rel) && o[0].size >= SERVER_MIN && magVanServer(l!, rel, o[0].size) && Date.now() - Math.min(...o.map((x) => x.at ?? Infinity)) > t.dagen * 864e5) oud.push(rel);
       else this.fetchQueue.add(rel);
     }

@@ -65,5 +65,6 @@
  "Bewaren als sjabloon": "Save as template",
  "Staat bij je sjablonen. Je kiest het bij Nieuw.": "Added to your templates. Choose it under New.",
  "Het bestand gaat naar je cloud zodra er verbinding is.": "The file goes to your cloud as soon as there is a connection.",
- "{0} bestanden gaan naar je cloud zodra er verbinding is.": "{0} files go to your cloud as soon as there is a connection."
+ "{0} bestanden gaan naar je cloud zodra er verbinding is.": "{0} files go to your cloud as soon as there is a connection.",
+ "Waar het bewaard wordt": "Where it is stored"
 }

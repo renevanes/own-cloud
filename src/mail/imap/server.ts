@@ -138,7 +138,7 @@ interface Loaded { raw: Buffer; root: Part }
 
 async function loadRaw(userId: number, r: Row): Promise<Loaded> {
   let raw: Buffer | null = null;
-  if (r.raw_path) raw = await leesLokaal(r.raw_path);
+  if (r.raw_path) raw = await leesLokaal(r.raw_path, { stil: true });
   if (!raw) {
     // Geen origineel meer (oude import): maak een eenvoudig tekstbericht uit wat we wel weten.
     const m = db.prepare("SELECT message_id, from_addr, from_name, subject, body_text, date FROM messages WHERE id=? AND user_id=?").get(r.id, userId) as any;

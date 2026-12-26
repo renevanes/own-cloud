@@ -101,7 +101,7 @@ let bezig = false, zonderPdf = false;
 
 async function lees(pad: string | null, naam: string, max: number): Promise<string | null> {
   if (!SOORTEN.includes(eind(naam))) return "";
-  const local = pad ? await ensureLocal(pad) : null;
+  const local = pad ? await ensureLocal(pad, { stil: true }) : null;
   if (!local) return null; // komt nog van een andere server
   try { return await documentTekst(local, naam, max); }
   catch (e) {

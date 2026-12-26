@@ -136,7 +136,7 @@ const LEESBAAR = "substr(lower(f.name),-4)IN('.pdf','.xml','.jpg','jpeg','.png')
 /** In de map Binnen, nog niet gezien. `klaar`: de tekst is gelezen, of dat gaat bij dit soort bestand niet. */
 const inBinnen = (me: number, map: number) => db.prepare(`SELECT f.*, t.text, (t.status IN ('done','leeg','failed') AND t.sha256 = f.sha256) OR lower(f.name) NOT LIKE '%.pdf' AS klaar FROM files f LEFT JOIN file_text t ON t.file_id = f.id
   WHERE f.user_id = ? AND f.parent_id = ? AND f.is_folder = 0 AND f.deleted_at IS NULL AND f.sha256 IS NOT NULL AND ${LEESBAAR} AND NOT EXISTS (SELECT 1 FROM inkoop_gezien g WHERE g.soort = 'bestand' AND g.ding = f.id) ORDER BY f.id LIMIT 50`).all(me, map) as (FileRow & { text: string | null; klaar: number })[];
-const xmlUit = async (pad: string | null) => { const f = pad ? await ensureLocal(pad) : null; return f && fs.statSync(f).size < 20_000_000 ? leesUbl(fs.readFileSync(f, "utf8")) : null; };
+const xmlUit = async (pad: string | null) => { const f = pad ? await ensureLocal(pad, { stil: true }) : null; return f && fs.statSync(f).size < 20_000_000 ? leesUbl(fs.readFileSync(f, "utf8")) : null; };
 const postvakkenAlleen = (me: number) => [me, ...postvakkenVan(me).map((p) => p.id).filter((id) => (db.prepare("SELECT COUNT(*) FROM postvak_leden WHERE postvak_id = ?").pluck().get(id) as number) === 1)];
 
 /** Bij welke website dit bestand is opgehaald. */
@@ -221,10 +221,10 @@ async function berg(r: Rij): Promise<void> {
   if (f?.deleted_at) f = f.trash_root === f.id ? restore(f) : undefined;
   if (f) { if (f.parent_id !== map || f.name !== naam) f = change(f, { parent: map, name: freeName(me, map, naam, false, f.id) }); }
   else {
-    const pad = db.prepare("SELECT path FROM attachments WHERE id = ?").pluck().get(r.ding) as string | undefined, local = r.soort === "mail" && pad ? await ensureLocal(pad) : null;
+    const pad = db.prepare("SELECT path FROM attachments WHERE id = ?").pluck().get(r.ding) as string | undefined, local = r.soort === "mail" && pad ? await ensureLocal(pad, { stil: true }) : null;
     if (!local) throw fail(404, "Het bestand is er niet meer. Waarschijnlijk is de mail weggegooid.");
     f = await legNeer(me, fs.readFileSync(local), map, naam);
-    const xml = r.xml ? db.prepare("SELECT path FROM attachments WHERE id = ?").pluck().get(r.xml) as string | undefined : undefined, xmlLocal = xml ? await ensureLocal(xml) : null;
+    const xml = r.xml ? db.prepare("SELECT path FROM attachments WHERE id = ?").pluck().get(r.xml) as string | undefined : undefined, xmlLocal = xml ? await ensureLocal(xml, { stil: true }) : null;
     if (xmlLocal) bewaar((await legNeer(me, fs.readFileSync(xmlLocal), map, bestandsnaam([r.datum!, r.leverancier, r.nummer], ".xml"))).id, me, wat, tot);
   }
   db.transaction(() => { db.prepare("UPDATE inkoop SET file_id = ? WHERE id = ?").run(f!.id, r.id); db.prepare("UPDATE bewaard SET tot = ? WHERE wat = ?").run(tot, wat); bewaar(f!.id, me, wat, tot); })();
