@@ -11,7 +11,7 @@ import { perBezoeker } from "../../security/verbindingen.js";
 import { checkRateLimit } from "../../security/rateLimit.js";
 import { visitorKey } from "../../net.js";
 import { mailLogin } from "../../security/appCredentials.js";
-import { isLid } from "../../postvakken/toegang.js";
+import { volgInlog } from "../../security/mailverbinding.js";
 import { storeRawMessage } from "../store.js";
 import { mailEvents } from "../events.js";
 import { MAILBOXES, mailboxByName, syncMailbox, flagsOf, setFlags, moveMessages, expungeMessages, mailboxStatus, type Row } from "./mailbox.js";
@@ -240,6 +240,7 @@ class Session {
   user: number | null = null;
   /** De mens die inlogde; bij een gedeeld postvak een ander nummer dan `user`. */
   person: number | null = null;
+  magNog: () => boolean = () => false;
   sel: Selected | null = null;
   buf: Buffer = Buffer.alloc(0);
   parts: string[] = []; literals: Buffer[] = []; need = 0; total = 0;
@@ -354,8 +355,8 @@ class Session {
     }
   }
 
-  /** Uit een gedeeld postvak gehaald: dan ook een openstaande verbinding meteen niet meer. */
-  get allowed() { return this.user === null || this.user === this.person || isLid(this.user, this.person!); }
+  /** Uit een gedeeld postvak gehaald, app-wachtwoord ingetrokken of overal uitgelogd: dan ook een openstaande verbinding meteen niet meer. */
+  get allowed() { return this.user === null || this.magNog(); }
   needAuth() {
     if (this.user === null) throw bad("Log eerst in");
     if (!this.allowed) { this.closed = true; this.send("* BYE Je hebt geen toegang meer tot dit postvak"); this.sock.end(); throw no("Geen toegang meer"); }
@@ -458,7 +459,7 @@ class Session {
     if (runtime.enabled && !runtime.isLeader()) throw no("Even niet beschikbaar, probeer het zo opnieuw", "UNAVAILABLE");
     const found = mailLogin(user, pass);
     if (!found) { strafpunt(this.ip, 1, `mail|${user}|${pass}`); await new Promise((r) => setTimeout(r, 500)); throw no("Gebruik je mailadres en een app-wachtwoord met recht op mail (Account → Beveiliging)", "AUTHENTICATIONFAILED"); }
-    this.user = found.id; this.person = found.person; this.touch();
+    this.user = found.id; this.person = found.person; this.magNog = volgInlog(found.id, found.person); this.touch();
   }
 
   async plain(b64: string) {

@@ -1,6 +1,7 @@
 import { passkeySupported, addPasskey } from "./passkey.js";
 import { telefoonDeel } from "./telefoon.js";
 import { foldSections } from "./fold.js";
+import { overalUit } from "./veiligheid.js";
 const isApple = /iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
 export function createAccountTools({ api, esc, me, section, reloadShared }, delen) {
   const security = section("beveiliging", "Beveiliging");
@@ -44,8 +45,7 @@ export function createAccountTools({ api, esc, me, section, reloadShared }, dele
         } catch (err) { error(security, err); }
       };
       security.querySelector("#revokeDevices").onclick = async () => {
-        if (!confirm("Andere apparaten moeten opnieuw inloggen. CalDAV- en CardDAV-clients krijgen een nieuw sync-wachtwoord. Doorgaan?")) return;
-        try { await api("/api/security/sessions/revoke-others", { method: "POST", body: {} }); await renderSecurity(); } catch (err) { error(security, err); }
+        try { if (await overalUit(api)) await renderSecurity(); } catch (err) { error(security, err); }
       };
       security.querySelector("#appleForm").onsubmit = async (e) => {
         e.preventDefault(); const f = e.target.elements;

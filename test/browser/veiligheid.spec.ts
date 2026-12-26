@@ -5,7 +5,7 @@ test.beforeEach(async ({ request, page }) => {
 });
 
 test("Veiligheidscheck op de telefoon: kort, met wat beter kan, wat er gebeurde en overal uitloggen", async ({ page }) => {
-  const errors: string[] = []; page.on("pageerror", (e) => errors.push(e.message)); page.on("dialog", (d) => d.accept());
+  const errors: string[] = []; page.on("pageerror", (e) => errors.push(e.message)); const vragen: string[] = []; page.on("dialog", (d) => { vragen.push(d.message()); void d.accept(); });
   await page.setViewportSize({ width: 390, height: 780 });
   await page.evaluate(() => { location.hash = "instellingen/veiligheid"; });
   const s = page.locator('.settings-sec[data-sec="veiligheid"]');
@@ -15,6 +15,7 @@ test("Veiligheidscheck op de telefoon: kort, met wat beter kan, wat er gebeurde 
   await s.locator("summary", { hasText: "Wat er gebeurde" }).click(); await expect(s).toContainText("Ingelogd");
   await s.getByRole("button", { name: "Overal uitloggen" }).click();
   await expect(s.locator("[role=status]")).toHaveText("Alle andere apparaten zijn uitgelogd.");
+  expect(vragen.join()).toMatch(/passkeys en goedgekeurde telefoons vervallen[\s\S]*met je wachtwoord/);
   await s.locator(".act a").first().click(); await expect(page.locator('.settings-sec[data-sec="beveiliging"]')).toBeVisible();
   expect(errors).toEqual([]);
 });
