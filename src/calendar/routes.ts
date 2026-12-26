@@ -12,6 +12,7 @@ import { eisRuimteVrij } from "./samen.js";
 import { stoptVolgen, volgtVan } from "./volgen.js";
 import { calendarAccessSql, resourceAccess, resourceOwner, stopDelen, withSharing } from "../sharing.js";
 import { checkRevision, revisionTag } from "../security/preconditions.js";
+import { plaatsNieuw } from "../omgevingen/index.js";
 import { afsprakenErbij, erbij, laatsteAfspraak } from "../delen/erbij.js";
 
 interface EventInput {
@@ -64,6 +65,7 @@ export function calendarRoutes(app: FastifyInstance) {
     api.post<{ Body: { name: string; color?: string } }>("/api/calendars", async (req, reply) => {
       if (!req.body?.name) return reply.code(400).send({ error: "Geef de agenda een naam" });
       const r = db.prepare("INSERT INTO calendars (name, color, user_id) VALUES (?, ?, ?)").run(req.body.name, req.body.color ?? "#10b981", uid(req));
+      plaatsNieuw(req, uid(req), "agenda", Number(r.lastInsertRowid));
       return { id: Number(r.lastInsertRowid) };
     });
 

@@ -4,7 +4,14 @@
 .omg-knop { display: inline-flex; align-items: center; gap: 6px; border: 1px solid var(--line); border-radius: 999px; background: var(--panel); color: var(--text); font-size: 13px; font-weight: 500; }
 .omg-knop[hidden] { display: none; }
 .omg-knop span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.bovenbalk .omg-knop { flex: none; max-width: 118px; min-height: 34px; margin-right: 2px; padding: 0 11px; }
+/* Is het krap, dan wordt de naam van de omgeving korter en niet die van het scherm. */
+.bovenbalk .kop-naam { flex: 1 1 auto; }
+.bovenbalk > :not(.kop-naam, .omg-knop) { flex-shrink: 0; }
+.bovenbalk .kop-naam small { width: 0; min-width: 100%; }
+.bovenbalk .omg-knop { flex: 0 1000 auto; min-width: 58px; max-width: 118px; min-height: 34px; margin-right: 2px; padding: 0 11px; }
+/* Bij de instellingen verandert de omgeving niets: daar is de ruimte voor de naam van het scherm. */
+.bovenbalk:has(#kopTerug:not([hidden])) .omg-knop { display: none; }
+#app:has([data-sec="omgevingen"]:not([hidden], a)) .bovenbalk .omg-knop:not([hidden]) { display: inline-flex; }
 .topbar .omg-knop { flex: none; max-width: 100%; min-height: 32px; margin: -8px 0; padding: 0 9px; font-size: 12px; }
 .omg-dlg .meer-row .omg-stip, .settings-sec[data-sec="omgevingen"] .meer-row .omg-stip { width: 14px; height: 14px; margin: 0 4px; }
 .omg-lijst { display: grid; gap: 12px; max-height: 50vh; overflow: auto; }

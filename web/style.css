@@ -1,6 +1,7 @@
 @import url("/shared/tokens.css");
 :root { --unread: var(--text); }
 html, body { margin: 0; height: 100%; }
+:where(a) { color: var(--accent); } /* nooit het blauw van de browser */
 input, select, textarea { width: 100%; min-height: 42px; padding: 9px 12px; border: 1px solid var(--line); border-radius: 10px; background-color: var(--panel); transition: border-color .15s, box-shadow .15s; }
 input[type=checkbox], input[type=radio] { min-height: 0; accent-color: var(--accent); }
 input[type=file] { padding: 6px; font-size: 14px; color: var(--muted); }
@@ -778,7 +779,7 @@ dialog::backdrop { background: rgb(8 16 13 / .45); }
 /* Importeren */
 .howto { padding-left: 22px; margin: 0 0 18px; display: grid; gap: 6px; max-width: 62ch; }
 .howto a { color: var(--accent); }
-.dropzone { display: grid; place-items: center; gap: 4px; padding: 34px 20px; border: 2px dashed var(--trail); border-radius: var(--radius-l); background: var(--panel); text-align: center; cursor: pointer; }
+.dropzone { display: grid; place-items: center; gap: 4px; padding: 34px 20px; border: 2px dashed color-mix(in srgb, var(--accent) 45%, transparent); border-radius: var(--radius-l); background: var(--panel); text-align: center; cursor: pointer; }
 .dropzone.over { background: var(--accent-soft); border-color: var(--accent); }
 .dz-title { font-size: var(--fs-1); font-weight: 600; }
 .uploads { list-style: none; padding: 0; margin: 16px 0; display: grid; gap: 8px; }

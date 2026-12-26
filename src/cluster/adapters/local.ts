@@ -2,6 +2,7 @@ import { spawn } from "node:child_process";
 import crypto from "node:crypto";
 import fs from "node:fs";
 import net from "node:net";
+import os from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import type { CreateSpec, Provider, ProviderAdapter, ServerInfo } from "./types.js";
@@ -12,11 +13,19 @@ const here = path.dirname(fileURLToPath(import.meta.url));
 
 /**
  * Een vrije poort buiten het bereik waaruit het systeem zelf poorten uitdeelt (Linux: vanaf 32768). Anders kan een ander
- * programma hem pakken tussen kiezen en gebruiken, bijvoorbeeld als meerdere tests tegelijk draaien.
+ * programma hem pakken tussen kiezen en gebruiken, bijvoorbeeld als meerdere tests tegelijk draaien. Een gekozen poort blijft een
+ * half uur gereserveerd, ook voor andere processen: een server die nog start of net herstart, luistert er even niet op.
  */
+const POORTEN = path.join(os.tmpdir(), "eigen-poorten"), RESERVERING_MS = 30 * 60_000;
+function reserveer(p: number): boolean {
+  const f = path.join(POORTEN, String(p));
+  try { fs.mkdirSync(POORTEN, { recursive: true }); if (fs.existsSync(f) && Date.now() - fs.statSync(f).mtimeMs > RESERVERING_MS) fs.rmSync(f, { force: true }); fs.writeFileSync(f, "", { flag: "wx" }); return true; }
+  catch (e) { return (e as NodeJS.ErrnoException).code !== "EEXIST"; } // map niet te schrijven: dan zonder reservering
+}
 export async function freePort(): Promise<number> {
   for (let i = 0; i < 50; i++) {
     const p = crypto.randomInt(12_000, 32_000);
+    if (!reserveer(p)) continue;
     if (await new Promise<boolean>((res) => { const s = net.createServer(); s.once("error", () => res(false)); s.listen(p, "127.0.0.1", () => s.close(() => res(true))); })) return p;
   }
   throw new Error("Geen vrije poort gevonden");

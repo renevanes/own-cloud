@@ -56,7 +56,7 @@ export function composeVCard(id: string, name: string, email = "", phone = "") {
 }
 
 /** Contacten uit een .vcf-bestand (Google Contacten, Takeout, telefoon). Wat er al precies zo staat, komt er niet nog eens bij. */
-export function importVCards(text: string, userId: number) {
+export function importVCards(text: string, userId: number, nieuw?: (id: string) => void) {
   const out = { added: 0, skipped: 0, failed: 0 };
   const seen = db.prepare("SELECT 1 FROM contacts WHERE user_id=? AND name=? AND email=? AND phone=?");
   const insert = db.prepare("INSERT INTO contacts VALUES (?,?,?,?,?,?,1,?)");
@@ -72,7 +72,7 @@ export function importVCards(text: string, userId: number) {
       try {
         const id = crypto.randomUUID(), c = parseVCard(card, id);
         if (seen.get(userId, c.name, c.email, c.phone)) { out.skipped++; continue; }
-        insert.run(id, userId, c.name, c.email, c.phone, c.data, Date.now());
+        insert.run(id, userId, c.name, c.email, c.phone, c.data, Date.now()); nieuw?.(id);
         out.added++;
       } catch { out.failed++; }
     }

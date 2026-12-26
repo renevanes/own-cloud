@@ -29,7 +29,7 @@ export function createAdresboeken({ api, esc }, delen) {
       ${b ? `<ul class="files-acts"><li><button type="button" class="meer-row" data-deel>${icoon("delen")}<span class="grow">Delen<small>${b.gedeeld ? "Gedeeld met iemand in je cloud" : "Met iemand in je cloud"}</small></span>${icoon("rechts", "chev")}</button></li></ul>` : ""}<p class="error" role="alert"></p>
       <div class="row">${b ? '<button type="button" class="ghost danger" data-weg>Verwijderen</button>' : ""}<span class="grow"></span><button type="button" class="ghost" data-close>Annuleren</button><button class="primary">Opslaan</button></div></form>`);
     const form = $("form");
-    form.onsubmit = (e) => { e.preventDefault(); probeer(async () => { const r = await api(b ? `/api/adresboeken/${b.id}` : "/api/adresboeken", { method: b ? "PATCH" : "POST", body: { naam: form.elements.naam.value } }); if (!b) await delen.omgevingen.zetHier("adresboek", r.id); await klaar(r.id); }); };
+    form.onsubmit = (e) => { e.preventDefault(); probeer(async () => { const r = await api(b ? `/api/adresboeken/${b.id}` : "/api/adresboeken", { method: b ? "PATCH" : "POST", body: { naam: form.elements.naam.value } }); if (!b) await delen.omgevingen.laad(); await klaar(r.id); }); };
     if (!b) return form.elements.naam.focus();
     $("[data-deel]").onclick = () => { dialog.close(); delen.gezin.deel({ kind: "addressbook", id: b.id, naam: b.naam }); };
     $("[data-weg]").onclick = () => { if (confirm(`Het adresboek ${b.naam} verwijderen? De contacten erin blijven bestaan en staan daarna bij je eigen contacten.${b.gedeeld ? "\n\nDe mensen met wie je het deelt, zien ze dan niet meer." : ""}`)) probeer(async () => { await api(`/api/adresboeken/${b.id}`, { method: "DELETE" }); await klaar(null); }); };

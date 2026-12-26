@@ -15,6 +15,7 @@ import { STANDAARD, type Keuzes } from "../calendar/boeken.js";
 import { SAMEN_FEATURE } from "../calendar/samen.js";
 import { deelMetGroep, delingenVan } from "../groepen/delen.js";
 import { alleGroepen, groep } from "../groepen/index.js";
+import { plaatsNieuw, type DingSoort } from "../omgevingen/index.js";
 import { runtime } from "../cluster/runtime.js";
 import { db, setSetting } from "../db.js";
 import { vertaalBericht } from "../taal/berichten.js";
@@ -74,9 +75,9 @@ function deelVan(s: Pakket, deel: Deel, t: (x: string) => string, me: number): {
   return [{ naam: t(s.mappen.naam), er: !!top }, ...s.mappen.daarin.map((m) => ({ naam: t(m.naam), er: !!top && !!childByName(me, top.id, t(m.naam)) }))];
 }
 
-function maakDeel(s: Pakket, deel: Deel, t: (x: string) => string, me: number): number {
+function maakDeel(s: Pakket, deel: Deel, t: (x: string) => string, me: number, plaats: (soort: DingSoort, id: number) => void): number {
   const nieuw = new Set(deelVan(s, deel, t, me).filter((x) => !x.er).map((x) => x.naam)), nu = Date.now(), team = groep(me);
-  const samen = (kind: "calendar" | "tasklist" | "file", id: number) => { if (team) deelMetGroep({ groep_id: me, kind, resource_id: id, owner_id: me, role: "write" }); };
+  const samen = (kind: "calendar" | "tasklist" | "file", id: number) => { if (!team) plaats(({ calendar: "agenda", tasklist: "takenlijst", file: "bestand" } as const)[kind], id); else deelMetGroep({ groep_id: me, kind, resource_id: id, owner_id: me, role: "write" }); };
   if (deel === "ruimtes") for (const r of s.ruimtes ?? []) if (nieuw.has(t(r.naam))) db.prepare("INSERT INTO ruimtes (soort,naam,plekken,uitleg,created) VALUES (?,?,?,'',?)").run(r.soort, t(r.naam), r.plekken ?? null, nu);
   if (deel === "agendas") for (const a of s.agendas ?? []) if (nieuw.has(t(a.naam))) samen("calendar", Number(db.prepare("INSERT INTO calendars (user_id,name,color) VALUES (?,?,?)").run(me, t(a.naam), a.kleur).lastInsertRowid));
   if (deel === "lijsten") for (const l of s.lijsten ?? []) if (nieuw.has(t(l.naam))) {
@@ -92,9 +93,9 @@ function maakDeel(s: Pakket, deel: Deel, t: (x: string) => string, me: number): 
   if (deel === "mappen" && s.mappen) {
     let map = groepsmap(me);
     if (map === null) {
-      const naam = t(s.mappen.naam), top = childByName(me, null, naam) ?? createFolder(me, null, naam);
+      const naam = t(s.mappen.naam), er = childByName(me, null, naam), top = er ?? createFolder(me, null, naam);
       if (!top.is_folder) return 0; // er staat al een bestand dat zo heet
-      samen("file", map = top.id);
+      map = top.id; if (!er || team) samen("file", map);
     }
     for (const m of s.mappen.daarin) if (!childByName(me, map, t(m.naam))) createFolder(me, map, t(m.naam));
   }
@@ -113,6 +114,6 @@ export async function setsRoutes(app: FastifyInstance) {
   app.post<{ Params: { id: string }; Body: { delen: Deel[]; groep?: number } }>("/api/sets/:id", { schema: { params: object({ id: string(30) }), body: object({ delen: { ...list({ enum: DELEN }, DELEN.length), minItems: 1 }, groep: integer(1) }, ["delen"]) } }, async (req) => {
     const s = SETS.find((x) => x.id === req.params.id), me = van(req, req.body.groep), t = voor(uid(req)); if (!s) throw fout(404, "Niet gevonden");
     const why = runtime.featuresBlocked() ?? (runtime.featureMissing(SAMEN_FEATURE) ? "Je servers worden nog bijgewerkt. Dit kan zodra alle dataservers de nieuwste versie draaien." : null); if (why) throw fout(503, why);
-    return { gemaakt: db.transaction(() => { setSetting("sets_klaar", "1"); return [...new Set(req.body.delen)].reduce((n, d) => n + maakDeel(s, d, t, me), 0); })() };
+    return { gemaakt: db.transaction(() => { setSetting("sets_klaar", "1"); return [...new Set(req.body.delen)].reduce((n, d) => n + maakDeel(s, d, t, me, (soort, id) => plaatsNieuw(req, me, soort, id)), 0); })() };
   });
 }

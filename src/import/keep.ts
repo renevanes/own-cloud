@@ -2,6 +2,7 @@
  * Notities uit Google Keep en taken uit Google Tasks, zoals ze in een Google-export (Takeout) zitten: Keep als één JSON-bestand per
  * notitie, Tasks als één Tasks.json met alle lijsten. Wat er al is (zelfde moment gemaakt) slaan we over, dus opnieuw importeren kan altijd.
  */
+import { binnenIn } from "../omgevingen/binnen.js";
 import { db } from "../db.js";
 import { blocked, formatDay } from "../taken/store.js";
 
@@ -19,7 +20,7 @@ const iso = (v: unknown) => { const n = typeof v === "string" ? Date.parse(v) : 
 const lees = (json: string): Json => { let j; try { j = JSON.parse(json); } catch { /* zie hieronder */ } if (!j || typeof j !== "object" || Array.isArray(j)) throw new Error("niet leesbaar"); return j; };
 const aantal = (table: string, u: number) => db.prepare(`SELECT COUNT(*) FROM ${table} WHERE user_id = ?`).pluck().get(u) as number;
 
-export function importKeep(json: string, u: number, uit: Lijstjes) {
+export function importKeep(json: string, u: number, uit: Lijstjes, binnen = binnenIn(u)) {
   const n = lees(json);
   if (n.isTrashed === true) return;
   const punten = lijst(n.listContent).map((i) => `${i.isChecked === true ? "☑" : "☐"} ${tekst(i.text, 5000)}`);
@@ -38,12 +39,13 @@ export function importKeep(json: string, u: number, uit: Lijstjes) {
   if (er) { uit.skipped++; return; }
   if (aantal("user_notes", u) >= MAX_NOTES) { uit.failed++; return; }
   const nu = Date.now();
-  db.prepare("INSERT INTO user_notes (user_id, title, body, pinned, created, updated) VALUES (?,?,?,?,?,?)").run(u, title, body, n.isPinned === true ? 1 : 0, created ?? nu, updated ?? created ?? nu);
+  const r = db.prepare("INSERT INTO user_notes (user_id, title, body, pinned, created, updated) VALUES (?,?,?,?,?,?)").run(u, title, body, n.isPinned === true ? 1 : 0, created ?? nu, updated ?? created ?? nu);
+  binnen.zet("notitie", Number(r.lastInsertRowid));
   uit.added++;
 }
 
 /** De eigen eerste lijst van Google wordt "Mijn taken"; andere lijsten houden hun naam. Af blijft af. */
-export function importTasks(json: string, u: number, uit: Lijstjes) {
+export function importTasks(json: string, u: number, uit: Lijstjes, binnen = binnenIn(u)) {
   const j = lees(json);
   if (blocked()) throw new Error(blocked()!);
   db.transaction(() => {
@@ -51,11 +53,12 @@ export function importTasks(json: string, u: number, uit: Lijstjes) {
     lijst(j.items).forEach((l, i) => {
       const items = lijst(l.items).filter((t) => t.deleted !== true && tekst(t.title, 500).trim());
       if (!items.length) return;
-      let listId: number | null = null;
+      let listId: number | null = binnen.lijst();
       const naam = tekst(l.title, 100).replace(/\s+/g, " ").trim();
       if (i > 0 && naam) {
         const er = db.prepare("SELECT id FROM task_lists WHERE user_id = ? AND name = ? ORDER BY id").pluck().get(u, naam) as number | undefined;
-        listId = er ?? (aantal("task_lists", u) < 100 ? Number(db.prepare("INSERT INTO task_lists (user_id, name, created) VALUES (?,?,?)").run(u, naam, Date.now()).lastInsertRowid) : null);
+        if (er !== undefined) listId = er;
+        else if (aantal("task_lists", u) < 100) { listId = Number(db.prepare("INSERT INTO task_lists (user_id, name, created) VALUES (?,?,?)").run(u, naam, Date.now()).lastInsertRowid); binnen.zet("takenlijst", listId); }
       }
       for (const t of items) {
         const title = tekst(t.title, 500).replace(/\s+/g, " ").trim(), created = iso(t.created) ?? iso(t.updated), nu = Date.now();
