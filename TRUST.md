@@ -6,7 +6,7 @@ cloud is geen end-to-end versleutelde mailbox of fotobibliotheek; alleen de klui
 | Gegevens | Bescherming en toegang |
 |---|---|
 | Browser/app naar cloud | HTTPS. De server ontsleutelt verzoeken en verwerkt hun inhoud. |
-| Actieve SQLite-database, mail, bijlagen, foto's, thumbnails en bestanden | Gewone serverbestanden. De app scheidt gebruikers met toegangscontroles; iemand met voldoende serverrechten kan inhoud en sleutels lezen. Bij UpCloud krijgt elke nieuwe server een versleutelde schijf (de aanbieder beheert die sleutel); bij andere aanbieders hangt het van hun configuratie af. |
+| Actieve SQLite-database, mail, bijlagen, foto's, thumbnails en bestanden | Gewone serverbestanden. De app scheidt gebruikers met toegangscontroles; iemand met voldoende serverrechten kan inhoud en sleutels lezen. Of de schijf versleuteld is, verschilt per aanbieder: zie [Methoden en sleutels](#methoden-en-sleutels). |
 | Objectopslag/back-ups | Geauthenticeerde AES-GCM-versleuteling met afgeleide cloudsleutels. Alleen objectopslagcredentials geven geen leesbare cloudinhoud, maar objectnamen en groottes kunnen zichtbaar zijn. De master-/herstelsleutel geeft wel toegang. |
 | Node-naar-node | Berichten en bestandsoverdracht zijn versleuteld en geauthenticeerd met afgeleide clustersleutels. Data-nodes hebben de cloudsleutel; witnesses krijgen alleen de sleutel voor clusterberichten, geen database-/blobsleutel. |
 | Beheerkluis | Versleuteld met de wachtwoordzin; Android ontgrendelt via de apparaatbeveiliging. Maak zelf een veilige kopie van kluis en herstelblad. |
@@ -28,6 +28,34 @@ eerder heeft gedownload. Hetzelfde geldt voor een eerder gemaakte export.
 Een bestand of map delen met een link geeft iedereen die de link heeft toegang, ook zonder account. Dat staat uit tot de
 eigenaar het met zijn wachtwoord aanzet. De database bewaart alleen een hash van de link; een link verloopt altijd (hooguit
 90 dagen), kan een wachtwoord hebben en is in te trekken. Bestanden openen daar nooit als webpagina van je cloud.
+
+## Methoden en sleutels
+
+Dit staat ook in de app, bij Meer, Versleuteling (`web/features/versleuteling.js`). Verandert er iets, pas dan beide aan. Er is met opzet geen
+keuze in het algoritme: iedereen krijgt hetzelfde, en wat zwakker blijkt wordt voor iedereen beter.
+
+| Waar | Methode |
+| --- | --- |
+| Kluis | AES-256-GCM op het apparaat; PBKDF2-SHA256 met 1.000.000 rondes; herstelcode van 160 bits |
+| Back-ups en opslag | AES-256-GCM in blokken van 1 MB, sleutels via HKDF-SHA256 uit de herstelsleutel (256 bits) |
+| Tussen servers | AES-256-GCM met een clustersleutel; doorgestuurde bezoekers via HTTPS |
+| App en browser | TLS 1.2 of 1.3 (Caddy) |
+| Mailprogramma's | IMAP en SMTP met TLS 1.2 of hoger |
+| Mail naar buiten | STARTTLS als de ander het aanbiedt, zonder controle van het certificaat |
+| Meldingen | Web Push, RFC 8291 (AES-128-GCM) |
+| Wachtwoorden | scrypt met eigen zout (N=16384, r=8, p=1) |
+| Sleutels van koppelingen, MFA | AES-256-GCM met een sleutel uit het sessiegeheim |
+| Wachtwoorden van opgehaalde postvakken | Geen eigen versleuteling in de database; wel in de back-up |
+| Android | AES-256-GCM met een sleutel in de Android Keystore |
+
+**Schijven.** UpCloud (servers vanaf beveiligingsniveau 2) en AWS: door ons versleuteld aangevraagd. Google Cloud, Azure en Exoscale: versleuteld
+door de aanbieder. Scaleway, Hetzner en OVHcloud: niet door ons geregeld, dus niet versleuteld genoemd. De aanbieder beheert steeds de sleutel; het
+helpt tegen diefstal van een schijf, niet tegen een inbraak op een draaiende server.
+
+**Quantumcomputers.** De cloud biedt voor TLS X25519MLKEM768 aan (Caddy vanaf 2.10, Node 22 met OpenSSL 3.5). Of beide kanten het ook gebruiken
+verschilt; de cloud meet daarom zelf elk uur zijn eigen adres en zijn opslag en toont de uitkomst. Alles met AES-256 en een vaste sleutel hoeft niet
+te veranderen. Nog niet bestand: certificaten, passkeys en de handtekening van de app. Dat vervalsen kan pas als er zo'n computer is en maakt
+oude gegevens niet leesbaar.
 
 ## Kluis
 
