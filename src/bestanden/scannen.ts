@@ -9,12 +9,12 @@
 import { execFile } from "node:child_process";
 import crypto from "node:crypto";
 import fs from "node:fs";
-import os from "node:os";
 import path from "node:path";
 import { promisify } from "node:util";
 import type { FastifyInstance } from "fastify";
 import sharp from "sharp";
 import { db } from "../db.js";
+import { hulp } from "../hulp.js";
 import { requireAuth, uid } from "../auth.js";
 import { integer, object, string } from "../apiContract.js";
 import { ensureLocal } from "../blobs.js";
@@ -150,7 +150,7 @@ async function tesseract(bladen: string[], dir: string, titel: string) {
   const bezig = promisify(execFile)(process.env.EIGEN_TESSERACT ?? "tesseract",
     [lijst, uit, "-l", process.env.EIGEN_OCR_LANGUAGES ?? "eng+nld", "-c", `document_title=${titel}`, "pdf", "txt"],
     { timeout: 60_000 * (bladen.length + 1), maxBuffer: 2 * 1024 ** 2, env: { ...process.env, OMP_THREAD_LIMIT: "1" } });
-  try { if (bezig.child.pid) os.setPriority(bezig.child.pid, 15); } catch { /* al klaar, of het mag hier niet */ }
+  hulp(bezig.child, "tekst lezen in een scan");
   await bezig;
   return { pdf: `${uit}.pdf`, tekst: fs.readFileSync(`${uit}.txt`, "utf8").replaceAll("\f", "\n").trim().slice(0, 1_000_000) };
 }

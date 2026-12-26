@@ -355,6 +355,14 @@ function upcloudRoutes(app: FastifyInstance, ctx: Ctx) {
     return relay(reply, () => api().req("POST", `/server/${s.uuid}/stop`, { stop_server: { stop_type: (req.body as any)?.stop_server?.stop_type === "soft" ? "soft" : "hard", timeout: "60" } }), P);
   });
 
+  // Een server die niet meer antwoordt opnieuw starten; er wordt niets gewist.
+  app.post(`${base}/server/:id/restart`, async (req: Req, reply) => {
+    const o = auth(req, reply); if (!o) return;
+    const s = await api().ownServer(o.id, req.params.id).catch(() => null);
+    if (!s) return notFound(reply);
+    return relay(reply, () => api().req("POST", `/server/${s.uuid}/restart`, { restart_server: { stop_type: "soft", timeout: "120", timeout_action: "destroy" } }), P);
+  });
+
   app.delete(`${base}/server/:id`, async (req: Req, reply) => {
     const o = auth(req, reply); if (!o) return;
     const s = await api().ownServer(o.id, req.params.id).catch(() => null);

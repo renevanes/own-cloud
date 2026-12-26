@@ -32,5 +32,5 @@ test("bijna elke vaste knoptekst in de app heeft een icoon, en elk icoon bestaat
 });
 
 test("de Dienst heeft dezelfde iconen als de cloud", () => {
-  for (const f of ["iconen.js", "knopiconen.js"]) assert.equal(lees(`web-dienst/${f}`), lees(`web/shared/${f}`), `${f}: draai scripts/iconen.sh`);
+  for (const f of ["iconen.js", "knopiconen.js", "tooltip.js"]) assert.equal(lees(`web-dienst/${f}`), lees(`web/shared/${f}`), `${f}: draai scripts/iconen.sh`);
 });

@@ -1,5 +1,6 @@
 import type { ImapFlow } from "imapflow";
 import { db, getSetting, setSetting } from "../db.js";
+import { zwaar } from "../druk.js";
 import { connectImap, countMessages, pullBox, selectable, type BoxState } from "../mail/ophalen.js";
 import { PROEF_UITLEG, proefHoudtMailTegen } from "../mail/bereik.js";
 import { mailSettings } from "../mail/send.js";
@@ -377,7 +378,7 @@ export function kickGmail(): Promise<void> {
   if (running) { again = true; return running; }
   running = (async () => {
     try {
-      do { again = false; await gmailRound(); } while (again);
+      do { again = false; await zwaar("gmail", () => gmailRound()); } while (again);
     } finally {
       running = null;
     }

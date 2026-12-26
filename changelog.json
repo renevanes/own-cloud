@@ -1,5 +1,12 @@
 [
   {
+    "version": "1.176",
+    "date": "2026-12-26",
+    "changes": [
+      "Oude gegevens worden rustiger opgeruimd, zodat je servers er minder werk aan hebben."
+    ]
+  },
+  {
     "version": "1.175",
     "date": "2026-12-26",
     "changes": [

@@ -105,11 +105,11 @@ function createFotobewerken({ api }) {
     });
   }
   /** Vergroot: met één vinger naast de hoeken schuift de foto. */
-  function schuifBeeld(e) { const om = $(".bw-vlak"), van = [e.clientX + om.scrollLeft, e.clientY + om.scrollTop]; if (verg.k > 1) volg(e, om, (m) => { om.scrollLeft = van[0] - m.clientX; om.scrollTop = van[1] - m.clientY; }); }
+  function schuifBeeld(e) { const om = $(".bw-vlak"), s = verg.schaal(), van = [e.clientX / s + om.scrollLeft, e.clientY / s + om.scrollTop]; if (verg.k > 1) volg(e, om, (m) => { om.scrollLeft = van[0] - m.clientX / s; om.scrollTop = van[1] - m.clientY / s; }); }
   function sleep(e) {
     const pak = e.target.closest("[data-hoek]") ?? (verg.k > 1 || kijk || dlg.dataset.tab !== "snij" ? null : e.target.closest(".bw-snij")); if (!pak || kijk) return schuifBeeld(e);
-    const hoek = pak.dataset.hoek ?? "", was = naarScherm(r.snij, r), van = [e.clientX, e.clientY], om = $(".bw-vlak"), bij = [om.scrollLeft, om.scrollTop];
-    volg(e, $(".bw-snij"), (m) => schuif(was, hoek, (m.clientX - van[0] + om.scrollLeft - bij[0]) / vlak.b, (m.clientY - van[1] + om.scrollTop - bij[1]) / vlak.h));
+    const hoek = pak.dataset.hoek ?? "", was = naarScherm(r.snij, r), van = [e.clientX, e.clientY], om = $(".bw-vlak"), bij = [om.scrollLeft, om.scrollTop], s = verg.schaal(); // s: grotere letters
+    volg(e, $(".bw-snij"), (m) => schuif(was, hoek, ((m.clientX - van[0]) / s + om.scrollLeft - bij[0]) / vlak.b, ((m.clientY - van[1]) / s + om.scrollTop - bij[1]) / vlak.h));
   }
 
   /** Hoe breed en hoog de foto op het scherm is, na het draaien. */
@@ -172,7 +172,7 @@ function createFotobewerken({ api }) {
       <div role="tabpanel" data-paneel="licht" aria-label="Licht en kleur" hidden><div class="row">${knop("data-vanzelf", "zon", "Verbeteren")}${knop('data-grijs aria-pressed="false"', "weergave", "Zwart-wit")}</div>${SCHUIVEN.map(([k, n]) => `<label class="pf-schuif"><span>${n}</span><input type="range" name="${k}" min="-100" max="100" step="5"></label>`).join("")}</div></div>
       <div class="bw-tabs" role="tablist" data-geen-icoon aria-label="Wat wil je doen">${[["snij", "Bijsnijden"], ["licht", "Licht en kleur"], ["zwart", "Zwart maken"]].map(([t, n]) => `<button type="button" role="tab" data-naar="${t}">${n}</button>`).join("")}</div></div>`;
     const img = new Image(), fout = (t) => { $(".error").textContent = t; };
-    verg = vergroten($(".bw-vlak"), { inhoud: () => $(".bw-foto"), zet: () => { if (origineel) teken(); }, begin: () => afbreek?.(), kan: () => !!origineel }); $(".bw-om").append(verg.balk);
+    verg = vergroten($(".bw-vlak"), { inhoud: () => $(".bw-foto"), zet: () => { if (origineel) teken(); }, begin: () => afbreek?.(), kan: () => !!origineel, wiel: true }); $(".bw-om").append(verg.balk);
     $("[data-dicht]").onclick = sluit; $("[data-stapterug]").onclick = stapTerug; $("[data-kijk-knop]").onclick = () => { if (origineel) zetKijk(!kijk); };
     dlg.onclick = dlg.onchange = dlg.onkeyup = vast; const op = (naam, doe) => { $(`[data-${naam}]`).onclick = () => { if (origineel) { zetKijk(false); doe(); } }; };
     op("draai", draai);

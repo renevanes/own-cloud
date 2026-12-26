@@ -111,6 +111,8 @@ import { inhoudRoutes } from "./photos/inhoud/index.js";
 import { betekenisRoutes } from "./betekenis/index.js";
 import { resourceRoutes } from "./resourceRoutes.js";
 import { opslagRoutes } from "./opslag/index.js";
+import { startDruk, zwaarRonde } from "./druk.js";
+import "./drukmelding.js";
 import { startInpakken } from "./opslag/inpakken.js";
 import { capabilityRoutes } from "./capabilities.js";
 import { bestandenRoutes } from "./bestanden/routes.js";
@@ -365,14 +367,15 @@ export async function buildApp() {
   const volgTimer = setInterval(() => void volgRonde().catch((e) => console.error("agenda volgen:", (e as Error).message)), 60_000);
   volgTimer.unref(); app.addHook("onClose", async () => { clearInterval(volgTimer); });
   meldTimer.unref(); app.addHook("onClose", async () => { clearInterval(meldTimer); });
+  const stopDruk = startDruk(); app.addHook("onClose", async () => stopDruk());
   const stopInpakken = startInpakken(); app.addHook("onClose", async () => stopInpakken());
   const importTimer = setInterval(() => void drainImports().catch((e) => console.error("import:", (e as Error).message)), 10_000);
   importTimer.unref(); app.addHook("onClose", async () => { clearInterval(importTimer); });
-  const mediaTimer = setInterval(() => void drainMedia().catch((e) => console.error("fotoverwerking:", (e as Error).message)), 10_000);
+  const mediaTimer = setInterval(() => void zwaarRonde("fototekst", () => drainMedia()).catch((e) => console.error("fotoverwerking:", (e as Error).message)), 10_000);
   mediaTimer.unref(); app.addHook("onClose", async () => { clearInterval(mediaTimer); });
-  const scanTimer = setInterval(() => void drainScans().catch((e) => console.error("scans:", (e as Error).message)), 10_000);
+  const scanTimer = setInterval(() => void zwaarRonde("scans", () => drainScans()).catch((e) => console.error("scans:", (e as Error).message)), 10_000);
   scanTimer.unref(); app.addHook("onClose", async () => { clearInterval(scanTimer); });
-  const documentTimer = setInterval(() => void drainDocumenten().catch((e) => console.error("documenten:", (e as Error).message)), 10_000);
+  const documentTimer = setInterval(() => void zwaarRonde("documenten", () => drainDocumenten()).catch((e) => console.error("documenten:", (e as Error).message)), 10_000);
   const inkoopTimer = setInterval(() => void drainInkoop().catch((e) => console.error("inkoop:", (e as Error).message)), 15_000);
   documentTimer.unref(); app.addHook("onClose", async () => { clearInterval(documentTimer); });
   inkoopTimer.unref(); app.addHook("onClose", async () => { clearInterval(inkoopTimer); });
@@ -382,7 +385,7 @@ export async function buildApp() {
   // De lijst met schermen en instellingen maken kost even: niet pas bij de eerste zoekvraag.
   const wijzerTimer = setTimeout(() => { try { wijzers(kijker(OWNER_ID)); } catch (e) { console.error("wegwijzer:", (e as Error).message); } }, 20_000);
   wijzerTimer.unref(); app.addHook("onClose", async () => { clearTimeout(wijzerTimer); });
-  const faceTimer = setInterval(() => void drainFaces().catch((e) => console.error("gezichtsherkenning:", (e as Error).message)), 10_000);
+  const faceTimer = setInterval(() => void zwaarRonde("gezichten", () => drainFaces()).catch((e) => console.error("gezichtsherkenning:", (e as Error).message)), 10_000);
   faceTimer.unref(); app.addHook("onClose", async () => { clearInterval(faceTimer); });
   const trashTimer = setInterval(() => { try { purgeTrash(); purgeVersies(); purgeLinks(); purgeTaken(); purgeKluis(); purgeAppbackups(); nabestaandenRonde(); zakgeldRonde(); contactRonde(); geldRonde(); void betaalRonde().catch((e) => console.error("betaallinks:", (e as Error).message)); void aanleverRonde(); weekRonde(); herhaalRonde(); abonnementRonde(); void kindRonde().catch((e) => console.error("kinderen:", (e as Error).message)); } catch (e) { console.error("prullenbak:", (e as Error).message); } }, 3600_000);
   trashTimer.unref(); app.addHook("onClose", async () => { clearInterval(trashTimer); });

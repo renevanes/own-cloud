@@ -64,12 +64,13 @@ dialog h2 { margin: 0 0 8px; font-size: 19px; overflow-wrap: anywhere; }
 dialog form { display: grid; gap: 12px; }
 dialog .keuze { width: 100%; justify-content: flex-start; background: none; gap: 14px; }
 dialog .keuze:hover { background: var(--sunk); }
-dialog.kijker { width: 100vw; height: 100dvh; max-width: none; max-height: none; padding: 0; border-radius: 0; background: #0a0d0c; color: #fff; }
+dialog.kijker { width: calc(100vw / var(--zoom, 1)); height: calc(100dvh / var(--zoom, 1)); max-width: none; max-height: none; padding: 0; border-radius: 0; background: #0a0d0c; color: #fff; }
 .kijker[open] { display: flex; flex-direction: column; }
 .kijker .balk { display: flex; align-items: center; gap: 4px; padding: 8px 8px 8px 16px; font-size: 14px; }
 .kijker .balk span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .kijker button { background: #ffffff1c; color: #fff; }
 .kijker .beeld { flex: 1; min-height: 0; display: grid; place-items: safe center; overflow: auto; }
+.kijker .beeld:has(> img, > video) { grid-template: minmax(0, 1fr) / minmax(0, 1fr); }
 .kijker img, .kijker video { max-width: 100%; max-height: 100%; object-fit: contain; }
 .kijker pre { justify-self: stretch; align-self: start; min-height: 100%; margin: 0; padding: 18px; white-space: pre-wrap; overflow-wrap: anywhere; font: 14px/1.5 ui-monospace, monospace; background: var(--panel); color: var(--text); }
 .kijker canvas { background: #fff; }

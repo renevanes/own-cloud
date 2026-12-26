@@ -4,6 +4,8 @@
 export const runtime = {
   enabled: false,
   isLeader: (): boolean => true,
+  /** Nam deze server de leiding over omdat de vorige stil viel (dus niet gepland)? */
+  overgenomen: (): boolean => false,
   /** Waar API-verzoeken heen moeten als deze node geen leider is (null = zelf afhandelen). */
   leaderApiUrl: (): string | null => null,
   apiServername: undefined as string | undefined,
