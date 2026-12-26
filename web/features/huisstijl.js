@@ -27,7 +27,7 @@ function maak({ api, esc, section }) {
     for (const m of document.querySelectorAll("#login .merk, #invite .merk, .topbar .merk")) m.outerHTML = h.logo ? `<img class="merk" src="${esc(h.logo)}" alt="">` : MERK;
     inlogkop.textContent = naam; onder.hidden = voet.hidden = !eigen; inlogtekst.hidden = !!h.naam;
     if (h.logo) kopLogo.src = h.logo;
-    regel.innerHTML = h.naam ? `<b>${esc(h.naam)}</b> · Eigen Cloud` : "Eigen Cloud";
+    regel.innerHTML = h.naam ? `<b>${esc(h.naam)}</b><span>· Eigen Cloud</span>` : "Eigen Cloud";
     balk.innerHTML = eigen ? `<img class="merk" src="${esc(h.logo)}" alt=""><b>${esc(naam)}</b>${link()}` : "";
   }
   async function haal() {
@@ -49,7 +49,7 @@ function maak({ api, esc, section }) {
       ${v && !eigen ? `<p><button type="button" class="primary" data-facturen>${icoon("bon")}Overnemen van je facturen</button></p>` : ""}
       <form class="form narrow-form"><label>Naam<input name="naam" maxlength="40" value="${esc(d.naam ?? "")}" placeholder="${esc(v?.naam || inlogNaam)}" autocomplete="organization" enterkeyhint="done"></label>
       <div class="huis-logo">${d.logo ? `<img src="${esc(d.logo)}" alt="Je logo">` : ""}<label class="btn ghost">${icoon("upload")}${d.eigenLogo ? "Ander logo" : "Logo kiezen"}<input type="file" name="logo" accept="image/png,image/jpeg,image/webp,image/svg+xml" hidden></label>${d.eigenLogo ? '<button type="button" class="ghost" data-logo-weg>Logo weghalen</button>' : ""}</div>
-      <fieldset class="huis-kleuren"><legend>Kleur</legend>${KLEUREN.map(([k, naam]) => `<button type="button" data-kleur="${k}" data-geen-icoon style="--k:${k}" title="${naam}" aria-label="${naam}" aria-pressed="${(d.kleur ?? KLEUREN[0][0]) === k}"></button>`).join("")}<input type="color" name="kleur" value="${d.kleur ?? KLEUREN[0][0]}" title="Eigen kleur" aria-label="Eigen kleur"></fieldset>
+      <div class="huis-kleuren" role="group" aria-label="Kleur"><span>Kleur</span>${KLEUREN.map(([k, naam]) => `<button type="button" data-kleur="${k}" data-geen-icoon style="--k:${k}" title="${naam}" aria-label="${naam}" aria-pressed="${(d.kleur ?? KLEUREN[0][0]) === k}"></button>`).join("")}<input type="color" name="kleur" value="${d.kleur ?? KLEUREN[0][0]}" title="Eigen kleur" aria-label="Eigen kleur"></div>
       ${d.aangepast ? '<p class="muted"><small>Je kleur is voor tekst en knoppen iets donkerder gemaakt, zodat alles goed leesbaar blijft.</small></p>' : ""}
       <label class="check"><input type="checkbox" name="buiten" ${d.buiten ? "checked" : ""}> Ook op het inlogscherm en bij gedeelde links</label></form>
       <p role="status" class="muted">${esc(tekst)}</p>${eigen ? '<button type="button" class="ghost" data-terugzetten>Terug naar Eigen Cloud</button>' : ""}`;

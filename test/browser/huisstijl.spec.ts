@@ -16,13 +16,13 @@ test.afterEach(async ({ request }) => { await request.delete("/api/huisstijl", {
 
 test.describe("op de telefoon", () => {
   test.use({ viewport: { width: 360, height: 740 }, hasTouch: true });
-  test("naam, logo en kleur kiezen, meteen in de kop, en weer terug", async ({ page }) => {
+  test("naam, logo en kleur kiezen, meteen in de kop, en weer terug", async ({ page, request }) => {
     await page.goto("/"); await inloggen(page);
     await expect(page.locator(".kop-naam small")).toBeHidden(); // zonder huisstijl zoals altijd
     const groen = await accent(page);
     await page.goto("/#instellingen/huisstijl");
     await page.locator("[name=naam]:visible").fill("Van der Heijden Bouwadvies"); await page.locator("[name=naam]:visible").press("Enter");
-    await expect(page.locator(".kop-naam small")).toHaveText("Van der Heijden Bouwadvies · Eigen Cloud");
+    await expect(page.locator(".kop-naam small")).toHaveText("Van der Heijden Bouwadvies· Eigen Cloud");
     await page.locator(".huis-logo input[type=file]").setInputFiles({ name: "logo.png", mimeType: "image/png", buffer: await logo() });
     await expect(page.locator("[data-logo-weg]")).toBeVisible();
     await expect.poll(() => accent(page)).not.toBe(groen); // de kleur komt uit het logo
@@ -34,6 +34,10 @@ test.describe("op de telefoon", () => {
     expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(360);
     await expect(page).toHaveTitle("Van der Heijden Bouwadvies"); await foto(page, "huisstijl-telefoon");
     await page.goto("/#instellingen"); const link = page.locator("[data-sec=meer] .werkt-op"); await expect(link).toHaveAttribute("href", /own-cloud/); await foto(page, "huisstijl-meer");
+    // Ook met de knop voor omgevingen ernaast past alles in de kop.
+    await request.post("/api/omgevingen/begin", { headers: kop }); await page.goto("/#vandaag"); await page.reload(); await expect(page.locator(".bovenbalk [data-omgeving-knop]")).toBeVisible();
+    const rand = (s: string, k: "left" | "right") => page.locator(s).evaluate((e, k) => e.getBoundingClientRect()[k], k);
+    expect(await rand(".kop-naam small b", "right")).toBeLessThanOrEqual(await rand(".bovenbalk [data-omgeving-knop]", "left")); await foto(page, "huisstijl-omgeving");
     await page.goto("/#instellingen/huisstijl"); await page.locator("[data-terugzetten]").click();
     await expect(page.locator(".kop-naam small")).toBeHidden(); expect(await accent(page)).toBe(groen);
   });
@@ -48,5 +52,5 @@ test("op de computer: een eigen kop, het inlogscherm en ook in het donker", asyn
   const balk = page.locator(".huisbalk"); await expect(balk.locator("b")).toHaveText("Heijden <b>Bouw</b>"); await expect(balk.getByRole("link", { name: "Werkt op Eigen Cloud" })).toBeVisible();
   await expect(page.locator("#logout")).toBeInViewport({ ratio: 1 }); await foto(page, "huisstijl-computer");
   await page.goto("/#mail"); await foto(page, "huisstijl-mail");
-  await page.emulateMedia({ colorScheme: "dark" }); expect(await accent(page)).not.toBe("#52c9a0"); await foto(page, "huisstijl-donker");
+  await page.emulateMedia({ colorScheme: "dark" }); expect(await accent(page)).not.toBe("#52c9a0"); await page.waitForTimeout(process.env.SHOTS ? 500 : 0); await foto(page, "huisstijl-donker");
 });

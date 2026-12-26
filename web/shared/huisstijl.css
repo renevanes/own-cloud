@@ -1,7 +1,7 @@
 /* Een eigen naam, logo en kleur voor de cloud (features/huisstijl.js, src/huisstijl). De kleuren zelf staan in /huisstijl.css. */
 img.merk { object-fit: contain; }
 .huisbalk { display: none; }
-.kop-naam { flex: 1; display: grid; min-width: 0; }
+.kop-naam { flex: 1; display: grid; grid-template-columns: minmax(0, 1fr); min-width: 0; }
 .kop-naam small, .kop-logo { display: none; }
 .werkt-op { color: var(--muted); font-size: 12px; }
 
@@ -18,16 +18,19 @@ img.merk { object-fit: contain; }
 @media (max-width: 900px) {
   html[data-huisstijl] .bovenbalk .kop-logo { display: block; width: 30px; height: 30px; margin-right: 10px; }
   html[data-huisstijl] .bovenbalk #kopTerug:not([hidden]) ~ .kop-logo { display: none; }
-  html[data-huisstijl] .kop-naam small { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--muted); font-size: 11px; line-height: 1.25; }
-  html[data-huisstijl] .kop-naam small b { color: var(--accent); font-weight: 600; }
+  html[data-huisstijl] .kop-naam small { display: flex; gap: 4px; white-space: nowrap; color: var(--muted); font-size: 11px; line-height: 1.25; }
+  html[data-huisstijl] .kop-naam small span { flex: none; }
+  html[data-huisstijl] .kop-naam small b { min-width: 0; overflow: hidden; text-overflow: ellipsis; color: var(--accent); font-weight: 600; }
+  /* Staat de knop voor omgevingen ernaast, dan gaat de eigen naam voor. */
+  html[data-huisstijl] .bovenbalk:has(.omg-knop:not([hidden])) .kop-naam small b ~ span { display: none; }
   html[data-huisstijl] #schermTitel { font-size: 18px; line-height: 1.2; }
 }
 
-.huis-kleuren { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 0; padding: 0; border: 0; }
-.huis-kleuren legend { padding: 0 0 6px; color: var(--muted); font-size: 13px; }
+.huis-kleuren { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.huis-kleuren > span { flex-basis: 100%; color: var(--muted); font-size: 13px; }
 .huis-kleuren button { width: 40px; min-height: 40px; padding: 0; border: 3px solid var(--panel); border-radius: 50%; background: var(--k); }
 .huis-kleuren button[aria-pressed=true] { box-shadow: 0 0 0 2px var(--text); }
-.huis-kleuren input[type=color] { width: 56px; height: 40px; padding: 3px; }
+.huis-kleuren input[type=color] { flex: none; width: 56px; height: 40px; min-height: 0; padding: 3px; }
 .huis-logo { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
 .huis-logo img { width: 56px; height: 56px; object-fit: contain; }
-.huis-logo .btn { cursor: pointer; }
+.form .huis-logo .btn { display: inline-flex; flex-direction: row; width: auto; cursor: pointer; }
