@@ -122,10 +122,10 @@ export const HEET: Record<string, string> = {
   "koppeling-bij": "Koppeling toegevoegd", "koppeling-weg": "Koppeling weggehaald", "sleutel-bij": "Sleutel gegeven", "sleutel-weg": "Sleutel ingetrokken", "app-bij": "App toegevoegd", "app-weg": "App weggehaald", "meekijk-open": "Meekijken toegestaan", "meekijk-begin": "Meekijken begonnen", "meekijk-stop": "Meekijken gestopt",
   "nabestaande-vraagt": "Nabestaande vraagt toegang", "nabestaande-binnen": "Nabestaande heeft toegang", "keuken-bij": "Keukenscherm gekoppeld", "noodhulp-bij": "Noodhulp aangewezen", "noodhulp-weg": "Noodhulp weggehaald", "noodhulp-vraagt": "Noodhulp gevraagd", "noodhulp-ja": "Noodhulp goedgevonden", "noodhulp-open": "Noodhulp vanzelf geopend", "noodhulp-stop": "Noodhulp gestopt", "noodhulp-doet": "Noodhulp deed iets", onderhoud: "Onderhoud", weg: "Verwijderd", "logboek-mee": "Logboek opgeslagen",
   "veilig-nieuw": "Ingelogd op een nieuw apparaat", "veilig-mislukt": "Inloggen mislukt", "veilig-geblokkeerd": "Bezoeker geblokkeerd", "veilig-wachtwoord": "Wachtwoord gewijzigd", "veilig-tweestap-aan": "Tweede inlogstap aan", "veilig-tweestap-uit": "Tweede inlogstap uit",
-  "veilig-mail-open": "Mail naar buiten open", "veilig-mail-dicht": "Mail naar buiten dicht", "veilig-links-open": "Delen met een link aan", "veilig-links-dicht": "Delen met een link uit", "veilig-cloud-bij": "Sleutel van aanbieder ingevuld", "veilig-cloud-weg": "Sleutel van aanbieder weggehaald",
+  "veilig-mail-open": "Mail naar buiten open", "veilig-mail-dicht": "Mail naar buiten dicht", "veilig-links-open": "Delen met een link aan", "veilig-links-dicht": "Delen met een link uit", "veilig-cloud-bij": "Sleutel van aanbieder ingevuld", "veilig-cloud-weg": "Sleutel van aanbieder weggehaald", "veilig-server-bij": "Opdracht voor een eigen server gemaakt",
 };
 /** Gewoon inloggen op een bekend apparaat staat er niet in: dat zegt een ander niets. */
-const VEILIG = ["nieuw", "mislukt", "geblokkeerd", "wachtwoord", "tweestap-aan", "tweestap-uit", "mail-open", "mail-dicht", "links-open", "links-dicht", "cloud-bij", "cloud-weg"];
+const VEILIG = ["nieuw", "mislukt", "geblokkeerd", "wachtwoord", "tweestap-aan", "tweestap-uit", "mail-open", "mail-dicht", "links-open", "links-dicht", "cloud-bij", "cloud-weg", "server-bij"];
 
 export interface Logregel { at: number; soort: string; wie: string; /** Deed iemand dit die geen gebruiker is? */ buiten: boolean; over: string | null; detail: string; aantal: number }
 /** `over`: alleen regels over deze persoon (zijn eigen regels mag iedereen lezen). */

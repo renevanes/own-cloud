@@ -98,6 +98,7 @@ async function ronde(svc: ClusterService, nu: number, vraag: typeof vraagStand) 
         tekst: haaltTerug ? "Je cloud werkt gewoon door. Deze server haalt je gegevens terug en doet daarna vanzelf weer mee."
           : kan && keuze(svc, "herstarten").wijze === "vraag" ? "Je cloud werkt gewoon door. Duurt het langer dan tien minuten, dan vraagt hij of hij deze server opnieuw mag starten."
           : kan ? "Je cloud werkt gewoon door. Duurt het langer dan tien minuten, dan start hij deze server zelf opnieuw. Er wordt niets gewist."
+          : n.provider === "manual" ? "Je cloud werkt gewoon door. Dit is je eigen server: kijk of hij aanstaat en internet heeft. Daarna doet hij vanzelf weer mee."
           : "Je cloud werkt gewoon door. Deze server kan je cloud niet zelf opnieuw starten; doe dat bij de aanbieder als het lang duurt." });
     }
     const keren = (s.herstart ?? []).filter((t) => nu - t < ETMAAL);

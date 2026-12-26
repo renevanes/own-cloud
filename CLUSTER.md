@@ -156,6 +156,31 @@ Zware acties mogen de cloud niet laten omvallen, en valt er toch een server om, 
 Naspelen met echte processen en een echte Caddy: `CADDY=/pad/naar/caddy npx tsx scripts/proef-storing.ts 1000`. Gemeten op 26-12-2026, met een lopende
 import en een hoofdserver die een halve minuut wegblijft en daarna alles terughaalt: aan beide deuren 8 tot 10 seconden geen antwoord (vóór deze aanpak: 36 seconden bij de hoofdserver, zolang hij weg was).
 
+## Eigen servers
+
+Elke rol kan op je eigen apparatuur draaien. In de app: Meer, Mijn cloud, Servers en aanbieders, **Eigen servers**. Kies een rol, geef de naam en je
+wachtwoord, en plak de opdracht op de machine (`src/cluster/eigenserver.ts`).
+
+| | Hoofdcloud of reserve | Scheidsrechter |
+|---|---|---|
+| Processor, minstens / beter | 1 kern / 2 kernen | 1 kern |
+| Geheugen, minstens / beter | 2 GB / 4 GB | 1 GB |
+| Vrije schijf, minstens | 25 GB, en meer naarmate je meer bewaart (1,25 keer je gegevens plus 10 GB) | 10 GB |
+| Vrije schijf, beter | 3 keer je gegevens plus 10 GB, minstens 80 GB, SSD | 20 GB |
+| Uploaden, minstens / beter | 10 / 50 Mbit/s | elke vaste lijn |
+| Poorten open (TCP) | 25, 80, 443, 465, 993, 7946 | 7946 |
+
+Altijd nodig: een 64-bits processor van Intel of AMD (nog geen ARM: het image en de AI-motor zijn alleen voor x86-64 gebouwd), Ubuntu 22.04+ of Debian 12+,
+altijd aan, en een vast IPv4-adres dat van buiten te bereiken is. Achter één adres past één server met gegevens. De assistent met het model
+Middel vraagt 4 GB en 2 kernen, met Groot 8 GB en 4 kernen (`motor/modellen.json`).
+
+- De getallen staan in `src/cluster/eigeneisen.ts`; het scherm toont ze en het script weigert een machine die eronder zit. Het geheugen in rust is
+  gemeten (210 MB met een lege cloud, een scheidsrechter 110 MB). De uploadsnelheden zijn een richtlijn, geen meting.
+- **De code** in de opdracht laat één server toe, geldt twee uur en staat alleen als hash in de database. De configuratie gaat ermee versleuteld over de lijn.
+- **De machine** houdt zijn eigen SSH-, Docker- en firewallinstellingen; staat `ufw` aan, dan komen alleen de poorten erbij. Weghalen: `sudo /opt/eigen/weg.sh ja`.
+- **Valt hij uit**, dan komt er niet vanzelf een betaalde server voor in de plaats, en opnieuw starten kan alleen jij. Je krijgt bericht.
+- **Nog niet geprobeerd op een echte machine.** Het aansluiten is getest met echte processen, het script op een nagebootste machine.
+
 ## Bijwerken naar een nieuwe versie
 
 Elke build op `main` maakt nieuwe images met een versienummer (`<package.json-versie>.<bouwnummer>`). De leider kijkt
@@ -256,7 +281,7 @@ weggehaald als geen enkele rij het meer gebruikt.
 - **Mailreputatie.** Elke nieuwe server heeft een nieuw IP-adres. Bij Hetzner moet je poort 25 laten openzetten, en ook andere aanbieders blokkeren die vaak standaard. Gebruik daarom `SMTP_RELAY` (bijv. Scaleway TEM, Frans) voor uitgaande mail: dan maakt verhuizen niets uit voor je bezorging.
 - **DNS-01-certificaten** vereisen het Caddy-image uit `Dockerfile.caddy` (modules `caddy-dns/desec`, `caddy-dns/hetzner/v2`, `caddy-dns/scaleway`, `caddy-dns/ovh` en, voor de Eigen Cloud Dienst, `caddy-dns/acmedns`). Alleen met DNS bij Exoscale gebruikt Caddy HTTP-01 (zie PROVIDERS.md). Controleer of je Hetzner-zone al naar de Cloud-API is gemigreerd.
 - **deSEC** hanteert standaard een minimale TTL van 1 uur. Dat is geen probleem voor failover (die hangt niet van DNS af), alleen voor het toevoegen van nieuwe IP-adressen.
-- **Witness**: elke node die stemt maar geen data heeft volstaat, dus ook een Raspberry Pi thuis in Rotterdam (`kind: "witness"`, handmatig).
+- **Scheidsrechter**: elke server die stemt maar geen gegevens heeft volstaat, dus ook een kleine machine thuis (zie Eigen servers). Een Raspberry Pi kan nog niet.
 - **De aanbieder van een draaiende server** kan in theorie altijd bij het geheugen. Versleuteling beschermt je opslag, je back-ups en de perioden waarin alles slaapt.
 - **Tijd**: de nodes vergelijken tijdstempels (±60 s), dus NTP moet aan staan. Cloud-init installeert chrony.
 

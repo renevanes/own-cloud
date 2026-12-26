@@ -1,0 +1,6 @@
+{
+ "Deze cloud draait op één losse server en kan er nog geen andere bij hebben.": "This cloud runs on one single server and cannot add others yet.",
+ "Een eigen server mag erbij: {0}": "An own server may join: {0}",
+ "Deze opdracht is verlopen of al gebruikt. Maak in de app een nieuwe.": "This command has expired or was already used. Create a new one in the app.",
+ "Je cloud ziet het internetadres van deze machine niet. Maak in de app een nieuwe opdracht en vul het adres daar in.": "Your cloud cannot see this machine's internet address. Create a new command in the app and enter the address there."
+}

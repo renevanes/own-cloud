@@ -12,6 +12,7 @@ import { isNotLeader } from "./fence.js";
 import type { Placement } from "./config.js";
 import { place, role } from "./places.js";
 import { magVervangen } from "../onderhoud/ingreep.js";
+import { zelfToegevoegd } from "./eigeneisen.js";
 import { klaar, vertel } from "../onderhoud/keuze.js";
 import { stilSinds } from "./stil.js";
 import { oudeSchijf, zelfdeServer } from "./zelfdeserver.js";
@@ -120,7 +121,7 @@ export function startVersie(doel: Release | null, nieuwste: Release | null, hier
  * Welke versie een nieuwe server krijgt. Na een update: precies die versie — uit je eigen opslag als daar een kopie
  * van staat, anders vast (image@sha256) uit de registry. Daarvoor: wat er in je opslag staat, anders :latest.
  */
-async function imageSource(svc: ClusterService, store: import("./stores.js").ObjectStore) {
+export async function imageSource(svc: ClusterService, store: import("./stores.js").ObjectStore) {
   const target = startVersie(updateTarget(svc), latestKnown(svc), VERSION());
   if (!target) return imageUrls(store);
   const tar = imageTar(svc);
@@ -374,7 +375,8 @@ export async function autoHeal(svc: ClusterService) {
   // 1. Onbereikbare nodes vervangen.
   const since = svc.raft.status().leaderSince ?? Date.now();
   for (const n of svc.nodes("status = 'ready'")) {
-    if (n.id === svc.self.id || busyNodes.has(n.id) || updating.has(n.id)) continue;
+    // Voor een server die je zelf hebt toegevoegd komt er niet ongevraagd een betaalde in de plaats.
+    if (n.id === svc.self.id || zelfToegevoegd(n) || busyNodes.has(n.id) || updating.has(n.id)) continue;
     // Wisselt de leiding, dan telt het gewoon door (stil.ts).
     const last = Math.max(svc.raft.peers.get(n.id)?.lastContact ?? 0, stilSinds(svc, n.id) ?? since);
     if (Date.now() - last > pol.autoReplaceAfterMin * 60_000) {
@@ -394,7 +396,7 @@ export async function autoHeal(svc: ClusterService) {
   openJobs = loadOpen();
   for (const kind of ["data", "witness"] as const) {
     const want = kind === "data" ? pol.minDataNodes : pol.witnesses;
-    const have = svc.nodes(`status IN ('provisioning','syncing','ready') AND kind = '${kind}'`).filter((n) => !busyNodes.has(n.id)).length;
+    const have = svc.nodes(`status IN ('provisioning','syncing','ready') AND kind = '${kind}'`).filter((n) => !busyNodes.has(n.id) && !(zelfToegevoegd(n) && n.status === "provisioning")).length;
     // Een verhuizing telt als één node in aanbouw (de spawn-job die hij maakt niet nog eens meetellen).
     const moves = openJobs.filter((j) => j.type === "move" && kindOf(j) === kind).length;
     const spawns = openJobs.filter((j) => j.type === "spawn" && kindOf(j) === kind).length;

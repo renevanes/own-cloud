@@ -1,0 +1,2 @@
+Eigen servers: laat je cloud op je eigen machine draaien, als hoofdcloud, reserve of scheidsrechter. Je vindt het bij Mijn cloud, Servers en aanbieders.
+Per rol zie je vooraf wat je nodig hebt: processor, geheugen, schijf, internet en open poorten.

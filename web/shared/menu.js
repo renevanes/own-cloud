@@ -106,6 +106,7 @@ export const MENU = {
   plekken: { naam: "Servers en aanbieders", onder: "mijncloud", als: ["eigenaar"], regels: [
     { naar: "nodes", naam: "Waar draait je cloud", sub: "De kaart met je servers", icoon: "kaart", als: ["cluster"] },
     { sec: "clouds", naam: "Mijn clouds", sub: "Welke je gebruikt en hoe je er een instelt", icoon: "server" },
+    { sec: "eigenserver", naam: "Eigen servers", sub: "Thuis of op kantoor, en wat je nodig hebt", icoon: "server" },
     { sec: "profiel", naam: "Profiel", sub: "Zuinig, snel of extra veilig", icoon: "weergave" },
     { sec: "soevereiniteit", naam: "Soevereiniteit", sub: "Wie macht heeft over je cloud", icoon: "wereld" },
   ] },

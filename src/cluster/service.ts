@@ -23,6 +23,7 @@ import { caddyfile } from "./cloudinit.js";
 import { geremd, volg } from "../druk.js";
 import { schijfVol } from "../schijfruimte.js";
 import { runtime } from "./runtime.js";
+import { eigenRonde } from "./eigenserver.js";
 import { stilRonde } from "./stil.js";
 import { schijfRonde, eisPlaatsVoorBackup } from "./schijfwacht.js";
 import { terugRonde } from "./terug.js";
@@ -485,6 +486,7 @@ export class ClusterService {
     await runJobs(this);
     if (this.due("heal", 5_000)) await autoHeal(this);
     if (this.due("terug", 5_000)) await terugRonde(this);
+    if (this.due("eigen", 5_000)) void eigenRonde(this).catch((e) => { if (!isNotLeader(e)) console.error("eigen server:", (e as Error).message); });
     if (this.due("stil", 5_000)) void stilRonde(this).catch((e) => { if (!isNotLeader(e)) console.error("stille servers:", (e as Error).message); });
     if (this.due("ingreep", 5 * 60_000)) void ingreepRonde(this).catch((e) => { if (!isNotLeader(e)) console.error("onderhoud:", (e as Error).message); });
     if (this.due("profiel", 5_000)) await profielRonde(this).catch((e) => { if (isNotLeader(e)) throw e; console.error("profiel:", (e as Error).message); });

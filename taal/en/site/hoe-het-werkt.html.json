@@ -56,5 +56,16 @@
  "Jij zegt wat je belangrijk vindt": "You say what matters to you",
  "Zo goedkoop mogelijk, snel, veel ruimte of altijd bereikbaar: je kiest een profiel en ziet meteen waar je servers dan staan en wat het kost. Wil je dat, dan verhuist je cloud vanzelf mee als er een betere plek is, binnen het bedrag dat jij instelt. Eerst staat alles op de nieuwe plek, pas daarna gaat de oude weg.": "As cheap as possible, fast, lots of space or always within reach: you choose a profile and see at once where your servers will be and what it costs. If you want, your cloud moves by itself when there is a better place, within the amount you set. Everything is in the new place first, and only then does the old one go.",
  "<b>Je adres.</b> Met een eigen domeinnaam neem je je adres altijd mee naar een andere aanbieder.": "<b>Your address.</b> With your own domain name, you can always take your address to another provider.",
- "Een vangnet voor wat overblijft": "A safety net for the rest"
+ "Een vangnet voor wat overblijft": "A safety net for the rest",
+ "Wat een eigen server nodig heeft": "What your own server needs",
+ "Elke rol kan op een machine thuis of op kantoor draaien. In de app kies je een rol en krijg je één opdracht om op die machine te plakken.": "Every role can run on a machine at home or at the office. In the app you choose a role and get one command to paste on that machine.",
+ "Hoofdserver of reserve": "Main server or standby",
+ "1 kern, liever 2": "1 core, preferably 2",
+ "2 GB, liever 4 GB": "2 GB, preferably 4 GB",
+ "25 GB, en meer als je veel bewaart. Reken op drie keer je gegevens.": "25 GB, and more if you store a lot. Count on three times your data.",
+ "10 GB": "10 GB",
+ "10 Mbit/s, liever 50 Mbit/s": "10 Mbit/s, preferably 50 Mbit/s",
+ "Open poorten": "Open ports",
+ "25, 80, 443, 465, 993 en 7946": "25, 80, 443, 465, 993 and 7946",
+ "Verder: een 64-bits processor van Intel of AMD, Ubuntu 22.04 of Debian 12 (of nieuwer), dag en nacht aan, en een vast IPv4-adres. Voor een kopie op je NAS is alleen opslag nodig.": "Also: a 64-bit Intel or AMD processor, Ubuntu 22.04 or Debian 12 (or newer), on day and night, and a fixed IPv4 address. A copy on your NAS only needs storage."
 }

@@ -1,0 +1,43 @@
+import { test, expect } from "@playwright/test";
+import { eisen } from "../../src/cluster/eigeneisen.js";
+// De nagebootste stand van het cluster komt via page.route; een service worker zou die overslaan.
+test.use({ serviceWorkers: "block", deviceScaleFactor: process.env.SCHERM ? 2 : 1 });
+
+test("eigen servers op de telefoon: wat je nodig hebt, een opdracht maken en zien hoe ver het is", async ({ page, request }) => {
+  const errors: string[] = []; page.on("pageerror", (e) => errors.push(e.message));
+  await request.post("/__test/reset");
+  let lopend: any = null, servers: any[] = [], gestuurd: any = null, gestopt = false;
+  await page.route("**/api/cluster/eigen", (r) => r.fulfill({ json: { enabled: true, eisen: eisen(42e9, 7946), gebruikt: 42e9, adresVanzelf: false, servers, lopend } }));
+  await page.route("**/api/security/eigen-server", (r) => {
+    if (r.request().method() === "DELETE") { gestopt = true; lopend = null; return r.fulfill({ json: { ok: true } }); }
+    gestuurd = r.request().postDataJSON();
+    if (gestuurd.password !== "goed") return r.fulfill({ status: 400, json: { error: "Controleer je wachtwoord en tweede inlogcode" } });
+    lopend = { rol: gestuurd.rol, eigennaam: gestuurd.naam, verloopt: Date.now() + 7e6, fase: "wacht", tekst: "Wachten tot je de opdracht geeft" }; return r.fulfill({ json: { ok: true, code: "ab".repeat(32) } });
+  });
+  await page.setViewportSize({ width: 390, height: 780 });
+  await page.goto("/"); await page.locator("#password").fill("browser-test-password"); await page.locator("#loginForm button.primary").click(); await expect(page.locator("#app")).toBeVisible();
+  await page.goto("/#instellingen/eigenserver");
+  const root = page.locator('.settings-sec[data-sec="eigenserver"]'), dlg = page.locator("dialog[open]");
+  const shot = async (naam: string) => { if (process.env.SCHERM) await page.waitForTimeout(500), await page.screenshot({ path: `${process.env.SCHERM}/${naam}.png` }); };
+  await expect(root.locator("[data-rol]")).toHaveCount(3);
+  await expect(root.locator("[data-rol=hoofd]")).toContainText("Minstens 2 GB geheugen en 65 GB vrije schijf"); await expect(root.locator("[data-rol=getuige]")).toContainText("Minstens 1 GB geheugen en 10 GB vrije schijf");
+  expect(await page.evaluate(() => document.querySelector("#tab-instellingen")!.scrollHeight / innerHeight)).toBeLessThan(1.3); await shot("lijst");
+  await root.locator("summary", { hasText: "Wat elke machine nodig heeft" }).click(); await expect(root).toContainText("Raspberry Pi"); await shot("nodig");
+
+  await root.locator("[data-rol=reserve]").click();
+  const tabel = dlg.locator("table"); await expect(tabel).toContainText("65 GB"); await expect(tabel).toContainText("140 GB, SSD"); await expect(tabel).toContainText("2 kernen"); await expect(tabel).toContainText("10 Mbit/s"); await shot("reserve");
+  await dlg.locator("summary", { hasText: "poorten" }).click(); await expect(dlg).toContainText("7946: contact met je andere servers"); await expect(dlg).toContainText("443: de app en de website");
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390);
+  await dlg.locator("[name=wachtwoord]").fill("fout"); await dlg.locator("button.primary").click(); await expect(dlg.locator(".error")).toContainText("Controleer je wachtwoord");
+  await dlg.locator("[name=wachtwoord]").fill("goed"); await dlg.locator("button.primary").click();
+  await expect(dlg.locator("[data-kopie]")).toBeVisible(); await expect(dlg.locator("input")).toHaveValue(new RegExp(`^curl -fsS4 -H 'x-code: (ab){32}' http://[^ ]+/api/aansluiten \\| sudo bash$`)); expect(gestuurd).toEqual({ rol: "reserve", naam: "Thuis", land: "NL", password: "goed", code: "" });
+  await expect(dlg).toContainText("bij de beheerder van je domein"); await shot("opdracht"); await dlg.locator("[data-dicht]").click();
+
+  // De stand loopt vanzelf mee.
+  await expect(root).toContainText("Wachten tot je de opdracht geeft");
+  lopend = { ...lopend, fase: "dicht", tekst: "Je cloud kan deze server niet bereiken op 203.0.113.7. Zet in je router poort 7946 open naar deze machine. Het gaat daarna vanzelf verder." };
+  await expect(root).toContainText("poort 7946 open", { timeout: 15_000 }); await shot("dicht");
+  lopend = null; servers = [{ id: "n-1", eigennaam: "Thuis", land: "NL", adres: "203.0.113.7", rol: "reserve", status: "ready" }];
+  await expect(root).toContainText("Doet mee", { timeout: 15_000 }); await expect(root.locator("[data-stop]")).toHaveCount(0); await shot("klaar");
+  expect(gestopt).toBe(false); expect(errors).toEqual([]);
+});
