@@ -238,6 +238,55 @@
   $("#dienstOwn").addEventListener("click", openProvider);
   $("#manage").addEventListener("click", function () { phone.openConsole(); });
   $("#retry").addEventListener("click", function () { phone.retry(); });
+
+  // ── Je cloud antwoordt niet: zelf blijven kijken en vanzelf verder gaan ──
+  // De app zelf bijwerken kan dan ook: die komt van GitHub, niet van je cloud.
+  var WACHT = [5, 10, 10, 15, 20, 30], wekker = null, vraagt = false;
+  function poging(zet) {
+    try {
+      if (zet !== undefined) sessionStorage.setItem("offline.poging", zet + "|" + Date.now());
+      var p = (sessionStorage.getItem("offline.poging") || "").split("|");
+      return Date.now() - Number(p[1]) < 120000 ? Number(p[0]) : 0; // een storing van daarnet: niet weer vooraan beginnen
+    } catch (e) { return zet || 0; }
+  }
+  function kijk() {
+    clearTimeout(wekker);
+    if (vraagt || document.hidden || $("#offline").hidden) return;
+    vraagt = true;
+    $("#offlineStand").textContent = "Bezig met kijken…";
+    phone.bereikbaar();
+  }
+  function straks() {
+    var n = poging();
+    poging(n + 1);
+    clearTimeout(wekker);
+    wekker = setTimeout(kijk, WACHT[Math.min(n, WACHT.length - 1)] * 1000);
+  }
+  function offlineUpdate() { $("#offlineUpdate").hidden = !((info.updates || {}).status || {}).available; }
+  if (home === "offline") {
+    $("#offlineToestel").hidden = typeof phone.openOnPhone !== "function";
+    offlineUpdate();
+    if (phone.checkUpdate) phone.checkUpdate();
+    $("#offlineUpdate").addEventListener("click", function (e) { e.target.disabled = true; $("#offlineStand").textContent = "Bezig met bijwerken…"; phone.installUpdate(); });
+    window.addEventListener("eigenphone", function (e) {
+      var d = e.detail || {};
+      if (d.type === "update" || d.type === "changed") {
+        offlineUpdate();
+        if (!$("#offlineUpdate").disabled) return;
+        $("#offlineUpdate").disabled = !!d.installing;
+        if (d.error) $("#offlineStand").textContent = d.error;
+        return;
+      }
+      if (d.type !== "bereikbaar") return;
+      vraagt = false;
+      if (d.ok && !$("#offline").hidden) { straks(); phone.retry(); return; }
+      $("#offlineStand").textContent = d.internet ? "Nog geen antwoord. Laatst gekeken: " + when(Date.now()) + "." : "Je telefoon heeft nu geen internet.";
+      straks();
+    });
+    document.addEventListener("visibilitychange", function () { if (!document.hidden) kijk(); });
+    if (phone.bereikbaar) straks();
+  }
+
   // Met meer clouds is een andere openen genoeg; heb je er maar één, dan is dit de weg om een verkeerd adres kwijt te raken.
   if (clouds.length > 1) $("#other").textContent = "Andere cloud openen";
   $("#other").addEventListener("click", function () { if (clouds.length > 1) { location.href = "/start.html?#keuzes"; } else phone.forget(); });

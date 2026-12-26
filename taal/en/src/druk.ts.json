@@ -1,0 +1,22 @@
+{
+ "Het importeren van je gegevens wacht even": "Importing your data is paused for a while",
+ "Het kopiëren van je mail wacht even": "Copying your mail is paused for a while",
+ "Het ophalen van je Gmail wacht even": "Fetching your Gmail is paused for a while",
+ "Tekst zoeken in foto's wacht even": "Finding text in photos is paused for a while",
+ "Het lezen van je scans wacht even": "Reading your scans is paused for a while",
+ "Het doorzoekbaar maken van documenten wacht even": "Making documents searchable is paused for a while",
+ "Gezichten herkennen in foto's wacht even": "Recognising faces in photos is paused for a while",
+ "Het bekijken van je foto's wacht even": "Looking through your photos is paused for a while",
+ "Het maken van kleine foto's wacht even": "Making small photos is paused for a while",
+ "Het doorzoekbaar maken van notities wacht even": "Making notes searchable is paused for a while",
+ "Het uitschrijven van opnames wacht even": "Transcribing recordings is paused for a while",
+ "Het opruimen van je opslag wacht even": "Tidying your storage is paused for a while",
+ "Het maken van een volledige back-up wacht even": "Making a full backup is paused for a while",
+ "Zware acties": "Heavy tasks",
+ "Je cloud stopte onverwacht tijdens een zware actie. Die wacht nu even en gaat daarna vanzelf verder.": "Your cloud stopped unexpectedly during a heavy task. It is paused now and then continues by itself.",
+ "Wachten tot er weer genoeg werkgeheugen vrij is": "Waiting until enough memory is free again",
+ "Je cloud stopte onverwacht terwijl dit bezig was. Het gaat over vijf minuten vanzelf verder. De rest van je cloud werkt gewoon.": "Your cloud stopped unexpectedly while this was running. It continues by itself in five minutes. The rest of your cloud works as usual.",
+ "Je cloud stopte weer onverwacht terwijl dit bezig was. Het gaat over een half uur vanzelf verder. De rest van je cloud werkt gewoon.": "Your cloud stopped unexpectedly again while this was running. It continues by itself in half an hour. The rest of your cloud works as usual.",
+ "Je cloud stopte weer onverwacht terwijl dit bezig was. Het gaat over twee uur vanzelf verder. De rest van je cloud werkt gewoon.": "Your cloud stopped unexpectedly again while this was running. It continues by itself in two hours. The rest of your cloud works as usual.",
+ "Je cloud stopte weer onverwacht terwijl dit bezig was. Het gaat over zes uur vanzelf verder. De rest van je cloud werkt gewoon.": "Your cloud stopped unexpectedly again while this was running. It continues by itself in six hours. The rest of your cloud works as usual."
+}

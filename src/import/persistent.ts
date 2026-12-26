@@ -8,6 +8,7 @@ import { requireAuth, uid } from "../auth.js";
 import { getUser, OWNER_ID, removeUnreferencedFiles } from "../users.js";
 import { config } from "../config.js";
 import { db } from "../db.js";
+import { geremd, zwaar } from "../druk.js";
 import { blobWritten, ensureLocal, relData } from "../blobs.js";
 import { runtime } from "../cluster/runtime.js";
 import { boundedWork, fsyncFile, reserveSpace, vrijeRuimte } from "../work.js";
@@ -17,7 +18,7 @@ import { object, integer } from "../apiContract.js";
 
 type Upload = { id: string; user_id: number; name: string; size: number; received: number; created: number };
 type Job = { id: string; user_id: number; uploads: string; status: string; progress: string; error: string | null; created: number; updated: number; finished: number | null; cancelled: number };
-const active = new Map<string, Promise<void>>();
+const active = new Map<string, Promise<unknown>>();
 const dir = (user: number) => {
   const d = path.join(config.dataDir, "import", ...(user === OWNER_ID ? [] : [`u${user}`])); fs.mkdirSync(d, { recursive: true }); return d;
 };
@@ -72,7 +73,8 @@ function bronVan(u: Upload): Bron {
 }
 export async function runImport(id: string) {
   if (active.has(id)) return active.get(id);
-  const promise = boundedWork("imports", 1, async () => {
+  // Stopte de cloud onverwacht tijdens een import, dan wacht hij even; drainImports pakt hem daarna vanzelf op (druk.ts).
+  const promise = zwaar("import", () => boundedWork("imports", 1, async () => {
     if (!runtime.isLeader()) return;
     const row = job(id); if (!row || !["queued", "running", "paused"].includes(row.status)) return;
     if (row.cancelled || getUser(row.user_id)?.status !== "active") {
@@ -112,7 +114,7 @@ export async function runImport(id: string) {
         .run(error === "IMPORT_CANCELLED" ? "cancelled" : "paused", JSON.stringify(progress), error === "IMPORT_CANCELLED" ? "Import gestopt; wat al binnen is blijft bewaard" : error, Date.now(), error === "IMPORT_CANCELLED" ? Date.now() : null, id);
       if (error !== "IMPORT_CANCELLED") meld(row.user_id, "cloud.import", { titel: "De import is gestopt", tekst: error, link: "instellingen/importeren" });
     }
-  });
+  }));
   active.set(id, promise);
   try { await promise; } finally { active.delete(id); }
 }
@@ -181,7 +183,7 @@ export function importRoutes(app: FastifyInstance) {
   app.get("/api/import/ruimte", async (req) => ({ vrij: vrijeRuimte(uid(req)) }));
   app.get("/api/import/status", async (req) => {
     const row = db.prepare("SELECT * FROM import_jobs WHERE user_id=? ORDER BY created DESC LIMIT 1").get(uid(req)) as Job | undefined;
-    return row ? { id: row.id, status: row.status, running: ["queued", "running"].includes(row.status), progress: JSON.parse(row.progress), error: row.error, startedAt: row.created, finishedAt: row.finished } : { running: false, progress: null, error: null };
+    return row ? { id: row.id, status: row.status, running: ["queued", "running"].includes(row.status), progress: JSON.parse(row.progress), wachtTot: ["queued", "running"].includes(row.status) ? geremd("import") : null, error: row.error, startedAt: row.created, finishedAt: row.finished } : { running: false, progress: null, error: null };
   });
   app.post<{ Params: { id: string } }>("/api/import/jobs/:id/resume", async (req, reply) => {
     const row = job(req.params.id); if (!row || row.user_id !== uid(req)) return reply.code(404).send({ error: "Niet gevonden" });

@@ -7,6 +7,7 @@
 import crypto from "node:crypto";
 import fs from "node:fs";
 import path from "node:path";
+import { onthoudGezond, redJezelf, ruimDubbele, ruimHalveKopieen } from "./cluster/redding.js";
 
 const DATA_DIR = path.resolve(process.env.DATA_DIR ?? "./data");
 process.env.DATA_DIR = DATA_DIR;
@@ -64,6 +65,9 @@ async function restoreIfNeeded(cfg: import("./cluster/config.js").ClusterConfig)
     for (const suffix of ["", "-wal", "-shm"]) if (fs.existsSync(dbFile + suffix)) fs.renameSync(dbFile + suffix, path.join(dir, path.basename(dbFile) + suffix));
     console.warn(`📦 Database zonder clustergegevens${hasData ? " (met data)" : ""} apart gezet in ${dir}; herstellen uit back-up`);
   }
+  ruimHalveKopieen(DATA_DIR);
+  const { openLoket } = await import("./cluster/opstart.js"), { VERSION } = await import("./version.js");
+  const loket = await openLoket({ id: cfg.nodeId, version: VERSION(), clusterPort: Number(process.env.CLUSTER_PORT ?? cfg.clusterPort), httpPort: Number(process.env.HTTP_PORT ?? 3000) });
   for (let attempt = 1; ; attempt++) {
     const r = await restoreFromAny(stores, keys.db!, dbFile).catch((e) => { console.error("Herstel mislukt:", e.message); return undefined; });
     // Een opslag gaf even geen antwoord en kan nieuwer zijn dan wat we nu hebben: een halve minuut volhouden, dan verder met wat er is.
@@ -78,9 +82,13 @@ async function restoreIfNeeded(cfg: import("./cluster/config.js").ClusterConfig)
     await new Promise((res) => setTimeout(res, 3000));
   }
   fs.rmSync(marker, { force: true });
+  await ruimDubbele(DATA_DIR, dbFile).catch((e) => console.warn("oude databases:", (e as Error).message));
+  await loket.dicht();
 }
 
 async function main() {
+  // Docker vraagt met SIGTERM om te stoppen. Zonder antwoord wacht hij tien seconden, en lijkt het bij het opstarten op een storing (druk.ts).
+  process.on("SIGTERM", () => process.exit(0));
   if (process.env.NODE_ID && !process.env.CLUSTER_CONFIG) delete process.env.CLUSTER_CONFIG;
   const cfgFile = process.env.CLUSTER_CONFIG || path.join(DATA_DIR, "cluster.json");
   if (!fs.existsSync(cfgFile) && process.env.BOOTSTRAP_URL) await bootstrap(cfgFile);
@@ -144,11 +152,13 @@ async function main() {
     return;
   }
 
+  await redJezelf(cfg, DATA_DIR);
   // Eerst herstellen, pas daarna modules laden die de database openen.
   await restoreIfNeeded(cfg);
   const { ClusterService } = await import("./cluster/service.js");
   const svc = new ClusterService(cfg, cfgFile, DATA_DIR);
   await svc.start();
+  onthoudGezond(svc, DATA_DIR);
   const { setClusterService } = await import("./cluster/routes.js");
   setClusterService(svc);
   const { blobFetcher } = await import("./blobs.js");

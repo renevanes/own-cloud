@@ -11,5 +11,6 @@
  "te vaak geprobeerd": "tried too often",
  "De scan is nog niet beschikbaar": "The scan is not available yet",
  "De tekst in een scan is niet herkend": "The text in a scan was not recognised",
- "{0} staat wel in Bestanden. Je vindt hem alleen op zijn naam.": "{0} is in Files. You can only find it by its name."
+ "{0} staat wel in Bestanden. Je vindt hem alleen op zijn naam.": "{0} is in Files. You can only find it by its name.",
+ "tekst lezen in een scan": "reading text in a scan"
 }

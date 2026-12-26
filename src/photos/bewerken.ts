@@ -10,6 +10,7 @@ import { runtime } from "../cluster/runtime.js";
 import { FEATURES } from "../cluster/updates.js";
 import { accessiblePhoto } from "../sharing.js";
 import { beeld, fotoRij, herstelMinis, netRecept, receptVan, type Recept } from "./beeld.js";
+import { zwaarRonde } from "../druk.js";
 import { sendFileRange } from "./routes.js";
 import { addPhotoFromFile } from "./store.js";
 
@@ -83,6 +84,6 @@ export function bewerkRoutes(app: FastifyInstance) {
     return { veilig: req.body.sha256.filter((s) => { const p = zoek.get(s, uid(req)) as string | undefined; return !!p && (runtime.enabled || staatHier(absData(p))); }) };
   });
 
-  const timer = setInterval(() => void herstelMinis().catch((e) => console.error("kleine foto's:", (e as Error).message)), 20_000);
+  const timer = setInterval(() => void zwaarRonde("kleinefotos", () => herstelMinis()).catch((e) => console.error("kleine foto's:", (e as Error).message)), 20_000);
   timer.unref(); app.addHook("onClose", async () => { clearInterval(timer); });
 }
