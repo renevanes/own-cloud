@@ -1,14 +1,26 @@
 import { test, expect, type Page } from "@playwright/test";
-import { meet, volgLaden } from "../helpers/kaders.js";
+import { meet, meetVenster, volgLaden } from "../helpers/kaders.js";
 // Niets valt buiten zijn kader: elk scherm op een smalle telefoon, met elk uitklapblok open, in beide talen en met langere teksten.
 // De schermen komen uit de app zelf, dus een nieuw scherm of onderdeel doet vanzelf mee.
 test.use({ serviceWorkers: "block", viewport: { width: 360, height: 780 } });
 const LANG = "Burgemeester van der Heijden-Oosterhuis en kinderen", ADRES = "penningmeester.oudercommissie@basisscholengemeenschap.voorbeeld.test";
 /** De tabbladen en onderliggende schermen waar het open scherm heen wijst. */
-const wijstNaar = () => [...document.querySelectorAll<HTMLElement>('main:not([hidden]) :is(a[href^="#"], nav [data-deel])')].filter((e) => e.checkVisibility())
+const wijstNaar = () => [...document.querySelectorAll<HTMLElement>('main:not([hidden]) :is(a[href^="#"], :is(nav, #thuisDelen) [data-deel])')].filter((e) => e.checkVisibility())
   .map((e) => (e.dataset.deel ? `${location.hash.slice(1).split("/")[0]}/${e.dataset.deel}` : e.getAttribute("href")!.slice(1)).replace(/\/$/, "")).filter((h) => /^(deel|werk|thuis|instellingen)\//.test(h));
-/** Per scherm de knoppen die een venster openen. */
-const VENSTERS: Record<string, string[]> = { mail: ["#composeFab"], agenda: ["#calList", "#newEvent"], taken: ["#taskListNew"], bestanden: ["#filesNew"], fotos: ["#facesButton"] };
+/** Per scherm de knoppen die een venster openen; na ">>" een knop in dat venster. Een nieuw venster hoort hierbij, zonder woorden uit één taal. */
+const VENSTERS: Record<string, string[]> = {
+  vandaag: ["[data-omgeving-knop]"], mail: ["#composeFab", "#composeFab >> #composeDlg button:text-matches('Vaste antwoorden|Saved replies')", "#composeFab >> #composeDlg button:text-matches('Uit je cloud|From your cloud')", "#mailFilter"],
+  agenda: ["#dayList [data-agendas]", "#newEvent", "#newEvent >> #eventDlg [data-moment]", "#dayList .item"], taken: ["#taskListNew", "#taskMore", "#taskList [data-open]"], contacten: [".contact-dubbel button"],
+  fotos: ["#facesButton", "#albumButton", "#albumButton >> #gezinDlg [data-nieuw]", "#photoMapButton", "#photoGrid .ph"],
+  bestanden: ["#filesNew", "#filesScan", "[data-more]", ...["share", "rename", "move"].map((a) => `[data-more] >> dialog:modal [data-act=${a}]`), "[data-more='1'] >> dialog:modal [data-act=versions]", "[data-more='1'] >> dialog:modal [data-act=akkoord]", "[data-open='1']"],
+  "thuis/prikbord": ["#thuisNieuw"], werk: ["#werkKeuzes", "#werkNieuw", ...["urenerbij", "ritterbij", "factuurerbij", "bonerbij"].map((d) => `#werkNieuw >> #werkDlg [data-doe=${d}]`), "[data-doe=mijnweek]", "[data-doe=inzicht]"],
+  "instellingen/gebruikers": ["#userVeel"], "instellingen/adressen": ["[data-nieuw=adres]", "[data-nieuw=domein]"], "instellingen/apps": ["[data-erbij]", "[data-eigen]", "[data-beleid]"], "instellingen/automatisch": ["[data-nieuw]", "[data-nieuw] >> #automatischDlg [data-v='0']"],
+  "instellingen/postvakken": ["[data-nieuw]"], "instellingen/clouds": ["[data-cloud=scaleway]"], "instellingen/gasten": ["#gastNieuw"], "instellingen/groepen": ["[data-nieuw]", "[data-open]", ...["wijzig", "regels", "weg"].map((a) => `[data-open] >> dialog:modal [data-act=${a}]`)],
+  "instellingen/inloggen": ["[data-nieuw=aanbieder]", "[data-nieuw=programma]"], "instellingen/inrichten": ["[data-kies]"], "instellingen/koppelingen": ["[data-nieuw]", "[data-nieuw] >> #koppelDlg [data-dienst=moneybird]"], "instellingen/mailstart": ["nieuw", "naast", "over", "eenkeer", "bestand", "samen", "meer"].map((d) => `[data-doel=${d}]`),
+  "instellingen/meldingen": ["[data-soort]"], "instellingen/nabestaanden": ["[data-nieuw]"], "instellingen/noodhulp": ["[data-kies]"], "instellingen/omgevingen": ["[data-nieuw]", "[data-open]", ...["inhoud", "uren", "wijzig", "weg"].map((a) => `[data-open] >> dialog:modal [data-act=${a}]`)],
+  "instellingen/samenplannen": ["[data-nieuw]"], "instellingen/seintjes": ["[data-nieuw]"], "instellingen/sleutels": ["[data-nieuw]"], "instellingen/soevereiniteit": ["[data-soev]"],
+  "deel/vragenlijsten": ["[data-nieuw]", "[data-nieuw] >> #vragenVenster [data-begin=mening]"], "deel/later-lezen": [".ds-tandwiel"], "deel/muziek": ["[data-doe=sleutel]"], "deel/pakketten": ["[data-doe=instellen]", "[data-doe=nieuw]"], "deel/signalen": ["[data-doe=nieuw]"], "deel/uitschrijven": ["[data-doe=instellen]"], "deel/pdf": ["[data-doe=plak]"],
+};
 const server = (id: string, o: object) => ({ id, status: "ready", kind: "data", provider: "scaleway", place: id, country: "NL", monthly_cost: 12.5, lastContact: Date.now(), size: "4 kernen, 8 GB", ipv4: "192.168.100.200", ...o });
 const CLUSTER = { enabled: true, self: "UpCloud Frankfurt", leader: "UpCloud Frankfurt", lastSeq: 1357883, monthlyCost: 31.49, blobQueue: 12345, policy: { minDataNodes: 2, witnesses: 1, autoReplaceAfterMin: 30 }, jobs: [], events: [{ at: Date.now(), level: "warn", message: "Scaleway Amsterdam was even niet bereikbaar en haalt nu alle gemiste wijzigingen op" }], dns: [],
   stores: [{ name: "scaleway-nl-ams-onveranderbaar-tweede", country: "NL", purpose: "backup", uploadedSeq: 100 }],
@@ -18,12 +30,16 @@ async function vul(page: Page) {
   // Een goed gevulde cloud, met lange namen en adressen.
   await page.evaluate(async ({ LANG, ADRES }) => {
     const doe = async (method: string, url: string, body: object) => { const r = await fetch(url, { method, headers: { "Content-Type": "application/json", "Idempotency-Key": crypto.randomUUID() }, body: JSON.stringify(body) }); if (!r.ok) throw new Error(`${method} ${url}: ${r.status} ${await r.text()}`); return r.json(); };
-    await doe("PUT", "/api/gebruik", { soort: "bedrijf" });
+    await doe("PUT", "/api/gebruik", { soort: "bedrijf" }); await doe("PUT", "/api/gebruik", { onderdelen: { thuis: true } });
     for (const o of (await (await fetch("/api/uitbreidingen")).json()).pakketten.flatMap((p: any) => p.delen)) if (!o.aan) await fetch(`/api/uitbreidingen/${o.id}`, { method: "PUT", headers: { "Content-Type": "application/json", "Idempotency-Key": crypto.randomUUID() }, body: JSON.stringify({ aan: true }) });
     await doe("POST", "/api/contacts", { name: LANG, email: ADRES });
     const { user } = await doe("POST", "/api/users", { name: LANG, localpart: "penningmeester.oudercommissie", password: "lang-wachtwoord-1" });
+    const middag = new Date().setHours(12, 0, 0, 0), { id: lijst } = await doe("POST", "/api/taken/lijsten", { naam: LANG });
+    await doe("POST", "/api/events", { title: `Overleg met ${LANG}`, start: middag, end: middag + 36e5, location: ADRES }); await doe("POST", "/api/taken", { titel: `Bellen met ${LANG}`, lijst });
+    await doe("POST", "/api/contacts", { name: LANG, email: `tweede.${ADRES}` });
     await doe("POST", "/api/groepen", { naam: LANG, soort: "gezin", leden: [{ id: 1, beheer: true }, { id: user.id }], delen: ["calendar"] });
   }, { LANG, ADRES });
+  for (const wat of ["opslag", "faces"]) expect((await page.request.post(`/__test/${wat}`, { data: {} })).ok()).toBe(true);
 }
 
 for (const taal of ["nl", "en"]) test(`niets valt buiten zijn kader op een smalle telefoon (${taal})`, async ({ page, context, request }) => {
@@ -49,16 +65,14 @@ for (const taal of ["nl", "en"]) test(`niets valt buiten zijn kader op een small
     for (let scherm; (scherm = rij.shift()); ) {
       await p.evaluate((h) => { location.hash = h; }, scherm);
       const [hier, verder] = await p.evaluate(`(async () => [await ${meet}, (${wijstNaar})()])()`) as string[][];
+      if (await p.evaluate(() => document.querySelector("main:not([hidden])")?.id) !== `tab-${scherm.split("/")[0]}`) fout.push(`#${scherm} ging niet open`); // anders meet je ongemerkt een ander scherm
       for (const x of hier) fout.push(`#${scherm}: ${x}`);
       for (const h of verder) if (!gehad.has(h)) { gehad.add(h); rij.push(h); }
       // Vensters die je vanaf dit scherm opent.
-      for (const knop of VENSTERS[scherm] ?? []) {
-        await p.locator(knop).first().evaluate((e) => (e as HTMLElement).click(), null, { timeout: 3000 }); await expect(p.locator("dialog:modal"), `${scherm}: ${knop} opent een venster`).toBeVisible({ timeout: 3000 });
-        for (const x of await p.evaluate(meet) as string[]) fout.push(`#${scherm}, venster ${knop}: ${x}`);
-        await p.evaluate(() => { for (const d of document.querySelectorAll("dialog:modal")) (d as HTMLDialogElement).close(); }); await p.evaluate(() => (window as any).stil());
-      }
+      for (const knop of VENSTERS[scherm] ?? []) for (const x of await meetVenster(p, knop)) fout.push(`#${scherm}, ${x}`);
     }
     await p.close();
   }));
+  expect(Object.keys(VENSTERS).filter((s) => !gehad.has(s)), "schermen in VENSTERS die niet meer bestaan").toEqual([]);
   expect([...new Set(fout)].sort()).toEqual([]);
 });
