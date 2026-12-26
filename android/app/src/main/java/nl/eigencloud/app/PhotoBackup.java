@@ -34,7 +34,7 @@ final class PhotoBackup {
     }
 
     private static final String[] COLS = {MediaStore.MediaColumns._ID, MediaStore.MediaColumns.DISPLAY_NAME, MediaStore.MediaColumns.MIME_TYPE,
-            MediaStore.MediaColumns.DATE_ADDED, MediaStore.MediaColumns.SIZE, MediaStore.MediaColumns.DATE_MODIFIED, "datetaken"};
+            MediaStore.MediaColumns.DATE_ADDED, MediaStore.MediaColumns.SIZE, MediaStore.MediaColumns.DATE_MODIFIED, "datetaken", "bucket_display_name"};
 
     static boolean permitted(Context c) {
         if (Build.VERSION.SDK_INT >= 34 && c.checkSelfPermission("android.permission.READ_MEDIA_VISUAL_USER_SELECTED") == PackageManager.PERMISSION_GRANTED) return true;
@@ -158,7 +158,7 @@ final class PhotoBackup {
                         // De echte grootte van het bestand, niet die uit de lijst: die loopt soms achter (net bewerkt).
                         try (android.content.res.AssetFileDescriptor fd = open(cr, uri); InputStream in = fd.createInputStream()) {
                             size = fd.getLength();
-                            Map<String, Object> r = api.upload(fileName(name, mime, id), mime, taken > 0 ? taken : modified > 0 ? modified : added * 1000, in, size);
+                            Map<String, Object> r = api.upload(cur.getString(7), fileName(name, mime, id), mime, taken > 0 ? taken : modified > 0 ? modified : added * 1000, in, size);
                             if (Json.truthy(r.get("duplicate"))) res.duplicates++;
                             else if (r.get("error") != null) res.failed++;
                             else res.uploaded++;

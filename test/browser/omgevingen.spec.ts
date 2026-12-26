@@ -42,3 +42,21 @@ test("op de computer: een bedrijf erbij, een agenda verplaatsen en weer weghalen
   await sec.getByRole("button", { name: /Bakkerij/ }).click(); await d.getByRole("button", { name: "Weghalen" }).click(); await d.getByLabel("Waar moet het heen").selectOption({ label: "Werk" }); await d.getByRole("button", { name: "Weghalen" }).click(); await expect(d).toHaveCount(0); await expect(knop).toHaveText("Alles");
   await expect(sec.getByRole("button", { name: /Werk/ }).first()).toContainText("Bakkerij de Vroege Vogel"); expect(fouten).toEqual([]);
 });
+
+test("bestanden, notities, contacten en foto's per omgeving", async ({ page, request }) => {
+  const fouten: string[] = []; page.on("pageerror", (e) => fouten.push(e.message));
+  const headers = { authorization: `Bearer ${(await (await request.post("/__test/reset")).json()).token}` }; await request.post("/api/omgevingen/begin", { headers, data: {} });
+  await request.post("/api/bestanden/map", { headers, data: { naam: "Recepten" } }); await request.post("/api/notities", { headers, data: { titel: "Boodschappen" } }); await request.post("/api/contacts", { headers, data: { name: "Oma" } }); await request.post("/api/albums", { headers, data: { name: "Vakantie" } });
+  await page.setViewportSize({ width: 390, height: 780 }); await binnen(page, "bestanden");
+  const knop = page.locator(".bovenbalk .omg-knop"), d = page.locator("dialog[open]"), kies = async (naam: string) => { await knop.click(); await d.getByRole("button", { name: naam, exact: true }).click(); await expect(knop).toHaveText(naam); }, naar = (h: string) => page.evaluate((x) => { location.hash = x; }, h);
+  const lijst = page.locator("#fileList"); await expect(lijst).toContainText("Recepten"); await expect(lijst.locator(".omg-stip")).toHaveCount(1); await foto(page, "bestanden");
+  await kies("Werk"); await expect(lijst).not.toContainText("Recepten");
+  await page.locator("#filesInput").setInputFiles({ name: "offerte.txt", mimeType: "text/plain", buffer: Buffer.from("Beste klant") }); await expect(lijst).toContainText("offerte.txt");
+  await naar("notities"); await expect(page.locator("#noteList")).not.toContainText("Boodschappen"); await naar("notities/nieuw"); await page.locator("#noteTitle").fill("Overleg"); await page.locator("#noteText").click(); await expect(page).toHaveURL(/#notities\/\d+/); await naar("notities"); await expect(page.locator("#noteList")).toContainText("Overleg");
+  await naar("contacten"); await expect(page.locator("#contactList")).not.toContainText("Oma"); await page.locator(".contact-bar button").click(); await page.locator("#contactForm [name=name]").fill("Bakker Jansen"); await expect(page.locator("#contactForm [name=boek]")).toHaveValue("nieuw"); await foto(page, "contact"); await page.locator("#contactForm button.primary").click(); await expect(page.locator("#contactList")).toContainText("Bakker Jansen"); await foto(page, "contacten");
+  await kies("Alles"); await expect(page.locator("#contactList")).toContainText("Oma"); await expect(page.locator("#contactList .omg-stip")).toHaveCount(2); await foto(page, "contacten-alles");
+  // Een map van Privé naar Werk zetten.
+  await naar("bestanden"); await expect(lijst).toContainText("offerte.txt"); await lijst.getByRole("button", { name: "Meer voor Recepten" }).click(); await foto(page, "map-menu"); await d.getByRole("button", { name: "Omgeving: Privé" }).click(); await foto(page, "map-kies"); await d.getByRole("button", { name: "Werk", exact: true }).click(); await expect(d).toHaveCount(0);
+  await kies("Werk"); await expect(lijst).toContainText("Recepten"); await naar("notities"); await expect(page.locator("#noteList")).not.toContainText("Boodschappen");
+  await naar("instellingen/omgevingen"); await page.locator('.settings-sec[data-sec="omgevingen"]').getByRole("button", { name: /Werk/ }).first().click(); await d.getByRole("button", { name: /Wat hoort erbij/ }).click(); await expect(d.getByLabel(/^Recepten/)).toBeChecked(); await foto(page, "alles-erbij"); expect(fouten).toEqual([]);
+});

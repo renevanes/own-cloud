@@ -7,6 +7,7 @@
  *
  * Een nieuw onderdeel: een regel in DINGEN (dingen.ts) en `inOmgevingSql` in je lijst.
  */
+import type { FastifyRequest } from "fastify";
 import { runtime } from "../cluster/runtime.js";
 import { db, getSetting } from "../db.js";
 import { gebruik, onderdeelAan } from "../gebruik/index.js";
@@ -18,7 +19,7 @@ import { registreerVertrek } from "../vertrek/index.js";
 export const OMGEVINGEN_FEATURE = "omgevingen-v1";
 export const SOORTEN = ["prive", "bedrijf", "samenwerking"] as const;
 export type Soort = (typeof SOORTEN)[number];
-export type DingSoort = "postvak" | "agenda" | "takenlijst" | "groep";
+export type DingSoort = "postvak" | "agenda" | "takenlijst" | "bestand" | "adresboek" | "album" | "foto" | "notitie" | "telefoonmap" | "groep";
 /** Wanneer meldingen mogen komen. Dagen: 0 = zondag. Gaat de tijd over middernacht, dan hoort de nacht bij de dag waarop hij begint. */
 export interface Uren { aan: boolean; van: string; tot: string; dagen: number[] }
 export interface Omgeving { id: number; naam: string; soort: Soort; kleur: string; vast: boolean; uren: Uren }
@@ -38,7 +39,7 @@ export function maakOmgeving(me: number, o: { naam: string; soort: Soort; kleur:
   return Number(db.prepare("INSERT INTO omgevingen (user_id, naam, soort, kleur, vast, uren, gemaakt) VALUES (?,?,?,?,?,?,?)")
     .run(me, o.naam, o.soort, o.kleur, o.vast ? 1 : 0, JSON.stringify(o.uren ?? {}), Date.now()).lastInsertRowid);
 }
-export function zetPlek(me: number, soort: DingSoort, ding: number, omgeving: number) {
+export function zetPlek(me: number, soort: DingSoort, ding: number | string, omgeving: number) {
   db.prepare("INSERT INTO omgeving_plek (user_id, soort, ding, omgeving_id) VALUES (?,?,?,?) ON CONFLICT(user_id, soort, ding) DO UPDATE SET omgeving_id = excluded.omgeving_id").run(me, soort, String(ding), omgeving);
 }
 
@@ -78,12 +79,25 @@ export function inOmgevingSql(me: number, omgeving: number | undefined, soort: D
   const alle = omgeving ? omgevingen(me) : [], hier = alle.find((o) => o.id === omgeving); if (!hier) return "1";
   return `${plekSql(me, alle[0].id, soort, id, eigenaar)} = ${hier.id}`;
 }
+/** In een SELECT, met een komma ervoor: `omgeving` per rij. Leeg als iemand er geen heeft. */
+export function metOmgeving(me: number, soort: DingSoort, id: string, eigenaar?: string): string {
+  const [vast] = omgevingen(me); return vast ? `, ${plekSql(me, vast.id, soort, id, eigenaar)} AS omgeving` : "";
+}
 /** Waar hoort dit ding? */
-export function plekVan(me: number, soort: DingSoort, ding: number, eigenaar?: number): Omgeving | undefined {
+export function plekVan(me: number, soort: DingSoort, ding: number | string, eigenaar?: number): Omgeving | undefined {
   const alle = omgevingen(me); if (!alle.length) return undefined;
   const zoek = (s: DingSoort, d: number | string) => db.prepare("SELECT omgeving_id FROM omgeving_plek WHERE user_id = ? AND soort = ? AND ding = ?").pluck().get(me, s, String(d)) as number | undefined;
   const id = zoek(soort, ding) ?? (eigenaar !== undefined && soort !== "groep" ? zoek("groep", eigenaar) : undefined);
   return alle.find((o) => o.id === id) ?? alle[0];
+}
+
+/** De omgeving die open staat in de webapp waar dit verzoek vandaan komt (web/features/omgevingen.js); undefined bij Alles en bij programma's. */
+export function openOmgeving(req: FastifyRequest, me: number): number | undefined {
+  const id = Number(req.cookies?.omgeving); return id && omgevingen(me).some((o) => o.id === id) ? id : undefined;
+}
+/** Iets nieuws hoort in de omgeving die open staat. */
+export function plaatsNieuw(req: FastifyRequest, me: number, soort: DingSoort, ding: number | string) {
+  const id = openOmgeving(req, me); if (id && !omgevingenBlocked()) zetPlek(me, soort, ding, id);
 }
 
 /** Agenda's die niets met je werk te maken hebben. Staat er nog geen agenda bij je werk, dan telt elke agenda mee. */
