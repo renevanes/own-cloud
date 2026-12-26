@@ -75,13 +75,14 @@ const plekSql = (me: number, vast: number, soort: DingSoort, id: string, eigenaa
 };
 /** Voor in een WHERE: alleen wat in deze omgeving hoort. Zonder omgeving, of met een die er niet meer is, alles. */
 export function inOmgevingSql(me: number, omgeving: number | undefined, soort: DingSoort, id: string, eigenaar?: string): string {
-  const alle = omgeving ? omgevingen(me) : []; if (!alle.some((o) => o.id === omgeving)) return "1";
-  return `${plekSql(me, alle[0].id, soort, id, eigenaar)} = ${Number(omgeving)}`;
+  const alle = omgeving ? omgevingen(me) : [], hier = alle.find((o) => o.id === omgeving); if (!hier) return "1";
+  return `${plekSql(me, alle[0].id, soort, id, eigenaar)} = ${hier.id}`;
 }
 /** Waar hoort dit ding? */
 export function plekVan(me: number, soort: DingSoort, ding: number, eigenaar?: number): Omgeving | undefined {
   const alle = omgevingen(me); if (!alle.length) return undefined;
-  const id = db.prepare(`SELECT ${plekSql(me, alle[0].id, soort, "@ding", eigenaar === undefined ? undefined : "@eigenaar")}`).pluck().get({ ding: String(ding), ...(eigenaar === undefined ? {} : { eigenaar: String(eigenaar) }) });
+  const zoek = (s: DingSoort, d: number | string) => db.prepare("SELECT omgeving_id FROM omgeving_plek WHERE user_id = ? AND soort = ? AND ding = ?").pluck().get(me, s, String(d)) as number | undefined;
+  const id = zoek(soort, ding) ?? (eigenaar !== undefined && soort !== "groep" ? zoek("groep", eigenaar) : undefined);
   return alle.find((o) => o.id === id) ?? alle[0];
 }
 
