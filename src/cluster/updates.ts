@@ -265,7 +265,13 @@ export function openUpdateJob(svc: ClusterService) {
   return svc.db!.prepare("SELECT id, state FROM cluster_jobs WHERE type = 'update' AND status IN ('pending','running')").get() as { id: string; state: string } | undefined;
 }
 
-const antwoordt = (svc: ClusterService, n: NodeRow) => n.id === svc.self.id || Date.now() - (svc.raft.peers.get(n.id)?.lastContact ?? 0) <= 30_000;
+/** Alleen de leider heeft contact met iedereen; een andere server leest wat de leider bijhield (stil.ts). */
+function antwoordt(svc: ClusterService, n: NodeRow) {
+  if (n.id === svc.self.id) return true;
+  if (svc.raft?.isLeader()) return Date.now() - (svc.raft.peers.get(n.id)?.lastContact ?? 0) <= 30_000;
+  const s = j<Record<string, { weer?: number }>>(svc.getSetting("stille_servers"))?.[n.id];
+  return !s || !!s.weer;
+}
 
 /** Zo lang wacht een update op een server die niet meedoet; daarna gaan de andere zonder hem verder. */
 export const ALLEEN_NA = 30 * 60_000;
