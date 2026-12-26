@@ -496,7 +496,9 @@ export class ClusterService {
     if (this.due("mailkopie", 60_000)) tickKopie();
     // Versies van de servers bijhouden en (volgens je instelling) bijwerken naar de nieuwste versie.
     const fast = process.env.CLUSTER_FAST === "1";
-    if (this.due("nodeInfo", fast ? 3000 : 5 * 60_000)) await updates.pollNodeInfo(this).catch((e) => console.error("versies:", e.message));
+    // Is er net een server bij gekomen, dan kijken we eerder: zolang zijn versie onbekend is, blijven importeren en meer dicht.
+    const onbekend = this.nodes("kind='data' AND status IN ('syncing','ready')").some((n) => !updates.nodeInfos(this)[n.id]?.at);
+    if (this.due("nodeInfo", fast ? 3000 : onbekend ? 15_000 : 5 * 60_000)) await updates.pollNodeInfo(this).catch((e) => console.error("versies:", e.message));
     // Firewall van oudere servers: poort 993/465 voor mailprogramma's (zie mailports.ts).
     if (this.due("mailPorts", Number(process.env.EIGEN_MAILPORTS_MS ?? 6 * 3600e3))) void pollMailPorts(this).catch((e) => console.error("mailpoorten:", e.message));
     // De firewall van de aanbieder: elke minuut kijken of er een nieuwe server is (zie firewall.ts).

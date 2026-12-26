@@ -32,3 +32,5 @@
 #about .lead { margin-bottom: 14px; }
 #about h1 { margin: 6px 0; }
 .start .choices:has(> #onPhone:not([hidden])) > .choice:not(#phoneOnly) { display: none; }
+#offline:not([hidden]) ~ .foot { margin-top: 8px; }
+#offline .lead { margin-bottom: 14px; }

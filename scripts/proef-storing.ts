@@ -12,7 +12,7 @@ import os from "node:os";
 import path from "node:path";
 import { pathToFileURL } from "node:url";
 
-const mails = Number(process.argv[2] ?? 20_000), code = path.resolve(process.argv[3] ?? "."), CADDY = process.env.CADDY ?? "caddy";
+const WEG_MS = 30_000, mails = Number(process.argv[2] ?? 20_000), code = path.resolve(process.argv[3] ?? "."), CADDY = process.env.CADDY ?? "caddy";
 process.env.EIGEN_ECHT_TEMPO = "1";
 const van = <T>(p: string) => import(pathToFileURL(path.join(code, p)).href) as Promise<T>;
 const { startFirstNode, waitFor, api, killAll, readDb, nodeDirs, servers, zetWachtwoord, freePort } = await van<typeof import("../test/helpers/cluster.js")>("test/helpers/cluster.ts");
@@ -70,13 +70,14 @@ try {
     caddys.push(spawn(CADDY, ["run", "--config", path.join(map, "Caddyfile"), "--adapter", "caddyfile"], { stdio: ["ignore", log, log], env: { ...process.env, XDG_DATA_HOME: map, XDG_CONFIG_HOME: map, HOME: map } }));
   }
 
+  let laatste = 0;
   const inlezen = async (naam: string, aantal: number) => {
     const f = path.join(base, naam); await schrijfMbox(f, aantal); const size = fs.statSync(f).size, fd = fs.openSync(f, "r");
-    const u = (await api(urlA, "/api/import/uploads", { method: "POST", token, body: { name: naam, size } })).json;
+    const u = (await waitFor("importeren mag", async () => { const r = await api(urlA, "/api/import/uploads", { method: "POST", token, body: { name: naam, size } }); return r.status < 300 && r; }, 400_000, 1000)).json;
     for (let o = 0; o < size; ) {
       const deel = Buffer.alloc(Math.min(8 << 20, size - o)); fs.readSync(fd, deel, 0, deel.length, o);
-      const r = await fetch(`${urlA}/api/import/uploads/${u.id}?offset=${o}`, { method: "PUT", headers: { authorization: `Bearer ${token}`, "content-type": "application/octet-stream" }, body: new Uint8Array(deel) });
-      if (r.ok) o += deel.length; else await even(500);
+      const r = await fetch(`${urlA}/api/import/uploads/${u.id}?offset=${o}`, { method: "PUT", headers: { authorization: `Bearer ${token}`, "content-type": "application/octet-stream", "idempotency-key": `${u.id}-${o}` }, body: new Uint8Array(deel) });
+      if (r.ok) o += deel.length; else { const uit = await r.text(); if (r.status < 500 && r.status !== 409) throw new Error(`uploaden: ${r.status} ${uit}`); if (r.status !== laatste) console.log(`  uploaden: ${(laatste = r.status)} ${uit.slice(0, 200)}`); await even(500); }
     }
     fs.closeSync(fd); fs.rmSync(f);
     await api(urlA, "/api/import/start", { method: "POST", token, body: {} });
@@ -93,19 +94,21 @@ try {
     console.log(`${wat}\n${bez.map((x) => x.uitkomst()).join("\n")}`);
   };
   await meet("Gewoon aan het werk", () => even(5000));
-  await inlezen("tweede.mbox", mails);
+  await inlezen("tweede.mbox", mails * 3); // zo loopt hij nog als de server omvalt
   await waitFor("import loopt", () => { const s = stand(); return s.status === "running" && JSON.parse(s.progress).mail.done > 200; }, 60_000, 200);
-  await meet("Tijdens een import", () => even(15_000));
+  await meet("Tijdens een import", () => even(8000));
 
   await meet("De hoofdserver valt om tijdens de import en haalt zijn hele database terug", async () => {
     const kind = Number(execFileSync("pgrep", ["-P", String(h.first.pid)]).toString().trim().split("\n")[0]);
     fs.writeFileSync(path.join(dirA, "restore-pending"), JSON.stringify({ reason: "proef", ts: Date.now() }));
-    t = Date.now(); process.kill(kind, "SIGABRT"); // zoals een proces dat door zijn geheugen heen is
+    // Zoals een proces dat door zijn geheugen heen is. De herstart houden we even tegen: in het echt duurde het terughalen lang.
+    t = Date.now(); process.kill(h.first.pid!, "SIGSTOP"); process.kill(kind, "SIGABRT");
+    setTimeout(() => process.kill(h.first.pid!, "SIGCONT"), WEG_MS);
     let over = 0, terug = 0;
     await waitFor("alles weer heel", async () => {
       if (!over && await leider() === b.id) over = Date.now() - t;
       const contact = over && (await api(`http://127.0.0.1:${httpB}`, "/api/cluster/status", { token, timeout: 3000 }).catch(() => null))?.json?.nodes?.find((n: any) => n.id === "n-first");
-      if (contact && contact.lastContact > t + 3000 && Date.now() - contact.lastContact < 3000 && (await fetch(`${urlA}/healthz?klaar=1`).catch(() => null))?.ok) terug = Date.now() - t;
+      if (contact && contact.lastContact > t + WEG_MS && Date.now() - contact.lastContact < 3000 && (await fetch(`${urlA}/healthz?klaar=1`).catch(() => null))?.ok) terug = Date.now() - t;
       return terug > 0;
     }, 600_000, 250);
     console.log(`\n  De reserve leidt na ${sec(over)}; de hoofdserver doet na ${sec(terug)} weer mee`);
