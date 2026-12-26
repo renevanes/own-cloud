@@ -170,9 +170,6 @@ public final class Costs {
     private static final Map<String, long[]> measuredAt = new HashMap<>(); // name → {at}
     private static final Map<String, Long> measuredBytes = new HashMap<>(); // name → bytes (absent: unknown)
 
-    /** Only for tests: forget measurements. */
-    public static synchronized void forgetMeasurements() { measuredAt.clear(); measuredBytes.clear(); }
-
     private static void measure(Map<String, Object> c, boolean fresh) {
         List<Thread> threads = new ArrayList<>();
         for (Object o : Json.listAt(c, "stores")) {

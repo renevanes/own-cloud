@@ -12,9 +12,6 @@ import type { DnsProvider } from "./adapters/types.js";
 export type { DnsProvider } from "./adapters/types.js";
 export { DesecDns } from "./adapters/desec.js";
 export { HetznerDns } from "./adapters/hetzner.js";
-export { ScalewayDns } from "./adapters/scaleway.js";
-export { ExoscaleDns } from "./adapters/exoscale.js";
-export { OvhDns } from "./adapters/ovh.js";
 
 /** Schrijft records naar een JSON-bestand (tests / handmatig beheer). */
 export class FileDns implements DnsProvider {

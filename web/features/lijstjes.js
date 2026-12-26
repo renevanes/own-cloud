@@ -5,7 +5,6 @@ const PUNT = /^(\s*)([☐☑])\s?(.*)$/;
 export const isLijstje = (tekst) => tekst.split("\n").some((r) => PUNT.test(r));
 /** Van gewone regels een lijstje maken. Streepjes, bolletjes en nummers ervoor gaan weg; een kopje dat eindigt op : blijft een kopje. */
 export const maakLijstje = (tekst) => tekst.split("\n").map((r) => (!r.trim() || PUNT.test(r) || /:\s*$/.test(r) ? r : `☐ ${r.trim().replace(/^(?:[-*•–]|\d{1,3}[.)]|\[[ xX]?\])\s+/, "")}`)).join("\n");
-export const zonderVakjes = (tekst) => tekst.split("\n").map((r) => r.replace(PUNT, "$1$3")).join("\n");
 /** Wat je typt of plakt erbij: elke regel een punt, en op één regel ook met komma's of puntkomma's ("melk, brood, kaas"). */
 export function erbij(tekst, nieuw) {
   const regels = nieuw.split("\n").map((r) => r.trim()).filter(Boolean), los = regels.length > 1 ? regels : (regels[0] ?? "").split(/\s*;\s*|\s*,\s+/).filter(Boolean);

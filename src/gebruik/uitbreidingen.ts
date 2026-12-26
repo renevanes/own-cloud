@@ -7,12 +7,13 @@ import { requireAuth, requireOwner, uid } from "../auth.js";
 import { object } from "../apiContract.js";
 import { zetEigen } from "../beleid/index.js";
 import { db, setSetting } from "../db.js";
+import { inEenKeer } from "../momentopname.js";
 import { listUsers, OWNER_ID } from "../users.js";
 import { instellingVan, keuzeVoor, kiesOnderdeel, onderdeelAan, onderdelenAan, PAKKETTEN, schermenVan, toontProef, vastgezet, voorAnderen } from "./index.js";
 
 export function uitbreidingRoutes(app: FastifyInstance) {
   app.addHook("preHandler", requireAuth);
-  const stand = (id: number) => {
+  const stand = (id: number) => inEenKeer(() => {
     const eigenaar = id === OWNER_ID, lijst = keuzeVoor(id);
     return {
       eigenaar, samen: eigenaar && listUsers().length > 1, proef: toontProef(),
@@ -23,7 +24,7 @@ export function uitbreidingRoutes(app: FastifyInstance) {
       // Wat er nu voor jou aan staat, zodat de app zijn menu meteen kan bijwerken.
       onderdelen: onderdelenAan(id), uitbreidingen: schermenVan(id),
     };
-  };
+  });
 
   app.get("/api/uitbreidingen", async (req) => stand(uid(req)));
   app.put<{ Params: { id: string }; Body: { aan?: boolean; anderen?: boolean } }>("/api/uitbreidingen/:id", {

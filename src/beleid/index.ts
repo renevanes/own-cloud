@@ -17,6 +17,7 @@ import { db, getSetting, setSetting } from "../db.js";
 import { vertaalBericht } from "../taal/berichten.js";
 import { taalVan } from "../taal/index.js";
 import { beheertGroep, groep, groepenVan } from "../groepen/index.js";
+import { eenmaal } from "../momentopname.js";
 
 export { alleInstellingen, registreerInstelling, type Instelling, type Waarde } from "./lijst.js";
 export type Laag = "dienst" | "cloud" | "groep" | "persoon" | "standaard";
@@ -56,7 +57,7 @@ export function zetEigen(userId: number, id: string, waarde: Waarde | null) {
 export function geldt(id: string, userId: number): Geldt {
   const i = instellingen.get(id);
   if (!i) throw new Error(`Instelling ${id} is niet aangemeld`);
-  const dienst = regel("dienst", i), cloud = regel("cloud", i), groepen = (groep(userId) ? [{ id: userId }] : groepenVan(userId)).flatMap((g) => regel(`groep:${g.id}`, i) ?? []);
+  const dienst = regel("dienst", i), cloud = regel("cloud", i), groepen = eenmaal(`groepen:${userId}`, () => (groep(userId) ? [{ id: userId }] : groepenVan(userId))).flatMap((g) => regel(`groep:${g.id}`, i) ?? []);
   const samen = (l: Regel[]) => l.map((r) => r.waarde).reduce((a, b) => (i.strengst ? i.strengst(a, b) : a));
   const eis = groepen.filter((r) => r.stand === "verplicht");
   if (dienst?.stand === "verplicht") return { waarde: dienst.waarde, stand: "verplicht", laag: "dienst" };
