@@ -1,3 +1,0 @@
-Heb je meer dan één bedrijf? Maak voor elk een omgeving. Dan heeft elk bedrijf eigen klanten, uren, facturen, factuurnummers, logo, btw en bankrekening.
-In Alles zie je alle klanten en facturen bij elkaar, met de kleur van het bedrijf ervoor. Btw, bank en je jaar gaan altijd over één bedrijf.
-In een samenwerking schrijf je uren en ritten, zonder facturen. Uren boek je op een klant van je eigen bedrijf.
