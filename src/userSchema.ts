@@ -48,6 +48,8 @@ export function migrateUserSchema(db: DB) {
       -- Tellen per map, met de kleine kolommen erbij. In de tabel staan die achter de tekst van het bericht: zonder deze index leest tellen alle mail.
       CREATE INDEX IF NOT EXISTS messages_tellen ON messages(user_id, folder, date DESC, is_read, size);
       CREATE INDEX IF NOT EXISTS messages_labels ON messages(user_id, date DESC, labels) WHERE labels <> '[]';
+      -- Eén gesprek openen: zonder deze koos de database de index hierboven en las hij alle mail van je om er een paar te vinden.
+      CREATE INDEX IF NOT EXISTS messages_gesprek ON messages(user_id, thread_key, date);
       CREATE INDEX IF NOT EXISTS messages_ster ON messages(user_id, date DESC) WHERE is_starred = 1;
     `);
   }

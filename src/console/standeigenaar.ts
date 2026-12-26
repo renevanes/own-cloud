@@ -32,7 +32,7 @@ export async function standVoorEigenaar(vraag: Vraag, ip: string, host: string, 
       ...(b?.dagen ?? []).slice(-7).map((d: any) => `dag ${d.dag}: schijf ${d.schijf ?? "?"}%, geheugen ${d.memMax}% op de piek, processor ${d.cpuMax}% op de piek`),
       ...(h?.checks ?? []).filter((c: any) => c.status === "fail" || c.status === "warn").map((c: any) => `${c.status} ${c.id}: ${c.title}. ${c.detail}`),
       ...(s?.jobs ?? []).slice(0, 8).map((j: any) => `taak ${tijd(j.created)}-${tijd(j.updated)} ${j.type} ${j.status}${j.error ? ` ${j.error}` : ""}`),
-      ...(s?.events ?? []).map((e: any) => `${tijd(e.ts)} ${e.level === "info" ? "" : `${e.level} `}${e.message}`),
+      ...(s?.events ?? []).map((e: any) => `${tijd(e.ts)} ${e.level === "info" ? "" : `${e.level} `}${e.message}${e.traag ? ` ${e.traag}` : ""}`),
     ];
   } finally { await vraag(ip, host, "/api/logout", {}, token).catch(() => {}); }
 }

@@ -227,7 +227,8 @@ async function pushMail(client: ImapFlow, cfg: ReturnType<typeof gmailConfig>, s
   }
   // Ontvangen mail (ook als je hem al gearchiveerd hebt), en desgewenst je verzonden mail.
   const folders = cfg.copySent ? ["inbox", "archive", "sent"] : ["inbox", "archive"];
-  const q = db.prepare(`SELECT id, message_id, raw_path, date, is_read, is_starred FROM messages WHERE id > ? AND user_id = ${OWNER_ID} AND folder IN (${folders.map(() => "?").join(",")}) ORDER BY id LIMIT 25`);
+  // Op volgorde van binnenkomst vanaf het laatste (NOT INDEXED): via een map-index leest en sorteert dit bij elke ronde alle mail.
+  const q = db.prepare(`SELECT id, message_id, raw_path, date, is_read, is_starred FROM messages NOT INDEXED WHERE id > ? AND user_id = ${OWNER_ID} AND folder IN (${folders.map(() => "?").join(",")}) ORDER BY id LIMIT 25`);
   for (;;) {
     const rows = q.all(last, ...folders) as { id: number; message_id: string | null; raw_path: string | null; date: number; is_read: number; is_starred: number }[];
     if (!rows.length) break;

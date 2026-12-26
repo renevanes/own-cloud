@@ -88,7 +88,7 @@ export function clusterRoutes(app: FastifyInstance) {
       nodes,
       jobs: db.prepare("SELECT id, type, params, status, error, created, updated FROM cluster_jobs ORDER BY created DESC LIMIT 20").all(),
       update: updates.updateSummary(svc),
-      events: db.prepare("SELECT ts, level, kind, message FROM cluster_events WHERE kind != 'job' ORDER BY id DESC LIMIT 60").all(),
+      events: db.prepare("SELECT ts, level, kind, message, CASE WHEN kind = 'leader' THEN json_extract(data, '$.traag') END AS traag FROM cluster_events WHERE kind != 'job' ORDER BY id DESC LIMIT 60").all(),
     };
   });
 
