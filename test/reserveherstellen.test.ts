@@ -6,7 +6,7 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { herstelScript, herstelServer, herstelUserData } from "../src/console/reserveherstellen.js";
-import { caddyfile } from "../src/cluster/cloudinit.js";
+import { caddyfile, updaterScript } from "../src/cluster/cloudinit.js";
 import { makeStore } from "../src/cluster/stores.js";
 
 const d = (x: string) => `sha256:${x.repeat(64)}`, APP = `ghcr.io/rene/eigen-cloud@${d("a")}`, CADDY = `ghcr.io/rene/eigen-caddy@${d("b")}`;
@@ -18,7 +18,7 @@ test("het script: verslag, alleen halve mappen weg, nieuwe versie erop, en weer 
   for (const f of ["data/orphans/1/eigen-cloud.sqlite", "data/restore-abc123/0.sqlite", "data/mail/1.eml", "data/eigen-cloud.sqlite"]) fs.writeFileSync(path.join(root, f), "x");
   fs.writeFileSync(path.join(root, "update-allowed"), "ghcr.io/rene/\n");
   const compose = path.join(root, "docker-compose.yml"), oud = "services:\n  app:\n    image: ghcr.io/rene/eigen-cloud@oud  # eigen-app\n  caddy:\n    image: ghcr.io/rene/eigen-caddy@oud  # eigen-caddy\n";
-  fs.writeFileSync(compose, oud);
+  fs.writeFileSync(compose, oud); fs.writeFileSync(path.join(root, "eigen-update.sh"), "#!/bin/bash\necho oud\n", { mode: 0o700 });
   fs.writeFileSync(path.join(root, "data/Caddyfile"), caddyfile({ domain: "voorbeeld.nl", dns: [] } as never)!);
   const nep = (naam: string, inhoud: string) => fs.writeFileSync(path.join(bin, naam), `#!/bin/bash\n${inhoud}\n`, { mode: 0o755 });
   nep("docker", `echo "docker $*" >> "${log}"; exit 0`); for (const n of ["sleep", "apt-get", "journalctl", "systemctl"]) nep(n, "exit 0");
@@ -37,6 +37,8 @@ test("het script: verslag, alleen halve mappen weg, nieuwe versie erop, en weer 
   assert.ok(fs.existsSync(path.join(root, "data/orphans/1/eigen-cloud.sqlite")));
   assert.match(fs.readFileSync(path.join(root, "data/Caddyfile"), "utf8"), /\n\t@door not header X-Eigen-Door \*\n[^]*https:\/\/192\.0\.2\.7:443 \{\n\t\t\theader_up Host \{host\}\n[^]*tls_server_name cloud\.voorbeeld\.nl\n[^]*\n\thandle \{\n\t\treverse_proxy 127\.0\.0\.1:3000\n\t\}\n\}\n$/);
   assert.match(fs.readFileSync(log, "utf8"), /compose stop[^]*pull -q[^]*compose up -d/);
+  // Het updatescript van een oude server gaat mee: anders ruimt die nooit oude versies op.
+  assert.equal(fs.readFileSync(path.join(root, "eigen-update.sh"), "utf8"), `${updaterScript()}\n`); assert.equal(fs.statSync(path.join(root, "eigen-update.sh")).mode & 0o777, 0o700);
   assert.match(fs.readFileSync(path.join(root, "verslag-2"), "utf8"), /versie 1\.173 staat klaar[^]*je cloud antwoordt/);
 });
 
