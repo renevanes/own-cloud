@@ -16,9 +16,12 @@ try {
 function draad<T>(file: string, keur: boolean): Promise<T> {
   return new Promise((goed, fout) => {
     const w = new Worker(WERK, { eval: true, workerData: { file, keur, sqlite: createRequire(import.meta.url).resolve("better-sqlite3") }, execArgv: [] });
-    w.once("message", goed);
+    // Pas klaar als de draad weg is. Had hij het bestand nog open, dan bleef bij het sluiten de -wal staan, en wie het bestand daarna
+    // verplaatste, raakte alles kwijt wat na de laatste volledige back-up kwam.
+    let uitslag: { is: T } | undefined;
+    w.once("message", (is: T) => { uitslag = { is }; });
     w.once("error", fout);
-    w.once("exit", () => fout(new Error("Integriteitscontrole mislukt: gestopt zonder uitslag"))); // na een bericht telt dit niet meer
+    w.once("exit", () => (uitslag ? goed(uitslag.is) : fout(new Error("Integriteitscontrole mislukt: gestopt zonder uitslag"))));
   });
 }
 
