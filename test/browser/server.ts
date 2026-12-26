@@ -85,6 +85,13 @@ app.post("/__test/drive", async () => {
 });
 app.post<{ Body: { adres: string } }>("/__test/drive-ja", async (req) => ({ url: drive.log(req.body.adres) }));
 app.post<{ Body: { id: string; name: string; data: string } }>("/__test/drive-zet", async (req) => { drive.zet(req.body.id, req.body); return { ok: true }; });
+// En een nagebootste OneDrive.
+const { nepOneDrive } = await import("../helpers/onedrive.js"), { MICROSOFT } = await import("../../src/gdrive/onedrive.js"), onedrive = await nepOneDrive();
+Object.assign(MICROSOFT, { aanmelden: `${onedrive.basis}/auth`, token: `${onedrive.basis}/token`, basis: onedrive.basis });
+app.post("/__test/onedrive", async () => {
+  onedrive.staat.items.clear(); onedrive.map("project", "Project"); onedrive.zet("plan", { name: "Plan.txt", data: "plan", in: "project" }); onedrive.zet("brief", { name: "Brief.txt", data: "beste" }); onedrive.zet("nota", { name: "Notitieblok", soort: "pakket" }); return { geheim: onedrive.staat.geheim };
+});
+app.post<{ Body: { adres: string } }>("/__test/onedrive-ja", async (req) => ({ url: onedrive.log(req.body.adres) }));
 // Een melding van een onderdeel naar keuze.
 const { meld } = await import("../../src/meldingen/index.js");
 app.post<{ Body: { soort: string; titel: string; tekst: string; link: string } }>("/__test/melding", async (req) => ({ ok: !!meld(1, req.body.soort, req.body) }));

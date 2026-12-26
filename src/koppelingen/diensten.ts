@@ -4,3 +4,4 @@ import "./betalen.js";
 import "../boekhouden/moneybird.js";
 import "../boekhouden/exact.js";
 import "../gdrive/google.js";
+import "../gdrive/onedrive.js";
