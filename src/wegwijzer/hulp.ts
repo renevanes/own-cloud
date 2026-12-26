@@ -7,6 +7,7 @@
 export interface Hulp { naar: string; nl: [titel: string, uitleg: string]; en: [titel: string, uitleg: string]; woorden?: string; /** Alleen als dit onderdeel aan staat. */ deel?: string }
 
 export const HULP: Hulp[] = [
+  { naar: "#instellingen/importeren", nl: ["Overstappen van Google", "Maak bij Google een export en zet hem bij Importeren uit Google. Drive, foto's, contacten, agenda, notities, taken en mail komen in één keer mee."], en: ["Switch from Google", "Create an export at Google and add it under Import from Google. Drive, photos, contacts, calendar, notes, tasks and mail all come along at once."], woorden: "google drive takeout verhuizen export migrate" },
   { naar: "#mail", nl: ["Mail later versturen", "Open een nieuw bericht en tik op het klokje naast Versturen."], en: ["Send mail later", "Open a new message and tap the clock next to Send."], woorden: "inplannen uitstellen schedule" },
   { naar: "#mail", nl: ["Mail later terugzien", "Open het bericht en tik op het klokje. Het verdwijnt uit je inbox en komt dan bovenaan terug."], en: ["Snooze mail", "Open the message and tap the clock. It leaves your inbox and comes back on top later."], woorden: "snoozen uitstellen sluimeren" },
   { naar: "#mail", nl: ["Mailregels", "Kies in Mail onder de mappen voor Mailregels. Zo sorteer je nieuwe mail vanzelf. Typ in gewone woorden wat je wilt."], en: ["Mail rules", "In Mail, choose Mail rules below the folders. They sort new mail for you. Type what you want in plain words."], woorden: "filter filteren sorteren blokkeren automatisch map" },

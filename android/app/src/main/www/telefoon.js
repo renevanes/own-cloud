@@ -550,7 +550,7 @@
         '<p class="muted small">' + nf(t.withMeta || 0) + " met datum en plaats uit Google" + (t.skipped ? " · " + nf(t.skipped) + " uit de prullenbak overgeslagen" : "") + "</p>";
       if (t.paused) h += '<p class="state">Gepauzeerd.</p>';
       else if (t.waiting) h += '<p class="state warn">' + esc(t.waiting) + "</p>";
-      if (t.otherGoogle) h += '<p class="muted small">Er zitten ook mail- of agendabestanden in je Takeout. Die haal je over via Importeren uit Google in je cloud.</p>';
+      if (t.otherGoogle) h += '<p class="muted small">Er zit meer in je Takeout dan alleen de foto\'s, zoals Drive, mail of contacten. Dat haal je over via Importeren uit Google in je cloud.</p>';
       if (t.note) h += '<p class="note warn small">' + esc(t.note) + "</p>";
     }
     h += '<div class="actions">' + (t.paused ? '<button class="btn primary" data-takeout="resume">Verder</button>' : '<button class="btn" data-takeout="pause">Pauzeren</button>') +

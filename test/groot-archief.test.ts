@@ -73,7 +73,7 @@ test("bijzondere namen, mappen en soorten blijven niet stil achter", async () =>
   assert.equal(foto(p[0])!.taken_at, AT); assert.equal(foto(p[7])!.taken_at, AT);
   assert.deepEqual(db.prepare("SELECT a.name FROM albums a JOIN album_photos ap ON ap.album_id=a.id WHERE ap.photo_id=?").pluck().all(foto(p[0])!.id), ["Feest: 2015?"]);
   assert.deepEqual(db.prepare("SELECT COUNT(*) FROM album_photos WHERE photo_id=?").pluck().get(foto(p[2])!.id), 0, "Archief is geen album");
-  assert.match(s.progress.log.join("\n"), /1 .*\.docx/, "wat niet mee kan wordt genoemd");
+  assert.ok(db.prepare("SELECT 1 FROM files WHERE name='werk.docx'").get(), "een document uit Drive staat in Bestanden");
   assert.match(s.progress.log.join("\n"), /prullenbak/i);
 });
 

@@ -498,11 +498,11 @@
       </section>
 
       <section class="settings-sec" data-sec="importeren" hidden>
-        <header class="sec-head"><h2>Importeren uit Google</h2><p class="muted">Haal je mail, agenda, contacten, foto's, notities en taken in één keer over. Dubbele berichten en foto's worden overgeslagen, dus opnieuw importeren kan altijd.</p></header>
+        <header class="sec-head"><h2>Importeren uit Google</h2><p class="muted">Haal je Google Drive, foto's, contacten, agenda, notities, taken en mail in één keer over. Wat er al staat wordt overgeslagen, dus opnieuw importeren kan altijd.</p></header>
         <ol class="howto">
-          <li>Ga naar <a href="https://takeout.google.com" target="_blank" rel="noopener">takeout.google.com</a> en kies alleen <b>Mail</b>, <b>Agenda</b>, <b>Contacten</b>, <b>Google Foto's</b>, <b>Keep</b> en <b>Taken</b>.</li>
-          <li>Kies <b>.zip</b> en de grootste bestandsgrootte. Google mailt je als de export klaar is.</li>
-          <li>Download alle zip-bestanden en sleep ze hieronder. Je hoeft ze niet uit te pakken.</li>
+          <li>Ga naar <a href="https://takeout.google.com" target="_blank" rel="noopener">takeout.google.com</a>, tik op <b>Selectie ongedaan maken</b> en kies <b>Drive</b>, <b>Google Foto's</b>, <b>Contacten</b>, <b>Agenda</b>, <b>Keep</b> en <b>Taken</b>. Kies <b>Mail</b> alleen als je die niet al <a href="#instellingen/gmail">rechtstreeks kopieert</a>.</li>
+          <li>Kies <b>.zip</b> en <b>10 GB</b> per bestand. Google mailt je als de export klaar is. Je hebt dan een week om hem te downloaden.</li>
+          <li>Download de zip-bestanden en sleep ze hieronder. Je hoeft ze niet uit te pakken.<span id="importRuimte"></span></li>
         </ol>
         <label class="dropzone" id="dropzone">
           <input type="file" id="takeoutInput" multiple accept=".zip,.mbox,.eml,.ics,.vcf" hidden>
@@ -510,6 +510,7 @@
           <span class="muted">of klik om ze te kiezen · .zip, .mbox, .eml, .ics of .vcf</span>
         </label>
         <ul id="uploadList" class="uploads"></ul>
+        <label>Map in Bestanden voor je Drive<input id="importMap" value="Google Drive" maxlength="80"><small class="muted">Heb je meer Google-accounts? Doe ze na elkaar en geef elk een eigen map, zoals Drive werk.</small></label>
         <div class="row-actions"><button class="primary" id="startImport" disabled>Importeren</button></div>
         <div id="importProgress" class="import-progress" hidden></div>
       </section>

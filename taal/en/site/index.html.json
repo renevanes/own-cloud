@@ -14,7 +14,6 @@
  "Scheidsrechter": "Referee",
  "Alles draait. Wat je opslaat staat op twee servers en in twee back-ups.": "Everything is running. What you save is on two servers and in two backups.",
  "Alles wat je van een cloud verwacht": "Everything you expect from a cloud",
- "Eén app voor Android en voor elke browser. Overstappen van Google kan met je hele archief: mail, agenda's en foto's.": "One app for Android and for any browser. You can move from Google with your whole archive: mail, calendars and photos.",
  "Je eigen adres, mappen, zoeken en een spamfilter. Je oude mail kopieer je erbij.": "Your own address, folders, search and a spam filter. You can copy your old mail into it.",
  "Agenda en contacten": "Calendar and contacts",
  "Ook in de agenda van je telefoon, en te delen met anderen.": "Also in the calendar on your phone, and you can share them.",
@@ -53,5 +52,6 @@
  "Van wie hangt het af?": "Who does it depend on?",
  "Keuzevrijheid": "Freedom of choice",
  "Kan ik weg als ik wil?": "Can I leave if I want to?",
- "Een grote cloud, een kleine Europese aanbieder of je eigen server: het mag allemaal, ook door elkaar. Je kunt verhuizen zonder je gegevens kwijt te raken. De broncode is openbaar, dus iedereen kan ermee verder als wij stoppen.": "A large cloud, a small European provider or your own server: all of it is fine, also mixed. You can move without losing your data. The source code is public, so anyone can carry on with it if we stop."
+ "Een grote cloud, een kleine Europese aanbieder of je eigen server: het mag allemaal, ook door elkaar. Je kunt verhuizen zonder je gegevens kwijt te raken. De broncode is openbaar, dus iedereen kan ermee verder als wij stoppen.": "A large cloud, a small European provider or your own server: all of it is fine, also mixed. You can move without losing your data. The source code is public, so anyone can carry on with it if we stop.",
+ "Eén app voor Android en voor elke browser. Overstappen van Google kan met je hele archief: Drive, foto's, mail, agenda's en contacten.": "One app for Android and for any browser. You can move from Google with your whole archive: Drive, photos, mail, calendars and contacts."
 }

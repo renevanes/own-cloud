@@ -38,6 +38,12 @@ function gebruikt(userId: number, opnieuw = false) {
   return bytes;
 }
 
+/** Wat er nog bij kan: op de schijf, en binnen de ruimte van dit account. */
+export function vrijeRuimte(userId: number): number {
+  const disk = fs.statfsSync(config.dataDir), limiet = storageLimit(userId), ruimte = disk.bavail * disk.bsize;
+  return limiet ? Math.max(0, Math.min(ruimte, limiet - (storageUsage().get(userId)?.total ?? 0))) : ruimte;
+}
+
 export function reserveSpace(userId: number, bytes: number, lifetimeMs = 30 * 60_000, existingData = false) {
   if (!Number.isSafeInteger(bytes) || bytes < 0) throw Object.assign(new Error("Ongeldige bestandsgrootte"), { statusCode: 400 });
   const id = crypto.randomUUID();

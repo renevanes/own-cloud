@@ -9,7 +9,7 @@ const VAST = {
   contacten: { titel: "Contacten", naar: "instellingen/importeren", knop: "Contacten ophalen", een: "contact hier", meer: "contacten hier" },
   fotos: { titel: "Foto's en video's", naar: "instellingen/importeren", knop: "Foto's ophalen", een: "foto hier", meer: "foto's hier" },
   lijstjes: { titel: "Notities en taken", naar: "instellingen/importeren", knop: "Uit Google halen", een: "notitie of taak hier", meer: "notities en taken hier" },
-  bestanden: { titel: "Bestanden", naar: "bestanden", knop: "Bestanden toevoegen", een: "bestand hier", meer: "bestanden hier" },
+  bestanden: { titel: "Bestanden", naar: "instellingen/importeren", knop: "Uit Google halen", een: "bestand hier", meer: "bestanden hier" },
 };
 const JAREN = 5;
 
@@ -66,7 +66,7 @@ export function createOverzetten({ api, esc, section, metTerugknop, houdBij }, {
       ${info.owner ? `<h3>Erbij koppelen</h3><ul class="meer-group">
         <li><button type="button" class="meer-row" data-erbij="mail">${icoon("mail")}<span class="grow">E-mailaccount<small>Gmail, Outlook, iCloud, KPN en meer</small></span>${icoon("rechts", "chev")}</button></li>
         <li><button type="button" class="meer-row" data-naar="instellingen/clouds">${icoon("opslag")}<span class="grow">Opslag of server<small>Welke aanbieders je hebt en hoe je er een instelt</small></span>${icoon("rechts", "chev")}</button></li>
-        <li><button type="button" class="meer-row" data-naar="instellingen/importeren">${icoon("ophalen")}<span class="grow">Gegevens uit Google<small>Agenda, contacten en foto's uit een bestand</small></span>${icoon("rechts", "chev")}</button></li></ul>` : ""}`;
+        <li><button type="button" class="meer-row" data-naar="instellingen/importeren">${icoon("ophalen")}<span class="grow">Gegevens uit Google<small>Drive, foto's, contacten en meer</small></span>${icoon("rechts", "chev")}</button></li></ul>` : ""}`;
     foldSections(root, fold);
   }
 
