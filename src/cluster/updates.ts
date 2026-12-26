@@ -338,6 +338,7 @@ export async function updateStep(svc: ClusterService, p: S, s: S): Promise<{ sta
         await svc.raft.transferTo(thuis.id);
         return { state: { ...s, queue, terug: keer + 1 } };
       }
+      if (thuis && thuis.id !== svc.self.id) svc.event("update", "Je hoofdcloud kon de leiding na het bijwerken niet terugnemen; de reserve doet het werk nog", "warn");
       setSetting(svc, "update_announced", "");
       svc.event("update", `Alle servers draaien nu versie ${p.version}`);
       return { done: true, state: { ...s, queue, current: null } };

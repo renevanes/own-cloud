@@ -1,4 +1,4 @@
-/** Een artikel in stukken (src/luisteren/tekst.ts: { s: soort, t: tekst }) tonen en voorlezen. Voor Nieuws en Later lezen. */
+/** Een artikel in stukken (src/luisteren/tekst.ts: { s: soort, t: tekst }) tonen en voorlezen. Voor Later lezen. */
 const VORM = { h: (t) => `<h3>${t}</h3>`, li: (t) => `<p class="punt">• ${t}</p>`, q: (t) => `<blockquote>${t}</blockquote>`, p: (t) => `<p>${t}</p>` };
 export const artikelTekst = (esc, tekst) => tekst.map((x) => (VORM[x.s] ?? VORM.p)(esc(x.t))).join("");
 /** Engels of Nederlands? De gewone woordjes verraden het. */

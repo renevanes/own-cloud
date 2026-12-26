@@ -70,6 +70,13 @@ export class RaftNode {
   private transferring = false;
   /** Heeft deze leider alles wat al bevestigd was? Tot dan houdt hij wel de leiding, maar schrijft hij niet. */
   private bij = true;
+  /** Nam deze server de leiding over omdat de vorige stil bleef? Bij een geplande overdracht is dit leeg. */
+  overgenomen: { van: string; ts: number; stil: number; term: number } | null = null;
+  private stilte: { van: string; sinds: number } | null = null;
+  private gestart = Date.now();
+  private vorigeTik = Date.now();
+  /** De laatste keren dat dit proces zelf stilstond (te druk, of de server stond even stil). */
+  private haperingen: { ts: number; ms: number }[] = [];
 
   constructor(
     readonly self: Member,
@@ -136,7 +143,9 @@ export class RaftNode {
   }
 
   private tick() {
-    const now = Date.now();
+    const now = Date.now(), stil = now - this.vorigeTik;
+    this.vorigeTik = now;
+    if (stil > 2000) this.haperingen = [...this.haperingen, { ts: now, ms: stil }].slice(-20);
     if (this.role === "leader") {
       this.leaderTick(now);
     } else if (this.self.kind === "data" && this.isVoter(this.self.id) && now - this.lastHeard > this.electionTimeout) {
@@ -154,6 +163,8 @@ export class RaftNode {
 
   private becomeLeader() {
     this.role = "leader";
+    this.overgenomen = this.stilte && { van: this.stilte.van, ts: Date.now(), stil: Date.now() - this.stilte.sinds, term: this.term };
+    this.stilte = null;
     this.leaderId = this.self.id;
     this.leaderSince = Date.now();
     this.lastMajority = Date.now();
@@ -330,6 +341,9 @@ export class RaftNode {
   // ───────── Verkiezing ─────────
 
   private async startElection(transfer: boolean) {
+    // Bij een tweede poging blijft staan wie er als eerste stil werd.
+    if (transfer) this.stilte = null;
+    else if (this.leaderId && this.leaderId !== this.self.id) this.stilte = { van: this.leaderId, sinds: this.lastHeard };
     this.role = "candidate";
     this.term++;
     this.votedFor = this.self.id;
@@ -379,6 +393,7 @@ export class RaftNode {
     if (req.term > this.term) { this.term = req.term; this.votedFor = null; this.persist(); }
     if (this.role !== "follower") this.stepDown();
     this.leaderId = req.leaderId;
+    this.stilte = null;
     this.lastHeard = Date.now();
     let dirty = false;
     if (JSON.stringify(req.members) !== JSON.stringify(this.members)) { this.members = req.members; dirty = true; }
@@ -441,10 +456,14 @@ export class RaftNode {
       lastSeq: last.seq, lastTerm: last.term, durableSeq: this.durableSeq, leaseUntil: this.leaseUntil,
       leaderSince: this.role === "leader" ? this.leaderSince : null,
       members: this.members,
+      draaitMs: Date.now() - this.gestart as number | undefined, // oudere versies sturen dit niet mee
+      haperingen: this.haperingen.map((h) => ({ geleden: Date.now() - h.ts, ms: h.ms })) as { geleden: number; ms: number }[] | undefined,
       peers: Object.fromEntries([...this.peers].map(([id, p]) => [id, { ackSeq: p.ackSeq, lastContact: p.lastContact }])),
     };
   }
 }
+
+export type RaftStatus = ReturnType<RaftNode["status"]>;
 
 interface AppendReq {
   term: number; leaderId: string; prevSeq: number; prevTerm: number; entries: Entry[];

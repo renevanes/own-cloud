@@ -63,6 +63,7 @@
         <button class="btn" type="button" id="remoteSearch">Ook bij Gmail</button>
       </form>
       <div id="status" class="status" role="status"></div>
+      <p class="note" id="awayBanner" hidden></p>
       <ul id="outbox" class="outbox"></ul>
       <ul id="msgs" class="msgs"></ul>
       <p class="center-text"><button class="btn" id="more" hidden>Meer laden</button></p>
@@ -144,6 +145,30 @@
         <p class="msg" id="notifyMsg" role="status"></p>
       </div>
       <div class="block">
+        <h3>Handtekening</h3>
+        <form id="signatureForm" class="fields">
+          <label>Staat onder elk nieuw bericht en antwoord<textarea name="signature" rows="4" maxlength="2000" placeholder="Groeten,&#10;je naam"></textarea></label>
+          <p class="muted small">Leeg is geen handtekening. Je kunt hem per bericht nog aanpassen.</p>
+          <p class="msg" role="alert"></p>
+          <div class="row-actions"><button class="btn primary">Opslaan</button></div>
+        </form>
+      </div>
+      <div class="block">
+        <h3>Mailregels</h3>
+        <div id="rules"></div>
+      </div>
+      <div class="block">
+        <h3>Afwezigheidsbericht</h3>
+        <form id="awayForm" class="fields">
+          <p class="msg ok" id="awayState" role="status"></p>
+          <div class="datums"><label>Vanaf<input type="date" name="from" required></label><label>Tot en met<input type="date" name="until" required></label></div>
+          <label>Bericht<textarea name="text" rows="5" maxlength="5000" required></textarea></label>
+          <p class="muted small">Gaat vanuit je Gmail naar iedereen die je mailt, hooguit één keer per week per persoon. Nieuwsbrieven en onbekende afzenders die niet zeker echt zijn krijgen niets. Je telefoon verstuurt het, dus hij moet aan staan en internet hebben. Zet het niet ook bij Gmail zelf aan, anders krijgen mensen er twee.</p>
+          <p class="msg err" role="alert"></p>
+          <div class="row-actions"><button class="btn primary" id="awaySave">Aanzetten</button><button class="btn" type="button" id="awayOff" hidden>Uitzetten</button></div>
+        </form>
+      </div>
+      <div class="block">
         <h3>Opslag</h3>
         <p id="storageLine"></p>
         <div class="row-actions">
@@ -162,6 +187,7 @@
   <div class="toast" id="toast" role="status" hidden></div>
   <script type="module" src="/iconen.js"></script>
   <script src="/blokken.js"></script>
+  <script src="/gmail-regels.js"></script>
   <script src="/gmail.js"></script>
 </body>
 </html>

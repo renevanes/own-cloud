@@ -13,7 +13,6 @@ import { plat, zoekbron } from "../zoeken.js";
 import { artikelUit, kopVan } from "./artikel.js";
 import { blocked, deelSetup, fail, luisterDeel } from "./basis.js";
 import { leesBladwijzers, maakBladwijzers } from "./bladwijzers.js";
-import { schoon } from "./nieuws.js";
 import { kap, lees, regel, type Blok } from "./tekst.js";
 
 /**
@@ -31,6 +30,8 @@ const OPNIEUW = [5 * MIN, 60 * MIN, DAG];
 interface Stuk { id: number; user_id: number; url: string; titel: string; map: string; maker: string; begin: string; tekst: string; beeld: number; gemaakt: number; gewijzigd: number; gelezen: number | null; bladwijzer: number | null; weg: number | null; plek: number; stand: "wacht" | "klaar" | "link" | "fout"; fout: string | null; pogingen: number }
 const KOLOMMEN = "id, user_id, url, titel, map, maker, begin, tekst, beeld IS NOT NULL AS beeld, gemaakt, gewijzigd, gelezen, bladwijzer, weg, plek, stand, fout, pogingen";
 
+/** Meetcodes in een link (utm_…) gaan eraf. */
+function schoon(link: string): string { try { const u = new URL(link); for (const n of [...u.searchParams.keys()]) if (/^(?:utm_|fbclid$|gclid$|at_|cmp$|cmpid$|referrer$|wt_|icid$)/i.test(n)) u.searchParams.delete(n); return u.href; } catch { return link; } }
 /** De link zoals je hem bewaart. Ook een adres in je eigen netwerk mag een bladwijzer zijn; ophalen doen we het dan niet. */
 export function netteLink(invoer: string): string {
   const s = invoer.trim(); let u: URL;
@@ -142,7 +143,6 @@ export function laterRoutes(app: FastifyInstance) {
     return {
       totaal: db.prepare(`SELECT COUNT(*) ${waar}`).pluck().get(...w), aantallen: tel,
       mappen: db.prepare("SELECT DISTINCT map FROM later_lezen WHERE user_id = ? AND weg IS NULL AND map <> '' AND bladwijzer IS NOT NULL ORDER BY map COLLATE NOCASE").pluck().all(me),
-      nieuws: onderdeelAan("nieuws", me) ? db.prepare("SELECT COUNT(*) FROM nieuws_berichten WHERE user_id = ? AND bewaard IS NOT NULL").pluck().get(me) : 0,
       items: (db.prepare(`SELECT ${KOLOMMEN} ${waar} ORDER BY ${z.w.length ? "gemaakt" : VOLGORDE[lijst]} DESC, id DESC LIMIT ? OFFSET ?`).all(...w, aantal, vanaf) as Stuk[]).map(kort),
     };
   });

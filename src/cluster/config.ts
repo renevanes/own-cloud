@@ -36,6 +36,8 @@ export interface Policy {
   retentionDays: number;
   drillEveryDays: number;
   segmentEverySec: number;
+  /** Na een hapering vanzelf terug naar de gekozen hoofdcloud (terug.ts). Ontbreekt = aan. */
+  terugNaarHoofd?: boolean;
 }
 
 export interface DnsConfig {

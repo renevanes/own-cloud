@@ -40,7 +40,6 @@
  "En een kopie thuis.": "And a copy at home.",
  "Elke plek heeft al je gegevens.": "Every place has all your data.",
  "Er is nog geen tweede kopie.": "There is no second copy yet.",
- "{0} doet nu het werk in plaats van {1}. Alles werkt gewoon. Na de volgende update gaat het vanzelf terug.": "{0} is doing the work now instead of {1}. Everything works as usual. After the next update it switches back by itself.",
  "{0} reageert nu niet. De andere plekken vangen het op.": "{0} isn't responding now. The other places cover for it.",
  "Bij jou thuis": "At your home",
  "Nog niet bij": "Not up to date",
@@ -77,5 +76,6 @@
  "Waar alles staat": "Where everything is",
  "Sterker maken: verhuis een server naar een ander land": "Make it stronger: move a server to another country",
  "Sterker maken: zet een server bij een andere cloud": "Make it stronger: put a server with another cloud",
- "Raak je dat adres kwijt, dan blijven je gegevens veilig, maar heeft je cloud een nieuw adres nodig.": "If you lose that address your data stays safe, but your cloud needs a new address."
+ "Raak je dat adres kwijt, dan blijven je gegevens veilig, maar heeft je cloud een nieuw adres nodig.": "If you lose that address your data stays safe, but your cloud needs a new address.",
+ "{0} doet nu het werk in plaats van {1}. Alles werkt gewoon. Het gaat later vanzelf terug.": "{0} is doing the work now instead of {1}. Everything works as usual. It switches back by itself later."
 }

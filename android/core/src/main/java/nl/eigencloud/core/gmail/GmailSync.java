@@ -248,10 +248,13 @@ public final class GmailSync {
                 Settings s = settings();
                 // New UIDs everywhere first, then deletions: a message that moved (All Mail → Trash) is found in its
                 // new folder before it disappears from the old one, so it is never deleted and downloaded again.
-                for (String box : new String[]{GmailStore.ALL, GmailStore.TRASH, GmailStore.SPAM}) pull(imap, box, r);
+                // Rules come right after All Mail, so what they move is found again in Trash or Spam below.
+                pull(imap, GmailStore.ALL, r);
+                boolean waiting = arrivals(imap, r, deadline);
+                for (String box : new String[]{GmailStore.TRASH, GmailStore.SPAM}) pull(imap, box, r);
                 for (String box : new String[]{GmailStore.ALL, GmailStore.TRASH, GmailStore.SPAM}) r.changed += deletions(imap, box);
                 r.changed += store.deleteOrphans();
-                r.more = backfill(imap, s, o, deadline);
+                r.more = backfill(imap, s, o, deadline) | waiting;
                 applyRetention(s);
                 progress(s, o);
                 imap.logout();
@@ -318,7 +321,10 @@ public final class GmailSync {
         if (mb.uidNext == 0 || mb.uidNext > top) {
             long[] maxSeen = {top - 1};
             fetchHeaders(imap, box, top + ":*", top, (m, isNew) -> {
-                if (isNew && box.equals(GmailStore.ALL) && m.labels.contains("\\Inbox") && !m.seen) r.fresh.add(m);
+                if (isNew && box.equals(GmailStore.ALL) && m.labels.contains("\\Inbox")) {
+                    store.arrived(m.id);
+                    if (!m.seen) r.fresh.add(m);
+                }
                 r.changed++;
             }, maxSeen);
             top = Math.max(top, Math.max(mb.uidNext, maxSeen[0] + 1));
@@ -346,6 +352,98 @@ public final class GmailSync {
         }
         st.put("exists", imap.selected.exists);
         saveBoxState(box, st);
+    }
+
+    // ───────── Rules and the away message ─────────
+
+    /** Looks at new inbox mail; what it changes or answers goes to Gmail in this same run. True when time ran out. */
+    private boolean arrivals(Imap imap, Result r, long deadline) throws IOException {
+        List<String> ids = store.arrivals();
+        if (ids.isEmpty()) return false;
+        List<GmailRules.Rule> rules = GmailRules.load(store);
+        boolean more = false, first = true;
+        for (String id : ids) {
+            if (!first && now() > deadline) { more = true; break; }
+            first = false; // every run makes progress
+            GmailStore.Msg m = store.get(id);
+            if (m != null) {
+                try {
+                    if (!rules.isEmpty()) applyOutcome(m, GmailRules.judge(rules, m, content(imap, id)));
+                    m = store.get(id);
+                    if (GmailAway.candidate(store, m, now())) {
+                        Mime.Headers h = fullHeaders(imap, id);
+                        String to = h == null ? null : GmailAway.recipient(h, account.address());
+                        if (to != null) GmailAway.answer(store, m, to, account.address(), now());
+                    }
+                } catch (Imap.ImapException e) {
+                    if ("BYE".equals(e.status)) throw e;
+                    // Gmail refuses this one message: leave it as it is, the rest goes on
+                } catch (RuntimeException e) {
+                    // unreadable message: same
+                }
+            }
+            store.arrivalDone(id);
+        }
+        replay(imap);
+        sendOutbox(imap);
+        // no notification for what a rule moved away or marked as read
+        r.fresh.removeIf(f -> { GmailStore.Msg m = store.get(f.id); return m == null || m.seen || !m.box.equals(GmailStore.ALL) || !m.labels.contains("\\Inbox"); });
+        return more;
+    }
+
+    /** Applies the outcome on the phone and queues it for Gmail. Moving comes last: after that the message has a new UID. */
+    void applyOutcome(GmailStore.Msg m, GmailRules.Outcome o) {
+        for (String l : o.labels) if (!m.labels.contains(l)) { store.addLabel(m.id, l); enqueue(m.id, "label", Json.obj("label", l)); }
+        if (o.read && !m.seen) { store.setFlag(m.id, "seen", true); enqueue(m.id, "seen", null); }
+        if (o.star && !m.flagged) { store.setFlag(m.id, "flagged", true); enqueue(m.id, "flag", null); }
+        if ("archive".equals(o.folder)) { store.removeLabel(m.id, "\\Inbox"); enqueue(m.id, "archive", null); }
+        if ("trash".equals(o.folder)) { enqueue(m.id, "trash", null); store.setBox(m.id, GmailStore.TRASH); }
+        if ("spam".equals(o.folder)) { enqueue(m.id, "spam", null); store.setBox(m.id, GmailStore.SPAM); }
+    }
+
+    /** Text and attachments straight from Gmail, without storing them: the normal download still follows. */
+    private GmailRules.Content content(Imap imap, String id) {
+        return new GmailRules.Content() {
+            private List<Mime.Part> parts;
+
+            private List<Mime.Part> parts() throws IOException {
+                if (parts == null) {
+                    long uid = selectAll(imap, id);
+                    parts = uid == 0 ? null : fetchParts(imap, uid, p -> p.isBodyCandidate() && p.size <= 1024 * 1024, new byte[1][]);
+                    if (parts == null) parts = new ArrayList<>();
+                }
+                return parts;
+            }
+
+            @Override public String text() throws IOException {
+                String html = null;
+                for (Mime.Part p : parts()) {
+                    if (!p.isBodyCandidate() || p.data == null) continue;
+                    if (p.type.equals("text/plain")) return p.text();
+                    if (html == null) html = p.text();
+                }
+                return html == null ? "" : Mime.htmlToText(html);
+            }
+
+            @Override public boolean attachment() throws IOException { return GmailStore.hasRealAttachment(parts()); }
+        };
+    }
+
+    private Mime.Headers fullHeaders(Imap imap, String id) throws IOException {
+        long uid = selectAll(imap, id);
+        if (uid == 0) return null;
+        byte[][] head = new byte[1][];
+        imap.uidFetch(String.valueOf(uid), "(UID BODY.PEEK[HEADER])", null, f -> head[0] = f.body("BODY[HEADER]"));
+        return head[0] == null ? null : Mime.parseHeaders(head[0], 0, head[0].length);
+    }
+
+    /** Selects All Mail; the UID of the message there, or 0. */
+    private long selectAll(Imap imap, String id) throws IOException {
+        Object[] loc = store.location(id);
+        String raw = rawFor(GmailStore.ALL);
+        if (loc == null || raw == null || !GmailStore.ALL.equals(loc[0])) return 0;
+        if (imap.selected == null || !raw.equals(imap.selected.name)) imap.select(raw, false);
+        return ((Number) loc[1]).longValue();
     }
 
     /** Deletions in one folder (after every folder's new UIDs are in). */
@@ -659,15 +757,24 @@ public final class GmailSync {
 
     /** Large message: structure first, then the text and every part up to the limit; the rest on demand. */
     boolean fetchStructured(Imap imap, String id, long uid, long limit) throws IOException {
-        Object[] bs = new Object[2];
+        byte[][] head = new byte[1][];
+        List<Mime.Part> parts = fetchParts(imap, uid, p -> p.isBodyCandidate() || p.size <= limit, head);
+        if (parts == null) return false;
+        store.saveParts(id, parts, head[0] == null ? null : Mime.parseHeaders(head[0], 0, head[0].length));
+        return true;
+    }
+
+    /** The structure of a message in the selected folder, with the data of the parts that are wanted; null when it is gone. */
+    private static List<Mime.Part> fetchParts(Imap imap, long uid, java.util.function.Predicate<Mime.Part> want, byte[][] head) throws IOException {
+        Object[] bs = new Object[1];
         imap.uidFetch(String.valueOf(uid), "(UID BODYSTRUCTURE BODY.PEEK[HEADER])", null, f -> {
             bs[0] = f.get("BODYSTRUCTURE");
-            bs[1] = f.body("BODY[HEADER]");
+            head[0] = f.body("BODY[HEADER]");
         });
-        if (bs[0] == null) return false;
+        if (bs[0] == null) return null;
         List<Mime.Part> parts = BodyStructure.parse(bs[0]);
         StringBuilder items = new StringBuilder();
-        for (Mime.Part p : parts) if (p.isBodyCandidate() || p.size <= limit) items.append(" BODY.PEEK[").append(p.section).append(']');
+        for (Mime.Part p : parts) if (want.test(p)) items.append(" BODY.PEEK[").append(p.section).append(']');
         if (items.length() > 0) {
             imap.uidFetch(String.valueOf(uid), "(UID" + items + ")", null, f -> {
                 for (Mime.Part p : parts) {
@@ -676,9 +783,7 @@ public final class GmailSync {
                 }
             });
         }
-        byte[] head = (byte[]) bs[1];
-        store.saveParts(id, parts, head == null ? null : Mime.parseHeaders(head, 0, head.length));
-        return true;
+        return parts;
     }
 
     /** Opening a message whose content is not here yet: fetch it now and keep it ("pinned" when outside the window). */
@@ -777,11 +882,15 @@ public final class GmailSync {
 
     /** Queues a change that the app already applied locally. Stores where the message is now, in case it is gone later. */
     public void queue(String id, String op, Map<String, Object> args) {
+        enqueue(id, op, args);
+        wake();
+    }
+
+    private void enqueue(String id, String op, Map<String, Object> args) {
         Map<String, Object> a = args == null ? Json.obj() : new LinkedHashMap<>(args);
         Object[] loc = store.location(id);
         if (loc != null) { a.put("box", loc[0]); a.put("uid", loc[1]); }
         store.enqueue(id, op, a);
-        wake();
     }
 
     /** Replays queued changes in order. Network errors stop the replay (kept for later); refusals are retried a few times. */

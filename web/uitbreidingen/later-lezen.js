@@ -1,7 +1,6 @@
 import { icoon } from "/shared/iconen.js";
-import { chips, deelScherm, leeg, vink } from "/shared/deelscherm.js";
+import { beeldVak, chips, deelScherm, leeg, vink } from "/shared/deelscherm.js";
 import { artikelTekst, taalVan, zinnenVan } from "/shared/leesartikel.js";
-import { beeldVak } from "/shared/speler.js";
 import { voorlezer } from "/shared/voorlezen.js";
 import { kan } from "/shared/bewaren.js";
 import * as mee from "./later-lezen/mee.js";
@@ -25,7 +24,7 @@ export function createLaterLezen(kit) {
   const regel = (s) => `<li><button type="button" class="file-row" data-pagina="${s.id}"><span class="grow"><b>${esc(s.titel)}</b><small>${[esc(s.site), s.map && st.sub !== "bladwijzers" ? esc(s.map) : "", s.stand === "wacht" ? "Wordt opgehaald" : s.minuten ? `${s.minuten} min lezen` : "", s.bladwijzer && st.sub !== "bladwijzers" ? icoon("bladwijzer") : ""].filter(Boolean).join(" · ")}</small></span>${s.beeld && !st.zonder ? beeldVak(s.beeld, "bladwijzer") : ""}</button></li>`;
   async function hier(lijst, n) {
     const q = st.q.toLowerCase(), alle = (await mee.lijst()).filter((s) => (q ? `${s.titel} ${s.site} ${s.map}`.toLowerCase().includes(q) : lijst === "bladwijzers" ? s.bladwijzer && (!st.map || s.map === st.map) : lijst === "gelezen" ? s.gelezen && !s.bladwijzer : !s.gelezen));
-    return { totaal: alle.length, items: alle.slice(ds.blad * n, (ds.blad + 1) * n), mappen: [], nieuws: 0 };
+    return { totaal: alle.length, items: alle.slice(ds.blad * n, (ds.blad + 1) * n), mappen: [] };
   }
   async function overzicht() {
     const lijst = st.sub || "lezen", n = ds.past(71, 330, 20); let r;
@@ -37,8 +36,7 @@ export function createLaterLezen(kit) {
     const niets = st.q ? "Niets gevonden." : { lezen: "Plak hierboven het adres van een pagina. Op je telefoon kies je in een andere app Delen en dan Later lezen.", bladwijzers: "Pagina's die je wilt houden. Neem ze over uit je browser met het tandwiel, of zet bij een pagina een bladwijzer.", gelezen: "Hier komt wat je uit hebt." }[lijst];
     return `<form class="later-veld"><input type="search" name="q" placeholder="Adres bewaren, of zoeken" aria-label="Adres bewaren, of zoeken" autocapitalize="off" autocomplete="off" spellcheck="false" maxlength="4000" value="${esc(st.q)}"><button class="primary" hidden>Bewaren</button></form>
       ${st.zonder ? '<p class="muted ds-uitleg">Geen verbinding. Dit zijn de pagina\'s op dit toestel.</p>' : ""}${lijst === "bladwijzers" && r.mappen.length && !st.q ? chips("map", [["", "Alles"], ...r.mappen.map((m) => [esc(m), esc(m)])], esc(st.map)) : ""}
-      ${r.items.length ? `<ul class="file-list">${r.items.map(regel).join("")}</ul>${ds.bladen([], n, r.totaal).knoppen}` : leeg("bladwijzer", niets)}
-      ${lijst === "lezen" && r.nieuws && !st.q ? `<a class="later-los" href="#deel/nieuws/bewaard">${r.nieuws === 1 ? "1 bericht bewaard in Nieuws" : `${r.nieuws} berichten bewaard in Nieuws`}</a>` : ""}`;
+      ${r.items.length ? `<ul class="file-list">${r.items.map(regel).join("")}</ul>${ds.bladen([], n, r.totaal).knoppen}` : leeg("bladwijzer", niets)}`;
   }
 
   // ───────── Een pagina ─────────
