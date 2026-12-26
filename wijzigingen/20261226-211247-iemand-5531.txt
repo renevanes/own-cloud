@@ -1,3 +1,0 @@
-Waar alles staat: de kaart is groter en duidelijker, ook boven de lijst.
-Bij elke server en back-up staat zijn rol als badge. Tik erop en je leest wat die rol doet.
-Staat een back-up in dezelfde stad als een server, dan telt dat niet meer als een extra plek.
