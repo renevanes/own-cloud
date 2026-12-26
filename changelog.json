@@ -1,5 +1,27 @@
 [
   {
+    "version": "1.177",
+    "date": "2026-12-26",
+    "changes": [
+      "Houd werk en privé uit elkaar met omgevingen: maak bijvoorbeeld Privé en je bedrijf, en kies welke mail, agenda's en taken waar horen.",
+      "Bovenin zie je welke omgeving open staat. Met één tik zie je alleen je werk, alleen privé of alles. Je vindt het bij Instellingen, Omgevingen.",
+      "Per omgeving kun je instellen dat meldingen alleen op vaste tijden komen.",
+      "Valt een nieuwe versie tegen, dan kun je terug naar een eerdere versie die bij jou al goed draaide. Dat staat bij Waar draait je cloud, onder Software.",
+      "Voor het teruggaan komt er eerst een back-up. Je gegevens blijven staan, en nieuwe versies wachten daarna een week.",
+      "Zwaar werk zoals importeren of foto's verwerken kan je cloud niet meer laten vastlopen: het wacht op zijn beurt en rust uit als het te druk wordt.",
+      "Stopt je cloud toch onverwacht, dan wacht het zware werk even en krijg je een melding. De rest werkt gewoon door.",
+      "Is een van je servers weg, dan sturen we je vanzelf door naar de andere.",
+      "Geeft een server vijf minuten geen antwoord, dan krijg je een melding. Na tien minuten proberen we hem opnieuw te starten, zonder iets te wissen.",
+      "Is je cloud niet bereikbaar, dan toont de app een duidelijk scherm. Hij probeert het zelf steeds opnieuw en gaat vanzelf verder.",
+      "Foto's staan in de browser meteen helemaal in beeld, ook hoge foto's en met grotere letters. Je hoeft niet meer te scrollen of uit te zoomen.",
+      "Inzoomen op een foto kan met − en + onderin, het wiel van je muis, dubbelklikken of het toetsenbord. Vergroot versleep je hem met de muis. Dat werkt bij Foto's, Bestanden en in de Kluis.",
+      "Sta je met de muis op een icoon, dan zie je wat het doet, in de hele app en in Beheer.",
+      "Ligt een van je servers stil, dan wacht je cloud nog maar een half uur met bijwerken. Daarna krijgen de andere servers de nieuwste versie, na een volledige back-up.",
+      "Een server die steeds opnieuw vastloopt, haalt zelf de nieuwste versie op.",
+      "Kopieën van je gegevens die dubbel op een server staan, worden na een herstel opgeruimd. Zo loopt de schijf niet vol."
+    ]
+  },
+  {
     "version": "1.176",
     "date": "2026-12-26",
     "changes": [
