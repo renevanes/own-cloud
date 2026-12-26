@@ -1,5 +1,39 @@
 [
   {
+    "version": "1.175",
+    "date": "2026-12-26",
+    "changes": [
+      "Terwijl een server zichzelf herstelt, stuurt hij je door naar de server die het wel doet.",
+      "Een server met een volle schijf kan zichzelf nu ook herstellen: hij maakt eerst ruimte.",
+      "Ligt je reserve stil, dan kan je hoofdcloud toch alvast de nieuwste versie krijgen."
+    ]
+  },
+  {
+    "version": "1.174",
+    "date": "2026-12-26",
+    "changes": [
+      "Komt een server van je cloud niet meer op, dan kan hij zichzelf herstellen met de nieuwste versie, zonder dat er iets van je gewist wordt."
+    ]
+  },
+  {
+    "version": "1.173",
+    "date": "2026-12-26",
+    "changes": [
+      "Valt een server uit, dan maakt je cloud vóór het herstarten eerst zelf een verse back-up, ook als inloggen even niet lukt.",
+      "Je cloud hapert niet meer bij een grote mailbox: het tellen van de ruimte zette hem soms seconden stil, en dan nam de reserve het onnodig over.",
+      "Een server die lang weg was, haalt nu ook na een heel grote import alles terug zonder vast te lopen."
+    ]
+  },
+  {
+    "version": "1.172",
+    "date": "2026-12-26",
+    "changes": [
+      "Antwoordt je reserve niet meer, dan kun je die server nu zelf opnieuw starten met Mijn cloud op GitHub, met behoud van alles wat erop staat",
+      "Na een grote import blijft je cloud vlot, en een server die uitviel is veel sneller terug.",
+      "Bij Waar draai ik heet een server zonder contact niet meer actief."
+    ]
+  },
+  {
     "version": "1.171",
     "date": "2026-12-26",
     "changes": [

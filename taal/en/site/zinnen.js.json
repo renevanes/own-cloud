@@ -1,9 +1,7 @@
 {
  "Film: hoe Eigen Cloud werkt, korte versie": "Film: how Eigen Cloud works, short version",
  "Film: hoe Eigen Cloud werkt, lange versie": "Film: how Eigen Cloud works, long version",
- "De tekst in deze film is Nederlands.": "The text in this film is in Dutch.",
  "Oordeel": "Rating",
- "In het echt gebruikt": "Used for real",
  "Klein": "Small",
  "Compleet": "Complete",
  "Ruim": "Large",
@@ -12,12 +10,13 @@
  "{0} GB opslag": "{0} GB of storage",
  "Voor {0} mensen": "For {0} people",
  "Extra persoon: € {0}": "Extra person: € {0}",
- "Bij een storing is je cloud weg tot de server hersteld is. Je back-ups blijven.": "If it fails, your cloud is gone until the server is repaired. Your backups remain.",
  "Valt een server uit, dan neemt de andere het over.": "If one server fails, the other takes over.",
  "Drie kopieën van je gegevens, voor een gezin of een klein bedrijf.": "Three copies of your data, for a family or a small business.",
  "Per maand": "Per month",
  "Opslag, twee kopieën": "Storage, two copies",
  "Betaling en domeinnaam": "Payment and domain name",
  "Onze service": "Our service",
- "Jij betaalt": "You pay"
+ "Jij betaalt": "You pay",
+ "De tekst en de stem in deze film zijn Nederlands.": "The text and the voice in this film are in Dutch.",
+ "Valt hij uit, dan staat je cloud stil tot hij hersteld is. Je back-ups blijven.": "If it fails, your cloud stands still until it is repaired. Your backups remain."
 }

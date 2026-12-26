@@ -12,7 +12,7 @@ import {
 } from "./changelog.js";
 import { keysFor, writeClusterConfig, type ClusterConfig, type Keys, type Member, type Policy } from "./config.js";
 import { SEGMENT_MAX, haalIn } from "./inhalen.js";
-import { makeSnapshot, listChain, prune, storedUpTo, uploadSegment } from "./backup.js";
+import { makeSnapshot, snapshotNodig, listChain, prune, storedUpTo, uploadSegment } from "./backup.js";
 import { InArchief, makeStore, type ObjectStore, type StoreConfig } from "./stores.js";
 import { RaftNode, type DataLog } from "./raft.js";
 import { openMsg, rpc, sealMsg, signGet, verifyGet } from "./transport.js";
@@ -87,6 +87,7 @@ export class ClusterService {
   private restoring = false;
   private providerCache = new Map<string, Provider>();
   lastSnapshotAt = 0;
+  private lastSnapshotSeq = 0;
   private healthRunning = false;
   private firewallRunning = false;
   /** Bytes per opslag (voor de kostenschatting), hooguit eens per 6 uur gemeten. */
@@ -227,20 +228,15 @@ export class ClusterService {
     const persist = async () => {
       const peers = this.raft.members.filter((m) => m.kind === "data" && m.id !== this.self.id);
       const peerDurable = peers.length > 0 && await this.raft.waitDurable(seq, Math.min(timeoutMs, 750));
-      let everyBlobCopied = true;
-      for (const rel of pending) {
-        if (this.safeBlobs.has(rel)) continue;
-        const abs = path.join(this.dataDir, rel);
-        if (!(await pakUit(abs))) { waarom = "een wachtend bestand staat niet op de schijf"; return false; }
-        let copied = false;
-        for (const store of this.stores) {
-          try {
-            if (!(await store.head(`blobs/${rel}`))) await this.zetBlob(store, rel, abs, fs.statSync(abs).size);
-            copied = true; this.safeBlobs.add(rel); break;
-          } catch { /* try the next independent store */ }
+      let everyBlobCopied = true, weg = false;
+      const rij = pending.filter((rel) => !this.safeBlobs.has(rel));
+      await Promise.all(Array.from({ length: Math.min(8, rij.length) }, async () => {
+        for (let rel = rij.shift(); rel && !weg; rel = rij.shift()) {
+          const uit = await this.veiligeKopie(rel);
+          if (uit === "weg") weg = true; else if (uit === "nergens") everyBlobCopied = false;
         }
-        if (!copied) everyBlobCopied = false;
-      }
+      }));
+      if (weg) { waarom = "een wachtend bestand staat niet op de schijf"; return false; }
       if (!everyBlobCopied) {
         for (const peer of peers) {
           try {
@@ -260,7 +256,7 @@ export class ClusterService {
         await this.uploadSegments(seq);
         const store = this.stores.find((s) => (this.storeProgress.get(s.name) ?? 0) >= seq);
         if (!store) { waarom = "geen reserve en geen opslag is bij"; return false; }
-        if (!(await listChain(store)).snapshots.length) await this.snapshot([store]);
+        if (!(await this.heeftSnapshot(store))) await this.snapshot([store]);
         return (this.storeProgress.get(store.name) ?? 0) >= seq && this.raft.isLeader();
       }
       return true;
@@ -272,6 +268,34 @@ export class ClusterService {
       if (!ok || !this.raft.isLeader()) console.warn(`[bevestigen] nog niet bevestigd: ${ok ? "niet meer de leider" : waarom} (wijziging ${seq}, ${pending.length} bestanden wachten)`);
       return ok && this.raft.isLeader();
     } finally { if (timer) clearTimeout(timer); }
+  }
+
+  /** Een wachtend bestand naar één opslag. Wachten er meer schrijfacties op hetzelfde bestand, dan gaat het toch maar één keer. */
+  private onderweg = new Map<string, Promise<"ok" | "weg" | "nergens">>();
+  private veiligeKopie(rel: string) {
+    const loopt = this.onderweg.get(rel);
+    if (loopt) return loopt;
+    const p = (async () => {
+      const abs = path.join(this.dataDir, rel);
+      if (!(await pakUit(abs))) return "weg" as const;
+      for (const store of this.stores) {
+        try {
+          if (!(await store.head(`blobs/${rel}`))) await this.zetBlob(store, rel, abs, fs.statSync(abs).size);
+          this.safeBlobs.add(rel);
+          return "ok" as const;
+        } catch { /* de volgende opslag */ }
+      }
+      return "nergens" as const;
+    })().finally(() => this.onderweg.delete(rel));
+    this.onderweg.set(rel, p);
+    return p;
+  }
+
+  /** Opslag waarvan we weten dat er een volledige back-up staat. Eén keer kijken is genoeg: bij elke schrijfactie de hele lijst lezen duurt te lang. */
+  private metSnapshot = new Set<string>();
+  private async heeftSnapshot(store: ObjectStore) {
+    if (!this.metSnapshot.has(store.name) && (await store.list("db/snapshots/")).length) this.metSnapshot.add(store.name);
+    return this.metSnapshot.has(store.name);
   }
 
   // ───────── Register / leden ─────────
@@ -441,7 +465,7 @@ export class ClusterService {
     const pol = this.policy();
 
     if (this.due("segments", pol.segmentEverySec * 1000)) await this.uploadSegments();
-    if (this.due("snapshotCheck", 60_000) && Date.now() - this.lastSnapshotAt > pol.snapshotEveryHours * 3600e3) await this.snapshot();
+    if (this.due("snapshotCheck", 60_000) && snapshotNodig(Date.now() - this.lastSnapshotAt, lastSeq(db) - this.lastSnapshotSeq, pol.snapshotEveryHours)) await this.snapshot();
     await this.fetchSome(); // na terughalen: ook de leider haalt ontbrekende bestanden op, zodat elke opslag weer compleet wordt
     await this.uploadBlobs();
     this.promoteSyncing();
@@ -573,6 +597,7 @@ export class ClusterService {
         if (chain.snapshots.length) {
           anySnapshot = true;
           this.lastSnapshotAt = Math.max(this.lastSnapshotAt, ...chain.snapshots.map((x) => x.ts));
+          this.lastSnapshotSeq = Math.max(this.lastSnapshotSeq, ...chain.snapshots.map((x) => x.seq));
         }
         this.storeProgress.set(s.name, Math.min(await storedUpTo(s), mySeq));
       } catch (e) {
@@ -630,6 +655,7 @@ export class ClusterService {
       try {
         await s.put(snap.key, snap.open(), snap.size);
         this.storeProgress.set(s.name, Math.max(this.storeProgress.get(s.name) ?? 0, snap.seq));
+        this.metSnapshot.add(s.name);
         ok++;
       } catch (e) {
         this.pauseStore(s.name);
@@ -638,6 +664,7 @@ export class ClusterService {
     }
     if (ok) {
       this.lastSnapshotAt = Date.now();
+      this.lastSnapshotSeq = snap.seq;
       const mb = snap.plainSize / 1e6;
       this.event("snapshot", `Volledige back-up gemaakt (${mb < 1 ? Math.max(1, Math.round(snap.plainSize / 1024)) + " kB" : mb.toFixed(1).replace(".", ",") + " MB"}) in ${ok === 1 ? "1 opslagplaats" : `${ok} opslagplaatsen`}`, "info", { seq: snap.seq, size: snap.size });
     }

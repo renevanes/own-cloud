@@ -44,8 +44,10 @@ export function migrateUserSchema(db: DB) {
       CREATE INDEX IF NOT EXISTS messages_user_folder_date ON messages(user_id, folder, date DESC);
       CREATE INDEX IF NOT EXISTS messages_msgid_any ON messages(message_id);
       CREATE INDEX IF NOT EXISTS messages_van ON messages(user_id, lower(from_addr), date);
+      CREATE INDEX IF NOT EXISTS messages_ruimte ON messages(user_id, size);
     `);
   }
+  if (exists("attachments")) db.exec("CREATE INDEX IF NOT EXISTS attachments_ruimte ON attachments(message_id, size)");
   if (exists("calendars")) db.exec("CREATE INDEX IF NOT EXISTS calendars_user ON calendars(user_id)");
 
   const rebuild: { table: string; create: string; indexes: string }[] = [

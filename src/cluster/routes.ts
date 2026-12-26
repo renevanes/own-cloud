@@ -63,7 +63,7 @@ export function clusterRoutes(app: FastifyInstance) {
         isLeader: n.id === st.leaderId,
         isSelf: n.id === svc!.self.id,
         lastContact: n.id === svc!.self.id ? Date.now() : p?.lastContact ?? null,
-        lag: n.kind === "data" && p ? Math.max(0, st.lastSeq - p.ackSeq) : n.id === svc!.self.id ? 0 : null,
+        lag: n.kind === "data" && p?.lastContact ? Math.max(0, st.lastSeq - p.ackSeq) : n.id === svc!.self.id ? 0 : null,
         // Firewall van vóór versie 1.30: mailprogramma's komen er niet in (vernieuwen lost het op).
         mailPortsClosed: n.kind === "data" && ports[n.id]?.state === "dicht",
       };
