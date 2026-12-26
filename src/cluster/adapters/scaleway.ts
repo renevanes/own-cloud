@@ -1,3 +1,4 @@
+import crypto from "node:crypto";
 import type { CreateSpec, DnsProvider, Provider, ProviderAdapter, ServerInfo } from "./types.js";
 import { api, getJson, parseMx, unquoteTxt } from "./http.js";
 import { L, RIGHTS_HIDDEN, failText, good, look, loginFailed, row, type KeyCheck } from "./check.js";
@@ -43,6 +44,7 @@ export class ScalewayProvider implements Provider {
         }),
       });
       const id = json.server.id as string;
+      if (s.kind === "data") await this.zorgSlot(`${zone}/${id}`);
       await api(`${this.base(zone)}/servers/${id}/user_data/cloud-init`, { method: "PATCH", headers: this.h("text/plain"), body: s.userData });
       await api(`${this.base(zone)}/servers/${id}/action`, { method: "POST", headers: this.h(), body: JSON.stringify({ action: "poweron" }) });
       return { serverId: `${zone}/${id}/${ip.id}`, ipv4: ip.address, country: this.country(zone) };
@@ -121,6 +123,13 @@ export class ScalewayProvider implements Provider {
     const [zone, id] = serverId.split("/");
     return (await api(`${this.base(zone)}/servers/${id}`, { headers: this.h() })).json.server.commercial_type as string;
   }
+  /** De sleutel voor de versleutelde map (schijfslot in cloudinit.ts). Staat er al een, dan blijft die: anders gaat
+   *  de schijf niet meer open. Ook nodig vóór een schone schijf op een server van voor januari 2027: die heeft er nog geen. */
+  async zorgSlot(serverId: string) {
+    const [zone, id] = serverId.split("/"), url = `${this.base(zone)}/servers/${id}/user_data`;
+    if (((await api(url, { headers: this.h(), okStatus: [404] })).json?.user_data ?? []).includes("eigen-slot")) return;
+    await api(`${url}/eigen-slot`, { method: "PATCH", headers: this.h("text/plain"), body: crypto.randomBytes(32).toString("hex") });
+  }
   async setUserData(serverId: string, userData: string) {
     const [zone, id] = serverId.split("/");
     await api(`${this.base(zone)}/servers/${id}/user_data/cloud-init`, { method: "PATCH", headers: this.h("text/plain"), body: userData });
@@ -133,7 +142,7 @@ export class ScalewayProvider implements Provider {
       const b = (await api(`${scwApi()}/block/v1/zones/${zone}/volumes/${v.id}`, { headers: this.h(), okStatus: [403, 404] })).json;
       return Math.round((b?.size ?? v.size ?? 0) / 1e9);
     }));
-    return { state: String(s.state ?? "?"), detail: String(s.state_detail ?? ""), boot: String(s.boot_type ?? ""), size: String(s.commercial_type ?? ""), schijven, opdrachten: (u?.user_data ?? []) as string[] };
+    return { state: String(s.state ?? "?"), detail: String(s.state_detail ?? ""), boot: String(s.boot_type ?? ""), size: String(s.commercial_type ?? ""), schijven, opdrachten: ((u?.user_data ?? []) as string[]).filter((x) => x !== "eigen-slot") };
   }
   /** Een kopie van elke schijf van deze server, bij Scaleway zelf. Die blijft staan als de server en de schijf weg zijn. Geeft het aantal. */
   async bewaarSchijven(serverId: string, naam: string, wachtMs = 5000) {

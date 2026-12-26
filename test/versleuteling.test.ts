@@ -22,7 +22,7 @@ before(async () => { app = await buildApp(); setPassword("vier losse woorden ach
 after(async () => { setClusterService(null as never); await app.close(); db.close(); fs.rmSync(tmp, { recursive: true, force: true }); });
 
 test("een schijf heet alleen versleuteld als we het weten", () => {
-  assert.equal(schijfVan("aws", null), "ja"); assert.equal(schijfVan("scaleway", 2), "nee"); assert.equal(schijfVan("hetzner", 2), "nee");
+  assert.equal(schijfVan("aws", null), "ja"); assert.equal(schijfVan("scaleway", 2, true), "eigen"); assert.equal(schijfVan("scaleway", 2), "nee"); assert.equal(schijfVan("hetzner", 2), "nee");
   assert.equal(schijfVan("upcloud", 2), "ja"); assert.equal(schijfVan("upcloud", 1), "nee", "van voor de versleutelde schijf");
   assert.equal(schijfVan("upcloud", undefined), "onbekend", "een oudere versie meldt het niet"); assert.equal(schijfVan("nieuw", 2), "onbekend"); assert.equal(schijfVan(null, 2), "onbekend");
 });

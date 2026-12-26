@@ -160,5 +160,8 @@
  "Je cloud, om je mail op te halen. Wie de hele server in handen heeft, kan ze ook openen.": "Your cloud, to fetch your mail. Whoever has control of the whole server can open them too.",
  "Krijgen over een paar dagen vanzelf een slot": "Will get a lock by themselves in a few days",
  "Nu staan ze nog leesbaar in de database van je cloud. Zolang je terug kunt naar een versie die het slot niet kent, wacht je cloud met versleutelen. In de back-up zitten ze al op slot.": "For now they are still readable in your cloud's database. As long as you can go back to a version that doesn't know the lock, your cloud waits before encrypting. In the backup they are already locked.",
- "Je hoeft niets te doen. Haal je geen mail van elders op, dan geldt dit niet voor jou.": "You don't need to do anything. If you don't fetch mail from elsewhere, this doesn't apply to you."
+ "Je hoeft niets te doen. Haal je geen mail van elders op, dan geldt dit niet voor jou.": "You don't need to do anything. If you don't fetch mail from elsewhere, this doesn't apply to you.",
+ "Je gegevens staan in een versleutelde map": "Your data is in an encrypted folder",
+ "Je cloud versleutelt de map met al je gegevens zelf. De sleutel staat niet op de schijf; de server haalt hem bij het opstarten op bij de aanbieder.": "Your cloud encrypts the folder with all your data itself. The key is not on the disk; the server fetches it from the provider when it starts.",
+ "Een losse schijf, of een kopie ervan, is onleesbaar. De aanbieder zelf, en wie op de draaiende server binnenkomt, kan er wel bij.": "A loose disk, or a copy of it, is unreadable. The provider itself, and anyone who gets into the running server, can still access it."
 }

@@ -15,7 +15,8 @@ import { linksOn } from "../bestanden/delen.js";
 import { plekkenVan } from "./routes.js";
 import { thuisStand } from "./thuiskopie.js";
 
-export type Schijf = "ja" | "nee" | "onbekend";
+/** "eigen": niet de aanbieder maar onze eigen versleutelde map (schijfslot in cluster/cloudinit.ts). */
+export type Schijf = "ja" | "eigen" | "nee" | "onbekend";
 /**
  * Bij deze aanbieders is elke nieuwe schijf versleuteld, met een sleutel van de aanbieder. AWS vragen we er zelf om (adapters/aws.ts); de andere
  * doen het altijd (nagekeken 26-12-2026: learn.microsoft.com/azure/virtual-machines/disk-encryption, docs.cloud.google.com/security/encryption/
@@ -26,8 +27,8 @@ const ALTIJD = new Set(["aws", "azure", "google", "exoscale"]);
 const NIET = new Set(["scaleway", "hetzner", "ovh"]);
 
 /** `dicht`: het beveiligingsniveau van de server. Vanaf 2 vraagt UpCloud-code om een versleutelde schijf; daarvoor niet. */
-export const schijfVan = (cloud: string | null, dicht: number | null | undefined): Schijf =>
-  !cloud ? "onbekend" : ALTIJD.has(cloud) ? "ja" : cloud === "upcloud" ? (dicht ? (dicht >= HOST_LEVEL ? "ja" : "nee") : "onbekend") : NIET.has(cloud) ? "nee" : "onbekend";
+export const schijfVan = (cloud: string | null, dicht: number | null | undefined, slot = false): Schijf =>
+  slot ? "eigen" : !cloud ? "onbekend" : ALTIJD.has(cloud) ? "ja" : cloud === "upcloud" ? (dicht ? (dicht >= HOST_LEVEL ? "ja" : "nee") : "onbekend") : NIET.has(cloud) ? "nee" : "onbekend";
 
 /**
  * Kan deze server een sleutel afspreken die ook een quantumcomputer niet kan terugrekenen (X25519MLKEM768)? We bieden alleen die aan: lukt de
@@ -66,8 +67,8 @@ export function versleutelingRoutes(app: FastifyInstance) {
     return {
       cluster: true, slot: runtime.nieuwSlot(), links, thuis: thuisStand().aan, opslag: svc.cfg.stores.length,
       // Dezelfde volgorde als plekkenVan: eerst de servers. De scheidsrechter heeft geen gegevens en telt dus niet mee.
-      servers: nodes.map((n, i) => ({ ...plekken[i], dicht: infos[n.id]?.dicht })).filter((p) => p.soort !== "getuige")
-        .map((p) => ({ soort: p.soort, stad: p.stad, naam: p.naam, schijf: schijfVan(p.cloud, p.dicht) })),
+      servers: nodes.map((n, i) => ({ ...plekken[i], dicht: infos[n.id]?.dicht, slot: infos[n.id]?.slot })).filter((p) => p.soort !== "getuige")
+        .map((p) => ({ soort: p.soort, stad: p.stad, naam: p.naam, schijf: schijfVan(p.cloud, p.dicht, p.slot) })),
       quantum: { app: naarApp, opslag: samen(naarOpslag) },
     };
   });

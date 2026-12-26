@@ -52,8 +52,11 @@ De laatste twee nieuwe vormen (wachtwoorden met p=5 en postvakwachtwoorden op sl
 waar de cloud naar terug kan. Tot dan zegt het scherm dat ze nog leesbaar in de database staan.
 
 **Schijven.** UpCloud (servers vanaf beveiligingsniveau 2) en AWS: door ons versleuteld aangevraagd. Google Cloud, Azure en Exoscale: versleuteld
-door de aanbieder. Scaleway, Hetzner en OVHcloud: niet door ons geregeld, dus niet versleuteld genoemd. De aanbieder beheert steeds de sleutel; het
-helpt tegen diefstal van een schijf, niet tegen een inbraak op een draaiende server.
+door de aanbieder. Scaleway versleutelt een opstartschijf niet. Daar versleutelt een nieuwe dataserver zelf de map `/opt/eigen` (database, bestanden,
+certificaten en tijdelijke bestanden) met fscrypt: AES-256-XTS. De sleutel staat bij Scaleway in de gegevens van de server, niet op de schijf, zodat
+de server zonder hulp kan herstarten (`schijfslot` in `src/cluster/cloudinit.ts`). Bestaande servers krijgen dit pas met een schone schijf. Buiten de
+map staan alleen het systeem, de programma's en de logboeken van Docker. Hetzner en OVHcloud: niet geregeld, dus niet versleuteld genoemd. De
+aanbieder kan in alle gevallen bij de sleutel; het helpt tegen diefstal van een schijf, niet tegen een inbraak op een draaiende server.
 
 **Quantumcomputers.** De cloud biedt voor TLS X25519MLKEM768 aan (Caddy vanaf 2.10, Node 22 met OpenSSL 3.5). Of beide kanten het ook gebruiken
 verschilt; de cloud meet daarom zelf elk uur zijn eigen adres en zijn opslag en toont de uitkomst. Alles met AES-256 en een vaste sleutel hoeft niet

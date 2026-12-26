@@ -42,6 +42,7 @@ const regels = {
 };
 const SCHIJF = {
   ja: ["slot", "De schijf is versleuteld", "De aanbieder versleutelt de schijf en heeft de sleutel.", "Wie de schijf uit het datacenter meeneemt, kan er niets mee. De aanbieder zelf, en wie op de draaiende server binnenkomt, kan er wel bij."],
+  eigen: ["slot", "Je gegevens staan in een versleutelde map", "Je cloud versleutelt de map met al je gegevens zelf. De sleutel staat niet op de schijf; de server haalt hem bij het opstarten op bij de aanbieder.", "Een losse schijf, of een kopie ervan, is onleesbaar. De aanbieder zelf, en wie op de draaiende server binnenkomt, kan er wel bij."],
   nee: ["open", "De schijf is niet versleuteld", "Eigen Cloud regelt hier nu geen versleutelde schijf.", "Wie de schijf zelf in handen krijgt, of er bij de aanbieder bij kan, kan je gegevens lezen. De Kluis blijft ook dan op slot."],
   onbekend: ["onbekend", "We weten niet of de schijf versleuteld is", "Dat hangt af van hoe deze server is ingericht.", "Ga ervan uit dat wie de schijf in handen krijgt, erbij kan. De Kluis blijft ook dan op slot."],
 };
