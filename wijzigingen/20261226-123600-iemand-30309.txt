@@ -1,4 +1,0 @@
-De app opent nu ook als je cloud een storing heeft of niet antwoordt. Je ziet dan je mail, agenda, taken, notities en contacten zoals ze op je telefoon staan, en bovenaan staat dat je cloud even weg is.
-Zonder verbinding kun je ook gewoon doorwerken: taken, notities, afspraken en contacten maken, wijzigen en weggooien, en mail archiveren en schrijven. Alles gaat vanzelf naar je cloud zodra je verbinding hebt, ook je mail. Tot die tijd kun je een bericht nog terughalen bij Postvak uit.
-Wijzigde je iets op twee plekken, dan voegt je cloud dat zelf samen. Alleen als het over hetzelfde stukje gaat, kies je zelf: jouw versie, die in je cloud, of allebei.
-Op je telefoon staat offline bewaren vanzelf aan. Je kunt tot 7 dagen zonder verbinding verder werken; uitzetten kan bij Offline op dit apparaat. Wijzigingen die nog wachten blijven staan tot ze zijn aangekomen.
