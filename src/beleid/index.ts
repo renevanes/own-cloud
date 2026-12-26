@@ -14,6 +14,8 @@ import type { FastifyInstance, FastifyRequest } from "fastify";
 import { requireAuth, requireOwner, uid } from "../auth.js";
 import { object, string } from "../apiContract.js";
 import { db, getSetting, setSetting } from "../db.js";
+import { vertaalBericht } from "../taal/berichten.js";
+import { taalVan } from "../taal/index.js";
 import { beheertGroep, groep, groepenVan } from "../groepen/index.js";
 
 export { alleInstellingen, registreerInstelling, type Instelling, type Waarde } from "./lijst.js";
@@ -80,25 +82,27 @@ export function cloudGeldt(id: string): Waarde {
 const geldtVoor = (i: Instelling, userId: number) => !i.elders && !i.alleenCloud && (!i.alleenBeheer || geldt(i.id, userId).stand !== "vrij");
 export const heeftRegels = (userId: number) => alleInstellingen().some((i) => geldtVoor(i, userId));
 
-const toon = (i: Instelling) => ({ id: i.id, naam: i.naam, uitleg: i.uitleg, soort: i.soort, keuzes: i.keuzes ?? null, standaard: i.standaard, alleenBeheer: !!i.alleenBeheer, elders: !!i.elders, alleenCloud: !!i.alleenCloud, vak: i.vak ?? null });
+/** De teksten komen uit de code, dus ze kunnen helemaal in de taal van de lezer. */
+const toon = (i: Instelling, t: (s: string) => string) => ({ id: i.id, naam: t(i.naam), uitleg: t(i.uitleg), soort: i.soort, keuzes: i.keuzes?.map(([k, n]) => [k, t(n)]) ?? null, standaard: i.standaard, alleenBeheer: !!i.alleenBeheer, elders: !!i.elders, alleenCloud: !!i.alleenCloud, vak: i.vak ?? null });
+const inTaal = (req: FastifyRequest) => { const taal = taalVan(req); return (s: string) => vertaalBericht(taal, s, { los: true }); };
 const waarde = {}; // wat kan, hangt van de instelling af: past()
 export function beleidRoutes(app: FastifyInstance) {
   app.addHook("preHandler", requireAuth);
   /** Wat je zelf mag kiezen, en wat een laag boven je voor je regelt. */
-  const mij = (id: number) => alleInstellingen().filter((i) => geldtVoor(i, id)).map((i) => ({ ...toon(i), ...geldt(i.id, id) }));
+  const mij = (req: FastifyRequest, id = uid(req), t = inTaal(req)) => alleInstellingen().filter((i) => geldtVoor(i, id)).map((i) => ({ ...toon(i, t), ...geldt(i.id, id) }));
 
-  app.get("/api/beleid/mij", async (req) => ({ instellingen: mij(uid(req)) }));
+  app.get("/api/beleid/mij", async (req) => ({ instellingen: mij(req) }));
   /** null = weer zoals het voor je ingevuld is. */
   app.put<{ Body: { id: string; waarde: Waarde | null } }>("/api/beleid/mij", { schema: { body: object({ id: string(40), waarde }, ["id", "waarde"]) } }, async (req, reply) => {
     const me = uid(req), i = instellingen.get(req.body.id);
     if (!i || i.alleenBeheer || i.alleenCloud || (req.body.waarde !== null && !past(i, req.body.waarde))) return reply.code(400).send({ error: "Deze instelling bestaat niet of kan dit niet zijn" });
     if (geldt(i.id, me).stand === "verplicht") return reply.code(403).send({ error: "Dit is voor je vastgezet. Vraag het aan wie je cloud beheert." });
     zetEigen(me, i.id, req.body.waarde);
-    return { instellingen: mij(me) };
+    return { instellingen: mij(req) };
   });
 
-  const cloud = () => { const [van, dienst] = [beleidVan("cloud"), beleidVan("dienst")]; return { instellingen: alleInstellingen().sort((a, b) => Number(!!a.elders) - Number(!!b.elders)).map((i) => ({ ...toon(i), cloud: van[i.id] ?? null, dienst: dienst[i.id] ?? null })) }; };
-  app.get("/api/beleid", { preHandler: requireOwner }, async () => cloud());
+  const cloud = (req: FastifyRequest, t = inTaal(req)) => { const [van, dienst] = [beleidVan("cloud"), beleidVan("dienst")]; return { instellingen: alleInstellingen().sort((a, b) => Number(!!a.elders) - Number(!!b.elders)).map((i) => ({ ...toon(i, t), cloud: van[i.id] ?? null, dienst: dienst[i.id] ?? null })) }; };
+  app.get("/api/beleid", { preHandler: requireOwner }, async (req) => cloud(req));
   app.put<{ Body: { id: string; stand: Stand; waarde?: Waarde } }>("/api/beleid", {
     preHandler: requireOwner, schema: { body: object({ id: string(40), stand: { type: "string", enum: ["vrij", "voor", "verplicht"] }, waarde }, ["id", "stand"]) },
   }, async (req, reply) => {
@@ -106,7 +110,7 @@ export function beleidRoutes(app: FastifyInstance) {
     if (stand !== "vrij" && w === undefined) return reply.code(400).send({ error: "Kies ook wat het moet zijn" });
     if (beleidVan("dienst")[id]?.stand === "verplicht") return reply.code(403).send({ error: "Dit heeft je aanbieder vastgezet" });
     db.transaction(() => zetBeleid("cloud", { [id]: stand === "vrij" ? null : { stand, waarde: w! } }))();
-    return cloud();
+    return cloud(req);
   });
 
   /** Regels voor wie in een groep zit, door een beheerder van die groep. */
@@ -116,8 +120,8 @@ export function beleidRoutes(app: FastifyInstance) {
     if (!beheertGroep(id, uid(req))) throw Object.assign(new Error("Alleen een beheerder van de groep kan dit"), { statusCode: 403 });
     return id;
   };
-  const groepStand = (id: number) => { const van = beleidVan(`groep:${id}`); return { instellingen: cloud().instellingen.filter((i) => !i.alleenCloud).map((i) => ({ ...i, groep: van[i.id] ?? null })) }; };
-  app.get("/api/groepen/:id/beleid", async (req) => groepStand(vanGroep(req)));
+  const groepStand = (req: FastifyRequest, id: number) => { const van = beleidVan(`groep:${id}`); return { instellingen: cloud(req).instellingen.filter((i) => !i.alleenCloud).map((i) => ({ ...i, groep: van[i.id] ?? null })) }; };
+  app.get("/api/groepen/:id/beleid", async (req) => groepStand(req, vanGroep(req)));
   app.put<{ Params: { id: string }; Body: { id: string; stand: Stand; waarde?: Waarde } }>("/api/groepen/:id/beleid", {
     schema: { body: object({ id: string(40), stand: { type: "string", enum: ["vrij", "voor", "verplicht"] }, waarde }, ["id", "stand"]) },
   }, async (req, reply) => {
@@ -126,6 +130,6 @@ export function beleidRoutes(app: FastifyInstance) {
     if (stand !== "vrij" && w === undefined) return reply.code(400).send({ error: "Kies ook wat het moet zijn" });
     if (beleidVan("dienst")[id]?.stand === "verplicht" || beleidVan("cloud")[id]?.stand === "verplicht") return reply.code(403).send({ error: "Dit staat al vast voor de hele cloud" });
     db.transaction(() => zetBeleid(`groep:${groepId}`, { [id]: stand === "vrij" ? null : { stand, waarde: w! } }))();
-    return groepStand(groepId);
+    return groepStand(req, groepId);
   });
 }

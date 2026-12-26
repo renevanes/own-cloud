@@ -8,6 +8,7 @@ import { samen } from "./samen.js";
 import { andereAfzender } from "./afzender.js";
 import { DINGEN } from "./dingen.js";
 import { legEersteVast, meerZaken, ruimZaakOp, zaakBlijft, zakenDicht } from "./zaken.js";
+import { thuisIn } from "./binnen.js";
 import { SOORTEN, maakOmgeving, metVaste, omgevingen, omgevingenBlocked, plekVan, ruimtePer, werk, zetPlek, type DingSoort, type Omgeving, type Soort, type Uren } from "./index.js";
 
 const MAX = 20, dingSoorten = Object.keys(DINGEN) as DingSoort[];
@@ -95,9 +96,7 @@ export function omgevingRoutes(app: FastifyInstance) {
   });
   /** Waar iets nieuws in deze omgeving komt. Is er nog geen eigen agenda of lijst, dan komt die er nu. */
   app.post<{ Params: { id: string }; Body: { soort: DingSoort } }>("/api/omgevingen/:id/thuis", { schema: { body: object({ soort: { enum: dingSoorten.filter((s) => DINGEN[s].maak) } }, ["soort"]) } }, async (req) => {
-    const me = uid(req), o = zoek(req, req.params.id), { lijst, maak } = DINGEN[req.body.soort];
-    const er = lijst(me).find((d) => d.nieuw && plekVan(me, req.body.soort, d.id, d.eigenaar)?.id === o.id);
-    if (er) return { id: er.id };
-    return { id: db.transaction(() => { const id = maak!(me, o); zetPlek(me, req.body.soort, id, o.id); return id; })() };
+    const me = uid(req), o = zoek(req, req.params.id);
+    return { id: db.transaction(() => thuisIn(me, o, req.body.soort))() };
   });
 }

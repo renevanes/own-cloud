@@ -1,7 +1,7 @@
 import { regels } from "../inlogregels.js";
 import type { FastifyInstance } from "fastify";
 import { requireAuth, requireOwner, uid } from "../auth.js";
-import { db } from "../db.js";
+import { db, getSetting, setSetting } from "../db.js";
 import { getUser, OWNER_ID } from "../users.js";
 import { previousHealth, type Status } from "../health.js";
 import { runtime } from "../cluster/runtime.js";
@@ -9,13 +9,16 @@ import { hostLevel, HOST_LEVEL } from "../cluster/hostlevel.js";
 import { linksOn } from "../bestanden/delen.js";
 import { mailOutOpen } from "../mail/slot.js";
 import { blokkades, deblokkeer } from "./blokkade.js";
-import { regels as logregels } from "./logboek.js";
+import { regels as logregels, netwerk } from "./logboek.js";
+import { integer, object } from "../apiContract.js";
 
 /**
  * Veiligheidscheck: in één scherm wat er goed staat en wat je zelf beter kunt zetten. Alles komt uit wat de cloud al weet;
  * er gaat niets naar buiten. `naar` is het scherm waar je het oplost, `actie` een knop op dit scherm zelf.
  */
-export interface Punt { id: string; status: Status; titel: string; uitleg: string; naar?: string; actie?: "uitloggen"; /** Verplicht: kan niet van de lijst met wat er nog moet. */ moet?: boolean }
+export interface Punt { id: string; status: Status; titel: string; uitleg: string; naar?: string; actie?: "bekend"; /** Kan niet zomaar van de lijst met wat er nog moet. */ moet?: boolean; /** Bij `bekend`: om welke aanmeldingen het gaat, de laatste eerst. */ wie?: Aanmelding[]; tot?: number }
+/** Eén soort apparaat dat voor het eerst of vanaf een nieuwe plek inlogde; `ip` en `at` zijn van de laatste keer. */
+export interface Aanmelding { apparaat: string; keer: number; plekken: number; ip: string; at: number }
 
 const OUD_MS = 60 * 864e5;
 /** Punten uit de gezondheidscontrole die over beveiliging gaan. */
@@ -25,6 +28,18 @@ const GEZOND: Record<string, [goed: string, fout: string]> = {
   software: ["Je cloud heeft de nieuwste versie", "Je cloud loopt achter met bijwerken"],
   backup: ["Er is een recente back-up", "De back-up vraagt aandacht"],
 };
+
+const gezien = (id: number) => `veilig_gezien:${id}`;
+/** Wat er deze week voor het eerst inlogde en waarvan je nog niet zei dat jij het was, per soort apparaat. */
+function nieuweAanmeldingen(id: number, now: number): Aanmelding[] {
+  const rijen = db.prepare("SELECT at,ip,apparaat FROM security_events WHERE user_id=? AND soort='nieuw' AND at>? ORDER BY at DESC").all(id, Math.max(now - 7 * 864e5, Number(getSetting(gezien(id))) || 0)) as { at: number; ip: string; apparaat: string }[];
+  const per = new Map<string, Aanmelding & { net: Set<string> }>();
+  for (const r of rijen) {
+    const a = per.get(r.apparaat) ?? { apparaat: r.apparaat, keer: 0, plekken: 0, ip: r.ip, at: r.at, net: new Set<string>() };
+    a.keer++; a.net.add(netwerk(r.ip)); a.plekken = a.net.size; per.set(r.apparaat, a);
+  }
+  return [...per.values()].map(({ net: _, ...a }) => a);
+}
 
 export function punten(id: number, now = Date.now()): Punt[] {
   const uit: Punt[] = [], gen = getUser(id)!.sessionGen;
@@ -44,8 +59,12 @@ export function punten(id: number, now = Date.now()): Punt[] {
     : { id: "apparaten", status: "ok", titel: "Geen vergeten apparaten", uitleg: "Alles wat is ingelogd, gebruik je ook." });
   const apps = db.prepare("SELECT COUNT(*) FROM app_credentials WHERE user_id=? AND generation=? AND expires>?").pluck().get(id, gen, now) as number;
   if (apps) zet({ id: "apps", status: "ok", titel: `${apps} ${apps === 1 ? "andere app heeft" : "andere apps hebben"} een eigen wachtwoord`, uitleg: "Trek een wachtwoord in als je die app niet meer gebruikt.", naar: "beveiliging" });
-  const nieuw = db.prepare("SELECT COUNT(*) FROM security_events WHERE user_id=? AND soort='nieuw' AND at>?").pluck().get(id, now - 7 * 864e5) as number;
-  if (nieuw) zet({ id: "nieuw", status: "warn", titel: nieuw === 1 ? "Deze week logde een nieuw apparaat of een nieuwe plek in" : `Deze week ${nieuw} keer een nieuw apparaat of een nieuwe plek`, uitleg: "Kijk bij Wat er gebeurde of jij dat was. Zo niet: log overal uit en wijzig je wachtwoord.", actie: "uitloggen" });
+  const wie = nieuweAanmeldingen(id, now), nieuw = wie.reduce((n, w) => n + w.keer, 0);
+  if (nieuw) {
+    const namen = wie.slice(0, 3).map((w) => w.apparaat).join(", ") + (wie.length > 3 ? "…" : "");
+    zet({ id: "nieuw", status: "warn", titel: nieuw === 1 ? "Deze week logde een nieuw apparaat of een nieuwe plek in" : `Deze week ${nieuw} keer een nieuw apparaat of een nieuwe plek`,
+      uitleg: `Het gaat om: ${namen}. Was jij dat niet? Log dan overal uit en wijzig je wachtwoord.`, actie: "bekend", moet: true, wie, tot: Math.max(...wie.map((w) => w.at)) });
+  }
   if (id !== OWNER_ID) return uit;
 
   const gezond = previousHealth();
@@ -69,5 +88,11 @@ export function veiligheidRoutes(app: FastifyInstance) {
     ...(uid(req) === OWNER_ID ? { geblokkeerd: blokkades() } : {}),
   }));
   app.get("/api/security/log", async (req) => ({ regels: logregels(uid(req)) }));
+  /** "Dat was ik": tot en met de laatste aanmelding die je zag. Wat daarna kwam, blijft staan. */
+  app.post<{ Body: { tot: number } }>("/api/security/gezien", { schema: { body: object({ tot: integer(1) }, ["tot"]) } }, async (req) => {
+    const id = uid(req);
+    setSetting(gezien(id), String(Math.max(Number(getSetting(gezien(id))) || 0, Math.min(req.body.tot, Date.now()))));
+    return { ok: true };
+  });
   app.post("/api/security/deblokkeer", { preHandler: requireOwner }, async () => { deblokkeer(); return { ok: true }; });
 }

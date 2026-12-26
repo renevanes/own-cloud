@@ -188,6 +188,8 @@ async function ophalen(request, event, c) {
     return json({ error: "Dit is niet offline bewaard. Verbind met je cloud om het op te halen." }, 503);
   }
 }
+/** Een nieuwe versie begint met een lege verzameling: haal de huisstijl dan meteen op, anders is hij zonder verbinding weg. Lukt het niet, dan later. */
+const huisstijlMee = (c) => Promise.all(["/huisstijl.css", "/huisstijl.json", "/huisstijl/logo"].map(async (pad) => { try { const r = await fetch(pad, { cache: "no-cache", signal: AbortSignal.timeout(5000) }); if (r.ok) await c.put(pad, r); } catch { /* later */ } }));
 /** De huisstijl (src/huisstijl): vers als je cloud vlot antwoordt, en anders zoals hij het laatst was. */
 async function huisstijl(request, event) {
   const c = await caches.open(PUBLIC), pad = new URL(request.url).pathname;
@@ -386,7 +388,7 @@ async function syncQueue() {
   }
   await werkBij();
 }
-self.addEventListener("install", (event) => event.waitUntil(caches.open(PUBLIC).then((c) => c.addAll(SHELL)).then(() => self.skipWaiting())));
+self.addEventListener("install", (event) => event.waitUntil(caches.open(PUBLIC).then(async (c) => { await c.addAll(SHELL); await huisstijlMee(c); }).then(() => self.skipWaiting())));
 self.addEventListener("activate", (event) => event.waitUntil((async () => { for (const name of await caches.keys()) if (name.startsWith("eigen-shell-") && name !== PUBLIC || name === PRIVATE + "podcasts" /* bestaat niet meer: de geluiden weg van dit toestel */) await caches.delete(name); await self.clients.claim(); })()));
 self.addEventListener("fetch", (event) => {
   const request = event.request, url = new URL(request.url); if (url.origin !== self.location.origin) return;

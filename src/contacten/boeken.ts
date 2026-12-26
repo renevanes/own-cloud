@@ -5,6 +5,7 @@ import { runtime } from "../cluster/runtime.js";
 import { db } from "../db.js";
 import { resourceAccess, resourceOwner, stopDelen, withSharing } from "../sharing.js";
 import { registreerVertrek } from "../vertrek/index.js";
+import { plaatsNieuw } from "../omgevingen/index.js";
 import { erbij } from "../delen/erbij.js";
 
 /**
@@ -78,7 +79,9 @@ export function adresboekRoutes(app: FastifyInstance) {
     kan();
     const naam = naamVan(req.body.naam);
     if ((db.prepare("SELECT COUNT(*) FROM adresboeken WHERE user_id=?").pluck().get(uid(req)) as number) >= MAX_BOEKEN) throw fout(400, `Je kunt hooguit ${MAX_BOEKEN} adresboeken maken`);
-    return { id: Number(db.prepare("INSERT INTO adresboeken (user_id,name,gemaakt) VALUES (?,?,?)").run(uid(req), naam, Date.now()).lastInsertRowid), naam };
+    const id = Number(db.prepare("INSERT INTO adresboeken (user_id,name,gemaakt) VALUES (?,?,?)").run(uid(req), naam, Date.now()).lastInsertRowid);
+    plaatsNieuw(req, uid(req), "adresboek", id);
+    return { id, naam };
   });
   app.patch<{ Params: { id: string }; Body: { naam: string } }>("/api/adresboeken/:id", { schema: { body } }, async (req) => {
     const id = mijn(req.params.id, uid(req)), naam = naamVan(req.body.naam);

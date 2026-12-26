@@ -1,5 +1,6 @@
 import fs from "node:fs";
 import path from "node:path";
+import { binnenIn } from "../omgevingen/binnen.js";
 import { pipeline } from "node:stream/promises";
 import yauzl from "yauzl";
 import { Readable, Transform } from "node:stream";
@@ -29,6 +30,8 @@ export interface ImportProgress {
   files?: BestandenStand;
   /** De map in Bestanden waar Drive in komt. Met een tweede Google-account kies je een andere, zodat die niet door elkaar lopen. */
   map?: string;
+  /** In welke omgeving alles hoort (src/omgevingen); mail komt altijd in je eigen postvak. */
+  omgeving?: number;
   photos: { done: number; added: number; duplicates: number; failed: number };
   log: string[];
   /** Wat niet mee kon, met naam. Ontbreekt bij een import van vóór versie 1.138. */
@@ -41,13 +44,13 @@ export function newProgress(): ImportProgress {
   return { phase: "uitpakken", mail: { done: 0, added: 0, skipped: 0, failed: 0 }, calendar: { calendars: 0, added: 0, updated: 0 }, photos: { done: 0, added: 0, duplicates: 0, failed: 0 }, log: [], mislukt: [] };
 }
 
-export function importCalendarText(name: string, text: string, userId = OWNER_ID, preserveAfter?: number) {
+export function importCalendarText(name: string, text: string, userId = OWNER_ID, preserveAfter?: number, binnen = binnenIn(userId)) {
   const clean = name.replace(/\.ics$/i, "").replace(/@.*$/, "") || "Geïmporteerd";
   let cal = db.prepare("SELECT id FROM calendars WHERE name = ? AND user_id = ? AND id NOT IN (SELECT calendar_id FROM agenda_volgen)").get(clean, userId) as { id: number } | undefined;
   if (!cal) {
     const colors = ["#3f6f4a", "#2f6f8f", "#8a5a9e", "#c2810c", "#b3392f", "#4f7d7a"];
     const color = colors[(db.prepare("SELECT COUNT(*) AS n FROM calendars WHERE user_id = ?").get(userId) as { n: number }).n % colors.length];
-    cal = { id: Number(db.prepare("INSERT INTO calendars (name, color, user_id) VALUES (?, ?, ?)").run(clean, color, userId).lastInsertRowid) };
+    cal = { id: Number(db.prepare("INSERT INTO calendars (name, color, user_id) VALUES (?, ?, ?)").run(clean, color, userId).lastInsertRowid) }; binnen.zet("agenda", cal.id);
   }
   return { name: clean, ...importIcs(text, cal.id, userId, { preserveAfter }) };
 }
@@ -125,6 +128,7 @@ async function elk(f: Bron, doe: (entry: yauzl.Entry, zip: yauzl.ZipFile) => Pro
 export async function processTakeout(files: Bron[], workDir: string, p: ImportProgress, onUpdate: () => void, userId = OWNER_ID, opts: { preserveAfter?: number; cancelled?: () => boolean } = {}) {
   const staging = path.join(workDir, `staging-${Date.now()}`);
   fs.mkdirSync(staging, { recursive: true });
+  const binnen = binnenIn(userId, p.omgeving);
   let gekeken = 0, gestopt = false;
   const cancelled = () => { if (!gestopt && Date.now() - gekeken > 200) { gestopt = !!opts.cancelled?.(); gekeken = Date.now(); } return gestopt; };
   const mis = (p.mislukt ??= []), mislukt = (wat: string) => { if (mis.length < MAX_MISLUKT) mis.push(wat); else if (mis.length === MAX_MISLUKT) mis.push("… en nog meer"); };
@@ -163,7 +167,7 @@ export async function processTakeout(files: Bron[], workDir: string, p: ImportPr
   };
   const importIcsText = (name: string, text: string) => {
     p.phase = "agenda"; p.file = name;
-    const r = importCalendarText(path.basename(name), text, userId, opts.preserveAfter);
+    const r = importCalendarText(path.basename(name), text, userId, opts.preserveAfter, binnen);
     p.calendar.calendars++;
     p.calendar.added += r.added;
     p.calendar.updated += r.updated;
@@ -172,7 +176,7 @@ export async function processTakeout(files: Bron[], workDir: string, p: ImportPr
 
   const importContacts = (name: string, text: string) => {
     p.phase = "contacten"; p.file = name;
-    const r = importVCards(text, userId), c = (p.contacts ??= { added: 0, skipped: 0, failed: 0 });
+    const r = importVCards(text, userId, (id) => binnen.contact(id)), c = (p.contacts ??= { added: 0, skipped: 0, failed: 0 });
     c.added += r.added; c.skipped += r.skipped; c.failed += r.failed;
     log(`Contacten uit ${name}: ${r.added} nieuw, ${r.skipped} stonden er al${r.failed ? `, ${r.failed} niet leesbaar` : ""}`);
   };
@@ -237,8 +241,8 @@ export async function processTakeout(files: Bron[], workDir: string, p: ImportPr
         } else if (lowerName.endsWith(".ics")) await probeer(name, async () => importIcsText(base, (await lees(zip, entry, MAX_ICS)).toString("utf8")));
         else if (lowerName.endsWith(".vcf")) await probeer(name, async () => importContacts(base, (await lees(zip, entry, MAX_VCF)).toString("utf8")));
         else if (rel && lowerName.endsWith(".json")) await probeer(name, async () => gegevens.voeg(rel, (await lees(zip, entry, MAX_JSON)).toString("utf8")));
-        else if (!rel && TAKEN.test(name)) { const t = lijstje("tasks"); await probeer(name, async () => importTasks((await lees(zip, entry, 20 * 1024 ** 2)).toString("utf8"), userId, t), t); }
-        else if (!rel && NOTITIE.test(name)) { const n = lijstje("notes"); await probeer(name, async () => importKeep((await lees(zip, entry, MAX_JSON)).toString("utf8"), userId, n), n); if ((n.added + n.skipped) % 50 === 0) onUpdate(); }
+        else if (!rel && TAKEN.test(name)) { const t = lijstje("tasks"); await probeer(name, async () => importTasks((await lees(zip, entry, 20 * 1024 ** 2)).toString("utf8"), userId, t, binnen), t); }
+        else if (!rel && NOTITIE.test(name)) { const n = lijstje("notes"); await probeer(name, async () => importKeep((await lees(zip, entry, MAX_JSON)).toString("utf8"), userId, n, binnen), n); if ((n.added + n.skipped) % 50 === 0) onUpdate(); }
         else if (rel && isMediaFile(name)) { if (inPrullenbak(rel)) weggegooid++; else photoFiles++; }
         else if (!/\.(json|html?|css|js|csv|txt|msf)$/i.test(base)) { const ext = path.extname(base).toLowerCase() || base; overig.set(ext, (overig.get(ext) ?? 0) + 1); }
         if (cancelled()) throw new Error("IMPORT_CANCELLED");
@@ -251,7 +255,7 @@ export async function processTakeout(files: Bron[], workDir: string, p: ImportPr
     if (p.tasks) log(`Taken uit Google Tasks: ${p.tasks.added} nieuw, ${p.tasks.skipped} stonden er al${p.tasks.failed ? `, ${p.tasks.failed} niet gelukt` : ""}`);
     if (perMap.size) {
       p.phase = "bestanden"; p.file = undefined; onUpdate();
-      const s = (p.files ??= { added: 0, updated: 0, skipped: 0, failed: 0 }), naar = new BestandenImport(userId, staging, s);
+      const s = (p.files ??= { added: 0, updated: 0, skipped: 0, failed: 0 }), naar = new BestandenImport(userId, staging, s, binnen);
       for (const f of files) {
         if (!f.name.toLowerCase().endsWith(".zip")) continue;
         await langs(f, async (entry, zip) => {
@@ -290,7 +294,8 @@ export async function processTakeout(files: Bron[], workDir: string, p: ImportPr
             try {
               await pipeline(await safeEntry(zip, entry), fs.createWriteStream(tmp));
               const mt = entry.getLastModDate?.(); if (mt) fs.utimesSync(tmp, mt, mt);
-              if ((await voegFotoToe(tmp, wat, userId, true)).duplicate) s.duplicates++; else { s.added++; if (!wat.google) zonder.n++; }
+              const r = await voegFotoToe(tmp, wat, userId, true);
+              if (r.duplicate) s.duplicates++; else { s.added++; binnen.zet("foto", r.id); if (!wat.google) zonder.n++; }
             } finally { fs.rmSync(tmp, { force: true }); }
           }, s);
           s.done++; onUpdate();

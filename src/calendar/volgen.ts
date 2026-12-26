@@ -15,6 +15,7 @@ import { meld } from "../meldingen/index.js";
 import { keuze, lees } from "../meldingen/instellingen.js";
 import { registreerSoort, soort as meldSoort } from "../meldingen/soorten.js";
 import { isTijd, wandDag } from "../meldingen/rondes.js";
+import { plaatsNieuw } from "../omgevingen/index.js";
 import { exportIcs, importIcs } from "./ics.js";
 import type { EventRow } from "./recurrence.js";
 
@@ -197,6 +198,7 @@ export function volgenRoutes(app: FastifyInstance) {
     // Lukt het de eerste keer niet, dan is het adres waarschijnlijk fout: niets bewaren, wel zeggen wat er is.
     const fout = db.prepare("SELECT fout FROM agenda_volgen WHERE calendar_id = ?").pluck().get(id) as string | null;
     if (fout) { db.prepare("DELETE FROM calendars WHERE id = ? AND user_id = ?").run(id, me); throw bad(fout); }
+    plaatsNieuw(req, me, "agenda", id);
     return { ok: true, id, afspraken: db.prepare("SELECT COUNT(*) FROM events WHERE calendar_id = ?").pluck().get(id) as number };
   });
   app.post<{ Params: { id: string } }>("/api/agenda-volgen/:id/nu", async (req, reply) => {

@@ -25,7 +25,6 @@
  "Trek een wachtwoord in als je die app niet meer gebruikt.": "Revoke a password if you no longer use that app.",
  "Deze week logde een nieuw apparaat of een nieuwe plek in": "A new device or a new place signed in this week",
  "Deze week {0} keer een nieuw apparaat of een nieuwe plek": "A new device or a new place {0} times this week",
- "Kijk bij Wat er gebeurde of jij dat was. Zo niet: log overal uit en wijzig je wachtwoord.": "Look under What happened to see if that was you. If not: sign out everywhere and change your password.",
  "Bij Gezondheid staat wat er is en wat je eraan doet.": "Under Health you see what is wrong and what to do about it.",
  "De server zelf zit dicht": "The server itself is locked down",
  "Versleutelde schijf waar de aanbieder dat kan, niemand kan op afstand inloggen, en updates gaan vanzelf.": "Encrypted disk where the provider supports it, nobody can sign in remotely, and updates happen by themselves.",
@@ -50,5 +49,6 @@
  "Daarna kun je weer overal bij.": "After that you have access to everything again.",
  "Doe je het niet, dan kun je er morgen nergens meer bij.": "If you don't, you will lose access to everything tomorrow.",
  "Doe je het niet, dan kun je er over {0} dagen nergens meer bij.": "If you don't, you will lose access to everything in {0} days.",
- "In deze cloud is dat verplicht. {0}": "This is required in this cloud. {0}"
+ "In deze cloud is dat verplicht. {0}": "This is required in this cloud. {0}",
+ "Het gaat om: {0}. Was jij dat niet? Log dan overal uit en wijzig je wachtwoord.": "This is about: {0}. Not you? Then sign out everywhere and change your password."
 }
