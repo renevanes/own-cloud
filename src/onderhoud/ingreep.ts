@@ -6,8 +6,8 @@ import { resolve4 } from "node:dns/promises";
 import { lastSeq } from "../cluster/changelog.js";
 import { place } from "../cluster/places.js";
 import type { ClusterService, NodeRow } from "../cluster/service.js";
-import { nodeInfos } from "../cluster/updates.js";
-import { oudeSchijf } from "../cluster/zelfdeserver.js";
+import { fetchNodeInfo, nodeInfos } from "../cluster/updates.js";
+import { MAG_MISSEN, oudeSchijf } from "../cluster/zelfdeserver.js";
 import { geremd } from "../druk.js";
 import { klaar, mag, vertel } from "./keuze.js";
 
@@ -54,26 +54,37 @@ export async function magVervangen(svc: ClusterService, n: NodeRow, naar: string
     tekst: waarom ? `${tekst} Let op: ${waarom}.` : kan ? `${tekst} Zijn schijf blijft bewaard.` : `${tekst} Zijn schijf kan bij deze aanbieder niet bewaard blijven.` }, nu);
 }
 
-/** Een reserve een schone schijf geven. Geeft wat er gebeurde: begonnen, gevraagd, of waarom het nu niet kan. */
-export async function schoonmaken(svc: ClusterService, n: NodeRow, reden: string, zoek: (h: string) => Promise<string[]> = resolve4, nu = Date.now()): Promise<{ begonnen?: true; vraag?: true; niet?: string }> {
-  const prov = n.server_id ? svc.provider(n.provider) : null, zelf = svc.nodes("status = 'ready'").find((x) => x.id === svc.self.id);
-  if (n.kind !== "data" || n.id === svc.self.id || n.status !== "ready" || !prov?.rebuild || !prov.looseDisks) return { niet: "deze server kan geen schone schijf krijgen" };
-  if (nu - (svc.raft.peers.get(n.id)?.lastContact ?? 0) > MIN) return { niet: "de reserve antwoordt nu niet" };
-  if (!svc.cfg.domain || !zelf?.ipv4 || !(await zoek(`cloud.${svc.cfg.domain}`).catch(() => [] as string[])).includes(zelf.ipv4)) return { niet: "de DNS-regel van je domein wijst nog niet naar je hoofdcloud" };
+/** Een dataserver een schone schijf geven; is het de hoofdcloud, dan neemt de reserve het zolang over. Geeft wat er gebeurde: begonnen, gevraagd, of waarom het nu niet kan. */
+export async function schoonmaken(svc: ClusterService, n: NodeRow, reden: string, zoek: (h: string) => Promise<string[]> = resolve4, nu = Date.now(), vraagInfo: (s: ClusterService, n: NodeRow) => Promise<{ mist?: number }> = fetchNodeInfo): Promise<{ begonnen?: true; vraag?: true; niet?: string }> {
+  const prov = n.server_id ? svc.provider(n.provider) : null, hoofd = n.id === svc.self.id;
+  // Wie al die tijd het werk doet: bezoekers moeten die kunnen vinden, en hij moet alles hebben.
+  const blijft = svc.nodes("status = 'ready' AND kind = 'data'").find((x) => (hoofd ? x.id !== n.id : x.id === svc.self.id));
+  if (n.kind !== "data" || n.status !== "ready" || !prov?.rebuild || !prov.looseDisks) return { niet: "deze server kan geen schone schijf krijgen" };
+  if (hoofd && !blijft) return { niet: "er is geen reserve die het werk kan overnemen" };
+  if (nu - (svc.raft.peers.get(hoofd ? blijft!.id : n.id)?.lastContact ?? 0) > MIN) return { niet: "de reserve antwoordt nu niet" };
+  if (hoofd) {
+    const mist = (await vraagInfo(svc, blijft!).catch(() => null))?.mist;
+    if (mist === undefined || mist > MAG_MISSEN) return { niet: `de reserve haalt nog bestanden op${mist ? ` (nog ${mist})` : ""}` };
+  }
+  if (!svc.cfg.domain || !blijft?.ipv4 || !(await zoek(`cloud.${svc.cfg.domain}`).catch(() => [] as string[])).includes(blijft.ipv4)) return { niet: `de DNS-regel van je domein wijst nog niet naar je ${hoofd ? "reserve" : "hoofdcloud"}` };
   if ((await prov.looseDisks(oudeSchijf(svc.cfg.cluster))).length) return { niet: "er staat nog een oude schijf van de vorige keer" };
   const waarom = await vangnet(svc, n.id, nu);
   if (waarom) return { niet: waarom };
   const titel = `${place(n)} een schone schijf geven?`;
-  if (!mag(svc, "schoonmaken", { sleutel: `${n.id}:${n.server_id}`, titel, tekst: `${reden} Je cloud werkt door, maar is een halfuur zonder reserve. De oude schijf blijft bewaard.` }, nu)) return { vraag: true };
+  if (!mag(svc, "schoonmaken", { sleutel: `${n.id}:${n.server_id}`, titel, tekst: `${reden} Je cloud werkt door${hoofd ? " op de reserve" : ""}, maar is een halfuur zonder reserve. De oude schijf blijft bewaard.` }, nu)) return { vraag: true };
   klaar(svc, `schoonmaken:${n.id}`);
   await job(svc, "move", { nodeId: n.id, kind: "data", zelfde: true });
   vertel(svc, "schoonmaken", { sleutel: `${n.id}:${nu}`, titel: `${place(n)} krijgt een schone schijf`, tekst: "Je cloud werkt door. De oude schijf blijft bewaard tot je zegt dat hij weg mag." });
   return { begonnen: true };
 }
 
-export const VANUIT_GITHUB = ["reserve-herstarten", "reserve-vervangen", "reserve-schone-schijf"] as const;
+export const VANUIT_GITHUB = ["reserve-herstarten", "reserve-vervangen", "reserve-schone-schijf", "hoofd-schone-schijf"] as const;
 /** Onderhoud vraagt vanuit GitHub om een ingreep. Je cloud kijkt zelf of het nodig en veilig is, en houdt zich aan de keuze van de eigenaar. */
 export async function opVerzoek(svc: ClusterService, wat: (typeof VANUIT_GITHUB)[number], nu = Date.now()): Promise<{ begonnen?: true; vraag?: true; niet?: string }> {
+  if (wat === "hoofd-schone-schijf") {
+    const zelf = svc.nodes("status = 'ready' AND kind = 'data'").find((x) => x.id === svc.self.id);
+    return zelf ? schoonmaken(svc, zelf, "Zo krijgt hij de nieuwste inrichting, met versleuteling waar dat kan.", undefined, nu) : { niet: "je cloud is nog aan het opstarten" };
+  }
   const n = svc.nodes("status = 'ready' AND kind = 'data'").find((x) => x.id !== svc.self.id);
   if (!n?.server_id) return { niet: "er is geen reserve" };
   if (wat === "reserve-schone-schijf") return schoonmaken(svc, n, "Zijn schijf zit vol met iets waar je cloud zelf niet bij kan.", undefined, nu);

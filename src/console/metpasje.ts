@@ -13,7 +13,7 @@ export interface PasOpties {
   zoekAdres?: (host: string) => Promise<string[]>; vraag?: (ip: string, host: string, pad: string, body?: unknown, pas?: string) => Promise<Antwoord>;
 }
 /** Dit doet je cloud zelf; hier vragen we het alleen. */
-const INGREEP = ["reserve-herstarten", "reserve-vervangen", "reserve-schone-schijf"];
+const INGREEP = ["reserve-herstarten", "reserve-vervangen", "reserve-schone-schijf", "hoofd-schone-schijf"];
 /** Al het andere heeft de sleutels nodig, en die geeft GitHub pas na goedkeuring (mijn-cloud.yml). */
 export const MET_PASJE = ["status", "bijwerken", ...INGREEP];
 const PAD = "/api/onderhoud/github";

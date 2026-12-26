@@ -62,6 +62,9 @@ export interface Provider {
   rebuild?(serverId: string, nodeId: string, userData: string): Promise<string>;
   restoreDisk?(serverId: string, disk: string): Promise<void>;
   schijf?(serverId: string): Promise<string>;
+  /** Alleen als `rebuild` de server zelf ook vervangt (Scaleway): welke server heeft dit adres nu, en de oude weg als de nieuwe meedoet. */
+  opAdres?(serverId: string): Promise<string | null>;
+  naRebuild?(serverId: string, naam: string): Promise<unknown>;
   renameDisk?(disk: string, title: string): Promise<unknown>;
   /** Alle servers van dit cluster (om vergeten servers op te ruimen). Een fout bij inloggen moet een fout geven. */
   list(cluster: string): Promise<{ serverId: string; nodeId: string }[]>;

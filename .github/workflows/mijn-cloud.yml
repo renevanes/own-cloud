@@ -7,7 +7,7 @@ on:
       actie:
         description: "Wat wil je doen?"
         type: choice
-        options: [status, opzetten, bijwerken, herstarten, reserve-herstarten, reserve-herstellen, reserve-vervangen, reserve-schone-schijf, hoofd-bijwerken, opnieuw, back-up, hersteltest, firewall-dicht, firewall-open, vernieuwen, oude-schijf-weg, naar-scaleway, naar-upcloud, oude-server-weg, formaat, tweede-opslag, kopie-upcloud, reserve, reserve-upcloud, overname-proef, adres-volgt, dns-vergelijken, opslagsoorten, pasje-aan, noodsleutel-aan]
+        options: [status, opzetten, bijwerken, herstarten, reserve-herstarten, reserve-herstellen, reserve-vervangen, reserve-schone-schijf, hoofd-schone-schijf, hoofd-bijwerken, opnieuw, back-up, hersteltest, firewall-dicht, firewall-open, vernieuwen, oude-schijf-weg, naar-scaleway, naar-upcloud, oude-server-weg, formaat, tweede-opslag, kopie-upcloud, reserve, reserve-upcloud, overname-proef, adres-volgt, dns-vergelijken, opslagsoorten, pasje-aan, noodsleutel-aan]
         default: status
       lees_sleutel:
         description: "Bij status: openbare RSA-sleutel om het IP-adres en de punten bij Gezondheid versleuteld te tonen (mag leeg)"
@@ -22,7 +22,7 @@ permissions:
   id-token: write   # het tijdelijke pasje waarmee je cloud deze workflow herkent, zonder wachtwoord
 concurrency:
   # Wacht een ingreep nog op goedkeuring, dan houdt die het gewone onderhoud niet op.
-  group: mijn-cloud${{ (inputs.nood || !contains(fromJSON('["status","bijwerken","reserve-herstarten","reserve-vervangen","reserve-schone-schijf"]'), inputs.actie)) && '-nood' || '' }}
+  group: mijn-cloud${{ (inputs.nood || !contains(fromJSON('["status","bijwerken","reserve-herstarten","reserve-vervangen","reserve-schone-schijf","hoofd-schone-schijf"]'), inputs.actie)) && '-nood' || '' }}
   cancel-in-progress: false
 jobs:
   cloud:
@@ -31,7 +31,7 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 75
     # Wat je cloud zelf doet (metpasje.ts) heeft geen sleutels nodig. Al het andere krijgt de sleutels pas na goedkeuring in deze omgeving.
-    environment: ${{ (inputs.nood || !contains(fromJSON('["status","bijwerken","reserve-herstarten","reserve-vervangen","reserve-schone-schijf"]'), inputs.actie)) && 'noodgeval' || '' }}
+    environment: ${{ (inputs.nood || !contains(fromJSON('["status","bijwerken","reserve-herstarten","reserve-vervangen","reserve-schone-schijf","hoofd-schone-schijf"]'), inputs.actie)) && 'noodgeval' || '' }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7

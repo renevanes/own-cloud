@@ -8,6 +8,8 @@ import Database from "better-sqlite3";
 import { fakeServers } from "./helpers/fake-servers.js";
 import { api, killAll, startFirstNode, waitFor, readDb, nodeDirs, servers } from "./helpers/cluster.js";
 import { clusterStatus, sendJob } from "../src/cluster/admin.js";
+import { SCW, fakeScaleway } from "./helpers/fake-scaleway.js";
+import { ScalewayProvider } from "../src/cluster/adapters/scaleway.js";
 import { UpCloudProvider } from "../src/cluster/adapters/upcloud.js";
 import { WACHT_OP_NIEUWE, zelfdeServer } from "../src/cluster/zelfdeserver.js";
 import { makeStore } from "../src/cluster/stores.js";
@@ -80,6 +82,34 @@ test("lukt het niet, dan zit de oude schijf er weer in en doet de oude server we
   // Komt hij niet op tijd bij, dan gaat de oude terug.
   assert.match((await draai("j2", r.state, Date.now() + WACHT_OP_NIEUWE + 1000)).fail, /niet op tijd bij/);
   assert.deepEqual(status(), { oud: "ready", nieuw: "failed" }); assert.equal(await prov.schijf(info.serverId), schijf);
+});
+
+test("Scaleway: nieuwe server op hetzelfde adres, versleuteld, en de oude kan terug", async (t) => {
+  const f = fakeScaleway();
+  process.env.EIGEN_SCW_API = `http://127.0.0.1:${await f.listening}`;
+  const echt = globalThis.setTimeout;
+  t.mock.method(globalThis, "setTimeout", ((g: () => void, ms: number, ...a: []) => echt(g, Math.min(ms, 5), ...a)) as any);
+  t.after(async () => { await f.close(); delete process.env.EIGEN_SCW_API; });
+  const prov = new ScalewayProvider({ secretKey: SCW.secretKey, projectId: "proj-1", disk: "50" }), naam = "mijn-cloud oude schijf";
+  const { serverId, ipv4 } = await prov.create({ cluster: "mijn-cloud", nodeId: "n-aaaaaa", kind: "data", region: "nl-ams-1", size: "DEV1-S", userData: "oud" }), schijf = await prov.schijf(serverId);
+  const adres = async () => { const [, id] = (await prov.opAdres(serverId))!.split("/"); return f.st.servers.find((s) => s.id === id); };
+  const heel = async () => {
+    assert.equal(await prov.opAdres(serverId), serverId); assert.equal(await prov.schijf(serverId), schijf);
+    assert.equal(f.st.servers.length, 1); assert.equal(f.st.servers[0].state, "running"); assert.equal(f.st.schijven.length, 1); assert.deepEqual(await prov.list("mijn-cloud"), [{ serverId, nodeId: "n-aaaaaa" }]);
+  };
+  f.st.adresWeigert = true; await assert.rejects(prov.rebuild(serverId, "n-bbbbbb", "nieuw")); await heel();
+  f.st.vol = true; await assert.rejects(prov.rebuild(serverId, "n-bbbbbb", "nieuw")); f.st.vol = false; await heel();
+
+  assert.equal(await prov.rebuild(serverId, "n-bbbbbb", "nieuw"), schijf);
+  const n = await adres(); assert.equal(n.user_data, "nieuw"); assert.equal(n.state, "running"); assert.equal(n.volumes[0].size, 50e9); assert.equal(n.name, "mijn-cloud-n-bbbbbb");
+  assert.equal(f.st.ips.length, 1); assert.equal(f.st.ips[0].address, ipv4); assert.match(n.slot ?? "", /^[0-9a-f]{64}$/, "de sleutel voor de versleutelde map staat klaar");
+  assert.deepEqual((await prov.list("mijn-cloud")).map((s) => s.nodeId), ["n-bbbbbb"], "de oude is geen vergeten server die de cloud opruimt");
+  await prov.restoreDisk(serverId); await heel();
+
+  await prov.rebuild(serverId, "n-cccccc", "nieuw"); const nieuw = (await prov.opAdres(serverId))!;
+  await prov.naRebuild(serverId, naam); await prov.naRebuild(serverId, naam);
+  assert.deepEqual(await prov.list("mijn-cloud"), [{ serverId: nieuw, nodeId: "n-cccccc" }]); assert.deepEqual(await prov.looseDisks(naam), [schijf]); assert.equal(f.st.ips.length, 1);
+  await prov.rebuild(nieuw, "n-dddddd", "weer"); assert.deepEqual((await prov.list("mijn-cloud")).map((s) => s.nodeId), ["n-dddddd"], "nog een keer kan ook");
 });
 
 test("de knop: niets doen zolang iets niet klopt", async () => {

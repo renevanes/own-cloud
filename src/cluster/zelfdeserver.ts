@@ -10,6 +10,7 @@ import { sealJson } from "./crypto.js";
 import { userData } from "./cloudinit.js";
 import { place } from "./places.js";
 import type { ClusterService, NodeRow } from "./service.js";
+import { fetchNodeInfo } from "./updates.js";
 
 type Stand = Record<string, any>;
 type Uitkomst = { state?: Stand; done?: boolean; fail?: string } | void;
@@ -25,6 +26,8 @@ const start = (id: string, werk: () => Promise<unknown>) => {
 /** Zo heet de bewaarde schijf bij de aanbieder ('oude-schijf-weg' zoekt op deze naam). */
 export const oudeSchijf = (cluster: string) => `${cluster} oude schijf`;
 export const WACHT_OP_NIEUWE = 45 * 60_000;
+/** Zoveel bestanden mogen nog onderweg zijn naar de reserve: nieuwe komen er altijd bij, en die staan ook in de opslag. */
+export const MAG_MISSEN = 20;
 
 export async function zelfdeServer(svc: ClusterService, p: Stand, s: Stand, jobId: string, images: (store: ClusterService["stores"][number]) => Promise<Images>, nu = Date.now()): Promise<Uitkomst> {
   const db = svc.db!, rij = (id: string) => db.prepare("SELECT * FROM nodes WHERE id = ?").get(id) as NodeRow | undefined;
@@ -35,7 +38,19 @@ export async function zelfdeServer(svc: ClusterService, p: Stand, s: Stand, jobI
   if (!prov.rebuild || !prov.restoreDisk || !prov.schijf) return { fail: "deze aanbieder kan de schijf niet vervangen" };
 
   if (!s.step) {
-    if (oud.status !== "ready" || oud.kind !== "data" || oud.id === svc.self.id) return { fail: "alleen een reserve die meedoet kan een schone schijf krijgen" };
+    if (oud.status !== "ready" || oud.kind !== "data") return { fail: "alleen een server die meedoet kan een schone schijf krijgen" };
+    // Wie overblijft moet alles hebben; de hoofdcloud geeft eerst de leiding door en de nieuwe leider gaat verder met deze taak.
+    const ander = oud.id === svc.self.id ? svc.nodes("status = 'ready' AND kind = 'data'").find((n) => n.id !== oud.id) : null;
+    if (ander === undefined) return { fail: "er is geen reserve die het werk kan overnemen" };
+    if (ander) {
+      const mist = (await fetchNodeInfo(svc, ander).catch(() => null))?.mist ?? Infinity, keer = (s.keer ?? 0) + 1;
+      if (mist > MAG_MISSEN) return { fail: "de reserve heeft nog niet al je bestanden; probeer het later opnieuw" };
+      if (keer > 5) return { fail: "de reserve nam de leiding niet over; er is niets veranderd" };
+      svc.event("transfer", `Leiding naar ${place(ander)}, zodat ${place(oud)} een schone schijf kan krijgen`);
+      db.prepare("UPDATE cluster_jobs SET state = ? WHERE id = ?").run(JSON.stringify({ ...s, keer }), jobId);
+      await svc.raft.transferTo(ander.id);
+      return;
+    }
     const schijf = await prov.schijf(server), token = crypto.randomBytes(32).toString("hex"), nodeId = `n-${crypto.randomBytes(3).toString("hex")}`;
     db.prepare(`INSERT INTO nodes (id, name, kind, provider, region, size, status, join_token_hash, created, updated) VALUES (?, ?, 'data', ?, ?, ?, 'provisioning', ?, ?, ?)`)
       .run(nodeId, nodeId, oud.provider, oud.region, oud.size, crypto.createHash("sha256").update(token).digest("hex"), nu, nu);
@@ -65,7 +80,7 @@ export async function zelfdeServer(svc: ClusterService, p: Stand, s: Stand, jobI
         // De leider is tussendoor opnieuw gestart. Zit de nieuwe schijf er al in, dan gaat het gewoon verder; zit er niets in, dan gaat de oude terug.
         start(jobId, async () => {
           if (!zit) { await prov.restoreDisk!(server, s.schijf); throw new Error("het vervangen werd onderbroken"); }
-          await prov.power?.(server, true);
+          await prov.power?.((await prov.opAdres?.(server)) ?? server, true);
           await prov.renameDisk?.(s.schijf, oudeSchijf(svc.cfg.cluster));
         });
       }
@@ -73,10 +88,11 @@ export async function zelfdeServer(svc: ClusterService, p: Stand, s: Stand, jobI
     }
     if (!w.klaar) return;
     if (w.fout) return mislukt(`${w.fout}. De oude schijf hoort er weer in te zitten`);
+    const serverNu = (await prov.opAdres?.(server)) ?? server; // even geen antwoord: volgende keer opnieuw
     bezig.delete(jobId);
     db.transaction(() => {
       db.prepare("UPDATE nodes SET server_id = ?, ipv4 = ?, ipv6 = ?, country = ?, cluster_url = ?, api_url = ?, monthly_cost = ?, updated = ? WHERE id = ?")
-        .run(server, oud.ipv4, oud.ipv6, oud.country, oud.cluster_url, oud.api_url, (oud as { monthly_cost?: number | null }).monthly_cost ?? null, Date.now(), nieuw.id);
+        .run(serverNu, oud.ipv4, oud.ipv6, oud.country, oud.cluster_url, oud.api_url, (oud as { monthly_cost?: number | null }).monthly_cost ?? null, Date.now(), nieuw.id);
       zet(oud.id, "removed");
     })();
     svc.manifestDirty = true;
@@ -84,7 +100,11 @@ export async function zelfdeServer(svc: ClusterService, p: Stand, s: Stand, jobI
   }
 
   if (s.step === "wacht") {
-    if (nieuw.status === "ready") { svc.dnsDirty = svc.manifestDirty = true; return { done: true, state: { ...s, token: undefined } }; }
+    if (nieuw.status === "ready") {
+      if (prov.naRebuild) await prov.naRebuild(server, oudeSchijf(svc.cfg.cluster));
+      svc.dnsDirty = svc.manifestDirty = true;
+      return { done: true, state: { ...s, token: undefined } };
+    }
     if (nu - s.sinds > WACHT_OP_NIEUWE) return { state: { ...s, step: "terug" } };
     return;
   }

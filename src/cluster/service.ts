@@ -377,7 +377,7 @@ export class ClusterService {
         if (this.due("schijf", process.env.CLUSTER_FAST === "1" ? 3000 : 5 * 60_000)) void schijfRonde(this).catch((e) => console.error("schijf:", (e as Error).message));
         await this.flushSpool().catch((e) => console.error("spool:", e.message));
         if (this.raft.isLeader()) await this.leaderLoop();
-        else await this.fetchSome();
+        else { const eind = Date.now() + 700; do await this.fetchSome(); while (this.fetchQueue.size && this.fetchPause < Date.now() && Date.now() < eind); }
       }
     } catch (e) {
       if (!isNotLeader(e)) console.error("Clusterlus:", e);
