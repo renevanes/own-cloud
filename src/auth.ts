@@ -10,6 +10,7 @@ import { visitorKey } from "./net.js";
 import { checkRateLimit } from "./security/rateLimit.js";
 import { VERSION } from "./version.js";
 import { ingelogd, noteer } from "./security/logboek.js";
+import { isOnderhoud, onderhoudSessie } from "./security/onderhoud.js";
 import { strafpunt } from "./security/blokkade.js";
 import { kiesPostvak } from "./postvakken/toegang.js";
 import { gebruik, onderdelenAan, schermenVan, uitbreidbaar } from "./gebruik/index.js";
@@ -248,7 +249,9 @@ export function authRoutes(app: FastifyInstance) {
     vertrouw(user.id, visitor);
     const token = createToken(user, String(req.headers["user-agent"] ?? "Browser of app"));
     setSessionCookie(reply, token);
-    ingelogd(user.id, { ip: req.ip, ua, sessie: token.split(".")[2] });
+    // Onderhoud is geen teken dat jij er zelf was: ook de aanvraag van een nabestaande loopt dan gewoon door.
+    if (user.id === OWNER_ID && isOnderhoud(req.headers["x-eigen-onderhoud"])) { onderhoudSessie(user.id, token.split(".")[2]); noteer(user.id, "onderhoud", { ua }); }
+    else ingelogd(user.id, { ip: req.ip, ua, sessie: token.split(".")[2] });
     return { token };
   });
 

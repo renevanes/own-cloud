@@ -1,11 +1,12 @@
 import { adminProof, BACKUP_ROUTE } from "../cluster/admin.js";
+import { inlogbewijs } from "./mijncloud.js";
 
 /** Bij "status" met een leessleutel: hoe elke server ervoor staat en wat er gebeurde. Alleen lezen; scripts/mijn-cloud.ts versleutelt het. */
-type Vraag = (ip: string, host: string, pad: string, body?: unknown, token?: string) => Promise<{ status: number; json: any }>;
+type Vraag = (ip: string, host: string, pad: string, body?: unknown, token?: string, bewijs?: string) => Promise<{ status: number; json: any }>;
 
 export async function standVoorEigenaar(vraag: Vraag, ip: string, host: string, wachtwoord: string, masterKey: string, nu = Date.now(), rechtstreeks?: () => Promise<any>): Promise<string[]> {
   const tijd = (ts: number) => new Date(ts).toISOString().slice(5, 19);
-  const a = await vraag(ip, host, "/api/login", { password: wachtwoord }).catch(() => null), token = a?.json?.token as string | undefined;
+  const a = await vraag(ip, host, "/api/login", { password: wachtwoord }, undefined, inlogbewijs(masterKey)).catch(() => null), token = a?.json?.token as string | undefined;
   /** Wat de leider over de clusterpoort vertelt; dat werkt ook als inloggen niet lukt. */
   const uitleg = (l: any): string[] => !l?.leader ? ["leider: geen antwoord over de clusterpoort"] : [
     `laatste volledige back-up ${l.lastSnapshotAt ? tijd(l.lastSnapshotAt) : "onbekend"}`,

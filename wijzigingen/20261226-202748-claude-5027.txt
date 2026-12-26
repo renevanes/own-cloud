@@ -1,0 +1,2 @@
+De Veiligheidscheck laat nu zien welke apparaten en plekken er nieuw inlogden, met de knop Dat was ik. Logt er daarna weer iets nieuws in, dan hoor je dat gewoon weer.
+Onderhoud aan je cloud via GitHub telt niet meer als nieuw apparaat. In de lijst Wat er gebeurde zie je het nog wel staan.
