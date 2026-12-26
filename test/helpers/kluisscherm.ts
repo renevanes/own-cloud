@@ -27,4 +27,6 @@ export async function kluisMaken(page: Page, _auth: Kop, hash = "") {
   await page.goto("/kluis/" + hash); await page.locator("[name=w]").fill(KLUIS); await page.getByRole("button", { name: "Verder" }).click();
   const code = (await page.locator("#code").textContent())!; await page.locator("[name=c]").fill(code.slice(-4)); await page.getByRole("button", { name: "Ik heb het bewaard" }).click();
   await expect(page.locator("#code")).toHaveCount(0);
+  // De kluis haalt zijn inhoud nog op. Zet een test nu de verbinding uit, dan gaat hij weer op slot.
+  await expect(page.getByText("Openen…", { exact: true })).toHaveCount(0);
 }

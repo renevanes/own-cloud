@@ -1,0 +1,2 @@
+De app en de lijst met klanten vragen veel minder van je server als je ze opent.
+Overstappen naar een andere plek stopt niet meer als er net een andere server aan het overnemen is.

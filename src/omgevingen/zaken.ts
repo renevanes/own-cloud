@@ -12,6 +12,7 @@
 import { AsyncLocalStorage } from "node:async_hooks";
 import { runtime } from "../cluster/runtime.js";
 import { db, getSetting } from "../db.js";
+import { eenmaal } from "../momentopname.js";
 import { registreerVertrek } from "../vertrek/index.js";
 import { omgevingen, zetPlek, type Omgeving } from "./index.js";
 
@@ -26,7 +27,8 @@ registreerVertrek({ id: "zaken", naam: "Gegevens per bedrijf", eigen: true, tabe
 const fail = (statusCode: number, message: string) => Object.assign(new Error(message), { statusCode });
 const eersteRij = (me: number) => db.prepare("SELECT omgeving_id FROM omgeving_plek WHERE user_id = ? AND soort = 'zaak' AND ding = '0'").pluck().get(me) as number | undefined;
 /** Je bedrijven, het eerste vooraan. */
-export function zaken(me: number): Zaak[] {
+export const zaken = (me: number): Zaak[] => eenmaal(`zaken:${me}`, () => leesZaken(me));
+function leesZaken(me: number): Zaak[] {
   const l = omgevingen(me).filter((o) => o.soort === "bedrijf").sort((a, b) => a.id - b.id); if (l.length < 2) return l.map((o) => ({ id: o.id, maker: me, naam: o.naam, kleur: o.kleur }));
   const vast = eersteRij(me), eerste = l.find((o) => o.id === vast) ?? l[0];
   return [eerste, ...l.filter((o) => o !== eerste)].map((o) => ({ id: o.id, maker: o === eerste ? me : -o.id, naam: o.naam, kleur: o.kleur }));

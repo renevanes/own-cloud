@@ -480,9 +480,10 @@ const FASE: Record<(typeof FASES)[number], (deps: Deps, c: AdminConfig, o: Overs
       const s = await clusterStatus(c);
       if (s.leaderUrl && !s.live?.sleeping && !asked) {
         const r = await sendJob(c, s.leaderUrl, "sleep");
-        if (!r.ok) throw new Error(r.error ?? "Slapen lukte niet");
-        asked = true;
-        log(o, "Je cloud gaat slapen");
+        // Net een andere server die het overneemt: zo nog eens vragen.
+        if (!r.ok && r.error !== "geen leider") throw new Error(r.error ?? "Slapen lukte niet");
+        asked = r.ok;
+        if (asked) log(o, "Je cloud gaat slapen");
       }
       if (!s.leaderUrl && s.manifest?.state === "asleep" && !(await probeCluster(c, s.manifest)).length) {
         o.term = s.manifest.term;

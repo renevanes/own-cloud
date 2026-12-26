@@ -82,7 +82,7 @@ export const serverOffers = (withTest = false): ServerOffer[] => adapters().filt
 export const dnsOffers = (withTest = false): DnsOffer[] => adapters().filter((a) => a.dns && visible(a, withTest)).map(dnsOfferOf);
 
 /** Momentopname van de ingebouwde aanbieders (bestaande namen; gebruik bij voorkeur de functies hierboven). */
-export const STORE_OFFERS: StoreOffer[] = storeOffers();
+const STORE_OFFERS: StoreOffer[] = storeOffers();
 export const SERVER_OFFERS: ServerOffer[] = serverOffers();
 
 /** Live formaten en prijzen bij een aanbieder in een regio ([] als de aanbieder geen servers heeft). */
