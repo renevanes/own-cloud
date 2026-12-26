@@ -151,11 +151,17 @@ export function ensureSequence(db: DB, seq: number) {
   else if (cur.seq < seq) db.prepare("UPDATE sqlite_sequence SET seq = ? WHERE name = '_changelog'").run(seq);
 }
 
-/** Verwijdert oude entries, maar houdt altijd de laatste (voor term-informatie). */
-export function trim(db: DB, belowSeq: number) {
-  const last = lastSeqTerm(db);
-  db.prepare("DELETE FROM _changelog WHERE seq < ? AND seq < ?").run(belowSeq, last.seq);
+/**
+ * Verwijdert oude entries, maar houdt altijd de laatste (voor term-informatie). Hooguit `budget` ms per keer, de oudste eerst: na een grote
+ * import of een herstel zijn het er zoveel dat alles in één keer de server seconden stilzet. Geeft terug of er nog meer weg kan.
+ */
+export function trim(db: DB, belowSeq: number, budget = 250): boolean {
+  const last = lastSeqTerm(db), tot = Math.min(belowSeq, last.seq), eind = Date.now() + budget;
+  const weg = db.prepare("DELETE FROM _changelog WHERE seq IN (SELECT seq FROM _changelog WHERE seq < ? ORDER BY seq LIMIT 50)");
+  let meer = true;
+  while (meer && Date.now() < eind) meer = weg.run(tot).changes === 50;
   db.prepare("UPDATE _repl_meta SET last_term = ? WHERE id = 1").run(last.term);
+  return meer;
 }
 
 // ───────── Toepassen ─────────

@@ -13,6 +13,7 @@ Database.prototype.prepare = function (this: Database.Database, q: string) { if 
 const { buildApp } = await import("../src/server.js");
 const { setPassword, createToken } = await import("../src/auth.js");
 const { db, getSetting } = await import("../src/db.js");
+const { drainDocumenten } = await import("../src/documenttekst.js");
 const { inpakRonde } = await import("../src/opslag/inpakken.js");
 const { leesNieuwsbrieven } = await import("../src/mail/nieuwsbrieven.js");
 const app = await buildApp();
@@ -33,6 +34,7 @@ test("mappen, lijsten, opslag en nieuwsbrieven lezen niet alle mail", async () =
   while (await leesNieuwsbrieven()); // eerst dit jaar, dan is hij klaar en onthoudt dat
   assert.deepEqual(JSON.parse(getSetting("nieuwsbrieven_gelezen")!), { hoog: 40, laag: 0 });
   await inpakRonde();
+  await drainDocumenten();
   assert.ok(vragen.size > 8);
   for (const q of vragen) {
     if (!/^\s*(SELECT|WITH)/i.test(q)) continue;

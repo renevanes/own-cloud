@@ -63,10 +63,13 @@ export async function lijsten(svc: Pick<ClusterService, "stores">): Promise<Lijs
 }
 
 /** Maakt ruimte op de schijf van deze server. Geeft terug hoeveel bestanden er weg zijn. */
-export function vanServer(svc: ClusterService, t: Tempo, l: Lijsten, nu: number): number {
+export async function vanServer(svc: ClusterService, t: Tempo, l: Lijsten, nu: number): Promise<number> {
+  const rels = new Set(await svc.referencedBlobs());
   const wacht = new Set(svc.db!.prepare("SELECT rel FROM blob_queue").pluck().all() as string[]);
   const kan: { rel: string; abs: string; size: number; /** Zoveel ruimte komt er vrij. */ vrij: number; op: number }[] = [];
-  for (const rel of new Set(svc.referencedBlobs())) {
+  let n = 0;
+  for (const rel of rels) {
+    if (++n % 200 === 0) await new Promise((r) => setImmediate(r));
     if (!doetMee(rel) || wacht.has(rel)) continue;
     const abs = path.join(svc.dataDir, rel);
     const h = kijkHier(abs);
@@ -121,8 +124,8 @@ export async function verdeelRonde(svc: ClusterService, nu = Date.now()): Promis
   }
   const l = await lijsten(svc), leider = svc.raft.isLeader();
   if (l.size !== svc.stores.length) return null; // een opslag geeft geen antwoord: dan niets weghalen of overzetten
-  if (t) vanServer(svc, t, l, nu);
-  const refs = new Set(svc.referencedBlobs());
+  if (t) await vanServer(svc, t, l, nu);
+  const refs = new Set(await svc.referencedBlobs());
   svc.elders.bewaar([], (rel) => refs.has(rel));
   const ooit = svc.getSetting("lagen_ooit") === "1";
   let meer = false;

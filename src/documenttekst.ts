@@ -133,7 +133,9 @@ export async function drainDocumenten(budget = 3000): Promise<number> {
       }
     }
     if (!runtime.featureMissing(BIJLAGE_FEATURE)) {
-      const rijen = db.prepare("SELECT a.id, a.filename, a.path, a.message_id, m.user_id FROM attachments a JOIN messages m ON m.id = a.message_id LEFT JOIN bijlage_tekst t ON t.id = a.id WHERE t.id IS NULL AND m.folder NOT IN ('trash','spam') ORDER BY a.id DESC LIMIT 200").all() as { id: number; filename: string | null; path: string; message_id: number; user_id: number }[];
+      // Eerst kijken wat nog niet gelezen is, dan pas naar het bericht: andersom las dit elke tien seconden alle mail met een bijlage.
+      const rijen = db.prepare(`SELECT a.id, a.filename, a.path, a.message_id, m.user_id FROM attachments a CROSS JOIN messages m ON m.id = a.message_id
+        WHERE NOT EXISTS (SELECT 1 FROM bijlage_tekst t WHERE t.id = a.id) AND m.folder NOT IN ('trash','spam') ORDER BY a.id DESC LIMIT 200`).all() as { id: number; filename: string | null; path: string; message_id: number; user_id: number }[];
       for (const a of rijen) {
         if (Date.now() > eindtijd) break;
         const sleutel = `a${a.id}`; if (wacht(sleutel)) continue;
