@@ -52,7 +52,6 @@ test("Scaleway: IP, image, server, cloud-init, aanzetten; bij fout IP vrijgeven"
     [/GET .*local-images/, () => ({ json: { local_images: [{ id: "img-1" }] } })],
     [/POST .*\/servers$/, () => ({ json: { server: { id: "srv-1" } } })],
     [/PATCH .*user_data\/cloud-init/, () => ({ status: 204 })],
-    [/GET .*\/user_data$/, () => ({ json: { user_data: [] } })],
     [/PATCH .*user_data\/eigen-slot/, () => ({ status: 204 })],
     [/POST .*\/action$/, () => ({ status: 202, json: {} })],
   ]);

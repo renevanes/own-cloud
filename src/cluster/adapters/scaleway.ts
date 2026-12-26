@@ -44,7 +44,7 @@ export class ScalewayProvider implements Provider {
         }),
       });
       const id = json.server.id as string;
-      if (s.kind === "data") await this.zorgSlot(`${zone}/${id}`);
+      if (s.kind === "data") await this.nieuwSlot(zone, id);
       await api(`${this.base(zone)}/servers/${id}/user_data/cloud-init`, { method: "PATCH", headers: this.h("text/plain"), body: s.userData });
       await api(`${this.base(zone)}/servers/${id}/action`, { method: "POST", headers: this.h(), body: JSON.stringify({ action: "poweron" }) });
       return { serverId: `${zone}/${id}/${ip.id}`, ipv4: ip.address, country: this.country(zone) };
@@ -128,7 +128,10 @@ export class ScalewayProvider implements Provider {
   async zorgSlot(serverId: string) {
     const [zone, id] = serverId.split("/"), url = `${this.base(zone)}/servers/${id}/user_data`;
     if (((await api(url, { headers: this.h(), okStatus: [404] })).json?.user_data ?? []).includes("eigen-slot")) return;
-    await api(`${url}/eigen-slot`, { method: "PATCH", headers: this.h("text/plain"), body: crypto.randomBytes(32).toString("hex") });
+    await this.nieuwSlot(zone, id);
+  }
+  private nieuwSlot(zone: string, id: string) {
+    return api(`${this.base(zone)}/servers/${id}/user_data/eigen-slot`, { method: "PATCH", headers: this.h("text/plain"), body: crypto.randomBytes(32).toString("hex") });
   }
   async setUserData(serverId: string, userData: string) {
     const [zone, id] = serverId.split("/");
