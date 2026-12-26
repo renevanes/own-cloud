@@ -9,7 +9,8 @@
 import type { FastifyInstance } from "fastify";
 import { object, string } from "../apiContract.js";
 import { requireAuth, uid } from "../auth.js";
-import { geldt, registreerInstelling, zetEigen, type Laag, type Waarde } from "../beleid/index.js";
+import { geldt, zetEigen, type Laag, type Waarde } from "../beleid/index.js";
+import { registreerInstelling } from "../beleid/lijst.js";
 import { PROFIELEN } from "../cluster/afweging.js";
 import { runtime } from "../cluster/runtime.js";
 import { db, getSetting, setSetting } from "../db.js";

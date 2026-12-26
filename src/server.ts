@@ -113,6 +113,8 @@ import { betekenisRoutes } from "./betekenis/index.js";
 import { resourceRoutes } from "./resourceRoutes.js";
 import { opslagRoutes } from "./opslag/index.js";
 import { startDruk, zwaarRonde } from "./druk.js";
+import { installAfronden } from "./afronden.js";
+import "./druktijd.js";
 import "./drukmelding.js";
 import { startInpakken } from "./opslag/inpakken.js";
 import { capabilityRoutes } from "./capabilities.js";
@@ -135,7 +137,7 @@ import { ontvangPaginas, ontvangRoutes } from "./bestanden/ontvangen.js";
 import { purgeVersies, versieRoutes } from "./bestanden/versies.js";
 import { drainScans, scanRoutes } from "./bestanden/scannen.js";
 import { drainDocumenten } from "./documenttekst.js";
-import { kijker, wijzers } from "./wegwijzer/index.js";
+import { zetKlaar } from "./wegwijzer/index.js";
 import { persoonlijkRondes, persoonlijkRoutes } from "./persoonlijk/index.js";
 import { kluisRoutes, purgeKluis } from "./kluis/routes.js";
 import { appbackupRoutes, purgeAppbackups } from "./appbackups/routes.js";
@@ -179,7 +181,7 @@ const ALLEEN_LEZEN = /^\/api\/assistent\/(?:vraag|antwoord|spraak)(?:\?|$)/;
 export async function buildApp() {
   const app = Fastify({ logger: process.env.NODE_ENV === "production", bodyLimit: 60 * 1024 * 1024, trustProxy: ["loopback", "linklocal", "uniquelocal"],
     ajv: { customOptions: { removeAdditional: false } } });
-  installApiSchemas(app);
+  installApiSchemas(app); installAfronden(app);
   for (const method of ["PROPFIND", "PROPPATCH", "REPORT", "MKCALENDAR", "MKCOL", "LOCK", "UNLOCK", "COPY", "MOVE"]) app.addHttpMethod(method, { hasBody: true });
   await app.register(cookie);
   await app.register(multipart, { limits: { fileSize: 8 * 1024 * 1024 * 1024, files: 50 } });
@@ -388,7 +390,7 @@ export async function buildApp() {
   const aanmeldTimer = setInterval(() => void houdAangemeld().catch((e) => console.error("aanmeldingen:", (e as Error).message)), 3600_000);
   boekhoudTimer.unref(); aanmeldTimer.unref(); app.addHook("onClose", async () => { clearInterval(boekhoudTimer); clearInterval(aanmeldTimer); });
   // De lijst met schermen en instellingen maken kost even: niet pas bij de eerste zoekvraag.
-  const wijzerTimer = setTimeout(() => { try { wijzers(kijker(OWNER_ID)); } catch (e) { console.error("wegwijzer:", (e as Error).message); } }, 20_000);
+  const wijzerTimer = setTimeout(() => { void zetKlaar().catch((e) => console.error("wegwijzer:", (e as Error).message)); }, 20_000);
   wijzerTimer.unref(); app.addHook("onClose", async () => { clearTimeout(wijzerTimer); });
   const faceTimer = setInterval(() => void zwaarRonde("gezichten", () => drainFaces()).catch((e) => console.error("gezichtsherkenning:", (e as Error).message)), 10_000);
   faceTimer.unref(); app.addHook("onClose", async () => { clearInterval(faceTimer); });

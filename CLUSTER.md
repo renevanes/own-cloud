@@ -145,6 +145,12 @@ Zware acties mogen de cloud niet laten omvallen, en valt er toch een server om, 
   vóór de schijf vol is. Past het niet, dan wacht de server, krijgt de eigenaar bericht en gaat hij verder zodra er ruimte is.
 - **Haperen opsporen** (`src/tragevragen.ts`): duurt een vraag aan de database langer dan een seconde, dan staat hij met naam in het logboek (zonder de
   waarden), en bij een overname ook bij de gebeurtenis. Een hele database lezen gebeurt in een eigen draad (`src/cluster/keuren.ts`).
+- **Eén fout blijft klein** (`src/afronden.ts`, `src/stroom.ts`, `src/grens.ts`): een vergeten fout of een verbroken verbinding komt in het logboek en de rest gaat
+  door; een fout in lopende code laat het programma wel opnieuw beginnen. Vragen aan aanbieders stoppen na 30 seconden. Bij het stoppen gaat de deur dicht en
+  mag wat bezig is nog af (hooguit 7 seconden, Docker wacht er tien). Doorsturen naar de hoofdserver wacht op een trage ontvanger, zodat een groot bestand het
+  geheugen niet vult.
+- **Vlot met veel gegevens**: `npx tsx scripts/proef-schermen.ts` opent elk scherm van een nagemaakte cloud met 60.000 mails en noemt wat te lang duurt.
+- **Zwaar werk alleen 's nachts** kan de eigenaar kiezen bij Regels (`src/druktijd.ts`), voor een kleine server.
 - **De app** toont een eigen scherm als de cloud niet antwoordt, probeert het zelf opnieuw en kan dan ook worden bijgewerkt (via GitHub).
 
 Naspelen met echte processen en een echte Caddy: `CADDY=/pad/naar/caddy npx tsx scripts/proef-storing.ts 1000`. Gemeten op 26-12-2026, met een lopende

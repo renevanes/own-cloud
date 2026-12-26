@@ -10,6 +10,7 @@ import type { AdminConfig } from "./vault.js";
 import { DEFAULT_POLICY, type Placement } from "../cluster/config.js";
 import { temRecords, subnameOf } from "../tem.js";
 import { scwApi } from "../cluster/providers.js";
+import { grens } from "../grens.js";
 
 export const DESEC_URL = () => (process.env.EIGEN_DESEC_URL ?? "https://desec.io/api/v1").replace(/\/$/, "");
 /** Uit EIGEN_DIENST_URL, anders uit het bestand DIENST_URL in de repository (eerste regel zonder #). */
@@ -44,7 +45,7 @@ export function desecError(j: unknown): string {
 // ───────── deSEC ─────────
 
 export async function desecCaptcha() {
-  const r = await fetch(`${DESEC_URL()}/captcha/`, { method: "POST", headers: { "content-type": "application/json" }, body: "{}" });
+  const r = await fetch(`${DESEC_URL()}/captcha/`, { signal: grens(), method: "POST", headers: { "content-type": "application/json" }, body: "{}" });
   const j = await json(r);
   if (!r.ok || !j?.id) throw new Error(`deSEC is niet bereikbaar (${r.status})`);
   return { id: j.id as string, challenge: j.challenge as string, kind: (j.kind as string) ?? "image" };
@@ -57,7 +58,7 @@ export async function desecRegister(c: AdminConfig, b: { captchaId: string; solu
   const password = crypto.randomBytes(18).toString("base64url");
   const body: Record<string, unknown> = { email, password, captcha: { id: b.captchaId, solution: (b.solution ?? "").trim() }, outreach_preference: false };
   if (c.domain?.endsWith(".dedyn.io")) body.domain = c.domain;
-  const r = await fetch(`${DESEC_URL()}/auth/`, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body) });
+  const r = await fetch(`${DESEC_URL()}/auth/`, { signal: grens(), method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body) });
   if (r.status !== 202 && !r.ok) throw new Error(desecError(await json(r)));
   c.console.desec = { email, password, at: Date.now() };
   if (!c.console.alertEmail) c.console.alertEmail = email; // nog geen meldadres: dit adres werkt, dus meldingen gaan hierheen
@@ -71,7 +72,7 @@ export async function desecRegister(c: AdminConfig, b: { captchaId: string; solu
 export async function desecFinish(c: AdminConfig): Promise<string | null> {
   const acc = c.console.desec;
   if (!acc) throw new Error("Maak eerst het deSEC-account aan");
-  const login = await fetch(`${DESEC_URL()}/auth/login/`, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ email: acc.email, password: acc.password }) });
+  const login = await fetch(`${DESEC_URL()}/auth/login/`, { signal: grens(), method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ email: acc.email, password: acc.password }) });
   if (login.status === 403 || login.status === 401) {
     if (Date.now() - acc.at > 12 * 3_600_000) throw new Error("De bevestigingslink is verlopen. Maak het account opnieuw aan.");
     return null;
@@ -79,7 +80,7 @@ export async function desecFinish(c: AdminConfig): Promise<string | null> {
   const lj = await json(login);
   if (!login.ok || !lj?.token) throw new Error(`Inloggen bij deSEC mislukt: ${desecError(lj)}`);
   const h = { authorization: `Token ${lj.token}`, "content-type": "application/json" };
-  const tr = await fetch(`${DESEC_URL()}/auth/tokens/`, { method: "POST", headers: h, body: JSON.stringify({ name: `eigen-cloud ${c.domain}`, perm_manage_tokens: false }) });
+  const tr = await fetch(`${DESEC_URL()}/auth/tokens/`, { signal: grens(), method: "POST", headers: h, body: JSON.stringify({ name: `eigen-cloud ${c.domain}`, perm_manage_tokens: false }) });
   const tj = await json(tr);
   if (!tr.ok || !tj?.token) throw new Error(`Token maken bij deSEC mislukt: ${desecError(tj)}`);
   return tj.token as string;

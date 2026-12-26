@@ -16,6 +16,7 @@ import { getUser } from "./users.js";
 import { boundedWork } from "./work.js";
 import { pathOf } from "./bestanden/store.js";
 import { beeld, type FotoRij, type Recept } from "./photos/beeld.js";
+import { door } from "./stroom.js";
 
 const selections = {
   messages: "SELECT * FROM messages WHERE id IN (SELECT id FROM messages WHERE user_id=?) ORDER BY id",
@@ -143,7 +144,7 @@ export function exportRoutes(app: FastifyInstance) {
       const metadataHash = crypto.createHash("sha256"); let metadataBytes = 0;
       const digest = new Transform({ transform(chunk: Buffer, _enc, cb) { metadataHash.update(chunk); metadataBytes += chunk.length; cb(null, chunk); } });
       const metadataDone = new Promise<void>((resolve, reject) => { digest.on("end", resolve); digest.on("error", reject); archive.on("error", reject); archive.on("close", () => { if (!reply.raw.writableFinished) reject(new Error("Export afgebroken")); }); });
-      archive.append(Readable.from(metadata()).pipe(digest), { name: "metadata.json" });
+      archive.append(door(Readable.from(metadata()), digest), { name: "metadata.json" });
       addText(exportIcs(copy.prepare(selections.events).all(userId) as EventRow[]), "agenda.ics");
       addText((copy.prepare("SELECT vcard FROM contacts WHERE user_id=? ORDER BY id").all(userId) as { vcard: string }[]).map((c) => c.vcard).join(""), "contacten.vcf");
       if (copy.prepare("SELECT 1 FROM spotify_lijsten WHERE user_id=?").get(userId)) addText(spotifyBestand(userId, copy), "spotify-backup.json");

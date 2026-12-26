@@ -36,6 +36,13 @@ function componentMatches(component: ICAL.Component, filter: any): boolean {
   return propertiesMatch(list(filter["prop-filter"]), (property) => component.getAllProperties(property.toLowerCase()).map((p) => String(p.getFirstValue() ?? "")), false)
     && children.every((child) => Object.hasOwn(child, "is-not-defined") ? !component.getAllSubcomponents(String(child["@_name"] ?? "").toLowerCase()).length : component.getAllSubcomponents().some((c) => componentMatches(c, child)));
 }
+/** Vraagt dit filter alleen "elke afspraak" (eventueel met een periode)? Dat vraagt bijna elk programma, en dan hoeft geen bestand gelezen te worden. */
+export function alleAfspraken(filter: any): boolean {
+  const alleen = (o: any, ...mag: string[]) => !!o && typeof o === "object" && Object.keys(o).every((k) => mag.includes(k) || k === "#text");
+  if (!alleen(filter, "comp-filter")) return false;
+  const c = list(filter["comp-filter"]), e = c.length === 1 && alleen(c[0], "@_name", "comp-filter") && /^vcalendar$/i.test(c[0]["@_name"]) ? list(c[0]["comp-filter"]) : null;
+  return !!e && e.length === 1 && alleen(e[0], "@_name", "time-range") && /^vevent$/i.test(e[0]["@_name"]);
+}
 /** Bounded query support; reject unsupported parameter filters instead of silently ignoring them. */
 export function davFilterMatches(data: string, calendar: boolean, filter: any) {
   if (!filter || typeof filter !== "object") return true;

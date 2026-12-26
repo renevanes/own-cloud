@@ -3,7 +3,7 @@
  * dan schoof een afspraak op met de klok van de server. Zelfde regels op de telefoon: agenda/Ics.java.
  */
 import ICAL from "ical.js";
-import { utcToWall, wallToUtc } from "./recurrence.js";
+import { klokVan, utcToWall, wallToUtc } from "./recurrence.js";
 
 type Tijd = InstanceType<typeof ICAL.Time>;
 type Veld = InstanceType<typeof ICAL.Property>;
@@ -27,7 +27,7 @@ const WINDOWS_ZONES: Record<string, string> = {
 export function bekendeZone(tzid: unknown): string | null {
   if (typeof tzid !== "string" || !tzid || tzid === "floating") return null;
   for (const naam of [WINDOWS_ZONES[tzid] ?? tzid, tzid.split("/").slice(-2).join("/")])
-    try { new Intl.DateTimeFormat("en-US", { timeZone: naam }); return naam; } catch { /* volgende */ }
+    try { klokVan(naam); return naam; } catch { /* volgende */ }
   return null;
 }
 /** De tijdzone die voor dit veld geldt. null: alleen het tijdstip telt (een zone die alleen dit bestand kent). */

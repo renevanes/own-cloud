@@ -26,7 +26,6 @@
  "Foto versleutelen…": "Encrypting photo…",
  "Ook de foto’s, documenten en relaties die erbij horen gaan mee.": "The photos, documents and relationships that belong to it go too.",
  "{0} weggooien?": "Throw away {0}?",
- "{0}Alles blijft nog 30 dagen in de prullenbak.": "{0}Everything stays in the bin for another 30 days.",
  "Voeg eerst de andere persoon toe bij Mensen.": "First add the other person under People.",
  "Relatie wijzigen": "Change relationship",
  "Wie": "Who",
@@ -40,5 +39,6 @@
  "Blad": "Page",
  "Adres overnemen": "Use an address",
  "Kies van wie dit document is": "Choose whose document this is",
- "Vul minstens één gegeven in": "Fill in at least one detail"
+ "Vul minstens één gegeven in": "Fill in at least one detail",
+ "{0}Alles blijft nog een tijd in de prullenbak.": "{0}Everything stays in the trash for a while."
 }

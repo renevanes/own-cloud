@@ -76,7 +76,7 @@ function maak(k) {
 
   function weggooien(i, docs, relaties) {
     const mee = [...k.items().filter((f) => f.bij === i.id), ...docs.flatMap((d) => [d, ...k.items().filter((f) => f.bij === d.id)]), ...relaties];
-    k.venster(`<h2>${esc(naam(i))} weggooien?</h2><p class="muted">${mee.length ? "Ook de foto’s, documenten en relaties die erbij horen gaan mee. " : ""}Alles blijft nog 30 dagen in de prullenbak.</p><p class="fout" role="alert"></p><div class="rij"><button type="button" class="grow" data-dicht>Annuleren</button><button type="button" class="grow danger" id="ja">Weggooien</button></div>`);
+    k.venster(`<h2>${esc(naam(i))} weggooien?</h2><p class="muted">${mee.length ? "Ook de foto’s, documenten en relaties die erbij horen gaan mee. " : ""}Alles blijft nog een tijd in de prullenbak.</p><p class="fout" role="alert"></p><div class="rij"><button type="button" class="grow" data-dicht>Annuleren</button><button type="button" class="grow danger" id="ja">Weggooien</button></div>`);
     $("#ja", k.dialoog).onclick = async () => { try { for (const x of [...mee, i]) await k.wis(x); seintjes(k); k.sluitVenster(); lijst = i.type === "relatie" ? lijst : i.type; const p = i.velden.persoon; naar(p && k.item(p) ? p : ""); } catch (err) { $(".fout", k.dialoog).textContent = err.message; } };
   }
 

@@ -46,6 +46,7 @@ import { adapters, getAdapter } from "./adapters.js";
 import { profielRonde } from "./profiel.js";
 import { SERVER_MIN, aanbieder, doetMee, klasse, laagBijSchrijven, laagVan, magVanServer, telOp } from "./lagen.js";
 import { Elders, lijsten, tempo, verdeelRonde, vraagUitArchief, type VerdeelStand } from "./verdelen.js";
+import { door } from "../stroom.js";
 
 export interface NodeRow {
   id: string; name: string | null; kind: "data" | "witness"; provider: string; region: string | null; country: string | null; size: string | null;
@@ -217,7 +218,7 @@ export class ClusterService {
       const abs = path.join(this.dataDir, p);
       if (!(await pakUit(abs))) return reply.code(404).send();
       reply.header("content-type", "application/octet-stream");
-      return reply.send(fs.createReadStream(abs).pipe(new EncryptStream(this.keys.blobs)));
+      return reply.send(door(fs.createReadStream(abs), new EncryptStream(this.keys.blobs)));
     });
     app.get("/cluster/health", async () => ({ ok: true, id: this.self.id, role: this.raft?.role, version: VERSION() }));
     await app.listen({ port: Number(process.env.CLUSTER_PORT ?? this.cfg.clusterPort), host: "0.0.0.0" });
@@ -742,7 +743,7 @@ export class ClusterService {
 
   /** Eén bestand naar één opslag, in de laag die bij het profiel past. Kent de opslag die laag toch niet, dan gewoon. */
   private async zetBlob(s: ObjectStore, rel: string, abs: string, size: number) {
-    const inhoud = () => fs.createReadStream(abs).pipe(new EncryptStream(this.keys.blobs!)), groot = encryptedSize(size);
+    const inhoud = () => door(fs.createReadStream(abs), new EncryptStream(this.keys.blobs!)), groot = encryptedSize(size);
     const k = klasse(s.config, laagBijSchrijven(tempo(this) ?? null, s.config, this.cfg.stores, rel, groot));
     if (k) try { return await s.put(`blobs/${rel}`, inhoud(), groot, k.naam); } catch { /* hieronder zonder klasse */ }
     await s.put(`blobs/${rel}`, inhoud(), groot);

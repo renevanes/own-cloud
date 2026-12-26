@@ -1,6 +1,6 @@
 /**
  * Oude versies van een bestand. Komt er nieuwe inhoud in een bestaand bestand (vanaf je computer, door te bewerken of met "Nieuwe
- * versie uploaden"), dan blijft de vorige inhoud nog VERSIE_DAGEN bewaard. De inhoud staat op schijf onder haar eigen SHA-256, net als
+ * versie uploaden"), dan blijft de vorige inhoud nog een tijd (src/bewaren.ts) bewaard. De inhoud staat op schijf onder haar eigen SHA-256, net als
  * de bestanden zelf, dus de back-up en het kopiëren naar andere servers gaan vanzelf goed.
  *
  * Versies tellen mee voor de ruimte van de eigenaar, maar mogen zijn cloud nooit vol maken: wordt de ruimte krap, dan gaan de oudste
@@ -14,13 +14,14 @@ import { requireAuth, uid } from "../auth.js";
 import { runtime } from "../cluster/runtime.js";
 import { removeUnreferencedFiles, storageLimit, storageUsage } from "../users.js";
 import { spoolUpload } from "../work.js";
+import { versieAantal, versieDagen } from "../bewaren.js";
 import { access } from "./delen.js";
 import { magWeg } from "./bewaard.js";
 import { sendContent, view } from "./routes.js";
 import { addFile, blocked, fail, getFile, uploadDir, type FileRow } from "./store.js";
 
 export const VERSIES_FEATURE = "versies-v1";
-export const VERSIE_DAGEN = 30;
+/** Zoveel als niemand iets anders kiest (src/bewaren.ts). */
 export const MAX_VERSIES = 50;
 /** Is er meer dan dit deel van iemands ruimte in gebruik, dan maken oude versies plaats. */
 const KRAP = 0.9;
@@ -62,7 +63,7 @@ export function vervang(file: FileRow, werk: () => void, bewaar = true): string[
       db.prepare("INSERT INTO file_versions (file_id, user_id, size, sha256, path, updated, vervangen) VALUES (?,?,?,?,?,?,?)").run(file.id, file.user_id, file.size, file.sha256, file.path, file.updated, Date.now());
     werk();
     if (!kan()) return weg;
-    weg.push(...wis(db.prepare("SELECT id, path FROM file_versions WHERE file_id = ? ORDER BY vervangen DESC, id DESC LIMIT -1 OFFSET ?").all(file.id, MAX_VERSIES) as VersieRow[]));
+    weg.push(...wis(db.prepare("SELECT id, path FROM file_versions WHERE file_id = ? ORDER BY vervangen DESC, id DESC LIMIT -1 OFFSET ?").all(file.id, versieAantal(file.user_id)) as VersieRow[]));
     return [...weg, ...maakPlaats(file.user_id)];
   })();
 }
@@ -75,8 +76,8 @@ export function wisVersies(user: number) {
 export function purgeVersies(now = Date.now()) {
   if (!runtime.isLeader() || blocked() || !kan()) return;
   removeUnreferencedFiles(db.transaction(() => [
-    ...wis(db.prepare("SELECT id, path FROM file_versions WHERE vervangen < ?").all(now - VERSIE_DAGEN * 864e5) as VersieRow[]),
-    ...(db.prepare("SELECT DISTINCT user_id FROM file_versions").pluck().all() as number[]).flatMap(maakPlaats),
+    ...(db.prepare("SELECT DISTINCT user_id FROM file_versions").pluck().all() as number[]).flatMap((wie) => [
+      ...wis(db.prepare("SELECT id, path FROM file_versions WHERE user_id = ? AND vervangen < ?").all(wie, now - versieDagen(wie) * 864e5) as VersieRow[]), ...maakPlaats(wie)]),
   ])());
 }
 
@@ -102,7 +103,7 @@ export function versieRoutes(app: FastifyInstance) {
   app.get<{ Params: { id: string } }>("/api/bestanden/:id/versies", async (req) => {
     const a = mag(req, req.params.id);
     const rijen = db.prepare("SELECT * FROM file_versions WHERE file_id = ? ORDER BY vervangen DESC, id DESC").all(a.file.id) as VersieRow[];
-    return { dagen: VERSIE_DAGEN, eigenaar: a.owner, items: rijen.map((v) => ({ id: v.id, grootte: v.size, gewijzigd: v.updated, vervangen: v.vervangen })) };
+    return { dagen: versieDagen(a.file.user_id), eigenaar: a.owner, items: rijen.map((v) => ({ id: v.id, grootte: v.size, gewijzigd: v.updated, vervangen: v.vervangen })) };
   });
   app.get<{ Params: { id: string; versie: string }; Querystring: { download?: string } }>("/api/bestanden/:id/versies/:versie/inhoud/*", async (req, reply) => {
     const { file } = mag(req, req.params.id), v = versie(file, req.params.versie);

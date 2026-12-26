@@ -48,7 +48,8 @@ interface Taalversie { rauw: Ruw[]; tabs: Map<string, string>; nav: Map<string, 
 /** De indeling van het menu: web/shared/menu.js. */
 interface Regel { sec?: string; naar?: string; doe?: string; plek?: string; klik?: string; naam: string; sub?: string; als?: string[]; ook?: boolean }
 type Menu = Record<string, { naam: string; onder?: string; tab?: string; als?: string[]; regels: Regel[] }>;
-function lees(taal: string): Taalversie {
+/** In stappen, zodat het klaarzetten op de achtergrond de cloud niet ophoudt (`zetKlaar`). */
+function* lees(taal: string): Generator<void, Taalversie> {
   const bestand = (f: string) => { const p = path.join(WEB, f); return fs.existsSync(p) ? vertaalBestand(taal, `web/${f}`, fs.readFileSync(p, "utf8")) : null; };
   const html = bestand("index.html")!, lezer = new Lezer(bestand), ids = new Map<string, [string, Als[]]>();
   const rauw = regels(html, "", (id, scherm, als) => ids.set(id, [scherm, als]));
@@ -56,6 +57,7 @@ function lees(taal: string): Taalversie {
   const nav = new Map([...html.matchAll(/<a href="#instellingen\/\w+" data-sec="(\w+)"[^>]*>([^<]+)</g)].map((m) => [m[1], m[2]]));
   const navEigenaar = new Set([...html.matchAll(/data-sec="(\w+)" data-owner/g)].map((m) => m[1]));
   for (const f of ["app.js", ...fs.readdirSync(path.join(WEB, "features")).filter((x) => x.endsWith(".js")).sort().map((x) => `features/${x}`)]) {
+    yield;
     for (const s of lezer.schermen(f)) {
       if (s.sectie && s.naam) nav.set(s.sectie, s.naam);
       const [scherm, als] = s.sectie ? [`instellingen/${s.sectie}`, [] as Als[]] : ids.get(s.id ?? "") ?? ["", []];
@@ -71,8 +73,10 @@ function lees(taal: string): Taalversie {
 const zonderGat = (s: string) => s.split(/(?<=[.?!…])\s+/).filter((z, i, alle) => !z.includes(GAT) && !/(^|\s)\/ /.test(z) && !alle[i + 1]?.startsWith("/ ") && !z.endsWith("…") && /\p{L}{2}/u.test(z)).join(" ").trim();
 const heel = (s: string) => !!s && !s.includes(GAT) && !s.includes(OF) && /\p{L}{2}/u.test(s);
 
-function maak(): { lijst: Map<string, Wijzer[]>; woorden: Woorden[] } {
-  const versies = new Map(TALEN.map((t) => [t, lees(t)])), nl = versies.get(BASIS)!;
+interface Alles { lijst: Map<string, Wijzer[]>; woorden: Woorden[] }
+function* maak(): Generator<void, Alles> {
+  const versies = new Map<string, Taalversie>(); for (const t of TALEN) versies.set(t, yield* lees(t));
+  const nl = versies.get(BASIS)!;
   for (const [t, v] of versies) if (v.rauw.length !== nl.rauw.length) { console.error(`wegwijzer: ${t} heeft een andere indeling dan het Nederlands`); versies.delete(t); }
   const talen = [...versies.keys()], lijst = new Map(talen.map((t) => [t, [] as Wijzer[]])), woorden: Woorden[] = [];
 
@@ -152,8 +156,13 @@ function maak(): { lijst: Map<string, Wijzer[]>; woorden: Woorden[] } {
   for (const h of HULP) zet((t, v) => { const [titel, uitleg] = t === "en" ? h.en : h.nl, tab = v.tabs.get(/^#(\w+)/.exec(h.naar)?.[1] ?? ""), eigen = alleOnderdelen().find((o) => o.id === h.deel); return { titel, uitleg, pad: [eigen ? vertaalBericht(t, eigen.naam, { los: true }) : tab || (v.tabs.get("instellingen") ?? "Meer")], plek: [] }; }, { soort: "hulp", naar: h.naar, als: [], ...(h.deel ? { deel: h.deel } : {}) }, h.woorden);
   return { lijst, woorden };
 }
-let klaar: ReturnType<typeof maak> | undefined;
-const alles = () => (klaar ??= maak());
+let klaar: Alles | undefined;
+const alles = (): Alles => { if (!klaar) { const m = maak(); let r = m.next(); while (!r.done) r = m.next(); klaar = r.value; } return klaar; };
+/** De lijst alvast maken, met tussendoor ruimte voor anderen: het kost een grote server een seconde, een kleine veel meer. */
+export async function zetKlaar() {
+  const m = maak();
+  for (let r = m.next(); !klaar; r = m.next()) { if (r.done) klaar = r.value; else await new Promise((door) => setImmediate(door)); }
+}
 /** Alles wat deze persoon kan openen, in zijn taal (voor tests en controle). */
 export const wijzers = (k: Kijker) => (alles().lijst.get(k.taal) ?? alles().lijst.get(BASIS)!).filter((w) => mag(w, k));
 

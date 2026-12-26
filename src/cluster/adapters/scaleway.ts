@@ -1,6 +1,7 @@
 import type { CreateSpec, DnsProvider, Provider, ProviderAdapter, ServerInfo } from "./types.js";
 import { api, getJson, parseMx, unquoteTxt } from "./http.js";
 import { L, RIGHTS_HIDDEN, failText, good, look, loginFailed, row, type KeyCheck } from "./check.js";
+import { grens } from "../../grens.js";
 
 /** Basisadres van de Scaleway-API (in tests een nepserver via EIGEN_SCW_API). */
 export const scwApi = () => (process.env.EIGEN_SCW_API ?? "https://api.scaleway.com").replace(/\/$/, "");
@@ -315,7 +316,7 @@ export const scaleway: ProviderAdapter = {
     fields: [{ key: "secretKey", label: "Geheime API-sleutel", secret: true }],
     keyHelp: "Console → IAM → API-sleutels; de sleutel heeft het recht DomainsDNSFullAccess nodig. Zet je domein eerst in Domains and DNS (bij Scaleway geregistreerd, of als extern domein toegevoegd).",
     async connect(fields, zone) {
-      const r = await fetch(`${scwApi()}/domain/v2beta1/dns-zones?dns_zone=${encodeURIComponent(zone)}`, { headers: { "x-auth-token": fields.secretKey } });
+      const r = await fetch(`${scwApi()}/domain/v2beta1/dns-zones?dns_zone=${encodeURIComponent(zone)}`, { signal: grens(), headers: { "x-auth-token": fields.secretKey } });
       if (r.status === 401 || r.status === 403) throw new Error("Scaleway accepteert deze sleutel niet voor DNS (recht DomainsDNSFullAccess nodig)");
       if (!r.ok) throw new Error(`Scaleway DNS: ${r.status} ${(await r.text()).slice(0, 160)}`);
       const j = (await r.json()) as { dns_zones?: { domain: string; subdomain: string; ns?: string[]; ns_default?: string[]; project_id?: string }[] };
@@ -324,7 +325,7 @@ export const scaleway: ProviderAdapter = {
       // Caddy (DNS-01) wil ook het organisatie-ID; zoek het op via het project van de zone. De console bewaart alle
       // velden ná connect (geen apart invulveld nodig, de sleutel blijft gedeeld met servers). Lukt het niet: HTTP-01.
       if (!fields.organizationId && z.project_id) {
-        const p = await fetch(`${scwApi()}/account/v3/projects/${encodeURIComponent(z.project_id)}`, { headers: { "x-auth-token": fields.secretKey } }).catch(() => null);
+        const p = await fetch(`${scwApi()}/account/v3/projects/${encodeURIComponent(z.project_id)}`, { signal: grens(), headers: { "x-auth-token": fields.secretKey } }).catch(() => null);
         const org = p?.ok ? ((await p.json().catch(() => ({}))) as { organization_id?: string }).organization_id : undefined;
         if (org) fields.organizationId = org;
       }

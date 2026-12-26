@@ -23,10 +23,10 @@ import { runtime } from "../cluster/runtime.js";
 import { secondFactor } from "../security/account.js";
 import { checkRateLimit } from "../security/rateLimit.js";
 import { getUser, removeUnreferencedFiles } from "../users.js";
+import { bewaarDagen, eersteGrens, verlopen } from "../prullenbak.js";
 import { fsyncFile, reserveSpace } from "../work.js";
 
 export const KLUIS_FEATURE = "kluis-v1";
-export const TRASH_DAYS = 30;
 /** 2 MB plus het echtheidskenmerk van 16 bytes (web/kluis/geheim.js: DEEL). */
 const MAX_PART = 2 * 1024 ** 2 + 16, MAX_PARTS = 500, MAX_HEAD = 200_000, MAX_ITEMS = 5000, PAGE_BYTES = 2_000_000, DAY = 864e5;
 const fail = (statusCode: number, message: string) => Object.assign(new Error(message), { statusCode });
@@ -58,10 +58,11 @@ function destroy(ids: string[]) {
   removeUnreferencedFiles(gone);
 }
 
-/** Prullenbak na 30 dagen, en bestanden waarvan het uploaden een dag geleden bleef steken. */
+/** Prullenbak na 30 dagen of langer (src/prullenbak.ts), en bestanden waarvan het uploaden een dag geleden bleef steken. */
 export function purgeKluis(now = Date.now()) {
   if (!runtime.isLeader() || blocked()) return;
-  destroy(db.prepare("SELECT id FROM kluis_items WHERE deleted_at < ? OR (klaar = 0 AND updated < ?)").pluck().all(now - TRASH_DAYS * DAY, now - DAY) as string[]);
+  const weg = verlopen(db.prepare("SELECT id, user_id, deleted_at FROM kluis_items WHERE deleted_at < ?").all(eersteGrens(now)) as { id: string; user_id: number; deleted_at: number }[], now);
+  destroy([...new Set([...weg.map((r) => r.id), ...db.prepare("SELECT id FROM kluis_items WHERE klaar = 0 AND updated < ?").pluck().all(now - DAY) as string[]])]);
 }
 
 export function kluisRoutes(app: FastifyInstance) {
@@ -124,7 +125,7 @@ export function kluisRoutes(app: FastifyInstance) {
       if (bytes > PAGE_BYTES) { more = true; break; }
       items.push({ ...stamp(i), kop: i.kop, delen: i.delen }); bytes += i.kop.length + 100; last = i.id;
     }
-    return { items, verder: more ? last : null, bewaarDagen: TRASH_DAYS };
+    return { items, verder: more ? last : null, bewaarDagen: bewaarDagen(uid(req)) };
   });
 
   /**

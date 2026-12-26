@@ -214,11 +214,13 @@ export function zoekRoutes(app: FastifyInstance) {
       fotosVolgen = !k.fotos;
     }
     if (!alleen || alleen === "notities") k.notities = await notitiesOverBinnen(me, req.query.q, alleen ? 4000 : 600);
-    const groepen = bronnen.filter((b) => (!alleen || b.soort === alleen) && !(b.zakelijk && hier && hier.soort !== "bedrijf")).map(({ soort, titel, icoon, zoek }) => {
-      try { return { soort, titel: zeg(titel), icoon, ...inTaal(inZaak(me, hier?.id, () => zoek(me, woorden, aantal, alleen ? vanaf : 0, k))) }; }
+    const groepen: (ReturnType<Zoekbron["zoek"]> & { soort: string; titel: string; icoon: string; fout?: boolean })[] = [];
+    for (const { soort, titel, icoon, zoek } of bronnen.filter((b) => (!alleen || b.soort === alleen) && !(b.zakelijk && hier && hier.soort !== "bedrijf"))) {
+      if (groepen.length) await new Promise((r) => setImmediate(r)); // tussen twee onderdelen mag een ander even voor
+      try { groepen.push({ soort, titel: zeg(titel), icoon, ...inTaal(inZaak(me, hier?.id, () => zoek(me, woorden, aantal, alleen ? vanaf : 0, k))) }); }
       // Eén onderdeel dat hapert mag de rest niet tegenhouden, maar het moet wel te zien zijn.
-      catch (e) { console.error(`zoeken in ${soort}:`, (e as Error).message); return { soort, titel: zeg(titel), icoon, totaal: 0, items: [], fout: true }; }
-    });
-    return { groepen: groepen.sort((a, b) => Number(!!(b as { voorop?: boolean }).voorop) - Number(!!(a as { voorop?: boolean }).voorop)).map((g) => ({ ...g, voorop: undefined })), ...(fotosVolgen ? { fotosVolgen } : {}) };
+      catch (e) { console.error(`zoeken in ${soort}:`, (e as Error).message); groepen.push({ soort, titel: zeg(titel), icoon, totaal: 0, items: [], fout: true }); }
+    }
+    return { groepen: groepen.sort((a, b) => Number(!!b.voorop) - Number(!!a.voorop)).map((g) => ({ ...g, voorop: undefined })), ...(fotosVolgen ? { fotosVolgen } : {}) };
   });
 }

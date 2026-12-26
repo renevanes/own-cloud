@@ -20,6 +20,7 @@ import { clusterStatus, consoleSettings, findLeader, probeCluster, pushAdminConf
 import * as extras from "./extras.js";
 import { copyStores } from "./transferCopy.js";
 import { transferPreview } from "./transferPreview.js";
+import { grens } from "../grens.js";
 
 // ───────── Toestand ─────────
 
@@ -309,7 +310,7 @@ export async function zelf(c: AdminConfig, b: { accessKey?: string; secretKey?: 
   const projectId = await extras.scwProject(accessKey, secretKey, b.projectId);
   const desecToken = (b.desecToken ?? "").trim();
   if (!desecToken) throw new Error("Vul een token van je eigen deSEC-account in; daar komt je DNS");
-  const r = await fetch(`${extras.DESEC_URL()}/domains/`, { headers: { authorization: `Token ${desecToken}` } }).catch(() => null);
+  const r = await fetch(`${extras.DESEC_URL()}/domains/`, { signal: grens(), headers: { authorization: `Token ${desecToken}` } }).catch(() => null);
   if (!r || r.status === 401 || r.status === 403) throw new Error("deSEC accepteert dit token niet");
   if (!r.ok) throw new Error(`deSEC antwoordt ${r.status}`);
   o.zelf = { accessKey, secretKey, projectId, desecToken };
@@ -533,14 +534,14 @@ const FASE: Record<(typeof FASES)[number], (deps: Deps, c: AdminConfig, o: Overs
     const token = o.zelf!.desecToken, d = o.van.domain;
     const h = { authorization: `Token ${token}`, "content-type": "application/json" };
     for (;;) {
-      const g = await fetch(`${extras.DESEC_URL()}/domains/${d}/`, { headers: h });
+      const g = await fetch(`${extras.DESEC_URL()}/domains/${d}/`, { signal: grens(), headers: h });
       if (g.ok) {
         const z = (await g.json()) as { keys?: { ds?: string[] }[] };
         const ds = (z.keys ?? []).flatMap((k) => k.ds ?? []);
         if (ds.length) o.doel!.ds = ds;
         break;
       }
-      const cr = await fetch(`${extras.DESEC_URL()}/domains/`, { method: "POST", headers: h, body: JSON.stringify({ name: d }) });
+      const cr = await fetch(`${extras.DESEC_URL()}/domains/`, { signal: grens(), method: "POST", headers: h, body: JSON.stringify({ name: d }) });
       if (cr.ok) { o.zoneZelf = true; deps.saveVault(); continue; }
       if (cr.status !== 409 && cr.status !== 400) throw new Error(`Je domein bij deSEC aanmaken lukte niet (${cr.status}): ${(await cr.text()).slice(0, 160)}`);
       if (Date.now() > end) throw new Error("Je domein staat nog bij een ander deSEC-account. Probeer het straks opnieuw.");
@@ -713,7 +714,7 @@ const TERUG_FASE: Record<(typeof TERUG)[number], (deps: Deps, c: AdminConfig, o:
       }
     }
     if (o.naar === "zelf" && o.zoneZelf) {
-      const r = await fetch(`${extras.DESEC_URL()}/domains/${o.van.domain}/`, { method: "DELETE", headers: { authorization: `Token ${o.zelf!.desecToken}` } });
+      const r = await fetch(`${extras.DESEC_URL()}/domains/${o.van.domain}/`, { signal: grens(), method: "DELETE", headers: { authorization: `Token ${o.zelf!.desecToken}` } });
       if (!r.ok && r.status !== 404) throw new Error(`Je domein bij deSEC weghalen lukte niet (${r.status})`);
       delete o.zoneZelf;
     }

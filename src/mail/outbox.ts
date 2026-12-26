@@ -9,6 +9,7 @@ import { persoon, requireAuth, uid } from "../auth.js";
 import { getUser, removeUnreferencedFiles } from "../users.js";
 import { blobWritten, ensureLocal, relData } from "../blobs.js";
 import { runtime } from "../cluster/runtime.js";
+import { afStoppen, rondAf } from "../afronden.js";
 import { boundedWork, fsyncFile, reserveSpace } from "../work.js";
 import { compose, deliverPrepared, isLocalRecipient, neverConnected, senderFor, type OutgoingMail } from "./send.js";
 import { assertMailOut, countMailOut } from "./slot.js";
@@ -73,7 +74,7 @@ export async function enqueuePrepared(raw: Buffer, summary: { from: string; to: 
 export async function processOutbox(id: string) {
   const active = running.get(id);
   if (active) return active;
-  const work = boundedWork("outbox", 2, async () => {
+  const work = rondAf(boundedWork("outbox", 2, async () => {
     if (!runtime.isLeader()) return;
     const row = db.prepare("SELECT * FROM mail_outbox WHERE id=?").get(id) as Outbox | undefined;
     if (!row || !["queued", "retry", "processing"].includes(row.status)) return;
@@ -83,7 +84,7 @@ export async function processOutbox(id: string) {
     const raw = fs.readFileSync(file), info = JSON.parse(row.mail) as { from: string; auto?: boolean; by?: number };
     const deliveries = db.prepare("SELECT address,status,attempts,error FROM mail_delivery WHERE outbox_id=?").all(id) as Delivery[];
     for (const d of deliveries) {
-      if (!runtime.isLeader() || getUser(row.user_id)?.status !== "active" || !db.prepare("SELECT 1 FROM mail_outbox WHERE id=?").get(id)) return;
+      if (afStoppen() || !runtime.isLeader() || getUser(row.user_id)?.status !== "active" || !db.prepare("SELECT 1 FROM mail_outbox WHERE id=?").get(id)) return;
       if (d.status === "sending") { db.prepare("UPDATE mail_delivery SET status='uncertain',error='Versturen werd onderbroken; controleer de ontvanger',updated=? WHERE outbox_id=? AND address=?").run(Date.now(), id, d.address); continue; }
       if (!["pending", "retry"].includes(d.status)) continue;
       db.transaction(() => {
@@ -113,7 +114,7 @@ export async function processOutbox(id: string) {
     if (info.by && sentId && !row.sent_id) db.prepare("INSERT OR IGNORE INTO mail_sent_by (message_id, user_id) VALUES (?,?)").run(sentId, info.by);
     db.prepare("UPDATE mail_outbox SET status=?,sent_id=COALESCE(sent_id,?),updated=?,next_attempt=? WHERE id=?")
       .run(status, sentId, Date.now(), Date.now() + Math.min(6 * 3600e3, 30_000 * 2 ** Math.min(row.attempts, 10)), id);
-  });
+  }));
   running.set(id, work);
   try { await work; } finally { running.delete(id); }
 }
@@ -121,7 +122,7 @@ export async function processOutbox(id: string) {
 export async function drainOutbox() {
   if (!runtime.isLeader()) return;
   const rows = db.prepare("SELECT id FROM mail_outbox WHERE status IN ('queued','retry','processing') AND next_attempt<=? ORDER BY created LIMIT 20").all(Date.now()) as { id: string }[];
-  for (const row of rows) await processOutbox(row.id);
+  for (const row of rows) { if (afStoppen()) return; await processOutbox(row.id); }
 }
 
 export function outboxRoutes(app: FastifyInstance) {

@@ -55,7 +55,9 @@ const REM_TEKST = [
 const BEURT_MS = 5 * SEC, MAX_WACHT_MS = 15 * MIN;
 
 /** Bericht aan de eigenaar. Gezet door drukmelding.ts: de meldingen gebruiken bijna alles, en bijna alles gebruikt dit bestand. */
-export const drukBron = { meld: (_b: { titel: string; tekst: string; sleutel: string }, _nu: number): void => {} };
+export const drukBron = { meld: (_b: { titel: string; tekst: string; sleutel: string }, _nu: number): void => {},
+  /** Mag deze taak op dit moment van de dag? Gezet door druktijd.ts. */
+  magNu: (_taak: Taak): boolean => true };
 
 // ───────── Hoe staat de server ervoor? ─────────
 
@@ -121,6 +123,7 @@ export async function zwaar<T>(taak: Taak, fn: () => Promise<T>): Promise<T | un
 /** Voor een vaste ronde: is deze taak al bezig of wacht hij nog, dan slaan we deze keer over. */
 export function zwaarRonde<T>(taak: Taak, fn: () => Promise<T>): Promise<T | undefined> {
   if (rij.some((r) => r.beurt.taak === taak) || [...bezig.keys()].some((b) => b.taak === taak)) return Promise.resolve(undefined);
+  if (!drukBron.magNu(taak)) return Promise.resolve(undefined);
   return zwaar(taak, fn);
 }
 

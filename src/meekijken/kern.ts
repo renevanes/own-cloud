@@ -6,7 +6,8 @@
  * opent, staat in een logboek dat jij kunt lezen. Van de code bewaren we alleen de hash.
  */
 import crypto from "node:crypto";
-import { geldt, registreerInstelling } from "../beleid/index.js";
+import { geldt } from "../beleid/index.js";
+import { registreerInstelling } from "../beleid/lijst.js";
 import { sha } from "../bestanden/linkslot.js";
 import { runtime } from "../cluster/runtime.js";
 import { db } from "../db.js";

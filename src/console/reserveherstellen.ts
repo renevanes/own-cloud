@@ -3,6 +3,7 @@ import net, { isIP } from "node:net";
 import { updaterScript } from "../cluster/cloudinit.js";
 import { sleep } from "../cluster/adapters/http.js";
 import type { ObjectStore } from "../cluster/stores.js";
+import { grens } from "../grens.js";
 
 export interface HerstelOpdracht { app: string; caddy: string | null; versie: string; verslagen: string[]; root?: string; /** Waar bezoekers heen kunnen zolang de cloud hier nog niet antwoordt. */ door?: { ip: string; host: string } }
 
@@ -20,7 +21,7 @@ export async function verslagWeg(stores: ObjectStore[]) {
   const store = stores.find((s) => s.presignPut), k = "herstel/proef.txt", url = store?.presignPut?.(k, 600);
   if (!store || !url) return "geen opslag";
   const inhoud = Buffer.from(`proef ${Date.now()}`);
-  const r = await fetch(url, { method: "PUT", body: inhoud, headers: { "content-md5": crypto.createHash("md5").update(inhoud).digest("base64") } });
+  const r = await fetch(url, { signal: grens(), method: "PUT", body: inhoud, headers: { "content-md5": crypto.createHash("md5").update(inhoud).digest("base64") } });
   const terug = await store.getBuffer(k).catch((e: Error) => Buffer.from(e.message));
   return `schrijven ${r.status}${r.ok ? "" : ` ${(await r.text()).slice(0, 200)}`}, teruglezen ${terug?.equals(inhoud) ? "klopt" : "klopt niet"}`;
 }

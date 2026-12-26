@@ -3,6 +3,7 @@ import net from "node:net";
 import type { FastifyInstance, FastifyReply, FastifyRequest } from "fastify";
 import { Agent, request } from "undici";
 import { config } from "../config.js";
+import { pipeline } from "node:stream/promises";
 
 const agents = new Map<string, Agent>();
 function agentFor(servername?: string) {
@@ -53,13 +54,13 @@ export async function proxyTo(target: string, servername: string | undefined, re
       body: req.method === "GET" || req.method === "HEAD" ? undefined : req.raw,
       dispatcher: agentFor(servername),
       headersTimeout: 30_000,
-      bodyTimeout: 0,
+      bodyTimeout: 5 * 60_000, // zo lang niets meer van de leider: dan komt er ook niets meer
     });
     const out: Record<string, string | string[]> = {};
     for (const [k, v] of Object.entries(r.headers)) if (!HOP.has(k) && v !== undefined) out[k] = v as string | string[];
     reply.raw.writeHead(r.statusCode, out);
-    for await (const chunk of r.body) reply.raw.write(chunk);
-    reply.raw.end();
+    // `pipeline` wacht op een trage ontvanger. Zonder dat staat een groot bestand helemaal in het geheugen van deze server.
+    await pipeline(r.body, reply.raw);
   } catch (e) {
     if (!reply.raw.headersSent) {
       reply.raw.writeHead(503, { "content-type": "application/json" });

@@ -12,7 +12,8 @@ import { checkRateLimit } from "./security/rateLimit.js";
 import { apparaat, noteer, waarschuw } from "./security/logboek.js";
 import { isTaal } from "./taal/index.js";
 import { zetTaal } from "./taal/gebruiker.js";
-import { OUT_PER_DAY, OUT_PER_HOUR, keepMailOut, mailOutOpen } from "./mail/slot.js";
+import { mailGrens } from "./bewaren.js";
+import { keepMailOut, mailOutOpen } from "./mail/slot.js";
 
 /** Koppeling naar het cluster (alleen gezet in clustermodus). */
 export const clusterHealth: {
@@ -61,7 +62,7 @@ export function settingsRoutes(app: FastifyInstance) {
       dkim: { selector: health.dkimSelector(), hasKey: !!health.dkimPublic() },
       icalUrl: icalUrl(req),
       cluster: runtime.enabled,
-      mailOut: { open: mailOutOpen(), perHour: OUT_PER_HOUR, perDay: OUT_PER_DAY },
+      mailOut: { open: mailOutOpen(), perHour: mailGrens().uur, perDay: mailGrens().dag },
       // Tijdelijk versturen via Gmail (Instellingen → Gmail): dan is je eigen adres apart bewaard.
       gmailSend: getSetting("gmail_prev_send") !== undefined ? { ownFrom: getSetting("gmail_own_from") ?? null } : null,
     };

@@ -2,7 +2,6 @@ import { regels } from "./inlogregels.js";
 import crypto from "node:crypto";
 import type { FastifyInstance, FastifyRequest, FastifyReply } from "fastify";
 import { XMLParser, XMLValidator } from "fast-xml-parser";
-import ICAL from "ical.js";
 import { db } from "./db.js";
 import { requireAuth, tokenFrom, tokenUser, uid } from "./auth.js";
 import { appCredential } from "./security/appCredentials.js";
@@ -11,20 +10,20 @@ import { visitorKey } from "./net.js";
 import { strafpunt } from "./security/blokkade.js";
 import { checkRateLimit } from "./security/rateLimit.js";
 import { resourceAccess, resourceOwner, stopDelen } from "./sharing.js";
-import { exportIcs, importIcs } from "./calendar/ics.js";
+import { importIcs } from "./calendar/ics.js";
 import type { EventRow } from "./calendar/recurrence.js";
 import { expand } from "./calendar/recurrence.js";
 import { list, object, string, integer } from "./apiContract.js";
 import { checkRevision, revisionTag } from "./security/preconditions.js";
-import { davFilterMatches } from "./davFilter.js";
+import { standVan } from "./stand.js";
+import { alleAfspraken, davFilterMatches } from "./davFilter.js";
+import { agendaStukken, calendarUid, contactStukken, etag, langs, maakKlaar, stempel } from "./davLijst.js";
 import { afsprakenErbij, laatsteAfspraak } from "./delen/erbij.js";
 import { boekVan, contactAccessSql, contactWeg, magWijzigen, mijnBoeken, zetInBoek } from "./contacten/boeken.js";
 import { heeftFoto, MAX_FOTO, metFoto, zonderGroteFoto } from "./contacten/foto.js";
 import { dagVan, detailsVan, metDetails, SOORTEN, type Details } from "./contacten/kaart.js";
 
 const xml = (s: unknown) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&apos;" })[c]!);
-const digest = (s: string) => crypto.createHash("sha256").update(s).digest("hex");
-const etag = (s: string) => `"${digest(s)}"`;
 const parser = new XMLParser({ ignoreAttributes: false, removeNSPrefix: true, processEntities: false });
 function parseXml(s: string) {
   if (/<!DOCTYPE|<!ENTITY/i.test(s) || s.length > 2 * 1024 * 1024) throw Object.assign(new Error("Ongeldig XML-verzoek"), { statusCode: 400 });
@@ -86,31 +85,8 @@ function calendarId(user: number, slug: string): number | null {
   if (/^[1-9]\d*$/.test(slug)) return Number(slug);
   return (db.prepare("SELECT calendar_id FROM dav_collections WHERE user_id=? AND slug=?").get(user, slug) as { calendar_id: number } | undefined)?.calendar_id ?? null;
 }
-function calendarResources(cal: number) {
-  const rows = db.prepare("SELECT * FROM events WHERE calendar_id=? ORDER BY uid").all(cal) as EventRow[];
-  const groups = new Map<string, EventRow[]>();
-  for (const e of rows) { const id = e.uid.split("#")[0]; const list = groups.get(id) ?? []; list.push(e); groups.set(id, list); }
-  const mappings = db.prepare("SELECT filename,data,updated FROM dav_resources WHERE calendar_id=?").all(cal) as { filename: string; data: string; updated: number }[];
-  return [...groups].map(([id, events]) => {
-    const mapping = mappings.find((r) => calendarUid(r.data) === id);
-    const data = mapping && mapping.updated >= Math.max(...events.map((e) => e.updated ?? e.start)) ? mapping.data : exportIcs(events);
-    return { id, filename: mapping?.filename ?? `${digest(id)}.ics`, data, etag: etag(data), updated: Math.max(...events.map((e) => e.updated ?? e.start)), events };
-  });
-}
-/** De kaarten in een adresboek, of met null je eigen contacten die in geen adresboek staan. */
-function contactResources(user: number, boek: number | null) {
-  const rijen = db.prepare(`SELECT c.*,r.filename FROM contacts c LEFT JOIN contact_resources r ON r.id=c.id LEFT JOIN contact_boek b ON b.contact_id=c.id WHERE ${boek === null ? "c.user_id=? AND b.boek_id IS NULL" : "b.boek_id=?"} ORDER BY c.id`).all(boek ?? user) as any[];
-  return rijen.map((c) => ({ id: c.id, filename: c.filename ?? `${c.id}.vcf`, data: c.vcard, etag: etag(c.vcard), updated: c.updated }));
-}
-function calendarUid(data: string) {
-  try {
-    const root = new ICAL.Component(ICAL.parse(data));
-    const events = root.getAllSubcomponents("vevent");
-    const uids = [...new Set(events.map((e) => String(e.getFirstPropertyValue("uid") ?? "")))];
-    if (uids.length !== 1 || !uids[0] || uids[0].length > 500 || /[\r\n#\0]/.test(uids[0])) return null;
-    return uids[0];
-  } catch { return null; }
-}
+const agendaTag = (wie: number, cal: number) => stempel(`${wie}:agenda:${cal}`, standVan(wie).agenda, () => agendaStukken(cal));
+const boekTag = (wie: number, boek: number | null) => stempel(`${wie}:boek:${boek}`, standVan(wie).contacten, () => contactStukken(wie, boek));
 function matches(req: FastifyRequest, current?: string) {
   const match = req.headers["if-match"], none = req.headers["if-none-match"];
   if (match && (!current || (match !== "*" && !String(match).split(/,\s*/).includes(current)))) return false;
@@ -171,10 +147,10 @@ export async function davRoutes(app: FastifyInstance) {
       if (req.headers.depth !== "0") {
         if (isCalendar) {
           const calendars = db.prepare("SELECT id,name FROM calendars c WHERE user_id=? OR EXISTS (SELECT 1 FROM resource_shares s WHERE s.kind='calendar' AND s.resource_id=c.id AND s.member_id=? AND s.status='accepted')").all(user.id, user.id) as { id: number; name: string }[];
-          for (const c of calendars) responses.push(response(`${home}${c.id}/`, collectionProps(c.name, "calendar", digest(JSON.stringify(calendarResources(c.id).map((r) => [r.filename, r.etag]))), resourceAccess("calendar", c.id, user.id, true))));
+          for (const c of calendars) responses.push(response(`${home}${c.id}/`, collectionProps(c.name, "calendar", await agendaTag(user.id, c.id), resourceAccess("calendar", c.id, user.id, true))));
         } else {
-          responses.push(response(`${home}contacts/`, collectionProps("Contacten", "addressbook", digest(JSON.stringify(contactResources(user.id, null).map((r) => [r.filename, r.etag]))))));
-          for (const b of mijnBoeken(user.id)) responses.push(response(`${home}boek-${b.id}/`, collectionProps(b.naam, "addressbook", digest(JSON.stringify(contactResources(user.id, b.id).map((r) => [r.filename, r.etag]))), b.schrijven)));
+          responses.push(response(`${home}contacts/`, collectionProps("Contacten", "addressbook", await boekTag(user.id, null))));
+          for (const b of mijnBoeken(user.id)) responses.push(response(`${home}boek-${b.id}/`, collectionProps(b.naam, "addressbook", await boekTag(user.id, b.id), b.schrijven)));
         }
       }
       return reply.code(207).type("application/xml; charset=utf-8").send(multi(responses));
@@ -197,7 +173,7 @@ export async function davRoutes(app: FastifyInstance) {
     if (boek === undefined) return reply.code(404).send();
     if (boek && !boek.schrijven && !["GET", "HEAD", "PROPFIND", "REPORT"].includes(req.method)) return reply.code(403).send("Dit adresboek mag je alleen bekijken");
     const collection = `/dav/${p[1]}/${user.id}/${p[3]}/`;
-    const resources = isCalendar ? calendarResources(cal!) : contactResources(user.id, boek?.id ?? null);
+    const resources = isCalendar ? agendaStukken(cal!) : contactStukken(user.id, boek?.id ?? null);
     if (p.length === 4) {
       if (req.method === "DELETE" && isCalendar) {
         if (resourceOwner("calendar", cal) !== user.id) return reply.code(403).send();
@@ -209,43 +185,49 @@ export async function davRoutes(app: FastifyInstance) {
       if (!["PROPFIND", "REPORT"].includes(req.method)) return reply.code(405).send();
       if (find(report, "sync-collection").length) return reply.code(403).type("application/xml").send('<D:error xmlns:D="DAV:"><D:valid-sync-token/></D:error>');
       const responses: string[] = [];
-      if (req.method === "PROPFIND") responses.push(response(collection, collectionProps(isCalendar ? (db.prepare("SELECT name FROM calendars WHERE id=?").get(cal) as { name: string }).name : boek?.naam ?? "Contacten", isCalendar ? "calendar" : "addressbook", digest(JSON.stringify(resources.map((r) => [r.filename, r.etag]))), isCalendar ? resourceAccess("calendar", cal, user.id, true) : boek?.schrijven ?? true)));
-      const hrefs = find(report, "href").map(String);
-      let selected = resources;
-      if (hrefs.length) selected = resources.filter((r) => hrefs.some((h) => new URL(h, "http://dav.invalid").pathname === collection + encodeURIComponent(r.filename)));
-      if (req.method === "REPORT") selected = selected.filter((r) => davFilterMatches(r.data, isCalendar, find(report, "filter")[0]));
+      if (req.method === "PROPFIND") responses.push(response(collection, collectionProps(isCalendar ? (db.prepare("SELECT name FROM calendars WHERE id=?").get(cal) as { name: string }).name : boek?.naam ?? "Contacten", isCalendar ? "calendar" : "addressbook", await (isCalendar ? agendaTag(user.id, cal!) : boekTag(user.id, boek?.id ?? null)), isCalendar ? resourceAccess("calendar", cal, user.id, true) : boek?.schrijven ?? true)));
+      const hrefs = find(report, "href").map(String), gevraagd = new Set(hrefs.map((h) => new URL(h, "http://dav.invalid").pathname)), adres = (filename: string) => collection + encodeURIComponent(filename);
+      let selected = hrefs.length ? resources.filter((r) => gevraagd.has(adres(r.filename))) : resources;
       const range = find(report, "time-range")[0];
       if (isCalendar && range) {
         const stamp = (s: string) => Date.parse(s.replace(/^(\d{4})(\d\d)(\d\d)T(\d\d)(\d\d)(\d\d)Z$/, "$1-$2-$3T$4:$5:$6Z"));
         const from = range["@_start"] ? stamp(range["@_start"]) : Date.now() - 366 * 864e5;
         const to = range["@_end"] ? stamp(range["@_end"]) : from + 366 * 864e5;
         if (!Number.isFinite(from) || !Number.isFinite(to) || to <= from || to - from > 400 * 864e5) return reply.code(400).send("Ongeldige periode");
-        selected = selected.filter((r) => (r as ReturnType<typeof calendarResources>[number]).events.some((e) => expand(e, from, to).length));
+        selected = selected.filter((r) => r.events.some((e) => expand(e, from, to).length));
       }
-      if (selected.length > 10_000) return reply.code(507).send("Kies een kleinere verzameling");
-      if (req.method === "REPORT" || req.headers.depth !== "0") for (const r of selected) responses.push(response(collection + encodeURIComponent(r.filename), `${prop("D:getetag", r.etag)}${prop("D:getcontenttype", isCalendar ? "text/calendar; charset=utf-8" : "text/vcard; charset=utf-8")}${prop("D:getcontentlength", Buffer.byteLength(r.data))}<D:resourcetype/>${req.method === "REPORT" ? prop(isCalendar ? "C:calendar-data" : "A:address-data", r.data) : ""}`));
-      for (const h of hrefs) if (!selected.some((r) => new URL(h, "http://dav.invalid").pathname === collection + encodeURIComponent(r.filename))) responses.push(missing(h));
+      // De inhoud alleen als erom gevraagd is: een programma haalt vaak eerst de lijst op, en daarna wat er veranderd is.
+      const filter = req.method === "REPORT" ? find(report, "filter")[0] : undefined, soort = isCalendar ? "calendar-data" : "address-data", wil = find(report, "prop");
+      const metInhoud = req.method === "REPORT" && (!wil.length || find(report, soort).length > 0);
+      if (selected.length > (metInhoud ? 10_000 : 200_000)) return reply.code(507).send("Kies een kleinere verzameling");
+      const gevonden = new Set<string>();
+      if (req.method === "REPORT" || req.headers.depth !== "0") await langs(selected, (r) => {
+        if (filter && !(isCalendar && alleAfspraken(filter)) && !davFilterMatches(r.inhoud, isCalendar, filter)) return;
+        gevonden.add(adres(r.filename));
+        responses.push(response(adres(r.filename), `${prop("D:getetag", r.etag)}${prop("D:getcontenttype", isCalendar ? "text/calendar; charset=utf-8" : "text/vcard; charset=utf-8")}${prop("D:getcontentlength", Buffer.byteLength(r.inhoud))}<D:resourcetype/>${metInhoud ? prop(isCalendar ? "C:calendar-data" : "A:address-data", r.inhoud) : ""}`));
+      });
+      for (const h of hrefs) if (!gevonden.has(new URL(h, "http://dav.invalid").pathname)) responses.push(missing(h));
       return reply.code(207).type("application/xml; charset=utf-8").send(multi(responses));
     }
     const filename = p[4];
     if (filename.length > 200 || /[\x00-\x1f\\/<>]/.test(filename) || !(isCalendar ? /\.ics$/i : /\.vcf$/i).test(filename)) return reply.code(404).send();
-    const resource = resources.find((r) => r.filename === filename);
+    const stuk = resources.find((r) => r.filename === filename), resource = stuk && maakKlaar(stuk);
     if (req.method === "PROPFIND") return resource ? reply.code(207).type("application/xml; charset=utf-8").send(multi([response(collection + filename, `${prop("D:getetag", resource.etag)}${prop("D:getcontenttype", isCalendar ? "text/calendar" : "text/vcard")}<D:resourcetype/>`)])) : reply.code(404).send();
     if (["GET", "HEAD"].includes(req.method)) {
       if (!resource) return reply.code(404).send();
       if (req.headers["if-none-match"] === resource.etag) return reply.code(304).send();
-      return reply.header("ETag", resource.etag).type(isCalendar ? "text/calendar; charset=utf-8" : "text/vcard; charset=utf-8").send(resource.data);
+      return reply.header("ETag", resource.etag).type(isCalendar ? "text/calendar; charset=utf-8" : "text/vcard; charset=utf-8").send(resource.inhoud);
     }
     if (!["PUT", "DELETE"].includes(req.method)) return reply.code(405).send();
     if (!matches(req, resource?.etag)) {
-      if (req.method === "PUT" && resource?.data === body) return reply.code(204).header("ETag", resource.etag).send();
+      if (req.method === "PUT" && resource?.inhoud === body) return reply.code(204).header("ETag", resource.etag).send();
       return reply.code(412).send("Dit bestand is intussen gewijzigd. Haal het eerst opnieuw op.");
     }
     if (req.method === "DELETE") {
       if (!resource) return reply.code(404).send();
       db.transaction(() => {
         if (isCalendar) {
-          for (const e of (resource as ReturnType<typeof calendarResources>[number]).events) db.prepare("DELETE FROM events WHERE id=? AND calendar_id=?").run(e.id, cal);
+          for (const e of resource.events) db.prepare("DELETE FROM events WHERE id=? AND calendar_id=?").run(e.id, cal);
           db.prepare("DELETE FROM dav_resources WHERE calendar_id=? AND filename=?").run(cal, filename);
         } else contactWeg(resource.id);
       })();
@@ -262,7 +244,7 @@ export async function davRoutes(app: FastifyInstance) {
       const conflict = db.prepare("SELECT calendar_id FROM events WHERE uid=? AND user_id=? AND calendar_id!=?").get(id, owner, cal);
       if (conflict) return reply.code(409).send("Deze afspraak bestaat al in een andere agenda");
       db.transaction(() => {
-        if (resource) for (const e of (resource as ReturnType<typeof calendarResources>[number]).events) db.prepare("DELETE FROM events WHERE id=? AND calendar_id=?").run(e.id, cal);
+        if (resource) for (const e of resource.events) db.prepare("DELETE FROM events WHERE id=? AND calendar_id=?").run(e.id, cal);
         const na = laatsteAfspraak(), result = importIcs(body, cal!, owner);
         if (!resource) afsprakenErbij(cal!, na, user.id);
         if (result.skipped || !(result.added + result.updated)) throw Object.assign(new Error("Afspraak bevat ongeldige gegevens"), { statusCode: 400 });
@@ -272,7 +254,7 @@ export async function davRoutes(app: FastifyInstance) {
       })();
     } else {
       const parsed = parseVCard(body, filename.slice(0, -4));
-      if (resources.some((r) => r.filename !== filename && parseVCard(r.data).uid === parsed.uid)) return reply.code(409).send("Dit contact heeft al een ander adres");
+      if (resources.some((r) => { const kaart = r.filename === filename ? undefined : r.data(); return kaart !== undefined && parseVCard(kaart).uid === parsed.uid; })) return reply.code(409).send("Dit contact heeft al een ander adres");
       savedData = parsed.data;
       const id = resource?.id ?? crypto.randomUUID();
       db.transaction(() => {

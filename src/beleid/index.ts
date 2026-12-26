@@ -9,6 +9,7 @@
  * Verplicht: de hoogste laag wint. Anders telt je eigen keuze, dan de dichtstbijzijnde laag die iets invulde, dan de standaard.
  * Zit je in meer groepen die iets anders verplichten, dan kiest `strengst`.
  */
+import { alleInstellingen, instellingen, past, type Instelling, type Waarde } from "./lijst.js";
 import type { FastifyInstance, FastifyRequest } from "fastify";
 import { requireAuth, requireOwner, uid } from "../auth.js";
 import { object, string } from "../apiContract.js";
@@ -17,36 +18,11 @@ import { vertaalBericht } from "../taal/berichten.js";
 import { taalVan } from "../taal/index.js";
 import { beheertGroep, groep, groepenVan } from "../groepen/index.js";
 
-export type Waarde = boolean | number | string;
+export { alleInstellingen, registreerInstelling, type Instelling, type Waarde } from "./lijst.js";
 export type Laag = "dienst" | "cloud" | "groep" | "persoon" | "standaard";
 export type Stand = "vrij" | "voor" | "verplicht";
-export interface Instelling {
-  id: string; naam: string; uitleg: string; standaard: Waarde;
-  soort: "aan" | "getal" | "keuze";
-  /** Bij "keuze" en "getal": waaruit je kiest, met hoe het heet. */
-  keuzes?: readonly (readonly [Waarde, string])[];
-  /** Welke van twee strenger is, voor als groepen iets anders verplichten. */
-  strengst?: (a: any, b: any) => Waarde;
-  /** Iemand kan dit niet zelf kiezen; alleen de lagen erboven. */
-  alleenBeheer?: boolean;
-  /** Kiezen gaat op een ander scherm (Uitbreidingen); dan staat hij niet nog eens in de lijst van iemand zelf. */
-  elders?: boolean;
-}
 export interface Regel { stand: "voor" | "verplicht"; waarde: Waarde }
 export interface Geldt { waarde: Waarde; stand: Stand; laag: Laag }
-
-const instellingen = new Map<string, Instelling>();
-export function registreerInstelling(i: Instelling) {
-  if (!/^[a-z][a-z-]{1,39}$/.test(i.id) || instellingen.has(i.id)) throw new Error(`Instelling ${i.id} kan niet of bestaat al`);
-  if (!past(i, i.standaard)) throw new Error(`De standaard van ${i.id} past niet`);
-  instellingen.set(i.id, i);
-}
-export const alleInstellingen = () => [...instellingen.values()];
-
-function past(i: Instelling, w: unknown): w is Waarde {
-  if (i.keuzes) return i.keuzes.some(([k]) => k === w);
-  return i.soort === "aan" ? typeof w === "boolean" : typeof w === "number" && Number.isFinite(w);
-}
 
 /** "dienst", "cloud" of "groep:<nummer>"; bij een persoon staat er alleen de waarde. */
 const sleutel = (waar: string) => `beleid:${waar}`;
@@ -94,12 +70,20 @@ export function geldt(id: string, userId: number): Geldt {
   return { waarde: i.standaard, stand, laag: "standaard" };
 }
 
+/** Voor een instelling met `alleenCloud`: wat er in deze cloud geldt. */
+export function cloudGeldt(id: string): Waarde {
+  const i = instellingen.get(id);
+  if (!i) throw new Error(`Instelling ${id} is niet aangemeld`);
+  const dienst = regel("dienst", i), cloud = regel("cloud", i);
+  return (dienst?.stand === "verplicht" ? dienst : cloud ?? dienst)?.waarde ?? i.standaard;
+}
+
 /** Staat deze instelling op iemands eigen scherm: hij mag kiezen, of een laag erboven regelt het voor hem. */
-const geldtVoor = (i: Instelling, userId: number) => !i.elders && (!i.alleenBeheer || geldt(i.id, userId).stand !== "vrij");
+const geldtVoor = (i: Instelling, userId: number) => !i.elders && !i.alleenCloud && (!i.alleenBeheer || geldt(i.id, userId).stand !== "vrij");
 export const heeftRegels = (userId: number) => alleInstellingen().some((i) => geldtVoor(i, userId));
 
 /** De teksten komen uit de code, dus ze kunnen helemaal in de taal van de lezer. */
-const toon = (i: Instelling, t: (s: string) => string) => ({ id: i.id, naam: t(i.naam), uitleg: t(i.uitleg), soort: i.soort, keuzes: i.keuzes?.map(([k, n]) => [k, t(n)]) ?? null, standaard: i.standaard, alleenBeheer: !!i.alleenBeheer, elders: !!i.elders });
+const toon = (i: Instelling, t: (s: string) => string) => ({ id: i.id, naam: t(i.naam), uitleg: t(i.uitleg), soort: i.soort, keuzes: i.keuzes?.map(([k, n]) => [k, t(n)]) ?? null, standaard: i.standaard, alleenBeheer: !!i.alleenBeheer, elders: !!i.elders, alleenCloud: !!i.alleenCloud, vak: i.vak ?? null });
 const inTaal = (req: FastifyRequest) => { const taal = taalVan(req); return (s: string) => vertaalBericht(taal, s, { los: true }); };
 const waarde = {}; // wat kan, hangt van de instelling af: past()
 export function beleidRoutes(app: FastifyInstance) {
@@ -111,7 +95,7 @@ export function beleidRoutes(app: FastifyInstance) {
   /** null = weer zoals het voor je ingevuld is. */
   app.put<{ Body: { id: string; waarde: Waarde | null } }>("/api/beleid/mij", { schema: { body: object({ id: string(40), waarde }, ["id", "waarde"]) } }, async (req, reply) => {
     const me = uid(req), i = instellingen.get(req.body.id);
-    if (!i || i.alleenBeheer || (req.body.waarde !== null && !past(i, req.body.waarde))) return reply.code(400).send({ error: "Deze instelling bestaat niet of kan dit niet zijn" });
+    if (!i || i.alleenBeheer || i.alleenCloud || (req.body.waarde !== null && !past(i, req.body.waarde))) return reply.code(400).send({ error: "Deze instelling bestaat niet of kan dit niet zijn" });
     if (geldt(i.id, me).stand === "verplicht") return reply.code(403).send({ error: "Dit is voor je vastgezet. Vraag het aan wie je cloud beheert." });
     zetEigen(me, i.id, req.body.waarde);
     return { instellingen: mij(req) };
@@ -136,12 +120,13 @@ export function beleidRoutes(app: FastifyInstance) {
     if (!beheertGroep(id, uid(req))) throw Object.assign(new Error("Alleen een beheerder van de groep kan dit"), { statusCode: 403 });
     return id;
   };
-  const groepStand = (req: FastifyRequest, id: number) => { const van = beleidVan(`groep:${id}`); return { instellingen: cloud(req).instellingen.map((i) => ({ ...i, groep: van[i.id] ?? null })) }; };
+  const groepStand = (req: FastifyRequest, id: number) => { const van = beleidVan(`groep:${id}`); return { instellingen: cloud(req).instellingen.filter((i) => !i.alleenCloud).map((i) => ({ ...i, groep: van[i.id] ?? null })) }; };
   app.get("/api/groepen/:id/beleid", async (req) => groepStand(req, vanGroep(req)));
   app.put<{ Params: { id: string }; Body: { id: string; stand: Stand; waarde?: Waarde } }>("/api/groepen/:id/beleid", {
     schema: { body: object({ id: string(40), stand: { type: "string", enum: ["vrij", "voor", "verplicht"] }, waarde }, ["id", "stand"]) },
   }, async (req, reply) => {
     const groepId = vanGroep(req), { id, stand, waarde: w } = req.body;
+    if (instellingen.get(id)?.alleenCloud) return reply.code(400).send({ error: "Dit geldt voor de hele cloud en niet per groep" });
     if (stand !== "vrij" && w === undefined) return reply.code(400).send({ error: "Kies ook wat het moet zijn" });
     if (beleidVan("dienst")[id]?.stand === "verplicht" || beleidVan("cloud")[id]?.stand === "verplicht") return reply.code(403).send({ error: "Dit staat al vast voor de hele cloud" });
     db.transaction(() => zetBeleid(`groep:${groepId}`, { [id]: stand === "vrij" ? null : { stand, waarde: w! } }))();
