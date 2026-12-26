@@ -1,6 +1,8 @@
+import { icoon } from "/shared/iconen.js";
 import { CITIES } from "/shared/europe.js";
 import { AANBIEDERS, inEu, klasse, KLASSEN, koppelSoev, merkKnop, SOEV_CSS, venster, vlag, zwakste } from "/shared/soevereiniteit.js";
-import { kaart, mistNaam, rolBadge, rolBeeld, ROLLEN, rolNaam, tekening, TEKENING_CSS } from "./cloudtekening.js";
+import { cloudKaart, opKaart } from "./cloudkaart.js";
+import { mistNaam, rolBadge, rolBeeld, ROLLEN, rolNaam, tekening, TEKENING_CSS } from "./cloudtekening.js";
 import { foldSections } from "./fold.js";
 
 const ROL = {
@@ -95,14 +97,23 @@ export function createZekerheid({ api, esc, section, me, houdBij }) {
     const l = (el.dataset.plek ?? el.dataset.meer).split(",").map((i) => nu.plekken[Number(i)]);
     vertel(l.map((p, i) => toonPlek(p, i ? "h3" : "h2")).join("") + (eigenaar && nu.cluster ? `<p class="zk-verder"><a href="#nodes">Technische details</a></p>` : ""));
   }
-  root.addEventListener("click", (e) => { const k = e.target.closest("[data-weergave]"), el = e.target.closest(".ct-ding"); if (rolTik(e)) return; if (k) kies(k.dataset.weergave); else if (el) tik(el); });
-  root.addEventListener("keydown", (e) => {
+  function opTik(e) { const k = e.target.closest("[data-weergave]"), el = e.target.closest(".ct-ding"); if (rolTik(e)) return; if (k) kies(k.dataset.weergave); else if (el) tik(el); }
+  function opToets(e) {
     const el = e.target.closest(".ct-ding"), k = e.target.closest("[data-weergave]");
     if (el && (e.key === "Enter" || e.key === " ")) { e.preventDefault(); tik(el); }
     if (e.target.closest(".ct-pil") && (e.key === "Enter" || e.key === " ")) { e.preventDefault(); rolTik(e); }
     const stap = { ArrowRight: 1, ArrowLeft: -1 }[e.key]; if (!k || !stap) return;
     const i = WEERGAVEN.findIndex(([w]) => w === k.dataset.weergave), w = WEERGAVEN[(i + stap + WEERGAVEN.length) % WEERGAVEN.length][0]; kies(w); root.querySelector(`#zk-knop-${w}`).focus();
-  });
+  }
+
+  /** De kaart schermvullend, in een eigen venster. Verandert er iets terwijl je kijkt, dan tekent hij opnieuw op dezelfde plek. */
+  const standen = { klein: {}, kaart: {}, groot: {} }, groot = document.createElement("dialog");
+  groot.id = "cloudKaart"; groot.className = "dlg kaart-dlg"; groot.setAttribute("aria-label", "Kaart van je cloud"); document.body.append(groot);
+  groot.innerHTML = `<div class="kaart-kop"><h2 class="grow">Kaart van je cloud</h2><button type="button" class="ghost icoonknop" data-dicht aria-label="Sluiten">${icoon("sluit")}</button></div><div class="ck-om"></div>`;
+  groot.querySelector("[data-dicht]").onclick = () => groot.close();
+  const vulGroot = () => cloudKaart(groot.querySelector(".ck-om"), nu.plekken, { api, waar, esc, land, stand: standen.groot });
+  function openGroot() { standen.groot = {}; groot.showModal(); vulGroot(); }
+  for (const el of [root, groot]) { el.addEventListener("click", opTik); el.addEventListener("keydown", opToets); }
 
   function los() {
     nu = { cluster: false, plekken: [{ soort: "hoofd", stad: null, land: null, cloud: null, naam: "Eén server", werkt: true }] };
@@ -136,15 +147,15 @@ export function createZekerheid({ api, esc, section, me, houdBij }) {
     const stuk = z.plekken.filter((p) => !p.werkt && p.soort !== "thuis"), servers = z.plekken.filter((p) => p.soort === "hoofd" || p.soort === "reserve").length, kopieen = data.length - servers;
     const wissel = z.wissel ? `${esc(z.wissel.nu)} doet nu het werk in plaats van ${esc(z.wissel.anders)}. Alles werkt gewoon. Het gaat later vanzelf terug.` : "";
     const weg = stuk.length ? `${esc(uniek(stuk.map(plek)).join(", "))} reageert nu niet. De andere plekken vangen het op.` : "";
-    const opKaart = kaart(z.plekken, { waar, esc }), buiten = uniek(z.plekken.filter((p) => !CITIES[p.kaart]).map((p) => (p.soort === "thuis" ? "je kopie thuis" : waar(p).filter(Boolean).join(" · "))));
+    const kaart = opKaart(z.plekken), buiten = uniek(z.plekken.filter((p) => !CITIES[p.kaart]).map((p) => (p.soort === "thuis" ? "je kopie thuis" : waar(p).filter(Boolean).join(" · "))));
     const aantal = [servers === 1 ? "1 server" : `${servers} servers`, kopieen === 0 ? "" : kopieen === 1 ? "1 back-up" : `${kopieen} back-ups`].filter(Boolean);
     root.innerHTML = `<h2>Waar alles staat</h2>
       <div class="zk-keuze" role="tablist" aria-label="Weergave" data-geen-icoon>${WEERGAVEN.map(([w, naam]) => `<button type="button" role="tab" id="zk-knop-${w}" aria-controls="zk-${w}" data-weergave="${w}">${naam}</button>`).join("")}</div>
       <div id="zk-tekening" role="tabpanel" aria-labelledby="zk-knop-tekening"><div class="ct-toneel">${tekening(z.plekken, { waar, esc })}</div></div>
-      <div id="zk-kaart" role="tabpanel" aria-labelledby="zk-knop-kaart" hidden>${opKaart ? `<div class="ct-toneel">${opKaart}</div>` : `<p>Van geen enkele plek weten we waar hij op de kaart ligt.</p>`}${opKaart && buiten.length ? `<p class="muted">Niet op de kaart: ${esc(buiten.join(", "))}.</p>` : ""}</div>
+      <div id="zk-kaart" role="tabpanel" aria-labelledby="zk-knop-kaart" hidden>${kaart ? `<div data-kaart></div>` : `<p>Van geen enkele plek weten we waar hij op de kaart ligt.</p>`}${kaart && buiten.length ? `<p class="muted">Niet op de kaart: ${esc(buiten.join(", "))}.</p>` : ""}</div>
       <p class="zk-nu zk-stand${stuk.length ? " let" : ""}">${weg || wissel || `<b>Alles werkt</b><small>${aantal.length > 1 ? `Al je gegevens op ${aantal[0]} en in ${aantal[1]}.` : `Al je gegevens op ${aantal[0]}.`}</small>`}</p>
       <div id="zk-lijst" role="tabpanel" aria-labelledby="zk-knop-lijst" hidden>
-      ${opKaart ? `<div class="ct-toneel zk-klein">${kaart(z.plekken, { waar, esc, klein: true })}</div>` : ""}
+      ${kaart ? `<div data-kaart="klein"></div>` : ""}
       <p class="zk-samen">${n === 1 ? "Al je gegevens staan op één plek. Er is nog geen tweede kopie." : `Al je gegevens staan op ${n} plekken, in ${landenData.length === 1 ? "1 land" : `${landenData.length} landen`}, bij ${clouds.length === 1 ? "1 cloudbedrijf" : `${clouds.length} cloudbedrijven`}.`}${thuis ? " En er is een kopie thuis." : ""}</p>
       ${wissel ? `<p class="zk-nu">${wissel}</p>` : ""}
       ${weg ? `<p class="zk-nu let">${weg}</p>` : ""}
@@ -171,6 +182,8 @@ export function createZekerheid({ api, esc, section, me, houdBij }) {
         ${rij("Zonder ons verder", "Het programma is openbaar en draait ook op je eigen server.")}</ul>
       <p><a href="#instellingen/gegevens">Je gegevens meenemen</a></p></div>`;
     foldSections(root.querySelector("#zk-lijst"), fold); kies(gekozen, false);
+    for (const el of root.querySelectorAll("[data-kaart]")) { const klein = el.dataset.kaart === "klein"; cloudKaart(el, z.plekken, { api, waar, esc, land, klein, stand: standen[klein ? "klein" : "kaart"], groot: openGroot }); }
+    if (groot.open) vulGroot();
   }
 
   let laatst = "";

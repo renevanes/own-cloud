@@ -1,5 +1,6 @@
 import { icoon } from "/shared/iconen.js";
-import { knipVlak, groepeer, MAX_ZOOM, naarLat, naarLon, naarX, naarY, passend, raakt, TEGEL, uitpakken } from "./kaartrekenen.js";
+import { groepeer, MAX_ZOOM, naarLat, naarLon, naarX, naarY, passend, raakt, TEGEL } from "./kaartrekenen.js";
+import { landkaart } from "./landkaart.js";
 
 /**
  * Foto's op de kaart. De kaart zelf (web/kaart) komt van je eigen cloud en wordt hier getekend, dus er gaat geen enkele plaats naar een
@@ -18,72 +19,16 @@ function createFotokaart({ api, esc, openers }) {
       <p class="kaart-bron">Plaatsnamen: <a href="https://www.geonames.org" target="_blank" rel="noopener noreferrer">GeoNames</a></p>
       <p class="kaart-melding" role="status" hidden></p></div>
     <div class="kaart-gekozen" hidden></div>`;
-  const $ = (s) => dlg.querySelector(s), doek = $("canvas"), laag = $(".kaart-groepen"), vlak = $(".kaart-vlak"), blad = $(".kaart-gekozen"), jaar = $("select"), zin = $(".kaart-melding"), g = doek.getContext("2d");
-  const st = { x: 0.5, y: 0.4, zoom: 1, breed: 0, hoog: 0, alle: [], fotos: [], groepen: [], namen: [], gekozen: null, beurt: 0 };
-  const lagen = {}; let geknipt = null, kleuren = {}, teken = 0, rust = 0;
+  const $ = (s) => dlg.querySelector(s), doek = $("canvas"), laag = $(".kaart-groepen"), vlak = $(".kaart-vlak"), blad = $(".kaart-gekozen"), jaar = $("select"), zin = $(".kaart-melding");
+  let kleuren = {};
+  const { st, maat, scherm, blok, zet, haal: haalLaag, teken: tekenKaart, meet } = landkaart(vlak, doek, {
+    kleuren: () => kleuren, fijn: FIJN, minZoom: (s) => Math.max(0, Math.log2(Math.max(s.breed, s.hoog * 0.7) / TEGEL)), actief: () => dlg.open,
+    erop: (g) => { tekenNamen(g); plaatsGroepen(); }, inRust,
+  });
+  Object.assign(st, { alle: [], fotos: [], groepen: [], namen: [], gekozen: null, beurt: 0 });
 
-  const maat = () => TEGEL * 2 ** st.zoom;
-  const minZoom = () => Math.max(0, Math.log2(Math.max(st.breed, st.hoog * 0.7) / TEGEL));
-  const scherm = (x, y) => [(x - st.x) * maat() + st.breed / 2, (y - st.y) * maat() + st.hoog / 2];
-  const blok = (ruim = 0) => { const w = (st.breed / maat()) * (0.5 + ruim), h = (st.hoog / maat()) * (0.5 + ruim); return { x0: st.x - w, x1: st.x + w, y0: st.y - h, y1: st.y + h }; };
-
-  function zet(x, y, zoom) {
-    st.zoom = Math.max(minZoom(), Math.min(MAX_ZOOM, zoom));
-    const w = st.breed / maat() / 2, h = st.hoog / maat() / 2;
-    st.x = w >= 0.5 ? 0.5 : Math.max(w, Math.min(1 - w, x)); st.y = h >= 0.5 ? 0.5 : Math.max(h, Math.min(1 - h, y));
-    if (!teken) teken = requestAnimationFrame(() => { teken = 0; tekenKaart(); });
-    clearTimeout(rust); rust = setTimeout(inRust, 180);
-  }
-  /** Zoomen terwijl het punt onder je vinger of muis op zijn plek blijft. */
-  function zoomOp(px, py, zoom) {
-    const x = st.x + (px - st.breed / 2) / maat(), y = st.y + (py - st.hoog / 2) / maat(), z = Math.max(minZoom(), Math.min(MAX_ZOOM, zoom)), m = TEGEL * 2 ** z;
-    zet(x - (px - st.breed / 2) / m, y - (py - st.hoog / 2) / m, z);
-  }
-
-  // ───────── De kaart zelf ─────────
-  async function haalLaag(naam) {
-    lagen[naam] ??= fetch(`/kaart/${naam}.json`).then((r) => { if (!r.ok) throw new Error("De kaart kan nu niet geladen worden."); return r.json(); })
-      .then((k) => (lagen[naam].klaar = Object.fromEntries(["land", "water", "grens", "rivier"].map((s) => [s, uitpakken(k[s], k.schaal)]))));
-    try { return await lagen[naam]; } catch (err) { delete lagen[naam]; throw err; }
-  }
-  /** Knippen op ruim het beeld: binnen dat stuk kost schuiven en een beetje zoomen dan bijna niets. */
-  function knip() {
-    const fijn = st.zoom >= FIJN && lagen.detail?.klaar, k = fijn || lagen.wereld?.klaar; if (!k) return null;
-    const nu = blok();
-    if (geknipt?.k === k && nu.x0 >= geknipt.b.x0 && nu.x1 <= geknipt.b.x1 && nu.y0 >= geknipt.b.y0 && nu.y1 <= geknipt.b.y1 && Math.abs(st.zoom - geknipt.zoom) < 1.5) return geknipt;
-    const ruim = blok(0.75), b = { x0: ruim.x0, x1: ruim.x1, y0: ruim.y0, y1: ruim.y1 }, m = maat(), uit = { k, b, zoom: st.zoom, x: st.x, y: st.y, m, paden: {} };
-    for (const soort of ["land", "water", "grens", "rivier"]) {
-      const pad = new Path2D(), dicht = soort === "land" || soort === "water";
-      for (const v of k[soort]) {
-        if (!raakt(v, b) || (v.x1 - v.x0) * m < 0.7 && (v.y1 - v.y0) * m < 0.7) continue; // kleiner dan een punt
-        const p = dicht ? knipVlak(v, b) : v.p; if (p.length < 4) continue;
-        let lx = Infinity, ly = Infinity;
-        for (let i = 0; i < p.length; i += 2) {
-          const x = (p[i] - st.x) * m, y = (p[i + 1] - st.y) * m;
-          if (i && i < p.length - 2 && Math.abs(x - lx) < 0.6 && Math.abs(y - ly) < 0.6) continue;
-          if (i) pad.lineTo(x, y); else pad.moveTo(x, y); lx = x; ly = y;
-        }
-        if (dicht) pad.closePath();
-      }
-      uit.paden[soort] = pad;
-    }
-    return (geknipt = uit);
-  }
-  function tekenKaart() {
-    if (!dlg.open || !st.breed) return;
-    const dpr = doek.width / st.breed, k = knip();
-    g.setTransform(dpr, 0, 0, dpr, 0, 0); g.fillStyle = kleuren.zee; g.fillRect(0, 0, st.breed, st.hoog);
-    if (k) {
-      const s = maat() / k.m; g.save(); g.translate(...scherm(k.x, k.y)); g.scale(s, s);
-      g.fillStyle = kleuren.land; g.fill(k.paden.land, "evenodd");
-      g.strokeStyle = kleuren.zee; g.lineWidth = Math.min(1.6, 0.4 + st.zoom / 10) / s; g.stroke(k.paden.rivier);
-      g.fillStyle = kleuren.zee; g.fill(k.paden.water, "evenodd");
-      g.strokeStyle = kleuren.grens; g.lineWidth = 1 / s; g.stroke(k.paden.grens); g.restore();
-    }
-    tekenNamen(); plaatsGroepen();
-  }
   /** Plaatsnamen, de grootste eerst; wat over een andere naam of over een groep foto's zou vallen, blijft weg. */
-  function tekenNamen() {
+  function tekenNamen(g) {
     const bezet = st.groepen.map((x) => { const [a, b] = scherm(x.x, x.y); return [a - 30, b - 30, a + 30, b + 34]; });
     g.font = `500 12px ${kleuren.letter}`; g.textBaseline = "middle"; g.lineJoin = "round"; g.lineWidth = 3; g.strokeStyle = kleuren.land; g.fillStyle = kleuren.naam;
     for (const n of st.namen) {
@@ -113,11 +58,9 @@ function createFotokaart({ api, esc, openers }) {
     }));
     plaatsGroepen();
   }
-  /** De kaart staat stil: nieuwe groepen, de fijne kaart als je ver genoeg inzoomt, en de namen in beeld. */
+  /** De kaart staat stil: nieuwe groepen en de namen in beeld. */
   async function inRust() {
-    if (!dlg.open) return;
     maakGroepen(); tekenKaart();
-    if (st.zoom >= FIJN && !lagen.detail?.klaar) haalLaag("detail").then(tekenKaart).catch(() => {}); // dan blijft de grove kaart staan
     const beurt = ++st.beurt, b = blok(), graden = [Math.max(-180, naarLon(b.x0)), Math.max(-90, naarLat(b.y1)), Math.min(180, naarLon(b.x1)), Math.min(90, naarLat(b.y0))].map((n) => n.toFixed(4));
     try {
       const rijen = await api(`/api/kaart/plaatsen?gebied=${graden.join(",")}`); if (beurt !== st.beurt) return;
@@ -150,39 +93,11 @@ function createFotokaart({ api, esc, openers }) {
   }
   const wegGroep = () => { kies++; st.gekozen = null; blad.hidden = true; blad.innerHTML = ""; };
 
-  // ───────── Schuiven en zoomen ─────────
-  const vingers = new Map(); let sleep = null;
-  const punt = (e) => { const r = vlak.getBoundingClientRect(), f = r.width / vlak.clientWidth || 1; return [(e.clientX - r.left) / f, (e.clientY - r.top) / f]; }; // ook bij grotere tekst
-  const greep = () => { const p = [...vingers.values()], [a, b = a] = p; return { x: (a[0] + b[0]) / 2, y: (a[1] + b[1]) / 2, ver: Math.hypot(a[0] - b[0], a[1] - b[1]) }; };
-  vlak.addEventListener("pointerdown", (e) => { if (e.button || e.target.closest(".kaart-zoom, .kaart-bron")) return; vingers.set(e.pointerId, punt(e)); sleep = { ...greep(), ver0: 0 }; });
-  vlak.addEventListener("pointermove", (e) => {
-    if (!vingers.has(e.pointerId)) return; vingers.set(e.pointerId, punt(e)); const nu = greep(), dx = nu.x - sleep.x, dy = nu.y - sleep.y;
-    if (!sleep.los && vingers.size === 1 && Math.hypot(dx, dy) < 6) return; // een tik mag een beetje bewegen
-    if (!sleep.los) { sleep.los = true; try { vlak.setPointerCapture(e.pointerId); } catch { /* vinger al weg */ } }
-    zet(st.x - dx / maat(), st.y - dy / maat(), st.zoom);
-    if (vingers.size > 1 && sleep.ver > 10 && nu.ver > 10) zoomOp(nu.x, nu.y, st.zoom + Math.log2(nu.ver / sleep.ver));
-    sleep = { ...nu, los: true };
-  });
-  let schoof = 0;
-  const los = (e) => { if (!vingers.delete(e.pointerId)) return; if (sleep?.los) schoof = Date.now(); if (vingers.size) sleep = { ...greep(), los: true }; else sleep = null; };
-  for (const s of ["pointerup", "pointercancel"]) vlak.addEventListener(s, los);
-  vlak.addEventListener("wheel", (e) => { e.preventDefault(); const [x, y] = punt(e); zoomOp(x, y, st.zoom - Math.max(-0.6, Math.min(0.6, e.deltaY * (e.deltaMode ? 0.06 : 0.003) * (e.ctrlKey ? 3 : 1)))); }, { passive: false });
-  vlak.addEventListener("dblclick", (e) => { if (!e.target.closest("button")) zoomOp(...punt(e), st.zoom + 1); });
   vlak.addEventListener("click", (e) => {
-    if (Date.now() - schoof < 80) return; // dat was slepen
-    const z = e.target.closest("[data-zoom]"), k = e.target.closest(".kaart-groep");
-    if (z) zoomOp(st.breed / 2, st.hoog / 2, st.zoom + Number(z.dataset.zoom)); else if (k) kiesGroep(k.groep); else if (st.gekozen) { wegGroep(); maakGroepen(); }
+    if (e.target.closest("[data-zoom]")) return;
+    const k = e.target.closest(".kaart-groep"); if (k) kiesGroep(k.groep); else if (st.gekozen) { wegGroep(); maakGroepen(); }
   });
-  doek.addEventListener("keydown", (e) => {
-    const stap = 90 / maat(), d = { ArrowLeft: [-stap, 0], ArrowRight: [stap, 0], ArrowUp: [0, -stap], ArrowDown: [0, stap] }[e.key];
-    if (d) zet(st.x + d[0], st.y + d[1], st.zoom); else if (e.key === "+" || e.key === "=") zoomOp(st.breed / 2, st.hoog / 2, st.zoom + 1); else if (e.key === "-") zoomOp(st.breed / 2, st.hoog / 2, st.zoom - 1); else return;
-    e.preventDefault();
-  });
-  new ResizeObserver(() => {
-    if (!vlak.clientWidth) return;
-    st.breed = vlak.clientWidth; st.hoog = vlak.clientHeight; const dpr = Math.min(3, devicePixelRatio || 1);
-    doek.width = Math.round(st.breed * dpr); doek.height = Math.round(st.hoog * dpr); geknipt = null; zet(st.x, st.y, st.zoom); tekenKaart();
-  }).observe(vlak);
+  new ResizeObserver(() => { if (!vlak.clientWidth) return; meet(); zet(st.x, st.y, st.zoom); tekenKaart(); }).observe(vlak);
 
   // ───────── Openen ─────────
   const meld = (tekst) => { zin.hidden = !tekst; zin.textContent = tekst ?? ""; };

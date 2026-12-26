@@ -30,7 +30,7 @@ export function createApps({ api, esc, section, me }) {
   const kop = (titel, extra = "") => `<div class="row"><h3 class="grow">${esc(titel)}${extra}</h3><button type="button" class="ghost icoonknop" data-act="sluit" aria-label="Sluiten">${icoon("sluit")}</button></div>`;
   const toon = (html) => { dialog.innerHTML = html; if (!dialog.open) dialog.showModal(); };
   for (const d of [dialog, venster]) d.addEventListener("click", (e) => { if (e.target.closest('[data-act="sluit"]')) d.close(); });
-  dialog.addEventListener("close", () => { dialog.innerHTML = ""; });
+  dialog.addEventListener("close", () => { if (!dialog.open) dialog.innerHTML = ""; }); // het seintje komt iets later: dan kan hij alweer open zijn
   async function doe(knop, werk) { knop.disabled = true; $(".error").textContent = ""; try { await werk(); } catch (err) { knop.disabled = false; const f = $(".error"); if (f) f.textContent = err.message; } }
 
   // ───────── Toevoegen ─────────
