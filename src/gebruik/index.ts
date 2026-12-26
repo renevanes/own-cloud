@@ -15,6 +15,7 @@ import { object } from "../apiContract.js";
 import { geldt } from "../beleid/index.js";
 import { registreerInstelling } from "../beleid/lijst.js";
 import { db, getSetting, setSetting } from "../db.js";
+import { inEenKeer } from "../momentopname.js";
 import { OWNER_ID } from "../users.js";
 
 export const GEBRUIK = ["alleen", "gezin", "zelfstandige", "bedrijf"] as const;
@@ -98,12 +99,12 @@ export function kiesOnderdeel(id: string, keuze: { aan?: boolean; anderen?: bool
 
 /** Voor een scherm dat zo heet als zijn onderdeel: bestaat het onderdeel, en staat het voor diegene uit? */
 export const staatUit = (id: string, userId?: number) => onderdelen.has(id) && !onderdeelAan(id, userId);
-export const onderdelenAan = (userId?: number) => [...onderdelen.keys()].filter((id) => onderdeelAan(id, userId));
+export const onderdelenAan = (userId?: number) => inEenKeer(() => [...onderdelen.keys()].filter((id) => onderdeelAan(id, userId)));
 /** De onderdelen met een eigen scherm die voor iemand aan staan: de webapp maakt er een knop van en laadt ze als je ze opent. */
-export const schermenVan = (userId: number) => alleOnderdelen().filter((o) => o.scherm && onderdeelAan(o.id, userId)).map(({ id, naam, icoon }) => ({ id, naam, icoon: icoon ?? "pakket" }));
+export const schermenVan = (userId: number) => inEenKeer(() => alleOnderdelen().filter((o) => o.scherm && onderdeelAan(o.id, userId))).map(({ id, naam, icoon }) => ({ id, naam, icoon: icoon ?? "pakket" }));
 
 /** Uitbreidingen: de eigenaar ziet alles wat er te kiezen is, een ander alleen wat de eigenaar aanbiedt. */
-export const keuzeVoor = (userId: number) => alleOnderdelen().filter((o) => o.pakket && (userId === OWNER_ID ? teKiezen(o) : onderdeelAan(o.id) && voorAnderen(o)));
+export const keuzeVoor = (userId: number) => inEenKeer(() => alleOnderdelen().filter((o) => o.pakket && (userId === OWNER_ID ? teKiezen(o) : onderdeelAan(o.id) && voorAnderen(o))));
 export const uitbreidbaar = (userId: number) => keuzeVoor(userId).length > 0 || (userId === OWNER_ID && alleOnderdelen().some((o) => o.pakket && inPakket(o.id) && !(o.label === "prive" && klant())));
 
 /** Na requireAuth. Kijkt ook naar wat iemand voor zichzelf koos. */

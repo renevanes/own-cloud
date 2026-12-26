@@ -21,6 +21,7 @@ import { DEFAULT_POLICY, keysFor, loadClusterConfig, writeClusterConfig, type Cl
 import { provisionFirstNode } from "./admin.js";
 import { makeStore } from "./stores.js";
 import { restoreFromStore, restoreFromAny, listChain } from "./backup.js";
+import { grens } from "../grens.js";
 import { makeProvider } from "./providers.js";
 
 const cfgFile = process.env.EIGEN_CONFIG ?? "eigen.json";
@@ -185,9 +186,9 @@ async function main() {
     case "job": {
       const url = process.env.EIGEN_URL, pw = process.env.EIGEN_PASSWORD;
       if (!url || !pw) throw new Error("Zet EIGEN_URL en EIGEN_PASSWORD");
-      const login = await fetch(`${url}/api/login`, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ password: pw }) });
+      const login = await fetch(`${url}/api/login`, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ password: pw }), signal: grens() });
       const { token } = (await login.json()) as { token: string };
-      const r = await fetch(`${url}/api/cluster/jobs`, { method: "POST", headers: { "content-type": "application/json", authorization: `Bearer ${token}` }, body: JSON.stringify({ type: args[0], params: JSON.parse(args[1] ?? "{}") }) });
+      const r = await fetch(`${url}/api/cluster/jobs`, { method: "POST", headers: { "content-type": "application/json", authorization: `Bearer ${token}` }, body: JSON.stringify({ type: args[0], params: JSON.parse(args[1] ?? "{}") }), signal: grens() });
       console.log(await r.text());
       break;
     }

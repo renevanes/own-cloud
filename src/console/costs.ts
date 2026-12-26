@@ -15,9 +15,6 @@ import type { StoreOffer } from "./catalog.js";
 const measured = new Map<string, { at: number; bytes: number | null }>();
 const MEASURE_MS = 3600e3;
 
-/** Alleen voor tests: metingen vergeten. */
-export function forgetMeasurements() { measured.clear(); }
-
 /** De servers die nu geld kosten, en of de cloud slaapt. */
 export function runningServers(st: { manifest: Manifest | null; live: any }): { sleeping: boolean; nodes: CostNode[] } {
   if (st.live?.leader) {
