@@ -6,8 +6,6 @@ import { phoneScreen } from "./fold.js";
 const $ = (selector) => document.querySelector(selector);
 const split = (s) => String(s ?? "").split(",").map((x) => x.trim()).filter(Boolean);
 const base64 = (file) => new Promise((resolve, reject) => { const reader = new FileReader(); reader.onload = () => resolve(String(reader.result).split(",")[1]); reader.onerror = reject; reader.readAsDataURL(file); });
-/** Zo lang kun je versturen nog ongedaan maken. */
-const UNDO = 10_000;
 const MAX = 25 * 1024 ** 2;
 const sizeOf = (a) => Math.floor(a.base64.length * 3 / 4);
 const states = { wacht: "Gaat weg zodra er verbinding is", queued: "Wacht op verzending", retry: "Wordt opnieuw geprobeerd", processing: "Wordt verstuurd", sent: "Aangenomen door mailserver", failed: "Mislukt", uncertain: "Ontvangst controleren", pending: "Wacht", sending: "Wordt verstuurd" };
@@ -57,7 +55,7 @@ export function suggestAddresses(input, { api }) {
   box.addEventListener("pointerdown", (e) => e.preventDefault());
   box.addEventListener("click", (e) => { const li = e.target.closest("[data-i]"); if (li) pick(Number(li.dataset.i)); });
 }
-export function createMailTools({ api, esc, reload, signature, labels, pickTime, comesBack, melding, postvakken, metTerugknop, nieuwsbrieven, wegwerp, bijlagen, omgevingen }) {
+export function createMailTools({ api, esc, reload, signature, labels, pickTime, comesBack, melding, postvakken, metTerugknop, nieuwsbrieven, wegwerp, bijlagen, omgevingen, gedrag }) {
   const form = $("#composeForm"), dialog = $("#composeDlg");
   for (const name of ["to", "cc", "bcc"]) suggestAddresses(form.elements[name], { api });
   const editor = createEditor(form.elements.text, $("#composeTools")), sjablonen = createSjablonen({ api, esc, editor, melding });
@@ -67,7 +65,7 @@ export function createMailTools({ api, esc, reload, signature, labels, pickTime,
   cloud.onclick = () => { const mine = opened; bijlagen().kies((list) => { if (mine === opened && dialog.open) haalOp(list); }); };
   $("#composeTools").prepend(attach, cloud, fixed);
   let fetching = Promise.resolve(), opened = 0;
-  let from = 0, van = "", signed = "", draftId, revision, sendKey, savedAttachments = [], lastSaved = "", timer, unsaved = false, saving = Promise.resolve(), naVersturen = null;
+  let from = 0, van = "", signed = "", draftId, revision, sendKey, savedAttachments = [], lastSaved = "", timer, unsaved = false, zonder = false, saving = Promise.resolve(), naVersturen = null;
   const panel = document.createElement("dialog"); panel.className = "dlg wide-dialog"; panel.id = "mailToolsDialog"; document.body.append(panel);
   const attachmentsLine = document.createElement("p"); attachmentsLine.className = "opstel-bijlagen"; form.elements.files.after(attachmentsLine);
   const summary = () => { attachmentsLine.innerHTML = savedAttachments.map((a, i) => `<span>${icoon("bijlage")}<b>${esc(a.filename)}</b><button type="button" class="ghost icoonknop" data-remove="${i}" title="Verwijderen" aria-label="${esc(a.filename)} verwijderen">${icoon("sluit")}</button></span>`).join(""); };
@@ -159,7 +157,7 @@ export function createMailTools({ api, esc, reload, signature, labels, pickTime,
   $("#sendLater").onclick = async () => {
     clearTimeout(timer);
     try {
-      const body = await ready(); let at;
+      const body = await ready(); let at; if (!gedrag().magWeg(body, true)) return;
       let wacht; if (await pickTime("Later versturen", "Tot dat moment kun je het bericht nog aanpassen bij Postvak uit.", async (ms) => { at = ms; const r = await dispatch(body, ms); wacht = r.wacht; return r; })) melding(wacht ? "Je bericht gaat naar je cloud zodra er verbinding is, en daarna op tijd weg." : `Wordt verstuurd op ${comesBack(at)}.`);
     } catch (error) { say(error.message); }
   };
@@ -169,9 +167,14 @@ export function createMailTools({ api, esc, reload, signature, labels, pickTime,
     const button = $("#sendBtn"); button.disabled = true; button.lastElementChild.textContent = "Bezig…";
     try {
       const body = await ready();
+      if (!gedrag().magWeg(body)) return;
+      const UNDO = gedrag().ongedaan(); // zo lang kun je versturen nog ongedaan maken
       const na = naVersturen, r = await dispatch(body, Date.now() + UNDO);
-      if (r.wacht) return melding("Je bericht gaat vanzelf weg zodra er verbinding is.", () => backToDraft(r.outboxId, body.postvak), UNDO - 500);
-      melding("Bericht verstuurd.", () => backToDraft(r.outboxId, body.postvak), UNDO - 500);
+      // Zonder verbinding blijft hij hier wachten: dan kun je hem altijd nog terughalen.
+      if (r.wacht) return melding("Je bericht gaat vanzelf weg zodra er verbinding is.", () => backToDraft(r.outboxId, body.postvak), (UNDO || 10_000) - 500);
+      const terug = async () => { await backToDraft(r.outboxId, body.postvak); if (r.gearchiveerd) { await api(inFrom(`/api/mail/messages/${body.replyToId}`, body.postvak), { method: "PATCH", body: { folder: "inbox" } }); reload(); } };
+      if (r.gearchiveerd) reload();
+      if (UNDO) melding("Bericht verstuurd.", terug, UNDO - 500); else melding("Bericht verstuurd.");
       setTimeout(() => check(r.outboxId, body.postvak, na), UNDO + 1500);
     } catch (error) { say(error.message); }
     finally { button.disabled = false; button.lastElementChild.textContent = "Versturen"; }
@@ -233,6 +236,7 @@ export function createMailTools({ api, esc, reload, signature, labels, pickTime,
   form.elements.from.onchange = async (e) => {
     const [id, adres = ""] = e.target.value.split(" "), chosen = Number(id), zelfde = chosen === from; from = chosen; van = adres;
     if (zelfde) return;
+    if (zonder) return;
     const next = await signature(chosen);
     if (chosen !== from) return;
     // De handtekening gaat mee met het adres, tenzij je hem zelf hebt aangepast.
@@ -242,7 +246,8 @@ export function createMailTools({ api, esc, reload, signature, labels, pickTime,
     naVersturen = pre.na ?? null;
     fromChoices(pre.postvak ?? (pre.draftId ? postvakken.eigen() : postvakken.doel()), pre.van);
     // Een bewaard concept heeft zijn handtekening al.
-    const sign = pre.draftId ? "" : await signature(from);
+    zonder = gedrag().zonderHandtekening(pre);
+    const sign = pre.draftId || zonder ? "" : await signature(from);
     clearTimeout(timer); unsaved = false; form.reset(); draftId = pre.draftId ?? crypto.randomUUID(); revision = pre.updated; sendKey = crypto.randomUUID(); lastSaved = ""; savedAttachments = pre.attachments ?? [];
     for (const key of ["to", "cc", "bcc", "subject", "replyToId"]) if (pre[key] !== undefined) form.elements[key].value = Array.isArray(pre[key]) ? pre[key].join(", ") : pre[key];
     editor.set(sign + (pre.text ?? ""), pre.html);
@@ -260,4 +265,4 @@ export function createMailTools({ api, esc, reload, signature, labels, pickTime,
 }
 
 /** Hoe dit onderdeel in de app komt: zie index.js. */
-export const onderdeel = { maak: (c, delen) => createMailTools({ ...c, reload: c.reloadMail, signature: delen.gemak.signature, pickTime: delen.gemak.pickTime, comesBack: delen.gemak.comesBack, labels: delen.labels, postvakken: delen.postvakken, omgevingen: () => delen.omgevingen, nieuwsbrieven: () => delen.nieuwsbrieven, wegwerp: () => delen.wegwerp, bijlagen: () => delen.bijlagen }) };
+export const onderdeel = { maak: (c, delen) => createMailTools({ ...c, reload: c.reloadMail, signature: delen.gemak.signature, pickTime: delen.gemak.pickTime, comesBack: delen.gemak.comesBack, labels: delen.labels, postvakken: delen.postvakken, omgevingen: () => delen.omgevingen, nieuwsbrieven: () => delen.nieuwsbrieven, wegwerp: () => delen.wegwerp, bijlagen: () => delen.bijlagen, gedrag: () => delen.mailgedrag }) };

@@ -120,6 +120,9 @@ export function lees(invoer, nu = new Date()) {
   return maakPlan({ rest, datum, deel, tijd, eind, duur, moment, herhaal, soort, herinner, weekdag, echtVandaag: /vandaag|van(?:ochtend|morgen|middag|avond)/i.test(invoer) }, nu);
 }
 
+/** Zo lang duurt een afspraak als de zin er niets over zegt, in minuten (agendagedrag.js). */
+let gewoonlijk = 60;
+export const zetDuur = (minuten) => { gewoonlijk = minuten; };
 /** Wat er in de zin stond, samengevoegd tot een dag en een moment. Voor elke taal hetzelfde (snel-en.js). */
 export function maakPlan({ rest, datum, deel, tijd, eind, duur, moment, herhaal, soort, herinner, weekdag, echtVandaag }, nu) {
   const dag = (plus) => new Date(nu.getFullYear(), nu.getMonth(), nu.getDate() + plus);
@@ -138,7 +141,7 @@ export function maakPlan({ rest, datum, deel, tijd, eind, duur, moment, herhaal,
 
   let tot = null;
   if (start !== null) {
-    let lengte = duur ?? 60;
+    let lengte = duur ?? gewoonlijk;
     if (eind) { lengte = opDagdeel(eind, deel) - minuten; if (lengte <= 0 && lengte + 720 > 0 && eind.open) lengte += 720; if (lengte <= 0) lengte += 1440; }
     tot = start + lengte * 6e4;
   }

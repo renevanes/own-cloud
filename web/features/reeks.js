@@ -6,13 +6,18 @@ const dagVan = (ms) => { const d = new Date(ms); return new Date(d.getTime() - d
  * Afspraken die zich herhalen (src/calendar/reeks.ts): tot wanneer, en bij wijzigen of verwijderen de vraag of het om deze ene keer gaat,
  * om deze en alle volgende, of om de hele reeks.
  */
-function createReeks({ api }) {
+function createReeks({ api }, gedrag) {
   const form = document.querySelector("#eventForm"), f = form.elements, dialog = document.createElement("dialog"); dialog.className = "dlg"; dialog.id = "reeksDlg"; document.body.append(dialog);
   const tot = document.createElement("label"); tot.innerHTML = `Herhalen tot en met<input type="date" name="tot">`; tot.hidden = true; f.rrule.closest(".row").after(tot);
   const toon = () => { tot.hidden = !f.rrule.value; };
   f.rrule.addEventListener("change", toon);
   const kies = (select, waarde, tekst) => { select.value = waarde; if (select.value !== waarde) { select.add(new Option(tekst, waarde)); select.value = waarde; } };
-  let was = null;
+  let was = null, nieuw = false;
+  // Een hele dag krijgt de vaste herinnering niet: die telt vanaf middernacht. Wat je zelf koos, blijft staan.
+  f.all_day.addEventListener("change", () => {
+    const vast = String(gedrag().herinnering(false) ?? ""), hele = f.all_day.checked;
+    if (nieuw && f.reminder_min.value === (hele ? vast : "")) f.reminder_min.value = hele ? "" : vast;
+  });
   return {
     /** Vult herhaling en herinnering. Een keuze die niet in de lijst staat, komt erbij: opslaan verandert hem dan niet. */
     vul(ev, alleenLezen) {
@@ -21,7 +26,7 @@ function createReeks({ api }) {
       kies(f.rrule, basis, "Aangepast"); toon();
       // Een losse keer uit een reeks herhaalt zelf niet.
       f.rrule.disabled = alleenLezen || !!ev?.uid?.includes("#");
-      const m = ev?.reminder_min; kies(f.reminder_min, m == null ? "" : String(m), m % 1440 === 0 ? `${m / 1440} dagen vooraf` : m % 60 === 0 ? `${m / 60} uur vooraf` : `${m} min vooraf`);
+      nieuw = !ev?.id; const m = ev?.reminder_min ?? (nieuw ? gedrag().herinnering(ev?.all_day) : null); kies(f.reminder_min, m == null ? "" : String(m), m % 1440 === 0 ? `${m / 1440} dagen vooraf` : m % 60 === 0 ? `${m / 60} uur vooraf` : `${m} min vooraf`);
       was = ev?.rrule ? { rrule, basis, tot: f.tot.value } : null;
     },
     rrule() {
@@ -47,4 +52,4 @@ function createReeks({ api }) {
 }
 
 /** Hoe dit onderdeel in de app komt: zie index.js. */
-export const onderdeel = { maak: createReeks };
+export const onderdeel = { maak: (c, delen) => createReeks(c, () => delen.agendagedrag) };

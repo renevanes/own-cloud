@@ -131,6 +131,7 @@ export const MENU = {
     { sec: "nieuw", naam: "Zelf een cloud starten", sub: "Los van deze cloud", icoon: "wolk", als: ["lid"], ook: true },
   ] },
   mailkeuzes: { naam: "Instellingen van Mail", tab: "mail", regels: [
+    { sec: "mailgedrag", naam: "Hoe Mail werkt", sub: "Openen, vegen, beantwoorden en versturen", icoon: "instellingen" },
     { sec: "mailgemak", naam: "Handtekening en afwezigheid", icoon: "schrijf" },
     { sec: "postvakken", naam: "Postvakken", sub: "Extra adressen, ook samen te gebruiken", icoon: "mail" },
     { naar: "mail", klik: "[data-kind=rules]", naam: "Mailregels", sub: "Nieuwe mail vanzelf sorteren", icoon: "regels" },
@@ -139,6 +140,7 @@ export const MENU = {
     { sec: "mailstart", naam: "Oude mail ophalen", sub: "Van je vorige mailadres", icoon: "ophalen", ook: true },
   ] },
   agendakeuzes: { naam: "Instellingen van Agenda", tab: "agenda", regels: [
+    { sec: "agendagedrag", naam: "Hoe Agenda werkt", sub: "Duur, herinnering en wat je ziet", icoon: "instellingen" },
     { naar: "agenda", klik: "#calList", naam: "Agenda's", sub: "Delen, volgen en je boekingspagina", icoon: "agenda" },
     { sec: "samenplannen", naam: "Samen plannen", sub: "Vrij of bezet, ruimtes en spullen", icoon: "deur" },
     { sec: "telefoon", deel: "Agenda", naam: "In de agenda-app van je telefoon", icoon: "telefoon", ook: true },
