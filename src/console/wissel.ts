@@ -36,7 +36,7 @@ const NAAM = { upcloud: "UpCloud", scaleway: "Scaleway" };
 const CLUSTER = "mijn-cloud", ZONE = "nl-ams-1";
 const stad = (region: string | null) => ["scaleway", "hetzner", "upcloud"].flatMap((a) => getAdapter(a)!.servers!.regions).find((r) => r.id === region)?.city ?? "Amsterdam";
 /** Alles wat met een reserve ernaast nog kan. */
-const MET_RESERVE: Actie[] = ["status", "reserve", "reserve-upcloud", "tweede-opslag", "kopie-upcloud", "overname-proef", "adres-volgt", "dns-vergelijken", "opslagsoorten"];
+const MET_RESERVE: Actie[] = ["status", "reserve-herstarten", "reserve", "reserve-upcloud", "tweede-opslag", "kopie-upcloud", "overname-proef", "adres-volgt", "dns-vergelijken", "opslagsoorten"];
 type Uitkomst = { domein: string | null; draait: boolean; wachtOpDns?: boolean; ip?: string; reserveIp?: string; gezondheid?: string[] };
 
 /** Staat er in de kopie bij Scaleway meer dan één server? Dan kan de hoofdcloud ook bij UpCloud staan. */
@@ -115,6 +115,23 @@ export async function wissel(actie: Actie, o: Opties): Promise<Uitkomst | null> 
         gezondheid.unshift(`reserve: /healthz geeft ${pagina}, webserver ${await webserver(reserveIp, host) ? "antwoordt" : "antwoordt niet"}`);
       }
       return { domein, draait: ok, ...(gezondheid ? { gezondheid } : {}), ...(oudIp ? { ip: oudIp } : {}), ...(reserveIp ? { reserveIp } : {}) };
+    }
+    if (actie === "reserve-herstarten") {
+      // Uit en weer aan met dezelfde schijf. Alleen de reserve, en alleen als die niet antwoordt terwijl de hoofdcloud het werk doet.
+      const reserve = actief.find((n) => n !== hoofd && n.kind === "data");
+      if (!reserve?.ipv4 || reserve.provider !== "scaleway") throw new Error("Er is geen reserve bij Scaleway; er is niets veranderd");
+      if (!ok) throw new Error("Je hoofdcloud antwoordt nu niet; er is niets veranderd. Kies 'status'.");
+      if (await leeft(reserve.ipv4)) throw new Error("De reserve antwoordt gewoon; herstarten is niet nodig");
+      const alle = (await scw("GET", `/instance/v1/zones/${ZONE}/servers?tags=${encodeURIComponent(`cluster=${CLUSTER}`)}&per_page=100`, sleutel.secretKey))?.servers ?? [];
+      const juist = alle.filter((s: { public_ips?: { address?: string }[] }) => s.public_ips?.some((p) => p.address === reserve.ipv4)) as { id: string }[];
+      if (juist.length !== 1) throw new Error("De server van de reserve is bij Scaleway niet te vinden; er is niets veranderd");
+      await kant.scaleway.beheer.restart(`${ZONE}/${juist[0].id}`);
+      stap(`De server in ${stad(reserve.region)} start opnieuw, met dezelfde schijf`);
+      for (const eind = Date.now() + (o.maxWachtMs ?? 10 * 60_000); !(await leeft(reserve.ipv4)); await sleep(wacht)) {
+        if (Date.now() > eind) { o.log("○ De server is herstart, maar antwoordt nog niet. Je hoofdcloud werkt door; kies over een kwartier 'status'."); return { domein, draait: true, ip: oudIp! }; }
+      }
+      stap("De reserve antwoordt weer");
+      return { domein, draait: true, ip: oudIp! };
     }
     if (actie === "herstarten") {
       if (ok) throw new Error("Je cloud draait gewoon; herstarten is niet nodig.");

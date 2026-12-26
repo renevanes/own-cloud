@@ -50,7 +50,7 @@ function leesbaarVoorEigenaar(naam: string, regels: string[]) {
 }
 let code = 0;
 try {
-  const acties: string[] = ["opzetten", "status", "bijwerken", "herstarten", "opnieuw", "back-up", "hersteltest", "firewall-open", "firewall-dicht", "vernieuwen", "oude-schijf-weg", "naar-scaleway", "naar-upcloud", "oude-server-weg", "formaat", "tweede-opslag", "kopie-upcloud", "reserve", "reserve-upcloud", "overname-proef", "adres-volgt", "dns-vergelijken", "opslagsoorten"];
+  const acties: string[] = ["opzetten", "status", "bijwerken", "herstarten", "reserve-herstarten", "opnieuw", "back-up", "hersteltest", "firewall-open", "firewall-dicht", "vernieuwen", "oude-schijf-weg", "naar-scaleway", "naar-upcloud", "oude-server-weg", "formaat", "tweede-opslag", "kopie-upcloud", "reserve", "reserve-upcloud", "overname-proef", "adres-volgt", "dns-vergelijken", "opslagsoorten"];
   if (!acties.includes(actie)) throw new Error(`Kies ${acties.join(", ")}`);
   if (!env("SCALEWAY_ACCESS_KEY") !== !env("SCALEWAY_SECRET_KEY")) throw new Error("Zet SCALEWAY_ACCESS_KEY en SCALEWAY_SECRET_KEY allebei, of geen van beide");
   const backup = env("SCALEWAY_ACCESS_KEY") && env("SCALEWAY_SECRET_KEY") ? { accessKey: env("SCALEWAY_ACCESS_KEY"), secretKey: env("SCALEWAY_SECRET_KEY") } : undefined;
