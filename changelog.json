@@ -1,5 +1,21 @@
 [
   {
+    "version": "1.207",
+    "date": "2026-12-27",
+    "changes": [
+      "Nieuw bij Mijn cloud: Op de achtergrond. Je ziet wat je cloud vanzelf doet, zoals mail ophalen, importeren en foto's herkennen, hoeveel er nog te doen is en waarom iets wacht",
+      "Je kunt elke taak een uur, tot morgen of langer stilzetten, of hem meteen laten doen. Back-ups gaan altijd door"
+    ]
+  },
+  {
+    "version": "1.206",
+    "date": "2026-12-27",
+    "changes": [
+      "De app en de lijst met klanten vragen veel minder van je server als je ze opent.",
+      "Overstappen naar een andere plek stopt niet meer als er net een andere server aan het overnemen is."
+    ]
+  },
+  {
     "version": "1.205",
     "date": "2026-12-26",
     "changes": [

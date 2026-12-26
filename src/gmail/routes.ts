@@ -1,4 +1,5 @@
 import type { FastifyInstance } from "fastify";
+import { gaVerder } from "../druk.js";
 import { requireOwner } from "../auth.js";
 import { db, getSetting, setSetting } from "../db.js";
 import { sinceDays } from "../mail/ophalen.js";
@@ -147,6 +148,7 @@ export function gmailRoutes(app: FastifyInstance) {
 
   app.post<{ Querystring: { wait?: string } }>("/api/gmail/sync", async (req, reply) => {
     if (gmailConfig().mode === "uit") return reply.code(400).send({ error: "De Gmail-koppeling staat uit" });
+    gaVerder(["gmail"]); // wie hier zelf om vraagt, wil niet dat het stil blijft staan
     const p = kickGmail();
     if (req.query.wait) await p;
     return { ok: true, status: { ...readStatus(), running: isRunning() } };

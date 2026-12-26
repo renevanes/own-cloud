@@ -7,6 +7,7 @@
  *  3. Hulpprogramma's (`hulp`) krijgen lage voorrang en worden als eerste gestopt als het geheugen echt opraakt, niet de cloud zelf.
  *  4. De rem. Stopt de cloud onverwacht, dan wacht wat er toen bezig was steeds langer (`REM_MS`) voordat het weer mag. Dat staat in de
  *     instellingen, dus het geldt ook op de server die het overneemt. De eigenaar krijgt bericht.
+ *  5. De eigenaar kan een taak zelf stilzetten, of juist meteen laten gaan (scherm Op de achtergrond, src/achtergrond.ts).
  *
  * Nieuwe zware achtergrondtaak? Zet hem in `TAKEN`, start hem met `zwaarRonde(naam, fn)` en roep `adem()` aan in de lus.
  */
@@ -85,7 +86,8 @@ function krap(nu = Date.now()): boolean {
 
 // ───────── Om de beurt ─────────
 
-interface Beurt { taak: Taak; binnen: boolean; sinds: number; toch: number }
+/** `stil`: door de eigenaar stilgezet terwijl hij liep; hij houdt dan geen plek bezet en telt niet als bezig. */
+interface Beurt { taak: Taak; binnen: boolean; sinds: number; toch: number; stil?: boolean }
 const context = new AsyncLocalStorage<Beurt>();
 /** Wie er bezig is en sinds wanneer. Ook werk dat alleen gevolgd wordt (`volg`) staat erin. */
 const bezig = new Map<Beurt, number>();
@@ -111,39 +113,44 @@ const geenPlek = (taak: Taak) => taak !== "inpakken" && taak !== "backup" && sch
 /** Zwaar werk, om de beurt. Mag de taak nu niet (de rem, of een volle schijf), dan gebeurt er niets en is de uitkomst undefined. */
 export async function zwaar<T>(taak: Taak, fn: () => Promise<T>): Promise<T | undefined> {
   if (context.getStore()) return fn(); // hoort bij werk dat al aan de beurt is
-  if (geremd(taak) || geenPlek(taak)) return undefined;
+  if (pauze(taak) || geremd(taak) || geenPlek(taak)) return undefined;
   const beurt: Beurt = { taak, binnen: false, sinds: 0, toch: 0 };
   await erin(beurt);
-  bezig.set(beurt, Date.now());
+  const van = Date.now(); let fout = false;
+  bezig.set(beurt, van);
   try {
-    return await context.run(beurt, async () => { await adem(); return fn(); });
-  } finally { bezig.delete(beurt); eruit(beurt); }
+    // Stilgezet terwijl hij in de rij stond: dan niet meer beginnen.
+    return await context.run(beurt, async () => { if (pauze(taak)) return undefined; await adem(); return fn(); });
+  } catch (e) { fout = true; throw e; } finally { bezig.delete(beurt); eruit(beurt); onthoud(taak, van, fout); }
 }
 
 /** Voor een vaste ronde: is deze taak al bezig of wacht hij nog, dan slaan we deze keer over. */
 export function zwaarRonde<T>(taak: Taak, fn: () => Promise<T>): Promise<T | undefined> {
   if (rij.some((r) => r.beurt.taak === taak) || [...bezig.keys()].some((b) => b.taak === taak)) return Promise.resolve(undefined);
-  if (!drukBron.magNu(taak)) return Promise.resolve(undefined);
+  if (!magNu(taak)) return Promise.resolve(undefined);
   return zwaar(taak, fn);
 }
 
 /** Werk dat niet mag wachten (het hoort bij de vaste lus van de cloud), maar wel meetelt voor de rem. */
 export async function volg<T>(taak: Taak, fn: () => Promise<T>): Promise<T> {
   const beurt: Beurt = { taak, binnen: false, sinds: 0, toch: 0 };
-  bezig.set(beurt, Date.now());
-  try { return await fn(); } finally { bezig.delete(beurt); }
+  const van = Date.now(); let fout = false;
+  bezig.set(beurt, van);
+  try { return await fn(); } catch (e) { fout = true; throw e; } finally { bezig.delete(beurt); onthoud(taak, van, fout); }
 }
 
 const even = (ms: number) => new Promise<void>((r) => setTimeout(r, ms));
 
 /**
  * Even ruimte geven, tussen twee stukjes werk. Bijna altijd meteen klaar. Is de server vol of traag, dan wacht dit; wacht er een andere
- * taak, dan is die eerst. Buiten `zwaar` (de opdrachtregel, een test) wacht het hooguit een halve minuut.
+ * taak, dan is die eerst. Buiten `zwaar` (de opdrachtregel, een test) wacht het hooguit een halve minuut. Zet de eigenaar de taak stil, dan
+ * wacht dit tot hij weer mag; `stop` zegt dat het werk intussen niet meer hoeft.
  */
-export async function adem(): Promise<void> {
+export async function adem(stop?: () => boolean): Promise<void> {
   // Verzoeken van mensen en berichten van de andere servers gaan altijd voor.
   await new Promise<void>((r) => setImmediate(r));
   const beurt = context.getStore(), start = Date.now(), hooguit = beurt ? MAX_WACHT_MS : 30 * SEC;
+  if (beurt && !beurt.stil && !kort(beurt.taak) && pauze(beurt.taak)) return staStil(beurt, stop);
   if (beurt?.binnen && rij.length && start - beurt.sinds > BEURT_MS) { eruit(beurt); await erin(beurt); }
   if (Date.now() < rustTot) await even(Math.min(rustTot - Date.now(), hooguit));
   if (!krap()) { if (beurt) beurt.toch = 0; return; }
@@ -151,6 +158,63 @@ export async function adem(): Promise<void> {
   const tot = beurt?.toch ? Date.now() + MIN : start + hooguit;
   while (krap() && Date.now() < tot) await even(SEC);
   if (beurt) beurt.toch = krap() ? Date.now() : 0;
+}
+
+// ───────── Stilzetten en meteen laten gaan, door de eigenaar ─────────
+
+/** `tot`: 0 is tot hij het weer aanzet. */
+export interface Pauze { van: number; tot: number }
+const PAUZE = "druk_pauze";
+const pauzes = () => lees<Partial<Record<Taak, Pauze>>>(getSetting(PAUZE), {});
+/** Heeft de eigenaar deze taak stilgezet? */
+export function pauze(taak: Taak, nu = Date.now()): Pauze | null {
+  const p = pauzes()[taak];
+  return p && (!p.tot || p.tot > nu) ? p : null;
+}
+/** Back-ups gaan altijd door: zonder back-up ben je bij pech je gegevens kwijt. */
+export const magStil = (taak: Taak) => taak !== "backup";
+export function zetStil(taken: Taak[], tot: number, nu = Date.now()) {
+  const stand = pauzes();
+  for (const t of taken) if (magStil(t)) { stand[t] = { van: nu, tot }; voorrang.delete(t); }
+  setSetting(PAUZE, JSON.stringify(stand));
+}
+export function gaVerder(taken: Taak[]) {
+  const stand = pauzes(), was = Object.keys(stand).length;
+  for (const t of taken) delete stand[t];
+  if (Object.keys(stand).length !== was) setSetting(PAUZE, JSON.stringify(stand));
+}
+/** Zolang wacht een taak niet op de nacht nadat de eigenaar "Nu doen" koos. */
+const VOORRANG_MS = UUR;
+const voorrang = new Map<Taak, number>();
+const magNu = (taak: Taak) => (voorrang.get(taak) ?? 0) > Date.now() || drukBron.magNu(taak);
+/** Niet meer wachten: niet op de eigenaar, niet op de nacht en niet op de rem. Stopt de cloud weer, dan remt hij wel een stap langer. */
+export function doeNu(taak: Taak) {
+  gaVerder([taak]); voorrang.set(taak, Date.now() + VOORRANG_MS);
+  const stand = remmen(), r = stand[taak];
+  if (r && r.tot > Date.now()) { r.tot = 0; setSetting(REM, JSON.stringify(stand)); }
+}
+
+/** Mail haalt korte rondes op en stopt zelf aan het eind daarvan: een open verbinding met een ander postvak laten we niet wachten. */
+const kort = (taak: Taak) => "kort" in TAKEN[taak];
+async function staStil(beurt: Beurt, stop?: () => boolean) {
+  const had = beurt.binnen;
+  eruit(beurt); beurt.stil = true;
+  // Neemt een andere server het over, dan houdt het werk hier vanzelf op.
+  try { while (pauze(beurt.taak) && runtime.isLeader() && !stop?.()) await even(SEC); } finally { beurt.stil = false; }
+  if (had) await erin(beurt);
+}
+
+/** Wanneer elke taak voor het laatst echt iets deed, sinds deze server startte. Een ronde zonder werk is binnen een tel klaar en telt niet. */
+const laatst = new Map<Taak, { tot: number; duur: number; fout: boolean }>();
+function onthoud(taak: Taak, van: number, fout: boolean) {
+  const tot = Date.now();
+  if (fout || tot - van >= SEC) laatst.set(taak, { tot, duur: tot - van, fout });
+}
+
+/** Voor het scherm: hoe het met deze taak staat. */
+export function taakStand(taak: Taak) {
+  const lopend = [...bezig].filter(([b]) => b.taak === taak && !b.stil).map(([, sinds]) => sinds);
+  return { bezig: lopend.length ? Math.min(...lopend) : null, inRij: rij.some((r) => r.beurt.taak === taak), pauze: pauze(taak), rem: geremd(taak), nacht: !magNu(taak), vol: geenPlek(taak), laatst: laatst.get(taak) ?? null };
 }
 
 // ───────── Hulpprogramma's ─────────
@@ -202,7 +266,7 @@ let verdacht: string[] = [], gestart = Date.now(), opgeschreven = "[]", gedeeld 
 
 export function drukRonde(nu = Date.now()) {
   ruimGeheugen();
-  const lang = (ms: number) => [...new Set([...bezig].filter(([, sinds]) => nu - sinds >= ms).map(([b]) => b.taak))].sort();
+  const lang = (ms: number) => [...new Set([...bezig].filter(([b, sinds]) => !b.stil && nu - sinds >= ms).map(([b]) => b.taak))].sort();
   const hier = JSON.stringify(lang(SEC));
   if (hier !== opgeschreven) { opgeschreven = hier; try { fs.writeFileSync(spoor(), hier); } catch { /* schijf vol: dan zonder */ } }
   const leidt = runtime.isLeader();
@@ -246,5 +310,8 @@ export function drukControle(nu = Date.now()): Check | null {
   const stil = (Object.keys(remmen()) as Taak[]).filter((t) => t in TAKEN && geremd(t, nu)), check = { id: "load.heavy", group: "Servers", title: "Zware acties", status: "warn" } as const;
   if (stil.length) return { ...check, detail: "Je cloud stopte onverwacht tijdens een zware actie. Die wacht nu even en gaat daarna vanzelf verder." };
   if (schijfVol(config.dataDir)) return { ...check, detail: "Wachten tot er weer genoeg ruimte op de schijf vrij is" };
-  return krap() ? { ...check, detail: "Wachten tot er weer genoeg werkgeheugen vrij is" } : null;
+  if (krap()) return { ...check, detail: "Wachten tot er weer genoeg werkgeheugen vrij is" };
+  // Bewust stilgezet is geen probleem, vergeten wel.
+  const vergeten = (Object.keys(TAKEN) as Taak[]).some((t) => { const p = pauze(t, nu); return p && nu - p.van > 3 * 24 * UUR; });
+  return vergeten ? { ...check, detail: "Je hebt werk al meer dan drie dagen stilgezet. Laat het verdergaan bij Op de achtergrond." } : null;
 }

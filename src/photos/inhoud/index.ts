@@ -55,6 +55,8 @@ const vergeetOude = () => { for (const [u, v] of voorraad) if (Date.now() - v.op
 
 // ───────── Bekijken, op de achtergrond ─────────
 
+/** Hoeveel foto's nog bekeken moeten worden, voor het scherm Op de achtergrond; null als het uit staat. */
+export const fotosTeZien = () => (aan() ? db.prepare("SELECT COUNT(*) FROM photos p WHERE p.deleted_at IS NULL AND NOT EXISTS (SELECT 1 FROM foto_inhoud i WHERE i.photo_id = p.id AND i.model = ?)").pluck().get(MODEL.id) as number : null);
 let bezig = false, pauzeTot = 0;
 export async function drainInhoud(budget = 8000): Promise<number> {
   vergeetOude();
