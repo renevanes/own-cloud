@@ -58,7 +58,7 @@ function maak({ api, esc, section }) {
     const w = dialog.querySelector("[name=wijze]"), bij = () => { dialog.querySelector("[data-na]").hidden = w.value !== "vraag"; };
     w.onchange = bij; bij();
   }
-  dialog.addEventListener("close", () => { if (d) teken(); }); // geannuleerd: weer zoals het was
+  dialog.addEventListener("close", () => { const r = d && root.querySelector(`[name=stand][value="${d.stand}"]`); if (r) r.checked = true; }); // geannuleerd: weer zoals het was
 
   root.addEventListener("change", (e) => { if (e.target.name === "stand") stuur({ stand: e.target.value }).catch((err) => { melding(err.message); teken(); }); });
   root.addEventListener("click", async (e) => {

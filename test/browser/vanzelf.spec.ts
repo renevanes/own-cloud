@@ -1,4 +1,5 @@
 import { test, expect } from "@playwright/test";
+test.use({ serviceWorkers: "block" }); // anders gaan verzoeken buiten page.route om
 test("onderhoud: een vraag beantwoorden, strenger zetten zonder en losser zetten met wachtwoord", async ({ page, request }) => {
   await request.post("/__test/reset"); await page.setViewportSize({ width: 390, height: 780 });
   // Zonder cluster in de proefserver bootsen we alleen de antwoorden na; de regels zelf staan in test/onderhoud.test.ts.
