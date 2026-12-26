@@ -1,3 +1,0 @@
-.nieuws-onder { justify-content: center; margin-top: 8px; } .nieuws-erbij { display: flex; gap: 8px; margin-bottom: 6px; } .nieuws-erbij input { flex: 1; min-width: 0; }
-[data-deel=nieuws] .pod-hier { color: var(--accent); flex: none; display: grid; place-items: center; width: 28px; }
-[data-deel=nieuws] div.file-row { display: flex; align-items: center; }

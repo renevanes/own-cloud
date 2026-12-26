@@ -144,7 +144,6 @@ final class Clouds {
         over.remove((Integer) nr);
         if (over.isEmpty()) {
             long volgende = Prefs.num(c, TELLER) + 1;
-            RadioWekker.wis(telefoon(c)); // geen cloud meer: dan is er ook geen scherm om de wekkers uit te zetten
             e.putLong(TELLER, volgende).putLong(ACTIEF, volgende);
         } else if (nr == actief(c)) e.putLong(ACTIEF, over.get(0));
         e.apply();
