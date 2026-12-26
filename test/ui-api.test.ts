@@ -14,7 +14,7 @@ process.env.ICAL_TOKEN = "kalender-token-123";
 
 const { buildApp } = await import("../src/server.js");
 const { setPassword } = await import("../src/auth.js");
-const { db } = await import("../src/db.js");
+const { db, getSetting } = await import("../src/db.js");
 const health = await import("../src/health.js");
 const { SMTPServer } = await import("smtp-server");
 
@@ -49,7 +49,7 @@ test("instellingen: relay wordt gemaskeerd opgeslagen, wachtwoord wijzigen, test
 
   // Opnieuw opslaan zonder wachtwoord behoudt het oude
   await call("PUT", "/api/settings", { relay: { host: "127.0.0.1", port, user: "relay-user", secure: false } });
-  assert.match(db.prepare("SELECT value FROM settings WHERE key = 'mail_relay'").pluck().get() as string, /relay-geheim/);
+  assert.match(getSetting("mail_relay") ?? "", /relay-geheim/); assert.doesNotMatch(db.prepare("SELECT value FROM settings WHERE key = 'mail_relay'").pluck().get() as string, /relay-geheim/);
 
   r = await call("POST", "/api/settings/test-mail", {});
   relay.close();

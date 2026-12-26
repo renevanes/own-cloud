@@ -8,6 +8,7 @@ import type { FastifyInstance } from "fastify";
 import { requireAuth, uid } from "../auth.js";
 import { clusterService } from "../cluster/routes.js";
 import { HOST_LEVEL } from "../cluster/hostlevel.js";
+import { runtime } from "../cluster/runtime.js";
 import { nodeInfos } from "../cluster/updates.js";
 import { gast } from "../groepen/index.js";
 import { linksOn } from "../bestanden/delen.js";
@@ -58,12 +59,12 @@ export function versleutelingRoutes(app: FastifyInstance) {
   app.get("/api/versleuteling", { preHandler: requireAuth }, async (req, reply) => {
     if (gast(uid(req))) return reply.code(403).send({ error: "Dit is voor de mensen van deze cloud" });
     const svc = clusterService(), links = linksOn();
-    if (!svc?.db) return { cluster: false, servers: [], opslag: 0, thuis: false, links, quantum: { app: null, opslag: null } };
+    if (!svc?.db) return { cluster: false, slot: runtime.nieuwSlot(), servers: [], opslag: 0, thuis: false, links, quantum: { app: null, opslag: null } };
     const infos = nodeInfos(svc), adressen = [...new Set(svc.cfg.stores.map((s) => hostVan(s.endpoint)).filter((h): h is string => !!h))];
     const [naarApp, naarOpslag] = await Promise.all([svc.cfg.domain ? meet(`cloud.${svc.cfg.domain}`) : null, Promise.all(adressen.map(meet))]);
     const plekken = plekkenVan(svc), nodes = svc.nodes("status = 'ready'");
     return {
-      cluster: true, links, thuis: thuisStand().aan, opslag: svc.cfg.stores.length,
+      cluster: true, slot: runtime.nieuwSlot(), links, thuis: thuisStand().aan, opslag: svc.cfg.stores.length,
       // Dezelfde volgorde als plekkenVan: eerst de servers. De scheidsrechter heeft geen gegevens en telt dus niet mee.
       servers: nodes.map((n, i) => ({ ...plekken[i], dicht: infos[n.id]?.dicht })).filter((p) => p.soort !== "getuige")
         .map((p) => ({ soort: p.soort, stad: p.stad, naam: p.naam, schijf: schijfVan(p.cloud, p.dicht) })),

@@ -3,6 +3,7 @@ import { paths } from "./config.js";
 import { migrateUserSchema } from "./userSchema.js";
 import { migrateFeatures } from "./migrations.js";
 import { schema } from "./schema.js";
+import { opSlot, sluitAlles, vanSlot } from "./sloten.js";
 import { meetVragen } from "./tragevragen.js";
 
 export const db = new Database(paths.db);
@@ -191,9 +192,11 @@ if (!db.prepare("SELECT 1 FROM calendars WHERE user_id = ? LIMIT 1").get(eigenaa
 
 export function getSetting(key: string): string | undefined {
   const row = db.prepare("SELECT value FROM settings WHERE key = ?").get(key) as { value: string } | undefined;
-  return row?.value;
+  return vanSlot(key, row?.value);
 }
 export function setSetting(key: string, value: string) {
   if (getSetting(key) === value) return;
-  db.prepare("INSERT INTO settings (key, value) VALUES (?, ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value").run(key, value);
+  db.prepare("INSERT INTO settings (key, value) VALUES (?, ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value").run(key, opSlot(key, value));
 }
+/** Een losse server, zonder andere servers om op te wachten. In een cluster doet de leider dit (cluster/updates.ts). */
+export const sluitInstellingen = () => sluitAlles(db);

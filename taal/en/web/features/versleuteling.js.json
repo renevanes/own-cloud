@@ -91,7 +91,6 @@
  "Je cloud bewaart alleen een controlegetal. Bij het inloggen rekent hij opnieuw uit of het klopt.": "Your cloud only stores a check value. When you sign in, it works out again whether it matches.",
  "Niemand.": "Nobody.",
  "Een lang wachtwoord houdt raden tegen, ook als iemand de database steelt. Een passkey of een tweede stap helpt het meest.": "A long password stops guessing, even if someone steals the database. A passkey or a second step helps most.",
- "scrypt met eigen zout per wachtwoord. App-wachtwoorden zijn willekeurig en bewaard als SHA-256.": "scrypt with its own salt per password. App passwords are random and stored as SHA-256.",
  "Je tweede inlogstap": "Your second sign-in step",
  "Versleuteld; je cloud moet hem kunnen controleren": "Encrypted; your cloud must be able to check it",
  "De geheime code van je authenticator-app staat versleuteld in de database.": "The secret code of your authenticator app is stored encrypted in the database.",
@@ -104,10 +103,8 @@
  "Trek een sleutel bij de dienst zelf in als je hem niet meer gebruikt.": "Revoke a key at the service itself when you no longer use it.",
  "Wachtwoorden van andere postvakken": "Passwords for other mailboxes",
  "Gmail en andere mail die je laat ophalen": "Gmail and other mail you have fetched",
- "Deze staan gewoon in de database van je cloud, zonder eigen slot. In de back-up zitten ze wel op slot, net als de rest.": "These are stored plainly in your cloud's database, without a lock of their own. In the backup they are locked, like everything else.",
  "Je cloud, en wie de server in handen heeft.": "Your cloud, and whoever controls the server.",
  "Gebruik een app-wachtwoord en trek het in zodra je klaar bent met overstappen.": "Use an app password and revoke it once you have finished switching.",
- "Geen aparte versleuteling.": "No separate encryption.",
  "Opent alle back-ups, maar niet je Kluis": "Opens every backup, but not your Vault",
  "Hij staat op je servers, omdat die de back-ups maken, en op het blad dat je zelf bewaart.": "It is on your servers, because they make the backups, and on the sheet you keep yourself.",
  "Je servers, en wie het blad heeft.": "Your servers, and whoever has the sheet.",
@@ -157,5 +154,11 @@
  "Wachtwoorden en sleutels": "Passwords and keys",
  "Bestand tegen quantumcomputers?": "Ready for quantum computers?",
  "Je cloud spreekt de sleutel op twee manieren tegelijk af: de gewone, en een nieuwe die ook een quantumcomputer niet terugrekent. Je browser of telefoon moet het ook kunnen; de nieuwste browsers kunnen dat.": "Your cloud agrees on the key in two ways at once: the usual one, and a new one that a quantum computer cannot work back either. Your browser or phone must support it too; the latest browsers do.",
- "Een computer die dit kan, is er nog niet. Wel kan iemand nu gegevens opnemen om ze later te kraken.": "A computer that can break today's connections does not exist yet. But someone can record data now to crack it later."
+ "Een computer die dit kan, is er nog niet. Wel kan iemand nu gegevens opnemen om ze later te kraken.": "A computer that can break today's connections does not exist yet. But someone can record data now to crack it later.",
+ "scrypt met eigen zout per wachtwoord (N=16384, r=8, p=5; p=1 tot je opnieuw inlogt). App-wachtwoorden zijn willekeurig en bewaard als SHA-256.": "scrypt with its own salt per password (N=16384, r=8, p=5; p=1 until you log in again). App passwords are random and stored as SHA-256.",
+ "Ze staan versleuteld in de database van je cloud.": "They are stored encrypted in your cloud's database.",
+ "Je cloud, om je mail op te halen. Wie de hele server in handen heeft, kan ze ook openen.": "Your cloud, to fetch your mail. Whoever has control of the whole server can open them too.",
+ "Krijgen over een paar dagen vanzelf een slot": "Will get a lock by themselves in a few days",
+ "Nu staan ze nog leesbaar in de database van je cloud. Zolang je terug kunt naar een versie die het slot niet kent, wacht je cloud met versleutelen. In de back-up zitten ze al op slot.": "For now they are still readable in your cloud's database. As long as you can go back to a version that doesn't know the lock, your cloud waits before encrypting. In the backup they are already locked.",
+ "Je hoeft niets te doen. Haal je geen mail van elders op, dan geldt dit niet voor jou.": "You don't need to do anything. If you don't fetch mail from elsewhere, this doesn't apply to you."
 }

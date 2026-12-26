@@ -17,6 +17,6 @@ test("versleuteling: wie de sleutel heeft, en eerlijk over wat niet op slot zit"
   // De testserver draait op http: dat staat er dan ook.
   await open("Onderweg"); await expect(regel("Tussen jou en je cloud")).toContainText("Niet op slot"); await expect(regel("Mail naar en van anderen")).toContainText("Niet altijd"); await shot(page, "slot-onderweg");
   await open("Bestand tegen quantumcomputers?"); await expect(regel("Tussen jou en je cloud Gemeten: deze verbinding kan het")).toContainText("Ja"); await expect(regel("Van je cloud naar de back-up")).toContainText("Nog niet"); await shot(page, "slot-quantum");
-  await open("Wachtwoorden en sleutels"); await regel("Je wachtwoord").click(); await dlg.getByRole("link", { name: "Beveiliging" }).click(); await expect(page).toHaveURL(/#instellingen\/beveiliging$/); await expect(dlg).toHaveCount(0);
+  await open("Wachtwoorden en sleutels"); await expect(regel("Wachtwoorden van andere postvakken")).toContainText("Niet op slot"); await regel("Je wachtwoord").click(); await dlg.getByRole("link", { name: "Beveiliging" }).click(); await expect(page).toHaveURL(/#instellingen\/beveiliging$/); await expect(dlg).toHaveCount(0);
   expect(errors).toEqual([]);
 });

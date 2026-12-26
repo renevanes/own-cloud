@@ -43,10 +43,13 @@ keuze in het algoritme: iedereen krijgt hetzelfde, en wat zwakker blijkt wordt v
 | Mailprogramma's | IMAP en SMTP met TLS 1.2 of hoger |
 | Mail naar buiten | STARTTLS als de ander het aanbiedt, zonder controle van het certificaat |
 | Meldingen | Web Push, RFC 8291 (AES-128-GCM) |
-| Wachtwoorden | scrypt met eigen zout (N=16384, r=8, p=1) |
+| Wachtwoorden | scrypt met eigen zout (N=16384, r=8, p=5). Wachtwoorden van voor januari 2027 hebben p=1 tot de volgende keer inloggen |
 | Sleutels van koppelingen, MFA | AES-256-GCM met een sleutel uit het sessiegeheim |
-| Wachtwoorden van opgehaalde postvakken | Geen eigen versleuteling in de database; wel in de back-up |
+| Wachtwoorden van opgehaalde postvakken | AES-256-GCM met een sleutel uit het sessiegeheim (`src/sloten.ts`) |
 | Android | AES-256-GCM met een sleutel in de Android Keystore |
+
+De laatste twee nieuwe vormen (wachtwoorden met p=5 en postvakwachtwoorden op slot) gaan pas in als alle servers ze kennen en ook elke versie
+waar de cloud naar terug kan. Tot dan zegt het scherm dat ze nog leesbaar in de database staan.
 
 **Schijven.** UpCloud (servers vanaf beveiligingsniveau 2) en AWS: door ons versleuteld aangevraagd. Google Cloud, Azure en Exoscale: versleuteld
 door de aanbieder. Scaleway, Hetzner en OVHcloud: niet door ons geregeld, dus niet versleuteld genoemd. De aanbieder beheert steeds de sleutel; het
