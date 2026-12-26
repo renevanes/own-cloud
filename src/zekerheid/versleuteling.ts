@@ -30,14 +30,13 @@ export const schijfVan = (cloud: string | null, dicht: number | null | undefined
 
 /**
  * Kan deze server een sleutel afspreken die ook een quantumcomputer niet kan terugrekenen (X25519MLKEM768)? We bieden alleen die aan: lukt de
- * verbinding, dan kan het. Zegt de server dat hij hem niet kent, dan niet. Al het andere (geen verbinding, deze Node kent hem niet) is: weten we niet.
+ * verbinding, dan kan het. Zegt de server dat hij hem niet kent, dan niet. Al het andere (geen verbinding, een certificaat dat niet klopt, deze Node kent hem niet) is: weten we niet.
  */
-export function kanQuantum(host: string, port = 443, ms = 5000, servername = host): Promise<boolean | null> {
+export function kanQuantum(host: string, port = 443, ms = 5000, servername = host, ca?: string): Promise<boolean | null> {
   return new Promise((klaar) => {
     let s: tls.TLSSocket | undefined;
     const uit = (v: boolean | null) => { clearTimeout(wekker); klaar(v); s?.destroy(); }, wekker = setTimeout(() => uit(null), ms);
-    // Er gaan geen gegevens heen en weer; daarom telt hier ook een certificaat dat nog niet klopt.
-    try { s = tls.connect({ host, port, servername, ecdhCurve: "X25519MLKEM768", minVersion: "TLSv1.3", rejectUnauthorized: false }, () => uit(true)); }
+    try { s = tls.connect({ host, port, servername, ecdhCurve: "X25519MLKEM768", minVersion: "TLSv1.3", ca }, () => uit(true)); }
     catch { uit(null); return; }
     s.on("error", (e: NodeJS.ErrnoException) => uit(/HANDSHAKE_FAILURE|PROTOCOL_VERSION/.test(e.code ?? "") ? false : null));
   });

@@ -29,12 +29,13 @@ test("een schijf heet alleen versleuteld als we het weten", () => {
 
 test("bestand tegen quantumcomputers wordt gemeten: ja, nee, of we weten het niet", async () => {
   const key = path.join(tmp, "k.pem"), cert = path.join(tmp, "c.pem");
-  execFileSync("openssl", ["req", "-x509", "-newkey", "ec", "-pkeyopt", "ec_paramgen_curve:P-256", "-nodes", "-keyout", key, "-out", cert, "-days", "2", "-subj", "/CN=localhost"], { stdio: "ignore" });
+  execFileSync("openssl", ["req", "-x509", "-newkey", "ec", "-pkeyopt", "ec_paramgen_curve:P-256", "-nodes", "-keyout", key, "-out", cert, "-days", "2", "-subj", "/CN=localhost", "-addext", "subjectAltName=DNS:localhost"], { stdio: "ignore" });
   const maak = (ecdhCurve: string) => new Promise<tls.Server>((r) => { const s = tls.createServer({ key: fs.readFileSync(key), cert: fs.readFileSync(cert), ecdhCurve }, (c) => c.on("error", () => {}).end()); s.on("tlsClientError", () => {}); s.listen(0, "127.0.0.1", () => r(s)); });
   const poort = (s: net.Server) => (s.address() as AddressInfo).port, nieuw = await maak("X25519MLKEM768:X25519"), oud = await maak("X25519"), stil = net.createServer((c) => c.on("error", () => {}).resume()).listen(0, "127.0.0.1");
   await new Promise((r) => (stil.listening ? r(0) : stil.once("listening", r)));
-  assert.equal(await kanQuantum("127.0.0.1", poort(nieuw), 5000, "localhost"), true);
-  assert.equal(await kanQuantum("127.0.0.1", poort(oud), 5000, "localhost"), false);
+  assert.equal(await kanQuantum("127.0.0.1", poort(nieuw), 5000, "localhost", fs.readFileSync(cert, "utf8")), true);
+  assert.equal(await kanQuantum("127.0.0.1", poort(oud), 5000, "localhost", fs.readFileSync(cert, "utf8")), false);
+  assert.equal(await kanQuantum("127.0.0.1", poort(nieuw), 5000, "localhost"), null, "een certificaat dat niet klopt: misschien praten we met een ander");
   assert.equal(await kanQuantum("127.0.0.1", poort(stil), 200, "localhost"), null, "geen antwoord is geen nee");
   const dicht = poort(stil); await new Promise((r) => stil.close(r)); assert.equal(await kanQuantum("127.0.0.1", dicht, 500, "localhost"), null);
   nieuw.close(); oud.close();
