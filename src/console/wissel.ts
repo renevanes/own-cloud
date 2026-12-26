@@ -109,7 +109,11 @@ export async function wissel(actie: Actie, o: Opties): Promise<Uitkomst | null> 
       else o.log("✗ Je server antwoordt niet. Kies 'naar-scaleway' om hem te vervangen, of 'naar-upcloud'.");
       const reserveIp = actief.find((n) => n !== hoofd && n.kind === "data")?.ipv4;
       if (reserveIp) o.log(await leeft(reserveIp) ? "✓ De reserve antwoordt ook zelf, met een geldig certificaat" : "○ De reserve heeft nog geen eigen certificaat. Dat komt vanzelf; tot die tijd is hij nog niet rechtstreeks te bereiken.");
-      const gezondheid = ok && o.metGezondheid ? await standVoorEigenaar(vraag, oudIp!, host, o.wachtwoord, masterKey) : undefined;
+      const gezondheid: string[] | undefined = ok && o.metGezondheid ? await standVoorEigenaar(vraag, oudIp!, host, o.wachtwoord, masterKey) : undefined;
+      if (gezondheid && reserveIp) {
+        const pagina = await vraag(reserveIp, host, "/healthz").then((a) => String(a.status), (e) => (e as Error).message);
+        gezondheid.unshift(`reserve: /healthz geeft ${pagina}, webserver ${await webserver(reserveIp, host) ? "antwoordt" : "antwoordt niet"}`);
+      }
       return { domein, draait: ok, ...(gezondheid ? { gezondheid } : {}), ...(oudIp ? { ip: oudIp } : {}), ...(reserveIp ? { reserveIp } : {}) };
     }
     if (actie === "herstarten") {
