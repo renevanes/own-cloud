@@ -1,8 +1,8 @@
 {
  "Pagina's": "Pages",
- "<a>Hoe het werkt</a> <a>Prijzen en taken</a> <a>Wat werkt er al</a> <a>Meedoen</a>": "<a>How it works</a> <a>Prices and tasks</a> <a>What works today</a> <a>Take part</a>",
- "Eigen Cloud is vrije software onder de licentie AGPL-3.0. Deze site plaatst geen cookies en telt geen bezoekers. GitHub levert de pagina's en ziet daarbij je IP-adres.": "Eigen Cloud is free software under the AGPL-3.0 licence. This site sets no cookies and does not count visitors. GitHub serves the pages and sees your IP address when it does.",
  "Broncode": "Source code",
  "Vragen en fouten": "Questions and bugs",
- "Beveiligingsfout melden": "Report a security flaw"
+ "Beveiligingsfout melden": "Report a security flaw",
+ "Eigen Cloud is vrije software onder de licentie AGPL-3.0. Deze site plaatst geen cookies en telt geen bezoekers. GitHub levert de pagina's en ziet daarbij je IP-adres. De stem in de films is een computerstem.": "Eigen Cloud is free software under the AGPL-3.0 licence. This site sets no cookies and does not count visitors. GitHub serves the pages and sees your IP address when it does. The voice in the films is computer-generated.",
+ "<a>Wat je ermee doet</a> <a>Hoe het werkt</a> <a>Prijzen en taken</a> <a>Waar het heen gaat</a> <a>Meedoen</a>": "<a>What you do with it</a> <a>How it works</a> <a>Prices and tasks</a> <a>Where it is heading</a> <a>Take part</a>"
 }

@@ -13,9 +13,9 @@ import { BASIS, boek, streek, TALEN, vertaalBestand, vertaling } from "../src/ta
 
 const TOP = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 export const ADRES = "https://renevanes.github.io/own-cloud/", REPO = "https://github.com/renevanes/own-cloud";
-export const PAGINAS = ["index.html", "hoe-het-werkt.html", "prijzen.html", "stand.html", "meedoen.html"];
-/** Aanbieders van servers, met of we er in het echt een cloud op draaiden. Bijwerken als er een bij komt (ook in site/stand.html). */
-const SERVERS: [string, boolean][] = [["scaleway", true], ["hetzner", true], ["upcloud", true], ["ovh", false], ["exoscale", false], ["aws", false], ["azure", false], ["google", false]];
+export const PAGINAS = ["index.html", "mogelijkheden.html", "hoe-het-werkt.html", "prijzen.html", "stand.html", "meedoen.html"];
+/** Aanbieders van servers, in de volgorde van de tabel. Bijwerken als er een bij komt. */
+const SERVERS = ["scaleway", "hetzner", "upcloud", "ovh", "exoscale", "aws", "azure", "google"];
 
 const lees = (f: string) => fs.readFileSync(path.join(TOP, f), "utf8");
 const esc = (s: string) => s.replaceAll("&", "&amp;").replaceAll("<", "&lt;").replaceAll(">", "&gt;").replaceAll('"', "&quot;");
@@ -32,17 +32,17 @@ async function zinnen(taal: string): Promise<Zinnen> {
 
 function film(naam: "kort" | "lang", taal: string, wortel: string, z: Zinnen) {
   const een = (vorm: "breed" | "telefoon", maat: string) => `<video class="${vorm === "breed" ? "liggend" : "staand"}" controls playsinline preload="none" ${maat} poster="${wortel}beeld/${naam}-${vorm}.jpg" aria-label="${esc(z[naam])}"><source src="${wortel}video/${naam}-${vorm}.mp4" type="video/mp4"></video>`;
-  return een("breed", 'width="1280" height="720"') + een("telefoon", 'width="720" height="1280"') + `<p class="klein">${taal !== BASIS ? `${z.filmtaal} ` : ""}${z.filmstem}</p>`;
+  return een("breed", 'width="1280" height="720"') + een("telefoon", 'width="720" height="1280"') + (taal !== BASIS ? `<p class="klein">${z.filmtaal}</p>` : "");
 }
 
 async function aanbieders(taal: string, z: Zinnen) {
   const { AANBIEDERS, KLASSEN, klasse } = (await import(pathToFileURL(path.join(TOP, "web/shared/soevereiniteit.js")).href)) as any;
   const zoek = taal === BASIS ? () => undefined : vertaling(taal, "web/shared/soevereiniteit.js"), t = (s: string) => esc(zoek(s, true) ?? s), land = new Intl.DisplayNames(streek(taal), { type: "region" });
-  const rij = ([id, echt]: [string, boolean]) => {
+  const rij = (id: string) => {
     const a = AANBIEDERS[id], k = KLASSEN[klasse(a)];
-    return `<tr><th scope="row">${esc(a.naam)}</th><td data-kop="${z.eigenaar}">${t(a.eigenaar.wie)} (${land.of(a.eigenaar.land)})</td><td data-kop="${z.oordeel}"><span class="oordeel ${k.toon}">${t(k.naam)}</span></td><td data-kop="${z.echt}">${echt ? z.ja : z.nee}</td></tr>`;
+    return `<tr><th scope="row">${esc(a.naam)}</th><td data-kop="${z.eigenaar}">${t(a.eigenaar.wie)} (${land.of(a.eigenaar.land)})</td><td data-kop="${z.oordeel}"><span class="oordeel ${k.toon}">${t(k.naam)}</span></td></tr>`;
   };
-  return `<table><thead><tr><th scope="col">${z.aanbieder}</th><th scope="col">${z.eigenaar}</th><th scope="col">${z.oordeel}</th><th scope="col">${z.echt}</th></tr></thead><tbody>${SERVERS.map(rij).join("")}</tbody></table>`;
+  return `<table><thead><tr><th scope="col">${z.aanbieder}</th><th scope="col">${z.eigenaar}</th><th scope="col">${z.oordeel}</th></tr></thead><tbody>${SERVERS.map(rij).join("")}</tbody></table>`;
 }
 
 const geld = (v: string, taal: string) => Number(v).toLocaleString(streek(taal), { minimumFractionDigits: 2, maximumFractionDigits: 2 });
