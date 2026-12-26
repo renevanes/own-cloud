@@ -15,7 +15,7 @@ import { leesbalk } from "/shared/leesbalk.js";
 import { createUitgepakt } from "./uitgepakt.js";
 
 /** Bestanden: mappen en documenten in je cloud (src/bestanden). De map waarin je bent staat in het adres: #bestanden/12. */
-export function createBestanden({ api, esc, me, offline, mailen, akkoord, bijlage, foto, afdrukken }) {
+export function createBestanden({ api, esc, me, offline, mailen, akkoord, bijlage, foto, afdrukken, omgevingen }) {
   const $ = (s, el = document) => el.querySelector(s), tab = $("#tab-bestanden"), list = $("#fileList"), pager = $("#filesPager"), busy = $("#filesBusy"), note = $("#filesNote");
   const st = { map: null, trash: false, shared: false, from: null, invites: [], count: 0, q: "", page: 0, total: 0, items: [], path: [], days: 30 };
   let turn = 0;
@@ -61,7 +61,7 @@ export function createBestanden({ api, esc, me, offline, mailen, akkoord, bijlag
     say(st.offline ? "Geen verbinding met je cloud. Dit zijn de bestanden die je hier hebt bewaard." : st.from ? `Van ${st.from.naam}.${st.from.schrijven ? "" : " Je kunt hier alleen kijken."}` : st.trash && st.total ? `Na ${st.days} dagen gaat het vanzelf definitief weg.` : "");
     const extra = top && !st.page && st.count ? `<li><button type="button" class="file-row" data-shared><span class="tegel map">${icoon("personen")}</span><span class="grow"><b>Gedeeld met mij</b><small>Van anderen in je cloud</small></span></button></li>`
       : st.invites.map((v) => `<li class="deel-rij"><span class="grow"><b>${esc(v.naam)}</b><small>${esc(v.eigenaar)} wil dit met je delen</small></span><button type="button" class="ghost" data-nee="${esc(v.id)}">Nee</button><button type="button" class="primary" data-ja="${esc(v.id)}">Aannemen</button></li>`).join("");
-    list.innerHTML = extra + (st.items.map((f, i) => `<li><button type="button" class="file-row" data-open="${i}"><span class="tegel${f.isMap ? " map" : ""}">${icoon(kind(f))}</span><span class="grow"><b>${esc(f.naam)}</b><small>${
+    list.innerHTML = extra + (st.items.map((f, i) => `<li><button type="button" class="file-row" data-open="${i}"><span class="tegel${f.isMap ? " map" : ""}">${icoon(kind(f))}</span><span class="grow"><b>${omgevingen().stipVan(f.omgeving)}${esc(f.naam)}</b><small>${
       [st.trash ? `weggegooid ${day(f.weg)}` : f.isMap ? "Map" : size(f.grootte), !st.trash && !f.isMap ? day(f.gewijzigd) : "", f.eigenaar ? `van ${esc(f.eigenaar)}` : "", f.gedeeld ? "gedeeld" : "", st.q && !st.offline ? "in " + esc(f.in || "Bestanden") : "", offline.has(f.id) && !st.offline ? "offline bewaard" : ""].filter(Boolean).join(" · ")}</small></span></button>
       <button type="button" class="ghost icoonknop" data-more="${i}" aria-label="Meer voor ${esc(f.naam)}">${icoon("puntjes")}</button></li>`).join("")
       || `<li class="files-empty">${icoon(st.trash ? "prullenbak" : st.q ? "zoek" : "map")}${st.trash ? "De prullenbak is leeg." : st.shared ? "Er is nu niets met je gedeeld." : st.q ? "Niets gevonden." : st.map ? "Deze map is leeg." : `Nog geen bestanden. Tik op Uploaden${phoneScreen() ? "" : " of sleep ze hierheen"}.`}</li>`);
@@ -103,6 +103,7 @@ export function createBestanden({ api, esc, me, offline, mailen, akkoord, bijlag
         f.soort === "application/pdf" && !st.offline && me()?.onderdelen?.includes("pdf") ? act("pdf", "schrijf", "Bladzijden, tekst en handtekening") : !f.isMap && !st.offline && NAAR_PDF.test(f.naam) && me()?.onderdelen?.includes("pdf") ? act("pdf", "tekst", "Pdf van maken") : "",
         bewerkbaar(f) ? act("foto", "weergave", "Foto bewerken") : "",
         f.isMap || !offline.can() ? "" : offline.has(f.id) ? act("forget", "offline", "Niet meer offline bewaren") : act("keep", "offline", "Offline bewaren"),
+        st.offline || st.trash || !(st.shared || f.map === null) ? "" : omgevingen().regel("bestand", f.id, f.omgeving),
         ...(st.offline || st.from?.schrijven === false ? [] : st.shared ? [f.beheer ? act("share", "delen", "Delen") : "", f.delen ? act("leave", "sluit", "Niet meer met mij delen", "danger") : ""] : [st.from && !st.from.beheer ? "" : act("share", "delen", "Delen"), act("rename", "schrijf", "Naam wijzigen"), f.isMap ? "" : act("versions", "klok", "Oude versies"), bewerken.kanSjabloon(f) ? act("template", "kopieer", "Bewaren als sjabloon") : "", f.isMap || !me().onderdelen?.includes("team") ? "" : act("akkoord", "goed", "Akkoord vragen"), act("move", "map-in", "Verplaatsen"), act("trash", "prullenbak", "Naar de prullenbak", "danger")])].join("")}</ul><p class="error" role="alert"></p>`);
     $("ul", dialog).onclick = async (e) => {
       const a = e.target.closest("[data-act]")?.dataset.act; if (!a) return;
@@ -110,6 +111,7 @@ export function createBestanden({ api, esc, me, offline, mailen, akkoord, bijlag
         if (a === "rename") return ask("Naam wijzigen", "Nieuwe naam", f.naam, "Opslaan", (naam) => api(`/api/bestanden/${f.id}`, { method: "PATCH", body: { naam } }));
         if (a === "move") return move(f, st.from ? st.path[0].id : null);
         if (a === "share") return share({ ...f, soort: undefined, van: f.eigenaar ?? st.from?.naam });
+        if (a === "omgeving") { dialog.close(); return omgevingen().kiesVoor("bestand", f.id, f.naam, f.omgeving, async () => { omgevingen().sluit(); await load(); }); }
         if (a === "versions") return versies(f);
         if (a === "template") { await bewerken.alsSjabloon(f, url(f)); dialog.close(); await load(); return say("Staat bij je sjablonen. Je kiest het bij Nieuw."); }
         if (a === "akkoord") { await akkoord(f); return dialog.close(); }
@@ -239,7 +241,7 @@ export function createBestanden({ api, esc, me, offline, mailen, akkoord, bijlag
     const out = [];
     const walk = async (entry, target) => {
       if (entry.isFile) { out.push({ file: await new Promise((ok, no) => entry.file(ok, no)), map: target }); return; }
-      const made = await api("/api/bestanden/map", { method: "POST", body: { naam: entry.name, map: target, hergebruik: true } }), reader = entry.createReader();
+      const made = await api("/api/bestanden/map", { method: "POST", body: { naam: entry.name, map: target, hergebruik: true, hier: true } }), reader = entry.createReader();
       for (;;) { const some = await new Promise((ok, no) => reader.readEntries(ok, no)); if (!some.length) break; for (const e of some) await walk(e, made.id); }
     };
     for (const e of entries) await walk(e, map);
@@ -294,4 +296,4 @@ export function createBestanden({ api, esc, me, offline, mailen, akkoord, bijlag
 }
 
 /** Hoe dit onderdeel in de app komt: zie index.js. */
-export const onderdeel = { maak: (c, delen) => createBestanden({ ...c, offline: delen.offline.files, mailen: (f) => delen.bijlagen.mailen([f]), akkoord: async (f) => (await delen.uitbreidingen.laad("team")).vraagAkkoord(f), bijlage: (f) => delen.bijlagen.acties(f), afdrukken: (...a) => delen.afdrukken.print(...a), foto: (f, klaar) => delen.fotobewerken.openBestand(f, klaar) }) };
+export const onderdeel = { maak: (c, delen) => createBestanden({ ...c, omgevingen: () => delen.omgevingen, offline: delen.offline.files, mailen: (f) => delen.bijlagen.mailen([f]), akkoord: async (f) => (await delen.uitbreidingen.laad("team")).vraagAkkoord(f), bijlage: (f) => delen.bijlagen.acties(f), afdrukken: (...a) => delen.afdrukken.print(...a), foto: (f, klaar) => delen.fotobewerken.openBestand(f, klaar) }) };

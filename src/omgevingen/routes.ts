@@ -65,12 +65,12 @@ export function omgevingRoutes(app: FastifyInstance) {
   });
 
   /** Dingen in deze omgeving zetten; ze horen daarna nergens anders meer bij. */
-  app.put<{ Params: { id: string }; Body: { soort: DingSoort; ids: number[] } }>("/api/omgevingen/:id/dingen", {
-    schema: { body: object({ soort: { enum: dingSoorten }, ids: list(integer(), 1000) }, ["soort", "ids"]) },
+  app.put<{ Params: { id: string }; Body: { soort: DingSoort; ids: (number | string)[] } }>("/api/omgevingen/:id/dingen", {
+    schema: { body: object({ soort: { enum: dingSoorten }, ids: list({ anyOf: [integer(), string(200)] }, 1000) }, ["soort", "ids"]) },
   }, async (req) => {
-    const me = uid(req), o = zoek(req, req.params.id), { soort, ids } = req.body, van = new Set(DINGEN[soort].lijst(me).map((d) => d.id));
-    if (ids.some((id) => !van.has(id))) throw fail(404, "Dit is er niet meer");
-    db.transaction(() => { for (const id of ids) zetPlek(me, soort, id, o.id); })();
+    const me = uid(req), o = zoek(req, req.params.id), { soort, ids } = req.body, { lijst, mag, na } = DINGEN[soort], van = mag ? null : new Set(lijst(me).map((d) => d.id));
+    if (ids.some((id) => !(mag ? mag(me, id) : van!.has(id)))) throw fail(404, "Dit is er niet meer");
+    db.transaction(() => { for (const id of ids) { zetPlek(me, soort, id, o.id); na?.(me, Number(id), o.id); } })();
     return stand(me);
   });
   /** Waar iets nieuws in deze omgeving komt. Is er nog geen eigen agenda of lijst, dan komt die er nu. */

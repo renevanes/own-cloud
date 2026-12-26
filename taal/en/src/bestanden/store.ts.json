@@ -9,5 +9,6 @@
  "Er staat hier al een map met deze naam": "There is already a folder with this name here",
  "Een map kan niet in zichzelf": "A folder cannot go inside itself",
  "Dit ligt niet in de prullenbak": "This is not in the bin",
- "Geef een naam op": "Enter a name"
+ "Geef een naam op": "Enter a name",
+ "Er staat al iets met deze naam, in {0}. Kies een andere naam.": "There is already something with this name, in {0}. Choose another name."
 }

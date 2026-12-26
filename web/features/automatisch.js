@@ -129,7 +129,7 @@ export function createAutomatisch({ api, esc, section, melding }) {
   }
 
   async function formulier(r, terug) {
-    [mappen, lijsten] = await Promise.all([api("/api/bestanden?mappen=1&aantal=200").then((x) => x.items.filter((f) => f.isMap).map((f) => f.naam)).catch(() => []), api("/api/taken/lijsten").then((l) => l.filter((x) => x.id && !x.eigenaar)).catch(() => [])]);
+    [mappen, lijsten] = await Promise.all([api("/api/bestanden?mappen=1&aantal=200&omgeving=0").then((x) => x.items.filter((f) => f.isMap).map((f) => f.naam)).catch(() => []), api("/api/taken/lijsten").then((l) => l.filter((x) => x.id && !x.eigenaar)).catch(() => [])]);
     const past = (soort) => Object.entries(DAN).filter(([k]) => (k !== "bijlagen" || soort === "mail") && (k !== "verplaats" || soort === "bestand"));
     const actie = (d, soort) => `<div class="auto-dan" data-dan><div class="row"><select name="wat" class="grow" aria-label="Wat er dan gebeurt">${past(soort).map(([k, t]) => `<option value="${k}" ${k === d.soort ? "selected" : ""}>${t}</option>`).join("")}</select><button type="button" class="ghost icoonknop" data-min aria-label="Weghalen">${icoon("prullenbak")}</button></div><div class="auto-velden">${danVelden(d)}</div></div>`;
     open(`${kop(r.id ? "Regel wijzigen" : r.naam || "Zelf samenstellen", true)}<form class="form auto-form"><datalist id="autoMappen">${mappen.map((m) => `<option value="${esc(m)}">`).join("")}</datalist>

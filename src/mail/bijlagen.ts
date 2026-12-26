@@ -16,6 +16,7 @@ import { addFile, blocked, cleanName, fail, liveFolder, uploadDir, type FileRow 
 import { bestandErbij } from "../delen/erbij.js";
 import { sendContent } from "../bestanden/routes.js";
 import { addPhotoFromFile, isMediaFile } from "../photos/store.js";
+import { plaatsNieuw } from "../omgevingen/index.js";
 
 interface Bijlage { filename: string | null; path: string; size: number; date: number }
 type Vraag = { Params: { id: string }; Querystring: { download?: string }; Body: { naar: "bestanden" | "fotos"; map?: number | null } };
@@ -68,11 +69,12 @@ export function bijlageRoutes(app: FastifyInstance) {
           // Geen datum in de foto zelf: dan die van het bericht.
           fs.utimesSync(tmp, a.date / 1000, a.date / 1000);
           const r = await addPhotoFromFile(tmp, { filename: naam }, { move: true, userId: ik, reserved: true });
+          if (!r.duplicate) plaatsNieuw(req, ik, "foto", r.id);
           return { id: r.id, naam, dubbel: r.duplicate };
         }
         if (eigenaar() !== owner) throw fail(404, "Deze map bestaat niet meer");
         const r = addFile(tmp, { owner, parent: map, name: naam, size, sha256 });
-        if (!r.duplicate) bestandErbij(r.file.id, ik);
+        if (!r.duplicate) { if (map === null) plaatsNieuw(req, ik, "bestand", r.file.id); bestandErbij(r.file.id, ik); }
         return { id: r.file.id, naam: r.file.name, dubbel: r.duplicate };
       } finally { release(); }
     } finally { fs.rmSync(dir, { recursive: true, force: true }); }

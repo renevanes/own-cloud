@@ -259,7 +259,7 @@ export function createBewerken({ api, esc, me, viewer, sluit, klaar }) {
   }
   const kaal = (naam) => naam.replace(/\.[^.]+$/, "");
   /** De map met eigen sjablonen. In het Engels gemaakt heet hij anders. */
-  const sjabloonMap = async () => (await api("/api/bestanden?mappen=1&aantal=200")).items.find((x) => x.isMap && /^(sjablonen|templates)$/i.test(x.naam))?.id;
+  const sjabloonMap = async () => (await api("/api/bestanden?mappen=1&aantal=200&omgeving=0")).items.find((x) => x.isMap && /^(sjablonen|templates)$/i.test(x.naam))?.id;
   const kanSjabloon = (f) => !f.isMap && Object.values(SOORT).some((e) => f.naam.toLowerCase().endsWith(e));
   /** Een kopie van dit bestand als sjabloon bewaren. */
   async function alsSjabloon(f, adres) {

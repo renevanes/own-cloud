@@ -4,7 +4,7 @@ import { phoneScreen } from "./fold.js";
 import { createLijstje } from "./lijstjes.js";
 
 /** Notities (src/taken). Wat je typt wordt vanzelf bewaard. De open notitie staat in het adres: #notities/12. */
-export function createNotities({ api, esc, gezin, vandaag, samenvatten }) {
+export function createNotities({ api, esc, gezin, vandaag, samenvatten, omgevingen }) {
   const $ = (s, el = document) => el.querySelector(s), tab = $("#tab-notities"), list = $("#noteList"), pager = $("#notePager"), zoek = $("#noteSearch"), state = $("#noteState"), titel = $("#noteTitle"), tekst = $("#noteText");
   const st = { items: [], total: 0, page: 0, trash: false, days: 30 };
   /** De open notitie. basis = het moment van de versie waar je op verder schrijft; id null = nog niet bewaard. */
@@ -29,7 +29,7 @@ export function createNotities({ api, esc, gezin, vandaag, samenvatten }) {
     $("#notesTitle").textContent = st.trash ? "Prullenbak" : "Notities";
     $("#notesUp").hidden = !st.trash; $("#notesTrash").hidden = $("#notesNew").hidden = st.trash;
     $("#notesNote").hidden = !st.trash || !st.total; $("#notesNote").textContent = `Na ${st.days} dagen gaat het vanzelf definitief weg.`;
-    list.innerHTML = st.items.map((n) => `<li><button type="button" class="file-row${cur?.id === n.id ? " open" : ""}" data-id="${n.id}"><span class="grow"><b>${esc(n.titel || n.begin || "Lege notitie")}</b><small>${n.vast && !st.trash ? icoon("vast", "klein") : ""}${esc([day(st.trash ? n.weg : n.gewijzigd), n.eigenaar ? `Van ${n.eigenaar}` : n.gedeeld ? "Gedeeld" : "", n.titel ? n.begin : ""].filter(Boolean).join(" · "))}</small></span></button></li>`).join("")
+    list.innerHTML = st.items.map((n) => `<li><button type="button" class="file-row${cur?.id === n.id ? " open" : ""}" data-id="${n.id}"><span class="grow"><b>${omgevingen().stipVan(n.omgeving)}${esc(n.titel || n.begin || "Lege notitie")}</b><small>${n.vast && !st.trash ? icoon("vast", "klein") : ""}${esc([day(st.trash ? n.weg : n.gewijzigd), n.eigenaar ? `Van ${n.eigenaar}` : n.gedeeld ? "Gedeeld" : "", n.titel ? n.begin : ""].filter(Boolean).join(" · "))}</small></span></button></li>`).join("")
       || `<li class="files-empty">${icoon(st.trash ? "prullenbak" : zoek.value ? "zoek" : "notitie")}${st.trash ? "De prullenbak is leeg." : zoek.value ? "Niets gevonden." : "Nog geen notities."}</li>`;
     const pages = Math.ceil(st.total / perPage());
     pager.hidden = pages < 2; $("span", pager).textContent = `${st.page + 1} van ${pages}`;
@@ -144,4 +144,4 @@ export function createNotities({ api, esc, gezin, vandaag, samenvatten }) {
 }
 
 /** Hoe dit onderdeel in de app komt: zie index.js. */
-export const onderdeel = { maak: (c, delen) => createNotities({ ...c, gezin: () => delen.gezin, vandaag: () => delen.vandaag, samenvatten: () => delen.samenvatten }) };
+export const onderdeel = { maak: (c, delen) => createNotities({ ...c, gezin: () => delen.gezin, vandaag: () => delen.vandaag, samenvatten: () => delen.samenvatten, omgevingen: () => delen.omgevingen }) };
