@@ -1,0 +1,92 @@
+import crypto from "node:crypto";
+import { sleep } from "../cluster/adapters/http.js";
+import type { ObjectStore } from "../cluster/stores.js";
+
+export interface HerstelOpdracht { app: string; caddy: string | null; versie: string; verslagen: string[]; root?: string }
+
+const VAST = /^[a-z0-9./:_-]+@sha256:[0-9a-f]{64}$/;
+
+/**
+ * Draait op de server zelf, als je cloud daar niet opkomt: stuurt een verslag, zet de nieuwste versie erop en start opnieuw. Er gaat niets van
+ * jou weg. Alleen halve mappen van een onderbroken terughaalactie (restore-…, delen-…) worden opgeruimd; dat zijn kopieën uit de opslag. Oude
+ * databases in orphans/ blijven staan.
+ */
+export function herstelScript(o: HerstelOpdracht) {
+  if (![o.app, ...(o.caddy ? [o.caddy] : [])].every((x) => VAST.test(x)) || !/^[\w.-]+$/.test(o.versie) || o.verslagen.some((u) => /['\s]/.test(u))) throw new Error("Ongeldige herstelopdracht");
+  return `#!/bin/bash
+# Eigen Cloud — een server herstellen waarvan de cloud niet opkomt. Wist geen gegevens.
+set -uo pipefail
+ROOT="\${EIGEN_ROOT:-${o.root ?? "/opt/eigen"}}"; COMPOSE="$ROOT/docker-compose.yml"; DATA="$ROOT/data"
+APP='${o.app}'; CADDY='${o.caddy ?? ""}'; VERSION='${o.versie}'
+STAPPEN=$(mktemp); stap() { echo "$(date -u +%T) $*" >> "$STAPPEN"; }
+verslag() {
+  local f; f=$(mktemp)
+  {
+    echo "== stappen"; cat "$STAPPEN"
+    echo "== schijf en geheugen"; df -h / "$ROOT" 2>&1; free -m 2>&1; uptime
+    echo "== data"; (cd "$DATA" && ls -la && du -sh ./* ./orphans/* 2>/dev/null | sort -h | tail -25) 2>&1
+    echo "== containers"; docker ps -a 2>&1; docker inspect -f '{{.Name}} herstart {{.RestartCount}} oom {{.State.OOMKilled}} code {{.State.ExitCode}} sinds {{.State.StartedAt}}' $(docker ps -aq) 2>&1
+    echo "== kernel"; dmesg 2>/dev/null | grep -iE "out of memory|oom-kill|killed process|I/O error|no space" | tail -15
+    echo "== logboek"; (cd "$ROOT" && docker compose logs --no-color --tail 70 app 2>&1 | cut -c1-300)
+  } > "$f" 2>&1
+  curl -fsS --max-time 60 -X PUT -H "Content-MD5: $(openssl dgst -md5 -binary "$f" | base64)" -T "$f" "$1" >/dev/null 2>&1
+  rm -f "$f"
+}
+for _ in $(seq 1 60); do docker info >/dev/null 2>&1 && break; sleep 3; done
+verslag '${o.verslagen[0]}'
+ALLOWED=$(head -n1 "$ROOT/update-allowed" 2>/dev/null)
+mag() { [[ -n "$ALLOWED" && "$1" == "$ALLOWED"* ]]; }
+if ! mag "$APP" || { [ -n "$CADDY" ] && ! mag "$CADDY"; }; then stap "image niet toegestaan"; verslag '${o.verslagen[1]}'; exit 0; fi
+(cd "$ROOT" && docker compose stop -t 20 app) >/dev/null 2>&1; stap "app gestopt"
+find "$DATA" -mindepth 1 -maxdepth 1 -type d \\( -name 'restore-??????' -o -name 'delen-??????' \\) -exec rm -rf {} + ; stap "halve terughaalmappen opgeruimd"
+docker image prune -af >/dev/null 2>&1
+# Wisselgeheugen: een piek maakt de server dan traag in plaats van dat hij stopt.
+VRIJ=$(df --output=avail -k "$ROOT" | tail -n1)
+if [ "\${EIGEN_ZONDER_SWAP:-0}" != 1 ] && [ -z "$(swapon --show --noheadings 2>/dev/null)" ] && [ "$VRIJ" -gt 10000000 ]; then
+  { [ -f /swapfile ] || { fallocate -l 2G /swapfile && chmod 600 /swapfile && mkswap /swapfile; }; } >/dev/null 2>&1 && swapon /swapfile 2>/dev/null && stap "2 GB wisselgeheugen aan"
+  grep -q '^/swapfile ' /etc/fstab || echo '/swapfile none swap sw 0 0' >> /etc/fstab
+fi
+if docker pull -q "$APP" >/dev/null 2>&1 && { [ -z "$CADDY" ] || docker pull -q "$CADDY" >/dev/null 2>&1; }; then
+  cp "$COMPOSE" "$COMPOSE.prev"
+  sed -i -E "s|^(    image: ).*(  # eigen-app)$|\\1$APP\\2|" "$COMPOSE"
+  [ -n "$CADDY" ] && sed -i -E "s|^(    image: ).*(  # eigen-caddy)$|\\1$CADDY\\2|" "$COMPOSE"
+  stap "versie $VERSION staat klaar"
+else stap "downloaden van versie $VERSION mislukt; de vorige start weer"; fi
+(cd "$ROOT" && docker compose up -d) >/dev/null 2>&1; stap "gestart"
+ok=0
+for _ in $(seq 1 \${EIGEN_KEREN:-240}); do curl -fsS --max-time 3 http://127.0.0.1:3000/healthz >/dev/null 2>&1 && { ok=1; break; }; sleep 5; done
+[ "$ok" = 1 ] && stap "je cloud antwoordt" || stap "je cloud antwoordt nog niet"
+verslag '${o.verslagen[1]}'
+`;
+}
+
+/** Cloud-init voert bootcmd bij elke start uit, ook op een server die al bestaat. Het werk zelf gaat los verder, zodat de server gewoon opstart. */
+export const herstelUserData = (script: string) => `#cloud-config\nbootcmd:\n  - [ bash, -c, "echo ${Buffer.from(script).toString("base64")} | base64 -d > /root/eigen-herstel.sh && systemd-run --no-block --on-active=20 bash /root/eigen-herstel.sh" ]\n`;
+
+/** Zet de opdracht klaar, start de server opnieuw en wacht op het verslag en op antwoord. */
+export async function herstelServer(o: {
+  app: string; caddy: string | null; versie: string; stores: ObjectStore[]; zet(userData: string): Promise<void>; herstart(): Promise<void>; wis(): Promise<void>;
+  leeft(): Promise<boolean>; log(s: string): void; wachtMs: number; maxWachtMs: number;
+}): Promise<{ ok: boolean; verslag: string[] }> {
+  const id = crypto.randomBytes(6).toString("hex"), sleutels = [`herstel/${id}-1.txt`, `herstel/${id}-2.txt`];
+  const store = o.stores.find((s) => s.presignPut), verslagen = store ? sleutels.map((k) => store.presignPut!(k, 7200)) : [];
+  if (!store || verslagen.some((u) => !u)) throw new Error("Er is geen opslag waar het verslag in kan; er is niets veranderd");
+  await o.zet(herstelUserData(herstelScript({ app: o.app, caddy: o.caddy, versie: o.versie, verslagen: verslagen as string[] })));
+  const verslag: string[] = [], gelezen = new Set<string>();
+  const lees = async () => {
+    for (const k of sleutels) {
+      const b = gelezen.has(k) ? null : await store.getBuffer(k).catch(() => null);
+      if (b) { gelezen.add(k); verslag.push(`── verslag ${k.at(-5)}`, ...b.toString("utf8").split("\n")); o.log(`✓ De server stuurde verslag ${gelezen.size} van 2`); }
+    }
+  };
+  let ok = false;
+  try {
+    await o.herstart();
+    for (const eind = Date.now() + o.maxWachtMs; Date.now() < eind; await sleep(o.wachtMs)) {
+      await lees();
+      // Vóór het eerste verslag kan de vorige start nog antwoorden.
+      if (gelezen.size === 2) { ok = await o.leeft(); break; }
+    }
+  } finally { await o.wis().catch(() => {}); }
+  return { ok, verslag };
+}

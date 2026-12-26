@@ -59,5 +59,6 @@
   "opslag {0}: {1} volledige back-ups (laatste {2}, stand {3}), {4} delen, {5} daarna (tot {6}); lijst duurde {7} ms": "storage {0}: {1} full backups (latest {2}, position {3}), {4} parts, {5} after that (up to {6}); listing took {7} ms",
   "opslag {0}: niet te lezen": "storage {0}: cannot be read",
   "Je hoofdcloud maakte eerst een verse volledige back-up": "Your main cloud first made a fresh full backup",
-  "reserve: /healthz geeft {0}, webserver {1}, clusterpoort {2}": "standby: /healthz gives {0}, web server {1}, cluster port {2}"
+  "reserve: /healthz geeft {0}, webserver {1}, clusterpoort {2}": "standby: /healthz gives {0}, web server {1}, cluster port {2}",
+  "Het is niet bekend welke software je cloud gebruikt; er is niets veranderd": "It is not known which software your cloud uses; nothing was changed"
 }
