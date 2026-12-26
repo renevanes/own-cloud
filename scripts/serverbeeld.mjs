@@ -3,7 +3,7 @@
  * Ubuntu en zien niet dat er in het image een hulpprogramma of een stukje daarvan ontbreekt.
  *   docker run --rm -v "$PWD/test/fixtures:/proef:ro" -v "$PWD/scripts/serverbeeld.mjs:/app/proef.mjs:ro" <image> node proef.mjs
  */
-import { execFileSync, spawn } from "node:child_process";
+import { execFileSync, spawn, spawnSync } from "node:child_process";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
@@ -31,10 +31,10 @@ await proef("tekst in een foto", () => moet(/[a-z]{4}/i.test(draai("tesseract", 
 await proef("tekst in een pdf", () => { const v = spawnVersie("pdftotext", "-v"); return moet(/poppler|version/i.test(v), v.split("\n")[0]); });
 await proef("taalmodel", () => moet(fs.existsSync(`motor/linux-${process.arch}/llm`) && !/not found|cannot open/i.test(spawnVersie(`motor/linux-${process.arch}/llm`, "--help")), "programma start"));
 await proef("de cloud start", async () => {
-  const p = spawn("node", ["dist/main.js"], { env: { ...process.env, DATA_DIR: path.join(tmp, "data"), PORT: "3999", SESSION_SECRET: "geheim-voor-de-proef", MAIL_DOMAINS: "proef.test" }, stdio: ["ignore", "pipe", "pipe"] });
+  const p = spawn("node", ["dist/main.js"], { env: { ...process.env, DATA_DIR: path.join(tmp, "data"), SESSION_SECRET: "geheim-alleen-voor-deze-proef-van-het-image", MAIL_DOMAINS: "proef.test" }, stdio: ["ignore", "pipe", "pipe"] });
   let log = ""; p.stdout.on("data", (d) => (log += d)); p.stderr.on("data", (d) => (log += d));
   try {
-    for (let i = 0; i < 60; i++) { await new Promise((r) => setTimeout(r, 500)); if (await fetch("http://127.0.0.1:3999/healthz").then((r) => r.ok, () => false)) return "antwoordt"; }
+    for (let i = 0; i < 60 && p.exitCode === null; i++) { await new Promise((r) => setTimeout(r, 500)); if (await fetch("http://127.0.0.1:3000/healthz").then((r) => r.ok, () => false)) return "antwoordt"; }
     throw new Error(`geen antwoord\n${log.slice(-500)}`);
   } finally { p.kill("SIGKILL"); }
 });
@@ -44,5 +44,7 @@ process.exit(fout ? 1 : 0);
 
 /** Een programma dat zijn uitleg op het foutkanaal zet, of met een foutcode stopt. */
 function spawnVersie(wat, vlag) {
-  try { return execFileSync(wat, [vlag], { encoding: "utf8", stdio: ["ignore", "pipe", "pipe"], timeout: 20_000 }) || "gestart"; } catch (e) { if (e.code) throw e; return String(e.stderr || e.stdout || "gestart"); }
+  const r = spawnSync(wat, [vlag], { encoding: "utf8", timeout: 20_000 });
+  if (r.error) throw r.error;
+  return `${r.stdout}${r.stderr}`.trim() || "gestart";
 }
