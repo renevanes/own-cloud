@@ -52,7 +52,7 @@ const mapGoed = (m: string) => /^(\/[A-Za-z0-9._-]+){2,8}$/.test(m) && !m.split(
 
 export function beginOpslag(svc: ClusterService, o: { naam: string; land: string; map?: string; adres?: string }, nu = Date.now()): string {
   if (leesOpslag(svc)?.gekoppeld) throw fout(409, "Er wordt al een eigen back-up gevuld. Wacht tot die klaar is.");
-  const naam = o.naam.trim().replace(/\s+/g, " "), adres = o.adres?.trim() || null, map = (o.map?.trim() || MAP).replace(/\/+$/, "");
+  const naam = o.naam.trim().replace(/\s+/g, " "), adres = o.adres?.trim() || null, map = (o.map?.trim() || MAP).replace(/\/$/, "");
   if (!/^[\p{L}\p{N}][\p{L}\p{N} '._-]{0,29}$/u.test(naam)) throw fout(400, "Geef de machine een korte naam, met alleen letters en cijfers.");
   if (svc.cfg.stores.some((s) => s.name === `eigen-${slug(naam)}`)) throw fout(409, "Je hebt al een eigen back-up met deze naam.");
   if (!/^[A-Z]{2}$/.test(o.land)) throw fout(400, "Kies het land waar de machine staat.");
