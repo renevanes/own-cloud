@@ -1,5 +1,8 @@
 {
   "Ongeldige herstelopdracht": "Invalid repair request",
   "Er is geen opslag waar het verslag in kan; er is niets veranderd": "There is no storage for the report; nothing was changed",
-  "── verslag {0}": "── report {0}"
+  "── verslag {0}": "── report {0}",
+  "geen opslag": "no storage",
+  "klopt niet": "does not match",
+  "schrijven {0}{1}, teruglezen {2}": "write {0}{1}, read back {2}"
 }

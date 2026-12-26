@@ -1,0 +1,10 @@
+{
+  "De nieuwste versie heeft geen nummer; er is niets veranderd": "The newest version has no number; nothing has changed",
+  "Je hoofdcloud antwoordt nu niet; er is niets veranderd": "Your main cloud is not answering right now; nothing has changed",
+  "Deze server kan zichzelf niet bijwerken; er is niets veranderd": "This server cannot update itself; nothing has changed",
+  "Een verse volledige back-up lukte niet; er is niets veranderd": "A fresh full backup did not succeed; nothing has changed",
+  "De vorige versie draait weer.": "The previous version is running again.",
+  "Er is niets veranderd.": "Nothing has changed.",
+  "Bijwerken lukte niet: {0}. {1}": "Updating did not succeed: {0}. {1}",
+  "De hoofdcloud meldde zich niet op tijd terug. Kies 'status'.": "The main cloud did not report back in time. Choose 'status'."
+}
