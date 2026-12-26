@@ -1,1 +1,0 @@
-Een reserveserver bij UpCloud kan nu een schone schijf krijgen als hij vol raakt met oude versies, op hetzelfde adres en terwijl je cloud doorwerkt. De oude schijf blijft bewaard tot je hem weghaalt.

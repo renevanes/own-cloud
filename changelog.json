@@ -1,5 +1,12 @@
 [
   {
+    "version": "1.193",
+    "date": "2026-12-26",
+    "changes": [
+      "Een reserveserver bij UpCloud kan nu een schone schijf krijgen als hij vol raakt met oude versies, op hetzelfde adres en terwijl je cloud doorwerkt. De oude schijf blijft bewaard tot je hem weghaalt."
+    ]
+  },
+  {
     "version": "1.192",
     "date": "2026-12-26",
     "changes": [
