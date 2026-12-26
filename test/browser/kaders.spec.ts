@@ -58,8 +58,8 @@ for (const taal of ["nl", "en"]) test(`niets valt buiten zijn kader op een small
   const fout: string[] = [], rij = [...new Set(schermen)], gehad = new Set(rij);
   // Een enkel onderdeel gaat naar de pagina van de Kluis; die heeft zijn eigen proeven. Met 204 blijft de browser waar hij is.
   await context.route(/\/kluis\//, (r) => r.fulfill({ status: 204 }));
-  // Vier tabbladen naast elkaar.
-  await Promise.all(Array.from({ length: 4 }, async () => {
+  // Drie tabbladen naast elkaar; er draaien al andere proeven tegelijk.
+  await Promise.all(Array.from({ length: 3 }, async () => {
     const p = await context.newPage(); await p.addInitScript(volgLaden); await p.route("**/api/cluster/status", (r) => r.fulfill({ json: CLUSTER }));
     await p.goto("/#vandaag"); await expect(p.locator("#app")).toBeVisible();
     for (let scherm; (scherm = rij.shift()); ) {
