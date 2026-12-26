@@ -7,7 +7,7 @@ import path from "node:path";
 import Database from "better-sqlite3";
 import { fakeServers } from "./helpers/fake-servers.js";
 import { api, killAll, startFirstNode, waitFor, readDb, nodeDirs, servers } from "./helpers/cluster.js";
-import { clusterStatus, sendJob } from "../src/cluster/admin.js";
+import { adminProof, BACKUP_ROUTE, clusterStatus, sendJob } from "../src/cluster/admin.js";
 import { SCW, fakeScaleway } from "./helpers/fake-scaleway.js";
 import { ScalewayProvider } from "../src/cluster/adapters/scaleway.js";
 import { UpCloudProvider } from "../src/cluster/adapters/upcloud.js";
@@ -43,6 +43,16 @@ test("echt cluster: zelfde adres, schone schijf, alles terug, en de hoofdcloud w
   assert.ok(fs.existsSync(path.join(mapOud, "eigen-cloud.sqlite")), "de oude schijf staat er nog");
   const seq = (map: string) => readDb(map, (db) => db.prepare("SELECT COUNT(*) FROM cluster_jobs").pluck().get()) as number;
   await waitFor("de nieuwe is bij", () => seq(nodeDirs(h)[nieuw.id]) === seq(path.join(h.first.dir, "data")), 20_000);
+
+  // De hoofdcloud zelf: de reserve neemt het eerst over en maakt de taak af.
+  const hoofd = { id: nieuw.id }, leider = nieuw, leidt = async () => (await stand().catch(() => null))?.nodes.find((n: any) => n.isLeader)?.id;
+  await waitFor("de nieuwe leidt", async () => (await leidt()) === nieuw.id || (await api(url, BACKUP_ROUTE, { method: "POST", body: { hoofd, proof: adminProof(cfg.masterKey, { hoofd }) } }).catch(() => null), false), 30_000, 2000);
+  const r2 = await waitFor("opdracht", async () => { const x = await sendJob(cfg, (await clusterStatus(cfg)).leaderUrl!, "move", { nodeId: leider.id, kind: "data", zelfde: true }); return x.ok && x; }, 20_000);
+  const na2 = await waitFor("hoofdcloud schoon", async () => {
+    const l = await stand().catch(() => null), taak = l?.jobs.find((j: any) => j.id === r2.id);
+    assert.notEqual(taak?.status, "failed", taak?.error); return taak?.status === "done" && l;
+  }, 90_000, 500);
+  assert.equal(na2.nodes.find((n: any) => n.id === leider.id)?.status ?? "removed", "removed"); assert.equal(na2.nodes.filter((n: any) => n.kind === "data" && n.status === "ready").length, 2);
 });
 
 test("lukt het niet, dan zit de oude schijf er weer in en doet de oude server weer mee", async (t) => {
@@ -93,9 +103,10 @@ test("Scaleway: nieuwe server op hetzelfde adres, versleuteld, en de oude kan te
   const prov = new ScalewayProvider({ secretKey: SCW.secretKey, projectId: "proj-1", disk: "50" }), naam = "mijn-cloud oude schijf";
   const { serverId, ipv4 } = await prov.create({ cluster: "mijn-cloud", nodeId: "n-aaaaaa", kind: "data", region: "nl-ams-1", size: "DEV1-S", userData: "oud" }), schijf = await prov.schijf(serverId);
   const adres = async () => { const [, id] = (await prov.opAdres(serverId))!.split("/"); return f.st.servers.find((s) => s.id === id); };
+  const lijst = async () => (await prov.list("mijn-cloud")).filter((s) => s.serverId.startsWith("nl-ams-1/"));
   const heel = async () => {
     assert.equal(await prov.opAdres(serverId), serverId); assert.equal(await prov.schijf(serverId), schijf);
-    assert.equal(f.st.servers.length, 1); assert.equal(f.st.servers[0].state, "running"); assert.equal(f.st.schijven.length, 1); assert.deepEqual(await prov.list("mijn-cloud"), [{ serverId, nodeId: "n-aaaaaa" }]);
+    assert.equal(f.st.servers.length, 1); assert.equal(f.st.servers[0].state, "running"); assert.equal(f.st.schijven.length, 1); assert.deepEqual(await lijst(), [{ serverId, nodeId: "n-aaaaaa" }]);
   };
   f.st.adresWeigert = true; await assert.rejects(prov.rebuild(serverId, "n-bbbbbb", "nieuw")); await heel();
   f.st.vol = true; await assert.rejects(prov.rebuild(serverId, "n-bbbbbb", "nieuw")); f.st.vol = false; await heel();
@@ -103,13 +114,13 @@ test("Scaleway: nieuwe server op hetzelfde adres, versleuteld, en de oude kan te
   assert.equal(await prov.rebuild(serverId, "n-bbbbbb", "nieuw"), schijf);
   const n = await adres(); assert.equal(n.user_data, "nieuw"); assert.equal(n.state, "running"); assert.equal(n.volumes[0].size, 50e9); assert.equal(n.name, "mijn-cloud-n-bbbbbb");
   assert.equal(f.st.ips.length, 1); assert.equal(f.st.ips[0].address, ipv4); assert.match(n.slot ?? "", /^[0-9a-f]{64}$/, "de sleutel voor de versleutelde map staat klaar");
-  assert.deepEqual((await prov.list("mijn-cloud")).map((s) => s.nodeId), ["n-bbbbbb"], "de oude is geen vergeten server die de cloud opruimt");
+  assert.deepEqual((await lijst()).map((s) => s.nodeId), ["n-bbbbbb"], "de oude is geen vergeten server die de cloud opruimt");
   await prov.restoreDisk(serverId); await heel();
 
   await prov.rebuild(serverId, "n-cccccc", "nieuw"); const nieuw = (await prov.opAdres(serverId))!;
   await prov.naRebuild(serverId, naam); await prov.naRebuild(serverId, naam);
-  assert.deepEqual(await prov.list("mijn-cloud"), [{ serverId: nieuw, nodeId: "n-cccccc" }]); assert.deepEqual(await prov.looseDisks(naam), [schijf]); assert.equal(f.st.ips.length, 1);
-  await prov.rebuild(nieuw, "n-dddddd", "weer"); assert.deepEqual((await prov.list("mijn-cloud")).map((s) => s.nodeId), ["n-dddddd"], "nog een keer kan ook");
+  assert.deepEqual(await lijst(), [{ serverId: nieuw, nodeId: "n-cccccc" }]); assert.deepEqual(await prov.looseDisks(naam), [schijf]); assert.equal(f.st.ips.length, 1);
+  await prov.rebuild(nieuw, "n-dddddd", "weer"); assert.deepEqual((await lijst()).map((s) => s.nodeId), ["n-dddddd"], "nog een keer kan ook");
 });
 
 test("de knop: niets doen zolang iets niet klopt", async () => {

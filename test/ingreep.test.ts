@@ -55,7 +55,7 @@ test("een schone schijf: pas als de DNS klopt en er geen oude meer ligt, en vanz
   assert.match((await schoonmaken(n.svc, fra, "Vol.", async () => ["1.2.3.4"])).niet!, /DNS/); n.los.push("d1"); assert.match((await schoonmaken(n.svc, fra, "Vol.", dns)).niet!, /oude schijf/); n.los.splice(0);
   // De hoofdcloud zelf: alleen als de reserve alles heeft en bezoekers die kunnen vinden.
   const ams = n.nodes[0] as any, zelf = (mist?: number, waar = dns) => schoonmaken(n.svc, ams, "Oud.", waar, undefined, async () => ({ mist })); ams.ipv4 = "10.0.0.9";
-  assert.match((await zelf(900)).niet!, /nog 900/); assert.match((await zelf()).niet!, /haalt nog/); assert.match((await zelf(0, async () => ["10.0.0.9"])).niet!, /reserve/); assert.equal(jobs().length, 0);
+  assert.match((await zelf(900)).niet!, /nog 900/); assert.match((await zelf()).niet!, /antwoordt nu niet/); assert.match((await zelf(0, async () => ["10.0.0.9"])).niet!, /reserve/); assert.equal(jobs().length, 0);
   assert.deepEqual(await zelf(0), { begonnen: true }); assert.deepEqual(jobs(), [{ type: "move", nodeId: "ams", kind: "data", zelfde: true }]); db.exec("DELETE FROM cluster_jobs"); ams.ipv4 = "10.0.0.3";
   n.zet({ stand: "ingrepen" }); assert.deepEqual(await schoonmaken(n.svc, fra, "Vol.", dns), { vraag: true }); assert.equal(jobs().length, 0);
   n.zet({ stand: "regel" }); n.inst.node_info = JSON.stringify({ fra: { version: "1", ruimte: { totaal: 100, vrij: 5 } } });

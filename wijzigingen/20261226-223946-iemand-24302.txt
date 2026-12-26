@@ -1,0 +1,3 @@
+Je wachtwoord is beter beschermd als iemand ooit de database steelt. Dat gaat vanzelf bij het inloggen.
+Wachtwoorden van andere postvakken, zoals Gmail, krijgen een eigen slot in je cloud.
+Beide gaan in zodra je niet meer terug kunt naar een versie die dit nog niet kent, meestal na ongeveer een week.

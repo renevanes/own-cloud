@@ -40,6 +40,7 @@ ${CONTAINER_LOCK}
       - TLS_KEY_FILE=/caddy/caddy/certificates/acme-v02.api.letsencrypt.org-directory/mail.${domain}/mail.${domain}.key
     volumes:
       - /opt/eigen/data:/data
+      - /opt/eigen/tmp:/tmp
       - /opt/eigen/caddy:/caddy:ro`;
 
   // De app schrijft na het aansluiten zelf /data/Caddyfile (mét DNS-token); Caddy herlaadt dan automatisch (--watch).
@@ -65,7 +66,8 @@ command -v docker >/dev/null || curl -fsSL https://get.docker.com | sh; systemct
 ufw allow ${c.clusterPort}/tcp
 ${opts.kind === "data" ? "ufw allow 25/tcp; ufw allow 80/tcp; ufw allow 443/tcp; ufw allow 465/tcp; ufw allow 993/tcp" : ""}
 ufw --force enable
-mkdir -p /opt/eigen/data /opt/eigen/caddy
+${opts.kind === "data" ? schijfslot() : ""}
+mkdir -p /opt/eigen/data /opt/eigen/caddy /opt/eigen/tmp && chmod 1777 /opt/eigen/tmp
 umask 077
 cat > /opt/eigen/bootstrap.env <<'EOF'
 NODE_ID=${opts.nodeId}
@@ -146,6 +148,65 @@ else
 fi`;
 }
 
+/**
+ * De map met alle gegevens versleutelen, bij een aanbieder die de schijf zelf niet versleutelt (nu: Scaleway). Dat gebeurt met fscrypt van
+ * ext4, dus zonder vaste maat vooraf. De sleutel staat niet op de schijf, maar bij de aanbieder in de gegevens van de server: die geeft hij
+ * alleen aan root op deze ene server. Zo start de server zonder hulp weer op, en is een losse schijf of een kopie ervan onleesbaar. Wie op de
+ * draaiende server binnenkomt, en de aanbieder zelf, houdt dit niet tegen (TRUST.md).
+ *
+ * Geeft de aanbieder geen sleutel, of lukt het versleutelen niet, dan gaat het inrichten gewoon door; de server meldt dan dat het slot ontbreekt.
+ * Na een herstart begint Docker pas als de map open is: anders zou de cloud met een lege map beginnen. Te testen met EIGEN_SLOT_MAP en _URL.
+ */
+export function schijfslot() {
+  return `cat > /usr/local/sbin/eigen-slot <<'SLOT'
+#!/bin/bash
+# Eigen Cloud: maakt de versleutelde map open. "eigen-slot maak" zet het slot er één keer op.
+set -uo pipefail
+MAP="\${EIGEN_SLOT_MAP:-/opt/eigen}"; URL="\${EIGEN_SLOT_URL:-http://169.254.42.42/user_data/eigen-slot}"
+K=$(mktemp /run/eigen-slot.XXXXXX) || exit 1; trap 'rm -f "$K"' EXIT
+sleutel() { # de aanbieder geeft hem alleen aan een poort onder 1024, dus alleen aan root
+  local h; h=$(curl -fsS --max-time 5 --local-port 700-1000 "$URL" 2>/dev/null) || return 1
+  [[ "$h" =~ ^[0-9a-f]{64}$ ]] && printf '%b' "$(sed 's/../\\\\x&/g' <<<"$h")" > "$K"
+}
+# Niet met "| grep -q": stopt grep eerder, dan breekt pipefail een goed antwoord af.
+open() { [[ "$(fscrypt status "$MAP" 2>/dev/null)" == *"Unlocked: Yes"* ]]; }
+if [ "\${1:-}" = maak ]; then
+  for i in 1 2 3; do sleutel && break; [ "$i" = 3 ] && exit 1; sleep 2; done
+  mkdir -p "$MAP" && FS=$(findmnt -no TARGET -T "$MAP") && DEV=$(findmnt -no SOURCE -T "$MAP") && [ "$(findmnt -no FSTYPE -T "$MAP")" = ext4 ] || exit 1
+  command -v fscrypt >/dev/null || apt-get install -y fscrypt || exit 1
+  tune2fs -O encrypt "$DEV" || exit 1
+  [ -f /etc/fscrypt.conf ] || fscrypt setup --quiet </dev/null || exit 1
+  [ -d "$FS/.fscrypt" ] || fscrypt setup "$FS" --quiet </dev/null || exit 1
+  fscrypt encrypt "$MAP" --quiet --source=raw_key --name=eigen --key="$K" </dev/null && open
+  exit
+fi
+until open; do sleutel && fscrypt unlock "$MAP" --quiet --key="$K" </dev/null; open || sleep 5; done
+systemctl try-restart --no-block eigen-update.path 2>/dev/null || true
+SLOT
+chmod 700 /usr/local/sbin/eigen-slot
+SLOT=false
+if /usr/local/sbin/eigen-slot maak; then
+  SLOT=true
+  cat > /etc/systemd/system/eigen-slot.service <<'EOF'
+[Unit]
+Description=Eigen Cloud: versleutelde map openen
+Wants=network-online.target
+After=network-online.target
+Before=docker.service
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+TimeoutStartSec=infinity
+ExecStart=/usr/local/sbin/eigen-slot
+[Install]
+WantedBy=multi-user.target
+EOF
+  mkdir -p /etc/systemd/system/docker.service.d
+  printf '[Unit]\\nRequires=eigen-slot.service\\nAfter=eigen-slot.service\\n' > /etc/systemd/system/docker.service.d/eigen-slot.conf
+  systemctl daemon-reload && systemctl enable --now eigen-slot.service
+fi`;
+}
+
 /** Alleen images uit dezelfde registry-map mogen via een update binnenkomen (bijv. "ghcr.io/renevanes/"). */
 export function updatePrefix(ref: string | undefined): string | null {
   const m = /^([a-z0-9.-]+\.[a-z]{2,}(?::\d+)?\/(?:[a-z0-9._-]+\/)*)[a-z0-9._-]+(?:[:@].*)?$/.exec(ref ?? "");
@@ -179,7 +240,7 @@ EnvironmentFile=/opt/eigen/update.env
 ExecStart=/opt/eigen/eigen-update.sh
 EOF
 systemctl daemon-reload && systemctl enable --now eigen-update.path
-echo '{"v":${HOST_LEVEL}}' > /opt/eigen/data/updater.json`;
+echo '{"v":${HOST_LEVEL},"slot":'"\${SLOT:-false}"'}' > /opt/eigen/data/updater.json`;
 }
 
 /** Het updatescript op de server (bash + python3, dat bij cloud-init altijd aanwezig is). Te testen met EIGEN_ROOT. */

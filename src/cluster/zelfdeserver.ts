@@ -1,9 +1,9 @@
 /**
- * Een reserve een schone schijf geven op dezelfde server, dus met hetzelfde IP-adres (taak 'move' met `zelfde: true`). Voor als de schijf
+ * Een dataserver een schone schijf geven op dezelfde plek, dus met hetzelfde IP-adres (taak 'move' met `zelfde: true`). Voor als de schijf
  * volloopt met iets waar de cloud zelf niet bij kan, of als de inrichting van de server verouderd is.
  *
  * De oude schijf blijft los bij de aanbieder bewaard. Tot de nieuwe erin zit, telt de server gewoon als de oude; lukt het vervangen niet, of
- * komt hij met de nieuwe schijf niet op tijd bij, dan gaat de oude terug. De hoofdcloud werkt al die tijd door.
+ * komt hij met de nieuwe schijf niet op tijd bij, dan gaat de oude terug. Gaat het om de leider, dan geeft die eerst de leiding door.
  */
 import crypto from "node:crypto";
 import { sealJson } from "./crypto.js";

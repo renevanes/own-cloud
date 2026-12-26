@@ -11,7 +11,7 @@ export function fakeScaleway() {
     let raw = "";
     req.on("data", (d) => { raw += d; });
     req.on("end", () => {
-      const u = new URL(req.url!, "http://x"), p = u.pathname, b = raw && !p.endsWith("/cloud-init") ? JSON.parse(raw) : {};
+      const u = new URL(req.url!, "http://x"), p = u.pathname, b = raw && !p.includes("/user_data/") ? JSON.parse(raw) : {};
       const uit = (s: number, j: unknown) => { res.writeHead(s, { "content-type": "application/json" }); res.end(JSON.stringify(j)); };
       if (!p.startsWith("/product-catalog/") && req.headers["x-auth-token"] !== SCW.secretKey && !(p.startsWith("/instance/") && st.keys.some((k) => k.secret_key === req.headers["x-auth-token"]))) return uit(401, {});
       if (p === `/iam/v1alpha1/api-keys/${SCW.accessKey}`) return uit(200, { access_key: SCW.accessKey, default_project_id: "proj-1" });
@@ -39,9 +39,10 @@ export function fakeScaleway() {
         const s = st.servers.find((x) => x.id === sm[1]);
         if (!s) return uit(404, {});
         if (sm[2] === "/user_data/cloud-init") { s.user_data = req.method === "DELETE" ? null : raw; res.writeHead(204); return res.end(); }
-        if (sm[2] === "/user_data") return uit(200, { user_data: s.user_data ? ["cloud-init"] : [] });
+        if (sm[2] === "/user_data/eigen-slot" && req.method === "PATCH") { s.slot = raw; res.writeHead(204); return res.end(); }
+        if (sm[2] === "/user_data") return uit(200, { user_data: [...(s.user_data ? ["cloud-init"] : []), ...(s.slot ? ["eigen-slot"] : [])] });
         if (!sm[2] && req.method === "GET") return uit(200, { server: toon(s) });
-        if (!sm[2] && req.method === "PATCH") { if (s.state !== "stopped" && b.commercial_type) return uit(400, { message: "instance should be stopped" }); Object.assign(s, b); return uit(200, { server: s }); }
+        if (!sm[2] && req.method === "PATCH") { if (s.state !== "stopped" && b.commercial_type) return uit(400, { message: "instance should be stopped" }); Object.assign(s, b); return uit(200, { server: toon(s) }); }
         if (!sm[2] || b.action === "terminate") {
           if (b.action === "terminate" && s.state !== "running") return uit(400, { message: "instance should be running" });
           st.servers = st.servers.filter((x) => x !== s); return uit(202, {});

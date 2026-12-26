@@ -197,6 +197,7 @@ export class ClusterService {
     runtime.usersBlocked = () => updates.usersBlocked(this);
     runtime.featuresBlocked = () => updates.featuresBlocked(this);
     runtime.featureMissing = (name) => updates.featureMissing(this, name);
+    runtime.nieuwSlot = () => updates.nieuwSlot(this);
     // Stand van de Gmail-koppeling veranderd: MX wel/niet publiceren.
     gmailHooks.changed = () => { this.dnsDirty = true; };
   }

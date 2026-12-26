@@ -395,7 +395,7 @@ export async function mijnCloud(actie: Actie, o: Opties): Promise<{ domein: stri
     const eerste = { provider: "upcloud", region: regio, size: maat.size, country: servers.country(regio) };
     const gestart = await provisionFirstNode(cfg, {
       ...eerste, term: manifest ? manifest.term + 1 : 0,
-      ...(manifest ? {} : { initialSettings: { mail_from: cfg.appEnv.MAIL_FROM, password_hash: hashPassword(o.wachtwoord) } }),
+      ...(manifest ? {} : { initialSettings: { mail_from: cfg.appEnv.MAIL_FROM, password_hash: hashPassword(o.wachtwoord, "scrypt") } }),
       ...(manifest && gewijzigd ? { adminOverride: { settings: anderAdres ? { mail_from: cfg.appEnv.MAIL_FROM } : {} } } : {}),
     });
     const ip = gestart.info.ipv4;

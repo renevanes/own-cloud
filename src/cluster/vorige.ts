@@ -23,7 +23,7 @@ export const WACHT_MS = 7 * DAG;
 /** Het label op het image; de waarde is "<oudste versie> <van>-<tot> …", bijvoorbeeld "1.172 1.180-1.183". */
 export const TERUG_LABEL = "nl.eigencloud.terug";
 
-export interface Gedraaid { version: string; image: string | null; caddyImage: string | null; /** Sinds wanneer alle servers hem draaien. */ at: number }
+export interface Gedraaid { version: string; image: string | null; caddyImage: string | null; /** Sinds wanneer alle servers hem draaien. */ at: number; /** Deze versie kan geheimen in de nieuwe vorm lezen (src/sloten.ts). */ slot?: boolean }
 export interface Wacht { van: string; naar: string; job: string; tot: number }
 
 export function lees<T>(s: string | undefined): T | null { try { return s ? (JSON.parse(s) as T) : null; } catch { return null; } }
@@ -43,7 +43,7 @@ export const gedraaid = (svc: ClusterService) => lees<Gedraaid[]>(svc.getSetting
 export function erbij(lijst: Gedraaid[], nu: Omit<Gedraaid, "at">, at = Date.now()): Gedraaid[] | null {
   if (compareVersions(nu.version, nu.version) !== 0) return null; // ontwikkelversie
   const laatste = lijst.at(-1), oud = lijst.find((g) => g.version === nu.version);
-  const nieuw: Gedraaid = { version: nu.version, image: nu.image ?? oud?.image ?? null, caddyImage: nu.image ? nu.caddyImage : oud?.caddyImage ?? null, at: laatste?.version === nu.version ? laatste.at : at };
+  const nieuw: Gedraaid = { version: nu.version, image: nu.image ?? oud?.image ?? null, caddyImage: nu.image ? nu.caddyImage : oud?.caddyImage ?? null, at: laatste?.version === nu.version ? laatste.at : at, slot: true };
   if (laatste && JSON.stringify(laatste) === JSON.stringify(nieuw)) return null;
   return [...lijst.filter((g) => g.version !== nu.version), nieuw].slice(-60);
 }
@@ -60,6 +60,9 @@ export function keuzes(lijst: Gedraaid[], nu: string, label: string | null | und
     return i < 3 || (eerste && now - g.laatst <= 7 * DAG);
   });
 }
+
+/** Kan elke versie waar deze cloud naar terug kan geheimen in de nieuwe vorm lezen? Zolang we het niet weten: nee. */
+export const slotOveral = (lijst: Gedraaid[], nu: string, now = Date.now()) => !!lijst.at(-1)?.slot && keuzes(lijst, nu, null, now).every((g) => g.slot);
 
 /** Wacht het automatisch bijwerken omdat iemand terugging? */
 export function terugWacht(svc: ClusterService, now = Date.now()): Wacht | null {

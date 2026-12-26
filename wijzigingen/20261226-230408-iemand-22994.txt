@@ -1,0 +1,1 @@
+Een nieuwe server bij Scaleway bewaart al je gegevens voortaan in een versleutelde map. Een losse schijf of een kopie ervan is dan onleesbaar.

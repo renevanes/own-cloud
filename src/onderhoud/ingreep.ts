@@ -64,14 +64,14 @@ export async function schoonmaken(svc: ClusterService, n: NodeRow, reden: string
   if (nu - (svc.raft.peers.get(hoofd ? blijft!.id : n.id)?.lastContact ?? 0) > MIN) return { niet: "de reserve antwoordt nu niet" };
   if (hoofd) {
     const mist = (await vraagInfo(svc, blijft!).catch(() => null))?.mist;
-    if (mist === undefined || mist > MAG_MISSEN) return { niet: `de reserve haalt nog bestanden op${mist ? ` (nog ${mist})` : ""}` };
+    if (mist === undefined || mist > MAG_MISSEN) return { niet: mist ? `de reserve haalt nog ${mist} bestanden op` : "de reserve antwoordt nu niet" };
   }
-  if (!svc.cfg.domain || !blijft?.ipv4 || !(await zoek(`cloud.${svc.cfg.domain}`).catch(() => [] as string[])).includes(blijft.ipv4)) return { niet: `de DNS-regel van je domein wijst nog niet naar je ${hoofd ? "reserve" : "hoofdcloud"}` };
+  if (!svc.cfg.domain || !blijft?.ipv4 || !(await zoek(`cloud.${svc.cfg.domain}`).catch(() => [] as string[])).includes(blijft.ipv4)) return { niet: hoofd ? "de DNS-regel van je domein wijst nog niet naar je reserve" : "de DNS-regel van je domein wijst nog niet naar je hoofdcloud" };
   if ((await prov.looseDisks(oudeSchijf(svc.cfg.cluster))).length) return { niet: "er staat nog een oude schijf van de vorige keer" };
   const waarom = await vangnet(svc, n.id, nu);
   if (waarom) return { niet: waarom };
   const titel = `${place(n)} een schone schijf geven?`;
-  if (!mag(svc, "schoonmaken", { sleutel: `${n.id}:${n.server_id}`, titel, tekst: `${reden} Je cloud werkt door${hoofd ? " op de reserve" : ""}, maar is een halfuur zonder reserve. De oude schijf blijft bewaard.` }, nu)) return { vraag: true };
+  if (!mag(svc, "schoonmaken", { sleutel: `${n.id}:${n.server_id}`, titel, tekst: hoofd ? `${reden} Je reserve doet zolang het werk; je cloud is een halfuur zonder reserve. De oude schijf blijft bewaard.` : `${reden} Je cloud werkt door, maar is een halfuur zonder reserve. De oude schijf blijft bewaard.` }, nu)) return { vraag: true };
   klaar(svc, `schoonmaken:${n.id}`);
   await job(svc, "move", { nodeId: n.id, kind: "data", zelfde: true });
   vertel(svc, "schoonmaken", { sleutel: `${n.id}:${nu}`, titel: `${place(n)} krijgt een schone schijf`, tekst: "Je cloud werkt door. De oude schijf blijft bewaard tot je zegt dat hij weg mag." });
