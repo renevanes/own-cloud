@@ -10,7 +10,7 @@
  * De Android-app heeft dezelfde logica in Java (android/core Overstap.java); de antwoorden zijn gelijk.
  */
 import type { AdminConfig, ConsoleState } from "./vault.js";
-import type { StoreConfig, ObjectStore } from "../cluster/stores.js";
+import type { StoreConfig } from "../cluster/stores.js";
 import type { DnsConfig, Placement } from "../cluster/config.js";
 import { makeStore } from "../cluster/stores.js";
 import { makeProvider } from "../cluster/providers.js";

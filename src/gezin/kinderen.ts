@@ -8,7 +8,7 @@ import fs from "node:fs";
 import path from "node:path";
 import type { FastifyInstance } from "fastify";
 import { simpleParser } from "mailparser";
-import { tokenFrom, tokenUser, uid } from "../auth.js";
+import { tokenFrom, tokenUser } from "../auth.js";
 import { object, string } from "../apiContract.js";
 import { blobWritten, relData } from "../blobs.js";
 import { utcToWall } from "../calendar/recurrence.js";

@@ -11,7 +11,6 @@ import { strafpunt } from "./security/blokkade.js";
 import { checkRateLimit } from "./security/rateLimit.js";
 import { resourceAccess, resourceOwner, stopDelen } from "./sharing.js";
 import { importIcs } from "./calendar/ics.js";
-import type { EventRow } from "./calendar/recurrence.js";
 import { expand } from "./calendar/recurrence.js";
 import { list, object, string, integer } from "./apiContract.js";
 import { checkRevision, revisionTag } from "./security/preconditions.js";

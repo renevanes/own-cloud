@@ -21,10 +21,10 @@ import { hasMfa, secondFactor } from "../security/account.js";
 import { strafpunt } from "../security/blokkade.js";
 import { ingelogd, noteer } from "../security/logboek.js";
 import { checkRateLimit } from "../security/rateLimit.js";
-import { publicBase } from "../settingsRoutes.js";
 import { OWNER_ID, getUser, userRow } from "../users.js";
 import { registreerVertrek } from "../vertrek/index.js";
 import { lees, wisselIn, zoekDeuren, type Bewijs } from "./oidc.js";
+import { publicBase } from "../adres.js";
 
 export const BEDRIJF_FEATURE = "bedrijfslogin-v1";
 registreerVertrek({ id: "bedrijfslogin", naam: "Inloggen met een bedrijfsaccount", eigen: true, tabellen: ["inlog_koppelingen", "inlog_adressen", "oidc_codes", "oidc_akkoord"] });

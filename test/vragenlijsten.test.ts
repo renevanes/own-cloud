@@ -9,7 +9,7 @@ process.env.DATA_DIR = path.join(tmp, "data"); process.env.MAIL_DOMAINS = "vraag
 const { buildApp } = await import("../src/server.js");
 const { setPassword, createToken } = await import("../src/auth.js");
 const { db } = await import("../src/db.js");
-const { setLinks } = await import("../src/bestanden/linkslot.js");
+const { setLinks } = await import("../src/bestanden/linksaan.js");
 const { mijnDeellinks } = await import("../src/deellinks.js");
 const { overzicht } = await import("../src/rollen/toegang.js");
 const { wisAangemeld } = await import("../src/vertrek/index.js");

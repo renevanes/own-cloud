@@ -1,6 +1,6 @@
 import { db, getSetting, setSetting } from "../db.js";
 import { mailGrens } from "../bewaren.js";
-import { mailSettings } from "./send.js";
+import { mailSettings } from "./instellingen.js";
 
 /**
  * Slot en limiet op mail naar buiten, zodat een cloud niet gebruikt kan worden om te spammen (ook niet met een gestolen sessie).

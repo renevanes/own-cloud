@@ -14,7 +14,7 @@ const { setPassword, createToken } = await import("../src/auth.js");
 const { db } = await import("../src/db.js");
 const { storeRawMessage } = await import("../src/mail/store.js");
 const { bijlageNaam } = await import("../src/mail/bijlagen.js");
-const { setLinks } = await import("../src/bestanden/linkslot.js");
+const { setLinks } = await import("../src/bestanden/linksaan.js");
 const { processTakeout, newProgress } = await import("../src/import/takeout.js");
 const { ZipArchive } = await import("archiver");
 

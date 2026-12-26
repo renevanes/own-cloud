@@ -27,7 +27,7 @@ import { fail, werkSetup, OPEN_UREN } from "../werk/basis.js";
 import { adressenVan, klantVan, type KlantRij } from "../werk/klanten.js";
 import { betaalAdres } from "./betaaladres.js";
 import { herinneringVan, LEEG, maakPdf, mailVan, PROEF, WERK } from "./opmaak.js";
-import { btwGoed, btwSchoon, BTW_SOORTEN, dagErbij, EENHEDEN, HEEL, ibanGoed, ibanSchoon, leesNummer, nummerVan, reeksVan, telOp, type Aan, type Bedrijf, type Btw, type KlantKeuzes, type Regel, type Stuk } from "./rekenen.js";
+import { btwGoed, btwSchoon, BTW_SOORTEN, dagErbij, EENHEDEN, HEEL, ibanGoed, ibanSchoon, leesNummer, nummerVan, reeksVan, telOp, type Aan, type Bedrijf, type KlantKeuzes, type Regel, type Stuk } from "./rekenen.js";
 import { maakUbl } from "./ubl.js";
 
 export const FACTUREN_FEATURE = "facturen-v1";

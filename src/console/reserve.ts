@@ -5,7 +5,7 @@
  */
 import { sleep } from "../cluster/adapters/http.js";
 import { getAdapter } from "../cluster/adapters.js";
-import { adminProof, BACKUP_ROUTE, saveAdminCopy } from "../cluster/admin.js";
+import { adminProof, saveAdminCopy } from "../cluster/admin.js";
 import type { Placement } from "../cluster/config.js";
 import type { ReserveOpdracht } from "../cluster/reserve.js";
 import { pickSize } from "./catalog.js";

@@ -12,9 +12,10 @@ import { mailLogin } from "../security/appCredentials.js";
 import { volgInlog } from "../security/mailverbinding.js";
 import { getUser, OWNER_ID } from "../users.js";
 import { extraAdressen } from "../domeinen/index.js";
-import { mailSettings, ownAddress, senderFor, signPrepared } from "./send.js";
+import { senderFor, signPrepared } from "./send.js";
 import { enqueuePrepared, processOutbox } from "./outbox.js";
 import { IMAP_FEATURE } from "./imap/server.js";
+import { mailSettings, ownAddress } from "./instellingen.js";
 
 /**
  * Versturen vanuit een mailprogramma (Thunderbird, Apple Mail, Outlook, K-9/FairEmail): SMTP met inloggen

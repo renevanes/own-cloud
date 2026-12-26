@@ -1,7 +1,6 @@
 import crypto from "node:crypto";
 import type { FastifyInstance } from "fastify";
 import { db } from "../db.js";
-import { config } from "../config.js";
 import { requireAuth, uid } from "../auth.js";
 import { OWNER_ID, defaultCalendar, getUser } from "../users.js";
 import { expand, validateRecurrence, type EventRow } from "./recurrence.js";
@@ -14,6 +13,7 @@ import { calendarAccessSql, resourceAccess, resourceOwner, stopDelen, withSharin
 import { checkRevision, revisionTag } from "../security/preconditions.js";
 import { plaatsNieuw } from "../omgevingen/index.js";
 import { afsprakenErbij, erbij, laatsteAfspraak } from "../delen/erbij.js";
+import { icalTokenFor } from "./icaltoken.js";
 
 interface EventInput {
   calendar_id?: number; title?: string; description?: string | null; location?: string | null;
@@ -25,12 +25,6 @@ interface EventInput {
  * ieder ander krijgt een eigen token dat daarvan is afgeleid (niets opgeslagen, dus niets te repliceren). Hier staat bewust niet
  * OWNER_ID: het adres hoort bij de mens en verhuist niet mee als de cloud een andere eigenaar krijgt (src/eigenaar).
  */
-export function icalTokenFor(userId: number): string | null {
-  if (!config.icalToken) return null;
-  if (userId === 1) return config.icalToken;
-  return crypto.createHmac("sha256", config.sessionSecret).update(`ical-user:${userId}:${config.icalToken}`).digest("hex").slice(0, 32);
-}
-
 function icalOwner(token: string): number | null {
   const same = (a: string | null) => !!a && Buffer.byteLength(a) === Buffer.byteLength(token) && crypto.timingSafeEqual(Buffer.from(a), Buffer.from(token));
   if (same(icalTokenFor(OWNER_ID))) return OWNER_ID;

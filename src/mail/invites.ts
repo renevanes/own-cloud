@@ -14,8 +14,9 @@ import { assertGemak } from "./gemak.js";
 import { kanVersturen, postvak } from "../postvakken/toegang.js";
 import { extraAdressen } from "../domeinen/index.js";
 import { enqueueMail, processOutbox } from "./outbox.js";
-import { isLocalRecipient, ownAddress, senderFor } from "./send.js";
+import { isLocalRecipient, senderFor } from "./send.js";
 import { mailOutOpen } from "./slot.js";
+import { ownAddress } from "./instellingen.js";
 
 /**
  * Uitnodigingen in je mail (iCalendar in een bericht, RFC 5546/6047). Er gebeurt niets vanzelf: pas als jij antwoordt, komt

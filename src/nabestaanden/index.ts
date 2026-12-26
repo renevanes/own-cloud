@@ -13,10 +13,10 @@ import { runtime } from "../cluster/runtime.js";
 import { db } from "../db.js";
 import { meld, registreerSoort } from "../meldingen/index.js";
 import { bijInloggen, inPostvak } from "../security/logboek.js";
-import { publicBase } from "../settingsRoutes.js";
 import { schrijf } from "../rollen/logboek.js";
 import { getUser } from "../users.js";
 import { registreerVertrek } from "../vertrek/index.js";
+import { publicBase } from "../adres.js";
 
 export const NABESTAANDEN_FEATURE = "nabestaanden-v1";
 export const DELEN = ["fotos", "bestanden", "contacten", "agenda", "notities", "mail"] as const;

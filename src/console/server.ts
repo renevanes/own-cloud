@@ -41,7 +41,7 @@ import { zonelimiet } from "./zonelimiet.js";
 import * as wachtwoorden from "./wachtwoorden.js";
 import { findAdminConfig } from "../cluster/admin.js";
 import { consoleSettings } from "../cluster/admin.js";
-import { clusterStatus, findLeader, prepareStore, probeCluster, provisionFirstNode, readManifest, recoverAdminConfig, saveAdminCopy, sendJob, adminProof, pushAdminConfig } from "../cluster/admin.js";
+import { clusterStatus, findLeader, prepareStore, probeCluster, provisionFirstNode, readManifest, saveAdminCopy, sendJob, adminProof, pushAdminConfig } from "../cluster/admin.js";
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const LOCAL = process.env.EIGEN_CONSOLE_LOCAL === "1";

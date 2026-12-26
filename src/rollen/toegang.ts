@@ -6,7 +6,6 @@
 import type { FastifyInstance } from "fastify";
 import { persoon, requireAuth, requireOwner, uid } from "../auth.js";
 import { integer, object } from "../apiContract.js";
-import { linksOn } from "../bestanden/linkslot.js";
 import { db } from "../db.js";
 import { lopend, stopId } from "../meekijken/kern.js";
 import { meld } from "../meldingen/index.js";
@@ -28,6 +27,7 @@ import { gast } from "../groepen/index.js";
 import { ROLLEN, requireRecht, rolVan, rollenDicht, zetRol, type Rol } from "./index.js";
 import { csv } from "../werk/basis.js";
 import { HEET, MAX_REGELS, lees, schrijf, type Groep } from "./logboek.js";
+import { linksOn } from "../bestanden/linksaan.js";
 
 /** Tabellen met links naar buiten. Een boekingspagina gaat uit in plaats van weg, net als bij Samen. */
 const LINKS = { file: "file_links", album: "album_links", ontvangen: "ontvang_links" } as const;

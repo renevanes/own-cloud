@@ -7,15 +7,14 @@
  * zodat een id nooit opnieuw wordt uitgedeeld en oude sessies nooit bij een nieuwe gebruiker terechtkomen.
  */
 import crypto from "node:crypto";
-import fs from "node:fs";
 import path from "node:path";
 import { config } from "./config.js";
 import { db, getSetting } from "./db.js";
 import { wisHier } from "./ingepakt.js";
 import { extraDomein, onsDomein, wieHeeft } from "./domeinen/index.js";
-import { ownAddress } from "./mail/send.js";
 import { wisAangemeld } from "./vertrek/index.js";
 import { runtime } from "./cluster/runtime.js";
+import { ownAddress } from "./mail/instellingen.js";
 
 /**
  * Wie de eigenaar is. Verandert alleen als de cloud wordt overgedragen (src/eigenaar): gebruik hem altijd op het moment zelf en bewaar

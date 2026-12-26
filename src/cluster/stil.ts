@@ -13,7 +13,7 @@ import { OWNER_ID } from "../users.js";
 import { keuze, klaar, mag, vertel } from "../onderhoud/keuze.js";
 import { vraagStand } from "./opstart.js";
 import { place } from "./places.js";
-import type { ClusterService, NodeRow } from "./service.js";
+import type { ClusterService } from "./service.js";
 
 const MIN = 60_000, ETMAAL = 24 * 60 * MIN;
 export const MELD_NA = 5 * MIN, HERSTART_NA = 10 * MIN, TUSSEN = 30 * MIN, MAX_PER_ETMAAL = 3;

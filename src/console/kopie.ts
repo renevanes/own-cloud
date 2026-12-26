@@ -5,7 +5,7 @@
  */
 import { sleep } from "../cluster/adapters/http.js";
 import { UpCloudOpslag } from "../cluster/adapters/upcloud-opslag.js";
-import { adminProof, BACKUP_ROUTE, prepareStore, saveAdminCopy } from "../cluster/admin.js";
+import { adminProof, prepareStore, saveAdminCopy } from "../cluster/admin.js";
 import { makeStore, type StoreConfig } from "../cluster/stores.js";
 import { sleutelWerkt } from "./extraopslag.js";
 import { SLEUTEL, verpakSleutel, type Antwoord } from "./mijncloud.js";

@@ -5,6 +5,7 @@ import cookie from "@fastify/cookie";
 import multipart from "@fastify/multipart";
 import fastifyStatic from "@fastify/static";
 import "./db.js";
+import { mijRoutes } from "./mij.js";
 import { authRoutes, requireAuth, requireOwner, tokenFrom, tokenUser } from "./auth.js";
 import { mailRoutes } from "./mail/routes.js";
 import { calendarRoutes } from "./calendar/routes.js";
@@ -170,7 +171,7 @@ import { weekRonde, weekRoutes } from "./werk/week.js";
 import { boekhoudRoutes, drainBoekhouden } from "./boekhouden/index.js";
 import { overzetRoutes } from "./inkoop/overzetten.js";
 import { drainReminders, purgeTaken } from "./taken/store.js";
-import { OWNER_ID, verversEigenaar } from "./users.js";
+import { verversEigenaar } from "./users.js";
 import { notitieHerhaalRoutes, openLijstjes } from "./taken/herhaal.js";
 
 const here = path.dirname(fileURLToPath(import.meta.url));
@@ -272,7 +273,7 @@ export async function buildApp() {
     return payload;
   });
 
-  authRoutes(app);
+  authRoutes(app); mijRoutes(app);
   capabilityRoutes(app);
   calendarRoutes(app);
   await app.register(async (s) => mailRoutes(s));

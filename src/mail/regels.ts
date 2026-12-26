@@ -8,7 +8,6 @@ import { runtime } from "../cluster/runtime.js";
 import { cleanLabel, addLabel, existing } from "./labels.js";
 import { forgetSnooze } from "./snooze.js";
 import { geblokkeerd } from "./nieuwsbrieven.js";
-import type { Folder } from "./store.js";
 
 /**
  * Mailregels. Een regel heeft één of meer voorwaarden (die moeten allemaal kloppen) en doet één of meer dingen.

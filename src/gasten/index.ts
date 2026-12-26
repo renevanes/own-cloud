@@ -17,8 +17,8 @@ import { gast } from "../groepen/index.js";
 import { regels } from "../inlogregels.js";
 import { schrijf } from "../rollen/logboek.js";
 import { deleteUserData, getUser, INVITE_DAYS, newInviteCode, OWNER_ID, sha256, userRow } from "../users.js";
-import { publicBase } from "../settingsRoutes.js";
 import { registreerVertrek } from "../vertrek/index.js";
+import { publicBase } from "../adres.js";
 
 export const GASTEN_CLOUD_FEATURE = "gasten-cloud-v1";
 const DAG = 864e5, MAX_GASTEN = 200, EMAIL = /^[^\s@<>"',;:]{1,64}@[a-z0-9-]+(?:\.[a-z0-9-]+)+$/;

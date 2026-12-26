@@ -7,7 +7,7 @@ import { mijnPostvakken } from "../postvakken/toegang.js";
 import { samen } from "./samen.js";
 import { andereAfzender } from "./afzender.js";
 import { DINGEN } from "./dingen.js";
-import { legEersteVast, meerZaken, ruimZaakOp, zaakBlijft, zakenDicht } from "./zaken.js";
+import { legEersteVast, ruimZaakOp, zaakBlijft, zakenDicht } from "./zaken.js";
 import { thuisIn } from "./binnen.js";
 import { laatste, telling, verhuis, zetTerug } from "./verhuis.js";
 import { SOORTEN, maakOmgeving, metVaste, omgevingen, omgevingenBlocked, plekVan, ruimtePer, werk, zetPlek, type DingSoort, type Omgeving, type Soort, type Uren } from "./index.js";

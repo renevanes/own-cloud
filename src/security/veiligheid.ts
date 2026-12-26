@@ -4,13 +4,12 @@ import { requireAuth, requireOwner, uid } from "../auth.js";
 import { db, getSetting, setSetting } from "../db.js";
 import { getUser, OWNER_ID } from "../users.js";
 import { previousHealth, type Status } from "../health.js";
-import { runtime } from "../cluster/runtime.js";
 import { hostLevel, HOST_LEVEL } from "../cluster/hostlevel.js";
-import { linksOn } from "../bestanden/delen.js";
 import { mailOutOpen } from "../mail/slot.js";
 import { blokkades, deblokkeer } from "./blokkade.js";
 import { regels as logregels, netwerk } from "./logboek.js";
 import { integer, object } from "../apiContract.js";
+import { linksOn } from "../bestanden/linksaan.js";
 
 /**
  * Veiligheidscheck: in één scherm wat er goed staat en wat je zelf beter kunt zetten. Alles komt uit wat de cloud al weet;

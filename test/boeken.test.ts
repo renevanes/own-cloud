@@ -9,7 +9,7 @@ process.env.DATA_DIR = path.join(tmp, "data"); process.env.MAIL_DOMAINS = "boek.
 const { buildApp } = await import("../src/server.js");
 const { setPassword, createToken } = await import("../src/auth.js");
 const { db } = await import("../src/db.js");
-const { setLinks } = await import("../src/bestanden/linkslot.js");
+const { setLinks } = await import("../src/bestanden/linksaan.js");
 const { setMailOut } = await import("../src/mail/slot.js");
 const { STANDAARD, vrij } = await import("../src/calendar/boeken.js");
 const { utcToWall, wallToUtc } = await import("../src/calendar/recurrence.js");

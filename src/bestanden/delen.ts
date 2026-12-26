@@ -14,19 +14,19 @@ import { visitorKey } from "../net.js";
 import { checkRateLimit } from "../security/rateLimit.js";
 import { runtime } from "../cluster/runtime.js";
 import { meld } from "../meldingen/index.js";
-import { publicBase } from "../settingsRoutes.js";
 import { vertaalBericht } from "../taal/berichten.js";
 import { taalVoor } from "../taal/gebruiker.js";
 import { streek, taalVan } from "../taal/index.js";
 import { blocked, fail, getFile, pathOf, viewType, type FileRow } from "./store.js";
 import { sendContent } from "./routes.js";
-import { ask, esc, html, linkPaginas, linksMag, linksOn, linkStand, linkVraag, nieuweLink, ontgrendel, sha, size, unlocked, zegIn, type Slot } from "./linkslot.js";
+import { ask, esc, html, linkPaginas, linksMag, linkStand, linkVraag, nieuweLink, ontgrendel, sha, size, unlocked, zegIn, type Slot } from "./linkslot.js";
 import { stuurMap } from "./zip.js";
 import { ontvangBlocked } from "./ontvangen.js";
 import { fotoBlocked } from "../photos/bewerken.js";
 import { magDelen } from "../gezin/kinderen.js";
+import { publicBase } from "../adres.js";
+import { linksOn } from "./linksaan.js";
 
-export { linksOn, setLinks } from "./linkslot.js";
 
 export const DELEN_FEATURE = "bestanden-delen-v1";
 const sharingBlocked = () => blocked() ?? (runtime.featureMissing(DELEN_FEATURE) ? "Je servers worden nog bijgewerkt. Delen kan zodra alle dataservers de nieuwste versie draaien." : null);

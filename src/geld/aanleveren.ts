@@ -7,7 +7,6 @@ import type { FastifyInstance } from "fastify";
 import { uid } from "../auth.js";
 import { integer, object } from "../apiContract.js";
 import { INKOOP_FEATURE } from "../bestanden/bewaard.js";
-import { linksOn } from "../bestanden/linkslot.js";
 import { getFile } from "../bestanden/store.js";
 import { runtime } from "../cluster/runtime.js";
 import { db, getSetting, setSetting } from "../db.js";
@@ -21,6 +20,7 @@ import { taalVan } from "../taal/index.js";
 import { listUsers } from "../users.js";
 import { csv, fail, werkSetup } from "../werk/basis.js";
 import { periode } from "./btw.js";
+import { linksOn } from "../bestanden/linksaan.js";
 
 type Kwartaal = { jaar: number; kwartaal: number };
 interface Inkoop { datum: string; leverancier: string; nummer: string; incl: number | null; btw: number | null; valuta: string; betaald: string | null; categorie: string; file_id: number | null; naam: string }

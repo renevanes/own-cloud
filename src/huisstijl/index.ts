@@ -6,42 +6,24 @@
  * Wie het adres van de cloud kent ziet de huisstijl ook, op het inlogscherm en bij gedeelde links. Dat kan uit (`buiten`); dan krijgt
  * alleen wie is ingelogd hem.
  */
-import crypto from "node:crypto";
 import fs from "node:fs";
-import type { FastifyInstance, FastifyReply, FastifyRequest } from "fastify";
+import type { FastifyInstance, FastifyReply } from "fastify";
 import sharp from "sharp";
 import { object, string } from "../apiContract.js";
-import { requireOwner, tokenFrom, tokenUser } from "../auth.js";
-import { db, getSetting, setSetting } from "../db.js";
+import { requireOwner } from "../auth.js";
+import { db, setSetting } from "../db.js";
 import { bedrijfVan } from "../facturen/index.js";
 import { OWNER_ID } from "../users.js";
 import { css, KLEUR, opKleur, setjes, uitLogo } from "./kleur.js";
+import { kort, lees, SLEUTEL, voor, wijzig } from "./stand.js";
 
-const SLEUTEL = "huisstijl", STANDAARD = "#0c6b4e", MAX_LOGO = 10 * 1024 * 1024;
-interface Huisstijl { naam?: string; kleur?: string; /** webp in base64 */ logo?: string; /** Ook zonder inloggen te zien. */ buiten: boolean }
-
-function lees(): Huisstijl {
-  try { return { buiten: true, ...JSON.parse(getSetting(SLEUTEL) || "{}") }; } catch { return { buiten: true }; }
-}
-function wijzig(w: { [K in keyof Huisstijl]?: Huisstijl[K] | null }) {
-  setSetting(SLEUTEL, JSON.stringify(Object.fromEntries(Object.entries({ ...lees(), ...w }).filter(([, v]) => v !== null && v !== undefined && v !== ""))));
-}
-/** Voor wie dit vraagt: de huisstijl, of een lege als hij alleen voor binnen is. */
-const voor = (req: FastifyRequest): Huisstijl => { const h = lees(); return h.buiten || tokenUser(tokenFrom(req)) !== null ? h : { buiten: false }; };
-
+const STANDAARD = "#0c6b4e", MAX_LOGO = 10 * 1024 * 1024;
 const ESC: Record<string, string> = { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" };
 /** Nog geen logo, wel een naam: de eerste letters op een vlak in de eigen kleur. */
 function letters(naam: string, kleur: string) {
   const woorden = naam.split(/[\s.\-_&]+/).filter(Boolean), tekst = (woorden.length > 1 ? woorden.slice(0, 2) : [naam]).map((w) => [...w][0]).join("").toUpperCase();
   return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 48 48"><rect width="48" height="48" rx="13" fill="${kleur}"/><text x="24" y="24" dy=".36em" text-anchor="middle" font-family="Geist,system-ui,sans-serif" font-weight="650" font-size="${tekst.length > 1 ? 20 : 26}" fill="${opKleur(kleur)}">${tekst.replace(/[&<>"']/g, (c) => ESC[c])}</text></svg>`;
 }
-/** Het adres van het logo wijzigt mee met de inhoud, zodat niemand een oud logo blijft zien. */
-const logoAdres = (h: Huisstijl) => (h.logo || h.naam ? `/huisstijl/logo?v=${crypto.createHash("sha256").update(h.logo ?? `${h.naam} ${h.kleur}`).digest("hex").slice(0, 12)}` : null);
-const kort = (h: Huisstijl) => ({ naam: h.naam ?? null, logo: logoAdres(h) });
-
-/** Voor de pagina's achter een link (src/bestanden/linkslot.ts): het logo, en de naam eronder. */
-export function opLinkpagina(req: FastifyRequest) { return kort(voor(req)); }
-
 /** Wat je al bij je facturen invulde, om in één keer over te nemen. */
 function voorstel() {
   const b = bedrijfVan(OWNER_ID);

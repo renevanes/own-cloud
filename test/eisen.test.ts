@@ -11,7 +11,7 @@ const { buildApp } = await import("../src/server.js");
 const { setPassword, createToken } = await import("../src/auth.js");
 const { db, getSetting, setSetting } = await import("../src/db.js");
 const { zetBeleid } = await import("../src/beleid/index.js");
-const { setLinks } = await import("../src/bestanden/linkslot.js");
+const { setLinks } = await import("../src/bestanden/linksaan.js");
 const { base32Decode, totpCode } = await import("../src/security/totp.js");
 
 const DAG = 864e5;

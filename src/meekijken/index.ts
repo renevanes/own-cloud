@@ -2,10 +2,10 @@
 import type { FastifyInstance } from "fastify";
 import { requireAuth, uid } from "../auth.js";
 import { list, object } from "../apiContract.js";
-import { publicBase } from "../settingsRoutes.js";
 import { OWNER_ID } from "../users.js";
 import { DELEN, DUUR, type Deel, eis, fout, mag, nuVan, overzicht, stop, toestaan } from "./kern.js";
 import { paginas } from "./paginas.js";
+import { publicBase } from "../adres.js";
 
 export async function meekijkRoutes(app: FastifyInstance) {
   await app.register(async (s) => eigen(s));
