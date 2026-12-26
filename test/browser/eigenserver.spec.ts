@@ -47,7 +47,7 @@ test("eigen servers op de telefoon: wat je nodig hebt, een opdracht maken en zie
   // Een back-up op een eigen machine of NAS.
   await root.locator("[data-rol=opslag]").click(); await expect(tabel).toContainText("75 GB"); await expect(tabel).toContainText("140 GB"); await expect(dlg).toContainText("Kopie thuis"); await shot("opslag");
   await dlg.locator("[name=naam]").fill("NAS"); await dlg.locator("[name=map]").fill("/volume1/eigen-cloud"); await dlg.locator("[name=wachtwoord]").fill("goed"); await dlg.locator("button.primary").click();
-  await expect(dlg.locator("input")).toHaveValue(/\/api\/aansluiten\/opslag \| sudo bash$/); expect(kopie).toEqual({ map: "/volume1/eigen-cloud", naam: "NAS", land: "NL", password: "goed", code: "" }); await dlg.locator("[data-dicht]").click();
+  await expect(dlg.locator("[data-kopie]")).toBeVisible(); await expect(dlg.locator("input")).toHaveValue(/\/api\/aansluiten\/opslag \| sudo bash$/); expect(kopie).toEqual({ map: "/volume1/eigen-cloud", naam: "NAS", land: "NL", password: "goed", code: "" }); await dlg.locator("[data-dicht]").click();
   await expect(root.locator("[data-stopopslag]")).toBeVisible();
   opslagLopend = null; opslag = [{ id: "eigen-nas", eigennaam: "NAS", land: "NL", werkt: true, vrij: 2.4e12, versie: "1.206" }];
   await expect(root.locator("[data-kopieplek]")).toContainText("2,4 TB vrij", { timeout: 15_000 }); await shot("opslag-klaar");
