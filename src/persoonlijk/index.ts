@@ -1,6 +1,7 @@
 /** Alles van de persoonlijke onderdelen op één plek, zodat server.ts er maar twee regels van heeft. */
 import type { FastifyInstance } from "fastify";
 import { zwaarRonde } from "../druk.js";
+import { elke } from "../elke.js";
 import { FEATURES } from "../cluster/updates.js";
 import { MIN, PERSOONLIJK_FEATURE, UUR } from "./bak.js";
 import { autoRoutes, klembordRoutes, parkeerRonde, routeRoutes, ruimKlembord } from "./eenvoudig.js";
@@ -21,11 +22,7 @@ export async function persoonlijkRoutes(app: FastifyInstance) {
 }
 /** Vaste rondes; alleen de leidende server doet iets. */
 export function persoonlijkRondes(app: FastifyInstance) {
-  const elke = (ms: number, naam: string, ronde: () => unknown) => {
-    const t = setInterval(() => void Promise.resolve().then(ronde).catch((e) => console.error(`${naam}:`, (e as Error).message)), ms);
-    t.unref(); app.addHook("onClose", async () => { clearInterval(t); });
-  };
-  elke(5 * MIN, "pakketten", () => pakketRonde()); elke(5 * MIN, "signalen", () => signaalRonde());
-  elke(MIN, "uitschrijven", () => zwaarRonde("uitschrijven", async () => uitschrijfRonde())); elke(UUR, "uitschrijven", () => ruimGeluid());
-  elke(MIN, "parkeren", () => parkeerRonde()); elke(MIN, "check-in", () => checkinRonde()); elke(10 * MIN, "klembord", () => ruimKlembord());
+  elke(app, 5 * MIN, "pakketten", () => pakketRonde()); elke(app, 5 * MIN, "signalen", () => signaalRonde());
+  elke(app, MIN, "uitschrijven", () => zwaarRonde("uitschrijven", async () => uitschrijfRonde())); elke(app, UUR, "uitschrijven", () => ruimGeluid());
+  elke(app, MIN, "parkeren", () => parkeerRonde()); elke(app, MIN, "check-in", () => checkinRonde()); elke(app, 10 * MIN, "klembord", () => ruimKlembord());
 }
