@@ -53,7 +53,7 @@ export interface VerdeelStand { at: number; server: { bytes: number; aantal: num
 
 const schijf = (dir: string) => { try { const s = fs.statfsSync(dir); return { totaal: s.blocks * s.bsize, vrij: s.bavail * s.bsize }; } catch { return null; } };
 
-export async function lijsten(svc: ClusterService): Promise<Lijsten> {
+export async function lijsten(svc: Pick<ClusterService, "stores">): Promise<Lijsten> {
   const uit: Lijsten = new Map();
   await Promise.all(svc.stores.map(async (s) => {
     const l = await s.list("blobs/").catch(() => null);

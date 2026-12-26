@@ -6,6 +6,7 @@ import { pipeline } from "node:stream/promises";
 import { db } from "./db.js";
 import { config } from "./config.js";
 import { storageLimit, storageUsage } from "./users.js";
+import { houdVrij } from "./schijfruimte.js";
 
 /** Schijf vol of de limiet van het account bereikt: stoppen en later verder, anders ontbreekt er stil iets. */
 export const storageFull = (e: unknown) => (e as { statusCode?: number }).statusCode === 507 || /^(ENOSPC|EDQUOT|SQLITE_FULL|SQLITE_IOERR)/.test((e as { code?: string }).code ?? "");
@@ -55,7 +56,7 @@ export function reserveSpace(userId: number, bytes: number, lifetimeMs = 30 * 60
     const disk = fs.statfsSync(config.dataDir);
     const free = disk.bavail * disk.bsize;
     const quota = storageLimit(userId);
-    if (amount + total + 64 * 1024 * 1024 > free) throw Object.assign(new Error("Niet genoeg vrije opslagruimte voor dit bestand"), { statusCode: 507 });
+    if (amount + total + Math.max(64 * 1024 * 1024, houdVrij(disk.blocks * disk.bsize)) > free) throw Object.assign(new Error("Niet genoeg vrije opslagruimte voor dit bestand"), { statusCode: 507 });
     if (!existingData && quota > 0 && gebruikt(userId) + mine + amount > quota && gebruikt(userId, true) + mine + amount > quota) {
       throw Object.assign(new Error("De opslagruimte van dit account is vol. Maak ruimte vrij, of vraag de eigenaar van de cloud om meer."), { statusCode: 507 });
     }

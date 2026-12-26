@@ -105,5 +105,7 @@
  "Teruggaan naar versie {0} lukte niet op {1} ({2}).": "Going back to version {0} did not work on {1} ({2}).",
  "Gaat nu terug naar versie {0}": "Going back to version {0} now",
  "Je ging terug naar versie {0}. Automatisch bijwerken wacht nog.": "You went back to version {0}. Automatic updates are on hold for now.",
- "Teruggaan naar versie {0} is gestopt, want de back-up vooraf lukte niet. Bij Waar draai ik kan het ook zonder.": "Going back to version {0} was stopped because the backup beforehand failed. Under Where I run you can also go back without one."
+ "Teruggaan naar versie {0} is gestopt, want de back-up vooraf lukte niet. Bij Waar draai ik kan het ook zonder.": "Going back to version {0} was stopped because the backup beforehand failed. Under Where I run you can also go back without one.",
+ "Vrije schijfruimte op {0}": "Free disk space on {0}",
+ "Nog {0} GB vrij ({1}%). Je cloud ruimt zelf op wat veilig weg kan. Blijft dit zo, neem dan een grotere server.": "{0} GB left ({1}%). Your cloud clears what can safely go by itself. If this doesn't change, get a bigger server."
 }

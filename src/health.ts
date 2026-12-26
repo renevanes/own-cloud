@@ -73,6 +73,8 @@ export interface ClusterInfo {
   wantWitness: number;
   autoHeal: boolean;
   unreachable: string[];
+  /** De schijven van de andere servers; de eigen meten we hier zelf. */
+  schijven?: { id: string; naam: string; totaal: number; vrij: number }[];
   update?: { current?: string; window?: [number, number]; available: string | null; mode: string; rustig?: boolean; failed: { version: string; node: string; error: string; terug?: boolean; backup?: boolean } | null; running: boolean; naar?: string | null; terug?: boolean; teruggegaan?: { van: string; tot: number } | null; checkError: string | null };
   /** Firewall van de aanbieder per server die er een heeft; null = nog niet geprobeerd. */
   firewall?: ("dicht" | "open" | "proef" | "fout" | null)[];
@@ -295,10 +297,9 @@ export async function runChecks(cluster: ClusterInfo | null): Promise<Check[]> {
   // Schijf
   try {
     const st = fs.statfsSync(config.dataDir);
-    const free = st.bavail / st.blocks;
-    const gb = (st.bavail * st.bsize) / 1e9;
-    checks.push({ id: "disk", group: "Servers", title: "Vrije schijfruimte", status: free < 0.1 ? "fail" : free < 0.2 ? "warn" : "ok", detail: `${gb.toFixed(1)} GB vrij (${Math.round(free * 100)}%)` });
+    checks.push(schijfCheck("disk", "Vrije schijfruimte", { totaal: st.blocks * st.bsize, vrij: st.bavail * st.bsize }));
   } catch { /* niet ondersteund */ }
+  for (const s of cluster?.schijven ?? []) checks.push(schijfCheck(`disk.${s.id}`, `Vrije schijfruimte op ${s.naam}`, s));
   checks.push(...bewakingControles());
 
   if (!cluster) {
@@ -394,6 +395,13 @@ export function summarize(checks: Check[]) {
   const fail = checks.filter((c) => c.status === "fail").length;
   const warn = checks.filter((c) => c.status === "warn").length;
   return { fail, warn, ok: checks.filter((c) => c.status === "ok").length, level: fail ? "fail" : warn ? "warn" : "ok" };
+}
+
+/** Een reserve met een volle schijf kan het niet overnemen. Daarom kijken we naar elke server, niet alleen naar die nu het werk doet. */
+export function schijfCheck(id: string, title: string, r: { totaal: number; vrij: number }): Check {
+  const deel = r.vrij / r.totaal, gb = (r.vrij / 1e9).toFixed(1).replace(".", ",");
+  return { id, group: "Servers", title, status: deel < 0.1 ? "fail" : deel < 0.2 ? "warn" : "ok",
+    detail: deel < 0.1 ? `Nog ${gb} GB vrij (${Math.round(deel * 100)}%). Je cloud ruimt zelf op wat veilig weg kan. Blijft dit zo, neem dan een grotere server.` : `${gb} GB vrij (${Math.round(deel * 100)}%)` };
 }
 
 export function isMailNoticeDue(prev: Record<string, Status>, now: Check[]) {

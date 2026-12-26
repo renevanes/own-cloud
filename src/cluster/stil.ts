@@ -24,7 +24,7 @@ const SETTING = "stille_servers", ONRUST = "stil_onrust";
 
 registreerSoort({ id: "cloud.server", onderdeel: "cloud", naam: "Een van je servers valt weg", uitleg: "Na vijf minuten zonder antwoord. Je cloud probeert het zelf op te lossen, en je leest het als hij weer werkt.", eigenaar: true });
 
-interface Stil { sinds: number; gemeld?: boolean; /** Wanneer opnieuw gestart. */ herstart?: number[]; /** Laatst gehoord dat hij gegevens terughaalt. */ terughalen?: number; /** Hij werkt weer sinds. */ weer?: number }
+interface Stil { sinds: number; gemeld?: boolean; /** Wanneer opnieuw gestart. */ herstart?: number[]; /** Laatst gehoord dat hij gegevens terughaalt. */ terughalen?: number; /** Laatst gehoord dat daar geen ruimte voor is. */ vol?: number; volGemeld?: boolean; /** Hij werkt weer sinds. */ weer?: number }
 type Stand = Record<string, Stil>;
 const lees = (svc: ClusterService): Stand => { try { return JSON.parse(svc.getSetting(SETTING) || "{}") as Stand; } catch { return {}; } };
 
@@ -75,10 +75,19 @@ async function ronde(svc: ClusterService, nu: number, vraag: typeof vraagStand) 
     const doet = await vraag(n);
     if (!svc.raft.isLeader()) return;
     if (doet === "terughalen") s.terughalen = nu;
+    if (doet === "vol") s.vol = nu; else if (doet) delete s.vol;
     // Tijdens het terughalen antwoordt hij niet elke keer.
     // En duurt het uren, dan zit het vast en helpt opnieuw beginnen.
-    const haaltTerug = nu - (s.terughalen ?? 0) < 3 * MIN && duur < TERUGHALEN_MAX * factor;
+    // Geen ruimte: opnieuw starten helpt niet, ruimte wel. Zodra die er is gaat hij zelf verder.
+    const vol = nu - (s.vol ?? 0) < 3 * MIN;
+    const haaltTerug = vol || nu - (s.terughalen ?? 0) < 3 * MIN && duur < TERUGHALEN_MAX * factor;
     if (duur < MELD_NA * factor) continue;
+    if (vol && !s.volGemeld) {
+      s.volGemeld = s.gemeld = true;
+      svc.event("stil", `${place(n)} heeft te weinig schijfruimte om je gegevens terug te halen`, "warn");
+      meld(OWNER_ID, "cloud.server", { titel: `De schijf van ${place(n)} is te vol`, link: "bewaking", sleutel: `server:${n.id}:${s.sinds}:vol`,
+        tekst: "Je cloud werkt gewoon door op je andere server. Deze heeft te weinig ruimte om je gegevens terug te halen. Geef hem een grotere schijf, dan gaat hij vanzelf verder." });
+    }
     const p = svc.cfg.providers[n.provider] && n.server_id ? svc.provider(n.provider) : null, kan = !!p?.restart;
     if (!s.gemeld) {
       s.gemeld = true;

@@ -21,8 +21,10 @@ import { makeDns } from "./dns.js";
 import { adresRegels, bereikbaar } from "./adresvolgt.js";
 import { caddyfile } from "./cloudinit.js";
 import { geremd, volg } from "../druk.js";
+import { schijfVol } from "../schijfruimte.js";
 import { runtime } from "./runtime.js";
 import { stilRonde } from "./stil.js";
+import { schijfRonde, eisPlaatsVoorBackup } from "./schijfwacht.js";
 import { terugRonde } from "./terug.js";
 import { runJobs, autoHeal, createJob, choosePlacement, type JobType } from "./jobs.js";
 import { verifyAdminProof } from "./admin.js";
@@ -367,6 +369,7 @@ export class ClusterService {
         if (this.due("adminCfg", 5000)) await this.applyAdminConfig().catch((e) => console.error("config:", e.message));
         if (this.due("caddy", 10_000)) this.schrijfCaddy();
         this.verdeel();
+        if (this.due("schijf", process.env.CLUSTER_FAST === "1" ? 3000 : 5 * 60_000)) void schijfRonde(this).catch((e) => console.error("schijf:", (e as Error).message));
         await this.flushSpool().catch((e) => console.error("spool:", e.message));
         if (this.raft.isLeader()) await this.leaderLoop();
         else await this.fetchSome();
@@ -468,7 +471,7 @@ export class ClusterService {
     const pol = this.policy();
 
     if (this.due("segments", pol.segmentEverySec * 1000)) await this.uploadSegments();
-    if (this.due("snapshotCheck", 60_000) && !geremd("backup") && snapshotNodig(Date.now() - this.lastSnapshotAt, lastSeq(db) - this.lastSnapshotSeq, pol.snapshotEveryHours)) await volg("backup", () => this.snapshot());
+    if (this.due("snapshotCheck", 60_000) && !geremd("backup") && snapshotNodig(Date.now() - this.lastSnapshotAt, lastSeq(db) - this.lastSnapshotSeq, pol.snapshotEveryHours)) await volg("backup", () => this.snapshot()).catch((e) => this.backupMislukt(e));
     await this.fetchSome(); // na terughalen: ook de leider haalt ontbrekende bestanden op, zodat elke opslag weer compleet wordt
     await this.uploadBlobs();
     this.promoteSyncing();
@@ -639,7 +642,7 @@ export class ClusterService {
       if (!entries.length && (from > 0 || !lastSeq(db))) continue;
       if (!from || entries[0].seq !== from + 1) {
         // Lege opslag, of onze log begint later dan wat deze opslag mist: maak een snapshot, dat vult het gat.
-        await this.snapshot([s]);
+        await this.snapshot([s]).catch((e) => { this.backupMislukt(e); this.pauseStore(s.name); });
         continue;
       }
       const res = await uploadSegment([s], this.keys.db!, entries);
@@ -655,7 +658,14 @@ export class ClusterService {
   /** Hoeveel er veranderde sinds de laatste volledige back-up. */
   sindsBackup() { return lastSeq(this.db!) - this.lastSnapshotSeq; }
 
+  /** Geen ruimte voor een volledige back-up: zeggen, en verder met de rest. Losse wijzigingen gaan gewoon naar de opslag. */
+  private backupMislukt(e: Error & { code?: string }) {
+    if (e.code !== "ENOSPC") throw e;
+    if (this.due("backupVol", 3600e3)) this.event("snapshot", "Een volledige back-up maken lukt niet: de schijf van de server is te vol", "warn");
+  }
+
   async snapshot(stores = this.stores) {
+    await eisPlaatsVoorBackup(this);
     const tmpDir = path.join(this.dataDir, "tmp");
     fs.mkdirSync(tmpDir, { recursive: true });
     const snap = await makeSnapshot(this.db!, this.keys.db!, tmpDir);
@@ -800,6 +810,8 @@ export class ClusterService {
   private fetchPause = 0;
   private async fetchSome() {
     if (!this.fetchQueue.size || this.fetchPause > Date.now()) return;
+    // Een volle reserve kan niets overnemen: dan blijft de rest in de opslag tot er plek is (schijfwacht.ts).
+    if (schijfVol(this.dataDir)) { this.fetchPause = Date.now() + 60_000; return; }
     const batch = [...this.fetchQueue].slice(0, 8);
     const ok = await Promise.all(batch.map(async (rel) => {
       const got = await this.fetchBlob(rel);
@@ -1190,6 +1202,7 @@ export class ClusterService {
       autoHeal: pol.autoHeal,
       update: (() => { const u = updates.updateSummary(this); return { current: u.current, window: u.window, available: u.available, mode: u.mode, rustig: u.rustig, failed: u.failed?.version ? u.failed : null, running: !!u.running, naar: u.running?.version ?? null, terug: !!u.running?.terug, teruggegaan: u.teruggegaan, checkError: u.checkError }; })(),
       unreachable: ready.filter((n) => n.id !== this.self.id && Date.now() - (peers.get(n.id)?.lastContact ?? 0) > 30_000 && Date.now() - (this.raft.status().leaderSince ?? 0) > 30_000).map((n) => n.id),
+      schijven: ready.filter((n) => n.id !== this.self.id).flatMap((n) => { const r = updates.nodeInfos(this)[n.id]?.ruimte; return r ? [{ id: n.id, naam: place(n), ...r }] : []; }),
       costs: this.costs ? kostenControles(overzicht(this.costs)) : [],
       firewall: (() => { const f = firewalls(this); return protectable(this).map((n) => f[n.id]?.state ?? null); })(),
     };

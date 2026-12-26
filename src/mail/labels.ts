@@ -12,7 +12,7 @@ export function cleanLabel(name: string): string {
   return clean;
 }
 export function labelsOf(userId: number): string[] {
-  const names = db.prepare("SELECT DISTINCT j.value AS n FROM messages, json_each(messages.labels) j WHERE messages.user_id = ? UNION SELECT name FROM mail_labels WHERE user_id = ?").pluck().all(userId, userId) as string[];
+  const names = db.prepare("SELECT DISTINCT j.value AS n FROM (SELECT DISTINCT labels FROM messages INDEXED BY messages_labels WHERE user_id = ? AND labels <> '[]') l, json_each(l.labels) j UNION SELECT name FROM mail_labels WHERE user_id = ?").pluck().all(userId, userId) as string[];
   return names.sort((a, b) => a.localeCompare(b, "nl", { sensitivity: "base" }));
 }
 /** Dezelfde naam met andere hoofdletters is hetzelfde label. */
@@ -42,7 +42,7 @@ export function labelRoutes(app: FastifyInstance) {
     if (to && to.toLowerCase() !== from.toLowerCase()) to = existing(me, to);
     if (to === from) return { ok: true, name: to };
     db.transaction(() => {
-      for (const id of db.prepare("SELECT id FROM messages WHERE user_id=? AND EXISTS (SELECT 1 FROM json_each(messages.labels) WHERE value=?)").pluck().all(me, from) as number[])
+      for (const id of db.prepare("SELECT id FROM messages WHERE user_id=? AND labels <> '[]' AND EXISTS (SELECT 1 FROM json_each(messages.labels) WHERE value=?)").pluck().all(me, from) as number[])
         setLabels(id, (l) => l.flatMap((x) => (x === from ? (to ? [to] : []) : [x])));
       db.prepare("DELETE FROM mail_labels WHERE user_id=? AND name=?").run(me, from);
       if (to) db.prepare("INSERT OR IGNORE INTO mail_labels (user_id,name,created) VALUES (?,?,?)").run(me, to, Date.now());

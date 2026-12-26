@@ -70,20 +70,25 @@ export async function leesNieuwsbrieven(budget = 2000): Promise<number> {
     const s = JSON.parse(getSetting(STAND) ?? "null") as { hoog: number; laag: number } | null, stand = s ? { hoog: Math.min(s.hoog, hoogste), laag: s.laag } : { hoog: hoogste, laag: hoogste + 1 };
     if (s && stand.hoog === hoogste && !stand.laag) return 0;
     const eind = Date.now() + budget, zet: [number, number, Afmelden][] = []; let n = 0;
-    const SELECT = "SELECT id, user_id, raw_path, body_html FROM messages WHERE folder NOT IN ('sent','drafts','spam') AND date > ?";
-    const lees = async (r: { id: number; user_id: number; raw_path: string | null; body_html: string | null }) => {
+    // Zoeken gaat helemaal uit de index. De datum staat in de tabel achter de tekst van het bericht: na een grote import las dit alle mail in één keer,
+    // en stond de cloud zo lang stil dat de andere server het overnam, waarna het daar opnieuw begon.
+    const WELKE = "SELECT id FROM messages INDEXED BY messages_folder_date WHERE folder NOT IN ('sent','drafts','spam') AND date > ?";
+    const bericht = db.prepare("SELECT id, user_id, raw_path, body_html FROM messages WHERE id = ?");
+    const lees = async (id: number) => {
       n++;
+      const r = bericht.get(id) as { id: number; user_id: number; raw_path: string | null; body_html: string | null } | undefined;
+      if (!r) return;
       const raw = r.raw_path ? await leesLokaal(r.raw_path).catch(() => null) : null, a = raw && afmeldenUit(raw, r.body_html);
       if (a) zet.push([r.id, r.user_id, a]);
     };
     const sinds = Date.now() - JAAR, stap = 200;
     let klaar = true;
-    for (const r of db.prepare(`${SELECT} AND id > ? ORDER BY id LIMIT ${stap}`).all(sinds, stand.hoog) as Parameters<typeof lees>[0][]) { if (Date.now() > eind) { klaar = false; break; } await lees(r); stand.hoog = r.id; }
+    for (const id of db.prepare(`${WELKE} AND id > ? ORDER BY id LIMIT ${stap}`).pluck().all(sinds, stand.hoog) as number[]) { if (Date.now() > eind) { klaar = false; break; } await lees(id); stand.hoog = id; }
     if (klaar && n < stap) {
       stand.hoog = hoogste;
-      const oud = db.prepare(`${SELECT} AND id < ? ORDER BY id DESC LIMIT ${stap}`).all(sinds, stand.laag) as Parameters<typeof lees>[0][];
+      const oud = db.prepare(`${WELKE} AND id < ? ORDER BY id DESC LIMIT ${stap}`).pluck().all(sinds, stand.laag) as number[];
       if (!oud.length) stand.laag = 0;
-      for (const r of oud) { if (Date.now() > eind) break; await lees(r); stand.laag = r.id; }
+      for (const id of oud) { if (Date.now() > eind) break; await lees(id); stand.laag = id; }
     }
     if (!runtime.isLeader()) return 0;
     db.transaction(() => {

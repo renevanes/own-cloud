@@ -13,6 +13,7 @@ process.env.GMAIL_IMAP_HOST = "127.0.0.1"; process.env.GMAIL_IMAP_PORT = "1"; //
 process.env.MAILKOPIE_TEST_IMAP = postvak.address; process.env.MAILKOPIE_TEST_MICROSOFT = microsoft.url;
 const { buildApp } = await import("../../src/server.js");
 const { setPassword, createToken } = await import("../../src/auth.js");
+(await import("../../src/druk.js")).meter.rust = () => 0; // drie servers en browsers op één machine haperen vaak; de proeven wachten niet op uitrusten
 const { db, setSetting } = await import("../../src/db.js");
 const { registreerOnderdeel } = await import("../../src/gebruik/index.js");
 const { storeRawMessage } = await import("../../src/mail/store.js");
