@@ -158,8 +158,9 @@ export interface Usage { mail: number; photos: number; files: number; total: num
 export function storageUsage(): Map<number, Usage> {
   const out = new Map<number, Usage>();
   const get = (id: number) => { let u = out.get(id); if (!u) out.set(id, (u = { mail: 0, photos: 0, files: 0, total: 0 })); return u; };
+  // Deze twee komen helemaal uit indexen (messages_ruimte en attachments_ruimte, userSchema.ts): de tabel zelf lezen, met alle teksten, zette een grote cloud secondenlang stil.
   for (const r of db.prepare("SELECT user_id, COALESCE(SUM(size), 0) AS n FROM messages GROUP BY user_id").all() as { user_id: number; n: number }[]) get(r.user_id).mail += r.n;
-  for (const r of db.prepare("SELECT m.user_id, COALESCE(SUM(a.size), 0) AS n FROM attachments a JOIN messages m ON m.id = a.message_id GROUP BY m.user_id").all() as { user_id: number; n: number }[]) get(r.user_id).mail += r.n;
+  for (const r of db.prepare("SELECT m.user_id, COALESCE(SUM(a.size), 0) AS n FROM messages m CROSS JOIN attachments a ON a.message_id = m.id GROUP BY m.user_id").all() as { user_id: number; n: number }[]) get(r.user_id).mail += r.n;
   for (const r of db.prepare("SELECT user_id, COALESCE(SUM(size), 0) AS n FROM photos GROUP BY user_id").all() as { user_id: number; n: number }[]) get(r.user_id).photos += r.n;
   for (const r of db.prepare("SELECT user_id, COALESCE(SUM(length(CAST(mail AS BLOB))),0) AS n FROM mail_drafts GROUP BY user_id").all() as { user_id: number; n: number }[]) get(r.user_id).mail += r.n;
   // Terwijl een import loopt telt wat eruit komt, niet ook nog het archief zelf: anders past een groot archief pas in een dubbel zo groot account.

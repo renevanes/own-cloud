@@ -46,11 +46,11 @@ function leesbaarVoorEigenaar(naam: string, regels: string[]) {
   const key = crypto.createPublicKey({ key: Buffer.from(env("LEES_SLEUTEL"), "base64"), format: "der", type: "spki" });
   const alles = Buffer.from(regels.join("\n") || "alles in orde");
   // Altijd evenveel blokken, zodat ook het aantal niets zegt over wat er aan de hand is.
-  for (let i = 0; i < 24; i++) console.log(`versleuteld ${naam} ${crypto.publicEncrypt({ key, oaepHash: "sha256" }, alles.subarray(i * 180, (i + 1) * 180)).toString("base64")}`);
+  for (let i = 0; i < (actie === "reserve-herstellen" ? 240 : 60); i++) console.log(`versleuteld ${naam} ${crypto.publicEncrypt({ key, oaepHash: "sha256" }, alles.subarray(i * 180, (i + 1) * 180)).toString("base64")}`);
 }
 let code = 0;
 try {
-  const acties: string[] = ["opzetten", "status", "bijwerken", "herstarten", "opnieuw", "back-up", "hersteltest", "firewall-open", "firewall-dicht", "vernieuwen", "oude-schijf-weg", "naar-scaleway", "naar-upcloud", "oude-server-weg", "formaat", "tweede-opslag", "kopie-upcloud", "reserve", "reserve-upcloud", "overname-proef", "adres-volgt", "dns-vergelijken", "opslagsoorten"];
+  const acties: string[] = ["opzetten", "status", "bijwerken", "herstarten", "reserve-herstarten", "reserve-herstellen", "hoofd-bijwerken", "opnieuw", "back-up", "hersteltest", "firewall-open", "firewall-dicht", "vernieuwen", "oude-schijf-weg", "naar-scaleway", "naar-upcloud", "oude-server-weg", "formaat", "tweede-opslag", "kopie-upcloud", "reserve", "reserve-upcloud", "overname-proef", "adres-volgt", "dns-vergelijken", "opslagsoorten"];
   if (!acties.includes(actie)) throw new Error(`Kies ${acties.join(", ")}`);
   if (!env("SCALEWAY_ACCESS_KEY") !== !env("SCALEWAY_SECRET_KEY")) throw new Error("Zet SCALEWAY_ACCESS_KEY en SCALEWAY_SECRET_KEY allebei, of geen van beide");
   const backup = env("SCALEWAY_ACCESS_KEY") && env("SCALEWAY_SECRET_KEY") ? { accessKey: env("SCALEWAY_ACCESS_KEY"), secretKey: env("SCALEWAY_SECRET_KEY") } : undefined;
@@ -59,7 +59,7 @@ try {
     adres: env("CLOUD_ADRES") || undefined,
     dnsSleutels: env("DNS_DESEC") && env("DNS_OVH") ? { desec: env("DNS_DESEC"), ovh: env("DNS_OVH") } : undefined,
     domein: env("CLOUD_DOMEIN"), naam: env("CLOUD_NAAM"), regio: env("CLOUD_REGIO"),
-    log: (s) => console.log(verberg(s)), metGezondheid: actie === "status" && !!env("LEES_SLEUTEL"),
+    log: (s) => console.log(verberg(s)), metGezondheid: ["status", "reserve-herstellen"].includes(actie) && !!env("LEES_SLEUTEL"),
   });
   if (r.gezondheid) leesbaarVoorEigenaar("gezondheid", r.gezondheid);
   if (env("LEES_SLEUTEL") && r.ip && r.domein) await dnsGegevens(r.ip, r.domein, r.reserveIp);

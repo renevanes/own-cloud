@@ -34,10 +34,15 @@ test("elke link naar de site zelf en naar de broncode bestaat", () => {
   assert.doesNotMatch(lees("stijl.css"), /url\("?(?:https?:|\/)/);
 });
 
-test("de prijzen zijn die uit de code, en bestellen staat er als nog niet mogelijk", () => {
+test("de prijzen zijn die uit de code, en een abonnement staat er als iets voor later", () => {
   for (const b of HETZNER_BUNDLES) { assert.ok(lees("prijzen.html").includes(`€&nbsp;${b.monthly.value.replace(".", ",")}`)); assert.ok(lees("en/prijzen.html").includes(`€&nbsp;${b.monthly.value}`)); }
-  assert.match(lees("prijzen.html"), /nog geen abonnement bestellen/);
-  assert.match(lees("index.html"), /Bestellen kan nog niet/);
+  assert.match(lees("prijzen.html"), /zodra bestellen opengaat/);
+  assert.match(lees("index.html"), /abonnementen volgen/);
+  assert.match(lees("index.html"), /Straks vanaf/);
+});
+
+test("de licentie van de stem vraagt om deze vermelding; hij staat in de voet van elke pagina", () => {
+  for (const f of alle) assert.match(lees(f), f.startsWith("en/") ? /voice in the films is computer-generated/ : /stem in de films is een computerstem/, f);
 });
 
 test("de verdeling van de prijs telt op tot de prijs, en er blijft iets over", () => {
@@ -52,4 +57,8 @@ test("de verdeling van de prijs telt op tot de prijs, en er blijft iets over", (
 
 test("geen adressen van iemands eigen cloud of mail", () => {
   for (const f of alle) assert.doesNotMatch(lees(f), /esape|mijndomein|@[\w-]+\.\w|\b\d{1,3}(?:\.\d{1,3}){3}\b/i, f);
+});
+
+test("onderaan elke pagina staan de versie van de site en de dag van de laatste wijziging", () => {
+  for (const f of alle) assert.match(lees(f), f.startsWith("en/") ? /Version \d+ of this site, updated on \d+ \w+ \d{4}/ : /Versie \d+ van deze site, bijgewerkt op \d+ \w+ \d{4}/, f);
 });
