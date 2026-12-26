@@ -1,5 +1,12 @@
 [
   {
+    "version": "1.204",
+    "date": "2026-12-26",
+    "changes": [
+      "Voor noodgevallen is er een aparte noodsleutel, die GitHub pas geeft na jouw goedkeuring. Je inlogwachtwoord hoeft daar dan niet meer te staan"
+    ]
+  },
+  {
     "version": "1.203",
     "date": "2026-12-26",
     "changes": [
