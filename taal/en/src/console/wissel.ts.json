@@ -56,5 +56,7 @@
  "De reserve antwoordt gewoon; herstarten is niet nodig": "The standby is answering; no restart needed",
  "De server van de reserve is bij Scaleway niet te vinden; er is niets veranderd": "The standby's server can't be found at Scaleway; nothing has changed",
  "De server in {0} start opnieuw, met dezelfde schijf": "The server in {0} is restarting, with the same disk",
- "De reserve antwoordt weer": "The standby is answering again"
+ "De reserve antwoordt weer": "The standby is answering again",
+ "opslag {0}: {1} volledige back-ups (laatste {2}, stand {3}), {4} delen, {5} daarna (tot {6}); lijst duurde {7} ms": "",
+ "opslag {0}: niet te lezen": ""
 }

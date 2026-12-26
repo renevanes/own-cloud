@@ -1,3 +1,4 @@
+import { listChain } from "../cluster/backup.js";
 /**
  * Twee aanbieders voor "Mijn cloud": UpCloud en Scaleway. Je gegevens staan altijd in de opslag van allebei; je cloud draait
  * op één server, bij één van de twee. 'naar-scaleway' en 'naar-upcloud' zetten hem over:
@@ -113,6 +114,11 @@ export async function wissel(actie: Actie, o: Opties): Promise<Uitkomst | null> 
       if (gezondheid && reserveIp) {
         const pagina = await vraag(reserveIp, host, "/healthz").then((a) => String(a.status), (e) => (e as Error).message);
         gezondheid.unshift(`reserve: /healthz geeft ${pagina}, webserver ${await webserver(reserveIp, host) ? "antwoordt" : "antwoordt niet"}`);
+        // Hoeveel een server moet ophalen als hij zijn database uit de opslag terughaalt, en hoe lang alleen al de lijst duurt.
+        for (const st of c.stores) {
+          const t0 = Date.now(), k = await listChain(makeStore(st)).catch(() => null), nieuwste = k?.snapshots[0];
+          gezondheid.unshift(k ? `opslag ${st.name}: ${k.snapshots.length} volledige back-ups (laatste ${nieuwste ? new Date(nieuwste.ts).toISOString().slice(5, 16) : "geen"}, stand ${nieuwste?.seq}), ${k.segments.length} delen, ${k.segments.filter((x) => x.end > (nieuwste?.seq ?? 0)).length} daarna (tot ${k.segments.at(-1)?.end}); lijst duurde ${Date.now() - t0} ms` : `opslag ${st.name}: niet te lezen`);
+        }
       }
       return { domein, draait: ok, ...(gezondheid ? { gezondheid } : {}), ...(oudIp ? { ip: oudIp } : {}), ...(reserveIp ? { reserveIp } : {}) };
     }
