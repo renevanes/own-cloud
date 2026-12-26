@@ -10,6 +10,7 @@
 import { meld } from "../meldingen/index.js";
 import { registreerSoort } from "../meldingen/soorten.js";
 import { OWNER_ID } from "../users.js";
+import { keuze, klaar, mag, vertel } from "../onderhoud/keuze.js";
 import { vraagStand } from "./opstart.js";
 import { place } from "./places.js";
 import type { ClusterService, NodeRow } from "./service.js";
@@ -58,6 +59,7 @@ async function ronde(svc: ClusterService, nu: number, vraag: typeof vraagStand) 
       if (!s) continue;
       if (!s.weer) {
         s.weer = nu;
+        for (const a of ["herstarten", "vervangen"]) klaar(svc, `${a}:${n.id}:`);
         if (s.gemeld) {
           const min = Math.max(1, Math.round((nu - s.sinds) / MIN));
           svc.event("stil", `${place(n)} werkt weer, na ${min} minuten`);
@@ -94,16 +96,19 @@ async function ronde(svc: ClusterService, nu: number, vraag: typeof vraagStand) 
       svc.event("stil", `${place(n)} geeft al ${Math.round(duur / MIN)} minuten geen antwoord`, "warn");
       meld(OWNER_ID, "cloud.server", { titel: `${place(n)} doet even niet mee`, link: "bewaking", sleutel: `server:${n.id}:${s.sinds}`,
         tekst: haaltTerug ? "Je cloud werkt gewoon door. Deze server haalt je gegevens terug en doet daarna vanzelf weer mee."
+          : kan && keuze(svc, "herstarten").wijze === "vraag" ? "Je cloud werkt gewoon door. Duurt het langer dan tien minuten, dan vraagt hij of hij deze server opnieuw mag starten."
           : kan ? "Je cloud werkt gewoon door. Duurt het langer dan tien minuten, dan start hij deze server zelf opnieuw. Er wordt niets gewist."
           : "Je cloud werkt gewoon door. Deze server kan je cloud niet zelf opnieuw starten; doe dat bij de aanbieder als het lang duurt." });
     }
     const keren = (s.herstart ?? []).filter((t) => nu - t < ETMAAL);
     if (haaltTerug || !kan || duur < HERSTART_NA * factor || keren.length >= MAX_PER_ETMAAL || nu - (keren.at(-1) ?? 0) < TUSSEN * factor) continue;
+    if (!mag(svc, "herstarten", { sleutel: `${n.id}:${s.sinds}`, titel: `${place(n)} opnieuw starten?`, tekst: "Hij geeft al langer dan tien minuten geen antwoord. Er wordt niets gewist." }, nu)) continue;
     s.herstart = [...keren, nu];
     bewaar(); // eerst onthouden, dan doen: na een wissel van leider start een ander hem niet meteen nog eens
     try {
       await p!.restart!(n.server_id!, keren.length > 0);
       svc.event("stil", `${place(n)} is opnieuw gestart omdat hij niet antwoordde`, "warn");
+      vertel(svc, "herstarten", { sleutel: `${n.id}:${nu}`, titel: `${place(n)} is opnieuw gestart`, tekst: "Hij gaf te lang geen antwoord. Er is niets gewist." });
     } catch (e) {
       // Staat hij helemaal uit, dan is aanzetten wat hij nodig heeft.
       const aan = p!.power ? await p!.power(n.server_id!, true).then(() => true, () => false) : false;

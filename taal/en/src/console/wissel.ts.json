@@ -68,5 +68,9 @@
  "Je cloud antwoordt niet. Dan blijft de oude schijf voor de zekerheid staan.": "Your cloud is not responding. The old disk stays, to be safe.",
  "De oude schijf is weg": "The old disk is gone",
  "Er is geen oude schijf meer": "There is no old disk anymore",
- "Er is geen reserve bij UpCloud; er is niets veranderd. Leidt die nu zelf, kies dan eerst in de app bij je servers 'Hoofdcloud maken' voor de andere.": "There is no standby server at UpCloud; nothing has changed. If it is leading right now, first choose 'Make main cloud' for the other one in the app, under your servers."
+ "Er is geen reserve bij UpCloud; er is niets veranderd. Leidt die nu zelf, kies dan eerst in de app bij je servers 'Hoofdcloud maken' voor de andere.": "There is no standby server at UpCloud; nothing has changed. If it is leading right now, first choose 'Make main cloud' for the other one in the app, under your servers.",
+ "Het is niet bekend welke repository dit is; er is niets veranderd": "It is not known which repository this is; nothing has changed",
+ "Inloggen met CLOUD_WACHTWOORD lukt niet; er is niets veranderd": "Signing in with CLOUD_WACHTWOORD failed; nothing has changed",
+ "Aanzetten lukte niet: {0}": "Turning it on failed: {0}",
+ "Je cloud accepteert het tijdelijke pasje van GitHub, en Onderhoud staat op 'Regel het voor mij'": "Your cloud accepts GitHub's temporary pass, and Maintenance is set to 'Handle it for me'"
 }

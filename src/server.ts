@@ -52,6 +52,7 @@ import { bedrijfInrichtRoutes } from "./bedrijfinrichten.js";
 import { meldRonde } from "./meldingen/rondes.js";
 import { erbijRonde } from "./delen/erbij.js";
 import { noodhulpRoutes } from "./noodhulp/index.js";
+import { GITHUB_ROUTE, onderhoudRoutes } from "./onderhoud/index.js";
 import { foutenRoutes } from "./fouten.js";
 import { installBlokkade } from "./security/blokkade.js";
 import { veiligheidRoutes } from "./security/veiligheid.js";
@@ -226,7 +227,7 @@ export async function buildApp() {
   });
   app.addHook("onRequest", async (req, reply) => {
     if (ownerOnly(req.routeOptions.url ?? req.url.split("?")[0], req.method)) return requireOwner(req, reply);
-    if (["POST", "PUT", "PATCH", "DELETE"].includes(req.method) && req.url.startsWith("/api/") && req.routeOptions.url !== BACKUP_ROUTE && !/^\/api\/(?:login|invite|v1)(?:\/|\?|$)/.test(req.url)) return requireAuth(req, reply);
+    if (["POST", "PUT", "PATCH", "DELETE"].includes(req.method) && req.url.startsWith("/api/") && req.routeOptions.url !== BACKUP_ROUTE && req.routeOptions.url !== GITHUB_ROUTE && !/^\/api\/(?:login|invite|v1)(?:\/|\?|$)/.test(req.url)) return requireAuth(req, reply);
   });
 
   app.setErrorHandler((err, _req, reply) => {
@@ -309,7 +310,7 @@ export async function buildApp() {
   await app.register(async (s) => meldingRoutes(s));
   await app.register(async (s) => standRoutes(s));
   await app.register(async (s) => foutenRoutes(s));
-  await app.register(async (s) => veiligheidRoutes(s)); await app.register(async (s) => eisenRoutes(s)); await app.register(async (s) => gastenBeheer(s)); await app.register(async (s) => noodhulpRoutes(s));
+  await app.register(async (s) => veiligheidRoutes(s)); await app.register(async (s) => eisenRoutes(s)); await app.register(async (s) => gastenBeheer(s)); await app.register(async (s) => noodhulpRoutes(s)); await app.register(async (s) => onderhoudRoutes(s));
   await app.register(async (s) => outboxRoutes(s));
   await app.register(async (s) => gemakRoutes(s));
   for (const g of [mailgedrag, agendagedrag]) await app.register(async (s) => g.routes(s));

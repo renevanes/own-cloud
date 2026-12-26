@@ -39,14 +39,14 @@ import { kijkOpslagsoorten } from "./opslagsoorten.js";
 import { proefOvername } from "./overname.js";
 import { zetReserveAan } from "./reserve.js";
 import { scw, scwProject } from "./extras.js";
-import { EXTRA, SLEUTEL, TWEEDE, TWEEDE_BUCKET, metGeduld, tweedeConfig, verpakSleutel, vraagServer, webserverKlaar, zoekExtra, type Actie, type Antwoord, type Opties } from "./mijncloud.js";
+import { inlogbewijs, EXTRA, SLEUTEL, TWEEDE, TWEEDE_BUCKET, metGeduld, tweedeConfig, verpakSleutel, vraagServer, webserverKlaar, zoekExtra, type Actie, type Antwoord, type Opties } from "./mijncloud.js";
 
 type Plek = "upcloud" | "scaleway";
 const NAAM = { upcloud: "UpCloud", scaleway: "Scaleway" };
 const CLUSTER = "mijn-cloud", ZONE = "nl-ams-1";
 const stad = (region: string | null) => ["scaleway", "hetzner", "upcloud"].flatMap((a) => getAdapter(a)!.servers!.regions).find((r) => r.id === region)?.city ?? "Amsterdam";
 /** Alles wat met een reserve ernaast nog kan. */
-const MET_RESERVE: Actie[] = ["status", "reserve-herstarten", "reserve-herstellen", "reserve-vervangen", "reserve-schone-schijf", "oude-schijf-weg", "hoofd-bijwerken", "reserve", "reserve-upcloud", "tweede-opslag", "kopie-upcloud", "overname-proef", "adres-volgt", "dns-vergelijken", "opslagsoorten"];
+const MET_RESERVE: Actie[] = ["status", "reserve-herstarten", "reserve-herstellen", "reserve-vervangen", "reserve-schone-schijf", "oude-schijf-weg", "hoofd-bijwerken", "reserve", "reserve-upcloud", "tweede-opslag", "kopie-upcloud", "overname-proef", "adres-volgt", "dns-vergelijken", "opslagsoorten", "pasje-aan"];
 type Uitkomst = { domein: string | null; draait: boolean; wachtOpDns?: boolean; ip?: string; reserveIp?: string; gezondheid?: string[] };
 
 /** Staat er in de kopie bij Scaleway meer dan één server? Dan kan de hoofdcloud ook bij UpCloud staan. */
@@ -136,6 +136,18 @@ export async function wissel(actie: Actie, o: Opties): Promise<Uitkomst | null> 
         }
       }
       return { domein, draait: ok, ...(gezondheid ? { gezondheid } : {}), ...(oudIp ? { ip: oudIp } : {}), ...(reserveIp ? { reserveIp } : {}) };
+    }
+    if (actie === "pasje-aan") {
+      // Eén keer met het wachtwoord; daarna is dat voor kijken en bijwerken niet meer nodig.
+      if (!o.repo) throw new Error("Het is niet bekend welke repository dit is; er is niets veranderd");
+      const token = (await vraag(oudIp!, host, "/api/login", { password: o.wachtwoord }, undefined, inlogbewijs(masterKey))).json?.token as string | undefined;
+      if (!token) throw new Error("Inloggen met CLOUD_WACHTWOORD lukt niet; er is niets veranderd");
+      try {
+        const r = await vraag(oudIp!, host, "/api/onderhoud", { stand: "regel", github: o.repo, password: o.wachtwoord }, token);
+        if (r.status !== 200) throw new Error(`Aanzetten lukte niet: ${r.json?.error ?? r.status}`);
+      } finally { await vraag(oudIp!, host, "/api/logout", {}, token).catch(() => {}); }
+      stap("Je cloud accepteert het tijdelijke pasje van GitHub, en Onderhoud staat op 'Regel het voor mij'");
+      return { domein, draait: true };
     }
     if (actie === "hoofd-bijwerken") {
       await hoofdBijwerken({ c, met, stores: c.stores.map((st) => makeStore(st)), zoek: o.nieuwste, log: o.log, wachtMs: wacht, maxWachtMs: o.maxWachtMs ?? 15 * 60_000 });

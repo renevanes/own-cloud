@@ -11,6 +11,7 @@ import { imageUrls, userData } from "./cloudinit.js";
 import { isNotLeader } from "./fence.js";
 import type { Placement } from "./config.js";
 import { place, role } from "./places.js";
+import { klaar, mag, vertel } from "../onderhoud/keuze.js";
 import { stilSinds } from "./stil.js";
 import { zelfdeServer } from "./zelfdeserver.js";
 import type { ClusterService, NodeRow } from "./service.js";
@@ -374,6 +375,10 @@ export async function autoHeal(svc: ClusterService) {
     if (Date.now() - last > pol.autoReplaceAfterMin * 60_000) {
       const to = choosePlacement(svc, n.kind, { provider: n.provider, region: n.region });
       if (!to) continue;
+      const keer = `${n.id}:${n.server_id}`;
+      if (!mag(svc, "vervangen", { sleutel: keer, titel: `${place(n)} vervangen door een nieuwe server?`, tekst: `Hij geeft al lang geen antwoord. De nieuwe komt in ${place(to)} en krijgt alle gegevens. Daarna gaat de oude weg.` })) continue;
+      klaar(svc, `vervangen:${n.id}`);
+      vertel(svc, "vervangen", { sleutel: keer, titel: `${place(n)} wordt vervangen`, tekst: `Hij gaf te lang geen antwoord. Er komt een nieuwe server in ${place(to)}; daarna gaat de oude weg. Je cloud werkt gewoon door.` });
       svc.event("heal", `${place(n)} is ${Math.max(1, Math.round((Date.now() - last) / 60_000))} min onbereikbaar en wordt vervangen door een server in ${place(to)}`, "warn");
       createJob(svc, "move", { nodeId: n.id, to, kind: n.kind });
       busyNodes.add(n.id);
