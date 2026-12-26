@@ -1,2 +1,0 @@
-Bij Mijn cloud, Onderhoud kies je wat je cloud zelf doet en wat hij eerst vraagt: bijwerken, een server opnieuw starten en een kapotte server vervangen
-Je cloud kan onderhoud vanuit GitHub herkennen aan een tijdelijk pasje, zodat daar geen wachtwoord meer voor nodig is
