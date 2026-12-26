@@ -5,6 +5,7 @@ import { requireAuth, uid } from "./auth.js";
 import { OWNER_ID, findLogin, getUser, listUsers } from "./users.js";
 import { integer, object, string } from "./apiContract.js";
 
+import { plaatsNieuw } from "./omgevingen/index.js";
 import { runtime } from "./cluster/runtime.js";
 import { regels, VOOR_GASTEN } from "./inlogregels.js";
 import { meld } from "./meldingen/index.js";
@@ -17,6 +18,8 @@ import { eindeMis, eindes, zetEinde } from "./delen/einde.js";
 
 export type SharedKind = "calendar" | "album" | "file" | "tasklist" | "note" | "addressbook";
 const TABLE = { calendar: "calendars", album: "albums", file: "files", tasklist: "task_lists", note: "user_notes", addressbook: "adresboeken" } as const;
+/** Hoe hetzelfde ding bij een omgeving heet (src/omgevingen). */
+const OMG = { calendar: "agenda", album: "album", file: "bestand", tasklist: "takenlijst", note: "notitie", addressbook: "adresboek" } as const;
 const PRULLENBAK: SharedKind[] = ["file", "note"];
 /** Zonder deze functie op elke server kan iets nieuws nog niet gedeeld worden. */
 const NODIG: Partial<Record<SharedKind, { functie: string; nog: string }>> = {
@@ -161,6 +164,8 @@ export function sharingRoutes(app: FastifyInstance) {
     db.transaction(() => {
       db.prepare("UPDATE resource_shares SET status=? WHERE id=?").run(req.body.accept ? "accepted" : "declined", row.id);
       if (!req.body.accept) doetNietMeerMee(row); else if (row.kind === "tasklist" && row.role === "read") uitTeam(row.resource_id, row.member_id);
+      // Aangenomen met een omgeving open: daar hoort het dan bij jou. De ander ziet dat niet.
+      if (req.body.accept) plaatsNieuw(req, uid(req), OMG[row.kind as SharedKind], row.resource_id);
     })();
     for (const naar of groep(row.owner_id) ? ledenVan(row.owner_id).filter((l) => l.beheer).map((l) => l.id) : [row.owner_id]) meld(naar, "delen.antwoord", { vertaald: true, titel: vertaalBericht(taalVoor(naar), req.body.accept ? `${getUser(row.member_id)?.name ?? "Iemand"} doet mee` : `${getUser(row.member_id)?.name ?? "Iemand"} doet niet mee`, { los: true }), tekst: naamVan(row.kind, row.resource_id), link: "instellingen/delen" });
     return { ok: true };

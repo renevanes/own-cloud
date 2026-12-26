@@ -31,5 +31,15 @@
  "{0} hoort bij {1}, maar je schrijft vanuit {2}.": "{0} belongs to {1}, but you are writing from {2}.",
  "Versturen als {0}": "Send as {0}",
  "Toch zo versturen": "Send like this anyway",
- "Bestanden en foto's: {0}": "Files and photos: {0}"
+ "Bestanden en foto's: {0}": "Files and photos: {0}",
+ "Samen in {0}": "Together in {0}",
+ "Hier doet nog niemand mee.": "Nobody has joined here yet.",
+ "Alleen jij": "Only you",
+ "Wat deel je": "What do you share",
+ "Een nieuwe map": "A new folder",
+ "Naam van de map": "Folder name",
+ "Later kun je meer delen, met Delen bij een map, lijst, agenda of album.": "You can share more later, with Share on a folder, list, calendar or album.",
+ "Gast, ziet {0}": "Guest, sees {0}",
+ "Ziet {0}": "Sees {0}",
+ "Anderen zien alleen wat je met ze deelt, niet deze omgeving.": "Others only see what you share with them, not this space."
 }

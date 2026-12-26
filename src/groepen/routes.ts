@@ -12,6 +12,7 @@ import { vertaalBericht } from "../taal/berichten.js";
 import { taalVoor } from "../taal/gebruiker.js";
 import { OWNER_ID, adresFout, deleteUserData, getUser, listUsers, mailDomain, usersBlocked } from "../users.js";
 import { deelMetGroep, delingenVan, zetGroepsleden, zetPostvak } from "./delen.js";
+import { omgevingen, plaatsNieuw } from "../omgevingen/index.js";
 import { alleGroepen, beheertGroep, groep, groepenVan, isGroepslid, ledenVan, type Groep } from "./index.js";
 
 export const GROEPEN_FEATURE = "groepen-v1";
@@ -57,7 +58,7 @@ const geldigeNaam = (s: string) => { const n = s.replace(/[\u0000-\u001f\u007f]/
 function welkom(id: number, had: number[], door: number) {
   const naam = groep(id)!.naam;
   for (const l of ledenVan(id)) if (!had.includes(l.id) && l.id !== door)
-    meld(l.id, "delen.groep", { titel: vertaalBericht(taalVoor(l.id), `Je zit nu in de groep ${naam}`), vertaald: true, tekst: vertaalBericht(taalVoor(l.id), "Wat de groep deelt, staat meteen bij jou."), link: "instellingen/groepen" });
+    meld(l.id, "delen.groep", { titel: vertaalBericht(taalVoor(l.id), `Je zit nu in de groep ${naam}`), vertaald: true, tekst: vertaalBericht(taalVoor(l.id), omgevingen(l.id).length > 1 ? "Wat de groep deelt, staat meteen bij jou. Je kiest zelf in welke omgeving." : "Wat de groep deelt, staat meteen bij jou."), link: "instellingen/groepen" });
 }
 
 export function groepRoutes(app: FastifyInstance) {
@@ -99,6 +100,7 @@ export function groepRoutes(app: FastifyInstance) {
       zetDelen(nieuw, b.delen ?? []);
       return nieuw;
     })();
+    if (isGroepslid(id, uid(req))) plaatsNieuw(req, uid(req), "groep", id);
     welkom(id, [], uid(req));
     return { id, ...stand(uid(req)) };
   });

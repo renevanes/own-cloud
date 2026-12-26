@@ -11,5 +11,6 @@
  "Alleen de eigenaar van de cloud geeft een groep een adres": "Only the owner of the cloud can give a group an address",
  "Deze groep heeft al een adres": "This group already has an address",
  "Typ ter bevestiging de naam {0}": "Type the name {0} to confirm",
- "Deze persoon zit al in de groep": "This person is already in the group"
+ "Deze persoon zit al in de groep": "This person is already in the group",
+ "Wat de groep deelt, staat meteen bij jou. Je kiest zelf in welke omgeving.": "What the group shares is available to you right away. You choose which space it goes in."
 }
