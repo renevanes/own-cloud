@@ -149,4 +149,11 @@ export function clusterRoutes(app: FastifyInstance) {
     }
     return { ok: true, update: updates.updateSummary(svc) };
   });
+
+  /** Terug naar een versie die hier al goed draaide (vorige.ts). */
+  app.post<{ Body: { version?: string } }>("/api/cluster/terug", async (req, reply) => {
+    if (!svc?.db) return reply.code(400).send({ error: "Geen cluster" });
+    try { await updates.gaTerug(svc, String(req.body?.version ?? "")); } catch (e) { return reply.code(409).send({ error: (e as Error).message }); }
+    return { ok: true, update: updates.updateSummary(svc) };
+  });
 }

@@ -16,6 +16,8 @@ Hij draait vanzelf, één keer per server, na de oude genummerde migraties in `s
 groeit niet meer.
 
 - Gebruik altijd `IF NOT EXISTS`: servers met verschillende versies draaien naast elkaar.
+- Alleen iets toevoegen: geen tabel of kolom weghalen, hernoemen of omzetten. Een cloud kan terug naar een eerdere versie, en die
+  werkt dan met jouw tabellen (`test/vorige.test.ts` let hierop).
 - Reken niet op de volgorde ten opzichte van een migratie die iemand anders tegelijk maakt; die kan later uitkomen met een
   eerder nummer, en draait dan alsnog.
 - Hernoem of wijzig een uitgekomen migratie nooit; maak een nieuwe.
