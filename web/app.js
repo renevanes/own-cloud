@@ -815,15 +815,16 @@ function drawAlbum() {
 async function uploadFiles(files) {
   const list = [...files], album = ph.album;
   if (album?.role === "read") return; // slepen naar een album dat je alleen mag bekijken
-  let done = 0, added = 0, dup = 0;
+  let done = 0, added = 0, dup = 0, wacht = 0; const naar = "/api/photos/upload" + (album ? `?album=${album.id}` : ""), later = features.offline.files;
   for (let i = 0; i < list.length; i += 5) {
     const fd = new FormData();
     for (const f of list.slice(i, i + 5)) { fd.append("lastModified", String(f.lastModified)); fd.append("file", f, f.name); }
-    const res = await api("/api/photos/upload" + (album ? `?album=${album.id}` : ""), { method: "POST", body: fd });
+    let res = null; try { if (!await later.weg()) res = await api(naar, { method: "POST", body: fd }); } catch (err) { if (err.status && err.status < 502) throw err; if (!(await features.offline.wachtAan())) throw err; }
+    if (!res) { res = []; for (const f of list.slice(i, i + 5)) { if (!await later.wachten(f, naar)) throw new Error("De verbinding viel weg. Kies de foto's opnieuw."); wacht++; } }
     for (const r of res) { done++; if (r.duplicate) dup++; else if (r.id) added++; }
     $("#uploadStatus").textContent = `Uploaden… ${done}/${list.length}`;
   }
-  $("#uploadStatus").textContent = `${added} toegevoegd${dup ? `, ${dup} stond er al` : ""}`;
+  $("#uploadStatus").textContent = wacht ? (wacht === 1 ? "Eén foto gaat naar je cloud zodra er verbinding is." : `${wacht} foto's gaan naar je cloud zodra er verbinding is.`) : `${added} toegevoegd${dup ? `, ${dup} stond er al` : ""}`;
   // Is er net iets anders aan het laden, dan haalt dat de nieuwe foto's misschien nog niet op: alles opnieuw.
   if (await verversFotos().catch(() => false) === false) loadPhotos(true);
 }

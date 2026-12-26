@@ -11,5 +11,10 @@
  "Dit hoort bij iets wat niet kon worden bijgewerkt.": "This belongs to something that could not be updated.",
  "Je cloud gaf geen antwoord. Probeer het nog eens.": "Your cloud did not answer. Try again.",
  "De stopwatch is intussen ergens anders gestopt of opnieuw gestart.": "The stopwatch has since been stopped or restarted somewhere else.",
- "De stopwatch is ook ergens anders gestopt. Kijk of deze uren er al staan voordat je ze bijwerkt.": "The stopwatch was also stopped somewhere else. Check whether these hours are already there before you update them."
+ "De stopwatch is ook ergens anders gestopt. Kijk of deze uren er al staan voordat je ze bijwerkt.": "The stopwatch was also stopped somewhere else. Check whether these hours are already there before you update them.",
+ "script-src 'none'; frame-ancestors 'self'": "script-src 'none'; frame-ancestors 'self'",
+ "default-src 'none'; style-src 'unsafe-inline'; media-src 'self'; img-src 'self'; frame-ancestors 'self'; sandbox": "default-src 'none'; style-src 'unsafe-inline'; media-src 'self'; img-src 'self'; frame-ancestors 'self'; sandbox",
+ "attachment; filename*=UTF-8''": "attachment; filename*=UTF-8''",
+ "Zonder verbinding kan een bestand hooguit 200 MB zijn. Kies het opnieuw als je verbinding hebt.": "Without a connection a file can be at most 200 MB. Choose it again when you have a connection.",
+ "Er is op dit apparaat geen ruimte meer om bestanden te laten wachten. Verbind eerst met je cloud.": "There is no more room on this device to keep files waiting. Connect to your cloud first."
 }

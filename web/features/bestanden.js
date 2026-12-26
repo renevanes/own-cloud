@@ -198,17 +198,24 @@ export function createBestanden({ api, esc, me, offline, mailen, akkoord, bijlag
   // ───────── Uploaden ─────────
 
   const queue = []; let running = null;
-  function send(file, map, onProgress) {
+  async function send(file, map, onProgress) {
+    const naar = "/api/bestanden/upload" + (map ? "?map=" + map : "");
+    // Weten we dat je cloud weg is, of hoort het bij een map die hij nog niet kent, dan wacht het bestand hier.
+    if ((map < 0 || await offline.weg()) && await offline.wachten(file, naar)) return { wacht: true };
+    try { return await stuur(file, naar, onProgress); }
+    catch (err) { if (err.weg && await offline.wachten(file, naar)) return { wacht: true }; throw err; }
+  }
+  function stuur(file, naar, onProgress) {
     return new Promise((resolve, reject) => {
       const x = new XMLHttpRequest(), fd = new FormData();
       fd.append("lastModified", String(file.lastModified)); fd.append("file", file, file.name);
-      x.open("POST", "/api/bestanden/upload" + (map ? "?map=" + map : ""));
+      x.open("POST", naar);
       x.upload.onprogress = (e) => onProgress(e.loaded / Math.max(1, e.total));
-      x.onerror = () => reject(new Error("De verbinding viel weg. Kies het bestand opnieuw.")); x.onabort = () => reject(Object.assign(new Error("Gestopt"), { stopped: true }));
+      x.onerror = () => reject(Object.assign(new Error("De verbinding viel weg. Kies het bestand opnieuw."), { weg: true })); x.onabort = () => reject(Object.assign(new Error("Gestopt"), { stopped: true }));
       x.onload = () => {
-        let r; try { r = JSON.parse(x.responseText); } catch { r = {}; }
+        let r; try { r = JSON.parse(x.responseText); } catch { r = { geen: true }; }
         if (r.uncertain) resolve({ later: true }); // staat er, alleen loopt de tweede kopie van een groot bestand nog
-        else if (x.status !== 200) reject(new Error(r.error || "Uploaden lukte niet")); else r[0]?.fout ? reject(new Error(r[0].fout)) : resolve(r[0] ?? {});
+        else if (x.status !== 200) reject(Object.assign(new Error(r.error || "Uploaden lukte niet"), { weg: x.status >= 502 && !!r.geen })); else r[0]?.fout ? reject(new Error(r[0].fout)) : resolve(r[0] ?? {});
       };
       running.xhr = x; x.send(fd);
     });
@@ -216,19 +223,19 @@ export function createBestanden({ api, esc, me, offline, mailen, akkoord, bijlag
   async function upload(files, map = st.map) {
     queue.push(...[...files].map((f) => ({ file: f.file ?? f, map: f.file ? f.map : map })));
     if (running || !queue.length) return;
-    running = {}; let done = 0, double = 0; const errors = [];
-    const total = () => done + double + errors.length + queue.length;
+    running = {}; let done = 0, double = 0, wacht = 0; const errors = [];
+    const total = () => done + double + wacht + errors.length + queue.length;
     busy.hidden = false; busy.innerHTML = `<span class="grow"></span><button type="button" class="ghost">Stoppen</button><i class="bar"><i></i></i>`;
     $("button", busy).onclick = () => { queue.length = 0; running?.xhr?.abort(); };
     while (queue.length) {
-      const { file, map: target } = queue[0], n = done + double + errors.length + 1;
+      const { file, map: target } = queue[0], n = done + double + wacht + errors.length + 1;
       $("span", busy).textContent = `${file.name}${total() > 1 ? ` (${n} van ${total()})` : ""}`;
-      try { const r = await send(file, target, (p) => { $(".bar i", busy).style.width = `${Math.round(p * 100)}%`; }); queue.shift(); r.dubbel ? double++ : done++; }
+      try { const r = await send(file, target, (p) => { $(".bar i", busy).style.width = `${Math.round(p * 100)}%`; }); queue.shift(); if (r.wacht) wacht++; else if (r.dubbel) double++; else done++; }
       catch (err) { if (err.stopped) break; queue.shift(); errors.push(`${file.name}: ${err.message}`); }
       if (target === st.map && !st.trash) load();
     }
     running = null;
-    busy.innerHTML = `<span class="grow">${esc([done ? `${done} ${done === 1 ? "bestand staat" : "bestanden staan"} in je cloud.` : "", double ? `${double} ${double === 1 ? "stond" : "stonden"} er al.` : "", ...errors.slice(0, 3)].filter(Boolean).join(" ") || "Gestopt.")}</span><button type="button" class="ghost">Sluiten</button>`;
+    busy.innerHTML = `<span class="grow">${esc([done ? `${done} ${done === 1 ? "bestand staat" : "bestanden staan"} in je cloud.` : "", double ? `${double} ${double === 1 ? "stond" : "stonden"} er al.` : "", wacht ? (wacht === 1 ? "Het bestand gaat naar je cloud zodra er verbinding is." : `${wacht} bestanden gaan naar je cloud zodra er verbinding is.`) : "", ...errors.slice(0, 3)].filter(Boolean).join(" ") || "Gestopt.")}</span><button type="button" class="ghost">Sluiten</button>`;
     $("button", busy).onclick = () => { busy.hidden = true; };
     if (!errors.length) { const now = busy.firstElementChild; setTimeout(() => { if (busy.firstElementChild === now) busy.hidden = true; }, 6000); }
     load();

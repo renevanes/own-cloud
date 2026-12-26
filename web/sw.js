@@ -116,6 +116,7 @@ function allowed(path, c) {
   if (c.contacts && path === "/api/contacts") return true;
   if (c.notes && /^\/api\/(notities(?:\/\d+)?|taken(?:\/(?:\d+|lijsten))?)$/.test(path)) return true;
   if (c.work && /^\/api\/(klanten(?:\/[0-9a-f-]{36})?|uren(?:\/(?:klok|inzicht|voorstellen))?|ritten|facturen|inkoop)$/.test(path)) return true;
+  if (c.files && /^\/api\/bestanden(?:\/\d+|\/gedeeld)?$/.test(path)) return true;
   return c.photos && /^\/api\/photos(?:\/(?:summary|tags|map|\d+\/(?:thumb|annotations)))?$/.test(path);
 }
 async function limitedBody(stream, maximum) {
@@ -166,7 +167,8 @@ async function ophalen(request, event, c) {
     return response;
   })();
   const bewaard = async () => {
-    const oud = await keptResponse(request, c) ?? (allowed(path, c) ? await uitVoorraad(request, c) : null);
+    const mappen = path === "/api/bestanden" && allowed(path, c) ? await uitVoorraad(request, c) : null; // de map zelf gaat voor de lijst met wat je offline bewaarde
+    const oud = mappen ?? await keptResponse(request, c) ?? (allowed(path, c) ? await uitVoorraad(request, c) : null);
     if (oud) event.waitUntil(zetWeg(true)); return oud && gelezen(request, oud, c);
   };
   try {
@@ -210,7 +212,7 @@ async function uitVoorraad(request, c) {
   return null;
 }
 /** Per lijst: welke filters we hier zelf kunnen toepassen. Staat er een ander filter in de vraag, dan moet dat in de bewaarde vraag hetzelfde zijn. */
-const ZELF = { "/api/events": ["from", "to"], "/api/taken": ["aantal", "vanaf", "van", "tot", "lijst"], "/api/notities": ["aantal", "vanaf"], "/api/mail/messages": ["limit"], "/api/uren": ["van", "tot", "aantal"], "/api/uren/voorstellen": ["van", "tot"], "/api/facturen": ["vandaag"] };
+const ZELF = { "/api/events": ["from", "to"], "/api/taken": ["aantal", "vanaf", "van", "tot", "lijst"], "/api/notities": ["aantal", "vanaf"], "/api/mail/messages": ["limit"], "/api/uren": ["van", "tot", "aantal"], "/api/uren/voorstellen": ["van", "tot"], "/api/facturen": ["vandaag"], "/api/bestanden": ["aantal", "vanaf"] };
 function ruimer(vraag, ander) {
   const zelf = ZELF[vraag.pathname]; if (!zelf) return false;
   const rest = (u) => [...u.searchParams].filter(([k]) => !zelf.includes(k)).sort().join("&");
@@ -257,6 +259,10 @@ function vul(mail = {}) {
       for (const pad of ["/api/klanten", "/api/uren/klok", `/api/uren/inzicht?jaar=${nu.getFullYear()}`, `/api/uren?van=${dag(-60)}&tot=${dag(30)}&aantal=500`, `/api/uren/voorstellen?van=${dag(-60)}&tot=${dag(30)}&tz=${encodeURIComponent(Intl.DateTimeFormat().resolvedOptions().timeZone)}`, `/api/facturen?wat=open&aantal=1&vandaag=${dag(0)}`, "/api/inkoop?aantal=1"]) await haal(pad);
     }
     for (const n of (await haal("/api/notities?aantal=200"))?.items.slice(0, 40) ?? []) await haal(`/api/notities/${n.id}`);
+    if (c.files) {
+      const lijst = (map) => haal(`/api/bestanden?${new URLSearchParams({ sorteer: "naam", aantal: 200, vanaf: 0, ...(map ? { map } : {}) })}`);
+      for (const m of ((await lijst())?.items ?? []).filter((x) => x.isMap).slice(0, 30)) await lijst(m.id);
+    }
     // Met meer postvakken vraagt de app ze samen op; `mail` is dan dat adres (offline.js).
     const vak = /^\?postvak=(alle|\d+)$/.test(mail.postvak ?? "") ? mail.postvak.replace("?", "&") : "", cache = await caches.open(PRIVATE + c.identity);
     await haal(`/api/mail/folders${vak && `?${vak.slice(1)}`}`);
@@ -265,6 +271,10 @@ function vul(mail = {}) {
       const pad = `/api/mail/messages/${m.id}`; if (await cache.match(pad)) continue;
       const r = await fetch(`${pad}/bekijk`, { cache: "no-store", credentials: "same-origin" }); if (r.status === 404) continue; if (!r.ok) return;
       await remember(new Request(new URL(pad, self.location.origin)), r, c);
+    }
+    for (const f of (await haal("/api/photos?limit=150") ?? []).slice(0, 60)) {
+      const pad = `/api/photos/${f.id}/thumb${f.bewerkt ? `?v=${f.bewerkt}` : ""}`; if (!f.has_thumb || await cache.match(pad)) continue;
+      const request = new Request(new URL(pad, self.location.origin), { credentials: "same-origin" }), r = await fetch(request); if (r.ok) await remember(request, r, c);
     }
     await table("meta", "put", { stand, op: Date.now() }, "voorraad");
   })().catch(() => { /* geen verbinding: de volgende keer weer */ }).finally(() => { vullen = undefined; });
@@ -374,11 +384,12 @@ self.addEventListener("message", (event) => {
         const user = await session(), current = await config();
         if (current?.identity !== identity(user)) await clear(!current || zelfde(current, user)); // wachtende wijzigingen van een ander gooit werkBij weg
         const choices = message.choices ?? {};
-        await table("meta", "put", { identity: identity(user), enabled: true, mail: !!choices.mail, calendar: !!choices.calendar, contacts: !!choices.contacts, notes: !!choices.notes, photos: !!choices.photos, work: !!choices.work, queue: !!choices.queue }, "config");
+        await table("meta", "put", { identity: identity(user), enabled: true, mail: !!choices.mail, calendar: !!choices.calendar, contacts: !!choices.contacts, notes: !!choices.notes, photos: !!choices.photos, work: !!choices.work, files: !!choices.files, queue: !!choices.queue }, "config");
         // Seed the account identity needed when reopening the shell offline.
         await rememberUser(user);
         value = { ok: true };
-      } else if (message.type === "sync") { await syncQueue(); value = { ok: true }; }
+      } else if (message.type === "bewaar-bestand") { await bewaarBestand(message); value = { ok: true }; }
+      else if (message.type === "sync") { await syncQueue(); value = { ok: true }; }
       else if (message.type === "push-aan") { await table("meta", "put", message.push, "push"); value = { ok: true }; }
       else if (message.type === "uitbreidingen") { await bewaarUitbreidingen(message.ids); value = { ok: true }; }
       else if (message.type === "keep-start") value = await keepStart(message.file);

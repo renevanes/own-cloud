@@ -13,13 +13,16 @@ const VELDEN = {
   taken: ["titel", "notitie", "lijst", "datum", "herinnering", "herhaal", "voor", "stand"], notities: ["titel", "tekst", "vast"],
   events: ["title", "location", "description", "start", "end", "all_day", "rrule", "calendar_id", "reminder_min"], contacts: ["name", "email", "phone", "foto", "boek"], mail: ["folder", "is_read", "is_starred"],
   uren: ["klant", "project", "dag", "minuten", "tekst", "declarabel", "soort", "bron"],
+  bestanden: ["naam", "map"], photos: ["is_favorite", "description", "taken_at"],
 };
 const LEEG = {
   taken: { notitie: "", lijst: null, datum: null, herinnering: null, herhaal: "", klaar: null }, notities: { titel: "", tekst: "", vast: false, weg: null, eigenaar: null, gedeeld: false, schrijven: true, deling: null, herhaal: null },
   events: { location: null, description: null, all_day: 0, rrule: null, reminder_min: null }, contacts: { email: "", phone: "", details: { emails: [], phones: [], adressen: [], verjaardag: "", bedrijf: "", notitie: "", groepen: [] } },
   uren: { klant: null, project: null, tekst: "", declarabel: false, soort: "werk", tarief: null, bedrag: 0, afspraak: null, gefactureerd: null, factuur: null },
+  bestanden: { map: null, isMap: true, grootte: 0, weg: null, soort: null, gedeeld: false },
 };
-const PADEN = { taken: "/api/taken", notities: "/api/notities", events: "/api/events", contacts: "/api/contacts", mail: "/api/mail/messages", uren: "/api/uren" }, NAAM = { taken: "titel", notities: "titel", events: "title", contacts: "name", uren: "tekst" };
+const PADEN = { taken: "/api/taken", notities: "/api/notities", events: "/api/events", contacts: "/api/contacts", mail: "/api/mail/messages", uren: "/api/uren", bestanden: "/api/bestanden", photos: "/api/photos" }, NAAM = { taken: "titel", notities: "titel", events: "title", contacts: "name", uren: "tekst", bestanden: "naam", photos: "filename" };
+const MAX_BESTAND = 200 * 1024 ** 2, MAX_BESTANDEN = 1024 ** 3; // wat je zonder verbinding toevoegt: per bestand, en samen
 const MAX_WACHT = 500, MAX_POST = 40 * 1024 ** 2;
 
 // ───────── Kleine hulpjes ─────────
@@ -77,6 +80,14 @@ function herken(method, url, body) {
   if (p === "/api/uren/klok" && method === "POST") return { soort: "klok", id: "klok", op: "start", body };
   if (p === "/api/uren/klok/stop" && method === "POST") return { soort: "klok", id: "klok", op: "stop", body };
   if (p === "/api/uren/week" && method === "PUT") return { soort: "week", items: body.items ?? [] };
+  const bestand = /^\/api\/bestanden\/(?:(map)|(-?\d+)(\/terugzetten)?)$/.exec(p);
+  if (bestand) {
+    const [, map, id, terug] = bestand;
+    if (map || terug) return method !== "POST" ? null : map ? { soort: "bestanden", op: "maak", velden: { naam: body.naam, map: body.map ?? null }, hergebruik: !!body.hergebruik } : { soort: "bestanden", id, op: "terug" };
+    return method === "DELETE" ? { soort: "bestanden", id, op: "weg" } : method === "PATCH" ? { soort: "bestanden", id, op: "wijzig", velden: uitBody("bestanden", body) } : null;
+  }
+  const foto = /^\/api\/photos\/(\d+)(\/restore)?$/.exec(p);
+  if (foto) return foto[2] ? (method === "POST" ? { soort: "photos", id: foto[1], op: "terug" } : null) : method === "DELETE" ? { soort: "photos", id: foto[1], op: "weg" } : method === "PATCH" ? { soort: "photos", id: foto[1], op: "wijzig", velden: uitBody("photos", body) } : null;
   const reeks = /^\/api\/events\/(-?\d+)\/reeks$/.exec(p);
   if (reeks && method === "POST") return { soort: "events", id: reeks[1], op: "reeks", keer: body.occurrence, deel: body.deel, velden: uitBody("events", body), tz: body.tz };
   const bericht = /^\/api\/mail\/messages\/(\d+)$/.exec(p);
@@ -116,6 +127,31 @@ function stapels(rijen, soort) {
   return st.sort((a, b) => Number(!!a.van) - Number(!!b.van)); // eerst de reeks zelf: wat eruit komt rekent daarop
 }
 const inLijst = (n) => { const { tekst, ...rest } = n; return tekst === undefined ? n : { ...rest, begin: tekst.replace(/\s+/g, " ").trim().slice(0, 120) }; };
+/** Een map in Bestanden, met wat je hier wijzigde en met de bestanden die nog weg moeten. */
+const alsBestand = (r) => ({ ...LEEG.bestanden, id: Number(r.item), naam: r.naam, map: r.map, isMap: false, grootte: r.grootte, gewijzigd: r.gewijzigd, soort: toonbaar(r.type), wacht: true });
+/** Alleen wat een browser zonder gevaar kan tonen; de rest is een download. */
+const toonbaar = (type) => (/^(image\/(png|jpeg|gif|webp|avif|bmp)|video\/[\w.-]+|audio\/[\w.-]+|application\/pdf|text\/plain)$/.test(type) ? type : null);
+function overBestanden(url, data, st, rijen) {
+  const p = url.searchParams, map = p.get("map") ?? ""; if (data.offline || p.get("q")) return data;
+  let items = [...data.items], { totaal } = data; const erbij = rijen.filter((r) => r.soort === "upload").map((r) => ({ id: r.item, nu: alsBestand(r) }));
+  for (const s of [...st, ...erbij]) {
+    const plek = items.findIndex((x) => String(x.id) === s.id), hoort = !s.weg && !p.get("prullenbak") && String(s.nu.map ?? "") === map && (!p.get("mappen") || s.nu.isMap);
+    if (plek >= 0) { if (hoort) items[plek] = { ...items[plek], ...s.nu, id: items[plek].id }; else { items.splice(plek, 1); totaal--; } }
+    else if (hoort) { totaal++; if (!Number(p.get("vanaf") ?? 0)) items.push({ ...s.nu, id: Number(s.id) }); }
+  }
+  const op = { nieuw: (a, b) => b.gewijzigd - a.gewijzigd, groot: (a, b) => b.grootte - a.grootte }[p.get("sorteer")] ?? ((a, b) => a.naam.localeCompare(b.naam, "nl"));
+  if (!p.get("prullenbak")) items.sort((a, b) => Number(b.isMap) - Number(a.isMap) || op(a, b));
+  return { ...data, totaal, items };
+}
+function overFotos(url, data, st) {
+  const p = url.searchParams, los = ["album", "videos", "q", "tag", "person", "gebied", "before", "trash"].some((k) => p.has(k)), rijen = [...data];
+  for (const s of st) {
+    const plek = rijen.findIndex((x) => String(x.id) === s.id), hoort = !s.weg && (!p.get("favorites") || !!s.nu.is_favorite);
+    if (plek >= 0) { if (hoort) rijen[plek] = { ...rijen[plek], ...s.nu }; else if (!p.get("trash")) rijen.splice(plek, 1); }
+    else if (hoort && !los && p.get("favorites") && s.nu.filename) rijen.push(s.nu);
+  }
+  return rijen.sort((a, b) => b.taken_at - a.taken_at || b.id - a.id);
+}
 /** Uren in een lijst, met de optelling die erbij hoort. */
 const urenPast = (p, u) => (!p.has("van") || u.dag >= p.get("van")) && (!p.has("tot") || u.dag <= p.get("tot")) && (!p.has("klant") || u.klant === p.get("klant")) && (!p.get("open") || u.declarabel && !u.gefactureerd && !u.afspraak);
 const urenSom = (items) => ({ totaal: items.length, minuten: items.reduce((n, u) => n + u.minuten, 0), zelf: items.reduce((n, u) => n + (u.door ? 0 : u.minuten), 0), declarabel: items.reduce((n, u) => n + (u.declarabel ? u.minuten : 0), 0) });
@@ -214,14 +250,16 @@ const wachtPost = (r) => ({ id: r.item, status: "wacht", created: r.created, upd
 async function bovenop(request, response, c) {
   const url = new URL(request.url), p = url.pathname;
   const soort = p === "/api/uren/klok" ? "klok" : Object.keys(PADEN).find((k) => p === PADEN[k] || p.startsWith(PADEN[k] + "/")) ?? (p === "/api/mail/folders" ? "mail" : p === "/api/mail/outbox" ? "post" : p === "/api/mail/drafts" ? "concept" : null);
-  if (!soort || !c?.queue || !response.ok || !vanCloud(response)) return response;
-  const rijen = (await wachtend(c)).filter((r) => r.soort === soort); if (!rijen.length) return response;
+  if (/\/inhoud\//.test(p) || !soort || !c?.queue || !response.ok || !vanCloud(response)) return response;
+  const rijen = (await wachtend(c)).filter((r) => r.soort === soort || soort === "bestanden" && r.doel === soort); if (!rijen.length) return response;
   let data = await response.clone().json(); const st = soort in PADEN ? stapels(rijen, soort) : [];
   if (soort === "post") {
     const eigen = wieVan(c).split(":")[1], vak = (u) => u.searchParams.get("postvak") ?? eigen;
     data = [...rijen.filter((r) => vak(new URL(r.url, url)) === vak(url)).map(wachtPost), ...data];
   } else if (soort === "concept") for (const r of rijen) { data = data.filter((d) => d.id !== r.item); if (r.op === "zet") data.unshift({ id: r.item, mail: r.body, updated: r.versies.at(-1) }); }
   else if (soort === "klok") data = { ...data, loopt: loopt(data.loopt, rijen) };
+  else if (p === "/api/bestanden") data = overBestanden(url, data, st, rijen);
+  else if (p === "/api/photos") data = overFotos(url, data, st);
   else if (p === "/api/uren") data = overUren(url, data, st);
   else if (p === "/api/uren/voorstellen") data = { ...data, items: data.items.filter((x) => !rijen.some((r) => r.velden?.bron === x.bron)) };
   else if (p === "/api/mail/folders") data = overMappen(data, st);
@@ -236,8 +274,21 @@ async function bovenop(request, response, c) {
 }
 /** Iets wat je zonder verbinding maakte en nog niet in je cloud staat; of het echte nummer als het er intussen wel staat. */
 async function alleenHier(request, c) {
-  const url = new URL(request.url), m = /^\/api\/(taken|notities|events|contacts|uren)\/(-\d+|wacht-[^/]+)(\/.*)?$/.exec(url.pathname); if (!m) return null;
+  const url = new URL(request.url), map = url.pathname === "/api/bestanden" && url.searchParams.get("map");
+  if (map && tijdelijk(map)) {
+    const naar = (await vertaling()).id[`bestanden:${map}`]; if (naar !== undefined) { url.searchParams.set("map", naar); return { request: new Request(url, { credentials: "same-origin" }) }; }
+    const rijen = (await wachtend(c)).filter((r) => r.soort === "bestanden" || r.doel === "bestanden"), st = stapels(rijen, "bestanden"), hier = st.find((x) => x.id === map); if (!hier || hier.weg) return { response: json({ error: "Niet gevonden" }, 404) };
+    const pad = []; for (let x = hier; x; x = st.find((y) => y.id === String(x.nu.map))) pad.unshift({ id: Number(x.id), name: x.nu.naam });
+    return { response: json(overBestanden(url, { pad, gedeeld: 0, totaal: 0, bewaarDagen: 30, items: [] }, st, rijen)) };
+  }
+  const m = /^\/api\/(taken|notities|events|contacts|uren|bestanden)\/(-\d+|wacht-[^/]+)(\/.*)?$/.exec(url.pathname); if (!m) return null;
   const naar = (await vertaling()).id[`${m[1]}:${m[2]}`]; if (naar !== undefined) return { request: new Request(new URL(`${PADEN[m[1]]}/${naar}${m[3] ?? ""}${url.search}`, url), { credentials: "same-origin" }) };
+  const upload = m[1] === "bestanden" && (await wachtend(c)).find((r) => r.soort === "upload" && r.item === m[2]);
+  if (upload && !m[3]) return { response: json(alsBestand(upload)) };
+  if (upload && m[3].startsWith("/inhoud/")) {
+    const type = toonbaar(upload.type), naam = encodeURIComponent(upload.naam);
+    return { response: new Response(upload.blob, { headers: { "Content-Type": type ?? "application/octet-stream", "X-Content-Type-Options": "nosniff", "Content-Security-Policy": type === "application/pdf" ? "script-src 'none'; frame-ancestors 'self'" : "default-src 'none'; style-src 'unsafe-inline'; media-src 'self'; img-src 'self'; frame-ancestors 'self'; sandbox", ...(type && !url.searchParams.has("download") ? {} : { "Content-Disposition": ["attachment; filename*=UTF-8''", naam].join("") }) } }) };
+  }
   const s = m[3] ? null : stapels(await wachtend(c), m[1]).find((x) => x.id === m[2]);
   return { response: s && !s.weg ? json(s.nu) : m[3] ? json({ error: "Dit kan zodra er weer verbinding is." }, 503) : json({ error: "Niet gevonden" }, 404) };
 }
@@ -306,14 +357,22 @@ function bewaar(w, url, c, poging = null) {
       await table("queue", "put", r); return json({ uren: { ...stapel([r]).nu, ...(nu.samen ? { samen: { klant: nu.samen, project: "" } } : {}) }, lang: precies > 720 }, 202);
     }
 
+    const upload = w.soort === "bestanden" && w.id && rijen.find((r) => r.soort === "upload" && r.item === String(w.id));
+    if (upload) {
+      if (w.op === "weg") { await table("queue", "delete", upload.id); return klaar(null, {}); }
+      if (w.op !== "wijzig" || upload.bezig) return fout("Dit kan zodra er weer verbinding is.", 503);
+      const r = { ...upload, ...w.velden, versies: [...upload.versies, nuNummer()], status: "pending" }; return klaar(r, alsBestand(r));
+    }
+
     if (w.op === "maak") {
-      const op = nuNummer(), r = nieuw({ item: zonderNummer(w.soort) ? `wacht-${op}` : String(-op), velden: w.velden });
-      if (w.soort === "contacts" && !w.velden.name?.trim() || w.soort === "taken" && !w.velden.titel?.trim()) return fout("Vul eerst een naam in.", 400);
+      const op = nuNummer(), r = nieuw({ ...(w.hergebruik ? { hergebruik: true } : {}), item: zonderNummer(w.soort) ? `wacht-${op}` : String(-op), velden: w.velden });
+      if (w.soort === "contacts" && !w.velden.name?.trim() || w.soort === "taken" && !w.velden.titel?.trim() || w.soort === "bestanden" && !w.velden.naam?.trim()) return fout("Vul eerst een naam in.", 400);
       const nu = stapel([r]).nu; return klaar(r, w.soort === "contacts" ? { id: r.item } : { ...nu, id: w.soort === "uren" ? r.item : Number(r.item) });
     }
     const eigen = rijen.filter((r) => r.soort === w.soort && r.item === String(w.id)), s = eigen.length ? stapel(eigen) : null, laatst = eigen.at(-1);
     const basis = s ? s.nu : await losUitVoorraad(c, w.soort, w.id);
     if (!basis) return fout("Dit staat niet op dit apparaat. Je kunt het wijzigen zodra er verbinding is.", 503);
+    if (basis.weg && ["bestanden", "photos"].includes(w.soort)) return fout("Dit kan zodra er weer verbinding is.", 503); // uit de prullenbak: pas als je cloud erbij is
     const antwoord = (rijtjes) => { const t = stapel(rijtjes); return w.soort === "contacts" ? { revision: t.nu.revision } : w.soort === "notities" ? (({ tekst, ...rest }) => rest)(t.nu) : t.nu; };
     const maak = eigen.find((r) => r.op === "maak" && !r.verstuurd), eruit = rijen.filter((r) => r.van?.id === String(w.id));
     // Na het weghalen kun je uren met één tik terugzetten; daarvoor wil de app weten wat het was.
@@ -387,7 +446,7 @@ async function weekstaat(items, url, c) {
 async function wijzig(request, c) {
   if (!c?.enabled || !c.queue) return null;
   const url = new URL(request.url), groot = /\/mail\/(later|send|drafts\/[^/]+)$/.test(url.pathname) ? MAX_POST : 2 * 1024 ** 2;
-  if (!/^\/api\/(taken|notities|events|contacts|mail|uren)(\/|$)/.test(url.pathname)) return null;
+  if (!/^\/api\/(taken|notities|events|contacts|mail|uren|bestanden|photos)(\/|$)/.test(url.pathname)) return null;
   const data = await limitedBody(request.clone().body, groot); if (!data) return null;
   const tekst = new TextDecoder().decode(data); let body; try { body = tekst ? JSON.parse(tekst) : {}; } catch { return null; }
   const w = herken(request.method, url, body); if (!w) return null;
@@ -411,6 +470,37 @@ async function wijzig(request, c) {
 }
 const verstuur = (v, ms) => fetch(v.url, { method: v.method, headers: v.headers, body: v.body || undefined, credentials: "same-origin", signal: AbortSignal.timeout(ms) });
 
+/** Een bestand of foto die je zonder verbinding toevoegt, blijft op dit apparaat tot hij in je cloud staat. */
+async function bewaarBestand({ file, url }) {
+  const c = await config(), naar = new URL(url, self.location.origin), foto = naar.pathname === "/api/photos/upload";
+  if (!c?.enabled || !c.queue || await table("meta", "get", "signedOut")) throw new Error("De verbinding viel weg. Kies het bestand opnieuw.");
+  if (file.size > MAX_BESTAND) throw new Error("Zonder verbinding kan een bestand hooguit 200 MB zijn. Kies het opnieuw als je verbinding hebt.");
+  const vrij = await navigator.storage?.estimate?.().catch(() => null);
+  await opBeurt(async () => {
+    const rijen = (await wachtend(c)), samen = rijen.reduce((n, r) => n + (r.soort === "upload" ? r.grootte : 0), 0);
+    if (rijen.length >= MAX_WACHT || samen + file.size > MAX_BESTANDEN || vrij?.quota && vrij.usage + file.size * 1.1 > vrij.quota) throw new Error("Er is op dit apparaat geen ruimte meer om bestanden te laten wachten. Verbind eerst met je cloud.");
+    const op = nuNummer(), map = naar.searchParams.get("map"), album = naar.searchParams.get("album");
+    await table("queue", "put", { id: crypto.randomUUID(), wie: wieVan(c), status: "pending", created: op, versies: [op], url: naar.pathname, soort: "upload", op: "maak", doel: foto ? "photos" : "bestanden", item: String(-op), naam: file.name, map: map ? Number(map) : null, album: album ? Number(album) : null, grootte: file.size, type: file.type, gewijzigd: file.lastModified, blob: file });
+  });
+  await notify(); if (self.registration.sync) await self.registration.sync.register("eigen-edits").catch(() => {});
+}
+/** Eén bestand naar je cloud. Stond het er al, dan ziet je cloud dat aan de inhoud: dubbel komt het niet. */
+async function stuurBestand(r) {
+  const nummers = (await vertaling()).id, map = r.map === null ? null : nummers[`bestanden:${r.map}`] ?? r.map;
+  if (map !== null && tijdelijk(map)) { await bewaarRij({ ...r, status: "failed", error: "Dit hoort bij iets wat niet kon worden bijgewerkt." }); return "blijf"; }
+  const body = new FormData(); body.append("lastModified", String(r.gewijzigd)); body.append("file", r.blob, r.naam);
+  await bewaarRij({ ...r, bezig: true });
+  let a; try { a = await fetch(r.url + (map !== null ? `?map=${map}` : r.album ? `?album=${r.album}` : ""), { method: "POST", body, credentials: "same-origin", signal: AbortSignal.timeout(30 * 60_000) }); } finally { await bewaarRij({ ...r, bezig: undefined }); }
+  if (a.status === 401) { await clear(true); throw new Error("Log opnieuw in."); }
+  const uit = await a.json().catch(() => null), een = Array.isArray(uit) ? uit[0] : null;
+  if (!uit?.uncertain && (storing(a) || a.status === 429 || !uit)) { await zetWeg(!vanCloud(a)); return "stop"; }
+  if (uit.uncertain || a.ok && een?.id) {
+    if (een?.id) await onthoudNummer("id", `${r.doel}:${r.item}`, een.id);
+    await opBeurt(() => table("queue", "delete", r.id)); return "klaar";
+  }
+  await bewaarRij({ ...r, status: "failed", error: een?.fout ?? een?.error ?? uit.error ?? "Uploaden lukte niet" }); return "blijf";
+}
+
 // ───────── Bijwerken ─────────
 const haal = async (pad) => {
   const r = await fetch(pad, { cache: "no-store", credentials: "same-origin", signal: AbortSignal.timeout(20_000) });
@@ -429,6 +519,9 @@ async function verzoek(r, id) {
     return r.op === "zet" ? { method: "PUT", url: `/api/mail/drafts/${id}`, body: r.body, headers: versie ? { "if-match": `"draft-${id}-${versie}"` } : { "if-none-match": "*" } } : { method: "DELETE", url: `/api/mail/drafts/${id}` };
   }
   if (r.soort === "mail") return { method: "PATCH", url: r.url, body: Object.fromEntries(Object.entries(r.velden).map(([k, v]) => [k, k.startsWith("is_") ? !!v : v])), wegMag: true };
+  const mapNu = async (m) => (m ? (await vertaling()).id[`bestanden:${m}`] ?? m : null);
+  if (r.soort === "bestanden" && r.velden?.map && tijdelijk(await mapNu(r.velden.map))) return { fout: "Dit hoort bij iets wat niet kon worden bijgewerkt." };
+  if (r.soort === "bestanden" && r.op === "maak") return { method: "POST", url: "/api/bestanden/map", body: { naam: r.velden.naam, map: await mapNu(r.velden.map), ...(r.hergebruik ? { hergebruik: true } : {}) } };
   if (r.van) {
     const reeksId = (await vertaling()).id[`events:${r.van.id}`] ?? r.van.id, nu = tijdelijk(reeksId) ? null : await inCloud("events", reeksId); if (!nu) return { botsing: { soort: "weg", velden: [] }, nu: null };
     // Wat jij niet wijzigde, neemt deze keer over van de reeks zoals die nu is.
@@ -449,7 +542,7 @@ async function verzoek(r, id) {
     if (r.soort === "notities") delete body.vast; return { method: "POST", url: PADEN[r.soort], body: { ...body, ...(r.tz ? { tz: r.tz } : {}) } };
   }
   if (r.op === "klaar") return { method: "POST", url: `${pad}/klaar`, body: { klaar: r.klaar, ...(r.datum !== undefined ? { datum: r.datum } : {}) }, wegMag: true };
-  if (r.op === "terug") return { method: "POST", url: `${pad}/terugzetten`, body: {}, wegMag: true };
+  if (r.op === "terug") return { method: "POST", url: [pad, r.soort === "photos" ? "restore" : "terugzetten"].join("/"), body: {}, wegMag: true };
   const nu = await inCloud(r.soort, id), slot = nu && (r.soort === "events" ? { "if-match": `"event-${id}-${nu.updated ?? 0}"` } : r.soort === "contacts" ? { "if-match": `"contact-${id}-${nu.revision}"` } : {});
   const alle = [...VELDEN[r.soort].filter((k) => k !== "foto"), ...Object.keys(nu?.details ?? {}).map((k) => bijVeld(k))];
   if (r.op === "weg") {
@@ -459,10 +552,11 @@ async function verzoek(r, id) {
     return anders.length && ["events", "contacts"].includes(r.soort) ? { botsing: { soort: "gewijzigd", velden: anders }, nu } : { method: "DELETE", url: pad + zoek, headers: slot, wegMag: true };
   }
   if (!nu) return { botsing: { soort: "weg", velden: Object.keys(r.velden) }, nu: null };
+  if (r.velden.map) r = { ...r, velden: { ...r.velden, map: await mapNu(r.velden.map) } };
   const over = Object.keys(r.velden).filter((k) => k === "foto" || !gelijk(r.velden[k], lees(nu, k))), dubbel = over.filter((k) => k !== "foto" && !gelijk(lees(r.basis, k), lees(nu, k)));
   if (dubbel.length) return { botsing: { soort: "velden", velden: dubbel }, nu };
   if (!over.length) return { niets: true, nu };
-  const velden = Object.fromEntries(over.map((k) => [k, ["all_day", "vast", "declarabel"].includes(k) ? !!r.velden[k] : r.velden[k]]));
+  const velden = Object.fromEntries(over.map((k) => [k, ["all_day", "vast", "declarabel", "is_favorite"].includes(k) ? !!r.velden[k] : r.velden[k]]));
   if (r.soort === "contacts") {
     const na = zet(nu, velden); return { method: "PUT", url: pad, headers: slot, body: { name: na.name, email: na.email ?? "", phone: na.phone ?? "", details: na.details, revision: nu.revision, ...("foto" in velden ? { foto: velden.foto } : {}), ...("boek" in velden ? { boek: velden.boek } : {}) } };
   }
@@ -478,6 +572,7 @@ const bewaarRij = (r) => opBeurt(async () => { if (await bestaat(r)) await table
 
 /** Eén wijziging bijwerken. "klaar" = weg uit de rij, "blijf" = jij moet iets kiezen, "stop" = de rest wacht ook. */
 async function werkRijBij(r) {
+  if (r.soort === "upload") return stuurBestand(r);
   for (let keer = 0; keer < 3; keer++) {
     const id = (await vertaling()).id[`${r.soort}:${r.item}`] ?? r.item;
     if (r.verstuurd) {
@@ -524,7 +619,7 @@ async function reeksKorter(r, nieuw) {
 }
 /** Een open scherm kent nog de versie van dit toestel; onthoud welke dat in je cloud werd. */
 async function versiesBekend(r, id, uit) {
-  if (["mail", "post", "uren", "klok"].includes(r.soort)) return;
+  if (["mail", "post", "uren", "klok", "bestanden", "photos"].includes(r.soort)) return;
   let naar = r.soort === "contacts" ? uit.revision ?? 1 : r.soort === "notities" ? uit.gewijzigd : uit.updated;
   if (naar === undefined && r.soort === "events") naar = (await haal(`${PADEN.events}/${id}`).catch(() => null))?.updated;
   if (naar === undefined) return;
@@ -553,7 +648,7 @@ async function wachtlijst(c) {
   const rijen = await wachtend(c);
   return rijen.filter((r) => !r.stil).map((r) => {
     const nu = r.soort in NAAM ? stapel([r]).nu : null, cloud = r.botsing?.cloud;
-    return { id: r.id, soort: r.soort, op: r.van ? "wijzig" : r.op, status: r.status, error: r.error, onzeker: !!r.onzeker, created: r.created, naam: r.soort in NAAM ? nu?.[NAAM[r.soort]] || cloud?.[NAAM[r.soort]] || "" : r.soort === "klok" ? r.body?.tekst ?? "" : r.soort === "mail" ? r.basis?.subject ?? "" : r.body?.subject ?? "",
+    return { id: r.id, soort: r.soort, ...(r.doel ? { doel: r.doel } : {}), op: r.van ? "wijzig" : r.op, status: r.status, error: r.error, onzeker: !!r.onzeker, created: r.created, naam: r.soort in NAAM ? nu?.[NAAM[r.soort]] || cloud?.[NAAM[r.soort]] || "" : r.soort === "upload" ? r.naam : r.soort === "klok" ? r.body?.tekst ?? "" : r.soort === "mail" ? r.basis?.subject ?? "" : r.body?.subject ?? "",
       ...(r.botsing ? { botsing: { soort: r.botsing.soort, velden: r.botsing.velden.map((k) => ({ veld: k, mijn: r.op === "weg" ? null : lees(nu, k) ?? null, cloud: lees(cloud, k) ?? null })) } } : {}) };
   });
 }
