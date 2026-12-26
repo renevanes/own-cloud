@@ -134,7 +134,7 @@ Zware acties mogen de cloud niet laten omvallen, en valt er toch een server om, 
 - **De app** toont een eigen scherm als de cloud niet antwoordt, probeert het zelf opnieuw en kan dan ook worden bijgewerkt (via GitHub).
 
 Naspelen met echte processen en een echte Caddy: `CADDY=/pad/naar/caddy npx tsx scripts/proef-storing.ts 1000`. Gemeten op 26-12-2026, met een lopende
-import en een hoofdserver die een halve minuut wegblijft en daarna alles terughaalt: aan beide deuren 9,5 seconden geen antwoord.
+import en een hoofdserver die een halve minuut wegblijft en daarna alles terughaalt: aan beide deuren 8 tot 10 seconden geen antwoord (vóór deze aanpak: 36 seconden bij de hoofdserver, zolang hij weg was).
 
 ## Bijwerken naar een nieuwe versie
 
