@@ -116,6 +116,33 @@ Binnen een paar minuten vult het cluster zich zelf aan tot het aantal in `policy
 | back-ups testen | 🧯 Brandoefening, of `npm run eigen -- drill` vanaf je laptop |
 | nieuwe versie uitrollen | gaat vanzelf (zie hieronder), of **Nu bijwerken** onder 🐌 Waar draai ik → Software |
 
+## Storingen: voorkomen, doorsturen en herstellen
+
+Zware acties mogen de cloud niet laten omvallen, en valt er toch een server om, dan merk je daar zo min mogelijk van.
+
+- **Verdeler voor zware acties** (`src/druk.ts`): importeren, foto's verwerken, scans, documenten, zoekmodellen en back-ups vragen eerst toestemming
+  met `zwaar`, `zwaarRonde` of `geremd`/`volg`, en rusten tussendoor met `adem()`. Is het geheugen krap of stond de server net stil, dan wachten ze.
+  Hulpprogramma's starten via `src/hulp.ts` met lage voorrang; loopt er een uit de hand, dan stopt dat en niet de cloud.
+- **Rem na een crash**: stopte de cloud onverwacht tijdens een zware actie, dan wacht die 5 minuten, daarna 30 minuten, 2 uur en 6 uur, met een melding.
+  Ook de server die het overneemt houdt zich daaraan.
+- **Doorsturen**: Caddy op elke dataserver kijkt of zijn eigen app klaar is (`/healthz?klaar=1`) en stuurt bezoekers anders door naar de andere
+  dataserver (één keer, met `X-Eigen-Door`). Is er geen, dan komt er een wachtpagina met status 503. Zo maakt het niet uit welk IP-adres uit de DNS je krijgt.
+- **Tijdens het terughalen** antwoordt een server met `src/cluster/opstart.ts` dat hij bezig is, zodat niemand hem voor stil aanziet.
+- **Stille server** (`src/cluster/stil.ts`): na 5 minuten een melding, na 10 minuten een herstart bij de aanbieder. Hooguit eens per half uur en
+  drie keer per dag, en er wordt niets gewist. Dit kan bij Hetzner, Scaleway en UpCloud, ook via de Dienst; bij andere aanbieders blijft het bij de melding.
+- **Bijwerken** gaat pas door naar de volgende server als de vorige weer gezond en helemaal bij is.
+- **Geen patstelling** (`wieDoetMee` in `src/cluster/updates.ts`): een update wacht een half uur op een server die niet antwoordt. Daarna maakt de cloud
+  een volledige back-up en werken de andere servers zich bij, ook als er geen reserve is; de cloud is dan een paar minuten weg. Vanzelf hooguit eens per
+  dag, met **Nu bijwerken** meteen. De stille server wordt niet vervangen of gewist en volgt zodra hij weer meedoet. Kwam een versie ergens niet goed op,
+  dan gaat die versie niet vanzelf naar de rest; een nieuwere wel.
+- **Zichzelf helpen** (`src/cluster/redding.ts`): start de cloud op een server vier keer in een uur, dan zoekt die server zelf een nieuwere versie en vraagt
+  die aan, zonder de leider. Dat volgt de keuze voor bijwerken en de rustige lijn van klanten. Na het terughalen gaan halve kopieën weg, en opzij gezette
+  databases die helemaal in de nieuwe zitten.
+- **De app** toont een eigen scherm als de cloud niet antwoordt, probeert het zelf opnieuw en kan dan ook worden bijgewerkt (via GitHub).
+
+Naspelen met echte processen en een echte Caddy: `CADDY=/pad/naar/caddy npx tsx scripts/proef-storing.ts 1000`. Gemeten op 26-12-2026, met een lopende
+import en een hoofdserver die een halve minuut wegblijft en daarna alles terughaalt: aan beide deuren 8 tot 10 seconden geen antwoord (vóór deze aanpak: 36 seconden bij de hoofdserver, zolang hij weg was).
+
 ## Bijwerken naar een nieuwe versie
 
 Elke build op `main` maakt nieuwe images met een versienummer (`<package.json-versie>.<bouwnummer>`). De leider kijkt
@@ -140,7 +167,7 @@ er een volledige back-up, dan gaan de servers één voor één terug, met dezelf
 
 Zo gaat een update:
 
-1. Alleen als alle servers gezond zijn. De doelversie ligt vast als `image@sha256:…`, zodat elke server precies
+1. Alleen als alle servers gezond zijn, of als er een al een half uur stil is (zie "Storingen"). De doelversie ligt vast als `image@sha256:…`, zodat elke server precies
    hetzelfde krijgt, ook servers die tijdens de update nieuw worden aangemaakt.
 2. Eén server tegelijk: eerst de witness, dan de andere dataservers, de leider als laatste (na het overdragen van
    de leiding). Je cloud blijft al die tijd werken.

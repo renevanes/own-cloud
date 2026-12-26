@@ -128,13 +128,13 @@ test("servers bijwerken: rollend, leider als laatste, en terugzetten bij een kap
     assert.equal(st.nodes.filter((n: any) => n.status === "ready").length, 3, "geen server vervangen");
     const backup = st.jobs.find((j: any) => j.type === "snapshot" && j.created >= begin), eerste = st.events.filter((e: any) => /draait nu versie 1\.0\.0\.1$/.test(e.message)).at(-1);
     assert.equal(backup?.status, "done"); assert.ok(backup.updated <= eerste.ts, "de back-up is er vóór de eerste server teruggaat");
-    assert.equal(st.update.wacht.van, "1.0.0.2");
+    assert.equal(st.update.teruggegaan.van, "1.0.0.2");
     const evs = (await anyApi(`/api/events?from=${Date.UTC(2026, 10, 1)}&to=${Date.UTC(2026, 10, 30)}`)).json;
     assert.deepEqual(evs.map((e: any) => e.title), ["Vóór de update"]);
     // En weer vooruit: dat haalt het wachten weg.
     assert.equal((await anyApi("/api/cluster/update", { method: "POST", body: { now: true } })).status, 200);
     const na = await waitFor("weer op 1.0.0.2", async () => { const s = await status().catch(() => null); return s && Object.values(s.update.nodes).every((n: any) => n.version === "1.0.0.2") && !s.update.running && s; }, 240_000, 2000);
-    assert.equal(na.update.wacht, null);
+    assert.equal(na.update.teruggegaan, null);
   });
 
   await t.test("kapotte versie: eerste server zet zichzelf terug, update stopt", async () => {
@@ -183,7 +183,7 @@ test("cloud met één server: werkt zichzelf bij en houdt zijn gegevens", { skip
   const stil = Date.now();
   await new Promise((r) => setTimeout(r, 10_000)); // drie controles op een nieuwe versie
   const wacht = await status();
-  assert.deepEqual([wacht.update.mode, wacht.update.current, wacht.update.available, wacht.update.wacht.van], ["auto", "1.0.0.1", "1.0.0.1.5", "1.0.0.1.5"]);
+  assert.deepEqual([wacht.update.mode, wacht.update.current, wacht.update.available, wacht.update.teruggegaan.van], ["auto", "1.0.0.1", "1.0.0.1.5", "1.0.0.1.5"]);
   assert.ok(!wacht.jobs.some((j: any) => j.type === "update" && j.created >= stil), "niet vanzelf weer vooruit");
   release("1.0.0.1.5", 6, "1.0.0.1.5");
   await waitFor("moet door", async () => { const s = await status(); return s.update.current === "1.0.0.1.5" && !s.update.running; }, 120_000, 1000);

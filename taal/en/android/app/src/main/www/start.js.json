@@ -29,5 +29,8 @@
  "Versie {0} wordt geïnstalleerd…": "Installing version {0}…",
  "Hier moet je opnieuw inloggen": "You need to log in again here",
  "Die komt erbij. Je wisselt met een tik op je naam bij Meer.": "It is added. You switch by tapping your name under More.",
- "Andere cloud openen": "Open another cloud"
+ "Andere cloud openen": "Open another cloud",
+ "Bezig met kijken…": "Checking…",
+ "Nog geen antwoord. Laatst gekeken: {0}.": "No answer yet. Last checked: {0}.",
+ "Je telefoon heeft nu geen internet.": "Your phone has no internet right now."
 }

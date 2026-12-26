@@ -51,7 +51,7 @@ function nepCloud(ref: string) {
   const nodes = [{ id: "n-ander", kind: "data", status: "ready" }];
   zet("node_info", JSON.stringify({ "n-ander": { version: "1.100", updater: true } }));
   zet("update_mode", "melden");
-  const svc = { cfg: { image: { ref, caddyRef: ref.replace("eigen-cloud", "eigen-caddy") } }, db, getSetting, self: { id: "n-ik" }, nodes: () => nodes, event: () => {} } as unknown as ClusterService;
+  const svc = { cfg: { image: { ref, caddyRef: ref.replace("eigen-cloud", "eigen-caddy") } }, db, getSetting, self: { id: "n-ik" }, nodes: () => nodes, policy: () => ({ minDataNodes: 1 }), event: () => {} } as unknown as ClusterService;
   return { svc, zet, getSetting };
 }
 const KLANT = JSON.stringify({ url: "https://dienst.test", orderId: "o1", token: "t" });

@@ -4,7 +4,7 @@ test.use({ serviceWorkers: "block", viewport: { width: 390, height: 780 } });
 
 test("terug naar een eerdere versie: kiezen, bezig, en daarna wachten met bijwerken", async ({ page, request }) => {
   await request.post("/__test/reset");
-  const update: any = { current: "1.182", latest: { version: "1.182" }, available: null, mode: "auto", window: [0, 24], failed: null, running: null, wacht: null, checkError: null, rustig: false,
+  const update: any = { current: "1.182", latest: { version: "1.182" }, available: null, mode: "auto", window: [0, 24], failed: null, running: null, teruggegaan: null, wacht: null, checkError: null, rustig: false,
     nodes: { een: { version: "1.182", updater: true } }, terug: [{ version: "1.181", laatst: Date.now() - 3600_000 }, { version: "1.179", laatst: Date.now() - 86400_000 }] };
   let gevraagd: unknown = null;
   await page.route("**/api/cluster/status", (r) => r.fulfill({ json: { enabled: true, self: "een", leader: "een", lastSeq: 1, monthlyCost: 5, policy: {}, stores: [], jobs: [], events: [], dns: [], update,
@@ -26,7 +26,7 @@ test("terug naar een eerdere versie: kiezen, bezig, en daarna wachten met bijwer
   await expect(page.locator("#updateBox")).toContainText("gaat terug naar versie 1.179");
   expect(gevraagd).toEqual({ version: "1.179" });
   await expect(blok).toHaveCount(0);
-  Object.assign(update, { running: null, current: "1.179", available: "1.182", nodes: { een: { version: "1.179", updater: true } }, wacht: { van: "1.182", tot: Date.now() + 7 * 86400_000 }, terug: [] });
+  Object.assign(update, { running: null, current: "1.179", available: "1.182", nodes: { een: { version: "1.179", updater: true } }, teruggegaan: { van: "1.182", tot: Date.now() + 7 * 86400_000 }, terug: [] });
   await expect(page.locator("#updateBox")).toContainText("Je ging terug van versie 1.182", { timeout: 8000 });
   await expect(page.locator("#updateBox")).not.toContainText("binnen een paar minuten");
   await expect(page.locator("#updateNow")).toBeVisible();

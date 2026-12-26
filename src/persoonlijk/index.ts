@@ -1,5 +1,6 @@
 /** Alles van de persoonlijke onderdelen op één plek, zodat server.ts er maar twee regels van heeft. */
 import type { FastifyInstance } from "fastify";
+import { zwaarRonde } from "../druk.js";
 import { FEATURES } from "../cluster/updates.js";
 import { MIN, PERSOONLIJK_FEATURE, UUR } from "./bak.js";
 import { autoRoutes, klembordRoutes, parkeerRonde, routeRoutes, ruimKlembord } from "./eenvoudig.js";
@@ -25,6 +26,6 @@ export function persoonlijkRondes(app: FastifyInstance) {
     t.unref(); app.addHook("onClose", async () => { clearInterval(t); });
   };
   elke(5 * MIN, "pakketten", () => pakketRonde()); elke(5 * MIN, "signalen", () => signaalRonde());
-  elke(MIN, "uitschrijven", () => uitschrijfRonde()); elke(UUR, "uitschrijven", () => ruimGeluid());
+  elke(MIN, "uitschrijven", () => zwaarRonde("uitschrijven", async () => uitschrijfRonde())); elke(UUR, "uitschrijven", () => ruimGeluid());
   elke(MIN, "parkeren", () => parkeerRonde()); elke(MIN, "check-in", () => checkinRonde()); elke(10 * MIN, "klembord", () => ruimKlembord());
 }

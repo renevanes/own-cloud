@@ -39,5 +39,16 @@
  "versie {0} mag niet meer": "version {0} is no longer allowed",
  "Je cloud gaat terug naar versie {0}. Eerst komt er een back-up": "Your cloud is going back to version {0}. A backup is made first",
  "Je servers gaan terug naar versie {0}, één voor één": "Your servers are going back to version {0}, one by one",
- "de back-up vooraf lukte niet; je cloud blijft op de huidige versie": "the backup beforehand failed; your cloud stays on the current version"
+ "de back-up vooraf lukte niet; je cloud blijft op de huidige versie": "the backup beforehand failed; your cloud stays on the current version",
+ "niet alle servers doen weer mee": "not all servers are taking part again",
+ "niet alle servers deden na het bijwerken weer mee; de rest blijft op de huidige versie": "not all servers took part again after the update; the others stay on the current version",
+ "alleen {0} loopt nog achter en antwoordt nu niet; die volgt zodra hij weer meedoet": "only {0} is behind and does not answer now; it follows as soon as it is back",
+ "de back-up vooraf lukte niet ({0}); de update is uitgesteld": "the backup beforehand failed ({0}); the update is postponed",
+ "{0} doet niet mee; de andere servers wachten daar niet langer op": "{0} is not taking part; the other servers no longer wait for it",
+ "Er is nu geen reserve; de update wacht daar niet langer op": "There is no standby now; the update no longer waits for it",
+ "Je cloud is even weg voor een update": "Your cloud is briefly away for an update",
+ "Er doet een server niet mee. Je cloud wacht daar niet langer op en haalt de nieuwste versie op. Hij is een paar minuten weg. Er wordt niets gewist.": "One server is not taking part. Your cloud no longer waits for it and gets the newest version. It is away for a few minutes. Nothing is erased.",
+ "De servers die meedoen draaien nu versie {0}. {1} volgt zodra hij weer antwoordt": "The servers taking part now run version {0}. {1} follows as soon as it answers again",
+ "{0} antwoordt niet; de update is uitgesteld": "{0} does not answer; the update is postponed",
+ "Een van je servers doet nu niet mee. Teruggaan kan zodra ze er allemaal weer zijn": "One of your servers is not taking part now. You can go back as soon as they are all here again"
 }

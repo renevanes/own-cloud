@@ -6,7 +6,7 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import Database from "better-sqlite3";
-import { erbij, keuzes, magVersie, wacht, type Gedraaid } from "../src/cluster/vorige.js";
+import { erbij, keuzes, magVersie, terugWacht, type Gedraaid } from "../src/cluster/vorige.js";
 import { laadMigraties } from "../src/migrations.js";
 import type { ClusterService } from "../src/cluster/service.js";
 
@@ -55,10 +55,10 @@ test("bijhouden wat hier draaide", () => {
 test("wachten duurt een week en vervalt als het teruggaan mislukte", () => {
   const db = new Database(":memory:"); db.exec("CREATE TABLE cluster_jobs (id TEXT, status TEXT); INSERT INTO cluster_jobs VALUES ('j', 'done')");
   const svc = { db, getSetting: () => JSON.stringify({ van: "1.2", naar: "1.1", job: "j", tot: NU }) } as unknown as ClusterService;
-  assert.equal(wacht(svc, NU - 1)?.van, "1.2");
-  assert.equal(wacht(svc, NU), null);
+  assert.equal(terugWacht(svc, NU - 1)?.van, "1.2");
+  assert.equal(terugWacht(svc, NU), null);
   db.exec("UPDATE cluster_jobs SET status = 'failed'");
-  assert.equal(wacht(svc, NU - 1), null);
+  assert.equal(terugWacht(svc, NU - 1), null);
 });
 
 test("migraties voegen alleen iets toe, anders kan een cloud niet terug", async () => {

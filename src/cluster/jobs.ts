@@ -11,6 +11,7 @@ import { imageUrls, userData } from "./cloudinit.js";
 import { isNotLeader } from "./fence.js";
 import type { Placement } from "./config.js";
 import { place, role } from "./places.js";
+import { stilSinds } from "./stil.js";
 import type { ClusterService, NodeRow } from "./service.js";
 import { updateStep, updateTarget, imageTar } from "./updates.js";
 
@@ -359,7 +360,8 @@ export async function autoHeal(svc: ClusterService) {
   const since = svc.raft.status().leaderSince ?? Date.now();
   for (const n of svc.nodes("status = 'ready'")) {
     if (n.id === svc.self.id || busyNodes.has(n.id) || updating.has(n.id)) continue;
-    const last = Math.max(svc.raft.peers.get(n.id)?.lastContact ?? 0, since);
+    // Wisselt de leiding, dan telt het gewoon door (stil.ts).
+    const last = Math.max(svc.raft.peers.get(n.id)?.lastContact ?? 0, stilSinds(svc, n.id) ?? since);
     if (Date.now() - last > pol.autoReplaceAfterMin * 60_000) {
       const to = choosePlacement(svc, n.kind, { provider: n.provider, region: n.region });
       if (!to) continue;

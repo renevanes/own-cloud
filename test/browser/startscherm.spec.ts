@@ -14,7 +14,7 @@ async function start(page: Page, info: object, hash = "") {
   });
   await page.addInitScript((i) => {
     const calls: unknown[][] = ((window as any).calls = []);
-    const names = ["connect", "connectPreset", "ownChoice", "openConsole", "openConsoleAt", "openOnPhone", "openGmail", "retry", "forget"];
+    const names = ["connect", "connectPreset", "ownChoice", "openConsole", "openConsoleAt", "openOnPhone", "openGmail", "retry", "forget", "bereikbaar", "checkUpdate", "installUpdate"];
     (window as any).EigenPhone = Object.fromEntries(names.map((n) => [n, (...a: unknown[]) => { calls.push([n, ...a]); }]));
     (window as any).EigenPhone.info = () => JSON.stringify(i);
   }, info);
@@ -88,4 +88,30 @@ test("terug vanaf het inlogscherm, een eigen cloud of een app zonder voorkeuze: 
   await expect(page.locator("#haveCloud")).toContainText("Ja, verbinden");
   await expect(page.locator("#presetGo")).toBeHidden();
   expect(await calls(page)).toEqual([]);
+});
+
+test("je cloud antwoordt niet: de app kijkt zelf opnieuw, gaat vanzelf verder en kan intussen bijgewerkt worden", async ({ page }) => {
+  await page.clock.install();
+  await start(page, { cloud: PRESET, updates: { on: true, status: { available: "9.9" } } }, "#offline");
+  const meld = (detail: object) => page.evaluate((d) => window.dispatchEvent(new CustomEvent("eigenphone", { detail: d })), detail);
+  const keren = async (naam: string) => (await calls(page)).filter((c: string[]) => c[0] === naam).length;
+  await expect(page.locator("#offline")).toContainText("gaat de app vanzelf verder");
+  expect(await page.evaluate(() => document.documentElement.scrollHeight / innerHeight)).toBeLessThan(1.1);
+  expect(await keren("bereikbaar")).toBe(0);
+  await page.clock.runFor(5_000);
+  expect(await keren("bereikbaar")).toBe(1);
+  await meld({ type: "bereikbaar", ok: false, internet: true });
+  await expect(page.locator("#offlineStand")).toContainText("Nog geen antwoord");
+  await page.clock.runFor(9_000);
+  expect(await keren("bereikbaar")).toBe(1);
+  await page.clock.runFor(1_000);
+  expect(await keren("bereikbaar")).toBe(2);
+  await meld({ type: "bereikbaar", ok: false, internet: false });
+  await expect(page.locator("#offlineStand")).toHaveText("Je telefoon heeft nu geen internet.");
+  expect(await keren("retry")).toBe(0);
+  await page.locator("#offlineUpdate").click();
+  expect(await keren("installUpdate")).toBe(1);
+  await page.clock.runFor(10_000);
+  await meld({ type: "bereikbaar", ok: true, internet: true });
+  expect(await keren("retry")).toBe(1);
 });

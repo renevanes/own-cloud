@@ -13,7 +13,7 @@ function maak({ api, esc }) {
       if (u.running?.terug) return `Je cloud gaat terug naar versie <b>${esc(u.running.version)}</b>. Dat duurt een paar minuten.`;
       if (u.running) return null;
       if (u.failed?.terug) return `<span class="error">Teruggaan naar versie ${esc(u.failed.version)} lukte niet op ${esc(u.failed.node)} (${esc(u.failed.error)}).</span>`;
-      if (u.wacht) return `Je ging terug van versie ${esc(u.wacht.van)}. Nieuwe versies wachten tot <b>${esc(dag(u.wacht.tot))}</b>. Eerder kan met Nu bijwerken.`;
+      if (u.teruggegaan) return `Je ging terug van versie ${esc(u.teruggegaan.van)}. Nieuwe versies wachten tot <b>${esc(dag(u.teruggegaan.tot))}</b>. Eerder kan met Nu bijwerken.`;
       return null;
     },
     /** Het scherm ververst elke paar tellen; een open keuze blijft staan zolang de lijst hetzelfde is. */

@@ -3,6 +3,7 @@ import dns from "node:dns/promises";
 import type { ImapFlow, ListResponse } from "imapflow";
 import { db, getSetting, setSetting } from "../db.js";
 import { privateIp } from "../net.js";
+import { zwaar } from "../druk.js";
 import { isNotLeader } from "../cluster/fence.js";
 import { runtime } from "../cluster/runtime.js";
 import type { Folder } from "./store.js";
@@ -250,7 +251,7 @@ export function kickKopie(ids: string[]): Promise<void> {
         const id = wanted.values().next().value as string;
         wanted.delete(id); active = id;
         if (runtime.enabled && !runtime.isLeader()) continue;
-        await round(id).catch((e) => console.error("mail kopiëren:", e));
+        await zwaar("mailkopie", () => round(id)).catch((e) => console.error("mail kopiëren:", e));
       }
     } finally { active = null; running = null; }
   })());

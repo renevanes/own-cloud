@@ -59,8 +59,8 @@ export function keuzes(lijst: Gedraaid[], nu: string, label: string | null | und
 }
 
 /** Wacht het automatisch bijwerken omdat iemand terugging? */
-export function wacht(svc: ClusterService, now = Date.now()): Wacht | null {
-  const w = lees<Wacht>(svc.getSetting("update_wacht"));
+export function terugWacht(svc: ClusterService, now = Date.now()): Wacht | null {
+  const w = lees<Wacht>(svc.getSetting("terug_wacht"));
   if (!w || w.tot <= now) return null;
   const job = svc.db!.prepare("SELECT status FROM cluster_jobs WHERE id = ?").get(w.job) as { status: string } | undefined;
   return job?.status === "failed" ? null : w;
