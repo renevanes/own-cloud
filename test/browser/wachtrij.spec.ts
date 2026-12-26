@@ -90,7 +90,7 @@ test("mail: archiveren, een ster en versturen zonder verbinding; terughalen kan 
   await schrijf("Uit de trein"); await weer(page); await bijgewerkt(page);
   expect((await haal(request, "/api/mail/messages?folder=archive"))[0]).toMatchObject({ subject: "Header safety", is_starred: 1, is_read: 1 });
   // Hij staat één keer in de verzendrij van je cloud, zonder dat je nog iets hoeft te doen.
-  const uit = await haal(request, "/api/mail/outbox"); expect(uit.map((o: any) => o.subject)).toEqual(["Uit de trein"]); expect(uit[0].sendAt ?? 0).toBeLessThanOrEqual(Date.now() + 30_000);
+  const uit = await haal(request, "/api/mail/outbox"); expect(uit.map((o: any) => o.mail.subject)).toEqual(["Uit de trein"]); expect(uit[0].sendAt ?? 0).toBeLessThanOrEqual(Date.now() + 30_000);
   expect(await haal(request, "/api/mail/drafts")).toEqual([]);
 });
 
