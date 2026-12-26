@@ -1,0 +1,1 @@
+Een server die je laat herstellen, ruimt daarna bij elke update ook oude versies op, zodat zijn schijf niet langzaam volloopt.
