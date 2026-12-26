@@ -60,5 +60,9 @@
   "opslag {0}: niet te lezen": "storage {0}: cannot be read",
   "Je hoofdcloud maakte eerst een verse volledige back-up": "Your main cloud first made a fresh full backup",
   "reserve: /healthz geeft {0}, webserver {1}, clusterpoort {2}": "standby: /healthz gives {0}, web server {1}, cluster port {2}",
-  "Het is niet bekend welke software je cloud gebruikt; er is niets veranderd": "It is not known which software your cloud uses; nothing was changed"
+  "Het is niet bekend welke software je cloud gebruikt; er is niets veranderd": "It is not known which software your cloud uses; nothing was changed",
+  "reserve poorten: {0}": "reserve ports: {0}",
+  "reserve verslagweg: {0}": "reserve report path: {0}",
+  "reserve bij Scaleway: {0}": "reserve at Scaleway: {0}",
+  "reserve: {0}": "reserve: {0}"
 }
