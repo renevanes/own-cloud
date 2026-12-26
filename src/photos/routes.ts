@@ -12,6 +12,7 @@ import { erbij } from "../delen/erbij.js";
 import { beeld, fotoRij, receptVan } from "./beeld.js";
 import { bewerkRoutes } from "./bewerken.js";
 import { herinneringRoutes } from "./herinneringen.js";
+import { samenRoutes } from "./samen.js";
 import { fotosVoor, gebiedVan, plaatsRoutes } from "./plaatsen.js";
 import { inOmgevingSql, metOmgeving, omgevingenBlocked, plaatsNieuw, plekVan, zetPlek } from "../omgevingen/index.js";
 
@@ -40,11 +41,11 @@ export function sendFileRange(req: FastifyRequest, reply: FastifyReply, file: st
 
 export function photoRoutes(app: FastifyInstance) {
   app.addHook("preHandler", requireAuth);
-  bewerkRoutes(app);
+  bewerkRoutes(app); samenRoutes(app);
   void app.register(async (s) => plaatsRoutes(s)); void app.register(async (s) => herinneringRoutes(s));
 
   /** Tijdlijn, nieuwste eerst. Pagineren met ?before=<taken_at>&beforeId=<id>. */
-  app.get<{ Querystring: { before?: string; beforeId?: string; limit?: string; album?: string; favorites?: string; videos?: string; q?: string; trash?: string; tag?: string; person?: string; gebied?: string; omgeving?: string } }>("/api/photos", async (req, reply) => {
+  app.get<{ Querystring: { before?: string; beforeId?: string; limit?: string; album?: string; favorites?: string; videos?: string; q?: string; trash?: string; ids?: string; tag?: string; person?: string; gebied?: string; omgeving?: string } }>("/api/photos", async (req, reply) => {
     const q = req.query;
     const limit = Math.min(Number(q.limit ?? 120), 500);
     if (q.album && !resourceAccess("album", Number(q.album), uid(req))) return reply.code(404).send({ error: "Niet gevonden" });
@@ -60,6 +61,7 @@ export function photoRoutes(app: FastifyInstance) {
     if (q.person) { where.push("id IN (SELECT photo_id FROM faces WHERE person_id=? AND user_id=?)"); params.push(Number(q.person), uid(req)); }
     if (q.gebied) { const g = gebiedVan(q.gebied); where.push("lat >= ? AND lat <= ? AND lon >= ? AND lon <= ?"); params.push(g.zuid, g.noord, g.west, g.oost); }
     if (q.tag) { where.push("id IN (SELECT photo_id FROM photo_tags WHERE tag=?)"); params.push(q.tag); }
+    if (q.ids) return db.prepare(`SELECT id FROM photos WHERE ${where.join(" AND ")} ORDER BY taken_at DESC, id DESC LIMIT 50000`).pluck().all(...params); // alleen de nummers, voor "alles kiezen"
     return db.prepare(`SELECT ${LIST_COLS}${q.album ? "" : metOmgeving(uid(req), "foto", "photos.id")} FROM photos WHERE ${where.join(" AND ")} ORDER BY taken_at DESC, id DESC LIMIT ?`).all(...params, limit);
   });
 
@@ -186,8 +188,11 @@ export function photoRoutes(app: FastifyInstance) {
   app.post<{ Params: { id: string }; Body: { photo_ids: number[] } }>("/api/albums/:id/photos", async (req, reply) => {
     const me = uid(req);
     if (!resourceAccess("album", req.params.id, me, true)) return reply.code(404).send({ error: "Niet gevonden" });
-    db.transaction(() => erbij("album", Number(req.params.id), (req.body?.photo_ids ?? []).filter((pid) => addToAlbum.run(req.params.id, pid, me).changes), me))();
-    return { ok: true };
+    const nieuw = db.transaction(() => {
+      const er = (req.body?.photo_ids ?? []).filter((pid) => addToAlbum.run(req.params.id, pid, me).changes);
+      erbij("album", Number(req.params.id), er, me); return er;
+    })();
+    return { ok: true, nieuw };
   });
 
   app.delete<{ Params: { id: string; photoId: string } }>("/api/albums/:id/photos/:photoId", async (req, reply) => {

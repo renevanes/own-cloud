@@ -7,8 +7,8 @@ import { boundedWork } from "../work.js";
 import { fail, type FileRow } from "./store.js";
 
 const MAX_AANTAL = 10_000;
-/** `pad` is de plek in het zipbestand; `tekst` in plaats van `path` voor iets wat we zelf schrijven. */
-export interface Rij { id: number | string; is_folder: number; path: string | null; updated: number; pad: string; tekst?: string }
+/** `pad` is de plek in het zipbestand; `tekst` in plaats van `path` voor iets wat we zelf schrijven, `maak` voor een bestand dat pas gemaakt wordt als het aan de beurt is. */
+export interface Rij { id: number | string; is_folder: number; path: string | null; updated: number; pad: string; tekst?: string; maak?: () => Promise<string | null> }
 
 /** `rij`: bezoekers met een link wachten op elkaar en houden de gebruikers van de cloud zelf niet op. */
 export async function stuurMap(reply: FastifyReply, map: FileRow, rij: "zip" | "ziplink") {
@@ -36,7 +36,7 @@ export async function stuurZip(reply: FastifyReply, naam: string, rijen: Rij[], 
         if (r.is_folder) zip.append("", { name: `${r.pad}/`, date: new Date(r.updated) });
         else if (r.tekst !== undefined) zip.append(r.tekst, { name: r.pad, date: new Date(r.updated) });
         else {
-          const lokaal = r.path ? await ensureLocal(r.path) : null;
+          const lokaal = r.maak ? await r.maak() : r.path ? await ensureLocal(r.path) : null;
           if (!lokaal) throw new Error(`bestand ${r.id} ontbreekt`);
           zip.file(lokaal, { name: r.pad, date: new Date(r.updated) });
         }

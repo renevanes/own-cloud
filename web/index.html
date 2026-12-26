@@ -205,14 +205,17 @@
           <option value="">Alle foto's</option>
           <option value="favorites">Favorieten</option>
           <option value="videos">Video's</option>
+          <option value="trash">Prullenbak</option>
         </select>
         <button type="button" id="albumButton" class="ghost"><i data-icoon="foto"></i>Albums</button>
         </div>
+        <button type="button" id="fotoKies" class="ghost icoonknop" aria-label="Foto's selecteren"><i data-icoon="taken"></i></button>
         <label class="primary upload" id="photoUpload"><i data-icoon="upload"></i><span>Uploaden</span><input type="file" id="uploadInput" multiple accept="image/*,video/*" hidden></label>
       </div>
       <div id="photoInvites"></div>
       <div id="albumBar" class="files-head" hidden></div>
       <p id="uploadStatus" class="muted"></p>
+      <div id="fotoBalk" class="selectie-balk foto-balk" role="toolbar" aria-label="Gekozen foto's" hidden></div>
       <div id="photoGrid" class="photo-grid"></div>
       <div id="photoSentinel"></div>
     </main>

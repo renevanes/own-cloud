@@ -119,7 +119,7 @@ export function createBijlagen({ api, esc, melding }, delen) {
   const mailen = (lijst) => delen.mail.open({ forward: lijst.map(bestand) });
   /** Alleen uit Bestanden, voor een ander onderdeel; `klaar` krijgt de bestanden zelf. */
   const uitBestanden = (titel, klaar) => blader({ titel, kies: true, klaar: async (l) => { dialog.close(); await klaar(l); } });
-  return { rij, tik, acties, kies, uitBestanden, mailen, mailFoto: (p) => delen.mail.open({ forward: [foto(p)] }) };
+  return { rij, tik, acties, kies, uitBestanden, mailen, mailFoto: (...p) => delen.mail.open({ forward: p.map(foto) }) };
 }
 
 /** Hoe dit onderdeel in de app komt: zie index.js. */

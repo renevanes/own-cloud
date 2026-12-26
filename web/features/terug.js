@@ -59,6 +59,7 @@ export function createTerug({ naarScherm }, delen) {
     if (!$("#aiPaneel").hidden) return () => $("#aiPaneel .ai-sluit").click();
     if (zichtbaar($("#tab-mail")) && $(".side.open")) return () => $(".side.open").classList.remove("open");
     if (zichtbaar($("#selectieBalk"))) return () => delen.selectie.start();
+    if (zichtbaar($("#fotoBalk"))) return () => delen.fotoselectie.stop();
     const contact = phoneScreen() && zichtbaar($("#tab-contacten.bewerken #contactForm [type=reset]"));
     if (contact) return () => { if (mag(contact.form)) contact.click(); };
     const prullenbak = location.hash === "#notities" && zichtbaar($("#notesUp"));
