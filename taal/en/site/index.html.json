@@ -27,7 +27,6 @@
  "Gratis software": "Free software",
  "Zo begin je": "How to start",
  "Laten doen": "Have it done",
- "Straks vanaf € %%prijs-klein%% per maand": "Later, from € %%prijs-klein%% a month",
  "Prijzen en wie wat doet": "Prices and who does what",
  "Jouw gegevens blijven van jou en blijven bereikbaar": "Your data stays yours and stays within reach",
  "Continuïteit": "Continuity",
@@ -41,9 +40,7 @@
  "Keuzevrijheid": "Freedom of choice",
  "Kan ik weg als ik wil?": "Can I leave if I want to?",
  "Een grote cloud, een kleine Europese aanbieder of je eigen server: het mag allemaal, ook door elkaar. Je kunt verhuizen zonder je gegevens kwijt te raken. De broncode is openbaar, dus iedereen kan ermee verder als wij stoppen.": "A large cloud, a small European provider or your own server: all of it is fine, also mixed. You can move without losing your data. The source code is public, so anyone can carry on with it if we stop.",
- "Eén app voor Android en voor elke browser. Overstappen van Google kan met je hele archief: Drive, foto's, mail, agenda's en contacten.": "One app for Android and for any browser. You can move from Google with your whole archive: Drive, photos, mail, calendars and contacts.",
  "Liever alles zien, ook hoe herstellen gaat? <a>Bekijk de lange versie</a>.": "Want to see everything, including how recovery works? <a>Watch the long version</a>.",
- "Zelf opzetten kan nu, abonnementen volgen. <a>Waar het heen gaat</a>": "You can set it up yourself now, subscriptions will follow. <a>Where it is heading</a>",
  "Voor thuis, voor je werk en voor anderen": "For home, for work and for others",
  "Bedrijf of vereniging": "Company or club",
  "Verzorg clouds voor je klanten, onder je eigen naam en met je eigen prijzen. <a>Zo werkt dat</a>.": "Run clouds for your customers, under your own name and at your own prices. <a>This is how</a>.",
@@ -56,7 +53,9 @@
  "Word, Excel en pdf bewerken, papier scannen, mappen delen en oude versies terughalen.": "Edit Word, Excel and pdf, scan paper, share folders and bring back old versions.",
  "Alles wat je ermee doet": "Everything you do with it",
  "Ieder zijn eigen mail en foto's, en samen één agenda, boodschappenlijst en weekmenu. Een oude tablet wordt het scherm in de keuken. <a>Meer voor je gezin</a>.": "Everyone has their own mail and photos, and together you share one calendar, shopping list and week menu. An old tablet becomes the screen in the kitchen. <a>More for your family</a>.",
- "Klanten, uren, offertes en facturen staan naast je mail en je agenda. Je btw per kwartaal staat klaar. <a>Meer voor zelfstandigen</a>.": "Customers, hours, quotes and invoices sit next to your mail and calendar. Your VAT per quarter is ready for you. <a>More for the self-employed</a>.",
  "Gedeelde postvakken, groepen, gasten van buiten en vaste regels, zonder dat je gegevens bij één grote aanbieder liggen. <a>Meer voor bedrijven</a>.": "Shared mailboxes, groups, guests from outside and fixed rules, without leaving your data with one large provider. <a>More for companies</a>.",
- "Schermen van de app": "Screens of the app"
+ "Schermen van de app": "Screens of the app",
+ "Eén app op je telefoon, je tablet en je computer, ook als je even geen verbinding hebt. Overstappen van Google kan met je hele archief: Drive, foto's, mail, agenda's en contacten.": "One app on your phone, your tablet and your computer, also when you have no connection for a while. You can move from Google with your whole archive: Drive, photos, mail, calendars and contacts.",
+ "Klanten, uren, offertes en facturen staan naast je mail en je agenda, en werk en privé blijven apart. <a>Meer voor zelfstandigen</a>.": "Customers, hours, quotes and invoices sit next to your mail and calendar, and work and private life stay apart. <a>More for the self-employed</a>.",
+ "Vanaf € %%prijs-klein%% per maand": "From € %%prijs-klein%% a month"
 }
