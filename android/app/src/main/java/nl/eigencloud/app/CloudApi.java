@@ -190,22 +190,22 @@ final class CloudApi {
         try { return in.read(buf); } catch (IOException e) { throw new Unreadable(e); }
     }
 
-    /** Fotobestand naar /api/photos/upload (multipart, gestreamd). Geeft het resultaat per bestand terug. */
-    Map<String, Object> upload(String filename, String mime, long lastModified, InputStream in, long size) throws IOException {
-        return upload("/api/photos/upload", filename, mime, lastModified, in, size);
+    /** Fotobestand naar /api/photos/upload (multipart, gestreamd). Geeft het resultaat per bestand terug. {@code map} = de map op de telefoon: die kan bij een omgeving horen. */
+    Map<String, Object> upload(String map, String filename, String mime, long lastModified, InputStream in, long size) throws IOException {
+        return upload("/api/photos/upload", map, filename, mime, lastModified, in, size);
     }
 
     /** Elk soort bestand naar Bestanden (bovenste map). */
     Map<String, Object> uploadFile(String filename, String mime, long lastModified, InputStream in) throws IOException {
-        return upload("/api/bestanden/upload", filename, mime, lastModified, in, -1);
+        return upload("/api/bestanden/upload", null, filename, mime, lastModified, in, -1);
     }
 
     /** Een opgehaalde factuur ({@link FactuurRun}). */
     Map<String, Object> uploadPdf(String path, String filename, InputStream in, long size) throws IOException {
-        return upload(path, filename, "application/pdf", System.currentTimeMillis(), in, size);
+        return upload(path, null, filename, "application/pdf", System.currentTimeMillis(), in, size);
     }
 
-    private Map<String, Object> upload(String path, String filename, String mime, long lastModified, InputStream in, long size) throws IOException {
+    private Map<String, Object> upload(String path, String map, String filename, String mime, long lastModified, InputStream in, long size) throws IOException {
         String boundary = "eigen" + Bytes.hex(Bytes.random(12));
         String safeName = filename.replaceAll("[\"\\r\\n]", "_");
         byte[] head = Bytes.utf8("--" + boundary + "\r\nContent-Disposition: form-data; name=\"lastModified\"\r\n\r\n" + lastModified + "\r\n"
@@ -220,6 +220,7 @@ final class CloudApi {
             c.setRequestProperty("authorization", "Bearer " + token);
             c.setRequestProperty("accept-language", taal);
             c.setRequestProperty("content-type", "multipart/form-data; boundary=" + boundary);
+            if (map != null && !map.isEmpty()) c.setRequestProperty("x-telefoonmap", java.net.URLEncoder.encode(map, "UTF-8").replace("+", "%20"));
             if (size >= 0) c.setFixedLengthStreamingMode(head.length + size + tail.length);
             else c.setChunkedStreamingMode(256 * 1024);
             try (OutputStream os = c.getOutputStream()) {

@@ -11,7 +11,7 @@
 .omg-dingen { display: grid; gap: 2px; margin: 0; padding: 0; border: 0; }
 .omg-dingen legend { padding: 0; color: var(--muted); font-size: 13px; }
 .omg-dingen .check { min-height: 40px; }
-:is(.msg, .item, .file-row) .omg-stip { width: 8px; height: 8px; margin-right: 5px; vertical-align: 1px; }
+:is(.msg, .item, .file-row, .meer-row b, .meer-row .grow, #contactList) .omg-stip { width: 8px; height: 8px; margin-right: 5px; vertical-align: 1px; }
 .omg-dlg a { color: var(--accent); }
 @media (min-width: 901px) and (max-height: 900px) { .topbar:has(.omg-knop:not([hidden])) .tabs button { min-height: 47px; padding: 3px 2px; gap: 1px; } }
 @media (max-width: 900px) { .topbar .omg-knop { display: none; } }

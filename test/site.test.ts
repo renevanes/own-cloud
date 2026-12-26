@@ -34,11 +34,11 @@ test("elke link naar de site zelf en naar de broncode bestaat", () => {
   assert.doesNotMatch(lees("stijl.css"), /url\("?(?:https?:|\/)/);
 });
 
-test("de prijzen zijn die uit de code, en een abonnement staat er als iets voor later", () => {
+test("de prijzen zijn die uit de code, en niemand denkt dat hij al kan bestellen", () => {
   for (const b of HETZNER_BUNDLES) { assert.ok(lees("prijzen.html").includes(`€&nbsp;${b.monthly.value.replace(".", ",")}`)); assert.ok(lees("en/prijzen.html").includes(`€&nbsp;${b.monthly.value}`)); }
-  assert.match(lees("prijzen.html"), /zodra bestellen opengaat/);
-  assert.match(lees("index.html"), /abonnementen volgen/);
-  assert.match(lees("index.html"), /Straks vanaf/);
+  assert.match(lees("prijzen.html"), /Laat weten dat je interesse hebt[^]*Bestellen is nog niet open/);
+  assert.match(lees("en/prijzen.html"), /Ordering is not open yet/);
+  for (const f of alle) assert.doesNotMatch(lees(f), /\bstraks\b|binnenkort|zo moet het worden|coming soon/i, f);
 });
 
 test("de licentie van de stem vraagt om deze vermelding; hij staat in de voet van elke pagina", () => {

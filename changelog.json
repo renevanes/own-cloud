@@ -1,5 +1,36 @@
 [
   {
+    "version": "1.179",
+    "date": "2026-12-26",
+    "changes": [
+      "Ook je bestanden, notities, contacten, albums en foto's hebben nu een omgeving. Iets nieuws komt in de omgeving die open staat.",
+      "Zet een map, album of foto in een andere omgeving via het menu met de puntjes. Bij een album gaan je eigen foto's mee.",
+      "Foto's van je telefoon gaan naar Privé, en je kiest zelf of een map op je telefoon ergens anders hoort.",
+      "Geef je cloud je eigen huisstijl: een eigen naam, logo en kleur, bij Mijn cloud, Huisstijl. Iedereen in je cloud ziet ze meteen bovenaan, op het inlogscherm en bij gedeelde links.",
+      "Kies je alleen een logo, dan haalt je cloud de kleur daaruit. Heb je al een logo bij je facturen, dan neem je dat met één tik over. Klein erbij staat dat het op Eigen Cloud werkt."
+    ]
+  },
+  {
+    "version": "1.178",
+    "date": "2026-12-26",
+    "changes": [
+      "Tekst en knoppen blijven nu binnen hun kader, ook op een smalle telefoon en met lange namen. Dat was onder meer mis bij Waar draai ik, bij je agenda's, bij het schrijven op een pdf en in de balk met Ongedaan maken",
+      "In Beheer en Mijn dienst past de bovenste balk nu ook op een smalle telefoon",
+      "De app opent nu ook als je cloud een storing heeft of niet antwoordt. Je ziet dan je mail, agenda, taken, notities en contacten zoals ze op je telefoon staan, en bovenaan staat dat je cloud even weg is.",
+      "Zonder verbinding kun je ook gewoon doorwerken: taken, notities, afspraken en contacten maken, wijzigen en weggooien, en mail archiveren en schrijven. Alles gaat vanzelf naar je cloud zodra je verbinding hebt, ook je mail. Tot die tijd kun je een bericht nog terughalen bij Postvak uit.",
+      "Wijzigde je iets op twee plekken, dan voegt je cloud dat zelf samen. Alleen als het over hetzelfde stukje gaat, kies je zelf: jouw versie, die in je cloud, of allebei.",
+      "Op je telefoon staat offline bewaren vanzelf aan. Je kunt tot 7 dagen zonder verbinding verder werken; uitzetten kan bij Offline op dit apparaat. Wijzigingen die nog wachten blijven staan tot ze zijn aangekomen.",
+      "Zonder verbinding kun je nu ook één keer uit een herhaalde afspraak wijzigen, of alles vanaf een keer.",
+      "Uren schrijven en de stopwatch werken ook zonder verbinding. Ze komen vanzelf in je cloud zodra je verbinding hebt.",
+      "Ook je bestanden en foto's werken zonder verbinding: door je mappen bladeren, hernoemen, verplaatsen, weggooien en iets toevoegen. Wat je toevoegt gaat vanzelf naar je cloud zodra je verbinding hebt.",
+      "Ook zonder verbinding kun je wisselen tussen je omgevingen: je ziet dan alleen de mail en taken die daar horen.",
+      "Komt een server niet meer op, dan kun je hem laten vervangen, met een kopie van de oude schijf bewaard.",
+      "Teruggaan naar een eerdere versie kan nu ook als een van je servers stil ligt. Die volgt vanzelf zodra hij weer meedoet.",
+      "Lukt de back-up vooraf niet, dan kun je er bewust voor kiezen om zonder back-up terug te gaan.",
+      "Sleep je een afspraak naar een andere tijd, dan schuift de agenda niet meer weg als er net een melding bovenaan verschijnt"
+    ]
+  },
+  {
     "version": "1.177",
     "date": "2026-12-26",
     "changes": [

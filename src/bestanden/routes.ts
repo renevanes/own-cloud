@@ -12,9 +12,10 @@ import { access, isShared, sharedWith } from "./delen.js";
 import { uitGroep } from "../groepen/delen.js";
 import { deeltNamens } from "../groepen/index.js";
 import { bewaarDagen } from "../prullenbak.js";
-import { addFile, blocked, change, childByName, cleanName, cleanUploads, createFolder, destroy, fail, getFile, liveFolder, pathOf, restore, trash, uploadDir, viewType, type FileRow } from "./store.js";
+import { addFile, blocked, change, childByName, cleanName, cleanUploads, createFolder, destroy, fail, freeName, getFile, liveFolder, pathOf, restore, trash, uploadDir, viewType, type FileRow } from "./store.js";
 import { bestandErbij } from "../delen/erbij.js";
 import { stuurMap } from "./zip.js";
+import { inOmgevingSql, metOmgeving, openOmgeving, plaatsNieuw, plekVan } from "../omgevingen/index.js";
 
 const SORT = { naam: "is_folder DESC, name COLLATE NOCASE, id", nieuw: "is_folder DESC, updated DESC, id DESC", groot: "is_folder DESC, size DESC, id" };
 type Sort = keyof typeof SORT;
@@ -22,6 +23,8 @@ type Sort = keyof typeof SORT;
 export const view = (f: FileRow) => ({ id: f.id, map: f.parent_id, isMap: !!f.is_folder, naam: f.name, grootte: f.size, gewijzigd: f.updated, weg: f.deleted_at, soort: f.is_folder ? null : viewType(f.name) });
 
 /** Een bestand sturen: tonen als dat veilig kan, anders altijd als download. */
+/** Het nummer van de bovenste map waar een rij van `files` in zit, of van de rij zelf. */
+const BOVENSTE = "(WITH RECURSIVE op(id, ouder) AS (SELECT files.id, files.parent_id UNION ALL SELECT f.id, f.parent_id FROM files f JOIN op ON f.id = op.ouder) SELECT id FROM op WHERE ouder IS NULL)";
 export async function sendContent(req: FastifyRequest, reply: FastifyReply, f: FileRow, download: boolean) {
   const local = f.path ? await ensureLocal(f.path) : null;
   if (!local) return reply.code(404).send({ error: "De inhoud van dit bestand is nu niet beschikbaar" });
@@ -60,14 +63,14 @@ export function bestandenRoutes(app: FastifyInstance) {
   const show = (req: FastifyRequest, f: FileRow, root: number | null = null) => (f.user_id === uid(req) ? { ...view(f), gedeeld: isShared(f.id) } : { ...view(f), map: f.id === root ? null : f.parent_id });
 
   /** Wat anderen met je delen, en de uitnodigingen die nog openstaan (aannemen gaat via /api/sharing/:id/respond). */
-  app.get("/api/bestanden/gedeeld", async (req) => ({
-    items: sharedWith(uid(req), "accepted").map((f) => ({ ...show(req, f, f.id), eigenaar: getUser(f.user_id)!.name, schrijven: f.role === "write", beheer: deeltNamens(f.user_id, uid(req)), delen: uitGroep(f.share) ? null : f.share })),
+  app.get<{ Querystring: { omgeving?: number } }>("/api/bestanden/gedeeld", { schema: { querystring: object({ omgeving: integer(0) }) } }, async (req) => ({
+    items: sharedWith(uid(req), "accepted").map((f) => ({ ...f, plek: plekVan(uid(req), "bestand", f.id, f.user_id)?.id })).filter((f) => !req.query.omgeving || !f.plek || f.plek === req.query.omgeving).map((f) => ({ ...(f.plek ? { omgeving: f.plek } : {}), ...show(req, f, f.id), eigenaar: getUser(f.user_id)!.name, schrijven: f.role === "write", beheer: deeltNamens(f.user_id, uid(req)), delen: uitGroep(f.share) ? null : f.share })),
     uitnodigingen: sharedWith(uid(req), "invited").map((f) => ({ id: f.share, naam: f.name, isMap: !!f.is_folder, eigenaar: getUser(f.user_id)!.name, schrijven: f.role === "write" })),
   }));
 
   /** Eén bladzijde van een map, van de zoekresultaten of van de prullenbak. */
-  app.get<{ Querystring: { map?: number; q?: string; prullenbak?: string; mappen?: string; sorteer?: Sort; vanaf?: number; aantal?: number } }>("/api/bestanden", {
-    schema: { querystring: object({ map: integer(1), q: string(200), prullenbak: string(5), mappen: string(5), sorteer: { enum: Object.keys(SORT) }, vanaf: integer(0), aantal: integer(1, 200) }) },
+  app.get<{ Querystring: { map?: number; q?: string; prullenbak?: string; mappen?: string; sorteer?: Sort; vanaf?: number; aantal?: number; omgeving?: number } }>("/api/bestanden", {
+    schema: { querystring: object({ map: integer(1), q: string(200), prullenbak: string(5), mappen: string(5), sorteer: { enum: Object.keys(SORT) }, vanaf: integer(0), aantal: integer(1, 200), omgeving: integer(0) }) },
   }, async (req) => {
     const q = req.query, parent = q.map ?? null, there = parent !== null && !q.q && !q.prullenbak ? allowed(req, parent) : null, me = there?.file.user_id ?? uid(req), term = q.q?.normalize("NFC").trim();
     const where = ["user_id = ?"], params: unknown[] = [me];
@@ -78,15 +81,17 @@ export function bestandenRoutes(app: FastifyInstance) {
       else { liveFolder(me, parent); where.push("COALESCE(parent_id, 0) = ?"); params.push(parent ?? 0); }
     }
     if (q.mappen) where.push("is_folder = 1");
+    // Wat in een map zit, hoort waar de map hoort.
+    if (parent === null || term) where.push(inOmgevingSql(uid(req), q.omgeving, "bestand", term || q.prullenbak ? BOVENSTE : "files.id", "files.user_id"));
     const sql = `FROM files WHERE ${where.join(" AND ")}`;
-    const rows = db.prepare(`SELECT * ${sql} ORDER BY ${q.prullenbak ? "deleted_at DESC, id DESC" : SORT[q.sorteer ?? "naam"]} LIMIT ? OFFSET ?`).all(...params, q.aantal ?? 100, q.vanaf ?? 0) as FileRow[];
+    const rows = db.prepare(`SELECT *${parent === null && !term ? metOmgeving(uid(req), "bestand", "files.id", "files.user_id") : ""} ${sql} ORDER BY ${q.prullenbak ? "deleted_at DESC, id DESC" : SORT[q.sorteer ?? "naam"]} LIMIT ? OFFSET ?`).all(...params, q.aantal ?? 100, q.vanaf ?? 0) as (FileRow & { omgeving?: number })[];
     const trail = term || q.prullenbak ? [] : pathOf(db, parent);
     return {
       pad: there?.root ? trail.slice(trail.findIndex((p) => p.id === there.root)) : trail,
       ...(there && !there.owner ? { van: { naam: getUser(me)!.name, schrijven: there.write, beheer: deeltNamens(me, uid(req)) } } : {}),
       gedeeld: sharedWith(uid(req), "accepted").length + sharedWith(uid(req), "invited").length,
       totaal: db.prepare(`SELECT COUNT(*) ${sql}`).pluck().get(...params) as number, bewaarDagen: bewaarDagen(me),
-      items: rows.map((f) => ({ ...show(req, f), ...(term ? { in: pathOf(db, f.parent_id).map((p) => p.name).join(" / ") } : {}) })),
+      items: rows.map((f) => ({ ...show(req, f), ...(f.omgeving ? { omgeving: f.omgeving } : {}), ...(term ? { in: pathOf(db, f.parent_id).map((p) => p.name).join(" / ") } : {}) })),
     };
   });
 
@@ -106,13 +111,22 @@ export function bestandenRoutes(app: FastifyInstance) {
     return stuurMap(reply, f, "zip");
   });
 
-  app.post<{ Body: { naam: string; map?: number | null; hergebruik?: boolean } }>("/api/bestanden/map", {
-    schema: { body: object({ naam: string(240), map: { anyOf: [integer(1), { type: "null" }] }, hergebruik: { type: "boolean" } }, ["naam"]) },
+  app.post<{ Body: { naam: string; map?: number | null; hergebruik?: boolean; hier?: boolean } }>("/api/bestanden/map", {
+    schema: { body: object({ naam: string(240), map: { anyOf: [integer(1), { type: "null" }] }, hergebruik: { type: "boolean" }, hier: { type: "boolean" } }, ["naam"]) },
   }, async (req) => {
     // Een hele map uploaden: bestaat hij al, dan gaan de bestanden daarbij.
-    const parent = req.body.map ?? null, owner = target(req, parent);
-    const there = req.body.hergebruik ? childByName(owner, parent, cleanName(req.body.naam)) : undefined;
-    return view(there?.is_folder ? there : createFolder(owner, parent, req.body.naam));
+    const parent = req.body.map ?? null, owner = target(req, parent), me = uid(req), hier = parent === null && req.body.hier ? openOmgeving(req, me) : undefined;
+    let naam = cleanName(req.body.naam);
+    if (hier && childByName(owner, null, naam)) {
+      // Een map met deze naam uit een andere omgeving is een andere map: dan een volgnummer, en de volgende keer die weer.
+      const mijn = db.prepare(`SELECT name FROM files WHERE user_id = ? AND parent_id IS NULL AND is_folder = 1 AND deleted_at IS NULL AND ${inOmgevingSql(me, hier, "bestand", "files.id", "files.user_id")}`).pluck().all(me) as string[];
+      naam = mijn.find((n) => n === naam) ?? mijn.find((n) => n.startsWith(`${naam} (`) && /^\d+\)$/.test(n.slice(naam.length + 2))) ?? freeName(owner, null, naam, true);
+    }
+    const there = req.body.hergebruik ? childByName(owner, parent, naam) : undefined;
+    if (there?.is_folder) return view(there);
+    const nieuw = createFolder(owner, parent, naam);
+    if (parent === null) plaatsNieuw(req, me, "bestand", nieuw.id);
+    return view(nieuw);
   });
 
   /** Uploaden (multipart, meerdere bestanden). Optioneel per bestand een veld lastModified ervoor. */
@@ -130,7 +144,7 @@ export function bestandenRoutes(app: FastifyInstance) {
           const field = part.fields.lastModified as { value?: string } | { value?: string }[] | undefined;
           target(req, parent); // een groot bestand duurt lang: mag het nog steeds?
           const r = addFile(tmp, { owner, parent, name: naam, size, sha256, updated: Number((Array.isArray(field) ? field.at(-1) : field)?.value) });
-          if (!r.duplicate) bestandErbij(r.file.id, uid(req));
+          if (!r.duplicate) { if (parent === null) plaatsNieuw(req, uid(req), "bestand", r.file.id); bestandErbij(r.file.id, uid(req)); }
           results.push({ naam: r.file.name, id: r.file.id, dubbel: r.duplicate });
         } finally { release(); }
       }

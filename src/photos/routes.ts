@@ -6,13 +6,17 @@ import { db } from "../db.js";
 import { requireAuth, uid } from "../auth.js";
 import { addPhotoFromFile, isMediaFile, LIST_COLS } from "./store.js";
 import { ensureLocal } from "../blobs.js";
-import { accessiblePhoto, resourceAccess, stopDelen, withSharing } from "../sharing.js";
+import { accessiblePhoto, resourceAccess, resourceOwner, stopDelen, withSharing } from "../sharing.js";
 import { spoolUpload } from "../work.js";
 import { erbij } from "../delen/erbij.js";
 import { beeld, fotoRij, receptVan } from "./beeld.js";
 import { bewerkRoutes } from "./bewerken.js";
 import { herinneringRoutes } from "./herinneringen.js";
 import { fotosVoor, gebiedVan, plaatsRoutes } from "./plaatsen.js";
+import { inOmgevingSql, metOmgeving, omgevingenBlocked, plaatsNieuw, plekVan, zetPlek } from "../omgevingen/index.js";
+
+/** De map op de telefoon waar een foto vandaan komt. In een kopregel, zodat een cloud die dit nog niet kent hem gewoon overslaat. */
+const telefoonmap = (req: FastifyRequest) => { try { return decodeURIComponent(String(req.headers["x-telefoonmap"] ?? "")).trim().slice(0, 200); } catch { return ""; } };
 
 interface PhotoRow { id: number; path: string; thumb_path: string | null; mime: string; filename: string; size: number }
 
@@ -40,7 +44,7 @@ export function photoRoutes(app: FastifyInstance) {
   void app.register(async (s) => plaatsRoutes(s)); void app.register(async (s) => herinneringRoutes(s));
 
   /** Tijdlijn, nieuwste eerst. Pagineren met ?before=<taken_at>&beforeId=<id>. */
-  app.get<{ Querystring: { before?: string; beforeId?: string; limit?: string; album?: string; favorites?: string; videos?: string; q?: string; trash?: string; tag?: string; person?: string; gebied?: string } }>("/api/photos", async (req, reply) => {
+  app.get<{ Querystring: { before?: string; beforeId?: string; limit?: string; album?: string; favorites?: string; videos?: string; q?: string; trash?: string; tag?: string; person?: string; gebied?: string; omgeving?: string } }>("/api/photos", async (req, reply) => {
     const q = req.query;
     const limit = Math.min(Number(q.limit ?? 120), 500);
     if (q.album && !resourceAccess("album", Number(q.album), uid(req))) return reply.code(404).send({ error: "Niet gevonden" });
@@ -48,6 +52,7 @@ export function photoRoutes(app: FastifyInstance) {
     const params: unknown[] = [q.album ? Number(q.album) : uid(req)];
     where.push(q.trash ? "deleted_at IS NOT NULL" : "deleted_at IS NULL");
     if (q.album && q.trash) { where.push("user_id = ?"); params.push(uid(req)); }
+    if (!q.album) where.push(inOmgevingSql(uid(req), Number(q.omgeving) || undefined, "foto", "photos.id"));
     if (q.before) { where.push("(taken_at < ? OR (taken_at = ? AND id < ?))"); params.push(Number(q.before), Number(q.before), Number(q.beforeId ?? 1e15)); }
     if (q.favorites) where.push("is_favorite = 1");
     if (q.videos) where.push("is_video = 1");
@@ -55,19 +60,19 @@ export function photoRoutes(app: FastifyInstance) {
     if (q.person) { where.push("id IN (SELECT photo_id FROM faces WHERE person_id=? AND user_id=?)"); params.push(Number(q.person), uid(req)); }
     if (q.gebied) { const g = gebiedVan(q.gebied); where.push("lat >= ? AND lat <= ? AND lon >= ? AND lon <= ?"); params.push(g.zuid, g.noord, g.west, g.oost); }
     if (q.tag) { where.push("id IN (SELECT photo_id FROM photo_tags WHERE tag=?)"); params.push(q.tag); }
-    return db.prepare(`SELECT ${LIST_COLS} FROM photos WHERE ${where.join(" AND ")} ORDER BY taken_at DESC, id DESC LIMIT ?`).all(...params, limit);
+    return db.prepare(`SELECT ${LIST_COLS}${q.album ? "" : metOmgeving(uid(req), "foto", "photos.id")} FROM photos WHERE ${where.join(" AND ")} ORDER BY taken_at DESC, id DESC LIMIT ?`).all(...params, limit);
   });
 
   /** Aantallen per maand, voor een scrubber/jaaroverzicht. */
-  app.get("/api/photos/summary", async (req) =>
-    db.prepare("SELECT strftime('%Y-%m', taken_at / 1000, 'unixepoch') AS month, COUNT(*) AS count FROM photos WHERE deleted_at IS NULL AND user_id = ? GROUP BY month ORDER BY month DESC").all(uid(req)));
+  app.get<{ Querystring: { omgeving?: string } }>("/api/photos/summary", async (req) =>
+    db.prepare(`SELECT strftime('%Y-%m', taken_at / 1000, 'unixepoch') AS month, COUNT(*) AS count FROM photos WHERE deleted_at IS NULL AND user_id = ? AND ${inOmgevingSql(uid(req), Number(req.query.omgeving) || undefined, "foto", "photos.id")} GROUP BY month ORDER BY month DESC`).all(uid(req)));
 
   app.get<{ Params: { id: string } }>("/api/photos/:id", async (req, reply) => {
     const p = accessiblePhoto(req.params.id, uid(req)) ? db.prepare(`SELECT ${LIST_COLS}, size FROM photos WHERE id = ?`).get(req.params.id) : null;
     if (!p) return reply.code(404).send({ error: "Niet gevonden" });
     const albums = db.prepare("SELECT a.id, a.name FROM albums a JOIN album_photos ap ON ap.album_id = a.id WHERE ap.photo_id = ?").all(req.params.id) as { id: number; name: string }[];
     const own = !!db.prepare("SELECT 1 FROM photos WHERE id = ? AND user_id = ?").get(req.params.id, uid(req));
-    return { ...p, own, bewerking: receptVan(req.params.id), albums: albums.filter((a) => resourceAccess("album", a.id, uid(req))) };
+    return { ...p, own, ...(own ? { omgeving: plekVan(uid(req), "foto", req.params.id)?.id } : {}), bewerking: receptVan(req.params.id), albums: albums.filter((a) => resourceAccess("album", a.id, uid(req))) };
   });
 
   app.get<{ Params: { id: string } }>("/api/photos/:id/thumb", async (req, reply) => {
@@ -114,6 +119,12 @@ export function photoRoutes(app: FastifyInstance) {
         if (lastModified > 0) fs.utimesSync(tmp, lastModified / 1000, lastModified / 1000);
         try {
           const r = await addPhotoFromFile(tmp, { filename: part.filename }, { move: true, userId, reserved: true });
+          // Een album en een map op je telefoon hebben hun eigen omgeving; anders telt wat er open staat.
+          const map = telefoonmap(req), blijft = omgevingenBlocked();
+          // Een map die we nog niet kenden, staat daarna bij je omgevingen om ergens anders te zetten.
+          if (map && !blijft) { const o = plekVan(userId, "telefoonmap", map); if (o) zetPlek(userId, "telefoonmap", map, o.id); }
+          const plek = r.duplicate ? undefined : album ? plekVan(userId, "album", album, resourceOwner("album", album) ?? undefined) : map ? plekVan(userId, "telefoonmap", map) : undefined;
+          if (plek) { if (!plek.vast && !blijft) zetPlek(userId, "foto", r.id, plek.id); } else if (!r.duplicate) plaatsNieuw(req, userId, "foto", r.id);
           // Opnieuw kijken: het delen kan tijdens een lange upload gestopt zijn.
           if (album && resourceAccess("album", album, userId, true) && addToAlbum.run(album, r.id, userId).changes) erbij("album", Number(album), [r.id], userId);
           results.push({ filename: part.filename, ...r });
@@ -150,16 +161,17 @@ export function photoRoutes(app: FastifyInstance) {
   });
 
   // ── Albums ──
-  app.get("/api/albums", async (req) =>
-    withSharing("album", db.prepare(`SELECT a.id, a.name, a.user_id AS ownerId, CASE WHEN a.user_id=? THEN 'owner' ELSE (SELECT role FROM resource_shares s WHERE s.kind='album' AND s.resource_id=a.id AND s.member_id=? AND s.status='accepted') END AS role, COUNT(p.id) AS count,
+  app.get<{ Querystring: { omgeving?: string } }>("/api/albums", async (req) =>
+    withSharing("album", db.prepare(`SELECT a.id, a.name, a.user_id AS ownerId, CASE WHEN a.user_id=? THEN 'owner' ELSE (SELECT role FROM resource_shares s WHERE s.kind='album' AND s.resource_id=a.id AND s.member_id=? AND s.status='accepted') END AS role, COUNT(p.id) AS count${metOmgeving(uid(req), "album", "a.id", "a.user_id")},
       (SELECT ap2.photo_id FROM album_photos ap2 JOIN photos p2 ON p2.id=ap2.photo_id WHERE ap2.album_id=a.id AND p2.deleted_at IS NULL ORDER BY p2.taken_at DESC LIMIT 1) AS cover_id
       FROM albums a LEFT JOIN album_photos ap ON ap.album_id=a.id LEFT JOIN photos p ON p.id=ap.photo_id AND p.deleted_at IS NULL
-      WHERE a.user_id=? OR EXISTS (SELECT 1 FROM resource_shares s WHERE s.kind='album' AND s.resource_id=a.id AND s.member_id=? AND s.status='accepted') GROUP BY a.id ORDER BY a.name COLLATE NOCASE, a.id`).all(uid(req), uid(req), uid(req), uid(req)) as { id: number; ownerId: number }[], uid(req)));
+      WHERE (a.user_id=? OR EXISTS (SELECT 1 FROM resource_shares s WHERE s.kind='album' AND s.resource_id=a.id AND s.member_id=? AND s.status='accepted')) AND ${inOmgevingSql(uid(req), Number(req.query.omgeving) || undefined, "album", "a.id", "a.user_id")} GROUP BY a.id ORDER BY a.name COLLATE NOCASE, a.id`).all(uid(req), uid(req), uid(req), uid(req)) as { id: number; ownerId: number }[], uid(req)));
 
   app.post<{ Body: { name: string } }>("/api/albums", async (req, reply) => {
     const name = String(req.body?.name ?? "").trim();
     if (!name) return reply.code(400).send({ error: "Geef het album een naam" });
-    db.prepare("INSERT OR IGNORE INTO albums (name, user_id) VALUES (?, ?)").run(name, uid(req));
+    const nieuw = db.prepare("INSERT OR IGNORE INTO albums (name, user_id) VALUES (?, ?)").run(name, uid(req));
+    if (nieuw.changes) plaatsNieuw(req, uid(req), "album", Number(nieuw.lastInsertRowid));
     return db.prepare("SELECT id, name FROM albums WHERE name = ? AND user_id = ?").get(name, uid(req));
   });
 
