@@ -32,7 +32,7 @@ kopieer=copy plak=clipboard-paste print=printer oog=eye pauze=pause inloggen=log
 stekker=plug los=unplug aanuit=power persoon-erbij=user-plus terugdraai=undo-2 hulp=life-buoy terug=arrow-left verder=arrow-right
 verboden=ban koop=shopping-cart betaal=credit-card beveiligd=shield-check wekker=alarm-clock vergroot=maximize
 bewaar=save opmaak=type vet=bold cursief=italic opsomming=list
-info=info bord=square-kanban deur=door-open""".split()
+info=info bord=square-kanban deur=door-open tabel=table""".split()
 regels = []
 for paar in NAMEN:
     naam, lucide = paar.split("=")

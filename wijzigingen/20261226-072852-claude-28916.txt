@@ -1,0 +1,3 @@
+In een Excel-bestand kun je nu rijen en kolommen verwijderen en invoegen. Formules, filters en grafieken schuiven vanzelf mee.
+In een Word-bestand kun je nu foto's en tabellen zetten, en rijen en kolommen in een tabel toevoegen of weghalen.
+Een nieuw document of rekenblad kan beginnen met een sjabloon, zoals een brief, cv of begroting. Je kunt ook je eigen bestanden als sjabloon bewaren.

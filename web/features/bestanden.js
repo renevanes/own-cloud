@@ -96,7 +96,7 @@ export function createBestanden({ api, esc, me, offline, mailen, akkoord, bijlag
         f.isMap || st.offline ? "" : act("mail", "mail", "Mailen"),
         f.soort === "application/pdf" && !st.offline && me()?.onderdelen?.includes("pdf") ? act("pdf", "schrijf", "Bladzijden, tekst en handtekening") : !f.isMap && !st.offline && NAAR_PDF.test(f.naam) && me()?.onderdelen?.includes("pdf") ? act("pdf", "tekst", "Pdf van maken") : "",
         f.isMap || !offline.can() ? "" : offline.has(f.id) ? act("forget", "offline", "Niet meer offline bewaren") : act("keep", "offline", "Offline bewaren"),
-        ...(st.offline || st.from?.schrijven === false ? [] : st.shared ? [f.beheer ? act("share", "delen", "Delen") : "", f.delen ? act("leave", "sluit", "Niet meer met mij delen", "danger") : ""] : [st.from && !st.from.beheer ? "" : act("share", "delen", "Delen"), act("rename", "schrijf", "Naam wijzigen"), f.isMap ? "" : act("versions", "klok", "Oude versies"), f.isMap || !me().onderdelen?.includes("team") ? "" : act("akkoord", "goed", "Akkoord vragen"), act("move", "map-in", "Verplaatsen"), act("trash", "prullenbak", "Naar de prullenbak", "danger")])].join("")}</ul><p class="error" role="alert"></p>`);
+        ...(st.offline || st.from?.schrijven === false ? [] : st.shared ? [f.beheer ? act("share", "delen", "Delen") : "", f.delen ? act("leave", "sluit", "Niet meer met mij delen", "danger") : ""] : [st.from && !st.from.beheer ? "" : act("share", "delen", "Delen"), act("rename", "schrijf", "Naam wijzigen"), f.isMap ? "" : act("versions", "klok", "Oude versies"), bewerken.kanSjabloon(f) ? act("template", "kopieer", "Bewaren als sjabloon") : "", f.isMap || !me().onderdelen?.includes("team") ? "" : act("akkoord", "goed", "Akkoord vragen"), act("move", "map-in", "Verplaatsen"), act("trash", "prullenbak", "Naar de prullenbak", "danger")])].join("")}</ul><p class="error" role="alert"></p>`);
     $("ul", dialog).onclick = async (e) => {
       const a = e.target.closest("[data-act]")?.dataset.act; if (!a) return;
       try {
@@ -104,6 +104,7 @@ export function createBestanden({ api, esc, me, offline, mailen, akkoord, bijlag
         if (a === "move") return move(f, st.from ? st.path[0].id : null);
         if (a === "share") return share({ ...f, soort: undefined, van: f.eigenaar ?? st.from?.naam });
         if (a === "versions") return versies(f);
+        if (a === "template") { await bewerken.alsSjabloon(f, url(f)); dialog.close(); await load(); return say("Staat bij je sjablonen. Je kiest het bij Nieuw."); }
         if (a === "akkoord") { await akkoord(f); return dialog.close(); }
         if (a === "mail") { dialog.close(); if (!viewer.open) return mailen(f); addEventListener("popstate", () => mailen(f), { once: true }); return closeViewer(); }
         if (a === "pdf") { const naar = () => { location.hash = `deel/pdf/${f.id}`; }; dialog.close(); if (!viewer.open) return naar(); addEventListener("popstate", naar, { once: true }); return closeViewer(); }
@@ -146,7 +147,7 @@ export function createBestanden({ api, esc, me, offline, mailen, akkoord, bijlag
   let shown = null, pdf = null, balk = null;
   // De terugknop van de telefoon sluit eerst het bestand, daarna pas de map.
   function closeViewer() { if (viewer.open) history.back(); }
-  const bewerken = createBewerken({ api, esc, viewer, sluit: closeViewer, klaar: () => load() });
+  const bewerken = createBewerken({ api, esc, me, viewer, sluit: closeViewer, klaar: () => load() });
   const uitgepakt = createUitgepakt({ api, esc, open, dialog, view, klaar: () => load() });
   window.addEventListener("popstate", () => { if (viewer.open && !bewerken.houTegen() && !uitgepakt.terug()) viewer.close(); });
   viewer.addEventListener("cancel", (e) => { e.preventDefault(); closeViewer(); });

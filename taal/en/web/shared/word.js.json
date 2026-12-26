@@ -4,5 +4,6 @@
   "{0}_rels/{1}.rels": "{0}_rels/{1}.rels",
   "Dit document is te groot om hier te openen. Download het om het te openen.": "This document is too large to open here. Download it to open it.",
   "Kop{0}EigenCloud": "Kop{0}EigenCloud",
-  "xmlns:w=\"{0}\"": "xmlns:w=\"{0}\""
+  "xmlns:w=\"{0}\"": "xmlns:w=\"{0}\"",
+  "Default": "Default"
 }

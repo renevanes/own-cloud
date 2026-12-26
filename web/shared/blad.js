@@ -54,8 +54,10 @@ export function lezen(t, nl = true) {
 }
 
 class Blad {
-  constructor(boek, naam, pad, doc) {
-    Object.assign(this, { boek, naam, pad, doc, rijen: new Map(), cellen: new Map(), kols: 0, laatste: -1, gewijzigd: false });
+  constructor(boek, naam, pad, doc) { Object.assign(this, { boek, naam, pad, gewijzigd: false }); this.laad(doc); }
+  /** Alles wat we van het blad onthouden, opnieuw uit het bestand gelezen. */
+  laad(doc) {
+    const { boek } = this; boek.aantal -= this.cellen?.size ?? 0; Object.assign(this, { doc, rijen: new Map(), cellen: new Map(), kols: 0, laatste: -1 });
     this.data = een(doc, "sheetData"); this.vast = !!een(doc, "sheetProtection") || !this.data;
     let r = -1; const gedeeld = new Map();
     for (const rij of this.data ? this.data.children : []) {
@@ -214,16 +216,16 @@ export class Boek {
   }
 }
 
-/** Een leeg rekenblad. */
-export async function leegBlad(naam = "Blad1") {
+/** Een leeg rekenblad, of een met inhoud: de xml van de kolommen en rijen, en meer opmaak (zie sjabloonblad.js). */
+export async function leegBlad(naam = "Blad1", { cols = "", rijen = "", stijlen } = {}) {
   const M = 'xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"', T = "application/vnd.openxmlformats-officedocument.spreadsheetml", P = "http://schemas.openxmlformats.org/package/2006", z = new Zip(), kop = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n';
   const delen = {
     "[Content_Types].xml": `<Types xmlns="${P}/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/xl/workbook.xml" ContentType="${T}.sheet.main+xml"/><Override PartName="/xl/worksheets/sheet1.xml" ContentType="${T}.worksheet+xml"/><Override PartName="/xl/styles.xml" ContentType="${T}.styles+xml"/></Types>`,
     "_rels/.rels": `<Relationships xmlns="${P}/relationships"><Relationship Id="rId1" Type="${REL}/officeDocument" Target="xl/workbook.xml"/></Relationships>`,
     "xl/workbook.xml": `<workbook ${M} xmlns:r="${REL}"><sheets><sheet name="${naam}" sheetId="1" r:id="rId1"/></sheets></workbook>`,
     "xl/_rels/workbook.xml.rels": `<Relationships xmlns="${P}/relationships"><Relationship Id="rId1" Type="${REL}/worksheet" Target="worksheets/sheet1.xml"/><Relationship Id="rId2" Type="${REL}/styles" Target="styles.xml"/></Relationships>`,
-    "xl/worksheets/sheet1.xml": `<worksheet ${M}><dimension ref="A1"/><sheetData/></worksheet>`,
-    "xl/styles.xml": `<styleSheet ${M}><fonts count="1"><font><sz val="11"/><name val="Calibri"/><family val="2"/></font></fonts><fills count="2"><fill><patternFill patternType="none"/></fill><fill><patternFill patternType="gray125"/></fill></fills><borders count="1"><border><left/><right/><top/><bottom/><diagonal/></border></borders><cellStyleXfs count="1"><xf numFmtId="0" fontId="0" fillId="0" borderId="0"/></cellStyleXfs><cellXfs count="1"><xf numFmtId="0" fontId="0" fillId="0" borderId="0" xfId="0"/></cellXfs><cellStyles count="1"><cellStyle name="Normal" xfId="0" builtinId="0"/></cellStyles></styleSheet>`,
+    "xl/worksheets/sheet1.xml": `<worksheet ${M}><dimension ref="A1"/>${cols}<sheetData>${rijen}</sheetData></worksheet>`,
+    "xl/styles.xml": stijlen ?? `<styleSheet ${M}><fonts count="1"><font><sz val="11"/><name val="Calibri"/><family val="2"/></font></fonts><fills count="2"><fill><patternFill patternType="none"/></fill><fill><patternFill patternType="gray125"/></fill></fills><borders count="1"><border><left/><right/><top/><bottom/><diagonal/></border></borders><cellStyleXfs count="1"><xf numFmtId="0" fontId="0" fillId="0" borderId="0"/></cellStyleXfs><cellXfs count="1"><xf numFmtId="0" fontId="0" fillId="0" borderId="0" xfId="0"/></cellXfs><cellStyles count="1"><cellStyle name="Normal" xfId="0" builtinId="0"/></cellStyles></styleSheet>`,
   };
   for (const [n, t] of Object.entries(delen)) await z.zet(n, kop + t);
   return z.blob(XLSX);

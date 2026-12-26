@@ -47,13 +47,27 @@ export function naarScherm(f, nl = true) {
   if (!nl) return f;
   try { return stukken(f).map((t, i, a) => (/^["']/.test(t) ? t : t === "," ? ";" : /^\d*\.\d/.test(t) ? t.replace(".", ",") : a[i + 1] === "(" ? EN[t.toUpperCase()] ?? t : { TRUE: "WAAR", FALSE: "ONWAAR" }[t] ?? t)).join(""); } catch { return f; }
 }
+const PLEK = /"(?:[^"]|"")*"|((?:'(?:[^']|'')+'|[\p{L}\p{N}_.\\\[\]]+(?::[\p{L}\p{N}_.\\]+)?)!)?(?:(\$?)([A-Za-z]{1,3})(\$?)(\d{1,7})(?::(\$?)([A-Za-z]{1,3})(\$?)(\d{1,7}))?|(\$?)([A-Za-z]{1,3}):(\$?)([A-Za-z]{1,3})|(\$?)(\d{1,7}):(\$?)(\d{1,7}))(?![\p{L}\p{N}_.(!])|\[(?:[^\[\]]|\[[^\[\]]*\])*\]|[\p{L}\p{N}_.\\$]+|[^]/gu;
+/**
+ * Loopt alle verwijzingen in een formule langs en laat de rest letter voor letter staan. `pas(blad, van, tot)` krijgt het blad (undefined = het
+ * eigen blad) en twee hoeken { r, k, vr, vk } (vr/vk: staat er een $ voor; r of k is null bij een hele kolom of rij; tot = null bij één cel).
+ * Het geeft de nieuwe [van, tot] terug, of null als er niets van over is.
+ */
+export function verwijzingen(f, pas) {
+  return f.replace(PLEK, (heel, voor, ...g) => {
+    const [d1, k1, e1, r1, d2, k2, e2, r2, da, ka, db, kb, ra, na, rb, nb] = g;
+    const van = k1 ? { r: r1 - 1, k: kolomNr(k1), vr: e1, vk: d1 } : ka ? { r: null, k: kolomNr(ka), vk: da } : na ? { r: na - 1, k: null, vr: ra } : null; if (!van) return heel;
+    const tot = k2 ? { r: r2 - 1, k: kolomNr(k2), vr: e2, vk: d2 } : kb ? { r: null, k: kolomNr(kb), vk: db } : nb ? { r: nb - 1, k: null, vr: rb } : null;
+    if (Math.max(van.k ?? 0, tot?.k ?? 0) >= KOLOM_MAX || Math.min(van.r ?? 0, tot?.r ?? 0) < 0) return heel; // een naam die op een cel lijkt
+    const uit = pas(voor?.slice(0, -1).replace(/^'|'$/g, "").replaceAll("''", "'"), van, tot); if (!uit) return "#REF!";
+    const t = (c) => (c.k === null ? "" : c.vk + kolomNaam(c.k)) + (c.r === null ? "" : c.vr + (c.r + 1));
+    return (voor ?? "") + t(uit[0]) + (uit[1] ? `:${t(uit[1])}` : "");
+  });
+}
 /** Een gedeelde formule opgeschoven naar een andere cel: verwijzingen zonder $ schuiven mee. */
 export function schuif(f, dr, dk) {
-  return stukken(f).map((t, i, a) => {
-    const m = /^(\$?)([A-Za-z]{1,3})(\$?)(\d+)$/.exec(t); if (!m || a[i + 1] === "(") return t;
-    const k = m[1] ? kolomNr(m[2]) : kolomNr(m[2]) + dk, r = m[3] ? Number(m[4]) : Number(m[4]) + dr;
-    return k < 0 || k >= KOLOM_MAX || r < 1 || r > RIJ_MAX ? "#REF!" : `${m[1]}${kolomNaam(k)}${m[3]}${r}`;
-  }).join("");
+  const mee = (c) => c && { ...c, r: c.r === null || c.vr ? c.r : c.r + dr, k: c.k === null || c.vk ? c.k : c.k + dk }, mis = (c) => c && (c.r < 0 || c.r >= RIJ_MAX || c.k < 0 || c.k >= KOLOM_MAX);
+  return verwijzingen(f, (_, van, tot) => { const a = mee(van), b = mee(tot); return mis(a) || mis(b) ? null : [a, b]; });
 }
 
 // ───────── Ontleden ─────────

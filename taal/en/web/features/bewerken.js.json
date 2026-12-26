@@ -27,5 +27,15 @@
   "Plak hooguit 5000 cellen tegelijk.": "Paste at most 5000 cells at a time.",
   "Deze formule klopt niet, of kennen we hier niet.": "This formula isn't correct, or isn't supported here.",
   "Wat wil je maken?": "What do you want to create?",
-  "Rekenblad": "Spreadsheet"
+  "Rekenblad": "Spreadsheet",
+  "Foto of tabel invoegen": "Insert photo or table",
+  "Tabel aanpassen": "Edit table",
+  "Plaatje klaarzetten…": "Preparing picture…",
+  "Even geduld, het blad wordt nog aangepast.": "One moment, the sheet is still being updated.",
+  "Beginnen met": "Start with",
+  "Eigen sjablonen": "Your templates",
+  "Leeg": "Blank",
+  "Sjablonen": "Templates",
+  "Dit is al een sjabloon.": "This is already a template.",
+  "Dit sjabloon kon niet worden opgehaald.": "This template could not be loaded."
 }
