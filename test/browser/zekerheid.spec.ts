@@ -22,7 +22,7 @@ test("waar je gegevens staan: kort, en eerlijk over wat niet sterk is", async ({
   await request.post("/__test/reset"); await page.route("**/api/zekerheid", (r) => r.fulfill({ json: STAND }));
   const root = await open(page, "zekerheid"); await root.getByRole("tab", { name: "Lijst" }).click();
   await expect(root.locator(".zk-samen")).toHaveText("Al je gegevens staan op 3 plekken, in 3 landen, bij 2 cloudbedrijven.");
-  await expect(root).toContainText("Frankfurt doet nu het werk in plaats van Amsterdam"); await expect(root.locator(".zk-stand")).toBeHidden(); await expect(root.locator(".zk-klein .ct-label")).toHaveCount(4);
+  await expect(root).toContainText("Frankfurt doet nu het werk in plaats van Amsterdam"); await expect(root.locator(".zk-stand")).toBeHidden(); await expect(root.locator("[data-kaart=klein] .ct-label")).toHaveCount(4);
   expect(await hoogte(page)).toBeLessThan(1.3); await shot(page, "zekerheid");
   await root.locator("summary", { hasText: "Blijft het werken?" }).click();
   await expect(root.locator("li", { hasText: "Als een land wegvalt" })).toContainText("Duitsland: Je gegevens staan er nog"); await shot(page, "zekerheid-werken");
@@ -50,7 +50,7 @@ test("tekening: opent vooraan, laat zien wie wat doet, en een tik geeft uitleg",
   // De derde back-up staat achter het knopje met +1.
   await teken.getByRole("button", { name: "Nog één back-up" }).focus(); await page.keyboard.press("Enter"); await expect(dlg).toContainText("Amsterdam · Scaleway"); await dlg.getByRole("button", { name: "Sluiten" }).click();
   await root.getByRole("tab", { name: "Tekening" }).focus(); await page.keyboard.press("ArrowRight");
-  const kaart = root.locator("#zk-kaart svg"); await expect(kaart.locator(".ct-ding")).toHaveCount(4); await expect(kaart.locator(".ct-pil")).toHaveCount(5); await expect(kaart.getByRole("button", { name: /^Amsterdam/ })).toHaveAccessibleName("Amsterdam, Hoofdserver · Scaleway, Back-up · Scaleway");
+  const kaart = root.locator("#zk-kaart .ck-laag"); await expect(kaart.locator(".ct-ding")).toHaveCount(4); await expect(kaart.locator(".ct-pil")).toHaveCount(5); await expect(kaart.getByRole("button", { name: /^Amsterdam/ })).toHaveAccessibleName("Amsterdam, Hoofdserver · Scaleway, Back-up · Scaleway");
   await expect(root).toContainText("Niet op de kaart: Finland · UpCloud."); expect(await hoogte(page)).toBeLessThanOrEqual(1.05); await shot(page, "tekening-kaart");
   // De labels liggen niet over elkaar.
   const vak = await kaart.locator(".ct-label").evaluateAll((l) => l.map((e) => e.getBoundingClientRect()).map((b) => [b.left, b.top, b.right, b.bottom]));
@@ -70,10 +70,32 @@ test("rol als badge: op de kaart, in de lijst en bij een plek, met de uitleg era
   await root.locator("li", { hasText: "Helsinki" }).getByRole("button").click(); await expect(dlg.locator("h2")).toHaveText("Scheidsrechter"); await expect(dlg).toContainText("Staan mijn gegevens erop?Nee."); await shot(page, "rol-uitleg");
   await dlg.getByRole("button", { name: /Reserve$/ }).click(); await expect(dlg).toHaveCount(1); await expect(dlg.locator("h2")).toHaveText("Reserve"); await page.keyboard.press("Escape"); await expect(dlg).toHaveCount(0);
   // Een badge op de kaart gaat naar de rol, de rest van het label naar de plek.
-  await root.getByRole("tab", { name: "Kaart" }).click(); const kaart = root.locator("#zk-kaart svg"); await shot(page, "rol-kaart");
+  await root.getByRole("tab", { name: "Kaart" }).click(); const kaart = root.locator("#zk-kaart .ck-laag"); await shot(page, "rol-kaart");
   await kaart.locator("[data-rol=hoofd]").click(); await expect(dlg.locator("h2")).toHaveText("Hoofdserver"); await page.keyboard.press("Escape");
   await kaart.locator("[data-rol=getuige]").focus(); await page.keyboard.press("Enter"); await expect(dlg.locator("h2")).toHaveText("Scheidsrechter"); await page.keyboard.press("Escape");
   await kaart.locator(".ct-ding", { hasText: "Parijs" }).locator(".ct-stad").click(); await expect(dlg).toContainText("Parijs · Scaleway"); await dlg.getByRole("button", { name: "Meer over deze rol" }).click(); await expect(dlg.locator("h2")).toHaveText("Back-up");
+});
+
+test("kaart: zoomen met knoppen en vingers, schermvullend, en hij blijft staan waar je keek", async ({ page, request }) => {
+  let json = met(AMS, FRA, HEL, KOPIE[1]); const errors: string[] = []; page.on("pageerror", (e) => errors.push(e.message));
+  await request.post("/__test/reset"); await page.clock.install(); await page.route("**/api/zekerheid", (r) => r.fulfill({ json }));
+  const root = await open(page, "zekerheid"), vlak = root.locator("#zk-kaart .ck"), dlg = page.locator("#cloudKaart"); await root.getByRole("tab", { name: "Kaart" }).click();
+  const stippen = (v = vlak) => v.locator(".ck-stip").evaluateAll((l) => l.map((e) => [Number(e.getAttribute("cx")), Number(e.getAttribute("cy"))])), rust = () => page.clock.runFor(600);
+  const ver = async (v = vlak) => { const [a, b] = await stippen(v); return Math.hypot(a[0] - b[0], a[1] - b[1]); };
+  // Er staat echt land op de kaart, niet alleen zee.
+  await expect.poll(async () => { await rust(); return vlak.locator("canvas").evaluate((c: HTMLCanvasElement) => new Set(Array.from({ length: 400 }, (_, i) => c.getContext("2d")!.getImageData(((i % 20) + 0.5) * c.width / 20, (Math.floor(i / 20) + 0.5) * c.height / 20, 1, 1).data.join())).size); }).toBeGreaterThan(1);
+  await expect(vlak.locator("[data-stad]:visible")).toHaveCount(4); await expect(vlak.getByRole("button", { name: "Alles in beeld" })).toBeHidden(); const begin = await ver();
+  await vlak.getByRole("button", { name: "Inzoomen" }).click(); await rust(); expect(await ver() / begin).toBeCloseTo(2, 1);
+  await vlak.getByRole("button", { name: "Alles in beeld" }).click(); await rust(); expect(await ver()).toBeCloseTo(begin, 0);
+  const box = (await vlak.boundingBox())!, x = box.x + box.width / 2, y = box.y + box.height / 2, cdp = await page.context().newCDPSession(page);
+  const knijp = (type: string, r: number) => cdp.send("Input.dispatchTouchEvent", { type: type as "touchStart", touchPoints: type === "touchEnd" ? [] : [{ x: x - r, y, id: 1 }, { x: x + r, y, id: 2 }] });
+  await knijp("touchStart", 30); for (let r = 35; r <= 60; r += 5) await knijp("touchMove", r); await knijp("touchEnd", 0); await rust(); expect(await ver() / begin).toBeGreaterThan(1.5); await expect(page.locator("dialog[open]")).toHaveCount(0);
+  // Verandert er iets, dan tekent hij opnieuw op dezelfde plek.
+  const voor = await stippen(); json = met({ ...AMS, werkt: false }, FRA, HEL, KOPIE[1]); await page.clock.runFor(35_000); await expect(vlak.locator(".ck-stip.ct-rood")).toHaveCount(1); await rust();
+  for (const [i, p] of (await stippen()).entries()) { expect(p[0]).toBeCloseTo(voor[i][0], 0); expect(p[1]).toBeCloseTo(voor[i][1], 0); }
+  await vlak.getByRole("button", { name: "Kaart schermvullend" }).click(); await expect(dlg).toBeVisible(); await rust(); await expect(dlg.locator("[data-stad]:visible")).toHaveCount(4); expect((await dlg.locator(".ck").boundingBox())!.height).toBeGreaterThan(650); await shot(page, "kaart-groot");
+  await dlg.locator("canvas").focus(); await page.keyboard.press("-"); await rust(); await dlg.locator("[data-rol=getuige]").first().click(); await expect(page.locator("dialog.sv-dlg[open] h2")).toHaveText("Scheidsrechter"); await page.keyboard.press("Escape");
+  await dlg.getByRole("button", { name: "Sluiten" }).click(); await expect(dlg).toBeHidden(); expect(errors).toEqual([]);
 });
 
 test("tekening: valt er iets uit terwijl je kijkt, dan zie je dat vanzelf", async ({ page, request }) => {

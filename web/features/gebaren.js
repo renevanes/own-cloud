@@ -27,7 +27,7 @@ function createGebaren() {
 
   app.addEventListener("touchstart", (e) => {
     los();
-    if (e.touches.length !== 1 || knop.classList.contains("weg") || !e.target.closest(".tab") || e.target.closest("textarea, input, select, video") || !bovenaan(e.target)) return;
+    if (e.touches.length !== 1 || knop.classList.contains("weg") || !e.target.closest(".tab") || e.target.closest("textarea, input, select, video, .kaart-vlak") || !bovenaan(e.target)) return;
     t = { x: e.touches[0].clientX, y: e.touches[0].clientY, ver: 0 };
   }, { passive: true });
   app.addEventListener("touchmove", (e) => {

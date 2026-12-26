@@ -17,7 +17,8 @@ Regels voor het scherm (Meer, Waar alles staat):
 - Geen IP-adressen, namen van servers of sleutels: iedereen in de cloud kan dit lezen, gasten niet.
 
 Het scherm heeft drie weergaven van dezelfde plekken: Tekening (opent vooraan, in de stijl van het uitlegfilmpje), Kaart en Lijst. De
-tekening en de kaart staan in `web/features/cloudtekening.js` en krijgen alleen plekken uit `/api/zekerheid`. Meer dan twee back-ups: de rest
+tekening staat in `web/features/cloudtekening.js`, de kaart in `cloudkaart.js`. Die gebruikt dezelfde landkaart en gebaren als de foto's
+(`landkaart.js`, `web/kaart`), dus er gaat niets naar een kaartdienst van buiten. Beide krijgen alleen plekken uit `/api/zekerheid`. Meer dan twee back-ups: de rest
 staat achter `+1`, maar wat het niet doet staat altijd in beeld. Wat er nog niet is (reserve, scheidsrechter, back-up) staat er als leeg vak.
 Elke plek heeft zijn rol als badge, op de kaart en in de lijst; een tik opent de uitleg van die rol (`OVER` in `zekerheid.js`). UpCloud noemt bij
 opslag alleen een regio; `UPCLOUD_OPSLAG` in `src/zekerheid/routes.ts` maakt daar de stad van, zodat een back-up in dezelfde stad als een server

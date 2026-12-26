@@ -27,7 +27,7 @@ export function createSleutels({ api, esc, section }) {
   const open = (html) => { dialog.innerHTML = html; if (!dialog.open) dialog.showModal(); };
   dialog.addEventListener("click", (e) => { if (e.target.closest('[data-act="sluit"]')) dialog.close(); });
   // De sleutel staat nergens meer als het venster dicht is.
-  dialog.addEventListener("close", () => { dialog.innerHTML = ""; });
+  dialog.addEventListener("close", () => { if (!dialog.open) dialog.innerHTML = ""; }); // het seintje komt iets later: dan kan hij alweer open zijn
   const ververs = async (tekst) => { data = await api("/api/sleutels"); teken(tekst); };
 
   function maak() {
