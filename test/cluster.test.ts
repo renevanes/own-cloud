@@ -293,8 +293,12 @@ test("de slak: vermenigvuldigen, repliceren, failover, zelfherstel, fencing, bac
     const photo = (await api(leader.api_url, "/api/photos", { token })).json[0];
     // Bestanden: een document in een map, dat daarna echt weg is (map verwijderd en prullenbak geleegd).
     const folder = (await bevestigd(h, leader, "/api/bestanden/map", token, { naam: "Belangrijk" })).json;
-    const fd = new FormData(); fd.append("file", new Blob(["het testament"]), "testament.txt");
-    const up = await (await fetch(`${leader.api_url}/api/bestanden/upload?map=${folder.id}`, { method: "POST", headers: { authorization: `Bearer ${token}` }, body: fd })).json() as { id: number }[];
+    // Ook een upload sturen we opnieuw als de cloud hem nog niet kon bevestigen; hetzelfde bestand komt er dan geen tweede keer in.
+    const up = await waitFor("upload bevestigd", async () => {
+      const fd = new FormData(); fd.append("file", new Blob(["het testament"]), "testament.txt");
+      const r = await fetch(`${leader.api_url}/api/bestanden/upload?map=${folder.id}`, { method: "POST", headers: { authorization: `Bearer ${token}` }, body: fd });
+      return r.status !== 503 && (await r.json()) as { id: number }[];
+    }, 20_000);
     const contact = (await bevestigd(h, leader, "/api/contacts", token, { name: "Loodgieter Jansen", phone: "010-7654321" })).json;
     const lijst = (await bevestigd(h, leader, "/api/taken/lijsten", token, { naam: "Klussen" })).json;
     const taak = (await bevestigd(h, leader, "/api/taken", token, { titel: "Kraan maken", lijst: lijst.id })).json;

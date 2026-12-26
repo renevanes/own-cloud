@@ -62,7 +62,7 @@ export async function makeSnapshot(db: Database.Database, dbKey: Buffer, tmpDir 
  * Tijd voor een volledige back-up? Volgens het beleid, en eerder als er veel veranderde (een import): een server die zijn database
  * terughaalt, moet alles van daarna één voor één ophalen, en is zolang niet te gebruiken.
  */
-export const snapshotNodig = (oudMs: number, wijzigingen: number, elkeUren: number) => oudMs > elkeUren * 3600e3 || (wijzigingen > 10_000 && oudMs > 2 * 3600e3);
+export const snapshotNodig = (oudMs: number, wijzigingen: number, elkeUren: number) => oudMs > elkeUren * 3600e3 || (wijzigingen > 10_000 && oudMs > 3600e3);
 
 /** `vanaf` (uit `pad`): alleen wat bij die wijziging of later begint. Een back-up van jaren hoeft dan niet helemaal doorzocht te worden. */
 export async function listChain(store: ObjectStore, vanaf?: string) {
@@ -125,29 +125,41 @@ export async function restoreFromStore(store: ObjectStore, dbKey: Buffer, dest: 
   const candidates = snapshots.filter((s) => s.ts <= until);
   if (!candidates.length) return null;
 
-  const loaded = new Map<string, Entry[]>();
+  // Na een import zijn het honderdduizenden wijzigingen met hele mails erin; samen passen die niet in het geheugen van een kleine
+  // server. De inhoud gaat daarom naar de schijf, en in het geheugen blijft per wijziging alleen het volgnummer, de term en de tijd.
+  type Kort = Pick<Entry, "seq" | "term" | "ts">;
+  fs.mkdirSync(path.dirname(path.resolve(dest)), { recursive: true });
+  const map = fs.mkdtempSync(path.join(path.dirname(path.resolve(dest)), "delen-"));
+  const loaded = new Map<string, { kort: Kort[]; file: string }>();
   const load = async (seg: SegmentRef) => {
-    if (!loaded.has(seg.key)) loaded.set(seg.key, await readSegment(store, dbKey, seg));
-    return loaded.get(seg.key)!;
+    let l = loaded.get(seg.key);
+    if (!l) {
+      const entries = await readSegment(store, dbKey, seg);
+      l = { kort: entries.map(({ seq, term, ts }) => ({ seq, term, ts })), file: path.join(map, `${loaded.size}-${crypto.randomBytes(4).toString("hex")}`) };
+      await fs.promises.writeFile(l.file, JSON.stringify(entries));
+      loaded.set(seg.key, l);
+    }
+    return l;
   };
 
-  /** Een paar tegelijk: na een import zijn het er duizenden, en één voor één duurt dat minuten. */
+  /** Een paar tegelijk: één voor één duurt dat bij duizenden delen minuten. */
   const loadAll = async (refs: SegmentRef[]) => {
     const rij = refs.filter((r) => !loaded.has(r.key));
-    await Promise.all(Array.from({ length: Math.min(16, rij.length) }, async () => { for (let r = rij.shift(); r; r = rij.shift()) await load(r); }));
+    await Promise.all(Array.from({ length: Math.min(6, rij.length) }, async () => { for (let r = rij.shift(); r; r = rij.shift()) await load(r); }));
   };
 
+  try {
   const errors: string[] = [];
   for (const snap of candidates) {
     try {
     // Prefix-maximum van termen tot en met snap.seq
     let baseMax = 0;
-    const later: Entry[] = [];
+    const later: Kort[] = [];
     await loadAll(segments.filter((seg) => seg.end > snap.seq));
     for (const seg of segments) {
       if (seg.end <= snap.seq) baseMax = Math.max(baseMax, seg.termMax);
       else {
-        for (const e of await load(seg)) {
+        for (const e of (await load(seg)).kort) {
           if (e.seq <= snap.seq) baseMax = Math.max(baseMax, e.term);
           else later.push(e);
         }
@@ -157,7 +169,7 @@ export async function restoreFromStore(store: ObjectStore, dbKey: Buffer, dest: 
 
     // Geldige keten na de snapshot
     later.sort((a, b) => a.seq - b.seq || b.term - a.term);
-    const valid: Entry[] = [];
+    const valid: Kort[] = [];
     let prefixMax = Math.max(baseMax, snap.term);
     // eerst prefix-max per seq bepalen over álle entries (ook ongeldige), dan filteren
     const maxAt = new Map<number, number>();
@@ -190,9 +202,20 @@ export async function restoreFromStore(store: ObjectStore, dbKey: Buffer, dest: 
       migrateFeatures(db);
       let seq = snap.seq;
       if (valid.length) {
-        const r = applyEntries(db, snap.seq, snap.term, valid);
-        if (r < 0) throw new Error("Herstel: wijzigingen sluiten niet aan op snapshot");
-        seq = r;
+        // Deel voor deel van de schijf. Delen kunnen elkaar overlappen: wat nog niet aansluit, wacht even.
+        const termVan = new Map(valid.map((e) => [e.seq, e.term])), wacht = new Map<number, Entry>();
+        let term = snap.term;
+        for (const seg of segments) {
+          if (seg.end <= seq || seg.start > valid.at(-1)!.seq) continue;
+          for (const e of JSON.parse(await fs.promises.readFile((await load(seg)).file, "utf8")) as Entry[]) if (e.seq > seq && termVan.get(e.seq) === e.term && !wacht.has(e.seq)) wacht.set(e.seq, e);
+          const rij: Entry[] = [];
+          for (let e = wacht.get(seq + 1); e; e = wacht.get(e.seq + 1)) { rij.push(e); wacht.delete(e.seq); }
+          if (!rij.length) continue;
+          const r = applyEntries(db, seq, term, rij);
+          if (r < 0) throw new Error("Herstel: wijzigingen sluiten niet aan op snapshot");
+          seq = r; term = rij.at(-1)!.term;
+        }
+        if (seq !== valid.at(-1)!.seq) throw new Error("Herstel: niet alle wijzigingen zijn toegepast");
       }
       db.prepare("UPDATE _repl_meta SET lease_until = 0, applying = 0 WHERE id = 1").run();
       db.prepare("DELETE FROM blob_queue").run();
@@ -207,6 +230,7 @@ export async function restoreFromStore(store: ObjectStore, dbKey: Buffer, dest: 
   }
   if (errors.length) throw new Error(errors.slice(0, 3).join("; "));
   return null;
+  } finally { fs.rmSync(map, { recursive: true, force: true }); }
 }
 
 /** Probeert opslagplaatsen op volgorde (meest recente eerst) tot herstel lukt. */
