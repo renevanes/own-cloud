@@ -27,6 +27,7 @@ test("mappen, lijsten, opslag en nieuwsbrieven lezen niet alle mail", async () =
   assert.deepEqual(mappen.labels, ["Werk"]); assert.equal(mappen.folders.find((f: { folder: string }) => f.folder === "archive").total, 30);
   const ids = async (vraag: string) => (await haal(`/api/mail/messages?limit=50${vraag}`)).map((m: { subject: string }) => m.subject);
   assert.equal((await ids(""))[0], "Bericht 0"); assert.equal((await ids("&folder=inbox")).length, 10); assert.equal((await ids("&label=Werk")).length, 8); assert.deepEqual(await ids("&starred=1"), ["Bericht 7"]);
+  assert.equal((await haal(`/api/mail/messages/${db.prepare("SELECT id FROM messages WHERE message_id='m0'").pluck().get()}`)).subject, "Bericht 0");
   assert.equal((await haal("/api/opslag")).delen.find((d: { id: string }) => d.id === "mail").bytes, 4000);
   while (await leesNieuwsbrieven()); // eerst dit jaar, dan is hij klaar en onthoudt dat
   assert.deepEqual(JSON.parse(getSetting("nieuwsbrieven_gelezen")!), { hoog: 40, laag: 0 });
@@ -34,6 +35,6 @@ test("mappen, lijsten, opslag en nieuwsbrieven lezen niet alle mail", async () =
   for (const q of vragen) {
     if (!/^\s*(SELECT|WITH)/i.test(q)) continue;
     const plan = (echt.call(db, `EXPLAIN QUERY PLAN ${q}`).all(...Array((q.match(/\?/g) ?? []).length).fill(1)) as { detail: string }[]).map((r) => r.detail);
-    for (const regel of plan) assert.doesNotMatch(regel, /^SCAN (messages|m)( |$)(?!.*COVERING INDEX)/, `${q}\n${plan.join("\n")}`);
+    for (const regel of plan) assert.doesNotMatch(regel, /^SEARCH messages (?!.*COVERING).*\(user_id=\?\)$/, q), assert.doesNotMatch(regel, /^SCAN (messages|m)( |$)(?!.*COVERING INDEX)/, `${q}\n${plan.join("\n")}`);
   }
 });

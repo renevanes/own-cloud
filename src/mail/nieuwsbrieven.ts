@@ -124,8 +124,8 @@ export function deblokkeer(userId: number, adres: string) {
 
 /** Naar de prullenbak, met waar elk bericht vandaan kwam zodat het terug kan. */
 function ruimOp(userId: number, adres: string, alleenLijst: boolean) {
-  const rijen = db.prepare(`SELECT id, folder FROM messages WHERE user_id=? AND from_addr=? AND folder IN ('inbox'${alleenLijst ? ",'archive'" : ""}) AND is_starred=0
-    ${alleenLijst ? "AND id IN (SELECT message_id FROM mail_lijst WHERE user_id=messages.user_id)" : ""} ORDER BY id DESC LIMIT 5000`).all(userId, adres) as { id: number; folder: "inbox" | "archive" }[];
+  const rijen = db.prepare(`SELECT id, folder FROM messages WHERE user_id=? AND lower(from_addr)=lower(?) AND from_addr=? AND folder IN ('inbox'${alleenLijst ? ",'archive'" : ""}) AND is_starred=0
+    ${alleenLijst ? "AND id IN (SELECT message_id FROM mail_lijst WHERE user_id=messages.user_id)" : ""} ORDER BY id DESC LIMIT 5000`).all(userId, adres, adres) as { id: number; folder: "inbox" | "archive" }[];
   const weg = db.prepare("UPDATE messages SET folder='trash' WHERE id=?");
   for (const r of rijen) { weg.run(r.id); forgetSnooze(r.id); }
   return { inbox: rijen.filter((r) => r.folder === "inbox").map((r) => r.id), archive: rijen.filter((r) => r.folder === "archive").map((r) => r.id) };
