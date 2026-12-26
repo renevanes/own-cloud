@@ -6,5 +6,6 @@
   "Deze dienst kennen we niet": "We do not know this service",
   "Je kunt hooguit {0} koppelingen maken": "You can create at most {0} connections",
   "Stel eerst bij Koppelingen in hoe je videobelt": "First set up how you make video calls under Connections",
-  "Bij deze dienst hoef je niet in te loggen": "This service does not need a login"
+  "Bij deze dienst hoef je niet in te loggen": "This service does not need a login",
+  "Deze koppeling is alleen voor jezelf": "This connection is only for you"
 }

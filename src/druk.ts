@@ -29,6 +29,7 @@ export const TAKEN = {
   import: { titel: "Het importeren van je gegevens wacht even" },
   mailkopie: { titel: "Het kopiëren van je mail wacht even", kort: true },
   gmail: { titel: "Het ophalen van je Gmail wacht even", kort: true },
+  gdrive: { titel: "Het bijhouden van je Google Drive wacht even" },
   fototekst: { titel: "Tekst zoeken in foto's wacht even" },
   scans: { titel: "Het lezen van je scans wacht even" },
   documenten: { titel: "Het doorzoekbaar maken van documenten wacht even" },

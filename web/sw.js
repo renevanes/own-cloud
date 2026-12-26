@@ -221,12 +221,15 @@ async function uitVoorraad(request, c) {
   return null;
 }
 /** Per lijst: welke filters we hier zelf kunnen toepassen. Staat er een ander filter in de vraag, dan moet dat in de bewaarde vraag hetzelfde zijn. */
-const ZELF = { "/api/events": ["from", "to"], "/api/taken": ["aantal", "vanaf", "van", "tot", "lijst", "omgeving"], "/api/notities": ["aantal", "vanaf"], "/api/mail/messages": ["limit", "omgeving"], "/api/uren": ["van", "tot", "aantal"], "/api/uren/voorstellen": ["van", "tot"], "/api/facturen": ["vandaag"], "/api/bestanden": ["aantal", "vanaf"] };
-/** Staat er een omgeving in de vraag: hoort dit ding daar? Zo zegt web/features/omgevingen.js het ook. Zonder omgeving hoort alles; null = dat weten we hier niet. */
+const ZELF = { "/api/events": ["from", "to"], "/api/taken": ["aantal", "vanaf", "van", "tot", "lijst", "omgeving"], "/api/notities": ["aantal", "vanaf", "omgeving"], "/api/mail/messages": ["limit", "omgeving"], "/api/uren": ["van", "tot", "aantal"], "/api/uren/voorstellen": ["van", "tot"], "/api/facturen": ["vandaag"], "/api/bestanden": ["aantal", "vanaf", "omgeving"], "/api/photos": ["limit", "omgeving"] };
+/** Bij deze lijsten zegt je cloud per regel in welke omgeving hij hoort. */
+const PER_RIJ = { "/api/notities": "notitie", "/api/bestanden": "bestand", "/api/photos": "foto" };
+/** Staat er een omgeving in de vraag: hoort dit ding daar? Zo zegt web/features/omgevingen.js het ook. Zonder omgeving hoort alles; null = dat weten we hier niet.
+ * `rij` = de regel zelf, voor wat niet bij je omgevingen in de lijst staat (PER_RIJ). null als omgeving is je vaste; zegt de regel niets, dan hoort hij er niet bij. */
 async function omgevingVan(url, c) {
   const id = Number(url.searchParams.get("omgeving")); if (!id) return () => true;
   const r = await (await caches.open(PRIVATE + c.identity)).match("/api/omgevingen"); if (!r) return null;
-  const { lijst, dingen } = await r.json(); return (soort, ding) => (dingen[soort]?.find((d) => d.id === Number(ding ?? 0))?.omgeving ?? lijst[0]?.id) === id;
+  const { lijst, dingen } = await r.json(); return (soort, ding, rij) => (rij ? (rij.omgeving === undefined ? undefined : rij.omgeving ?? lijst[0]?.id) : dingen[soort]?.find((d) => d.id === Number(ding ?? 0))?.omgeving ?? lijst[0]?.id) === id;
 }
 function ruimer(vraag, ander) {
   const zelf = ZELF[vraag.pathname]; if (!zelf) return false;
@@ -242,6 +245,7 @@ function neemDeel(vraag, ander, data, hoort) {
     return getal(a, "from") <= van && getal(a, "to") >= tot ? data.filter((e) => e.occurrence_start < tot && Math.max(e.occurrence_end, e.occurrence_start + 1) > van) : null;
   }
   if (vraag.pathname === "/api/mail/messages") return getal(a, "limit", 50) >= getal(v, "limit", 50) ? data.filter((m) => hoort("postvak", m.postvak)).slice(0, getal(v, "limit", 50)) : null;
+  if (vraag.pathname === "/api/photos") return getal(a, "limit", 100) >= getal(v, "limit", 100) ? data.filter((f) => !v.has("omgeving") || hoort("foto", f.id, f)).slice(0, getal(v, "limit", 100)) : null;
   if (vraag.pathname === "/api/facturen") return data;
   if (vraag.pathname.startsWith("/api/uren")) {
     if ((a.get("van") ?? "0") > (v.get("van") ?? "0") || (a.get("tot") ?? "9") < (v.get("tot") ?? "9") || data.totaal > data.items.length) return null;
@@ -253,7 +257,7 @@ function neemDeel(vraag, ander, data, hoort) {
   const compleet = data.items.length >= data.totaal, vanaf = getal(v, "vanaf", 0), aantal = getal(v, "aantal", 100), lijst = v.get("lijst");
   const filter = ["van", "tot", "lijst"].some((k) => v.has(k)) || v.has("omgeving") && !a.has("omgeving");
   if (!compleet && (filter || vanaf + aantal > data.items.length)) return null;
-  const items = data.items.filter((t) => (!v.has("van") || t.datum && t.datum >= v.get("van")) && (!v.has("tot") || t.datum && t.datum <= v.get("tot")) && (!lijst || String(t.lijst ?? "geen") === lijst) && (vraag.pathname !== "/api/taken" || hoort("takenlijst", t.lijst)));
+  const items = data.items.filter((t) => (!v.has("van") || t.datum && t.datum >= v.get("van")) && (!v.has("tot") || t.datum && t.datum <= v.get("tot")) && (!lijst || String(t.lijst ?? "geen") === lijst) && (vraag.pathname === "/api/taken" ? hoort("takenlijst", t.lijst) : !v.has("omgeving") || hoort(PER_RIJ[vraag.pathname], t.id, t)));
   return { ...data, totaal: filter ? items.length : data.totaal, items: items.slice(vanaf, vanaf + aantal) };
 }
 /** Alvast ophalen wat je zonder verbinding nodig hebt, ook als je dat scherm nog niet opende. Alleen als er iets veranderd is. */
@@ -276,10 +280,6 @@ function vul(mail = {}) {
       for (const pad of ["/api/klanten", "/api/uren/klok", `/api/uren/inzicht?jaar=${nu.getFullYear()}`, `/api/uren?van=${dag(-60)}&tot=${dag(30)}&aantal=500`, `/api/uren/voorstellen?van=${dag(-60)}&tot=${dag(30)}&tz=${encodeURIComponent(Intl.DateTimeFormat().resolvedOptions().timeZone)}`, `/api/facturen?wat=open&aantal=1&vandaag=${dag(0)}`, "/api/inkoop?aantal=1"]) await haal(pad);
     }
     for (const n of (await haal("/api/notities?aantal=200"))?.items.slice(0, 40) ?? []) await haal(`/api/notities/${n.id}`);
-    if (c.files) {
-      const lijst = (map) => haal(`/api/bestanden?${new URLSearchParams({ sorteer: "naam", aantal: 200, vanaf: 0, ...(map ? { map } : {}) })}`);
-      for (const m of ((await lijst())?.items ?? []).filter((x) => x.isMap).slice(0, 30)) await lijst(m.id);
-    }
     // Met meer postvakken vraagt de app ze samen op; `mail` is dan dat adres (offline.js).
     const vak = /^\?postvak=(alle|\d+)$/.test(mail.postvak ?? "") ? mail.postvak.replace("?", "&") : "", cache = await caches.open(PRIVATE + c.identity);
     await haal(`/api/mail/folders${vak && `?${vak.slice(1)}`}`);
@@ -290,6 +290,10 @@ function vul(mail = {}) {
       const pad = `/api/mail/messages/${m.id}`; if (await cache.match(pad)) continue;
       const r = await fetch(`${pad}/bekijk`, { cache: "no-store", credentials: "same-origin" }); if (r.status === 404) continue; if (!r.ok) return;
       await remember(new Request(new URL(pad, self.location.origin)), r, c);
+    }
+    if (c.files) {
+      const lijst = (map) => haal(`/api/bestanden?${new URLSearchParams({ sorteer: "naam", aantal: 200, vanaf: 0, ...(map ? { map } : {}) })}`);
+      for (const m of ((await lijst())?.items ?? []).filter((x) => x.isMap).slice(0, 30)) await lijst(m.id);
     }
     for (const f of (await haal("/api/photos?limit=150") ?? []).slice(0, 60)) {
       const pad = `/api/photos/${f.id}/thumb${f.bewerkt ? `?v=${f.bewerkt}` : ""}`; if (!f.has_thumb || await cache.match(pad)) continue;

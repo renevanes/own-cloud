@@ -17,6 +17,13 @@ button.versie:hover { color: var(--text); background: none; }
 .versie-balk span { display: block; }
 .versie-balk span + span::before { content: none; }
 
+/* Waar dit scherm in het menu staat, als je er niet door het menu kwam (features/terug.js). */
+.menu-pad { display: flex; flex-wrap: wrap; align-items: center; min-width: 0; margin: -8px 0 0 -6px; font-size: 14px; }
+.menu-pad[hidden] { display: none; }
+.menu-pad a { display: inline-flex; align-items: center; min-height: 40px; padding: 0 6px; border-radius: 8px; color: var(--accent); text-decoration: none; }
+.menu-pad a:hover { text-decoration: underline; }
+.menu-pad a + a::before { content: "›"; display: inline-block; margin: 0 10px 0 -4px; color: var(--muted); }
+
 .bijwerk-balk { grid-column: 2; grid-row: 4; display: grid; gap: 6px; margin: 0 12px 12px 0; padding: 6px 6px 6px 16px; border-radius: 12px; background: var(--accent-soft); font-size: 14px; }
 .bijwerk-balk[hidden] { display: none; }
 .bijwerk-balk > div { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 12px; min-height: 36px; }

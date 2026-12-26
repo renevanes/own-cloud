@@ -1,5 +1,26 @@
 [
   {
+    "version": "1.183",
+    "date": "2026-12-26",
+    "changes": [
+      "Open je iets via zoeken, dan zie je bovenaan waar het in het menu staat. Tik op een deel van dat pad om daar verder te gaan. Terug naar je zoekresultaten kan ook nog.",
+      "Zonder verbinding zie je per omgeving ook je eigen notities, bestanden en foto's. Wat je dan maakt, komt later in de omgeving die open stond."
+    ]
+  },
+  {
+    "version": "1.182",
+    "date": "2026-12-26",
+    "changes": [
+      "Je cloud let nu op de schijf van al je servers, ook die van je reserve. Je krijgt op tijd een melding als er een volloopt.",
+      "Wordt een schijf krap, dan ruimt de server zelf op wat ergens anders veilig bewaard is.",
+      "Een server begint pas met je gegevens terughalen als er genoeg ruimte is, en gaat vanzelf verder zodra die er is.",
+      "Tik je op de ster en sluit je de foto meteen, dan springt hij niet meer vanzelf weer open",
+      "Mail, Opslag en het zoeken naar nieuwsbrieven zijn veel sneller bij veel mail, en je cloud staat er niet meer stil door.",
+      "De automatische back-uptest laat een grote cloud niet meer haperen.",
+      "De voorspelling wanneer je schijf vol is, klopt nu ook als een andere server het werk overneemt."
+    ]
+  },
+  {
     "version": "1.181",
     "date": "2026-12-26",
     "changes": [

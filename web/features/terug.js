@@ -18,6 +18,7 @@ export function createTerug({ naarScherm }, delen) {
   function open(hash) {
     const h = schoon(hash), i = pad.lastIndexOf(h);
     if (i < 0) pad.push(h); else pad.length = i + 1;
+    menupad(h);
   }
   $(".tabs").addEventListener("click", (e) => { if (e.target.closest("[data-tab]")) pad.length = 0; }, true);
   // Een nieuwe notitie krijgt pas bij het bewaren haar eigen adres: onthoud waar je echt vandaan komt.
@@ -73,11 +74,33 @@ export function createTerug({ naarScherm }, delen) {
     if (stap) { wacht = true; setTimeout(() => { wacht = false; stap(); }); }
     return !!stap;
   };
+  const naam = (adres) => { const [deel, sec] = adres.split("/"); return deel === "instellingen" && sec ? delen.menu.naam(sec) : $(`.tabs [data-tab="${deel}"] span`)?.textContent ?? ""; };
+  /**
+   * Kwam je hier niet door het menu maar bijvoorbeeld via zoeken, dan staat bovenaan waar dit scherm in het menu zit. De pijl terug
+   * gaat naar waar je vandaan kwam; met een tik op het pad loop je verder in het menu, alsof je er zo gekomen was.
+   */
+  const strook = document.createElement("nav"); strook.id = "menuPad"; strook.className = "menu-pad"; strook.setAttribute("aria-label", "Plek in het menu"); strook.hidden = true;
+  function menupad(nu) {
+    const [deel, sec] = nu.split("/"), vorige = pad.at(-2), [vorigDeel, vorigSec] = vorige?.split("/") ?? [];
+    const plek = deel === "nodes" ? deel : deel === "instellingen" ? sec : null, weg = plek ? delen.menu.weg(plek) : [];
+    const viaMenu = !vorige || vorige === weg.at(-1) || vorigDeel === "instellingen" && (!vorigSec || delen.menu.isLijst(vorigSec));
+    strook.hidden = !plek || viaMenu; if (strook.hidden) return;
+    strook.replaceChildren(...weg.map((naar, i) => {
+      const a = document.createElement("a"); a.href = `#${naar}`; a.textContent = naam(naar);
+      a.onclick = (e) => {
+        e.preventDefault(); const stappen = weg.slice(0, i + 1), eerder = pad.slice(0, -1).filter((p) => !stappen.includes(p));
+        pad.splice(0, pad.length, ...eerder, ...stappen); naarScherm(naar);
+      };
+      return a;
+    }));
+    if (deel === "nodes") $("#tab-nodes").prepend(strook); else $("#secBack").after(strook);
+  }
   /** De pijl terug bovenaan een scherm van Instellingen doet hetzelfde als de terugveeg; de tekst op de computer zegt waarheen. */
   function kop(sec) {
-    const links = [$("#kopTerug"), $("#secBack")], naar = pad.at(-2) ?? hoger(`instellingen/${sec}`) ?? "instellingen", [deel, onder] = naar.split("/");
+    const links = [$("#kopTerug"), $("#secBack")], naar = pad.at(-2) ?? hoger(`instellingen/${sec}`) ?? "instellingen";
+    menupad(sec === "meer" ? "instellingen" : `instellingen/${sec}`);
     $("#secBack").hidden = sec === "meer";
-    $("#secBack span").textContent = deel === "instellingen" && onder ? delen.menu.naam(onder) : $(`.tabs [data-tab="${deel}"] span`)?.textContent ?? "";
+    $("#secBack span").textContent = naam(naar);
     for (const a of links) { a.href = `#${naar}`; a.onclick = (e) => { e.preventDefault(); (vorigScherm() ?? (() => naarScherm(naar)))(); }; }
   }
   return { open, kop };

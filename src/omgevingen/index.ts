@@ -91,9 +91,9 @@ export function plekVan(me: number, soort: DingSoort, ding: number | string, eig
   return alle.find((o) => o.id === id) ?? alle[0];
 }
 
-/** De omgeving die open staat in de webapp waar dit verzoek vandaan komt (web/features/omgevingen.js); undefined bij Alles en bij programma's. */
+/** De omgeving die open staat in de webapp waar dit verzoek vandaan komt (web/features/omgevingen.js); undefined bij Alles en bij programma's. De kop X-Omgeving gaat voor: wat zonder verbinding is gemaakt, komt pas later aan. */
 export function openOmgeving(req: FastifyRequest, me: number): number | undefined {
-  const id = Number(req.cookies?.omgeving); return id && omgevingen(me).some((o) => o.id === id) ? id : undefined;
+  const id = Number(req.headers["x-omgeving"] ?? req.cookies?.omgeving); return id && omgevingen(me).some((o) => o.id === id) ? id : undefined;
 }
 /** Iets nieuws hoort in de omgeving die open staat. */
 export function plaatsNieuw(req: FastifyRequest, me: number, soort: DingSoort, ding: number | string) {

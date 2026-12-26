@@ -143,6 +143,8 @@ Zware acties mogen de cloud niet laten omvallen, en valt er toch een server om, 
   op wat zeker weg kan: kopieën van een afgebroken back-up, opzij gezette databases die in twee opslagplaatsen staan, en resten. Onder 5% gaan ook grote
   bestanden die op twee andere plekken staan van de schijf; wie er een opent krijgt hem uit de opslag. Terughalen begint pas als het past en stopt
   vóór de schijf vol is. Past het niet, dan wacht de server, krijgt de eigenaar bericht en gaat hij verder zodra er ruimte is.
+- **Haperen opsporen** (`src/tragevragen.ts`): duurt een vraag aan de database langer dan een seconde, dan staat hij met naam in het logboek (zonder de
+  waarden), en bij een overname ook bij de gebeurtenis. Een hele database lezen gebeurt in een eigen draad (`src/cluster/keuren.ts`).
 - **De app** toont een eigen scherm als de cloud niet antwoordt, probeert het zelf opnieuw en kan dan ook worden bijgewerkt (via GitHub).
 
 Naspelen met echte processen en een echte Caddy: `CADDY=/pad/naar/caddy npx tsx scripts/proef-storing.ts 1000`. Gemeten op 26-12-2026, met een lopende

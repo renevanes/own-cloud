@@ -19,7 +19,7 @@ const NOOD_DOET = {
   herstart: "de cloud opnieuw starten", "update:run": "de cloud bijwerken", "snapshot:run": "een back-up maken", "drill:run": "een back-up testen",
   "dns:publish": "de adressen van de cloud herstellen", "dkim:generate": "de handtekening op de mail herstellen", "ptr:set": "de namen van de servers herstellen",
 };
-const DIENST = { boekhouden: "Boekhouden", betalen: "Betalen", videobellen: "Videobellen" };
+const DIENST = { boekhouden: "Boekhouden", betalen: "Betalen", videobellen: "Videobellen", bestanden: "Bestanden" };
 const GROEP = { "": "Alles", mensen: "Mensen en rollen", delen: "Delen en links", inloggen: "Inloggen en beveiliging", weg: "Verwijderd" };
 
 export function createToegang({ api, esc, me, section }) {

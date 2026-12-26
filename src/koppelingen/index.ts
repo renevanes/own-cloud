@@ -12,6 +12,7 @@
  * dienst zelf opgeeft, zodat een fout in een onderdeel geen sleutel ergens anders heen kan sturen.
  */
 import crypto from "node:crypto";
+import type { Readable } from "node:stream";
 import { config } from "../config.js";
 import { db } from "../db.js";
 import { runtime } from "../cluster/runtime.js";
@@ -20,11 +21,11 @@ import { openJson, sealJson } from "../cluster/crypto.js";
 import { meld } from "../meldingen/index.js";
 import { registreerSoort } from "../meldingen/soorten.js";
 import { registreerVertrek } from "../vertrek/index.js";
-import { stuur, veiligAdres, type Reactie } from "../veiligophalen.js";
+import { stuur, stuurStroom, veiligAdres, type Reactie } from "../veiligophalen.js";
 import { zorgToegang } from "./aanmelden.js";
 
 export const KOPPELINGEN_FEATURE = "koppelingen-v1";
-export const SOORTEN = ["boekhouden", "betalen", "videobellen"] as const;
+export const SOORTEN = ["boekhouden", "betalen", "videobellen", "bestanden"] as const;
 export type Soort = (typeof SOORTEN)[number];
 export type Velden = Record<string, string>;
 
@@ -34,13 +35,19 @@ export interface Dienst {
   id: string; soort: Soort; naam: string; uitleg: string;
   /** Waar iemand een sleutel maakt of een account opent. */
   site?: string;
+  /** Wat iemand daar moet doen, stap voor stap. */
+  stappen?: string[];
   velden: Veld[];
   /** Waar `haal` naartoe mag: "moneybird.com", of "*.voorbeeld.nl" voor alles daaronder. Een functie als iemand zelf het adres invult. */
   hosts?: string[] | ((v: Velden) => string[]);
   /** Wat er in de kop van elk verzoek gaat, zoals de sleutel. */
   kop?: (v: Velden) => Record<string, string>;
   /** Iemand logt bij de dienst zelf in (aanmelden.ts). De velden heten dan `id` en `geheim`; in `kop` staat de toegang in `_toegang`. */
-  oauth?: () => { aanmelden: string; token: string };
+  oauth?: () => { aanmelden: string; token: string; /** Wat er verder in het adres van het aanmelden moet, zoals wat je wilt mogen. */ extra?: Record<string, string> };
+  /** Alleen voor wie hem maakt: dan kan de eigenaar hem niet met iedereen in de cloud delen. */
+  alleenJij?: boolean;
+  /** Na het aanmelden, als alles klopt. */
+  klaar?: (userId: number, id: string) => void;
   /** Klopt het wat er is ingevuld? Gooi een fout in gewone taal als het niet klopt. De tekst die terugkomt wordt de naam. */
   test?: (k: Koppeling) => Promise<string | void>;
   /** Videobellen: het adres voor een nieuwe vergadering. */
@@ -96,14 +103,22 @@ export const alleKoppelingen = () => (db.prepare("SELECT * FROM koppelingen ORDE
 
 export interface Opties { methode?: "GET" | "POST" | "PUT" | "PATCH" | "DELETE"; json?: unknown; formulier?: Record<string, string>; inhoud?: string | Uint8Array; kop?: Record<string, string>; max?: number; tijd?: number }
 export interface Uitkomst extends Reactie { ok: boolean; tekst: string; json: <T = unknown>() => T }
-export interface Koppeling { id: string; dienst: Dienst; velden: Velden; haal: (url: string, o?: Opties) => Promise<Uitkomst> }
+export interface Koppeling { id: string; dienst: Dienst; velden: Velden; haal: (url: string, o?: Opties) => Promise<Uitkomst>;
+  /** De inhoud van een groot bestand, als stroom. Lees hem uit of sluit hem af. */
+  stroom: (url: string) => Promise<{ status: number; kop: Record<string, string>; inhoud: Readable }> }
 
 const past = (host: string, lijst: string[]) => lijst.some((h) => (h.startsWith("*.") ? host.endsWith(h.slice(1)) : host === h));
 export function maak(id: string, d: Dienst, velden: Velden, na?: (status: number) => void): Koppeling {
-  return { id, dienst: d, velden, async haal(url, o = {}) {
+  const naar = async (url: string) => {
     const u = veiligAdres(url), mag = typeof d.hosts === "function" ? d.hosts(velden) : d.hosts ?? [];
     if (!past(u.hostname, mag)) throw new Error(`Koppeling ${d.id} mag niet naar ${u.hostname}`);
     if (d.oauth) await zorgToegang(id, d, velden);
+    return u;
+  };
+  return { id, dienst: d, velden, async stroom(url) {
+    const r = await stuurStroom((await naar(url)).href, { kop: d.kop?.(velden) }); na?.(r.status); return r;
+  }, async haal(url, o = {}) {
+    const u = await naar(url);
     const inhoud = o.json !== undefined ? JSON.stringify(o.json) : o.formulier ? new URLSearchParams(o.formulier).toString() : o.inhoud;
     const soort: Record<string, string> = o.json !== undefined ? { "Content-Type": "application/json" } : o.formulier ? { "Content-Type": "application/x-www-form-urlencoded" } : {};
     const r = await stuur(u.href, { methode: o.methode ?? (inhoud === undefined ? "GET" : "POST"), inhoud, kop: { Accept: "application/json", ...soort, ...o.kop, ...d.kop?.(velden) }, max: o.max, tijd: o.tijd });

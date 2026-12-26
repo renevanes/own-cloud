@@ -14,9 +14,9 @@ test.afterEach(async ({ page }) => { await storing(page, ""); });
 async function inloggen(page: Page) {
   await page.goto("/"); await page.locator("#password").fill("browser-test-password"); await page.locator("#loginForm button.primary").click(); await expect(page.locator("#app")).toBeVisible();
 }
-/** Wacht tot de app klaar heeft gezet wat je zonder verbinding nodig hebt. */
+/** Wacht tot de app klaar heeft gezet wat je zonder verbinding nodig hebt; van deze proef komt de mail het laatst. */
 const klaar = (page: Page) => expect.poll(() => page.evaluate(async () => {
-  for (const naam of await caches.keys()) if (naam.startsWith("eigen-private-") && (await (await caches.open(naam)).keys()).some((k) => /\/api\/notities\/\d+$/.test(k.url))) return true;
+  for (const naam of await caches.keys()) if (naam.startsWith("eigen-private-") && (await (await caches.open(naam)).keys()).some((k) => /\/api\/mail\/messages\/\d+$/.test(k.url))) return true;
   return false;
 }), { timeout: 15_000 }).toBe(true);
 

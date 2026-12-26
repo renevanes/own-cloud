@@ -58,7 +58,7 @@ async function vraagOorzaak(svc: ClusterService, stand: Stand) {
   if (!s) return; // volgende ronde opnieuw
   stand.gevraagd = true;
   const zin = oorzaak(place(n), Date.now() - w.ts, s);
-  if (zin) svc.event("leader", zin, "warn");
+  if (zin) svc.event("leader", zin, "warn", s.haperingen?.some((h) => h.wat) ? { traag: s.haperingen.flatMap((h) => (h.wat ? [{ ms: h.ms, wat: h.wat }] : [])) } : undefined);
 }
 
 /** Elke paar seconden, alleen op de leider. */
