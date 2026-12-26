@@ -80,8 +80,10 @@ test("de hoofdserver staat even stil: hij krijgt de leiding vanzelf terug, tenzi
   assert.ok(zeg(s, /gaf \d+ seconden geen antwoord/), "de reden: geen antwoord");
   assert.ok(zeg(s, /stond \d+ seconden stil|is opnieuw opgestart/), "en wat er met de server was");
 
-  assert.equal((await api(url, "/api/cluster/policy", { method: "PUT", token, body: { terugNaarHoofd: false } })).json.policy.terugNaarHoofd, false);
-  const eerder = s.events.filter((e: any) => /neemt de leiding terug/.test(e.message)).length;
+  // Vlak na de wissel kan het vastleggen nog even niet (503) of de leiding nog eens wisselen: opnieuw sturen tot het lukt.
+  const uit = await waitFor("uitzetten", async () => { if ((await stand()).leader !== "n-first") return false; const r = await api(url, "/api/cluster/policy", { method: "PUT", token, body: { terugNaarHoofd: false } }); return r.status === 200 && r; }, 60_000, 1000);
+  assert.equal(uit.json.policy.terugNaarHoofd, false);
+  const eerder = (await stand()).events.filter((e: any) => /neemt de leiding terug/.test(e.message)).length;
   await stil();
   await waitFor("de reserve leidt", async () => (await stand()).leader !== "n-first", 30_000, 500);
   await new Promise((r) => setTimeout(r, 15_000));
