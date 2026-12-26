@@ -13,7 +13,8 @@ import type { Placement } from "./config.js";
 import { place, role } from "./places.js";
 import { stilSinds } from "./stil.js";
 import type { ClusterService, NodeRow } from "./service.js";
-import { updateStep, updateTarget, imageTar } from "./updates.js";
+import { compareVersions, VERSION } from "../version.js";
+import { latestKnown, updateStep, updateTarget, imageTar, type Release } from "./updates.js";
 
 /**
  * Duurzame jobs: staan in de (gerepliceerde) database, dus als de leider wegvalt of verhuist,
@@ -106,12 +107,18 @@ export function choosePlacement(svc: ClusterService, kind: "data" | "witness", a
   return [...options].sort((a, b) => score(b) - score(a))[0];
 }
 
+/** Is de leider los bijgewerkt (hoofd-bijwerken), dan is het doel van de laatste update ouder dan wat hier draait. Een nieuwe server begint daar niet mee. */
+export function startVersie(doel: Release | null, nieuwste: Release | null, hier: string): Release | null {
+  const los = !!doel && compareVersions(doel.version, hier) === -1;
+  return los && nieuwste && (compareVersions(nieuwste.version, hier) ?? -1) >= 0 ? nieuwste : doel;
+}
+
 /**
  * Welke versie een nieuwe server krijgt. Na een update: precies die versie — uit je eigen opslag als daar een kopie
  * van staat, anders vast (image@sha256) uit de registry. Daarvoor: wat er in je opslag staat, anders :latest.
  */
 async function imageSource(svc: ClusterService, store: import("./stores.js").ObjectStore) {
-  const target = updateTarget(svc);
+  const target = startVersie(updateTarget(svc), latestKnown(svc), VERSION());
   if (!target) return imageUrls(store);
   const tar = imageTar(svc);
   if (tar?.version === target.version) {

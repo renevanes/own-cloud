@@ -12,6 +12,7 @@ import { listChain } from "../cluster/backup.js";
  * Alles komt uit de opslag bij Scaleway, dus het werkt ook als er bij UpCloud niets meer is.
  */
 import { overleg, verseBackup } from "./versebackup.js";
+import { vervangReserve } from "./reservevervangen.js";
 import { hoofdBijwerken } from "./hoofdbijwerken.js";
 import { herstelServer, poorten, verslagWeg } from "./reserveherstellen.js";
 import { resolveImage } from "../cluster/updates.js";
@@ -41,7 +42,7 @@ const NAAM = { upcloud: "UpCloud", scaleway: "Scaleway" };
 const CLUSTER = "mijn-cloud", ZONE = "nl-ams-1";
 const stad = (region: string | null) => ["scaleway", "hetzner", "upcloud"].flatMap((a) => getAdapter(a)!.servers!.regions).find((r) => r.id === region)?.city ?? "Amsterdam";
 /** Alles wat met een reserve ernaast nog kan. */
-const MET_RESERVE: Actie[] = ["status", "reserve-herstarten", "reserve-herstellen", "hoofd-bijwerken", "reserve", "reserve-upcloud", "tweede-opslag", "kopie-upcloud", "overname-proef", "adres-volgt", "dns-vergelijken", "opslagsoorten"];
+const MET_RESERVE: Actie[] = ["status", "reserve-herstarten", "reserve-herstellen", "reserve-vervangen", "hoofd-bijwerken", "reserve", "reserve-upcloud", "tweede-opslag", "kopie-upcloud", "overname-proef", "adres-volgt", "dns-vergelijken", "opslagsoorten"];
 type Uitkomst = { domein: string | null; draait: boolean; wachtOpDns?: boolean; ip?: string; reserveIp?: string; gezondheid?: string[] };
 
 /** Staat er in de kopie bij Scaleway meer dan één server? Dan kan de hoofdcloud ook bij UpCloud staan. */
@@ -136,7 +137,7 @@ export async function wissel(actie: Actie, o: Opties): Promise<Uitkomst | null> 
       await hoofdBijwerken({ c, met, stores: c.stores.map((st) => makeStore(st)), zoek: o.nieuwste, log: o.log, wachtMs: wacht, maxWachtMs: o.maxWachtMs ?? 15 * 60_000 });
       return { domein, draait: await leeft(oudIp), ip: oudIp! };
     }
-    if (actie === "reserve-herstarten" || actie === "reserve-herstellen") {
+    if (actie === "reserve-herstarten" || actie === "reserve-herstellen" || actie === "reserve-vervangen") {
       // Uit en weer aan met dezelfde schijf. Alleen de reserve, en alleen als die niet antwoordt terwijl de hoofdcloud het werk doet.
       const reserve = actief.find((n) => n !== hoofd && n.kind === "data");
       if (!reserve?.ipv4 || reserve.provider !== "scaleway") throw new Error("Er is geen reserve bij Scaleway; er is niets veranderd");
@@ -146,6 +147,15 @@ export async function wissel(actie: Actie, o: Opties): Promise<Uitkomst | null> 
       const juist = alle.filter((s: { public_ips?: { address?: string }[] }) => s.public_ips?.some((p) => p.address === reserve.ipv4)) as { id: string }[];
       if (juist.length !== 1) throw new Error("De server van de reserve is bij Scaleway niet te vinden; er is niets veranderd");
       const server = `${ZONE}/${juist[0].id}`, beheer = kant.scaleway.beheer;
+      if (actie === "reserve-vervangen") {
+        const { size } = await beheer.kijk(server);
+        const nieuw = await vervangReserve({
+          c, met, stores: c.stores.map((st) => makeStore(st)), nodeId: reserve.id, naar: { provider: "scaleway", region: ZONE, size, country: beheer.country(ZONE) },
+          bewaar: () => beheer.bewaarSchijven(server, `eigen-cloud-oude-schijf-${reserve.id}`, wacht), log: o.log, wachtMs: wacht, maxWachtMs: o.maxWachtMs ?? 45 * 60_000,
+        });
+        o.log("○ Nu nog de DNS-regel: vervang bij je domein het adres van de oude reserve door dat van de nieuwe. Het staat bij Scaleway bij Instances.");
+        return { domein, draait: true, ip: oudIp!, ...(nieuw.ipv4 ? { reserveIp: nieuw.ipv4 } : {}) };
+      }
       if (actie === "reserve-herstellen") {
         const zoek = o.nieuwste ?? resolveImage, laatste = (ref: string) => ref.replace(/@sha256:[0-9a-f]{64}$/, "").replace(/:[^/:]+$/, "") + ":latest", ref = c.image.ref, caddyRef = (c.image as { caddyRef?: string }).caddyRef;
         if (!ref) throw new Error("Het is niet bekend welke software je cloud gebruikt; er is niets veranderd");
