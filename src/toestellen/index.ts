@@ -13,6 +13,7 @@ import type { FastifyReply, FastifyRequest } from "fastify";
 import { logboekDagen } from "../bewaren.js";
 import { geldt, registreerInstelling } from "../beleid/index.js";
 import { runtime } from "../cluster/runtime.js";
+import { FEATURES } from "../cluster/updates.js";
 import { db } from "../db.js";
 import { gebruik } from "../gebruik/index.js";
 import { oudersVan, regelsVan } from "../gezin/stil.js";
@@ -23,6 +24,7 @@ import { getUser, listUsers, OWNER_ID } from "../users.js";
 import { registreerVertrek } from "../vertrek/index.js";
 
 const DAG = 864e5, FEATURE = "toestellen-v1";
+FEATURES.push(FEATURE);
 export const dicht = () => runtime.featuresBlocked() ?? (runtime.featureMissing(FEATURE) ? "Je servers worden nog bijgewerkt. Toestellen beheren kan zodra ze allemaal de nieuwste versie draaien." : null);
 const magSchrijven = () => runtime.isLeader() && !dicht();
 
