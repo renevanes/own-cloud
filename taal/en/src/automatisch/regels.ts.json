@@ -6,5 +6,7 @@
  "Bijlagen bewaren kan alleen bij mail": "Saving attachments only works with mail",
  "Verplaatsen kan alleen bij een bestand": "Moving only works with a file",
  "Kies een map": "Choose a folder",
- "Je kunt hooguit {0} regels maken": "You can create at most {0} rules"
+ "Je kunt hooguit {0} regels maken": "You can create at most {0} rules",
+ "Naar een andere omgeving kan alleen bij mail": "Moving to another space only works for mail",
+ "Kies een omgeving": "Choose a space"
 }

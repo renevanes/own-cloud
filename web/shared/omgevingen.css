@@ -27,3 +27,32 @@
 .zoek-waar, .zoek-zonder { margin: 4px 0; font-size: 14px; }
 .omg-beeld { display: inline-flex; flex: none; width: 24px; justify-content: center; }
 .omg-beeld svg { color: inherit; }
+/* Verplaatsen (features/verplaatsen.js) */
+.omg-breng { display: grid; gap: 10px; padding-top: 8px; }
+.omg-breng > .row > :is(label, input[type=search], select) { flex: 1 1 0; min-width: 0; }
+.omg-breng > .row > input[type=search] { flex-grow: 1.6; }
+.omg-soorten, .omg-som { list-style: none; margin: 0; padding: 0; }
+.omg-soorten li, .omg-som li { display: flex; align-items: center; gap: 8px; min-height: 48px; border-bottom: 1px solid var(--line); }
+.omg-soorten li:last-child, .omg-som li:last-child { border-bottom: 0; }
+.omg-soorten .check { flex: 1; min-width: 0; min-height: 48px; gap: 12px; }
+.omg-soorten .grow, .omg-som .grow { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 0 10px; min-width: 0; }
+.omg-som .grow { flex-direction: column; align-items: flex-start; }
+:is(.omg-soorten, .omg-som, .omg-kies) small { color: var(--muted); }
+.omg-som .grow, .omg-kies b { overflow-wrap: anywhere; }
+.omg-alles { min-height: 44px; border-bottom: 1px solid var(--line); }
+.omg-kies { max-height: 52vh; overflow: auto; }
+.omg-kies .check { min-height: 48px; padding: 5px 0; gap: 12px; }
+.omg-kies .check .grow { min-width: 0; }
+.omg-kies b { display: block; font-weight: 500; }
+.omg-kies small { display: block; }
+.omg-kies.beelden { display: grid; grid-template-columns: repeat(auto-fill, minmax(84px, 1fr)); gap: 4px; padding-top: 6px; }
+.omg-foto { position: relative; display: grid; place-items: center; aspect-ratio: 1; overflow: hidden; border-radius: 8px; background: var(--bg); }
+.omg-foto img { width: 100%; height: 100%; object-fit: cover; }
+.omg-foto input { position: absolute; top: 6px; right: 6px; width: 20px; height: 20px; margin: 0; }
+.omg-foto:has(:checked) { outline: 3px solid var(--accent); outline-offset: -3px; }
+.omg-eerder { max-height: 60vh; overflow: auto; }
+.omg-erbij { display: grid; gap: 12px; margin-top: 12px; }
+.omg-erbij > p { margin: 0; }
+.omg-erbij .note p { margin: 0 0 8px; }
+.omg-dlg[aria-busy=true] { cursor: progress; }
+@media (max-width: 900px) { #noteClose { min-width: 40px; padding: 8px 6px; gap: 0; font-size: 0; } } /* met de knop erbij is er geen plek meer voor het woord Terug */

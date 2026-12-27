@@ -253,6 +253,8 @@ async function omgevingen(c) {
   const r = await (await kast(c)).match("/api/omgevingen"); return r ? overOmgevingen(await r.json(), await wachtend(c)) : null;
 }
 const plekIn = ({ lijst, dingen }) => (soort, ding, rij) => (rij ? (rij.omgeving === undefined ? undefined : rij.omgeving ?? lijst[0]?.id) : dingen[soort]?.find((d) => d.id === Number(ding ?? 0))?.omgeving ?? lijst[0]?.id);
+/** Een mail hoort waar zijn postvak hoort, tenzij het gesprek zelf ergens anders staat (src/omgevingen/gesprek.ts). */
+const mailHoort = (hoort, m) => (m?.omgeving ? hoort("gesprek", 0, m) : hoort("postvak", m?.postvak));
 function ruimer(vraag, ander) {
   const zelf = ZELF[vraag.pathname]; if (!zelf) return false;
   if (ander.searchParams.has("omgeving") && ander.searchParams.get("omgeving") !== vraag.searchParams.get("omgeving")) return false;
@@ -266,7 +268,7 @@ function neemDeel(vraag, ander, data, hoort) {
     const van = getal(v, "from"), tot = getal(v, "to");
     return getal(a, "from") <= van && getal(a, "to") >= tot ? data.filter((e) => e.occurrence_start < tot && Math.max(e.occurrence_end, e.occurrence_start + 1) > van) : null;
   }
-  if (vraag.pathname === "/api/mail/messages") return getal(a, "limit", 50) >= getal(v, "limit", 50) ? data.filter((m) => hoort("postvak", m.postvak)).slice(0, getal(v, "limit", 50)) : null;
+  if (vraag.pathname === "/api/mail/messages") return getal(a, "limit", 50) >= getal(v, "limit", 50) ? data.filter((m) => mailHoort(hoort, m)).slice(0, getal(v, "limit", 50)) : null;
   if (vraag.pathname === "/api/photos") return getal(a, "limit", 100) >= getal(v, "limit", 100) ? data.filter((f) => !v.has("omgeving") || hoort("foto", f.id, f)).slice(0, getal(v, "limit", 100)) : null;
   if (vraag.pathname === "/api/facturen") return data;
   if (vraag.pathname.startsWith("/api/uren")) {

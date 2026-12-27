@@ -3,17 +3,27 @@ import type { FastifyInstance, FastifyRequest } from "fastify";
 import { integer, list, object, string } from "../apiContract.js";
 import { requireAuth, uid } from "../auth.js";
 import { db } from "../db.js";
+import { mailVoortaan, omgevingNaar } from "../automatisch/regels.js";
+import { checkRateLimit } from "../security/rateLimit.js";
+import { vertaalBericht } from "../taal/berichten.js";
+import { taalVan } from "../taal/index.js";
 import { mijnPostvakken } from "../postvakken/toegang.js";
 import { samen } from "./samen.js";
 import { andereAfzender } from "./afzender.js";
 import { DINGEN } from "./dingen.js";
+import { breng, verplaatst, zetVerplaatstTerug, type Plek } from "./breng.js";
+import { losDicht } from "./gesprek.js";
+import { ideeen, laatMaar } from "./ideeen.js";
+import { lijstLos, LOS, telLos, type Filter, type Los } from "./kiezen.js";
 import { legEersteVast, ruimZaakOp, zaakBlijft, zakenDicht } from "./zaken.js";
 import { thuisIn } from "./binnen.js";
 import { laatste, telling, verhuis, zetTerug } from "./verhuis.js";
 import { SOORTEN, maakOmgeving, metVaste, omgevingen, omgevingenBlocked, plekVan, ruimtePer, werk, zetPlek, type DingSoort, type Omgeving, type Soort, type Uren } from "./index.js";
 
-const MAX = 20, dingSoorten = Object.keys(DINGEN) as DingSoort[];
+const MAX = 20, dingSoorten = (Object.keys(DINGEN) as DingSoort[]).filter((s) => s !== "gesprek");
+const DEEL: Partial<Record<DingSoort, string>> = { agenda: "calendar", takenlijst: "tasklist", adresboek: "addressbook", bestand: "file" };
 const fail = (statusCode: number, message: string) => Object.assign(new Error(message), { statusCode });
+const moment = integer(-2_208_988_800_000, 7_258_118_400_000), nummers = list({ anyOf: [integer(), string(100)] }, 5000);
 const tijd = { type: "string", pattern: "^([01]\\d|2[0-3]):[0-5]\\d$" }, kleur = { type: "string", pattern: "^#[0-9a-fA-F]{6}$" };
 const body = { naam: { ...string(40), minLength: 1 }, soort: { enum: SOORTEN }, kleur, uren: object({ aan: { type: "boolean" }, van: tijd, tot: tijd, dagen: list(integer(0, 6), 7) }) };
 type Body = { naam?: string; soort?: Soort; kleur?: string; uren?: Partial<Uren> };
@@ -27,7 +37,9 @@ export function omgevingRoutes(app: FastifyInstance) {
 
   const stand = (me: number) => {
     const lijst = omgevingen(me);
-    return { lijst, terug: laatste(me), dingen: Object.fromEntries(dingSoorten.map((s) => [s, DINGEN[s].lijst(me).map((d) => ({ ...d, omgeving: plekVan(me, s, d.id, d.eigenaar)?.id ?? null }))])) };
+    // `gedeeld`: wat je hierin zet, zien anderen ook. Het scherm zegt dat erbij als je er iets heen verplaatst.
+    const deelt = new Set(db.prepare("SELECT DISTINCT kind || ':' || resource_id FROM resource_shares WHERE owner_id = ? AND status = 'accepted'").pluck().all(me) as string[]);
+    return { lijst, terug: laatste(me), dingen: Object.fromEntries(dingSoorten.map((s) => [s, DINGEN[s].lijst(me).map((d) => ({ ...d, ...(DEEL[s] && (d.eigenaar !== me || deelt.has(`${DEEL[s]}:${d.id}`)) ? { gedeeld: true } : {}), omgeving: plekVan(me, s, d.id, d.eigenaar)?.id ?? null }))])) };
   };
   const zoek = (req: FastifyRequest, id: unknown): Omgeving => {
     const o = omgevingen(uid(req)).find((x) => x.id === Number(id)); if (!o) throw fail(404, "Deze omgeving bestaat niet meer"); return o;
@@ -78,7 +90,7 @@ export function omgevingRoutes(app: FastifyInstance) {
     const me = uid(req), o = zoek(req, req.params.id), naar = zoek(req, req.body.naar);
     if (o.id === naar.id) throw fail(400, "Kies een andere omgeving voor wat erin zit"); magWeg(me, o.id);
     db.transaction(() => {
-      ruimZaakOp(me, o.id, naar.id);
+      ruimZaakOp(me, o.id, naar.id); omgevingNaar(me, o.id, naar.id);
       db.prepare("UPDATE omgeving_plek SET omgeving_id = ? WHERE user_id = ? AND omgeving_id = ?").run(naar.id, me, o.id);
       if (o.vast) db.prepare("UPDATE omgevingen SET vast = 1 WHERE id = ?").run(naar.id);
       db.prepare("DELETE FROM omgevingen WHERE id = ?").run(o.id);
@@ -95,6 +107,42 @@ export function omgevingRoutes(app: FastifyInstance) {
     db.transaction(() => { for (const id of ids) { zetPlek(me, soort, id, o.id); na?.(me, Number(id), o.id); } })();
     return stand(me);
   });
+
+  // ───────── Losse dingen (kiezen.ts en breng.ts) ─────────
+
+  const filterVelden = { q: string(200), van: moment, tot: moment }, los = { enum: LOS };
+  /** Per soort hoeveel er past. Lukt één soort niet, dan staat die er niet bij. */
+  app.get<{ Params: { id: string }; Querystring: Filter }>("/api/omgevingen/:id/los/telling", { schema: { querystring: object(filterVelden) } }, async (req) => {
+    const me = uid(req), o = zoek(req, req.params.id), uit: Record<string, number> = {};
+    for (const soort of LOS) { try { uit[soort] = telLos(me, o.id, soort, req.query); } catch (e) { console.error(`tellen van ${soort}:`, (e as Error).message); } await new Promise<void>((r) => setImmediate(r)); }
+    return uit;
+  });
+  app.get<{ Params: { id: string }; Querystring: Filter & { soort: Los; aantal?: number; vanaf?: number } }>("/api/omgevingen/:id/los", {
+    schema: { querystring: object({ ...filterVelden, soort: los, aantal: integer(1, 100), vanaf: integer(0) }, ["soort"]) },
+  }, async (req) => { const { soort, aantal = 20, vanaf = 0, ...f } = req.query; return { items: lijstLos(uid(req), zoek(req, req.params.id).id, soort, f, aantal, vanaf) }; });
+  /** Naar deze omgeving brengen, of er een kopie van maken. `voortaan` is een adres of @bedrijf.nl: nieuwe mail daarvan hoort dan ook hier. */
+  app.post<{ Params: { id: string }; Body: { van?: number; keuze: { soort: Los; ids?: (number | string)[]; alles?: boolean; niet?: (number | string)[] }[]; filter?: Filter; plek?: Plek; kopie?: boolean; voortaan?: string } }>("/api/omgevingen/:id/breng", {
+    schema: { body: object({
+      van: integer(1), filter: object(filterVelden), kopie: { type: "boolean" }, voortaan: { ...string(320), pattern: "^[^\\s@]*@[^\\s@]+\\.[^\\s@]+$" },
+      plek: object({ afspraak: integer(1), taak: integer(0), contact: integer(0), bestand: integer(1) }),
+      keuze: { ...list(object({ soort: los, ids: nummers, alles: { type: "boolean" }, niet: nummers }, ["soort"]), LOS.length), minItems: 1 },
+    }, ["keuze"]) },
+  }, async (req) => {
+    const me = uid(req), why = losDicht(); if (why) throw fail(503, why);
+    checkRateLimit(`breng:${me}`, 120);
+    const naar = zoek(req, req.params.id), { keuze, voortaan, ...rest } = req.body;
+    const uit = await breng(me, { ...rest, naar, keuze: keuze.map((k) => (k.alles ? { soort: k.soort, alles: true, niet: k.niet } : { soort: k.soort, ids: k.ids ?? [] })) });
+    // Wat verplaatst is blijft verplaatst, ook als de regel er niet meer bij kan.
+    const zeg = (s: string) => vertaalBericht(taalVan(req), s, { los: true }); let mis: string | undefined; if (voortaan) try { mailVoortaan(me, voortaan, naar); } catch (e) { if (!(e as { statusCode?: number }).statusCode) throw e; mis = zeg((e as Error).message); }
+    return { ...stand(me), verplaatst: { ...uit, over: uit.over.map((x) => ({ ...x, reden: zeg(x.reden) })), ...(mis ? { mis } : {}) } };
+  });
+  /** Wat je verplaatste en nog terug kan. */
+  app.get("/api/omgevingen/verplaatst", async (req) => verplaatst(uid(req)));
+  app.post<{ Params: { verhuis: string } }>("/api/omgevingen/verplaatst/:verhuis/terug", async (req) => { const me = uid(req), uit = await zetVerplaatstTerug(me, req.params.verhuis); return { ...stand(me), verplaatst: uit }; });
+  /** Mail die waarschijnlijk in een andere omgeving hoort. */
+  app.get("/api/omgevingen/ideeen", async (req) => ideeen(uid(req)));
+  app.post<{ Body: { zoek: string; naar: number } }>("/api/omgevingen/ideeen/niet", { schema: { body: object({ zoek: string(320), naar: integer(1) }, ["zoek", "naar"]) } }, async (req) => { laatMaar(uid(req), req.body.zoek, req.body.naar); return { ok: true }; });
+
   /** Wat er in deze omgeving zit, per soort geteld. */
   app.get<{ Params: { id: string } }>("/api/omgevingen/:id/telling", async (req) => telling(uid(req), zoek(req, req.params.id).id));
   /** Alles in één keer naar een andere omgeving. Met `later` hoort ook wat er nog bij komt daar. */

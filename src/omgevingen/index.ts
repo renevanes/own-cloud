@@ -20,12 +20,13 @@ import type { ZaakDing } from "./zaken.js";
 export const OMGEVINGEN_FEATURE = "omgevingen-v1";
 export const SOORTEN = ["prive", "bedrijf", "samenwerking"] as const;
 export type Soort = (typeof SOORTEN)[number];
-export type DingSoort = "postvak" | "agenda" | "takenlijst" | "bestand" | "adresboek" | "album" | "foto" | "notitie" | "telefoonmap" | "elders" | "groep";
+/** "gesprek" = een mailgesprek dat ergens anders hoort dan zijn postvak (gesprek.ts). */
+export type DingSoort = "postvak" | "gesprek" | "agenda" | "takenlijst" | "bestand" | "adresboek" | "album" | "foto" | "notitie" | "telefoonmap" | "elders" | "groep";
 /** Wanneer meldingen mogen komen. Dagen: 0 = zondag. Gaat de tijd over middernacht, dan hoort de nacht bij de dag waarop hij begint. */
 export interface Uren { aan: boolean; van: string; tot: string; dagen: number[] }
 export interface Omgeving { id: number; naam: string; soort: Soort; kleur: string; vast: boolean; uren: Uren }
 
-registreerVertrek({ id: "omgevingen", naam: "Omgevingen", eigen: true, tabellen: ["omgevingen", "omgeving_plek"] });
+registreerVertrek({ id: "omgevingen", naam: "Omgevingen", eigen: true, tabellen: ["omgevingen", "omgeving_plek", "omgeving_verhuis_stap", "omgeving_verhuis"] });
 
 export const omgevingenBlocked = () => runtime.featuresBlocked()
   ?? (runtime.featureMissing(OMGEVINGEN_FEATURE) ? "Je servers worden nog bijgewerkt. Omgevingen kunnen zodra alle dataservers de nieuwste versie draaien." : null);
@@ -73,7 +74,7 @@ export function metVaste(me: number): Omgeving {
 /** In een SELECT: het nummer van de omgeving waar iets hoort. `id` en `eigenaar` zijn kolommen, nooit invoer. */
 const plekSql = (me: number, vast: number, soort: DingSoort, id: string, eigenaar?: string) => {
   const zoek = (s: DingSoort, kolom: string) => `(SELECT omgeving_id FROM omgeving_plek WHERE user_id = ${Number(me)} AND soort = '${s}' AND ding = CAST(${kolom} AS TEXT))`;
-  return `COALESCE(${zoek(soort, id)}, ${eigenaar && soort !== "groep" ? `${zoek("groep", eigenaar)}, ` : ""}${Number(vast)})`;
+  return `COALESCE(${zoek(soort, id)}, ${soort === "gesprek" && eigenaar ? `${zoek("postvak", eigenaar)}, ` : ""}${eigenaar && soort !== "groep" ? `${zoek("groep", eigenaar)}, ` : ""}${Number(vast)})`;
 };
 /** Voor in een WHERE: alleen wat in deze omgeving hoort. Zonder omgeving, of met een die er niet meer is, alles. */
 export function inOmgevingSql(me: number, omgeving: number | undefined, soort: DingSoort, id: string, eigenaar?: string): string {
@@ -88,7 +89,7 @@ export function metOmgeving(me: number, soort: DingSoort, id: string, eigenaar?:
 export function plekVan(me: number, soort: DingSoort, ding: number | string, eigenaar?: number): Omgeving | undefined {
   const alle = omgevingen(me); if (!alle.length) return undefined;
   const zoek = (s: DingSoort, d: number | string) => db.prepare("SELECT omgeving_id FROM omgeving_plek WHERE user_id = ? AND soort = ? AND ding = ?").pluck().get(me, s, String(d)) as number | undefined;
-  const id = zoek(soort, ding) ?? (eigenaar !== undefined && soort !== "groep" ? zoek("groep", eigenaar) : undefined);
+  const id = zoek(soort, ding) ?? (soort === "gesprek" && eigenaar !== undefined ? zoek("postvak", eigenaar) : undefined) ?? (eigenaar !== undefined && soort !== "groep" ? zoek("groep", eigenaar) : undefined);
   return alle.find((o) => o.id === id) ?? alle[0];
 }
 
