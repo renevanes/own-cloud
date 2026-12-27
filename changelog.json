@@ -1,5 +1,12 @@
 [
   {
+    "version": "1.260",
+    "date": "2026-12-28",
+    "changes": [
+      "Ga je vanuit de kluis terug naar je cloud, dan kom je weer bij Meer uit, waar je de kluis opende"
+    ]
+  },
+  {
     "version": "1.259",
     "date": "2026-12-28",
     "changes": [
