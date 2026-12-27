@@ -619,6 +619,8 @@ export class ClusterService {
     return (this.db!.prepare("SELECT COUNT(*) AS n FROM blob_queue").get() as { n: number }).n;
   }
 
+  /** Hoeveel bestanden deze server nog moet ophalen; nog niet nagekeken telt als één. */
+  ontbreekt() { return this.fetchQueue.size + (this.gezien ? 0 : 1); }
   /** Bestanden die nergens meer te vinden zijn (kwijt.ts). */
   kwijt() { return this.db ? this.zoektocht.lijst(this.db, (rel) => bestanden.isReferenced(this, rel)) : []; }
 
@@ -736,7 +738,7 @@ export class ClusterService {
         };
       }
       case "nodeInfo":
-        return { ...updates.localNodeInfo(), mist: this.fetchQueue.size + (this.gezien ? 0 : 1), kwijt: this.kwijt().length };
+        return { ...updates.localNodeInfo(), mist: this.ontbreekt(), kwijt: this.kwijt().length };
       case "kwijt":
         return { lijst: this.kwijt() };
       case "applyUpdate": {

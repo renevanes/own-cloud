@@ -22,9 +22,9 @@ function nep() {
   db.exec("DELETE FROM cluster_jobs");
   const svc: any = {
     db, self: { id: "ams" }, cfg: { cluster: "c", domain: "proef.nl", providers: { scaleway: {}, upcloud: {} } }, stores: [{ name: "o" }], storeProgress: new Map([["o", 1e9]]), lastSnapshotAt: Date.now(),
-    kwijt: () => kwijt, getSetting: (x: string) => inst[x], setSettingRaw: (x: string, v: string) => { inst[x] = v; }, event() {}, provider: () => prov, policy: () => ({ placement: [{ provider: "upcloud", region: "de-fra1", size: "x", country: "DE" }] }),
+    kwijt: () => kwijt, ontbreekt: () => 0, getSetting: (x: string) => inst[x], setSettingRaw: (x: string, v: string) => { inst[x] = v; }, event() {}, provider: () => prov, policy: () => ({ placement: [{ provider: "upcloud", region: "de-fra1", size: "x", country: "DE" }] }),
     nodes: (w: string) => nodes.filter((n) => !/kind = 'data'/.test(w) || n.kind === "data"),
-    raft: { isLeader: () => true, status: () => ({ leaderSince: 1 }), peers: { get: (id: string) => ({ lastContact: contact[id], ackSeq: 1e9 }) } },
+    raft: { isLeader: () => true, status: () => ({ leaderSince: 1 }), transferTo: async (id: string) => { svc.self.id = id; }, peers: { get: (id: string) => ({ lastContact: contact[id], ackSeq: 1e9 }) } },
   };
   const zet = (w: Parameters<typeof k.nieuweKeuzes>[1]) => k.bewaar(svc, w, k.nieuweKeuzes(svc, w));
   return { svc, kwijt, inst, weg, los, herstart, contact, nodes, prov, zet };
@@ -67,9 +67,14 @@ test("een oude schijf gaat alleen weg na een ja, en alleen als twee servers alle
   const n = nep(); n.los.push("d1"); n.svc.cfg.providers = { upcloud: {} };
   const nu = Date.now(); await ingreepRonde(n.svc, nu); await ingreepRonde(n.svc, nu + 500 * UUR); assert.deepEqual(n.weg, []);
   const q = k.vragen(n.svc)[0]; assert.match(q.titel, /Upcloud weggooien/); assert.equal(k.wachttijd(n.svc, q), 0); k.antwoord(n.svc, q.id, true);
-  n.contact.fra = 1; await ingreepRonde(n.svc); assert.deepEqual(n.weg, [], "de reserve doet niet mee"); n.contact.fra = Date.now();
-  n.kwijt.push("mail/x"); await ingreepRonde(n.svc); assert.deepEqual(n.weg, [], "er is iets kwijt dat er nog op kan staan"); n.kwijt.splice(0);
-  await ingreepRonde(n.svc); assert.deepEqual(n.weg, ["d1"]); assert.deepEqual(k.vragen(n.svc), []);
+  const info = { mist: 0, kwijt: 0, aan: 1 as number | undefined }, ronde = (nu?: number) => ingreepRonde(n.svc, nu, undefined, async () => info);
+  n.contact.fra = 1; await ronde(); assert.deepEqual(n.weg, [], "de reserve doet niet mee"); n.contact.fra = Date.now();
+  n.kwijt.push("mail/x"); await ronde(); assert.deepEqual(n.weg, [], "er is iets kwijt dat er nog op kan staan"); n.kwijt.splice(0);
+  info.mist = 7; await ronde(); assert.deepEqual([n.weg, n.herstart], [[], []], "de andere server haalt nog bestanden op"); info.mist = 0;
+  // De server die ervoor in de plaats kwam start één keer opnieuw; leidt hij, dan neemt de andere het eerst over.
+  n.svc.self.id = "fra"; n.contact.ams = Date.now(); await ronde(); assert.deepEqual([n.svc.self.id, n.herstart, n.weg], ["ams", [], []]);
+  await ronde(); assert.deepEqual([n.herstart, n.weg], [["s-fra"], []]); await ronde(); assert.deepEqual([n.herstart, n.weg], [["s-fra"], []], "hij is nog niet terug, en start niet nog eens");
+  info.aan = Date.now() + 60_000; await ronde(); assert.deepEqual(n.weg, ["d1"]); assert.deepEqual(k.vragen(n.svc), []);
 });
 
 test("op verzoek van GitHub: alleen als het nodig is, en volgens de keuze van de eigenaar", async () => {
