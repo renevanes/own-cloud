@@ -1,4 +1,0 @@
-Je kunt nu van elk profiel naar elk ander profiel, ook naar goedkoper: je cloud haalt dan servers weg of kiest kleinere
-Houd je je DNS zelf bij, dan zegt je cloud precies welk adres erbij en weg moet, kijkt dat na en haalt de oude server pas daarna weg
-Kies je later weer een zwaarder profiel, dan doen back-ups die je had losgekoppeld vanzelf weer mee in het advies
-Bij Profiel, Zelf bijstellen, Servers kies je of je cloud ook kleinere servers mag nemen
