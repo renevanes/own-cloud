@@ -17,9 +17,9 @@ export function switchTab(target) {
   target = VERHUISD[target] ?? target;
   let [tab, sub] = String(target).split("/");
   if (!TABS.includes(tab)) tab = "vandaag";
-  // Een app die je niet hebt: laat zien wat hij doet, met de knop om hem toe te voegen.
-  if (tab === "deel" && !me?.onderdelen?.includes(sub)) tab = "meer";
-  if (["thuis", "werk"].includes(tab) && $(`.tabs [data-tab="${tab}"]`).hidden) [tab, sub] = ["meer", tab];
+  // Een app die je niet hebt: laat zien wat hij doet, met de knop om hem toe te voegen. Voor het inloggen is dat nog niet bekend.
+  if (tab === "deel" && me && !me.onderdelen?.includes(sub)) tab = "meer";
+  if (me && ["thuis", "werk"].includes(tab) && $(`.tabs [data-tab="${tab}"]`).hidden) [tab, sub] = ["meer", tab];
   if (tab === "nodes" && me && !me.owner) [tab, sub] = ["instellingen", ""]; // servers zijn van de eigenaar
   if (["meldingen", "thuis", "werk", "deel", "bestanden"].includes(tab)) sub = String(target).slice(tab.length + 1); // kan zelf een pad zijn, zoals agenda/12/1766…
   const album = tab === "fotos" && sub === "album" ? Number(String(target).split("/")[2]) : 0; if (tab === "fotos") sub = ""; // #fotos/album/12, vanuit zoeken of een melding
