@@ -15,6 +15,7 @@ import Database from "better-sqlite3";
 import { restoreFromStore } from "../cluster/backup.js";
 import { keysFor } from "../cluster/config.js";
 import { maakStil } from "../cluster/herstelproef.js";
+import { sluitNetwerk } from "../cluster/netdicht.js";
 import { verifyRestoredBlobs } from "../cluster/recovery.js";
 import { FsStore } from "../cluster/stores.js";
 
@@ -56,6 +57,7 @@ async function main() {
   if (process.env.ALLEEN_TERUGHALEN) return;
   // Thuis is er geen certificaat; met NODE_ENV=production zou inloggen over http niet lukken.
   Object.assign(process.env, { DATA_DIR: naar, NODE_ENV: "thuis", SESSION_SECRET: crypto.randomBytes(32).toString("hex"), ICAL_TOKEN: crypto.randomBytes(16).toString("hex") });
+  sluitNetwerk(); // hij stuurt niets naar buiten, ook niet via de koppelingen die in de kopie staan
   const { buildApp } = await import("../server.js"), poort = Number(process.env.HTTP_PORT ?? 3000);
   await (await buildApp()).listen({ port: poort, host: "0.0.0.0" });
   console.log(`Klaar. Open http://het-adres-van-dit-apparaat:${poort} en log in zoals je gewend bent. Stoppen: Ctrl+C.`);
