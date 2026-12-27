@@ -78,15 +78,24 @@ function dkimOptions(from = mailSettings().from) {
   return { domainName, keySelector: config.dkimSelector, privateKey: fs.readFileSync(config.dkimKeyFile, "utf8") };
 }
 
+/**
+ * "Naam <adres>" als losse naam en adres. Een tekst leest de mailbouwer streng: een naam met een @ erin, zoals Outlook die vaak meestuurt
+ * ('piet@voorbeeld.nl' <piet@voorbeeld.nl>), geldt dan niet als adres en die ontvanger valt weg.
+ */
+export function naamEnAdres(tekst: string): { name: string; address: string } {
+  const m = /^(.*)<([^<>]+)>$/s.exec(tekst.trim());
+  return m ? { name: m[1].trim().replace(/^"(.*)"$/s, (_, naam: string) => naam.replace(/\\(.)/g, "$1")), address: m[2].trim() } : { name: "", address: tekst.trim() };
+}
+
 /** Stelt het bericht samen (met DKIM-handtekening als er een sleutel is). */
 export async function compose(mail: OutgoingMail & { sender?: string }, from: string, messageId = `<${crypto.randomUUID()}@${config.hostname}>`): Promise<Buffer> {
   const builder = nodemailer.createTransport({ streamTransport: true, buffer: true, newline: "windows" });
   const info = await builder.sendMail({
-    from,
-    sender: mail.sender,
-    to: mail.to,
-    cc: mail.cc,
-    bcc: mail.bcc,
+    from: naamEnAdres(from),
+    sender: mail.sender && naamEnAdres(mail.sender),
+    to: mail.to.map(naamEnAdres),
+    cc: mail.cc?.map(naamEnAdres),
+    bcc: mail.bcc?.map(naamEnAdres),
     subject: mail.subject,
     text: mail.text,
     html: mail.html,
@@ -201,7 +210,7 @@ export async function sendNotice(to: string, subject: string, text: string) {
   subject = vertaalBericht(taal, subject);
   text = text.split("\n").map((r) => r.replace(/[^\s✕✓!].*$/, (zin) => vertaalBericht(taal, zin, { los: true }))).join("\n");
   const builder = nodemailer.createTransport({ streamTransport: true, buffer: true, newline: "windows" });
-  const info = await builder.sendMail({ from: `Eigen Cloud <${mailSettings().from}>`, to, subject, text, messageId: `<${crypto.randomUUID()}@${config.hostname}>`, dkim: dkimOptions() });
+  const info = await builder.sendMail({ from: { name: "Eigen Cloud", address: envelopeFrom(mailSettings().from) }, to, subject, text, messageId: `<${crypto.randomUUID()}@${config.hostname}>`, dkim: dkimOptions() });
   const raw = info.message as Buffer;
   const { relay: relayUrl, from } = mailSettings();
   if (relayUrl) await verstuur(relayUrl, { envelope: { from, to: [to] }, raw });
