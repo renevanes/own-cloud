@@ -199,7 +199,7 @@ public final class Json {
             return Double.parseDouble(intText);
         }
         double v = d;
-        if (v == Math.rint(v) && Math.abs(v) <= MAX_SAFE && !(v == 0 && 1 / v < 0)) return (long) v;
+        if (v >= -MAX_SAFE && v <= MAX_SAFE && v == Math.rint(v) && !(v == 0 && 1 / v < 0)) return (long) v;
         return v;
     }
 
