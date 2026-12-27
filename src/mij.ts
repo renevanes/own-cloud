@@ -29,13 +29,8 @@ import { inEenKeer } from "./momentopname.js";
 export const overMij = (id: number, persoon: number) => ({
   ...regels.gasten.wie(persoon),
   cijfers: meetMee(id),
-<<<<<<< HEAD
-  ...Object.assign({}, ...GEDRAGEN.map((g) => g.mijn(persoon))) as Record<string, Record<string, string>>,
-=======
   apps: teOpenen(id, taalVoor(id)),
-  ...mailgedrag.mijn(persoon),
-  ...agendagedrag.mijn(persoon),
->>>>>>> origin/main
+  ...Object.assign({}, ...GEDRAGEN.map((g) => g.mijn(persoon))) as Record<string, Record<string, string>>,
   ...(id === OWNER_ID && gebruik() === "bedrijf" ? { bedrijf: true } : {}),
   ...(bewaarDagen(id) > KORTST ? { prullenbak: bewaarDagen(id) } : {}),
   ...(noodhulp()?.user_id === id ? { noodhulp: true } : {}),
