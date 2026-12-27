@@ -33,5 +33,8 @@
  "Afzeggen": "Cancel appointment",
  "Afspraak met {0}": "Appointment with {0}",
  "{0} heeft de afspraak afgezegd": "{0} cancelled the appointment",
- "Met": "With"
+ "Met": "With",
+ "Je hoeft niets te doen. Je agenda is al bijgewerkt.": "You don't have to do anything. Your calendar is already up to date.",
+ "Komt een nieuwe afspraak toch niet uit? Neem dan zelf contact op, want je bezoeker krijgt geen mail.": "Does a new appointment not suit you after all? Then get in touch yourself, because your visitor gets no mail.",
+ "Naar je agenda": "Go to your calendar"
 }

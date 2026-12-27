@@ -25,7 +25,7 @@ import { aanrader, gekozen, haalModel, kies, klaar, MODELLEN, modelPad, past, ru
 
 const DEEL = "uitschrijven", HZ = 16_000, STUK = 8 * 1024 ** 2, MAX_DUUR = 4 * UUR, MAX_WACHT = 20, TALEN = ["nl", "en", "de", "fr", "auto"] as const;
 registreerOnderdeel({ id: DEEL, naam: "Gesprekken uitschrijven", uitleg: "Maakt van een opname tekst, op je eigen server.", voor: [], label: "prive", pakket: "persoonlijk", icoon: "microfoon", scherm: true });
-registreerSoort({ id: "uitschrijven.klaar", onderdeel: "persoonlijk", deel: DEEL, naam: "Een gesprek is uitgeschreven", uitleg: "De tekst van je opname staat klaar." });
+registreerSoort({ id: "uitschrijven.klaar", onderdeel: "persoonlijk", deel: DEEL, naam: "Een gesprek is uitgeschreven", uitleg: "De tekst van je opname staat klaar.", direct: true });
 
 interface Gesprek { naam: string; bestand: number; duur: number; taal: string; stand: "sturen" | "wacht" | "klaar" | "mis"; fout: string; begin: string }
 const gesprekken = bak<Gesprek>(DEEL, "gesprek"), keuze = instellingen<{ taal: string }>(DEEL, { taal: "nl" });

@@ -772,6 +772,7 @@ dialog::backdrop { background: rgb(8 16 13 / .45); }
 .gezond-nu li > div { min-width: 0; }
 .gezond-nu .gezond-soort, .gezond-nu .title { display: block; }
 .gezond-nu .detail, .gezond-nu .gezond-raad { margin: 4px 0 0; font-size: 14px; overflow-wrap: anywhere; }
+.gezond-nu .row-actions { margin-top: 10px; }
 .gezond-nu button[data-fix] { margin-top: 10px; background: var(--panel); }
 .gezond-dns { margin-top: 8px; font-size: 14px; }
 .gezond-dns > summary { cursor: pointer; font-weight: 600; min-height: 32px; }
@@ -1077,6 +1078,20 @@ details.fold[open] { padding-bottom: 14px; }
 .dagen [aria-pressed=true] { background: var(--accent-soft); color: var(--accent); font-weight: 600; }
 #meldingDlg { width: min(460px, 94vw); }
 #meldingDlg p.muted { margin: 0 0 4px; }
+/* Het venster bij een melding (web/features/meldingdetail.js) */
+#meldingDetail { width: min(500px, 94vw); }
+#meldingDetail p { margin: 0; overflow-wrap: anywhere; }
+#meldingDetail h4 { margin: 8px 0 -4px; font-size: 15px; }
+#meldingDetail .row { margin-top: 8px; align-items: center; }
+#meldingDetail .gezond-nu { margin: 0; }
+.md-kop { display: flex; align-items: center; gap: 12px; }
+.md-kop > div { min-width: 0; overflow-wrap: anywhere; }
+.md-tekst { white-space: pre-line; }
+#meldingDetail .md-nu { display: flex; align-items: center; gap: 8px; padding: 9px 12px; border-radius: 12px; background: var(--warn-soft); }
+#meldingDetail .md-nu.klaar { background: var(--accent-soft); }
+.md-nu svg { flex: none; color: var(--warn); }
+.md-nu.klaar svg { color: var(--accent); }
+.md-doen { margin: 0; padding-left: 22px; display: grid; gap: 6px; }
 @media (max-width: 900px) { #tab-meldingen { padding: 10px 14px; } }
 #tab-meldingen .files-head a { color: inherit; }
 .settings-sec[data-sec="meldingen"] > h2 { margin-bottom: 12px; }

@@ -19,8 +19,8 @@ import { postvak } from "./toegang.js";
 
 const MAX_NOTITIES = 200, SCHRIJFT = 10 * 60_000;
 const fail = (statusCode: number, message: string) => Object.assign(new Error(message), { statusCode });
-registreerSoort({ id: "mail.toegewezen", onderdeel: "mail", naam: "Een gesprek voor jou", uitleg: "Iemand zet jouw naam bij een gesprek in een gedeeld postvak." });
-registreerSoort({ id: "mail.notitie", onderdeel: "mail", naam: "Notitie bij gedeelde mail", uitleg: "Bij een gesprek dat jij op je nam of waar je zelf een notitie bij schreef." });
+registreerSoort({ id: "mail.toegewezen", onderdeel: "mail", naam: "Een gesprek voor jou", uitleg: "Iemand zet jouw naam bij een gesprek in een gedeeld postvak.", direct: true });
+registreerSoort({ id: "mail.notitie", onderdeel: "mail", naam: "Notitie bij gedeelde mail", uitleg: "Bij een gesprek dat jij op je nam of waar je zelf een notitie bij schreef.", direct: true });
 
 const naam = (id: number) => getUser(id)?.name || "Iemand";
 /** Iedereen die in dit postvak mag. */

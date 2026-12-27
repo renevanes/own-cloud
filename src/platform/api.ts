@@ -13,7 +13,8 @@ import { fout, PUNTEN, type Obj } from "./punten.js";
 import { magDit, vindSleutel, VOOR, type Sleutel } from "./sleutels.js";
 import { naarBinnen, naarBuiten, schema } from "./velden.js";
 
-registreerSoort({ id: "cloud.programma", onderdeel: "cloud", naam: "Een programma met een sleutel meldt iets", uitleg: "Alleen programma's die jij het recht gaf om je een melding te sturen." });
+registreerSoort({ id: "cloud.programma", onderdeel: "cloud", naam: "Een programma met een sleutel meldt iets", uitleg: "Alleen programma's die jij het recht gaf om je een melding te sturen.",
+  doen: ["Dit bericht komt niet van je cloud zelf, maar van een programma dat jij toegang gaf. Kijk daar voor meer.", "Wil je deze berichten niet meer? Trek dan de sleutel van dat programma in."], knop: "Naar Sleutels", naar: "instellingen/sleutels" });
 
 // ───────── Uitvoeren ─────────
 

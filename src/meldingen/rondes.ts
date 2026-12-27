@@ -98,12 +98,12 @@ function naStilte(now: number) {
     // Van je werk wacht het tot je weer aan het werk bent; de rest komt nu.
     const alles = db.prepare("SELECT m.id, m.soort, (SELECT b.user_id FROM messages b WHERE b.id = m.bericht) AS postvak FROM meldingen m WHERE m.user_id = ? AND m.wacht = 1").all(id) as { id: number; soort: string; postvak: number | null }[];
     const nu = JSON.stringify(alles.filter((m) => !vrijVanWerk(id, m.soort, m.postvak, now, i.tz)).map((m) => m.id)); if (nu === "[]") continue;
-    const rijen = db.prepare(`SELECT m.soort, m.titel, m.tekst, m.link FROM meldingen m WHERE m.id IN (SELECT value FROM json_each(?)) AND ${OPEN_SQL} ORDER BY m.id`).all(nu) as { soort: string; titel: string; tekst: string; link: string }[];
+    const rijen = db.prepare(`SELECT m.id, m.soort, m.titel, m.tekst, m.link FROM meldingen m WHERE m.id IN (SELECT value FROM json_each(?)) AND ${OPEN_SQL} ORDER BY m.id`).all(nu) as { id: number; soort: string; titel: string; tekst: string; link: string }[];
     db.prepare("UPDATE meldingen SET wacht = 0 WHERE id IN (SELECT value FROM json_each(?))").run(nu);
     if (!rijen.length) continue;
     const per = new Map<string, number>(), taal = taalVoor(id);
     for (const r of rijen) per.set(r.soort, (per.get(r.soort) ?? 0) + 1);
-    meld(id, "cloud.samenvatting", rijen.length === 1 ? { ...rijen[0], vertaald: true }
+    meld(id, "cloud.samenvatting", rijen.length === 1 ? { titel: rijen[0].titel, tekst: rijen[0].tekst, link: `meldingen/${rijen[0].id}`, vertaald: true }
       : { titel: `${rijen.length} meldingen terwijl het stil was`, tekst: [...per].map(([s, n]) => vertaalBericht(taal, `${n} keer ${(soort(s)?.naam ?? "iets anders")}`, { los: true }).toLowerCase()).join(", "), link: "meldingen" }, now);
   }
 }
@@ -129,6 +129,8 @@ export function meldGezondheid(eerder: Record<string, Status>, checks: Check[]) 
   if (!mis.length) return afgehandeld("cloud.gezondheid");
   const nieuw = mis.filter((c) => eerder[c.id] !== "fail");
   if (!nieuw.length || !Object.keys(eerder).length) return;
-  for (const id of actief()) meld(id, "cloud.gezondheid", id === OWNER_ID ? { eigen: true, titel: nieuw[0].title, tekst: nieuw.length > 1 ? `En nog ${nieuw.length - 1}. Kijk bij Gezondheid.` : nieuw[0].detail, link: "instellingen/gezondheid" }
-    : { titel: "Er is iets mis met je cloud", tekst: "De eigenaar van de cloud kan zien wat er is." });
+  // De namen van de controles zeggen wat er goed hoort te zijn ("Genoeg servers actief"); los in een melding leest dat verkeerd om.
+  const zeg = (s: string) => vertaalBericht(taalVoor(OWNER_ID), s, { los: true }), titel = "Er is iets mis met je cloud";
+  for (const id of actief()) meld(id, "cloud.gezondheid", id === OWNER_ID ? { vertaald: true, titel: zeg(titel), tekst: nieuw.length > 1 ? nieuw.map((c) => zeg(c.title)).join("\n") : `${zeg(nieuw[0].title)}: ${zeg(nieuw[0].detail)}`, link: "instellingen/gezondheid" }
+    : { titel, tekst: "De eigenaar van de cloud kan zien wat er is." });
 }

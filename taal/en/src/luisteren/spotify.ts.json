@@ -24,5 +24,8 @@
  "Naar Eigen Cloud": "To Eigen Cloud",
  "Een Client ID heeft 32 tekens: cijfers en de letters a tot en met f": "A Client ID has 32 characters: digits and the letters a to f",
  "De inhoud van deze lijst is niet bewaard": "The contents of this playlist weren't saved",
- "Er is niets om terug te zetten": "There is nothing to restore"
+ "Er is niets om terug te zetten": "There is nothing to restore",
+ "Open Spotify in je cloud en koppel opnieuw.": "Open Spotify in your cloud and connect again.",
+ "Daarna gaat de back-up vanzelf verder. Wat al bewaard was, blijft staan.": "After that the backup continues by itself. What was already kept stays there.",
+ "Opnieuw koppelen": "Connect again"
 }

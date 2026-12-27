@@ -15,7 +15,8 @@ import { registreerVertrek } from "../vertrek/index.js";
 import { fail, werkSetup } from "../werk/basis.js";
 
 registreerVertrek({ id: "abonnementen", naam: "Abonnementen", tabellen: ["inkoop_los"], eigen: true });
-registreerSoort({ id: "werk.abonnement", onderdeel: "werk", naam: "Iets met een abonnement", uitleg: "Als een vaste factuur uitblijft, of duurder is dan de vorige keer.", standaard: { telefoon: false, belang: "stil" } });
+registreerSoort({ id: "werk.abonnement", onderdeel: "werk", naam: "Iets met een abonnement", uitleg: "Als een vaste factuur uitblijft, of duurder is dan de vorige keer.", standaard: { telefoon: false, belang: "stil" },
+  doen: (m) => (m.link.startsWith("werk/inkoop/") ? ["Kijk op de factuur waarom het bedrag hoger is.", "Klopt het niet met wat je afsprak? Neem dan contact op met de leverancier."] : ["Kijk of de factuur in je mail zit, of haal hem op bij de leverancier.", "Opgezegd? Zeg dat dan bij Abonnementen, dan hoor je er niets meer over."]), knop: "Bekijken" });
 
 const DAG = 864e5, RITMES = { maand: [26, 35, 12], kwartaal: [80, 100, 4], jaar: [345, 385, 1] } as const;
 export type Ritme = keyof typeof RITMES;

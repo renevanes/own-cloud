@@ -27,7 +27,8 @@ import { publicBase } from "../adres.js";
 import { resourceAccess } from "../delen/toegang.js";
 
 export const BOEKEN_FEATURE = "boeken-v1";
-registreerSoort({ id: "agenda.boeking", onderdeel: "agenda", naam: "Iemand kiest of zegt een afspraak af", uitleg: "Via je boekingspagina." });
+registreerSoort({ id: "agenda.boeking", onderdeel: "agenda", naam: "Iemand kiest of zegt een afspraak af", uitleg: "Via je boekingspagina.",
+  doen: ["Je hoeft niets te doen. Je agenda is al bijgewerkt.", "Komt een nieuwe afspraak toch niet uit? Neem dan zelf contact op, want je bezoeker krijgt geen mail."], knop: "Naar je agenda" });
 
 const MIN = 60_000, DAG = 864e5, MAX_PAGINAS = 10, MAX_OPEN = 100, PER_KEER = 10;
 const fout = (code: number, tekst: string) => Object.assign(new Error(tekst), { statusCode: code });

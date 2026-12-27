@@ -13,7 +13,7 @@ import { fail } from "./basis.js";
 import { type UrenSoort } from "./uren.js";
 
 export const SAMEN_FEATURE = "uren-samen-v1";
-registreerSoort({ id: "werk.samen", onderdeel: "werk", naam: "Samen uren schrijven", uitleg: "Als een collega uren schrijft op jouw project, of je uren op zijn project terugkrijgt." });
+registreerSoort({ id: "werk.samen", onderdeel: "werk", naam: "Samen uren schrijven", uitleg: "Als een collega uren schrijft op jouw project, of je uren op zijn project terugkrijgt.", direct: true });
 registreerVertrek({ id: "werk-samen", naam: "Uren op het project van een ander", tabellen: ["uren_samen"] });
 registreerVertrek({ id: "werk-team", naam: "Meeschrijven op een project", eigen: true, tabellen: ["project_team"] });
 

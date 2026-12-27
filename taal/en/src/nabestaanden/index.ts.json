@@ -10,5 +10,10 @@
  "Je hebt ingelogd, dus je bent er nog.": "You logged in, so you are still here.",
  "Deze persoon staat er niet meer bij": "This person is no longer listed",
  "Je kunt hooguit {0} mensen kiezen": "You can choose at most {0} people",
- "Nabestaanden": "Next of kin"
+ "Nabestaanden": "Next of kin",
+ "Ben je er nog? Open Nabestaanden en tik op Ik ben er nog. Dan stopt de aanvraag meteen.": "Are you still here? Open Next of kin and tap I'm still here. The request then stops right away.",
+ "Vertrouw je het niet? Haal die persoon daarna weg bij Nabestaanden.": "Don't trust it? Then remove that person under Next of kin afterwards.",
+ "Je hoeft niets te doen.": "You don't have to do anything.",
+ "Was de aanvraag niet de bedoeling? Haal die persoon dan weg bij Nabestaanden en maak een nieuw blad.": "Was the request not intended? Then remove that person under Next of kin and make a new sheet.",
+ "Naar Nabestaanden": "Go to Next of kin"
 }
