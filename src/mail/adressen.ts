@@ -77,7 +77,10 @@ export function suggest(userId: number, q: string, limit = 6, person = userId): 
   const sent = [...written.values()].filter(matches).sort((a, b) => b.n - a.n);
   const received = (db.prepare(`SELECT from_name AS name, from_addr AS address FROM (SELECT from_name, from_addr FROM messages WHERE user_id=? AND folder='inbox' ORDER BY date DESC LIMIT 2000)
     WHERE from_addr IS NOT NULL GROUP BY from_addr ORDER BY COUNT(*) DESC`).all(userId) as Addr[]).filter((a) => matches(a) && !ROBOT.test(a.address.split("@")[0]));
-  return unique([...contacts, ...sent, ...received]).filter((a) => !mine(a.address) || contacts.includes(a)).slice(0, limit).map(formatAddress);
+  // Stoppen zodra er genoeg zijn: of een adres van jezelf is, kost per adres een paar vragen aan de database.
+  const uit: string[] = [], eigen = new Set(contacts);
+  for (const a of unique([...contacts, ...sent, ...received])) { if (uit.length >= limit) break; if (eigen.has(a) || !mine(a.address)) uit.push(formatAddress(a)); }
+  return uit;
 }
 
 /** De groepen uit je contacten, met van iedereen het eerste adres: zo mail je een hele groep in één keer. */
