@@ -36,6 +36,7 @@
  "Sleutel ingetrokken": "Key revoked",
  "App toegevoegd": "App added",
  "App weggehaald": "App removed",
+ "Toestel afgesloten": "Device removed",
  "Meekijken toegestaan": "Looking along allowed",
  "Meekijken begonnen": "Looking along started",
  "Meekijken gestopt": "Looking along stopped",
@@ -68,5 +69,9 @@
  "Koppeling weggehaald": "Connection removed",
  "Opdracht voor een eigen server gemaakt": "Command for an own server created",
  "Mail van groep gewijzigd": "Mail of group changed",
- "Toestel afgesloten": "Device removed"
+ "Mag namens een ander": "May act for someone",
+ "Mag niet meer namens een ander": "May no longer act for someone",
+ "Mail gestuurd namens een ander": "Mail sent on behalf of someone",
+ "Mail gelezen namens een ander": "Mail read on behalf of someone",
+ "Agenda bijgewerkt namens een ander": "Calendar updated on behalf of someone"
 }

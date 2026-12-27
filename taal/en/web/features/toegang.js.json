@@ -53,6 +53,12 @@
  "{0} zette de tweede inlogstap uit": "{0} turned off the second sign-in step",
  "{0} zette mail naar buiten open": "{0} opened outgoing mail",
  "{0} zette mail naar buiten dicht": "{0} closed outgoing mail",
+ "heeft de verbinding verbroken": "has disconnected",
+ "Mensen in andere clouds": "People in other clouds",
+ "Zij krijgen alleen wat hierboven met hen gedeeld is.": "They only get what is shared with them above.",
+ "De verbinding met deze persoon verbreken? Alles wat over en weer gedeeld is, stopt meteen.": "Disconnect from this person? Everything shared in either direction stops at once.",
+ "{0} maakte kennis met {1} in een andere cloud": "{0} connected with {1} in another cloud",
+ "{0} verbrak de verbinding met {1}": "{0} disconnected from {1}",
  "{0} zette delen met een link aan": "{0} turned on sharing with a link",
  "{0} zette delen met een link uit": "{0} turned off sharing with a link",
  "{0} vulde een sleutel van een aanbieder in": "{0} entered a provider key",
@@ -78,6 +84,7 @@
  "Geen enkel programma heeft een sleutel.": "No program has a key.",
  "Programma's met een sleutel": "Programs with a key",
  "{0} gaf programma {1} een sleutel": "{0} gave program {1} a key",
+ "{0} sloot een toestel van {1} af": "{0} removed a device of {1}",
  "{0} trok de sleutel van programma {1} in": "{0} revoked the key of program {1}",
  "een app": "an app",
  "Apps": "Apps",
@@ -162,5 +169,6 @@
  "een klantpagina": "a client page",
  "{0} zette het mailadres van de groep {1} open voor mail van buiten": "{0} opened the email address of the group {1} to mail from outside",
  "{0} wijzigde de mail van de groep {1}": "{0} changed the mail of the group {1}",
- "{0} sloot een toestel van {1} af": "{0} removed a device of {1}"
+ "{0} werkt namens {1}": "{0} acts on behalf of {1}",
+ "Namens een ander": "On behalf of someone"
 }

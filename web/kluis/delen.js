@@ -16,6 +16,4 @@ export { deel as stamgegevens } from "./stam/scherm.js";
 export { deel as formulieren } from "./formulier/scherm.js";
 export { deel as idKopie } from "./idkopie/scherm.js";
 export { deel as checkin } from "./gezond/checkin.js";
-export { deel as cpap } from "./gezond/cpap.js";
-export { deel as slaappraat } from "./gezond/slaap.js";
 export { deel as reisverzoek } from "./reisverzoek/scherm.js";

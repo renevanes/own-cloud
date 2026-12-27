@@ -111,7 +111,7 @@ export function installCloudlog(app: FastifyInstance) {
 
 const GROEPEN: Record<Groep, string[]> = {
   mensen: ["persoon-bij", "persoon-uit", "persoon-aan", "rol", "wachtwoord-nieuw", "toestel-dicht", "postvak-bij", "postvak-leden", "groep-bij", "groep-leden", "groep-post", "overdracht-vraag", "eigenaar-vraag", "eigenaar", "domein-bij", "domein-weg", "adres-bij", "adres-weg", "regel", "dienst-regels", "inlog-bij", "inlog-weg", "programma-bij", "programma-weg", "gast-bij", "gast-weg", "noodhulp-bij", "noodhulp-weg", "noodhulp-vraagt", "noodhulp-ja", "noodhulp-open", "noodhulp-stop", "noodhulp-doet", "onderhoud"],
-  delen: ["deelt", "doet-mee", "deelt-niet", "link-bij", "link-weg", "ingetrokken", "koppeling-bij", "koppeling-weg", "sleutel-bij", "sleutel-weg", "app-bij", "app-weg", "meekijk-open", "meekijk-begin", "meekijk-stop", "nabestaande-vraagt", "nabestaande-binnen", "keuken-bij"],
+  delen: ["deelt", "doet-mee", "deelt-niet", "link-bij", "link-weg", "ingetrokken", "koppeling-bij", "koppeling-weg", "sleutel-bij", "sleutel-weg", "app-bij", "app-weg", "namens-bij", "namens-weg", "namens-mail", "namens-lezen", "namens-agenda", "meekijk-open", "meekijk-begin", "meekijk-stop", "nabestaande-vraagt", "nabestaande-binnen", "keuken-bij"],
   inloggen: [],
   weg: ["persoon-weg", "postvak-weg", "groep-weg", "overgedragen", "weg", "logboek-mee"],
 };
@@ -122,7 +122,7 @@ export const HEET: Record<string, string> = {
   "domein-bij": "Domein toegevoegd", "domein-weg": "Domein weggehaald", "adres-bij": "Adres toegevoegd", "adres-weg": "Adres weggehaald", regel: "Regel gewijzigd", "dienst-regels": "Regels van de aanbieder gewijzigd",
   "overdracht-vraag": "Overdracht gevraagd", overgedragen: "Account gesloten en overgedragen", "eigenaar-vraag": "Nieuwe eigenaar gevraagd", eigenaar: "Nieuwe eigenaar", "inlog-bij": "Bedrijfsaccount aangezet", "inlog-weg": "Bedrijfsaccount weggehaald", "programma-bij": "Programma aangemeld", "programma-weg": "Programma weggehaald",
   "gast-bij": "Gast uitgenodigd", "gast-weg": "Gast weggehaald", deelt: "Gedeeld", "doet-mee": "Uitnodiging aangenomen", "deelt-niet": "Delen gestopt", "link-bij": "Link gemaakt", "link-weg": "Link ingetrokken", ingetrokken: "Toegang ingetrokken",
-  "koppeling-bij": "Koppeling toegevoegd", "koppeling-weg": "Koppeling weggehaald", "sleutel-bij": "Sleutel gegeven", "sleutel-weg": "Sleutel ingetrokken", "app-bij": "App toegevoegd", "app-weg": "App weggehaald", "meekijk-open": "Meekijken toegestaan", "meekijk-begin": "Meekijken begonnen", "meekijk-stop": "Meekijken gestopt",
+  "koppeling-bij": "Koppeling toegevoegd", "koppeling-weg": "Koppeling weggehaald", "sleutel-bij": "Sleutel gegeven", "sleutel-weg": "Sleutel ingetrokken", "app-bij": "App toegevoegd", "app-weg": "App weggehaald", "namens-bij": "Mag namens een ander", "namens-weg": "Mag niet meer namens een ander", "namens-mail": "Mail gestuurd namens een ander", "namens-lezen": "Mail gelezen namens een ander", "namens-agenda": "Agenda bijgewerkt namens een ander", "meekijk-open": "Meekijken toegestaan", "meekijk-begin": "Meekijken begonnen", "meekijk-stop": "Meekijken gestopt",
   "nabestaande-vraagt": "Nabestaande vraagt toegang", "nabestaande-binnen": "Nabestaande heeft toegang", "keuken-bij": "Keukenscherm gekoppeld", "noodhulp-bij": "Noodhulp aangewezen", "noodhulp-weg": "Noodhulp weggehaald", "noodhulp-vraagt": "Noodhulp gevraagd", "noodhulp-ja": "Noodhulp goedgevonden", "noodhulp-open": "Noodhulp vanzelf geopend", "noodhulp-stop": "Noodhulp gestopt", "noodhulp-doet": "Noodhulp deed iets", onderhoud: "Onderhoud", weg: "Verwijderd", "logboek-mee": "Logboek opgeslagen",
   "veilig-nieuw": "Ingelogd op een nieuw apparaat", "veilig-mislukt": "Inloggen mislukt", "veilig-geblokkeerd": "Bezoeker geblokkeerd", "veilig-wachtwoord": "Wachtwoord gewijzigd", "veilig-tweestap-aan": "Tweede inlogstap aan", "veilig-tweestap-uit": "Tweede inlogstap uit",
   "veilig-mail-open": "Mail naar buiten open", "veilig-mail-dicht": "Mail naar buiten dicht", "veilig-links-open": "Delen met een link aan", "veilig-links-dicht": "Delen met een link uit", "veilig-cloud-bij": "Sleutel van aanbieder ingevuld", "veilig-cloud-weg": "Sleutel van aanbieder weggehaald", "veilig-server-bij": "Opdracht voor een eigen server gemaakt",
@@ -146,3 +146,6 @@ export function lees(o: { groep?: Groep; aantal: number; over?: number; soorten?
   };
   return { meer: rij.length > o.aantal, regels: rij.slice(0, o.aantal).map((r) => ({ at: r.at, soort: r.soort, wie: r.van_buiten || naam(r.wie), buiten: !!r.van_buiten, over: r.over === null ? null : naam(r.over), detail: r.detail, aantal: r.aantal })) };
 }
+
+/** Een onderdeel meldt zijn eigen regels hier aan, zodat de lijsten hierboven niet mee hoeven. */
+export function logSoorten(groep: Groep, namen: Record<string, string>) { GROEPEN[groep].push(...Object.keys(namen)); Object.assign(HEET, namen); }

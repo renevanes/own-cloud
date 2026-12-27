@@ -123,6 +123,7 @@ import { taalBerichten } from "./taal/berichten.js";
 import { webSchilRoutes } from "./webschil.js";
 import { huisstijlOpenbaar, huisstijlRoutes } from "./huisstijl/index.js";
 import { ondertekeningRoutes } from "./ondertekening/index.js";
+import { machtigRoutes } from "./machtigen/index.js";
 import { zoekRoutes } from "./zoeken.js";
 import { assistentRoutes } from "./assistent/index.js";
 import { bewerkenRoutes } from "./bestanden/bewerken.js";
@@ -165,6 +166,8 @@ import { overzetRoutes } from "./inkoop/overzetten.js";
 import { verversEigenaar } from "./users.js";
 import { notitieHerhaalRoutes } from "./taken/herhaal.js";
 import { versieRoutes } from "./bestanden/versieRoutes.js";
+import { kennisPaginas, ocmRoutes } from "./verbonden/buiten.js";
+import { verbondenRoutes } from "./verbonden/routes.js";
 import { urenSamenRoutes } from "./werk/samenRoutes.js";
 import { authRoutes } from "./inloggen/routes.js";
 import { rewriteUrl } from "./weg.js";
@@ -208,7 +211,7 @@ export async function buildApp() {
   app.addHook("onRequest", async (req, reply) => {
     if (!runtime.enabled || doorgestuurdVoor(req)) return;
     const url = req.url;
-    if (!(url.startsWith("/api/") || url.startsWith("/ical/") || url.startsWith("/dav/") || url.startsWith("/d/")) || url.startsWith("/api/cluster/local")) return;
+    if (!(url.startsWith("/api/") || url.startsWith("/ical/") || url.startsWith("/dav/") || url.startsWith("/d/") || url.startsWith("/ocm/")) || url.startsWith("/api/cluster/local")) return;
     const target = runtime.leaderApiUrl();
     if (target) return proxyTo(target, runtime.apiServername, req, reply);
   });
@@ -278,7 +281,7 @@ export async function buildApp() {
   await app.register(async (s) => clusterRoutes(s));
   await app.register(async (s) => settingsRoutes(s));
   await app.register(async (s) => indelingRoutes(s));
-  await app.register(async (s) => huisstijlRoutes(s)); await app.register(async (s) => ondertekeningRoutes(s));
+  await app.register(async (s) => huisstijlRoutes(s)); await app.register(async (s) => ondertekeningRoutes(s)); await app.register(async (s) => machtigRoutes(s));
   await app.register(async (s) => inrichtenRoutes(s));
   await app.register(async (s) => importRoutes(s));
   await app.register(async (s) => timeMachineRoutes(s));
@@ -327,7 +330,7 @@ export async function buildApp() {
   await app.register(async (s) => samenRoutes(s)); await app.register(teamRoutes); await app.register(vragenlijstRoutes); await app.register(async (s) => papierRoutes(s)); await app.register(setsRoutes); await app.register(bedrijfInrichtRoutes);
   await app.register(async (s) => snoozeRoutes(s));
   await app.register(async (s) => inviteRoutes(s));
-  await app.register(async (s) => sharingRoutes(s));
+  await app.register(async (s) => sharingRoutes(s)); await app.register(async (s) => verbondenRoutes(s)); await app.register(ocmRoutes); await app.register(kennisPaginas);
   await app.register(async (s) => filterRoutes(s));
   await app.register(async (s) => contactRoutes(s));
   await app.register(async (s) => adresboekRoutes(s)); await app.register(async (s) => dubbelRoutes(s)); await app.register(async (s) => contactFotoRoutes(s)); await app.register(async (s) => telefoonContactRoutes(s)); await app.register(async (s) => contactLijstRoutes(s));
