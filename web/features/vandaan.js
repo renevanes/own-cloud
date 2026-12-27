@@ -36,7 +36,7 @@ export function createVandaan({ api, esc, section, metTerugknop }, delen) {
   const dicht = (w) => nogNiet.has(w.app), stand = (d) => (d.wat.every(dicht) ? "Kan nog niet" : (d.wat.some(dicht) && d.deels) || d.sub);
   const rij = (attr, i, naam, sub) => `<li><button type="button" class="meer-row" ${attr}>${icoon(i)}<span class="grow">${esc(naam)}<small>${esc(sub)}</small></span>${icoon("rechts", "chev")}</button></li>`;
   /** Staat de knop van je aanbieder open, dan kan het bij Google ook door alleen in te loggen. */
-  const watVan = (d) => (d.id === "google" && knop ? [...d.wat.slice(0, 2), { ...DAV, sub: "Je logt alleen in bij Google." }, ...d.wat.slice(2)] : d.id === "microsoft" && eigenaar ? [BEDRIJF, ...d.wat] : d.wat);
+  const watVan = (d) => (d.id === "google" && knop ? [...d.wat.slice(0, 2), { ...DAV, sub: "Je logt alleen in bij Google." }, ...d.wat.slice(2)] : d.id === "microsoft" && eigenaar ? [...d.wat, BEDRIJF] : d.wat);
   const van = (d) => (d.bij ? gekoppeld.filter((k) => d.bij.test(k.dienst)) : []);
   function teken() {
     root.innerHTML = `<header class="sec-head"><h2>Waar kom je vandaan?</h2><p class="muted">Kies een dienst en zie wat er mee kan. Daar verandert er niets.</p></header>

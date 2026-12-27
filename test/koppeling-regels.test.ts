@@ -13,7 +13,7 @@ after(() => { db.close(); fs.rmSync(tmp, { recursive: true, force: true }); });
 
 for (const d of alleDiensten()) test(`koppeling ${d.id}`, () => {
   assert.ok(SOORTEN.includes(d.soort)); assert.ok(d.naam && d.uitleg.endsWith("."), "naam, en uitleg in hele zinnen");
-  assert.ok(d.velden.length, "er is iets om in te vullen"); assert.equal(new Set(d.velden.map((v) => v.id)).size, d.velden.length);
+  assert.ok(d.velden.length || d.elders, "er is iets om in te vullen, behalve als een ander scherm de koppeling maakt"); assert.equal(new Set(d.velden.map((v) => v.id)).size, d.velden.length);
   if (d.site) assert.match(d.site, /^https:\/\//);
   for (const v of d.velden) if (/sleutel|geheim|wachtwoord|token|secret|key/i.test(v.id)) assert.equal(v.geheim, true, `${v.id} hoort geheim te zijn`);
   if (d.velden.some((v) => v.geheim)) {
