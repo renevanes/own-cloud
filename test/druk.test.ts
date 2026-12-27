@@ -36,6 +36,13 @@ test("is het geheugen bijna op, dan wacht het volgende stukje werk tot er weer r
   meter.geheugen = ruim; await werk; assert.equal(klaar, true);
 });
 
+test("staan er te veel nieuwe bestanden nog maar op één server, dan houdt een import in en gaat ander werk gewoon door", async (t) => {
+  t.after(() => { runtime.achterstand = () => 0; });
+  let klaar = false; const werk = zwaar("import", async () => { runtime.achterstand = () => 5; await adem(); klaar = true; });
+  await even(50); assert.equal(await zwaar("scans", async () => { await adem(); return "ondertussen"; }), "ondertussen"); assert.equal(klaar, false);
+  runtime.achterstand = () => 0; await werk; assert.equal(klaar, true);
+});
+
 test("echt te weinig geheugen: het hulpprogramma stopt, niet de cloud", async () => {
   const p = hulp(spawn("sleep", ["30"]), "proef"), weg = new Promise<string | null>((r) => p.on("exit", (_c, s) => r(s)));
   if (process.platform === "linux") assert.equal(fs.readFileSync(`/proc/${p.pid}/oom_score_adj`, "utf8").trim(), "1000");

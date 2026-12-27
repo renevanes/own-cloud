@@ -1,8 +1,7 @@
 /** Wijzigingen en volledige back-ups naar de opslag, en opslag koppelen of loslaten. */
 import path from "node:path";
-import { pakUit } from "../../ingepakt.js";
 import fs from "node:fs";
-import { type StoreConfig } from "../stores.js";
+import type { StoreConfig } from "../stores.js";
 import { geenLeider } from "../fence.js";
 import { entriesAfter, lastSeq } from "../changelog.js";
 import { lijsten } from "../verdelen.js";
@@ -10,27 +9,7 @@ import { laagVan } from "../lagen.js";
 import { SEGMENT_MAX } from "../inhalen.js";
 import { makeSnapshot, uploadSegment } from "../backup.js";
 import { eisPlaatsVoorBackup } from "../schijfwacht.js";
-import { zetBlob } from "./bestanden.js";
 import type { ClusterService } from "../service.js";
-
-export function veiligeKopie(cluster: ClusterService, rel: string) {
-  const loopt = cluster.onderweg.get(rel);
-  if (loopt) return loopt;
-  const p = (async () => {
-    const abs = path.join(cluster.dataDir, rel);
-    if (!(await pakUit(abs))) return "weg" as const;
-    for (const store of cluster.stores) {
-      try {
-        if (!(await store.head(`blobs/${rel}`))) await zetBlob(cluster, store, rel, abs, fs.statSync(abs).size);
-        cluster.safeBlobs.add(rel);
-        return "ok" as const;
-      } catch { /* de volgende opslag */ }
-    }
-    return "nergens" as const;
-  })().finally(() => cluster.onderweg.delete(rel));
-  cluster.onderweg.set(rel, p);
-  return p;
-}
 
 /**
  * Een extra back-up koppelen (of de sleutel ervan vernieuwen), met behoud van alle andere opslag. Nog eens met dezelfde
@@ -90,13 +69,16 @@ export async function uploadSegments(cluster: ClusterService, upTo?: number) {
     if (upTo !== undefined && order.some((x) => (cluster.storeProgress.get(x.name) ?? 0) >= upTo)) break;
     if (upTo === undefined && cluster.paused(s.name)) continue;
     const from = cluster.storeProgress.get(s.name) ?? 0;
-    const entries = entriesAfter(db, from, SEGMENT_MAX);
-    if (!entries.length && (from > 0 || !lastSeq(db))) continue;
-    if (!from || entries[0].seq !== from + 1) {
+    const eerste = entriesAfter(db, from, 1)[0];
+    if (!eerste && (from > 0 || !lastSeq(db))) continue;
+    if (!from || eerste.seq !== from + 1) {
       // Lege opslag, of onze log begint later dan wat deze opslag mist: maak een snapshot, dat vult het gat.
       await cluster.snapshot([s]).catch((e) => { backupMislukt(cluster, e); cluster.pauseStore(s.name); });
       continue;
     }
+    // Wat naar een bestand verwijst dat nog alleen hier staat, wacht daarop (bestandeerst.ts).
+    const entries = cluster.eerst.wijzigingen(from, SEGMENT_MAX);
+    if (!entries.length) continue;
     const res = await uploadSegment([s], cluster.keys.db!, entries);
     const err = res.get(s.name);
     if (err) {
@@ -118,6 +100,8 @@ export async function snapshot(cluster: ClusterService, stores = cluster.stores)
   const tmpDir = path.join(cluster.dataDir, "tmp");
   fs.mkdirSync(tmpDir, { recursive: true });
   const snap = await makeSnapshot(cluster.db!, cluster.keys.db!, tmpDir);
+  // Een server die hiervan terugkomt moet alle bestanden kunnen vinden: eerst die, dan de back-up. Lukt dat niet, dan liever deze dan geen.
+  if (!(await cluster.kopie.alles(60_000))) console.warn("back-up: nog niet elk bestand staat op een tweede plek");
   let ok = 0;
   for (const s of stores) {
     try {
