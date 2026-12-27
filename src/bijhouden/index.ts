@@ -329,12 +329,11 @@ dienstAgenda.werkBij = async (agenda) => {
   try { await eenPlek(b, p, koppeling(b.user_id, b.koppeling_id)); } catch (e) { if (!isNotLeader(e)) db.prepare("UPDATE agenda_volgen SET fout = ? WHERE calendar_id = ? AND soort = 'dienst'").run(zin(e), agenda); }
 };
 
-let loopt = false, nogEens = false;
-/** Eén ronde tegelijk. Kiest iemand intussen iets anders, dan komt er meteen nog een achteraan. */
-export async function bijhoudenRonde(): Promise<void> {
-  if (loopt) { nogEens = true; return; }
-  loopt = true;
-  try { do { nogEens = false; await ronde(); } while (nogEens); } finally { loopt = false; }
+let loopt: Promise<void> | null = null, nogEens = false;
+/** Eén ronde tegelijk. Loopt er al een, dan komt er meteen nog een achteraan, en is dit klaar als die ook klaar is. */
+export function bijhoudenRonde(): Promise<void> {
+  if (loopt) { nogEens = true; return loopt; }
+  return (loopt = (async () => { try { do { nogEens = false; await ronde(); } while (nogEens); } finally { loopt = null; } })());
 }
 async function ronde() {
   if (!runtime.isLeader() || blocked()) return;
