@@ -3,6 +3,7 @@
 name: Webapp controleren
 on:
   pull_request:
+    types: [opened, synchronize, reopened, ready_for_review]
     paths-ignore:
       - "**/*.md"
       - "wijzigingen/**"
@@ -23,6 +24,7 @@ concurrency:
   cancel-in-progress: true
 jobs:
   browser:
+    if: ${{ !github.event.pull_request.draft }}   # een concept slaat deze over; samenvoegen kan pas als het geen concept meer is (AGENTS.md)
     permissions:
       contents: read
       statuses: write   # alleen om te onthouden dat deze code getest is
