@@ -1,5 +1,26 @@
 [
   {
+    "version": "1.222",
+    "date": "2026-12-27",
+    "changes": [
+      "De app is klaar voor Android 17, de nieuwste versie van Android.",
+      "Draait je cloud op een eigen server in huis, dan vraagt de app op Android 17 eerst of hij in je thuisnetwerk mag, met uitleg erbij.",
+      "Je cloud kan nu ook op een Raspberry Pi draaien, in elke rol. Kijk bij Mijn cloud, Servers en aanbieders, Eigen servers. Daar staat ook welk model je nodig hebt.",
+      "Een back-up op een NAS kan nu ook als die een ARM-processor heeft.",
+      "Kan de processor van je server de assistent niet aan, dan zegt de app dat vooraf en hoef je geen model meer op te halen.",
+      "Download je al je gegevens in één keer, dan zit het bestand nu op slot met een wachtwoord. Er staat al een sterk wachtwoord klaar; je mag er zelf een kiezen of het slot uitzetten.",
+      "Nieuwe servers bij Hetzner en OVHcloud versleutelen nu zelf de schijf waar je gegevens op staan, zoals dat bij Scaleway al gebeurde.",
+      "Back-ups van andere apps: een back-up die binnenkomt terwijl er al een verstuurd wordt, blijft niet meer op je telefoon staan",
+      "Valt een server uit terwijl er veel mail of foto's binnenkomen, dan raken er geen bestanden meer zoek: elk nieuw bestand staat eerst op een tweede plek, en pas daarna komt het op je andere server in de lijst.",
+      "Mist een server een bestand, dan vraagt hij het nu ook aan je andere servers. Een server gaat pas weg als er niets meer op staat wat nergens anders staat.",
+      "Bij Gezondheid zie je hoeveel nieuwe bestanden nog op een tweede plek wachten.",
+      "Google Drive koppelen is makkelijker: je plakt een klein script bij Google in plaats van een eigen project bij Google Cloud te maken. Het script kan alleen lezen.",
+      "Tik op een melding en je ziet wat er aan de hand is, of het nog speelt, waar het vandaan komt en wat je eraan kunt doen, met een knop naar de goede plek",
+      "Is er iets mis met je cloud, dan staan de punten met hun herstelknop meteen in de melding zelf",
+      "Een tik op een melding over je servers of het onderhoud brengt je weer naar het goede scherm"
+    ]
+  },
+  {
     "version": "1.221",
     "date": "2026-12-27",
     "changes": [
