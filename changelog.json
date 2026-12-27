@@ -1,5 +1,14 @@
 [
   {
+    "version": "1.230",
+    "date": "2026-12-27",
+    "changes": [
+      "Agenda's van Google, Samsung en Outlook haal je nu op met de app op je telefoon: één schakelaar bij Instellingen, Telefoon, Agenda. Je hoeft nergens in te loggen, en wat er verandert komt vanzelf in je cloud.",
+      "Bij Nextcloud hoef je geen app-wachtwoord meer te maken: je vult het adres in, logt in en je bent klaar.",
+      "OneDrive, Outlook en Dropbox koppel je door in te loggen. Eigen Cloud wordt daar één keer aangemeld; zelf hoef je niets meer aan te maken."
+    ]
+  },
+  {
     "version": "1.229",
     "date": "2026-12-27",
     "changes": [
