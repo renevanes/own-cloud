@@ -1,5 +1,13 @@
 [
   {
+    "version": "1.221",
+    "date": "2026-12-27",
+    "changes": [
+      "Vraag je om een schone schijf voor je hoofdcloud, dan zegt je cloud voortaan duidelijk dat hij begonnen is, ook als de reserve het werk net overnam.",
+      "Een oude schijf gaat pas weg als elke server al je bestanden heeft en de nieuwe server één keer vanzelf is teruggekomen na opnieuw starten. Je cloud controleert dat nu zelf."
+    ]
+  },
+  {
     "version": "1.220",
     "date": "2026-12-27",
     "changes": [

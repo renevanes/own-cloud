@@ -79,5 +79,6 @@
  "De noodsleutel opent nu je back-ups, op alle {0} plekken": "The emergency key now opens your backups, in all {0} places",
  "Hiervoor is één keer CLOUD_WACHTWOORD nodig; er is niets veranderd": "This needs CLOUD_WACHTWOORD once; nothing has changed",
  "De oude opslag bij UpCloud antwoordt niet. Laat CLOUD_WACHTWOORD staan en kies opnieuw 'noodsleutel-aan'.": "The old storage at UpCloud is not responding. Keep CLOUD_WACHTWOORD and choose 'noodsleutel-aan' again.",
- "kwijt: {0}": "lost: {0}"
+ "kwijt: {0}": "lost: {0}",
+ "hoofdcloud meet zelf: {0}": "main cloud measures itself: {0}"
 }
