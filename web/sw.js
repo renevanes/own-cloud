@@ -16,7 +16,13 @@ const database = new Promise((resolve, reject) => {
   open.onupgradeneeded = () => { open.result.createObjectStore("meta"); open.result.createObjectStore("queue", { keyPath: "id" }); };
   open.onsuccess = () => resolve(open.result); open.onerror = () => reject(open.error);
 });
+/** De wachtrij en de namen van je offline bestanden gaan op slot de tabel in en komen er open uit (sw-slot.js). */
 async function table(store, method, value, key) {
+  if (method === "put" && metSlot(store, key)) value = await rijDicht(store, value);
+  const uit = await rauw(store, method, value, key), open = metSlot(store, value);
+  return !open ? uit : method === "getAll" ? (await Promise.all(uit.map((r) => rijOpen(store, r)))).filter(Boolean) : method === "get" ? rijOpen(store, uit) : uit;
+}
+async function rauw(store, method, value, key) {
   const db = await database, tx = db.transaction(store, ["get", "getAll"].includes(method) ? "readonly" : "readwrite");
   const request = tx.objectStore(store)[method](...(value === undefined ? [] : key === undefined ? [value] : [value, key]));
   return new Promise((resolve, reject) => { tx.oncomplete = () => resolve(request.result); tx.onerror = () => reject(tx.error); tx.onabort = () => reject(tx.error); });
@@ -26,9 +32,10 @@ const zelfde = (c, user) => c.identity.startsWith(`${user.cloudInstance ?? "lega
 const identity = (user) => `${user.cloudInstance ?? "legacy"}:${user.id}:${user.sessionGeneration ?? 0}`;
 /** Alles van dit toestel. `houd`: alleen de aanmelding is verlopen; wat je nog niet kon bijwerken blijft dan staan voor als je weer inlogt. */
 async function clear(houd = false) {
-  await table("meta", "put", null, "config"); await table("meta", "put", [], "files"); await table("meta", "put", null, "voorraad"); await cacheWork.catch(() => {});
-  for (const name of await caches.keys()) if (name.startsWith(PRIVATE)) await caches.delete(name);
-  if (!houd) { await table("queue", "clear"); await table("meta", "put", null, "nummers"); }
+  await table("meta", "put", null, "config"); await zetKept([]); await table("meta", "put", null, "voorraad"); await cacheWork.catch(() => {});
+  // Wat de pagina's zelf onthielden (web/shared/lade.js), zoals een route die nog loopt, blijft staan als je alleen opnieuw moet inloggen.
+  for (const name of await caches.keys()) if (name.startsWith(PRIVATE) && !(houd && name === `${PRIVATE}lade`)) await caches.delete(name);
+  slotVergeten(); if (!houd) { await table("queue", "clear"); await table("meta", "put", null, "nummers"); await slotWeg(); }
   vergeetZoeklijst();
 }
 const keepName = (c) => `${PRIVATE}${c.identity}:bestanden`, keepKey = (id) => `/api/bestanden/${id}/inhoud`;
@@ -40,10 +47,12 @@ const bewaarUitbreidingen = async (ids) => {
   if (ids.includes("pdf")) await c.addAll([...PDF, "/pdf/pdf-lib.min.mjs"].filter((f) => !hebben.has(f)));
   for (const f of hebben) if (f.startsWith("/uitbreidingen/") && !nodig.includes(f)) await c.delete(f);
 };
-const kept = async () => (await table("meta", "get", "files")) ?? [];
+const kept = async () => { const dicht = await table("meta", "get", "bewaard"); return (dicht?.length ? dicht : await table("meta", "get", "files")) ?? []; };
+/** Met slot staat de lijst op een eigen plek, en is `files` leeg: ga je terug naar een vorige versie van de cloud, dan loopt die er niet op vast. */
+const zetKept = async (lijst) => { const slot = lijst.length && await slotGeheim(); await table("meta", "put", slot ? lijst : [], "bewaard"); await table("meta", "put", slot ? [] : lijst, "files"); };
 /** Hoe lang geleden had dit toestel voor het laatst contact met je cloud? Zo oud is /api/me. */
 async function online(c, max = KEEP_AGE) {
-  const me = await (await caches.open(PRIVATE + c.identity)).match("/api/me");
+  const me = await (await kast(c)).match("/api/me");
   return Date.now() - Number(me?.headers.get("X-Eigen-Cached-At") ?? 0) < max;
 }
 /** Eerste stap van bewaren: hoort de app bij deze gebruiker en past het nog? De pagina haalt het bestand daarna zelf op. */
@@ -58,16 +67,16 @@ async function keepStart(file) {
   const files = await kept(), used = files.filter((f) => f.id !== file.id).reduce((n, f) => n + f.grootte, 0);
   if (used + file.grootte > KEEP_BYTES) throw new Error("Samen kunnen je offline bestanden 1 GB zijn. Haal er eerst een weg.");
   if (file.soort === "application/pdf") await (await caches.open(PUBLIC)).addAll(PDF);
-  return { cache: keepName(c), key: keepKey(file.id), identity: c.identity };
+  return { cache: keepName(c), key: keepKey(file.id), identity: c.identity, geheim: await vakGeheim(keepName(c)) };
 }
 async function keepDone(file, who) {
   const c = await config();
   if (!c || c.identity !== who) { await caches.delete(`${PRIVATE}${who}:bestanden`); throw new Error("De sessie is veranderd. Lokale gegevens zijn gewist."); }
-  await table("meta", "put", [...(await kept()).filter((f) => f.id !== file.id), file], "files");
+  await opBeurt(async () => zetKept([...(await kept()).filter((f) => f.id !== file.id), file]));
 }
 async function drop(id) {
-  const c = await config(); await table("meta", "put", (await kept()).filter((f) => f.id !== id), "files");
-  if (c) await (await caches.open(keepName(c))).delete(keepKey(id));
+  const c = await config(); await opBeurt(async () => zetKept((await kept()).filter((f) => f.id !== id)));
+  if (c) await (await vakVan(keepName(c))).delete(keepKey(id));
 }
 /** Weer verbinding: wat weg is of niet meer van jou, gaat ook hier weg; wat gewijzigd is geeft hij terug om opnieuw op te halen. */
 async function keepCheck() {
@@ -93,12 +102,12 @@ async function keptResponse(request, c) {
     return json({ offline: true, pad: [], totaal: hits.length, bewaarDagen: 30, items: hits.slice(from, from + Number(p.get("aantal") ?? 100)) });
   }
   if (!files.some((f) => f.id === id)) return null;
-  const saved = await (await caches.open(keepName(c))).match(keepKey(id)); if (!saved) return null;
-  const range = /^bytes=(\d+)-(\d*)$/.exec(request.headers.get("range") ?? ""); if (!range) return saved;
-  const blob = await saved.blob(), start = Number(range[1]), end = Math.min(blob.size - 1, range[2] ? Number(range[2]) : Infinity), headers = new Headers(saved.headers);
-  if (start > end) return new Response(null, { status: 416, headers: { "Content-Range": `bytes */${blob.size}` } });
-  headers.set("Content-Range", `bytes ${start}-${end}/${blob.size}`); headers.set("Content-Length", String(end - start + 1));
-  return new Response(blob.slice(start, end + 1), { status: 206, headers });
+  const vak = await vakVan(keepName(c)), range = /^bytes=(\d+)-(\d*)$/.exec(request.headers.get("range") ?? ""); if (!range) return await vak.match(keepKey(id)) ?? null;
+  const saved = await vak.deel(keepKey(id)); if (!saved) return null;
+  const { grootte } = saved, start = Number(range[1]), end = Math.min(grootte - 1, range[2] ? Number(range[2]) : Infinity), headers = new Headers(saved.headers);
+  if (start > end) return new Response(null, { status: 416, headers: { "Content-Range": `bytes */${grootte}` } });
+  headers.set("Content-Range", `bytes ${start}-${end}/${grootte}`); headers.set("Content-Length", String(end - start + 1));
+  return new Response(saved.stroom(start, end), { status: 206, headers });
 }
 async function notify() { for (const client of await self.clients.matchAll()) client.postMessage({ type: "offline-status" }); }
 async function session(c) {
@@ -133,13 +142,13 @@ async function remember(request, response, c) {
   const bytes = await limitedBody(response.body, max); if (!bytes) return;
   cacheWork = cacheWork.catch(() => {}).then(async () => {
     if ((await config())?.identity !== c.identity) return;
-    const cache = await caches.open(PRIVATE + c.identity), headers = new Headers(response.headers);
+    const cache = await kast(c), headers = new Headers(response.headers);
     headers.set("X-Eigen-Cached-At", String(Date.now())); headers.set("Content-Length", String(bytes.length));
     await cache.delete(request); await cache.put(request, new Response(bytes, { headers, status: response.status }));
     if (++bewaardTeller % 50 !== 1) return; // opruimen hoeft niet bij elk antwoord
     const keys = (await cache.keys()).filter((key) => new URL(key.url).pathname !== "/api/me"); let total = 0;
-    for (const key of keys) total += Number((await cache.match(key)).headers.get("content-length") ?? 0);
-    while (keys.length > MAX_ENTRIES || total > MAX_BYTES) { const oldest = keys.shift(); const r = await cache.match(oldest); total -= Number(r.headers.get("content-length") ?? 0); await cache.delete(oldest); }
+    for (const key of keys) total += Number(key.headers.get("content-length") ?? 0);
+    while (keys.length > MAX_ENTRIES || total > MAX_BYTES) { const oldest = keys.shift(); total -= Number(oldest.headers.get("content-length") ?? 0); await cache.delete(oldest); }
   });
   await cacheWork;
 }
@@ -164,7 +173,7 @@ async function ophalen(request, event, c) {
     if (path === "/api/me" && response.ok && c && identity((await response.clone().json()).user) !== c.identity) { await clear(zelfde(c, (await response.clone().json()).user)); await notify(); }
     if (allowed(path, c)) {
       if (response.ok) event.waitUntil(remember(request, response.clone(), c));
-      else if ([403, 404].includes(response.status)) await (await caches.open(PRIVATE + c.identity)).delete(request);
+      else if ([403, 404].includes(response.status)) await (await kast(c)).delete(request);
     }
     return response;
   })();
@@ -207,20 +216,20 @@ async function huisstijl(request, event) {
  * voor alleen vandaag, alle taken voor één lijst). Bij meer dan één telt het nieuwste.
  */
 async function uitVoorraad(request, c) {
-  const cache = await caches.open(PRIVATE + c.identity), url = new URL(request.url), hits = [];
+  const cache = await kast(c), url = new URL(request.url), hits = [];
   const lang = url.pathname === "/api/me" && ((await kept()).length || await caches.has(PRIVATE + "ereader") || await caches.has(PRIVATE + "later-lezen"));
   if (!await online(c, lang ? KEEP_AGE : MAX_AGE)) return null;
   for (const key of await cache.keys()) {
     const ander = new URL(key.url); if (ander.pathname !== url.pathname) continue;
-    const r = await cache.match(key), op = Number(r.headers.get("X-Eigen-Cached-At"));
-    hits.push({ r, op, ander });
+    hits.push({ key, op: Number(key.headers.get("X-Eigen-Cached-At")), ander });
   }
   const los = /^\/api\/(taken|events)\/(\d+)$/.exec(url.pathname);
   if (!hits.length && los) { const x = await losUitVoorraad(c, los[1], los[2]); return x && json(x); }
   const bericht = /^\/api\/mail\/messages\/\d+$/.test(url.pathname); // in welk postvak het zit staat soms in de vraag
-  for (const { r, ander } of hits.sort((a, b) => b.op - a.op)) {
-    if (bericht || ander.search === url.search) { const headers = new Headers(r.headers); headers.set("X-Eigen-Offline", "true"); return new Response(r.body, { headers, status: r.status }); }
-    const deel = ruimer(url, ander) && neemDeel(url, ander, await r.json(), await omgevingVan(url, c));
+  for (const { key, ander } of hits.sort((a, b) => b.op - a.op)) {
+    const zelfde = bericht || ander.search === url.search, r = (zelfde || ruimer(url, ander)) && await cache.match(key); if (!r) continue;
+    if (zelfde) { const headers = new Headers(r.headers); headers.set("X-Eigen-Offline", "true"); return new Response(r.body, { headers, status: r.status }); }
+    const deel = neemDeel(url, ander, await r.json(), await omgevingVan(url, c));
     if (deel) { const uit = json(deel); uit.headers.set("X-Eigen-Offline", "true"); return uit; }
   }
   return null;
@@ -237,7 +246,7 @@ async function omgevingVan(url, c) {
 }
 /** Je omgevingen zoals ze op dit toestel staan, met wat je hier net maakte. */
 async function omgevingen(c) {
-  const r = await (await caches.open(PRIVATE + c.identity)).match("/api/omgevingen"); return r ? overOmgevingen(await r.json(), await wachtend(c)) : null;
+  const r = await (await kast(c)).match("/api/omgevingen"); return r ? overOmgevingen(await r.json(), await wachtend(c)) : null;
 }
 const plekIn = ({ lijst, dingen }) => (soort, ding, rij) => (rij ? (rij.omgeving === undefined ? undefined : rij.omgeving ?? lijst[0]?.id) : dingen[soort]?.find((d) => d.id === Number(ding ?? 0))?.omgeving ?? lijst[0]?.id);
 function ruimer(vraag, ander) {
@@ -289,7 +298,7 @@ function vul(mail = {}) {
       const dag = (n) => { const d = new Date(nu.getFullYear(), nu.getMonth(), nu.getDate() + n, 12); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`; };
       for (const pad of ["/api/klanten", "/api/uren/klok", `/api/uren/inzicht?jaar=${nu.getFullYear()}`, `/api/uren?van=${dag(-60)}&tot=${dag(30)}&aantal=500`, `/api/uren/voorstellen?van=${dag(-60)}&tot=${dag(30)}&tz=${encodeURIComponent(Intl.DateTimeFormat().resolvedOptions().timeZone)}`, `/api/facturen?wat=open&aantal=1&vandaag=${dag(0)}`, "/api/inkoop?aantal=1"]) await haal(pad);
     }
-    const cache = await caches.open(PRIVATE + c.identity), bewaard = async (pad) => (await cache.match(pad))?.json();
+    const cache = await kast(c), bewaard = async (pad) => (await cache.match(pad))?.json();
     // De tekst van een notitie alleen opnieuw halen als er iets aan veranderde.
     for (const n of (await haal("/api/notities?aantal=200"))?.items ?? []) { const oud = await bewaard(`/api/notities/${n.id}`), { begin, omgeving, ...rest } = n; if (!oud || Object.keys(rest).some((k) => !gelijk(rest[k], oud[k]))) await haal(`/api/notities/${n.id}`); }
     // Alle schermen en instellingen, om in te zoeken (sw-zoeken.js). Die veranderen alleen met een nieuwe versie; één keer per dag is genoeg.
@@ -419,6 +428,8 @@ self.addEventListener("message", (event) => {
     try {
       const message = event.data ?? {};
       if (message.type === "clear") { await clear(); value = { ok: true }; }
+      else if (message.type === "slot") { event.waitUntil(slotAan(message.app).catch(() => { /* de volgende keer dat de app opent weer */ })); value = { ok: true }; }
+      else if (message.type === "slot-vak") { if (!message.naam.startsWith(PRIVATE)) throw new Error("Onbekende handeling"); await slotToestel(message.app); value = await vakGeheim(message.naam); }
       else if (message.type === "configure") {
         const user = await session(), current = await config();
         if (current?.identity !== identity(user)) await clear(!current || zelfde(current, user)); // wachtende wijzigingen van een ander gooit werkBij weg
@@ -439,7 +450,7 @@ self.addEventListener("message", (event) => {
       else if (message.type === "keep-check") value = await keepCheck();
       else if (message.type === "kept") value = await kept();
             else if (message.type === "voorraad") { event.waitUntil(vul(message.mail)); value = { ok: true }; }
-      else if (message.type === "status") { const c = await config(); value = { weg: cloudWeg, config: c, wacht: await wachtlijst(c) }; }
+      else if (message.type === "status") { const c = await config(); value = { weg: cloudWeg, config: c, wacht: await wachtlijst(c), slot: await slotStand() }; }
       else if (message.type === "kies") { await kies(message.id, message.keuze); value = { ok: true }; }
       else throw new Error("Onbekende handeling");
       event.ports[0]?.postMessage({ value }); if (message.type !== "status") await notify();

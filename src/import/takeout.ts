@@ -13,6 +13,7 @@ import { isMediaFile } from "../photos/store.js";
 import { storeRawMessage } from "../mail/store.js";
 import { config } from "../config.js";
 import { adem } from "../druk.js";
+import { alsTekst, leesLijst, lijstDicht, neemLijstOver } from "../contacten/lijst.js";
 import { importVCards } from "../dav.js";
 import { importKeep, importTasks, NOTITIE, NOTITIE_BIJLAGE, TAKEN, type Lijstjes } from "./keep.js";
 import { BestandenImport, DRIVE_MAP, DriveGegevens, inDrive, isContactfoto, KEEP_MAP, OVERIG_MAP, plekVoor, uitDrivePrullenbak, zetContactfoto, type BestandenStand } from "./bestanden.js";
@@ -69,6 +70,8 @@ const MAX_VCF = 50 * 1024 ** 2, MAX_ICS = 200 * 1024 ** 2, MAX_JSON = 10 * 1024 
 
 /** Herkent Takeout-paden in alle talen die Google gebruikt voor Foto's. */
 const PHOTOS_ROOT = /(^|\/)(Google Photos?|Google Foto(?:['’_]?s)?)\//i;
+/** Contacten kun je in Takeout ook als csv kiezen. */
+const CONTACTENLIJST = /(^|\/)(Contacten|Contacts)\/.*\.csv$/i;
 
 const BLOK = 256 * 1024;
 class StukkenLezer extends yauzl.RandomAccessReader {
@@ -118,7 +121,7 @@ async function elk(f: Bron, doe: (entry: yauzl.Entry, zip: yauzl.ZipFile) => Pro
 }
 
 /**
- * Verwerkt Takeout-zips (en losse .mbox/.eml/.ics/.vcf-bestanden), en zips met mail uit Apple Mail, Thunderbird of Proton.
+ * Verwerkt Takeout-zips (en losse .mbox/.eml/.ics/.vcf/.csv-bestanden), en zips met mail uit Apple Mail, Thunderbird of Proton.
  *
  * Eerst gaan alle zips langs voor mail, agenda, contacten en de gegevensbestanden van foto's (Google zet een foto en zijn gegevens
  * soms in verschillende zips). Daarna de foto's zelf, één voor één: er staat er nooit meer dan één extra op de schijf.
@@ -180,6 +183,13 @@ export async function processTakeout(files: Bron[], workDir: string, p: ImportPr
     c.added += r.added; c.skipped += r.skipped; c.failed += r.failed;
     log(`Contacten uit ${name}: ${r.added} nieuw, ${r.skipped} stonden er al${r.failed ? `, ${r.failed} niet leesbaar` : ""}`);
   };
+  /** Een lijst uit Outlook, Google of Excel. */
+  const importContactenLijst = async (name: string, data: Buffer) => {
+    p.phase = "contacten"; p.file = name; const why = lijstDicht(); if (why) throw new Error(why);
+    const r = await neemLijstOver(userId, leesLijst(alsTekst(data)).mensen, p.omgeving), c = (p.contacts ??= { added: 0, skipped: 0, failed: 0 });
+    c.added += r.nieuw; c.skipped += r.bekend; c.failed += r.mislukt;
+    log(`Contacten uit ${name}: ${r.nieuw} nieuw, ${r.bekend} stonden er al${r.mislukt ? `, ${r.mislukt} niet leesbaar` : ""}`);
+  };
   /** Eén onderdeel; gaat het mis, dan de rest gewoon door. */
   const probeer = async (naam: string, fn: () => Promise<void> | void, telt?: { failed: number }) => {
     try { await fn(); } catch (e) {
@@ -195,7 +205,7 @@ export async function processTakeout(files: Bron[], workDir: string, p: ImportPr
   const drive = new DriveGegevens(), perMap = new Map<string, number>();
   let media = 0, weggegooid = 0, driveWeg = 0, contactfotos = 0;
   /** Gaat dit naar Bestanden? Alles uit Drive, ook een mail- of agendabestand dat je daar bewaarde, en wat nergens anders hoort. */
-  const eigenPlek = (name: string) => !inDrive(name) && !NOTITIE_BIJLAGE.test(name) && (PHOTOS_ROOT.test(name) || /\.(mbox|eml|ics|vcf)$/i.test(name) || TAKEN.test(name) || NOTITIE.test(name) || /(^|\/)(Google )?Keep\/[^/]+\.(html|txt)$/i.test(name));
+  const eigenPlek = (name: string) => !inDrive(name) && !NOTITIE_BIJLAGE.test(name) && (PHOTOS_ROOT.test(name) || /\.(mbox|eml|ics|vcf)$/i.test(name) || CONTACTENLIJST.test(name) || TAKEN.test(name) || NOTITIE.test(name) || /(^|\/)(Google )?Keep\/[^/]+\.(html|txt)$/i.test(name));
   const naarBestanden = (name: string) => (eigenPlek(name) || drive.is(name) || uitDrivePrullenbak(name) ? null : plekVoor(name, map));
   const lijstje = (soort: "notes" | "tasks") => { p.phase = "notities"; p.file = undefined; return (p[soort] ??= { added: 0, skipped: 0, failed: 0 }); };
   /** Loopt een zip langs; is de zip zelf niet te lezen, dan wordt dat genoemd en gaan de andere door. */
@@ -213,10 +223,11 @@ export async function processTakeout(files: Bron[], workDir: string, p: ImportPr
         // Een los bestand is meestal klein; staat het in stukken, dan even aan elkaar.
         const los: Bron = f.path ? f : { ...f, path: path.join(staging, "los") };
         if (lower.endsWith(".mbox")) { await probeer(f.name, () => importMbox(f.path ?? f.lees!(0, f.size!), f.name, bekend(f.name.slice(0, -5))), p.mail); continue; }
-        if (!/\.(eml|ics|vcf)$/.test(lower)) { log(`${f.name} overgeslagen: geen zip, mbox, eml, ics of vcf`); continue; }
+        if (!/\.(eml|ics|vcf|csv)$/.test(lower)) { log(`${f.name} overgeslagen: geen zip, mbox, eml, ics, vcf of csv`); continue; }
         if (!f.path) await pipeline(f.lees!(0, f.size!), fs.createWriteStream(los.path!));
         if (lower.endsWith(".eml")) await probeer(f.name, () => importEml(leesLos(los, config.maxMessageBytes)), p.mail);
         else if (lower.endsWith(".ics")) await probeer(f.name, () => importIcsText(f.name, leesLos(los, MAX_ICS).toString("utf8")));
+        else if (lower.endsWith(".csv")) await probeer(f.name, () => importContactenLijst(f.name, leesLos(los, MAX_JSON)));
         else await probeer(f.name, () => importContacts(f.name, leesLos(los, MAX_VCF).toString("utf8")));
         continue;
       }
@@ -240,6 +251,7 @@ export async function processTakeout(files: Bron[], workDir: string, p: ImportPr
           }, p.mail);
         } else if (lowerName.endsWith(".ics")) await probeer(name, async () => importIcsText(base, (await lees(zip, entry, MAX_ICS)).toString("utf8")));
         else if (lowerName.endsWith(".vcf")) await probeer(name, async () => importContacts(base, (await lees(zip, entry, MAX_VCF)).toString("utf8")));
+        else if (!rel && CONTACTENLIJST.test(name)) await probeer(name, async () => importContactenLijst(base, await lees(zip, entry, MAX_JSON)));
         else if (rel && lowerName.endsWith(".json")) await probeer(name, async () => gegevens.voeg(rel, (await lees(zip, entry, MAX_JSON)).toString("utf8")));
         else if (!rel && TAKEN.test(name)) { const t = lijstje("tasks"); await probeer(name, async () => importTasks((await lees(zip, entry, 20 * 1024 ** 2)).toString("utf8"), userId, t, binnen), t); }
         else if (!rel && NOTITIE.test(name)) { const n = lijstje("notes"); await probeer(name, async () => importKeep((await lees(zip, entry, MAX_JSON)).toString("utf8"), userId, n, binnen), n); if ((n.added + n.skipped) % 50 === 0) onUpdate(); }

@@ -74,6 +74,7 @@ public final class MainActivity extends Scherm {
     protected void onCreate(Bundle b) {
         super.onCreate(b);
         Notify.channels(this);
+        OfflineSleutel.start(this);
         web = Assets.webView(this);
         CookieManager.getInstance().setAcceptCookie(true);
         web.setWebViewClient(new Client());

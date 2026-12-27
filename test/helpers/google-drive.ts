@@ -2,6 +2,7 @@
 import crypto from "node:crypto";
 import http from "node:http";
 import type { AddressInfo } from "node:net";
+import { nepAccount } from "./google-account.js";
 
 const G = "application/vnd.google-apps.";
 export interface NepBestand { id: string; name: string; mimeType: string; parents?: string[]; modifiedTime: string; trashed?: boolean; data?: Buffer; canDownload?: boolean }
@@ -10,6 +11,7 @@ export async function nepDrive(blad = 1000) {
     /** apart gedrag: druk = 429, api = API staat uit, kapot = het bestand breekt af, tokens = de plek in de veranderingen geldt niet meer */
     /** Wat elke toegang van een script mag, en van wie hij is. */
     script: new Map<string, { scope: string; wie: string }>(), storing: "" as "" | "druk" | "api" | "kapot" | "tokens" };
+  const account = nepAccount();
   let n = 0, klok = Date.parse("2026-01-01T00:00:00Z");
   const beeld = (f: NepBestand) => ({ id: f.id, name: f.name, mimeType: f.mimeType, parents: f.parents, modifiedTime: f.modifiedTime, trashed: !!f.trashed, capabilities: { canDownload: f.canDownload !== false }, ...(f.mimeType === `${G}folder` ? {} : { size: String(f.data?.length ?? 0) }), ...(f.mimeType.startsWith(G) ? {} : { sha256Checksum: crypto.createHash("sha256").update(f.data!).digest("hex") }) });
   const inPrullenbak = (f?: NepBestand): boolean => !!f && (!!f.trashed || inPrullenbak(s.bestanden.get(f.parents?.[0] ?? "")));
@@ -22,10 +24,11 @@ export async function nepDrive(blad = 1000) {
         // Net als bij de echte: bij het vernieuwen komt er geen nieuwe refresh_token.
         if (!s.vernieuw.has(f.get("refresh_token")!)) return geef(400, { error: "invalid_grant" }); const t = `t${++n}`; s.toegang.add(t); return geef(200, { access_token: t, expires_in: 3599 });
       }
-      if (u.pathname === "/tokeninfo") { const t = s.script.get(new URLSearchParams(Buffer.concat(delen).toString()).get("access_token")!); return t ? geef(200, { scope: t.scope, expires_in: "3500" }) : geef(400, { error: "invalid_token" }); }
+      if (u.pathname === "/tokeninfo") { const t = s.script.get(new URLSearchParams(Buffer.concat(delen).toString()).get("access_token")!); return t ? geef(200, { scope: t.scope, expires_in: "3500", ...(t.scope.includes("userinfo.email") ? { sub: `sub-${t.wie}`, email: t.wie } : {}) }) : geef(400, { error: "invalid_token" }); }
       if (req.method !== "GET") { s.anders++; return nee(403, "insufficientPermissions"); }
       if (!s.toegang.has(req.headers.authorization?.slice(7) ?? "")) return nee(401, "authError");
       if (s.storing === "druk") return nee(429, "rateLimitExceeded"); if (s.storing === "api") return nee(403, "accessNotConfigured");
+      if (account.antwoord(u, geef)) return;
       const pad = u.pathname.replace("/drive/v3/", ""), q = u.searchParams, van = Number(q.get("pageToken") ?? 0);
       if (pad === "about") return geef(200, { user: { emailAddress: s.script.get(req.headers.authorization!.slice(7))?.wie ?? "ik@voorbeeld.test", permissionId: s.script.get(req.headers.authorization!.slice(7))?.wie ?? "ik" } });
       if (pad === "files/root") return geef(200, { id: "wortel" });
@@ -60,5 +63,7 @@ export async function nepDrive(blad = 1000) {
   const log = (adres: string) => { const u = new URL(adres), code = `4/${crypto.randomUUID()}`; s.codes.add(code); s.terug = u.searchParams.get("redirect_uri")!; s.scope = u.searchParams.get("scope")!; return `${new URL(s.terug).pathname}?${new URLSearchParams({ code, state: u.searchParams.get("state")! })}`; };
   /** Wat Google een script geeft als toegang. */
   const scriptToegang = (wie = "ik@voorbeeld.test", extra = "") => { const t = `s${++n}`; s.toegang.add(t); s.script.set(t, { wie, scope: `https://www.googleapis.com/auth/drive.readonly https://www.googleapis.com/auth/script.external_request https://www.googleapis.com/auth/script.scriptapp${extra}` }); return t; };
-  return { staat: s, scriptToegang, basis, zet, map, weg, log, dicht: () => { server.closeAllConnections(); server.close(); } };
+  /** Hetzelfde, met precies wat iemand koos en het mailadres erbij. */
+  const toegangVoor = (wat: string[], wie?: string) => { const t = scriptToegang(wie, " https://www.googleapis.com/auth/userinfo.email"), r = s.script.get(t)!; r.scope = [...wat.map((x) => `https://www.googleapis.com/auth/${x}.readonly`), ...r.scope.split(" ").slice(1)].join(" "); return t; };
+  return { staat: s, account, scriptToegang, toegangVoor, basis, zet, map, weg, log, dicht: () => { server.closeAllConnections(); server.close(); } };
 }

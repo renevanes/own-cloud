@@ -32,7 +32,9 @@ const regels = {
   meldingen: ["slot", "Directe meldingen", "De bezorger ziet niet wat erin staat", "Een melding gaat via een bezorgdienst, zoals die van je browser. De inhoud wordt vooraf versleuteld voor jouw toestel.", "Alleen jouw toestel. De bezorgdienst ziet wel dat er een melding komt, en wanneer.", "Je hoeft hier niets voor te doen.", "Web Push (RFC 8291): AES-128-GCM met een sleutel per bericht."],
   links: ["link", "Wat je deelt met een link", "De link zelf is de sleutel", "De verbinding is versleuteld. Je cloud bewaart de link niet, alleen een controlegetal ervan.", "Iedereen die de link heeft. Met een wachtwoord erop ook dat wachtwoord.", "Zet er een wachtwoord op als het gevoelig is, en stuur dat via een andere weg. Elke link verloopt vanzelf.", "Link van 256 willekeurige bits; bewaard als SHA-256."],
   app: ["slot", "Wachtwoorden in de app", "In het beveiligde deel van je telefoon", "De app bewaart je wachtwoord en je sleutels met een sleutel die de telefoon zelf niet afgeeft.", "Alleen de app, op jouw telefoon.", "Raak je je telefoon kwijt, log dan overal uit bij Veiligheidscheck.", "AES-256-GCM in de Android Keystore.", ["#instellingen/veiligheid", "Veiligheidscheck"]],
-  offline: ["toestel", "Wat je offline bewaart", "Zo veilig als het slot op je telefoon of computer", "Eigen Cloud zet er zelf geen extra slot op. Een moderne telefoon versleutelt alles wat erop staat; bij een computer hangt het van je instellingen af. De Kluis blijft ook offline op slot.", "Wie jouw toestel open krijgt.", "Bewaar niets offline op een computer die je met anderen deelt.", "", ["#instellingen/offline", "Offline op dit apparaat"]],
+  offline: ["slot", "Wat je offline bewaart", "Op slot, met een sleutel in je telefoon", "De app versleutelt alles wat hij bewaart om zonder verbinding te gebruiken: mail, agenda, taken, notities, bestanden, en wat je wijzigt tot het in je cloud staat. Ook wat de widgets en herinneringen nodig hebben. De sleutel zit in het beveiligde deel van je telefoon.", "Alleen de app, op jouw telefoon. Een kopie van de bestanden van je telefoon is onleesbaar.", "Iemand die je telefoon open in handen heeft, kan de app ook openen. Zet daarvoor het slot op de app aan. Bij uitloggen gaat de sleutel weg. Kopieën van foto's op je telefoon staan gewoon in je galerij: daar geldt alleen het slot van Android.", "AES-256-GCM in stukken van 1 MB; de sleutel staat versleuteld met een sleutel uit de Android Keystore.", ["#instellingen/offline", "Offline op dit apparaat"]],
+  offlineBrowser: ["toestel", "Wat je offline bewaart", "Op slot, maar de sleutel ligt in dezelfde browser", "Je browser heeft geen veilige plek voor een sleutel. Alles staat versleuteld op je schijf, met de sleutel ernaast. In de app op je telefoon zit de sleutel wel apart.", "Wie jouw toestel open krijgt, of je hele browserprofiel kopieert.", "Bewaar niets offline op een computer die je met anderen deelt, en zet de schijfversleuteling van je computer aan. Bij uitloggen gaat de sleutel weg.", "AES-256-GCM in stukken van 1 MB; een willekeurige sleutel in IndexedDB.", ["#instellingen/offline", "Offline op dit apparaat"]],
+  offlineOud: ["toestel", "Wat je offline bewaart", "Krijgt een slot zodra je de app bijwerkt", "Deze versie van de app kan de sleutel nog niet bewaren. Je telefoon versleutelt zelf wel alles wat erop staat.", "Wie jouw telefoon open krijgt.", "Werk de app bij. Wat er al staat gaat dan vanzelf op slot.", "", ["#instellingen/versies", "Versies"]],
   uitvoer: ["slot", "Een download van al je gegevens", "Er zit een wachtwoord op, tenzij je dat uitzet", "Je krijgt één zipbestand dat alleen met het wachtwoord opengaat. Ook de namen van wat erin zit zijn van buiten niet te zien. We stellen een sterk wachtwoord voor; je mag er zelf een kiezen.", "Wie het bestand én het wachtwoord heeft. Je cloud bewaart het wachtwoord niet.", "Bewaar het wachtwoord op een andere plek dan het bestand. Zet je het slot uit, dan kan iedereen die het bestand vindt alles lezen, behalve wat uit je Kluis komt.", "Zip met AES-256 (WinZip AE-2); een zipbestand in een zipbestand. Te openen met onder meer 7-Zip en Keka.", ["#instellingen/gegevens", "Je gegevens meenemen"]],
   wachtwoord: ["slot", "Je wachtwoord", "Niet terug te lezen, ook niet door je cloud", "Je cloud bewaart alleen een controlegetal. Bij het inloggen rekent hij opnieuw uit of het klopt.", "Niemand.", "Een lang wachtwoord houdt raden tegen, ook als iemand de database steelt. Een passkey of een tweede stap helpt het meest.", "scrypt met eigen zout per wachtwoord (N=16384, r=8, p=5; p=1 tot je opnieuw inlogt). App-wachtwoorden zijn willekeurig en bewaard als SHA-256.", ["#instellingen/beveiliging", "Beveiliging"]],
   tweede: ["cloud", "Je tweede inlogstap", "Versleuteld; je cloud moet hem kunnen controleren", "De geheime code van je authenticator-app staat versleuteld in de database.", "Je cloud, want die moet je code kunnen narekenen.", "Een passkey is sterker: daarvan staat alleen een openbaar deel in je cloud.", "AES-256-GCM."],
@@ -57,10 +59,10 @@ const ROL = { hoofd: "Hoofdserver", reserve: "Reserve" };
 const METING = { true: ["ja", "Gemeten: deze verbinding kan het"], false: ["nee", "Gemeten: deze verbinding kan het nog niet"], null: ["onbekend", "Nog niet kunnen meten"] };
 const quantum = (kan, naam, uitleg, jij) => { const [stand, kort] = METING[String(kan ?? null)]; return [stand, naam, kort, uitleg, "", jij, "X25519MLKEM768 (ML-KEM samen met X25519), in TLS 1.3."]; };
 
-export function createVersleuteling({ api, esc, section }) {
+export function createVersleuteling({ api, esc, section }, delen) {
   const root = section("versleuteling", "Versleuteling"), fold = {}, stijl = document.createElement("style");
   stijl.textContent = SOEV_CSS + CSS; document.head.append(stijl);
-  let alles = regels;
+  let alles = regels, offline = "offlineBrowser";
 
   const chip = (stand) => `<span class="sv-merk ${STAND[stand][1]}">${STAND[stand][0]}</span>`;
   const lijst = (ids) => `<ul class="sv-lijst">${ids.filter((id) => alles[id]).map((id) => `<li><button type="button" data-over="${id}"><span class="sv-naam"><b>${alles[id][1]}</b><small>${alles[id][2]}</small></span>${chip(alles[id][0])}</button></li>`).join("")}</ul>`;
@@ -100,7 +102,7 @@ export function createVersleuteling({ api, esc, section }) {
       <h3>Je gegevens</h3>${lijst(["kluis", "gegevens", "appbackup"])}
       <h3>Je servers en back-ups</h3>${lijst([...servers.map(([id]) => id), ...(v.opslag ? ["opslag"] : []), ...(v.thuis ? ["thuis"] : [])])}
       <h3>Onderweg</h3>${lijst([location.protocol === "http:" ? "vervoerOpen" : "vervoer", ...((v.servers ?? []).length > 1 ? ["servers"] : []), v.streng?.mail ? "mailStreng" : "mail", "programmas", "meldingen", ...(v.links ? ["links"] : [])])}
-      <h3>Op je telefoon en computer</h3>${lijst(["app", "offline", "uitvoer"])}
+      <h3>Op je telefoon en computer</h3>${lijst(["app", offline, "uitvoer"])}
       <h3>Wachtwoorden en sleutels</h3>${lijst(["wachtwoord", "tweede", "koppeling", v.slot ? "mailww" : "mailwwOpen", ...(v.cluster ? ["herstel"] : [])])}
       <h3>Zelf kiezen</h3><p class="muted">Wij kiezen de standaard; hier kun je ervan afwijken.${v.streng?.wijzigen ? "" : " Alleen de eigenaar van de cloud kan dit wijzigen."}</p>
         <label class="switch"><input type="checkbox" data-streng ${v.streng?.mail ? "checked" : ""} ${v.streng?.wijzigen ? "" : "disabled"}><span><b>Mail alleen versleuteld versturen</b><small>Kan de ander geen veilige verbinding maken, dan gaat je bericht niet weg. ${v.streng?.op ? `Zelf gekozen op ${dag(v.streng.op)}.` : "Dit is de standaard: uit."}</small></span></label>
@@ -112,7 +114,10 @@ export function createVersleuteling({ api, esc, section }) {
   }
   async function render() {
     if (!root.innerHTML) root.innerHTML = `<h2>Versleuteling</h2><p class="muted">Ophalen…</p>`;
-    try { teken(await api("/api/versleuteling")); } catch (e) { root.innerHTML = `<h2>Versleuteling</h2><p class="error">${esc(e.message)}</p>`; }
+    try {
+      const [v, hier] = await Promise.all([api("/api/versleuteling"), navigator.serviceWorker?.controller ? delen.offline.message("status").catch(() => null) : null]), slot = hier?.slot;
+      offline = !slot?.app ? "offlineBrowser" : slot.soort === "app" ? "offline" : "offlineOud"; teken(v);
+    } catch (e) { root.innerHTML = `<h2>Versleuteling</h2><p class="error">${esc(e.message)}</p>`; }
   }
   return { show: (naam) => (naam === "versleuteling" ? render() : undefined) };
 }

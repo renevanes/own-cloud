@@ -1,5 +1,6 @@
 import { icoon } from "/shared/iconen.js";
 import { bytes, tijd } from "/shared/weergave.js";
+import { createGoogleScript } from "./googlescript.js";
 import { melding } from "./melding.js";
 
 const SOORTEN = { documenten: "Documenten", fotos: "Foto's", videos: "Video's", geluid: "Geluid", overig: "Al het andere" };
@@ -12,18 +13,18 @@ const LIJST = (d) => ({
   weg: [d.weg, "Deze blijven hier gewoon staan."],
   filter: ["Valt buiten je filter", "Kies bij Filters wat er mee moet."],
   dicht: ["Mag of past niet", d.dicht],
-  soort: ["Geen bestand", d.soort],
+  soort: ["Geen bestand", d.geen],
   buiten: d.buiten,
 });
 export const GOOGLE = {
   script: true, // kan ook met een script (src/gdrive/script.ts)
   sec: "googledrive", dienst: "google-drive", dlg: "gdriveDlg", titel: "Google Drive bijhouden", koppel: "Google Drive koppelen", uitleg: "Gebruik Google Drive en je cloud naast elkaar. Wat er in Google bij komt of verandert, komt vanzelf hierheen. In Google verandert er niets.",
-  alles: "Alles uit Mijn Drive", kijken: "Bezig met kijken wat er in je Drive staat.", weg: "In Google weggegooid", dicht: "Van sommige bestanden staat de eigenaar downloaden niet toe. Bestanden boven 8 GB passen niet in Bestanden.", soort: "Formulieren, sites en snelkoppelingen bestaan alleen bij Google.",
+  alles: "Alles uit Mijn Drive", kijken: "Bezig met kijken wat er in je Drive staat.", weg: "In Google weggegooid", dicht: "Van sommige bestanden staat de eigenaar downloaden niet toe. Bestanden boven 8 GB passen niet in Bestanden.", geen: "Formulieren, sites en snelkoppelingen bestaan alleen bij Google.",
   buiten: ["Niet in Mijn Drive", "Gedeeld met jou, of van een computer. Alleen Mijn Drive komt mee. Maak in Google een kopie in Mijn Drive als je het hier wilt."],
   doel: "Haalde je ditzelfde account al op met Takeout? Kies dan die map, dan komt er niets dubbel. Is het een ander account, kies dan een nieuwe naam.",
 };
 
-/** Google Drive of OneDrive (onedrive.js) bijhouden (src/gdrive): eenmaal aanmelden via Koppelingen, daarna hier mappen en filters kiezen en zien hoe ver het is. */
+/** Google Drive, OneDrive (onedrive.js) of andere opslag (opslagdienst.js) bijhouden (src/gdrive): eenmaal aanmelden via Koppelingen, daarna hier mappen en filters kiezen en zien hoe ver het is. */
 export function createBijhouden(D, { api, esc, section, metTerugknop, houdBij }, delen) {
   const root = section(D.sec, D.titel), lijsten = LIJST(D), plek = {}, dlg = document.createElement("dialog");
   dlg.className = "dlg"; dlg.id = D.dlg; document.body.append(dlg);
@@ -40,24 +41,30 @@ export function createBijhouden(D, { api, esc, section, metTerugknop, houdBij },
     const soorten = k.soorten.length === Object.keys(SOORTEN).length ? "Alle soorten" : k.soorten.map((s) => SOORTEN[s]).join(", ");
     return [soorten, k.vanaf && `Sinds ${new Date(`${k.vanaf}T12:00`).toLocaleDateString("nl-NL", { day: "numeric", month: "long", year: "numeric" })}`, k.max && (GROOTTES.find(([n]) => n === k.max)?.[1] ?? `Tot ${bytes(k.max)}`)].filter(Boolean).join(" · ");
   }
+  /** Zegt een dienst niet wat er veranderde, dan lopen we alle mappen langs. Dat doen we minder vaak als er meer mappen zijn. */
+  function hoeVaak(b) {
+    const uur = Math.round(b.elke / 36e5); if (!D.kies || !uur) return "";
+    return uur === 1 ? " We kijken elk uur." : uur < 24 ? ` We kijken elke ${uur} uur, want er zijn veel mappen.` : " We kijken elke dag, want er zijn veel mappen.";
+  }
   function stand(b) {
     if (b.stil && (b.aan || b.lezen)) return "Stilgezet door de eigenaar van je cloud. Wat al binnen is blijft staan.";
     if (b.lezen) return b.gelezen ? `${D.kijken} ${`Al ${bestanden(b.gelezen)} gezien.`}` : D.kijken;
-    if (!b.aan && !b.binnen) return b.aantal ? `Er komen ${bestanden(b.aantal)} mee, samen ongeveer ${bytes(b.bytes)}. Je hebt ${bytes(data.vrij)} vrij.` : "Met deze keuze komt er niets mee.";
+    if (!b.aan && !b.binnen) return b.aantal === 1 ? `Er komt 1 bestand mee, van ongeveer ${bytes(b.bytes)}. Je hebt ${bytes(data.vrij)} vrij.` : b.aantal ? `Er komen ${bestanden(b.aantal)} mee, samen ongeveer ${bytes(b.bytes)}. Je hebt ${bytes(data.vrij)} vrij.` : "Met deze keuze komt er niets mee.";
     if (!b.aan) return `Staat stil. ${bestanden(b.binnen)} binnen.`;
     if (b.bezig) return `${nf(b.binnen)} van ${bestanden(b.aantal)} binnen.`;
-    return `${bestanden(b.binnen)} binnen.${b.gekeken ? ` Voor het laatst gekeken om ${tijd(b.gekeken)}.` : ""}`;
+    return `${bestanden(b.binnen)} binnen.${b.gekeken ? ` Voor het laatst gekeken om ${tijd(b.gekeken)}.` : ""}${hoeVaak(b)}`;
   }
   /** Zolang de map er nog niet is: wat je hier koos, of anders de omgeving die open staat. */
   const omgevingVan = (b) => b.omgeving ?? plek[b.id] ?? delen.omgevingen.open()?.id ?? data.omgevingen[0]?.id;
   function kaart(b) {
-    const past = b.nogBytes < data.vrij, apart = Object.keys(lijsten).filter((w) => b.lijsten[w]), titel = data.bronnen.length > 1 ? `<h3>${esc(b.naam)}</h3>` : "";
+    const past = b.nogBytes < data.vrij, apart = Object.keys(lijsten).filter((w) => b.lijsten[w]), titel = data.bronnen.length > 1 || D.kies ? `<h3>${esc(b.naam)}</h3>` : "";
     return `${titel}<p role="status">${esc(stand(b))}</p>${b.aan && b.aantal ? `<span class="over-balk"><i style="width:${Math.floor((b.binnen / b.aantal) * 100)}%"></i></span>` : ""}
       ${b.fout ? `<p class="note">${esc(b.fout)}${b.opnieuwAanmelden && !b.script ? ' <a href="#instellingen/koppelingen">Naar Koppelingen</a>' : ""}</p>${b.opnieuwAanmelden && b.script ? `<div class="row-actions"><button type="button" class="ghost" data-script="${b.id}">Script opnieuw maken</button></div>` : ""}` : ""}
       ${!b.lezen && !past && !b.fout ? '<p class="note">Dit past niet in je vrije ruimte. Kies minder mappen, of een grens aan de grootte.</p>' : ""}
       <ul class="meer-group">${rij(`data-mappen="${b.id}"`, "map", "Mappen", mappenTekst(b.keuze))}${rij(`data-filters="${b.id}"`, "aanuit", "Filters", filterTekst(b.keuze))}
         ${b.map ? `<li><a class="meer-row" href="#bestanden/${b.map.id}">${icoon("ophalen")}<span class="grow">Komt in Bestanden<small>${esc(b.map.naam)}</small></span>${icoon("rechts", "chev")}</a></li>` : rij(`data-doel="${b.id}"`, "ophalen", "Komt in Bestanden", b.mapnaam + (b.mapBestaat ? ", die is er al" : ""))}
         ${data.omgevingen.length > 1 ? rij(`data-omgeving="${b.id}"`, "wissel", "Omgeving", data.omgevingen.find((o) => o.id === omgevingVan(b))?.naam ?? "") : ""}
+        ${b.script || b.samen ? `<li><a class="meer-row" href="#instellingen/bijhouden">${icoon("agenda")}<span class="grow">Agenda's, contacten en taken<small>Uit hetzelfde account</small></span>${icoon("rechts", "chev")}</a></li>` : ""}
         ${apart.length ? rij(`data-letop="${b.id}"`, "info", "Wat niet meekomt of anders is", apart.map((w) => `${lijsten[w][0]}: ${nf(b.lijsten[w])}`).slice(0, 2).join(" · ")) : ""}</ul>
       <div class="row-actions">${b.aan ? `<button type="button" class="ghost" data-nu="${b.id}">Nu kijken</button><button type="button" class="ghost" data-uit="${b.id}">Pauzeren</button>` : `<button type="button" class="primary" data-aan="${b.id}" ${b.opnieuwAanmelden || data.reden ? "disabled" : ""}>${b.binnen ? "Verdergaan" : "Beginnen"}</button>`}</div>`;
   }
@@ -133,25 +140,17 @@ export function createBijhouden(D, { api, esc, section, metTerugknop, houdBij },
   /** Google kan op twee manieren. Het script is het makkelijkst: dan hoeft er geen project bij Google Cloud te komen. */
   function kiesManier() {
     open(`${kop(D.koppel)}<ul class="meer-group">${rij("data-manier=script", "regels", "Met een script (makkelijkst)", "Twee keer kopiëren en plakken bij Google. Doe dit op een computer.")}${rij("data-manier=project", "sleutel", "Met een eigen project bij Google Cloud", "Meer stappen. Voor wie dat liever zelf beheert.")}</ul><p class="error" role="alert"></p>`);
-    $("[data-manier=script]").onclick = () => void toonScript(); $("[data-manier=project]").onclick = () => { dlg.close(); void delen.koppelingen.begin(D.dienst).catch((e) => melding(e.message)); };
+    $("[data-manier=script]").onclick = () => void script.kies(); $("[data-manier=project]").onclick = () => { dlg.close(); void delen.koppelingen.begin(D.dienst).catch((e) => melding(e.message)); };
   }
-  /** Zolang dit open staat kijken we of het script zich al meldde. */
-  let wachtOp = null;
-  dlg.addEventListener("close", () => { wachtOp = null; });
-  async function toonScript(id) {
-    let s; try { s = await api("/api/koppelingen/script", { method: "POST", body: id ? { id } : {} }); } catch (e) { if (dlg.open) $(".error").textContent = e.message; else melding(e.message); return; }
-    const kopieer = (wat, tekst) => `<button type="button" class="ghost" data-kopieer="${wat}">${icoon("kopieer")}${tekst}</button>`;
-    open(`${kop("Koppelen met een script")}<ol class="howto">
-      <li>Open op je computer <a href="https://script.new" target="_blank" rel="noopener noreferrer">een nieuw script bij Google</a>. Let op dat je daar het goede Google-account hebt.</li>
-      <li>Haal weg wat er staat, plak het script en sla het op. ${kopieer("script", "Script kopiëren")}</li>
-      <li>Klik links op het tandwiel (Projectinstellingen) en zet het vinkje aan bij appsscript.json weergeven.</li>
-      <li>Ga terug naar de editor, open appsscript.json, vervang alles en sla op. ${kopieer("instellingen", "Instellingen kopiëren")}</li>
-      <li>Open Code.gs, klik op Uitvoeren en geef toestemming. Google waarschuwt dat het de app niet kent. Dat klopt, want het is je eigen script. Kies Geavanceerd en daarna Ga naar.</li></ol>
-      <p class="note" role="status">Dit scherm gaat vanzelf verder zodra het gelukt is.</p><p class="error" role="alert"></p>`);
-    dlg.querySelectorAll("[data-kopieer]").forEach((b) => { b.onclick = async () => { try { await navigator.clipboard.writeText(s[b.dataset.kopieer]); b.lastChild.textContent = "Gekopieerd"; } catch { $(".error").textContent = "Kopiëren lukt hier niet. Open je cloud in een gewone browser op je computer."; } }; });
-    wachtOp = s.id; kijkMee();
+  /** Uit een lijst van diensten. Wie voor zijn agenda al is aangemeld, hoeft dat niet nog eens te doen. */
+  function kiesDienst() {
+    const { gekoppeld, diensten } = data, erbij = async (k) => { try { await api("/api/gdrive", { method: "POST", body: { koppeling: k } }); vorige = ""; await laad(); kijkMee(); } catch (e) { melding(e.message); } };
+    open(`${kop(D.koppel)}${gekoppeld.length ? `<ul class="meer-group">${gekoppeld.map((k) => rij(`data-erbij="${esc(k.id)}"`, "vink", k.naam, "Al gekoppeld voor je agenda en contacten")).join("")}</ul>` : ""}
+      <ul class="meer-group">${diensten.map((d) => rij(`data-dienst="${esc(d.id)}"`, d.id === D.dienst ? "server" : "wolk", d.naam, d.id === D.dienst ? "Alles met WebDAV" : "")).join("")}</ul>`);
+    dlg.querySelectorAll("[data-erbij]").forEach((x) => { x.onclick = () => { dlg.close(); void erbij(x.dataset.erbij); }; });
+    dlg.querySelectorAll("[data-dienst]").forEach((x) => { x.onclick = () => { dlg.close(); void delen.koppelingen.begin(x.dataset.dienst, (k) => void erbij(k.id)).catch((e) => melding(e.message)); }; });
   }
-  const isBinnen = () => { const b = wachtOp && data.bronnen.find((x) => x.id === wachtOp); if (!b || b.opnieuwAanmelden) return; dlg.close(); melding("Gekoppeld."); };
+  const script = createGoogleScript({ api, esc, dlg, open, kop, gestart: () => kijkMee(), klaar: (mag) => { if (!mag.includes("drive")) location.hash = "instellingen/bijhouden"; } });
 
   /** Bij het beginnen hoort de omgeving die op het scherm staat. */
   const begin = (id) => { const b = bron(id), o = data.omgevingen.length > 1 && !b.map ? omgevingVan(b) : undefined; return { aan: true, ...(o ? { omgeving: o } : {}) }; };
@@ -174,11 +173,11 @@ export function createBijhouden(D, { api, esc, section, metTerugknop, houdBij },
     if (d.mappen) kiesMappen(d.mappen); else if (d.filters) kiesFilters(d.filters); else if (d.doel) kiesDoel(d.doel); else if (d.omgeving) kiesOmgeving(d.omgeving); else if (d.letop) letOp(d.letop);
     else {
       b.disabled = true;
-      try { if (d.script) await toonScript(d.script); else if ("koppel" in d && D.script) kiesManier(); else if ("koppel" in d) await delen.koppelingen.begin(D.dienst); else if (d.aan) await zet(d.aan, begin(d.aan)); else if (d.uit) await zet(d.uit, { aan: false }); else if (d.nu) await zet(d.nu, undefined, "/nu", "POST"); } catch (err) { melding(err.message); }
+      try { if (d.script) await script.stappen(d.script); else if ("koppel" in d && D.script) kiesManier(); else if ("koppel" in d && D.kies) kiesDienst(); else if ("koppel" in d) await delen.koppelingen.begin(D.dienst); else if (d.aan) await zet(d.aan, begin(d.aan)); else if (d.uit) await zet(d.uit, { aan: false }); else if (d.nu) await zet(d.nu, undefined, "/nu", "POST"); } catch (err) { melding(err.message); }
       b.disabled = false;
     }
   };
-  const kijkMee = houdBij(D.sec, async () => { await laad(); isBinnen(); return !!wachtOp || data.bronnen.some((b) => !b.fout && (b.lezen || b.bezig)); });
+  const kijkMee = houdBij(D.sec, async () => { const wacht = await script.kijk(); await laad(); return wacht || data.bronnen.some((b) => !b.fout && (b.lezen || b.bezig)); });
 
   return { async show(naam) {
     if (naam !== D.sec) return;

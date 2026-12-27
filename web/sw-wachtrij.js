@@ -190,13 +190,14 @@ const afspraak = (e) => { const { occurrence_start, occurrence_end, recurring, .
 
 /** Zoekt één ding in wat er op dit toestel staat: het los geopende, of een regel uit een lijst. Het nieuwste telt. */
 async function losUitVoorraad(c, soort, id) {
-  const cache = await caches.open(PRIVATE + c.identity), hits = [];
+  const cache = await kast(c), hits = [];
   for (const key of await cache.keys()) {
     const p = new URL(key.url).pathname, los = p === `${PADEN[soort]}/${id}`;
     if (!los && (p !== PADEN[soort] || soort === "notities")) continue; // in de lijst met notities staat de tekst niet
-    const r = await cache.match(key); hits.push({ r, los, op: Number(r.headers.get("X-Eigen-Cached-At")) });
+    hits.push({ key, los, op: Number(key.headers.get("X-Eigen-Cached-At")) });
   }
-  for (const { r, los } of hits.sort((a, b) => b.op - a.op)) {
+  for (const { key, los } of hits.sort((a, b) => b.op - a.op)) {
+    const r = await cache.match(key); if (!r) continue;
     const data = await r.json(), gevonden = los ? data : (Array.isArray(data) ? data : data.items ?? []).find((x) => String(x.id) === String(id));
     if (gevonden) return soort === "events" ? afspraak(gevonden) : gevonden;
   }
@@ -336,7 +337,7 @@ async function alleenHier(request, c) {
   if (upload && !m[3]) return { response: json(alsBestand(upload)) };
   if (upload && m[3].startsWith("/inhoud/")) {
     const type = toonbaar(upload.type), naam = encodeURIComponent(upload.naam);
-    return { response: new Response(upload.blob, { headers: { "Content-Type": type ?? "application/octet-stream", "X-Content-Type-Options": "nosniff", "Content-Security-Policy": type === "application/pdf" ? "script-src 'none'; frame-ancestors 'self'" : "default-src 'none'; style-src 'unsafe-inline'; media-src 'self'; img-src 'self'; frame-ancestors 'self'; sandbox", ...(type && !url.searchParams.has("download") ? {} : { "Content-Disposition": ["attachment; filename*=UTF-8''", naam].join("") }) } }) };
+    return { response: new Response(await inhoudVan(upload), { headers: { "Content-Type": type ?? "application/octet-stream", "X-Content-Type-Options": "nosniff", "Content-Security-Policy": type === "application/pdf" ? "script-src 'none'; frame-ancestors 'self'" : "default-src 'none'; style-src 'unsafe-inline'; media-src 'self'; img-src 'self'; frame-ancestors 'self'; sandbox", ...(type && !url.searchParams.has("download") ? {} : { "Content-Disposition": ["attachment; filename*=UTF-8''", naam].join("") }) } }) };
   }
   const s = m[3] ? null : stapels(await wachtend(c), m[1]).find((x) => x.id === m[2]);
   return { response: s && !s.weg ? json(s.nu) : m[3] ? json({ error: "Dit kan zodra er weer verbinding is." }, 503) : json({ error: "Niet gevonden" }, 404) };
@@ -345,7 +346,7 @@ async function alleenHier(request, c) {
 async function gelezen(request, response, c) {
   const id = /^\/api\/mail\/messages\/(\d+)$/.exec(new URL(request.url).pathname)?.[1]; if (!id || !c?.queue || !response.ok) return response;
   const m = await response.clone().json(), rij = await losUitVoorraad(c, "mail", id);
-  const ik = await (await (await caches.open(PRIVATE + c.identity)).match("/api/me"))?.json();
+  const ik = await (await (await kast(c)).match("/api/me"))?.json();
   if ((ik?.user?.mailgedrag?.gelezen ?? "meteen") !== "meteen") return json({ ...m, is_read: rij?.is_read ?? m.is_read });
   if (!(rij?.is_read ?? m.is_read)) await bewaar({ soort: "mail", ids: [id], op: "wijzig", velden: { is_read: 1 }, stil: true }, new URL(request.url), c);
   return json({ ...m, is_read: 1 });
@@ -390,7 +391,7 @@ function bewaar(w, url, c, poging = null) {
     }
 
     if (w.soort === "klok") {
-      const c1 = await caches.open(PRIVATE + c.identity), oud = await (await c1.match("/api/uren/klok"))?.json(), eigen = rijen.filter((r) => r.soort === "klok"), nu = loopt(oud?.loopt ?? null, eigen), laatst = eigen.at(-1);
+      const c1 = await kast(c), oud = await (await c1.match("/api/uren/klok"))?.json(), eigen = rijen.filter((r) => r.soort === "klok"), nu = loopt(oud?.loopt ?? null, eigen), laatst = eigen.at(-1);
       if (!oud) return fout("Dit kan zodra er weer verbinding is.", 503);
       if (w.op === "start") {
         const project = w.body.project ?? null, bij = !w.body.klant && project ? oud.samen?.find((x) => x.id === project) : null;
@@ -566,7 +567,7 @@ async function bewaarBestand({ file, url, omgeving }) {
 async function stuurBestand(r) {
   const nummers = (await vertaling()).id, map = r.map === null ? null : nummers[`bestanden:${r.map}`] ?? r.map;
   if (map !== null && tijdelijk(map)) { await bewaarRij({ ...r, status: "failed", error: "Dit hoort bij iets wat niet kon worden bijgewerkt." }); return "blijf"; }
-  const body = new FormData(); body.append("lastModified", String(r.gewijzigd)); body.append("file", r.blob, r.naam);
+  const body = new FormData(); body.append("lastModified", String(r.gewijzigd)); body.append("file", await inhoudVan(r), r.naam);
   await bewaarRij({ ...r, bezig: true });
   let a; try { a = await fetch(r.url + (map !== null ? `?map=${map}` : r.album ? `?album=${r.album}` : ""), { method: "POST", headers: omgevingKop(r), body, credentials: "same-origin", signal: AbortSignal.timeout(30 * 60_000) }); } finally { await bewaarRij({ ...r, bezig: undefined }); }
   if (a.status === 401) { await clear(true); throw new Error("Log opnieuw in."); }

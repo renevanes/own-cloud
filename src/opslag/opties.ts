@@ -8,7 +8,7 @@ export const FUNCTIE = "opslag-slim-v1";
 export const OPTIES = {
   /** Vaak gebruikte bestanden blijven langer snel, grote gaan eerder weg. */
   slim: true,
-  /** Wat van Google Drive, OneDrive of een back-up van Google komt, houdt de datum van daar en kan dus meteen goedkoop. */
+  /** Wat van Google Drive, OneDrive, andere opslag of een back-up van Google komt, houdt de datum van daar en kan dus meteen goedkoop. */
   oud: true,
   /** Oude mail en tekst ingepakt op de schijf van de server. */
   inpakken: true,

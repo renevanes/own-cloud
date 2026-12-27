@@ -67,10 +67,13 @@ export const MENU = {
     { sec: "gegevens", naam: "Je gegevens meenemen", sub: "Alles downloaden in één bestand", icoon: "download" },
   ] },
   overstap: { naam: "Overstappen", onder: "voorkeuren", regels: [
+    { sec: "vandaan", naam: "Waar kom je vandaan?", sub: "Per dienst wat er mee kan", icoon: "vraag" },
     { sec: "overzetten", naam: "Wat mist er nog?", sub: "Wat er binnen is en wat je nog kunt doen", icoon: "taken" },
     { sec: "importeren", naam: "Importeren uit Google", sub: "Drive, foto's, mail en agenda in één keer", icoon: "ophalen" },
+    { sec: "bijhouden", naam: "Agenda en contacten bijhouden", sub: "Van Google, iCloud, Nextcloud en meer", icoon: "agenda" },
     { sec: "googledrive", naam: "Google Drive bijhouden", sub: "Nieuwe bestanden komen vanzelf mee", icoon: "herhaal" },
     { sec: "onedrive", naam: "OneDrive bijhouden", sub: "Van je werk of van jezelf", icoon: "wolk" },
+    { sec: "opslagdienst", naam: "Andere opslag bijhouden", sub: "Dropbox, Nextcloud, STACK en meer", icoon: "server" },
     { sec: "mailstart", naam: "Mail starten of verhuizen", sub: "Nieuw adres, of je oude mail erbij", icoon: "verhuis" },
     { sec: "gmail", naam: "Gmail koppelen", icoon: "stekker", als: ["eigenaar"] },
     { sec: "mailkopie", naam: "Andere mail kopiëren", sub: "Microsoft, iCloud, KPN, Ziggo en meer", icoon: "kopieer", als: ["eigenaar"] },

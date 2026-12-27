@@ -9,7 +9,7 @@ import { object } from "../apiContract.js";
 import { db } from "../db.js";
 import { klantKeuzes } from "../facturen/index.js";
 import { btwGoed, btwSchoon, type KlantKeuzes } from "../facturen/rekenen.js";
-import { leesCsv } from "../inkoop/overzetten.js";
+import { leesCsv } from "../csv.js";
 import { plat } from "../zoeken.js";
 import { blocked, fail, werkSetup } from "./basis.js";
 import { moetZaak, zetZaak } from "../omgevingen/zaken.js";

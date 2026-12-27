@@ -120,8 +120,8 @@ export async function davRoutes(app: FastifyInstance) {
   for (const type of ["application/xml", "text/xml", "text/calendar", "text/vcard", "text/x-vcard"]) {
     app.addContentTypeParser(type, { parseAs: "string" }, (_r, b, done) => done(null, b));
   }
-  app.get("/.well-known/caldav", async (_req, reply) => reply.redirect("/dav/", 301));
-  app.get("/.well-known/carddav", async (_req, reply) => reply.redirect("/dav/", 301));
+  // De meeste programma's vragen hier met PROPFIND waar het staat, sommige met GET.
+  for (const wat of ["caldav", "carddav"]) app.route({ method: ["GET", "PROPFIND"], url: `/.well-known/${wat}`, handler: async (_req, reply) => reply.redirect("/dav/", 301) });
   const handle = async (req: FastifyRequest, reply: FastifyReply) => {
     reply.header("DAV", "1, calendar-access, addressbook").header("Allow", "OPTIONS, GET, HEAD, PROPFIND, REPORT, PUT, DELETE, MKCALENDAR").header("Cache-Control", "no-store");
     if (req.method === "OPTIONS") return reply.code(204).send();

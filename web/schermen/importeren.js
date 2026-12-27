@@ -57,8 +57,8 @@ async function uploadFile(file) {
 export function initImport() {
   const dz = $("#dropzone");
   const take = async (files) => {
-    const list = [...files].filter((f) => /\.(zip|mbox|eml|ics|vcf)$/i.test(f.name));
-    if (!list.length) return alert("Kies .zip-bestanden van Google Takeout (of .mbox, .eml, .ics of .vcf).");
+    const list = [...files].filter((f) => /\.(zip|mbox|eml|ics|vcf|csv)$/i.test(f.name));
+    if (!list.length) return alert("Kies .zip-bestanden van Google Takeout (of .mbox, .eml, .ics, .vcf of .csv).");
     for (const f of list) pending.set(f.name + "|" + f.size, f);
     await loadUploads();
     for (const f of list) { try { await uploadFile(f); } catch (e) { alert(`${f.name}: ${e.message}`); } }

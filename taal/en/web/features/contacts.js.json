@@ -30,5 +30,5 @@
  "Adresboek": "Address book",
  "Dit contact mag je alleen bekijken.": "You can only view this contact.",
  "Ophalen van je telefoon": "Get them from your phone",
- "Je adresboek is nog leeg.{0}": "Your address book is still empty.{0}"
+ "Je adresboek is nog leeg.{0} <a>Ophalen uit Google, Outlook of iCloud</a>": "Your address book is still empty.{0} <a>Get from Google, Outlook or iCloud</a>"
 }

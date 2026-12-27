@@ -230,7 +230,7 @@
  "Download de zip-bestanden en kies ze hieronder. Je hoeft ze niet uit te pakken.": "Download the zip files and choose them below. You don't need to unpack them.",
  "Kies je Takeout-bestanden": "Choose your Takeout files",
  "of sleep ze hierheen ·": "or drag them here ·",
- ".zip, .mbox, .eml, .ics of .vcf": ".zip, .mbox, .eml, .ics or .vcf",
  "Waar het terechtkomt": "Where it goes",
- "Blijf je Google Drive ook gebruiken? Dan kun je hem <a>vanzelf bijhouden</a>.": "Do you keep using Google Drive too? Then you can <a>keep it in sync automatically</a>."
+ "Blijf je Google Drive ook gebruiken? Dan kun je hem <a>vanzelf bijhouden</a>.": "Do you keep using Google Drive too? Then you can <a>keep it in sync automatically</a>.",
+ ".zip, .mbox, .eml, .ics, .vcf of .csv": ".zip, .mbox, .eml, .ics, .vcf or .csv"
 }

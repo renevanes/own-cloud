@@ -9,7 +9,7 @@ import { bijAanmelden, Later, leesFout, netwerk, registreerLezer, Verlopen, wach
 import { fout, registreerKoppeling, type Koppeling } from "../koppelingen/basis.js";
 
 /** Alleen de test zet hier een nagebootste Google neer. */
-export const GOOGLE = { aanmelden: "https://accounts.google.com/o/oauth2/v2/auth", token: "https://oauth2.googleapis.com/token", info: "https://oauth2.googleapis.com/tokeninfo", basis: "https://www.googleapis.com" };
+export const GOOGLE = { aanmelden: "https://accounts.google.com/o/oauth2/v2/auth", token: "https://oauth2.googleapis.com/token", info: "https://oauth2.googleapis.com/tokeninfo", basis: "https://www.googleapis.com", mensen: "https://people.googleapis.com", taken: "https://tasks.googleapis.com" };
 export const LEZEN = "https://www.googleapis.com/auth/drive.readonly";
 const WIE = "Google";
 

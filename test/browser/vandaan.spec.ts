@@ -1,0 +1,31 @@
+import { test, expect } from "@playwright/test";
+
+test("Waar kom je vandaan: Dropbox koppelen, en contacten uit een lijst van Outlook", async ({ page, request }) => {
+  const fouten: string[] = []; page.on("pageerror", (e) => fouten.push(e.message)); await request.post("/__test/reset"); const { geheim } = await (await request.post("/__test/dropbox")).json(); await page.setViewportSize({ width: 390, height: 780 });
+  const foto = async (n: string) => { if (process.env.KIJK) { await page.waitForTimeout(300); await page.screenshot({ path: `${process.env.KIJK}/van-${n}.png` }); } };
+  await page.goto("/#instellingen/vandaan"); await page.locator("#password").fill("browser-test-password"); await page.locator("#loginForm button.primary").click();
+  const scherm = page.locator('.settings-sec[data-sec="vandaan"]'), van = page.locator("#vandaanDlg"), opslag = page.locator('.settings-sec[data-sec="opslagdienst"]'), dlg = page.locator("#opslagdienstDlg"), kop = page.locator("#koppelDlg"), lijst = page.locator("#contactlijstDlg");
+  await expect(scherm.locator("[data-van]")).toHaveCount(8); await expect.poll(() => page.locator("#schermTitel").evaluate((t) => t.scrollWidth <= t.clientWidth)).toBe(true); await foto("diensten");
+  await scherm.locator("[data-van=google]").click(); await expect(van.locator("[data-wat]")).toHaveCount(4); await foto("google"); await page.goBack(); await expect(van).toBeHidden(); await expect(page).toHaveURL(/#instellingen\/vandaan$/);
+
+  // Dropbox: van hier naar het scherm waar je hem koppelt, tot de bestanden binnen zijn.
+  await scherm.locator("[data-van=dropbox]").click(); await van.locator("[data-wat]").click(); await expect(page).toHaveURL(/#instellingen\/opslagdienst$/);
+  await opslag.locator("[data-koppel]").click(); await dlg.locator("[data-dienst=dropbox]").click(); await expect(kop.locator(".howto li")).toHaveCount(4); await foto("dropbox-stappen");
+  await kop.locator("[name=id]").fill("sleutel-1"); await kop.locator("[name=geheim]").fill(geheim); await kop.locator("button.primary").click();
+  const { url } = await (await request.post("/__test/dropbox-ja", { data: { adres: await kop.locator("a.btn").getAttribute("href") } })).json(), code = /<h2>([\d ]+)<\/h2>/.exec(await (await request.get(url)).text())![1];
+  await kop.locator("[name=code]").fill(code); await kop.locator("button.primary").click(); await expect(kop).toBeHidden();
+  await expect(opslag).toContainText("Er komen 2 bestanden mee", { timeout: 15_000 }); await opslag.locator("[data-aan]").click(); await expect(opslag).toContainText("2 bestanden binnen. Voor", { timeout: 15_000 }); await foto("dropbox-binnen");
+  await page.goto("/#instellingen/vandaan"); await expect(scherm.locator("[data-van=dropbox]")).toContainText("Gekoppeld: ");
+
+  // Contacten: eerst kijken, dan pas overnemen. Daarna sta je bij Contacten.
+  await scherm.locator("[data-van=microsoft]").click(); await foto("microsoft"); await van.getByRole("button", { name: "Contacten" }).click(); await expect(lijst).toBeVisible(); await foto("lijst");
+  const bestand = (tekst: string) => lijst.locator("[name=lijst]").setInputFiles({ name: "contacts.csv", mimeType: "text/csv", buffer: Buffer.from(tekst) });
+  await bestand("zomaar wat tekst"); await lijst.locator("button.primary").click(); await expect(lijst.locator(".error")).toContainText("vinden we geen contacten");
+  await bestand("First Name,Last Name,E-mail Address,Mobile Phone\r\nAnna,Bakker,anna@voorbeeld.test,0612345678\r\nBram,Visser,bram@voorbeeld.test,\r\n"); await lijst.locator("button.primary").click();
+  await expect(lijst.locator("h2")).toHaveText("2 contacten gevonden"); await expect(lijst.locator(".file-row")).toHaveCount(2); await foto("gevonden");
+  await lijst.locator("button.primary").click(); await expect(lijst).toBeHidden(); await expect(page).toHaveURL(/#contacten$/); await expect(page.locator("#contactList")).toContainText("Anna Bakker"); await foto("contacten");
+  // Nog een keer, nu vanaf Contacten: niemand dubbel.
+  await page.locator(".contact-bar button").click(); await page.locator("#contactBestand").click(); await bestand("Naam;E-mailadres\r\nAnna Bakker;anna@voorbeeld.test\r\nCato Smit;cato@voorbeeld.test\r\n"); await lijst.locator("button.primary").click(); await lijst.locator("button.primary").click(); await expect(lijst).toBeHidden();
+  await expect(page.locator("#contactList")).toContainText("Cato Smit"); await expect(page.locator("#contactList li").filter({ hasText: "Anna Bakker" })).toHaveCount(1);
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true); expect(fouten).toEqual([]);
+});

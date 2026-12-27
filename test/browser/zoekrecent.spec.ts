@@ -17,6 +17,8 @@ test.afterEach(async ({ page }) => { expect(await page.evaluate(() => (window as
 async function inloggen(page: Page) {
   await page.goto("/"); await page.locator("#password").fill("browser-test-password"); await page.locator("#loginForm button.primary").click(); await expect(page.locator("#app")).toBeVisible();
 }
+/** Wat er op dit apparaat onthouden is; het staat er op slot (web/shared/lade.js). */
+const onthouden = (page: Page) => page.evaluate(async () => (await import("/shared/lade.js" as string)).haal(`eigen-zoek-${(await (await fetch("/api/me")).json()).user.id}`));
 const naar = (page: Page, hash: string) => page.evaluate((h) => { location.hash = h; }, hash);
 const lijst = (page: Page) => page.locator("#zoekLijst"), vragen = (page: Page) => lijst(page).locator("[data-recent=vraag]"), geopend = (page: Page) => lijst(page).locator("[data-i]");
 const leeg = async (page: Page) => { await naar(page, "vandaag"); await naar(page, "zoeken"); await page.locator("#zoekQ").fill(""); await expect(page.locator("#zoekLijst .zoek-kop [data-kies], #zoekSoorten:not([hidden])")).toHaveCount(0); await page.waitForFunction(() => document.querySelector("#zoekLijst .zoek-recent, #zoekLijst .zoek-onthoud") || !document.querySelector("#zoekUitleg")!.hasAttribute("hidden")); };
@@ -32,12 +34,12 @@ for (const [naam, maat] of [["telefoon", { width: 390, height: 780 }], ["compute
   await open(page, "fotos"); await expect(page.locator("#photoDlg")).toBeVisible(); await page.locator("#pvClose").click(); await expect(page.locator("#tab-zoeken")).toBeVisible();
   await open(page, "instellingen", "stille uren"); await expect(page).toHaveURL(/#instellingen\/meldingen$/);
   // Ook na opnieuw laden, het laatste bovenaan, en elk woord één keer.
-  await page.reload(); await expect(page.locator("#app")).toBeVisible(); await leeg(page);
+  await onthouden(page); await page.reload(); await expect(page.locator("#app")).toBeVisible(); await leeg(page);
   await expect(vragen(page)).toHaveText(["stille uren", "lissabon"]); await expect(geopend(page)).toHaveCount(4); await expect(geopend(page).first()).toContainText("Stille uren"); await expect(page.locator("#zoekUitleg")).toBeHidden();
   if (process.env.SHOTS) await page.screenshot({ path: `${process.env.SHOTS}/recent-${naam}.png` });
   expect(await page.locator("#tab-zoeken").evaluate((el) => el.scrollHeight / el.clientHeight)).toBeLessThanOrEqual(1.05);
   // Het stukje tekst uit een bericht komt niet op het apparaat.
-  expect(await page.evaluate(() => Object.entries(localStorage).find(([k]) => k.startsWith("eigen-zoek-"))![1])).not.toContain('"tekst"');
+  const staat = JSON.stringify(await onthouden(page)); expect(staat).toContain("Lissabon plannen"); expect(staat).not.toContain('"tekst"');
 
   await vragen(page).filter({ hasText: "lissabon" }).click(); await expect(page.locator("#zoekQ")).toHaveValue("lissabon"); await expect(lijst(page).locator("[data-soort=mail]")).toBeVisible();
   await page.locator("#zoekQ").fill(""); await expect(vragen(page)).toHaveText(["lissabon", "stille uren"]);
@@ -59,13 +61,13 @@ test("wissen, niet meer onthouden, en leeg na uitloggen", async ({ page }) => {
   await open(page, "mail"); await leeg(page); await expect(geopend(page)).toHaveCount(0);
   await lijst(page).getByRole("button", { name: "Wel onthouden" }).click(); await open(page, "mail"); await leeg(page); await expect(geopend(page)).toHaveCount(1);
   await page.locator("#logout").evaluate((b: HTMLElement) => b.click()); await expect(page.locator("#login")).toBeVisible();
-  expect(await page.evaluate(() => Object.keys(localStorage).filter((k) => k.startsWith("eigen-zoek-")))).toEqual([]);
+  expect(await page.evaluate(() => Object.keys(localStorage).filter((k) => k.startsWith("eigen-zoek-")))).toEqual([]); expect(await page.evaluate(() => caches.has("eigen-private-lade"))).toBe(false);
 });
 
 test("werk en privé blijven uit elkaar", async ({ page, request }) => {
   await open(page, "mail"); await leeg(page); await expect(geopend(page)).toHaveCount(1);
   const { lijst: omgevingen } = await (await request.post("/api/omgevingen/begin", { headers: hoofd, data: {} })).json(), [prive, werk] = omgevingen.map((o: { id: number }) => o.id);
-  const zet = async (id: number) => { await page.evaluate((o) => { const k = Object.keys(localStorage).find((x) => x.startsWith("eigen-zoek-"))!.replace("eigen-zoek-", "eigen-omgeving:"); localStorage.setItem(k, String(o)); }, id); await page.reload(); await expect(page.locator("#app")).toBeVisible(); };
+  const zet = async (id: number) => { await page.evaluate(async (o) => { localStorage.setItem(`eigen-omgeving:${(await (await fetch("/api/me")).json()).user.id}`, String(o)); }, id); await page.reload(); await expect(page.locator("#app")).toBeVisible(); };
   await zet(prive); await open(page, "mail"); await leeg(page); await expect(geopend(page)).toHaveCount(1); await expect(vragen(page)).toHaveCount(1);
   await zet(werk); await leeg(page); await expect(geopend(page)).toHaveCount(0); await expect(vragen(page)).toHaveCount(0);
 });

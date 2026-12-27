@@ -27,6 +27,7 @@ export function createContacts({ api, esc, melding, post }, delen) {
     else groep = groep === b.dataset.groep ? "" : b.dataset.groep;
     pagina = 0; draw();
   };
+  document.querySelector("#contactBestand").onclick = () => delen.contactlijst.open(() => { form.reset(); edit(false); void load(); });
   const dubbel = createDubbel({ api, esc, melding, changed: () => load(), voor: bar });
   bar.querySelector("input").oninput = (e) => { zoek = e.target.value.trim().toLowerCase(); pagina = 0; draw(); };
   bar.querySelector("button").onclick = () => { form.reset(); edit(true); };
@@ -105,7 +106,7 @@ export function createContacts({ api, esc, melding, post }, delen) {
       pager.querySelector('[data-blad="-1"]').disabled = !pagina; pager.querySelector('[data-blad="1"]').disabled = pagina >= bladen - 1;
       list = list.slice(pagina * PER_PAGINA, (pagina + 1) * PER_PAGINA);
     }
-    root.innerHTML = list.map((c) => `<li><button class="ghost grow" data-edit="${esc(c.id)}">${rondje(c)}<b>${delen.omgevingen.stip("adresboek", c.boek ?? 0)}${esc(c.name)}</b><small>${esc([c.email, c.phone].filter(Boolean).join(" · ") || c.details?.bedrijf || "")}</small></button>${c.kijken ? "" : `<button class="ghost danger" data-delete="${esc(c.id)}">Verwijderen</button>`}</li>`).join("") || `<li>${zoek ? "Niets gevonden." : `Je adresboek is nog leeg.${delen.telefooncontacten.aanbod() ? ' <a href="#instellingen/telefoon">Ophalen van je telefoon</a>' : ""}`}</li>`;
+    root.innerHTML = list.map((c) => `<li><button class="ghost grow" data-edit="${esc(c.id)}">${rondje(c)}<b>${delen.omgevingen.stip("adresboek", c.boek ?? 0)}${esc(c.name)}</b><small>${esc([c.email, c.phone].filter(Boolean).join(" · ") || c.details?.bedrijf || "")}</small></button>${c.kijken ? "" : `<button class="ghost danger" data-delete="${esc(c.id)}">Verwijderen</button>`}</li>`).join("") || `<li>${zoek ? "Niets gevonden." : `Je adresboek is nog leeg.${delen.telefooncontacten.aanbod() ? ' <a href="#instellingen/telefoon">Ophalen van je telefoon</a>' : ""} <a href="#instellingen/vandaan">Ophalen uit Google, Outlook of iCloud</a>`}</li>`;
   }
   async function load() {
     void delen.gezin.refresh();

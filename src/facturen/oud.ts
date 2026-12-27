@@ -20,7 +20,7 @@ import { EU } from "../geld/btw.js";
 import { herken, leesBedrag, leesDatum } from "../inkoop/herkennen.js";
 import { hier, maakt, moetZaak, zaakVanMaker, zetZaak } from "../omgevingen/zaken.js";
 import { bestandsnaam, kaal, kwartaalMap, legNeer } from "../inkoop/index.js";
-import { leesCsv } from "../inkoop/overzetten.js";
+import { leesCsv } from "../csv.js";
 import { registreerVertrek } from "../vertrek/index.js";
 import { fail, werkSetup } from "../werk/basis.js";
 import { adressenVan, alleKlanten, klantVan, MAX_KLANTEN, type KlantRij } from "../werk/klanten.js";

@@ -8,5 +8,6 @@
  "Microsoft noemt sommige bestanden onveilig en geeft ze niet door. Bestanden boven 8 GB passen niet in Bestanden.": "Microsoft considers some files unsafe and doesn't pass them on. Files over 8 GB don't fit in Files.",
  "Niet in Mijn bestanden": "Not in My files",
  "Alleen wat in Mijn bestanden staat komt mee. Maak daar een kopie als je het hier wilt.": "Only what is in My files comes along. Make a copy there if you want it here.",
- "Heb je deze bestanden al eens zelf hierheen gekopieerd? Kies dan die map, dan komt er niets dubbel.": "Did you already copy these files here yourself? Then choose that folder, so nothing is duplicated."
+ "Heb je deze bestanden al eens zelf hierheen gekopieerd? Kies dan die map, dan komt er niets dubbel.": "Did you already copy these files here yourself? Then choose that folder, so nothing is duplicated.",
+ "Notitieblokken van OneNote, en mappen van een ander waar je een snelkoppeling naar hebt, komen niet mee.": "OneNote notebooks, and folders of someone else that you have a shortcut to, don't come along."
 }
