@@ -58,7 +58,8 @@ function bronnen(svc: ClusterService): Bron[] {
   if (eigen.length < Object.keys(svc.cfg.providers).length) return []; // de aanbieder beheert deze cloud
   const opslag = new Set([...eigen, ...svc.cfg.stores.map((s) => aanbieder(s))]);
   return [
-    ...eigen.flatMap((id) => (getAdapter(id)?.servers?.regions ?? []).map((r) => ({ id, regio: r.id, soort: "servers" as const }))),
+    // Een locatie die uit staat telt alleen nog mee voor wat er al staat.
+    ...eigen.flatMap((id) => (getAdapter(id)?.servers?.regions ?? []).filter((r) => !r.uit || svc.nodes(LEVEND).some((n) => n.provider === id && n.region === r.id)).map((r) => ({ id, regio: r.id, soort: "servers" as const }))),
     ...[...opslag].flatMap((id) => { const s = id ? getAdapter(id)?.storage : undefined; return s?.fetchPrijzen ? s.regions.map((r) => ({ id: id!, regio: r.id, soort: "opslag" as const })) : []; }),
   ];
 }
@@ -73,12 +74,15 @@ async function haalOpslag(b: Bron): Promise<OpslagPrijzen> {
   if (!Object.keys(goed).length) throw new Error("leeg");
   return goed;
 }
-async function haalServers(svc: ClusterService, b: Bron, oud: Rij | undefined): Promise<Omit<Lijst, "at">> {
+/** `stil`: de eigenaar veranderde zelf iets, dus een prijs die weg is hoort weg te zijn. */
+async function haalServers(svc: ClusterService, b: Bron, oud: Rij | undefined, stil: boolean): Promise<Omit<Lijst, "at">> {
   const s = getAdapter(b.id)!.servers!, velden = svc.cfg.providers[b.id] as Record<string, string>;
   const [sizes, schijf, bij] = await Promise.all([s.fetchSizes(velden, b.regio), s.schijf?.inbegrepen?.(velden, b.regio).catch(() => null), s.fetchBij?.(velden, b.regio).catch(() => null)]);
   // Een prijslijst die even weg is geeft formaten zonder prijs. Dan is wat we al hadden beter.
-  if (oud?.nagekeken && sizes.every((x) => x.monthly === null) && uit(oud).sizes.some((x) => x.monthly !== null)) throw new Error("leeg");
-  return { sizes, schijf: schijf ?? {}, bij: bij ?? ERBIJ[b.id] ?? 0 };
+  if (!stil && oud?.nagekeken && sizes.every((x) => x.monthly === null) && uit(oud).sizes.some((x) => x.monthly !== null)) throw new Error("leeg");
+  const los = bij ?? ERBIJ[b.id] ?? 0;
+  // In een eigen prijs zit alles al; `los` komt er overal weer bij.
+  return { sizes: sizes.map(({ alles, ...x }) => (alles ? { ...x, monthly: Math.max(0, x.monthly! - los) } : x)), schijf: schijf ?? {}, bij: los };
 }
 
 /** Prijzen naast elkaar om te vergelijken: per formaat, of per 100 GB opslag (per GB is het een fractie van een cent). */
@@ -127,7 +131,7 @@ function haal(svc: ClusterService, b: Bron, nu: number, stil = false): Promise<I
   if (al) return al;
   const p = (async () => {
     let r: { inhoud: Inhoud } | { fout: "sleutel" | "weg" };
-    try { r = { inhoud: b.soort === "opslag" ? await haalOpslag(b) : await haalServers(svc, b, rij(svc, b)) }; } catch (e) { r = { fout: /\b40[13]\b|sleutel|authentic|unauthorized|forbidden/i.test((e as Error).message) ? "sleutel" : "weg" }; }
+    try { r = { inhoud: b.soort === "opslag" ? await haalOpslag(b) : await haalServers(svc, b, rij(svc, b), stil) }; } catch (e) { r = { fout: /\b40[13]\b|sleutel|authentic|unauthorized|forbidden/i.test((e as Error).message) ? "sleutel" : "weg" }; }
     if ("inhoud" in r && b.soort === "opslag") zetOpslagPrijzen(b.id, b.regio, r.inhoud as OpslagPrijzen);
     // Net geen leider meer: de nieuwe kijkt ze zelf na.
     try { const anders = bewaar(svc, b, nu, r, stil); if (anders.length) vertel(svc, b, anders, nu); } catch (e) { if (!isNotLeader(e)) throw e; }

@@ -40,7 +40,7 @@ test("het oordeel volgt uit eigenaar, recht en vestigingen", () => {
   assert.equal(k("CN", "NL", []), "niet");
   assert.equal(k("GB", "GB", []), "niet");
   assert.equal(k(null, "NL", []), "onbekend");
-  assert.deepEqual(Object.fromEntries(lijst.map(([id, a]) => [id, s.klasse(a)])), { scaleway: "europees", hetzner: "kanttekening", upcloud: "kanttekening", exoscale: "deels", ovh: "kanttekening", aws: "niet", azure: "niet", google: "niet", desec: "kanttekening", openprovider: "kanttekening", custom: "eigen" });
+  assert.deepEqual(Object.fromEntries(lijst.map(([id, a]) => [id, s.klasse(a)])), { scaleway: "europees", hetzner: "kanttekening", upcloud: "kanttekening", exoscale: "deels", ovh: "kanttekening", transip: "deels", leaseweb: "kanttekening", aws: "niet", azure: "niet", google: "niet", desec: "kanttekening", openprovider: "kanttekening", custom: "eigen" });
   assert.equal(s.zwakste(["europees", "niet", "kanttekening"]), "niet");
 });
 

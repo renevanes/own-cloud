@@ -378,7 +378,7 @@ test("registry: elke adapter is compleet, id's uniek, opslag via https, DNS en s
   const all = adapters();
   const ids = all.map((a) => a.id);
   assert.equal(new Set(ids).size, ids.length, "id's uniek");
-  for (const id of ["scaleway", "hetzner", "upcloud", "exoscale", "ovh", "aws", "azure", "google"]) assert.ok(getAdapter(id)?.servers, `${id} heeft servers`);
+  for (const id of ["scaleway", "hetzner", "upcloud", "exoscale", "ovh", "transip", "leaseweb", "aws", "azure", "google"]) assert.ok(getAdapter(id)?.servers, `${id} heeft servers`);
   for (const id of ["scaleway", "hetzner", "upcloud", "exoscale", "ovh", "aws", "google", "custom"]) assert.ok(getAdapter(id)?.storage, `${id} heeft opslag`);
   for (const id of ["desec", "hetzner", "scaleway", "exoscale", "ovh"]) assert.ok(getAdapter(id)?.dns, `${id} heeft DNS`);
   assert.ok(!getAdapter("upcloud")!.dns, "UpCloud heeft geen DNS");
@@ -413,7 +413,7 @@ test("registry: elke adapter is compleet, id's uniek, opslag via https, DNS en s
 });
 
 test("registry → catalogus en Caddy", () => {
-  assert.deepEqual(catalog.serverOffers().map((o) => o.id), ["scaleway", "hetzner", "upcloud", "exoscale", "ovh", "aws", "azure", "google"]);
+  assert.deepEqual(catalog.serverOffers().map((o) => o.id), ["scaleway", "hetzner", "upcloud", "exoscale", "ovh", "transip", "leaseweb", "aws", "azure", "google"]);
   assert.ok(!catalog.serverOffers().some((o) => o.id === "local"), "testaanbieder niet zichtbaar");
   assert.ok(catalog.serverOffers(true).some((o) => o.id === "local"));
   assert.deepEqual(catalog.dnsOffers().map((o) => [o.id, o.sharesKeyWith ?? null]), [["desec", null], ["scaleway", "scaleway"], ["hetzner", "hetzner"], ["exoscale", "exoscale"], ["ovh", "ovh"], ["openprovider", null]]);

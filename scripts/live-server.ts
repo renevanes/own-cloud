@@ -4,10 +4,10 @@
  *
  *   UPCLOUD_TOKEN=… npm run live-server -- upcloud [regio]
  *   HCLOUD_TOKEN=…  npm run live-server -- hetzner [regio]
- *   (ook aws, azure en google; variabelen zoals in scripts/live-check.ts)
+ *   (ook aws, azure, google, transip en leaseweb; variabelen zoals in scripts/live-check.ts)
  *
  * Stappen: oude testservers (label cluster=live-test) opruimen → kleinste formaat kiezen → server maken met dezelfde
- * code als de console (adapter.create) → wachten tot hij opstart (poort 22; bij AWS, Azure en Google staat die dicht en start
+ * code als de console (adapter.create) → wachten tot hij opstart (poort 22; bij AWS, Azure, Google, TransIP en Leaseweb staat die dicht en start
  * het opstartscript een lege webserver op poort 80) → weghalen (adapter.destroy) →
  * controleren dat hij weg is. Weghalen gebeurt altijd, ook als een stap misgaat. Geheimen worden nooit afgedrukt.
  * Draait ook als GitHub Action "Live-test bij een aanbieder" (.github/workflows/live-test.yml).
@@ -20,6 +20,8 @@ const env = (k: string) => process.env[k]?.trim() || "";
 const fieldsFor: Record<string, () => Record<string, string> | null> = {
   upcloud: () => env("UPCLOUD_TOKEN") ? { token: env("UPCLOUD_TOKEN") } : null,
   hetzner: () => env("HCLOUD_TOKEN") ? { token: env("HCLOUD_TOKEN") } : null,
+  transip: () => env("TRANSIP_USERNAME") ? { projectId: env("TRANSIP_PROJECT"), username: env("TRANSIP_USERNAME"), password: env("TRANSIP_PASSWORD") } : null,
+  leaseweb: () => env("LEASEWEB_USERNAME") ? { customerId: env("LEASEWEB_CUSTOMER"), projectName: env("LEASEWEB_PROJECT"), username: env("LEASEWEB_USERNAME"), password: env("LEASEWEB_PASSWORD") } : null,
   aws: () => env("AWS_ACCESS_KEY_ID") ? { accessKey: env("AWS_ACCESS_KEY_ID"), secretKey: env("AWS_SECRET_ACCESS_KEY") } : null,
   azure: () => env("AZURE_CLIENT_ID") ? { tenantId: env("AZURE_TENANT_ID"), clientId: env("AZURE_CLIENT_ID"), clientSecret: env("AZURE_CLIENT_SECRET"), subscriptionId: env("AZURE_SUBSCRIPTION_ID") } : null,
   google: () => env("GOOGLE_SERVICE_ACCOUNT") ? { serviceAccount: env("GOOGLE_SERVICE_ACCOUNT") } : null,
@@ -39,7 +41,7 @@ if (!adapter?.servers || !fields) {
 const region = process.argv[3] || adapter.servers.regions[0].id;
 
 /** Welke poort laat zien dat de server draait. */
-const PORT = ["aws", "azure", "google"].includes(id) ? 80 : 22;
+const PORT = ["aws", "azure", "google", "transip", "leaseweb"].includes(id) ? 80 : 22;
 const SCRIPT = PORT === 80 ? "systemd-run --unit=live-test python3 -m http.server 80 --directory /var/empty" : "echo eigen-cloud-live-test";
 
 function reachable(ip: string, ms = 4000): Promise<boolean> {

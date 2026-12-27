@@ -22,10 +22,15 @@ export const leesOpslag = (svc: ClusterService): Lopend | null => { try { return
 export const zetOpslag = (svc: ClusterService, l: Lopend | null) => { const s = l ? JSON.stringify(l) : ""; if (s !== (svc.getSetting(SETTING) ?? "")) svc.setSettingRaw(SETTING, s); };
 export const eigenOpslag = (svc: ClusterService) => svc.cfg.stores.filter((s) => s.eigen);
 
-/** De beheerconsole kent de eigen machines niet. Stuurt die zijn lijst met opslag, dan blijven ze staan. */
+/** De beheerconsole kent de eigen machines niet, en ook niet wat je in de app koppelde. Stuurt die zijn lijst met opslag, dan blijven ze staan. */
 export function metEigen(nu: StoreConfig[], nieuw: unknown): unknown {
   if (!Array.isArray(nieuw)) return nieuw;
-  return [...nieuw, ...nu.filter((s) => s.eigen && !nieuw.some((x: StoreConfig) => x?.name === s.name))];
+  return [...nieuw, ...nu.filter((s) => (s.eigen || s.uitApp) && !nieuw.some((x: StoreConfig) => x?.name === s.name))];
+}
+/** Hetzelfde voor een sleutel die je in de app invulde (clouds.ts). */
+export function uitDeApp(nu: Record<string, Record<string, string>>, nieuw: unknown): unknown {
+  if (!nieuw || typeof nieuw !== "object") return nieuw;
+  return { ...Object.fromEntries(Object.entries(nu).filter(([, v]) => v.uitApp)), ...nieuw };
 }
 
 export function opslagFase(l: Lopend, nu: number): OpslagFase | null {
@@ -77,9 +82,9 @@ export function opslagBijCode(svc: ClusterService, code: unknown, nu = Date.now(
 /** Koos de eigenaar in het profiel voor één back-up? (Zie voorkeur in profiel.ts; die laden kan hier niet, want service.ts gebruikt dit bestand.) */
 const eenBackup = (svc: ClusterService) => { try { return (JSON.parse(svc.getSetting("plaats_voorkeur") || "null") as { kopie?: number } | null)?.kopie === 0; } catch { return false; } };
 
-/** Niet meer gebruiken. Er blijft altijd één back-up over; koos je niet zelf voor één, dan minstens twee, tenzij je er nooit meer had. */
+/** Een back-up niet meer gebruiken. Er blijft er altijd één over; koos je niet zelf voor één, dan minstens twee, tenzij je er nooit meer had. */
 export async function haalWeg(svc: ClusterService, naam: string) {
-  const s = eigenOpslag(svc).find((x) => x.name === naam);
+  const s = svc.cfg.stores.find((x) => x.name === naam && (x.eigen || x.uitApp));
   if (!s) throw fout(404, "Deze back-up is er niet meer.");
   if (svc.cfg.stores.length < 2) throw fout(409, "Dit is je enige back-up. Koppel eerst een andere.");
   const over = eenBackup(svc) || svc.cfg.stores.length === 2 ? 1 : 2;
@@ -136,10 +141,10 @@ export async function opslagRonde(svc: ClusterService, nu = Date.now()): Promise
   } finally { bezig.delete(svc); }
 }
 
-/** Het versleutelde blad waarmee de console je cloud opnieuw opbouwt, gaat ook naar de eigen machine. Je cloud kan het niet zelf maken, wel doorgeven. */
+/** Het versleutelde blad waarmee de console je cloud opnieuw opbouwt, gaat ook naar de eigen machine en naar wat je in de app koppelde. Je cloud kan het niet zelf maken, wel doorgeven. */
 const blad = new WeakMap<ClusterService, number>();
 async function kopieSleutelblad(svc: ClusterService, nu: number) {
-  const eigen = svc.stores.filter((s) => s.config.eigen), ander = svc.stores.filter((s) => !s.config.eigen);
+  const eigen = svc.stores.filter((s) => s.config.eigen || s.config.uitApp), ander = svc.stores.filter((s) => !eigen.includes(s));
   if (!eigen.length || !ander.length || nu - (blad.get(svc) ?? 0) < 6 * 3600e3) return;
   blad.set(svc, nu);
   for (const a of ander) {

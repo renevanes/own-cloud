@@ -68,7 +68,7 @@ test("per aanbieder: het lijstje klopt precies en er wordt alleen gelezen", asyn
 });
 
 test("elke aanbieder met servers of DNS heeft een eigen controle", () => {
-  for (const id of ["scaleway", "hetzner", "upcloud", "exoscale", "ovh", "aws", "azure", "google"]) assert.equal(typeof getAdapter(id)!.servers!.check, "function", id);
+  for (const id of ["scaleway", "hetzner", "upcloud", "exoscale", "ovh", "aws", "azure", "google", "transip", "leaseweb"]) assert.equal(typeof getAdapter(id)!.servers!.check, "function", id);
   for (const id of ["desec", "scaleway", "hetzner", "exoscale", "ovh"]) assert.equal(typeof getAdapter(id)!.dns!.check, "function", id);
 });
 

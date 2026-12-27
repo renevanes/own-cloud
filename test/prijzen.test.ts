@@ -14,6 +14,7 @@ await import("../src/server.js");
 const { db } = await import("../src/db.js");
 const { registerAdapter, getAdapter } = await import("../src/cluster/adapters.js");
 const { lijst, prijsRonde, prijzenOpnieuw, prijsStand, prijzenRoutes, serverPrijs, prijsBij, TOON } = await import("../src/cluster/prijzen.js");
+const { pasToe } = await import("../src/cluster/aanbiedereigen.js");
 const { klasse, opslagPrijs, zetOpslagPrijzen } = await import("../src/cluster/lagen.js");
 after(() => { db.close(); fs.rmSync(tmp, { recursive: true, force: true }); });
 beforeEach(() => { db.exec("DELETE FROM prijslijsten; DELETE FROM prijs_wijzigingen; DELETE FROM meldingen"); });
@@ -64,6 +65,15 @@ test("zelf iets aangepast bij een aanbieder: meteen opnieuw, zonder bericht, en 
   // Vult de eigenaar zelf een opslagprijs in, dan telt de opgehaalde prijs niet meer.
   const plek = { name: "proef-a", region: "a" } as never;
   zetOpslagPrijzen("proef", "a", { gewoon: 0.02 }); await prijsRonde(svc, NU + 3 * UUR); assert.equal(opslagPrijs(plek, "gewoon"), null);
+});
+
+test("een eigen prijs is alles bij elkaar, en weghalen geeft de prijs van de aanbieder terug", async (t) => {
+  const { st, svc } = proef(t), zet = (x: object) => pasToe(JSON.stringify({ zelf: [], aanpassing: { proef: x } })); t.after(() => void pasToe(null));
+  await prijsRonde(svc, NU);
+  zet({ prijzen: { s: 7 }, uit: ["b"] }); await prijzenOpnieuw(svc, "proef", NU + UUR);
+  const eigen = (await lijst(svc, "proef", "a", TOON, NU + UUR))!; assert.equal((eigen.sizes[0].monthly! + eigen.bij).toFixed(2), "7.00"); assert.deepEqual([wijzigingen(), berichten()], [[], []]);
+  assert.deepEqual(db.prepare("SELECT regio FROM prijslijsten").all(), [{ regio: "a" }], "een locatie die uit staat wordt niet meer nagekeken");
+  st.prijs = null; zet({}); await prijzenOpnieuw(svc, "proef", NU + 2 * UUR); assert.equal((await lijst(svc, "proef", "a", TOON, NU + 2 * UUR))!.sizes[0].monthly, null);
 });
 
 test("lukt het niet, dan blijft de oude lijst staan en probeert hij het na een uur weer", async (t) => {
