@@ -45,45 +45,56 @@ public final class Http {
 
     /** Performs a request; {@code headers} may be null, {@code body} null for no body. */
     public static Response request(String method, String url, Map<String, String> headers, byte[] body, int timeoutMs) throws IOException {
-        HttpURLConnection c = (HttpURLConnection) new URL(url).openConnection();
+        HttpURLConnection c;
         try {
-            c.setRequestMethod(method);
+            c = open(method, url, headers, timeoutMs);
         } catch (ProtocolException e) {
-            c.disconnect();
             return rawRequest(method, url, headers, body, timeoutMs);
         }
         try {
-            c.setInstanceFollowRedirects(false);
-            c.setUseCaches(false);
-            c.setConnectTimeout(timeoutMs);
-            c.setReadTimeout(timeoutMs);
-            if (headers != null) {
-                for (Map.Entry<String, String> h : headers.entrySet()) {
-                    String k = h.getKey().toLowerCase(Locale.ROOT);
-                    if (k.equals("host") || k.equals("content-length")) continue; // set by the platform
-                    c.setRequestProperty(h.getKey(), h.getValue());
-                }
-            }
             if (body != null) {
                 c.setDoOutput(true);
                 c.setFixedLengthStreamingMode(body.length);
                 try (OutputStream os = c.getOutputStream()) { os.write(body); }
             }
-            int status = c.getResponseCode();
-            InputStream in = status >= 400 ? c.getErrorStream() : null;
-            if (status < 400) {
-                try { in = c.getInputStream(); } catch (IOException e) { in = c.getErrorStream(); }
-            }
-            byte[] data = "HEAD".equals(method) ? new byte[0] : Bytes.readAll(in);
-            if (in != null) in.close();
-            Map<String, String> hs = new LinkedHashMap<>();
-            for (Map.Entry<String, List<String>> e : c.getHeaderFields().entrySet()) {
-                if (e.getKey() != null && !e.getValue().isEmpty()) hs.put(e.getKey().toLowerCase(Locale.ROOT), e.getValue().get(0));
-            }
-            return new Response(status, data, hs);
+            return lees(c, method);
         } finally {
             c.disconnect();
         }
+    }
+
+    /** Een verbinding klaarzetten; er gaat nog niets over de lijn. */
+    static HttpURLConnection open(String method, String url, Map<String, String> headers, int timeoutMs) throws IOException {
+        HttpURLConnection c = (HttpURLConnection) new URL(url).openConnection();
+        c.setRequestMethod(method);
+        c.setInstanceFollowRedirects(false);
+        c.setUseCaches(false);
+        c.setConnectTimeout(timeoutMs);
+        c.setReadTimeout(timeoutMs);
+        if (headers != null) {
+            for (Map.Entry<String, String> h : headers.entrySet()) {
+                String k = h.getKey().toLowerCase(Locale.ROOT);
+                if (k.equals("host") || k.equals("content-length")) continue; // set by the platform
+                c.setRequestProperty(h.getKey(), h.getValue());
+            }
+        }
+        return c;
+    }
+
+    /** Het hele antwoord, in het geheugen. */
+    static Response lees(HttpURLConnection c, String method) throws IOException {
+        int status = c.getResponseCode();
+        InputStream in = status >= 400 ? c.getErrorStream() : null;
+        if (status < 400) {
+            try { in = c.getInputStream(); } catch (IOException e) { in = c.getErrorStream(); }
+        }
+        byte[] data = "HEAD".equals(method) ? new byte[0] : Bytes.readAll(in);
+        if (in != null) in.close();
+        Map<String, String> hs = new LinkedHashMap<>();
+        for (Map.Entry<String, List<String>> e : c.getHeaderFields().entrySet()) {
+            if (e.getKey() != null && !e.getValue().isEmpty()) hs.put(e.getKey().toLowerCase(Locale.ROOT), e.getValue().get(0));
+        }
+        return new Response(status, data, hs);
     }
 
     /** Minimal HTTP/1.1 client (Connection: close; Content-Length or chunked responses). */

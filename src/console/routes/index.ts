@@ -3,10 +3,12 @@ import type { Kluis, Routes } from "./basis.js";
 import { dienstRoutes } from "./dienst.js";
 import { domeinRoutes } from "./domein.js";
 import { koppelRoutes } from "./koppelen.js";
+import { overstapRoutes } from "./overstap.js";
 import { overzichtRoutes } from "./overzicht.js";
 import { sleutelRoutes } from "./sleutel.js";
+import { startRoutes } from "./starten.js";
 
-/** Alles wat op de computer en in de app hetzelfde is. Wat hier niet staat, heeft nog een eigen versie in server.ts en in android/core. */
+/** Alles achter het slot dat op de computer en in de app hetzelfde is; wat zonder open kluis werkt staat in voordeur.ts. */
 export function gedeeld(s: Routes, k: Kluis) {
-  for (const f of [overzichtRoutes, sleutelRoutes, koppelRoutes, domeinRoutes, dienstRoutes, aanbiederRoutes]) f(s, k);
+  for (const f of [overzichtRoutes, sleutelRoutes, koppelRoutes, domeinRoutes, dienstRoutes, aanbiederRoutes, startRoutes, overstapRoutes]) f(s, k);
 }

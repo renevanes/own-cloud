@@ -13,17 +13,17 @@ export interface Verzoek<T extends Vorm = Vorm> { body: Pak<T, "Body">; params: 
 type Route = <T extends Vorm = Vorm>(pad: string, doe: (req: Verzoek<T>, reply: Antwoord) => unknown) => unknown;
 export interface Routes { get: Route; post: Route; put: Route; delete: Route }
 
+/** Bij welke aanbieders je terechtkunt. */
+export interface Aanbod { storeOffers(): StoreOffer[]; serverOffers(): ServerOffer[]; dnsOffers(): DnsOffer[] }
+
 /** De open kluis en wat daarbij hoort. */
-export interface Kluis {
+export interface Kluis extends Aanbod {
   cfg(): AdminConfig;
   /** Bewaren; daarna ook de herstelkopie en het draaiende cluster bijwerken. */
   save(): void;
-  /** Hoe ver het starten van de cloud is. */
-  launch(): { done: boolean } | null;
+  /** Alleen de kluis; niets naar de opslag of de cloud sturen (tijdens starten en overstappen). */
+  bewaar(): void;
   appUrl(c: AdminConfig): string | null;
-  storeOffers(): StoreOffer[];
-  serverOffers(): ServerOffer[];
-  dnsOffers(): DnsOffer[];
   /** Alleen in tests met een cloud op deze computer: de map waar opslag en servers in komen. */
   testmap?: string;
   /** Alleen in tests: het pakket van een Dienst op deze computer laten draaien. */

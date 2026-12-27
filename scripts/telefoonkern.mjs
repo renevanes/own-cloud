@@ -27,6 +27,10 @@ const maak = (outfile) => build({
     name: "telefoon",
     setup(b) {
       b.onResolve({ filter: /\/verkeer\.js$/ }, () => ({ path: path.join(hier, "verkeer.ts") }));
+      b.onResolve({ filter: /\/transferFile\.js$/ }, () => ({ path: path.join(hier, "bestand.ts") }));
+      b.onResolve({ filter: /\/meegeleverd\.js$/ }, () => ({ path: "meegeleverd", namespace: "mee" }));
+      // Het adres van de Dienst hoort bij de app (BuildConfig) en komt mee met elke vraag.
+      b.onLoad({ filter: /.*/, namespace: "mee" }, () => ({ loader: "js", contents: `export const dienstUrl = () => "", aanbieders = () => ${JSON.stringify(fs.readFileSync(path.join(top, "aanbieders.json"), "utf8"))};` }));
       b.onResolve({ filter: /^nodemailer$/ }, () => ({ path: path.join(hier, "mail.ts") }));
       b.onResolve({ filter: /^node:/ }, (a) => (EIGEN[a.path] ? { path: path.join(hier, EIGEN[a.path]) } : { path: a.path, namespace: "leeg" }));
       // De nepaanbieder voor tests start echte processen; die hoort niet in de app.

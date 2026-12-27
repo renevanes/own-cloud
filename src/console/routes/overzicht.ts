@@ -3,10 +3,11 @@ import { adminProof, clusterStatus, saveAdminCopy, sendJob } from "../../cluster
 import { keysFor } from "../../cluster/config.js";
 import { rpc } from "../../cluster/transport.js";
 import { bekend, budget, kosten, status } from "../overzicht.js";
+import { stand } from "../starten.js";
 import type { Kluis, Routes } from "./basis.js";
 
 export function overzichtRoutes(s: Routes, k: Kluis) {
-  s.get("/api/status", async () => status(k.cfg(), k.launch(), k.appUrl(k.cfg())));
+  s.get("/api/status", async () => status(k.cfg(), stand(), k.appUrl(k.cfg())));
 
   // ── Kosten en budget (zie costs.ts) ──
   s.get<{ Querystring: { fresh?: string } }>("/api/costs", async (req) => kosten(k.cfg(), k.storeOffers(), req.query.fresh === "1"));

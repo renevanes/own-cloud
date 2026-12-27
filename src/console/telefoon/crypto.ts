@@ -46,5 +46,7 @@ export const createCipheriv = (a: string, key: Uint8Array, nonce: Uint8Array) =>
 export const createDecipheriv = (a: string, key: Uint8Array, nonce: Uint8Array) => { alleenGcm(a); return new Gcm(false, key, nonce); };
 /** Alleen voor het sleutelbestand van Google. */
 export const sign = (s: string, d: Bytes, pem: string) => { if (s !== "RSA-SHA256") throw new Error(`${s} kan niet op de telefoon`); return reken("rsa", { pem, data: b64(bytes(d)) }); };
-export const generateKeyPairSync = nee("Een sleutelpaar maken"), scryptSync = nee("scrypt");
+/** Voor het inlogwachtwoord van een nieuwe cloud. */
+export const scryptSync = (w: Bytes, zout: Uint8Array, len: number, o: { N: number; r: number; p: number }) => reken("scrypt", { w: b64(bytes(w)), zout: b64(zout), len, n: o.N, r: o.r, p: o.p });
+export const generateKeyPairSync = nee("Een sleutelpaar maken");
 export default { createHash, createHmac, hkdfSync, randomBytes, randomInt, timingSafeEqual, createCipheriv, createDecipheriv, sign, generateKeyPairSync, scryptSync };

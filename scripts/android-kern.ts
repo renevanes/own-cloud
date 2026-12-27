@@ -8,7 +8,7 @@ import type { Vraag } from "../src/console/telefoon.js";
 import { telefoonkern } from "../test/helpers/telefoonkern.js";
 
 const later: unknown[] = [];
-const { routes, vraag } = await telefoonkern((b) => later.push(b));
+const { routes, vraag } = await telefoonkern((b, tijdens) => { if (!tijdens) later.push(b); });
 http.createServer((req, res) => {
   const d: Buffer[] = [];
   req.on("data", (x: Buffer) => d.push(x)).on("end", () => {

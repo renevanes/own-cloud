@@ -12,7 +12,6 @@ import android.webkit.WebView;
 import android.webkit.WebViewClient;
 
 import java.io.IOException;
-import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.concurrent.CompletableFuture;
@@ -22,12 +21,13 @@ import java.util.concurrent.Executors;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.TimeoutException;
 import java.util.concurrent.atomic.AtomicInteger;
+import java.util.function.Consumer;
 
 import nl.eigencloud.core.Bytes;
 import nl.eigencloud.core.ConsoleApi;
-import nl.eigencloud.core.Http;
 import nl.eigencloud.core.Json;
 import nl.eigencloud.core.Rekenbrug;
+import nl.eigencloud.core.Webbrug;
 
 /**
  * Draait de console-code van de computer (src/console/telefoon.ts, gebundeld als kern.js in de app) in een onzichtbare webweergave.
@@ -45,18 +45,33 @@ final class JsKern implements ConsoleApi.Kern {
     /** Waar de kluis zit; blijft gelden voor wat er na een antwoord nog doorloopt. */
     private volatile ConsoleApi.Bewaar bewaar;
     private CompletableFuture<WebView> web;
-    private List<Object> routes;
+    private Map<String, Object> routes;
+    /** Er loopt een overstap in de webweergave. */
+    private volatile boolean bezig;
+    private final Webbrug webbrug;
+    /** Krijgt het adres van een cloud die net gestart en bereikbaar is. */
+    private final Consumer<String> wakker;
 
-    JsKern(Context c) { this.c = c.getApplicationContext(); }
+    JsKern(Context c, Consumer<String> wakker) {
+        this.c = c.getApplicationContext();
+        this.wakker = wakker;
+        webbrug = new Webbrug(new java.io.File(c.getCacheDir(), "overzetten"));
+    }
 
     /** Welke vragen de gedeelde code beantwoordt; het lijstje maakt scripts/telefoonkern.mjs bij het bouwen. */
-    @Override public synchronized List<Object> routes() {
+    private synchronized List<Object> routes(String welke) {
         if (routes == null) {
-            try (java.io.InputStream in = c.getAssets().open("www/kern-routes.json")) { routes = Json.asList(Json.parse(Bytes.utf8(Bytes.readAll(in)))); }
+            try (java.io.InputStream in = c.getAssets().open("www/kern-routes.json")) { routes = Json.parseObject(Bytes.utf8(Bytes.readAll(in))); }
             catch (IOException e) { throw new IllegalStateException(e); }
         }
-        return routes;
+        return Json.listAt(routes, welke);
     }
+
+    @Override public List<Object> open() { return routes("open"); }
+
+    @Override public List<Object> slot() { return routes("slot"); }
+
+    @Override public boolean bezig() { return bezig; }
 
     @Override public Map<String, Object> vraag(Map<String, Object> v, ConsoleApi.Bewaar b) throws IOException {
         bewaar = b;
@@ -91,7 +106,11 @@ final class JsKern implements ConsoleApi.Kern {
     }
 
     /** De volgende vraag begint met een verse webweergave. */
-    private synchronized void weg(CompletableFuture<WebView> f) { if (web == f) web = null; }
+    private synchronized void weg(CompletableFuture<WebView> f) {
+        if (web != f) return;
+        web = null;
+        bezig = false;
+    }
 
     @SuppressLint("SetJavaScriptEnabled")
     private void laad(CompletableFuture<WebView> f) {
@@ -134,14 +153,24 @@ final class JsKern implements ConsoleApi.Kern {
 
         @JavascriptInterface
         public String bewaar(int nr, String json) {
+            Map<String, Object> uit;
             try {
                 Map<String, Object> b = Json.parseObject(json);
-                bewaar.bewaar(Json.map(b, "was"), Json.map(b, "nieuw"));
-                return "";
+                uit = Json.obj("nu", bewaar.bewaar(Json.map(b, "was"), Json.map(b, "nieuw")));
             } catch (IOException | RuntimeException e) {
-                return e.getMessage() == null ? "Bewaren in de kluis lukte niet" : e.getMessage();
+                uit = Json.obj("fout", e.getMessage() == null ? "Bewaren in de kluis lukte niet" : e.getMessage());
             }
+            return Json.stringify(uit);
         }
+
+        @JavascriptInterface
+        public void bezig(boolean aan) { bezig = aan; }
+
+        @JavascriptInterface
+        public void wakker(String url) { main.post(() -> wakker.accept(url)); }
+
+        @JavascriptInterface
+        public void weg(int id) { webbrug.weg(id); }
 
         @JavascriptInterface
         public void klaar(int nr, String json) {
@@ -150,23 +179,7 @@ final class JsKern implements ConsoleApi.Kern {
         }
 
         @JavascriptInterface
-        public void http(int nr, String json) {
-            draden.execute(() -> {
-                Map<String, Object> uit;
-                try {
-                    Map<String, Object> v = Json.parseObject(json), h = Json.map(v, "headers");
-                    Map<String, String> kop = new LinkedHashMap<>();
-                    if (h != null) for (Map.Entry<String, Object> e : h.entrySet()) kop.put(e.getKey(), String.valueOf(e.getValue()));
-                    String body = Json.str(v, "body"), url = Json.str(v, "url");
-                    if (url == null || !url.matches("https?://.*")) throw new IOException("Ongeldig adres");
-                    Http.Response r = Http.request(Json.str(v, "method"), url, kop, body == null ? null : Bytes.fromBase64(body), Json.num(v, "ms").intValue());
-                    uit = Json.obj("status", (long) r.status, "headers", new LinkedHashMap<String, Object>(r.headers), "body", Bytes.base64(r.body));
-                } catch (IOException | RuntimeException e) {
-                    uit = Json.obj("fout", e.getMessage() == null ? "Geen verbinding" : e.getMessage());
-                }
-                antwoord(nr, uit);
-            });
-        }
+        public void http(int nr, String json) { draden.execute(() -> antwoord(nr, webbrug.http(nr, json))); }
 
         @JavascriptInterface
         public void mail(int nr, String json) { draden.execute(() -> antwoord(nr, Rekenbrug.mail(json))); }

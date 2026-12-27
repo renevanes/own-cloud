@@ -161,8 +161,8 @@ export class S3Store implements ObjectStore {
     return { k, scope: `${date}/${region}/s3/aws4_request` };
   }
 
-  /** AWS Signature V4 (header-variant) met UNSIGNED-PAYLOAD. */
-  private sign(method: string, key: string, query: Record<string, string>, extra: Record<string, string> = {}) {
+  /** AWS Signature V4 (header-variant) met UNSIGNED-PAYLOAD. De app verstuurt grote bestanden zelf, met deze handtekening. */
+  sign(method: string, key: string, query: Record<string, string>, extra: Record<string, string> = {}) {
     const u = this.url(key, query);
     const amzDate = new Date().toISOString().replace(/[-:]/g, "").replace(/\.\d{3}/, "");
     const headers: Record<string, string> = { host: u.host, "x-amz-content-sha256": "UNSIGNED-PAYLOAD", "x-amz-date": amzDate, ...extra };

@@ -70,6 +70,7 @@ public final class Rekenbrug {
             }
             case "hmac": return Bytes.hmacSha256(b(a, "key"), b(a, "data"));
             case "hkdf": return hkdf(b(a, "key"), b(a, "zout"), b(a, "doel"), Json.num(a, "len").intValue());
+            case "scrypt": return Scrypt.scrypt(b(a, "w"), b(a, "zout"), Json.num(a, "n").intValue(), Json.num(a, "r").intValue(), Json.num(a, "p").intValue(), Json.num(a, "len").intValue());
             case "seal": return gcm(Cipher.ENCRYPT_MODE, a);
             case "open": return gcm(Cipher.DECRYPT_MODE, a);
             case "rsa": return rsa(Json.str(a, "pem"), b(a, "data"));

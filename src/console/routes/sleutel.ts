@@ -111,6 +111,12 @@ export function sleutelRoutes(s: Routes, k: Kluis) {
     k.save();
     return r;
   });
+  // De app geeft door dat je je inlogwachtwoord in je cloud wijzigde.
+  s.post<{ Body: { wachtwoord?: string } }>("/api/wachtwoorden/inlog", async (req) => {
+    const gewijzigd = wachtwoorden.zetInlog(k.cfg(), req.body?.wachtwoord);
+    if (gewijzigd) k.save();
+    return { gewijzigd };
+  });
   s.post<{ Body: { id?: string } }>("/api/wachtwoorden/wissen", async (req, reply) => {
     let r;
     try { r = wachtwoorden.wis(k.cfg(), req.body?.id); } catch (e) { return reply.code(400).send({ error: (e as Error).message }); }

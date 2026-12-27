@@ -12,28 +12,21 @@ import cookie from "@fastify/cookie";
 import fastifyStatic from "@fastify/static";
 import { taalBerichten, vertaalPagina } from "../taal/berichten.js";
 import { taalSchermen, taalVan } from "../taal/index.js";
-import { request } from "../verkeer.js";
-import { Vault, type AdminConfig } from "./vault.js";
-import * as catalog from "./catalog.js";
-import { gedeeld } from "./routes/index.js";
-import { checklist, koppelaar, normalizeDomain, opslagAanbod } from "./koppelen.js";
-import type { Kluis, Routes } from "./routes/basis.js";
-import { brandCached } from "./routes/dienst.js";
-import { keyCheckCode, keyGroups } from "./routes/sleutel.js";
-import type { ServerOffer, StoreOffer, DnsOffer } from "./catalog.js";
-import { DEFAULT_POLICY, keysFor, type Placement } from "../cluster/config.js";
-import { randomKeyHex } from "../cluster/crypto.js";
-import { hashPassword } from "../auth.js";
-import { makeStore, type StoreConfig } from "../cluster/stores.js";
 import { restoreFromAny, restoreFromStore } from "../cluster/backup.js";
-import { rpc } from "../cluster/transport.js";
+import { keysFor } from "../cluster/config.js";
+import { makeStore } from "../cluster/stores.js";
+import * as catalog from "./catalog.js";
+import type { DnsOffer, ServerOffer, StoreOffer } from "./catalog.js";
 import * as extras from "./extras.js";
-import * as aanbieder from "./aanbieder.js";
-import * as overstap from "./overstap.js";
-import * as wachtwoorden from "./wachtwoorden.js";
-import { findAdminConfig } from "../cluster/admin.js";
-import { consoleSettings } from "../cluster/admin.js";
-import { clusterStatus, findLeader, probeCluster, provisionFirstNode, readManifest, saveAdminCopy, adminProof, pushAdminConfig } from "../cluster/admin.js";
+import { herstelblad } from "./herstelblad.js";
+import { werkBij } from "./herstelkopie.js";
+import { opslagAanbod } from "./koppelen.js";
+import { busy } from "./overstap.js";
+import type { Kluis, Routes, Verzoek } from "./routes/basis.js";
+import { gedeeld } from "./routes/index.js";
+import { voordeurRoutes, zoekAanbieders } from "./routes/voordeur.js";
+import { vergeet } from "./starten.js";
+import { Vault, type AdminConfig } from "./vault.js";
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const LOCAL = process.env.EIGEN_CONSOLE_LOCAL === "1";
@@ -49,10 +42,7 @@ const storeOffers = (): StoreOffer[] => LOCAL
 // ───────── Sessie ─────────
 
 let session: { token: string; lastUse: number } | null = null;
-/** Inloggen bij de dienst vóórdat er een kluis is (herstellen op een nieuw apparaat). Alleen in het geheugen. */
-let recoverDienst: { email: string; token?: string; base?: string } | null = null;
 const IDLE_MS = 30 * 60_000;
-let knownAanbieders = 0;
 function newSession(reply: FastifyReply) {
   session = { token: crypto.randomBytes(24).toString("hex"), lastUse: Date.now() };
   reply.setCookie("beheer", session.token, { httpOnly: true, sameSite: "strict", path: "/" });
@@ -60,7 +50,7 @@ function newSession(reply: FastifyReply) {
 
 function hasSession(req: FastifyRequest) {
   // Tijdens het overstappen niet op slot: dat loopt op de achtergrond verder en moet de kluis kunnen bijwerken.
-  if (session && Date.now() - session.lastUse > IDLE_MS && !overstap.busy()) { vault.lock(); session = null; }
+  if (session && Date.now() - session.lastUse > IDLE_MS && !busy()) { vault.lock(); session = null; }
   const t = req.cookies.beheer;
   return !!(vault.unlocked() && session && t && t.length === session.token.length && crypto.timingSafeEqual(Buffer.from(t), Buffer.from(session.token)));
 }
@@ -72,88 +62,17 @@ async function requireUnlocked(req: FastifyRequest, reply: FastifyReply) {
 
 const cfg = () => vault.config!;
 /** Opslaan in de kluis; na de start ook naar de opslag (herstelkopie) en het draaiende cluster. */
-const save = () => {
-  vault.save();
-  const c = vault.config!;
-  if (c.console.done) {
-    void saveAdminCopy(c).catch(() => {});
-    void pushAdminConfig(c, extras.DIENST_URL()).catch(() => {});
-  } else if (c.console.alleenDienst) {
-    // Zonder eigen cloud: de herstelkopie in de back-upbucket van de Dienst (zodra die er is).
-    void aanbieder.saveDienstCopy(c).catch(() => {});
-  }
-};
+const save = () => { vault.save(); werkBij(cfg()); };
 
 /** De open kluis voor alles wat ook in de app draait (routes/). */
 const kluis: Kluis = {
-  cfg, save, launch: () => launch, appUrl, storeOffers, serverOffers, dnsOffers,
+  cfg, save, bewaar: () => vault.save(), appUrl, storeOffers, serverOffers, dnsOffers,
   ...(LOCAL ? { testmap: path.dirname(vault.file) } : {}),
   pakket: localKit,
   wis: () => { vault.destroy(); session = null; },
 };
-const { addStore, linkProvider, choosePreset } = koppelaar(kluis);
 
 // ───────── Hulpjes ─────────
-
-interface Step { id: string; label: string; state: "wait" | "busy" | "done" | "fail"; detail?: string }
-let launch: { steps: Step[]; appUrl: string | null; done: boolean; startedAt: number } | null = null;
-/** Elke nieuwe start krijgt een nummer; het volgen van een eerdere (bijv. mislukte wekpoging bij overstappen) stopt dan. */
-let launchGen = 0;
-
-function setStep(id: string, state: Step["state"], detail?: string) {
-  const s = launch?.steps.find((x) => x.id === id);
-  if (s) { s.state = state; if (detail !== undefined) s.detail = detail; }
-}
-
-async function followLaunch(clusterUrl: string, apiUrl: string | null, wantNodes: number, gen = launchGen) {
-  const c = cfg();
-  const keys = keysFor(c);
-  const end = Date.now() + 45 * 60_000;
-  // Doorgaan tot de deadline, of tot een nieuwere start deze vervangt.
-  const alive = () => gen === launchGen && Date.now() < end;
-  const set = (id: string, state: Step["state"], detail?: string) => { if (gen === launchGen) setStep(id, state, detail); };
-  const wait = (ms: number) => new Promise((r) => setTimeout(r, ms));
-  set("boot", "busy", "Software installeren en starten (meestal 2 à 4 minuten)");
-  while (alive()) {
-    const r = await request(`${clusterUrl}/cluster/health`, { signal: AbortSignal.timeout(4000) }).catch(() => null);
-    if (r) { await r.body.dump(); if (r.statusCode === 200) break; }
-    await wait(3000);
-  }
-  set("boot", "done", "");
-  set("start", "busy", "Back-up terugzetten en de leiding nemen");
-  let leaderSince = 0;
-  while (alive()) {
-    const st = await rpc<any>(keys.cluster, clusterUrl, { type: "status" }, 3000).catch(() => null);
-    if (st?.role === "leader") { leaderSince = Date.now(); break; }
-    await wait(2000);
-  }
-  set("start", "done", "");
-  set("grow", "busy", "Tweede server en witness worden aangemaakt");
-  while (alive()) {
-    const leader = await findLeader(c, [clusterUrl]);
-    const sum = leader ? await rpc<any>(keys.cluster, leader.url, { type: "clusterSummary" }, 5000).catch(() => null) : null;
-    const ready = (sum?.nodes ?? []).filter((n: { status: string }) => n.status === "ready").length;
-    if (sum) set("grow", "busy", `${ready} van ${wantNodes} servers klaar`);
-    if (ready >= wantNodes) break;
-    await wait(3000);
-  }
-  set("grow", "done", `${wantNodes} servers actief`);
-  set("https", "busy", c.domain ? `Wachten tot cloud.${c.domain} bereikbaar is (DNS en certificaat)` : "");
-  const url = launch!.appUrl ?? apiUrl;
-  while (alive() && url) {
-    const r = await request(`${url}/healthz`, { signal: AbortSignal.timeout(5000) }).catch(() => null);
-    if (r) { await r.body.dump(); if (r.statusCode === 200) break; }
-    await wait(5000);
-  }
-  if (gen !== launchGen) return;
-  set("https", "done", "");
-  launch!.done = true;
-  void leaderSince;
-}
-
-function adminPolicy(placement: Placement[]) {
-  return { ...DEFAULT_POLICY, placement };
-}
 
 /**
  * Alleen voor tests (EIGEN_CONSOLE_LOCAL=1 en EIGEN_TEST_KIT_LOCAL=1): het pakket van een Dienst op deze computer
@@ -175,45 +94,6 @@ function localKit(kit: extras.Kit, orderId: string): extras.Kit {
   };
 }
 
-/** `bewaarWachtwoord`: het scherm maakte het inlogwachtwoord zelf; de kluis bewaart het (later op te vragen bij Wachtwoorden). */
-type CloudInput = { domain: string; domainMode?: "own" | "free" | "buy" | "sub"; mailbox: string; alertEmail?: string; appPassword: string; bewaarWachtwoord?: boolean };
-
-/** Het gemaakte inlogwachtwoord in de kluis bewaren (bij bewaarWachtwoord). */
-function bewaarLogin(c: AdminConfig, b: CloudInput) {
-  if (b.bewaarWachtwoord === true) wachtwoorden.bewaar(c, wachtwoorden.LOGIN_NAAM, c.appEnv.MAIL_FROM ?? "", b.appPassword);
-}
-
-/** Een nieuwe kluis voor een cloud (eerste stap "Jij en je adres"); gooit een fout in gewone taal. */
-function cloudConfig(b: CloudInput): AdminConfig {
-  const mode = b.domainMode ?? "own";
-  const domain = normalizeDomain(b.domain, mode);
-  if (!/^[a-z0-9._+-]+$/i.test(b.mailbox ?? "")) throw new Error("Vul het deel vóór de @ in, zoals rene");
-  if ((b.appPassword ?? "").length < 10) throw new Error("Kies een inlogwachtwoord van minstens 10 tekens");
-  if (b.alertEmail && !/^[^@\s]+@[^@\s]+\.[a-z]{2,}$/i.test(b.alertEmail)) throw new Error("Het meldadres is geen geldig e-mailadres");
-  if (b.alertEmail?.endsWith("@" + domain)) throw new Error("Kies voor meldingen een adres buiten je eigen domein, zodat een melding je ook bereikt als je mail stuk is");
-  return {
-    cluster: domain.split(".")[0].replace(/[^a-z0-9-]/g, "").slice(0, 20) || "eigen",
-    nodeId: "beheer", kind: "data", masterKey: randomKeyHex(), clusterPort: 7946, advertise: { clusterUrl: "" }, seeds: [], domain,
-    stores: [], providers: {}, dns: [],
-    image: { ref: "ghcr.io/renevanes/eigen-cloud:latest", caddyRef: "ghcr.io/renevanes/eigen-caddy:latest" } as AdminConfig["image"],
-    appEnv: { MAIL_DOMAINS: domain, MAIL_FROM: `${b.mailbox}@${domain}`, HOSTNAME_FQDN: `mail.${domain}`, NODE_ENV: "production" },
-    policy: adminPolicy([]),
-    console: { step: "sleutel", done: false, keyConfirmed: false, appPasswordHash: hashPassword(b.appPassword, "scrypt"), alertEmail: b.alertEmail ?? "", domainMode: mode },
-  };
-}
-
-/** Een kluis alleen voor de Eigen Cloud Dienst (aanbieder worden zonder eigen cloud). */
-function dienstConfig(): AdminConfig {
-  return {
-    cluster: "eigen", nodeId: "beheer", kind: "data", masterKey: randomKeyHex(), clusterPort: 7946, advertise: { clusterUrl: "" }, seeds: [],
-    stores: [], providers: {}, dns: [],
-    image: { ref: "ghcr.io/renevanes/eigen-cloud:latest", caddyRef: "ghcr.io/renevanes/eigen-caddy:latest" } as AdminConfig["image"],
-    appEnv: { NODE_ENV: "production" },
-    policy: adminPolicy([]),
-    console: { step: "sleutel", done: false, keyConfirmed: false, alleenDienst: true },
-  };
-}
-
 // ───────── Server ─────────
 
 export async function buildConsole() {
@@ -221,7 +101,7 @@ export async function buildConsole() {
   await app.register(cookie);
   taalSchermen(app, path.resolve(here, "../../web-console"), "web-console", [["/shared/", path.resolve(here, "../../web/shared"), "web/shared"]]);
   taalBerichten(app, /^\/api\//);
-  app.addHook("onClose", async () => { launchGen++; }); // niet meer op de cloud wachten als de console stopt
+  app.addHook("onClose", async () => { vergeet(); }); // niet meer op de cloud wachten als de console stopt
   app.addHook("onRequest", async (req) => { if (req.url.startsWith("/api/")) extras.zetTaalDienst(taalVan(req)); });
   await app.register(fastifyStatic, { root: path.resolve(here, "../../web-console"), prefix: "/" });
   await app.register(fastifyStatic, { root: path.resolve(here, "../../web/shared"), prefix: "/shared/", decorateReply: false });
@@ -229,119 +109,11 @@ export async function buildConsole() {
   app.setErrorHandler((err, _req, reply) => reply.code((err as { statusCode?: number }).statusCode ?? 500).send({ error: (err as Error).message }));
 
   // De lijst van aanbieders (met wie er antwoordt) alvast ophalen, zodat de eerste stap weet of er een aanbieder is.
-  void extras.aanbieders().then((list) => { knownAanbieders = list.filter((a) => a.bereikbaar).length; }).catch(() => {});
-
-  app.get("/api/state", async (req) => ({
-    vault: vault.exists(),
-    unlocked: hasSession(req),
-    keyLock: vault.exists() && vault.lockedWithKey(),
-    step: vault.config?.console.step ?? null,
-    done: vault.config?.console.done ?? false,
-    domain: vault.config?.domain ?? null,
-    offers: { stores: storeOffers(), servers: serverOffers(), dns: dnsOffers() },
-    dienst: !!(extras.defaultDienst() || vault.config?.console.dienst?.url || knownAanbieders > 0),
-    aanbieder: vault.config?.console.dienst?.url ?? null,
-    domainMode: vault.config?.console.domainMode ?? null,
-    scaleway: { signup: extras.SCW_SIGNUP_URL, keys: extras.SCW_KEYS_URL },
-  }));
-
-  // Openbaar (ook vóór de kluis): de dienst en domeinbeschikbaarheid tonen in de eerste stap.
-  const currentBase = () => extras.baseOf(vault.config);
-  app.get("/api/dienst/info", async (_req, reply) => {
-    try { return await extras.dienstInfo(currentBase()); } catch (e) { return reply.code(502).send({ error: (e as Error).message }); }
-  });
-  app.get<{ Querystring: { name?: string } }>("/api/dienst/check", async (req, reply) => {
-    try { return await extras.dienstCheck(req.query.name ?? "", currentBase()); } catch (e) { return reply.code(400).send({ error: (e as Error).message }); }
-  });
-
-  // Aanbieders: de openbare lijst, hun huisstijl en uitnodigingscodes.
-  app.get("/api/aanbieders", async () => {
-    const list = await extras.aanbieders();
-    knownAanbieders = list.filter((a) => a.bereikbaar).length;
-    return { aanbieders: list, gekozen: vault.config?.console.dienst?.url ?? null };
-  });
-  app.get<{ Querystring: { url?: string } }>("/api/aanbieder/brand", async (req, reply) => {
-    try { return await brandCached(extras.cleanDienstUrl(req.query.url ?? "")); } catch (e) { return reply.code(400).send({ error: (e as Error).message }); }
-  });
-  app.get<{ Querystring: { url?: string; code?: string } }>("/api/aanbieder/invite", async (req, reply) => {
-    try { return await extras.dienstInvite(extras.cleanDienstUrl(req.query.url ?? ""), req.query.code ?? ""); } catch (e) { return reply.code(400).send({ error: (e as Error).message }); }
-  });
-
-  // useKey: geen wachtwoordzin; de herstelsleutel opent de kluis (in de app samen met je vingerafdruk).
-  app.post<{ Body: CloudInput & { passphrase: string; useKey?: boolean } }>("/api/setup/create", async (req, reply) => {
-    if (vault.exists()) return reply.code(409).send({ error: "Er is al een kluis. Ontgrendel hem." });
-    let cfg: AdminConfig;
-    try { cfg = cloudConfig(req.body ?? ({} as CloudInput)); bewaarLogin(cfg, req.body); } catch (e) { return reply.code(400).send({ error: (e as Error).message }); }
-    try { vault.create(req.body.passphrase ?? "", cfg, req.body.useKey === true); } catch (e) { return reply.code(400).send({ error: (e as Error).message }); }
-    newSession(reply);
-    return { ok: true };
-  });
-
-  // Aanbieder worden zonder eigen cloud: een kluis alleen voor de Dienst (herstelsleutel zoals bij een cloud).
-  app.post<{ Body: { passphrase: string; useKey?: boolean } }>("/api/setup/aanbieder", async (req, reply) => {
-    if (vault.exists()) return reply.code(409).send({ error: "Er is al een kluis. Ontgrendel hem." });
-    try { vault.create(req.body?.passphrase ?? "", dienstConfig(), req.body?.useKey === true); } catch (e) { return reply.code(400).send({ error: (e as Error).message }); }
-    newSession(reply);
-    return { ok: true };
-  });
-
-  app.post<{ Body: { passphrase: string; masterKey: string; store: StoreConfig; useKey?: boolean } }>("/api/setup/recover", async (req, reply) => {
-    if (vault.exists()) return reply.code(409).send({ error: "Er is al een kluis op deze computer" });
-    const key = (req.body.masterKey ?? "").replace(/[^0-9a-f]/gi, "").toLowerCase();
-    if (key.length !== 64) return reply.code(400).send({ error: "De sleutel bestaat uit 64 tekens (0–9 en a–f)" });
-    try {
-      // Bucketnaam vergeten? Dan zoeken we hem op met de sleutel van de opslag.
-      const { config: recovered } = await findAdminConfig(key, req.body.store);
-      const rc = (recovered as AdminConfig).console;
-      // Een kluis alleen voor een Dienst (herstelkopie uit zijn back-upbucket) heeft geen cloud om "klaar" te zijn.
-      const cfg = { ...recovered, console: { ...rc, ...(rc?.alleenDienst ? {} : { step: "klaar", done: true }), keyConfirmed: true } } as AdminConfig;
-      vault.create(req.body.passphrase ?? "", cfg, req.body.useKey === true);
-      newSession(reply);
-      return { ok: true };
-    } catch (e) {
-      return reply.code(400).send({ error: (e as Error).message });
-    }
-  });
-
-  // Herstellen via de Eigen Cloud Dienst: inloggen met een code; opslag en sleutels komen uit je pakket.
-  app.post<{ Body: { email: string; url?: string } }>("/api/recover/dienst/login", async (req, reply) => {
-    try {
-      const base = req.body?.url ? extras.cleanDienstUrl(req.body.url) : extras.defaultDienst();
-      recoverDienst = { email: await extras.dienstStartLogin(req.body?.email, base), base };
-      return { ok: true };
-    } catch (e) { return reply.code(400).send({ error: (e as Error).message }); }
-  });
-  app.post<{ Body: { code: string } }>("/api/recover/dienst/verify", async (req, reply) => {
-    if (!recoverDienst) return reply.code(400).send({ error: "Vul eerst je e-mailadres in" });
-    try { recoverDienst.token = await extras.dienstFinishLogin(recoverDienst.email, req.body?.code, recoverDienst.base); return { ok: true }; } catch (e) { return reply.code(400).send({ error: (e as Error).message }); }
-  });
-  app.post<{ Body: { masterKey: string; passphrase: string; useKey?: boolean } }>("/api/setup/recover-dienst", async (req, reply) => {
-    if (vault.exists()) return reply.code(409).send({ error: "Er is al een kluis op deze computer" });
-    if (!recoverDienst?.token) return reply.code(400).send({ error: "Log eerst in bij de dienst" });
-    const key = (req.body.masterKey ?? "").replace(/[^0-9a-f]/gi, "").toLowerCase();
-    if (key.length !== 64) return reply.code(400).send({ error: "De sleutel bestaat uit 64 tekens (0–9 en a–f)" });
-    try {
-      const { order, kit } = await extras.dienstOrderKit(recoverDienst.token, recoverDienst.base);
-      let found: Awaited<ReturnType<typeof findAdminConfig>> | null = null, lastErr: Error | null = null;
-      for (const st of [...kit.storage].sort((a, b) => (a.purpose === "replica" ? -1 : 1) - (b.purpose === "replica" ? -1 : 1))) {
-        const offer = storeOffers().find((o) => o.id === st.offer);
-        const region = offer?.regions.find((r) => r.id === st.region);
-        if (!region) continue;
-        try {
-          found = await findAdminConfig(key, { name: `${st.offer}-${st.region}`, type: "s3", purpose: st.purpose, country: region.country, endpoint: region.endpoint, region: st.region, accessKey: st.accessKey, secretKey: st.secretKey });
-          break;
-        } catch (e) { lastErr = e as Error; }
-      }
-      if (!found) throw lastErr ?? new Error("Geen opslag gevonden in je pakket");
-      const rec = found.config as AdminConfig;
-      const cfg = { ...rec, console: { ...rec.console, step: "klaar", done: true, keyConfirmed: true, dienst: { ...(recoverDienst.base && recoverDienst.base !== extras.DIENST_URL() ? { url: recoverDienst.base } : {}), email: recoverDienst.email, token: recoverDienst.token, orderId: order.id, bundle: order.bundle, applied: true }, maxUsers: kit.users ?? rec.console.maxUsers } } as AdminConfig;
-      vault.create(req.body.passphrase ?? "", cfg, req.body.useKey === true);
-      recoverDienst = null;
-      newSession(reply);
-      return { ok: true };
-    } catch (e) {
-      return reply.code(400).send({ error: (e as Error).message });
-    }
+  void zoekAanbieders().catch(() => {});
+  voordeurRoutes(app as unknown as Routes, {
+    open: () => vault.config, bestaat: () => vault.exists(), storeOffers, serverOffers, dnsOffers,
+    kluis: (req: Verzoek) => ({ vault: vault.exists(), unlocked: hasSession(req as unknown as FastifyRequest), keyLock: vault.exists() && vault.lockedWithKey() }),
+    maak: (reply, wachtwoordzin, c, metSleutel) => { vault.create(wachtwoordzin, c, metSleutel); newSession(reply as unknown as FastifyReply); },
   });
 
   // Wachtwoordzin vergeten: de kluis van dit toestel wissen (je cloud blijft draaien; herstellen kan met de herstelsleutel).
@@ -364,91 +136,8 @@ export async function buildConsole() {
     gedeeld(s as unknown as Routes, kluis);
     s.post("/api/lock", async () => { vault.lock(); session = null; return { ok: true }; });
     s.get("/api/recovery-sheet", async (req, reply) => {
-      const c = cfg();
       reply.header("content-type", "text/html; charset=utf-8");
-      return vertaalPagina(taalVan(req), recoverySheet(c, keyGroups(c), keyCheckCode(c)));
-    });
-
-    // ── Overstappen naar een andere aanbieder of naar zelf beheren ──
-    const oDeps = (): overstap.Deps => ({
-      cfg, save, saveVault: () => vault.save(),
-      addStore: (b, t) => addStore(b, t),
-      linkProvider: (id, fields, t) => linkProvider(id, fields, t),
-      choosePreset: (id, t) => choosePreset(id, t),
-      localKit,
-      launch: async (c, first, term, adminOverride) => {
-        await startLaunch(c, first, term, adminOverride);
-        return { clusterUrl: c.console.firstLaunch!.clusterUrl! };
-      },
-    });
-    const oFail = (reply: FastifyReply, e: unknown) => reply.code(400).send({ error: (e as Error).message });
-    s.get("/api/overstap", async () => {
-      const c = cfg();
-      if (await overstap.refresh(c).catch(() => false)) vault.save();
-      overstap.ensureRunning(oDeps());
-      return overstap.view(c);
-    });
-    s.post<{ Body: { naar?: string } }>("/api/overstap/start", async (req, reply) => {
-      try { const r = await overstap.start(cfg(), req.body?.naar ?? ""); save(); return r; } catch (e) { return oFail(reply, e); }
-    });
-    s.post<{ Body: { email?: string } }>("/api/overstap/login", async (req, reply) => {
-      try { const r = await overstap.login(cfg(), req.body?.email ?? ""); vault.save(); return r; } catch (e) { return oFail(reply, e); }
-    });
-    s.post<{ Body: { code?: string } }>("/api/overstap/verify", async (req, reply) => {
-      try { const r = await overstap.verify(cfg(), req.body?.code ?? ""); vault.save(); return r; } catch (e) { return oFail(reply, e); }
-    });
-    s.post<{ Body: { bundle?: string; acceptTerms?: boolean; registrant?: Record<string, string> } }>("/api/overstap/order", async (req, reply) => {
-      try { const r = await overstap.order(cfg(), req.body ?? {}); vault.save(); return r; } catch (e) { return oFail(reply, e); }
-    });
-    s.post<{ Body: { accessKey?: string; secretKey?: string; projectId?: string; desecToken?: string } }>("/api/overstap/zelf", async (req, reply) => {
-      try { const r = await overstap.zelf(cfg(), req.body ?? {}); vault.save(); return r; } catch (e) { return oFail(reply, e); }
-    });
-    s.post<{ Body: { confirm?: boolean } }>("/api/overstap/nu", async (req, reply) => {
-      try { return overstap.overzetten(oDeps(), req.body?.confirm); } catch (e) { return oFail(reply, e); }
-    });
-    s.post("/api/overstap/terug", async (_req, reply) => {
-      try { return overstap.terug(oDeps()); } catch (e) { return oFail(reply, e); }
-    });
-    s.post("/api/overstap/stoppen", async (_req, reply) => {
-      try { return await overstap.stoppen(oDeps()); } catch (e) { return oFail(reply, e); }
-    });
-
-    // Kluis alleen voor een Dienst: er komt toch een eigen cloud bij (de stap "Jij en je adres", zonder nieuwe kluis).
-    s.post<{ Body: CloudInput }>("/api/setup/cloud", async (req, reply) => {
-      const c = cfg();
-      if (!c.console.alleenDienst) return reply.code(409).send({ error: "Je hebt al een eigen cloud" });
-      let n: AdminConfig;
-      try { n = cloudConfig(req.body ?? ({} as CloudInput)); } catch (e) { return reply.code(400).send({ error: (e as Error).message }); }
-      Object.assign(c, { cluster: n.cluster, domain: n.domain, appEnv: n.appEnv });
-      Object.assign(c.console, { appPasswordHash: n.console.appPasswordHash, alertEmail: n.console.alertEmail, domainMode: n.console.domainMode, step: c.console.keyConfirmed || c.console.keyCheckLater ? "regelen" : "sleutel" });
-      delete c.console.alleenDienst;
-      bewaarLogin(c, req.body);
-      save();
-      return { ok: true, step: c.console.step };
-    });
-
-    // ── Starten ──
-    s.post("/api/launch", async (req, reply) => {
-      const c = cfg();
-      const missing = checklist(c).filter((x) => x.required && !x.ok);
-      if (missing.length) return reply.code(400).send({ error: `Nog niet klaar: ${missing.map((m) => m.label.toLowerCase()).join(", ")}` });
-      if (launch && !launch.done) return reply.code(409).send({ error: "Er wordt al gestart" });
-      const first = c.policy.placement.find((p) => p.kind !== "witness")!;
-      c.appEnv.SMTP_RELAY = "";
-      await saveAdminCopy(c);
-      return startLaunch(c, first, 0);
-    });
-
-    s.get("/api/launch", async () => launch);
-
-    s.post("/api/wake", async (_req, reply) => {
-      const c = cfg();
-      const m = await readManifest(c);
-      if (m && m.state !== "asleep" && (await probeCluster(c, m)).length) return reply.code(409).send({ error: "Je cloud is al wakker" });
-      if (launch && !launch.done) return reply.code(409).send({ error: "Er wordt al gestart" });
-      const t = m?.topology?.find((x) => x.kind === "data");
-      const first = t ? { provider: t.provider, region: t.region, size: t.size } : c.policy.placement.find((p) => p.kind !== "witness")!;
-      return startLaunch(c, first, (m?.term ?? 0) + 1, c.console.opslagNieuw ? { settings: {} } : undefined);
+      return vertaalPagina(taalVan(req), herstelblad(cfg()));
     });
 
     s.post("/api/drill", async () => {
@@ -489,75 +178,6 @@ export async function buildConsole() {
 function appUrl(c: AdminConfig) {
   if (LOCAL && c.console.firstLaunch?.apiUrl) return c.console.firstLaunch.apiUrl;
   return c.domain ? `https://cloud.${c.domain}` : null;
-}
-
-async function startLaunch(c: AdminConfig, first: { provider: string; region: string; size: string; country?: string }, term: number, adminOverride?: { settings: Record<string, string> }) {
-  const offer = serverOffers().find((o) => o.id === first.provider);
-  const region = offer?.regions.find((r) => r.id === first.region);
-  const gen = ++launchGen;
-  launch = {
-    startedAt: Date.now(), done: false, appUrl: null,
-    steps: [
-      { id: "server", label: `Server aanmaken bij ${offer?.name ?? first.provider}${region ? ` in ${region.city}` : ""}`, state: "busy" },
-      { id: "boot", label: "Opstarten", state: "wait" },
-      { id: "start", label: term ? "Gegevens terugzetten" : "Je cloud inrichten", state: "wait" },
-      { id: "grow", label: "Tweede server en witness erbij", state: "wait" },
-      { id: "https", label: `Bereikbaar maken op cloud.${c.domain}`, state: "wait" },
-    ],
-  };
-  try {
-    const initialSettings: Record<string, string> = { mail_from: c.appEnv.MAIL_FROM };
-    if (c.console.appPasswordHash) initialSettings.password_hash = c.console.appPasswordHash;
-    if (c.console.alertEmail) initialSettings.alert_email = c.console.alertEmail;
-    if (c.console.mailRelay) initialSettings.mail_relay = c.console.mailRelay;
-    if (c.console.spfExtra) initialSettings.spf_extra = c.console.spfExtra;
-    if (c.console.extraDns?.length) initialSettings.extra_dns = JSON.stringify(c.console.extraDns);
-    const cs = consoleSettings(c, extras.DIENST_URL());
-    if (cs.max_users !== "0") initialSettings.max_users = cs.max_users;
-    if (cs.dienst_report) initialSettings.dienst_report = cs.dienst_report;
-    const r = await provisionFirstNode(c, { ...first, term, initialSettings: term ? undefined : initialSettings, ...(adminOverride ? { adminOverride } : {}) });
-    setStep("server", "done", r.info.ipv4 ? `IP-adres ${r.info.ipv4}` : "");
-    c.console.firstLaunch = { at: Date.now(), nodeId: r.nodeId, provider: first.provider, region: first.region, clusterUrl: r.clusterUrl, apiUrl: r.info.apiUrl };
-    c.console.done = true;
-    c.console.step = "klaar";
-    vault.save();
-    launch.appUrl = appUrl(c);
-    const want = c.policy.minDataNodes + c.policy.witnesses;
-    void followLaunch(r.clusterUrl, r.info.apiUrl ?? null, want, gen).catch((e) => { if (gen === launchGen) setStep("grow", "fail", (e as Error).message); });
-    return { ok: true, nodeId: r.nodeId };
-  } catch (e) {
-    setStep("server", "fail", (e as Error).message);
-    launch.done = true;
-    throw e;
-  }
-}
-
-function recoverySheet(c: AdminConfig, g: string[], check: string) {
-  const plek = (s: StoreConfig) => { try { return new URL(s.endpoint!).host; } catch { return s.name; } };
-  const esc = (s: string) => s.replace(/[&<>"]/g, (x) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[x]!);
-  return `<!doctype html><html lang="nl"><head><meta charset="utf-8"><title>Herstelblad ${esc(c.domain ?? "")}</title>
-<link rel="stylesheet" href="/shared/tokens.css"><style>
-body{font-family:var(--font);color:#1d2a2f;background:#fff;max-width:720px;margin:40px auto;padding:0 24px;line-height:1.5}
-h1{font-size:28px;margin:0 0 4px}.sub{color:#5b6b70;margin:0 0 28px}
-.key{display:grid;grid-template-columns:repeat(4,1fr);gap:10px;margin:18px 0}.key div{border:1.5px solid #1d2a2f;border-radius:8px;padding:12px 8px;text-align:center;font-size:22px;letter-spacing:.06em;font-variant-numeric:tabular-nums}
-.key small{display:block;font-size:11px;color:#5b6b70;letter-spacing:0}
-ol li{margin:6px 0}.box{background:#e1f2eb;padding:12px 16px;border-radius:6px;margin:22px 0}
-@media print{button{display:none}body{margin:0 auto}}
-</style></head><body>
-<h1>Herstelblad</h1><p class="sub">Eigen Cloud van ${esc(c.domain ?? c.cluster)} · gemaakt op ${new Date().toLocaleDateString("nl-NL", { dateStyle: "long" })}</p>
-<p>Met deze sleutel en de toegang tot één opslagplaats krijg je alles terug: mail, agenda, foto's en de instellingen van je cloud. Zonder deze sleutel kan niemand je back-ups lezen — ook jij niet.</p>
-<div class="key">${g.map((x, i) => `<div>${x}<small>groep ${i + 1}</small></div>`).join("")}</div>
-<p>Controlegetal: <b>${check}</b></p>
-<div class="box"><b>Bewaar dit blad op twee plekken</b>, bijvoorbeeld thuis in een map met belangrijke papieren en bij iemand die je vertrouwt. Niet als foto op je telefoon.</div>
-<h2>Zo haal je alles terug</h2>
-<ol><li>Installeer de Eigen Cloud-app op een telefoon, of de beheerconsole op een computer. Een ander toestel dan je oude mag.</li>
-<li>Kies <b>Ik heb al een Eigen Cloud</b>.</li>
-<li>Vul deze sleutel in en de toegangssleutel van één opslag. De naam van de bucket hoef je niet te weten.</li>
-<li>Staat er dat je cloud slaapt of niet bereikbaar is? Kies <b>Wakker maken</b>. Meestal draait hij binnen een kwartier weer.</li></ol>
-<p>Hier staan je gegevens:</p>
-<ul>${c.stores.map((s) => `<li><b>${esc(plek(s))}</b>, bucket <b>${esc(s.bucket ?? s.dir ?? "")}</b></li>`).join("")}</ul>
-<p>Heb je de toegangssleutel van je opslag niet meer? Log in bij die aanbieder en maak een nieuwe. Zorg dus dat je daar zonder je oude telefoon kunt inloggen. Heb je een pakket bij een Eigen Cloud Dienst, dan zijn je e-mailadres en de sleutel op dit blad genoeg.</p>
-<button onclick="print()">Afdrukken</button></body></html>`;
 }
 
 if (process.argv[1] && fileURLToPath(import.meta.url) === path.resolve(process.argv[1])) {

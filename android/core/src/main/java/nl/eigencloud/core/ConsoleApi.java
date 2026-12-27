@@ -2,20 +2,15 @@ package nl.eigencloud.core;
 
 import java.io.File;
 import java.io.IOException;
-import java.util.ArrayList;
-import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 
-
 /**
- * The console's /api routes (src/console/server.ts) without a web server, for the Android app: the same
- * web-console screens call {@link #handle} through a JavaScript bridge. Blocking; call off the UI thread.
- * Dutch error messages, like the desktop console.
+ * De /api-vragen van de beheerconsole in de app, zonder webserver: de schermen van web-console roepen {@link #handle} aan via een brug. De kluis is van
+ * deze klasse: maken, openen, op slot doen, weggooien en bijwerken. Al het andere beantwoordt de gedeelde console-code van de computer ({@link Kern}).
+ * Wacht op het antwoord, dus niet op de schermdraad aanroepen.
  */
 public final class ConsoleApi {
-    /** Notified when a launched cloud is reachable on its public address. */
-    public interface Listener { void cloudReady(String appUrl); }
     public static final class Reply {
         public final int status;
         public final String body;
@@ -26,293 +21,153 @@ public final class ConsoleApi {
         }
     }
 
-    /** De gedeelde console-code van de computer. Wat die kent, doet Java niet meer zelf (JsKern in de app). */
+    /** De gedeelde console-code van de computer (JsKern in de app). */
     public interface Kern {
-        /** Welke vragen hij beantwoordt, zoals "GET /api/status" en "DELETE /api/stores/:name". */
-        List<Object> routes();
+        /** Welke vragen hij ook zonder open kluis beantwoordt, zoals "GET /api/state". */
+        List<Object> open();
+
+        /** Welke vragen alleen met een open kluis kunnen, zoals "GET /api/status" en "DELETE /api/stores/:name". */
+        List<Object> slot();
 
         /**
-         * {@code {method, path, body, config, launch, omgeving, taal}} → {@code {status, body, wis?}}; {@code wis} als de kluis weg moet (opnieuw
-         * beginnen). Wat er in de kluis verandert gaat meteen naar {@code bewaar}, ook halverwege en soms nog na het antwoord.
+         * {@code {method, path, body, config, kluis, omgeving, taal}} → {@code {status, body, wis?, maak?}}: {@code wis} als de kluis weg moet (opnieuw
+         * beginnen), {@code maak} is de inhoud van een nieuwe. Wat er in de kluis verandert gaat meteen naar {@code bewaar}, ook halverwege en soms nog
+         * na het antwoord.
          */
         Map<String, Object> vraag(Map<String, Object> vraag, Bewaar bewaar) throws IOException;
+
+        /** Loopt er een overstap op de achtergrond? Die moet de kluis kunnen bijwerken. */
+        boolean bezig();
     }
 
-    /** Bewaart in de kluis wat er tussen {@code was} en {@code nieuw} verschilt. */
-    public interface Bewaar { void bewaar(Map<String, Object> was, Map<String, Object> nieuw) throws IOException; }
+    /** Zet in de kluis wat er tussen {@code was} en {@code nieuw} verschilt, en geeft de hele kluis terug. */
+    public interface Bewaar { Map<String, Object> bewaar(Map<String, Object> was, Map<String, Object> nieuw) throws IOException; }
 
-    public volatile Kern kern;
     public final Vault vault;
-    private final Catalog catalog;
-    private final Listener listener;
+    private final Kern kern;
     private long lastUse;
-    /** Inloggen bij de dienst vóór er een kluis is (herstellen op een nieuw apparaat); alleen in het geheugen. */
-    private volatile String recoverEmail, recoverToken, recoverBase;
-    /** Hoeveel aanbieders de openbare lijst had (bij de laatste keer ophalen). */
-    private volatile int knownAanbieders;
-    private final Map<String, Object[]> brandCache = new HashMap<>(); // base → {at (Long), brand}
-
-    /** Base URL of the Eigen Cloud Dienst (central paid service); empty = not offered. */
+    /** Adres van de Eigen Cloud Dienst; leeg = er is er geen bij deze app. */
     public volatile String dienstUrl = "";
-    /** The vault locks itself after this much idle time (ms). */
+    /** De taal van de telefoon, voor mails van de Dienst. */
+    public volatile String taal = "nl";
+    /** Zo lang niets gedaan (ms): de kluis gaat op slot. */
     public long idleMs = 15 * 60_000L;
-
-    public ConsoleApi(File vaultFile, Catalog catalog, Listener listener) {
-        this.vault = new Vault(vaultFile);
-        this.catalog = catalog;
-        this.listener = listener;
-    }
-
-    // ───────── Starten (zoals startLaunch/followLaunch in server.ts) ─────────
-
-    private Map<String, Object> launch; // {steps, appUrl, done, startedAt}
-    /** Every start gets a number; following an older one (e.g. a failed wake while switching providers) then stops. */
-    private long launchGen;
-
-    private synchronized void setStep(long gen, String id, String state, String detail) {
-        if (gen == launchGen) setStep(id, state, detail);
-    }
-
-    private synchronized boolean current(long gen) { return gen == launchGen; }
-
-    private synchronized void setStep(String id, String state, String detail) {
-        if (launch == null) return;
-        for (Object s : Json.listAt(launch, "steps")) {
-            Map<String, Object> m = Json.asMap(s);
-            if (id.equals(m.get("id"))) { m.put("state", state); if (detail != null) m.put("detail", detail); }
-        }
-    }
-
-    private synchronized boolean launching() { return launch != null && !Json.truthy(launch.get("done")); }
-
-    private synchronized Object launchJson() { return launch == null ? null : Json.copy(launch); }
-
-    private Map<String, Object> startLaunch(Map<String, Object> c, Admin.FirstNode first, long term) throws IOException {
-        Map<String, Object> offer = catalog.serverOffer(first.provider);
-        String city = null;
-        if (offer != null) for (Catalog.RegionInfo r : catalog.serverRegions(first.provider)) if (r.id.equals(first.region)) city = r.city;
-        String domain = Json.jsString(c.get("domain"));
-        final long gen;
-        synchronized (this) {
-            gen = ++launchGen;
-            launch = Json.obj("startedAt", System.currentTimeMillis(), "done", false, "appUrl", null, "steps", Json.list(
-                    Json.obj("id", "server", "label", "Server aanmaken bij " + (offer != null ? Json.str(offer, "name") : first.provider) + (city != null ? " in " + city : ""), "state", "busy"),
-                    Json.obj("id", "boot", "label", "Opstarten", "state", "wait"),
-                    Json.obj("id", "start", "label", term > 0 ? "Gegevens terugzetten" : "Je cloud inrichten", "state", "wait"),
-                    Json.obj("id", "grow", "label", "Tweede server en witness erbij", "state", "wait"),
-                    Json.obj("id", "https", "label", "Bereikbaar maken op cloud." + domain, "state", "wait")));
-        }
-        try {
-            first.term = term;
-            first.initialSettings = term > 0 ? null : Console.initialSettings(c, dienstUrl);
-            Admin.Provisioned r = Admin.provisionFirstNode(c, first);
-            setStep("server", "done", r.info.ipv4 != null ? "IP-adres " + r.info.ipv4 : "");
-            Console.markLaunched(c, first, r);
-            vault.save();
-            synchronized (this) { launch.put("appUrl", Console.appUrl(c)); }
-            Number min = Json.num(c, "policy", "minDataNodes"), wit = Json.num(c, "policy", "witnesses");
-            int want = (min == null ? 2 : min.intValue()) + (wit == null ? 1 : wit.intValue());
-            String clusterUrl = r.clusterUrl, apiUrl = r.info.apiUrl;
-            Thread t = new Thread(() -> {
-                try { followLaunch(c, clusterUrl, apiUrl, want, gen); } catch (RuntimeException e) { setStep(gen, "grow", "fail", e.getMessage()); }
-            }, "eigen-launch");
-            t.setDaemon(true);
-            t.start();
-            return Json.obj("ok", true, "nodeId", r.nodeId);
-        } catch (IOException | RuntimeException e) {
-            setStep("server", "fail", e.getMessage());
-            synchronized (this) { launch.put("done", true); }
-            throw e;
-        }
-    }
-
-    private static void sleep(long ms) {
-        try { Thread.sleep(ms); } catch (InterruptedException e) { Thread.currentThread().interrupt(); }
-    }
-
-    private static boolean http200(String url, int timeout) {
-        try { return Http.request("GET", url, null, null, timeout).status == 200; } catch (IOException e) { return false; }
-    }
-
-    private void followLaunch(Map<String, Object> c, String clusterUrl, String apiUrl, int want, long gen) {
-        byte[] key = ClusterConfig.keysFor(c).cluster;
-        long deadline = System.currentTimeMillis() + 45 * 60_000L;
-        setStep(gen, "boot", "busy", "Software installeren en starten (meestal 2 à 4 minuten)");
-        while (current(gen) && System.currentTimeMillis() < deadline && !http200(clusterUrl + "/cluster/health", 4000)) sleep(3000);
-        setStep(gen, "boot", "done", "");
-        setStep(gen, "start", "busy", "Back-up terugzetten en de leiding nemen");
-        while (current(gen) && System.currentTimeMillis() < deadline) {
-            try {
-                if ("leader".equals(Transport.rpcObject(key, clusterUrl, Json.obj("type", "status"), 3000).get("role"))) break;
-            } catch (IOException | RuntimeException ignored) {
-                // nog niet
-            }
-            sleep(2000);
-        }
-        setStep(gen, "start", "done", "");
-        setStep(gen, "grow", "busy", "Tweede server en witness worden aangemaakt");
-        List<String> urls = new ArrayList<>();
-        urls.add(clusterUrl);
-        while (current(gen) && System.currentTimeMillis() < deadline) {
-            Admin.Leader leader = Admin.findLeader(c, urls);
-            int ready = 0;
-            if (leader != null) {
-                try {
-                    Map<String, Object> sum = Transport.rpcObject(key, leader.url, Json.obj("type", "clusterSummary"), 5000);
-                    for (Object n : Json.listAt(sum, "nodes")) if ("ready".equals(Json.str(n, "status"))) ready++;
-                    setStep(gen, "grow", "busy", ready + " van " + want + " servers klaar");
-                } catch (IOException | RuntimeException ignored) {
-                    // straks opnieuw
-                }
-            }
-            if (ready >= want) break;
-            sleep(3000);
-        }
-        setStep(gen, "grow", "done", want + " servers actief");
-        String domain = Json.jsString(c.get("domain"));
-        setStep(gen, "https", "busy", "Wachten tot cloud." + domain + " bereikbaar is (DNS en certificaat)");
-        String url = Console.appUrl(c) != null ? Console.appUrl(c) : apiUrl;
-        while (current(gen) && System.currentTimeMillis() < deadline && url != null && !http200(url + "/healthz", 5000)) sleep(5000);
-        setStep(gen, "https", "done", "");
-        synchronized (this) {
-            if (gen != launchGen) return;
-            launch.put("done", true);
-        }
-        if (listener != null && url != null) listener.cloudReady(url);
-    }
-
-    // ───────── Hulpjes ─────────
-
-    private Map<String, Object> cfg() { return vault.config(); }
-
-    /** Bewaren in de kluis; na de start ook de herstelkopie in de opslag en de instellingen naar het cluster. */
-    private void save() throws IOException {
-        vault.save();
-        Map<String, Object> c = cfg();
-        if (Json.truthy(Json.path(c, "console", "done"))) {
-            Map<String, Object> copy = Json.copy(c);
-            Thread t = new Thread(() -> {
-                try { Admin.saveAdminCopy(copy); } catch (RuntimeException ignored) { /* volgende keer */ }
-                String def = dienstUrl;
-                try { Admin.pushAdminConfig(copy, def); } catch (IOException | RuntimeException ignored) { /* volgende keer */ }
-            }, "eigen-save");
-            t.setDaemon(true);
-            t.start();
-        } else if (Json.truthy(Json.path(c, "console", "alleenDienst"))) {
-            // Zonder eigen cloud: de herstelkopie in de back-upbucket van de Dienst (zodra die er is).
-            Map<String, Object> copy = Json.copy(c);
-            Thread t = new Thread(() -> {
-                try { DienstKopie.bewaar(copy); } catch (IOException | RuntimeException ignored) { /* volgende keer */ }
-            }, "eigen-save");
-            t.setDaemon(true);
-            t.start();
-        }
-    }
-
-    private void neemOver(Map<String, Object> was, Map<String, Object> nieuw) throws IOException {
-        synchronized (this) {
-            if (!vault.isUnlocked()) throw new IOException("De kluis is op slot");
-            Verschil.neemOver(cfg(), was, nieuw);
-        }
-        save();
-    }
-
-    /** What /api/state reports about biometric unlock (filled in by the app). */
+    /** Of de kluis met je vingerafdruk open kan (vult de app in). */
     public volatile Map<String, Object> biometric = Json.obj("available", false, "enrolled", false);
 
-    // ───────── Router ─────────
-
-    private static Reply ok(Object j) { return new Reply(200, j); }
-
-
-    private static Reply err(int status, String msg) { return new Reply(status, Json.obj("error", msg)); }
-
-    /** Error reply with extra fields (e.g. the steps done so far), like {@code reply.code(400).send({error, steps})}. */
-    private static Reply err(int status, String msg, Object... extra) {
-        Map<String, Object> j = Json.obj("error", msg);
-        j.putAll(Json.obj(extra));
-        return new Reply(status, j);
+    public ConsoleApi(File vaultFile, Kern kern) {
+        this.vault = new Vault(vaultFile);
+        this.kern = kern;
     }
+
+    // ───────── De kluis ─────────
 
     public synchronized boolean unlocked() {
         // Tijdens het overstappen niet op slot: dat loopt op de achtergrond verder en moet de kluis kunnen bijwerken.
-        if (vault.isUnlocked() && System.currentTimeMillis() - lastUse > idleMs && lastUse > 0 && !Overstap.busy()) vault.lock();
+        if (vault.isUnlocked() && System.currentTimeMillis() - lastUse > idleMs && lastUse > 0 && !kern.bezig()) vault.lock();
         return vault.isUnlocked();
-    }
-
-    /** Voor de app: het bewaarde inlogwachtwoord van je cloud, als de kluis open is en {@code base} die cloud is; anders null. */
-    public synchronized String cloudLogin(String base) {
-        if (!unlocked() || base == null || !base.equals(Console.appUrl(cfg()))) return null;
-        return Wachtwoorden.login(cfg());
-    }
-
-    /** Voor de app: een gewijzigd inlogwachtwoord van je cloud ook in de kluis zetten. False als de kluis dicht is of het een andere cloud is. */
-    public synchronized boolean updateCloudLogin(String base, String wachtwoord) throws IOException {
-        if (!unlocked() || base == null || !base.equals(Console.appUrl(cfg()))) return false;
-        if (Wachtwoorden.zetLogin(cfg(), wachtwoord)) save();
-        return true;
     }
 
     public synchronized void touch() { lastUse = System.currentTimeMillis(); }
 
-    /** One console API call: method, path ("/api/…") and JSON body text (may be empty). */
+    private synchronized Map<String, Object> kopie() { return unlocked() ? Json.copy(vault.config()) : null; }
+
+    private synchronized Map<String, Object> neemOver(Map<String, Object> was, Map<String, Object> nieuw) throws IOException {
+        if (!vault.isUnlocked()) throw new IOException("De kluis is op slot");
+        Verschil.neemOver(vault.config(), was, nieuw);
+        vault.save();
+        return Json.copy(vault.config());
+    }
+
+    private synchronized void maak(Map<String, Object> body, Map<String, Object> config) throws IOException {
+        if (vault.exists()) throw new IOException("Er is al een kluis op dit apparaat");
+        vault.create(Json.str(body, "passphrase"), config, Boolean.TRUE.equals(body.get("useKey")));
+        touch();
+    }
+
+    // ───────── Het inlogwachtwoord van je cloud ─────────
+
+    private synchronized boolean isMijnCloud(String base) {
+        return unlocked() && base != null && base.equals("https://cloud." + Json.str(vault.config(), "domain"));
+    }
+
+    /** Het bewaarde inlogwachtwoord van je cloud, als de kluis open is en {@code base} die cloud is; anders null. */
+    public synchronized String cloudLogin(String base) {
+        List<Object> eigen = isMijnCloud(base) ? Json.listAt(vault.config(), "console", "wachtwoorden") : null;
+        String w = null;
+        if (eigen != null) for (Object o : eigen) if ("Inloggen in je cloud".equals(Json.path(o, "naam")) && Json.path(o, "wachtwoord") instanceof String) w = (String) Json.path(o, "wachtwoord");
+        return w; // de laatste telt
+    }
+
+    /** Een gewijzigd inlogwachtwoord van je cloud ook in de kluis zetten. False als de kluis dicht is of het een andere cloud is. */
+    public boolean updateCloudLogin(String base, String wachtwoord) throws IOException {
+        return isMijnCloud(base) && vraag("POST", "/api/wachtwoorden/inlog", Json.obj("wachtwoord", wachtwoord)).status == 200;
+    }
+
+    // ───────── Vragen ─────────
+
+    private static Reply ok() { return new Reply(200, Json.obj("ok", true)); }
+
+    private static Reply err(int status, String msg) { return new Reply(status, Json.obj("error", msg)); }
+
+    /** Eén vraag: methode, pad ("/api/…") en de inhoud als JSON (mag leeg zijn). */
     public Reply handle(String method, String path, String bodyText) {
         try {
             Map<String, Object> body = bodyText == null || bodyText.isEmpty() ? Json.obj() : Json.parseObject(bodyText);
             return route(method, path, body);
-        } catch (IllegalArgumentException | IllegalStateException e) {
+        } catch (IllegalArgumentException | IllegalStateException | IOException e) {
             return err(400, e.getMessage());
         } catch (SecurityException e) {
             return err(401, e.getMessage());
-        } catch (IOException e) {
-            return err(400, e.getMessage());
         } catch (RuntimeException e) {
             return err(500, "Er ging iets mis: " + e);
         }
     }
 
-    /** Waarde uit de querystring (zoals Fastify: + is een spatie), of "" als hij ontbreekt. */
-    static String query(String path, String name) {
-        int q = path.indexOf('?');
-        if (q < 0) return "";
-        for (String part : path.substring(q + 1).split("&")) {
-            int eq = part.indexOf('=');
-            String k = Bytes.decodeURIComponent((eq < 0 ? part : part.substring(0, eq)).replace('+', ' '));
-            if (k.equals(name)) return eq < 0 ? "" : Bytes.decodeURIComponent(part.substring(eq + 1).replace('+', ' '));
+    private Reply route(String method, String path, Map<String, Object> b) throws IOException {
+        String key = method + " " + path.replaceFirst("\\?.*$", "");
+        switch (key) {
+            case "POST /api/unlock":
+                try {
+                    vault.unlock(Json.str(b, "passphrase") == null ? "" : Json.str(b, "passphrase"));
+                } catch (SecurityException | IOException e) {
+                    try { Thread.sleep(800); } catch (InterruptedException x) { Thread.currentThread().interrupt(); }
+                    return err(401, e.getMessage());
+                }
+                touch();
+                return ok();
+            case "POST /api/lock":
+                vault.lock();
+                return ok();
+            case "POST /api/vault/forget":
+                // Wachtwoordzin vergeten: de kluis van deze telefoon wissen (herstellen kan met de herstelsleutel).
+                if (!Boolean.TRUE.equals(b.get("confirm"))) return err(400, "Bevestig dat je de kluis wilt wissen");
+                vault.destroy();
+                return ok();
+            default:
+                break;
         }
-        return "";
-    }
-
-    private final java.util.concurrent.atomic.AtomicBoolean warmed = new java.util.concurrent.atomic.AtomicBoolean();
-
-    /** De lijst van aanbieders (met wie er antwoordt) eenmalig op de achtergrond ophalen (zoals buildConsole in TS). */
-    private void warmAanbieders() {
-        if (!warmed.compareAndSet(false, true)) return;
-        Thread t = new Thread(() -> {
-            int reachable = 0;
-            for (Object a : Extras.aanbieders(dienstUrl)) if (Boolean.TRUE.equals(Json.path(a, "bereikbaar"))) reachable++;
-            knownAanbieders = reachable;
-        }, "eigen-aanbieders");
-        t.setDaemon(true);
-        t.start();
-    }
-
-    /** Aanbieder van de huidige kluis (ontgrendeld), anders de standaard van deze versie. */
-    private String currentBase() { return Extras.baseOf(vault.isUnlocked() ? cfg() : null, dienstUrl); }
-
-    private Map<String, Object> brandCached(String base) throws IOException {
-        synchronized (brandCache) {
-            Object[] hit = brandCache.get(base);
-            if (hit != null && System.currentTimeMillis() - (Long) hit[0] < 10 * 60_000L) return Json.copy(Json.asMap(hit[1]));
+        if (!kent(kern.open(), key)) {
+            if (!unlocked()) return err(401, "De kluis is op slot");
+            if (!kent(kern.slot(), key)) return err(404, "Onbekend: " + key);
+            touch();
         }
-        Map<String, Object> v = Extras.dienstBrand(base);
-        synchronized (brandCache) { brandCache.put(base, new Object[] {System.currentTimeMillis(), Json.copy(v)}); }
-        return v;
+        return vraag(method, path, b);
     }
 
-    /** Staat deze vraag in de lijst van de gedeelde code? Een stukje met ":" ervoor past op alles tot de volgende schuine streep. */
-    private static boolean kent(Kern k, String key) {
-        for (Object r : k.routes()) {
+    private Reply vraag(String method, String path, Map<String, Object> b) throws IOException {
+        Map<String, Object> config = kopie();
+        Map<String, Object> r = kern.vraag(Json.obj("method", method, "path", path, "body", b, "config", config,
+                "kluis", Json.obj("vault", vault.exists(), "unlocked", config != null, "keyLock", vault.lockedWithKey(), "phone", true, "biometric", biometric),
+                "omgeving", Json.obj("EIGEN_DIENST_URL", dienstUrl), "taal", taal), this::neemOver);
+        if (Boolean.TRUE.equals(r.get("wis"))) vault.destroy();
+        if (r.get("maak") != null) maak(b, Json.map(r, "maak"));
+        return new Reply(Json.num(r, "status").intValue(), r.get("body"));
+    }
+
+    /** Staat deze vraag in de lijst? Een stukje met ":" ervoor past op alles tot de volgende schuine streep. */
+    private static boolean kent(List<Object> routes, String key) {
+        for (Object r : routes) {
             String[] wil = String.valueOf(r).split("/"), is = key.split("/");
             boolean past = wil.length == is.length;
             for (int i = 0; past && i < wil.length; i++) past = wil[i].startsWith(":") ? !is[i].isEmpty() : wil[i].equals(is[i]);
@@ -321,235 +176,9 @@ public final class ConsoleApi {
         return false;
     }
 
-    private Reply route(String method, String path, Map<String, Object> b) throws IOException {
-        String p = path.replaceFirst("\\?.*$", "");
-        String key = method + " " + p;
-
-        // Zonder ontgrendelen
-        switch (key) {
-            case "GET /api/state": {
-                warmAanbieders();
-                Map<String, Object> con = vault.isUnlocked() ? Json.map(cfg(), "console") : null;
-                return ok(Json.obj("vault", vault.exists(), "unlocked", unlocked(), "keyLock", vault.lockedWithKey(), "step", con == null ? null : con.get("step"),
-                        "done", con != null && Json.truthy(con.get("done")), "domain", vault.isUnlocked() ? cfg().get("domain") : null,
-                        "offers", Json.obj("stores", catalog.storeOffers(), "servers", catalog.serverOffers(), "dns", catalog.dnsOffers()),
-                        "phone", true, "biometric", biometric,
-                        "dienst", !Extras.defaultBase(dienstUrl).isEmpty() || Json.truthy(Json.path(con, "dienst", "url")) || knownAanbieders > 0,
-                        "aanbieder", Json.path(con, "dienst", "url"),
-                        "domainMode", con == null ? null : con.get("domainMode"),
-                        "scaleway", Json.obj("signup", Extras.SCW_SIGNUP_URL, "keys", Extras.SCW_KEYS_URL)));
-            }
-            case "GET /api/dienst/info":
-                return ok(Extras.dienstInfo(currentBase()));
-            case "GET /api/dienst/check": {
-                String name = "";
-                int q = path.indexOf("?name=");
-                if (q >= 0) name = Bytes.decodeURIComponent(path.substring(q + 6).replaceFirst("&.*$", ""));
-                return ok(Extras.dienstCheck(currentBase(), name));
-            }
-            // Aanbieders: de openbare lijst, hun huisstijl en uitnodigingscodes.
-            case "GET /api/aanbieders": {
-                List<Object> list = Extras.aanbieders(dienstUrl);
-                int reachable = 0;
-                for (Object a : list) if (Boolean.TRUE.equals(Json.path(a, "bereikbaar"))) reachable++;
-                knownAanbieders = reachable;
-                return ok(Json.obj("aanbieders", list, "gekozen", vault.isUnlocked() ? Json.path(cfg(), "console", "dienst", "url") : null));
-            }
-            case "GET /api/aanbieder/brand":
-                return ok(brandCached(Extras.cleanDienstUrl(query(path, "url"))));
-            case "GET /api/aanbieder/invite":
-                return ok(Extras.dienstInvite(Extras.cleanDienstUrl(query(path, "url")), query(path, "code")));
-            case "POST /api/setup/create": {
-                if (vault.exists()) return err(409, "Er is al een kluis. Ontgrendel hem.");
-                String mode = Json.str(b, "domainMode") == null ? "own" : Json.str(b, "domainMode");
-                String domain = Extras.normalizeDomain(Json.str(b, "domain"), mode);
-                String alert = Json.str(b, "alertEmail");
-                Map<String, Object> c = Console.newAdminConfig(domain, Json.str(b, "mailbox"), alert, Json.str(b, "appPassword"));
-                Json.map(c, "console").put("domainMode", mode);
-                Wachtwoorden.bewaarLogin(c, b);
-                // useKey: geen wachtwoordzin; de herstelsleutel opent de kluis (in de app samen met je vingerafdruk).
-                vault.create(Json.str(b, "passphrase"), c, Boolean.TRUE.equals(b.get("useKey")));
-                touch();
-                return ok(Json.obj("ok", true));
-            }
-            case "POST /api/setup/aanbieder": {
-                // Aanbieder worden zonder eigen cloud: een kluis alleen voor de Dienst.
-                if (vault.exists()) return err(409, "Er is al een kluis. Ontgrendel hem.");
-                vault.create(Json.str(b, "passphrase") == null ? "" : Json.str(b, "passphrase"), Console.newDienstConfig(), Boolean.TRUE.equals(b.get("useKey")));
-                touch();
-                return ok(Json.obj("ok", true));
-            }
-            case "POST /api/setup/recover": {
-                if (vault.exists()) return err(409, "Er is al een kluis op deze telefoon");
-                Map<String, Object> c = Console.recoverAdminConfig(Json.str(b, "masterKey"), Json.map(b, "store"));
-                vault.create(Json.str(b, "passphrase"), c, Boolean.TRUE.equals(b.get("useKey")));
-                touch();
-                return ok(Json.obj("ok", true));
-            }
-            case "POST /api/recover/dienst/login": {
-                String url = Json.str(b, "url");
-                String base = url != null && !url.isEmpty() ? Extras.cleanDienstUrl(url) : Extras.defaultBase(dienstUrl);
-                recoverEmail = Extras.dienstStartLogin(base, Json.str(b, "email"));
-                recoverBase = base;
-                recoverToken = null;
-                return ok(Json.obj("ok", true));
-            }
-            case "POST /api/recover/dienst/verify":
-                if (recoverEmail == null) return err(400, "Vul eerst je e-mailadres in");
-                recoverToken = Extras.dienstFinishLogin(recoverBase, recoverEmail, Json.str(b, "code"));
-                return ok(Json.obj("ok", true));
-            case "POST /api/setup/recover-dienst": {
-                if (vault.exists()) return err(409, "Er is al een kluis op deze telefoon");
-                if (recoverToken == null) return err(400, "Log eerst in bij de dienst");
-                Map<String, Object> c = Extras.recoverViaDienst(recoverBase, dienstUrl, recoverEmail, recoverToken, Json.str(b, "masterKey"), catalog);
-                vault.create(Json.str(b, "passphrase"), c, Boolean.TRUE.equals(b.get("useKey")));
-                recoverEmail = null;
-                recoverToken = null;
-                recoverBase = null;
-                touch();
-                return ok(Json.obj("ok", true));
-            }
-            case "POST /api/vault/forget": {
-                // Wachtwoordzin vergeten: de kluis van deze telefoon wissen (herstellen kan met de herstelsleutel).
-                if (!Boolean.TRUE.equals(b.get("confirm"))) return err(400, "Bevestig dat je de kluis wilt wissen");
-                vault.destroy();
-                return ok(Json.obj("ok", true));
-            }
-            case "POST /api/unlock": {
-                try {
-                    vault.unlock(Json.str(b, "passphrase") == null ? "" : Json.str(b, "passphrase"));
-                } catch (SecurityException | IOException e) {
-                    sleep(800);
-                    return err(401, e.getMessage());
-                }
-                touch();
-                return ok(Json.obj("ok", true));
-            }
-            default:
-                break;
-        }
-
-        if (!unlocked()) return err(401, "De kluis is op slot");
-        Kern gedeeld = kern;
-        if (gedeeld != null && kent(gedeeld, key)) {
-            touch();
-            Map<String, Object> r = gedeeld.vraag(Json.obj("method", method, "path", path, "body", b, "config", Json.copy(cfg()), "launch", launchJson(), "omgeving", Json.obj("EIGEN_DIENST_URL", dienstUrl), "taal", Extras.taal), this::neemOver);
-            if (Boolean.TRUE.equals(r.get("wis"))) vault.destroy();
-            return new Reply(Json.num(r, "status").intValue(), r.get("body"));
-        }
-        touch();
-        Map<String, Object> c = cfg();
-
-        switch (key) {
-            case "POST /api/lock":
-                vault.lock();
-                return ok(Json.obj("ok", true));
-            // ── Overstappen naar een andere aanbieder of naar zelf beheren ──
-            case "GET /api/overstap": {
-                if (Overstap.refresh(c)) vault.save();
-                Overstap.ensureRunning(overstapDeps());
-                return ok(Overstap.view(c));
-            }
-            case "POST /api/overstap/start": {
-                Map<String, Object> r = Overstap.start(c, Json.str(b, "naar") == null ? "" : Json.str(b, "naar"), dienstUrl);
-                save();
-                return ok(r);
-            }
-            case "POST /api/overstap/login": {
-                Map<String, Object> r = Overstap.login(c, Json.str(b, "email"));
-                vault.save();
-                return ok(r);
-            }
-            case "POST /api/overstap/verify": {
-                Map<String, Object> r = Overstap.verify(c, Json.str(b, "code"));
-                vault.save();
-                return ok(r);
-            }
-            case "POST /api/overstap/order": {
-                Map<String, Object> r = Overstap.order(c, b);
-                vault.save();
-                return ok(r);
-            }
-            case "POST /api/overstap/zelf": {
-                Map<String, Object> r = Overstap.zelf(c, b);
-                vault.save();
-                return ok(r);
-            }
-            case "POST /api/overstap/nu":
-                return ok(Overstap.overzetten(overstapDeps(), b.get("confirm")));
-            case "POST /api/overstap/terug":
-                return ok(Overstap.terug(overstapDeps()));
-            case "POST /api/overstap/stoppen":
-                return ok(Overstap.stoppen(overstapDeps()));
-
-            case "POST /api/setup/cloud": {
-                // Kluis alleen voor een Dienst: er komt toch een eigen cloud bij.
-                if (!Json.truthy(Json.path(c, "console", "alleenDienst"))) return err(409, "Je hebt al een eigen cloud");
-                String mode = Json.str(b, "domainMode") == null ? "own" : Json.str(b, "domainMode");
-                String domain = Extras.normalizeDomain(Json.str(b, "domain"), mode);
-                String alert = Json.str(b, "alertEmail");
-                String step = Console.addCloud(c, domain, mode, Json.str(b, "mailbox"), alert, Json.str(b, "appPassword"));
-                Wachtwoorden.bewaarLogin(c, b);
-                save();
-                return ok(Json.obj("ok", true, "step", step));
-            }
-
-
-            case "POST /api/launch": {
-                String blocker = Console.launchBlocker(c);
-                if (blocker != null) return err(400, blocker);
-                if (launching()) return err(409, "Er wordt al gestart");
-                Admin.FirstNode first = Console.firstPlacement(c);
-                Map<String, Object> env = Json.map(c, "appEnv");
-                if (env != null) env.put("SMTP_RELAY", "");
-                Admin.saveAdminCopy(c);
-                return ok(startLaunch(c, first, 0));
-            }
-            case "GET /api/launch":
-                return ok(launchJson());
-
-            case "POST /api/wake": {
-                Map<String, Object> man = Admin.readManifest(c);
-                if (man != null && !"asleep".equals(man.get("state")) && !Admin.probeCluster(c, man).isEmpty()) return err(409, "Je cloud is al wakker");
-                if (launching()) return err(409, "Er wordt al gestart");
-                Admin.FirstNode first = Console.wakeTarget(c, man);
-                if (Json.truthy(Json.path(c, "console", "opslagNieuw"))) first.adminOverride = Json.obj("settings", Json.obj());
-                return ok(startLaunch(c, first, man == null ? 1 : Console.wakeTerm(man)));
-            }
-            default:
-                break;
-        }
-
-        return err(404, "Onbekend: " + key);
-    }
-
-    /** Wat het overstappen nodig heeft van de console. */
-    private Overstap.Deps overstapDeps() {
-        return new Overstap.Deps() {
-            @Override public Map<String, Object> cfg() { return vault.isUnlocked() ? vault.config() : null; }
-
-            @Override public void save() throws IOException { ConsoleApi.this.save(); }
-
-            @Override public void saveVault() throws IOException { vault.save(); }
-
-            @Override public Catalog catalog() { return catalog; }
-
-            @Override public String launch(Map<String, Object> c, Admin.FirstNode first, long term, Map<String, Object> adminOverride) throws IOException {
-                first.adminOverride = adminOverride;
-                startLaunch(c, first, term);
-                return Json.str(c, "console", "firstLaunch", "clusterUrl");
-            }
-        };
-    }
-
-    /** "ongeveer € 13,34": toFixed(2) met een komma. */
-    static String euro(double v) {
-        return new java.math.BigDecimal(v).setScale(2, java.math.RoundingMode.HALF_UP).toPlainString().replace(".", ",");
-    }
-
-    /** The recovery sheet HTML (to print or save as PDF). */
-    public String recoverySheet() {
+    /** Het herstelblad als HTML, om af te drukken of als pdf te bewaren. */
+    public String recoverySheet() throws IOException {
         if (!unlocked()) throw new SecurityException("De kluis is op slot");
-        return Console.recoverySheet(cfg());
+        return Json.str(Json.parse(vraag("GET", "/api/herstelblad", Json.obj()).body), "html");
     }
 }

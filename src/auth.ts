@@ -4,6 +4,7 @@ import { config } from "./config.js";
 import { db, getSetting, setSetting } from "./db.js";
 import { OWNER_ID, getUser, userRow, type User } from "./users.js";
 import { regels, SESSION_DAYS } from "./inlogregels.js";
+import { HERHAAL, maakSlot } from "./slot.js";
 import { runtime } from "./cluster/runtime.js";
 import { kiesPostvak } from "./postvakken/toegang.js";
 import { BINNEN, binnenVan } from "./platform/binnen.js";
@@ -19,16 +20,7 @@ declare module "fastify" {
   }
 }
 
-/**
- * scrypt met N=16384, r=8. "scrypt$" heeft p=1 (tot en met december 2026), "scrypt5$" heeft p=5, zoals OWASP het nu als ondergrens noemt.
- * Allebei blijven te lezen; bij het inloggen gaat een oude over naar de nieuwe. Wanneer de nieuwe mag: src/sloten.ts.
- */
-const HERHAAL: Record<string, number> = { scrypt: 1, scrypt5: 5 };
-export function hashPassword(password: string, soort = runtime.nieuwSlot() ? "scrypt5" : "scrypt"): string {
-  const salt = crypto.randomBytes(16);
-  const hash = crypto.scryptSync(password, salt, 64, { N: 16384, r: 8, p: HERHAAL[soort] });
-  return `${soort}$${salt.toString("hex")}$${hash.toString("hex")}`;
-}
+export function hashPassword(password: string, soort = runtime.nieuwSlot() ? "scrypt5" : "scrypt"): string { return maakSlot(password, soort); }
 
 export function verifyPassword(password: string, stored: string): boolean {
   const [scheme, saltHex, hashHex] = stored.split("$");

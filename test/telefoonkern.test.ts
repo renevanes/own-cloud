@@ -19,7 +19,7 @@ const kopie = <T>(x: T): T => JSON.parse(JSON.stringify(x)) as T;
 before(async () => {
   decor = await overzichtDecor();
   kern = await telefoonkern();
-  vraag = (method, pad, body = {}) => kern.vraag({ method, path: pad, body: body as Record<string, unknown>, config: kopie(decor.config), launch: null });
+  vraag = (method, pad, body = {}) => kern.vraag({ method, path: pad, body: body as Record<string, unknown>, config: kopie(decor.config) });
 });
 after(() => decor.close());
 
@@ -68,7 +68,7 @@ test("herstelsleutel en wachtwoorden: de app doet wat de computer doet, zonder g
   assert.ok(!tekst.includes("geheim-van-de-proef") && !tekst.includes(decor.config.masterKey!), tekst);
   const w = await vraag("POST", "/api/wachtwoorden", { naam: "UpCloud", gebruiker: "rene", wachtwoord: "Ab3de-fGh4j" });
   assert.deepEqual(w.config.console.wachtwoorden.map((x: any) => [x.id, x.wachtwoord]), [[w.body.id, "Ab3de-fGh4j"]]);
-  assert.ok(kern.routes.includes("GET /api/status") && kern.routes.includes("PUT /api/policy"), kern.routes.join());
+  assert.ok(kern.routes.slot.includes("GET /api/status") && !kern.routes.open.includes("GET /api/status") && kern.routes.open.includes("GET /api/state"), JSON.stringify(kern.routes));
 });
 
 /** Een nagebootste aanbieder; `antwoord` krijgt "METHODE pad" en de inhoud. */
@@ -92,7 +92,7 @@ test("Google: de app ondertekent zelf, met het sleutelbestand uit de kluis", asy
   });
   try {
     const serviceAccount = JSON.stringify({ type: "service_account", project_id: "proef", client_email: "proef@voorbeeld.test", private_key: privateKey });
-    const r = await kern.vraag({ method: "POST", path: "/api/check", body: { kind: "servers", id: "google", fields: { serviceAccount } }, config: kopie(decor.config), launch: null, omgeving: { EIGEN_GOOGLE_TOKEN: `${g.adres}/token`, EIGEN_GOOGLE_API: g.adres } });
+    const r = await kern.vraag({ method: "POST", path: "/api/check", body: { kind: "servers", id: "google", fields: { serviceAccount } }, config: kopie(decor.config), omgeving: { EIGEN_GOOGLE_TOKEN: `${g.adres}/token`, EIGEN_GOOGLE_API: g.adres } });
     assert.ok(klopt, JSON.stringify(r));
     assert.deepEqual([r.body.checks[0].id, r.body.checks[0].ok, r.config], ["login", true, undefined]);
   } finally { g.sluit(); }
@@ -105,7 +105,7 @@ test("mail: de app probeert de mailserver zelf, en bewaart hem alleen als dat lu
   const port = (server.server.address() as { port: number }).port, relay = (password: string) => ({ host: "127.0.0.1", port, user: "ik@proef.test", password, secure: false });
   const c = kopie(decor.config);
   c.console.alertEmail = "ik@elders.test"; c.console.mailRelay = "";
-  const mail = (body: Record<string, unknown>) => kern.vraag({ method: "POST", path: "/api/mail", body, config: kopie(c), launch: null });
+  const mail = (body: Record<string, unknown>) => kern.vraag({ method: "POST", path: "/api/mail", body, config: kopie(c) });
   try {
     const mis = await mail({ relay: relay("fout") });
     assert.deepEqual([mis.status, mis.config], [400, undefined]);
@@ -123,7 +123,7 @@ test("mail: de app probeert de mailserver zelf, en bewaart hem alleen als dat lu
 test("opnieuw beginnen: de app krijgt de opdracht de kluis te wissen, maar niet als de cloud al draait", async () => {
   const c = kopie(decor.config);
   c.stores = [];
-  const reset = () => kern.vraag({ method: "POST", path: "/api/setup/reset", body: { cleanup: false }, config: kopie(c), launch: null });
+  const reset = () => kern.vraag({ method: "POST", path: "/api/setup/reset", body: { cleanup: false }, config: kopie(c) });
   c.console.done = true;
   assert.deepEqual([(await reset()).status, (await reset()).wis], [409, undefined]);
   c.console.done = false; delete c.console.firstLaunch;
@@ -134,7 +134,7 @@ test("aanbieder: kiezen met huisstijl, inloggen in de taal van de telefoon en je
   const d = await nepDienst();
   let config = kopie(decor.config);
   const doe = async (method: string, path: string, body: Record<string, unknown> = {}) => {
-    const r = await kern.vraag({ method, path, body, config: kopie(config), launch: null, taal: "en" });
+    const r = await kern.vraag({ method, path, body, config: kopie(config), taal: "en" });
     if (r.config) config = r.config as typeof config;
     return r;
   };
@@ -157,7 +157,7 @@ test("zelf aanbieder worden: van bedrijf tot server, en elke stap staat meteen i
   const omgeving = { EIGEN_TEST_S3: `http://127.0.0.1:${await s3.listening}`, EIGEN_SCW_API: `${u}/scw`, EIGEN_MOLLIE_URL: `${u}/mollie`, EIGEN_DESEC_URL: `${u}/desec`, EIGEN_OPENPROVIDER_URL: `${u}/op` };
   let config = { ...kopie(decor.config), image: {} } as typeof decor.config, stappen = 0;
   const doe = async (method: string, path: string, body: Record<string, unknown> = {}) => {
-    const r = await kern.vraag({ method, path, body, config: kopie(config), launch: null, omgeving });
+    const r = await kern.vraag({ method, path, body, config: kopie(config), omgeving });
     if (r.config) config = r.config;
     stappen = r.bewaard?.length ?? 0;
     assert.equal(r.status, 200, JSON.stringify(r.body));
