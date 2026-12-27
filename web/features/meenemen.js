@@ -1,3 +1,4 @@
+import { maakWachtwoord, teZwak } from "/shared/wachtwoord.js";
 /**
  * Je gegevens meenemen: alles in één zipbestand (src/export.ts), standaard met een wachtwoord erop (src/slotzip.ts). Het wachtwoord wordt hier
  * gemaakt, net zo sterk als dat van de Kluis. Je cloud gebruikt het voor deze ene download en bewaart het niet.
@@ -6,7 +7,7 @@ export function createMeenemen({ api, esc, section }) {
   const root = section("gegevens", "Je gegevens meenemen"), $ = (s) => root.querySelector(s);
   async function render() {
     try {
-      const p = await api("/api/export/preview"), { maakWachtwoord, teZwak } = await import("/kluis/geheim.js");
+      const p = await api("/api/export/preview");
       root.innerHTML = `<h2>Je gegevens meenemen</h2><p>Je krijgt één zipbestand met je mail, agenda's, contacten, notities en taken, en al je foto's en bestanden zoals je ze erin zette. Bewerkte foto's en oude versies zitten er ook in. Wachtwoorden en sleutels niet.</p><p>Mail: ${p.messages} · Afspraken: ${p.events} · Foto's: ${p.photos} · Contacten: ${p.contacts} · Bestanden: ongeveer ${(p.bytes / 1e6).toLocaleString("nl-NL", { maximumFractionDigits: 1 })} MB</p>
         <form class="form narrow-form"><label class="switch"><input type="checkbox" name="slot" checked><span><b>Zet er een slot op</b><small>Wie het bestand vindt, kan er dan niets mee.</small></span></label>
           <div data-metslot class="stack"><label>Wachtwoord van dit bestand<input name="w" maxlength="200" autocomplete="off" autocapitalize="none" spellcheck="false" value="${esc(maakWachtwoord())}"></label><div><button type="button" class="ghost" data-kopie>Wachtwoord kopiëren</button></div><p class="muted">Bewaar het wachtwoord op een andere plek dan het bestand. Zonder krijgt niemand het open, ook je cloud niet.</p></div>
