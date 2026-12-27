@@ -73,13 +73,20 @@ jobs:
           export PATH="$ANDROID_HOME/platform-tools:$PATH"
           opgestart() { timeout 300 adb wait-for-device shell 'while [ "$(getprop sys.boot_completed)" != 1 ]; do sleep 2; done' \
             || { echo "::error::Het toestel startte niet op"; tail -60 toestel-uitvoer/emulator.log; exit 1; }; }
+          # Hoe druk het toestel in deze drie seconden is, in procenten. /proc/loadavg kan dit niet zeggen: dat gemiddelde loopt een minuut achter
+          # en is vlak na opnieuw opstarten juist te laag.
+          drukte() { timeout 30 adb shell 'head -n1 /proc/stat; sleep 3; head -n1 /proc/stat' | tr -d '\r' \
+            | awk '{ t = 0; for (i = 2; i <= 9; i++) t += $i; if (NR == 1) { a = t; b = $5 } else if (t > a) printf "%d", 100 - 100 * ($5 - b) / (t - a) }'; }
           # Na het opstarten is Android nog een tijd druk met zichzelf. Begint de proef dan al, dan loopt het systeem soms helemaal vast.
           tot_rust() {
-            for i in $(seq 40); do
-              druk=$(timeout 20 adb shell cat /proc/loadavg | cut -d. -f1); vast=$(timeout 20 adb shell dumpsys window windows | grep -c "Application Not Responding" || true)
-              [ "${druk:-99}" -lt 4 ] && [ "${vast:-1}" = 0 ] && { echo "Tot rust na $((i * 3)) s (drukte $druk)"; return 0; }; sleep 3
+            local begin=$SECONDS goed=0
+            while [ $((SECONDS - begin)) -lt 180 ]; do
+              druk=$(drukte || true); [ -n "$druk" ] || sleep 3   # even geen antwoord
+              vast=$(timeout 20 adb shell dumpsys window windows | grep -c "Application Not Responding" || true)
+              if [ "${druk:-100}" -lt 50 ] && [ "${vast:-1}" = 0 ]; then goed=$((goed + 1)); else goed=0; fi
+              [ "$goed" = 3 ] && { echo "Tot rust na $((SECONDS - begin)) s (drukte $druk%)"; return 0; }
             done
-            echo "Nog niet tot rust: drukte ${druk:-?}, vastgelopen vensters ${vast:-?}"; timeout 20 adb shell top -b -n 1 -m 8 || true; return 1
+            echo "Nog niet tot rust: drukte ${druk:-?}%, vastgelopen vensters ${vast:-?}"; timeout 20 adb shell top -b -n 1 -m 8 || true; return 1
           }
           opgestart; tot_rust || { echo "Nog een keer opstarten"; timeout 30 adb reboot; sleep 10; opgestart; tot_rust || true; }
           # Vlak na het opstarten is het toestel soms even weg: dan nog eens.
