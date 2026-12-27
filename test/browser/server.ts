@@ -83,7 +83,18 @@ app.post("/__test/drive", async () => {
   drive.zet("brief", { name: "Brief.txt", data: "beste" }); drive.zet("hyp", { name: "Hypotheek.txt", data: "rente", in: "huis" }); drive.zet("plant", { name: "Planten.txt", data: "roos", in: "tuin" }); drive.zet("kat", { name: "kat.jpg", mimeType: "image/jpeg", data: "miauw", in: "foto" });
   drive.zet("form", { name: "Vragen", mimeType: "application/vnd.google-apps.form" }); return { geheim: drive.staat.geheim };
 });
-app.post("/__test/drive-script", async () => ({ toegang: drive.scriptToegang() }));
+app.post<{ Body: { wat?: string[] } | undefined }>("/__test/drive-script", async (req) => ({ toegang: req.body?.wat ? drive.toegangVoor(req.body.wat) : drive.scriptToegang() }));
+// De agenda's, contacten en taken van datzelfde Google-account, en een nagebootste Nextcloud.
+app.post("/__test/google-account", async () => {
+  const a = drive.account; a.staat.agendas.clear(); a.staat.lijsten.clear(); a.staat.mensen.clear(); const morgen = (uur: number) => { const d = new Date(Date.now() + 864e5); d.setHours(uur, 0, 0, 0); return { dateTime: d.toISOString(), timeZone: "Europe/Amsterdam" }; };
+  a.agenda("ik@voorbeeld.test", "Privé", { primary: true }); a.agenda("club", "Voetbalclub", { accessRole: "reader", selected: false }); a.lijst("std", "Mijn taken"); a.lijst("klus", "Klussen");
+  a.afspraak("ik@voorbeeld.test", "tand", { summary: "Tandarts", start: morgen(10), end: morgen(11) }); a.afspraak("ik@voorbeeld.test", "eten", { summary: "Eten bij Anna", start: morgen(18), end: morgen(20) }); a.afspraak("ik@voorbeeld.test", "kap", { summary: "Kapper", start: morgen(14), end: morgen(15) });
+  a.taak("std", "t1", { title: "Melk halen" }); a.taak("klus", "t2", { title: "Schuur verven" }); a.mens("1a", { names: [{ displayName: "Anna de Vries" }], emailAddresses: [{ value: "anna@buiten.test" }] }); a.mens("2b", { names: [{ displayName: "Bram Bakker" }], phoneNumbers: [{ value: "0101234567" }] }); return { ok: true };
+});
+app.post("/__test/nextcloud", async () => {
+  const { nepDav, event, kaart } = await import("../helpers/nep-dav.js"), nc = await nepDav("nextcloud"), p = nc.map("personal", { naam: "Werk", soort: "calendar", kan: ["VEVENT"] }), c = nc.map("contacts", { naam: "Collega's", soort: "addressbook" });
+  nc.zet(p, "a.ics", event("a", "Vergadering", ":20260105T100000Z")); nc.zet(c, "k.vcf", kaart("k", "Karel Klein")); return { adres: nc.adres };
+});
 app.post<{ Body: { adres: string } }>("/__test/drive-ja", async (req) => ({ url: drive.log(req.body.adres) }));
 app.post<{ Body: { id: string; name: string; data: string } }>("/__test/drive-zet", async (req) => { drive.zet(req.body.id, req.body); return { ok: true }; });
 // En een nagebootste OneDrive.

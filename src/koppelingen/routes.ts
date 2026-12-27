@@ -47,7 +47,8 @@ export function koppelingRoutes(app: FastifyInstance) {
     return { id: r.id, dienst: r.dienst, soort: d.soort, naam: r.naam, gedeeld: !!r.gedeeld, vanMij: r.user_id === me, van: r.user_id === me ? null : getUser(r.user_id)?.name ?? "", ...(r.user_id === me && meerZaken(me).length && d.soort !== "videobellen" ? { bedrijf: zaakVan(me, "koppeling", r.id)!.id } : {}), gelukt: r.gelukt, fout: r.fout, aanmelden: !!d.oauth && r.user_id === me && (!aangemeld(v) || !!r.fout),
       velden: Object.fromEntries(d.velden.filter((x) => !x.geheim).map((x) => [x.id, v[x.id] ?? ""])) };
   };
-  const test = async (id: string, d: Dienst, v: Velden) => (await d.test?.(maak(id, d, v)))?.slice(0, 80) || null;
+  // Een 401 van die dienst is geen 401 van ons: dan zou de app denken dat je hier niet meer bent ingelogd.
+  const test = async (id: string, d: Dienst, v: Velden) => { try { return (await d.test?.(maak(id, d, v)))?.slice(0, 80) || null; } catch (e) { if ((e as { statusCode?: number }).statusCode === 401) (e as { statusCode: number }).statusCode = 400; throw e; } };
   const delen = (req: FastifyRequest, d: Dienst, wil: boolean | undefined) => {
     if (wil && d.alleenJij) throw fout("Deze koppeling is alleen voor jezelf");
     if (wil && uid(req) !== OWNER_ID) throw fout("Alleen de eigenaar kan een koppeling met iedereen delen", 403);

@@ -51,6 +51,10 @@ export function bijhoudenRoutes(app: FastifyInstance) {
   /** Wat iemand hier weggooide toch weer ophalen. */
   app.post<{ Params: { id: number } }>("/api/bijhouden/plek/:id/terughalen", { schema: nummer }, async (req) => { const p = eigenPlek(req); if (p.soort === "contacten") opnieuw(p.user_id, toestel(p)); terughalen(p, TAAK_WEG); gauw(); return alles(req); });
   /** Voortaan hier bijhouden: het wordt een gewone agenda, en wat er daar nog verandert komt niet meer. */
-  app.post<{ Params: { id: number } }>("/api/bijhouden/plek/:id/overnemen", { schema: nummer }, async (req) => { const p = eigenPlek(req); if (p.soort !== "agenda") throw fout("Dit kan alleen met een agenda"); await neemAgendaOver(p); return alles(req); });
+  app.post<{ Params: { id: number } }>("/api/bijhouden/plek/:id/overnemen", { schema: nummer }, async (req) => { const p = eigenPlek(req); if (p.soort !== "agenda") throw fout("Dit kan alleen met een agenda"); 
+    // Een 401 van die dienst is geen 401 van ons: dan zou de app denken dat je hier niet meer bent ingelogd.
+    try { await neemAgendaOver(p); } catch (e) { if ((e as { statusCode?: number }).statusCode === 401) throw fout((e as Error).message); throw e; }
+    return alles(req);
+  });
   app.post<{ Params: { id: number } }>("/api/bijhouden/plek/:id/ontdubbel", { schema: nummer }, async (req) => { const weg = ontdubbel(eigenPlek(req)); return { ...alles(req), opgeruimd: weg }; });
 }

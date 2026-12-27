@@ -30,7 +30,7 @@ export function createGoogleScript({ api, esc, dlg, open, kop, gestart, klaar })
     open(`${kop(kort ? "Script aanpassen" : "Koppelen met een script")}<ol class="howto">${kort ? `
       <li>Open op je computer <a href="https://script.google.com/home" target="_blank" rel="noopener noreferrer">je scripts bij Google</a> en open het script dat je eerder maakte.</li>
       <li>Open appsscript.json, vervang alles en sla op. ${kopieer("instellingen", "Instellingen kopiëren")}</li>
-      <li>Open Code.gs, klik op Uitvoeren en geef opnieuw toestemming. Laat alle vinkjes aan staan.</li></ol><button type="button" class="link" data-alles>Ik heb dat script niet meer</button>` : `
+      <li>Open Code.gs, klik op Uitvoeren en geef opnieuw toestemming. Laat alle vinkjes aan staan.</li></ol><button type="button" class="link" data-geen-icoon data-alles>Ik heb dat script niet meer</button>` : `
       <li>Open op je computer <a href="https://script.new" target="_blank" rel="noopener noreferrer">een nieuw script bij Google</a>. Let op dat je daar het goede Google-account hebt.</li>
       <li>Haal weg wat er staat, plak het script en sla het op. ${kopieer("script", "Script kopiëren")}</li>
       <li>Klik links op het tandwiel (Projectinstellingen) en zet het vinkje aan bij appsscript.json weergeven.</li>

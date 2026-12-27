@@ -36,7 +36,7 @@ test("Nextcloud: het adres van de site is genoeg, en je ziet wat er staat", asyn
   nc.zet(prive, "een.ics", event("een", "Vergadering <1>", ";TZID=Europe/Amsterdam:20260105T100000", "DTEND;TZID=Europe/Amsterdam:20260105T110000")); nc.zet(prive, "a b@c.ics", event("twee", "Vrij", ";VALUE=DATE:20260106"));
   nc.zet(klus, "k1.ics", todo("k1", "Schuur verven", "DUE;TZID=Europe/Amsterdam:20260110T090000", "DESCRIPTION:Groen\\, twee lagen")); nc.zet(klus, "k2.ics", todo("k2", "Klaar", "STATUS:COMPLETED", "COMPLETED:20260101T100000Z"));
   for (let i = 0; i < 60; i++) nc.zet(boek, `p${i}.vcf`, kaart(`p${i}`, `Mens Nummer${i}`, `EMAIL;TYPE=HOME:mens${i}@buiten.test`)); nc.zet(boek, "leeg.vcf", ["BEGIN:VCARD", "VERSION:3.0", "UID:leeg", "END:VCARD"]);
-  await koppel("dav-nextcloud", { adres: nc.adres, gebruiker: "ik@voorbeeld.test", wachtwoord: "fout" }, 401).catch(() => koppel("dav-nextcloud", { adres: nc.adres, gebruiker: "ik@voorbeeld.test", wachtwoord: "fout" }, 400));
+  assert.match((await koppel("dav-nextcloud", { adres: nc.adres, gebruiker: "ik@voorbeeld.test", wachtwoord: "fout" }, 400)).error, /app-wachtwoord/);
   const k = await koppel("dav-nextcloud", { adres: nc.adres, gebruiker: "ik@voorbeeld.test", wachtwoord: "app-1234" }); assert.equal(k.naam, "Nextcloud, ik@voorbeeld.test"); await ronde();
   let b = await bron(k.id); assert.deepEqual(b.plekken.map((p) => [p.soort, p.naam, p.voorstel]), [["agenda", "Persoonlijk & meer", true], ["agenda", "Verjaardagen", false], ["contacten", "Contacten", true], ["contacten", "Onlangs", false], ["taken", "Klussen", true], ["taken", "Persoonlijk & meer", false]]);
   await doe("PUT", `/api/bijhouden/${k.id}`, { aan: b.plekken.filter((p) => p.voorstel).map((p) => p.id) }); await ronde(); b = await bron(k.id);
@@ -84,6 +84,6 @@ test("een andere Eigen Cloud: de echte server aan de andere kant", async () => {
 test("rare antwoorden: taken zonder tijd, tekens en een pagina in plaats van een agenda", async () => {
   assert.deepEqual(taakUit(todo("x", " Twee\\nregels ", "DUE;VALUE=DATE:20260301", "STATUS:CANCELLED").join("\r\n")), { titel: "Twee regels", notitie: "", datum: "2026-03-01", klaar: 1 }); assert.equal(taakUit(event("x", "Geen taak", ":20260101T100000Z").join("\r\n")), null);
   assert.equal(tekst("a &lt;b&gt; &#x20AC; &amp;lt;"), "a <b> € &lt;"); assert.equal(tekst({ cdata: "x &amp; y" }), "x &amp; y");
-  await koppel("dav-server", { adres: `${nc.adres}/index.html`, gebruiker: "iemand", wachtwoord: "fout" }, 401).catch(() => null);
+  await koppel("dav-server", { adres: `${nc.adres}/index.html`, gebruiker: "iemand", wachtwoord: "fout" }, 400);
   const leeg = await nepDav("icloud"); await koppel("dav-server", { adres: leeg.adres, gebruiker: "ik@voorbeeld.test", wachtwoord: "app-1234" }, 400); leeg.dicht();
 });

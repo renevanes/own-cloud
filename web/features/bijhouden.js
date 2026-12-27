@@ -26,7 +26,7 @@ function maak({ api, esc, section, metTerugknop, houdBij }, delen) {
     if (!b.gekozen) return b.plekken.length ? `Gevonden: ${samen(b.plekken)}.` : "Er is niets gevonden.";
     if (!aan(b).length) return "Er komt nu niets mee.";
     if (aan(b).some((p) => p.wacht)) return "Bezig met ophalen.";
-    const gelukt = Math.max(0, ...aan(b).map((p) => p.gelukt ?? 0)); return gelukt ? `Bij. Voor het laatst gekeken om ${tijd(gelukt)}.` : "";
+    const gelukt = Math.max(0, ...aan(b).map((p) => p.gelukt ?? 0)); return gelukt ? `Alles is bijgewerkt. Voor het laatst gekeken om ${tijd(gelukt)}.` : "";
   }
   /** Wat aandacht vraagt gaat voor. */
   function letOp(b) {
@@ -37,7 +37,7 @@ function maak({ api, esc, section, metTerugknop, houdBij }, delen) {
     const [zin, let_] = letOp(b);
     return `<h3>${esc(b.naam)}</h3><p role="status">${esc(stand(b))}</p>
       ${b.fout ? `<p class="note">${esc(b.fout)}${b.opnieuwAanmelden && !b.script ? ' <a href="#instellingen/koppelingen">Naar Koppelingen</a>' : ""}</p>${b.opnieuwAanmelden && b.script ? `<div class="row-actions"><button type="button" class="ghost" data-script="${b.id}">Script opnieuw maken</button></div>` : ""}` : ""}
-      <ul class="meer-group">${b.gekozen ? rij(`data-kies="${b.id}"`, "aanuit", "Wat er meekomt", samen(aan(b)) || "Nog niets gekozen") : ""}${aan(b).length ? rij(`data-lijst="${b.id}"`, let_ ? "let-op" : "lijst", "Per agenda en lijst", zin, let_) : ""}
+      <ul class="meer-group">${b.gekozen ? rij(`data-kies="${b.id}"`, "vink", "Wat er meekomt", samen(aan(b)) || "Nog niets gekozen") : ""}${aan(b).length ? rij(`data-lijst="${b.id}"`, let_ ? "let-op" : "lijst", "Per agenda en lijst", zin, let_) : ""}
         ${b.script ? rij(`data-mag="${b.id}"`, "sleutel", "Wat je cloud mag lezen", b.mag.map((w) => MAG[w]).join(", ")) : ""}${b.script && b.mag.includes("drive") ? link("instellingen/googledrive", "map", "Bestanden uit Drive", "Mappen en filters kiezen") : ""}</ul>
       <div class="row-actions">${b.gekozen ? `<button type="button" class="ghost" data-nu="${b.id}">Nu kijken</button>` : b.plekken.length ? `<button type="button" class="primary" data-kies="${b.id}" ${data.reden ? "disabled" : ""}>Kiezen wat er meekomt</button>` : ""}</div>`;
   }
@@ -70,9 +70,9 @@ function maak({ api, esc, section, metTerugknop, houdBij }, delen) {
   }
   function kies(id) {
     const b = bron(id), was = new Set(aan(b).map((p) => p.id)), vink = (p) => (b.gekozen ? p.aan : p.voorstel), omg = b.omgeving ?? delen.omgevingen.open()?.id ?? data.omgevingen[0]?.id;
-    open(`${kop("Wat er meekomt")}<form class="form">${Object.entries(SOORT).map(([s, S]) => [S, b.plekken.filter((p) => p.soort === s)]).filter(([, l]) => l.length).map(([S, l]) => `<fieldset><legend>${S.kop}</legend>${l.map((p) => `<label class="check"><input type="checkbox" name="plek" value="${p.id}" ${vink(p) ? "checked" : ""}><span>${esc(p.naam)}${p.weg ? "<small>Staat daar niet meer</small>" : p.eigen ? "" : "<small>Van iemand anders</small>"}</span></label>`).join("")}</fieldset>`).join("")}
+    open(`${kop("Wat er meekomt")}<form class="form">${Object.entries(SOORT).map(([s, S]) => [S, b.plekken.filter((p) => p.soort === s)]).filter(([, l]) => l.length).map(([S, l]) => `<fieldset><legend>${S.kop}</legend>${l.map((p) => `<label class="check"><input type="checkbox" name="plek" value="${p.id}" ${vink(p) ? "checked" : ""}><span>${esc(p.naam)}${p.weg ? "<br><small>Staat daar niet meer</small>" : p.eigen ? "" : "<br><small>Van iemand anders</small>"}</span></label>`).join("")}</fieldset>`).join("")}
       ${data.omgevingen.length > 1 ? `<label>Komt in omgeving<select name="omgeving">${data.omgevingen.map((o) => `<option value="${o.id}" ${o.id === omg ? "selected" : ""}>${esc(o.naam)}</option>`).join("")}</select><small>Geldt voor wat je nu aanvinkt.</small></label>` : ""}
-      <label class="check"><input type="checkbox" name="wissen" ${b.wissen ? "checked" : ""}><span>Weggooien ook hier<small>Contacten en taken die daar weggaan, gaan dan hier ook weg. Wat je hier zelf wijzigde blijft.</small></span></label>
+      <label class="check"><input type="checkbox" name="wissen" ${b.wissen ? "checked" : ""}><span>Weggooien ook hier<br><small>Contacten en taken die daar weggaan, gaan dan hier ook weg. Wat je hier zelf wijzigde blijft.</small></span></label>
       <p class="error" role="alert"></p><div class="row"><span class="grow"></span><button class="primary">${b.gekozen ? "Opslaan" : "Beginnen"}</button></div></form>`);
     $("form").onsubmit = (e) => {
       e.preventDefault(); const f = e.target.elements, nu = [...dlg.querySelectorAll("[name=plek]:checked")].map((x) => Number(x.value)), weg = b.plekken.filter((p) => p.soort === "agenda" && was.has(p.id) && !nu.includes(p.id)).map((p) => p.naam);
