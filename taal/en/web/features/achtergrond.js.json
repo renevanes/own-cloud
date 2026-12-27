@@ -56,5 +56,7 @@
  "Je cloud begint er zo aan.": "Your cloud will start on it shortly.",
  "Het gaat weer verder.": "It's running again.",
  "Je cloud stopte hierbij onverwacht. Gaat verder vanaf {0}": "Your cloud stopped unexpectedly during this. Continues from {0}",
- "Voor het laatst: {0}": "Last time: {0}"
+ "Voor het laatst: {0}": "Last time: {0}",
+ "Andere mail kopiëren": "Copy other mail",
+ "Gmail koppelen": "Connect Gmail"
 }

@@ -1,0 +1,193 @@
+/** Het overzicht van je cloud: wat er draait, wat er nog moet en wat het kost. */
+import { europeMap } from "/shared/europe.js";
+import { icoon } from "/shared/iconen.js";
+import { inGebruik, nuHtml } from "/shared/soevereiniteit.js";
+import { bedenktijdRegel, renderAbo } from "./abonnement.js";
+import { $, api, busy, checkButton, esc, eur, eurStr, FLAGS, mbStr, NATIVE, openCheckout, placeName, root, time } from "./basis.js";
+import { renderAanbiederTeaser } from "./hub-regels.js";
+import { hulpBlok } from "./hulp.js";
+import { telefoon } from "./kort.js";
+import { config, state, zetConfig, zetTimer } from "./stand.js";
+import { keyReminder } from "./stappen.js";
+
+/**
+ * "Nog af te maken": wat bij het opzetten naar later is geschoven (domein koppelen, mail versturen, meldadres).
+ * Het lijstje verdwijnt vanzelf als alles af is.
+ */
+const TODO = {
+  dns: { label: "Domein koppelen", text: "Nodig om mail van buiten te ontvangen en je adres te laten werken.", href: "#domein" },
+  mail: { label: "Mail versturen via een relay", text: "Dan komt je mail beter aan. Zonder relay verstuurt je server hem zelf.", href: "#mail" },
+  meldingen: { label: "Adres voor meldingen bij problemen", text: "Een mailadres buiten je cloud. Je stelt het in je cloud in, bij Meer, Mijn cloud, Mailadres en verzenden." },
+};
+async function renderTodo() {
+  const box = $("#todo");
+  if (!box || config?.alleenDienst) return;
+  let list;
+  try { list = await api("/api/checklist"); } catch { return; }
+  const open = list.filter((x) => TODO[x.id] && !x.ok);
+  if (!open.length || !$("#todo")) return;
+  const tel = telefoon();
+  box.innerHTML = `${tel ? `<h2>Nog af te maken (${open.length})</h2>` : ""}<div class="panel todo">${tel ? "" : `<h2>Nog af te maken</h2>`}<p class="muted" style="margin:0">Je cloud werkt al. Dit kan later.</p><ul class="todo-list">${open.map((x) => {
+    const t = TODO[x.id];
+    return `<li>${t.href ? `<a href="${t.href}">` : "<div>"}<b>${esc(t.label)}</b><span class="muted">${esc(t.text)}</span>${t.href ? "</a>" : "</div>"}</li>`;
+  }).join("")}</ul></div>`;
+  foldPhone(box);
+}
+
+/**
+ * Korte schermen in de app: elk kopje (h2) in {@code root} met wat eronder staat wordt een uitklapblok, en op het
+ * overzicht staat er steeds hooguit één open. Op de computer verandert er niets. Welk blok open stond, blijft
+ * onthouden ({@code dashFold}), ook als het overzicht zichzelf elke paar seconden opnieuw tekent.
+ */
+const dashFold = { open: null };
+export function foldPhone(root, skip = []) {
+  if (!telefoon() || !root) return;
+  for (const h of [...root.children].filter((e) => e.tagName === "H2" && !skip.includes(e.textContent))) {
+    const d = document.createElement("details"); d.className = "fold";
+    const sm = document.createElement("summary"); sm.textContent = h.textContent; d.append(sm);
+    for (let n = h.nextSibling; n && !(n.nodeType === 1 && n.tagName === "H2");) { const next = n.nextSibling; d.append(n); n = next; }
+    h.replaceWith(d);
+    if (dashFold.open === sm.textContent) d.open = true;
+    d.addEventListener("toggle", () => {
+      if (!d.open) { if (dashFold.open === sm.textContent) dashFold.open = null; return; }
+      dashFold.open = sm.textContent;
+      document.querySelectorAll(".dash details.fold[open]").forEach((o) => { if (o !== d) o.open = false; });
+    });
+  }
+}
+
+export function launchView(l) {
+  return `<ol class="progress">${l.steps.map((s) => `<li class="${s.state}"><span class="pip">${s.state === "done" ? icoon("vink", "klein") : s.state === "fail" ? "!" : ""}</span><span class="lbl">${esc(s.label)}</span>${s.detail ? `<span class="det">${esc(s.detail)}</span>` : ""}</li>`).join("")}</ol>`;
+}
+
+/** Op het overzicht: alle gekoppelde sleutels (servers, DNS, opslag), elk met "Sleutels controleren". */
+function keysSection() {
+  if (!config) return "";
+  const servers = (state.offers.servers ?? []).filter((o) => config.providers[o.id]);
+  const dns = (state.offers.dns ?? []).find((o) => o.id === config.dnsMode);
+  const stores = config.stores.filter((s) => s.type === "s3");
+  if (!servers.length && !dns && !stores.length) return "";
+  const li = (flag, name, sub, btn) => `<li><span class="flag">${flag}</span><b>${esc(name)}</b><span class="sub">${esc(sub)}</span><span class="end">${btn}</span></li>`;
+  return `<div id="keys"><h2>Sleutels</h2><ul class="items">
+    ${servers.map((o) => li(FLAGS[o.home] ?? icoon("server"), o.name, "Servers", checkButton("servers", o.id, o.name))).join("")}
+    ${dns ? li(FLAGS[dns.home] ?? icoon("wereld"), dns.name.replace(/ \(.*\)$/, ""), "DNS", checkButton("dns", dns.id, dns.name.replace(/ \(.*\)$/, ""))) : ""}
+    ${stores.map((s) => li(FLAGS[s.country] ?? icoon("opslag"), s.name, s.purpose === "backup" ? "Opslag, back-up" : "Opslag, werkkopie", checkButton("storage", s.name, s.name))).join("")}
+  </ul><div id="checkBox"></div></div>`;
+}
+
+/** Op het overzicht (zelf regelen): geschatte kosten per aanbieder en in totaal per maand, met een budget. */
+async function renderKosten(msg) {
+  const box = $("#kosten");
+  if (!box) return;
+  let k;
+  try { k = await api("/api/costs"); } catch (err) { box.innerHTML = `<h2>Kosten</h2><p class="msg err">${esc(err.message)}</p>`; return; }
+  const home = (id) => [...(state.offers.servers ?? []), ...(state.offers.stores ?? [])].find((o) => o.id === id)?.home;
+  const part = (n) => (n == null ? "onbekend" : eur(n));
+  const sub = (p) => [
+    k.sleeping && (state.offers.servers ?? []).some((o) => o.id === p.id) ? "servers € 0,00 (slaapt)" : p.servers === 0 ? "" : `servers ${part(p.servers)}`,
+    p.storage === 0 && !p.bytes ? "" : `opslag ${part(p.storage)}${p.bytes ? ` (${mbStr(p.bytes)})` : ""}`,
+  ].filter(Boolean).join(" · ");
+  box.innerHTML = `<h2>Kosten</h2>
+    <p class="muted" style="margin-top:0"><small>Geschat per maand, met de prijslijsten van de aanbieders. Uitgaand verkeer telt niet mee. Opslag gemeten om ${time(k.updatedAt)}.</small></p>
+    ${k.sleeping ? `<p class="note">Je cloud slaapt: de servers kosten nu niets, de opslag wel.</p>` : ""}
+    ${k.overBudget ? `<p class="note warn">De geschatte kosten (${eur(k.total)}) zijn hoger dan je budget van ${eur(k.budget)} per maand.</p>` : ""}
+    <ul class="items">${k.providers.length ? k.providers.map((p) => `<li><span class="flag">${FLAGS[home(p.id)] ?? icoon("bon")}</span><b>${esc(p.name)}</b><span class="sub">${esc(sub(p))}</span><span class="end">${eur(p.total)}</span></li>`).join("") : `<li><span></span><span class="muted">Nog niets dat geld kost</span></li>`}
+      <li><span></span><b>Totaal per maand</b><span class="sub">${k.complete ? "" : "Van een deel is de prijs onbekend; dat telt niet mee. "}${k.budget != null ? `Budget ${eur(k.budget)}` : "Geen budget ingesteld"}</span><span class="end"><b>${eur(k.total)}</b></span></li></ul>
+    <form class="fields" id="budgetForm"><label>Budget per maand in euro<input name="budget" inputmode="decimal" autocomplete="off" placeholder="bijvoorbeeld 25" value="${k.budget != null ? esc(String(k.budget).replace(".", ",")) : ""}"><small class="muted">Kom je erboven, dan krijg je een melding per mail. Leeg laten: geen budget.</small></label>
+      <div><button class="btn">Budget opslaan</button></div></form>
+    <p class="msg ${msg?.ok ? "ok" : ""}" id="kmsg">${esc(msg?.text ?? "")}</p>`;
+  foldPhone(box);
+  $("#budgetForm").onsubmit = async (ev) => {
+    ev.preventDefault();
+    const v = ev.target.budget.value.trim();
+    try {
+      await busy($("#budgetForm button"), () => api("/api/costs/budget", { method: "POST", body: { budget: v === "" ? null : v } }));
+      renderKosten({ ok: true, text: v === "" ? "Budget weggehaald." : "Budget opgeslagen." });
+    } catch (err) { $("#kmsg").textContent = err.message; $("#kmsg").className = "msg err"; }
+  };
+}
+
+/** Huur je deze cloud? Met alleen hulp van een aanbieder is het je eigen cloud. */
+const huurt = () => !!config?.dienst?.orderId && !config.dienst.alleenHulp;
+export const renderHulp = () => $("#abo") && hulpBlok($("#abo"), { api, esc, busy, eurStr, openCheckout, bedenktijd: bedenktijdRegel, config, klaar: async () => { zetConfig(await api("/api/config")); return renderAbo().then(naarAbo); } });
+
+/** Vanuit de cloud zelf (Mijn cloud, Abonnement en Hulp, Vraag je aanbieder) meteen naar de goede plek. */
+function naarAbo() {
+  const hash = location.hash.slice(1), box = $("#abo"); if (!box || !["abonnement", "hulpvraag"].includes(hash)) return;
+  if (hash === "hulpvraag") $("[data-a=help]", box)?.click();
+  box.scrollIntoView({ block: "start" });
+}
+
+export async function renderDash() {
+  const tel = telefoon();
+  root.innerHTML = `<div class="dash">${tel ? "" : `<div class="mapwrap" id="map"></div>`}<section>${keyReminder()}${tel ? "" : `<div id="todo"></div>`}<div id="side"><p class="muted">Status ophalen…</p></div>${tel ? `<div id="todo"></div><div id="kaart"><h2>Kaart</h2><div class="mapwrap" id="map"></div></div>` : ""}${huurt() ? "" : `<div id="kosten"></div>`}${keysSection()}<div id="soev"></div><div id="abo"></div><div id="aanbiederTeaser"></div></section></div>`;
+  foldPhone($("#keys"));
+  foldPhone($("#kaart"));
+  if (huurt()) void renderAbo().then(naarAbo); else { renderKosten(); void renderHulp(); }
+  renderAanbiederTeaser();
+  renderTodo();
+  let sawLaunching = false, soevNu = "";
+  const draw = async () => {
+    let s;
+    try { s = await api("/api/status"); } catch { return; }
+    const nodes = s.live?.nodes ?? s.manifest?.nodes?.map((n) => ({ ...n, status: s.state === "asleep" ? "asleep" : n.status })) ?? [];
+    const countries = [...new Set(nodes.map((n) => n.country).filter(Boolean))];
+    // Wie er macht heeft over deze cloud (web/shared/soevereiniteit.js); alleen opnieuw tekenen als er iets verandert.
+    const soev = nodes.length || config?.stores?.length ? nuHtml(inGebruik({ nodes, stores: config?.stores ?? [], dns: config?.dnsMode && !["manual", "dienst"].includes(config.dnsMode) ? [config.dnsMode] : [] })) : "";
+    if (soev !== soevNu && $("#soev")) { soevNu = soev; $("#soev").innerHTML = soev ? `<h2>Soevereiniteit</h2>${soev}` : ""; foldPhone($("#soev")); }
+    $("#map").className = "mapwrap" + (s.state === "asleep" ? " asleep" : "");
+    $("#map").innerHTML = europeMap(nodes.map((n) => ({ ...n, status: s.state === "asleep" ? "ready" : n.status })));
+    const h = s.live?.health ?? {};
+    const bad = Object.values(h).filter((x) => x === "fail").length, warn = Object.values(h).filter((x) => x === "warn").length;
+    const cost = nodes.reduce((a, n) => a + (n.monthly_cost ?? 0), 0);
+    const title = { awake: "Je cloud draait", asleep: "Je cloud slaapt", "falling-asleep": "Je cloud gaat slapen", starting: "Je cloud start op", unreachable: "Je cloud is niet bereikbaar", new: "Nog niet gestart" }[s.state];
+    const sentence = s.state === "awake"
+      ? `Op ${nodes.filter((n) => n.status === "ready").length} servers in ${countries.map((c) => FLAGS[c] ?? c).join(" ")}${cost ? `, voor ongeveer ${eur(cost)} per maand` : ""}.`
+      : s.state === "asleep" ? "Alles staat versleuteld in je opslag. Je betaalt nu alleen voor opslag. Mail die binnenkomt, wordt door de afzenders een paar dagen opnieuw aangeboden."
+      : s.state === "unreachable" ? `Geen enkele server reageert${s.manifest ? ` (laatst gezien ${time(s.manifest.updated)})` : ""}. Dat kan een storing zijn. Je kunt je cloud vanuit de back-up opnieuw starten.`
+      : s.state === "starting" ? "Even geduld; dit duurt meestal 5 à 10 minuten."
+      : s.state === "falling-asleep" ? "Alles wordt weggeschreven en gecontroleerd. Daarna gaan de servers uit." : "";
+    // Op de telefoon: zodra de nieuwe cloud klaar is meteen erheen, ingelogd en op Mail (de app logt zelf in).
+    if (s.launch && !s.launch.done) sawLaunching = true;
+    else if (NATIVE && sawLaunching && s.launch?.done && s.state === "awake" && s.appUrl) { sawLaunching = false; NATIVE.openCloud(s.appUrl); }
+    // Op de telefoon staan onderhoud en versies in een uitklapblok, zodat het overzicht op één scherm past.
+    const onderhoud = `${s.state === "awake" ? `<button class="btn" id="drillNow">Back-up testen</button><button class="btn" id="sleep">Laten slapen</button>${s.live?.update?.terug?.length && !s.live.update.running ? `<button class="btn" id="terug" data-versie="${esc(s.live.update.terug[0].version)}">Terug naar versie ${esc(s.live.update.terug[0].version)}</button>` : ""}` : ""}
+        <a class="btn" href="/api/recovery-sheet" target="_blank" rel="noopener">Herstelblad</a>`;
+    const versies = `${s.live?.update ? `<p class="muted"><small>${s.live.update.running ? s.live.update.running.terug ? `Je cloud gaat terug naar versie ${esc(s.live.update.running.version)}…` : `Bezig met bijwerken naar ${esc(s.live.update.running.version ?? s.live.update.latest?.version ?? "")}…` : s.live.update.failed?.terug ? `Teruggaan naar versie ${esc(s.live.update.failed.version)} lukte niet.` : s.live.update.failed ? `Bijwerken naar ${esc(s.live.update.failed.version)} lukte niet; de vorige versie draait door.` : `Software: versie ${esc([...new Set(Object.values(s.live.update.nodes).map((n) => n.version).filter(Boolean))].join(", "))}${s.live.update.teruggegaan ? ". Automatisch bijwerken wacht, omdat je terugging naar een eerdere versie." : s.live.update.mode === "auto" ? `, wordt ${s.live.update.window?.[0] === 0 && s.live.update.window[1] === 24 ? "" : "'s nachts "}automatisch bijgewerkt` : ""}`}</small></p>` : ""}
+      ${s.live?.lastDrill ? `<p class="muted"><small>Laatste back-uptest: ${time(s.live.lastDrill.ts)} — ${s.live.lastDrill.level === "info" ? "geslaagd" : "niet gelukt"}</small></p>` : ""}`;
+    $("#side").innerHTML = `
+      <h1>${title}</h1>${s.live?.update?.current ? `<p class="cloudversie">Cloudversie <b>${esc(s.live.update.current)}</b></p>` : ""}<p class="state">${sentence}</p>
+      <div class="actions">
+        ${s.state === "awake" && s.appUrl ? `<a class="btn primary" href="${esc(s.appUrl)}" target="_blank" rel="noopener" data-cloud>Open mijn cloud</a>` : ""}
+        ${s.state === "asleep" || s.state === "unreachable" ? `<button class="btn primary" id="wake">Wakker maken</button>` : ""}
+        ${s.state === "awake" && s.live?.update?.available && !s.live.update.running ? `<button class="btn" id="upd">Bijwerken naar ${esc(s.live.update.available)}</button>` : ""}
+        ${tel ? "" : onderhoud}
+        <a class="btn" href="#wachtwoorden">Wachtwoorden</a>
+        ${NATIVE ? "" : `<a class="btn" href="/api/download-db" download>Database downloaden</a>`}
+        <a class="btn" href="#opslag">Instellingen</a>
+      </div>
+      ${s.launch && (!s.launch.done || s.state !== "awake") ? `<h2>Opstarten</h2>${launchView(s.launch)}` : ""}
+      ${s.live ? `<div class="healthline ${bad ? "fail" : warn ? "warn" : ""}">${bad ? `${bad} ${bad === 1 ? "probleem" : "problemen"} en ${warn} ${warn === 1 ? "aandachtspunt" : "aandachtspunten"}` : warn ? `${warn} ${warn === 1 ? "aandachtspunt" : "aandachtspunten"}` : "Alle controles in orde"}${s.appUrl && (bad || warn) ? ` · <a href="${esc(s.appUrl)}/#instellingen/gezondheid" target="_blank" rel="noopener">bekijken</a>` : ""}</div>` : ""}
+      ${tel ? `<p class="msg" id="dmsg"></p>` : versies}
+      <h2>Servers</h2>
+      <ul class="items">${nodes.length ? nodes.map((n) => `<li><span class="flag">${FLAGS[n.country] ?? icoon("server")}</span><b>${esc(placeName(n))}</b>
+        <span class="sub">${n.kind === "witness" ? "Witness, beslist mee bij storingen" : n.isLeader ? "Dataserver, leidt nu" : "Dataserver, houdt alles bij"}${n.status !== "ready" ? ` · ${esc({ provisioning: "wordt aangemaakt", syncing: "haalt gegevens op", removing: "wordt opgeheven", asleep: "slaapt" }[n.status] ?? n.status)}` : ""}${n.monthly_cost ? ` · ${eur(n.monthly_cost)} p/m` : ""}</span></li>`).join("") : `<li><span></span><span class="muted">Nog geen servers</span></li>`}</ul>
+      ${s.live?.events?.length ? `<h2>Wat er gebeurde</h2><ul class="events">${s.live.events.slice(0, 10).map((e) => `<li class="${e.level}"><time>${time(e.ts)}</time>${esc(e.message)}</li>`).join("")}</ul>` : ""}
+      ${tel ? `<h2>Back-up, slapen en versie</h2><div class="actions">${onderhoud}</div>${versies}` : `<p class="msg" id="dmsg"></p>`}`;
+    foldPhone($("#side"), ["Opstarten"]);
+    $("#wake")?.addEventListener("click", async (e) => { try { await busy(e.target, () => api("/api/wake", { method: "POST" })); draw(); } catch (err) { $("#dmsg").textContent = err.message; $("#dmsg").className = "msg err"; } });
+    $("#upd")?.addEventListener("click", async (e) => { try { await busy(e.target, () => api("/api/action", { method: "POST", body: { type: "update" } })); $("#dmsg").textContent = "Bijwerken gestart: één server tegelijk."; $("#dmsg").className = "msg ok"; } catch (err) { $("#dmsg").textContent = err.message; $("#dmsg").className = "msg err"; } });
+    $("#terug")?.addEventListener("click", async (e) => {
+      const versie = e.target.dataset.versie;
+      if (!confirm(`Terug naar versie ${versie}?\n\nEerst komt er een back-up. Daarna gaan je servers één voor één terug. Je gegevens blijven staan. Nieuwe versies wachten daarna een week.`)) return;
+      try { await busy(e.target, () => api("/api/action", { method: "POST", body: { type: "update", params: { terug: versie } } })); $("#dmsg").textContent = "Je cloud gaat terug. Dat duurt een paar minuten."; $("#dmsg").className = "msg ok"; } catch (err) { $("#dmsg").textContent = err.message; $("#dmsg").className = "msg err"; }
+    });
+    $("#drillNow")?.addEventListener("click", async (e) => { try { await busy(e.target, () => api("/api/action", { method: "POST", body: { type: "drill" } })); $("#dmsg").textContent = "Back-uptest gestart; het resultaat verschijnt hier vanzelf."; $("#dmsg").className = "msg ok"; } catch (err) { $("#dmsg").textContent = err.message; } });
+    $("#sleep")?.addEventListener("click", async (e) => {
+      if (!confirm("Je cloud laten slapen?\n\nAlles wordt versleuteld weggeschreven en gecontroleerd. Daarna worden alle servers verwijderd en betaal je alleen voor opslag. Mail en je cloud zijn dan niet bereikbaar tot je hem wakker maakt.")) return;
+      try { await busy(e.target, () => api("/api/action", { method: "POST", body: { type: "sleep" } })); $("#dmsg").textContent = "Gaat slapen…"; $("#dmsg").className = "msg ok"; } catch (err) { $("#dmsg").textContent = err.message; }
+    });
+  };
+  await draw();
+  zetTimer(setInterval(draw, 5000));
+}

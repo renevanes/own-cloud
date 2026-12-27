@@ -3,7 +3,7 @@ import * as gevonden from "./lijst.js"; // maakt de server uit de bestanden in d
 /**
  * Alle onderdelen van de app. Een nieuw onderdeel hoeft hier niet bij: zet in je eigen bestand
  *   export const onderdeel = { maak: (context, delen) => createIets(context), instellingen: (iets, naam) => iets.show(naam) };
- * Het heet dan zoals het bestand (features.iets in app.js). `delen` geeft de andere onderdelen, gemaakt zodra iemand ze
+ * Het heet dan zoals het bestand (features.iets in web/schermen). `delen` geeft de andere onderdelen, gemaakt zodra iemand ze
  * nodig heeft; de volgorde maakt dus niet uit. `instellingen` is alleen nodig met een eigen scherm bij Instellingen.
  */
 export function createFeatures(context) {

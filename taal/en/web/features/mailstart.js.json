@@ -122,5 +122,6 @@
  "{0}, {1} van {2} klaar": "{0}, {1} of {2} done",
  "mail": "message",
  "mails": "messages",
- "jij@voorbeeld.nl": "you@example.com"
+ "jij@voorbeeld.nl": "you@example.com",
+ "Mail starten of verhuizen": "Start with mail or move it"
 }

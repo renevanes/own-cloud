@@ -21,7 +21,7 @@ export function webSchil(root: string, taal = BASIS) {
   const features = map("features", /\.js$/);
   const lijst = features.filter((f) => /^export const onderdeel\b/m.test(lees(f).toString()))
     .map((f) => { const naam = path.basename(f, ".js"); return `export { onderdeel as ${naam} } from "./${naam}.js";\n`; }).join("");
-  const inhoud = new Map<string, Buffer | string>([...VAST, ...features, ...map("shared", /\.(js|css)$/), ...map("fonts", /\.woff2$/)].map((f) => [f, lees(f)]));
+  const inhoud = new Map<string, Buffer | string>([...VAST, ...map("schermen", /\.js$/), ...features, ...map("shared", /\.(js|css)$/), ...map("fonts", /\.woff2$/)].map((f) => [f, lees(f)]));
   inhoud.set(LIJST, lijst);
   // Uitbreidingen laden pas als ze aan staan (web/features/uitbreidingen.js); per onderdeel staat hier wat er dan bewaard wordt.
   const extra = !fs.existsSync(path.join(root, UIT)) ? [] : (fs.readdirSync(path.join(root, UIT), { recursive: true }) as string[]).map((f) => UIT + f.replaceAll(path.sep, "/"))

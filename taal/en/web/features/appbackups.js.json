@@ -34,5 +34,6 @@
  "De proef is gelukt: bewaard, verstuurd, teruggelezen en weer opgeruimd.": "The test succeeded: saved, sent, read back and cleaned up again.",
  "Wacht op wifi: {0}.": "Waiting for Wi-Fi: {0}.",
  "Wacht op internet: {0}.": "Waiting for internet: {0}.",
- "Dit ruimde de app zelf op. Na {0} dagen gaat het vanzelf definitief weg.": "The app cleaned this up itself. After {0} days it is deleted for good."
+ "Dit ruimde de app zelf op. Na {0} dagen gaat het vanzelf definitief weg.": "The app cleaned this up itself. After {0} days it is deleted for good.",
+ "1 bestand": "1 file"
 }

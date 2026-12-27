@@ -1,4 +1,4 @@
-/** Bij Gebruiker toevoegen: meteen een rol, groepen en ruimte meegeven. Het formulier zelf staat in app.js. */
+/** Bij Gebruiker toevoegen: meteen een rol, groepen en ruimte meegeven. Het formulier zelf staat in schermen/gebruikers.js. */
 import { ROL } from "./toegang.js";
 
 function maak({ api, esc }) {

@@ -1,6 +1,6 @@
 const WAAROM = { verwijderd: "Verwijderd", "in prullenbak": "In de prullenbak", gewijzigd: "Gewijzigd" };
 
-/** Contacten, notities en taken in de tijdmachine (src/cluster/tijdmachine-lijsten.ts); de rest van het scherm staat in app.js. */
+/** Contacten, notities en taken in de tijdmachine (src/cluster/tijdmachine-lijsten.ts); de rest van het scherm staat in schermen/tijdmachine.js. */
 export function createTijdmachine({ esc, datum }) {
   const waarom = (reden) => WAAROM[reden] ?? reden;
   const groep = (titel, k, items, regel) => (items?.length ? `<div class="tm-group"><h3>${titel} <button type="button" class="ghost" data-all="${k}">Alles</button></h3><ul class="tm-items">${items.map((x) => {

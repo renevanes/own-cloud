@@ -5,7 +5,7 @@ import type { AdminConfig } from "./vault.js";
  * Wachtwoorden die de console voor je maakt (bij het opzetten, of voor een account bij een aanbieder) en in de kluis
  * bewaart. Op de telefoon gaat de kluis open met je vingerafdruk; daar vraag je ze later weer op. Het wachtwoord van
  * je gratis deSEC-account (dat de console zelf aanmaakt) staat er ook bij. Het maken zelf gebeurt in het scherm
- * (web-console/console.js, crypto.getRandomValues); hier alleen bewaren, tonen en wissen. Gelijk aan
+ * (web-console/wachtwoorden.js, crypto.getRandomValues); hier alleen bewaren, tonen en wissen. Gelijk aan
  * android/core/.../Wachtwoorden.java (zelfde routes, zelfde JSON).
  */
 

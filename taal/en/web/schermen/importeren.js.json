@@ -1,0 +1,21 @@
+{
+ "Verwijderen": "Delete",
+ "onderbroken — kies het bestand opnieuw": "interrupted — choose the file again",
+ "Deze upload verwijderen?": "Delete this upload?",
+ "Kies .zip-bestanden van Google Takeout (of .mbox, .eml, .ics of .vcf).": "Choose .zip files from Google Takeout (or .mbox, .eml, .ics or .vcf).",
+ "Gestopt: {0}": "Stopped: {0}",
+ "Bezig met {0}{1}…": "Working on {0}{1}…",
+ "Klaar met importeren": "Import finished",
+ "· {0} al aanwezig": "· {0} already there",
+ "Import stoppen": "Stop import",
+ "Opnieuw proberen": "Try again",
+ "afspraken in {0} agenda{1}": "appointments in {0} calendar{1}",
+ "foto's en video's{0}": "photos and videos{0}",
+ "klaar": "done",
+ "contacten{0}": "contacts{0}",
+ "mails{0}": "messages{0}",
+ "'s": "s",
+ "Dit ging niet mee": "These were left out",
+ "Je hebt {0} vrij. Een zip heeft tijdens het importeren ongeveer twee keer zijn eigen grootte nodig.": "You have {0} free. While importing, a zip needs about twice its own size.",
+ "Wacht even omdat je cloud onverwacht stopte. Gaat verder om {0}.": "Paused because your cloud stopped unexpectedly. Continues at {0}."
+}

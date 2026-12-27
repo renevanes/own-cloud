@@ -33,5 +33,7 @@
  "<a>Waarom?</a>{0}": "<a>Why?</a>{0}",
  "Minder": "Less",
  "Details": "Details",
- "Servers die klaar zijn": "Servers that are done"
+ "Servers die klaar zijn": "Servers that are done",
+ "Cloud": "Cloud",
+ "Versie {0} staat klaar.": "Version {0} is ready."
 }
