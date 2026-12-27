@@ -1,22 +1,22 @@
 /**
  * Gebruikers beheren (alleen de eigenaar) en je eigen account (iedereen).
  */
-import type { FastifyInstance, FastifyRequest } from "fastify";
+import type { FastifyInstance } from "fastify";
 import { object, string } from "./apiContract.js";
 import { db, getSetting, setSetting } from "./db.js";
-import { hashPassword, checkPasswordRules, requireAuth, requireOwner, setUserPassword, uid } from "./auth.js";
+import { checkPasswordRules, requireAuth, requireOwner, setUserPassword, uid } from "./auth.js";
 import {
-  INVITE_DAYS, OWNER_ID, adresFout, countUsers, defaultCalendar, deleteUserData, getUser, limitMessage, listUsers, mailDomain, maxUsers,
+  INVITE_DAYS, OWNER_ID, countUsers, deleteUserData, getUser, limitMessage, listUsers, mailDomain, maxUsers,
   newInviteCode, sha256, storageLimit, storageUsage, userRow, usersBlocked,
 } from "./users.js";
 import { postvak } from "./postvakken/toegang.js";
-import { ROLLEN, rolVan, rollenDicht, zetRol, type Rol } from "./rollen/index.js";
-import { alleGroepen, gast, groep, ledenVan } from "./groepen/index.js";
-import { zetGroepsleden } from "./groepen/delen.js";
+import { ROLLEN, rolVan, rollenDicht, type Rol } from "./rollen/index.js";
+import { alleGroepen, gast, groep } from "./groepen/index.js";
 import { adresMis, zetAdres } from "./inloggen/bedrijf.js";
 import { schrijf } from "./rollen/logboek.js";
 import { VERSION } from "./version.js";
 import { publicBase } from "./adres.js";
+import { keur, maak } from "./gebruikererbij.js";
 
 interface VeelRegel { name: string; localpart: string; bedrijf?: string; groepen?: string; rol?: string; ruimte?: string }
 const ROLNAAM: Record<string, Rol> = { "": "lid", lid: "lid", member: "lid", betaler: "betaler", payer: "betaler", controleur: "controleur", auditor: "controleur" };
@@ -65,36 +65,6 @@ export function usersRoutes(app: FastifyInstance) {
   // ───────── Beheer (eigenaar) ─────────
 
   app.get("/api/users", { preHandler: requireOwner }, async () => view());
-
-  /** Controleert naam en adres, en geeft het deel vóór de @. */
-  const keur = (naam: unknown, adres: unknown) => {
-    const name = String(naam ?? "").trim().slice(0, 60);
-    let localpart = String(adres ?? "").trim().toLowerCase();
-    if (localpart.includes("@")) {
-      const [l, d] = localpart.split("@");
-      if (d !== mailDomain()) return { fout: `Het adres moet eindigen op @${mailDomain()}` };
-      localpart = l;
-    }
-    if (!name) return { fout: "Vul een naam in" };
-    const wrong = adresFout(localpart);
-    return wrong ? { fout: wrong } : { name, localpart };
-  };
-  /** Zonder wachtwoord komt er een uitnodigingslink, die diegene zelf een wachtwoord laat kiezen. */
-  const maak = (req: FastifyRequest, name: string, localpart: string, password: string, { rol = "lid", groepen = [], ruimte }: { rol?: Rol; groepen?: number[]; ruimte?: number | null } = {}) => {
-    const code = password ? null : newInviteCode(), now = Date.now();
-    const id = db.transaction(() => {
-      const next = Math.max(OWNER_ID, (db.prepare("SELECT MAX(id) AS m FROM users").get() as { m: number | null }).m ?? 0) + 1;
-      db.prepare(`INSERT INTO users (id, localpart, name, password_hash, status, invite_hash, invite_expires, session_gen, created, updated)
-        VALUES (?, ?, ?, ?, ?, ?, ?, 0, ?, ?)`).run(next, localpart, name, password ? hashPassword(password) : null, password ? "active" : "invited",
-        code ? sha256(code) : null, code ? now + INVITE_DAYS * 864e5 : null, now, now);
-      defaultCalendar(next);
-      if (rol !== "lid") zetRol(next, rol, null);
-      if (ruimte) setSetting(`storage_limit:${next}`, String(ruimte));
-      for (const g of groepen) zetGroepsleden(g, [...ledenVan(g), { id: next, beheer: false }]);
-      return next;
-    })();
-    return { id, inviteUrl: code ? `${publicBase(req)}/?uitnodiging=${code}` : null };
-  };
 
   app.post<{ Body: { name?: string; localpart?: string; password?: string; invite?: boolean; rol?: Rol; groepen?: number[]; ruimte?: number | null } }>("/api/users", { preHandler: requireOwner }, async (req, reply) => {
     const bad = (error: string, code = 400) => reply.code(code).send({ error });

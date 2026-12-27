@@ -46,6 +46,8 @@ export interface Dienst {
   alleenJij?: boolean;
   /** 403 betekent hier dat je één ding niet mag zien; het wachtwoord is dan nog goed. */
   deels?: boolean;
+  /** De dienst neemt de toegang niet aan, en dat ligt niet aan wie deze koppeling heeft (bedrijfover/toegang.ts). Zonder dit krijgt die er bericht van. */
+  geweigerd?: (v: Velden, id: string) => void;
   /** Na het aanmelden, als alles klopt. */
   klaar?: (userId: number, id: string) => void;
   /** Klopt het wat er is ingevuld? Gooi een fout in gewone taal als het niet klopt. De tekst die terugkomt wordt de naam. */

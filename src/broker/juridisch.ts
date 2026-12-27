@@ -17,6 +17,7 @@ import type { FastifyInstance, FastifyReply, FastifyRequest } from "fastify";
 import type { Ctx } from "./context.js";
 import { getBrand, hostedDoc } from "./brand.js";
 import { googleAangemeld } from "./google.js";
+import { microsoftAangemeld } from "./microsoft.js";
 import { adapters, getAdapter } from "../cluster/adapters.js";
 import { UserError } from "./fout.js";
 import { getInstelling } from "./wachtlijst/stand.js";
@@ -289,6 +290,25 @@ Verwijder de koppeling bij Instellingen, Koppelingen. Je cloud wist dan de sleut
 Gaan we gegevens van Google anders gebruiken, dan melden we dat vooraf in de app en vragen we opnieuw je toestemming.
 `;
 
+/** Hoort erbij zodra een bedrijf zijn Microsoft 365 kan overzetten (microsoft.ts). */
+const overMicrosoft = (g: ReturnType<typeof gegevens>, nr: number) => `
+## ${nr}. Je bedrijf overzetten van Microsoft 365
+Zet je je bedrijf over, dan kopieert je cloud wat er bij Microsoft 365 staat en houdt dat bij tot je het overzetten afrondt. Dat gebeurt alleen als een beheerder van je bedrijf inlogt bij Microsoft en toestemming geeft. Eigen Cloud leest alleen. Het kan bij Microsoft niets wijzigen, versturen of weggooien.
+
+**Wat we lezen en waarvoor**
+- **Mensen**: namen, e-mailadressen en wie er in een team zit, zodat je kunt kiezen wie en wat er meekomt.
+- **Mail, agenda's, contacten en taken** van de mensen die je kiest, zodat zij in je cloud verder kunnen.
+- **Bestanden** in hun OneDrive en in de gedeelde schijven die je kiest.
+
+De toestemming van Microsoft geldt voor het hele bedrijf. Van mensen die je niet kiest halen we alleen hun naam en e-mailadres op.
+
+**Wie erbij kan**
+Alles gaat rechtstreeks van Microsoft naar je eigen cloud, en niet langs onze server. Wij bewaren alleen welk bedrijf bij welke cloud hoort, zolang het overzetten duurt. Iedereen die meekomt ziet in de cloud wat er van hem is overgezet. Je bent zelf verantwoordelijk om je mensen dit vooraf te vertellen.
+
+**Stoppen**
+Rond je het af of stop je, dan kan je cloud er niet meer bij. Doe je niets, dan stopt het na 90 dagen vanzelf. Haal de app daarna ook weg bij Microsoft, bij Bedrijfstoepassingen. Vragen? Mail ons op ${g.email}.
+`;
+
 /** Een voorbeeldtekst (Nederlands) uit de gegevens van deze Dienst. */
 export function voorbeeld(ctx: Ctx, kind: Soort): string {
   const g = gegevens(ctx), af = getAfspraken(ctx);
@@ -424,7 +444,7 @@ Onze dienst gebruikt geen cookies voor reclame of om je te volgen.
 
 ## 9. Wijzigingen
 Als we deze verklaring wijzigen, zie je dat aan de datum en het versienummer bovenaan. Een belangrijke wijziging melden we in de app.
-${googleAangemeld(ctx) ? overGoogle(g) : ""}`;
+${googleAangemeld(ctx) ? overGoogle(g) : ""}${microsoftAangemeld(ctx) ? overMicrosoft(g, googleAangemeld(ctx) ? 11 : 10) : ""}`;
   }
   const inhoudSubs = subverwerkers(ctx).filter((s) => /Scaleway|Hetzner|UpCloud|deSEC|adressendienst/.test(s.naam)).map((s) => `- **${s.naam}**: ${opsomming(s.doel)}.`);
   return `# Verwerkersovereenkomst

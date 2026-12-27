@@ -67,5 +67,8 @@
  "Koppeling toegevoegd": "Connection added",
  "Koppeling weggehaald": "Connection removed",
  "Opdracht voor een eigen server gemaakt": "Command for an own server created",
- "Mail van groep gewijzigd": "Mail of group changed"
+ "Mail van groep gewijzigd": "Mail of group changed",
+ "Bedrijf overzetten begonnen": "Moving a company started",
+ "Postvak wordt overgezet": "Mailbox is being moved",
+ "Bedrijf overzetten gestopt": "Moving a company stopped"
 }

@@ -160,5 +160,9 @@
  "{0} keer": "{0} times",
  "tot {0}": "until {0}",
  "{0} zette het mailadres van de groep {1} open voor mail van buiten": "{0} opened the email address of the group {1} to mail from outside",
- "{0} wijzigde de mail van de groep {1}": "{0} changed the mail of the group {1}"
+ "{0} wijzigde de mail van de groep {1}": "{0} changed the mail of the group {1}",
+ "{0} gaf de cloud toegang tot een bedrijf bij Microsoft 365, om het over te zetten": "{0} gave the cloud access to a company at Microsoft 365, in order to move it",
+ "{0} laat de mail en bestanden van {1} overzetten naar {2}": "{0} is having the mail and files of {1} moved to {2}",
+ "het bedrijf": "the company",
+ "De toegang tot {0} bij Microsoft 365 is weer weg": "The access to {0} at Microsoft 365 is gone again"
 }

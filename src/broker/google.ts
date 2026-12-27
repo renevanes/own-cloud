@@ -12,8 +12,6 @@
  */
 import type { FastifyInstance } from "fastify";
 import { GOOGLE_VRAAGT } from "../koppelingen/googlerechten.js";
-import { vertaalPagina } from "../taal/berichten.js";
-import { taalVan } from "../taal/index.js";
 import { fetch } from "../verkeer.js";
 import { grens } from "../grens.js";
 import { getBrand } from "./brand.js";
@@ -21,6 +19,7 @@ import { RateLimit } from "./codes.js";
 import { type Ctx, DOMAIN, normDomain } from "./context.js";
 import { type OrderRow, getOrder, getSetting, setSetting } from "./db.js";
 import { UserError } from "./fout.js";
+import { esc, toonPagina } from "./pagina.js";
 import { vanCloud } from "./vancloud.js";
 import { audit } from "./verslag.js";
 import type { HttpError } from "./werkplek/index.js";
@@ -41,13 +40,6 @@ export function googleVoor(ctx: Ctx, o: OrderRow): { privacy: string } | null {
   const g = lees(ctx), privacy = getBrand(ctx).privacyUrl;
   return g.id && g.geheim && privacy && (g.stand === "aan" || (g.stand === "proef" && g.proef === o.domain)) ? { privacy } : null;
 }
-
-const pagina = (titel: string, tekst: string) => `<!doctype html><html lang="nl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex">
-<title>${titel}</title><style>body{font-family:system-ui,sans-serif;max-width:32rem;margin:12vh auto;padding:0 1.25rem;line-height:1.5;color:#1c2430;background:#f7f8fa;overflow-wrap:anywhere}
-h1{font-size:1.6rem}p{font-size:1.1rem}.cloud{font-weight:600;font-size:1.25rem}.knop{display:inline-block;padding:.75rem 1.25rem;border-radius:.6rem;background:#0c6b4e;color:#fff;text-decoration:none;font-weight:600}
-@media (prefers-color-scheme:dark){body{background:#12161c;color:#e7ebf0}}</style></head>
-<body><h1>${titel}</h1>${tekst}</body></html>`;
-const esc = (s: string) => s.replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
 
 export function registerGoogle(app: FastifyInstance, ctx: Ctx, admin: AdminHandler, httpError: HttpError) {
   const limiet = { begin: new RateLimit(20, 60_000), toegang: new RateLimit(120, 60_000), terug: new RateLimit(30, 60_000) }, terugAdres = `${ctx.cfg.publicUrl}${TERUG}`;
@@ -74,8 +66,7 @@ export function registerGoogle(app: FastifyInstance, ctx: Ctx, admin: AdminHandl
   });
 
   app.get<{ Querystring: { code?: string; state?: string; error?: string } }>(TERUG, async (req, reply) => {
-    const toon = (code: number, titel: string, tekst: string) => reply.code(code).type("text/html; charset=utf-8").header("cache-control", "no-store").header("referrer-policy", "no-referrer").header("x-content-type-options", "nosniff")
-      .header("content-security-policy", "default-src 'none'; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'").send(vertaalPagina(taalVan(req), pagina(titel, tekst)));
+    const toon = (code: number, titel: string, tekst: string) => toonPagina(req, reply, code, titel, tekst);
     if (!limiet.terug.ok(req.ip)) return toon(429, "Even wachten", "<p>Er zijn te veel pogingen gedaan. Probeer het over een minuut opnieuw.</p>");
     let w: { o: string; s: string; t: number } | null = null; try { w = ctx.secrets.open(Buffer.from(String(req.query.state ?? ""), "base64url"), STAAT); } catch { /* niet van ons */ }
     const o = w && w.t > Date.now() ? getOrder(ctx.db, w.o) : undefined;

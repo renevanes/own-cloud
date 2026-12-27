@@ -1,0 +1,22 @@
+{
+ "Een bedrijf overzetten staat uit": "Moving a company is turned off",
+ "Geef de code aan niemand anders. Hij geldt een kwartier.": "Don't give the code to anyone else. It is valid for fifteen minutes.",
+ "Inloggen lukte niet": "Signing in failed",
+ "Microsoft gaf geen goed antwoord. Sluit deze pagina en begin opnieuw in Eigen Cloud.": "Microsoft didn't give a proper answer. Close this page and start again in Eigen Cloud.",
+ "Dit is een privéaccount": "This is a personal account",
+ "Log in met het account waarmee je Microsoft 365 van je bedrijf beheert.": "Sign in with the account you use to manage your company's Microsoft 365.",
+ "Je bent hier geen beheerder": "You are not an administrator here",
+ "Alleen een globale beheerder van Microsoft 365 kan toestemming geven voor het hele bedrijf. Vraag die persoon om in te loggen.": "Only a global administrator of Microsoft 365 can give permission for the whole company. Ask that person to sign in.",
+ "De mail, agenda's, contacten, taken en bestanden van je hele bedrijf gaan naar deze cloud:": "The mail, calendars, contacts, tasks and files of your whole company go to this cloud:",
+ "Hierna vraagt Microsoft je toestemming, alleen om te lezen. Bij Microsoft verandert er niets.": "Next, Microsoft asks for your permission, for reading only. Nothing changes at Microsoft.",
+ "Deze code klopt niet of is verlopen": "This code is wrong or has expired",
+ "Dit bedrijf hoort nu bij een andere cloud": "This company now belongs to another cloud",
+ "Er hoort geen bedrijf bij deze cloud": "No company belongs to this cloud",
+ "Microsoft is nu niet te bereiken": "Microsoft can't be reached right now",
+ "Microsoft neemt de aanmelding van de Dienst nu niet aan": "Microsoft doesn't accept the registration of the Service right now",
+ "Kies voor wie dit is": "Choose who this is for",
+ "Dit is geen toepassings-ID van Microsoft": "This isn't an application ID from Microsoft",
+ "Dit is geen clientgeheim van Microsoft": "This isn't a client secret from Microsoft",
+ "Vul eerst de toepassings-ID en het clientgeheim van Microsoft in": "First enter the application ID and the client secret from Microsoft",
+ "Publiceer eerst je privacyverklaring. Een bedrijf moet die kunnen lezen voordat het toestemming geeft.": "Publish your privacy policy first. A company must be able to read it before giving permission."
+}

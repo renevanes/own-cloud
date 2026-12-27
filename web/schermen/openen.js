@@ -7,13 +7,20 @@ import { features } from "./onderdelen.js";
 import { loaded, switchTab } from "./tabs.js";
 
 const vanZoeken = (hash) => { history.pushState(null, "", "#" + hash); return switchTab(hash); };
+let onderweg = null;
+function stapTerug() {
+  const deze = onderweg = new Promise((klaar) => { addEventListener("popstate", klaar, { once: true }); setTimeout(klaar, 600); }).then(() => { if (onderweg === deze) onderweg = null; });
+  history.back();
+}
 /** Een venster dat vanuit zoeken opent: de terugknop van de telefoon sluit eerst alleen dat venster. */
 export function metTerugknop(dlg) {
+  // Ging er net een ander venster dicht, dan is de browser nog één stap onderweg terug. Die stap zou dit venster meteen weer sluiten.
+  if (onderweg) return void onderweg.then(() => { if (dlg.open) metTerugknop(dlg); });
   history.pushState({ venster: dlg.id }, "");
   let terug = false;
   const pop = () => { terug = true; dlg.close(); };
   window.addEventListener("popstate", pop, { once: true });
-  dlg.addEventListener("close", () => { window.removeEventListener("popstate", pop); if (!terug) history.back(); }, { once: true });
+  dlg.addEventListener("close", () => { window.removeEventListener("popstate", pop); if (!terug) stapTerug(); }, { once: true });
 }
 export async function zoekMail(r) { vanZoeken("mail"); mail.vanZoeken = true; await openMessage(r.id); }
 export async function zoekContact(r) { loaded.contacten = true; vanZoeken("contacten"); await features.contacts.open(r.id); }

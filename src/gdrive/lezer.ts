@@ -39,6 +39,8 @@ export interface Lezer {
   openDaar?: (k: Koppeling, d: { drive_id: string; is_map: number }, account: string) => Promise<string | null>;
   /** `veranderd` noemt zelf ook alles wat er in een nieuwe map staat. */
   mappenZelf?: boolean;
+  /** Ook alvast voor iemand die zijn uitnodiging nog niet gebruikte. */
+  vooraf?: boolean;
   /** Zo lang zit er tussen twee keer kijken (ms). Zonder dit: tien minuten. */
   elke?: (token: string | null) => number;
 }

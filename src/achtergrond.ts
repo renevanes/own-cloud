@@ -15,6 +15,9 @@ import { runtime } from "./cluster/runtime.js";
 import { db } from "./db.js";
 import { documentenTeLezen } from "./documenttekst.js";
 import { doeNu, gaVerder, magStil, TAKEN, taakStand, zetStil, type Taak } from "./druk.js";
+import { kickBedrijf } from "./bedrijfover/index.js";
+import { mailTeHalen } from "./bedrijfover/mail.js";
+import { huidig } from "./bedrijfover/stand.js";
 import { kijkNu } from "./bijhouden/index.js";
 import { bestandenTeHalen, gauw, LATEN } from "./gdrive/index.js";
 import { gmailConfig, kickGmail, readStatus } from "./gmail/sync.js";
@@ -34,6 +37,7 @@ const NOG: Record<Taak, () => number | null | undefined> = {
   mailkopie: () => (koppelt().length ? koppelt().reduce((n, b) => { const p = stand(b.id).progress; return n + (p ? Math.max(0, p.total - p.done) : 0); }, 0) : null),
   gmail: () => { if (gmailConfig().mode === "uit") return null; const s = readStatus().initialSync; return s ? Math.max(0, s.total - s.done) : 0; },
   gdrive: () => (db.prepare(`SELECT 1 FROM gdrive_bron b WHERE b.aan = 1 OR ${LATEN} LIMIT 1`).get() ? bestandenTeHalen() : null),
+  bedrijfover: () => (huidig()?.gestart ? mailTeHalen() : null),
   bijhouden: () => (db.prepare("SELECT 1 FROM bijhouden_plek WHERE aan = 1 LIMIT 1").get() ? 0 : null),
   fototekst: inRij("media_jobs"),
   scans: inRij("file_text"),
@@ -54,6 +58,7 @@ const FOUT: Partial<Record<Taak, () => string | null>> = {
   mailkopie: () => koppelt().map((b) => stand(b.id).error).find(Boolean) ?? null,
   gmail: () => readStatus().error,
   gdrive: () => (db.prepare(`SELECT COALESCE(k.fout, b.fout) AS f FROM gdrive_bron b JOIN koppelingen k ON k.id = b.koppeling_id WHERE (b.aan = 1 OR ${LATEN}) AND f IS NOT NULL LIMIT 1`).pluck().get() as string | undefined) ?? null,
+  bedrijfover: () => { const o = huidig(); return (o && ((db.prepare("SELECT fout FROM koppelingen WHERE id = ?").pluck().get(o.koppeling_id) as string | null | undefined) ?? o.fout)) ?? null; },
   bijhouden: () => (db.prepare("SELECT COALESCE(k.fout, b.fout) AS f FROM bijhouden_bron b JOIN koppelingen k ON k.id = b.koppeling_id WHERE b.gekozen = 1 AND f IS NOT NULL LIMIT 1").pluck().get() as string | undefined) ?? null,
 };
 /** Wat niet binnen een paar tellen uit zichzelf begint. De rest kijkt elke tien seconden of er werk is. */
@@ -61,6 +66,7 @@ const BEGIN = new Map<Taak, () => unknown>(Object.entries({
   gmail: () => gmailConfig().mode !== "uit" && kickGmail(),
   mailkopie: () => kickKopie(koppelt().map((b) => b.id)),
   gdrive: () => { db.prepare(`UPDATE gdrive_bron AS b SET gekeken = 0, wacht = 0 WHERE b.aan = 1 OR ${LATEN}`).run(); gauw(); },
+  bedrijfover: kickBedrijf,
   bijhouden: () => kijkNu(),
   inpakken: snelInpakken,
 } satisfies Partial<Record<Taak, () => unknown>>) as [Taak, () => unknown][]);
