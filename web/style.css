@@ -449,6 +449,8 @@ input[type=search]:focus { background-color: var(--panel); }
 .zoek-kop { display: flex; align-items: center; justify-content: space-between; min-height: 40px; }
 .zoek-kop h3 { margin: 0; font-size: 15px; }
 .zoek-kop .link { min-height: 40px; }
+.zoek-recent .file-row { min-height: 48px; }
+.zoek-onthoud .link { min-height: 44px; margin-right: 8px; }
 .zoek-fotos { display: grid; grid-template-columns: repeat(auto-fill, minmax(110px, 1fr)); gap: 6px; }
 .zoek-foto { position: relative; aspect-ratio: 1; padding: 0; min-height: 0; overflow: hidden; border-radius: 10px; background: var(--sunk); font-size: 12px; }
 .zoek-foto img { width: 100%; height: 100%; object-fit: cover; }

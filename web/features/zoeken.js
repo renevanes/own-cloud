@@ -2,17 +2,19 @@ import { icoon } from "/shared/iconen.js";
 import { datumTijd } from "/shared/weergave.js";
 import { phoneScreen } from "./fold.js";
 import { wijsAan } from "./wijzen.js";
+import { createZoekrecent } from "./zoekrecent.js";
 
 /**
  * Eén zoekbalk voor alles (src/zoeken.ts). Zonder keuze van elk onderdeel de beste paar; kies je een onderdeel, dan alles daarvan
  * per bladzijde. `openers` weet per soort hoe je een resultaat opent; een resultaat met een eigen adres (naar) heeft dat niet nodig.
  */
-export function createZoeken({ api, esc, openers }, delen) {
+export function createZoeken({ api, esc, me, openers }, delen) {
   const $ = (s, el = document) => el.querySelector(s), veld = $("#zoekQ"), lijst = $("#zoekLijst"), soorten = $("#zoekSoorten"), status = $("#zoekStatus"), pager = $("#zoekPager");
   const st = { overal: false, q: "", soort: "", blad: 0, groepen: [], tellers: [] };
   let beurt = 0, timer;
   // Eerst in de omgeving die open staat; met één tik overal.
   const omg = () => (st.overal ? null : delen.omgevingen.open());
+  const recent = createZoekrecent({ api, esc, me, omgeving: () => delen.omgevingen.open()?.id });
   const waar = document.createElement("p"); waar.className = "muted zoek-waar"; soorten.after(waar);
   waar.onclick = (e) => { if (e.target.closest("button")) { st.overal = !st.overal; st.blad = 0; zoek(); } };
   function tekenWaar() {
@@ -57,7 +59,7 @@ export function createZoeken({ api, esc, openers }, delen) {
     const wanneer = !r.datum ? "" : g.soort === "agenda" && !r.heleDag ? datumTijd(r.datum) : dag(r.datum);
     const icon = g.soort === "bestanden" ? (r.isMap ? "map" : /^image/.test(r.soort) ? "foto" : "bestand") : r.icoon ?? g.icoon;
     if (r.alleen === "app") r = { ...r, tekst: "In de app op je telefoon" };
-    return `<li><button type="button" class="file-row" data-soort="${esc(g.soort)}" data-i="${i}">${r.beeld ? `<span class="tegel album"><img loading="lazy" src="/api/photos/${Number(r.beeld)}/thumb" alt=""></span>` : `<span class="tegel">${icoon(icon)}</span>`}<span class="grow"><b>${omg() ? "" : delen.omgevingen.stipVan(r.omgeving)}${esc(r.titel)}</b><small>${[wanneer, r.sub, r.tekst].filter(Boolean).map(esc).join(" · ")}</small></span></button></li>`;
+    return `<button type="button" class="file-row" data-soort="${esc(g.soort)}" data-i="${i}">${r.beeld ? `<span class="tegel album"><img loading="lazy" src="/api/photos/${Number(r.beeld)}/thumb" alt=""></span>` : `<span class="tegel">${icoon(icon)}</span>`}<span class="grow"><b>${omg() ? "" : delen.omgevingen.stipVan(r.omgeving)}${esc(r.titel)}</b><small>${[wanneer, r.sub, r.tekst].filter(Boolean).map(esc).join(" · ")}</small></span></button>`;
   };
   const foto = (r, i) => `<button type="button" class="zoek-foto" data-soort="fotos" data-i="${i}" aria-label="${esc(`${r.titel}, ${dag(r.datum)}`)}">${r.has_thumb ? `<img loading="lazy" src="/api/photos/${r.id}/thumb" alt="">` : `<span>${esc(r.titel)}</span>`}${r.is_video ? icoon("speel", "klein vol") : ""}</button>`;
 
@@ -73,13 +75,14 @@ export function createZoeken({ api, esc, openers }, delen) {
   function teken(tekst) {
     status.textContent = tekst; status.hidden = !tekst;
     const raak = st.groepen.filter((g) => g.items.length), aantal = verdeel(raak), knoppen = st.tellers.filter((t) => t.totaal);
-    $("#zoekUitleg").hidden = !!st.q;
+    const laatst = st.q ? "" : recent.html((x, i) => regel(x, x.r, i));
+    $("#zoekUitleg").hidden = !!(st.q || laatst);
     soorten.hidden = !st.soort && knoppen.length < 2;
     soorten.innerHTML = [{ soort: "", titel: "Alles" }, ...knoppen].map((t) => `<button type="button" class="ghost" data-kies="${esc(t.soort)}" aria-pressed="${t.soort === st.soort}">${esc(t.titel)}${t.totaal ? ` <span class="muted">${t.totaal}</span>` : ""}</button>`).join("");
-    lijst.innerHTML = raak.map((g) => {
+    lijst.innerHTML = laatst || raak.map((g) => {
       const items = st.soort ? g.items : g.items.slice(0, aantal.get(g.soort));
       const kop = st.soort ? "" : `<div class="zoek-kop"><h3>${esc(g.titel)}</h3>${g.totaal > items.length ? `<button type="button" class="link" data-kies="${esc(g.soort)}">Alle ${g.totaal}</button>` : ""}</div>`;
-      return kop + (g.soort === "fotos" ? `<div class="zoek-fotos">${items.map(foto).join("")}</div>` : `<ul class="file-list">${items.map((r, i) => regel(g, r, i)).join("")}</ul>`);
+      return kop + (g.soort === "fotos" ? `<div class="zoek-fotos">${items.map(foto).join("")}</div>` : `<ul class="file-list">${items.map((r, i) => `<li>${regel(g, r, i)}</li>`).join("")}</ul>`);
     }).join("");
     const bladen = st.soort ? Math.ceil((st.groepen[0]?.totaal ?? 0) / perBlad()) : 0;
     pager.hidden = bladen < 2; $("span", pager).textContent = `${st.blad + 1} van ${bladen}`;
@@ -89,23 +92,42 @@ export function createZoeken({ api, esc, openers }, delen) {
   const kies = (soort) => { st.soort = soort; st.blad = 0; zoek(); $("#tab-zoeken").scrollTop = 0; };
   const nieuw = () => { clearTimeout(timer); const q = veld.value.trim(); if (q === st.q) return; Object.assign(st, { q, overal: false, soort: "", blad: 0 }); zoek(); };
   veld.oninput = () => { clearTimeout(timer); timer = setTimeout(nieuw, 250); };
-  $("#zoekForm").onsubmit = (e) => { e.preventDefault(); nieuw(); veld.blur(); }; // toetsenbord weg, resultaten in beeld
+  $("#zoekForm").onsubmit = (e) => { e.preventDefault(); nieuw(); recent.vraag(st.q); veld.blur(); }; // toetsenbord weg, resultaten in beeld
   soorten.onclick = (e) => { const b = e.target.closest("[data-kies]"); if (b) kies(b.dataset.kies); };
   pager.onclick = (e) => { const b = e.target.closest("[data-blad]"); if (b) { st.blad += Number(b.dataset.blad); zoek(); $("#tab-zoeken").scrollTop = 0; } };
+  const openResultaat = async (soort, r, items) => { if (openers[soort]) await openers[soort](r, items); else if (r.naar) await wijsAan(r); };
+  /** Een tik in de lijst met wat je het laatst zocht en opende. */
+  async function uitRecent(knop) {
+    const { recent: doe, wat, nr, q } = knop.dataset;
+    if (doe === "vraag") { veld.value = q; nieuw(); return recent.vraag(q); }
+    if (doe === "weg") recent.haalWeg(wat, Number(nr)); else if (doe === "wis") recent.wis(); else recent.zet(doe === "aan");
+    teken("");
+  }
+  async function openRecent(i) {
+    const x = recent.pak(i); if (!x) return;
+    if (!(await recent.nogEr(x))) { recent.haalWeg("geopend", i); return teken(`“${x.r.titel}” is er niet meer.`); }
+    recent.geopend(x.soort, x.icoon, { ...x.r, omgeving: x.omg ?? undefined }, true);
+    await openResultaat(x.soort, x.r, [x.r]);
+  }
   lijst.onclick = async (e) => {
+    const knop = e.target.closest("[data-recent]"); if (knop) return uitRecent(knop);
     const meer = e.target.closest("[data-kies]"); if (meer) return kies(meer.dataset.kies);
     const b = e.target.closest("[data-i]"); if (!b) return;
+    if (!st.q) return openRecent(Number(b.dataset.i)).catch((err) => { status.hidden = false; status.textContent = err.message; });
     const g = st.groepen.find((x) => x.soort === b.dataset.soort), r = g?.items[Number(b.dataset.i)]; if (!r) return;
-    try { if (openers[g.soort]) await openers[g.soort](r, g.items); else if (r.naar) await wijsAan(r); }
+    recent.vraag(st.q); recent.geopend(g.soort, g.icoon, g.soort === "fotos" && r.has_thumb ? { ...r, beeld: r.id } : r, st.overal);
+    try { await openResultaat(g.soort, r, g.items); }
     catch (err) { status.hidden = false; status.textContent = err.message; }
   };
   matchMedia("(max-width: 900px)").addEventListener("change", () => { if (st.q) { st.blad = 0; zoek(); } });
 
   return {
     /** Een andere omgeving geopend: dezelfde zoekopdracht, daar. */
-    wissel() { st.overal = false; st.blad = 0; if (st.q) zoek(); },
+    wissel() { st.overal = false; st.blad = 0; if (st.q) zoek(); else teken(""); },
     /** Terug van een resultaat: je zoekwoord staat er nog; de lijst wordt stil ververst. */
-    show() { if (st.q) zoek(); else veld.focus(); },
+    show() { if (st.q) return zoek(); teken(""); veld.focus(); },
+    /** Bij uitloggen: niets blijft op dit apparaat staan. */
+    vergeet: recent.vergeet,
   };
 }
 
