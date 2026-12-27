@@ -20,7 +20,7 @@ import { createElders } from "./elders.js";
 import { schermHoogte } from "/shared/schermhoogte.js";
 
 /** Bestanden: mappen en documenten in je cloud (src/bestanden), en wat bij een andere dienst blijft staan (elders.js). De map waarin je bent staat in het adres: #bestanden/12. */
-export function createBestanden({ api, esc, me, offline, mailen, akkoord, bijlage, foto, afdrukken, omgevingen, kiesMap, gedrag, houdBij }) {
+export function createBestanden({ api, esc, me, offline, mailen, akkoord, bijlage, foto, afdrukken, omgevingen, papieren, kiesMap, gedrag, houdBij }) {
   const $ = (s, el = document) => el.querySelector(s), tab = $("#tab-bestanden"), list = $("#fileList"), pager = $("#filesPager"), busy = $("#filesBusy"), note = $("#filesNote");
   const st = { map: null, /** ergens anders: { bron, map } */ daar: null, trash: false, shared: false, from: null, invites: [], count: 0, q: "", page: 0, total: 0, items: [], path: [], days: 30 };
   let turn = 0, zoekDaar = "";
@@ -120,6 +120,7 @@ export function createBestanden({ api, esc, me, offline, mailen, akkoord, bijlag
         f.isMap ? (st.offline ? "" : `<li><a class="meer-row" href="/api/bestanden/${f.id}/zip" download="${esc(f.naam)}.zip" data-close>${icoon("download")}<span class="grow">Alles downloaden</span></a></li>`) : `<li><a class="meer-row" href="${esc(url(f, true))}" download="${esc(f.naam)}" data-close>${icoon("download")}<span class="grow">Downloaden</span></a></li>`,
         f.isMap || st.offline ? "" : act("mail", "mail", "Mailen"),
         f.soort === "application/pdf" && !st.offline && me()?.onderdelen?.includes("pdf") ? act("pdf", "schrijf", "Bladzijden, tekst en handtekening") : !f.isMap && !st.offline && NAAR_PDF.test(f.naam) && me()?.onderdelen?.includes("pdf") ? act("pdf", "tekst", "Pdf van maken") : "",
+        f.isMap || st.offline || st.shared || st.from ? "" : papieren().actie(act),
         bewerkbaar(f) ? act("foto", "weergave", "Foto bewerken") : "",
         f.isMap || !offline.can() ? "" : offline.has(f.id) ? act("forget", "offline", "Niet meer offline bewaren") : act("keep", "offline", "Offline bewaren"),
         st.offline || st.trash || !(st.shared || f.map === null) ? "" : omgevingen().regel("bestand", f.id, f.omgeving),
@@ -136,6 +137,7 @@ export function createBestanden({ api, esc, me, offline, mailen, akkoord, bijlag
         if (a === "plek") return opslagplek(f);
         if (a === "template") { await bewerken.alsSjabloon(f, url(f)); dialog.close(); await load(); return say("Staat bij je sjablonen. Je kiest het bij Nieuw."); }
         if (a === "akkoord") { await akkoord(f); return dialog.close(); }
+        if (a === "papier") { await papieren().zetErin({ bestand: f.id }); return dialog.close(); }
         if (a === "mail") return mail(f);
         if (a === "pdf") { const naar = () => { location.hash = `deel/pdf/${f.id}`; }; dialog.close(); if (!viewer.open) return naar(); addEventListener("popstate", naar, { once: true }); return closeViewer(); }
         if (a === "foto") { await bewerkFoto(f); return dialog.close(); }
@@ -343,4 +345,4 @@ export function createBestanden({ api, esc, me, offline, mailen, akkoord, bijlag
 }
 
 /** Hoe dit onderdeel in de app komt: zie index.js. */
-export const onderdeel = { maak: (c, delen) => createBestanden({ ...c, omgevingen: () => delen.omgevingen, gedrag: () => delen.bestandengedrag, kiesMap: (o) => delen.bijlagen.kiesMap(o), offline: delen.offline.files, mailen: (f) => delen.bijlagen.mailen([f]), akkoord: async (f) => (await delen.uitbreidingen.laad("team")).vraagAkkoord(f), bijlage: (f) => delen.bijlagen.acties(f), afdrukken: (...a) => delen.afdrukken.print(...a), foto: (f, klaar) => delen.fotobewerken.openBestand(f, klaar) }) };
+export const onderdeel = { maak: (c, delen) => createBestanden({ ...c, omgevingen: () => delen.omgevingen, papieren: () => delen.papieren, gedrag: () => delen.bestandengedrag, kiesMap: (o) => delen.bijlagen.kiesMap(o), offline: delen.offline.files, mailen: (f) => delen.bijlagen.mailen([f]), akkoord: async (f) => (await delen.uitbreidingen.laad("team")).vraagAkkoord(f), bijlage: (f) => delen.bijlagen.acties(f), afdrukken: (...a) => delen.afdrukken.print(...a), foto: (f, klaar) => delen.fotobewerken.openBestand(f, klaar) }) };

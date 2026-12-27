@@ -22,7 +22,7 @@ const schoon = (tekst: string) => tekst.replace(/[\u00a0\t\r]/g, " ").split("\n"
 // ───────── Waarden ─────────
 
 const MAANDEN: Record<string, number> = { jan: 1, feb: 2, mrt: 3, maa: 3, mar: 3, apr: 4, mei: 5, may: 5, jun: 6, jul: 7, aug: 8, sep: 9, okt: 10, oct: 10, nov: 11, dec: 12 };
-const DATUM = "\\d{4}-\\d{2}-\\d{2}|\\d{1,2}[-/. ](?:\\d{1,2}|(?:jan|feb|mrt|maa|mar|apr|mei|may|jun|jul|aug|sep|okt|oct|nov|dec)[a-z]{0,7})\\.?[-/. ](?:\\d{4}|\\d{2})(?!\\d)";
+export const DATUM = "\\d{4}-\\d{2}-\\d{2}|\\d{1,2}[-/. ](?:\\d{1,2}|(?:jan|feb|mrt|maa|mar|apr|mei|may|jun|jul|aug|sep|okt|oct|nov|dec)[a-z]{0,7})\\.?[-/. ](?:\\d{4}|\\d{2})(?!\\d)";
 /** "5-10-2026", "05/10/26", "5 oktober 2026" en "2026-10-05" worden "2026-10-05"; anders null. */
 export function leesDatum(s: string): string | null {
   const v = s.trim().toLowerCase(), iso = /^(\d{4})-(\d{2})-(\d{2})$/.exec(v), m = iso ? null : /^(\d{1,2})[-/. ]([a-z]{3,10}|\d{1,2})\.?[-/. ](\d{4}|\d{2})$/.exec(v);
@@ -31,7 +31,7 @@ export function leesDatum(s: string): string | null {
   const x = new Date(Date.UTC(j, mnd - 1, d));
   return j >= 2000 && j <= 2100 && x.getUTCMonth() === mnd - 1 && x.getUTCDate() === d ? x.toISOString().slice(0, 10) : null;
 }
-const BEDRAG = "-?\\d{1,3}(?:[. ]\\d{3}){1,3},\\d{2}(?![\\d.,]\\d|\\d)|-?\\d{1,3}(?:,\\d{3}){1,3}\\.\\d{2}(?![\\d.,]\\d|\\d)|-?\\d{1,9}[.,]\\d{2}(?![\\d.,]\\d|\\d)";
+export const BEDRAG = "-?\\d{1,3}(?:[. ]\\d{3}){1,3},\\d{2}(?![\\d.,]\\d|\\d)|-?\\d{1,3}(?:,\\d{3}){1,3}\\.\\d{2}(?![\\d.,]\\d|\\d)|-?\\d{1,9}[.,]\\d{2}(?![\\d.,]\\d|\\d)";
 /** "1.234,56", "1,234.56" en "12.50" naar centen; anders null. */
 export function leesBedrag(s: string): number | null {
   const m = /^(-?)([\d., ]{1,20})[.,](\d{2})$/.exec(s.trim()); if (!m) return null;
