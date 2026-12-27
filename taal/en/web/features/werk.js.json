@@ -170,5 +170,6 @@
  "Daarna zie je alleen dit bedrijf. Bovenin wissel je weer.": "After that you only see this company. Switch again at the top.",
  "{0} van {1}": "{0} of {1}",
  "<b>{0} uur</b>{1}": "<b>{0} hours</b>{1}",
- "{0} uur{1}": "{0} hours{1}"
+ "{0} uur{1}": "{0} hours{1}",
+ "Vorige week": "Last week"
 }

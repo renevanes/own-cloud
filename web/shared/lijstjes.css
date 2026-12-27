@@ -12,7 +12,6 @@
 #noteDoen { display: flex; flex-wrap: wrap; gap: 4px; padding-top: 8px; }
 #noteDoen .ghost { padding: 6px 8px; font-size: 14px; }
 #noteDoen select { width: auto; max-width: 220px; font-size: 14px; }
-.cal-grid .day:has(.weeknr) { position: relative; }
-.cal-grid .weeknr { position: absolute; right: 4px; top: 4px; font-size: 10px; color: var(--muted); }
-.day-list.lijst .dag { margin: 16px 0 6px; font-size: 14px; }
+.day-list.lijst .dag { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin: 16px 0 6px; font-size: 14px; }
+.day-list.lijst .dag > span::first-letter { text-transform: uppercase; }
 .day-list.lijst .dag:first-of-type { margin-top: 6px; }

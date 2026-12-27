@@ -1,0 +1,3 @@
+Weeknummers in de agenda staan nu duidelijk in een eigen kolom, los van de dagen. Tik op een weeknummer om die week te openen.
+De agenda kun je nu zien per dag, 3 dagen, werkweek, week, maand of jaar, of als lijst. Tik op de knop met de weergave, naast Vandaag.
+Op een tablet staan de namen van afspraken in de maand, en op een groot scherm staat de gekozen dag ernaast. Op je telefoon kies je zelf voor stippen of namen.

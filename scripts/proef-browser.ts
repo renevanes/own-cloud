@@ -97,8 +97,9 @@ if (process.argv[2] === "cloud") {
     await meet("Zoeken in mail", "$('#mailQ').value = 'factuur vergadering'; $('#messages').innerHTML = ''; $('#mailSearch').requestSubmit()", "document.querySelectorAll('#messages li').length > 0");
     await meet("Agenda openen", tab("agenda"), "$('#calGrid .day')");
     await meet("Volgende maand", "window.t = $('#calTitle').textContent; $('#calNext').click()", "$('#calTitle').textContent !== window.t");
-    await meet("Naar de week", tik("#calMode"), "!$('#calWeek').hidden && $('.week-ev, .week-kolom')");
-    await meet("Naar de lijst", tik("#calMode"), "!$('#dayList').hidden && $('#dayList .item')");
+    const weergave = (w: string) => `${tik("#calMode")}; ${tik(`#agendaWeergaveDlg [data-weergave=${w}]`)}`;
+    await meet("Naar de week", weergave("week"), "!$('#calWeek').hidden && $('.week-ev, .week-kolom')");
+    await meet("Naar het jaar", weergave("jaar"), "$('.jaar-maand')"); await meet("Naar de lijst", weergave("lijst"), "!$('#dayList').hidden && $('#dayList .item')");
     await meet("Een afspraak openen", tik("#dayList .item[data-i]"), "$('#eventDlg').open");
     await page.keyboard.press("Escape"); await page.waitForFunction(() => !(document.querySelector("#eventDlg") as HTMLDialogElement).open);
     const beeldig = "[...document.querySelectorAll('#photoGrid img')].filter((i) => { const r = i.getBoundingClientRect(); return r.bottom > 0 && r.top < innerHeight; }).every((i) => i.complete && i.naturalWidth)";

@@ -1,4 +1,4 @@
-/** De agenda per week: uren naar beneden, dagen naast elkaar. Het vak schuift zelf, de pagina niet. */
+/** De agenda per uur: uren naar beneden, één tot zeven dagen naast elkaar. Het vak schuift zelf, de pagina niet. */
 const HOUR = 44;
 const minutes = (ms) => { const d = new Date(ms); return d.getHours() * 60 + d.getMinutes(); };
 
@@ -17,7 +17,8 @@ export function columns(items) {
   return sorted;
 }
 
-export function drawWeek(root, { days, events, bounds, tasksOn, color, esc, names, begin = 7 }) {
+/** `strook` = de dagen die erboven staan als dat er meer zijn dan je ziet (bij één dag de hele week); `weken` = de weeknummers in de hoek. */
+export function drawWeek(root, { days, strook = null, events, bounds, tasksOn, color, esc, tijd, weken = [], begin = 7 }) {
   const today = new Date().toDateString(), keep = root.querySelector(".week-uren")?.scrollTop;
   const per = days.map((d) => {
     const start = d.getTime(), next = new Date(d); next.setDate(d.getDate() + 1); const end = next.getTime();
@@ -25,10 +26,14 @@ export function drawWeek(root, { days, events, bounds, tasksOn, color, esc, name
     const timed = here.filter(({ e }) => !e.all_day).map(({ e, i, b }) => { const from = b[0] <= start ? 0 : minutes(b[0]); return { e, i, from, to: b[1] >= end ? 1440 : Math.max(from + 25, minutes(b[1])) }; });
     return { d, start, all: here.filter(({ e }) => e.all_day), timed: columns(timed), tasks: tasksOn(d) };
   });
-  root.innerHTML = `<div class="week-kop"><span></span>${per.map((p, i) => `<div class="${p.d.toDateString() === today ? "today" : ""}"><small>${names[i]}</small><span class="num">${p.d.getDate()}</span></div>`).join("")}</div>
+  const ruim = days.length <= 3, kop = strook ?? days, dag = (d) => `<button type="button" data-geen-icoon data-dag="${d.getTime()}" class="${d.toDateString() === today ? "today" : ""}${strook && d.getTime() === days[0].getTime() ? " sel" : ""}" ${strook && d.getTime() === days[0].getTime() ? 'aria-current="date"' : ""} aria-label="${d.toLocaleDateString("nl-NL", { weekday: "long", day: "numeric", month: "long" })}"><small>${d.toLocaleDateString("nl-NL", { weekday: "short" })}</small><span class="num">${d.getDate()}</span></button>`;
+  /** Zijn er weinig dagen, dan is er plek voor de tijd en de plaats. */
+  const erbij = (e) => (ruim ? `<small>${tijd(e.occurrence_start)} – ${tijd(e.occurrence_end)}${e.location ? ` · ${esc(e.location)}` : ""}</small>` : "");
+  root.style.setProperty("--dagen", days.length); root.classList.toggle("ruim", ruim);
+  root.innerHTML = `<div class="week-kop" style="--dagen:${kop.length}">${weken.length ? `<span class="week-nr" title="Weeknummer"><small>wk</small>${weken.map((w) => `<b>${w}</b>`).join("")}</span>` : "<span></span>"}${kop.map(dag).join("")}</div>
     ${per.some((p) => p.all.length || p.tasks) ? `<div class="week-dag"><span></span>${per.map((p) => `<div>${p.all.map(({ e, i }) => `<button type="button" class="week-ev" data-geen-icoon data-i="${i}" style="background:${color(e.calendar_id)}">${esc(e.title)}</button>`).join("")}${p.tasks ? `<a href="#taken" class="week-taak">${p.tasks} ${p.tasks === 1 ? "taak" : "taken"}</a>` : ""}</div>`).join("")}</div>` : ""}
     <div class="week-uren" tabindex="0" aria-label="Afspraken per uur"><div class="week-vlak" style="height:${24 * HOUR}px"><div class="week-tijd">${Array.from({ length: 23 }, (_, h) => `<small style="top:${(h + 1) * HOUR}px">${h + 1}</small>`).join("")}</div>
-      ${per.map((p) => `<div class="week-kolom" data-ms="${p.start}">${p.timed.map((x) => `<button type="button" class="week-ev" data-geen-icoon data-i="${x.i}" style="background:${color(x.e.calendar_id)};top:${x.from / 60 * HOUR}px;height:${(x.to - x.from) / 60 * HOUR - 2}px;left:${x.col / x.of * 100}%;width:${100 / x.of}%"><b>${esc(x.e.title)}</b></button>`).join("")}${p.d.toDateString() === today ? `<i class="week-nu" style="top:${minutes(Date.now()) / 60 * HOUR}px"></i>` : ""}</div>`).join("")}</div></div>`;
+      ${per.map((p) => `<div class="week-kolom" data-ms="${p.start}">${p.timed.map((x) => `<button type="button" class="week-ev${x.to - x.from < 50 ? " laag" : ""}" data-geen-icoon data-i="${x.i}" style="background:${color(x.e.calendar_id)};top:${x.from / 60 * HOUR}px;height:${(x.to - x.from) / 60 * HOUR - 2}px;left:${x.col / x.of * 100}%;width:${100 / x.of}%"><b>${esc(x.e.title)}</b>${erbij(x.e)}</button>`).join("")}${p.d.toDateString() === today ? `<i class="week-nu" style="top:${minutes(Date.now()) / 60 * HOUR}px"></i>` : ""}</div>`).join("")}</div></div>`;
   root.querySelector(".week-uren").scrollTop = keep ?? begin * HOUR;
 }
 /** Hoeveel minuten een sleep van `minuten` echt opschuift: het begin (of eind) komt op een kwartier, binnen de dag. Een klein beetje is niets. */

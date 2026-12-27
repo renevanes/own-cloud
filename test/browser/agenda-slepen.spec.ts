@@ -57,7 +57,7 @@ test.describe("met je vinger", () => {
 for (const width of [390, 1280]) test(`de agenda afdrukken (${width})`, async ({ page, request }) => {
   await klaar(page, request, width, [{ title: "Tandarts", start: dag(1, 10), end: dag(1, 11), location: "Dorp" }]);
   await page.evaluate(() => { (window as any).gedrukt = []; new MutationObserver((l) => l.forEach((m) => m.addedNodes.forEach((n: any) => { if (n.id === "afdrukvel") (window as any).gedrukt.push(n.srcdoc); }))).observe(document.body, { childList: true }); });
-  if (width < 900) { await expect(page.locator("#calPrint")).toBeHidden(); await page.locator("#calMode").click(); await page.locator("#calMode").click(); await page.locator("#dayList [data-agendas]").click(); await page.locator("#gezinDlg [data-afdruk]").click(); } else await page.locator("#calPrint").click();
+  if (width < 900) { await expect(page.locator("#calPrint")).toBeHidden(); await page.locator("#calMode").click(); await page.locator("#agendaWeergaveDlg [data-weergave=maand]").click(); await page.locator("#dayList [data-agendas]").click(); await page.locator("#gezinDlg [data-afdruk]").click(); } else await page.locator("#calPrint").click();
   const dlg = page.locator("#agendaAfdrukDlg"); await expect(dlg.locator("[data-soort]").first()).toContainText(width < 900 ? "maart 2027" : "Week 9"); await dlg.locator("[data-soort=maand]").click(); await expect(dlg).toBeHidden();
   const vel = await page.evaluate(() => (window as any).gedrukt[0] as string); expect(vel).toContain("<h1>maart 2027"); expect(vel).toContain("Tandarts"); expect(vel).toContain("size:A4 landscape");
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true); expect(errors).toEqual([]);
