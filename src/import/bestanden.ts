@@ -11,6 +11,7 @@ import path from "node:path";
 import type { Readable } from "node:stream";
 import sharp from "sharp";
 import { binnenIn } from "../omgevingen/binnen.js";
+import { alOud } from "../opslag/gebruik.js";
 import { addFile, blocked, childByName, createFolder, type FileRow } from "../bestanden/store.js";
 import { heeftFoto, metFoto } from "../contacten/foto.js";
 import { db } from "../db.js";
@@ -99,13 +100,13 @@ export class BestandenImport {
         this.gehad.set(sleutel, i);
         const meta = { owner: this.userId, parent, name: naam, size, sha256, updated: datum };
         if (er && er.sha256 === sha256 && er.size === size) { this.stand.skipped++; return; }
-        if (!er) { const r = addFile(tmp, meta); bestandErbij(r.file.id, this.userId); this.stand.added++; return; }
+        if (!er) { const r = addFile(tmp, meta); bestandErbij(r.file.id, this.userId); alOud(r.file.path, datum); this.stand.added++; return; }
         // Na het importeren is er hier zelf aan gewerkt als het later veranderde dan het binnenkwam.
         if (er.updated > er.created) { this.behouden++; this.stand.skipped++; return; }
         if (datum && datum < er.updated) { this.stand.skipped++; return; }
         const r = addFile(tmp, meta, true);
         db.prepare("UPDATE files SET created=? WHERE id=?").run(Math.max(Date.now(), r.file.updated), r.file.id);
-        this.stand.updated++;
+        alOud(r.file.path, datum); this.stand.updated++;
       } finally { release(); }
     } finally { fs.rmSync(tmp, { force: true }); }
   }

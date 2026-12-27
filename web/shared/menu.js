@@ -60,6 +60,7 @@ export const MENU = {
   ] },
   bewaren: { naam: "Opslag en gegevens", onder: "voorkeuren", regels: [
     { sec: "opslaggebruik", naam: "Opslag", sub: "Waar de ruimte aan opgaat, en opruimen", icoon: "opslag" },
+    { sec: "opslagsoorten", naam: "Soorten opslag", sub: "Snel, goedkoop of archief, met prijzen", icoon: "pakket", als: ["eigenaar"], ook: true },
     { sec: "tijdmachine", naam: "Tijdmachine", sub: "Terughalen wat je kwijt bent", icoon: "klok" },
     { sec: "appbackups", naam: "Back-ups van andere apps", sub: "Zoals sms en oproepen uit René Tools", icoon: "telefoon" },
     { sec: "offline", naam: "Offline op dit apparaat", sub: "Ook zonder internet lezen", icoon: "offline" },
@@ -110,6 +111,7 @@ export const MENU = {
     { sec: "clouds", naam: "Mijn clouds", sub: "Welke je gebruikt en hoe je er een instelt", icoon: "server" },
     { sec: "eigenserver", naam: "Eigen servers", sub: "Thuis of op kantoor, en wat je nodig hebt", icoon: "server" },
     { sec: "profiel", naam: "Profiel", sub: "Zuinig, snel of extra veilig", icoon: "weergave" },
+    { sec: "opslagsoorten", naam: "Soorten opslag", sub: "Snel, goedkoop of archief, met prijzen", icoon: "pakket" },
     { sec: "soevereiniteit", naam: "Soevereiniteit", sub: "Wie macht heeft over je cloud", icoon: "wereld" },
   ] },
   onderhoud: { naam: "Back-ups en updates", onder: "mijncloud", als: ["eigenaar"], regels: [

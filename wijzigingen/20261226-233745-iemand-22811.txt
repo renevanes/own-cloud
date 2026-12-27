@@ -1,3 +1,0 @@
-Bij Onderhoud en Wanneer bijwerken zie je nu stap voor stap hoe een update of een storing bij jouw cloud verloopt, met je eigen servers.
-Je ziet bij elke keuze wie hem maakte, wanneer en waarom, en je zet alles met één knop terug naar de standaard.
-Je kiest zelf hoe lang je cloud wacht voordat hij je een bericht stuurt, een stille server opnieuw start of vervangt, en hoe vaak er een extra server mag komen.

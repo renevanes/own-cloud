@@ -25,7 +25,7 @@ export async function drainMedia() {
         const photo = db.prepare("SELECT path,width,height,mime,size FROM photos WHERE id=? AND user_id=? AND deleted_at IS NULL").get(job.photo_id, job.user_id) as any;
         if (!photo) { db.prepare("DELETE FROM media_jobs WHERE id=?").run(job.id); return; }
         if ((photo.width ?? 0) * (photo.height ?? 0) > 40_000_000 || photo.size > 100 * 1024 ** 2) throw new Error("Foto is te groot voor tekstherkenning");
-        const file = await ensureLocal(photo.path); if (!file) throw new Error("Foto nog niet beschikbaar");
+        const file = await ensureLocal(photo.path, { stil: true }); if (!file) throw new Error("Foto nog niet beschikbaar");
         db.prepare("UPDATE media_jobs SET status='running',error=NULL,updated=? WHERE id=?").run(Date.now(), job.id);
         if (runtime.enabled && !(await runtime.waitDurable())) return;
         const result = await run(process.env.EIGEN_TESSERACT ?? "tesseract", [file, "stdout", "-l", process.env.EIGEN_OCR_LANGUAGES ?? "eng+nld"], { timeout: 60_000, maxBuffer: 2 * 1024 ** 2, env: { ...process.env, OMP_THREAD_LIMIT: "1" } });

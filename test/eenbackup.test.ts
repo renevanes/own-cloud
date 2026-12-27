@@ -36,7 +36,7 @@ test("minder back-ups telt mee in de prijs, staat in het advies en gaat nooit va
   assert.deepEqual([p.bedrag, p.nu, kenmerk(p)], [11, 17, "-opslag/kopie -opslag/parijs"]);
   assert.match(p.vanzelf!, /minder back-ups/); assert.match(p.waarom.join(" "), /Je houdt één back-up.*€ 6,00/);
   assert.deepEqual(inHetKort(p.servers, 1), ["1 server", "1 stad", "1 cloud", "1 back-up"]);
-  const van = (v: object) => tempo({ getSetting: () => JSON.stringify(v) } as never);
+  const van = (v: object) => tempo({ getSetting: (k: string) => (k === "plaats_voorkeur" ? JSON.stringify(v) : undefined) } as never)("files/x");
   assert.equal(van({ kopie: 0, opslag: 3 }), null, "met één back-up blijft alles op de server"); assert.equal(van({ opslag: 3 }), TEMPO[3]);
 });
 

@@ -48,7 +48,7 @@ async function vraag<T>(k: Koppeling, pad: string, zoek: Record<string, string>)
   return r.json<T>();
 }
 
-const VELDEN = "id,name,mimeType,parents,size,modifiedTime,sha256Checksum,trashed,capabilities(canDownload)";
+const VELDEN = "id,name,mimeType,parents,size,modifiedTime,viewedByMeTime,sha256Checksum,trashed,capabilities(canDownload)";
 const nummer = (id: string) => encodeURIComponent(id);
 
 const wortel = async (k: Koppeling) => (await vraag<{ id: string }>(k, "files/root", { fields: "id" })).id;

@@ -52,7 +52,6 @@
  "Werkopslag": "Main storage",
  "Van je server af: {0} grote bestanden, samen {1}. Open je er een, dan komt hij vanzelf terug.": "Moved off your server: {0} large files, {1} in total. Open one and it comes back by itself.",
  "Dit scheelt ongeveer {0} per maand aan opslag.": "This saves about {0} per month on storage.",
- "Kleine bestanden en voorbeelden van foto's blijven altijd op je server. Er blijft altijd een kopie die meteen opent. Niet elke aanbieder heeft goedkopere opslag.": "Small files and photo previews always stay on your server. There is always a copy that opens right away. Not every provider has cheaper storage.",
  "Oude bestanden": "Old files",
  "Gewoon: {0}": "Standard: {0}",
  "Goedkoper: {0}": "Cheaper: {0}",
@@ -70,5 +69,6 @@
  "Oude bestanden en het testen van de back-up gaan meteen in. Je servers en je aantal back-ups veranderen pas als je het advies doorvoert.": "Old files and backup tests start right away. Your servers and number of backups only change once you carry out the advice.",
  "Tijdens het verhuizen betaal je even voor allebei.": "During the move you briefly pay for both.",
  "<b>Je cloud kost daarna ongeveer {0} per maand</b>, nu {1}.{2}": "<b>Your cloud will then cost about {0} per month</b>, now {1}.{2}",
- "De back-up {0} bij {1} wordt niet meer gebruikt, maar kost nog geld. Gooi hem daar weg als je zeker weet dat je hem niet meer nodig hebt. Is hij beveiligd tegen wissen, dan kan dat pas na 30 dagen.{2}": "The backup {0} at {1} is no longer used, but still costs money. Delete it there once you are sure you no longer need it. If it is protected against deletion, that is only possible after 30 days.{2}"
+ "De back-up {0} bij {1} wordt niet meer gebruikt, maar kost nog geld. Gooi hem daar weg als je zeker weet dat je hem niet meer nodig hebt. Is hij beveiligd tegen wissen, dan kan dat pas na 30 dagen.{2}": "The backup {0} at {1} is no longer used, but still costs money. Delete it there once you are sure you no longer need it. If it is protected against deletion, that is only possible after 30 days.{2}",
+ "Per soort gegevens kiezen, prijzen en uitleg: <a>Soorten opslag</a>.": "Choose per kind of data, see prices and how it works: <a>Storage types</a>."
 }

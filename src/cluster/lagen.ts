@@ -8,7 +8,7 @@
  *   zuinig    een goedkopere klasse die ook meteen leest.
  *   archief   de goedkoopste klasse. Lezen kan pas na uren wachten, dus alleen voor een back-up, en nooit als enige kopie.
  *
- * Hoe snel dat gaat is een trede van het profiel (afweging.ts, `opslag`). De database, miniaturen en kleine bestanden doen niet mee.
+ * Hoe snel dat gaat is een trede van het profiel (afweging.ts, `opslag`), of een eigen keuze per soort gegevens (Keuzes). De database, miniaturen en kleine bestanden doen niet mee.
  */
 import type { StoreConfig } from "./stores.js";
 
@@ -29,6 +29,38 @@ export const SERVER_MIN = 1024 ** 2;
 export const KLASSE_MIN = 128 * 1024;
 /** Eén verzoek mag hooguit zo'n groot bestand overzetten (S3 CopyObject). */
 const KLASSE_MAX = 5 * 1024 ** 3;
+
+/** Soorten gegevens waar je apart voor kiest, en waar ze staan. De rest (database, miniaturen) blijft altijd snel. */
+export const SOORTEN = ["fotos", "mail", "bestanden"] as const;
+export type Soort = (typeof SOORTEN)[number];
+export const soortVan = (rel: string): Soort | null => (/^mail\/(raw|attachments)\//.test(rel) ? "mail" : rel.startsWith("photos/originals/") ? "fotos" : rel.startsWith("files/") ? "bestanden" : null);
+/** Doet dit bestand mee? Alleen wat mensen zelf bewaren; miniaturen, de uitgaande post en uploads die nog lopen niet. */
+export const doetMee = (rel: string) => soortVan(rel) !== null;
+
+export const WIJZEN = ["profiel", "snel", "goedkoop", "archief"] as const;
+export const DAGEN = [30, 90, 365] as const;
+export interface Keuze { wijze: (typeof WIJZEN)[number]; dagen: number }
+export type Keuzes = Record<Soort, Keuze>;
+/** Het tempo bij een eigen keuze; `profiel` volgt wat het profiel zegt. */
+export function tempoBij(k: Keuze | undefined, profiel: Tempo | null): Tempo | null {
+  if (!k || k.wijze === "profiel") return profiel;
+  return k.wijze === "snel" ? null : { dagen: k.dagen, backup: k.wijze === "archief" ? "archief" : "zuinig" };
+}
+/** Het tempo per bestand. undefined: hier is niets gekozen, dus blijft het zoals het is. */
+export type TempoVan = (rel: string) => Tempo | null | undefined;
+
+/** Vanaf deze grootte telt een bestand als groot. */
+export const GROOT = 100e6;
+export interface Gebruik { laatst: number; /** Op hoeveel verschillende dagen iemand het opende. */ dagen: number }
+/**
+ * Hoelang een bestand ongebruikt moet zijn. Met slim aan wegen grootte en gebruik mee: een groot bestand kost het meeste en gaat twee keer
+ * zo vroeg; wat iemand op minstens 3 of 10 dagen opende, komt vast nog eens terug en blijft twee of vier keer zo lang.
+ */
+export function wachtdagen(dagen: number, grootte: number, g: Gebruik | undefined, slim: boolean): number {
+  if (!slim) return dagen;
+  const n = g?.dagen ?? 0;
+  return Math.round(dagen * (n >= 10 ? 4 : n >= 3 ? 2 : grootte >= GROOT ? 0.5 : 1));
+}
 
 interface Klasse { naam: string; /** Euro per GB per maand, of null als we hem niet zeker weten. */ prijs: number | null; regios?: string[] }
 /**
@@ -63,9 +95,6 @@ export function laagVan(naam: string | undefined): Laag {
   return /^(ONEZONE_IA|STANDARD_IA|INTELLIGENT_TIERING|GLACIER_IR|EXPRESS_ONEZONE|HIGH_PERF|REDUCED_REDUNDANCY)$/.test(naam) ? "zuinig" : "archief";
 }
 
-/** Doet dit bestand mee? Alleen wat mensen zelf bewaren; miniaturen, de uitgaande post en uploads die nog lopen niet. */
-export const doetMee = (rel: string) => /^(mail\/(raw|attachments)|photos\/originals|files)\//.test(rel);
-
 /**
  * In welke laag een nieuw bestand in een back-up komt. Archief alleen als een andere opslag hetzelfde bestand altijd meteen kan
  * geven: hooguit één back-up staat in het archief, en er is altijd nog een opslag naast.
@@ -82,11 +111,11 @@ export interface Object_ { key: string; size: number; klasse?: string; at?: numb
 export type Lijsten = Map<string, Map<string, Object_>>;
 
 /** Hoeveel opslagplaatsen dit bestand hebben, met deze grootte, en hoeveel daarvan het meteen kunnen geven. */
-export function kopieen(lijsten: Lijsten, rel: string, grootte: number) {
+export function kopieen(lijsten: Lijsten, rel: string, grootte: number, /** Zo groot als het ingepakt in de opslag staat (klein.ts). */ klein?: number) {
   let aantal = 0, direct = 0;
   for (const l of lijsten.values()) {
     const o = l.get(rel);
-    if (o?.size !== grootte) continue;
+    if (!o || (o.size !== grootte && o.size !== klein)) continue;
     aantal++;
     if (laagVan(o.klasse) !== "archief") direct++;
   }
@@ -94,23 +123,25 @@ export function kopieen(lijsten: Lijsten, rel: string, grootte: number) {
 }
 
 /** Mag dit bestand van de schijf van de server? Er moeten twee andere kopieën zijn, en minstens één die meteen leest. */
-export function magVanServer(lijsten: Lijsten, rel: string, grootte: number) {
-  const k = kopieen(lijsten, rel, grootte);
+export function magVanServer(lijsten: Lijsten, rel: string, grootte: number, klein?: number) {
+  const k = kopieen(lijsten, rel, grootte, klein);
   return k.aantal >= 2 && k.direct >= 1;
 }
 
 /**
  * Welke bestanden in de werkopslag naar een andere klasse moeten. `gebruikt`: wanneer het bestand op de server voor het laatst open was,
- * of null als het daar niet staat. Tempo null: alles wat zuinig stond gaat terug naar gewoon.
+ * of null als het daar niet staat. `gebruik`: wat we van mensen weten; dat gaat voor. Tempo null: wat zuinig stond gaat terug naar gewoon.
  */
-export function teVerplaatsen(t: Tempo | null, s: Plek, lijsten: Lijsten, gebruikt: (rel: string) => number | null, nu: number): { rel: string; naar: Laag; grootte: number }[] {
+export function teVerplaatsen(tempo: TempoVan, s: Plek, lijsten: Lijsten, gebruikt: (rel: string) => number | null, nu: number, gebruik?: (rel: string) => Gebruik | undefined, slim = false): { rel: string; naar: Laag; grootte: number }[] {
   if (s.purpose !== "replica" || !klasse(s, "zuinig")) return [];
   const uit: { rel: string; naar: Laag; grootte: number }[] = [];
   for (const [rel, o] of lijsten.get(s.name) ?? []) {
     if (!doetMee(rel) || o.size < KLASSE_MIN || o.size > KLASSE_MAX) continue;
-    const laag = laagVan(o.klasse);
+    const laag = laagVan(o.klasse), t = tempo(rel);
+    if (t === undefined) continue;
     if (!t) { if (laag === "zuinig") uit.push({ rel, naar: "gewoon", grootte: o.size }); continue; }
-    if (laag !== "gewoon" || !o.at || nu - Math.max(o.at, gebruikt(rel) ?? 0) < t.dagen * 864e5) continue;
+    const g = gebruik?.(rel);
+    if (laag !== "gewoon" || !o.at || nu - (g?.laatst ?? Math.max(o.at, gebruikt(rel) ?? 0)) < wachtdagen(t.dagen, o.size, g, slim) * 864e5) continue;
     // De zuinige klasse staat bij Scaleway in één gebouw. Daarom alleen als het ook nog ergens anders staat.
     if (kopieen(lijsten, rel, o.size).aantal >= 2) uit.push({ rel, naar: "zuinig", grootte: o.size });
   }
@@ -125,4 +156,19 @@ export function telOp(s: Plek, objecten: Iterable<Object_>, gewonePrijs: number 
   const lagen = (Object.keys(bytes) as Laag[]).filter((l) => bytes[l]);
   const bekend = gewonePrijs !== null && lagen.every((l) => prijs(l) !== null), som = lagen.reduce((a, l) => a + bytes[l], 0);
   return { bytes, kosten: bekend ? lagen.reduce((a, l) => a + (bytes[l] / 1e9) * prijs(l)!, 0) : null, zonder: gewonePrijs === null ? null : (som / 1e9) * gewonePrijs };
+}
+
+/**
+ * Waar 100 GB nieuwe bestanden met dit tempo uiteindelijk staat, en wat dat per maand scheelt met de gewone klasse. Null als een prijs
+ * onbekend is. Volgt dezelfde regels als het bewaren zelf, dus het belooft niets wat je opslag niet kan.
+ */
+export function per100(t: Tempo | null, alle: Plek[], gewonePrijs: (naam: string) => number | null): { lagen: Laag[]; scheelt: number | null } {
+  const lagen = alle.map((s): Laag => (s.purpose === "backup" ? laagBijSchrijven(t, s, alle, "files/x", 1e9) : t && alle.length > 1 && klasse(s, "zuinig") ? "zuinig" : "gewoon"));
+  let scheelt: number | null = 0;
+  alle.forEach((s, i) => {
+    if (lagen[i] === "gewoon") return;
+    const gewoon = gewonePrijs(s.name), nu = klasse(s, lagen[i])?.prijs ?? null;
+    scheelt = scheelt === null || gewoon === null || nu === null ? null : scheelt + (gewoon - nu) * 100;
+  });
+  return { lagen, scheelt };
 }

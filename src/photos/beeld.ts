@@ -179,7 +179,7 @@ export async function beeld(p: FotoRij, maat: Maat, o: { schoon?: boolean; zonde
   const naam = `${p.sha256}${recept ? "-" + crypto.createHash("sha256").update(JSON.stringify(recept)).digest("hex").slice(0, 16) : ""}-${maat}${maat === "vol" ? ".jpg" : ".webp"}`;
   const uit = { file: path.join(MAP, naam), mime: maat === "vol" ? "image/jpeg" : "image/webp" };
   if (!fs.existsSync(uit.file)) {
-    const bron = await ensureLocal(p.path); if (!bron) return null;
+    const bron = await ensureLocal(p.path, { stil: maat === "mini" }); if (!bron) return null;
     // Een kleine gewone foto of een bewegend plaatje: niets te winnen met omzetten.
     if (maat === "groot" && !recept && !o.schoon && GEWOON.has(p.mime) && (p.mime === "image/gif" || p.size < 500_000)) return { file: bron, mime: p.mime };
     try { await bewaard(naam, (doel) => maakBeeld(bron, recept, maat, doel), maat === "vol" ? 1 : 2); }
@@ -212,7 +212,7 @@ export async function herstelMinis(aantal = 10): Promise<number> {
     const rijen = db.prepare("SELECT id, sha256, path FROM photos WHERE id > ? AND thumb_path IS NULL AND is_video = 0 AND (path LIKE '%.heic' OR path LIKE '%.heif') ORDER BY id LIMIT ?").all(vanaf, aantal) as { id: number; sha256: string; path: string }[];
     for (const r of rijen) {
       vanaf = r.id;
-      const bron = await ensureLocal(r.path); if (!bron) continue;
+      const bron = await ensureLocal(r.path, { stil: true }); if (!bron) continue;
       const doel = path.join(paths.photoThumbs, r.sha256.slice(0, 2), r.sha256 + ".webp");
       const maat = await boundedWork("thumbnails", 2, () => mini(bron, doel)).catch(() => null);
       if (!maat || !runtime.isLeader()) continue;

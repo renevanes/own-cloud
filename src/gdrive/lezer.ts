@@ -6,7 +6,7 @@ import type { Readable } from "node:stream";
 import type { Koppeling } from "../koppelingen/index.js";
 
 /** Een bestand of map bij de dienst. Mappen hebben MAP (keuze.ts) als soort. `versie` verandert zodra de inhoud anders is. */
-export interface DriveDing { id: string; name: string; mimeType: string; parents?: string[]; size?: string | number; modifiedTime?: string; sha256Checksum?: string; versie?: string; trashed?: boolean; capabilities?: { canDownload?: boolean } }
+export interface DriveDing { id: string; name: string; mimeType: string; parents?: string[]; size?: string | number; modifiedTime?: string; viewedByMeTime?: string; sha256Checksum?: string; versie?: string; trashed?: boolean; capabilities?: { canDownload?: boolean } }
 export interface Verandering { fileId?: string; removed?: boolean; file?: DriveDing }
 export interface Lijst { dingen: DriveDing[]; blad: string | null }
 export interface Lezer {

@@ -1,5 +1,23 @@
 [
   {
+    "version": "1.209",
+    "date": "2026-12-27",
+    "changes": [
+      "Kies zelf wanneer je cloud zich bijwerkt: op welke dagen en tijden, eerst even aankijken, een pauze, of één keer op een eigen moment. Dringende herstelversies komen dan toch meteen, tenzij je dat uitzet",
+      "Laat een nieuwe versie eerst proefdraaien op je reserve, terwijl je hoofdserver met de vorige versie klaarstaat. Gaat het mis, dan neemt hij het over en gaat alles terug. Je kiest zelf hoe lang bij Wanneer bijwerken",
+      "Zie per server welke versie hij echt draait en of hij meedoet, ook de scheidsrechter: Waar draai ik, bij Software",
+      "Kies je vangnet bij het bijwerken: een tijdelijke extra server in hetzelfde datacenter of bij een andere cloud neemt het even over. Heb je maar één server, dan blijft je cloud zo bereikbaar. Je profiel doet een voorstel, met wat het ongeveer kost",
+      "Bij Onderhoud en Wanneer bijwerken zie je nu stap voor stap hoe een update of een storing bij jouw cloud verloopt, met je eigen servers.",
+      "Je ziet bij elke keuze wie hem maakte, wanneer en waarom, en je zet alles met één knop terug naar de standaard.",
+      "Je kiest zelf hoe lang je cloud wacht voordat hij je een bericht stuurt, een stille server opnieuw start of vervangt, en hoe vaak er een extra server mag komen.",
+      "Nieuw scherm Soorten opslag: kies voor foto's, mail en bestanden of ze snel, goedkoop of in het archief staan. Je ziet de prijzen, waar alles nu staat en hoe het werkt.",
+      "Je cloud kijkt nu echt naar gebruik: wat je vaak opent blijft langer snel, grote bestanden die je niet opent gaan eerder naar goedkopere opslag.",
+      "Oude bestanden die je van Google Drive of OneDrive haalt, kunnen meteen goedkoop bewaard worden en vullen je server niet.",
+      "Bij Bestanden zie je waar een bestand of map bewaard wordt, en kies je zelf: altijd snel of liever goedkoop.",
+      "Inpakken en dubbele inhoud één keer bewaren kun je apart aan- en uitzetten."
+    ]
+  },
+  {
     "version": "1.208",
     "date": "2026-12-27",
     "changes": [

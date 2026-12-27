@@ -43,7 +43,7 @@ export function bronRoutes(app: FastifyInstance) {
     const f = getFile(req.params.id), { sha, n } = req.params;
     if (!f || f.user_id !== uid(req) || f.is_folder || f.deleted_at) throw fail(404, "Dit bestand staat niet meer in Bestanden");
     if (f.sha256 !== sha) throw fail(409, "Dit bestand is intussen gewijzigd");
-    const local = f.path ? await ensureLocal(f.path) : null;
+    const local = f.path ? await ensureLocal(f.path, { stil: true }) : null;
     if (!local) throw fail(404, "De inhoud van dit bestand is nu niet beschikbaar");
     const stuk = Buffer.alloc(Math.max(0, Math.min(DEEL, f.size - n * DEEL))), h = await fs.promises.open(local);
     try { for (let at = 0; at < stuk.length;) { const { bytesRead } = await h.read(stuk, at, stuk.length - at, n * DEEL + at); if (!bytesRead) throw fail(500, "Dit bestand is niet compleet"); at += bytesRead; } }
