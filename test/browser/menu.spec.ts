@@ -51,7 +51,7 @@ test("een gezinslid ziet niets van het beheer, ook niet via een oude link", asyn
 test("in de app: een cloud starten en aanbieden staan achteraan, en Mijn dienst alleen bij een aanbieder", async ({ page }) => {
   await alsApp(page, { console: true, dienstOwn: "https://dienst.test" }); await inloggen(page); await naar(page, "instellingen");
   expect(await rijen(page)).toContain("Mijn dienst"); await scherm(page).getByRole("button", { name: "Mijn dienst" }).click();
-  await scherm(page).locator('a[href="#instellingen/mijncloud"]').click(); await scherm(page).locator(".menu-voet").click(); await expect(page.locator("#schermTitel")).toHaveText("Nog een cloud");
+  await scherm(page).locator('a[href="#instellingen/mijncloud"]').click(); await scherm(page).locator('.menu-voet[href="#instellingen/nieuw"]').click(); await expect(page.locator("#schermTitel")).toHaveText("Nog een cloud");
   expect(await rijen(page)).toEqual(["Een andere cloud openen", "Zelf een cloud starten", "Aanbieder worden"]);
   await scherm(page).getByRole("button", { name: "Zelf een cloud starten" }).click();
   expect(await page.evaluate(() => (window as any).geopend)).toEqual([["openConsoleAt", "#aanbieder"], ["openConsole"]]);
