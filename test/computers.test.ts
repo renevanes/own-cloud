@@ -61,6 +61,16 @@ test("koppelen kan alleen met je wachtwoord, en alleen het programma dat begon k
   assert.equal(db.prepare("SELECT COUNT(*) FROM app_credentials").pluck().get(), 0);
 });
 
+test("een gekoppelde computer staat ook bij Toestellen, voor jezelf en voor de eigenaar, en is daar af te sluiten", async () => {
+  const eigen = await maak(lid, { naam: "Werkplek", password: "lid-password" }), staat = async (url: string) => (await goed("GET", url, url.endsWith("toestellen") ? lid : eigenaar)).programmas.map((p: any) => [p.naam, p.wat]);
+  const id = db.prepare("SELECT id FROM users WHERE name = 'Lid'").pluck().get() as number; assert.equal((await eigen.vraag("GET", "mappen")).status, 200);
+  assert.deepEqual(await staat("/api/toestellen"), [["Computer Werkplek", ["bestanden"]]]);
+  // Thuis kiest ieder zelf of de eigenaar erbij mag; een account dat uit staat beheert hij altijd.
+  assert.equal((await web("POST", "/api/toestellen/dicht", eigenaar, { persoon: id })).status, 403); assert.equal((await eigen.vraag("GET", "mappen")).status, 200);
+  const [p] = (await goed("GET", "/api/toestellen", lid)).programmas; await goed("POST", "/api/toestellen/dicht", lid, { programma: p.id });
+  assert.equal((await eigen.vraag("GET", "mappen")).status, 401); assert.deepEqual(await staat("/api/toestellen"), []); assert.deepEqual((await goed("GET", "/api/security/computers", lid)).computers, []);
+});
+
 test("alleen wat veranderde komt over, en een vingerafdruk klopt met wat er staat", async () => {
   const { vraag } = await maak(), map = (await vraag("POST", "map", { map: 0, naam: "Werk" })).j.rij; assert.equal(map[3], 1);
   assert.deepEqual((await vraag("POST", "map", { map: 0, naam: "Werk" })).j.rij, map, "bestaat de map al, dan is het die");
