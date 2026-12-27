@@ -23,6 +23,8 @@ import { parseFreeName } from "../adressen/labels.js";
 import { handleWebhook, ensureSubscription } from "./payments.js";
 import { bestellenOpen, bestelSlot } from "./gereed.js";
 import { nazorg } from "./nazorg.js";
+import { registerWachtlijstApp, wachtlijstBij } from "./wachtlijst/index.js";
+import { wachtlijstUrl, wieMagBestellen } from "./wachtlijst/stand.js";
 import { herroep, herroepingenBij, herroepingVan } from "./herroepen.js";
 import { cancelOrder } from "./ops.js";
 import { runGuard } from "./guard.js";
@@ -276,7 +278,7 @@ export async function createBroker(cfg: BrokerConfig, deps: { apis?: Apis; mail?
       termsUrl: brand.termsUrl,
       privacyUrl: brand.privacyUrl,
       freeZone: await freeZone(),
-      bestellen: bestellenOpen(ctx),
+      bestellen: bestellenOpen(ctx), wie: wieMagBestellen(ctx), wachtlijst: wachtlijstUrl(ctx),
       alleenHulp: apartInfo(ctx),
       brand,
     };
@@ -596,7 +598,7 @@ export async function createBroker(cfg: BrokerConfig, deps: { apis?: Apis; mail?
   // ── Aanbieder: medewerkers, beheer-API, hulpvragen, berichten, gezondheid ──
   registerStaffAuth(app, ctx, httpError);
   registerAdmin(app, ctx, httpError, backup);
-  registerCustomerSupport(app, ctx, httpError, needAuth);
+  registerCustomerSupport(app, ctx, httpError, needAuth); registerWachtlijstApp(app, ctx, needAuth);
 
   // ── Beheerpagina's (/beheer) ──
   if (fs.existsSync(WEB_DIENST)) {
@@ -635,6 +637,7 @@ export async function createBroker(cfg: BrokerConfig, deps: { apis?: Apis; mail?
       for (const { id } of noSub) await ensureSubscription(ctx, id).catch((e) => event(db, id, "subscription-error", (e as Error).message));
       await herroepingenBij(ctx).catch((e) => console.error(`[dienst] herroepingen: ${(e as Error).message}`));
       await nazorg(ctx).catch((e) => console.error(`[dienst] nazorg: ${(e as Error).message}`));
+      await wachtlijstBij(ctx).catch((e) => console.error(`[dienst] wachtlijst: ${(e as Error).message}`));
       if (cfg.mollie.apiKey) await bewaakIncasso(ctx).catch((e) => console.error(`[dienst] incasso: ${(e as Error).message}`));
       await voerDoor(ctx).catch((e) => console.error(`[dienst] prijs: ${(e as Error).message}`));
       await provisionDue(ctx);

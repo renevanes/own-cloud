@@ -18,14 +18,13 @@ import { refundLeft, refundPayment } from "./terugbetalen.js";
 import { mailKlant, trySend } from "./mail.js";
 import { getBrand } from "./brand.js";
 import { EMAIL, RateLimit } from "./codes.js";
-import { taalVan } from "../taal/index.js";
-import { vertaalOm } from "../taal/berichten.js";
 import { UserError } from "./fout.js";
 import { todayNl } from "./dag.js";
 import { dateNl, euro, fromCents } from "./bedrag.js";
 import { type StaffRow, audit } from "./verslag.js";
 import { isApart } from "./apart/soort.js";
 import { readInput } from "./invoer.js";
+import { esc, openPagina } from "./openpagina.js";
 
 /**
  * ontvangen: vastgelegd, wacht op een medewerker (openbare pagina). uitvoeren: de Dienst is ermee bezig en probeert het zo
@@ -182,35 +181,6 @@ export async function herroep(ctx: Ctx, o: OrderRow, body: { naam?: unknown }) {
 
 // ───────── Openbare pagina ─────────
 
-const esc = (s: unknown) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]!);
-const CSP = "default-src 'none'; style-src 'unsafe-inline'; img-src 'self' data:; font-src 'self'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'";
-
-function pagina(ctx: Ctx, req: FastifyRequest, reply: FastifyReply, status: number, inhoud: (vast: (s: unknown) => string) => string) {
-  const b = getBrand(ctx);
-  const accent = b.accentColor && /^#[0-9a-f]{6}$/i.test(b.accentColor) ? b.accentColor : "#0c6b4e";
-  const taal = taalVan(req);
-  const html = vertaalOm(taal, (v) => {
-    const vast = (s: unknown) => v(esc(s));
-    return `<!doctype html><html lang="nl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Overeenkomst ontbinden</title><style>
-@font-face{font-family:"Geist";font-weight:100 900;font-display:swap;src:url("/beheer/fonts/geist-latin-wght-normal.woff2") format("woff2")}
-:root{--bg:#f3f5f4;--panel:#fff;--line:#8b9692;--text:#101916;--muted:#5a6763;--accent:${accent};--fout:#a3231c}
-@media (prefers-color-scheme:dark){:root{--bg:#0c1110;--panel:#141b19;--line:#66736e;--text:#e8efec;--muted:#97a7a1;--fout:#ff9d94}}
-*{box-sizing:border-box}body{margin:0;font:17px/1.5 "Geist",system-ui,sans-serif;background:var(--bg);color:var(--text)}
-main{max-width:34rem;margin:0 auto;padding:28px 20px 48px}h1{font-size:27px;line-height:1.2;margin:4px 0 10px}p{margin:0 0 14px}
-.merk{color:var(--muted);font-size:15px;margin:0}label{display:block;font-weight:600;margin:0 0 14px}
-input{display:block;width:100%;margin-top:5px;padding:12px;font:inherit;font-weight:400;color:inherit;background:var(--panel);border:1px solid var(--line);border-radius:10px}
-button{font:inherit;font-weight:650;padding:14px 18px;border:0;border-radius:10px;background:${accent};color:#fff;width:100%;cursor:pointer}
-button:focus-visible,input:focus-visible,a:focus-visible{outline:3px solid var(--accent);outline-offset:2px}
-.fout{color:var(--fout);font-weight:600}small{color:var(--muted)}dl{margin:0 0 18px}dt{color:var(--muted);font-size:15px}dd{margin:0 0 8px;font-weight:600;overflow-wrap:anywhere}a{color:inherit}
-</style></head><body><main><p class="merk">${vast(b.name)}</p>
-${inhoud(vast)}
-</main></body></html>`;
-  }, { html: true });
-  return reply.code(status).type("text/html; charset=utf-8").header("content-security-policy", CSP).header("x-content-type-options", "nosniff")
-    .header("referrer-policy", "no-referrer").header("cache-control", "no-store").send(html);
-}
-
 /** De bestelling bij dit mailadres én deze domeinnaam of dit bestelnummer (nieuwste eerst). */
 function zoekBestelling(db: Db, email: string, wat: string): { o: OrderRow; cust: CustomerRow } | null {
   const cust = db.prepare("SELECT * FROM customers WHERE email = ?").get(email) as CustomerRow | undefined;
@@ -230,7 +200,7 @@ export function registerHerroepen(app: FastifyInstance, ctx: Ctx, admin: AdminHa
     const f = (raw ?? {}) as Record<string, unknown>;
     return { naam: schoneNaam(f.naam), email: String(f.email ?? "").trim().toLowerCase().slice(0, 200), bestelling: String(f.bestelling ?? "").trim().slice(0, 253) };
   };
-  const stap1 = (req: FastifyRequest, reply: FastifyReply, f: ReturnType<typeof lees>, fout = "", status = 200) => pagina(ctx, req, reply, status, (vast) => `<h1>Overeenkomst ontbinden</h1>
+  const stap1 = (req: FastifyRequest, reply: FastifyReply, f: ReturnType<typeof lees>, fout = "", status = 200) => openPagina(ctx, req, reply, status, "Overeenkomst ontbinden", (vast) => `<h1>Overeenkomst ontbinden</h1>
 <p>Heb je minder dan 14 dagen geleden besteld? Dan kun je er zonder reden van af. Je krijgt meteen een bevestiging per mail.</p>
 ${fout ? `<p class="fout" role="alert">${esc(fout)}</p>` : ""}<form method="post" action="/herroepen">
 <label>Je naam<input name="naam" autocomplete="name" required maxlength="100" value="${vast(f.naam)}"></label>
@@ -248,7 +218,7 @@ ${fout ? `<p class="fout" role="alert">${esc(fout)}</p>` : ""}<form method="post
     const gevonden = zoekBestelling(ctx.db, f.email, f.bestelling);
     if (!gevonden) return stap1(req, reply, f, `We vinden geen bestelling met dit e-mailadres en deze domeinnaam of dit nummer. Kijk het na${contact ? `, of mail ons: ${contact}` : ""}.`, 404);
     if ((req.body as Formulier)?.stap !== "2") {
-      return pagina(ctx, req, reply, 200, (vast) => `<h1>Klopt dit?</h1>
+      return openPagina(ctx, req, reply, 200, "Overeenkomst ontbinden", (vast) => `<h1>Klopt dit?</h1>
 <dl><dt>Naam</dt><dd>${vast(f.naam)}</dd><dt>Bevestiging naar</dt><dd>${vast(f.email)}</dd><dt>Je ontbindt de overeenkomst voor</dt><dd>${vast(f.bestelling)}</dd></dl>
 <p>Je cloud stopt en je krijgt terug wat je hebt betaald. Haal eerst uit je cloud wat je wilt bewaren.</p>
 <form method="post" action="/herroepen"><input type="hidden" name="naam" value="${vast(f.naam)}"><input type="hidden" name="email" value="${vast(f.email)}"><input type="hidden" name="bestelling" value="${vast(f.bestelling)}">
@@ -263,7 +233,7 @@ ${fout ? `<p class="fout" role="alert">${esc(fout)}</p>` : ""}<form method="post
       ctx.track(trySend(ctx.mail, ctx.cfg.adminEmail, `Herroeping ontvangen: ${gevonden.o.domain}`,
         `Er is een herroeping ingediend via de openbare pagina voor bestelling ${gevonden.o.id}${r.op_tijd ? "" : " (na de bedenktijd)"}.\nVoer hem uit in het beheer, bij Herroepingen. Het geld moet binnen 14 dagen terug zijn.`));
     }
-    return pagina(ctx, req, reply, 200, (vast) => `<h1>We hebben het ontvangen</h1>
+    return openPagina(ctx, req, reply, 200, "Overeenkomst ontbinden", (vast) => `<h1>We hebben het ontvangen</h1>
 <p>Je verklaring is binnen op ${dateNl(todayNl(new Date(r.received_at)))} om ${tijdNl(r.received_at)} uur. We sturen de bevestiging naar je e-mailadres.</p>
 <dl><dt>Kenmerk</dt><dd>${vast(kenmerk(r))}</dd></dl>
 <p>Geen mail gekregen? Kijk bij je spam${contact ? `, of mail ons: ${vast(contact)}` : ""}.</p>`);

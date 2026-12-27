@@ -229,6 +229,7 @@ gratis adressen mag aanvragen). Een aanbieder voegt zich toe met een pull reques
 | `url` | ja | Adres van de Dienst, precies `BROKER_PUBLIC_URL` (https) |
 | `land`, `contact`, `omschrijving` | nee | Voor de app |
 | `sleutel` | voor gratis adressen | Publieke Ed25519-sleutel van de Dienst (base64 SPKI), uit het beheer (*Op de lijst*). Zonder sleutel kan de aanbieder geen gratis adressen aanvragen |
+| `wachtlijst` | nee | `true` als mensen zich bij deze aanbieder kunnen inschrijven: bij de prijzen op de openbare site staat dan de knop naar `<url>/wachtlijst` (alleen bij de regel met `standaard`). Staat vanzelf in de regel die *Op de lijst* maakt, zolang inschrijven open is |
 | `standaard` | alleen beheerders | `true` op hooguit één regel: de standaardaanbieder van de app (zie hieronder) |
 | `adressen` | alleen beheerders | Op de standaardregel: het adres van de centrale adressendienst |
 
@@ -1020,6 +1021,9 @@ als Mollie of Scaleway een fout gaf).
 | `GET /v1/admin/brand` · `PUT /v1/admin/brand` | brand | Huisstijl: `{name, accentColor:"#rrggbb", contact:{email,phone,website}, termsUrl, privacyUrl}`; lege tekst = terug naar de standaard |
 | `PUT /v1/admin/brand/logo` `{dataUrl}` of `{type, data(base64)}` · `DELETE …/logo` | brand | PNG of SVG, hooguit 200 KB; SVG zonder scripts of externe verwijzingen |
 | `GET /v1/admin/invites` · `POST /v1/admin/invites {label?, bundle?, maxUses?, expiresAt?}` · `DELETE /v1/admin/invites/:code` | invites | Uitnodigingscodes (8 tekens, getoond als `ABCD-EFGH`) |
+| `GET /v1/admin/wachtlijst?stand=wacht\|toegelaten\|afgewezen&q=` · `GET …/:id` | invites | De wachtlijst met aantallen en instellingen; één inschrijving met het bericht dat erbij hoort |
+| `POST /v1/admin/wachtlijst {naam, email, taal?}` · `POST …/toelaten {ids}` of `{eerste: n}` · `POST …/:id/afwijzen` · `…/terug` · `POST …/:id/bericht {zelf?}` · `DELETE …/:id` | invites | Toevoegen, toelaten, afwijzen, terugzetten, bericht mailen (of met `zelf` noteren dat je het zelf stuurde), wissen |
+| `PUT /v1/admin/wachtlijst/instelling {open?, mail?, maanden?}` | staff | Inschrijven openzetten, zelf mailen, bewaartijd |
 | `GET /v1/admin/tickets?status=active\|open\|answered\|closed\|all&q=` · `GET /v1/admin/tickets/:id` | tickets | Hulpvragen |
 | `POST /v1/admin/tickets/:id/messages {message, close?}` · `…/close` · `…/reopen` | tickets | Antwoorden (klant krijgt een mail), sluiten, heropenen |
 | `GET /v1/admin/announcements?state=` | announcements.read | Berichten met `state` actief/gepland/afgelopen |
@@ -1201,7 +1205,8 @@ Bestellen staat bij een nieuwe Dienst **dicht** (`src/broker/gereed.ts`). In het
 punten: de klantweg, mail, terugzetten, rustige updates, een groot archief, de verkoopregels, de Cyberbeveiligingswet, en hulp.
 Wat de Dienst zelf kan zien (is er een proefbestelling betaald, opgezegd en terugbetaald, staan de teksten er, is er een
 back-up) rekent hij uit; de rest tekent de eigenaar af met één zin bewijs. Pas als alles af is, kan de eigenaar bestellen
-openzetten. Dichtzetten kan altijd; bestaande klanten merken dat niet. Met een proefsleutel van Mollie (`test_…`) blijft het
+openzetten. Hij kiest bij **Wie mag bestellen?** uit niemand, wie hij toelaat van de [wachtlijst](#wachtlijst), of iedereen; ook voor de
+wachtlijst moeten de acht punten af zijn. Dichtzetten kan altijd; bestaande klanten merken dat niet. Met een proefsleutel van Mollie (`test_…`) blijft het
 altijd dicht.
 
 **Proefbestelling**: log in de app bij de Dienst in met het e-mailadres van een medewerker. Verstuurt de Dienst nog geen mail, dan
@@ -1210,11 +1215,37 @@ dicht is. Let op: ook met proefbetalingen maakt de Dienst een echt project, echt
 Zeg op en ruim op als je klaar bent.
 
 **Een Dienst van vóór dit slot** begint na het bijwerken ook dicht: zet hem open in het beheer. `/v1/info` geeft `bestellen`
-(true of false), zodat de app het vooraf laat zien.
+(true of false: kan er iemand bestellen) en `wie` (`niemand`, `wachtlijst` of `iedereen`), zodat de app het vooraf laat zien.
 
 **Afspraken**: hoe snel je antwoordt, hoe snel je aan een storing begint, hoe lang vooraf klanten horen dat je stopt, en wie je
 vervangt. Ze komen in het voorbeeld van de voorwaarden (de naam van de vervanger niet) en bij Hulp in de app. Vragen die te
 lang wachten, krijgen in het beheer "Te laat".
+
+## Wachtlijst
+
+Wie klant wil worden, schrijft zich in op `<BROKER_PUBLIC_URL>/wachtlijst`, of met één tik in de app nadat hij bij de Dienst is ingelogd.
+In het beheer staan de inschrijvingen bij **Wachtlijst**. Alleen wie je toelaat kan daarna bestellen en betalen, langs dezelfde weg als elke
+andere klant. De code staat in `src/broker/wachtlijst/`.
+
+1. **Inschrijven openzetten** (Wachtlijst, *Instellingen van de wachtlijst*, alleen de eigenaar). Dat kan pas als je bedrijfsnaam, een
+   e-mailadres voor vragen en een gepubliceerde privacyverklaring er staan. Gebruik je de tekst van de Dienst, dan moet de wachtlijst erin
+   staan; het voorbeeld heeft die alinea. Inschrijven kan al terwijl bestellen dicht is.
+2. **Toelaten**: één persoon, of *De eersten toelaten* voor wie het langst wacht. Afwijzen, terugzetten, wissen en iemand met de hand
+   toevoegen kan ook.
+3. **Bestellen openen voor de wachtlijst** bij [Klaar voor klanten](#klaar-voor-klanten-het-slot-op-bestellen). Wie eerder is toegelaten, ziet
+   in de app dat hij aan de beurt is en kan verder zodra dit open staat.
+4. **Bericht**: staat *De Dienst mailt zelf* aan, dan krijgt iedereen die is toegelaten vanzelf een mail zodra bestellen kan. Staat het uit
+   (de standaard), dan gaat er niets uit: het beheer zet de tekst klaar om te kopiëren of in je eigen mail te openen, met *Ik heb het verstuurd*.
+
+Het bericht bevat de link naar de app en één uitnodigingscode ("Wachtlijst") die de Dienst in de app klaarzet. De code opent niets: of iemand mag
+bestellen hangt aan zijn e-mailadres, en dat bewijst hij met de inlogcode.
+
+**Tegen misbruik**: een onzichtbaar veld, een ondertekend tijdstip (2 seconden tot 24 uur), 5 inschrijvingen per uur per bezoeker en 300
+per dag. De pagina antwoordt altijd hetzelfde, dus je kunt er niet mee nagaan wie er op de lijst staat. Met mail aan krijgt een adres hooguit
+drie keer de vraag om te bevestigen en hooguit één keer per dag; wie niet bevestigt, wordt na 30 dagen gewist.
+
+**Bewaren**: wie wacht of is toegelaten maar geen klant werd, blijft 12 maanden staan (1 tot en met 24, in te stellen), wie is afgewezen 30
+dagen. Met de link uit de mail ziet iemand zijn eigen inschrijving en haalt hij zich er zelf af.
 
 ## Datalekken
 
@@ -1292,7 +1323,10 @@ JSON; fouten als `{ "error": "…" }`. Inloggen met `Authorization: Bearer <toke
 |---|---|
 | `GET /v1/status` | `{version, uptime, lastBackupAt, backup, closing}`; zie *Back-up van de Dienst* |
 | `POST /v1/status/instellingen` | `{at, env}` met `Authorization: Beheer …`; zie *Instellingen wijzigen zonder nieuwe server* |
-| `GET /v1/info` | Naam, bundels (met `includes.users` en `extraUserMonthly`), links naar voorwaarden en privacy, `brand`, `freeZone` (zone voor gratis adressen: van de adressendienst of `BROKER_FREE_ZONE`; `null` = uit) |
+| `GET /v1/info` | Naam, bundels (met `includes.users` en `extraUserMonthly`), links naar voorwaarden en privacy, `brand`, `freeZone` (zone voor gratis adressen: van de adressendienst of `BROKER_FREE_ZONE`; `null` = uit), `bestellen` en `wie` (zie *Klaar voor klanten*), `wachtlijst` (de link als inschrijven open is, anders `null`) |
+| `GET /wachtlijst` · `GET /wachtlijst/mijn?i=&s=` | De openbare pagina om je in te schrijven, en je eigen inschrijving met de link uit de mail (zie *Wachtlijst*) |
+| `GET /v1/bestellen` | Ingelogd → `{mag, reden, wachtlijst: {open, stand}}`: mag deze klant bestellen, en zo niet, staat hij op de wachtlijst |
+| `POST /v1/wachtlijst` `{naam?, voor?, bundel?, tekst?}` | Ingelogd: zet jezelf op de wachtlijst → hetzelfde als `/v1/bestellen`. 409: inschrijven is dicht |
 | `GET /voorwaarden` · `/privacy` · `/verwerkersovereenkomst` (`?versie=N`) | De gepubliceerde tekst als pagina in de huisstijl (404 als hij er nog niet is); eerdere versies blijven te lezen |
 | `GET /v1/juridisch` | `{documents: [{kind, title, url, version, updatedAt}]}`: wat er gepubliceerd is |
 | `GET /v1/brand` · `GET /v1/brand/logo` | Huisstijl van de aanbieder: `{name, accentColor, contact:{email,phone,website}, termsUrl, privacyUrl, logoUrl}`; het logo als PNG/SVG |

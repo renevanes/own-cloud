@@ -19,6 +19,7 @@ import { getBrand, hostedDoc } from "./brand.js";
 import { googleAangemeld } from "./google.js";
 import { adapters, getAdapter } from "../cluster/adapters.js";
 import { UserError } from "./fout.js";
+import { getInstelling } from "./wachtlijst/stand.js";
 import { type StaffRow, audit, getStaff } from "./verslag.js";
 import { getAfspraken } from "./afspraken.js";
 import { createAnnouncement, announcementView, documentGewijzigd } from "./mededeling.js";
@@ -246,6 +247,7 @@ function gegevens(ctx: Ctx) {
     kvk: co.kvk ?? "[vul in: KvK-nummer]", btw: co.vat,
     telefoon: b.contact.phone, website: b.contact.website, dienst: ctx.cfg.publicUrl, url,
     gratis: !!(ctx.cfg.adresUrl || ctx.cfg.freeZone),
+    wachtlijst: ((n) => (n === 1 ? "1 maand" : `${n} maanden`))(getInstelling(ctx).maanden),
     openprovider: !!ctx.cfg.openprovider.username,
   };
 }
@@ -393,9 +395,10 @@ ${g.openprovider ? "- **Gegevens van de houder** van je domeinnaam (naam, adres,
 - **Technische meldingen van je cloud**: versie, gezond of niet, korte probleemmeldingen, opslaggebruik, het aantal gebruikers en servers. Zo kunnen we je waarschuwen bij een storing. We bewaren alleen de laatste melding.
 - **Ontbinden binnen de bedenktijd**: je naam, je e-mailadres, het tijdstip en wat we ermee deden. We bewaren dit bij je facturen, 7 jaar, om te laten zien dat we het goed hebben afgehandeld.
 - **Hulpvragen**: wat je ons vraagt en wat we antwoorden.
+- **Wachtlijst**: je naam, je e-mailadres, je taal, en wat je zelf invult over het pakket dat je zoekt. Alleen om je te laten weten dat je aan de beurt bent. We bewaren dit hooguit ${g.wachtlijst} en delen het met niemand. Je kunt je er altijd af laten halen.
 - **IP-adres**: alleen even in het geheugen, om te veel pogingen (misbruik) tegen te houden. We slaan het niet op.
 
-We gebruiken deze gegevens om onze overeenkomst met jou uit te voeren. Facturen bewaren we omdat de wet dat vraagt. Misbruik tegengaan doen we omdat we daar een gerechtvaardigd belang bij hebben.
+We gebruiken deze gegevens om onze overeenkomst met jou uit te voeren, of omdat je ons vraagt om je klant te laten worden. Facturen bewaren we omdat de wet dat vraagt. Misbruik tegengaan doen we omdat we daar een gerechtvaardigd belang bij hebben.
 
 ## 4. Met wie we gegevens delen
 We verkopen je gegevens nooit en gebruiken ze niet voor reclame. Voor onze dienst werken we met deze partijen (subverwerkers), allemaal met servers in Europa:

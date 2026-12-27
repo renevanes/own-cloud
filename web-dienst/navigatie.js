@@ -22,6 +22,7 @@ import { regels } from "./regels.js";
 import { collectief, klus, klussen } from "./samen.js";
 import { api } from "./sessie.js";
 import { voorwaarden } from "./voorwaarden.js";
+import { wachtlijst } from "./wachtlijst.js";
 import { wederverkoper, wederverkopers } from "./wederverkopers.js";
 
 /**
@@ -32,12 +33,13 @@ export function pageOf(hash) {
   const [page = "", arg] = String(hash ?? "").replace(/^#\/?/, "").split("?")[0].split("/");
   return KNOWN_PAGES.includes(page) ? [page, arg] : null;
 }
-const KNOWN_PAGES = ["overzicht", "clouds", "klanten", "klant", "hulpvragen", "hulpvraag", "antwoorden", "klussen", "klus", "collectief", "wederverkopers", "wederverkoper", "eigen", "eigen-klant", "eigen-vragen", "eigen-vraag", "eigen-uitnodigingen", "eigen-berichten", "eigen-aandeel", "herroepingen", "berichten", "geld", "kosten", "aanbod", "prijs", "regels", "uitnodigingen", "huisstijl", "voorwaarden", "medewerkers", "logboek", "gereed", "datalekken", "datalek", "account", "lijst", "adressen"];
+const KNOWN_PAGES = ["overzicht", "clouds", "klanten", "klant", "hulpvragen", "hulpvraag", "antwoorden", "klussen", "klus", "collectief", "wederverkopers", "wederverkoper", "eigen", "eigen-klant", "eigen-vragen", "eigen-vraag", "eigen-uitnodigingen", "eigen-berichten", "eigen-aandeel", "herroepingen", "berichten", "geld", "kosten", "aanbod", "prijs", "regels", "uitnodigingen", "wachtlijst", "huisstijl", "voorwaarden", "medewerkers", "logboek", "gereed", "datalekken", "datalek", "account", "lijst", "adressen"];
 
 const PAGES = [
   { id: "overzicht", label: "Overzicht", icon: "overzicht", perm: "announcements.read" },
   { id: "clouds", label: "Alle clouds", icon: "server", perm: "health" },
   { id: "klanten", label: "Klanten", icon: "persoon", perm: "customers.read" },
+  { id: "wachtlijst", label: "Wachtlijst", icon: "klok", perm: "invites", count: "wachtlijst" },
   { id: "wederverkopers", label: "Wederverkopers", icon: "personen", perm: "wederverkoop" },
   { id: "hulpvragen", label: "Hulpvragen", icon: "vraag", perm: "tickets", count: "openTickets" },
   { id: "klussen", label: "Klussen", icon: "lijst", perm: "tickets" },
@@ -86,7 +88,7 @@ async function route() {
   if (/^#[a-z]/.test(location.hash)) { history.replaceState(null, "", `#/${location.hash.slice(1)}`); }
   let [page = "overzicht", arg] = pageOf(location.hash) ?? [];
   if (page === "overzicht" && can("eigen")) page = "eigen"; // een wederverkoper begint bij zijn eigen klanten
-  const known = { overzicht, clouds: () => clouds(gereedschap), regels: () => regels(gereedschap), prijs: () => prijs(gereedschap), klanten, klant, hulpvragen: () => hulpvragen(gereedschap), hulpvraag: (id) => hulpvraag(gereedschap, id), antwoorden: () => antwoorden(gereedschap), klussen: () => klussen(gereedschap), klus: (id) => klus(gereedschap, id), collectief: () => collectief(gereedschap), wederverkopers: () => wederverkopers(gereedschap), wederverkoper: (id) => wederverkoper(gereedschap, id), ...EIGEN, herroepingen, berichten, geld, kosten, aanbod, uitnodigingen, huisstijl, voorwaarden, medewerkers, logboek, gereed, datalekken, datalek, account, lijst, adressen };
+  const known = { overzicht, clouds: () => clouds(gereedschap), regels: () => regels(gereedschap), prijs: () => prijs(gereedschap), klanten, klant, hulpvragen: () => hulpvragen(gereedschap), hulpvraag: (id) => hulpvraag(gereedschap, id), antwoorden: () => antwoorden(gereedschap), klussen: () => klussen(gereedschap), klus: (id) => klus(gereedschap, id), collectief: () => collectief(gereedschap), wederverkopers: () => wederverkopers(gereedschap), wederverkoper: (id) => wederverkoper(gereedschap, id), ...EIGEN, herroepingen, berichten, geld, kosten, aanbod, uitnodigingen, wachtlijst, huisstijl, voorwaarden, medewerkers, logboek, gereed, datalekken, datalek, account, lijst, adressen };
   const fn = known[page] ?? overzicht;
   renderNav(page);
   loading();

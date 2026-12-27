@@ -1,0 +1,13 @@
+{
+ "Voor mezelf": "For myself",
+ "Voor mijn gezin": "For my family",
+ "Voor mijn werk als zelfstandige": "For my work as a self-employed person",
+ "Voor een bedrijf of vereniging": "For a company or association",
+ "Vul een geldig e-mailadres in.": "Fill in a valid email address.",
+ "Deze inschrijving bestaat niet meer": "This sign-up no longer exists",
+ "Klopt het dat je op de wachtlijst wilt?": "Do you want to be on the waiting list?",
+ "Hallo,\n\nDit adres is opgegeven voor de wachtlijst van {0}. Klopt dat? Bevestig het dan hier:\n\n{1}\n\nJe zit nergens aan vast. Met dezelfde link haal je jezelf van de lijst.\n\nWas jij dit niet? Dan hoef je niets te doen. Zonder bevestiging wissen we dit adres vanzelf.\n\nGroet,\n{2}": "Hello,\n\nThis address was entered for the waiting list of {0}. Is that right? Then confirm it here:\n\n{1}\n\nYou are not committed to anything. With the same link you can take yourself off the list.\n\nWas this not you? Then you do not have to do anything. Without confirmation we erase this address automatically.\n\nRegards,\n{2}",
+ "Wachtlijst": "Waiting list",
+ "Je bent aan de beurt bij {0}": "It is your turn at {0}",
+ "Hallo {0},\n\nJe stond op de wachtlijst van {1}. Je bent aan de beurt: je kunt nu je eigen cloud bestellen.\n\n1. Open deze pagina op je telefoon en zet de app erop:\n{2}\n\n2. Kies je pakket en log in met dit e-mailadres:\n{3}\n\n3. Betaal, en je cloud wordt klaargezet.\n\nKies je liever niet, dan hoef je niets te doen. Je betaalt pas als je zelf bestelt.\n\nGroet,\n{4}": "Hello {0},\n\nYou were on the waiting list of {1}. It is your turn: you can now order your own cloud.\n\n1. Open this page on your phone and install the app:\n{2}\n\n2. Choose your plan and sign in with this email address:\n{3}\n\n3. Pay, and your cloud will be set up.\n\nIf you would rather not, you do not have to do anything. You only pay once you order yourself.\n\nRegards,\n{4}"
+}

@@ -25,7 +25,7 @@ const KLUIS = '<svg viewBox="-50 -50 100 104" aria-hidden="true"><path d="M-36 4
 const OOG = '<svg viewBox="-46 -40 92 80" aria-hidden="true"><rect x="-40" y="-33" width="80" height="66" rx="13" fill="#f4fbf8"/><path d="M-26 0Q0-26 26 0 0 26-26 0Z" fill="#0f5a44"/><circle r="8" fill="#ffd45e"/></svg>';
 
 /** Wat er op de site te zien is. Elke wijziging hieraan is een nieuwe versie van de site. */
-const INHOUD = ["site", ":(glob)taal/*/site/**", "scripts/site.ts", "src/broker/config.ts", "web/shared/soevereiniteit.js"];
+const INHOUD = ["site", "aanbieders.json", ":(glob)taal/*/site/**", "scripts/site.ts", "src/broker/config.ts", "web/shared/soevereiniteit.js"];
 /**
  * Versie en datum van de site komen uit de geschiedenis: het aantal wijzigingen en de dag van de laatste. Niemand houdt dus iets bij, en
  * twee mensen botsen er niet op. Daarvoor is de hele geschiedenis nodig (fetch-depth: 0 in pages.yml).
@@ -83,7 +83,18 @@ function verdelingTabel(taal: string, z: Zinnen) {
 const SAMEN = 5, compleet = HETZNER_BUNDLES.find((b) => b.id === "compleet")!;
 const samen = Number(compleet.monthly.value) + (SAMEN - (compleet.includes.users ?? 1)) * Number(compleet.extraUserMonthly?.value ?? 0);
 
-export async function bouw(doel: string) {
+/**
+ * De knop onder de pakketten. Heeft de standaardaanbieder zijn wachtlijst open ("wachtlijst": true in aanbieders.json), dan schrijf je je
+ * daar in; anders laat je op GitHub weten dat je interesse hebt.
+ */
+export type Aanbieder = { url: string; standaard?: boolean; wachtlijst?: boolean };
+function interesse(taal: string, z: Zinnen, lijst: Aanbieder[]) {
+  const a = lijst.find((x) => x.standaard), open = a?.wachtlijst === true && /^https:\/\/[a-z0-9.-]+\/?$/.test(a.url);
+  const naar = open ? `${a!.url.replace(/\/$/, "")}/wachtlijst${taal === BASIS ? "" : `?taal=${taal}`}` : `${REPO}/issues/new`;
+  return `<p><a class="knop" href="${naar}">${open ? z.wachtlijst : z.interesse}</a></p>\n<p class="klein">${open ? z.wachtlijst_uitleg : z.interesse_uitleg}</p>`;
+}
+
+export async function bouw(doel: string, lijst: Aanbieder[] = JSON.parse(lees("aanbieders.json"))) {
   fs.rmSync(doel, { recursive: true, force: true }); fs.mkdirSync(doel, { recursive: true });
   for (const m of ["video", "beeld"]) fs.cpSync(path.join(TOP, "site", m), path.join(doel, m), { recursive: true });
   fs.copyFileSync(path.join(TOP, "web/icon.svg"), path.join(doel, "icon.svg"));
@@ -108,7 +119,7 @@ export async function bouw(doel: string) {
         inhoud: bron.replace(titel[0], ""), titel: titel[1], omschrijving, wortel, taalmap: plek(taal), merk, repo: REPO, versie: v.nummer, bijgewerkt: v.datum.toLocaleDateString(streek(taal), { day: "numeric", month: "long", year: "numeric", timeZone: "Europe/Amsterdam" }), basis: ADRES, adres: url(taal, pagina), "pagina-js": "pagina.js",
         talen: TALEN.map((t) => `<link rel="alternate" hreflang="${t}" href="${url(t, pagina)}">`).join("\n"),
         taalkeuze: TALEN.filter((t) => t !== taal).map((t) => `<a class="taal" lang="${t}" hreflang="${t}" href="${wortel}${plek(t)}${pagina}">${t === BASIS ? "Nederlands" : boek(t).naam}</a>`).join(" "),
-        server: SERVER, kluis: KLUIS, oog: OOG, "video-kort": film("kort", taal, wortel, z), "video-lang": film("lang", taal, wortel, z), aanbieders: tabel, bundels: bundels(taal, z), verdeling: verdelingTabel(taal, z), "samen-totaal": geld(samen.toFixed(2), taal), "samen-per-persoon": geld((samen / SAMEN).toFixed(2), taal),
+        server: SERVER, kluis: KLUIS, oog: OOG, "video-kort": film("kort", taal, wortel, z), "video-lang": film("lang", taal, wortel, z), aanbieders: tabel, bundels: bundels(taal, z), interesse: interesse(taal, z, lijst), verdeling: verdelingTabel(taal, z), "samen-totaal": geld(samen.toFixed(2), taal), "samen-per-persoon": geld((samen / SAMEN).toFixed(2), taal),
         "prijs-klein": geld(HETZNER_BUNDLES[0].monthly.value, taal), nagekeken: new Date(`${NAGEKEKEN}T12:00:00Z`).toLocaleDateString(streek(taal), { day: "numeric", month: "long", year: "numeric" }),
       };
       const vulIn = (s: string): string => s.replace(/%%([\w-]+)%%/g, (_h, k) => { if (waarden[k] === undefined) throw new Error(`${pagina}: %%${k}%% bestaat niet`); return vulIn(waarden[k]); });

@@ -21,5 +21,8 @@
  "Terugbetalen lukt niet": "Refund not working",
  "Kijk bij Mollie": "Check at Mollie",
  "Bewaard tot en met {0}. Zolang de servers draaien, betaal jij ervoor.": "Kept until {0}. You pay for the servers as long as they run.",
- "Op te ruimen": "To clean up"
+ "Op te ruimen": "To clean up",
+ "Wachtlijst": "Waiting list",
+ "Wie je toelaat, kan bestellen": "Anyone you let in can order",
+ "Op de wachtlijst": "On the waiting list"
 }

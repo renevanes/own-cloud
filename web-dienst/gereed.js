@@ -11,14 +11,24 @@ export async function gereed(id) {
   const p = r.punten.find((x) => x.id === id);
   if (p) return gereedPunt(p, r);
   const klaar = r.klaar === r.punten.length;
-  root.innerHTML = `<h1>Klaar voor klanten</h1><p class="lead">${r.open ? "Iedereen kan bestellen." : `Bestellen is dicht. ${r.klaar} van de ${r.punten.length} punten zijn af. Alleen medewerkers kunnen een proefbestelling doen.`}</p>
+  const stand = { iedereen: "Iedereen kan bestellen.", wachtlijst: "Wie je toelaat van de wachtlijst, kan bestellen.", niemand: `Bestellen is dicht. ${r.klaar} van de ${r.punten.length} punten zijn af. Alleen medewerkers kunnen een proefbestelling doen.` }[r.wie];
+  root.innerHTML = `<h1>Klaar voor klanten</h1><p class="lead">${stand}</p>
     <ul class="list" data-per="8">${r.punten.map((x) => `<li><a href="#/gereed/${esc(x.id)}"><span class="title">${punt(x.klaar)}${esc(x.titel)}</span></a></li>`).join("")}</ul>
-    <div class="actions">${r.open ? `<button class="btn" id="dicht">Bestellen dichtzetten</button>` : `<button class="btn primary" id="open"${klaar ? "" : " disabled"}>Bestellen openzetten</button>`}</div>`;
-  const zet = (btn, open) => busy(btn, async () => { await api("/v1/admin/gereed/bestellen", { body: { open, sure: true } }); toast(open ? "Bestellen staat open" : "Bestellen is dicht"); rerender(); });
-  const o = $("#open"), d = $("#dicht");
-  if (o) o.onclick = async () => { if (await confirmDlg("Bestellen openzetten?", "Iedereen kan dan een cloud bestellen en betalen. Dichtzetten kan altijd weer; wie al klant is, merkt daar niets van.", "Openzetten")) zet(o, true); };
-  if (d) d.onclick = () => zet(d, false);
+    <form class="panel fields" id="wie"><label>Wie mag bestellen?<select name="wie">${KEUZE.map(([k, l]) => `<option value="${k}"${k === r.wie ? " selected" : ""}${klaar || k === "niemand" || k === r.wie ? "" : " disabled"}>${l}</option>`).join("")}</select></label>
+      ${klaar ? "" : `<p class="hint">Openen kan als alle punten af zijn.</p>`}<div class="row"><button class="btn primary"${klaar || r.wie !== "niemand" ? "" : " disabled"}>Opslaan</button></div></form>`;
+  const f = $("#wie");
+  f.onsubmit = async (e) => {
+    e.preventDefault();
+    const wie = f.elements.wie.value, vraag = VRAAG[wie], knop = e.submitter;
+    if (wie === r.wie || (vraag && !(await confirmDlg(...vraag)))) return;
+    busy(knop, async () => { await api("/v1/admin/gereed/bestellen", { body: { wie, sure: true } }); toast(wie === "niemand" ? "Bestellen is dicht" : "Bestellen staat open"); rerender(); });
+  };
 }
+const KEUZE = [["niemand", "Niemand"], ["wachtlijst", "Wie ik toelaat van de wachtlijst"], ["iedereen", "Iedereen"]];
+const VRAAG = {
+  wachtlijst: ["Openen voor de wachtlijst?", "Wie je toelaat, kan dan een cloud bestellen en betalen. Wie al is toegelaten, krijgt bericht als de Dienst zelf mailt.", "Openen"],
+  iedereen: ["Bestellen openzetten?", "Iedereen kan dan een cloud bestellen en betalen. Dichtzetten kan altijd weer; wie al klant is, merkt daar niets van.", "Openzetten"],
+};
 
 function gereedPunt(p, r) {
   const a = r.afspraken;

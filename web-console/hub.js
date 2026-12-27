@@ -21,6 +21,7 @@ const HUB_TEXT = {
   voorwaarden: "Voorwaarden, privacy en verwerkersovereenkomst",
   medewerkers: "Wie mag wat in het beheer",
   klanten: "Zoeken, opschorten, hervatten en opruimen",
+  wachtlijst: "Wie klant wil worden, en wie je toelaat",
   hulpvragen: "Vragen van je klanten beantwoorden",
   berichten: "Meldingen en storingen aan je klanten",
   adressendienst: "Gratis adressen voor alle aanbieders",
@@ -30,7 +31,7 @@ const HUB_TEXT = {
   updates: "Versie en automatisch bijwerken",
 };
 /** Het icoon bij een onderdeel van "Je dienst". */
-const HUB_ICON = { overzicht: "overzicht", nodig: "lijst", bedrijf: "bedrijf", accounts: "sleutel", aanbod: "pakket", huisstijl: "palet", voorwaarden: "recht", medewerkers: "personen", klanten: "persoon", hulpvragen: "vraag", berichten: "bericht", adressendienst: "wereld", lijst: "lijst", server: "server", kosten: "kosten", updates: "ververs" };
+const HUB_ICON = { overzicht: "overzicht", nodig: "lijst", bedrijf: "bedrijf", accounts: "sleutel", aanbod: "pakket", huisstijl: "palet", voorwaarden: "recht", medewerkers: "personen", klanten: "persoon", wachtlijst: "personen", hulpvragen: "vraag", berichten: "bericht", adressendienst: "wereld", lijst: "lijst", server: "server", kosten: "kosten", updates: "ververs" };
 /** Waar de gegevens van een onderdeel staan. */
 const WAAR = { console: "In je kluis", dienst: "In het beheer", beide: "Hier en in het beheer" };
 HUB_TEXT.nodig = "Alles om aanbieder te zijn, met wat nog moet";
