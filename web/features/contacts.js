@@ -126,14 +126,19 @@ export function createContacts({ api, esc, melding, post }, delen) {
     if (g.vorm === "tegels") return { ruimte, kop, rij: () => (g.ruimte === "compact" ? 92 : 118), per: Math.max(1, Math.floor((innerWidth - (kop ? 56 : 80)) / 102)) };
     const breed = innerWidth - 160, rij = g.ruimte === "compact" ? 51 : 67; return { ruimte, kop, rij: (r) => rij + (regelVan(r.c, g).length * 6.7 > breed ? 19 : 0) };
   }
-  let sprong = 0;
+  let sprong = 0; for (const wat of ["wheel", "touchstart", "keydown"]) tab.addEventListener(wat, (e) => { if (!letters.balk.contains(e.target)) sprong++; }, { passive: true }); // wie zelf schuift, gaat voor
   /** Naar de eerste met deze letter: de bladzijde waar die op staat, of ernaartoe schuiven. */
   function naarLetter(l) {
     if (bladen.length > 1) { pagina = Math.max(0, bladen.findIndex((b) => b.some((r) => r.letter === l))); return blad(); }
     const li = root.querySelector(`li[data-letter="${CSS.escape(l)}"]`), sectie = li?.closest("section");
-    const doel = sectie?.querySelector("li") === li ? sectie : li, mijn = ++sprong; let nog = 5;
-    // In een groot adresboek krijgt een stuk pas zijn echte hoogte als het in beeld komt; dan schuift het doel nog iets op.
-    const schuif = () => { if (mijn !== sprong) return; doel?.scrollIntoView({ block: "start" }); if (--nog) requestAnimationFrame(schuif); }; schuif();
+    const doel = sectie?.querySelector("li") === li ? sectie : li, mijn = ++sprong; let nog = 60, stil = 0;
+    // In een groot adresboek krijgt een rij pas zijn echte hoogte als hij in beeld komt. Blijf dus richten tot de plek een paar beelden lang gelijk is.
+    const schuif = () => {
+      if (mijn !== sprong || !doel?.isConnected) return;
+      const was = tab.scrollTop; doel.scrollIntoView({ block: "start" }); stil = Math.abs(tab.scrollTop - was) < 1 ? stil + 1 : 0;
+      if (--nog && stil < 5) requestAnimationFrame(schuif);
+    };
+    schuif();
   }
   async function load() {
     void delen.gezin.refresh();

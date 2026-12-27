@@ -30,6 +30,6 @@ export function maakRijen({ esc, post, stip }) {
   return (rijen, g) => {
     const vakken = [];
     for (const r of rijen) { if (vakken.at(-1)?.[0].kop !== r.kop) vakken.push([]); vakken.at(-1).push(r); }
-    return `<div class="contact-rijen ${g.vorm} ${g.ruimte}${rijen[0]?.kop && g.kopjes === "letter" ? " met-letter" : ""}${g.rondje === "niets" ? " zonder-rondje" : ""}${rijen.length > 300 ? " veel" : ""}">${vakken.map((v) => `<section>${v[0].kop === "" ? "" : `<h3>${esc(v[0].kop ?? ZONDER[g.kopjes])}</h3>`}<ul class="feature-list" style="--aantal:${v.length}">${v.map((r) => rij(r, g)).join("")}</ul></section>`).join("")}</div>`;
+    return `<div class="contact-rijen ${g.vorm} ${g.ruimte}${rijen[0]?.kop && g.kopjes === "letter" ? " met-letter" : ""}${g.rondje === "niets" ? " zonder-rondje" : ""}${rijen.length > 300 ? " veel" : ""}">${vakken.map((v) => `<section>${v[0].kop === "" ? "" : `<h3>${esc(v[0].kop ?? ZONDER[g.kopjes])}</h3>`}<ul class="feature-list">${v.map((r) => rij(r, g)).join("")}</ul></section>`).join("")}</div>`;
   };
 }

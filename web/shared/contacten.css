@@ -61,8 +61,10 @@
 .contact-rijen.zonder-rondje .feature-list [data-edit] { grid-template-columns: minmax(0, 1fr); }
 .contact-rijen.zonder-rondje [data-edit] > :is(b, small) { grid-column: 1; }
 /* Een groot adresboek: wat niet in beeld is, tekent de browser pas als je erheen schuift. */
-.contact-rijen.veel .feature-list { content-visibility: auto; contain-intrinsic-size: auto calc(var(--aantal) * var(--rij, 87px)); }
-.contact-rijen.compact { --rij: 51px; }
+.contact-rijen.veel li { content-visibility: auto; contain-intrinsic-block-size: auto 62px; }
+.contact-rijen.veel.compact li { contain-intrinsic-block-size: auto 48px; }
+.contact-rijen.veel.tegels li { contain-intrinsic-block-size: auto 112px; }
+.contact-rijen.veel.tegels.compact li { contain-intrinsic-block-size: auto 86px; }
 /* Een letter staat vooraan naast de eerste, zodat hij geen regel kost, en blijft in beeld zolang je langs die letter schuift. */
 .contact-rijen.met-letter section { display: grid; grid-template-columns: 20px minmax(0, 1fr); column-gap: 4px; align-items: start; }
 .contact-rijen.met-letter h3 { position: sticky; top: 0; padding: 34px 0 0; font-size: 15px; }
@@ -98,6 +100,7 @@
   .contact-bar a.btn span { display: none; }
   .contact-vak { margin: 4px 0; }
   .contact-letters { --rest: 310px; }
+  .contact-rijen.veel.ruim.lijst li { contain-intrinsic-block-size: auto 58px; }
   .contact-rijen.ruim.met-letter h3 { padding-top: 22px; }
   .contact-voorbeeld .feature-list li { padding: 4px 0; }
   .contact-voorbeeld .feature-list [data-edit] { padding: 6px 0; }
