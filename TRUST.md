@@ -47,6 +47,7 @@ keuze in het algoritme: iedereen krijgt hetzelfde, en wat zwakker blijkt wordt v
 | Meldingen | Web Push, RFC 8291 (AES-128-GCM) |
 | Wachtwoorden | scrypt met eigen zout (N=16384, r=8, p=5). Wachtwoorden van voor januari 2027 hebben p=1 tot de volgende keer inloggen |
 | Sleutels van koppelingen, MFA | AES-256-GCM met een sleutel uit het sessiegeheim |
+| Inloggen bij Google via je aanbieder | De toegang komt één keer langs je aanbieder, en daarna bij elke verlenging; hij bewaart er niets van. Je agenda's, contacten en taken gaan rechtstreeks van Google naar je cloud (`src/broker/google.ts`) |
 | Wachtwoorden van opgehaalde postvakken | AES-256-GCM met een sleutel uit het sessiegeheim (`src/sloten.ts`) |
 | Android | AES-256-GCM met een sleutel in de Android Keystore |
 | Offline gegevens | AES-256-GCM in stukken van 1 MB, elk gebonden aan bestand, volgorde en einde; plaatsen onleesbaar met HMAC-SHA-256; sleutels per vak via HKDF uit één geheim en een willekeurig getal dat bij uitloggen weggaat |

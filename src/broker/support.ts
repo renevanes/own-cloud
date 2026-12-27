@@ -18,7 +18,8 @@ import { oordeelLink } from "./werkplek/hulp.js";
 import { contactVoor, helper, merkVoor, naamVan, postbus, vanCode, zetDoor } from "./wederverkoop/kern.js";
 import { UserError } from "./fout.js";
 import { type StaffRow, getStaff } from "./verslag.js";
-import { apartVoorbij } from "./apart/soort.js";
+import { vanCloud } from "./vancloud.js";
+import { googleVoor } from "./google.js";
 import { getAfspraken } from "./afspraken.js";
 import { SupportError, createAnnouncement, endAnnouncement, announcementView, announcementsFor } from "./mededeling.js";
 import { kijkRuimte } from "./ruimte/stand.js";
@@ -350,26 +351,21 @@ ${st.valid ? `<h1>Je bent uitgenodigd door ${vast(e(brand.name))}</h1>
   });
 
   // ── Gezondheid: de cloud meldt zich met zijn DNS-token (zoals bij de DNS-proxy) ──
-  const vanCloud = (req: { headers: { authorization?: string }; params: { id: string } }) => {
-    const m = /^Token ([0-9a-f]{64})$/i.exec(req.headers.authorization ?? "");
-    const o = m ? (db.prepare("SELECT * FROM orders WHERE dns_token_hash = ?").get(sha256(m[1].toLowerCase())) as OrderRow | undefined) : undefined;
-    return o && o.id === req.params.id && o.status !== "suspended" && !apartVoorbij(o) ? o : null;
-  };
   /** Welke functies er gebruikt worden, opgeteld en alleen van wie dat aanzette (werkplek/gebruik.ts). Wie het stuurde wordt niet bewaard. */
   app.post<{ Params: { id: string }; Body: any }>("/v1/orders/:id/gebruik", async (req, reply) => {
-    const o = vanCloud(req);
+    const o = vanCloud(ctx, req);
     if (!o) return httpError(reply, 403, "Geen geldige toegang");
     if (!limits.gebruik.ok(o.id)) return httpError(reply, 429, "Te veel meldingen; eens per maand is genoeg");
     try { telGebruik(ctx, req.body); return { ok: true }; } catch (e) { return fail(reply, e); }
   });
   app.post<{ Params: { id: string }; Body: any }>("/v1/orders/:id/health", async (req, reply) => {
-    const o = vanCloud(req);
+    const o = vanCloud(ctx, req);
     if (!o) return httpError(reply, 403, "Geen geldige toegang");
     if (!limits.health.ok(o.id)) return httpError(reply, 429, "Te veel meldingen; eens per minuut is genoeg");
     let h;
     try { h = sanitizeHealth(req.body); } catch (e) { return fail(reply, e); }
     recordHealth(ctx, o, h); bewaarKent(ctx, o.id, (req.body as any)?.kent);
     await checkHealth(ctx, o.id);
-    return { ok: true, next: 300, regels: voorCloud(ctx, o) };
+    return { ok: true, next: 300, regels: voorCloud(ctx, o), google: googleVoor(ctx, o) };
   });
 }

@@ -1056,6 +1056,29 @@ met een vast bedrag per maand (vooraf ingevuld: 7,50 met btw, een eigen aanname)
 gezondheid meldt. Met die code kom je niet bij DNS of iets anders. Regels van de aanbieder, een ander pakket, opschorten en opruimen gelden
 hier niet, updates volgt de cloud zoals elke eigen cloud, en na opzeggen blijft alles draaien. Bestellen valt onder hetzelfde slot als de bundels.
 
+### Inloggen bij Google
+
+Met de knop "Doorgaan met Google" halen klanten hun agenda's, contacten en taken op door alleen in te loggen (`src/broker/google.ts`). Google wil dat
+er voor al die clouds één aanmelding is en dat het geheim daarvan nergens openbaar staat. Daarom heeft alleen de Dienst het. Je stelt het in bij Aanbod:
+
+- **Wie ziet de knop**: niemand (zo begint het), één cloud om te proberen, of alle klanten. Zet hem pas voor iedereen aan als Google je heeft goedgekeurd.
+- **Je aanmelding bij Google**: de Client ID en het Client secret. Het scherm toont welk adres en welke rechten je bij Google opgeeft.
+- Zonder gepubliceerde privacyverklaring gaat de knop niet open. In het voorbeeld (*Voorwaarden en privacy*) staat dan vanzelf een hoofdstuk over Google.
+
+Zo loopt het: de cloud vraagt de Dienst om het adres van Google, de klant logt daar in, en Google stuurt hem naar `/google/terug` bij de Dienst. Die laat
+zien naar welke cloud het gaat en stuurt pas na een tik door. De cloud wisselt de code daarna in bij de Dienst, die er alleen het geheim aan toevoegt.
+De Dienst ziet de toegang dus langskomen, maar bewaart en logt er niets van. Wie onderweg een code onderschept, heeft daar niets aan: er hoort een
+bewijs bij dat alleen die ene cloud heeft (PKCE). Ophalen doet de cloud zelf, rechtstreeks bij Google. De knop vraagt nooit om Drive of Gmail.
+
+Ligt de Dienst plat of zet je de knop uit, dan wacht het bijwerken tot hij er weer is; gekoppeld blijft het. Wie de koppeling verwijdert of de cloud verlaat, wordt ook bij
+Google afgemeld (`src/koppelingen/intrekken.ts`).
+
+```
+POST /v1/orders/<orderId>/google/begin      Authorization: Token <kit.dns.token>   → { "adres": "https://accounts.google.com/…" }
+POST /v1/orders/<orderId>/google/toegang    Authorization: Token <kit.dns.token>   → het antwoord van Google
+GET/PUT /v1/admin/google                    recht van Aanbod
+```
+
 ### Gezondheid van clouds
 
 Een cloud meldt zich (bijvoorbeeld elke 5 minuten) met het DNS-token uit zijn pakket, net als bij de DNS-proxy:
@@ -1082,6 +1105,8 @@ Meldt de cloud zich weer gezond, dan wordt het bericht beëindigd. Gecontroleerd
 Alles is getest tegen nep-versies van de API's (`test/broker.test.ts`), gebouwd volgens de documentatie.
 Controleer met echte (test)accounts vóór je live gaat:
 
+- **Inloggen bij Google**: de hele weg met één proefcloud (*Aanbod → Inloggen bij Google → Alleen één cloud*), ook of Google het bewijs (PKCE, S256)
+  aanneemt van een client van het soort Webapplicatie en of afmelden (`/revoke`) de toegang echt weghaalt.
 - **Openprovider domeincheck**: de vorm van het antwoord (`data.results[].status` = `free`, prijs onder
   `price.reseller` of `price.product`).
 - **Openprovider verhuizen**: de dienst verhuist door `POST /domains` mét `auth_code` te sturen. Openprovider
