@@ -1,0 +1,3 @@
+Kies hoe de app eruitziet: negen thema's, van Zee en Zand tot Boek en Hoog contrast, elk in licht en donker. Je vindt ze bij Instellingen, Thema en skin.
+Een thema is aan te passen met een eigen kleur, achtergrond, ronde of rechte hoeken en een ander lettertype. Het gaat mee op al je apparaten, of geldt alleen op dit apparaat als je dat wilt.
+De eigenaar van een cloud kan bij Regels voor iedereen een thema invullen of vastzetten.

@@ -14,7 +14,7 @@ const bewaar = async (v, naam, tekst) => { if (tekst === "null") await v.delete(
 
 export const lees = (naam, anders = null) => { try { return JSON.parse(geheugen.get(naam) ?? "null") ?? anders; } catch { return anders; } };
 export async function haal(naam, anders = null) {
-  await rij; const voor = teller;
+  const voor = teller; await rij; // eerst tellen: wat er tijdens het wachten bij komt is nieuwer dan wat we zo lezen
   try {
     const v = await open(), r = await v.match(adres(naam)), tekst = r ? await r.text() : los(naam) ?? "null";
     if (!r && tekst !== "null") await bewaar(v, naam, tekst); if (voor === teller) geheugen.set(naam, tekst); // intussen gezet: dat is nieuwer

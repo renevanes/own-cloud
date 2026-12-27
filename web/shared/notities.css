@@ -18,7 +18,7 @@
 
 #noteList[data-aanzicht=tegels]:not(:has(.files-empty)) { display: grid; grid-template-columns: repeat(auto-fill, minmax(148px, 1fr)); gap: 10px; }
 #noteList[data-aanzicht=tegels] li:not(.files-empty) { align-items: stretch; border: 0; }
-#noteList[data-aanzicht=tegels] .file-row { display: flex; flex-direction: column; align-items: stretch; justify-content: flex-start; gap: 6px; height: 168px; padding: 12px; border: 1px solid var(--line); border-radius: 14px; background: var(--panel); overflow: hidden; }
+#noteList[data-aanzicht=tegels] .file-row { display: flex; flex-direction: column; align-items: stretch; justify-content: flex-start; gap: 6px; height: 168px; padding: 12px; border: 1px solid var(--line); border-radius: var(--hoek-vak, 14px); background: var(--panel); overflow: hidden; }
 #noteList[data-aanzicht=tegels] .file-row:hover, #noteList[data-aanzicht=tegels] .file-row.open { border-color: var(--accent); }
 #noteList[data-aanzicht=tegels] b { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; font-weight: 600; line-height: 1.3; white-space: normal; overflow-wrap: anywhere; }
 #noteList[data-aanzicht=tegels] .nt-kop .ic { align-self: flex-start; margin-top: 3px; }
