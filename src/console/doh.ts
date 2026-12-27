@@ -8,9 +8,7 @@
  *    joindns4.eu/for-public (IP-adres geanonimiseerd voordat er iets wordt gelogd).
  * JSON (application/dns-json) staat bij Quad9 niet in de documentatie; daarom het standaardformaat (RFC 8484).
  *
- * De console (dit bestand) en de Android-app (android/core Doh.java) doen precies hetzelfde, zodat "waar staat de DNS
- * van dit domein" op de computer en de telefoon hetzelfde antwoord geeft. Andere resolvers (tests): EIGEN_DOH_URLS,
- * met komma's gescheiden.
+ * Andere resolvers (tests): EIGEN_DOH_URLS, met komma's gescheiden.
  */
 
 export const DOH_DEFAULT = ["https://dns10.quad9.net/dns-query", "https://unfiltered.joindns4.eu/dns-query"];

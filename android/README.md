@@ -90,14 +90,14 @@ De schermen van de console komen bij het bouwen uit `web-console/` en `web/share
 
 ```
 android/
-  core/   nl.eigencloud.core — Java zonder Android: versleuteling (zelfde formaten als de servers), kluis,
-          aanbieders (Hetzner/Scaleway/UpCloud), S3-opslag, DNS, SMTP-test, cluster-RPC en ConsoleApi
-          (dezelfde /api-routes als src/console/server.ts). Getest met test.sh tegen de TypeScript-code.
+  core/   nl.eigencloud.core — Java zonder Android: de kluis, verbinden, rekenen met sleutels en ConsoleApi, die de
+          vragen van de beheerconsole doorgeeft aan dezelfde code als op de computer (src/console, via JsKern in app/).
+          Ook Gmail en agenda. Getest met test.sh.
   app/    nl.eigencloud.app — MainActivity (cloud in WebView + brug EigenPhone), ConsoleActivity
           (web-console + brug EigenNative → ConsoleApi), SyncJob (JobScheduler: foto's, agenda, meldingen,
           updates), ShareActivity, Biometrics. Alleen Android-framework, geen bibliotheken.
 ```
 
-Testen zonder Android-toolchain: `core/test.sh` (alle kern-tests, ook de console-routes van begin tot start) en
+Testen zonder Android-toolchain: `core/test.sh` (alle kern-tests) en
 `compile-check.sh` (app-code compileert tegen de Android 34-API). Wat alleen op een echt toestel te testen is:
 de WebView, toestemmingen, JobScheduler, agenda-provider en vingerafdruk — doe die rondgang bij de eerste APK.

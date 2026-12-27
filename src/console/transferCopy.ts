@@ -1,13 +1,8 @@
-import crypto from "node:crypto";
 import type { ObjectStore } from "../cluster/stores.js";
+import { zetOver } from "./transferFile.js";
 
 export interface CopyProgress { objects: number; bytes: number; done: number; doneBytes: number; skipped: number; verified: number }
 const skip = (key: string) => key.startsWith("bootstrap/") || key.startsWith("test/");
-async function hash(store: ObjectStore, key: string) {
-  const stream = await store.get(key); if (!stream) return null;
-  const digest = crypto.createHash("sha256"); for await (const chunk of stream) digest.update(chunk);
-  return digest.digest("hex");
-}
 /** Content checks cover copied and skipped encrypted objects; file-size equality alone is insufficient. */
 export async function copyStores(from: ObjectStore[], to: ObjectStore[], onProgress: (p: CopyProgress) => void = () => {}) {
   if (!from.length || !to.length) throw new Error("Kies een bron en doel voor je gegevens");
@@ -20,17 +15,8 @@ export async function copyStores(from: ObjectStore[], to: ObjectStore[], onProgr
     const queue = [...objects];
     const worker = async () => {
       for (let object = queue.shift(); object; object = queue.shift()) {
-        const expected = await hash(source, object.key);
-        if (!expected) throw new Error(`Bronbestand ontbreekt: ${object.key}`);
         const fixed = /^(db|blobs)\//.test(object.key);
-        if (fixed && existing.get(object.key) === object.size && await hash(target, object.key) === expected) p.skipped++;
-        else {
-          const body = await source.get(object.key); if (!body) throw new Error(`Bronbestand ontbreekt: ${object.key}`);
-          await target.put(object.key, body, object.size);
-          const actual = await hash(target, object.key);
-          if (!actual) throw new Error(`1 bestand ontbreekt in ${target.name} na het kopiëren (bijv. ${object.key})`);
-          if (actual !== expected) throw new Error(`Bestand beschadigd in ${target.name} na het kopiëren: ${object.key}`);
-        }
+        if (await zetOver(source, target, object, fixed && existing.get(object.key) === object.size)) p.skipped++;
         p.done++; p.doneBytes += object.size; p.verified++; onProgress({ ...p });
       }
     };

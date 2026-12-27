@@ -26,7 +26,7 @@
  *    (scaleway.com/en/pricing/managed-services/); een betaalmethode is nodig voordat je iets bestelt (creditcard met een
  *    controle van € 1 die terugkomt, of SEPA met identiteitscontrole; scaleway.com/en/docs/billing/how-to/add-payment-method/).
  *
- * De Android-app doet hetzelfde in Java (android/core Gratis.java); de JSON is gelijk.
+ * De Android-app draait deze code ook (telefoon.ts).
  */
 import crypto from "node:crypto";
 import type { AdminConfig } from "./vault.js";

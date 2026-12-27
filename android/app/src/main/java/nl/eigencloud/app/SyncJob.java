@@ -247,6 +247,11 @@ public final class SyncJob extends JobService {
             Prefs.setStr(c, "calendar.error", e.getMessage());
         }
         try {
+            if (eager || System.currentTimeMillis() - Prefs.num(c, "contactsIn.last") > 14 * 60_000L) TelefoonContacten.run(c, api);
+        } catch (IOException | RuntimeException e) {
+            Prefs.setStr(c, "contactsIn.error", e.getMessage());
+        }
+        try {
             if (eager || System.currentTimeMillis() - Prefs.num(c, "contacts.last") > 14 * 60_000L) ContactsSync.run(c, api);
         } catch (IOException | RuntimeException e) {
             Prefs.setStr(c, "contacts.error", e.getMessage());

@@ -6,7 +6,7 @@
  * SMTP-server met inloggen (zoals smtp.tem.scaleway.com). Eén server, met een voorvoegsel per aanbieder. Voor "Zo gratis
  * mogelijk beginnen" (gratis.ts) ook: UpCloud (/upc: tegoed, formaten, servers weghalen), Exoscale (/exo/<zone>: saldo,
  * formaten), Scaleway-formaten met prijzen en servers maken, mail via de HTTPS-koppeling, en dedyn.io-namen bij deSEC.
- * Wordt gebruikt door test/benodigdheden.test.ts en (via scripts/android-nodig.ts) door de Java-test.
+ * Wordt gebruikt door test/benodigdheden.test.ts.
  */
 import http from "node:http";
 import { SMTPServer } from "smtp-server";

@@ -89,7 +89,7 @@ export function createContacts({ api, esc, melding, post }, delen) {
   function draw() {
     const namen = new Map(rows.flatMap((c) => c.details?.groepen ?? []).map((g) => [g.toLowerCase(), g]));
     if (!namen.has(groep)) groep = "";
-    const boeken = delen.adresboeken.alle(); if (!boeken.some((b) => b.id === boek)) boek = null;
+    const boeken = delen.adresboeken.alle(); boek = boeken.find((b) => boek && (b.id === boek || b.was === boek))?.id ?? null; // `was`: zonder verbinding gemaakt, nu met zijn echte nummer
     const stand = JSON.stringify([boek, boeken, delen.omgevingen.open()?.id]); // alleen bij iets nieuws: anders verdwijnt wat je net koos
     if (!form.elements.id.value && stand !== boekStand) { boekStand = stand; boekVak.innerHTML = delen.adresboeken.keuze(boek); }
     groepen.hidden = false;
@@ -105,7 +105,7 @@ export function createContacts({ api, esc, melding, post }, delen) {
       pager.querySelector('[data-blad="-1"]').disabled = !pagina; pager.querySelector('[data-blad="1"]').disabled = pagina >= bladen - 1;
       list = list.slice(pagina * PER_PAGINA, (pagina + 1) * PER_PAGINA);
     }
-    root.innerHTML = list.map((c) => `<li><button class="ghost grow" data-edit="${esc(c.id)}">${rondje(c)}<b>${delen.omgevingen.stip("adresboek", c.boek ?? 0)}${esc(c.name)}</b><small>${esc([c.email, c.phone].filter(Boolean).join(" · ") || c.details?.bedrijf || "")}</small></button>${c.kijken ? "" : `<button class="ghost danger" data-delete="${esc(c.id)}">Verwijderen</button>`}</li>`).join("") || `<li>${zoek ? "Niets gevonden." : "Je adresboek is nog leeg."}</li>`;
+    root.innerHTML = list.map((c) => `<li><button class="ghost grow" data-edit="${esc(c.id)}">${rondje(c)}<b>${delen.omgevingen.stip("adresboek", c.boek ?? 0)}${esc(c.name)}</b><small>${esc([c.email, c.phone].filter(Boolean).join(" · ") || c.details?.bedrijf || "")}</small></button>${c.kijken ? "" : `<button class="ghost danger" data-delete="${esc(c.id)}">Verwijderen</button>`}</li>`).join("") || `<li>${zoek ? "Niets gevonden." : `Je adresboek is nog leeg.${delen.telefooncontacten.aanbod() ? ' <a href="#instellingen/telefoon">Ophalen van je telefoon</a>' : ""}`}</li>`;
   }
   async function load() {
     void delen.gezin.refresh();

@@ -15,12 +15,14 @@ on:
       - src/auth.ts
       - src/inloggen/routes.ts
       - src/calendar/**
+      - src/contacten/**
       - src/dav.ts
       - src/photos/**
       - src/push.ts
       - src/security/telefoon.ts
       - src/taken/**
       - web/app.js
+      - web/features/telefooncontacten.js
       - web/schermen/**
 permissions:
   contents: read

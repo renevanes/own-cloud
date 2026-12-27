@@ -28,7 +28,7 @@ export function placeName(n) {
   return `${o?.name.replace(/ Cloud$/, "") ?? n.provider}${r ? " " + r.city : n.region ? " " + n.region : ""}`;
 }
 
-// In de Android-app is er geen webserver: de console praat via een brug met de Java-kern op de telefoon.
+// In de Android-app is er geen webserver: de console praat via een brug met de app (ConsoleApi.java).
 export const NATIVE = window.EigenNative ?? null;
 export const DEVICE = NATIVE ? "deze telefoon" : "deze computer";
 const pending = new Map();

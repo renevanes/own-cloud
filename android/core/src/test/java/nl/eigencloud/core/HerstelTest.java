@@ -1,7 +1,6 @@
 package nl.eigencloud.core;
 
 import java.io.File;
-import java.io.FileInputStream;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.util.List;
@@ -24,11 +23,9 @@ public class HerstelTest {
     public static void main(String[] args) {
         T.main("HerstelTest", () -> {
             Map<String, Object> info = Json.parseObject(new String(Files.readAllBytes(new File(T.env("HERSTEL_INFO")).toPath()), StandardCharsets.UTF_8));
-            Catalog cat;
-            try (FileInputStream in = new FileInputStream(System.getProperty("catalog.file"))) { cat = Catalog.load(in); }
             File vault = new File(Files.createTempDirectory("nieuwe-telefoon").toFile(), "beheer/kluis.json");
-            api = new ConsoleApi(vault, cat, url -> { });
-            Endpoints.HETZNER = Json.str(info, "hetzner");
+            api = new ConsoleApi(vault, T.kern());
+            T.omgeving.put("EIGEN_HETZNER_API", Json.str(info, "hetzner"));
 
             T.eq(false, call(200, "GET", "/api/state", null).get("vault"), "a new phone knows nothing");
             // Typed from paper: capitals, spaces, dashes; and the name of the bucket is not known.

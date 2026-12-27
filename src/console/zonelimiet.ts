@@ -5,7 +5,7 @@
  * de console zelf op (web-console/hub-regels.js); hier alleen wat deSEC laat zien:
  * - GET /api/v1/auth/account/ → email en limit_domains (alleen met een token dat tokens mag beheren, anders 403);
  * - GET /api/v1/domains/?cursor= → het aantal zones (per 500, de volgende bladzijde in de kop Link, rel="next").
- * De Android-app heeft hetzelfde in Java (android/core ZoneLimiet.java); de JSON is gelijk.
+ * De Android-app draait deze code ook (telefoon.ts).
  */
 import type { AdminConfig } from "./vault.js";
 import { DESEC_URL } from "./extras.js";

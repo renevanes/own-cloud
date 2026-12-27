@@ -54,9 +54,6 @@ public final class SmtpCheck {
             this.password = password;
             this.secure = secure;
         }
-
-        /** {host, port, user, secure} without the password (like the console's sanitized view). */
-        public Map<String, Object> toPublicJson() { return Json.obj("host", host, "port", (long) port, "user", user == null ? "" : user, "secure", secure); }
     }
 
     /** A test message. */
@@ -69,12 +66,6 @@ public final class SmtpCheck {
             this.subject = subject;
             this.text = text;
         }
-    }
-
-    /** Builds the relay URL exactly as the console does: smtp[s]://user:pass@host:port. */
-    public static String relayUrl(Relay r) {
-        String auth = r.user != null && !r.user.isEmpty() ? Bytes.encodeURIComponent(r.user) + ":" + Bytes.encodeURIComponent(r.password == null ? "" : r.password) + "@" : "";
-        return (r.secure ? "smtps" : "smtp") + "://" + auth + r.host + ":" + r.port;
     }
 
     /** Parses a relay URL back into settings (null when it is not a valid smtp/smtps URL). */
@@ -95,44 +86,6 @@ public final class SmtpCheck {
         } catch (URISyntaxException e) {
             return null;
         }
-    }
-
-    /**
-     * The console's mail step: sets console.spfExtra and console.mailRelay on the admin config after
-     * verifying the relay (and, when {@code sendTest} and an alert address exist, sending a test message to
-     * it). A null relay clears it. Returns whether a test message was requested. On failure throws
-     * "Verbinden met host lukt niet: …" and leaves the relay unchanged.
-     */
-    public static boolean configure(Map<String, Object> c, Relay relay, String spfExtra, boolean sendTest) throws IOException {
-        return configure(c, relay, spfExtra, sendTest, null);
-    }
-
-    /** {@link #configure(Map, Relay, String, boolean)} with explicit security (null = from relay.secure). */
-    public static boolean configure(Map<String, Object> c, Relay relay, String spfExtra, boolean sendTest, Security security) throws IOException {
-        Map<String, Object> console = Json.map(c, "console");
-        if (console == null) { console = Json.obj(); c.put("console", console); }
-        console.put("spfExtra", spfExtra == null ? "" : spfExtra.trim());
-        if (relay == null) {
-            console.put("mailRelay", "");
-            return false;
-        }
-        if ((relay.password == null || relay.password.isEmpty()) && Json.truthy(console.get("mailRelay"))) {
-            Relay old = parseRelayUrl(Json.str(console, "mailRelay"));
-            if (old != null) relay.password = old.password;
-        }
-        String url = relayUrl(relay);
-        try {
-            Message m = null;
-            String alert = Json.str(console, "alertEmail");
-            if (sendTest && alert != null && !alert.isEmpty()) {
-                m = new Message(Json.str(c, "appEnv", "MAIL_FROM"), alert, "Test vanuit je Eigen Cloud-beheerconsole", "De verbinding met je mail-relay werkt.");
-            }
-            verify(relay.host, relay.port, relay.user, relay.password, security != null ? security : relay.secure ? Security.IMPLICIT_TLS : Security.STARTTLS, 10_000, m);
-        } catch (IOException | RuntimeException e) {
-            throw new IOException("Verbinden met " + relay.host + " lukt niet: " + e.getMessage(), e);
-        }
-        console.put("mailRelay", url);
-        return sendTest;
     }
 
     /**

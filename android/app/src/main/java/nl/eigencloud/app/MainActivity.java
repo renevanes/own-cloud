@@ -438,6 +438,8 @@ public final class MainActivity extends Scherm {
                 return new String[]{Manifest.permission.READ_CALENDAR, Manifest.permission.WRITE_CALENDAR};
             case Prefs.CONTACTS:
                 return new String[]{Manifest.permission.READ_CONTACTS, Manifest.permission.WRITE_CONTACTS};
+            case Prefs.CONTACTS_IN:
+                return new String[]{Manifest.permission.READ_CONTACTS};
             case Prefs.NOTIFY:
             case Prefs.NOTIFY_MAIL:
             case Prefs.NOTIFY_HEALTH:
@@ -504,6 +506,8 @@ public final class MainActivity extends Scherm {
                             "count", Prefs.num(c, "calendar.count"), "error", Prefs.str(c, "calendar.error")),
                     "contacts", Json.obj("on", Prefs.flag(c, Prefs.CONTACTS), "permitted", ContactsSync.permitted(c), "last", Prefs.num(c, "contacts.last"),
                             "count", Prefs.num(c, "contacts.count"), "error", Prefs.str(c, "contacts.error")),
+                    "contactsIn", Json.obj("on", Prefs.flag(c, Prefs.CONTACTS_IN), "gekozen", TelefoonContacten.gekozen(c), "last", Prefs.num(c, "contactsIn.last"), "count", Prefs.num(c, "contactsIn.count"),
+                            "hierWeg", Prefs.num(c, "contactsIn.hierWeg"), "error", Prefs.str(c, "contactsIn.error")),
                     "notify", Json.obj("all", Prefs.flag(c, Prefs.NOTIFY), "mail", Prefs.flag(c, Prefs.NOTIFY_MAIL), "health", Prefs.flag(c, Prefs.NOTIFY_HEALTH), "tasks", Prefs.flag(c, Prefs.NOTIFY_TASKS), "permitted", Notify.allowed(c)),
                     "push", Push.status(c),
                     "updates", Json.obj("on", Prefs.flag(c, Prefs.UPDATES), "status", Updater.status(c)),
@@ -531,6 +535,7 @@ public final class MainActivity extends Scherm {
                     Prefs.setFlag(MainActivity.this, flag, false);
                     if (flag.equals(Prefs.CALENDAR)) new Thread(() -> CalendarSync.remove(hier, Clouds.rekening(hier))).start();
                     if (flag.equals(Prefs.CONTACTS)) new Thread(() -> ContactsSync.remove(hier, Clouds.rekening(hier))).start();
+                    if (flag.equals(Prefs.CONTACTS_IN)) new Thread(() -> TelefoonContacten.uit(hier)).start();
                     if (flag.equals(Prefs.NOTIFY_TASKS)) Herinneringen.forget(MainActivity.this);
                     if (flag.equals(Prefs.NOTIFY)) Meldingen.ververs(getApplicationContext());
                     if (flag.equals(Prefs.PUSH)) new Thread(() -> Push.unregister(hier)).start();
@@ -542,6 +547,19 @@ public final class MainActivity extends Scherm {
                 pendingFlag = flag;
                 requestPermissions(perms, REQ_PERMS);
             });
+        }
+
+        /** De accounts op deze telefoon waar contacten in staan, en welke je koos (web/features/telefooncontacten.js). */
+        @JavascriptInterface
+        public String contactBronnen() { return trusted() ? Json.stringify(Taal.van(MainActivity.this).antwoord(TelefoonContacten.scherm(MainActivity.this), false)) : "null"; }
+
+        /** Welke accounts meedoen. Daarna haalt de app meteen op. */
+        @JavascriptInterface
+        public void contactKeuze(String json) {
+            if (!trusted()) return;
+            TelefoonContacten.kies(Clouds.vast(MainActivity.this), String.valueOf(json));
+            SyncJob.runNow(MainActivity.this);
+            main.post(() -> event(Json.obj("type", "changed", "flag", Prefs.CONTACTS_IN)));
         }
 
         /** "all" = ook alles wat al op de telefoon staat; "now" = alleen nieuwe foto's vanaf nu. */

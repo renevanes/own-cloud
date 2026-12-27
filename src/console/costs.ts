@@ -1,6 +1,6 @@
 /**
  * Kosten op het overzicht van de beheerconsole (GET /api/costs) en het budget (POST /api/costs/budget).
- * De rekenregels staan in src/cluster/costs.ts; Costs.java in de Android-app doet precies hetzelfde.
+ * De rekenregels staan in src/cluster/costs.ts.
  *
  * Draaiende servers: van de leider (live), slaapt de cloud dan geen (servers kosten dan niets, opslag wel), is hij
  * onbereikbaar dan de servers uit het manifest (die staan waarschijnlijk nog aan). Opslaggebruik: de bytes in elke

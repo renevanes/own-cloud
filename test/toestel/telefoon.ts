@@ -12,6 +12,7 @@
 import { execFileSync, spawn, type ChildProcess } from "node:child_process";
 import crypto from "node:crypto";
 import fs from "node:fs";
+import net from "node:net";
 import os from "node:os";
 import path from "node:path";
 import sharp from "sharp";
@@ -230,6 +231,46 @@ await step("Contacten: van de cloud naar de telefoon", async () => {
   const anna = /_id=(\d+)/.exec(rows("content://com.android.contacts/raw_contacts", "_id:display_name", "account_type='nl.eigencloud.app' AND deleted=0").find((r) => r.includes("Anna Wolk"))!)![1];
   need(rows("content://com.android.contacts/data", "data1:mimetype", `raw_contact_id=${anna}`).length >= 3, "mailadres of nummer ontbreekt");
   need(rows("content://com.android.contacts/data", "mimetype", `raw_contact_id=${anna} AND mimetype='vnd.android.cursor.item/photo'`).length === 1, "de foto ontbreekt");
+});
+
+await step("Contacten: uit Google en van de telefoon zelf vanzelf naar de cloud, zonder dubbele", async () => {
+  const RAUW = "content://com.android.contacts/raw_contacts", DATA = "content://com.android.contacts/data";
+  // Een account "com.google" zonder echt account erachter: voor de app ziet dat er hetzelfde uit.
+  const zet = (bron: string, naam: string, nummer: string, account: string) => {
+    sh(`content insert --uri ${RAUW} ${account} --bind sourceid:s:${bron}`);
+    const id = /_id=(\d+)/.exec(rows(RAUW, "_id:sourceid", `sourceid='${bron}' AND deleted=0`).at(-1) ?? "")?.[1];
+    need(id, `${naam} staat niet op de telefoon`);
+    sh(`content insert --uri ${DATA} --bind raw_contact_id:l:${id} --bind mimetype:s:vnd.android.cursor.item/name --bind data1:s:${q(naam)}`);
+    sh(`content insert --uri ${DATA} --bind raw_contact_id:l:${id} --bind mimetype:s:vnd.android.cursor.item/phone_v2 --bind data1:s:${nummer} --bind data2:i:2`);
+    return id!;
+  };
+  const gina = zet("91ab", "Gina Google", "0611122233", "--bind account_type:s:com.google --bind account_name:s:proef@gmail.test");
+  zet("los1", "Loes Lokaal", "0622233344", "--bind aggregation_mode:i:0");
+  // Anna staat al in de cloud: die mag niet dubbel.
+  zet("92ab", "Anna Wolk", "0612345678", "--bind account_type:s:com.google --bind account_name:s:proef@gmail.test");
+  const wolk = async (naam: string) => (await api("GET", "/api/contacts")).filter((x: any) => x.name === naam);
+  await phoneSection("Contacten"); await flag("contactsIn").click({ force: true });
+  await page.locator("#bronnenDlg[open] .bronnen").waitFor();
+  const lijst = (await page.locator("#bronnenDlg .bronnen").innerText()).replace(/\s+/g, " "); shot("contacten-accounts");
+  need(/Google proef@gmail\.test · 2 contacten/.test(lijst) && /Alleen op deze telefoon 1 contact/.test(lijst) && !/nl\.eigencloud|Eigen Cloud/.test(lijst), "de lijst met accounts klopt niet: " + lijst);
+  await page.locator("#bronnenDlg button.primary").click();
+  await until("contact van Google in de cloud", async () => (await wolk("Gina Google"))[0]?.phone === "0611122233");
+  await until("contact van de telefoon zelf in de cloud", async () => (await wolk("Loes Lokaal")).length === 1);
+  await until("de app is klaar", async () => { const i = (await info()).contactsIn; return i.last && i.count === 3 && !i.error; });
+  need((await wolk("Anna Wolk")).length === 1, "Anna staat dubbel in de cloud");
+  // Wat al onder Google op de telefoon staat, zet de app niet nog eens onder Eigen Cloud.
+  const eigen = (naam: string) => rows(RAUW, "display_name", "account_type='nl.eigencloud.app' AND deleted=0").some((r) => r.includes(naam));
+  need(!eigen("Gina Google") && !eigen("Loes Lokaal"), "een contact staat dubbel op de telefoon");
+  sh(`content update --uri ${DATA} --bind data1:s:0699988877 --where ${q(`raw_contact_id=${gina} AND mimetype='vnd.android.cursor.item/phone_v2'`)}`);
+  await reopen();
+  await until("nieuw nummer in de cloud", async () => (await wolk("Gina Google"))[0]?.phone === "0699988877");
+  // Weg uit Google: blijft in de cloud, en staat daarna onder Eigen Cloud op de telefoon.
+  sh(`content delete --uri ${RAUW}/${gina}`);
+  await reopen();
+  await until("bewaard onder Eigen Cloud", () => eigen("Gina Google"));
+  need((await wolk("Gina Google")).length === 1, "het contact is uit de cloud verdwenen");
+  await phoneSection("Contacten"); shot("contacten-ophalen"); await flag("contactsIn").click({ force: true });
+  await until("ophalen uit", async () => !(await info()).contactsIn.on);
 });
 
 await step("Contacten: nieuw contact maken in de contacten-app zelf", async () => {
@@ -805,6 +846,95 @@ await step("Uitgelogd: niets van je cloud meer op het beginscherm", async () => 
   };
   const alles = await until("lege widget", async () => { const t = await beginscherm(); return t.some((x) => /^Open Eigen Cloud om dit te vullen/.test(x)) ? t : null; });
   need(!alles.some((x) => /^Afspraak$/.test(x)), "er staat nog een afspraak");
+});
+
+voor(3);
+await step("Beheer: het overzicht met de code van de computer, ook als de cloud helemaal weg is", async () => {
+  const { overzichtDecor } = await import("../helpers/overzicht-decor.js"), overzicht = await import("../../src/console/overzicht.js"), { storeOffers } = await import("../../src/console/catalog.js");
+  const decor = await overzichtDecor(), zin = "een lange wachtwoordzin", zout = crypto.randomBytes(16), rond = 310_000;
+  const { open: ontsleutel, seal } = await import("../../src/cluster/crypto.js"), sleutel = crypto.pbkdf2Sync(zin, zout, rond, 32, "sha256");
+  const kluis = `/data/data/${PKG}/files/beheer/kluis.json`;
+  try {
+    // Een kluis zoals de app hem zelf bewaart (Vault.java).
+    const f = path.join(data, "kluis.json");
+    fs.writeFileSync(f, JSON.stringify({ v: 1, kdf: "pbkdf2", iter: rond, salt: zout.toString("base64"), data: seal(sleutel, JSON.stringify(decor.config), "vault").toString("base64") }));
+    sh(`am force-stop ${PKG}; mkdir -p ${path.posix.dirname(kluis)}`); adb("push", f, kluis);
+    sh(`chown -R $(stat -c %u:%g /data/data/${PKG}/files) ${path.posix.dirname(kluis)}; restorecon -R ${path.posix.dirname(kluis)}`);
+    for (const p of decor.poorten) adb("reverse", `tcp:${p}`, `tcp:${p}`);
+    open(); await sleep(1500); await attach();
+    await page.evaluate(() => (window as any).EigenPhone.openConsole());
+    const beheer = await until("beheer open", async () => { for (const w of device.webViews()) for (const p of (await w.page()).context().pages()) if (/androidplatform\.net\/(index\.html)?(#.*)?$/.test(p.url())) return p; return null; });
+    beheer.setDefaultTimeout(20_000);
+    await beheer.locator("input[name=pass]").fill(zin); await beheer.locator("form:has(input[name=pass]) button").first().click();
+    const vraag = (pad: string, o = {}) => within(beheer.evaluate(([p, o]) => (import("/basis.js" as string) as Promise<any>).then((m) => m.api(p, o)), [pad, o] as const), 60_000, pad) as Promise<any>;
+    const kop = (re: RegExp) => beheer.locator("#side h1", { hasText: re }).waitFor({ timeout: 60_000 });
+    const gelijk = (a: unknown, b: unknown, wat: string) => need(JSON.stringify(sorteer(a)) === JSON.stringify(sorteer(b)), `${wat} verschilt: ${JSON.stringify(a).slice(0, 400)} / ${JSON.stringify(b).slice(0, 400)}`);
+    const sorteer = (x: any): any => (Array.isArray(x) ? x.map(sorteer) : x && typeof x === "object" ? Object.fromEntries(Object.keys(x).sort().map((k) => [k, sorteer(x[k])])) : x);
+    await kop(/^Je cloud draait$/);
+    gelijk(await vraag("/api/status"), await overzicht.status(decor.config, null, "https://cloud.proef.test"), "cloud aan");
+    // Nu alles weg: de servers van het beheer en ook de cloud waar de app zelf op zit.
+    await decor.cloudUit(); await stopCloud(); await kop(/^Je cloud is niet bereikbaar$/);
+    const t = Date.now(), nu = await vraag("/api/status"); console.log(`  overzicht zonder cloud in ${Date.now() - t} ms`);
+    need(nu.manifest.lastSeq === 42, "de gegevens uit de opslag ontbreken");
+    gelijk(nu, await overzicht.status(decor.config, null, "https://cloud.proef.test"), "cloud uit");
+    await beheer.locator("#wake").waitFor();
+    const leeg = (x: any) => ({ ...x, updatedAt: 0 });
+    gelijk(leeg(await vraag("/api/costs?fresh=1")), leeg(await overzicht.kosten(decor.config, storeOffers(), true)), "kosten");
+    // Een wijziging komt in de kluis van de app terecht.
+    await vraag("/api/costs/budget", { method: "POST", body: { budget: 33 } });
+    const na = JSON.parse(ontsleutel(sleutel, Buffer.from(JSON.parse(sh(`cat ${kluis}`)).data, "base64"), "vault").toString()) as typeof decor.config;
+    need(na.console.budget === 33 && na.masterKey === decor.config.masterKey && na.stores.length === 1, "het budget staat niet goed in de kluis");
+    // Herstelsleutel en wachtwoorden, met de cloud nog steeds uit.
+    need((await vraag("/api/key")).groups.join("") === decor.config.masterKey, "de herstelsleutel klopt niet");
+    const { id } = await vraag("/api/wachtwoorden", { method: "POST", body: { naam: "Proef", gebruiker: "rene", wachtwoord: "Ab3de-fGh4j" } });
+    need((await vraag("/api/wachtwoorden/toon", { method: "POST", body: { id } })).wachtwoord === "Ab3de-fGh4j", "het wachtwoord staat niet in de kluis");
+    // Opslag koppelen, controleren en weer loslaten, en een mailserver zonder versleuteling weigeren.
+    const s3 = (await import("../helpers/fake-s3.js")).fakeS3(), s3poort = await s3.listening;
+    const post = net.createServer((x) => { x.on("error", () => {}).on("data", (d) => x.write(/^EHLO/i.test(String(d)) ? "250 proef\r\n" : "221 dag\r\n")); x.write("220 proef\r\n"); }), postpoort = await new Promise<number>((ok) => post.listen(0, "127.0.0.1", () => ok((post.address() as net.AddressInfo).port)));
+    try {
+      for (const p of [s3poort, postpoort]) adb("reverse", `tcp:${p}`, `tcp:${p}`);
+      const op = await vraag("/api/stores", { method: "POST", body: { offer: "custom", region: "eigen", endpoint: `http://127.0.0.1:${s3poort}`, accessKey: "proef", secretKey: "geheim", purpose: "backup" } });
+      need(op.ok && s3.buckets.size === 1 && [...s3.buckets.values()][0].lock, `opslag koppelen: ${JSON.stringify(op)}`);
+      const { checks } = await vraag("/api/check", { method: "POST", body: { kind: "storage", id: op.name } });
+      need(checks.length === 3 && checks.every((x: any) => x.ok), `opslag controleren: ${JSON.stringify(checks)}`);
+      need((await vraag("/api/config")).stores.length === 2, "de opslag staat niet in de kluis");
+      await vraag(`/api/stores/${op.name}`, { method: "DELETE" });
+      need((await vraag("/api/config")).stores.length === 1, "de opslag gaat niet weg");
+      const mail = await vraag("/api/mail", { method: "POST", body: { relay: { host: "127.0.0.1", port: postpoort, user: "ik", password: "geheim", secure: false } } }).then(() => "gelukt", (e: Error) => e.message);
+      need(/STARTTLS/.test(mail), `mailserver zonder versleuteling: ${mail}`);
+    } finally { post.close(); await s3.close(); }
+    // Een aanbieder kiezen, inloggen en je hulpvragen zien, nog steeds zonder cloud.
+    const { LOGO, nepDienst } = await import("../helpers/nep-dienst.js"), dienst = await nepDienst();
+    try {
+      adb("reverse", `tcp:${dienst.poort}`, `tcp:${dienst.poort}`);
+      const merk = await vraag("/api/dienst/select", { method: "POST", body: { url: dienst.url } });
+      need(merk.name === "Proefaanbieder" && merk.logo === `data:image/png;base64,${LOGO.toString("base64")}`, `aanbieder kiezen: ${JSON.stringify(merk)}`);
+      await vraag("/api/dienst/login", { method: "POST", body: { email: "ik@elders.test" } });
+      await vraag("/api/dienst/verify", { method: "POST", body: { code: "123456" } });
+      need(/Hoe werkt dit/.test(JSON.stringify(await vraag("/api/dienst/tickets"))), "de hulpvragen komen niet door");
+    } finally { await dienst.close(); }
+    // Een cloud die wegvalt mag de app niet kunnen omleiden: die onzichtbare webweergave heeft zelf geen internet.
+    const kern = await until("de gedeelde code", async () => { for (const w of device.webViews()) for (const p of (await w.page()).context().pages()) if (p.url().endsWith("/kern.html")) return p; return null; });
+    need(await kern.evaluate((u) => fetch(u).then(() => false, () => true), `http://127.0.0.1:${decor.poorten[0]}/`), "de gedeelde code kan zelf op internet");
+    // Een nieuwe telefoon, met de cloud nog steeds uit: een cloud beginnen, en je oude terughalen met alleen het herstelblad en de sleutel van de opslag.
+    const doe = (pad: string, body: unknown) => vraag(pad, { method: "POST", body }), inKluis = () => {
+      const b = JSON.parse(sh(`cat ${kluis}`)), k = crypto.pbkdf2Sync(zin, Buffer.from(b.salt, "base64"), b.iter, 32, "sha256");
+      return JSON.parse(ontsleutel(k, Buffer.from(b.data, "base64"), "vault").toString()) as typeof decor.config;
+    };
+    await doe("/api/vault/forget", { confirm: true }); need((await vraag("/api/state")).vault === false, "de kluis is niet gewist");
+    await doe("/api/setup/create", { domain: "nieuw.test", mailbox: "ik", appPassword: "mijn-cloud-wachtwoord", alertEmail: "ik@elders.test", passphrase: zin });
+    const { verifyPassword } = await import("../../src/auth.js"), nieuw = inKluis();
+    need(nieuw.domain === "nieuw.test" && verifyPassword("mijn-cloud-wachtwoord", nieuw.console.appPasswordHash!), "het inlogwachtwoord van een nieuwe cloud klopt niet");
+    need((await vraag("/api/herstelblad")).html.includes(nieuw.masterKey!.slice(0, 8)), "het herstelblad mist de sleutel");
+    await doe("/api/vault/forget", { confirm: true });
+    const { keysFor } = await import("../../src/cluster/config.js"), { sealJson } = await import("../../src/cluster/crypto.js"), oud = decor.config, plek = oud.stores[0];
+    decor.s3.buckets.get(plek.bucket!)!.objects.set("admin-config.enc", [{ id: "null", body: sealJson(keysFor(oud).manifest!, oud, "admin-config"), lockedUntil: 0 }]);
+    const terug = { passphrase: zin, store: { ...plek, bucket: undefined } }, blad = oud.masterKey!.toUpperCase().replace(/(.{8})/g, "$1 - ");
+    need(/past niet/.test(await doe("/api/setup/recover", { ...terug, masterKey: "b" + oud.masterKey!.slice(1) }).then(() => "gelukt", (e: Error) => e.message)), "een verkeerde herstelsleutel wordt niet geweigerd");
+    await doe("/api/setup/recover", { ...terug, masterKey: blad });
+    need((await vraag("/api/state")).domain === "proef.test" && inKluis().masterKey === oud.masterKey, "de oude cloud komt niet terug");
+    need((await vraag("/api/status")).manifest.lastSeq === 42, "na het terughalen ontbreken de gegevens uit de opslag");
+  } finally { sh(`am force-stop ${PKG}; rm -rf ${path.posix.dirname(kluis)}`); await decor.close(); }
 });
 
 try { fs.writeFileSync(path.join(out, "logcat.txt"), adb("logcat", "-d", "-v", "time")); } catch { /* te groot */ }

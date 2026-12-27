@@ -11,8 +11,7 @@ Mensen en agents (Claude, OpenAI Codex, …) werken hier tegelijk; de afspraken 
 1. Maak een fork van `renevanes/own-cloud` (of, met schrijfrechten, een branch) voor je wijziging.
 2. Werk zoals in AGENTS.md staat: tests erbij, `npm run typecheck`, `npm test`, `android/compile-check.sh` en,
    als je de Java-kern raakt, `android/core/test.sh`.
-3. Raakt je wijziging de beheerconsole (`src/console`), dan hoort dezelfde wijziging in de Java-kern van de app
-   (`android/core`): beide gebruiken dezelfde schermen.
+3. De beheerconsole (`src/console`) draait op de computer én in de app: je schrijft een wijziging één keer (AGENTS.md, "Console = app").
 4. Teksten voor gebruikers zijn Nederlands, gewone taal, zonder technische termen.
 5. Beschrijf je wijziging met `scripts/wijziging.sh "wat de gebruiker merkt"` (een eigen bestand in `wijzigingen/`)
    en open een pull request. Kies **niet** zelf een versie: na samenvoegen kent de CI het volgende nummer toe en
@@ -67,7 +66,7 @@ standaard voor een eigen bouw van de app en gaat dan voor.
 
 Aanbieders (servers, opslag, DNS) zijn adapters in `src/cluster/adapters/`, met één lijst in
 `src/cluster/adapters.ts`. Een nieuwe aanbieder is één bestand plus tests tegen een nagebootste API; de console en
-`catalog.json` volgen vanzelf. Het stappenplan staat in [PROVIDERS.md](PROVIDERS.md#een-aanbieder-toevoegen).
+de app volgen vanzelf. Het stappenplan staat in [PROVIDERS.md](PROVIDERS.md#een-aanbieder-toevoegen).
 
 Werkt een adapter ook bij de echte aanbieder? Met een eigen account controleer je dat met `npm run live-check`
 (alleen lezen: inloggen, servers en zones bekijken, rechten waar de API ze laat zien, en de formaten en prijzen per

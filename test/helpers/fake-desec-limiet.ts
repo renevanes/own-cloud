@@ -1,5 +1,5 @@
 /**
- * Nep-deSEC voor de zonelimiet (src/console/zonelimiet.ts en android/core ZoneLimiet.java): token "adres-tok" mag
+ * Nep-deSEC voor de zonelimiet (src/console/zonelimiet.ts): token "adres-tok" mag
  * de accountgegevens lezen (limit_domains 15), "dienst-tok" niet (403); 502 zones verdeeld over twee bladzijden
  * (500 + 2, met de kop Link zoals deSEC). Elk ander token: 401.
  */
