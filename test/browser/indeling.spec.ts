@@ -49,7 +49,7 @@ test("alle apps kunnen in de balk: een uitbreiding, een app van een ander, een s
   const { nr } = await (await request.post("/api/apps", { headers: kop, data: { pakket: weekblad.pakket, rechten: weekblad.rechten.map((r: any) => r.id) } })).json();
   await page.addInitScript(() => { const w = window as any; w.geopend = 0; w.EigenPhone = { info: () => "{}", set() {}, appVenster() {}, openConsole: () => { w.geopend++; } }; });
   await page.reload(); await page.locator('.tabs [data-tab="meer"]').click();
-  await expect(page.locator("#meerList [data-app]")).toHaveText("Weekblad"); await expect(page.locator('#meerList a[href="#thuis/boodschappen"]')).toHaveCount(0); // staat al bij Gezin
+  await page.locator("#meerList [data-alles]").click(); await expect(page.locator("#meerList [data-app]")).toHaveText("Weekblad"); await expect(page.locator('#meerList a[href="#thuis/boodschappen"]')).toHaveCount(0); // staat al bij Gezin
   await page.locator('#meerList a[href="#instellingen/indeling"]').click();
   // Ruil een knop om; de app staat soms een blad verder.
   const scherm = page.locator('.settings-sec[data-sec="indeling"]'), ruil = async (nieuw: string, weg: string) => {

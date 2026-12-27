@@ -15,8 +15,8 @@ import { melding } from "./melding.js";
  *
  * Instellingen is een eigen scherm (features/menu.js) en hoort hier niet bij.
  */
-/** Zoveel tegelijk op de telefoon: drie rijen apps en een kort blad van de winkel zijn samen niet veel langer dan het scherm. */
-const RIJEN = 15, PER_BLAD = 4;
+/** Zoveel tegelijk op de telefoon: twee rijen apps en een kort blad van de winkel zijn samen niet veel langer dan het scherm. */
+const RIJEN = 10, PER_BLAD = 4;
 const LABEL = { proef: ["Proef", "Deze app werkt, maar kan nog veranderen."], prive: ["Privé", "Alleen voor deze cloud gemaakt."] };
 const BASIS = "basis", MIJN = "mijn";
 const KOP = `<div class="meer-kop"><h3>Ontdekken</h3><a href="#meer/anderen">Apps van anderen</a></div>`;
