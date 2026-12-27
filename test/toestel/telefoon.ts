@@ -464,10 +464,19 @@ await step("Kluis: uit de app zelf, versleuteld naar de cloud, en na terugkomen 
   const { items } = await api("GET", "/api/kluis/items");
   need(items.length === 3 && !JSON.stringify(items).includes("telefoon"), "de cloud kreeg niet het verwachte: " + JSON.stringify(items).slice(0, 300));
   sh("input keyevent KEYCODE_BACK"); await sleep(1500);
+  // Je thema geldt ook hier, al komt dit scherm uit de app en niet van je cloud (ThemaRegel.java).
+  const thema = async (id: string, kleur: string) => {
+    await page.evaluate(() => { location.hash = "#instellingen/thema"; }); await page.locator(`[data-kies=${id}]`).click();
+    await until(`thema ${id}`, async () => (await page.evaluate(() => getComputedStyle(document.documentElement).getPropertyValue("--merk").trim())) === kleur);
+    await page.evaluate(() => { location.hash = "#instellingen/meer"; });
+  };
+  await thema("zee", "#0b6394");
   const weer = await kluisOpenen(); // een nieuw scherm begint altijd op slot
+  need((await weer.evaluate(() => getComputedStyle(document.documentElement).getPropertyValue("--merk").trim())) === "#0b6394", "de Kluis volgt het thema niet"); shot("kluis-thema");
   await weer.locator("#kwijt").waitFor(); await weer.locator("[name=w]").fill(wachtwoord); await weer.locator("form button").click();
   await weer.locator(".regel", { hasText: "Van de telefoon" }).waitFor();
   sh("input keyevent KEYCODE_BACK"); await sleep(1000);
+  await thema("standaard", "");
 });
 
 await step("Back-ups van andere apps: Eigen Cloud als map kiezen, bewaren, versturen en teruglezen", async () => {

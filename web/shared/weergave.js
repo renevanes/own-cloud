@@ -1,6 +1,7 @@
-// Eigen Cloud — weergave en regio, per toestel (zoals in Tools): thema, zwart (AMOLED), tekstgrootte, 24- of 12-uursklok,
+// Eigen Cloud — weergave en regio, per toestel (zoals in Tools): licht of donker, zwart (AMOLED), tekstgrootte, 24- of 12-uursklok,
 // eerste dag van de week en hoe opslag wordt getoond. Gebruikt door de cloud (web/app.js) en de beheerconsole.
 // Bewaard in localStorage van dit toestel; tokens.css doet de kleuren via data-thema en data-zwart op <html>.
+// Welk thema (de kleuren, hoeken en letters) hoort bij iemands account: web/features/thema.js.
 
 import { TALEN } from "./talen.js";
 
@@ -22,19 +23,14 @@ export function bewaar(p) {
   return v;
 }
 
-/** Thema, zwart en tekstgrootte op <html> zetten. */
+/** Licht of donker, zwart, het thema en de tekstgrootte op <html> zetten (web/shared/begin.js deed dat bij het openen al). */
 export function toepassen(p = weergave()) {
-  const r = document.documentElement;
-  r.dataset.thema = ["licht", "donker"].includes(p.thema) ? p.thema : "auto";
-  r.toggleAttribute("data-zwart", !!p.zwart);
-  r.style.setProperty("--zoom", String(ZOOM[p.tekst] ?? 1));
-  const donker = p.thema === "donker" || (p.thema !== "licht" && matchMedia("(prefers-color-scheme: dark)").matches);
-  document.querySelector("meta[name=theme-color]")?.setAttribute("content", donker ? (p.zwart ? "#000000" : "#0c1110") : "#f3f5f4");
+  window.eigenBegin?.(p);
+  document.documentElement.style.setProperty("--zoom", String(ZOOM[p.tekst] ?? 1));
 }
 
-// Andere tabbladen, en het thema van de telefoon dat wisselt.
-window.addEventListener("storage", (e) => { if (e.key === KEY) toepassen(); });
-matchMedia("(prefers-color-scheme: dark)").addEventListener?.("change", () => toepassen());
+// Andere tabbladen. Dat het toestel van licht naar donker gaat, ziet begin.js zelf.
+window.addEventListener("storage", (e) => { if ([KEY, "eigen-stijl"].includes(e.key)) toepassen(); });
 
 // ───────── Opmaak volgens de keuzes ─────────
 
@@ -78,7 +74,7 @@ export function formulier({ metTaal = false } = {}) {
   const p = weergave();
   return `<form class="weergave" data-weergave>
     <h3>Weergave</h3>
-    <label>Thema<select name="thema">${opties("thema", [["auto", "Zoals de telefoon of computer"], ["licht", "Licht"], ["donker", "Donker"]], p.thema)}</select></label>
+    <label>Licht of donker<select name="thema">${opties("thema", [["auto", "Zoals de telefoon of computer"], ["licht", "Licht"], ["donker", "Donker"]], p.thema)}</select></label>
     <label class="check"><input type="checkbox" name="zwart" ${p.zwart ? "checked" : ""}> Zwart bij donker (AMOLED)<small>Een zwarte achtergrond: rustig en zuinig op een AMOLED-scherm.</small></label>
     <label>Tekstgrootte<select name="tekst">${opties("tekst", [["kleiner", "Kleiner"], ["normaal", "Normaal"], ["groot", "Groot"], ["groter", "Groter"], ["extra", "Extra groot"]], p.tekst)}</select></label>
     <h3>${metTaal ? "Taal en regio" : "Regio"}</h3>

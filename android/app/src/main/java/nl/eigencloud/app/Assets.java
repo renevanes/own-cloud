@@ -81,6 +81,7 @@ final class Assets {
         String type = TYPES.containsKey(ext) ? TYPES.get(ext) : "application/octet-stream";
         try {
             InputStream in = open(c, path);
+            if (path.equals("/shared/tokens.css")) in = metThema(c, in);
             WebResourceResponse r = new WebResourceResponse(type, type.startsWith("text/") || type.endsWith("json") || type.endsWith("xml") ? "utf-8" : null, in);
             Map<String, String> h = new HashMap<>();
             h.put("Cache-Control", "no-cache");
@@ -90,6 +91,13 @@ final class Assets {
         } catch (IOException e) {
             return notFound();
         }
+    }
+
+    /** Elk scherm haalt zijn kleuren uit tokens.css; het thema van je cloud komt daar direct achteraan. */
+    private static InputStream metThema(Context c, InputStream tokens) throws IOException {
+        String css = ThemaRegel.css(Prefs.str(c, Prefs.THEMA));
+        if (css.isEmpty()) return tokens;
+        return new java.io.SequenceInputStream(new java.io.SequenceInputStream(tokens, open(c, "/shared/letters.css")), new java.io.ByteArrayInputStream(css.getBytes(java.nio.charset.StandardCharsets.UTF_8)));
     }
 
     /** Het scherm in de taal van de app; wat daar niet bij staat (opmaak, lettertypen) is voor elke taal hetzelfde. */

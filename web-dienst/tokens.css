@@ -81,4 +81,4 @@ select:not([multiple]):not([size]) { appearance: none; -webkit-appearance: none;
 .merk rect { fill: var(--merk, #0c6b4e); }
 .merk .wolk { fill: #fff; }
 .merk .huis { fill: none; stroke: var(--merk, #0c6b4e); stroke-width: 2.3; stroke-linecap: round; }
-.tegel { width: 36px; height: 36px; flex: none; display: grid; place-items: center; border-radius: 11px; background: var(--accent-soft); color: var(--accent); }
+.tegel { width: 36px; height: 36px; flex: none; display: grid; place-items: center; border-radius: var(--hoek-knop, 11px); background: var(--accent-soft); color: var(--accent); }

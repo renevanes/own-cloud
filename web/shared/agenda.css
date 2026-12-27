@@ -26,7 +26,7 @@
 
 /* Het jaar: twaalf kleine maanden. */
 .jaar { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 14px 26px; touch-action: pan-y pinch-zoom; }
-.jaar-maand { min-width: 0; padding: 8px 10px 10px; border: 1px solid var(--line); border-radius: 14px; background: var(--panel); cursor: pointer; }
+.jaar-maand { min-width: 0; padding: 8px 10px 10px; border: 1px solid var(--line); border-radius: var(--hoek-vak, 14px); background: var(--panel); cursor: pointer; }
 .jaar-maand > button { display: block; width: 100%; padding: 2px 4px 6px; color: var(--text); font-size: 14px; font-weight: 600; text-align: left; text-decoration: none; }
 .jaar-maand > button::first-letter { text-transform: uppercase; } .jaar-maand.nu > button { color: var(--accent); }
 .jaar-dagen { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); row-gap: 1px; text-align: center; font-size: 12px; line-height: 22px; font-variant-numeric: tabular-nums; }

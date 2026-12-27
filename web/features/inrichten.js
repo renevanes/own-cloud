@@ -34,7 +34,7 @@ function maak({ api, esc, section }, delen) {
   }
   async function zet(body) {
     const r = await api(pad, { method: "PUT", body });
-    stappen = r.stappen; delen.indeling.zet(r.indeling); teken();
+    stappen = r.stappen; delen.indeling.zet(r.indeling); delen.thema.zet(r.thema); teken();
     if (body.id === "rust") window.EigenPhone?.meldingenChanged?.();
   }
 
