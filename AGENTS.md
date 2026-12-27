@@ -80,6 +80,8 @@ Lijsten waar iedereen iets aan toevoegt, ontstaan uit de bestanden zelf. Werk er
   `web/features/`. Knoppen die er meteen zijn koppel je in de functie `start…` onderaan het bestand, niet los ernaast: bij het laden bestaat de rest nog niet.
 - **`src/server.ts`, `web/style.css`**: zet nieuwe code in een eigen bestand en houd de aansluiting op één
   regel, naast iets wat erbij hoort en niet onderaan de lijst. Herschik geen regels van anderen.
+- **Een weergave kiezen** die je vaak wisselt (dag of week, lijst of tegels): `maakWeergavekiezer` (`web/shared/weergavekiezer.js`, voorbeeld `web/features/agendakiezer.js`).
+  Vaste keuzes horen op een scherm als Hoe Agenda werkt (`web/shared/gedrag.js`).
 - **Niets buiten zijn kader**: `test/browser/kaders*.spec.ts` meet elk scherm op een smalle telefoon, ook met lange namen en in het Engels. Een nieuw
   scherm doet vanzelf mee; de knop naar een nieuw venster zet je in `VENSTERS` in `kaders.spec.ts`. Herstellen kan vaak in `web/shared/kaders.css`.
 - **Geen lange schermen**: `test/browser/schermlengte.spec.ts` meet elk scherm op de telefoon (hooguit 1,3 scherm). Te lang? Kopjes worden uitklapblokken met `foldSections`

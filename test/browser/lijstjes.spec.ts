@@ -48,7 +48,7 @@ test("de agenda als lijst, met weeknummers in de maand", async ({ page, request 
   expect((await page.request.post("/api/events", { data: { title: "Tandarts", start: start.getTime(), end: start.getTime() + 36e5 } })).ok()).toBeTruthy();
   expect((await page.request.post("/api/taken", { data: { titel: "Kliko buiten", datum: `${start.getFullYear()}-${String(start.getMonth() + 1).padStart(2, "0")}-${String(start.getDate()).padStart(2, "0")}` } })).ok()).toBeTruthy();
   await page.locator('[data-tab="agenda"]').click(); await expect(page.locator("#calGrid .weeknr").first()).toHaveText(/^\d{1,2}$/); await plaat(page, "maand");
-  await page.locator("#calMode").click(); await page.locator("#calMode").click();
+  await page.locator("#calMode").click(); await page.locator("#agendaWeergaveDlg [data-weergave=lijst]").click();
   const lijst = page.locator("#dayList"); await expect(lijst.getByRole("heading", { name: /^Morgen, / })).toBeVisible(); await expect(lijst).toContainText("Tandarts"); await expect(lijst).toContainText("Kliko buiten"); await plaat(page, "agendalijst");
   await page.locator("#calPrev").click(); await expect(lijst).not.toContainText("Tandarts"); await page.locator("#calToday").click();
   await page.reload(); await page.locator('[data-tab="agenda"]').click(); await expect(lijst).toContainText("Tandarts"); // de keuze blijft

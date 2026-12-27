@@ -30,6 +30,7 @@
   <link rel="stylesheet" href="shared/pdflezer.css">
   <link rel="stylesheet" href="shared/contacten.css">
   <link rel="stylesheet" href="shared/agenda.css">
+  <link rel="stylesheet" href="shared/weergavekiezer.css">
   <link rel="stylesheet" href="shared/nabestaanden.css">
   <link rel="stylesheet" href="shared/verbinden.css">
   <link rel="stylesheet" href="shared/boeken.css">
@@ -187,7 +188,7 @@
         <h2 id="calTitle"></h2>
         <button id="calNext" class="ghost icoonknop" aria-label="Volgende maand"><i data-icoon="rechts"></i></button>
         <button id="calToday" class="ghost">Vandaag</button>
-        <button type="button" id="calMode" class="ghost">Week</button>
+        <button type="button" id="calMode" class="ghost">Maand</button>
         <span class="grow"></span>
         <button type="button" id="calList" class="ghost" data-agendas><i data-icoon="agenda"></i>Agenda's</button>
         <button id="newEvent" class="primary" aria-label="Afspraak maken"><i data-icoon="plus"></i><span>Afspraak</span></button>
@@ -195,6 +196,7 @@
       <div id="calInvites"></div>
       <div class="cal-grid" id="calGrid"></div>
       <div class="week" id="calWeek" hidden></div>
+      <div class="jaar" id="calYear" hidden></div>
       <div id="dayList" class="day-list"></div>
     </main>
 

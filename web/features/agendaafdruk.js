@@ -10,11 +10,11 @@ function createAgendaafdruk({ api, esc, agenda }, delen) {
   const dialog = document.createElement("dialog"); dialog.className = "dlg"; dialog.id = "agendaAfdrukDlg"; document.body.append(dialog);
   const knop = document.createElement("button"); knop.type = "button"; knop.id = "calPrint"; knop.className = "ghost icoonknop"; knop.title = "Afdrukken"; knop.setAttribute("aria-label", "Agenda afdrukken"); knop.innerHTML = icoon("print");
   document.querySelector("#calList").before(knop); knop.onclick = () => kies();
-  const dagBij = (soort) => { const c = agenda.stand(); return soort === "maand" && !c.week && !c.lijst ? c.month : c.selected; };
+  const dagBij = (soort) => { const c = agenda.stand(); return soort === "maand" && ["maand", "jaar"].includes(c.weergave) ? c.month : c.selected; };
   const bereik = (soort) => { const dag = dagBij(soort); return { dag, weeknummer, ...periode(soort, { dag, week: weekStart(), lijstDagen: DAGEN }) }; };
 
   function kies() {
-    const c = agenda.stand(), nu = c.week ? "week" : c.lijst ? "lijst" : "maand", NAAM = { week: "Week", maand: "Maand", lijst: "Lijst" };
+    const { weergave } = agenda.stand(), nu = weergave === "jaar" ? "maand" : ["maand", "lijst"].includes(weergave) ? weergave : "week", NAAM = { week: "Week", maand: "Maand", lijst: "Lijst" };
     // Wat je bekijkt staat bovenaan.
     const soorten = [nu, ...["week", "maand", "lijst"].filter((s) => s !== nu)];
     dialog.innerHTML = `<h3>Agenda afdrukken</h3><ul class="files-acts">${soorten.map((s) => `<li><button type="button" class="meer-row" data-soort="${s}">${icoon("print")}<span class="grow"><b>${NAAM[s]}</b><small>${esc(titelVan(s, bereik(s)))}</small></span></button></li>`).join("")}</ul>
@@ -31,7 +31,7 @@ function createAgendaafdruk({ api, esc, agenda }, delen) {
   async function maak(soort) {
     const p = bereik(soort), eind = new Date(p.van); eind.setDate(eind.getDate() + p.dagen);
     const [afspraken, taken, agendas] = await Promise.all([api(`/api/events?from=${p.van.getTime()}&to=${eind.getTime()}`), api(`/api/taken?van=${dagVan(p.van)}&tot=${dagVan(new Date(eind.getTime() - 432e5))}&aantal=200`).catch(() => null), api("/api/calendars")]);
-    return agendaBlad(soort, { ...p, afspraken: afspraken.filter((e) => !delen.gezin.hidden(e.calendar_id)), taken: taken?.items ?? [], agendas, grens: dagGrens, datum: dagVan, tijd, esc });
+    return agendaBlad(soort, { ...p, afspraken: afspraken.filter((e) => !delen.gezin.hidden(e.calendar_id)), taken: taken?.items ?? [], agendas, grens: dagGrens, datum: dagVan, tijd, esc, weeknummers: !delen.agendagedrag.is("weeknummers", "nee") });
   }
   return { kies };
 }
