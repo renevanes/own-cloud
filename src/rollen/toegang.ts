@@ -29,6 +29,7 @@ import { HEET, MAX_REGELS, lees, schrijf, type Groep } from "./logboek.js";
 import { vergeet } from "../verbonden/mensen.js";
 import { bijSchaduw, mens } from "../verbonden/schaduw.js";
 import { linksOn } from "../bestanden/linksaan.js";
+import { trekIn, type Pagina } from "../klantpagina/opslag.js";
 
 /** Tabellen met links naar buiten. Een boekingspagina gaat uit in plaats van weg, net als bij Samen. */
 const LINKS = { file: "file_links", album: "album_links", ontvangen: "ontvang_links" } as const;
@@ -41,6 +42,7 @@ export function overzicht(nu = Date.now()) {
     ...Object.entries(LINKS).flatMap(([soort, tabel]) => (db.prepare(`SELECT id, user_id, expires FROM ${tabel} WHERE expires > ? ORDER BY expires`).all(nu) as { id: string; user_id: number; expires: number }[]).map((l) => ({ soort, id: l.id, van: naam(l.user_id), tot: l.expires as number | null }))),
     ...(db.prepare("SELECT id, user_id FROM boekingspaginas WHERE aan = 1 ORDER BY gemaakt").all() as { id: string; user_id: number }[]).map((p) => ({ soort: "boeken", id: p.id, van: naam(p.user_id), tot: null })),
     ...(db.prepare("SELECT id, user_id, link_tot FROM vragenlijsten WHERE token IS NOT NULL AND link_tot > ? ORDER BY link_tot").all(nu) as { id: string; user_id: number; link_tot: number }[]).map((l) => ({ soort: "vragen", id: l.id, van: naam(l.user_id), tot: l.link_tot })),
+    ...(db.prepare("SELECT id, user_id, expires FROM klant_paginas WHERE token_hash IS NOT NULL AND expires > ? ORDER BY expires").all(nu) as { id: string; user_id: number; expires: number }[]).map((p) => ({ soort: "klantpagina", id: p.id, van: naam(p.user_id), tot: p.expires })),
     ...schermen().map((s) => ({ soort: "keuken", id: s.id, van: naam(s.user_id), tot: null })),
     ...openVoorNabestaanden(nu).map((n) => ({ soort: "nabestaande", id: n.id, van: naam(n.user_id), tot: n.tot })),
   ];
@@ -109,6 +111,7 @@ export function toegangRoutes(app: FastifyInstance) {
     else if (soort === "nabestaande") { const n = opId(id); if (n?.vanaf) { stopNabestaande(n); van = n.user_id; } }
     else if (soort === "boeken") van = db.prepare("UPDATE boekingspaginas SET aan = 0 WHERE id = ? AND aan = 1 RETURNING user_id").pluck().get(id) as number | undefined;
     else if (soort === "vragen") van = db.prepare("UPDATE vragenlijsten SET token = NULL, link_tot = NULL WHERE id = ? AND token IS NOT NULL RETURNING user_id").pluck().get(id) as number | undefined;
+    else if (soort === "klantpagina") { const p = db.prepare("SELECT * FROM klant_paginas WHERE id = ? AND token_hash IS NOT NULL").get(id) as Pagina | undefined; if (p) { trekIn(p); van = p.user_id; } }
     else if (soort === "meekijken") van = stopId(id);
     else if (soort === "apps") { van = db.prepare("SELECT user_id FROM apps WHERE id = ?").pluck().get(id) as number | undefined; if (van !== undefined) haalWeg(id); }
     else if (soort === "koppelingen") van = db.prepare("DELETE FROM koppelingen WHERE id = ? RETURNING user_id").pluck().get(id) as number | undefined;

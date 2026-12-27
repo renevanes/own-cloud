@@ -69,6 +69,7 @@ const HANDELINGEN: Record<string, Regel> = {
     doe: (req, _a, had) => (!!had === (body(req).dagen !== null) ? null : { soort: had ? "link-weg" : "link-bij", detail: "vragen" }),
   },
   "DELETE /api/vragenlijsten/:id/link": vast("link-weg", "vragen"),
+  "POST /api/klanten/:id/pagina/link": vast("link-bij", "klantpagina"), "DELETE /api/klanten/:id/pagina/link": vast("link-weg", "klantpagina"),
   "POST /api/apps": { doe: (req) => ({ soort: "app-bij", detail: naamApp("pakket", body(req).pakket) }) },
   "DELETE /api/apps/:id": { voor: (req) => naamApp("id", (req.params as { id: string }).id), doe: (_r, _a, naam) => ({ soort: "app-weg", detail: naam }) },
   "POST /api/koppelingen": { doe: (_r, antwoord) => ({ soort: "koppeling-bij", detail: antwoord()?.naam }) },
