@@ -219,3 +219,17 @@ export function zoekWijzer(vraag: string, k: Kijker, streng: boolean): { w: Wijz
   // Klopt nergens elk woord, dan liever wat het dichtst in de buurt komt.
   return uit.length || !streng || zoek.length < 2 ? uit : zoekWijzer(vraag, k, false).filter((x) => x.punten >= 1.4).slice(0, 5);
 }
+
+/**
+ * Voor zoeken zonder verbinding (web/sw-zoeken.js): alles wat deze persoon kan openen, met per regel de woorden die niet op het scherm
+ * staan (de andere talen, andere namen ervoor). Het toestel zoekt er zelf in.
+ */
+export function wijzersMee(k: Kijker) {
+  const { woorden } = alles(), lijst = alles().lijst.get(k.taal) ?? alles().lijst.get(BASIS)!;
+  return { stop: [...STOP], items: lijst.flatMap((w, i) => {
+    if (!mag(w, k)) return [];
+    const x = woorden[i], op = new Set(splits(w.titel)), ook = new Set([...x.titel, ...x.extra].filter((v) => !op.has(v)));
+    for (const v of [...x.titel, ...x.extra]) for (const z of zelfde.get(stam(v)) ?? []) if (!op.has(z)) ook.add(z);
+    return [{ titel: w.titel, sub: w.pad.join(" › "), tekst: w.uitleg.slice(0, 160), naar: w.naar, plek: w.plek, soort: w.soort, woorden: [...ook].join(" "), ...(w.als.includes("app") && !k.app ? { alleen: "app" } : {}) }];
+  }) };
+}

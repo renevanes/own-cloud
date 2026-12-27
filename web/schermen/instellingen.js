@@ -36,6 +36,7 @@ export function showSettings(sec) {
   $$(".settings-sec").forEach((s) => (s.hidden = s.dataset.sec !== sec));
   // Elk onderdeel heeft bovenaan een weg terug naar waar je vandaan kwam, of naar de lijst waar het in staat.
   features.terug.kop(sec);
+  laadSettings();
   if (sec === "meer" || sec === "hulp") features.menu.tel();
   if (sec === "meer") features.gezin.refresh().then(features.menu.bij);
   if (sec === "gezondheid") healthData ? renderHealth() : refreshHealthBanner();
@@ -51,17 +52,22 @@ export function showSettings(sec) {
   features.settings(sec);
 }
 
-export async function initSettings() {
-  settings = await api("/api/settings");
+export function initSettings() {
   initAccount();
   if (isOwner()) initUsers();
+  initImport();
+}
+let geladen;
+/** Wat je cloud over je instellingen vertelt. Zonder verbinding lukt dat niet: dan opnieuw als je weer een instelling opent. */
+const laadSettings = () => (geladen ??= haalSettings().catch(() => { geladen = undefined; }));
+async function haalSettings() {
+  settings = await api("/api/settings");
   if (settings.owner) initMailSettings();
   if (!canOpenApp && !phone) $("#appQr").innerHTML = await (await fetch("/api/settings/app-qr")).text();
   if (settings.icalUrl) {
     $("#icalUrl").value = settings.icalUrl;
     $("#icalQr").innerHTML = await (await fetch("/api/settings/ical-qr")).text();
   } else $("#icalUrl").value = "Niet beschikbaar (geen agenda-token ingesteld)";
-  initImport();
 }
 
 function initMailSettings() {

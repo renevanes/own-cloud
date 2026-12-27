@@ -12,5 +12,6 @@
  "Je zoekt in {0}.": "You are searching in {0}.",
  "Alleen in {0}": "Only in {0}",
  "Overal zoeken": "Search everywhere",
- "“{0}” is er niet meer.": "“{0}” is no longer there."
+ "“{0}” is er niet meer.": "“{0}” is no longer there.",
+ "Zonder verbinding zoek je in wat op dit apparaat staat.": "Without a connection you search what is on this device."
 }
