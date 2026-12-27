@@ -450,7 +450,7 @@ test("opmaak en vaste antwoorden: vet en links gaan mee, plakken en concepten bl
 
 test("weekweergave met uren, en een gast uitnodigen bij een afspraak", async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 780 });
-  await page.locator('[data-tab="agenda"]').click(); await page.locator("#calMode").click();
+  await page.locator('[data-tab="agenda"]').click(); await page.locator("#calMode").click(); await page.locator("#agendaWeergaveDlg [data-weergave=week]").click();
   await expect(page.locator("#calWeek .week-kolom")).toHaveCount(7); await expect(page.locator("#calGrid")).toBeHidden();
   await page.locator("#calWeek .week-kolom").nth(2).click({ position: { x: 20, y: 10 * 44 + 5 } });
   const f = page.locator("#eventForm"); await expect(f.locator("[name=start]")).toHaveValue(/T10:00$/);
@@ -464,5 +464,5 @@ test("weekweergave met uren, en een gast uitnodigen bij een afspraak", async ({ 
   expect(await page.evaluate(() => { const h = document.querySelector(".cal-head")!; return h.scrollWidth - h.clientWidth; })).toBeLessThanOrEqual(0);
   await page.locator(".week-ev").click(); await expect(page.locator("#guestState")).toHaveText("piet@outside.test: niet uitgenodigd"); await f.locator("button[value=cancel]").click();
   await page.locator("#calNext").click(); await expect(page.locator(".week-ev")).toHaveCount(0); await page.locator("#calPrev").click(); await expect(page.locator(".week-ev")).toHaveCount(1);
-  await page.locator("#calMode").click(); await expect(page.locator("#dayList.lijst")).toBeVisible(); await expect(page.locator("#calWeek")).toBeHidden(); await page.locator("#calMode").click(); await expect(page.locator("#calGrid")).toBeVisible(); await expect(page.locator("#calWeek")).toBeHidden();
+  await page.locator("#calMode").click(); await page.locator("#agendaWeergaveDlg [data-weergave=lijst]").click(); await expect(page.locator("#dayList.lijst")).toBeVisible(); await expect(page.locator("#calWeek")).toBeHidden(); await page.locator("#calMode").click(); await page.locator("#agendaWeergaveDlg [data-weergave=maand]").click(); await expect(page.locator("#calGrid")).toBeVisible(); await expect(page.locator("#calWeek")).toBeHidden();
 });

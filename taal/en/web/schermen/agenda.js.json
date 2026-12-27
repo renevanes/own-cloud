@@ -23,12 +23,10 @@
  "\"event-{0}-{1}\"": "\"event-{0}-{1}\"",
  "Dit is geen e-mailadres: {0}": "This is not an email address: {0}",
  "De afspraak staat in je agenda. {0}": "The appointment is in your calendar. {0}",
- "week": "week",
- "maand": "month",
  "komt": "is coming",
  "{0} gasten": "{0} guests",
  "De afspraak is verwijderd.": "The event has been deleted.",
- "twee weken": "two weeks",
  "Week {0}": "Week {0}",
- "Weeknummer": "Week number"
+ "Weeknummer": "Week number",
+ "Week {0} openen": "Open week {0}"
 }
