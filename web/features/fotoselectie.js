@@ -1,4 +1,6 @@
+import { fotoAdres } from "/shared/fotoadres.js";
 import { icoon } from "/shared/iconen.js";
+import { albumNr, haalAlbums } from "./cloudalbums.js";
 import { melding } from "./melding.js";
 
 /** Zoveel foto's gaan er in één vraag, in één zip en in één mail. */
@@ -43,7 +45,7 @@ export function createFotoselectie({ api, esc, me, fotolijst }, delen) {
     balk.hidden = !actief; if (!actief) return;
     const knop = (doe, beeld, naam) => `<button type="button" class="ghost" data-doe="${doe}" title="${naam}" aria-label="${naam}" ${!bezig && (gekozen.size || ["alles", "klaar"].includes(doe)) ? "" : "disabled"}>${icoon(beeld)}</button>`;
     balk.innerHTML = `<b role="status">${bezig ? "Bezig…" : gekozen.size || "Kies"}</b>${knop("alles", "taken", "Alles kiezen")}${weggegooid() ? knop("terug", "terugdraai", "Terugzetten")
-      : `${mag() ? knop("album", "map-in", "In een album zetten") : ""}${knop("download", "download", "Downloaden")}${mag() ? knop("weg", "prullenbak", "Verwijderen") : ""}${knop("meer", "puntjes", "Meer")}`}${knop("klaar", "sluit", "Klaar met kiezen")}`;
+      : fotolijst.album()?.cloud ? knop("bewaar", "map-in", "Bij mijn foto's zetten") : `${mag() ? knop("album", "map-in", "In een album zetten") : ""}${knop("download", "download", "Downloaden")}${mag() ? knop("weg", "prullenbak", "Verwijderen") : ""}${knop("meer", "puntjes", "Meer")}`}${knop("klaar", "sluit", "Klaar met kiezen")}`;
   }
 
   // ───────── Kiezen ─────────
@@ -101,6 +103,7 @@ export function createFotoselectie({ api, esc, me, fotolijst }, delen) {
     return uit;
   }
   async function inAlbum(album, ids) {
+    if (typeof album === "string") return delen.cloudalbums.erin(album, ids);
     const nieuw = [];
     for (let i = 0; i < ids.length; i += PER_KEER) nieuw.push(...(await api(`/api/albums/${album}/photos`, { method: "POST", body: { photo_ids: ids.slice(i, i + PER_KEER) } })).nieuw ?? []);
     return nieuw;
@@ -132,8 +135,9 @@ export function createFotoselectie({ api, esc, me, fotolijst }, delen) {
   });
   const naarAlbum = (a) => doe(async (ids) => {
     const nieuw = await inAlbum(a.id, ids);
-    return { tekst: `${aantal(nieuw.length)} in ${a.name} gezet.${nieuw.length < ids.length ? " De rest stond er al in of is van een ander." : ""}`, terug: nieuw.length && (() => stuur(nieuw, { uitAlbum: a.id })) };
+    return { tekst: `${aantal(nieuw.length)} in ${a.name} gezet.${nieuw.length < ids.length ? " De rest stond er al in of is van een ander." : ""}`, terug: !a.cloud && nieuw.length && (() => stuur(nieuw, { uitAlbum: a.id })) };
   });
+  const bewaar = () => doe(async (ids) => ({ tekst: await delen.cloudalbums.bewaarNummers(ids) }));
   const tags = (lijst) => doe(async (ids) => {
     const per = []; let r; for (const tag of lijst) { r = await stuur(ids, { tag }); per.push([tag, r.gedaan]); }
     return { tekst: (lijst.length === 1 ? "Tag gegeven." : "Tags gegeven.") + ander(r.ander), terug: per.some(([, g]) => g.length) && (async () => { for (const [tagWeg, g] of per) if (g.length) await stuur(g, { tagWeg }); }) };
@@ -160,10 +164,10 @@ export function createFotoselectie({ api, esc, me, fotolijst }, delen) {
   dialog.onclick = (e) => { if (e.target === dialog || e.target.closest("[data-close]")) dialog.close(); };
 
   async function kiesAlbum() {
-    const rows = (await api("/api/albums")).filter((a) => a.role !== "read" && a.id !== fotolijst.album()?.id); if (!gekozen.size) return;
+    const rows = (await haalAlbums(api)).filter((a) => a.role !== "read" && a.id !== fotolijst.album()?.id); if (!gekozen.size) return;
     if (!rows.length) return nieuwAlbum();
-    open(`${kop("In welk album?")}<ul class="files-acts kies">${rows.map((a) => `<li><button type="button" class="meer-row" data-album="${a.id}"><span class="tegel album">${a.cover_id ? `<img src="/api/photos/${a.cover_id}/thumb" alt="" loading="lazy">` : icoon("foto")}</span><span class="grow">${esc(a.name)}<small>${aantal(a.count)}</small></span></button></li>`).join("")}</ul><div class="row"><span class="grow"></span><button type="button" class="primary" data-nieuw>Nieuw album</button></div>`);
-    $("ul").onclick = (e) => { const id = Number(e.target.closest("[data-album]")?.dataset.album); if (id) { dialog.close(); void naarAlbum(rows.find((a) => a.id === id)); } };
+    open(`${kop("In welk album?")}<ul class="files-acts kies">${rows.map((a) => `<li><button type="button" class="meer-row" data-album="${a.id}"><span class="tegel album">${a.cover_id ? `<img src="${fotoAdres(a.cover_id, "thumb")}" alt="" loading="lazy">` : icoon("foto")}</span><span class="grow">${esc(a.name)}<small>${aantal(a.count)}</small></span></button></li>`).join("")}</ul><div class="row"><span class="grow"></span><button type="button" class="primary" data-nieuw>Nieuw album</button></div>`);
+    $("ul").onclick = (e) => { const id = albumNr(e.target.closest("[data-album]")?.dataset.album ?? ""); if (id) { dialog.close(); void naarAlbum(rows.find((a) => a.id === id)); } };
     $("[data-nieuw]").onclick = nieuwAlbum;
   }
   function nieuwAlbum() {
@@ -196,7 +200,7 @@ export function createFotoselectie({ api, esc, me, fotolijst }, delen) {
 
   balk.onclick = (e) => {
     const wat = e.target.closest("[data-doe]")?.dataset.doe; if (!wat) return;
-    const werk = { klaar: stop, alles, album: kiesAlbum, download, weg, terug: terugzetten, meer }[wat];
+    const werk = { klaar: stop, alles, bewaar, album: kiesAlbum, download, weg, terug: terugzetten, meer }[wat];
     Promise.resolve(werk()).catch((err) => melding(err.message));
   };
   return { teken, tik, stop };

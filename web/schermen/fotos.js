@@ -3,6 +3,7 @@ import { icoon } from "/shared/iconen.js";
 import { maakWeergavekiezer } from "/shared/weergavekiezer.js";
 import { weergaveVan } from "/shared/weergavevan.js";
 import { phoneScreen } from "../features/fold.js";
+import { haalAlbums } from "../features/cloudalbums.js";
 import { tekenRaster, volgVorm } from "../features/fotoraster.js";
 import { ernaast, knijpen, WEERGAVEN } from "../features/fotoweergave.js";
 import { veegVlak } from "../features/gebaren.js";
@@ -27,7 +28,7 @@ export function haalFotos(last, limit = perKeer(), extra = {}) {
   if (ph.filter) p.set(ph.filter, "1");
   if (ph.album) p.set("album", ph.album.id);
   if (last) { p.set("before", last.taken_at); p.set("beforeId", last.id); }
-  return api("/api/photos?" + p);
+  return ph.album?.cloud ? features.cloudalbums.fotos(ph.album, p) : api("/api/photos?" + p);
 }
 const tekenFotos = (vanaf = 0) => { kiezer.toon(beeld.nu()); tekenRaster($("#photoGrid"), ph.items, { ...features.fotogedrag.alles(), vorm: beeld.nu(), vanaf, esc, stip: features.omgevingen.stipVan, leeg: ph.filter === "trash" ? "De prullenbak is leeg." : ph.album && !ph.filter && !features.photos.search() ? "Dit album is nog leeg." : features.photos.search() ? "Niets gevonden." : "Nog geen foto's. Upload er een paar of importeer je Google Foto's." }); features.fotoselectie.teken(); };
 
@@ -62,7 +63,7 @@ export async function verversFotos() {
   if (ph.loading) return false;
   const beurt = fotoBeurt, aantal = Math.max(150, ph.items.length), rows = [];
   await features.gezin.refresh();
-  if (ph.album) fillAlbums(await api("/api/albums"));
+  if (ph.album) fillAlbums(await haalAlbums(api));
   features.photos.tags(); void features.herinneringen.ververs();
   let done = false;
   while (!done && rows.length < aantal) {
@@ -83,9 +84,10 @@ export function showPhoto(i) {
   features.photos.annotate(p);
   $("#pvBewerk").hidden = !!p.is_video;
   $("#pvAlbum").hidden = ph.lijst === ph.items && ph.album?.role === "read";
+  features.cloudalbums.balk(p);
   $("#pvInfo").textContent = (phoneScreen() ? [new Date(p.taken_at).toLocaleDateString("nl-NL", { day: "numeric", month: "short", year: "numeric" }), p.description] : [fmtFull(p.taken_at), p.camera, p.description]).filter(Boolean).join(" · ");
   $("#pvFav").innerHTML = icoon("ster", p.is_favorite ? "vol ster" : "");
-  $("#pvDownload").href = `/api/photos/${p.id}/download`;
+  $("#pvDownload").href = p.van ? features.cloudalbums.download(p) : `/api/photos/${p.id}/download`;
   if (!$("#photoDlg").open) $("#photoDlg").showModal();
   if (ph.lijst === ph.items && i > ph.items.length - 10) loadPhotos();
 }
@@ -98,7 +100,7 @@ export function fillAlbums(rows) {
   if (!ph.album) loadPhotos(true);
 }
 export async function showAlbum(id) {
-  ph.album = id ? (await api("/api/albums").catch(() => [])).find((a) => a.id === id) ?? null : null;
+  ph.album = id ? (await haalAlbums(api).catch(() => [])).find((a) => a.id === id) ?? null : null;
   $("#uploadStatus").textContent = "";
   drawAlbum(); loadPhotos(true);
 }
@@ -116,15 +118,16 @@ function drawAlbum() {
 async function uploadFiles(files) {
   const list = [...files], album = ph.album;
   if (album?.role === "read") return; // slepen naar een album dat je alleen mag bekijken
-  let done = 0, added = 0, dup = 0, wacht = 0; const naar = "/api/photos/upload" + (album ? `?album=${album.id}` : ""), later = features.offline.files;
+  let done = 0, added = 0, dup = 0, wacht = 0; const naar = "/api/photos/upload" + (album && !album.cloud ? `?album=${album.id}` : ""), ids = [], later = features.offline.files;
   for (let i = 0; i < list.length; i += 5) {
     const fd = new FormData();
     for (const f of list.slice(i, i + 5)) { fd.append("lastModified", String(f.lastModified)); fd.append("file", f, f.name); }
     let res = null; try { if (!await later.weg()) res = await api(naar, { method: "POST", body: fd }); } catch (err) { if (err.status && err.status < 502) throw err; if (!(await features.offline.wachtAan())) throw err; }
     if (!res) { res = []; for (const f of list.slice(i, i + 5)) { if (!await later.wachten(f, naar)) throw new Error("De verbinding viel weg. Kies de foto's opnieuw."); wacht++; } }
-    for (const r of res) { done++; if (r.duplicate) dup++; else if (r.id) added++; }
+    for (const r of res) { done++; if (r.duplicate) dup++; else if (r.id) added++; if (r.id) ids.push(r.id); }
     $("#uploadStatus").textContent = `Uploaden… ${done}/${list.length}`;
   }
+  if (album?.cloud && ids.length) await features.cloudalbums.erin(album.id, ids, (n) => { $("#uploadStatus").textContent = `Naar ${album.ownerName}… ${n}/${ids.length}`; });
   $("#uploadStatus").textContent = wacht ? (wacht === 1 ? "Eén foto gaat naar je cloud zodra er verbinding is." : `${wacht} foto's gaan naar je cloud zodra er verbinding is.`) : `${added} toegevoegd${dup ? `, ${dup} stond er al` : ""}`;
   // Is er net iets anders aan het laden, dan haalt dat de nieuwe foto's misschien nog niet op: alles opnieuw.
   if (await verversFotos().catch(() => false) === false) loadPhotos(true);

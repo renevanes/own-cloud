@@ -19,7 +19,7 @@ import { type SharedKind, TABLE, resourceOwner } from "./delen/toegang.js";
 import { doetNietMeerMee } from "./delen/stoppen.js";
 import { magDelen } from "./gezin/kinderen.js";
 import { clouds } from "./verbonden/haak.js";
-import { bijSchaduw, ECHTE_GAST, mensenVan, SOORTEN as VOOR_CLOUDS } from "./verbonden/schaduw.js";
+import { bijSchaduw, ECHTE_GAST, mensenVan, soortenVoor } from "./verbonden/schaduw.js";
 
 /** Hoe hetzelfde ding bij een omgeving heet (src/omgevingen). */
 const OMG = { calendar: "agenda", album: "album", file: "bestand", tasklist: "takenlijst", note: "notitie", addressbook: "adresboek" } as const;
@@ -54,7 +54,7 @@ export function sharingRoutes(app: FastifyInstance) {
   app.get("/api/sharing/people", async (req) => [
     ...listUsers().filter((u) => u.status === "active" && u.id !== uid(req)).map((u) => ({ id: u.id, name: u.name, address: u.address })),
     ...(regels.gasten.magUitnodigen(uid(req)) ? gastenVan(uid(req)) : []),
-    ...(clouds.mag(uid(req)) ? mensenVan(uid(req)).filter((m) => !m.gestopt).map((m) => ({ id: m.schaduw, name: m.naam, address: `${m.id}@${m.host}`, cloud: m.host, soorten: VOOR_CLOUDS })) : []),
+    ...(clouds.mag(uid(req)) ? mensenVan(uid(req)).filter((m) => !m.gestopt).map((m) => ({ id: m.schaduw, name: m.naam, address: `${m.id}@${m.host}`, cloud: m.host, soorten: soortenVoor(m) })) : []),
     ...groepenVan(uid(req)).map((g) => ({ id: g.id, name: g.naam, address: `groep:${g.id}`, groep: true, leden: ledenVan(g.id).map((l) => l.id) })),
   ]);
   /** `beheer` = je kunt dit delen stoppen: het is van jou, of van een groep die je beheert. Wat je met een groep deelt is één regel, niet één per lid. Bij wat je uit een groep krijgt, staat in `groep` welke. */
@@ -120,6 +120,7 @@ export function sharingRoutes(app: FastifyInstance) {
     return { ok: true };
   });
   app.delete<{ Params: { id: string } }>("/api/sharing/:id", async (req, reply) => {
+    if (req.params.id.startsWith("cloud:")) return clouds.stop(uid(req), req.params.id) ? { ok: true } : reply.code(404).send({ error: "Niet gevonden" });
     const deling = delingVan(req.params.id);
     if (!deling && uitGroep(req.params.id)) return reply.code(409).send({ error: "Dit komt uit een groep. Een beheerder van de groep kan je eruit halen." });
     const s = deling ?? db.prepare("SELECT owner_id, member_id FROM resource_shares WHERE id=?").get(req.params.id) as { owner_id: number; member_id?: number } | undefined;

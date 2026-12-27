@@ -7,6 +7,7 @@ import { integer, object, string } from "../apiContract.js";
 import { getUser } from "../users.js";
 import { plekRoutes } from "../opslag/plek.js";
 import { spoolUpload } from "../work.js";
+import { clouds } from "../verbonden/haak.js";
 import { access, isShared, sharedWith } from "./delen.js";
 import { uitGroep } from "../groepen/delen.js";
 import { deeltNamens } from "../groepen/index.js";
@@ -57,7 +58,8 @@ export function bestandenRoutes(app: FastifyInstance) {
   /** Wat anderen met je delen, en de uitnodigingen die nog openstaan (aannemen gaat via /api/sharing/:id/respond). */
   app.get<{ Querystring: { omgeving?: number } }>("/api/bestanden/gedeeld", { schema: { querystring: object({ omgeving: integer(0) }) } }, async (req) => ({
     items: sharedWith(uid(req), "accepted").map((f) => ({ ...f, plek: plekVan(uid(req), "bestand", f.id, f.user_id)?.id })).filter((f) => !req.query.omgeving || !f.plek || f.plek === req.query.omgeving).map((f) => ({ ...(f.plek ? { omgeving: f.plek } : {}), ...show(req, f, f.id), eigenaar: getUser(f.user_id)!.name, schrijven: f.role === "write", beheer: deeltNamens(f.user_id, uid(req)), delen: uitGroep(f.share) ? null : f.share })),
-    uitnodigingen: sharedWith(uid(req), "invited").map((f) => ({ id: f.share, naam: f.name, isMap: !!f.is_folder, eigenaar: getUser(f.user_id)!.name, schrijven: f.role === "write" })),
+    uitnodigingen: sharedWith(uid(req), "invited").map((f) => ({ id: f.share, naam: f.name, isMap: !!f.is_folder, eigenaar: getUser(f.user_id)!.name, schrijven: f.role === "write" }))
+      .concat(clouds.uitnodigingen(uid(req)).filter((u) => u.kind === "file").map((u) => ({ id: u.id, naam: u.name, isMap: true, eigenaar: u.owner, schrijven: u.role === "write" }))), // uit een andere cloud
   }));
 
   /** Eén bladzijde van een map, van de zoekresultaten of van de prullenbak. `tussen` = mappen staan tussen de bestanden, niet erboven. */
@@ -82,7 +84,7 @@ export function bestandenRoutes(app: FastifyInstance) {
     return {
       pad: there?.root ? trail.slice(trail.findIndex((p) => p.id === there.root)) : trail,
       ...(there && !there.owner ? { van: { naam: getUser(me)!.name, schrijven: there.write, beheer: deeltNamens(me, uid(req)) } } : {}),
-      gedeeld: sharedWith(uid(req), "accepted").length + sharedWith(uid(req), "invited").length,
+      gedeeld: sharedWith(uid(req), "accepted").length + sharedWith(uid(req), "invited").length + clouds.mappen(uid(req)),
       totaal: db.prepare(`SELECT COUNT(*) ${sql}`).pluck().get(...params) as number, bewaarDagen: bewaarDagen(me),
       items: inEenKeer(() => rows.map((f) => ({ ...show(req, f), ...(f.omgeving ? { omgeving: f.omgeving } : {}), ...(term ? { in: pad(f.parent_id) } : {}) }))),
     };

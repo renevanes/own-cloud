@@ -1,5 +1,22 @@
 [
   {
+    "version": "1.255",
+    "date": "2026-12-27",
+    "changes": [
+      "Je kunt een agenda of takenlijst delen met iemand die een eigen cloud heeft, bij Instellingen, Koppelen en uitbreiden, Andere clouds. Jij geeft een link, de ander neemt aan wat je deelt, en stoppen werkt meteen.",
+      "Op Vandaag staat 's ochtends een kort overzicht: je afspraken, je taken en wie op je antwoord wacht, in een paar gewone zinnen",
+      "Nieuw op Vandaag: een lijst van mail waarin iemand je iets vroeg en je nog niet terugschreef. Hoeft het niet, dan haal je hem met één tik weg",
+      "De assistent stelt een antwoord op een mail voor. Je kiest met één tik wat je wilt zeggen en verstuurt het zelf. Met een eigen taalmodel schrijft hij ook uit wat je erbij wilt zeggen, in jouw stijl. Een dag, tijd of bedrag die niet in de mail staat, wijst hij aan",
+      "Bij Instellingen, Assistent, Wat hij klaarzet kies je of het overzicht er staat, tot hoe laat, en of hij antwoorden voorstelt. Er komen geen meldingen van",
+      "Laat een collega of partner namens jou mailen of je agenda bijhouden. Jij kiest wat diegene mag en tot wanneer, en de ontvanger ziet wie het stuurde (Meer, Jouw account, Namens jou)",
+      "In het logboek staat wie er namens wie mailde of een agenda bijwerkte",
+      "Je kunt nu ook een map of bestand delen met iemand die een eigen cloud heeft. Het blijft bij jou staan; de ander opent het bij Bestanden, bij Gedeeld met mij, en kan er samen met jou in werken als je dat toestaat.",
+      "Ook een album kun je nu delen met iemand die een eigen cloud heeft. Het staat bij de ander gewoon tussen de albums; de foto's blijven bij jou en gaan mee zonder de plaats waar ze gemaakt zijn.",
+      "Mappen en bestanden kun je nu ook delen met iemand die Nextcloud heeft, over en weer. Kies bij Andere clouds Iemand met Nextcloud. De eigenaar kan dit apart uitzetten bij Regels.",
+      "Twee persoonlijke uitbreidingen zijn er helemaal uit. Stond er nog iets van in je Kluis, dan staat dat daar onderaan bij Oude gegevens, en kun je het zelf weggooien."
+    ]
+  },
+  {
     "version": "1.254",
     "date": "2026-12-27",
     "changes": [

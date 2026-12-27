@@ -7,7 +7,7 @@ const RECHTEN = {
   tasklist: ["Alleen bekijken", "Samen wijzigen"], note: ["Alleen bekijken", "Samen wijzigen"],
 };
 
-const CLOUD = new Set(["calendar", "tasklist"]); // zie SOORTEN in src/verbonden/schaduw.ts
+const CLOUD = new Set(["calendar", "tasklist", "file", "album"]); // zie SOORTEN in src/verbonden/schaduw.ts
 const GAST = new Set(["file", "tasklist", "calendar", "album"]); // zie VOOR_GASTEN in src/inlogregels.ts
 /** Tot en met: die hele dag telt nog mee. */
 const eindeVanDag = (dag) => { const d = new Date(`${dag}T00:00`); d.setDate(d.getDate() + 1); return d.getTime() - 1; };
@@ -69,7 +69,7 @@ export function createDelen({ api, esc, me, dialog, open, changed }) {
   /** `f.van` = de naam van de groep waar dit van is: een beheerder deelt dat met mensen, niet met een link. */
   function start(f) {
     if (f.van) return people({ kind: f.soort ?? "file", id: f.id, naam: f.naam, samen: f.isMap || f.soort === "album" }).catch(error);
-    open(`${head(f, "Delen")}<ul class="files-acts"><li><button type="button" class="meer-row" data-wie="mensen">${icoon("personen")}<span class="grow">Met iemand in je cloud<small>Kijken of samen wijzigen</small></span>${icoon("rechts", "chev")}</button></li>
+    open(`${head(f, "Delen")}<ul class="files-acts"><li><button type="button" class="meer-row" data-wie="mensen">${icoon("personen")}<span class="grow">Met iemand in je cloud of een andere cloud<small>Kijken of samen wijzigen</small></span>${icoon("rechts", "chev")}</button></li>
       <li><button type="button" class="meer-row" data-wie="link">${icoon("link")}<span class="grow">Met een link<small>Ook voor mensen zonder account; de link verloopt vanzelf</small></span>${icoon("rechts", "chev")}</button></li>${f.isMap ? vraagRij : ""}</ul><p class="error" role="alert"></p>`);
     $("ul").onclick = (e) => { const b = e.target.closest("[data-wie]"); if (b) (b.dataset.wie === "link" ? links(f) : b.dataset.wie === "ontvangen" ? ontvangen(f) : people({ kind: f.soort ?? "file", id: f.id, naam: f.naam, samen: f.isMap || f.soort === "album" })).catch(error); };
   }
