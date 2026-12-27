@@ -112,7 +112,7 @@ export function paginas(app: FastifyInstance) {
     const z = zegIn(reply);
     return html(reply.code(mis ? 403 : 200), z("Meekijken"), `<h1>${z("Meekijken")}</h1><p>${z("Vraag de code aan degene die je helpt. Je kunt alleen kijken, en de ander ziet precies wat je opent.")}</p>
       <form method="post" action="${PAD}">${bewijs ? `<input type="hidden" name="bewijs" value="${esc(bewijs)}"><p>${z("Je aanbieder bevestigt wie je bent.")}</p>` : `<label>${z("Je naam")}<input name="naam" required maxlength="80" autocomplete="name" value="${esc(naam)}"></label>`}
-      <label>${z("Code")}<input name="code" required maxlength="20" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="ABCDE-23456"></label>${mis ? `<p class="fout" role="alert">${esc(z(mis))}</p>` : ""}<button>${z("Meekijken")}</button></form>`);
+      <label>${z("Code")}<input name="code" required maxlength="20" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="${z("Bijvoorbeeld ABCDE-23456")}"></label>${mis ? `<p class="fout" role="alert">${esc(z(mis))}</p>` : ""}<button>${z("Meekijken")}</button></form>`);
   }
   /** De kop met wie, tot wanneer, de onderdelen en stoppen, op elk blad. */
   function blad(reply: FastifyReply, t: Toestemming, nu: Deel | null, body: string) {

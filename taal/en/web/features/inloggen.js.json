@@ -32,6 +32,8 @@
  "1 persoon gekoppeld": "1 person linked",
  "{0} mensen gekoppeld": "{0} people linked",
  "Nog geen adres": "No address yet",
+ "Bijv. https://wiki.bedrijf.nl/callback": "E.g. https://wiki.company.com/callback",
+ "Bijvoorbeeld naam@bedrijf.nl": "For example name@company.com",
  "Wie hoort bij welk account": "Who has which account",
  "Vul het adres van iemands bedrijfsaccount in. Diegene kan er dan meteen mee inloggen. Zonder adres koppelt iemand het zelf bij Beveiliging.": "Enter the address of someone's company account. They can then log in with it right away. Without an address, people link it themselves under Security.",
  "voor 1 persoon": "for 1 person",

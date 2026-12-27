@@ -17,7 +17,7 @@ export async function klanten() {
   const opts = Object.entries(r.statusLabels).map(([k, v]) => `<option value="${k}"${q.get("status") === k ? " selected" : ""}>${esc(v)}</option>`).join("");
   root.innerHTML = `<h1>Klanten</h1><p class="lead">${r.total === 1 ? "1 bestelling" : `${r.total} bestellingen`}. Zoek op e-mailadres, domein, ordernummer of uitnodigingscode.</p>
     <form class="row" id="f" role="search">
-      <label>Zoeken<input name="q" type="search" value="${esc(q.get("q") ?? "")}" placeholder="bijv. vanes.nl"></label>
+      <label>Zoeken<input name="q" type="search" value="${esc(q.get("q") ?? "")}" placeholder="Bijvoorbeeld bakkerij.nl"></label>
       <label>Status<select name="status"><option value="">Alle</option>${opts}</select></label>
       <label class="check" style="flex:0 0 auto;align-self:center"><input type="checkbox" name="health" value="problem"${q.get("health") ? " checked" : ""}> Alleen problemen</label>
       <button class="btn">Zoeken</button>

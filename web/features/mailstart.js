@@ -169,7 +169,7 @@ export function createMailstart({ api, esc, section, metTerugknop, reloadMail, p
 
   // ───────── Een ander postvak ophalen ─────────
   function vraagAdres(doel, adres = "") {
-    scherm(DOELEN[doel].titel, `<form><label>${doel === "gezin" ? "Hun oude e-mailadres" : "Je oude e-mailadres"}<input name="address" type="email" required value="${esc(adres)}" placeholder="jij@voorbeeld.nl" autocomplete="email"></label>
+    scherm(DOELEN[doel].titel, `<form><label>${doel === "gezin" ? "Hun oude e-mailadres" : "Je oude e-mailadres"}<input name="address" type="email" required value="${esc(adres)}" placeholder="Bijvoorbeeld jij@voorbeeld.nl" autocomplete="email"></label>
       <p class="muted">Wij zoeken op waar het staat. Er verandert daar niets.</p>${knoppen("Verder")}</form>`);
     const f = dlg.querySelector("form"); f.onsubmit = (e) => { e.preventDefault(); doe(async () => {
       const address = f.elements.address.value.trim().toLowerCase(), staat = beurt, gevonden = await api("/api/mail-start/zoek", { method: "POST", body: { address } });

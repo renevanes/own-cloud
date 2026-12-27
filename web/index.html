@@ -146,7 +146,7 @@
       <div class="dag-kop"><h2 id="dagTitel"></h2><a id="dagDoen" class="btn ghost" href="#instellingen/doen" hidden></a><a class="btn ghost icoonknop" id="dagAanpassen" href="#instellingen/indeling" title="Vandaag aanpassen" aria-label="Vandaag aanpassen"><i data-icoon="schrijf"></i></a></div>
       <div id="dagInrichten" hidden></div>
       <section data-blok="snel">
-      <form id="snelForm" class="taak-nieuw"><input name="zin" maxlength="500" placeholder="Morgen 15 uur tandarts" aria-label="Snel een afspraak of taak toevoegen" autocomplete="off" enterkeyhint="done"><button class="primary icoonknop" aria-label="Toevoegen"><i data-icoon="plus"></i></button></form>
+      <form id="snelForm" class="taak-nieuw"><input name="zin" maxlength="500" placeholder="Bijv. morgen 15 uur tandarts" aria-label="Snel een afspraak of taak toevoegen" autocomplete="off" enterkeyhint="done"><button class="primary icoonknop" aria-label="Toevoegen"><i data-icoon="plus"></i></button></form>
       <div id="snelUitleg" class="files-busy" hidden></div>
       </section>
       <section data-blok="agenda"><div class="zoek-kop"><h3>Agenda</h3><a href="#agenda" data-meer="agenda">Alles</a></div><ul id="dagAgenda" class="file-list"></ul></section>
@@ -440,7 +440,7 @@
               <div class="row"><label>Server<input name="host"></label><label class="narrow">Poort<input name="port" type="number"></label></div>
               <div class="row"><label>Gebruikersnaam<input name="user" autocomplete="off"></label><label>Wachtwoord<input name="password" type="password" autocomplete="new-password" placeholder="ongewijzigd"></label></div>
               <label class="check"><input type="checkbox" name="secure"> Versleuteld vanaf het begin (poort 465)</label>
-              <label>Extra SPF-regel van je verzenddienst<input name="spfExtra" placeholder="bijv. include:spf.brevo.com"><small>Je verzenddienst vertelt welke regel dat is. Je cloud zet hem daarna zelf bij je domein.</small></label>
+              <label>Extra SPF-regel van je verzenddienst<input name="spfExtra" placeholder="Bijvoorbeeld include:spf.brevo.com"><small>Je verzenddienst vertelt welke regel dat is. Je cloud zet hem daarna zelf bij je domein.</small></label>
             </div>
           </fieldset>
           <p class="form-msg" id="mailMsg" role="status"></p>
@@ -460,7 +460,7 @@
 
           <fieldset data-show="naast vangnet">
             <legend>Je Gmail-account</legend>
-            <label>Gmail-adres<input name="address" type="email" placeholder="jij@gmail.com"></label>
+            <label>Gmail-adres<input name="address" type="email" placeholder="Bijvoorbeeld jij@gmail.com"></label>
             <label>App-wachtwoord<input name="password" type="password" autocomplete="new-password" spellcheck="false">
               <small>Niet je gewone wachtwoord. Maak een app-wachtwoord aan bij <a href="https://myaccount.google.com/apppasswords" target="_blank" rel="noopener">Google-account → Beveiliging → App-wachtwoorden</a>. Daarvoor moet verificatie in twee stappen aan staan.</small></label>
             <div class="row-actions"><button type="button" class="ghost" id="gmailTest">Verbinding testen</button><p class="form-msg" id="gmailTestMsg" role="status"></p></div>

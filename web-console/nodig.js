@@ -285,7 +285,7 @@ function domeinResult(el, ctx, r, again) {
       <div class="row"><label>Voornaam<input name="voornaam" autocomplete="given-name"></label><label>Achternaam<input name="achternaam" autocomplete="family-name"></label></div>
       <div class="row"><label>Straat<input name="straat" autocomplete="address-line1"></label><label style="flex:0 1 110px">Huisnummer<input name="huisnummer"></label></div>
       <div class="row"><label style="flex:0 1 130px">Postcode<input name="postcode" autocomplete="postal-code"></label><label>Plaats<input name="plaats" autocomplete="address-level2"></label></div>
-      <div class="row"><label>Telefoon<input name="telefoon" type="tel" placeholder="+31 6 12345678" autocomplete="tel"></label><label style="flex:0 1 90px">Land<input name="land" value="NL" maxlength="2"></label></div>
+      <div class="row"><label>Telefoon<input name="telefoon" type="tel" placeholder="Bijv. +31 6 12345678" autocomplete="tel"></label><label style="flex:0 1 90px">Land<input name="land" value="NL" maxlength="2"></label></div>
       <label class="check"><input type="checkbox" name="akkoord"> Ja, koop ${esc(r.zone)} voor ${esc(eur(r.openprovider.prijs.bedrag))} per jaar</label>
       <ul class="results" id="nBuyRes"></ul><p class="msg"></p><div><button class="btn primary">Kopen</button></div></form>` : ""}`;
   wireLinks(el, ctx);
@@ -331,7 +331,7 @@ function pDomeinGratis(body, ctx, again) {
   body.innerHTML = `${dedyn ? "" : `<p class="note warn" style="margin:0 0 10px">deSEC geeft tijdelijk geen nieuwe gratis namen onder dedyn.io uit. Gebruik zolang een eigen domein; dat staat hieronder.</p>`}<form class="fields" id="nGa">
       <p style="margin:0">deSEC geeft je gratis een eigen naam onder <b>dedyn.io</b>, met DNSSEC. Dat wordt het adres van je Dienst, bijvoorbeeld <b>jouwbedrijf.dedyn.io</b>. Eén gratis adres per deSEC-account.</p>
       ${token ? "" : `<p class="note warn" style="margin:0">Hiervoor heb je eerst een gratis deSEC-account nodig; de app maakt het voor je. <button type="button" class="link" id="nGaDesec">deSEC-account maken</button></p>`}
-      <label>Naam van je gratis adres<div class="suffix"><input name="naam" value="${esc(naam)}" placeholder="jouwbedrijf" autocapitalize="off" spellcheck="false" autocomplete="off" required><span>.dedyn.io</span></div>
+      <label>Naam van je gratis adres<div class="suffix"><input name="naam" value="${esc(naam)}" placeholder="Bijv. jouwbedrijf" autocapitalize="off" spellcheck="false" autocomplete="off" required><span>.dedyn.io</span></div>
         <small>Kleine letters, cijfers en streepjes.</small></label>
       ${a.server && host && !dedyn ? `<p class="note warn" style="margin:0">Een nieuw adres gaat pas in na <b>Opnieuw opzetten</b>.</p>` : ""}
       <div class="actions" style="margin:0"><button type="button" class="btn" id="nGaCheck" ${token ? "" : "disabled"}>Nagaan of hij vrij is</button><button class="btn primary" ${token ? "" : "disabled"}>Maak dit adres</button></div>
@@ -369,7 +369,7 @@ function pDomeinGratis(body, ctx, again) {
 
 function pDomeinEigen(body, ctx, again, opts = {}) {
   const { esc, a } = ctx;
-  body.innerHTML = `<form class="fields" id="nf"><label>Adres van je Dienst<input name="url" value="${esc(opts.leeg ? "" : a.url ?? a.defaultUrl ?? "")}" placeholder="dienst.jouwbedrijf.nl" autocapitalize="off" spellcheck="false" required>
+  body.innerHTML = `<form class="fields" id="nf"><label>Adres van je Dienst<input name="url" value="${esc(opts.leeg ? "" : a.url ?? a.defaultUrl ?? "")}" placeholder="Bijvoorbeeld dienst.jouwbedrijf.nl" autocapitalize="off" spellcheck="false" required>
       <small>Een naam onder je eigen domein, bijvoorbeeld dienst.jouwbedrijf.nl. Nog geen domein? Vul het gewenste adres in; de app kijkt of het nog vrij is.</small></label>
     ${a.server ? `<p class="note warn" style="margin:0">Een nieuw adres gaat pas in na <b>Opnieuw opzetten</b>.</p>` : ""}
     <p class="msg"></p><div><button class="btn primary">Opslaan en nagaan</button></div></form><div id="nRes" class="fields"></div>`;
@@ -511,7 +511,7 @@ function pMail(body, ctx, again, l) {
       <label class="check"><input type="radio" name="manier" value="scaleway" ${scwOk ? "checked" : "disabled"}> Regel het via Scaleway (aanbevolen)<small>${gratisMail(scwOk, ctx)}</small></label>
       ${cloud ? `<label class="check"><input type="radio" name="manier" value="cloud" ${scwOk ? "" : "checked"}> Via de mail van je eigen cloud</label>` : ""}
       <label class="check"><input type="radio" name="manier" value="smtp" ${!scwOk && !cloud ? "checked" : ""}> Een eigen mailserver (SMTP)</label>
-      <div id="nSmtp" class="row" hidden><label>Mailserver<input name="smtpUrl" placeholder="smtp://gebruiker:wachtwoord@server:587" autocomplete="off" spellcheck="false"></label><label>Afzender<input name="mailFrom" type="email" placeholder="noreply@jouwbedrijf.nl"></label></div>
+      <div id="nSmtp" class="row" hidden><label>Mailserver<input name="smtpUrl" placeholder="Bijv. smtp://gebruiker:wachtwoord@server:587" autocomplete="off" spellcheck="false"></label><label>Afzender<input name="mailFrom" type="email" placeholder="Bijv. noreply@jouwbedrijf.nl"></label></div>
       <p class="msg"></p><div><button class="btn primary">Instellen</button></div></form><div id="nRes"></div>`;
   const f = body.querySelector("#nf"), res = body.querySelector("#nRes");
   const sync = () => { body.querySelector("#nSmtp").hidden = f.querySelector("input[name=manier]:checked")?.value !== "smtp"; };
@@ -629,7 +629,7 @@ const PANELS = { domein: pDomein, dns: pDns, scaleway: pScaleway, mollie: pMolli
 function pAdressen(body, ctx, again) {
   const { esc, a } = ctx;
   body.innerHTML = `<p style="margin:0"><small class="muted">De gratis-adressendienst draait mee op de server van je Dienst en heeft een eigen domein nodig (de gedeelde zone, bijvoorbeeld eigencloud.nl), bij deSEC, met een token dat tokens mag beheren (bij deSEC hierboven: "Ook een token voor de gratis-adressendienst").</small></p>
-    <form class="fields" id="nf"><label>Gedeelde zone<input name="zone" value="${esc(a.adressen?.zone ?? "")}" placeholder="eigencloud.nl" autocapitalize="off" spellcheck="false" required></label>
+    <form class="fields" id="nf"><label>Gedeelde zone<input name="zone" value="${esc(a.adressen?.zone ?? "")}" placeholder="Bijvoorbeeld eigencloud.nl" autocapitalize="off" spellcheck="false" required></label>
       <p class="msg"></p><div class="actions" style="margin:0"><button class="btn primary">Nagaan</button>${a.hub ? `<a class="btn" href="#aanbieder/adressendienst">Aan- of uitzetten</a>` : ""}</div></form>
     <div id="nRes" class="fields"></div>`;
   const f = body.querySelector("#nf"), res = body.querySelector("#nRes");

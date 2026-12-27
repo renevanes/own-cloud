@@ -34,14 +34,14 @@ function maak({ api, esc, section }) {
 
   function nieuwAdres() {
     const domeinen = [d.hoofd, ...d.domeinen.filter((x) => x.bewezen).map((x) => x.domein)];
-    const dialog = venster("Adres toevoegen", `<form><label>Adres<input name="local" required maxlength="64" autocomplete="off" autocapitalize="none" spellcheck="false" placeholder="info"></label>
+    const dialog = venster("Adres toevoegen", `<form><label>Adres<input name="local" required maxlength="64" autocomplete="off" autocapitalize="none" spellcheck="false" placeholder="Bijv. info"></label>
       <label>Domein<select name="domein">${domeinen.map((x) => `<option value="${esc(x)}">@${esc(x)}</option>`).join("")}</select></label>
       <label>Voor wie?<select name="wie">${d.wie.map((w) => `<option value="${w.id}">${esc(w.naam || w.adres)}</option>`).join("")}</select></label>${fout}
       <div class="row"><span class="grow"></span><button class="primary">Toevoegen</button></div></form>`);
     dialog.querySelector("form").onsubmit = async (e) => { e.preventDefault(); const f = e.target.elements; if (await doe(dialog, () => api("/api/adressen", { method: "POST", body: { adres: `${f.local.value.trim()}@${f.domein.value}`, id: Number(f.wie.value) } }))) dialog.close(); };
   }
   function nieuwDomein() {
-    const dialog = venster("Domein toevoegen", `<form><label>Domein<input name="domein" required maxlength="253" autocomplete="off" autocapitalize="none" spellcheck="false" inputmode="url" placeholder="voorbeeld.nl"></label>
+    const dialog = venster("Domein toevoegen", `<form><label>Domein<input name="domein" required maxlength="253" autocomplete="off" autocapitalize="none" spellcheck="false" inputmode="url" placeholder="Bijvoorbeeld jouwnaam.nl"></label>
       <p class="muted">Het domein moet al van jou zijn. Hierna zie je wat je bij de beheerder van je domein invult.</p>${fout}<div class="row"><span class="grow"></span><button class="primary">Verder</button></div></form>`);
     dialog.querySelector("form").onsubmit = async (e) => {
       e.preventDefault(); const had = new Set(d.domeinen.map((x) => x.domein));

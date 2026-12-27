@@ -1,4 +1,8 @@
 {
  "Beheer openen": "Open management",
- "Wie klant wil worden, en wie je toelaat": "Who wants to become a customer, and who you let in"
+ "Wie klant wil worden, en wie je toelaat": "Who wants to become a customer, and who you let in",
+ "Bijvoorbeeld https://adressen.eigencloud.nl": "For example https://adressen.eigencloud.nl",
+ "Bijv. smtp://gebruiker:wachtwoord@server:587": "E.g. smtp://user:password@server:587",
+ "Bijvoorbeeld:&#10;Blaak 10&#10;3011 TA Rotterdam": "For example:&#10;Blaak 10&#10;3011 TA Rotterdam",
+ "Bijv. NL001234567B01": "E.g. NL001234567B01"
 }

@@ -1,0 +1,8 @@
+{
+ "Bijvoorbeeld:&#10;Blaak 10&#10;3011 TA Rotterdam": "For example:&#10;Blaak 10&#10;3011 TA Rotterdam",
+ "Bijv. NL001234567B01": "E.g. NL001234567B01",
+ "Bijv. eigencloud.nl": "E.g. eigencloud.nl",
+ "Bijvoorbeeld dienst.jouwbedrijf.nl": "For example service.yourcompany.nl",
+ "Bijv. smtp://gebruiker:wachtwoord@smtp.tem.scaleway.com:587": "E.g. smtp://user:password@smtp.tem.scaleway.com:587",
+ "Bijvoorbeeld https://adressen.eigencloud.nl": "For example https://adressen.eigencloud.nl"
+}

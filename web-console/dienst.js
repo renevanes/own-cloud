@@ -43,7 +43,7 @@ function dienstOrder(bundle) {
           <label class="check"><input type="radio" name="kind" value="domain"><span>Eigen domein</span></label>
         </fieldset>` : `<input type="hidden" name="kind" value="domain">`}
         <label class="sub"><span>Naam</span><div class="suffix"><input name="label" value="${esc(label)}" autocapitalize="off" autocomplete="off"><span>.${esc(zone ?? "")}</span></div><small>Je mail wordt dan bijvoorbeeld ${esc(config.mailFrom?.split("@")[0] ?? "post")}@<b id="subPreview">${esc(label)}.${esc(zone ?? "")}</b></small></label>
-        <label class="dom">Domeinnaam<input name="domain" placeholder="vanes.nl" autocapitalize="off"></label>
+        <label class="dom">Domeinnaam<input name="domain" placeholder="Bijvoorbeeld jouwnaam.nl" autocapitalize="off"></label>
         <label class="check dom"><input type="checkbox" name="mine"> Dit domein heb ik al</label>
         <p class="msg"></p><div><button class="btn primary">Verder</button></div></form>`);
     const f = $("#f");
@@ -88,7 +88,7 @@ function dienstOrder(bundle) {
         <label>Bedrijf (optioneel)<input name="company" autocomplete="organization"></label>
         <div class="row"><label>Straat<input name="street" autocomplete="address-line1"></label><label style="flex:0 0 110px">Nummer<input name="number"></label></div>
         <div class="row"><label style="flex:0 0 140px">Postcode<input name="zipcode" autocomplete="postal-code"></label><label>Plaats<input name="city" autocomplete="address-level2"></label></div>
-        <div class="row"><label>Land<select name="country">${Object.entries(countries).map(([k, v]) => `<option value="${k}">${v}</option>`).join("")}</select></label><label>Telefoon<input name="phone" type="tel" autocomplete="tel" placeholder="+31 6 12345678"></label></div>
+        <div class="row"><label>Land<select name="country">${Object.entries(countries).map(([k, v]) => `<option value="${k}">${v}</option>`).join("")}</select></label><label>Telefoon<input name="phone" type="tel" autocomplete="tel" placeholder="Bijv. +31 6 12345678"></label></div>
         <label>E-mailadres<input name="email" type="email" value="${esc(config.dienst?.email ?? "")}"></label>
         <p class="muted" style="margin:0"><small>Naam, adres en telefoon vullen we niet voor je in: het register wil echte gegevens van de houder.</small></p>
       </div>

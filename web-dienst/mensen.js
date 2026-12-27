@@ -7,7 +7,7 @@ import { api } from "./sessie.js";
 export async function uitnodigingen() {
   const [r, offer] = await Promise.all([api("/v1/admin/invites"), can("offering") ? api("/v1/admin/bundles") : Promise.resolve({ bundles: [] })]);
   root.innerHTML = `<h1>Uitnodigingen</h1><p class="lead">Geef een code aan nieuwe klanten. Met de code komen ze in de app bij jou uit, met jouw huisstijl; je ziet bij elke klant met welke code hij kwam.</p>
-    <form class="panel fields" id="f"><div class="row"><label>Waarvoor <small>(alleen voor jezelf)</small><input name="label" maxlength="80" placeholder="bijv. Buurtvereniging"></label>
+    <form class="panel fields" id="f"><div class="row"><label>Waarvoor <small>(alleen voor jezelf)</small><input name="label" maxlength="80" placeholder="Bijvoorbeeld Buurtvereniging"></label>
       ${offer.bundles.length ? `<label>Bundel voorselecteren<select name="bundle"><option value="">Geen</option>${offer.bundles.map((b) => `<option value="${esc(b.id)}">${esc(b.title)}</option>`).join("")}</select></label>` : ""}</div>
       <div class="row"><label>Hoe vaak te gebruiken <small>(leeg = onbeperkt)</small><input name="maxUses" type="number" min="1"></label><label>Geldig tot <small>(leeg = altijd)</small><input name="expiresAt" type="date"></label></div>
       <div class="row"><button class="btn primary">Code maken</button></div><p class="msg" id="m"></p></form>

@@ -23,6 +23,7 @@
  "Wachtwoord wijzigen": "Change password",
  "Nieuw wachtwoord": "New password",
  "Begin met kopiëren": "Start copying",
+ "Bijvoorbeeld 1a2b3c4d-1234-…": "For example 1a2b3c4d-1234-…",
  "Hoe ver terug": "How far back",
  "Welke map": "Which folder",
  "Alle mappen": "All folders",
@@ -43,9 +44,9 @@
  "Weggehaald. De gekopieerde mail blijft staan.": "Removed. The copied mail stays.",
  "Log in bij Microsoft": "Sign in to Microsoft",
  "Microsoft openen": "Open Microsoft",
- "imap.aanbieder.nl": "imap.provider.com",
+ "Bijvoorbeeld imap.aanbieder.nl": "For example imap.provider.com",
  "mail": "message",
  "mails": "messages",
  "E-mailadres": "Email address",
- "jij@outlook.com": "you@outlook.com"
+ "Bijvoorbeeld jij@outlook.com": "For example you@outlook.com"
 }

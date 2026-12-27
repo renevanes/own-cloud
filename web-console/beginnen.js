@@ -28,15 +28,15 @@ export function renderCreate(upgrade = false) {
         <label class="check"><input type="radio" name="domainMode" value="own" ${DEDYN_DICHT ? "checked" : ""}> Ik heb een eigen domein</label>
         ${state.dienst ? `<label class="check"><input type="radio" name="domainMode" value="buy"> Nieuw domein kopen</label>` : ""}
       </fieldset>
-      <label><span id="domTitle">Domeinnaam</span><div class="suffix"><input name="domain" placeholder="vanes.nl" autocomplete="off" autocapitalize="off" required><span id="domSuffix" hidden>.dedyn.io</span></div><small id="domHint"></small></label>
+      <label><span id="domTitle">Domeinnaam</span><div class="suffix"><input name="domain" placeholder="Bijvoorbeeld jouwnaam.nl" autocomplete="off" autocapitalize="off" required><span id="domSuffix" hidden>.dedyn.io</span></div><small id="domHint"></small></label>
       <p class="msg" id="avail" style="margin:-6px 0 0"></p>
       ${DEDYN_DICHT ? `<p class="muted" style="margin:0"><small>Een gratis adres kan nu niet: ${DEDYN_UITLEG}</small></p>` : ""}
-      <label>Je e-mailadres<div class="suffix"><input name="mailbox" placeholder="rene" autocapitalize="off" required><span id="at">@…</span></div></label>
+      <label>Je e-mailadres<div class="suffix"><input name="mailbox" placeholder="Bijv. sanne" autocapitalize="off" required><span id="at">@…</span></div></label>
       <details class="passopt kort"><summary>Liever zelf een wachtwoord kiezen</summary><div class="fields" style="margin-top:10px">
       <p class="muted" style="margin:0">Kies je niets, dan maakt de console je wachtwoord en bewaart het in je kluis${fingerVault() ? ", achter je vingerafdruk" : ""}. Je vindt het terug bij Wachtwoorden.</p>
       <label>Wachtwoord om in je cloud in te loggen<input type="password" name="appPassword" minlength="10" autocomplete="new-password"><small>Minstens 10 tekens.</small></label></div></details>
       <details id="alertBox" class="kort"><summary>Je huidige mailadres, voor meldingen (kan later)</summary><div class="fields" style="margin-top:10px">
-      <label>Je huidige mailadres<input type="email" name="alertEmail" placeholder="bijvoorbeeld je Gmail"><small>Meldingen bij problemen komen hier aan, ook als je nieuwe mail nog niet werkt. Het moet een adres buiten je nieuwe domein zijn.</small></label>
+      <label>Je huidige mailadres<input type="email" name="alertEmail" placeholder="Bijvoorbeeld je Gmail"><small>Meldingen bij problemen komen hier aan, ook als je nieuwe mail nog niet werkt. Het moet een adres buiten je nieuwe domein zijn.</small></label>
       </div></details>
       ${upgrade ? "" : vaultFields("Kluis van deze console")}
       <p class="msg"></p>
@@ -48,7 +48,7 @@ export function renderCreate(upgrade = false) {
   const upd = () => {
     const m = f.domainMode.value;
     $("#domTitle").textContent = m === "free" ? "Kies een naam" : "Domeinnaam";
-    f.domain.placeholder = m === "free" ? "vanes" : "vanes.nl";
+    f.domain.placeholder = m === "free" ? "Bijv. jouwnaam" : "Bijvoorbeeld jouwnaam.nl";
     $("#domSuffix").hidden = m !== "free";
     $("#domHint").textContent = DOMAIN_HINTS[m];
     // Bij een gratis adres kiezen we zelf een vrije naam; een eigen of te kopen domein moet van jou komen.

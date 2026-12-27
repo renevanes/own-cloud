@@ -23,7 +23,7 @@ export const GOOGLE_APP = {
     "Maak bij Clients een client van het soort Webapplicatie. Plak daar het adres voor de app dat hieronder staat, bij de toegestane omleidings-URI's.",
     "Vul de Client ID en het Client secret hieronder in.",
   ],
-  velden: [{ id: "id", naam: "Client ID", voorbeeld: "1234-abcd.apps.googleusercontent.com" }, { id: "geheim", naam: "Client secret", geheim: true }],
+  velden: [{ id: "id", naam: "Client ID", voorbeeld: "1234-abcd.apps.google…" }, { id: "geheim", naam: "Client secret", geheim: true }],
 };
 // Zonder offline en consent geeft Google geen toegang die blijft werken.
 export const VRAAG = { access_type: "offline", prompt: "select_account consent" };

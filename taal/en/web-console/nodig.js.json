@@ -110,6 +110,9 @@
  "Sleutels bij Mollie": "Keys at Mollie",
  "<b>Een account bij Mollie.</b> Met je bedrijfsgegevens; Mollie controleert je identiteit en je bankrekening. Dat doe je zelf.": "<b>An account at Mollie.</b> With your company details; Mollie checks your identity and your bank account. You do that yourself.",
  "<b>Kopieer een API-sleutel.</b> Begin met de testsleutel (test_…); de live-sleutel (live_…) werkt zodra Mollie je account heeft goedgekeurd.": "<b>Copy an API key.</b> Start with the test key (test_…); the live key (live_…) works once Mollie has approved your account.",
+ "Bijv. jouwbedrijf": "E.g. yourcompany",
+ "Bijvoorbeeld eigencloud.nl": "For example eigencloud.nl",
+ "Bijv. +31 6 12345678": "E.g. +31 6 12345678",
  "test_… of live_…": "test_… or live_…",
  "Controleren": "Check",
  "Mail versturen via de webkoppeling van Scaleway werkt": "Sending mail through Scaleway's web connection works",
@@ -216,9 +219,9 @@
  "Verhuisd. De nieuwe server start op; over een paar minuten is je Dienst weer bereikbaar.": "Moved. The new server is starting; your Service can be reached again in a few minutes.",
  "{0} van {1}": "{0} of {1}",
  "{0} gebruiken": "Use {0}",
- "dienst.jouwbedrijf.nl": "service.yourcompany.nl",
- "smtp://gebruiker:wachtwoord@server:587": "smtp://user:password@server:587",
- "noreply@jouwbedrijf.nl": "noreply@yourcompany.nl",
+ "Bijvoorbeeld dienst.jouwbedrijf.nl": "For example service.yourcompany.nl",
+ "Bijv. smtp://gebruiker:wachtwoord@server:587": "E.g. smtp://user:password@server:587",
+ "Bijv. noreply@jouwbedrijf.nl": "E.g. noreply@yourcompany.nl",
  "volgens {0}": "according to {0}",
  "API-sleutel": "API key"
 }

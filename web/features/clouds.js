@@ -40,7 +40,7 @@ export function createClouds({ api, esc, section, me }) {
 
   const regels = (id) => (controles[id]?.controles ?? []).map((x) => { const [soort, teken] = TEKEN[x.ok]; return `<li class="${soort}"><span class="glyph" aria-hidden="true">${teken}</span><span class="title">${esc(WAT[x.wat])}: ${esc(x.label)}</span>${x.detail ? `<span class="detail">${esc(x.detail)}</span>` : ""}</li>`; }).join("");
   const veld = (f) => {
-    const vast = `name="${esc(f.key)}" ${f.optioneel ? "" : "required"} placeholder="${esc(f.voorbeeld ?? "")}" autocomplete="off" autocapitalize="off" spellcheck="false" maxlength="10000"`;
+    const vast = `name="${esc(f.key)}" ${f.optioneel ? "" : "required"} placeholder="${f.voorbeeld ? `Bijv. ${esc(f.voorbeeld)}` : ""}" autocomplete="off" autocapitalize="off" spellcheck="false" maxlength="10000"`;
     return `<label>${esc(f.label)}${f.voorbeeld?.startsWith("{") ? `<textarea ${vast} rows="4"></textarea>` : `<input ${vast} type="${f.geheim ? "password" : "text"}">`}${f.help ? `<small>${esc(f.help)}</small>` : ""}</label>`;
   };
 

@@ -19,6 +19,7 @@
  "Als nieuw bestand": "As a new file",
  "{0} staat bij Bestanden.": "{0} is in Files.",
  "zwart gemaakt": "blacked out",
+ "Bijvoorbeeld 1-3, 5, 8-": "For example 1-3, 5, 8-",
  "{0} ({1}).pdf": "{0} ({1}).pdf",
  "Je hebt iets zwart gemaakt. Daarom wordt het een nieuw bestand: het origineel blijft apart staan, en in het nieuwe is de tekst onder het zwart echt weg.": "You blacked something out, so this becomes a new file: the original stays as it is, and in the new one the text under the black is really gone.",
  "In deze pdf staat een digitale handtekening. Die is na je wijziging niet meer geldig; bewaar het origineel.": "This pdf contains a digital signature. It's no longer valid after your change; keep the original.",

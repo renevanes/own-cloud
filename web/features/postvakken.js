@@ -130,8 +130,8 @@ export function createPostvakken({ api, esc, me, section, reloadMail, gekozen, o
   dialog.addEventListener("click", (e) => { if (e.target.closest("[data-close]")) dialog.close(); });
 
   function nieuw() {
-    dialog.innerHTML = `${kop("Nieuw postvak")}<form><label>Naam<input name="name" required maxlength="60" autocomplete="off" placeholder="Familie"></label>
-      <label>Adres<span class="postvak-adres"><input name="localpart" required maxlength="64" autocomplete="off" autocapitalize="none" spellcheck="false" placeholder="familie"><span>@${esc(data.domain)}</span></span></label>
+    dialog.innerHTML = `${kop("Nieuw postvak")}<form><label>Naam<input name="name" required maxlength="60" autocomplete="off" placeholder="Bijvoorbeeld Club"></label>
+      <label>Adres<span class="postvak-adres"><input name="localpart" required maxlength="64" autocomplete="off" autocapitalize="none" spellcheck="false" placeholder="Bijv. club"><span>@${esc(data.domain)}</span></span></label>
       ${wie([eigen()])}<p class="error" role="alert"></p><div class="row"><span class="grow"></span><button class="primary">Maken</button></div></form>`;
     const form = dialog.querySelector("form"), f = form.elements; let zelf = false;
     f.localpart.oninput = () => { zelf = true; };

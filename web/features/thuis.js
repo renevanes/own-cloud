@@ -175,7 +175,7 @@ export function createThuis({ api, esc, agenda, me }) {
   }
   function receptVenster(r = {}) {
     const form = venster(`<h3>${r.id ? "Recept wijzigen" : "Nieuw recept"}</h3><div class="row taak-rij"><label class="thuis-breed">Naam<input name="naam" required maxlength="200" autocomplete="off" value="${esc(r.naam ?? "")}"></label><label>Personen<input name="personen" type="number" min="1" max="50" required value="${r.personen ?? 4}"></label></div>
-      <label>Nodig<textarea name="nodig" rows="6" maxlength="10000" placeholder="200 g bloem&#10;2 eieren">${esc(r.nodig ?? "")}</textarea><small>Eén per regel.</small></label><label>Zo maak je het<textarea name="maken" rows="6" maxlength="30000">${esc(r.maken ?? "")}</textarea></label>`, {
+      <label>Nodig<textarea name="nodig" rows="6" maxlength="10000" placeholder="Bijvoorbeeld:&#10;200 g bloem&#10;2 eieren">${esc(r.nodig ?? "")}</textarea><small>Eén per regel.</small></label><label>Zo maak je het<textarea name="maken" rows="6" maxlength="30000">${esc(r.maken ?? "")}</textarea></label>`, {
       vol: true, weg: r.id ? async () => { if (!confirm(`${r.naam} verwijderen?`)) return false; await stuur(`/api/gezin/recepten/${r.id}`, "DELETE"); return () => ga("recepten"); } : null,
       bewaar: async (f) => { const x = await stuur(r.id ? `/api/gezin/recepten/${r.id}` : "/api/gezin/recepten", r.id ? "PATCH" : "POST", { naam: f.naam.value, personen: Number(f.personen.value), nodig: f.nodig.value, maken: f.maken.value, bron: r.bron ?? "" }); if (!r.id) return () => ga(`recepten/${x.id}`); },
     });
@@ -204,7 +204,7 @@ export function createThuis({ api, esc, agenda, me }) {
     const form = venster(`<h3>${k.id ? "Klusje wijzigen" : "Nieuw klusje"}</h3><label>Wat moet er gebeuren<input name="naam" required maxlength="120" autocomplete="off" value="${esc(k.naam ?? "")}" placeholder="Bijvoorbeeld de vaatwasser uitruimen"></label>
       <label>Hoe vaak<select name="ritme">${Object.entries(RITME).map(([id, l]) => `<option value="${id}" ${id === (k.ritme ?? "dag") ? "selected" : ""}>${l}</option>`).join("")}</select></label><div class="thuis-dagen" role="group" aria-label="Dagen">${kort.map((d, i) => `<label><input type="checkbox" name="dag" value="${i}" ${dagen.includes(i) ? "checked" : ""}><span>${d}</span></label>`).join("")}</div>
       <fieldset class="thuis-mensen"><legend>Wie</legend>${st.g.leden.map((l) => `<label><input type="checkbox" name="wie" value="${l.id}" ${wie.includes(l.id) ? "checked" : ""}><span>${esc(l.naam.split(" ")[0])}</span></label>`).join("")}<small>Kies je er meer, dan is elke week een ander aan de beurt.</small></fieldset>
-      <div class="row taak-rij"><label>Geld erbij<input name="geld" inputmode="decimal" placeholder="0,50" value="${k.centen ? euro(k.centen, false) : ""}"></label><label>Sterren erbij<input name="sterren" type="number" min="0" max="100" value="${k.sterren || ""}"></label></div>`, {
+      <div class="row taak-rij"><label>Geld erbij<input name="geld" inputmode="decimal" placeholder="Bijv. 0,50" value="${k.centen ? euro(k.centen, false) : ""}"></label><label>Sterren erbij<input name="sterren" type="number" min="0" max="100" value="${k.sterren || ""}"></label></div>`, {
       weg: k.id ? async () => { if (!confirm(`${k.naam} verwijderen? Zakgeld dat al is verdiend blijft staan.`)) return false; await stuur(`/api/gezin/klusjes/${k.id}`, "DELETE"); } : null,
       bewaar: async () => {
         const f = form.elements, aan = (n) => [...form.querySelectorAll(`[name=${n}]:checked`)].map((x) => Number(x.value));
@@ -236,12 +236,12 @@ export function createThuis({ api, esc, agenda, me }) {
     $(".row-actions", dlg).onclick = (e) => { const d = e.target.closest("[data-boekdoe]")?.dataset.boekdoe; if (d === "vast") vastVenster(m); else if (d) bijVenster(m, d === "bij" ? 1 : -1); };
   }
   function bijVenster(m, teken) {
-    const form = venster(`<h3>${teken > 0 ? "Erbij" : "Eraf"} voor ${esc(m.naam)}</h3><div class="row taak-rij"><label>Bedrag<input name="geld" inputmode="decimal" placeholder="2,50"></label><label>Sterren<input name="sterren" type="number" min="0" max="10000"></label></div><label>Waarvoor<input name="wat" maxlength="120" autocomplete="off" placeholder="${teken > 0 ? "Van oma" : "Uitgegeven in de winkel"}"></label>`, {
+    const form = venster(`<h3>${teken > 0 ? "Erbij" : "Eraf"} voor ${esc(m.naam)}</h3><div class="row taak-rij"><label>Bedrag<input name="geld" inputmode="decimal" placeholder="Bijv. 2,50"></label><label>Sterren<input name="sterren" type="number" min="0" max="10000"></label></div><label>Waarvoor<input name="wat" maxlength="120" autocomplete="off" placeholder="${teken > 0 ? "Bijvoorbeeld van oma" : "Bijvoorbeeld uitgegeven in de winkel"}"></label>`, {
       bewaar: (f) => stuur(`/api/gezin/zakgeld/${m.id}`, "POST", { centen: f.geld.value.trim() ? teken * leesEuro(f.geld.value) : 0, sterren: teken * (Number(f.sterren.value) || 0), wat: f.wat.value }) });
     form.elements.geld.focus();
   }
   function vastVenster(m) {
-    venster(`<h3>Zakgeld voor ${esc(m.naam)}</h3><div class="row taak-rij"><label>Elke week<input name="geld" inputmode="decimal" placeholder="2,50" value="${m.vast ? euro(m.vast.centen, false) : ""}"></label><label>Op<select name="weekdag">${Array.from({ length: 7 }, (_, i) => `<option value="${i}" ${i === (m.vast?.weekdag ?? 5) ? "selected" : ""}>${langeDag(i)}</option>`).join("")}</select></label></div><p class="muted">Laat het bedrag leeg om te stoppen.</p>`, {
+    venster(`<h3>Zakgeld voor ${esc(m.naam)}</h3><div class="row taak-rij"><label>Elke week<input name="geld" inputmode="decimal" placeholder="Bijv. 2,50" value="${m.vast ? euro(m.vast.centen, false) : ""}"></label><label>Op<select name="weekdag">${Array.from({ length: 7 }, (_, i) => `<option value="${i}" ${i === (m.vast?.weekdag ?? 5) ? "selected" : ""}>${langeDag(i)}</option>`).join("")}</select></label></div><p class="muted">Laat het bedrag leeg om te stoppen.</p>`, {
       bewaar: (f) => stuur(`/api/gezin/zakgeld/${m.id}/vast`, "PUT", { centen: f.geld.value.trim() ? leesEuro(f.geld.value) : 0, weekdag: Number(f.weekdag.value) }) });
   }
 
@@ -267,7 +267,7 @@ export function createThuis({ api, esc, agenda, me }) {
   function gegevenVenster(x = {}) {
     const bel = /^[+\d][\d\s()-]{5,}$/.test(x.waarde ?? "");
     const form = venster(`<h3>${x.id ? esc(x.naam) : "Nieuw gegeven"}</h3>${x.id && x.waarde ? `<div class="row-actions">${bel ? `<a class="btn ghost" href="tel:${esc(x.waarde.replace(/[^\d+]/g, ""))}">${icoon("telefoon")}Bellen</a>` : ""}<button type="button" class="ghost" data-kopieer>Kopiëren</button></div>` : ""}
-      <label>Wat<input name="naam" required maxlength="120" autocomplete="off" value="${esc(x.naam ?? "")}" placeholder="Huisarts"></label><label>Nummer of gegeven<input name="waarde" maxlength="500" autocomplete="off" value="${esc(x.waarde ?? "")}"></label>
+      <label>Wat<input name="naam" required maxlength="120" autocomplete="off" value="${esc(x.naam ?? "")}" placeholder="Bijvoorbeeld Huisarts"></label><label>Nummer of gegeven<input name="waarde" maxlength="500" autocomplete="off" value="${esc(x.waarde ?? "")}"></label>
       <label>Soort<select name="soort">${Object.entries(SOORTEN).map(([id, [l]]) => `<option value="${id}" ${id === (x.soort ?? "zorg") ? "selected" : ""}>${l}</option>`).join("")}</select></label><label>Notitie<textarea name="notitie" rows="2" maxlength="2000">${esc(x.notitie ?? "")}</textarea></label>
       ${st.g.ouder ? `<label class="check"><input type="checkbox" name="ouders" ${x.ouders ? "checked" : ""}>Alleen ouders zien dit</label>` : ""}`, {
       weg: x.id ? async () => { const { id, ...r } = x; await stuur(`/api/gezin/gegevens/${id}`, "DELETE"); return () => zeg("Verwijderd.", () => stuur("/api/gezin/gegevens", "POST", r)); } : null,
@@ -344,7 +344,7 @@ export function createThuis({ api, esc, agenda, me }) {
   }
   async function adresVenster(k, lijst) {
     const l = lijst ?? await haal(`/api/gezin/leden/${k.id}/adressen`), rijen = [...l.goed.map((v) => ({ ...v, mag: true })), ...l.nee].filter((v) => v.soort === "adres");
-    venster(`<h3>Mailen met</h3><label>Adres toevoegen<input name="adres" type="email" required maxlength="320" autocomplete="off" placeholder="opa@voorbeeld.nl"></label><ul class="file-list">${rijen.slice(0, 50).map((v, i) => `<li class="thuis-regel"><span class="grow"><b>${esc(v.wat)}</b><small>${v.mag ? "Mag" : "Mag niet"}</small></span><button type="button" class="ghost" data-draai="${i}">${v.mag ? "Niet meer" : "Toch goed"}</button></li>`).join("") || '<li class="files-empty">Nog geen adressen. Het gezin mag altijd.</li>'}</ul>`, {
+    venster(`<h3>Mailen met</h3><label>Adres toevoegen<input name="adres" type="email" required maxlength="320" autocomplete="off" placeholder="Bijvoorbeeld opa@voorbeeld.nl"></label><ul class="file-list">${rijen.slice(0, 50).map((v, i) => `<li class="thuis-regel"><span class="grow"><b>${esc(v.wat)}</b><small>${v.mag ? "Mag" : "Mag niet"}</small></span><button type="button" class="ghost" data-draai="${i}">${v.mag ? "Niet meer" : "Toch goed"}</button></li>`).join("") || '<li class="files-empty">Nog geen adressen. Het gezin mag altijd.</li>'}</ul>`, {
       vol: true, knop: "Toevoegen", bewaar: async (f) => { const n = await stuur(`/api/gezin/leden/${k.id}/adressen`, "POST", { adres: f.adres.value }); await adresVenster(k, n); return false; },
     });
     $("ul", dlg).onclick = (e) => { const b = e.target.closest("[data-draai]"); if (b) probeer(async () => { const v = rijen[b.dataset.draai]; await stuur(`/api/gezin/vragen/${v.id}`, "POST", { goed: !v.mag }); await adresVenster(k); }); };

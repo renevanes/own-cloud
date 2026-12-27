@@ -32,7 +32,7 @@ function maakSignalen({ root, api, esc, melding, agenda }) {
   }
   function bron(x) {
     b.venster({ titel: x ? "Website wijzigen" : "Website volgen", tekst: x ? "Opslaan" : "Volgen", weg: x && (async () => { await api(`/api/signalen/bronnen/${x.id}`, { method: "DELETE" }); await laad(); }),
-      html: `${x?.fout ? `<p class="note">${esc(x.fout)}</p>` : ""}<label>Adres van de pagina met nieuws<input name="adres" required maxlength="2000" inputmode="url" autocapitalize="off" value="${esc(x?.adres ?? "")}" placeholder="www.voorbeeld.nl/nieuws"></label>
+      html: `${x?.fout ? `<p class="note">${esc(x.fout)}</p>` : ""}<label>Adres van de pagina met nieuws<input name="adres" required maxlength="2000" inputmode="url" autocapitalize="off" value="${esc(x?.adres ?? "")}" placeholder="Bijvoorbeeld www.voorbeeld.nl/nieuws"></label>
         <label>Alleen met deze woorden<input name="woorden" maxlength="600" value="${esc(x?.woorden.join(", ") ?? "")}"><small>Met een komma ertussen. Leeg is alles.</small></label>
         <div class="row"><label>Kijken<select name="elke">${Object.entries(ELKE).map(([k, n]) => `<option value="${k}" ${Number(k) === (x?.elke ?? 6) ? "selected" : ""}>${n}</option>`).join("")}</select></label><label>Naam<input name="naam" maxlength="80" value="${esc(x?.naam ?? "")}"></label></div>
         <label class="check"><input type="checkbox" name="melden" ${x?.melden === false ? "" : "checked"}> Stuur een melding bij iets nieuws</label>${x ? `<label class="check"><input type="checkbox" name="aan" ${x.aan ? "checked" : ""}> Blijven kijken</label>` : ""}
