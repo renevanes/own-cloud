@@ -62,7 +62,7 @@ function inlogVraag(i: Inlog) {
 export class OpenStackError extends Error { constructor(message: string, readonly status: number) { super(message); } }
 
 interface Onderdeel { type: string; endpoints: { interface: string; region_id?: string; region?: string; url: string }[] }
-interface Sessie { token: string; tot: number; onderdelen: Onderdeel[]; project: string; rollen: string[] }
+interface Sessie { token: string; tot: number; onderdelen: Onderdeel[]; project: string; gebruiker: string; rollen: string[] }
 const sessies = new Map<string, Sessie>();
 /** Alleen voor tests. */
 export const vergeetSessies = () => sessies.clear();
@@ -82,13 +82,11 @@ const bericht = (t: string) => String(Object.values(json(t) ?? {}).map((x) => (x
 /** De verbinding met één account: inloggen, en vragen stellen aan een onderdeel in een regio. */
 class Verbinding {
   private haal: Haal;
-  private sleutel: string;
-  constructor(private w: Wolk, private f: Record<string, string>) {
-    this.haal = w.haal ?? gewoon;
-    this.sleutel = crypto.createHash("sha256").update(JSON.stringify([w.id, w.adres(f), w.inlog(f)])).digest("hex");
-  }
+  constructor(private w: Wolk, private f: Record<string, string>) { this.haal = w.haal ?? gewoon; }
+  /** Pas bij het eerste verzoek: een adres dat niet klopt geeft dan een gewone foutmelding. */
+  private get sleutel() { return crypto.createHash("sha256").update(JSON.stringify([this.w.id, this.w.adres(this.f), this.w.inlog(this.f)])).digest("hex"); }
   async sessie(): Promise<Sessie> {
-    const oud = sessies.get(this.sleutel);
+    const { sleutel } = this, oud = sessies.get(sleutel);
     if (oud && oud.tot > Date.now()) return oud;
     const { naam } = this.w, basis = veilig(this.w.adres(this.f), this.w), url = `${/\/v3$/.test(basis) ? basis : `${basis}/v3`}/auth/tokens`;
     const r = await this.haal(url, { method: "POST", headers: { "content-type": "application/json", accept: "application/json" }, body: JSON.stringify(inlogVraag(this.w.inlog(this.f))) });
@@ -97,9 +95,28 @@ class Verbinding {
     if (r.status !== 201 || !token || !t) throw new OpenStackError(`${naam}: inloggen lukt nu niet (fout ${r.status}${bericht(r.tekst) ? `: ${bericht(r.tekst)}` : ""})`, r.status);
     if (!Array.isArray(t.catalog) || !t.project?.id) throw new OpenStackError(`${naam}: deze gebruiker hoort niet bij dit project`, 403);
     const einde = Date.parse(t.expires_at ?? "") || Date.now() + 3600_000;
-    const s: Sessie = { token, tot: einde - 5 * 60_000, onderdelen: t.catalog, project: t.project.id, rollen: (t.roles ?? []).map((x: { name?: string }) => String(x.name ?? "").toLowerCase()) };
-    sessies.set(this.sleutel, s);
+    const s: Sessie = { token, tot: einde - 5 * 60_000, onderdelen: t.catalog, project: t.project.id, gebruiker: String(t.user?.id ?? ""), rollen: (t.roles ?? []).map((x: { name?: string }) => String(x.name ?? "").toLowerCase()) };
+    sessies.set(sleutel, s);
     return s;
+  }
+  /** De sleutel voor de opslag (S3) van dit project, op naam van deze gebruiker. Is die er al, dan die: anders komt er bij elke poging een bij. */
+  async s3Sleutel() {
+    const { naam } = this.w, basis = veilig(this.w.adres(this.f), this.w);
+    const vraag = async (method: string, body?: unknown) => {
+      for (let keer = 0; ; keer++) {
+        const { token, gebruiker } = await this.sessie();
+        const r = await this.haal(`${/\/v3$/.test(basis) ? basis : `${basis}/v3`}/users/${encodeURIComponent(gebruiker)}/credentials/OS-EC2`, { method, headers: { "x-auth-token": token, accept: "application/json", ...(body ? { "content-type": "application/json" } : {}) }, body: body ? JSON.stringify(body) : undefined });
+        if (r.status !== 401 || keer) return r;
+        sessies.delete(this.sleutel);
+      }
+    };
+    const { project } = await this.sessie(), al = await vraag("GET"), lijst = al.status === 200 ? json(al.tekst)?.credentials : null;
+    let c = Array.isArray(lijst) ? lijst.find((x) => x?.tenant_id === project && x.access && x.secret) : null;
+    if (!c) {
+      const r = await vraag("POST", { tenant_id: project }); c = json(r.tekst)?.credential;
+      if (r.status !== 201 || !c?.access || !c.secret) throw new OpenStackError(`${naam}: ${bericht(r.tekst) || "een sleutel voor de opslag maken lukt niet"}`, r.status);
+    }
+    return { toegang: String(c.access), geheim: String(c.secret) };
   }
   /** De regio's waar dit account servers kan maken. */
   async regios() {
@@ -336,6 +353,9 @@ async function controle(w: Wolk, f: Record<string, string>): Promise<KeyCheck[]>
   uit.push(rollen.length && rollen.every((r) => r === "reader") ? row("rights", L.rights, false, "Deze gebruiker mag alleen kijken. Geef hem de rol member in het project.") : row("rights", L.rights, null, RIGHTS_HIDDEN));
   return uit;
 }
+
+/** Voor `StorageCapability.maakSleutel`. Alleen bij inloggen met een wachtwoord: een losse sleutel (application credential) mag geen andere maken. */
+export const s3Sleutel = (w: Wolk) => (f: Record<string, string>) => new Verbinding(w, f).s3Sleutel();
 
 /** Wat een aanbieder met OpenStack kan met servers. `kies`: er zit geen schijf bij het servertype, je kiest de grootte zelf. */
 export function openstackServers(w: Wolk, schijf?: ServersCapability["schijf"]): ServersCapability {

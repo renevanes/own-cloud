@@ -176,6 +176,8 @@ export interface StorageCapability {
   customEndpoint?: boolean;
   /** Waar maak je de S3-sleutels aan (Nederlands). */
   keyHelp: string;
+  /** Maakt met de inloggegevens van de servers een S3-sleutel in hetzelfde account, zodat de eigenaar dat niet zelf hoeft te doen. */
+  maakSleutel?(fields: Record<string, string>): Promise<{ toegang: string; geheim: string }>;
   /** Anders dan de signupUrl van de adapter (leeg = geen). */
   signupUrl?: string;
   /**

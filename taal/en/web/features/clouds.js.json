@@ -42,5 +42,7 @@
  "Back-up {0}": "Backup {0}",
  "Deze back-up niet meer gebruiken? Wat er staat blijft bij de aanbieder staan tot je het daar zelf weghaalt.": "Stop using this backup? What is there stays with the provider until you remove it there yourself.",
  "De back-up is losgekoppeld.": "The backup is unlinked.",
- "Aanpassen": "Edit"
+ "Aanpassen": "Edit",
+ "Tik hierboven op Opslag koppelen en vul de sleutels in.": "Tap Connect storage above and enter the keys.",
+ "Koppel de opslag bij Beheer.": "Connect the storage in Management."
 }
