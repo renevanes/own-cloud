@@ -14,6 +14,8 @@ export interface Lezer {
   naam: string;
   /** Komt achter de naam van een bestand dat ook hier gewijzigd is: "Brief (Google).txt". */
   merk: string;
+  /** Nog een manier om dezelfde dienst te koppelen: staat op het scherm van die andere. */
+  bij?: string;
   /** Het soort melding en het scherm. */
   soort: string; scherm: string;
   /** Pas gebruiken als alle servers deze versie draaien. */
@@ -32,6 +34,8 @@ const lezers = new Map<string, Lezer>();
 export const registreerLezer = (dienst: string, l: Lezer) => { lezers.set(dienst, l); };
 export const lezer = (dienst: string) => lezers.get(dienst);
 export const alleLezers = () => [...lezers.keys()];
+/** Alle manieren om deze dienst te koppelen. */
+export const familie = (dienst: string) => { const top = lezers.get(dienst)?.bij ?? dienst; return alleLezers().filter((d) => (lezers.get(d)!.bij ?? d) === top); };
 
 /** Wie hier iets mee doet na het aanmelden. Gezet door index.ts. */
 export const bijAanmelden = { klaar: (_userId: number, _id: string): void => {} };

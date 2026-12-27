@@ -9,7 +9,7 @@ import { bijAanmelden, Later, leesFout, netwerk, registreerLezer, Verlopen, wach
 import { fout, registreerKoppeling, type Koppeling } from "../koppelingen/basis.js";
 
 /** Alleen de test zet hier een nagebootste Google neer. */
-export const GOOGLE = { aanmelden: "https://accounts.google.com/o/oauth2/v2/auth", token: "https://oauth2.googleapis.com/token", basis: "https://www.googleapis.com" };
+export const GOOGLE = { aanmelden: "https://accounts.google.com/o/oauth2/v2/auth", token: "https://oauth2.googleapis.com/token", info: "https://oauth2.googleapis.com/tokeninfo", basis: "https://www.googleapis.com" };
 export const LEZEN = "https://www.googleapis.com/auth/drive.readonly";
 const WIE = "Google";
 
@@ -42,7 +42,7 @@ function weiger(status: number, tekst: string, kop: Record<string, string>): nev
     : status === 404 ? "Dit staat niet meer in Google Drive." : status === 403 ? "Google laat dit niet toe." : `Google gaf een fout (${status}).`;
   throw Object.assign(fout(zin, status === 401 ? 401 : 502), { google: status, reden });
 }
-async function vraag<T>(k: Koppeling, pad: string, zoek: Record<string, string>): Promise<T> {
+export async function vraag<T>(k: Koppeling, pad: string, zoek: Record<string, string>): Promise<T> {
   let r; try { r = await k.haal(`${GOOGLE.basis}/drive/v3/${pad}?${new URLSearchParams(zoek)}`, { max: 32 * 1024 ** 2, tijd: 60_000 }); } catch (e) { throw netwerk(e, WIE); }
   if (!r.ok) weiger(r.status, r.tekst, r.kop);
   return r.json<T>();
@@ -75,4 +75,7 @@ async function inhoud(k: Koppeling, d: { drive_id: string; soort: string }): Pro
   weiger(r.status, await leesFout(r.inhoud), r.kop);
 }
 
-registreerLezer("google-drive", { naam: "Google Drive", merk: "Google", soort: "cloud.googledrive", scherm: "googledrive", functie: "gdrive-v1", export: true, wortel, beginToken, lijst, veranderd, inhoud });
+const lezer = { naam: "Google Drive", merk: "Google", soort: "cloud.googledrive", scherm: "googledrive", functie: "gdrive-v1", export: true, wortel, beginToken, lijst, veranderd, inhoud };
+registreerLezer("google-drive", lezer);
+// Hetzelfde, maar de toegang komt van een script in het eigen Google-account (script.ts).
+registreerLezer("google-drive-script", { ...lezer, bij: "google-drive", functie: "gdrive-script-v1" });
