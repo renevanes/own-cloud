@@ -29,6 +29,7 @@ import { UpCloudProvider } from "../cluster/adapters/upcloud.js";
 import { UpCloudOpslag } from "../cluster/adapters/upcloud-opslag.js";
 import { getAdapter } from "../cluster/adapters.js";
 import type { Kwijt } from "../cluster/kwijt.js";
+import type { RaftStatus } from "../cluster/raft.js";
 import type { HoofdStand } from "../cluster/reserve.js";
 import { adminProof, BACKUP_ROUTE, prepareStore, provisionFirstNode, readManifest, saveAdminCopy } from "../cluster/admin.js";
 import { makeStore, type StoreConfig } from "../cluster/stores.js";
@@ -129,6 +130,11 @@ export async function wissel(actie: Actie, o: Opties): Promise<Uitkomst | null> 
         gezondheid.unshift(`reserve meet zelf: ${JSON.stringify({ ruimte: eigen?.ruimte, mist: eigen?.mist, kwijt: eigen?.kwijt, slot: eigen?.slot, aan: eigen?.aan })}`);
         const leider = await rpc<NodeInfo>(keysFor(c).cluster, `http://${oudIp}:${c.clusterPort}`, { type: "nodeInfo" }, 5000).catch(() => null);
         gezondheid.unshift(`hoofdcloud meet zelf: ${JSON.stringify({ ruimte: leider?.ruimte, mist: leider?.mist, kwijt: leider?.kwijt, slot: leider?.slot, aan: leider?.aan })}`);
+        // Hoelang draait elke server al, en wanneer stond hij stil (met de vraag aan de database waar het door kwam)?
+        for (const [naam, ip] of [["hoofdcloud", oudIp], ["reserve", reserveIp]]) {
+          const st = await rpc<RaftStatus>(keysFor(c).cluster, `http://${ip}:${c.clusterPort}`, { type: "status" }, 5000).catch(() => null);
+          gezondheid.unshift(`${naam} draait ${st?.draaitMs === undefined ? "?" : Math.round(st.draaitMs / 1000)} s, stond stil: ${JSON.stringify(st?.haperingen ?? null)}`);
+        }
         const kwijt = await rpc<{ lijst?: Kwijt[] }>(keysFor(c).cluster, `http://${oudIp}:${c.clusterPort}`, { type: "kwijt" }, 10_000).catch(() => null);
         for (const k of kwijt?.lijst ?? []) gezondheid.push(`kwijt: ${JSON.stringify(k)}`);
         const scwReserve = actief.find((n) => n !== hoofd && n.kind === "data" && n.provider === "scaleway");
