@@ -1,1 +1,0 @@
-Mappen en bestanden kun je nu ook delen met iemand die Nextcloud heeft, over en weer. Kies bij Andere clouds Iemand met Nextcloud. De eigenaar kan dit apart uitzetten bij Regels.
