@@ -3,7 +3,7 @@
  *
  *   inpakken   mail en tekstachtige bestanden die een week niet open waren (ingepakt.ts). Foto's, video's, pdf's en de kluis worden er
  *              niet kleiner van en blijven zoals ze zijn.
- *   koppelen   staat dezelfde inhoud op twee plekken (een bijlage die ook in Bestanden staat), dan maar één keer op de schijf.
+ *   koppelen   staat dezelfde inhoud op twee plekken (een bijlage of een foto die ook in Bestanden staat), dan maar één keer op de schijf.
  *
  * Elke server doet dit voor zijn eigen schijf, elk uur een stukje. Wat nog naar de opslag moet, blijft staan.
  */
@@ -13,6 +13,7 @@ import { config } from "../config.js";
 import { db, getSetting } from "../db.js";
 import { adem, zwaarRonde } from "../druk.js";
 import { koppel, pakIn, zelfde } from "../ingepakt.js";
+import { opties } from "./opties.js";
 import { vergeet, wisResten } from "./schijf.js";
 
 const WEEK = 7 * 864e5, KLEINST = 8 * 1024, GROOTST = 2 * 1024 ** 3;
@@ -35,10 +36,11 @@ function inTePakken(): string[] {
     UNION SELECT path FROM attachments WHERE size BETWEEN ${KLEINST} AND ${GROOTST} AND (${soort("filename")})
     UNION SELECT path FROM files WHERE path IS NOT NULL AND size BETWEEN ${KLEINST} AND ${GROOTST} AND (${soort("name")})`).pluck().all(...EINDEN, ...EINDEN) as string[];
 }
-/** Paren met dezelfde inhoud op verschillende plekken. De naam van een bijlage en van een bestand is de inhoud (SHA-256). */
+/** Paren met dezelfde inhoud op verschillende plekken: een bijlage of een foto die ook in Bestanden staat. */
 function paren(): { sha: string; a: string; b: string }[] {
   return db.prepare(`SELECT DISTINCT f.sha256 AS sha, f.path AS a, p.path AS b FROM files f JOIN attachments p ON p.path = 'mail/attachments/' || substr(f.sha256, 1, 2) || '/' || f.sha256
-    WHERE f.path IS NOT NULL AND f.size >= 4096`).all() as { sha: string; a: string; b: string }[];
+    WHERE f.path IS NOT NULL AND f.size >= 4096
+    UNION SELECT f.sha256, f.path, p.path FROM files f JOIN photos p ON p.sha256 = f.sha256 WHERE f.path IS NOT NULL AND f.size >= 4096`).all() as { sha: string; a: string; b: string }[];
 }
 
 let bezig = false;
@@ -49,7 +51,8 @@ export async function inpakRonde(budget = 60_000, now = Date.now()) {
   bezig = true;
   const eind = Date.now() + budget, wacht = inWachtrij(), op = () => Date.now() > eind;
   try {
-    for (const { sha, a, b } of paren()) {
+    const aan = opties(getSetting);
+    for (const { sha, a, b } of aan.koppelen ? paren() : []) {
       if (op()) break;
       const [x, y] = await Promise.all([a, b].map((r) => fs.promises.stat(pad(r)).catch(() => null)));
       if (!x || !y || x.ino === y.ino || x.size !== y.size || overslaan.has(b) || wacht(a) || wacht(b)) continue;
@@ -59,7 +62,7 @@ export async function inpakRonde(budget = 60_000, now = Date.now()) {
         koppel(pad(a), pad(b)); uit.gekoppeld++; uit.bytes += y.nlink === 1 ? y.blocks * 512 : 0;
       } catch { overslaan.add(b); } // een schijf die dit niet kan
     }
-    for (const rel of inTePakken()) {
+    for (const rel of aan.inpakken ? inTePakken() : []) {
       if (op()) break;
       await adem();
       const sha = SHA.exec(rel)?.[1];

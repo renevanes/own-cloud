@@ -3,6 +3,7 @@ import path from "node:path";
 import { config } from "./config.js";
 import { db } from "./db.js";
 import { geopend, kijkHier, leesHier, pakUit } from "./ingepakt.js";
+import { geopendDoorMens } from "./opslag/gebruik.js";
 
 /**
  * Bestanden (mail, bijlagen, foto's, thumbnails) worden relatief t.o.v. DATA_DIR opgeslagen,
@@ -27,20 +28,30 @@ export function blobWritten(rel: string) {
 export const blobFetcher: { fetch?: (rel: string) => Promise<boolean> } = {};
 
 /** Onthoudt dat dit bestand is gebruikt: wat lang niet open was, mag van de server af (cluster/verdelen.ts) of wordt ingepakt (opslag/inpakken.ts). Hooguit eens per uur. */
-function gebruikt(abs: string) {
-  try { const st = fs.statSync(abs), nu = Date.now(); if (nu - st.atimeMs > 3600e3) fs.utimesSync(abs, nu / 1000, st.mtimeMs / 1000); } catch { /* alleen een hulpmiddel */ }
+function gebruikt(abs: string, p: string, o?: Lezen) {
+  if (o?.stil) return;
+  try { const st = fs.statSync(abs), nu = Date.now(); geopendDoorMens(p, st.size, nu); if (nu - st.atimeMs > 3600e3) fs.utimesSync(abs, nu / 1000, st.mtimeMs / 1000); } catch { /* alleen een hulpmiddel */ }
 }
 
-export async function ensureLocal(p: string): Promise<string | null> {
+/** `stil`: de cloud leest dit zelf (tekst zoeken, gezichten, een kopie), dus het telt niet als gebruik. */
+export interface Lezen { stil?: boolean }
+const LANG_GELEDEN = new Date(Date.UTC(2001, 0, 1));
+
+export async function ensureLocal(p: string, o?: Lezen): Promise<string | null> {
   const abs = absData(p);
-  if (await pakUit(abs)) { gebruikt(abs); geopend(abs); return abs; }
-  if (blobFetcher.fetch && !path.isAbsolute(p) && (await blobFetcher.fetch(p).catch(() => false)) && fs.existsSync(abs)) return abs;
+  if (await pakUit(abs)) { gebruikt(abs, p, o); geopend(abs); return abs; }
+  if (blobFetcher.fetch && !path.isAbsolute(p) && (await blobFetcher.fetch(p).catch(() => false)) && fs.existsSync(abs)) {
+    gebruikt(abs, p, o);
+    // Alleen even opgehaald voor de cloud zelf: bij de volgende ronde mag het weer van de schijf.
+    if (o?.stil) try { fs.utimesSync(abs, LANG_GELEDEN, LANG_GELEDEN); } catch { /* alleen een hulpmiddel */ }
+    return abs;
+  }
   return null;
 }
 /** De hele inhoud in het geheugen, voor wie geen bestand nodig heeft. Ingepakte mail blijft zo ingepakt op de schijf. */
-export async function leesLokaal(p: string): Promise<Buffer | null> {
+export async function leesLokaal(p: string, o?: Lezen): Promise<Buffer | null> {
   const abs = absData(p), hier = kijkHier(abs), inhoud = hier && (await leesHier(abs));
-  if (inhoud) { gebruikt(hier.file); return inhoud; }
-  const file = await ensureLocal(p);
+  if (inhoud) { gebruikt(hier.file, p, o); return inhoud; }
+  const file = await ensureLocal(p, o);
   return file ? fs.readFileSync(file) : null;
 }

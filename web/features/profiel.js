@@ -53,7 +53,7 @@ export function createProfiel({ api, esc, section, me, houdBij }) {
     return `${uit}<ul class="sv-lijst">${v.opslag.map((o) => `<li><div><span class="sv-naam"><b>${esc(o.naam)}</b><small>${Object.keys(LAAG).filter((l) => o.bytes[l]).map((l) => LAAG[l](gb(o.bytes[l]))).join(", ") || "Nog leeg"}</small></span><span class="sv-merk onbekend">${o.doel === "backup" ? "Back-up" : "Werkopslag"}</span></div></li>`).join("")}</ul>
       ${v.server.aantal ? `<p>Van je server af: ${v.server.aantal} grote bestanden, samen ${gb(v.server.bytes)}. Open je er een, dan komt hij vanzelf terug.</p>` : ""}
       ${verschil >= 0.01 ? `<p>Dit scheelt ongeveer ${eur(verschil)} per maand aan opslag.</p>` : ""}
-      <p class="muted">Kleine bestanden en voorbeelden van foto's blijven altijd op je server. Er blijft altijd een kopie die meteen opent. Niet elke aanbieder heeft goedkopere opslag.</p>`;
+      <p class="muted">Per soort gegevens kiezen, prijzen en uitleg: <a href="#instellingen/opslagsoorten">Soorten opslag</a>.</p>`;
   }
 
   function teken() {

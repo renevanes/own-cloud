@@ -54,7 +54,7 @@ test("van de server af mag alleen met twee gelijke kopieën, waarvan één metee
 });
 
 test("in de werkopslag gaat alleen over wat oud en ongebruikt is, en ook ergens anders staat", () => {
-  const oud = nu - 100 * DAG, doe = (w: Parameters<typeof lijst>[0], gebruikt: number | null = null, t = TEMPO[2]) => teVerplaatsen(t, werk, lijst(w), () => gebruikt, nu).map((x) => x.naar);
+  const oud = nu - 100 * DAG, doe = (w: Parameters<typeof lijst>[0], gebruikt: number | null = null, t = TEMPO[2]) => teVerplaatsen(() => t, werk, lijst(w), () => gebruikt, nu).map((x) => x.naar);
   const twee = { "scaleway-nl-ams": { size: MB, at: oud }, b: { size: MB } };
   assert.deepEqual(doe(twee), ["zuinig"]);
   assert.deepEqual(doe(twee, nu - DAG), [], "net nog geopend");

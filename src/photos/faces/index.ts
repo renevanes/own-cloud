@@ -95,10 +95,10 @@ export async function drainFaces(limit = 15) {
       let faces: Face[] | undefined, error: string | undefined;
       try {
         faces = await boundedWork("faces", 1, async () => {
-          const original = (p.width ?? 0) * (p.height ?? 0) <= 100_000_000 && p.size <= 200 * 1024 ** 2 ? await ensureLocal(p.path) : null;
+          const original = (p.width ?? 0) * (p.height ?? 0) <= 100_000_000 && p.size <= 200 * 1024 ** 2 ? await ensureLocal(p.path, { stil: true }) : null;
           try { if (original) return await engine.analyze(original); } catch (e) { if (e instanceof FacesUnavailable) throw e; }
           // HEIC, RAW en dergelijke: dan het voorbeeldplaatje (kleiner, maar vaak goed genoeg).
-          const thumb = p.thumb_path ? await ensureLocal(p.thumb_path) : null;
+          const thumb = p.thumb_path ? await ensureLocal(p.thumb_path, { stil: true }) : null;
           if (!thumb) throw new Error("Foto nog niet beschikbaar");
           return engine.analyze(thumb);
         });
@@ -187,9 +187,9 @@ export function faceRoutes(app: FastifyInstance) {
       return sharp(data).extract({ left, top, width, height }).resize(160, 160, { fit: "cover" }).webp({ quality: 80 }).toBuffer();
     };
     const out = await boundedWork("thumbnails", 2, async () => {
-      const original = await ensureLocal(f.path);
+      const original = await ensureLocal(f.path, { stil: true });
       try { if (original) return await crop(original); } catch { /* bijv. HEIC: dan het voorbeeldplaatje */ }
-      const thumb = f.thumb_path ? await ensureLocal(f.thumb_path) : null;
+      const thumb = f.thumb_path ? await ensureLocal(f.thumb_path, { stil: true }) : null;
       return thumb ? crop(thumb).catch(() => null) : null;
     });
     if (!out) return reply.code(404).send();

@@ -17,8 +17,10 @@ import { object, string } from "../apiContract.js";
 import { passwordHashOf, requireOwner, uid, verifyPassword } from "../auth.js";
 import { listChain } from "../cluster/backup.js";
 import { EncryptStream } from "../cluster/crypto.js";
+import { ingepakt } from "../cluster/klein.js";
 import { clusterService } from "../cluster/routes.js";
 import type { ClusterService } from "../cluster/service.js";
+import { kennis } from "../cluster/verdelen.js";
 import { db, getSetting, setSetting } from "../db.js";
 import type { Check } from "../health.js";
 import { pakUit } from "../ingepakt.js";
@@ -140,7 +142,13 @@ async function haal(svc: ClusterService, sleutel: string): Promise<Readable | nu
   for (const s of opVolgorde(svc)) try { const r = await s.get(sleutel); if (r) return r; } catch { /* volgende plek */ }
   if (!sleutel.startsWith("blobs/") || !svc.keys.blobs) return null;
   const abs = path.join(svc.dataDir, sleutel.slice(6));
-  return (await pakUit(abs)) ? door(fs.createReadStream(abs), new EncryptStream(svc.keys.blobs)) : null;
+  if (!(await pakUit(abs))) return null;
+  // Stond het daar ingepakt, dan geven we het ook zo: de grootte moet kloppen met de lijst.
+  const rel = sleutel.slice(6), klein = svc.db && kennis(svc).klein.has(rel) ? await ingepakt(abs, rel, fs.statSync(abs).size, path.join(svc.dataDir, "tmp")) : null;
+  if (!klein) return door(fs.createReadStream(abs), new EncryptStream(svc.keys.blobs));
+  const uit = door(fs.createReadStream(klein.file), new EncryptStream(svc.keys.blobs, true));
+  uit.once("close", () => fs.rmSync(klein.file, { force: true }));
+  return uit;
 }
 
 // ───────── WebDAV, alleen lezen ─────────
