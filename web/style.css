@@ -489,10 +489,11 @@ div.files-empty { display: grid; justify-items: center; gap: 12px; padding: 40px
 .start-tegel small { color: var(--muted); font-size: 13px; line-height: 1.35; }
 .start-meer { width: 100%; margin-top: 8px; background: var(--sunk); }
 .settings-sec[data-sec="mailstart"] > .meer-group, .settings-sec[data-sec="mailstart"] > h2 { margin-bottom: 12px; }
-@media (min-width: 901px) { [data-sec="mailstart"] .start-tegels { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+@media (min-width: 901px) { :is([data-sec="mailstart"], [data-sec="mailprogramma"]) .start-tegels { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
 .mailstart-dlg > p, .mailstart-dlg .howto { margin: 0 0 12px; }
 .mailstart-dlg .howto a, .mailstart-dlg .start-plan a, .mailstart-dlg form a { color: var(--accent); }
-.mailstart-dlg p:empty { display: none; }
+.mailstart-dlg p:empty, [data-sec="mailprogramma"] > p:empty { display: none; }
+[data-sec="mailprogramma"] .start-tegels { margin: 14px 0 18px; } #mailprogrammaDlg details { margin-bottom: 10px; }
 .mailstart-dlg fieldset { border: 0; margin: 0; padding: 0; }
 .mailstart-dlg legend { padding: 0; margin-bottom: 6px; color: var(--muted); font-size: 14px; }
 .mailstart-dlg form p { margin: 0; }

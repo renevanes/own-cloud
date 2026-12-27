@@ -24,7 +24,7 @@ test("lege inbox: keuzes met iconen, en elke keuze past op het scherm en sluit m
     expect(await past(page), doel).toBe(true);
     await page.goBack(); await expect(dlg).toBeHidden(); await expect(page).toHaveURL(/#mail$/);
   }
-  for (const doel of ["klein", "oud", "gezin", "doorsturen", "domein", "programma"]) {
+  for (const doel of ["klein", "oud", "gezin", "doorsturen", "domein"]) {
     await start.locator('[data-doel="meer"]').click(); await dlg.locator(`[data-doel="${doel}"]`).click(); await expect(dlg.locator("h2")).not.toHaveText("Meer manieren"); await foto(page, `doel-${doel}`);
     expect(await past(page), doel).toBe(true);
     await dlg.getByRole("button", { name: "Sluiten" }).click(); await expect(dlg).toBeHidden();
