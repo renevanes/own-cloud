@@ -352,12 +352,11 @@ async function eenBron(b: Bron) {
   }
 }
 
-let loopt = false, nogEens = false;
-/** Eén ronde tegelijk. Vraagt iemand er intussen om (een andere keuze, "Nu kijken"), dan komt er meteen nog een achteraan. */
-export async function gdriveRonde(): Promise<void> {
-  if (loopt) { nogEens = true; return; }
-  loopt = true;
-  try { do { nogEens = false; await ronde(); } while (nogEens); } finally { loopt = false; }
+let loopt: Promise<void> | null = null, nogEens = false;
+/** Eén ronde tegelijk. Vraagt iemand er intussen om (een andere keuze, "Nu kijken"), dan komt er meteen nog een achteraan. Klaar is het pas als die ook klaar is. */
+export function gdriveRonde(): Promise<void> {
+  if (loopt) { nogEens = true; return loopt; }
+  return loopt = (async () => { try { do { nogEens = false; await ronde(); } while (nogEens); } finally { loopt = null; } })();
 }
 async function ronde() {
   const open = alleLezers().filter((d) => !blocked(d)); if (!runtime.isLeader() || !open.length) return;

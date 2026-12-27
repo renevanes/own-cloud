@@ -213,6 +213,19 @@ Middel vraagt 4 GB en 2 kernen, met Groot 8 GB en 4 kernen (`motor/modellen.json
   - Raspberry Pi OS heeft soms een 64-bits kern met een 32-bits systeem eromheen. Het script herkent dat en weigert.
 - **Nog niet geprobeerd op een echte machine.** Het aansluiten is getest met echte processen, het script op een nagebootste machine.
 
+## Afschalen en opschalen met een profiel
+
+Elk profiel is te kiezen vanaf elk ander profiel (`src/cluster/profiel.ts`). Kiezen verandert niets aan de servers; dat doet de knop Nu doorvoeren.
+
+- **Kleiner**: met "Kleinere servers" (standaard bij Allergoedkoopst, Zuinig en Voordelig) mag het advies een server kiezen met minder geheugen dan nu. Er past
+  altijd in wat je cloud de laatste twee dagen gebruikte met een derde erbij, en wat de assistent op de server nodig heeft; nooit minder dan 2 GB.
+- **DNS die je zelf bijhoudt** (`src/cluster/adreshand.ts`): je cloud kan de regels niet wijzigen, maar wel lezen, bij de nameservers van het domein zelf. Hij laat
+  de nieuwe server eerst alles ophalen en een certificaat halen, zegt dan welk adres erbij en weg moet, en wacht (hooguit 14 dagen) tot het klopt. Daarna wacht hij
+  tot niemand het oude antwoord nog bewaart (de ttl, minstens een half uur), test het herstellen, en haalt pas dan de oude server weg. Een regel naar een server
+  die weg is zou je bezoekers en je mail bij de volgende huurder van dat adres brengen. Wijst de DNS al naar de nieuwe server, dan gaat die bij een fout of
+  bij Stoppen niet meer weg.
+- **Back-ups**: wat je loskoppelde om te besparen doet 30 dagen lang weer mee zodra je een profiel met meer back-ups doorvoert.
+
 ## Aanbieders kiezen of uitsluiten
 
 Bij Profiel, **Aanbieders**, kiest de eigenaar per aanbieder: gebruiken, alleen voor servers, alleen voor opslag, of niet (`src/cluster/aanbiederkeuze.ts`,
