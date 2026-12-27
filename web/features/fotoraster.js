@@ -1,3 +1,4 @@
+import { fotoAdres } from "/shared/fotoadres.js";
 import { icoon } from "/shared/iconen.js";
 import { kopVan, WEERGAVEN } from "./fotoweergave.js";
 
@@ -26,7 +27,7 @@ export function tekenRaster(raster, fotos, { esc, leeg, stip = () => "", vanaf =
     }
     neem([f.id, f.has_thumb, f.is_video, f.is_favorite, f.bewerkt, stip(f.omgeving), opfoto === "niets", tekst(f)].join(), () => {
       const el = document.createElement("div"), onder = tekst(f); el.className = "ph"; el.style.setProperty("--vorm", Math.min(3, Math.max(0.4, f.width && f.height ? f.width / f.height : 1)).toFixed(3));
-      el.innerHTML = `${f.has_thumb ? `<img loading="lazy" src="/api/photos/${f.id}/thumb${f.bewerkt ? `?v=${f.bewerkt}` : ""}" alt="">` : `<div class="muted" style="padding:8px;font-size:12px">${esc(f.filename)}</div>`}
+      el.innerHTML = `${f.has_thumb ? `<img loading="lazy" src="${fotoAdres(f.id, "thumb", f.bewerkt)}" alt="">` : `<div class="muted" style="padding:8px;font-size:12px">${esc(f.filename)}</div>`}
       ${onder ? `<span class="ph-tekst">${esc(onder)}</span>` : ""}<span class="badge">${opfoto === "niets" ? "" : `${stip(f.omgeving)}${f.is_video ? icoon("speel", "klein vol") : ""}${f.is_favorite ? icoon("ster", "klein vol") : ""}`}</span>${VINK}`;
       return el;
     }).dataset.i = vanaf + n;

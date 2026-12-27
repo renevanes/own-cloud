@@ -47,7 +47,7 @@ export function createBestanden({ api, esc, me, offline, mailen, akkoord, bijlag
     try {
       // Zoek je in je cloud, dan zeggen we erbij waar elders ook iets gevonden is.
       if (st.daar) r = await daar.haal(st.daar, st.q, p);
-      else [r, rijen] = await Promise.all([api(st.shared ? "/api/bestanden/gedeeld" : "/api/bestanden?" + p), st.trash || st.shared || st.page || (st.map && !st.q) ? "" : daar.rijen(st.q)]);
+      else [r, rijen] = await Promise.all([api(st.shared ? "/api/bestanden/gedeeld" : "/api/bestanden?" + p), st.shared ? daar.vanMensen() : st.trash || st.page || (st.map && !st.q) ? "" : daar.rijen(st.q)]);
       if (st.shared) r = { ...r, totaal: r.items.length, pad: [], items: r.items.slice(st.page * perPage(), (st.page + 1) * perPage()) };
     }
     catch (err) {
@@ -57,7 +57,7 @@ export function createBestanden({ api, esc, me, offline, mailen, akkoord, bijlag
     }
     if (mine !== turn) return;
     if (!r.items.length && st.page) { st.page--; return load(); }
-    Object.assign(st, { items: r.items, total: r.totaal, path: r.pad, days: r.bewaarDagen, offline: !!r.offline, from: r.van ?? null, count: r.gedeeld ?? 0, invites: r.uitnodigingen ?? [], rijen: r.rijen ?? rijen, uitleg: r.uitleg ?? "", kluis: r.kluis ?? null, kluismap: r.kluismap ?? null });
+    Object.assign(st, { items: r.items, total: r.totaal, path: r.pad, days: r.bewaarDagen, offline: !!r.offline, from: r.van ?? null, count: r.gedeeld ?? 0, invites: r.uitnodigingen ?? [], rijen: r.rijen ?? rijen, uitleg: r.uitleg ?? "", kluis: r.kluis ?? null, kluismap: r.kluismap ?? null, bron: r.bron ?? null });
     draw();
     const before = st.items.map((f) => offline.has(f.id)).join(); offline.kept().then(() => { if (mine === turn && before !== st.items.map((f) => offline.has(f.id)).join()) draw(); }).catch(() => {});
   }
@@ -68,18 +68,18 @@ export function createBestanden({ api, esc, me, offline, mailen, akkoord, bijlag
     $("#filesUp").hidden = !st.trash && !st.shared && !st.daar && !here;
     $("#filesComputer").hidden = !top || phoneScreen();
     $("#filesTrash").hidden = st.trash || st.shared || !!st.daar || st.offline || !!here; $("#filesEmpty").hidden = !st.trash || !st.total;
-    $("#filesNew").hidden = $("#filesScan").hidden = $("#filesUpload").hidden = !canAdd(); $(".files-tools", tab).hidden = st.trash || st.shared || !!st.daar && !st.daar.bron;
+    $("#filesNew").hidden = $("#filesUpload").hidden = !canAdd(); $("#filesScan").hidden = !canAdd() || !!st.daar; $(".files-tools", tab).hidden = st.trash || st.shared || !!st.daar && !st.daar.bron;
     // Kruimels: alleen nuttig als je dieper dan één map zit.
     $("#filesPath").innerHTML = st.path.length > 1 && !st.q ? [st.from ? { id: "gedeeld", name: "Gedeeld met mij" } : { id: "", name: "Bestanden" }, ...st.path.slice(0, -1)].map((p) => `<a href="#bestanden${p.id ? "/" + p.id : ""}">${esc(p.name)}</a>`).join(icoon("rechts", "klein")) : "";
     say(st.offline ? "Geen verbinding met je cloud. Dit zijn de bestanden die je hier hebt bewaard." : st.from ? `Van ${st.from.naam}.${st.from.schrijven ? "" : " Je kunt hier alleen kijken."}` : st.trash && st.total ? `Na ${st.days} dagen gaat het vanzelf definitief weg.` : "");
     if (st.uitleg || st.kluismap) { note.hidden = false; note.innerHTML = st.uitleg || kluisNoot(st.kluismap); }
-    const extra = top && !st.page && st.count ? `<li><button type="button" class="file-row" data-shared><span class="tegel map">${icoon("personen")}</span><span class="grow"><b>Gedeeld met mij</b><small>Van anderen in je cloud</small></span></button></li>`
+    const extra = top && !st.page && st.count ? `<li><button type="button" class="file-row" data-shared><span class="tegel map">${icoon("personen")}</span><span class="grow"><b>Gedeeld met mij</b><small>Van anderen</small></span></button></li>`
       : st.invites.map((v) => `<li class="deel-rij"><span class="grow"><b>${esc(v.naam)}</b><small>${esc(v.eigenaar)} wil dit met je delen</small></span><button type="button" class="ghost" data-nee="${esc(v.id)}">Nee</button><button type="button" class="primary" data-ja="${esc(v.id)}">Aannemen</button></li>`).join(""), nog = (st.page || st.offline ? "" : kluisRij(st.kluis, st.q, esc)) + extra + (st.page ? "" : st.rijen ?? "");
     const vorm = beeld.nu(), o = { vorm, beeld: !st.offline && gedrag().is("voorbeeld", "ja"), regel: gedrag().alles().regel, weg: st.trash };
     kiezer.toon(vorm); list.dataset.aanzicht = vorm;
     list.innerHTML = nog + (st.items.length && vorm === "details" && !phoneScreen() && !st.trash && !st.shared ? kolomKoppen($("#filesSort").value) : "") + (st.items.map((f, i) => bestandRij(f, i, esc, { ...o, stip: omgevingen().stipVan(f.omgeving),
       extra: [f.eigenaar ? `van ${esc(f.eigenaar)}` : "", f.gedeeld ? "gedeeld" : "", st.q && !st.offline ? "in " + esc(f.in || "Bestanden") : "", offline.has(f.id) && !st.offline ? "offline bewaard" : ""].filter(Boolean) })).join("")
-      || (st.rijen && (st.q || st.daar) ? "" : `<li class="files-empty">${icoon(st.trash ? "prullenbak" : st.q ? "zoek" : "map")}${st.trash ? "De prullenbak is leeg." : st.shared ? "Er is nu niets met je gedeeld." : st.q ? "Niets gevonden." : st.map || st.daar ? "Deze map is leeg." : `Nog geen bestanden. Tik op Uploaden${phoneScreen() ? "" : " of sleep ze hierheen"}.`}</li>`));
+      || (st.rijen && (st.q || st.daar || st.shared) ? "" : `<li class="files-empty">${icoon(st.trash ? "prullenbak" : st.q ? "zoek" : "map")}${st.trash ? "De prullenbak is leeg." : st.shared ? "Er is nu niets met je gedeeld." : st.q ? "Niets gevonden." : st.map || st.daar ? "Deze map is leeg." : `Nog geen bestanden. Tik op Uploaden${phoneScreen() ? "" : " of sleep ze hierheen"}.`}</li>`));
     if (st.invites.length && !st.items.length) $(".files-empty", list)?.remove();
     const pages = Math.ceil(st.total / perPage());
     pager.hidden = pages < 2; $("span", pager).textContent = `${st.page + 1} van ${pages}`;
@@ -113,7 +113,7 @@ export function createBestanden({ api, esc, me, offline, mailen, akkoord, bijlag
 
   function actions(f) {
     if (f.data) return uitgepakt.bewaar(f);
-    if (f.elders) return daar.acties(f, { downloaden: url(f, true), mailen: mail });
+    if (f.elders) return daar.acties(f, { downloaden: url(f, true), mailen: mail, vraag: ask, klaar: () => { closeViewer(); load(); }, hier: st.daar && !st.q ? st.daar.map ?? "" : undefined });
     if (f.adres) return bijlage(f);
     const act = (id, icon, label, cls = "") => `<li><button type="button" class="meer-row ${cls}" data-act="${id}">${icoon(icon)}<span class="grow">${label}</span></button></li>`;
     open(`<div class="row"><h3 class="grow">${esc(f.naam)}</h3><button type="button" class="ghost icoonknop" data-close aria-label="Sluiten">${icoon("sluit")}</button></div>
@@ -233,6 +233,7 @@ export function createBestanden({ api, esc, me, offline, mailen, akkoord, bijlag
 
   const queue = []; let running = null;
   async function send(file, map, onProgress) {
+    if (map?.bron) return stuur(file, daar.uploadAdres(map, queue[1]?.map === map), onProgress); // in een map uit een andere cloud
     const naar = "/api/bestanden/upload" + (map ? "?map=" + map : "");
     // Weten we dat je cloud weg is, of hoort het bij een map die hij nog niet kent, dan wacht het bestand hier.
     if ((map < 0 || await offline.weg()) && await offline.wachten(file, naar)) return { wacht: true };
@@ -254,22 +255,22 @@ export function createBestanden({ api, esc, me, offline, mailen, akkoord, bijlag
       running.xhr = x; x.send(fd);
     });
   }
-  async function upload(files, map = st.map) {
+  async function upload(files, map = st.daar ?? st.map) {
     queue.push(...[...files].map((f) => ({ file: f.file ?? f, map: f.file ? f.map : map })));
     if (running || !queue.length) return;
-    running = {}; let done = 0, double = 0, wacht = 0; const errors = [];
+    running = {}; let done = 0, double = 0, wacht = 0; const errors = [], bij = new Set();
     const total = () => done + double + wacht + errors.length + queue.length;
     busy.hidden = false; busy.innerHTML = `<span class="grow"></span><button type="button" class="ghost">Stoppen</button><i class="bar"><i></i></i>`;
     $("button", busy).onclick = () => { queue.length = 0; running?.xhr?.abort(); };
     while (queue.length) {
       const { file, map: target } = queue[0], n = done + double + wacht + errors.length + 1;
       $("span", busy).textContent = `${file.name}${total() > 1 ? ` (${n} van ${total()})` : ""}`;
-      try { const r = await send(file, target, (p) => { $(".bar i", busy).style.width = `${Math.round(p * 100)}%`; }); queue.shift(); if (r.wacht) wacht++; else if (r.dubbel) double++; else done++; }
+      try { const r = await send(file, target, (p) => { $(".bar i", busy).style.width = `${Math.round(p * 100)}%`; }); queue.shift(); if (r.wacht) wacht++; else if (r.dubbel) double++; else { done++; bij.add(target?.bron ? daar.vanWie(target.bron) : ""); } }
       catch (err) { if (err.stopped) break; queue.shift(); errors.push(`${file.name}: ${err.message}`); }
-      if (target === st.map && !st.trash) load();
+      if (target === (st.daar ?? st.map) && !st.trash) load();
     }
     running = null;
-    busy.innerHTML = `<span class="grow">${esc([done ? `${done} ${done === 1 ? "bestand staat" : "bestanden staan"} in je cloud.` : "", double ? `${double} ${double === 1 ? "stond" : "stonden"} er al.` : "", wacht ? (wacht === 1 ? "Het bestand gaat naar je cloud zodra er verbinding is." : `${wacht} bestanden gaan naar je cloud zodra er verbinding is.`) : "", ...errors.slice(0, 3)].filter(Boolean).join(" ") || "Gestopt.")}</span><button type="button" class="ghost">Sluiten</button>`;
+    busy.innerHTML = `<span class="grow">${esc([!done ? "" : bij.size === 1 && !bij.has("") ? `${done} ${done === 1 ? "bestand staat" : "bestanden staan"} nu bij ${[...bij][0]}.` : `${done} ${done === 1 ? "bestand staat" : "bestanden staan"} in je cloud.`, double ? `${double} ${double === 1 ? "stond" : "stonden"} er al.` : "", wacht ? (wacht === 1 ? "Het bestand gaat naar je cloud zodra er verbinding is." : `${wacht} bestanden gaan naar je cloud zodra er verbinding is.`) : "", ...errors.slice(0, 3)].filter(Boolean).join(" ") || "Gestopt.")}</span><button type="button" class="ghost">Sluiten</button>`;
     $("button", busy).onclick = () => { busy.hidden = true; };
     if (!errors.length) { const now = busy.firstElementChild; setTimeout(() => { if (busy.firstElementChild === now) busy.hidden = true; }, 6000); }
     load();
@@ -280,19 +281,19 @@ export function createBestanden({ api, esc, me, offline, mailen, akkoord, bijlag
     const out = [];
     const walk = async (entry, target) => {
       if (entry.isFile) { out.push({ file: await new Promise((ok, no) => entry.file(ok, no)), map: target }); return; }
-      const made = await api("/api/bestanden/map", { method: "POST", body: { naam: entry.name, map: target, hergebruik: true, hier: true } }), reader = entry.createReader();
-      for (;;) { const some = await new Promise((ok, no) => reader.readEntries(ok, no)); if (!some.length) break; for (const e of some) await walk(e, made.id); }
+      const naar = target?.bron ? { bron: target.bron, map: (await daar.nieuweMap(target, entry.name, true)).ding } : (await api("/api/bestanden/map", { method: "POST", body: { naam: entry.name, map: target, hergebruik: true, hier: true } })).id, reader = entry.createReader();
+      for (;;) { const some = await new Promise((ok, no) => reader.readEntries(ok, no)); if (!some.length) break; for (const e of some) await walk(e, naar); }
     };
     for (const e of entries) await walk(e, map);
     return out;
   }
-  const canAdd = () => !st.trash && !st.shared && !st.daar && !st.offline && st.from?.schrijven !== false;
+  const canAdd = () => !st.trash && !st.shared && !st.offline && (st.daar ? !!st.bron?.schrijven : st.from?.schrijven !== false);
   tab.addEventListener("dragover", (e) => { if (canAdd()) { e.preventDefault(); tab.classList.add("over"); } });
   tab.addEventListener("dragleave", (e) => { if (!tab.contains(e.relatedTarget)) tab.classList.remove("over"); });
   tab.addEventListener("drop", async (e) => {
     e.preventDefault(); tab.classList.remove("over"); if (!canAdd()) return;
     const entries = [...e.dataTransfer.items].map((i) => i.webkitGetAsEntry?.()).filter(Boolean);
-    try { upload(await dropped(entries, st.map)); } catch (err) { say(err.message); }
+    try { upload(await dropped(entries, st.daar ?? st.map)); } catch (err) { say(err.message); }
     load();
   });
 
@@ -306,7 +307,7 @@ export function createBestanden({ api, esc, me, offline, mailen, akkoord, bijlag
   list.addEventListener("error", (e) => { const t = e.target.closest?.(".tegel.beeld"); if (t) { t.className = "tegel tint"; t.style.setProperty("--tint", soortVan(st.items[t.closest("[data-open]").dataset.open])[1]); t.innerHTML = icoon("foto"); } }, true);
 
   $("#filesInput").onchange = (e) => { upload(e.target.files); e.target.value = ""; };
-  $("#filesNew").onclick = () => { ask("Nieuw", "Naam", "", "Maken", async (naam) => { const f = await bewerken.maak(dialog, naam, st.map); if (f) queueMicrotask(() => view(f, true)); }); bewerken.kies(dialog); };
+  $("#filesNew").onclick = () => { const plek = st.daar; if (plek) return ask("Nieuwe map", "Naam", "", "Maken", (naam) => daar.nieuweMap(plek, naam)); ask("Nieuw", "Naam", "", "Maken", async (naam) => { const f = await bewerken.maak(dialog, naam, st.map); if (f) queueMicrotask(() => view(f, true)); }); bewerken.kies(dialog); };
   let vraagt = null; // een ander onderdeel vroeg om een scan in zijn eigen map
   const scannen = createScannen({ esc, map: () => vraagt?.map ?? st.map, klaar({ naam }) {
     if (vraagt) return vraagt.klaar();

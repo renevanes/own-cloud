@@ -38,6 +38,8 @@ export interface Dienst {
   toegang?: (id: string, v: Velden) => Promise<void>;
   /** Zo'n koppeling maak je op een eigen scherm, niet bij Koppelingen. */
   elders?: boolean;
+  /** Hoort bij een ander onderdeel, dat hem maakt en weghaalt: nergens bij Koppelingen te zien. */
+  verborgen?: boolean;
   /** Diensten met dezelfde familie gebruiken dezelfde app: wie er al een koppelde, hoeft voor de volgende alleen nog toestemming te geven. */
   familie?: string;
   /** Koppelen kan pas als alle servers dit kennen (cluster/updates.ts). */
@@ -78,18 +80,20 @@ export interface Rij { id: string; user_id: number; dienst: string; naam: string
 export const sleutel = () => crypto.createHash("sha256").update(`koppelingen:${config.sessionSecret}`).digest();
 export const dicht = (id: string, v: Velden) => sealJson(sleutel(), v, `koppeling:${id}`).toString("base64");
 export const veldenVan = (r: Pick<Rij, "id" | "velden">): Velden => openJson<Velden>(sleutel(), Buffer.from(r.velden, "base64"), `koppeling:${r.id}`);
-export interface Opties { methode?: "GET" | "POST" | "PUT" | "PATCH" | "DELETE" | "PROPFIND" | "REPORT"; json?: unknown; formulier?: Record<string, string>; inhoud?: string | Uint8Array; kop?: Record<string, string>; max?: number; tijd?: number }
+export interface Opties { methode?: "GET" | "POST" | "PUT" | "PATCH" | "DELETE" | "PROPFIND" | "REPORT" | "MKCOL" | "MOVE"; json?: unknown; formulier?: Record<string, string>; inhoud?: string | Uint8Array; kop?: Record<string, string>; max?: number; tijd?: number }
 export interface Uitkomst extends Reactie { ok: boolean; tekst: string; json: <T = unknown>() => T }
 export interface Inhoud { status: number; kop: Record<string, string>; inhoud: Readable }
 export interface Koppeling { id: string; dienst: Dienst; velden: Velden; haal: (url: string, o?: Opties) => Promise<Uitkomst>;
   /** De inhoud van een groot bestand, als stroom. Lees hem uit of sluit hem af. */
-  stroom: (url: string, kop?: Record<string, string>) => Promise<Inhoud> }
+  stroom: (url: string, kop?: Record<string, string>) => Promise<Inhoud>;
+  /** Een bestand daarheen brengen (PUT), terwijl het hier nog binnenkomt. */
+  breng: (url: string, inhoud: Readable, kop?: Record<string, string>) => Promise<{ status: number }> }
 const NIET_MEER = "De sleutel wordt niet meer aangenomen. Maak een nieuwe en vul die hier in.";
 export const OPNIEUW = "De aanmelding geldt niet meer. Meld je opnieuw aan.";
 /** Is dit een koppeling waarvoor iemand bij de dienst zelf inlogde? Dan typt niemand een sleutel over. */
 export const logtIn = (d: Dienst, v: Velden) => !!d.oauth || v._via === "inloggen";
 /** De eerste keer dat het niet meer werkt, hoort de eigenaar ervan het. */
 export function afgewezen(r: Rij, d: Dienst) {
-  const nieuw = db.prepare("UPDATE koppelingen SET fout = ? WHERE id = ? AND fout IS NULL").run(logtIn(d, veldenVan(r)) ? OPNIEUW : NIET_MEER, r.id).changes;
-  if (nieuw) meld(r.user_id, "cloud.koppeling", { titel: "Een koppeling werkt niet meer", tekst: r.naam, link: "instellingen/koppelingen", sleutel: `koppeling:${r.id}:${r.gelukt ?? r.gemaakt}` });
+  const nieuw = db.prepare("UPDATE koppelingen SET fout = ? WHERE id = ? AND fout IS NULL").run(d.verborgen ? "Dit wordt niet meer met je gedeeld" : logtIn(d, veldenVan(r)) ? OPNIEUW : NIET_MEER, r.id).changes;
+  if (nieuw && !d.verborgen) meld(r.user_id, "cloud.koppeling", { titel: "Een koppeling werkt niet meer", tekst: r.naam, link: "instellingen/koppelingen", sleutel: `koppeling:${r.id}:${r.gelukt ?? r.gemaakt}` });
 }
