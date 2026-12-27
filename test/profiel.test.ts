@@ -101,6 +101,23 @@ test("snelheid en ruimte: een te kleine server wordt vervangen, onbekend niet, e
   }
 });
 
+test("kleiner: alleen wie dat goed vindt krijgt een kleinere server, en daarna is er niets meer te doen", () => {
+  const maten = aanbod(["scaleway"]).flatMap((k): Kandidaat[] => (k.kind === "witness" ? [k] : [{ ...k, size: "l", cpus: 4, ram: 8, schijf: 160, bedrag: 40 }, { ...k, cpus: 1, ram: 2, schijf: 25, minder: true }]));
+  const nu = [server("n1", "data", "scaleway", "Amsterdam", { size: "l", cpus: 4, ram: 7.7, schijf: 155, bedrag: 40 })];
+  const doe = (id: string, w = {}, s: Staat[] = nu) => weeg(keuze(id, w), maten, s, 0)!;
+  assert.equal(kenmerk(doe("zuinig", { kleiner: 0 })), "", "zonder die keuze blijft hij even groot");
+  const klein = doe("zuinig");
+  assert.deepEqual([klein.erbij.length, klein.weg.length, klein.bedrag, klein.nodig], [1, 1, 12, false]);
+  assert.match(klein.waarom.join(" "), /kleinere server.*€ 28,00/); assert.equal(klein.vanzelf, null);
+  assert.equal(kenmerk(doe("zuinig", {}, klein.servers.map((s, i) => ({ ...s, nodeId: `x${i}`, vast: false, oordeel: "europees", ram: 1.9 })))), "");
+  assert.ok(doe("snel").servers.filter((s) => s.kind === "data").every((s) => s.ram! >= 7), "wie snel kiest krijgt nooit de kleine");
+  // Elk profiel is te kiezen vanaf elk ander profiel, en brengt je waar je vanaf het begin ook zou uitkomen.
+  for (const { id: van } of PROFIELEN) for (const { id: naar } of PROFIELEN) {
+    const daar = doe(van).servers.map((s, i) => ({ ...s, nodeId: s.nodeId ?? `v${i}`, vast: false, oordeel: "europees" }));
+    const p = doe(naar, {}, daar); assert.equal(p.gehaald, doe(naar).gehaald, `${van} naar ${naar}`); assert.ok(p.weg.every((s) => daar.some((d) => d.nodeId === s.nodeId)));
+  }
+});
+
 test("de schijf van een nieuwe server: zelf kiezen met prijs, inbegrepen, of onbekend", async () => {
   process.env.DATA_DIR = path.join(base, "los");
   await import("../src/server.js"); // eerst de server: de onderdelen hebben elkaar over en weer nodig
@@ -119,7 +136,7 @@ test("wie het verdwenen profiel Behoudend koos, houdt dezelfde voorkeuren", asyn
   const { voorkeur } = await import("../src/cluster/profiel.js");
   const oud = { uitval: 2, eigendom: 1, prijs: 1, rust: 2, backup: 1, opslag: 1, max: 30, zelf: true };
   const v = voorkeur({ getSetting: () => JSON.stringify({ profiel: "behoudend", ...oud }) } as never);
-  assert.deepEqual(v, { profiel: "gewoon", ...oud, kopie: 2, kracht: 0, ruimte: 0 });
+  assert.deepEqual(v, { profiel: "gewoon", ...oud, kopie: 2, kracht: 0, ruimte: 0, kleiner: 0 });
 });
 
 test("gevolgen in het Engels, ook de korte", () => {
@@ -168,7 +185,7 @@ test("vanzelf: eerst aankondigen, een dag wachten, tegenhouden kan, en zonder au
   inst.set("plaats_voorkeur", JSON.stringify(keuze("zuinig", { max: 30 })));
   await ronde(); assert.equal(vooraf(), null, "alleen advies"); assert.ok(inst.get("plaats_gemeld"));
   inst.set("plaats_voorkeur", JSON.stringify(keuze("zuinig", { max: 30, zelf: true })));
-  await ronde(); assert.equal(vooraf(), null, "het adres gaat niet vanzelf"); assert.match(HAND, /niet te vinden/);
+  await ronde(); assert.equal(vooraf(), null, "het adres gaat niet vanzelf"); assert.match(HAND, /zelf je DNS/);
 
   svc.cfg.dns = [{ type: "file" }];
   await ronde(); assert.ok(vooraf()); assert.deepEqual(jobs(), []);
