@@ -1,11 +1,12 @@
 // Alle klantclouds op één scherm, klantgroepen, en het blokje groep en notities op de pagina van een klant.
 
+import { onderwegLijst } from "./beheerd.js";
 import { meekijkBlok, meekijkKnop } from "./meekijken.js";
 
 export const cloudRegel = (g, c, href = `#/klant/${c.id}`) => {
   const { esc, dt, bytes, euro, can } = g;
   const feiten = [
-    c.groep && esc(c.groep.naam), esc(c.bundle),
+    c.beheerd && "wij beheren", c.groep && esc(c.groep.naam), esc(c.bundle),
     c.versie && `versie ${esc(c.versie)}`,
     c.opslag !== null && (c.opslagPct !== null ? `${bytes(c.opslag)} (${c.opslagPct}%)` : bytes(c.opslag)),
     c.gezondPct !== null && `${c.gezondPct.toLocaleString("nl-NL")}% gezond`,
@@ -21,10 +22,10 @@ export async function clouds(g) {
   const q = new URLSearchParams(location.hash.split("?")[1] ?? ""), groep = q.get("groep") ?? "";
   const r = await api("/v1/admin/clouds");
   const toon = q.get("toon") ?? (r.samen.aandacht ? "aandacht" : "alle");
-  const lijst = r.clouds.filter((c) => (toon === "alle" || (toon === "vertrek" ? c.vertrek : c.redenen.length)) && (!groep || (groep === "geen" ? !c.groep : c.groep?.id === groep)))
+  const lijst = r.clouds.filter((c) => (toon === "alle" || (toon === "vertrek" ? c.vertrek : toon === "beheerd" ? c.beheerd : c.redenen.length)) && (!groep || (groep === "geen" ? !c.groep : c.groep?.id === groep)))
     .sort((a, b) => b.vertrek - a.vertrek || b.redenen.length - a.redenen.length || a.domain.localeCompare(b.domain));
   const naar = (t) => `#/clouds?${new URLSearchParams({ toon: t, ...(groep ? { groep } : {}) })}`;
-  const tabs = [["aandacht", "Vraagt aandacht", r.samen.aandacht], ["vertrek", "Kan vertrekken", r.samen.vertrek], ["alle", "Alle", r.samen.clouds]];
+  const tabs = [["aandacht", "Vraagt aandacht", r.samen.aandacht], ["vertrek", "Kan vertrekken", r.samen.vertrek], ...(r.samen.beheerd ? [["beheerd", "Wij beheren", r.samen.beheerd]] : []), ["alle", "Alle", r.samen.clouds]];
   const kaart = (label, big, sub = "") => `<div class="card"><span class="muted">${label}</span><span class="big">${big}</span>${sub ? `<small class="muted">${sub}</small>` : ""}</div>`;
   const doe = can("customers.act");
   root.innerHTML = `<h1>Alle clouds</h1>
@@ -35,6 +36,7 @@ export async function clouds(g) {
     <nav class="tabs" aria-label="Filter">${tabs.map(([k, l, n]) => `<a href="${naar(k)}"${k === toon ? ' aria-current="page"' : ""}>${l} (${n})</a>`).join("")}</nav>
     ${r.groepen.length ? `<label>Klantgroep<select id="groep"><option value="">Alle groepen</option>${r.groepen.map((x) => `<option value="${esc(x.id)}"${x.id === groep ? " selected" : ""}>${esc(x.naam)}</option>`).join("")}<option value="geen"${groep === "geen" ? " selected" : ""}>Zonder groep</option></select></label>` : ""}
     <ul class="list" style="margin-top:12px">${lijst.map((c) => cloudRegel(g, c)).join("") || `<li class="empty">${r.clouds.length ? "Hier is niets dat aandacht vraagt." : "Nog geen lopende clouds."}</li>`}</ul>
+    ${onderwegLijst(g, r.onderweg)}
     <h2>Klantgroepen</h2><p class="hint">Voor een bericht aan een deel van je klanten, of om ze apart te bekijken. Een cloud zit in één groep.</p>
     <ul class="list">${r.groepen.map((x) => `<li><div class="item"><span class="title">${esc(x.naam)}</span><span class="sub">${x.clouds === 1 ? "1 cloud" : `${x.clouds} clouds`}</span>
       ${doe ? `<span class="end"><span class="row" style="gap:6px;flex-wrap:nowrap"><button class="btn small" data-vul="${esc(x.id)}">Clouds kiezen</button><button class="btn small" data-naam="${esc(x.id)}">Hernoemen</button><button class="btn small danger" data-weg="${esc(x.id)}">Verwijderen</button></span></span>` : ""}</div></li>`).join("") || `<li class="empty">Nog geen groepen.</li>`}</ul>

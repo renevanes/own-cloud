@@ -176,6 +176,14 @@ final class TakeoutRun {
         else { f.delete(); OnPhoneJob.takeout(c); }
     }
 
+    /** Dezelfde bestanden nog een keer. Wat er al staat krijgt dan alsnog wat Google erover weet. */
+    static synchronized void again(Context c) throws IOException {
+        if (sources(c).isEmpty()) throw new IOException("Kies je bestanden opnieuw.");
+        new File(dir(c), "stand.json").delete();
+        OnPhonePrefs.setNum(c, OnPhonePrefs.TK_CLOUD, Clouds.nr(c));
+        OnPhoneJob.takeout(c);
+    }
+
     /** Stoppen en alles van deze import vergeten (wat al in je cloud staat, blijft daar). */
     static synchronized void stop(Context c) {
         for (UriSource s : sources(c)) {

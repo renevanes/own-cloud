@@ -17,6 +17,7 @@ import os from "node:os";
 import path from "node:path";
 import sharp from "sharp";
 import { _android, type AndroidDevice, type Page } from "@playwright/test";
+import "./verbinding.js";
 
 const [apk, ntfy] = process.argv.slice(2);
 const PKG = "nl.eigencloud.app", PORT = 4137, BASE = `http://localhost:${PORT}`, PASSWORD = "toestel-wachtwoord-123";

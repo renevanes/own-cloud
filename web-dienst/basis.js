@@ -56,7 +56,7 @@ export const AUDIT = {
   "juridisch-change": "Voorwaarden of privacy gepubliceerd",
   "bestellen-open": "Bestellen geopend voor iedereen", "bestellen-wachtlijst": "Bestellen geopend voor de wachtlijst", "bestellen-dicht": "Bestellen dichtgezet",
   "wachtlijst-instelling": "Wachtlijst ingesteld", "wachtlijst-erbij": "Op de wachtlijst gezet", "wachtlijst-toegelaten": "Toegelaten van de wachtlijst", "wachtlijst-afgewezen": "Afgewezen van de wachtlijst",
-  "wachtlijst-terug": "Terug op de wachtlijst", "wachtlijst-weg": "Van de wachtlijst gewist", "wachtlijst-bericht": "Bericht aan iemand van de wachtlijst",
+  "wachtlijst-terug": "Terug op de wachtlijst", "wachtlijst-weg": "Van de wachtlijst gewist", "wachtlijst-beheer": "Beheer op de wachtlijst gewijzigd", "beheer-aanbod": "Beheer voor klanten aan of uit gezet", "beheer-klant": "Beheer van een cloud gewijzigd", "server-herstart": "Server opnieuw gestart", "wachtlijst-bericht": "Bericht aan iemand van de wachtlijst",
 };
 
 const KEY = "eigen-dienst-staff";

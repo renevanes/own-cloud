@@ -122,7 +122,6 @@
  "Open Google Takeout. Kies <b>Alles deselecteren</b> en vink alleen <b>Google Foto's</b> aan. Kies daarna <b>.zip</b> en de grootste bestandsgrootte (50 GB). Google mailt je als het klaar is; dat duurt uren tot een paar dagen.": "Open Google Takeout. Choose <b>Deselect all</b> and tick only <b>Google Photos</b>. Then choose <b>.zip</b> and the largest file size (50 GB). Google mails you when it is ready; that takes hours to a few days.",
  "Google Takeout openen": "Open Google Takeout",
  "Download alle zip-bestanden naar deze telefoon (bijvoorbeeld in Downloads). Uitpakken hoeft niet.": "Download all zip files to this phone (for example in Downloads). You do not have to unpack them.",
- "Kies ze hier. De app leest ze op de telefoon en zet de foto's één voor één in je cloud, met datum, plaats, beschrijving, favoriet en album uit Google. Dubbele foto's slaat je cloud over, dus opnieuw doen kan altijd.": "Choose them here. The app reads them on the phone and puts the photos in your cloud one by one, with date, place, description, favourite and album from Google. Your cloud skips duplicate photos, so you can always do it again.",
  "Takeout-bestanden kiezen": "Choose Takeout files",
  "Liever op de computer? Gebruik": "Rather on the computer? Use",
  "in je cloud; daar kunnen ook je mail en agenda mee.": "in your cloud; there your mail and calendar can come along too.",
@@ -204,5 +203,7 @@
  "{0} en {1} ({2}) staan op deze telefoon. Ze blijven hier tot je ze zelf weghaalt.": "{0} and {1} ({2}) are on this phone. They stay here until you remove them yourself.",
  "Een bewaard .ics-bestand kun je ook in je cloud importeren (Instellingen → Importeren).": "You can also import a saved .ics file into your cloud (Settings → Import).",
  "Er zit meer in je Takeout dan alleen de foto's, zoals Drive, mail of contacten. Dat haal je over via Importeren in je cloud.": "There is more in your Takeout than just the photos, such as Drive, mail or contacts. Bring that over with Import in your cloud.",
- "{0} van {1}": "{0} of {1}"
+ "{0} van {1}": "{0} of {1}",
+ "Opnieuw met dezelfde bestanden": "Again with the same files",
+ "Kies ze hier. De app leest ze op de telefoon en zet de foto's één voor één in je cloud, met datum, plaats, beschrijving, favoriet en album uit Google. Opnieuw doen kan altijd: wat er al staat komt er niet dubbel in, maar krijgt alsnog wat eraan ontbrak.": "Choose them here. The app reads them on the phone and puts the photos in your cloud one by one, with date, place, description, favourite and album from Google. You can always do it again: what is already there is not added twice, but still gets what it was missing."
 }
