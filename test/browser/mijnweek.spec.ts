@@ -5,7 +5,7 @@ test("mijn week: uren per dag, lege dagen en wat er aankomt, op één telefoonsc
   const headers = { authorization: `Bearer ${(await (await request.post("/__test/reset")).json()).token}` };
   const doe = async (method: "put" | "post", url: string, data: unknown) => { const r = await request[method](url, { headers, data }); expect(r.ok(), await r.text()).toBe(true); return r.json(); };
   await doe("put", "/api/gebruik", { soort: "zelfstandige" }); const klant = (await doe("post", "/api/klanten", { naam: "Bakkerij Jansen" })).id;
-  const nu = new Date(), dag = (n: number) => new Date(nu.getTime() + n * 864e5).toISOString().slice(0, 10), ma = -((nu.getDay() + 6) % 7) - 7; // de vorige week, dan is elke dag voorbij
+  const nu = new Date(), dag = (n: number) => new Date(nu.getTime() + n * 864e5).toLocaleDateString("sv-SE"), ma = -((nu.getDay() + 6) % 7) - 7; // de vorige week, dan is elke dag voorbij
   await doe("post", `/api/klanten/${klant}/projecten`, { naam: "Nieuwe website", budget: 1200 }); const project = (await (await request.get("/api/klanten", { headers })).json()).projecten[0].id;
   for (const w of [-14, -7]) for (const d of [0, 1, 2, 3]) await doe("post", "/api/uren", { dag: dag(ma + w + d), minuten: 120 });
   for (const [d, m] of [[0, 480], [1, 450], [3, 210]]) await doe("post", "/api/uren", { dag: dag(ma + d), minuten: m, klant, project });

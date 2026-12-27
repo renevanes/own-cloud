@@ -1,0 +1,1 @@
+Je cloud draait op een nieuwere basis (Node 26 en Debian 13), die tot 2029 beveiligingsupdates krijgt.
