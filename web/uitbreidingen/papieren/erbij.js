@@ -3,7 +3,7 @@ import { icoon } from "/shared/iconen.js";
 /** Een papier toevoegen: scannen, een bestand van dit toestel of een bestand dat al in je cloud staat. */
 export function erbij({ ds, zet, melding, delen, dlg, klaar, teken }) {
   const rij = (id, ic, naam, uitleg) => `<li><button type="button" class="meer-row" data-bij="${id}">${icoon(ic)}<span class="grow">${naam}<small>${uitleg}</small></span></button></li>`;
-  ds.venster(`<h3>Papier toevoegen</h3><ul class="files-acts">${rij("scan", "scan", "Scannen", "Maak een foto van een brief of contract")}${rij("toestel", "bestand", "Bestand van dit toestel", "Een pdf, een foto of een document")}${rij("cloud", "map", "Uit Bestanden", "Iets dat al in je cloud staat")}</ul>`);
+  ds.venster(`<h3>Papier toevoegen</h3><ul class="files-acts">${rij("scan", "scan", "Scannen", "Maak een foto van een brief of contract")}${rij("toestel", "bestand", "Bestand van dit apparaat", "Een pdf, een foto of een document")}${rij("cloud", "map", "Uit Bestanden", "Iets dat al in je cloud staat")}</ul>`);
   const map = async () => (await zet("/map", "POST", {})).map, zetErin = async (bestand) => klaar((await zet("", "POST", { bestand })).id);
   async function stuur(f) {
     const naar = await map(), fd = new FormData(); fd.append("lastModified", String(f.lastModified)); fd.append("file", f, f.name);
