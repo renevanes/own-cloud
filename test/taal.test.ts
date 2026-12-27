@@ -129,7 +129,7 @@ test("de console: schermen, antwoorden en het herstelblad in de taal van de brow
 
 test("de app krijgt de schermen in elke taal mee, als geldige code", () => {
   const tmp = fs.mkdtempSync(path.join(os.tmpdir(), "eigen-taalapp-"));
-  execFileSync(process.execPath, ["--import", "tsx", "scripts/taal-app.ts", tmp]);
+  execFileSync(process.execPath, ["--import", "./scripts/ts.mjs", "scripts/taal-app.ts", tmp]);
   assert.match(fs.readFileSync(path.join(tmp, "www-en/start.html"), "utf8"), /Welcome to Eigen Cloud/);
   for (const f of ["index.html", "console.js", "nodig.js", "telefoon.js", "gmail.js", "shared/weergave.js", "kluis/kluis.js"]) assert.ok(fs.existsSync(path.join(tmp, "www-en", f)), f);
   fs.rmSync(tmp, { recursive: true, force: true });

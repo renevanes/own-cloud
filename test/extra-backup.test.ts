@@ -42,7 +42,7 @@ test("mijn cloud: extra back-up, hersteltest en terugkomen zonder UpCloud", { sk
     const dir = path.join(base, s.uuid), proef = !!env.PROEF_URL;
     fs.mkdirSync(dir);
     const log = fs.openSync(path.join(dir, "log"), "a");
-    kinderen.set(s.uuid, spawn(process.execPath, ["--import", "tsx", path.join(root, proef ? "src/cluster/herstelproef.ts" : "src/main.ts")], {
+    kinderen.set(s.uuid, spawn(process.execPath, ["--import", "./scripts/ts.mjs", path.join(root, proef ? "src/cluster/herstelproef.ts" : "src/main.ts")], {
       cwd: root, detached: true, stdio: ["ignore", log, log],
       env: { ...process.env, ...env, DATA_DIR: dir, HTTP_PORT: String(http), SMTP_PORT: String(await freePort()), CLUSTER_PORT: String(await freePort()), CLUSTER_CONFIG: "", CLUSTER_FAST: "1", DISABLE_IMAP: "1" },
     }));

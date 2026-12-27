@@ -138,7 +138,7 @@ test("bevestigd met alleen de opslag als tweede plek, daarna valt de leider weg:
 
   // Een wachtwoord dat nergens anders kan komen te staan, wordt niet als gelukt gemeld.
   process.kill(-opnieuw!, "SIGSTOP");
-  const r = spawnSync(process.execPath, ["--import", "tsx", "src/setPassword.ts", "een-ander-lang-geheim"], { cwd: root, env: { ...process.env, DATA_DIR: map, CLUSTER_CONFIG: "" }, encoding: "utf8" });
+  const r = spawnSync(process.execPath, ["--import", "./scripts/ts.mjs", "src/setPassword.ts", "een-ander-lang-geheim"], { cwd: root, env: { ...process.env, DATA_DIR: map, CLUSTER_CONFIG: "" }, encoding: "utf8" });
   process.kill(-opnieuw!, "SIGCONT");
   assert.notEqual(r.status, 0, r.stdout);
   assert.match(r.stderr, /NIET_BEVESTIGD|NOT_LEADER|locked/);

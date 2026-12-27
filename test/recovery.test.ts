@@ -23,7 +23,7 @@ after(() => { db.close(); fs.rmSync(tmp, { recursive: true, force: true }); });
 test("production rejects missing, blank, short and development session secrets", () => {
   for (const secret of [undefined, "", " ".repeat(40), "short", "verander-mij-dev" + "x".repeat(40)]) {
     const env = { ...process.env, NODE_ENV: "production" }; delete env.SESSION_SECRET; if (secret !== undefined) env.SESSION_SECRET = secret;
-    const r = spawnSync(process.execPath, ["--import", "tsx", "-e", "import('./src/config.ts')"], { env, encoding: "utf8" });
+    const r = spawnSync(process.execPath, ["--import", "./scripts/ts.mjs", "-e", "import('./src/config.ts')"], { env, encoding: "utf8" });
     assert.notEqual(r.status, 0); assert.match(r.stderr, /SESSION_SECRET/);
   }
 });

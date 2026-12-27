@@ -44,7 +44,8 @@ BROKER.md, PROVIDERS.md, TRUST.md, CLUSTER.md.
    eigen tijden (`src/cluster/bijwerktijd.ts`).
 7. **Wat er draait.** Bij een voorstel: de Node-tests altijd, en de browser (`webapp.yml`), de app (`android.yml`) en het
    nagebootste toestel (`toestel.yml`) als je wijziging ze kan raken. Voor elke uitgave draaien Node, browser en Java-kern
-   altijd helemaal (`ci.yml`). Een nieuw onderdeel in `test/toestel/telefoon.ts` hoort bij één van de drie delen (`voor(…)`).
+   altijd helemaal (`ci.yml`). GitHub doet hooguit 20 taken tegelijk voor iedereen samen en één voorstel vraagt er al zo'n 13: push pas
+   als je klaar bent en lokaal test, niet voor elk tussenstapje, en maak een nieuwe proef in `.github/workflows` met een eigen `paths`. Een nieuw onderdeel in `test/toestel/telefoon.ts` hoort bij één van de drie delen (`voor(…)`).
 
 Wat je niet doet: force-pushen naar `main`, tags of releases met de hand maken of verwijderen, andermans branches
 verwijderen, `VERSION`/`changelog.json` met de hand wijzigen, ondertekensleutels of secrets in de repository zetten.

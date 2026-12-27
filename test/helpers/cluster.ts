@@ -112,7 +112,7 @@ export async function zetWachtwoord(h: Harness, wachtwoord: string): Promise<voi
       // Een getuige houdt geen gegevens bij; daar hoort het wachtwoord niet.
       if (id !== "n-first" && readDb(map, (db) => db.prepare("SELECT kind FROM nodes WHERE id = ?").pluck().get(id)) !== "data") continue;
       // Niet synchroon: de opdracht wacht op de opslag, en een nagebootste opslag draait in dit proces.
-      const r = await new Promise<{ fout: Error | null; stderr: string }>((klaar) => execFile(process.execPath, ["--import", "tsx", "src/setPassword.ts", wachtwoord], { cwd: root, env: { ...process.env, DATA_DIR: map } }, (fout, _uit, stderr) => klaar({ fout, stderr })));
+      const r = await new Promise<{ fout: Error | null; stderr: string }>((klaar) => execFile(process.execPath, ["--import", "./scripts/ts.mjs", "src/setPassword.ts", wachtwoord], { cwd: root, env: { ...process.env, DATA_DIR: map } }, (fout, _uit, stderr) => klaar({ fout, stderr })));
       if (!r.fout) return "goed";
       if (r.stderr.includes("NIET_BEVESTIGD")) console.log(`wachtwoord via ${id}: nog niet bevestigd, opnieuw`);
       else if (!r.stderr.includes("NOT_LEADER")) return r.stderr || "setPassword stopte zonder uitleg";

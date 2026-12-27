@@ -392,7 +392,7 @@ test("de slak: vermenigvuldigen, repliceren, failover, zelfherstel, fencing, bac
   await t.test("12. wekken met de CLI: data terug, cluster vult zichzelf weer aan", async () => {
     const eigenCfg = path.join(base, "eigen.json");
     fs.writeFileSync(eigenCfg, JSON.stringify({ ...h.cfg, bootstrapLeader: false }));
-    const out = spawnSync(process.execPath, ["--import", "tsx", "src/cluster/cli.ts", "wake"], { cwd: root, env: { ...process.env, EIGEN_CONFIG: eigenCfg, CLUSTER_FAST: "1" }, encoding: "utf8" });
+    const out = spawnSync(process.execPath, ["--import", "./scripts/ts.mjs", "src/cluster/cli.ts", "wake"], { cwd: root, env: { ...process.env, EIGEN_CONFIG: eigenCfg, CLUSTER_FAST: "1" }, encoding: "utf8" });
     assert.equal(out.status, 0, out.stderr + out.stdout);
     const woke = await waitFor("gewekte node", () => Object.values(servers(base))[0], 10_000);
     const apiUrl = await waitFor("api van gewekte node", () => {

@@ -121,7 +121,7 @@ test("een NAS haalt alles op, en met alleen de herstelsleutel komt je cloud teru
 
   // Het echte programma, met de sleutel zoals iemand hem van papier overtypt; daarna inloggen en de mail lezen.
   const poort = await freePort(), naar = path.join(tmp, "terug"), getypt = MASTER.match(/.{8}/g)!.join(" ").toUpperCase().replace(/0/g, "O");
-  const kind = spawn(process.execPath, ["--import", "tsx", "src/zekerheid/terughalen.ts", kopie, naar], { cwd: root, env: { ...process.env, HERSTELSLEUTEL: getypt, HTTP_PORT: String(poort) }, stdio: ["ignore", "pipe", "pipe"] });
+  const kind = spawn(process.execPath, ["--import", "./scripts/ts.mjs", "src/zekerheid/terughalen.ts", kopie, naar], { cwd: root, env: { ...process.env, HERSTELSLEUTEL: getypt, HTTP_PORT: String(poort) }, stdio: ["ignore", "pipe", "pipe"] });
   let uit = ""; kind.stdout.on("data", (d) => { uit += d; }); kind.stderr.on("data", (d) => { uit += d; });
   try {
     for (const tot = Date.now() + 60_000; !uit.includes("Klaar. Open") && Date.now() < tot && kind.exitCode === null;) await new Promise((r) => setTimeout(r, 200));

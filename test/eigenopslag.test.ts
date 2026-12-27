@@ -128,7 +128,7 @@ test("echt: aansluiten met de code, vullen, alleen daaruit terughalen, en weer l
   // Wat het script doet, zonder Docker.
   const script = await (await haal("/api/aansluiten/opslag")).text(); assert.equal(spawnSync("bash", ["-n"], { input: script }).status, 0); assert.match(script, /MAP='\/volume1\/eigen'/); assert.equal((await stand()).opslagLopend.fase, "bezig");
   const dir = path.join(base, "nas"); fs.mkdirSync(dir); fs.writeFileSync(path.join(dir, ".instelling.json"), /printf '%s' '(\{.*\})'/.exec(script)![1]);
-  const log = fs.openSync(path.join(base, "nas.log"), "a"), start = () => { const k = spawn(process.execPath, ["--import", "tsx", path.join(root, "src/opslag/main.ts")], { cwd: root, detached: true, stdio: ["ignore", log, log], env: { ...process.env, OPSLAG_DIR: dir, OPSLAG_PORT: String(poort) } }); k.unref(); pids.push(k.pid!); };
+  const log = fs.openSync(path.join(base, "nas.log"), "a"), start = () => { const k = spawn(process.execPath, ["--import", "./scripts/ts.mjs", path.join(root, "src/opslag/main.ts")], { cwd: root, detached: true, stdio: ["ignore", log, log], env: { ...process.env, OPSLAG_DIR: dir, OPSLAG_PORT: String(poort) } }); k.unref(); pids.push(k.pid!); };
   start();
   await waitFor("gevuld", async () => { const s = await stand(); return s.opslag.length === 1 && !s.opslagVult && !s.opslagLopend; }, 90_000, 500);
   const [plek] = (await stand()).opslag; assert.deepEqual([plek.id, plek.eigennaam, plek.land, plek.werkt], ["eigen-thuis", "Thuis", "NL", true]); assert.ok(plek.vrij > 0);

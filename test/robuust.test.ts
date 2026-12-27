@@ -82,7 +82,7 @@ const a = Fastify(); installAfronden(a);
 a.get("/traag", async () => { await new Promise((r) => setTimeout(r, 600)); return { klaar: true }; });
 a.get("/mis", async () => { void Promise.reject(new Error("vergeten")); setTimeout(() => { throw Object.assign(new Error("weg"), { code: "ECONNRESET" }); }, 1); return { ok: true }; });
 await a.listen({ port: 0, host: "127.0.0.1" }); console.log("poort " + a.server.address().port);`);
-  const p = spawn(process.execPath, ["--import", "tsx", script], { stdio: ["ignore", "pipe", "pipe"] }); let uit = "";
+  const p = spawn(process.execPath, ["--import", "./scripts/ts.mjs", script], { stdio: ["ignore", "pipe", "pipe"] }); let uit = "";
   p.stdout.on("data", (b) => { uit += b; }); p.stderr.on("data", (b) => { uit += b; });
   const einde = new Promise<number | null>((r) => p.on("exit", r));
   while (!/poort \d+/.test(uit)) { assert.equal(p.exitCode, null, uit); await wacht(20); }

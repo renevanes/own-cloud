@@ -8,6 +8,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { run } from "node:test";
 import { tap } from "node:test/reporters";
+import { zetKlaar } from "./ts.mjs";
 
 /** Tests die een hele cloud met echte servers opzetten en daar vooral op wachten (30 seconden of meer), de langste eerst. */
 const LANG = ["wisselen", "update", "patstelling", "proefdraaien", "extraserver", "cluster", "overstappen", "profiel", "eenbackup", "herstel", "terug", "mijn-cloud", "bevestigd", "extra-backup", "eigenserver", "eigenopslag", "console", "reserve"].map((n) => `test/${n}.test.ts`);
@@ -19,7 +20,9 @@ const kort = alle.filter((f) => !LANG.includes(f));
 const files = !keuze.length ? [...LANG, ...kort] : keuze.flatMap((k) => (k === "lang" ? LANG : k === "kort" ? kort : [k]));
 
 const mislukt = [], start = Date.now();
-const stroom = run({ files: files.map((f) => path.resolve(f)), concurrency: 4, execArgv: ["--import", "tsx"] });
+await zetKlaar(["src", "test", "scripts"]);
+process.env.NODE_COMPILE_CACHE ??= path.resolve("node_modules/.cache/node");
+const stroom = run({ files: files.map((f) => path.resolve(f)), concurrency: 4, execArgv: ["--import", path.resolve("scripts/ts.mjs")] });
 stroom.on("test:fail", (t) => {
   if (t.todo !== undefined || t.skip !== undefined || t.details.error?.failureType === "subtestsFailed") return;
   mislukt.push(`${path.relative(".", t.file ?? "")}: ${t.name}\n    ${String(t.details.error?.cause?.message ?? t.details.error?.message ?? "").split("\n").slice(0, 6).join("\n    ")}`);
