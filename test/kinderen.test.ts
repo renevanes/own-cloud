@@ -82,7 +82,7 @@ test("een link voor iemand van buiten: één keer vragen, daarna mag het voor da
 test("een kind koppelt geen programma of dienst van buiten, tot een ouder dat goed vindt", async () => {
   const s = { naam: "Spel", rechten: ["calendar:read"], password: "fout" }, code = async () => (await call("POST", "/api/sleutels", s, noor)).statusCode;
   await afspraak({ niveau: "opgroeiend" });
-  for (const [pad, body] of [["sleutels", s], ["seintjes", { naam: "x", adres: "https://x.test", soorten: ["event.created"] }], ["koppelingen", { dienst: "x", velden: {} }], ["apps", { pakket: "x", rechten: [] }]] as const) { const r = await call("POST", `/api/${pad}`, body, noor); assert.equal(r.statusCode, 403, `${pad} ${r.body}`); assert.match(r.body, /afspraken/); }
+  for (const [pad, body] of [["sleutels", s], ["seintjes", { naam: "x", adres: "https://x.test", soorten: ["event.created"] }], ["koppelingen", { dienst: "x", velden: {} }], ["apps", { pakket: "x", rechten: [] }], ["verbonden/link", {}], ["verbonden", { link: "https://x.test/ocm/x" }], ["verbonden/nextcloud", { adres: "anna@x.test" }]] as const) { const r = await call("POST", `/api/${pad}`, body, noor); assert.equal(r.statusCode, 403, `${pad} ${r.body}`); assert.match(r.body, /afspraken/); }
   await afspraak({ niveau: "opgroeiend", buiten: "mag" }); assert.equal(await code(), 400); // mag weer; alleen het wachtwoord klopt niet
 });
 

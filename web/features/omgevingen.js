@@ -13,12 +13,12 @@ import { KLEUREN } from "./gezin.js";
 const SOORT = { prive: "Privé", bedrijf: "Eigen bedrijf", samenwerking: "Samenwerking" };
 const UITLEG = { prive: "Voor jezelf, je gezin of je vrienden.", bedrijf: "Je eigen zaak, met klanten en facturen.", samenwerking: "Samen met anderen, zonder eigen facturen." };
 const BEELD = { prive: "persoon", bedrijf: "bedrijf", samenwerking: "personen" };
-const DING = { postvak: "Mail", agenda: "Agenda's", takenlijst: "Takenlijsten", bestand: "Mappen", adresboek: "Adresboeken", album: "Albums", telefoonmap: "Foto's van je telefoon", elders: "Bestanden elders", groep: "Groepen" };
+const DING = { postvak: "Mail", agenda: "Agenda's", takenlijst: "Takenlijsten", bestand: "Mappen", adresboek: "Adresboeken", album: "Albums", telefoonmap: "Foto's van je telefoon", elders: "In een andere cloud of dienst", groep: "Groepen" };
 const ZELF = { "takenlijst:0": "Mijn taken", "adresboek:0": "Mijn contacten" };
 const NIEUW = { agenda: "Nieuwe agenda", takenlijst: "Nieuwe lijst", adresboek: "Nieuw adresboek" };
 const DAGEN = [[1, "ma"], [2, "di"], [3, "wo"], [4, "do"], [5, "vr"], [6, "za"], [0, "zo"]];
 /** Deze lijsten kan de server per omgeving geven. */
-const PER_OMGEVING = /^\/api\/(taken|notities|albums|photos(\/(map|summary|herinneringen(\/fotos)?))?|faces|bestanden(\/gedeeld)?|elders)(?=\?|$)/, MAIL = /^\/api\/mail\/(messages|folders)(?=\?|$)/;
+const PER_OMGEVING = /^\/api\/(taken|notities|albums|photos(\/(map|summary|herinneringen(\/fotos)?))?|faces|bestanden(\/gedeeld)?|elders|verbonden\/albums)(?=\?|$)/, MAIL = /^\/api\/mail\/(messages|folders)(?=\?|$)/;
 
 function maak({ api, esc, me, section, reloadShared, reloadMail, lijst: mailLijst }, delen) {
   const root = section("omgevingen", "Omgevingen"), dialog = document.createElement("dialog"); dialog.className = "dlg omg-dlg"; document.body.append(dialog);
@@ -155,7 +155,7 @@ function maak({ api, esc, me, section, reloadShared, reloadMail, lijst: mailLijs
     }); };
   }
   // ───────── Alles in één keer naar een andere omgeving (src/omgevingen/verhuis.ts) ─────────
-  const TEL = { postvak: "Postvakken", agenda: "Agenda's", takenlijst: "Takenlijsten", bestand: "Mappen en bestanden", adresboek: "Adresboeken", foto: "Foto's", album: "Albums", notitie: "Notities", telefoonmap: "Mappen op je telefoon", elders: "Bestanden elders", groep: "Groepen" };
+  const TEL = { postvak: "Postvakken", agenda: "Agenda's", takenlijst: "Takenlijsten", bestand: "Mappen en bestanden", adresboek: "Adresboeken", foto: "Foto's", album: "Albums", notitie: "Notities", telefoonmap: "Mappen op je telefoon", elders: "In een andere cloud of dienst", groep: "Groepen" };
   const terugzetten = async () => { await stuur("POST", "/terug", {}); melding("Alles staat weer waar het stond"); };
   async function verhuis(uit = open() ?? lijst()[0]) {
     const opties = (nu, zonder) => lijst().filter((o) => o !== zonder).map((o) => `<option value="${o.id}" ${o === nu ? "selected" : ""}>${esc(o.naam)}</option>`).join("");

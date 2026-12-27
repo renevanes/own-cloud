@@ -5,5 +5,6 @@
  "De andere cloud herkent deze cloud niet meer. Maak opnieuw kennis.": "The other cloud no longer recognises this cloud. Connect again.",
  "De andere cloud is even druk": "The other cloud is busy right now",
  "De andere cloud geeft nu geen goed antwoord": "The other cloud is not responding properly right now",
- "Op dit adres staat geen cloud die met andere clouds deelt": "There is no cloud at this address that shares with other clouds"
+ "Op dit adres staat geen cloud die met andere clouds deelt": "There is no cloud at this address that shares with other clouds",
+ "De andere cloud kent dit nog niet": "The other cloud doesn't know this yet"
 }

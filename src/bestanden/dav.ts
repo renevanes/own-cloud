@@ -24,6 +24,12 @@ import { bestandErbij } from "../delen/erbij.js";
 import { sendContent } from "./stuur.js";
 import { blocked, fail, getFile, rommel, type FileRow } from "./basis.js";
 
+/**
+ * Waar een verzoek binnenkomt: iemands eigen bestanden op /dav/files/, of één gedeelde map of bestand voor een andere cloud (src/verbonden/mappen.ts).
+ * `basis` = daar begint alles, en erbuiten bestaat niets; is dat één bestand, dan ligt het met `inMap` in een map waar verder niets in staat.
+ * `extra` zegt meer over elk ding: een vast nummer, en voor een map een versie. Zonder rij gaat het over die map om één bestand.
+ */
+export interface Ingang { root: string; user: number; basis?: FileRow; inMap?: boolean; extra?: (f: FileRow | null) => Record<string, string> }
 const ROOT = "/dav/files/", SHARED = "Gedeeld met mij";
 const METHODS = ["OPTIONS", "GET", "HEAD", "PROPFIND", "PROPPATCH", "PUT", "DELETE", "MKCOL", "COPY", "MOVE", "LOCK", "UNLOCK"];
 const MAX_XML = 256 * 1024;
@@ -44,12 +50,19 @@ function sharedRoots(user: number): { name: string; file: FileRow }[] {
     used.add(name); return { name, file: getFile(file.id)! };
   });
 }
-function locate(user: number, segments: string[]): Place {
+const losse = ({ user, basis }: Ingang) => (basis ? [{ name: basis.name, file: basis }] : sharedRoots(user));
+function locate({ user, basis, inMap }: Ingang, segments: string[]): Place {
   const at = (over: Partial<Place>): Place => ({ segments, exists: true, file: null, shared: false, owner: user, parent: null, name: segments.at(-1) ?? "", write: true, beheer: false, ...over });
+  if (basis) {
+    const f = getFile(basis.id), a = f && access(f.id, user); if (!f || !a) throw fail(404, "Niet gevonden");
+    const los = !f.is_folder && inMap; if (los && !segments.length) return at({ shared: true, write: false });
+    if (los ? segments.length === 1 && segments[0] === f.name.normalize("NFC") : !segments.length) return at({ file: f, owner: f.user_id, parent: f.parent_id, name: f.name, write: a.write });
+    if (!f.is_folder) return at({ exists: false, write: false });
+  }
   if (!segments.length) return at({});
-  let parent: FileRow | null = null, rest = segments;
+  let parent: FileRow | null = basis ?? null, rest = segments;
   // Een eigen map met precies deze naam gaat voor.
-  if (segments[0] === SHARED && !childByName(user, null, SHARED)) {
+  if (!basis && segments[0] === SHARED && !childByName(user, null, SHARED)) {
     const roots = sharedRoots(user);
     if (roots.length) {
       if (segments.length === 1) return at({ shared: true, write: false });
@@ -72,14 +85,14 @@ function locate(user: number, segments: string[]): Place {
   }
   throw fail(404, "Niet gevonden");
 }
-const segmentsOf = (url: string): string[] => {
+const segmentsOf = (root: string, url: string): string[] => {
   let p: string;
   try { p = decodeURIComponent(url.split(/[?#]/)[0]); } catch { throw fail(400, "Ongeldig adres"); }
-  const parts = p.split("/").filter(Boolean);
-  if (parts[0] !== "dav" || parts[1] !== "files" || parts.includes("..") || parts.includes(".") || p.includes("\0")) throw fail(400, "Ongeldig adres");
-  return parts.slice(2).map((s) => s.normalize("NFC"));
+  const parts = p.split("/").filter(Boolean), begin = root.split("/").filter(Boolean);
+  if (begin.some((b, i) => parts[i] !== b) || parts.includes("..") || parts.includes(".") || p.includes("\0")) throw fail(400, "Ongeldig adres");
+  return parts.slice(begin.length).map((s) => s.normalize("NFC"));
 };
-const href = (segments: string[], folder: boolean) => ROOT + segments.map(encodeURIComponent).join("/") + (folder && segments.length ? "/" : "");
+const href = (root: string, segments: string[], folder: boolean) => root + segments.map(encodeURIComponent).join("/") + (folder && segments.length ? "/" : "");
 
 // ───────── Hulpbestanden van Mac en Windows ─────────
 
@@ -126,16 +139,18 @@ const lockXml = (l: Lock, at: string) => `<D:activelock><D:locktype><D:write/></
 // ───────── Eigenschappen ─────────
 
 const etag = (f: FileRow) => (f.is_folder ? undefined : `"${f.sha256!.slice(0, 40)}"`);
-function props(name: string, f: FileRow | null, at: string): Record<string, string> {
+function props(name: string, f: FileRow | null, at: string, extra?: Ingang["extra"]): Record<string, string> {
   const folder = !f || !!f.is_folder;
   return {
     resourcetype: folder ? "<D:collection/>" : "", displayname: xml(name),
     getlastmodified: new Date(f?.updated ?? 0).toUTCString(), creationdate: new Date(f?.created ?? 0).toISOString(),
     ...(folder ? {} : { getcontentlength: String(f!.size), getetag: xml(etag(f!)), getcontenttype: viewType(f!.name) ?? "application/octet-stream" }),
     supportedlock: "<D:lockentry><D:lockscope><D:exclusive/></D:lockscope><D:locktype><D:write/></D:locktype></D:lockentry>",
-    lockdiscovery: f ? activeLocks().filter((l) => l.file === f.id).map((l) => lockXml(l, at)).join("") : "",
+    lockdiscovery: f ? activeLocks().filter((l) => l.file === f.id).map((l) => lockXml(l, at)).join("") : "", ...extra?.(f),
   };
 }
+/** Deze komen van ownCloud, Nextcloud en Open Cloud Mesh; andere clouds zien daaraan dat iets hernoemd of verplaatst is, en wat er mag. De rest is gewoon WebDAV. */
+const NAMEN: Record<string, string> = { fileid: "http://owncloud.org/ns", permissions: "http://owncloud.org/ns", "share-permissions": "http://open-cloud-mesh.org/ns" };
 /** Namen van gevraagde of gezette eigenschappen, met hun naamruimte. */
 function propNames(root: unknown): { ns: string; name: string; value: string }[] {
   const out: { ns: string; name: string; value: string }[] = [];
@@ -156,11 +171,11 @@ function propNames(root: unknown): { ns: string; name: string; value: string }[]
   return out;
 }
 const named = (p: { ns: string; name: string }, i: number) => (p.ns === "DAV:" ? `<D:${p.name}/>` : p.ns ? `<x${i}:${p.name} xmlns:x${i}="${xml(p.ns)}"/>` : `<${p.name} xmlns=""/>`);
-function describe(segments: string[], name: string, f: FileRow | null, asked: { ns: string; name: string }[] | null): string {
-  const at = href(segments, !f || !!f.is_folder), have = props(name, f, at);
-  const known = asked ? asked.filter((p) => p.ns === "DAV:" && p.name in have).map((p) => p.name) : Object.keys(have), missing = asked?.filter((p) => !(p.ns === "DAV:" && p.name in have)) ?? [];
+function describe(waar: Ingang, segments: string[], name: string, f: FileRow | null, asked: { ns: string; name: string }[] | null): string {
+  const at = href(waar.root, segments, !f || !!f.is_folder), have = props(name, f, at, waar.extra), kent = (q: { ns: string; name: string }) => q.ns === (NAMEN[q.name] ?? "DAV:") && Object.hasOwn(have, q.name);
+  const known = asked ? asked.filter(kent).map((p) => p.name) : Object.keys(have), missing = asked?.filter((p) => !kent(p)) ?? [];
   const stat = (body: string, status: string) => `<D:propstat><D:prop>${body}</D:prop><D:status>HTTP/1.1 ${status}</D:status></D:propstat>`;
-  return `<D:response><D:href>${xml(at)}</D:href>${known.length || !missing.length ? stat(known.map((n) => `<D:${n}>${have[n]}</D:${n}>`).join(""), "200 OK") : ""}${missing.length ? stat(missing.map(named).join(""), "404 Not Found") : ""}</D:response>`;
+  return `<D:response><D:href>${xml(at)}</D:href>${known.length || !missing.length ? stat(known.map((n) => (NAMEN[n] ? `<o:${n} xmlns:o="${NAMEN[n]}">${have[n]}</o:${n}>` : `<D:${n}>${have[n]}</D:${n}>`)).join(""), "200 OK") : ""}${missing.length ? stat(missing.map(named).join(""), "404 Not Found") : ""}</D:response>`;
 }
 const multistatus = (reply: FastifyReply, body: string) => reply.code(207).type("application/xml; charset=utf-8").send(`<?xml version="1.0" encoding="utf-8"?><D:multistatus xmlns:D="DAV:">${body}</D:multistatus>`);
 
@@ -181,7 +196,17 @@ async function readXml(req: FastifyRequest): Promise<unknown> {
 
 // ───────── Verzoeken ─────────
 
-export async function bestandenDavRoutes(app: FastifyInstance) {
+/** Iemands eigen bestanden, met een app-wachtwoord. */
+export const bestandenDavRoutes = (app: FastifyInstance) => davRoutes(app, ["/dav/files", "/dav/files/*"], (req) => {
+  const h = req.headers.authorization ?? "";
+  if (!h.startsWith("Basic ") || h.length > 2048) return null;
+  const text = Buffer.from(h.slice(6), "base64").toString("utf8"), colon = text.indexOf(":");
+  const user = colon > 0 ? appCredentialFor(text.slice(0, colon), text.slice(colon + 1), "bestanden") : null;
+  if (user === null) { strafpunt(req.ip, 1, h); checkRateLimit(`dav:${visitorKey(req.ip)}`, 60); return null; } // alleen mislukte pogingen
+  return { root: ROOT, user };
+});
+/** `wie` zegt bij welke bestanden dit verzoek hoort; null = niet ingelogd. */
+export async function davRoutes(app: FastifyInstance, urls: string[], wie: (req: FastifyRequest) => Ingang | null) {
   // Bestanden komen als stroom binnen en gaan rechtstreeks naar schijf, hoe groot ze ook zijn.
   app.removeAllContentTypeParsers();
   app.addContentTypeParser("*", (_req, payload, done) => done(null, payload));
@@ -192,14 +217,6 @@ export async function bestandenDavRoutes(app: FastifyInstance) {
   });
   app.addHook("onSend", async (_req, reply, payload) => { reply.header("Cache-Control", "no-store"); return payload; });
 
-  const login = (req: FastifyRequest): number | null => {
-    const h = req.headers.authorization ?? "";
-    if (!h.startsWith("Basic ") || h.length > 2048) return null;
-    const text = Buffer.from(h.slice(6), "base64").toString("utf8"), colon = text.indexOf(":");
-    const user = colon > 0 ? appCredentialFor(text.slice(0, colon), text.slice(colon + 1), "bestanden") : null;
-    if (user === null) { strafpunt(req.ip, 1, h); checkRateLimit(`dav:${visitorKey(req.ip)}`, 60); } // alleen mislukte pogingen
-    return user;
-  };
   const need = (ok: boolean) => { if (!ok) throw fail(403, "Je mag hier alleen kijken"); };
   const conditions = (req: FastifyRequest, f: FileRow | null) => {
     const has = (h: unknown) => h === "*" ? !!f : !!f && String(h).split(/,\s*/).includes(etag(f) ?? "");
@@ -207,13 +224,13 @@ export async function bestandenDavRoutes(app: FastifyInstance) {
     if (req.headers["if-none-match"] && has(req.headers["if-none-match"])) throw fail(412, "Dit bestand bestaat al");
   };
 
-  async function put(req: FastifyRequest, user: number, p: Place, source: Readable): Promise<{ file: FileRow; replaced: boolean }> {
+  async function put(req: FastifyRequest, waar: Ingang, p: Place, source: Readable): Promise<{ file: FileRow; replaced: boolean }> {
     const dir = uploadDir();
     try {
       const tmp = path.join(dir, "0"), { size, sha256, release } = await spoolUpload(source, tmp, p.owner);
       try {
         // Een groot bestand duurt lang: staat alles er nog, en mag het nog steeds?
-        const now = locate(user, p.segments); need(now.write); assertUnlocked(req, now); conditions(req, now.file);
+        const now = locate(waar, p.segments); need(now.write); assertUnlocked(req, now); conditions(req, now.file);
         const mtime = Number(req.headers["x-oc-mtime"]);
         return addFile(tmp, { owner: now.owner, parent: now.parent, name: now.file?.name ?? now.name, size, sha256, updated: mtime > 0 ? mtime * 1000 : undefined }, true);
       } finally { release(); }
@@ -224,26 +241,27 @@ export async function bestandenDavRoutes(app: FastifyInstance) {
     const method = req.method as string;
     reply.header("DAV", "1, 2").header("MS-Author-Via", "DAV").header("Allow", METHODS.join(", "));
     if (method === "OPTIONS") return reply.code(200).header("Content-Length", "0").send();
-    const user = login(req);
-    if (user === null) return reply.code(401).header("WWW-Authenticate", 'Basic realm="Eigen Cloud", charset="UTF-8"').send("Gebruik een app-wachtwoord voor Bestanden.");
+    const waar = wie(req);
+    if (!waar) return reply.code(401).header("WWW-Authenticate", 'Basic realm="Eigen Cloud", charset="UTF-8"').send("Gebruik een app-wachtwoord voor Bestanden.");
+    const { user, root } = waar;
     const reading = ["GET", "HEAD", "PROPFIND"].includes(method), why = reading ? null : blocked();
     if (why) return reply.code(503).header("Retry-After", "30").send(why);
-    const segments = segmentsOf(req.url), last = segments.at(-1) ?? "";
+    const segments = segmentsOf(root, req.url), last = segments.at(-1) ?? "";
 
     if (rommel(last)) {
       const key = `${user}:${segments.join("/")}`, found = junk.get(key);
       if (method === "PUT") { keepJunk(key, await readBody(req, 1024 ** 2)); return reply.code(found ? 204 : 201).send(); }
-      if (method === "LOCK") { await readXml(req); keepJunk(key, found?.data ?? Buffer.alloc(0)); const l: Lock = { token: `opaquelocktoken:${crypto.randomUUID()}`, user, file: 0, deep: false, until: 0, seconds: 600, owner: "" }; return reply.code(found ? 200 : 201).header("Lock-Token", `<${l.token}>`).type("application/xml; charset=utf-8").send(`<?xml version="1.0" encoding="utf-8"?><D:prop xmlns:D="DAV:"><D:lockdiscovery>${lockXml(l, href(segments, false))}</D:lockdiscovery></D:prop>`); }
+      if (method === "LOCK") { await readXml(req); keepJunk(key, found?.data ?? Buffer.alloc(0)); const l: Lock = { token: `opaquelocktoken:${crypto.randomUUID()}`, user, file: 0, deep: false, until: 0, seconds: 600, owner: "" }; return reply.code(found ? 200 : 201).header("Lock-Token", `<${l.token}>`).type("application/xml; charset=utf-8").send(`<?xml version="1.0" encoding="utf-8"?><D:prop xmlns:D="DAV:"><D:lockdiscovery>${lockXml(l, href(root, segments, false))}</D:lockdiscovery></D:prop>`); }
       if (method === "UNLOCK") return reply.code(204).send();
       if (!found) return reply.code(method === "MKCOL" ? 403 : 404).send();
       if (method === "DELETE") { junk.delete(key); return reply.code(204).send(); }
       if (method === "GET" || method === "HEAD") return reply.type("application/octet-stream").send(found.data);
-      if (method === "PROPFIND" || method === "PROPPATCH") return multistatus(reply, `<D:response><D:href>${xml(href(segments, false))}</D:href><D:propstat><D:prop><D:resourcetype/><D:getcontentlength>${found.data.length}</D:getcontentlength><D:getlastmodified>${new Date(found.at).toUTCString()}</D:getlastmodified></D:prop><D:status>HTTP/1.1 200 OK</D:status></D:propstat></D:response>`);
+      if (method === "PROPFIND" || method === "PROPPATCH") return multistatus(reply, `<D:response><D:href>${xml(href(root, segments, false))}</D:href><D:propstat><D:prop><D:resourcetype/><D:getcontentlength>${found.data.length}</D:getcontentlength><D:getlastmodified>${new Date(found.at).toUTCString()}</D:getlastmodified></D:prop><D:status>HTTP/1.1 200 OK</D:status></D:propstat></D:response>`);
       junk.delete(key); return reply.code(201).send(); // COPY of MOVE van een hulpbestand
     }
 
     let p: Place;
-    try { p = locate(user, segments); } catch (e) { if ((e as { statusCode?: number }).statusCode === 409 && !["PUT", "MKCOL", "LOCK"].includes(method)) throw fail(404, "Niet gevonden"); throw e; }
+    try { p = locate(waar, segments); } catch (e) { if ((e as { statusCode?: number }).statusCode === 409 && !["PUT", "MKCOL", "LOCK"].includes(method)) throw fail(404, "Niet gevonden"); throw e; }
     if (!p.exists && !["PUT", "MKCOL", "LOCK"].includes(method)) return reply.code(404).send();
 
     if (!reading) checkIf(req, p.file);
@@ -259,12 +277,12 @@ export async function bestandenDavRoutes(app: FastifyInstance) {
         const depth = String(req.headers.depth ?? "1"), body = await readXml(req);
         if (depth !== "0" && depth !== "1") return reply.code(403).type("application/xml; charset=utf-8").send('<?xml version="1.0" encoding="utf-8"?><D:error xmlns:D="DAV:"><D:propfind-finite-depth/></D:error>');
         const names = body ? propNames(body) : [], asked = names.length ? names : null;
-        const out = [describe(segments, p.name || "Bestanden", p.file, asked)];
+        const out = [describe(waar, segments, p.name || "Bestanden", p.file, asked)];
         if (depth === "1" && (!p.file || p.file.is_folder)) {
-          if (p.shared) for (const r of sharedRoots(user)) out.push(describe([...segments, r.name], r.name, r.file, asked));
+          if (p.shared) for (const r of losse(waar)) out.push(describe(waar, [...segments, r.name], r.name, r.file, asked));
           else {
-            for (const f of db.prepare("SELECT * FROM files WHERE user_id=? AND COALESCE(parent_id, 0)=? AND deleted_at IS NULL ORDER BY name").all(p.owner, p.file?.id ?? 0) as FileRow[]) out.push(describe([...segments, f.name], f.name, f, asked));
-            if (!p.file && sharedRoots(user).length && !childByName(user, null, SHARED)) out.push(describe([SHARED], SHARED, null, asked));
+            for (const f of db.prepare("SELECT * FROM files WHERE user_id=? AND COALESCE(parent_id, 0)=? AND deleted_at IS NULL ORDER BY name").all(p.owner, p.file?.id ?? 0) as FileRow[]) out.push(describe(waar, [...segments, f.name], f.name, f, asked));
+            if (!waar.basis && !p.file && sharedRoots(user).length && !childByName(user, null, SHARED)) out.push(describe(waar, [SHARED], SHARED, null, asked));
           }
         }
         return multistatus(reply, out.join(""));
@@ -275,13 +293,13 @@ export async function bestandenDavRoutes(app: FastifyInstance) {
         // Windows en Mac zetten zo de datum van een gekopieerd bestand; de rest nemen we voor kennisgeving aan.
         const stamp = names.find((n) => n.name === "Win32LastModifiedTime" || n.name === "getlastmodified"), at = stamp ? Date.parse(stamp.value) : NaN;
         if (at > 0 && at <= Date.now()) db.prepare("UPDATE files SET updated=? WHERE id=?").run(at, p.file!.id);
-        return multistatus(reply, `<D:response><D:href>${xml(href(segments, !!p.file!.is_folder))}</D:href><D:propstat><D:prop>${names.map(named).join("")}</D:prop><D:status>HTTP/1.1 200 OK</D:status></D:propstat></D:response>`);
+        return multistatus(reply, `<D:response><D:href>${xml(href(root, segments, !!p.file!.is_folder))}</D:href><D:propstat><D:prop>${names.map(named).join("")}</D:prop><D:status>HTTP/1.1 200 OK</D:status></D:propstat></D:response>`);
       }
       case "PUT": {
         if (req.headers["content-range"]) return reply.code(400).send("Stuur het hele bestand");
-        if (!segments.length || p.shared || p.file?.is_folder || req.url.split("?")[0].endsWith("/")) return reply.code(p.shared ? 403 : 405).send();
+        if ((!segments.length && !p.file) || p.shared || p.file?.is_folder || (!!segments.length && req.url.split("?")[0].endsWith("/"))) return reply.code(p.shared ? 403 : 405).send();
         need(p.write); assertUnlocked(req, p); conditions(req, p.file);
-        const r = await put(req, user, p, req.body instanceof Readable ? req.body : Readable.from([]));
+        const r = await put(req, waar, p, req.body instanceof Readable ? req.body : Readable.from([]));
         if (!p.exists) bestandErbij(r.file.id, user);
         if (req.headers["x-oc-mtime"]) reply.header("X-OC-MTime", "accepted");
         return reply.code(p.exists ? 204 : 201).header("ETag", etag(r.file)).send();
@@ -304,7 +322,7 @@ export async function bestandenDavRoutes(app: FastifyInstance) {
         if (!raw) return reply.code(400).send("Bestemming ontbreekt");
         let target: URL; try { target = new URL(raw, `http://${req.headers.host}`); } catch { return reply.code(400).send(); }
         if (target.host !== req.headers.host && target.hostname !== req.hostname) return reply.code(502).send("Alleen binnen je eigen cloud");
-        const to = segmentsOf(target.pathname), dest = locate(user, to), over = String(req.headers.overwrite ?? "T").toUpperCase() !== "F", move = method === "MOVE";
+        const to = segmentsOf(root, target.pathname), dest = locate(waar, to), over = String(req.headers.overwrite ?? "T").toUpperCase() !== "F", move = method === "MOVE";
         if (!p.file || !to.length || (dest.shared && !dest.file)) return reply.code(403).send();
         const src = p.file;
         if (dest.file?.id === src.id && dest.name === p.name) return reply.code(403).send();
@@ -337,7 +355,7 @@ export async function bestandenDavRoutes(app: FastifyInstance) {
       case "LOCK": {
         const seconds = Math.min(3600, Math.max(30, Number(/Second-(\d+)/i.exec(String(req.headers.timeout ?? ""))?.[1] ?? 600))), body = await readXml(req);
         need(p.write && (!!p.file || !p.exists));
-        const given = tokensIn(req), answer = (l: Lock, code: number) => reply.code(code).header("Lock-Token", `<${l.token}>`).type("application/xml; charset=utf-8").send(`<?xml version="1.0" encoding="utf-8"?><D:prop xmlns:D="DAV:"><D:lockdiscovery>${lockXml(l, href(segments, !!p.file?.is_folder))}</D:lockdiscovery></D:prop>`);
+        const given = tokensIn(req), answer = (l: Lock, code: number) => reply.code(code).header("Lock-Token", `<${l.token}>`).type("application/xml; charset=utf-8").send(`<?xml version="1.0" encoding="utf-8"?><D:prop xmlns:D="DAV:"><D:lockdiscovery>${lockXml(l, href(root, segments, !!p.file?.is_folder))}</D:lockdiscovery></D:prop>`);
         if (!body) { // verlengen
           if (!p.file || !given.length) return reply.code(p.file ? 400 : 404).send();
           const old = locksOn(p.file, p.parent, false).find((l) => given.includes(l.token));
@@ -349,7 +367,7 @@ export async function bestandenDavRoutes(app: FastifyInstance) {
         if (/"(?:\w+:)?shared"/.test(JSON.stringify(body))) return reply.code(403).send("Alleen een gewoon slot");
         if (locksOn(p.file, p.parent, true).length) throw fail(423, "Dit bestand is ergens anders geopend");
         if (activeLocks().filter((l) => l.user === user).length >= 1000) throw fail(507, "Te veel bestanden tegelijk geopend");
-        const made = !p.file, file = p.file ?? (await put(req, user, p, Readable.from([]))).file;
+        const made = !p.file, file = p.file ?? (await put(req, waar, p, Readable.from([]))).file;
         const owner = JSON.stringify(body).match(/"(?:\w+:)?(?:owner|href)":"([^"]{1,200})"/)?.[1] ?? "";
         const l: Lock = { token: `opaquelocktoken:${crypto.randomUUID()}`, user, file: file.id, deep: !!file.is_folder && String(req.headers.depth ?? "infinity") !== "0", until: Date.now() + seconds * 1000, seconds, owner };
         locks.set(l.token, l);
@@ -367,5 +385,5 @@ export async function bestandenDavRoutes(app: FastifyInstance) {
     }
     return reply.code(405).send();
   };
-  for (const url of ["/dav/files", "/dav/files/*"]) app.route({ method: METHODS as "GET"[], url, handler: handle });
+  for (const url of urls) app.route({ method: METHODS as "GET"[], url, handler: handle });
 }

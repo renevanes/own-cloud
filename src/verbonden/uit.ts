@@ -14,10 +14,15 @@ import { vertaalBericht } from "../taal/berichten.js";
 import { taalVoor } from "../taal/gebruiker.js";
 import { getUser } from "../users.js";
 import { allesIn, eenIn, gooiWeg, maak, MAX_DINGEN, metGasten, nagekeken, pasAan } from "./dingen.js";
-import { kanNaarCloud, type Mens, type Soort } from "./schaduw.js";
+import { overAlbum } from "./fotos.js";
+import { versieVan } from "./mappen.js";
+import { isKopie as gaatMee, kanNaarCloud, type Kopie, type Mens, type Soort } from "./schaduw.js";
+import { toegangTot } from "./slot.js";
 
-export const ONDERDEEL = { calendar: "agenda", tasklist: "taken" } as const;
-export interface Deel { id: string; kind: Soort; resource_id: number; owner_id: number; role: string; status: string }
+export const ONDERDEEL = { calendar: "agenda", tasklist: "taken", file: "bestanden", album: "fotos" } as const;
+export interface Deel<S extends Soort = Soort> { id: string; kind: S; resource_id: number; owner_id: number; member_id: number; role: string; status: string }
+/** Hiervan heeft de ander een kopie. Een map of bestand gaat langs mappen.ts, een album langs fotos.ts. */
+export const isKopie = (d: Deel): d is Deel<Kopie> => gaatMee(d.kind);
 /** Zoveel dingen gaan er hooguit in één verzoek, en zoveel tekst in één antwoord. */
 export const PER_KEER = 200;
 const MAX_ANTWOORD = 4_000_000;
@@ -49,18 +54,23 @@ export function antwoordDaar(m: Mens, id: unknown, ja: boolean): boolean {
 // ───────── Lezen en terugleggen ─────────
 
 /** Wat hier uit de andere cloud kwam heet zoals het daar heet. */
-const namen = (d: Deel) => new Map((db.prepare("SELECT sleutel, ding FROM verbonden_dingen WHERE deling_id = ?").all(d.id) as { sleutel: string; ding: number }[]).map((r) => [r.ding, r.sleutel]));
+const namen = (d: Deel<Kopie>) => new Map((db.prepare("SELECT sleutel, ding FROM verbonden_dingen WHERE deling_id = ?").all(d.id) as { sleutel: string; ding: number }[]).map((r) => [r.ding, r.sleutel]));
 const mis = (statusCode: number, tekst: string) => Object.assign(new Error(tekst), { statusCode });
 
-export function lijst(m: Mens, d: Deel, merk: unknown) {
+export function lijst(m: Mens, d: Deel<Kopie>, merk: unknown) {
   const over = overDeel(m, d)!, nu = crypto.createHash("sha256").update(JSON.stringify([over, standVan(m.schaduw)[ONDERDEEL[d.kind]], db.prepare("SELECT COUNT(*) FROM verbonden_dingen WHERE deling_id = ?").pluck().get(d.id)])).digest("base64url").slice(0, 22);
   if (merk === nu) return { ...over, merk: nu, zelfde: true };
   const alles = allesIn(d.kind, d.resource_id), heet = namen(d);
   if (alles.length > MAX_DINGEN) throw mis(413, "Hier staat te veel in om met een andere cloud te delen");
   return { ...over, merk: nu, dingen: alles.map((h) => [heet.get(h.ding) ?? h.naam, h.hash]) };
 }
+/** Van een map, bestand of album: waar het staat, en of er iets in veranderde. De inhoud haalt de andere cloud zelf op (mappen.ts, fotos.ts). */
+export function plek(m: Mens, d: Deel) {
+  const over = overDeel(m, d)!, a = d.kind === "album" ? overAlbum(d.resource_id) : null;
+  return { ...over, merk: crypto.createHash("sha256").update(JSON.stringify([over, a?.versie ?? versieVan(d.resource_id)])).digest("base64url").slice(0, 22), toegang: toegangTot(m, d), ...(a ? { aantal: a.aantal, omslag: a.omslag } : {}) };
+}
 /** Welk ding hoort er bij deze naam? Alleen binnen wat er gedeeld is. */
-function vind(d: Deel, sleutel: string) {
+function vind(d: Deel<Kopie>, sleutel: string) {
   const r = db.prepare("SELECT ding FROM verbonden_dingen WHERE deling_id = ? AND sleutel = ?").pluck().get(d.id, sleutel) as number | undefined;
   if (r !== undefined) return eenIn(d.kind, d.resource_id, r);
   const ding = d.kind === "calendar" ? db.prepare("SELECT id FROM events WHERE uid = ? AND calendar_id = ?").pluck().get(sleutel, d.resource_id) as number | undefined : Number(/^taak-(\d{1,15})$/.exec(sleutel)?.[1]);
@@ -70,7 +80,7 @@ function vind(d: Deel, sleutel: string) {
 }
 export const sleutelGoed = (s: unknown): s is string => typeof s === "string" && s.length > 0 && s.length <= 500 && !/[\0-\x1f]/.test(s);
 
-export function stukken(d: Deel, sleutels: unknown) {
+export function stukken(d: Deel<Kopie>, sleutels: unknown) {
   if (!Array.isArray(sleutels) || sleutels.length > PER_KEER || !sleutels.every(sleutelGoed)) throw mis(400, "Dit verzoek klopt niet");
   const dingen: object[] = []; let n = 0;
   for (const sleutel of sleutels) {
@@ -81,7 +91,7 @@ export function stukken(d: Deel, sleutels: unknown) {
   return { dingen };
 }
 
-export function wijzig(m: Mens, d: Deel, dingen: unknown) {
+export function wijzig(m: Mens, d: Deel<Kopie>, dingen: unknown) {
   if (!Array.isArray(dingen) || dingen.length > PER_KEER) throw mis(400, "Dit verzoek klopt niet");
   if (!resourceAccess(d.kind, d.resource_id, m.schaduw, true)) throw mis(403, "Je mag dit alleen bekijken");
   const nieuw: number[] = [], bij = db.prepare("INSERT INTO verbonden_dingen (deling_id, sleutel, ding) VALUES (?,?,?) ON CONFLICT(deling_id, sleutel) DO UPDATE SET ding = excluded.ding");
@@ -108,8 +118,10 @@ export function wijzig(m: Mens, d: Deel, dingen: unknown) {
   return { dingen: uit };
 }
 
+/** Hiervoor is de andere cloud nog te oud. We proberen het vanzelf opnieuw; na een herstart hier meteen. */
+export const teNieuw = new Set<string>();
 /** Wat de andere cloud over deze delingen hoort te weten, en nog niet weet. */
-export function teVertellen(m: Mens): { deel: Deel | null; id: string; soort: Soort; tekst: string }[] {
+export function teVertellen(m: Mens): { deel: Deel | null; id: string; soort: Soort; tekst: string; /** Wat hij de vorige keer hoorde. */ was?: string }[] {
   const verteld = new Map((db.prepare("SELECT share_id, soort, verteld FROM verbonden_uit WHERE mens_id = ?").all(m.id) as { share_id: string; soort: Soort; verteld: string }[]).map((r) => [r.share_id, r])), uit: ReturnType<typeof teVertellen> = [];
   for (const d of db.prepare("SELECT * FROM resource_shares WHERE member_id = ?").all(m.schaduw) as Deel[]) {
     if (!kanNaarCloud(d.kind)) continue;
@@ -118,7 +130,7 @@ export function teVertellen(m: Mens): { deel: Deel | null; id: string; soort: So
     const over = overDeel(m, d); if (!over) continue;
     // Opnieuw uitgenodigd na een nee telt ook als nieuws.
     const tekst = JSON.stringify([over, d.status === "invited" ? "open" : "aan"]);
-    if (!er || (er.verteld !== tekst && !(d.status !== "invited" && er.verteld === JSON.stringify([over, "open"])))) uit.push({ deel: d, id: d.id, soort: d.kind, tekst });
+    if (!er || (er.verteld !== tekst && !(d.status !== "invited" && er.verteld === JSON.stringify([over, "open"])))) uit.push({ deel: d, id: d.id, soort: d.kind, tekst, was: er?.verteld });
     else if (er.verteld !== tekst) zetVerteld(m, d.id, d.kind, tekst);
   }
   for (const [id, r] of verteld) uit.push({ deel: null, id, soort: r.soort, tekst: "" });
