@@ -1,0 +1,3 @@
+Bij een eigen server die uitvalt kies je zelf wat er gebeurt: wachten tot hij terug is, of na een tijd vervangen door een gehuurde
+Bij een back-up op een eigen machine kies je hoe lang oude back-ups blijven staan
+Het scherm Eigen servers legt uit hoe het werkt en waar je elke keuze aanpast

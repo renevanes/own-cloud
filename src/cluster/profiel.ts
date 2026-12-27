@@ -31,6 +31,7 @@ import { BACKUP, KRACHT, PROFIELEN, RUIMTE, RUSTDAGEN, TREDEN, kenmerk, kiesOpsl
 import type { Policy } from "./config.js";
 import { gevolgen, inHetKort, type Regels } from "./gevolgen.js";
 import { estimate, euro, serverPrice, storeOfferId } from "./costs.js";
+import { eigenPlek } from "./eigeneisen.js";
 import { createJob } from "./jobs.js";
 import { aanbieder } from "./lagen.js";
 import type { ClusterService } from "./service.js";
@@ -165,13 +166,14 @@ async function kandidaten(svc: ClusterService, maxOud: number) {
 async function staat(svc: ClusterService): Promise<Staat[]> {
   const infos = nodeInfos(svc);
   const klasse = await oordeel(), vast = lees<Record<string, number>>(svc, "cost_servers") ?? {};
-  return svc.nodes(LEVEND).map((n) => {
+  const alle = svc.nodes(LEVEND);
+  return alle.map((n) => {
     const a = getAdapter(n.provider), r = a?.servers?.regions.find((x) => x.id === n.region);
     const live = Object.fromEntries((prijzen.get(`${n.provider}/${n.region}`)?.sizes ?? []).filter((s) => s.monthly !== null).map((s) => [`${n.provider}/${n.region}/${s.size}`, s.monthly!]));
     const p = n.provider === "manual" ? 0 : serverPrice({ ...vast, ...live }, n);
     const m: Partial<Maat> = n.id === svc.self.id ? maat() : infos[n.id]?.maat ?? {}, gb = a?.servers?.schijf?.prijsGb;
     const extra = gb && m.schijf ? Math.max(0, m.schijf * 1.04 - STANDAARD - 5) * gb : 0; // hij meet zelf iets minder dan er betaald wordt
-    return { kind: n.kind, nodeId: n.id, provider: n.provider, naam: n.provider === "manual" ? "Eigen server" : a?.name ?? n.provider, region: n.region ?? "", stad: r?.city ?? "", country: r?.country ?? n.country ?? "",
+    return { kind: n.kind, nodeId: n.id, provider: n.provider, naam: n.provider === "manual" ? "Eigen server" : a?.name ?? n.provider, region: n.region ?? "", stad: r?.city ?? eigenPlek(n, alle), country: r?.country ?? n.country ?? "",
       size: n.size ?? "", bedrag: p === null ? null : p + (n.provider === "manual" ? 0 : (ERBIJ[n.provider] ?? 0) + extra), ...m,
       oordeel: n.provider === "manual" ? "eigen" : klasse(n.provider), vast: n.provider === "manual" || !n.server_id || !svc.cfg.providers[n.provider] };
   });
@@ -191,13 +193,18 @@ async function opslagen(svc: ClusterService): Promise<Opslagplek[]> {
   const klasse = await oordeel();
   return svc.cfg.stores.map((s) => {
     const id = opslagBij(s), a = id ? getAdapter(id) : undefined, m = svc.opslagMaten?.find((x) => x.name === s.name);
-    return { naam: s.name, provider: id ?? s.name, bedrijf: a?.name ?? s.name, plek: a?.storage?.regions.find((r) => r.id === s.region)?.label ?? "", oordeel: id ? klasse(id) : "eigen",
+    return { naam: s.name, provider: id ?? s.name, bedrijf: a?.name ?? (s.eigen ? `Eigen machine ${s.eigen}` : s.name), plek: a?.storage?.regions.find((r) => r.id === s.region)?.label ?? "", oordeel: id ? klasse(id) : "eigen",
       heel: !!m && m.bytes !== null && !m.archief, bekend: !!m && m.bytes !== null && (m.pricePerGbMonth !== null || !!m.step), werk: s.purpose === "replica" };
   });
 }
 /** Wat de opslag met deze namen per maand kost, voor zover bekend. */
 const opslagKost = (svc: ClusterService, namen: string[]) => estimate([], (svc.opslagMaten ?? []).filter((m) => namen.includes(m.name)), (id) => id).total;
 
+/** Staat deze back-up op een eigen machine achter hetzelfde internetadres als alle servers met je gegevens? */
+function zelfdePlek(svc: ClusterService, naam: string, servers: PlanServer[]) {
+  const c = svc.cfg.stores.find((s) => s.name === naam), ip = c?.eigen ? new URL(c.endpoint!).hostname : null, data = servers.filter((s) => s.kind === "data");
+  return !!ip && data.length > 0 && data.every((s) => svc.nodes(LEVEND).find((n) => n.id === s.nodeId)?.ipv4 === ip);
+}
 /** De afweging voor servers en back-ups samen. */
 function weegAlles(svc: ClusterService, v: Voorkeur, b: Beeld): Plan | null {
   const k = kiesOpslag(v, b.opslagen, b.staat.filter((s) => s.kind === "data").map((s) => s.provider), (namen) => opslagKost(svc, namen));
@@ -208,6 +215,7 @@ function weegAlles(svc: ClusterService, v: Voorkeur, b: Beeld): Plan | null {
   if (k.los.length) p.letOp.push(`Er wordt niets gewist. De back-up bij ${[...new Set(k.los.map((s) => s.bedrijf))].join(" en ")} kost nog geld tot je hem daar zelf weggooit.`);
   const over = b.opslagen.filter((s) => !k.los.includes(s)), bij = new Set([...over.map((s) => s.provider), ...p.servers.filter((s) => s.kind === "data").map((s) => s.provider)]);
   if (v.kopie === 0 && over.length === 1 && bij.size === 1) p.letOp.push("Je server en je enige back-up staan bij hetzelfde bedrijf. Raak je dat account kwijt, dan ben je alles kwijt.");
+  if (over.length === 1 && zelfdePlek(svc, over[0].naam, p.servers)) p.letOp.push("Je enige back-up staat op dezelfde plek als je server. Bij brand of diefstal ben je alles kwijt. Zet er een back-up ergens anders bij.");
   if (v.kopie === 0 && v.opslag) p.letOp.push("Met één back-up blijven oude bestanden gewoon op je server staan.");
   return p;
 }
@@ -233,12 +241,15 @@ async function maakPlan(svc: ClusterService, v: Voorkeur, b: Beeld): Promise<Pla
 }
 
 /** De regels onder een voorkeur; zonder voorkeur wat er nu geldt. */
-function regels(svc: ClusterService, v: Voorkeur | null, los: Opslagplek[] = []): Regels {
+function regels(svc: ClusterService, v: Voorkeur | null, los: Opslagplek[] = [], thuis = false): Regels {
   const pol = svc.policy(), oud = v ?? voorkeur(svc);
-  const bedrijf = (s: StoreConfig) => { const id = opslagBij(s); return id ? getAdapter(id)?.name ?? id : s.name; };
+  const bedrijf = (s: StoreConfig) => { const id = opslagBij(s); return id ? getAdapter(id)?.name ?? id : s.eigen ? `Eigen machine ${s.eigen}` : s.name; };
   return { ...(v ? BACKUP[v.backup] : { snapshotEveryHours: pol.snapshotEveryHours, drillEveryDays: pol.drillEveryDays }), retentionDays: pol.retentionDays,
-    opslag: oud?.kopie === 0 ? 0 : oud?.opslag ?? 0, kopieen: svc.cfg.stores.filter((s) => !los.some((l) => l.naam === s.name)).map(bedrijf) };
+    opslag: oud?.kopie === 0 ? 0 : oud?.opslag ?? 0, kopieen: svc.cfg.stores.filter((s) => !los.some((l) => l.naam === s.name)).map(bedrijf), thuis };
 }
+
+/** Haalt een NAS een kopie op? Pas hier geladen: thuiskopie.ts gebruikt zelf de routes van het cluster. */
+const kopieThuis = async () => { const t = (await import("../zekerheid/thuiskopie.js")).thuisStand(); return t.aan && !t.verlopen; };
 
 /** Losgekoppelde back-ups die niet intussen weer gekoppeld zijn. */
 const losNu = (svc: ClusterService) => (lees<Los[]>(svc, "plaats_los") ?? []).filter((x) => !svc.cfg.stores.some((s) => s.name === x.store.name));
@@ -468,15 +479,15 @@ export function profielRoutes(app: FastifyInstance, kern: () => ClusterService |
     if (!svc?.db) return { enabled: false };
     if (Object.values(svc.cfg.providers).some((p) => p.api)) return { enabled: false, beheerd: true };
     const b = await beeld(svc, 20 * UUR), v = voorkeur(svc), w = werk(svc), vooraf = lees<{ wat: string; op: number }>(svc, "plaats_vooraf");
-    const plan = v ? await maakPlan(svc, v, b) : null;
+    const plan = v ? await maakPlan(svc, v, b) : null, thuis = await kopieThuis();
     return {
       enabled: true, voorkeur: v, treden: TREDEN, max: v ? v.max : totaalBudget(),
       profielen: PROFIELEN.map((p) => { const x = weegAlles(svc, ingevuld(svc, p), b); return { id: p.id, naam: p.naam, uitleg: p.uitleg, aanrader: !!p.aanrader, v: p.v, bedrag: x?.bedrag ?? null, gehaald: !!x?.gehaald, kort: x ? inHetKort(x.servers, svc.cfg.stores.length - x.los.length) : null }; }),
-      plan: plan && { ...plan, wat: kenmerk(plan) }, gevolgen: v && plan ? gevolgen(v, plan.servers, regels(svc, v, plan.los), { servers: b.staat, regels: regels(svc, null) }) : null,
+      plan: plan && { ...plan, wat: kenmerk(plan) }, gevolgen: v && plan ? gevolgen(v, plan.servers, regels(svc, v, plan.los, thuis), { servers: b.staat, regels: regels(svc, null, [], thuis) }) : null,
       vooraf: vooraf && plan && vooraf.wat === kenmerk(plan) ? vooraf.op : null,
       werk: w && { fase: w.fase, sinds: w.sinds, begonnen: w.begonnen, vanzelf: w.vanzelf, fout: w.fout ?? null, wacht: w.fase === "kijk" ? await wachtOp(svc, w) : w.fase === "los" ? wachtOpLos(svc, w) : null },
       terug: !!w && w.fase === "klaar" && Date.now() - w.sinds < TERUG_DAGEN * DAG && w.vorige.length > 0,
-      losgekoppeld: losNu(svc).map((x) => { const id = opslagBij(x.store), a = id ? getAdapter(id) : undefined; return { bedrijf: a?.name ?? x.store.name, naam: x.store.bucket ?? x.store.name, url: a?.signupUrl ?? null }; }),
+      losgekoppeld: losNu(svc).map((x) => { const id = opslagBij(x.store), a = id ? getAdapter(id) : undefined; return { bedrijf: a?.name ?? (x.store.eigen ? `Eigen machine ${x.store.eigen}` : x.store.name), naam: x.store.eigen ? x.store.name : x.store.bucket ?? x.store.name, url: a?.signupUrl ?? null }; }),
       verdeling: svc.verdeling,
       adresVanzelf: adresVanzelf(svc), sleutels: new Set(b.lijst.map((k) => k.provider)).size,
     };
@@ -486,7 +497,8 @@ export function profielRoutes(app: FastifyInstance, kern: () => ClusterService |
   app.post<{ Body: Voorkeur }>(`${pad}/voorbeeld`, { schema: { body: KEUZE } }, async (req) => {
     const svc = nodig();
     const v = { ...req.body, kopie: req.body.kopie ?? 2, opslag: req.body.opslag ?? 0, kracht: req.body.kracht ?? 0, ruimte: req.body.ruimte ?? 0 }, b = await beeld(svc, 20 * UUR), plan = await maakPlan(svc, v, b);
-    return { plan, kort: plan && inHetKort(plan.servers, svc.cfg.stores.length - plan.los.length), gevolgen: plan && gevolgen(v, plan.servers, regels(svc, v, plan.los), { servers: b.staat, regels: regels(svc, null) }) };
+    const thuis = await kopieThuis();
+    return { plan, kort: plan && inHetKort(plan.servers, svc.cfg.stores.length - plan.los.length), gevolgen: plan && gevolgen(v, plan.servers, regels(svc, v, plan.los, thuis), { servers: b.staat, regels: regels(svc, null, [], thuis) }) };
   });
 
   app.put<{ Body: Voorkeur }>(pad, { schema: { body: KEUZE } }, async (req) => {

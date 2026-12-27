@@ -4,6 +4,7 @@ import { requireAuth, uid } from "../auth.js";
 import { adapters } from "../cluster/adapters.js";
 import { storeOfferId } from "../cluster/costs.js";
 import { aanbieder } from "../cluster/lagen.js";
+import { eigenPlek } from "../cluster/eigeneisen.js";
 import { place } from "../cluster/places.js";
 import { clusterService } from "../cluster/routes.js";
 import type { ClusterService } from "../cluster/service.js";
@@ -30,8 +31,9 @@ function opslagBij(s: StoreConfig): string | null {
 
 export function plekkenVan(svc: ClusterService, now = Date.now()): Plek[] {
   const alle = adapters(), leider = svc.raft.status().leaderId;
-  const uit: Plek[] = svc.nodes("status = 'ready'").map((n) => {
-    const a = alle.find((x) => x.id === n.provider), stad = a?.servers?.regions.find((r) => r.id === n.region)?.city ?? null;
+  const nodes = svc.nodes("status = 'ready'");
+  const uit: Plek[] = nodes.map((n) => {
+    const a = alle.find((x) => x.id === n.provider), stad = a?.servers?.regions.find((r) => r.id === n.region)?.city ?? (eigenPlek(n, nodes) || null);
     return {
       soort: n.kind === "witness" ? "getuige" : n.id === leider ? "hoofd" : "reserve", stad, land: n.country ?? null,
       cloud: a?.id ?? null, naam: a?.name ?? place(n), kaart: `${n.provider}/${n.region}`,
@@ -39,6 +41,12 @@ export function plekkenVan(svc: ClusterService, now = Date.now()): Plek[] {
     } as Plek;
   });
   for (const s of svc.cfg.stores) {
+    if (s.eigen) {
+      // Staat hij achter hetzelfde internetadres als een eigen server, dan is het dezelfde plek.
+      const ip = (() => { try { return new URL(s.endpoint ?? "").hostname; } catch { return ""; } })(), buur = nodes.find((n) => n.ipv4 === ip && eigenPlek(n, nodes));
+      uit.push({ soort: "kopie", stad: buur ? eigenPlek(buur, nodes) : s.eigen, land: s.country ?? null, cloud: null, naam: `Eigen machine ${s.eigen}`, werkt: svc.storeProgress.has(s.name) });
+      continue;
+    }
     const id = opslagBij(s), a = alle.find((x) => x.id === id), regio = a?.storage?.regions.find((r) => r.id === s.region && r.endpoint);
     const upc = id === "upcloud" ? UPCLOUD_OPSLAG[s.region ?? ""] : undefined;
     uit.push({ soort: "kopie", stad: upc?.[0] ?? regio?.label ?? null, land: upc?.[1] ?? s.country ?? regio?.country ?? null, cloud: id, naam: a?.name ?? "Eigen opslag", kaart: `${id}/${s.region}`, werkt: svc.storeProgress.has(s.name) });

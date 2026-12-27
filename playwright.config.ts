@@ -1,5 +1,7 @@
 import { defineConfig } from "@playwright/test";
 import { ADRES, EERSTE_POORT } from "./test/browser/adres.js";
+// De tijd in Nederland. Op een GitHub-machine is het anders UTC: tussen middernacht en één of twee uur 's nachts is het daar nog gisteren.
+process.env.TZ = "Europe/Amsterdam";
 // Twee tegelijk: met drie was een GitHub-machine zo druk dat er steeds een andere proef te laat was (26-12-2026).
 // Elke werker heeft een eigen server met een eigen map, want elke proef maakt de cloud eerst leeg.
 const werkers = Number(process.env.BROWSER_WERKERS ?? 2);

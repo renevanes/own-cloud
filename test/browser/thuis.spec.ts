@@ -1,4 +1,6 @@
 import { test, expect, type Page } from "@playwright/test";
+// Thuis rekent met de dag in Nederland. Op een server die op UTC loopt is het daar na middernacht nog een uur of twee gisteren.
+test.use({ timezoneId: "Europe/Amsterdam" });
 const phone = { width: 390, height: 780 };
 let auth: { authorization: string }, noor = 0, fouten: string[];
 const foto = async (page: Page, naam: string) => { if (process.env.SCHERM) await page.waitForTimeout(400).then(() => page.screenshot({ path: `${process.env.SCHERM}/thuis-${naam}.png` })); };
@@ -11,7 +13,7 @@ test.beforeEach(async ({ request, page }) => {
 test.afterEach(() => { expect(fouten).toEqual([]); });
 
 test("de week van het gezin, met een briefje en een afspraak voor Noor", async ({ page, request }) => {
-  const d = new Date(); d.setHours(15, 0, 0, 0);
+  const d = new Date(`${new Date().toLocaleDateString("sv-SE", { timeZone: "Europe/Amsterdam" })}T14:00:00Z`);
   await request.post("/api/events", { headers: auth, data: { title: "Zwemles Noor <b>", start: d.getTime(), end: d.getTime() + 36e5, location: "Zwembad" } });
   await request.post("/api/events", { headers: auth, data: { title: "Overleg", start: d.getTime() + 36e5, end: d.getTime() + 72e5 } });
   await request.post("/api/contacts", { headers: auth, data: { name: "Oma", email: "oma@outside.test" } });

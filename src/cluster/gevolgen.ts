@@ -4,7 +4,7 @@
  */
 import { TREDEN, trede, type PlanServer, type Trede, type Voorkeur } from "./afweging.js";
 
-export interface Regels { snapshotEveryHours: number; drillEveryDays: number; retentionDays: number; /** Trede van oude bestanden. */ opslag: number; /** Per opslagplaats het bedrijf. */ kopieen: string[] }
+export interface Regels { snapshotEveryHours: number; drillEveryDays: number; retentionDays: number; /** Trede van oude bestanden. */ opslag: number; /** Per opslagplaats het bedrijf. */ kopieen: string[]; /** Haalt een NAS ook zelf een kopie op (thuiskopie.ts)? */ thuis?: boolean }
 export interface Gevolg { naam: string; waarde: string; /** Hoe het nu is, als dat anders is. */ nu?: string }
 
 const uniek = (l: string[]) => [...new Set(l.filter(Boolean))];
@@ -39,7 +39,7 @@ function regel(s: PlanServer[], r: Regels): [string, string][] {
     ["Als er iets uitvalt", UITVAL[trede(s.map((x) => ({ ...x, oordeel: "", vast: false })))]],
     ["Snelheid", m.cpus === null || m.ram === null ? "Nog niet bekend" : m.cpus === 1 ? `1 processor en ${Math.round(m.ram)} GB geheugen` : `${m.cpus} processors en ${Math.round(m.ram)} GB geheugen`],
     ["Schijf per server", m.schijf === null ? "Nog niet bekend" : `${m.schijf} GB`],
-    ["Back-ups", r.kopieen.length ? (r.kopieen.length === 1 ? `1 kopie buiten je servers, bij ${kopie[0]}` : `${r.kopieen.length} kopieën buiten je servers, bij ${kopie.join(", ")}`) : "Geen"],
+    ["Back-ups", (r.kopieen.length ? (r.kopieen.length === 1 ? `1 kopie buiten je servers, bij ${kopie[0]}` : `${r.kopieen.length} kopieën buiten je servers, bij ${kopie.join(", ")}`) : "Geen") + (r.thuis ? ", en je kopie thuis" : "")],
     ["Volledige back-up", r.snapshotEveryHours === 24 ? "Elke dag, en wijzigingen steeds tussendoor" : `Elke ${r.snapshotEveryHours} uur, en wijzigingen steeds tussendoor`],
     ["Back-up getest", elkeDagen(r.drillEveryDays)],
     ["Terug in de tijd", `Tot ${r.retentionDays} dagen`],

@@ -10,7 +10,7 @@ import { run } from "node:test";
 import { tap } from "node:test/reporters";
 
 /** Tests die een hele cloud met echte servers opzetten en daar vooral op wachten (30 seconden of meer), de langste eerst. */
-const LANG = ["wisselen", "update", "patstelling", "proefdraaien", "extraserver", "cluster", "overstappen", "profiel", "eenbackup", "herstel", "terug", "mijn-cloud", "bevestigd", "extra-backup", "console", "reserve"].map((n) => `test/${n}.test.ts`);
+const LANG = ["wisselen", "update", "patstelling", "proefdraaien", "extraserver", "cluster", "overstappen", "profiel", "eenbackup", "herstel", "terug", "mijn-cloud", "bevestigd", "extra-backup", "eigenserver", "eigenopslag", "console", "reserve"].map((n) => `test/${n}.test.ts`);
 
 const keuze = process.argv.slice(2), alle = fs.readdirSync("test").filter((f) => f.endsWith(".test.ts")).sort().map((f) => `test/${f}`);
 const weg = [...LANG, ...keuze.filter((k) => !["lang", "kort"].includes(k))].filter((f) => !fs.existsSync(f));

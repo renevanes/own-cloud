@@ -681,7 +681,7 @@ export async function updateStep(svc: ClusterService, p: S, s: S, job?: { id: st
       const reqId = `${p.version}-${n.id}-${Date.now().toString(36)}`;
       // Eén dataserver bewaart de nieuwe images ook in je eigen opslag, zodat je niet van de registry afhangt.
       const store = svc.stores.find((x) => x.purpose === "replica") ?? svc.stores[0];
-      const save = n.kind === "data" && !s.saved && store?.presignPut && store.config.type !== "fs";
+      const save = n.kind === "data" && !s.saved && store?.presignPut && store.config.type !== "fs" && !store.config.eigen;
       if (save) setSetting(svc, "image_tar", "");
       await rpc(svc.keys.cluster, n.cluster_url!, {
         type: "applyUpdate", id: reqId, app: p.image, caddy: p.caddyImage ?? null, version: p.version,

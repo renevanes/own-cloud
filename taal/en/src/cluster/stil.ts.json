@@ -19,6 +19,7 @@
  "{0} opnieuw starten?": "Restart {0}?",
  "{0} is opnieuw gestart": "{0} has been restarted",
  "Hij gaf te lang geen antwoord. Er is niets gewist.": "It did not respond for too long. Nothing was erased.",
+ "Je cloud werkt gewoon door. Dit is je eigen server: kijk of hij aanstaat en internet heeft. Daarna doet hij vanzelf weer mee.": "Your cloud keeps working. This is your own server: check that it is on and has internet. After that it joins again by itself.",
  "Als hij een paar minuten geen antwoord geeft. Je cloud probeert het zelf op te lossen, en je leest het als hij weer werkt.": "When it hasn't answered for a few minutes. Your cloud tries to fix it by itself, and you'll read it when it works again.",
  "Je cloud werkt gewoon door. Duurt het langer dan {0} minuten, dan vraagt hij of hij deze server opnieuw mag starten.": "Your cloud keeps working. If it takes longer than {0} minutes, it asks whether it may restart this server.",
  "Je cloud werkt gewoon door. Duurt het langer dan {0} minuten, dan start hij deze server zelf opnieuw. Er wordt niets gewist.": "Your cloud keeps working. If it takes longer than {0} minutes, it restarts this server by itself. Nothing is erased.",

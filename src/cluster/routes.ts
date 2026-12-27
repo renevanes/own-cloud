@@ -15,6 +15,7 @@ import { onthoudKeuzes } from "../onderhoud/herkomst.js";
 import { wieVraagt } from "../security/onderhoud.js";
 import { keuze, klaar, stand, standaard } from "../onderhoud/keuze.js";
 import { onderhoudMet } from "../security/onderhoud.js";
+import { eigenServerRoutes } from "./eigenroutes.js";
 import { cloudRoutes } from "./clouds.js";
 import { profielRoutes } from "./profiel.js";
 
@@ -53,6 +54,7 @@ export function clusterRoutes(app: FastifyInstance) {
 
   cloudRoutes(app, () => svc);
   profielRoutes(app, () => svc);
+  eigenServerRoutes(app, () => svc);
 
   /** Status van déze node (wordt niet doorgestuurd naar de leider). */
   app.get("/api/cluster/local", async () => (svc ? { enabled: true, ...svc.raft.status() } : { enabled: false }));
