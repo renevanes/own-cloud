@@ -129,6 +129,8 @@ async function step(name: string, fn: () => Promise<void>) {
     failed.push(name); console.log(`::error::✗ ${name}: ${(e as Error).message.replace(/\n/g, " ").slice(0, 900)}`);
     try { console.log("  scherm:", screen().map((x) => x.text).join(" | ").slice(0, 1500)); shot(`fout-${failed.length}`); } catch { /* scherm bezet */ }
     try { console.log("  logboek:", adb("logcat", "-d", "-t", "600", "*:W").split("\n").filter((l) => /eigencloud|FATAL|Process:|Exception/i.test(l) && !/app_process|ziparchive|hidden method|InputManager|FrameTracker|CPU variant/.test(l)).slice(-12).join("\n    ")); } catch { /* te druk */ }
+    // Waarom loopt een taak op de achtergrond niet? Android noemt per taak waar hij nog op wacht.
+    try { console.log("  taken:", sh(`dumpsys jobscheduler ${PKG}`).split("\n").filter((l) => /^\s+JOB #|Unsatisfied|Ready:|bucket|Minimum latency|Network type|quota/i.test(l)).map((l) => l.trim()).slice(0, 60).join(" | ").slice(0, 3500)); } catch { /* te druk */ }
     try { open(); console.log("  app:", JSON.stringify(await info()).slice(0, 1500)); } catch { /* geen app open */ }
   }
   try { shot(name.replace(/[^a-z0-9]+/gi, "-").slice(0, 40)); } catch { /* scherm bezet */ }
@@ -786,7 +788,14 @@ await step("Slot op de app: pincode en vingerafdruk, ook via een melding, en nie
 voor(2);
 await step("Uitgelogd: niets van je cloud meer op het beginscherm", async () => {
   await page.evaluate(() => (document.querySelector("#logout") as any).click()); await thuis();
-  await until("lege widget", () => ziet(/^Open Eigen Cloud om dit te vullen/)); need(!ziet(/^Afspraak$/), "er staat nog een afspraak");
+  // Android 17 blijft staan op de bladzijde waar je was, en de derde widget staat op een tweede. Dus alle bladzijden bekijken.
+  const beginscherm = async () => {
+    await thuis(); await thuis(); const eerste = screen().map((n) => n.text);
+    sh("input swipe 950 1300 150 1300 200"); await sleep(1200);
+    return [...eerste, ...screen().map((n) => n.text)];
+  };
+  const alles = await until("lege widget", async () => { const t = await beginscherm(); return t.some((x) => /^Open Eigen Cloud om dit te vullen/.test(x)) ? t : null; });
+  need(!alles.some((x) => /^Afspraak$/.test(x)), "er staat nog een afspraak");
 });
 
 try { fs.writeFileSync(path.join(out, "logcat.txt"), adb("logcat", "-d", "-v", "time")); } catch { /* te groot */ }
