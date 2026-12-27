@@ -2,7 +2,7 @@
 // Welke bestanden de app zonder verbinding nodig heeft (SHELL) en de naam van die verzameling (PUBLIC) zet de server
 // hierboven, uit de bestanden zelf (src/webschil.ts). Niet met de hand bijhouden.
 const { naam: PUBLIC, bestanden: SHELL, uitbreidingen: UITBREIDINGEN } = self.EIGEN_SCHIL;
-const PRIVATE = "eigen-private-", MAX_ENTRIES = 1000, MAX_BYTES = 300 * 1024 ** 2, MAX_AGE = 7 * 24 * 3600_000; // zo lang blijft de app zonder verbinding te lezen (keuze van Rene)
+const PRIVATE = "eigen-private-", MAX_ENTRIES = 1500, MAX_BYTES = 300 * 1024 ** 2, MAX_AGE = 7 * 24 * 3600_000; // zo lang blijft de app zonder verbinding te lezen (keuze van Rene)
 // Bestanden die je zelf offline bewaart: leesbaar tot 30 dagen na het laatste contact met je cloud (dat is de leeftijd van /api/me).
 const KEEP_BYTES = 1024 ** 3, KEEP_AGE = 30 * 24 * 3600_000, PDF = ["/pdf/aanvulling.js", "/pdf/worker.js", "/pdf/pdf.min.mjs", "/pdf/pdf.worker.min.mjs"];
 // Hoe lang we op je cloud wachten als er iets op dit toestel staat: daarna laten we dat zien. Weten we al dat hij weg is, dan korter.
@@ -29,6 +29,7 @@ async function clear(houd = false) {
   await table("meta", "put", null, "config"); await table("meta", "put", [], "files"); await table("meta", "put", null, "voorraad"); await cacheWork.catch(() => {});
   for (const name of await caches.keys()) if (name.startsWith(PRIVATE)) await caches.delete(name);
   if (!houd) { await table("queue", "clear"); await table("meta", "put", null, "nummers"); }
+  vergeetZoeklijst();
 }
 const keepName = (c) => `${PRIVATE}${c.identity}:bestanden`, keepKey = (id) => `/api/bestanden/${id}/inhoud`;
 /** Uitbreidingen: alleen bewaren wat voor deze gebruiker aan staat (web/features/uitbreidingen.js). Een nieuwe versie haalt ze opnieuw op. */
@@ -110,10 +111,10 @@ async function session(c) {
 }
 function allowed(path, c) {
   if (!c?.enabled) return false;
-  if (/^\/api\/(me|postvakken|omgevingen)$/.test(path)) return true; // nodig om de app te openen
+  if (/^\/api\/(me|postvakken|omgevingen|zoeken\/wijzer)$/.test(path)) return true; // nodig om de app te openen, en om er iets in te vinden
   if (c.mail && /^\/api\/mail\/(folders|drafts|outbox|messages(?:\/\d+)?)$/.test(path)) return true;
   if (c.calendar && /^\/api\/(calendars|events(?:\/\d+)?)$/.test(path)) return true;
-  if (c.contacts && path === "/api/contacts") return true;
+  if (c.contacts && /^\/api\/(contacts|adresboeken)$/.test(path)) return true;
   if (c.notes && /^\/api\/(notities(?:\/\d+)?|taken(?:\/(?:\d+|lijsten))?)$/.test(path)) return true;
   if (c.work && /^\/api\/(klanten(?:\/[0-9a-f-]{36})?|uren(?:\/(?:klok|inzicht|voorstellen))?|ritten|facturen|inkoop)$/.test(path)) return true;
   if (c.files && /^\/api\/bestanden(?:\/\d+|\/gedeeld)?$/.test(path)) return true;
@@ -154,6 +155,7 @@ async function ophalen(request, event, c) {
     await clear(); await fetch("/api/logout", { method: "POST", credentials: "same-origin" }).catch(() => {});
     return json({ error: "Niet ingelogd" }, 401);
   }
+  const zoekt = path === "/api/zoeken" && !!c?.enabled; // zoeken in wat hier staat: sw-zoeken.js
   const echt = (async () => {
     const response = await fetch(request);
     if (storing(response)) throw Object.assign(new Error("storing"), { response });
@@ -167,17 +169,18 @@ async function ophalen(request, event, c) {
     return response;
   })();
   const bewaard = async () => {
+    if (zoekt) { const uit = await zoekHier(request, c).catch((e) => console.error("zoeken op dit toestel:", e)); if (uit) event.waitUntil(zetWeg(true)); return uit; }
     const mappen = path === "/api/bestanden" && allowed(path, c) ? await uitVoorraad(request, c) : null; // de map zelf gaat voor de lijst met wat je offline bewaarde
     const oud = mappen ?? await keptResponse(request, c) ?? (allowed(path, c) ? await uitVoorraad(request, c) : null);
     if (oud) event.waitUntil(zetWeg(true)); return oud && gelezen(request, oud, c);
   };
   try {
-    if (!allowed(path, c)) {
+    if (!allowed(path, c) && !zoekt) {
       // Weten we dat je cloud weg is, dan niet eindeloos op iets wachten wat hier toch niet staat.
       const r = cloudWeg && path.startsWith("/api/") ? await Promise.race([echt, wacht(GEDULD)]) : await echt; if (r) return r;
       throw new Error("stil");
     }
-    const optijd = await Promise.race([echt, wacht(cloudWeg ? KORT : GEDULD)]); if (optijd) return optijd;
+    const optijd = await Promise.race([echt, wacht(zoekt ? zoekGeduld(request) : cloudWeg ? KORT : GEDULD)]); if (optijd) return optijd;
     const oud = await bewaard(); if (!oud) return await echt;
     event.waitUntil(echt.catch(() => {})); return oud; // komt het antwoord alsnog, dan staat het klaar voor de volgende keer
   } catch (e) {
@@ -185,7 +188,7 @@ async function ophalen(request, event, c) {
     const oud = await bewaard(); if (oud) return oud;
     if (e.response && vanCloud(e.response)) return e.response;
     event.waitUntil(zetWeg(true));
-    return json({ error: "Dit is niet offline bewaard. Verbind met je cloud om het op te halen." }, 503);
+    return json({ error: path === "/api/zoeken" && !c?.enabled ? "Zoeken kan weer zodra er verbinding is. Zet bij Instellingen Offline op dit apparaat aan, dan kan het ook zonder." : "Dit is niet offline bewaard. Verbind met je cloud om het op te halen." }, 503);
   }
 }
 /** Een nieuwe versie begint met een lege verzameling: haal de huisstijl dan meteen op, anders is hij zonder verbinding weg. Lukt het niet, dan later. */
@@ -230,9 +233,13 @@ const PER_RIJ = { "/api/notities": "notitie", "/api/bestanden": "bestand", "/api
  * `rij` = de regel zelf, voor wat niet bij je omgevingen in de lijst staat (PER_RIJ). null als omgeving is je vaste; zegt de regel niets, dan hoort hij er niet bij. */
 async function omgevingVan(url, c) {
   const id = Number(url.searchParams.get("omgeving")); if (!id) return () => true;
-  const r = await (await caches.open(PRIVATE + c.identity)).match("/api/omgevingen"); if (!r) return null;
-  const { lijst, dingen } = await r.json(); return (soort, ding, rij) => (rij ? (rij.omgeving === undefined ? undefined : rij.omgeving ?? lijst[0]?.id) : dingen[soort]?.find((d) => d.id === Number(ding ?? 0))?.omgeving ?? lijst[0]?.id) === id;
+  const alle = await omgevingen(c), plek = alle && plekIn(alle); return plek && ((soort, ding, rij) => plek(soort, ding, rij) === id);
 }
+/** Je omgevingen zoals ze op dit toestel staan, met wat je hier net maakte. */
+async function omgevingen(c) {
+  const r = await (await caches.open(PRIVATE + c.identity)).match("/api/omgevingen"); return r ? overOmgevingen(await r.json(), await wachtend(c)) : null;
+}
+const plekIn = ({ lijst, dingen }) => (soort, ding, rij) => (rij ? (rij.omgeving === undefined ? undefined : rij.omgeving ?? lijst[0]?.id) : dingen[soort]?.find((d) => d.id === Number(ding ?? 0))?.omgeving ?? lijst[0]?.id);
 function ruimer(vraag, ander) {
   const zelf = ZELF[vraag.pathname]; if (!zelf) return false;
   if (ander.searchParams.has("omgeving") && ander.searchParams.get("omgeving") !== vraag.searchParams.get("omgeving")) return false;
@@ -273,35 +280,41 @@ function vul(mail = {}) {
       await remember(request, r.clone(), c); return r.json();
     };
     const r = await fetch("/api/stand", { cache: "no-store", credentials: "same-origin" }); if (!r.ok) return;
-    const nu = new Date(), stand = JSON.stringify([await r.json(), c, nu.toDateString()]), vorige = await table("meta", "get", "voorraad");
+    const nu = new Date(), delen = await r.json(), stand = JSON.stringify([delen, c, nu.toDateString(), PUBLIC]), vorige = await table("meta", "get", "voorraad");
     if (vorige?.stand === stand && Date.now() - vorige.op < 12 * 3600_000) return;
-    const van = new Date(nu.getFullYear(), nu.getMonth() - 1, -7).getTime(), tot = new Date(nu.getFullYear(), nu.getMonth() + 4, 8).getTime();
-    for (const pad of ["/api/me", "/api/postvakken", "/api/calendars", `/api/events?from=${van}&to=${tot}`, "/api/taken/lijsten", "/api/taken?aantal=200", "/api/contacts", "/api/mail/drafts", "/api/mail/outbox"]) await haal(pad);
+    const maand = (n, dag) => new Date(nu.getFullYear(), nu.getMonth() + n, dag).getTime(), van = maand(-1, -7), tot = maand(4, 8), JAAR = 395 * 24 * 3600_000;
+    // Eerst wat verder weg ligt, om in te zoeken en te bladeren; de maanden rond nu het laatst, dan telt die als het nieuwste.
+    for (const pad of ["/api/me", "/api/postvakken", "/api/calendars", `/api/events?from=${maand(1, 1) - JAAR}&to=${maand(1, 1)}`, `/api/events?from=${maand(2, 1)}&to=${maand(2, 1) + JAAR}`, `/api/events?from=${van}&to=${tot}`, "/api/taken/lijsten", "/api/taken?aantal=200", "/api/contacts", "/api/adresboeken", "/api/mail/drafts", "/api/mail/outbox"]) await haal(pad);
     if (c.work && (await session()).onderdelen?.includes("werk")) {
       const dag = (n) => { const d = new Date(nu.getFullYear(), nu.getMonth(), nu.getDate() + n, 12); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`; };
       for (const pad of ["/api/klanten", "/api/uren/klok", `/api/uren/inzicht?jaar=${nu.getFullYear()}`, `/api/uren?van=${dag(-60)}&tot=${dag(30)}&aantal=500`, `/api/uren/voorstellen?van=${dag(-60)}&tot=${dag(30)}&tz=${encodeURIComponent(Intl.DateTimeFormat().resolvedOptions().timeZone)}`, `/api/facturen?wat=open&aantal=1&vandaag=${dag(0)}`, "/api/inkoop?aantal=1"]) await haal(pad);
     }
-    for (const n of (await haal("/api/notities?aantal=200"))?.items.slice(0, 40) ?? []) await haal(`/api/notities/${n.id}`);
+    const cache = await caches.open(PRIVATE + c.identity), bewaard = async (pad) => (await cache.match(pad))?.json();
+    // De tekst van een notitie alleen opnieuw halen als er iets aan veranderde.
+    for (const n of (await haal("/api/notities?aantal=200"))?.items ?? []) { const oud = await bewaard(`/api/notities/${n.id}`), { begin, omgeving, ...rest } = n; if (!oud || Object.keys(rest).some((k) => !gelijk(rest[k], oud[k]))) await haal(`/api/notities/${n.id}`); }
+    // Alle schermen en instellingen, om in te zoeken (sw-zoeken.js). Die veranderen alleen met een nieuwe versie; één keer per dag is genoeg.
+    if (vorige?.wijzer !== `${PUBLIC} ${nu.toDateString()}` || !await cache.match("/api/zoeken/wijzer")) await haal("/api/zoeken/wijzer");
     // Met meer postvakken vraagt de app ze samen op; `mail` is dan dat adres (offline.js).
-    const vak = /^\?postvak=(alle|\d+)$/.test(mail.postvak ?? "") ? mail.postvak.replace("?", "&") : "", cache = await caches.open(PRIVATE + c.identity);
+    const vak = /^\?postvak=(alle|\d+)$/.test(mail.postvak ?? "") ? mail.postvak.replace("?", "&") : "";
     await haal(`/api/mail/folders${vak && `?${vak.slice(1)}`}`);
     // De aantallen per map kunnen we hier niet uitrekenen; berichten en taken per omgeving wel (omgevingVan).
     const omg = (await haal("/api/omgevingen"))?.lijst ?? []; if (omg.length > 1) for (const o of omg) await haal(`/api/mail/folders?${vak && `${vak.slice(1)}&`}omgeving=${o.id}`);
-    for (const m of await haal(`/api/mail/messages?folder=inbox&limit=200${vak}`) ?? []) {
+    for (const [map, aantal] of [["inbox", 200], ["archive", 100], ["sent", 50]]) for (const m of await haal(`/api/mail/messages?folder=${map}&limit=${aantal}${vak}`) ?? []) {
       // Een bericht verandert niet meer: wat er al staat halen we niet nog eens. /bekijk laat het ongelezen.
       const pad = `/api/mail/messages/${m.id}`; if (await cache.match(pad)) continue;
       const r = await fetch(`${pad}/bekijk`, { cache: "no-store", credentials: "same-origin" }); if (r.status === 404) continue; if (!r.ok) return;
       await remember(new Request(new URL(pad, self.location.origin)), r, c);
     }
     if (c.files) {
-      const lijst = (map) => haal(`/api/bestanden?${new URLSearchParams({ sorteer: "naam", aantal: 200, vanaf: 0, ...(map ? { map } : {}) })}`);
-      for (const m of ((await lijst())?.items ?? []).filter((x) => x.isMap).slice(0, 30)) await lijst(m.id);
+      const pad = (map) => `/api/bestanden?${new URLSearchParams({ sorteer: "naam", aantal: 200, vanaf: 0, ...(map ? { map } : {}) })}`;
+      // Laag voor laag, eerst de bovenste mappen. Is er in je bestanden niets veranderd, dan staan ze er nog.
+      if (vorige?.bestanden !== `${delen.bestanden} ${delen.omgevingen}` || !await cache.match(pad())) { const rij = [null]; for (let i = 0; i < rij.length && i < 80; i++) rij.push(...((await haal(pad(rij[i])))?.items ?? []).filter((x) => x.isMap).map((x) => x.id)); }
     }
-    for (const f of (await haal("/api/photos?limit=150") ?? []).slice(0, 60)) {
+    for (const f of (await haal("/api/photos?limit=500") ?? []).slice(0, 60)) {
       const pad = `/api/photos/${f.id}/thumb${f.bewerkt ? `?v=${f.bewerkt}` : ""}`; if (!f.has_thumb || await cache.match(pad)) continue;
       const request = new Request(new URL(pad, self.location.origin), { credentials: "same-origin" }), r = await fetch(request); if (r.ok) await remember(request, r, c);
     }
-    await table("meta", "put", { stand, op: Date.now() }, "voorraad");
+    await table("meta", "put", { stand, op: Date.now(), bestanden: `${delen.bestanden} ${delen.omgevingen}`, wijzer: `${PUBLIC} ${nu.toDateString()}` }, "voorraad");
   })().catch(() => { /* geen verbinding: de volgende keer weer */ }).finally(() => { vullen = undefined; });
 }
 /** De app zelf: het nieuwste van je cloud, en anders (geen verbinding, een storing, of te traag) wat er op dit toestel staat. */

@@ -89,7 +89,7 @@ export function createContacts({ api, esc, melding, post }, delen) {
   function draw() {
     const namen = new Map(rows.flatMap((c) => c.details?.groepen ?? []).map((g) => [g.toLowerCase(), g]));
     if (!namen.has(groep)) groep = "";
-    const boeken = delen.adresboeken.alle(); if (!boeken.some((b) => b.id === boek)) boek = null;
+    const boeken = delen.adresboeken.alle(); boek = boeken.find((b) => boek && (b.id === boek || b.was === boek))?.id ?? null; // `was`: zonder verbinding gemaakt, nu met zijn echte nummer
     const stand = JSON.stringify([boek, boeken, delen.omgevingen.open()?.id]); // alleen bij iets nieuws: anders verdwijnt wat je net koos
     if (!form.elements.id.value && stand !== boekStand) { boekStand = stand; boekVak.innerHTML = delen.adresboeken.keuze(boek); }
     groepen.hidden = false;
