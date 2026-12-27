@@ -23,7 +23,8 @@ export interface OutgoingMail {
   html?: string;
   inReplyTo?: string;
   references?: string[];
-  attachments?: { filename: string; content: Buffer; contentType?: string }[];
+  /** Met een `cid` is het een plaatje in de opmaak en geen losse bijlage. */
+  attachments?: { filename: string; content: Buffer; contentType?: string; cid?: string }[];
   headers?: Record<string, string>;
   /** Wordt pas dan verstuurd; dat is ook de datum die de ontvanger ziet. */
   sendAt?: number;
@@ -37,6 +38,8 @@ export interface OutgoingMail {
   van?: string;
   /** Wie dit namens een gedeeld postvak verstuurt. */
   by?: number;
+  /** Zoals je het schreef, zonder de ondertekening van het bedrijf (src/ondertekening). */
+  voor?: { text: string; html?: string; ondertekening: true; cid: string };
 }
 
 /**
@@ -87,7 +90,7 @@ export async function compose(mail: OutgoingMail, from: string, messageId = `<${
     inReplyTo: mail.inReplyTo,
     references: mail.references,
     date: mail.sendAt ? new Date(mail.sendAt) : undefined,
-    attachments: mail.attachments,
+    attachments: mail.attachments?.map((a) => (a.cid ? { ...a, contentDisposition: "inline" as const } : a)),
     headers: mail.headers,
     icalEvent: mail.calendarReply ? { method: "REPLY", content: mail.calendarReply } : mail.calendar,
     messageId,

@@ -51,5 +51,7 @@
  "{0} {1} tot {2} {3}": "{0} {1} to {2} {3}",
  "herhaalt": "repeats",
  "Aan": "On",
- "Voor welk adres": "For which address"
+ "Voor welk adres": "For which address",
+ "Ondertekening van het bedrijf": "Company signature",
+ "Ondertekening opgeslagen.": "Signature saved."
 }

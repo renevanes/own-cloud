@@ -1,4 +1,5 @@
 import crypto from "node:crypto";
+import { GEEN_BEELD, heeftBijlage } from "./beelden.js";
 import { simpleParser, type AddressObject } from "mailparser";
 import type { FastifyInstance } from "fastify";
 import { db } from "../db.js";
@@ -41,19 +42,19 @@ export async function applyRules(raw: Buffer, userId: number): Promise<Outcome> 
   const body = rules.some((r) => r.conditions.some((c) => c.field === "body"));
   const m = body ? await leesBericht(raw) : await simpleParser(raw, { skipHtmlToText: true, skipTextToHtml: true, skipImageLinks: true });
   if (dicht.has((m.from?.value[0]?.address ?? "").toLowerCase())) return { folder: "trash", labels: [], isRead: true, isStarred: false };
-  return judge(rules, { from: m.from?.text ?? "", to: [text(m.to), text(m.cc)].filter(Boolean).join(", "), subject: m.subject ?? "", body: m.text ?? "", attachment: m.attachments.length > 0 });
+  return judge(rules, { from: m.from?.text ?? "", to: [text(m.to), text(m.cc)].filter(Boolean).join(", "), subject: m.subject ?? "", body: m.text ?? "", attachment: heeftBijlage(m) });
 }
 
 /** Kloppen al deze voorwaarden voor een bericht dat al in de mailbox staat (automatisch/uitvoeren.ts)? Leest de kolommen uit BERICHT_SQL. */
 export const pastBij = (voorwaarden: Condition[], m: Record<string, any>) => { const f = feitenVan(m); return voorwaarden.every((c) => fits(c, f)); };
-export const BERICHT_SQL = "id, folder, date, from_name, from_addr, to_addrs, cc_addrs, subject, body_text, EXISTS (SELECT 1 FROM attachments a WHERE a.message_id = messages.id) AS att";
+export const BERICHT_SQL = "id, folder, date, from_name, from_addr, to_addrs, cc_addrs, subject, body_text, EXISTS (SELECT 1 FROM attachments a WHERE a.message_id = messages.id AND " + GEEN_BEELD + ") AS att";
 const feitenVan = (m: Record<string, any>): Facts => ({ from: `${m.from_name ?? ""} <${m.from_addr ?? ""}>`, to: [people(m.to_addrs), people(m.cc_addrs)].join(", "), subject: m.subject ?? "", body: m.body_text ?? "", attachment: !!m.att });
 
 const people = (json: string | null) => (JSON.parse(json || "[]") as { name: string; address: string }[]).map((a) => `${a.name} <${a.address}>`).join(", ");
 /** Eén regel op de mail die nu in de inbox staat. Geeft terug hoeveel berichten het waren. */
 function runOnInbox(userId: number, rule: Rule): number {
   const rows = db.prepare(`SELECT id, from_name, from_addr, to_addrs, cc_addrs, subject, ${rule.conditions.some((c) => c.field === "body") ? "body_text" : "NULL AS body_text"},
-    EXISTS (SELECT 1 FROM attachments a WHERE a.message_id = messages.id) AS att FROM messages WHERE user_id = ? AND folder = 'inbox'`).iterate(userId) as IterableIterator<Record<string, any>>;
+    EXISTS (SELECT 1 FROM attachments a WHERE a.message_id = messages.id AND ${GEEN_BEELD}) AS att FROM messages WHERE user_id = ? AND folder = 'inbox'`).iterate(userId) as IterableIterator<Record<string, any>>;
   const hits: number[] = [];
   for (const m of rows) {
     if (pastBij(rule.conditions, m)) hits.push(m.id);

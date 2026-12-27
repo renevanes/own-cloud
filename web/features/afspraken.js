@@ -18,7 +18,7 @@ function veld(esc, i, w) {
 const lees = (el) => (el.type === "number" ? Number(el.value) : JSON.parse(el.value));
 
 /** De onderwerpen, in deze volgorde. Waar een regel bij hoort staat bij de regel zelf (`vak` in src/beleid/lijst.ts). */
-const VAKKEN = [["delen", "Delen en links"], ["toegang", "Inloggen en toegang"], ["bewaren", "Hoe lang iets blijft"], ["server", "Drukte en grenzen"], ["elders", "Onderdelen"]];
+const VAKKEN = [["delen", "Delen en links"], ["mail", "Mail"], ["toegang", "Inloggen en toegang"], ["bewaren", "Hoe lang iets blijft"], ["server", "Drukte en grenzen"], ["elders", "Onderdelen"]];
 
 /** Zet de regel met deze id open, met de blokken waar hij in zit. Op de telefoon staat er per laag hooguit één open. */
 function klap(plek, id) {

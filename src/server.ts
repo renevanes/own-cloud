@@ -121,6 +121,7 @@ import { taalSchermen } from "./taal/index.js";
 import { taalBerichten } from "./taal/berichten.js";
 import { webSchilRoutes } from "./webschil.js";
 import { huisstijlOpenbaar, huisstijlRoutes } from "./huisstijl/index.js";
+import { ondertekeningRoutes } from "./ondertekening/index.js";
 import { zoekRoutes } from "./zoeken.js";
 import { assistentRoutes } from "./assistent/index.js";
 import { bewerkenRoutes } from "./bestanden/bewerken.js";
@@ -273,7 +274,7 @@ export async function buildApp() {
   await app.register(async (s) => clusterRoutes(s));
   await app.register(async (s) => settingsRoutes(s));
   await app.register(async (s) => indelingRoutes(s));
-  await app.register(async (s) => huisstijlRoutes(s));
+  await app.register(async (s) => huisstijlRoutes(s)); await app.register(async (s) => ondertekeningRoutes(s));
   await app.register(async (s) => inrichtenRoutes(s));
   await app.register(async (s) => importRoutes(s));
   await app.register(async (s) => timeMachineRoutes(s));
