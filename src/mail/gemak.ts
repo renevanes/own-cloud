@@ -1,9 +1,10 @@
 import type { FastifyInstance } from "fastify";
 import { db } from "../db.js";
-import { requireAuth, uid } from "../auth.js";
+import { persoon, requireAuth, uid } from "../auth.js";
 import { integer, object, string } from "../apiContract.js";
 import { runtime } from "../cluster/runtime.js";
 import { mailOutOpen } from "./slot.js";
+import { isNamens } from "../machtigen/post.js";
 import { voorScherm, voorVak, zetEigenRegels, REGEL } from "../ondertekening/kern.js";
 import { zetEigen } from "../beleid/index.js";
 
@@ -39,7 +40,10 @@ async function view(userId: number) {
 type Away = { on: boolean; from?: number; until?: number; text?: string };
 export function gemakRoutes(app: FastifyInstance) {
   app.addHook("preHandler", requireAuth);
-  app.get("/api/mail/prefs", async (req) => view(uid(req)));
+  app.get("/api/mail/prefs", async (req) => {
+    const alles = await view(uid(req)); if (!isNamens(uid(req), persoon(req))) return alles;
+    return { signature: alles.signature, bedrijf: alles.bedrijf }; // namens een ander heb je alleen nodig wat er onder het bericht komt
+  });
   type Bedrijf = { aan?: boolean; naam?: string; functie?: string; telefoon?: string; groet?: string };
   app.put<{ Body: { signature?: string; away?: Away; bedrijf?: Bedrijf } }>("/api/mail/prefs", {
     schema: { body: object({ signature: string(2000), away: object({ on: { type: "boolean" }, from: integer(), until: integer(), text: string(5000) }, ["on"]),

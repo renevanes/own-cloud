@@ -1,4 +1,5 @@
 import { db } from "../db.js";
+import { magVerzoek } from "../machtigen/stand.js";
 
 /**
  * Extra en gedeelde postvakken.
@@ -43,18 +44,20 @@ export function wieMelden(userId: number): number[] {
 }
 
 /**
- * In wiens postvak loopt dit verzoek? Uit ?postvak=<nummer>, of uit het bericht of de bijlage in het adres.
+ * In wiens postvak loopt dit verzoek? Uit ?postvak=<nummer>, of uit het bericht of de bijlage in het adres. Dat kan ook het postvak van
+ * een ander mens zijn, als die jou dat toestaat (src/machtigen). `methode` null: een programma met een sleutel mag dat niet.
  * null = dit postvak bestaat niet voor deze persoon. Niet toegelaten berichten blijven van de persoon zelf, en die vindt ze niet.
  */
-export function kiesPostvak(person: number, url: string): number | null {
+export function kiesPostvak(person: number, url: string, methode: string | null = null): number | null {
   const [path, query = ""] = url.split("?", 2);
   if (!path.startsWith("/api/mail/")) return person;
+  const namens = (ander: number) => methode !== null && !postvak(ander) && magVerzoek(ander, person, methode, path);
   const item = /^\/api\/mail\/(messages|attachments)\/(\d{1,15})(?:\/|$)/.exec(path);
   if (item) {
     const owner = db.prepare(item[1] === "messages" ? "SELECT user_id FROM messages WHERE id = ?" : "SELECT m.user_id FROM attachments a JOIN messages m ON m.id = a.message_id WHERE a.id = ?").pluck().get(Number(item[2])) as number | undefined;
-    return owner !== undefined && owner !== person && isLid(owner, person) ? owner : person;
+    return owner !== undefined && owner !== person && (isLid(owner, person) || namens(owner)) ? owner : person;
   }
   const asked = new URLSearchParams(query).get("postvak");
   if (!asked || asked === "alle" || Number(asked) === person) return person;
-  return /^\d{1,15}$/.test(asked) && isLid(Number(asked), person) ? Number(asked) : null;
+  return /^\d{1,15}$/.test(asked) && (isLid(Number(asked), person) || namens(Number(asked))) ? Number(asked) : null;
 }
