@@ -1,5 +1,5 @@
 /**
- * Domeinen en adressen (Mijn cloud > Mensen): nog een domein bij deze cloud, en meer adressen voor een persoon of postvak
+ * Domeinen en adressen (Mijn cloud > Domein en mail): nog een domein bij deze cloud, en meer adressen voor een persoon of postvak
  * (src/domeinen). De app zet niets in de DNS; ze laat zien wat erin hoort en kijkt of het er staat.
  */
 import { icoon } from "/shared/iconen.js";
