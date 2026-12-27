@@ -1,0 +1,156 @@
+/** De ronde langs de gezondheid: controleren, veilige dingen zelf repareren, melden, en de stand naar de aanbieder. */
+import * as health from "../../health.js";
+import { lastSeq } from "../changelog.js";
+import { voorkeur } from "../profiel.js";
+import * as updates from "../updates.js";
+import { place } from "../places.js";
+import { kostenControles, kostenRonde, overzicht } from "../../kosten.js";
+import { firewalls, protectable } from "../firewall.js";
+import { domain } from "../../adres.js";
+import { createJob } from "../jobs.js";
+import { request } from "undici";
+import { VERSION } from "../../version.js";
+import { ips } from "./dns.js";
+import type { ClusterService } from "../service.js";
+
+export function healthInfo(cluster: ClusterService): health.ClusterInfo {
+  const pol = cluster.policy();
+  const db = cluster.db!;
+  const ready = cluster.nodes("status = 'ready'");
+  const last = lastSeq(db);
+  const drill = db.prepare("SELECT ts, level, message FROM cluster_events WHERE kind = 'drill' ORDER BY ts DESC LIMIT 1").get() as { ts: number; level: string; message: string } | undefined;
+  const peers = cluster.raft.peers;
+  return {
+    ...(cluster.cfg.dns.length ? cluster.dnsAdressen() : ips(cluster)),
+    dnsAutomatic: cluster.cfg.dns.length > 0,
+    dnsMail: cluster.cfg.dns.some((d) => !d.alleenAdressen),
+    ptrAutomatic: ready.some((n) => n.provider !== "manual" && !!cluster.cfg.providers[n.provider] && !!cluster.provider(n.provider).setPtr),
+    snapshotAgeH: cluster.lastSnapshotAt ? (Date.now() - cluster.lastSnapshotAt) / 3600e3 : null,
+    snapshotEveryH: pol.snapshotEveryHours,
+    stores: cluster.stores.map((s) => ({ name: s.name, country: s.config.country, purpose: s.purpose, lag: cluster.storeProgress.has(s.name) ? Math.max(0, last - cluster.storeProgress.get(s.name)!) : null })),
+    lastDrill: drill ? { ts: drill.ts, ok: drill.level === "info", message: drill.message } : null,
+    recovery: cluster.recoveryInfo(),
+    drillEveryDays: pol.drillEveryDays,
+    eenBackup: voorkeur(cluster)?.kopie === 0,
+    dataReady: ready.filter((n) => n.kind === "data").length,
+    witnessReady: ready.filter((n) => n.kind === "witness").length,
+    wantData: pol.minDataNodes,
+    wantWitness: pol.witnesses,
+    autoHeal: pol.autoHeal,
+    update: (() => { const u = updates.updateSummary(cluster); return { current: u.current, window: u.window, komt: u.komt, available: u.available, mode: u.mode, rustig: u.rustig, failed: u.failed?.version ? u.failed : null, running: !!u.running, proef: u.running?.proef ?? null, naar: u.running?.version ?? null, terug: !!u.running?.terug, teruggegaan: u.teruggegaan, checkError: u.checkError }; })(),
+    unreachable: ready.filter((n) => n.id !== cluster.self.id && Date.now() - (peers.get(n.id)?.lastContact ?? 0) > 30_000 && Date.now() - (cluster.raft.status().leaderSince ?? 0) > 30_000).map((n) => n.id),
+    schijven: ready.filter((n) => n.id !== cluster.self.id).flatMap((n) => { const r = updates.nodeInfos(cluster)[n.id]?.ruimte; return r ? [{ id: n.id, naam: place(n), ...r }] : []; }),
+    costs: cluster.costs ? kostenControles(overzicht(cluster.costs)) : [],
+    firewall: (() => { const f = firewalls(cluster); return protectable(cluster).map((n) => f[n.id]?.state ?? null); })(),
+  };
+}
+
+export async function healthFix(cluster: ClusterService, action: string) {
+  switch (action) {
+    case "dkim:generate":
+      health.generateDkim();
+      cluster.dnsDirty = true;
+      await cluster.syncDns();
+      return "DKIM-sleutel gemaakt en gepubliceerd";
+    case "dns:publish":
+      cluster.dnsDirty = true;
+      await cluster.syncDns();
+      return cluster.dnsDirty ? "Niet alle records konden worden bijgewerkt" : "DNS-records bijgewerkt";
+    case "ptr:set": {
+      let n = 0;
+      for (const node of cluster.nodes("status = 'ready' AND kind = 'data'")) {
+        if (node.provider === "manual" || !node.server_id) continue;
+        const p = cluster.provider(node.provider);
+        if (p.setPtr) { await p.setPtr({ serverId: node.server_id, ipv4: node.ipv4 ?? undefined, ipv6: node.ipv6 ?? undefined }, `mail.${domain()}`); n++; }
+      }
+      return `Reverse DNS ingesteld voor ${n} server(s)`;
+    }
+    case "update:run": {
+      const rel = updates.updateAvailable(cluster);
+      if (!rel) return "Alle servers zijn al bijgewerkt";
+      if (!updates.openUpdateJob(cluster)) { cluster.setSettingRaw("update_failed", ""); createJob(cluster, "update", { version: rel.version, image: rel.image, caddyImage: rel.caddyImage ?? null }); }
+      return `Je servers worden bijgewerkt naar versie ${rel.version}`;
+    }
+    case "drill:run": createJob(cluster, "drill", {}); return "Brandoefening gestart";
+    case "snapshot:run": createJob(cluster, "snapshot", {}); return "Back-up gestart";
+    default: throw new Error("Onbekende reparatie");
+  }
+}
+
+/** Elk kwartier op de leider: controleren, veilige dingen zelf repareren, melden bij veranderingen. */
+export async function healthRound(cluster: ClusterService) {
+  await cluster.refreshCosts().then((stand) => kostenRonde(stand)).catch((e) => console.error("kosten:", (e as Error).message));
+  let checks = await health.runChecks(cluster.healthInfo());
+  const auto: string[] = [];
+  const info = cluster.healthInfo();
+  if (info.dnsAutomatic) {
+    if (info.dnsMail && checks.some((c) => c.id === "dns.dkim" && c.fix?.action === "dkim:generate")) auto.push("dkim:generate");
+    else if (checks.some((c) => c.fix?.action === "dns:publish")) auto.push("dns:publish");
+  }
+  if (checks.some((c) => c.fix?.action === "ptr:set")) auto.push("ptr:set");
+  for (const a of auto) {
+    try { cluster.event("health", `Automatisch hersteld: ${await cluster.healthFix(a)}`); } catch (e) { cluster.event("health", `Automatisch herstel ${a} mislukt: ${(e as Error).message}`, "warn"); }
+  }
+  if (auto.length) checks = await health.runChecks(cluster.healthInfo());
+  const prev = health.previousHealth();
+  const { worse, fixed } = health.isMailNoticeDue(prev, checks);
+  health.rememberHealth(checks);
+  (await import("../../meldingen/rondes.js")).meldGezondheid(prev, checks);
+  const to = cluster.getSetting("alert_email");
+  if (to && (worse.length || fixed.length) && Object.keys(prev).length) {
+    const url = cluster.cfg.domain ? `https://cloud.${cluster.cfg.domain}` : null;
+    const subject = worse.length ? `Eigen Cloud: ${worse.length} ${worse.length === 1 ? "ding vraagt" : "dingen vragen"} aandacht` : "Eigen Cloud: alles weer in orde";
+    try {
+      const { sendNotice } = await import("../../mail/send.js");
+      await sendNotice(to, subject, health.noticeText(worse, fixed, url));
+      cluster.event("notice", `Melding gestuurd naar ${to}: ${subject}`);
+    } catch (e) {
+      cluster.event("notice", `Melding sturen mislukt: ${(e as Error).message}`, "warn");
+    }
+  }
+  await cluster.reportToDienst(checks).catch((e) => console.error("dienst-melding:", (e as Error).message));
+  if (cluster.due("gebruikscijfers", 6 * 3600e3)) await stuurCijfers(cluster).catch((e) => console.error("gebruikscijfers:", (e as Error).message));
+  return checks;
+}
+
+/** Welke functies gebruikt worden, van wie dat zelf aanzette: één optelling per afgelopen maand (src/cijfers). */
+export async function stuurCijfers(cluster: ClusterService) {
+  const r = dienst(cluster), { verstuurVerslag } = await import("../../cijfers/index.js");
+  await verstuurVerslag(r && (async (v) => {
+    const res = await request(`${r.url.replace(/\/$/, "")}/v1/orders/${r.orderId}/gebruik`, { method: "POST", headers: { "content-type": "application/json", authorization: `Token ${r.token}` }, body: JSON.stringify(v), headersTimeout: 15_000, bodyTimeout: 15_000 });
+    await res.body.dump(); return res.statusCode;
+  }));
+}
+
+/** Bij welke aanbieder deze cloud hoort, en met welke toegang. */
+export function dienst(cluster: ClusterService): { url: string; orderId: string; token: string } | null {
+  const raw = cluster.getSetting("dienst_report");
+  if (!raw) return null;
+  let r: { url: string; orderId: string; token: string };
+  try { r = JSON.parse(raw); } catch { return null; }
+  return /^https?:\/\//.test(r.url ?? "") && /^[A-Za-z0-9_-]{4,64}$/.test(r.orderId ?? "") && /^[0-9a-f]{64}$/i.test(r.token ?? "") ? r : null;
+}
+
+/**
+ * Abonnement bij een aanbieder: technische gezondheid melden (versie, problemen, opslaggebruik, aantal gebruikers,
+ * servers). Nooit inhoud. De aanbieder ziet zo een storing, en zijn klant krijgt er een bericht over.
+ */
+export async function reportToDienst(cluster: ClusterService, checks: health.Check[]) {
+  const regels = await import("../../beleid/dienst.js"), r = dienst(cluster);
+  if (!r) { if (!cluster.getSetting("dienst_report")) regels.wisRegels(); return; }
+  const { countUsers, storageUsage } = await import("../../users.js");
+  let storageUsedBytes = 0;
+  for (const u of storageUsage().values()) storageUsedBytes += u.total;
+  const bad = checks.filter((c) => c.status === "fail");
+  const body = {
+    version: VERSION(), healthy: bad.length === 0, problems: bad.map((c) => c.title).slice(0, 20), storageUsedBytes, users: countUsers(),
+    nodes: cluster.nodes().map((n) => ({ id: n.id, region: n.region, status: n.status })),
+    recovery: cluster.recoveryInfo(), kent: regels.kent(),
+  };
+  const res = await request(`${r.url.replace(/\/$/, "")}/v1/orders/${r.orderId}/health`, {
+    method: "POST", headers: { "content-type": "application/json", authorization: `Token ${r.token}` }, body: JSON.stringify(body), headersTimeout: 15_000, bodyTimeout: 15_000,
+  });
+  const antwoord = await res.body.json().catch(() => null);
+  if (res.statusCode >= 300) throw new Error(`aanbieder antwoordt ${res.statusCode}`);
+  regels.pasToe(antwoord);
+}
