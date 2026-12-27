@@ -104,6 +104,13 @@ app.post("/__test/onedrive", async () => {
   onedrive.staat.items.clear(); onedrive.map("project", "Project"); onedrive.zet("plan", { name: "Plan.txt", data: "plan", in: "project" }); onedrive.zet("brief", { name: "Brief.txt", data: "beste" }); onedrive.zet("nota", { name: "Notitieblok", soort: "pakket" }); return { geheim: onedrive.staat.geheim };
 });
 app.post<{ Body: { adres: string } }>("/__test/onedrive-ja", async (req) => ({ url: onedrive.log(req.body.adres) }));
+// En een nagebootste Dropbox.
+const { nepDropbox } = await import("../helpers/dropbox.js"), { DROPBOX } = await import("../../src/gdrive/dropbox.js"), dropbox = await nepDropbox();
+Object.assign(DROPBOX, { aanmelden: `${dropbox.basis}/auth`, token: `${dropbox.basis}/token`, basis: dropbox.basis, inhoud: dropbox.basis });
+app.post("/__test/dropbox", async () => {
+  dropbox.staat.items.clear(); dropbox.map("/Project"); dropbox.zet("/Project/Plan.txt", "plan"); dropbox.zet("/Brief.txt", "beste"); return { geheim: dropbox.staat.geheim };
+});
+app.post<{ Body: { adres: string } }>("/__test/dropbox-ja", async (req) => ({ url: dropbox.log(req.body.adres) }));
 // Een melding van een onderdeel naar keuze.
 const { meld } = await import("../../src/meldingen/index.js");
 app.post<{ Body: { soort: string; titel: string; tekst: string; link: string } }>("/__test/melding", async (req) => ({ ok: !!meld(1, req.body.soort, req.body) }));

@@ -12,7 +12,7 @@ const { buildApp } = await import("../src/server.js");
 const { setPassword, createToken } = await import("../src/auth.js");
 const { db } = await import("../src/db.js");
 const { drainInkoop } = await import("../src/inkoop/index.js");
-const { leesCsv, leesDossier } = await import("../src/inkoop/overzetten.js");
+const { leesDossier } = await import("../src/inkoop/overzetten.js"), { leesCsv } = await import("../src/csv.js");
 
 let app: Awaited<ReturnType<typeof buildApp>>, eigenaar = "", lid = "";
 const call = (method: string, url: string, payload?: unknown, token = eigenaar) => app.inject({ method: method as "GET", url, payload: payload as never, headers: { authorization: `Bearer ${token}` } });

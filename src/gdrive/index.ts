@@ -1,6 +1,6 @@
 /**
  * Google Drive, OneDrive of andere opslag bijhouden: eenrichting, van die dienst naar je cloud. Aanmelden gaat via Koppelingen. Hoe we elke
- * dienst lezen staat in google.ts, onedrive.ts en webdav.ts (lezer.ts zegt wat zo'n lezer moet kunnen). Hieronder staat Google; voor de
+ * dienst lezen staat in google.ts, onedrive.ts, dropbox.ts en webdav.ts (lezer.ts zegt wat zo'n lezer moet kunnen). Hieronder staat Google; voor de
  * andere geldt hetzelfde.
  *
  * Eerst zetten we alles wat er in Drive staat op een rij (alleen namen en datums, gdrive_ding). Daarna bepaalt de keuze (keuze.ts) wat er
@@ -135,17 +135,28 @@ async function leesMap(b: Bron, k: Koppeling, id: string) {
     } while (blad);
   }
 }
+/** Weggegooid en meteen opnieuw neergezet: bij de dienst een nieuw nummer, hier hetzelfde bestand of dezelfde map. */
+function hernummer(b: Bron, paren: [was: string, nu: string][]) {
+  const zet = db.prepare("UPDATE OR IGNORE gdrive_ding SET drive_id = ? WHERE koppeling_id = ? AND drive_id = ?"), onder = db.prepare("UPDATE gdrive_ding SET ouder = ? WHERE koppeling_id = ? AND ouder = ?");
+  db.transaction(() => {
+    const nieuw = new Map(paren), nr = (id: string) => nieuw.get(id) ?? id, k = leesKeuze(b.keuze);
+    for (const [was, nu] of paren) if (zet.run(nu, b.koppeling_id, was).changes) onder.run(nu, b.koppeling_id, was);
+    // Wie juist deze map aan- of uitzette, bedoelt nu de nieuwe.
+    if (k.mappen.some((m) => nieuw.has(m.id) || m.ouders.some((o) => nieuw.has(o)))) { b.keuze = JSON.stringify({ ...k, mappen: k.mappen.map((m) => ({ ...m, id: nr(m.id), ouders: m.ouders.map(nr) })) }); zetBron(b.koppeling_id, { keuze: b.keuze }); }
+  })();
+}
 async function leesVeranderd(b: Bron, k: Koppeling, tot: number) {
   const l = lezerVan(b), alles = !b.gekeken;
   for (;;) {
-    const r = await l.veranderd(k, b.token!, { alles }), nieuweMappen: string[] = [], weg: string[] = [], er: DriveDing[] = [];
+    const r = await l.veranderd(k, b.token!, { alles }), nieuweMappen: string[] = [], weg: string[] = [], er: DriveDing[] = [], anderNummer: [was: string, nu: string][] = [];
     if (!bron(b.koppeling_id)) return;
     for (const v of r.lijst) {
       if (!v.fileId) continue;
       if (v.removed || !v.file || v.file.trashed) { weg.push(v.fileId); continue; }
       if (v.file.mimeType === MAP && !l.mappenZelf) { const was = dingVan(b.koppeling_id, v.fileId); if (!was || was.weg) nieuweMappen.push(v.fileId); }
-      er.push(v.file);
+      er.push(v.file); if (v.was) anderNummer.push([v.was, v.fileId]);
     }
+    if (anderNummer.length) hernummer(b, anderNummer);
     for (const m of nieuweMappen) await leesMap(b, k, m);
     bewaar(b, er);
     const zetWeg = db.prepare("UPDATE gdrive_ding SET weg = 1 WHERE koppeling_id = ? AND drive_id = ?");
@@ -177,7 +188,8 @@ const leeft = (id: number | null) => { const f = id === null ? undefined : getFi
 const bezet = (id: number) => !!db.prepare("SELECT 1 FROM gdrive_ding WHERE file_id = ?").get(id);
 /** Takeout maakt van sommige tekens in een naam een streepje. */
 const namen = (naam: string) => [...new Set([netteNaam(naam), netteNaam(naam.replace(/[<>:"/\\|?*&%'#~]/g, "_"))])];
-const naamVan = (d: Ding) => { const ext = alsBestand(d.soort)?.[1] ?? ""; return d.naam.toLowerCase().endsWith(ext) ? d.naam : d.naam + ext; };
+/** Dropbox zet achter een document van Google of Paper waar het vandaan komt; hier hoort er het achtervoegsel van het echte bestand. */
+const naamVan = (d: Ding) => { const ext = alsBestand(d.soort)?.[1] ?? "", naam = ext ? d.naam.replace(/\.(?:papert?|gdoc|gsheet|gslides)$/i, "") || d.naam : d.naam; return naam.toLowerCase().endsWith(ext) ? naam : naam + ext; };
 
 /** De map hier die bij een map in Drive hoort. Bestaat hij nog niet, dan maken we hem. */
 function mapVoor(b: Bron, id: string | null, diep = 0): number {

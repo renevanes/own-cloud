@@ -18,11 +18,9 @@ import { db } from "../db.js";
 import { fout, registreerKoppeling, type Koppeling, type Velden } from "../koppelingen/basis.js";
 import { stuurStroom, veiligAdres } from "../veiligophalen.js";
 import { MAP, PAKKET } from "./keuze.js";
-import { bijAanmelden, DaarWeg, Later, netwerk, registreerLezer, Verlopen, wachttijd, type DriveDing, type Lijst, type Verandering } from "./lezer.js";
+import { bijAanmelden, DaarWeg, Later, netwerk, OPSLAG, registreerLezer, Verlopen, wachttijd, type DriveDing, type Lijst, type Verandering } from "./lezer.js";
 
 export const OPSLAG_FEATURE = "opslag-bijhouden-v1";
-/** Onder deze dienst staan ze samen op één scherm. */
-export const OPSLAG = "opslag-server";
 const MIN = 60_000, UUR = 60 * MIN, DAG = 24 * UUR;
 
 // ───────── Wat er in een map staat ─────────
@@ -97,7 +95,9 @@ async function nummers(k: Koppeling, ouder: string, items: Item[], kinderen: Rij
   }
   if (!los.length) return uit;
   const opNaam = new Map([...kinderen].sort((a, b) => b.weg - a.weg).map((r) => [`${r.is_map} ${r.naam}`, r])), nieuw: Item[] = [];
-  for (const i of los) { const r = opNaam.get(`${i.map ? 1 : 0} ${i.naam}`); if (r) uit.set(i, r.drive_id); else nieuw.push(i); }
+  // Daar weggegooid is hier bewaard gebleven. Komt er later iets anders met dezelfde naam, dan komt dat er niet voor in de plaats.
+  const anders = (i: Item, r: Rij) => !!r.weg && !r.is_map && r.versie !== versieVan(i);
+  for (const i of los) { const r = opNaam.get(`${i.map ? 1 : 0} ${i.naam}`); if (r && !anders(i, r)) uit.set(i, r.drive_id); else nieuw.push(i); }
   if (!nieuw.length) return uit;
   // Hier hernoemd: weg onder de oude naam, met dezelfde grootte en tijd.
   const namen = new Set(los.map((i) => `${i.map ? 1 : 0} ${i.naam}`)), over = kinderen.filter((r) => !r.weg && !namen.has(`${r.is_map} ${r.naam}`)), nu = new Set<string>();

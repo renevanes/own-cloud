@@ -1,0 +1,17 @@
+{
+ "account_info.read files.metadata.read files.content.read": "account_info.read files.metadata.read files.content.read",
+ "Dropbox": "Dropbox",
+ "Nieuwe en gewijzigde bestanden uit Dropbox komen vanzelf in je cloud. Bij Dropbox verandert er niets. Je geeft alleen toestemming om te lezen. Van een werkaccount komt je eigen map mee, de teammappen niet.": "New and changed files from Dropbox come into your cloud by themselves. Nothing changes at Dropbox. You only give permission to read. From a work account your own folder comes along, the team folders don't.",
+ "Maak bij Dropbox een app: kies Scoped access en Full Dropbox, en geef hem een naam, zoals Eigen Cloud met je eigen naam erachter.": "Create an app at Dropbox: choose Scoped access and Full Dropbox, and give it a name, such as Eigen Cloud followed by your own name.",
+ "Plak bij Settings, onder Redirect URIs, het adres voor de app dat hieronder staat en kies Add.": "Under Settings, at Redirect URIs, paste the address for the app shown below and choose Add.",
+ "Zet bij Permissions een vinkje bij files.metadata.read en files.content.read, en kies Submit. Doe dit voordat je je aanmeldt.": "Under Permissions, tick files.metadata.read and files.content.read, and choose Submit. Do this before you sign in.",
+ "Vul de App key en het App secret van Settings hieronder in.": "Enter the App key and the App secret from Settings below.",
+ "App key": "App key",
+ "App secret": "App secret",
+ "Je app bij Dropbox mag nog niet lezen. Zet bij Permissions de vinkjes aan en meld je opnieuw aan.": "Your app at Dropbox isn't allowed to read yet. Turn on the ticks under Permissions and sign in again.",
+ "Dit staat niet meer in Dropbox.": "This is no longer in Dropbox.",
+ "Dropbox geeft dit bestand niet door, om de rechten van een ander.": "Dropbox doesn't pass on this file because of someone else's rights.",
+ "Dropbox kan hier geen bestand van maken.": "Dropbox can't make a file of this.",
+ "Dropbox laat dit niet toe. Bij een account van je werk moet de beheerder misschien eerst akkoord geven.": "Dropbox doesn't allow this. For a work account, the administrator may have to approve it first.",
+ "Dropbox gaf een fout ({0}).": "Dropbox gave an error ({0})."
+}

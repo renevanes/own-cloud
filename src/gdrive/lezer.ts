@@ -1,6 +1,6 @@
 /**
  * Wat een dienst moet kunnen om bijgehouden te worden (index.ts doet de rest). Elke dienst heeft een eigen bestand: google.ts, onedrive.ts,
- * webdav.ts.
+ * dropbox.ts, webdav.ts.
  * Een lezer kan alleen lezen: bij de dienst zelf verandert of verdwijnt er nooit iets.
  */
 import type { Readable } from "node:stream";
@@ -8,7 +8,8 @@ import type { Koppeling } from "../koppelingen/basis.js";
 
 /** Een bestand of map bij de dienst. Mappen hebben MAP (keuze.ts) als soort. `versie` verandert zodra de inhoud anders is. */
 export interface DriveDing { id: string; name: string; mimeType: string; parents?: string[]; size?: string | number; modifiedTime?: string; viewedByMeTime?: string; sha256Checksum?: string; versie?: string; trashed?: boolean; capabilities?: { canDownload?: boolean } }
-export interface Verandering { fileId?: string; removed?: boolean; file?: DriveDing }
+/** `was`: hetzelfde bestand of dezelfde map had hiervoor dit nummer. */
+export interface Verandering { fileId?: string; removed?: boolean; file?: DriveDing; was?: string }
 export interface Lijst { dingen: DriveDing[]; blad: string | null }
 export interface Lezer {
   /** Zo heet het in een zin en als map in Bestanden: "Google Drive". */
@@ -38,6 +39,8 @@ export interface Lezer {
   /** Zo lang zit er tussen twee keer kijken (ms). Zonder dit: tien minuten. */
   elke?: (token: string | null) => number;
 }
+/** Onder deze dienst staan alle diensten van het scherm "Andere opslag bijhouden" samen. */
+export const OPSLAG = "opslag-server";
 const lezers = new Map<string, Lezer>();
 export const registreerLezer = (dienst: string, l: Lezer) => { lezers.set(dienst, l); };
 export const lezer = (dienst: string) => lezers.get(dienst);

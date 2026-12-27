@@ -110,7 +110,7 @@
       <div id="contactInvites"></div>
       <form id="contactForm" class="form narrow-form"><input name="id" type="hidden"><input name="revision" type="hidden">
         <label>Naam<input name="name" required maxlength="1000"></label><label>E-mailadres<input name="email" type="email" maxlength="320"></label><label>Telefoon<input name="phone" type="tel" maxlength="100"></label>
-        <div class="row"><button class="primary">Contact opslaan</button><button type="reset" class="ghost">Nieuw contact</button><a href="/api/contacts/export.vcf" class="btn ghost">Exporteren</a></div>
+        <div class="row"><button class="primary">Contact opslaan</button><button type="reset" class="ghost">Nieuw contact</button><button type="button" class="ghost" id="contactBestand">Uit een bestand</button><a href="/api/contacts/export.vcf" class="btn ghost">Exporteren</a></div>
       </form><p id="contactMessage" role="status"></p><ul id="contactList" class="feature-list"></ul>
     </main>
 
@@ -521,9 +521,9 @@
           <li>Download de zip-bestanden en kies ze hieronder. Je hoeft ze niet uit te pakken.</li>
         </ol>
         <label class="dropzone" id="dropzone" data-nofold>
-          <input type="file" id="takeoutInput" multiple accept=".zip,.mbox,.eml,.ics,.vcf" hidden>
+          <input type="file" id="takeoutInput" multiple accept=".zip,.mbox,.eml,.ics,.vcf,.csv" hidden>
           <span class="dz-title">Kies je Takeout-bestanden</span>
-          <span class="muted"><span class="dz-sleep">of sleep ze hierheen · </span>.zip, .mbox, .eml, .ics of .vcf</span>
+          <span class="muted"><span class="dz-sleep">of sleep ze hierheen · </span>.zip, .mbox, .eml, .ics, .vcf of .csv</span>
         </label>
         <p class="muted"><small id="importRuimte"></small></p>
         <ul id="uploadList" class="uploads"></ul>

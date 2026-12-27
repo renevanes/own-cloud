@@ -108,6 +108,8 @@ test("een server die alleen naam, grootte en tijd geeft: hernoemen en verplaatse
   kaal.staat.opgehaald.length = 0; kaal.naar(n, { in: kaal.top }); await ronde(); assert.deepEqual([boom("Schijf")["Hernoemd/A nieuw.txt"], boom("Schijf")["Foto's 2026/Hernoemd/A nieuw.txt"]], ["aaa", undefined]); assert.deepEqual(kaal.staat.opgehaald, []); assert.equal(zoek("Schijf", "Hernoemd", "A nieuw.txt").id, wasA);
   // Een nieuw bestand op een oude naam is een ander bestand.
   kaal.naar(a, { naam: "A.txt" }); kaal.zet("A nieuw.txt", "weer een ander", n); await ronde(); assert.deepEqual([boom("Schijf")["Hernoemd/A.txt"], boom("Schijf")["Hernoemd/A nieuw.txt"]], ["aaa", "weer een ander"]); assert.equal(c.data, "cccc");
+  // Daar weggegooid blijft hier staan, ook als er later iets anders met dezelfde naam komt. Komt precies hetzelfde terug, dan is het hetzelfde.
+  const d = [...kaal.knopen].find((x) => x.naam === "D.txt")!, los = () => Object.values(boom("Schijf")).filter((x) => /^ddd|^iets$/.test(x)).sort(); kaal.weg(d); await ronde(); kaal.knopen.add(d); await ronde(); assert.deepEqual(los(), ["ddd"]); kaal.weg(d); await ronde(); kaal.zet("D.txt", "iets"); await ronde(); assert.deepEqual(los(), ["ddd", "iets"]);
   db.prepare("UPDATE gdrive_bron SET token = json_set(token, '$.n', 1000)").run(); assert.equal((await stand(id)).elke, 6 * 3_600_000, "duizend mappen: elke zes uur"); assert.equal(kaal.staat.anders, 0); await doe("DELETE", `/api/koppelingen/${id}`); await ronde();
 });
 

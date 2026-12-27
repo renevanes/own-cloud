@@ -10,7 +10,8 @@ function maak() {
 
   /** Een lange titel wordt kleiner en mag over twee regels, in plaats van dat het eind wegvalt. */
   function past() { titel.classList.remove("lang"); titel.classList.toggle("lang", titel.scrollWidth > titel.clientWidth); }
-  addEventListener("resize", past);
+  // Ook als er een knop naast komt, of het lettertype pas later binnen is.
+  new ResizeObserver(past).observe(titel); document.fonts?.ready.then(past);
 
   function bij() {
     if (!tab) return;
