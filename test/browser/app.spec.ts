@@ -126,18 +126,19 @@ test.describe("zonder offline werker, zodat de test antwoorden kan aanpassen", (
   });
 });
 
-test("Meer: one grouped list on a phone, every part opens with a way back, and the tabs sit at the bottom", async ({ page }) => {
+test("Instellingen: one grouped list on a phone, every part opens with a way back, and the tabs sit at the bottom", async ({ page }) => {
   const errors: string[] = []; page.on("pageerror", (e) => errors.push(e.message));
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto("/#mail"); await expect(page.locator("#app")).toBeVisible();
   const bar = await page.locator(".topbar").boundingBox(); expect(bar!.y).toBeGreaterThan(700);
   await expect(page.locator('[data-tab="contacten"]')).toBeHidden();
-  await page.locator('[data-tab="instellingen"]').click();
-  await expect(page.locator("#meerList")).toContainText("Mijn cloud");
+  // Bij Mail opent het tandwiel de instellingen van Mail; onderaan staan ze allemaal.
+  await page.locator("#kopTandwiel").click(); await page.locator('.settings-sec:not([hidden]) .menu-voet[href="#instellingen"]').click();
+  await expect(page.locator("#beginList")).toContainText("Mijn cloud");
   await expect(page.locator("#settingsNav")).toBeHidden();
   // Ook de lijst zelf is kort: wat bij elkaar hoort, staat een laag dieper.
-  await expect(page.locator('#meerList a[href="#instellingen/beveiliging"]')).toHaveCount(0);
-  await page.locator('#meerList a[href="#instellingen/ik"]').click();
+  await expect(page.locator('#beginList a[href="#instellingen/beveiliging"]')).toHaveCount(0);
+  await page.locator('#beginList a[href="#instellingen/ik"]').click();
   await page.locator('.settings-sec:not([hidden]) a[href="#instellingen/beveiliging"]').click();
   // Op de telefoon is elk onderdeel een uitklapblok; er staat er hooguit één open.
   await expect(page.locator("#mfaForm")).toBeHidden();
@@ -148,8 +149,8 @@ test("Meer: one grouped list on a phone, every part opens with a way back, and t
   await page.locator("details.fold summary", { hasText: "Tweede inlogstap" }).click();
   await page.locator("#kopTerug").click(); await expect(page.locator("#schermTitel")).toHaveText("Jouw account");
   await page.locator("#kopTerug").click();
-  await expect(page.locator("#meerList")).toBeVisible();
-  await page.locator('#meerList a[href="#contacten"]').click();
+  await expect(page.locator("#beginList")).toBeVisible();
+  await page.locator('[data-tab="meer"]').click(); await page.locator('#meerList a[href="#contacten"]').click();
   await expect(page.locator("#contactForm")).toBeHidden();
   await page.locator("#tab-contacten button", { hasText: "Nieuw" }).click();
   await expect(page.locator("#contactForm")).toBeVisible();
@@ -187,8 +188,8 @@ test("the error log shows what the phone sent, groups repeats, and reports scree
   const crash = (at: number, regel: number) => ({ soort: "CRASH", at, versie: "1.45", tekst: `Draad: main\njava.lang.NullPointerException: <img src=x>\n\tat nl.eigencloud.app.MainActivity.open(MainActivity.java:${regel})` });
   const now = Date.now();
   expect((await request.post("/api/fouten", { headers: auth, data: { toestel: "Fairphone 5", android: "14", fouten: [crash(now - 9000, 1), crash(now - 1000, 2)] } })).ok()).toBeTruthy();
-  await page.goto("/#instellingen/meer"); await page.reload();
-  await expect(page.locator('#meerList a[href="#instellingen/hulp"]')).toContainText("2 nieuw"); await page.locator('#meerList a[href="#instellingen/hulp"]').click();
+  await page.goto("/#instellingen"); await page.reload();
+  await expect(page.locator('#beginList a[href="#instellingen/hulp"]')).toContainText("2 nieuw"); await page.locator('#beginList a[href="#instellingen/hulp"]').click();
   const row = page.locator('.settings-sec:not([hidden]) a[href="#instellingen/fouten"]'); await expect(row).toContainText("2 nieuw"); await row.click();
   const item = page.locator("#foutenLijst details"); await expect(item).toHaveCount(1); await expect(item).toContainText("2 keer");
   expect(await schermen(page)).toBeLessThan(1.1);

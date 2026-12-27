@@ -10,11 +10,17 @@ import { features } from "./onderdelen.js";
 import { initNodes } from "./servers.js";
 
 export const loaded = {};
-const TABS = ["vandaag", "meldingen", "mail", "agenda", "fotos", "bestanden", "taken", "notities", "contacten", "thuis", "werk", "nodes", "instellingen", "zoeken", "assistent", "deel"];
+const TABS = ["vandaag", "meldingen", "mail", "agenda", "fotos", "bestanden", "taken", "notities", "contacten", "thuis", "werk", "nodes", "meer", "instellingen", "zoeken", "assistent", "deel"];
+/** Adressen van voor 28 december 2026, toen Instellingen nog onder Meer hing: in oude meldingen, links en de app. */
+const VERHUISD = { "instellingen/meer": "instellingen", "instellingen/voorkeuren": "instellingen", "instellingen/uitbreidingen": "meer", "instellingen/apps": "meer/anderen" };
 export function switchTab(target) {
+  target = VERHUISD[target] ?? target;
   let [tab, sub] = String(target).split("/");
-  if (!TABS.includes(tab) || $(`.tabs [data-tab="${tab}"]`)?.hidden && tab !== "nodes") tab = "vandaag"; // ook een onderdeel dat uit staat
-  if (tab === "nodes" && me && !me.owner) [tab, sub] = ["instellingen", "meer"]; // servers zijn van de eigenaar
+  if (!TABS.includes(tab)) tab = "vandaag";
+  // Een app die je niet hebt: laat zien wat hij doet, met de knop om hem toe te voegen.
+  if (tab === "deel" && !me?.onderdelen?.includes(sub)) tab = "meer";
+  if (["thuis", "werk"].includes(tab) && $(`.tabs [data-tab="${tab}"]`).hidden) [tab, sub] = ["meer", tab];
+  if (tab === "nodes" && me && !me.owner) [tab, sub] = ["instellingen", ""]; // servers zijn van de eigenaar
   if (["meldingen", "thuis", "werk", "deel", "bestanden"].includes(tab)) sub = String(target).slice(tab.length + 1); // kan zelf een pad zijn, zoals agenda/12/1766…
   const album = tab === "fotos" && sub === "album" ? Number(String(target).split("/")[2]) : 0; if (tab === "fotos") sub = ""; // #fotos/album/12, vanuit zoeken of een melding
   if (tab !== "deel") features.uitbreidingen.leave();
@@ -34,7 +40,7 @@ export function switchTab(target) {
   }
   if (album) showAlbum(album).then(() => { if (!ph.album) melding("Dit album is er niet meer."); });
   features.verversen.open(tab); features.cijfers.open(tab, sub);
-  if (tab === "instellingen") showSettings(sub || "meer");
+  if (tab === "instellingen") showSettings(sub || "begin");
   features.bovenbalk.open(tab); features.menu.tandwiel(tab); features.vantelefoon.open(tab);
   $("#zoekKnop").classList.toggle("active", tab === "zoeken");
   $("#belKnop").classList.toggle("active", tab === "meldingen");
@@ -42,7 +48,7 @@ export function switchTab(target) {
   if (tab === "zoeken") features.zoeken.show();
   if (tab === "deel") return features.uitbreidingen.show(sub);
   if (mail.vanZoeken) { mail.vanZoeken = false; $("#tab-mail").classList.remove("reading"); }
-  if (["vandaag", "meldingen", "bestanden", "taken", "notities", "assistent", "thuis", "werk"].includes(tab)) return features[tab].show(sub);
+  if (["vandaag", "meldingen", "bestanden", "taken", "notities", "assistent", "thuis", "werk", "meer"].includes(tab)) return features[tab].show(sub);
 }
 
 /** De knoppen op dit scherm; app.js roept dit één keer aan. */

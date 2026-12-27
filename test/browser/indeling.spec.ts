@@ -18,7 +18,7 @@ test.beforeEach(async ({ request, page }) => {
 test.afterEach(() => expect(fouten).toEqual([]));
 
 test("de balk op de telefoon: weghalen, toevoegen, verschuiven en slepen; wat weg is staat onder Meer", async ({ page }) => {
-  expect(await balk(page)).toEqual(["vandaag", "mail", "agenda", "fotos", "bestanden", "instellingen"]);
+  expect(await balk(page)).toEqual(["vandaag", "mail", "agenda", "fotos", "bestanden", "meer"]);
   await page.locator('.tabs [data-tab="mail"]').dispatchEvent("contextmenu"); // lang indrukken
   const lijst = page.locator('.indeling[data-deel="telefoon"]'); await expect(lijst.locator("li")).toHaveCount(5);
   // Vol, en toch zie je alle apps: na een tik kies je welke knop ervoor weggaat.
@@ -26,7 +26,7 @@ test("de balk op de telefoon: weghalen, toevoegen, verschuiven en slepen; wat we
   await foto(page, "indeling-balk");
   let klaar = bewaard(page); await lijst.locator('[data-id="fotos"] [data-doe="weg"]').click(); await klaar;
   klaar = bewaard(page); await page.locator('[data-erbij="taken"]').click(); await klaar;
-  expect(await balk(page)).toEqual(["vandaag", "mail", "agenda", "bestanden", "taken", "instellingen"]);
+  expect(await balk(page)).toEqual(["vandaag", "mail", "agenda", "bestanden", "taken", "meer"]);
   klaar = bewaard(page); await lijst.locator('[data-id="mail"] [data-doe="omhoog"]').click(); await klaar;
   await expect(lijst.locator('[data-id="mail"] [data-doe="weg"]')).toBeFocused();
   // Slepen met een echte vinger: Taken naar boven.
@@ -36,9 +36,9 @@ test("de balk op de telefoon: weghalen, toevoegen, verschuiven en slepen; wat we
   for (let i = 1; i <= 20; i++) await cdp.send("Input.dispatchTouchEvent", { type: "touchMove", touchPoints: [{ x, y: y + ((eind - y) * i) / 20 }] });
   await foto(page, "indeling-slepen");
   await cdp.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] }); await klaar;
-  const nu = ["taken", "mail", "vandaag", "agenda", "bestanden", "instellingen"]; expect(await balk(page)).toEqual(nu);
+  const nu = ["taken", "mail", "vandaag", "agenda", "bestanden", "meer"]; expect(await balk(page)).toEqual(nu);
   await page.reload(); await expect(page.locator("#app")).toBeVisible(); expect(await balk(page)).toEqual(nu);
-  await page.locator('.tabs [data-tab="instellingen"]').click(); await page.locator('#meerList a[href="#fotos"]').click(); await expect(page.locator("#tab-fotos")).toBeVisible();
+  await page.locator('.tabs [data-tab="meer"]').click(); await page.locator('#meerList a[href="#fotos"]').click(); await expect(page.locator("#tab-fotos")).toBeVisible();
   // De computer heeft een eigen balk.
   await page.setViewportSize({ width: 1280, height: 900 }); await expect.poll(async () => (await balk(page)).slice(0, 5)).toEqual(["zoeken", "meldingen", "vandaag", "mail", "agenda"]);
 });
@@ -48,9 +48,9 @@ test("alle apps kunnen in de balk: een uitbreiding, een app van een ander, een s
   const { lijst } = await (await request.get("/api/apps", { headers: kop })).json(), weekblad = lijst.find((x: any) => x.naam === "Weekblad");
   const { nr } = await (await request.post("/api/apps", { headers: kop, data: { pakket: weekblad.pakket, rechten: weekblad.rechten.map((r: any) => r.id) } })).json();
   await page.addInitScript(() => { const w = window as any; w.geopend = 0; w.EigenPhone = { info: () => "{}", set() {}, appVenster() {}, openConsole: () => { w.geopend++; } }; });
-  await page.reload(); await page.locator('.tabs [data-tab="instellingen"]').click();
+  await page.reload(); await page.locator('.tabs [data-tab="meer"]').click();
   await expect(page.locator("#meerList [data-app]")).toHaveText("Weekblad"); await expect(page.locator('#meerList a[href="#thuis/boodschappen"]')).toHaveCount(0); // staat al bij Gezin
-  await page.locator("#meerList .menu-voet").click();
+  await page.locator('#meerList a[href="#instellingen/indeling"]').click();
   // Ruil een knop om; de app staat soms een blad verder.
   const scherm = page.locator('.settings-sec[data-sec="indeling"]'), ruil = async (nieuw: string, weg: string) => {
     while (await scherm.locator('[data-blad="-1"]:enabled').count()) await scherm.locator('[data-blad="-1"]').click();
@@ -59,7 +59,7 @@ test("alle apps kunnen in de balk: een uitbreiding, een app van een ander, een s
   };
   await foto(page, "indeling-alle-apps");
   await ruil("thuis-boodschappen", "vandaag"); await ruil("deel-vragenlijsten", "agenda"); await ruil(`app-${nr}`, "fotos"); await ruil("beheer", "bestanden");
-  const nu = ["thuis-boodschappen", "mail", "deel-vragenlijsten", `app-${nr}`, "beheer", "instellingen"]; expect(await balk(page)).toEqual(nu); // op de plek van de oude
+  const nu = ["thuis-boodschappen", "mail", "deel-vragenlijsten", `app-${nr}`, "beheer", "meer"]; expect(await balk(page)).toEqual(nu); // op de plek van de oude
   await page.reload(); await expect(page.locator("#app")).toBeVisible(); expect(await balk(page)).toEqual(nu); await foto(page, "balk-alle-apps");
   await page.locator('.tabs [data-tab="thuis-boodschappen"]').click(); await expect(page.locator("#tab-thuis")).toBeVisible(); expect(await page.evaluate(() => location.hash)).toBe("#thuis/boodschappen");
   await expect(page.locator(".tabs .active")).toHaveAttribute("data-tab", "thuis-boodschappen");
@@ -68,7 +68,7 @@ test("alle apps kunnen in de balk: een uitbreiding, een app van een ander, een s
   await page.locator(`.tabs [data-tab="app-${nr}"]`).click(); await expect(page.frameLocator("#appVenster iframe").locator("section")).toHaveCount(7); await page.locator('#appVenster [data-act="sluit"]').click();
   // Weg is weg: een verwijderde app en een onderdeel dat uit gaat laten geen dode knop achter.
   await request.delete(`/api/apps/${nr}`, { headers: kop }); await request.put("/api/gebruik", { headers: kop, data: { soort: "alleen" } });
-  await page.reload(); await expect(page.locator("#app")).toBeVisible(); expect(await balk(page)).toEqual(["mail", "deel-vragenlijsten", "beheer", "instellingen"]);
+  await page.reload(); await expect(page.locator("#app")).toBeVisible(); expect(await balk(page)).toEqual(["mail", "deel-vragenlijsten", "beheer", "meer"]);
 });
 
 test("Vandaag: blokken erbij, eraf en in je eigen volgorde, en alles past nog op het scherm", async ({ page, request }) => {
@@ -107,11 +107,11 @@ test("op de computer: een eigen linkerbalk, met de kluis erbij en zoeken eruit",
   await page.setViewportSize({ width: 1280, height: 900 }); await page.goto("/#instellingen/indeling");
   let klaar = bewaard(page); await page.locator('[data-deel="computer"] [data-id="meldingen"] [data-doe="weg"]').click(); await klaar;
   klaar = bewaard(page); await page.locator('[data-erbij="kluis"]').click(); await klaar;
-  const nu = await balk(page); expect(nu).not.toContain("meldingen"); expect(nu.slice(-2)).toEqual(["kluis", "instellingen"]);
+  const nu = await balk(page); expect(nu).not.toContain("meldingen"); expect(nu.slice(-3)).toEqual(["kluis", "meer", "instellingen"]);
   await foto(page, "indeling-computer");
-  await page.setViewportSize({ width: 1280, height: 600 }); await expect(page.locator('.tabs [data-tab="instellingen"]')).toBeInViewport({ ratio: 0.95 }); // Meer blijft in beeld (op een halve pixel afronding na)
+  await page.setViewportSize({ width: 1280, height: 600 }); await expect(page.locator('.tabs [data-tab="meer"]')).toBeInViewport({ ratio: 0.95 }); await expect(page.locator('.tabs [data-tab="instellingen"]')).toBeInViewport({ ratio: 0.95 }); // Meer en Instellingen blijven in beeld (op een halve pixel afronding na)
   await page.setViewportSize({ width: 1280, height: 900 });
-  await page.locator('.tabs [data-tab="instellingen"]').click(); await expect(page.locator('#meerList a[href="#meldingen"]')).toBeVisible();
+  await page.locator('.tabs [data-tab="meer"]').click(); await expect(page.locator('#meerList a[href="#meldingen"]')).toBeVisible();
   await page.locator('.tabs [data-tab="kluis"]').click(); await expect(page).toHaveURL(/\/kluis\/$/);
-  await page.setViewportSize({ width: 360, height: 740 }); await page.goto("/"); await expect.poll(() => balk(page)).toEqual(["vandaag", "mail", "agenda", "fotos", "bestanden", "instellingen"]); // de pagina is er eerder dan de balk
+  await page.setViewportSize({ width: 360, height: 740 }); await page.goto("/"); await expect.poll(() => balk(page)).toEqual(["vandaag", "mail", "agenda", "fotos", "bestanden", "meer"]); // de pagina is er eerder dan de balk
 });

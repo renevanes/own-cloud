@@ -12,13 +12,13 @@ export interface Instelling {
   strengst?: (a: any, b: any) => Waarde;
   /** Iemand kan dit niet zelf kiezen; alleen de lagen erboven. */
   alleenBeheer?: boolean;
-  /** Kiezen gaat op een ander scherm (Uitbreidingen); dan staat hij niet nog eens in de lijst van iemand zelf. */
+  /** Kiezen gaat op een ander scherm (Meer); dan staat hij niet nog eens in de lijst van iemand zelf. */
   elders?: boolean;
   /** Geldt voor de hele cloud tegelijk: alleen de aanbieder en de eigenaar kiezen, niet per groep of persoon. Vraag hem met `cloudGeldt`. */
   alleenCloud?: boolean;
   /** Het onderwerp waar hij bij Regels onder staat. Zonder staat hij los bovenaan; geef een nieuwe er dus een. */
   vak?: "delen" | "mail" | "toegang" | "bewaren" | "server";
-  /** Bij `elders`: het pakket van Uitbreidingen waar hij in zit, zoals het daar heet. */
+  /** Bij `elders`: de soort waar hij bij Meer in zit, zoals het daar heet. */
   pakket?: string;
 }
 

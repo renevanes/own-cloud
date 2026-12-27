@@ -22,8 +22,8 @@ test("een app toevoegen en gebruiken, en hij kan het venster niet uit", async ({
   await request.post("/__test/reset"); await page.setViewportSize({ width: 390, height: 780 }); await page.goto("/");
   await page.evaluate(() => fetch("/api/login", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ password: "browser-test-password" }) }).then((r) => r.text()));
   const plaat = async (n: string) => { if (process.env.PLAATJES) { await page.waitForTimeout(400); await page.screenshot({ path: `${process.env.PLAATJES}/${n}.png` }); } };
-  await page.goto("/#instellingen/verbinden"); await page.reload(); await page.locator('a.meer-row[href="#instellingen/apps"]:visible').click();
-  const scherm = page.locator('.settings-sec[data-sec="apps"]'), dlg = page.locator("#appDlg"), venster = page.locator("#appVenster"), binnen = page.frameLocator("#appVenster iframe");
+  await page.goto("/#meer"); await page.reload(); await page.locator('#meerList a[href="#meer/anderen"]').click();
+  const scherm = page.locator('#meerAnderen'), dlg = page.locator("#appDlg"), venster = page.locator("#appVenster"), binnen = page.frameLocator("#appVenster iframe");
   await expect(scherm.locator("[data-erbij]")).toHaveCount(3); await plaat("apps");
 
   await scherm.locator("[data-erbij]", { hasText: "Lijst plakken" }).click(); await expect(dlg).toContainText("Kan niets naar buiten sturen"); await dlg.locator("button.primary").click();
@@ -56,7 +56,7 @@ test("van alles wat een app probeert, lukt alleen wat mag", async ({ page, reque
     const post = (u: string, b: object) => fetch(u, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(b) }).then((r) => r.json());
     const u = await post("/api/apps/bekijk", { html }); await post("/api/apps", { pakket: u.pakket, rechten: ["tasks:write"] });
   }, UITBREKER.replace('location.href = "https://example.com/?gestolen";', ""));
-  await page.goto("/#instellingen/apps"); await page.reload(); await page.locator("[data-open]").click();
+  await page.goto("/#meer/anderen"); await page.reload(); await page.locator("[data-open]").click();
   await expect(page.frameLocator("#appVenster iframe").locator("#uit")).toHaveText("Klaar: [] 1");
 });
 
@@ -70,9 +70,9 @@ test("in de app van Android blijft de telefoon dicht voor een app van iemand and
     const post = (u: string, b: object) => fetch(u, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(b) }).then((r) => r.json());
     const u = await post("/api/apps/bekijk", { html }); await post("/api/apps", { pakket: u.pakket, rechten: ["tasks:write"] });
   }, UITBREKER.replace('location.href = "https://example.com/?gestolen";', "").replace("const lukt = [],", 'const lukt = [typeof window.EigenPhone],'));
-  const knop = page.locator('.settings-sec[data-sec="apps"] [data-open]', { hasText: "Uitbreker" });
-  await page.goto("/#instellingen/apps"); await page.reload(); await knop.click();
-  await expect(page.locator('.settings-sec[data-sec="apps"]')).toContainText("Werk eerst Eigen Cloud op je telefoon bij"); await expect(page.locator("#appVenster")).toBeHidden();
+  const knop = page.locator('#meerAnderen [data-open]', { hasText: "Uitbreker" });
+  await page.goto("/#meer/anderen"); await page.reload(); await knop.click();
+  await expect(page.locator('#meerAnderen')).toContainText("Werk eerst Eigen Cloud op je telefoon bij"); await expect(page.locator("#appVenster")).toBeHidden();
   await page.evaluate(() => localStorage.setItem("proef-nieuw", "1")); await page.reload(); await knop.click();
   await expect(page.frameLocator("#appVenster iframe").locator("#uit")).toHaveText('Klaar: ["undefined"] 1');
 });

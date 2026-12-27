@@ -45,7 +45,10 @@ import { berg, inAdministratie, inPapieren, nieuweMap, opZijnPlek, plan, soortNa
 import { SOORT_IDS, SOORTEN, type Soort } from "./soorten.js";
 import { TERMIJN } from "./termijn.js";
 
-registreerOnderdeel({ id: DEEL, naam: "Papieren", uitleg: "Je contracten, polissen en garantiebewijzen bij elkaar, met een seintje als je moet opzeggen of als iets afloopt.", voor: ["alleen", "gezin", "zelfstandige", "bedrijf"], label: "proef", pakket: "documenten", icoon: "archief", scherm: true });
+registreerOnderdeel({ id: DEEL, naam: "Papieren", uitleg: "Je contracten, polissen en garantiebewijzen bij elkaar, met een seintje als je moet opzeggen of als iets afloopt.", voor: ["alleen", "gezin", "zelfstandige", "bedrijf"], label: "proef", pakket: "documenten", icoon: "archief", scherm: true,
+  kan: ["Scannen, of een bestand kiezen", "Je cloud stelt voor wat het is en waar het hoort", "Op tijd horen wanneer je kunt opzeggen"],
+  gegevens: "Alles blijft in je eigen cloud.",
+});
 registreerSoort({ id: "taken.papier", onderdeel: "taken", deel: DEEL, naam: "Een papier vraagt aandacht", uitleg: "Een contract dat je op tijd moet opzeggen, of een garantie of rekening die afloopt.", standaard: { telefoon: false, computer: false, belang: "stil" }, direct: true });
 registreerVertrek({ id: DEEL, naam: "Papieren", tabellen: ["papieren"] });
 registreerVertrek({ id: "papieren-eigen", naam: "Wat Papieren van je leerde", eigen: true, tabellen: ["papier_gezien", "papier_leer"], wissen: wisKeuzes });

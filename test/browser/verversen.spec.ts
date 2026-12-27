@@ -53,5 +53,5 @@ test("de knop haalt meteen alles op, en je blijft staan waar je was", async ({ p
   await request.post("/__test/mail", { data: { subject: "Net binnen" } });
   await knop.click(); await expect(page.locator("#messages")).toContainText("Net binnen", { timeout: 5000 });
   expect(await page.locator(".bovenbalk").evaluate((el) => el.scrollWidth - el.clientWidth)).toBeLessThanOrEqual(0);
-  await page.locator('[data-tab="instellingen"]').click(); await expect(knop).toBeHidden();
+  await page.locator("#kopTandwiel").click(); await expect(page.locator("#schermTitel")).toHaveText("Instellingen van Mail"); await expect(knop).toBeHidden();
 });

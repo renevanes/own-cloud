@@ -10,7 +10,10 @@ import { beschermd } from "./bak.js";
 import { leesHtml } from "./signalen/pagina.js";
 
 const DEEL = "veilig-openen", MAX = 10;
-registreerOnderdeel({ id: DEEL, naam: "Veilig openen", uitleg: "Plak een link uit een bericht en zie of hij te vertrouwen lijkt, voordat je hem opent.", voor: [], label: "prive", pakket: "persoonlijk", icoon: "beveiligd", scherm: true });
+registreerOnderdeel({ id: DEEL, naam: "Veilig openen", uitleg: "Plak een link uit een bericht en zie of hij te vertrouwen lijkt, voordat je hem opent.", voor: [], label: "prive", pakket: "persoonlijk", icoon: "beveiligd", scherm: true,
+  kan: ["Zien of een adres op een bekend merk lijkt", "Zien waar een korte link echt heen gaat"],
+  gegevens: "Het nakijken gebeurt op je eigen toestel. Alleen om te zien waar een link heen gaat, vraagt je cloud hem op.",
+});
 
 /** Stuurt de pagina zelf door? Meta refresh altijd; een script alleen op een korte pagina die verder niets doet. */
 export function stuurtDoor(html: string): string | null {

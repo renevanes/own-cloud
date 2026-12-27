@@ -6,7 +6,7 @@ export function meekijkKnop(g, el, pad) {
   if (!blok) return;
   $("[data-meekijk]", blok).onclick = (e) => busy(e.currentTarget, async () => {
     const { url } = await api(pad, { body: {} });
-    blok.innerHTML = `<div class="note"><p>Vraag de klant om een code. In zijn app staat dat bij Meer, onder zijn naam: Laten meekijken. De klant kiest wat je ziet en hoe lang, en kan alles teruglezen.</p>
+    blok.innerHTML = `<div class="note"><p>Vraag de klant om een code. In zijn app staat dat bij Instellingen, onder zijn naam: Laten meekijken. De klant kiest wat je ziet en hoe lang, en kan alles teruglezen.</p>
       <a class="btn primary" href="${esc(url)}" target="_blank" rel="noopener">Code invullen</a> <small class="muted">Werkt tien minuten.</small></div>`;
   });
 }

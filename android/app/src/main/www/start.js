@@ -97,7 +97,7 @@
     if (!info.console) $("#setup b").textContent = "Nieuwe cloud opzetten";
     $("#haveCloud b").textContent = "Andere cloud verbinden";
     // Hij komt erbij: elke cloud houdt zijn eigen inlog en keuzes, en wat van de ene is komt niet in de andere.
-    $("#haveCloud .muted").textContent = "Die komt erbij. Je wisselt met een tik op je naam bij Meer.";
+    $("#haveCloud .muted").textContent = "Die komt erbij. Je wisselt met een tik op je naam bij Instellingen.";
     if (clouds.length > 1) {
       $("#backToCloud").hidden = true;
       $("#clouds").hidden = false;

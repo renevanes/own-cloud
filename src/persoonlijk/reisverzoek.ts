@@ -17,7 +17,10 @@ import { reserveSpace } from "../work.js";
 import { beschermd, DAG, mis } from "./bak.js";
 
 const DEEL = "reisverzoek", MAX_PDF = 15 * 1024 ** 2, DAGEN = 60;
-registreerOnderdeel({ id: DEEL, naam: "Reisverzoek", uitleg: "Vindt een toestemming voor reizen met een kind in je mail, en helpt met invullen, ondertekenen en antwoorden.", voor: [], label: "prive", pakket: "persoonlijk", icoon: "wereld", scherm: true });
+registreerOnderdeel({ id: DEEL, naam: "Reisverzoek", uitleg: "Vindt een toestemming voor reizen met een kind in je mail, en helpt met invullen, ondertekenen en antwoorden.", voor: [], label: "prive", pakket: "persoonlijk", icoon: "wereld", scherm: true,
+  kan: ["Je deel wordt ingevuld uit je stamgegevens", "Zelf je handtekening eronder", "Het antwoord staat klaar bij Concepten"],
+  gegevens: "Alles blijft in je eigen cloud, tot jij het antwoord verstuurt.",
+});
 
 interface Mail { id: number; from_addr: string | null; from_name: string | null; subject: string | null; date: number }
 interface Pdf { id: number; filename: string | null; size: number; path: string }

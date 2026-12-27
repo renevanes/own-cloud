@@ -13,5 +13,9 @@
  "De bijlage is geen pdf": "The attachment is not a PDF",
  "Toestemming voor reizen": "Travel consent",
  "Re: {0}": "Re: {0}",
- "reisverzoek-{0}-{1}": "reisverzoek-{0}-{1}"
+ "reisverzoek-{0}-{1}": "reisverzoek-{0}-{1}",
+ "Je deel wordt ingevuld uit je stamgegevens": "Your part is filled in from your personal details",
+ "Zelf je handtekening eronder": "Your own signature below it",
+ "Het antwoord staat klaar bij Concepten": "The reply is ready in Drafts",
+ "Alles blijft in je eigen cloud, tot jij het antwoord verstuurt.": "Everything stays in your own cloud until you send the reply."
 }

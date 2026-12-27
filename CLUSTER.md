@@ -174,7 +174,7 @@ import en een hoofdserver die een halve minuut wegblijft en daarna alles terugha
 
 ## Eigen servers
 
-Elke rol kan op je eigen apparatuur draaien, ook de back-up. In de app: Meer, Mijn cloud, Servers en aanbieders, **Eigen servers**. Kies een rol, geef de naam en je
+Elke rol kan op je eigen apparatuur draaien, ook de back-up. In de app: Instellingen, Mijn cloud, Servers en aanbieders, **Eigen servers**. Kies een rol, geef de naam en je
 wachtwoord, en plak de opdracht op de machine (`src/cluster/eigenserver.ts`).
 
 | | Hoofdcloud of reserve | Scheidsrechter | Back-up |

@@ -20,6 +20,7 @@
   <link rel="stylesheet" href="shared/indeling.css">
   <link rel="stylesheet" href="shared/inrichten.css">
   <link rel="stylesheet" href="shared/menu.css">
+  <link rel="stylesheet" href="shared/meer.css">
   <link rel="stylesheet" href="shared/uitbreidingen.css">
   <link rel="stylesheet" href="shared/persoonlijk.css">
   <link rel="stylesheet" href="shared/lijstjes.css">
@@ -88,7 +89,7 @@
   </section>
 
   <div id="app" hidden>
-    <div class="bovenbalk"><a href="#instellingen" id="kopTerug" aria-label="Terug" hidden><i data-icoon="links"></i></a><h1 id="schermTitel"></h1><button type="button" class="omg-knop" data-omgeving-knop data-geen-icoon aria-label="Omgeving kiezen" hidden></button><a href="#assistent" class="zoek-knop" id="assistentKnop" aria-label="Assistent"><i data-icoon="assistent"></i></a><button type="button" class="zoek-knop" data-ververs title="Verversen" aria-label="Verversen"><i data-icoon="ververs"></i></button><a href="#instellingen" class="zoek-knop tandwiel" id="kopTandwiel" title="Instellingen van dit scherm" aria-label="Instellingen van dit scherm" hidden><i data-icoon="instellingen"></i></a><a href="#zoeken" class="zoek-knop" id="zoekKnop" aria-label="Zoeken"><i data-icoon="zoek"></i></a><a href="#meldingen" class="zoek-knop bel-knop" id="belKnop" aria-label="Meldingen"><i data-icoon="bel"></i><span class="bel-aantal" data-meldingen hidden></span></a></div>
+    <div class="bovenbalk"><a href="#instellingen" id="kopTerug" aria-label="Terug" hidden><i data-icoon="links"></i></a><h1 id="schermTitel"></h1><button type="button" class="omg-knop" data-omgeving-knop data-geen-icoon aria-label="Omgeving kiezen" hidden></button><a href="#assistent" class="zoek-knop" id="assistentKnop" aria-label="Assistent"><i data-icoon="assistent"></i></a><button type="button" class="zoek-knop" data-ververs title="Verversen" aria-label="Verversen"><i data-icoon="ververs"></i></button><a href="#instellingen" class="zoek-knop tandwiel" id="kopTandwiel" aria-label="Instellingen" hidden><i data-icoon="instellingen"></i><i class="health-dot" hidden></i></a><a href="#zoeken" class="zoek-knop" id="zoekKnop" aria-label="Zoeken"><i data-icoon="zoek"></i></a><a href="#meldingen" class="zoek-knop bel-knop" id="belKnop" aria-label="Meldingen"><i data-icoon="bel"></i><span class="bel-aantal" data-meldingen hidden></span></a></div>
     <header class="topbar">
       <i data-merk></i>
       <button type="button" class="omg-knop" data-omgeving-knop data-geen-icoon aria-label="Omgeving kiezen" hidden></button>
@@ -107,7 +108,8 @@
         <button data-tab="thuis" class="wide-only" hidden><i data-icoon="huis"></i><span>Gezin</span></button>
         <button data-tab="werk" class="wide-only" hidden><i data-icoon="bedrijf"></i><span>Werk</span></button>
         <button data-tab="nodes" class="wide-only" hidden><i data-icoon="server"></i><span>Servers</span></button>
-        <button data-tab="instellingen"><i data-icoon="meer"></i><span>Meer</span><i class="health-dot" id="healthDot" hidden></i></button>
+        <button data-tab="meer"><i data-icoon="tegels"></i><span>Meer</span></button>
+        <button data-tab="instellingen"><i data-icoon="instellingen"></i><span>Instellingen</span><i class="health-dot" hidden></i></button>
       </nav>
       <button type="button" class="ghost ververs-balk" data-ververs title="Verversen" aria-label="Verversen"><i data-icoon="ververs"></i></button>
       <button type="button" class="versie versie-balk" data-versies hidden></button>
@@ -394,11 +396,19 @@
       </div>
     </main>
 
+    <!-- MEER: je apps, en wat er nog bij kan (features/meer.js) -->
+    <main id="tab-meer" class="tab" hidden>
+      <a class="sec-back" id="meerTerug" href="#meer" hidden><i data-icoon="links"></i><span></span></a>
+      <div id="meerThuis" class="meer-deel"><h2>Meer</h2><form role="search"><input type="search" id="meerZoek" placeholder="Zoek een app" aria-label="Zoek een app" maxlength="60" autocomplete="off" enterkeyhint="search"></form><div id="meerList"></div></div>
+      <div id="meerApp" class="meer-deel" hidden></div>
+      <div id="meerAnderen" class="meer-deel" hidden></div>
+    </main>
+
     <!-- INSTELLINGEN -->
     <main id="tab-instellingen" class="tab settings" hidden>
-      <!-- De lijst onder Meer (features/menu.js). De oude zijbalk blijft verborgen bestaan: onderdelen melden zich daar aan. -->
+      <!-- Alle instellingen (features/menu.js). De oude zijbalk blijft verborgen bestaan: onderdelen melden zich daar aan. -->
       <a class="sec-back" id="secBack" href="#instellingen" hidden><i data-icoon="links"></i><span></span></a>
-      <section class="settings-sec meer menu" data-sec="meer" hidden><div id="meerList"></div><p class="versie-voet"><button type="button" class="versie" data-versies hidden></button></p><p class="broncode"><a href="https://github.com/renevanes/own-cloud" target="_blank" rel="noopener">Broncode en licentie</a></p></section>
+      <section class="settings-sec menu" data-sec="begin" hidden><h2>Instellingen</h2><div id="beginList"></div><div class="begin-voet"><p class="versie-voet"><button type="button" class="versie" data-versies hidden></button></p><p class="broncode"><a href="https://github.com/renevanes/own-cloud" target="_blank" rel="noopener">Broncode en licentie</a></p></div></section>
       <nav class="settings-nav" id="settingsNav" hidden>
         <a href="#instellingen/gezondheid" data-sec="gezondheid" data-owner>Gezondheid</a>
         <a href="#instellingen/mail" data-sec="mail" data-owner>Mailadres en verzenden</a>

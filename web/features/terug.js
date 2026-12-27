@@ -14,7 +14,7 @@ export function createTerug({ naarScherm }, delen) {
   let wacht = false;
 
   // Een melding of taak in het adres opent iets; terug hoort dan naar de lijst te gaan en niet nog eens te openen.
-  const schoon = (h) => h.replace(/^#/, "").replace(/^(meldingen|taken)\/.*/, "$1").replace(/^instellingen\/meer$/, "instellingen");
+  const schoon = (h) => h.replace(/^#/, "").replace(/^(meldingen|taken)\/.*/, "$1").replace(/^instellingen\/begin$/, "instellingen");
   function open(hash) {
     const h = schoon(hash), i = pad.lastIndexOf(h);
     if (i < 0) pad.push(h); else pad.length = i + 1;
@@ -82,7 +82,7 @@ export function createTerug({ naarScherm }, delen) {
     if (stap) { wacht = true; setTimeout(() => { wacht = false; stap(); }); }
     return !!stap;
   };
-  const naam = (adres) => { const [deel, sec] = adres.split("/"); return deel === "instellingen" && sec ? delen.menu.naam(sec) : $(`.tabs [data-tab="${deel}"] span`)?.textContent ?? ""; };
+  const naam = (adres) => { const [deel, sec] = adres.split("/"); return deel === "instellingen" && sec ? delen.menu.naam(sec) : $(`.tabs [data-tab="${deel === "deel" ? `deel-${sec}` : deel}"] span`)?.textContent ?? ""; };
   /**
    * Kwam je hier niet door het menu maar bijvoorbeeld via zoeken, dan staat bovenaan waar dit scherm in het menu zit. De pijl terug
    * gaat naar waar je vandaan kwam; met een tik op het pad loop je verder in het menu, alsof je er zo gekomen was.
@@ -105,13 +105,16 @@ export function createTerug({ naarScherm }, delen) {
   }
   /** De pijl terug bovenaan een scherm van Instellingen doet hetzelfde als de terugveeg; de tekst op de computer zegt waarheen. */
   function kop(sec) {
-    const links = [$("#kopTerug"), $("#secBack")], naar = pad.at(-2) ?? hoger(`instellingen/${sec}`) ?? "instellingen";
-    menupad(sec === "meer" ? "instellingen" : `instellingen/${sec}`);
-    $("#secBack").hidden = sec === "meer";
-    $("#secBack span").textContent = naam(naar);
-    for (const a of links) { a.href = `#${naar}`; a.onclick = (e) => { e.preventDefault(); (vorigScherm() ?? (() => naarScherm(naar)))(); }; }
+    menupad(sec === "begin" ? "instellingen" : `instellingen/${sec}`);
+    pijl($("#secBack"), sec === "begin" ? "" : `instellingen/${sec}`);
   }
-  return { open, kop };
+  /** De pijl terug op een scherm: `link` staat op de computer boven het scherm, op de telefoon staat hij in de kop. Zonder `hier` is dit al het begin. */
+  function pijl(link, hier) {
+    link.hidden = !hier; if (!hier) return;
+    const naar = pad.at(-2) ?? hoger(hier) ?? "instellingen"; link.querySelector("span").textContent = naam(naar);
+    for (const a of [$("#kopTerug"), link]) { a.href = `#${naar}`; a.onclick = (e) => { e.preventDefault(); (vorigScherm() ?? (() => naarScherm(naar)))(); }; }
+  }
+  return { open, kop, pijl };
 }
 
 /** Hoe dit onderdeel in de app komt: zie index.js. */

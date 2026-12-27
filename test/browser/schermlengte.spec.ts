@@ -37,14 +37,12 @@ test("Regels: per onderwerp een blok, met erbij hoeveel regels er gelden", async
   await root.locator("summary", { hasText: "Documenten" }).click(); await expect(root.locator('[data-id="deel-pdf"]')).toBeVisible();
 });
 
-test("Uitbreidingen: één regel per onderdeel, zeven tegelijk, en na aanzetten meteen openen", async ({ page }) => {
-  await ga(page, "instellingen/uitbreidingen"); const root = sec(page, "uitbreidingen"), rijen = root.locator(".ub-lijst > li");
-  await root.locator("[data-pakket=persoonlijk]").click(); await expect(rijen).toHaveCount(7); expect(await schermen(page)).toBeLessThanOrEqual(GRENS);
-  const eerste = rijen.first(), naam = eerste.locator(".ub-naam"); await expect(naam).toHaveAttribute("aria-expanded", "false");
-  await naam.click(); await expect(naam).toHaveAttribute("aria-expanded", "true"); await expect(naam).toBeFocused(); await expect(eerste.locator("a")).toHaveCount(0);
-  await eerste.locator("[role=switch]").check(); await expect(eerste.locator("a")).toHaveText("Openen"); await foto(page, "uitbreidingen");
-  await root.locator('[data-blad="1"]').click(); await expect(root.locator(".files-pager")).toContainText("2 van 2"); await expect(root.locator('[data-blad="1"]')).toBeDisabled(); await expect(root.locator(".ub-meer")).toHaveCount(0);
-  await root.locator("[data-pakket=documenten]").click(); await expect(root.locator(".files-pager")).toHaveCount(0);
+test("Meer: je apps en een kort blad van de winkel, en de pagina van elke app past ook", async ({ page }) => {
+  await ga(page, "meer"); const rijen = page.locator("#meerList .winkel > li"); await expect(rijen).toHaveCount(4); expect(await schermen(page)).toBeLessThanOrEqual(GRENS); await foto(page, "meer");
+  await page.locator('#meerList [data-soort="persoonlijk"]').click(); await expect(rijen).toHaveCount(4); await page.locator('#meerList [data-blad="1"]').click(); await expect(page.locator("#meerList .files-pager")).toContainText("2 van"); expect(await schermen(page)).toBeLessThanOrEqual(GRENS);
+  const ids: string[] = await page.evaluate(async () => (await (await fetch("/api/uitbreidingen")).json()).pakketten.flatMap((p: any) => p.delen).map((o: any) => o.id)); expect(ids.length).toBeGreaterThan(20);
+  const lang: string[] = []; for (const id of [...ids, "mail", "kluis"]) { await ga(page, `meer/${id}`); await expect(page.locator("#meerApp h2")).toBeVisible(); const n = await schermen(page); if (n > 1) lang.push(`${id}: ${n.toFixed(2)}`); }
+  expect(lang).toEqual([]);
 });
 
 test("Importeren: de uitleg klapt dicht als je begint, en tijdens het importeren zie je alleen de stand", async ({ page }) => {

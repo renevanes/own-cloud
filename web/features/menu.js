@@ -6,19 +6,21 @@ import { watErIs } from "./gezondheid.js";
 const plekken = new Map(), erbij = (sec, id, r) => { const l = plekken.get(sec) ?? []; plekken.set(sec, r.ook ? [...l, { id, r }] : [{ id, r }, ...l]); };
 for (const [id, m] of Object.entries(MENU)) for (const r of [...m.regels, ...(m.voet ? [m.voet] : [])]) if (r.sec || r.naar === "nodes" && !r.plek) erbij(r.sec ?? r.naar, id, r);
 erbij("gezondheid", "mijncloud", {});
+/** Schermen met een eigen tandwiel op het scherm zelf; twee naast elkaar zou alleen verwarren. */
+const EIGEN = ["deel", "thuis", "werk"];
 const TANDWIEL = Object.fromEntries(Object.entries(MENU).filter(([, m]) => m.tab).map(([id, m]) => [m.tab, id]));
 
 /**
- * Meer en de lijsten daaronder. De indeling staat in shared/menu.js; hier wordt hij getekend, voor wie je bent en waar je de
- * app gebruikt. Een lijst waar voor jou niets in staat, zie je niet.
+ * Instellingen en de lijsten daaronder. De indeling staat in shared/menu.js; hier wordt hij getekend, voor wie je bent en waar je de
+ * app gebruikt. Een lijst waar voor jou niets in staat, zie je niet. Je apps staan bij Meer (meer.js).
  */
 function maak({ esc, me, section, gezond, logUit, klapTelefoon }, delen) {
   const $ = (s) => document.querySelector(s), phone = window.EigenPhone ?? null, vakken = {};
   let fouten = 0, info = {};
 
-  vakken.meer = $("#meerList");
+  vakken.begin = $("#beginList");
   for (const [id, m] of Object.entries(MENU)) {
-    if (id === "meer") continue;
+    if (id === "begin") continue;
     const root = section(id, m.naam); root.classList.add("menu");
     root.innerHTML = `<h2></h2><div></div>`; root.firstChild.textContent = m.naam; vakken[id] = root.lastChild;
   }
@@ -34,7 +36,7 @@ function maak({ esc, me, section, gezond, logUit, klapTelefoon }, delen) {
   };
   const NODIG = { beheer: "openConsole", google: "openOnPhone", gmail: "openGmail", nieuws: "whatsNew", aanbieder: "openConsoleAt", abonnement: "openConsoleAt", hulpvraag: "openConsoleAt", starten: "openConsole" };
   const ALS = {
-    eigenaar: () => !!me()?.owner, lid: () => !me()?.owner, kosten: () => !!me()?.costs, logboek: () => !!me()?.logboek, gasten: () => !!me()?.gasten, klant: () => !!me()?.klant && !!info.console, app: () => !!phone, uitbreidbaar: () => !!me()?.uitbreidbaar, browser: () => !phone,
+    eigenaar: () => !!me()?.owner, lid: () => !me()?.owner, kosten: () => !!me()?.costs, logboek: () => !!me()?.logboek, gasten: () => !!me()?.gasten, klant: () => !!me()?.klant && !!info.console, app: () => !!phone, browser: () => !phone,
     noodhulp: () => !!me()?.noodhulp,
     groep: () => !!me()?.groepen?.length,
     vertrek: () => !!me()?.vertrek,
@@ -68,26 +70,28 @@ function maak({ esc, me, section, gezond, logUit, klapTelefoon }, delen) {
     const plaats = `data-regel="${id}.${i}"`;
     return `<li>${r.doe ? `<button type="button" class="meer-row" ${plaats}>${in_}</button>` : `<a class="meer-row" href="#${r.sec ? `instellingen/${r.sec}` : r.naar}" ${plaats}>${in_}</a>`}</li>`;
   }
-  const lijst = (id) => `<ul class="meer-group">${MENU[id].regels.map((r, i) => (mag(r) ? rij(r, id, i) : "")).join("")}</ul>`;
+  /** Eén blokje met regels, of een paar onder elkaar als een regel met `kaart` een nieuw begint. */
+  function lijst(id) {
+    const blokken = [""]; MENU[id].regels.forEach((r, i) => { if (r.kaart) blokken.push(""); if (mag(r)) blokken[blokken.length - 1] += rij(r, id, i); });
+    return blokken.filter(Boolean).map((b) => `<ul class="meer-group">${b}</ul>`).join("");
+  }
 
   function teken(id) {
     if (!vakken[id]) return;
     try { info = JSON.parse(phone?.info?.() ?? "null") ?? {}; } catch { info = {}; }
-    const m = MENU[id], naam = me()?.name || me()?.address || "", mis = id === "meer" && me()?.owner && ["fail", "warn"].includes(stand().cls);
-    const apps = id === "meer" ? delen.indeling.onderMeer() : [];
-    vakken[id].innerHTML = `${id === "meer" ? `${delen.wissel.kan() ? `<button type="button" class="meer-me" data-wissel>` : `<a class="meer-me" href="#instellingen/ik">`}<span class="avatar">${esc((naam || "?").slice(0, 1).toUpperCase())}</span><span class="grow"><b>${esc(naam)}</b><small>${esc(delen.wissel.onder())}</small></span>${icoon("rechts", "chev")}${delen.wissel.kan() ? "</button>" : "</a>"}` : ""}
+    const m = MENU[id], naam = me()?.name || me()?.address || "", mis = (id === "begin" || m.tab) && me()?.owner && ["fail", "warn"].includes(stand().cls);
+    vakken[id].innerHTML = `${id === "begin" ? `${delen.wissel.kan() ? `<button type="button" class="meer-me" data-wissel>` : `<a class="meer-me" href="#instellingen/ik">`}<span class="avatar">${esc((naam || "?").slice(0, 1).toUpperCase())}</span><span class="grow"><b>${esc(naam)}</b><small>${esc(delen.wissel.onder())}</small></span>${icoon("rechts", "chev")}${delen.wissel.kan() ? "</button>" : "</a>"}` : ""}
       ${mis || m.stand ? status() : ""}
-      ${apps.length ? `<nav class="menu-apps" aria-label="Apps">${apps.map((k) => (k.app ? `<button type="button" data-app="${esc(k.id)}"><span class="tegel">${icoon(k.icoon)}</span>${esc(k.naam)}</button>` : `<a href="${k.adres ?? `#${k.id}`}"><span class="tegel">${icoon(k.icoon)}</span>${esc(k.naam)}</a>`)).join("")}</nav>` : ""}
       ${m.uitleg ? `<p class="muted menu-uitleg">${esc(m.uitleg)}</p>` : ""}
       ${lijst(id)}
-      ${m.voet ? `<a class="menu-voet" href="#instellingen/${m.voet.sec}">${esc(m.voet.naam)}</a>` : ""}`;
+      ${m.voet ? `<a class="menu-voet" href="#instellingen/${m.voet.sec}">${esc(m.voet.naam)}</a>` : ""}
+      ${m.tab ? `<a class="menu-voet" href="#instellingen">Alle instellingen</a>` : ""}`;
   }
   /** Opnieuw tekenen als er iets verandert terwijl je ernaar kijkt. */
   const bij = () => { const id = $(".settings-sec:not([hidden])")?.dataset.sec; if (!$("#tab-instellingen").hidden && vakken[id]) teken(id); };
 
   $("#tab-instellingen").addEventListener("click", (e) => {
     if (e.target.closest("[data-wissel]")) return delen.wissel.open();
-    const app = e.target.closest(".menu-apps [data-app]"); if (app) return delen.indeling.open(app.dataset.app);
     const el = e.target.closest("[data-regel]"); if (!el) return;
     const [id, i] = el.dataset.regel.split("."), r = MENU[id].regels[i];
     if (r.doe) return DOE[r.doe]();
@@ -105,7 +109,7 @@ function maak({ esc, me, section, gezond, logUit, klapTelefoon }, delen) {
   }
 
   /** De lijst waar een scherm in staat, als adres. */
-  const boven = (sec) => { const id = voorMij(sec)?.id ?? "meer"; return MENU[sec]?.tab ?? (id === "meer" ? "instellingen" : `instellingen/${id}`); };
+  const boven = (sec) => { const id = voorMij(sec)?.id ?? "begin"; return MENU[sec]?.tab ?? (id === "begin" ? "instellingen" : `instellingen/${id}`); };
 
   return {
     teken, bij, boven,
@@ -115,7 +119,11 @@ function maak({ esc, me, section, gezond, logUit, klapTelefoon }, delen) {
     weg(sec) { const uit = [boven(sec)]; while (uit[0].includes("/")) uit.unshift(boven(uit[0].split("/")[1])); return uit; },
     isLijst: (sec) => !!MENU[sec],
     naam: (sec) => MENU[sec]?.naam ?? $(`#settingsNav a[data-sec="${sec}"]`)?.textContent ?? "",
-    tandwiel(tab) { kop.hidden = !TANDWIEL[tab]; if (TANDWIEL[tab]) kop.href = `#instellingen/${TANDWIEL[tab]}`; },
+    /** Het tandwiel in de kop op de telefoon: bij een app met eigen instellingen die, en anders alle instellingen. */
+    tandwiel(tab) {
+      kop.hidden = ["instellingen", ...EIGEN].includes(tab); kop.href = TANDWIEL[tab] ? `#instellingen/${TANDWIEL[tab]}` : "#instellingen";
+      kop.title = TANDWIEL[tab] ? MENU[TANDWIEL[tab]].naam : MENU.begin.naam; kop.setAttribute("aria-label", kop.title);
+    },
     /** Hoeveel nieuwe fouten er in het foutlogboek staan. */
     async tel() { const n = await delen.fouten.count().catch(() => fouten); if (n !== fouten) { fouten = n; bij(); } },
   };

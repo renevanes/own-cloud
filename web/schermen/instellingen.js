@@ -30,9 +30,9 @@ function foldOnce(sec, open) {
 
 export function showSettings(sec) {
   // Beheer van de cloud (gezondheid, mail-instellingen, Gmail, gebruikers) is alleen voor de eigenaar.
-  if (!isOwner() && $(`#settingsNav a[data-sec="${sec}"]`)?.hasAttribute("data-owner") || !features.menu.mag(sec)) sec = "meer";
+  if (!isOwner() && $(`#settingsNav a[data-sec="${sec}"]`)?.hasAttribute("data-owner") || !features.menu.mag(sec)) sec = "begin";
   if (sec === "werkprive") sec = "omgevingen"; // zo heette het eerst
-  if (!$(`.settings-sec[data-sec="${sec}"]`)) sec = "meer";
+  if (!$(`.settings-sec[data-sec="${sec}"]`)) sec = "begin";
   // Een ander scherm begint bovenaan, ook als je in het vorige naar beneden schoof.
   if ($(".settings-sec:not([hidden])")?.dataset.sec !== sec) $("#tab-instellingen").scrollTop = 0;
   $$("#settingsNav a").forEach((a) => a.classList.toggle("active", a.dataset.sec === sec));
@@ -40,8 +40,8 @@ export function showSettings(sec) {
   // Elk onderdeel heeft bovenaan een weg terug naar waar je vandaan kwam, of naar de lijst waar het in staat.
   features.terug.kop(sec);
   laadSettings();
-  if (sec === "meer" || sec === "hulp") features.menu.tel();
-  if (sec === "meer") features.gezin.refresh().then(features.menu.bij);
+  if (sec === "begin" || sec === "hulp") features.menu.tel();
+  if (sec === "begin") features.gezin.refresh().then(features.menu.bij);
   if (sec === "gezondheid") healthData ? renderHealth() : refreshHealthBanner();
   if (sec === "tijdmachine") loadTimeMachine();
   if (sec === "importeren") { foldOnce(sec, "importUitleg"); loadUploads(); }

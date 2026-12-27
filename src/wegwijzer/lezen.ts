@@ -224,7 +224,7 @@ export function regels(html: string, scherm: string, ids?: (id: string, scherm: 
     const { tag, klaar: _k, ...r } = nu; nu = null;
     const [eerste, ...anders] = r.titel.split(OF).map(schoon).filter(Boolean);
     r.titel = eerste ?? ""; if (anders.length) r.anders = anders;
-    if (KOPPEN.has(tag)) { kop = tag === "h2" && !/\/meer$/.test(scherm) ? "" : r.titel; if (tag !== "summary") r.kop = ""; }
+    if (KOPPEN.has(tag)) { kop = tag === "h2" ? "" : r.titel; if (tag !== "summary") r.kop = ""; }
     if (r.titel) { uit.push(r); laatste = r; }
   };
   for (const s of html.match(/<!--[\s\S]*?-->|<\/?[a-z](?:"[^"]*"|'[^']*'|[^>"'])*>|[^<]+|</gi) ?? []) {

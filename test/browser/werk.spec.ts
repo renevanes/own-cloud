@@ -11,7 +11,7 @@ test.beforeEach(async ({ request, page }) => {
 test("een klant op de telefoon: aanmaken, mail in zijn dossier, contact vastleggen en een taak", async ({ page, request }) => {
   const fouten: string[] = []; page.on("pageerror", (e) => fouten.push(e.message));
   await request.post("/__test/mail", { data: { subject: "Vraag over <b>brood</b>" } });
-  await page.locator('[data-tab="instellingen"]').click(); await page.locator('#meerList a[href="#werk"]').click();
+  await page.locator('[data-tab="meer"]').click(); await page.locator('#meerList a[href="#werk"]').click();
   await page.locator('[data-deel="klanten"]').click(); await page.locator('[data-doe="nieuweklant"]').click();
   await page.locator("#werkDlg [name=naam]").fill("Bakkerij <i>Jansen</i>"); await page.locator("#werkDlg [name=adressen]").fill("@gmail.com"); await page.locator("#werkDlg button.primary").click();
   await expect(page.locator("#werkDlg .error")).toContainText("iedereen een adres"); await page.locator("#werkDlg [name=adressen]").fill("@outside.test"); await page.locator("#werkDlg button.primary").click();
@@ -50,6 +50,6 @@ test("uren: stopwatch, invullen, op een factuur en weer open; de schermen blijve
 
 test("zonder het onderdeel is er geen Werk in de app", async ({ page, request }) => {
   await request.put("/api/gebruik", { headers: auth, data: { onderdelen: { werk: false } } });
-  await page.goto("/#werk"); await page.reload(); await expect(page.locator("#tab-vandaag")).toBeVisible();
-  await page.locator('[data-tab="instellingen"]').click(); await expect(page.locator('#meerList a[href="#taken"]')).toBeVisible(); await expect(page.locator('#meerList a[href="#werk"]')).toHaveCount(0);
+  await page.goto("/#werk"); await page.reload(); await expect(page.locator("#meerApp [data-erbij=werk]")).toBeVisible(); // je kunt hem hier meteen toevoegen
+  await page.locator('[data-tab="meer"]').click(); await expect(page.locator('#meerList a[href="#taken"]')).toBeVisible(); await expect(page.locator('#meerList a[href="#werk"]')).toHaveCount(0);
 });

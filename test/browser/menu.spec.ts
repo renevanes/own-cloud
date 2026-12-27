@@ -1,4 +1,4 @@
-/** Het menu in lagen: Meer is kort, beheer staat een laag dieper, en ieder ziet alleen wat voor hem is (web/shared/menu.js). */
+/** Het menu in lagen: Instellingen is kort, beheer staat een laag dieper, en ieder ziet alleen wat voor hem is (web/shared/menu.js). */
 import { test, expect, type Page } from "@playwright/test";
 import { schermen } from "../helpers/hoogte.js";
 
@@ -21,14 +21,14 @@ const alsApp = (page: Page, info: object) => page.addInitScript((i) => {
   w.EigenPhone = { info: () => JSON.stringify(i), set: () => {}, openConsole: doe("openConsole"), openConsoleAt: doe("openConsoleAt"), openDienst: doe("openDienst"), openOnPhone: doe("openOnPhone"), openGmail: doe("openGmail"), whatsNew: doe("whatsNew") };
 }, info);
 
-test("de eigenaar: Meer is kort, en Mijn cloud staat een laag dieper met een weg terug", async ({ page }) => {
-  await inloggen(page); await page.locator('[data-tab="instellingen"]').click();
-  expect(await rijen(page)).toEqual(["Samen", "Uitbreidingen", "Waar alles staat", "Instellingen", "Mijn cloud", "Hulp"]);
+test("de eigenaar: Instellingen is kort, en Mijn cloud staat een laag dieper met een weg terug", async ({ page }) => {
+  await inloggen(page); await page.locator("#kopTandwiel").click(); await expect(page.locator("#schermTitel")).toHaveText("Instellingen");
+  expect(await rijen(page)).toEqual(["Meldingen", "Weergave en indeling", "Telefoon", "Werkomgeving", "Per app", "Koppelen en automatiseren", "Opslag en gegevens", "Overstappen", "Samen", "Waar alles staat", "Mijn cloud", "Hulp"]);
   await scherm(page).locator('a[href="#instellingen/mijncloud"]').click(); await expect(page.locator("#schermTitel")).toHaveText("Mijn cloud");
   expect(await rijen(page)).toEqual(["Kosten", "Mensen", "Veiligheid en toegang", "Inrichten", "Domein en mail", "Servers en aanbieders", "Onderhoud en back-ups"]);
   await scherm(page).locator('a[href="#instellingen/mensen"]').click(); await scherm(page).locator('a[href="#instellingen/gebruikers"]').click();
   await expect(page.locator("#schermTitel")).toHaveText("Gebruikers");
-  for (const titel of ["Mensen", "Mijn cloud", "Meer"]) { await page.locator("#kopTerug").click(); await expect(page.locator("#schermTitel")).toHaveText(titel); }
+  for (const titel of ["Mensen", "Mijn cloud", "Instellingen"]) { await page.locator("#kopTerug").click(); await expect(page.locator("#schermTitel")).toHaveText(titel); }
   // Rechtstreeks via een oude link: terug gaat naar de lijst waar het scherm bij hoort.
   await page.goto("/#instellingen/soevereiniteit"); await page.reload(); await expect(page.locator("#kopTerug")).toHaveAttribute("href", "#instellingen/plekken");
 });
@@ -38,9 +38,9 @@ test("een gezinslid ziet niets van het beheer, ook niet via een oude link", asyn
   await page.evaluate(async () => { const r = await fetch("/api/users", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ name: "Sanne", localpart: "sanne", password: "sanne-password", invite: false }) }); if (!r.ok) throw new Error(await r.text()); });
   const c = await browser.newContext({ viewport: { width: 360, height: 740 } }), ander = await c.newPage(); ander.on("pageerror", (e) => fouten.push(e.message));
   await inloggen(ander, { user: "sanne", password: "sanne-password" }); await naar(ander, "instellingen");
-  expect(await rijen(ander)).toEqual(["Samen", "Waar alles staat", "Instellingen", "Hulp"]); await expect(scherm(ander).locator(".meer-status")).toHaveCount(0);
+  expect(await rijen(ander)).toEqual(["Meldingen", "Weergave en indeling", "Telefoon", "Werkomgeving", "Per app", "Koppelen en automatiseren", "Opslag en gegevens", "Overstappen", "Samen", "Waar alles staat", "Hulp"]); await expect(scherm(ander).locator(".meer-status")).toHaveCount(0);
   for (const sec of ["mijncloud", "mensen", "gebruikers", "clouds", "bewaking", "mail", "gmail", "gezondheid"]) {
-    await naar(ander, `instellingen/${sec}`); await expect(ander.locator("#schermTitel"), sec).toHaveText("Meer"); await expect(ander.locator("#meerList"), sec).toBeVisible();
+    await naar(ander, `instellingen/${sec}`); await expect(ander.locator("#schermTitel"), sec).toHaveText("Instellingen"); await expect(ander.locator("#beginList"), sec).toBeVisible();
   }
   await naar(ander, "instellingen/hulp"); await scherm(ander).getByRole("button", { name: "Vraag de eigenaar" }).click();
   await expect(ander.locator("#composeForm [name=to]")).toHaveValue("owner@browser.test"); await ander.goBack(); await expect(ander.locator("dialog[open]")).toHaveCount(0);
@@ -65,7 +65,7 @@ for (const [naam, maat, knop] of [["telefoon", { width: 360, height: 740 }, "#ko
   }
   await naar(page, "instellingen/mailkeuzes"); await scherm(page).locator("a", { hasText: "Mailregels" }).click();
   await expect(page.locator("#tab-mail")).toBeVisible(); await expect(page.locator("dialog[open]")).toBeVisible();
-  await page.keyboard.press("Escape"); await naar(page, "vandaag"); await expect(page.locator("#kopTandwiel")).toBeHidden();
+  await page.keyboard.press("Escape"); await naar(page, "vandaag"); if (naam === "telefoon") await expect(page.locator("#kopTandwiel")).toHaveAttribute("href", "#instellingen"); // zonder eigen instellingen: alle instellingen
 });
 
 test("wat moet er nog: één regel op Vandaag, één lijst, en wat je niet wilt haal je eraf", async ({ page }) => {

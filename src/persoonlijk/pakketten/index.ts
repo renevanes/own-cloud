@@ -20,7 +20,10 @@ import { code as netteCode, codesUit, land as netLand, postcode as nettePostcode
 import { dagVan, leesStand, momenten, schoon, vraagAdres, type Stand } from "./stand.js";
 
 export const DEEL = "pakketten", MAX = 100;
-registreerOnderdeel({ id: DEEL, naam: "Pakketten", uitleg: "Volgt je pakketten van DHL, PostNL, DPD en GLS, en vindt ze vanzelf in je mail.", voor: [], label: "prive", pakket: "persoonlijk", icoon: "pakket", scherm: true });
+registreerOnderdeel({ id: DEEL, naam: "Pakketten", uitleg: "Volgt je pakketten van DHL, PostNL, DPD en GLS, en vindt ze vanzelf in je mail.", voor: [], label: "prive", pakket: "persoonlijk", icoon: "pakket", scherm: true,
+  kan: ["Nieuwe pakketten komen vanzelf uit je mail", "Zien wanneer de bezorger komt"],
+  gegevens: "Je cloud vraagt de stand op bij de bezorger, met de code van je pakket en als dat moet je postcode.",
+});
 registreerSoort({ id: "pakketten.moment", onderdeel: "persoonlijk", deel: DEEL, naam: "Nieuws over je pakket", uitleg: "Het bezorgmoment is bekend, de bezorger is onderweg, het ligt klaar of het is bezorgd.", direct: true });
 
 export interface Zending { vervoerder: Vervoerder; code: string; postcode: string; land: string; naam: string; bron: "hand" | "mail"; gekeken: number; fouten: number; fout: string; klaar: number; stand: Stand | null }

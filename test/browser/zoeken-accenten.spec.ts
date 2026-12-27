@@ -20,6 +20,9 @@ test("zoeken let nergens op accenten: notities, contacten, klanten, recepten, be
   await zoek("werk/klanten", "#werkZoek", "#klantLijst [data-klant]");
   await zoek("thuis/recepten", "#receptZoek", '[data-ga^="recepten/"]');
   await zoek("bestanden", "#filesSearch", "#fileList .file-row");
+  // De apps bij Meer: ook in wat je ermee kunt ("Eén tik als je geparkeerd hebt").
+  await page.evaluate(() => { location.hash = "meer"; }); await expect(page.locator("#meerList .winkel li").first()).toBeVisible();
+  for (const q of ["EEN TIK GEPARKEERD", "één tik geparkeerd"]) { await page.locator("#meerZoek").fill(q); await expect(page.locator("#meerList .winkel li"), q).toHaveCount(1); await expect(page.locator("#meerList .winkel li")).toContainText("Mijn auto"); }
   // Een groep als ontvanger van een mail.
   await page.evaluate(() => { location.hash = "mail"; }); await page.locator("#composeFab").click(); await page.locator("#composeForm [name=to]").pressSequentially("groep cadeau-ideeen"); await expect(page.locator(".aanvullen li").first()).toContainText("Groep Cadeau-ideeën");
   await page.keyboard.press("Escape"); await page.evaluate(() => { document.querySelector<HTMLDialogElement>("#composeDlg")!.close(); location.hash = "bestanden"; });

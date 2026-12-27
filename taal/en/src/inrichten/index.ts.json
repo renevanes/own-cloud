@@ -17,8 +17,6 @@
  "De tweede stap staat aan": "The second step is on",
  "De tweede stap is hier verplicht": "The second step is required here",
  "De tweede stap staat uit": "The second step is off",
- "Extra onderdelen": "Extra features",
- "Zet aan wat je gebruikt; de rest blijft uit beeld.": "Turn on what you use; the rest stays out of sight.",
  "Alleen": "On my own",
  "Zelfstandige": "Self-employed",
  "Waarvoor je je cloud gebruikt": "What you use your cloud for",
@@ -33,5 +31,8 @@
  "Regels van je groep": "Your group's rules",
  "Wat er voor iedereen in deze groep geldt.": "What applies to everyone in this group.",
  "Deze keuze is er niet meer": "This choice is no longer available",
- "Dit kun je hier niet kiezen": "You can't choose this here"
+ "Dit kun je hier niet kiezen": "You can't choose this here",
+ "Je apps": "Your apps",
+ "Voeg bij Meer toe wat je gebruikt; de rest blijft uit beeld.": "Under More, add what you use; the rest stays out of sight.",
+ "Dan staan de apps aan die bij je passen.": "Then the apps that suit you are on."
 }

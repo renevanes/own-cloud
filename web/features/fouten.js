@@ -70,7 +70,7 @@ export function createFouten({ api, esc, section }) {
   });
 
   return {
-    /** Hoeveel nieuwe fouten er zijn (voor de regel onder Meer). */
+    /** Hoeveel nieuwe fouten er zijn (voor de regel bij Instellingen). */
     count: async () => (await api("/api/fouten")).nieuw,
     show: async (name) => {
       if (name !== "fouten") return;

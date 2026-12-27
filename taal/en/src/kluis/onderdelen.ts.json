@@ -4,5 +4,13 @@
  "Formulieren invullen": "Fill in forms",
  "Een pdf met invulvelden vullen met je stamgegevens, ondertekenen, en de reistoestemming voor een kind.": "Fill in a PDF form with your personal details, sign it, and make the travel consent form for a child.",
  "Veilige ID-kopie": "Safe ID copy",
- "Een kopie van je paspoort of ID-kaart zonder BSN en pasfoto, met een watermerk voor wie hij is.": "A copy of your passport or ID card without your citizen service number (BSN) and photo, with a watermark saying who it is for."
+ "Een kopie van je paspoort of ID-kaart zonder BSN en pasfoto, met een watermerk voor wie hij is.": "A copy of your passport or ID card without your citizen service number (BSN) and photo, with a watermark saying who it is for.",
+ "Een foto van je paspoort of ID-kaart vult de gegevens in": "A photo of your passport or ID card fills in the details",
+ "Ook voor je gezin, met adressen en organisaties": "For your family too, with addresses and organisations",
+ "Staat versleuteld in je Kluis. Alleen jij kunt het lezen.": "Stored encrypted in your Vault. Only you can read it.",
+ "Bijna alles wordt ingevuld uit je stamgegevens": "Almost everything is filled in from your personal details",
+ "Je eigen handtekening eronder": "Your own signature below it",
+ "Je BSN en pasfoto worden zwart": "Your citizen service number and photo are blacked out",
+ "Er staat op voor wie de kopie is": "It says who the copy is for",
+ "De kopie wordt op je eigen toestel gemaakt.": "The copy is made on your own device."
 }

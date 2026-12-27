@@ -35,11 +35,12 @@ test("terug sluit eerst wat open staat, dan het vorige scherm, dan Vandaag, en d
   await page.locator("#reader .lees-kort").click(); await page.locator('#reader [data-act="label"]').click(); await expect(page.locator("#labelDlg")).toBeVisible();
   await terug(page); await expect(page.locator("#labelDlg")).toBeHidden(); await expect(page.locator("#reader")).toBeVisible();
   await terug(page); await expect(page.locator("#reader")).toBeHidden(); await op(page, "#mail");
-  // Meer, een onderdeel, en weer terug naar het begin.
-  await page.locator('.tabs [data-tab="instellingen"]').click(); await op(page, "#instellingen");
+  // Instellingen, een onderdeel, en weer terug naar het begin.
+  await page.evaluate(() => { location.hash = "instellingen"; }); await op(page, "#instellingen");
   await page.evaluate(() => { location.hash = "instellingen/weergave"; }); await expect(page.locator('.settings-sec[data-sec="weergave"]')).toBeVisible();
-  await terug(page); await expect(page.locator('.settings-sec[data-sec="meer"]')).toBeVisible();
-  await terug(page); await op(page, "#vandaag");
+  await terug(page); await expect(page.locator('.settings-sec[data-sec="begin"]')).toBeVisible();
+  // Instellingen staat niet in de balk, dus eerst terug naar Mail, waar je vandaan kwam.
+  await terug(page); await op(page, "#mail"); await terug(page); await op(page, "#vandaag");
   expect(await terug(page)).toBe(false); await op(page, "#vandaag");
 });
 

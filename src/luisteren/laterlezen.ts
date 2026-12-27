@@ -21,7 +21,8 @@ import { kap, lees, regel, type Blok } from "./tekst.js";
  */
 export const LATER_FEATURE = "later-lezen-v1";
 const DEEL = "later-lezen";
-luisterDeel(DEEL, "Later lezen", "Bewaar webpagina's en bladwijzers, en lees ze wanneer het jou uitkomt, ook zonder internet.", "bladwijzer");
+luisterDeel(DEEL, "Later lezen", "Bewaar webpagina's en bladwijzers, en lees ze wanneer het jou uitkomt, ook zonder internet.", "bladwijzer",
+  ["Een adres plakken, of delen vanuit een andere app", "Rustig lezen zonder reclame", "Bladwijzers uit je browser overnemen"], "Je cloud haalt de pagina op en bewaart een eigen kopie.");
 registreerVertrek({ id: DEEL, naam: "Later lezen", eigen: true, tabellen: ["later_lezen"] });
 
 const MIN = 60_000, DAG = 864e5, MAX = 5000, MAX_TEKST = 500_000, MEE = 300, MEE_KEER = 25;

@@ -3,5 +3,8 @@
   "Vindt openbare toiletten en douches bij jou in de buurt, met wat ze kosten en wanneer ze open zijn.": "Finds public toilets and showers near you, with what they cost and when they are open.",
   "geen plekken": "no places",
   "het bestand klopt niet met de controlesom": "the file does not match its checksum",
-  "De lijst met toiletten is nu niet op te halen. Probeer het straks opnieuw.": "The list of toilets cannot be fetched right now. Try again later."
+  "De lijst met toiletten is nu niet op te halen. Probeer het straks opnieuw.": "The list of toilets cannot be fetched right now. Try again later.",
+  "Kiezen op gratis, een douche of geschikt voor een rolstoel": "Filter on free, with a shower or suitable for a wheelchair",
+  "De afstand en de openingstijden erbij": "With the distance and opening hours",
+  "Waar je bent, gaat alleen naar je eigen cloud.": "Where you are only goes to your own cloud."
 }

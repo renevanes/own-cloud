@@ -21,7 +21,10 @@ import { mededelingRoutes, openMededelingen } from "./mededelingen.js";
 import { vrijeDagenRoutes } from "./vrijedagen.js";
 import { beheerdeGroepen, DEEL, leidt, magBeslissen, mensen, teamDicht } from "./mensen.js";
 
-registreerOnderdeel({ id: DEEL, naam: "Team", uitleg: "Wie er is, verlof, mededelingen en akkoord vragen op een bestand.", voor: ["bedrijf"], icoon: "personen", scherm: true });
+registreerOnderdeel({ id: DEEL, naam: "Team", uitleg: "Wie er is, verlof, mededelingen en akkoord vragen op een bestand.", voor: ["bedrijf"], icoon: "personen", scherm: true,
+  kan: ["Zien wie er vandaag is", "Verlof aanvragen en goedkeuren", "Akkoord vragen op een bestand"],
+  gegevens: "Alles blijft in je eigen cloud.",
+});
 registreerVertrek({ id: "team", naam: "Mededelingen en vragen om akkoord", tabellen: ["mededelingen", "akkoorden"], wissen: (wie) => {
   db.prepare("DELETE FROM akkoord_wie WHERE akkoord_id IN (SELECT id FROM akkoorden WHERE user_id = ?)").run(wie);
   db.prepare("DELETE FROM mededeling_gelezen WHERE mededeling_id IN (SELECT id FROM mededelingen WHERE user_id = ?)").run(wie);

@@ -1,7 +1,7 @@
 /**
  * Versies en bijwerken, op één plek. De app en de cloud hebben hetzelfde versienummer, dus is er ook maar één melding:
  * een smalle strook onderin met "Versie X staat klaar" en één knop. Die knop haalt de nieuwe app op, of ververst de pagina
- * als alleen de cloud nieuwer is. De versie zelf staat klein onderaan Meer, onderaan de balk op de computer en bij het inloggen.
+ * als alleen de cloud nieuwer is. De versie zelf staat klein onderaan Instellingen, onderaan de balk op de computer en bij het inloggen.
  *
  * De app geeft de stand van het ophalen door als { versie, fase, procent } (UpdateStand.java); een oudere app doet dat niet.
  */

@@ -17,7 +17,7 @@ async function zoekEnOpen(page: Page, q: string, naar: string) {
 for (const [naam, maat, terug] of [["telefoon", { width: 360, height: 740 }, "#kopTerug"], ["computer", { width: 1280, height: 800 }, "#secBack"]] as const) test(`${naam}: na zoeken terug naar de resultaten, of verder in het menu`, async ({ page }) => {
   await page.setViewportSize(maat); const pad = page.locator("#menuPad");
   await zoekEnOpen(page, "gebruikers", "Gebruikers"); await expect(scherm(page, "gebruikers")).toBeVisible();
-  await expect(pad.locator("a")).toHaveText(["Meer", "Mijn cloud", "Mensen"]);
+  await expect(pad.locator("a")).toHaveText(["Instellingen", "Mijn cloud", "Mensen"]);
   if (process.env.SHOTS) await page.screenshot({ path: `${process.env.SHOTS}/menupad-${naam}.png` });
   // De pijl gaat nog steeds naar je zoekresultaten.
   await page.locator(terug).click(); await expect(page.locator("#zoekQ")).toHaveValue("gebruikers"); await expect(page.locator("#zoekLijst")).toBeVisible();
@@ -25,20 +25,20 @@ for (const [naam, maat, terug] of [["telefoon", { width: 360, height: 740 }, "#k
   await zoekEnOpen(page, "gebruikers", "Gebruikers"); await pad.getByText("Mensen").click();
   await expect(scherm(page, "mensen")).toBeVisible(); await expect(pad).toBeHidden();
   await page.locator(terug).click(); await expect(scherm(page, "mijncloud")).toBeVisible(); await expect(pad).toBeHidden();
-  await page.locator(terug).click(); await expect(scherm(page, "meer")).toBeVisible();
+  await page.locator(terug).click(); await expect(scherm(page, "begin")).toBeVisible();
   // Helemaal bovenaan brengt de terugveeg je alsnog bij wat je zocht.
   await page.evaluate(() => (window as any).__eigenBack()); await expect(page.locator("#zoekQ")).toHaveValue("gebruikers"); await expect(page.locator("#tab-zoeken")).toBeVisible();
 });
 
 test("door het menu zelf staat er geen pad: daar is de pijl genoeg", async ({ page }) => {
-  await page.setViewportSize({ width: 360, height: 740 }); await page.locator('[data-tab="instellingen"]').click();
+  await page.setViewportSize({ width: 360, height: 740 }); await page.locator("#kopTandwiel").click();
   for (const sec of ["mijncloud", "mensen", "gebruikers"]) { await page.locator(`.settings-sec:not([hidden]) a[href="#instellingen/${sec}"]`).click(); await expect(scherm(page, sec)).toBeVisible(); await expect(page.locator("#menuPad")).toBeHidden(); }
 });
 
 test("ook bij Servers, en achter een tandwiel begint het pad bij het onderdeel", async ({ page }) => {
   await page.setViewportSize({ width: 360, height: 740 }); const naar = (h: string) => page.evaluate((x) => { location.hash = x; }, h), pad = page.locator("#menuPad a");
   await naar("zoeken"); await naar("nodes"); await expect(page.locator("#tab-nodes")).toBeVisible();
-  await expect(pad).toHaveText(["Meer", "Mijn cloud", "Servers en aanbieders"]); await expect(pad.first()).toBeInViewport();
+  await expect(pad).toHaveText(["Instellingen", "Mijn cloud", "Servers en aanbieders"]); await expect(pad.first()).toBeInViewport();
   await pad.last().click(); await expect(scherm(page, "plekken")).toBeVisible();
   await naar("zoeken"); await naar("instellingen/postvakken"); await expect(pad).toHaveText(["Mail", "Instellingen van Mail"]);
   await pad.first().click(); await expect(page.locator("#tab-mail")).toBeVisible();

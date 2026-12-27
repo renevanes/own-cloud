@@ -21,6 +21,8 @@ const MAX = 25 * 1024 ** 2, MAX_PDF = 60 * 1024 ** 2;
 registreerOnderdeel({
   id: "pdf", naam: "Pdf bewerken", uitleg: "Pdf's en foto's samenvoegen, bladzijden weghalen of draaien, tekst en je handtekening erop, en stukken zwart maken.",
   voor: ["alleen", "gezin", "zelfstandige", "bedrijf"], label: "proef", pakket: "documenten", icoon: "schrijf", scherm: true,
+  kan: ["Samenvoegen, splitsen en bladzijden draaien of weghalen", "Tekst en je handtekening erop zetten", "Twee pdf's vergelijken"],
+  gegevens: "Het bewerken gebeurt op je eigen toestel. Daarna staat de pdf in je eigen cloud.",
 });
 
 export function bewerkenRoutes(app: FastifyInstance) {

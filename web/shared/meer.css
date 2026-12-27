@@ -1,0 +1,50 @@
+/* Meer: je apps, de winkel en de pagina van één app (features/meer.js). De tegels zelf (.menu-apps) staan in menu.css. */
+#tab-meer { padding: 18px 20px 28px; overflow: auto; }
+.meer-deel { max-width: 1040px; margin: 0 auto; }
+#meerList, #meerApp { display: grid; gap: 12px; }
+#meerTerug, #meerApp, #meerAnderen { max-width: 640px; margin-inline: auto; }
+@media (min-width: 901px) { #meerTerug:not([hidden]) { display: flex; } }
+#meerApp > * { margin: 0; }
+#meerThuis > form { max-width: 420px; margin: 0 0 14px; }
+#meerZoek { width: 100%; }
+.meer-kop { display: flex; align-items: baseline; gap: 14px; }
+.meer-kop h3 { flex: 1; margin: 0; font-size: var(--fs-1); }
+.meer-kop :is(a, button) { display: inline-flex; align-items: center; min-height: 40px; margin: -10px 0; padding: 0; color: var(--accent); font-size: 14px; font-weight: 400; text-decoration: none; }
+
+.winkel-soorten { display: flex; gap: 6px; overflow-x: auto; scrollbar-width: none; }
+.winkel-soorten button { flex: none; min-height: 36px; padding: 4px 14px; border: 1px solid var(--line); border-radius: 999px; background: var(--panel); color: var(--text); font: inherit; font-size: 14px; }
+.winkel-soorten [aria-selected=true] { border-color: transparent; background: var(--accent-soft); color: var(--accent); font-weight: 600; }
+.winkel { display: grid; grid-template-columns: repeat(auto-fill, minmax(330px, 1fr)); gap: 10px; margin: 0; padding: 0; list-style: none; }
+.winkel li { display: flex; align-items: center; gap: 10px; min-width: 0; padding: 10px 12px; border: 1px solid var(--line); border-radius: 16px; background: var(--panel); }
+.winkel-app { flex: 1; display: flex; align-items: center; gap: 12px; min-width: 0; color: var(--text); text-decoration: none; }
+.winkel-app .grow { min-width: 0; }
+.winkel-app .tegel { width: 48px; height: 48px; border-radius: 14px; }
+.winkel-app b { display: block; font-weight: 600; overflow-wrap: anywhere; }
+.winkel-app small { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; color: var(--muted); font-size: 13px; line-height: 1.35; }
+.winkel-app:hover b { color: var(--accent); }
+.winkel :is(.btn, li > .muted) { flex: none; min-height: 36px; padding: 4px 14px; border-radius: 999px; font-size: 14px; }
+.winkel button.btn { background: var(--accent-soft); color: var(--accent); }
+.winkel li > .muted { display: inline-flex; align-items: center; padding: 0 4px; }
+:is(.winkel, .app-kop) .pill { padding: 1px 8px; font-size: 12px; font-weight: 400; vertical-align: 1px; }
+
+.app-kop { display: flex; align-items: center; gap: 16px; }
+.app-kop .tegel { width: 72px; height: 72px; border-radius: 20px; }
+.app-kop .tegel .ic { width: 34px; height: 34px; }
+.app-kop h2 { margin: 0; font-size: var(--fs-2); line-height: 1.2; overflow-wrap: anywhere; }
+.app-kop p { margin: 4px 0 0; }
+.app-doe:empty { display: none; }
+.app-doe .primary { min-width: 160px; justify-content: center; }
+.app-kan { display: grid; gap: 8px; padding: 0; list-style: none; }
+:is(.app-kan li, .app-gegevens) { display: flex; gap: 10px; }
+:is(.app-kan, .app-gegevens) .ic { flex: none; width: 20px; height: 20px; margin-top: 2px; color: var(--accent); }
+.app-gegevens { padding: 12px 14px; border-radius: 14px; background: var(--sunk); font-size: 14.5px; }
+#meerApp .meer-group .switch { min-height: 52px; padding: 7px 12px; }
+.app-weg { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 12px; }
+@media (max-width: 900px) {
+  #tab-meer { padding: 10px 14px 18px; }
+  #meerThuis > form { margin-bottom: 10px; }
+  .winkel { gap: 0; grid-template-columns: minmax(0, 1fr); border: 1px solid var(--line); border-radius: 16px; background: var(--panel); }
+  .winkel li { padding: 8px 10px; border: 0; border-radius: 0; background: none; } .winkel li + li { border-top: 1px solid var(--line); }
+  .winkel-app .tegel { width: 42px; height: 42px; border-radius: 13px; }
+  .app-doe .primary { width: 100%; }
+}

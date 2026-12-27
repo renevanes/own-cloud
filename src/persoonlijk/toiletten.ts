@@ -15,7 +15,10 @@ import { registreerOnderdeel } from "../gebruik/index.js";
 import { beschermd, DAG, mis } from "./bak.js";
 
 const DEEL = "toiletten";
-registreerOnderdeel({ id: DEEL, naam: "Toiletten en douches", uitleg: "Vindt openbare toiletten en douches bij jou in de buurt, met wat ze kosten en wanneer ze open zijn.", voor: [], label: "prive", pakket: "persoonlijk", icoon: "plek", scherm: true });
+registreerOnderdeel({ id: DEEL, naam: "Toiletten en douches", uitleg: "Vindt openbare toiletten en douches bij jou in de buurt, met wat ze kosten en wanneer ze open zijn.", voor: [], label: "prive", pakket: "persoonlijk", icoon: "plek", scherm: true,
+  kan: ["Kiezen op gratis, een douche of geschikt voor een rolstoel", "De afstand en de openingstijden erbij"],
+  gegevens: "Waar je bent, gaat alleen naar je eigen cloud.",
+});
 
 /** Aan te passen door tests. */
 export const bron = { adres: "https://github.com/renevanes/renes-tools/releases/download/toiletten-gegevens" };
