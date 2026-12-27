@@ -24,5 +24,10 @@
  "Mail naar buiten per dag": "Outgoing mail per day",
  "Zoveel ontvangers buiten je cloud mag iemand hooguit per dag mailen.": "The most recipients outside your cloud that one person may email per day.",
  "200 ontvangers": "200 recipients",
- "300 ontvangers": "300 recipients"
+ "300 ontvangers": "300 recipients",
+ "Hoe lang een tijdelijke kopie van elders blijft": "How long a temporary copy from elsewhere stays",
+ "Open je iets wat bij Google Drive, OneDrive of andere opslag blijft staan, dan opent het daarna sneller. Het telt niet mee in je ruimte.": "If you open something that stays at Google Drive, OneDrive or other storage, it opens faster after that. It doesn't count towards your storage.",
+ "Een uur": "An hour",
+ "Een dag": "One day",
+ "Een week": "A week"
 }

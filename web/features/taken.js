@@ -46,7 +46,7 @@ export function createTaken({ api, esc, me, changed, gezin, omgevingen }) {
   const kijken = (id) => st.lists.find((l) => l.id === id)?.schrijven === false;
 
   async function loadLists() {
-    st.lists = await api("/api/taken/lijsten");
+    st.lists = (await api("/api/taken/lijsten")).map((l) => (l.id === null ? { ...l, naam: "Mijn taken" } : l)); // onze eigen naam, dus in jouw taal
     const now = kies.value || "alles", omg = omgevingen(), hier = st.lists.filter((l) => omg.hoort("takenlijst", l.id));
     const groep = (titel, lijsten) => (lijsten.length ? `<optgroup label="${titel}">${lijsten.map((l) => `<option value="${l.id ?? "geen"}">${esc(l.naam)}${l.open ? ` (${l.open})` : ""}</option>`).join("")}</optgroup>` : "");
     const lijsten = hier.length > 1 || omg.open() ? groep("Lijsten", hier.filter((l) => !l.eigenaar)) + groep("Met je gedeeld", hier.filter((l) => l.eigenaar)) : "";
@@ -89,6 +89,11 @@ export function createTaken({ api, esc, me, changed, gezin, omgevingen }) {
 
   /** Een korte melding, met als het kan een weg terug. */
   const say = (text, undo) => melding(text, undo && (async () => { await undo(); await after(); }));
+  /** Een nieuwe taak die niet in beeld is, omdat hij op een later blad staat: zeg waar hij bleef. */
+  function vertel(t) {
+    if (tab.hidden || !list.offsetParent || st.items.some((x) => x.id === t.id)) return;
+    say(`Toegevoegd. De taak staat onder "${groep(t)}".`, () => send("DELETE", `/${t.id}`));
+  }
   /** Na elke wijziging: lijst, agenda en de wekker op de telefoon bijwerken. */
   async function after(reminder = false) { window.EigenPhone?.remindersChanged?.(reminder); await changed(); if (!tab.hidden) await refresh(); }
   /** In een omgeving komt een nieuwe taak in de lijst die daar hoort. */
@@ -165,7 +170,7 @@ export function createTaken({ api, esc, me, changed, gezin, omgevingen }) {
       try {
         const klaar = await send(t.id ? "PATCH" : "POST", t.id ? `/${t.id}` : "", body);
         dialog.close(); if (!t.id) $("#taskForm").reset(); bewaard(klaar);
-        await after(!!herinnering);
+        await after(!!herinnering); if (!t.id) vertel(klaar);
       } catch (err) { fout.textContent = err.message; }
     };
     $("[data-weg]", form)?.addEventListener("click", async () => {
@@ -220,7 +225,7 @@ export function createTaken({ api, esc, me, changed, gezin, omgevingen }) {
   const fresh = () => ({ titel: $("#taskForm").elements.titel.value.trim(), datum: kies.value === "vandaag" ? over(0) : null, lijst: inList() });
   $("#taskForm").onsubmit = async (e) => {
     e.preventDefault(); const t = fresh(); if (!t.titel) return $("#taskForm").elements.titel.focus();
-    try { await send("POST", "", { ...(await metLijst(t)), tz: tz() }); $("#taskForm").reset(); await after(); } catch (err) { say(err.message); }
+    try { const n = await send("POST", "", { ...(await metLijst(t)), tz: tz() }); $("#taskForm").reset(); await after(); vertel(n); } catch (err) { say(err.message); }
   };
   $("#taskMore").onclick = () => edit(fresh());
   $("#taskListNew").onclick = () => editList(); $("#taskListEdit").onclick = () => editList(st.lists.find((l) => l.id === inList()));

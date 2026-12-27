@@ -23,6 +23,24 @@ test("een notitie als afvinklijstje: maken, afvinken, plakken, weer open en een 
   expect(errors).toEqual([]);
 });
 
+test("een punt van je lijstje krijgt geen icoon van een knop, en weghalen of openzetten is terug te draaien", async ({ page, request }) => {
+  const { token } = await (await request.post("/__test/reset")).json(), headers = { authorization: `Bearer ${token}` };
+  const { id } = await (await request.post("/api/notities", { headers, data: { titel: "Mee op reis", tekst: "☐ Oplader telefoon\n☑ Foto van oma\n☐ Zoeken: paspoort" } })).json();
+  await page.setViewportSize({ width: 390, height: 780 }); await inloggen(page); await page.evaluate((n) => { location.hash = `#notities/${n}`; }, id);
+  const punten = page.locator("#noteLijst .punt"), doen = page.locator("#noteDoen"), terug = page.locator("#melding button"), tekst = async () => (await (await request.get(`/api/notities/${id}`, { headers })).json()).tekst;
+  await expect(punten).toHaveCount(3); await expect(doen.locator("svg").first()).toBeVisible();
+  await expect(page.locator("#noteLijst .punt > svg")).toHaveCount(0);
+  await doen.getByRole("button", { name: "Afgevinkt weg" }).click(); await expect(punten).toHaveCount(2); await terug.click(); await expect(punten).toHaveCount(3);
+  await expect(punten.nth(1)).toHaveAttribute("aria-checked", "true");
+  await doen.getByRole("button", { name: "Alles weer open" }).click(); await expect(punten.nth(1)).toHaveAttribute("aria-checked", "false"); await terug.click(); await expect(punten.nth(1)).toHaveAttribute("aria-checked", "true");
+  await punten.nth(0).click(); await expect(page.locator("#noteState")).toHaveText("Opgeslagen"); expect(await tekst()).toBe("☑ Oplader telefoon\n☑ Foto van oma\n☐ Zoeken: paspoort");
+  // Is alles weg, dan blijft het een lijstje waar je iets op zet.
+  await punten.nth(2).click(); await doen.getByRole("button", { name: "Afgevinkt weg" }).click(); await expect(punten).toHaveCount(0); await expect(page.locator("#noteLijst input")).toBeVisible();
+  // Geen knop onder het zwevende icoon van de assistent.
+  const zweef = (await page.locator("#aiZweef").boundingBox())!;
+  for (const k of await doen.locator("button, select").all()) { const r = (await k.boundingBox())!; expect(r.x + r.width <= zweef.x || r.y + r.height <= zweef.y).toBe(true); }
+});
+
 test("de agenda als lijst, met weeknummers in de maand", async ({ page, request }) => {
   const errors: string[] = []; page.on("pageerror", (e) => errors.push(e.message));
   expect((await request.post("/__test/reset")).ok()).toBeTruthy(); await page.setViewportSize({ width: 390, height: 780 }); await inloggen(page);

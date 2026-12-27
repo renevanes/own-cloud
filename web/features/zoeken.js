@@ -59,7 +59,7 @@ export function createZoeken({ api, esc, me, openers }, delen) {
 
   const regel = (g, r, i) => {
     const wanneer = !r.datum ? "" : g.soort === "agenda" && !r.heleDag ? datumTijd(r.datum) : dag(r.datum);
-    const icon = g.soort === "bestanden" ? (r.isMap ? "map" : /^image/.test(r.soort) ? "foto" : "bestand") : r.icoon ?? g.icoon;
+    const icon = ["bestanden", "elders"].includes(g.soort) ? (r.isMap ? "map" : /^image/.test(r.soort) ? "foto" : "bestand") : r.icoon ?? g.icoon;
     if (r.alleen === "app") r = { ...r, tekst: "In de app op je telefoon" };
     return `<button type="button" class="file-row" data-soort="${esc(g.soort)}" data-i="${i}">${r.beeld ? `<span class="tegel album"><img loading="lazy" src="/api/photos/${Number(r.beeld)}/thumb" alt=""></span>` : `<span class="tegel">${icoon(icon)}</span>`}<span class="grow"><b>${omg() ? "" : delen.omgevingen.stipVan(r.omgeving)}${esc(r.titel)}</b><small>${[wanneer, r.sub, r.tekst].filter(Boolean).map(esc).join(" · ")}</small></span></button>`;
   };

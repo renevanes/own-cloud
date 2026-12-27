@@ -59,8 +59,8 @@ export function maak(id: string, d: Dienst, velden: Velden, na?: (status: number
     await d.toegang?.(id, velden);
     return u;
   };
-  return { id, dienst: d, velden, async stroom(url) {
-    const r = await stuurStroom((await naar(url)).href, { kop: d.kop?.(velden) }); na?.(r.status); return r;
+  return { id, dienst: d, velden, async stroom(url, kop) {
+    const r = await stuurStroom((await naar(url)).href, { kop: { ...kop, ...d.kop?.(velden) } }); na?.(r.status); return r;
   }, async haal(url, o = {}) {
     const u = await naar(url);
     const inhoud = o.json !== undefined ? JSON.stringify(o.json) : o.formulier ? new URLSearchParams(o.formulier).toString() : o.inhoud;

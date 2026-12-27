@@ -2,6 +2,7 @@ import { icoon } from "/shared/iconen.js";
 import { datumTijd } from "/shared/weergave.js";
 import { phoneScreen } from "./fold.js";
 import { createLijstje } from "./lijstjes.js";
+import { melding } from "./melding.js";
 
 /** Notities (src/taken). Wat je typt wordt vanzelf bewaard. De open notitie staat in het adres: #notities/12. */
 export function createNotities({ api, esc, gezin, vandaag, samenvatten, omgevingen }) {
@@ -121,7 +122,9 @@ export function createNotities({ api, esc, gezin, vandaag, samenvatten, omgeving
       await api(`/api/sharing/${cur.deling}`, { method: "DELETE" }); edit(null); return go();
     }
     if (cur.weg && !confirm("Deze notitie definitief verwijderen?")) return;
-    await api(`/api/notities/${cur.id}`, { method: "DELETE" }); edit(null); go();
+    const { id, weg } = cur;
+    await api(`/api/notities/${id}`, { method: "DELETE" }); edit(null); go();
+    if (!weg) melding("De notitie is verwijderd.", async () => { await api(`/api/notities/${id}/terugzetten`, { method: "POST", body: {} }); if (!tab.hidden) await load(); });
   });
   $("#noteBack").onclick = act(async () => { await api(`/api/notities/${cur.id}/terugzetten`, { method: "POST", body: {} }); st.trash = false; await open(cur.id); });
   $("#noteClose").onclick = () => go();
