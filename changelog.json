@@ -1,5 +1,12 @@
 [
   {
+    "version": "1.217",
+    "date": "2026-12-27",
+    "changes": [
+      "Je cloud meldt het bij Gezondheid als een bestand nergens meer te vinden is, en bewaart dan elke oude schijf"
+    ]
+  },
+  {
     "version": "1.216",
     "date": "2026-12-27",
     "changes": [
