@@ -1,5 +1,25 @@
 [
   {
+    "version": "1.235",
+    "date": "2026-12-27",
+    "changes": [
+      "Aanbieders kunnen de knop \"Doorgaan met Google\" klaarzetten. Klanten halen dan hun agenda's, contacten en taken van Google op door alleen in te loggen. De knop blijft dicht tot Google hem heeft goedgekeurd.",
+      "Eigen Cloud vraagt Google om minder: alleen je lijst met agenda's en je afspraken, niet meer om alles van je agenda's.",
+      "Verwijder je een koppeling met Google, dan wordt Eigen Cloud ook bij Google zelf afgemeld.",
+      "Een server die opstart terwijl er net een andere opdracht loopt, zoals een wachtwoord zetten, loopt niet meer vast.",
+      "Bij een aanbieder: is je eerste betaling afgebroken, dan kun je opnieuw betalen of iets anders kiezen. Eerder liep je daar vast.",
+      "Mislukt een maandbetaling, dan zie je precies wat er openstaat, ook als een latere maand wel lukt. Stopt het afschrijven helemaal, dan krijg je bericht en begint het weer zodra je betaalt.",
+      "Betaal je per ongeluk dubbel, dan komt het dubbele vanzelf terug.",
+      "Is je abonnement opgeschort, dan kun je zelf betalen en gaat je cloud vanzelf weer aan.",
+      "Na het opzeggen kun je je bedenken zolang je cloud nog bewaard wordt, en staat er hoe je alles downloadt.",
+      "Kies je een kleiner pakket, dan gaat de extra server er vanzelf af.",
+      "Je blijft ingelogd bij je aanbieder zolang je af en toe kijkt, en anders log je op dezelfde plek opnieuw in.",
+      "Je haalt je foto's nu ook uit iCloud: vraag bij Apple een kopie aan en zet de zip-bestanden bij Importeren. Datums, albums, favorieten en gedeelde albums komen mee.",
+      "Je wijzigt de datum van veel foto's tegelijk. De rest schuift mee, zoals na een verkeerde klok in je camera, of alles krijgt dezelfde datum. Met één tik maak je het ongedaan.",
+      "Een map uit je Kluis zet je in één keer terug in Bestanden, met alles erin. Eén bestand of notitie kan ook."
+    ]
+  },
+  {
     "version": "1.234",
     "date": "2026-12-27",
     "changes": [
