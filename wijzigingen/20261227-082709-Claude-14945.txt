@@ -1,4 +1,0 @@
-Zoeken werkt nu ook zonder verbinding. Je vindt je mail, agenda, taken, notities, contacten, mappen, foto's en alle instellingen die op je telefoon staan, met wat je net maakte erbij
-Zonder verbinding kun je nu ook een nieuwe takenlijst, agenda of adresboek maken en er meteen iets in zetten. Alles gaat vanzelf naar je cloud zodra je weer verbinding hebt
-Je telefoon zet meer voor je klaar: een jaar agenda vooruit en terug, al je notities, meer mail en meer mappen
-Instellingen openen zonder verbinding werkt weer goed

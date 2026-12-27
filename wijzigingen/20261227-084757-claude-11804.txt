@@ -1,2 +1,0 @@
-Contacten uit Google en andere accounts op je telefoon komen nu vanzelf in je cloud, ook als ze later wijzigen. Je zet het aan bij Instellingen, Telefoon, Contacten, en kiest daar welke accounts meedoen.
-Contacten die al onder Google op je telefoon staan, zet de app niet nog een keer onder Eigen Cloud.
