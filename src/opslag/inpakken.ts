@@ -51,7 +51,7 @@ export async function inpakRonde(budget = 60_000, now = Date.now()) {
   bezig = true;
   const eind = Date.now() + budget, wacht = inWachtrij(), op = () => Date.now() > eind;
   try {
-    const aan = opties();
+    const aan = opties(getSetting);
     for (const { sha, a, b } of aan.koppelen ? paren() : []) {
       if (op()) break;
       const [x, y] = await Promise.all([a, b].map((r) => fs.promises.stat(pad(r)).catch(() => null)));

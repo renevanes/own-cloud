@@ -42,7 +42,7 @@ export function soortenRoutes(app: FastifyInstance, kern: () => ClusterService |
   const beheerd = (svc: ClusterService) => Object.values(svc.cfg.providers).some((p) => p.api);
 
   app.get(pad, async (req) => {
-    const svc = kern(), slim = opties().slim, altijd = { opties: opties(), log: logboek().slice(0, 5) };
+    const svc = kern(), slim = opties(getSetting).slim, altijd = { opties: opties(getSetting), log: logboek().slice(0, 5) };
     if (!svc?.db || !svc.cfg.stores.length) return { enabled: false, ...altijd };
     if (beheerd(svc)) return { enabled: false, beheerd: true, ...altijd };
     const eigen = keuzes(svc), v = voorkeur(svc), stores = svc.cfg.stores, prijs = (naam: string) => svc.gewonePrijs(naam);
@@ -73,7 +73,7 @@ export function soortenRoutes(app: FastifyInstance, kern: () => ClusterService |
   });
 
   app.put<{ Body: Partial<Opties> }>(`${pad}/opties`, { schema: { body: object(Object.fromEntries(Object.keys(OPTIES).map((k) => [k, { type: "boolean" }]))) } }, async (req) => {
-    const svc = kern(), nu = opties(), anders = (Object.keys(req.body) as (keyof Opties)[]).filter((k) => req.body[k] !== nu[k]);
+    const svc = kern(), nu = opties(getSetting), anders = (Object.keys(req.body) as (keyof Opties)[]).filter((k) => req.body[k] !== nu[k]);
     if (svc && !svc.raft.isLeader()) throw fout(409, "Even geduld: het cluster wisselt van leider");
     if (anders.length) { setSetting(OPTIE, JSON.stringify({ ...nu, ...req.body })); noteerKeuze(uid(req), anders.map((k) => ({ wat: k, naar: req.body[k] ? "aan" : "uit" }))); svc?.verdeelNu(); }
     return { ok: true };

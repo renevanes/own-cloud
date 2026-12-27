@@ -8,12 +8,12 @@ import { runtime } from "../cluster/runtime.js";
 import { SERVER_MIN, laagVan, wachtdagen, type Gebruik } from "../cluster/lagen.js";
 import { noteerKeuze } from "../cluster/soortenroutes.js";
 import { tempoNu, vergeetVaste } from "../cluster/verdelen.js";
-import { db } from "../db.js";
+import { db, getSetting } from "../db.js";
 import { staatHier } from "../ingepakt.js";
 import { absData } from "../blobs.js";
 import { OWNER_ID } from "../users.js";
-import { FUNCTIE, bewaarGebruik } from "./gebruik.js";
-import { opties } from "./opties.js";
+import { bewaarGebruik } from "./gebruik.js";
+import { FUNCTIE, opties } from "./opties.js";
 
 const keuzeVan = (id: number) => db.prepare("SELECT wijze FROM opslag_vast WHERE file_id = ?").pluck().get(id) as string | undefined;
 
@@ -33,7 +33,7 @@ export function plekRoutes(app: FastifyInstance) {
       const o = await s.list(`blobs/${f.path}`).then((l) => l.find((x) => x.key === `blobs/${f.path}`), () => null);
       return { naam: s.name, laag: o ? laagVan(o.klasse) : null, bereikbaar: o !== null };
     }));
-    return { ...uit, server: staatHier(absData(f.path)), opslagen, gebruik: g ?? null, klein: f.size < SERVER_MIN, dagen: t ? wachtdagen(t.dagen, f.size, g, opties().slim) : null };
+    return { ...uit, server: staatHier(absData(f.path)), opslagen, gebruik: g ?? null, klein: f.size < SERVER_MIN, dagen: t ? wachtdagen(t.dagen, f.size, g, opties(getSetting).slim) : null };
   });
   app.put<{ Params: { id: string }; Body: { keuze: string } }>("/api/bestanden/:id/opslag", { schema: { body: object({ keuze: { type: "string", enum: ["vanzelf", "snel", "goedkoop"] } }, ["keuze"]) } }, async (req) => {
     const f = mijn(req, req.params.id), dicht = blocked() ?? (runtime.featureMissing(FUNCTIE) ? "Je servers worden nog bijgewerkt. Dit kan zodra alle dataservers de nieuwste versie draaien." : null), { keuze } = req.body;
