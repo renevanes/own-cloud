@@ -1,0 +1,1 @@
+Bij het opruimen van oude schijven start je cloud je servers voortaan altijd na elkaar opnieuw, nooit tegelijk.

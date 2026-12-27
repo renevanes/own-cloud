@@ -28,7 +28,8 @@ export function indelingNu(userId: number): Indeling {
   return laag && (laag.vast || !i.start) ? { ...i, start: laag.waarde } : i;
 }
 
-const naam = { type: "string", pattern: "^[a-z][a-z-]{0,29}$" }, namen = { type: "array", maxItems: 40, uniqueItems: true, items: naam };
+/** Een app van een ander heet naar zijn nummer: "app-" met 36 tekens erachter. */
+const naam = { type: "string", pattern: "^[a-z][a-z0-9-]{0,39}$" }, namen = { type: "array", maxItems: 120, uniqueItems: true, items: naam };
 const lijst = { type: ["object", "null"], additionalProperties: false, required: ["aan", "uit"], properties: { aan: namen, uit: namen } };
 const body = { type: "object", additionalProperties: false, properties: { telefoon: lijst, computer: lijst, vandaag: lijst, start: { ...naam, type: ["string", "null"] } } };
 

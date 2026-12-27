@@ -21,7 +21,8 @@ test("de balk op de telefoon: weghalen, toevoegen, verschuiven en slepen; wat we
   expect(await balk(page)).toEqual(["vandaag", "mail", "agenda", "fotos", "bestanden", "instellingen"]);
   await page.locator('.tabs [data-tab="mail"]').dispatchEvent("contextmenu"); // lang indrukken
   const lijst = page.locator('.indeling[data-deel="telefoon"]'); await expect(lijst.locator("li")).toHaveCount(5);
-  await expect(page.locator('[data-erbij="taken"]')).toHaveCount(0); // vol
+  // Vol, en toch zie je alle apps: na een tik kies je welke knop ervoor weggaat.
+  await page.locator('[data-erbij="taken"]').click(); await expect(page.locator("#indelingDlg [data-ruil]")).toHaveCount(5); await page.locator("#indelingDlg [data-sluit]").click();
   await foto(page, "indeling-balk");
   let klaar = bewaard(page); await lijst.locator('[data-id="fotos"] [data-doe="weg"]').click(); await klaar;
   klaar = bewaard(page); await page.locator('[data-erbij="taken"]').click(); await klaar;
@@ -40,6 +41,34 @@ test("de balk op de telefoon: weghalen, toevoegen, verschuiven en slepen; wat we
   await page.locator('.tabs [data-tab="instellingen"]').click(); await page.locator('#meerList a[href="#fotos"]').click(); await expect(page.locator("#tab-fotos")).toBeVisible();
   // De computer heeft een eigen balk.
   await page.setViewportSize({ width: 1280, height: 900 }); await expect.poll(async () => (await balk(page)).slice(0, 5)).toEqual(["zoeken", "meldingen", "vandaag", "mail", "agenda"]);
+});
+
+test("alle apps kunnen in de balk: een uitbreiding, een app van een ander, een stuk van Gezin en wat alleen in de telefoonapp zit", async ({ page, request }) => {
+  await request.put("/api/gebruik", { headers: kop, data: { soort: "gezin" } }); await request.put("/api/uitbreidingen/vragenlijsten", { headers: kop, data: { aan: true } });
+  const { lijst } = await (await request.get("/api/apps", { headers: kop })).json(), weekblad = lijst.find((x: any) => x.naam === "Weekblad");
+  const { nr } = await (await request.post("/api/apps", { headers: kop, data: { pakket: weekblad.pakket, rechten: weekblad.rechten.map((r: any) => r.id) } })).json();
+  await page.addInitScript(() => { const w = window as any; w.geopend = 0; w.EigenPhone = { info: () => "{}", set() {}, appVenster() {}, openConsole: () => { w.geopend++; } }; });
+  await page.reload(); await page.locator('.tabs [data-tab="instellingen"]').click();
+  await expect(page.locator("#meerList [data-app]")).toHaveText("Weekblad"); await expect(page.locator('#meerList a[href="#thuis/boodschappen"]')).toHaveCount(0); // staat al bij Gezin
+  await page.locator("#meerList .menu-voet").click();
+  // Ruil een knop om; de app staat soms een blad verder.
+  const scherm = page.locator('.settings-sec[data-sec="indeling"]'), ruil = async (nieuw: string, weg: string) => {
+    while (await scherm.locator('[data-blad="-1"]:enabled').count()) await scherm.locator('[data-blad="-1"]').click();
+    while (!(await scherm.locator(`[data-erbij="${nieuw}"]`).count())) await scherm.locator('[data-blad="1"]').click({ timeout: 2000 });
+    await scherm.locator(`[data-erbij="${nieuw}"]`).click(); const klaar = bewaard(page); await page.locator(`#indelingDlg [data-ruil="${weg}"]`).click(); await klaar;
+  };
+  await foto(page, "indeling-alle-apps");
+  await ruil("thuis-boodschappen", "vandaag"); await ruil("deel-vragenlijsten", "agenda"); await ruil(`app-${nr}`, "fotos"); await ruil("beheer", "bestanden");
+  const nu = ["thuis-boodschappen", "mail", "deel-vragenlijsten", `app-${nr}`, "beheer", "instellingen"]; expect(await balk(page)).toEqual(nu); // op de plek van de oude
+  await page.reload(); await expect(page.locator("#app")).toBeVisible(); expect(await balk(page)).toEqual(nu); await foto(page, "balk-alle-apps");
+  await page.locator('.tabs [data-tab="thuis-boodschappen"]').click(); await expect(page.locator("#tab-thuis")).toBeVisible(); expect(await page.evaluate(() => location.hash)).toBe("#thuis/boodschappen");
+  await expect(page.locator(".tabs .active")).toHaveAttribute("data-tab", "thuis-boodschappen");
+  await page.locator('.tabs [data-tab="deel-vragenlijsten"]').click(); await expect(page.locator(".tabs .active")).toHaveAttribute("data-tab", "deel-vragenlijsten");
+  await page.locator('.tabs [data-tab="beheer"]').click(); expect(await page.evaluate(() => (window as any).geopend)).toBe(1);
+  await page.locator(`.tabs [data-tab="app-${nr}"]`).click(); await expect(page.frameLocator("#appVenster iframe").locator("section")).toHaveCount(7); await page.locator('#appVenster [data-act="sluit"]').click();
+  // Weg is weg: een verwijderde app en een onderdeel dat uit gaat laten geen dode knop achter.
+  await request.delete(`/api/apps/${nr}`, { headers: kop }); await request.put("/api/gebruik", { headers: kop, data: { soort: "alleen" } });
+  await page.reload(); await expect(page.locator("#app")).toBeVisible(); expect(await balk(page)).toEqual(["mail", "deel-vragenlijsten", "beheer", "instellingen"]);
 });
 
 test("Vandaag: blokken erbij, eraf en in je eigen volgorde, en alles past nog op het scherm", async ({ page, request }) => {

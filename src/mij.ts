@@ -4,6 +4,7 @@
  */
 import crypto from "node:crypto";
 import type { FastifyInstance } from "fastify";
+import { teOpenen } from "./apps/index.js";
 import { meetMee } from "./cijfers/index.js";
 import { gebruik, onderdelenAan, schermenVan, uitbreidbaar } from "./gebruik/index.js";
 import { heeftRegels } from "./beleid/index.js";
@@ -16,7 +17,7 @@ import { GEDRAGEN } from "./gedragen.js";
 import { regels } from "./inlogregels.js";
 import { OWNER_ID, getUser } from "./users.js";
 import { persoon, requireAuth, uid } from "./auth.js";
-import { taalGezien, taalKeuze } from "./taal/gebruiker.js";
+import { taalGezien, taalKeuze, taalVoor } from "./taal/gebruiker.js";
 import { config } from "./config.js";
 import { VERSION } from "./version.js";
 import { indelingNu } from "./indeling.js";
@@ -28,7 +29,13 @@ import { inEenKeer } from "./momentopname.js";
 export const overMij = (id: number, persoon: number) => ({
   ...regels.gasten.wie(persoon),
   cijfers: meetMee(id),
+<<<<<<< HEAD
   ...Object.assign({}, ...GEDRAGEN.map((g) => g.mijn(persoon))) as Record<string, Record<string, string>>,
+=======
+  apps: teOpenen(id, taalVoor(id)),
+  ...mailgedrag.mijn(persoon),
+  ...agendagedrag.mijn(persoon),
+>>>>>>> origin/main
   ...(id === OWNER_ID && gebruik() === "bedrijf" ? { bedrijf: true } : {}),
   ...(bewaarDagen(id) > KORTST ? { prullenbak: bewaarDagen(id) } : {}),
   ...(noodhulp()?.user_id === id ? { noodhulp: true } : {}),

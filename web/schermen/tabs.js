@@ -20,7 +20,9 @@ export function switchTab(target) {
   if (tab !== "deel") features.uitbreidingen.leave();
   if (tab !== "taken" && loaded.taken) features.taken.leave();
   if (tab !== "notities" && loaded.notities) features.notities.leave(); // wat je net typte nog bewaren
-  $$(".tabs button").forEach((b) => b.classList.toggle("active", b.dataset.tab === (tab === "deel" ? `deel-${sub.split("/")[0]}` : tab)));
+  // Staat een stuk van een scherm zelf in de balk (Boodschappen, Facturen), dan licht die knop op en niet die van het hele scherm.
+  const stuk = `${tab}-${String(sub ?? "").split("/")[0]}`, eigen = tab === "deel" || $$(".tabs button:not(.uit-balk)").some((b) => b.dataset.tab === stuk);
+  $$(".tabs button").forEach((b) => b.classList.toggle("active", b.dataset.tab === (eigen ? stuk : tab)));
   $$(".tab").forEach((t) => (t.hidden = t.id !== "tab-" + tab));
   const adres = "#" + tab + (sub ? "/" + sub : ""); if (location.hash !== adres || history.state) history.replaceState(null, "", adres);
   features.terug.open(location.hash);
