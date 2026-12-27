@@ -18,6 +18,7 @@
  "{0} kun je kiezen zodra je het token van je Dienst invult (Aanbieder worden → Accounts).": "You can choose {0} as soon as you enter the token of your Service (Become a provider → Accounts).",
  "{0} (niet beschikbaar)": "{0} (not available)",
  "Gegevens": "Data",
+ "Een bedrijf overzetten van Microsoft 365": "Move a company from Microsoft 365",
  "Witness": "Witness",
  "Formaat{0}": "Size{0}",
  "Server {0} weghalen": "Remove server {0}",
@@ -36,6 +37,5 @@
  "Extra opslag": "Extra storage",
  "Alleen hulp": "Help only",
  "Inloggen bij Google": "Signing in to Google",
- "Clouds beheren voor klanten": "Managing clouds for customers",
- "Een bedrijf overzetten van Microsoft 365": "Move a company from Microsoft 365"
+ "Clouds beheren voor klanten": "Managing clouds for customers"
 }

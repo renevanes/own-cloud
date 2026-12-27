@@ -4,6 +4,7 @@ import path from "node:path";
 process.env.NODE_ENV = "test";
 const tmp = fs.mkdtempSync(path.join(os.tmpdir(), "eigen-browser-"));
 process.env.DATA_DIR = path.join(tmp, "data"); process.env.MAIL_FROM = "owner@browser.test"; process.env.MAIL_DOMAINS = "browser.test";
+process.env.TLS_CERT_FILE = path.join(tmp, "certificaat"); fs.writeFileSync(process.env.TLS_CERT_FILE, ""); // er is een certificaat, dus mailprogramma's kunnen erbij
 process.env.EIGEN_AI_MOTOR = path.resolve("test/helpers/nep-motor.mjs");
 process.env.EIGEN_SPRAAK_MOTOR = path.resolve("test/helpers/nep-spraak.mjs");
 import { lokaalVoorTests } from "../../src/veiligophalen.js";

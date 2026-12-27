@@ -33,6 +33,9 @@
  "Link ingetrokken": "Link revoked",
  "Toegang ingetrokken": "Access revoked",
  "Sleutel gegeven": "Key issued",
+ "Bedrijf overzetten begonnen": "Moving a company started",
+ "Postvak wordt overgezet": "Mailbox is being moved",
+ "Bedrijf overzetten gestopt": "Moving a company stopped",
  "Sleutel ingetrokken": "Key revoked",
  "App toegevoegd": "App added",
  "App weggehaald": "App removed",
@@ -67,8 +70,5 @@
  "Koppeling toegevoegd": "Connection added",
  "Koppeling weggehaald": "Connection removed",
  "Opdracht voor een eigen server gemaakt": "Command for an own server created",
- "Mail van groep gewijzigd": "Mail of group changed",
- "Bedrijf overzetten begonnen": "Moving a company started",
- "Postvak wordt overgezet": "Mailbox is being moved",
- "Bedrijf overzetten gestopt": "Moving a company stopped"
+ "Mail van groep gewijzigd": "Mail of group changed"
 }

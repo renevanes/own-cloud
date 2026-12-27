@@ -1,0 +1,2 @@
+Mailprogramma's: kies Outlook, Thunderbird, Apple Mail of een ander programma en je krijgt een eigen wachtwoord met een paar korte stappen (Instellingen van Mail)
+Outlook en Thunderbird kunnen nu zelf vinden op welke server je mail staat, je hoeft dan alleen je adres en dat wachtwoord in te vullen
