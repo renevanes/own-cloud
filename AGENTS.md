@@ -43,8 +43,8 @@ BROKER.md, PROVIDERS.md, TRUST.md, CLUSTER.md.
    in een versie die al uit is, zet dan de laatste foute versie bij `dringendTot`: wie die of een oudere draait werkt meteen bij, ook buiten zijn
    eigen tijden (`src/cluster/bijwerktijd.ts`).
 7. **Wat er draait.** Bij een voorstel: de Node-tests altijd, en de browser (`webapp.yml`), de app (`android.yml`) en het
-   nagebootste toestel (`toestel.yml`) als je wijziging ze kan raken. Voor elke uitgave draaien Node, browser en Java-kern
-   altijd helemaal (`ci.yml`). GitHub doet hooguit 20 taken tegelijk voor iedereen samen en één voorstel vraagt er al zo'n 13: push pas
+   nagebootste toestel (`toestel.yml`) als je wijziging ze kan raken. Een uitgave (`ci.yml`) doet Node, browser
+   en Java-kern ook, en slaat alleen over wat bij het voorstel al met precies dezelfde code slaagde (`scripts/getest.sh`). GitHub doet hooguit 20 taken tegelijk voor iedereen samen en één voorstel vraagt er al zo'n 13: push pas
    als je klaar bent en lokaal test, niet voor elk tussenstapje, en maak een nieuwe proef in `.github/workflows` met een eigen `paths`. Een nieuw onderdeel in `test/toestel/telefoon.ts` hoort bij één van de drie delen (`voor(…)`).
 
 Wat je niet doet: force-pushen naar `main`, tags of releases met de hand maken of verwijderen, andermans branches
@@ -116,7 +116,7 @@ en `kern/OVERSTAPPEN.md`.
 - **Grote clouds.** Eén trage vraag houdt iedereen op. Nieuw scherm of vaste ronde: `npx tsx scripts/proef-schermen.ts` opent alles met 60.000 mails en
   noemt wat te lang duurt. Lange lijsten in stukjes (`langs` in `src/davLijst.ts`), nooit een vraag per rij.
 - **Storingen klein houden.** Een bestand door een bewerking heen: `door(a, b)` (`src/stroom.ts`), nooit `a.pipe(b)`. Een vraag aan iets van buiten heeft altijd een
-  tijdslimiet: `signal: grens()` (`src/grens.ts`). Werk dat een herstart niet mag afbreken: `rondAf` (`src/afronden.ts`).
+  tijdslimiet: `signal: grens()` (`src/grens.ts`). `request`, `fetch` en `maakAgent` van undici komen uit `src/verkeer.ts`, nooit rechtstreeks. Werk dat een herstart niet mag afbreken: `rondAf` (`src/afronden.ts`).
 - **Bewaartijden en grenzen** zijn een keuze bij Regels (`src/bewaren.ts`), met wat het was als standaard. Geen nieuwe vaste getallen voor hoelang iets blijft.
 - **Meldingen** lopen altijd via `src/meldingen`: meld een nieuwe soort aan met `registreerSoort({ id: "onderdeel.wat", … })`
   (`soorten.ts`) en roep daarna `meld(userId, "onderdeel.wat", { titel, tekst, link, sleutel })` aan. Instelscherm, lijst,

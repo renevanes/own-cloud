@@ -14,7 +14,7 @@ import fastifyStatic from "@fastify/static";
 import { taalBerichten, vertaalPagina } from "../taal/berichten.js";
 import { taalSchermen, taalVan } from "../taal/index.js";
 import nodemailer from "nodemailer";
-import { request } from "undici";
+import { request } from "../verkeer.js";
 import { Vault, type AdminConfig } from "./vault.js";
 import * as catalog from "./catalog.js";
 import * as costs from "./costs.js";

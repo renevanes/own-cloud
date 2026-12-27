@@ -9,7 +9,7 @@
  */
 import crypto from "node:crypto";
 import net from "node:net";
-import { request } from "undici";
+import { request } from "../verkeer.js";
 import { grens } from "../grens.js";
 import { updaterInstall } from "./cloudinit.js";
 import { soortVan, zelfToegevoegd, type EigenRol, type Eis } from "./eigeneisen.js";

@@ -1,7 +1,7 @@
 import dns from "node:dns";
 import net from "node:net";
 import { Readable } from "node:stream";
-import { Agent, fetch as undiciFetch } from "undici";
+import { maakAgent, fetch as undiciFetch } from "./verkeer.js";
 import { privateIp } from "./net.js";
 
 /**
@@ -12,7 +12,7 @@ let lokaal = false;
 /** Alleen voor tests: een nagebootste server op 127.0.0.1. */
 export function lokaalVoorTests(aan: boolean) { lokaal = aan; }
 
-const agent = new Agent({ connect: { timeout: 10_000, lookup(host, opties, cb) {
+const agent = maakAgent({ connect: { timeout: 10_000, lookup(host, opties, cb) {
   dns.lookup(host, { ...opties, all: true }, (fout, adressen) => {
     if (fout) return cb(fout, "", 0);
     const goed = (adressen as dns.LookupAddress[]).filter((a) => lokaal || !privateIp(a.address));

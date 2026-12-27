@@ -2,7 +2,8 @@
 #   0. versie: elke push is een nieuwe versie. scripts/publish.sh kiest het nummer vlak voor het pushen; een
 #      samengevoegd voorstel met wijzigingen/*.txt krijgt hier zijn nummer (zie AGENTS.md). Bestaat versie X.Y al bij
 #      een andere commit en beschrijft de push niets, dan stopt alles hier
-#   1. alles testen (Node, browser en de Java-kern van de app), en tegelijk alvast bouwen:
+#   1. alles testen (Node, browser en de Java-kern van de app; wat precies zo al bij het voorstel getest is niet nog eens,
+#      zie scripts/getest.sh), en tegelijk alvast bouwen:
 #      de Android-app, ondertekend (zie android/signing/README.md), en daarna de server-images met die app erin.
 #      De images krijgen dan alleen de naam van de commit; die gebruikt niemand
 #   2. pas als alle tests én het bouwen gelukt zijn: de app (eigen-cloud-app, daar haalt de app zelf zijn updates op) en
@@ -39,10 +40,15 @@ jobs:
     permissions:
       contents: write   # alleen om een versiecommit te maken voor een samengevoegd voorstel (zie hieronder)
       actions: write    # en daarna deze pijplijn opnieuw te starten voor die commit
+      statuses: read
+      pull-requests: read
     outputs:
       name: ${{ steps.v.outputs.name }}
       code: ${{ steps.v.outputs.code }}
       skip: ${{ steps.toekennen.outputs.skip }}
+      node: ${{ steps.getest.outputs.node }}
+      browser: ${{ steps.getest.outputs.browser }}
+      core: ${{ steps.getest.outputs.core }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with: { fetch-depth: 0 }
@@ -80,14 +86,19 @@ jobs:
           echo "name=$VERSION_NAME" >> "$GITHUB_OUTPUT"
           echo "code=$VERSION_CODE" >> "$GITHUB_OUTPUT"
           echo "Versie $VERSION_NAME (code $VERSION_CODE)"
+      - id: getest
+        name: Wat moet er nog getest worden?
+        if: steps.toekennen.outputs.skip != 'true'
+        env: { GH_TOKEN: "${{ github.token }}" }
+        run: scripts/getest.sh nodig
 
   test:
     needs: versie
-    if: needs.versie.outputs.skip != 'true'
+    if: needs.versie.outputs.skip != 'true' && needs.versie.outputs.node != '[]'
     # De tests die op echte servers wachten en al het andere, naast elkaar (scripts/testen.mjs).
     strategy:
       fail-fast: false
-      matrix: { groep: [lang, kort] }
+      matrix: { groep: "${{ fromJSON(needs.versie.outputs.node) }}" }
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     steps:
@@ -105,11 +116,11 @@ jobs:
 
   browser:
     needs: versie
-    if: needs.versie.outputs.skip != 'true'
+    if: needs.versie.outputs.skip != 'true' && needs.versie.outputs.browser != '[]'
     # Twee delen naast elkaar, en binnen elk deel twee proeven tegelijk met elk een eigen server (playwright.config.ts).
     strategy:
       fail-fast: false
-      matrix: { deel: [1, 2] }
+      matrix: { deel: "${{ fromJSON(needs.versie.outputs.browser) }}" }
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     steps:
@@ -123,7 +134,7 @@ jobs:
 
   core:
     needs: versie
-    if: needs.versie.outputs.skip != 'true'
+    if: needs.versie.outputs.skip != 'true' && needs.versie.outputs.core != '[]'
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     steps:
@@ -199,7 +210,8 @@ jobs:
       contents: read
       packages: write
     needs: [versie, apk, images, test, browser, core]
-    if: github.ref == 'refs/heads/main'
+    # Een overgeslagen proef was al goed bij het voorstel; een mislukte of afgebroken proef houdt de uitgave tegen.
+    if: ${{ !cancelled() && !failure() && github.ref == 'refs/heads/main' && needs.versie.result == 'success' && needs.apk.result == 'success' && needs.images.result == 'success' }}
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
@@ -304,7 +316,7 @@ jobs:
       contents: write
       packages: write
     needs: [versie, publish-app, images]
-    if: github.ref == 'refs/heads/main'
+    if: ${{ !cancelled() && !failure() && github.ref == 'refs/heads/main' && needs.publish-app.result == 'success' && needs.images.result == 'success' }}
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7

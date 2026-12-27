@@ -9,7 +9,7 @@
  *  - Opruimen staat los van de update-taak (`ruimExtraOp`), zodat er nooit een server blijft staan die geld kost, ook niet na een fout.
  *  - Hooguit eens per week (`extraElke`: ook een maand of drie dagen): elke nieuwe server vraagt een eigen certificaat, en daarvan geeft Let's Encrypt er vijf per week voor dezelfde naam.
  */
-import { Agent, request } from "undici";
+import { maakAgent, request } from "../verkeer.js";
 import { leesKeuzes, toegestaan } from "./aanbiederkeuze.js";
 import { lastSeq } from "./changelog.js";
 import type { Placement } from "./config.js";
@@ -65,7 +65,7 @@ export function gemaakt(svc: ClusterService, e: Extra): "bezig" | "mislukt" | No
 /** Komen de andere servers er met een geldig certificaat binnen? Anders zouden bezoekers een fout zien zodra hij leidt. */
 export async function bereikbaar(svc: ClusterService, n: NodeRow): Promise<boolean> {
   if (!n.api_url) return false;
-  const servername = svc.cfg.apiServername ?? (svc.cfg.domain ? `cloud.${svc.cfg.domain}` : undefined), agent = new Agent({ connect: servername ? { servername } : {} });
+  const servername = svc.cfg.apiServername ?? (svc.cfg.domain ? `cloud.${svc.cfg.domain}` : undefined), agent = maakAgent({ connect: servername ? { servername } : {} });
   try {
     const r = await request(`${n.api_url.replace(/\/$/, "")}/healthz`, { dispatcher: agent, headers: servername ? { host: servername } : {}, headersTimeout: 5000, bodyTimeout: 5000, signal: AbortSignal.timeout(8000) });
     await r.body.dump(); return r.statusCode < 500;

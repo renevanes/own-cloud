@@ -1,5 +1,5 @@
 /** Vraagt de aanbieder van deze cloud wie de helper is. Zonder aanbieder, of zonder geldig bewijs, blijft een naam onbevestigd. */
-import { request } from "undici";
+import { request } from "../verkeer.js";
 
 export interface Bevestigd { naam: string; bedrijf: string }
 /** Alleen gezet in een cluster (main.ts). */
