@@ -5,6 +5,7 @@ import { integer, object, string } from "../apiContract.js";
 import { isNotLeader } from "../cluster/fence.js";
 import { runtime } from "../cluster/runtime.js";
 import { db } from "../db.js";
+import { plat } from "../plat.js";
 import { onderdeelAan } from "../gebruik/index.js";
 import { meld } from "../meldingen/index.js";
 import { registreerSoort } from "../meldingen/soorten.js";
@@ -142,7 +143,7 @@ const biebLijst = (me: number, soort: string, weg: boolean) => (db.prepare(`SELE
 const terugAdres = (req: Parameters<typeof publicHost>[0]) => { const { host, port } = publicHost(req); return `https://${host}${port === 443 ? "" : `:${port}`}/api/spotify/terug`; };
 
 const soorten = { enum: [...SOORTEN, ...Object.keys(TOP), "geluisterd"] }, blad = { q: string(200), vanaf: integer(0), aantal: integer(1, 100) }, lijstId = string(64);
-const bladVan = (l: Nummer[], v: { q?: string; vanaf?: number; aantal?: number }) => { const q = (v.q ?? "").trim().toLowerCase(), uit = q ? l.filter((x) => `${x.n} ${x.a} ${x.al}`.toLowerCase().includes(q)) : l; return { totaal: uit.length, items: uit.slice(v.vanaf ?? 0, (v.vanaf ?? 0) + (v.aantal ?? 25)) }; };
+const bladVan = (l: Nummer[], v: { q?: string; vanaf?: number; aantal?: number }) => { const q = plat(v.q).trim(), uit = q ? l.filter((x) => plat(`${x.n} ${x.a} ${x.al}`).includes(q)) : l; return { totaal: uit.length, items: uit.slice(v.vanaf ?? 0, (v.vanaf ?? 0) + (v.aantal ?? 25)) }; };
 
 /** Je hele backup als tekst; ook voor "Al je gegevens downloaden" (src/export.ts), dat uit een kopie van de database leest. */
 export function alsBestand(me: number, bron: Pick<typeof db, "prepare"> = db): string {

@@ -11,6 +11,7 @@ import type { FastifyRequest } from "fastify";
 import { meld } from "../meldingen/index.js";
 import { checkRateLimit } from "../security/rateLimit.js";
 import { getUser } from "../users.js";
+import { plat } from "../plat.js";
 import { een, maakSeintje, seintjesVan, toon, verwijder } from "./seintjes.js";
 import { SOORTEN } from "./veranderd.js";
 import { magDit, type Recht, type Sleutel } from "./sleutels.js";
@@ -189,8 +190,8 @@ export const PUNTEN: Punt[] = [
 
   { methode: "GET", pad: "/contacts", groep: "Contacts", recht: "contacts:read", titel: "List contacts", uit: CONTACT, lijst: true, query: { q: tekst("q", "Part of a name, address, number or company", { max: 200 }) },
     async doe(v) {
-      const q = v.query.q?.trim().toLowerCase(), alle = (await v.binnen("GET", "/api/contacts") as Obj[]).map(contact);
-      const items = q ? alle.filter((c) => [c.name, c.bedrijf, ...c.emails.map((e: Obj) => e.waarde), ...c.phones.map((e: Obj) => e.waarde)].some((s) => String(s ?? "").toLowerCase().includes(q))) : alle;
+      const q = plat(v.query.q).trim(), alle = (await v.binnen("GET", "/api/contacts") as Obj[]).map(contact);
+      const items = q ? alle.filter((c) => [c.name, c.bedrijf, ...c.emails.map((e: Obj) => e.waarde), ...c.phones.map((e: Obj) => e.waarde)].some((s) => plat(s).includes(q))) : alle;
       return { items, total: items.length };
     } },
   { methode: "GET", pad: "/contacts/{id}", groep: "Contacts", recht: "contacts:read", titel: "Get a contact", uit: CONTACT, doe: (v) => eenContact(v, v.id) },

@@ -96,9 +96,9 @@ async function keptResponse(request, c) {
   if (!c || !(id || url.pathname === "/api/bestanden") || !(await online(c))) return null;
   const files = await kept();
   if (!id) {
-    const p = url.searchParams, q = (p.get("q") ?? "").toLowerCase();
+    const p = url.searchParams, q = plat(p.get("q")).trim();
     if (!files.length || p.has("prullenbak") || p.has("mappen")) return null;
-    const hits = files.filter((f) => f.naam.toLowerCase().includes(q)).sort((a, b) => a.naam.localeCompare(b.naam, "nl")), from = Number(p.get("vanaf") ?? 0);
+    const hits = files.filter((f) => plat(f.naam).includes(q)).sort((a, b) => a.naam.localeCompare(b.naam, "nl")), from = Number(p.get("vanaf") ?? 0);
     return json({ offline: true, pad: [], totaal: hits.length, bewaarDagen: 30, items: hits.slice(from, from + Number(p.get("aantal") ?? 100)) });
   }
   if (!files.some((f) => f.id === id)) return null;

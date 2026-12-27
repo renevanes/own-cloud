@@ -19,7 +19,8 @@ import { ftsQuery } from "./mail/routes.js";
 import { expand, type EventRow } from "./calendar/recurrence.js";
 import { IN_BIJLAGE } from "./documenttekst.js";
 import { taalVan } from "./taal/index.js";
-import { kijker, plat, wijzersMee, zetKlaar, zoekWijzer, type Kijker } from "./wegwijzer/index.js";
+import { plat } from "./plat.js";
+import { kijker, wijzersMee, zetKlaar, zoekWijzer, type Kijker } from "./wegwijzer/index.js";
 import { vertaalBericht } from "./taal/berichten.js";
 import { kaartTekst } from "./contacten/kaart.js";
 import { contactAccessSql } from "./contacten/boeken.js";
@@ -40,9 +41,7 @@ export interface Zoekbron {
   zoek: (me: number, woorden: string[], aantal: number, vanaf: number, k: Kijker) => { totaal: number; items: Zoekresultaat[]; voorop?: boolean };
 }
 
-/** Kleine letters en zonder accenten: "cafe" vindt ook "Café". Zo zoekt de mail (FTS) ook. */
 export { plat };
-db.function("plat", { deterministic: true }, (s) => plat(s));
 /** Een telefoonnummer zonder streepjes, haakjes en punten; elk ander woord blijft zoals het is. */
 const kaalNummer = (w: string) => (/^[\d+()./-]{5,}$/.test(w) ? w.replace(/[^\d+]/g, "") || w : w);
 db.function("kaalnummer", { deterministic: true }, (s) => kaalNummer(String(s)));

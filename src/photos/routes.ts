@@ -20,6 +20,7 @@ import { fotosVoor, gebiedVan, plaatsRoutes } from "./plaatsen.js";
 import { inOmgevingSql, metOmgeving, omgevingenBlocked, plaatsNieuw, plekVan, zetPlek } from "../omgevingen/index.js";
 import { accessiblePhoto, resourceAccess, resourceOwner } from "../delen/toegang.js";
 import { stopDelen } from "../delen/stoppen.js";
+import { plat } from "../plat.js";
 
 /** De map op de telefoon waar een foto vandaan komt. In een kopregel, zodat een cloud die dit nog niet kent hem gewoon overslaat. */
 const telefoonmap = (req: FastifyRequest) => { try { return decodeURIComponent(String(req.headers["x-telefoonmap"] ?? "")).trim().slice(0, 200); } catch { return ""; } };
@@ -44,7 +45,7 @@ export function photoRoutes(app: FastifyInstance) {
     if (q.before) { where.push("(taken_at < ? OR (taken_at = ? AND id < ?))"); params.push(Number(q.before), Number(q.before), Number(q.beforeId ?? 1e15)); }
     if (q.favorites) where.push("is_favorite = 1");
     if (q.videos) where.push("is_video = 1");
-    if (q.q) { where.push("(filename LIKE ? OR description LIKE ? OR camera LIKE ? OR id IN (SELECT photo_id FROM photo_text WHERE text LIKE ?) OR id IN (SELECT value FROM json_each(?)))"); const like = `%${q.q}%`; params.push(like, like, like, like, JSON.stringify(await fotosVoor(uid(req), q.q))); }
+    if (q.q) { where.push("(instr(plat(concat_ws(' ', filename, description, camera)), ?) OR id IN (SELECT photo_id FROM photo_text WHERE instr(plat(text), ?)) OR id IN (SELECT value FROM json_each(?)))"); const z = plat(q.q).trim(); params.push(z, z, JSON.stringify(await fotosVoor(uid(req), q.q))); }
     if (q.person) { where.push("id IN (SELECT photo_id FROM faces WHERE person_id=? AND user_id=?)"); params.push(Number(q.person), uid(req)); }
     if (q.gebied) { const g = gebiedVan(q.gebied); where.push("lat >= ? AND lat <= ? AND lon >= ? AND lon <= ?"); params.push(g.zuid, g.noord, g.west, g.oost); }
     if (q.tag) { where.push("id IN (SELECT photo_id FROM photo_tags WHERE tag=?)"); params.push(q.tag); }

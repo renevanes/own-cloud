@@ -46,6 +46,7 @@ test("de backup: alle bladzijden, wat je niet mag lezen alleen op naam, en de bi
   const o = ok(await call("GET", "/api/spotify")); assert.deepEqual([o.koppeling.naam, o.koppeling.aan, o.koppeling.fout], ["Test", true, null]);
   assert.deepEqual(o.lijsten.map((l: any) => [l.naam, l.aantal, l.inhoud]), [["Lange lijst", 120, 1], ["Van iemand", 1, 0], ["=Klein", 3, 1]]); assert.deepEqual(o.bieb.map((b: any) => [b.soort, b.aantal]), [["tracks", 3], ["artists", 1], ["shows", 1], ["geluisterd", 1]]);
   const l = ok(await call("GET", "/api/spotify/lijst/Lang?vanaf=118&aantal=10")); assert.deepEqual([l.totaal, l.items.map((x: any) => x.n), l.items[0].a, l.versies.length], [120, ["N118", "N119"], "Zangeres, Band", 1]);
+  assert.equal(ok(await call("GET", `/api/spotify/lijst/Lang?q=${encodeURIComponent("zàngerés")}`)).totaal, 120, "accenten maken niet uit");
   assert.match((await call("GET", "/api/spotify/lijst/Lang/csv")).body, /\r\n1;N0;Zangeres, Band;Album;3:05;2026-01-02;https:\/\/open.spotify.com\/track\/N0;NL123\r\n/);
   for (const [m, u] of [["GET", "/api/spotify/lijst/Lang"], ["GET", "/api/spotify/lijst/Lang/csv"], ["POST", "/api/spotify/lijst/Lang/terug"]]) ok(await call(m, u, m === "POST" ? {} : undefined, ander), 404); assert.deepEqual(ok(await call("GET", "/api/spotify", undefined, ander)).lijsten, []);
 });

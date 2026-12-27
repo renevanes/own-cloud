@@ -89,6 +89,7 @@ test("mappen, berichten lezen, vlaggen en zoeken met een echt IMAP-programma", a
 
     assert.deepEqual(await c.search({ seen: false }, { uid: true }), [msgs.find((m) => m !== multi)!.uid]);
     assert.deepEqual(await c.search({ subject: "verjaardag" }, { uid: true }), [multi.uid]);
+    assert.deepEqual(await c.search({ subject: "vérjáardag" }, { uid: true }), [multi.uid], "accenten maken niet uit");
     assert.deepEqual(await c.search({ since: new Date("2026-12-18") }, { uid: true }), [multi.uid]);
   } finally { await c.logout(); }
 });

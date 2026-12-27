@@ -17,6 +17,7 @@ import { getUser } from "../users.js";
 import { GAT, Lezer, OF, regels, type Als, type Ruw } from "./lezen.js";
 import { alleOnderdelen, onderdelenAan, staatUit } from "../gebruik/index.js";
 import { HULP, ZELFDE } from "./hulp.js";
+import { plat } from "../plat.js";
 
 const WEB = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../../web");
 
@@ -37,7 +38,6 @@ export const kijker = (me: number, o: { taal?: string; app?: boolean; omgeving?:
   return { eigenaar, kosten: heeftRecht(me, "kosten") || getSetting("cost_show_users") === "1", logboek: heeftRecht(me, "logboek"), app: !!o.app, omgeving: o.omgeving || undefined, delen: onderdelenAan(me), taal: o.taal && TALEN.includes(o.taal) ? o.taal : BASIS };
 };
 
-export const plat = (s: unknown) => String(s ?? "").replace(/[^\x00-\x7f]+/g, (d) => d.normalize("NFD").replace(/\p{M}/gu, "")).toLowerCase();
 /** Losse woorden; "back-up" telt als "backup", en in de lijst ook als "back" en "up". */
 const splits = (s: string) => plat(s).replace(/['’]s\b/g, "").split(/[^\p{L}\p{N}-]+/u).map((w) => w.replaceAll("-", "")).filter((w) => w.length > 1);
 const woordenVan = (...s: string[]) => new Set([...splits(s.join(" ")), ...splits(s.join(" ").replaceAll("-", " "))]);
