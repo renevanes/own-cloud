@@ -16,7 +16,8 @@ Regels voor het scherm (Meer, Waar alles staat):
 - Werkt door betekent: na het wegvallen blijft een meerderheid van de servers over, met minstens één volledige kopie.
 - Geen IP-adressen, namen van servers of sleutels: iedereen in de cloud kan dit lezen, gasten niet.
 
-Het scherm heeft drie weergaven van dezelfde plekken: Tekening (opent vooraan, in de stijl van het uitlegfilmpje), Kaart en Lijst. De
+Het scherm heeft drie weergaven van dezelfde plekken: Tekening (opent vooraan, in de stijl van het uitlegfilmpje), Kaart (waar alles staat) en Lijst
+(de details per plek, zonder kaart). De
 tekening staat in `web/features/cloudtekening.js`, de kaart in `cloudkaart.js`. Die gebruikt dezelfde landkaart en gebaren als de foto's
 (`landkaart.js`, `web/kaart`), dus er gaat niets naar een kaartdienst van buiten. Beide krijgen alleen plekken uit `/api/zekerheid`. Meer dan twee back-ups: de rest
 staat achter `+1`, maar wat het niet doet staat altijd in beeld. Wat er nog niet is (reserve, scheidsrechter, back-up) staat er als leeg vak.

@@ -55,7 +55,7 @@ const uniek = (l) => [...new Set(l.filter(Boolean))];
  * iedereen in de cloud, in gewone taal. Het oordeel komt uit vaste regels (src/zekerheid/plekken.ts) en noemt ook wat niet sterk is.
  */
 export function createZekerheid({ api, esc, section, me, houdBij }) {
-  const root = section("zekerheid", "Waar alles staat"), fold = {}, stijl = document.createElement("style");
+  const root = section("zekerheid", "Waar alles staat"), fold = { open: "Servers en back-ups" }, stijl = document.createElement("style");
   stijl.textContent = SOEV_CSS + TEKENING_CSS + CSS; document.head.append(stijl); koppelSoev(root);
   const rij = (kop, sub, rechts = "") => `<li><div><span class="sv-naam"><b>${kop}</b><small>${sub}</small></span>${rechts}</div></li>`;
   const naamVan = (g, soort) => (soort === "land" ? land(g) : soort === "cloud" ? AANBIEDERS[g]?.naam ?? g : g);
@@ -107,7 +107,7 @@ export function createZekerheid({ api, esc, section, me, houdBij }) {
   }
 
   /** De kaart schermvullend, in een eigen venster. Verandert er iets terwijl je kijkt, dan tekent hij opnieuw op dezelfde plek. */
-  const standen = { klein: {}, kaart: {}, groot: {} }, groot = document.createElement("dialog");
+  const standen = { kaart: {}, groot: {} }, groot = document.createElement("dialog");
   groot.id = "cloudKaart"; groot.className = "dlg kaart-dlg"; groot.setAttribute("aria-label", "Kaart van je cloud"); document.body.append(groot);
   groot.innerHTML = `<div class="kaart-kop"><h2 class="grow">Kaart van je cloud</h2><button type="button" class="ghost icoonknop" data-dicht aria-label="Sluiten">${icoon("sluit")}</button></div><div class="ck-om"></div>`;
   groot.querySelector("[data-dicht]").onclick = () => groot.close();
@@ -155,7 +155,6 @@ export function createZekerheid({ api, esc, section, me, houdBij }) {
       <div id="zk-kaart" role="tabpanel" aria-labelledby="zk-knop-kaart" hidden>${kaart ? `<div data-kaart></div>` : `<p>Van geen enkele plek weten we waar hij op de kaart ligt.</p>`}${kaart && buiten.length ? `<p class="muted">Niet op de kaart: ${esc(buiten.join(", "))}.</p>` : ""}</div>
       <p class="zk-nu zk-stand${stuk.length ? " let" : ""}">${weg || wissel || `<b>Alles werkt</b><small>${aantal.length > 1 ? `Al je gegevens op ${aantal[0]} en in ${aantal[1]}.` : `Al je gegevens op ${aantal[0]}.`}</small>`}</p>
       <div id="zk-lijst" role="tabpanel" aria-labelledby="zk-knop-lijst" hidden>
-      ${kaart ? `<div data-kaart="klein"></div>` : ""}
       <p class="zk-samen">${n === 1 ? "Al je gegevens staan op één plek. Er is nog geen tweede kopie." : `Al je gegevens staan op ${n} plekken, in ${landenData.length === 1 ? "1 land" : `${landenData.length} landen`}, bij ${clouds.length === 1 ? "1 cloudbedrijf" : `${clouds.length} cloudbedrijven`}.`}${thuis ? " En er is een kopie thuis." : ""}</p>
       ${wissel ? `<p class="zk-nu">${wissel}</p>` : ""}
       ${weg ? `<p class="zk-nu let">${weg}</p>` : ""}
@@ -182,7 +181,7 @@ export function createZekerheid({ api, esc, section, me, houdBij }) {
         ${rij("Zonder ons verder", "Het programma is openbaar en draait ook op je eigen server.")}</ul>
       <p><a href="#instellingen/gegevens">Je gegevens meenemen</a></p></div>`;
     foldSections(root.querySelector("#zk-lijst"), fold); kies(gekozen, false);
-    for (const el of root.querySelectorAll("[data-kaart]")) { const klein = el.dataset.kaart === "klein"; cloudKaart(el, z.plekken, { api, waar, esc, land, klein, stand: standen[klein ? "klein" : "kaart"], groot: openGroot }); }
+    if (kaart) cloudKaart(root.querySelector("[data-kaart]"), z.plekken, { api, waar, esc, land, stand: standen.kaart, groot: openGroot });
     if (groot.open) vulGroot();
   }
 

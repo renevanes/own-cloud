@@ -35,19 +35,18 @@ function schik(steden, breed, hoog, bezet) {
 }
 
 /** De plekken per stad, met de maat van het label. Wat geen bekende plek heeft, valt weg. */
-function perStad(plekken, { waar, klein, breed }) {
+function perStad(plekken, { waar, breed }) {
   const steden = new Map();
   plekken.forEach((p, nr) => {
     const at = CITIES[p.kaart]; if (!at) return;
     const [plaats, bedrijf] = waar(p), s = steden.get(plaats) ?? steden.set(plaats, { plaats, vx: naarX(at[0]), vy: naarY(at[1]), wat: [], alle: [] }).get(plaats);
     s.alle.push(nr);
-    if (!klein || !s.wat.some((w) => w.soort === p.soort && w.werkt === p.werkt)) s.wat.push({ ...p, nr, bedrijf: bedrijf ?? "" });
+    s.wat.push({ ...p, nr, bedrijf: bedrijf ?? "" });
   });
   return [...steden.values()].map((s) => {
-    // Elke badge met zijn plek in het label: naast elkaar op de kleine kaart, anders onder elkaar met het bedrijf erachter.
-    let rechts = 10;
-    s.badges = s.wat.map((p, i) => { const lang = rolNaam(p).length * 6.9 + 16, x = klein ? rechts : 10; rechts += lang + 5; return { p, breed: lang, x, y: klein ? 26 : 27 + i * 26, ernaast: klein ? "" : p.werkt ? kort(p.bedrijf, 18) : "Reageert niet" }; });
-    s.w = Math.min(breed - 12, Math.max(s.plaats.length * 8 + 20, ...s.badges.map((b) => b.x + b.breed + (b.ernaast ? 7 + b.ernaast.length * 6.7 : 0) + 10))); s.h = klein ? 54 : 31 + s.badges.length * 26;
+    // De badges onder elkaar, met het bedrijf erachter.
+    s.badges = s.wat.map((p, i) => { const lang = rolNaam(p).length * 6.9 + 16; return { p, breed: lang, x: 10, y: 27 + i * 26, ernaast: p.werkt ? kort(p.bedrijf, 18) : "Reageert niet" }; });
+    s.w = Math.min(breed - 12, Math.max(s.plaats.length * 8 + 20, ...s.badges.map((b) => b.x + b.breed + (b.ernaast ? 7 + b.ernaast.length * 6.7 : 0) + 10))); s.h = 31 + s.badges.length * 26;
     s.stuk = s.wat.some((p) => !p.werkt); return s;
   });
 }
@@ -56,18 +55,17 @@ export const opKaart = (plekken) => plekken.some((p) => CITIES[p.kaart]);
 
 /**
  * Zet de kaart in `el`. `stand` onthoudt waar je keek ({ x, y, zoom } zodra je zelf schoof of zoomde), ook als het scherm opnieuw
- * getekend wordt. `klein` is de lage kaart boven de lijst; `groot` opent hem schermvullend en ontbreekt als hij dat al is.
+ * getekend wordt. `groot` opent hem schermvullend en ontbreekt als hij dat al is.
  */
-export function cloudKaart(el, plekken, { api, waar, esc, land, klein = false, stand, groot }) {
-  el.innerHTML = `<div class="kaart-vlak ck${klein ? " ck-klein" : ""}"><canvas tabindex="0" role="application" aria-label="Kaart van Europa met de plekken van je cloud. Schuiven kan met de pijltjes, in- en uitzoomen met plus en min."></canvas><svg class="ct ck-laag" role="group" aria-label="De plekken op de kaart"></svg>
+export function cloudKaart(el, plekken, { api, waar, esc, land, stand, groot }) {
+  el.innerHTML = `<div class="kaart-vlak ck"><canvas tabindex="0" role="application" aria-label="Kaart van Europa met de plekken van je cloud. Schuiven kan met de pijltjes, in- en uitzoomen met plus en min."></canvas><svg class="ct ck-laag" role="group" aria-label="De plekken op de kaart"></svg>
     <p class="kaart-bron" hidden>Plaatsnamen: <a href="https://www.geonames.org" target="_blank" rel="noopener noreferrer">GeoNames</a></p><div class="kaart-zoom" data-geen-icoon><button type="button" data-alles aria-label="Alles in beeld" hidden>${icoon("terugdraai")}</button>${groot ? `<button type="button" data-groot aria-label="Kaart schermvullend">${icoon("vergroot")}</button>` : ""}<button type="button" class="icoonknop" data-zoom="1" aria-label="Inzoomen">${icoon("plus")}</button><button type="button" class="icoonknop" data-zoom="-1" aria-label="Uitzoomen"><span aria-hidden="true">−</span></button></div></div>`;
   const vlak = el.firstElementChild, doek = vlak.querySelector("canvas"), laag = vlak.querySelector(".ck-laag"), knoppen = vlak.querySelector(".kaart-zoom"), alles = vlak.querySelector("[data-alles]"), bron = vlak.querySelector(".kaart-bron");
   let steden = [], hoofd = null, letter = "", vers = true, plaatsen = [], beurt = 0;
 
   const k = landkaart(vlak, doek, {
     kleuren: () => KLEUR, fijn: 6, minZoom: () => 2, maxZoom: 11, actief: () => vlak.isConnected && vlak.clientWidth > 0,
-    wiel: (e) => !klein || e.ctrlKey, // boven de lijst blijft het wieltje om te scrollen
-    bewogen: () => { stand.zelf = true; alles.hidden = false; vlak.classList.add("ck-vrij"); },
+    bewogen: () => { stand.zelf = true; alles.hidden = false; },
     inRust: () => { vers = true; Object.assign(stand, { x: k.st.x, y: k.st.y, zoom: k.st.zoom }); k.teken(); void haalPlaatsen(); },
     naar: () => { const m = [k.st.breed / 2, k.st.hoog / 2], ver = (s) => Math.hypot(s.x - m[0], s.y - m[1]), s = steden.filter((x) => x.zicht).sort((a, b) => ver(a) - ver(b))[0]; return s ? [s.x, s.y] : null; },
     erop: (g) => { plaats(); namen(g); },
@@ -76,12 +74,12 @@ export function cloudKaart(el, plekken, { api, waar, esc, land, klein = false, s
   /** Alles in beeld, met ruimte voor de labels eromheen. */
   function passend() {
     const xs = steden.map((s) => s.vx), ys = steden.map((s) => s.vy), [x0, x1, y0, y1] = [Math.min(...xs), Math.max(...xs), Math.min(...ys), Math.max(...ys)], { breed, hoog } = k.st;
-    const zoom = Math.min(5.2, Math.log2(Math.min(Math.max(80, breed - 160) / Math.max(x1 - x0, 1e-9), Math.max(80, hoog - (klein ? 120 : 190)) / Math.max(y1 - y0, 1e-9)) / TEGEL));
+    const zoom = Math.min(5.2, Math.log2(Math.min(Math.max(80, breed - 160) / Math.max(x1 - x0, 1e-9), Math.max(80, hoog - 190) / Math.max(y1 - y0, 1e-9)) / TEGEL));
     k.zet((x0 + x1) / 2, (y0 + y1) / 2, zoom);
   }
 
   function bouw() {
-    steden = perStad(plekken, { waar, klein, breed: k.st.breed }); hoofd = steden.find((s) => s.wat.some((p) => p.soort === "hoofd")) ?? steden[0]; letter = getComputedStyle(vlak).fontFamily; vers = true;
+    steden = perStad(plekken, { waar, breed: k.st.breed }); hoofd = steden.find((s) => s.wat.some((p) => p.soort === "hoofd")) ?? steden[0]; letter = getComputedStyle(vlak).fontFamily; vers = true;
     laag.innerHTML = `${steden.map((s) => (s === hoofd ? "" : `<path class="ct-lijn ct-spoor" data-spoor/>`)).join("")}${steden.map(() => `<path class="ct-draad"/>`).join("")}${steden.map((s) => `<circle r="7" class="ck-stip ${s.stuk ? "ct-rood" : "ct-geel"}"/>`).join("")}${steden.map((s) => {
       const zeg = [s.plaats, ...s.wat.map((p) => [rolNaam(p), p.bedrijf, p.werkt ? "" : "Reageert niet"].filter(Boolean).join(" · "))].join(", ");
       return `<g data-stad><g role="button" tabindex="0" class="ct-ding${s.stuk ? " ct-stuk" : ""}" data-meer="${s.alle.join()}" aria-label="${esc(zeg)}"><rect width="${s.w}" height="${s.h}" rx="10" class="ct-label"/><text x="10" y="18" class="ct-stad">${esc(kort(s.plaats, 40))}</text>${s.badges.map((b) => (b.ernaast ? `<text x="${b.x + b.breed + 7}" y="${b.y + 14.5}" class="ct-rol">${esc(b.ernaast)}</text>` : "")).join("")}</g>
@@ -132,12 +130,12 @@ export function cloudKaart(el, plekken, { api, waar, esc, land, klein = false, s
     }
   }
 
-  alles.onclick = () => { delete stand.zelf; alles.hidden = true; vlak.classList.remove("ck-vrij"); passend(); };
+  alles.onclick = () => { delete stand.zelf; alles.hidden = true; passend(); };
   if (groot) vlak.querySelector("[data-groot]").onclick = groot;
   new ResizeObserver(() => {
     if (!vlak.clientWidth) return;
     k.meet(); bouw();
-    if (stand.zelf) { alles.hidden = false; vlak.classList.add("ck-vrij"); k.zet(stand.x, stand.y, stand.zoom); } else passend();
+    if (stand.zelf) { alles.hidden = false; k.zet(stand.x, stand.y, stand.zoom); } else passend();
     k.teken(); k.haal("wereld").then(k.teken).catch(() => {}); // zonder landkaart blijven de plekken staan
   }).observe(vlak);
 }
