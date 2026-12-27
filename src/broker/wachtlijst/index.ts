@@ -24,7 +24,7 @@ export function registerWachtlijst(app: FastifyInstance, ctx: Ctx, admin: AdminH
   // Heeft iemand besteld, dan staat dat erbij: zo zie je wie van de lijst klant is geworden.
   const KLANT = "EXISTS (SELECT 1 FROM orders o JOIN customers c ON c.id = o.customer_id WHERE c.email = w.email AND o.paid_at IS NOT NULL) AS klant";
   const view = (r: Rij & { klant: number }) => ({
-    id: r.id, email: r.email, naam: r.naam, voor: r.voor, bundel: ctx.cfg.bundles.find((b) => b.id === r.bundel)?.title ?? null, tekst: r.tekst, taal: r.taal, via: r.via, stand: r.stand,
+    id: r.id, email: r.email, naam: r.naam, hoe: r.hoe, voor: r.voor, bundel: ctx.cfg.bundles.find((b) => b.id === r.bundel)?.title ?? null, tekst: r.tekst, taal: r.taal, via: r.via, stand: r.stand,
     sinds: r.created_at, bevestigd: !!r.bevestigd_at, besluitAt: r.besluit_at, berichtAt: r.bericht_at, klant: !!r.klant,
   });
   const beeld = (stand?: string, q?: string) => {

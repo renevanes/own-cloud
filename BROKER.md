@@ -1022,7 +1022,7 @@ als Mollie of Scaleway een fout gaf).
 | `PUT /v1/admin/brand/logo` `{dataUrl}` of `{type, data(base64)}` · `DELETE …/logo` | brand | PNG of SVG, hooguit 200 KB; SVG zonder scripts of externe verwijzingen |
 | `GET /v1/admin/invites` · `POST /v1/admin/invites {label?, bundle?, maxUses?, expiresAt?}` · `DELETE /v1/admin/invites/:code` | invites | Uitnodigingscodes (8 tekens, getoond als `ABCD-EFGH`) |
 | `GET /v1/admin/wachtlijst?stand=wacht\|toegelaten\|afgewezen&q=` · `GET …/:id` | invites | De wachtlijst met aantallen en instellingen; één inschrijving met het bericht dat erbij hoort |
-| `POST /v1/admin/wachtlijst {naam, email, taal?}` · `POST …/toelaten {ids}` of `{eerste: n}` · `POST …/:id/afwijzen` · `…/terug` · `POST …/:id/bericht {zelf?}` · `DELETE …/:id` | invites | Toevoegen, toelaten, afwijzen, terugzetten, bericht mailen (of met `zelf` noteren dat je het zelf stuurde), wissen |
+| `POST /v1/admin/wachtlijst {naam, email, hoe?, taal?}` · `POST …/toelaten {ids}` of `{eerste: n}` · `POST …/:id/afwijzen` · `…/terug` · `POST …/:id/bericht {zelf?}` · `DELETE …/:id` | invites | Toevoegen, toelaten, afwijzen, terugzetten, bericht mailen (of met `zelf` noteren dat je het zelf stuurde), wissen |
 | `PUT /v1/admin/wachtlijst/instelling {open?, mail?, maanden?}` | staff | Inschrijven openzetten, zelf mailen, bewaartijd |
 | `GET /v1/admin/tickets?status=active\|open\|answered\|closed\|all&q=` · `GET /v1/admin/tickets/:id` | tickets | Hulpvragen |
 | `POST /v1/admin/tickets/:id/messages {message, close?}` · `…/close` · `…/reopen` | tickets | Antwoorden (klant krijgt een mail), sluiten, heropenen |
@@ -1227,6 +1227,10 @@ Wie klant wil worden, schrijft zich in op `<BROKER_PUBLIC_URL>/wachtlijst`, of m
 In het beheer staan de inschrijvingen bij **Wachtlijst**. Alleen wie je toelaat kan daarna bestellen en betalen, langs dezelfde weg als elke
 andere klant. De code staat in `src/broker/wachtlijst/`.
 
+Iedereen kiest hoe hij het wil (`hoe`): **beheerd** (de aanbieder zet de cloud klaar en houdt hem bij) of **zelf** (met de app). Op de pagina
+staat beheerd voorop en alvast gekozen, in de app staat het uit. In het beheer zie je de keuze bij elke inschrijving; het bericht na het toelaten past
+zich erop aan.
+
 1. **Inschrijven openzetten** (Wachtlijst, *Instellingen van de wachtlijst*, alleen de eigenaar). Dat kan pas als je bedrijfsnaam, een
    e-mailadres voor vragen en een gepubliceerde privacyverklaring er staan. Gebruik je de tekst van de Dienst, dan moet de wachtlijst erin
    staan; het voorbeeld heeft die alinea. Inschrijven kan al terwijl bestellen dicht is.
@@ -1326,7 +1330,7 @@ JSON; fouten als `{ "error": "…" }`. Inloggen met `Authorization: Bearer <toke
 | `GET /v1/info` | Naam, bundels (met `includes.users` en `extraUserMonthly`), links naar voorwaarden en privacy, `brand`, `freeZone` (zone voor gratis adressen: van de adressendienst of `BROKER_FREE_ZONE`; `null` = uit), `bestellen` en `wie` (zie *Klaar voor klanten*), `wachtlijst` (de link als inschrijven open is, anders `null`) |
 | `GET /wachtlijst` · `GET /wachtlijst/mijn?i=&s=` | De openbare pagina om je in te schrijven, en je eigen inschrijving met de link uit de mail (zie *Wachtlijst*) |
 | `GET /v1/bestellen` | Ingelogd → `{mag, reden, wachtlijst: {open, stand}}`: mag deze klant bestellen, en zo niet, staat hij op de wachtlijst |
-| `POST /v1/wachtlijst` `{naam?, voor?, bundel?, tekst?}` | Ingelogd: zet jezelf op de wachtlijst → hetzelfde als `/v1/bestellen`. 409: inschrijven is dicht |
+| `POST /v1/wachtlijst` `{naam?, hoe?, voor?, bundel?, tekst?}` | Ingelogd: zet jezelf op de wachtlijst → hetzelfde als `/v1/bestellen`. 409: inschrijven is dicht |
 | `GET /voorwaarden` · `/privacy` · `/verwerkersovereenkomst` (`?versie=N`) | De gepubliceerde tekst als pagina in de huisstijl (404 als hij er nog niet is); eerdere versies blijven te lezen |
 | `GET /v1/juridisch` | `{documents: [{kind, title, url, version, updatedAt}]}`: wat er gepubliceerd is |
 | `GET /v1/brand` · `GET /v1/brand/logo` | Huisstijl van de aanbieder: `{name, accentColor, contact:{email,phone,website}, termsUrl, privacyUrl, logoUrl}`; het logo als PNG/SVG |

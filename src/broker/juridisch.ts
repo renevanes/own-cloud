@@ -395,7 +395,7 @@ ${g.openprovider ? "- **Gegevens van de houder** van je domeinnaam (naam, adres,
 - **Technische meldingen van je cloud**: versie, gezond of niet, korte probleemmeldingen, opslaggebruik, het aantal gebruikers en servers. Zo kunnen we je waarschuwen bij een storing. We bewaren alleen de laatste melding.
 - **Ontbinden binnen de bedenktijd**: je naam, je e-mailadres, het tijdstip en wat we ermee deden. We bewaren dit bij je facturen, 7 jaar, om te laten zien dat we het goed hebben afgehandeld.
 - **Hulpvragen**: wat je ons vraagt en wat we antwoorden.
-- **Wachtlijst**: je naam, je e-mailadres, je taal, en wat je zelf invult over het pakket dat je zoekt. Alleen om je te laten weten dat je aan de beurt bent. We bewaren dit hooguit ${g.wachtlijst} en delen het met niemand. Je kunt je er altijd af laten halen.
+- **Wachtlijst**: je naam, je e-mailadres, je taal, en wat je zelf invult over de cloud die je zoekt. Alleen om je te laten weten dat je aan de beurt bent. We bewaren dit hooguit ${g.wachtlijst} en delen het met niemand. Je kunt je er altijd af laten halen.
 - **IP-adres**: alleen even in het geheugen, om te veel pogingen (misbruik) tegen te houden. We slaan het niet op.
 
 We gebruiken deze gegevens om onze overeenkomst met jou uit te voeren, of omdat je ons vraagt om je klant te laten worden. Facturen bewaren we omdat de wet dat vraagt. Misbruik tegengaan doen we omdat we daar een gerechtvaardigd belang bij hebben.

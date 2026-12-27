@@ -37,8 +37,8 @@ export function dienstRoutes(s: Routes, k: Kluis) {
   s.get("/api/dienst/mag", async (_req, reply) => {
     try { return await extras.dienstWachtlijst(k.cfg()); } catch (e) { return mis(reply, e); }
   });
-  s.post<{ Body: { bundel?: string } }>("/api/dienst/wachtlijst", async (req, reply) => {
-    try { return await extras.dienstWachtlijst(k.cfg(), { bundel: req.body?.bundel }); } catch (e) { return mis(reply, e); }
+  s.post<{ Body: { bundel?: string; hoe?: string } }>("/api/dienst/wachtlijst", async (req, reply) => {
+    try { return await extras.dienstWachtlijst(k.cfg(), { bundel: req.body?.bundel, hoe: req.body?.hoe }); } catch (e) { return mis(reply, e); }
   });
   // ── Aanbieder kiezen, huisstijl, hulpvragen, berichten, gebruikers ──
   s.post<{ Body: { url?: string; invite?: string } }>("/api/dienst/select", async (req, reply) => {

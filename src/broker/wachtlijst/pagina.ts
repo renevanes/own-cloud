@@ -31,14 +31,17 @@ export function registerWachtlijstPagina(app: FastifyInstance, ctx: Ctx) {
 
   const formulier = (req: FastifyRequest, reply: FastifyReply, taal: string, f: Form = {}, fout = "", status = 200) => pagina(req, reply, status, (vast) => {
     const b = getBrand(ctx), keuze = (waarde: string, naam: string, nu: string | undefined) => `<option value="${esc(waarde)}"${waarde === (nu ?? "") ? " selected" : ""}>${naam}</option>`;
+    // Beheerd staat voorop: dat zijn voorlopig de eerste klanten.
+    const hoe = (waarde: string, naam: string, uitleg: string) => `<label class="keus"><input type="radio" name="hoe" value="${waarde}"${waarde === (f.hoe === "zelf" ? "zelf" : "beheerd") ? " checked" : ""}><span>${naam}<small>${uitleg}</small></span></label>`;
     return `<h1>Zet jezelf op de wachtlijst</h1>
 <p>Wil je een eigen cloud? Je krijgt bericht als je aan de beurt bent. Je zit nergens aan vast.</p>
 ${fout ? `<p class="fout" role="alert">${fout}</p>` : ""}<form method="post" action="/wachtlijst">
 <label>Je naam<input name="naam" autocomplete="name" required maxlength="100" value="${vast(f.naam)}"></label>
 <label>Je e-mailadres<input name="email" type="email" autocomplete="email" required maxlength="254" value="${vast(f.email)}"></label>
+<fieldset><legend>Hoe wil je het?</legend>${hoe("beheerd", "Regel en beheer hem voor mij", "Jij logt in, wij doen de rest.")}${hoe("zelf", "Ik doe het zelf", "Je zet hem klaar met de app.")}</fieldset>
 <label>Voor wie is de cloud?<select name="voor">${Object.entries(VOOR).map(([id, naam]) => keuze(id, naam, f.voor)).join("")}</select></label>
-<label>Welk pakket lijkt je wat?<select name="bundel">${keuze("", "Dat weet ik nog niet", f.bundel)}${ctx.cfg.bundles.map((x) => keuze(x.id, esc(x.title), f.bundel)).join("")}</select></label>
-<details${f.tekst ? " open" : ""}><summary>Iets erbij schrijven</summary><label><span class="sr">Je bericht</span><textarea name="tekst" maxlength="500">${vast(f.tekst)}</textarea></label></details>
+<details${f.tekst || f.bundel ? " open" : ""}><summary>Meer vertellen, als je wilt</summary><label>Welk pakket lijkt je wat?<select name="bundel">${keuze("", "Dat weet ik nog niet", f.bundel)}${ctx.cfg.bundles.map((x) => keuze(x.id, esc(x.title), f.bundel)).join("")}</select></label>
+<label>Iets erbij schrijven<textarea name="tekst" maxlength="500">${vast(f.tekst)}</textarea></label></details>
 <label class="pot" aria-hidden="true">Laat dit leeg<input name="website" tabindex="-1" autocomplete="off"></label>
 <input type="hidden" name="t" value="${esc(f.t ?? stempel())}"><input type="hidden" name="taal" value="${esc(taal)}">
 <button>Zet me op de wachtlijst</button></form>
@@ -87,9 +90,10 @@ ${fout ? `<p class="fout" role="alert">${fout}</p>` : ""}<form method="post" act
     const uitleg = vraag ? "Bevestig dat je op de wachtlijst wilt. Je zit nergens aan vast."
       : r.stand === "wacht" ? "Je krijgt bericht als je aan de beurt bent. Je hoeft tot dan niets te doen."
       : r.stand === "afgewezen" ? "We kunnen je nu niet als klant aannemen. Over een maand zijn je gegevens hier gewist."
+      : r.hoe === "beheerd" ? "Wij zetten je cloud voor je klaar. Kijk in het bericht dat je kreeg wat we van je nodig hebben."
       : kanBestellen(ctx) ? "Je kunt nu je eigen cloud bestellen. Log in de app in met dit e-mailadres." : "Bestellen gaat bijna open. Je krijgt bericht zodra het kan.";
-    return `<h1>${kop}</h1><p>${uitleg}</p><dl><dt>Naam</dt><dd>${vast(r.naam)}</dd><dt>E-mailadres</dt><dd>${vast(r.email)}</dd></dl>
-${r.stand === "toegelaten" && kanBestellen(ctx) ? `<p><a href="${esc(uitnodiging(ctx))}">Zo begin je</a></p>` : ""}<form method="post" action="/wachtlijst/mijn"><input type="hidden" name="i" value="${esc(f.i)}"><input type="hidden" name="s" value="${esc(f.s)}">
+    return `<h1>${kop}</h1><p>${uitleg}</p><dl><dt>Naam</dt><dd>${vast(r.naam)}</dd><dt>E-mailadres</dt><dd>${vast(r.email)}</dd><dt>Je cloud</dt><dd>${r.hoe === "beheerd" ? "Wij regelen en beheren hem" : "Je regelt hem zelf"}</dd></dl>
+${r.stand === "toegelaten" && r.hoe === "zelf" && kanBestellen(ctx) ? `<p><a href="${esc(uitnodiging(ctx))}">Zo begin je</a></p>` : ""}<form method="post" action="/wachtlijst/mijn"><input type="hidden" name="i" value="${esc(f.i)}"><input type="hidden" name="s" value="${esc(f.s)}">
 ${vraag ? `<button name="doe" value="ja">Ja, zet me op de wachtlijst</button>` : ""}<button class="stil" name="doe" value="weg">Haal me van de lijst</button></form>
 ${b.contact.email ? `<p class="onder"><small>Vragen? Mail ${vast(b.contact.email)}.</small></p>` : ""}`;
   }, r.taal));

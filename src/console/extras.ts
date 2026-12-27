@@ -586,8 +586,8 @@ export const dienstAnnouncements = (c: AdminConfig) => dienst("/v1/announcements
 
 /** Klussen en het collectief (src/broker/samen): de console geeft alleen door. */
 /** Mag je hier bestellen, en sta je op de wachtlijst? Met `bundel` zet je jezelf erop. */
-export async function dienstWachtlijst(c: AdminConfig, erop?: { bundel?: string }) {
-  const r = await dienst(erop ? "/v1/wachtlijst" : "/v1/bestellen", { ...session(c), ...(erop ? { body: { bundel: erop.bundel ?? null } } : {}) });
+export async function dienstWachtlijst(c: AdminConfig, erop?: { bundel?: string; hoe?: string }) {
+  const r = await dienst(erop ? "/v1/wachtlijst" : "/v1/bestellen", { ...session(c), ...(erop ? { body: { bundel: erop.bundel ?? null, hoe: erop.hoe ?? null } } : {}) });
   return { ...r, email: c.console.dienst?.email ?? "" };
 }
 
