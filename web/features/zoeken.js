@@ -16,7 +16,7 @@ export function createZoeken({ api, esc, me, openers }, delen) {
   const omg = () => (st.overal ? null : delen.omgevingen.open());
   const recent = createZoekrecent({ api, esc, me, omgeving: () => delen.omgevingen.open()?.id });
   const waar = document.createElement("p"); waar.className = "muted zoek-waar"; soorten.after(waar);
-  const zonder = document.createElement("p"); zonder.className = "muted zoek-waar"; zonder.hidden = true; zonder.textContent = "Zonder verbinding zoek je in wat op dit apparaat staat."; waar.after(zonder);
+  const zonder = document.createElement("p"); zonder.className = "muted zoek-zonder"; zonder.hidden = true; zonder.textContent = "Zonder verbinding zoek je in wat op dit apparaat staat."; waar.after(zonder);
   waar.onclick = (e) => { if (e.target.closest("button")) { st.overal = !st.overal; st.blad = 0; zoek(); } };
   function tekenWaar() {
     const o = delen.omgevingen.open(); waar.hidden = !o || st.q.length < 2;
