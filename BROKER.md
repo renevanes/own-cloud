@@ -1227,9 +1227,9 @@ Wie klant wil worden, schrijft zich in op `<BROKER_PUBLIC_URL>/wachtlijst`, of m
 In het beheer staan de inschrijvingen bij **Wachtlijst**. Alleen wie je toelaat kan daarna bestellen en betalen, langs dezelfde weg als elke
 andere klant. De code staat in `src/broker/wachtlijst/`.
 
-Iedereen kiest hoe hij het wil (`hoe`): **beheerd** (de aanbieder zet de cloud klaar en houdt hem bij) of **zelf** (met de app). Op de pagina
+Iedereen kiest hoe hij het wil (`hoe`): **beheerd** (de aanbieder houdt de cloud draaiende) of **zelf**. Op de pagina
 staat beheerd voorop en alvast gekozen, in de app staat het uit. In het beheer zie je de keuze bij elke inschrijving; het bericht na het toelaten past
-zich erop aan.
+zich erop aan. Klaarzetten doet de klant altijd zelf in de app: alleen hij heeft de herstelsleutel, ook als jij beheert (keuze van Rene, 27-12-2026).
 
 1. **Inschrijven openzetten** (Wachtlijst, *Instellingen van de wachtlijst*, alleen de eigenaar). Dat kan pas als je bedrijfsnaam, een
    e-mailadres voor vragen en een gepubliceerde privacyverklaring er staan. Gebruik je de tekst van de Dienst, dan moet de wachtlijst erin

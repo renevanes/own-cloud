@@ -220,7 +220,7 @@ test("de wachtlijst van begin tot eind", { timeout: 120_000 }, async (t) => {
     const dirk = rij("dirk@klant.test"); assert.equal(dirk.hoe, "beheerd");
     await adm(beheer, "POST", "wachtlijst/toelaten", { ids: [dirk.id] });
     const b = (await adm(beheer, "GET", `wachtlijst/${dirk.id}`)).json.bericht;
-    assert.match(b.tekst, /klaarzetten en beheren/); assert.doesNotMatch(b.tekst, /uitnodiging|zet de app/, "wie het laat doen, hoeft geen app te installeren");
+    assert.match(b.tekst, /Wij beheren hem daarna voor je/); assert.match(b.tekst, /Alleen jij hebt hem/); assert.match(b.tekst, /\/uitnodiging\//);
     assert.equal((await adm(beheer, "POST", "wachtlijst", { naam: "Dirk", email: "dirk@klant.test" })).status, 409);
     assert.equal((await adm(beheer, "DELETE", `wachtlijst/${id}`)).status, 200);
     assert.equal((await adm(beheer, "DELETE", `wachtlijst/${id}`)).status, 404);

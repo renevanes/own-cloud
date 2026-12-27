@@ -5,7 +5,7 @@ import { counts, renderNav, rerender } from "./navigatie.js";
 import { api } from "./sessie.js";
 
 const VOOR = { mezelf: "Voor zichzelf", gezin: "Voor een gezin", zelfstandig: "Voor werk als zelfstandige", bedrijf: "Voor een bedrijf of vereniging" };
-const HOE = { beheerd: "Wij regelen en beheren hem", zelf: "Regelt het zelf in de app" };
+const HOE = { beheerd: "Wij beheren", zelf: "Beheert zelf" };
 const VIA = { web: "via de site", app: "via de app", beheer: "door jullie toegevoegd" };
 const PAD = "/v1/admin/wachtlijst";
 const eigenaar = () => me.staff.role === "eigenaar";
@@ -26,7 +26,7 @@ export async function wachtlijst(id) {
     : "Bestellen is nog dicht. Je kunt mensen al toelaten; ze kunnen bestellen zodra je het opent voor de wachtlijst.";
   root.innerHTML = `<h1>Wachtlijst</h1><p class="lead">${uitleg}${eigenaar() && r.wie !== "iedereen" ? ` <a class="link" href="#/gereed">Wie mag bestellen</a>` : ""}</p>
     <nav class="tabs" aria-label="Filter">${tabs.map(([k, l]) => `<a href="#/wachtlijst?stand=${k}"${k === r.stand ? ' aria-current="page"' : ""}>${l} ${n[k]}</a>`).join("")}</nav>
-    <ul class="list">${r.rijen.map((x) => `<li><a href="#/wachtlijst/${esc(x.id)}"><span class="title">${esc(x.naam)}</span><span class="sub">${esc(x.email)}<br>${x.hoe === "beheerd" ? "Wij beheren" : "Regelt het zelf"} · ${day(x.sinds)}${x.bundel ? ` · ${esc(x.bundel)}` : ""}</span><span class="end">${merk(x)}</span></a></li>`).join("")
+    <ul class="list">${r.rijen.map((x) => `<li><a href="#/wachtlijst/${esc(x.id)}"><span class="title">${esc(x.naam)}</span><span class="sub">${esc(x.email)}<br>${HOE[x.hoe]} · ${day(x.sinds)}${x.bundel ? ` · ${esc(x.bundel)}` : ""}</span><span class="end">${merk(x)}</span></a></li>`).join("")
       || `<li class="empty">${r.stand === "wacht" ? "Er wacht niemand." : "Nog niemand."}</li>`}</ul>
     ${r.stand === "wacht" && n.wacht ? `<div class="actions"><button class="btn primary" id="eersten">De eersten toelaten</button></div>` : ""}
     ${eigenaar() ? instelling(r) : ""}
@@ -69,7 +69,7 @@ async function inschrijving(id) {
     <div class="panel"><dl class="facts">${feit("E-mail", esc(x.email))}${feit("Adres klopt", x.bevestigd ? "Bevestigd" : "Nog niet bevestigd")}${feit("Beheer", HOE[x.hoe])}${feit("Waarvoor", VOOR[x.voor])}${feit("Pakket", esc(x.bundel))}${feit("Ingeschreven", `${day(x.sinds)}, ${VIA[x.via]}`)}${toe ? feit("Toegelaten", day(x.besluitAt)) : ""}${toe ? feit("Bericht", x.berichtAt ? day(x.berichtAt) : "Nog niet verstuurd") : ""}${x.klant ? feit("Klant", "Heeft besteld") : ""}</dl>
     ${x.tekst ? `<p style="white-space:pre-wrap;margin:0">${esc(x.tekst)}</p>` : ""}</div>
     <div class="actions">${toe ? "" : `<button class="btn primary" data-doe="toelaten">Toelaten</button>`}${wacht ? `<button class="btn" data-doe="afwijzen">Afwijzen</button>` : `<button class="btn" data-doe="terug">Terug op de lijst</button>`}<button class="btn danger" data-doe="weg">Wissen</button></div>
-    ${toe ? `<h2>Bericht dat je aan de beurt bent</h2><div class="panel fields"><p class="hint">${x.hoe === "beheerd" && !r.mailGaat ? "Stuur dit zelf en geef dan aan dat het gedaan is." : !r.kanBestellen ? "Bestellen is nog dicht. Stuur dit pas als je het hebt geopend voor de wachtlijst." : r.mailGaat ? "De Dienst stuurt dit vanzelf." : "De Dienst mailt niet. Stuur dit zelf en geef dan aan dat het gedaan is."}</p>
+    ${toe ? `<h2>Bericht dat je aan de beurt bent</h2><div class="panel fields"><p class="hint">${!r.kanBestellen ? "Bestellen is nog dicht. Stuur dit pas als je het hebt geopend voor de wachtlijst." : r.mailGaat ? "De Dienst stuurt dit vanzelf." : "De Dienst mailt niet. Stuur dit zelf en geef dan aan dat het gedaan is."}</p>
       <textarea id="tekst" readonly rows="3" aria-label="Tekst">${esc(r.bericht.tekst)}</textarea>
       <div class="row"><button class="btn small" id="kopie">Kopiëren</button><a class="btn small" href="mailto:${encodeURIComponent(x.email)}?subject=${encodeURIComponent(r.bericht.onderwerp)}&body=${encodeURIComponent(r.bericht.tekst)}">Openen in je mail</a>
       ${r.mailGaat && r.kanBestellen ? `<button class="btn" id="mail">${x.berichtAt ? "Nog een keer mailen" : "Nu mailen"}</button>` : ""}${x.berichtAt ? "" : `<button class="btn primary" id="gedaan">Ik heb het verstuurd</button>`}</div></div>` : ""}`;

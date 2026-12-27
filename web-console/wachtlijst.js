@@ -17,7 +17,7 @@ export async function eerstWachtlijst(info, bundel, toon, verder) {
     : stand === "afgewezen" ? ["Er is nu geen plek voor je", `${naam} kan je nu niet als klant aannemen. Je kunt een andere aanbieder kiezen of het zelf regelen.`]
     : aan ? ["Zet jezelf op de wachtlijst", `Bij ${naam} kun je nog niet meteen bestellen. Je krijgt bericht op ${esc(s.email)} als je aan de beurt bent. Je zit nergens aan vast.`]
     : ["Bestellen kan nog niet", `${naam} maakt eerst alles goed af.`];
-  toon(`<h1>${kop}</h1><p class="lead">${tekst}</p>${aan ? `<label class="check"><input type="checkbox" id="wbeheer"> Regel en beheer mijn cloud voor mij</label><p class="hint">Uit: je zet hem zelf klaar met deze app.</p>` : ""}<p class="msg" id="wmsg"></p>${stand === "afgewezen" ? "" : `<div class="next"><button class="btn${aan ? " primary" : ""}" id="wdoe">${aan ? "Zet me op de wachtlijst" : "Opnieuw kijken"}</button></div>`}`);
+  toon(`<h1>${kop}</h1><p class="lead">${tekst}</p>${aan ? `<label class="check"><input type="checkbox" id="wbeheer"> Beheer mijn cloud voor mij</label><p class="hint">Wij houden hem dan draaiende. Je herstelsleutel heb jij alleen.</p>` : ""}<p class="msg" id="wmsg"></p>${stand === "afgewezen" ? "" : `<div class="next"><button class="btn${aan ? " primary" : ""}" id="wdoe">${aan ? "Zet me op de wachtlijst" : "Opnieuw kijken"}</button></div>`}`);
   $("#wdoe")?.addEventListener("click", async (e) => {
     try { if (aan) await busy(e.target, () => api("/api/dienst/wachtlijst", { method: "POST", body: { bundel, hoe: $("#wbeheer").checked ? "beheerd" : "zelf" } })); await opnieuw(); }
     catch (err) { const m = $("#wmsg"); m.textContent = err.message; m.className = "msg err"; }

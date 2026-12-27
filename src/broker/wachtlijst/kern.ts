@@ -23,7 +23,7 @@ import { type Stand, getInstelling, magMailen, wieMagBestellen } from "./stand.j
 export type Hoe = "beheerd" | "zelf";
 export interface Rij {
   id: string; email: string; naam: string; voor: string | null; bundel: string | null; tekst: string | null; taal: string; via: "web" | "app" | "beheer";
-  /** beheerd: de aanbieder zet de cloud klaar en houdt hem bij. zelf: de klant doet dat met de app. */
+  /** beheerd: de aanbieder houdt de cloud in de gaten en draaiende. zelf: de klant doet dat. Klaarzetten doet de klant altijd zelf in de app: alleen hij heeft de herstelsleutel. */
   hoe: Hoe; stand: Stand; created_at: number; bevestigd_at: number | null; besluit_at: number | null; staff_id: string | null;
   mail_at: number | null; mails: number; bericht_at: number | null; pogingen: number; next_at: number;
 }
@@ -115,12 +115,11 @@ export function uitnodiging(ctx: Ctx) {
 
 /** Het bericht dat iemand is toegelaten, in zijn eigen taal. Voor de mail van de Dienst, en om zelf te versturen. */
 export function bericht(ctx: Ctx, r: Rij) {
-  const b = getBrand(ctx);
+  const b = getBrand(ctx), link = uitnodiging(ctx);
   if (r.hoe === "beheerd") return {
     onderwerp: (vast: (s: string) => string) => `Je bent aan de beurt bij ${vast(b.name)}`,
-    tekst: (vast: (s: string) => string) => `Hallo ${vast(r.naam)},\n\nJe stond op de wachtlijst van ${vast(b.name)}. Je bent aan de beurt: wij kunnen je eigen cloud voor je klaarzetten en beheren.\n\nAntwoord op dit bericht met het adres dat je wilt gebruiken, zoals jouwnaam.nl. Heb je dat nog niet, schrijf dat dan. Daarna krijg je een aanbod met de prijs.\n\nKies je liever niet, dan hoef je niets te doen. Je betaalt pas als je akkoord gaat.\n\nGroet,\n${vast(b.name)}`,
+    tekst: (vast: (s: string) => string) => `Hallo ${vast(r.naam)},\n\nJe stond op de wachtlijst van ${vast(b.name)}. Je bent aan de beurt: je kunt nu je eigen cloud bestellen. Wij beheren hem daarna voor je.\n\n1. Open deze pagina op je telefoon en zet de app erop:\n${vast(link)}\n\n2. Schrijf je herstelsleutel op als de app erom vraagt. Alleen jij hebt hem. Ben je hem kwijt, dan kunnen ook wij je gegevens niet terughalen.\n\n3. Kies je pakket en log in met dit e-mailadres:\n${vast(r.email)}\n\n4. Betaal en start je cloud. Daarna houden wij hem in de gaten en helpen we je als er iets is.\n\nKies je liever niet, dan hoef je niets te doen. Je betaalt pas als je zelf bestelt.\n\nGroet,\n${vast(b.name)}`,
   };
-  const link = uitnodiging(ctx);
   return {
     onderwerp: (vast: (s: string) => string) => `Je bent aan de beurt bij ${vast(b.name)}`,
     tekst: (vast: (s: string) => string) => `Hallo ${vast(r.naam)},\n\nJe stond op de wachtlijst van ${vast(b.name)}. Je bent aan de beurt: je kunt nu je eigen cloud bestellen.\n\n1. Open deze pagina op je telefoon en zet de app erop:\n${vast(link)}\n\n2. Kies je pakket en log in met dit e-mailadres:\n${vast(r.email)}\n\n3. Betaal, en je cloud wordt klaargezet.\n\nKies je liever niet, dan hoef je niets te doen. Je betaalt pas als je zelf bestelt.\n\nGroet,\n${vast(b.name)}`,

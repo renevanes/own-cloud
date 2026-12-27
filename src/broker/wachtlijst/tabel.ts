@@ -9,6 +9,6 @@ export function wachtlijstTabellen(db: Db) {
     mail_at INTEGER, mails INTEGER NOT NULL DEFAULT 0, bericht_at INTEGER, pogingen INTEGER NOT NULL DEFAULT 0, next_at INTEGER NOT NULL DEFAULT 0);
   CREATE INDEX IF NOT EXISTS wachtlijst_stand ON wachtlijst(stand, created_at);
 `);
-  // Sinds clouds die de aanbieder beheert: wil iemand dat, of regelt hij het zelf in de app?
+  // Sinds clouds die de aanbieder beheert: wil iemand dat, of doet hij het zelf?
   if (!(db.prepare("PRAGMA table_info(wachtlijst)").all() as { name: string }[]).some((c) => c.name === "hoe")) db.exec("ALTER TABLE wachtlijst ADD COLUMN hoe TEXT NOT NULL DEFAULT 'zelf'");
 }
