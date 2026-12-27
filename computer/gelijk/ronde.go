@@ -126,7 +126,9 @@ func (p *Paar) Ronde(ctx context.Context) (straks time.Duration, err error) {
 		p.taken = nil
 	}
 	for k, m := range p.mis {
-		if !m.Tot.After(p.nu()) && !m.net && p.loopt[k] == nil && !slices.ContainsFunc(p.taken, func(t *taak) bool { return t.sleutel == k }) {
+		// Of we een map mogen lezen zien we elke ronde opnieuw; daar hoeven we niet op te wachten.
+		over := !m.Tot.After(p.nu()) || m.Code == "nietlezen" && r.stop == nil
+		if over && !m.net && p.loopt[k] == nil && !slices.ContainsFunc(p.taken, func(t *taak) bool { return t.sleutel == k }) {
 			delete(p.mis, k) // opnieuw geprobeerd en gelukt, of niet meer nodig
 		}
 		m.net = false
