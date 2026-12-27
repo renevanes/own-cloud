@@ -315,7 +315,7 @@ await step("Contacten: nieuw contact maken in de contacten-app zelf", async () =
 
 await step("Cloud even weg: niets van de telefoon gaat verloren", async () => {
   const start = Math.ceil(Date.now() / 36e5) * 36e5 + 3 * 864e5;
-  await until("vorige ronde klaar", () => !rows("content://com.android.calendar/events", "_id:dirty", "dirty=1").length);
+  await until("vorige ronde klaar", () => !rows("content://com.android.calendar/events", "_id:dirty", `calendar_id=${calendar()} AND dirty=1`).length); // alleen onze agenda: in een andere ruimt de app niets op
   await stopCloud();
   phoneEvent("Zonder verbinding", `--bind dtend:l:${start + 36e5}`, start);
   sh("content insert --uri content://com.android.contacts/raw_contacts --bind account_name:s:'Eigen Cloud' --bind account_type:s:nl.eigencloud.app");
