@@ -34,7 +34,8 @@ jobs:
         include:
           - { naam: Linux, machine: ubuntu-24.04 }
           - { naam: Windows 11, machine: windows-11-arm }
-          - { naam: Mac, machine: macos-latest }
+          # Een Intel-Mac: voor die met een Apple-processor is bij GitHub vaak geen machine vrij. Het pakket is voor allebei; op 27-12-2026 slaagde alles ook op macos-26 (Apple).
+          - { naam: Mac, machine: macos-26-intel }
     runs-on: ${{ matrix.machine }}
     timeout-minutes: 30
     defaults:
@@ -87,7 +88,7 @@ jobs:
         run: |
           hdiutil attach -nobrowse -mountpoint /tmp/schijf "computer/uit/Eigen-Cloud-$VERSIE.dmg"
           cp -R "/tmp/schijf/Eigen Cloud.app" /Applications/ && hdiutil detach /tmp/schijf
-          codesign --verify --strict "/Applications/Eigen Cloud.app"; lipo -archs "/Applications/Eigen Cloud.app/Contents/MacOS/eigen-cloud"
+          codesign --verify --strict "/Applications/Eigen Cloud.app"; lipo "/Applications/Eigen Cloud.app/Contents/MacOS/eigen-cloud" -verify_arch x86_64 arm64
           open "/Applications/Eigen Cloud.app"
           V="$HOME/Library/Application Support/Eigen Cloud/venster.json"
           for i in $(seq 30); do [ -f "$V" ] && break; sleep 1; done
