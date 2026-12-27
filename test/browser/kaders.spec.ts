@@ -20,6 +20,7 @@ const VENSTERS: Record<string, string[]> = {
   "instellingen/inloggen": ["[data-nieuw=aanbieder]", "[data-nieuw=programma]"], "instellingen/inrichten": ["[data-kies]"], "instellingen/koppelingen": ["[data-nieuw]", "[data-nieuw] >> #koppelDlg [data-dienst=moneybird]"], "instellingen/mailstart": ["nieuw", "naast", "over", "eenkeer", "bestand", "samen", "meer"].map((d) => `[data-doel=${d}]`),
   "instellingen/meldingen": ["[data-soort]"], "instellingen/nabestaanden": ["[data-nieuw]"], "instellingen/noodhulp": ["[data-kies]"], "instellingen/omgevingen": ["[data-nieuw]", "[data-verplaats]", "[data-verplaats] >> #verplaatsDlg [data-bekijk]", "[data-verplaats] >> #verplaatsDlg [data-heel]", "[data-open]", ...["inhoud", "uren", "wijzig", "weg"].map((a) => `[data-open] >> dialog:modal [data-act=${a}]`)],
   "instellingen/samenplannen": ["[data-nieuw]"], "instellingen/seintjes": ["[data-nieuw]"], "instellingen/sleutels": ["[data-nieuw]"], "instellingen/soevereiniteit": ["[data-soev]"], "instellingen/versleuteling": ["[data-over=kluis]", "[data-over=mail]"],
+  "deel/papieren": ["[data-doe=erbij]", "[data-doe=hoe]", ".ds-tandwiel"],
   "instellingen/verbonden": ["[data-link]", "[data-heb]"],
   "deel/vragenlijsten": ["[data-nieuw]", "[data-nieuw] >> #vragenVenster [data-begin=mening]"], "deel/later-lezen": [".ds-tandwiel"], "deel/muziek": ["[data-doe=sleutel]"], "deel/pakketten": ["[data-doe=instellen]", "[data-doe=nieuw]"], "deel/signalen": ["[data-doe=nieuw]"], "deel/uitschrijven": ["[data-doe=instellen]"], "deel/pdf": ["[data-doe=plak]"],
 };
