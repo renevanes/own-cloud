@@ -1,1 +1,0 @@
-De code van de cloud is netter ingedeeld: onderdelen staan los van elkaar, zodat nieuwe dingen sneller en met minder fouten gemaakt worden.

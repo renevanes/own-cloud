@@ -1,5 +1,14 @@
 [
   {
+    "version": "1.218",
+    "date": "2026-12-27",
+    "changes": [
+      "Adresboek, uren, zoeken in bestanden en het aanvullen van mailadressen vragen veel minder van je cloud als er veel in staat.",
+      "De app is klaar voor Android 16: schermen blijven vrij van de balken en het toetsenbord, en terug werkt zoals je gewend bent.",
+      "De code van de cloud is netter ingedeeld: onderdelen staan los van elkaar, zodat nieuwe dingen sneller en met minder fouten gemaakt worden."
+    ]
+  },
+  {
     "version": "1.217",
     "date": "2026-12-27",
     "changes": [
