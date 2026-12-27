@@ -35,5 +35,6 @@
  "dns ovh {\n endpoint ovh-eu\n application_key {0}\n application_secret {1}\n consumer_key {2}\n }": "dns ovh {\n endpoint ovh-eu\n application_key {0}\n application_secret {1}\n consumer_key {2}\n }",
  "onbekend": "unknown",
  "OVHcloud Object Storage": "OVHcloud Object Storage",
- "OVHcloud DNS": "OVHcloud DNS"
+ "OVHcloud DNS": "OVHcloud DNS",
+ "object storage": "object storage"
 }

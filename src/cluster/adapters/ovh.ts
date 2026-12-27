@@ -1,7 +1,8 @@
 import crypto from "node:crypto";
-import type { CreateSpec, DnsProvider, Provider, ProviderAdapter, ServerInfo, SizeOption } from "./types.js";
+import type { AccountCosts, CreateSpec, DnsProvider, Provider, ProviderAdapter, ServerInfo, SizeOption } from "./types.js";
 import { api, sleep } from "./http.js";
 import { L, failText, good, look, loginFailed, row, ruleCovers, type KeyCheck } from "./check.js";
+import { eindeMaand, telPosten } from "./rekening.js";
 import { metSleutel } from "./slot.js";
 
 /**
@@ -63,6 +64,28 @@ class OvhClient {
       okStatus,
     });
   }
+}
+
+/** Hoe OVHcloud zijn blokken noemt; "storage" is daar object-opslag. */
+const OVH_SOORT: Record<string, string> = { storage: "object storage", instance: "server", volume: "volume" };
+/** Alle bedragen in een verbruiksoverzicht. Onder een totalPrice kijken we niet verder: dat is daar al bij geteld. */
+function ovhBedragen(x: unknown, wat = ""): { wat: string; bedrag: number }[] {
+  if (Array.isArray(x)) return x.flatMap((y) => ovhBedragen(y, wat));
+  if (!x || typeof x !== "object") return [];
+  const o = x as Record<string, unknown>, t = o.totalPrice as number | { value?: number; currencyCode?: string } | undefined;
+  if (t === undefined || t === null) return Object.entries(o).flatMap(([k, v]) => ovhBedragen(v, OVH_SOORT[k] ?? (/usage$/i.test(k) ? wat : k)));
+  const bedrag = typeof t === "number" ? t : t.currencyCode && t.currencyCode !== "EUR" ? 0 : Number(t.value) || 0;
+  return [{ wat: `${wat} ${typeof o.type === "string" ? o.type : ""}`, bedrag }];
+}
+/** Verbruik van het Public Cloud-project (eu.api.ovh.com/console, /cloud/project/{serviceName}/usage), zonder btw. */
+async function ovhAccount(f: Record<string, string>, month: string): Promise<AccountCosts> {
+  const c = new OvhClient(f as never), p = `/cloud/project/${encodeURIComponent(f.projectId ?? "")}/usage`, lees = async (pad: string) => (await c.call("GET", pad)).json;
+  if (month === new Date().toISOString().slice(0, 7)) return { ...telPosten(ovhBedragen(await lees(`${p}/current`))), balance: null };
+  const lijst = (await lees(`${p}/history?from=${month}-01T00:00:00Z&to=${eindeMaand(month)}T00:00:00Z`)) as { id: string; period?: { from?: string } }[];
+  const deze = lijst.filter((x) => x.period?.from?.startsWith(month));
+  if (!deze.length) return { spent: null, balance: null };
+  const alles = await Promise.all(deze.map((x) => lees(`${p}/history/${encodeURIComponent(x.id)}`)));
+  return { ...telPosten(alles.flatMap((x) => ovhBedragen(x))), balance: null };
 }
 
 const COUNTRY: [RegExp, string][] = [[/^(GRA|SBG|RBX|EU-WEST-PAR)/, "FR"], [/^DE/, "DE"], [/^WAW/, "PL"], [/^UK/, "GB"], [/^(BHS|CA)/, "CA"]];
@@ -291,6 +314,7 @@ export const ovh: ProviderAdapter = {
     fetchSizes: (f, region) => ovhSizes(f as never, region),
     schijf: { inbegrepen: async (f, region) => Object.fromEntries(((await new OvhClient(f as never).call("GET", `/cloud/project/${encodeURIComponent(f.projectId ?? "")}/flavor?region=${encodeURIComponent(region)}`)).json as { name: string; disk: number }[]).map((x) => [x.name, x.disk])) },
     check: ovhCheck,
+    account: ovhAccount,
   },
   storage: {
     name: "OVHcloud Object Storage",

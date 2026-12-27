@@ -208,6 +208,7 @@ export const google: ProviderAdapter = {
     create: (f) => new GoogleProvider(f),
     fetchSizes: googleSizes,
     check: googleCheck,
+    accountUitleg: "Google geeft verbruik alleen door via een aparte database die je zelf moet inrichten. Kijk daarvoor in je account bij Google.",
   },
   storage: {
     name: "Google Cloud Storage",

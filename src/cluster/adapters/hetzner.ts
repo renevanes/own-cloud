@@ -155,6 +155,13 @@ export const hetzner: ProviderAdapter = {
     },
     schijf: { inbegrepen: async (cfg) => Object.fromEntries(((await getJson(`${hzBase(cfg)}/server_types?per_page=50`, { authorization: `Bearer ${cfg.token}` })).server_types as { name: string; disk: number }[]).map((t) => [t.name, t.disk])) },
     check: hetznerCheck,
+    accountUitleg: "Hetzner laat je verbruik alleen in de eigen console zien, niet aan andere programma's. Je cloud rekent het daarom zelf uit.",
+    // Het vaste adres staat apart in de prijslijst (docs.hetzner.cloud, GET /pricing); een IPv6-adres is gratis.
+    async fetchBij(cfg, region) {
+      const j = await getJson(`${hzBase(cfg)}/pricing`, { authorization: `Bearer ${cfg.token}` });
+      const p = Number((j.pricing?.primary_ips as any[] | undefined)?.find((x) => x.type === "ipv4")?.prices?.find((x: any) => x.location === region)?.price_monthly?.gross);
+      return p > 0 ? p : null;
+    },
   },
   storage: {
     name: "Hetzner Object Storage",

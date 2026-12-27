@@ -1,0 +1,6 @@
+{
+ "Alleen verbruik en facturen lezen": "Only read usage and invoices",
+ "Je cloud heeft nog geen sleutel van Scaleway. Kies eerst 'reserve-upcloud' of 'reserve'; er is niets veranderd.": "Your cloud has no key from Scaleway yet. Choose 'reserve-upcloud' or 'reserve' first; nothing has changed.",
+ "De sleutel van je cloud hoort niet bij een eigen toepassing bij Scaleway; er is niets veranderd.": "Your cloud's key doesn't belong to its own application at Scaleway; nothing has changed.",
+ "Het recht staat erbij, maar Scaleway laat je verbruik nog niet zien. Meestal komt dat vanzelf goed.": "The permission has been added, but Scaleway doesn't show your usage yet. This usually sorts itself out."
+}

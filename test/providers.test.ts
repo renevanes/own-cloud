@@ -99,11 +99,11 @@ test("UpCloud: maandprijs uit centen per uur, verbruik en tegoed in euro, en onb
   mock([plan, [/GET .*\/price$/, () => ({ json: { prices: { zone: [{ name: "fi-hel1", "server_plan_1xCPU-2GB": { amount: 1, price: 9 } }, { name: "nl-ams1", "server_plan_1xCPU-2GB": { amount: 1, price: 2.2321 } }] } } })],
     [/GET .*\/account$/, () => ({ json: { account: { credits: 1234.5 } } })], [/GET .*\/account\/billing\/summary\/2026-12$/, () => ({ json: { currency: "EUR", total_amount: 3.21987 } })]]);
   assert.equal((await upcloud.servers!.fetchSizes({ token: "t" }, "nl-ams1"))[0].monthly, 15);
-  assert.deepEqual(await upcloud.servers!.account!({ token: "t" }, "2026-12"), { spent: 3.22, balance: 12.35 });
+  assert.deepEqual(await upcloud.servers!.account!({ token: "t" }, "2026-12"), { spent: 3.22, balance: 12.35, posten: [] });
   assert.ok(calls.every((c) => (c.method ?? "GET") === "GET"), "alleen lezen");
   mock([plan, [/GET .*\/(price|account|summary\/.*)$/, () => ({ status: 403, json: {} })]]);
   assert.equal((await upcloud.servers!.fetchSizes({ token: "t" }, "nl-ams1"))[0].monthly, null);
-  assert.deepEqual(await upcloud.servers!.account!({ token: "t" }, "2026-12"), { spent: null, balance: null });
+  await assert.rejects(upcloud.servers!.account!({ token: "t" }, "2026-12"), "dan blijft staan wat we al wisten, en over een uur nog eens");
   calls.length = 0;
   assert.deepEqual(await upcloud.servers!.account!({ token: "t", api: "https://dienst.test/upc" }, "2026-12"), { spent: null, balance: null });
   assert.equal(calls.length, 0, "het account van een Dienst wordt niet gevraagd");

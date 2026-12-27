@@ -1,6 +1,7 @@
 import type { AccountCosts, CreateSpec, Provider, ProviderAdapter, ServerInfo } from "./types.js";
 import { api, getJson } from "./http.js";
 import { L, RIGHTS_HIDDEN, failText, good, look, loginFailed, row, type KeyCheck } from "./check.js";
+import { telPosten } from "./rekening.js";
 
 // ───────── UpCloud (Finland, met zones in o.a. Amsterdam en Frankfurt) ─────────
 
@@ -263,10 +264,14 @@ async function upcloudAccount(f: Record<string, string>, month: string): Promise
   if (f.api) return { spent: null, balance: null }; // het account van een Dienst is niet van deze cloud
   const h = { authorization: upcAuth(f) };
   const [a, b] = await Promise.all([look(`${upcBase(f)}/account`, h), look(`${upcBase(f)}/account/billing/summary/${month}`, h)]);
+  if (!good(a.status) && !good(b.status)) throw new Error(failText(a));
   const credits = a.json?.account?.credits, bill = b.json?.billing ?? b.json;
+  const euro = good(b.status) && bill?.currency === "EUR" && typeof bill.total_amount === "number";
+  // Per soort (servers, opslag, …) een blok met eigen total_amount.
+  const delen = euro ? Object.entries(bill as Record<string, { total_amount?: unknown }>).flatMap(([wat, x]) => (typeof x?.total_amount === "number" ? [{ wat, bedrag: x.total_amount }] : [])) : [];
   return {
     balance: good(a.status) && typeof credits === "number" ? Math.round(credits) / 100 : null,
-    spent: good(b.status) && bill?.currency === "EUR" && typeof bill.total_amount === "number" ? Math.round(bill.total_amount * 100) / 100 : null,
+    spent: euro ? Math.round(bill.total_amount * 100) / 100 : null, posten: telPosten(delen).posten,
   };
 }
 

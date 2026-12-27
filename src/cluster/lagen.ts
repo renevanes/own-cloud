@@ -84,10 +84,18 @@ export function aanbieder(s: Plek): string | null {
   if (host.endsWith(".amazonaws.com") || s.name.startsWith("aws-")) return "aws";
   return null;
 }
+/** De prijzen van nu uit de eigen prijslijst (prijzen.ts), per "aanbieder/regio". Ontbreekt er een, dan geldt de vaste prijs hierboven. */
+const vanNu = new Map<string, Partial<Record<Laag, number>>>();
+export const zetOpslagPrijzen = (id: string, regio: string, p: Partial<Record<Laag, number>>) => { vanNu.set(`${id}/${regio}`, p); };
+/** Alles vergeten: daarna komt wat er nog geldt er opnieuw in (prijzen.ts). */
+export const wisOpslagPrijzen = () => vanNu.clear();
+export const opslagPrijs = (s: Plek, laag: Laag) => vanNu.get(`${aanbieder(s)}/${s.region ?? ""}`)?.[laag] ?? null;
+export const vastePrijs = (id: string, laag: Exclude<Laag, "gewoon">) => KLASSEN[id]?.[laag]?.prijs ?? null;
+
 export function klasse(s: Plek, laag: Laag): Klasse | null {
   if (laag === "gewoon") return null;
   const k = KLASSEN[aanbieder(s) ?? ""]?.[laag];
-  return k && (!k.regios || k.regios.includes(s.region ?? "")) ? k : null;
+  return k && (!k.regios || k.regios.includes(s.region ?? "")) ? { ...k, prijs: opslagPrijs(s, laag) ?? k.prijs } : null;
 }
 /** Wat de lijst van de opslag als klasse noemt, in onze lagen. Een klasse die we niet kennen telt als archief: reken er niet op. */
 export function laagVan(naam: string | undefined): Laag {
