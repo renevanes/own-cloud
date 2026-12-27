@@ -11,7 +11,7 @@ import { FEATURES } from "../cluster/updates.js";
 import { accessiblePhoto } from "../sharing.js";
 import { beeld, fotoRij, herstelMinis, netRecept, receptVan, type Recept } from "./beeld.js";
 import { zwaarRonde } from "../druk.js";
-import { sendFileRange } from "./routes.js";
+import { sendFileRange } from "../bereik.js";
 import { addPhotoFromFile } from "./store.js";
 import { plekVan, zetPlek } from "../omgevingen/index.js";
 

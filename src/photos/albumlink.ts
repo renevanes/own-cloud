@@ -20,7 +20,7 @@ import { getUser } from "../users.js";
 import { ask, esc, html, linkPaginas, linksMag, linkStand, linkVraag, nieuweLink, ontgrendel, sha, unlocked, zegIn, type Slot } from "../bestanden/linkslot.js";
 import { beeld, schoneVideo, type FotoRij } from "./beeld.js";
 import { fotoBlocked } from "./bewerken.js";
-import { sendFileRange } from "./routes.js";
+import { sendFileRange } from "../bereik.js";
 import { magDelen } from "../gezin/kinderen.js";
 import { publicBase } from "../adres.js";
 import { linksOn } from "../bestanden/linksaan.js";

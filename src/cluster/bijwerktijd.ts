@@ -13,9 +13,15 @@
  * Eén instelling (`update_plan`) die een oudere server overslaat: die kent alleen de uren.
  */
 import { compareVersions } from "../version.js";
-import { inWindow, type Release } from "./updates.js";
+import type { Release } from "./updates.js";
 import { magVersie } from "./vorige.js";
 import { EXTRA_KEUZES, type ExtraKeuze } from "./extraserver.js";
+
+/** Is het nu (Nederlandse tijd) binnen deze uren? */
+export function inWindow(win: [number, number], now = new Date()) {
+  const h = Number(new Intl.DateTimeFormat("nl-NL", { hour: "numeric", hourCycle: "h23", timeZone: "Europe/Amsterdam" }).format(now));
+  return win[0] <= win[1] ? h >= win[0] && h < win[1] : h >= win[0] || h < win[1];
+}
 
 const DAG = 86400_000, UUR = 3600_000;
 /** 1 = maandag … 7 = zondag. */

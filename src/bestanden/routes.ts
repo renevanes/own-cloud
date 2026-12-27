@@ -7,7 +7,7 @@ import { integer, object, string } from "../apiContract.js";
 import { ensureLocal } from "../blobs.js";
 import { getUser } from "../users.js";
 import { plekRoutes } from "../opslag/plek.js";
-import { sendFileRange } from "../photos/routes.js";
+import { sendFileRange } from "../bereik.js";
 import { spoolUpload } from "../work.js";
 import { access, isShared, sharedWith } from "./delen.js";
 import { uitGroep } from "../groepen/delen.js";

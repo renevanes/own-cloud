@@ -7,7 +7,7 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 import type { FastifyInstance } from "fastify";
 import { requireAuth } from "./auth.js";
-import { sendFileRange } from "./photos/routes.js";
+import { sendFileRange } from "./bereik.js";
 
 const dir = () => process.env.APP_DIST_DIR ?? path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../app-dist");
 

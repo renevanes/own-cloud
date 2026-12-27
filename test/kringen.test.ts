@@ -8,7 +8,7 @@ import assert from "node:assert/strict";
 import { haalt, kringen, leesNet } from "../scripts/kringen.mjs";
 
 /** Grootste kringen die er nog zijn. Is er een kleiner geworden, zet het getal dan ook omlaag. */
-const NOG = [32, 24, 10, 4, 3, 2, 2, 2, 2, 2, 2];
+const NOG = [32, 24, 8, 4, 3, 2, 2, 2, 2, 2, 2];
 
 test("er komt geen kring van bestanden bij, en geen enkele wordt groter", () => {
   const nu = kringen(leesNet("src"));
