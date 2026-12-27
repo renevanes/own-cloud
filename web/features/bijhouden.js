@@ -1,6 +1,5 @@
 import { icoon } from "/shared/iconen.js";
 import { tijd } from "/shared/weergave.js";
-import { createGoogleScript, MAG } from "./googlescript.js";
 import { melding } from "./melding.js";
 
 const SOORT = {
@@ -36,9 +35,9 @@ function maak({ api, esc, section, metTerugknop, houdBij }, delen) {
   function kaart(b) {
     const [zin, let_] = letOp(b);
     return `<h3>${esc(b.naam)}</h3><p role="status">${esc(stand(b))}</p>
-      ${b.fout ? `<p class="note">${esc(b.fout)}${b.opnieuwAanmelden && !b.script ? ' <a href="#instellingen/koppelingen">Naar Koppelingen</a>' : ""}</p>${b.opnieuwAanmelden && b.script ? `<div class="row-actions"><button type="button" class="ghost" data-script="${b.id}">Script opnieuw maken</button></div>` : ""}` : ""}
+      ${b.fout ? `<p class="note">${esc(b.fout)}${b.opnieuwAanmelden ? ' <a href="#instellingen/koppelingen">Naar Koppelingen</a>' : ""}</p>` : ""}
       <ul class="meer-group">${b.gekozen ? rij(`data-kies="${b.id}"`, "vink", "Wat er meekomt", samen(aan(b)) || "Nog niets gekozen") : ""}${aan(b).length ? rij(`data-lijst="${b.id}"`, let_ ? "let-op" : "lijst", "Per agenda en lijst", zin, let_) : ""}
-        ${b.script ? rij(`data-mag="${b.id}"`, "sleutel", "Wat je cloud mag lezen", b.mag.map((w) => MAG[w]).join(", ")) : ""}${b.script && b.mag.includes("drive") ? link("instellingen/googledrive", "map", "Bestanden uit Drive", "Mappen en filters kiezen") : ""}${b.bestanden ? link("instellingen/opslagdienst", "map", "Bestanden van deze dienst", "Mappen en filters kiezen") : ""}</ul>
+        ${b.bestanden ? link("instellingen/opslagdienst", "map", "Bestanden van deze dienst", "Mappen en filters kiezen") : ""}</ul>
       <div class="row-actions">${b.gekozen ? `<button type="button" class="ghost" data-nu="${b.id}">Nu kijken</button>` : b.plekken.length ? `<button type="button" class="primary" data-kies="${b.id}" ${data.reden ? "disabled" : ""}>Kiezen wat er meekomt</button>` : ""}</div>`;
   }
   function teken() {
@@ -59,14 +58,13 @@ function maak({ api, esc, section, metTerugknop, houdBij }, delen) {
     const knoppen = [...dlg.querySelectorAll("button")]; knoppen.forEach((b) => { b.disabled = true; }); $(".error").textContent = "";
     try { await werk(); } catch (e) { if (dlg.open) $(".error").textContent = e.message; else melding(e.message); } finally { knoppen.forEach((b) => { b.disabled = false; }); }
   }
-  const script = createGoogleScript({ api, esc, dlg, open, kop, gestart: () => kijkMee(), klaar: (mag) => { if (mag.join() === "drive") location.hash = "instellingen/googledrive"; } });
 
-  /** De diensten komen van de server (src/bijhouden/dav.ts); Google gaat met een script. */
+  /** De diensten komen van de server (src/bijhouden). */
   async function koppel() {
     const { diensten } = await api("/api/koppelingen");
-    open(`${kop("Account koppelen")}<ul class="meer-group">${rij('data-dienst="google"', "agenda", "Google", "Met een klein script. Doe dit op een computer.")}${diensten.filter((d) => d.soort === "agenda").map((d) => rij(`data-dienst="${esc(d.id)}"`, d.id === "dav-server" ? "server" : "agenda", d.naam, d.id === "dav-server" ? "Alles met CalDAV of CardDAV" : d.id === "outlook" ? "Outlook, Hotmail of je werk" : "")).join("")}</ul>
+    open(`${kop("Account koppelen")}<ul class="meer-group">${diensten.filter((d) => d.soort === "agenda").map((d) => rij(`data-dienst="${esc(d.id)}"`, d.id === "dav-server" ? "server" : "agenda", d.naam, d.id === "dav-server" ? "Alles met CalDAV of CardDAV" : d.id === "outlook" ? "Outlook, Hotmail of je werk" : d.id === "google-agenda" ? "Inloggen bij Google" : "")).join("")}</ul>
       <p class="muted">Alleen een agenda van Outlook, zonder app? Deel hem daar met een link, en kies hier in Agenda voor Agenda volgen.</p><p class="error" role="alert"></p>`);
-    dlg.querySelectorAll("[data-dienst]").forEach((x) => { x.onclick = () => { const d = x.dataset.dienst; if (d === "google") return void script.kies(); dlg.close(); void delen.koppelingen.begin(d, () => void laad().then(kijkMee).catch(() => {})).catch((e) => melding(e.message)); }; });
+    dlg.querySelectorAll("[data-dienst]").forEach((x) => { x.onclick = () => { dlg.close(); void delen.koppelingen.begin(x.dataset.dienst, () => void laad().then(kijkMee).catch(() => {})).catch((e) => melding(e.message)); }; });
   }
   function kies(id) {
     const b = bron(id), was = new Set(aan(b).map((p) => p.id)), vink = (p) => (b.gekozen ? p.aan : p.voorstel), omg = b.omgeving ?? delen.omgevingen.open()?.id ?? data.omgevingen[0]?.id;
@@ -102,10 +100,10 @@ function maak({ api, esc, section, metTerugknop, houdBij }, delen) {
     const b = e.target.closest("button"); if (!b || !data) return; const d = b.dataset;
     if (d.kies) return kies(d.kies); if (d.lijst) return lijst(d.lijst);
     b.disabled = true;
-    try { if ("koppel" in d) await koppel(); else if (d.script) await script.stappen(d.script); else if (d.mag) await script.kies(d.mag); else if (d.nu) await zet(`${d.nu}/nu`); } catch (err) { melding(err.message); }
+    try { if ("koppel" in d) await koppel(); else if (d.nu) await zet(`${d.nu}/nu`); } catch (err) { melding(err.message); }
     b.disabled = false;
   };
-  const kijkMee = houdBij("bijhouden", async () => { const wacht = await script.kijk(); await laad(); return wacht || data.bronnen.some((b) => !b.fout && (b.lezen || aan(b).some((p) => p.wacht))); });
+  const kijkMee = houdBij("bijhouden", async () => { await laad(); return data.bronnen.some((b) => !b.fout && (b.lezen || aan(b).some((p) => p.wacht))); });
 
   return { async show(naam) {
     if (naam !== "bijhouden") return;

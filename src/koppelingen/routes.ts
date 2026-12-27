@@ -48,8 +48,8 @@ export function koppelingRoutes(app: FastifyInstance) {
     return { id: r.id, dienst: r.dienst, soort: d.soort, naam: r.naam, gedeeld: !!r.gedeeld, vanMij: r.user_id === me, van: r.user_id === me ? null : getUser(r.user_id)?.name ?? "", ...(r.user_id === me && meerZaken(me).length && d.soort !== "videobellen" ? { bedrijf: zaakVan(me, "koppeling", r.id)!.id } : {}), gelukt: r.gelukt, fout: r.fout, aanmelden: !!d.oauth && r.user_id === me && (!aangemeld(v) || !!r.fout),
       velden: Object.fromEntries(d.velden.filter((x) => !x.geheim).map((x) => [x.id, v[x.id] ?? ""])) };
   };
-  /** Een eigen koppeling die dezelfde app gebruikt en al is aangemeld. */
-  const zelfdeApp = (d: Dienst, me: number) => (d.familie ? rijenVan(me).find((r) => r.user_id === me && r.dienst !== d.id && dienst(r.dienst)?.familie === d.familie && !r.fout && aangemeld(veldenVan(r))) : undefined);
+  /** Is de app bij deze dienst er al, van jezelf of van de eigenaar van de cloud? Dan hoef je alleen nog in te loggen. We nemen alleen de gegevens van de app over, nooit de aanmelding. */
+  const zelfdeApp = (d: Dienst, me: number) => (d.familie ? (db.prepare("SELECT * FROM koppelingen WHERE user_id IN (?, ?) AND fout IS NULL ORDER BY user_id <> ?, gemaakt DESC").all(me, OWNER_ID, me) as Rij[]).find((r) => dienst(r.dienst)?.familie === d.familie && aangemeld(veldenVan(r))) : undefined);
   // Een 401 van die dienst is geen 401 van ons: dan zou de app denken dat je hier niet meer bent ingelogd.
   const test = async (id: string, d: Dienst, v: Velden) => { try { return (await d.test?.(maak(id, d, v)))?.slice(0, 80) || null; } catch (e) { if ((e as { statusCode?: number }).statusCode === 401) (e as { statusCode: number }).statusCode = 400; throw e; } };
   const delen = (req: FastifyRequest, d: Dienst, wil: boolean | undefined) => {
@@ -62,7 +62,7 @@ export function koppelingRoutes(app: FastifyInstance) {
     const me = uid(req), taal = taalVan(req), zeg = (s: string) => vertaalBericht(taal, s, { los: true });
     return {
       bedrijven: meerZaken(me).map(({ id, naam }) => ({ id, naam })), reden: blocked(), terug: terugAdres(req), eigenaar: me === OWNER_ID,
-      diensten: alleDiensten().map((d) => ({ id: d.id, soort: d.soort, naam: zeg(d.naam), uitleg: zeg(d.uitleg), site: d.site ?? null, stappen: (d.stappen ?? []).map(zeg), inloggen: !!d.oauth, zelfde: zelfdeApp(d, me)?.naam ?? null, elders: !!d.gebracht, alleenJij: !!d.alleenJij, velden: d.velden.map((v) => ({ ...v, naam: zeg(v.naam), uitleg: v.uitleg ? zeg(v.uitleg) : "" })) })),
+      diensten: alleDiensten().map((d) => ({ id: d.id, soort: d.soort, naam: zeg(d.naam), uitleg: zeg(d.uitleg), site: d.site ?? null, stappen: (d.stappen ?? []).map(zeg), inloggen: !!d.oauth, zelfde: !!zelfdeApp(d, me), samen: !!d.familie, elders: !!d.elders, alleenJij: !!d.alleenJij, velden: d.velden.map((v) => ({ ...v, naam: zeg(v.naam), uitleg: v.uitleg ? zeg(v.uitleg) : "" })) })),
       koppelingen: rijenVan(me).filter((r) => dienst(r.dienst)).map((r) => toon(r, me)),
     };
   });
@@ -71,7 +71,6 @@ export function koppelingRoutes(app: FastifyInstance) {
   app.post<{ Body: { dienst: string; naam?: string; velden: Velden; zelfde?: boolean; gedeeld?: boolean; bedrijf?: number } }>("/api/koppelingen", { schema: { body: object({ dienst: string(40), naam, velden, zelfde: { type: "boolean" }, gedeeld, bedrijf }, ["dienst", "velden"]) } }, async (req) => {
     const d = dienst(req.body.dienst), me = uid(req);
     if (!d) throw fout("Deze dienst kennen we niet", 404);
-    if (d.gebracht) throw fout("Deze koppeling maak je op het scherm Google Drive bijhouden");
     if (d.functie && runtime.featureMissing(d.functie)) throw fout("Je servers worden nog bijgewerkt. Dit kan zodra alle dataservers de nieuwste versie draaien.", 409);
     const deel = delen(req, d, req.body.gedeeld), al = req.body.zelfde ? zelfdeApp(d, me) : undefined;
     if ((db.prepare("SELECT COUNT(*) FROM koppelingen WHERE user_id = ?").pluck().get(me) as number) >= MAX) throw fout(`Je kunt hooguit ${MAX} koppelingen maken`);
@@ -83,7 +82,7 @@ export function koppelingRoutes(app: FastifyInstance) {
     return toon(db.prepare("SELECT * FROM koppelingen WHERE id = ?").get(id) as Rij, me);
   });
   app.patch<{ Params: { id: string }; Body: { naam?: string; velden?: Velden; gedeeld?: boolean; bedrijf?: number } }>("/api/koppelingen/:id", { schema: { body: object({ naam, velden, gedeeld, bedrijf }) } }, async (req) => {
-    const { r, d } = eigen(req), b = req.body, oud = veldenVan(r), v = !d.gebracht && b.velden && neemAanmeldingMee(lees(d, b.velden, oud), d.oauth ? oud : {}), wacht = !!d.oauth && !!v && !aangemeld(v), deel = b.gedeeld === undefined ? r.gedeeld : delen(req, d, b.gedeeld);
+    const { r, d } = eigen(req), b = req.body, oud = veldenVan(r), v = b.velden && neemAanmeldingMee(lees(d, b.velden, oud), d.oauth ? oud : {}), wacht = !!d.oauth && !!v && !aangemeld(v), deel = b.gedeeld === undefined ? r.gedeeld : delen(req, d, b.gedeeld);
     if (b.bedrijf) zetZaak(r.user_id, "koppeling", r.id, b.bedrijf);
     if (v && !wacht) await test(r.id, d, v);
     db.prepare("UPDATE koppelingen SET naam = ?, velden = ?, gedeeld = ?, gelukt = ?, fout = ? WHERE id = ?")

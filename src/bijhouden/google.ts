@@ -1,6 +1,6 @@
 /**
- * Agenda's, contacten en taken uit Google lezen (Calendar API v3, People API v1, Tasks API v1). De toegang komt van het script in het eigen
- * Google-account (gdrive/script.ts) en mag alleen lezen.
+ * Agenda's, contacten en taken uit Google lezen (Calendar API v3, People API v1, Tasks API v1). Iemand logt in bij
+ * Google met dezelfde app als voor Drive (gdrive/google.ts). We vragen alleen leesrechten; wie een vinkje weghaalt, krijgt de rest.
  *
  * Google zegt of er iets veranderde. Is dat zo, dan lezen we de hele lijst: dat zijn een paar verzoeken, en dan klopt alles ook als er iets
  * verschoof tussen een reeks en een losse keer. index.ts schrijft alleen wat echt anders is.
@@ -11,20 +11,45 @@ import { bekendeZone, STANDAARD, tijdstip } from "../calendar/tijdzone.js";
 import type { EventRow } from "../calendar/recurrence.js";
 import { MAX_FOTO } from "../contacten/foto.js";
 import type { Details, Soort as Label } from "../contacten/kaart.js";
-import { GOOGLE } from "../gdrive/google.js";
+import { GOOGLE, GOOGLE_APP, VRAAG } from "../gdrive/google.js";
 import { DaarWeg, Later, netwerk, wachttijd } from "../gdrive/lezer.js";
-import { fout, type Koppeling } from "../koppelingen/basis.js";
+import { fout, registreerKoppeling, type Koppeling, type Velden } from "../koppelingen/basis.js";
 import { platteTekst } from "../platteTekst.js";
 import { haalOp } from "../veiligophalen.js";
-import { registreerLezer, type Lezer, type Plek, type Stand, type Stuk } from "./lezer.js";
+import { bijToegang, registreerLezer, type Lezer, type Plek, type Stand, type Stuk } from "./lezer.js";
 import { versieVan } from "./versie.js";
 
 const WIE = "Google", MB = 1024 ** 2;
 /** De plek waar we gebleven waren geldt niet meer: alles opnieuw lezen. */
 class Verlopen extends Error {}
 
-/** Wat Google zegt als een API nog uit staat; script.ts maakt er een zin van. */
-export const staatUit = (tekst: string) => /accessNotConfigured|SERVICE_DISABLED/.test(tekst);
+/** Wat we mogen lezen, het recht dat daarbij hoort en hoe de API bij Google heet. */
+const RECHT = { agenda: ["calendar.readonly", "Google Calendar API"], contacten: ["contacts.readonly", "People API"], taken: ["tasks.readonly", "Google Tasks API"] } as const;
+type Wat = keyof typeof RECHT;
+const AUTH = "https://www.googleapis.com/auth/", ALLE = Object.keys(RECHT) as Wat[];
+const heet = (adres: string) => RECHT[adres.includes("/calendar/v3/") ? "agenda" : adres.includes("/tasks/v1/") ? "taken" : "contacten"][1];
+const mag = (k: Koppeling, wat: Wat) => (k.velden._mag ?? "").split(" ").includes(`${AUTH}${RECHT[wat][0]}`);
+
+/** Welke rechten iemand gaf, en welk account het is. Dat komt rechtstreeks van Google, over een beveiligde verbinding. */
+function onthoud(t: { scope?: string; id_token?: string }): Velden {
+  let mail = ""; try { mail = String((JSON.parse(Buffer.from(t.id_token!.split(".")[1], "base64url").toString("utf8")) as { email?: string }).email ?? "").toLowerCase(); } catch { /* bij het vernieuwen komt dat niet altijd mee */ }
+  return { ...(t.scope ? { _mag: t.scope } : {}), ...(mail ? { _mail: mail } : {}) };
+}
+registreerKoppeling({
+  ...GOOGLE_APP, id: "google-agenda", soort: "agenda", naam: "Google", alleenJij: true, functie: "google-agenda-v1", deels: true,
+  uitleg: "Je agenda's, contacten en taken van Google komen vanzelf in je cloud. In Google verandert er niets. Je geeft alleen toestemming om te lezen.",
+  hosts: () => [GOOGLE.basis, GOOGLE.mensen, GOOGLE.taken].map((u) => new URL(u).hostname), kop: (v) => ({ Authorization: `Bearer ${v._toegang}` }),
+  oauth: () => ({ aanmelden: GOOGLE.aanmelden, token: GOOGLE.token, extra: { scope: ["openid", "email", ...ALLE.map((w) => AUTH + RECHT[w][0])].join(" "), ...VRAAG }, onthoud }),
+  test: async (k) => {
+    const wat = ALLE.filter((w) => mag(k, w)); if (!wat.length) throw fout("Google gaf geen toestemming om iets te lezen. Meld je opnieuw aan en laat de vinkjes aan staan.");
+    for (const w of wat) await PROEF[w](k);
+    return ["Google", k.velden._mail].filter(Boolean).join(", ");
+  },
+  klaar: (userId, id) => bijToegang.klaar(userId, id),
+});
+
+/** Wat Google zegt als een API nog uit staat. */
+const staatUit = (tekst: string) => /accessNotConfigured|SERVICE_DISABLED/.test(tekst);
 async function vraag<T>(k: Koppeling, adres: string, zoek: Record<string, string>): Promise<T> {
   let r; try { r = await k.haal(`${adres}?${new URLSearchParams(zoek)}`, { max: 48 * MB, tijd: 60_000 }); } catch (e) { throw netwerk(e, WIE); }
   if (r.ok) return r.json<T>();
@@ -32,7 +57,7 @@ async function vraag<T>(k: Koppeling, adres: string, zoek: Record<string, string
   if (r.status === 410 || (r.status === 400 && zoek.syncToken)) throw new Verlopen();
   if (r.status === 404) throw new DaarWeg();
   if (r.status === 401) throw fout("De aanmelding geldt niet meer. Meld je opnieuw aan.", 401);
-  throw Object.assign(fout(staatUit(r.tekst) ? "Google heeft dit nog niet aangezet. Plak appsscript.json nog eens in het script en klik op Uitvoeren." : r.status === 403 ? "Google laat dit niet toe." : `Google gaf een fout (${r.status}).`, 400), { reden: r.tekst.slice(0, 5000) });
+  throw fout(staatUit(r.tekst) ? `Bij Google staat dit nog uit: ${heet(adres)}. Zet het aan in het project bij Google Cloud en meld je dan opnieuw aan.` : r.status === 403 ? "Google laat dit niet toe." : `Google gaf een fout (${r.status}).`, 400);
 }
 /** Alle bladen achter elkaar. */
 async function bladen<T extends { nextPageToken?: string }>(k: Koppeling, adres: string, zoek: Record<string, string>, doe: (blad: T) => void): Promise<T> {
@@ -146,7 +171,6 @@ async function contacten(k: Koppeling, merk: string | null): Promise<Stand | nul
 
 // ───────── Alles bij elkaar ─────────
 
-const mag = (k: Koppeling, wat: string) => (k.velden._mag ?? "").split(" ").includes(wat);
 async function plekken(k: Koppeling): Promise<Plek[]> {
   const uit: Plek[] = [];
   if (mag(k, "agenda")) await bladen<{ items?: { id: string; summary?: string; summaryOverride?: string; backgroundColor?: string; accessRole?: string; primary?: boolean; selected?: boolean; deleted?: boolean }[]; nextPageToken?: string }>(k, `${GOOGLE.basis}/calendar/v3/users/me/calendarList`, { maxResults: "250", showHidden: "true" }, (b) => {
@@ -160,10 +184,10 @@ const google: Lezer = {
   naam: WIE, plekken, rekening: (k) => (k.velden._mail ? `com.google|${k.velden._mail}` : ""),
   lees: (k, p, merk) => (p.soort === "agenda" ? agenda(k, p.extern, merk) : p.soort === "taken" ? taken(k, p.extern, merk) : contacten(k, merk)),
 };
-registreerLezer("google-drive-script", google);
+registreerLezer("google-agenda", google);
 
-/** Staat elke API aan die het script mag gebruiken? Het kleinste verzoek dat dat laat zien. */
-export const PROEF: Record<string, (k: Koppeling) => Promise<unknown>> = {
+/** Staat elke API aan? Het kleinste verzoek dat dat laat zien. */
+const PROEF: Record<Wat, (k: Koppeling) => Promise<unknown>> = {
   agenda: (k) => vraag(k, `${GOOGLE.basis}/calendar/v3/users/me/calendarList`, { maxResults: "1" }),
   taken: (k) => vraag(k, `${GOOGLE.taken}/tasks/v1/users/@me/lists`, { maxResults: "1" }),
   contacten: (k) => vraag(k, `${GOOGLE.mensen}/v1/people/me/connections`, { personFields: "metadata", pageSize: "1" }),

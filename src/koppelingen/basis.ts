@@ -26,9 +26,11 @@ export interface Dienst {
   /** Wat er in de kop van elk verzoek gaat, zoals de sleutel. */
   kop?: (v: Velden) => Record<string, string>;
   /** Iemand logt bij de dienst zelf in (aanmelden.ts). De velden heten dan `id` en `geheim`; in `kop` staat de toegang in `_toegang`. */
-  oauth?: () => { aanmelden: string; token: string; /** Wat er verder in het adres van het aanmelden moet, zoals wat je wilt mogen. */ extra?: Record<string, string> };
-  /** De dienst brengt de toegang zelf hierheen (gdrive/script.ts). Dit zet de nieuwste in de velden, of gooit een fout. Zo'n koppeling maak je op een eigen scherm. */
-  gebracht?: (id: string, v: Velden) => void;
+  oauth?: () => { aanmelden: string; token: string; /** Wat er verder in het adres van het aanmelden moet, zoals wat je wilt mogen. */ extra?: Record<string, string>; /** Wat we van het antwoord nog meer onthouden, met een _ ervoor. */ onthoud?: (antwoord: { scope?: string; id_token?: string }) => Velden };
+  /** Haalt zelf een toegang op met wat er is ingevuld (gdrive/gedeeld.ts), en zet die in `_toegang`. */
+  toegang?: (id: string, v: Velden) => Promise<void>;
+  /** Zo'n koppeling maak je op een eigen scherm, niet bij Koppelingen. */
+  elders?: boolean;
   /** Diensten met dezelfde familie gebruiken dezelfde app: wie er al een koppelde, hoeft voor de volgende alleen nog toestemming te geven. */
   familie?: string;
   /** Koppelen kan pas als alle servers dit kennen (cluster/updates.ts). */
@@ -73,10 +75,9 @@ export interface Koppeling { id: string; dienst: Dienst; velden: Velden; haal: (
   /** De inhoud van een groot bestand, als stroom. Lees hem uit of sluit hem af. */
   stroom: (url: string) => Promise<{ status: number; kop: Record<string, string>; inhoud: Readable }> }
 const NIET_MEER = "De sleutel wordt niet meer aangenomen. Maak een nieuwe en vul die hier in.";
-const SCRIPT = "Het script bij Google werkt niet meer. Maak het opnieuw op het scherm Google Drive bijhouden.";
 export const OPNIEUW = "De aanmelding geldt niet meer. Meld je opnieuw aan.";
 /** De eerste keer dat het niet meer werkt, hoort de eigenaar ervan het. */
 export function afgewezen(r: Rij, d: Dienst) {
-  const nieuw = db.prepare("UPDATE koppelingen SET fout = ? WHERE id = ? AND fout IS NULL").run(d.oauth ? OPNIEUW : d.gebracht ? SCRIPT : NIET_MEER, r.id).changes;
+  const nieuw = db.prepare("UPDATE koppelingen SET fout = ? WHERE id = ? AND fout IS NULL").run(d.oauth ? OPNIEUW : NIET_MEER, r.id).changes;
   if (nieuw) meld(r.user_id, "cloud.koppeling", { titel: "Een koppeling werkt niet meer", tekst: r.naam, link: "instellingen/koppelingen", sleutel: `koppeling:${r.id}:${r.gelukt ?? r.gemaakt}` });
 }

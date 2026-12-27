@@ -32,5 +32,5 @@ export const registreerLezer = (dienst: string, l: Lezer) => { lezers.set(dienst
 export const lezer = (dienst: string) => lezers.get(dienst);
 export const alleLezers = () => [...lezers.keys()];
 
-/** Voor een dienst die de toegang zelf brengt (gdrive/script.ts). Gezet door index.ts. */
-export const bijToegang = { /** Mag voor het eerst (of weer) gelezen worden. */ klaar: (_userId: number, _id: string): void => {}, /** Er is verse toegang. */ vers: (_id: string): void => {} };
+/** Na het inloggen bij de dienst zelf (google.ts, microsoft.ts). Gezet door index.ts. */
+export const bijToegang = { klaar: (_userId: number, _id: string): void => {} };

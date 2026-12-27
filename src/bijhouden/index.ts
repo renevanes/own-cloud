@@ -1,6 +1,5 @@
 /**
- * Agenda's, contacten en taken bijhouden: eenrichting, van een andere dienst naar je cloud. Aanmelden gaat via Koppelingen (of met een script,
- * gdrive/script.ts). Hoe we elke dienst lezen staat in google.ts en dav.ts; lezer.ts zegt wat zo'n lezer moet kunnen.
+ * Agenda's, contacten en taken bijhouden: eenrichting, van een andere dienst naar je cloud. Aanmelden gaat via Koppelingen. Hoe we elke dienst lezen staat in google.ts en dav.ts; lezer.ts zegt wat zo'n lezer moet kunnen.
  *
  * Eerst kijken we alleen welke agenda's, adresboeken en takenlijsten er zijn. Pas als iemand kiest wat er mee moet, halen we iets op. Daarna
  * kijken we elke tien minuten of er iets veranderde, en eens per dag vergelijken we alles.
@@ -70,7 +69,7 @@ export const toestel = (p: Pick<PlekRij, "id">) => `bijhouden:${p.id}`;
 export function begin(userId: number, id: string) {
   db.prepare("INSERT INTO bijhouden_bron (koppeling_id, user_id, gemaakt) VALUES (?,?,?) ON CONFLICT(koppeling_id) DO UPDATE SET gekeken = NULL, wacht = 0, fout = NULL").run(id, userId, Date.now());
 }
-/** Een dienst waar je zelf inlogt (dav.ts) doet mee zodra de koppeling er is. Een dienst met een script meldt zich als hij mag lezen. */
+/** Een dienst waar je zelf inlogt (dav.ts) doet mee zodra de koppeling er is. */
 export function zorg(userId?: number): boolean {
   const zelf = alleLezers().filter((d) => d.startsWith("dav-"));
   const nieuw = db.prepare(`SELECT id, user_id FROM koppelingen WHERE dienst IN (${zelf.map(() => "?").join()}) AND id NOT IN (SELECT koppeling_id FROM bijhouden_bron) ${userId ? "AND user_id = ?" : ""}`).all(...zelf, ...(userId ? [userId] : [])) as { id: string; user_id: number }[];
@@ -78,7 +77,6 @@ export function zorg(userId?: number): boolean {
   return !!nieuw.length;
 }
 bijToegang.klaar = (userId, id) => { if (!blocked()) { begin(userId, id); gauw(); } };
-bijToegang.vers = (id) => { if (!blocked() && db.prepare("UPDATE bijhouden_bron SET wacht = 0, fout = NULL WHERE koppeling_id = ? AND fout IS NOT NULL").run(id).changes) gauw(); };
 /** Niet wachten op de volgende ronde. */
 export function gauw() { setTimeout(() => void bijhoudenRonde().catch((e) => console.error("bijhouden:", (e as Error).message)), 50).unref(); }
 

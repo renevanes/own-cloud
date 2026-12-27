@@ -81,14 +81,14 @@ const { fakeOidc } = await import("../helpers/fake-oidc.js"), idp = await fakeOi
 (await import("../../src/veiligophalen.js")).lokaalVoorTests(true);
 app.post<{ Body: Record<string, unknown> }>("/__test/bedrijf", async (req) => { idp.claims = req.body; return { url: idp.url }; });
 // Een nagebootste Google Drive, en toestemming geven zoals iemand dat bij Google doet.
-const { nepDrive } = await import("../helpers/google-drive.js"), { GOOGLE } = await import("../../src/gdrive/google.js"), drive = await nepDrive();
-Object.assign(GOOGLE, { aanmelden: `${drive.basis}/auth`, token: `${drive.basis}/token`, info: `${drive.basis}/tokeninfo`, basis: drive.basis, mensen: drive.basis, taken: drive.basis });
+const { nepDrive, sleutelbestand } = await import("../helpers/google-drive.js"), { GOOGLE } = await import("../../src/gdrive/google.js"), drive = await nepDrive();
+Object.assign(GOOGLE, { aanmelden: `${drive.basis}/auth`, token: `${drive.basis}/token`, basis: drive.basis, mensen: drive.basis, taken: drive.basis });
 app.post("/__test/drive", async () => {
-  drive.staat.bestanden.clear(); drive.map("huis", "Huis"); drive.map("tuin", "Tuin", "huis"); drive.map("foto", "Foto's");
+  drive.staat.bestanden.clear(); drive.staat.gedeeld.clear(); drive.map("huis", "Huis"); drive.map("tuin", "Tuin", "huis"); drive.map("foto", "Foto's");
   drive.zet("brief", { name: "Brief.txt", data: "beste" }); drive.zet("hyp", { name: "Hypotheek.txt", data: "rente", in: "huis" }); drive.zet("plant", { name: "Planten.txt", data: "roos", in: "tuin" }); drive.zet("kat", { name: "kat.jpg", mimeType: "image/jpeg", data: "miauw", in: "foto" });
   drive.zet("form", { name: "Vragen", mimeType: "application/vnd.google-apps.form" }); return { geheim: drive.staat.geheim };
 });
-app.post<{ Body: { wat?: string[] } | undefined }>("/__test/drive-script", async (req) => ({ toegang: req.body?.wat ? drive.toegangVoor(req.body.wat) : drive.scriptToegang() }));
+app.post<{ Body: { id: string } }>("/__test/drive-deel", async (req) => { drive.deel(req.body.id); return { sleutel: sleutelbestand() }; });
 // De agenda's, contacten en taken van datzelfde Google-account, en een nagebootste Nextcloud.
 app.post("/__test/google-account", async () => {
   const a = drive.account; a.staat.agendas.clear(); a.staat.lijsten.clear(); a.staat.mensen.clear(); const morgen = (uur: number) => { const d = new Date(Date.now() + 864e5); d.setHours(uur, 0, 0, 0); return { dateTime: d.toISOString(), timeZone: "Europe/Amsterdam" }; };

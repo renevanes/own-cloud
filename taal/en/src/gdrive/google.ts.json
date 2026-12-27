@@ -1,7 +1,6 @@
 {
  "Nieuwe en gewijzigde bestanden uit Google Drive komen vanzelf in je cloud. In Google verandert er niets. Je geeft alleen toestemming om te lezen.": "New and changed files from Google Drive come to your cloud by themselves. Nothing changes at Google. You only give permission to read.",
  "Maak bij Google Cloud een nieuw project. De naam mag je zelf kiezen.": "Create a new project at Google Cloud. You can choose the name yourself.",
- "Zoek daar op Google Drive API en zet die aan.": "Search there for Google Drive API and enable it.",
  "Open Google Auth Platform en kies als doelgroep Persoonlijk, of Intern bij een bedrijfsaccount. Kies niet Extern: dan stopt het na zeven dagen.": "Open Google Auth Platform and choose Personal as the audience, or Internal for a company account. Don't choose External: it then stops after seven days.",
  "Maak bij Clients een client van het soort Webapplicatie. Plak daar het adres voor de app dat hieronder staat, bij de toegestane omleidings-URI's.": "Under Clients, create a client of the type Web application. Paste the address for the app shown below there, under the authorized redirect URIs.",
  "Vul de Client ID en het Client secret hieronder in.": "Enter the Client ID and the Client secret below.",
@@ -16,6 +15,8 @@
  "trashed = false": "trashed = false",
  "'{0}' in parents": "'{0}' in parents",
  "mimeType = '{0}'": "mimeType = '{0}'",
- "nextPageToken,files({0})": "nextPageToken,files({0})",
- "nextPageToken,newStartPageToken,changes(fileId,removed,file({0}))": "nextPageToken,newStartPageToken,changes(fileId,removed,file({0}))"
+ "Zet daar aan wat je wilt gebruiken: Google Drive API, Google Calendar API, People API en Google Tasks API.": "Turn on what you want to use there: Google Drive API, Google Calendar API, People API and Google Tasks API.",
+ "select_account consent": "select_account consent",
+ "nextPageToken,files({0}{1})": "nextPageToken,files({0}{1})",
+ "nextPageToken,newStartPageToken,changes(fileId,removed,file({0}{1}))": "nextPageToken,newStartPageToken,changes(fileId,removed,file({0}{1}))"
 }
