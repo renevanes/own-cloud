@@ -16,6 +16,7 @@
 import type { FastifyInstance, FastifyReply, FastifyRequest } from "fastify";
 import type { Ctx } from "./context.js";
 import { getBrand, hostedDoc } from "./brand.js";
+import { googleAangemeld } from "./google.js";
 import { adapters, getAdapter } from "../cluster/adapters.js";
 import { UserError } from "./fout.js";
 import { getInstelling } from "./wachtlijst/stand.js";
@@ -258,6 +259,35 @@ const wieWijZijn = (g: ReturnType<typeof gegevens>) => [
   ...(g.telefoon ? [`Telefoon: ${g.telefoon}`] : []), ...(g.website ? [`Website: ${g.website}`] : []),
 ].join("\n");
 
+/** Google keurt de knop (google.ts) alleen goed als dit erin staat: wat we lezen, waarvoor, wie erbij kan, hoe lang het blijft en de zin over Limited Use. */
+const overGoogle = (g: ReturnType<typeof gegevens>) => `
+## 10. Je gegevens van Google
+Koppel je je Google-account, dan kopieert je cloud je agenda's, contacten en taken en houdt die bij. Dat gebeurt alleen als je zelf inlogt bij Google en toestemming geeft. Eigen Cloud leest alleen. Het kan in je Google-account niets wijzigen of weggooien.
+
+**Wat we lezen en waarvoor**
+- **Je account**: je e-mailadres bij Google, om te laten zien welk account gekoppeld is.
+- **Agenda's**: de naam en kleur van je agenda's. Van elke afspraak de titel, omschrijving, plaats, tijd, herhaling en herinneringen, en of je hem hebt afgeslagen. Zo zie je je afspraken in je cloud.
+- **Contacten**: namen, e-mailadressen, telefoonnummers, adressen, verjaardagen, bedrijf, notities, labels en foto's die je zelf bij een contact zette. Zo zie je je adresboek in je cloud.
+- **Taken**: je takenlijsten, met titel, notities, datum en of een taak klaar is. Zo zie je je taken in je cloud.
+
+Je kiest zelf welke agenda's, contacten en takenlijsten meekomen. Daarna kijkt je cloud elke tien minuten of er iets is veranderd.
+
+**Wat we ermee doen**
+We gebruiken deze gegevens alleen voor wat je in je cloud ziet en doet: je agenda, je adresboek en je taken, het zoeken daarin, en delen met mensen die jij kiest. We gebruiken ze niet voor reclame, verkopen ze niet, beoordelen er niemand mee voor een lening en leggen er geen andere databases mee aan. De assistent die je kunt aanzetten draait op je eigen server of telefoon. Gegevens uit Google Workspace API's worden niet gebruikt om algemene AI-modellen te maken, te verbeteren of te trainen.
+
+Het gebruik en doorgeven van informatie uit Google API's door Eigen Cloud voldoet aan het Google API Services User Data Policy (https://developers.google.com/terms/api-services-user-data-policy), inclusief de eisen voor beperkt gebruik (Limited Use).
+
+**Wie erbij kan**
+Je gegevens staan op de servers van je eigen cloud, bij de partijen in hoofdstuk 4. Verder geven we ze aan niemand, behalve als de wet ons verplicht. Jijzelf kunt ze wel doorgeven, bijvoorbeeld door een agenda te delen. Onze medewerkers lezen je gegevens niet. Dat kan alleen als jij om hulp vraagt en zelf toestemming geeft om mee te kijken, als het nodig is om een beveiligingsprobleem te onderzoeken, of als de wet het eist.
+
+De sleutel waarmee je cloud bij Google mag lezen, staat versleuteld in je cloud. Bij het inloggen en vernieuwen komt hij langs onze server. Die geeft hem door en bewaart hem niet.
+
+**Stoppen en weggooien**
+Verwijder de koppeling bij Instellingen, Koppelingen. Je cloud wist dan de sleutel en vraagt Google om de toegang in te trekken. Je kunt dat ook zelf doen in je Google-account (https://myaccount.google.com/connections). Wat al gekopieerd is, blijft in je cloud tot jij het weggooit. Lukt dat niet, mail ons dan op ${g.email}. Dan helpen we je met verwijderen.
+
+Gaan we gegevens van Google anders gebruiken, dan melden we dat vooraf in de app en vragen we opnieuw je toestemming.
+`;
+
 /** Een voorbeeldtekst (Nederlands) uit de gegevens van deze Dienst. */
 export function voorbeeld(ctx: Ctx, kind: Soort): string {
   const g = gegevens(ctx), af = getAfspraken(ctx);
@@ -391,7 +421,7 @@ Onze dienst gebruikt geen cookies voor reclame of om je te volgen.
 
 ## 9. Wijzigingen
 Als we deze verklaring wijzigen, zie je dat aan de datum en het versienummer bovenaan. Een belangrijke wijziging melden we in de app.
-`;
+${googleAangemeld(ctx) ? overGoogle(g) : ""}`;
   }
   const inhoudSubs = subverwerkers(ctx).filter((s) => /Scaleway|Hetzner|UpCloud|deSEC|adressendienst/.test(s.naam)).map((s) => `- **${s.naam}**: ${opsomming(s.doel)}.`);
   return `# Verwerkersovereenkomst

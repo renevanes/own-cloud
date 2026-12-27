@@ -2,6 +2,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { pathToFileURL } from "node:url";
 import type Database from "better-sqlite3";
+import { bijBotsing, schema } from "./schema.js";
 
 interface Migratie { id: number; name: string; sql: string }
 
@@ -23,7 +24,7 @@ const LOSSE = await laadMigraties(path.join(import.meta.dirname, "migraties"));
 /** DDL runs before replication on every node and before replaying restored entries. */
 export const SCHEMA_CAPABILITY = "review-v1";
 export function migrateFeatures(db: Database.Database) {
-  db.exec(`CREATE TABLE IF NOT EXISTS _schema_migrations (id INTEGER PRIMARY KEY, name TEXT NOT NULL);`);
+  schema(db, `CREATE TABLE IF NOT EXISTS _schema_migrations (id INTEGER PRIMARY KEY, name TEXT NOT NULL);`);
   // Deze lijst groeit niet meer: een nieuwe migratie krijgt een eigen bestand in src/migraties/.
   const migrations: Migratie[] = [{ id: 1, name: "Veilige accounts en uitbreidingen", sql: `
     CREATE TABLE IF NOT EXISTS auth_sessions (
@@ -305,12 +306,12 @@ export function migrateFeatures(db: Database.Database) {
   ` }];
   for (const m of [...migrations, ...LOSSE]) {
     const gedaan = () => !!db.prepare("SELECT 1 FROM _schema_migrations WHERE id = ?").get(m.id);
-    if (gedaan()) continue;
-    // Een ander proces (een opdracht naast de draaiende cloud) kan net hetzelfde doen: pas kijken als wij aan de beurt zijn.
-    db.transaction(() => {
+    // Een ander proces (een opdracht naast de draaiende cloud) kan net hetzelfde doen: pas kijken als wij aan de beurt zijn. Botst het toch, dan is er niets half gedaan.
+    const doe = db.transaction(() => {
       if (gedaan()) return;
       db.exec(m.sql);
       db.prepare("INSERT INTO _schema_migrations VALUES (?, ?)").run(m.id, m.name);
-    }).immediate();
+    });
+    bijBotsing(() => { if (!gedaan()) doe.immediate(); });
   }
 }

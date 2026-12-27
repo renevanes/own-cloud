@@ -1,0 +1,20 @@
+{
+ "Inloggen bij Google staat uit": "Signing in to Google is turned off",
+ "Er zijn te veel pogingen gedaan. Probeer het over een minuut opnieuw.": "There were too many attempts. Try again in a minute.",
+ "Dit duurde te lang": "This took too long",
+ "Sluit deze pagina en begin opnieuw in Eigen Cloud.": "Close this page and start again in Eigen Cloud.",
+ "Er is geen toestemming gegeven": "No permission was given",
+ "Er wordt niets opgehaald. Wil je het toch, sluit dan deze pagina en begin opnieuw in Eigen Cloud.": "Nothing will be fetched. If you do want this, close this page and start again in Eigen Cloud.",
+ "Is dit jouw cloud?": "Is this your cloud?",
+ "Je agenda's, contacten en taken van Google gaan naar deze cloud:": "Your Google calendars, contacts and tasks will go to this cloud:",
+ "Ja, ga verder": "Yes, continue",
+ "Ken je dit adres niet? Sluit dan deze pagina. Er wordt dan niets opgehaald.": "Don't recognise this address? Then close this page. Nothing will be fetched.",
+ "Google is nu niet te bereiken": "Google can't be reached right now",
+ "Google neemt de aanmelding van de Dienst nu niet aan": "Google isn't accepting the Service's registration right now",
+ "Kies voor wie de knop is": "Choose who the button is for",
+ "Dit is geen Client ID van Google": "This isn't a Google client ID",
+ "Dit is geen Client secret van Google": "This isn't a Google client secret",
+ "Vul eerst de Client ID en het Client secret van Google in": "First fill in Google's client ID and client secret",
+ "Publiceer eerst je privacyverklaring. Google eist dat iemand die kan lezen voordat hij inlogt.": "Publish your privacy policy first. Google requires that people can read it before they sign in.",
+ "Vul het domein in van de cloud waarmee je het probeert": "Fill in the domain of the cloud you are testing with"
+}

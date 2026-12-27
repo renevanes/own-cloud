@@ -29,7 +29,7 @@ const taken = () => db.prepare("SELECT id, list_id, title, note, due, done_at, d
 const contact = (naam: string) => db.prepare("SELECT id, name, vcard FROM contacts WHERE name = ?").get(naam) as { id: string; vcard: string } | undefined;
 
 before(async () => {
-  g = await nepDrive(); a = g.account; Object.assign(GOOGLE, { aanmelden: `${g.basis}/auth`, token: `${g.basis}/token`, basis: g.basis, mensen: g.basis, taken: g.basis }); lokaalVoorTests(true);
+  g = await nepDrive(); a = g.account; Object.assign(GOOGLE, { aanmelden: `${g.basis}/auth`, token: `${g.basis}/token`, intrekken: `${g.basis}/revoke`, basis: g.basis, mensen: g.basis, taken: g.basis }); lokaalVoorTests(true);
   app = await buildApp(); setPassword("een-lang-wachtwoord"); token = createToken();
   a.agenda("ik@voorbeeld.test", "Privé", { primary: true }); a.agenda("club", "Voetbalclub", { accessRole: "reader", selected: false }); a.agenda("bezet", "Collega", { accessRole: "freeBusyReader" });
   a.afspraak("ik@voorbeeld.test", "tand", { summary: "Tandarts", location: "Dorpsstraat 1", start: { dateTime: "2026-01-05T10:00:00+01:00", timeZone: "Europe/Amsterdam" }, end: { dateTime: "2026-01-05T10:30:00+01:00" }, reminders: { useDefault: true } });
@@ -51,7 +51,7 @@ test("inloggen bij Google: alleen leesrechten, en een duidelijke zin als er iets
   const niets = await meldAan(s.id, /readonly/); assert.match(niets.af.fout, /geen toestemming/); assert.equal((await doe("GET", "/api/bijhouden")).bronnen.length, 0);
   a.staat.uit = "contacten"; assert.match((await meldAan(s.id)).af.fout, /People API/); a.staat.uit = "";
   const { adres, af } = await meldAan(s.id); assert.equal(af.fout, null); assert.equal(af.naam, "Google, ik@voorbeeld.test");
-  assert.deepEqual(adres.searchParams.get("scope")!.split(" ").map((x) => x.split("/").pop()), ["openid", "email", "calendar.readonly", "contacts.readonly", "tasks.readonly"]);
+  assert.deepEqual(adres.searchParams.get("scope")!.split(" ").map((x) => x.split("/").pop()), ["openid", "email", "calendar.calendarlist.readonly", "calendar.events.readonly", "contacts.readonly", "tasks.readonly"]);
 });
 
 test("wie een vinkje weghaalt krijgt de rest; en met een app die er al is hoeft niemand iets in te vullen", async () => {

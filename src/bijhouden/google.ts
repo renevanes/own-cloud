@@ -13,7 +13,10 @@ import { MAX_FOTO } from "../contacten/foto.js";
 import type { Details, Soort as Label } from "../contacten/kaart.js";
 import { GOOGLE, GOOGLE_APP, VRAAG } from "../gdrive/google.js";
 import { DaarWeg, Later, netwerk, wachttijd } from "../gdrive/lezer.js";
+import { runtime } from "../cluster/runtime.js";
 import { fout, registreerKoppeling, type Koppeling, type Velden } from "../koppelingen/basis.js";
+import { AGENDA_OUD, GOOGLE_VRAAGT, RECHTEN } from "../koppelingen/googlerechten.js";
+import { KNOP_FEATURE, viaDienst } from "../koppelingen/viadienst.js";
 import { platteTekst } from "../platteTekst.js";
 import { haalOp } from "../veiligophalen.js";
 import { bijToegang, registreerLezer, type Lezer, type Plek, type Stand, type Stuk } from "./lezer.js";
@@ -23,12 +26,15 @@ const WIE = "Google", MB = 1024 ** 2;
 /** De plek waar we gebleven waren geldt niet meer: alles opnieuw lezen. */
 class Verlopen extends Error {}
 
-/** Wat we mogen lezen, het recht dat daarbij hoort en hoe de API bij Google heet. */
-const RECHT = { agenda: ["calendar.readonly", "Google Calendar API"], contacten: ["contacts.readonly", "People API"], taken: ["tasks.readonly", "Google Tasks API"] } as const;
-type Wat = keyof typeof RECHT;
-const AUTH = "https://www.googleapis.com/auth/", ALLE = Object.keys(RECHT) as Wat[];
-const heet = (adres: string) => RECHT[adres.includes("/calendar/v3/") ? "agenda" : adres.includes("/tasks/v1/") ? "taken" : "contacten"][1];
-const mag = (k: Koppeling, wat: Wat) => (k.velden._mag ?? "").split(" ").includes(`${AUTH}${RECHT[wat][0]}`);
+/** Wat we lezen, en hoe de API daarvoor bij Google heet. */
+const API = { agenda: "Google Calendar API", contacten: "People API", taken: "Google Tasks API" } as const;
+type Wat = keyof typeof API;
+const ALLE = Object.keys(API) as Wat[];
+const heet = (adres: string) => API[adres.includes("/calendar/v3/") ? "agenda" : adres.includes("/tasks/v1/") ? "taken" : "contacten"];
+const kreeg = (k: Koppeling) => (k.velden._mag ?? "").split(" ");
+const mag = (k: Koppeling, wat: Wat) => RECHTEN[wat].every((r) => kreeg(k).includes(r)) || (wat === "agenda" && kreeg(k).includes(AGENDA_OUD));
+/** Een server met een oudere versie kent de kleinere rechten voor de agenda nog niet. */
+const vraagt = () => (runtime.featureMissing(KNOP_FEATURE) ? ["openid", "email", AGENDA_OUD, ...RECHTEN.contacten, ...RECHTEN.taken].join(" ") : GOOGLE_VRAAGT);
 
 /** Welke rechten iemand gaf, en welk account het is. Dat komt rechtstreeks van Google, over een beveiligde verbinding. */
 function onthoud(t: { scope?: string; id_token?: string }): Velden {
@@ -36,12 +42,13 @@ function onthoud(t: { scope?: string; id_token?: string }): Velden {
   return { ...(t.scope ? { _mag: t.scope } : {}), ...(mail ? { _mail: mail } : {}) };
 }
 registreerKoppeling({
-  ...GOOGLE_APP, id: "google-agenda", soort: "agenda", naam: "Google", alleenJij: true, functie: "google-agenda-v1", deels: true,
+  ...GOOGLE_APP, id: "google-agenda", soort: "agenda", naam: "Google", alleenJij: true, functie: "google-agenda-v1", deels: true, knop: true,
   uitleg: "Je agenda's, contacten en taken van Google komen vanzelf in je cloud. In Google verandert er niets. Je geeft alleen toestemming om te lezen.",
   hosts: () => [GOOGLE.basis, GOOGLE.mensen, GOOGLE.taken].map((u) => new URL(u).hostname), kop: (v) => ({ Authorization: `Bearer ${v._toegang}` }),
-  oauth: () => ({ aanmelden: GOOGLE.aanmelden, token: GOOGLE.token, extra: { scope: ["openid", "email", ...ALLE.map((w) => AUTH + RECHT[w][0])].join(" "), ...VRAAG }, onthoud }),
+  oauth: () => ({ aanmelden: GOOGLE.aanmelden, token: GOOGLE.token, intrekken: GOOGLE.intrekken, extra: { scope: vraagt(), ...VRAAG }, onthoud }),
   test: async (k) => {
     const wat = ALLE.filter((w) => mag(k, w)); if (!wat.length) throw fout("Google gaf geen toestemming om iets te lezen. Meld je opnieuw aan en laat de vinkjes aan staan.");
+    if (!mag(k, "agenda") && RECHTEN.agenda.some((r) => kreeg(k).includes(r))) throw fout("Voor je agenda's horen twee vinkjes bij elkaar. Meld je opnieuw aan en laat ze allebei aan staan, of zet ze allebei uit.");
     for (const w of wat) await PROEF[w](k);
     return ["Google", k.velden._mail].filter(Boolean).join(", ");
   },
@@ -57,7 +64,7 @@ async function vraag<T>(k: Koppeling, adres: string, zoek: Record<string, string
   if (r.status === 410 || (r.status === 400 && zoek.syncToken)) throw new Verlopen();
   if (r.status === 404) throw new DaarWeg();
   if (r.status === 401) throw fout("De aanmelding geldt niet meer. Meld je opnieuw aan.", 401);
-  throw fout(staatUit(r.tekst) ? `Bij Google staat dit nog uit: ${heet(adres)}. Zet het aan in het project bij Google Cloud en meld je dan opnieuw aan.` : r.status === 403 ? "Google laat dit niet toe." : `Google gaf een fout (${r.status}).`, 400);
+  throw fout(staatUit(r.tekst) && viaDienst(k.velden) ? "Je aanbieder moet dit bij Google nog aanzetten. Vraag het daar na." : staatUit(r.tekst) ? `Bij Google staat dit nog uit: ${heet(adres)}. Zet het aan in het project bij Google Cloud en meld je dan opnieuw aan.` : r.status === 403 ? "Google laat dit niet toe." : `Google gaf een fout (${r.status}).`, 400);
 }
 /** Alle bladen achter elkaar. */
 async function bladen<T extends { nextPageToken?: string }>(k: Koppeling, adres: string, zoek: Record<string, string>, doe: (blad: T) => void): Promise<T> {

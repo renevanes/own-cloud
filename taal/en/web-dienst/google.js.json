@@ -1,0 +1,12 @@
+{
+ "Alleen één cloud, om te proberen": "Only one cloud, for testing",
+ "Publiceer eerst je privacyverklaring bij <a>Voorwaarden en privacy</a>. Google eist dat iemand die kan lezen voordat hij inlogt.": "First publish your privacy policy under <a>Terms and privacy</a>. Google requires that people can read it before they sign in.",
+ "Klanten houden dan hun agenda's, contacten en taken van Google bij door alleen in te loggen. Wij lezen alleen, en bewaren hier niets van wat er langskomt.": "Customers then keep their Google calendars, contacts and tasks up to date just by signing in. We only read, and keep nothing here of what passes through.",
+ "Wie ziet de knop": "Who sees the button",
+ "Domein van die cloud": "Domain of that cloud",
+ "Je aanmelding bij Google": "Your registration at Google",
+ "Maak bij Google Cloud één project voor al je klanten, met een client van het soort Webapplicatie. Geef daar dit adres op bij de toegestane omleidings-URI's:": "Create one project at Google Cloud for all your customers, with a client of the type Web application. Enter this address there under the authorised redirect URIs:",
+ "Adres om op terug te komen": "Address to return to",
+ "Dit vraagt de knop aan Google: {0}. Geef bij Google precies deze rechten op.": "The button asks Google for: {0}. Enter exactly these scopes at Google.",
+ "Zet hem pas voor alle klanten aan als Google je aanmelding heeft goedgekeurd. Tot dan waarschuwt Google iedereen die inlogt. Zet je hem later uit, dan staat het bijwerken bij je klanten stil.": "Only turn it on for all customers once Google has approved your registration. Until then Google warns everyone who signs in. If you turn it off later, syncing stops for your customers."
+}
