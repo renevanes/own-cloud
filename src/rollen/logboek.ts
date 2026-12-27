@@ -12,6 +12,7 @@ import { logboekDagen } from "../bewaren.js";
 import { runtime } from "../cluster/runtime.js";
 import { db } from "../db.js";
 import { delingVan } from "../groepen/delen.js";
+import { postVan } from "../groepen/post.js";
 import { findLogin, getUser } from "../users.js";
 import { rollenDicht } from "./index.js";
 
@@ -38,13 +39,12 @@ const HANDELINGEN: Record<string, Regel> = {
   "POST /api/adressen": { doe: (req) => ({ soort: "adres-bij", over: body(req).id, detail: String(body(req).adres) }) }, "DELETE /api/adressen/:adres": { doe: (req) => ({ soort: "adres-weg", detail: (req.params as { adres: string }).adres }) },
   "PUT /api/beleid": { doe: (req) => ({ soort: "regel", detail: String(body(req).id) }) }, "PUT /api/groepen/:id/beleid": { doe: (req) => ({ soort: "regel", over: id(req), detail: String(body(req).id) }) },
   "POST /api/users/:id/vertrek": over("overdracht-vraag"),
-  "POST /api/toestellen/dicht": { doe: (req) => (body(req).persoon && body(req).persoon !== persoon(req) ? { soort: "toestel-dicht", over: body(req).persoon } : null) },
   "PUT /api/users/:id/rol": { doe: (req) => ({ soort: "rol", over: id(req), detail: body(req).rol }) },
   "POST /api/postvakken": { doe: (_r, a) => ({ soort: "postvak-bij", over: a().id }) },
   "PATCH /api/postvakken/:id": { doe: (req) => (body(req).members ? { soort: "postvak-leden", over: id(req) } : null) },
   "DELETE /api/postvakken/:id": weg("postvak-weg"),
   "POST /api/groepen": { doe: (_r, a) => ({ soort: "groep-bij", over: a().id }) },
-  "PATCH /api/groepen/:id": { doe: (req) => (body(req).leden ? { soort: "groep-leden", over: id(req) } : null) },
+  "PATCH /api/groepen/:id": { doe: (req) => (body(req).leden ? { soort: "groep-leden", over: id(req) } : body(req).post || body(req).adres ? { soort: "groep-post", over: id(req), detail: postVan(id(req)).van } : null) },
   "POST /api/groepen/:id/leden": over("groep-leden"),
   "DELETE /api/groepen/:id": weg("groep-weg"),
   "POST /api/sharing": { doe: (req) => { const met = String(body(req).member); return { soort: "deelt", over: met.startsWith("groep:") ? Number(met.slice(6)) : findLogin(met)?.id, detail: body(req).kind }; } },
@@ -108,7 +108,7 @@ export function installCloudlog(app: FastifyInstance) {
 // ───────── Lezen ─────────
 
 const GROEPEN: Record<Groep, string[]> = {
-  mensen: ["persoon-bij", "persoon-uit", "persoon-aan", "rol", "wachtwoord-nieuw", "toestel-dicht", "postvak-bij", "postvak-leden", "groep-bij", "groep-leden", "overdracht-vraag", "eigenaar-vraag", "eigenaar", "domein-bij", "domein-weg", "adres-bij", "adres-weg", "regel", "dienst-regels", "inlog-bij", "inlog-weg", "programma-bij", "programma-weg", "gast-bij", "gast-weg", "noodhulp-bij", "noodhulp-weg", "noodhulp-vraagt", "noodhulp-ja", "noodhulp-open", "noodhulp-stop", "noodhulp-doet", "onderhoud"],
+  mensen: ["persoon-bij", "persoon-uit", "persoon-aan", "rol", "wachtwoord-nieuw", "toestel-dicht", "postvak-bij", "postvak-leden", "groep-bij", "groep-leden", "groep-post", "overdracht-vraag", "eigenaar-vraag", "eigenaar", "domein-bij", "domein-weg", "adres-bij", "adres-weg", "regel", "dienst-regels", "inlog-bij", "inlog-weg", "programma-bij", "programma-weg", "gast-bij", "gast-weg", "noodhulp-bij", "noodhulp-weg", "noodhulp-vraagt", "noodhulp-ja", "noodhulp-open", "noodhulp-stop", "noodhulp-doet", "onderhoud"],
   delen: ["deelt", "doet-mee", "deelt-niet", "link-bij", "link-weg", "ingetrokken", "koppeling-bij", "koppeling-weg", "sleutel-bij", "sleutel-weg", "app-bij", "app-weg", "meekijk-open", "meekijk-begin", "meekijk-stop", "nabestaande-vraagt", "nabestaande-binnen", "keuken-bij"],
   inloggen: [],
   weg: ["persoon-weg", "postvak-weg", "groep-weg", "overgedragen", "weg", "logboek-mee"],
@@ -116,7 +116,7 @@ const GROEPEN: Record<Groep, string[]> = {
 /** Hoe een regel heet in de lijst die je opslaat; op het scherm staat er een zin (web/features/toegang.js). */
 export const HEET: Record<string, string> = {
   "persoon-bij": "Persoon toegevoegd", "persoon-uit": "Persoon uitgeschakeld", "persoon-aan": "Persoon weer aangezet", "persoon-weg": "Persoon verwijderd", rol: "Rol gewijzigd", "wachtwoord-nieuw": "Nieuw wachtwoord gegeven", "toestel-dicht": "Toestel afgesloten",
-  "postvak-bij": "Postvak gemaakt", "postvak-leden": "Leden van postvak gewijzigd", "postvak-weg": "Postvak verwijderd", "groep-bij": "Groep gemaakt", "groep-leden": "Leden van groep gewijzigd", "groep-weg": "Groep verwijderd",
+  "postvak-bij": "Postvak gemaakt", "postvak-leden": "Leden van postvak gewijzigd", "postvak-weg": "Postvak verwijderd", "groep-bij": "Groep gemaakt", "groep-leden": "Leden van groep gewijzigd", "groep-post": "Mail van groep gewijzigd", "groep-weg": "Groep verwijderd",
   "domein-bij": "Domein toegevoegd", "domein-weg": "Domein weggehaald", "adres-bij": "Adres toegevoegd", "adres-weg": "Adres weggehaald", regel: "Regel gewijzigd", "dienst-regels": "Regels van de aanbieder gewijzigd",
   "overdracht-vraag": "Overdracht gevraagd", overgedragen: "Account gesloten en overgedragen", "eigenaar-vraag": "Nieuwe eigenaar gevraagd", eigenaar: "Nieuwe eigenaar", "inlog-bij": "Bedrijfsaccount aangezet", "inlog-weg": "Bedrijfsaccount weggehaald", "programma-bij": "Programma aangemeld", "programma-weg": "Programma weggehaald",
   "gast-bij": "Gast uitgenodigd", "gast-weg": "Gast weggehaald", deelt: "Gedeeld", "doet-mee": "Uitnodiging aangenomen", "deelt-niet": "Delen gestopt", "link-bij": "Link gemaakt", "link-weg": "Link ingetrokken", ingetrokken: "Toegang ingetrokken",
