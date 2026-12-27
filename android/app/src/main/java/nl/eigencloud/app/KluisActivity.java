@@ -34,7 +34,8 @@ import nl.eigencloud.core.Json;
 /**
  * De kluis (web/kluis) op de telefoon. De pagina en al het versleutelen komen uit de app zelf, niet van de server: ook een
  * server die is overgenomen kan dus geen andere pagina sturen die je wachtwoord doorgeeft. Deze klasse doet het verkeer met
- * de cloud (alleen /api/kluis, en alles is dan al versleuteld), de vingerafdruk en het bewaren van een bestand op de telefoon.
+ * de cloud (alleen /api/kluis, en alles is dan al versleuteld, behalve wat je zelf terugzet naar Bestanden), de vingerafdruk
+ * en het bewaren van een bestand op de telefoon.
  */
 public final class KluisActivity extends Scherm {
     private static final int REQ_FILES = 1, REQ_SAVE = 2, REQ_CAMERA = 3;
