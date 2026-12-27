@@ -16,7 +16,7 @@ const TOP = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 export const ADRES = "https://renevanes.github.io/own-cloud/", REPO = "https://github.com/renevanes/own-cloud";
 export const PAGINAS = ["index.html", "mogelijkheden.html", "hoe-het-werkt.html", "prijzen.html", "stand.html", "meedoen.html"];
 /** Aanbieders van servers, in de volgorde van de tabel. Bijwerken als er een bij komt. */
-const SERVERS = ["scaleway", "hetzner", "upcloud", "ovh", "transip", "leaseweb", "exoscale", "aws", "azure", "google"];
+const SERVERS = ["scaleway", "hetzner", "upcloud", "ovh", "transip", "leaseweb", "cyso", "leafcloud", "ionos", "syseleven", "safespring", "elastx", "binero", "exoscale", "infomaniak", "cloudscale", "aws", "azure", "google", "digitalocean", "vultr", "akamai"];
 
 const lees = (f: string) => fs.readFileSync(path.join(TOP, f), "utf8");
 const esc = (s: string) => s.replaceAll("&", "&amp;").replaceAll("<", "&lt;").replaceAll(">", "&gt;").replaceAll('"', "&quot;");
@@ -25,7 +25,7 @@ const KLUIS = '<svg viewBox="-50 -50 100 104" aria-hidden="true"><path d="M-36 4
 const OOG = '<svg viewBox="-46 -40 92 80" aria-hidden="true"><rect x="-40" y="-33" width="80" height="66" rx="13" fill="#f4fbf8"/><path d="M-26 0Q0-26 26 0 0 26-26 0Z" fill="#0f5a44"/><circle r="8" fill="#ffd45e"/></svg>';
 
 /** Wat er op de site te zien is. Elke wijziging hieraan is een nieuwe versie van de site. */
-const INHOUD = ["site", "aanbieders.json", ":(glob)taal/*/site/**", "scripts/site.ts", "src/broker/config.ts", "web/shared/soevereiniteit.js"];
+const INHOUD = ["site", "aanbieders.json", ":(glob)taal/*/site/**", "scripts/site.ts", "src/broker/config.ts", "web/shared/soevereiniteit.js", "web/shared/aanbiederfeiten.js"];
 /**
  * Versie en datum van de site komen uit de geschiedenis: het aantal wijzigingen en de dag van de laatste. Niemand houdt dus iets bij, en
  * twee mensen botsen er niet op. Daarvoor is de hele geschiedenis nodig (fetch-depth: 0 in pages.yml).
@@ -56,7 +56,7 @@ async function aanbieders(taal: string, z: Zinnen) {
   const zoek = taal === BASIS ? () => undefined : vertaling(taal, "web/shared/soevereiniteit.js"), t = (s: string) => esc(zoek(s, true) ?? s), land = new Intl.DisplayNames(streek(taal), { type: "region" });
   const rij = (id: string) => {
     const a = AANBIEDERS[id], k = KLASSEN[klasse(a)];
-    return `<tr><th scope="row">${esc(a.naam)}</th><td data-kop="${z.eigenaar}">${t(a.eigenaar.wie)} (${land.of(a.eigenaar.land)})</td><td data-kop="${z.oordeel}"><span class="oordeel ${k.toon}">${t(k.naam)}</span></td></tr>`;
+    return `<tr><th scope="row">${esc(a.naam)}</th><td data-kop="${z.eigenaar}">${t(a.eigenaar.wie)}${a.eigenaar.land ? ` (${land.of(a.eigenaar.land)})` : ""}</td><td data-kop="${z.oordeel}"><span class="oordeel ${k.toon}">${t(k.naam)}</span></td></tr>`;
   };
   return `<table><thead><tr><th scope="col">${z.aanbieder}</th><th scope="col">${z.eigenaar}</th><th scope="col">${z.oordeel}</th></tr></thead><tbody>${SERVERS.map(rij).join("")}</tbody></table>`;
 }

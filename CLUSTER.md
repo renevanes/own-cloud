@@ -132,6 +132,9 @@ Zware acties mogen de cloud niet laten omvallen, en valt er toch een server om, 
   morgen of langer stilzetten, of meteen laten doen. Dat staat in de instellingen en geldt dus ook na een wissel van server. Back-ups zijn niet stil te zetten.
 - **Doorsturen**: Caddy op elke dataserver kijkt of zijn eigen app klaar is (`/healthz?klaar=1`) en stuurt bezoekers anders door naar de andere
   dataserver (één keer, met `X-Eigen-Door`). Is er geen, dan komt er een wachtpagina met status 503. Zo maakt het niet uit welk IP-adres uit de DNS je krijgt.
+- **Mailprogramma's** (`src/mail/voordeur.ts`): komt Outlook of Thunderbird op poort 993 of 465 bij de reserve uit, dan geeft die de verbinding door aan de
+  hoofdcloud, zonder erin te kijken (de versleuteling loopt van het programma tot de hoofdcloud). Ervoor staat één ondertekende regel met het adres van de
+  bezoeker, zodat limieten en blokkades voor die bezoeker tellen. Na een wissel van hoofdcloud gaan zulke verbindingen dicht en verbindt het programma opnieuw.
 - **Tijdens het terughalen** antwoordt een server met `src/cluster/opstart.ts` dat hij bezig is, zodat niemand hem voor stil aanziet.
 - **Stille server** (`src/cluster/stil.ts`): na 5 minuten een melding, na 10 minuten een herstart bij de aanbieder. Hooguit eens per half uur en
   drie keer per dag, en er wordt niets gewist. Dit kan bij Hetzner, Scaleway en UpCloud, ook via de Dienst; bij andere aanbieders blijft het bij de melding.

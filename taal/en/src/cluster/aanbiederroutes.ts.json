@@ -32,5 +32,6 @@
  "Deze bucket is al gekoppeld.": "This bucket is already linked.",
  "Dit lukt nog niet: {0}{1}. Er is niets gekoppeld.": "This does not work yet: {0}{1}. Nothing was linked.",
  "Deze back-up is niet in de app gekoppeld. Haal hem weg bij Beheer.": "This backup was not linked in the app. Remove it in Management.",
- "Vul alleen het adres in, zonder iets achter de naam. De bucket kies je apart.": "Enter only the address, with nothing after the name. You choose the bucket separately."
+ "Vul alleen het adres in, zonder iets achter de naam. De bucket kies je apart.": "Enter only the address, with nothing after the name. You choose the bucket separately.",
+ "Je cloud kan de sleutels niet zelf maken. {0}": "Your cloud can't create the keys itself. {0}"
 }

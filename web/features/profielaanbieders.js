@@ -1,4 +1,5 @@
-import { AANBIEDERS, vlag } from "/shared/soevereiniteit.js";
+import { AANBIEDERS, vlag, zoekWoorden } from "/shared/soevereiniteit.js";
+import { zoekLijst } from "/shared/zoeklijst.js";
 import { eur } from "./profielschuiven.js";
 
 const KEUZE = { alles: "Gebruiken", servers: "Alleen voor servers", opslag: "Alleen voor opslag", niet: "Niet gebruiken" };
@@ -25,11 +26,12 @@ export function createAanbieders({ esc, lijst, rekenen, venster }) {
     const keuze = Object.fromEntries(l.map((a) => [a.id, a.keuze]));
     const kan = (a) => ["alles", ...(a.kanServers && a.kanOpslag ? ["servers", "opslag"] : []), "niet"];
     const d = venster(`<form class="form"><h3>Aanbieders kiezen</h3><p class="muted">Dit geldt voor nieuwe servers en voor het advies. Er verhuist niets en er wordt niets gewist als je hier iets uitsluit. Valt een server uit die daar nog staat en kan hij nergens anders heen, dan komt de vervanger wel daar.</p>
-      <div class="pa-lijst">${l.map((a) => `<label><span><b>${naam(a)}</b><small>${nu(a)}</small></span><select name="${esc(a.id)}">${kan(a).map((k) => `<option value="${k}" ${k === a.keuze ? "selected" : ""}>${KEUZE[k]}</option>`).join("")}</select></label>`).join("")}</div>
+      <div class="pa-lijst">${l.map((a) => `<label data-zoek="${esc(zoekWoorden(a.id))}"><span><b>${naam(a)}</b><small>${nu(a)}</small></span><select name="${esc(a.id)}">${kan(a).map((k) => `<option value="${k}" ${k === a.keuze ? "selected" : ""}>${KEUZE[k]}</option>`).join("")}</select></label>`).join("")}</div>
       <div data-uitkomst aria-live="polite"></div>
       <p class="muted">Een aanbieder zonder sleutel stel je in bij <a href="#instellingen/clouds">Aanbieders</a>.</p><p class="error" role="alert"></p>
       <div class="row"><span class="grow"></span><button type="button" class="ghost" data-dicht>Annuleren</button><button class="primary">Opslaan</button></div></form>`);
     const uit = d.querySelector("[data-uitkomst]"), err = d.querySelector(".error"), form = d.querySelector("form");
+    zoekLijst(d.querySelector(".pa-lijst"), { per: 6 });
     form.querySelector("a").onclick = () => d.close();
     let beurt = 0;
     async function reken() {

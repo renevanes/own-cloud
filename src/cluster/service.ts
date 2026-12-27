@@ -57,7 +57,7 @@ import * as gezondheid from "./service/gezondheid.js";
 import * as bestanden from "./service/bestanden.js";
 import { EersteKopie } from "./service/eerstekopie.js";
 import * as opslag from "./service/opslag.js";
-import * as dns from "./service/dns.js";
+import * as dns from "./service/dns.js"; import { mailnamen } from "../mailprogramma/namen.js";
 import * as spool from "./service/spool.js";
 
 export interface NodeRow {
@@ -84,6 +84,7 @@ export class ClusterService {
   storeProgress = new Map<string, number>();
   uploadedSeq = 0;
   dnsDirty = true;
+  private mailnamen: string[] = [];
   /** De adressen die het laatst naar de DNS gingen, en vanaf wanneer het na een fout weer mag. */
   dnsStand = "";
   dnsNa = 0;
@@ -175,7 +176,8 @@ export class ClusterService {
   private schrijfCaddy() {
     const andere = (this.raft?.members ?? this.cfg.seeds).filter((m) => m.kind === "data" && m.id !== this.self.id)
       .map((m) => /^https?:\/\/(\d+(?:\.\d+){3})(?::\d+)?$/.exec(m.apiUrl ?? "")?.[1]).filter((ip): ip is string => !!ip).sort();
-    const nieuw = caddyfile(this.cfg, andere), bestand = path.join(this.dataDir, "Caddyfile");
+    try { if (this.db) this.mailnamen = mailnamen(); } catch { /* database even dicht: wat het was */ }
+    const nieuw = caddyfile(this.cfg, andere, this.mailnamen), bestand = path.join(this.dataDir, "Caddyfile");
     if (!nieuw || (fs.existsSync(bestand) && fs.readFileSync(bestand, "utf8") === nieuw)) return;
     fs.writeFileSync(bestand, nieuw, { mode: 0o600 });
   }

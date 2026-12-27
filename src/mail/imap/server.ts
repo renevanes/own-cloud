@@ -15,6 +15,7 @@ import { mailLogin } from "../../security/appCredentials.js";
 import { volgInlog } from "../../security/mailverbinding.js";
 import { storeRawMessage } from "../store.js";
 import { mailEvents } from "../events.js";
+import { openVoordeur } from "../voordeur.js";
 import { MAILBOXES, mailboxByName, syncMailbox, flagsOf, setFlags, moveMessages, expungeMessages, mailboxStatus, type Row } from "./mailbox.js";
 import { parseMime, parseHeaders, findPart, lineCount, type Part } from "./mime.js";
 
@@ -737,24 +738,31 @@ class Session {
 let tlsTimer: NodeJS.Timeout | null = null;
 
 /** Start de IMAP-server. Zonder certificaat alleen als dat uitdrukkelijk mag (tests). */
-export function startImapServer(opts: { port?: number; host?: string; insecureForTests?: boolean } = {}) {
+export function startImapServer(opts: { port?: number; host?: string; insecureForTests?: boolean } = {}): net.Server | null {
   const port = opts.port ?? config.imapPort;
-  const handler = (sock: net.Socket) => { sock.setNoDelay(true); new Session(sock, sock.remoteAddress ?? "?"); };
-  let server: net.Server;
+  // Van een verbinding die een andere server doorgaf (voordeur.ts) is het eigen adres dat van die server; hier staat van wie hij echt is.
+  const echt = new Map<string, string>(), sleutel = (s: net.Socket) => `${s.remoteAddress}|${s.remotePort}`, ipVan = (s: net.Socket) => echt.get(sleutel(s)) ?? s.remoteAddress ?? "?";
+  const handler = (sock: net.Socket) => { sock.setNoDelay(true); new Session(sock, ipVan(sock)); };
+  let server: net.Server, voor: net.Server | null = null;
   if (opts.insecureForTests) server = net.createServer(handler);
   else {
     const certFile = process.env.TLS_CERT_FILE, keyFile = process.env.TLS_KEY_FILE;
-    if (!certFile || !keyFile || !fs.existsSync(certFile) || !fs.existsSync(keyFile)) { console.log("📭 IMAP staat uit: nog geen certificaat voor het mailadres"); return null; }
+    if (!certFile || !keyFile || !fs.existsSync(certFile) || !fs.existsSync(keyFile)) return null;
     const read = () => ({ cert: fs.readFileSync(certFile), key: fs.readFileSync(keyFile) });
     const s = tls.createServer({ ...read(), minVersion: "TLSv1.2" }, handler);
     // Caddy vernieuwt het certificaat; twee keer per dag opnieuw inlezen.
     tlsTimer = setInterval(() => { try { s.setSecureContext({ ...read(), minVersion: "TLSv1.2" }); } catch { /* volgende keer */ } }, 12 * 3600_000); tlsTimer.unref();
     server = s;
+    voor = openVoordeur({ poort: port, host: opts.host, naam: "IMAP-fout", binnen: (sock, ip) => {
+      const k = sleutel(sock); echt.set(k, ip); sock.on("close", () => echt.delete(k));
+      s.emit("connection", sock);
+    } }).server;
   }
   let open = 0;
   const past = perBezoeker(40);
-  server.on("connection", (sock: net.Socket) => { open++; sock.on("close", () => { open--; past.dicht(sock); }); const ip = sock.remoteAddress ?? ""; if (open > 200 || geblokkeerd(ip) || !past.erbij(sock, ip)) sock.destroy(); });
+  server.on("connection", (sock: net.Socket) => { open++; sock.on("close", () => { open--; past.dicht(sock); }); const ip = ipVan(sock); if (open > 200 || geblokkeerd(ip) || !past.erbij(sock, ip)) sock.destroy(); });
   server.on("error", (e) => console.error("IMAP-fout:", e.message));
-  server.listen(port, opts.host ?? "0.0.0.0", () => console.log(`📬 IMAP luistert op poort ${port}`));
-  return server;
+  const luistert = voor ?? server, klaar = () => console.log(`📬 IMAP luistert op poort ${port}`);
+  if (voor) voor.on("listening", klaar); else server.listen(port, opts.host ?? "0.0.0.0", klaar);
+  return luistert;
 }
