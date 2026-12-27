@@ -21,7 +21,8 @@ import { Elders, lijsten } from "./verdelen.js";
 const UUR = 3600e3, DAG = 24 * UUR;
 const weg = (f: string) => { try { fs.rmSync(f, { recursive: true, force: true }); return true; } catch { return false; } };
 const namen = (map: string) => { try { return fs.readdirSync(map); } catch { return []; } };
-const oud = (f: string, ms: number) => { try { return Date.now() - fs.statSync(f).mtimeMs >= ms; } catch { return false; } };
+// Een bestand kent ook delen van een milliseconde, de klok hier niet: zonder afronden lijkt iets van zonet uit de toekomst te komen.
+const oud = (f: string, ms: number) => { try { return Date.now() - Math.floor(fs.statSync(f).mtimeMs) >= ms; } catch { return false; } };
 
 /** Volledige kopieën van de database die bleven staan toen de cloud omviel. `ouder`: 0 bij het opstarten, want dan loopt er nog niets. */
 export function ruimKopieen(map: string, ouder = 0, tijdelijk = process.env.NODE_ENV === "production" && fs.existsSync("/.dockerenv") ? os.tmpdir() : null): number {

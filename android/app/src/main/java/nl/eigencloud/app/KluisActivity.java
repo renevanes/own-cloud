@@ -117,7 +117,7 @@ public final class KluisActivity extends Scherm {
     @Override
     public void onBackPressed() {
         web.evaluateJavascript("window.__kluisTerug ? String(window.__kluisTerug()) : 'false'", v -> {
-            if (!"\"true\"".equals(v)) finish();
+            if (!"\"true\"".equals(v)) super.onBackPressed();
         });
     }
 
