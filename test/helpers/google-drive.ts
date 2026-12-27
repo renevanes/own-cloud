@@ -3,13 +3,14 @@ import crypto from "node:crypto";
 import http from "node:http";
 import type { AddressInfo } from "node:net";
 import { nepAccount } from "./google-account.js";
+import { stuurStuk } from "./stuk.js";
 
 const G = "application/vnd.google-apps.", LEESADRES = "lezer@proef.iam.gserviceaccount.com", paar = crypto.generateKeyPairSync("rsa", { modulusLength: 2048 });
 /** Het sleutelbestand zoals Google het geeft. */
 export const sleutelbestand = () => JSON.stringify({ type: "service_account", project_id: "proef", client_email: LEESADRES, private_key: paar.privateKey.export({ type: "pkcs8", format: "pem" }), token_uri: "https://elders.test/token" }, null, 2);
 export interface NepBestand { id: string; name: string; mimeType: string; parents?: string[]; modifiedTime: string; trashed?: boolean; data?: Buffer; canDownload?: boolean }
 export async function nepDrive(blad = 1000) {
-  const s = { geheim: "geheim-van-google", toegang: new Set<string>(), vernieuw: new Set<string>(), codes: new Set<string>(), terug: "", scope: "", bestanden: new Map<string, NepBestand>(), veranderd: [] as { fileId: string; removed?: boolean }[], opgehaald: [] as string[], anders: 0, blad, begin: 0,
+  const s = { geheim: "geheim-van-google", toegang: new Set<string>(), vernieuw: new Set<string>(), codes: new Set<string>(), terug: "", scope: "", bestanden: new Map<string, NepBestand>(), veranderd: [] as { fileId: string; removed?: boolean }[], opgehaald: [] as string[], stukken: [] as string[], anders: 0, blad, begin: 0,
     /** apart gedrag: druk = 429, api = API staat uit, kapot = het bestand breekt af, tokens = de plek in de veranderingen geldt niet meer */
     /** Met dit adres gedeeld: nummer van het bestand of de map, en wie het deelde. */
     gedeeld: new Map<string, string>(), leest: new Set<string>(), sleutelGeldt: true, storing: "" as "" | "druk" | "api" | "kapot" | "tokens" };
@@ -56,7 +57,7 @@ export async function nepDrive(blad = 1000) {
       if (m[2]) { if (!q.get("mimeType")) return nee(400, "required"); if (f.data!.length > 10 * 1024 ** 2) return nee(403, "exportSizeLimitExceeded"); return void res.writeHead(200, { "content-type": q.get("mimeType")! }).end(Buffer.concat([f.data!, Buffer.from(`\nexport ${++n}`)])); }
       if (f.mimeType.startsWith(G)) return nee(403, "fileNotDownloadable");
       if (s.storing === "kapot") { res.writeHead(200, { "content-length": String(f.data!.length + 10) }); res.write(f.data!); return void setTimeout(() => res.destroy(), 20); }
-      res.writeHead(200, { "content-type": f.mimeType }).end(f.data);
+      stuurStuk(req, res, f.data!, f.mimeType, s.stukken);
     });
   });
   await new Promise<void>((r) => server.listen(0, "127.0.0.1", r));

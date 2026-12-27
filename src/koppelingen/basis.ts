@@ -78,9 +78,10 @@ export const dicht = (id: string, v: Velden) => sealJson(sleutel(), v, `koppelin
 export const veldenVan = (r: Pick<Rij, "id" | "velden">): Velden => openJson<Velden>(sleutel(), Buffer.from(r.velden, "base64"), `koppeling:${r.id}`);
 export interface Opties { methode?: "GET" | "POST" | "PUT" | "PATCH" | "DELETE" | "PROPFIND" | "REPORT"; json?: unknown; formulier?: Record<string, string>; inhoud?: string | Uint8Array; kop?: Record<string, string>; max?: number; tijd?: number }
 export interface Uitkomst extends Reactie { ok: boolean; tekst: string; json: <T = unknown>() => T }
+export interface Inhoud { status: number; kop: Record<string, string>; inhoud: Readable }
 export interface Koppeling { id: string; dienst: Dienst; velden: Velden; haal: (url: string, o?: Opties) => Promise<Uitkomst>;
   /** De inhoud van een groot bestand, als stroom. Lees hem uit of sluit hem af. */
-  stroom: (url: string) => Promise<{ status: number; kop: Record<string, string>; inhoud: Readable }> }
+  stroom: (url: string, kop?: Record<string, string>) => Promise<Inhoud> }
 const NIET_MEER = "De sleutel wordt niet meer aangenomen. Maak een nieuwe en vul die hier in.";
 export const OPNIEUW = "De aanmelding geldt niet meer. Meld je opnieuw aan.";
 /** Is dit een koppeling waarvoor iemand bij de dienst zelf inlogde? Dan typt niemand een sleutel over. */

@@ -27,7 +27,7 @@ const TABELLEN: [tabel: string, onderdeel: string, ...wie: string[]][] = [
   ["album_photos", "'fotos'", "user_id FROM albums WHERE id = {rij}.album_id"],
   ["photo_tags", "'fotos'", "user_id FROM photos WHERE id = {rij}.photo_id"],
   ["foto_bewerkingen", "'fotos'", "user_id FROM photos WHERE id = {rij}.photo_id"],
-  ["files", "'bestanden'", EIGENAAR],
+  ["files", "'bestanden'", EIGENAAR], ["gdrive_elders", "'bestanden'", EIGENAAR],
   ["tasks", "'taken'", EIGENAAR], ["taak_team", "'taken'", TAAK], ["taak_reacties", "'taken'", TAAK], ["task_lists", "'taken'", EIGENAAR],
   ["klanten", "'werk'", EIGENAAR], ["klant_projecten", "'werk'", EIGENAAR], ["klant_contact", "'werk'", EIGENAAR], ["klant_koppelingen", "'werk'", EIGENAAR], ["uren", "'werk'", EIGENAAR], ["uren_klok", "'werk'", EIGENAAR], ["ritten", "'werk'", EIGENAAR], ["project_team", "'werk'", EIGENAAR], ["uren_samen", "'werk'", EIGENAAR, "user_id FROM klant_projecten WHERE id = {rij}.project_id"], ["facturen", "'werk'", EIGENAAR], ["factuur_betalingen", "'werk'", EIGENAAR], ["inkoop", "'werk'", EIGENAAR], ["inkoop_websites", "'werk'", EIGENAAR], ["inkoop_overzet", "'werk'", EIGENAAR], ["boekhoud_over", "'werk'", EIGENAAR], ["bank_regels", "'werk'", EIGENAAR], ["offertes", "'werk'", EIGENAAR], ["factuur_herhalen", "'werk'", EIGENAAR], ["klant_afspraken", "'werk'", EIGENAAR], ["urenbriefjes", "'werk'", EIGENAAR],
   ["user_notes", "'notities'", EIGENAAR], ["contacts", "'contacten'", EIGENAAR], ["adresboeken", "'contacten'", EIGENAAR], ["contact_boek", "'contacten'", "user_id FROM adresboeken WHERE id = {rij}.boek_id"], ["meldingen", "'meldingen'", EIGENAAR],

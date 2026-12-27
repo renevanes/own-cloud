@@ -1,0 +1,18 @@
+{
+ "Nu niet bereikbaar": "Can't be reached right now",
+ "Blijft daar staan": "Stays there",
+ "Bestanden elders": "Files elsewhere",
+ "Er is nu niets wat ergens anders blijft staan.": "Nothing is kept elsewhere right now.",
+ "We kijken nog wat er staat. De lijst is nog niet compleet.": "We're still looking at what is there. The list isn't complete yet.",
+ "Dit staat bij {0}. Openen haalt het even op.": "This is kept at {0}. Opening it fetches it for a moment.",
+ "Kopie in je cloud zetten": "Put a copy in your cloud",
+ "Wordt gekopieerd…": "Copying…",
+ "Dit is een groot bestand. Het komt vanzelf in je cloud. Bij Meldingen zie je wanneer het klaar is.": "This is a large file. It will arrive in your cloud by itself. Notifications shows when it's ready.",
+ "Er staat nu een kopie in {0}.": "There is now a copy in {0}.",
+ "Dit kun je alleen bij {0} zelf openen.": "You can only open this at {0} itself.",
+ "Dit staat bij {0}. Een kopie in je cloud verandert daarna niet meer mee.": "This is kept at {0}. A copy in your cloud no longer changes along with it.",
+ "Deze map staat bij {0}.": "This folder is kept at {0}.",
+ "Wordt opgehaald…": "Fetching…",
+ "Openen bij {0}": "Open at {0}",
+ "{0} gevonden": "{0} found"
+}
