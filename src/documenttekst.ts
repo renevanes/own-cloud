@@ -9,6 +9,7 @@ import { execFile } from "node:child_process";
 import fs from "node:fs";
 import { promisify } from "node:util";
 import { db } from "./db.js";
+import { adem } from "./druk.js";
 import { hulp } from "./hulp.js";
 import { ensureLocal } from "./blobs.js";
 import { runtime } from "./cluster/runtime.js";
@@ -41,6 +42,11 @@ export async function documentTekst(file: string, naam: string, max = MAX_TEKST)
 
 const EIND = SOORTEN.map(() => "f.name LIKE ?").join(" OR "), EINDEN = SOORTEN.map((s) => `%.${s}`);
 let bezig = false, zonderPdf = false;
+// Wat al gelezen is, uit een kleine index. In de tabel zelf staan de teksten: die voor elke bijlage nakijken zette een cloud met veel mail na elke
+// start negen seconden stil, zodat de reserve het overnam.
+// EXCEPT en geen NOT IN: dat laatste zoekt de database toch weer in de tabel op.
+const BIJLAGEN = "SELECT id FROM attachments INDEXED BY attachments_message EXCEPT SELECT id FROM bijlage_tekst INDEXED BY bijlage_tekst_user";
+const BESTANDEN = `SELECT id FROM files f WHERE f.is_folder = 0 AND f.deleted_at IS NULL AND f.sha256 IS NOT NULL AND (${EIND}) EXCEPT SELECT file_id FROM file_text INDEXED BY file_text_status`;
 
 async function lees(pad: string | null, naam: string, max: number): Promise<string | null> {
   if (!SOORTEN.includes(eind(naam))) return "";
@@ -56,10 +62,10 @@ async function lees(pad: string | null, naam: string, max: number): Promise<stri
 /** Hoeveel bestanden en bijlagen nog gelezen moeten worden, voor het scherm Op de achtergrond. */
 export function documentenTeLezen(): number {
   const tel = (sql: string, ...p: unknown[]) => db.prepare(sql).pluck().get(...p) as number;
-  return (runtime.featureMissing(SCAN_FEATURE) ? 0 : tel(`SELECT COUNT(*) FROM files f WHERE f.is_folder = 0 AND f.deleted_at IS NULL AND f.sha256 IS NOT NULL AND NOT EXISTS (SELECT 1 FROM file_text t WHERE t.file_id = f.id) AND (${EIND})`, ...EINDEN))
+  return (runtime.featureMissing(SCAN_FEATURE) ? 0 : tel(`SELECT COUNT(*) FROM (${BESTANDEN})`, ...EINDEN))
     // Bijlagen in de prullenbak slaat het lezen over. Die trekken we eraf: bij elke bijlage het bericht opzoeken duurt tijdens het overzetten van veel mail bijna een seconde.
-    + (runtime.featureMissing(BIJLAGE_FEATURE) ? 0 : tel("SELECT COUNT(*) FROM attachments a WHERE NOT EXISTS (SELECT 1 FROM bijlage_tekst t WHERE t.id = a.id)")
-      - tel("SELECT COUNT(*) FROM messages m JOIN attachments a ON a.message_id = m.id WHERE m.folder IN ('trash','spam') AND NOT EXISTS (SELECT 1 FROM bijlage_tekst t WHERE t.id = a.id)"));
+    + (runtime.featureMissing(BIJLAGE_FEATURE) ? 0 : tel(`WITH o AS MATERIALIZED (${BIJLAGEN}) SELECT (SELECT COUNT(*) FROM o)
+      - (SELECT COUNT(*) FROM messages m JOIN attachments a ON a.message_id = m.id WHERE m.folder IN ('trash','spam') AND a.id IN (SELECT id FROM o))`));
 }
 const uitgesteld = new Map<string, number>();
 /** Geeft hoeveel documenten er nu gelezen zijn. `budget`: daarna mag de rest van de cloud weer. */
@@ -68,10 +74,10 @@ export async function drainDocumenten(budget = 3000): Promise<number> {
   bezig = true;
   const eindtijd = Date.now() + budget; let n = 0;
   const wacht = (sleutel: string) => (uitgesteld.get(sleutel) ?? 0) > Date.now();
-  const later = (sleutel: string) => { if (uitgesteld.size > 5000) uitgesteld.clear(); uitgesteld.set(sleutel, Date.now() + 30 * 60_000); };
+  const later = (sleutel: string) => { if (uitgesteld.size > 50_000) uitgesteld.clear(); uitgesteld.set(sleutel, Date.now() + 30 * 60_000); };
   try {
     if (!runtime.featureMissing(SCAN_FEATURE)) {
-      const rijen = db.prepare(`SELECT f.id, f.user_id, f.name, f.path, f.sha256 FROM files f LEFT JOIN file_text t ON t.file_id = f.id WHERE f.is_folder = 0 AND f.deleted_at IS NULL AND f.sha256 IS NOT NULL AND t.file_id IS NULL AND (${EIND}) ORDER BY f.id DESC LIMIT 200`).all(...EINDEN) as { id: number; user_id: number; name: string; path: string; sha256: string }[];
+      const rijen = db.prepare(`SELECT f.id, f.user_id, f.name, f.path, f.sha256 FROM files f WHERE f.id IN (${BESTANDEN}) ORDER BY f.id DESC LIMIT 200`).all(...EINDEN) as { id: number; user_id: number; name: string; path: string; sha256: string }[];
       for (const f of rijen) {
         if (Date.now() > eindtijd) break;
         const sleutel = `f${f.id}:${f.sha256}`; if (wacht(sleutel)) continue;
@@ -84,12 +90,15 @@ export async function drainDocumenten(budget = 3000): Promise<number> {
       }
     }
     if (!runtime.featureMissing(BIJLAGE_FEATURE)) {
-      // Eerst kijken wat nog niet gelezen is, dan pas naar het bericht: andersom las dit elke tien seconden alle mail met een bijlage.
-      const rijen = db.prepare(`SELECT a.id, a.filename, a.path, a.message_id, m.user_id FROM attachments a CROSS JOIN messages m ON m.id = a.message_id
-        WHERE NOT EXISTS (SELECT 1 FROM bijlage_tekst t WHERE t.id = a.id) AND m.folder NOT IN ('trash','spam') ORDER BY a.id DESC LIMIT 200`).all() as { id: number; filename: string | null; path: string; message_id: number; user_id: number }[];
-      for (const a of rijen) {
+      // Eerst kijken wat nog niet gelezen is, dan pas één voor één naar het bericht: dat staat verspreid over een grote tabel.
+      const open = (db.prepare(BIJLAGEN).pluck().all() as number[]).filter((id) => !wacht(`a${id}`)).sort((a, b) => b - a);
+      const zoek = db.prepare("SELECT a.id, a.filename, a.path, m.folder FROM attachments a JOIN messages m ON m.id = a.message_id WHERE a.id = ?");
+      for (const [i, id] of open.entries()) {
+        if (i % 20 === 19) await adem();
         if (Date.now() > eindtijd) break;
-        const sleutel = `a${a.id}`; if (wacht(sleutel)) continue;
+        const a = zoek.get(id) as { id: number; filename: string | null; path: string; folder: string } | undefined, sleutel = `a${id}`;
+        if (!a) continue;
+        if (a.folder === "trash" || a.folder === "spam") { later(sleutel); continue; }
         const tekst = await boundedWork("documenten", 1, () => lees(a.path, a.filename ?? "", MAX_BIJLAGE));
         if (tekst === null) { later(sleutel); continue; }
         if (!runtime.isLeader()) return n;
