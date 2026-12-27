@@ -3,10 +3,11 @@
 set -euo pipefail
 V=$1; cd "$(dirname "$0")/.."; UIT="$PWD/uit"; mkdir -p "$UIT"; T=$(mktemp -d); trap 'rm -rf "$T"' EXIT
 (cd .. && npx tsx scripts/computer-scherm.ts)
-export CGO_ENABLED=1 MACOSX_DEPLOYMENT_TARGET=12.0
+# macOS 13 is het oudste waar Go 1.27 op draait; hetzelfde getal staat in Info.plist.
+export CGO_ENABLED=1 MACOSX_DEPLOYMENT_TARGET=13.0
 for A in amd64 arm64; do
   CLANG=$([ $A = amd64 ] && echo x86_64 || echo arm64)
-  CGO_CFLAGS="-arch $CLANG -mmacosx-version-min=12.0" CGO_LDFLAGS="-arch $CLANG -mmacosx-version-min=12.0" GOOS=darwin GOARCH=$A go build -trimpath -ldflags "-s -w -X main.versie=$V" -o "$T/$A" .
+  CGO_CFLAGS="-arch $CLANG -mmacosx-version-min=13.0" CGO_LDFLAGS="-arch $CLANG -mmacosx-version-min=13.0" GOOS=darwin GOARCH=$A go build -trimpath -ldflags "-s -w -X main.versie=$V" -o "$T/$A" .
 done
 lipo -create -output "$T/samen" "$T/amd64" "$T/arm64"
 # Zonder gekochte handtekening tekent een Mac hem met een lege: anders start hij niet op een Apple-processor.

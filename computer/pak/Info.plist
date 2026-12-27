@@ -11,7 +11,7 @@
 <key>CFBundleVersion</key><string>VERSIE</string>
 <key>CFBundleDevelopmentRegion</key><string>nl</string>
 <key>CFBundleLocalizations</key><array><string>nl</string><string>en</string></array>
-<key>LSMinimumSystemVersion</key><string>12.0</string>
+<key>LSMinimumSystemVersion</key><string>13.0</string>
 <key>LSUIElement</key><true/>
 <key>NSHighResolutionCapable</key><true/>
 </dict></plist>

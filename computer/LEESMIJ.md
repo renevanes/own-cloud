@@ -48,6 +48,9 @@ start de nieuwste. Start die drie keer niet goed, dan draait de vorige weer. Er 
 `programma.json` is ondertekend met dezelfde sleutel als de Android-app (`ANDROID_SLEUTEL`); `bijwerken/certificaat.pem` hoort gelijk te
 zijn aan `android/signing/eigen/certificaat.pem`. Een programma met een andere handtekening wordt nooit uitgevoerd.
 
+**Waar het op draait.** Windows 10 en nieuwer, macOS 13 en nieuwer (dat vraagt Go 1.27; het getal staat in `pak/mac.sh` en `pak/Info.plist`), en Linux
+met een .deb- of .rpm-pakket.
+
 **Geen gekochte handtekening** (keuze van Rene, 27-12-2026). Windows en Mac waarschuwen daarom bij de eerste keer openen; de app legt uit
 waar je dan op klikt. Een Windows-computer waarop onbekende apps helemaal uit staan, laat het programma niet toe: daar is de netwerkmap voor.
 
