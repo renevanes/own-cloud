@@ -7,7 +7,7 @@ import { icoon } from "/shared/iconen.js";
 function maak({ api, esc, section }) {
   const root = section("adressen", "Domeinen en adressen");
   let d = null;
-  const UITLEG = { code: "Bewijs dat het domein van jou is", mx: "Mail ontvangen", spf: "Versturen mag vanaf jouw cloud", dkim: "Handtekening onder je mail", dmarc: "Beleid tegen vervalsing" };
+  const UITLEG = { code: "Bewijs dat het domein van jou is", mx: "Mail ontvangen", spf: "Versturen mag vanaf jouw cloud", dkim: "Handtekening onder je mail", dmarc: "Beleid tegen vervalsing", outlook: "Outlook stelt zichzelf in", thunderbird: "Thunderbird stelt zichzelf in" };
 
   function venster(titel, html) {
     const dialog = document.createElement("dialog"); dialog.className = "dlg groep-dlg"; document.body.append(dialog); dialog.onclose = () => dialog.remove();
@@ -59,9 +59,9 @@ function maak({ api, esc, section }) {
       const x = d.domeinen.find((y) => y.domein === naam), regels = gezien ?? x.regels;
       const stand = (r) => (r.goed === undefined ? "" : r.goed === null ? " · geen antwoord" : r.goed ? " · staat goed" : " · nog niet gevonden");
       const rij = (r) => `<details ${r.id === "code" && !x.bewezen ? "open" : ""}><summary>${esc(UITLEG[r.id])}${stand(r)}</summary><p class="muted">Soort ${esc(r.type)}, naam ${esc(r.naam)}</p><div class="copyline"><input id="dom-${r.id}" readonly value="${esc(r.waarde)}" aria-label="${esc(UITLEG[r.id])}"><button type="button" class="ghost" data-copy="dom-${r.id}">Kopiëren</button></div></details>`;
-      const code = regels.filter((r) => r.id === "code"), mail = regels.filter((r) => r.id !== "code");
+      const code = regels.filter((r) => r.id === "code"), mail = regels.filter((r) => r.id !== "code" && !r.mag), mag = regels.filter((r) => r.mag);
       body.innerHTML = `<p>${x.bewezen ? "Dit domein hoort bij je cloud. Je kunt er adressen op maken." : "Zet deze regel bij de beheerder van je domein en kijk daarna of hij er staat. Dat kan een uur duren."}</p>${x.bewezen ? "" : code.map(rij).join("")}
-        ${x.bewezen ? `<p class="muted">Voor mail horen deze regels in de DNS. Heb je daar nu mail bij een ander, dan stopt die zodra je de regel voor ontvangen verandert.</p>${mail.map(rij).join("")}` : ""}${fout}
+        ${x.bewezen ? `<p class="muted">Voor mail horen deze regels in de DNS. Heb je daar nu mail bij een ander, dan stopt die zodra je de regel voor ontvangen verandert.</p>${mail.map(rij).join("")}<p class="muted">Deze mag je overslaan. Zonder vul je de servers in een mailprogramma één keer zelf in.</p>${mag.map(rij).join("")}` : ""}${fout}
         <div class="row"><button class="ghost danger" data-weg>Weghalen</button><span class="grow"></span><button class="primary" data-kijk>Controleren</button></div>`;
       body.querySelector("[data-kijk]").onclick = async () => { const r = await doe(dialog, () => api(`${pad}/controleren`, { method: "POST" })); if (!r) return; vul(r.gezien.regels); if (!d.domeinen.find((y) => y.domein === naam).bewezen) body.querySelector(".error").textContent = "De code staat er nog niet. Probeer het later opnieuw."; };
       body.querySelector("[data-weg]").onclick = async () => { if (confirm("Dit domein weghalen uit je cloud?") && await doe(dialog, () => api(pad, { method: "DELETE" }))) dialog.close(); };

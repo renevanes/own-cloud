@@ -11,6 +11,8 @@
  * komt zonder beoordeling, of met een datacenter in een land dat hier niet staat.
  */
 
+import { MEER } from "./aanbiederfeiten.js";
+
 /** Wanneer we voor het laatst bronnen hebben nagelopen; bij elk feit staat zijn eigen datum. */
 export const NAGEKEKEN = "2026-12-27";
 
@@ -161,6 +163,8 @@ export const AANBIEDERS = {
     keuren: [{ ...geenSeal, tekst: "Niet voor Google Cloud zelf. Een Europese variant op techniek van Google (S3NS, van Thales) kreeg niveau 2 van 4." },
       { keur: "C5", tekst: "Ja. De datum van het rapport staat er niet bij.", datum: "2026-12-23", bron: "https://cloud.google.com/security/compliance/bsi-c5?hl=en", zelf: true }],
   },
+  // Wat er later bij kwam staat in een eigen bestand (aanbiederfeiten.js).
+  ...MEER,
   desec: {
     naam: "deSEC", dns: true, bedrijf: { naam: "deSEC e.V.", land: "DE" }, eigenaar: { wie: "Vereniging zonder winst", land: "DE", soort: "Vereniging" }, europa: ["DE"], buiten: ["US"],
     feiten: {
@@ -216,7 +220,7 @@ const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "
 export const vlag = (cc) => (/^[A-Z]{2}$/.test(cc ?? "") ? String.fromCodePoint(...[...cc].map((c) => 0x1f1e6 + c.charCodeAt(0) - 65)) : "");
 /** De landen van de EU; Noorwegen, IJsland, Liechtenstein en Zwitserland horen bij Europa maar niet bij de EU. */
 export const inEu = (land) => EUROPA.has(land) && !["IS", "LI", "NO", "CH"].includes(land);
-const landNaam = (cc) => new Intl.DisplayNames("nl", { type: "region" }).of(cc);
+export const landNaam = (cc) => (!cc ? "Onbekend" : new Intl.DisplayNames("nl", { type: "region" }).of(cc));
 const dag = (d) => { const [y, m, dd] = d.split("-").map(Number); return new Date(y, (m || 1) - 1, dd || 1).toLocaleDateString("nl-NL", { year: "numeric", ...(m ? { month: "short" } : {}), ...(dd ? { day: "numeric" } : {}) }); };
 
 export const SOEV_CSS = `
@@ -234,6 +238,9 @@ button.sv-merk { border: 0; cursor: pointer; min-height: 28px; }
 .sv-lijst b, .sv-lijst small { display: block; }
 .sv-lijst small { color: var(--muted); font-size: 13px; }
 @media (max-width: 900px) { .sv-breed { display: none; } }
+.zoeklijst { width: 100%; box-sizing: border-box; margin: 0 0 8px; }
+.zoekbladen { display: flex; align-items: center; justify-content: center; gap: 14px; padding: 8px 0; }
+.zoekbladen[hidden], .sv-lijst li[hidden], .items li[hidden], .pa-lijst label[hidden] { display: none; }
 .sv-stand { margin: 4px 0 12px; }
 .sv-stand p { margin: 6px 0 0; }
 dialog.sv-dlg { width: min(560px, 94vw); max-height: 90vh; overflow: auto; padding: 20px 22px; border: 0; border-radius: 18px; background: var(--panel); color: var(--text); }
@@ -256,10 +263,13 @@ const feit = (kop, f) => (f ? `<dt>${esc(kop)}</dt><dd>${esc(f.tekst)}${bronRege
 /** Op een breed scherm staat naast de eigenaar ook waar de datacenters zijn en het niveau van de EU-toets. */
 const breed = (a) => { const n = a.keuren.find((k) => k.niveau)?.niveau; return `<span class="sv-breed"> · datacenters ${a.buiten === null ? "niet bekend" : a.buiten.length ? "ook buiten de EU" : "alleen in Europa"}${n ? ` · EU-toets ${n} van 4` : ""}</span>`; };
 
+/** Waarop je een aanbieder ook kunt vinden: het land van het bedrijf en van de eigenaar, waar hij datacenters heeft, en het oordeel (zoeklijst.js). */
+export const zoekWoorden = (id) => { const a = AANBIEDERS[id]; return !a || a.eigen ? "" : [a.bedrijf.naam, a.eigenaar.wie, KLASSEN[klasse(a)].naam, ...new Set([a.bedrijf.land, a.eigenaar.land, ...a.europa].filter(Boolean).map(landNaam))].join(" "); };
+
 /** Een regel in een lijst: naam, een korte tweede regel en het oordeel. */
 export function rij(id, sub) {
   const a = AANBIEDERS[id], wie = a.eigen ? "Jij bent de baas" : `${vlag(a.eigenaar.land)} ${a.eigenaar.wie}`;
-  return `<li><button type="button" data-soev="${esc(id)}"><span class="sv-naam"><b>${esc(a.naam)}</b><small>${esc(sub ?? wie)}${sub || a.eigen ? "" : breed(a)}</small></span>${merk(klasse(a))}</button></li>`;
+  return `<li data-zoek="${esc(zoekWoorden(id))}"><button type="button" data-soev="${esc(id)}"><span class="sv-naam"><b>${esc(a.naam)}</b><small>${esc(sub ?? wie)}${sub || a.eigen ? "" : breed(a)}</small></span>${merk(klasse(a))}</button></li>`;
 }
 
 export function venster(html) {
@@ -315,7 +325,7 @@ export function nuHtml(gebruik) {
 }
 export const vergelijkHtml = () => {
   const ids = Object.keys(AANBIEDERS).filter((id) => !AANBIEDERS[id].eigen).sort((x, y) => VOLGORDE.indexOf(klasse(AANBIEDERS[x])) - VOLGORDE.indexOf(klasse(AANBIEDERS[y])));
-  return `<ul class="sv-lijst">${ids.map((id) => rij(id)).join("")}</ul>`;
+  return `<ul class="sv-lijst" data-vergelijk>${ids.map((id) => rij(id)).join("")}</ul>`;
 };
 export const afhankelijkHtml = () => `<ul class="sv-lijst">${AFHANKELIJK.map((a, i) => `<li><button type="button" data-afh="${i}"><span class="sv-naam"><b>${esc(a.naam)}</b><small>${vlag(a.eigenaar.land)} ${esc(a.doet)}</small></span>${merk(klasse(a))}</button></li>`).join("")}</ul>`;
 /** Hoe we meten: ons oordeel, los van de onafhankelijke maatstaven. */
