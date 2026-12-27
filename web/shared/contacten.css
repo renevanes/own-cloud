@@ -105,9 +105,12 @@
   .contact-voorbeeld .feature-list li { padding: 4px 0; }
   .contact-voorbeeld .feature-list [data-edit] { padding: 6px 0; }
   /* Bladeren naast het icoon van de assistent, niet eronder. */
-  .ai-zweef .contact-pager { padding-right: 52px; }
+  .contact-pager { gap: 6px; } .contact-pager .ghost { padding-inline: 12px; } .contact-pager span { text-align: center; }
+  .ai-zweef .contact-pager { padding-right: 60px; }
   .ai-zweef #tab-contacten.tab:not(.bewerken):has(.contact-pager:not([hidden]))::after { display: none; }
 }
+/* Op een heel smal scherm is er naast het icoon geen plaats voor het nummer van de bladzijde. */
+@media (max-width: 345px) { .ai-zweef .contact-pager span { display: none; } }
 
 /* Welke accounts op de telefoon meedoen (features/telefooncontacten.js) */
 .bronnen { list-style: none; margin: 0; padding: 0; display: grid; }
