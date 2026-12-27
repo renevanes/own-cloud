@@ -18,7 +18,7 @@ const KNOPPEN = [
 ];
 /** Wat er op Vandaag kan staan. Snel toevoegen blijft altijd: de plusknop van de widgets komt daar uit. */
 const BLOKKEN = [
-  { id: "snel", naam: "Snel toevoegen", icoon: "plus", vast: true }, { id: "agenda", naam: "Agenda", icoon: "agenda" }, { id: "taken", naam: "Te doen", icoon: "taken" },
+  { id: "snel", naam: "Snel toevoegen", icoon: "plus", vast: true }, { id: "ochtend", naam: "Ochtendoverzicht", icoon: "assistent" }, { id: "agenda", naam: "Agenda", icoon: "agenda" }, { id: "taken", naam: "Te doen", icoon: "taken" },
   { id: "mail", naam: "Nieuwe mail", icoon: "mail" }, { id: "thuis", naam: "Thuis", icoon: "huis", deel: "thuis" }, { id: "notities", naam: "Notities", icoon: "notitie" }, { id: "fotos", naam: "Nieuwste foto's", icoon: "foto" },
   { id: "herinnering", naam: "Op deze dag", icoon: "klok" },
 ];
@@ -30,7 +30,7 @@ const PER_BLAD = 8;
 const STANDAARD = {
   telefoon: ["vandaag", "mail", "agenda", "fotos", "bestanden"],
   computer: KNOPPEN.filter((k) => !k.deel && !k.adres && !k.doe && k.id !== "nodes").map((k) => k.id),
-  vandaag: ["snel", "agenda", "taken", "mail", "thuis", "herinnering"],
+  vandaag: ["snel", "ochtend", "agenda", "taken", "mail", "thuis", "herinnering"],
 };
 
 /**
@@ -47,12 +47,14 @@ export function createIndeling({ api, esc, me, section }, vandaag, apps) {
   const knoppen = () => [...KNOPPEN, ...(me()?.uitbreidingen ?? []).map((u) => ({ id: `deel-${u.id}`, naam: u.naam, icoon: u.icoon, adres: `#deel/${u.id}` })), ...(me()?.apps ?? []).map((a) => ({ id: `app-${a.nr}`, naam: a.naam, icoon: "pakket", app: a.nr }))];
   const soort = (deel) => (deel === "vandaag" ? BLOKKEN : knoppen());
 
+  /** Iets nieuws komt achter wat er standaard voor staat: een overzicht hoort niet onderaan. Staat dat er niet, dan achteraan. */
+  function plekVoor(deel, id, aan) { const voor = STANDAARD[deel].slice(0, Math.max(0, STANDAARD[deel].indexOf(id))).findLast((x) => aan.includes(x)); return voor ? aan.indexOf(voor) + 1 : aan.length; }
   /** Wat er staat, in volgorde. Iets wat er sinds je keuze bij kwam, staat er zoals bij iedereen; wat niet meer bestaat valt weg. */
   function lijst(deel) {
     const bekend = soort(deel), b = bewaard[deel];
     if (!b) return STANDAARD[deel];
     const aan = b.aan.filter((id) => bekend.some((x) => x.id === id));
-    for (const x of bekend) if (!aan.includes(x.id) && (x.vast || !b.uit.includes(x.id) && STANDAARD[deel].includes(x.id))) aan.push(x.id);
+    for (const x of bekend) if (!aan.includes(x.id) && (x.vast || !b.uit.includes(x.id) && STANDAARD[deel].includes(x.id))) aan.splice(plekVoor(deel, x.id, aan), 0, x.id);
     // Wat hier nu niet kan (Beheer buiten de telefoonapp, een onderdeel dat uit staat) neemt geen plek in, maar blijft wel je keuze.
     let n = 0; return deel === "telefoon" ? aan.filter((id) => !kan(bekend.find((x) => x.id === id)) || ++n <= MAX_TELEFOON) : aan;
   }

@@ -1,4 +1,5 @@
 import { icoon } from "/shared/iconen.js";
+import { inCloud as vraagCloud, opToestel } from "/shared/denken.js";
 import { bytes } from "/shared/weergave.js";
 import { foldSections } from "./fold.js";
 import { melding } from "./melding.js";
@@ -21,10 +22,10 @@ const KAN_NIET = "De processor van deze server kan geen taalmodel draaien. Op ee
  * De eigen AI-assistent (src/assistent). Het model draait op deze telefoon (alleen in de app) of op je eigen server. In beide
  * gevallen zoekt je cloud eerst op wat bij de vraag past. Het gesprek staat alleen in dit scherm en wordt nergens bewaard.
  */
-export function createAssistent({ api, esc, section, vandaag, openers }) {
+export function createAssistent({ api, esc, section, vandaag, openers, gedrag }) {
   const $ = (s, el = document) => el.querySelector(s), tab = $("#tab-assistent"), gesprek = $("#aiGesprek"), form = $("#aiForm"), veld = form.elements.vraag, plekKeuze = $("#aiPlek");
   const root = section("assistent", "Assistent"), fold = { open: null }, app = typeof window.EigenPhone?.aiInfo === "function" ? window.EigenPhone : null;
-  const st = { cloud: null, fout: "", beurten: [], bezig: null, nr: Math.floor(Math.random() * 1e9) };
+  const st = { cloud: null, fout: "", beurten: [], bezig: null };
 
   // ───────── Waar kan hij nadenken? ─────────
   const telefoon = () => { try { return JSON.parse(app?.aiInfo() ?? "null"); } catch { return null; } };
@@ -117,29 +118,13 @@ export function createAssistent({ api, esc, section, vandaag, openers }) {
   const tussen = (b) => b.delen > 1 && b.deel != null;
   const eerder = (b) => st.beurten.slice(0, st.beurten.indexOf(b)).filter((x) => x.antwoord && !x.kaart).slice(-3).flatMap((x) => [{ rol: "ik", tekst: x.vraag }, { rol: "assistent", tekst: x.antwoord.slice(0, 4000) }]);
 
-  async function inCloud(b, vraag) {
-    b.stop = new AbortController();
-    const stel = () => fetch("/api/assistent/antwoord", { method: "POST", signal: b.stop.signal, headers: { "Content-Type": "application/json" }, body: JSON.stringify(vraag) });
-    let r = await stel();
-    // Net op Stoppen getikt: de cloud heeft even nodig om de vorige vraag los te laten.
-    for (let n = 0; r.status === 429 && n < 10; n++) { await new Promise((klaar) => { setTimeout(klaar, 300); }); r = await stel(); }
-    if (!r.ok || !r.body) throw new Error((await r.json().catch(() => ({}))).error ?? "De assistent is nu niet bereikbaar.");
-    const lezer = r.body.pipeThrough(new TextDecoderStream()).getReader(); let buf = "", af = false;
-    for (;;) {
-      const { done, value } = await lezer.read(); if (done) break;
-      buf += value;
-      for (let i; (i = buf.indexOf("\n\n")) >= 0; buf = buf.slice(i + 2)) {
-        if (!buf.startsWith("data: ")) continue;
-        const o = JSON.parse(buf.slice(6, i));
-        if (o.bronnen) { b.bronnen = o.bronnen; b.delen = o.delen; b.ingekort = o.ingekort; b.stap = tussen(b) ? `Deel ${b.deel + 1} van ${b.delen} lezen…` : o.wachtend ? "Wacht op een andere vraag…" : "Aan het lezen…"; }
-        if (o.t) b.antwoord = (b.antwoord ?? "") + o.t;
-        if (o.fout) throw new Error(o.fout);
-        if (o.klaar) af = true;
-        groei();
-      }
-    }
-    if (!af) throw new Error("De verbinding met je cloud viel weg.");
-  }
+  /** Wat er onder een vraag binnenkomt: eerst waar het vandaan komt, dan de tekst. */
+  const stukje = (b) => (o) => {
+    if (o.bronnen) { b.bronnen = o.bronnen; b.delen = o.delen; b.ingekort = o.ingekort; b.stap = tussen(b) ? `Deel ${b.deel + 1} van ${b.delen} lezen…` : o.wachtend ? "Wacht op een andere vraag…" : "Aan het lezen…"; }
+    if (o.t) b.antwoord = (b.antwoord ?? "") + o.t;
+    groei();
+  };
+  async function inCloud(b, vraag) { b.stop = new AbortController(); await vraagCloud(vraag, b.stop.signal, stukje(b)); }
 
   async function opTelefoon(b, vraag) {
     let v;
@@ -152,24 +137,30 @@ export function createAssistent({ api, esc, section, vandaag, openers }) {
         ...vraag.gesprek.map((g) => ({ role: g.rol === "ik" ? "user" : "assistant", content: g.tekst.slice(0, 1200) })), { role: "user", content: vraag.vraag }] };
     }
     if (b !== st.bezig) return;
-    b.bronnen = v.bronnen; b.delen = v.delen; b.ingekort = v.ingekort; b.stap = tussen(b) ? `Deel ${b.deel + 1} van ${b.delen} lezen…` : "Aan het lezen…"; groei();
-    const nr = ++st.nr;
-    await new Promise((klaar, mis) => {
-      const luister = (e) => {
-        const d = e.detail; if (d?.type !== "ai" || d.nr !== nr) return;
-        if (d.t) { b.antwoord = (b.antwoord ?? "") + d.t; groei(); }
-        if (d.fout) { window.removeEventListener("eigenphone", luister); mis(new Error(d.fout)); }
-        if (d.klaar) { window.removeEventListener("eigenphone", luister); klaar(); }
-      };
-      window.addEventListener("eigenphone", luister);
-      b.stop = { abort: () => app.aiStop() };
-      app.aiVraag(nr, JSON.stringify({ messages: v.berichten, max: v.max, temp: v.temp }));
-    });
+    const bij = stukje(b); bij(v); b.stop = new AbortController(); await opToestel(app, v, b.stop.signal, bij);
+  }
+
+  /**
+   * Iets laten schrijven buiten het gesprek om: een voorstel voor een antwoord (voorstel.js) of het ochtendoverzicht (ochtend.js). Geeft
+   * { tekst, bron, voor, na }, of null als er geen model is. `vanzelf`: hij begon er zelf aan, en gaat dus nooit voor een vraag van jou.
+   */
+  let schrijft = null;
+  async function schrijf(klaar, { bij = () => {}, rem = new AbortController(), vanzelf = false } = {}) {
+    if (!st.cloud) await laad();
+    const waar = plek(); if (!waar || (vanzelf && (st.bezig || schrijft))) return null;
+    if (st.bezig) stop(); schrijft?.abort(); schrijft = rem;
+    const uit = { tekst: "" }, vraag = { vraag: klaar.soort, tz: tz(), klaar }, stuk = ({ t, ...rest }) => { Object.assign(uit, rest); if (t) uit.tekst += t; bij(uit); };
+    try {
+      if (waar === "cloud") await vraagCloud(vraag, rem.signal, stuk);
+      else { const v = await api("/api/assistent/vraag", { method: "POST", body: vraag }); if (rem.signal.aborted) return null; stuk(v); if (uit.bron !== undefined) await opToestel(app, v, rem.signal, stuk); }
+      if (uit.bron === undefined) throw new Error("Je servers worden nog bijgewerkt. De assistent kan dit daarna.");
+      return uit;
+    } finally { if (schrijft === rem) schrijft = null; }
   }
 
   async function beantwoord(b) {
     const waar = plek(); if (!waar) return;
-    st.bezig = b; b.stap = "Even zoeken…"; teken();
+    schrijft?.abort(); st.bezig = b; b.stap = "Even zoeken…"; teken();
     try {
       if (b.over) await vatSamen(b, waar); else await (waar === "telefoon" ? opTelefoon : inCloud)(b, { vraag: b.vraag, tz: tz(), gesprek: eerder(b) });
       if (tussen(b)) b.antwoord = ""; // onderweg gestopt: hoofdpunten van een deel zijn nog geen samenvatting
@@ -267,7 +258,7 @@ export function createAssistent({ api, esc, section, vandaag, openers }) {
   function tekenInstellingen() {
     const c = st.cloud, t = telefoon();
     if (!c) { root.innerHTML = `<h2>Assistent</h2><p class="error">${esc(st.fout)}</p>`; return; }
-    const over = root.querySelector("textarea")?.value ?? c.mijn.over, aan = (s) => c.mijn.soorten.includes(s), soorten = Object.entries(SOORT).filter(([s]) => s !== "werk" || c.werk);
+    const over = root.querySelector("textarea[name=over]")?.value ?? c.mijn.over, aan = (s) => c.mijn.soorten.includes(s), soorten = Object.entries(SOORT).filter(([s]) => s !== "werk" || c.werk);
     root.innerHTML = `<h2>Assistent</h2><p class="muted">Je eigen AI. Vragen en antwoorden gaan naar geen enkele AI-dienst en worden niet bewaard.</p>
       ${t ? `<h3 data-state="${telModel(t) ? "Aan" : "Uit"}">Op deze telefoon</h3>${t.kan ? `<div>${teKiezen(t.modellen, t.gekozen).map((m) => modelRegel({ ...m, aanrader: m.id === t.aanrader }, "telefoon", m.id === t.gekozen)).join("")}
         <label class="switch"><input type="checkbox" id="aiWifi" ${t.wifi ? "checked" : ""}><span><b>Alleen via wifi ophalen</b></span></label></div>` : `<p>${esc(t.reden)}</p>`}` : ""}
@@ -276,8 +267,10 @@ export function createAssistent({ api, esc, section, vandaag, openers }) {
       <h3 data-state="${soorten.filter(([s]) => aan(s)).length}/${soorten.length}">Wat hij mag lezen</h3><div class="phone-block">${soorten.map(([s, [naam]]) => `<label class="switch"><input type="checkbox" data-soort="${s}" ${aan(s) ? "checked" : ""}><span><b>${naam}</b></span></label>`).join("")}</div>
       <h3 data-state="${LENGTE[c.mijn.lengte]}">Hoe hij antwoordt</h3><form class="form narrow-form" id="aiMijn"><div class="seg">${Object.entries(LENGTE).map(([k, n]) => `<label><input type="radio" name="lengte" value="${k}" ${k === c.mijn.lengte ? "checked" : ""}> ${n}</label>`).join("")}</div>
         <label>Over jou<textarea name="over" rows="3" maxlength="500" placeholder="Bijvoorbeeld: ik woon in Utrecht en heb twee kinderen.">${esc(over)}</textarea><small>Dit weet hij dan bij elke vraag.</small></label><button class="primary">Opslaan</button></form>
+      <h3 data-state="${gedrag().is("ochtend", "uit") && gedrag().is("antwoord", "nee") ? "Uit" : "Aan"}">Wat hij klaarzet</h3><div id="aiKlaar"></div><form class="form narrow-form" id="aiStijl"><label>Hoe jij schrijft<textarea name="stijl" rows="2" maxlength="500" placeholder="Bijvoorbeeld: kort en vrolijk, zonder moeilijke woorden.">${esc(c.mijn.stijl ?? "")}</textarea><small>Daar houdt hij rekening mee in een voorstel. De aanhef en de groet neemt hij over van je vorige mail aan diezelfde persoon.</small></label><button class="primary">Opslaan</button></form>
       ${c.mijn.onthoud ? `<h3 data-state="${c.mijn.onthoud.length || "Niets"}">Wat hij onthoudt</h3><div>${c.mijn.onthoud.length ? `<ul class="feature-list">${c.mijn.onthoud.map((x, i) => `<li><span class="grow">${esc(x)}</span><button type="button" class="ghost" data-vergeet="${i}" aria-label="Vergeten: ${esc(x)}">Vergeten</button></li>`).join("")}</ul>` : ""}<p class="muted">Zeg in een gesprek bijvoorbeeld: Onthoud dat ik geen vlees eet.</p></div>` : ""}`;
     root.insertAdjacentHTML("beforeend", `<h3 data-state="${zwevendAan() ? "Aan" : "Uit"}">Zwevend icoon</h3><div class="phone-block"><label class="switch"><input type="checkbox" id="aiZwevend" ${zwevendAan() ? "checked" : ""}><span><b>Icoon op elk scherm</b><small>Opent de assistent over het scherm waar je bent. Geldt voor dit toestel.</small></span></label></div>`);
+    root.querySelector("#aiKlaar").replaceWith(gedrag().vak); gedrag().toon();
     foldSections(root, fold);
     if (root.querySelector("#aiDirect")) root.querySelector("#aiDirect").onchange = (e) => zetDirect(e.target.checked);
     if (root.querySelector("#aiTerug")) root.querySelector("#aiTerug").onchange = (e) => zetTerug(e.target.checked);
@@ -286,6 +279,7 @@ export function createAssistent({ api, esc, section, vandaag, openers }) {
     if (root.querySelector("#aiWifi")) root.querySelector("#aiWifi").onchange = (e) => app.aiWifi(e.target.checked);
     const bewaar = async (body) => { st.cloud.mijn = await api("/api/assistent/mijn", { method: "PUT", body }); };
     root.querySelector("#aiMijn").onsubmit = async (e) => { e.preventDefault(); const f = e.target.elements; try { await bewaar({ lengte: f.lengte.value, over: f.over.value }); melding("Opgeslagen."); tekenInstellingen(); } catch (err) { melding(err.message); } };
+    root.querySelector("#aiStijl").onsubmit = async (e) => { e.preventDefault(); try { await bewaar({ stijl: e.target.elements.stijl.value }); melding("Opgeslagen."); } catch (err) { melding(err.message); } };
     root.querySelectorAll("[data-soort]").forEach((el) => { el.onchange = async () => { try { await bewaar({ soorten: [...[...root.querySelectorAll("[data-soort]:checked")].map((x) => x.dataset.soort), ...(!c.werk && aan("werk") ? ["werk"] : [])] }); } catch (err) { el.checked = !el.checked; melding(err.message); } }; });
   }
   root.addEventListener("click", async (e) => {
@@ -312,9 +306,12 @@ export function createAssistent({ api, esc, section, vandaag, openers }) {
     async toon() { teken(); await laad(); if (!st.bezig) teken(false); volg(); if (plek() && matchMedia("(hover: hover)").matches) veld.focus(); },
     /** Met één tik een mail, notitie of gesprek laten samenvatten (samenvatten.js). */
     samenvat(over, tekst) { if (!plek()) return; if (st.bezig) stop(); const b = { vraag: tekst, over }; st.beurten.push(b); beantwoord(b); },
+    schrijf,
+    /** Is er een model dat nu kan schrijven? */
+    async kan() { if (!st.cloud) await laad(); return !!plek(); },
     async settings(name) { if (name !== "assistent") return; await laad(); tekenInstellingen(); volg(); },
   };
 }
 
 /** Hoe dit onderdeel in de app komt: zie index.js. */
-export const onderdeel = { maak: (c, delen) => createAssistent({ ...c, vandaag: delen.vandaag }), instellingen: (d, naam) => d.settings(naam) };
+export const onderdeel = { maak: (c, delen) => createAssistent({ ...c, vandaag: delen.vandaag, gedrag: () => delen.assistentgedrag }), instellingen: (d, naam) => d.settings(naam) };

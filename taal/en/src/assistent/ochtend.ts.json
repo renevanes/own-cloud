@@ -1,0 +1,22 @@
+{
+ "Nu bezig: {0}, tot {1}.": "Happening now: {0}, until {1}.",
+ "Daarna heb je nog één afspraak: {0} om {1}.": "After that you have one more appointment: {0} at {1}.",
+ "Vandaag heb je één afspraak: {0} om {1}.": "You have one appointment today: {0} at {1}.",
+ "Vandaag heb je nog twee afspraken: {0} om {1} en {2} om {3}.": "You have two appointments left today: {0} at {1} and {2} at {3}.",
+ "Vandaag heb je nog {0} afspraken. De eerste is {1} om {2}, de laatste {3} om {4}.": "You have {0} appointments left today. The first is {1} at {2}, the last {3} at {4}.",
+ "Let op: {0} en {1} vallen samen.": "Note: {0} and {1} overlap.",
+ "De hele dag: {0}.": "All day: {0}.",
+ "Eén taak is te laat: {0}.": "One task is overdue: {0}.",
+ "Eén taak voor vandaag: {0}.": "One task for today: {0}.",
+ "Er zijn {0} taken te laat.": "{0} tasks are overdue.",
+ "Er zijn {0} taken te doen, waarvan {1} te laat.": "There are {0} tasks to do, {1} of them overdue.",
+ "Er zijn {0} taken voor vandaag.": "There are {0} tasks for today.",
+ "{0} wacht op je antwoord over {1}.": "{0} is waiting for your reply about {1}.",
+ "{0} wacht op je antwoord.": "{0} is waiting for your reply.",
+ "{0} wacht op je antwoord op {1} mails.": "{0} is waiting for your reply to {1} emails.",
+ "{0} wachten op je antwoord.": "{0} are waiting for your reply.",
+ "{0}, {1} en nog {2} anderen wachten op je antwoord.": "{0}, {1} and {2} others are waiting for your reply.",
+ "Het overzicht staat uit of toont alleen de feiten": "The overview is off or shows only the facts",
+ "Er is vandaag niets te vertellen": "There is nothing to tell today",
+ "{0} vraagt in een mail: {1}": "{0} asks in an email: {1}"
+}

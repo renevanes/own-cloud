@@ -1,0 +1,21 @@
+{
+ "Ja, dat is goed": "Yes, that is fine",
+ "Nee, dat lukt niet": "No, that does not work",
+ "Ander moment": "Another time",
+ "Meer weten": "Know more",
+ "Ik kom erop terug": "I will get back to it",
+ "Bedankt": "Thanks",
+ "Antwoord voorstellen": "Suggest a reply",
+ "Vast antwoord als basis": "Saved reply as a basis",
+ "Zonder vast antwoord": "Without a saved reply",
+ "Wat wil je antwoorden?": "What do you want to reply?",
+ "Bijvoorbeeld: woensdag kan wel": "For example: Wednesday works",
+ "Wat hij erbij moet zeggen": "What it should add",
+ "Zet in mijn antwoord": "Put in my reply",
+ "Hij leest alleen deze mail en verstuurt niets. Dat doe je zelf, nadat je het hebt nagelezen.": "It reads only this email and sends nothing. You do that yourself, after reading it through.",
+ "Je hebt dan al: {0}, {1} tot {2}": "You already have: {0}, {1} to {2}",
+ "Je bent vrij: {0}": "You are free: {0}",
+ "Er kwam geen voorstel. Probeer het opnieuw, of zeg er iets bij.": "No suggestion came. Try again, or add something.",
+ "Kijk dit na, het staat niet in de mail: {0}.": "Check this, it is not in the email: {0}.",
+ "Vul zelf in wat tussen haken staat.": "Fill in what is in brackets yourself."
+}

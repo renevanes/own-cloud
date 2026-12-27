@@ -11,6 +11,7 @@ Er is geen poort en geen netwerk.
 | `bouw.sh` | bouwt `jni/arm64-v8a/libllm.so` (telefoon en arm-server) en `linux-x64/llm` (gewone server) en werkt `SHA256SUMS` bij |
 | `test.sh` | test de motor met kleine nepmodellen (`mk-testmodel.py`) |
 | `proef.mjs` | vragen aan een echt model, met snelheid en geheugen; draait in de CI (`.github/workflows/ai-proef.yml`) |
+| `proef-klaarzet.mjs` | wat de assistent klaarzet (overzicht, voorstel voor een antwoord), met de opdracht en de controle van de app; draait mee in `proef.mjs` |
 | `modellen.json` | welke modellen we aanbieden (naam, uitleg, geheugen), voor server en app samen; `model` is de sleutel in `kern/ai-modellen.json` |
 | `licenties/` | llama.cpp en musl; gaan mee in de app |
 

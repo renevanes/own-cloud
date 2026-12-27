@@ -33,12 +33,13 @@ function alsAfspraak(p) {
  * Welke blokken er staan en in welke volgorde, kiest iedereen zelf (indeling.js).
  * Bovenaan een regel om snel iets toe te voegen (snel.js). Alles komt uit de gewone onderdelen; er is geen eigen opslag.
  */
-export function createVandaag({ api, esc, taken, agenda, post, metTerugknop, postvakken, openers, indeling, openstaand, herinneringen, omgevingen, gedrag }) {
+export function createVandaag({ api, esc, taken, agenda, post, metTerugknop, postvakken, openers, indeling, openstaand, herinneringen, ochtend, omgevingen, gedrag }) {
   const $ = (s, el = document) => el.querySelector(s), tab = $("#tab-vandaag"), form = $("#snelForm"), veld = form.elements.zin, uitleg = $("#snelUitleg");
   const st = { agenda: { items: [] }, taken: { items: [], totaal: 0 }, mail: { items: [] }, thuis: { items: [] }, notities: { items: [] }, fotos: { items: [] }, kleur: new Map(), geladen: false };
   const lijst = { agenda: $("#dagAgenda"), taken: $("#dagTaken"), mail: $("#dagMail"), thuis: $("#dagThuis"), notities: $("#dagNotities"), fotos: $("#dagFotos") };
   const beeld = naastElkaar({ id: "dag", knop: $("#dagWeergave"), vak: tab, meer: { href: "#instellingen/indeling", tekst: "Indeling" }, klaar: () => teken() });
   metsel(tab.querySelectorAll("[data-blok]"));
+  const ochtendBlok = tab.querySelector('[data-blok="ochtend"]'); ochtendBlok.onclick = (e) => ochtend().tik(e);
   let beurt = 0, andere = null; // andere = zelf gekozen: "taak" of "afspraak"
 
   // ───────── De drie lijstjes ─────────
@@ -46,6 +47,7 @@ export function createVandaag({ api, esc, taken, agenda, post, metTerugknop, pos
     if (tab.hidden || $("#app").hidden) return;
     const mijn = ++beurt, nu = new Date(), begin = new Date(nu.getFullYear(), nu.getMonth(), nu.getDate()), overmorgen = new Date(begin); overmorgen.setDate(begin.getDate() + 2);
     const als = (blok, haal, leeg = { items: [] }) => (indeling().blokken().includes(blok) ? haal() : leeg);
+    void als("ochtend", () => ochtend().haal().then(teken, () => {}), null); // de rest van de dag wacht niet op het overzicht
     const [ev, ag, ta, ma, no, fo, th, he] = await Promise.allSettled([als("agenda", () => api(`/api/events?from=${begin.getTime()}&to=${overmorgen.getTime()}`), []), als("agenda", () => api("/api/calendars"), []), als("taken", () => api(`/api/taken?tot=${dagVan(nu)}&aantal=20`)), als("mail", () => api(`/api/mail/messages?folder=inbox&limit=50${postvakken.meer() ? "&postvak=alle" : ""}`), []),
       als("notities", () => api("/api/notities?aantal=6")), als("fotos", () => api("/api/photos?limit=6"), []), als("thuis", () => api("/api/gezin/vandaag")), als("herinnering", () => herinneringen().haal())]);
     if (mijn !== beurt || lijst.taken.querySelector(".veegt") || lijst.mail.querySelector(".veegt")) return; // niet onder je vinger vandaan
@@ -70,7 +72,7 @@ export function createVandaag({ api, esc, taken, agenda, post, metTerugknop, pos
     const geef = (aantal) => Object.fromEntries(LIJSTJES.map((n) => [n, aantal[namen.indexOf(n)] ?? 0]));
     if (!phoneScreen()) return geef(tellen.map((n) => Math.min(n, beeld.staat() ? 8 : 6)));
     const uit = tellen.map(() => 0), zoom = Number(getComputedStyle(document.body).zoom) || 1;
-    let over = Math.max(namen.length, Math.floor((schermHoogte() / zoom - 266 - 42 * namen.length - ($("#dagInrichten").hidden ? 0 : $("#dagInrichten").offsetHeight / zoom + 8) - (blokken.includes("fotos") ? 130 : 0) - (st.herinnering?.items.length ? 76 : 0)) / 58));
+    let over = Math.max(namen.length, Math.floor((schermHoogte() / zoom - 266 - 42 * namen.length - ($("#dagInrichten").hidden ? 0 : $("#dagInrichten").offsetHeight / zoom + 8) - (blokken.includes("fotos") ? 130 : 0) - (st.herinnering?.items.length ? 76 : 0) - (ochtendBlok.hidden ? 0 : ochtendBlok.offsetHeight / zoom + 12)) / 58));
     for (const n of tellen) if (!n) over--; // "Geen …" neemt ook een regel
     for (let gaf = true; gaf && over > 0;) { gaf = false; for (let i = 0; i < namen.length && over > 0; i++) if (uit[i] < tellen[i]) { uit[i]++; over--; gaf = true; } }
     return geef(uit.map((n, i) => Math.max(n, Math.min(1, tellen[i]))));
@@ -90,6 +92,7 @@ export function createVandaag({ api, esc, taken, agenda, post, metTerugknop, pos
     if (!st.geladen) return;
     tab.querySelector('[data-blok="thuis"]').hidden = !st.thuis.items.length || !indeling().blokken().includes("thuis"); // niets thuis te doen: geen leeg blok
     tab.querySelector('[data-blok="herinnering"]').hidden = !indeling().blokken().includes("herinnering") || !herinneringen().regel($("#dagHerinnering"), st.herinnering);
+    ochtendBlok.hidden = !indeling().blokken().includes("ochtend") || !ochtend().teken();
     const { agenda: na, taken: nt, mail: nm, thuis: nh, notities: nn } = verdeel(), morgen = new Date(); morgen.setHours(24, 0, 0, 0);
     const leeg = (d, tekst) => `<li class="dag-leeg">${esc(d.fout ?? tekst)}</li>`;
     const meer = (naam, over) => { const a = $(`[data-meer="${naam}"]`); a.textContent = over > 0 ? `Nog ${over}` : "Alles"; };
@@ -169,8 +172,8 @@ export function createVandaag({ api, esc, taken, agenda, post, metTerugknop, pos
   setInterval(refresh, 60_000);
   document.addEventListener("visibilitychange", () => { if (!document.hidden) refresh(); });
   addEventListener("resize", () => { if (!tab.hidden) teken(); });
-  return { refresh, ververs: refresh, voegToe, aanpassen, show() { teken(); void openstaand().bij().then(teken); return refresh(); } };
+  return { refresh, ververs: refresh, teken, voegToe, aanpassen, show() { teken(); void openstaand().bij().then(teken); return refresh(); } };
 }
 
 /** Hoe dit onderdeel in de app komt: zie index.js. */
-export const onderdeel = { maak: (c, delen) => createVandaag({ ...c, omgevingen: () => delen.omgevingen, gedrag: () => delen.agendagedrag, indeling: () => delen.indeling, openstaand: () => delen.doen, herinneringen: () => delen.herinneringen, taken: delen.taken, postvakken: delen.postvakken, agenda: { ...c.agenda, verborgen: delen.gezin.hidden, erin: async () => { const id = await delen.omgevingen.thuis("agenda"); return id ? { calendar_id: id } : {}; } } }) };
+export const onderdeel = { maak: (c, delen) => createVandaag({ ...c, omgevingen: () => delen.omgevingen, gedrag: () => delen.agendagedrag, indeling: () => delen.indeling, openstaand: () => delen.doen, herinneringen: () => delen.herinneringen, ochtend: () => delen.ochtend, taken: delen.taken, postvakken: delen.postvakken, agenda: { ...c.agenda, verborgen: delen.gezin.hidden, erin: async () => { const id = await delen.omgevingen.thuis("agenda"); return id ? { calendar_id: id } : {}; } } }) };

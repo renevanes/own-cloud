@@ -4,6 +4,7 @@
  *
  *   /vraag     maakt van een vraag wat het model moet lezen; de telefoon rekent daarna zelf
  *   /antwoord  doet dat ook, en laat het model op deze server antwoorden (als stroom, stukje voor stukje)
+ *   /ochtend   de feiten voor het overzicht op Vandaag en welke mail op je antwoord wacht, zonder model (klaarzet.ts)
  */
 import { Readable } from "node:stream";
 import type { FastifyInstance, FastifyRequest } from "fastify";
@@ -22,6 +23,7 @@ import { antwoord, fail, motorKan, stopMotor, wachtrij, type Bericht } from "./m
 import { aanrader, drainModel, gekozen, geheugen, inGebruik, kiesModel, MODELLEN, opvolger, past, stand, stopOphalen } from "./modellen.js";
 import { meldNieuwer } from "./nieuwer.js";
 import { openOmgeving } from "../omgevingen/index.js";
+import { klaarBody, klaarRoutes, klaarTekst, type Klaar } from "./klaarzet.js";
 import { MAX_DELEN, samenvatting, STUKKEN, type Over } from "./samenvatten.js";
 import { spraakRonde, spraakRoutes, spraakStand, stopSpraak } from "./spraak.js";
 
@@ -30,8 +32,8 @@ const LENGTE = { kort: 220, normaal: 450, uitgebreid: 1000 } as const;
 type Lengte = keyof typeof LENGTE;
 /** `kent`: de soorten die er waren toen je koos. Stond toen alles aan, dan staat een nieuwe soort dat ook; anders kies je die zelf. */
 const EERST: Soort[] = ["agenda", "taken", "mail", "notities", "contacten", "bestanden"];
-/** `onthoud`: wat je hem vroeg te onthouden ("onthoud dat ik geen vlees eet"). */
-interface Mijn { soorten: Soort[]; over: string; lengte: Lengte; onthoud: string[] }
+/** `onthoud`: wat je hem vroeg te onthouden ("onthoud dat ik geen vlees eet"). `stijl`: hoe jij schrijft, voor een voorstel bij een mail. */
+interface Mijn { soorten: Soort[]; over: string; lengte: Lengte; onthoud: string[]; stijl: string }
 const ONTHOUD_MAX = 40;
 /** Dit hoort in de kluis: wat hier staat kan de server lezen en leest het model bij elke vraag. */
 const GEHEIM = /\b(wachtwoord(en)?|password|pincode|pin-?code|cvc|cvv|bsn|burgerservicenummer|herstelcode|wachtzin|passphrase)\b|\b[A-Z]{2}\d{2} ?[A-Z]{4}[ \d]{8,}/i;
@@ -41,7 +43,7 @@ function mijn(me: number): Mijn {
   let v: Partial<Mijn> & { kent?: Soort[] } = {};
   try { v = JSON.parse(getSetting(sleutel(me)) ?? "{}") as Partial<Mijn>; } catch { /* onleesbaar: dan de standaard */ }
   const kent = v.kent ?? EERST, alles = kent.every((s) => v.soorten?.includes(s));
-  return { soorten: Array.isArray(v.soorten) ? SOORTEN.filter((s) => v.soorten!.includes(s) || (alles && !kent.includes(s))) : [...SOORTEN], over: typeof v.over === "string" ? v.over : "", lengte: v.lengte && v.lengte in LENGTE ? v.lengte : "normaal", onthoud: Array.isArray(v.onthoud) ? v.onthoud.filter((x) => typeof x === "string") : [] };
+  return { soorten: Array.isArray(v.soorten) ? SOORTEN.filter((s) => v.soorten!.includes(s) || (alles && !kent.includes(s))) : [...SOORTEN], over: typeof v.over === "string" ? v.over : "", lengte: v.lengte && v.lengte in LENGTE ? v.lengte : "normaal", onthoud: Array.isArray(v.onthoud) ? v.onthoud.filter((x) => typeof x === "string") : [], stijl: typeof v.stijl === "string" ? v.stijl : "" };
 }
 
 /** Het nieuwste eerst, en hooguit 1200 tekens: een klein model leest langzaam. */
@@ -51,9 +53,9 @@ function onthouden(l: string[]): string {
   return uit.join("\n");
 }
 
-type Vraag = { vraag: string; gesprek?: { rol: "ik" | "assistent"; tekst: string }[]; tz?: string; over?: Over };
+type Vraag = { vraag: string; gesprek?: { rol: "ik" | "assistent"; tekst: string }[]; tz?: string; over?: Over; klaar?: Klaar };
 const vraagBody = object({ vraag: { ...string(4000), minLength: 1 }, tz: string(100), gesprek: list(object({ rol: { enum: ["ik", "assistent"] }, tekst: string(8000) }, ["rol", "tekst"]), 40),
-  over: object({ soort: { enum: STUKKEN }, id: string(60), deel: integer(0, MAX_DELEN), punten: list(string(2000), MAX_DELEN) }, ["soort", "id"]) }, ["vraag"]);
+  over: object({ soort: { enum: STUKKEN }, id: string(60), deel: integer(0, MAX_DELEN), punten: list(string(2000), MAX_DELEN) }, ["soort", "id"]), klaar: klaarBody }, ["vraag"]);
 
 /** Alles wat het model te lezen krijgt. Hoe minder, hoe sneller: een kleine server leest maar een paar woorden per seconde. */
 export function opstellen(me: number, b: Vraag, ruimte: number, nu?: number, taal = "nl", app = false, over: number[] = [], omgeving?: number) {
@@ -75,14 +77,16 @@ Je kunt alleen lezen en schrijven in dit gesprek: je kunt niets versturen, wijzi
   return { berichten, bronnen: g.bronnen, max: LENGTE[m.lengte], temp: g.bronnen.length ? 0.1 : 0.4 }; // bij vragen over je gegevens liever letterlijk dan mooi
 }
 
-/** Een vraag over al je gegevens, of (met `over`) een samenvatting van één stuk. `snel`: mag het model per keer wat meer lezen? */
+/** Een vraag over al je gegevens, of (met `over`) een samenvatting van één stuk, of (met `klaar`) iets wat hij voor je klaarzet. `snel`: mag het model per keer wat meer lezen? */
 async function klaarzetten(req: FastifyRequest, b: Vraag, snel: boolean) {
+  if (b.klaar) return klaarTekst(req, b.klaar, { tz: b.tz, ruimte: snel ? 5000 : 2500, ...mijn(uid(req)) });
   if (b.over) return samenvatting(uid(req), b.over, { tz: checkZone(b.tz || "Europe/Amsterdam"), ruimte: snel ? 6000 : 3000, taal: taalVan(req) });
   const over = await notitiesOverBinnen(uid(req), b.vraag, 4000);
   return opstellen(uid(req), b, snel ? 3600 : 2400, undefined, taalVan(req), inApp(req), over, openOmgeving(req, uid(req)));
 }
 const inApp = (req: FastifyRequest) => / EigenCloudApp\//.test(req.headers["user-agent"] ?? "");
-const bezig = new Set<number>();
+/** Wie er nu een antwoord krijgt. Het ochtendoverzicht schrijft hij uit zichzelf: dat stopt zodra je zelf iets vraagt. */
+const bezig = new Map<number, { stop: AbortController; vanzelf: boolean }>();
 export function assistentRoutes(app: FastifyInstance) {
   app.addHook("preHandler", requireAuth);
   const wijzigbaar = () => { const why = runtime.featuresBlocked(); if (why) throw fail(503, why); };
@@ -94,10 +98,10 @@ export function assistentRoutes(app: FastifyInstance) {
       ...(eigenaar ? { modellen: MODELLEN.map((x) => ({ id: x.id, naam: x.naam, versie: x.versie, uitleg: x.uitleg, grootte: x.grootte, past: kan && past(x, mem.totaal), opvolger: opvolger(x, mem.totaal)?.id ?? null })), aanrader: (kan && aanrader(mem.totaal)?.id) || null, geheugen: mem.totaal } : {}),
     };
   });
-  app.put<{ Body: Partial<Mijn> }>("/api/assistent/mijn", { schema: { body: object({ soorten: list({ enum: SOORTEN }, 10), over: string(500), lengte: { enum: Object.keys(LENGTE) }, onthoud: list(string(200), ONTHOUD_MAX) }) } }, async (req) => {
+  app.put<{ Body: Partial<Mijn> }>("/api/assistent/mijn", { schema: { body: object({ soorten: list({ enum: SOORTEN }, 10), over: string(500), stijl: string(500), lengte: { enum: Object.keys(LENGTE) }, onthoud: list(string(200), ONTHOUD_MAX) }) } }, async (req) => {
     wijzigbaar();
     const me = uid(req), nieuw = { ...mijn(me), ...req.body };
-    nieuw.over = nieuw.over.replace(/\s+/g, " ").trim();
+    nieuw.over = nieuw.over.replace(/\s+/g, " ").trim(); nieuw.stijl = nieuw.stijl.replace(/\s+/g, " ").trim();
     if (req.body.onthoud) {
       nieuw.onthoud = [...new Set(req.body.onthoud.map((x) => x.replace(/\s+/g, " ").trim()).filter(Boolean))];
       if (nieuw.onthoud.some((x) => GEHEIM.test(x))) throw fail(400, "Zet wachtwoorden, pincodes en zulke nummers in de Kluis. Daar kan alleen jij erbij.");
@@ -115,6 +119,7 @@ export function assistentRoutes(app: FastifyInstance) {
   });
 
   spraakRoutes(app, wijzigbaar);
+  klaarRoutes(app, wijzigbaar, (me) => mijn(me).soorten);
 
   app.post<{ Body: Vraag }>("/api/assistent/vraag", { schema: { body: vraagBody } }, async (req) => klaarzetten(req, req.body, true));
 
@@ -123,18 +128,19 @@ export function assistentRoutes(app: FastifyInstance) {
     if (!gekozen()) throw fail(409, "De assistent staat nog niet aan in je cloud");
     if (!motorKan()) throw fail(501, "De assistent werkt niet op dit soort server");
     if (!model) throw fail(409, "Het model voor de assistent wordt nog opgehaald");
-    if (bezig.has(me)) throw fail(429, "De assistent is nog bezig met je vorige vraag");
-    bezig.add(me);
-    const v = await klaarzetten(req, req.body, model.kernen > 1).catch((e) => { bezig.delete(me); throw e; }), stop = new AbortController();
+    const loopt = bezig.get(me), stop = new AbortController(), beurt = { stop, vanzelf: req.body.klaar?.soort === "ochtend" }, los = () => { if (bezig.get(me) === beurt) bezig.delete(me); };
+    if (loopt && (!loopt.vanzelf || beurt.vanzelf)) throw fail(429, "De assistent is nog bezig met je vorige vraag");
+    loopt?.stop.abort(); bezig.set(me, beurt);
+    const v = await klaarzetten(req, req.body, model.kernen > 1).catch((e) => { los(); throw e; });
     const uit = new Readable({ read() {}, destroy(e, klaar) { stop.abort(); klaar(e); } });
     const stuur = (o: object) => { if (!uit.destroyed) uit.push(`data: ${JSON.stringify(o)}\n\n`); };
     maakPlaats();
-    stuur({ bronnen: v.bronnen, wachtend: wachtrij(), ...("delen" in v ? { delen: v.delen, ingekort: v.ingekort } : {}) });
+    stuur({ bronnen: v.bronnen, wachtend: wachtrij(), ...("delen" in v ? { delen: v.delen, ingekort: v.ingekort } : {}), ...("bron" in v ? { bron: v.bron, voor: v.voor, na: v.na } : {}) });
     // Het lezen van een vraag kan even duren; een teken van leven houdt de verbinding open.
     const leeft = setInterval(() => { if (!uit.destroyed) uit.push(": ..\n\n"); }, 10_000);
     void antwoord(model, v.berichten, v, (t) => stuur({ t }), stop.signal)
       .then((r) => stuur({ klaar: true, ...r }), (e: Error & { statusCode?: number }) => { if (!e.statusCode) console.error("assistent:", e.message); stuur({ fout: vertaalBericht(taalVan(req), e.statusCode ? e.message : "De assistent kon geen antwoord geven. Probeer het opnieuw.") }); })
-      .finally(() => { clearInterval(leeft); bezig.delete(me); if (!uit.destroyed) uit.push(null); });
+      .finally(() => { clearInterval(leeft); los(); if (!uit.destroyed) uit.push(null); });
     return reply.type("text/event-stream; charset=utf-8").header("X-Accel-Buffering", "no").send(uit);
   });
 

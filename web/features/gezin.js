@@ -189,7 +189,7 @@ export function createGezin({ api, esc, me, omgevingen, reloadShared, openAlbum,
   }
 
   const show = (work) => () => work().catch((err) => { open(`${head("Dat lukte niet")}${fault}`); failed(err); });
-  return { refresh, hidden, from, deel: (wat) => show(() => people(wat))(), invites: () => invites.length, calendars: show(calendars), albums: show(albums), album, shareAlbum, pick: (a) => show(() => pick(a))(), photo: (p, now) => show(() => photo(p, now))() };
+  return { refresh, hidden, verborgen: () => [...readHidden()], from, deel: (wat) => show(() => people(wat))(), invites: () => invites.length, calendars: show(calendars), albums: show(albums), album, shareAlbum, pick: (a) => show(() => pick(a))(), photo: (p, now) => show(() => photo(p, now))() };
 }
 
 /** Hoe dit onderdeel in de app komt: zie index.js. */

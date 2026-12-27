@@ -88,5 +88,10 @@
   "Deel {0} van {1} lezen…": "Reading part {0} of {1}…",
   "Zal ik dit onthouden?": "Shall I remember this?",
   "Wie moet mij nog betalen?": "Who still has to pay me?",
-  "De processor van deze server kan geen taalmodel draaien. Op een Raspberry Pi heb je daar een model 5 voor nodig. Op je telefoon kan het wel, in de app.": "The processor of this server can't run a language model. On a Raspberry Pi you need a model 5 for that. It does work on your phone, in the app."
+  "De processor van deze server kan geen taalmodel draaien. Op een Raspberry Pi heb je daar een model 5 voor nodig. Op je telefoon kan het wel, in de app.": "The processor of this server can't run a language model. On a Raspberry Pi you need a model 5 for that. It does work on your phone, in the app.",
+  "Je servers worden nog bijgewerkt. De assistent kan dit daarna.": "Your servers are still being updated. The assistant can do this after that.",
+  "Wat hij klaarzet": "What it prepares",
+  "Hoe jij schrijft": "How you write",
+  "Bijvoorbeeld: kort en vrolijk, zonder moeilijke woorden.": "For example: short and cheerful, without difficult words.",
+  "Daar houdt hij rekening mee in een voorstel. De aanhef en de groet neemt hij over van je vorige mail aan diezelfde persoon.": "It takes this into account in a suggestion. The greeting and closing come from your previous email to the same person."
 }

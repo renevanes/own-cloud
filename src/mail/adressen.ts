@@ -24,7 +24,7 @@ export function formatAddress(a: Addr): string {
 }
 
 /** Alle adressen waarop deze gebruiker zelf mail krijgt: ook met een +toevoeging, en het gekoppelde Gmail-adres. */
-function isMine(userId: number) {
+export function isMine(userId: number) {
   const box = postvak(userId);
   if (box?.kind === "kopie") return (address: string) => address === box.address?.toLowerCase();
   const own = new Set([getUser(userId)?.address.toLowerCase(), bare(senderFor(userId).from), ...(userId === OWNER_ID ? [getSetting("gmail_address")?.toLowerCase()] : [])].filter(Boolean));

@@ -12,10 +12,10 @@ function createLezen({ esc }) {
   });
   return {
     /** De ene regel onder het onderwerp, met rondje en datum zoals in de lijst. Een nieuw bericht begint ingeklapt. */
-    kort(m, rondje, datum) {
+    kort(m, rondje, datum, knoppen = "") {
       reader.classList.remove("meer");
       const aantal = m.thread.length > 1 ? `<span class="lees-aantal">${m.thread.length} berichten</span>` : "";
-      return `<div class="lees-rij"><button type="button" class="lees-kort" aria-expanded="false" title="Afzender en datum">${rondje}<b>${esc(m.from_name || m.from_addr)}</b>${aantal}<span>${esc(datum)}</span>${icoon("rechts", "klein")}</button><button type="button" class="ghost icoonknop" data-samenvat aria-label="Samenvatten">${icoon("samenvatten")}</button></div>`;
+      return `<div class="lees-rij"><button type="button" class="lees-kort" aria-expanded="false" title="Afzender en datum">${rondje}<b>${esc(m.from_name || m.from_addr)}</b>${aantal}<span>${esc(datum)}</span>${icoon("rechts", "klein")}</button>${knoppen}<button type="button" class="ghost icoonknop" data-samenvat aria-label="Samenvatten">${icoon("samenvatten")}</button></div>`;
     },
   };
 }
