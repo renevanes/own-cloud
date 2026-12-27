@@ -73,7 +73,7 @@ export function koppelingRoutes(app: FastifyInstance) {
     const id = crypto.randomUUID(), v = lees(d, req.body.velden), gevonden = d.oauth ? null : await test(id, d, v), nu = Date.now();
     db.prepare("INSERT INTO koppelingen (id, user_id, dienst, naam, velden, gedeeld, gemaakt, gelukt, fout) VALUES (?,?,?,?,?,?,?,?,?)")
       .run(id, me, d.id, req.body.naam?.trim() || gevonden || vertaalBericht(taalVan(req), d.naam, { los: true }), dicht(id, v), deel, nu, d.oauth ? null : nu, d.oauth ? nogAanmelden(d) : null);
-    const hier = d.soort === "bestanden" ? undefined : req.body.bedrijf ?? meerZaken(me).find((z) => z.id === openOmgeving(req, me))?.id; if (hier) zetZaak(me, "koppeling", id, hier);
+    const hier = d.soort === "bestanden" || d.soort === "agenda" ? undefined : req.body.bedrijf ?? meerZaken(me).find((z) => z.id === openOmgeving(req, me))?.id; if (hier) zetZaak(me, "koppeling", id, hier);
     return toon(db.prepare("SELECT * FROM koppelingen WHERE id = ?").get(id) as Rij, me);
   });
   app.patch<{ Params: { id: string }; Body: { naam?: string; velden?: Velden; gedeeld?: boolean; bedrijf?: number } }>("/api/koppelingen/:id", { schema: { body: object({ naam, velden, gedeeld, bedrijf }) } }, async (req) => {

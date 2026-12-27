@@ -15,6 +15,7 @@ import { runtime } from "./cluster/runtime.js";
 import { db } from "./db.js";
 import { documentenTeLezen } from "./documenttekst.js";
 import { doeNu, gaVerder, magStil, TAKEN, taakStand, zetStil, type Taak } from "./druk.js";
+import { kijkNu } from "./bijhouden/index.js";
 import { bestandenTeHalen, gauw } from "./gdrive/index.js";
 import { gmailConfig, kickGmail, readStatus } from "./gmail/sync.js";
 import { bronnen, kickKopie, stand } from "./mail/kopie.js";
@@ -32,6 +33,7 @@ const NOG: Record<Taak, () => number | null | undefined> = {
   mailkopie: () => (koppelt().length ? koppelt().reduce((n, b) => { const p = stand(b.id).progress; return n + (p ? Math.max(0, p.total - p.done) : 0); }, 0) : null),
   gmail: () => { if (gmailConfig().mode === "uit") return null; const s = readStatus().initialSync; return s ? Math.max(0, s.total - s.done) : 0; },
   gdrive: () => (db.prepare("SELECT 1 FROM gdrive_bron WHERE aan = 1 LIMIT 1").get() ? bestandenTeHalen() : null),
+  bijhouden: () => (db.prepare("SELECT 1 FROM bijhouden_plek WHERE aan = 1 LIMIT 1").get() ? 0 : null),
   fototekst: inRij("media_jobs"),
   scans: inRij("file_text"),
   documenten: documentenTeLezen,
@@ -50,12 +52,14 @@ const FOUT: Partial<Record<Taak, () => string | null>> = {
   mailkopie: () => koppelt().map((b) => stand(b.id).error).find(Boolean) ?? null,
   gmail: () => readStatus().error,
   gdrive: () => (db.prepare("SELECT COALESCE(k.fout, b.fout) AS f FROM gdrive_bron b JOIN koppelingen k ON k.id = b.koppeling_id WHERE b.aan = 1 AND f IS NOT NULL LIMIT 1").pluck().get() as string | undefined) ?? null,
+  bijhouden: () => (db.prepare("SELECT COALESCE(k.fout, b.fout) AS f FROM bijhouden_bron b JOIN koppelingen k ON k.id = b.koppeling_id WHERE b.gekozen = 1 AND f IS NOT NULL LIMIT 1").pluck().get() as string | undefined) ?? null,
 };
 /** Wat niet binnen een paar tellen uit zichzelf begint. De rest kijkt elke tien seconden of er werk is. */
 const BEGIN = new Map<Taak, () => unknown>(Object.entries({
   gmail: () => gmailConfig().mode !== "uit" && kickGmail(),
   mailkopie: () => kickKopie(koppelt().map((b) => b.id)),
   gdrive: () => { db.prepare("UPDATE gdrive_bron SET gekeken = 0, wacht = 0 WHERE aan = 1").run(); gauw(); },
+  bijhouden: () => kijkNu(),
   inpakken: snelInpakken,
 } satisfies Partial<Record<Taak, () => unknown>>) as [Taak, () => unknown][]);
 

@@ -12,6 +12,7 @@ import { purgeLinks } from "./bestanden/delen.js";
 import { drainScans } from "./bestanden/scannen.js";
 import { purgeTrash } from "./bestanden/store.js";
 import { purgeVersies } from "./bestanden/versies.js";
+import { bijhoudenRonde } from "./bijhouden/index.js";
 import { drainBoekhouden } from "./boekhouden/index.js";
 import { volgRonde } from "./calendar/volgen.js";
 import { eindeRonde } from "./delen/einde.js";
@@ -67,6 +68,7 @@ export function vasteRondes(app: FastifyInstance) {
   elke(app, 15 * SEC, "erbij in iets gedeelds", () => erbijRonde());
   elke(app, 15 * SEC, "einde van delen", () => eindeRonde());
   elke(app, 15 * SEC, "inkoop", () => drainInkoop());
+  elke(app, 30 * SEC, "bijhouden", () => bijhoudenRonde());
   elke(app, MIN, "agenda volgen", () => volgRonde());
   elke(app, 5 * MIN, "boekhouden", () => drainBoekhouden());
   elke(app, UUR, "aanmeldingen", () => houdAangemeld());

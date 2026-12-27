@@ -68,7 +68,7 @@ export function maak(id: string, d: Dienst, velden: Velden, na?: (status: number
 
 /** Onthoudt of het nog lukt. Na zelf inloggen (of met een script) betekent 403 dat je daar iets niet mag; de aanmelding is dan nog goed. */
 function onthoud(r: Rij, d: Dienst, status: number) {
-  const mis = status === 401 || (status === 403 && !d.oauth && !d.gebracht);
+  const mis = status === 401 || (status === 403 && !d.oauth && !d.gebracht && !d.deels);
   if (!mis && (status >= 400 || (!r.fout && Date.now() - (r.gelukt ?? 0) < 36e5))) return;
   try {
     if (mis) afgewezen(r, d);

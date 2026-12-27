@@ -7,7 +7,7 @@ import type { Readable } from "node:stream";
 import { db } from "../db.js";
 import { meld } from "../meldingen/index.js";
 
-export const SOORTEN = ["boekhouden", "betalen", "videobellen", "bestanden"] as const;
+export const SOORTEN = ["boekhouden", "betalen", "videobellen", "bestanden", "agenda"] as const;
 export type Soort = (typeof SOORTEN)[number];
 export type Velden = Record<string, string>;
 /** Iets wat iemand invult. `geheim` komt nooit terug op het scherm; `adres` moet een https-adres zijn. */
@@ -29,6 +29,8 @@ export interface Dienst {
   gebracht?: (id: string, v: Velden) => void;
   /** Alleen voor wie hem maakt: dan kan de eigenaar hem niet met iedereen in de cloud delen. */
   alleenJij?: boolean;
+  /** 403 betekent hier dat je één ding niet mag zien; het wachtwoord is dan nog goed. */
+  deels?: boolean;
   /** Na het aanmelden, als alles klopt. */
   klaar?: (userId: number, id: string) => void;
   /** Klopt het wat er is ingevuld? Gooi een fout in gewone taal als het niet klopt. De tekst die terugkomt wordt de naam. */
@@ -59,7 +61,7 @@ export interface Rij { id: string; user_id: number; dienst: string; naam: string
 export const sleutel = () => crypto.createHash("sha256").update(`koppelingen:${config.sessionSecret}`).digest();
 export const dicht = (id: string, v: Velden) => sealJson(sleutel(), v, `koppeling:${id}`).toString("base64");
 export const veldenVan = (r: Pick<Rij, "id" | "velden">): Velden => openJson<Velden>(sleutel(), Buffer.from(r.velden, "base64"), `koppeling:${r.id}`);
-export interface Opties { methode?: "GET" | "POST" | "PUT" | "PATCH" | "DELETE"; json?: unknown; formulier?: Record<string, string>; inhoud?: string | Uint8Array; kop?: Record<string, string>; max?: number; tijd?: number }
+export interface Opties { methode?: "GET" | "POST" | "PUT" | "PATCH" | "DELETE" | "PROPFIND" | "REPORT"; json?: unknown; formulier?: Record<string, string>; inhoud?: string | Uint8Array; kop?: Record<string, string>; max?: number; tijd?: number }
 export interface Uitkomst extends Reactie { ok: boolean; tekst: string; json: <T = unknown>() => T }
 export interface Koppeling { id: string; dienst: Dienst; velden: Velden; haal: (url: string, o?: Opties) => Promise<Uitkomst>;
   /** De inhoud van een groot bestand, als stroom. Lees hem uit of sluit hem af. */

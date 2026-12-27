@@ -23,10 +23,14 @@ import type { EventRow } from "./recurrence.js";
  * Agenda's die zichzelf vullen: een agenda op een webadres (iCal), de schoolvakanties, de feestdagen, en de verjaardagen uit je
  * contacten. Je kunt ze bekijken, delen en een kleur geven, maar er niets in wijzigen: de bron bepaalt wat erin staat.
  * Elke soort levert een iCal-tekst; is die hetzelfde als de vorige keer, dan gebeurt er niets.
+ *
+ * Een agenda van een andere dienst (soort "dienst": Google, iCloud, Nextcloud) vult src/bijhouden; hier staat alleen dat je hem volgt.
  */
 export const VOLGEN_FEATURE = "agenda-volgen-v1";
 export const SOORTEN = ["adres", "vakanties", "feestdagen", "verjaardagen"] as const;
-type Soort = (typeof SOORTEN)[number];
+type Soort = (typeof SOORTEN)[number] | "dienst";
+/** Bijwerken van een agenda van een andere dienst. Gezet door bijhouden/index.ts. */
+export const dienstAgenda = { werkBij: async (_agenda: number): Promise<void> => {} };
 export const REGIOS = ["noord", "midden", "zuid"] as const;
 interface Volg { calendar_id: number; user_id: number; soort: Soort; bron: string; hash: string; gelukt: number | null; volgende: number; fout: string | null }
 
@@ -106,6 +110,7 @@ const zonderStempel = (ics: string) => ics.replace(/^DTSTAMP[:;].*(?:\r?\n[ \t].
 /** Haalt de bron op en werkt de agenda bij. Lukt het niet, dan blijft staan wat er stond. */
 export async function werkBij(id: number, nu = Date.now()): Promise<void> {
   const v = db.prepare("SELECT * FROM agenda_volgen WHERE calendar_id = ?").get(id) as Volg | undefined; if (!v) return;
+  if (v.soort === "dienst") return dienstAgenda.werkBij(id);
   const elke = v.soort === "adres" ? 2 * UUR : v.soort === "vakanties" ? 7 * DAG : DAG;
   try {
     const ics = await inhoud(v, nu), hash = crypto.createHash("sha256").update(zonderStempel(ics)).digest("hex");
@@ -127,10 +132,10 @@ export async function werkBij(id: number, nu = Date.now()): Promise<void> {
   }
 }
 
-const KLEUR: Record<Soort, string> = { adres: "#7a4fa3", vakanties: "#8a5a00", feestdagen: "#a73528", verjaardagen: "#b0406f" };
-const NAAM: Record<Exclude<Soort, "adres">, string> = { vakanties: "Schoolvakanties", feestdagen: "Feestdagen", verjaardagen: "Verjaardagen" };
+const KLEUR: Record<Exclude<Soort, "dienst">, string> = { adres: "#7a4fa3", vakanties: "#8a5a00", feestdagen: "#a73528", verjaardagen: "#b0406f" };
+const NAAM: Record<Exclude<Soort, "adres" | "dienst">, string> = { vakanties: "Schoolvakanties", feestdagen: "Feestdagen", verjaardagen: "Verjaardagen" };
 const uitNaam = (userId: number) => `verjaardagen_uit:${userId}`;
-function maak(userId: number, soort: Soort, naam: string, bron = "", kleur = KLEUR[soort]): number {
+function maak(userId: number, soort: Exclude<Soort, "dienst">, naam: string, bron = "", kleur = KLEUR[soort]): number {
   return db.transaction(() => {
     const id = Number(db.prepare("INSERT INTO calendars (name, color, user_id) VALUES (?, ?, ?)").run(naam, kleur, userId).lastInsertRowid);
     db.prepare("INSERT INTO agenda_volgen (calendar_id, user_id, soort, bron, gemaakt) VALUES (?, ?, ?, ?, ?)").run(id, userId, soort, bron, Date.now());
@@ -179,15 +184,17 @@ export async function volgRonde(nu = Date.now()) {
 export function volgtVan(ids: number[]) {
   const rijen = db.prepare("SELECT * FROM agenda_volgen").all() as Volg[], per = new Map(rijen.map((v) => [v.calendar_id, v]));
   const site = (b: string) => { try { return new URL(b).hostname; } catch { return b; } };
-  return new Map(ids.flatMap((id) => { const v = per.get(id); return v ? [[id, { soort: v.soort, bron: v.soort === "adres" ? site(v.bron) : v.bron, gelukt: v.gelukt, fout: v.fout }] as const] : []; }));
+  const dienst = db.prepare("SELECT k.naam FROM bijhouden_plek p JOIN koppelingen k ON k.id = p.koppeling_id WHERE p.soort = 'agenda' AND p.doel = ?").pluck();
+  const bron = (v: Volg) => (v.soort === "adres" ? site(v.bron) : v.soort === "dienst" ? (dienst.get(v.calendar_id) as string | undefined) ?? "" : v.bron);
+  return new Map(ids.flatMap((id) => { const v = per.get(id); return v ? [[id, { soort: v.soort, bron: bron(v), gelukt: v.gelukt, fout: v.fout }] as const] : []; }));
 }
 
 export function volgenRoutes(app: FastifyInstance) {
   app.addHook("preHandler", requireAuth);
   app.addHook("preHandler", async (req) => { const why = blocked(); if (why && req.method !== "GET") throw bad(why, 409); });
-  app.post<{ Body: { soort: Soort; bron?: string; naam?: string } }>("/api/agenda-volgen", { schema: { body: object({ soort: { enum: [...SOORTEN] }, bron: string(2000), naam: string(120) }, ["soort"]) } }, async (req) => {
+  app.post<{ Body: { soort: (typeof SOORTEN)[number]; bron?: string; naam?: string } }>("/api/agenda-volgen", { schema: { body: object({ soort: { enum: [...SOORTEN] }, bron: string(2000), naam: string(120) }, ["soort"]) } }, async (req) => {
     const me = uid(req), { soort } = req.body; let bron = (req.body.bron ?? "").trim();
-    if ((db.prepare("SELECT COUNT(*) FROM agenda_volgen WHERE user_id = ?").pluck().get(me) as number) >= MAX) throw bad(`Je kunt hooguit ${MAX} agenda's volgen`);
+    if ((db.prepare("SELECT COUNT(*) FROM agenda_volgen WHERE user_id = ? AND soort <> 'dienst'").pluck().get(me) as number) >= MAX) throw bad(`Je kunt hooguit ${MAX} agenda's volgen`);
     if (soort === "adres") bron = veiligAdres(bron).href;
     else if (soort === "vakanties") { if (!(REGIOS as readonly string[]).includes(bron)) throw bad("Kies je regio"); }
     else bron = "";
