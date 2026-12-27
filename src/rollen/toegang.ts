@@ -20,6 +20,8 @@ import { alleKoppelingen } from "../koppelingen/index.js";
 import { sleutelsVan } from "../platform/sleutels.js";
 import { haalWeg, rechtenVan, vanMij } from "../apps/index.js";
 import { postvak, postvakkenVan } from "../postvakken/toegang.js";
+import { vergeet } from "../verbonden/mensen.js";
+import { bijSchaduw, mens } from "../verbonden/schaduw.js";
 import { vertaalBericht } from "../taal/berichten.js";
 import { taalVan } from "../taal/index.js";
 import { gast } from "../groepen/index.js";
@@ -48,8 +50,10 @@ export function overzicht(nu = Date.now()) {
   ];
   return {
     // Gasten van buiten (src/gasten); weghalen staat bij Gasten.
-    gasten: (db.prepare("SELECT g.user_id AS id, u.name AS naam, g.email, g.tot, g.door FROM gasten g JOIN users u ON u.id = g.user_id AND u.status != 'removed' ORDER BY u.name COLLATE NOCASE").all() as { id: number; naam: string; email: string; tot: number | null; door: number }[])
+    gasten: (db.prepare("SELECT g.user_id AS id, u.name AS naam, g.email, g.tot, g.door FROM gasten g JOIN users u ON u.id = g.user_id AND u.status != 'removed' WHERE g.user_id NOT IN (SELECT schaduw FROM verbonden_mensen) ORDER BY u.name COLLATE NOCASE").all() as { id: number; naam: string; email: string; tot: number | null; door: number }[])
       .map(({ door, ...g }) => ({ ...g, door: naam(door), verlopen: !!g.tot && g.tot <= nu })),
+    // Mensen in andere clouds die iemand hier kent (src/verbonden). Wat ze delen staat gewoon bij `delen`.
+    clouds: (db.prepare("SELECT id, user_id, naam, host, gestopt FROM verbonden_mensen ORDER BY naam COLLATE NOCASE, id").all() as { id: string; user_id: number; naam: string; host: string; gestopt: number }[]).map((m) => ({ id: m.id, naam: m.naam, host: m.host, van: naam(m.user_id), gestopt: !!m.gestopt })),
     mensen: listUsers().map((u) => ({ id: u.id, naam: u.name, adres: u.address, status: u.status, eigenaar: u.owner, ...rolVan(u.id, nu), ...(nood?.user_id === u.id ? { noodhulp: stand(nood, nu) } : {}), postvakken: postvakkenVan(u.id).map((p) => p.name), groepen: groepenVan(u.id).map((g) => g.naam) })),
     groepen: alleGroepen().map((g) => ({ id: g.id, naam: g.naam, adres: !!g.adres, leden: ledenVan(g.id).map((l) => naam(l.id)), heeft: delingenVan({ groep: g.id }).filter((d) => d.owner_id === g.id).map((d) => d.kind) })),
     delen: [...delingenVan().filter((d) => d.owner_id !== d.groep_id).map((d) => ({ id: delingId(d), soort: d.kind as string, van: naam(d.owner_id), met: naam(d.groep_id), wijzigen: d.role === "write", open: false, tot: tot.get(delingId(d)) ?? null })),
@@ -112,11 +116,13 @@ export function toegangRoutes(app: FastifyInstance) {
     else if (soort === "vragen") van = db.prepare("UPDATE vragenlijsten SET token = NULL, link_tot = NULL WHERE id = ? AND token IS NOT NULL RETURNING user_id").pluck().get(id) as number | undefined;
     else if (soort === "klantpagina") { const p = db.prepare("SELECT * FROM klant_paginas WHERE id = ? AND token_hash IS NOT NULL").get(id) as Pagina | undefined; if (p) { trekIn(p); van = p.user_id; } }
     else if (soort === "meekijken") van = stopId(id);
+    else if (soort === "clouds") { const m = mens(id); if (m) { van = m.user_id; vergeet(m); } }
     else if (soort === "apps") { van = db.prepare("SELECT user_id FROM apps WHERE id = ?").pluck().get(id) as number | undefined; if (van !== undefined) haalWeg(id); }
     else if (soort === "koppelingen") van = db.prepare("DELETE FROM koppelingen WHERE id = ? RETURNING user_id").pluck().get(id) as number | undefined;
     else if (soort === "sleutels") van = db.prepare("DELETE FROM koppelsleutels WHERE id = ? RETURNING user_id").pluck().get(id) as number | undefined;
     else if (Object.hasOwn(LINKS, soort)) van = db.prepare(`DELETE FROM ${LINKS[soort as keyof typeof LINKS]} WHERE id = ? RETURNING user_id`).pluck().get(id) as number | undefined;
     if (van === undefined) return reply.code(404).send({ error: "Dit is al ingetrokken" });
+    van = bijSchaduw(van)?.user_id ?? van; // deelde iemand uit een andere cloud het, dan gaat het om degene hier die hem kent
     schrijf(me, { soort: "ingetrokken", over: van, detail });
     if (van !== me) meld(van, "delen.ingetrokken", { eigen: true, titel: "De eigenaar van de cloud stopte iets wat jij deelde", tekst: "Bij Samen zie je wat je nog deelt.", link: "instellingen/delen" });
     return { ok: true };

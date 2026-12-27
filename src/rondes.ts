@@ -50,6 +50,7 @@ import { installSeintjes } from "./platform/veranderd.js";
 import { openLijstjes } from "./taken/herhaal.js";
 import { drainReminders, purgeTaken } from "./taken/store.js";
 import { zetKlaar } from "./wegwijzer/index.js";
+import { verbondenRonde } from "./verbonden/ronde.js";
 import { contactRonde } from "./werk/klanten.js";
 import { weekRonde } from "./werk/week.js";
 
@@ -65,6 +66,7 @@ export function vasteRondes(app: FastifyInstance) {
   elke(app, 10 * SEC, "automatisch", () => automatischRonde());
   elke(app, 10 * SEC, "nieuwsbrieven", () => leesNieuwsbrieven());
   elke(app, 10 * SEC, "import", () => drainImports());
+  elke(app, 10 * SEC, "andere clouds", () => verbondenRonde());
   elke(app, 10 * SEC, "fotoverwerking", () => zwaarRonde("fototekst", () => drainMedia()));
   elke(app, 10 * SEC, "scans", () => zwaarRonde("scans", () => drainScans()));
   elke(app, 10 * SEC, "documenten", () => zwaarRonde("documenten", () => drainDocumenten()));

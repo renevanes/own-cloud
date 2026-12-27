@@ -19,6 +19,7 @@ import { schrijf } from "../rollen/logboek.js";
 import { deleteUserData, getUser, INVITE_DAYS, newInviteCode, OWNER_ID, sha256, userRow } from "../users.js";
 import { registreerVertrek } from "../vertrek/index.js";
 import { publicBase } from "../adres.js";
+import { ECHTE_GAST, isSchaduw } from "../verbonden/schaduw.js";
 
 export const GASTEN_CLOUD_FEATURE = "gasten-cloud-v1";
 const DAG = 864e5, MAX_GASTEN = 200, EMAIL = /^[^\s@<>"',;:]{1,64}@[a-z0-9-]+(?:\.[a-z0-9-]+)+$/;
@@ -73,12 +74,12 @@ export function gastenBeheer(app: FastifyInstance) {
   });
   /** Wie je uitnodigde. De eigenaar ziet alle gasten. */
   const lijst = (me: number) => (db.prepare(`SELECT g.user_id AS id, u.name AS naam, g.email, g.tot, g.door, u.status, (SELECT COUNT(*) FROM resource_shares s WHERE s.member_id = g.user_id AND s.status = 'accepted') AS gedeeld,
-    (SELECT MAX(last_used) FROM auth_sessions a WHERE a.user_id = g.user_id) AS laatst FROM gasten g JOIN users u ON u.id = g.user_id AND u.status != 'removed' WHERE ? = ${OWNER_ID} OR g.door = ? ORDER BY u.name COLLATE NOCASE, g.user_id`)
+    (SELECT MAX(last_used) FROM auth_sessions a WHERE a.user_id = g.user_id) AS laatst FROM gasten g JOIN users u ON u.id = g.user_id AND u.status != 'removed' WHERE (? = ${OWNER_ID} OR g.door = ?) AND g.${ECHTE_GAST} ORDER BY u.name COLLATE NOCASE, g.user_id`)
     .all(me, me) as { id: number; naam: string; email: string; tot: number | null; door: number; status: string; gedeeld: number; laatst: number | null }[])
     .map(({ door, ...g }) => ({ ...g, door: door === me ? null : getUser(door)?.name ?? "", verlopen: !!g.tot && g.tot <= Date.now() }));
   const eigen = (req: FastifyRequest) => {
     const id = Number((req.params as { id: string }).id), g = gast(id), me = uid(req), r = userRow(id);
-    if (!g || !r || r.status === "removed" || (me !== OWNER_ID && g.door !== me)) throw fout(404, "Deze gast bestaat niet meer");
+    if (!g || !r || r.status === "removed" || isSchaduw(id) || (me !== OWNER_ID && g.door !== me)) throw fout(404, "Deze gast bestaat niet meer");
     return { id, ...g };
   };
   const link = (req: FastifyRequest, code: string) => `${publicBase(req)}/?uitnodiging=${code}`;
@@ -92,7 +93,7 @@ export function gastenBeheer(app: FastifyInstance) {
     if (!EMAIL.test(email)) throw fout(400, "Dat is geen mailadres");
     if (config.mailDomains.includes(email.split("@")[1])) throw fout(400, "Dit adres hoort bij deze cloud. Kies diegene in de lijst.");
     if (bijEmail(email)) throw fout(409, "Deze persoon is al gast. Kies diegene in de lijst, of vraag het wie de uitnodiging stuurde.");
-    if ((db.prepare("SELECT COUNT(*) FROM gasten").pluck().get() as number) >= MAX_GASTEN) throw fout(400, `Je kunt hooguit ${MAX_GASTEN} gasten hebben`);
+    if ((db.prepare(`SELECT COUNT(*) FROM gasten WHERE ${ECHTE_GAST}`).pluck().get() as number) >= MAX_GASTEN) throw fout(400, `Je kunt hooguit ${MAX_GASTEN} gasten hebben`);
     const code = newInviteCode(), nu = Date.now();
     const id = db.transaction(() => {
       const id = Math.max(OWNER_ID, (db.prepare("SELECT MAX(id) FROM users").pluck().get() as number | null) ?? 0) + 1;
