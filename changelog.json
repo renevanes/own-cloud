@@ -1,5 +1,20 @@
 [
   {
+    "version": "1.257",
+    "date": "2026-12-27",
+    "changes": [
+      "Je kunt nu een heel bedrijf in één keer overzetten van Microsoft 365. De beheerder geeft één keer toestemming, jij kiest wie en wat er meekomt: mail, agenda's, contacten, taken, bestanden en gedeelde schijven.",
+      "Je kunt het eerst met één persoon proberen. Daarna houdt je cloud alles bij tot je het afrondt, zodat iedereen rustig kan overstappen. Iedereen die meekomt ziet wat er van hem is overgezet.",
+      "Inloggen met één knop werkt pas als Eigen Cloud is aangemeld bij Microsoft. Je vindt het bij Instellingen, Overstappen, Een bedrijf overzetten.",
+      "Kies hoe de app eruitziet: negen thema's, van Zee en Zand tot Boek en Hoog contrast, elk in licht en donker. Je vindt ze bij Instellingen, Thema en skin.",
+      "Een thema is aan te passen met een eigen kleur, achtergrond, ronde of rechte hoeken en een ander lettertype. Het gaat mee op al je apparaten, of geldt alleen op dit apparaat als je dat wilt.",
+      "De eigenaar van een cloud kan bij Regels voor iedereen een thema invullen of vastzetten.",
+      "Kies ook een skin: de vorm van knoppen, kaarten en balken. Er zijn er zes: Strak, Vlak, Glas, Reliëf, Strip en Klassiek, en elke skin past bij elk thema.",
+      "De eigenaar van een cloud kan bij Regels ook de skin voor iedereen invullen of vastzetten.",
+      "Wat je het laatst zocht en opende raakt niet meer kwijt als je heel snel achter elkaar iets opent."
+    ]
+  },
+  {
     "version": "1.256",
     "date": "2026-12-27",
     "changes": [
