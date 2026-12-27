@@ -13,6 +13,7 @@ const PW = "vier losse woorden achterelkaar";
 
 const { buildApp } = await import("../src/server.js");
 const { setPassword, createToken } = await import("../src/auth.js");
+const { db } = await import("../src/db.js");
 const { setClusterService } = await import("../src/cluster/routes.js");
 const { getAdapter } = await import("../src/cluster/adapters.js");
 const { EIGEN_INST, pasToe, plekkenAan } = await import("../src/cluster/aanbiedereigen.js");
@@ -30,7 +31,7 @@ let wolk: Awaited<ReturnType<typeof nep.alsServer>>, s3Adres = "", app: Awaited<
 const inst = new Map<string, string>(), losgemaakt: string[] = [];
 const nodes: { id: string; kind: string; provider: string; region: string; size?: string; server_id: string; status: string }[] = [{ id: "n-1", kind: "data", provider: "scaleway", region: "nl-ams-1", size: "DEV1-M", server_id: "s-1", status: "ready" }];
 const svc = {
-  db: {}, raft: { isLeader: () => true, status: () => ({ leaderId: "n-1" }) }, nodes: () => nodes, policy: () => ({ placement: [] as { provider: string }[] }), event() {},
+  db, raft: { isLeader: () => true, status: () => ({ leaderId: "n-1" }) }, nodes: () => nodes, policy: () => ({ placement: [] as { provider: string }[] }), event() {},
   opslagMaten: [{ name: "scaleway-nl-ams", bytes: 12e9 }], recoveryInfo: () => ({ stores: svc.cfg.stores.map((s) => ({ name: s.name, lag: 0 })) }),
   getSetting: (k: string) => inst.get(k) ?? null, setSettingRaw: (k: string, v: string) => void inst.set(k, v),
   async applyAdminConfig() { pasToe(this.getSetting(EIGEN_INST)); },
