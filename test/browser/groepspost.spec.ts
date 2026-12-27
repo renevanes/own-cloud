@@ -21,7 +21,7 @@ test("een groep krijgt een mailadres, en een lid schrijft eraan door de naam te 
   await root.locator("[data-open]").click(); await dlg.getByText("Mail aan de groep schrijven").click(); await expect(page.locator("#composeForm [name=to]")).toHaveValue("verkoop@browser.test");
   await page.locator("#composeForm [name=to]").fill(""); await page.locator("#composeForm [name=to]").pressSequentially("verk"); await expect(page.locator("#aanvullen-to")).toContainText("groep met 2 mensen"); await foto(page, "groep-aanvullen");
   await page.locator("#aanvullen-to li").first().click(); await expect(page.locator("#composeForm [name=to]")).toHaveValue("verkoop@browser.test, ");
-  await page.locator("#composeForm [name=subject]").fill("Vergadering"); await page.locator("#composeForm textarea").fill("Tot morgen"); await page.locator("#sendBtn").click(); await expect(page.locator("#composeDlg")).toBeHidden();
+  await page.locator("#composeForm [name=subject]").fill("Vergadering"); await page.locator("#composeForm textarea").fill("Tot morgen"); await page.locator("#sendBtn").click(); await expect(page.locator("#composeDlg")).toBeHidden(); await page.waitForFunction(() => !history.state?.venster);
   await context.clearCookies(); await login(page, "tim", "Tim-password"); await page.goto("/#mail"); await expect(page.locator("#messages li", { hasText: "Vergadering" })).toBeVisible({ timeout: 30_000 });
   expect(errors).toEqual([]);
 });
