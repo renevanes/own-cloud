@@ -20,7 +20,7 @@ export function suggestAddresses(input, { api }) {
   const close = () => { asked++; clearTimeout(timer); items = []; at = -1; box.hidden = true; input.setAttribute("aria-expanded", "false"); input.removeAttribute("aria-activedescendant"); };
   function draw() {
     box.replaceChildren(...items.map((a, i) => {
-      const m = a.naam ? [a, a.naam, a.adressen.length === 1 ? "groep met 1 contact" : `groep met ${a.adressen.length} contacten`] : /^(.*) <(.*)>$/.exec(a), li = document.createElement("li");
+      const m = a.mensen ? [a, a.naam, a.mensen === 1 ? "groep met 1 persoon" : `groep met ${a.mensen} mensen`] : a.naam ? [a, a.naam, a.adressen.length === 1 ? "groep met 1 contact" : `groep met ${a.adressen.length} contacten`] : /^(.*) <(.*)>$/.exec(a), li = document.createElement("li");
       li.id = `${box.id}-${i}`; li.setAttribute("role", "option"); li.setAttribute("aria-selected", String(i === at)); li.dataset.i = i;
       if (!m) { li.textContent = a; return li; }
       const naam = document.createElement("b"), bij = document.createElement("small"); naam.textContent = m[1]; bij.textContent = m[2]; li.append(naam, " ", bij); return li;

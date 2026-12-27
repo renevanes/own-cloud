@@ -12,5 +12,7 @@
  "Deze groep heeft al een adres": "This group already has an address",
  "Typ ter bevestiging de naam {0}": "Type the name {0} to confirm",
  "Deze persoon zit al in de groep": "This person is already in the group",
- "Wat de groep deelt, staat meteen bij jou. Je kiest zelf in welke omgeving.": "What the group shares is available to you right away. You choose which space it goes in."
+ "Wat de groep deelt, staat meteen bij jou. Je kiest zelf in welke omgeving.": "What the group shares is available to you right away. You choose which space it goes in.",
+ "Deze groep heeft nog geen adres": "This group does not have an address yet",
+ "Alleen de eigenaar van de cloud zet een groep open voor mail van buiten": "Only the owner of the cloud can open a group to mail from outside"
 }

@@ -1,0 +1,5 @@
+{
+ "Mail aan een groep": "Mail to a group",
+ "Je servers worden nog bijgewerkt. Mail aan een groep regelen kan zodra alle dataservers de nieuwste versie draaien.": "Your servers are still being updated. You can set up mail to a group once all data servers run the latest version.",
+ "Alleen wie in de groep zit, mag mailen naar {0}": "Only people in the group can send mail to {0}"
+}
