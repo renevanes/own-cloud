@@ -20,7 +20,7 @@ import { taalVoor } from "../taal/gebruiker.js";
 import { taalVan } from "../taal/index.js";
 import { spoolUpload, storageFull } from "../work.js";
 import { plat } from "../zoeken.js";
-import { adresDaar, daarFout, leesElders, lijst, mijnElders, padNaar, stuurBeeld, stuurElders, toonDing, zetKlaar, zichtbaar, type Elders, type Volgorde } from "./elders.js";
+import { adresDaar, daarFout, leesElders, lijst, mijnElders, padNaar, stuurBeeld, stuurElders, toonDing, VOLGORDE, zetKlaar, zichtbaar, type Elders, type Volgorde } from "./elders.js";
 import { kijkEven, lezerVan, naamVan, type Ding } from "./index.js";
 
 registreerSoort({ id: "bestanden.elders", onderdeel: "delen", naam: "Kopie van een bestand van elders", uitleg: "Alleen bij een groot bestand, als de kopie klaar is of niet lukte.", standaard: { telefoon: false, computer: false, belang: "stil" }, direct: true });
@@ -45,8 +45,8 @@ export function eldersRoutes(app: FastifyInstance) {
     const w = woorden(req.query.q); return { bronnen: mijnElders(uid(req), req.query.omgeving).map((b) => ({ ...toon(req, b), ...(w.length ? { gevonden: lijst(b, { woorden: w, aantal: 1 }).totaal } : {}) })) };
   });
   /** Eén bladzijde van een map, of van wat er in de hele bron gevonden is. */
-  app.get<{ Params: { id: string }; Querystring: { in?: string; q?: string; sorteer?: Volgorde; vanaf?: number; aantal?: number } }>("/api/elders/:id", {
-    schema: { querystring: object({ in: string(400), q: string(200), sorteer: { enum: ["naam", "nieuw", "groot"] }, vanaf: integer(0), aantal: integer(1, 200) }) },
+  app.get<{ Params: { id: string }; Querystring: { in?: string; q?: string; sorteer?: Volgorde; tussen?: string; vanaf?: number; aantal?: number } }>("/api/elders/:id", {
+    schema: { querystring: object({ in: string(400), q: string(200), sorteer: { enum: Object.keys(VOLGORDE) }, tussen: string(5), vanaf: integer(0), aantal: integer(1, 200) }) },
   }, async (req) => {
     const b = pak(req), q = req.query, w = woorden(q.q); kijkEven(b);
     if (q.in && !w.length && !zichtbaar(b, q.in).is_map) throw fail(404, "Deze map bestaat niet meer");

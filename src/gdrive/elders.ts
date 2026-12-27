@@ -78,11 +78,12 @@ export function zichtbaar(b: Bron, id: string): Ding {
   if (!d) throw fail(404, "Dit staat daar niet meer.");
   return d;
 }
-const VOLGORDE = { naam: "is_map DESC, naam COLLATE NOCASE, drive_id", nieuw: "is_map DESC, gewijzigd DESC, drive_id", groot: "is_map DESC, grootte DESC, drive_id" };
+const NAAM = "naam COLLATE NOCASE, drive_id";
+export const VOLGORDE = { naam: NAAM, "naam-af": "naam COLLATE NOCASE DESC, drive_id DESC", nieuw: "gewijzigd DESC, drive_id", oud: `gewijzigd, ${NAAM}`, groot: "grootte DESC, drive_id", klein: `grootte, ${NAAM}`, soort: `CASE WHEN instr(naam, '.') THEN lower(replace(naam, rtrim(naam, replace(naam, '.', '')), '')) ELSE '' END, ${NAAM}` };
 export type Volgorde = keyof typeof VOLGORDE;
-export function lijst(b: Bron, o: { in?: string; woorden?: string[]; sorteer?: Volgorde; vanaf?: number; aantal?: number }): { totaal: number; rijen: Ding[] } {
+export function lijst(b: Bron, o: { in?: string; woorden?: string[]; sorteer?: Volgorde; tussen?: string; vanaf?: number; aantal?: number }): { totaal: number; rijen: Ding[] } {
   const z = zicht(b), w = o.woorden?.length ? perWoord("instr(plat(naam), ?)", o.woorden) : { sql: "ouder = ?", params: [o.in ?? b.wortel ?? ""] }, van = `FROM gdrive_ding WHERE ${z.sql} AND ${w.sql}`, params = [...z.params, ...w.params];
-  return { totaal: db.prepare(`SELECT COUNT(*) ${van}`).pluck().get(...params) as number, rijen: db.prepare(`SELECT * ${van} ORDER BY ${VOLGORDE[o.sorteer ?? "naam"]} LIMIT ? OFFSET ?`).all(...params, o.aantal ?? 100, o.vanaf ?? 0) as Ding[] };
+  return { totaal: db.prepare(`SELECT COUNT(*) ${van}`).pluck().get(...params) as number, rijen: db.prepare(`SELECT * ${van} ORDER BY ${o.tussen ? "" : "is_map DESC, "}${VOLGORDE[o.sorteer ?? "naam"]} LIMIT ? OFFSET ?`).all(...params, o.aantal ?? 100, o.vanaf ?? 0) as Ding[] };
 }
 
 zoekbron({ soort: "elders", titel: "Bestanden elders", icoon: "wolk", zoek(me, woorden, aantal, vanaf, k) {

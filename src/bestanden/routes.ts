@@ -20,7 +20,9 @@ import { view, sendContent } from "./stuur.js";
 import { blocked, fail, getFile, type FileRow } from "./basis.js";
 import { plat } from "../plat.js";
 
-const SORT = { naam: "is_folder DESC, name COLLATE NOCASE, id", nieuw: "is_folder DESC, updated DESC, id DESC", groot: "is_folder DESC, size DESC, id" };
+/** `soort` kijkt naar wat na de laatste punt in de naam staat; rtrim haalt alles weg tot daar. */
+const NAAM = "name COLLATE NOCASE, id";
+const SORT = { naam: NAAM, "naam-af": "name COLLATE NOCASE DESC, id DESC", nieuw: "updated DESC, id DESC", oud: `updated, ${NAAM}`, groot: "size DESC, id", klein: `size, ${NAAM}`, soort: `CASE WHEN instr(name, '.') THEN lower(replace(name, rtrim(name, replace(name, '.', '')), '')) ELSE '' END, ${NAAM}` };
 type Sort = keyof typeof SORT;
 
 /** Het nummer van de bovenste map waar een rij van `files` in zit, of van de rij zelf. */
@@ -58,9 +60,9 @@ export function bestandenRoutes(app: FastifyInstance) {
     uitnodigingen: sharedWith(uid(req), "invited").map((f) => ({ id: f.share, naam: f.name, isMap: !!f.is_folder, eigenaar: getUser(f.user_id)!.name, schrijven: f.role === "write" })),
   }));
 
-  /** Eén bladzijde van een map, van de zoekresultaten of van de prullenbak. */
-  app.get<{ Querystring: { map?: number; q?: string; prullenbak?: string; mappen?: string; sorteer?: Sort; vanaf?: number; aantal?: number; omgeving?: number } }>("/api/bestanden", {
-    schema: { querystring: object({ map: integer(1), q: string(200), prullenbak: string(5), mappen: string(5), sorteer: { enum: Object.keys(SORT) }, vanaf: integer(0), aantal: integer(1, 200), omgeving: integer(0) }) },
+  /** Eén bladzijde van een map, van de zoekresultaten of van de prullenbak. `tussen` = mappen staan tussen de bestanden, niet erboven. */
+  app.get<{ Querystring: { map?: number; q?: string; prullenbak?: string; mappen?: string; sorteer?: Sort; tussen?: string; vanaf?: number; aantal?: number; omgeving?: number } }>("/api/bestanden", {
+    schema: { querystring: object({ map: integer(1), q: string(200), prullenbak: string(5), mappen: string(5), sorteer: { enum: Object.keys(SORT) }, tussen: string(5), vanaf: integer(0), aantal: integer(1, 200), omgeving: integer(0) }) },
   }, async (req) => {
     const q = req.query, parent = q.map ?? null, there = parent !== null && !q.q && !q.prullenbak ? allowed(req, parent) : null, me = there?.file.user_id ?? uid(req), term = plat(q.q).trim();
     const where = ["user_id = ?"], params: unknown[] = [me];
@@ -74,7 +76,7 @@ export function bestandenRoutes(app: FastifyInstance) {
     // Wat in een map zit, hoort waar de map hoort.
     if (parent === null || term) where.push(inOmgevingSql(uid(req), q.omgeving, "bestand", term || q.prullenbak ? BOVENSTE : "files.id", "files.user_id"));
     const sql = `FROM files WHERE ${where.join(" AND ")}`;
-    const rows = db.prepare(`SELECT *${parent === null && !term ? metOmgeving(uid(req), "bestand", "files.id", "files.user_id") : ""} ${sql} ORDER BY ${q.prullenbak ? "deleted_at DESC, id DESC" : SORT[q.sorteer ?? "naam"]} LIMIT ? OFFSET ?`).all(...params, q.aantal ?? 100, q.vanaf ?? 0) as (FileRow & { omgeving?: number })[];
+    const rows = db.prepare(`SELECT *${parent === null && !term ? metOmgeving(uid(req), "bestand", "files.id", "files.user_id") : ""} ${sql} ORDER BY ${q.prullenbak ? "deleted_at DESC, id DESC" : `${q.tussen ? "" : "is_folder DESC, "}${SORT[q.sorteer ?? "naam"]}`} LIMIT ? OFFSET ?`).all(...params, q.aantal ?? 100, q.vanaf ?? 0) as (FileRow & { omgeving?: number })[];
     const paden = new Map<number | null, string>(), pad = (id: number | null) => { let p = paden.get(id); if (p === undefined) paden.set(id, (p = pathOf(db, id).map((x) => x.name).join(" / "))); return p; };
     const trail = term || q.prullenbak ? [] : pathOf(db, parent);
     return {

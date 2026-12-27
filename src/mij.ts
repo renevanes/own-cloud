@@ -13,9 +13,7 @@ import { eigenaarGevraagd } from "./eigenaar/index.js";
 import { bewaarDagen, KORTST } from "./prullenbak.js";
 import { noodhulp } from "./noodhulp/stand.js";
 import { vertrekGevraagd } from "./vertrek/index.js";
-import { agendagedrag } from "./calendar/gedrag.js";
-import { contactgedrag } from "./contacten/gedrag.js";
-import { mailgedrag } from "./mail/gedrag.js";
+import { GEDRAGEN } from "./gedragen.js";
 import { regels } from "./inlogregels.js";
 import { OWNER_ID, getUser } from "./users.js";
 import { persoon, requireAuth, uid } from "./auth.js";
@@ -32,9 +30,7 @@ export const overMij = (id: number, persoon: number) => ({
   ...regels.gasten.wie(persoon),
   cijfers: meetMee(id),
   apps: teOpenen(id, taalVoor(id)),
-  ...mailgedrag.mijn(persoon),
-  ...agendagedrag.mijn(persoon),
-  ...contactgedrag.mijn(persoon),
+  ...Object.assign({}, ...GEDRAGEN.map((g) => g.mijn(persoon))) as Record<string, Record<string, string>>,
   ...(id === OWNER_ID && gebruik() === "bedrijf" ? { bedrijf: true } : {}),
   ...(bewaarDagen(id) > KORTST ? { prullenbak: bewaarDagen(id) } : {}),
   ...(noodhulp()?.user_id === id ? { noodhulp: true } : {}),

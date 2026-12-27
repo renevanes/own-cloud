@@ -1,0 +1,30 @@
+/* De weergaven van Foto's (features/fotoweergave.js) en de kopjes die blijven staan. Maanden is de gewone: die staat in style.css. */
+#photoGrid { --hoog: 190px; --vlak: var(--panel); touch-action: pan-y; }
+#photoGrid[data-aanzicht=groot] { grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); }
+#photoGrid[data-aanzicht=jaren] { grid-template-columns: repeat(auto-fill, minmax(64px, 1fr)); gap: 3px; }
+#photoGrid[data-aanzicht=jaren] .ph { border-radius: 5px; }
+#photoGrid[data-aanzicht=jaren] .badge { transform: scale(.7); transform-origin: 100% 100%; bottom: 3px; right: 3px; }
+#photoGrid[data-aanzicht=heel] { display: flex; flex-wrap: wrap; }
+#photoGrid[data-aanzicht=heel] > :is(h3, p) { flex: 1 0 100%; }
+#photoGrid[data-aanzicht=heel] .ph { flex: var(--vorm) 1 calc(var(--vorm) * var(--hoog)); min-width: 0; aspect-ratio: var(--vorm); }
+#photoGrid[data-aanzicht=heel] .vul, #photoGrid[data-aanzicht=heel]::after { content: ""; flex: 1000 1 0; }
+#photoGrid.strak { gap: 2px; } #photoGrid.strak .ph { border-radius: 0; }
+
+/* De kop blijft staan zolang je door zijn foto's bladert; kies je foto's, dan onder de balk daarvan. */
+#photoGrid h3 { position: sticky; z-index: 1; top: 0; margin: 14px 0 0; padding: 4px 0 6px; background: var(--vlak); box-shadow: 0 -20px var(--vlak); } /* de schaduw dekt de rand boven de kop af */
+#photoGrid.kiest h3 { position: sticky; top: 53px; padding-left: 34px; }
+.ph-tekst { position: absolute; inset: auto 0 0; padding: 18px 8px 6px; background: linear-gradient(transparent, rgb(0 0 0 / .62)); color: #fff; font-size: 12px; line-height: 1.3; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ph-tekst + .badge { top: 7px; bottom: auto !important; }
+
+/* Is er minder plaats, dan staat er op de knop alleen het teken; het raster zelf laat zien welke weergave het is. */
+@media (max-width: 560px), (min-width: 901px) and (max-width: 1500px) { #fotoWeergave > span, #fotoWeergave > .neer { display: none; } #fotoWeergave > .ic:first-child { display: block; } } @media (max-width: 1500px) { .photo-head #photoTextSearch { flex-basis: 120px; min-width: 0; } }
+
+/* Wat je gekozen hebt staat vooraan en valt op: op de telefoon staat de rest van de rij buiten beeld. */
+.photo-filters > select:has(option:checked:not([value=""])) { order: -2; border-color: var(--accent); background-color: var(--accent-soft); color: var(--accent); }
+@media (max-width: 900px) {
+  #photoGrid { --hoog: 120px; --vlak: var(--bg); }
+  #photoGrid h3 { margin-top: 8px; padding-top: 6px; box-shadow: 0 -12px var(--vlak); }
+  #photoGrid[data-aanzicht=groot] { grid-template-columns: 1fr 1fr; gap: 6px; }
+  #photoGrid[data-aanzicht=jaren] { grid-template-columns: repeat(auto-fill, minmax(46px, 1fr)); gap: 2px; }
+  #photoGrid.strak { gap: 2px; }
+}

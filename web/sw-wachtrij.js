@@ -150,6 +150,12 @@ const inLijst = (n) => { const { tekst, ...rest } = n; return tekst === undefine
 const alsBestand = (r) => ({ ...LEEG.bestanden, id: Number(r.item), naam: r.naam, map: r.map, isMap: false, grootte: r.grootte, gewijzigd: r.gewijzigd, soort: toonbaar(r.type), wacht: true, omgeving: r.omgeving ?? null });
 /** Alleen wat een browser zonder gevaar kan tonen; de rest is een download. */
 const toonbaar = (type) => (/^(image\/(png|jpeg|gif|webp|avif|bmp)|video\/[\w.-]+|audio\/[\w.-]+|application\/pdf|text\/plain)$/.test(type) ? type : null);
+/** De volgorde van een map, net zoals je cloud hem geeft (SORT in src/bestanden/routes.ts). */
+function bestandVolgorde(p) {
+  const naam = (a, b) => a.naam.localeCompare(b.naam, "nl"), achter = (x) => (x.naam.includes(".") ? x.naam.slice(x.naam.lastIndexOf(".") + 1).toLowerCase() : ""), hoe = p.get("sorteer");
+  const op = { "naam-af": (a, b) => naam(b, a), nieuw: (a, b) => b.gewijzigd - a.gewijzigd, oud: (a, b) => a.gewijzigd - b.gewijzigd, groot: (a, b) => b.grootte - a.grootte, klein: (a, b) => a.grootte - b.grootte, soort: (a, b) => (achter(a) < achter(b) ? -1 : achter(a) > achter(b) ? 1 : naam(a, b)) }[hoe] ?? naam;
+  return (a, b) => (p.get("tussen") ? 0 : Number(b.isMap) - Number(a.isMap)) || op(a, b);
+}
 function overBestanden(url, data, st, rijen, hier = () => true) {
   const p = url.searchParams, map = p.get("map") ?? ""; if (data.offline || p.get("q")) return data;
   let items = [...data.items], { totaal } = data; const erbij = rijen.filter((r) => r.soort === "upload").map((r) => ({ id: r.item, nu: alsBestand(r) }));
@@ -158,8 +164,7 @@ function overBestanden(url, data, st, rijen, hier = () => true) {
     if (plek >= 0) { if (hoort) items[plek] = { ...items[plek], ...s.nu, id: items[plek].id }; else { items.splice(plek, 1); totaal--; } }
     else if (hoort) { totaal++; if (!Number(p.get("vanaf") ?? 0)) items.push({ ...s.nu, id: Number(s.id) }); }
   }
-  const op = { nieuw: (a, b) => b.gewijzigd - a.gewijzigd, groot: (a, b) => b.grootte - a.grootte }[p.get("sorteer")] ?? ((a, b) => a.naam.localeCompare(b.naam, "nl"));
-  if (!p.get("prullenbak")) items.sort((a, b) => Number(b.isMap) - Number(a.isMap) || op(a, b));
+  if (!p.get("prullenbak")) items.sort(bestandVolgorde(p));
   return { ...data, totaal, items };
 }
 function overFotos(url, data, st, hier) {
