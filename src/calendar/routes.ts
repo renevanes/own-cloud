@@ -17,6 +17,7 @@ import { afsprakenErbij, erbij, laatsteAfspraak } from "../delen/erbij.js";
 import { icalTokenFor } from "./icaltoken.js";
 import { calendarAccessSql, resourceAccess, resourceOwner } from "../delen/toegang.js";
 import { stopDelen } from "../delen/stoppen.js";
+import { plat } from "../plat.js";
 
 interface EventInput {
   calendar_id?: number; title?: string; description?: string | null; location?: string | null;
@@ -89,9 +90,9 @@ export function calendarRoutes(app: FastifyInstance) {
       if (!Number.isFinite(from) || !Number.isFinite(to) || to <= from) return reply.code(400).send({ error: "Geef from en to (unix ms)" });
       if (to - from > 400 * 864e5) return reply.code(400).send({ error: "Periode te lang (max. ruim een jaar)" });
       const rows = db.prepare(`SELECT e.* FROM events e WHERE ${calendarAccessSql("e")} AND ((rrule IS NULL AND start < ? AND MAX(end, start + 1) > ?) OR (rrule IS NOT NULL AND start < ?))`).all(uid(req), uid(req), to, from, to) as EventRow[];
-      const q = req.query.q?.toLowerCase(), daar = req.query.toestel ? agendasVanTelefoon(uid(req), req.query.toestel) : null;
+      const q = plat(req.query.q), daar = req.query.toestel ? agendasVanTelefoon(uid(req), req.query.toestel) : null;
       return rows
-        .filter((e) => !daar?.has(e.calendar_id) && (!q || `${e.title} ${e.location ?? ""} ${e.description ?? ""}`.toLowerCase().includes(q)))
+        .filter((e) => !daar?.has(e.calendar_id) && (!q || plat(`${e.title} ${e.location ?? ""} ${e.description ?? ""}`).includes(q)))
         .flatMap((e) => expand(e, from, to))
         .sort((a, b) => a.occurrence_start - b.occurrence_start);
     });

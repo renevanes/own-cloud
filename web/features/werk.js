@@ -14,6 +14,7 @@ import { createWerksamen } from "./werksamen.js";
 import { createWerkuren, UREN_SOORT } from "./werkuren.js";
 import { euro, kilometers, leesDuur, leesEuro, uurTekst } from "/shared/werkgetallen.js";
 import { schermHoogte } from "/shared/schermhoogte.js";
+import { plat } from "/shared/plat.js";
 
 const DELEN = { overzicht: "Overzicht", klanten: "Klanten", uren: "Uren", ritten: "Ritten", facturen: "Facturen" };
 const HOE = { bellen: ["Gebeld", "telefoon"], bezoek: ["Bezoek", "plek"], bericht: ["Bericht", "bericht"], anders: ["Anders", "persoon"] };
@@ -102,7 +103,7 @@ export function createWerk({ api, esc, openers, agenda }, delen) {
   // ───────── Klanten ─────────
   const geleden = (ms) => (ms ? dagTekst(dagVan(new Date(ms))) : "");
   async function klantenLijst() {
-    const q = st.zoek.trim().toLowerCase(), alle = st.klanten.filter((k) => (st.soort === "archief") === (k.status === "archief") && (!q || [k.naam, k.plaats, k.nummer, ...k.adressen].some((s) => s.toLowerCase().includes(q))));
+    const q = plat(st.zoek).trim(), alle = st.klanten.filter((k) => (st.soort === "archief") === (k.status === "archief") && (!q || [k.naam, k.plaats, k.nummer, ...k.adressen].some((s) => plat(s).includes(q))));
     const n = perBlad(), bladen = Math.max(1, Math.ceil(alle.length / n)); st.blad = Math.min(st.blad, bladen - 1);
     if (!st.klanten.length) return leeg("bedrijf", "Nog geen klanten. Eigen Cloud zet alle mail, afspraken en uren per klant bij elkaar.", '<button type="button" class="primary" data-doe="voorstelklant">Kiezen uit mijn mail</button><button type="button" class="ghost" data-doe="klantlijst">Uit een lijst</button><button type="button" class="ghost" data-doe="nieuweklant">Zelf invullen</button>');
     const archief = st.klanten.some((k) => k.status === "archief");

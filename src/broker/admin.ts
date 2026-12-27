@@ -49,6 +49,7 @@ import { type InviteRow, type TicketRow, type HealthRow, createInvite, inviteVie
 import { ApiError } from "./aanroep.js";
 import { STATUS_LABELS } from "./statusnamen.js";
 import { UserError } from "./fout.js";
+import { plat } from "../plat.js";
 import { todayNl } from "./dag.js";
 import { toCents, fromCents, vatSplit } from "./bedrag.js";
 import { type StaffRow, audit, getStaff, type Role, ROLES } from "./verslag.js";
@@ -557,7 +558,7 @@ export function registerAdmin(app: FastifyInstance, ctx: Ctx, httpError: HttpErr
     if (st === "active") where.push("t.status IN ('open','answered')");
     else if (["open", "answered", "closed"].includes(st)) { where.push("t.status = ?"); args.push(st); }
     const q = String(req.query.q ?? "").trim().toLowerCase();
-    if (q) { where.push("(t.subject LIKE ? OR c.email LIKE ?)"); args.push(`%${q}%`, `%${q}%`); }
+    if (q) { where.push("(instr(plat(t.subject), ?) OR instr(plat(c.email), ?))"); args.push(plat(q), plat(q)); }
     const rows = db.prepare(`SELECT t.* FROM tickets t JOIN customers c ON c.id = t.customer_id ${where.length ? `WHERE ${where.join(" AND ")}` : ""} ORDER BY CASE t.status WHEN 'open' THEN 0 WHEN 'answered' THEN 1 ELSE 2 END, t.updated_at DESC LIMIT 500`).all(...args) as TicketRow[];
     return { tickets: rows.map((t) => { const v = ticketView(ctx, t, true); return { ...v, werk: werkView(ctx, t), wederverkoper: helper(db, t)?.naam ?? null, teLaat: teLaat(ctx, t), messages: undefined, count: v.messages.length, lastMessage: v.messages[v.messages.length - 1] ?? null }; }) };
   }));

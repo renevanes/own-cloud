@@ -7,6 +7,7 @@ import { melding } from "./melding.js";
 import { zonderToetsenbord } from "./ruimte.js";
 import { dagTekst, dagVan } from "./taken.js";
 import { schermHoogte } from "/shared/schermhoogte.js";
+import { plat } from "/shared/plat.js";
 
 const DELEN = { week: "Week", boodschappen: "Boodschappen", eten: "Eten", klusjes: "Klusjes", prikbord: "Prikbord" };
 /** Delen die onder een ander deel hangen: het adres, en welke knop dan aan staat. */
@@ -146,7 +147,7 @@ export function createThuis({ api, esc, agenda, me }) {
       bewaar: (f) => { const t = f.tekst.value.trim(), r = alle.find((x) => x.naam.toLowerCase() === t.toLowerCase()); return stuur(`/api/gezin/weekmenu/${dag}`, "PUT", r ? { recept: r.id } : { tekst: t }); },
     }), veld = form.elements.tekst, ul = $("ul", form);
     // Wat je het langst niet at staat vooraan.
-    const vul = () => { const q = veld.value.trim().toLowerCase(), z = q === nu.naam.toLowerCase() ? "" : q; ul.innerHTML = alle.filter((r) => !z || r.naam.toLowerCase().includes(z)).sort((a, b) => (a.laatst ?? "").localeCompare(b.laatst ?? "")).slice(0, 5).map((r) => rij(`data-neem="${r.id}"`, esc(r.naam), r.laatst ? `Laatst gegeten: ${dagTekst(r.laatst)}` : "Nog niet gegeten")).join(""); };
+    const vul = () => { const q = plat(veld.value).trim(), z = q === plat(nu.naam) ? "" : q; ul.innerHTML = alle.filter((r) => !z || plat(r.naam).includes(z)).sort((a, b) => (a.laatst ?? "").localeCompare(b.laatst ?? "")).slice(0, 5).map((r) => rij(`data-neem="${r.id}"`, esc(r.naam), r.laatst ? `Laatst gegeten: ${dagTekst(r.laatst)}` : "Nog niet gegeten")).join(""); };
     veld.oninput = vul; vul();
     ul.onclick = async (e) => { const b = e.target.closest("[data-neem]"); if (!b) return; try { await stuur(`/api/gezin/weekmenu/${dag}`, "PUT", { recept: b.dataset.neem }); dlg.close(); teken(); } catch (err) { $(".error", form).textContent = err.message; } };
     if (nu.recept) $("[data-recept-open]", form).onclick = () => { dlg.close(); ga(`recepten/${nu.recept}`); };
@@ -160,7 +161,7 @@ export function createThuis({ api, esc, agenda, me }) {
   }
   async function recepten() {
     if (st.sub) return recept(st.sub);
-    const q = st.zoek.trim().toLowerCase(), alle = (st.recepten = await haal("/api/gezin/recepten")).filter((r) => !q || r.naam.toLowerCase().includes(q)), n = perBlad(), bladen = Math.max(1, Math.ceil(alle.length / n)); st.blad = Math.min(st.blad, bladen - 1);
+    const q = plat(st.zoek).trim(), alle = (st.recepten = await haal("/api/gezin/recepten")).filter((r) => !q || plat(r.naam).includes(q)), n = perBlad(), bladen = Math.max(1, Math.ceil(alle.length / n)); st.blad = Math.min(st.blad, bladen - 1);
     if (!st.recepten.length) return leeg("lijst", "Nog geen recepten. Haal er een op van een website, of schrijf er zelf een.", '<button type="button" class="primary" data-doe="ophalen">Van een website</button><button type="button" class="ghost" data-doe="receptnieuw">Zelf schrijven</button>');
     return `<div class="thuis-zoek"><input id="receptZoek" type="search" placeholder="Zoek een recept" aria-label="Zoek een recept" value="${esc(st.zoek)}"></div><ul class="file-list">${alle.slice(st.blad * n, (st.blad + 1) * n).map((r) => rij(`data-ga="recepten/${r.id}"`, esc(r.naam), r.laatst ? `Laatst gegeten: ${dagTekst(r.laatst)}` : "")).join("") || '<li class="files-empty">Geen recept gevonden.</li>'}</ul>${pager(bladen)}`;
   }
