@@ -11,3 +11,4 @@ import "../bijhouden/microsoft.js";
 import "../bijhouden/dav.js";
 import "../gdrive/dropbox.js";
 import "../gdrive/webdav.js";
+import "../bedrijfover/toegang.js";

@@ -801,7 +801,8 @@ voor(1);
 await step("Telefoon op Engels: de cloud, de schermen van de app en de meldingen gaan mee", async () => {
   sh(`cmd locale set-app-locales ${PKG} --user 0 --locales en-GB`); sh(`am force-stop ${PKG}`); open(); await sleep(1000); await attach();
   await page.locator("#app").waitFor({ timeout: 40_000 });
-  need(await page.evaluate(() => document.documentElement.lang) === "en", "de webapp staat niet in het Engels");
+  // Antwoordt de cloud niet binnen vier seconden, dan toont de app de pagina die al op de telefoon stond, en die is nog Nederlands (`scherm` in web/sw.js): dan opnieuw openen.
+  await until("de webapp in het Engels", async () => { if (await page.evaluate(() => document.documentElement.lang) === "en") return true; await sleep(5000); await page.reload(); await page.locator("#app").waitFor({ timeout: 40_000 }); return false; });
   await until("namen van de meldingen", () => sh("dumpsys notification --noredact").includes("New version of the app"), 20_000);
   for (const [scherm, tekst] of [["OnPhoneActivity", /on this phone/i], ["GmailActivity", /gmail/i], ["ConsoleActivity", /cloud/i]] as const) {
     sh(`am start -W -n ${PKG}/.${scherm}`);

@@ -1,0 +1,16 @@
+/* Een bedrijf overzetten (web/features/bedrijfover.js): de lijsten met mensen en gedeelde schijven. */
+#bedrijfoverDlg { overflow-wrap: anywhere; }
+#bedrijfoverDlg > :is(.row-actions, p) { margin-bottom: 12px; }
+#bedrijfoverDlg fieldset label.check { align-items: flex-start; padding: 6px 0; }
+#bedrijfoverDlg fieldset label.check input { margin-top: 4px; }
+.feature-list.bedrijf-lijst { margin: 8px 0; }
+.bedrijf-lijst li { padding: 4px 0; min-height: 52px; }
+.bedrijf-lijst .grow { min-width: 0; overflow-wrap: anywhere; }
+.feature-list.bedrijf-lijst button.grow { display: flex; align-items: center; gap: 8px; min-height: 44px; padding: 4px 0; color: var(--text); text-decoration: none; text-align: left; }
+.bedrijf-lijst button.grow > span { flex: 1; min-width: 0; }
+.bedrijf-lijst .chev { flex: none; width: 18px; height: 18px; color: var(--muted); }
+.bedrijf-lijst input[type=checkbox] { flex: none; width: 22px; height: 22px; margin: 0; }
+[data-sec="bedrijfover"] > :is(.note, .row-actions) { margin: 14px 0; }
+[data-sec="bedrijfover"] > .note + .row-actions, [data-sec="bedrijfover"] > .row-actions + .row-actions { margin-top: 0; }
+[data-sec="overgezet"] > .meer-group { margin: 12px 0 16px; }
+.feature-list.bedrijf-lijst small.error { color: var(--danger); }

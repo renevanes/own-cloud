@@ -49,6 +49,7 @@ const REGELS = [
   ["ververs", /^weer openzetten$/],
   ["wissel", /^overdragen|^overdragen en sluiten$/],
   ["oog", /^meekijken/],
+  ["klok", /^(verlengen met|extend by) /], ["ververs", /^(nu kijken|check now)$/], ["persoon", /^(eerst één persoon|one person first)$/], ["sluit", /^(niemand|nobody|meteen stoppen|stop right away)$/], ["verder", /^(niet langer wachten|don.t wait any longer)$/],
   ["sluit", /^(overgeslagen|niet doen|niets overdragen|nu stoppen|niet dezelfde|hoeft niet)$/],
   ["vink", /^(dit is goed|ik ben er nog|opgeruimd)$/],
   ["schrijf", /^(hernoemen|bijstellen|zelf bijstellen)/],

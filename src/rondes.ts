@@ -8,6 +8,7 @@ import type { FastifyInstance } from "fastify";
 import { purgeAppbackups } from "./appbackups/routes.js";
 import { installAutomatisch } from "./automatisch/gebeurd.js";
 import { automatischRonde } from "./automatisch/uitvoeren.js";
+import { bedrijfRonde } from "./bedrijfover/index.js";
 import { purgeLinks } from "./bestanden/delen.js";
 import { drainScans } from "./bestanden/scannen.js";
 import { purgeTrash } from "./bestanden/store.js";
@@ -78,6 +79,7 @@ export function vasteRondes(app: FastifyInstance) {
   elke(app, 15 * SEC, "namens een ander", () => machtigRonde());
   elke(app, 15 * SEC, "inkoop", () => drainInkoop());
   elke(app, 15 * SEC, "papieren", () => drainPapieren());
+  elke(app, 30 * SEC, "bedrijf overzetten", () => bedrijfRonde());
   elke(app, 30 * SEC, "bijhouden", () => bijhoudenRonde());
   elke(app, MIN, "agenda volgen", () => volgRonde());
   elke(app, 5 * MIN, "boekhouden", () => drainBoekhouden());

@@ -1102,6 +1102,41 @@ POST /v1/orders/<orderId>/google/toegang    Authorization: Token <kit.dns.token>
 GET/PUT /v1/admin/google                    recht van Aanbod
 ```
 
+### Een bedrijf overzetten van Microsoft 365
+
+Een bedrijf komt in één keer over: de beheerder logt één keer in bij Microsoft en geeft toestemming, de eigenaar van de cloud kiest wie en wat er
+meekomt (`src/bedrijfover`, scherm *Een bedrijf overzetten*). Microsoft wil daarvoor één aanmelding van Eigen Cloud, en die heeft alleen de Dienst
+(`src/broker/microsoft.ts`). Je stelt het in bij Aanbod: niemand (zo begint het), één cloud om te proberen, of alle klanten. Zonder gepubliceerde
+privacyverklaring gaat het niet open.
+
+Eén keer te doen in Microsoft Entra, bij App-registraties:
+
+1. Nieuwe registratie voor *accounts in elke organisatie*, platform *Web*, met de omleidings-URI van het scherm (`<Dienst>/microsoft/terug`).
+2. API-machtigingen, Microsoft Graph, *toepassingsmachtigingen*: `User.Read.All`, `GroupMember.Read.All`, `Mail.Read`, `Calendars.Read`,
+   `Contacts.Read`, `Tasks.Read.All`, `Sites.Read.All`. Allemaal alleen lezen (`src/bedrijfover/rechten.ts`).
+3. In het manifest `"groupMembershipClaims": "DirectoryRole"`. Zo ziet de Dienst dat iemand echt beheerder is (`wids`).
+4. Een clientgeheim. Dat vul je met de toepassings-ID in bij Aanbod.
+5. Uitgeversverificatie (gratis, met een account bij het Microsoft-partnerprogramma en een eigen domein). Zonder dat waarschuwt Microsoft.
+
+Zo loopt het: de cloud vraagt de Dienst om een adres, de beheerder logt daar in, en de Dienst kijkt of die persoon globale beheerder of beheerder van
+bevoorrechte rollen is. Dan ziet hij naar welke cloud alles gaat, geeft bij Microsoft toestemming, en krijgt een code van zes cijfers (een kwartier
+geldig, hooguit vijf pogingen). Pas als de eigenaar die code in zijn cloud invult, hoort dat bedrijf bij die cloud. Niemand kan dus het bedrijf van een
+ander naar zijn eigen cloud halen, en een bedrijf hoort bij hooguit één cloud. De Dienst geeft daarna steeds een toegang van een uur door en bewaart of
+logt die niet. Bij afronden, stoppen of na 90 dagen vergeet de Dienst het bedrijf. Wat de cloud zelf doet staat boven in `src/bedrijfover/index.ts`.
+
+Heeft een cloud geen Dienst, dan kan de beheerder van het bedrijf zelf zo'n registratie maken, alleen voor zijn eigen organisatie (uitgelegd in het scherm).
+
+**Google Workspace** kan nog niet in één keer: daar moet een superbeheerder met de hand een serviceaccount en rechten invullen (domeinbrede delegatie),
+en voor heel Gmail en Drive eist Google elk jaar een betaalde keuring.
+
+```
+POST /v1/orders/<orderId>/microsoft/begin      Authorization: Token <kit.dns.token>   → { "adres": "https://login.microsoftonline.com/…" }
+POST /v1/orders/<orderId>/microsoft/afronden   {code}                                 → { "tenant": "…" }
+POST /v1/orders/<orderId>/microsoft/toegang                                           → het antwoord van Microsoft
+POST /v1/orders/<orderId>/microsoft/weg                                               de Dienst laat het bedrijf los
+GET/PUT /v1/admin/microsoft                    recht van Aanbod
+```
+
 ### Gezondheid van clouds
 
 Een cloud meldt zich (bijvoorbeeld elke 5 minuten) met het DNS-token uit zijn pakket, net als bij de DNS-proxy:
@@ -1130,6 +1165,8 @@ Controleer met echte (test)accounts vóór je live gaat:
 
 - **Inloggen bij Google**: de hele weg met één proefcloud (*Aanbod → Inloggen bij Google → Alleen één cloud*), ook of Google het bewijs (PKCE, S256)
   aanneemt van een client van het soort Webapplicatie en of afmelden (`/revoke`) de toegang echt weghaalt.
+- **Een bedrijf overzetten**: de hele weg met een eigen proefbedrijf bij Microsoft 365 (*Alleen één cloud*): inloggen, toestemming, de rol in `wids`,
+  mail, agenda's, OneDrive, een gedeelde schijf, afronden, en daarna de app weghalen bij *Bedrijfstoepassingen*.
 - **Openprovider domeincheck**: de vorm van het antwoord (`data.results[].status` = `free`, prijs onder
   `price.reseller` of `price.product`).
 - **Openprovider verhuizen**: de dienst verhuist door `POST /domains` mét `auth_code` te sturen. Openprovider

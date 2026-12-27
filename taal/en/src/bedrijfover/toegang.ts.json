@@ -1,0 +1,12 @@
+{
+ "Het geheim van de aanmelding bij Microsoft klopt niet of is verlopen. Maak daar een nieuw geheim en vul het hier in.": "The secret of the registration at Microsoft is wrong or has expired. Create a new secret there and enter it here.",
+ "Microsoft kent dit bedrijf niet. Kijk het nummer van de organisatie na.": "Microsoft doesn't know this company. Check the number of the organisation.",
+ "De beheerder heeft bij Microsoft geen akkoord gegeven, of het weer ingetrokken.": "The administrator didn't give permission at Microsoft, or withdrew it.",
+ "Microsoft neemt de aanmelding van dit bedrijf niet meer aan. Geef opnieuw akkoord.": "Microsoft no longer accepts the registration of this company. Give permission again.",
+ "Je aanbieder heeft deze toestemming niet meer. Laat de beheerder opnieuw akkoord geven.": "Your provider no longer has this permission. Ask the administrator to give permission again.",
+ "Je aanbieder": "Your provider",
+ "Dit stel je in bij Een bedrijf overzetten.": "You set this up under Move a company.",
+ "Microsoft 365 van je bedrijf": "Your company's Microsoft 365",
+ "Zet de mail, agenda's en bestanden van je hele bedrijf over. Alleen om te lezen.": "Moves the mail, calendars and files of your whole company. Read only.",
+ "Je agenda's, contacten, taken en bestanden komen vanzelf mee nu je bedrijf overstapt.": "Your calendars, contacts, tasks and files come along by themselves now that your company is switching."
+}

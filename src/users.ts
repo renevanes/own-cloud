@@ -67,6 +67,9 @@ export function getUser(id: number): User | null {
   return r && r.status !== "removed" ? fromRow(r) : null;
 }
 
+/** Doen we het vaste werk op de achtergrond voor deze persoon? Met `vooraf` ook als hij zijn uitnodiging nog niet gebruikte. */
+export const doetMee = (id: number, vooraf = false) => { const s = getUser(id)?.status; return s === "active" || (vooraf && s === "invited"); };
+
 /**
  * Een extra postvak staat ook in users, maar is geen mens: nooit om op in te loggen, uit te nodigen of mee te tellen. Een gast is
  * wel een mens, maar hoort niet bij de cloud (src/gasten): hij staat nergens tussen de gebruikers.
