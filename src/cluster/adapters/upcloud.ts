@@ -272,6 +272,7 @@ async function upcloudAccount(f: Record<string, string>, month: string): Promise
   return {
     balance: good(a.status) && typeof credits === "number" ? Math.round(credits) / 100 : null,
     spent: euro ? Math.round(bill.total_amount * 100) / 100 : null, posten: telPosten(delen).posten,
+    ...(b.status === 401 || b.status === 403 ? { uitleg: "De sleutel van je cloud mag je verbruik bij UpCloud niet lezen. Maak het token met je hoofdaccount daar, of geef het subaccount toegang tot de facturen.", magNiet: true } : {}),
   };
 }
 

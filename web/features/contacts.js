@@ -120,7 +120,7 @@ export function createContacts({ api, esc, melding, post }, delen) {
     pager.hidden = bladen.length < 2; pager.querySelector("span").textContent = `${pagina + 1} van ${bladen.length}`;
     pager.querySelector('[data-blad="-1"]').disabled = !pagina; pager.querySelector('[data-blad="1"]').disabled = pagina >= bladen.length - 1;
     letters.teken(g.letterbalk === "ja" ? lettersVan(lijst) : [], bladen.length > 1 ? lettersVan(bladen[pagina]) : []);
-    root.innerHTML = lijst.length ? rijen(bladen[pagina], g) : `<ul class="feature-list"><li>${zoek ? "Niets gevonden." : `Je adresboek is nog leeg.${delen.telefooncontacten.aanbod() ? ' <a href="#instellingen/telefoon">Ophalen van je telefoon</a>' : ""} <a href="#instellingen/vandaan">Ophalen uit Google, Outlook of iCloud</a>`}</li></ul>`;
+    root.innerHTML = lijst.length ? rijen(bladen[pagina], g) : `<ul class="feature-list"><li>${zoek ? "Niets gevonden." : `Je adresboek is nog leeg. <a href="#instellingen/vandaan">Ophalen uit Google, Outlook of iCloud</a>`}</li></ul>`;
   }
   /** Hoe hoog een rij op de telefoon is, en wat er tussen de knoppen erboven en de balk onderaan past. Een lange regel onder de naam loopt door op de volgende. */
   function maten(g) {

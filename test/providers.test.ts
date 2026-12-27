@@ -103,6 +103,9 @@ test("UpCloud: maandprijs uit centen per uur, verbruik en tegoed in euro, en onb
   assert.ok(calls.every((c) => (c.method ?? "GET") === "GET"), "alleen lezen");
   mock([plan, [/GET .*\/(price|account|summary\/.*)$/, () => ({ status: 403, json: {} })]]);
   assert.equal((await upcloud.servers!.fetchSizes({ token: "t" }, "nl-ams1"))[0].monthly, null);
+  mock([[/GET .*\/account$/, () => ({ json: { account: { credits: 100 } } })], [/GET .*\/billing\/summary\/.*$/, () => ({ status: 403, json: {} })]]);
+  const mag = await upcloud.servers!.account!({ token: "t" }, "2026-12"); assert.deepEqual([mag.balance, mag.spent, mag.magNiet], [1, null, true]); assert.match(mag.uitleg!, /hoofdaccount/);
+  mock([plan, [/GET .*\/(price|account|summary\/.*)$/, () => ({ status: 403, json: {} })]]);
   await assert.rejects(upcloud.servers!.account!({ token: "t" }, "2026-12"), "dan blijft staan wat we al wisten, en over een uur nog eens");
   calls.length = 0;
   assert.deepEqual(await upcloud.servers!.account!({ token: "t", api: "https://dienst.test/upc" }, "2026-12"), { spent: null, balance: null });

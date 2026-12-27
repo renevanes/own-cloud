@@ -24,7 +24,7 @@ function maak({ esc, me, section, gezond, logUit, klapTelefoon }, delen) {
   }
 
   const DOE = {
-    uit: () => logUit(), beheer: () => phone.openConsole(), google: () => phone.openOnPhone("#fotos"), gmail: () => phone.openGmail(), nieuws: () => phone.whatsNew(),
+    uit: () => logUit(), beheer: () => phone.openConsole(), google: () => phone.openOnPhone("#google"), gmail: () => phone.openGmail(), nieuws: () => phone.whatsNew(),
     aanbieder: () => phone.openConsoleAt("#aanbieder"), abonnement: () => phone.openConsoleAt("#abonnement"), hulpvraag: () => phone.openConsoleAt("#hulpvraag"),
     vraag: () => delen.mail.open({ to: me().eigenaar.adres, subject: "Vraag over onze cloud" }),
     dienst: () => (info.dienstOwn ? phone.openConsoleAt("#aanbieder") : phone.openDienst(info.dienst)),

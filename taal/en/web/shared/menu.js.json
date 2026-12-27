@@ -57,7 +57,6 @@
  "Klok en eerste dag van de week": "Clock and first day of the week",
  "Instellingen van Foto's": "Photos settings",
  "Foto's van je telefoon": "Photos from your phone",
- "Vanzelf in je cloud zetten": "Put them in your cloud automatically",
  "Gezichten herkennen": "Recognise faces",
  "Jouw account": "Your account",
  "Bundel, betalingen en opzeggen": "Plan, payments and cancelling",
@@ -151,7 +150,6 @@
  "Waar de ruimte aan opgaat, en opruimen": "Where the space goes, and cleaning up",
  "Wat er binnen is en wat je nog kunt doen": "What has arrived and what is left to do",
  "Microsoft, iCloud, KPN, Ziggo en meer": "Microsoft, iCloud, KPN, Ziggo and more",
- "Google-agenda en foto's op deze telefoon": "Google calendar and photos on this phone",
  "Wat je cloud kost, met een budget": "What your cloud costs, with a budget",
  "Drukte, onderbrekingen en onderhoud": "Load, interruptions and maintenance",
  "Welke je gebruikt en hoe je er een instelt": "Which ones you use and how to set one up",
@@ -212,5 +210,11 @@
  "Wat is overgezet": "What was moved",
  "Je mail en bestanden van je oude werkplek": "Your mail and files from your old workplace",
  "Een bedrijf overzetten": "Move a company",
- "Iedereen in één keer uit Microsoft 365": "Everyone in one go from Microsoft 365"
+ "Iedereen in één keer uit Microsoft 365": "Everyone in one go from Microsoft 365",
+ "Google Foto's vanaf je telefoon": "Google Photos from your phone",
+ "Uit een export van Google": "From a Google export",
+ "Los van je cloud, ook zonder internet": "Apart from your cloud, also without internet",
+ "Ophalen, en in je agenda-app": "Get them, and in your calendar app",
+ "Ophalen, en in je contacten-app": "Get them, and in your contacts app",
+ "Vanzelf in je cloud, en ruimte vrijmaken": "Into your cloud automatically, and free up space"
 }

@@ -36,7 +36,8 @@ test("een heel bedrijf overzetten: akkoord van de beheerder, kiezen, ophalen en 
   await verder("Alles is binnen"); await expect(scherm).toContainText("Hier staan nu 4 mails en 2 bestanden."); await foto(page, "binnen"); await kort(page);
   await scherm.locator("[data-open=mensen]").click(); await expect(lijst.filter({ hasText: "Jan" })).toContainText("2 mails"); await foto(page, "stand"); await dlg.locator("[data-sluit]").click();
 
-  // De eigenaar kwam zelf ook mee en ziet dat, net als ieder ander.
+  // De eigenaar kwam zelf ook mee en ziet dat, net als ieder ander. Een venster dat dichtgaat doet een stap terug: eerst die afwachten.
+  await expect.poll(() => page.evaluate(() => history.state?.venster ?? null)).toBeNull();
   await page.goto("/#instellingen/overgezet"); const mijn = page.locator('.settings-sec[data-sec="overgezet"]'); await expect(mijn).toContainText("eva@bakkerij.test"); await expect(mijn).toContainText("1 mail"); await foto(page, "mijn"); await kort(page);
   await page.goto("/#instellingen/bedrijfover"); await klik("Afronden"); await verder("is overgezet: 3 mensen"); await foto(page, "klaar"); await kort(page); expect(fouten).toEqual([]);
 });

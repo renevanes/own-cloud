@@ -3,7 +3,7 @@
  * Alles gebeurt op het toestel; wat je met de stukjes doet, bepaalt het onderdeel.
  */
 export async function luister(perStuk, { hz = 22_050, ruw = true } = {}) {
-  if (!navigator.mediaDevices?.getUserMedia || !window.AudioWorkletNode) throw new Error("Dit toestel of deze browser kan hier niet meeluisteren.");
+  if (!navigator.mediaDevices?.getUserMedia || !window.AudioWorkletNode) throw new Error("Dit apparaat of deze browser kan hier niet meeluisteren.");
   let stroom;
   try { stroom = await navigator.mediaDevices.getUserMedia({ audio: { channelCount: 1, echoCancellation: !ruw, noiseSuppression: !ruw, autoGainControl: !ruw } }); }
   catch (e) { throw new Error(e.name === "NotFoundError" ? "Er is geen microfoon gevonden." : "Je toestel geeft de microfoon niet vrij. Sta de microfoon toe voor deze app of website."); }
