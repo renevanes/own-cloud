@@ -8,6 +8,7 @@ import { volgTooltips } from "./tooltip.js";
 
 /** Van boven naar beneden: de eerste die past wint. Bijzondere woorden staan dus boven algemene. */
 const REGELS = [
+  ["klok", /^(wel|niet meer) onthouden$/],
   ["taken", /^klussen( en collectief)?$/],
   ["personen", /^(collectief|aan al mijn klanten)$/],
   ["plus", /^lid worden$/],
