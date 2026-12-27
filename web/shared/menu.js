@@ -19,7 +19,7 @@ export const MENU = {
     { sec: "telefoon", naam: "Telefoon", sub: "Back-up, agenda, widgets en de app", icoon: "telefoon" },
     { sec: "inrichten", naam: "Werkomgeving", sub: "De belangrijkste keuzes op een rij", icoon: "taken" },
     { sec: "perapp", naam: "Per app", sub: "Mail, Agenda, Foto's en meer", icoon: "tegels" },
-    { sec: "verbinden", naam: "Koppelen en automatiseren", sub: "Andere diensten, en regels die iets doen", icoon: "stekker", kaart: true },
+    { sec: "verbinden", naam: "Koppelen en automatiseren", sub: "Andere clouds, diensten en vaste regels", icoon: "stekker", kaart: true },
     { sec: "bewaren", naam: "Opslag en gegevens", sub: "Opruimen, terughalen en meenemen", icoon: "opslag" },
     { sec: "overstap", naam: "Overstappen", sub: "Alles van Google of een ander hierheen", icoon: "verhuis" },
     { sec: "delen", naam: "Samen", sub: "Wat je deelt en met wie", icoon: "delen", kaart: true },
@@ -66,6 +66,7 @@ export const MENU = {
   verbinden: { naam: "Koppelen en automatiseren", onder: "begin", regels: [
     { sec: "automatisch", naam: "Automatisch", sub: "Als dit gebeurt, doe dan dat", icoon: "herhaal" },
     { sec: "koppelingen", naam: "Koppelingen", sub: "Boekhouden, betalen en videobellen", icoon: "stekker" },
+    { sec: "verbonden", naam: "Andere clouds", sub: "Delen met iemand die een eigen cloud heeft", icoon: "wolk" },
     { sec: "mailprogramma", naam: "Mailprogramma's", sub: "Outlook, Thunderbird en Apple Mail", icoon: "computer", ook: true },
     { sec: "sleutels", naam: "Sleutels", sub: "Laat een ander programma bij je gegevens", icoon: "sleutel" },
     { sec: "seintjes", naam: "Seintjes", sub: "Een ander programma hoort wat er verandert", icoon: "bericht" },

@@ -23,6 +23,8 @@ const REGELS = [
   ["schrijf", /^opschrijven$/],
   ["doorsturen", /^doorzetten/],
   ["bericht", /aankondigen$/],
+  ["delen", /^iets delen$/],
+  ["los", /^verbinding verbreken$/],
   ["vink", /^akkoord$/],
   ["sluit", /ontbinden$|^ontbinding/],
   ["bon", /^(offertes|crediteren|doorberekenen|aan klanten|per maand|geld)$/],

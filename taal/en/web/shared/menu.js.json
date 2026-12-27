@@ -69,6 +69,8 @@
  "Logboek van de cloud": "Cloud log",
  "Wat er gebeurde en door wie": "What happened and who did it",
  "Rollen, delen en links, en intrekken": "Roles, sharing and links, and withdrawing",
+ "Andere clouds": "Other clouds",
+ "Delen met iemand die een eigen cloud heeft": "Share with someone who has their own cloud",
  "Alleen, gezin, zelfstandige of bedrijf": "On your own, family, self-employed or business",
  "Soort gebruik": "Type of use",
  "Mijn groepen": "My groups",
@@ -215,7 +217,6 @@
  "Per app": "Per app",
  "Mail, Agenda, Foto's en meer": "Mail, Calendar, Photos and more",
  "Koppelen en automatiseren": "Connect and automate",
- "Andere diensten, en regels die iets doen": "Other services, and rules that do things",
  "Werking, handtekening en postvakken": "How it works, signature and mailboxes",
  "Duur, herinneringen en delen": "Length, reminders and sharing",
  "Weergave, zoeken en personen": "View, search and people",
@@ -227,5 +228,6 @@
  "Iemand je mail of agenda laten doen": "Let someone handle your mail or calendar",
  "Namens een ander mailen": "Mail on behalf of someone",
  "Iemand je mail laten doen, of andersom": "Let someone handle your mail, or the other way round",
- "Iemand je agenda laten bijhouden": "Let someone keep your calendar"
+ "Iemand je agenda laten bijhouden": "Let someone keep your calendar",
+ "Andere clouds, diensten en vaste regels": "Other clouds, services and fixed rules"
 }

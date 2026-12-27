@@ -37,7 +37,7 @@ Zet dit in `hallo.html`:
 ```
 
 1. Controleer het bestand: `npm run app -- hallo.html` (in een kopie van deze repository).
-2. Ga in je cloud naar Instellingen, Koppelen en uitbreiden, Apps van anderen. Kies *Van een adres of bestand*.
+2. Ga in je cloud naar Meer, Apps van anderen. Kies *Van een adres of bestand*.
 3. Je ziet wat de app wil. Zeg ja en open hem.
 
 Zet je het bestand op een eigen `https://`-adres, dan kan iedereen het daarvandaan toevoegen en vindt de cloud daar ook je volgende versie.
