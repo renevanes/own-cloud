@@ -2,6 +2,7 @@
 import { melding } from "../features/melding.js";
 import { initAgenda, loadCalendar } from "./agenda.js";
 import { $, $$ } from "./basis.js";
+import { albumNr } from "../features/cloudalbums.js";
 import { initPhotos, ph, showAlbum } from "./fotos.js";
 import { me } from "./inloggen.js";
 import { initSettings, showSettings } from "./instellingen.js";
@@ -22,7 +23,7 @@ export function switchTab(target) {
   if (me && ["thuis", "werk"].includes(tab) && $(`.tabs [data-tab="${tab}"]`).hidden) [tab, sub] = ["meer", tab];
   if (tab === "nodes" && me && !me.owner) [tab, sub] = ["instellingen", ""]; // servers zijn van de eigenaar
   if (["meldingen", "thuis", "werk", "deel", "bestanden"].includes(tab)) sub = String(target).slice(tab.length + 1); // kan zelf een pad zijn, zoals agenda/12/1766…
-  const album = tab === "fotos" && sub === "album" ? Number(String(target).split("/")[2]) : 0; if (tab === "fotos") sub = ""; // #fotos/album/12, vanuit zoeken of een melding
+  const album = tab === "fotos" && sub === "album" ? albumNr(String(target).split("/")[2] ?? "") : 0; if (tab === "fotos") sub = ""; // #fotos/album/12, vanuit zoeken of een melding
   if (tab !== "deel") features.uitbreidingen.leave();
   if (tab !== "taken" && loaded.taken) features.taken.leave();
   if (tab !== "notities" && loaded.notities) features.notities.leave(); // wat je net typte nog bewaren

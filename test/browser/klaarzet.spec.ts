@@ -83,6 +83,6 @@ test("op de telefoon schrijft het model van de app, en je eigen vraag gaat voor"
   });
   await mail(page, "Anna", "Etentje", "Kun je dinsdag komen eten?"); await open(page, "mail"); await page.locator("#messages li").first().click(); await page.locator("#reader [data-voorstel]:visible").first().click(); const venster = page.locator("#voorstelDlg");
   await venster.locator("[name=eigen]").fill("gezellig"); await page.keyboard.press("Enter"); await expect(venster.locator(".voorstel-uit")).toHaveText(/^Hoi Anna,\s+Dit schrijft je telefoon\s+Groet,/);
-  await venster.locator("[name=eigen]").fill("langzaam"); await page.keyboard.press("Enter"); await expect(venster.locator(".voorstel-uit")).toContainText("Een halve zin"); await page.goBack(); await expect(venster).toBeHidden(); expect(await page.evaluate(() => (window as any).gestopt)).toBe(1);
+  await venster.locator("[name=eigen]").fill("langzaam"); await page.keyboard.press("Enter"); await expect(venster.locator(".voorstel-uit")).toContainText("Een halve zin"); await page.goBack(); await expect(venster).toBeHidden(); await expect.poll(() => page.evaluate(() => (window as any).gestopt)).toBe(1); // stoppen gebeurt net na het sluiten
   await page.evaluate(() => { location.hash = "#assistent"; }); await page.locator("#aiForm textarea").fill("Wie ben je?"); await page.keyboard.press("Enter"); await expect(page.locator("#aiGesprek .ai-hij .tekst")).toHaveText("Dit schrijft je telefoon");
 });

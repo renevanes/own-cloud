@@ -16,9 +16,11 @@
  "Dit is nog niet aangenomen": "This has not been accepted yet",
  "Deze link werkt niet meer. Vraag om een nieuwe.": "This link no longer works. Ask for a new one.",
  "Kennismaken met een andere cloud": "Connecting with another cloud",
- "{0} wil agenda's en takenlijsten met je delen, van de ene cloud naar de andere.": "{0} wants to share calendars and task lists with you, from one cloud to another.",
  "Open je eigen cloud en zoek bij Instellingen naar Andere clouds.": "Open your own cloud and look for Other clouds under Settings.",
  "Tik op Ik heb een link.": "Tap I have a link.",
  "Heb je zelf geen eigen cloud? Vraag dan of je als gast mee mag doen.": "Don't have your own cloud? Then ask if you can join as a guest.",
- "Plak daar de link hieronder.": "Paste the link below there."
+ "Plak daar de link hieronder.": "Paste the link below there.",
+ "{0} deelt een map of bestand met je": "{0} is sharing a folder or file with you",
+ "{0} deelt een album met je": "{0} is sharing an album with you",
+ "{0} wil agenda's, takenlijsten, mappen en albums met je delen, van de ene cloud naar de andere.": "{0} wants to share calendars, task lists, folders and albums with you, from one cloud to the other."
 }

@@ -27,7 +27,7 @@ after(async () => { lokaalVoorTests(false); await anna?.stop(); await app.close(
 test("kennismaken: pas na een link van de een en een ja van de ander, en de link werkt één keer", async () => {
   assert.equal((await (await fetch(`${adres}/.well-known/ocm`)).json()).enabled, false, "zonder eigen keuze is er niets te vinden");
   const { url } = await doe("POST", "/api/verbonden/link"); assert.ok(url.startsWith(`${adres}/d/samen/`));
-  const pagina = await (await fetch(url)).text(); assert.match(pagina, /Rene wil agenda(&#39;|')s en takenlijsten met je delen/); assert.doesNotMatch(pagina, /<script/);
+  const pagina = await (await fetch(url)).text(); assert.match(pagina, /Rene wil agenda(&#39;|')s, takenlijsten, mappen en albums met je delen/); assert.doesNotMatch(pagina, /<script/);
   await doe("POST", "/api/verbonden/bekijk", { link: url }, 400); // van je eigen cloud
   assert.deepEqual(await anna.doe("POST", "/api/verbonden/bekijk", { link: url }), { host: adres.slice(7), naam: "Rene", email: "rene@rene.test" });
   assert.deepEqual((await doe("GET", "/api/verbonden")).mensen, [], "kijken verandert niets");

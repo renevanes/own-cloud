@@ -1,6 +1,7 @@
 import dns from "node:dns";
 import net from "node:net";
-import { Readable } from "node:stream";
+import { Readable, Transform } from "node:stream";
+import { door } from "./stroom.js";
 import { maakAgent, fetch as undiciFetch } from "./verkeer.js";
 import { privateIp } from "./net.js";
 
@@ -96,4 +97,18 @@ export async function stuurStroom(adres: string, o: Pick<Verzoek, "kop" | "tijd"
     const r = await undiciFetch(u, { redirect: "manual", signal: stop.signal, dispatcher: agent, headers: { "User-Agent": "EigenCloud", ...o.kop } });
     return { status: r.status, kop: Object.fromEntries(r.headers), inhoud: r.body ? Readable.fromWeb(r.body as never) : Readable.from([]) };
   } catch (e) { throw netFout(e); } finally { clearTimeout(klok); }
+}
+
+const STIL_MS = 60_000;
+/** Een groot bestand wegbrengen (PUT) terwijl het nog binnenkomt: het staat hier nergens op schijf. Breekt een van de twee kanten af, dan stopt de ander ook. */
+export async function stuurIn(adres: string, inhoud: Readable, kop: Record<string, string> = {}): Promise<{ status: number }> {
+  const u = veiligAdres(adres), stop = new AbortController(), telaat = () => stop.abort(new DOMException("Te laat", "TimeoutError"));
+  let klok = setTimeout(telaat, STIL_MS); const opnieuw = (ms: number) => { clearTimeout(klok); klok = setTimeout(telaat, ms); };
+  // Zolang er iets langskomt is het goed, hoe groot het bestand ook is. Daarna krijgt de andere kant de tijd om het veilig weg te zetten.
+  const langs = new Transform({ transform(stuk, _e, klaar) { opnieuw(STIL_MS); klaar(null, stuk); }, flush(klaar) { opnieuw(2 * STIL_MS); klaar((inhoud as { truncated?: boolean }).truncated ? Object.assign(new Error("Bestand is te groot"), { statusCode: 413 }) : null); } });
+  let mis: (Error & { statusCode?: number }) | undefined; langs.once("error", (e) => { mis = e; });
+  try {
+    const r = await undiciFetch(u, { method: "PUT", body: door(inhoud, langs), duplex: "half", redirect: "manual", signal: stop.signal, dispatcher: agent, headers: { "User-Agent": "EigenCloud", ...kop } });
+    await lees(r.body as unknown as AsyncIterable<Uint8Array> | null, 64 * 1024, true); return { status: r.status };
+  } catch (e) { throw netFout(mis?.statusCode ? mis : e); } finally { clearTimeout(klok); langs.destroy(); }
 }
