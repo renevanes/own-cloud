@@ -867,24 +867,22 @@ await step("Slot op de app: ook dicht als je meteen terug bent, en open na een b
     await reopen(); await until("op slot", opSlot, 15_000); await typ(); await los();
     // Weg en meteen terug. Wat Android intussen over het scherm meldde (het logboek "events") zegt of dit echt sneller was dan "uit beeld".
     let snel = 0;
+    const verloop = (wat: string) => {
+      const v = [...sh("logcat -d -b events").matchAll(/wm_on_(paused|stop|resume)_called.*MainActivity/g)].map((m) => m[1]).join(" ");
+      console.log(`  ${wat}: ${v}`); return v;
+    };
     for (const tel of ["", "sleep 0.2;", "sleep 0.5;", ""]) {
       sh("logcat -b events -c");
       sh(`input keyevent KEYCODE_HOME; ${tel} am start -n ${PKG}/.MainActivity --es hash '#agenda'`);
       await until("op slot na meteen terug", opSlot, 15_000);
-      const verloop = [...sh("logcat -d -b events").matchAll(/wm_on_(paused|stop|resume)_called.*MainActivity/g)].map((m) => m[1]).join(" ");
-      if (/^paused resume/.test(verloop)) snel++;
-      console.log(`  weg en terug: ${verloop}`);
+      if (/^paused resume/.test(verloop("weg en terug"))) snel++;
       await typ(); await los();
     }
     need(snel, "geen enkele keer sneller terug dan Android het scherm uit beeld meldde: deze proef zegt zo niets");
-    // Terug vanaf het eerste scherm is ook weg.
-    await page.evaluate(() => { location.hash = "#vandaag"; }); await sleep(800);
-    await until("app weg", async () => { if (!voorop().includes(PKG)) return true; sh("input keyevent KEYCODE_BACK"); await sleep(1000); return !voorop().includes(PKG); }, 20_000);
-    open(); await until("op slot na terug", opSlot, 15_000); await typ(); await los();
     // De telefoon even uit en weer aan. Duurde dat voor Android te lang, dan vraagt de telefoon zelf eerst om de pincode.
-    sh("input keyevent KEYCODE_SLEEP; sleep 0.5; input keyevent KEYCODE_WAKEUP"); await sleep(1500);
+    sh("logcat -b events -c; input keyevent KEYCODE_SLEEP; sleep 0.5; input keyevent KEYCODE_WAKEUP"); await sleep(1500);
     if (/KeyguardShowing=true/.test(sh("dumpsys activity activities"))) { sh("wm dismiss-keyguard"); await sleep(1500); sh(`input text ${PIN}`); sh("input keyevent KEYCODE_ENTER"); }
-    await until("op slot na scherm uit", opSlot, 15_000); await typ(); await los();
+    await until("op slot na scherm uit", opSlot, 15_000); verloop("scherm uit en aan"); await typ(); await los();
     // Wat de app zelf opent is geen weggaan: een eigen scherm, een toestemming, een bestand kiezen en een foto maken.
     const nogOpen = async (na: string) => { await until(`terug na ${na}`, () => voorop().includes(PKG), 15_000); await sleep(2000); need(!opSlot(), `op slot na ${na}`); };
     await page.evaluate(() => (window as any).EigenPhone.openOnPhone("#fotos")); await until("eigen scherm", () => voorop().includes("OnPhoneActivity"), 15_000); await sleep(1500);
@@ -907,7 +905,12 @@ await step("Slot op de app: ook dicht als je meteen terug bent, en open na een b
     await page.evaluate(() => document.getElementById("proefkies")!.remove());
     // En daarna telt gewoon weggaan weer.
     await reopen(); await until("weer op slot", opSlot, 15_000); await typ(); await los();
-  } finally { sh(`locksettings clear --old ${PIN}`); }
+    // Terug vanaf het eerste scherm is ook weg. Dat sluit hier het scherm zelf (alleen vanaf het beginscherm geopend blijft het staan): daarna met een verse app verder.
+    await page.evaluate(() => { location.hash = "#vandaag"; }); await sleep(800);
+    await until("app weg", async () => { if (!voorop().includes(PKG)) return true; sh("input keyevent KEYCODE_BACK"); await sleep(1000); return !voorop().includes(PKG); }, 20_000);
+    open(); await until("op slot na terug", opSlot, 15_000); console.log("  op slot na terug");
+  } finally { sh(`locksettings clear --old ${PIN}; am force-stop ${PKG}`); open(); await sleep(1000); await attach(); }
+  await page.locator("#app").waitFor({ timeout: 40_000 });
 });
 
 /** Hoe het slot op de offline gegevens ervoor staat (web/sw-slot.js), en welke adressen er bewaard zijn. */
