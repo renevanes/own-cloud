@@ -1,5 +1,12 @@
 [
   {
+    "version": "1.214",
+    "date": "2026-12-27",
+    "changes": [
+      "Wat is er nieuw: elke regel staat nog maar bij één versie. Bij 1.211 en 1.100 stonden regels die al bij een eerdere versie hoorden."
+    ]
+  },
+  {
     "version": "1.213",
     "date": "2026-12-27",
     "changes": [
