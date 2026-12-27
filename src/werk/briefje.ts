@@ -11,11 +11,12 @@ import { meld, registreerSoort } from "../meldingen/index.js";
 import { vertaalBericht } from "../taal/berichten.js";
 import { taalVoor } from "../taal/gebruiker.js";
 import { parseDay } from "../taken/store.js";
-import { akkoordPagina, stuurPdf, type Voorgelegd } from "./akkoord.js";
+import { akkoord, akkoordPagina, stuurPdf, versieVan, type Voorgelegd } from "./akkoord.js";
 import { fail, werkSetup } from "./basis.js";
 import { klantVan } from "./klanten.js";
 import { publicBase } from "../adres.js";
 import { linksOn } from "../bestanden/linksaan.js";
+import { vanzelfErop } from "../klantpagina/opslag.js";
 
 registreerSoort({ id: "werk.briefje", onderdeel: "werk", naam: "Antwoord op een urenbriefje", uitleg: "Als je klant via de link je uren goedkeurt of afwijst.",
   doen: ["Goedgekeurd? Dan kun je de uren op een factuur zetten.", "Afgewezen? Pas ze aan en stuur het briefje opnieuw."], knop: "Naar de klant" });
@@ -28,17 +29,28 @@ type Id = { Params: { id: string } };
 
 export async function briefjeRoutes(app: FastifyInstance) {
   await app.register(async (s) => beheer(s));
-  await app.register(async (s) => akkoordPagina<Voorgelegd & { r: Rij; b: UrenBrief }>(s, {
-    pad: "uren", bestand: "uren", dicht,
-    vind(token) { const r = db.prepare("SELECT * FROM urenbriefjes WHERE token = ?").get(token) as Rij | undefined, b = r && JSON.parse(r.inhoud) as UrenBrief; return r && b ? { eigenaar: r.user_id, titel: b.bedrijf.naam, status: r.status, verlopen: r.gemaakt < Date.now() - BRIEFJE_DAGEN * 864e5, pdf: () => urenPdf(b), r, b } : undefined; },
-    kop: ({ r, b }, z, h) => `<h1>${z("Gewerkte uren")}</h1><p>${z("Van")} ${h.esc(b.bedrijf.naam)}, ${z("voor")} ${h.esc(b.aan.naam)}</p><p><b>${Math.floor(r.minuten / 60)}:${String(r.minuten % 60).padStart(2, "0")} ${z("uur")}</b><br>${h.esc(h.dag(r.van))} ${z("tot en met")} ${h.esc(h.dag(r.tot))}</p>`,
-    tekst: { bekijk: "Uren bekijken", akkoord: "Je bent akkoord gegaan met deze uren.", nee: "Je bent niet akkoord gegaan met deze uren.", verlopen: "Deze link is verlopen. Vraag een nieuwe aan." },
-    bewaar({ r }, token, a) {
-      if (!db.prepare("UPDATE urenbriefjes SET status=?, door=?, bericht=?, antwoord=? WHERE id=? AND status='open' AND token=?").run(a.ja ? "akkoord" : "nee", a.naam, a.bericht, Date.now(), r.id, token).changes) return;
-      const taal = taalVoor(r.user_id); meld(r.user_id, "werk.briefje", { titel: vertaalBericht(taal, a.ja ? "Je uren zijn goedgekeurd" : "Je uren zijn afgewezen", { los: true }), tekst: [a.naam, a.bericht].filter(Boolean).join(": "), vertaald: true, link: `werk/klant/${r.klant_id}`, sleutel: `briefje:${r.id}` });
-    },
-  }));
+  await app.register(async (s) => akkoordPagina(s, "uren", briefjeVraag, (token) => voorgelegd(db.prepare("SELECT * FROM urenbriefjes WHERE token = ?").get(token) as Rij | undefined)));
 }
+
+// ───────── Voor je klant ─────────
+
+type Voorleg = Voorgelegd & { r: Rij; b: UrenBrief };
+function voorgelegd(r: Rij | undefined): Voorleg | undefined {
+  if (!r) return undefined; const b = JSON.parse(r.inhoud) as UrenBrief;
+  return { eigenaar: r.user_id, titel: b.bedrijf.naam, status: r.status, verlopen: r.gemaakt < Date.now() - BRIEFJE_DAGEN * 864e5, versie: versieVan(r.inhoud), pdf: () => urenPdf(b), r, b };
+}
+/** Van deze ene klant (src/klantpagina). */
+export const briefjeVoor = (me: number, klant: string, id: string) => voorgelegd(db.prepare("SELECT * FROM urenbriefjes WHERE id = ? AND user_id = ? AND klant_id = ?").get(id, me, klant) as Rij | undefined);
+export const briefjeVraag = akkoord<Voorleg>({
+  bestand: "uren", dicht,
+  kop: ({ r, b }, z, h) => `<h1>${z("Gewerkte uren")}</h1><p>${z("Van")} ${h.esc(b.bedrijf.naam)}, ${z("voor")} ${h.esc(b.aan.naam)}</p><p><b>${Math.floor(r.minuten / 60)}:${String(r.minuten % 60).padStart(2, "0")} ${z("uur")}</b><br>${h.esc(h.dag(r.van))} ${z("tot en met")} ${h.esc(h.dag(r.tot))}</p>`,
+  tekst: { bekijk: "Uren bekijken", akkoord: "Je bent akkoord gegaan met deze uren.", nee: "Je bent niet akkoord gegaan met deze uren.", verlopen: "Deze link is verlopen. Vraag een nieuwe aan." },
+  bewaar({ r }, a) {
+    if (!db.prepare("UPDATE urenbriefjes SET status=?, door=?, bericht=?, antwoord=? WHERE id=? AND status='open'").run(a.ja ? "akkoord" : "nee", a.naam, a.bericht, Date.now(), r.id).changes) return;
+    const taal = taalVoor(r.user_id); meld(r.user_id, "werk.briefje", { titel: vertaalBericht(taal, a.ja ? "Je uren zijn goedgekeurd" : "Je uren zijn afgewezen", { los: true }), tekst: [a.naam, a.bericht].filter(Boolean).join(": "), vertaald: true, link: `werk/klant/${r.klant_id}`, sleutel: `briefje:${r.id}` });
+  },
+});
+
 function beheer(app: FastifyInstance) {
   werkSetup(app);
   app.addHook("preHandler", async (req, reply) => { if (!["GET", "HEAD"].includes(req.method) && dicht()) return reply.code(503).header("Retry-After", "30").send({ error: "Je servers worden nog bijgewerkt. Dit kan zodra alle dataservers de nieuwste versie draaien." }); });
@@ -51,6 +63,7 @@ function beheer(app: FastifyInstance) {
     if (!uren.length) throw fail(409, "In deze periode staan geen uren voor deze klant");
     const id = crypto.randomUUID(), inhoud: UrenBrief = { taal: klantKeuzes(k).taal, van, tot, bedrijf: { naam: b.naam || "", kleur: b.kleur, kvk: b.kvk, mail: b.mail }, aan: { naam: k.naam }, uren: uren.map((u) => ({ dag: u.dag, minuten: u.minuten, tekst: [u.project, u.tekst].filter(Boolean).join(": ") })) };
     db.prepare("INSERT INTO urenbriefjes (id,user_id,klant_id,van,tot,minuten,inhoud,token,gemaakt) VALUES (?,?,?,?,?,?,?,?,?)").run(id, me, k.id, van, tot, uren.reduce((n, u) => n + u.minuten, 0), JSON.stringify(inhoud), crypto.randomBytes(24).toString("base64url"), Date.now());
+    vanzelfErop(me, k.id, "uren", id);
     return toon(req, mijn(me, id));
   });
   app.delete<Id>("/api/briefjes/:id", async (req) => { db.prepare("DELETE FROM urenbriefjes WHERE id = ?").run(mijn(uid(req), req.params.id).id); return { ok: true }; });

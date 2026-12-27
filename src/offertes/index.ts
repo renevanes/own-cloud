@@ -21,12 +21,13 @@ import { hier, makerVoor, meerZaken, naVerhuizen } from "../omgevingen/zaken.js"
 import { parseDay } from "../taken/store.js";
 import { getUser } from "../users.js";
 import { registreerVertrek } from "../vertrek/index.js";
-import { akkoordPagina, stuurPdf, type Voorgelegd } from "../werk/akkoord.js";
+import { akkoord, akkoordPagina, stuurPdf, versieVan, type Voorgelegd } from "../werk/akkoord.js";
 import { fail, werkSetup } from "../werk/basis.js";
 import { klantVan } from "../werk/klanten.js";
 import { plat, zoekbron } from "../zoeken.js";
 import { publicBase } from "../adres.js";
 import { linksOn } from "../bestanden/linksaan.js";
+import { vanzelfErop } from "../klantpagina/opslag.js";
 
 export const OFFERTES_FEATURE = "offertes-v1";
 registreerVertrek({ id: "offertes", naam: "Offertes", tabellen: ["offertes"] });
@@ -102,6 +103,7 @@ function beheer(app: FastifyInstance) {
       const maker = makerVoor(me, r.maker), reeks = `O${nu.slice(0, 4)}-`, volg = (db.prepare("SELECT COALESCE(MAX(volg),0) FROM offertes WHERE maker = ? AND reeks = ?").pluck().get(maker, reeks) as number) + 1, t = telOp(s.regels, s.bedrijf.kor);
       if (r.nummer) db.prepare("UPDATE offertes SET datum=? WHERE id=?").run(nu, r.id); else db.prepare("UPDATE offertes SET maker=?, nummer=?, reeks=?, volg=?, datum=? WHERE id=?").run(maker, nummerVan(reeks, volg, 4), reeks, volg, nu, r.id);
       db.prepare("UPDATE offertes SET status='open', geldig_tot=?, kop=?, token=?, excl=?, btw=?, incl=?, gewijzigd=? WHERE id=?").run(dagErbij(nu, r.geldig), JSON.stringify({ bedrijf: s.bedrijf, aan: s.aan }), crypto.randomBytes(24).toString("base64url"), t.excl, t.btw, t.incl, Date.now(), r.id);
+      vanzelfErop(me, r.klant_id, "offerte", r.id);
     })();
     return lang(req, req.params.id);
   });
@@ -135,16 +137,24 @@ function beheer(app: FastifyInstance) {
 
 // ───────── Voor je klant ─────────
 
-const pagina = (app: FastifyInstance) => akkoordPagina<Voorgelegd & { r: Rij; s: Stuk }>(app, {
-  pad: "offerte", bestand: "offerte", dicht: () => !!dicht(),
-  vind(token) { const r = db.prepare("SELECT * FROM offertes WHERE token = ?").get(token) as Rij | undefined; return r && r.status !== "concept" ? { eigenaar: r.user_id, titel: r.nummer!, status: r.status, verlopen: r.geldig_tot! < vandaag(), pdf: () => pdfMet(stukVan(r), r.maker), r, s: stukVan(r) } : undefined; },
+type Voorleg = Voorgelegd & { r: Rij; s: Stuk };
+function voorgelegd(r: Rij | undefined): Voorleg | undefined {
+  if (!r || r.status === "concept") return undefined; const s = stukVan(r);
+  return { eigenaar: r.user_id, titel: r.nummer!, status: r.status, verlopen: r.geldig_tot! < vandaag(), versie: versieVan(r.nummer, r.datum, r.geldig_tot, r.kenmerk, r.tekst, r.regels, r.kop, r.incl), pdf: () => pdfMet(s, r.maker), r, s };
+}
+/** Van deze ene klant, als hij klaar is (src/klantpagina). */
+export const offerteVoor = (me: number, klant: string, id: string) => voorgelegd(db.prepare("SELECT * FROM offertes WHERE id = ? AND user_id = ? AND klant_id = ?").get(id, me, klant) as Rij | undefined);
+export const offerteVraag = akkoord<Voorleg>({
+  bestand: "offerte", dicht: () => !!dicht(),
   kop: ({ r, s }, z, h) => `<h1>${z("Offerte")} ${h.esc(r.nummer)}</h1><p>${z("Van")} ${h.esc(s.bedrijf.naam)}, ${z("voor")} ${h.esc(s.aan.naam)}</p><p><b>${h.esc(h.geld(r.incl))}</b> ${r.btw ? z("met btw") : ""}<br>${z(`Geldig tot en met ${h.dag(r.geldig_tot!)}`)}</p>`,
   tekst: { bekijk: "Offerte bekijken", akkoord: "Je bent akkoord gegaan met deze offerte.", nee: "Deze offerte is afgewezen.", verlopen: "Deze offerte is verlopen. Vraag een nieuwe aan." },
-  bewaar({ r }, token, a) {
-    if (!db.prepare("UPDATE offertes SET status=?, door=?, bericht=?, antwoord=?, gewijzigd=? WHERE id=? AND status='open' AND token=?").run(a.ja ? "akkoord" : "nee", a.naam, a.bericht, Date.now(), Date.now(), r.id, token).changes) return;
-    const taal = taalVoor(r.user_id); meld(r.user_id, "werk.offerte", { titel: vertaalBericht(taal, a.ja ? "Akkoord op je offerte" : "Je offerte is afgewezen", { los: true }), tekst: `${a.naam}, ${r.nummer}`, vertaald: true, link: `werk/offerte/${r.id}`, sleutel: `offerte:${r.id}:${token.slice(0, 8)}` });
+  bewaar({ r }, a) {
+    const nu = Date.now();
+    if (!db.prepare("UPDATE offertes SET status=?, door=?, bericht=?, antwoord=?, gewijzigd=? WHERE id=? AND status='open' AND token IS ?").run(a.ja ? "akkoord" : "nee", a.naam, a.bericht, nu, nu, r.id, r.token).changes) return;
+    const taal = taalVoor(r.user_id); meld(r.user_id, "werk.offerte", { titel: vertaalBericht(taal, a.ja ? "Akkoord op je offerte" : "Je offerte is afgewezen", { los: true }), tekst: `${a.naam}, ${r.nummer}`, vertaald: true, link: `werk/offerte/${r.id}`, sleutel: `offerte:${r.id}:${r.token?.slice(0, 8) ?? nu}` });
   },
 });
+const pagina = (app: FastifyInstance) => akkoordPagina(app, "offerte", offerteVraag, (token) => voorgelegd(db.prepare("SELECT * FROM offertes WHERE token = ?").get(token) as Rij | undefined));
 
 zoekbron({ soort: "offertes", zakelijk: true, titel: "Offertes", icoon: "tekst", zoek(me, woorden, aantal, vanaf) {
   if (!onderdeelAan("werk", me) || !getUser(me)) return { totaal: 0, items: [] };
