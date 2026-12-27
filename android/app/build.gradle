@@ -30,7 +30,7 @@ android {
     defaultConfig {
         applicationId = "nl.eigencloud.app"
         minSdk = 26
-        targetSdk = 34
+        targetSdk = 36
         versionCode = versionProps.getProperty("VERSION_CODE").toInteger()
         versionName = versionProps.getProperty("VERSION_NAME")
         buildConfigField "String", "UPDATE_REPO", "\"${System.getenv("EIGEN_UPDATE_REPO") ?: "renevanes/own-cloud"}\""
@@ -94,7 +94,7 @@ android {
     lint {
         abortOnError = true
         lintConfig = file("lint.xml")
-        disable.addAll(["SetJavaScriptEnabled", "AddJavascriptInterface", "QueryAllPackagesPermission", "GradleDependency", "OldTargetApi"])
+        disable.addAll(["SetJavaScriptEnabled", "AddJavascriptInterface", "QueryAllPackagesPermission", "GradleDependency"])
     }
 }
 

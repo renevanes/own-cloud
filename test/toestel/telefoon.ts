@@ -100,7 +100,7 @@ async function step(name: string, fn: () => Promise<void>) {
   try {
     if (page) { // elk onderdeel begint met een draaiende cloud en de app in beeld, ook als het vorige misging
       if (!server) await startCloud();
-      sh("am force-stop com.android.contacts"); open(); await sleep(500);
+      sh("am force-stop com.android.contacts; am force-stop com.google.android.contacts"); open(); await sleep(500);
       if (page.isClosed()) await attach();
     }
     await within(fn(), 300_000, "onderdeel");
@@ -133,6 +133,26 @@ await step("Verbinden en inloggen", async () => {
   await page.locator("#loginForm button.primary").click();
   await page.locator("#app").waitFor();
   need((await info()).cloud === BASE, "cloud niet onthouden");
+});
+
+// Vanaf Android 15 tekent een app van rand tot rand, vanaf 16 bestaat de oude terugknop niet meer (Rand.java).
+await step("Scherm: niets achter de balken of het toetsenbord, en terug blijft in de app", async () => {
+  const vak = () => { sh("uiautomator dump /sdcard/rand.xml >/dev/null 2>&1"); const m = /class="android\.webkit\.WebView"[^>]*bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"/.exec(sh("cat /sdcard/rand.xml")); return m && m.slice(1).map(Number); };
+  const hoogte = Number(/(\d+)x(\d+)/.exec(sh("wm size"))![2]);
+  const [, boven, , onder] = await until("de app op het scherm", vak);
+  need(boven > 40 && onder < hoogte, `de app staat achter een balk: ${boven} tot ${onder} van ${hoogte}`);
+  const vol = await page.evaluate(() => innerHeight);
+  await page.evaluate(() => { location.hash = "#mail"; }); await sleep(300);
+  await page.evaluate(() => { location.hash = "#instellingen/telefoon"; }); await sleep(700);
+  sh("input keyevent KEYCODE_BACK");
+  await until("terug naar het vorige scherm", () => page.evaluate(() => !location.hash.includes("telefoon")), 15_000);
+  need(sh("dumpsys activity activities").includes(`ResumedActivity: ActivityRecord`) && /ResumedActivity.*nl\.eigencloud\.app/.test(sh("dumpsys activity activities")), "terug sloot de app");
+  // Het toetsenbord maakt het scherm korter in plaats van eroverheen te vallen.
+  await page.evaluate(() => { const i = document.createElement("input"); i.id = "proefveld"; i.style.cssText = "position:fixed;top:40%;left:10%;width:80%;height:48px;z-index:99999"; document.body.append(i); });
+  const f = (await page.locator("#proefveld").boundingBox())!, schaal = (await page.evaluate(() => devicePixelRatio));
+  sh(`input tap ${Math.round((f.x + f.width / 2) * schaal)} ${Math.round(boven + (f.y + f.height / 2) * schaal)}`);
+  await until("ruimte voor het toetsenbord", () => page.evaluate((v) => innerHeight < v - 100, vol), 20_000);
+  sh("input keyevent KEYCODE_BACK"); await page.evaluate(() => document.getElementById("proefveld")!.remove());
 });
 
 voor(1);
