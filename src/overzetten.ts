@@ -1,6 +1,7 @@
 import type { FastifyInstance } from "fastify";
 import { object } from "./apiContract.js";
 import { requireAuth, uid } from "./auth.js";
+import { googleLoopt } from "./contacten/bron.js";
 import { db, getSetting, setSetting } from "./db.js";
 import { gmailConfig } from "./gmail/sync.js";
 import { sources } from "./mail/start.js";
@@ -37,7 +38,7 @@ function view(userId: number) {
   if (eigenaar) zelf("accounts", "accounts", { aantal: lijst.length });
   const volgt = eigenaar && gmailConfig().mode === "naast" && gmailConfig().calendars.length > 0;
   zelf("agenda", "agenda", { aantal: tel("SELECT COUNT(*) FROM events e JOIN calendars c ON c.id = e.calendar_id WHERE c.user_id = ?", userId), ...(volgt ? { af: true, zelf: false } : {}) });
-  zelf("contacten", "contacten", { aantal: tel("SELECT COUNT(*) FROM contacts WHERE user_id = ?", userId) });
+  zelf("contacten", "contacten", { aantal: tel("SELECT COUNT(*) FROM contacts WHERE user_id = ?", userId), ...(googleLoopt(userId) ? { af: true, zelf: false } : {}) });
   zelf("fotos", "fotos", { aantal: tel("SELECT COUNT(*) FROM photos WHERE user_id = ? AND deleted_at IS NULL", userId) });
   zelf("bestanden", "bestanden", { aantal: tel("SELECT COUNT(*) FROM files WHERE user_id = ? AND path IS NOT NULL", userId) });
   zelf("lijstjes", "lijstjes", { aantal: tel("SELECT COUNT(*) FROM (SELECT user_id FROM user_notes WHERE deleted_at IS NULL UNION ALL SELECT user_id FROM tasks WHERE deleted_at IS NULL) WHERE user_id = ?", userId) });

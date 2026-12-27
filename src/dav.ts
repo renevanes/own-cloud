@@ -18,6 +18,7 @@ import { alleAfspraken, davFilterMatches } from "./davFilter.js";
 import { agendaStukken, calendarUid, contactStukken, etag, langs, maakKlaar, stempel } from "./davLijst.js";
 import { afsprakenErbij, laatsteAfspraak } from "./delen/erbij.js";
 import { boekVan, contactAccessSql, contactWeg, magWijzigen, mijnBoeken, zetInBoek } from "./contacten/boeken.js";
+import { bronNaar, opTelefoon } from "./contacten/bron.js";
 import { heeftFoto, MAX_FOTO, metFoto, zonderGroteFoto } from "./contacten/foto.js";
 import { dagVan, detailsVan, metDetails, SOORTEN, type Details } from "./contacten/kaart.js";
 import { resourceAccess, resourceOwner } from "./delen/toegang.js";
@@ -271,9 +272,10 @@ export async function davRoutes(app: FastifyInstance) {
 }
 
 const waarden = list(object({ waarde: string(320), soort: { enum: [...SOORTEN] } }, ["waarde"]), 30), kort = string(300);
+export const detailsVelden = object({ emails: waarden, phones: waarden, verjaardag: string(10), bedrijf: string(500), notitie: string(20_000), groepen: list(string(60), 20),
+  adressen: list(object({ straat: kort, postcode: kort, plaats: kort, regio: kort, land: kort, postbus: kort, extra: kort, soort: { enum: [...SOORTEN] } }), 10) });
 const contactVelden = { boek: { ...integer(1), type: ["integer", "null"] }, name: { ...string(1000), minLength: 1 }, email: string(320), phone: string(100), foto: { ...string(MAX_FOTO), type: ["string", "null"] }, // base64; null haalt de foto weg
-  details: object({ emails: waarden, phones: waarden, verjaardag: string(10), bedrijf: string(500), notitie: string(20_000), groepen: list(string(60), 20),
-    adressen: list(object({ straat: kort, postcode: kort, plaats: kort, regio: kort, land: kort, postbus: kort, extra: kort, soort: { enum: [...SOORTEN] } }), 10) }) };
+  details: detailsVelden };
 const kaartMet = (kaart: string, d?: Partial<Details>) => parseVCard(d ? metDetails(kaart, netteDetails(d)) : kaart);
 /** Wat het scherm stuurt, zonder lege rijen. */
 function netteDetails(d: Partial<Details>): Partial<Details> {
@@ -286,11 +288,12 @@ function netteDetails(d: Partial<Details>): Partial<Details> {
 
 export function contactRoutes(app: FastifyInstance) {
   app.addHook("preHandler", requireAuth);
-  app.get("/api/contacts", async (req) => {
+  app.get<{ Querystring: { toestel?: string } }>("/api/contacts", async (req) => {
+    const daar = typeof req.query.toestel === "string" ? opTelefoon(uid(req), req.query.toestel) : null;
     const me = uid(req), boeken = new Map(mijnBoeken(me).map((b) => [b.id, b]));
-    // boek = het adresboek waar het in staat; kijken = je mag het niet wijzigen.
-    return (db.prepare(`SELECT id,name,email,phone,revision,updated,vcard,b.boek_id AS boek FROM contacts c LEFT JOIN contact_boek b ON b.contact_id=c.id WHERE ${contactAccessSql("c")} ORDER BY name`).all(me, me) as { vcard: string; boek: number | null }[])
-      .map(({ vcard, boek, ...c }) => ({ ...c, details: detailsVan(vcard), ...(heeftFoto(vcard) ? { foto: true } : {}), ...(boek ? { boek, ...(boeken.get(boek)?.schrijven === false ? { kijken: true } : {}) } : {}) }));
+    // boek = het adresboek waar het in staat; kijken = je mag het niet wijzigen; bekend = staat al op de telefoon die dit vraagt.
+    return (db.prepare(`SELECT id,name,email,phone,revision,updated,vcard,b.boek_id AS boek FROM contacts c LEFT JOIN contact_boek b ON b.contact_id=c.id WHERE ${contactAccessSql("c")} ORDER BY name`).all(me, me) as { id: string; name: string; email: string; phone: string; vcard: string; boek: number | null }[])
+      .map(({ vcard, boek, ...c }) => ({ ...c, details: detailsVan(vcard), ...(heeftFoto(vcard) ? { foto: true } : {}), ...(daar?.(c) ? { bekend: true } : {}), ...(boek ? { boek, ...(boeken.get(boek)?.schrijven === false ? { kijken: true } : {}) } : {}) }));
   });
   app.get("/api/contacts/export.vcf", async (req, reply) => {
     reply.type("text/vcard; charset=utf-8").header("Content-Disposition", 'attachment; filename="contacten.vcf"');
@@ -332,6 +335,6 @@ export function contactRoutes(app: FastifyInstance) {
   /** Ongedaan maken: de kaart die bij het verwijderen terugkwam weer neerzetten. */
   app.post<{ Body: { kaart: string; boek?: number } }>("/api/contacts/terugzetten", { schema: { body: object({ kaart: string(256 * 1024), boek: integer(1) }, ["kaart"]) } }, async (req) => {
     const id = crypto.randomUUID(), c = parseVCard(req.body.kaart, id);
-    db.transaction(() => { db.prepare("INSERT INTO contacts VALUES (?,?,?,?,?,?,1,?)").run(id, uid(req), c.name, c.email, c.phone, c.data, Date.now()); if (req.body.boek) zetInBoek(id, req.body.boek, uid(req), true); })(); return { id };
+    db.transaction(() => { db.prepare("INSERT INTO contacts VALUES (?,?,?,?,?,?,1,?)").run(id, uid(req), c.name, c.email, c.phone, c.data, Date.now()); bronNaar(uid(req), c.uid, id); if (req.body.boek) zetInBoek(id, req.body.boek, uid(req), true); })(); return { id };
   });
 }
