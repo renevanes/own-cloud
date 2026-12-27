@@ -6,11 +6,12 @@
  */
 (() => {
   const root = document.documentElement, nacht = matchMedia("(prefers-color-scheme: dark)"); let gezet = [];
+  const vanApp = root.dataset.skin; // in de Android-app zet de app hem zelf op de Kluis en Beheer (ThemaRegel.java)
   const lees = (naam) => { try { return JSON.parse(localStorage.getItem(naam)) ?? {}; } catch { return {}; } };
   self.eigenBegin = (weergave = lees("eigen-weergave"), stijl = lees("eigen-stijl").nu) => {
     const thema = ["licht", "donker"].includes(weergave.thema) ? weergave.thema : "auto", donker = thema === "donker" || (thema === "auto" && nacht.matches);
     const soort = !donker ? "licht" : weergave.zwart ? "zwart" : "donker", tokens = stijl?.[soort] ?? {};
-    root.dataset.thema = thema; root.toggleAttribute("data-zwart", !!weergave.zwart); if (stijl?.skin) root.dataset.skin = stijl.skin; else delete root.dataset.skin;
+    root.dataset.thema = thema; root.toggleAttribute("data-zwart", !!weergave.zwart); const skin = stijl?.skin ?? vanApp; if (skin) root.dataset.skin = skin; else delete root.dataset.skin;
     for (const naam of gezet) if (!(naam in tokens)) root.style.removeProperty(naam);
     gezet = Object.keys(tokens); for (const naam of gezet) root.style.setProperty(naam, tokens[naam]);
     document.querySelector("meta[name=theme-color]")?.setAttribute("content", tokens["--bg"] ?? { licht: "#f3f5f4", donker: "#0c1110", zwart: "#000000" }[soort]);
