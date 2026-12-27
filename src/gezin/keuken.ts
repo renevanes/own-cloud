@@ -17,7 +17,6 @@ import { visitorKey } from "../net.js";
 import { schrijf } from "../rollen/logboek.js";
 import { strafpunt } from "../security/blokkade.js";
 import { checkRateLimit } from "../security/rateLimit.js";
-import { publicBase } from "../settingsRoutes.js";
 import { streek, taalVan } from "../taal/index.js";
 import { registreerVertrek } from "../vertrek/index.js";
 import { dagVan, fout, gezinDicht, gezinSetup, ledenLijst, netjes, ouder, type Thuis } from "./basis.js";
@@ -25,6 +24,7 @@ import { lees, sleutel, zetErbij, type Boodschap } from "./boodschappen.js";
 import { feesten, weekVan } from "./week.js";
 import { klusjesOp, vinkKlusAf, type Beurt } from "./klusjes.js";
 import { briefjes } from "./prikbord.js";
+import { publicBase } from "../adres.js";
 
 const PAD = "/d/keuken", KOEKJE = "keuken", KWARTIER = 15 * 60_000, MAX = 10, JAAR = 365 * 864e5;
 export const KEUKEN_FEATURE = "keuken-v1";

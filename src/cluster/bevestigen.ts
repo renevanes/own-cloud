@@ -13,7 +13,10 @@ import { rpc } from "./transport.js";
 export async function wachtOpBevestiging(db: Database.Database, dataDir: string, maxMs = 20_000): Promise<boolean> {
   const bestand = process.env.CLUSTER_CONFIG || path.join(dataDir, "cluster.json");
   if (!fs.existsSync(bestand)) return true;
-  const cfg = loadClusterConfig(bestand), sleutel = keysFor(cfg).cluster, { seq, term } = lastSeqTerm(db);
+  const cfg = loadClusterConfig(bestand), sleutel = keysFor(cfg).cluster;
+  // De server is voor het eerst aan het starten en houdt nog niet bij wat er verandert: dan staat dit zeker nog niet op een tweede plek.
+  if (!db.prepare("SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = '_changelog'").get()) return false;
+  const { seq, term } = lastSeqTerm(db);
   const adressen = [`http://127.0.0.1:${process.env.CLUSTER_PORT ?? cfg.clusterPort}`, cfg.advertise.clusterUrl];
   for (const einde = Date.now() + maxMs; Date.now() < einde; await new Promise((r) => setTimeout(r, 500))) {
     for (const adres of adressen) {

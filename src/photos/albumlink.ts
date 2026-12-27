@@ -13,16 +13,17 @@ import { runtime } from "../cluster/runtime.js";
 import { meld } from "../meldingen/index.js";
 import { visitorKey } from "../net.js";
 import { checkRateLimit } from "../security/rateLimit.js";
-import { publicBase } from "../settingsRoutes.js";
 import { vertaalBericht } from "../taal/berichten.js";
 import { taalVoor } from "../taal/gebruiker.js";
 import { streek, taalVan } from "../taal/index.js";
 import { getUser } from "../users.js";
-import { ask, esc, html, linkPaginas, linksMag, linksOn, linkStand, linkVraag, nieuweLink, ontgrendel, sha, unlocked, zegIn, type Slot } from "../bestanden/linkslot.js";
+import { ask, esc, html, linkPaginas, linksMag, linkStand, linkVraag, nieuweLink, ontgrendel, sha, unlocked, zegIn, type Slot } from "../bestanden/linkslot.js";
 import { beeld, schoneVideo, type FotoRij } from "./beeld.js";
 import { fotoBlocked } from "./bewerken.js";
-import { sendFileRange } from "./routes.js";
+import { sendFileRange } from "../bereik.js";
 import { magDelen } from "../gezin/kinderen.js";
+import { publicBase } from "../adres.js";
+import { linksOn } from "../bestanden/linksaan.js";
 
 const PER_PAGINA = 120;
 interface LinkRow extends Slot { user_id: number; album_id: number; created: number; opened: number; last_opened: number | null }

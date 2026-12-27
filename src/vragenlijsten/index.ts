@@ -18,7 +18,6 @@ import { onderdeelAan, registreerOnderdeel, requireOnderdeel } from "../gebruik/
 import { magDelen } from "../gezin/kinderen.js";
 import { groepenVan } from "../groepen/index.js";
 import { meld, registreerSoort } from "../meldingen/index.js";
-import { publicBase } from "../settingsRoutes.js";
 import { vertaalBericht } from "../taal/berichten.js";
 import { taalVoor } from "../taal/gebruiker.js";
 import { taalVan } from "../taal/index.js";
@@ -29,6 +28,7 @@ import { perWoord, zoekbron } from "../zoeken.js";
 import { aantal, antwoord, DEEL, dicht, fout, haal, ingevuld, isOpen, linkWerkt, rijen, teWeinig, uitslagVan, versie, vragenVan, type Lijst } from "./lijsten.js";
 import { vragenPaginas } from "./paginas.js";
 import { alsTekst, ANONIEM_VANAF, leesVragen, MAX_OPTIES, MAX_VRAGEN, SOORTEN, type Vraag } from "./vragen.js";
+import { publicBase } from "../adres.js";
 
 registreerOnderdeel({ id: DEEL, naam: "Vragenlijsten en peilingen", uitleg: "Stel een vraag aan je gezin, team of klanten, deel hem in de cloud of met een link, en zie meteen de uitslag.", voor: [], label: "proef", pakket: "documenten", icoon: "vraag", scherm: true });
 registreerSoort({ id: "delen.vragenlijst", onderdeel: "delen", deel: DEEL, naam: "Iemand stelt je een vraag", uitleg: "Een vragenlijst of peiling om in te vullen." });

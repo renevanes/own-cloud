@@ -53,6 +53,7 @@ import { ingepakt } from "./klein.js";
 import { SERVER_MIN, aanbieder, doetMee, klasse, laagBijSchrijven, laagVan, magVanServer, soortVan, telOp } from "./lagen.js";
 import { Elders, lijsten, tempo, tempoNu, verdeelRonde, vraagUitArchief, type VerdeelStand } from "./verdelen.js";
 import { door } from "../stroom.js";
+import { domain } from "../adres.js";
 
 export interface NodeRow {
   id: string; name: string | null; kind: "data" | "witness"; provider: string; region: string | null; country: string | null; size: string | null;
@@ -502,7 +503,7 @@ export class ClusterService {
     if (this.cfg.dns.length && JSON.stringify(this.dnsAdressen()) !== this.dnsStand) this.dnsDirty = true;
     if (this.dnsDirty ? Date.now() > this.dnsNa : this.due("dns", 10 * 60_000)) await this.syncDns();
     if (this.manifestDirty || this.due("manifest", 60_000)) await this.writeManifest();
-    if (this.due("prune", 6 * 3600e3)) for (const s of this.stores) await prune(s, pol.retentionDays).catch(() => {});
+    if (this.due("prune", 6 * 3600e3)) for (const s of this.stores) await prune(s, pol.retentionDays).catch((e) => console.error(`oude back-ups opruimen (${s.name}):`, (e as Error).message));
     if (this.due("reconcile", 12 * 3600e3)) await this.reconcileBlobs();
     if (this.due("purge", 3600e3)) this.purgeTrash();
     if (this.due("zombies", 30 * 60_000)) await this.cleanupZombies();
@@ -528,7 +529,7 @@ export class ClusterService {
     }
     if (!this.timers.release) this.timers.release = Date.now() - updates.RELEASE_CHECK_MS + (fast ? 5000 : 2 * 60_000); // eerste keer kort na de start
     if (this.due("release", Number(process.env.EIGEN_RELEASE_CHECK_MS ?? updates.RELEASE_CHECK_MS))) void updates.checkForUpdates(this).catch((e) => console.error("updates:", e.message));
-    else if (this.due("updateWindow", 10 * 60_000)) await updates.maybeStartUpdate(this).catch(() => {});
+    else if (this.due("updateWindow", 10 * 60_000)) await updates.maybeStartUpdate(this).catch((e) => { if (!isNotLeader(e)) console.error("bijwerken:", (e as Error).message); });
     if (this.due("drillCheck", 3600e3)) {
       const last = db.prepare("SELECT MAX(ts) AS ts FROM cluster_events WHERE kind = 'drill' AND level = 'info'").get() as { ts: number | null };
       const pending = db.prepare("SELECT 1 FROM cluster_jobs WHERE type = 'drill' AND status IN ('pending','running')").get();
@@ -998,7 +999,7 @@ export class ClusterService {
       this.event("node", `Nieuwe ${role(n.kind)} in ${place(n)} is klaar`);
       this.dnsDirty = true;
       this.manifestDirty = true;
-      for (const s of this.stores.filter((x) => x.purpose === "replica")) void s.delete(`bootstrap/${n.id}.enc`).catch(() => {});
+      for (const s of this.stores.filter((x) => x.purpose === "replica")) void s.delete(`bootstrap/${n.id}.enc`).catch((e) => console.error(`startgegevens weghalen (${s.name}):`, (e as Error).message));
     }
   }
 
@@ -1197,7 +1198,7 @@ export class ClusterService {
 
   /** Publiceert alle verwachte records (A/AAAA, MX, SPF, DKIM, DMARC) bij elke DNS-aanbieder. */
   async syncDns() {
-    if (!this.cfg.dns.length || !health.domain()) { this.dnsDirty = false; return; }
+    if (!this.cfg.dns.length || !domain()) { this.dnsDirty = false; return; }
     const ips = this.dnsAdressen();
     if (!ips.ips4.length) return;
     this.dnsStand = JSON.stringify(ips);
@@ -1340,7 +1341,7 @@ export class ClusterService {
         for (const node of this.nodes("status = 'ready' AND kind = 'data'")) {
           if (node.provider === "manual" || !node.server_id) continue;
           const p = this.provider(node.provider);
-          if (p.setPtr) { await p.setPtr({ serverId: node.server_id, ipv4: node.ipv4 ?? undefined, ipv6: node.ipv6 ?? undefined }, `mail.${health.domain()}`); n++; }
+          if (p.setPtr) { await p.setPtr({ serverId: node.server_id, ipv4: node.ipv4 ?? undefined, ipv6: node.ipv6 ?? undefined }, `mail.${domain()}`); n++; }
         }
         return `Reverse DNS ingesteld voor ${n} server(s)`;
       }

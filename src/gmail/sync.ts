@@ -3,13 +3,13 @@ import { db, getSetting, setSetting } from "../db.js";
 import { pauze, zwaar } from "../druk.js";
 import { connectImap, countMessages, pullBox, selectable, type BoxState } from "../mail/ophalen.js";
 import { PROEF_UITLEG, proefHoudtMailTegen } from "../mail/bereik.js";
-import { mailSettings } from "../mail/send.js";
 import { gmailLabelListToOptions } from "../import/gmail.js";
 import { importIcs } from "../calendar/ics.js";
 import { leesLokaal } from "../blobs.js";
 import { isNotLeader } from "../cluster/fence.js";
 import { runtime } from "../cluster/runtime.js";
 import { OWNER_ID } from "../users.js";
+import { mailSettings } from "../mail/instellingen.js";
 
 /**
  * Gmail-koppeling.

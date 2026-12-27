@@ -3,19 +3,19 @@ import crypto from "node:crypto";
 import type { FastifyInstance, FastifyRequest } from "fastify";
 import { uid } from "../auth.js";
 import { object, string } from "../apiContract.js";
-import { linksOn } from "../bestanden/linkslot.js";
 import { runtime } from "../cluster/runtime.js";
 import { db } from "../db.js";
 import { bedrijfVan, klantKeuzes, makerBij } from "../facturen/index.js";
 import { urenPdf, type UrenBrief } from "../facturen/urenpdf.js";
 import { meld, registreerSoort } from "../meldingen/index.js";
-import { publicBase } from "../settingsRoutes.js";
 import { vertaalBericht } from "../taal/berichten.js";
 import { taalVoor } from "../taal/gebruiker.js";
 import { parseDay } from "../taken/store.js";
 import { akkoordPagina, stuurPdf, type Voorgelegd } from "./akkoord.js";
 import { fail, werkSetup } from "./basis.js";
 import { klantVan } from "./klanten.js";
+import { publicBase } from "../adres.js";
+import { linksOn } from "../bestanden/linksaan.js";
 
 registreerSoort({ id: "werk.briefje", onderdeel: "werk", naam: "Antwoord op een urenbriefje", uitleg: "Als je klant via de link je uren goedkeurt of afwijst." });
 interface Rij { id: string; user_id: number; klant_id: string; van: string; tot: string; minuten: number; inhoud: string; status: "open" | "akkoord" | "nee"; token: string | null; door: string; bericht: string; antwoord: number | null; gemaakt: number }

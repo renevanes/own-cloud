@@ -11,7 +11,7 @@ Object.assign(process.env, { DATA_DIR: path.join(tmp, "data"), MAIL_DOMAINS: "hu
 const { buildApp } = await import("../src/server.js");
 const { setPassword, createToken } = await import("../src/auth.js");
 const { db } = await import("../src/db.js");
-const { setLinks } = await import("../src/bestanden/delen.js");
+const { setLinks } = await import("../src/bestanden/linksaan.js");
 
 let app: Awaited<ReturnType<typeof buildApp>>, adres = "", owner = "", sanne = "", map = 0, diep = 0;
 const call = (method: string, url: string, payload?: unknown, token = owner, headers = {}) => app.inject({ method: method as "GET", url, payload: payload as never, headers: { authorization: `Bearer ${token}`, ...headers } });

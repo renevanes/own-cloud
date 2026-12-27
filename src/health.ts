@@ -4,12 +4,13 @@ import fs from "node:fs";
 import { isIPv4, isIPv6 } from "node:net";
 import tls from "node:tls";
 import { config } from "./config.js";
-import { db, getSetting, setSetting } from "./db.js";
-import { mailSettings, ownAddress } from "./mail/send.js";
+import { getSetting, setSetting } from "./db.js";
 import { bronnen, stand } from "./mail/kopie.js";
 import { bewakingControles } from "./bewaking.js";
 import { thuisCheck } from "./zekerheid/thuiskopie.js";
 import { bereikCheck } from "./meldingen/bereik.js";
+import { mailSettings, ownAddress } from "./mail/instellingen.js";
+import { domain } from "./adres.js";
 
 /** Gmail-koppeling: "naast" = proefperiode, mail komt nog bij Google binnen. */
 export function gmailMode(): "uit" | "naast" | "vangnet" {
@@ -82,12 +83,6 @@ export interface ClusterInfo {
   firewall?: ("dicht" | "open" | "proef" | "fout" | null)[];
   /** Controles op budget en tegoed (src/kosten.ts). */
   costs?: Check[];
-}
-
-export function domain(): string | null {
-  const from = ownAddress();
-  const d = from.split("@")[1] ?? config.mailDomains[0];
-  return d && d !== "example.nl" ? d.toLowerCase() : null;
 }
 
 // ───────── DKIM ─────────

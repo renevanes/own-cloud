@@ -37,7 +37,7 @@ test("mijn cloud: wisselen naar Scaleway en terug, en verder als UpCloud weg is"
     fs.mkdirSync(dir, { recursive: true });
     if (!poorten.has(ip)) { poorten.set(ip, await freePort()); clusterPoort.set(ip, await freePort()); }
     const log = fs.openSync(path.join(dir, "log"), "a");
-    kinderen.set(id, spawn(process.execPath, ["--import", "tsx", path.join(root, "src/main.ts")], {
+    kinderen.set(id, spawn(process.execPath, ["--import", "./scripts/ts.mjs", path.join(root, "src/main.ts")], {
       cwd: root, detached: true, stdio: ["ignore", log, log],
       env: { ...process.env, ...env, DATA_DIR: dir, HTTP_PORT: String(poorten.get(ip)), SMTP_PORT: String(await freePort()), CLUSTER_PORT: String(clusterPoort.get(ip)), CLUSTER_CONFIG: "", CLUSTER_FAST: "1", DISABLE_IMAP: "1" },
     }));

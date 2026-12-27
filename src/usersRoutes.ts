@@ -9,7 +9,6 @@ import {
   INVITE_DAYS, OWNER_ID, adresFout, countUsers, defaultCalendar, deleteUserData, getUser, limitMessage, listUsers, mailDomain, maxUsers,
   newInviteCode, sha256, storageLimit, storageUsage, userRow, usersBlocked,
 } from "./users.js";
-import { publicBase } from "./settingsRoutes.js";
 import { postvak } from "./postvakken/toegang.js";
 import { ROLLEN, rolVan, rollenDicht, zetRol, type Rol } from "./rollen/index.js";
 import { alleGroepen, gast, groep, ledenVan } from "./groepen/index.js";
@@ -17,6 +16,7 @@ import { zetGroepsleden } from "./groepen/delen.js";
 import { adresMis, zetAdres } from "./inloggen/bedrijf.js";
 import { schrijf } from "./rollen/logboek.js";
 import { VERSION } from "./version.js";
+import { publicBase } from "./adres.js";
 
 interface VeelRegel { name: string; localpart: string; bedrijf?: string; groepen?: string; rol?: string; ruimte?: string }
 const ROLNAAM: Record<string, Rol> = { "": "lid", lid: "lid", member: "lid", betaler: "betaler", payer: "betaler", controleur: "controleur", auditor: "controleur" };

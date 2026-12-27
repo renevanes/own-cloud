@@ -15,7 +15,7 @@ import { grenzen } from "../onderhoud/grenzen.js";
 import { keuze, klaar, mag, vertel } from "../onderhoud/keuze.js";
 import { vraagStand } from "./opstart.js";
 import { place } from "./places.js";
-import type { ClusterService, NodeRow } from "./service.js";
+import type { ClusterService } from "./service.js";
 
 const MIN = 60_000, ETMAAL = 24 * 60 * MIN;
 const TUSSEN = 30 * MIN;

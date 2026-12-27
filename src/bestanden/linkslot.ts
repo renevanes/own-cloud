@@ -6,7 +6,7 @@
  */
 import crypto from "node:crypto";
 import type { FastifyInstance, FastifyReply, FastifyRequest } from "fastify";
-import { db, getSetting, setSetting } from "../db.js";
+import { db } from "../db.js";
 import { hashPassword, verifyPassword } from "../auth.js";
 import { integer, object, string } from "../apiContract.js";
 import { geldt } from "../beleid/index.js";
@@ -15,9 +15,10 @@ import { linkDuur } from "../bewaren.js";
 import { visitorKey } from "../net.js";
 import { strafpunt } from "../security/blokkade.js";
 import { checkRateLimit } from "../security/rateLimit.js";
-import { opLinkpagina } from "../huisstijl/index.js";
+import { opLinkpagina } from "../huisstijl/stand.js";
 import { vertaalBericht } from "../taal/berichten.js";
 import { taalVan } from "../taal/index.js";
+import { linksOn } from "./linksaan.js";
 
 const MAX_DAYS = 90, MAX_LINKS = 100;
 export const sha = (s: string) => crypto.createHash("sha256").update(s).digest("hex");
@@ -25,14 +26,11 @@ registreerInstelling({
   id: "delen-buiten", naam: "Delen met een link naar buiten", uitleg: "Links naar bestanden en albums, bestanden ontvangen en boekingspagina's. Staat dit uit, dan werken ook de links die er al zijn niet meer.",
   soort: "aan", standaard: true, strengst: (a, b) => a && b, alleenBeheer: true,
 });
-/** Staan links aan in deze cloud? */
-export const linksOn = () => getSetting("file_links") === "on";
 /** Mag deze persoon van de cloud en de groepen met een link delen (src/beleid)? */
 export const linksMag = (userId: number) => geldt("delen-buiten", userId).waarde === true;
 export const linksVan = (userId: number) => linksOn() && linksMag(userId);
 /** Voor een scherm om te delen: staat het aan, en zo niet, komt dat door een regel? */
 export const linkStand = (userId: number) => ({ linksAan: linksVan(userId), linksRegel: !linksMag(userId), dagen: Math.min(linkDuur(userId), linkHooguit(userId)), hooguit: linkHooguit(userId) });
-export const setLinks = (on: boolean) => setSetting("file_links", on ? "on" : "off");
 
 /** Hoe lang een link van deze persoon hooguit mag werken (instelling "link-einddatum", src/security/eisen.ts). */
 export const linkHooguit = (me: number) => Math.min(MAX_DAYS, geldt("link-einddatum", me).waarde as number);

@@ -232,7 +232,7 @@ test("older peers block feature writes without recording incompatible replicatio
 });
 
 test("the owner's private calendar URL cannot derive another user's feed", async () => {
-  const { icalTokenFor } = await import("../src/calendar/routes.js");
+  const { icalTokenFor } = await import("../src/calendar/icaltoken.js");
   const { config } = await import("../src/config.js");
   const publicDerivation = crypto.createHmac("sha256", config.icalToken).update(`ical-user:${memberId}`).digest("hex").slice(0, 32);
   ok(await call("GET", `/ical/${publicDerivation}/agenda.ics`), 404);

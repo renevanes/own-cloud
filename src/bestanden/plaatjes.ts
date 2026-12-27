@@ -12,7 +12,7 @@ import { object } from "../apiContract.js";
 import { ensureLocal } from "../blobs.js";
 import { bewaard, maakBeeld, netRecept, type Recept } from "../photos/beeld.js";
 import { fotoBlocked, RECEPT } from "../photos/bewerken.js";
-import { sendFileRange } from "../photos/routes.js";
+import { sendFileRange } from "../bereik.js";
 import { boundedWork, reserveSpace } from "../work.js";
 import { plekVan, zetPlek } from "../omgevingen/index.js";
 import { access } from "./delen.js";

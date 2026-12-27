@@ -6,7 +6,6 @@ import { BINNEN } from "../platform/binnen.js";
 import { getUser } from "../users.js";
 import { mijnPostvakken } from "../postvakken/toegang.js";
 import { plekVan } from "../omgevingen/index.js";
-import { sendMail } from "./send.js";
 import { enqueueMail, processOutbox } from "./outbox.js";
 import { viewType } from "../bestanden/store.js";
 import { isMediaFile } from "../photos/store.js";

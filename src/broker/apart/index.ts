@@ -7,7 +7,7 @@ import crypto from "node:crypto";
 import type { FastifyInstance } from "fastify";
 import type { Bundle } from "../config.js";
 import { type Ctx, DOMAIN, normDomain, setStep, todayNl } from "../context.js";
-import { type CustomerRow, type OrderRow, event, getCustomer, getOrder, getSetting, orderState, patchState, setSetting, setStatus, sha256 } from "../db.js";
+import { type CustomerRow, type OrderRow, event, getCustomer, getSetting, setSetting, setStatus, sha256 } from "../db.js";
 import { UserError } from "../billing.js";
 import { bestelSlot } from "../gereed.js";
 import { fromCents, toCents } from "../invoice.js";

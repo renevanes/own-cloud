@@ -9,6 +9,7 @@ import crypto from "node:crypto";
 import fs from "node:fs";
 import type { FastifyInstance } from "fastify";
 import sharp from "sharp";
+import { dagHier } from "../dag.js";
 import { uid } from "../auth.js";
 import { integer, list, object, string } from "../apiContract.js";
 import { getFile } from "../bestanden/store.js";
@@ -27,7 +28,7 @@ import { fail, werkSetup, OPEN_UREN } from "../werk/basis.js";
 import { adressenVan, klantVan, type KlantRij } from "../werk/klanten.js";
 import { betaalAdres } from "./betaaladres.js";
 import { herinneringVan, LEEG, maakPdf, mailVan, PROEF, WERK } from "./opmaak.js";
-import { btwGoed, btwSchoon, BTW_SOORTEN, dagErbij, EENHEDEN, HEEL, ibanGoed, ibanSchoon, leesNummer, nummerVan, reeksVan, telOp, type Aan, type Bedrijf, type Btw, type KlantKeuzes, type Regel, type Stuk } from "./rekenen.js";
+import { btwGoed, btwSchoon, BTW_SOORTEN, dagErbij, EENHEDEN, HEEL, ibanGoed, ibanSchoon, leesNummer, nummerVan, reeksVan, telOp, type Aan, type Bedrijf, type KlantKeuzes, type Regel, type Stuk } from "./rekenen.js";
 import { maakUbl } from "./ubl.js";
 
 export const FACTUREN_FEATURE = "facturen-v1";
@@ -78,7 +79,7 @@ export function volgende(me: number, jaar: string, b = bedrijfVan(me), maker = m
 const factuurVan = (me: number, id: string): Rij => { const r = db.prepare("SELECT * FROM facturen WHERE id = ? AND user_id = ?").get(id, me) as Rij | undefined; if (!r) throw fail(404, "Deze factuur bestaat niet meer"); return r; };
 const conceptVan = (me: number, id: string) => { const r = factuurVan(me, id); if (r.definitief) throw fail(409, "Deze factuur is definitief en verandert niet meer. Maak een creditfactuur om iets te herstellen."); return r; };
 const regelsVan = (r: Rij) => JSON.parse(r.regels) as Regel[];
-const vandaag = () => new Date().toISOString().slice(0, 10);
+const vandaag = () => dagHier();
 
 /** Alles voor de pdf en de e-factuur. Definitief: zoals het toen was. Concept: zoals het nu zou worden. */
 export function stukVan(r: Rij): Stuk {

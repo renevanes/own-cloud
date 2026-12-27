@@ -18,7 +18,7 @@ import { db } from "../db.js";
 import { visitorKey } from "../net.js";
 import { beeld, type FotoRij } from "../photos/beeld.js";
 import { platteTekst } from "../platteTekst.js";
-import { sendFileRange } from "../photos/routes.js";
+import { sendFileRange } from "../bereik.js";
 import { strafpunt } from "../security/blokkade.js";
 import { checkRateLimit } from "../security/rateLimit.js";
 import { schrijf } from "../rollen/logboek.js";

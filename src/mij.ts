@@ -2,8 +2,10 @@
  * Wat de app over jezelf moet weten naast je naam en adres (komt mee met /api/me). Eén regel per onderdeel, zodat wie iets toevoegt
  * niet dezelfde regel wijzigt als een ander.
  */
+import crypto from "node:crypto";
+import type { FastifyInstance } from "fastify";
 import { meetMee } from "./cijfers/index.js";
-import { gebruik } from "./gebruik/index.js";
+import { gebruik, onderdelenAan, schermenVan, uitbreidbaar } from "./gebruik/index.js";
 import { heeftRegels } from "./beleid/index.js";
 import { groepenVan } from "./groepen/index.js";
 import { eigenaarGevraagd } from "./eigenaar/index.js";
@@ -13,7 +15,15 @@ import { vertrekGevraagd } from "./vertrek/index.js";
 import { agendagedrag } from "./calendar/gedrag.js";
 import { mailgedrag } from "./mail/gedrag.js";
 import { regels } from "./inlogregels.js";
-import { OWNER_ID } from "./users.js";
+import { OWNER_ID, getUser } from "./users.js";
+import { persoon, requireAuth, uid } from "./auth.js";
+import { taalGezien, taalKeuze } from "./taal/gebruiker.js";
+import { config } from "./config.js";
+import { VERSION } from "./version.js";
+import { indelingNu } from "./indeling.js";
+import { heeftRecht } from "./rollen/index.js";
+import { getSetting } from "./db.js";
+import { inEenKeer } from "./momentopname.js";
 
 /** `id` is het gekozen postvak of jijzelf; `persoon` is altijd wie er is ingelogd. */
 export const overMij = (id: number, persoon: number) => ({
@@ -29,3 +39,12 @@ export const overMij = (id: number, persoon: number) => ({
   ...(eigenaarGevraagd(id) ? { eigenaarGevraagd: true } : {}),
   ...(heeftRegels(id) ? { regels: true } : {}),
 });
+
+export function mijRoutes(app: FastifyInstance) {
+  app.get("/api/me", { preHandler: requireAuth }, async (req) => {
+    const u = getUser(uid(req))!;
+    taalGezien(u.id, req);
+    const cloudInstance = crypto.createHmac("sha256", config.sessionSecret).update("offline-cache-identity").digest("hex").slice(0, 32);
+    return { ok: true, version: VERSION(), mailFrom: u.address, taal: taalKeuze(u.id), indeling: indelingNu(u.id), tweedeStap: regels.eisen.wacht(persoon(req)) ?? undefined, user: { id: u.id, name: u.name, address: u.address, owner: u.owner, costs: heeftRecht(u.id, "kosten") || getSetting("cost_show_users") === "1", logboek: heeftRecht(u.id, "logboek"), gebruik: gebruik(), ...inEenKeer(() => ({ onderdelen: onderdelenAan(u.id), uitbreidingen: schermenVan(u.id), uitbreidbaar: uitbreidbaar(u.id) })), ...overMij(u.id, persoon(req)), klant: u.owner && !!getSetting("dienst_report"), ...(u.owner ? {} : { eigenaar: { naam: getUser(OWNER_ID)?.name ?? "", adres: getUser(OWNER_ID)?.address ?? "" } }), sessionGeneration: u.sessionGen, cloudInstance } };
+  });
+}

@@ -5,9 +5,9 @@
  */
 import crypto from "node:crypto";
 import type { FastifyInstance, FastifyRequest } from "fastify";
+import { dagHier } from "../dag.js";
 import { uid } from "../auth.js";
 import { integer, list, object, string } from "../apiContract.js";
-import { linksOn } from "../bestanden/linkslot.js";
 import { runtime } from "../cluster/runtime.js";
 import { db } from "../db.js";
 import { aanVan, bedrijfVan, controle, klantKeuzes, maakConcept, pdfMet, regelSchema, makerBij } from "../facturen/index.js";
@@ -15,7 +15,6 @@ import { mailVan } from "../facturen/opmaak.js";
 import { dagErbij, HEEL, nummerVan, telOp, type Aan, type Bedrijf, type Regel, type Stuk } from "../facturen/rekenen.js";
 import { onderdeelAan } from "../gebruik/index.js";
 import { meld, registreerSoort } from "../meldingen/index.js";
-import { publicBase } from "../settingsRoutes.js";
 import { vertaalBericht } from "../taal/berichten.js";
 import { taalVoor } from "../taal/gebruiker.js";
 import { hier, makerVoor, meerZaken, naVerhuizen } from "../omgevingen/zaken.js";
@@ -26,6 +25,8 @@ import { akkoordPagina, stuurPdf, type Voorgelegd } from "../werk/akkoord.js";
 import { fail, werkSetup } from "../werk/basis.js";
 import { klantVan } from "../werk/klanten.js";
 import { plat, zoekbron } from "../zoeken.js";
+import { publicBase } from "../adres.js";
+import { linksOn } from "../bestanden/linksaan.js";
 
 export const OFFERTES_FEATURE = "offertes-v1";
 registreerVertrek({ id: "offertes", naam: "Offertes", tabellen: ["offertes"] });
@@ -37,7 +38,7 @@ interface Rij {
 }
 const dicht = () => runtime.featuresBlocked() || runtime.featureMissing(OFFERTES_FEATURE);
 const WACHT = "Je servers worden nog bijgewerkt. Offertes maken kan zodra alle dataservers de nieuwste versie draaien.";
-const vandaag = () => new Date().toISOString().slice(0, 10);
+const vandaag = () => dagHier();
 const rijVan = (me: number, id: string): Rij => { const r = db.prepare("SELECT * FROM offertes WHERE id = ? AND user_id = ?").get(id, me) as Rij | undefined; if (!r) throw fail(404, "Deze offerte bestaat niet meer"); return r; };
 const conceptVan = (me: number, id: string) => { const r = rijVan(me, id); if (r.status !== "concept") throw fail(409, "Deze offerte is al klaar. Zet hem eerst weer open om iets te wijzigen."); return r; };
 

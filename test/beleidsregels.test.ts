@@ -10,7 +10,7 @@ process.env.DATA_DIR = path.join(tmp, "data"); process.env.MAIL_DOMAINS = "regel
 const { buildApp } = await import("../src/server.js");
 const { setPassword, createToken } = await import("../src/auth.js");
 const { db } = await import("../src/db.js");
-const { setLinks } = await import("../src/bestanden/linkslot.js");
+const { setLinks } = await import("../src/bestanden/linksaan.js");
 const { createFolder } = await import("../src/bestanden/store.js");
 let app: Awaited<ReturnType<typeof buildApp>>, owner: string;
 const call = (method: string, url: string, payload?: unknown, token = owner) => app.inject({ method: method as any, url, payload: payload as any, headers: token ? { authorization: `Bearer ${token}` } : {} });

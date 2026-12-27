@@ -25,7 +25,7 @@ import * as aan from "./aanbieder.js";
 import { DESEC_URL, desecError, scw, scwKeys, temDomain, TEM_DOMAINS, SCW_SIGNUP_URL, SCW_KEYS_URL } from "./extras.js";
 import { temRecords, txtRecord } from "../tem.js";
 import { getAdapter } from "../cluster/adapters.js";
-import { OpenproviderApi, OpError, splitDomain } from "../cluster/adapters/openprovider.js";
+import { OpenproviderApi, splitDomain } from "../cluster/adapters/openprovider.js";
 import { dohLookup, nsMatch, nsProvider } from "./doh.js";
 import { parsePhone, parseDnskey } from "../broker/provision.js";
 import * as voorwaarden from "./voorwaarden.js";

@@ -13,7 +13,7 @@ import { getAfspraken } from "./gereed.js";
 import { RateLimit } from "./codes.js";
 import { vertaalOm } from "../taal/berichten.js";
 import { taalVan } from "../taal/index.js";
-import { getBrand, publicBundle } from "./brand.js";
+import { publicBundle } from "./brand.js";
 import { type StaffRow, getStaff } from "./staff.js";
 import { telDag } from "./werkplek/clouds.js";
 import { apartVoorbij } from "./apart/index.js";

@@ -3,7 +3,6 @@
  * elke handeling. Plus de openbare huisstijl (/v1/brand). Zie BROKER.md voor het overzicht.
  */
 import { isApart, registerApart } from "./apart/index.js";
-import crypto from "node:crypto";
 import type { FastifyInstance, FastifyReply, FastifyRequest } from "fastify";
 import { type OrderRow, type PaymentRow, getOrder, getCustomer, orderState, event, setStatus } from "./db.js";
 import { type Ctx, bundleOf, getSteps, todayNl } from "./context.js";

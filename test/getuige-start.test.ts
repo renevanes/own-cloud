@@ -18,7 +18,7 @@ test("getuige: start in productie met alleen de clustersleutel", { timeout: 60_0
     seeds: [], stores: [], providers: {}, dns: [], appEnv: {}, advertise: { clusterUrl: `http://127.0.0.1:${poort}` }, bootstrapLeader: false,
   } as unknown as ClusterConfig);
   const { SESSION_SECRET: _s, ICAL_TOKEN: _i, CLUSTER_CONFIG: _c, ...env } = process.env;
-  const p = spawn(process.execPath, ["--import", "tsx", path.join(root, "src/main.ts")], { cwd: root, env: { ...env, NODE_ENV: "production", DATA_DIR: dir, CLUSTER_PORT: String(poort) } });
+  const p = spawn(process.execPath, ["--import", "./scripts/ts.mjs", path.join(root, "src/main.ts")], { cwd: root, env: { ...env, NODE_ENV: "production", DATA_DIR: dir, CLUSTER_PORT: String(poort) } });
   let uit = "", weg = false;
   p.stdout.on("data", (d) => { uit += d; }); p.stderr.on("data", (d) => { uit += d; }); p.on("exit", () => { weg = true; });
   t.after(() => { p.kill("SIGKILL"); });

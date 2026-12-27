@@ -7,7 +7,7 @@
  */
 import fs from "node:fs";
 import path from "node:path";
-import type { FastifyInstance, FastifyReply, FastifyRequest } from "fastify";
+import type { FastifyInstance, FastifyRequest } from "fastify";
 import { integer, object } from "../apiContract.js";
 import { requireAuth, uid } from "../auth.js";
 import { runtime } from "../cluster/runtime.js";
@@ -15,15 +15,16 @@ import { db } from "../db.js";
 import { meld } from "../meldingen/index.js";
 import { visitorKey } from "../net.js";
 import { checkRateLimit } from "../security/rateLimit.js";
-import { publicBase } from "../settingsRoutes.js";
 import { vertaalBericht } from "../taal/berichten.js";
 import { taalVoor } from "../taal/gebruiker.js";
 import { streek, taalVan } from "../taal/index.js";
 import { getUser } from "../users.js";
 import { spoolUpload } from "../work.js";
-import { esc, html, linkPaginas, linksMag, linksOn, linkStand, linkVraag, nieuweLink, sha, size, zegIn } from "./linkslot.js";
+import { esc, html, linkPaginas, linksMag, linkStand, linkVraag, nieuweLink, sha, size, zegIn } from "./linkslot.js";
 import { addFile, blocked, childByName, cleanName, createFolder, fail, getFile, uploadDir, type FileRow } from "./store.js";
 import { magDelen } from "../gezin/kinderen.js";
+import { publicBase } from "../adres.js";
+import { linksOn } from "./linksaan.js";
 
 export const ONTVANG_FEATURE = "ontvangen-v1";
 const GB = 1e9, RUIMTE = [1, 5, 20], MAX_AANTAL = 1000;

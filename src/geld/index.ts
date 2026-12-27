@@ -5,6 +5,7 @@
 import crypto from "node:crypto";
 import type { FastifyInstance } from "fastify";
 import qrcode from "qrcode";
+import { dagHier } from "../dag.js";
 import { uid } from "../auth.js";
 import { integer, list, object, string } from "../apiContract.js";
 import { runtime } from "../cluster/runtime.js";
@@ -32,7 +33,7 @@ registreerSoort({ id: "werk.betalen", onderdeel: "werk", naam: "Een factuur op t
 registreerSoort({ id: "werk.btw", onderdeel: "werk", naam: "Btw-aangifte doen", uitleg: "In de maand na elk kwartaal, en nog eens vijf dagen voor het einde." });
 registreerSoort({ id: "werk.factureren", onderdeel: "werk", naam: "Uren van vorige maand factureren", uitleg: "Rond de achtste, want een factuur moet er voor de vijftiende zijn.", standaard: { belang: "stil" } });
 
-const vandaag = () => new Date().toISOString().slice(0, 10);
+const vandaag = () => dagHier();
 const erbij = (dag: string, n: number) => new Date(Date.parse(`${dag}T00:00:00Z`) + n * 864e5).toISOString().slice(0, 10);
 const dicht = () => runtime.featuresBlocked() || runtime.featureMissing(GELD_FEATURE);
 
@@ -109,7 +110,7 @@ const gekeken = new Map<number, number>();
 export const vergeetGeldRonde = () => gekeken.clear();
 export function geldRonde(nu = Date.now()) {
   if (!runtime.isLeader() || dicht() || !onderdeelAan("werk")) return;
-  const dag = new Date(nu).toISOString().slice(0, 10), d = Number(dag.slice(8));
+  const dag = dagHier(nu), d = Number(dag.slice(8));
   for (const { id: me } of listUsers().filter((u) => u.status === "active")) {
     if ((gekeken.get(me) ?? 0) > nu - 6 * 36e5) continue; gekeken.set(me, nu); if (!onderdeelAan("werk", me)) continue;
     const taal = taalVoor(me), zeg = (s: string) => vertaalBericht(taal, s, { los: true }), geld = (c: number) => (c / 100).toLocaleString(taal === "en" ? "en-GB" : "nl-NL", { style: "currency", currency: "EUR" });

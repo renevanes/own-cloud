@@ -5,7 +5,7 @@
  * aanbieder de naam kan overnemen. Zie ADRESSEN.md.
  */
 import crypto from "node:crypto";
-import Fastify, { type FastifyReply, type FastifyRequest } from "fastify";
+import Fastify, { type FastifyRequest } from "fastify";
 import type { AdresConfig } from "./config.js";
 import { type AdresDb, type NaamRow, openAdresDb, getNaam, log } from "./db.js";
 import { CentralDesec } from "./desec.js";

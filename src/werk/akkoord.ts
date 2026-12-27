@@ -3,7 +3,7 @@
  * Hij werkt alleen als delen met een link aanstaat, en verdwijnt uit beeld zodra je de link intrekt.
  */
 import type { FastifyInstance, FastifyReply, FastifyRequest } from "fastify";
-import { esc, html, linkPaginas, linksOn, zegIn } from "../bestanden/linkslot.js";
+import { esc, html, linkPaginas, zegIn } from "../bestanden/linkslot.js";
 import { runtime } from "../cluster/runtime.js";
 import { onderdeelAan } from "../gebruik/index.js";
 import { visitorKey } from "../net.js";
@@ -11,6 +11,7 @@ import { checkRateLimit } from "../security/rateLimit.js";
 import { streek, taalVan } from "../taal/index.js";
 import { getUser } from "../users.js";
 import { fail } from "./basis.js";
+import { linksOn } from "../bestanden/linksaan.js";
 
 export interface Antwoord { ja: boolean; naam: string; bericht: string }
 export interface Voorgelegd { eigenaar: number; titel: string; status: "open" | "akkoord" | "nee"; verlopen?: boolean; pdf: Buffer | (() => Buffer) }

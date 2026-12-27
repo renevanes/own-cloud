@@ -191,7 +191,7 @@ export function importRoutes(app: FastifyInstance) {
     const row = job(req.params.id); if (!row || row.user_id !== uid(req)) return reply.code(404).send({ error: "Niet gevonden" });
     if (!['paused', 'cancelled'].includes(row.status)) return reply.code(409).send({ error: "Deze import kan niet worden hervat" });
     if ((JSON.parse(row.uploads) as string[]).some((id) => { const u = upload(uid(req), id); return !u || u.received !== u.size; })) return reply.code(400).send({ error: "Upload de ontbrekende bestanden en begin een nieuwe import" });
-    db.prepare("UPDATE import_jobs SET status='queued',cancelled=0,error=NULL WHERE id=?").run(row.id); void runImport(row.id).catch(() => {}); return { ok: true };
+    db.prepare("UPDATE import_jobs SET status='queued',cancelled=0,error=NULL WHERE id=?").run(row.id); void runImport(row.id).catch((e) => console.error("import:", (e as Error).message)); return { ok: true };
   });
   app.post<{ Params: { id: string } }>("/api/import/jobs/:id/cancel", async (req) => { db.prepare("UPDATE import_jobs SET cancelled=1,status=CASE WHEN status='running' THEN status ELSE 'cancelled' END WHERE id=? AND user_id=?").run(req.params.id, uid(req)); return { ok: true }; });
 }

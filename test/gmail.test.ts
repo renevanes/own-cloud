@@ -20,6 +20,7 @@ const { buildApp } = await import("../src/server.js");
 const { setPassword } = await import("../src/auth.js");
 const { db, getSetting } = await import("../src/db.js");
 const health = await import("../src/health.js");
+const { domain } = await import("../src/adres.js");
 const { storeRawMessage } = await import("../src/mail/store.js");
 
 const GMAIL = "rene@gmail.com";
@@ -238,7 +239,7 @@ test("versturen via Gmail zet relay en afzender, en terugzetten herstelt de oude
   assert.equal(r.statusCode, 200, r.body);
   assert.equal(getSetting("mail_relay"), "smtps://rene%40gmail.com:abcdefghijklmnop@smtp.gmail.com:465");
   assert.equal(getSetting("mail_from"), GMAIL);
-  assert.equal(health.domain(), "vanes.test", "DNS en controles blijven bij je eigen domein");
+  assert.equal(domain(), "vanes.test", "DNS en controles blijven bij je eigen domein");
   assert.equal((await call("GET", "/api/settings")).json().gmailSend.ownFrom, "rene@vanes.test");
   assert.ok(health.expectedRecords({ ips4: ["1.2.3.4"], ips6: [] }).some((x) => x.sub === "_dmarc" && x.values[0].includes("rene@vanes.test")));
 

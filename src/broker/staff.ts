@@ -127,7 +127,7 @@ export function resetSecondFactor(ctx: Ctx, id: string) {
 
 // ───────── TOTP (RFC 6238, HMAC-SHA1, 6 cijfers, 30 seconden) ─────────
 
-import { base32Encode, base32Decode, hotp, totpStep, totpCode, verifyTotp, otpauthUri } from "../security/totp.js";
+import { base32Encode, base32Decode, verifyTotp, otpauthUri } from "../security/totp.js";
 export { base32Encode, base32Decode, hotp, totpStep, totpCode, verifyTotp, otpauthUri } from "../security/totp.js";
 
 // ───────── Toestelsleutel (ECDSA P-256) ─────────

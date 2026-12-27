@@ -186,7 +186,7 @@ const STEPS: Record<JobType, Step> = {
         return { done: true, state: { ...s, token: undefined } };
       }
       if (Date.now() - s.started > 30 * 60_000) {
-        if (n.server_id) await svc.provider(n.provider).destroy(n.server_id).catch(() => {});
+        if (n.server_id) await svc.provider(n.provider).destroy(n.server_id).catch((e) => svc.event("node", `Server ${place(n)} sloot niet aan en weghalen lukte ook niet: ${(e as Error).message}. Kijk bij je aanbieder of hij nog bestaat, want dan kost hij geld.`, "error"));
         updateNode(svc, n.id, { status: "failed", last_error: "niet op tijd aangesloten" });
         return { fail: `${n.id} sloot niet binnen 30 minuten aan` };
       }
@@ -216,7 +216,7 @@ const STEPS: Record<JobType, Step> = {
         if (p.bewaar && prov.destroyKeepDisk) await prov.destroyKeepDisk(n.server_id, oudeSchijf(svc.cfg.cluster)); else await prov.destroy(n.server_id);
       }
       updateNode(svc, n.id, { status: "removed" });
-      for (const st of svc.stores.filter((x) => x.purpose === "replica")) await st.delete(`bootstrap/${n.id}.enc`).catch(() => {});
+      for (const st of svc.stores.filter((x) => x.purpose === "replica")) await st.delete(`bootstrap/${n.id}.enc`).catch((e) => console.error(`startgegevens weghalen (${st.name}):`, (e as Error).message));
       svc.event("node", `Server ${place(n)} is opgeheven`);
       svc.manifestDirty = true;
       return { done: true };

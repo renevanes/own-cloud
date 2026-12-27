@@ -2,9 +2,8 @@ import type { FastifyInstance, FastifyRequest } from "fastify";
 import QRCode from "qrcode";
 import { createToken, passwordHashOf, requireAuth, requireOwner, setSessionCookie, setUserPassword, uid, verifyPassword } from "./auth.js";
 import { OWNER_ID, getUser, recipientUser } from "./users.js";
-import { icalTokenFor } from "./calendar/routes.js";
 import { getSetting, setSetting } from "./db.js";
-import { mailSettings, sendNotice } from "./mail/send.js";
+import { sendNotice } from "./mail/send.js";
 import * as health from "./health.js";
 import { runtime } from "./cluster/runtime.js";
 import { secondFactor } from "./security/account.js";
@@ -14,6 +13,9 @@ import { isTaal } from "./taal/index.js";
 import { zetTaal } from "./taal/gebruiker.js";
 import { mailGrens } from "./bewaren.js";
 import { keepMailOut, mailOutOpen } from "./mail/slot.js";
+import { domain, publicBase } from "./adres.js";
+import { mailSettings } from "./mail/instellingen.js";
+import { icalTokenFor } from "./calendar/icaltoken.js";
 
 /** Koppeling naar het cluster (alleen gezet in clustermodus). */
 export const clusterHealth: {
@@ -32,13 +34,6 @@ function maskRelay(url: string | undefined) {
   } catch { return null; }
 }
 
-export function publicBase(req: FastifyRequest) {
-  const d = health.domain();
-  if (runtime.enabled && d) return `https://cloud.${d}`;
-  const proto = req.protocol;
-  return `${proto}://${req.headers.host}`;
-}
-
 export function settingsRoutes(app: FastifyInstance) {
   app.addHook("preHandler", requireAuth);
 
@@ -50,12 +45,12 @@ export function settingsRoutes(app: FastifyInstance) {
   app.get("/api/settings", async (req) => {
     const me = getUser(uid(req))!;
     // Extra gebruikers zien alleen wat over henzelf gaat; de rest is beheer van de cloud (eigenaar).
-    if (!me.owner) return { owner: false, mailFrom: me.address, domain: health.domain(), icalUrl: icalUrl(req), cluster: runtime.enabled };
+    if (!me.owner) return { owner: false, mailFrom: me.address, domain: domain(), icalUrl: icalUrl(req), cluster: runtime.enabled };
     const { from, relay } = mailSettings();
     return {
       owner: true,
       mailFrom: from,
-      domain: health.domain(),
+      domain: domain(),
       relay: maskRelay(relay),
       spfExtra: getSetting("spf_extra") ?? "",
       alertEmail: getSetting("alert_email") ?? "",

@@ -9,15 +9,14 @@ import crypto from "node:crypto";
 import type { FastifyInstance, FastifyRequest } from "fastify";
 import { requireAuth, requireOwner, uid } from "../auth.js";
 import { integer, list, object, string } from "../apiContract.js";
-import { config } from "../config.js";
 import { db, getSetting, setSetting } from "../db.js";
 import { groepenVan } from "../groepen/index.js";
 import { schrijf } from "../rollen/logboek.js";
 import { strafpunt } from "../security/blokkade.js";
 import { checkRateLimit } from "../security/rateLimit.js";
-import { publicBase } from "../settingsRoutes.js";
 import { getUser } from "../users.js";
 import { dicht, eis, fout, kan, openen } from "./bedrijf.js";
+import { publicBase } from "../adres.js";
 
 const MIN = 60_000, UUR = 60 * MIN, MAX = 50, BEREIK = ["openid", "profile", "email", "groups"];
 const hash = (s: string) => crypto.createHash("sha256").update(s).digest("hex");

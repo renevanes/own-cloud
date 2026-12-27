@@ -1,5 +1,6 @@
 /** Abonnementen: leveranciers die steeds met dezelfde tussenpoos een factuur sturen. We rekenen het uit je facturen uit; je hoeft niets in te vullen. */
 import type { FastifyInstance } from "fastify";
+import { dagHier } from "../dag.js";
 import { hier, perZaak } from "../omgevingen/zaken.js";
 import { uid } from "../auth.js";
 import { object } from "../apiContract.js";
@@ -48,7 +49,7 @@ export const vergeetAbonnementRonde = () => gekeken.clear();
 /** Eén keer per dag per persoon. */
 export function abonnementRonde(nu = Date.now()) {
   if (!runtime.isLeader() || runtime.featuresBlocked() || runtime.featureMissing("offertes-v1") || !onderdeelAan("werk")) return;
-  const dag = new Date(nu).toISOString().slice(0, 10);
+  const dag = dagHier(nu);
   for (const { id: me } of listUsers().filter((u) => u.status === "active")) {
     if (gekeken.get(me) === dag || !onderdeelAan("werk", me)) continue; gekeken.set(me, dag); const taal = taalVoor(me);
     for (const a of abonnementen(me, dag)) {

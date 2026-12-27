@@ -17,6 +17,7 @@ jobs:
     runs-on: ubuntu-24.04
     permissions:
       contents: read
+      pull-requests: read      # welke bestanden een voorstel raakt
       security-events: write   # de vondsten opslaan
     strategy:
       fail-fast: false
@@ -24,7 +25,15 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with: { persist-credentials: false }
-      - uses: github/codeql-action/init@536ab0cf61cdc964bbc218ac93b5274e7c297b2c # v4
+      # Een voorstel zonder bestanden in deze taal heeft hier niets nieuws te vinden. Op main draait alles altijd.
+      - id: raakt
+        env: { GH_TOKEN: "${{ github.token }}", NR: "${{ github.event.pull_request.number }}", TAAL: "${{ matrix.language }}" }
+        run: |
+          case "$TAAL" in java-kotlin) P='\.(java|kt|gradle)$' ;; actions) P='^\.github/' ;; *) P='\.(ts|js|mjs|cjs|html|json)$' ;; esac
+          if [ -z "$NR" ] || ! L=$(gh api "repos/$GITHUB_REPOSITORY/pulls/$NR/files?per_page=100" --paginate -q '.[].filename') || [ "$(wc -l <<< "$L")" -ge 3000 ] \
+            || grep -qE "$P|^\.github/workflows/beveiliging\.yml$" <<< "$L"; then echo "ja=1" >> "$GITHUB_OUTPUT"; else echo "Niets in deze taal gewijzigd."; fi
+      - if: steps.raakt.outputs.ja
+        uses: github/codeql-action/init@536ab0cf61cdc964bbc218ac93b5274e7c297b2c # v4
         with:
           languages: ${{ matrix.language }}
           build-mode: none
@@ -32,7 +41,8 @@ jobs:
             paths-ignore: [test, kern, web/pdf]
             # CodeQL herkent onze eigen rem (src/security/rateLimit.ts en blokkade.ts) niet en meldt daarom elke route.
             query-filters: [{ exclude: { id: js/missing-rate-limiting } }]
-      - uses: github/codeql-action/analyze@536ab0cf61cdc964bbc218ac93b5274e7c297b2c # v4
+      - if: steps.raakt.outputs.ja
+        uses: github/codeql-action/analyze@536ab0cf61cdc964bbc218ac93b5274e7c297b2c # v4
   bouwstenen:
     runs-on: ubuntu-24.04
     steps:

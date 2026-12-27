@@ -16,7 +16,7 @@ const { setPassword, createToken } = await import("../src/auth.js");
 const { db } = await import("../src/db.js");
 const { addPhotoFromFile } = await import("../src/photos/store.js");
 const { herstelMinis, netRecept, veeg } = await import("../src/photos/beeld.js");
-const { setLinks } = await import("../src/bestanden/delen.js");
+const { setLinks } = await import("../src/bestanden/linksaan.js");
 const { naarFoto, naarScherm } = await import("../web/features/fotobewerken.js" as string).catch(() => ({ naarFoto: null, naarScherm: null }));
 let app: Awaited<ReturnType<typeof buildApp>>, owner: string, member: string, memberId: number;
 const call = (method: string, url: string, payload?: unknown, token: string | null = owner, headers: Record<string, string> = {}) => app.inject({ method: method as any, url, payload: payload as any, headers: { ...(token ? { authorization: `Bearer ${token}` } : {}), ...headers } });

@@ -1,7 +1,6 @@
 import crypto from "node:crypto";
 import ICAL from "ical.js";
 import { db } from "../db.js";
-import { config } from "../config.js";
 import { utcToWall, validateRecurrence, type EventRow } from "./recurrence.js";
 import { bekendeZone, STANDAARD, tijdstip, vtimezone, zoneVan } from "./tijdzone.js";
 

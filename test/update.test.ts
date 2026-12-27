@@ -10,7 +10,8 @@ import os from "node:os";
 import path from "node:path";
 import { api, killAll, readDb, startFirstNode, waitFor, zetWachtwoord, nodeDirs } from "./helpers/cluster.js";
 import { compareVersions } from "../src/version.js";
-import { inWindow, parseRef } from "../src/cluster/updates.js";
+import { inWindow } from "../src/cluster/bijwerktijd.js";
+import { parseRef } from "../src/cluster/updates.js";
 import { updatePrefix as prefixFromCloudinit, userData } from "../src/cluster/cloudinit.js";
 
 const base = fs.mkdtempSync(path.join(os.tmpdir(), "update-"));

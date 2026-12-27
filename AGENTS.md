@@ -44,7 +44,8 @@ BROKER.md, PROVIDERS.md, TRUST.md, CLUSTER.md.
    eigen tijden (`src/cluster/bijwerktijd.ts`).
 7. **Wat er draait.** Bij een voorstel: de Node-tests altijd, en de browser (`webapp.yml`), de app (`android.yml`) en het
    nagebootste toestel (`toestel.yml`) als je wijziging ze kan raken. Voor elke uitgave draaien Node, browser en Java-kern
-   altijd helemaal (`ci.yml`). Een nieuw onderdeel in `test/toestel/telefoon.ts` hoort bij één van de drie delen (`voor(…)`).
+   altijd helemaal (`ci.yml`). GitHub doet hooguit 20 taken tegelijk voor iedereen samen en één voorstel vraagt er al zo'n 13: push pas
+   als je klaar bent en lokaal test, niet voor elk tussenstapje, en maak een nieuwe proef in `.github/workflows` met een eigen `paths`. Een nieuw onderdeel in `test/toestel/telefoon.ts` hoort bij één van de drie delen (`voor(…)`).
 
 Wat je niet doet: force-pushen naar `main`, tags of releases met de hand maken of verwijderen, andermans branches
 verwijderen, `VERSION`/`changelog.json` met de hand wijzigen, ondertekensleutels of secrets in de repository zetten.
@@ -71,6 +72,8 @@ Lijsten waar iedereen iets aan toevoegt, ontstaan uit de bestanden zelf. Werk er
   regel, naast iets wat erbij hoort en niet onderaan de lijst. Herschik geen regels van anderen.
 - **Niets buiten zijn kader**: `test/browser/kaders*.spec.ts` meet elk scherm op een smalle telefoon, ook met lange namen en in het Engels. Een nieuw
   scherm doet vanzelf mee; de knop naar een nieuw venster zet je in `VENSTERS` in `kaders.spec.ts`. Herstellen kan vaak in `web/shared/kaders.css`.
+- **Geen nieuwe kringen**: haal niets uit een bestand dat jouw bestand zelf ook nodig heeft; zet dat stukje in een eigen klein bestand (zoals `src/adres.ts`).
+  `test/kringen.test.ts` bewaakt dit, `node scripts/kringen.mjs <bestand>` laat zien waar het zit.
 - **Tests**: een eigen bestand per onderdeel. Er draaien er vier tegelijk, dus gebruik een eigen tijdelijke map en `freePort()`
   uit `test/helpers/cluster.ts` of poort 0, nooit een vaste poort. Duurt een bestand langer dan 30 seconden, zet het dan in `LANG`
   (`scripts/testen.mjs`). In de browser draaien er twee tegelijk met elk een eigen server: gebruik `ADRES` uit `test/browser/adres.ts`.

@@ -195,10 +195,6 @@ export function updateWindow(svc: ClusterService): [number, number] {
   const m = /^(\d{1,2})-(\d{1,2})$/.exec(svc.getSetting("update_window") ?? "");
   return m ? [Number(m[1]), Number(m[2])] : [0, 24];
 }
-export function inWindow(win: [number, number], now = new Date()) {
-  const h = Number(new Intl.DateTimeFormat("nl-NL", { hour: "numeric", hourCycle: "h23", timeZone: "Europe/Amsterdam" }).format(now));
-  return win[0] <= win[1] ? h >= win[0] && h < win[1] : h >= win[0] || h < win[1];
-}
 
 export const nodeInfos = (svc: ClusterService) => j<Record<string, NodeInfo & { at: number }>>(svc.getSetting("node_info")) ?? {};
 /** De laatst gevonden versie. Hoort hij bij de andere lijn (de cloud ging net naar een aanbieder), dan telt hij niet. */

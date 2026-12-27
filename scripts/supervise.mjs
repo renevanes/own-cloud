@@ -20,7 +20,7 @@ let version = process.env.EIGEN_VERSION ?? "";
 
 function run() {
   const broken = /kapot/.test(version) || (!!process.env.EIGEN_BROKEN_VERSION && version === process.env.EIGEN_BROKEN_VERSION);
-  const args = broken ? ["-e", "setTimeout(() => process.exit(1), 200)"] : ["--import", "tsx", entry];
+  const args = broken ? ["-e", "setTimeout(() => process.exit(1), 200)"] : ["--import", path.join(import.meta.dirname, "ts.mjs"), entry];
   child = spawn(process.execPath, args, { stdio: "inherit", env: { ...process.env, EIGEN_VERSION: version } });
   child.on("exit", (code, signal) => {
     if (stopping || signal === "SIGKILL") process.exit(code ?? 0);

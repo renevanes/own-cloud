@@ -1,12 +1,13 @@
 import fs from "node:fs";
 import path from "node:path";
 import os from "node:os";
-import type { FastifyInstance, FastifyReply, FastifyRequest } from "fastify";
+import type { FastifyInstance, FastifyRequest } from "fastify";
 import { db } from "../db.js";
 import { requireAuth, uid } from "../auth.js";
 import { addPhotoFromFile, isMediaFile, LIST_COLS } from "./store.js";
 import { ensureLocal } from "../blobs.js";
 import { accessiblePhoto, resourceAccess, resourceOwner, stopDelen, withSharing } from "../sharing.js";
+import { sendFileRange } from "../bereik.js";
 import { spoolUpload } from "../work.js";
 import { erbij } from "../delen/erbij.js";
 import { beeld, fotoRij, receptVan } from "./beeld.js";
@@ -20,24 +21,6 @@ import { inOmgevingSql, metOmgeving, omgevingenBlocked, plaatsNieuw, plekVan, ze
 const telefoonmap = (req: FastifyRequest) => { try { return decodeURIComponent(String(req.headers["x-telefoonmap"] ?? "")).trim().slice(0, 200); } catch { return ""; } };
 
 interface PhotoRow { id: number; path: string; thumb_path: string | null; mime: string; filename: string; size: number }
-
-/** Bestand serveren met Range-ondersteuning (nodig om video's te kunnen spoelen). */
-export function sendFileRange(req: FastifyRequest, reply: FastifyReply, file: string, mime: string, cache = "private, max-age=31536000, immutable") {
-  const size = fs.statSync(file).size;
-  reply.header("Accept-Ranges", "bytes").header("Content-Type", mime).header("Cache-Control", cache);
-  const m = /^bytes=(\d*)-(\d*)$/.exec(req.headers.range ?? "");
-  if (req.headers.range && !m) return reply.code(416).header("Content-Range", `bytes */${size}`).send();
-  if (m) {
-    const start = m[1] ? Number(m[1]) : Math.max(0, size - Number(m[2]));
-    const end = m[1] && m[2] ? Math.min(Number(m[2]), size - 1) : size - 1;
-    if ((!m[1] && Number(m[2]) <= 0) || !Number.isSafeInteger(start) || !Number.isSafeInteger(end) || start >= size || start > end) return reply.code(416).header("Content-Range", `bytes */${size}`).send();
-    reply.code(206).header("Content-Range", `bytes ${start}-${end}/${size}`).header("Content-Length", end - start + 1);
-    return reply.send(fs.createReadStream(file, { start, end }));
-  }
-  reply.header("Content-Length", size);
-  return reply.send(fs.createReadStream(file));
-}
-
 
 export function photoRoutes(app: FastifyInstance) {
   app.addHook("preHandler", requireAuth);
