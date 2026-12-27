@@ -3,7 +3,7 @@
  * in de registry (src/cluster/adapters.ts). Een adapter beschrijft wat de aanbieder kan — servers, opslag (S3) en/of
  * DNS — met pure gegevens (velden, regio's, uitleg) plus de code om die dingen te doen.
  *
- * De gegevens-delen (alles behalve functies) gaan ongewijzigd naar de console, de Android-app (catalog.json) en de
+ * De gegevens-delen (alles behalve functies) gaan ongewijzigd naar de console (ook die in de Android-app) en de
  * documentatie. Houd ze dus Nederlands, in gewone taal, en zonder geheimen.
  *
  * Zie PROVIDERS.md voor het stappenplan om een aanbieder toe te voegen.

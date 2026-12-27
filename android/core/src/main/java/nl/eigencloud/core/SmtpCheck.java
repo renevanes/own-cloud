@@ -54,9 +54,6 @@ public final class SmtpCheck {
             this.password = password;
             this.secure = secure;
         }
-
-        /** {host, port, user, secure} without the password (like the console's sanitized view). */
-        public Map<String, Object> toPublicJson() { return Json.obj("host", host, "port", (long) port, "user", user == null ? "" : user, "secure", secure); }
     }
 
     /** A test message. */
@@ -69,12 +66,6 @@ public final class SmtpCheck {
             this.subject = subject;
             this.text = text;
         }
-    }
-
-    /** Builds the relay URL exactly as the console does: smtp[s]://user:pass@host:port. */
-    public static String relayUrl(Relay r) {
-        String auth = r.user != null && !r.user.isEmpty() ? Bytes.encodeURIComponent(r.user) + ":" + Bytes.encodeURIComponent(r.password == null ? "" : r.password) + "@" : "";
-        return (r.secure ? "smtps" : "smtp") + "://" + auth + r.host + ":" + r.port;
     }
 
     /** Parses a relay URL back into settings (null when it is not a valid smtp/smtps URL). */

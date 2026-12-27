@@ -4,7 +4,7 @@ import { L, RIGHTS_HIDDEN, failText, good, look, loginFailed, row, type KeyCheck
 
 // ───────── UpCloud (Finland, met zones in o.a. Amsterdam en Frankfurt) ─────────
 
-/** Basisadres van de UpCloud-API (in tests een nepserver via EIGEN_UPCLOUD_API; in de app Endpoints.UPCLOUD). */
+/** Basisadres van de UpCloud-API (in tests een nepserver via EIGEN_UPCLOUD_API). */
 export const upcApi = () => (process.env.EIGEN_UPCLOUD_API ?? "https://api.upcloud.com/1.3").replace(/\/+$/, "");
 /** Basisadres voor deze velden: `api` (de serverproxy van een Eigen Cloud Dienst) of de echte API. */
 export const upcBase = (f: { api?: string }) => (f.api ? f.api.replace(/\/+$/, "") : upcApi());

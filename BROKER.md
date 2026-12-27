@@ -405,7 +405,7 @@ abonnement bij een Dienst, volgen een eigen lijn: ze krijgen een versie pas als 
 
 ### Op de lijst via GitHub
 
-Zo zet een aanbieder zich op de lijst zonder kopiëren en plakken (`src/console/github.ts`, in de app `GitHub.java`):
+Zo zet een aanbieder zich op de lijst zonder kopiëren en plakken (`src/console/github.ts`):
 
 1. **GitHub koppelen** (één keer): de app geeft de link
    `https://github.com/settings/tokens/new?scopes=public_repo&description=Eigen%20Cloud`, waar GitHub een klassiek token
@@ -433,8 +433,7 @@ Zo zet een aanbieder zich op de lijst zonder kopiëren en plakken (`src/console/
    `aanbieders.json` wijzigt (`paths-ignore` in `.github/workflows/ci.yml`), dus geen mislukte stap *versie*. De lijst
    staat meteen online (de app leest hem van GitHub); een gewone versie met andere bestanden bouwt alles zoals altijd.
 
-GitHub-API: versie `2022-11-28`, basisadres `EIGEN_GITHUB_API` (standaard `https://api.github.com`; in de app
-`Endpoints.GITHUB`). Getest tegen een nep-GitHub (`test/helpers/fake-github.ts`), niet tegen de echte.
+GitHub-API: versie `2022-11-28`, basisadres `EIGEN_GITHUB_API` (standaard `https://api.github.com`). Getest tegen een nep-GitHub (`test/helpers/fake-github.ts`), niet tegen de echte.
 
 ### Hogere zonelimiet bij deSEC
 

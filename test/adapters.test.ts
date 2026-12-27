@@ -20,7 +20,6 @@ const { exoTiming, EXO_ZONES } = await import("../src/cluster/adapters/exoscale.
 const { ovhTiming, OVH_ACCESS_RULES } = await import("../src/cluster/adapters/ovh.js");
 const catalog = await import("../src/console/catalog.js");
 const { caddyfile } = await import("../src/cluster/cloudinit.js");
-const { catalogJson } = await import("../scripts/export-catalog.js");
 import type { ProviderAdapter, Provider, CreateSpec } from "../src/cluster/adapters/types.js";
 import type { ClusterConfig } from "../src/cluster/config.js";
 
@@ -413,17 +412,14 @@ test("registry: elke adapter is compleet, id's uniek, opslag via https, DNS en s
   assert.throws(() => makeProvider("bestaatniet", {}), /Onbekende aanbieder/);
 });
 
-test("registry → catalogus, catalog.json en Caddy", () => {
+test("registry → catalogus en Caddy", () => {
   assert.deepEqual(catalog.serverOffers().map((o) => o.id), ["scaleway", "hetzner", "upcloud", "exoscale", "ovh", "aws", "azure", "google"]);
   assert.ok(!catalog.serverOffers().some((o) => o.id === "local"), "testaanbieder niet zichtbaar");
   assert.ok(catalog.serverOffers(true).some((o) => o.id === "local"));
   assert.deepEqual(catalog.dnsOffers().map((o) => [o.id, o.sharesKeyWith ?? null]), [["desec", null], ["scaleway", "scaleway"], ["hetzner", "hetzner"], ["exoscale", "exoscale"], ["ovh", "ovh"], ["openprovider", null]]);
-  const j = catalogJson();
-  assert.deepEqual(JSON.parse(JSON.stringify(j)), j, "pure data");
-  assert.equal(j.version, 2);
-  assert.ok(j.stores.find((s) => s.id === "ovh")!.regions.some((r) => r.endpoint === "https://s3.gra.io.cloud.ovh.net"));
-  assert.ok(j.stores.find((s) => s.id === "exoscale")!.regions.length === 7);
-  assert.deepEqual(j.adapters.find((a) => a.id === "ovh")!.capabilities, { servers: true, storage: true, dns: true, quick: false });
+  for (const lijst of [catalog.storeOffers(), catalog.serverOffers(), catalog.dnsOffers()]) assert.deepEqual(JSON.parse(JSON.stringify(lijst)), lijst, "pure data voor de schermen");
+  assert.ok(catalog.storeOffers().find((s) => s.id === "ovh")!.regions.some((r) => r.endpoint === "https://s3.gra.io.cloud.ovh.net"));
+  assert.equal(catalog.storeOffers().find((s) => s.id === "exoscale")!.regions.length, 7);
 
   const cfg = (dns: ClusterConfig["dns"]) => ({ domain: "vanes.nl", dns }) as unknown as ClusterConfig;
   assert.match(caddyfile(cfg([{ type: "hetzner", name: "h", token: "htok" }]))!, /tls \{\n\t\tdns hetzner htok\n\t\}/);

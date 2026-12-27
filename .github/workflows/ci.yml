@@ -145,7 +145,7 @@ jobs:
         with: { distribution: temurin, java-version: 17 }
       - run: npm ci || npm ci   # één keer opnieuw als het netwerk hapert
       - run: pipx install "moto[server]"
-      - name: Java-kern (versleuteling, aanbieders, opslag, console) tegen de echte TypeScript-code
+      - name: Java-kern (kluis, Gmail, agenda, console) tegen de echte TypeScript-code
         run: android/core/test.sh
       - name: "Basisframework (kern uit René Tools): kopie klopt en eigen tests"
         run: android/kern-test.sh

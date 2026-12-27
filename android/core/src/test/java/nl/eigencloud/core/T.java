@@ -4,6 +4,7 @@ import java.io.File;
 import java.io.FileOutputStream;
 import java.io.IOException;
 import java.nio.file.Files;
+import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 
@@ -81,45 +82,41 @@ final class T {
         try (FileOutputStream o = new FileOutputStream(new File(dir, name))) { o.write(Bytes.utf8(Json.stringify(json, 1))); }
     }
 
-    /** Alle opslag in de gedeelde code naar deze nepserver; leeg = de echte adressen. */
-    static volatile String testS3 = "";
+    /** Adressen van nagebootste aanbieders, zoals EIGEN_HETZNER_API; leeg = de echte. */
+    static final Map<String, Object> omgeving = new java.util.concurrent.ConcurrentHashMap<>();
 
     /** De gedeelde console-code, zoals de app hem in een webweergave draait; hier in Node (scripts/android-kern.ts). */
-    static ConsoleApi kern(ConsoleApi api) {
+    static ConsoleApi.Kern kern() {
         String url = env("KERN_URL");
         if (url == null) throw new IllegalStateException("KERN_URL niet gezet");
-        api.kern = new ConsoleApi.Kern() {
-            private java.util.List<Object> routes;
+        return new ConsoleApi.Kern() {
+            private Map<String, Object> routes;
+            private ConsoleApi.Bewaar laatste;
 
-            @Override public synchronized java.util.List<Object> routes() {
+            private synchronized List<Object> routes(String welke) {
                 try {
-                    if (routes == null) routes = Json.asList(Json.parse(Http.request("GET", url, null, null, 10_000).text()));
+                    if (routes == null) routes = Json.parseObject(Http.request("GET", url, null, null, 60_000).text());
                 } catch (IOException e) { throw new IllegalStateException(e); }
-                return routes;
+                return Json.listAt(routes, welke);
             }
 
-            /** De nagebootste aanbieders van de test ({@link Endpoints}) gaan mee; in de app gelden de echte. */
+            @Override public List<Object> open() { return routes("open"); }
+
+            @Override public List<Object> slot() { return routes("slot"); }
+
+            @Override public boolean bezig() { return false; }
+
+            /** Wat er na het vorige antwoord nog bij kwam gaat eerst in de kluis. */
             @Override public Map<String, Object> vraag(Map<String, Object> v, ConsoleApi.Bewaar bewaar) throws IOException {
-                Map<String, Object> o = Json.map(v, "omgeving");
-                o.putAll(Json.obj("EIGEN_HETZNER_API", Endpoints.HETZNER, "EIGEN_SCW_API", Endpoints.SCALEWAY, "EIGEN_UPCLOUD_API", Endpoints.UPCLOUD, "EIGEN_DESEC_URL", Endpoints.DESEC,
-                        "EIGEN_EXO_API", Endpoints.EXOSCALE, "EIGEN_OVH_API", Endpoints.OVH, "EIGEN_AWS_API", Endpoints.AWS, "EIGEN_AZURE_LOGIN", Endpoints.AZURE_LOGIN, "EIGEN_AZURE_API", Endpoints.AZURE,
-                        "EIGEN_AZURE_PRICES", Endpoints.AZURE_PRICES, "EIGEN_GOOGLE_TOKEN", Endpoints.GOOGLE_TOKEN, "EIGEN_GOOGLE_API", Endpoints.GOOGLE, "EIGEN_OPENPROVIDER_URL", Endpoints.OPENPROVIDER,
-                        "EIGEN_AANBIEDERS_URL", Endpoints.AANBIEDERS, "EIGEN_DOH_URLS", String.join(",", Endpoints.DOH), "EIGEN_TEST_S3", testS3));
+                List<Object> later = Json.asList(Json.parse(Http.request("GET", url + "/later", null, null, 10_000).text()));
+                if (laatste != null) for (Object b : later) laatste.bewaar(Json.map(b, "was"), Json.map(b, "nieuw"));
+                Json.map(v, "omgeving").putAll(omgeving);
                 Map<String, Object> r = Json.parseObject(Http.request("POST", url, Http.headers("content-type", "application/json"), Bytes.utf8(Json.stringify(v)), 60_000).text());
                 if (r.get("bewaard") != null) for (Object b : Json.listAt(r, "bewaard")) bewaar.bewaar(Json.map(b, "was"), Json.map(b, "nieuw"));
+                laatste = bewaar;
                 return r;
             }
         };
-        return api;
-    }
-
-    /** Eén vraag aan de gedeelde code met deze configuratie; wat verandert komt in {@code c}. Een fout wordt een IOException met de tekst. */
-    static Map<String, Object> vraag(Map<String, Object> c, String method, String path, Map<String, Object> body) throws IOException {
-        Map<String, Object> r = kern(new ConsoleApi(new java.io.File("bestaat-niet"), null, null)).kern
-                .vraag(Json.obj("method", method, "path", path, "body", body, "config", c, "launch", null, "omgeving", Json.obj()), (was, nieuw) -> { });
-        if (r.get("config") != null) { c.clear(); c.putAll(Json.map(r, "config")); }
-        if (Json.num(r, "status").intValue() >= 400) throw new IOException(Json.str(r, "body", "error"));
-        return Json.map(r, "body");
     }
 
     static String env(String k) { return System.getenv(k); }

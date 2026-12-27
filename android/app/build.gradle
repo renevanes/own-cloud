@@ -48,7 +48,7 @@ android {
 
     buildFeatures { buildConfig = true }
 
-    // De Java-kern (setup, aanbieders, versleuteling) staat los, zodat hij ook zonder Android te testen is.
+    // De Java-kern (kluis, Gmail, agenda) staat los, zodat hij ook zonder Android te testen is.
     sourceSets {
         main {
             java.srcDir "../core/src/main/java"
@@ -110,8 +110,6 @@ def copyWeb = tasks.register("copyWebAssets", Sync) {
     from("../../web/kluis") { into "kluis" }
     from("../../web/pdf") { into "pdf" }
     from("../../changelog.json")
-    // De lijst van aanbieders zoals bij deze versie (als de app de lijst op GitHub niet kan ophalen).
-    from("../../aanbieders.json")
     // Welke taalmodellen de assistent op deze telefoon kan ophalen, en de licenties van de motor.
     from("../../motor/modellen.json")
     from("../../kern/ai-modellen.json")
@@ -145,7 +143,7 @@ def consoleKern = tasks.register("consoleKern", Exec) {
     def uit = "$gemaakt/eigen-kern/www/kern.js"
     workingDir "../.."
     commandLine "node", "scripts/telefoonkern.mjs", uit
-    inputs.files(fileTree("../../src"), "../../scripts/telefoonkern.mjs")
+    inputs.files(fileTree("../../src"), "../../scripts/telefoonkern.mjs", "../../aanbieders.json")
     outputs.files(uit, "$gemaakt/eigen-kern/www/kern-routes.json")
 }
 tasks.matching { it.name == "preBuild" }.configureEach { dependsOn copyWeb, taalWeb, copyMotor, consoleKern }

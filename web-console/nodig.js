@@ -1,6 +1,6 @@
 // "Wat je nodig hebt" om aanbieder te worden: de lijst met status per onderdeel, en per onderdeel het regelen ervan.
 // Wat via een API kan, doet de app; wat de persoon zelf moet doen (account openen, ID-controle) wordt een begeleide stap.
-// De server-kant staat in src/console/benodigdheden.ts (en android/core Benodigdheden.java, met dezelfde JSON).
+// De server-kant staat in src/console/benodigdheden.ts.
 
 import { icoon } from "/shared/iconen.js";
 import { telefoon, vouw } from "./kort.js";

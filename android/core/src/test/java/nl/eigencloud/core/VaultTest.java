@@ -4,11 +4,7 @@ import java.io.File;
 import java.nio.file.Files;
 import java.util.Map;
 
-/**
- * Vault: create/unlock/save/lock, unlockWithKey/exportKey, wrong passphrase, file format. Also writes a vault
- * to java-out/ for golden-verify.ts (Node decrypts it with pbkdf2 + open). And console flows that need no
- * network (new config, key confirmation, recovery helpers, policy change, dashboard state).
- */
+/** De kluis: maken, openen, bewaren, op slot, open met de sleutel van de vingerafdruk of de herstelsleutel, en het bestand zelf. */
 public class VaultTest {
     public static void main(String[] args) {
         T.main("VaultTest", () -> {
@@ -16,10 +12,7 @@ public class VaultTest {
             dir.mkdirs();
             File f = new File(dir, "kluis.json");
             f.delete();
-            Map<String, Object> cfg = Console.newAdminConfig("https://Vanes.NL/pad", "rene", "rene@example.org", "lang-genoeg-123");
-            T.eq("vanes.nl", cfg.get("domain"), "domain normalized");
-            T.eq("vanes", cfg.get("cluster"), "cluster from domain");
-            T.check(Scrypt.verifyPassword("lang-genoeg-123", Json.str(cfg, "console", "appPasswordHash")), "app password hashed with scrypt");
+            Map<String, Object> cfg = Json.map(T.golden(), "sampleConfig");
 
             Vault v = new Vault(f);
             T.check(!v.exists(), "no vault yet");
@@ -48,7 +41,6 @@ public class VaultTest {
             v.unlockWithKey(key);
             T.eq("waarde", v.config().get("extra"), "unlockWithKey after save");
             T.throwsWith("Sleutel past niet", () -> new Vault(f).unlockWithKey(new byte[32]), "wrong key");
-            T.writeOut("vault.json", Json.obj("file", f.getName(), "passphrase", pass, "expected", Json.stringify(v.config())));
 
             // Two parts of the app saving at the same moment must not fail, and must never lose the vault file
             java.util.concurrent.atomic.AtomicInteger failed = new java.util.concurrent.atomic.AtomicInteger();
@@ -65,7 +57,7 @@ public class VaultTest {
             // Vault without passphrase: the recovery key opens it (the app adds the fingerprint)
             File kf = new File(dir, "kluis-sleutel.json");
             kf.delete();
-            Map<String, Object> kcfg = Console.newDienstConfig();
+            Map<String, Object> kcfg = Json.copy(cfg);
             Vault kv = new Vault(kf);
             kv.create(null, kcfg, true);
             T.check(kv.lockedWithKey(), "key-locked vault reports it");
@@ -75,7 +67,7 @@ public class VaultTest {
             T.check(new Vault(kf).lockedWithKey(), "flag readable while locked");
             T.throwsWith("niet je herstelsleutel", () -> kv.unlock("vier losse woorden hier"), "wrong key text");
             String mk = Json.str(kcfg, "masterKey");
-            String typed = " " + String.join(" ", Console.keyGroups(kcfg)).toUpperCase().replace('0', 'O').replace('1', 'l') + " ";
+            String typed = " " + mk.replaceAll("(.{8})", "$1 ").toUpperCase().replace('0', 'O').replace('1', 'l') + " ";
             kv.unlock(typed);
             T.eq(mk, Json.str(kv.config(), "masterKey"), "unlock with sloppily typed recovery key");
             kv.config().put("extra", 1L);
@@ -86,31 +78,16 @@ public class VaultTest {
             T.eq(1L, kv.config().get("extra"), "fingerprint key still opens it");
             T.eq("0a1b1c1d", Vault.normKey(" OA-iB Lc ld "), "normKey");
 
-            // Key confirmation and checklist
-            T.eq(8, Console.keyGroups(cfg).size(), "8 key groups");
-            Json.map(cfg, "console").put("keyConfirmed", true);
-            T.eq("Nog niet klaar: opslag gekoppeld, serverplekken gekozen", Console.launchBlocker(cfg), "launch blocker");
+            // Een kluis zoals die nu op telefoons staat, blijft te openen (gemaakt met Node, scripts/golden.ts)
+            Map<String, Object> vast = Json.map(T.golden(), "kluis");
+            File vf = new File(dir, "kluis-vast.json");
+            Files.write(vf.toPath(), Bytes.utf8(Json.stringify(vast.get("bestand"))));
+            Vault vv = new Vault(vf);
+            vv.unlock(Json.str(vast, "passphrase"));
+            T.eq(Json.stringify(vast.get("inhoud")), Json.stringify(vv.config()), "een bestaande kluis gaat open");
 
-            // Validation messages
-            T.throwsWith("domeinnaam", () -> Console.newAdminConfig("geen-domein", "rene", null, "lang-genoeg-123"), "bad domain");
-            T.throwsWith("deel vóór de @", () -> Console.newAdminConfig("a.nl", "re ne", null, "lang-genoeg-123"), "bad mailbox");
-            T.throwsWith("minstens 10 tekens", () -> Console.newAdminConfig("a.nl", "rene", null, "kort"), "short app password");
-            T.throwsWith("buiten je eigen domein", () -> Console.newAdminConfig("a.nl", "rene", "x@a.nl", "lang-genoeg-123"), "alert inside own domain");
-            T.throwsWith("64 tekens", () -> Console.normalizeMasterKey("abc"), "short master key");
-            T.eq("ab".repeat(32), Console.normalizeMasterKey("ABAB ABAB-" + "ab".repeat(28)), "master key normalized");
-
-            // Wake target
-            Map<String, Object> manifest = Json.parseObject("{\"state\":\"asleep\",\"term\":4,\"topology\":[{\"kind\":\"witness\",\"provider\":\"x\",\"region\":\"r\",\"size\":\"s\"},{\"kind\":\"data\",\"provider\":\"hetzner\",\"region\":\"fsn1\",\"size\":\"cx23\"}]}");
-            Admin.FirstNode w = Console.wakeTarget(cfg, manifest);
-            T.eq("hetzner/fsn1/cx23", w.provider + "/" + w.region + "/" + w.size, "wake target from topology");
-            T.eq(5L, Console.wakeTerm(manifest), "wake term");
-            T.eq("{\"mail_from\":\"rene@vanes.nl\",\"password_hash\":\"" + Json.str(cfg, "console", "appPasswordHash") + "\",\"alert_email\":\"rene@example.org\"}", Json.stringify(Console.initialSettings(cfg)), "initialSettings");
-
-            // Mail relay URL round trip
-            SmtpCheck.Relay relay = new SmtpCheck.Relay("smtp.example.org", 587, "rene@vanes.nl", "p@ss:wo rd/é", false);
-            String url = SmtpCheck.relayUrl(relay);
-            T.eq("smtp://rene%40vanes.nl:p%40ss%3Awo%20rd%2F%C3%A9@smtp.example.org:587", url, "relay URL like encodeURIComponent");
-            SmtpCheck.Relay back = SmtpCheck.parseRelayUrl(url);
+            // Het adres van een mailserver zoals de console het bewaart
+            SmtpCheck.Relay back = SmtpCheck.parseRelayUrl("smtp://rene%40vanes.nl:p%40ss%3Awo%20rd%2F%C3%A9@smtp.example.org:587");
             T.eq("rene@vanes.nl|p@ss:wo rd/é|587|false", back.user + "|" + back.password + "|" + back.port + "|" + back.secure, "relay URL parsed back");
         });
     }
