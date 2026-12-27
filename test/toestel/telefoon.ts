@@ -466,7 +466,8 @@ await step("Kluis: uit de app zelf, versleuteld naar de cloud, en na terugkomen 
   sh("input keyevent KEYCODE_BACK"); await sleep(1500);
   // Je thema geldt ook hier, al komt dit scherm uit de app en niet van je cloud (ThemaRegel.java).
   const thema = async (id: string, kleur: string, skin: string) => {
-    await page.evaluate(() => { location.hash = "#instellingen/thema"; }); for (const [kop, keuze] of [["Thema", `[data-kies=${id}]`], ["Skin", `[data-skinkeuze=${skin}]`]]) {
+    await page.evaluate(() => { location.hash = "#instellingen/thema"; });
+    for (const [kop, keuze] of [["Thema", `[data-kies=${id}]`], ["Skin", `[data-skinkeuze=${skin}]`]]) {
       await page.locator(keuze).waitFor({ state: "attached" }); if (!(await page.locator(keuze).isVisible())) await page.locator("summary:visible", { hasText: kop }).click();
       await page.locator(keuze).click();
     }
