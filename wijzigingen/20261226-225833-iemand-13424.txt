@@ -1,1 +1,0 @@
-Laat een nieuwe versie eerst proefdraaien op je reserve, terwijl je hoofdserver met de vorige versie klaarstaat. Gaat het mis, dan neemt hij het over en gaat alles terug. Je kiest zelf hoe lang bij Wanneer bijwerken
