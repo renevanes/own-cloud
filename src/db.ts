@@ -9,7 +9,8 @@ import { meetVragen } from "./tragevragen.js";
 
 export const db = new Database(paths.db);
 meetVragen(db);
-db.pragma("journal_mode = WAL");
+// Zetten twee processen een nieuwe database tegelijk klaar, dan wacht SQLite bij deze ene stap niet zelf op de ander.
+for (let keer = 0; ; keer++) try { db.pragma("journal_mode = WAL"); break; } catch (e) { if ((e as { code?: string }).code !== "SQLITE_BUSY" || keer >= 100) throw e; Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 50); }
 db.pragma("foreign_keys = ON");
 db.pragma("synchronous = FULL");
 
