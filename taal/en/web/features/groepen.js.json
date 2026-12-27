@@ -30,5 +30,10 @@
  "Elk lid mag iemand toevoegen": "Every member may add someone",
  "Iemand toevoegen aan {0}": "Add someone to {0}",
  "Diegene ziet dan meteen alles van de groep.": "They will see everything in the group right away.",
- "Iedereen uit deze cloud zit er al in.": "Everyone in this cloud is already in it."
+ "Iedereen uit deze cloud zit er al in.": "Everyone in this cloud is already in it.",
+ "Mail aan de groep schrijven": "Write mail to the group",
+ "Mail van de groep regelen": "Manage the group's mail",
+ "Een mailadres geven": "Give it an email address",
+ "Alleen mensen in deze cloud kunnen erheen mailen. Dat verander je later bij de groep.": "Only people in this cloud can email it. You can change that later under the group.",
+ "Mail aan {0}": "Mail to {0}"
 }

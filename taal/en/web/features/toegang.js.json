@@ -159,5 +159,7 @@
  "{0} maakte een opdracht om een eigen server toe te voegen": "{0} created a command to add an own server",
  "{0} keer": "{0} times",
  "tot {0}": "until {0}",
- "een klantpagina": "a client page"
+ "een klantpagina": "a client page",
+ "{0} zette het mailadres van de groep {1} open voor mail van buiten": "{0} opened the email address of the group {1} to mail from outside",
+ "{0} wijzigde de mail van de groep {1}": "{0} changed the mail of the group {1}"
 }
