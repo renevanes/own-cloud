@@ -3,6 +3,7 @@ import { adresRegels, bereikbaar } from "../adresvolgt.js";
 import { domain } from "../../adres.js";
 import { makeDns } from "../dns.js";
 import * as health from "../../health.js";
+import { zetMailnamen } from "../../mailprogramma/dns.js";
 import type { ClusterService } from "../service.js";
 
 /** De adressen die in de DNS horen: wie al een tijdje niets laat horen, gaat eruit en komt vanzelf terug. */
@@ -37,6 +38,7 @@ export async function syncDns(cluster: ClusterService) {
       cluster.event("dns", `DNS bij ${d.name} bijwerken mislukt: ${(e as Error).message}`, "warn");
     }
   }
+  await zetMailnamen(cluster.cfg.dns.filter((c) => !c.alleenAdressen).map(makeDns), domain()!, ips).catch((e) => console.error("DNS voor mailprogramma's:", (e as Error).message));
   if (ok) {
     if (cluster.dnsDirty) cluster.event("dns", `DNS bijgewerkt: ${ips.ips4.join(", ")}`);
     cluster.dnsDirty = false;

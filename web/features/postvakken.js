@@ -151,7 +151,7 @@ export function createPostvakken({ api, esc, me, section, reloadMail, gekozen, o
       ${beheer ? `<label>Naam<input name="name" required maxlength="60" autocomplete="off" value="${esc(b.name)}"></label>${wie(b.members.map((m) => m.id))}` : `<p>Samen met ${esc(b.members.filter((m) => m.id !== eigen()).map((m) => m.name).join(", ") || "niemand anders")}.</p>${b.groep ? '<p class="muted">Dit postvak is van een groep. Wie erin mag, regel je bij <a href="#instellingen/groepen" data-close>Groepen</a>.</p>' : ""}`}
       ${b.member ? `<label class="check"><input type="checkbox" name="notify" ${b.notify ? "checked" : ""}> Meldingen bij nieuwe mail</label>` : ""}
       ${verstuurt ? `<label>Handtekening<textarea name="signature" rows="2" maxlength="2000">${esc(teken)}</textarea></label>
-        <details><summary>In een mailprogramma</summary><p class="muted">Voeg een account toe met ${esc(b.address)} en je eigen app-wachtwoord. Dat maak je bij Beveiliging.</p></details>` : ""}
+        <details><summary>In een mailprogramma</summary><p class="muted">Lees dit postvak ook in Outlook of Thunderbird. Je krijgt de stappen en een eigen wachtwoord bij <a href="#instellingen/mailprogramma">Mailprogramma's</a>; kies daar ${esc(b.address)}.</p></details>` : ""}
       ${b.kind === "kopie" ? '<p class="muted">Dit is een kopie. Antwoorden gaan vanuit je eigen adres.</p>' : ""}
       <p class="error" role="alert"></p><div class="row">${beheer ? '<button type="button" class="ghost danger" data-weg>Verwijderen</button>' : ""}<span class="grow"></span><button class="primary">Opslaan</button></div></form>`;
     const form = dialog.querySelector("form"), f = form.elements;
