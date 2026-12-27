@@ -38,5 +38,5 @@ test("in de lijst staat het weeknummer bij de eerste dag van elke week, ook als 
   const start = d(2026, 12, 26), om = (n: number) => ({ start: new Date(2026, 11, n, 10).getTime(), eind: new Date(2026, 11, n, 11).getTime() }), events = [26, 27, 30, 31].map(om);
   const maak = (week: number | null) => lijstHtml({ start, events, bounds: (e: any) => [e.start, e.eind], tasks: [], dag, afspraak: () => "<i></i>", taak: () => "", week }) as string;
   assert.deepEqual([...maak(1).matchAll(/Week (\d+)/g)].map((m) => m[1]), ["52", "53"]); assert.ok(maak(1).indexOf("Week 53") > maak(1).indexOf("30 december"));
-  assert.deepEqual([...maak(0).matchAll(/Week (\d+)/g)].map((m) => m[1]), ["52", "53"]); assert.doesNotMatch(maak(null), /Week/);
+  assert.ok(maak(0).indexOf("Week 53") < maak(0).indexOf("30 december"), "begint de week op zondag, dan hoort zondag 27 december al bij week 53"); assert.doesNotMatch(maak(null), /Week/);
 });

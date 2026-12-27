@@ -60,6 +60,12 @@ test("de maand past zich aan het scherm aan: stippen, namen, en op een groot sch
   expect(l.x).toBeGreaterThan(m.x + m.width); expect(m.height).toBeGreaterThan(700); expect(errors).toEqual([]);
 });
 
+test("lukt het ophalen niet, dan blijft de weergave die je zag", async ({ page, request }) => {
+  await klaar(page, request, 390, 844); await expect(page.locator("#calGrid .day").first()).toBeVisible(); await page.route("**/api/events?*", (r) => r.fulfill({ status: 500, json: { error: "Even niet" } }));
+  await page.locator("#calMode").click(); await page.locator("#agendaWeergaveDlg [data-weergave=jaar]").click(); await expect(page.locator("#melding")).toBeVisible(); await expect(page.locator("#calGrid")).toBeVisible(); await expect(page.locator("#calMode")).toHaveText("Maand");
+  await page.unroute("**/api/events?*"); await page.locator("#calNext").click(); await expect(titel(page)).toHaveText("januari 2027"); await page.reload(); await expect(page.locator("#calGrid .day").first()).toBeVisible();
+});
+
 test("in het Engels werken alle weergaven ook", async ({ page, request, baseURL }) => {
   await page.context().addCookies([{ name: "taal", value: "en", url: baseURL! }]); await klaar(page, request, 390, 844); await expect(page.locator("#calGrid .day").first()).toBeVisible();
   for (const [w, naam, wat] of [["dag", "Day", ".week-kolom"], ["drie", "3 days", ".week-kolom"], ["werkweek", "Work week", ".week-kolom"], ["jaar", "Year", ".jaar-maand"], ["lijst", "List", "#dayList .dag"], ["week", "Week", ".week-kolom"], ["maand", "Month", "#calGrid .day"]]) { await kies(page, w); await expect(page.locator("#calMode")).toHaveText(naam); await expect(page.locator(wat).first()).toBeVisible(); }

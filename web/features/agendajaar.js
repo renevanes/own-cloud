@@ -1,5 +1,5 @@
 import { weekBegin } from "/shared/agendaweergave.js";
-import { weeknummer } from "./agendalijst.js";
+import { weekVan } from "./agendalijst.js";
 
 const plus = (d, n) => new Date(d.getFullYear(), d.getMonth(), d.getDate() + n), sleutel = (d) => d.toDateString();
 
@@ -19,7 +19,7 @@ export function jaarHtml({ jaar, week, iets, namen, weeknummers, nu = new Date()
   return Array.from({ length: 12 }, (_, m) => {
     const eerste = new Date(jaar, m, 1), aantal = new Date(jaar, m + 1, 0).getDate(), begin = weekBegin(eerste, week); let cel = "", bezet = 0;
     for (let r = plus(begin, 0); r.getMonth() === m || r < eerste; r = plus(r, 7)) {
-      if (weeknummers) cel += `<i class="wk${sleutel(r) === dezeWeek ? " nu" : ""}">${weeknummer(plus(r, 3))}</i>`;
+      if (weeknummers) cel += `<i class="wk${sleutel(r) === dezeWeek ? " nu" : ""}">${weekVan(r, week)}</i>`;
       for (let i = 0; i < 7; i++) {
         const d = plus(r, i); if (d.getMonth() !== m) { cel += "<span></span>"; continue; }
         const vol = iets.has(sleutel(d)); if (vol) bezet++;
