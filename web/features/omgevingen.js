@@ -105,7 +105,7 @@ function maak({ api, esc, me, section, reloadShared, reloadMail, lijst: mailLijs
    * of het postvak waar het beter vanuit kan. Zonder zakelijk postvak valt er niets te kiezen en vragen we niets.
    */
   async function afzender(postvak, aan) {
-    if (!meer() || van("postvak", postvak)?.soort !== "prive") return "goed";
+    if (!meer() || delen.postvakken.vanAnder(postvak) || van("postvak", postvak)?.soort !== "prive") return "goed";
     const { anders } = await api("/api/omgevingen/afzender", { method: "POST", body: { postvak, aan } }).catch(() => ({})); if (!anders) return "goed";
     const o = vind(anders.omgeving), beter = delen.postvakken.afzenders().find((b) => van("postvak", b.id) === o); if (!beter) return "goed";
     return new Promise((klaar) => {

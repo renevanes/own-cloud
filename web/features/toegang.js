@@ -5,6 +5,7 @@
 import { icoon } from "/shared/iconen.js";
 import { datumTijd } from "/shared/weergave.js";
 import { foldSections } from "./fold.js";
+import { LOG as NAMENS, magZin } from "./namens.js";
 import { kort } from "./sleutels.js";
 
 const PER_PAGINA = 10, DAG = 864e5;
@@ -45,6 +46,7 @@ export function createToegang({ api, esc, me, section }) {
       <h3 data-state="${d.sleutels.length}">Programma's met een sleutel</h3>${d.sleutels.length ? `<ul class="feature-list">${d.sleutels.map((s) => { const zin = `${s.naam}, van ${s.van}`; return rij(zin, [kort(s.rechten), s.tot && `tot en met ${dag(s.tot)}`].filter(Boolean).join(" · "), intrek(d, "sleutels", s.id, zin)); }).join("")}</ul>` : '<p class="muted">Geen enkel programma heeft een sleutel.</p>'}
       ${d.koppelingen?.length ? `<h3 data-state="${d.koppelingen.length}">Koppelingen met diensten</h3><ul class="feature-list">${d.koppelingen.map((k) => { const zin = `${k.naam}, van ${k.van}`; return rij(zin, [DIENST[k.soort], k.gedeeld && "voor iedereen in je cloud", !k.werkt && "werkt niet meer"].filter(Boolean).join(" · "), intrek(d, "koppelingen", k.id, zin)); }).join("")}</ul>` : ""}
       ${d.apps.length ? `<h3 data-state="${d.apps.length}">Apps van anderen</h3><ul class="feature-list">${d.apps.map((u) => { const zin = `${u.naam}, van ${u.van}`; return rij(zin, kort(u.rechten), intrek(d, "apps", u.id, zin)); }).join("")}</ul>` : ""}
+      ${d.namens?.length ? `<h3 data-state="${d.namens.length}">Namens een ander</h3><ul class="feature-list">${d.namens.map((n) => { const zin = `${n.met} werkt namens ${n.van}`; return rij(zin, [magZin(n.mail, n.agenda), n.tot && `tot en met ${dag(n.tot)}`].filter(Boolean).join(" · "), intrek(d, "namens", n.id, zin)); }).join("")}</ul>` : ""}
       ${d.meekijken?.length ? `<h3 data-state="${d.meekijken.length}">Meekijken</h3><ul class="feature-list">${d.meekijken.map((m) => { const zin = m.wie ? `${m.wie} kijkt mee bij ${m.van}` : `${m.van} laat iemand meekijken`; return rij(zin, `tot ${datumTijd(m.tot)}`, intrek(d, "meekijken", m.id, zin)); }).join("")}</ul>` : ""}`;
     if (d.gasten?.length) wie.insertAdjacentHTML("beforeend", `<h3 data-state="${d.gasten.length}">Gasten van buiten</h3><p class="muted">Zij zien alleen wat met hen gedeeld is.${d.beheer ? ' Weghalen doe je bij <a href="#instellingen/gasten">Gasten</a>.' : ""}</p>
       <ul class="feature-list">${d.gasten.map((g) => rij(g.naam, [g.email, g.verlopen ? "toegang voorbij" : g.tot ? `tot en met ${dag(g.tot)}` : "zonder einddatum", g.door && `uitgenodigd door ${g.door}`].filter(Boolean).join(" · "))).join("")}</ul>`);
@@ -141,6 +143,7 @@ export function createToegang({ api, esc, me, section }) {
       case "veilig-server-bij": return `${a} maakte een opdracht om een eigen server toe te voegen`;
       case "veilig-cloud-bij": return `${a} vulde een sleutel van een aanbieder in`;
       case "veilig-cloud-weg": return `${a} haalde een sleutel van een aanbieder weg`;
+      case "namens-bij": case "namens-weg": case "namens-mail": case "namens-lezen": case "namens-agenda": return NAMENS[r.soort](a, b, r.detail);
       default: return `${a} deed iets wat deze versie nog niet kent`;
     }
   }

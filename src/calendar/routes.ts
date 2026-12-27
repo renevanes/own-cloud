@@ -13,6 +13,7 @@ import { agendasVanTelefoon } from "../bijhouden/opTelefoon.js";
 import { withSharing } from "../sharing.js";
 import { checkRevision, revisionTag } from "../security/preconditions.js";
 import { plaatsNieuw } from "../omgevingen/index.js";
+import { noteerAgenda } from "../machtigen/agenda.js";
 import { afsprakenErbij, erbij, laatsteAfspraak } from "../delen/erbij.js";
 import { icalTokenFor } from "./icaltoken.js";
 import { calendarAccessSql, resourceAccess, resourceOwner } from "../delen/toegang.js";
@@ -114,7 +115,7 @@ export function calendarRoutes(app: FastifyInstance) {
         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`).run(
         crypto.randomUUID(), cal, b.title, b.description ?? null, b.location ?? null, b.start, b.end,
         b.all_day ? 1 : 0, b.all_day ? null : (b.tz ?? "Europe/Amsterdam"), b.rrule || null, b.reminder_min ?? null, Date.now(), resourceOwner("calendar", cal));
-      erbij("calendar", cal, [Number(r.lastInsertRowid)], me);
+      erbij("calendar", cal, [Number(r.lastInsertRowid)], me); noteerAgenda(cal, me);
       return { id: Number(r.lastInsertRowid) };
     });
 
@@ -138,7 +139,7 @@ export function calendarRoutes(app: FastifyInstance) {
         id: cur.id, calendar_id: next.calendar_id, title: next.title, description: next.description, location: next.location, start: next.start, end: next.end,
         all_day: next.all_day, tz: next.tz, rrule: next.rrule, reminder_min: next.reminder_min, user_id: resourceOwner("calendar", next.calendar_id), updated,
       }); eisRuimteVrij(cur.id); if (next.calendar_id !== cur.calendar_id) erbij("calendar", next.calendar_id, [cur.id], me); })();
-      reply.header("ETag", revisionTag("event", cur.id, updated));
+      reply.header("ETag", revisionTag("event", cur.id, updated)); noteerAgenda(cur.calendar_id, me);
       return { ok: true, updated };
     });
 
@@ -149,7 +150,7 @@ export function calendarRoutes(app: FastifyInstance) {
       checkRevision(req, revisionTag("event", cur.id, cur.updated ?? 0));
       const keer = cur.rrule && req.query.occurrence ? Number(req.query.occurrence) : undefined, deel = keer === undefined ? "alles" : req.query.deel === "volgend" ? "volgend" : "een";
       if (keer !== undefined && !Number.isSafeInteger(keer)) return reply.code(400).send({ error: "Ongeldig tijdstip" });
-      const cancel = deel === "alles" || (deel === "volgend" && keer! <= cur.start) ? cancelGuests(cur, uid(req)) : null, was = verwijderDeel(cur, keer, deel);
+      const cancel = deel === "alles" || (deel === "volgend" && keer! <= cur.start) ? cancelGuests(cur, uid(req)) : null, was = verwijderDeel(cur, keer, deel); noteerAgenda(cur.calendar_id, uid(req));
       await cancel?.().catch((e) => console.error("gasten afzeggen:", (e as Error).message));
       return { ok: true, was, ...(cancel ? {} : { occurrenceRemoved: true }) };
     });
@@ -159,7 +160,7 @@ export function calendarRoutes(app: FastifyInstance) {
       const calendar = req.body.calendar_id ?? defaultCalendar(me);
       if (!resourceAccess("calendar", calendar, me, true)) throw Object.assign(new Error("Deze agenda kan je niet wijzigen"), { statusCode: 403 });
       const na = laatsteAfspraak(), r = importIcs(req.body.ics, calendar, resourceOwner("calendar", calendar)!);
-      afsprakenErbij(calendar, na, me);
+      afsprakenErbij(calendar, na, me); noteerAgenda(calendar, me);
       return r;
     });
 

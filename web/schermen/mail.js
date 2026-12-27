@@ -17,9 +17,9 @@ export const avatar = (name) => { const t = String(name || "?").replace(/^[^\p{L
 export const mail = { folder: "inbox", label: null, q: "", items: [], current: null };
 
 export async function loadFolders() {
-  const postvak = features.postvakken.huidig(), { folders, labels, snoozed = 0 } = await api("/api/mail/folders");
+  const postvak = features.postvakken.huidig(), vraag = api("/api/mail/folders"); features.postvakken.ververs(); // ook als je er niet meer bij mag
+  const { folders, labels, snoozed = 0 } = await vraag;
   if (postvak !== features.postvakken.huidig()) return; // intussen een ander postvak gekozen
-  features.postvakken.ververs();
   $("#folders").innerHTML = folders.map((f) =>
     `<li data-folder="${f.folder}" class="${!mail.label && !mail.q && mail.folder === f.folder ? "active" : ""}">${folderName(f.folder)}<span class="count">${f.unread || ""}</span></li>`).join("") +
     (snoozed || mail.folder === "snoozed" ? `<li data-folder="snoozed" class="${!mail.label && !mail.q && mail.folder === "snoozed" ? "active" : ""}">${icoon("klok")}Later<span class="count">${snoozed || ""}</span></li>` : "") +
@@ -150,7 +150,7 @@ export async function openMessage(id, opmaak = false) {
       ${m.snoozed_until ? "" : ["inbox", "archive"].includes(m.folder) ? `<button class="ghost" data-act="later" title="Later terugzien" aria-label="Later terugzien">${icoon("klok")}</button>` : ""}
       <button class="ghost" data-act="star" title="Ster" aria-label="${m.is_starred ? "Ster weghalen" : "Ster geven"}">${icoon("ster", m.is_starred ? "vol ster" : "")}</button>
       ${features.mailgedrag.knop(m)}
-      <button class="ghost danger" data-act="delete" title="Verwijderen" aria-label="Verwijderen">${icoon("prullenbak")}${m.folder === "trash" ? "Definitief" : ""}</button>
+      ${m.folder === "trash" && features.postvakken.vanAnder(m.postvak) ? "" : `<button class="ghost danger" data-act="delete" title="Verwijderen" aria-label="Verwijderen">${icoon("prullenbak")}${m.folder === "trash" ? "Definitief" : ""}</button>`}
       ${m.folder === "spam" ? `<button class="ghost" data-act="notspam" title="Geen spam" aria-label="Geen spam">${icoon("inbox")}Geen spam</button>` : m.folder === "trash" ? `<button class="ghost" data-act="inbox" title="Naar inbox" aria-label="Naar inbox">${icoon("inbox")}Naar inbox</button>` : m.folder === "inbox" || m.folder === "archive" ? `<button class="ghost" data-act="spam" title="Spam" aria-label="Spam">${icoon("spam")}</button>` : ""}
     </div>
     ${(() => { const d = (() => { try { return JSON.parse(m.security?.details || "[]"); } catch { return []; } })().filter((t) => /^Afzender/.test(t)); return d.length ? `<p class="muted"><small>${esc(d[0])}</small></p>` : ""; })()}

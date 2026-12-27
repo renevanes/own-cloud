@@ -193,8 +193,10 @@ export function createMailTools({ api, esc, reload, signature, bedrijf, labels, 
   });
   /** Wat er wacht of onderweg is; bij alle postvakken samen ook van de adressen die je deelt. */
   async function outbox() {
-    if (postvakken.huidig() !== "alle") return api("/api/mail/outbox");
-    const ids = [postvakken.eigen(), ...postvakken.kanVersturen().map((b) => b.id)];
+    const nu = postvakken.huidig(), ids = nu === "alle" ? [postvakken.eigen(), ...postvakken.kanVersturen().map((b) => b.id)] : [nu];
+    // Wat je namens een ander schreef, staat bij je eigen berichten: je kijkt niet altijd in zijn postvak.
+    if (nu === "alle" || nu === postvakken.eigen()) ids.push(...postvakken.namens().map((b) => b.id));
+    if (nu !== "alle" && ids.length === 1) return api("/api/mail/outbox");
     return (await Promise.all(ids.map(async (id) => (await api(postvakken.metPostvak("/api/mail/outbox", id))).map((o) => ({ ...o, postvak: id }))))).flat();
   }
   const inBox = (rows, id, action) => { const box = rows.find((o) => String(o.id) === id)?.postvak; return box ? postvakken.metPostvak(`/api/mail/outbox/${id}${action}`, box) : `/api/mail/outbox/${id}${action}`; };
@@ -213,7 +215,7 @@ export function createMailTools({ api, esc, reload, signature, bedrijf, labels, 
         };
       } else if (kind === "outbox") {
         const rows = await outbox();
-        root.innerHTML = `<p>De status geeft aan of de mailserver het bericht heeft aangenomen. Bij een onderbroken verbinding controleer je zelf of een ontvanger het heeft gekregen.</p><ul class="feature-list">${rows.map((o) => `<li class="stack"><b>${esc(o.mail.subject || "Zonder onderwerp")}</b><span>${o.sendAt > Date.now() ? `Wordt verstuurd op ${esc(comesBack(o.sendAt))}` : esc(states[o.status] ?? o.status)}</span>${o.deliveries.map((d) => `<div>${esc(d.address)} · ${esc(states[d.status] ?? d.status)} ${d.error ? `<small>${esc(d.error)}</small>` : ""}${d.status === "uncertain" ? `<button class="ghost" data-id="${esc(o.id)}" data-address="${esc(d.address)}" data-delivered="true">Ontvangst bevestigd</button><button class="ghost" data-id="${esc(o.id)}" data-address="${esc(d.address)}" data-delivered="false">Ontvanger heeft niets: opnieuw proberen</button>` : ""}</div>`).join("")}${["retry", "failed"].includes(o.status) ? `<button class="ghost" data-retry="${esc(o.id)}">Niet-bezorgde ontvangers opnieuw proberen</button>` : ""}${o.sendAt > Date.now() || o.status === "wacht" ? `<button class="ghost" data-concept="${esc(o.id)}">Aanpassen of niet versturen</button>` : ""}${["queued", "processing"].includes(o.status) ? "" : `<button class="ghost danger" data-cancel="${esc(o.id)}">${["retry", "wacht"].includes(o.status) ? "Niet meer versturen" : "Uit de lijst halen"}</button>`}</li>`).join("") || "<li>Geen uitgaande berichten.</li>"}</ul><button class="ghost" data-refresh>Vernieuwen</button>`;
+        root.innerHTML = `<p>De status geeft aan of de mailserver het bericht heeft aangenomen. Bij een onderbroken verbinding controleer je zelf of een ontvanger het heeft gekregen.</p><ul class="feature-list">${rows.map((o) => `<li class="stack"><b>${esc(o.mail.subject || "Zonder onderwerp")}</b>${postvakken.vanAnder(o.postvak) ? `<small>${esc(`Namens ${postvakken.namens().find((b) => b.id === o.postvak).name}`)}</small>` : ""}<span>${o.sendAt > Date.now() ? `Wordt verstuurd op ${esc(comesBack(o.sendAt))}` : esc(states[o.status] ?? o.status)}</span>${o.deliveries.map((d) => `<div>${esc(d.address)} · ${esc(states[d.status] ?? d.status)} ${d.error ? `<small>${esc(d.error)}</small>` : ""}${d.status === "uncertain" ? `<button class="ghost" data-id="${esc(o.id)}" data-address="${esc(d.address)}" data-delivered="true">Ontvangst bevestigd</button><button class="ghost" data-id="${esc(o.id)}" data-address="${esc(d.address)}" data-delivered="false">Ontvanger heeft niets: opnieuw proberen</button>` : ""}</div>`).join("")}${["retry", "failed"].includes(o.status) ? `<button class="ghost" data-retry="${esc(o.id)}">Niet-bezorgde ontvangers opnieuw proberen</button>` : ""}${o.sendAt > Date.now() || o.status === "wacht" ? `<button class="ghost" data-concept="${esc(o.id)}">Aanpassen of niet versturen</button>` : ""}${["queued", "processing"].includes(o.status) ? "" : `<button class="ghost danger" data-cancel="${esc(o.id)}">${["retry", "wacht"].includes(o.status) ? "Niet meer versturen" : "Uit de lijst halen"}</button>`}</li>`).join("") || "<li>Geen uitgaande berichten.</li>"}</ul><button class="ghost" data-refresh>Vernieuwen</button>`;
         root.onclick = async (e) => { const b = e.target.closest("button"); if (!b) return;
           try { if (b.dataset.concept) return await backToDraft(b.dataset.concept, rows.find((o) => o.id === b.dataset.concept)?.postvak);
             if (b.dataset.cancel) await api(inBox(rows, b.dataset.cancel, ""), { method: "DELETE" });
@@ -229,9 +231,9 @@ export function createMailTools({ api, esc, reload, signature, bedrijf, labels, 
   }
   /** Van welk adres dit bericht gaat; alleen te kiezen als je er meer dan één hebt. */
   function fromChoices(wanted, adres = "") {
-    const own = postvakken.eigen(), boxes = postvakken.kanVersturen(), select = form.elements.from;
+    const own = postvakken.eigen(), namens = postvakken.namens(), boxes = [...postvakken.kanVersturen(), ...namens], select = form.elements.from;
     from = boxes.some((b) => b.id === wanted) ? wanted : own;
-    select.innerHTML = [{ id: own, address: postvakken.adres(), adressen: postvakken.extra() }, ...boxes].map((b) => [b.address, ...(b.adressen ?? [])].map((a, i) => `<option value="${i ? `${b.id} ${esc(a)}` : b.id}">${esc(a)}</option>`).join("")).join("");
+    select.innerHTML = [{ id: own, address: postvakken.adres(), adressen: postvakken.extra() }, ...boxes].map((b) => [b.address, ...(b.adressen ?? [])].map((a, i) => `<option value="${i ? `${b.id} ${esc(a)}` : b.id}">${esc(namens.includes(b) ? `Namens ${b.name} (${a})` : a)}</option>`).join("")).join("");
     van = [...select.options].some((o) => o.value === `${from} ${adres}`) ? adres : "";
     select.value = van ? `${from} ${van}` : String(from); $("#vanRij").hidden = select.options.length < 2;
   }

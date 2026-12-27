@@ -8,6 +8,18 @@ const buiten = (page: Page, foto: string, vak: string) => page.evaluate(([f, v])
   return Math.round(Math.max(over(a, b.left, b.top, b.right, b.bottom), over(b, 0, 0, innerWidth, innerHeight)));
 }, [foto, vak]);
 const inloggen = async (page: Page, hash: string) => { await page.goto("/"); await page.locator("#password").fill("browser-test-password"); await page.locator("#loginForm button.primary").click(); await expect(page.locator("#app")).toBeVisible(); await page.goto(`/#${hash}`); };
+/** Houdt bij wat de foto merkt van de muis; geeft een functie die dat als tekst teruggeeft. */
+async function sleepverslag(page: Page) {
+  await page.evaluate(() => {
+    const vak = document.querySelector<HTMLElement>("#pvMedia")!, regels: string[] = [], begin = performance.now(); Object.assign(window, { sleepverslag: regels });
+    const noteer = (wat: string, bij = "") => { regels.push(`${Math.round(performance.now() - begin)} ms ${wat} ${bij} (geschoven ${Math.round(vak.scrollLeft)}, ${Math.round(vak.scrollTop)})`); };
+    noteer("begin", `${vak.clientWidth} van ${vak.scrollWidth} breed, vergroot ${vak.dataset.vergroot}`);
+    for (const soort of ["pointerdown", "pointermove", "pointerup", "pointercancel", "gotpointercapture", "lostpointercapture", "dragstart", "wheel", "scroll", "load"]) {
+      window.addEventListener(soort, (e) => noteer(soort, `${(e.target as Element).id || (e.target as Element).nodeName} ${e instanceof MouseEvent ? `${Math.round(e.clientX)}, ${Math.round(e.clientY)}` : ""}`), { capture: true, passive: true });
+    }
+  });
+  return () => page.evaluate(() => (window as unknown as { sleepverslag: string[] }).sleepverslag.join("\n"));
+}
 test.beforeEach(async ({ request, page }) => { await request.post("/__test/reset"); await page.setViewportSize({ width: 1440, height: 800 }); });
 
 for (const letters of ["normaal", "groter"]) test(`staande en liggende foto's passen in het scherm (letters ${letters})`, async ({ page }) => {
@@ -34,7 +46,9 @@ test("vergroten met de knoppen, het wiel, dubbelklikken en het toetsenbord, en s
   // Ver ingezoomd komt de foto op volle grootte.
   await expect.poll(() => img.evaluate((i: HTMLImageElement) => i.naturalWidth)).toBe(4000); expect(await breed()).toBeCloseTo(na.width, 0);
   if (process.env.SCHERM) await page.screenshot({ path: `${process.env.SCHERM}/vergroot.png` });
-  await page.mouse.down(); await page.mouse.move(x - 100, y - 50, { steps: 4 }); await page.mouse.up(); const ver = (await img.boundingBox())!; expect(ver.x - na.x).toBeCloseTo(-100, 0); expect(ver.y - na.y).toBeCloseTo(-50, 0);
+  // Op GitHub bleef de foto hier op 27-12-2026 twee keer staan, zonder dat het na te bootsen was. Daarom staat bij een fout wat er binnenkwam.
+  const verslag = await sleepverslag(page); await page.mouse.down(); await page.mouse.move(x - 100, y - 50, { steps: 4 }); await page.mouse.up();
+  const ver = (await img.boundingBox())!, wat = await verslag(); expect(ver.x - na.x, wat).toBeCloseTo(-100, 0); expect(ver.y - na.y, wat).toBeCloseTo(-50, 0);
   await page.keyboard.press("0"); expect(await breed()).toBeCloseTo(was, 0); await page.keyboard.press("+"); expect(await breed()).toBeGreaterThan(was * 1.4); await page.keyboard.press("-"); expect(await breed()).toBeCloseTo(was, 0);
   await page.mouse.dblclick(x, y); expect(await breed()).toBeCloseTo(was * 2.5, -1); await page.mouse.dblclick(x, y); expect(await breed()).toBeCloseTo(was, 0);
   // Bewerken: ook met het wiel.

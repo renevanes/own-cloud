@@ -13,13 +13,18 @@ const PER_POSTVAK = /^\/api\/mail\/(messages|folders|labels|bulk|rules|outbox)(?
 export function createPostvakken({ api, esc, me, section, reloadMail, gekozen, omgevingen }) {
   const root = section("postvakken", "Postvakken"), dialog = document.createElement("dialog");
   dialog.className = "dlg"; dialog.id = "postvakDlg"; document.body.append(dialog);
-  let data = null, keuze = "alle";
+  let data = null, keuze = "alle", gevraagd = 0;
   const plaats = new Map(); // bericht → postvak
-  const mijn = () => (data?.boxes ?? []).filter((b) => b.member), meer = () => mijn().length > 0;
+  /** Van wie jij de mail doet (src/machtigen). Mag je die ook lezen, dan staat dat postvak bij de jouwe, maar nooit tussen je eigen mail. */
+  const namens = () => data?.namens ?? [], vanAnder = (id) => namens().some((b) => b.id === id);
+  const mijn = () => [...(data?.boxes ?? []).filter((b) => b.member), ...namens().filter((b) => b.lezen).map((b) => ({ ...b, name: `Mail van ${b.name}`, kind: "namens", members: [] }))], meer = () => mijn().length > 0;
+  /** Is er meer dan je eigen postvak om samen te laten zien? */
+  const samenTeZien = () => mijn().some((b) => b.kind !== "namens");
   const eigen = () => data?.own.id ?? me()?.id, vind = (id) => mijn().find((b) => b.id === id);
   const huidig = () => {
     if (!meer()) return eigen();
     // Hoort er maar één postvak bij de open omgeving, dan gaat alles daarover: ook je handtekening en je mailregels.
+    if (!vanAnder(keuze) && !samenTeZien()) return eigen();
     const in_ = omgevingen().open() ? hier() : []; return in_.length === 1 ? in_[0].id : keuze === "alle" || (in_.length && !in_.some((b) => b.id === keuze)) ? "alle" : keuze;
   };
   /** Het ene postvak waar labels, regels en nieuwe mail over gaan; bij alles samen is dat je eigen postvak. */
@@ -47,6 +52,7 @@ export function createPostvakken({ api, esc, me, section, reloadMail, gekozen, o
   }
 
   async function load() {
+    gevraagd = Date.now();
     try { data = await api("/api/postvakken"); } catch { return; } // een oudere server of geen verbinding: alleen je eigen postvak
     const bewaard = localStorage.getItem(KEUZE); keuze = bewaard && bewaard !== "alle" && (Number(bewaard) === eigen() || vind(Number(bewaard))) ? Number(bewaard) : "alle";
     teken();
@@ -56,10 +62,12 @@ export function createPostvakken({ api, esc, me, section, reloadMail, gekozen, o
   function teken() {
     if (!data) return;
     const kies = document.querySelector("#postvakKeuze"), nu = String(huidig());
-    const vakken = hier().map((b) => ({ ...b, unread: ongelezen(b) })), alles = [data.own, ...mijn()].reduce((n, b) => n + ongelezen(b), 0), optie = (id, label, n) => `<option value="${id}" ${String(id) === nu ? "selected" : ""}>${esc(label)}${n ? ` (${n})` : ""}</option>`;
+    const vakken = hier().map((b) => ({ ...b, unread: ongelezen(b) })), alles = [data.own, ...mijn()].reduce((n, b) => n + (b.kind === "namens" ? 0 : ongelezen(b)), 0), optie = (id, label, n) => `<option value="${id}" ${String(id) === nu ? "selected" : ""}>${esc(label)}${n ? ` (${n})` : ""}</option>`;
     kies.hidden = !meer() || vakken.length < 2;
-    kies.innerHTML = meer() ? optie("alle", "Alle postvakken", alles) + vakken.map((b) => optie(b.id, naam(b.id), b.unread)).join("") : "";
+    kies.innerHTML = meer() ? (samenTeZien() ? optie("alle", "Alle postvakken", alles) : "") + vakken.map((b) => optie(b.id, naam(b.id), b.unread)).join("") : "";
     tekenBalk(nu, alles, vakken);
+    // Regels, nieuwsbrieven en wegwerpadressen regelt iedereen zelf.
+    for (const k of ["rules", "nieuws", "wegwerp"]) document.querySelector(`.side-tools [data-kind=${k}]`)?.toggleAttribute("hidden", vanAnder(Number(nu)));
     document.querySelector("#mailQ").placeholder = meer() && nu !== "alle" ? `Zoeken in ${naam(Number(nu)) === "Mijn postvak" ? "mijn postvak" : naam(Number(nu))}` : "Zoeken in mail";
   }
   /** Boven de berichten: op de telefoon de postvakken als knoppen, of het voorstel om mail van elders apart te zetten. */
@@ -67,7 +75,7 @@ export function createPostvakken({ api, esc, me, section, reloadMail, gekozen, o
     const balk = document.querySelector("#postvakBalk"), los = !meer() && samen().length > 0 && localStorage.getItem(LAAT_ZO) !== adressen();
     const knop = (id, label, n) => `<button type="button" data-postvak="${id}" data-geen-icoon aria-pressed="${String(id) === nu}"><span>${esc(label)}</span>${n ? `<b>${Number(n)}</b>` : ""}</button>`;
     balk.hidden = meer() ? vakken.length < 2 : !los; balk.classList.toggle("voorstel", los);
-    const html = meer() ? knop("alle", "Alles", alles) + vakken.map((b) => knop(b.id, naam(b.id), b.unread)).join("")
+    const html = meer() ? (samenTeZien() ? knop("alle", "Alles", alles) : "") + vakken.map((b) => knop(b.id, naam(b.id), b.unread)).join("")
       : los ? `<span class="grow">${samen().length > 1 ? "Mail van elders staat tussen je eigen mail." : `Mail van ${esc(samen()[0].address)} staat tussen je eigen mail.`}</span><button type="button" class="ghost" data-apart>Apart zetten</button><button type="button" class="ghost icoonknop" data-zo title="Zo laten" aria-label="Zo laten">${icoon("sluit")}</button>` : "";
     if (balk.dataset.html === html) return; // niet onder je vinger vandaan opnieuw tekenen
     balk.innerHTML = balk.dataset.html = html;
@@ -90,8 +98,13 @@ export function createPostvakken({ api, esc, me, section, reloadMail, gekozen, o
     teken();
   }
   let bezig = null;
-  /** De aantallen in de keuzelijst bijwerken, zonder dat elk scherm dat apart hoeft te vragen. */
-  const ververs = () => { if (meer()) bezig ??= api("/api/postvakken").then((d) => { data = d; if (document.activeElement?.id !== "postvakKeuze") teken(); }).catch(() => {}).finally(() => { bezig = null; }); };
+  /** Zie je een postvak dat je niet meer hebt (iemand trok het in), dan ga je terug naar je eigen mail. */
+  const nogVanMij = () => { if (keuze === "alle" || keuze === eigen() || vind(keuze)) return; kies("alle"); gekozen(); };
+  /** De aantallen in de keuzelijst bijwerken, zonder dat elk scherm dat apart hoeft te vragen. Heb je alleen je eigen postvak, dan af en toe: misschien kwam er een bij. */
+  const ververs = () => {
+    if (!meer() && Date.now() - gevraagd < 60_000) return;
+    gevraagd = Date.now(); bezig ??= api("/api/postvakken").then((d) => { data = d; if (document.activeElement?.id !== "postvakKeuze") teken(); nogVanMij(); }).catch(() => {}).finally(() => { bezig = null; });
+  };
 
   /** Onthoudt van deze berichten in welk postvak ze zitten, voor wat je er daarna mee doet. */
   const onthoud = (rows) => { for (const m of rows) if (m.postvak) plaats.set(m.id, m.postvak); };
@@ -183,7 +196,7 @@ export function createPostvakken({ api, esc, me, section, reloadMail, gekozen, o
   document.querySelector("#postvakKeuze").onchange = (e) => { kies(e.target.value); gekozen(); };
   /** Zit er behalve jij nog iemand in dit extra postvak? */
   const gedeeld = (id) => (vind(id)?.members.length ?? 0) > 1;
-  return { afzenders, binnenOp, gedeeld, teken, kies, lijst: mijn, load, ververs, pad, huidig, alle: () => [eigen(), ...mijn().map((b) => b.id)], doel, eigen, meer, naam, merk, open: (id) => { kies(id); gekozen(); location.hash = "mail"; }, nieuw: async () => { await load(); render(); if (data?.manage && !data.reason) nieuw(); }, onthoud, bulk, metPostvak, kanVersturen, adres, extra,
+  return { namens, vanAnder, afzenders, binnenOp, gedeeld, teken, kies, lijst: mijn, load, ververs, pad, huidig, alle: () => [eigen(), ...mijn().filter((b) => b.kind !== "namens").map((b) => b.id)], doel, eigen, meer, naam, merk, open: (id) => { kies(id); gekozen(); location.hash = "mail"; }, nieuw: async () => { await load(); render(); if (data?.manage && !data.reason) nieuw(); }, onthoud, bulk, metPostvak, kanVersturen, adres, extra,
     show: async (name) => { if (name !== "postvakken") return; await load(); render(); } };
 }
 
