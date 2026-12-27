@@ -1,0 +1,22 @@
+{
+ "Namens een ander mailen en de agenda bijhouden": "Mail and keep a calendar on behalf of someone",
+ "Iemand mag een ander namens zich laten mailen of zijn agenda laten bijhouden. Zet je dit uit, dan stopt het ook voor wie het al deed.": "People may let someone else send mail on their behalf or keep their calendar. If you turn this off, it also stops for those already doing it.",
+ "Namens een ander": "On behalf of someone",
+ "Iemand laat jou namens zich mailen of zijn agenda bijhouden, of dat stopt.": "Someone lets you send mail on their behalf or keep their calendar, or that stops.",
+ "Je hoeft niets te doen. Bij Namens jou zie je wat er nu mag, en tot wanneer.": "You don't need to do anything. Under On your behalf you see what is allowed now, and until when.",
+ "Je servers worden nog bijgewerkt. Iemand namens je laten mailen kan daarna.": "Your servers are still being updated. After that you can let someone send mail on your behalf.",
+ "Wat je namens {0} mag, is veranderd": "What you may do on behalf of {0} has changed",
+ "Bij Namens jou zie je wat er nu mag, en tot wanneer.": "Under On your behalf you see what is allowed now, and until when.",
+ "Je mag nu dingen doen namens {0}": "You can now do things on behalf of {0}",
+ "De einddatum is voorbij.": "The end date has passed.",
+ "Het mag niet meer in deze cloud.": "This cloud no longer allows it.",
+ "De eigenaar van de cloud heeft het gestopt.": "The owner of the cloud stopped it.",
+ "Je doet niets meer namens {0}": "You no longer act on behalf of {0}",
+ "Mail die nog klaarstond is niet verstuurd.": "Mail that was still waiting has not been sent.",
+ "Het is gestopt.": "It has stopped.",
+ "{0} doet niets meer namens jou": "{0} no longer acts on your behalf",
+ "De eigenaar van deze cloud heeft dit uitgezet": "The owner of this cloud turned this off",
+ "Dit kan niet met jouw account": "Your account cannot do this",
+ "Kies een ander met een eigen account in deze cloud": "Choose someone else with their own account in this cloud",
+ "Kies wat diegene mag: mailen, je agenda bijhouden, of allebei": "Choose what they may do: mail, keep your calendar, or both"
+}
