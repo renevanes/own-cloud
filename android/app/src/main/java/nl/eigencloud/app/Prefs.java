@@ -41,6 +41,8 @@ final class Prefs {
     /** Het slot op de app ({@link Appslot}), en na hoeveel minuten uit beeld het weer dichtgaat (0: elke keer). */
     static final String SLOT = "slot";
     static final String SLOT_NA = "slot.na";
+    /** De kleuren, hoeken en letters van je thema, zoals je cloud ze uitrekende ({@link ThemaRegel}). */
+    static final String THEMA = "thema";
     static final String UPDATES = "updates";
     static final String AUTO_INSTALL = "autoInstall";
     /** Nieuwe versies ook via mobiele data ophalen (standaard alleen via wifi). */

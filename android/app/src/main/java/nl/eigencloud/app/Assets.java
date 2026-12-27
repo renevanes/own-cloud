@@ -81,6 +81,8 @@ final class Assets {
         String type = TYPES.containsKey(ext) ? TYPES.get(ext) : "application/octet-stream";
         try {
             InputStream in = open(c, path);
+            if (path.equals("/shared/tokens.css")) in = metThema(c, in);
+            else if (ext.equals("html")) in = metSkin(c, in);
             WebResourceResponse r = new WebResourceResponse(type, type.startsWith("text/") || type.endsWith("json") || type.endsWith("xml") ? "utf-8" : null, in);
             Map<String, String> h = new HashMap<>();
             h.put("Cache-Control", "no-cache");
@@ -90,6 +92,23 @@ final class Assets {
         } catch (IOException e) {
             return notFound();
         }
+    }
+
+    /** Elk scherm haalt zijn kleuren uit tokens.css; het thema van je cloud komt daar direct achteraan. */
+    private static InputStream metThema(Context c, InputStream tokens) throws IOException {
+        String css = ThemaRegel.css(Prefs.str(c, Prefs.THEMA));
+        if (css.isEmpty()) return tokens;
+        return new java.io.SequenceInputStream(new java.io.SequenceInputStream(tokens, open(c, "/shared/letters.css")), new java.io.ByteArrayInputStream(css.getBytes(java.nio.charset.StandardCharsets.UTF_8)));
+    }
+
+    private static InputStream metSkin(Context c, InputStream pagina) throws IOException {
+        String thema = Prefs.str(c, Prefs.THEMA);
+        if (thema == null || thema.isEmpty()) return pagina;
+        java.nio.charset.Charset utf8 = java.nio.charset.StandardCharsets.UTF_8;
+        java.io.ByteArrayOutputStream alles = new java.io.ByteArrayOutputStream();
+        byte[] stuk = new byte[8192];
+        try (InputStream in = pagina) { for (int n; (n = in.read(stuk)) > 0; ) alles.write(stuk, 0, n); }
+        return new java.io.ByteArrayInputStream(ThemaRegel.pagina(new String(alles.toByteArray(), utf8), thema).getBytes(utf8));
     }
 
     /** Het scherm in de taal van de app; wat daar niet bij staat (opmaak, lettertypen) is voor elke taal hetzelfde. */

@@ -1,0 +1,14 @@
+/* Het scherm Thema (features/thema.js). Elk voorbeeld heeft zijn eigen kleuren in style; de rest van de app krijgt ze van begin.js. */
+.thema-licht { margin: 0 0 14px; }
+.thema-uitleg { margin: 0 0 10px; }
+.thema-lijst { display: grid; grid-template-columns: repeat(auto-fill, minmax(98px, 1fr)); gap: 10px; max-width: 720px; margin-bottom: 14px; }
+.thema-tegel { display: grid; grid-template-columns: minmax(0, 1fr); justify-content: stretch; gap: 6px; min-width: 0; padding: 6px; border-radius: var(--hoek-vak, 14px); font-size: 13px; justify-items: stretch; }
+.thema-tegel > span:last-child { text-align: center; }
+.thema-tegel[aria-pressed=true] { background: var(--accent-soft); box-shadow: inset 0 0 0 2px var(--accent); font-weight: 600; }
+.thema-beeld { display: grid; grid-template-columns: 1fr auto; align-items: center; gap: 6px 8px; padding: 10px; border: 1px solid var(--line); border-radius: var(--radius); background: var(--bg); color: var(--text); font-family: var(--font); }
+.thema-beeld b { grid-column: 1 / -1; padding: 3px 8px; border-radius: var(--radius-s); background: var(--panel); text-align: left; font-size: 17px; line-height: 1.3; }
+.thema-beeld i { grid-column: 1; height: 4px; border-radius: 2px; background: var(--muted); }
+.thema-beeld i + i { width: 60%; background: var(--trail); }
+.thema-beeld u { grid-area: 2 / 2 / span 2; width: 26px; height: 16px; border-radius: min(8px, var(--hoek-knop)); background: var(--accent); }
+.thema-voet { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 16px; max-width: 720px; margin-top: 12px; }
+.huis-kleuren input[data-aan] { box-shadow: 0 0 0 2px var(--text); }

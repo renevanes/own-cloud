@@ -40,7 +40,7 @@ function maak({ api, esc, section }) {
   /** Na een wijziging: ook de kleuren opnieuw ophalen. De oude blijven staan tot de nieuwe er zijn. */
   async function ververs() {
     const oud = $('link[href^="/huisstijl.css"]'), nieuw = oud.cloneNode(); nieuw.href = `/huisstijl.css?${Date.now()}`;
-    await Promise.all([haal(), new Promise((klaar) => { nieuw.onload = nieuw.onerror = klaar; oud.after(nieuw); })]); oud.remove();
+    await Promise.all([haal(), new Promise((klaar) => { nieuw.onload = nieuw.onerror = klaar; oud.after(nieuw); })]); oud.remove(); window.dispatchEvent(new Event("huisstijl")); // een thema kan deze kleur overnemen
   }
 
   function teken(tekst = "") {

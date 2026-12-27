@@ -51,7 +51,8 @@ export const MENU = {
     { doe: "uit", naam: "Uitloggen", icoon: "uit" },
   ] },
   uiterlijk: { naam: "Weergave en indeling", onder: "begin", regels: [
-    { sec: "weergave", naam: "Weergave en regio", sub: "Taal, kleuren en tijden", icoon: "weergave" },
+    { sec: "thema", naam: "Thema en skin", sub: "Kleuren, vorm en letters", icoon: "palet" },
+    { sec: "weergave", naam: "Weergave en regio", sub: "Taal, licht of donker en tijden", icoon: "weergave" },
     { sec: "indeling", naam: "Indeling", sub: "Knoppen, Vandaag en beginscherm", icoon: "overzicht" },
   ] },
   perapp: { naam: "Per app", onder: "begin", regels: [
