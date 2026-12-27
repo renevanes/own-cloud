@@ -56,7 +56,7 @@ function* lees(taal: string): Generator<void, Taalversie> {
   const tabs = new Map([...html.matchAll(/<button data-tab="(\w+)"[^>]*>.*?<span>([^<]+)<\/span>/g)].map((m) => [m[1], m[2]]));
   const nav = new Map([...html.matchAll(/<a href="#instellingen\/\w+" data-sec="(\w+)"[^>]*>([^<]+)</g)].map((m) => [m[1], m[2]]));
   const navEigenaar = new Set([...html.matchAll(/data-sec="(\w+)" data-owner/g)].map((m) => m[1]));
-  for (const f of ["app.js", ...fs.readdirSync(path.join(WEB, "features")).filter((x) => x.endsWith(".js")).sort().map((x) => `features/${x}`)]) {
+  for (const f of ["schermen", "features"].flatMap((map) => fs.readdirSync(path.join(WEB, map)).filter((x) => x.endsWith(".js")).sort().map((x) => `${map}/${x}`))) {
     yield;
     for (const s of lezer.schermen(f)) {
       if (s.sectie && s.naam) nav.set(s.sectie, s.naam);

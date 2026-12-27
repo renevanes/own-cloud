@@ -92,5 +92,6 @@
  "Ingeschakeld · {0} herstelcodes over.{1}": "Turned on · {0} recovery codes left.{1}",
  "Download alle eigen mail, agenda's, contacten, foto's (bewerkte foto's ook zoals jij ze maakte), albums, bestanden met hun oude versies, notities, taken, instellingen van je mail, concepten en postvak uit. Het zipbestand bevat originele bestanden en een SHA-256-controlelijst. Accountgeheimen en nog niet verwerkte importarchieven zitten er niet in.": "Download all your own mail, calendars, contacts, photos (edited photos also the way you made them), albums, files with their old versions, notes, tasks, mail settings, drafts and outbox. The zip file contains original files and a SHA-256 checklist. Account secrets and import archives not yet processed are not included.",
  "gedeeld met {0}{1}": "shared with {0}{1}",
- "gedeeld door {0}{1}": "shared by {0}{1}"
+ "gedeeld door {0}{1}": "shared by {0}{1}",
+ "Beveiliging": "Security"
 }

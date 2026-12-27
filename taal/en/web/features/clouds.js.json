@@ -34,5 +34,6 @@
  "Je koos bij Profiel om deze aanbieder niet te gebruiken.": "In Profile you chose not to use this provider.",
  "Je koos bij Profiel om deze aanbieder alleen voor servers te gebruiken.": "In Profile you chose to use this provider for servers only.",
  "Je koos bij Profiel om deze aanbieder alleen voor opslag te gebruiken.": "In Profile you chose to use this provider for storage only.",
- "{0} <a>Aanpassen</a>": "{0} <a>Change</a>"
+ "{0} <a>Aanpassen</a>": "{0} <a>Change</a>",
+ "Bezig met controleren…": "Checking…"
 }

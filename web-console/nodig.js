@@ -98,7 +98,7 @@ const STATUS_TEXT = { ok: "Geregeld", bijna: "Bijna", open: "Nog niet" };
 let timer = null;
 
 /**
- * De lijst in `box`. ctx: helpers uit console.js ({api, esc, busy, formMsg, resultItems, openBeheer, openUrl, readClipboard,
+ * De lijst in `box`. ctx: helpers uit basis.js ({api, esc, busy, formMsg, resultItems, openBeheer, openUrl, readClipboard,
  * fillKeys, dnsChooser, config, aStep, goHash}) en `a` = GET /api/aanbieder. opts.start: eerste scherm (met Beginnen).
  * opts.open: dit onderdeel meteen openklappen.
  */

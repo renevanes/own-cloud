@@ -2,7 +2,7 @@
  * Zonelimiet bij deSEC (Je dienst → Adressendienst): elk gratis adres is een eigen zone in het deSEC-account van de
  * gedeelde zone, en elke klant met een eigen domein een zone in het deSEC-account van de Dienst. deSEC heeft een limiet
  * per account; een hogere vraag je per mail aan support@desec.io (vanaf het e-mailadres van het account). De mail stelt
- * de console zelf op (web-console/console.js); hier alleen wat deSEC laat zien:
+ * de console zelf op (web-console/hub-regels.js); hier alleen wat deSEC laat zien:
  * - GET /api/v1/auth/account/ → email en limit_domains (alleen met een token dat tokens mag beheren, anders 403);
  * - GET /api/v1/domains/?cursor= → het aantal zones (per 500, de volgende bladzijde in de kop Link, rel="next").
  * De Android-app heeft hetzelfde in Java (android/core ZoneLimiet.java); de JSON is gelijk.

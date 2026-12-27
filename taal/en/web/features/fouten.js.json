@@ -18,5 +18,6 @@
  "Er ging nog niets mis.": "Nothing has gone wrong yet.",
  "Loopt de app vast, dan zie je hier wanneer en waarom. Alleen jij ziet dit. Adressen, nummers en bestandsnamen haalt de app eruit.": "If the app crashes, you can see here when and why. Only you can see this. The app removes addresses, numbers and file names.",
  "Alle fouten weghalen uit je foutlogboek?": "Remove all errors from your error log?",
- "Kopiëren lukt niet": "Copying failed"
+ "Kopiëren lukt niet": "Copying failed",
+ "Foutlogboek": "Error log"
 }

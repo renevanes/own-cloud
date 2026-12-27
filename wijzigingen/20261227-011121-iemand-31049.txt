@@ -1,0 +1,1 @@
+De schermen van de app en van het beheer staan elk in een eigen bestand. Je ziet er niets van, maar verbeteringen aan verschillende schermen zitten elkaar niet meer in de weg.

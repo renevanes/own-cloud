@@ -20,7 +20,7 @@ function maak({ api, esc, me, section }) {
   });
   return {
     async show(naam) { if (naam === "cijfers") try { teken(await api("/api/gebruikscijfers")); } catch (err) { root.innerHTML = `<h2>Meehelpen</h2><p class="error">${esc(err.message)}</p>`; } },
-    /** Aangeroepen bij elke wissel van scherm (app.js). Doet niets als je dit niet aanzette. */
+    /** Aangeroepen bij elke wissel van scherm (schermen/tabs.js). Doet niets als je dit niet aanzette. */
     open(tab, sub) {
       if (!me()?.cijfers) return;
       const f = tab === "instellingen" ? sub?.split("/")[0] : tab === "deel" ? `deel-${sub.split("/")[0]}` : tab;

@@ -8,6 +8,7 @@ on:
       - "wijzigingen/**"
       - "web/features/**"
       - "web/app.js"
+      - "web/schermen/**"
       - "web/index.html"
       - "web/style.css"
       - "web/deel.css"

@@ -1,0 +1,52 @@
+/** Van het ene onderdeel naar het andere. */
+import { melding } from "../features/melding.js";
+import { initAgenda, loadCalendar } from "./agenda.js";
+import { $, $$ } from "./basis.js";
+import { initPhotos, ph, showAlbum } from "./fotos.js";
+import { me } from "./inloggen.js";
+import { initSettings, showSettings } from "./instellingen.js";
+import { initMail, mail } from "./mail.js";
+import { features } from "./onderdelen.js";
+import { initNodes } from "./servers.js";
+
+export const loaded = {};
+const TABS = ["vandaag", "meldingen", "mail", "agenda", "fotos", "bestanden", "taken", "notities", "contacten", "thuis", "werk", "nodes", "instellingen", "zoeken", "assistent", "deel"];
+export function switchTab(target) {
+  let [tab, sub] = String(target).split("/");
+  if (!TABS.includes(tab) || $(`.tabs [data-tab="${tab}"]`)?.hidden && tab !== "nodes") tab = "vandaag"; // ook een onderdeel dat uit staat
+  if (tab === "nodes" && me && !me.owner) [tab, sub] = ["instellingen", "meer"]; // servers zijn van de eigenaar
+  if (["meldingen", "thuis", "werk", "deel"].includes(tab)) sub = String(target).slice(tab.length + 1); // kan zelf een pad zijn, zoals agenda/12/1766…
+  const album = tab === "fotos" && sub === "album" ? Number(String(target).split("/")[2]) : 0; if (tab === "fotos") sub = ""; // #fotos/album/12, vanuit zoeken of een melding
+  if (tab !== "deel") features.uitbreidingen.leave();
+  if (tab !== "taken" && loaded.taken) features.taken.leave();
+  if (tab !== "notities" && loaded.notities) features.notities.leave(); // wat je net typte nog bewaren
+  $$(".tabs button").forEach((b) => b.classList.toggle("active", b.dataset.tab === (tab === "deel" ? `deel-${sub.split("/")[0]}` : tab)));
+  $$(".tab").forEach((t) => (t.hidden = t.id !== "tab-" + tab));
+  const adres = "#" + tab + (sub ? "/" + sub : ""); if (location.hash !== adres || history.state) history.replaceState(null, "", adres);
+  features.terug.open(location.hash);
+  if (!loaded[tab]) {
+    loaded[tab] = true;
+    // Alleen deze onderdelen laden iets de eerste keer dat je ze opent; de rest doet dat elke keer in show().
+    const eerste = new Map(Object.entries({ mail: initMail, agenda: initAgenda, fotos: initPhotos, contacten: features.contacts.load, nodes: initNodes, instellingen: initSettings })).get(tab);
+    if (typeof eerste === "function") eerste();
+  }
+  if (album) showAlbum(album).then(() => { if (!ph.album) melding("Dit album is er niet meer."); });
+  features.verversen.open(tab); features.cijfers.open(tab, sub);
+  if (tab === "instellingen") showSettings(sub || "meer");
+  features.bovenbalk.open(tab); features.menu.tandwiel(tab);
+  $("#zoekKnop").classList.toggle("active", tab === "zoeken");
+  $("#belKnop").classList.toggle("active", tab === "meldingen");
+  $("#assistentKnop").classList.toggle("active", tab === "assistent");
+  if (tab === "zoeken") features.zoeken.show();
+  if (tab === "deel") return features.uitbreidingen.show(sub);
+  if (mail.vanZoeken) { mail.vanZoeken = false; $("#tab-mail").classList.remove("reading"); }
+  if (["vandaag", "meldingen", "bestanden", "taken", "notities", "assistent", "thuis", "werk"].includes(tab)) return features[tab].show(sub);
+}
+
+/** De knoppen op dit scherm; app.js roept dit één keer aan. */
+export function startTabs() {
+  window.addEventListener("hashchange", () => { const h = location.hash.slice(1); if (TABS.includes(h.split("/")[0])) switchTab(h); });
+  // Andere klok of eerste weekdag gekozen: de agenda meteen opnieuw tekenen (als hij al geladen is).
+  window.addEventListener("weergave", () => { if (loaded.agenda) loadCalendar().catch(() => {}); });
+  $$(".tabs button").forEach((b) => (b.onclick = () => switchTab(b.dataset.tab)));
+}

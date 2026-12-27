@@ -7,7 +7,7 @@ const aantal = (n) => (n === 1 ? "1 foto" : `${n} foto's`);
 
 /**
  * Meer foto's tegelijk kiezen en er iets mee doen (src/photos/samen.ts). Beginnen kan met de knop, door een foto ingedrukt te houden
- * of met een muis op het rondje; een tik op de maand kiest de hele maand. `fotolijst` is het raster in app.js.
+ * of met een muis op het rondje; een tik op de maand kiest de hele maand. `fotolijst` is het raster in schermen/fotos.js.
  */
 export function createFotoselectie({ api, esc, me, fotolijst }, delen) {
   const balk = document.querySelector("#fotoBalk"), raster = document.querySelector("#photoGrid"), scherm = raster.closest(".tab"), start = document.querySelector("#fotoKies");

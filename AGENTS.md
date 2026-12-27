@@ -65,10 +65,12 @@ Lijsten waar iedereen iets aan toevoegt, ontstaan uit de bestanden zelf. Werk er
 - **Zoeken in instellingen**: elke kop, keuze en knop op een scherm staat vanzelf in de zoekbalk en bij de assistent (`src/wegwijzer` leest de
   schermen). Iets zonder eigen instelling ("hoe doe ik dat?") of een ander woord ervoor zet je in `src/wegwijzer/hulp.ts`.
 - **Offline (`web/sw.js`)**: de lijst met bestanden en de naam van de verzameling maakt de server uit de inhoud
-  (`src/webschil.ts`). Alles in `web/features`, `web/shared` en `web/fonts` hoort er vanzelf bij. Niets ophogen of bijhouden.
+  (`src/webschil.ts`). Alles in `web/schermen`, `web/features`, `web/shared` en `web/fonts` hoort er vanzelf bij. Niets ophogen of bijhouden.
 - **Nieuwe tabel**: een eigen bestand in `src/migraties/` met het tijdstip als nummer (zie LEESMIJ.md daar). De lijst in
   `src/migrations.ts` groeit niet meer.
-- **`web/app.js`, `src/server.ts`, `web/style.css`**: zet nieuwe code in een eigen bestand en houd de aansluiting op één
+- **De webapp**: `web/app.js` is alleen het begin. Elk scherm staat in een eigen bestand in `web/schermen/` (mail, agenda, foto's …), een los onderdeel in
+  `web/features/`. Knoppen die er meteen zijn koppel je in de functie `start…` onderaan het bestand, niet los ernaast: bij het laden bestaat de rest nog niet.
+- **`src/server.ts`, `web/style.css`**: zet nieuwe code in een eigen bestand en houd de aansluiting op één
   regel, naast iets wat erbij hoort en niet onderaan de lijst. Herschik geen regels van anderen.
 - **Niets buiten zijn kader**: `test/browser/kaders*.spec.ts` meet elk scherm op een smalle telefoon, ook met lange namen en in het Engels. Een nieuw
   scherm doet vanzelf mee; de knop naar een nieuw venster zet je in `VENSTERS` in `kaders.spec.ts`. Herstellen kan vaak in `web/shared/kaders.css`.
@@ -107,7 +109,7 @@ en `kern/OVERSTAPPEN.md`.
   de lege vertalingen in `taal/en/…` in; anders faalt `test/taal.test.ts`. Zinnen niet uit halve woorden opbouwen. Uitleg:
   `taal/LEESMIJ.md`.
 - **Console = app.** Wat je in `src/console` (TypeScript) wijzigt, hoort ook in `android/core` (Java): dezelfde
-  routes en exact dezelfde JSON, want beide gebruiken `web-console/console.js`. Gedeelde formaten staan in de
+  routes en exact dezelfde JSON, want beide gebruiken `web-console/` (elk scherm een eigen bestand; `stand.js` houdt bij wat de console weet). Gedeelde formaten staan in de
   golden-tests (`scripts/golden.ts` ↔ `FormatsGoldenTest.java`).
 - **Zwaar werk** (veel geheugen, processor of schijf, of een hulpprogramma) loopt altijd via `src/druk.ts` en `src/hulp.ts`, zodat het de cloud niet kan laten
   omvallen (CLUSTER.md, "Storingen").

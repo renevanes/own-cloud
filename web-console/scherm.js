@@ -1,0 +1,56 @@
+/** Welk scherm bij welk adres hoort, en het begin. */
+import { $, api } from "./basis.js";
+import { renderCreate } from "./beginnen.js";
+import { renderDash } from "./dashboard.js";
+import { renderRecover, renderRecoverDienst } from "./herstel.js";
+import { renderHub } from "./hub.js";
+import { renderAanbiederCreate, renderLock, renderStart } from "./kluis.js";
+import { aanbiederTimer, config, dienstTimer, LATER_STEPS, overstapTimer, state, STEPS, stepsFor, timer, zetConfig, zetState, zetSTEPS } from "./stand.js";
+import { renderStep, stepKey } from "./stappen.js";
+import { updateDienstLink } from "./terug.js";
+import { renderWachtwoorden } from "./wachtwoorden.js";
+
+export async function boot() {
+  // Eerst (hooguit anderhalve seconde) de lijst van aanbieders: dan weet de eerste stap of er een aanbieder antwoordt.
+  await Promise.race([api("/api/aanbieders").catch(() => null), new Promise((r) => setTimeout(r, 1500))]);
+  zetState(await api("/api/state"));
+  render();
+}
+
+/** "#aanbieder" en "#aanbieder/<onderdeel>": aanbieder worden, of "Je dienst" met al zijn onderdelen. */
+export const isDienstHash = (h) => h === "aanbieder" || h.startsWith("aanbieder/");
+
+export async function render() {
+  clearInterval(timer);
+  clearTimeout(dienstTimer);
+  clearInterval(aanbiederTimer);
+  clearTimeout(overstapTimer);
+  $("#lockBtn").hidden = !state.unlocked;
+  const hash = location.hash.slice(1);
+  if (!state.vault) {
+    $("#dienstLink").hidden = true;
+    // Ook vóór de kluis heeft elk scherm een eigen adres: dan werken terug en vooruit (en de terugknop van Android).
+    if (isDienstHash(hash)) return renderAanbiederCreate();
+    if (hash === "jij") return renderCreate();
+    if (hash === "herstellen") return renderRecover();
+    if (hash === "herstellen-dienst") return renderRecoverDienst();
+    return renderStart();
+  }
+  if (!state.unlocked) { $("#dienstLink").hidden = true; return renderLock(); }
+  zetConfig(await api("/api/config"));
+  zetSTEPS(stepsFor(config));
+  void updateDienstLink();
+  if (hash === "wachtwoorden") return renderWachtwoorden();
+  // De herstelsleutel bekijken of controleren (ook vanaf de herinnering op het overzicht).
+  if (hash === "sleutelcontrole" || hash === "herstelsleutel") return stepKey(!!config.alleenDienst, hash === "sleutelcontrole" ? "check" : "show");
+  if (config.alleenDienst) {
+    // Kluis alleen voor een Dienst: eerst de herstelsleutel, daarna "Je dienst". "#jij": toch een eigen cloud erbij.
+    if (state.step === "sleutel") return stepKey(true);
+    if (hash === "jij") return renderCreate(true);
+    return renderHub(isDienstHash(hash) ? hash : "aanbieder");
+  }
+  if (isDienstHash(hash)) return renderHub(hash);
+  const known = (h) => STEPS.some((s) => s.id === h) || LATER_STEPS.includes(h);
+  if (state.done && !known(hash)) return renderDash();
+  renderStep(known(hash) ? hash : STEPS.some((s) => s.id === state.step) ? state.step : state.step === "domein" || state.step === "mail" ? "starten" : state.step ?? "sleutel");
+}

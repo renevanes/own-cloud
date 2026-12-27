@@ -322,7 +322,7 @@ form.weergave label.check small { flex-basis: 100%; color: var(--muted); }
 .geld td { white-space: nowrap; }
 .geld th[scope="row"] { padding-left: 0; text-align: left; font-weight: 400; }
 .geld tbody tr:last-child > * { font-weight: 600; border-bottom: 0; }
-/* Uitklapblokken in de app (foldPhone in console.js): één kopje per regel, de inhoud pas na een tik. */
+/* Uitklapblokken in de app (foldPhone in dashboard.js): één kopje per regel, de inhoud pas na een tik. */
 details.fold { border-top: 1px solid var(--line); }
 details.fold > summary { min-height: 48px; display: flex; align-items: center; font-weight: 600; font-size: 17px; cursor: pointer; }
 details.fold[open] { padding-bottom: 12px; }

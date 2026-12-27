@@ -11,7 +11,7 @@ import java.util.regex.Pattern;
  * Zone limit at deSEC (port of src/console/zonelimiet.ts; GET /api/aanbieder/zonelimiet returns the same JSON): the
  * number of zones (GET /domains/?cursor=, 500 per page, next page in the Link header) and the account limit
  * (GET /auth/account/ → limit_domains; only with a token that may manage tokens, otherwise 403). The mail asking deSEC
- * (support@desec.io) for a higher limit is composed by web-console/console.js.
+ * (support@desec.io) for a higher limit is composed by web-console/hub-regels.js.
  */
 public final class ZoneLimiet {
     private ZoneLimiet() {}

@@ -1,0 +1,20 @@
+{
+ "Bezig…": "Working…",
+ "Bekijken": "View",
+ "Opnieuw proberen": "Try again",
+ "Hoe zag het eruit op": "What did it look like on",
+ "1 uur geleden": "1 hour ago",
+ "Gisteren": "Yesterday",
+ "Vorige week": "Last week",
+ "Vorige maand": "Last month",
+ "Terug tot {0}.": "Back to {0}.",
+ "Back-up van dat moment wordt opgehaald en vergeleken…": "Fetching and comparing the backup from that moment…",
+ "Op {0} was alles hetzelfde als nu. Er is niets terug te halen.": "On {0} everything was the same as now. There is nothing to restore.",
+ "Mails": "Messages",
+ "Afspraken": "Appointments",
+ "Foto's": "Photos",
+ "Bestanden": "Files",
+ "Op <b>{0}</b> was er dit dat nu ontbreekt of anders is. Kies wat je terug wilt.": "On <b>{0}</b> there was this, which is now missing or different. Choose what you want back.",
+ "Terugzetten": "Restore",
+ "{0} terugzetten": "Restore {0}"
+}
