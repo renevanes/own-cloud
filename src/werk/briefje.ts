@@ -17,7 +17,8 @@ import { klantVan } from "./klanten.js";
 import { publicBase } from "../adres.js";
 import { linksOn } from "../bestanden/linksaan.js";
 
-registreerSoort({ id: "werk.briefje", onderdeel: "werk", naam: "Antwoord op een urenbriefje", uitleg: "Als je klant via de link je uren goedkeurt of afwijst." });
+registreerSoort({ id: "werk.briefje", onderdeel: "werk", naam: "Antwoord op een urenbriefje", uitleg: "Als je klant via de link je uren goedkeurt of afwijst.",
+  doen: ["Goedgekeurd? Dan kun je de uren op een factuur zetten.", "Afgewezen? Pas ze aan en stuur het briefje opnieuw."], knop: "Naar de klant" });
 interface Rij { id: string; user_id: number; klant_id: string; van: string; tot: string; minuten: number; inhoud: string; status: "open" | "akkoord" | "nee"; token: string | null; door: string; bericht: string; antwoord: number | null; gemaakt: number }
 /** Zo lang kan je klant via de link antwoorden. */
 export const BRIEFJE_DAGEN = 60;

@@ -41,6 +41,8 @@ export interface RaftHooks {
   onAppended?: (info: { uploadedSeq: number; lastSeq: number; entries: Entry[] }) => void;
   /** Overige berichttypes (join, mail afleveren, status …). */
   onMessage?: (msg: { type: string } & Record<string, unknown>) => Promise<unknown> | unknown;
+  /** Vóór een geplande overdracht, terwijl er nog geschreven mag worden: wat het doel nog nodig heeft alvast klaarzetten. */
+  voorOverdracht?: () => Promise<void>;
   /** Wordt in elke heartbeat meegestuurd (bijv. tot waar de opslag bijgewerkt is). */
   leaderExtras?: () => { uploadedSeq: number };
 }
@@ -322,6 +324,8 @@ export class RaftNode {
     if (this.role !== "leader") return false;
     const target = this.members.find((m) => m.id === targetId && m.voter && m.kind === "data");
     if (!target) throw new Error("Doel is geen stemgerechtigde data-node");
+    await this.hooks.voorOverdracht?.();
+    if (this.role !== "leader") return false;
     // Stop met schrijven en wacht tot het doel alles heeft.
     this.transferring = true;
     this.log?.setLease(0);

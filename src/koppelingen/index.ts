@@ -23,7 +23,12 @@ import { type Soort, type Velden, type Dienst, dienst, fout, type Rij, veldenVan
 export const KOPPELINGEN_FEATURE = "koppelingen-v1";
 
 registreerVertrek({ id: "koppelingen", naam: "Koppelingen", tabellen: ["koppelingen"], eigen: true });
-registreerSoort({ id: "cloud.koppeling", onderdeel: "cloud", naam: "Een koppeling werkt niet meer", uitleg: "Bijvoorbeeld omdat een sleutel is ingetrokken of verlopen." });
+registreerSoort({ id: "cloud.koppeling", onderdeel: "cloud", naam: "Een koppeling werkt niet meer", uitleg: "Bijvoorbeeld omdat een sleutel is ingetrokken of verlopen.",
+  doen: ["Open de koppeling. Daar staat wat er mis is.", "Meld je opnieuw aan, of vul een nieuwe sleutel in."], knop: "Naar Koppelingen",
+  nu: ({ sleutel }) => {
+    const r = db.prepare("SELECT fout FROM koppelingen WHERE id = ?").get(sleutel?.split(":")[1] ?? "") as { fout: string | null } | undefined;
+    return r?.fout ? { klaar: false, tekst: r.fout } : { klaar: true, tekst: r ? "De koppeling werkt weer." : "Deze koppeling is er niet meer." };
+  } });
 
 export const blocked = () => runtime.featuresBlocked()
   ?? (runtime.featureMissing(KOPPELINGEN_FEATURE) ? "Je servers worden nog bijgewerkt. Koppelingen instellen kan zodra alle dataservers de nieuwste versie draaien." : null);

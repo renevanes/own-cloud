@@ -11,7 +11,7 @@ const eigen = { voor: [], label: "prive", pakket: "persoonlijk", scherm: true } 
 registreerOnderdeel({ id: "mijn-auto", naam: "Mijn auto", uitleg: "Onthoudt waar je auto staat en waarschuwt voordat je parkeertijd om is.", icoon: "plek", ...eigen });
 registreerOnderdeel({ id: "mijn-routes", naam: "Mijn routes", uitleg: "Je wandelingen en fietstochten, met afstand en snelheid. Neem ze op of haal ze uit een GPX-bestand.", icoon: "kaart", ...eigen });
 registreerOnderdeel({ id: "klembord", naam: "Klembord delen", uitleg: "Zet een tekst of link klaar op het ene toestel en plak hem op het andere.", icoon: "plak", ...eigen });
-registreerSoort({ id: "auto.parkeren", onderdeel: "persoonlijk", deel: "mijn-auto", naam: "Je parkeertijd is bijna om", uitleg: "Een kwartier van tevoren.", standaard: { belang: "dringend", altijd: true } });
+registreerSoort({ id: "auto.parkeren", onderdeel: "persoonlijk", deel: "mijn-auto", naam: "Je parkeertijd is bijna om", uitleg: "Een kwartier van tevoren.", standaard: { belang: "dringend", altijd: true }, direct: true });
 
 const tijdstip = integer(0, 7_258_118_400_000);
 const plaats = { lat: { type: "number", minimum: -90, maximum: 90 }, lon: { type: "number", minimum: -180, maximum: 180 } };

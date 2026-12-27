@@ -72,10 +72,10 @@ function nog(taak: Taak) {
   return n;
 }
 
-export type Stand = "bezig" | "stil" | "rem" | "vol" | "beurt" | "nacht" | "straks" | "klaar";
+export type Stand = "bezig" | "tweede" | "stil" | "rem" | "vol" | "beurt" | "nacht" | "straks" | "klaar";
 function toon(taak: Taak, over: number | undefined) {
   const s = taakStand(taak), ligt = over === undefined ? false : over > 0;
-  const nu: Stand = s.pauze ? "stil" : s.bezig !== null && !s.inRij ? "bezig" : s.rem ? "rem" : s.vol ? "vol" : s.inRij ? "beurt" : s.nacht && ligt ? "nacht" : ligt ? "straks" : "klaar";
+  const nu: Stand = s.pauze ? "stil" : s.bezig !== null && !s.inRij ? (s.houdtIn ? "tweede" : "bezig") : s.rem ? "rem" : s.vol ? "vol" : s.inRij ? "beurt" : s.nacht && ligt ? "nacht" : ligt ? "straks" : "klaar";
   // Stilgezet, maar het stukje waar hij aan bezig was moet nog af.
   return { id: taak, stand: nu, afronden: !!s.pauze && s.bezig !== null, sinds: s.bezig, over: over ?? null, tot: s.pauze ? s.pauze.tot || null : s.rem, laatst: s.laatst, fout: FOUT[taak]?.() ?? null, magStil: magStil(taak) };
 }

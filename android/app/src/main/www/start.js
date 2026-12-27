@@ -280,7 +280,7 @@
       if (d.type !== "bereikbaar") return;
       vraagt = false;
       if (d.ok && !$("#offline").hidden) { straks(); phone.retry(); return; }
-      $("#offlineStand").textContent = d.internet ? "Nog geen antwoord. Laatst gekeken: " + when(Date.now()) + "." : "Je telefoon heeft nu geen internet.";
+      $("#offlineStand").textContent = d.dicht ? d.dicht : d.internet ? "Nog geen antwoord. Laatst gekeken: " + when(Date.now()) + "." : "Je telefoon heeft nu geen internet.";
       straks();
     });
     document.addEventListener("visibilitychange", function () { if (!document.hidden) kijk(); });

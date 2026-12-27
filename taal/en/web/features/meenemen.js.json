@@ -1,0 +1,12 @@
+{
+ "Zet er een slot op": "Lock the file",
+ "Wie het bestand vindt, kan er dan niets mee.": "Anyone who finds the file can't do anything with it.",
+ "Wachtwoord van dit bestand": "Password for this file",
+ "Wachtwoord kopiëren": "Copy password",
+ "Bewaar het wachtwoord op een andere plek dan het bestand. Zonder krijgt niemand het open, ook je cloud niet.": "Keep the password in a different place from the file. Without it nobody can open the file, not even your cloud.",
+ "Iedereen die het bestand in handen krijgt, kan alles lezen.": "Anyone who gets hold of the file can read everything.",
+ "Zo open je het bestand": "How to open the file",
+ "Windows en de Mac openen zo'n bestand niet zelf. Het gratis programma 7-Zip (Windows) of Keka (Mac) kan het wel. Er zit nog een zipbestand in; dat open je daarna gewoon.": "Windows and the Mac can't open such a file by themselves. The free programs 7-Zip (Windows) and Keka (Mac) can. There is another zip file inside, which you then open as usual.",
+ "De download begint. Heb je het wachtwoord bewaard?": "The download is starting. Have you saved the password?",
+ "De download begint.": "The download is starting."
+}

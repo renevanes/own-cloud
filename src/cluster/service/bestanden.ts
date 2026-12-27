@@ -24,21 +24,54 @@ const SHA_IN_NAME = /(?:^|\/)([0-9a-f]{64})(?:\.[a-z0-9]+)?$/;
 export function unqueueBlob(cluster: ClusterService, rel: string) {
   cluster.db!.prepare("DELETE FROM blob_queue WHERE rel = ?").run(rel);
   cluster.safeBlobs.delete(rel);
+  cluster.opServer.delete(rel);
+  cluster.kopie.weg.delete(rel);
 }
 
-export async function uploadBlobs(cluster: ClusterService, max = 20) {
+/** Dit bestand staat ook ergens anders. Alleen voor wat nog in de wachtrij staat: `safeBlobs` is daar altijd een deel van. */
+export function isVeilig(cluster: ClusterService, rel: string) {
+  if (cluster.db!.prepare("SELECT 1 FROM blob_queue WHERE rel = ?").get(rel)) cluster.safeBlobs.add(rel);
+}
+/** Staat ook al ergens anders, maar moet nog naar elke opslag. */
+function naarElkeOpslag(cluster: ClusterService, rel: string) {
+  cluster.db!.prepare("INSERT OR IGNORE INTO blob_queue (rel, added) VALUES (?, ?)").run(rel, Date.now());
+  if (!cluster.safeBlobs.has(rel)) { cluster.safeBlobs.add(rel); cluster.opServer.add(rel); }
+}
+
+/** Een bestand naar één opslag. Loopt dat al, dan wachten we daarop in plaats van het nog eens te sturen. Lukt het niet, dan rust die opslag even. */
+export function naarOpslag(cluster: ClusterService, s: ObjectStore, rel: string, abs: string, size: number): Promise<void> {
+  const naam = `${s.name}/${rel}`, loopt = cluster.zetten.get(naam);
+  if (loopt) return loopt;
+  const p = (async () => {
+    try {
+      if (!(await s.head(`blobs/${rel}`))) await zetBlob(cluster, s, rel, abs, size);
+      isVeilig(cluster, rel); cluster.opServer.delete(rel);
+    } catch (e) {
+      cluster.pauseStore(s.name);
+      if (cluster.due(`blobErr:${s.name}`, 10 * 60_000)) cluster.event("store", `Bestand naar ${s.name} mislukt: ${(e as Error).message}`, "warn");
+      throw e;
+    }
+  })().finally(() => cluster.zetten.delete(naam));
+  cluster.zetten.set(naam, p);
+  return p;
+}
+
+/** Een stukje van de wachtrij naar elke opslag. True als het vlot ging en er waarschijnlijk nog meer ligt. */
+export async function uploadBlobs(cluster: ClusterService, max = 20): Promise<boolean> {
   const db = cluster.db!;
   // Wat ergens niet lukte, wacht even: zo houden die bestanden nieuwere niet tegen.
   for (const [rel, at] of cluster.blobRetry) if (at <= Date.now()) cluster.blobRetry.delete(rel);
   const rows: { rel: string }[] = [];
-  for (const r of db.prepare("SELECT rel FROM blob_queue ORDER BY added").iterate() as Iterable<{ rel: string }>) {
+  for (const r of db.prepare("SELECT rel FROM blob_queue ORDER BY rowid").iterate() as Iterable<{ rel: string }>) {
     if (cluster.blobRetry.has(r.rel)) continue;
     rows.push(r);
     if (rows.length >= max) break;
   }
+  let vlot = rows.length >= max;
   await Promise.all(rows.map(async ({ rel }) => {
     const abs = path.join(cluster.dataDir, rel);
     if (!(await pakUit(abs))) {
+      vlot = false;
       if (isReferenced(cluster, rel)) {
         cluster.fetchQueue.add(rel);
         if (cluster.due(`missing:${rel}`, 3600_000)) cluster.event("store", "Een lokaal bestand ontbreekt; herstel uit een andere kopie wordt geprobeerd", "warn");
@@ -49,20 +82,14 @@ export async function uploadBlobs(cluster: ClusterService, max = 20) {
     let allOk = true;
     for (const s of cluster.stores) {
       if (cluster.paused(s.name)) { allOk = false; continue; }
-      try {
-        if (!(await s.head(`blobs/${rel}`))) await zetBlob(cluster, s, rel, abs, size);
-        cluster.safeBlobs.add(rel);
-      } catch (e) {
-        allOk = false;
-        cluster.pauseStore(s.name);
-        if (cluster.due(`blobErr:${s.name}`, 10 * 60_000)) cluster.event("store", `Bestand naar ${s.name} mislukt: ${(e as Error).message}`, "warn");
-      }
+      try { await naarOpslag(cluster, s, rel, abs, size); } catch { allOk = false; }
     }
     if (allOk) unqueueBlob(cluster, rel);
-    else cluster.blobRetry.set(rel, cluster.retryAt());
+    else { vlot = false; cluster.blobRetry.set(rel, cluster.retryAt()); }
   }));
   // Bij een grote import loopt de schijf vol met wat al in de opslag staat: dan niet wachten op de volgende ronde.
   if (rows.length) { const v = fs.statfsSync(cluster.dataDir); if (v.bavail < v.blocks * 0.15 && cluster.due("verdeelImport", 10 * 60_000)) cluster.verdeelNu(); }
+  return vlot;
 }
 
 /** Eén bestand naar één opslag, in de laag die bij het profiel past. Kent de opslag die laag toch niet, dan gewoon. */
@@ -144,46 +171,57 @@ export async function fetchSome(cluster: ClusterService) {
     const got = await cluster.fetchBlob(rel);
     cluster.fetchQueue.delete(rel);
     if (!got) cluster.fetchQueue.add(rel); // achteraan: wat nergens te vinden is, houdt de rest niet tegen
-    else if (cluster.stores.length > 1 && cluster.raft.isLeader()) {
-      // Misschien stond het maar in één opslag. uploadBlobs vult aan waar het ontbreekt.
-      cluster.db!.prepare("INSERT OR IGNORE INTO blob_queue (rel, added) VALUES (?, ?)").run(rel, Date.now());
-      cluster.safeBlobs.add(rel);
-    }
+    // Misschien stond het maar in één opslag. uploadBlobs vult aan waar het ontbreekt.
+    else if (cluster.stores.length > 1 && cluster.raft.isLeader()) naarElkeOpslag(cluster, rel);
     return got;
   }));
   if (!ok.some(Boolean)) cluster.fetchPause = Date.now() + 5000;
 }
 
-/** Haalt een bestand op bij de leider of uit de opslag, ontsleutelt en controleert de hash. */
-export function fetchBlob(cluster: ClusterService, rel: string): Promise<boolean> {
+/** Een server die net niet antwoordde, slaan we even over: anders wacht elk bestand op hem. */
+const stil = new Map<string, number>();
+/** Antwoordt deze server, voor zover we weten? De leider hoort elke server elke tel, een ander alleen de leider. */
+export function bereikbaar(cluster: ClusterService, m: { id: string }): boolean {
+  if ((stil.get(m.id) ?? 0) > Date.now()) return false;
+  return cluster.raft.role !== "leader" || Date.now() - (cluster.raft.peers.get(m.id)?.lastContact ?? 0) < 10_000;
+}
+
+/** Haalt een bestand op bij een andere server of uit de opslag, ontsleutelt en controleert de hash. `van`: deze server heeft het zeker. */
+export function fetchBlob(cluster: ClusterService, rel: string, van?: string): Promise<boolean> {
   if (rel.includes("..")) return Promise.resolve(false);
   const running = cluster.fetching.get(rel);
   if (running) return running;
-  const p = doFetchBlob(cluster, rel).finally(() => cluster.fetching.delete(rel));
+  const p = doFetchBlob(cluster, rel, van).finally(() => cluster.fetching.delete(rel));
   // Veel oude bestanden achter elkaar openen kan de schijf vullen: dan eerder ruimte maken dan de volgende ronde.
   void p.then((ok) => { const v = ok && cluster.elders.has(rel) ? fs.statfsSync(cluster.dataDir) : null; if (v && v.bavail < v.blocks * 0.1 && cluster.due("verdeelKrap", 60_000)) cluster.verdeelNu(); }).catch(() => {});
   cluster.fetching.set(rel, p);
   return p;
 }
 
-export async function doFetchBlob(cluster: ClusterService, rel: string): Promise<boolean> {
+export async function doFetchBlob(cluster: ClusterService, rel: string, van?: string): Promise<boolean> {
   const abs = path.join(cluster.dataDir, rel);
   if (await pakUit(abs)) { cluster.zoektocht.gevonden(rel); return true; }
   fs.mkdirSync(path.dirname(abs), { recursive: true });
   const tmp = `${abs}.${crypto.randomBytes(4).toString("hex")}.part`;
   const sources: (() => Promise<NodeJS.ReadableStream | null>)[] = [];
-  const leader = cluster.raft.leader();
-  if (leader && leader.id !== cluster.self.id && leader.kind === "data") {
-    sources.push(async () => {
-      const r = await request(`${leader.clusterUrl}/cluster/blob?p=${encodeURIComponent(rel)}&t=${signGet(cluster.keys.cluster, rel)}`, { signal: AbortSignal.timeout(120_000) });
-      if (r.statusCode !== 200) { await r.body.dump(); return null; }
+  const leider = cluster.raft.leader()?.id, servers = cluster.raft.members.filter((m) => m.kind === "data" && m.id !== cluster.self.id && (m.id === leider || m.id === van || bereikbaar(cluster, m)));
+  const bij = (m: typeof servers[number]) => async () => {
+    try {
+      const r = await request(`${m.clusterUrl}/cluster/blob?p=${encodeURIComponent(rel)}&t=${signGet(cluster.keys.cluster, rel)}`, { signal: AbortSignal.timeout(30 * 60_000), headersTimeout: 30_000, bodyTimeout: 60_000 });
+      stil.delete(m.id);
+      if (r.statusCode !== 200) { await r.body.dump(); if (r.statusCode === 404) cluster.zoektocht.heeftNiet(rel, m.id); return null; }
       return r.body;
-    });
-  }
+    } catch (e) { stil.set(m.id, Date.now() + 30_000); throw e; }
+  };
+  const eerst = servers.filter((m) => m.id === van || m.id === leider).sort((a, b) => Number(b.id === van) - Number(a.id === van));
+  sources.push(...eerst.map(bij));
   // De werkopslag eerst: een back-up kan in het archief staan.
   for (const s of [...cluster.stores].sort((a, b) => Number(a.purpose === "backup") - Number(b.purpose === "backup"))) sources.push(() => s.get(`blobs/${rel}`));
+  // En anders bij elke andere server: een vorige leider kan iets hebben wat nog nergens anders staat.
+  const rest = servers.filter((m) => !eerst.includes(m)), vanaf = sources.length;
+  sources.push(...rest.map(bij));
   let archief = false, onzeker = !cluster.stores.length, stuk = false;
-  for (const src of sources) {
+  for (const [i, src] of sources.entries()) {
     let open = false;
     try {
       const stream = await src();
@@ -200,6 +238,7 @@ export async function doFetchBlob(cluster: ClusterService, rel: string): Promise
       fs.renameSync(tmp, abs);
       const directory = fs.openSync(path.dirname(abs), "r"); try { fs.fsyncSync(directory); } finally { fs.closeSync(directory); }
       cluster.zoektocht.gevonden(rel);
+      if (cluster.raft.isLeader() && cluster.stores.length && (i >= vanaf || i < eerst.length)) naarElkeOpslag(cluster, rel); // kwam van een server, dus misschien staat het in geen enkele opslag
       return true;
     } catch (e) {
       archief ||= e instanceof InArchief;
@@ -234,7 +273,7 @@ export async function reconcileBlobs(cluster: ClusterService) {
       else if (staatHier(path.join(cluster.dataDir, r))) {
         ins.run(r, Date.now()); n++;
         if ([...lists.values()].some((l) => l.has(r))) cluster.safeBlobs.add(r);
-      }
+      } else cluster.fetchQueue.add(r); // ook hier niet: misschien heeft een andere server het
     }
     if (n && cluster.toCheck.has(name)) cluster.event("reconcile", `${n} bestanden worden naar ${name} gekopieerd`);
     else if (n) cluster.event("reconcile", `${n} bestanden ontbraken in ${name}; worden opnieuw geüpload`, "warn");

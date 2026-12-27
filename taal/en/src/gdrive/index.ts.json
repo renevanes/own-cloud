@@ -14,5 +14,12 @@
  "Je {0} is binnen": "Your {0} is in",
  "{0} bijhouden staat stil": "Keeping up with {0} has stopped",
  "Google Drive, OneDrive en andere opslag bijhouden": "Keep up with Google Drive, OneDrive and other storage",
- "Andere opslag bijhouden": "Keep up with other storage"
+ "Andere opslag bijhouden": "Keep up with other storage",
+ "Je hoeft niets te doen. Kijk in Bestanden of alles er is.": "You don't have to do anything. Check in Files whether everything is there.",
+ "Lees hierboven wat er in de weg zit en los dat op.": "Read above what is in the way and fix that.",
+ "Daarna gaat het vanzelf verder. Je hoeft niets opnieuw te starten.": "After that it continues by itself. You don't have to restart anything.",
+ "Het loopt weer.": "It is running again.",
+ "Naar Google Drive": "Go to Google Drive",
+ "Naar OneDrive": "Go to OneDrive",
+ "Naar je opslag": "Go to your storage"
 }

@@ -20,9 +20,11 @@ import { adressenIn, alleKlanten, klantAfspraken, klantBij } from "./klanten.js"
 import { ZELF_UREN } from "./samen.js";
 import { blocked, OPEN_UREN, werkSetup } from "./basis.js";
 
-registreerSoort({ id: "werk.week", onderdeel: "werk", naam: "Je week op vrijdagmiddag", uitleg: "Hoeveel uren je schreef en welke dagen nog leeg zijn.", standaard: { belang: "stil" } });
-registreerSoort({ id: "werk.klok", onderdeel: "werk", naam: "Je stopwatch loopt nog", uitleg: "Als hij al tien uur aanstaat. Waarschijnlijk vergat je hem te stoppen." });
-registreerSoort({ id: "werk.budget", onderdeel: "werk", naam: "Een project is bijna aan zijn uren", uitleg: "Bij negentig procent van de afgesproken uren, en nog eens als ze op zijn." });
+registreerSoort({ id: "werk.week", onderdeel: "werk", naam: "Je week op vrijdagmiddag", uitleg: "Hoeveel uren je schreef en welke dagen nog leeg zijn.", standaard: { belang: "stil" }, direct: true });
+registreerSoort({ id: "werk.klok", onderdeel: "werk", naam: "Je stopwatch loopt nog", uitleg: "Als hij al tien uur aanstaat. Waarschijnlijk vergat je hem te stoppen.",
+  doen: ["Stop de stopwatch.", "Was je eerder klaar? Pas dan de tijd aan."], knop: "Naar Werk" });
+registreerSoort({ id: "werk.budget", onderdeel: "werk", naam: "Een project is bijna aan zijn uren", uitleg: "Bij negentig procent van de afgesproken uren, en nog eens als ze op zijn.",
+  doen: ["Spreek met je klant af of er uren bij komen.", "Pas daarna bij het project aan hoeveel uren jullie afspraken."], knop: "Naar de klant" });
 
 const erbij = (dag: string, n: number) => new Date(Date.parse(`${dag}T00:00:00Z`) + n * 864e5).toISOString().slice(0, 10);
 export const maandag = (dag: string) => erbij(dag, -((new Date(`${dag}T00:00:00Z`).getUTCDay() + 6) % 7));

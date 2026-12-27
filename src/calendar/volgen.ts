@@ -39,7 +39,7 @@ const bad = (message: string, statusCode = 400) => Object.assign(new Error(messa
 const blocked = () => runtime.featuresBlocked() ?? (runtime.featureMissing(VOLGEN_FEATURE) ? "Je servers worden nog bijgewerkt. Dit kan zodra alle dataservers de nieuwste versie draaien." : null);
 const zeg = (userId: number, tekst: string) => vertaalBericht(taalVoor(userId), tekst, { los: true });
 
-registreerSoort({ id: "agenda.verjaardag", onderdeel: "agenda", naam: "Iemand is jarig", uitleg: "Op de dag zelf, voor de verjaardagen in je contacten.", opties: ["tijd"], standaard: { tijd: "09:00" } });
+registreerSoort({ id: "agenda.verjaardag", onderdeel: "agenda", naam: "Iemand is jarig", uitleg: "Op de dag zelf, voor de verjaardagen in je contacten.", opties: ["tijd"], standaard: { tijd: "09:00" }, direct: true });
 
 // ───────── Wat erin staat ─────────
 

@@ -30,7 +30,7 @@ import { linksOn } from "../bestanden/linksaan.js";
 
 export const OFFERTES_FEATURE = "offertes-v1";
 registreerVertrek({ id: "offertes", naam: "Offertes", tabellen: ["offertes"] });
-registreerSoort({ id: "werk.offerte", onderdeel: "werk", naam: "Antwoord op een offerte", uitleg: "Als je klant via de link akkoord gaat of de offerte afwijst." });
+registreerSoort({ id: "werk.offerte", onderdeel: "werk", naam: "Antwoord op een offerte", uitleg: "Als je klant via de link akkoord gaat of de offerte afwijst.", direct: true });
 
 interface Rij {
   id: string; user_id: number; maker: number; klant_id: string; nummer: string | null; datum: string | null; geldig: number; geldig_tot: string | null; kenmerk: string; tekst: string; taal: "nl" | "en"; regels: string; kop: string | null;

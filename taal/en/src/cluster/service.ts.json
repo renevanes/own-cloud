@@ -69,5 +69,6 @@
  "{0} gaf {1} seconden geen antwoord": "{0} did not answer for {1} seconds",
  "Een volledige back-up maken lukt niet: de schijf van de server is te vol": "Can't make a full backup: the server's disk is too full",
  "de database is dicht": "the database is closed",
- "{0} kwijtgeraakte bestanden van je mail opnieuw opgehaald uit je andere postvak": "{0} lost files of your mail fetched again from your other mailbox"
+ "{0} kwijtgeraakte bestanden van je mail opnieuw opgehaald uit je andere postvak": "{0} lost files of your mail fetched again from your other mailbox",
+ "Een bestand staat na een minuut nog op één server. De rest van je cloud gaat vast door, het bestand volgt.": "After a minute a file is still on one server only. The rest of your cloud carries on, the file will follow."
 }

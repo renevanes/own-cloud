@@ -28,10 +28,16 @@ import { aangifteVan, btwOverzicht, kwartaalVan, zetAangifte, periode, vorig } f
 export const GELD_FEATURE = "geld-v1";
 registreerVertrek({ id: "geld", naam: "Btw en herinneringen", tabellen: ["factuur_herinneringen"] });
 registreerVertrek({ id: "geld-eigen", naam: "Bankafschriften en gedane btw-aangiften", eigen: true, tabellen: ["bank_regels", "btw_aangiften"] });
-registreerSoort({ id: "werk.telaat", onderdeel: "werk", naam: "Een klant betaalt te laat", uitleg: "Een week na de dag waarop je factuur betaald moest zijn." });
-registreerSoort({ id: "werk.betalen", onderdeel: "werk", naam: "Een factuur op tijd betalen", uitleg: "Drie dagen voordat een factuur van een leverancier betaald moet zijn." });
-registreerSoort({ id: "werk.btw", onderdeel: "werk", naam: "Btw-aangifte doen", uitleg: "In de maand na elk kwartaal, en nog eens vijf dagen voor het einde." });
-registreerSoort({ id: "werk.factureren", onderdeel: "werk", naam: "Uren van vorige maand factureren", uitleg: "Rond de achtste, want een factuur moet er voor de vijftiende zijn.", standaard: { belang: "stil" } });
+registreerSoort({ id: "werk.telaat", onderdeel: "werk", naam: "Een klant betaalt te laat", uitleg: "Een week na de dag waarop je factuur betaald moest zijn.",
+  doen: ["Kijk op je bankrekening of het geld er toch is. Zo ja, zet de factuur dan op betaald.", "Is het er niet? Open de factuur en kies Herinnering sturen."], knop: "Naar de factuur",
+  nu: (m) => (openFacturen(m.user_id, true).some((f) => f.id === m.sleutel?.split(":")[1]) ? { klaar: false, tekst: "Deze factuur staat nog open." } : { klaar: true, tekst: "Deze factuur staat niet meer open." }) });
+registreerSoort({ id: "werk.betalen", onderdeel: "werk", naam: "Een factuur op tijd betalen", uitleg: "Drie dagen voordat een factuur van een leverancier betaald moet zijn.",
+  doen: ["Betaal de factuur in de app van je bank.", "Zet hem daarna op betaald, dan verdwijnt hij van de lijst."], knop: "Naar wat je moet betalen",
+  nu: (m) => (teBetalen(m.user_id).some((r) => r.id === m.sleutel?.split(":")[1]) ? { klaar: false, tekst: "Deze factuur staat nog open." } : { klaar: true, tekst: "Deze factuur staat niet meer open." }) });
+registreerSoort({ id: "werk.btw", onderdeel: "werk", naam: "Btw-aangifte doen", uitleg: "In de maand na elk kwartaal, en nog eens vijf dagen voor het einde.",
+  doen: ["Kijk of alle facturen en bonnen van het kwartaal erin staan.", "Neem de bedragen over in je aangifte bij de Belastingdienst, en betaal op tijd."], knop: "Naar je btw" });
+registreerSoort({ id: "werk.factureren", onderdeel: "werk", naam: "Uren van vorige maand factureren", uitleg: "Rond de achtste, want een factuur moet er voor de vijftiende zijn.", standaard: { belang: "stil" },
+  doen: ["Kijk van welke klant er nog uren openstaan.", "Maak er een factuur van en verstuur hem."], knop: "Naar je facturen" });
 
 const vandaag = () => dagHier();
 const erbij = (dag: string, n: number) => new Date(Date.parse(`${dag}T00:00:00Z`) + n * 864e5).toISOString().slice(0, 10);

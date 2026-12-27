@@ -1,13 +1,14 @@
 /**
  * De verdeler van zware acties: importeren, foto's en documenten verwerken, mail kopiëren, back-ups. Eén zo'n actie mag nooit je hele cloud
- * stilzetten. Vier dingen zorgen daarvoor:
+ * stilzetten. Dit zorgt daarvoor:
  *  1. Om de beurt. `zwaar(naam, fn)` laat er op een kleine server één tegelijk door, op een grotere twee. Lange acties roepen bij elk
  *     stukje werk `adem()` aan: dan komt een ander aan de beurt, en gaan verzoeken van mensen voor.
  *  2. Wachten als het krap is. Raakt het geheugen op of reageert de server traag, dan wacht `adem()` tot het weer kan.
  *  3. Hulpprogramma's (`hulp`) krijgen lage voorrang en worden als eerste gestopt als het geheugen echt opraakt, niet de cloud zelf.
  *  4. De rem. Stopt de cloud onverwacht, dan wacht wat er toen bezig was steeds langer (`REM_MS`) voordat het weer mag. Dat staat in de
  *     instellingen, dus het geldt ook op de server die het overneemt. De eigenaar krijgt bericht.
- *  5. De eigenaar kan een taak zelf stilzetten, of juist meteen laten gaan (scherm Op de achtergrond, src/achtergrond.ts).
+ *  5. Inhouden. Staan er veel nieuwe bestanden nog maar op één server, dan wacht `adem()` tot ze ook ergens anders staan (cluster/bestandeerst.ts).
+ *  6. De eigenaar kan een taak zelf stilzetten, of juist meteen laten gaan (scherm Op de achtergrond, src/achtergrond.ts).
  *
  * Nieuwe zware achtergrondtaak? Zet hem in `TAKEN`, start hem met `zwaarRonde(naam, fn)` en roep `adem()` aan in de lus.
  */
@@ -44,6 +45,8 @@ export const TAKEN = {
   backup: { titel: "Het maken van een volledige back-up wacht even" },
 } satisfies Record<string, { titel: string; kort?: boolean }>;
 export type Taak = keyof typeof TAKEN;
+/** Zetten er nieuwe bestanden bij, dus houden in tot die op een tweede plek staan. */
+const ZET_BIJ = new Set<Taak>(["import", "mailkopie", "gmail", "gdrive", "kleinefotos"]);
 
 /** Zo lang wacht een taak na de eerste, tweede, derde … keer binnen een etmaal. */
 export const REM_MS = [5 * MIN, 30 * MIN, 2 * UUR, 6 * UUR];
@@ -88,7 +91,7 @@ function krap(nu = Date.now()): boolean {
 // ───────── Om de beurt ─────────
 
 /** `stil`: door de eigenaar stilgezet terwijl hij liep; hij houdt dan geen plek bezet en telt niet als bezig. */
-interface Beurt { taak: Taak; binnen: boolean; sinds: number; toch: number; stil?: boolean }
+interface Beurt { taak: Taak; binnen: boolean; sinds: number; toch: number; stil?: boolean; /** Houdt in sinds, tot nieuwe bestanden een tweede plek hebben. */ houdtIn?: number }
 const context = new AsyncLocalStorage<Beurt>();
 /** Wie er bezig is en sinds wanneer. Ook werk dat alleen gevolgd wordt (`volg`) staat erin. */
 const bezig = new Map<Beurt, number>();
@@ -154,11 +157,18 @@ export async function adem(stop?: () => boolean): Promise<void> {
   if (beurt && !beurt.stil && !kort(beurt.taak) && pauze(beurt.taak)) return staStil(beurt, stop);
   if (beurt?.binnen && rij.length && start - beurt.sinds > BEURT_MS) { eruit(beurt); await erin(beurt); }
   if (Date.now() < rustTot) await even(Math.min(rustTot - Date.now(), hooguit));
-  if (!krap()) { if (beurt) beurt.toch = 0; return; }
+  const achter = () => (!beurt || ZET_BIJ.has(beurt.taak)) && runtime.achterstand() > 0, wacht = () => krap() || achter();
+  if (!wacht()) { if (beurt) beurt.toch = 0; return; }
   // Al lang krap: dan af en toe toch één stukje, anders komt het werk nooit af.
   const tot = beurt?.toch ? Date.now() + MIN : start + hooguit;
-  while (krap() && Date.now() < tot) await even(SEC);
-  if (beurt) beurt.toch = krap() ? Date.now() : 0;
+  if (beurt && achter()) beurt.houdtIn ??= Date.now();
+  const had = beurt?.binnen;
+  while (wacht() && Date.now() < tot && !stop?.()) {
+    if (beurt && rij.length && !krap()) eruit(beurt); // een ander heeft hier geen last van
+    await even(krap() ? SEC : 100);
+  }
+  if (beurt && had && !beurt.binnen) await erin(beurt);
+  if (beurt) { beurt.toch = wacht() ? Date.now() : 0; if (!beurt.toch) beurt.houdtIn = undefined; }
 }
 
 // ───────── Stilzetten en meteen laten gaan, door de eigenaar ─────────
@@ -215,7 +225,9 @@ function onthoud(taak: Taak, van: number, fout: boolean) {
 /** Voor het scherm: hoe het met deze taak staat. */
 export function taakStand(taak: Taak) {
   const lopend = [...bezig].filter(([b]) => b.taak === taak && !b.stil).map(([, sinds]) => sinds);
-  return { bezig: lopend.length ? Math.min(...lopend) : null, inRij: rij.some((r) => r.beurt.taak === taak), pauze: pauze(taak), rem: geremd(taak), nacht: !magNu(taak), vol: geenPlek(taak), laatst: laatst.get(taak) ?? null };
+  // Bij een import is even inhouden gewoon; pas als het duurt is het iets om te laten zien.
+  const houdtIn = [...bezig.keys()].some((b) => b.taak === taak && b.houdtIn && Date.now() - b.houdtIn > 5 * SEC);
+  return { houdtIn, bezig: lopend.length ? Math.min(...lopend) : null, inRij: rij.some((r) => r.beurt.taak === taak), pauze: pauze(taak), rem: geremd(taak), nacht: !magNu(taak), vol: geenPlek(taak), laatst: laatst.get(taak) ?? null };
 }
 
 // ───────── Hulpprogramma's ─────────

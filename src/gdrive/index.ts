@@ -27,7 +27,7 @@ import { FUNCTIE } from "../opslag/opties.js";
 import { netteNaam } from "../import/bestanden.js";
 import { koppeling } from "../koppelingen/index.js";
 import { meld } from "../meldingen/index.js";
-import { registreerSoort } from "../meldingen/soorten.js";
+import { registreerSoort, type Rij } from "../meldingen/soorten.js";
 import { getUser } from "../users.js";
 import { registreerVertrek } from "../vertrek/index.js";
 import { spoolUpload, storageFull } from "../work.js";
@@ -42,9 +42,16 @@ const ELKE = 10 * MIN, BEURT = 4 * MIN;
 export const elke = (b: Pick<Bron, "dienst" | "token">) => lezerVan(b).elke?.(b.token) ?? ELKE;
 
 registreerVertrek({ id: "gdrive", naam: "Google Drive, OneDrive en andere opslag bijhouden", eigen: true, tabellen: ["gdrive_ding", "gdrive_bron", "gdrive_bekeken"] });
-registreerSoort({ id: "cloud.googledrive", onderdeel: "cloud", naam: "Google Drive bijhouden", uitleg: "Als alles voor het eerst binnen is, of als het niet verder kan." });
-registreerSoort({ id: "cloud.onedrive", onderdeel: "cloud", naam: "OneDrive bijhouden", uitleg: "Als alles voor het eerst binnen is, of als het niet verder kan." });
-registreerSoort({ id: "cloud.opslagdienst", onderdeel: "cloud", naam: "Andere opslag bijhouden", uitleg: "Als alles voor het eerst binnen is, of als het niet verder kan." });
+/** Is het klaar, of staat het stil? De sleutel van de melding zegt welke van de twee. */
+const isKlaar = (m: Rij) => !!m.sleutel?.endsWith(":compleet");
+const bronDoen = (m: Rij) => (isKlaar(m) ? ["Je hoeft niets te doen. Kijk in Bestanden of alles er is."] : ["Lees hierboven wat er in de weg zit en los dat op.", "Daarna gaat het vanzelf verder. Je hoeft niets opnieuw te starten."]);
+const bronNu = (m: Rij) => { const b = isKlaar(m) ? null : bron(m.sleutel?.split(":")[1] ?? ""); return !b ? null : b.fout ? { klaar: false, tekst: b.fout } : { klaar: true, tekst: "Het loopt weer." }; };
+registreerSoort({ id: "cloud.googledrive", onderdeel: "cloud", naam: "Google Drive bijhouden", uitleg: "Als alles voor het eerst binnen is, of als het niet verder kan.",
+  doen: bronDoen, knop: "Naar Google Drive", nu: bronNu });
+registreerSoort({ id: "cloud.onedrive", onderdeel: "cloud", naam: "OneDrive bijhouden", uitleg: "Als alles voor het eerst binnen is, of als het niet verder kan.",
+  doen: bronDoen, knop: "Naar OneDrive", nu: bronNu });
+registreerSoort({ id: "cloud.opslagdienst", onderdeel: "cloud", naam: "Andere opslag bijhouden", uitleg: "Als alles voor het eerst binnen is, of als het niet verder kan.",
+  doen: bronDoen, knop: "Naar je opslag", nu: bronNu });
 
 export interface Bron {
   koppeling_id: string; user_id: number; mapnaam: string; map_id: number | null; keuze: string; aan: number; wortel: string | null; fase: "lijst" | "bij";

@@ -24,9 +24,9 @@ export type Stand = (typeof STANDEN)[number];
 interface Team { task_id: number; wie: number | null; door: number | null; stand: Stand }
 const MAX_REACTIES = 500;
 
-registreerSoort({ id: "taken.toegewezen", onderdeel: "taken", naam: "Een taak voor jou", uitleg: "Iemand zet jouw naam bij een taak in een gedeelde lijst." });
-registreerSoort({ id: "taken.klaar", onderdeel: "taken", naam: "Een taak die je uitdeelde is klaar", uitleg: "Diegene heeft hem afgevinkt.", standaard: { belang: "stil" } });
-registreerSoort({ id: "taken.reactie", onderdeel: "taken", naam: "Reactie bij een taak", uitleg: "Bij een taak die van jou is, die jij doet of waar je zelf iets bij schreef." });
+registreerSoort({ id: "taken.toegewezen", onderdeel: "taken", naam: "Een taak voor jou", uitleg: "Iemand zet jouw naam bij een taak in een gedeelde lijst.", direct: true });
+registreerSoort({ id: "taken.klaar", onderdeel: "taken", naam: "Een taak die je uitdeelde is klaar", uitleg: "Diegene heeft hem afgevinkt.", standaard: { belang: "stil" }, direct: true });
+registreerSoort({ id: "taken.reactie", onderdeel: "taken", naam: "Reactie bij een taak", uitleg: "Bij een taak die van jou is, die jij doet of waar je zelf iets bij schreef.", direct: true });
 
 // De taken zelf zijn dan al gewist of van een ander; wat iemand bij een taak van een ander schreef, blijft daar staan.
 registreerVertrek({ id: "taken-team", naam: "Taken die iemand doet", eigen: true, wissen: (wie) => {

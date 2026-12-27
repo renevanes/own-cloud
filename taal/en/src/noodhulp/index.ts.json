@@ -25,5 +25,8 @@
  "Is er iets mis met de cloud en is de eigenaar er niet, dan kun jij vragen om te helpen.": "If something is wrong with the cloud and the owner is away, you can ask to help.",
  "Je cloud start opnieuw. Dat duurt een paar minuten.": "Your cloud is restarting. This takes a few minutes.",
  "Dit kan niet vanzelf bij deze cloud": "This can't be done automatically for this cloud",
- "{0} zei ja. Je kunt erbij tot {1}.": "{0} said yes. You have access until {1}."
+ "{0} zei ja. Je kunt erbij tot {1}.": "{0} said yes. You have access until {1}.",
+ "Lees wie er helpt of wil helpen, en tot wanneer.": "Read who is helping or wants to help, and until when.",
+ "Bij Noodhulp zeg je ja of nee, en kun je het altijd stoppen.": "Under Emergency help you say yes or no, and you can always stop it.",
+ "Naar Noodhulp": "Go to Emergency help"
 }

@@ -41,7 +41,7 @@ import type { ClusterService, NodeRow } from "./service.js";
 export interface Release { version: string; image: string; caddyImage?: string | null; /** Gevonden op de rustige lijn. */ rustig?: boolean; /** Tot welke versie een cloud terug mag (vorige.ts). */ terug?: string | null; /** Wie deze versie of een oudere draait, werkt zo snel mogelijk bij (bijwerktijd.ts). */ dringend?: string | null }
 /** Hoe groot een server is, zoals hij het zelf ziet: geheugen en schijf in GB. */
 export interface Maat { cpus: number; ram: number; schijf?: number }
-export interface NodeInfo { version: string; updater: boolean; result: UpdateResult | null; features?: string[]; /** Bestanden die deze server nog moet ophalen. */ mist?: number; /** Daarvan nergens te vinden (kwijt.ts). */ kwijt?: number; maat?: Maat; /** Bytes op de schijf van deze server. */ ruimte?: Ruimte; /** Hoe dicht de server zelf zit (hostlevel.ts). */ dicht?: number | null; /** De gegevens staan in een map met ons eigen slot (cloudinit.ts). */ slot?: boolean; /** "x64" of "arm64". */ soort?: string; /** Bijvoorbeeld "Raspberry Pi 5". */ apparaat?: string; /** Sinds wanneer de machine zelf aan staat (ms). */ aan?: number }
+export interface NodeInfo { version: string; updater: boolean; result: UpdateResult | null; features?: string[]; /** Bestanden die deze server nog moet ophalen. */ mist?: number; /** Daarvan nergens te vinden (kwijt.ts). */ kwijt?: number; /** Bestanden die nog alleen op deze server staan (service/eerstekopie.ts). */ alleenHier?: number; maat?: Maat; /** Bytes op de schijf van deze server. */ ruimte?: Ruimte; /** Hoe dicht de server zelf zit (hostlevel.ts). */ dicht?: number | null; /** De gegevens staan in een map met ons eigen slot (cloudinit.ts). */ slot?: boolean; /** "x64" of "arm64". */ soort?: string; /** Bijvoorbeeld "Raspberry Pi 5". */ apparaat?: string; /** Sinds wanneer de machine zelf aan staat (ms). */ aan?: number }
 
 /**
  * Wat deze versie kan, voor de andere servers. "users" = kent de tabel users en de kolom user_id (meerdere gebruikers).
@@ -535,7 +535,7 @@ async function proefMislukt(svc: ClusterService, p: S, s: S, proef: Proef, job?:
   if (oud?.image && !s.extra?.id) createJob(svc, "update", { version: oud.version, image: oud.image, caddyImage: oud.caddyImage ?? null, terug: true, volgt: true, naProef: true });
   if (!zelf) {
     const { meld } = await import("../meldingen/index.js"), { OWNER_ID } = await import("../users.js");
-    meld(OWNER_ID, "cloud.server", { titel: `Versie ${p.version} is niet doorgegaan`, link: "bewaking", sleutel: `proef:${p.version}`, tekst: "De reserve hield het met de nieuwe versie niet vol. Je hoofdserver heeft het overgenomen en draait gewoon door op de vorige versie. Je hoeft niets te doen." });
+    meld(OWNER_ID, "cloud.server", { titel: `Versie ${p.version} is niet doorgegaan`, link: "instellingen/bewaking", sleutel: `proef:${p.version}`, tekst: "De reserve hield het met de nieuwe versie niet vol. Je hoofdserver heeft het overgenomen en draait gewoon door op de vorige versie. Je hoeft niets te doen." });
   }
   return { state: { ...s, proef: { ...proef, klaar: Date.now() } }, fail: `proefdraaien gestopt: ${waarom}` };
 }
@@ -585,7 +585,7 @@ export async function updateStep(svc: ClusterService, p: S, s: S, job?: { id: st
       const wie = mee.stil.map(place).join(", ");
       svc.event("update", wie ? `${wie} doet niet mee; de andere servers wachten daar niet langer op` : "Er is nu geen reserve; de update wacht daar niet langer op", "warn");
       const { meld } = await import("../meldingen/index.js"), { OWNER_ID } = await import("../users.js");
-      if (!p.naProef) meld(OWNER_ID, "cloud.server", { titel: "Je cloud is even weg voor een update", link: "bewaking", sleutel: `alleen:${p.version}`,
+      if (!p.naProef) meld(OWNER_ID, "cloud.server", { titel: "Je cloud is even weg voor een update", link: "instellingen/bewaking", sleutel: `alleen:${p.version}`,
         tekst: p.terug ? "Er doet een server niet mee. Je cloud gaat zonder hem terug naar de vorige versie. Hij is een paar minuten weg. Er wordt niets gewist."
           : "Er doet een server niet mee. Je cloud wacht daar niet langer op en haalt de nieuwste versie op. Hij is een paar minuten weg. Er wordt niets gewist." });
     }
