@@ -69,9 +69,11 @@ export function mollie(w: Wereld, d: Dienst = w.A) {
 }
 
 export const ZIN = "vier losse woorden hier";
-/** De beheerconsole van de klant, met een nieuwe kluis in een eigen map. */
+let eigenMap = "";
+/** De beheerconsole van de klant, met een nieuwe kluis in een eigen map (één per proces: de console leest de plek van de kluis maar één keer). */
 export async function klantConsole() {
-  const map = fs.mkdtempSync(path.join(os.tmpdir(), "klantreis-"));
+  const map = eigenMap ||= fs.mkdtempSync(path.join(os.tmpdir(), "klantreis-"));
+  fs.mkdirSync(map, { recursive: true });
   Object.assign(process.env, { EIGEN_VAULT: path.join(map, "kluis.json"), EIGEN_CONSOLE_LOCAL: "1", EIGEN_TEST_KIT_LOCAL: "1" });
   const { buildConsole } = await import("../../src/console/server.js");
   const app = await buildConsole();
