@@ -10,12 +10,13 @@ import { createZoekrecent } from "./zoekrecent.js";
  */
 export function createZoeken({ api, esc, me, openers }, delen) {
   const $ = (s, el = document) => el.querySelector(s), veld = $("#zoekQ"), lijst = $("#zoekLijst"), soorten = $("#zoekSoorten"), status = $("#zoekStatus"), pager = $("#zoekPager");
-  const st = { overal: false, q: "", soort: "", blad: 0, groepen: [], tellers: [] };
+  const st = { /** De cloud is er nu niet: dit komt uit wat op dit toestel staat (sw-zoeken.js). */ hier: false, overal: false, q: "", soort: "", blad: 0, groepen: [], tellers: [] };
   let beurt = 0, timer;
   // Eerst in de omgeving die open staat; met één tik overal.
   const omg = () => (st.overal ? null : delen.omgevingen.open());
   const recent = createZoekrecent({ api, esc, me, omgeving: () => delen.omgevingen.open()?.id });
   const waar = document.createElement("p"); waar.className = "muted zoek-waar"; soorten.after(waar);
+  const zonder = document.createElement("p"); zonder.className = "muted zoek-zonder"; zonder.hidden = true; zonder.textContent = "Zonder verbinding zoek je in wat op dit apparaat staat."; waar.after(zonder);
   waar.onclick = (e) => { if (e.target.closest("button")) { st.overal = !st.overal; st.blad = 0; zoek(); } };
   function tekenWaar() {
     const o = delen.omgevingen.open(); waar.hidden = !o || st.q.length < 2;
@@ -33,8 +34,9 @@ export function createZoeken({ api, esc, me, openers }, delen) {
     const p = new URLSearchParams({ q: st.q, aantal: st.soort ? perBlad() : 6, ...(omg() ? { omgeving: omg().id } : {}) });
     if (st.soort) { p.set("soort", st.soort); p.set("vanaf", st.blad * perBlad()); }
     try {
-      const { groepen, fotosVolgen } = await api("/api/zoeken?" + p);
+      const { groepen, fotosVolgen, offline } = await api("/api/zoeken?" + p);
       if (mijn !== beurt) return;
+      st.hier = !!offline;
       st.groepen = groepen;
       if (!st.soort) st.tellers = groepen.map(({ soort, titel, totaal }) => ({ soort, titel, totaal }));
       const stuk = groepen.filter((g) => g.fout).map((g) => g.titel);
@@ -42,7 +44,7 @@ export function createZoeken({ api, esc, me, openers }, delen) {
       if (fotosVolgen) fotosErbij(mijn);
     } catch (err) {
       if (mijn !== beurt) return;
-      st.groepen = st.tellers = [];
+      st.groepen = st.tellers = []; st.hier = false;
       teken(err.status === 404 ? "Je servers worden nog bijgewerkt. Zoeken in alles kan daarna." : err.message);
     }
   }
@@ -61,7 +63,7 @@ export function createZoeken({ api, esc, me, openers }, delen) {
     if (r.alleen === "app") r = { ...r, tekst: "In de app op je telefoon" };
     return `<button type="button" class="file-row" data-soort="${esc(g.soort)}" data-i="${i}">${r.beeld ? `<span class="tegel album"><img loading="lazy" src="/api/photos/${Number(r.beeld)}/thumb" alt=""></span>` : `<span class="tegel">${icoon(icon)}</span>`}<span class="grow"><b>${omg() ? "" : delen.omgevingen.stipVan(r.omgeving)}${esc(r.titel)}</b><small>${[wanneer, r.sub, r.tekst].filter(Boolean).map(esc).join(" · ")}</small></span></button>`;
   };
-  const foto = (r, i) => `<button type="button" class="zoek-foto" data-soort="fotos" data-i="${i}" aria-label="${esc(`${r.titel}, ${dag(r.datum)}`)}">${r.has_thumb ? `<img loading="lazy" src="/api/photos/${r.id}/thumb" alt="">` : `<span>${esc(r.titel)}</span>`}${r.is_video ? icoon("speel", "klein vol") : ""}</button>`;
+  const foto = (r, i) => `<button type="button" class="zoek-foto" data-soort="fotos" data-i="${i}" aria-label="${esc(`${r.titel}, ${dag(r.datum)}`)}">${r.has_thumb ? `<img loading="lazy" src="/api/photos/${r.id}/thumb${r.bewerkt ? `?v=${Number(r.bewerkt)}` : ""}" alt="">` : `<span>${esc(r.titel)}</span>`}${r.is_video ? icoon("speel", "klein vol") : ""}</button>`;
 
   /** Hoeveel regels per onderdeel: samen ongeveer één scherm, eerlijk verdeeld. */
   function verdeel(groepen) {
@@ -73,7 +75,7 @@ export function createZoeken({ api, esc, me, openers }, delen) {
   }
 
   function teken(tekst) {
-    status.textContent = tekst; status.hidden = !tekst;
+    status.textContent = tekst; status.hidden = !tekst; zonder.hidden = !st.hier || st.q.length < 2;
     const raak = st.groepen.filter((g) => g.items.length), aantal = verdeel(raak), knoppen = st.tellers.filter((t) => t.totaal);
     const laatst = st.q ? "" : recent.html((x, i) => regel(x, x.r, i));
     $("#zoekUitleg").hidden = !!(st.q || laatst);
@@ -119,6 +121,9 @@ export function createZoeken({ api, esc, me, openers }, delen) {
     try { await openResultaat(g.soort, r, g.items); }
     catch (err) { status.hidden = false; status.textContent = err.message; }
   };
+  /** De verbinding is terug: dezelfde vraag nog eens, nu aan je cloud. */
+  const terug = async () => { if (st.hier && st.q && !document.querySelector("#tab-zoeken").hidden && !(await delen.offline.files.weg())) { st.hier = false; zoek(); } };
+  addEventListener("online", terug); navigator.serviceWorker?.addEventListener("message", (e) => { if (e.data?.type === "offline-status") void terug(); });
   matchMedia("(max-width: 900px)").addEventListener("change", () => { if (st.q) { st.blad = 0; zoek(); } });
 
   return {

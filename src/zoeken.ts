@@ -5,7 +5,7 @@
  * eigen spullen, plus wat een ander deelt en wat is aangenomen. Een nieuw onderdeel meldt zich aan met
  * zoekbron(); geeft het bij een resultaat `naar` mee (een schermadres als "#notities/12"), dan opent het zoekscherm dat vanzelf.
  */
-import type { FastifyInstance } from "fastify";
+import type { FastifyInstance, FastifyRequest } from "fastify";
 import { db } from "./db.js";
 import { requireAuth, uid } from "./auth.js";
 import { integer, object, string } from "./apiContract.js";
@@ -19,7 +19,7 @@ import { ftsQuery } from "./mail/routes.js";
 import { expand, type EventRow } from "./calendar/recurrence.js";
 import { IN_BIJLAGE } from "./documenttekst.js";
 import { taalVan } from "./taal/index.js";
-import { kijker, plat, zoekWijzer, type Kijker } from "./wegwijzer/index.js";
+import { kijker, plat, wijzersMee, zoekWijzer, type Kijker } from "./wegwijzer/index.js";
 import { vertaalBericht } from "./taal/berichten.js";
 import { kaartTekst } from "./contacten/kaart.js";
 import { contactAccessSql } from "./contacten/boeken.js";
@@ -196,11 +196,14 @@ zoekbron({ soort: "instellingen", titel: "In de app", icoon: "weergave", zoek(_m
 
 export function zoekRoutes(app: FastifyInstance) {
   app.addHook("preHandler", requireAuth);
+  const inApp = (req: FastifyRequest) => / EigenCloudApp\//.test(req.headers["user-agent"] ?? "");
+  /** Alle schermen en instellingen in één keer, om ook zonder verbinding te kunnen vinden (web/sw-zoeken.js). */
+  app.get("/api/zoeken/wijzer", async (req) => wijzersMee(kijker(uid(req), { taal: taalVan(req), app: inApp(req) })));
   /** Zonder soort: van elk onderdeel de eerste paar. Met soort: één bladzijde van dat onderdeel. */
   app.get<{ Querystring: { q: string; soort?: string; aantal?: number; vanaf?: number; omgeving?: number } }>("/api/zoeken", {
     schema: { querystring: object({ q: string(200), soort: string(40), aantal: integer(1, 60), vanaf: integer(0, 100_000), omgeving: integer(0) }, ["q"]) },
   }, async (req, reply) => {
-    const me = uid(req), { soort: alleen, aantal = 6, vanaf = 0 } = req.query, taal = taalVan(req), hier = omgevingen(me).find((o) => o.id === req.query.omgeving), k = kijker(me, { taal, omgeving: hier?.id, app: / EigenCloudApp\//.test(req.headers["user-agent"] ?? "") }), zeg = (s: string) => vertaalBericht(taal, s, { los: true });
+    const me = uid(req), { soort: alleen, aantal = 6, vanaf = 0 } = req.query, taal = taalVan(req), hier = omgevingen(me).find((o) => o.id === req.query.omgeving), k = kijker(me, { taal, omgeving: hier?.id, app: inApp(req) }), zeg = (s: string) => vertaalBericht(taal, s, { los: true });
     if (alleen && !bronnen.some((b) => b.soort === alleen)) return reply.code(400).send({ error: "Dit onderdeel kan niet worden doorzocht" });
     // Alleen wat de cloud er zelf bij zette; een titel of naam van jou blijft wat hij is.
     const inTaal = (r: ReturnType<Zoekbron["zoek"]>) => ({ ...r, items: r.items.map((i) => ({ ...i, titel: EIGEN_TITEL.has(i.titel) ? zeg(i.titel) : i.titel, ...(i.sub ? { sub: i.sub.replace(/^klaar(?= ·|$)|^Aan (?=\S)/, (x) => zeg(x)) } : {}) })) });

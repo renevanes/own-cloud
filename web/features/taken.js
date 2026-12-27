@@ -40,7 +40,7 @@ export function createTaken({ api, esc, me, changed, gezin, omgevingen }) {
   const mensen = (id) => { const m = st.lists.find((l) => l.id === (id ?? null))?.mensen ?? []; return m.length > 1 ? m : []; };
 
   const perPage = () => (phoneScreen() ? Math.min(12, Math.max(4, Math.floor((innerHeight - 390) / 56))) : 100);
-  const inList = () => (/^\d+$/.test(kies.value) ? Number(kies.value) : null);
+  const inList = () => (/^-?\d+$/.test(kies.value) ? Number(kies.value) : null);
 
   /** Een lijst van een ander die je alleen mag bekijken. */
   const kijken = (id) => st.lists.find((l) => l.id === id)?.schrijven === false;
@@ -51,7 +51,8 @@ export function createTaken({ api, esc, me, changed, gezin, omgevingen }) {
     const groep = (titel, lijsten) => (lijsten.length ? `<optgroup label="${titel}">${lijsten.map((l) => `<option value="${l.id ?? "geen"}">${esc(l.naam)}${l.open ? ` (${l.open})` : ""}</option>`).join("")}</optgroup>` : "");
     const lijsten = hier.length > 1 || omg.open() ? groep("Lijsten", hier.filter((l) => !l.eigenaar)) + groep("Met je gedeeld", hier.filter((l) => l.eigenaar)) : "";
     kies.innerHTML = `<option value="alles">Alle taken</option><option value="vandaag">Vandaag en te laat</option>${st.lists.some((l) => mensen(l.id).length) ? '<option value="mij">Op mijn naam</option><option value="anderen">Op naam van een ander</option>' : ""}${lijsten}<option value="klaar">Afgevinkt</option>`;
-    kies.value = now; if (!kies.value) kies.value = "alles";
+    // Een lijst die je zonder verbinding maakte, heeft in je cloud een ander nummer gekregen.
+    kies.value = st.lists.find((l) => l.was === Number(now))?.id ?? now; if (!kies.value) kies.value = "alles";
     $("#taskListEdit").hidden = inList() === null;
   }
 
@@ -238,10 +239,10 @@ export function createTaken({ api, esc, me, changed, gezin, omgevingen }) {
     leave() { if (dialog.open) dialog.close(); },
     /** #taken, #taken/lijst-3, of #taken/12 om die taak meteen te openen (vanuit een melding of de zoekbalk). */
     async show(id) {
-      const lijst = /^lijst-(\d+)$/.exec(id ?? "")?.[1];
+      const lijst = /^lijst-(-?\d+)$/.exec(id ?? "")?.[1];
       if (lijst) { history.replaceState(null, "", "#taken"); await loadLists(); kies.value = lijst; st.page = 0; }
       await refresh();
-      if (!/^\d+$/.test(id ?? "")) return;
+      if (!/^-?\d+$/.test(id ?? "")) return;
       history.replaceState(null, "", "#taken"); // anders opent hij bij vernieuwen steeds opnieuw
       try { edit(await api(`/api/taken/${id}`)); } catch (err) { say(err.message); }
     },
