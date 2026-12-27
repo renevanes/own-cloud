@@ -1,6 +1,7 @@
 import { renderRules } from "./regels.js";
 import { createEditor } from "./opmaak.js";
 import { createSjablonen } from "./sjablonen.js";
+import { regelBijBericht } from "./ondertekening.js";
 import { icoon } from "/shared/iconen.js";
 import { plat } from "/shared/plat.js";
 import { phoneScreen } from "./fold.js";
@@ -56,10 +57,10 @@ export function suggestAddresses(input, { api }) {
   box.addEventListener("pointerdown", (e) => e.preventDefault());
   box.addEventListener("click", (e) => { const li = e.target.closest("[data-i]"); if (li) pick(Number(li.dataset.i)); });
 }
-export function createMailTools({ api, esc, reload, signature, labels, pickTime, comesBack, melding, postvakken, metTerugknop, nieuwsbrieven, wegwerp, bijlagen, omgevingen, gedrag }) {
+export function createMailTools({ api, esc, reload, signature, bedrijf, labels, pickTime, comesBack, melding, postvakken, metTerugknop, nieuwsbrieven, wegwerp, bijlagen, omgevingen, gedrag }) {
   const form = $("#composeForm"), dialog = $("#composeDlg");
   for (const name of ["to", "cc", "bcc"]) suggestAddresses(form.elements[name], { api });
-  const editor = createEditor(form.elements.text, $("#composeTools")), sjablonen = createSjablonen({ api, esc, editor, melding });
+  const editor = createEditor(form.elements.text, $("#composeTools")), sjablonen = createSjablonen({ api, esc, editor, melding }), onder = regelBijBericht(form, form.elements.text.nextElementSibling, { esc, haal: bedrijf });
   const fixed = document.createElement("button"); fixed.type = "button"; fixed.className = "ghost"; fixed.innerHTML = `${icoon("vraag")}Vaste antwoorden`; fixed.onclick = sjablonen.show;
   const attach = document.createElement("button"); attach.type = "button"; attach.className = "ghost"; attach.innerHTML = `${icoon("bijlage")}Bijlage`; attach.onclick = () => form.elements.files.click();
   const cloud = document.createElement("button"); cloud.type = "button"; cloud.className = "ghost"; cloud.innerHTML = `${icoon("map")}Uit je cloud`;
@@ -86,7 +87,7 @@ export function createMailTools({ api, esc, reload, signature, labels, pickTime,
     if (files.reduce((n, f) => n + f.size, 0) + savedAttachments.reduce((n, a) => n + sizeOf(a), 0) > MAX) throw new Error("Kies maximaal 25 MB aan bijlagen per bericht.");
     const attachments = [...savedAttachments, ...await Promise.all(files.map(async (f) => ({ filename: f.name, contentType: f.type, base64: await base64(f) })))];
     return { to: split(form.elements.to.value), cc: split(form.elements.cc.value), bcc: split(form.elements.bcc.value), subject: form.elements.subject.value, ...editor.content(),
-      replyToId: Number(form.elements.replyToId.value) || undefined, postvak: from === postvakken.eigen() ? undefined : from, van: van || undefined, attachments };
+      replyToId: Number(form.elements.replyToId.value) || undefined, postvak: from === postvakken.eigen() ? undefined : from, van: van || undefined, ...onder.keuze(), attachments };
   }
   function showCopies(on) { for (const name of ["cc", "bcc"]) form.elements[name].hidden = !on; $("#ccOpen").hidden = on; }
   $("#ccOpen").onclick = () => { showCopies(true); form.elements.cc.focus(); };
@@ -237,6 +238,7 @@ export function createMailTools({ api, esc, reload, signature, labels, pickTime,
   form.elements.from.onchange = async (e) => {
     const [id, adres = ""] = e.target.value.split(" "), chosen = Number(id), zelfde = chosen === from; from = chosen; van = adres;
     if (zelfde) return;
+    await onder.kies(chosen);
     if (zonder) return;
     const next = await signature(chosen);
     if (chosen !== from) return;
@@ -249,6 +251,7 @@ export function createMailTools({ api, esc, reload, signature, labels, pickTime,
     // Een bewaard concept heeft zijn handtekening al.
     zonder = gedrag().zonderHandtekening(pre);
     const sign = pre.draftId || zonder ? "" : await signature(from);
+    await onder.kies(from, pre.draftId ? !!pre.ondertekening : !zonder);
     clearTimeout(timer); unsaved = false; form.reset(); draftId = pre.draftId ?? crypto.randomUUID(); revision = pre.updated; sendKey = crypto.randomUUID(); lastSaved = ""; savedAttachments = pre.attachments ?? [];
     for (const key of ["to", "cc", "bcc", "subject", "replyToId"]) if (pre[key] !== undefined) form.elements[key].value = Array.isArray(pre[key]) ? pre[key].join(", ") : pre[key];
     editor.set((pre.voor ?? "") + sign + (pre.text ?? ""), pre.html); // voor: een voorstel van de assistent (voorstel.js)
@@ -267,4 +270,4 @@ export function createMailTools({ api, esc, reload, signature, labels, pickTime,
 }
 
 /** Hoe dit onderdeel in de app komt: zie index.js. */
-export const onderdeel = { maak: (c, delen) => createMailTools({ ...c, reload: c.reloadMail, signature: delen.gemak.signature, pickTime: delen.gemak.pickTime, comesBack: delen.gemak.comesBack, labels: delen.labels, postvakken: delen.postvakken, omgevingen: () => delen.omgevingen, nieuwsbrieven: () => delen.nieuwsbrieven, wegwerp: () => delen.wegwerp, bijlagen: () => delen.bijlagen, gedrag: () => delen.mailgedrag }) };
+export const onderdeel = { maak: (c, delen) => createMailTools({ ...c, reload: c.reloadMail, signature: delen.gemak.signature, bedrijf: delen.gemak.bedrijf, pickTime: delen.gemak.pickTime, comesBack: delen.gemak.comesBack, labels: delen.labels, postvakken: delen.postvakken, omgevingen: () => delen.omgevingen, nieuwsbrieven: () => delen.nieuwsbrieven, wegwerp: () => delen.wegwerp, bijlagen: () => delen.bijlagen, gedrag: () => delen.mailgedrag }) };

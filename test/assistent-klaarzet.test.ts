@@ -118,6 +118,11 @@ test("een voorstel voor een antwoord: alleen dit gesprek, met jouw keuze en een 
   // Met een handtekening onder je mail staat de naam er niet twee keer; staat er al een groet in, dan ook die niet.
   await call("PUT", "/api/mail/prefs", { signature: "Rene van Es\n06" }); assert.equal((await stel({ id, wat: "ja" })).json().na, "Liefs,");
   await call("PUT", "/api/mail/prefs", { signature: "Met vriendelijke groet,\nRene" }); assert.equal((await stel({ id, wat: "ja" })).json().na, "");
+  // De ondertekening van het bedrijf heeft zelf al een groet en je naam, en gaat voor op je eigen handtekening; laat je hem weg, dan staat de naam er wel weer.
+  await call("PUT", "/api/mail/prefs", { signature: "Rene van Es" }); assert.equal((await call("PUT", "/api/ondertekening", { naam: "Bakkerij", adres: "", telefoon: "", site: "", regel: "", voet: "", logo: "geen", wie: "voor" })).statusCode, 200);
+  assert.equal((await stel({ id, wat: "ja" })).json().na, "");
+  await call("PUT", "/api/settings/mailgedrag", { handtekening: "nieuw" }); assert.equal((await stel({ id, wat: "ja" })).json().na, "Liefs,\nRene"); await call("PUT", "/api/settings/mailgedrag", { handtekening: null });
+  assert.equal((await call("DELETE", "/api/ondertekening")).statusCode, 200);
   await call("PUT", "/api/mail/prefs", { signature: "" });
   assert.equal((await stel({ id })).statusCode, 400); assert.equal((await stel({ id: 99999, wat: "ja" })).statusCode, 404); assert.equal((await stel({ wat: "ja" })).statusCode, 400);
   assert.equal((await stel({ id, wat: "ja" }, lid)).statusCode, 404, "niet voor een ander");

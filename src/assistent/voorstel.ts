@@ -7,6 +7,7 @@ import { db } from "../db.js";
 import { isContact, mailgedrag } from "../mail/gedrag.js";
 import { mailPrefs } from "../mail/gemak.js";
 import { vasteAntwoorden } from "../mail/sjablonen.js";
+import { onderTekst } from "../ondertekening/kern.js";
 import { kanVersturen, mijnPostvakken } from "../postvakken/toegang.js";
 import { plat } from "../plat.js";
 import { getUser } from "../users.js";
@@ -67,7 +68,7 @@ export async function voorstel(me: number, w: Wens, o: { taal: string; ruimte: n
   const vorige = zelf?.aanhef && (!/\s/.test(zelf.aanhef) || (ander && plat(zelf.aanhef).includes(plat(ander)))) ? zelf.aanhef : "";
   const voor = !taal ? "" : vorige || (!ander ? zeg("Hallo,") : u ? zeg("Beste {0},", ander) : zeg("Hoi {0},", ander));
   // Staat er een handtekening onder je mail, dan hoeft de naam er niet twee keer onder, en een groet ook niet als die er al in staat.
-  const onder = mailgedrag.van(me).handtekening === "nieuw" ? "" : mailPrefs(kanVersturen(m.user_id) ? m.user_id : me).signature, regels = onder.split("\n").map((r) => r.trim());
+  const vak = kanVersturen(m.user_id) ? m.user_id : me, wil = mailgedrag.van(me).handtekening !== "nieuw", onder = onderTekst(vak, wil) ?? (wil ? mailPrefs(vak).signature : ""), regels = onder.split("\n").map((r) => r.trim());
   const groet = zelf?.groet || (u ? `${zeg("Met vriendelijke groet,")}\n${heel}` : `${zeg("Groet,")}\n${mijn}`);
   const na = !taal || regels.some((r) => h.GROET.test(r)) ? "" : onder.trim() ? groet.split("\n")[0] : groet;
 
