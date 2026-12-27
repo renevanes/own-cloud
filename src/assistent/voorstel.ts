@@ -11,7 +11,7 @@ import { kanVersturen, mijnPostvakken } from "../postvakken/toegang.js";
 import { plat } from "../plat.js";
 import { getUser } from "../users.js";
 import { assistentgedrag } from "./gedrag.js";
-import { antwoordTekst, LANG, type Toon, type Wat } from "./klaartekst.js";
+import { antwoordTekst, LANG, wens, type Toon, type Wat } from "./klaartekst.js";
 import { fail } from "./motor.js";
 import { netjes, zonderHerhaling } from "./samenvatten.js";
 import { zegIn } from "./zin.js";
@@ -71,6 +71,8 @@ export async function voorstel(me: number, w: Wens, o: { taal: string; ruimte: n
   const groet = zelf?.groet || (u ? `${zeg("Met vriendelijke groet,")}\n${heel}` : `${zeg("Groet,")}\n${mijn}`);
   const na = !taal || regels.some((r) => h.GROET.test(r)) ? "" : onder.trim() ? groet.split("\n")[0] : groet;
 
+  // Eén tik en verder niets: dan is de vaste zin het antwoord. Dat klopt altijd, is er meteen en werkt ook zonder model.
+  const vast = taal && wat !== "zelf" && !eigen && !basis && w.toon !== "uitgebreid" ? wens(zeg, wat, u) : undefined;
   const berichten = antwoordTekst(zeg, { mijn, ander: ander || m.from_name || adres || "?", onderwerp: m.subject ?? "", mail, eerder: oud.join("\n\n"), wat, eigen, toon: w.toon ?? "gewoon", u, stijl: o.stijl, sjabloon: basis.slice(0, 1500), anders: !taal });
-  return { berichten, max: LANG[w.toon ?? "gewoon"], temp: 0.2, voor, na, bron: [m.subject ?? "", mail, ...oud, eigen, basis].join("\n") };
+  return { berichten, max: LANG[w.toon ?? "gewoon"], temp: 0.2, bronnen: [], voor, na, vast, bron: [m.subject ?? "", mail, ...oud, eigen, basis].join("\n") };
 }

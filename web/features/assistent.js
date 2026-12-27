@@ -140,19 +140,19 @@ export function createAssistent({ api, esc, section, vandaag, openers, gedrag })
     const bij = stukje(b); bij(v); b.stop = new AbortController(); await opToestel(app, v, b.stop.signal, bij);
   }
 
-  /**
-   * Iets laten schrijven buiten het gesprek om: een voorstel voor een antwoord (voorstel.js) of het ochtendoverzicht (ochtend.js). Geeft
-   * { tekst, bron, voor, na }, of null als er geen model is. `vanzelf`: hij begon er zelf aan, en gaat dus nooit voor een vraag van jou.
-   */
+  /** Een antwoord op een mail laten schrijven, buiten het gesprek om (voorstel.js). Geeft { tekst, bron, voor, na, vast }, of null als je stopte. */
   let schrijft = null;
-  async function schrijf(klaar, { bij = () => {}, rem = new AbortController(), vanzelf = false } = {}) {
+  async function schrijf(klaar, { bij, rem }) {
     if (!st.cloud) await laad();
-    const waar = plek(); if (!waar || (vanzelf && (st.bezig || schrijft))) return null;
+    const waar = plek(), uit = { tekst: "" }, vraag = { vraag: "antwoord", klaar }, stuk = ({ t, ...rest }) => { Object.assign(uit, rest); if (t) uit.tekst += t; bij(uit); };
+    // Een antwoord met één tik is meestal een vaste zin (`vast`): die is er meteen, en daar hoeft geen model voor te draaien.
+    const v = waar === "cloud" && (klaar.eigen || klaar.sjabloon) ? null : await api("/api/assistent/vraag", { method: "POST", body: vraag }); if (rem.signal.aborted) return null;
+    if (v?.vast) { stuk(v); stuk({ t: v.vast }); return uit; }
+    if (!waar) throw new Error("Hiervoor heeft de assistent een taalmodel nodig. Dat zet je aan bij Instellingen, Assistent.");
     if (st.bezig) stop(); schrijft?.abort(); schrijft = rem;
-    const uit = { tekst: "" }, vraag = { vraag: klaar.soort, tz: tz(), klaar }, stuk = ({ t, ...rest }) => { Object.assign(uit, rest); if (t) uit.tekst += t; bij(uit); };
     try {
       if (waar === "cloud") await vraagCloud(vraag, rem.signal, stuk);
-      else { const v = await api("/api/assistent/vraag", { method: "POST", body: vraag }); if (rem.signal.aborted) return null; stuk(v); if (uit.bron !== undefined) await opToestel(app, v, rem.signal, stuk); }
+      else { stuk(v); if (uit.bron !== undefined) await opToestel(app, v, rem.signal, stuk); }
       if (uit.bron === undefined) throw new Error("Je servers worden nog bijgewerkt. De assistent kan dit daarna.");
       return uit;
     } finally { if (schrijft === rem) schrijft = null; }
@@ -267,7 +267,7 @@ export function createAssistent({ api, esc, section, vandaag, openers, gedrag })
       <h3 data-state="${soorten.filter(([s]) => aan(s)).length}/${soorten.length}">Wat hij mag lezen</h3><div class="phone-block">${soorten.map(([s, [naam]]) => `<label class="switch"><input type="checkbox" data-soort="${s}" ${aan(s) ? "checked" : ""}><span><b>${naam}</b></span></label>`).join("")}</div>
       <h3 data-state="${LENGTE[c.mijn.lengte]}">Hoe hij antwoordt</h3><form class="form narrow-form" id="aiMijn"><div class="seg">${Object.entries(LENGTE).map(([k, n]) => `<label><input type="radio" name="lengte" value="${k}" ${k === c.mijn.lengte ? "checked" : ""}> ${n}</label>`).join("")}</div>
         <label>Over jou<textarea name="over" rows="3" maxlength="500" placeholder="Bijvoorbeeld: ik woon in Utrecht en heb twee kinderen.">${esc(over)}</textarea><small>Dit weet hij dan bij elke vraag.</small></label><button class="primary">Opslaan</button></form>
-      <h3 data-state="${gedrag().is("ochtend", "uit") && gedrag().is("antwoord", "nee") ? "Uit" : "Aan"}">Wat hij klaarzet</h3><div id="aiKlaar"></div><form class="form narrow-form" id="aiStijl"><label>Hoe jij schrijft<textarea name="stijl" rows="2" maxlength="500" placeholder="Bijvoorbeeld: kort en vrolijk, zonder moeilijke woorden.">${esc(c.mijn.stijl ?? "")}</textarea><small>Daar houdt hij rekening mee in een voorstel. De aanhef en de groet neemt hij over van je vorige mail aan diezelfde persoon.</small></label><button class="primary">Opslaan</button></form>
+      <h3 data-state="${gedrag().is("ochtend", "nee") && gedrag().is("antwoord", "nee") ? "Uit" : "Aan"}">Wat hij klaarzet</h3><div id="aiKlaar"></div><form class="form narrow-form" id="aiStijl"><label>Hoe jij schrijft<textarea name="stijl" rows="2" maxlength="500" placeholder="Bijvoorbeeld: kort en vrolijk, zonder moeilijke woorden.">${esc(c.mijn.stijl ?? "")}</textarea><small>Daar houdt hij rekening mee in een voorstel. De aanhef en de groet neemt hij over van je vorige mail aan diezelfde persoon.</small></label><button class="primary">Opslaan</button></form>
       ${c.mijn.onthoud ? `<h3 data-state="${c.mijn.onthoud.length || "Niets"}">Wat hij onthoudt</h3><div>${c.mijn.onthoud.length ? `<ul class="feature-list">${c.mijn.onthoud.map((x, i) => `<li><span class="grow">${esc(x)}</span><button type="button" class="ghost" data-vergeet="${i}" aria-label="Vergeten: ${esc(x)}">Vergeten</button></li>`).join("")}</ul>` : ""}<p class="muted">Zeg in een gesprek bijvoorbeeld: Onthoud dat ik geen vlees eet.</p></div>` : ""}`;
     root.insertAdjacentHTML("beforeend", `<h3 data-state="${zwevendAan() ? "Aan" : "Uit"}">Zwevend icoon</h3><div class="phone-block"><label class="switch"><input type="checkbox" id="aiZwevend" ${zwevendAan() ? "checked" : ""}><span><b>Icoon op elk scherm</b><small>Opent de assistent over het scherm waar je bent. Geldt voor dit toestel.</small></span></label></div>`);
     root.querySelector("#aiKlaar").replaceWith(gedrag().vak); gedrag().toon();

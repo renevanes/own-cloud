@@ -1,7 +1,7 @@
 /**
- * Het ochtendoverzicht op Vandaag. De cloud verzamelt de feiten (afspraken, taken, mail die op je antwoord wacht) en maakt er gewone zinnen
- * van; het taalmodel mag daar daarna één verhaal van maken. Zonder model, of als dat iets schrijft wat niet klopt, zie je de feiten zelf.
- * Er wordt niets van bewaard en er gaat geen melding uit.
+ * Het ochtendoverzicht op Vandaag: afspraken, taken en mail die op je antwoord wacht, in een paar gewone zinnen. Met vaste regels en zonder
+ * taalmodel. Dat is geprobeerd met de modellen die de app aanbiedt (27-12-2026, motor/proef.mjs): die maakten er vaak iets van wat niet klopte
+ * ("Eten bij oma is te laat"), ook met een voorbeeld en een strenge controle erna. Er wordt niets van bewaard en er gaat geen melding uit.
  */
 import { db } from "../db.js";
 import { expand, utcToWall, wallToUtc, type EventRow } from "../calendar/recurrence.js";
@@ -9,18 +9,15 @@ import { calendarAccessSql, takenAccessSql } from "../delen/toegang.js";
 import { inOmgevingSql } from "../omgevingen/index.js";
 import { formatDay } from "../taken/store.js";
 import { streek } from "../taal/index.js";
-import { getUser } from "../users.js";
 import { assistentgedrag } from "./gedrag.js";
 import type { Soort } from "./gegevens.js";
-import { ochtendTekst } from "./klaartekst.js";
-import { fail } from "./motor.js";
 import { wachtend, type Wachtend } from "./wachtend.js";
 import { zegIn } from "./zin.js";
 
 const DAG = 864e5;
 export interface Vraagt { tz: string; taal: string; soorten: Soort[]; nu?: number; omgeving?: number; /** Agenda's die op dit toestel verborgen zijn. */ zonder?: number[] }
 interface Afspraak { titel: string; start: number; eind: number; heel: boolean }
-export interface Feiten { dag: string; zinnen: string[]; wacht: Wachtend[]; afspraken: Afspraak[] }
+export interface Feiten { dag: string; zinnen: string[]; wacht: Wachtend[] }
 
 /** Wat er vandaag nog komt of nu bezig is. */
 function agenda(me: number, o: Vraagt, nu: number, dag0: number): Afspraak[] {
@@ -39,7 +36,7 @@ export async function feiten(me: number, o: Vraagt): Promise<Feiten> {
   const nu = o.nu ?? Date.now(), dag0 = Math.floor(utcToWall(nu, o.tz) / DAG) * DAG, dag = formatDay(dag0), zeg = zegIn(o.taal), mag = new Set(o.soorten), keuze = assistentgedrag.van(me), zinnen: string[] = [];
   const klok = (ms: number) => new Date(utcToWall(ms, o.tz)).toISOString().slice(11, 16), en = (l: string[]) => new Intl.ListFormat(streek(o.taal), { type: "conjunction" }).format(l);
   const wacht = mag.has("mail") && keuze.wacht === "ja" ? await wachtend(me, { nu, omgeving: o.omgeving }) : [];
-  if (keuze.ochtend === "uit") return { dag, zinnen, wacht, afspraken: [] };
+  if (keuze.ochtend === "nee") return { dag, zinnen, wacht };
 
   const alles = mag.has("agenda") ? agenda(me, o, nu, dag0) : [], heel = alles.filter((a) => a.heel), los = alles.filter((a) => !a.heel), nuBezig = los.filter((a) => a.start <= nu), straks = los.filter((a) => a.start > nu);
   if (nuBezig.length) zinnen.push(zeg("Nu bezig: {0}, tot {1}.", en(nuBezig.map((a) => a.titel)), klok(Math.max(...nuBezig.map((a) => a.eind)))));
@@ -60,20 +57,5 @@ export async function feiten(me: number, o: Vraagt): Promise<Feiten> {
   if (wacht.length === 1) zinnen.push(wacht[0].onderwerp ? zeg("{0} wacht op je antwoord over {1}.", namen[0], wacht[0].onderwerp) : zeg("{0} wacht op je antwoord.", namen[0]));
   else if (namen.length === 1) zinnen.push(zeg("{0} wacht op je antwoord op {1} mails.", namen[0], wacht.length));
   else if (namen.length) zinnen.push(namen.length <= 3 ? zeg("{0} wachten op je antwoord.", en(namen)) : zeg("{0}, {1} en nog {2} anderen wachten op je antwoord.", namen[0], namen[1], namen.length - 2));
-  return { dag, zinnen, wacht, afspraken: straks };
-}
-
-/** Wat iemand vroeg, zonder adressen en lange nummers: die hoeven niet in een overzicht en kunnen van een oplichter zijn. */
-const veilig = (t: string) => t.replace(/https?:\/\/\S+|www\.\S+|\S+@\S+/gi, "").replace(/(?:\+|\d)[\d ()-]{6,}\d/g, "").replace(/\s+/g, " ").trim().slice(0, 180);
-
-export async function ochtend(me: number, o: Vraagt) {
-  if (assistentgedrag.van(me).ochtend !== "schrijft") throw fail(409, "Het overzicht staat uit of toont alleen de feiten");
-  const f = await feiten(me, o), zeg = zegIn(o.taal), nu = o.nu ?? Date.now(); if (!f.zinnen.length) throw fail(409, "Er is vandaag niets te vertellen");
-  const klok = (ms: number) => new Date(utcToWall(ms, o.tz)).toISOString().slice(11, 16);
-  const regels = [...f.zinnen, ...(f.afspraken.length > 2 ? f.afspraken.slice(1, 5).map((a) => `${klok(a.start)} ${a.titel}`) : []),
-    // Wat een onbekende schrijft gaat niet mee; van wie je kent wel, want juist daar gaat het om.
-    ...f.wacht.filter((w) => w.bekend).slice(0, 3).map((w) => zeg("{0} vraagt in een mail: {1}", w.wie, veilig(w.vraag))).filter((r) => r.length > 20)];
-  const wanneer = `${new Date(nu).toLocaleDateString(streek(o.taal), { timeZone: o.tz, weekday: "long", day: "numeric", month: "long" })}, ${klok(nu)}`;
-  const berichten = ochtendTekst(zeg, { naam: getUser(me)?.name.split(/\s+/)[0] || zeg("de gebruiker"), nu: wanneer, regels });
-  return { berichten, max: 160, temp: 0.2, bron: `${getUser(me)?.name ?? ""}\n${wanneer}\n${regels.join("\n")}` };
+  return { dag, zinnen, wacht };
 }

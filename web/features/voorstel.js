@@ -22,17 +22,16 @@ function createVoorstel({ api, esc, me, post, metTerugknop }, delen) {
   const naam = "Antwoord voorstellen";
 
   async function open(m) {
-    if (!(await delen.assistent.kan())) return delen.zwevend.open(); // daar staat hoe je hem aanzet
-    const vaste = await api("/api/mail/templates").catch(() => []), vraag = zinnen(m.body_text ?? "").find((z) => isVraag(z));
-    st = { m, wat: null, tekst: "", rem: null, toon: delen.assistentgedrag.alles().toon };
+    const kan = await delen.assistent.kan(), vaste = kan ? await api("/api/mail/templates").catch(() => []) : [], vraag = zinnen(m.body_text ?? "").find((z) => isVraag(z));
+    st = { m, kan, wat: null, tekst: "", rem: null, toon: delen.assistentgedrag.alles().toon };
     dlg.innerHTML = `<div class="row"><h2 class="grow">${naam}</h2><button type="button" class="ghost" data-dicht>Sluiten</button></div>
       <p class="voorstel-vraag"><b>${esc(m.from_name || m.from_addr)}</b> ${esc(vraag ?? m.subject ?? "")}</p><p class="voorstel-vrij muted" hidden></p>
       <div class="chips voorstel-keuzes" role="group" aria-label="Wat wil je antwoorden?">${Object.entries(KEUZES).map(([k, n]) => `<button type="button" data-wat="${k}" aria-pressed="false" data-geen-icoon>${n}</button>`).join("")}</div>
-      <form class="voorstel-zelf"><input name="eigen" maxlength="500" placeholder="Bijvoorbeeld: woensdag kan wel" aria-label="Wat hij erbij moet zeggen" autocomplete="off" enterkeyhint="go"><button class="primary icoonknop" aria-label="Schrijven">${icoon("schrijf")}</button></form>
-      <div class="voorstel-hoe"><select name="toon" aria-label="Hoe lang">${Object.entries(TOON).map(([k, n]) => `<option value="${k}" ${k === st.toon ? "selected" : ""}>${n}</option>`).join("")}</select>${vaste.length ? `<select name="sjabloon" aria-label="Vast antwoord als basis"><option value="">Zonder vast antwoord</option>${vaste.map((t) => `<option value="${esc(t.id)}">${esc(t.name)}</option>`).join("")}</select>` : ""}</div>
-      <div class="voorstel-uit" aria-live="polite" hidden></div><p class="muted voorstel-let" hidden></p><p class="error" role="alert"></p>
-      <p class="muted voorstel-uitleg"><small>Hij leest alleen deze mail en verstuurt niets. Dat doe je zelf, nadat je het hebt nagelezen.</small></p>
-      <div class="row voorstel-doen" hidden><button type="button" class="ghost" data-stop hidden>Stoppen</button><button type="button" class="ghost" data-opnieuw hidden>Opnieuw</button><button type="button" class="primary" data-gebruik hidden>Zet in mijn antwoord</button></div>`;
+      ${kan ? `<form class="voorstel-zelf"><input name="eigen" maxlength="500" placeholder="Bijvoorbeeld: woensdag kan wel" aria-label="Wat hij erbij moet zeggen" autocomplete="off" enterkeyhint="go"><button class="primary icoonknop" aria-label="Schrijven">${icoon("schrijf")}</button></form>
+      <div class="voorstel-hoe"><select name="toon" aria-label="Hoe lang">${Object.entries(TOON).map(([k, n]) => `<option value="${k}" ${k === st.toon ? "selected" : ""}>${n}</option>`).join("")}</select>${vaste.length ? `<select name="sjabloon" aria-label="Vast antwoord als basis"><option value="">Zonder vast antwoord</option>${vaste.map((t) => `<option value="${esc(t.id)}">${esc(t.name)}</option>`).join("")}</select>` : ""}</div>` : ""}
+      <div class="voorstel-uit" aria-live="polite" hidden></div><p class="error" role="alert"></p>
+      <p class="muted voorstel-uitleg"><small>${kan ? "Hij leest alleen deze mail en verstuurt niets. Dat doe je zelf, nadat je het hebt nagelezen." : "Je krijgt een vaste zin en verstuurt hem zelf. Met een eigen taalmodel schrijft hij ook uit wat je erbij wilt zeggen."}${kan ? "" : ` <a href="#instellingen/assistent">Taalmodel aanzetten</a>`}</small></p>
+      <div class="voorstel-doen" hidden><p class="muted voorstel-let" hidden></p><div class="row"><button type="button" class="ghost" data-stop hidden>Stoppen</button><button type="button" class="ghost" data-opnieuw hidden>Opnieuw</button><button type="button" class="primary" data-gebruik hidden>Zet in mijn antwoord</button></div></div>`;
     dlg.showModal(); metTerugknop(dlg); void vrij(m);
   }
 
@@ -46,22 +45,22 @@ function createVoorstel({ api, esc, me, post, metTerugknop }, delen) {
 
   const heel = (o) => [o.voor, kern(o.tekst), o.na].filter(Boolean).join("\n\n");
   function toon(bezig) {
-    for (const [s, aan] of [["[data-stop]", bezig], ["[data-opnieuw]", !bezig && st.wat], ["[data-gebruik]", !bezig && st.tekst], [".voorstel-uit", bezig || st.tekst], [".voorstel-doen", bezig || st.wat], [".voorstel-uitleg", !bezig && !st.tekst]]) $(s).hidden = !aan;
+    for (const [s, aan] of [["[data-stop]", bezig], ["[data-opnieuw]", !bezig && st.wat && !st.vast], ["[data-gebruik]", !bezig && st.tekst], [".voorstel-uit", bezig || st.tekst], [".voorstel-doen", bezig || st.wat], [".voorstel-uitleg", !bezig && !st.tekst]]) $(s).hidden = !aan;
     for (const b of dlg.querySelectorAll("[data-wat]")) b.setAttribute("aria-pressed", String(b.dataset.wat === st.wat));
   }
   async function schrijf(wat) {
-    const hier = st, eigen = $("[name=eigen]").value.trim(), sjabloon = $("[name=sjabloon]")?.value; st.rem?.abort();
+    const hier = st, eigen = $("[name=eigen]")?.value.trim(), sjabloon = $("[name=sjabloon]")?.value; st.rem?.abort();
     if (wat === "zelf" && !eigen && !sjabloon) return $("[name=eigen]").focus();
-    const rem = (st.rem = new AbortController()), nu = () => st === hier && st.rem === rem && dlg.open; Object.assign(st, { wat, tekst: "" });
+    const rem = (st.rem = new AbortController()), nu = () => st === hier && st.rem === rem && dlg.open; Object.assign(st, { wat, tekst: "", vast: "" });
     const uit = $(".voorstel-uit"), let_ = $(".voorstel-let"); $(".error").textContent = ""; let_.hidden = true; uit.textContent = "Aan het lezen…"; uit.classList.add("muted"); toon(true); uit.scrollIntoView({ block: "nearest" });
     try {
-      const o = await delen.assistent.schrijf({ soort: "antwoord", id: st.m.id, wat, toon: $("[name=toon]").value, ...(eigen ? { eigen } : {}), ...(sjabloon ? { sjabloon } : {}) }, { rem, bij: (x) => { if (nu() && kern(x.tekst)) { uit.classList.remove("muted"); uit.textContent = st.tekst = heel(x); } } });
+      const o = await delen.assistent.schrijf({ id: st.m.id, wat, toon: $("[name=toon]")?.value ?? "gewoon", ...(eigen ? { eigen } : {}), ...(sjabloon ? { sjabloon } : {}) }, { rem, bij: (x) => { if (nu() && kern(x.tekst)) { uit.classList.remove("muted"); uit.textContent = st.tekst = heel(x); } } });
       if (!nu()) return;
       if (!o || !kern(o.tekst)) { st.tekst = ""; $(".error").textContent = "Er kwam geen voorstel. Probeer het opnieuw, of zeg er iets bij."; }
       else {
-        uit.textContent = st.tekst = heel(o); const mis = vreemd(kern(o.tekst), o.bron);
+        uit.textContent = st.tekst = heel(o); st.vast = o.vast; const mis = o.vast ? [] : vreemd(kern(o.tekst), o.bron);
         // Een klein model bedenkt soms zelf een dag of tijd. Dat zie je hier, voordat het in je mail staat.
-        let_.textContent = [mis.length ? `Kijk dit na, het staat niet in de mail: ${mis.slice(0, 4).join(", ")}.` : "Lees het na, een eigen model vergist zich soms.", INVULLEN.test(st.tekst) ? "Vul zelf in wat tussen haken staat." : ""].filter(Boolean).join(" "); let_.hidden = false;
+        let_.textContent = [mis.length ? `Kijk dit na, het staat niet in de mail: ${mis.slice(0, 4).join(", ")}.` : o.vast ? (st.kan ? "Zeg er hierboven iets bij, dan schrijft hij het uit." : "") : "Lees het na, een eigen model vergist zich soms.", INVULLEN.test(st.tekst) ? "Vul zelf in wat tussen haken staat." : ""].filter(Boolean).join(" "); let_.hidden = !let_.textContent;
       }
     } catch (err) { if (!nu()) return; if (!rem.signal.aborted) $(".error").textContent = err.message; }
     toon(false); if (!st.tekst) uit.hidden = true;
@@ -73,6 +72,7 @@ function createVoorstel({ api, esc, me, post, metTerugknop }, delen) {
   dlg.addEventListener("submit", (e) => { e.preventDefault(); void schrijf(st.wat ?? "zelf"); });
   dlg.addEventListener("change", (e) => { if (e.target.tagName === "SELECT" && (st.wat || e.target.name === "sjabloon" && e.target.value)) void schrijf(st.wat ?? "zelf"); });
   dlg.addEventListener("click", async (e) => {
+    const naar = e.target.closest("a"); if (naar) { e.preventDefault(); await dicht(); location.hash = naar.hash; return; }
     const b = e.target.closest("button"); if (!b) return; const d = b.dataset;
     if ("dicht" in d) return dlg.close();
     if (d.wat) return schrijf(d.wat);

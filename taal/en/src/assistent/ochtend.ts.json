@@ -15,8 +15,5 @@
  "{0} wacht op je antwoord.": "{0} is waiting for your reply.",
  "{0} wacht op je antwoord op {1} mails.": "{0} is waiting for your reply to {1} emails.",
  "{0} wachten op je antwoord.": "{0} are waiting for your reply.",
- "{0}, {1} en nog {2} anderen wachten op je antwoord.": "{0}, {1} and {2} others are waiting for your reply.",
- "Het overzicht staat uit of toont alleen de feiten": "The overview is off or shows only the facts",
- "Er is vandaag niets te vertellen": "There is nothing to tell today",
- "{0} vraagt in een mail: {1}": "{0} asks in an email: {1}"
+ "{0}, {1} en nog {2} anderen wachten op je antwoord.": "{0}, {1} and {2} others are waiting for your reply."
 }

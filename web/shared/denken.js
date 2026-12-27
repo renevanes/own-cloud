@@ -5,8 +5,8 @@
 export async function inCloud(vraag, signaal, bij) {
   const stel = () => fetch("/api/assistent/antwoord", { method: "POST", signal: signaal, headers: { "Content-Type": "application/json" }, body: JSON.stringify(vraag) });
   let r = await stel();
-  // Net op Stoppen getikt: de cloud heeft even nodig om de vorige vraag los te laten. Wat hij uit zichzelf schrijft, dringt niet voor.
-  for (let n = 0; r.status === 429 && vraag.klaar?.soort !== "ochtend" && n < 10; n++) { await new Promise((klaar) => { setTimeout(klaar, 300); }); r = await stel(); }
+  // Net op Stoppen getikt: de cloud heeft even nodig om de vorige vraag los te laten.
+  for (let n = 0; r.status === 429 && n < 10; n++) { await new Promise((klaar) => { setTimeout(klaar, 300); }); r = await stel(); }
   if (!r.ok || !r.body) throw new Error((await r.json().catch(() => ({}))).error ?? "De assistent is nu niet bereikbaar.");
   const lezer = r.body.pipeThrough(new TextDecoderStream()).getReader(); let buf = "", af = false;
   for (;;) {

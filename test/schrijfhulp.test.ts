@@ -2,7 +2,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 // @ts-expect-error: gewone JavaScript van de webapp
-import { INVULLEN, kern, overzicht, vreemd } from "../web/shared/schrijfhulp.js";
+import { INVULLEN, kern, vreemd } from "../web/shared/schrijfhulp.js";
 // @ts-expect-error: gewone JavaScript van de webapp
 import { isAutomaat, isVraag } from "../web/shared/mailidee.js";
 
@@ -20,12 +20,6 @@ test("een dag, tijd, bedrag of adres dat nergens stond valt op, een andere schri
   assert.deepEqual(vreemd("Ja, dinsdagochtend om 9.30 kom ik, 2 uur is goed, 12.50 ook. Ik bel om 14 uur. Zie https://a.test/x.", bron), []);
   assert.deepEqual(vreemd("Woensdag om 10:30 kan ook, voor 15 euro. Zie https://b.test en mail x@b.test.", bron), ["https://b.test", "x@b.test.", "10:30", "15", "Woensdag"]);
   assert.deepEqual(vreemd("Volgende week lukt het niet.", ""), []); assert.deepEqual(vreemd("Tomorrow, or Friday?", "Can you come on Friday?"), ["Tomorrow"]);
-});
-
-test("een overzicht zie je alleen als het klopt en af is", () => {
-  const bron = "woensdag 23 december, 08:10\nVandaag heb je één afspraak: Tandarts om 15:00.\nEr zijn 3 taken voor vandaag.";
-  assert.equal(overzicht("**Goedemorgen!** Om 15:00 heb je de tandarts.\nEr wachten 3 taken.", bron), "Goedemorgen! Om 15:00 heb je de tandarts. Er wachten 3 taken.");
-  for (const fout of ["Om 16:00 heb je de tandarts, en dat is het.", "Om 15:00 heb je de tandarts en daarna", "Prima dag.", "Je hebt [aantal] taken voor vandaag staan.", "Morgen heb je de tandarts om 15:00.", `Om 15:00 de tandarts. ${"En verder is het rustig. ".repeat(30)}`, "", undefined]) assert.equal(overzicht(fout, bron), "");
 });
 
 test("iets om zelf in te vullen", () => { assert.ok(INVULLEN.test("Ik kom op [invullen] langs.")); assert.ok(INVULLEN.test("I'll come on [fill in: day].")); assert.ok(!INVULLEN.test("Zie [1] en [bijlage].")); });

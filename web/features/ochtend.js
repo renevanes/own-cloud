@@ -1,66 +1,42 @@
 import { icoon } from "/shared/iconen.js";
 import { haal as uitLade, lees, zet } from "/shared/lade.js";
-import { overzicht } from "/shared/schrijfhulp.js";
-import { tijd } from "/shared/weergave.js";
 import { melding } from "./melding.js";
 
-const BEWAAR = "ochtendoverzicht", HALF_UUR = 30 * 6e4;
-/** Zo vaak schrijft hij het op één dag hooguit uit zichzelf opnieuw. Daarna, en tussendoor, zie je de feiten. */
-const KEREN = 4;
+const BEWAAR = "ochtendoverzicht";
 /** Zoveel mails tegelijk in het venster; de rest komt met een tik. */
 const PER_KEER = 4;
 
 /**
- * Het ochtendoverzicht op Vandaag: een paar zinnen over je dag, en welke mail op je antwoord wacht. De feiten komen van je cloud
- * (src/assistent/ochtend.ts) en kloppen altijd. Kies je dat (assistentgedrag.js), dan maakt de assistent er een verhaaltje van; wat hij schrijft staat alleen op dit
- * toestel, op slot, en verandert er iets aan je dag of schrijft hij iets wat niet klopt, dan zie je weer de feiten.
+ * Het ochtendoverzicht op Vandaag: een paar zinnen over je dag, en welke mail op je antwoord wacht. Alles komt van je cloud, met vaste regels
+ * (src/assistent/ochtend.ts en wachtend.ts). Of je het voor vandaag wegtikte, onthoudt alleen dit toestel.
  */
 function createOchtend({ api, esc, post, metTerugknop, me }, delen) {
   const dlg = document.createElement("dialog"); dlg.id = "wachtDlg"; dlg.className = "dlg"; document.body.append(dlg);
   const gedrag = () => delen.assistentgedrag, naam = () => `${BEWAAR}:${me()?.id}`, blok = () => document.querySelector("#dagOchtend");
-  let nu = null, rust = 0, bezig = false;
+  let nu = null;
 
-  const sleutel = (f) => JSON.stringify([f.zinnen, f.wacht.map((w) => w.id)]);
-  const stand = () => { const s = lees(naam(), {}); return s.dag === nu?.dag ? s : {}; };
-  const bij = (w) => zet(naam(), { ...stand(), ...w, dag: nu.dag });
+  const weggetikt = () => { const s = lees(naam(), {}); return !!s.weg && s.dag === nu?.dag; };
   const opTijd = () => { const uur = new Date().getHours(); return uur >= 4 && uur < Number(gedrag().alles().tot); };
 
-  /** De feiten van nu. Loopt mee met de rest van Vandaag (vandaag.js), en zet zo nodig de assistent aan het werk. */
+  /** Het overzicht van nu. Loopt mee met de rest van Vandaag (vandaag.js). */
   async function haal() {
     const vraag = new URLSearchParams({ tz: Intl.DateTimeFormat().resolvedOptions().timeZone, zonder: delen.gezin.verborgen().join(",") });
-    const [f] = await Promise.all([api(`/api/assistent/ochtend?${vraag}`), uitLade(naam(), {})]);
-    nu = f; void vanzelf(); return f;
-  }
-
-  async function vanzelf() {
-    const s = stand(); if (!nu.zinnen.length || !gedrag().is("ochtend", "schrijft") || !opTijd() || s.weg || s.sleutel === sleutel(nu)) return;
-    if (document.hidden || Date.now() < rust || (s.keer ?? 0) >= KEREN || Date.now() - (s.om ?? 0) < HALF_UUR) return;
-    try { await schrijf(true); } catch { rust = Date.now() + 5 * 6e4; /* geen model, geen verbinding of iets anders ging voor: straks weer */ }
-  }
-  async function schrijf(zelf = false) {
-    if (bezig) return; bezig = true; const van = nu, k = sleutel(van); teken();
-    try {
-      const o = await delen.assistent.schrijf({ soort: "ochtend", zonder: delen.gezin.verborgen().slice(0, 200) }, { vanzelf: zelf });
-      if (!o) { rust = Date.now() + 5 * 6e4; return; }
-      // Niet te vertrouwen? Dan blijft de tekst leeg en staan de feiten er.
-      await bij({ sleutel: k, tekst: overzicht(o.tekst, o.bron, van.zinnen), om: Date.now(), keer: (stand().keer ?? 0) + 1 });
-    } finally { bezig = false; teken(); delen.vandaag.teken(); }
+    [nu] = await Promise.all([api(`/api/assistent/ochtend?${vraag}`), uitLade(naam(), {})]);
   }
 
   /** Tekent het blok; false als er niets te vertellen is. */
   function teken() {
     const el = blok(), f = nu; if (!el || !f) return false;
-    const s = stand(), vol = f.zinnen.length && opTijd() && !s.weg && !gedrag().is("ochtend", "uit"), af = vol && gedrag().is("ochtend", "schrijft") && s.sleutel === sleutel(f), eigen = af && s.tekst, n = f.wacht.length;
+    const vol = f.zinnen.length && opTijd() && !weggetikt(), n = f.wacht.length;
     if (!vol && !n) { el.replaceChildren(); return false; }
-    el.innerHTML = `${vol ? `<p class="ochtend-tekst">${esc(eigen || f.zinnen.join(" "))}</p>` : ""}<div class="ochtend-onder">${n ? `<button type="button" class="ghost" data-wacht>${icoon("antwoord")}${n === 1 ? "1 wacht op antwoord" : `${n} wachten op antwoord`}</button>` : ""}
-      ${vol ? `<small class="muted">${bezig ? "De assistent schrijft…" : eigen ? `Geschreven om ${tijd(s.om)}` : af ? "Zijn tekst klopte niet helemaal, dus dit zijn de vaste zinnen." : ""}</small><span>${gedrag().is("ochtend", "schrijft") ? `<button type="button" class="ghost icoonknop" data-opnieuw aria-label="Opnieuw schrijven" ${bezig ? "disabled" : ""}>${icoon("ververs")}</button>` : ""}<button type="button" class="ghost icoonknop" data-weg aria-label="Vandaag niet meer tonen">${icoon("sluit")}</button></span>` : ""}</div>`;
+    el.innerHTML = `${vol ? `<p class="ochtend-tekst">${esc(f.zinnen.join(" "))}</p><button type="button" class="ghost icoonknop" data-weg aria-label="Vandaag niet meer tonen">${icoon("sluit")}</button>` : ""}${n ? `<button type="button" class="ghost" data-wacht>${icoon("antwoord")}${n === 1 ? "1 wacht op antwoord" : `${n} wachten op antwoord`}</button>` : ""}`;
     return true;
   }
   async function tik(e) {
     const b = e.target.closest("button"); if (!b) return;
     if ("wacht" in b.dataset) return toonLijst();
-    if ("weg" in b.dataset) { await bij({ weg: true }); delen.vandaag.teken(); return melding("Het overzicht is weg tot morgen.", async () => { await bij({ weg: false }); delen.vandaag.teken(); }); }
-    try { if (await delen.assistent.kan()) await schrijf(); else await delen.zwevend.open(); } catch (err) { melding(err.message); }
+    const zetWeg = async (weg) => { await zet(naam(), { dag: nu.dag, weg }); delen.vandaag.teken(); };
+    await zetWeg(true); melding("Het overzicht is weg tot morgen.", () => zetWeg(false));
   }
 
   // ───────── Mail die op je antwoord wacht ─────────

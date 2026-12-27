@@ -4,7 +4,7 @@
  *
  *   /vraag     maakt van een vraag wat het model moet lezen; de telefoon rekent daarna zelf
  *   /antwoord  doet dat ook, en laat het model op deze server antwoorden (als stroom, stukje voor stukje)
- *   /ochtend   de feiten voor het overzicht op Vandaag en welke mail op je antwoord wacht, zonder model (klaarzet.ts)
+ *   /ochtend   het overzicht op Vandaag en welke mail op je antwoord wacht, zonder model (klaarzet.ts)
  */
 import { Readable } from "node:stream";
 import type { FastifyInstance, FastifyRequest } from "fastify";
@@ -23,8 +23,9 @@ import { antwoord, fail, motorKan, stopMotor, wachtrij, type Bericht } from "./m
 import { aanrader, drainModel, gekozen, geheugen, inGebruik, kiesModel, MODELLEN, opvolger, past, stand, stopOphalen } from "./modellen.js";
 import { meldNieuwer } from "./nieuwer.js";
 import { openOmgeving } from "../omgevingen/index.js";
-import { klaarBody, klaarRoutes, klaarTekst, type Klaar } from "./klaarzet.js";
+import { klaarBody, klaarRoutes } from "./klaarzet.js";
 import { MAX_DELEN, samenvatting, STUKKEN, type Over } from "./samenvatten.js";
+import { voorstel, type Wens } from "./voorstel.js";
 import { spraakRonde, spraakRoutes, spraakStand, stopSpraak } from "./spraak.js";
 
 const boolean = { type: "boolean" };
@@ -53,7 +54,7 @@ function onthouden(l: string[]): string {
   return uit.join("\n");
 }
 
-type Vraag = { vraag: string; gesprek?: { rol: "ik" | "assistent"; tekst: string }[]; tz?: string; over?: Over; klaar?: Klaar };
+type Vraag = { vraag: string; gesprek?: { rol: "ik" | "assistent"; tekst: string }[]; tz?: string; over?: Over; klaar?: Wens };
 const vraagBody = object({ vraag: { ...string(4000), minLength: 1 }, tz: string(100), gesprek: list(object({ rol: { enum: ["ik", "assistent"] }, tekst: string(8000) }, ["rol", "tekst"]), 40),
   over: object({ soort: { enum: STUKKEN }, id: string(60), deel: integer(0, MAX_DELEN), punten: list(string(2000), MAX_DELEN) }, ["soort", "id"]), klaar: klaarBody }, ["vraag"]);
 
@@ -77,16 +78,15 @@ Je kunt alleen lezen en schrijven in dit gesprek: je kunt niets versturen, wijzi
   return { berichten, bronnen: g.bronnen, max: LENGTE[m.lengte], temp: g.bronnen.length ? 0.1 : 0.4 }; // bij vragen over je gegevens liever letterlijk dan mooi
 }
 
-/** Een vraag over al je gegevens, of (met `over`) een samenvatting van één stuk, of (met `klaar`) iets wat hij voor je klaarzet. `snel`: mag het model per keer wat meer lezen? */
+/** Een vraag over al je gegevens, of (met `over`) een samenvatting van één stuk, of (met `klaar`) een voorstel voor een antwoord op een mail. `snel`: mag het model per keer wat meer lezen? */
 async function klaarzetten(req: FastifyRequest, b: Vraag, snel: boolean) {
-  if (b.klaar) return klaarTekst(req, b.klaar, { tz: b.tz, ruimte: snel ? 5000 : 2500, ...mijn(uid(req)) });
+  if (b.klaar) return voorstel(uid(req), b.klaar, { taal: taalVan(req), ruimte: snel ? 5000 : 2500, stijl: mijn(uid(req)).stijl });
   if (b.over) return samenvatting(uid(req), b.over, { tz: checkZone(b.tz || "Europe/Amsterdam"), ruimte: snel ? 6000 : 3000, taal: taalVan(req) });
   const over = await notitiesOverBinnen(uid(req), b.vraag, 4000);
   return opstellen(uid(req), b, snel ? 3600 : 2400, undefined, taalVan(req), inApp(req), over, openOmgeving(req, uid(req)));
 }
 const inApp = (req: FastifyRequest) => / EigenCloudApp\//.test(req.headers["user-agent"] ?? "");
-/** Wie er nu een antwoord krijgt. Het ochtendoverzicht schrijft hij uit zichzelf: dat stopt zodra je zelf iets vraagt. */
-const bezig = new Map<number, { stop: AbortController; vanzelf: boolean }>();
+const bezig = new Set<number>();
 export function assistentRoutes(app: FastifyInstance) {
   app.addHook("preHandler", requireAuth);
   const wijzigbaar = () => { const why = runtime.featuresBlocked(); if (why) throw fail(503, why); };
@@ -128,10 +128,9 @@ export function assistentRoutes(app: FastifyInstance) {
     if (!gekozen()) throw fail(409, "De assistent staat nog niet aan in je cloud");
     if (!motorKan()) throw fail(501, "De assistent werkt niet op dit soort server");
     if (!model) throw fail(409, "Het model voor de assistent wordt nog opgehaald");
-    const loopt = bezig.get(me), stop = new AbortController(), beurt = { stop, vanzelf: req.body.klaar?.soort === "ochtend" }, los = () => { if (bezig.get(me) === beurt) bezig.delete(me); };
-    if (loopt && (!loopt.vanzelf || beurt.vanzelf)) throw fail(429, "De assistent is nog bezig met je vorige vraag");
-    loopt?.stop.abort(); bezig.set(me, beurt);
-    const v = await klaarzetten(req, req.body, model.kernen > 1).catch((e) => { los(); throw e; });
+    if (bezig.has(me)) throw fail(429, "De assistent is nog bezig met je vorige vraag");
+    bezig.add(me);
+    const v = await klaarzetten(req, req.body, model.kernen > 1).catch((e) => { bezig.delete(me); throw e; }), stop = new AbortController();
     const uit = new Readable({ read() {}, destroy(e, klaar) { stop.abort(); klaar(e); } });
     const stuur = (o: object) => { if (!uit.destroyed) uit.push(`data: ${JSON.stringify(o)}\n\n`); };
     maakPlaats();
@@ -140,7 +139,7 @@ export function assistentRoutes(app: FastifyInstance) {
     const leeft = setInterval(() => { if (!uit.destroyed) uit.push(": ..\n\n"); }, 10_000);
     void antwoord(model, v.berichten, v, (t) => stuur({ t }), stop.signal)
       .then((r) => stuur({ klaar: true, ...r }), (e: Error & { statusCode?: number }) => { if (!e.statusCode) console.error("assistent:", e.message); stuur({ fout: vertaalBericht(taalVan(req), e.statusCode ? e.message : "De assistent kon geen antwoord geven. Probeer het opnieuw.") }); })
-      .finally(() => { clearInterval(leeft); los(); if (!uit.destroyed) uit.push(null); });
+      .finally(() => { clearInterval(leeft); bezig.delete(me); if (!uit.destroyed) uit.push(null); });
     return reply.type("text/event-stream; charset=utf-8").header("X-Accel-Buffering", "no").send(uit);
   });
 

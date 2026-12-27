@@ -17,5 +17,9 @@
  "Je bent vrij: {0}": "You are free: {0}",
  "Er kwam geen voorstel. Probeer het opnieuw, of zeg er iets bij.": "No suggestion came. Try again, or add something.",
  "Kijk dit na, het staat niet in de mail: {0}.": "Check this, it is not in the email: {0}.",
- "Vul zelf in wat tussen haken staat.": "Fill in what is in brackets yourself."
+ "Vul zelf in wat tussen haken staat.": "Fill in what is in brackets yourself.",
+ "Lees het na, een eigen model vergist zich soms.": "Read it through, your own model sometimes makes mistakes.",
+ "Je krijgt een vaste zin en verstuurt hem zelf. Met een eigen taalmodel schrijft hij ook uit wat je erbij wilt zeggen.": "You get a fixed sentence and send it yourself. With your own language model it also writes out what you want to add.",
+ "Taalmodel aanzetten": "Turn on a language model",
+ "Zeg er hierboven iets bij, dan schrijft hij het uit.": "Add something above and it writes it out."
 }
