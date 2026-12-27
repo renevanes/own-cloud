@@ -176,7 +176,7 @@ export function createMeldingen({ api, esc, section, openers, message }) {
       ${heeft("vooraf") ? `<label>Afspraak zonder eigen herinnering<select name="vooraf">${opties(k.vooraf === null || k.vooraf in VOORAF ? VOORAF : { ...VOORAF, [k.vooraf]: `${k.vooraf} minuten vooraf` }, k.vooraf)}</select></label>` : ""}
       ${agendas.length > 1 ? `<details class="fold"><summary>Welke agenda's</summary>${agendas.map((a) => `<label class="check"><input type="checkbox" data-agenda="${a.id}" ${k.agendasUit.includes(a.id) ? "" : "checked"}> ${esc(a.name)}</label>`).join("")}</details>` : ""}
       ${heeft("van") ? `<label>Van wie<select name="van">${opties(VAN, k.van)}</select></label>` : ""}
-      ${heeft("belangrijk") ? `<details class="fold" ${k.van === "gekozen" ? "open" : ""}><summary>Bepaalde afzenders</summary>${afzenders("belangrijk", "Altijd een melding van", "oma@voorbeeld.nl of @school.nl")}${afzenders("nooit", "Nooit een melding van", "nieuws@winkel.nl")}</details>` : ""}
+      ${heeft("belangrijk") ? `<details class="fold" ${k.van === "gekozen" ? "open" : ""}><summary>Bepaalde afzenders</summary>${afzenders("belangrijk", "Altijd een melding van", "Bijvoorbeeld oma@voorbeeld.nl of @school.nl")}${afzenders("nooit", "Nooit een melding van", "Bijvoorbeeld nieuws@winkel.nl")}</details>` : ""}
       <p class="error" role="alert"></p>
       <div class="row"><button type="button" class="ghost" data-proef>Proef sturen</button>${app?.meldingGeluid ? '<button type="button" class="ghost" data-geluid>Geluid</button>' : ""}<span class="grow"></span><button class="primary">Klaar</button></div>
       ${s.anders ? '<button type="button" class="link" data-terug>Terug naar standaard</button>' : ""}</form>`;

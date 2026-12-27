@@ -64,8 +64,8 @@ export async function renderAanbieder(msg) {
       <label>Bedrijfsnaam<input name="name" required value="${esc(co.name ?? "")}"></label>
       <label>E-mailadres van de eigenaar<input type="email" name="email" required value="${esc(co.email ?? "")}"></label>
       <details ${(co.kvk || co.vat || (co.address ?? []).length) && !telefoon() ? "open" : ""}><summary>Gegevens voor facturen (kan later)</summary><div class="fields" style="margin-top:10px">
-      <label>Adres<textarea name="address" rows="2" placeholder="Blaak 10&#10;3011 TA Rotterdam">${esc((co.address ?? []).join("\n"))}</textarea></label>
-      <div class="row"><label>KvK-nummer<input name="kvk" inputmode="numeric" value="${esc(co.kvk ?? "")}"></label><label>Btw-nummer<input name="vat" placeholder="NL001234567B01" value="${esc(co.vat ?? "")}"></label></div>
+      <label>Adres<textarea name="address" rows="2" placeholder="Bijvoorbeeld:&#10;Blaak 10&#10;3011 TA Rotterdam">${esc((co.address ?? []).join("\n"))}</textarea></label>
+      <div class="row"><label>KvK-nummer<input name="kvk" inputmode="numeric" value="${esc(co.kvk ?? "")}"></label><label>Btw-nummer<input name="vat" placeholder="Bijv. NL001234567B01" value="${esc(co.vat ?? "")}"></label></div>
       <div class="row"><label>Btw-percentage op je facturen<input name="vatPercent" inputmode="decimal" value="${esc(co.vatPercent ?? "21")}"><small>Je prijzen zijn inclusief deze btw.</small></label></div>
       <label class="check"><input type="checkbox" name="enforce" ${co.enforce ? "checked" : ""}> Extra servers van klanten echt uitzetten<small>De Dienst kijkt elk uur of een klant meer servers draait dan zijn bundel toestaat. Uit: je krijgt alleen een melding.</small></label>
       </div></details>
@@ -102,12 +102,12 @@ export async function renderAanbieder(msg) {
       <h3 style="margin:0">Mail versturen${heb(ac.smtp)}</h3>${uitleg(config?.mailRelay ? A_HELP.smtp : A_HELP.smtpZelf)}
       ${regelKnop("mail", "Regel de mail via Scaleway")}
       ${config?.mailRelay ? `<label class="check"><input type="checkbox" name="smtpCloud" ${!ac.smtp || ac.smtpFromCloud ? "checked" : ""}> Via de mail van mijn eigen cloud${ac.smtpFromCloud ? ` (${esc(ac.smtp)})` : ""}</label>` : ""}
-      <div class="row">${field("smtpUrl", "Andere mailserver", "", `placeholder="${ac.smtp && !ac.smtpFromCloud ? `Nu ${esc(ac.smtp)}; leeg = zo laten` : "smtp://gebruiker:wachtwoord@smtp.tem.scaleway.com:587"}"`)}${field("mailFrom", "Afzender", ac.mailFrom, 'type="email"')}</div>
+      <div class="row">${field("smtpUrl", "Andere mailserver", "", `placeholder="${ac.smtp && !ac.smtpFromCloud ? `Nu ${esc(ac.smtp)}; leeg = zo laten` : "Bijv. smtp://gebruiker:wachtwoord@smtp.tem.scaleway.com:587"}"`)}${field("mailFrom", "Afzender", ac.mailFrom, 'type="email"')}</div>
       <details ${(ac.openproviderUser || ac.adresUrl) && !telefoon() ? "open" : ""}><summary>Optioneel: domeinen verkopen en gratis adressen</summary><div class="fields" style="margin-top:10px">
         <small class="muted">${A_HELP.openprovider}</small>
         <div class="row">${field("openproviderUser", "Openprovider-gebruiker", ac.openproviderUser)}${field("openproviderPass", "Wachtwoord", ac.openproviderPass, 'type="password"')}</div>
         <small class="muted">${A_HELP.adres}</small>
-        ${field("adresUrl", "Adressendienst", ac.adresUrl, 'placeholder="https://adressen.eigencloud.nl"')}
+        ${field("adresUrl", "Adressendienst", ac.adresUrl, 'placeholder="Bijvoorbeeld https://adressen.eigencloud.nl"')}
       </div></details>
       <details ${(ac.upcloudToken || ac.hetznerToken) && !telefoon() ? "open" : ""}><summary>Optioneel: servers bij UpCloud of Hetzner</summary><div class="fields" style="margin-top:10px">
         ${uitleg(A_HELP.servers)}
@@ -138,13 +138,13 @@ export async function renderAanbieder(msg) {
   }
   if (a.step === "adres") {
     box.innerHTML = `${head}<form class="fields panel" id="af"><p class="muted" style="margin:0">Op dit adres vinden je klanten en de app je Dienst, en log je in op het beheer.</p>
-      <label>Adres van je Dienst<input name="url" value="${esc(a.url ?? "")}" placeholder="dienst.jouwbedrijf.nl" autocapitalize="off" spellcheck="false" required></label>
+      <label>Adres van je Dienst<input name="url" value="${esc(a.url ?? "")}" placeholder="Bijvoorbeeld dienst.jouwbedrijf.nl" autocapitalize="off" spellcheck="false" required></label>
       ${a.server ? `<p class="note warn" style="margin:0">Een nieuw adres gaat pas in na <b>Opnieuw opzetten</b>.</p>` : ""}
       <div id="aDns" class="fields"></div>
       <details ${a.adressen && !telefoon() ? "open" : ""}><summary>Ook de gratis-adressendienst draaien</summary><div class="fields" style="margin-top:10px">
         ${uitleg(A_HELP.adressen)}
         <label class="check"><input type="checkbox" name="adrAan" ${a.adressen ? "checked" : ""}> Ja, draai de gratis-adressendienst op de server van mijn Dienst</label>
-        <div class="row"><label>Gedeelde zone<input name="adrZone" value="${esc(a.adressen?.zone ?? "")}" placeholder="eigencloud.nl" autocapitalize="off" spellcheck="false"></label>
+        <div class="row"><label>Gedeelde zone<input name="adrZone" value="${esc(a.adressen?.zone ?? "")}" placeholder="Bijv. eigencloud.nl" autocapitalize="off" spellcheck="false"></label>
           <label>deSEC-token voor die zone<input name="adrToken" value="${esc(a.adressen?.desecToken ?? "")}" autocomplete="off" autocapitalize="off" spellcheck="false"></label></div>
         <label>Adres van de adressendienst<input name="adrHost" value="${esc(a.adressen?.host ?? a.defaultAdressenHost ?? "")}" autocapitalize="off" spellcheck="false"><small>Dit adres komt in de DNS op dezelfde manier als dat van je Dienst. Andere Diensten vinden het via de lijst van aanbieders ("adressen" op de standaardregel).</small></label>
         ${a.server ? `<p class="note warn" style="margin:0">Aan- of uitzetten gaat in na <b>Opnieuw opzetten</b>.</p>` : ""}

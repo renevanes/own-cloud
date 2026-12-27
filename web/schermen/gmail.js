@@ -19,8 +19,8 @@ const gmailLoopt = (s) => gmail.mode === "naast" && s.initialSync?.total > 0 && 
 function gcalRow(c = { name: "", url: "" }) {
   const li = document.createElement("div");
   li.className = "cal-row";
-  li.innerHTML = `<label>Naam<input name="gcalName" value="${esc(c.name)}" placeholder="bijv. Werk"></label>
-    <label>Geheim iCal-adres<input name="gcalUrl" value="${esc(c.url)}" placeholder="https://calendar.google.com/calendar/ical/…/basic.ics" spellcheck="false"></label>
+  li.innerHTML = `<label>Naam<input name="gcalName" value="${esc(c.name)}" placeholder="Bijvoorbeeld Werk"></label>
+    <label>Geheim iCal-adres<input name="gcalUrl" value="${esc(c.url)}" placeholder="Bijv. https://calendar.google.com/…/basic.ics" spellcheck="false"></label>
     <button type="button" class="ghost danger" title="Niet meer volgen" aria-label="Niet meer volgen">${icoon("sluit")}</button>`;
   $("button", li).onclick = () => li.remove();
   $("#gcalRows").append(li);

@@ -93,7 +93,7 @@ async function renderKosten(msg) {
     ${k.overBudget ? `<p class="note warn">De geschatte kosten (${eur(k.total)}) zijn hoger dan je budget van ${eur(k.budget)} per maand.</p>` : ""}
     <ul class="items">${k.providers.length ? k.providers.map((p) => `<li><span class="flag">${FLAGS[home(p.id)] ?? icoon("bon")}</span><b>${esc(p.name)}</b><span class="sub">${esc(sub(p))}</span><span class="end">${eur(p.total)}</span></li>`).join("") : `<li><span></span><span class="muted">Nog niets dat geld kost</span></li>`}
       <li><span></span><b>Totaal per maand</b><span class="sub">${k.complete ? "" : "Van een deel is de prijs onbekend; dat telt niet mee. "}${k.budget != null ? `Budget ${eur(k.budget)}` : "Geen budget ingesteld"}</span><span class="end"><b>${eur(k.total)}</b></span></li></ul>
-    <form class="fields" id="budgetForm"><label>Budget per maand in euro<input name="budget" inputmode="decimal" autocomplete="off" placeholder="bijvoorbeeld 25" value="${k.budget != null ? esc(String(k.budget).replace(".", ",")) : ""}"><small class="muted">Kom je erboven, dan krijg je een melding per mail. Leeg laten: geen budget.</small></label>
+    <form class="fields" id="budgetForm"><label>Budget per maand in euro<input name="budget" inputmode="decimal" autocomplete="off" placeholder="Bijvoorbeeld 25" value="${k.budget != null ? esc(String(k.budget).replace(".", ",")) : ""}"><small class="muted">Kom je erboven, dan krijg je een melding per mail. Leeg laten: geen budget.</small></label>
       <div><button class="btn">Budget opslaan</button></div></form>
     <p class="msg ${msg?.ok ? "ok" : ""}" id="kmsg">${esc(msg?.text ?? "")}</p>`;
   foldPhone(box);

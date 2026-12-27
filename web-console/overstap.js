@@ -73,7 +73,7 @@ export async function renderOverstap(msg) {
         <label>Bedrijf (optioneel)<input name="company"></label>
         <div class="row"><label>Straat<input name="street" required></label><label style="flex:0 0 110px">Nummer<input name="number" required></label></div>
         <div class="row"><label style="flex:0 0 140px">Postcode<input name="zipcode" required></label><label>Plaats<input name="city" required></label></div>
-        <div class="row"><label>Land<input name="country" value="NL" maxlength="2" required></label><label>Telefoon<input name="phone" type="tel" placeholder="+31 6 12345678" required></label></div>
+        <div class="row"><label>Land<input name="country" value="NL" maxlength="2" required></label><label>Telefoon<input name="phone" type="tel" placeholder="Bijv. +31 6 12345678" required></label></div>
         <label>E-mailadres<input name="email" type="email" required value="${esc(v.email ?? "")}"></label></div>` : ""}
       <label class="check"><input type="checkbox" name="terms" required><span>Ik ga akkoord met de ${brand?.termsUrl ? `<a href="${esc(brand.termsUrl)}" target="_blank" rel="noopener">algemene voorwaarden</a>` : "algemene voorwaarden"} van ${esc(v.naarNaam)}</span></label>
       ${bedenktijdRegel(v.naar)}

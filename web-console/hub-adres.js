@@ -15,7 +15,7 @@ export function hubAdressen(pane, a) {
     ${x?.link ? `<div><button class="btn" id="hAdrOpen">Uitgegeven adressen bekijken ${icoon("extern", "klein ext")}</button></div>` : ""}
     <form class="fields panel" id="hf" data-titel="Aan, uit en instellingen">
       <label class="check"><input type="checkbox" name="adrAan" ${a.adressen ? "checked" : ""}> De gratis-adressendienst draait op de server van mijn Dienst</label>
-      <div class="row"><label>Gedeelde zone<input name="adrZone" value="${esc(a.adressen?.zone ?? "")}" placeholder="eigencloud.nl" autocapitalize="off" spellcheck="false"></label>
+      <div class="row"><label>Gedeelde zone<input name="adrZone" value="${esc(a.adressen?.zone ?? "")}" placeholder="Bijv. eigencloud.nl" autocapitalize="off" spellcheck="false"></label>
         <label>deSEC-token voor die zone<input name="adrToken" value="${esc(a.adressen?.desecToken ?? "")}" autocomplete="off" autocapitalize="off" spellcheck="false"></label></div>
       <label>Adres van de adressendienst<input name="adrHost" value="${esc(a.adressen?.host ?? a.defaultAdressenHost ?? "")}" autocapitalize="off" spellcheck="false"></label>
       <p class="note warn" style="margin:0">Aan- of uitzetten, of een ander adres, gaat in na <b>Opnieuw opzetten</b> (Server en back-ups).</p>
@@ -72,7 +72,7 @@ export function dnsChooser(box, a, urlInput = null) {
     $("[data-dnsf]", box).innerHTML = sel.value === "cloud" ? `<small class="muted">Je cloud zet het record zodra de server er is. Het adres moet dan onder ${esc(config?.domain ?? "het domein van je cloud")} vallen.</small>`
       : sel.value === "handmatig" ? `<small class="muted">Na het opzetten zie je welk A-record je bij je DNS-aanbieder moet zetten. Krijgt de server een ander IP-adres, dan pas je het zelf aan.</small>`
       : `${o.keyHelp ? `<small class="muted">${esc(o.keyHelp)}</small>` : ""}
-        <label>Domein bij ${esc(dnsLabel(o.id))}<input name="dnsZone" value="${esc(link?.provider === o.id ? link.zone : a.defaultZone ?? zoneOf(urlInput?.value) ?? "")}" placeholder="jouwbedrijf.nl" autocapitalize="off" spellcheck="false"><small>Het domein waar het adres van je Dienst onder valt.</small></label>
+        <label>Domein bij ${esc(dnsLabel(o.id))}<input name="dnsZone" value="${esc(link?.provider === o.id ? link.zone : a.defaultZone ?? zoneOf(urlInput?.value) ?? "")}" placeholder="Bijvoorbeeld jouwbedrijf.nl" autocapitalize="off" spellcheck="false"><small>Het domein waar het adres van je Dienst onder valt.</small></label>
         ${fieldInputs(o.fields, { optional: o.fields.every((fl) => fl.optional || known(o, fl.key)), placeholder: (k) => hint(o, k) })}`;
   };
   sel.onchange = draw;

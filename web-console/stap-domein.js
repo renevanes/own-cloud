@@ -174,7 +174,7 @@ export function stepMail() {
       <details class="kort" id="relayServer"><summary>Server, poort en SPF-regel</summary><div class="fields" style="margin-top:10px">
       <div class="row"><label>Server<input name="host" required></label><label style="flex:0 0 110px">Poort<input name="port" type="number" required></label></div>
       <label class="check"><input type="checkbox" name="secure"> Versleuteld vanaf het begin (poort 465)</label>
-      <label>Extra SPF-regel<input name="spf" placeholder="bijv. include:spf.brevo.com"><small>Je relay vermeldt welke regel er in je DNS bij moet; je cloud zet hem er zelf in.</small></label></div></details>
+      <label>Extra SPF-regel<input name="spf" placeholder="Bijvoorbeeld include:spf.brevo.com"><small>Je relay vermeldt welke regel er in je DNS bij moet; je cloud zet hem er zelf in.</small></label></div></details>
       <div class="row"><label>Gebruikersnaam<input name="user" autocomplete="off"></label><label>Wachtwoord<input name="password" type="password" autocomplete="off" ${r ? 'placeholder="ongewijzigd"' : ""}></label></div>
       ${config.alertEmail ? `<label class="check"><input type="checkbox" name="test" checked> Stuur een testbericht naar ${esc(config.alertEmail)}</label>` : ""}
       <p class="msg"></p>

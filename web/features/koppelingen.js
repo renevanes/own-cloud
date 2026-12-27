@@ -45,7 +45,7 @@ export function createKoppelingen({ api, esc, section }, delen) {
     open(`${kop("Koppeling toevoegen")}${soorten.map((s) => `<h4>${SOORT[s][0]}</h4><ul class="files-acts">${data.diensten.filter((d) => d.soort === s && !d.elders).map((d) => rij(`data-dienst="${esc(d.id)}"`, SOORT[s][1], d.naam, "")).join("")}</ul>`).join("")}`);
     dialog.querySelectorAll("[data-dienst]").forEach((b) => { b.onclick = () => nieuw(dienst(b.dataset.dienst)); });
   }
-  const invoer = (v, k) => `<label>${esc(v.naam)}<input name="${esc(v.id)}" ${v.geheim ? 'type="password"' : v.adres ? 'inputmode="url"' : ""} maxlength="4000" autocomplete="off" spellcheck="false" ${v.optioneel || (v.geheim && k) ? "" : "required"} placeholder="${esc(v.geheim && k ? "Ongewijzigd" : v.voorbeeld ?? "")}" value="${esc(k?.velden[v.id] ?? "")}">${v.uitleg ? `<small>${esc(v.uitleg)}</small>` : ""}</label>`;
+  const invoer = (v, k) => `<label>${esc(v.naam)}<input name="${esc(v.id)}" ${v.geheim ? 'type="password"' : v.adres ? 'inputmode="url"' : ""} maxlength="4000" autocomplete="off" spellcheck="false" ${v.optioneel || (v.geheim && k) ? "" : "required"} placeholder="${esc(v.geheim && k ? "Ongewijzigd" : v.voorbeeld ? `Bijv. ${v.voorbeeld}` : "")}" value="${esc(k?.velden[v.id] ?? "")}">${v.uitleg ? `<small>${esc(v.uitleg)}</small>` : ""}</label>`;
   /** De app bij deze dienst is er al, van jezelf of van de eigenaar van je cloud: dan log je meteen in. Een aanmelding die nog open stond gaat verder. */
   async function inloggen(d) {
     const nog = data.koppelingen.find((k) => k.dienst === d.id && k.vanMij && k.aanmelden && !k.gelukt), k = nog ?? await api("/api/koppelingen", { method: "POST", body: { dienst: d.id, velden: {}, zelfde: true } });

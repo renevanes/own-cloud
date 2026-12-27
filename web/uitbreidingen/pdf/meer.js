@@ -113,7 +113,7 @@ export function maakMeer({ api, esc, laadPdfjs }) {
 
   /** Elk deel wordt een eigen bestand naast deze pdf. De pdf zelf blijft zoals hij is. */
   function splits(bytes, aantal, naam, map) {
-    venster("Splitsen", `<form><p class="pb-uitleg muted" role="status">Elk deel wordt een eigen bestand. Deze pdf blijft zoals hij is.</p><label>Welke delen? Er zijn ${aantal} bladzijden.<input name="v" autocomplete="off" placeholder="1-3, 4-6"></label><p class="muted">Laat het leeg om van elke bladzijde een eigen bestand te maken.</p><p class="error" role="alert"></p><div class="row"><span class="grow"></span><button class="primary">Splitsen</button></div></form>`);
+    venster("Splitsen", `<form><p class="pb-uitleg muted" role="status">Elk deel wordt een eigen bestand. Deze pdf blijft zoals hij is.</p><label>Welke delen? Er zijn ${aantal} bladzijden.<input name="v" autocomplete="off" placeholder="Bijvoorbeeld 1-3, 4-6"></label><p class="muted">Laat het leeg om van elke bladzijde een eigen bestand te maken.</p><p class="error" role="alert"></p><div class="row"><span class="grow"></span><button class="primary">Splitsen</button></div></form>`);
     const mijn = beurt, form = $("form"); form.elements.v.focus();
     form.onsubmit = async (e) => {
       e.preventDefault(); const lijst = delen(form.elements.v.value, aantal), fout = $(".error"), knop = $(".primary"); if (!lijst) { fout.textContent = "Schrijf het zo: 1-3, 4-6"; return; }

@@ -221,7 +221,7 @@ function maak({ api, esc, root }) {
     voor() { schuif(-1); teken(); }, na() { schuif(1); teken(); },
     weg() { stap(bladen.filter((_, i) => !gekozen.has(i))); gekozen = new Set(); teken(); },
     kies() {
-      vraag(`<form><h3>Bladzijden kiezen</h3><label>Welke? Er zijn er ${bladen.length}.<input name="v" required autocomplete="off" placeholder="1-3, 5, 8-"></label><p class="error" role="alert"></p><div class="row"><span class="grow"></span><button type="button" class="ghost" data-close>Annuleren</button><button class="primary">Kiezen</button></div></form>`);
+      vraag(`<form><h3>Bladzijden kiezen</h3><label>Welke? Er zijn er ${bladen.length}.<input name="v" required autocomplete="off" placeholder="Bijvoorbeeld 1-3, 5, 8-"></label><p class="error" role="alert"></p><div class="row"><span class="grow"></span><button type="button" class="ghost" data-close>Annuleren</button><button class="primary">Kiezen</button></div></form>`);
       const form = $("form", dlg); form.elements.v.focus();
       form.onsubmit = (e) => { e.preventDefault(); const r = bereik(form.elements.v.value, bladen.length); if (!r) { $(".error", dlg).textContent = "Schrijf het zo: 1-3, 5, 8-"; return; } gekozen = new Set(r); dlg.close(); teken(); };
     },

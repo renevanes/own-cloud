@@ -80,6 +80,8 @@ Lijsten waar iedereen iets aan toevoegt, ontstaan uit de bestanden zelf. Werk er
   `web/features/`. Knoppen die er meteen zijn koppel je in de functie `start…` onderaan het bestand, niet los ernaast: bij het laden bestaat de rest nog niet.
 - **`src/server.ts`, `web/style.css`**: zet nieuwe code in een eigen bestand en houd de aansluiting op één
   regel, naast iets wat erbij hoort en niet onderaan de lijst. Herschik geen regels van anderen.
+- **Een voorbeeld in een invoerveld** begint met "Bijvoorbeeld " of in een smal veld "Bijv. ": het staat dan vanzelf schuin en lijkt niet op iets dat al is ingevuld
+  (`test/voorbeeldtekst.test.ts`). `kaders.ts` meet of het in het veld past.
 - **Een weergave kiezen** die je vaak wisselt (dag of week, lijst of tegels): `maakWeergavekiezer` (`web/shared/weergavekiezer.js`, voorbeeld `web/features/agendakiezer.js`).
   Vaste keuzes horen op een scherm als Hoe Agenda werkt (`web/shared/gedrag.js`).
 - **Niets buiten zijn kader**: `test/browser/kaders*.spec.ts` meet elk scherm op een smalle telefoon, ook met lange namen en in het Engels. Een nieuw

@@ -60,6 +60,12 @@ export function buitenKader(): string[] {
     if (!zichtbaar(k) || k.parentElement?.closest("svg")) continue;
     const r = k.getBoundingClientRect();
     if (r.width > 1 && r.height > 1) kijk(k, r, `${naam(k)}${k.textContent?.trim() ? ` "${k.textContent.trim().slice(0, 30)}"` : ""}`);
+    // Een voorbeeld in een leeg veld moet je helemaal kunnen lezen.
+    if (k instanceof HTMLInputElement && !k.value && /^(Bijv|For example|E\.g\.)/.test(k.placeholder)) {
+      const s = getComputedStyle(k), pen = document.createElement("canvas").getContext("2d")!; pen.font = `italic ${s.fontWeight} ${s.fontSize} ${s.fontFamily}`;
+      const over = pen.measureText(k.placeholder).width - (k.clientWidth - px(s.paddingLeft) - px(s.paddingRight));
+      if (over > speling) uit.add(`voorbeeld "${k.placeholder}" is ${Math.round(over)} px te lang voor ${naam(k)}[name=${k.name}]`);
+    }
   }
   return [...uit];
 }

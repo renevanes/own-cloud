@@ -47,7 +47,7 @@ export function createGemak({ api, esc, section, postvakken, gedrag }) {
     root.innerHTML = `<h2>Handtekening en afwezigheid</h2><p class="form-msg ok" role="status">${esc(message)}</p>
       ${vakken.length > 1 ? `<label>Voor welk adres<select id="gemakVak">${vakken.map((b) => `<option value="${b.id}" ${b.id === id ? "selected" : ""}>${esc(b.address)}</option>`).join("")}</select></label>` : ""}
       <h3 data-state="${hier.signature ? "Aan" : "Uit"}">Handtekening</h3>
-      <form id="signatureForm" class="form narrow-form"><label>Staat onder elk nieuw bericht<textarea name="signature" rows="4" maxlength="2000" placeholder="Groeten,&#10;je naam">${esc(hier.signature)}</textarea><small>Leeg is geen handtekening. Je kunt hem per bericht nog aanpassen.</small></label><button class="primary">Handtekening opslaan</button></form>
+      <form id="signatureForm" class="form narrow-form"><label>Staat onder elk nieuw bericht<textarea name="signature" rows="4" maxlength="2000" placeholder="Bijvoorbeeld:&#10;Groeten,&#10;je naam">${esc(hier.signature)}</textarea><small>Leeg is geen handtekening. Je kunt hem per bericht nog aanpassen.</small></label><button class="primary">Handtekening opslaan</button></form>
       <h3 data-state="${a.on ? "Aan" : "Uit"}">Afwezigheidsbericht</h3>
       <form id="awayForm" class="form narrow-form">
         <div class="row"><label>Vanaf<input type="date" name="from" value="${from}" required></label><label>Tot en met<input type="date" name="until" value="${until}" required></label></div>

@@ -7,10 +7,10 @@ export const periodOptions = (days) => (PERIODS.some(([d]) => d === days) ? PERI
 export const mapNaam = (path) => (path.toUpperCase() === "INBOX" ? "Inbox" : path);
 
 /** Wat je bij deze aanbieder moet invullen om te verbinden. */
-export const inlogVelden = (p, { esc, microsoftReady, host = "" }) => `${p.id === "anders" ? `<label>Mailserver<input name="host" required placeholder="imap.aanbieder.nl" value="${esc(host)}" spellcheck="false" autocapitalize="off"></label>` : ""}
+export const inlogVelden = (p, { esc, microsoftReady, host = "" }) => `${p.id === "anders" ? `<label>Mailserver<input name="host" required placeholder="Bijvoorbeeld imap.aanbieder.nl" value="${esc(host)}" spellcheck="false" autocapitalize="off"></label>` : ""}
   ${p.login === "wachtwoord" ? '<label>Wachtwoord<input name="password" type="password" required autocomplete="new-password"></label>' : ""}
   <small>${esc(p.help)}${p.link ? ` <a href="${esc(p.link.url)}" target="_blank" rel="noopener">${esc(p.link.label)}</a>` : ""}</small>
-  ${p.id === "microsoft" && !microsoftReady ? `<label>App-ID van Microsoft<input name="appId" required spellcheck="false" autocapitalize="off" placeholder="1a2b3c4d-1234-…">
+  ${p.id === "microsoft" && !microsoftReady ? `<label>App-ID van Microsoft<input name="appId" required spellcheck="false" autocapitalize="off" placeholder="Bijvoorbeeld 1a2b3c4d-1234-…">
     <small>Eén keer nodig. Microsoft laat alleen aangemelde apps bij mail, en jouw cloud is nog niet aangemeld. <a href="https://entra.microsoft.com" target="_blank" rel="noopener">Aanmelden bij Microsoft</a>: App registrations → New registration, kies 'Any Entra ID Tenant + Personal Microsoft accounts', en zet daarna bij Authentication 'Allow public client flows' aan. Vul hier het Application (client) ID in.</small></label>` : ""}`;
 
 /** Wacht tot je bij Microsoft klaar bent; null als `bezig` intussen nee zegt. */
@@ -64,7 +64,7 @@ export function createKopie({ api, esc, section, postvakken, houdBij }) {
 
   const addForm = () => `<h3>Postvak toevoegen</h3>
     <form class="form narrow-form" id="kopieAdd" autocomplete="off">
-      <label>E-mailadres<input name="address" type="email" required placeholder="jij@outlook.com"></label>
+      <label>E-mailadres<input name="address" type="email" required placeholder="Bijvoorbeeld jij@outlook.com"></label>
       <label>Aanbieder<select name="provider" required><option value="">Kies…</option><option value="gmail">Gmail</option>${data.providers.map((p) => `<option value="${p.id}">${esc(p.name)}</option>`).join("")}</select></label>
       <div data-extra></div><p class="error" role="alert"></p><div class="row-actions"><button class="primary">Verbinden</button></div></form>`;
 

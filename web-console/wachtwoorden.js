@@ -100,7 +100,7 @@ function pwNewDialog(naam = "", onChange) {
   dlg.className = "confirm";
   dlg.innerHTML = `<h2>Wachtwoord laten maken</h2>
     <form class="fields" id="pwf">
-      <label>Waarvoor<input name="naam" maxlength="60" placeholder="bijvoorbeeld UpCloud" value="${esc(naam)}" required></label>
+      <label>Waarvoor<input name="naam" maxlength="60" placeholder="Bijvoorbeeld UpCloud" value="${esc(naam)}" required></label>
       <label>Gebruikersnaam of e-mailadres (mag leeg)<input name="gebruiker" autocomplete="off" autocapitalize="off"></label>
       <p class="msg"></p>
       <div class="row"><button class="btn primary">Maken en bewaren</button><button type="button" class="btn quiet" data-r="close">Annuleren</button></div>

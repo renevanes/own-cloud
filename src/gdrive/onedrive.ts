@@ -28,7 +28,7 @@ export const MICROSOFT_APP = {
     "Zet bij Verificatie openbare clientstromen aan (Allow public client flows).",
     "Kopieer de toepassings-ID en plak die hieronder.",
   ],
-  velden: [{ id: "id", naam: "Toepassings-ID (client)", voorbeeld: "11111111-2222-3333-4444-555555555555" }],
+  velden: [{ id: "id", naam: "Toepassings-ID (client)", voorbeeld: "11111111-2222-3333-…" }],
 };
 registreerKoppeling({
   ...MICROSOFT_APP, id: "onedrive", soort: "bestanden", naam: "OneDrive", alleenJij: true,

@@ -20,6 +20,7 @@
  "Je staat op de lijst, maar je regel is niet meer actueel{0}. Werk hem bij zoals hieronder.": "You are on the list, but your line is no longer up to date{0}. Update it as described below.",
  "Op deze server draait de gratis-adressendienst ({0}); andere Diensten vinden hem via \"adressen\" op de standaardregel.": "The free address service runs on this server ({0}); other Services find it through \"adressen\" in the default line.",
  "Deze regel is de standaard van de app (alleen de beheerders van het project zetten dat).": "This line is the default of the app (only the people who manage the project set this).",
+ "Bijv. #0c6b4e": "E.g. #0c6b4e",
  "de hele nieuwe lijst (met jouw regel erin)": "the whole new list (including your line)",
  "je regel": "your line",
  "selecteer alles en plak de nieuwe lijst eroverheen": "select everything and paste the new list over it",

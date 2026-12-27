@@ -138,14 +138,14 @@ function createInloggen({ api, esc, me, section }) {
     const s = $("[name=soort]"), pas = () => { const [, waar, voorbeeld, uitleg] = SOORT[s.value]; $("[data-waar]").textContent = waar; $("[name=waar]").placeholder = voorbeeld; $("[data-uitleg]").textContent = uitleg; }; s.onchange = pas; pas();
   }
   function adresVan(u) {
-    form(esc(u.name), `<label>Adres van het bedrijfsaccount<input name="adres" type="email" maxlength="254" autocomplete="off" value="${esc(bedrijf.adressen.find((a) => a.id === u.id)?.adres ?? "")}" placeholder="naam@bedrijf.nl"></label><p class="muted">Leeg maken haalt het weg.</p>`, "Opslaan", (f) => stuur(`/api/users/${u.id}/bedrijfsadres`, "PUT", { adres: f.adres.value }));
+    form(esc(u.name), `<label>Adres van het bedrijfsaccount<input name="adres" type="email" maxlength="254" autocomplete="off" value="${esc(bedrijf.adressen.find((a) => a.id === u.id)?.adres ?? "")}" placeholder="Bijvoorbeeld naam@bedrijf.nl"></label><p class="muted">Leeg maken haalt het weg.</p>`, "Opslaan", (f) => stuur(`/api/users/${u.id}/bedrijfsadres`, "PUT", { adres: f.adres.value }));
   }
   function gegevens(p) {
     dialog.innerHTML = `${kop(esc(p.naam))}<p>Vul dit in bij het programma. Het geheim zie je alleen nu.</p>${kopieerRegel("Adres van de aanbieder", prog.adres)}${kopieerRegel("Nummer (client-ID)", p.id)}${kopieerRegel("Geheim (client secret)", p.geheim)}<div class="row"><span class="grow"></span><button type="button" class="primary" data-dicht>Klaar</button></div>`;
   }
   function formProgramma(p) {
     const voor = new Set(p?.voor ?? []);
-    form(p ? esc(p.naam) : "Programma toelaten", `<label>Naam<input name="naam" required maxlength="60" autocomplete="off" value="${esc(p?.naam ?? "")}" placeholder="Bijvoorbeeld Wiki"></label><label>Adres waar het programma je terug verwacht<input name="terug" required maxlength="500" inputmode="url" autocapitalize="none" spellcheck="false" value="${esc(p?.terug.join(" ") ?? "")}" placeholder="https://wiki.bedrijf.nl/oauth/callback"><small>Dit staat in de uitleg van het programma, vaak als redirect of callback URL.</small></label>
+    form(p ? esc(p.naam) : "Programma toelaten", `<label>Naam<input name="naam" required maxlength="60" autocomplete="off" value="${esc(p?.naam ?? "")}" placeholder="Bijvoorbeeld Wiki"></label><label>Adres waar het programma je terug verwacht<input name="terug" required maxlength="500" inputmode="url" autocapitalize="none" spellcheck="false" value="${esc(p?.terug.join(" ") ?? "")}" placeholder="Bijv. https://wiki.bedrijf.nl/callback"><small>Dit staat in de uitleg van het programma, vaak als redirect of callback URL.</small></label>
       <label>Wie mag erin<select name="wie"><option value="">Iedereen in deze cloud</option><option value="1" ${p?.voor ? "selected" : ""}>Alleen wie ik kies</option></select></label><div class="chips samen-wie" data-mensen>${mensen.map((u) => `<button type="button" data-u="${u.id}" aria-pressed="${voor.has(u.id)}">${esc(u.name)}</button>`).join("")}</div>
       ${p ? `${vink("aan", p.aan, "Inloggen hiermee kan")}<button type="button" class="link" data-geheim>Nieuw geheim maken</button>` : ""}`, p ? "Opslaan" : "Toelaten",
     async (f) => {

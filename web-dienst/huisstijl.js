@@ -12,7 +12,7 @@ export async function huisstijl() {
     <h2 class="alleen-tel">Naam, kleur en contact</h2>
     <form class="panel fields" id="f">
       <label>Naam van je bedrijf of dienst<input name="name" value="${esc(b.name)}" maxlength="80" placeholder="${esc(defaults.name)}"></label>
-      <label>Accentkleur<span class="row" style="align-items:center"><input type="color" id="pick" value="${esc(b.accentColor ?? "#0c6b4e")}"><input name="accentColor" id="hex" value="${esc(b.accentColor ?? "")}" placeholder="#0c6b4e" maxlength="7" style="flex:1 1 120px"></span><small>Kies een kleur waar witte tekst goed op leesbaar is.</small></label>
+      <label>Accentkleur<span class="row" style="align-items:center"><input type="color" id="pick" value="${esc(b.accentColor ?? "#0c6b4e")}"><input name="accentColor" id="hex" value="${esc(b.accentColor ?? "")}" placeholder="Bijv. #0c6b4e" maxlength="7" style="flex:1 1 120px"></span><small>Kies een kleur waar witte tekst goed op leesbaar is.</small></label>
       <div class="row"><label>E-mail voor klanten<input name="email" type="email" value="${esc(b.contact.email ?? "")}"></label><label>Telefoon<input name="phone" type="tel" value="${esc(b.contact.phone ?? "")}"></label></div>
       <label>Website<input name="website" type="url" value="${esc(b.contact.website ?? "")}" placeholder="https://"></label>
       <div class="row"><label>Algemene voorwaarden<input name="termsUrl" type="url" value="${esc(ownLink("termsUrl"))}" placeholder="${esc(defaults.termsUrl ?? "https://")}"></label>

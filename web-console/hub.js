@@ -205,8 +205,8 @@ function hubBedrijf(pane, a) {
       <label>Bedrijfsnaam<input name="name" required value="${esc(co.name ?? "")}"><small>Ook de naam van je Dienst in de app en in mails.</small></label>
       <label>E-mailadres van de eigenaar<input type="email" name="email" required value="${esc(co.email ?? "")}"><small>Krijgt meldingen en logt in op het beheer.</small></label>
       <h3 style="margin:0">Voor je facturen</h3>
-      <label>Adres<textarea name="address" rows="2" placeholder="Blaak 10&#10;3011 TA Rotterdam">${esc((co.address ?? []).join("\n"))}</textarea></label>
-      <div class="row"><label>KvK-nummer<input name="kvk" inputmode="numeric" value="${esc(co.kvk ?? "")}"></label><label>Btw-nummer<input name="vat" placeholder="NL001234567B01" value="${esc(co.vat ?? "")}"></label></div>
+      <label>Adres<textarea name="address" rows="2" placeholder="Bijvoorbeeld:&#10;Blaak 10&#10;3011 TA Rotterdam">${esc((co.address ?? []).join("\n"))}</textarea></label>
+      <div class="row"><label>KvK-nummer<input name="kvk" inputmode="numeric" value="${esc(co.kvk ?? "")}"></label><label>Btw-nummer<input name="vat" placeholder="Bijv. NL001234567B01" value="${esc(co.vat ?? "")}"></label></div>
       <div class="row"><label>Btw-percentage op je facturen<input name="vatPercent" inputmode="decimal" value="${esc(co.vatPercent ?? "21")}"><small>Je prijzen zijn inclusief deze btw.</small></label></div>
       <label class="check"><input type="checkbox" name="enforce" ${co.enforce ? "checked" : ""}> Extra servers van klanten echt uitzetten</label>
       <p class="msg"></p><div><button class="btn primary">Opslaan</button></div></form>`;
@@ -238,11 +238,11 @@ function hubAccounts(pane, a) {
       <div class="row">${field("scalewaySecretKey", "Geheime sleutel", ac.scalewaySecretKey)}${field("scalewayOrgId", "Organisatie-ID", ac.scalewayOrgId)}</div></div></details>
       <h3 style="margin:0">Mail versturen${heb(ac.smtp)}</h3>${uitleg(config?.mailRelay ? A_HELP.smtp : A_HELP.smtpZelf)}
       ${regelKnop("mail", "Regel de mail via Scaleway")}
-      <div class="row">${field("smtpUrl", "Mailserver", "", `placeholder="${ac.smtp ? `Nu ${esc(ac.smtp)}; leeg = zo laten` : "smtp://gebruiker:wachtwoord@server:587"}"`)}${field("mailFrom", "Afzender", ac.mailFrom, 'type="email"')}</div>
+      <div class="row">${field("smtpUrl", "Mailserver", "", `placeholder="${ac.smtp ? `Nu ${esc(ac.smtp)}; leeg = zo laten` : "Bijv. smtp://gebruiker:wachtwoord@server:587"}"`)}${field("mailFrom", "Afzender", ac.mailFrom, 'type="email"')}</div>
       <h3 style="margin:0">Openprovider <small class="muted">· optioneel</small></h3><small class="muted">${A_HELP.openprovider}</small>
       <div class="row">${field("openproviderUser", "Gebruiker", ac.openproviderUser)}${field("openproviderPass", "Wachtwoord", ac.openproviderPass, 'type="password"')}</div>
       <h3 style="margin:0">Gratis adressen <small class="muted">· optioneel</small></h3><small class="muted">${A_HELP.adres}</small>
-      ${field("adresUrl", "Adressendienst", ac.adresUrl, 'placeholder="https://adressen.eigencloud.nl"')}
+      ${field("adresUrl", "Adressendienst", ac.adresUrl, 'placeholder="Bijvoorbeeld https://adressen.eigencloud.nl"')}
       <h3 style="margin:0">Servers bij UpCloud of Hetzner <small class="muted">· optioneel</small></h3>${uitleg(A_HELP.servers)}
       <div class="row">${field("upcloudToken", "UpCloud-token", ac.upcloudToken)}${field("hetznerToken", "Hetzner-token", ac.hetznerToken)}</div>
       <ul class="results" id="hChecks">${lastChecks ? resultItems(lastChecks) : ""}</ul>
