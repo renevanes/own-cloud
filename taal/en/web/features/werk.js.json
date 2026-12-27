@@ -87,6 +87,7 @@
  "Deze uren zijn klaargezet voor een factuur en liggen daarom vast.": "These hours were prepared for an invoice and are therefore locked.",
  "Bijvoorbeeld jan@bakkerij.nl": "For example jan@bakery.com",
  "Bijv. 1:30": "E.g. 1:30",
+ "Klantpagina": "Client page",
  "Bijv. 40": "E.g. 40",
  "{0}, {1}, {2} uur": "{0}, {1}, {2} hours",
  "De uren staan weer open.": "The hours are open again.",
@@ -174,6 +175,5 @@
  "{0} van {1}": "{0} of {1}",
  "<b>{0} uur</b>{1}": "<b>{0} hours</b>{1}",
  "{0} uur{1}": "{0} hours{1}",
- "Vorige week": "Last week",
- "Klantpagina": "Client page"
+ "Vorige week": "Last week"
 }

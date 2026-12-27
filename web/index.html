@@ -45,6 +45,7 @@
   <link rel="stylesheet" href="shared/bord.css">
   <link rel="stylesheet" href="shared/thuis.css">
   <link rel="stylesheet" href="shared/bovenbalk.css">
+  <link rel="stylesheet" href="shared/vantelefoon.css">
   <link rel="stylesheet" href="shared/huisstijl.css">
   <link rel="stylesheet" href="/huisstijl.css">
   <link rel="stylesheet" href="shared/noodhulp.css">
@@ -157,6 +158,7 @@
       <section data-blok="taken"><div class="zoek-kop"><h3>Te doen</h3><a href="#taken" data-meer="taken">Alles</a></div><ul id="dagTaken" class="file-list taken"></ul></section>
       <section data-blok="mail"><div class="zoek-kop"><h3>Nieuwe mail</h3><a href="#mail" data-meer="mail">Alles</a></div><ul id="dagMail" class="file-list"></ul></section>
       <section data-blok="thuis" hidden><div class="zoek-kop"><h3>Thuis</h3><a href="#thuis" data-meer="thuis">Alles</a></div><ul id="dagThuis" class="file-list taken"></ul></section>
+      <section data-blok="papieren" hidden><div class="zoek-kop"><h3>Papieren</h3><a href="#deel/papieren" data-meer="papieren">Alles</a></div><ul id="dagPapieren" class="file-list"></ul></section>
       <section data-blok="herinnering" hidden><ul id="dagHerinnering" class="file-list"></ul></section>
       <section data-blok="notities" hidden><div class="zoek-kop"><h3>Notities</h3><a href="#notities" data-meer="notities">Alles</a></div><ul id="dagNotities" class="file-list"></ul></section>
       <section data-blok="fotos" hidden><div class="zoek-kop"><h3>Nieuwste foto's</h3><a href="#fotos" data-meer="fotos">Alles</a></div><ul id="dagFotos"></ul></section>
@@ -189,7 +191,6 @@
 
     <!-- AGENDA -->
     <main id="tab-agenda" class="tab" hidden>
-      <div class="where" role="group" aria-label="Waar" hidden><button type="button" class="on" aria-pressed="true">In je cloud</button><button type="button" aria-pressed="false" data-onphone="#agenda">Op deze telefoon</button></div>
       <div class="cal-head">
         <button id="calPrev" class="ghost icoonknop" aria-label="Vorige maand"><i data-icoon="links"></i></button>
         <h2 id="calTitle"></h2>
@@ -209,7 +210,6 @@
 
     <!-- FOTO'S -->
     <main id="tab-fotos" class="tab" hidden>
-      <div class="where" role="group" aria-label="Waar" hidden><button type="button" class="on" aria-pressed="true">In je cloud</button><button type="button" aria-pressed="false" data-onphone="#fotos">Op deze telefoon</button></div>
       <div class="photo-head">
         <div class="photo-filters">
         <select id="photoFilter" aria-label="Soort">
@@ -622,7 +622,7 @@
 
       <section class="settings-sec" data-sec="weergave" hidden>
         <h2>Weergave en regio</h2>
-        <p class="muted">De taal, licht of donker, de tekstgrootte, de klok en de eerste dag van de week. Geldt voor dit toestel.</p>
+        <p class="muted">De taal, licht of donker, de tekstgrootte, de klok en de eerste dag van de week. Geldt voor dit apparaat.</p>
         <div id="weergaveBox" class="narrow-form"></div>
       </section>
       <section class="settings-sec" data-sec="account" hidden>

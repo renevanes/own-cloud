@@ -52,7 +52,7 @@ export function maakBasis({ root, esc }) {
 /** Waar je nu bent. De browser of telefoon vraagt eerst of het mag. */
 export function plek({ precies = true, wacht = 15_000, oud = 30_000 } = {}) {
   return new Promise((goed, fout) => {
-    if (!navigator.geolocation) return fout(new Error("Dit toestel kan je plek niet bepalen."));
+    if (!navigator.geolocation) return fout(new Error("Dit apparaat kan je plek niet bepalen."));
     navigator.geolocation.getCurrentPosition((p) => goed({ lat: p.coords.latitude, lon: p.coords.longitude, straal: p.coords.accuracy }),
       (e) => fout(new Error(e.code === 1 ? "Je toestel geeft je plek niet door. Sta locatie toe voor deze app of website." : "Je plek is nu niet te bepalen. Probeer het buiten of bij een raam nog eens.")), { enableHighAccuracy: precies, timeout: wacht, maximumAge: oud });
   });

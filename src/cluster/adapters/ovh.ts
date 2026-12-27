@@ -79,6 +79,12 @@ function ovhBedragen(x: unknown, wat = ""): { wat: string; bedrag: number }[] {
 }
 /** Verbruik van het Public Cloud-project (eu.api.ovh.com/console, /cloud/project/{serviceName}/usage), zonder btw. */
 async function ovhAccount(f: Record<string, string>, month: string): Promise<AccountCosts> {
+  try { return await ovhVerbruik(f, month); } catch (e) {
+    if (/→ 403 /.test((e as Error).message)) return { spent: null, balance: null, uitleg: "De sleutel van je cloud mag je verbruik bij OVHcloud niet lezen. Maak daar nieuwe sleutels met de link bij Aanbieders. Daar staan de juiste rechten al in.", magNiet: true };
+    throw e;
+  }
+}
+async function ovhVerbruik(f: Record<string, string>, month: string): Promise<AccountCosts> {
   const c = new OvhClient(f as never), p = `/cloud/project/${encodeURIComponent(f.projectId ?? "")}/usage`, lees = async (pad: string) => (await c.call("GET", pad)).json;
   if (month === new Date().toISOString().slice(0, 7)) return { ...telPosten(ovhBedragen(await lees(`${p}/current`))), balance: null };
   const lijst = (await lees(`${p}/history?from=${month}-01T00:00:00Z&to=${eindeMaand(month)}T00:00:00Z`)) as { id: string; period?: { from?: string } }[];

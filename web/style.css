@@ -272,6 +272,7 @@ input[type=search]:focus { background-color: var(--panel); }
 .file-list li { display: flex; align-items: center; gap: 4px; border-bottom: 1px solid var(--line); }
 .file-list li:last-child { border-bottom: 0; }
 .file-row { flex: 1; min-width: 0; min-height: 57px; justify-content: flex-start; gap: 14px; padding: 6px 4px; text-align: left; font-weight: 400; }
+a.file-row { display: flex; align-items: center; color: inherit; text-decoration: none; }
 .file-row:hover { background: var(--sunk); }
 .file-row .grow { min-width: 0; display: grid; gap: 1px; line-height: 1.35; }
 .file-row b { font-weight: 500; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -979,11 +980,6 @@ button.small { padding: 4px 8px; font-size: 13px; }
 .meer-status.fail i { background: var(--danger); }
 .sec-back { display: inline-flex; align-items: center; gap: 4px; margin: 0 0 8px -4px; color: var(--accent); text-decoration: none; font-weight: 600; padding: 6px 0; }
 @media (min-width: 901px) { .sec-back { justify-self: start; } .settings { gap: 12px; } .settings { grid-template-columns: minmax(0, 760px); justify-content: center; } }
-
-/* In de app: wisselen tussen je cloud en deze telefoon (Agenda, Foto's) */
-.where { display: grid; grid-template-columns: 1fr 1fr; background: var(--sunk); border-radius: 12px; padding: 4px; margin: 0 0 10px; max-width: 420px; }
-.where button { min-height: 38px; border: 0; border-radius: 9px; background: none; color: var(--muted); font: inherit; }
-.where button.on { background: var(--panel); box-shadow: var(--shadow); color: var(--text); font-weight: 600; }
 
 /* Telefoon: de knoppen onderin, met woorden, binnen bereik van je duim. Contacten en Waar draai ik staan dan onder Meer. */
 @media (max-width: 900px) {

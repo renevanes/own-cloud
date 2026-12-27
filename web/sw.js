@@ -63,7 +63,7 @@ async function keepStart(file) {
     await table("meta", "put", c, "config");
   }
   await rememberUser(user);
-  if (await table("meta", "get", "signedOut")) { await clear(); throw new Error("Je bent uitgelogd. Er is niets op dit toestel bewaard."); }
+  if (await table("meta", "get", "signedOut")) { await clear(); throw new Error("Je bent uitgelogd. Er is niets op dit apparaat bewaard."); }
   const files = await kept(), used = files.filter((f) => f.id !== file.id).reduce((n, f) => n + f.grootte, 0);
   if (used + file.grootte > KEEP_BYTES) throw new Error("Samen kunnen je offline bestanden 1 GB zijn. Haal er eerst een weg.");
   if (file.soort === "application/pdf") await (await caches.open(PUBLIC)).addAll(PDF);

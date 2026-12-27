@@ -22,6 +22,7 @@
  "7 dagen": "7 days",
  "90 dagen": "90 days",
  "Alle links uitzetten": "Turn off all links",
+ "Dit staat ook op de klantpagina van {0}.": "This is also on the client page of {0}.",
  "Alle gedeelde links in je cloud werken dan niet meer. Doorgaan?": "All shared links in your cloud will stop working. Continue?",
  "Je link is klaar": "Your link is ready",
  "Stuur het wachtwoord apart.": "Send the password separately.",
@@ -44,6 +45,5 @@
  "Hoe lang werkt de link?": "How long does the link work?",
  "Een regel van je cloud of je groep staat dit niet toe.": "A rule of your cloud or your group does not allow this.",
  "Nodig iemand van buiten uit": "Invite someone from outside",
- ", tot en met {0}": ", until {0}",
- "Dit staat ook op de klantpagina van {0}.": "This is also on the client page of {0}."
+ ", tot en met {0}": ", until {0}"
 }

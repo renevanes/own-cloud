@@ -53,9 +53,9 @@ const keuzesVan = (me: number): Keuzes => { let k = {}; try { k = JSON.parse(get
 
 // ───────── Van wie is hij? ─────────
 
-interface Afzender { adres: string; naam: string }
+export interface Afzender { adres: string; naam: string }
 /** Jouw eigen nummers, naam en domeinen: die zeggen nooit wie de leverancier is. */
-function eigenVan(me: number): Set<string> {
+export function eigenVan(me: number): Set<string> {
   const l = meerZaken(me); if (l.length > 0) return new Set(l.flatMap((z) => [...eigenBij(me, z.maker)]));
   return eigenBij(me, me);
 }
@@ -64,7 +64,7 @@ function eigenBij(me: number, maker: number): Set<string> {
   return new Set([ibanSchoon(b.iban), btwSchoon(b.btw), b.kvk, b.naam.toLowerCase(), ...mail, site, ...config.mailDomains.map(domeinVan)].filter(Boolean));
 }
 /** Waaraan we hem herkennen, het sterkste eerst: btw, KVK, domein, adres, rekening, naam. */
-function sleutels(g: Gelezen, van: Afzender | null, eigen: Set<string>): string[] {
+export function sleutels(g: Gelezen, van: Afzender | null, eigen: Set<string>): string[] {
   const d = domeinVan(van?.adres.split("@")[1] ?? ""), echt = d && !GEDEELD.has(d) && !eigen.has(d) ? d : "", naam = afzenderNaam(van?.naam ?? "") || g.naam;
   return [...g.btwNummers.map((x) => `b:${x}`), ...g.kvks.map((x) => `k:${x}`), echt ? `d:${echt}` : !van && g.domein ? `d:${g.domein}` : "", d && !echt && !eigen.has(d) ? `a:${van!.adres.toLowerCase()}|${naam.toLowerCase()}` : "", ...g.ibans.map((x) => `i:${x}`), naam ? `n:${plat(naam)}` : ""].filter(Boolean);
 }
@@ -138,7 +138,7 @@ const LEESBAAR = "substr(lower(f.name),-4)IN('.pdf','.xml','.jpg','jpeg','.png')
 const inBinnen = (me: number, map: number) => db.prepare(`SELECT f.*, t.text, (t.status IN ('done','leeg','failed') AND t.sha256 = f.sha256) OR lower(f.name) NOT LIKE '%.pdf' AS klaar FROM files f LEFT JOIN file_text t ON t.file_id = f.id
   WHERE f.user_id = ? AND f.parent_id = ? AND f.is_folder = 0 AND f.deleted_at IS NULL AND f.sha256 IS NOT NULL AND ${LEESBAAR} AND NOT EXISTS (SELECT 1 FROM inkoop_gezien g WHERE g.soort = 'bestand' AND g.ding = f.id) ORDER BY f.id LIMIT 50`).all(me, map) as (FileRow & { text: string | null; klaar: number })[];
 const xmlUit = async (pad: string | null) => { const f = pad ? await ensureLocal(pad, { stil: true }) : null; return f && fs.statSync(f).size < 20_000_000 ? leesUbl(fs.readFileSync(f, "utf8")) : null; };
-const postvakkenAlleen = (me: number) => [me, ...postvakkenVan(me).map((p) => p.id).filter((id) => (db.prepare("SELECT COUNT(*) FROM postvak_leden WHERE postvak_id = ?").pluck().get(id) as number) === 1)];
+export const postvakkenAlleen = (me: number) => [me, ...postvakkenVan(me).map((p) => p.id).filter((id) => (db.prepare("SELECT COUNT(*) FROM postvak_leden WHERE postvak_id = ?").pluck().get(id) as number) === 1)];
 
 /** Bij welke website dit bestand is opgehaald. */
 function siteVan(file: number): Stuk["site"] {

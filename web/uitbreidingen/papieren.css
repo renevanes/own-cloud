@@ -1,0 +1,29 @@
+/* Papieren: het archief voor contracten, polissen en brieven (uitbreidingen/papieren.js) */
+[data-deel=papieren] .ds-kop h2 { flex: 1; }
+[data-deel=papieren] .ds-tandwiel { margin-left: 0; } .pa-erbij { margin-left: auto; }
+#app:has(#papierForm) #aiZweef { display: none; } /* anders ligt de knop van de assistent op Klopt */
+@media (max-width: 900px) { body:has(#papierForm) #melding { translate: 0 -62px; } } /* de knoppen onderaan blijven vrij */
+[data-deel=papieren] .ds-chips { margin-top: 8px; }
+.pa-nu { color: var(--accent); font-weight: 500; }
+.pa-kop h3 { margin: 14px 4px 2px; font-size: 13px; color: var(--muted); font-weight: 600; overflow-wrap: anywhere; }
+.pa-nakijken, .pa-straks { margin: 8px 0 0; } .pa-nakijken .file-row { background: var(--accent-soft); border-radius: 12px; padding-inline: 10px; }
+.pa-straks + .file-list, .pa-nakijken + .file-list { margin-top: 6px; }
+.tegel.let { background: var(--accent-soft); color: var(--accent); }
+.pa-form, .pa-papier { max-width: 680px; display: grid; grid-template-columns: minmax(0, 1fr); gap: 10px; }
+.pa-form label:not(.check), dialog#papierenDlg label:not(.check) { display: grid; gap: 4px; min-width: 0; }
+:is(.pa-form, #papierenDlg) :is(input:not([type=checkbox]), select, textarea) { width: 100%; min-width: 0; }
+.pa-twee { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 10px; align-items: end; } .pa-twee[hidden] { display: none; }
+#papierenDlg form { display: grid; grid-template-columns: minmax(0, 1fr); gap: 10px; }
+.pa-kijk { justify-content: flex-start; text-align: left; background: var(--sunk); } .pa-kijk .grow { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.pa-let, .pa-plan p { display: flex; gap: 8px; margin: 0; overflow-wrap: anywhere; } :is(.pa-let, .pa-plan p) > .ic { flex: none; color: var(--accent); } :is(.pa-let, .pa-plan p) > span { min-width: 0; }
+.pa-plan { display: grid; gap: 6px; padding: 10px 12px; border-radius: 12px; background: var(--accent-soft); font-size: 14.5px; }
+.pa-waar, .pa-feiten { margin: 0; display: grid; gap: 2px 14px; overflow-wrap: anywhere; } .pa-waar dt, .pa-feiten dt { color: var(--muted); font-size: 13px; } .pa-waar dd { margin: 0 0 8px; font-size: 14.5px; }
+.pa-feiten { grid-template-columns: minmax(0, max-content) minmax(0, 1fr); gap: 8px 18px; } .pa-feiten dt { font-size: 14px; } .pa-feiten dd { margin: 0; white-space: pre-line; }
+.pa-knoppen { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; } .pa-form > .pa-knoppen { position: sticky; bottom: 0; padding: 8px 0; background: var(--bg); }
+.pa-papier h2 { margin: 0; font-size: 22px; overflow-wrap: anywhere; } .pa-papier > .muted { margin: -6px 0 0; }
+.pa-stand { display: flex; gap: 10px; margin: 0; padding: 12px; border-radius: 12px; background: var(--sunk); overflow-wrap: anywhere; } .pa-stand > .ic { flex: none; color: var(--accent); } .pa-stand span { min-width: 0; display: grid; gap: 2px; } .pa-stand small { color: var(--muted); }
+.pa-stand.let { background: var(--accent-soft); font-weight: 500; } .pa-stand.let small { font-weight: 400; }
+.pa-acties { display: flex; flex-wrap: wrap; gap: 8px; margin: 0; }
+.pa-hoe { margin: 0; padding-left: 20px; display: grid; gap: 8px; }
+.pa-keus { margin: 0; padding: 0; border: 0; display: grid; grid-template-columns: minmax(0, 1fr); gap: 8px; min-width: 0; } .pa-keus legend { padding: 0; margin-bottom: 4px; font-weight: 600; } .pa-keus [hidden] { display: none; }
+@media (min-width: 901px) { .pa-form > .pa-knoppen { background: var(--panel); } }

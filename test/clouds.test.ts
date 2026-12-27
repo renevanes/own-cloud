@@ -23,14 +23,15 @@ const { buildApp } = await import("../src/server.js");
 const { setPassword, createToken } = await import("../src/auth.js");
 const { db } = await import("../src/db.js");
 const { setClusterService } = await import("../src/cluster/routes.js");
-const { adapters } = await import("../src/cluster/adapters.js");
+const { adapters, getAdapter } = await import("../src/cluster/adapters.js");
+const { verbruikCheck } = await import("../src/cluster/verbruik.js");
 const { STAPPEN } = await import("../web/shared/cloudstappen.js" as string);
 
 /** Een cluster zoals dat van Rene: hoofdcloud en opslag bij Scaleway, zonder sleutel om er servers te maken. */
 const beleid = { placement: [] as { provider: string }[] };
 const nodes = [{ id: "n-1", kind: "data", provider: "scaleway", region: "nl-ams-1", server_id: "s-1", status: "ready" }];
 const svc = {
-  db: {}, raft: { isLeader: () => true, status: () => ({ leaderId: "n-1" }) }, nodes: () => nodes, policy: () => beleid, event() {},
+  db, raft: { isLeader: () => true, status: () => ({ leaderId: "n-1" }) }, nodes: () => nodes, policy: () => beleid, event() {},
   cfg: { cluster: "mijn-cloud", domain: "clouds.test", dns: [], providers: {} as Record<string, Record<string, string>>,
     stores: [{ name: "scaleway-nl-ams", type: "fs", purpose: "replica" }, { name: "scaleway-fr-par-backup", type: "fs", purpose: "backup" }] },
   getSetting: () => null,
@@ -78,6 +79,21 @@ test("een sleutel: alleen met wachtwoord, alleen als hij werkt, en hij komt nooi
   assert.ok(methodes.every((m) => m === "GET"), "controleren leest alleen");
   // Ook niet in de lijst met verzoeken, zelfs niet als hash.
   assert.equal(db.prepare("SELECT COUNT(*) FROM api_operations WHERE url LIKE '%clouds/hetzner'").pluck().get(), 0);
+});
+
+test("een sleutel die je verbruik niet mag lezen wordt bewaard, en dat hoor je meteen", async (t) => {
+  const s = getAdapter("hetzner")!.servers!; t.after(() => { delete s.account; });
+  const aanbieder = (uitleg?: string) => { s.account = async () => (uitleg ? { spent: null, balance: null, uitleg, magNiet: true } : { spent: 1, balance: null }); };
+  db.prepare("INSERT INTO aanbieder_rekening (aanbieder, tegoed, gelezen, gevraagd, uitleg) VALUES ('hetzner', NULL, 0, 99, 'mag niet')").run();
+  aanbieder("Zet het recht aan."); const nee = await vul({ token: GOED });
+  assert.deepEqual([nee.code, nee.json.magVerbruik, svc.cfg.providers.hetzner.token], [200, false, GOED]);
+  assert.deepEqual(db.prepare("SELECT gevraagd, uitleg FROM aanbieder_rekening").get(), { gevraagd: 0, uitleg: null }, "met de nieuwe sleutel meteen opnieuw vragen");
+  const r = (await vraag("POST", "/api/cluster/clouds/hetzner/controle", {})).json.controles.at(-1);
+  assert.deepEqual([r.id, r.ok, r.detail, r.wat], ["verbruik-mag-niet", null, "Zet het recht aan.", "servers"]);
+  aanbieder(); assert.equal((await vul({ token: GOED })).json.magVerbruik, true);
+  assert.equal((await verbruikCheck(getAdapter("hetzner")!, { token: "x" }))[0].ok, true);
+  s.account = async () => { throw new Error("even weg"); }; assert.equal((await verbruikCheck(getAdapter("hetzner")!, { token: "x" }))[0].id, "verbruik", "even weg is geen ontbrekend recht");
+  delete s.account; assert.deepEqual(await verbruikCheck(getAdapter("hetzner")!, { token: "x" }), []);
 });
 
 test("een sleutel die niet meer werkt valt op", async () => {

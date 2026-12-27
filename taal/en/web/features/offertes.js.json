@@ -23,6 +23,7 @@
  "Tekst onder de offerte": "Text below the quote",
  "Daarna maak je er een factuur of project van": "Then you turn it into an invoice or project",
  "De offerte blijft bewaard": "The quote is kept",
+ "Op klantpagina zetten": "Add to client page",
  "Wat zei je klant?": "What did your client say?",
  "De link is gekopieerd.": "The link has been copied.",
  "Project {0} staat bij je klant.": "Project {0} is with your client.",
@@ -47,6 +48,5 @@
  "Volgende keer": "Next time",
  "Ook de uren die dan openstaan": "Also the hours open at that time",
  "Er staat dan een factuur klaar om na te kijken. We versturen niets vanzelf.": "An invoice will be ready for you to review. We never send anything by ourselves.",
- "{0} van {1}": "{0} of {1}",
- "Op klantpagina zetten": "Add to client page"
+ "{0} van {1}": "{0} of {1}"
 }
