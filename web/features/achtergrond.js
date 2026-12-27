@@ -5,7 +5,7 @@ import { melding } from "./melding.js";
 
 /** Op de achtergrond (src/achtergrond.ts): wat je cloud vanzelf doet, hoeveel er nog ligt en waarom iets wacht. Alleen voor de eigenaar. */
 const TAAK = {
-  import: { naam: "Gegevens importeren", uitleg: "Wat je bij Overstappen van Google hebt geüpload, komt in je cloud.", icoon: "ophalen", naar: ["importeren", "Overstappen van Google"] },
+  import: { naam: "Gegevens importeren", uitleg: "Wat je bij Importeren uit Google hebt geüpload, komt in je cloud.", icoon: "ophalen", naar: ["importeren", "Importeren uit Google"] },
   mailkopie: { naam: "Andere mail kopiëren", uitleg: "Mail van je andere adressen komt hierheen. Zet je dit stil, dan komt nieuwe mail van die adressen later binnen.", icoon: "mail", naar: ["mailkopie", "Andere mail kopiëren"] },
   gmail: { naam: "Gmail ophalen", uitleg: "Nieuwe mail uit Gmail komt hierheen. Zet je dit stil, dan komt die mail later binnen.", icoon: "mail", naar: ["gmail", "Gmail koppelen"] },
   gdrive: { naam: "Google Drive en OneDrive bijhouden", uitleg: "Nieuwe en gewijzigde bestanden komen hierheen.", icoon: "map", naar: ["googledrive", "Google Drive bijhouden"] },

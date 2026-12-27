@@ -455,7 +455,7 @@ export async function maybeStartUpdate(svc: ClusterService) {
     setSetting(svc, "update_announced", rel.version);
     svc.event("update", mode === "auto"
       ? `Versie ${rel.version} is beschikbaar; je cloud werkt zich bij ${moment(komt.om)}`
-      : `Versie ${rel.version} is beschikbaar. Bijwerken kan onder "Waar draai ik"`);
+      : `Versie ${rel.version} is beschikbaar. Bijwerken kan bij Servers`);
   }
 }
 

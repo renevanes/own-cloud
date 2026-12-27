@@ -39,7 +39,6 @@
  "Vrije schijfruimte": "Free disk space",
  "{0} GB vrij ({1}%)": "{0} GB free ({1}%)",
  "Back-ups buiten deze server": "Backups outside this server",
- "Deze server draait los. Koppel opslag via de beheerconsole om automatische back-ups en de tijdmachine te krijgen.": "This server runs on its own. Connect storage through the management console to get automatic backups and the time machine.",
  "Recente volledige back-up": "Recent full backup",
  "Nog geen snapshot": "No snapshot yet",
  "minder dan een uur": "less than an hour",
@@ -102,12 +101,13 @@
  "Teruggaan naar versie {0} lukte niet op {1} ({2}).": "Going back to version {0} did not work on {1} ({2}).",
  "Gaat nu terug naar versie {0}": "Going back to version {0} now",
  "Je ging terug naar versie {0}. Automatisch bijwerken wacht nog.": "You went back to version {0}. Automatic updates are on hold for now.",
- "Teruggaan naar versie {0} is gestopt, want de back-up vooraf lukte niet. Bij Waar draai ik kan het ook zonder.": "Going back to version {0} was stopped because the backup beforehand failed. Under Where I run you can also go back without one.",
  "Vrije schijfruimte op {0}": "Free disk space on {0}",
  "Nog {0} GB vrij ({1}%). Je cloud ruimt zelf op wat veilig weg kan. Blijft dit zo, neem dan een grotere server.": "{0} GB left ({1}%). Your cloud clears what can safely go by itself. If this doesn't change, get a bigger server.",
  "versie {0} komt vanzelf {1}": "version {0} will come by itself on {1}",
  "wordt vanzelf geïnstalleerd, binnen een paar minuten": "will be installed by itself within a few minutes",
  "Je koos in je profiel voor één back-up. Raakt die kwijt, dan staat alles alleen nog op je server.": "You chose one backup in your profile. If it is lost, everything is only on your server.",
  "Het proefdraaien van versie {0} is gestopt: {1}. Je cloud draait gewoon door op de vorige versie.": "The trial run of version {0} was stopped: {1}. Your cloud keeps running on the previous version.",
- "Versie {0} draait proef op {1}, tot {2}. Daarna is {3} aan de beurt": "Version {0} is doing a trial run on {1}, until {2}. After that it is {3}'s turn"
+ "Versie {0} draait proef op {1}, tot {2}. Daarna is {3} aan de beurt": "Version {0} is doing a trial run on {1}, until {2}. After that it is {3}'s turn",
+ "Teruggaan naar versie {0} is gestopt, want de back-up vooraf lukte niet. Bij Servers kan het ook zonder.": "Going back to version {0} was stopped, because the backup beforehand failed. Under Servers you can also do it without one.",
+ "Deze server draait los. Zet in Beheer opslag klaar, dan krijg je vanzelf back-ups en werkt de tijdmachine.": "This server runs on its own. Set up storage in Management; you then get automatic backups and the time machine works."
 }

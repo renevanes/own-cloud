@@ -1,6 +1,5 @@
 {
  "Gegevens importeren": "Importing data",
- "Wat je bij Overstappen van Google hebt geüpload, komt in je cloud.": "What you uploaded under Switching from Google is added to your cloud.",
  "Mail van je andere adressen komt hierheen. Zet je dit stil, dan komt nieuwe mail van die adressen later binnen.": "Mail from your other addresses comes here. If you pause this, new mail from those addresses arrives later.",
  "Gmail ophalen": "Fetching Gmail",
  "Nieuwe mail uit Gmail komt hierheen. Zet je dit stil, dan komt die mail later binnen.": "New mail from Gmail comes here. If you pause this, that mail arrives later.",
@@ -58,5 +57,6 @@
  "Je cloud stopte hierbij onverwacht. Gaat verder vanaf {0}": "Your cloud stopped unexpectedly during this. Continues from {0}",
  "Voor het laatst: {0}": "Last time: {0}",
  "Andere mail kopiëren": "Copy other mail",
- "Gmail koppelen": "Connect Gmail"
+ "Gmail koppelen": "Connect Gmail",
+ "Wat je bij Importeren uit Google hebt geüpload, komt in je cloud.": "What you uploaded under Import from Google is added to your cloud."
 }

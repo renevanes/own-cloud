@@ -1,4 +1,4 @@
-/** Waar draai ik: je servers, de kaart en de software. */
+/** Servers: je servers, de kaart en de software. */
 import { europeMap } from "/shared/europe.js";
 import { icoon } from "/shared/iconen.js";
 import { foldSections, phoneScreen } from "../features/fold.js";
@@ -9,7 +9,7 @@ const FLAGS = { NL: "🇳🇱", DE: "🇩🇪", FI: "🇫🇮", FR: "🇫🇷", 
 const STATUS_NL = { provisioning: "wordt aangemaakt", syncing: "synchroniseert", ready: "actief", removing: "wordt verwijderd", removed: "verwijderd", failed: "mislukt" };
 let cluster = null;
 
-/** Telefoon: Waar draai ik in uitklapblokken, met de servers open; de kaart en de technische regels blijven op een groot scherm. */
+/** Telefoon: Servers in uitklapblokken, met de servers open; de kaart en de technische regels blijven op een groot scherm. */
 function foldNodes() {
   const tab = $("#tab-nodes");
   if (!phoneScreen() || tab.dataset.folded) return;
@@ -101,7 +101,7 @@ function renderUpdate(u) {
 function choosePlacement(title, kind) {
   return new Promise((resolve) => {
     const opts = cluster.policy.placement.filter((p) => !p.kind || p.kind === kind);
-    if (!opts.length) { alert("Er staan nog geen plaatsingsopties in het beleid (cluster-configuratie)."); return resolve(null); }
+    if (!opts.length) { alert("Je cloud weet nog niet waar een nieuwe server mag staan. Stel eerst een aanbieder in bij Aanbieders."); return resolve(null); }
     $("#placeTitle").textContent = title;
     $("#placeSelect").innerHTML = `<option value="auto">Automatisch (spreiden over aanbieders en landen)</option>` +
       opts.map((p, i) => `<option value="${i}">${FLAGS[p.country] || ""} ${esc(p.provider)} / ${esc(p.region)} · ${esc(p.size)}</option>`).join("");
@@ -124,7 +124,7 @@ export async function initNodes() {
   $("#runDrill").onclick = () => startJob("drill");
   $("#runSnapshot").onclick = () => startJob("snapshot");
   $("#sleepCluster").onclick = () => {
-    if (confirm("Cluster laten slapen?\n\nAlles wordt versleuteld weggeschreven en daarna worden ALLE servers verwijderd. Je betaalt dan alleen nog voor opslag.\nWekken doe je met: eigen wake")) startJob("sleep");
+    if (confirm("Je cloud laten slapen?\n\nAlles wordt versleuteld weggeschreven en daarna worden ALLE servers verwijderd. Je betaalt dan alleen nog voor opslag.\nWekken doe je met: eigen wake")) startJob("sleep");
   };
   $("#nodeCards").onclick = async (e) => {
     const mv = e.target.closest("[data-move]")?.dataset.move, rm = e.target.closest("[data-remove]")?.dataset.remove, rn = e.target.closest("[data-renew]")?.dataset.renew, hf = e.target.closest("[data-hoofd]")?.dataset.hoofd;
@@ -141,7 +141,7 @@ export async function initNodes() {
         startJob("move", { nodeId: rn, to: { provider: n.provider, region: n.region, size: n.size, ...(n.country ? { country: n.country } : {}), kind: n.kind } });
     }
     if (mv) { const n = cluster.nodes.find((x) => x.id === mv); const p = await choosePlacement(`${mv} verhuizen naar…`, n.kind); if (p) startJob("move", { nodeId: mv, ...(p === "auto" ? {} : { to: p }) }); }
-    if (rm && confirm(`${rm} verwijderen? Het beleid maakt eventueel automatisch een vervanger.`)) startJob("remove", { nodeId: rm });
+    if (rm && confirm(`${rm} verwijderen? Staat zelfherstel aan, dan komt er vanzelf een andere voor terug.`)) startJob("remove", { nodeId: rm });
   };
   const umsg = (t, ok) => { $("#updateMsg").textContent = t; $("#updateMsg").className = "form-msg " + (ok ? "ok" : "error"); };
   $("#updateForm .win").onclick = () => features.bijwerktijd.open(loadCluster);

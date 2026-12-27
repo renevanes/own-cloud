@@ -38,14 +38,11 @@
  "die worden": "which will be",
  "{0} {1} van vóór het bijwerken op de plek zelf; {2} bij een update vervangen door een nieuwe server.": "{0} {1} from before in-place updates; {2} replaced by a new server at the next update.",
  "Versie {0}": "Version {0}",
- "Er staan nog geen plaatsingsopties in het beleid (cluster-configuratie).": "There are no placement options in the policy yet (cluster configuration).",
  "Automatisch (spreiden over aanbieders en landen)": "Automatic (spread across providers and countries)",
  "De nieuwe server haalt zelf de versleutelde data op en sluit aan. Dat duurt meestal een paar minuten.": "The new server fetches the encrypted data itself and joins. This usually takes a few minutes.",
  "Nieuwe data-node": "New data node",
- "Cluster laten slapen?\n\nAlles wordt versleuteld weggeschreven en daarna worden ALLE servers verwijderd. Je betaalt dan alleen nog voor opslag.\nWekken doe je met: eigen wake": "Put the cluster to sleep?\n\nEverything is stored encrypted and then ALL servers are removed. You then only pay for storage.\nWake it up with: eigen wake",
  "{0} vernieuwen?\n\nEr komt een nieuwe server op dezelfde plek ({1} / {2}). Die haalt de gegevens op en neemt het over; daarna verdwijnt de oude. Dat duurt meestal een paar minuten.": "Renew {0}?\n\nA new server comes in the same place ({1} / {2}). It fetches the data and takes over; then the old one disappears. This usually takes a few minutes.",
  "{0} verhuizen naar…": "Move {0} to…",
- "{0} verwijderen? Het beleid maakt eventueel automatisch een vervanger.": "Remove {0}? The policy may create a replacement automatically.",
  "Opgeslagen.": "Saved.",
  "Versie {0} is beschikbaar.": "Version {0} is available.",
  "Kijken mislukt: {0}": "Check failed: {0}",
@@ -88,5 +85,8 @@
  "{0} {1} Met <b>Nu bijwerken</b> kan het meteen. Hij is dan een paar minuten weg.": "{0} {1} With <b>Update now</b> it can be done right away. Your cloud is then away for a few minutes.",
  "Scheidsrechter · beslist mee bij storingen": "Referee · has a vote during outages",
  "Nieuwe scheidsrechter": "New referee",
- "Versie <b>{0}</b> is beschikbaar. {1}": "Version <b>{0}</b> is available. {1}"
+ "Versie <b>{0}</b> is beschikbaar. {1}": "Version <b>{0}</b> is available. {1}",
+ "Je cloud weet nog niet waar een nieuwe server mag staan. Stel eerst een aanbieder in bij Aanbieders.": "Your cloud doesn't know yet where a new server may go. First set up a provider under Providers.",
+ "Je cloud laten slapen?\n\nAlles wordt versleuteld weggeschreven en daarna worden ALLE servers verwijderd. Je betaalt dan alleen nog voor opslag.\nWekken doe je met: eigen wake": "Put your cloud to sleep?\n\nEverything is written away encrypted and then ALL servers are removed. You then only pay for storage.\nWake it with: eigen wake",
+ "{0} verwijderen? Staat zelfherstel aan, dan komt er vanzelf een andere voor terug.": "Remove {0}? If self-repair is on, another one replaces it automatically."
 }

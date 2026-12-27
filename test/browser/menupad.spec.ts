@@ -35,7 +35,7 @@ test("door het menu zelf staat er geen pad: daar is de pijl genoeg", async ({ pa
   for (const sec of ["mijncloud", "mensen", "gebruikers"]) { await page.locator(`.settings-sec:not([hidden]) a[href="#instellingen/${sec}"]`).click(); await expect(scherm(page, sec)).toBeVisible(); await expect(page.locator("#menuPad")).toBeHidden(); }
 });
 
-test("ook bij Waar draait je cloud, en achter een tandwiel begint het pad bij het onderdeel", async ({ page }) => {
+test("ook bij Servers, en achter een tandwiel begint het pad bij het onderdeel", async ({ page }) => {
   await page.setViewportSize({ width: 360, height: 740 }); const naar = (h: string) => page.evaluate((x) => { location.hash = x; }, h), pad = page.locator("#menuPad a");
   await naar("zoeken"); await naar("nodes"); await expect(page.locator("#tab-nodes")).toBeVisible();
   await expect(pad).toHaveText(["Meer", "Mijn cloud", "Servers en aanbieders"]); await expect(pad.first()).toBeInViewport();

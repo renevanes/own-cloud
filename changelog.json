@@ -1,5 +1,23 @@
 [
   {
+    "version": "1.216",
+    "date": "2026-12-27",
+    "changes": [
+      "Zoeken vindt nu veel meer gewone vragen meteen, zoals back-up maken, niet storen, apparaat kwijt of tweestapsverificatie",
+      "In het menu en boven elk scherm staat nu dezelfde naam. Waar draait je cloud heet Servers, en Mijn clouds heet Aanbieders",
+      "Elke regel in een lijst heeft een eigen plaatje, en lange titels bovenaan vallen op je telefoon niet meer weg",
+      "De uitleg bij Servers, Je gegevens meenemen, Regels en opslag per persoon is korter en in gewone taal"
+    ]
+  },
+  {
+    "version": "1.215",
+    "date": "2026-12-27",
+    "changes": [
+      "Nieuwe versies komen sneller uit: wat al precies zo getest is, wordt niet nog een keer getest.",
+      "Het onderdeel voor verkeer tussen je servers en naar de opslag, en het spamfilter, zijn bijgewerkt naar de nieuwste versie."
+    ]
+  },
+  {
     "version": "1.214",
     "date": "2026-12-27",
     "changes": [

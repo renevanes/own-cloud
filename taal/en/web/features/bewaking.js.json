@@ -42,7 +42,6 @@
  "Je cloud probeert het vanzelf opnieuw": "Your cloud will try again by itself",
  "Mail die niet aankwam": "Mail that did not arrive",
  "In de laatste week": "In the last week",
- "Dit is de server die nu het werk doet. De andere zie je bij <a>Waar draait je cloud</a>.": "This is the server doing the work now. You can see the others at <a>Where your cloud runs</a>.",
  ", en was {0} keer weg": ", and was away {0} times",
  "Nog geen onderbrekingen gezien.": "No interruptions seen yet.",
  "Niets": "Nothing",
@@ -88,7 +87,7 @@
  "{0} van {1}": "{0} of {1}",
  "Limieten en spamcontrole": "Limits and spam check",
  "Bekijk wat er loopt, en zet het stil of laat het meteen doen": "See what's running, and pause it or do it right away",
- "Bewaking en beheer": "Monitoring and management",
  "Alles werkt goed": "Everything works",
- "Veiligheidscheck": "Security check"
+ "Veiligheidscheck": "Security check",
+ "Dit is de server die nu het werk doet. De andere zie je bij <a>Servers</a>.": "This is the server doing the work right now. You can see the others under <a>Servers</a>."
 }

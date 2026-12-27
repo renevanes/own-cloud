@@ -1,1 +1,0 @@
-Het onderdeel voor verkeer tussen je servers en naar de opslag, en het spamfilter, zijn bijgewerkt naar de nieuwste versie.

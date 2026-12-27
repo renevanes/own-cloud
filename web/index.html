@@ -96,7 +96,7 @@
         <button data-tab="contacten" class="wide-only"><i data-icoon="contacten"></i><span>Contacten</span></button>
         <button data-tab="thuis" class="wide-only" hidden><i data-icoon="huis"></i><span>Gezin</span></button>
         <button data-tab="werk" class="wide-only" hidden><i data-icoon="bedrijf"></i><span>Werk</span></button>
-        <button data-tab="nodes" class="wide-only" hidden><i data-icoon="server"></i><span>Waar draai ik</span></button>
+        <button data-tab="nodes" class="wide-only" hidden><i data-icoon="server"></i><span>Servers</span></button>
         <button data-tab="instellingen"><i data-icoon="meer"></i><span>Meer</span><i class="health-dot" id="healthDot" hidden></i></button>
       </nav>
       <button type="button" class="ghost ververs-balk" data-ververs title="Verversen" aria-label="Verversen"><i data-icoon="ververs"></i></button>
@@ -342,14 +342,14 @@
         <section>
           <h3>Opslag</h3>
           <div id="storeList" class="store-list"></div>
-          <h3>Beleid</h3>
+          <h3>Zelfherstel</h3>
           <form id="policyForm" class="policy">
-            <label class="check"><input type="checkbox" name="autoHeal"> Zelfherstel (vervangen en aanvullen)</label>
+            <label class="check"><input type="checkbox" name="autoHeal"> Een kapotte server vanzelf vervangen</label>
             <label class="check"><input type="checkbox" name="terugNaarHoofd"> Na een storing vanzelf terug naar je hoofdcloud</label>
             <div class="row">
-              <label>Dataservers<input type="number" name="minDataNodes" min="1" max="5"></label>
+              <label>Servers met je gegevens<input type="number" name="minDataNodes" min="1" max="5"></label>
               <label>Scheidsrechters<input type="number" name="witnesses" min="0" max="3"></label>
-              <label>Vervangen na (min)<input type="number" name="autoReplaceAfterMin" min="1" step="1"></label>
+              <label>Vervangen na (minuten)<input type="number" name="autoReplaceAfterMin" min="1" step="1"></label>
             </div>
             <button class="ghost">Opslaan</button>
           </form>
@@ -363,7 +363,7 @@
               <label><input type="radio" name="mode" value="uit"> Uit</label>
             </div>
             <button type="button" class="meer-row win" data-bijwerktijd><span class="grow">Wanneer bijwerken<small></small></span><i data-icoon="rechts"></i></button>
-            <p class="muted"><small>Je cloud kijkt elke 5 minuten of er een nieuwe versie is. Eén server tegelijk; de leider als laatste. Komt een server niet gezond terug, dan zet hij zelf de vorige versie terug en stopt de update.</small></p>
+            <p class="muted"><small>Je cloud kijkt elke 5 minuten of er een nieuwe versie is. Hij doet één server tegelijk, en de hoofdcloud als laatste. Werkt een server daarna niet goed, dan komt vanzelf de vorige versie terug en stopt het bijwerken.</small></p>
             <div class="row-actions"><button class="ghost">Opslaan</button><button type="button" class="ghost" id="updateCheck">Nu kijken</button><button type="button" class="primary" id="updateNow" hidden>Nu bijwerken</button></div>
             <p class="form-msg" id="updateMsg" role="status"></p>
           </form>
@@ -385,8 +385,8 @@
       <section class="settings-sec meer menu" data-sec="meer" hidden><div id="meerList"></div><p class="versie-voet"><button type="button" class="versie" data-versies hidden></button></p><p class="broncode"><a href="https://github.com/renevanes/own-cloud" target="_blank" rel="noopener">Broncode en licentie</a></p></section>
       <nav class="settings-nav" id="settingsNav" hidden>
         <a href="#instellingen/gezondheid" data-sec="gezondheid" data-owner>Gezondheid</a>
-        <a href="#instellingen/mail" data-sec="mail" data-owner>Mail</a>
-        <a href="#instellingen/gmail" data-sec="gmail" data-owner>Gmail</a>
+        <a href="#instellingen/mail" data-sec="mail" data-owner>Mailadres en verzenden</a>
+        <a href="#instellingen/gmail" data-sec="gmail" data-owner>Gmail koppelen</a>
         <a href="#instellingen/importeren" data-sec="importeren">Importeren uit Google</a>
         <a href="#instellingen/tijdmachine" data-sec="tijdmachine">Tijdmachine</a>
         <a href="#instellingen/telefoon" data-sec="telefoon">Telefoon</a>
@@ -402,7 +402,7 @@
       </section>
 
       <section class="settings-sec" data-sec="mail" hidden>
-        <header class="sec-head"><h2>Mail</h2><p class="muted">Je adres, uitgaande mail en waar meldingen heen gaan.</p></header>
+        <header class="sec-head"><h2>Mailadres en verzenden</h2><p class="muted">Je adres, uitgaande mail en waar meldingen heen gaan.</p></header>
         <form id="mailForm" class="form">
           <p class="note" id="mailGmailNote" hidden>Je verstuurt nu via Gmail. Wil je weer je eigen instellingen hieronder gebruiken? Zet dan bij <a href="#instellingen/gmail">Gmail</a> het versturen via Gmail uit.</p>
           <fieldset>
@@ -425,14 +425,14 @@
               <label><input type="radio" name="preset" value="none"> Rechtstreeks</label>
               <label><input type="radio" name="preset" value="scaleway"> Scaleway TEM</label>
               <label><input type="radio" name="preset" value="brevo"> Brevo</label>
-              <label><input type="radio" name="preset" value="custom"> Eigen relay</label>
+              <label><input type="radio" name="preset" value="custom"> Andere verzenddienst</label>
             </div>
             <p class="muted" id="relayHint"></p>
             <div class="relay-fields">
               <div class="row"><label>Server<input name="host"></label><label class="narrow">Poort<input name="port" type="number"></label></div>
               <div class="row"><label>Gebruikersnaam<input name="user" autocomplete="off"></label><label>Wachtwoord<input name="password" type="password" autocomplete="new-password" placeholder="ongewijzigd"></label></div>
               <label class="check"><input type="checkbox" name="secure"> Versleuteld vanaf het begin (poort 465)</label>
-              <label>Extra SPF-regel van je relay<input name="spfExtra" placeholder="bijv. include:spf.brevo.com"><small>Je relay-aanbieder vermeldt welke regel erbij moet. De DNS wordt daarna automatisch bijgewerkt.</small></label>
+              <label>Extra SPF-regel van je verzenddienst<input name="spfExtra" placeholder="bijv. include:spf.brevo.com"><small>Je verzenddienst vertelt welke regel dat is. Je cloud zet hem daarna zelf bij je domein.</small></label>
             </div>
           </fieldset>
           <p class="form-msg" id="mailMsg" role="status"></p>
@@ -441,7 +441,7 @@
       </section>
 
       <section class="settings-sec" data-sec="gmail" hidden>
-        <header class="sec-head"><h2>Gmail</h2><p class="muted">Probeer Eigen Cloud eerst rustig naast Gmail. Na het overstappen kan Gmail als vangnet blijven meelopen.</p></header>
+        <header class="sec-head"><h2>Gmail koppelen</h2><p class="muted">Probeer Eigen Cloud eerst rustig naast Gmail. Na het overstappen kan Gmail als vangnet blijven meelopen.</p></header>
         <form id="gmailForm" class="form" autocomplete="off">
           <div class="seg" id="gmailMode">
             <label><input type="radio" name="mode" value="uit"> Uit</label>

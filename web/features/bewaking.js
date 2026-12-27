@@ -1,5 +1,5 @@
 /**
- * Bewaking en beheer: hoe druk je cloud het heeft, wanneer hij weg was, en het gewone onderhoud. Wat er mis is staat bij
+ * Bewaking: hoe druk je cloud het heeft, wanneer hij weg was, en het gewone onderhoud. Wat er mis is staat bij
  * Gezondheid; hier zie je het verloop. Kort scherm: de stand bovenaan, de rest zit op de telefoon dichtgeklapt.
  */
 import { bytes, tijd } from "/shared/weergave.js";
@@ -15,7 +15,7 @@ const dagNaam = (d) => new Date(`${d}T12:00`).toLocaleDateString("nl-NL", { day:
 const kort = (ms) => `${new Date(ms).toLocaleDateString("nl-NL", { day: "numeric", month: "short" })}, ${tijd(ms)}`;
 
 export function createBewaking({ api, esc, section, houdBij }) {
-  const root = section("bewaking", "Bewaking en beheer"), fold = {}, toon = { storing: PER_PAGINA, log: PER_PAGINA }, grafiek = { maat: "cpu", periode: "dag" };
+  const root = section("bewaking", "Bewaking"), fold = {}, toon = { storing: PER_PAGINA, log: PER_PAGINA }, grafiek = { maat: "cpu", periode: "dag" };
   let b = null, gezond = null, wacht = 0;
   const $ = (s) => root.querySelector(s);
 
@@ -87,10 +87,10 @@ export function createBewaking({ api, esc, section, houdBij }) {
   function teken(melding = "", fout = false) {
     const n = b.nu, h = b.bereikbaar, fouten = b.punten.reduce((a, p) => a + p.f, 0), verzoeken = b.punten.reduce((a, p) => a + p.n, 0), ms = verzoeken ? b.punten.reduce((a, p) => a + p.ms * p.n, 0) / verzoeken : 0;
     const sinds = new Date(h.sinds).toLocaleDateString("nl-NL", { day: "numeric", month: "long" }), storingen = b.storingen.filter((s) => s.tot > h.sinds && s.reden !== "slapen").length;
-    root.innerHTML = `<h2>Bewaking en beheer</h2><p class="form-msg ${fout ? "error" : "ok"}" role="status">${esc(melding)}</p>
+    root.innerHTML = `<h2>Bewaking</h2><p class="form-msg ${fout ? "error" : "ok"}" role="status">${esc(melding)}</p>
       ${status()}
       <div class="bewaak-meters">${meter("Processor", n.cpu, `${n.kernen} ${n.kernen === 1 ? "kern" : "kernen"}`, 90, 101)}${meter("Werkgeheugen", n.mem, `van ${bytes(n.memTotaal)}`, 90, 97)}${meter("Schijf", n.schijf, n.schijfVrij == null ? "" : `${bytes(n.schijfVrij)} vrij`)}</div>
-      ${b.servers > 1 ? `<p class="muted">Dit is de server die nu het werk doet. De andere zie je bij <a href="#nodes">Waar draait je cloud</a>.</p>` : ""}
+      ${b.servers > 1 ? `<p class="muted">Dit is de server die nu het werk doet. De andere zie je bij <a href="#nodes">Servers</a>.</p>` : ""}
       <h3>Verloop</h3>
       <div class="bewaak-keuze"><select id="bewaakPeriode" aria-label="Periode"><option value="dag">24 uur</option><option value="maand">30 dagen</option></select><select id="bewaakMaat" aria-label="Wat je ziet">${Object.entries(MATEN).map(([k, v]) => `<option value="${k}">${v}</option>`).join("")}</select></div><div id="bewaakGrafiek"></div>
       <h3 data-state="${getal(h.procent)}%">Bereikbaar</h3>
@@ -137,7 +137,7 @@ export function createBewaking({ api, esc, section, houdBij }) {
       const [x, g] = await Promise.all([api("/api/bewaking"), api(`/api/health${vers ? "?fresh=1" : ""}`)]);
       if (beurt !== wacht) return;
       b = x; gezond = g; teken(melding);
-    } catch (e) { if (beurt === wacht) root.innerHTML = `<h2>Bewaking en beheer</h2><p class="error">${esc(e.message)}</p>`; }
+    } catch (e) { if (beurt === wacht) root.innerHTML = `<h2>Bewaking</h2><p class="error">${esc(e.message)}</p>`; }
   }
   // Een back-up of test die loopt: het scherm ziet zelf dat hij klaar is.
   houdBij("bewaking", async (knop) => {
@@ -147,7 +147,7 @@ export function createBewaking({ api, esc, section, houdBij }) {
     if (JSON.stringify(nu) !== JSON.stringify(b.werk)) await laad();
     return nu.opdrachten.some((o) => o.status !== "failed");
   });
-  return { show: (name) => { if (name !== "bewaking") return; toon.storing = toon.log = PER_PAGINA; if (!b) root.innerHTML = `<h2>Bewaking en beheer</h2><p class="muted">Bezig met laden…</p>`; laad(); } };
+  return { show: (name) => { if (name !== "bewaking") return; toon.storing = toon.log = PER_PAGINA; if (!b) root.innerHTML = `<h2>Bewaking</h2><p class="muted">Bezig met laden…</p>`; laad(); } };
 }
 
 /** Hoe dit onderdeel in de app komt: zie index.js. */
