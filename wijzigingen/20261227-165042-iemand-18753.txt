@@ -1,0 +1,4 @@
+Je cloud houdt nu zelf een prijslijst bij van je aanbieders en werkt die op de achtergrond bij. Profiel opent daardoor meteen.
+Nieuw scherm Prijzen, bij Servers en aanbieders: wat je servers en opslag kosten, alle formaten per plek, wat er in prijs veranderde en hoe vaak je cloud het nakijkt.
+Verandert de prijs van iets wat je gebruikt, dan staat dat bij je meldingen in de app. Op je telefoon komt er niets, tenzij je dat aanzet.
+Bij Kosten zie je per aanbieder wat je echt verbruikte, per maand en per soort. Bij een aanbieder die dat niet doorgeeft, rekent je cloud het zelf uit en staat dat erbij.

@@ -10,10 +10,12 @@ import type { Placement } from "../cluster/config.js";
 import type { ReserveOpdracht } from "../cluster/reserve.js";
 import { pickSize } from "./catalog.js";
 import { scw } from "./extras.js";
+import { VERBRUIK, zetVerbruikBeleid } from "./rekeninglezen.js";
 import type { AdminConfig } from "./vault.js";
 import type { Antwoord } from "./mijncloud-basis.js";
 
-const APP = "eigen-cloud-servers", RECHTEN = ["InstancesFullAccess", "BlockStorageFullAccess"];
+export const APP = "eigen-cloud-servers";
+const RECHTEN = ["InstancesFullAccess", "BlockStorageFullAccess"];
 /** Zo lang mag een server weg zijn voordat er een nieuwe voor komt. Ruim, want een nieuwe heeft een ander adres. */
 const VERVANGEN_NA_MIN = 24 * 60;
 
@@ -26,9 +28,11 @@ async function serverSleutel(geheim: string, project: string, wachtMs: number): 
   const app = (apps?.applications ?? []).find((x: { name: string }) => x.name === APP)?.id
     ?? (await scw("POST", "/iam/v1alpha1/applications", geheim, { name: APP, organization_id: org, description: "Servers van je eigen cloud" })).id;
   const beleid = await scw("GET", `/iam/v1alpha1/policies?organization_id=${q(org)}&application_ids=${q(app)}`, geheim);
-  if (!(beleid?.policies ?? []).some((x: { application_id?: string }) => x.application_id === app)) {
+  if (!(beleid?.policies ?? []).some((x: { application_id?: string; name?: string }) => x.application_id === app && x.name !== VERBRUIK)) {
     await scw("POST", "/iam/v1alpha1/policies", geheim, { name: APP, organization_id: org, application_id: app, description: "Alleen servers en schijven", rules: [{ permission_set_names: RECHTEN, project_ids: [project] }] });
   }
+  // Handig om te hebben, maar je cloud werkt ook zonder: dan rekent hij je verbruik zelf uit.
+  await zetVerbruikBeleid(geheim, org, app).catch(() => null);
   const nieuw = (await scw("POST", "/iam/v1alpha1/api-keys", geheim, { application_id: app, default_project_id: project, description: "Servers van je eigen cloud" })).secret_key as string;
   for (let i = 0; !(await werkt(nieuw)); i++) {
     if (i >= 24) throw new Error("De nieuwe sleutel voor je servers werkt nog niet; er is niets veranderd. Probeer het over een paar minuten opnieuw.");

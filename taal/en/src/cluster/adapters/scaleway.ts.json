@@ -33,5 +33,6 @@
  "De server of zijn schijf is bij Scaleway niet goed te lezen; er is niets veranderd": "The server or its disk cannot be read properly at Scaleway; nothing has changed",
  "{0}. Ook de oude server terugzetten lukte niet: {1}": "{0}. Putting the old server back also failed: {1}",
  "Deze server heeft geen losse schijf op dit adres": "This server has no separate disk at this address",
- "Het adres verhuisde niet mee": "The address did not move along"
+ "Het adres verhuisde niet mee": "The address did not move along",
+ "De sleutel van je cloud mag je verbruik bij Scaleway niet lezen. Geef hem daar het recht BillingReadOnly.": "Your cloud's key may not read your usage at Scaleway. Give it the permission BillingReadOnly there."
 }

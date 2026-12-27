@@ -77,3 +77,17 @@ test("reserve: eigen sleutel voor servers, plaatsen met prijs, en dan de opdrach
   assert.equal(scw.st.keys.length, 1, "nog eens: dezelfde sleutel");
   assert.ok(!regels.join("\n").includes(SCW.secretKey));
 });
+
+test("verbruik-lezen: een los beleid met alleen lezen erbij, en het oude beleid blijft zoals het is", async (t) => {
+  const scw = fakeScaleway(); process.env.EIGEN_SCW_API = `http://127.0.0.1:${await scw.listening}`;
+  t.after(async () => { await scw.close(); delete process.env.EIGEN_SCW_API; });
+  const { laatVerbruikLezen } = await import("../src/console/rekeninglezen.js"), { APP } = await import("../src/console/reserve.js");
+  const regels: string[] = [], oud = { id: "pol-0", name: APP, application_id: "app-9", rules: [{ permission_set_names: ["InstancesFullAccess"], project_ids: ["proj-1"] }] };
+  const doe = (cloud: string | undefined = "cloud-sleutel") => laatVerbruikLezen({ geheim: SCW.secretKey, project: "proj-1", cloud, app: APP, log: (s) => regels.push(s), wachtMs: 1 });
+  scw.st.keys.push({ access_key: "SCWCLOUD", secret_key: "cloud-sleutel" }); scw.st.policies.push(oud);
+  await assert.rejects(laatVerbruikLezen({ geheim: SCW.secretKey, project: "proj-1", cloud: undefined, app: APP, log: () => {}, wachtMs: 1 }), /niets veranderd/);
+  await assert.rejects(doe(), /eigen toepassing/); assert.equal(scw.st.policies.length, 1);
+  scw.st.apps.push({ id: "app-9", name: APP }); await doe(); await doe();
+  assert.deepEqual(scw.st.policies.map((x) => x.rules), [oud.rules, [{ permission_set_names: ["BillingReadOnly"], organization_id: "org-1" }]]);
+  assert.match(regels[0], /nu lezen/); assert.match(regels[1], /al lezen/); assert.ok(!regels.join().includes("sleutel-"));
+});

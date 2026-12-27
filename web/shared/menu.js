@@ -120,6 +120,7 @@ export const MENU = {
     { sec: "clouds", naam: "Aanbieders", sub: "Welke je gebruikt en hoe je er een instelt", icoon: "wolk" },
     { sec: "eigenserver", naam: "Eigen servers", sub: "Thuis of op kantoor, en wat je nodig hebt", icoon: "computer" },
     { sec: "profiel", naam: "Profiel", sub: "Zuinig, snel of extra veilig", icoon: "weergave" },
+    { sec: "prijzen", naam: "Prijzen", sub: "Wat alles kost bij je aanbieders", icoon: "euro" },
     { sec: "opslagsoorten", naam: "Soorten opslag", sub: "Snel, goedkoop of archief, met prijzen", icoon: "archief" },
     { sec: "soevereiniteit", naam: "Soevereiniteit", sub: "Wie macht heeft over je cloud", icoon: "wereld" },
   ] },

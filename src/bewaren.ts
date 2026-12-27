@@ -15,6 +15,8 @@ registreerInstelling({ id: "meldingen-bewaren", naam: "Hoe lang meldingen in de 
   soort: "getal", vak: "bewaren", standaard: 30, strengst: langst, keuzes: [[30, "30 dagen"], [60, "60 dagen"], [90, "90 dagen"], [180, "Een half jaar"], [365, "Een jaar"]] });
 registreerInstelling({ id: "cloudlogboek", naam: "Hoe lang het logboek van de cloud blijft", uitleg: "Wie wat wijzigde aan de cloud. Voor een bedrijf kan langer nodig zijn.",
   soort: "getal", vak: "bewaren", standaard: 365, alleenCloud: true, keuzes: [[365, "Een jaar"], [730, "Twee jaar"], [1095, "Drie jaar"], [1825, "Vijf jaar"]] });
+registreerInstelling({ id: "prijzen-bewaren", naam: "Hoe lang je ziet welke prijzen veranderden", uitleg: "Je cloud onthoudt wanneer een aanbieder een prijs wijzigde. Je ziet het bij Prijzen.",
+  soort: "getal", vak: "bewaren", standaard: 730, alleenCloud: true, keuzes: [[365, "Een jaar"], [730, "Twee jaar"], [1825, "Vijf jaar"]] });
 registreerInstelling({ id: "elders-kopie", naam: "Hoe lang een tijdelijke kopie van elders blijft", uitleg: "Open je iets wat bij Google Drive, OneDrive of andere opslag blijft staan, dan opent het daarna sneller. Het telt niet mee in je ruimte.",
   soort: "getal", vak: "bewaren", standaard: 1, alleenCloud: true, keuzes: [[1, "Een uur"], [24, "Een dag"], [168, "Een week"]] });
 registreerInstelling({ id: "link-duur", naam: "Hoe lang een nieuwe link werkt", uitleg: "Dit staat klaar als je iets met een link deelt. Per link kun je iets anders kiezen.",
@@ -30,4 +32,5 @@ export const meldingenGrens = (userId: number, nu: number) => nu - (geldt("meldi
 export const eldersUren = () => cloudGeldt("elders-kopie") as number;
 export const linkDuur = (userId: number) => geldt("link-duur", userId).waarde as number;
 export const logboekDagen = () => cloudGeldt("cloudlogboek") as number;
+export const prijzenDagen = () => cloudGeldt("prijzen-bewaren") as number;
 export const mailGrens = () => ({ uur: cloudGeldt("mail-per-uur") as number, dag: cloudGeldt("mail-per-dag") as number });

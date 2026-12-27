@@ -116,12 +116,27 @@ test("Gezondheid: bijna en boven het budget geven elk een eigen melding", () => 
   assert.match(over[0].detail, /€ 18,00 per maand; je budget is € 15,00/);
 });
 
+test("per aanbieder: maanden van aanbieders en van je cloud zelf bij elkaar, met de vaste kosten, en een venster per aanbieder", async () => {
+  ok(await call("PUT", "/api/kosten", { posten: [{ naam: "Domein", bedrag: 2, per: "maand" }] })); await k.kostenRonde(stand(), DEC);
+  const rij = (maand: string, naam: string, bedrag: number, geschat = false) => ({ maand, naam, bedrag, geschat });
+  k.kostenBron.maanden = () => [rij("2026-12", "Scaleway", 11), rij("2026-12", "Hetzner Cloud", 3.5, true), rij("2026-11", "UpCloud", 20.4)];
+  k.kostenBron.rekening = (id) => (id === "upcloud" ? { naam: "UpCloud", tegoed: 30, gelezen: 1, uitleg: null, url: null, maanden: [{ maand: "2026-11", bedrag: 20.4, geschat: false, posten: [{ naam: "Servers", bedrag: 15.4 }] }] } : null);
+  k.kostenBron.stand = async () => stand({ providers: [{ ...basis().providers[0], totNu: 4.5 }, { ...basis().providers[0], id: "hetzner", spent: null, balance: null, totNu: 1.25 } as never] });
+  try {
+    const o = ok(await call("GET", "/api/kosten"));
+    assert.deepEqual(o.maanden, [{ maand: "2026-12", bedrag: 20, verbruikt: 16.5, van: ["Scaleway"], geschat: ["Hetzner Cloud"] }, { maand: "2026-11", bedrag: null, verbruikt: 20.4, van: ["UpCloud"], geschat: [] }]);
+    assert.deepEqual([o.verbruikt, o.totNu, o.totNuGeschat], [4.5, 5.75, true]);
+    assert.equal(ok(await call("GET", "/api/kosten/aanbieders/upcloud")).maanden[0].posten[0].bedrag, 15.4);
+    ok(await call("GET", "/api/kosten/aanbieders/onbekend"), 404); ok(await call("GET", "/api/kosten/aanbieders/upcloud", undefined, sanne), 403);
+  } finally { delete k.kostenBron.maanden; delete k.kostenBron.rekening; }
+});
+
 test("de maanden: na afloop komt het echte verbruik erin, en verwijderen neemt het budget mee", async () => {
   await k.kostenRonde(stand(), DEC);
   k.kostenBron.verbruik = async (m) => (m === "2026-12" ? 7.89 : null);
   k.vergeetBewaard(); await k.kostenRonde(stand(), JAN);
   const m = ok(await call("GET", "/api/kosten")).maanden;
-  assert.deepEqual(m, [{ maand: "2027-01", bedrag: 18, verbruikt: 4.5 }, { maand: "2026-12", bedrag: 18, verbruikt: 7.89 }]);
+  assert.deepEqual(m, [{ maand: "2027-01", bedrag: 18, verbruikt: 4.5, van: [], geschat: [] }, { maand: "2026-12", bedrag: 18, verbruikt: 7.89, van: [], geschat: [] }]);
   ok(await call("PUT", `/api/kosten/gebruikers/${sanneId}`, { budget: 5 }));
   ok(await call("DELETE", `/api/users/${sanneId}`, { confirm: "sanne" }));
   assert.equal(getSetting(`cost_budget:${sanneId}`), undefined);

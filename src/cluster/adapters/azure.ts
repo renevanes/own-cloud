@@ -1,6 +1,7 @@
 import crypto from "node:crypto";
-import type { CreateSpec, Provider, ProviderAdapter, RegionInfo, ServerInfo, SizeOption } from "./types.js";
+import type { AccountCosts, CreateSpec, Provider, ProviderAdapter, RegionInfo, ServerInfo, SizeOption } from "./types.js";
 import { OPEN_PORTS, getJson, send, sleep } from "./http.js";
+import { eindeMaand, telPosten } from "./rekening.js";
 import { L, RIGHTS_HIDDEN, good, look, loginFailed, row, type KeyCheck } from "./check.js";
 
 /**
@@ -126,6 +127,26 @@ export function azureTemplate(s: CreateSpec, sshKey: string, diskGb: number) {
   };
 }
 const hostName = (s: CreateSpec) => `${s.cluster}-${s.nodeId}`.toLowerCase().replace(/[^a-z0-9-]/g, "-").slice(0, 63).replace(/-+$/, "");
+
+/**
+ * Verbruik van het abonnement in een maand (learn.microsoft.com/rest/api/cost-management/query/usage). Een POST, maar alleen een vraag:
+ * er verandert niets. Rekent Azure dit account niet in euro's af, dan laten we het weg.
+ */
+async function azureAccount(f: Record<string, string>, month: string): Promise<AccountCosts> {
+  const vraag = {
+    type: "Usage", timeframe: "Custom", timePeriod: { from: `${month}-01T00:00:00Z`, to: `${new Date(Date.parse(eindeMaand(month)) - 1000).toISOString().slice(0, 19)}Z` },
+    dataset: { granularity: "None", aggregation: { totalCost: { name: "PreTaxCost", function: "Sum" } }, grouping: [{ type: "Dimension", name: "ServiceName" }] },
+  };
+  let r: any;
+  try { r = (await arm(f as never, "POST", "/providers/Microsoft.CostManagement/query?api-version=2025-03-01", vraag)).json; } catch (e) {
+    if (e instanceof AzureError && e.status === 403) return { spent: null, balance: null, uitleg: "De sleutel van je cloud mag je verbruik bij Azure niet lezen. Geef hem daar de rol Lezer van kostenbeheer (Cost Management Reader)." };
+    throw e;
+  }
+  const kolom = (naam: RegExp) => ((r.properties?.columns ?? []) as { name: string }[]).findIndex((k) => naam.test(k.name)), prijs = kolom(/cost/i), dienst = kolom(/^servicename$/i), munt = kolom(/^currency$/i);
+  const rijen = (r.properties?.rows ?? []) as (string | number)[][];
+  if (rijen.some((x) => munt >= 0 && x[munt] !== "EUR")) return { spent: null, balance: null, uitleg: "Azure rekent dit account niet in euro's af. Daarom staat het verbruik er niet bij." };
+  return { ...telPosten(rijen.map((x) => ({ wat: String(x[dienst] ?? ""), bedrag: Number(x[prijs]) || 0 }))), balance: null };
+}
 
 // ───────── Servers ─────────
 
@@ -262,5 +283,6 @@ export const azure: ProviderAdapter = {
     create: (f) => new AzureProvider(f as never),
     fetchSizes: (f, region) => azureSizes(f as never, region),
     check: azureCheck,
+    account: azureAccount,
   },
 };
