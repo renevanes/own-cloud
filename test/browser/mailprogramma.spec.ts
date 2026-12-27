@@ -26,7 +26,8 @@ test("Outlook instellen: een eigen wachtwoord, korte stappen, en later weer intr
   await expect(dlg).toContainText("De rest vindt het programma zelf."); await expect(dlg.locator("details[open]")).toHaveCount(0); await foto(page, "mp-stappen"); expect(await past(page)).toBe(true);
   await expect(dlg.locator("#mp-adres")).toHaveValue("owner@browser.test"); const geheim = await dlg.locator("#mp-wachtwoord").inputValue(); expect(geheim.length).toBeGreaterThan(15);
   await dlg.locator('[data-copy="mp-wachtwoord"]').click(); expect(await page.evaluate(() => navigator.clipboard.readText())).toBe(geheim);
-  await dlg.getByRole("button", { name: "Klaar" }).click(); await expect(dlg).toBeHidden(); expect(await page.locator("body").innerHTML()).not.toContain(geheim);
+  await dlg.getByRole("button", { name: "Klaar" }).click(); await expect(dlg).toBeHidden();
+  await expect.poll(() => page.locator("body").innerHTML()).not.toContain(geheim); // leegmaken gebeurt net na het sluiten
 
   await sec.getByText("Al ingesteld").click(); await expect(sec.locator("li", { hasText: "Outlook" }).filter({ hasText: "Verloopt" })).toBeVisible(); await foto(page, "mp-ingesteld");
   await sec.getByRole("button", { name: "Intrekken" }).click(); await expect(sec).toContainText("Nog geen programma.");
