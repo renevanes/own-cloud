@@ -1,5 +1,0 @@
-Zet een hele map uit Bestanden op slot in je Kluis: daarna kun alleen jij hem nog openen.
-Je Kluis heeft nu mappen.
-Open je Kluis in een browser met een fysieke sleutel, zoals een YubiKey. Het wachtwoord kan daarna uit.
-Bij Versleuteling kun je kiezen dat mail alleen nog versleuteld weggaat.
-Bij Versleuteling zie je wat er staat ingesteld en of jij dat koos, en kun je van onze standaard afwijken.
