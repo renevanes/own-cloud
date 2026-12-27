@@ -7,7 +7,7 @@ import { lastSeq } from "../cluster/changelog.js";
 import { zelfToegevoegd } from "../cluster/eigeneisen.js";
 import { place } from "../cluster/places.js";
 import type { ClusterService, NodeRow } from "../cluster/service.js";
-import { fetchNodeInfo, nodeInfos } from "../cluster/updates.js";
+import { fetchNodeInfo, localNodeInfo, nodeInfos } from "../cluster/updates.js";
 import { MAG_MISSEN, oudeSchijf } from "../cluster/zelfdeserver.js";
 import { geremd } from "../druk.js";
 import { grenzen } from "./grenzen.js";
@@ -85,6 +85,8 @@ export const VANUIT_GITHUB = ["reserve-herstarten", "reserve-vervangen", "reserv
 /** Onderhoud vraagt vanuit GitHub om een ingreep. Je cloud kijkt zelf of het nodig en veilig is, en houdt zich aan de keuze van de eigenaar. */
 export async function opVerzoek(svc: ClusterService, wat: (typeof VANUIT_GITHUB)[number], nu = Date.now()): Promise<{ begonnen?: true; vraag?: true; niet?: string }> {
   if (wat === "hoofd-schone-schijf") {
+    // Het verzoek kan nog eens aankomen bij de reserve, die net de leiding kreeg omdat het al loopt: die is zelf niet aan de beurt.
+    if (loopt(svc, ["move"])) return { begonnen: true };
     const zelf = svc.nodes("status = 'ready' AND kind = 'data'").find((x) => x.id === svc.self.id);
     return zelf ? schoonmaken(svc, zelf, "Zo krijgt hij de nieuwste inrichting, met versleuteling waar dat kan.", undefined, nu) : { niet: "je cloud is nog aan het opstarten" };
   }
@@ -114,18 +116,44 @@ export async function opVerzoek(svc: ClusterService, wat: (typeof VANUIT_GITHUB)
 }
 
 /** Elke paar minuten, alleen op de leider. */
-export async function ingreepRonde(svc: ClusterService, nu = Date.now(), zoek?: (h: string) => Promise<string[]>) {
+export async function ingreepRonde(svc: ClusterService, nu = Date.now(), zoek?: (h: string) => Promise<string[]>, vraagInfo: Vraag = fetchNodeInfo) {
   if (svc.getSetting("cluster_mode") === "sleeping") return;
   // Een reserve die vol blijft, ook nadat hij zelf opruimde.
   const infos = nodeInfos(svc), vol = svc.nodes("status = 'ready' AND kind = 'data'").find((n) => { const r = infos[n.id]?.ruimte; return n.id !== svc.self.id && !!r && r.vrij < r.totaal * VOL; });
   const [id, sinds] = (svc.getSetting(SETTING) || ":").split(":");
   if (vol?.id !== (id || undefined)) svc.setSettingRaw(SETTING, vol ? `${vol.id}:${nu}` : "");
   else if (vol && nu - Number(sinds) >= VOL_NA) await schoonmaken(svc, vol, "Hij heeft al een dag bijna geen ruimte meer.", zoek, nu);
-  await oudeSchijven(svc, nu);
+  await oudeSchijven(svc, nu, vraagInfo);
+}
+
+type Info = { mist?: number; kwijt?: number; aan?: number };
+type Vraag = (svc: ClusterService, n: NodeRow) => Promise<Info>;
+const PROEF = "proefstart";
+const eigen = (svc: ClusterService): Info => ({ aan: localNodeInfo().aan, mist: svc.ontbreekt(), kwijt: svc.kwijt().length });
+/**
+ * Kwam deze server al eens vanzelf terug na opnieuw starten? Pas dan is zeker dat hij zijn (versleutelde) schijf zelf open krijgt. Zo niet,
+ * dan start hij nu opnieuw, hooguit eens per dag; leidt hij, dan geeft hij eerst de leiding door. Geeft pas ja als hij terug is.
+ */
+async function kwamTerug(svc: ClusterService, n: NodeRow, info: Info, nu: number): Promise<boolean> {
+  let wanneer: Record<string, number> = {};
+  try { wanneer = JSON.parse(svc.getSetting(PROEF) || "{}"); } catch { /* dan opnieuw */ }
+  const prov = svc.provider(n.provider), sinds = wanneer[n.id] ?? 0, onthoud = (sleutel: string) => svc.setSettingRaw(PROEF, JSON.stringify({ ...wanneer, [sleutel]: nu }));
+  if (info.aan === undefined || !prov.restart || !n.server_id) return false;
+  if (sinds && info.aan > sinds) return true;
+  if (nu - sinds < 24 * UUR) return false;
+  if (n.id === svc.self.id) {
+    const ander = svc.nodes("status = 'ready' AND kind = 'data'").find((x) => x.id !== n.id);
+    if (ander && nu - (wanneer[`leiding:${n.id}`] ?? 0) > UUR) { onthoud(`leiding:${n.id}`); svc.event("transfer", `Leiding naar ${place(ander)}, zodat ${place(n)} één keer opnieuw kan starten`); await svc.raft.transferTo(ander.id); }
+    return false; // de nieuwe leider gaat verder
+  }
+  onthoud(n.id);
+  svc.event("onderhoud", `${place(n)} start één keer opnieuw, om zeker te weten dat hij vanzelf terugkomt voordat de oude schijf weggaat`);
+  await prov.restart(n.server_id);
+  return false;
 }
 
 /** Bewaarde schijven kosten geld. Weg mag alleen na een ja, en alleen als er minstens twee servers met al je gegevens zijn. */
-async function oudeSchijven(svc: ClusterService, nu: number) {
+async function oudeSchijven(svc: ClusterService, nu: number, vraagInfo: Vraag) {
   if (loopt(svc, ["spawn", "move", "remove", "update"])) return;
   for (const naam of new Set(svc.nodes("status IN ('ready','removed')").map((n) => n.provider))) {
     const prov = svc.cfg.providers[naam] ? svc.provider(naam) : null;
@@ -142,6 +170,12 @@ async function oudeSchijven(svc: ClusterService, nu: number) {
       const bij = data.filter((n) => n.id === svc.self.id || (nu - (svc.raft.peers.get(n.id)?.lastContact ?? 0) < MIN && (svc.raft.peers.get(n.id)?.ackSeq ?? 0) >= last - 100));
       if (svc.kwijt().length) continue; // misschien staat het nog op deze schijf
       if (bij.length < 2 || await vangnet(svc, "", nu)) continue; // later opnieuw; het ja blijft staan
+      // Ook elk bestand, en de server die ervoor in de plaats kwam moet al eens vanzelf zijn teruggekomen.
+      const infos = await Promise.all(data.map((n) => (n.id === svc.self.id ? eigen(svc) : vraagInfo(svc, n).catch((): Info => ({})))));
+      if (infos.some((i) => i.mist === undefined || i.mist > (i.kwijt ?? 0))) continue;
+      const nieuw = data.findIndex((n) => n.provider === naam);
+      if (nieuw >= 0 && !(await kwamTerug(svc, data[nieuw], infos[nieuw], nu))) continue;
+      if (!svc.raft.isLeader()) return;
       await prov.deleteDisk(s);
       klaar(svc, `wissen:${naam}:${s}`);
       svc.event("onderhoud", `De oude schijf bij ${plek} is weggegooid, zoals je vroeg`);
