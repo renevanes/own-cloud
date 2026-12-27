@@ -12,6 +12,13 @@ public final class ThemaRegelTest {
         deTelefoonBepaaltLichtOfDonker();
         eenVasteKeuzeGaatVoor();
         alleenKleurenMatenEnLettersKomenErdoor();
+        vanEenSkinKomtAlleenDeNaamOpDePagina();
+    }
+
+    private static void vanEenSkinKomtAlleenDeNaamOpDePagina() {
+        String html = "<!doctype html>\n<html lang=\"nl\"><body>&lt;html</body></html>";
+        check(ThemaRegel.pagina(html, "{\"skin\":\"glas\"}").equals(html.replace("<html lang", "<html data-skin=\"glas\" lang")), "de naam van de skin");
+        for (String geen : new String[]{null, "", "{}", "{\"skin\":null}", "{\"skin\":\"\"}", "{\"skin\":\"x\\\" onload=\\\"y\"}", "{\"skin\":\"Glas\"}", "{\"skin\":7}"}) check(ThemaRegel.pagina(html, geen).equals(html), "skin bij " + geen);
     }
 
     private static void zonderThemaVerandertErNiets() {

@@ -21,13 +21,13 @@ button:disabled { opacity: .5; cursor: default; }
 
 /* Slot en opzetten: één kaart in het midden */
 .kaart { width: min(400px, 100%); margin: auto; display: grid; gap: 12px; }
-.kaart .tegel { width: 52px; height: 52px; border-radius: 16px; }
+.kaart .tegel { width: 52px; height: 52px; border-radius: var(--hoek-knop, 16px); }
 .kaart .tegel .ic { width: 26px; height: 26px; }
 .kaart h1 { margin: 0; font-size: 26px; line-height: 1.15; }
 .kaart p { margin: 0; }
 .kaart > button, .kaart form > button { width: 100%; }
 .kaart form { display: grid; gap: 12px; }
-.geheim { font: 600 16px/1.6 ui-monospace, monospace; padding: 10px 12px; border-radius: 10px; background: var(--sunk); overflow-wrap: anywhere; user-select: all; -webkit-user-select: all; }
+.geheim { font: 600 16px/1.6 ui-monospace, monospace; padding: 10px 12px; border-radius: var(--hoek-knop, 10px); background: var(--sunk); overflow-wrap: anywhere; user-select: all; -webkit-user-select: all; }
 input.geheim { font-size: 15px; background: var(--panel); }
 
 /* Sleutels, en een map op slot zetten */

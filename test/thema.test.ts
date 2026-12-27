@@ -11,7 +11,7 @@ const { buildApp } = await import("../src/server.js");
 const { setPassword, createToken } = await import("../src/auth.js");
 const { db, getSetting } = await import("../src/db.js");
 const { zetBeleid } = await import("../src/beleid/index.js");
-const { THEMAS } = await import("../src/thema.js");
+const { SKINS, THEMAS } = await import("../src/thema.js");
 const stijl = await import("../web/shared/stijl.js" as string);
 let app: Awaited<ReturnType<typeof buildApp>>, owner: string, sanne: string, id: number;
 const call = async (method: string, url: string, payload?: unknown, token = sanne, code = 200) => {
@@ -44,13 +44,18 @@ test("standaard laat alles zoals het was, en de huisstijl blijft gelden", () => 
   // Alleen andere hoeken: dan komen er geen kleuren mee, en blijft die van de cloud staan.
   const rond = stijl.maakStijl({ hoeken: "rond" }, "#1f5fbf").licht; assert.ok(rond["--radius"]); assert.equal(rond["--accent"], undefined);
   assert.equal(stijl.maakStijl({ thema: "zee", kleur: "huis" }, "#1f5fbf").licht["--accent"], "#1f5fbf");
+  // Een skin alleen verandert de vorm, en wat je zelf koos voor de hoeken gaat voor.
+  const glas = stijl.maakStijl({ skin: "glas" }, null); assert.equal(glas.skin, "glas"); assert.equal(glas.licht["--accent"], undefined); assert.equal(glas.licht["--radius"], rond["--radius"]);
+  assert.equal(stijl.maakStijl({ skin: "glas", hoeken: "recht" }, null).licht["--radius"], "3px"); assert.equal(stijl.maakStijl({ skin: "strak" }, null), null);
   assert.equal(stijl.maakStijl({ thema: "standaard", kleur: "#6741d9" }, null).licht["--accent"], "#6741d9");
 });
 
-test("een nieuw thema staat op alle drie de plekken, en alles wat de webapp kiest mag van de server", async () => {
-  const scherm = fs.readFileSync("web/features/thema.js", "utf8"), namen = Object.fromEntries(THEMAS);
-  assert.deepEqual(Object.keys(stijl.THEMAS), THEMAS.map(([t]) => t));
-  assert.deepEqual(Object.fromEntries([.../NAMEN = \{([^}]+)\}/.exec(scherm)![1].matchAll(/(\w+): "([^"]+)"/g)].map((m) => [m[1], m[2]])), namen);
+test("een nieuw thema of een nieuwe skin staat op alle plekken, en alles wat de webapp kiest mag van de server", async () => {
+  const scherm = fs.readFileSync("web/features/thema.js", "utf8"), opmaak = fs.readFileSync("web/shared/skins.css", "utf8");
+  const inScherm = (lijst: string) => [...new RegExp(`\\b${lijst} = \\{([^}]+)\\}`).exec(scherm)![1].matchAll(/(\w+): "([^"]+)"/g)].map((m) => [m[1], m[2]]);
+  assert.deepEqual(inScherm("NAMEN"), THEMAS); assert.deepEqual(Object.keys(stijl.THEMAS), THEMAS.map(([t]) => t));
+  assert.deepEqual(inScherm("SKINNAMEN"), SKINS); assert.deepEqual(Object.keys(stijl.SKINS), SKINS.map(([s]) => s));
+  for (const [s] of SKINS) { assert.ok(opmaak.includes(`[data-voorbeeld=${s}]`), s); await kies({ skin: s }); } await kies({ skin: null });
   for (const thema of Object.keys(stijl.THEMAS)) await kies({ thema });
   for (const [veld, lijst] of [["tint", stijl.TINTEN], ["hoeken", stijl.HOEKEN], ["letter", stijl.LETTERS]] as const) for (const w of lijst) await kies({ [veld]: w === "thema" ? null : w });
   await kies({ thema: null, letter: null, hoeken: null, tint: null }); assert.equal(await mijn(), undefined);
@@ -72,14 +77,17 @@ test("de eigenaar of een groep vult het vooraf in of zet het vast", async () => 
   await kies({ thema: "inkt", kleur: "#1f5fbf" }); assert.deepEqual(await mijn(), { thema: "inkt", kleur: "#1f5fbf" });
   await zet("verplicht", "zand"); assert.deepEqual(await mijn(), { thema: "zand", vast: "cloud" });
   assert.match((await kies({ thema: "zee" }, 403)).error, /vastgezet/); await call("PUT", "/api/inrichten", { id: "thema", waarde: "zee" }, sanne, 403);
-  await zet("vrij"); assert.deepEqual(await mijn(), { thema: "inkt", kleur: "#1f5fbf" }, "wat je zelf koos staat er nog");
+  assert.deepEqual((await kies({ skin: "glas" })).thema, { thema: "zand", vast: "cloud", skin: "glas" }, "de skin blijft vrij"); await kies({ skin: "strip", hoeken: "rond" }, 403);
+  await zet("vrij"); assert.deepEqual(await mijn(), { thema: "inkt", kleur: "#1f5fbf", skin: "glas" }, "wat je zelf koos staat er nog");
+  await call("PUT", "/api/beleid", { id: "skin", stand: "verplicht", waarde: "vlak" }, owner); assert.deepEqual(await mijn(), { thema: "inkt", kleur: "#1f5fbf", skin: "vlak", skinVast: "cloud" });
+  assert.match((await kies({ skin: "strip" }, 403)).error, /skin is voor je vastgezet/); await kies({ thema: "inkt" }); await call("PUT", "/api/beleid", { id: "skin", stand: "vrij" }, owner);
   const groep = (await call("POST", "/api/groepen", { naam: "Team", leden: [{ id: 1 }, { id }] }, owner)).id;
-  zetBeleid(`groep:${groep}`, { thema: { stand: "verplicht", waarde: "lavendel" } }); assert.deepEqual(await mijn(), { thema: "lavendel", vast: "groep" });
+  zetBeleid(`groep:${groep}`, { thema: { stand: "verplicht", waarde: "lavendel" } }); assert.deepEqual(await mijn(), { thema: "lavendel", vast: "groep", skin: "glas" });
   zetBeleid(`groep:${groep}`, { thema: null });
 });
 
 test("ook te kiezen bij je werkomgeving, en weg met het account", async () => {
-  const r = await call("PUT", "/api/inrichten", { id: "thema", waarde: "boek" }); assert.deepEqual(r.thema, { thema: "boek" }, "zonder de kleur van het vorige thema");
+  const r = await call("PUT", "/api/inrichten", { id: "thema", waarde: "boek" }); assert.deepEqual(r.thema, { thema: "boek", skin: "glas" }, "zonder de kleur van het vorige thema; de skin blijft");
   const stap = r.stappen.find((s: { id: string }) => s.id === "thema"); assert.deepEqual([stap.stand, stap.gekozen], ["klaar", "boek"]);
   assert.ok(getSetting(`thema:${id}`)); await call("DELETE", `/api/users/${id}`, { confirm: "sanne" }, owner); assert.ok(!getSetting(`thema:${id}`));
 });

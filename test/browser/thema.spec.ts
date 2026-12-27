@@ -6,8 +6,8 @@ import { openOp, past } from "./toestel.js";
 let kop: { authorization: string }; const fouten: string[] = [];
 const foto = async (page: Page, naam: string) => { if (process.env.SHOTS) await page.screenshot({ path: `${process.env.SHOTS}/${naam}.png` }); };
 const waarde = (page: Page, token: string) => page.evaluate((t) => getComputedStyle(document.documentElement).getPropertyValue(t).trim(), token);
-const kies = async (page: Page, id: string) => { await page.locator(`[data-kies=${id}]`).click(); await expect(page.locator(`[data-kies=${id}]`)).toHaveAttribute("aria-pressed", "true"); await expect(page.locator("main .form-msg:visible")).toHaveText("Opgeslagen."); };
-const klapUit = async (page: Page) => { const kopje = page.locator("summary:visible", { hasText: "Zelf aanpassen" }); if (await kopje.count() && !(await kopje.evaluate((s) => (s.parentElement as HTMLDetailsElement).open))) await kopje.click(); };
+const klapUit = async (page: Page, naam = "Zelf aanpassen") => { const dicht = page.locator("details.fold:not([open]) > summary:visible", { hasText: naam }); if (await dicht.count()) await dicht.click(); };
+const kies = async (page: Page, id: string) => { await klapUit(page, "Thema"); await page.locator(`[data-kies=${id}]`).click(); await expect(page.locator(`[data-kies=${id}]`)).toHaveAttribute("aria-pressed", "true"); await expect(page.locator("main .form-msg:visible")).toHaveText("Opgeslagen."); };
 const vanCloud = async (page: Page) => (await (await page.request.get("/api/me", { headers: kop })).json()).user.thema;
 const GROEN = "#0c6b4e", ZEE = "#0b6394";
 
@@ -20,7 +20,7 @@ test.afterEach(async ({ request }) => { await request.delete("/api/huisstijl", {
 
 test("een thema kiezen: meteen te zien, na opnieuw openen, op een ander toestel en in de Kluis", async ({ page, browser, baseURL }) => {
   await openOp(page, "instellingen/voorkeuren"); await page.locator('a[href="#instellingen/thema"]:visible').click();
-  await expect(page.locator(".thema-tegel")).toHaveCount(9); await expect(page.locator("[data-kies=standaard]")).toHaveAttribute("aria-pressed", "true"); expect(await waarde(page, "--accent")).toBe(GROEN);
+  await expect(page.locator("[data-kies]")).toHaveCount(9); await expect(page.locator("[data-kies=standaard]")).toHaveAttribute("aria-pressed", "true"); expect(await waarde(page, "--accent")).toBe(GROEN);
   await foto(page, "thema-begin"); await kies(page, "zee"); expect(await waarde(page, "--accent")).toBe(ZEE); await foto(page, "thema-zee");
   // Bij het openen staat de kleur er al voordat de app geladen is: het inlogscherm en de kleur van de balk doen ook mee.
   await page.route("**/app.js", (r) => r.abort()); await page.reload(); expect(await waarde(page, "--accent")).toBe(ZEE); await expect(page.locator("meta[name=theme-color]")).toHaveAttribute("content", await waarde(page, "--bg")); await page.unroute("**/app.js");
@@ -65,7 +65,7 @@ test("de kleur van de cloud en een vastgezet thema", async ({ page, request }) =
   await kies(page, "zee"); expect(await waarde(page, "--accent")).toBe(ZEE); await expect(page.locator(".kop-naam small")).toContainText("Bakkerij Jansen");
   await klapUit(page); await page.locator("[data-kleur=huis]").click(); await expect.poll(() => waarde(page, "--accent")).toBe("#b02a6b"); await expect.poll(() => vanCloud(page)).toEqual({ thema: "zee", kleur: "huis" });
   expect((await request.put("/api/beleid", { headers: kop, data: { id: "thema", stand: "verplicht", waarde: "lavendel" } })).ok()).toBe(true);
-  await page.reload(); await expect(page.locator("main .note:visible")).toHaveText("De eigenaar van de cloud heeft het thema voor je gekozen."); await expect(page.locator(".thema-tegel")).toHaveCount(0); expect(await waarde(page, "--accent")).toBe("#6a45cf");
+  await page.reload(); await expect(page.locator("main .note:visible")).toHaveText("De eigenaar van de cloud heeft het thema voor je gekozen."); await expect(page.locator("[data-kies]")).toHaveCount(0); expect(await waarde(page, "--accent")).toBe("#6a45cf");
   await expect(page.locator("[name=licht]")).toHaveCount(3); await foto(page, "thema-vast");
 });
 
@@ -73,7 +73,7 @@ test("de Android-app krijgt de kleuren mee, en niets als alles standaard is", as
   await page.addInitScript(() => { const w = window as any; w.gekregen = []; w.EigenPhone = { info: () => "null", thema: (t: string) => w.gekregen.push(t) }; });
   const laatste = () => page.evaluate(() => (window as any).gekregen.at(-1));
   await openOp(page, "instellingen/thema"); expect(await laatste()).toBe("");
-  await kies(page, "zee"); const t = JSON.parse(await laatste()); expect([t.stand, t.licht["--accent"]]).toEqual(["auto", ZEE]); expect(t.donker["--bg"]).not.toBe(t.licht["--bg"]);
+  await kies(page, "zee"); const t = JSON.parse(await laatste()); expect([t.stand, t.licht["--accent"]]).toEqual(["auto", ZEE]); expect(t.donker["--bg"]).not.toBe(t.licht["--bg"]); expect(t.skin).toBeUndefined();
   // Precies wat ThemaRegel.java doorlaat: een kleur, een maat of een lettertype.
   for (const soort of [t.licht, t.donker]) for (const [naam, w] of Object.entries<string>(soort)) { expect(naam).toMatch(/^--[a-z]{2,8}(-[a-z]{1,8})?$/); if (naam !== "--font") expect(w).toMatch(/^(#[0-9a-f]{3}|#[0-9a-f]{6}|\d{1,2}px)$/i); }
   expect(await waarde(page, "--accent")).toBe(ZEE); // het uitlezen van donker laat het scherm met rust

@@ -10,7 +10,7 @@
   self.eigenBegin = (weergave = lees("eigen-weergave"), stijl = lees("eigen-stijl").nu) => {
     const thema = ["licht", "donker"].includes(weergave.thema) ? weergave.thema : "auto", donker = thema === "donker" || (thema === "auto" && nacht.matches);
     const soort = !donker ? "licht" : weergave.zwart ? "zwart" : "donker", tokens = stijl?.[soort] ?? {};
-    root.dataset.thema = thema; root.toggleAttribute("data-zwart", !!weergave.zwart);
+    root.dataset.thema = thema; root.toggleAttribute("data-zwart", !!weergave.zwart); if (stijl?.skin) root.dataset.skin = stijl.skin; else delete root.dataset.skin;
     for (const naam of gezet) if (!(naam in tokens)) root.style.removeProperty(naam);
     gezet = Object.keys(tokens); for (const naam of gezet) root.style.setProperty(naam, tokens[naam]);
     document.querySelector("meta[name=theme-color]")?.setAttribute("content", tokens["--bg"] ?? { licht: "#f3f5f4", donker: "#0c1110", zwart: "#000000" }[soort]);

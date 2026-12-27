@@ -45,7 +45,7 @@ export const MENU = {
     { sec: "omgevingen", naam: "Omgevingen", sub: "Werk en privé uit elkaar", icoon: "wissel" },
     { sec: "meldingen", naam: "Meldingen", sub: "Waarvan, waar en wanneer", icoon: "bel" },
     { sec: "telefoon", naam: "Telefoon", sub: "Back-up, agenda, widgets en de app", icoon: "telefoon" },
-    { sec: "thema", naam: "Thema", sub: "Kleuren, hoeken en letters", icoon: "palet" },
+    { sec: "thema", naam: "Thema en skin", sub: "Kleuren, vorm en letters", icoon: "palet" },
     { sec: "weergave", naam: "Weergave en regio", sub: "Taal, licht of donker en tijden", icoon: "weergave" },
     { sec: "indeling", naam: "Indeling", sub: "Knoppen, Vandaag en beginscherm", icoon: "overzicht" },
     { sec: "automatisch", naam: "Automatisch", sub: "Als dit gebeurt, doe dan dat", icoon: "herhaal" },

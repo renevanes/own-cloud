@@ -1,11 +1,14 @@
 // taal: niet vertalen (alleen namen van kleuren en getallen; hoe een thema heet staat in web/features/thema.js)
 /**
- * Thema's: van een keuze ({ thema, kleur, tint, hoeken, letter }) de waarden voor de ontwerptokens uit tokens.css, voor licht, donker en
+ * Thema's: van een keuze ({ thema, skin, kleur, tint, hoeken, letter }) de waarden voor de ontwerptokens uit tokens.css, voor licht, donker en
  * zwart. Rekent alleen; de keuze zelf bewaart src/thema.ts, web/shared/begin.js zet de waarden op de pagina.
  *
  * Een thema is een tint voor de vlakken (`h` = de plek op de kleurencirkel, `c` = hoe sterk) met een kleur voor knoppen. De helderheid
  * van elk vlak ligt vast, en elke kleur schuift op tot tekst erin overal genoeg afsteekt. Zo is ook een zelfgekozen kleur leesbaar.
  * Een thema erbij: een regel hier, zijn naam in web/features/thema.js en src/thema.ts (test/thema.test.ts vergelijkt ze).
+ *
+ * Een skin is de vorm van vlakken, knoppen en balken, en past bij elk thema. Die staat in web/shared/skins.css; hier alleen de hoeken
+ * die erbij horen. Wat iemand zelf kiest gaat altijd voor.
  */
 export const THEMAS = {
   standaard: { h: 165, c: 0.25 },
@@ -18,6 +21,7 @@ export const THEMAS = {
   boek: { h: 88, c: 2, kleur: "#7b3426", letter: "schreef" },
   contrast: { h: 0, c: 0, kleur: "#0a3f9e", letter: "leesbaar", eis: 7 },
 };
+export const SKINS = { strak: {}, vlak: { hoeken: "rond" }, glas: { hoeken: "rond" }, relief: { hoeken: "rond" }, strip: {}, klassiek: { hoeken: "recht" } };
 export const TINTEN = ["thema", "neutraal", "zacht", "vol"], HOEKEN = ["thema", "recht", "gewoon", "rond"], LETTERS = ["thema", "geist", "leesbaar", "schreef", "apparaat"];
 export const GROEN = "#0c6b4e";
 
@@ -96,9 +100,9 @@ function kleuren(soort, { h, c, eis = 4.5 }, knop) {
 
 /** Wat er geldt: de eigen aanpassing, anders wat bij het thema hoort. `huis` is de kleur uit de huisstijl van de cloud. */
 export function ingevuld(keuze, huis) {
-  const naam = Object.hasOwn(THEMAS, keuze?.thema) ? keuze.thema : "standaard", t = THEMAS[naam], eigen = (k, lijst) => (lijst.includes(keuze?.[k]) && keuze[k] !== "thema" ? keuze[k] : null);
+  const naam = Object.hasOwn(THEMAS, keuze?.thema) ? keuze.thema : "standaard", t = THEMAS[naam], skin = Object.hasOwn(SKINS, keuze?.skin) ? keuze.skin : "strak", s = SKINS[skin], eigen = (k, lijst) => (lijst.includes(keuze?.[k]) && keuze[k] !== "thema" ? keuze[k] : null);
   const kleur = keuze?.kleur === "huis" ? huis ?? GROEN : /^#[0-9a-f]{6}$/.test(keuze?.kleur ?? "") ? keuze.kleur : null;
-  return { thema: naam, kleur: kleur ?? t.kleur ?? huis ?? GROEN, eigenKleur: kleur !== null, tint: eigen("tint", TINTEN), hoeken: eigen("hoeken", HOEKEN) ?? t.hoeken ?? "gewoon", letter: eigen("letter", LETTERS) ?? t.letter ?? "geist" };
+  return { thema: naam, skin, kleur: kleur ?? t.kleur ?? huis ?? GROEN, eigenKleur: kleur !== null, tint: eigen("tint", TINTEN), hoeken: eigen("hoeken", HOEKEN) ?? s.hoeken ?? t.hoeken ?? "gewoon", letter: eigen("letter", LETTERS) ?? t.letter ?? "geist" };
 }
 
 const vlakVan = (k) => { if (k.tint === "neutraal") return { h: 0, c: 0 }; if (!k.tint) return THEMAS[k.thema]; const mee = naarOklch(k.kleur); return { h: mee.h, c: !mee.c ? 0 : k.tint === "vol" ? 2.6 : 1.1 }; };
@@ -114,8 +118,10 @@ const maak = (soort, k) => kleuren(soort, { ...vlakVan(k), eis: THEMAS[k.thema].
  */
 export function maakStijl(keuze, huis) {
   const k = ingevuld(keuze, huis), samen = vorm(k), metKleur = k.thema !== "standaard" || k.eigenKleur || !!k.tint;
-  if (!metKleur && !Object.keys(samen).length) return null;
-  return Object.fromEntries(["licht", "donker", "zwart"].map((soort) => [soort, { ...(metKleur ? maak(soort, k) : {}), ...samen }]));
+  if (!metKleur && !Object.keys(samen).length && k.skin === "strak") return null;
+  return { ...(k.skin === "strak" ? {} : { skin: k.skin }), ...Object.fromEntries(["licht", "donker", "zwart"].map((soort) => [soort, { ...(metKleur ? maak(soort, k) : {}), ...samen }])) };
 }
 /** Een thema in het klein, los van wat er nu geldt: dus ook Standaard met alle kleuren, letters en hoeken erbij. */
 export const voorbeeld = (keuze, soort, huis) => { const k = ingevuld(keuze, huis); return { ...maak(soort, k), "--font": '"Geist", system-ui, sans-serif', "--radius-s": "8px", "--radius": "12px", "--hoek-knop": "10px", ...vorm(k) }; };
+/** De hoeken die een skin bij deze keuze heeft, voor zijn voorbeeld. */
+export const hoekenVan = (keuze) => ({ "--radius-s": "8px", "--radius": "12px", "--hoek-knop": "10px", ...vorm(ingevuld(keuze, null)) });
