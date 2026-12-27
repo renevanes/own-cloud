@@ -78,7 +78,7 @@ final class Prefs {
 
     static void setStr(Context c, String key, String v) { if (mag(c, key)) get(c).edit().putString(naam(c, key), v).apply(); }
 
-    private static final String SLOT = "slot:";
+    private static final String DICHT = "slot:";
 
     /**
      * Voor wat uit je cloud komt, zoals afspraken en taken voor de widgets en de wekker: versleuteld met de sleutel uit de beveiligde
@@ -87,16 +87,16 @@ final class Prefs {
     static void setDicht(Context c, String key, String v) {
         if (v == null) { setStr(c, key, null); return; }
         try {
-            setStr(c, key, SLOT + DeviceSecrets.encrypt(naam(c, key), v));
+            setStr(c, key, DICHT + DeviceSecrets.encrypt(naam(c, key), v));
         } catch (GeneralSecurityException | IOException | RuntimeException e) { /* de beveiligde opslag hapert */ }
     }
 
     /** Wat {@link #setDicht} bewaarde, of null. Wat een oudere versie van de app nog zonder slot bewaarde, lezen we ook. */
     static String dicht(Context c, String key) {
         String s = str(c, key);
-        if (s == null || !s.startsWith(SLOT)) return s;
+        if (s == null || !s.startsWith(DICHT)) return s;
         try {
-            return DeviceSecrets.decrypt(naam(c, key), s.substring(SLOT.length()));
+            return DeviceSecrets.decrypt(naam(c, key), s.substring(DICHT.length()));
         } catch (GeneralSecurityException | IOException | RuntimeException e) {
             return null;
         }
