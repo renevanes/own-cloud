@@ -38,10 +38,23 @@ test("indeling: ieder zijn eigen, per deel te wijzigen en terug te zetten", asyn
 
 test("indeling: niets anders dan namen, en alleen met een login", async () => {
   const eerst = await mijn();
-  for (const fout of [{ telefoon: { aan: ["<img src=x>"], uit: [] } }, { telefoon: { aan: ["mail", "mail"], uit: [] } }, { start: "#mail" }, { telefoon: { aan: Array.from({ length: 41 }, (_, i) => "a".repeat(i % 29 + 1)), uit: [] } }])
+  for (const fout of [{ telefoon: { aan: ["<img src=x>"], uit: [] } }, { telefoon: { aan: ["mail", "mail"], uit: [] } }, { start: "#mail" }, { telefoon: { aan: Array.from({ length: 121 }, (_, i) => `a${i}`), uit: [] } }])
     assert.equal((await zet(fout)).statusCode, 400, JSON.stringify(fout));
   assert.deepEqual(await mijn(), eerst);
   assert.equal((await zet({ start: "mail" }, "")).statusCode, 401);
+});
+
+test("indeling: ook een app van een ander kan in de balk, en /api/me zegt welke je hebt", async () => {
+  const wie = async (token = owner) => (await call("GET", "/api/me", undefined, token)).json().user.apps;
+  assert.deepEqual(await wie(), []);
+  const { lijst } = (await call("GET", "/api/apps")).json(), { nr } = (await call("POST", "/api/apps", { pakket: lijst[0].pakket, rechten: [] })).json();
+  assert.deepEqual(await wie(), [{ nr, naam: lijst[0].naam }]); assert.deepEqual(await wie(sanne), []);
+  // Op de computer passen er veel naast elkaar, ook met alles aan.
+  const aan = [`app-${nr}`, ...Array.from({ length: 60 }, (_, i) => `deel-x${i}`)];
+  assert.equal((await zet({ computer: { aan, uit: [] } })).statusCode, 200); assert.deepEqual((await mijn()).computer.aan, aan);
+  // Zet de eigenaar apps uit voor de anderen, dan hebben zij er geen meer om te openen.
+  await call("POST", "/api/apps", { pakket: lijst[0].pakket, rechten: [] }, sanne); assert.equal((await wie(sanne)).length, 1);
+  await call("PUT", "/api/beleid", { id: "apps", stand: "verplicht", waarde: "uit" }); assert.deepEqual(await wie(sanne), []); assert.equal((await wie()).length, 1);
 });
 
 test("indeling: gaat weg met de gebruiker", async () => {

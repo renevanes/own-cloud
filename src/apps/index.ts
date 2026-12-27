@@ -19,7 +19,7 @@ import type { Recht, Sleutel } from "../platform/sleutels.js";
 import { OWNER_ID } from "../users.js";
 import { haalOp } from "../veiligophalen.js";
 import { registreerVertrek } from "../vertrek/index.js";
-import { leesManifest, MAX_BESTAND, vingerafdruk, type Manifest } from "./manifest.js";
+import { inTaal, leesManifest, MAX_BESTAND, vingerafdruk, type Manifest } from "./manifest.js";
 
 export const APPS_FEATURE = "apps-v1";
 export const fout = (tekst: string, statusCode = 400) => Object.assign(new Error(tekst), { statusCode });
@@ -95,6 +95,18 @@ export function mag(userId: number, p: Pakket) {
   const b = beleid(userId);
   if (b === "uit") throw fout("Apps staan uit in deze cloud", 403);
   if (b === "lijst" && !p.lijst) throw fout("Deze app staat niet in de lijst. De eigenaar van de cloud kan hem erin zetten.", 403);
+}
+/** Hoe een pakket heet. Een pakket heet naar zijn inhoud, dus dit verandert nooit; zo hoeft niet telkens de hele app uit de database. */
+const namen = new Map<string, Manifest["name"]>();
+/** Wat iemand heeft en mag openen, voor de balk en Meer. Komt bij elke start van de app mee (src/mij.ts). */
+export function teOpenen(userId: number, taal: string) {
+  const mijn = db.prepare("SELECT a.id, a.pakket, p.lijst FROM apps a LEFT JOIN app_pakketten p ON p.id = a.pakket WHERE a.user_id = ? ORDER BY a.gemaakt, a.id").all(userId) as { id: string; pakket: string; lijst: number | null }[];
+  const b = mijn.length ? beleid(userId) : "uit";
+  return b === "uit" ? [] : mijn.flatMap((r) => {
+    if (b === "lijst" && !r.lijst && !meegeleverd().some((p) => p.id === r.pakket)) return [];
+    const naam = namen.get(r.pakket) ?? pakket(r.pakket)?.manifest.name; if (!naam) return [];
+    namen.set(r.pakket, naam); return [{ nr: r.id, naam: inTaal(naam, taal) }];
+  });
 }
 /** Een meegeleverde app gaat met Eigen Cloud mee naar een nieuwe versie, tenzij die iets meer wil: dan vraagt het scherm het eerst. */
 export function werkBij(userId: number) {

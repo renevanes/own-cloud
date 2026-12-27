@@ -77,7 +77,7 @@ function maak({ esc, me, section, gezond, logUit, klapTelefoon }, delen) {
     const apps = id === "meer" ? delen.indeling.onderMeer() : [];
     vakken[id].innerHTML = `${id === "meer" ? `${delen.wissel.kan() ? `<button type="button" class="meer-me" data-wissel>` : `<a class="meer-me" href="#instellingen/ik">`}<span class="avatar">${esc((naam || "?").slice(0, 1).toUpperCase())}</span><span class="grow"><b>${esc(naam)}</b><small>${esc(delen.wissel.onder())}</small></span>${icoon("rechts", "chev")}${delen.wissel.kan() ? "</button>" : "</a>"}` : ""}
       ${mis || m.stand ? status() : ""}
-      ${apps.length ? `<nav class="menu-apps" aria-label="Apps">${apps.map((k) => `<a href="${k.adres ?? `#${k.id}`}"><span class="tegel">${icoon(k.icoon)}</span>${esc(k.naam)}</a>`).join("")}</nav>` : ""}
+      ${apps.length ? `<nav class="menu-apps" aria-label="Apps">${apps.map((k) => (k.app ? `<button type="button" data-app="${esc(k.id)}"><span class="tegel">${icoon(k.icoon)}</span>${esc(k.naam)}</button>` : `<a href="${k.adres ?? `#${k.id}`}"><span class="tegel">${icoon(k.icoon)}</span>${esc(k.naam)}</a>`)).join("")}</nav>` : ""}
       ${m.uitleg ? `<p class="muted menu-uitleg">${esc(m.uitleg)}</p>` : ""}
       ${lijst(id)}
       ${m.voet ? `<a class="menu-voet" href="#instellingen/${m.voet.sec}">${esc(m.voet.naam)}</a>` : ""}`;
@@ -87,6 +87,7 @@ function maak({ esc, me, section, gezond, logUit, klapTelefoon }, delen) {
 
   $("#tab-instellingen").addEventListener("click", (e) => {
     if (e.target.closest("[data-wissel]")) return delen.wissel.open();
+    const app = e.target.closest(".menu-apps [data-app]"); if (app) return delen.indeling.open(app.dataset.app);
     const el = e.target.closest("[data-regel]"); if (!el) return;
     const [id, i] = el.dataset.regel.split("."), r = MENU[id].regels[i];
     if (r.doe) return DOE[r.doe]();

@@ -33,6 +33,8 @@ export function showSettings(sec) {
   if (!isOwner() && $(`#settingsNav a[data-sec="${sec}"]`)?.hasAttribute("data-owner") || !features.menu.mag(sec)) sec = "meer";
   if (sec === "werkprive") sec = "omgevingen"; // zo heette het eerst
   if (!$(`.settings-sec[data-sec="${sec}"]`)) sec = "meer";
+  // Een ander scherm begint bovenaan, ook als je in het vorige naar beneden schoof.
+  if ($(".settings-sec:not([hidden])")?.dataset.sec !== sec) $("#tab-instellingen").scrollTop = 0;
   $$("#settingsNav a").forEach((a) => a.classList.toggle("active", a.dataset.sec === sec));
   $$(".settings-sec").forEach((s) => (s.hidden = s.dataset.sec !== sec));
   // Elk onderdeel heeft bovenaan een weg terug naar waar je vandaan kwam, of naar de lijst waar het in staat.
