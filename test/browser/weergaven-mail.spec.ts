@@ -23,7 +23,9 @@ test("op de telefoon: kopjes, en ruim, compact of op één regel", async ({ page
   const breed = async () => (await page.locator("#mailQ").boundingBox())!.width, smal = await breed(); await page.locator("#mailQ").focus(); expect(await breed()).toBeGreaterThan(smal + 60); await page.locator("#mailQ").fill("Taart"); await page.keyboard.press("Enter"); await expect(page.locator("#messages li[data-id]")).toHaveCount(1); expect(await koppen(page)).toEqual([]);
   // Bij Hoe Mail werkt gaan de kopjes en het rondje uit.
   await naar(page, "instellingen/mailgedrag"); const scherm = page.locator("[data-sec=mailgedrag]"), klaar = scherm.locator("[role=status]"); await scherm.locator("summary", { hasText: "Lijst" }).click(); await past(page, "Hoe Mail werkt");
-  await scherm.locator("[name=kopjes]").selectOption("geen"); await expect(klaar).toHaveText("Opgeslagen."); await scherm.locator("[name=rondje]").selectOption("nee"); await expect(klaar).toHaveText("Opgeslagen."); await page.reload(); await naar(page, "mail"); await expect(rij(page, "Sleutel")).toBeVisible(); expect(await koppen(page)).toEqual([]); await expect(page.locator("#messages .ava").first()).toBeHidden(); await past(page, "zonder rondje");
+  await scherm.locator("[name=kopjes]").selectOption("geen"); await expect(klaar).toHaveText("Opgeslagen.");
+  // Bij de tweede keuze staat "Opgeslagen." er nog van de eerste: wachten tot de cloud hem echt heeft.
+  const binnen = page.waitForResponse((r) => r.request().method() === "PUT" && r.url().endsWith("/api/settings/mailgedrag")); await scherm.locator("[name=rondje]").selectOption("nee"); expect((await binnen).ok()).toBe(true); await page.reload(); await naar(page, "mail"); await expect(rij(page, "Sleutel")).toBeVisible(); expect(await koppen(page)).toEqual([]); await expect(page.locator("#messages .ava").first()).toBeHidden(); await past(page, "zonder rondje");
 });
 
 test("op de computer: naast de lijst, eronder, of over de hele breedte met Terug", async ({ page }) => {
