@@ -12,6 +12,7 @@ import { RateLimit } from "./codes.js";
 import { vertaalOm } from "../taal/berichten.js";
 import { taalVan } from "../taal/index.js";
 import { publicBundle } from "./brand.js";
+import { isBeheerd } from "./beheerd/kern.js";
 import { bewaarKent, voorCloud } from "./regels/kern.js";
 import { telGebruik } from "./werkplek/gebruik.js";
 import { oordeelLink } from "./werkplek/hulp.js";
@@ -257,7 +258,9 @@ export async function checkHealth(ctx: Ctx, onlyOrder?: string) {
         }, true)
         : createAnnouncement(ctx, null, {
           title: "We horen niets van je cloud", severity: "storing", orderIds: [r.order_id],
-          body: `Je cloud (${r.domain}) heeft zich sinds ${when(r.reported_at)} niet meer gemeld. Misschien staan je servers uit of is er een storing. Open de app om te kijken; we kijken ook mee.`,
+          body: isBeheerd(getOrder(ctx.db, r.order_id)!)
+            ? `Je cloud (${r.domain}) heeft zich sinds ${when(r.reported_at)} niet meer gemeld. Wij beheren hem voor je en zoeken uit wat er is. Je hoeft nu niets te doen.`
+            : `Je cloud (${r.domain}) heeft zich sinds ${when(r.reported_at)} niet meer gemeld. Misschien staan je servers uit of is er een storing. Open de app om te kijken; we kijken ook mee.`,
         }, true);
       ctx.db.prepare("UPDATE health SET flagged_at = ?, flag_reason = ?, announcement_id = ? WHERE order_id = ?").run(now, reason, a.id, r.order_id);
       event(ctx.db, r.order_id, "health-flagged", { reason, announcement: a.id });

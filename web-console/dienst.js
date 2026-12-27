@@ -1,6 +1,7 @@
 /** Je cloud via de Eigen Cloud Dienst: inloggen, bestellen en volgen hoe het gaat. */
 import { bedenktijdRegel } from "./abonnement.js";
 import { $, $$, api, busy, esc, eurStr, formMsg, openCheckout, root } from "./basis.js";
+import { beheerKeuze } from "./beheer.js";
 import { launchView } from "./dashboard.js";
 import { inlogVak } from "./inloggen.js";
 import { dienstInfoCache, stepRegelen } from "./regelen.js";
@@ -8,6 +9,9 @@ import { config, dienstTimer, nextOf, zetConfig, zetDienstTimer } from "./stand.
 import { go, wizardShell } from "./stappen.js";
 import { eerstWachtlijst } from "./wachtlijst.js";
 import { aanname } from "./wachtwoorden.js";
+
+/** Beheert de aanbieder de cloud? Vooraf ingevuld met wat iemand op de wachtlijst koos; dat blijft staan als het adres nog wijzigt. */
+let beheerd = true;
 
 function dienstShell(inner) {
   // Loopt er een bestelling, dan is er niets om naar terug te gaan: "Iets anders kiezen" laat hem los.
@@ -17,7 +21,7 @@ function dienstShell(inner) {
 }
 
 export function dienstLogin(bundle) {
-  const verder = () => eerstWachtlijst(dienstInfoCache, bundle, dienstShell, () => dienstOrder(bundle));
+  const verder = () => eerstWachtlijst(dienstInfoCache, bundle, dienstShell, (hoe) => { beheerd = hoe !== "zelf"; dienstOrder(bundle); });
   if (config.dienst?.loggedIn) return verder();
   dienstShell(`<h1>Inloggen bij de dienst</h1><p class="lead">We sturen je een code van zes cijfers. Een wachtwoord heb je niet nodig.</p><div id="inlog"></div>`);
   inlogVak($("#inlog"), verder);
@@ -88,6 +92,7 @@ function dienstOrder(bundle) {
         <label>E-mailadres<input name="email" type="email" value="${esc(config.dienst?.email ?? "")}"></label>
         <p class="muted" style="margin:0"><small>Naam, adres en telefoon vullen we niet voor je in: het register wil echte gegevens van de houder.</small></p>
       </div>
+      ${info?.beheer ? beheerKeuze(beheerd) : ""}
       <label class="check"><input type="checkbox" name="terms" required><span>Ik ga akkoord met de ${info?.termsUrl ? `<a href="${esc(info.termsUrl)}" target="_blank" rel="noopener">algemene voorwaarden</a>` : "algemene voorwaarden"}${info?.privacyUrl ? ` en de <a href="${esc(info.privacyUrl)}" target="_blank" rel="noopener">privacyverklaring</a>` : ""}</span></label>
       ${bedenktijdRegel(config.dienst?.url ?? info?.url)}
       <p class="msg"></p>
@@ -96,6 +101,7 @@ function dienstOrder(bundle) {
   const f = $("#f");
   const upd = () => {
     const m = f.dmode.value;
+    if (f.beheerd) beheerd = f.beheerd.checked;
     const auth = $(".auth", f); if (auth) auth.hidden = m !== "transfer";
     $(".reg", f).hidden = m === "own" || m === "sub";
     $$(".reg input:not([name=company])", f).forEach((i) => (i.required = m !== "own" && m !== "sub"));
@@ -109,7 +115,7 @@ function dienstOrder(bundle) {
     const m = f.dmode.value;
     const registrant = Object.fromEntries(["firstName", "lastName", "company", "street", "number", "zipcode", "city", "country", "phone", "email"].map((k) => [k, f[k].value.trim()]));
     try {
-      const r = await busy($("button", f), () => api("/api/dienst/order", { method: "POST", body: { bundle, mode: m, authCode: f.authCode?.value, registrant, acceptTerms: f.terms.checked } }));
+      const r = await busy($("button", f), () => api("/api/dienst/order", { method: "POST", body: { bundle, mode: m, authCode: f.authCode?.value, registrant, acceptTerms: f.terms.checked, beheerd: f.beheerd?.checked } }));
       zetConfig(await api("/api/config"));
       openCheckout(r.checkoutUrl);
       dienstProgress();

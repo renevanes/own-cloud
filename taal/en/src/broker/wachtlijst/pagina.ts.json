@@ -14,7 +14,6 @@
  "Voor wie is de cloud?": "Who is the cloud for?",
  "Welk pakket lijkt je wat?": "Which plan looks right for you?",
  "Iets erbij schrijven": "Add a note",
- "Je bericht": "Your message",
  "Laat dit leeg": "Leave this empty",
  "Zet me op de wachtlijst": "Put me on the waiting list",
  "We bewaren je gegevens hooguit {0} maanden, alleen voor de wachtlijst. <a>Lees wat we met je gegevens doen</a>.": "We keep your details for at most {0} months, only for the waiting list. <a>Read what we do with your details</a>.",
@@ -41,5 +40,14 @@
  "Vragen? Mail {0}.": "Questions? Mail {0}.",
  "Haal me van de lijst": "Take me off the list",
  "Je staat niet meer op de lijst": "You are no longer on the list",
- "Je gegevens van de wachtlijst zijn gewist.": "Your details for the waiting list have been erased."
+ "Je gegevens van de wachtlijst zijn gewist.": "Your details for the waiting list have been erased.",
+ "Hoe wil je het?": "How do you want it?",
+ "Meer vertellen, als je wilt": "Tell us more, if you like",
+ "Jullie beheren hem voor mij": "You manage it for me",
+ "Wij houden hem draaiende.": "We keep it running.",
+ "Ik beheer hem zelf": "I manage it myself",
+ "Je regelt alles in de app.": "You do everything in the app.",
+ "Wie beheert je cloud?": "Who manages your cloud?",
+ "Wij beheren je cloud": "We manage your cloud",
+ "Je beheert hem zelf": "You manage it yourself"
 }

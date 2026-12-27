@@ -1,5 +1,6 @@
 /** Klanten, één klant met zijn betalingen, en herroepingen. */
 import { PROVIDER_NAME } from "./aanbod.js";
+import { beheerFeit, beheerWissel, herstartKnop, herstartKnoppen } from "./beheerd.js";
 import { $, $$, busy, bytes, can, confirmDlg, dateStr, day, dt, errorBox, esc, euro, formDlg, formObj, healthDot, PAY_STATUS, root, statusChip, toast } from "./basis.js";
 import { klantWerk } from "./clouds.js";
 import { icoon } from "./iconen.js";
@@ -23,7 +24,7 @@ export async function klanten() {
     </form>
     <ul class="list" style="margin-top:16px">${r.orders.map((o) => `<li><a href="#/klant/${esc(o.id)}">
       <span class="title">${healthDot(o.health)}${esc(o.domain)}</span>
-      <span class="sub">${esc(o.customer.email)} · ${esc(o.bundleTitle)} · ${o.users === 1 ? "1 gebruiker" : `${o.users} gebruikers`}${o.openTickets ? ` · ${o.openTickets} open hulpvraag` : ""}</span>
+      <span class="sub">${esc(o.customer.email)} · ${esc(o.bundleTitle)}${o.beheerd ? " · wij beheren" : ""} · ${o.users === 1 ? "1 gebruiker" : `${o.users} gebruikers`}${o.openTickets ? ` · ${o.openTickets} open hulpvraag` : ""}</span>
       <span class="end">${statusChip(o.status, o.statusLabel)}<small class="muted">${euro(o.amount)} p/m</small></span></a></li>`).join("") || `<li class="empty">Niets gevonden.</li>`}</ul>`;
   $("#f").onsubmit = (e) => {
     e.preventDefault();
@@ -53,7 +54,7 @@ export async function klant(id) {
   }
   html += `<div class="split"><section><h2>Klant en abonnement</h2><dl class="facts">
     <dt>Klant</dt><dd>${esc(o.customer.email)}</dd>
-    <dt>Bundel</dt><dd>${esc(o.bundleTitle)}</dd>
+    <dt>Bundel</dt><dd>${esc(o.bundleTitle)}</dd>${beheerFeit(gereedschap, o)}
     <dt>Maandbedrag</dt><dd>${euro(o.amount)} (incl. btw)</dd>
     <dt>Gebruikers</dt><dd>${o.users}${o.extraUsers ? ` (waarvan ${o.extraUsers} extra)` : ""}</dd>
     <dt>Besteld</dt><dd>${dt(o.createdAt)}</dd>
@@ -96,6 +97,7 @@ export async function klant(id) {
   if (d.otherOrders.length) html += `<h2>Andere bestellingen van deze klant</h2><ul class="list">${d.otherOrders.map((x) => `<li><a href="#/klant/${esc(x.id)}"><span class="title">${esc(x.domain)}</span><span class="sub">${esc(x.bundleTitle)}</span><span class="end">${statusChip(x.status, x.statusLabel)}</span></a></li>`).join("")}</ul>`;
   html += `<h2>Gebeurtenissen</h2><ul class="events">${d.events.slice(0, 40).map((e) => `<li><time>${dt(e.at)}</time>${esc(e.kind)}${e.detail ? ` <code>${esc(e.detail.slice(0, 200))}</code>` : ""}</li>`).join("") || `<li class="muted">Nog niets.</li>`}</ul>`;
   root.innerHTML = html;
+  beheerWissel(gereedschap, o);
   await klantWerk(gereedschap, o, $("#werk"));
   await klantRegels(gereedschap, o, $("#regels"));
   await ruimteKlant(gereedschap, o, $("#ruimte"));
@@ -128,7 +130,8 @@ export async function klant(id) {
     const s = await api(`/v1/admin/orders/${o.id}/servers`);
     $("#serverList").innerHTML = `<p class="muted">${s.running} draaiend, ${s.allowed ?? "?"} toegestaan (bundel + 1 reserve)${s.runningCost ? `; draaiend ca. ${euro(s.runningCost)} per maand` : ""}.</p>
       <div class="table-wrap"><table class="data"><thead><tr><th>Naam</th><th>Zone</th><th>Soort</th><th>Status</th></tr></thead><tbody>
-      ${s.servers.map((x) => `<tr><td>${esc(x.name || x.id)}</td><td>${x.provider && x.provider !== "scaleway" ? `${esc(PROVIDER_NAME[x.provider] ?? x.provider)} ` : ""}${esc(x.zone)}</td><td>${esc(x.type ?? "—")}</td><td>${esc(x.state)}</td></tr>`).join("") || `<tr><td colspan="4" class="muted">Geen servers in dit project.</td></tr>`}</tbody></table></div>`;
+      ${s.servers.map((x) => `<tr><td>${esc(x.name || x.id)}</td><td>${x.provider && x.provider !== "scaleway" ? `${esc(PROVIDER_NAME[x.provider] ?? x.provider)} ` : ""}${esc(x.zone)}</td><td>${esc(x.type ?? "—")}</td><td>${esc(x.state)}${herstartKnop(gereedschap, o, x)}</td></tr>`).join("") || `<tr><td colspan="4" class="muted">Geen servers in dit project.</td></tr>`}</tbody></table></div>`;
+    herstartKnoppen(gereedschap, o, $("#serverList"), s.running);
   });
 }
 

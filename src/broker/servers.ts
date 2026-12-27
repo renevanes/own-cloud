@@ -116,6 +116,11 @@ export class ServerApi {
     if (this.provider === "hetzner") await this.req("POST", `/servers/${encodeURIComponent(id)}/actions/poweroff`, {});
     else await this.req("POST", `/server/${encodeURIComponent(id)}/stop`, { stop_server: { stop_type: "hard", timeout: "60" } }).catch((e) => { if (!(e instanceof ApiError && e.status === 400)) throw e; });
   }
+  /** Netjes opnieuw starten; er wordt niets gewist. */
+  async restart(id: string) {
+    if (this.provider === "hetzner") await this.req("POST", `/servers/${encodeURIComponent(id)}/actions/reboot`, {});
+    else await this.req("POST", `/server/${encodeURIComponent(id)}/restart`, { restart_server: { stop_type: "soft", timeout: "120", timeout_action: "destroy" } });
+  }
   /** Weer aanzetten na opschorten. */
   async powerOn(id: string) {
     if (this.provider === "hetzner") await this.req("POST", `/servers/${encodeURIComponent(id)}/actions/poweron`, {});

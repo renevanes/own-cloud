@@ -20,6 +20,7 @@ import { googleAangemeld } from "./google.js";
 import { adapters, getAdapter } from "../cluster/adapters.js";
 import { UserError } from "./fout.js";
 import { getInstelling } from "./wachtlijst/stand.js";
+import { beheerAan } from "./beheerd/kern.js";
 import { type StaffRow, audit, getStaff } from "./verslag.js";
 import { getAfspraken } from "./afspraken.js";
 import { createAnnouncement, announcementView, documentGewijzigd } from "./mededeling.js";
@@ -359,7 +360,9 @@ We bewaren je gegevens dan nog 30 dagen, zodat je ze kunt meenemen. Heb je via o
 Heb je een vraag, stel hem dan in de app onder Hulp of mail ons. Je krijgt binnen ${werkdagen(af.antwoordDagen)} antwoord. Werkt je cloud niet, dan beginnen we binnen ${werkdagen(af.storingDagen)} aan een oplossing en hoor je van ons hoe het staat.
 
 We doen ons best om alles goed te laten werken. ${beschikbaar(ctx)} Onderhoud en storingen melden we in de app. Een garantie dat alles altijd werkt, geven we niet.
-
+${beheerAan(ctx) ? `
+Je kunt ons je cloud laten beheren. Je kiest dat bij het bestellen of later in de app, en het zit in de prijs van je bundel. Wij letten dan op de techniek, lossen storingen op waar dat kan en laten het je weten als we je nodig hebben. Je zet je cloud zelf op in de app en alleen jij hebt de herstelsleutel. In je cloud meekijken kunnen we alleen als jij dat toestaat. Je kunt altijd weer kiezen om je cloud zelf te beheren.
+` : ""}
 ## 9. Aansprakelijkheid
 Zijn wij aansprakelijk voor schade, dan hooguit tot het bedrag dat je ons in de 3 maanden daarvoor betaald hebt. Dat geldt niet bij opzet of grove nalatigheid. We zijn niet aansprakelijk als je je gegevens niet meer kunt openen omdat je je herstelsleutel kwijt bent.
 
@@ -395,7 +398,7 @@ ${g.openprovider ? "- **Gegevens van de houder** van je domeinnaam (naam, adres,
 - **Technische meldingen van je cloud**: versie, gezond of niet, korte probleemmeldingen, opslaggebruik, het aantal gebruikers en servers. Zo kunnen we je waarschuwen bij een storing. We bewaren alleen de laatste melding.
 - **Ontbinden binnen de bedenktijd**: je naam, je e-mailadres, het tijdstip en wat we ermee deden. We bewaren dit bij je facturen, 7 jaar, om te laten zien dat we het goed hebben afgehandeld.
 - **Hulpvragen**: wat je ons vraagt en wat we antwoorden.
-- **Wachtlijst**: je naam, je e-mailadres, je taal, en wat je zelf invult over het pakket dat je zoekt. Alleen om je te laten weten dat je aan de beurt bent. We bewaren dit hooguit ${g.wachtlijst} en delen het met niemand. Je kunt je er altijd af laten halen.
+- **Wachtlijst**: je naam, je e-mailadres, je taal, en wat je zelf invult over de cloud die je zoekt. Alleen om je te laten weten dat je aan de beurt bent. We bewaren dit hooguit ${g.wachtlijst} en delen het met niemand. Je kunt je er altijd af laten halen.
 - **IP-adres**: alleen even in het geheugen, om te veel pogingen (misbruik) tegen te houden. We slaan het niet op.
 
 We gebruiken deze gegevens om onze overeenkomst met jou uit te voeren, of omdat je ons vraagt om je klant te laten worden. Facturen bewaren we omdat de wet dat vraagt. Misbruik tegengaan doen we omdat we daar een gerechtvaardigd belang bij hebben.

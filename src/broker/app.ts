@@ -55,6 +55,7 @@ import { VERSION } from "../version.js";
 import { ApiError } from "./aanroep.js";
 import { UserError } from "./fout.js";
 import { APART, isApart } from "./apart/soort.js";
+import { beheerAan, bijBestellen, klantKiestBeheer } from "./beheerd/kern.js";
 import { readSecrets, type Registrant } from "./invoer.js";
 import { SupportError } from "./mededeling.js";
 import { rewriteUrl } from "../weg.js";
@@ -279,7 +280,7 @@ export async function createBroker(cfg: BrokerConfig, deps: { apis?: Apis; mail?
       privacyUrl: brand.privacyUrl,
       freeZone: await freeZone(),
       bestellen: bestellenOpen(ctx), wie: wieMagBestellen(ctx), wachtlijst: wachtlijstUrl(ctx),
-      alleenHulp: apartInfo(ctx),
+      alleenHulp: apartInfo(ctx), beheer: beheerAan(ctx),
       brand,
     };
   });
@@ -424,7 +425,7 @@ export async function createBroker(cfg: BrokerConfig, deps: { apis?: Apis; mail?
     }
     const id = crypto.randomBytes(8).toString("hex");
     // Gratis adres via de adressendienst: vastleggen bij de bestelling, ook als de instelling later verandert.
-    const state = mode === "sub" && ctx.apis.adres ? { adres: "centraal" } : {};
+    const state = { ...(mode === "sub" && ctx.apis.adres ? { adres: "centraal" } : {}), ...bijBestellen(ctx, c.email, b.beheerd) };
     db.prepare("INSERT INTO orders (id, customer_id, bundle, domain, domain_mode, status, amount, input_enc, state, created_at, invite_code) VALUES (?, ?, ?, ?, ?, 'awaiting_payment', ?, ?, ?, ?, ?)")
       .run(id, c.id, bundle.id, domain, mode, bundle.monthly.value, ctx.secrets.seal({ registrant, authCode: authCode || undefined, transferCode: transferCode || undefined }, `input:${id}`), JSON.stringify(state), Date.now(), inviteCode);
     koppelViaCode(db, id, inviteCode);
@@ -520,6 +521,8 @@ export async function createBroker(cfg: BrokerConfig, deps: { apis?: Apis; mail?
     selfService("users", "Het aantal gebruikers aanpassen lukt nu even niet. Probeer het zo opnieuw.", (o) => setExtraUsers(ctx, o.id, req.body?.count))(req, reply));
   app.post<{ Params: { id: string }; Body: { gb?: number } }>("/v1/orders/:id/opslag", (req, reply) =>
     selfService("opslag", "Je opslag aanpassen lukt nu even niet. Probeer het zo opnieuw.", (o) => zetOpslag(ctx, o.id, req.body?.gb))(req, reply));
+  app.post<{ Params: { id: string }; Body: { aan?: boolean } }>("/v1/orders/:id/beheer", (req, reply) =>
+    selfService("beheer", "Dit lukt nu even niet. Probeer het zo opnieuw.", (o) => klantKiestBeheer(ctx, o, req.body?.aan))(req, reply));
   app.post<{ Params: { id: string }; Body: { naam?: string } }>("/v1/orders/:id/herroepen", (req, reply) =>
     selfService("herroepen", "Ontbinden lukt nu even niet. Probeer het zo opnieuw.", (o) => herroep(ctx, o, req.body ?? {}))(req, reply));
   app.get("/v1/orders/:id/samen", selfService("samen", "Dit kan nu even niet worden opgehaald. Probeer het zo opnieuw.", (o) => samenView(ctx, o)));

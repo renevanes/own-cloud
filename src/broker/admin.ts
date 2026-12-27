@@ -3,6 +3,8 @@
  * elke handeling. Plus de openbare huisstijl (/v1/brand). Zie BROKER.md voor het overzicht.
  */
 import { registerApart } from "./apart/index.js";
+import { registerBeheerd } from "./beheerd/index.js";
+import { isBeheerd } from "./beheerd/kern.js";
 import { registerGoogle } from "./google.js";
 import type { FastifyInstance, FastifyReply, FastifyRequest } from "fastify";
 import { type OrderRow, type PaymentRow, getOrder, getCustomer, orderState, event } from "./db.js";
@@ -82,7 +84,7 @@ function orderListView(ctx: Ctx, o: OrderRow & { email?: string }) {
   return {
     id: o.id, customer: { id: o.customer_id, email: o.email ?? getCustomer(ctx.db, o.customer_id)?.email ?? null },
     domain: o.domain, domainMode: o.domain_mode, bundle: o.bundle, bundleTitle: b?.title ?? o.bundle,
-    status: o.status, statusLabel: STATUS_LABELS[o.status] ?? o.status, amount: o.amount, extraUsers: o.extra_users,
+    status: o.status, statusLabel: STATUS_LABELS[o.status] ?? o.status, amount: o.amount, extraUsers: o.extra_users, beheerd: isBeheerd(o),
     users: (metRuimte(ctx, o.id, b)?.includes.users ?? 1) + o.extra_users,
     createdAt: o.created_at, paidAt: o.paid_at, endsAt: o.ends_at, inviteCode: o.invite_code,
     health: h ? { healthy: !!h.healthy, flagged: !!h.flagged_at, reportedAt: h.reported_at, version: h.version } : null,
@@ -215,7 +217,7 @@ export function registerAdmin(app: FastifyInstance, ctx: Ctx, httpError: HttpErr
   registerWerkplek(app, ctx, admin, httpError, (o) => priceAndMargin(ctx, o.amount, metRuimte(ctx, o.id, bundleOf(ctx, o.bundle))));
   registerWederverkoop(app, ctx, admin, httpError);
   registerMeekijken(app, ctx, admin, httpError);
-  registerRegels(app, ctx, admin); registerPrijs(app, ctx, admin); registerSamen(app, ctx, admin); registerRuimte(app, ctx, admin); registerApart(app, ctx, admin); registerGoogle(app, ctx, admin, httpError);
+  registerRegels(app, ctx, admin); registerPrijs(app, ctx, admin); registerSamen(app, ctx, admin); registerRuimte(app, ctx, admin); registerApart(app, ctx, admin); registerBeheerd(app, ctx, admin); registerGoogle(app, ctx, admin, httpError);
 
   // ── Adressendienst op deze server (alleen als de console hem hier opzette; zie ADRESSEN.md) ──
   const adresBeheer = () => {

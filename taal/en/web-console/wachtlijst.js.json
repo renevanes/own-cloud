@@ -13,5 +13,6 @@
  "Bij {0} kun je nog niet meteen bestellen. Je krijgt bericht op {1} als je aan de beurt bent. Je zit nergens aan vast.": "You cannot order from {0} right away yet. You will get a message at {1} when it is your turn. You are not committed to anything.",
  "Bestellen kan nog niet": "Ordering is not possible yet",
  "{0} maakt eerst alles goed af.": "{0} is finishing everything properly first.",
- "Zet me op de wachtlijst": "Put me on the waiting list"
+ "Zet me op de wachtlijst": "Put me on the waiting list",
+ "Beheer mijn cloud voor mij": "Manage my cloud for me"
 }

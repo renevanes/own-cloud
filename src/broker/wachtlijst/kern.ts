@@ -20,9 +20,11 @@ import type { StaffRow } from "../verslag.js";
 import { vertaalOm } from "../../taal/berichten.js";
 import { type Stand, getInstelling, magMailen, wieMagBestellen } from "./stand.js";
 
+export type Hoe = "beheerd" | "zelf";
 export interface Rij {
   id: string; email: string; naam: string; voor: string | null; bundel: string | null; tekst: string | null; taal: string; via: "web" | "app" | "beheer";
-  stand: Stand; created_at: number; bevestigd_at: number | null; besluit_at: number | null; staff_id: string | null;
+  /** beheerd: de aanbieder houdt de cloud in de gaten en draaiende. zelf: de klant doet dat. Klaarzetten doet de klant altijd zelf in de app: alleen hij heeft de herstelsleutel. */
+  hoe: Hoe; stand: Stand; created_at: number; bevestigd_at: number | null; besluit_at: number | null; staff_id: string | null;
   mail_at: number | null; mails: number; bericht_at: number | null; pogingen: number; next_at: number;
 }
 export const VOOR: Record<string, string> = { mezelf: "Voor mezelf", gezin: "Voor mijn gezin", zelfstandig: "Voor mijn werk als zelfstandige", bedrijf: "Voor een bedrijf of vereniging" };
@@ -30,14 +32,14 @@ const DAG = 86400_000;
 
 // ───────── Inschrijven ─────────
 
-export interface Gegevens { email: string; naam: string; voor: string | null; bundel: string | null; tekst: string | null; taal: string }
+export interface Gegevens { email: string; naam: string; hoe: Hoe | null; voor: string | null; bundel: string | null; tekst: string | null; taal: string }
 
 /** Maakt van wat iemand invult nette gegevens; `fout` is de melding als er iets mist. */
 export function lees(ctx: Ctx, raw: unknown, taal: string): Gegevens & { fout: string | null } {
   const f = (raw ?? {}) as Record<string, unknown>, email = String(f.email ?? "").trim().toLowerCase().slice(0, 254), naam = schoneNaam(f.naam);
   const voor = String(f.voor ?? ""), bundel = String(f.bundel ?? "");
   return {
-    email, naam, taal, voor: Object.hasOwn(VOOR, voor) ? voor : null, bundel: ctx.cfg.bundles.some((b) => b.id === bundel) ? bundel : null,
+    email, naam, taal, hoe: f.hoe === "beheerd" || f.hoe === "zelf" ? f.hoe : null, voor: Object.hasOwn(VOOR, voor) ? voor : null, bundel: ctx.cfg.bundles.some((b) => b.id === bundel) ? bundel : null,
     tekst: String(f.tekst ?? "").replace(/\r\n/g, "\n").replace(/[^\P{C}\n]/gu, "").trim().slice(0, 500) || null,
     fout: naam.length < 2 ? "Vul je naam in." : !EMAIL.test(email) || /[<>",;]/.test(email) ? "Vul een geldig e-mailadres in." : null,
   };
@@ -53,14 +55,14 @@ export function schrijfIn(ctx: Ctx, g: Gegevens, via: Rij["via"]): { rij: Rij; n
     const al = opAdres(ctx.db, g.email), nu = Date.now(), zeker = via === "app" ? nu : null;
     if (!al) {
       const id = crypto.randomBytes(12).toString("hex");
-      ctx.db.prepare("INSERT INTO wachtlijst (id, email, naam, voor, bundel, tekst, taal, via, created_at, bevestigd_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)")
-        .run(id, g.email, g.naam, g.voor, g.bundel, g.tekst, g.taal, via, nu, zeker);
+      ctx.db.prepare("INSERT INTO wachtlijst (id, email, naam, hoe, voor, bundel, tekst, taal, via, created_at, bevestigd_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)")
+        .run(id, g.email, g.naam, g.hoe ?? "zelf", g.voor, g.bundel, g.tekst, g.taal, via, nu, zeker);
       event(ctx.db, null, "wachtlijst-in", { id, via });
       return { rij: getRij(ctx.db, id)!, nieuw: true };
     }
     if (al.stand === "wacht" && (via !== "web" || !al.bevestigd_at))
-      ctx.db.prepare("UPDATE wachtlijst SET naam = ?, voor = COALESCE(?, voor), bundel = COALESCE(?, bundel), tekst = COALESCE(?, tekst), taal = ?, bevestigd_at = COALESCE(bevestigd_at, ?) WHERE id = ?")
-        .run(g.naam, g.voor, g.bundel, g.tekst, g.taal, zeker, al.id);
+      ctx.db.prepare("UPDATE wachtlijst SET naam = ?, hoe = COALESCE(?, hoe), voor = COALESCE(?, voor), bundel = COALESCE(?, bundel), tekst = COALESCE(?, tekst), taal = ?, bevestigd_at = COALESCE(bevestigd_at, ?) WHERE id = ?")
+        .run(g.naam, g.hoe, g.voor, g.bundel, g.tekst, g.taal, zeker, al.id);
     return { rij: getRij(ctx.db, al.id)!, nieuw: false };
   }).immediate();
 }
@@ -114,6 +116,10 @@ export function uitnodiging(ctx: Ctx) {
 /** Het bericht dat iemand is toegelaten, in zijn eigen taal. Voor de mail van de Dienst, en om zelf te versturen. */
 export function bericht(ctx: Ctx, r: Rij) {
   const b = getBrand(ctx), link = uitnodiging(ctx);
+  if (r.hoe === "beheerd") return {
+    onderwerp: (vast: (s: string) => string) => `Je bent aan de beurt bij ${vast(b.name)}`,
+    tekst: (vast: (s: string) => string) => `Hallo ${vast(r.naam)},\n\nJe stond op de wachtlijst van ${vast(b.name)}. Je bent aan de beurt: je kunt nu je eigen cloud bestellen. Wij beheren hem daarna voor je.\n\n1. Open deze pagina op je telefoon en zet de app erop:\n${vast(link)}\n\n2. Schrijf je herstelsleutel op als de app erom vraagt. Alleen jij hebt hem. Ben je hem kwijt, dan kunnen ook wij je gegevens niet terughalen.\n\n3. Kies je pakket en log in met dit e-mailadres:\n${vast(r.email)}\n\n4. Betaal en start je cloud. Daarna houden wij hem in de gaten en helpen we je als er iets is.\n\nKies je liever niet, dan hoef je niets te doen. Je betaalt pas als je zelf bestelt.\n\nGroet,\n${vast(b.name)}`,
+  };
   return {
     onderwerp: (vast: (s: string) => string) => `Je bent aan de beurt bij ${vast(b.name)}`,
     tekst: (vast: (s: string) => string) => `Hallo ${vast(r.naam)},\n\nJe stond op de wachtlijst van ${vast(b.name)}. Je bent aan de beurt: je kunt nu je eigen cloud bestellen.\n\n1. Open deze pagina op je telefoon en zet de app erop:\n${vast(link)}\n\n2. Kies je pakket en log in met dit e-mailadres:\n${vast(r.email)}\n\n3. Betaal, en je cloud wordt klaargezet.\n\nKies je liever niet, dan hoef je niets te doen. Je betaalt pas als je zelf bestelt.\n\nGroet,\n${vast(b.name)}`,

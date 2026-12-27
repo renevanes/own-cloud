@@ -152,7 +152,7 @@ export class Scaleway {
     const j = await this.req("GET", `/instance/v1/zones/${encodeURIComponent(zone)}/servers?project=${encodeURIComponent(projectId)}&per_page=100`);
     return (j?.servers ?? []) as never;
   }
-  serverAction(zone: string, id: string, action: "poweroff" | "poweron" | "terminate") {
+  serverAction(zone: string, id: string, action: "poweroff" | "poweron" | "reboot" | "terminate") {
     return this.req("POST", `/instance/v1/zones/${encodeURIComponent(zone)}/servers/${encodeURIComponent(id)}/action`, { action });
   }
 }

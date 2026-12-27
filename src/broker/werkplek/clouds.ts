@@ -14,6 +14,7 @@ import { UserError } from "../fout.js";
 import { fromCents, toCents, vatSplit } from "../bedrag.js";
 import { getStaff, type StaffRow } from "../verslag.js";
 import { metRuimte } from "../ruimte/stand.js";
+import { isBeheerd } from "../beheerd/kern.js";
 import { DAG, dagVan } from "./dagen.js";
 
 /** Zo lang mag een cloud op een oude versie staan voordat hij opvalt: een week wachten plus ruim tijd om bij te werken. */
@@ -107,7 +108,7 @@ function redenen(ctx: Ctx, o: OrderRow, h: HealthRow | undefined, x: { opslagPct
     bij("betaling", !n && incassoStil(o) ? "De automatische incasso is gestopt" : n > 1 ? "Er zijn meer betalingen mislukt" : "De laatste betaling is mislukt", n > 1);
   }
   if (o.status === "suspended") bij("opgeschort", "De cloud is opgeschort", true);
-  if (o.status === "ready" && !h) { if (o.paid_at && now - o.paid_at > 7 * DAG) bij("nooit", "Betaalt, maar heeft de cloud nog nooit gestart", true); }
+  if (o.status === "ready" && !h) { if (o.paid_at && now - o.paid_at > (isBeheerd(o) ? 2 : 7) * DAG) bij("nooit", "Betaalt, maar heeft de cloud nog nooit gestart", true); }
   else if (x.stil) bij("stil", "De cloud meldt zich niet", true);
   else if (h && !h.healthy) bij("ongezond", "De cloud heeft nu een probleem");
   if (x.gezondPct !== null && x.gezondPct < 95) bij("vaak", "De cloud had de laatste maand vaak een probleem", true);
@@ -140,7 +141,7 @@ export function cloudsView(ctx: Ctx, prijs: ((o: OrderRow) => { price: { excl: s
     const pm = prijs?.(o);
     const waarom = redenen(ctx, o, h, { opslagPct, stil, achter, gezondPct }, now);
     return {
-      id: o.id, domain: o.domain, email: o.email, status: o.status, bundle: b?.title ?? o.bundle, groep: groepVan(ctx, o.id),
+      id: o.id, domain: o.domain, email: o.email, status: o.status, bundle: b?.title ?? o.bundle, groep: groepVan(ctx, o.id), beheerd: isBeheerd(o),
       gemeldAt: h?.reported_at ?? null, gezond: h ? !!h.healthy && !stil : null, versie: h?.version ?? null,
       opslag: h?.storage_used_bytes ?? null, opslagLimiet: limiet || null, opslagPct, gebruikers: h?.users ?? null, gebruikersLimiet: (b?.includes.users ?? 1) + o.extra_users,
       gezondPct, stilleDagen, ...(pm ? { prijs: pm.price.excl, marge: pm.margin } : {}),
@@ -153,7 +154,7 @@ export function cloudsView(ctx: Ctx, prijs: ((o: OrderRow) => { price: { excl: s
     clouds, groepen: groepen(ctx),
     versies: [...versies].map(([versie, aantal]) => ({ versie, aantal })).sort((a, b) => compareVersions(b.versie, a.versie) ?? 0),
     samen: {
-      clouds: clouds.length, aandacht: clouds.filter((c) => c.redenen.length).length, vertrek: clouds.filter((c) => c.vertrek).length,
+      clouds: clouds.length, aandacht: clouds.filter((c) => c.redenen.length).length, vertrek: clouds.filter((c) => c.vertrek).length, beheerd: clouds.filter((c) => c.beheerd).length,
       opslag: clouds.reduce((n, c) => n + (c.opslag ?? 0), 0), gebruikers: clouds.reduce((n, c) => n + (c.gebruikers ?? 0), 0),
       ...(prijs ? { marge: fromCents(clouds.reduce((n, c) => n + (c.marge ? toCents(c.marge) : 0), 0)) } : {}),
     },
