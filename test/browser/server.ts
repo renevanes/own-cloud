@@ -28,7 +28,7 @@ let appSleutel = 7; // 0 = een oude app, die dit nog niet kan; -1 = de telefoon 
 app.get("/eigen-app/sleutel", async (req, reply) => (!appSleutel || req.headers["x-eigen-slot"] !== "1" ? reply.code(404).send() : reply.header("x-eigen-slot", "app").code(appSleutel < 0 ? 503 : 200).send(appSleutel < 0 ? {} : { sleutel: Buffer.alloc(32, appSleutel).toString("base64") })));
 app.post<{ Body: { sleutel: number } }>("/__test/appsleutel", async (req) => { appSleutel = req.body.sleutel; return { ok: true }; });
 app.post("/__test/reset", async () => {
-  appSleutel = 7;
+  appSleutel = 7; lokaalVoorTests(true); // zoals bij het begin; een vorige proef kan het hebben uitgezet
   db.pragma("foreign_keys=OFF");
   for (const row of db.prepare("SELECT name FROM sqlite_master WHERE type='table' AND name NOT LIKE 'sqlite_%' AND name NOT LIKE '%\\_fts%' ESCAPE '\\' AND name NOT LIKE '\\_%' ESCAPE '\\'").all() as { name: string }[]) db.prepare(`DELETE FROM "${row.name}"`).run();
   db.pragma("foreign_keys=ON");
