@@ -1,42 +1,29 @@
 import fs from "node:fs";
 import path from "node:path";
-import type { FastifyInstance, FastifyReply, FastifyRequest } from "fastify";
+import type { FastifyInstance, FastifyRequest } from "fastify";
 import { db } from "../db.js";
 import { requireAuth, uid } from "../auth.js";
 import { integer, object, string } from "../apiContract.js";
-import { ensureLocal } from "../blobs.js";
 import { getUser } from "../users.js";
 import { plekRoutes } from "../opslag/plek.js";
-import { sendFileRange } from "../bereik.js";
 import { spoolUpload } from "../work.js";
 import { access, isShared, sharedWith } from "./delen.js";
 import { uitGroep } from "../groepen/delen.js";
 import { deeltNamens } from "../groepen/index.js";
 import { bewaarDagen } from "../prullenbak.js";
 import { inEenKeer } from "../momentopname.js";
-import { addFile, blocked, change, childByName, cleanName, cleanUploads, createFolder, destroy, fail, freeName, getFile, liveFolder, pathOf, restore, trash, uploadDir, viewType, type FileRow } from "./store.js";
+import { addFile, change, childByName, cleanName, cleanUploads, createFolder, destroy, freeName, liveFolder, pathOf, restore, trash, uploadDir } from "./store.js";
 import { bestandErbij } from "../delen/erbij.js";
 import { stuurMap } from "./zip.js";
 import { inOmgevingSql, metOmgeving, openOmgeving, plaatsNieuw, plekVan } from "../omgevingen/index.js";
+import { view, sendContent } from "./stuur.js";
+import { blocked, fail, getFile, type FileRow } from "./basis.js";
 
 const SORT = { naam: "is_folder DESC, name COLLATE NOCASE, id", nieuw: "is_folder DESC, updated DESC, id DESC", groot: "is_folder DESC, size DESC, id" };
 type Sort = keyof typeof SORT;
 
-export const view = (f: FileRow) => ({ id: f.id, map: f.parent_id, isMap: !!f.is_folder, naam: f.name, grootte: f.size, gewijzigd: f.updated, weg: f.deleted_at, soort: f.is_folder ? null : viewType(f.name) });
-
-/** Een bestand sturen: tonen als dat veilig kan, anders altijd als download. */
 /** Het nummer van de bovenste map waar een rij van `files` in zit, of van de rij zelf. */
 const BOVENSTE = "(WITH RECURSIVE op(id, ouder) AS (SELECT files.id, files.parent_id UNION ALL SELECT f.id, f.parent_id FROM files f JOIN op ON f.id = op.ouder) SELECT id FROM op WHERE ouder IS NULL)";
-export async function sendContent(req: FastifyRequest, reply: FastifyReply, f: FileRow, download: boolean) {
-  const local = f.path ? await ensureLocal(f.path) : null;
-  if (!local) return reply.code(404).send({ error: "De inhoud van dit bestand is nu niet beschikbaar" });
-  const type = viewType(f.name);
-  // Ook een bestand dat we wel tonen, mag nooit iets uitvoeren of ophalen. De pdf-lezer van de browser werkt niet in een sandbox;
-  // een pdf kan daar niet bij je cloud.
-  reply.header("Content-Security-Policy", type === "application/pdf" ? "script-src 'none'; frame-ancestors 'self'" : "default-src 'none'; style-src 'unsafe-inline'; media-src 'self'; img-src 'self'; frame-ancestors 'self'; sandbox");
-  if (download || !type) reply.header("Content-Disposition", `attachment; filename*=UTF-8''${encodeURIComponent(f.name).replace(/['()*]/g, (c) => "%" + c.charCodeAt(0).toString(16).toUpperCase())}`);
-  return sendFileRange(req, reply, local, type === "text/plain" ? "text/plain; charset=utf-8" : type ?? "application/octet-stream");
-}
 
 export function bestandenRoutes(app: FastifyInstance) {
   cleanUploads();

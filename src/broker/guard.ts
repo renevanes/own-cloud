@@ -4,9 +4,10 @@
  * Alleen met BROKER_ENFORCE=1 worden de nieuwste extra servers uitgezet.
  */
 import { type OrderRow, orderState, event, getCustomer } from "./db.js";
-import { type Ctx, bundleOf, todayNl } from "./context.js";
+import { type Ctx, bundleOf } from "./context.js";
 import { mailKlant, trySend } from "./mail.js";
 import { projectServers, powerOffServer } from "./ops.js";
+import { todayNl } from "./dag.js";
 
 export interface GuardFinding { orderId: string; domain: string; running: number; allowed: number; poweredOff: string[] }
 

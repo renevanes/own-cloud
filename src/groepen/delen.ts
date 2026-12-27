@@ -4,10 +4,11 @@
  * wijziging van leden of delingen `werkBij` aan. Wat iemand rechtstreeks deelde en aangenomen is, blijft daarbuiten.
  */
 import { db } from "../db.js";
-import { doetNietMeerMee, type SharedKind } from "../sharing.js";
 import { OWNER_ID } from "../users.js";
 import { registreerVertrek } from "../vertrek/index.js";
 import { groep, ledenVan } from "./index.js";
+import type { SharedKind } from "../delen/toegang.js";
+import { doetNietMeerMee } from "../delen/stoppen.js";
 
 export interface Deling { groep_id: number; kind: SharedKind; resource_id: number; owner_id: number; role: "read" | "write" }
 interface Rij { id: string; kind: string; resource_id: number; member_id: number; role: string; status: string }

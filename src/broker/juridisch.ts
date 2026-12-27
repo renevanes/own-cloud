@@ -13,14 +13,14 @@
  * bewaren na het einde, alleen technische gegevens voor medewerkers, subverwerkers uit de instellingen van deze Dienst.
  * Het is een voorbeeld, geen juridisch advies: het beheer zegt dat er ook bij.
  */
-import { getAfspraken } from "./gereed.js";
 import type { FastifyInstance, FastifyReply, FastifyRequest } from "fastify";
 import type { Ctx } from "./context.js";
 import { getBrand, hostedDoc } from "./brand.js";
 import { adapters, getAdapter } from "../cluster/adapters.js";
-import { type StaffRow, audit, getStaff } from "./staff.js";
-import { createAnnouncement, announcementView, documentGewijzigd } from "./support.js";
-import { UserError } from "./billing.js";
+import { UserError } from "./fout.js";
+import { type StaffRow, audit, getStaff } from "./verslag.js";
+import { getAfspraken } from "./afspraken.js";
+import { createAnnouncement, announcementView, documentGewijzigd } from "./mededeling.js";
 
 export const SOORTEN = ["voorwaarden", "privacy", "verwerkersovereenkomst"] as const;
 export type Soort = (typeof SOORTEN)[number];

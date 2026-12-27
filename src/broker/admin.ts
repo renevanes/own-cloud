@@ -2,20 +2,19 @@
  * Beheer-API voor medewerkers van de aanbieder (/v1/admin/…), met rechtencontrole per rol en een logboek van
  * elke handeling. Plus de openbare huisstijl (/v1/brand). Zie BROKER.md voor het overzicht.
  */
-import { isApart, registerApart } from "./apart/index.js";
+import { registerApart } from "./apart/index.js";
 import type { FastifyInstance, FastifyReply, FastifyRequest } from "fastify";
 import { type OrderRow, type PaymentRow, getOrder, getCustomer, orderState, event, setStatus } from "./db.js";
-import { type Ctx, bundleOf, getSteps, todayNl } from "./context.js";
+import { type Ctx, bundleOf, getSteps } from "./context.js";
 import type { Bundle } from "./config.js";
-import { ApiError } from "./apis.js";
-import { UserError, billingView, outstandingOf, unsettled } from "./billing.js";
+import { billingView, outstandingOf, unsettled } from "./billing.js";
 import { suspendOrder, resumeOrder, cancelOrder, retryOrder, cleanupOrder, projectServers, releaseAdres } from "./ops.js";
 import { isCentral } from "./provision.js";
 import { runGuard } from "./guard.js";
 import { type LijstRegel, fetchLijst } from "./adres.js";
 import { DEFAULT_LIST_URL } from "./config.js";
 import { taalVan } from "../taal/index.js";
-import { type InvoiceRow, readInvoice, renderInvoiceHtml, toCents, fromCents, vatSplit } from "./invoice.js";
+import { type InvoiceRow, readInvoice, renderInvoiceHtml } from "./invoice.js";
 import { readKit } from "./provision.js";
 import { getBrand, updateBrand, saveLogo, getLogo, putBundle, deleteBundle, publicBundle, saveCosts, LOGO_MAX, hostedDoc, ownLinks } from "./brand.js";
 import { placementOptions, placementSizes, checkPlacement, checkStorage, fillCosts, providerReady } from "./placement.js";
@@ -33,28 +32,26 @@ import { registerMeekijken } from "./meekijken.js";
 import { registerRegels } from "./regels/index.js";
 import { registerPrijs } from "./prijs/index.js";
 import { estimateCost } from "./prijs/kosten.js";
-import { metRuimte, registerRuimte } from "./ruimte/index.js";
+import { registerRuimte } from "./ruimte/index.js";
 import { registerSamen } from "./samen/index.js";
 import { legVast } from "./prijs/kern.js";
 import { helper } from "./wederverkoop/kern.js";
 import { voorGroep } from "./werkplek/clouds.js";
 import { pakOp, werkView } from "./werkplek/hulp.js";
 import { maakOpenbaar } from "./werkplek/storingspagina.js";
-import {
-  type Perm, type Role, type StaffRow, ROLES, ROLE_LABELS, PERMISSIONS, can, StaffError, staffFromRequest, staffView, audit,
-  addStaff, setRole, removeStaff, resetSecondFactor, getStaff, mailInvite,
-} from "./staff.js";
-import {
-  SupportError, type InviteRow, type AnnouncementRow, type TicketRow, type HealthRow, createInvite, inviteView, normCode,
-  createAnnouncement, endAnnouncement, announcementView, ticketView, staffReply, healthView, TICKET_STATUS,
-} from "./support.js";
+import { type Perm, ROLE_LABELS, PERMISSIONS, can, StaffError, staffFromRequest, staffView, addStaff, setRole, removeStaff, resetSecondFactor, mailInvite } from "./staff.js";
+import { type InviteRow, type TicketRow, type HealthRow, createInvite, inviteView, normCode, ticketView, staffReply, healthView, TICKET_STATUS } from "./support.js";
+import { ApiError } from "./aanroep.js";
+import { STATUS_LABELS } from "./statusnamen.js";
+import { UserError } from "./fout.js";
+import { todayNl } from "./dag.js";
+import { toCents, fromCents, vatSplit } from "./bedrag.js";
+import { type StaffRow, audit, getStaff, type Role, ROLES } from "./verslag.js";
+import { isApart } from "./apart/soort.js";
+import { SupportError, type AnnouncementRow, createAnnouncement, endAnnouncement, announcementView } from "./mededeling.js";
+import { metRuimte } from "./ruimte/stand.js";
 
 type HttpError = (reply: FastifyReply, status: number, error: string) => unknown;
-
-export const STATUS_LABELS: Record<string, string> = {
-  awaiting_payment: "Wacht op betaling", paid: "Betaald", provisioning: "Wordt klaargezet", ready: "Klaar",
-  failed: "Mislukt", payment_problem: "Betalingsprobleem", cancelled: "Opgezegd", suspended: "Opgeschort",
-};
 
 // ───────── Kosten ─────────
 

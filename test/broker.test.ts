@@ -10,16 +10,18 @@ import os from "node:os";
 import path from "node:path";
 import { loadConfig } from "../src/broker/config.js";
 import { createBroker } from "../src/broker/app.js";
-import { addMonths, todayNl, paidThrough } from "../src/broker/context.js";
+import { addMonths, paidThrough } from "../src/broker/context.js";
 import { parsePhone, parseDnskey, txtRecord, subnameOf, temRecords } from "../src/broker/provision.js";
 import { retryOrder, suspendOrder, resumeOrder, cleanupOrder } from "../src/broker/ops.js";
 import { runGuard } from "../src/broker/guard.js";
 import { DesecDns } from "../src/cluster/dns.js";
 import { freePort } from "./helpers/cluster.js";
 import { smtpSink, fakeUpstream, fakeMandate } from "./helpers/broker-fakes.js";
-import { vatSplit, euro, periodLabel, dateNl, periodStartFor, readInvoice, type InvoiceRow } from "../src/broker/invoice.js";
+import { periodLabel, periodStartFor, readInvoice, type InvoiceRow } from "../src/broker/invoice.js";
 import { bedenktijdTot } from "../src/broker/bedenktijd.js";
 import { mandateLabel, nlMidnight } from "../src/broker/billing.js";
+import { todayNl } from "../src/broker/dag.js";
+import { vatSplit, euro, dateNl } from "../src/broker/bedrag.js";
 
 // ───────── De test ─────────
 

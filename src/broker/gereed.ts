@@ -6,29 +6,19 @@
  */
 import type { FastifyInstance, FastifyReply, FastifyRequest } from "fastify";
 import type { Ctx } from "./context.js";
-import { todayNl } from "./context.js";
 import { event, getSetting, setSetting } from "./db.js";
-import { UserError } from "./billing.js";
 import { currentDoc, SOORTEN } from "./juridisch.js";
 import { getBrand } from "./brand.js";
-import { type StaffRow, audit } from "./staff.js";
 import { issueCode } from "./codes.js";
 import { vrijeDag } from "./bedenktijd.js";
 import { geoefend } from "./incidenten.js";
 import type { DienstBackup } from "./backup.js";
+import { UserError } from "./fout.js";
+import { todayNl } from "./dag.js";
+import { type StaffRow, audit } from "./verslag.js";
+import { type Afspraken, getAfspraken } from "./afspraken.js";
 
 // ───────── Afspraken over hulp en vervanging ─────────
-
-export interface Afspraken {
-  /** Binnen hoeveel werkdagen een vraag antwoord krijgt, en binnen hoeveel werkdagen we aan een storing beginnen. */
-  antwoordDagen: number; storingDagen: number;
-  /** Hoeveel dagen vooraf klanten het horen als de aanbieder stopt. */
-  stopDagen: number;
-  /** Wie het overneemt als de eigenaar uitvalt. Alleen voor het beheer; klanten zien geen naam. */
-  vervanger: string;
-}
-const STANDAARD: Afspraken = { antwoordDagen: 2, storingDagen: 1, stopDagen: 60, vervanger: "" };
-export const getAfspraken = (ctx: Ctx): Afspraken => ({ ...STANDAARD, ...getSetting<Partial<Afspraken>>(ctx.db, "afspraken") });
 
 export function saveAfspraken(ctx: Ctx, body: any): Afspraken {
   const getal = (v: unknown, min: number, max: number, wat: string) => {

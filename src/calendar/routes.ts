@@ -9,11 +9,13 @@ import { cancelGuests } from "./gasten.js";
 import { verwijderDeel } from "./reeks.js";
 import { eisRuimteVrij } from "./samen.js";
 import { stoptVolgen, volgtVan } from "./volgen.js";
-import { calendarAccessSql, resourceAccess, resourceOwner, stopDelen, withSharing } from "../sharing.js";
+import { withSharing } from "../sharing.js";
 import { checkRevision, revisionTag } from "../security/preconditions.js";
 import { plaatsNieuw } from "../omgevingen/index.js";
 import { afsprakenErbij, erbij, laatsteAfspraak } from "../delen/erbij.js";
 import { icalTokenFor } from "./icaltoken.js";
+import { calendarAccessSql, resourceAccess, resourceOwner } from "../delen/toegang.js";
+import { stopDelen } from "../delen/stoppen.js";
 
 interface EventInput {
   calendar_id?: number; title?: string; description?: string | null; location?: string | null;

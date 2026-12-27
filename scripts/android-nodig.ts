@@ -26,6 +26,7 @@ Object.assign(process.env, f.env, { EIGEN_GITHUB_API: `${f.base}/github` });
 const aan = await import("../src/console/aanbieder.js");
 const nodig = await import("../src/console/benodigdheden.js");
 const gratis = await import("../src/console/gratis.js");
+const gratisStand = await import("../src/console/gratis-stand.js");
 const { resetOpTokens } = await import("../src/cluster/adapters/openprovider.js");
 const { serverOffers, storeOffers, dnsOffers } = await import("../src/console/catalog.js");
 aan.aanbiederNet.reach = () => f.dienst;
@@ -85,7 +86,7 @@ const server = http.createServer((req, res) => {
     try { b = chunks.length ? JSON.parse(Buffer.concat(chunks).toString("utf8")) : {}; } catch { return send(400, { error: "geen JSON" }); }
     try {
       if (req.url === "/reset") { f.reset(); nodig.resetNodigCache(); gratis.resetGratisCache(); resetOpTokens(); return send(200, { ok: true }); }
-      if (req.url === "/klok") { const n = b.now; gratis.gratisNet.now = typeof n === "number" ? () => n : () => Date.now(); return send(200, { ok: true }); }
+      if (req.url === "/klok") { const n = b.now; gratisStand.gratisNet.now = typeof n === "number" ? () => n : () => Date.now(); return send(200, { ok: true }); }
       if (req.url === "/mutate") { mutate(b); return send(200, { ok: true }); }
       if (req.url === "/op-zone") return send(200, { records: f.st.op.zones.get(b.name) ?? null });
       if (req.url === "/get") { let o: any = f.st; for (const k of String(b.path).split(".")) o = o?.[k]; return send(200, { value: o ?? null }); }

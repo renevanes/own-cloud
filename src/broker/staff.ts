@@ -19,10 +19,6 @@ import { getBrand } from "./brand.js";
 
 // ───────── Rollen en rechten ─────────
 
-export const ROLES = ["eigenaar", "beheer", "support", "financien"] as const;
-/** "wederverkoper" kies je niet bij Medewerkers: die hoort altijd bij een wederverkoper (wederverkoop/index.ts). */
-export type Role = (typeof ROLES)[number] | "wederverkoper";
-
 const isRol = (r: unknown) => (ROLES as readonly unknown[]).includes(r);
 
 export const ROLE_LABELS: Record<Role, string> = { eigenaar: "Eigenaar", beheer: "Beheer", support: "Support", financien: "Financiën", wederverkoper: "Wederverkoper" };
@@ -44,13 +40,6 @@ export const PERMISSIONS: Record<Role, Perm[]> = {
 
 export const can = (role: Role, p: Perm) => PERMISSIONS[role]?.includes(p) ?? false;
 
-export interface StaffRow {
-  id: string; email: string; name: string | null; role: Role;
-  totp_enc: Buffer | null; totp_pending_enc: Buffer | null; totp_last_step: number;
-  invited_by: string | null; created_at: number; last_login_at: number | null;
-}
-
-export const getStaff = (ctx: Ctx, id: string) => ctx.db.prepare("SELECT * FROM staff WHERE id = ?").get(id) as StaffRow | undefined;
 export const staffByEmail = (ctx: Ctx, email: string) => ctx.db.prepare("SELECT * FROM staff WHERE email = ?").get(email.trim().toLowerCase()) as StaffRow | undefined;
 const ownerCount = (ctx: Ctx) => (ctx.db.prepare("SELECT COUNT(*) AS n FROM staff WHERE role = 'eigenaar'").get() as { n: number }).n;
 const keysOf = (ctx: Ctx, staffId: string) => ctx.db.prepare("SELECT id, public_key, label, created_at, last_used_at FROM staff_keys WHERE staff_id = ? ORDER BY created_at").all(staffId) as { id: string; public_key: string; label: string | null; created_at: number; last_used_at: number | null }[];
@@ -64,11 +53,6 @@ export function staffView(ctx: Ctx, s: StaffRow) {
 }
 
 // ───────── Logboek ─────────
-
-export function audit(ctx: Ctx, who: StaffRow | null, action: string, target?: string | null, detail?: unknown) {
-  ctx.db.prepare("INSERT INTO audit (at, staff_id, staff_email, action, target, detail) VALUES (?, ?, ?, ?, ?, ?)")
-    .run(Date.now(), who?.id ?? null, who?.email ?? null, action, target ?? null, detail === undefined ? null : typeof detail === "string" ? detail : JSON.stringify(detail));
-}
 
 // ───────── Medewerkers beheren ─────────
 
@@ -128,6 +112,7 @@ export function resetSecondFactor(ctx: Ctx, id: string) {
 // ───────── TOTP (RFC 6238, HMAC-SHA1, 6 cijfers, 30 seconden) ─────────
 
 import { base32Encode, base32Decode, verifyTotp, otpauthUri } from "../security/totp.js";
+import { type StaffRow, getStaff, audit, type Role, ROLES } from "./verslag.js";
 export { base32Encode, base32Decode, hotp, totpStep, totpCode, verifyTotp, otpauthUri } from "../security/totp.js";
 
 // ───────── Toestelsleutel (ECDSA P-256) ─────────

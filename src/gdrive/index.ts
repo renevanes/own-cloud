@@ -15,7 +15,7 @@
  */
 import fs from "node:fs";
 import path from "node:path";
-import { addFile, blocked as bestandenDicht, change, childByName, createFolder, freeName, getFile, pathOf, uploadDir, type FileRow } from "../bestanden/store.js";
+import { addFile, change, childByName, createFolder, freeName, pathOf, uploadDir } from "../bestanden/store.js";
 import { isNotLeader } from "../cluster/fence.js";
 import { runtime } from "../cluster/runtime.js";
 import { db } from "../db.js";
@@ -24,7 +24,7 @@ import { adem, zwaarRonde } from "../druk.js";
 import { alOud } from "../opslag/gebruik.js";
 import { FUNCTIE } from "../opslag/opties.js";
 import { netteNaam } from "../import/bestanden.js";
-import { koppeling, type Koppeling } from "../koppelingen/index.js";
+import { koppeling } from "../koppelingen/index.js";
 import { meld } from "../meldingen/index.js";
 import { registreerSoort } from "../meldingen/soorten.js";
 import { getUser } from "../users.js";
@@ -32,6 +32,8 @@ import { registreerVertrek } from "../vertrek/index.js";
 import { spoolUpload, storageFull } from "../work.js";
 import { alleLezers, bijAanmelden, Later, lezer, Verlopen, type DriveDing, type Lezer, type Lijst } from "./lezer.js";
 import { alsBestand, kiezer, leesKeuze, MAP, type Ding as KeuzeDing } from "./keuze.js";
+import type { Koppeling } from "../koppelingen/basis.js";
+import { blocked as bestandenDicht, getFile, type FileRow } from "../bestanden/basis.js";
 
 const MIN = 60_000, UUR = 60 * MIN;
 /** Zo vaak kijken we of er iets veranderde, en zo lang mag één account door voordat een ander aan de beurt is. */

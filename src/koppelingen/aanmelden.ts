@@ -14,7 +14,7 @@ import { db } from "../db.js";
 import { visitorKey } from "../net.js";
 import { checkRateLimit } from "../security/rateLimit.js";
 import { stuur } from "../veiligophalen.js";
-import { afgewezen, alleDiensten, dicht, dienst, fout, veldenVan, type Dienst, type Rij, type Velden } from "./index.js";
+import { afgewezen, alleDiensten, dicht, dienst, fout, veldenVan, type Dienst, type Rij, type Velden } from "./basis.js";
 
 export const TERUG = "/api/koppelingen/terug";
 const VERS = 25_000, GELDIG = 10 * 60_000, DAG = 864e5;

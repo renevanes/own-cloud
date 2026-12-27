@@ -8,23 +8,24 @@
  * De openbare pagina kan ook iemand anders invullen die het adres en de domeinnaam kent; die legt het vast en bevestigt
  * het aan het mailadres van de klant, en een medewerker voert het uit in het beheer.
  */
-import { isApart } from "./apart/index.js";
 import crypto from "node:crypto";
 import type { FastifyInstance, FastifyReply, FastifyRequest } from "fastify";
 import { type Db, type OrderRow, type PaymentRow, type CustomerRow, getCustomer, getOrder, event } from "./db.js";
-import { type Ctx, todayNl, withLock } from "./context.js";
+import { type Ctx, withLock } from "./context.js";
 import { bedenktijdTot } from "./bedenktijd.js";
-import { UserError } from "./billing.js";
 import { cancelOrder } from "./ops.js";
 import { refundLeft, refundPayment } from "./payments.js";
 import { mailKlant, trySend } from "./mail.js";
-import { dateNl, euro, fromCents } from "./invoice.js";
 import { getBrand } from "./brand.js";
-import { readInput } from "./provision.js";
 import { EMAIL, RateLimit } from "./codes.js";
-import { type StaffRow, audit } from "./staff.js";
 import { taalVan } from "../taal/index.js";
 import { vertaalOm } from "../taal/berichten.js";
+import { UserError } from "./fout.js";
+import { todayNl } from "./dag.js";
+import { dateNl, euro, fromCents } from "./bedrag.js";
+import { type StaffRow, audit } from "./verslag.js";
+import { isApart } from "./apart/soort.js";
+import { readInput } from "./invoer.js";
 
 /**
  * ontvangen: vastgelegd, wacht op een medewerker (openbare pagina). uitvoeren: de Dienst is ermee bezig en probeert het zo

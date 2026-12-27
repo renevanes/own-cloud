@@ -1,6 +1,6 @@
 /** De bedenktijd van een consument: 14 dagen, en langer als de laatste dag in een weekend of op een feestdag valt. */
 import type { OrderRow } from "./db.js";
-import { todayNl } from "./context.js";
+import { todayNl } from "./dag.js";
 
 const plusDagen = (date: string, n: number) => new Date(Date.parse(`${date}T00:00:00Z`) + n * 86400_000).toISOString().slice(0, 10);
 

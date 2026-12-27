@@ -14,11 +14,11 @@ import { registreerInstelling } from "../beleid/lijst.js";
 import { db } from "../db.js";
 import { meld, registreerSoort } from "../meldingen/index.js";
 import { checkRateLimit } from "../security/rateLimit.js";
-import { resourceAccess } from "../sharing.js";
 import { getUser, listUsers } from "../users.js";
 import { wegBlokken } from "../team/afwezig.js";
 import { blok, raakt, staatErIn, type Blok } from "./bezet.js";
 import { expand, utcToWall, validateRecurrence, wallToUtc, type EventRow } from "./recurrence.js";
+import { resourceAccess } from "../delen/toegang.js";
 
 export const SAMEN_FEATURE = "samen-plannen-v1";
 registreerSoort({ id: "agenda.vrijbezet", onderdeel: "agenda", naam: "Iemand wil een afspraak met je plannen", uitleg: "En vraagt of je laat zien wanneer je bezet bent." });

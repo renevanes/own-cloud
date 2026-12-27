@@ -2,7 +2,7 @@
 import type { Bundle } from "../config.js";
 import type { Ctx } from "../context.js";
 import { getSetting, setSetting } from "../db.js";
-import { fromCents, toCents, vatSplit } from "../invoice.js";
+import { fromCents, toCents, vatSplit } from "../bedrag.js";
 
 /** Wat de kosten bepaalt: de servers en de opslag. */
 export type Plek = Pick<Bundle, "placement" | "storage" | "includes">;

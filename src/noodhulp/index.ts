@@ -13,7 +13,6 @@ import { passwordHashOf, requireAuth, requireOwner, uid, verifyPassword } from "
 import { bewakingBron, herstart } from "../bewaking.js";
 import { runtime } from "../cluster/runtime.js";
 import { db } from "../db.js";
-import { regelsVan } from "../gezin/kinderen.js";
 import { gast } from "../groepen/index.js";
 import * as health from "../health.js";
 import { meld, registreerSoort } from "../meldingen/index.js";
@@ -25,6 +24,7 @@ import { clusterHealth } from "../settingsRoutes.js";
 import { OWNER_ID, getUser, listUsers } from "../users.js";
 import { registreerVertrek } from "../vertrek/index.js";
 import { helptNu, noodhulp, stand, type Noodhulp } from "./stand.js";
+import { regelsVan } from "../gezin/stil.js";
 
 export const NOODHULP_FEATURE = "noodhulp-v1";
 export const DAG = 864e5, WACHT_DAGEN = 7, OPEN_DAGEN = 14, RUST_NA_NEE = DAG;

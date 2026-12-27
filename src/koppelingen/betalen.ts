@@ -1,6 +1,6 @@
 /** Betalen: je klant betaalt online en het geld komt bij jouw eigen betaaldienst binnen. Eigen Cloud zit er nooit tussen. */
 import { veiligAdres } from "../veiligophalen.js";
-import { fout, registreerKoppeling, type Uitkomst } from "./index.js";
+import { fout, registreerKoppeling, type Uitkomst } from "./basis.js";
 
 /** Alleen de test zet hier een nagebootste Mollie neer. */
 export const MOLLIE = { basis: "https://api.mollie.com/v2" };

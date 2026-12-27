@@ -11,7 +11,8 @@ import { object, string } from "../apiContract.js";
 import { runtime } from "../cluster/runtime.js";
 import { FEATURES } from "../cluster/updates.js";
 import { registreerVertrek } from "../vertrek/index.js";
-import { blocked, checkZone, fail, formatDay, nextDue, parseDay, today } from "./store.js";
+import { blocked, checkZone, formatDay, nextDue, parseDay, today } from "./store.js";
+import { fail } from "./basis.js";
 
 export const HERHAAL_FEATURE = "notitie-herhaal-v1";
 FEATURES.push(HERHAAL_FEATURE); // hier en niet in de lijst zelf: daar botst elke nieuwe regel met die van een ander

@@ -10,7 +10,7 @@ import dns from "node:dns/promises";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
-import type { Actie } from "../src/console/mijncloud.js";
+import type { Actie } from "../src/console/mijncloud-basis.js";
 
 process.env.DATA_DIR = fs.mkdtempSync(path.join(os.tmpdir(), "mijn-cloud-"));
 const { mijnCloud } = await import("../src/console/mijncloud.js"), { haalPasje, metPasje } = await import("../src/console/metpasje.js");

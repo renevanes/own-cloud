@@ -7,29 +7,21 @@
 import { db } from "../db.js";
 import { runtime } from "../cluster/runtime.js";
 import { utcToWall, wallToUtc } from "../calendar/recurrence.js";
-import { lijstLeden, stopDelen } from "../sharing.js";
 import { meld } from "../meldingen/index.js";
 import { eersteGrens, verlopen } from "../prullenbak.js";
 import { wisTeam } from "./team.js";
 import { vertaalBericht } from "../taal/berichten.js";
 import { taalVoor } from "../taal/gebruiker.js";
+import { lijstLeden } from "../delen/toegang.js";
+import { stopDelen } from "../delen/stoppen.js";
+import { fail, type TaskRow, type Repeat } from "./basis.js";
 
 export const TAKEN_FEATURE = "taken-v1";
 /** Weggegooide taken en notities blijven zo lang terug te halen. */
 const DAY = 864e5;
-export const fail = (statusCode: number, message: string) => Object.assign(new Error(message), { statusCode });
 
 export const blocked = () => runtime.featuresBlocked()
   ?? (runtime.featureMissing(TAKEN_FEATURE) ? "Je servers worden nog bijgewerkt. Taken en notities kunnen zodra alle dataservers de nieuwste versie draaien." : null);
-
-export const REPEATS = ["", "dag", "werkdag", "week", "maand", "jaar"] as const;
-export type Repeat = (typeof REPEATS)[number];
-
-export interface TaskRow {
-  id: number; user_id: number; list_id: number | null; title: string; note: string; due: string | null;
-  remind_at: number | null; reminded_at: number | null; repeat: Repeat; repeat_day: number | null; tz: string;
-  done_at: number | null; created: number; updated: number; deleted_at: number | null;
-}
 
 /** Een bestaande kalenderdag, als middernacht UTC. */
 export function parseDay(day: string): number {

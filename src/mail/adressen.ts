@@ -6,10 +6,10 @@ import { object, string } from "../apiContract.js";
 import { leesLokaal } from "../blobs.js";
 import { OWNER_ID, getUser, recipientUser, wegwerpadres } from "../users.js";
 import { postvak } from "../postvakken/toegang.js";
-import { ROBOT } from "./away.js";
 import { contactAccessSql } from "../contacten/boeken.js";
 import { detailsVan } from "../contacten/kaart.js";
 import { senderFor } from "./send.js";
+import { ROBOT } from "./robot.js";
 
 /** Aan wie een antwoord gaat, en welke adressen je tijdens het typen krijgt aangeboden. */
 interface Addr { name: string; address: string }

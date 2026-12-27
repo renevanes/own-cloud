@@ -82,7 +82,7 @@ test("fouten: druk, een geweigerd of half bestand, een verlopen plek en een verl
   m.staat.storing = "kapot"; await ronde(); assert.equal((await stand()).lijsten.mis, 1); assert.equal(boom("OneDrive")["Los.txt"], undefined);
   m.staat.storing = "druk"; await doe("POST", `/api/gdrive/${id}/nu`); await ronde(); assert.match((await stand()).fout, /Microsoft is nu niet bereikbaar/);
   m.staat.storing = "verlopen"; m.staat.items.delete("akte"); await ronde(); m.staat.storing = ""; await ronde(); s = await stand(); assert.deepEqual([s.fout, s.lijsten.mis, s.lijsten.weg], [null, 0, 2]); assert.equal(boom("OneDrive")["Los.txt"], "heel"); assert.equal(boom("OneDrive")["Nieuw/Akte 2026.txt"], "akte");
-  const { dicht, veldenVan } = await import("../src/koppelingen/index.js"), loopAf = () => { const r = db.prepare("SELECT id, velden FROM koppelingen WHERE id = ?").get(id) as { id: string; velden: string }; db.prepare("UPDATE koppelingen SET velden = ? WHERE id = ?").run(dicht(id, { ...veldenVan(r), _tot: "1" }), id); };
+  const { dicht, veldenVan } = await import("../src/koppelingen/basis.js"), loopAf = () => { const r = db.prepare("SELECT id, velden FROM koppelingen WHERE id = ?").get(id) as { id: string; velden: string }; db.prepare("UPDATE koppelingen SET velden = ? WHERE id = ?").run(dicht(id, { ...veldenVan(r), _tot: "1" }), id); };
   loopAf(); await ronde(); assert.equal((await stand()).opnieuwAanmelden, false); m.staat.vernieuw.clear(); loopAf(); await ronde(); assert.equal((await stand()).opnieuwAanmelden, true); assert.deepEqual([m.staat.anders, m.staat.sleutelMee], [0, 0]);
 });
 

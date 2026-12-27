@@ -5,8 +5,8 @@ import { integer, list, object, string } from "../apiContract.js";
 import { uid } from "../auth.js";
 import { stuurZip, type Rij } from "../bestanden/zip.js";
 import { db } from "../db.js";
-import { accessiblePhoto, resourceAccess } from "../sharing.js";
 import { beeld, fotoRij, receptVan } from "./beeld.js";
+import { accessiblePhoto, resourceAccess } from "../delen/toegang.js";
 
 /** Zoveel foto's in één zip: het adres van de download moet niet te lang worden. */
 const MAX_ZIP = 500;

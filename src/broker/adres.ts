@@ -3,9 +3,9 @@
  * deze aanbieder (aanbieder.key); de adressendienst kent ons aan "url" + "sleutel" in aanbieders.json.
  */
 import type crypto from "node:crypto";
-import { ApiError, call } from "./apis.js";
 import type { Ctx } from "./context.js";
 import { signHeaders } from "../adressen/sign.js";
+import { ApiError, call } from "./aanroep.js";
 
 export interface AdresIssued { naam: string; zone: string; token: string; overdrachtscode: string }
 

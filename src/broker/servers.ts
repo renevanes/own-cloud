@@ -20,7 +20,7 @@ import type { FastifyInstance, FastifyReply, FastifyRequest } from "fastify";
 import type { Bundle, ServerProviderId } from "./config.js";
 import { type OrderRow, getOrder, orderState, patchState, sha256 } from "./db.js";
 import { type Ctx, bundleOf } from "./context.js";
-import { ApiError, call } from "./apis.js";
+import { ApiError, call } from "./aanroep.js";
 
 export type ProxiedProvider = "upcloud" | "hetzner";
 export const PROXIED: ProxiedProvider[] = ["upcloud", "hetzner"];

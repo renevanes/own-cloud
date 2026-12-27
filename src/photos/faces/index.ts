@@ -6,10 +6,10 @@ import { ensureLocal } from "../../blobs.js";
 import { runtime } from "../../cluster/runtime.js";
 import { getUser } from "../../users.js";
 import { boundedWork } from "../../work.js";
-import { accessiblePhoto } from "../../sharing.js";
 import { inOmgevingSql } from "../../omgevingen/index.js";
 import { object, string, integer } from "../../apiContract.js";
 import { cosine, FacesUnavailable, onnxEngine, type Face, type FaceEngine } from "./engine.js";
+import { accessiblePhoto } from "../../delen/toegang.js";
 
 /**
  * Gezichtsherkenning voor foto's: alleen als de gebruiker het zelf aanzet (gezichten zijn biometrische gegevens, AVG

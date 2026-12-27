@@ -12,7 +12,7 @@ import { vrijVanWerk } from "./werktijd.js";
 import { soort } from "./soorten.js";
 import { vertaalBericht } from "../taal/berichten.js";
 import { taalVoor } from "../taal/gebruiker.js";
-import { kindStil } from "../gezin/kinderen.js";
+import { kindStil } from "../gezin/stil.js";
 export { registreerSoort } from "./soorten.js";
 
 export const MELDINGEN_FEATURE = "meldingen-v1";

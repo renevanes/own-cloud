@@ -9,7 +9,6 @@ import { getUser } from "./users.js";
 import { visitorKey } from "./net.js";
 import { strafpunt } from "./security/blokkade.js";
 import { checkRateLimit } from "./security/rateLimit.js";
-import { resourceAccess, resourceOwner, stopDelen } from "./sharing.js";
 import { importIcs } from "./calendar/ics.js";
 import { expand } from "./calendar/recurrence.js";
 import { list, object, string, integer } from "./apiContract.js";
@@ -21,6 +20,8 @@ import { afsprakenErbij, laatsteAfspraak } from "./delen/erbij.js";
 import { boekVan, contactAccessSql, contactWeg, magWijzigen, mijnBoeken, zetInBoek } from "./contacten/boeken.js";
 import { heeftFoto, MAX_FOTO, metFoto, zonderGroteFoto } from "./contacten/foto.js";
 import { dagVan, detailsVan, metDetails, SOORTEN, type Details } from "./contacten/kaart.js";
+import { resourceAccess, resourceOwner } from "./delen/toegang.js";
+import { stopDelen } from "./delen/stoppen.js";
 
 const xml = (s: unknown) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&apos;" })[c]!);
 const parser = new XMLParser({ ignoreAttributes: false, removeNSPrefix: true, processEntities: false });

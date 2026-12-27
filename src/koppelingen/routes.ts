@@ -11,8 +11,9 @@ import { meerZaken, zaakVan, zetZaak } from "../omgevingen/zaken.js";
 import { getUser, OWNER_ID } from "../users.js";
 import { veiligAdres } from "../veiligophalen.js";
 import { aangemeld, beginAanmelden, neemAanmeldingMee, nogAanmelden, rondAf, terugAdres } from "./aanmelden.js";
-import { alleDiensten, blocked, dicht, dienst, fout, maak, rijenVan, veldenVan, vergaderlink, type Dienst, type Rij, type Velden } from "./index.js";
+import { blocked, maak, rijenVan, vergaderlink } from "./index.js";
 import "./diensten.js";
+import { alleDiensten, dicht, dienst, fout, veldenVan, type Dienst, type Rij, type Velden } from "./basis.js";
 
 const MAX = 30;
 

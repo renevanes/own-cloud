@@ -6,7 +6,7 @@ import { db } from "../db.js";
 import { requireAuth, uid } from "../auth.js";
 import { addPhotoFromFile, isMediaFile, LIST_COLS } from "./store.js";
 import { ensureLocal } from "../blobs.js";
-import { accessiblePhoto, resourceAccess, resourceOwner, stopDelen, withSharing } from "../sharing.js";
+import { withSharing } from "../sharing.js";
 import { sendFileRange } from "../bereik.js";
 import { spoolUpload } from "../work.js";
 import { erbij } from "../delen/erbij.js";
@@ -16,6 +16,8 @@ import { herinneringRoutes } from "./herinneringen.js";
 import { samenRoutes } from "./samen.js";
 import { fotosVoor, gebiedVan, plaatsRoutes } from "./plaatsen.js";
 import { inOmgevingSql, metOmgeving, omgevingenBlocked, plaatsNieuw, plekVan, zetPlek } from "../omgevingen/index.js";
+import { accessiblePhoto, resourceAccess, resourceOwner } from "../delen/toegang.js";
+import { stopDelen } from "../delen/stoppen.js";
 
 /** De map op de telefoon waar een foto vandaan komt. In een kopregel, zodat een cloud die dit nog niet kent hem gewoon overslaat. */
 const telefoonmap = (req: FastifyRequest) => { try { return decodeURIComponent(String(req.headers["x-telefoonmap"] ?? "")).trim().slice(0, 200); } catch { return ""; } };

@@ -22,6 +22,7 @@
 import crypto from "node:crypto";
 import type { AdminConfig } from "./vault.js";
 import * as aan from "./aanbieder.js";
+import * as aanStand from "./aanbieder-stand.js";
 import { DESEC_URL, desecError, scw, scwKeys, temDomain, TEM_DOMAINS, SCW_SIGNUP_URL, SCW_KEYS_URL } from "./extras.js";
 import { temRecords, txtRecord } from "../tem.js";
 import { getAdapter } from "../cluster/adapters.js";
@@ -31,6 +32,7 @@ import { parsePhone, parseDnskey } from "../broker/provision.js";
 import * as voorwaarden from "./voorwaarden.js";
 import * as github from "./github.js";
 import * as G from "./gratis.js";
+import * as gratisStand from "./gratis-stand.js";
 import { serverOffers as catalogServerOffers, type ServerOffer } from "./catalog.js";
 
 // ───────── Toestand ─────────
@@ -53,7 +55,7 @@ export interface NodigState {
 export interface MollieInfo { at: number; mode: "test" | "live"; profiel: { naam: string; website: string; status: string } | null; methoden: { eerste: string[]; terugkerend: string[] }; todo: { tekst: string; link: string | null }[] }
 export interface MailRec { naam: string; type: "TXT"; waarde: string; gezet: boolean }
 
-type A = aan.AanbiederState & NodigState;
+type A = aanStand.AanbiederState & NodigState;
 type Step = { label: string; ok: boolean; detail?: string };
 const fail = (msg: string, steps?: Step[]) => Object.assign(new Error(msg), { steps });
 const mask = (v?: string) => (v ? "•".repeat(8) + v.slice(-4) : "");
@@ -124,12 +126,12 @@ const hostOf = (url?: string | null) => { try { return url ? new URL(url).hostna
  * GET /api/aanbieder/lijst (github.ts), zodat de lijst en die onderdelen hetzelfde zeggen.
  */
 export async function benodigdheden(c: AdminConfig, fresh = false, deps: { save: () => void; serverOffers?: () => ServerOffer[] } = { save: () => {} }) {
-  const a = (aan.intern.existing(c) ?? { step: "bedrijf" }) as A & G.GratisState;
+  const a = (aan.intern.existing(c) ?? { step: "bedrijf" }) as A & gratisStand.GratisState;
   const acc = a.accounts ?? {}, ch = a.checked ?? {};
   const host = hostOf(a.url);
   const zone = a.dns?.zone ?? aan.defaultZone(host);
   const live = !!a.server && !a.removed && !!a.url;
-  const gratis = G.modus(c) === "gratis";
+  const gratis = gratisStand.modus(c) === "gratis";
   const offers = deps.serverOffers ?? (() => catalogServerOffers());
   const [ns, aRec, adrNs, jur, lijst, na, tegoed] = await Promise.all([
     zone ? cached(`ns:${zone}`, fresh, () => dohLookup(zone, "NS"), (v) => v !== null) : null,
@@ -138,7 +140,7 @@ export async function benodigdheden(c: AdminConfig, fresh = false, deps: { save:
     live ? within(cached(`juridisch:${a.url}`, fresh, () => voorwaarden.status(c).catch(() => null), (v) => !!v?.bereikbaar)) : null,
     live && a.secret ? within(cached(`lijst:${a.url}`, fresh, () => github.view(c, deps).catch(() => null), (v) => !!v && !v.dienstFout && !v.lijstFout)) : null,
     gratis ? within(G.prijsNa(c, a, { fresh, offers })) : null,
-    within(G.verversTegoed(c, fresh)),
+    within(gratisStand.verversTegoed(c, fresh)),
   ]);
   if (tegoed) deps.save();
   const items: Item[] = [];
@@ -262,7 +264,7 @@ export async function benodigdheden(c: AdminConfig, fresh = false, deps: { save:
     else L("open", pr?.status === "gesloten" ? `Voorstel #${pr.nummer} is gesloten; meld je opnieuw aan` : "Nog niet op de lijst");
   }
   // De proef op starttegoed loopt af of het tegoed is bijna op: dat staat bij de server (ook bij Standaard).
-  const pv = G.proefView(a);
+  const pv = gratisStand.proefView(a);
   if (pv?.waarschuwing) {
     const i = items.findIndex((x) => x.id === "server");
     items[i] = { ...items[i], status: "bijna", detail: pv.waarschuwing, actie: { ...items[i].actie, label: "Regelen" } };
@@ -274,7 +276,7 @@ export async function benodigdheden(c: AdminConfig, fresh = false, deps: { save:
   return {
     items: metLater, klaar: nodig.filter((x) => x.status === "ok").length, totaal: nodig.length, links: LINKS, at: Date.now(),
     klanten: { klaar: klanten.filter((x) => x.status === "ok").length, totaal: klanten.length },
-    modus: G.modus(c),
+    modus: gratisStand.modus(c),
     kosten: gratis ? gratisKosten(a, na, pv) : null,
     waarschuwing: pv?.waarschuwing ? { titel: pv.titel, tekst: pv.waarschuwing, provider: pv.provider } : null,
     proefAanbieders: gratis ? proefAanbieders(offers) : null,
@@ -294,7 +296,7 @@ function opnieuw(x: Item, patch: Partial<Item>, route: string): Item {
   return { ...x, ...patch, actie: { label, soort, doel: patch.actie?.doel ?? x.actie.doel }, route };
 }
 
-type GCtx = { a: A & G.GratisState; host: string | null; ns: { rcode: number; values: string[] } | null; na: { bedrag: number; vanaf: boolean } | null; pv: ReturnType<typeof G.proefView>; scwOk: boolean };
+type GCtx = { a: A & gratisStand.GratisState; host: string | null; ns: { rcode: number; values: string[] } | null; na: { bedrag: number; vanaf: boolean } | null; pv: ReturnType<typeof gratisStand.proefView>; scwOk: boolean };
 
 /** Bij "Zo gratis mogelijk beginnen": per onderdeel de gratis route, wat het kost en (domein, server) een andere status. */
 function gratisItem(x: Item, g: GCtx): Item {
@@ -341,10 +343,10 @@ function gratisItem(x: Item, g: GCtx): Item {
 }
 
 /** Het eerlijke totaal bovenaan bij "Zo gratis mogelijk beginnen". */
-function gratisKosten(a: A & G.GratisState, na: { bedrag: number; vanaf: boolean; provider: string | null; naam: string | null } | null, pv: ReturnType<typeof G.proefView>) {
+function gratisKosten(a: A & gratisStand.GratisState, na: { bedrag: number; vanaf: boolean; provider: string | null; naam: string | null } | null, pv: ReturnType<typeof gratisStand.proefView>) {
   const proef = !a.hosting || !!pv?.actief;
   const tekst = proef ? `€ 0 per maand tot je starttegoed op is; daarna ${G.naTekst(na)} voor de server (zonder btw)`
-    : a.hosting?.monthly != null ? `Ongeveer ${G.euro(a.hosting.monthly)} per maand voor de server (zonder btw)` : "Wat de server kost, zegt deze aanbieder niet vooraf";
+    : a.hosting?.monthly != null ? `Ongeveer ${gratisStand.euro(a.hosting.monthly)} per maand voor de server (zonder btw)` : "Wat de server kost, zegt deze aanbieder niet vooraf";
   const regels = [
     ...(a.backup?.provider === "scaleway" || (!a.backup && pv?.provider !== "exoscale") ? [`Back-ups bij Scaleway: ${G.BACKUP_KOSTEN}.`] : []),
     `Mail: ${G.MAIL_KOSTEN}.`,
@@ -356,9 +358,9 @@ function gratisKosten(a: A & G.GratisState, na: { bedrag: number; vanaf: boolean
 /** De aanbieders met starttegoed, met wat ze zeggen en de velden voor de sleutel. */
 function proefAanbieders(offers: () => ServerOffer[]) {
   const list = offers();
-  return G.PROEF_IDS.map((id) => {
+  return gratisStand.PROEF_IDS.map((id) => {
     const o = list.find((x) => x.id === id);
-    const p = G.PROEF[id];
+    const p = gratisStand.PROEF[id];
     return { id, naam: p.naam, aanmelden: p.aanmelden, wat: p.wat, tijdens: p.tijdens, einde: p.einde, backup: p.backupUitleg, bron: p.bron, keyHelp: o?.keyHelp ?? "", fields: o?.fields ?? [] };
   });
 }
@@ -853,7 +855,7 @@ export async function mail(c: AdminConfig, b: { manier?: string; smtpUrl?: strin
   const records = await publishMail(a, want);
   // Zo gratis mogelijk: via de HTTPS-koppeling van Scaleway (scwtem://, zie src/broker/mail.ts). Een proefserver (UpCloud)
   // laat naar buiten alleen de webpoorten toe; SMTP kan daar niet. Standaard: SMTP zoals altijd.
-  const url = G.modus(c) === "gratis" ? `${TEM_API_SCHEME}//${encodeURIComponent(projectId)}:${encodeURIComponent(key)}@fr-par`
+  const url = gratisStand.modus(c) === "gratis" ? `${TEM_API_SCHEME}//${encodeURIComponent(projectId)}:${encodeURIComponent(key)}@fr-par`
     : `smtp://${encodeURIComponent(projectId)}:${encodeURIComponent(key)}@${temSmtp()}`;
   acc.smtpUrl = url;
   acc.mailFrom = `noreply@${host}`;

@@ -2,9 +2,8 @@
 import type { FastifyInstance, FastifyReply, FastifyRequest } from "fastify";
 import type { Ctx } from "../context.js";
 import { type OrderRow, getOrder, setSetting } from "../db.js";
-import { UserError } from "../billing.js";
 import { RateLimit } from "../codes.js";
-import { type Perm, type StaffRow, audit, can } from "../staff.js";
+import { can } from "../staff.js";
 import type { TicketRow } from "../support.js";
 import { taalVan } from "../../taal/index.js";
 import { vertaalBericht, vertaalOm } from "../../taal/berichten.js";
@@ -12,11 +11,11 @@ import { bewaarGroep, cloudsView, dagen, groei, groepVan, groepen, notitieErbij,
 import { gebruikView } from "./gebruik.js";
 import { antwoorden, bewaarAntwoord, helpers, hulpCijfers, oordeelTicket, werkNotitie, werkNotities, werkView, wisAntwoord, zetOordeel, zetWerk } from "./hulp.js";
 import { pagina, registerStoringspagina, storingspaginaAan } from "./storingspagina.js";
+import { UserError } from "../fout.js";
+import { audit } from "../verslag.js";
+import { type AdminHandler, inhoud } from "./vraag.js";
 
 export type HttpError = (reply: FastifyReply, status: number, error: string) => unknown;
-export type AdminHandler = <R extends { Params?: any; Body?: any; Querystring?: any }>(perm: Perm, fn: (s: StaffRow, req: FastifyRequest<R>, reply: FastifyReply) => Promise<unknown>) =>
-  (req: FastifyRequest<R>, reply: FastifyReply) => Promise<unknown>;
-export const inhoud = (req: { body?: unknown }) => (req.body ?? {}) as Record<string, any>;
 type Id = { Params: { id: string }; Body: any };
 
 export function registerWerkplek(app: FastifyInstance, ctx: Ctx, admin: AdminHandler, httpError: HttpError, prijs: (o: OrderRow) => { price: { excl: string }; margin: string | null }) {

@@ -6,10 +6,10 @@
 import type { FastifyInstance, FastifyReply } from "fastify";
 import type { Ctx } from "../context.js";
 import { getSetting } from "../db.js";
-import { type AnnouncementRow, announcementActive } from "../support.js";
 import { getBrand } from "../brand.js";
 import { vertaalOm } from "../../taal/berichten.js";
 import { streek, taalVan } from "../../taal/index.js";
+import { type AnnouncementRow, announcementActive } from "../mededeling.js";
 
 const TERUG = 90 * 86400_000;
 export const storingspaginaAan = (ctx: Ctx) => getSetting<{ aan: boolean }>(ctx.db, "storingspagina")?.aan === true;

@@ -4,15 +4,18 @@
  * ziet elk kwartier, betaalt nooit meer dan waar hij ja op zei, en betaalt pas als het klaar is.
  */
 import crypto from "node:crypto";
-import { type Ctx, todayNl, withLock } from "../context.js";
+import { type Ctx, withLock } from "../context.js";
 import { type OrderRow, type PaymentRow, event, getCustomer, getOrder, getSetting, setSetting } from "../db.js";
-import { UserError, recordPayment } from "../billing.js";
 import { vrijeDag } from "../bedenktijd.js";
 import { bestelSlot } from "../gereed.js";
-import { dateNl, euro, fromCents, toCents } from "../invoice.js";
 import { mailKlant, trySend } from "../mail.js";
-import { type StaffRow, getStaff } from "../staff.js";
-import { type TicketRow, createAnnouncement, createTicket, endAnnouncement } from "../support.js";
+import { type TicketRow, createTicket } from "../support.js";
+import { UserError } from "../fout.js";
+import { todayNl } from "../dag.js";
+import { dateNl, euro, fromCents, toCents } from "../bedrag.js";
+import { type StaffRow, getStaff } from "../verslag.js";
+import { createAnnouncement, endAnnouncement } from "../mededeling.js";
+import { recordPayment } from "../abonnement.js";
 
 export const SOORTEN = { meedenken: "Meedenken", overzetten: "Overzetten", bouwen: "Laten bouwen", wens: "Samen betaald" } as const;
 export type Soort = keyof typeof SOORTEN;

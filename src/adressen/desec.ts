@@ -2,7 +2,7 @@
  * deSEC met het token van het centrale account (ADRES_DESEC_TOKEN). Dat token moet zones mogen maken en
  * verwijderen én tokens mogen beheren (perm_manage_tokens). Zie ADRESSEN.md voor wat wel en niet getest is.
  */
-import { ApiError, call } from "../broker/apis.js";
+import { ApiError, call } from "../broker/aanroep.js";
 
 export type Rrset = { subname: string; type: string; ttl: number; records: string[] };
 export type Policy = { domain: string | null; subname: string | null; type: string | null; perm_write: boolean };

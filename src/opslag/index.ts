@@ -12,7 +12,7 @@ import type { FastifyInstance, FastifyRequest } from "fastify";
 import { requireAuth, uid } from "../auth.js";
 import { object, string } from "../apiContract.js";
 import { isShared } from "../bestanden/delen.js";
-import { blocked, destroy, fail, getFile, pathOf, trash } from "../bestanden/store.js";
+import { destroy, pathOf, trash } from "../bestanden/store.js";
 import { wisVersies } from "../bestanden/versies.js";
 import { runtime } from "../cluster/runtime.js";
 import { db, setSetting } from "../db.js";
@@ -23,6 +23,7 @@ import { listUsers, OWNER_ID, removeUnreferencedFiles, storageLimit, storageUsag
 import { vastTot } from "../bestanden/bewaard.js";
 import { VEEG } from "./inpakken.js";
 import { oudeDatabases, schijf, vergeet, wisResten } from "./schijf.js";
+import { blocked, fail, getFile } from "../bestanden/basis.js";
 
 const vraag = (n: number) => Array(n).fill("?").join(",");
 const BERICHT = "(COALESCE(m.size, 0) + COALESCE((SELECT SUM(a.size) FROM attachments a WHERE a.message_id = m.id), 0))";

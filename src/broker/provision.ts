@@ -3,39 +3,14 @@
  * onderdeel al bestaat (en bewaart het id), zodat opnieuw proberen nooit dubbel aanmaakt.
  * Tijdelijke fouten (netwerk, 5xx, 401/429) → later opnieuw; blijvende fouten (4xx) → mislukt.
  */
-import { apartKlaar, isApart } from "./apart/index.js";
-import { metRuimte } from "./ruimte/index.js";
+import { apartKlaar } from "./apart/index.js";
 import crypto from "node:crypto";
 import { NAMESERVERS } from "./config.js";
-import { ApiError, isPermanent, type Desec } from "./apis.js";
+import { type Desec } from "./apis.js";
 import { type OrderRow, getOrder, getCustomer, orderState, patchState, setStatus, event, sha256 } from "./db.js";
 import { type Ctx, bundleOf, setStep, getSteps, withLock } from "./context.js";
 import { mailKlant, trySend } from "./mail.js";
 import { ensureServerToken, hasProvider, providerName, proxiedIn, proxyUrl } from "./servers.js";
-
-export interface OrderInput {
-  registrant?: Registrant;
-  authCode?: string;
-  /** Gratis adres meenemen van een andere aanbieder: de overdrachtscode van de klant. */
-  transferCode?: string;
-}
-
-export interface Registrant {
-  firstName: string; lastName: string; company?: string;
-  street: string; number: string; zipcode: string; city: string; country: string;
-  phone: string; email: string;
-}
-
-export interface OrderSecrets {
-  apiKey?: { accessKey: string; secretKey: string };
-  dnsToken?: string;
-  /** Gratis adres via de adressendienst: deSEC-token dat alleen in de zone van dit adres mag schrijven. */
-  zoneToken?: string;
-  /** En de overdrachtscode van de klant (ook in het pakket). */
-  transferCode?: string;
-  /** Token voor de serverproxy (UpCloud en Hetzner via de Dienst, zie servers.ts). */
-  serverToken?: string;
-}
 
 export interface Kit {
   domain: string;
@@ -64,16 +39,7 @@ export interface Kit {
   ds?: string[];
 }
 
-export const readInput = (ctx: Ctx, o: OrderRow) => ctx.secrets.open<OrderInput>(o.input_enc, `input:${o.id}`) ?? {};
-export const readSecrets = (ctx: Ctx, o: OrderRow) => ctx.secrets.open<OrderSecrets>(o.secrets_enc, `secrets:${o.id}`) ?? {};
 export const readKit = (ctx: Ctx, o: OrderRow) => ctx.secrets.open<Kit>(o.kit_enc, `kit:${o.id}`);
-
-export function writeSecrets(ctx: Ctx, id: string, patch: Partial<OrderSecrets>) {
-  const o = getOrder(ctx.db, id)!;
-  const s = { ...readSecrets(ctx, o), ...patch };
-  ctx.db.prepare("UPDATE orders SET secrets_enc = ? WHERE id = ?").run(ctx.secrets.seal(s, `secrets:${id}`), id);
-  return s;
-}
 
 /** Gratis adres uit de centrale adressendienst (de zone staat niet in ons eigen deSEC-account). */
 export const isCentral = (o: OrderRow) => o.domain_mode === "sub" && orderState(o).adres === "centraal";
@@ -142,6 +108,10 @@ export function parseDnskey(s: string) {
 
 export { txtRecord, subnameOf, temRecords } from "../tem.js";
 import { txtRecord, subnameOf, temRecords } from "../tem.js";
+import { ApiError, isPermanent } from "./aanroep.js";
+import { isApart } from "./apart/soort.js";
+import { readInput, readSecrets, writeSecrets } from "./invoer.js";
+import { metRuimte } from "./ruimte/stand.js";
 
 // ───────── Zone en records (ook gebruikt bij overstappen: dns-vrijgeven en dns-terug) ─────────
 

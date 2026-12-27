@@ -11,11 +11,11 @@ import crypto from "node:crypto";
 import type { FastifyInstance, FastifyReply, FastifyRequest } from "fastify";
 import type { Ctx } from "./context.js";
 import { type CustomerRow, getOrder } from "./db.js";
-import { UserError } from "./billing.js";
-import { type StaffRow, audit, getStaff } from "./staff.js";
-import { createAnnouncement } from "./support.js";
 import { getBrand } from "./brand.js";
 import { mailKlant } from "./mail.js";
+import { UserError } from "./fout.js";
+import { type StaffRow, audit, getStaff } from "./verslag.js";
+import { createAnnouncement } from "./mededeling.js";
 
 const UUR = 60 * 60_000;
 export type Melding = "klanten" | "ap" | "enisa";

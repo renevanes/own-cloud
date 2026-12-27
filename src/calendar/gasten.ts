@@ -6,7 +6,6 @@ import { db } from "../db.js";
 import { requireAuth, uid } from "../auth.js";
 import { list, object, string } from "../apiContract.js";
 import { runtime } from "../cluster/runtime.js";
-import { resourceAccess } from "../sharing.js";
 import { getUser } from "../users.js";
 import { exportIcs } from "./ics.js";
 import type { EventRow } from "./recurrence.js";
@@ -16,6 +15,7 @@ import { mailOutOpen } from "../mail/slot.js";
 import { vertaalBericht } from "../taal/berichten.js";
 import { taalVoor } from "../taal/gebruiker.js";
 import { streek } from "../taal/index.js";
+import { resourceAccess } from "../delen/toegang.js";
 
 /**
  * Gasten bij je eigen afspraken (iTIP: REQUEST, CANCEL en het antwoord REPLY). Er gaat alleen iets weg als jij in het scherm

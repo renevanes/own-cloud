@@ -6,18 +6,16 @@
 import crypto from "node:crypto";
 import type { FastifyInstance } from "fastify";
 import type { Ctx } from "./context.js";
-import { type Db, type OrderRow, getOrder } from "./db.js";
-import { UserError } from "./billing.js";
+import { type OrderRow, getOrder } from "./db.js";
 import { RateLimit } from "./codes.js";
-import { audit, type StaffRow } from "./staff.js";
-import type { AdminHandler, HttpError } from "./werkplek/index.js";
+import type { HttpError } from "./werkplek/index.js";
 import { eigenOrder, naamVan, vanMedewerker } from "./wederverkoop/kern.js";
+import { UserError } from "./fout.js";
+import { audit, type StaffRow } from "./verslag.js";
+import type { AdminHandler } from "./werkplek/vraag.js";
 
 const GELDIG_MS = 10 * 60_000;
 const sha = (s: string) => crypto.createHash("sha256").update(s).digest("hex");
-
-export const meekijkTabellen = (db: Db) => db.exec(`CREATE TABLE IF NOT EXISTS helper_bewijzen (
-  hash TEXT PRIMARY KEY, order_id TEXT NOT NULL REFERENCES orders(id) ON DELETE CASCADE, naam TEXT NOT NULL, bedrijf TEXT NOT NULL, tot INTEGER NOT NULL)`);
 
 function maak(ctx: Ctx, s: StaffRow, o: OrderRow, nu = Date.now()) {
   if (!["ready", "payment_problem"].includes(o.status)) throw new UserError(409, "Deze cloud draait nu niet");

@@ -3,10 +3,12 @@ import { requireAuth, uid } from "../auth.js";
 import { object, string } from "../apiContract.js";
 import { runtime } from "../cluster/runtime.js";
 import { db } from "../db.js";
-import { resourceAccess, resourceOwner, stopDelen, withSharing } from "../sharing.js";
+import { withSharing } from "../sharing.js";
 import { registreerVertrek } from "../vertrek/index.js";
 import { plaatsNieuw } from "../omgevingen/index.js";
 import { erbij } from "../delen/erbij.js";
+import { resourceAccess, resourceOwner } from "../delen/toegang.js";
+import { stopDelen } from "../delen/stoppen.js";
 
 /**
  * Adresboeken naast je eigen contacten, om te delen met anderen in je cloud (src/sharing.ts, soort "addressbook"). Een contact in

@@ -8,7 +8,7 @@ import crypto from "node:crypto";
 import type { FastifyInstance } from "fastify";
 import { uid } from "../auth.js";
 import { object } from "../apiContract.js";
-import { freeName, getFile, trash, type FileRow } from "../bestanden/store.js";
+import { freeName, trash } from "../bestanden/store.js";
 import { ensureLocal } from "../blobs.js";
 import { runtime } from "../cluster/runtime.js";
 import { db } from "../db.js";
@@ -17,6 +17,7 @@ import { registreerVertrek } from "../vertrek/index.js";
 import { fail, werkSetup } from "../werk/basis.js";
 import { plat } from "../zoeken.js";
 import { adminMap, anderIban, CATEGORIEEN, drainInkoop, dubbelen, kaal, keurGoed, legNeer, naLezen, opslaan, wijzig, type Rij, type Velden } from "./index.js";
+import { getFile, type FileRow } from "../bestanden/basis.js";
 
 export const OVERZETTEN_FEATURE = "inkoop-overzetten-v1";
 registreerVertrek({ id: "inkoop-overzet", naam: "Facturen die je uit René Tools verhuist", eigen: true, tabellen: ["inkoop_overzet"] });

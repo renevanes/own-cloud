@@ -11,7 +11,6 @@ import { uid } from "../auth.js";
 import { integer, list, object, string } from "../apiContract.js";
 import { db } from "../db.js";
 import { utcToWall, wallToUtc } from "../calendar/recurrence.js";
-import { takenAccessSql } from "../sharing.js";
 import { checkZone, formatDay, parseDay } from "../taken/store.js";
 import { vertaalBericht } from "../taal/berichten.js";
 import { taalVan } from "../taal/index.js";
@@ -19,6 +18,7 @@ import { dek } from "./afspraken.js";
 import { csv, fail, keuzesVan, OPEN_UREN, werkSetup, zetKeuzes, type WerkKeuzes } from "./basis.js";
 import { gedeeldMet, gedeeldProject, magNog, samenBij, teruggekregen, wachtOpAkkoord, ZELF_UREN, zetSamen } from "./samen.js";
 import { alleKlanten, klantAfspraken, klantVan, projectVan } from "./klanten.js";
+import { takenAccessSql } from "../delen/toegang.js";
 
 /** werk mag op een factuur; reis ook, tegen je eigen reistarief; admin en werving zijn voor jezelf, maar tellen wel mee voor je jaardoel. */
 export const UREN_SOORTEN = ["werk", "reis", "admin", "werving"] as const;

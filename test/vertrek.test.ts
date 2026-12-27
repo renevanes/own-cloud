@@ -12,7 +12,7 @@ const { setPassword, createToken } = await import("../src/auth.js");
 const { db, setSetting } = await import("../src/db.js");
 const { recipientUser } = await import("../src/users.js");
 const { registreerVertrek } = await import("../src/vertrek/index.js");
-const { createFolder, trash, getFile } = await import("../src/bestanden/store.js");
+const { createFolder, trash } = await import("../src/bestanden/store.js"), { getFile } = await import("../src/bestanden/basis.js");
 const { runtime } = await import("../src/cluster/runtime.js");
 let app: Awaited<ReturnType<typeof buildApp>>, owner: string;
 const call = (method: string, url: string, payload?: unknown, token = owner) => app.inject({ method: method as any, url, payload: payload as any, headers: { authorization: `Bearer ${token}` } });

@@ -13,6 +13,7 @@ on:
       - test/toestel/**
       - .github/workflows/toestel.yml
       - src/auth.ts
+      - src/inloggen/routes.ts
       - src/calendar/**
       - src/dav.ts
       - src/photos/**

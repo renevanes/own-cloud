@@ -5,13 +5,14 @@ import Database from "better-sqlite3";
 import type { FastifyInstance } from "fastify";
 import { requireAuth, uid } from "../auth.js";
 import { defaultCalendar } from "../users.js";
-import { blocked as filesBlocked, childByName, createFolder, freeName, getFile, pathOf } from "../bestanden/store.js";
+import { childByName, createFolder, freeName, pathOf } from "../bestanden/store.js";
 import { config } from "../config.js";
 import { db } from "../db.js";
 import { listChain, restoreFromAny } from "./backup.js";
 import type { ClusterService } from "./service.js";
 import { lijstenTerug, lijstenVerschil, type Gekozen } from "./tijdmachine-lijsten.js";
 import { blocked as takenBlocked } from "../taken/store.js";
+import { blocked as filesBlocked, getFile } from "../bestanden/basis.js";
 
 /**
  * Tijdmachine: herstel de database van een eerder moment naast de huidige (alleen-lezen),

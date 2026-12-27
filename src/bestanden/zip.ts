@@ -4,7 +4,7 @@ import type { FastifyReply } from "fastify";
 import { ensureLocal } from "../blobs.js";
 import { db } from "../db.js";
 import { boundedWork } from "../work.js";
-import { fail, type FileRow } from "./store.js";
+import { fail, type FileRow } from "./basis.js";
 
 const MAX_AANTAL = 10_000;
 /** `pad` is de plek in het zipbestand; `tekst` in plaats van `path` voor iets wat we zelf schrijven, `maak` voor een bestand dat pas gemaakt wordt als het aan de beurt is. */

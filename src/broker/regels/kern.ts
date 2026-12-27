@@ -5,22 +5,16 @@
  * Welke instellingen en onderdelen er zijn, vertellen de clouds zelf bij hun gezondheidsmelding (src/beleid/dienst.ts). Zo hoeft
  * hier niets bij als de cloud iets nieuws krijgt. Het antwoord op die melding bevat de regels; de cloud past ze zelf toe.
  */
-import { isApart } from "../apart/index.js";
 import crypto from "node:crypto";
 import type { Ctx } from "../context.js";
 import type { Db, OrderRow } from "../db.js";
-import { UserError } from "../billing.js";
+import { UserError } from "../fout.js";
+import { isApart } from "../apart/soort.js";
 
 export interface Instelling { id: string; naam: string; uitleg: string; soort: "aan" | "getal" | "keuze"; standaard: unknown; keuzes?: [string | number | boolean, string][] }
 export interface Onderdeel { id: string; naam: string; uitleg: string }
 export interface Regel { stand: "voor" | "verplicht"; waarde: string | number | boolean }
 type Regels = Record<string, Regel>;
-
-export const regelTabellen = (db: Db) => db.exec(`
-  CREATE TABLE IF NOT EXISTS klant_regels (groep_id TEXT PRIMARY KEY, regels TEXT NOT NULL);
-  CREATE TABLE IF NOT EXISTS bundel_onderdelen (bundel TEXT PRIMARY KEY, zonder TEXT NOT NULL);
-  CREATE TABLE IF NOT EXISTS cloud_kent (order_id TEXT PRIMARY KEY REFERENCES orders(id) ON DELETE CASCADE, kent TEXT NOT NULL, stand TEXT, at INTEGER NOT NULL);
-`);
 
 const lees = <T>(s: unknown, anders: T): T => { try { return JSON.parse(String(s)) ?? anders; } catch { return anders; } };
 

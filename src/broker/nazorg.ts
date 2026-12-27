@@ -5,13 +5,13 @@
  * - 30 dagen na het einde: de klant hoort het een week vooraf, de aanbieder krijgt "Op te ruimen". Wissen doet hij zelf, want
  *   dat kan niet terug.
  */
-import { isApart } from "./apart/index.js";
 import type { Ctx } from "./context.js";
-import { todayNl } from "./context.js";
 import { type OrderRow, event, getCustomer, orderState, patchState } from "./db.js";
-import { dateNl, euro } from "./invoice.js";
 import { getBrand } from "./brand.js";
 import { mailKlant, trySend } from "./mail.js";
+import { todayNl } from "./dag.js";
+import { dateNl, euro } from "./bedrag.js";
+import { isApart } from "./apart/soort.js";
 
 export const BEWAREN = 30;
 const VOORAF = 7, UUR = 3600_000;

@@ -12,9 +12,9 @@ import { CentralDesec } from "./desec.js";
 import { type KnownProvider, ProviderList } from "./providers.js";
 import { MAX_SKEW_MS, REPLAY_MS, normDienstUrl, verifySignature } from "./sign.js";
 import { parseFreeName } from "./labels.js";
-import { ApiError } from "../broker/apis.js";
 import { RateLimit } from "../broker/codes.js";
 import { NAMESERVERS } from "../broker/config.js";
+import { ApiError } from "../broker/aanroep.js";
 
 export class AdresError extends Error {
   constructor(readonly status: number, message: string) { super(message); }
