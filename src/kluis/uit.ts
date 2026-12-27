@@ -5,9 +5,9 @@
  * Alles mag nog een keer gestuurd worden: valt de verbinding weg, dan komt er niets dubbel. Alle adressen beginnen met /api/kluis, want alleen daar mag de
  * kluis in de app bij.
  */
+import crypto from "node:crypto";
 import fs from "node:fs";
 import path from "node:path";
-import { Readable } from "node:stream";
 import type { FastifyInstance } from "fastify";
 import { integer, object, string } from "../apiContract.js";
 import { uid } from "../auth.js";
@@ -18,20 +18,21 @@ import { config } from "../config.js";
 import { db } from "../db.js";
 import { netteNaam } from "../import/bestanden.js";
 import { plaatsNieuw } from "../omgevingen/index.js";
-import { reserveSpace, spoolUpload } from "../work.js";
+import { reserveSpace } from "../work.js";
 
 /** Zelfde maat als web/kluis/geheim.js (DEEL), en net zoveel stukken als een bestand in de kluis kan hebben. */
 const DEEL = 2 * 1024 ** 2, MAX_DELEN = 500, UUR = 36e5;
 const nummer = { type: "string", pattern: "^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$" };
-const tijdelijk = () => path.join(config.dataDir, "tmp");
-// Een naam met "bestand-" ervoor ruimt Bestanden na een herstart vanzelf op (cleanUploads).
-const begin = (user: number) => ["bestand", "uit", user, ""].join("-"), plek = (user: number, upload: string) => path.join(tijdelijk(), begin(user) + upload);
 
-/** Wat iemand halverwege liet liggen. */
-function ruimOp(user: number) {
-  for (const d of fs.existsSync(tijdelijk()) ? fs.readdirSync(tijdelijk()) : []) if (d.startsWith(begin(user))) {
-    const p = path.join(tijdelijk(), d); if (Date.now() - (fs.statSync(p, { throwIfNoEntry: false })?.mtimeMs ?? 0) > UUR) fs.rmSync(p, { recursive: true, force: true });
-  }
+/** Wat er onderweg is: per gebruiker en upload één bestand, met een naam die de server zelf kiest, en hoe groot elk stuk was. */
+const onderweg = new Map<string, { file: string; delen: Map<number, number>; laatst: number }>();
+const sleutel = (user: number, upload: string) => `${user} ${upload}`;
+/** Wat iemand halverwege liet liggen. Na een herstart doet Bestanden dat (cleanUploads), aan het begin van de naam te zien. */
+function ruimOp() {
+  for (const [k, u] of onderweg) if (Date.now() - u.laatst > UUR) { onderweg.delete(k); fs.rmSync(u.file, { force: true }); }
+}
+async function som(file: string) {
+  const hash = crypto.createHash("sha256"); for await (const stuk of fs.createReadStream(file)) hash.update(stuk as Buffer); return hash.digest("hex");
 }
 /** De map waar iets stond voordat het op slot ging. Niet als die er niet meer is, of als anderen daarin meekijken. */
 function vorigePlek(user: number, was?: number): number | null {
@@ -54,15 +55,20 @@ export function uitRoutes(app: FastifyInstance) {
     return { id: map.id, naam: map.name };
   });
 
-  /** Eén stuk van een bestand. */
+  /** Eén stuk van een bestand, meteen op zijn plek. */
   app.put<{ Params: { upload: string; n: number }; Body: Buffer }>("/api/kluis/uit/deel/:upload/:n", {
     bodyLimit: DEEL, schema: { params: object({ upload: nummer, n: integer(0, MAX_DELEN - 1) }, ["upload", "n"]) },
   }, async (req) => {
-    open(); const me = uid(req), { upload, n } = req.params, data = req.body, dir = plek(me, upload);
+    open(); const me = uid(req), k = sleutel(me, req.params.upload), n = req.params.n, data = req.body;
     if (!Buffer.isBuffer(data) || !data.length) throw fail(400, "Dit deel is leeg of beschadigd");
-    if (!n) ruimOp(me);
-    const release = reserveSpace(me, data.length);
-    try { fs.mkdirSync(dir, { recursive: true, mode: 0o700 }); fs.writeFileSync(path.join(dir, `${n}.half`), data, { mode: 0o600 }); fs.renameSync(path.join(dir, `${n}.half`), path.join(dir, String(n))); } finally { release(); }
+    ruimOp(); const release = reserveSpace(me, data.length);
+    try {
+      const u = onderweg.get(k) ?? { file: path.join(config.dataDir, "tmp", `bestand-uit-${crypto.randomBytes(8).toString("hex")}`), delen: new Map<number, number>(), laatst: 0 };
+      fs.mkdirSync(path.dirname(u.file), { recursive: true });
+      const fd = fs.openSync(u.file, fs.constants.O_RDWR | fs.constants.O_CREAT, 0o600);
+      try { for (let at = 0; at < data.length;) at += fs.writeSync(fd, data, at, data.length - at, n * DEEL + at); } finally { fs.closeSync(fd); }
+      u.delen.set(n, data.length); u.laatst = Date.now(); onderweg.set(k, u);
+    } finally { release(); }
     return { ok: true };
   });
 
@@ -70,23 +76,26 @@ export function uitRoutes(app: FastifyInstance) {
   app.post<{ Params: { upload: string }; Body: { map: number; naam: string; grootte: number; gewijzigd: number } }>("/api/kluis/uit/bestand/:upload", {
     schema: { params: object({ upload: nummer }, ["upload"]), body: object({ map: integer(0), naam: string(1000), grootte: integer(0, MAX_DELEN * DEEL), gewijzigd: integer(0) }, ["map", "naam", "grootte", "gewijzigd"]) },
   }, async (req) => {
-    open(); const me = uid(req), { grootte, gewijzigd } = req.body, parent = req.body.map || null, naam = netteNaam(req.body.naam), dir = plek(me, req.params.upload), delen = Math.ceil(grootte / DEEL); liveFolder(me, parent);
-    if (delen && !fs.existsSync(dir)) {
-      // Al gedaan, of deze server heeft de stukken niet: de cloud is intussen van server gewisseld.
+    open(); const me = uid(req), k = sleutel(me, req.params.upload), { grootte, gewijzigd } = req.body, parent = req.body.map || null, naam = netteNaam(req.body.naam); liveFolder(me, parent);
+    const aantal = Math.ceil(grootte / DEEL), u = onderweg.get(k); onderweg.delete(k);
+    if (aantal && !u) {
+      // Al gedaan, of deze server heeft de stukken niet: de cloud is intussen herstart of van server gewisseld.
       const { name, ext } = path.parse(naam), er = db.prepare("SELECT id, name FROM files WHERE user_id = ? AND COALESCE(parent_id, 0) = ? AND is_folder = 0 AND deleted_at IS NULL AND size = ? AND updated = ?").all(me, parent ?? 0, grootte, gewijzigd) as { id: number; name: string }[];
       const f = er.find((x) => x.name === naam || (x.name.startsWith(`${name} (`) && x.name.endsWith(`)${ext}`))); if (f) return { id: f.id, naam: f.name };
       throw fail(409, "De verbinding viel weg. Probeer het opnieuw; wat er al staat wordt overgeslagen.");
     }
-    fs.mkdirSync(dir, { recursive: true, mode: 0o700 });
+    const file = u?.file ?? path.join(config.dataDir, "tmp", `bestand-uit-${crypto.randomBytes(8).toString("hex")}`);
     try {
-      const stukken = Array.from({ length: delen }, (_, n) => path.join(dir, String(n)));
-      if (stukken.reduce((s, p) => s + (fs.statSync(p, { throwIfNoEntry: false })?.size ?? -Infinity), 0) !== grootte) throw fail(409, "Dit bestand kwam niet helemaal over. Probeer het opnieuw.");
-      const tmp = path.join(dir, "heel"), { size, sha256, release } = await spoolUpload(Readable.from((async function* () { for (const p of stukken) yield await fs.promises.readFile(p); })(), { objectMode: false }), tmp, me);
+      for (let n = 0; n < aantal; n++) if (u!.delen.get(n) !== Math.min(DEEL, grootte - n * DEEL)) throw fail(409, "Dit bestand kwam niet helemaal over. Probeer het opnieuw.");
+      if ((u?.delen.size ?? 0) !== aantal) throw fail(409, "Dit bestand kwam niet helemaal over. Probeer het opnieuw.");
+      if (!u) { fs.mkdirSync(path.dirname(file), { recursive: true }); fs.writeFileSync(file, "", { mode: 0o600 }); }
+      fs.truncateSync(file, grootte);
+      const release = reserveSpace(me, grootte);
       try {
-        const { file, duplicate } = addFile(tmp, { owner: me, parent, name: naam, size, sha256, updated: gewijzigd });
-        if (!duplicate && parent === null) plaatsNieuw(req, me, "bestand", file.id);
-        return { id: file.id, naam: file.name };
+        const { file: f, duplicate } = addFile(file, { owner: me, parent, name: naam, size: grootte, sha256: await som(file), updated: gewijzigd });
+        if (!duplicate && parent === null) plaatsNieuw(req, me, "bestand", f.id);
+        return { id: f.id, naam: f.name };
       } finally { release(); }
-    } finally { fs.rmSync(dir, { recursive: true, force: true }); }
+    } finally { fs.rmSync(file, { force: true }); }
   });
 }
