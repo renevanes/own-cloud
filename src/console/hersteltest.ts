@@ -10,24 +10,19 @@
 import crypto from "node:crypto";
 import { getAdapter } from "../cluster/adapters.js";
 import { sleep } from "../cluster/adapters/http.js";
-import { ALLEEN_LEZEN, UpCloudOpslag } from "../cluster/adapters/upcloud-opslag.js";
-import { readManifest, recoverAdminConfig } from "../cluster/admin.js";
 import { keysFor } from "../cluster/config.js";
 import { openUitkomst, type ProefUitkomst, proefUserData, verpakOpdracht } from "../cluster/herstelproef.js";
 import { makeProvider } from "../cluster/providers.js";
 import { makeStore, type ObjectStore, type StoreConfig } from "../cluster/stores.js";
 import { pickSize } from "./catalog.js";
-import { KOPIE, KOPIE_BUCKET } from "./kopie.js";
-import { openSleutel, SLEUTEL, type Opties } from "./mijncloud-basis.js";
-import type { AdminConfig } from "./vault.js";
+import { openKopie, tot } from "./kopie.js";
+import type { Opties } from "./mijncloud-basis.js";
 
 const PROEF = "herstelproef";
 /** Het postvak voor de opdracht en de uitkomst. Wordt na afloop met alles erin verwijderd: hier mag nooit iets anders in staan. */
 const POSTVAK = "mijn-cloud-proef";
 const tijd = (ts: number) => new Date(ts).toLocaleString("nl-NL", { timeZone: "Europe/Amsterdam" });
 const min = (ms?: number) => `${Math.max(1, Math.round((ms ?? 0) / 60_000))} min`;
-/** De server komt in dezelfde stad als de opslag: dan is het ophalen van alle bestanden snel. */
-const DICHTBIJ: Record<string, string> = { "europe-1": "fi-hel1", "europe-2": "de-fra1", "europe-3": "se-sto1" };
 
 /** Een fout met erbij wat er precies misging. Dat kan over je bestanden gaan, dus het komt alleen versleuteld in het logboek (scripts/mijn-cloud.ts). */
 export class ProefFout extends Error {
@@ -89,39 +84,21 @@ export async function oefen(x: {
   }
 }
 
-/** Een nieuwe sleutel bij UpCloud werkt soms pas na een paar tellen. */
-async function tot<T>(fn: () => Promise<T>, wachtMs: number, keer = 24): Promise<T> {
-  for (let i = 1; ; i++) try { return await fn(); } catch (e) { if (i >= keer) throw e; await sleep(wachtMs); }
-}
-
 export async function hersteltestKopie(o: Opties): Promise<{ domein: string; draait: boolean; gezondheid: string[] }> {
-  const wacht = o.wachtMs ?? 5000, stap = (s: string) => o.log(`✓ ${s}`), velden = { token: o.upcloudToken };
-  const opslag = new UpCloudOpslag(velden, wacht), d = await opslag.zoek("eigen-cloud-mijn-cloud");
-  const adres = d?.endpoints?.find((e) => e.type === "public" && (e.mode ?? "api") === "api")?.domain_name;
-  if (!d || !adres || !(await opslag.heeftBucket(d.uuid, KOPIE_BUCKET))) throw new Error("Er is nog geen kopie bij UpCloud. Kies eerst 'kopie-upcloud'.");
-  const bij = (bucket: string, k: { accessKey: string; secretKey: string }): StoreConfig => ({ name: KOPIE, type: "s3", purpose: "backup", endpoint: (o.opslagUrl ?? ((a) => `https://${a}`))(adres), region: d.region, bucket, ...k });
-  const wie = ["proef-lezen", "proef-post"];
+  const wacht = o.wachtMs ?? 5000, k = await openKopie(o, "proef-lezen"), { manifest, opslag, plek } = k;
   try {
-    const bron = bij(KOPIE_BUCKET, await opslag.nieuweSleutel(d.uuid, wie[0], ALLEEN_LEZEN)), kopie = makeStore(bron);
-    const verpakt = await tot(() => kopie.getBuffer(SLEUTEL), wacht);
-    if (!verpakt) throw new Error("In de kopie bij UpCloud ontbreekt de sleutel van je cloud. Kies 'kopie-upcloud' om hem opnieuw te koppelen.");
-    const masterKey = openSleutel(verpakt, o), c = await recoverAdminConfig(masterKey, bron) as AdminConfig;
-    stap(`${o.noodsleutel ? "Je noodsleutel" : "Je wachtwoord"} opent de kopie bij UpCloud`);
-    const manifest = await readManifest({ ...c, stores: [bron] });
-    if (!manifest) throw new Error("In de kopie bij UpCloud staat niet hoe je cloud in elkaar zit. Kies 'kopie-upcloud' om hem opnieuw te koppelen.");
-    const gb = (await kopie.list("blobs/")).reduce((n, b) => n + b.size, 0) / 1e9;
-    await opslag.zorgVoorBucket(d.uuid, POSTVAK);
-    const post = makeStore(bij(POSTVAK, await opslag.nieuweSleutel(d.uuid, wie[1])));
+    await opslag.zorgVoorBucket(plek.uuid, POSTVAK);
+    const post = makeStore(k.bij(POSTVAK, await opslag.nieuweSleutel(plek.uuid, "proef-post")));
     await tot(() => post.list(""), wacht);
-    const u = await oefen({ o, velden, regio: DICHTBIJ[d.region] ?? "de-fra1", image: c.image.ref, masterKey, bron, wat: "de kopie bij UpCloud", post, maxMs: 60 * 60_000,
-      schijfGb: Math.max(50, Math.ceil(gb * 1.15 + 25)) }); // plaats voor alles, de database en het programma zelf
-    const details = [`in de kopie ${gb.toFixed(2)} GB aan bestanden; je cloud was bij stand ${manifest.lastSeq} om ${tijd(manifest.updated)}`, ...verslag(u)];
-    // Een volledige back-up kan heel zijn terwijl de wijzigingen erna ontbreken. De stand is van vóór de proef, dus die moet er helemaal in zitten.
+    const u = await oefen({ o, velden: { token: o.upcloudToken }, regio: k.regio, image: k.c.image.ref, masterKey: k.masterKey, bron: k.bron, wat: "de kopie bij UpCloud", post, maxMs: 60 * 60_000, schijfGb: k.schijfGb });
+    const details = [`in de kopie ${k.gb.toFixed(2)} GB aan bestanden; je cloud was bij stand ${manifest.lastSeq} om ${tijd(manifest.updated)}`, ...verslag(u)];
+    // Een volledige back-up kan heel zijn terwijl de wijzigingen erna ontbreken. De stand is van vóór de proef (hooguit een uur), dus die moet er helemaal in zitten.
     if ((u.seq ?? 0) < manifest.lastSeq) throw new ProefFout("Je cloud komt terug uit de kopie bij UpCloud, maar de laatste wijzigingen ontbreken. Je echte cloud is niet veranderd.", details);
-    stap("Ook de laatste wijzigingen van je echte cloud zitten erin");
-    return { domein: c.domain!, draait: true, gezondheid: details };
+    o.log(`✓ Alles wat je echte cloud om ${tijd(manifest.updated)} had, zit erin`);
+    return { domein: k.c.domain!, draait: true, gezondheid: details };
   } finally {
-    await opslag.bucketWeg(d.uuid, POSTVAK).catch(() => o.log("! Het tijdelijke postvak kon niet worden weggehaald; de volgende keer gebeurt dat alsnog."));
-    for (const w of wie) await opslag.sleutelsWeg(d.uuid, w).catch(() => o.log("! Een tijdelijke opslagsleutel kon niet worden weggehaald; de volgende keer gebeurt dat alsnog."));
+    await opslag.bucketWeg(plek.uuid, POSTVAK).catch(() => o.log("! Het tijdelijke postvak kon niet worden weggehaald; de volgende keer gebeurt dat alsnog."));
+    await k.klaar();
+    await opslag.sleutelsWeg(plek.uuid, "proef-post").catch(() => o.log("! Een tijdelijke opslagsleutel kon niet worden weggehaald; de volgende keer gebeurt dat alsnog."));
   }
 }

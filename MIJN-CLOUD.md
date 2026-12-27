@@ -54,6 +54,7 @@ Kies daarna *Actions → Mijn cloud → Run workflow*:
 - **naar-scaleway** en **naar-upcloud**: zet je cloud over naar de andere aanbieder, zie [Wisselen](#wisselen-tussen-upcloud-en-scaleway).
 - **hersteltest**: haalt je cloud op een tijdelijke server terug uit alleen die extra back-up, en haalt de server daarna weer weg.
 - **hersteltest-upcloud**: hetzelfde met de kopie bij UpCloud (**kopie-upcloud**). Mag altijd, ook met een reserve ernaast.
+- **terug-uit-upcloud**: alleen als al je servers weg zijn en ook Scaleway niets meer heeft, zie [Alles weg](#alles-weg).
 
 ## Noodsleutel
 
@@ -101,6 +102,14 @@ diensten, en een oefening mag daar niets veranderen. Code: `src/console/herstelt
 
 Is er bij UpCloud niets meer, dan haalt **opzetten** je cloud terug uit de extra back-up. Daarvoor zijn dezelfde secrets nodig, en een
 `UPCLOUD_TOKEN` van een (nieuw) account.
+
+### Alles weg
+
+Zijn al je servers weg en is er ook bij Scaleway niets meer, dan haalt **terug-uit-upcloud** je cloud terug uit de kopie bij UpCloud. Daarvoor zijn
+alleen `UPCLOUD_TOKEN` en `NOODSLEUTEL` nodig. Het gaat alleen door als geen enkele server antwoordt en er 20 minuten niets nieuws in de kopie kwam:
+er mogen nooit twee clouds naast elkaar draaien. Er komt één nieuwe server naast de opslag. Een oude server bij UpCloud gaat weg en zijn schijf
+blijft bewaard. Daarna laat je het A-record naar de nieuwe server wijzen, en koppel je in de app weer een reserve en een tweede back-up.
+Heb je je herstelsleutel op papier, dan kan het ook met de app of de console. Code: `src/console/terugkopie.ts`, test: `test/hersteltest-upcloud.test.ts`.
 
 ## Wisselen tussen UpCloud en Scaleway
 
