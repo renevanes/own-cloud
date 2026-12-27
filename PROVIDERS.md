@@ -15,15 +15,32 @@ Standaard zitten erin:
 | OVHcloud | 🇫🇷 | ✓ Gravelines, Straatsburg, Frankfurt, Warschau, Londen | ✓ | ✓ | — | ✓ (openbare catalogus) |
 | TransIP | 🇳🇱 | ✓ Amsterdam (3 datacenters) | ✓ (Object Store) | — | — | — (vaste prijslijst) |
 | Leaseweb | 🇳🇱 | ✓ Amsterdam (2 datacenters) | ✓ | — | — | — (deels bekend) |
+| Cyso Cloud | 🇳🇱 | ✓ Amsterdam | ✓ | — | — | — (vaste prijslijst) |
+| Leafcloud | 🇳🇱 | ✓ Amsterdam | ✓ | — | — | — |
+| IONOS Cloud | 🇩🇪 | ✓ Frankfurt, Berlijn, Parijs, Logroño, Londen | ✓ | — | — | — (vaste prijslijst) |
+| SysEleven (secunet) | 🇩🇪 | ✓ Hamburg, Düsseldorf | ✓ | — | — | — (vaste prijslijst) |
+| Infomaniak | 🇨🇭 | ✓ Genève (2) | ✓ (sleutels vanzelf) | — | — | — (alleen frank) |
+| cloudscale.ch | 🇨🇭 | ✓ Rümlang, Lupfig | ✓ | — | — | — (alleen frank) |
+| Safespring | 🇸🇪 | ✓ Stockholm | ✓ (ook Oslo) | — | — | — (vaste prijslijst) |
+| Elastx | 🇸🇪 | ✓ Stockholm | — | — | — | — (alleen kronen) |
+| Binero | 🇸🇪 | ✓ Stockholm | ✓ (sleutels vanzelf) | — | — | — (alleen kronen) |
+| STACKIT, T Cloud Public, Impossible Cloud, Intercolo, Contabo | 🇩🇪 | — | ✓ | — | — | — |
+| Storadera | 🇪🇪 | — | ✓ | — | — | — |
+| Cubbit | 🇮🇹 | — | ✓ (eigen endpoint) | — | — | — |
+| Outscale, Clever Cloud | 🇫🇷 | — | ✓ | — | — | — |
 | Amazon Web Services | 🇺🇸 | ✓ Frankfurt, Dublin, Parijs, Stockholm | ✓ (S3) | — | — | — (alleen dollars) |
 | Microsoft Azure | 🇺🇸 | ✓ Nederland, Brussel, Frankfurt, Parijs, Dublin, Gävle, Kopenhagen, Warschau, Wenen, Milaan, Madrid | — (geen S3) | — | — | ✓ (openbare prijslijst) |
 | Google Cloud | 🇺🇸 | ✓ Eemshaven (3 zones), Saint-Ghislain, Frankfurt, Parijs, Hamina, Warschau, Milaan, Madrid | ✓ (via S3) | — | — | — (alleen per onderdeel) |
+| DigitalOcean | 🇺🇸 | ✓ Amsterdam, Frankfurt, Londen | ✓ (Spaces) | — | — | — (alleen dollars) |
+| Vultr | 🇺🇸 | ✓ Amsterdam, Frankfurt, Parijs, Stockholm, Warschau, Madrid, Londen | ✓ | — | — | — (alleen dollars) |
+| Akamai (Linode) | 🇺🇸 | ✓ Amsterdam, Frankfurt, Parijs, Stockholm, Milaan, Madrid, Londen | ✓ | — | — | — (alleen dollars) |
+| Backblaze B2, Wasabi | 🇺🇸 | — | ✓ (alleen in Europa) | — | — | — |
 | deSEC | 🇩🇪 | — | — | ✓ (gratis) | — | — |
 | Openprovider | 🇳🇱 | — | — | ✓ (voor domeinen die daar staan) | — | — |
 | Eigen opslag | — | — | ✓ (NAS, MinIO, Garage) | — | — | — |
 
-Het land is dat van het moederbedrijf. AWS, Azure en Google staan er met alleen hun datacenters in de EU, maar het zijn
-Amerikaanse bedrijven: ook voor gegevens in Europa kan Amerikaans recht gelden.
+Het land is dat van het bedrijf zelf; wie de eigenaar is staat in `web/shared/soevereiniteit.js` (Contabo is bijvoorbeeld van het Amerikaanse KKR). De
+Amerikaanse aanbieders staan er met alleen hun datacenters in Europa, maar ook voor gegevens daar kan Amerikaans recht gelden.
 
 Staat een aanbieder er niet bij, dan kan de eigenaar hem in de app zelf toevoegen als hij OpenStack (servers) of S3 (opslag) gebruikt. Zie
 [Aanpassen en zelf toevoegen](#aanpassen-en-zelf-toevoegen).
@@ -206,8 +223,9 @@ Sleutels en opslag die in de app zijn ingevuld hebben `uitApp`. Stuurt de beheer
 
 ## Een aanbieder toevoegen
 
-Gebruikt hij OpenStack? Dan hoef je alleen in te vullen waar hij afwijkt: zie `transip.ts` en `leaseweb.ts`, en `openstack.ts` voor wat er gedeeld is.
-
+Gebruikt hij OpenStack? Dan hoef je alleen in te vullen waar hij afwijkt: zie `openstackaanbieders.ts`, en `openstack.ts` voor wat er gedeeld is. Heeft hij
+een gewone API met een token en één verzoek per server, dan is een `RestWolk` genoeg: zie `restaanbieders.ts` en `rest.ts`. Heeft hij alleen S3-opslag,
+dan is het één blok in `opslagaanbieders.ts`.
 
 1. **Adapter schrijven.** Maak `src/cluster/adapters/<id>.ts` met één `export const <id>: ProviderAdapter`.
    Kijk naar `hetzner.ts` (eenvoudig, met token) of `exoscale.ts`/`ovh.ts` (ondertekende verzoeken). Gebruik
@@ -258,6 +276,7 @@ niets aangemaakt of gewijzigd en geheimen worden niet afgedrukt. Exitcode 1 als 
 | OVHcloud (servers, DNS) | `OVH_APP_KEY`, `OVH_APP_SECRET`, `OVH_CONSUMER_KEY`, voor servers ook `OVH_PROJECT` |
 | TransIP | `TRANSIP_PROJECT`, `TRANSIP_USERNAME`, `TRANSIP_PASSWORD` |
 | Leaseweb | `LEASEWEB_CUSTOMER`, `LEASEWEB_PROJECT`, `LEASEWEB_USERNAME`, `LEASEWEB_PASSWORD` |
+| Elke andere aanbieder met servers | `<AANBIEDER>_<VELD>`, zoals `IONOS_TOKEN` of `CYSO_APP_ID` en `CYSO_APP_SECRET` (`scripts/live-inlog.ts`) |
 | AWS (servers) | `AWS_ACCESS_KEY_ID`, `AWS_SECRET_ACCESS_KEY` |
 | Azure (servers) | `AZURE_TENANT_ID`, `AZURE_CLIENT_ID`, `AZURE_CLIENT_SECRET`, `AZURE_SUBSCRIPTION_ID` |
 | Google Cloud (servers) | `GOOGLE_SERVICE_ACCOUNT` (inhoud van het sleutelbestand) |
@@ -392,6 +411,41 @@ Allebei OpenStack, dus met dezelfde code (`openstack.ts`): inloggen bij Keystone
 - **De deur**: een security group `eigen-cloud` met alleen mail, web en het verkeer tussen de servers. Geen SSH.
 - **Opslag**: S3. Kent een opslag de regio in het verzoek niet, dan maakt de cloud de bucket zonder regio.
 - **Niet tegen een echt account getest**: alles hierboven komt uit de documentatie en is getest tegen een nagebootste OpenStack (`test/helpers/nep-openstack.ts`).
+
+### Zeven andere aanbieders met OpenStack
+
+`openstackaanbieders.ts`, met dezelfde code als hierboven.
+
+| Aanbieder | Inloggen | Netwerk | Bijzonder |
+|---|---|---|---|
+| Cyso Cloud | sleutel (application credential) | los adres | het inlogadres hangt van het account af; alleen adressen van `fuga.cloud` en `cyso.cloud` mogen |
+| Leafcloud | sleutel | rechtstreeks aan `external` | sleutels voor opslag gaan via hun helpdesk |
+| SysEleven | sleutel van een service account | los adres | prijzen met 50 GB schijf erbij |
+| Infomaniak | gebruiker en wachtwoord | rechtstreeks aan `ext-net1` | je cloud maakt de sleutels voor de opslag zelf |
+| Safespring | sleutel | rechtstreeks aan `public` | |
+| Elastx | sleutel | los adres | alleen servers |
+| Binero | gebruiker en wachtwoord (domein `default`) | los adres | je cloud maakt de sleutels voor de opslag zelf |
+
+**Sleutels vanzelf** (`storage.maakSleutel`): kan een aanbieder zelf S3-sleutels uitgeven aan wie al is ingelogd, dan hoeft de eigenaar bij *Opslag koppelen*
+niets in te vullen. Bij OpenStack is dat `/v3/users/<gebruiker>/credentials/OS-EC2`. Heeft de gebruiker voor dit project al een sleutel, dan gebruikt je cloud die.
+
+### IONOS, cloudscale.ch, DigitalOcean, Vultr en Akamai
+
+- **IONOS** (`ionos.ts`): een server staat in een eigen virtueel datacenter met een eigen netwerk en een vast adres (IP-blok). De beschrijving van het
+  datacenter zegt van welke cloud en server het is. Weghalen haalt alle drie weg. Je kiest zelf processors, geheugen en schijf; de prijs is uitgerekend met
+  hun prijslijst van 1 december 2026.
+- **De andere vier** (`restaanbieders.ts`, gedeeld deel in `rest.ts`): een token, en de labels `cluster:…`, `node:…` en `kind:…` om een server terug te vinden.
+  Hun prijzen zijn in dollars of frank. Die rekenen we niet om; de eigenaar kan zelf een prijs invullen. Zonder prijs slaat het automatische advies ze over.
+- **Uitgaande mail** staat vaak dicht: bij DigitalOcean de poorten 25, 465 en 587, bij Vultr poort 25 (openen kan op aanvraag), bij Akamai alle drie voor
+  sommige nieuwe accounts. Voor mail heb je dan een relay nodig, bij DigitalOcean een op een andere poort (documentatie van alle drie, 27-12-2026).
+
+### Aanbieders met alleen opslag
+
+`opslagaanbieders.ts`: allemaal S3, dus alleen adressen, uitleg en prijs. Bij Cubbit krijg je een eigen adres. Contabo verkoopt opslag alleen nog aan bestaande
+klanten. Backblaze zet de regio vast bij het maken van het account.
+
+**Niet tegen een echt account getest**: geen van deze 23. Alles komt uit hun documentatie en is getest tegen nagebootste API's
+(`test/aanbieders-meer.test.ts`). Bewust weggelaten op 27-12-2026: Cleura, plusserver en Leviia.
 
 ### Amazon Web Services (Verenigde Staten)
 
