@@ -1,9 +1,11 @@
-import { test, expect } from "@playwright/test";
+import { test, expect, type Page } from "@playwright/test";
+import { meet, volgLaden } from "../helpers/kaders.js";
 
 test.use({ serviceWorkers: "block" }); // anders gaan de vragen buiten page.route om
+test.beforeEach(({ page }) => page.addInitScript(volgLaden));
 const LANG = "Gezamenlijke agenda van Burgemeester van der Heijden-Oosterhuis";
-/** Niets loopt buiten beeld, ook niet waar de rand het verbergt. */
-const pasBinnen = () => [...document.querySelectorAll<HTMLElement>("main:not([hidden]) *")].every((e) => !e.checkVisibility() || e.scrollWidth <= e.clientWidth + 1 || getComputedStyle(e).display === "inline");
+/** Wat er buiten zijn kader loopt op dit scherm. */
+const buiten = (page: Page) => page.evaluate(`(async () => await ${meet})()`);
 
 test("agenda en contacten bijhouden: Google met een script, kiezen, overnemen en opruimen", async ({ page, request }) => {
   const fouten: string[] = []; page.on("pageerror", (e) => fouten.push(e.message)); page.on("dialog", (d) => void d.accept());
@@ -20,7 +22,7 @@ test("agenda en contacten bijhouden: Google met een script, kiezen, overnemen en
   await breng(["calendar", "contacts", "tasks"]); await expect(dlg).toBeHidden({ timeout: 15_000 }); await expect(scherm).toContainText("Gevonden: 2 agenda's, 1 adresboek, 2 takenlijsten.", { timeout: 15_000 }); await foto("gevonden");
 
   await scherm.locator("button[data-kies]").click(); await expect(dlg.locator("[name=plek]:checked")).toHaveCount(4); await foto("kiezen"); await dlg.locator("button.primary").click(); await expect(dlg).toBeHidden();
-  await expect(scherm).toContainText("Voor het laatst gekeken om", { timeout: 15_000 }); await foto("binnen"); expect(await page.evaluate(pasBinnen)).toBe(true);
+  await expect(scherm).toContainText("Voor het laatst gekeken om", { timeout: 15_000 }); await foto("binnen"); expect(await buiten(page)).toEqual([]);
   // Ook te zien bij Agenda zelf, waar je er niets in kunt wijzigen.
   await page.goto("/#agenda"); await expect(page.getByText("Tandarts").first()).toBeVisible({ timeout: 15_000 }); await page.locator("#dayList [data-agendas]").first().click(); const agendas = page.locator("#gezinDlg"); await expect(agendas).toContainText("Wordt vanzelf bijgehouden"); await foto("agendas");
   await agendas.locator("li", { hasText: "Privé" }).locator("[data-meer]").click(); await expect(agendas).toContainText("Komt van Google, ik@voorbeeld.test"); await foto("agenda"); await agendas.locator('a[href="#instellingen/bijhouden"]').click(); await expect(scherm).toBeVisible();
@@ -46,7 +48,7 @@ test("agenda en contacten bijhouden: Nextcloud met een adres en een wachtwoord",
   // Lange namen, en alles wat mis kan gaan tegelijk.
   const plek = (o: object) => ({ id: 1, soort: "agenda", naam: LANG, kleur: null, eigen: false, voorstel: true, aan: true, doel: 1, weg: true, wacht: false, gelukt: Date.now(), fout: "Dit staat daar niet meer. Wat hier al is, blijft staan.", mis: 12, aantal: 1234, hierWeg: 3, dubbel: LANG, ...o });
   await page.route("**/api/bijhouden", (r) => r.fulfill({ json: { reden: null, omgevingen: [{ id: 1, naam: LANG }, { id: 2, naam: "Werk" }], bronnen: [{ id: "x", naam: "Google, penningmeester.oudercommissie@basisscholengemeenschap.voorbeeld.test", dienst: "Google", script: true, mag: ["drive", "agenda", "contacten", "taken"], gekozen: true, lezen: false, stil: false, opnieuwAanmelden: true, fout: "Het script bij Google meldt zich niet meer.", wissen: true, omgeving: null, plekken: [plek({}), plek({ id: 2, soort: "contacten", hierWeg: 1 }), plek({ id: 3, soort: "taken" })] }] } }));
-  await page.setViewportSize({ width: 360, height: 780 }); await page.goto("/#instellingen/bijhouden"); await expect(scherm).toContainText("Bij 3 lukt het niet"); await foto("mis"); expect(await page.evaluate(pasBinnen)).toBe(true);
+  await page.setViewportSize({ width: 360, height: 780 }); await page.goto("/#instellingen/bijhouden"); await expect(scherm).toContainText("Bij 3 lukt het niet"); await foto("mis"); expect(await buiten(page)).toEqual([]);
   const past = () => dlg.evaluate((d) => d.scrollWidth <= d.clientWidth); await scherm.locator("[data-lijst]").click(); await foto("mis-lijst"); expect(await past()).toBe(true); await dlg.locator("[data-plek]").first().click(); await foto("mis-plek"); expect(await past()).toBe(true); await page.keyboard.press("Escape");
   await scherm.locator("[data-kies]").click(); await foto("mis-kiezen"); expect(await past()).toBe(true); expect(fouten).toEqual([]);
 });
