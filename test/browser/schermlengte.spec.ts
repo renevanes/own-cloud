@@ -66,3 +66,11 @@ test("Telefoon in de app: alles dicht past op één scherm", async ({ page }) =>
   // Is er al een nieuwe versie, dan hoef je er niet meer naar te zoeken.
   await page.locator("#phoneApp summary").last().click(); await expect(page.locator("#phoneInstall")).toBeVisible(); await expect(page.locator("#phoneCheck")).toHaveCount(0); await foto(page, "telefoon-app");
 });
+
+// Dezelfde stappen als op het nagebootste toestel (test/toestel/telefoon.ts), dat er pas laat achter komt.
+test("Meldingen: een onderdeel onder Andere onderdelen instellen, en daarna sta je nog op dezelfde plek", async ({ page }) => {
+  await ga(page, "#instellingen/meldingen"); const s = sec(page, "meldingen"), rij = s.locator('[data-soort="delen.uitnodiging"]'); await expect(rij).toBeHidden();
+  for (const naam of ["Andere onderdelen", "Delen"]) await s.locator(`[data-fold="${naam}"] > summary`).click();
+  await rij.click(); await page.locator("#meldingDlg [name=belang]").selectOption("dringend"); await page.locator("#meldingDlg button.primary").click();
+  await expect(page.locator("#meldingDlg")).toBeHidden(); await expect(rij).toBeVisible();
+});
