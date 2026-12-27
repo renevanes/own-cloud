@@ -47,6 +47,18 @@ test("veel taken en notities: per bladzijde, dus geen lange pagina; een taak met
   await expect(page.locator("#taskDlg input[name=titel]")).toHaveValue("Taak 0");
 });
 
+test("een nieuwe taak die op een later blad komt, zegt waar hij staat; een weggegooide notitie haal je meteen terug", async ({ page, request }) => {
+  await page.setViewportSize(phone); const morgen = new Date(Date.now() + 864e5).toISOString().slice(0, 10);
+  for (let i = 0; i < 14; i++) await request.post("/api/taken", { headers: auth, data: { titel: `Taak ${i}`, datum: morgen } });
+  await request.post("/api/notities", { headers: auth, data: { titel: "Wifi gasten", tekst: "op de koelkast" } });
+  await page.goto("/#taken"); await expect(page.locator("#taskPager")).toBeVisible();
+  await page.locator("#taskForm input").fill("Kaas"); await page.keyboard.press("Enter");
+  await expect(page.locator("#melding")).toContainText('De taak staat onder "Zonder datum"'); await expect(page.locator("#taskList")).not.toContainText("Kaas");
+  await page.locator("#melding button").click(); await expect.poll(async () => (await (await request.get("/api/taken", { headers: auth })).json()).totaal).toBe(14);
+  await page.goto("/#notities"); const rij = page.locator("#noteList [data-id]"); await rij.click(); await page.locator("#noteDelete").click();
+  await expect(page.locator("#melding")).toContainText("De notitie is verwijderd"); await expect(rij).toHaveCount(0); await page.locator("#melding button").click(); await expect(rij).toContainText("Wifi gasten");
+});
+
 test("notities bewaren vanzelf, en een wijziging op een ander toestel gaat nooit verloren", async ({ page, request }) => {
   const errors: string[] = []; page.on("pageerror", (e) => errors.push(e.message));
   await page.goto("/#notities"); await page.locator("#notesNew").click(); await page.locator("#noteTitle").fill("Vakantie"); await page.keyboard.press("Enter"); await page.keyboard.type("Paspoort mee");
