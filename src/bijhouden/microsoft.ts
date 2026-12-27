@@ -31,7 +31,7 @@ registreerKoppeling({
   ...MICROSOFT_APP, id: "outlook", soort: "agenda", naam: "Microsoft (Outlook en To Do)", alleenJij: true, functie: OUTLOOK_FEATURE,
   uitleg: "Je agenda's, contacten en taken van Outlook, Hotmail of je werk komen vanzelf in je cloud. Bij Microsoft verandert er niets. Je geeft alleen toestemming om te lezen.",
   hosts: () => [new URL(MICROSOFT.basis).hostname], kop: (v) => ({ Authorization: `Bearer ${v._toegang}` }),
-  oauth: () => ({ aanmelden: MICROSOFT.aanmelden, token: MICROSOFT.token, extra: { scope: [...MAG.map((m) => `https://graph.microsoft.com/${m}`), "offline_access"].join(" "), prompt: "select_account" } }),
+  oauth: () => ({ aanmelden: MICROSOFT.aanmelden, apparaat: MICROSOFT.apparaat, token: MICROSOFT.token, extra: { scope: [...MAG.map((m) => `https://graph.microsoft.com/${m}`), "offline_access"].join(" ") } }),
   test: async (k) => {
     try { const w = (await vraag<{ owner?: { address?: string; name?: string } }>(k, "/me/calendar", { $select: "id,name,owner" })).owner; return `Outlook, ${w?.address || w?.name || ""}`.replace(/, $/, ""); }
     catch (e) { throw e instanceof Niet || e instanceof DaarWeg ? fout("Bij dit account hoort geen agenda van Microsoft.") : e; }

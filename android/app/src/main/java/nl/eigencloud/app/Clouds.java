@@ -127,7 +127,7 @@ final class Clouds {
         Context hier = in(c, nr);
         String url = Prefs.cloudUrl(hier), rekening = rekening(hier);
         boolean bewaarplek = BewaarplekWerk.hoortBij(hier);
-        for (String f : new String[]{Prefs.BACKUP_PHOTOS, Prefs.CALENDAR, Prefs.CONTACTS, Prefs.CONTACTS_IN, Prefs.PUSH, Prefs.BEWAARPLEK}) Prefs.setFlag(hier, f, false);
+        for (String f : new String[]{Prefs.BACKUP_PHOTOS, Prefs.CALENDAR, Prefs.CALENDAR_IN, Prefs.CONTACTS, Prefs.CONTACTS_IN, Prefs.PUSH, Prefs.BEWAARPLEK}) Prefs.setFlag(hier, f, false);
         Biometrics.forget(hier, Biometrics.KLUIS);
         KluisWekker.forget(hier);
         FactuurSites.vergeetAlles(hier);

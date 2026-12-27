@@ -65,7 +65,7 @@ export function gdriveRoutes(app: FastifyInstance) {
     reden: zeg(req, blocked(req.query.dienst)), vrij: vrijeRuimte(uid(req)), omgevingen: omgevingen(uid(req)).map(({ id, naam }) => ({ id, naam })),
     // Waar je al bent aangemeld voor agenda's en contacten, en wat je nog kunt koppelen.
     diensten: familie(req.query.dienst ?? "google-drive").flatMap((id) => { const d = dienst(id); return d && !d.elders ? [{ id, naam: zeg(req, d.naam) }] : []; }),
-    gekoppeld: (db.prepare("SELECT * FROM koppelingen WHERE user_id = ? AND id NOT IN (SELECT koppeling_id FROM gdrive_bron) ORDER BY gemaakt, id").all(uid(req)) as Rij[]).filter((k) => andere(k.dienst) && familie(req.query.dienst ?? "google-drive").includes(k.dienst)).map((k) => ({ id: k.id, naam: k.naam })),
+    gekoppeld: (db.prepare("SELECT * FROM koppelingen WHERE user_id = ? AND gelukt IS NOT NULL AND id NOT IN (SELECT koppeling_id FROM gdrive_bron) ORDER BY gemaakt, id").all(uid(req)) as Rij[]).filter((k) => andere(k.dienst) && familie(req.query.dienst ?? "google-drive").includes(k.dienst)).map((k) => ({ id: k.id, naam: k.naam })),
     bronnen: (db.prepare(`${EIGEN} AND k.dienst IN (SELECT value FROM json_each(?)) ORDER BY b.gemaakt, b.koppeling_id`).all(uid(req), JSON.stringify(familie(req.query.dienst ?? "google-drive"))) as Parameters<typeof toon>[1][]).map((b) => toon(req, b)),
   }));
 

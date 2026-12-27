@@ -1,0 +1,2 @@
+Bij Nextcloud hoef je geen app-wachtwoord meer te maken: je vult het adres in, logt in en je bent klaar.
+OneDrive, Outlook en Dropbox koppel je door in te loggen. Eigen Cloud wordt daar één keer aangemeld; zelf hoef je niets meer aan te maken.

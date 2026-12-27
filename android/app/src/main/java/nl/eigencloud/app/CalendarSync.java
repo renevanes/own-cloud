@@ -187,7 +187,9 @@ final class CalendarSync {
     static int run(Context c, CloudApi api) throws IOException {
         if (!Prefs.flag(c, Prefs.CALENDAR) || !permitted(c)) return -1;
         long now = System.currentTimeMillis();
-        List<Object> events = Json.asList(api.getJson("/api/events?from=" + (now - PAST) + "&to=" + (now + FUTURE)));
+        // Wat van deze telefoon zelf komt (TelefoonAgenda) staat al in de agenda-app en hoeft er niet nog eens bij.
+        String pad = "/api/events?from=" + (now - PAST) + "&to=" + (now + FUTURE) + (Prefs.num(c, "calendarIn.last") > 0 ? "&toestel=" + TelefoonContacten.toestel(c) : "");
+        List<Object> events = Json.asList(api.getJson(pad));
         if (events == null) throw new IOException("Onverwacht antwoord van /api/events");
         // Staat Google Agenda zelf al op de telefoon (Android synchroniseert hem), dan de in de cloud gevolgde
         // Google-agenda's ("Google: …") niet nog eens als Eigen Cloud tonen: anders staat alles dubbel.
@@ -214,7 +216,7 @@ final class CalendarSync {
         access.put(CalendarContract.Calendars.CALENDAR_ACCESS_LEVEL, CalendarContract.Calendars.CAL_ACCESS_OWNER);
         cr.update(asSync(ContentUris.withAppendedId(CalendarContract.Calendars.CONTENT_URI, cal), rekening), access, null, null);
         if (pushLocal(c, api, cr, rekening, cal) > 0) {
-            events = Json.asList(api.getJson("/api/events?from=" + (now - PAST) + "&to=" + (now + FUTURE)));
+            events = Json.asList(api.getJson(pad));
             if (events == null) throw new IOException("Onverwacht antwoord van /api/events");
             if (!skip.isEmpty()) {
                 List<Object> kept = new ArrayList<>();

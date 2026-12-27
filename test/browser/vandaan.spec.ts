@@ -1,18 +1,18 @@
 import { test, expect } from "@playwright/test";
 
 test("Waar kom je vandaan: Dropbox koppelen, en contacten uit een lijst van Outlook", async ({ page, request }) => {
-  const fouten: string[] = []; page.on("pageerror", (e) => fouten.push(e.message)); await request.post("/__test/reset"); const { geheim } = await (await request.post("/__test/dropbox")).json(); await page.setViewportSize({ width: 390, height: 780 });
+  const fouten: string[] = []; page.on("pageerror", (e) => fouten.push(e.message)); await request.post("/__test/reset"); await request.post("/__test/dropbox"); await page.setViewportSize({ width: 390, height: 780 });
   const foto = async (n: string) => { if (process.env.KIJK) { await page.waitForTimeout(300); await page.screenshot({ path: `${process.env.KIJK}/van-${n}.png` }); } };
   await page.goto("/#instellingen/vandaan"); await page.locator("#password").fill("browser-test-password"); await page.locator("#loginForm button.primary").click();
   const scherm = page.locator('.settings-sec[data-sec="vandaan"]'), van = page.locator("#vandaanDlg"), opslag = page.locator('.settings-sec[data-sec="opslagdienst"]'), dlg = page.locator("#opslagdienstDlg"), kop = page.locator("#koppelDlg"), lijst = page.locator("#contactlijstDlg");
   await expect(scherm.locator("[data-van]")).toHaveCount(8); await expect.poll(() => page.locator("#schermTitel").evaluate((t) => t.scrollWidth <= t.clientWidth)).toBe(true); await foto("diensten");
-  await scherm.locator("[data-van=google]").click(); await expect(van.locator("[data-wat]")).toHaveCount(4); await foto("google"); await page.goBack(); await expect(van).toBeHidden(); await expect(page).toHaveURL(/#instellingen\/vandaan$/);
+  await scherm.locator("[data-van=google]").click(); await expect(van.locator("[data-wat]")).toHaveCount(5); await foto("google"); await page.goBack(); await expect(van).toBeHidden(); await expect(page).toHaveURL(/#instellingen\/vandaan$/);
 
   // Dropbox: van hier naar het scherm waar je hem koppelt, tot de bestanden binnen zijn.
   await scherm.locator("[data-van=dropbox]").click(); await van.locator("[data-wat]").click(); await expect(page).toHaveURL(/#instellingen\/opslagdienst$/);
-  await opslag.locator("[data-koppel]").click(); await dlg.locator("[data-dienst=dropbox]").click(); await expect(kop.locator(".howto li")).toHaveCount(4); await foto("dropbox-stappen");
-  await kop.locator("[name=id]").fill("sleutel-1"); await kop.locator("[name=geheim]").fill(geheim); await kop.locator("button.primary").click();
-  const { url } = await (await request.post("/__test/dropbox-ja", { data: { adres: await kop.locator("a.btn").getAttribute("href") } })).json(), code = /<h2>([\d ]+)<\/h2>/.exec(await (await request.get(url)).text())![1];
+  await opslag.locator("[data-koppel]").click(); await dlg.locator("[data-dienst=dropbox]").click(); await expect(kop.locator(".howto li")).toHaveCount(3); await expect(kop.locator("button.primary")).toBeHidden(); await foto("dropbox-stappen"); await kop.locator("[data-app] summary").click(); await foto("dropbox-stappen-open");
+  await kop.locator("[name=id]").fill("sleutel-1"); await kop.locator("button.primary").click();
+  const { code } = await (await request.post("/__test/dropbox-ja", { data: { adres: await kop.locator("a.btn").getAttribute("href") } })).json(); await foto("dropbox-code");
   await kop.locator("[name=code]").fill(code); await kop.locator("button.primary").click(); await expect(kop).toBeHidden();
   await expect(opslag).toContainText("Er komen 2 bestanden mee", { timeout: 15_000 }); await opslag.locator("[data-aan]").click(); await expect(opslag).toContainText("2 bestanden binnen. Voor", { timeout: 15_000 }); await foto("dropbox-binnen");
   await page.goto("/#instellingen/vandaan"); await expect(scherm.locator("[data-van=dropbox]")).toContainText("Gekoppeld: ");

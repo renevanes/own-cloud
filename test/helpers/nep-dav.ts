@@ -7,7 +7,7 @@ const D = 'xmlns:d="DAV:" xmlns:cal="urn:ietf:params:xml:ns:caldav" xmlns:card="
 const esc = (s: string) => s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
 
 export async function nepDav(stijl: "nextcloud" | "icloud", wie = "ik@voorbeeld.test", wachtwoord = "app-1234", /** De bestanden van dezelfde Nextcloud (nep-opslag.ts). */ bestanden?: http.RequestListener) {
-  const s = { mappen: new Map<string, NepMap>(), vragen: [] as string[], anders: 0, wachtwoord, status: 0, /** Na zoveel stuks per antwoord is het te veel gevraagd. */ grootste: 0 };
+  const s = { mappen: new Map<string, NepMap>(), vragen: [] as string[], anders: 0, wachtwoord, status: 0, /** Na zoveel stuks per antwoord is het te veel gevraagd. */ grootste: 0, /** Inloggen in de browser: `inlog` is wat er open staat, `ja` dat iemand toegang gaf. */ inlog: "", ja: false, /** Het wachtwoord dat er dan uitkomt; leeg is steeds een nieuw. */ geeft: "", gemaakt: 0, ingetrokken: [] as string[] };
   let n = 0, tweede = "";
   const basis = stijl === "nextcloud" ? "/remote.php/dav" : "/123456", ik = stijl === "nextcloud" ? `${basis}/principals/users/ik/` : `${basis}/principal/`;
   const agendas = stijl === "nextcloud" ? `${basis}/calendars/ik/` : `${basis}/calendars/`, boeken = stijl === "nextcloud" ? `${basis}/addressbooks/users/ik/` : `${basis}/carddavhome/`;
@@ -18,6 +18,12 @@ export async function nepDav(stijl: "nextcloud" | "icloud", wie = "ik@voorbeeld.
     let body = ""; req.on("data", (d) => { body += d; }); req.on("end", () => {
       const pad = decodeURIComponent(new URL(req.url!, "http://x").pathname), geef = (l: string[]) => { res.writeHead(207, { "content-type": "application/xml; charset=utf-8" }).end(`<?xml version="1.0"?>\n<d:multistatus ${D}>${l.join("")}</d:multistatus>`); };
       if (s.status) return void res.writeHead(s.status, { "retry-after": "5" }).end();
+      if (stijl === "nextcloud" && pad === "/index.php/login/v2" && req.method === "POST") { s.inlog = `sleutel-${++s.gemaakt}`; s.ja = false; return void res.writeHead(200, { "content-type": "application/json" }).end(JSON.stringify({ poll: { token: s.inlog, endpoint: "http://intern:8080/login/v2/poll" }, login: `http://${req.headers.host}/login/v2/flow/${s.gemaakt}` })); }
+      if (stijl === "nextcloud" && pad === "/login/v2/poll") {
+        if (!s.ja || !s.inlog || new URLSearchParams(body).get("token") !== s.inlog) return void res.writeHead(404, { "content-type": "application/json" }).end("[]");
+        s.inlog = ""; s.wachtwoord = s.geeft || `gemaakt-${s.gemaakt}`; return void res.writeHead(200, { "content-type": "application/json" }).end(JSON.stringify({ server: "http://intern:8080", loginName: wie, appPassword: s.wachtwoord }));
+      }
+      if (stijl === "nextcloud" && pad === "/ocs/v2.php/core/apppassword" && req.method === "DELETE" && req.headers["ocs-apirequest"] === "true") { s.ingetrokken.push(Buffer.from(req.headers.authorization!.slice(6), "base64").toString().split(":")[1]); return void res.writeHead(200).end(); }
       if (stijl === "nextcloud" && pad.startsWith("/.well-known/")) return void res.writeHead(301, { location: `${basis}/` }).end();
       if (stijl === "nextcloud" && !pad.startsWith(basis)) return void res.writeHead(req.method === "PROPFIND" ? 405 : 200, { "content-type": "text/html" }).end("<!DOCTYPE html><html></html>");
       if (req.headers.authorization !== `Basic ${Buffer.from(`${wie}:${s.wachtwoord}`).toString("base64")}`) return void res.writeHead(401).end();

@@ -6,6 +6,7 @@ import type { Reactie } from "../veiligophalen.js";
 import type { Readable } from "node:stream";
 import { db } from "../db.js";
 import { meld } from "../meldingen/index.js";
+import type { App } from "./apps.js";
 
 export const SOORTEN = ["boekhouden", "betalen", "videobellen", "bestanden", "agenda"] as const;
 export type Soort = (typeof SOORTEN)[number];
@@ -26,7 +27,11 @@ export interface Dienst {
   /** Wat er in de kop van elk verzoek gaat, zoals de sleutel. */
   kop?: (v: Velden) => Record<string, string>;
   /** Iemand logt bij de dienst zelf in (aanmelden.ts). De velden heten dan `id` en `geheim`; in `kop` staat de toegang in `_toegang`. */
-  oauth?: () => { aanmelden: string; token: string; /** Wat er verder in het adres van het aanmelden moet, zoals wat je wilt mogen. */ extra?: Record<string, string>; /** Wat we van het antwoord nog meer onthouden, met een _ ervoor. */ onthoud?: (antwoord: { scope?: string; id_token?: string }) => Velden };
+  oauth?: () => { aanmelden: string; token: string; /** Waar je met een korte code inlogt (inloggen.ts). Zonder dit laat de dienst zelf een code zien. Alleen samen met `app`. */ apparaat?: string; /** Wat er verder in het adres van het aanmelden moet, zoals wat je wilt mogen. */ extra?: Record<string, string>; /** Wat we van het antwoord nog meer onthouden, met een _ ervoor. */ onthoud?: (antwoord: { scope?: string; id_token?: string }) => Velden };
+  /** Eigen Cloud is hier zelf als app aangemeld (apps.ts): iemand logt alleen in (inloggen.ts). */
+  app?: App;
+  /** Iemand vult alleen `velden` in en logt dan in bij de dienst zelf, die ons een wachtwoord geeft (inloggen.ts). `weg` trekt dat weer in. */
+  inloggen?: { velden: string[]; begin: (v: Velden) => Promise<Wachtend>; weg: (v: Velden) => Promise<void> };
   /** Haalt zelf een toegang op met wat er is ingevuld (gdrive/gedeeld.ts), en zet die in `_toegang`. */
   toegang?: (id: string, v: Velden) => Promise<void>;
   /** Zo'n koppeling maak je op een eigen scherm, niet bij Koppelingen. */
@@ -48,6 +53,8 @@ export interface Dienst {
   /** Betalen: een link voor één factuur. */
   betalen?: Betalen;
 }
+/** Iemand logt ergens anders in, en wij vragen steeds of het gelukt is. `elke` in seconden. */
+export interface Wachtend { adres: string; code?: string; elke: number; tot: number; kijk: () => Promise<Velden | "langzamer" | null> }
 export interface Betalen {
   /** `bedrag` in eurocenten. `eens` blijft gelijk zolang we geen antwoord kregen: zo maakt een herhaling geen tweede link. */
   maak: (k: Koppeling, b: { bedrag: number; nummer: string; tekst: string; eens: string }) => Promise<{ extern: string | null; adres: string }>;
@@ -76,8 +83,10 @@ export interface Koppeling { id: string; dienst: Dienst; velden: Velden; haal: (
   stroom: (url: string) => Promise<{ status: number; kop: Record<string, string>; inhoud: Readable }> }
 const NIET_MEER = "De sleutel wordt niet meer aangenomen. Maak een nieuwe en vul die hier in.";
 export const OPNIEUW = "De aanmelding geldt niet meer. Meld je opnieuw aan.";
+/** Is dit een koppeling waarvoor iemand bij de dienst zelf inlogde? Dan typt niemand een sleutel over. */
+export const logtIn = (d: Dienst, v: Velden) => !!d.oauth || v._via === "inloggen";
 /** De eerste keer dat het niet meer werkt, hoort de eigenaar ervan het. */
 export function afgewezen(r: Rij, d: Dienst) {
-  const nieuw = db.prepare("UPDATE koppelingen SET fout = ? WHERE id = ? AND fout IS NULL").run(d.oauth ? OPNIEUW : NIET_MEER, r.id).changes;
+  const nieuw = db.prepare("UPDATE koppelingen SET fout = ? WHERE id = ? AND fout IS NULL").run(logtIn(d, veldenVan(r)) ? OPNIEUW : NIET_MEER, r.id).changes;
   if (nieuw) meld(r.user_id, "cloud.koppeling", { titel: "Een koppeling werkt niet meer", tekst: r.naam, link: "instellingen/koppelingen", sleutel: `koppeling:${r.id}:${r.gelukt ?? r.gemaakt}` });
 }

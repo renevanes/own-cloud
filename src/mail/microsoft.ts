@@ -1,4 +1,4 @@
-import { getSetting } from "../db.js";
+import { appNummer } from "../koppelingen/apps.js";
 
 /**
  * Inloggen bij Microsoft voor het lezen van een postvak. Microsoft neemt voor IMAP geen wachtwoorden meer aan, alleen OAuth.
@@ -13,7 +13,8 @@ const SCOPE = "https://outlook.office.com/IMAP.AccessAsUser.All offline_access";
 const base = () => process.env.MAILKOPIE_TEST_MICROSOFT || "https://login.microsoftonline.com/common/oauth2/v2.0";
 
 export const APP_ID = /^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/i;
-export const microsoftAppId = () => getSetting("mailkopie_microsoft_app") || process.env.MICROSOFT_APP_ID || "";
+/** Dezelfde app als voor OneDrive en Outlook. */
+export const microsoftAppId = () => appNummer("microsoft");
 
 export class MicrosoftError extends Error {
   /** Opnieuw proberen heeft geen zin: de gebruiker moet zelf opnieuw inloggen. */

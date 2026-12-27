@@ -242,6 +242,12 @@ public final class SyncJob extends JobService {
         }
         if (Clouds.alle(c).indexOf(Clouds.nr(c)) == 0) Foutlogboek.stuur(c, api); // gaat over de telefoon: naar één cloud, de eerste
         try {
+            // Eerst ophalen: de agenda Eigen Cloud op de telefoon laat daarna weg wat er al staat.
+            if (eager || System.currentTimeMillis() - Prefs.num(c, "calendarIn.last") > 14 * 60_000L) TelefoonAgenda.run(c, api);
+        } catch (IOException | RuntimeException e) {
+            Prefs.setStr(c, "calendarIn.error", e.getMessage());
+        }
+        try {
             if (eager || System.currentTimeMillis() - Prefs.num(c, "calendar.last") > 14 * 60_000L) CalendarSync.run(c, api);
         } catch (IOException | RuntimeException e) {
             Prefs.setStr(c, "calendar.error", e.getMessage());
