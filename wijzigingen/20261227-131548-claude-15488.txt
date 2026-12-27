@@ -1,3 +1,0 @@
-Apps van anderen in Eigen Cloud zijn op je telefoon nu helemaal afgeschermd van de rest van je telefoon-app. Is de app op je telefoon nog niet bijgewerkt, dan vraagt hij daar eerst om.
-Voor aanbieders: een domeinnaam kan nog maar bij één klant horen, en elke cloud komt alleen bij zijn eigen adressen.
-De beheerconsole op je computer opent alleen nog vanaf je eigen computer of netwerk.

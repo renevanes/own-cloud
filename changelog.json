@@ -1,5 +1,17 @@
 [
   {
+    "version": "1.237",
+    "date": "2026-12-27",
+    "changes": [
+      "Apps van anderen in Eigen Cloud zijn op je telefoon nu helemaal afgeschermd van de rest van je telefoon-app. Is de app op je telefoon nog niet bijgewerkt, dan vraagt hij daar eerst om.",
+      "Voor aanbieders: een domeinnaam kan nog maar bij één klant horen, en elke cloud komt alleen bij zijn eigen adressen.",
+      "De beheerconsole op je computer opent alleen nog vanaf je eigen computer of netwerk.",
+      "Aanbieders krijgen een wachtlijst: wie klant wil worden, laat zijn naam en e-mailadres achter op een eigen pagina of met één tik in de app. Inschrijven staat dicht tot de aanbieder het opent.",
+      "In het beheer van de aanbieder laat je mensen van de wachtlijst toe, één voor één of wie het langst wacht. Alleen wie je toelaat kan daarna bestellen en betalen.",
+      "Bij Klaar voor klanten kies je wie mag bestellen: niemand, wie je toelaat van de wachtlijst, of iedereen. Het blijft dicht tot alle acht punten af zijn."
+    ]
+  },
+  {
     "version": "1.236",
     "date": "2026-12-27",
     "changes": [
