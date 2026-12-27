@@ -1,5 +1,6 @@
 /** Je werkomgeving instellen: de kaart op Vandaag, de lijst, en wat de eigenaar voor een ander vastzet. */
 import { test, expect, type Page } from "@playwright/test";
+import { schermen } from "../helpers/hoogte.js";
 const foto = async (page: Page, naam: string) => { if (process.env.SHOTS) { await page.waitForTimeout(400); await page.screenshot({ path: `${process.env.SHOTS}/${naam}.png` }); } };
 const login = async (page: Page, woord: string, wie?: string) => { await page.goto("/"); if (wie) await page.locator("#loginUser").fill(wie); await page.locator("#password").fill(woord); await page.locator("#loginForm button.primary").click(); await expect(page.locator("#app")).toBeVisible(); };
 const past = (page: Page) => page.evaluate(() => document.documentElement.scrollWidth <= innerWidth);
@@ -35,7 +36,7 @@ test("de eigenaar ziet ook wat voor de hele cloud geldt, en kan de kaart wegtikk
   const kaart = page.locator("#dagInrichten"); await expect(kaart).toBeVisible(); await foto(page, "computer-vandaag");
   await page.goto("/#instellingen/voorkeuren"); await page.locator('.settings-sec:not([hidden]) a[href="#instellingen/inrichten"]').click();
   const root = page.locator('.settings-sec[data-sec="inrichten"]'); await expect(root).toContainText("Voor iedereen in je cloud"); await expect(root.locator('[data-stap="afspraken"]')).toBeVisible(); await expect(root).toContainText("Team <b>"); await foto(page, "computer");
-  await page.setViewportSize({ width: 360, height: 740 }); await page.reload(); await expect(root.locator("summary").first()).toBeVisible(); await foto(page, "eigenaar-telefoon"); expect(await page.evaluate(() => document.documentElement.scrollHeight <= innerHeight * 1.3)).toBe(true); await page.setViewportSize({ width: 1280, height: 800 });
+  await page.setViewportSize({ width: 360, height: 740 }); await page.reload(); await expect(root.locator("summary").first()).toBeVisible(); await foto(page, "eigenaar-telefoon"); expect(await schermen(page)).toBeLessThanOrEqual(1.3); await page.setViewportSize({ width: 1280, height: 800 });
   await page.locator('[data-tab="vandaag"]').click(); await kaart.getByRole("button").click(); await expect(kaart).toBeHidden(); await page.reload(); await expect(page.locator("#dagTitel")).toBeVisible(); await expect(kaart).toBeHidden();
   expect(fouten).toEqual([]);
 });

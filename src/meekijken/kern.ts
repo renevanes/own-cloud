@@ -23,7 +23,7 @@ export const DUUR = [60, 240, 1440] as const;
 export const BEWAAR_MS = 365 * 864e5, MAX_TIPS = 20;
 
 registreerSoort({ id: "cloud.meekijken", onderdeel: "cloud", naam: "Iemand kijkt mee in je cloud", uitleg: "Na jouw toestemming. Je ziet wie het is en kunt meteen stoppen.", standaard: { belang: "dringend", altijd: true } });
-registreerInstelling({ id: "meekijken", naam: "Laten meekijken", uitleg: "Mag iemand een helper tijdelijk laten meekijken in de eigen gegevens?", soort: "aan", standaard: true, strengst: (a, b) => a && b, alleenBeheer: true });
+registreerInstelling({ id: "meekijken", naam: "Laten meekijken", uitleg: "Mag iemand een helper tijdelijk laten meekijken in de eigen gegevens?", soort: "aan", vak: "toegang", standaard: true, strengst: (a, b) => a && b, alleenBeheer: true });
 registreerVertrek({ id: "meekijken", naam: "Meekijken", tabellen: ["meekijk_toestemming", "meekijk_log"], eigen: true });
 
 export const fout = (code: number, tekst: string) => Object.assign(new Error(tekst), { statusCode: code });

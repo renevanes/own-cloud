@@ -74,6 +74,8 @@ Lijsten waar iedereen iets aan toevoegt, ontstaan uit de bestanden zelf. Werk er
   regel, naast iets wat erbij hoort en niet onderaan de lijst. Herschik geen regels van anderen.
 - **Niets buiten zijn kader**: `test/browser/kaders*.spec.ts` meet elk scherm op een smalle telefoon, ook met lange namen en in het Engels. Een nieuw
   scherm doet vanzelf mee; de knop naar een nieuw venster zet je in `VENSTERS` in `kaders.spec.ts`. Herstellen kan vaak in `web/shared/kaders.css`.
+- **Geen lange schermen**: `test/browser/schermlengte.spec.ts` meet elk scherm op de telefoon (hooguit 1,3 scherm). Te lang? Kopjes worden uitklapblokken met `foldSections`
+  (`web/features/fold.js`), een lange lijst gaat per blad. Meet met `schermen()` uit `test/helpers/hoogte.ts`: de app schuift in `main`, niet in de pagina.
 - **Geen nieuwe kringen**: haal niets uit een bestand dat jouw bestand zelf ook nodig heeft; zet dat stukje in een eigen klein bestand (zoals `src/adres.ts`).
   `test/kringen.test.ts` bewaakt dit, `node scripts/kringen.mjs <bestand>` laat zien waar het zit.
 - **Tests**: een eigen bestand per onderdeel. Er draaien er vier tegelijk, dus gebruik een eigen tijdelijke map en `freePort()`

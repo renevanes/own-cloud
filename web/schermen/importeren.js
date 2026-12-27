@@ -1,4 +1,5 @@
 /** Mail en agenda uit een bestand halen. */
+import { phoneScreen } from "../features/fold.js";
 import { $, $$, api, esc, fmtSize } from "./basis.js";
 import { features } from "./onderdelen.js";
 
@@ -15,13 +16,17 @@ export async function loadUploads() {
     const waiting = u.received < u.size && !pending.has(u.name + "|" + u.size);
     return `<li><span>${esc(u.name)}</span><span class="size">${fmtSize(u.size)}</span><span class="muted">${u.received >= u.size ? "klaar" : waiting ? "onderbroken — kies het bestand opnieuw" : pct + "%"}</span><span class="bar"><i style="width:${pct}%"></i></span>${u.id ? `<button class="ghost danger" data-remove-upload="${esc(u.id)}">Verwijderen</button>` : ""}</li>`;
   }).join("");
+  // Heb je de export al, dan hoeft de uitleg op de telefoon niet meer open.
+  if (ups.length) uitlegDicht();
   $("#startImport").disabled = !ups.length || ups.some((u) => u.received < u.size);
   $("#uploadList").onclick = async (e) => { const b = e.target.closest("[data-remove-upload]"); if (!b || !confirm("Deze upload verwijderen?")) return; try { await api(`/api/import/uploads/${b.dataset.removeUpload}`, { method: "DELETE" }); await loadUploads(); } catch (err) { alert(err.message); } };
   const st = await api("/api/import/status");
   if (st.progress) renderImport(st);
   const { vrij } = await api("/api/import/ruimte");
-  $("#importRuimte").textContent = ` Je hebt ${fmtSize(vrij)} vrij. Een zip heeft tijdens het importeren ongeveer twee keer zijn eigen grootte nodig.`;
+  $("#importRuimte").textContent = `Je hebt ${fmtSize(vrij)} vrij. Een zip heeft tijdens het importeren ongeveer twee keer zijn eigen grootte nodig.`;
 }
+
+const uitlegDicht = () => { const uitleg = $("details#importUitleg"); if (uitleg) uitleg.open = false; };
 
 async function uploadFile(file) {
   const key = file.name + "|" + file.size;
@@ -76,11 +81,14 @@ async function kijkImport() {
   return st.running;
 }
 
+const log = (p) => `<ul>${p.log.slice(-8).map((l) => `<li>${esc(l)}</li>`).join("")}</ul>`;
 function renderImport(st) {
   const p = st.progress, el = $("#importProgress");
-  importLoopt = !!st.running;
+  // Loopt er een, dan hoeft er op de telefoon niets anders te staan dan de stand (style.css).
+  if (p && !importLoopt) uitlegDicht();
+  importLoopt = !!st.running; el.closest(".settings-sec").classList.toggle("import-loopt", importLoopt);
   if (!p) return;
-  const open = !!el.querySelector(".import-mis[open]");
+  const open = [...el.querySelectorAll(".import-mis[open]")].map((d) => ("log" in d.dataset ? "[data-log]" : ":not([data-log])"));
   el.hidden = false;
   const phase = st.error ? `Gestopt: ${st.error}` : st.stil ? "Stilgezet door de eigenaar van je cloud. Wat al binnen is blijft staan." : st.wachtTot ? `Wacht even omdat je cloud onverwacht stopte. Gaat verder om ${new Date(st.wachtTot).toLocaleTimeString("nl-NL", { hour: "numeric", minute: "2-digit" })}.` : st.running ? `Bezig met ${p.phase}${p.file ? ` — ${p.file}` : ""}…` : "Klaar met importeren";
   el.innerHTML = `<div class="phase">${esc(phase)}</div>
@@ -92,9 +100,9 @@ function renderImport(st) {
     <div><b>${p.tasks.added}</b>taken${p.tasks.skipped ? ` · ${p.tasks.skipped} al aanwezig` : ""}</div>` : ""}${p.files ? `
     <div><b>${p.files.added + p.files.updated}</b>bestanden${p.files.skipped ? ` · ${p.files.skipped} al aanwezig` : ""}</div>` : ""}</div>
     ${p.mislukt?.length ? `<details class="import-mis"><summary>Dit ging niet mee</summary><ul>${p.mislukt.map((l) => `<li>${esc(l)}</li>`).join("")}</ul></details>` : ""}
-    ${p.log.length ? `<ul>${p.log.slice(-8).map((l) => `<li>${esc(l)}</li>`).join("")}</ul>` : ""}
+    ${!p.log.length ? "" : phoneScreen() ? `<details class="import-mis" data-log><summary>Wat er gebeurde</summary>${log(p)}</details>` : log(p)}
     ${st.running ? '<button class="ghost danger" data-import-action="cancel">Import stoppen</button>' : ['paused', 'cancelled'].includes(st.status) ? '<button class="ghost" data-import-action="resume">Opnieuw proberen</button>' : ""}`;
-  if (open) el.querySelector(".import-mis")?.setAttribute("open", "");
+  for (const wat of open) el.querySelector(`.import-mis${wat}`)?.setAttribute("open", "");
   el.querySelector("[data-import-action]")?.addEventListener("click", async (e) => { try { await api(`/api/import/jobs/${st.id}/${e.target.dataset.importAction}`, { method: "POST", body: {} }); renderImport(await api("/api/import/status")); } catch (err) { alert(err.message); } });
 }
 
