@@ -1,4 +1,5 @@
 import { icoon } from "/shared/iconen.js";
+import { melding } from "./melding.js";
 import { kort } from "./sleutels.js";
 
 /**
@@ -6,7 +7,7 @@ import { kort } from "./sleutels.js";
  * bij; het stuurt berichten, en hieronder staat wat daarmee gebeurt. Elk verzoek gaat met X-App naar de server, en die kijkt wat
  * deze app mag. Wat hier staat hoeft dus niet te vertrouwen wat er binnenkomt.
  */
-export function createApps({ api, esc, section, me }) {
+export function createApps({ api, esc, section, me }, indeling) {
   const root = section("apps", "Apps van anderen"), dialog = document.createElement("dialog"), venster = document.createElement("dialog");
   dialog.className = "dlg"; dialog.id = "appDlg"; venster.className = "dlg app-venster"; venster.id = "appVenster"; document.body.append(dialog, venster);
   let data = null, bezig = null; // bezig = de app die open is
@@ -15,6 +16,8 @@ export function createApps({ api, esc, section, me }) {
   const label = (u) => (u.proef ? ' <span class="pill">Proef</span>' : "") + (u.lijst ? "" : ' <span class="pill">Privé</span>');
   const rij = (u, knop, sub) => `<li><button type="button" class="meer-row" ${knop}>${icoon("pakket")}<span class="grow">${esc(u.naam)}${label(u)}<small>${esc(sub)}</small></span>${icoon("rechts", "chev")}</button>`;
   function teken(tekst = "") {
+    // Ze staan ook onder Meer en kunnen in de balk (features/indeling.js).
+    me().apps = data.mijn.filter((u) => u.werkt).map(({ nr, naam }) => ({ nr, naam })); indeling().opnieuw();
     const heb = new Set(data.mijn.map((u) => u.id)), over = data.lijst.filter((u) => !heb.has(u.id));
     root.innerHTML = `<h2>Apps van anderen</h2><p class="muted">Kleine apps die anderen maakten. Ze draaien in een afgesloten venster en kunnen alleen bij wat jij toestaat.</p><p class="form-msg ok" role="status">${esc(tekst)}</p>
       ${data.reden ? `<p class="note">${esc(data.reden)}</p>` : data.beleid === "uit" ? '<p class="note">Apps staan uit in deze cloud.</p>' : ""}
@@ -87,15 +90,22 @@ export function createApps({ api, esc, section, me }) {
 
   // ───────── Openen ─────────
 
+  /** Iets laten weten: op dit scherm, of als melding als je de app vanuit de balk of Meer opende. */
+  const zeg = (tekst) => (root.hidden ? melding(tekst) : teken(tekst));
+  async function start(nr) {
+    try { data = await api("/api/apps"); teken(); } catch (err) { return melding(err.message); }
+    const u = data.mijn.find((x) => x.nr === nr); if (!u) return melding("Deze app bestaat niet meer");
+    if (u.werkt && !u.nieuw) opent(u); else info(u);
+  }
   function opent(u) {
     // In de app van Android kan elk venster op de pagina bij de telefoon. Een app die dat nog niet dichthoudt (VreemdVenster.java), opent alleen wat bij Eigen Cloud hoort.
-    if (window.EigenPhone && !window.EigenPhone.appVenster && !u.vast) return teken("Werk eerst Eigen Cloud op je telefoon bij. Daarna opent deze app.");
+    if (window.EigenPhone && !window.EigenPhone.appVenster && !u.vast) return zeg("Werk eerst Eigen Cloud op je telefoon bij. Daarna opent deze app.");
     venster.innerHTML = `<div class="row"><h3 class="grow">${esc(u.naam)}</h3><button type="button" class="ghost icoonknop" data-act="sluit" aria-label="Sluiten">${icoon("sluit")}</button></div>`;
     const frame = document.createElement("iframe");
     // Zonder allow-same-origin: het venster heeft geen toegang tot dit scherm, cookies of opslag.
     frame.setAttribute("sandbox", "allow-scripts allow-forms"); frame.setAttribute("referrerpolicy", "no-referrer"); frame.title = u.naam; frame.src = `/api/apps/${u.nr}/venster`;
     // Een tweede keer laden betekent dat hij naar een ander adres probeerde te gaan. Dat lukt niet, en dan hoeft hij ook niet open te blijven.
-    let geladen = false; frame.onload = () => { if (geladen) { venster.close(); teken("Deze app probeerde naar een ander adres te gaan en is gesloten."); } geladen = true; };
+    let geladen = false; frame.onload = () => { if (geladen) { venster.close(); zeg("Deze app probeerde naar een ander adres te gaan en is gesloten."); } geladen = true; };
     venster.append(frame); bezig = { u, frame }; venster.showModal();
   }
   venster.addEventListener("close", () => { bezig = null; venster.innerHTML = ""; window.EigenPhone?.appVenster?.(); });
@@ -142,7 +152,7 @@ export function createApps({ api, esc, section, me }) {
     } catch (err) { terug({ fout: { message: err.message, status: err.status ?? 0 } }); }
   });
 
-  return { async show(naam) {
+  return { start, async show(naam) {
     if (naam !== "apps") return;
     if (!data) root.innerHTML = '<h2>Apps van anderen</h2><p class="muted">Laden…</p>';
     try { data = await api("/api/apps"); teken(); } catch (err) { root.innerHTML = `<h2>Apps van anderen</h2><p class="error">${esc(err.message)}</p>`; }
@@ -150,4 +160,4 @@ export function createApps({ api, esc, section, me }) {
 }
 
 /** Hoe dit onderdeel in de app komt: zie index.js. */
-export const onderdeel = { maak: createApps, instellingen: (d, naam) => d.show(naam) };
+export const onderdeel = { maak: (c, delen) => createApps(c, () => delen.indeling), instellingen: (d, naam) => d.show(naam) };

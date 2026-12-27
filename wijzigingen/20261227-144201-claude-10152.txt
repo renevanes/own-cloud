@@ -1,0 +1,3 @@
+Je kiest nu uit alle apps voor de knoppen in de balk: ook je uitbreidingen, apps van anderen, Boodschappen, Facturen, Uren en Beheer. Is de balk vol, dan tik je op een app en kies je welke knop ervoor weggaat.
+Onderaan Meer staat een snelle weg erheen: Knoppen in de balk kiezen. Apps van anderen die je toevoegde staan nu ook zelf onder Meer.
+Een scherm bij Instellingen begint altijd bovenaan, ook als je in het vorige scherm naar beneden was geschoven.
