@@ -58,6 +58,7 @@ export function renderPhone() {
     </div>
     ${i.contacts ? `<div class="phone-block">
       <h3>Contacten</h3>
+      ${features.telefooncontacten.blok(i.contactsIn, sw, when)}
       ${sw("contacts", i.contacts.on, "In de contacten-app van je telefoon", "In twee richtingen, onder het account Eigen Cloud: wat je daar maakt, wijzigt of verwijdert, staat binnen een kwartier ook in je cloud. Per contact gaan naam, mailadres en telefoonnummer mee.")}
       ${i.contacts.on ? `<p class="phone-state${i.contacts.error ? " warn" : ""}">${i.contacts.error ? esc(i.contacts.error) : `${i.contacts.count} contacten · bijgewerkt ${when(i.contacts.last)}`}</p>` : ""}
     </div>` : ""}
@@ -94,7 +95,7 @@ export function renderPhone() {
     </div>`;
   if (phoneScreen()) {
     // Elk onderdeel (foto's, agenda, contacten …) een uitklapblok, met rechts of het aan staat.
-    const stand = { "Foto's en video's": b.photos, Agenda: i.calendar.on, Contacten: i.contacts?.on, Meldingen: i.notify.all ?? (i.notify.mail || i.notify.health), "Slot op de app": i.slot?.on && i.slot.kan };
+    const stand = { "Foto's en video's": b.photos, Agenda: i.calendar.on, Contacten: i.contacts?.on || i.contactsIn?.on, Meldingen: i.notify.all ?? (i.notify.mail || i.notify.health), "Slot op de app": i.slot?.on && i.slot.kan };
     box.querySelectorAll(".phone-block").forEach((bl) => {
       const h = bl.querySelector("h3");
       if (h.textContent in stand) h.dataset.state = stand[h.textContent] ? "Aan" : "Uit";

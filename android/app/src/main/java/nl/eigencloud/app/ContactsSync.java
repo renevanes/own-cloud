@@ -132,7 +132,8 @@ final class ContactsSync {
         String rekening = Clouds.rekening(c);
         ContentResolver cr = c.getContentResolver();
         pushLocal(c, api, cr, rekening);
-        List<Object> contacts = Json.asList(api.getJson("/api/contacts"));
+        // Wat al onder een ander account op deze telefoon staat (TelefoonContacten), hoeft niet nog eens onder Eigen Cloud.
+        List<Object> contacts = Json.asList(api.getJson(Prefs.flag(c, Prefs.CONTACTS_IN) ? "/api/contacts?toestel=" + TelefoonContacten.toestel(c) : "/api/contacts"));
         if (contacts == null) throw new IOException("Onverwacht antwoord van /api/contacts");
 
         // Wat staat er al? cloud-id (SOURCE_ID) → rij, en de inhoud-hash (SYNC2).
@@ -156,7 +157,7 @@ final class ContactsSync {
                 Map<String, Object> e = Json.asMap(o);
                 if (e == null || e.get("id") == null) continue;
                 String id = Json.jsString(e.get("id"));
-                if (busy.contains(id)) continue;
+                if (busy.contains(id) || Boolean.TRUE.equals(e.get("bekend"))) continue;
                 String name = str(e.get("name")), email = str(e.get("email")), phone = str(e.get("phone"));
                 String revision = Json.jsString(e.get("revision"));
                 String kaal = Bytes.sha256Hex(Bytes.utf8(Json.stringify(Json.obj("n", name, "e", email, "p", phone, "r", revision)))).substring(0, 16);
