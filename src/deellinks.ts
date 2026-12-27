@@ -8,7 +8,7 @@ import { db } from "./db.js";
 import { requireAuth, uid } from "./auth.js";
 import { linksVan } from "./bestanden/linkslot.js";
 
-export interface Deellink { soort: "bestand" | "album" | "ontvangen" | "boeken" | "offerte" | "uren" | "vragen"; naam: string; tot: number | null; aantal: number; slot: boolean; weg: string }
+export interface Deellink { soort: "bestand" | "album" | "ontvangen" | "boeken" | "offerte" | "uren" | "vragen" | "klant"; naam: string; tot: number | null; aantal: number; slot: boolean; weg: string }
 
 export function mijnDeellinks(me: number, nu = Date.now()): Deellink[] {
   type Rij = { id: string; van: number; naam: string; tot: number; aantal: number; slot: number };
@@ -28,6 +28,8 @@ export function mijnDeellinks(me: number, nu = Date.now()): Deellink[] {
       .map((u) => ({ soort: "uren" as const, naam: u.naam, tot: u.gemaakt + 60 * 864e5, aantal: 0, slot: false, weg: `/api/briefjes/${u.id}` })),
     ...(db.prepare("SELECT l.id, l.titel, l.link_tot, (SELECT COUNT(*) FROM vragenlijst_antwoorden a WHERE a.lijst_id=l.id) AS aantal FROM vragenlijsten l WHERE l.user_id=? AND l.token IS NOT NULL AND l.link_tot>? ORDER BY l.link_tot").all(me, nu) as { id: string; titel: string; link_tot: number; aantal: number }[])
       .map((l) => ({ soort: "vragen" as const, naam: l.titel, tot: l.link_tot, aantal: l.aantal, slot: false, weg: `/api/vragenlijsten/${l.id}/link` })),
+    ...links("klant", "SELECT p.klant_id AS id, 0 AS van, k.naam, p.expires AS tot, p.opened AS aantal, p.password_hash IS NOT NULL AS slot FROM klant_paginas p JOIN klanten k ON k.id=p.klant_id WHERE p.user_id=? AND p.token_hash IS NOT NULL AND p.expires>? ORDER BY p.expires",
+      (r) => `/api/klanten/${r.id}/pagina/link`),
   ];
 }
 

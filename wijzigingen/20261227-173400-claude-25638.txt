@@ -1,0 +1,2 @@
+Een klantpagina: je klant opent één link en ziet de offertes, facturen, urenbriefjes, bestanden, afspraken en vragenlijsten die jij voor hem klaarzet. Hij kan er akkoord geven, betalen met je betaallink en je iets vragen. Je maakt hem bij Werk, bij de klant, onder Klantpagina
+Je kiest zelf wat erop staat en hoelang de link werkt, met een wachtwoord als je wilt. De rest van het dossier blijft van jou, je trekt de link in wanneer je wilt en er gaat geen mail uit
