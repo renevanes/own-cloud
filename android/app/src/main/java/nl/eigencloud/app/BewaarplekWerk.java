@@ -43,6 +43,8 @@ public final class BewaarplekWerk extends JobService {
     private static final ExecutorService POOL = Executors.newSingleThreadExecutor();
     /** VERSTUREN: één tegelijk. KIJKEN: de lijst overnemen gaat nooit samen met opruimen of hernoemen in de cloud. */
     private static final Object VERSTUREN = new Object(), KIJKEN = new Object();
+    /** Bewaakt loopt en nogeens: wat er tijdens een ronde bij komt, mag nooit blijven liggen. */
+    private static final Object PLAN = new Object();
     private static final AtomicBoolean KIJKT = new AtomicBoolean();
     private static volatile boolean loopt, nogeens;
     private static volatile long gepland;
@@ -112,7 +114,7 @@ public final class BewaarplekWerk extends JobService {
 
     /** Er is iets veranderd: zo meteen versturen. Een halve minuut wachten, want een back-up bestaat uit meer bestanden. */
     static void plan(Context c) {
-        if (loopt) { nogeens = true; return; } // opnieuw inplannen zou de lopende ronde afbreken
+        synchronized (PLAN) { if (loopt) { nogeens = true; return; } } // opnieuw inplannen zou de lopende ronde afbreken
         long nu = System.currentTimeMillis();
         if (nu - gepland < 10_000 && c.getSystemService(JobScheduler.class).getPendingJob(TAAK) != null) return; // Android telt mee hoe vaak je dit vraagt
         gepland = nu;
@@ -133,18 +135,30 @@ public final class BewaarplekWerk extends JobService {
     public boolean onStartJob(JobParameters params) {
         Context c = plek(getApplicationContext());
         stopped = false;
-        loopt = true;
-        nogeens = false;
+        synchronized (PLAN) { loopt = true; nogeens = false; }
         POOL.execute(() -> {
-            boolean goed = false;
+            boolean goed = false, meer = true;
+            long tot = System.currentTimeMillis() + 8 * 60_000L; // JobScheduler geeft ongeveer 10 minuten
             try {
-                goed = ronde(c, () -> stopped, System.currentTimeMillis() + 8 * 60_000L); // JobScheduler geeft ongeveer 10 minuten
+                // Kwam er tijdens het versturen iets bij, dan in dezelfde taak nog een ronde. Een nieuwe taak inplannen terwijl deze nog
+                // aan het afsluiten is, raakt op Android 17 soms zoek.
+                while (meer) {
+                    goed = ronde(c, () -> stopped, tot);
+                    synchronized (PLAN) {
+                        meer = nogeens || aan(c) && !BewaarplekLijst.van(c).wachtend().isEmpty();
+                        nogeens = false;
+                        if (!goed || stopped || System.currentTimeMillis() > tot) { loopt = false; break; }
+                        if (!meer) loopt = false;
+                    }
+                    if (meer) Thread.sleep(1000); // een back-up bestaat uit meer bestanden
+                }
+            } catch (InterruptedException e) {
+                Thread.currentThread().interrupt();
             } catch (RuntimeException e) {
                 Foutlogboek.draad(c, e);
             } finally {
                 loopt = false;
-                jobFinished(params, !goed && !stopped);
-                if (goed && (nogeens || !BewaarplekLijst.van(c).wachtend().isEmpty())) opnieuw(c, 1000);
+                jobFinished(params, (!goed || meer) && !stopped);
             }
         });
         return true;

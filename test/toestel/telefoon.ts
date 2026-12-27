@@ -130,7 +130,7 @@ async function step(name: string, fn: () => Promise<void>) {
     try { console.log("  scherm:", screen().map((x) => x.text).join(" | ").slice(0, 1500)); shot(`fout-${failed.length}`); } catch { /* scherm bezet */ }
     try { console.log("  logboek:", adb("logcat", "-d", "-t", "600", "*:W").split("\n").filter((l) => /eigencloud|FATAL|Process:|Exception/i.test(l) && !/app_process|ziparchive|hidden method|InputManager|FrameTracker|CPU variant/.test(l)).slice(-12).join("\n    ")); } catch { /* te druk */ }
     // Waarom loopt een taak op de achtergrond niet? Android noemt per taak waar hij nog op wacht.
-    try { console.log("  taken:", sh(`dumpsys jobscheduler ${PKG}`).split("\n").filter((l) => /^\s+JOB #|Unsatisfied|Ready:|bucket|Minimum latency|Network type|quota/i.test(l)).map((l) => l.trim()).slice(0, 60).join(" | ").slice(0, 3500)); } catch { /* te druk */ }
+    try { console.log("  taken:", sh(`dumpsys jobscheduler ${PKG} | grep -E '^ +JOB #|Unsatisfied constraints|Ready:|Minimum latency|Backoff'`).split("\n").map((l) => l.trim()).join(" | ").slice(0, 3500)); } catch { /* te druk */ }
     try { open(); console.log("  app:", JSON.stringify(await info()).slice(0, 1500)); } catch { /* geen app open */ }
   }
   try { shot(name.replace(/[^a-z0-9]+/gi, "-").slice(0, 40)); } catch { /* scherm bezet */ }
