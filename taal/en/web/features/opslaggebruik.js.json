@@ -60,5 +60,6 @@
  "Werkruimte en voorbeelden van foto's, ruimt zichzelf op": "Workspace and photo previews, cleans up by itself",
  "Back-ups van andere apps": "Backups from other apps",
  "Ook wat ze de laatste 30 dagen opruimden": "Including what they cleaned up in the last 30 days",
- "Dit staat op de schijf van je server. Het percentage is het deel van wat in gebruik is.{0} Wat snel moet zijn en wat goedkoper mag, kies je bij <a>Soorten opslag</a>.": "This is on your server's disk. The percentage is the share of what is in use.{0} Choose what should be fast and what may be cheaper under <a>Storage types</a>."
+ "Dit staat op de schijf van je server. Het percentage is het deel van wat in gebruik is.{0} Wat snel moet zijn en wat goedkoper mag, kies je bij <a>Soorten opslag</a>.": "This is on your server's disk. The percentage is the share of what is in use.{0} Choose what should be fast and what may be cheaper under <a>Storage types</a>.",
+ "Nog {0} kleinere, samen {1}": "{0} smaller ones, {1} together"
 }

@@ -29,7 +29,7 @@ export const blocked = () => runtime.featuresBlocked()
 registreerVertrek({ id: "apps", naam: "Apps van anderen", tabellen: ["apps", "app_opslag"], eigen: true });
 type Beleid = "uit" | "lijst" | "alles";
 const STRENG: Beleid[] = ["uit", "lijst", "alles"];
-registreerInstelling({ id: "apps", naam: "Apps van anderen", uitleg: "Wat mensen in deze cloud mogen toevoegen.", soort: "keuze", standaard: "lijst", alleenBeheer: true,
+registreerInstelling({ id: "apps", naam: "Apps van anderen", uitleg: "Wat mensen in deze cloud mogen toevoegen.", soort: "keuze", vak: "toegang", standaard: "lijst", alleenBeheer: true,
   keuzes: [["uit", "Niets"], ["lijst", "Alleen uit de lijst"], ["alles", "Ook van een eigen adres"]], strengst: (a: Beleid, b: Beleid) => STRENG[Math.min(STRENG.indexOf(a), STRENG.indexOf(b))] });
 /** De eigenaar beslist zelf, behalve als de aanbieder het vastzette. */
 export function beleid(userId: number): Beleid {

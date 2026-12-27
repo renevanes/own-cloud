@@ -22,10 +22,10 @@ const RELAYS = {
 };
 
 const gmailFold = { open: "Je Gmail-account" }, mailFold = { open: "Adressen" };
-/** Een vast onderdeel (uit index.html) één keer in uitklapblokken zetten. */
-function foldOnce(sec) {
+/** Een vast onderdeel (uit index.html) één keer in uitklapblokken zetten; het kopje met id `open` begint open. */
+function foldOnce(sec, open) {
   const root = $(`.settings-sec[data-sec="${sec}"]`);
-  if (phoneScreen() && !root.dataset.folded) { root.dataset.folded = "1"; foldSections(root); }
+  if (phoneScreen() && !root.dataset.folded) { root.dataset.folded = "1"; foldSections(root, { open: open && $("#" + open).textContent }); }
 }
 
 export function showSettings(sec) {
@@ -41,7 +41,7 @@ export function showSettings(sec) {
   if (sec === "meer") features.gezin.refresh().then(features.menu.bij);
   if (sec === "gezondheid") healthData ? renderHealth() : refreshHealthBanner();
   if (sec === "tijdmachine") loadTimeMachine();
-  if (sec === "importeren") loadUploads();
+  if (sec === "importeren") { foldOnce(sec, "importUitleg"); loadUploads(); }
   if (sec === "gmail") { foldFieldsets($("#gmailForm"), gmailFold); foldOnce(sec); loadGmail(); }
   if (sec === "mail") foldFieldsets($("#mailForm"), mailFold);
   if (sec === "account") foldOnce(sec);

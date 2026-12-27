@@ -1,10 +1,12 @@
 import { icoon } from "/shared/iconen.js";
 import { tijd } from "/shared/weergave.js";
-import { foldSections, phoneScreen } from "./fold.js";
+import { foldSections, oneOpen, phoneScreen } from "./fold.js";
 import { melding } from "./melding.js";
 import { createMeldingDetail } from "./meldingdetail.js";
 
 const ICOON = { mail: "mail", agenda: "agenda", taken: "taken", werk: "bedrijf", gezin: "huis", fotos: "foto", delen: "delen", luisteren: "geluid", persoonlijk: "persoon", cloud: "server" };
+/** Op de telefoon staan deze meteen in beeld; de andere onderdelen zitten samen achter één regel. */
+const VAAK = ["mail", "agenda", "taken", "fotos", "cloud"];
 const BELANG = { stil: "Stil: zonder geluid", gewoon: "Gewoon", dringend: "Dringend: valt extra op" };
 const VAN = { iedereen: "Iedereen", contacten: "Alleen mijn contacten", gekozen: "Alleen wie ik hieronder kies" };
 const VOORAF = { "": "Geen herinnering", 0: "Bij het begin", 10: "10 minuten vooraf", 30: "Een half uur vooraf", 60: "Een uur vooraf", 1440: "Een dag vooraf" };
@@ -86,7 +88,7 @@ export function createMeldingen({ api, esc, section, openers, message }) {
   }
 
   // ───────── Instellen ─────────
-  const root = section("meldingen", "Meldingen"), fold = { open: null };
+  const root = section("meldingen", "Meldingen"), fold = { open: null }, onder = { open: null };
   let inst = null, hier = null;
   /** Bewaart meteen en laat de telefoon zijn wekkers opnieuw zetten. */
   async function bewaar(body, path = "instellingen", method = "PUT") {
@@ -106,15 +108,19 @@ export function createMeldingen({ api, esc, section, openers, message }) {
   function render() {
     if (!inst) return;
     const pauze = inst.pauze > Date.now(), s = inst.stil;
+    const soortenVan = (id) => inst.soorten.filter((x) => x.onderdeel === id);
+    const hoeveel = (van) => { const n = van.filter((x) => x.keuze.telefoon || x.keuze.computer).length; return !n ? "Uit" : n === van.length ? "Aan" : `${n} van ${van.length} aan`; };
+    const delen = Object.entries(inst.onderdelen).filter(([id]) => soortenVan(id).length), rest = phoneScreen() ? delen.filter(([id]) => !VAAK.includes(id)) : [];
     const deel = ([id, naam]) => {
-      const van = inst.soorten.filter((x) => x.onderdeel === id), n = van.filter((x) => x.keuze.telefoon || x.keuze.computer).length;
-      return van.length ? `<h3 data-state="${!n ? "Uit" : n === van.length ? "Aan" : `${n} van ${van.length} aan`}">${esc(naam)}</h3><ul class="file-list soorten">${van.map((x) => `<li><button type="button" class="file-row" data-soort="${x.id}"><span class="grow"><b>${esc(x.naam)}</b><small>${waar(x.keuze)}</small></span>${icoon("rechts", "chev")}</button></li>`).join("")}</ul>` : "";
+      const van = soortenVan(id), binnen = rest.some(([r]) => r === id);
+      return `${binnen ? `<details class="fold fold-onder" data-fold="${esc(naam)}"><summary>${esc(naam)}<span class="fold-state">${hoeveel(van)}</span></summary>` : `<h3 data-state="${hoeveel(van)}">${esc(naam)}</h3>`}<ul class="file-list soorten">${van.map((x) => `<li><button type="button" class="file-row" data-soort="${x.id}"><span class="grow"><b>${esc(x.naam)}</b><small>${waar(x.keuze)}</small></span>${icoon("rechts", "chev")}</button></li>`).join("")}</ul>${binnen ? "</details>" : ""}`;
     };
     root.innerHTML = `<h2>Meldingen</h2>${inst.blocked ? `<p class="note">${esc(inst.blocked)}</p>` : ""}
       ${schakel("aan", inst.aan, "Meldingen ontvangen", "Uit betekent: niets op je telefoons en computers. Achter de bel zie je alles nog wel.")}
       ${!inst.aan ? "" : pauze ? `<div class="melding-pauze"><span class="grow">Stil tot ${wanneer(inst.pauze)}</span><button type="button" class="ghost" data-pauze="0">Weer aan</button></div>`
       : `<div class="melding-pauze"><span class="grow">Even stil</span><button type="button" class="ghost" data-pauze="uur">1 uur</button><button type="button" class="ghost" data-pauze="morgen">Tot morgen</button></div>`}
-      ${Object.entries(inst.onderdelen).map(deel).join("")}
+      ${delen.filter((d) => !rest.includes(d)).map(deel).join("")}
+      ${rest.length ? `<h3 data-state="${hoeveel(rest.flatMap(([id]) => soortenVan(id)))}">Andere onderdelen</h3>${rest.map(deel).join("")}` : ""}
       <h3 data-state="${s.aan ? `${s.van} tot ${s.tot}` : "Uit"}">Stille uren</h3>
       <div class="stille-uren">${inst.stilVast ? `<p class="note">Vastgezet door wie je cloud of groep beheert.</p>` : ""}<fieldset class="kaal" ${inst.stilVast ? "disabled" : ""}>${schakel("stil", s.aan, "Stil in deze uren", "Wat dan binnenkomt, krijg je daarna in één bericht. Herinneringen gaan door, tenzij je dat bij de soort uitzet.")}
         <div class="row"><label>Van<input type="time" name="van" value="${s.van}" required></label><label>Tot<input type="time" name="tot" value="${s.tot}" required></label></div>
@@ -124,7 +130,7 @@ export function createMeldingen({ api, esc, section, openers, message }) {
       ${app ? "" : `<h3 data-state="${hier?.aan ? "Aan" : "Uit"}">Deze computer</h3>${browserBlok()}`}
       ${apparaten()}
       <p data-nofold class="row-actions">${app ? `<a class="btn ghost" href="#instellingen/telefoon">Deze telefoon</a>` : ""}<button type="button" class="ghost" data-standaard>Alles terug naar standaard</button></p>`;
-    foldSections(root, fold);
+    foldSections(root, fold); oneOpen([...root.querySelectorAll(".fold-onder")], onder);
   }
   root.addEventListener("change", (e) => {
     const { name, checked, value } = e.target;

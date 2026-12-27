@@ -2,7 +2,7 @@
 import { foldSections, phoneScreen } from "../features/fold.js";
 import { $, $$, api, esc, phone } from "./basis.js";
 import { phoneFold } from "./gezondheid.js";
-import { me } from "./inloggen.js";
+import { canOpenApp, linking, me } from "./inloggen.js";
 import { features } from "./onderdelen.js";
 
 let phoneUpdateMsg = "";
@@ -17,6 +17,8 @@ const when = (ms) => {
 
 export function renderPhone() {
   if (!phone) {
+    const web = $("#phoneWeb");
+    if (phoneScreen() && !web.dataset.folded) { web.dataset.folded = "1"; foldSections(web, { open: web.querySelector(linking && canOpenApp ? "#appVerbinden" : "h3").textContent }); }
     api("/app/update.json").then((u) => { $("#apkLine").hidden = false; $("#apkNone").hidden = true; $("#apkVersion").textContent = `versie ${u.version}`; }).catch(() => {});
     return;
   }
@@ -86,7 +88,7 @@ export function renderPhone() {
         ${i.updates.status.auto && !i.updates.status.canInstall ? `<p class="phone-state warn">Android moet Eigen Cloud nog toestaan om updates te installeren.</p>
           <div class="row-actions"><button class="primary" id="phoneAllow">Toestaan</button></div>` : ""}
       </div>` : ""}
-      <div class="row-actions">${i.updates.status.available ? `<button class="primary" id="phoneInstall">Nu bijwerken</button>` : ""}<button class="ghost" id="phoneCheck">Zoeken naar nieuwe versie</button>${typeof phone.whatsNew === "function" ? `<button class="ghost" id="phoneNews">Wat is er nieuw</button>` : ""}</div>
+      <div class="row-actions">${i.updates.status.available ? `<button class="primary" id="phoneInstall">Nu bijwerken</button>` : `<button class="ghost" id="phoneCheck">Zoeken naar nieuwe versie</button>`}${typeof phone.whatsNew === "function" ? `<button class="ghost" id="phoneNews">Wat is er nieuw</button>` : ""}</div>
       ${phoneUpdateMsg || i.updates.status.error ? `<p class="phone-state${i.updates.status.error && !phoneUpdateMsg ? " warn" : ""}">${esc(phoneUpdateMsg || i.updates.status.error)}</p>` : ""}
       <p><button class="link danger" id="phoneForget">Deze telefoon loskoppelen</button>${typeof phone.resetApp === "function" ? ` · <a href="https://appassets.androidplatform.net/start.html#over">Over deze app en opnieuw instellen</a>` : ""}</p>
     </div>`;
@@ -108,7 +110,7 @@ export function renderPhone() {
   $("#phoneSync")?.addEventListener("click", (e) => { phone.syncNow(); e.target.textContent = "Bezig…"; e.target.disabled = true; setTimeout(renderPhone, 4000); });
   $("#phoneMappen")?.addEventListener("click", () => phone.openOnPhone("fotos"));
   box.querySelectorAll("[data-widget]").forEach((el) => el.onclick = () => phone.widget(el.dataset.widget));
-  $("#phoneCheck").onclick = (e) => { e.target.textContent = "Bezig…"; e.target.disabled = true; phoneUpdateMsg = ""; phone.checkUpdate(); };
+  $("#phoneCheck")?.addEventListener("click", (e) => { e.target.textContent = "Bezig…"; e.target.disabled = true; phoneUpdateMsg = ""; phone.checkUpdate(); });
   $("#phoneInstall")?.addEventListener("click", (e) => { e.target.textContent = "Bezig…"; e.target.disabled = true; phone.installUpdate(); });
   $("#phoneAllow")?.addEventListener("click", () => phone.allowInstalls());
   $("#phoneNews")?.addEventListener("click", () => phone.whatsNew());

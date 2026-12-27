@@ -10,3 +10,10 @@
 .ub-keuze { display: flex; flex-wrap: wrap; align-items: center; gap: 0 18px; } .ub-keuze a { margin-left: auto; padding: 10px 0; font-size: 14px; color: var(--accent); }
 .ub-schakel { display: flex; flex-direction: row; align-items: center; gap: 8px; min-height: 44px; font-size: 14px; } .ub-schakel input { width: 20px; height: 20px; margin: 0; order: -1; }
 @media (max-width: 900px) { #tab-deel { padding: 10px 14px; } }
+/* Op de telefoon één regel per onderdeel; de uitleg klapt open na een tik op de naam. */
+.ub-lijst > .ub-kort { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 0 10px; padding: 0 12px 0 0; }
+.ub-kort > .switch { display: flex; }
+.ub-naam { display: flex; align-items: center; gap: 12px; min-width: 0; min-height: 56px; padding: 6px 0 6px 12px; border: 0; background: none; color: var(--text); font: inherit; text-align: left; }
+.ub-naam .grow { min-width: 0; } .ub-naam :is(b, small) { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } .ub-naam b { display: block; }
+.ub-naam[aria-expanded=true] { align-items: flex-start; } .ub-naam[aria-expanded=true] :is(b, small) { white-space: normal; }
+.ub-meer { grid-column: 1 / -1; padding: 0 0 8px 60px; } .ub-meer p { margin: 0; }

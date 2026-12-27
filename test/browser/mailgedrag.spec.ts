@@ -15,7 +15,7 @@ test.beforeEach(async ({ request, page }) => {
 
 test("een geopende mail blijft ongelezen tot je zelf op het vinkje tikt", async ({ page }) => {
   await page.locator("#kopTandwiel").click(); await page.locator(".settings-sec:not([hidden]) a[href='#instellingen/mailgedrag']").click();
-  await expect(veld(page, "gelezen")).toHaveValue("meteen"); await veld(page, "gelezen").selectOption("zelf"); await expect(page.locator("[data-sec=mailgedrag] [role=status]")).toHaveText("Opgeslagen.");
+  await page.locator("[data-sec=mailgedrag] summary", { hasText: "Lezen" }).click(); await expect(veld(page, "gelezen")).toHaveValue("meteen"); await veld(page, "gelezen").selectOption("zelf"); await expect(page.locator("[data-sec=mailgedrag] [role=status]")).toHaveText("Opgeslagen.");
   // Kort scherm: dicht past alles zonder lang te schuiven.
   expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(0);
   await page.goto("/#mail"); await page.reload(); await expect(rij(page, "Etentje")).toHaveClass(/unread/);
@@ -77,7 +77,7 @@ for (const [keuze, gelezen] of [["zelf", 0], ["meteen", 1]] as const) test(`zond
   const storing = (soort: "" | "fout") => page.request.post("/__test/storing", { data: { soort } });
   await page.context().addCookies([{ name: "taal", value: "nl", url: ADRES }]);
   await page.addInitScript(() => { (window as unknown as Record<string, unknown>).EigenPhone = { info: () => "null" }; }); // de app zet je mail vast klaar
-  await page.goto("/#instellingen/mailgedrag"); await page.reload(); await veld(page, "gelezen").selectOption("3"); await veld(page, "gelezen").selectOption(keuze); await expect(page.locator("[data-sec=mailgedrag] [role=status]")).toHaveText("Opgeslagen.");
+  await page.goto("/#instellingen/mailgedrag"); await page.reload(); await page.locator("[data-sec=mailgedrag] summary", { hasText: "Lezen" }).click(); await veld(page, "gelezen").selectOption("3"); await veld(page, "gelezen").selectOption(keuze); await expect(page.locator("[data-sec=mailgedrag] [role=status]")).toHaveText("Opgeslagen.");
   await expect.poll(() => page.evaluate(async (k) => {
     let ik = false, tekst = 0;
     for (const n of await caches.keys()) if (n.startsWith("eigen-private-")) { const c = await caches.open(n); ik ||= (await (await c.match("/api/me"))?.json())?.user.mailgedrag?.gelezen === k; tekst += (await c.keys()).filter((r) => /\/api\/mail\/messages\/\d+$/.test(r.url)).length; }

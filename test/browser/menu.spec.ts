@@ -1,5 +1,6 @@
 /** Het menu in lagen: Meer is kort, beheer staat een laag dieper, en ieder ziet alleen wat voor hem is (web/shared/menu.js). */
 import { test, expect, type Page } from "@playwright/test";
+import { schermen } from "../helpers/hoogte.js";
 
 const fouten: string[] = [];
 test.beforeEach(async ({ request, page }) => {
@@ -71,7 +72,7 @@ test("wat moet er nog: één regel op Vandaag, één lijst, en wat je niet wilt 
   await inloggen(page); await naar(page, "vandaag"); const regel = page.locator("#dagDoen"); await expect(regel).toBeVisible();
   expect(await page.locator("#tab-vandaag").evaluate((el) => el.scrollHeight - el.clientHeight)).toBeLessThanOrEqual(0);
   await regel.click(); await expect(page.locator("#schermTitel")).toHaveText("Wat moet er nog"); const lijst = scherm(page).locator(".doen-lijst > li"); await expect(lijst.first()).toBeVisible();
-  expect(await page.evaluate(() => [document.documentElement.scrollHeight <= innerHeight * 1.3, document.documentElement.scrollWidth <= innerWidth])).toEqual([true, true]);
+  expect(await schermen(page)).toBeLessThanOrEqual(1.3); expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
   if (process.env.SHOTS) await page.screenshot({ path: `${process.env.SHOTS}/doen.png` });
   const n = await lijst.count(); await lijst.filter({ hasText: "tweede inlogstap" }).locator("[data-weg]").click(); await expect(lijst).toHaveCount(n - 1);
   await scherm(page).locator("[data-terug]").click(); await expect(lijst).toHaveCount(n);
