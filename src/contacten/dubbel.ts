@@ -6,6 +6,7 @@ import { integer, list, object, string } from "../apiContract.js";
 import { runtime } from "../cluster/runtime.js";
 import { parseVCard } from "../dav.js";
 import { contactWeg } from "./boeken.js";
+import { belSleutel, bronNaar, bronTerug, mailSleutel, naamSleutel, woorden } from "./bron.js";
 import { detailsVan, maakKaart, metDetails, regelsVan, type Details, type Waarde } from "./kaart.js";
 
 /**
@@ -14,12 +15,6 @@ import { detailsVan, maakKaart, metDetails, regelsVan, type Details, type Waarde
  */
 interface Rij { id: string; name: string; email: string; phone: string; vcard: string; revision: number }
 const bad = (message: string, statusCode = 400) => Object.assign(new Error(message), { statusCode });
-const woorden = (naam: string) => naam.normalize("NFD").replace(/\p{M}/gu, "").toLowerCase().split(/[^\p{L}\p{N}]+/u).filter(Boolean);
-/** "Vries, Anna de" en "Anna de Vries" zijn dezelfde naam. */
-const naamSleutel = (naam: string) => woorden(naam).sort().join(" ");
-const mailSleutel = (s: string) => s.trim().toLowerCase();
-/** De laatste negen cijfers: 0612345678, +31 6 12345678 en 0031612345678 zijn één nummer. Korte nummers alleen als ze gelijk zijn. */
-const belSleutel = (s: string) => { const c = s.replace(/\D/g, ""); return c.length < 9 ? c : c.slice(-9); };
 const zelfdeKant = (a: string, b: string) => {
   const x = woorden(a), y = woorden(b), [kort, lang] = x.length <= y.length ? [x, y] : [y, x];
   // Een kaart zonder echte naam heet naar zijn nummer of adres; die hoort bij wie dat heeft.
@@ -92,7 +87,7 @@ export function dubbelRoutes(app: FastifyInstance) {
     if (samen.length > KAART) throw bad("Samen worden deze contacten te groot");
     db.transaction(() => {
       bewaar(me, rijen[0]!.id, samen);
-      for (const r of rijen.slice(1)) contactWeg(r!.id);
+      for (const r of rijen.slice(1)) { bronNaar(me, r!.id, rijen[0]!.id, true); contactWeg(r!.id); }
     })();
     return { ok: true, id: rijen[0]!.id, terug: { id: rijen[0]!.id, revision: rijen[0]!.revision + 1, kaarten } };
   });
@@ -101,7 +96,10 @@ export function dubbelRoutes(app: FastifyInstance) {
     if (!db.prepare("SELECT 1 FROM contacts WHERE id=? AND user_id=? AND revision=?").get(b.id, me, b.revision)) throw bad("Dit contact is intussen gewijzigd, dus terugdraaien kan niet meer.", 409);
     db.transaction(() => {
       bewaar(me, b.id, kaarten[0].data);
-      for (const c of kaarten.slice(1)) db.prepare("INSERT INTO contacts VALUES (?,?,?,?,?,?,1,?)").run(crypto.randomUUID(), me, c.name, c.email, c.phone, c.data, Date.now());
+      for (const c of kaarten.slice(1)) {
+        const id = crypto.randomUUID();
+        db.prepare("INSERT INTO contacts VALUES (?,?,?,?,?,?,1,?)").run(id, me, c.name, c.email, c.phone, c.data, Date.now()); bronTerug(me, b.id, c.uid, id);
+      }
     })();
     return { ok: true };
   });
