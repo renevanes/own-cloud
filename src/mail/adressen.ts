@@ -54,7 +54,7 @@ export function hasOthers(m: Row, userId: number): boolean {
 
 /** Het adres waarop de afzender antwoord wil (Reply-To); dat staat alleen in het originele bericht. */
 async function replyToOf(rawPath: string | null): Promise<Addr[]> {
-  const raw = rawPath ? await leesLokaal(rawPath) : null;
+  const raw = rawPath ? await leesLokaal(rawPath, { stil: true }) : null;
   if (!raw) return [];
   const end = raw.indexOf("\r\n\r\n");
   const m = await simpleParser(end < 0 ? raw : raw.subarray(0, end + 4));

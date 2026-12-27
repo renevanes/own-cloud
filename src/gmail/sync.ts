@@ -236,7 +236,7 @@ async function pushMail(client: ImapFlow, cfg: ReturnType<typeof gmailConfig>, s
       // Al in Gmail (bijv. na een leiderwissel of een eerdere poging)? Dan niet nog eens.
       const exists = r.message_id && ((all && (await hasMessageId(client, all.path, r.message_id))) || (await hasMessageId(client, target, r.message_id)));
       if (!exists) {
-        const file = r.raw_path ? await leesLokaal(r.raw_path) : null;
+        const file = r.raw_path ? await leesLokaal(r.raw_path, { stil: true }) : null;
         if (!file) throw new Error(`Origineel van bericht ${r.id} is (nog) niet beschikbaar`);
         const flags = [...(r.is_read ? ["\\Seen"] : []), ...(r.is_starred ? ["\\Flagged"] : [])];
         const res = await client.append(target, file, flags, new Date(r.date));

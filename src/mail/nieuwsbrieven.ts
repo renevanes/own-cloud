@@ -78,7 +78,7 @@ export async function leesNieuwsbrieven(budget = 2000): Promise<number> {
       n++;
       const r = bericht.get(id) as { id: number; user_id: number; raw_path: string | null; body_html: string | null } | undefined;
       if (!r) return;
-      const raw = r.raw_path ? await leesLokaal(r.raw_path).catch(() => null) : null, a = raw && afmeldenUit(raw, r.body_html);
+      const raw = r.raw_path ? await leesLokaal(r.raw_path, { stil: true }).catch(() => null) : null, a = raw && afmeldenUit(raw, r.body_html);
       if (a) zet.push([r.id, r.user_id, a]);
     };
     const sinds = Date.now() - JAAR, stap = 200;

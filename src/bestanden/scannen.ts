@@ -176,7 +176,7 @@ async function herken(k: Klus) {
     if (k.pogingen >= MAX_POGINGEN) throw new Error("te vaak geprobeerd");
     db.prepare("UPDATE file_text SET status='running', pogingen=pogingen+1, updated=? WHERE file_id=?").run(Date.now(), k.file_id);
     if (runtime.enabled && !(await runtime.waitDurable())) { db.prepare("UPDATE file_text SET pogingen=pogingen-1 WHERE file_id=?").run(k.file_id); return; }
-    const f = getFile(k.file_id), local = f?.path ? await ensureLocal(f.path) : null;
+    const f = getFile(k.file_id), local = f?.path ? await ensureLocal(f.path, { stil: true }) : null;
     if (!f || !local) throw new Error("De scan is nog niet beschikbaar");
     const uit = await tesseract(afbeeldingen(local, dir), dir, f.name.replace(/\.pdf$/i, ""));
     const inhoud = fs.readFileSync(uit.pdf), sha256 = crypto.createHash("sha256").update(inhoud).digest("hex");

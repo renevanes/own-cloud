@@ -18,6 +18,7 @@ import { onderhoudMet } from "../security/onderhoud.js";
 import { eigenServerRoutes } from "./eigenroutes.js";
 import { cloudRoutes } from "./clouds.js";
 import { profielRoutes } from "./profiel.js";
+import { soortenRoutes } from "./soortenroutes.js";
 
 let svc: ClusterService | null = null;
 export function setClusterService(s: ClusterService) {
@@ -54,6 +55,7 @@ export function clusterRoutes(app: FastifyInstance) {
 
   cloudRoutes(app, () => svc);
   profielRoutes(app, () => svc);
+  soortenRoutes(app, () => svc);
   eigenServerRoutes(app, () => svc);
 
   /** Status van déze node (wordt niet doorgestuurd naar de leider). */

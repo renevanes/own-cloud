@@ -1,5 +1,6 @@
 import crypto from "node:crypto";
 import { Transform, type TransformCallback } from "node:stream";
+import zlib from "node:zlib";
 
 /** Leidt een subsleutel af van de hoofdsleutel (HKDF-SHA256). */
 export function deriveKey(master: Buffer, purpose: string, len = 32): Buffer {
@@ -42,7 +43,9 @@ export const openJson = <T>(key: Buffer, buf: Buffer, aad?: string): T => JSON.p
 // Formaat: "EC1\n" + basis-nonce(8) + blokken van [lengte u32 (hoogste bit = laatste blok)][ciphertext][tag 16].
 // Elk blok heeft nonce = basis || teller, zodat blokken niet verwisseld, weggelaten of afgekapt kunnen worden.
 
-const MAGIC = Buffer.from("EC1\n");
+// "EC2\n" is hetzelfde, met de inhoud vooraf ingepakt (gzip, klein.ts). Uitpakken gaat vanzelf bij het ontsleutelen.
+
+const MAGIC = Buffer.from("EC1\n"), MAGIC_KLEIN = Buffer.from("EC2\n");
 export const CHUNK = 1024 * 1024;
 const FINAL = 0x80000000;
 
@@ -63,13 +66,14 @@ export class EncryptStream extends Transform {
   private len = 0;
   private i = 0;
   private base = crypto.randomBytes(8);
-  constructor(private key: Buffer) {
+  /** `klein`: wat erin gaat is al ingepakt. */
+  constructor(private key: Buffer, private klein = false) {
     super();
-    this.push(Buffer.concat([MAGIC, this.base]));
+    this.push(Buffer.concat([klein ? MAGIC_KLEIN : MAGIC, this.base]));
   }
   private emit1(plain: Buffer, final: boolean) {
     const c = crypto.createCipheriv("aes-256-gcm", this.key, chunkNonce(this.base, this.i++));
-    c.setAAD(Buffer.from([final ? 1 : 0]));
+    c.setAAD(Buffer.from([(final ? 1 : 0) + (this.klein ? 2 : 0)]));
     const ct = Buffer.concat([c.update(plain), c.final()]);
     const head = Buffer.alloc(4);
     head.writeUInt32BE((plain.length | (final ? FINAL : 0)) >>> 0);
@@ -99,22 +103,27 @@ export class DecryptStream extends Transform {
   private base: Buffer | null = null;
   private i = 0;
   private done = false;
+  /** Alleen bij ingepakte inhoud. */
+  private pak: zlib.Gunzip | null = null;
   constructor(private key: Buffer) {
     super();
   }
   _transform(chunk: Buffer, _e: BufferEncoding, cb: TransformCallback) {
     this.buf = this.buf.length ? Buffer.concat([this.buf, chunk]) : chunk;
-    try {
-      this.drain();
-      cb();
-    } catch (e) {
-      cb(e as Error);
-    }
+    const uit: Buffer[] = [];
+    try { this.drain(uit); } catch (e) { return cb(e as Error); }
+    if (!uit.length) return cb();
+    if (!this.pak) { for (const b of uit) this.push(b); return cb(); }
+    // Pas verder als dit stuk is uitgepakt: zo loopt het geheugen niet vol.
+    this.pak.write(uit.length === 1 ? uit[0] : Buffer.concat(uit), (e) => cb(e ?? null));
   }
-  private drain() {
+  private drain(uit: Buffer[]) {
     if (!this.base) {
       if (this.buf.length < 12) return;
-      if (!this.buf.subarray(0, 4).equals(MAGIC)) throw new Error("Geen versleuteld Eigen Cloud-bestand");
+      if (this.buf.subarray(0, 4).equals(MAGIC_KLEIN)) {
+        this.pak = zlib.createGunzip();
+        this.pak.on("data", (b: Buffer) => this.push(b)).on("error", (e) => this.destroy(e));
+      } else if (!this.buf.subarray(0, 4).equals(MAGIC)) throw new Error("Geen versleuteld Eigen Cloud-bestand");
       this.base = Buffer.from(this.buf.subarray(4, 12));
       this.buf = this.buf.subarray(12);
     }
@@ -126,16 +135,17 @@ export class DecryptStream extends Transform {
       if (len > CHUNK) throw new Error("Ongeldige bloklengte");
       if (this.buf.length < 4 + len + 16) return;
       const d = crypto.createDecipheriv("aes-256-gcm", this.key, chunkNonce(this.base, this.i++));
-      d.setAAD(Buffer.from([final ? 1 : 0]));
+      d.setAAD(Buffer.from([(final ? 1 : 0) + (this.pak ? 2 : 0)]));
       d.setAuthTag(this.buf.subarray(4 + len, 4 + len + 16));
-      this.push(Buffer.concat([d.update(this.buf.subarray(4, 4 + len)), d.final()]));
+      uit.push(Buffer.concat([d.update(this.buf.subarray(4, 4 + len)), d.final()]));
       this.buf = this.buf.subarray(4 + len + 16);
       if (final) this.done = true;
     }
   }
   _flush(cb: TransformCallback) {
     if (!this.done || this.buf.length) return cb(new Error("Versleuteld bestand is afgekapt of beschadigd"));
-    cb();
+    if (!this.pak) return cb();
+    this.pak.once("end", () => cb()).end();
   }
 }
 

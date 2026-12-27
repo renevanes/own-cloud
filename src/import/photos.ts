@@ -3,6 +3,7 @@ import path from "node:path";
 import { db } from "../db.js";
 import { isNotLeader } from "../cluster/fence.js";
 import { storageFull } from "../work.js";
+import { alOud } from "../opslag/gebruik.js";
 import { addPhotoFromFile, exifDatum, isMediaFile, isVideoFile, type PhotoMeta } from "../photos/store.js";
 import { OWNER_ID } from "../users.js";
 
@@ -92,6 +93,7 @@ export async function voegFotoToe(file: string, wat: ReturnType<FotoGegevens["va
   if (!google && jaar && new Date(fs.statSync(file).mtimeMs).getUTCFullYear() !== jaar) fs.utimesSync(file, new Date(Date.UTC(jaar, 0, 1, 12)), new Date(Date.UTC(jaar, 0, 1, 12)));
   const eigenDatum = google && meta.takenAt ? await exifDatum(file) : undefined;
   const r = await addPhotoFromFile(file, meta, { userId, move });
+  if (!r.duplicate) { const f = db.prepare("SELECT path, taken_at FROM photos WHERE id = ?").get(r.id) as { path: string; taken_at: number }; alOud(f.path, f.taken_at); }
   if (r.duplicate && google) {
     db.prepare("UPDATE photos SET description=COALESCE(NULLIF(description,''),?), lat=COALESCE(lat,?), lon=COALESCE(lon,?), is_favorite=MAX(is_favorite,?) WHERE id=? AND (description IS NULL OR description='' OR lat IS NULL OR is_favorite=0)")
       .run(meta.description ?? null, meta.lat ?? null, meta.lon ?? null, meta.favorite ? 1 : 0, r.id);
