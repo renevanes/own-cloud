@@ -6,7 +6,7 @@
  *   sleutel  uniek per persoon en soort, of leeg     moment   waarop de lijst gesorteerd is, nieuwste eerst
  *   kort     wat de lijst laat zien (JSON)           data     de rest, alleen opgehaald als je het opent
  *
- * Gezondheid (Check-in, CPAP, Slaappraat) staat hier bewust niet in: die staat in de Kluis, waar ook de server hem niet kan lezen.
+ * Gezondheid (Check-in) staat hier bewust niet in: die staat in de Kluis, waar ook de server hem niet kan lezen.
  */
 import crypto from "node:crypto";
 import type { FastifyInstance, FastifyRequest } from "fastify";
