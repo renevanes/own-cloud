@@ -33,6 +33,7 @@ import * as health from "../health.js";
 import { place, role } from "./places.js";
 import { gmailHooks, tickGmail } from "../gmail/sync.js";
 import { tickKopie } from "../mail/kopie.js";
+import { haalMailTerug } from "../mail/terughalen.js";
 import { VERSION } from "../version.js";
 import * as updates from "./updates.js";
 import { pollMailPorts } from "./mailports.js";
@@ -457,6 +458,7 @@ export class ClusterService {
     // Gmail-koppeling: elke minuut een ronde, zonder de lus op te houden (tickGmail wacht nergens op).
     if (this.due("gmail", 60_000) && this.getSetting("gmail_mode") && this.getSetting("gmail_mode") !== "uit") tickGmail();
     if (this.due("mailkopie", 60_000)) tickKopie();
+    if (this.due("terughalen", 5 * 60_000)) void haalMailTerug(this.kwijt().map((k) => k.rel)).then((n) => { if (n) this.event("store", `${n} kwijtgeraakte bestanden van je mail opnieuw opgehaald uit je andere postvak`); }).catch((e) => { if (!isNotLeader(e)) console.error("mail terughalen:", (e as Error).message); });
     // Versies van de servers bijhouden en (volgens je instelling) bijwerken naar de nieuwste versie.
     const fast = process.env.CLUSTER_FAST === "1";
     // Is er net een server bij gekomen, dan kijken we eerder: zolang zijn versie onbekend is, blijven importeren en meer dicht.
