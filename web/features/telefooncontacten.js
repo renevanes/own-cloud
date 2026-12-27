@@ -63,7 +63,7 @@ function createTelefoonContacten({ api, esc, metTerugknop, melding }) {
   }
 
   return {
-    /** Kan het op deze telefoon, en staat het nog uit? Dan wijst Contacten erop. */
+    /** Kan het op deze telefoon, en staat het nog uit? Dan wijst Contacten erop (vantelefoon.js). */
     aanbod: () => kan && stand()?.on === false,
     /** `c` komt van de app; een oudere app kent het niet. `sw` en `when` zijn van het scherm Telefoon. */
     blok: (c, sw, when) => !c || !kan ? "" : `${sw("contactsIn", c.on, "Ophalen uit Google en andere accounts", "Nieuwe en gewijzigde contacten op je telefoon komen vanzelf in je cloud. Jij kiest welke accounts meedoen.")}

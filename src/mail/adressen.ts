@@ -11,6 +11,7 @@ import { detailsVan } from "../contacten/kaart.js";
 import { senderFor } from "./send.js";
 import { ROBOT } from "./robot.js";
 import { plat } from "../plat.js";
+import { mailgroepen } from "../groepen/post.js";
 
 /** Aan wie een antwoord gaat, en welke adressen je tijdens het typen krijgt aangeboden. */
 interface Addr { name: string; address: string }
@@ -94,7 +95,7 @@ export function groepen(person: number): { naam: string; adressen: string[] }[] 
 export function adressenRoutes(app: FastifyInstance) {
   app.addHook("preHandler", requireAuth);
   app.get<{ Querystring: { q: string } }>("/api/mail/addresses", { schema: { querystring: object({ q: string(200) }, ["q"]) } }, async (req) => suggest(uid(req), req.query.q, 6, persoon(req)));
-  app.get("/api/mail/groepen", async (req) => groepen(persoon(req)));
+  app.get("/api/mail/groepen", async (req) => [...mailgroepen(persoon(req)), ...groepen(persoon(req))]);
   app.get<{ Params: { id: string } }>("/api/mail/messages/:id/recipients", async (req, reply) => {
     const me = uid(req);
     const m = db.prepare("SELECT from_addr, from_name, to_addrs, cc_addrs, raw_path FROM messages WHERE id=? AND user_id=?").get(req.params.id, me) as Row | undefined;

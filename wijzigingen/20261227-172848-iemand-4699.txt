@@ -1,0 +1,4 @@
+Agenda en Foto's laten in de app altijd zien wat in je cloud staat: de grote knoppen In je cloud en Op deze telefoon zijn weg
+Wat op je telefoon zelf staat vind je overal op dezelfde plek: tik op het tandwiel en dan op Op je telefoon
+Staan de agenda's, foto's of contacten van je telefoon nog niet in je cloud, dan zie je dat in één regel bovenaan, die je ook kunt wegtikken
+De knop bij de back-up van je foto's opent nu meteen de foto's op je telefoon in plaats van een overzicht

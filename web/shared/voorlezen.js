@@ -2,7 +2,7 @@
  * Voorlezen met de stem van het toestel zelf. Alleen stemmen die op het toestel staan: een stem die de tekst naar een ander bedrijf
  * stuurt om hem uit te spreken gebruiken we niet. In de app doet Voorlezer.java het, in de browser speechSynthesis.
  */
-const GEEN = "Er staat geen stem voor deze taal op dit toestel. Zet er een neer bij de instellingen van je toestel, onder Tekst-naar-spraak.";
+const GEEN = "Er staat geen stem voor deze taal op dit apparaat. Zet er een neer bij de instellingen van je toestel, onder Tekst-naar-spraak.";
 let enig;
 export const voorlezer = () => (enig ??= maak());
 
