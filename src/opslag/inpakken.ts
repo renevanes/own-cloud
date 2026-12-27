@@ -29,18 +29,30 @@ const inWachtrij = () => {
 };
 const pad = (rel: string) => path.join(config.dataDir, rel);
 
-function inTePakken(): string[] {
-  const soort = (kolom: string) => TEKST.map(() => `${kolom} LIKE ?`).join(" OR ");
+/** Een lijst uit een grote tabel, in stukjes met ruimte ertussen: in één keer zette dit een server na de start seconden stil. */
+async function langsNummers<T>(tabel: "attachments" | "files", sql: string, extra: unknown[] = [], per = 1000): Promise<T[]> {
+  const uit: T[] = [], q = db.prepare(sql), tot = db.prepare(`SELECT COALESCE(MAX(id), 0) FROM ${tabel}`).pluck().get() as number;
+  for (let van = 0; van < tot; van += per) { for (const r of q.all(van, van + per, ...extra) as T[]) uit.push(r); await adem(); }
+  return uit;
+}
+async function inTePakken(): Promise<string[]> {
+  const soort = (kolom: string) => TEKST.map(() => `${kolom} LIKE ?`).join(" OR "), uit = new Set<string>();
   // Uit de index: de tabel zelf lezen (met alle teksten) zette een server met veel mail tien minuten na de start drie minuten stil.
-  return db.prepare(`SELECT raw_path FROM messages INDEXED BY messages_inpakken WHERE raw_path IS NOT NULL AND size > ${KLEINST}
-    UNION SELECT path FROM attachments WHERE size BETWEEN ${KLEINST} AND ${GROOTST} AND (${soort("filename")})
-    UNION SELECT path FROM files WHERE path IS NOT NULL AND size BETWEEN ${KLEINST} AND ${GROOTST} AND (${soort("name")})`).pluck().all(...EINDEN, ...EINDEN) as string[];
+  const mail = db.prepare(`SELECT size, raw_path FROM messages INDEXED BY messages_inpakken WHERE raw_path IS NOT NULL AND (size, raw_path) > (?, ?) ORDER BY size, raw_path LIMIT 1000`);
+  for (let na: [number, string] | null = [KLEINST + 1, ""]; na;) {
+    const rijen = mail.all(...na) as { size: number; raw_path: string }[], laatste = rijen.at(-1);
+    for (const r of rijen) uit.add(r.raw_path);
+    na = laatste && rijen.length === 1000 ? [laatste.size, laatste.raw_path] : null; await adem();
+  }
+  for (const { path } of await langsNummers<{ path: string }>("attachments", `SELECT path FROM attachments WHERE id > ? AND id <= ? AND size BETWEEN ${KLEINST} AND ${GROOTST} AND (${soort("filename")})`, EINDEN)) uit.add(path);
+  for (const { path } of await langsNummers<{ path: string }>("files", `SELECT path FROM files WHERE id > ? AND id <= ? AND path IS NOT NULL AND size BETWEEN ${KLEINST} AND ${GROOTST} AND (${soort("name")})`, EINDEN)) uit.add(path);
+  return [...uit];
 }
 /** Paren met dezelfde inhoud op verschillende plekken: een bijlage of een foto die ook in Bestanden staat. */
-function paren(): { sha: string; a: string; b: string }[] {
-  return db.prepare(`SELECT DISTINCT f.sha256 AS sha, f.path AS a, p.path AS b FROM files f JOIN attachments p ON p.path = 'mail/attachments/' || substr(f.sha256, 1, 2) || '/' || f.sha256
-    WHERE f.path IS NOT NULL AND f.size >= 4096
-    UNION SELECT f.sha256, f.path, p.path FROM files f JOIN photos p ON p.sha256 = f.sha256 WHERE f.path IS NOT NULL AND f.size >= 4096`).all() as { sha: string; a: string; b: string }[];
+function paren() {
+  return langsNummers<{ sha: string; a: string; b: string }>("files", `WITH g AS (SELECT sha256, path FROM files WHERE id > ? AND id <= ? AND path IS NOT NULL AND size >= 4096)
+    SELECT DISTINCT f.sha256 AS sha, f.path AS a, p.path AS b FROM g f JOIN attachments p ON p.path = 'mail/attachments/' || substr(f.sha256, 1, 2) || '/' || f.sha256
+    UNION SELECT f.sha256, f.path, p.path FROM g f JOIN photos p ON p.sha256 = f.sha256`);
 }
 
 let bezig = false;
@@ -52,7 +64,7 @@ export async function inpakRonde(budget = 60_000, now = Date.now()) {
   const eind = Date.now() + budget, wacht = inWachtrij(), op = () => Date.now() > eind;
   try {
     const aan = opties(getSetting);
-    for (const { sha, a, b } of aan.koppelen ? paren() : []) {
+    for (const { sha, a, b } of aan.koppelen ? await paren() : []) {
       if (op()) break;
       const [x, y] = await Promise.all([a, b].map((r) => fs.promises.stat(pad(r)).catch(() => null)));
       if (!x || !y || x.ino === y.ino || x.size !== y.size || overslaan.has(b) || wacht(a) || wacht(b)) continue;
@@ -62,7 +74,7 @@ export async function inpakRonde(budget = 60_000, now = Date.now()) {
         koppel(pad(a), pad(b)); uit.gekoppeld++; uit.bytes += y.nlink === 1 ? y.blocks * 512 : 0;
       } catch { overslaan.add(b); } // een schijf die dit niet kan
     }
-    for (const rel of aan.inpakken ? inTePakken() : []) {
+    for (const rel of aan.inpakken ? await inTePakken() : []) {
       if (op()) break;
       await adem();
       const sha = SHA.exec(rel)?.[1];

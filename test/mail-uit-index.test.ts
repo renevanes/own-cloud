@@ -9,7 +9,7 @@ import Database from "better-sqlite3";
 const tmp = fs.mkdtempSync(path.join(os.tmpdir(), "uit-index-"));
 process.env.DATA_DIR = tmp;
 const vragen = new Set<string>(), echt = Database.prototype.prepare;
-Database.prototype.prepare = function (this: Database.Database, q: string) { if (/\bmessages\b/.test(q)) vragen.add(q); return echt.call(this, q); } as typeof echt;
+Database.prototype.prepare = function (this: Database.Database, q: string) { if (/\b(messages|bijlage_tekst|file_text)\b/.test(q)) vragen.add(q); return echt.call(this, q); } as typeof echt;
 const { buildApp } = await import("../src/server.js");
 const { setPassword, createToken } = await import("../src/auth.js");
 const { db, getSetting } = await import("../src/db.js");
@@ -39,6 +39,8 @@ test("mappen, lijsten, opslag en nieuwsbrieven lezen niet alle mail", async () =
   for (const q of vragen) {
     if (!/^\s*(SELECT|WITH)/i.test(q)) continue;
     const plan = (echt.call(db, `EXPLAIN QUERY PLAN ${q}`).all(...Array((q.match(/\?/g) ?? []).length).fill(1)) as { detail: string }[]).map((r) => r.detail);
+    // In deze tabellen staan de teksten zelf: wat elke tien seconden kijkt wat al gelezen is, mag alleen de kleine index lezen.
+    for (const regel of plan) assert.doesNotMatch(regel, /^(SCAN|SEARCH) (t|bijlage_tekst|file_text)( |$)(?!.*COVERING INDEX)/, `${q}\n${plan.join("\n")}`);
     for (const regel of plan) assert.doesNotMatch(regel, /^SEARCH messages (?!.*COVERING).*\(user_id=\?\)$/, q), assert.doesNotMatch(regel, /^SCAN (messages|m)( |$)(?!.*COVERING INDEX)/, `${q}\n${plan.join("\n")}`);
   }
 });

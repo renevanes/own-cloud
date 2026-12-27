@@ -80,5 +80,6 @@
  "De oude opslag bij UpCloud antwoordt niet. Laat CLOUD_WACHTWOORD staan en kies opnieuw 'noodsleutel-aan'.": "The old storage at UpCloud is not responding. Keep CLOUD_WACHTWOORD and choose 'noodsleutel-aan' again.",
  "kwijt: {0}": "lost: {0}",
  "hoofdcloud meet zelf: {0}": "main cloud measures itself: {0}",
- "Bij Scaleway is niet na te gaan of je cloud daar draait; er is niets veranderd. Is alles daar voorgoed weg en antwoordt je cloud niet, kies dan 'terug-uit-upcloud'. {0}": "It is not possible to check at Scaleway whether your cloud is running there; nothing has changed. If everything there is gone for good and your cloud does not answer, choose 'terug-uit-upcloud'. {0}"
+ "Bij Scaleway is niet na te gaan of je cloud daar draait; er is niets veranderd. Is alles daar voorgoed weg en antwoordt je cloud niet, kies dan 'terug-uit-upcloud'. {0}": "It is not possible to check at Scaleway whether your cloud is running there; nothing has changed. If everything there is gone for good and your cloud does not answer, choose 'terug-uit-upcloud'. {0}",
+ "{0} draait {1} s, stond stil: {2}": "{0} has been running for {1} s, stood still: {2}"
 }
