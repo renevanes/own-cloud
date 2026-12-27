@@ -37,5 +37,5 @@ export function afgeslotenTekst() {
   let d; try { d = JSON.parse(sessionStorage.getItem(BRIEFJE)); } catch { /* geen opslag */ }
   if (!d) return "";
   const op = new Date(d.op).toLocaleDateString("nl-NL", { day: "numeric", month: "long" });
-  return `${d.door ? `Dit toestel is op ${op} afgesloten door ${d.door}.` : `Dit toestel is op ${op} afgesloten.`} Wat hier van je cloud stond, is gewist. Opnieuw inloggen kan met je wachtwoord.`;
+  return `${d.door ? `Dit apparaat is op ${op} afgesloten door ${d.door}.` : `Dit apparaat is op ${op} afgesloten.`} Wat hier van je cloud stond, is gewist. Opnieuw inloggen kan met je wachtwoord.`;
 }

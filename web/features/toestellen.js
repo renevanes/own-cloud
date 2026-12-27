@@ -23,7 +23,7 @@ function createToestellen({ api, esc, me, section, houdBij }) {
   function stand(t, eigen) {
     if (t.wat) return t.wat.map((w) => WAT[w] ?? w).join(", ");
     if (t.dicht) return `${t.dicht.door ? `Afgesloten door ${t.dicht.door} op ${dag(t.dicht.op)}` : `Afgesloten op ${dag(t.dicht.op)}`} · ${t.dicht.gewist ? "gewist" : "wordt gewist zodra het weer verbinding heeft"}`;
-    return [t.dit && "Dit toestel", t.soort === "app" && "met de app", !t.ingelogd && "nu niet ingelogd", !t.dit && t.laatst && (eigen ? `laatst gebruikt ${datumTijd(t.laatst)}` : `laatst gebruikt op ${dag(t.laatst)}`)].filter(Boolean).join(" · ");
+    return [t.dit && "Dit apparaat", t.soort === "app" && "met de app", !t.ingelogd && "nu niet ingelogd", !t.dit && t.laatst && (eigen ? `laatst gebruikt ${datumTijd(t.laatst)}` : `laatst gebruikt op ${dag(t.laatst)}`)].filter(Boolean).join(" · ");
   }
   const rij = (t, eigen) => (t.dicht ? `<li>${icoonVan(t)}<span class="grow">${esc(t.naam)}<small>${esc(stand(t, eigen))}</small></span></li>`
     : `<li><button type="button" class="meer-row" data-toestel="${esc(t.id)}">${icoonVan(t)}<span class="grow">${esc(t.naam)}<small>${esc(stand(t, eigen))}</small></span>${icoon("rechts", "chev")}</button></li>`);

@@ -364,7 +364,7 @@ const toon = (titel, { tekst, link, tag, belang }) => self.registration.showNoti
 async function toonNieuwe() {
   const p = await table("meta", "get", "push"); let r;
   try { r = await fetch(`/api/meldingen/computer${p ? `?na=${p.na}` : ""}`, { cache: "no-store", credentials: "same-origin" }); } catch { /* geen verbinding */ }
-  if (r?.status === 401 && await nietIn(r)) { await toon("Dit toestel is afgesloten", { tekst: "Wat hier van je cloud stond, is gewist.", link: "vandaag", tag: "inloggen" }); return; }
+  if (r?.status === 401 && await nietIn(r)) { await toon("Dit apparaat is afgesloten", { tekst: "Wat hier van je cloud stond, is gewist.", link: "vandaag", tag: "inloggen" }); return; }
   if (!p || r?.status === 401) { await toon("Log opnieuw in bij je cloud", { tekst: "Daarna krijg je hier weer meldingen.", link: "vandaag", tag: "inloggen" }); return; }
   if (!r?.ok) { await toon("Er is iets nieuws in je cloud", { tekst: "", link: "meldingen", tag: "onbekend" }); return; }
   const { laatste, open, nieuw } = await r.json(), mail = nieuw.filter((m) => m.soort === "mail.nieuw");

@@ -80,7 +80,7 @@ export function authRoutes(app: FastifyInstance) {
     attempts.delete(visitor);
     vertrouw(user.id, visitor);
     const dicht = regels.toestellen.zelfInloggen(req, user.id);
-    if (dicht.afgesloten) return reply.code(401).send({ error: "Dit toestel is afgesloten. Log opnieuw in met je wachtwoord.", ...dicht });
+    if (dicht.afgesloten) return reply.code(401).send({ error: "Dit apparaat is afgesloten. Log opnieuw in met je wachtwoord.", ...dicht });
     const token = createToken(user, String(req.headers["user-agent"] ?? "Browser of app"));
     setSessionCookie(reply, token);
     // Onderhoud is geen teken dat jij er zelf was: ook de aanvraag van een nabestaande loopt dan gewoon door.

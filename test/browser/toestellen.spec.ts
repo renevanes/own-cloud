@@ -25,13 +25,13 @@ test("een ander toestel afsluiten: het wist zich en zegt wie het deed", async ({
   await naar(laptop, "#instellingen/offline"); const off = laptop.locator('.settings-sec[data-sec="offline"]'); await off.locator("input[type=checkbox]").first().check(); await off.locator("button.primary").first().click();
   await expect.poll(async () => (await bewaard(laptop)).length).toBeGreaterThan(0);
 
-  await naar(page, "#instellingen/toestellen"); await expect(sec(page)).toContainText("Dit toestel"); const rij = sec(page).locator("[data-toestel]"); await expect(rij).toHaveCount(2); await past(page, "Toestellen");
-  const laptopRij = rij.filter({ hasNotText: "Dit toestel" }); await expect(laptopRij).toContainText("laatst gebruikt"); await laptopRij.click(); const dlg = page.locator("#toestelDlg");
+  await naar(page, "#instellingen/toestellen"); await expect(sec(page)).toContainText("Dit apparaat"); const rij = sec(page).locator("[data-toestel]"); await expect(rij).toHaveCount(2); await past(page, "Toestellen");
+  const laptopRij = rij.filter({ hasNotText: "Dit apparaat" }); await expect(laptopRij).toContainText("laatst gebruikt"); await laptopRij.click(); const dlg = page.locator("#toestelDlg");
   await dlg.locator("[name=naam]").fill("Laptop thuis"); await dlg.getByRole("button", { name: "Naam bewaren" }).click(); await expect(laptopRij).toContainText("Laptop thuis");
   await laptopRij.click(); await dlg.locator("[name=kwijt]").check(); await expect(dlg.locator("#toestelKwijt")).toBeVisible(); await past(page, "Toestel afsluiten"); await dlg.locator("[name=kwijt]").uncheck();
   await dlg.locator("[data-afsluiten]").click(); await expect(sec(page)).toContainText("Laptop thuis is afgesloten."); await blok(page, "Afgesloten"); await expect(sec(page)).toContainText("wordt gewist zodra het weer verbinding heeft");
 
-  await naar(laptop, "#mail"); await laptop.reload(); await expect(laptop.locator("#loginDicht")).toContainText(/Dit toestel is op \d+ \w+ afgesloten door /);
+  await naar(laptop, "#mail"); await laptop.reload(); await expect(laptop.locator("#loginDicht")).toContainText(/Dit apparaat is op \d+ \w+ afgesloten door /);
   expect(await bewaard(laptop)).toEqual([]); expect(await laptop.evaluate(async () => [localStorage.getItem("iets-van-mij"), (await indexedDB.databases()).some((d) => d.name === "kluis")])).toEqual([null, false]);
   expect((await laptop.context().cookies()).filter((c) => ["session", "toestel"].includes(c.name))).toEqual([]); await expect(laptop.locator("#app")).toBeHidden();
   await expect(sec(page)).toContainText("· gewist"); // de lijst loopt vanzelf mee
