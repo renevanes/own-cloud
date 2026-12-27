@@ -36,7 +36,7 @@ export async function showLogin() {
   features.bijwerken.versie(info.version);
   $("#passkeyLogin").hidden = !passkeySupported();
   $("#telefoonLogin").hidden = !info.telefoon || !!window.EigenPhone; // in de app zelf heb je geen ander scherm
-  features.inloggen.login(info, boot);
+  features.inloggen.login(info, boot); features.computer.login();
   $("#loginUser").hidden = !info.multiUser;
   $("#loginUser").required = info.multiUser;
   (info.multiUser && !$("#loginUser").value ? $("#loginUser") : $("#password")).focus();
@@ -71,7 +71,7 @@ export async function boot() {
   await Promise.all([features.postvakken.load(), features.omgevingen.laad()]); features.postvakken.teken();
   if (isOwner()) api("/api/cluster/status").then((c) => { if (c.enabled) $('[data-tab="nodes"]').hidden = false; }).catch(() => {});
   switchTab(location.hash.slice(1) || (linking && canOpenApp ? "instellingen/telefoon" : features.indeling.start()));
-  features.inloggen.ingelogd();
+  features.inloggen.ingelogd(); features.computer.ingelogd();
   if (isOwner()) {
     refreshHealthBanner();
     setInterval(refreshHealthBanner, 5 * 60_000);

@@ -1,0 +1,7 @@
+{
+  "Je kunt hooguit {0} computers koppelen. Koppel er eerst een los.": "You can link at most {0} computers. Unlink one first.",
+  "Computer": "Computer",
+  "Het koppelen duurde te lang of is al gebruikt. Begin opnieuw in het programma.": "Linking took too long or has already been used. Start again in the program.",
+  "Computer {0}": "Computer {0}",
+  "pc-{0}.{1}": "pc-{0}.{1}"
+}

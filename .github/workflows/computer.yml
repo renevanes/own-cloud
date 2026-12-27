@@ -1,0 +1,138 @@
+# Het programma op je computer (computer/): testen op echte Windows-, Mac- en Linux-machines met een echte cloud ernaast, en na het
+# samenvoegen uitgeven. Heeft een eigen versie (1.<nummer van deze uitvoering>); het werkt zichzelf bij, los van de cloud en de app.
+name: Programma op je computer
+on:
+  workflow_dispatch:
+  pull_request:
+    paths:
+      - "computer/**"
+      - "src/computers/**"
+      - "test/computer/**"
+      - "taal/*/computer/**"
+      - "scripts/computer-*.ts"
+      - ".github/workflows/computer.yml"
+  push:
+    branches: [main]
+    paths:
+      - "computer/**"
+      - "taal/*/computer/**"
+      - "scripts/computer-*.ts"
+      - ".github/workflows/computer.yml"
+permissions:
+  contents: read
+concurrency:
+  group: computer-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+env:
+  VERSIE: 1.${{ github.run_number }}
+jobs:
+  proef:
+    name: ${{ matrix.naam }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { naam: Linux, machine: ubuntu-24.04 }
+          - { naam: Windows 11, machine: windows-11-arm }
+          # Een Intel-Mac: voor die met een Apple-processor is bij GitHub vaak geen machine vrij. Het pakket is voor allebei; op 27-12-2026 slaagde alles ook op macos-26 (Apple).
+          - { naam: Mac, machine: macos-26-intel }
+    runs-on: ${{ matrix.machine }}
+    timeout-minutes: 30
+    defaults:
+      run: { shell: bash }
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
+        with: { node-version: 26, cache: npm }
+      - if: runner.os != 'Windows'
+        run: npm ci || npm ci
+      # De node-gyp die bij npm hoort kent de Visual Studio op deze machine nog niet; daarom bouwen we de database met een nieuwere.
+      - if: runner.os == 'Windows'
+        run: |
+          npm ci --ignore-scripts || npm ci --ignore-scripts
+          npm install -g node-gyp@latest
+          cd node_modules/better-sqlite3 && node-gyp rebuild
+      - name: Go (op de Mac staat het er niet; de precieze versie staat in go.mod)
+        run: command -v go || HOMEBREW_NO_INSTALL_CLEANUP=1 brew install --quiet go
+      - name: De kern
+        run: |
+          npx tsx scripts/computer-scherm.ts
+          cd computer && { [ "$RUNNER_OS" != Linux ] || test -z "$(gofmt -l . | tee /dev/stderr)"; } && go vet ./... && KEREN=${{ runner.os == 'Linux' && '6000' || '300' }} go test ./...
+      # Op Windows proeven we het programma voor gewone (x64) computers; dat draait hier ook, net als op elke Windows 11 met ARM.
+      - name: Het programma met een echte cloud
+        if: ${{ !cancelled() }} # ook als de kern iets vond: dan zie je in één keer alles
+        run: |
+          [ "$RUNNER_OS" = Windows ] && { export GOARCH=amd64 PROEF_SYSTEEM=windows-amd64; X=.exe; }
+          for V in 1.1 1.2; do go -C computer build -tags proef -ldflags "-X main.versie=$V" -o "../.proef/eigen-$V${X:-}" .; done
+          unset GOARCH
+          PROGRAMMA="$PWD/.proef/eigen-1.1${X:-}" PROGRAMMA2="$PWD/.proef/eigen-1.2${X:-}" \
+            $([ "$RUNNER_OS" = Linux ] && echo "dbus-run-session --") npx tsx --test test/computer/proef.ts
+
+      # ───────── De pakketten: bouwen, installeren en starten zoals iemand dat thuis doet ─────────
+      - name: Pakketten voor Windows en Linux
+        if: ${{ !cancelled() && runner.os == 'Linux' }}
+        run: |
+          command -v rpmbuild || { sudo apt-get update -q && sudo apt-get install -yq rpm; }
+          computer/pak/bouw.sh "$VERSIE"
+      - name: Installeren op Ubuntu en Fedora
+        if: ${{ !cancelled() && runner.os == 'Linux' }}
+        run: |
+          sudo apt-get install -yq "./computer/uit/Eigen-Cloud-$VERSIE-amd64.deb"
+          [ "$(eigen-cloud --versie)" = "$VERSIE" ]; desktop-file-validate /usr/share/applications/eigen-cloud.desktop || true
+          docker run --rm -v "$PWD/computer/uit:/uit:ro" registry.fedoraproject.org/fedora:latest sh -c "dnf install -y --setopt=install_weak_deps=False /uit/Eigen-Cloud-$VERSIE-x86_64.rpm >/dev/null && [ \"\$(eigen-cloud --versie)\" = '$VERSIE' ]"
+      - name: Schijfkopie voor Mac
+        if: ${{ !cancelled() && runner.os == 'macOS' }}
+        run: computer/pak/mac.sh "$VERSIE"
+      - name: Installeren op een Mac
+        if: ${{ !cancelled() && runner.os == 'macOS' }}
+        run: |
+          hdiutil attach -nobrowse -mountpoint /tmp/schijf "computer/uit/Eigen-Cloud-$VERSIE.dmg"
+          cp -R "/tmp/schijf/Eigen Cloud.app" /Applications/ && hdiutil detach /tmp/schijf
+          codesign --verify --strict "/Applications/Eigen Cloud.app"; lipo "/Applications/Eigen Cloud.app/Contents/MacOS/eigen-cloud" -verify_arch x86_64 arm64
+          open "/Applications/Eigen Cloud.app"
+          V="$HOME/Library/Application Support/Eigen Cloud/venster.json"
+          for i in $(seq 30); do [ -f "$V" ] && break; sleep 1; done
+          P=$(python3 -c 'import json,sys; d=json.load(open(sys.argv[1])); print(d["poort"], d["toegang"])' "$V")
+          curl -fsS -b "eigen_cloud_computer=${P#* }" "http://127.0.0.1:${P% *}/api/stand" | grep -F "\"versie\":\"$VERSIE\""
+          curl -fsS -b "eigen_cloud_computer=${P#* }" -H 'X-Eigen: 1' -d '{}' "http://127.0.0.1:${P% *}/api/stop"; sleep 3
+          ! pgrep -f "Eigen Cloud.app/Contents/MacOS"
+      - name: Installeren op Windows
+        if: ${{ !cancelled() && runner.os == 'Windows' }}
+        shell: pwsh
+        run: |
+          Push-Location computer; go run github.com/tc-hib/go-winres@v0.3.3 make --in pak/winres.json --product-version "$env:VERSIE.0.0" --file-version "$env:VERSIE.0.0" --arch amd64; Pop-Location
+          $env:GOARCH = "amd64"
+          go -C computer build -trimpath -ldflags "-s -w -X main.versie=$env:VERSIE -H=windowsgui" -o ../.proef/opgehaald.exe .
+          Start-Process .proef/opgehaald.exe
+          $v = "$env:LOCALAPPDATA/Eigen Cloud/venster.json"; $doel = "$env:LOCALAPPDATA/Programs/Eigen Cloud/Eigen Cloud.exe"
+          foreach ($i in 1..40) { if (Test-Path $v) { break }; Start-Sleep 1 }
+          $d = Get-Content $v | ConvertFrom-Json; $s = New-Object Microsoft.PowerShell.Commands.WebRequestSession
+          $s.Cookies.Add((New-Object System.Net.Cookie("eigen_cloud_computer", $d.toegang, "/", "127.0.0.1")))
+          $stand = Invoke-RestMethod "http://127.0.0.1:$($d.poort)/api/stand" -WebSession $s
+          if ($stand.versie -ne $env:VERSIE) { throw "versie $($stand.versie)" }
+          if (-not (Get-Process "Eigen Cloud" | Where-Object Path -eq (Get-Item $doel).FullName)) { throw "draait niet vanaf zijn vaste plek" }
+          $menu = "$env:APPDATA/Microsoft/Windows/Start Menu/Programs/Eigen Cloud.lnk"
+          $naar = (New-Object -ComObject WScript.Shell).CreateShortcut($menu).TargetPath; if ($naar -ne (Get-Item $doel).FullName) { throw "startmenu wijst naar $naar" }
+          $weg = Get-ItemProperty "HKCU:/Software/Microsoft/Windows/CurrentVersion/Uninstall/EigenCloud"
+          if ($weg.DisplayVersion -ne $env:VERSIE) { throw "lijst met programma's" }
+          Start-Process -Wait $doel -ArgumentList "--verwijder", "--stil"; Start-Sleep 8
+          if ((Test-Path $doel) -or (Test-Path $menu) -or (Get-Process "Eigen Cloud" -ErrorAction SilentlyContinue)) { throw "niet helemaal weg" }
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        if: runner.os != 'Windows'
+        with: { name: "computer-${{ runner.os }}", path: computer/uit/Eigen-Cloud-*, retention-days: 5, if-no-files-found: error }
+
+  # Hier is de sleutel van Eigen Cloud. Daarom draait er niets anders dan ons eigen script: geen npm, geen Go.
+  uitgeven:
+    needs: proef
+    if: github.ref == 'refs/heads/main' && (github.event_name == 'push' || github.event_name == 'workflow_dispatch')
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    concurrency: { group: computer-uitgeven, cancel-in-progress: false }
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
+        with: { pattern: "computer-*", path: computer/uit, merge-multiple: true }
+      - run: computer/pak/uitgeven.sh "$VERSIE"
+        env: { ANDROID_SLEUTEL: "${{ secrets.ANDROID_SLEUTEL }}", GH_TOKEN: "${{ github.token }}" }
