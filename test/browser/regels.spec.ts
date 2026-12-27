@@ -13,7 +13,7 @@ test("iemand toevoegen met rol, groep en ruimte, en een regel voor de cloud die 
   await form.locator("[name=how][value=password]").check(); await form.locator("[name=password]").fill("sanne-password"); await form.locator("#userAdd").click();
   await expect(page.locator("#userList li", { hasText: "Sanne" })).toContainText("Betaler"); await expect(page.locator("#userList li", { hasText: "Sanne" })).toContainText("10");
 
-  await page.goto("/#instellingen/mensen"); await page.locator('.settings-sec:not([hidden]) a[href="#instellingen/afspraken"]').click();
+  await page.goto("/#instellingen/beschermen"); await page.locator('.settings-sec:not([hidden]) a[href="#instellingen/afspraken"]').click();
   const regel = page.locator('[data-lijst] [data-id="delen-buiten"]'); await expect(regel).toContainText("Geen regel: Mag"); await regel.locator("summary").click();
   await regel.locator("[name=stand]").selectOption("verplicht"); await regel.locator("[name=waarde]").selectOption("false"); await foto(page, "regel"); await regel.locator("button").click(); await expect(regel.locator("summary")).toContainText("Verplicht: Mag niet");
   await page.goto("/#instellingen/groepen"); await page.locator('.settings-sec[data-sec="groepen"] [data-open]').click(); await page.locator('dialog[open] [data-act="regels"]').click();

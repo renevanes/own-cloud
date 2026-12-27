@@ -4,7 +4,6 @@
  "DNS-records bijwerken": "Update DNS records",
  "Domein": "Domain",
  "Eigen domein": "Own domain",
- "Er is nog geen e-mailadres met een eigen domein ingesteld (Mijn cloud → Mailadres en verzenden).": "No email address with your own domain is set yet (My cloud → Email address and sending).",
  "Mail komt bij jou binnen (MX)": "Mail reaches you (MX)",
  "MX wijst al naar mail.{0}, maar de Gmail-koppeling staat nog op 'naast Gmail'. Ben je overgestapt? Zet de koppeling dan op 'Gmail als vangnet'.": "MX already points to mail.{0}, but the Gmail connection is still set to 'alongside Gmail'. Have you switched? Then set the connection to 'Gmail as a safety net'.",
  "Je mail komt nog bij Google binnen en wordt opgehaald (proefperiode)": "Your mail still arrives at Google and is fetched (trial period)",
@@ -111,5 +110,6 @@
  "Bestanden die je cloud niet meer kan vinden": "Files your cloud can no longer find",
  "Op geen enkele server en in geen enkele back-up: {0}. Je cloud blijft zoeken. Gooi geen oude schijf of oude server weg voordat dit is opgelost.": "On none of your servers and in none of your backups: {0}. Your cloud keeps looking. Do not discard an old disk or old server until this is solved.",
  "Teruggaan naar versie {0} is gestopt, want de back-up vooraf lukte niet. Bij Servers kan het ook zonder.": "Going back to version {0} was stopped, because the backup beforehand failed. Under Servers you can also do it without one.",
- "Deze server draait los. Zet in Beheer opslag klaar, dan krijg je vanzelf back-ups en werkt de tijdmachine.": "This server runs on its own. Set up storage in Management; you then get automatic backups and the time machine works."
+ "Deze server draait los. Zet in Beheer opslag klaar, dan krijg je vanzelf back-ups en werkt de tijdmachine.": "This server runs on its own. Set up storage in Management; you then get automatic backups and the time machine works.",
+ "Er is nog geen e-mailadres met een eigen domein ingesteld (Mijn cloud → Domein en mail).": "No email address with your own domain has been set up yet (My cloud → Domain and mail)."
 }

@@ -15,7 +15,7 @@ test("de eigenaar geeft een rol en trekt iets in; een controleur kijkt mee op de
   const dlg = page.locator("dialog[open]"); await expect(dlg.locator("[data-tot]")).toBeHidden(); await dlg.locator('input[value="controleur"]').check(); await expect(dlg.locator("[data-tot]")).toBeVisible();
   if (process.env.SCHERM) await page.screenshot({ path: `${process.env.SCHERM}/rol.png` });
   await dlg.locator("button.primary").click(); await expect(dlg).toHaveCount(0); await expect(sanne.locator(".pill")).toHaveText("Controleur");
-  await page.goto("/#instellingen/mensen"); await page.locator('.settings-sec:not([hidden]) a[href="#instellingen/toegang"]').click();
+  await page.goto("/#instellingen/beschermen"); await page.locator('.settings-sec:not([hidden]) a[href="#instellingen/toegang"]').click();
   const root = page.locator('.settings-sec[data-sec="toegang"]'); await expect(root).toContainText("Sanne <b>");
   if (process.env.SCHERM) await page.screenshot({ path: `${process.env.SCHERM}/toegang.png` });
   await root.locator("summary", { hasText: "Met elkaar gedeeld" }).click(); await expect(root).toContainText("Owner deelt een agenda met Tim"); await expect(root).not.toContainText("Verrassing");

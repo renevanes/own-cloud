@@ -7,7 +7,7 @@ test("de eigenaar geeft iemand een extra adres en voegt een domein toe; het adre
   const errors: string[] = []; page.on("pageerror", (e) => errors.push(e.message)); await page.setViewportSize({ width: 390, height: 780 });
   await page.goto("/"); await page.locator("#loginUser").fill("owner"); await page.locator("#password").fill("browser-test-password"); await page.locator("#loginForm button.primary").click(); await expect(page.locator("#app")).toBeVisible();
   const root = page.locator('.settings-sec[data-sec="adressen"]'), dlg = page.locator("dialog[open]");
-  await page.goto("/#instellingen/mensen"); await page.locator('.settings-sec:not([hidden]) a[href="#instellingen/adressen"]').click();
+  await page.goto("/#instellingen/maildomein"); await page.locator('.settings-sec:not([hidden]) a[href="#instellingen/adressen"]').click();
   const adres = async (local: string, wie: string) => { await root.locator('[data-nieuw="adres"]').click(); await dlg.locator("[name=local]").fill(local); await dlg.locator("[name=wie]").selectOption({ label: wie }); };
   await adres("sanne", "Sanne <b>"); await dlg.locator("button.primary").click(); await expect(dlg.locator(".error")).toContainText("al in gebruik"); await foto(page, "adres-nieuw");
   await dlg.locator("[name=local]").fill("info"); await dlg.locator("button.primary").click(); await expect(dlg).toHaveCount(0); await expect(root).toContainText("info@browser.test"); await expect(root).toContainText("Sanne <b>");
