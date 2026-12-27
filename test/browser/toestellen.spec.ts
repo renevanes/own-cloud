@@ -1,5 +1,5 @@
 /** Toestellen: afsluiten vanaf een ander toestel, en wat er dan met de browser gebeurt die dicht ging. */
-import { test, expect, type Browser, type Page } from "@playwright/test";
+import { test, expect, type APIRequestContext, type Browser, type Page } from "@playwright/test";
 import { ADRES } from "./adres.js";
 import { bewaard, klaargezet, naar, past } from "./toestel.js";
 import { volgLaden } from "../helpers/kaders.js";
@@ -9,15 +9,15 @@ const inloggen = async (page: Page, user: string, password: string) => {
   await page.locator("#password").fill(password); await page.locator("#loginForm button.primary").click(); await expect(page.locator("#app")).toBeVisible();
 };
 const ander = async (browser: Browser, opties = {}) => { const page = await (await browser.newContext({ baseURL: ADRES, locale: "nl-NL", timezoneId: "Europe/Amsterdam", ...opties })).newPage(); await page.addInitScript(volgLaden); return page; };
-/** De proefserver begint met een inlog die van geen browser is; die telt hier niet mee. */
-const alleenHier = (page: Page) => page.evaluate(() => fetch("/api/security/sessions/revoke-others", { method: "POST", headers: { "content-type": "application/json", "idempotency-key": crypto.randomUUID() }, body: "{}" }).then((r) => { if (!r.ok) throw new Error(String(r.status)); }));
+/** De proefserver begint met een inlog die van geen browser is; die telt hier niet mee. Hij gaat weg vóór er iemand inlogt: anders vraagt een pagina die nog laadt net iets met de inlog van daarvoor. */
+const begin = async (request: APIRequestContext) => { const { token } = await (await request.post("/__test/reset")).json(); expect((await request.post("/api/logout", { headers: { authorization: `Bearer ${token}` } })).ok()).toBeTruthy(); };
 const sec = (page: Page) => page.locator('.settings-sec[data-sec="toestellen"]');
 /** Een uitklapblok openen, ook als de lijst net opnieuw wordt getekend. */
 const blok = (page: Page, naam: string) => expect(async () => { const d = sec(page).locator(`details[data-fold="${naam}"]`); if (!(await d.evaluate((e) => (e as HTMLDetailsElement).open, undefined, { timeout: 1000 }))) await d.locator("summary").click({ timeout: 1000 }); await page.waitForTimeout(150); expect(await d.evaluate((e) => (e as HTMLDetailsElement).open, undefined, { timeout: 1000 })).toBe(true); }).toPass({ timeout: 15_000 });
 
 test("een ander toestel afsluiten: het wist zich en zegt wie het deed", async ({ page, browser, request }) => {
-  const errors: string[] = []; page.on("pageerror", (e) => errors.push(e.message)); expect((await request.post("/__test/reset")).ok()).toBeTruthy();
-  await page.setViewportSize({ width: 390, height: 780 }); await page.addInitScript(volgLaden); await inloggen(page, "owner", "browser-test-password"); await alleenHier(page);
+  const errors: string[] = []; page.on("pageerror", (e) => errors.push(e.message)); await begin(request);
+  await page.setViewportSize({ width: 390, height: 780 }); await page.addInitScript(volgLaden); await inloggen(page, "owner", "browser-test-password");
   const laptop = await ander(browser), fouten: string[] = []; laptop.on("pageerror", (e) => fouten.push(e.message)); await inloggen(laptop, "owner", "browser-test-password");
   // Op de laptop staat iets bewaard om zonder verbinding te openen, en er wacht nog een wijziging.
   await laptop.evaluate(async () => { localStorage.setItem("iets-van-mij", "1"); await (indexedDB.open("kluis", 1), null); });
@@ -42,7 +42,7 @@ test("een ander toestel afsluiten: het wist zich en zegt wie het deed", async ({
 });
 
 test("de eigenaar en een ander: pas te zien als die ander het goed vindt", async ({ page, browser, request }) => {
-  expect((await request.post("/__test/reset")).ok()).toBeTruthy(); await page.setViewportSize({ width: 390, height: 780 }); await page.addInitScript(volgLaden); await inloggen(page, "owner", "browser-test-password");
+  await begin(request); await page.setViewportSize({ width: 390, height: 780 }); await page.addInitScript(volgLaden); await inloggen(page, "owner", "browser-test-password");
   const namen = ["José", "Tim", ...Array.from({ length: 10 }, (_, i) => `Collega ${i + 1}`)];
   await page.evaluate(async (l) => { for (const [i, name] of l.entries()) await fetch("/api/users", { method: "POST", headers: { "content-type": "application/json", "idempotency-key": crypto.randomUUID() }, body: JSON.stringify({ name, localpart: `lid${i}`, password: "wachtwoord-van-lid-1" }) }); }, namen);
   const jose = await ander(browser, { viewport: { width: 390, height: 780 } }); await inloggen(jose, "lid0", "wachtwoord-van-lid-1");
@@ -59,7 +59,7 @@ test("de eigenaar en een ander: pas te zien als die ander het goed vindt", async
 });
 
 test("de app wist alles terwijl de pagina op de achtergrond nog leeft: daarna gewoon weer verbinden", async ({ page, request }) => {
-  await page.addInitScript(() => { (window as any).EigenPhone = { info: () => "null" }; }); expect((await request.post("/__test/reset")).ok()).toBeTruthy(); await inloggen(page, "owner", "browser-test-password"); await klaargezet(page);
+  await page.addInitScript(() => { (window as any).EigenPhone = { info: () => "null" }; }); await begin(request); await inloggen(page, "owner", "browser-test-password"); await klaargezet(page);
   // Zoals Clouds.koppelLos: de cookies en wat de pagina's bewaarden gaan weg, maar de service worker loopt nog.
   await page.goto("about:blank"); const cdp = await page.context().newCDPSession(page); await cdp.send("Storage.clearDataForOrigin", { origin: ADRES, storageTypes: "indexeddb,local_storage" }); await cdp.detach(); await page.context().clearCookies();
   await inloggen(page, "owner", "browser-test-password"); await klaargezet(page); expect((await bewaard(page)).length).toBeGreaterThan(0);

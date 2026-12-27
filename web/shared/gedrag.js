@@ -15,8 +15,9 @@ export function maakKeuzes({ api, me, root, id, standaard, teken, na }) {
     if (root.hidden) return;
     teken(tekst); const nu = alles(); for (const el of root.querySelectorAll("[name]")) el.value = nu[el.name];
   }
-  /** Lukt het niet, dan staat er weer wat er stond. */
+  /** Lukt het niet, dan staat er weer wat er stond. "Opgeslagen." van de vorige keuze gaat eerst weg: die van nu is nog onderweg. */
   async function bewaar(wijziging, klaar) {
+    const stand = root.querySelector("[role=status]"); if (stand) stand.textContent = "";
     try { eigen = (await api(`/api/settings/${id}`, { method: "PUT", body: wijziging }))[id]; void api("/api/me").catch(() => {}); /* zo kent de app je keuze ook zonder verbinding */ na(wijziging); if (klaar) { toon(); klaar(); } else root.querySelector("[role=status]").textContent = "Opgeslagen."; }
     catch (err) { toon(); melding(err.message); }
   }
