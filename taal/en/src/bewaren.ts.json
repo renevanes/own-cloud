@@ -31,5 +31,7 @@
  "Een dag": "One day",
  "Een week": "A week",
  "Hoe lang verplaatsen naar een andere omgeving terug kan": "How long a move to another space can be undone",
- "Zo lang staat bij Verplaatsen wat je van werk naar privé bracht, of andersom, met een knop om het terug te zetten.": "For this long, Move shows what you brought from work to private, or the other way round, with a button to put it back."
+ "Zo lang staat bij Verplaatsen wat je van werk naar privé bracht, of andersom, met een knop om het terug te zetten.": "For this long, Move shows what you brought from work to private, or the other way round, with a button to put it back.",
+ "Hoe lang je ziet welke prijzen veranderden": "How long you see which prices changed",
+ "Je cloud onthoudt wanneer een aanbieder een prijs wijzigde. Je ziet het bij Prijzen.": "Your cloud remembers when a provider changed a price. You see it under Prices."
 }

@@ -14,5 +14,6 @@
  "dns hetzner {0}": "dns hetzner {0}",
  "Hetzner Cloud": "Hetzner Cloud",
  "Hetzner Object Storage": "Hetzner Object Storage",
- "Hetzner DNS": "Hetzner DNS"
+ "Hetzner DNS": "Hetzner DNS",
+ "Hetzner laat je verbruik alleen in de eigen console zien, niet aan andere programma's. Je cloud rekent het daarom zelf uit.": "Hetzner only shows your usage in its own console, not to other programs. Your cloud therefore works it out itself."
 }

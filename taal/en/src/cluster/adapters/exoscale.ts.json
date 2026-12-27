@@ -32,5 +32,6 @@
  "Exoscale accepteert deze sleutel niet voor DNS": "Exoscale does not accept this key for DNS",
  "Zone {0} aanmaken bij Exoscale mislukt (heb je een DNS-abonnement?): {1}": "Creating zone {0} at Exoscale failed (do you have a DNS subscription?): {1}",
  "Exoscale SOS": "Exoscale SOS",
- "Exoscale DNS": "Exoscale DNS"
+ "Exoscale DNS": "Exoscale DNS",
+ "Exoscale geeft wel aantallen door, maar geen bedragen. Je cloud rekent het daarom zelf uit.": "Exoscale passes on quantities but no amounts. Your cloud therefore works it out itself."
 }

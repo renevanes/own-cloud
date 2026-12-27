@@ -39,7 +39,8 @@ import { KOPIE, koppelKopie } from "./kopie.js";
 import { laatAdresVolgen, vergelijkDns } from "./adresvolgt.js";
 import { kijkOpslagsoorten } from "./opslagsoorten.js";
 import { proefOvername } from "./overname.js";
-import { zetReserveAan } from "./reserve.js";
+import { laatVerbruikLezen } from "./rekeninglezen.js";
+import { APP, zetReserveAan } from "./reserve.js";
 import { scw, scwProject } from "./extras.js";
 import { inlogbewijs, EXTRA, SLEUTEL, TWEEDE, TWEEDE_BUCKET, metGeduld, openSleutel, slot, tweedeConfig, verpakSleutel, vraagServer, webserverKlaar, zoekExtra, type Actie, type Antwoord, type Opties } from "./mijncloud-basis.js";
 
@@ -48,7 +49,7 @@ const NAAM = { upcloud: "UpCloud", scaleway: "Scaleway" };
 const CLUSTER = "mijn-cloud", ZONE = "nl-ams-1";
 const stad = (region: string | null) => ["scaleway", "hetzner", "upcloud"].flatMap((a) => getAdapter(a)!.servers!.regions).find((r) => r.id === region)?.city ?? "Amsterdam";
 /** Alles wat met een reserve ernaast nog kan. */
-const MET_RESERVE: Actie[] = ["status", "reserve-herstarten", "reserve-herstellen", "reserve-vervangen", "reserve-schone-schijf", "oude-schijf-weg", "hoofd-bijwerken", "reserve", "reserve-upcloud", "tweede-opslag", "kopie-upcloud", "overname-proef", "adres-volgt", "dns-vergelijken", "opslagsoorten", "pasje-aan", "noodsleutel-aan"];
+const MET_RESERVE: Actie[] = ["status", "reserve-herstarten", "reserve-herstellen", "reserve-vervangen", "reserve-schone-schijf", "oude-schijf-weg", "hoofd-bijwerken", "reserve", "reserve-upcloud", "tweede-opslag", "kopie-upcloud", "overname-proef", "adres-volgt", "dns-vergelijken", "opslagsoorten", "verbruik-lezen", "pasje-aan", "noodsleutel-aan"];
 type Uitkomst = { domein: string | null; draait: boolean; wachtOpDns?: boolean; ip?: string; reserveIp?: string; gezondheid?: string[] };
 
 /** Staat er in de kopie bij Scaleway meer dan één server? Dan kan de hoofdcloud ook bij UpCloud staan. */
@@ -296,6 +297,10 @@ export async function wissel(actie: Actie, o: Opties): Promise<Uitkomst | null> 
       if (!ok) throw new Error("Je cloud antwoordt nu niet; er is niets veranderd. Kies 'status'.");
       await laatAdresVolgen({ adres: o.adres, c, masterKey, sleutels: o.dnsSleutels, vraag: (body) => vraag(oudIp!, host, BACKUP_ROUTE, body), log: o.log, wachtMs: wacht, maxWachtMs: o.maxWachtMs ?? 10 * 60_000 });
       return { domein, draait: true };
+    }
+    if (actie === "verbruik-lezen") {
+      await laatVerbruikLezen({ geheim: sleutel.secretKey, project, cloud: (c.providers.scaleway as { secretKey?: string } | undefined)?.secretKey, app: APP, log: o.log, wachtMs: wacht });
+      return { domein, draait: ok };
     }
     if (actie === "opslagsoorten") return { domein, draait: await kijkOpslagsoorten(c.stores, o.log) };
     if (actie === "overname-proef") {

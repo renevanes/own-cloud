@@ -18,6 +18,12 @@ test("kosten op de telefoon: kort scherm, budget, vaste kosten en budget per per
   await expect(root.locator('[role="meter"]')).toHaveAttribute("aria-valuenow", "90"); await expect(root.locator(".kosten-kop")).toContainText("2,00 over van je budget");
   await root.locator("summary", { hasText: "Vaste kosten" }).click(); await root.locator("#postForm input[name=naam]").fill("Domein <i>"); await root.locator("#postForm input[name=bedrag]").fill("36"); await root.locator("#postForm button").click();
   await expect(root.locator(".kosten-kop")).toContainText("1,00 boven je budget"); await expect(root).toContainText("Domein <i>");
+  // Het verbruik bij één aanbieder, per maand en per soort.
+  await root.locator("summary", { hasText: "Per aanbieder" }).click(); await root.locator('[data-aanbieder="upcloud"]').click();
+  await expect(page.locator("dialog[open] [data-maand]")).toContainText("Opslag"); await expect(page.locator("dialog[open] [data-maand]")).toContainText("4,50"); await expect(page.locator("dialog[open]")).toContainText("Je tegoed is € 6,00");
+  if (process.env.SCHERM) await page.screenshot({ path: `${process.env.SCHERM}/verbruik.png` });
+  await page.locator("dialog[open] select").selectOption({ index: 1 }); await expect(page.locator("dialog[open] [data-maand]")).toContainText("17,25"); await page.locator("dialog[open]").getByRole("button", { name: "Sluiten" }).click(); await expect(page.locator("dialog[open]")).toHaveCount(0);
+  await root.locator("summary", { hasText: "Eerdere maanden" }).click(); await expect(root).toContainText("Volgens UpCloud");
   await root.locator("summary", { hasText: "Per persoon" }).click(); await root.getByRole("button", { name: "Budget voor Sanne <b>" }).click();
   await page.locator("dialog input[name=budget]").fill("5,50"); await page.locator("dialog[open] button.primary").click();
   await expect(page.locator("dialog[open]")).toHaveCount(0); await expect(root).toContainText("budget € 5,50");

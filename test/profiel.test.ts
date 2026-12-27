@@ -145,12 +145,13 @@ test("vanzelf: eerst aankondigen, een dag wachten, tegenhouden kan, en zonder au
   await import("../src/server.js");
   const { registerAdapter } = await import("../src/cluster/adapters.js");
   const { default: Database } = await import("better-sqlite3");
-  const { profielRonde, opnieuwAfwegen, vergeetPrijzen, HAND } = await import("../src/cluster/profiel.js");
+  const { profielRonde, opnieuwAfwegen, HAND } = await import("../src/cluster/profiel.js");
   let prijs = 5;
   t.after(registerAdapter({ id: "proef", name: "Proef", owner: "", home: "NL", signupUrl: "", keyHelp: "", fields: [], testOnly: true, servers: {
     regions: [{ id: "a", label: "A", city: "Aa", country: "NL" }, { id: "b", label: "B", city: "Bee", country: "DE" }],
     create: () => { throw new Error("niet echt"); }, fetchSizes: async (_f, r) => [{ size: "s", label: "", ramGb: 512, cpus: 1, monthly: r === "a" ? prijs : 20 }] } }));
-  const db = new Database(":memory:");
+  const db = new Database(":memory:"), vergeetPrijzen = () => db.exec("UPDATE prijslijsten SET nagekeken = 1");
+  db.exec((await import("../src/migraties/202612271633-prijzen.js")).default.sql);
   db.exec("CREATE TABLE cluster_jobs (id TEXT, type TEXT, params TEXT, state TEXT, status TEXT, after TEXT, error TEXT, attempts INTEGER DEFAULT 0, created INTEGER, updated INTEGER)");
   const inst = new Map<string, string>(), events: string[] = [];
   const nodes = [{ id: "n1", kind: "data", provider: "proef", region: "b", size: "s", country: "DE", server_id: "1", status: "ready", monthly_cost: 20 }];

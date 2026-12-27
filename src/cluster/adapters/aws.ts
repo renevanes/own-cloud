@@ -275,6 +275,7 @@ export const aws: ProviderAdapter = {
     create: (f) => new AwsProvider(f as never),
     fetchSizes: (f, region) => awsSizes(f as never, region),
     check: awsCheck,
+    accountUitleg: "Bij Amazon kost elke vraag naar je verbruik geld, en het antwoord is in dollars. Kijk daarvoor in je account bij Amazon.",
   },
   storage: {
     name: "Amazon S3",
