@@ -6,7 +6,7 @@ test("betaallink bij een factuur: koppelen, vanzelf in de mail, tonen en stoppen
   const foto = async (n: string) => { if (process.env.PLAATJES) { await page.waitForTimeout(300); await page.screenshot({ path: `${process.env.PLAATJES}/bl-${n}.png` }); } };
   await doe("put", "/api/gebruik", { soort: "zelfstandige" });
   await doe("put", "/api/facturen/bedrijf", { naam: "Studio Rene", straat: "Kerkstraat 5", postcode: "3511 AB", plaats: "Utrecht", kvk: "12345678", btw: "NL123456789B01", iban: "NL91 ABNA 0417 1643 00" });
-  const k = await doe("post", "/api/klanten", { naam: "Bakkerij Jansen", adressen: ["jan@outside.test"], plaats: "Dorpsstraat 1, 1234 AB Zeist" }), f = await doe("post", "/api/facturen", { klant: k.id }), dag = new Date().toISOString().slice(0, 10);
+  const k = await doe("post", "/api/klanten", { naam: "Bakkerij Jansen", adressen: ["jan@outside.test"], plaats: "Dorpsstraat 1, 1234 AB Zeist" }), f = await doe("post", "/api/facturen", { klant: k.id }), dag = new Date().toLocaleDateString("sv-SE");
   await doe("patch", `/api/facturen/${f.id}`, { regels: [{ tekst: "Advies", aantal: 10000, eenheid: "stuk", prijs: 10000, btw: "hoog" }] }); await doe("post", `/api/facturen/${f.id}/definitief`, { vandaag: dag });
   await page.setViewportSize({ width: 390, height: 780 }); await page.goto(`/#werk/factuur/${f.id}`); await page.locator("#password").fill("browser-test-password"); await page.locator("#loginForm button.primary").click();
   const dlg = page.locator("#werkDlg"), knop = page.locator('[data-fdoe="link"]');

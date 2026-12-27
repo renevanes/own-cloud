@@ -1,0 +1,8 @@
+{
+ "Wachten tot hij terug is": "Wait until it is back",
+ "Vervangen na 4 uur": "Replace after 4 hours",
+ "Vervangen na een dag": "Replace after a day",
+ "Vervangen na een week": "Replace after a week",
+ "Als een eigen server niet meer reageert": "When your own server stops responding",
+ "Je krijgt altijd bericht. Bij vervangen huurt je cloud een server bij een van je aanbieders; die kost geld zolang hij draait. Op je eigen machine wordt niets gewist.": "You are always notified. When replacing, your cloud rents a server from one of your providers; it costs money as long as it runs. Nothing is erased on your own machine."
+}

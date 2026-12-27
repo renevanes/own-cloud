@@ -20,6 +20,8 @@ export interface StoreConfig {
   secretKey?: string;
   pathStyle?: boolean;
   prefix?: string;
+  /** Naam van een eigen machine met een back-up (eigenopslag.ts). De lijn is dan http: er gaat alleen versleutelde inhoud over, nooit een programma. */
+  eigen?: string;
   // fs (NAS, USB-schijf, tests)
   dir?: string;
 }

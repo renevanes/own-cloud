@@ -306,6 +306,8 @@ input[type=search]:focus { background-color: var(--panel); }
 .kopie input { flex: 1; min-width: 0; }
 .files-soort { display: flex; gap: 6px; margin: 10px 0; }
 .files-soort [aria-pressed=true] { background: var(--accent-soft); color: var(--accent); }
+.eigen-eis { width: 100%; border-collapse: collapse; margin: 0 0 12px; font-size: .95em; }
+.eigen-eis th, .eigen-eis td { text-align: left; padding: 6px 8px 6px 0; border-bottom: 1px solid var(--border); vertical-align: top; }
 .files-stappen { margin: 0 0 12px; padding-left: 20px; display: grid; gap: 4px; }
 .deel-rij { display: flex; align-items: center; gap: 10px; padding: 8px 12px; }
 .deel-rij .grow { min-width: 0; display: grid; overflow-wrap: anywhere; }

@@ -117,6 +117,7 @@ import { opslagRoutes } from "./opslag/index.js";
 import { startDruk, zwaarRonde } from "./druk.js";
 import { installAfronden } from "./afronden.js";
 import "./druktijd.js";
+import "./cluster/eigenregels.js";
 import "./drukmelding.js";
 import { startInpakken } from "./opslag/inpakken.js";
 import { capabilityRoutes } from "./capabilities.js";

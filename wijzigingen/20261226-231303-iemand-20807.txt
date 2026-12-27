@@ -1,0 +1,1 @@
+Kies je vangnet bij het bijwerken: een tijdelijke extra server in hetzelfde datacenter of bij een andere cloud neemt het even over. Heb je maar één server, dan blijft je cloud zo bereikbaar. Je profiel doet een voorstel, met wat het ongeveer kost

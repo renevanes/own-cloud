@@ -1,5 +1,19 @@
 [
   {
+    "version": "1.208",
+    "date": "2026-12-27",
+    "changes": [
+      "Eigen servers: laat je cloud op je eigen machine draaien, als hoofdcloud, reserve of scheidsrechter. Je vindt het bij Mijn cloud, Servers en aanbieders.",
+      "Per rol zie je vooraf wat je nodig hebt: processor, geheugen, schijf, internet en open poorten.",
+      "Je cloud draait op een nieuwere basis (Node 26 en Debian 13), die tot 2029 beveiligingsupdates krijgt.",
+      "Je back-up kan nu ook op een eigen server of NAS staan. In de app zie je wat de machine nodig heeft en krijg je één opdracht om hem aan te sluiten.",
+      "Profiel rekent mee met je eigen servers, je eigen back-up en je kopie thuis, en waarschuwt als alles op dezelfde plek staat.",
+      "Bij een eigen server die uitvalt kies je zelf wat er gebeurt: wachten tot hij terug is, of na een tijd vervangen door een gehuurde",
+      "Bij een back-up op een eigen machine kies je hoe lang oude back-ups blijven staan",
+      "Het scherm Eigen servers legt uit hoe het werkt en waar je elke keuze aanpast"
+    ]
+  },
+  {
     "version": "1.207",
     "date": "2026-12-27",
     "changes": [
