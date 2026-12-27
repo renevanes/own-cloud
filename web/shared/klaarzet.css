@@ -1,0 +1,27 @@
+/* Wat de assistent klaarzet: het overzicht op Vandaag (features/ochtend.js), mail die op je antwoord wacht, en een voorstel voor een antwoord (features/voorstel.js). */
+.ochtend { display: grid; grid-template-columns: minmax(0, 1fr) auto; padding: 10px 14px; border-radius: var(--radius); background: var(--accent-soft); }
+.ochtend:not(:has(.ochtend-tekst)) { padding: 0; background: none; }
+.ochtend-tekst { margin: 0; line-height: 1.45; overflow-wrap: anywhere; }
+.ochtend .icoonknop { width: 40px; min-height: 40px; margin: -8px -10px -8px 4px; border: 0; background: none; }
+.ochtend [data-wacht] { grid-column: 1 / -1; justify-self: start; margin: 0 0 -6px -8px; padding: 6px 8px; border: 0; background: none; color: var(--accent); font-weight: 600; text-align: left; white-space: normal; }
+
+.wacht-lijst > li { display: block; }
+.wacht-lijst .file-row small { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; white-space: normal; }
+.wacht-lijst > .weg .file-row { opacity: .5; }
+.wacht-lijst .row-actions { margin: 0 0 8px 52px; }
+
+.voorstel-vraag { margin: 0 0 6px; padding-left: 10px; border-left: 3px solid var(--line); overflow-wrap: anywhere; }
+.voorstel-vrij { display: flex; align-items: center; gap: 6px; margin: 0 0 6px; } .voorstel-vrij[hidden] { display: none; }
+.voorstel .voorstel-keuzes { margin: 8px 0; }
+.voorstel-keuzes [aria-pressed=true] { border-color: var(--accent); background: var(--accent-soft); font-weight: 600; }
+.voorstel .voorstel-zelf { display: flex; gap: 8px; } .voorstel-zelf input { flex: 1; min-width: 0; }
+.voorstel-hoe { display: flex; gap: 8px; margin: 8px 0; } .voorstel-hoe select { flex: 1; min-width: 0; }
+.voorstel-uit { margin: 8px 0; padding: 12px 14px; border: 1px solid var(--line); border-radius: var(--radius); white-space: pre-wrap; overflow-wrap: anywhere; }
+.voorstel .error:empty { display: none; }
+/* De knoppen blijven in beeld, ook als het voorstel langer is dan het venster. */
+.dlg .voorstel-doen { position: sticky; bottom: 0; margin-top: 8px; padding-top: 6px; background: var(--panel); box-shadow: 0 18px var(--panel); }
+.voorstel-doen .row { justify-content: flex-end; } .voorstel-doen p { margin: 0 0 6px; }
+@media (max-width: 900px) {
+  /* Een lang overzicht mag de rest van de dag niet van het scherm duwen. */
+  .ochtend-tekst { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 6; overflow: hidden; }
+}

@@ -1,12 +1,12 @@
 // Bij een bericht: zet deze afspraak in je agenda, maak er een taak van, of open de klant (web/shared/mailidee.js). Eén tik opent een ingevuld venster.
 import { icoon } from "/shared/iconen.js";
-import { ideeen } from "/shared/mailidee.js";
+import { ideeen, isAutomaat } from "/shared/mailidee.js";
 import { melding } from "./melding.js";
 import { wanneer } from "./vandaag.js";
 
 function maak({ api, esc, me }, delen) {
-  const AUTOMAAT = /^(?:no-?reply|do-?not-?reply|noreply|mailer-daemon|postmaster|notifications?|nieuwsbrief|newsletter)[@+._-]/i, werkAan = () => !!me()?.onderdelen?.includes("werk");
-  const mens = (m) => ["inbox", "archive"].includes(m.folder) && m.from_addr && !m.geblokkeerd && !AUTOMAAT.test(m.from_addr) && m.from_addr.toLowerCase() !== me()?.address?.toLowerCase();
+  const werkAan = () => !!me()?.onderdelen?.includes("werk");
+  const mens = (m) => ["inbox", "archive"].includes(m.folder) && m.from_addr && !m.geblokkeerd && !isAutomaat(m.from_addr) && m.from_addr.toLowerCase() !== me()?.address?.toLowerCase();
   const deel = {
     plek: () => '<div class="chips mailideeen" hidden></div>',
     async vul(m) {

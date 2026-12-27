@@ -38,7 +38,8 @@ const REGELS = [
   ["vink", /^(dat was ik|goedgekeurde adressen|nu afronden|onthouden)$/],
   ["terugdraai", /^teruggaan$/],
   ["vink", /^(ik deed het zelf al$|akkoord, )/],
-  ["antwoord", /^teruggeven$/],
+  ["antwoord", /^(teruggeven|zet in mijn antwoord)$/],
+  ["assistent", /^voorstel\b/],
   ["personen", /^(samen met collega.s$|eén collega schrijft|\d+ collega.s schrijven)/],
   ["schrijf", /^zelf invullen$/],
   ["bestand", /^(bestanden kiezen|afschrift kiezen)$/],
@@ -47,7 +48,7 @@ const REGELS = [
   ["ververs", /^weer openzetten$/],
   ["wissel", /^overdragen|^overdragen en sluiten$/],
   ["oog", /^meekijken/],
-  ["sluit", /^(overgeslagen|niet doen|niets overdragen|nu stoppen|niet dezelfde)$/],
+  ["sluit", /^(overgeslagen|niet doen|niets overdragen|nu stoppen|niet dezelfde|hoeft niet)$/],
   ["vink", /^(dit is goed|ik ben er nog|opgeruimd)$/],
   ["schrijf", /^(hernoemen|bijstellen|zelf bijstellen)/],
   ["gezond", /^nakijken$/],
@@ -139,6 +140,7 @@ const REGELS = [
 /** Dezelfde iconen bij Engelse knoppen; de namen horen bij REGELS hierboven. */
 const ENGELS = [
   ["taken", /^jobs( and collective)?$/], ["personen", /^collective$/], ["plus", /^become a member$/], ["kosten", /^pledge$/], ["vink", /^agree(d)?$/],
+  ["assistent", /^(suggestion|ask for a proposal)$/], ["antwoord", /^put in my reply$/], ["sluit", /^not needed$/],
   ["vingerafdruk", /fingerprint/],
   ["wissel", /^hand over/], ["oog", /^look(ing)? along/], ["hulp", /^questions$/],
   ["ververs", /^(working|one moment|again|refresh|renew|resume|reopen|restart|\d+%)|try again|^new (link|recovery code)/],
