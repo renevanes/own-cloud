@@ -11,9 +11,9 @@ const BEWAARD = "van-telefoon-weg";
 function maak({ klapTelefoon }, delen) {
   const app = window.EigenPhone ?? null, tips = new Map(); let nu = null;
   const SOORT = {
-    agenda: { deel: "Agenda", tekst: "De agenda's van je telefoon staan hier nog niet bij.", mist: (i) => delen.telefoonagenda.kan && i.calendarIn?.on === false },
-    fotos: { deel: "Foto's en video's", tekst: "De foto's van je telefoon staan hier nog niet bij.", mist: (i) => i.backup?.photos === false },
-    contacten: { deel: "Contacten", tekst: "De contacten van je telefoon staan hier nog niet bij.", mist: () => delen.telefooncontacten.aanbod() },
+    agenda: { deel: "Agenda", tekst: "De agenda's van je telefoon ontbreken nog.", mist: (i) => delen.telefoonagenda.kan && i.calendarIn?.on === false },
+    fotos: { deel: "Foto's en video's", tekst: "De foto's van je telefoon ontbreken nog.", mist: (i) => i.backup?.photos === false },
+    contacten: { deel: "Contacten", tekst: "De contacten van je telefoon ontbreken nog.", mist: () => delen.telefooncontacten.aanbod() },
   };
   function maakTip(tab) {
     const { deel, tekst } = SOORT[tab], el = document.createElement("div"), vak = document.querySelector(`#tab-${tab}`), kop = vak.querySelector(":scope > h2");

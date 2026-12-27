@@ -23,9 +23,13 @@ const alsApp = (page: Page) => page.addInitScript(() => {
 test("in de app: geen knoppen cloud of telefoon meer, één regel wijst de weg en komt na sluiten niet terug", async ({ page }) => {
   await alsApp(page); await inloggen(page);
   for (const [tab, blok, tekst] of [["agenda", "Agenda", "De agenda's van je telefoon"], ["fotos", "Foto's en video's", "De foto's van je telefoon"], ["contacten", "Contacten", "De contacten van je telefoon"]] as const) {
-    await naar(page, tab); const tip = page.locator(`#tab-${tab} > .van-telefoon`); await expect(tip).toBeVisible(); await expect(tip).toContainText(`${tekst} staan hier nog niet bij.`); await expect(page.locator(".van-telefoon:visible")).toHaveCount(1);
+    await naar(page, tab); const tip = page.locator(`#tab-${tab} > .van-telefoon`); await expect(tip).toBeVisible(); await expect(tip).toContainText(`${tekst} ontbreken nog.`); await expect(page.locator(".van-telefoon:visible")).toHaveCount(1);
     await expect(page.locator(`#tab-${tab}`).getByRole("button", { name: /^(In je cloud|Op deze telefoon)$/ })).toHaveCount(0); await beeld(page, tab);
-    expect((await tip.boundingBox())!.height).toBeLessThanOrEqual(56); expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+    // Hooguit twee regels, ook op een smalle telefoon. Pas meten als het lettertype er is: het vervangende is breder.
+    for (const width of [360, 390]) {
+      await page.setViewportSize({ width, height: 780 }); await page.evaluate(() => document.fonts.ready.then(() => 0));
+      expect((await tip.boundingBox())!.height, `${tab} ${width}`).toBeLessThanOrEqual(56); expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+    }
     await tip.getByRole("link", { name: "Ophalen" }).click(); await expect(page.locator("#schermTitel")).toHaveText("Telefoon"); await expect(page.locator("#phoneApp details[open] > summary")).toContainText(blok);
   }
   // Aangezet: de regel is meteen weg. Gesloten: hij blijft weg, ook na opnieuw openen; de andere blijven staan.
