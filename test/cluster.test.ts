@@ -276,7 +276,7 @@ test("de slak: vermenigvuldigen, repliceren, failover, zelfherstel, fencing, bac
   });
 
   await t.test("10. brandoefening via de API slaagt voor beide opslagplaatsen", async () => {
-    const leader = await findLeader(h, token);
+    const leader = await findLeader(h, token), sinds = Date.now();
     const r = await bevestigd(h, leader, "/api/cluster/jobs", token, { type: "drill" });
     assert.equal(r.status, 200, r.text);
     const ev = await waitFor("drill-resultaat", async () => {
@@ -284,6 +284,13 @@ test("de slak: vermenigvuldigen, repliceren, failover, zelfherstel, fencing, bac
       return s.json?.events?.find((e: { kind: string }) => e.kind === "drill");
     }, 30_000);
     assert.match(ev.message, /geslaagd/, ev.message);
+    // En de uitslag van deze test staat leesbaar op het scherm Back-uptests. Vlak na de start testte de cloud zichzelf ook al, toen er nog niets in stond.
+    const laatste = await waitFor("uitslag op het scherm", async () => {
+      const s = (await api(leader.api_url, "/api/backuptests", { token })).json;
+      return s?.bezig === null && s.tests[0]?.at > sinds && s.tests[0];
+    }, 30_000);
+    assert.equal(laatste.ok, true); assert.equal(laatste.plekken.length, 2);
+    for (const p of laatste.plekken) { assert.ok(p.goed > 0 && p.goed === p.totaal, JSON.stringify(p)); assert.ok(p.inhoud.mails > 0 && p.duur >= 0 && p.tot > 0, JSON.stringify(p)); }
   });
 
   await t.test("10a. tijdmachine: verwijderde afspraak en foto terughalen", async () => {

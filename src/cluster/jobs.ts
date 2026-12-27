@@ -322,7 +322,7 @@ const STEPS: Record<JobType, Step> = {
 
   /** Brandoefening: herstel uit elke opslag apart en controleer alle bestanden gestreamd. */
   async drill(svc) {
-    const results: { store: string; ok: boolean; detail: string; seq?: number; lastTs?: number | null; durationMs: number; blobs?: BlobProof }[] = [];
+    const results: { store: string; ok: boolean; detail: string; seq?: number; lastTs?: number | null; durationMs: number; blobs?: BlobProof; inhoud?: Record<string, number> }[] = [];
     for (const st of svc.stores) {
       const t0 = Date.now();
       const tmp = fs.mkdtempSync(path.join(os.tmpdir(), "drill-"));
@@ -337,7 +337,7 @@ const STEPS: Record<JobType, Step> = {
         let blobs: BlobProof;
         try { blobs = await verifyRestoredBlobs(rdb, st, svc.keys.blobs!); } finally { rdb.close(); }
         const ok = blobs.missing === 0 && blobs.damaged === 0;
-        results.push({ store: st.name, ok, seq: r.seq, lastTs: r.lastTs, durationMs: Date.now() - t0, blobs,
+        results.push({ store: st.name, ok, seq: r.seq, lastTs: r.lastTs, durationMs: Date.now() - t0, blobs, inhoud: { mails: counts.messages, afspraken: counts.events, fotos: counts.photos, bestanden: counts.files },
           detail: `seq ${r.seq}, ${counts.messages} mails, ${counts.events} afspraken, ${counts.photos} foto's, ${counts.files} in Bestanden, ${blobs.checked}/${blobs.total} bestanden gecontroleerd${blobs.archief ? `, ${blobs.archief} in het archief` : ""}; ${blobs.missing} ontbreken, ${blobs.damaged} beschadigd` });
       } catch (e) {
         results.push({ store: st.name, ok: false, detail: (e as Error).message, durationMs: Date.now() - t0 });

@@ -76,7 +76,7 @@ export function createBewaking({ api, esc, section, houdBij }) {
     const knop = (doe, label, uit) => `<button type="button" class="ghost" data-doe="${doe}" ${uit ? "disabled" : ""}>${uit ? "Bezig" : label}</button>`;
     const rij = (naam, c, k) => li(naam, esc(c?.detail ?? ""), k);
     return `<ul class="feature-list">
-      ${b.cluster ? rij("Volledige back-up", check("backup.snapshot"), knop("backup", "Nu maken", bezig("snapshot"))) + rij("Back-uptest", check("backup.drill"), knop("test", "Nu testen", bezig("drill"))) + rij("Versie van je cloud", software, knop("bijwerken", "Bijwerken", bezig("update"))) : ""}
+      ${b.cluster ? rij("Volledige back-up", check("backup.snapshot"), knop("backup", "Nu maken", bezig("snapshot"))) + li("Back-uptest", `${esc(check("backup.drill")?.detail ?? "")} <a href="#instellingen/backuptests">Alle tests bekijken</a>`, knop("test", "Nu testen", bezig("drill"))) + rij("Versie van je cloud", software, knop("bijwerken", "Bijwerken", bezig("update"))) : ""}
       ${li("Alles controleren", gezond ? `Laatst om ${esc(tijd(gezond.checkedAt))}` : "", knop("controle", "Nu controleren"))}
       ${b.herstart ? li("Opnieuw starten", "Helpt als je cloud traag is of vastloopt. Hij is dan ongeveer een minuut weg.", knop("herstart", "Herstarten")) : ""}</ul>
       ${b.cluster ? "" : `<p class="muted">Deze cloud draait op één losse server. Back-ups en bijwerken regel je daar zelf.</p>`}`;

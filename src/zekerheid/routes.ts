@@ -30,6 +30,19 @@ function opslagBij(s: StoreConfig): string | null {
   return host.endsWith(".upcloudobjects.com") ? "upcloud" : host.endsWith(".your-objectstorage.com") ? "hetzner" : null;
 }
 
+/** Waar een opslag staat, in woorden voor mensen. */
+export function opslagPlek(svc: ClusterService, s: StoreConfig, nodes = svc.nodes("status = 'ready'"), alle = adapters()): Plek {
+  const werkt = svc.storeProgress.has(s.name);
+  if (s.eigen) {
+    // Staat hij achter hetzelfde internetadres als een eigen server, dan is het dezelfde plek.
+    const ip = (() => { try { return new URL(s.endpoint ?? "").hostname; } catch { return ""; } })(), buur = nodes.find((n) => n.ipv4 === ip && eigenPlek(n, nodes));
+    return { soort: "kopie", stad: buur ? eigenPlek(buur, nodes) : s.eigen, land: s.country ?? null, cloud: null, naam: `Eigen machine ${s.eigen}`, werkt };
+  }
+  const id = opslagBij(s), a = alle.find((x) => x.id === id), regio = a?.storage?.regions.find((r) => r.id === s.region && r.endpoint);
+  const upc = id === "upcloud" ? UPCLOUD_OPSLAG[s.region ?? ""] : undefined;
+  return { soort: "kopie", stad: upc?.[0] ?? regio?.label ?? null, land: upc?.[1] ?? s.country ?? regio?.country ?? null, cloud: id, naam: a?.name ?? "Eigen opslag", kaart: `${id}/${s.region}`, werkt };
+}
+
 export function plekkenVan(svc: ClusterService, now = Date.now()): Plek[] {
   const alle = adapters(), leider = svc.raft.status().leaderId;
   const nodes = svc.nodes("status = 'ready'");
@@ -41,17 +54,7 @@ export function plekkenVan(svc: ClusterService, now = Date.now()): Plek[] {
       werkt: n.id === svc.self.id || now - (svc.raft.peers.get(n.id)?.lastContact ?? 0) < STIL_MS,
     } as Plek;
   });
-  for (const s of svc.cfg.stores) {
-    if (s.eigen) {
-      // Staat hij achter hetzelfde internetadres als een eigen server, dan is het dezelfde plek.
-      const ip = (() => { try { return new URL(s.endpoint ?? "").hostname; } catch { return ""; } })(), buur = nodes.find((n) => n.ipv4 === ip && eigenPlek(n, nodes));
-      uit.push({ soort: "kopie", stad: buur ? eigenPlek(buur, nodes) : s.eigen, land: s.country ?? null, cloud: null, naam: `Eigen machine ${s.eigen}`, werkt: svc.storeProgress.has(s.name) });
-      continue;
-    }
-    const id = opslagBij(s), a = alle.find((x) => x.id === id), regio = a?.storage?.regions.find((r) => r.id === s.region && r.endpoint);
-    const upc = id === "upcloud" ? UPCLOUD_OPSLAG[s.region ?? ""] : undefined;
-    uit.push({ soort: "kopie", stad: upc?.[0] ?? regio?.label ?? null, land: upc?.[1] ?? s.country ?? regio?.country ?? null, cloud: id, naam: a?.name ?? "Eigen opslag", kaart: `${id}/${s.region}`, werkt: svc.storeProgress.has(s.name) });
-  }
+  for (const s of svc.cfg.stores) uit.push(opslagPlek(svc, s, nodes, alle));
   return uit;
 }
 
