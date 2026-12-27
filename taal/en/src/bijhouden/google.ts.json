@@ -4,5 +4,7 @@
  "Bij Google staat dit nog uit: {0}. Zet het aan in het project bij Google Cloud en meld je dan opnieuw aan.": "This is still turned off at Google: {0}. Turn it on in the project at Google Cloud and then sign in again.",
  "Google Calendar API": "Google Calendar API",
  "People API": "People API",
- "Google Tasks API": "Google Tasks API"
+ "Google Tasks API": "Google Tasks API",
+ "Voor je agenda's horen twee vinkjes bij elkaar. Meld je opnieuw aan en laat ze allebei aan staan, of zet ze allebei uit.": "Your calendars need two checkboxes that belong together. Sign in again and leave both on, or turn both off.",
+ "Je aanbieder moet dit bij Google nog aanzetten. Vraag het daar na.": "Your provider still has to turn this on at Google. Ask them about it."
 }

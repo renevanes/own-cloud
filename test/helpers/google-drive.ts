@@ -9,7 +9,7 @@ const G = "application/vnd.google-apps.", LEESADRES = "lezer@proef.iam.gservicea
 export const sleutelbestand = () => JSON.stringify({ type: "service_account", project_id: "proef", client_email: LEESADRES, private_key: paar.privateKey.export({ type: "pkcs8", format: "pem" }), token_uri: "https://elders.test/token" }, null, 2);
 export interface NepBestand { id: string; name: string; mimeType: string; parents?: string[]; modifiedTime: string; trashed?: boolean; data?: Buffer; canDownload?: boolean }
 export async function nepDrive(blad = 1000) {
-  const s = { geheim: "geheim-van-google", toegang: new Set<string>(), vernieuw: new Set<string>(), codes: new Set<string>(), terug: "", scope: "", bestanden: new Map<string, NepBestand>(), veranderd: [] as { fileId: string; removed?: boolean }[], opgehaald: [] as string[], anders: 0, blad, begin: 0,
+  const s = { geheim: "geheim-van-google", toegang: new Set<string>(), vernieuw: new Set<string>(), codes: new Map<string, string | null>(), ingetrokken: [] as string[], terug: "", scope: "", bestanden: new Map<string, NepBestand>(), veranderd: [] as { fileId: string; removed?: boolean }[], opgehaald: [] as string[], anders: 0, blad, begin: 0,
     /** apart gedrag: druk = 429, api = API staat uit, kapot = het bestand breekt af, tokens = de plek in de veranderingen geldt niet meer */
     /** Met dit adres gedeeld: nummer van het bestand of de map, en wie het deelde. */
     gedeeld: new Map<string, string>(), leest: new Set<string>(), sleutelGeldt: true, storing: "" as "" | "druk" | "api" | "kapot" | "tokens" };
@@ -28,9 +28,14 @@ export async function nepDrive(blad = 1000) {
           const t = `s${++n}`; s.scope = c.scope; s.toegang.add(t); s.leest.add(t); return geef(200, { access_token: t, expires_in: 3599 });
         }
         if (f.get("client_id") !== "client-1" || f.get("client_secret") !== s.geheim) return geef(401, { error: "invalid_client" });
-        if (f.get("grant_type") === "authorization_code") { if (!s.codes.delete(f.get("code")!) || f.get("redirect_uri") !== s.terug) return geef(400, { error: "invalid_grant" }); const v = `v${++n}`, t = `t${n}`; s.toegang.add(t); s.vernieuw.add(v); return geef(200, { access_token: t, refresh_token: v, expires_in: 3599, scope: s.scope, ...(/\bopenid\b/.test(s.scope) ? { id_token: `x.${Buffer.from(JSON.stringify({ email: "Ik@voorbeeld.test" })).toString("base64url")}.x` } : {}) }); }
+        if (f.get("grant_type") === "authorization_code") { const eist = s.codes.get(f.get("code")!), klopt = eist === null || eist === crypto.createHash("sha256").update(f.get("code_verifier") ?? "").digest("base64url"); if (!s.codes.delete(f.get("code")!) || !klopt || f.get("redirect_uri") !== s.terug) return geef(400, { error: "invalid_grant" }); const v = `v${++n}`, t = `t${n}`; s.toegang.add(t); s.vernieuw.add(v); return geef(200, { access_token: t, refresh_token: v, expires_in: 3599, scope: s.scope, ...(/\bopenid\b/.test(s.scope) ? { id_token: `x.${Buffer.from(JSON.stringify({ email: "Ik@voorbeeld.test" })).toString("base64url")}.x` } : {}) }); }
         // Net als bij de echte: bij het vernieuwen komt er geen nieuwe refresh_token.
         if (!s.vernieuw.has(f.get("refresh_token")!)) return geef(400, { error: "invalid_grant" }); const t = `t${++n}`; s.toegang.add(t); return geef(200, { access_token: t, expires_in: 3599 });
+      }
+      // Eén toegang intrekken haalt bij Google alles weg wat iemand aan dit project gaf.
+      if (u.pathname === "/revoke") {
+        const t = new URLSearchParams(Buffer.concat(delen).toString()).get("token") ?? ""; if (s.storing === "druk") return geef(503, {}); if (!s.vernieuw.has(t)) return geef(400, { error: "invalid_token" });
+        s.ingetrokken.push(t); s.vernieuw.clear(); for (const x of s.toegang) if (!s.leest.has(x)) s.toegang.delete(x); return geef(200, {});
       }
       if (req.method !== "GET") { s.anders++; return nee(403, "insufficientPermissions"); }
       if (!s.toegang.has(req.headers.authorization?.slice(7) ?? "")) return nee(401, "authError");
@@ -70,7 +75,7 @@ export async function nepDrive(blad = 1000) {
   const map = (id: string, name: string, in_ = "wortel") => zet(id, { name, in: in_, mimeType: `${G}folder` });
   const weg = (id: string) => { s.bestanden.delete(id); s.veranderd.push({ fileId: id, removed: true }); };
   /** Wat de browser doet: toestemming geven en teruggaan met een code. */
-  const log = (adres: string, zonder?: RegExp) => { const u = new URL(adres), code = `4/${crypto.randomUUID()}`; s.codes.add(code); s.terug = u.searchParams.get("redirect_uri")!; s.scope = u.searchParams.get("scope")!.split(" ").filter((x) => !zonder?.test(x)).join(" "); return `${new URL(s.terug).pathname}?${new URLSearchParams({ code, state: u.searchParams.get("state")! })}`; };
+  const log = (adres: string, zonder?: RegExp) => { const u = new URL(adres), code = `4/${crypto.randomUUID()}`; s.codes.set(code, u.searchParams.get("code_challenge")); s.terug = u.searchParams.get("redirect_uri")!; s.scope = u.searchParams.get("scope")!.split(" ").filter((x) => !zonder?.test(x)).join(" "); return `${new URL(s.terug).pathname}?${new URLSearchParams({ code, state: u.searchParams.get("state")! })}`; };
   /** Delen met het leesadres, of daarmee stoppen (wie = null). */
   const deel = (id: string, wie: string | null = "Ik@voorbeeld.test") => { if (wie) s.gedeeld.set(id, wie); else s.gedeeld.delete(id); s.veranderd.push({ fileId: id }); };
   return { staat: s, account, basis, zet, map, weg, deel, log, dicht: () => { server.closeAllConnections(); server.close(); } };

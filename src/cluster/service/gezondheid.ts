@@ -4,6 +4,7 @@ import { lastSeq } from "../changelog.js";
 import { voorkeur } from "../profiel.js";
 import * as updates from "../updates.js";
 import { place } from "../places.js";
+import { dienstAdres } from "../dienstadres.js";
 import { kostenControles, kostenRonde, overzicht } from "../../kosten.js";
 import { firewalls, protectable } from "../firewall.js";
 import { domain } from "../../adres.js";
@@ -117,27 +118,21 @@ export async function healthRound(cluster: ClusterService) {
 export async function stuurCijfers(cluster: ClusterService) {
   const r = dienst(cluster), { verstuurVerslag } = await import("../../cijfers/index.js");
   await verstuurVerslag(r && (async (v) => {
-    const res = await request(`${r.url.replace(/\/$/, "")}/v1/orders/${r.orderId}/gebruik`, { method: "POST", headers: { "content-type": "application/json", authorization: `Token ${r.token}` }, body: JSON.stringify(v), headersTimeout: 15_000, bodyTimeout: 15_000 });
+    const res = await request(`${r.url}/v1/orders/${r.orderId}/gebruik`, { method: "POST", headers: { "content-type": "application/json", authorization: `Token ${r.token}` }, body: JSON.stringify(v), headersTimeout: 15_000, bodyTimeout: 15_000 });
     await res.body.dump(); return res.statusCode;
   }));
 }
 
 /** Bij welke aanbieder deze cloud hoort, en met welke toegang. */
-export function dienst(cluster: ClusterService): { url: string; orderId: string; token: string } | null {
-  const raw = cluster.getSetting("dienst_report");
-  if (!raw) return null;
-  let r: { url: string; orderId: string; token: string };
-  try { r = JSON.parse(raw); } catch { return null; }
-  return /^https?:\/\//.test(r.url ?? "") && /^[A-Za-z0-9_-]{4,64}$/.test(r.orderId ?? "") && /^[0-9a-f]{64}$/i.test(r.token ?? "") ? r : null;
-}
+export const dienst = (cluster: ClusterService) => dienstAdres(cluster.getSetting("dienst_report"));
 
 /**
  * Abonnement bij een aanbieder: technische gezondheid melden (versie, problemen, opslaggebruik, aantal gebruikers,
  * servers). Nooit inhoud. De aanbieder ziet zo een storing, en zijn klant krijgt er een bericht over.
  */
 export async function reportToDienst(cluster: ClusterService, checks: health.Check[]) {
-  const regels = await import("../../beleid/dienst.js"), r = dienst(cluster);
-  if (!r) { if (!cluster.getSetting("dienst_report")) regels.wisRegels(); return; }
+  const regels = await import("../../beleid/dienst.js"), { onthoudKnop } = await import("../../koppelingen/viadienst.js"), r = dienst(cluster);
+  if (!r) { if (!cluster.getSetting("dienst_report")) { regels.wisRegels(); onthoudKnop(null); } return; }
   const { countUsers, storageUsage } = await import("../../users.js");
   let storageUsedBytes = 0;
   for (const u of storageUsage().values()) storageUsedBytes += u.total;
@@ -147,10 +142,10 @@ export async function reportToDienst(cluster: ClusterService, checks: health.Che
     nodes: cluster.nodes().map((n) => ({ id: n.id, region: n.region, status: n.status })),
     recovery: cluster.recoveryInfo(), kent: regels.kent(),
   };
-  const res = await request(`${r.url.replace(/\/$/, "")}/v1/orders/${r.orderId}/health`, {
+  const res = await request(`${r.url}/v1/orders/${r.orderId}/health`, {
     method: "POST", headers: { "content-type": "application/json", authorization: `Token ${r.token}` }, body: JSON.stringify(body), headersTimeout: 15_000, bodyTimeout: 15_000,
   });
   const antwoord = await res.body.json().catch(() => null);
   if (res.statusCode >= 300) throw new Error(`aanbieder antwoordt ${res.statusCode}`);
-  regels.pasToe(antwoord);
+  regels.pasToe(antwoord); onthoudKnop(antwoord);
 }

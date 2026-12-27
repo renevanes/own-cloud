@@ -18,11 +18,12 @@ import { registreerSoort } from "../meldingen/soorten.js";
 import { registreerVertrek } from "../vertrek/index.js";
 import { stuur, stuurStroom, veiligAdres } from "../veiligophalen.js";
 import { zorgToegang } from "./aanmelden.js";
+import { trekAllesIn } from "./intrekken.js";
 import { type Soort, type Velden, type Dienst, dienst, fout, type Rij, veldenVan, type Koppeling, afgewezen } from "./basis.js";
 
 export const KOPPELINGEN_FEATURE = "koppelingen-v1";
 
-registreerVertrek({ id: "koppelingen", naam: "Koppelingen", tabellen: ["koppelingen"], eigen: true });
+registreerVertrek({ id: "koppelingen", naam: "Koppelingen", tabellen: ["koppelingen"], wissen: trekAllesIn, eigen: true });
 registreerSoort({ id: "cloud.koppeling", onderdeel: "cloud", naam: "Een koppeling werkt niet meer", uitleg: "Bijvoorbeeld omdat een sleutel is ingetrokken of verlopen.",
   doen: ["Open de koppeling. Daar staat wat er mis is.", "Meld je opnieuw aan, of vul een nieuwe sleutel in."], knop: "Naar Koppelingen",
   nu: ({ sleutel }) => {

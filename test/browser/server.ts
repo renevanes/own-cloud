@@ -82,7 +82,7 @@ const { fakeOidc } = await import("../helpers/fake-oidc.js"), idp = await fakeOi
 app.post<{ Body: Record<string, unknown> }>("/__test/bedrijf", async (req) => { idp.claims = req.body; return { url: idp.url }; });
 // Een nagebootste Google Drive, en toestemming geven zoals iemand dat bij Google doet.
 const { nepDrive, sleutelbestand } = await import("../helpers/google-drive.js"), { GOOGLE } = await import("../../src/gdrive/google.js"), drive = await nepDrive();
-Object.assign(GOOGLE, { aanmelden: `${drive.basis}/auth`, token: `${drive.basis}/token`, basis: drive.basis, mensen: drive.basis, taken: drive.basis });
+Object.assign(GOOGLE, { aanmelden: `${drive.basis}/auth`, token: `${drive.basis}/token`, intrekken: `${drive.basis}/revoke`, basis: drive.basis, mensen: drive.basis, taken: drive.basis });
 app.post("/__test/drive", async () => {
   drive.staat.bestanden.clear(); drive.staat.gedeeld.clear(); drive.map("huis", "Huis"); drive.map("tuin", "Tuin", "huis"); drive.map("foto", "Foto's");
   drive.zet("brief", { name: "Brief.txt", data: "beste" }); drive.zet("hyp", { name: "Hypotheek.txt", data: "rente", in: "huis" }); drive.zet("plant", { name: "Planten.txt", data: "roos", in: "tuin" }); drive.zet("kat", { name: "kat.jpg", mimeType: "image/jpeg", data: "miauw", in: "foto" });
@@ -102,6 +102,15 @@ app.post("/__test/nextcloud", async () => {
   nc.zet(p, "a.ics", event("a", "Vergadering", ":20260105T100000Z")); nc.zet(c, "k.vcf", kaart("k", "Karel Klein")); const project = schijf.map("Project"); schijf.map("Tekeningen", project); schijf.zet("Plan.txt", "plan", project); schijf.zet("Brief.txt", "beste"); schijf.map("Kluis").slot = true; ingelogd = () => { nc.staat.geeft = "app-1234"; nc.staat.ja = true; }; return { adres: nc.adres };
 });
 app.post<{ Body: { adres: string } }>("/__test/drive-ja", async (req) => ({ url: drive.log(req.body.adres) }));
+// Een aanbieder bij wie deze cloud hoort, met de knop voor Google open (src/broker/google.ts).
+let aanbieder: Awaited<ReturnType<typeof import("../helpers/dienst.js").proefDienst>> | undefined;
+app.post("/__test/google-knop", async () => {
+  const { proefDienst } = await import("../helpers/dienst.js"), { GOOGLE: BIJ_DIENST } = await import("../../src/broker/google.js"), { onthoudKnop } = await import("../../src/koppelingen/viadienst.js");
+  Object.assign(BIJ_DIENST, { aanmelden: `${drive.basis}/auth`, token: `${drive.basis}/token` }); aanbieder ??= await proefDienst({ BROKER_PRIVACY_URL: "https://aanbieder.test/privacy" });
+  const eigenaar = aanbieder.medewerker("eigenaar", `Eva${Date.now()}`).auth, k = aanbieder.klant(`klant${Date.now()}`); await aanbieder.ok("PUT", "/v1/admin/google", { stand: "aan", id: "client-1", geheim: drive.staat.geheim }, eigenaar);
+  setSetting("dienst_report", JSON.stringify({ url: aanbieder.url, orderId: k.order, token: k.cloud.slice(6) })); onthoudKnop(await aanbieder.ok("POST", `/v1/orders/${k.order}/health`, { healthy: true, storageUsedBytes: 1, users: 1, nodes: [] }, k.cloud));
+  return { dienst: aanbieder.url, eigenaar };
+});
 app.post<{ Body: { id: string; name: string; data: string } }>("/__test/drive-zet", async (req) => { drive.zet(req.body.id, req.body); return { ok: true }; });
 // En een nagebootst account van Microsoft: OneDrive en Outlook.
 const { nepOutlook } = await import("../helpers/outlook.js"), { MICROSOFT } = await import("../../src/gdrive/onedrive.js"), onedrive = await nepOutlook(50);

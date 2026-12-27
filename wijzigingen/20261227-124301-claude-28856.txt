@@ -1,0 +1,3 @@
+Aanbieders kunnen de knop "Doorgaan met Google" klaarzetten. Klanten halen dan hun agenda's, contacten en taken van Google op door alleen in te loggen. De knop blijft dicht tot Google hem heeft goedgekeurd.
+Eigen Cloud vraagt Google om minder: alleen je lijst met agenda's en je afspraken, niet meer om alles van je agenda's.
+Verwijder je een koppeling met Google, dan wordt Eigen Cloud ook bij Google zelf afgemeld.

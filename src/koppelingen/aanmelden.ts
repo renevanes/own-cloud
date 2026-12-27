@@ -14,6 +14,7 @@ import { db } from "../db.js";
 import { visitorKey } from "../net.js";
 import { checkRateLimit } from "../security/rateLimit.js";
 import { stuur } from "../veiligophalen.js";
+import { beginViaDienst, toegangViaDienst, viaDienst } from "./viadienst.js";
 import { afgewezen, alleDiensten, dicht, dienst, fout, veldenVan, type Dienst, type Rij, type Velden } from "./basis.js";
 
 export const TERUG = "/api/koppelingen/terug";
@@ -27,10 +28,10 @@ export function neemAanmeldingMee(nieuw: Velden, oud: Velden): Velden {
 }
 
 const vraagToegang = async (d: Dienst, v: Velden, wat: Record<string, string>) => { const t = await haalToegang(d, v, wat); return typeof t === "string" ? null : t; };
-/** Een app die Eigen Cloud zelf aanmeldde heeft geen geheim (apps.ts). Lukt het niet, dan komt terug wat de dienst als reden gaf. */
+/** Een app die Eigen Cloud zelf aanmeldde heeft geen geheim (apps.ts), en dat van je aanbieder voegt hij zelf toe (viadienst.ts). Lukt het niet, dan komt terug wat de dienst als reden gaf. */
 export async function haalToegang(d: Dienst, v: Velden, wat: Record<string, string>): Promise<Velden | string> {
-  const begin = Date.now(), r = await stuur(d.oauth!().token, { methode: "POST", kop: { "Content-Type": "application/x-www-form-urlencoded", Accept: "application/json" }, inhoud: new URLSearchParams({ ...wat, client_id: v.id, ...(v.geheim ? { client_secret: v.geheim } : {}) }).toString() });
-  let t: { error?: string; access_token?: string; refresh_token?: string; expires_in?: string | number; scope?: string; id_token?: string } = {}; try { t = JSON.parse(r.data.toString("utf8")) as typeof t; } catch { /* hieronder */ }
+  const begin = Date.now(), r = viaDienst(v) ? await toegangViaDienst(wat) : await stuur(d.oauth!().token, { methode: "POST", kop: { "Content-Type": "application/x-www-form-urlencoded", Accept: "application/json" }, inhoud: new URLSearchParams({ ...wat, client_id: v.id, ...(v.geheim ? { client_secret: v.geheim } : {}) }).toString() }).then((x) => ({ status: x.status, tekst: x.data.toString("utf8") }));
+  let t: { error?: string; access_token?: string; refresh_token?: string; expires_in?: string | number; scope?: string; id_token?: string } = {}; try { t = JSON.parse(r.tekst) as typeof t; } catch { /* hieronder */ }
   if ([400, 401, 403].includes(r.status)) return String(t.error || "geweigerd");
   // Niet elke dienst geeft bij het vernieuwen een nieuwe; dan blijft de oude gelden.
   const vernieuw = t.refresh_token || wat.refresh_token;
@@ -67,7 +68,8 @@ export async function houdAangemeld(): Promise<void> {
 
 // ───────── Aanmelden ─────────
 
-interface Wacht { id: string; terug: string; tot: number; velden: Velden; toegang?: Velden; code?: string; mis: number }
+/** `bewijs`: alleen bij het inloggen via je aanbieder, die het adres om op terug te komen zelf kent. */
+interface Wacht { id: string; terug: string; bewijs?: string; tot: number; velden: Velden; toegang?: Velden; code?: string; mis: number }
 /** Alleen op de leider en in het geheugen: wisselt die, dan begint iemand opnieuw. */
 const wacht = new Map<string, Wacht>();
 const ruimOp = () => { for (const [s, w] of wacht) if (w.tot < Date.now()) wacht.delete(s); };
@@ -75,11 +77,12 @@ export function terugAdres(req: FastifyRequest): string {
   const host = String(req.headers["x-forwarded-host"] ?? req.headers.host ?? "").split(",")[0].trim().toLowerCase();
   return `https://${/^[a-z0-9.:[\]-]{1,255}$/.test(host) ? host : "localhost"}${TERUG}`;
 }
-export function beginAanmelden(req: FastifyRequest, r: Rij, d: Dienst): string {
+export async function beginAanmelden(req: FastifyRequest, r: Rij, d: Dienst): Promise<string> {
   // Eerdere pogingen blijven even staan: wie de app opnieuw opent, heeft misschien al een code.
   ruimOp(); for (const [s] of [...wacht].filter(([, w]) => w.id === r.id).slice(0, -4)) wacht.delete(s);
- 
-  const staat = crypto.randomBytes(24).toString("base64url"), velden = veldenVan(r), terug = terugAdres(req); wacht.set(staat, { id: r.id, terug, velden, tot: Date.now() + GELDIG, mis: 0 });
+  const staat = crypto.randomBytes(24).toString("base64url"), velden = veldenVan(r), terug = terugAdres(req), nieuw: Wacht = { id: r.id, terug, velden, tot: Date.now() + GELDIG, mis: 0 };
+  if (viaDienst(velden)) { const { adres, bewijs } = await beginViaDienst(staat); wacht.set(staat, { ...nieuw, bewijs }); return adres; }
+  wacht.set(staat, nieuw);
   const { aanmelden, extra } = d.oauth!(), u = new URL(aanmelden); for (const [n, w] of Object.entries({ ...extra, client_id: velden.id, redirect_uri: terug, response_type: "code", state: staat })) u.searchParams.set(n, w);
   return u.href;
 }
@@ -101,8 +104,8 @@ export function terugRoute(app: FastifyInstance) {
     if (!w || !d?.oauth) throw fout("Deze aanmelding is verlopen. Begin opnieuw in Eigen Cloud.");
     if (!w.toegang) {
       const code = String(req.query.code ?? ""); if (!code || req.query.error) throw fout("Er is geen toestemming gegeven. Begin opnieuw in Eigen Cloud.");
-      const t = await vraagToegang(d, w.velden, { grant_type: "authorization_code", code, redirect_uri: w.terug });
-      if (!t) throw fout("De aanmelding is niet aangenomen. Kijk of de gegevens van de app en het adres kloppen.");
+      const t = await vraagToegang(d, w.velden, { grant_type: "authorization_code", code, ...(w.bewijs ? { code_verifier: w.bewijs } : { redirect_uri: w.terug }) });
+      if (!t) throw fout(w.bewijs ? "De aanmelding is niet aangenomen. Begin opnieuw in Eigen Cloud." : "De aanmelding is niet aangenomen. Kijk of de gegevens van de app en het adres kloppen.");
       w.toegang = t; w.code = String(crypto.randomInt(1e6)).padStart(6, "0");
     }
     return html(reply, d.naam, `<h1>${z("Bijna klaar")}</h1><p>${z("Ga terug naar Eigen Cloud en vul daar deze code in.")}</p><h2>${esc(w.code!.replace(/(...)/, "$1 "))}</h2><p>${z("Ben je hier niet zelf mee begonnen? Sluit dan deze pagina en geef de code aan niemand.")}</p>`);

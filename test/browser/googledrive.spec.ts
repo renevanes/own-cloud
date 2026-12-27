@@ -8,7 +8,7 @@ test("Google Drive bijhouden: koppelen, mappen en filters kiezen, en zien wat er
   const scherm = page.locator('.settings-sec[data-sec="googledrive"]'), dlg = page.locator("#gdriveDlg"), kop = page.locator("#koppelDlg");
   await foto("leeg"); await scherm.locator("[data-koppel]").click(); await dlg.locator("[data-app]").click(); await expect(kop.locator(".howto li")).toHaveCount(5); await expect(kop.locator("[name=_gedeeld]")).toHaveCount(0); await foto("stappen");
   await kop.locator("[name=id]").fill("client-1"); await kop.locator("[name=geheim]").fill(geheim); await kop.locator("button.primary").click();
-  const { url } = await (await request.post("/__test/drive-ja", { data: { adres: await kop.locator("a.btn").getAttribute("href") } })).json(), code = /<h2>([\d ]+)<\/h2>/.exec(await (await request.get(url)).text())![1];
+  const { url } = await (await request.post("/__test/drive-ja", { data: { adres: await kop.locator("a.google-knop").getAttribute("href") } })).json(), code = /<h2>([\d ]+)<\/h2>/.exec(await (await request.get(url)).text())![1];
   await kop.locator("[name=code]").fill(code); await kop.locator("button.primary").click(); await expect(kop).toBeHidden(); await expect(page).toHaveURL(/#instellingen\/googledrive$/);
   await expect(scherm).toContainText("Er komen 4 bestanden mee", { timeout: 15_000 }); await foto("klaar-om-te-beginnen");
   // Alles, behalve de map Tuin in Huis.

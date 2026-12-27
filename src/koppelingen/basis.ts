@@ -27,7 +27,9 @@ export interface Dienst {
   /** Wat er in de kop van elk verzoek gaat, zoals de sleutel. */
   kop?: (v: Velden) => Record<string, string>;
   /** Iemand logt bij de dienst zelf in (aanmelden.ts). De velden heten dan `id` en `geheim`; in `kop` staat de toegang in `_toegang`. */
-  oauth?: () => { aanmelden: string; token: string; /** Waar je met een korte code inlogt (inloggen.ts). Zonder dit laat de dienst zelf een code zien. Alleen samen met `app`. */ apparaat?: string; /** Wat er verder in het adres van het aanmelden moet, zoals wat je wilt mogen. */ extra?: Record<string, string>; /** Wat we van het antwoord nog meer onthouden, met een _ ervoor. */ onthoud?: (antwoord: { scope?: string; id_token?: string }) => Velden };
+  oauth?: () => { aanmelden: string; token: string; /** Waar we de toegang weer intrekken als iemand ontkoppelt (intrekken.ts). */ intrekken?: string; /** Waar je met een korte code inlogt (inloggen.ts). Zonder dit laat de dienst zelf een code zien. Alleen samen met `app`. */ apparaat?: string; /** Wat er verder in het adres van het aanmelden moet, zoals wat je wilt mogen. */ extra?: Record<string, string>; /** Wat we van het antwoord nog meer onthouden, met een _ ervoor. */ onthoud?: (antwoord: { scope?: string; id_token?: string }) => Velden };
+  /** Kan ook met de aanmelding van je aanbieder, als die er een heeft: dan log je alleen in (viadienst.ts). */
+  knop?: boolean;
   /** Eigen Cloud is hier zelf als app aangemeld (apps.ts): iemand logt alleen in (inloggen.ts). */
   app?: App;
   /** Iemand vult alleen `velden` in en logt dan in bij de dienst zelf, die ons een wachtwoord geeft (inloggen.ts). `weg` trekt dat weer in. */

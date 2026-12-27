@@ -17,7 +17,7 @@ test("agenda en contacten bijhouden: inloggen bij Google, kiezen, overnemen en o
   await foto("leeg"); await scherm.locator("[data-koppel]").click(); await expect(dlg.locator("[data-dienst]")).toHaveCount(10); await foto("diensten");
   await dlg.locator("[data-telefoon]").click(); await expect(page).toHaveURL(/instellingen\/telefoon$/); await page.goBack(); await scherm.locator("[data-koppel]").click();
   const kop = page.locator("#koppelDlg"); await dlg.locator("[data-dienst=google-agenda]").click(); await expect(kop.locator(".howto li")).toHaveCount(5); await foto("stappen"); await kop.locator("[name=id]").fill("client-1"); await kop.locator("[name=geheim]").fill(geheim); await kop.locator("button.primary").click();
-  const toestemming = async () => { const { url } = await (await request.post("/__test/drive-ja", { data: { adres: await kop.locator("a.btn").getAttribute("href") } })).json(); await kop.locator("[name=code]").fill(/<h2>([\d ]+)<\/h2>/.exec(await (await request.get(url)).text())![1]); await kop.locator("button.primary").click(); await expect(kop).toBeHidden(); };
+  const toestemming = async () => { const { url } = await (await request.post("/__test/drive-ja", { data: { adres: await kop.locator("a.google-knop").getAttribute("href") } })).json(); await kop.locator("[name=code]").fill(/<h2>([\d ]+)<\/h2>/.exec(await (await request.get(url)).text())![1]); await kop.locator("button.primary").click(); await expect(kop).toBeHidden(); };
   await toestemming(); await expect(scherm).toContainText("Gevonden: 2 agenda's, 1 adresboek, 2 takenlijsten.", { timeout: 15_000 }); await foto("gevonden");
 
   await scherm.locator("button[data-kies]").click(); await expect(dlg.locator("[name=plek]:checked")).toHaveCount(4); await foto("kiezen"); await dlg.locator("button.primary").click(); await expect(dlg).toBeHidden();
@@ -30,7 +30,7 @@ test("agenda en contacten bijhouden: inloggen bij Google, kiezen, overnemen en o
   await scherm.locator("[data-lijst]").click(); await foto("lijst"); await dlg.locator("[data-plek]", { hasText: "Privé" }).click(); await expect(dlg).toContainText("3 afspraken"); await foto("plek"); await dlg.locator("[data-overnemen]").click(); await expect(dlg).toBeHidden({ timeout: 15_000 });
   await expect(page.locator("body")).toContainText("Dit is nu je eigen agenda"); await expect(scherm.locator("[data-kies]")).toContainText("1 adresboek, 2 takenlijsten");
   // Drive er later bij: de app bij Google is er al, dus alleen inloggen.
-  await page.goto("/#instellingen/googledrive"); const drive = page.locator('.settings-sec[data-sec="googledrive"]'); await drive.locator("[data-koppel]").click(); await page.locator("#gdriveDlg [data-app]").click(); await expect(kop.locator("a.btn")).toBeVisible(); await foto("inloggen"); await toestemming();
+  await page.goto("/#instellingen/googledrive"); const drive = page.locator('.settings-sec[data-sec="googledrive"]'); await drive.locator("[data-koppel]").click(); await page.locator("#gdriveDlg [data-app]").click(); await expect(kop.locator("a.google-knop")).toBeVisible(); await foto("inloggen"); await toestemming();
   await expect(drive).toContainText("Er komen 4 bestanden mee", { timeout: 15_000 }); expect(fouten).toEqual([]);
 });
 

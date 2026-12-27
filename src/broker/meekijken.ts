@@ -8,6 +8,7 @@ import type { FastifyInstance } from "fastify";
 import type { Ctx } from "./context.js";
 import { type OrderRow, getOrder } from "./db.js";
 import { RateLimit } from "./codes.js";
+import { vanCloud } from "./vancloud.js";
 import type { HttpError } from "./werkplek/index.js";
 import { eigenOrder, naamVan, vanMedewerker } from "./wederverkoop/kern.js";
 import { UserError } from "./fout.js";
@@ -42,9 +43,8 @@ export function registerMeekijken(app: FastifyInstance, ctx: Ctx, admin: AdminHa
 
   /** De cloud van de klant vraagt wie er bij een bewijs hoort, met dezelfde sleutel als waarmee hij zijn gezondheid meldt. */
   app.post<{ Params: { id: string }; Body: { bewijs?: string } }>("/v1/orders/:id/helper", async (req, reply) => {
-    const m = /^Token ([0-9a-f]{64})$/i.exec(req.headers.authorization ?? "");
-    const o = m ? ctx.db.prepare("SELECT * FROM orders WHERE dns_token_hash = ?").get(sha(m[1].toLowerCase())) as OrderRow | undefined : undefined;
-    if (!o || o.id !== req.params.id || o.status === "suspended") return httpError(reply, 403, "Geen geldige toegang");
+    const o = vanCloud(ctx, req);
+    if (!o) return httpError(reply, 403, "Geen geldige toegang");
     if (!limiet.ok(o.id)) return httpError(reply, 429, "Te veel verzoeken");
     const r = ctx.db.prepare("DELETE FROM helper_bewijzen WHERE hash = ? AND order_id = ? AND tot > ? RETURNING naam, bedrijf").get(sha(String(req.body?.bewijs ?? "")), o.id, Date.now()) as { naam: string; bedrijf: string } | undefined;
     return r ?? httpError(reply, 404, "Dit bewijs is niet (meer) geldig");

@@ -10,7 +10,7 @@ import { bijAanmelden, Later, leesFout, netwerk, registreerLezer, Verlopen, wach
 import { fout, registreerKoppeling, type Koppeling } from "../koppelingen/basis.js";
 
 /** Alleen de test zet hier een nagebootste Google neer. */
-export const GOOGLE = { aanmelden: "https://accounts.google.com/o/oauth2/v2/auth", token: "https://oauth2.googleapis.com/token", basis: "https://www.googleapis.com", mensen: "https://people.googleapis.com", taken: "https://tasks.googleapis.com" };
+export const GOOGLE = { aanmelden: "https://accounts.google.com/o/oauth2/v2/auth", token: "https://oauth2.googleapis.com/token", intrekken: "https://oauth2.googleapis.com/revoke", basis: "https://www.googleapis.com", mensen: "https://people.googleapis.com", taken: "https://tasks.googleapis.com" };
 export const LEZEN = "https://www.googleapis.com/auth/drive.readonly";
 const WIE = "Google";
 
@@ -33,7 +33,7 @@ registreerKoppeling({
   ...GOOGLE_APP, id: "google-drive", soort: "bestanden", naam: "Google Drive", alleenJij: true,
   uitleg: "Nieuwe en gewijzigde bestanden uit Google Drive komen vanzelf in je cloud. In Google verandert er niets. Je geeft alleen toestemming om te lezen.",
   hosts: () => [new URL(GOOGLE.basis).hostname], kop: (v) => ({ Authorization: `Bearer ${v._toegang}` }),
-  oauth: () => ({ aanmelden: GOOGLE.aanmelden, token: GOOGLE.token, extra: { scope: LEZEN, ...VRAAG } }),
+  oauth: () => ({ aanmelden: GOOGLE.aanmelden, token: GOOGLE.token, intrekken: GOOGLE.intrekken, extra: { scope: LEZEN, ...VRAAG } }),
   test: async (k) => `Google Drive, ${(await vraag<{ user?: { emailAddress?: string } }>(k, "about", { fields: "user(emailAddress)" })).user?.emailAddress ?? ""}`.replace(/, $/, ""),
   klaar: (userId, id) => bijAanmelden.klaar(userId, id),
 });
