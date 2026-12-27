@@ -39,5 +39,6 @@
  "Bladzijde {0} van {1} klaarmaken…": "Preparing page {0} of {1}…",
  "{0} (met tekst)": "{0} (with text)",
  "{0} staat bij Bestanden. Het lezen gaat op de achtergrond verder; daarna kun je erin zoeken.": "{0} is in Files. Reading continues in the background; after that you can search it.",
- "Tekst in een scan herkennen": "Recognise text in a scan"
+ "Tekst in een scan herkennen": "Recognise text in a scan",
+ "Van dit apparaat": "From this device"
 }

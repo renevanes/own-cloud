@@ -29,10 +29,10 @@ function setje(kleur: Rgb, donker: boolean): Setje {
 export const setjes = (hex: string) => ({ licht: setje(lees(hex), false), donker: setje(lees(hex), true) });
 
 const zet = (s: Setje) => `--accent:${s.accent};--accent-ink:${s.ink};--accent-soft:${s.zacht};`;
-/** Dezelfde keuzes voor licht en donker als in tokens.css; dit bestand komt erna, dus het gaat voor. */
+/** Dezelfde keuzes voor licht en donker als in tokens.css; dit bestand komt erna, dus het gaat voor. Een eigen thema (web/shared/stijl.js) gaat daar weer voor, en kan `--huis-kleur` overnemen. */
 export function css(hex: string) {
   const s = setjes(hex), c = lees(s.licht.accent), vlak = `linear-gradient(150deg,${schrijf(meng(c, WIT, 0.1))},${s.licht.accent} 40%,${schrijf(meng(c, ZWART, 0.5))})`;
-  return `:root{${zet(s.licht)}--huis-vlak:${vlak};}\n@media (prefers-color-scheme:dark){:root:not([data-thema=licht]){${zet(s.donker)}}}\n:root[data-thema=donker]{${zet(s.donker)}}\n`;
+  return `:root{${zet(s.licht)}--huis-vlak:${vlak};--huis-kleur:${hex};}\n@media (prefers-color-scheme:dark){:root:not([data-thema=licht]){${zet(s.donker)}}}\n:root[data-thema=donker]{${zet(s.donker)}}\n`;
 }
 /** Wit of zwart, wat het best leesbaar is op deze kleur. */
 export const opKleur = (hex: string) => (contrast(hex, "#ffffff") >= contrast(hex, "#000000") ? "#ffffff" : "#000000");

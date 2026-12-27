@@ -81,6 +81,10 @@ Lijsten waar iedereen iets aan toevoegt, ontstaan uit de bestanden zelf. Werk er
   `web/features/`. Knoppen die er meteen zijn koppel je in de functie `start…` onderaan het bestand, niet los ernaast: bij het laden bestaat de rest nog niet.
 - **`src/server.ts`, `web/style.css`**: zet nieuwe code in een eigen bestand en houd de aansluiting op één
   regel, naast iets wat erbij hoort en niet onderaan de lijst. Herschik geen regels van anderen.
+- **Kleuren, hoeken en letters** komen altijd uit de tokens (`web/shared/tokens.css`: `var(--accent)`, `var(--panel)`, `var(--radius)`, en voor een knop of kaart met een eigen maat
+  `var(--hoek-knop, 10px)` of `var(--hoek-vak, 16px)`), nooit een vaste kleur: iedereen kiest zelf een thema. Een thema erbij: een regel in `web/shared/stijl.js`, met zijn naam in `web/features/thema.js` en
+  `src/thema.ts`. Een skin (de vorm van vlakken, knoppen en balken) is een blok in `web/shared/skins.css`; geef een nieuwe soort kaart of knop daar een plek in de lijst bovenaan.
+  `test/thema.test.ts` en `test/browser/skins.spec.ts` meten of alles leesbaar blijft.
 - **Een voorbeeld in een invoerveld** begint met "Bijvoorbeeld " of in een smal veld "Bijv. ": het staat dan vanzelf schuin en lijkt niet op iets dat al is ingevuld
   (`test/voorbeeldtekst.test.ts`). `kaders.ts` meet of het in het veld past.
 - **Cloud of telefoon**: een onderdeel laat altijd zien wat in je cloud staat; zet er nooit een keuze tussen cloud en telefoon boven. Wat op de telefoon zelf staat zit achter het

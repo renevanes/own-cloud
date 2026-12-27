@@ -16,7 +16,7 @@ const { zoekWijzer } = await import("../src/wegwijzer/index.js");
 after(() => { db.close(); fs.rmSync(tmp, { recursive: true, force: true }); });
 
 const NL: [string, string][] = [
-  ["wachtwoord wijzigen", "account|beveiliging"], ["donkere modus", "weergave"], ["taal engels", "weergave"], ["lettergrootte", "weergave"],
+  ["wachtwoord wijzigen", "account|beveiliging"], ["donkere modus", "weergave|thema"], ["taal engels", "weergave"], ["lettergrootte", "weergave"],
   ["handtekening", "mailgemak"], ["vakantie melding", "mailgemak"], ["afwezig", "mailgemak"], ["iemand toevoegen", "gebruikers"],
   ["gezinslid toevoegen", "gebruikers|groepen"], ["map delen", "bestanden|delen"], ["agenda delen", "agenda|delen"],
   ["foto's automatisch opslaan", "telefoon"], ["foto back-up", "telefoon"], ["back-up maken", "nodes|onderhoud"],
@@ -30,7 +30,7 @@ const NL: [string, string][] = [
   ["apparaat kwijt", "toestellen"], ["gmail importeren", "gmail|importeren|mailstart"], ["outlook mail", "mailprogramma|mailkopie|mailstart"],
   ["google foto's overzetten", "importeren"], ["contacten importeren", "importeren|contacten|bijhouden"], ["agenda van iphone", "telefoon|beveiliging|bijhouden"],
   ["caldav", "telefoon|beveiliging"], ["thunderbird", "mailprogramma"], ["imap instellen", "mailprogramma"],
-  ["app wachtwoord", "telefoon|beveiliging|sleutels"], ["logo aanpassen", "huisstijl"], ["kleur veranderen", "weergave|huisstijl"],
+  ["app wachtwoord", "telefoon|beveiliging|sleutels"], ["logo aanpassen", "huisstijl"], ["kleur veranderen", "thema|huisstijl"], ["thema kiezen", "thema"], ["ander lettertype", "thema"], ["skin", "thema"],
   ["knoppen onderaan aanpassen", "indeling"], ["startscherm", "indeling"], ["widget", "telefoon|vandaag"], ["offline lezen", "offline"],
   ["alles downloaden", "gegevens"], ["account verwijderen", "account|gebruikers|vertrek"], ["overlijden", "nabestaanden"],
   ["wie kan bij mijn gegevens", "versleuteling|toegang|zekerheid|soevereiniteit|delen"], ["waar staan mijn gegevens", "zekerheid|nodes"],
@@ -42,7 +42,7 @@ const NL: [string, string][] = [
   ["assistent uitzetten", "assistent"], ["gezichtsherkenning uit", "fotos"], ["wifi", "telefoon"],
 ];
 const EN: [string, string][] = [
-  ["change password", "account|beveiliging"], ["dark mode", "weergave"], ["font size", "weergave"], ["signature", "mailgemak"],
+  ["change password", "account|beveiliging"], ["dark mode", "weergave|thema"], ["change theme", "thema"], ["skin", "thema"], ["background colour", "thema"], ["font size", "weergave"], ["signature", "mailgemak"],
   ["out of office", "mailgemak"], ["add user", "gebruikers"], ["make a backup", "nodes|onderhoud"], ["restore backup", "tijdmachine"],
   ["add server", "plekken|nodes|clouds"], ["connect domain", "adressen"], ["do not disturb", "meldingen"], ["lock the app", "telefoon"],
   ["2fa", "beveiliging"], ["lost phone", "toestellen"], ["app password", "beveiliging|gmail"], ["storage full", "opslaggebruik"],

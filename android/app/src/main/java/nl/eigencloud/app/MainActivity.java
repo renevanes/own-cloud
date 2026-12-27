@@ -563,6 +563,16 @@ public final class MainActivity extends Scherm {
             if (trusted()) main.post(() -> Taal.kies(MainActivity.this, String.valueOf(keuze)));
         }
 
+        /** Het thema dat je in je cloud koos (web/features/thema.js), voor de balken van de telefoon en de schermen van de app zelf. Leeg: standaard. */
+        @JavascriptInterface
+        public void thema(String json) {
+            if (!trusted() || json == null || json.length() > 8000) return;
+            main.post(() -> {
+                Prefs.setStr(MainActivity.this, Prefs.THEMA, json.isEmpty() ? null : json);
+                Rand.kleur(MainActivity.this);
+            });
+        }
+
         @JavascriptInterface
         public void set(String flag, boolean on) {
             if (!trusted()) return;
