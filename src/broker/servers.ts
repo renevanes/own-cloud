@@ -99,11 +99,11 @@ export class ServerApi {
     try {
       if (this.provider === "hetzner") {
         if (!/^\d{1,20}$/.test(id)) return null;
-        const s = (await this.req("GET", `/servers/${id}`)).json?.server;
+        const s = (await this.req("GET", `/servers/${encodeURIComponent(id)}`)).json?.server;
         return s?.labels?.[ORDER_LABEL] === orderId ? s : null;
       }
       if (!/^[0-9a-f-]{36}$/i.test(id)) return null;
-      const s = (await this.req("GET", `/server/${id}`)).json?.server;
+      const s = (await this.req("GET", `/server/${encodeURIComponent(id)}`)).json?.server;
       return upcLabels(s)[ORDER_LABEL] === orderId ? s : null;
     } catch (e) {
       if (e instanceof ApiError && e.status === 404) return null;
@@ -113,8 +113,8 @@ export class ServerApi {
 
   /** Uitzetten (opschorten, bewaker). */
   async powerOff(id: string) {
-    if (this.provider === "hetzner") await this.req("POST", `/servers/${id}/actions/poweroff`, {});
-    else await this.req("POST", `/server/${id}/stop`, { stop_server: { stop_type: "hard", timeout: "60" } }).catch((e) => { if (!(e instanceof ApiError && e.status === 400)) throw e; });
+    if (this.provider === "hetzner") await this.req("POST", `/servers/${encodeURIComponent(id)}/actions/poweroff`, {});
+    else await this.req("POST", `/server/${encodeURIComponent(id)}/stop`, { stop_server: { stop_type: "hard", timeout: "60" } }).catch((e) => { if (!(e instanceof ApiError && e.status === 400)) throw e; });
   }
 }
 
@@ -245,7 +245,7 @@ function hetznerRoutes(app: FastifyInstance, ctx: Ctx) {
     const o = auth(req, reply); if (!o) return;
     const s = await api().ownServer(o.id, req.params.id).catch(() => null);
     if (!s) return reply.code(404).send({ error: { code: "not_found", message: "Server niet gevonden" } });
-    return relay(reply, () => api().req("DELETE", `/servers/${s.id}`), P);
+    return relay(reply, () => api().req("DELETE", `/servers/${encodeURIComponent(s.id)}`), P);
   });
 
   app.post(`${base}/servers/:id/actions/:action`, async (req: Req, reply) => {
@@ -260,7 +260,7 @@ function hetznerRoutes(app: FastifyInstance, ctx: Ctx) {
       if (ptr !== o.domain && !ptr.endsWith(`.${o.domain}`)) return fail(reply, P, 403, `Reverse DNS alleen onder ${o.domain}`);
       body = { ip: String((req.body as any)?.ip ?? ""), dns_ptr: ptr };
     }
-    return relay(reply, () => api().req("POST", `/servers/${s.id}/actions/${action}`, body), P);
+    return relay(reply, () => api().req("POST", `/servers/${encodeURIComponent(s.id)}/actions/${encodeURIComponent(action)}`, body), P);
   });
 
   // Formaten en prijzen: openbaar, niets van de Dienst zelf.
@@ -330,7 +330,7 @@ function upcloudRoutes(app: FastifyInstance, ctx: Ctx) {
     if (why) return fail(reply, P, 403, why);
     // De template moet openbaar zijn: geen kopie van een schijf van de Dienst of van een andere klant.
     try {
-      const t = (await api().req("GET", `/storage/${disks[0].storage}`)).json?.storage;
+      const t = (await api().req("GET", `/storage/${encodeURIComponent(disks[0].storage)}`)).json?.storage;
       if (t?.access !== "public" || t?.type !== "template") return fail(reply, P, 403, "Alleen een openbare template van UpCloud");
     } catch (e) { return fail(reply, P, e instanceof ApiError && e.status === 404 ? 403 : 502, e instanceof ApiError && e.status === 404 ? "Template niet gevonden" : `UpCloud niet bereikbaar: ${(e as Error).message}`); }
     const ifaces = ((s.networking?.interfaces?.interface ?? []) as any[]).filter((i) => i?.type === "public" || i?.type === "utility")
@@ -352,7 +352,7 @@ function upcloudRoutes(app: FastifyInstance, ctx: Ctx) {
     const o = auth(req, reply); if (!o) return;
     const s = await api().ownServer(o.id, req.params.id).catch(() => null);
     if (!s) return notFound(reply);
-    return relay(reply, () => api().req("POST", `/server/${s.uuid}/stop`, { stop_server: { stop_type: (req.body as any)?.stop_server?.stop_type === "soft" ? "soft" : "hard", timeout: "60" } }), P);
+    return relay(reply, () => api().req("POST", `/server/${encodeURIComponent(s.uuid)}/stop`, { stop_server: { stop_type: (req.body as any)?.stop_server?.stop_type === "soft" ? "soft" : "hard", timeout: "60" } }), P);
   });
 
   // Een server die niet meer antwoordt opnieuw starten; er wordt niets gewist.
@@ -360,7 +360,7 @@ function upcloudRoutes(app: FastifyInstance, ctx: Ctx) {
     const o = auth(req, reply); if (!o) return;
     const s = await api().ownServer(o.id, req.params.id).catch(() => null);
     if (!s) return notFound(reply);
-    return relay(reply, () => api().req("POST", `/server/${s.uuid}/restart`, { restart_server: { stop_type: "soft", timeout: "120", timeout_action: "destroy" } }), P);
+    return relay(reply, () => api().req("POST", `/server/${encodeURIComponent(s.uuid)}/restart`, { restart_server: { stop_type: "soft", timeout: "120", timeout_action: "destroy" } }), P);
   });
 
   app.delete(`${base}/server/:id`, async (req: Req, reply) => {
@@ -368,7 +368,7 @@ function upcloudRoutes(app: FastifyInstance, ctx: Ctx) {
     const s = await api().ownServer(o.id, req.params.id).catch(() => null);
     if (!s) return notFound(reply);
     // Altijd met schijven en back-ups: anders blijven die bij de Dienst staan (en kosten geld).
-    return relay(reply, () => api().req("DELETE", `/server/${s.uuid}?storages=1&backups=delete`), P);
+    return relay(reply, () => api().req("DELETE", `/server/${encodeURIComponent(s.uuid)}?storages=1&backups=delete`), P);
   });
 }
 

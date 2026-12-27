@@ -111,21 +111,21 @@ export class Desec {
   withToken(token: string) { return new Desec({ ...this.c, token }); }
   private h() { return { authorization: `Token ${this.c.token}` }; }
   async getZone(name: string) {
-    try { return (await call("deSEC", `${this.c.url}/domains/${name}/`, { headers: this.h() })).json; }
+    try { return (await call("deSEC", `${this.c.url}/domains/${encodeURIComponent(name)}/`, { headers: this.h() })).json; }
     catch (e) { if (e instanceof ApiError && e.status === 404) return null; throw e; }
   }
   async createZone(name: string) { return (await call("deSEC", `${this.c.url}/domains/`, { method: "POST", headers: this.h(), body: { name } })).json; }
   /** Zone weghalen (met alle records). true = weggehaald, false = bestond niet (meer) in dit account. */
   async deleteZone(name: string) {
-    try { await call("deSEC", `${this.c.url}/domains/${name}/`, { method: "DELETE", headers: this.h() }); return true; }
+    try { await call("deSEC", `${this.c.url}/domains/${encodeURIComponent(name)}/`, { method: "DELETE", headers: this.h() }); return true; }
     catch (e) { if (e instanceof ApiError && e.status === 404) return false; throw e; }
   }
   async getRrset(zone: string, sub: string, type: string) {
-    try { return (await call("deSEC", `${this.c.url}/domains/${zone}/rrsets/${sub || "@"}/${type}/`, { headers: this.h() })).json; }
+    try { return (await call("deSEC", `${this.c.url}/domains/${encodeURIComponent(zone)}/rrsets/${sub ? encodeURIComponent(sub) : "@"}/${encodeURIComponent(type)}/`, { headers: this.h() })).json; }
     catch (e) { if (e instanceof ApiError && e.status === 404) return null; throw e; }
   }
   async putRrsets(zone: string, rrsets: { subname: string; type: string; ttl: number; records: string[] }[]) {
-    return (await call("deSEC", `${this.c.url}/domains/${zone}/rrsets/`, { method: "PUT", headers: this.h(), body: rrsets })).json;
+    return (await call("deSEC", `${this.c.url}/domains/${encodeURIComponent(zone)}/rrsets/`, { method: "PUT", headers: this.h(), body: rrsets })).json;
   }
   /** Stuurt een verzoek van een klant ongewijzigd door (DNS-proxy). */
   async forward(method: string, pathAndQuery: string, body: string | undefined) {
@@ -149,11 +149,11 @@ export class Scaleway {
   }
   /** Draaiende en uitgezette servers van een project in één zone. */
   async servers(zone: string, projectId: string): Promise<{ id: string; name: string; state: string; creation_date: string; commercial_type?: string }[]> {
-    const j = await this.req("GET", `/instance/v1/zones/${zone}/servers?project=${encodeURIComponent(projectId)}&per_page=100`);
+    const j = await this.req("GET", `/instance/v1/zones/${encodeURIComponent(zone)}/servers?project=${encodeURIComponent(projectId)}&per_page=100`);
     return (j?.servers ?? []) as never;
   }
   serverAction(zone: string, id: string, action: "poweroff" | "poweron" | "terminate") {
-    return this.req("POST", `/instance/v1/zones/${zone}/servers/${id}/action`, { action });
+    return this.req("POST", `/instance/v1/zones/${encodeURIComponent(zone)}/servers/${encodeURIComponent(id)}/action`, { action });
   }
 }
 
