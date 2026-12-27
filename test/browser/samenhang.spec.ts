@@ -53,6 +53,6 @@ test("alles wat met een link gedeeld is staat bij Delen en is daar in te trekken
 
 test("een contact verwijderen en meteen weer terughalen", async ({ page }) => {
   await post(page, "/api/contacts", { name: "Piet Kraan", phone: "010-7654321", details: { bedrijf: "Loodgieters" } });
-  await page.goto("/#contacten"); await page.reload(); const tab = page.locator("#tab-contacten"); await tab.locator("[data-delete]").click();
-  await expect(tab).not.toContainText("Piet Kraan"); await page.locator("#melding").getByRole("button", { name: "Ongedaan maken" }).click(); await expect(tab).toContainText("Piet Kraan");
+  await page.goto("/#contacten"); await page.reload(); const tab = page.locator("#tab-contacten"); await tab.locator("#contactList [data-edit]").click(); await page.locator("#contactForm").getByRole("button", { name: "Verwijderen" }).click();
+  await expect(tab.locator("#contactList")).not.toContainText("Piet Kraan"); await page.locator("#melding").getByRole("button", { name: "Ongedaan maken" }).click(); await expect(tab).toContainText("Piet Kraan");
 });
