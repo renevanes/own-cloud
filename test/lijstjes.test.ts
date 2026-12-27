@@ -26,12 +26,16 @@ before(async () => {
 after(async () => { await app.close(); db.close(); fs.rmSync(tmp, { recursive: true, force: true }); });
 
 test("van tekst een lijstje en terug", async () => {
-  const src = fs.readFileSync(new URL("../web/features/lijstjes.js", import.meta.url), "utf8").replace(/^import .*$/m, "");
+  const src = fs.readFileSync(new URL("../web/features/lijstjes.js", import.meta.url), "utf8").replace(/^import .*$/gm, "");
   const l = await import(`data:text/javascript,${encodeURIComponent(src)}`);
   assert.equal(l.maakLijstje("Winkel:\n- melk\n2. brood\n\n[ ] kaas\n☑ ei"), "Winkel:\n☐ melk\n☐ brood\n\n☐ kaas\n☑ ei");
   assert.equal(l.erbij("☐ melk\n", "brood, kaas"), "☐ melk\n☐ brood\n☐ kaas"); assert.equal(l.erbij("", "a, b\nc"), "☐ a, b\n☐ c"); assert.equal(l.erbij("☐ x", " "), "☐ x");
   assert.equal(l.zetVinkje("kop\n☐ a\n☐ b", 2, true), "kop\n☐ a\n☑ b"); assert.equal(l.zetVinkje("kop\n☑ a", 0, true), "kop\n☑ a");
   assert.equal(l.zonderAfgevinkt("kop\n☑ a\n☐ b"), "kop\n☐ b"); assert.equal(l.allesOpen("☑ a ☑\n☐ b"), "☐ a ☑\n☐ b"); assert.equal(l.isLijstje("a ☐ b"), false);
+  // Terugdraaien geeft precies terug wat er stond; schreef je intussen verder, dan blijft dat ook staan.
+  const voor = "kop:\n☑ a\n☐ b\n☑ c", weg = l.zonderAfgevinkt(voor), open = l.allesOpen(voor);
+  assert.equal(l.draaiTerug(voor, weg, weg), voor); assert.equal(l.draaiTerug(voor, weg, `${weg}\n☐ d`), "kop:\n☐ b\n☐ d\n☑ a\n☑ c");
+  assert.equal(l.draaiTerug(voor, open, open), voor); assert.equal(l.draaiTerug(voor, open, `${open}\n☐ d`), `${voor}\n☐ d`);
 });
 
 test("wanneer een lijstje weer opengaat", () => {

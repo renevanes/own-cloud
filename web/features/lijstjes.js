@@ -1,4 +1,5 @@
 import { icoon } from "/shared/iconen.js";
+import { melding } from "./melding.js";
 
 /** Een regel met ☐ of ☑ ervoor is een punt van een afvinklijstje; de rest van de notitie blijft gewone tekst (src/taken/herhaal.ts). */
 const PUNT = /^(\s*)([☐☑])\s?(.*)$/;
@@ -14,6 +15,13 @@ export function erbij(tekst, nieuw) {
 export const zetVinkje = (tekst, nr, aan) => tekst.split("\n").map((r, i) => (i === nr ? r.replace(PUNT, `$1${aan ? "☑" : "☐"} $3`) : r)).join("\n");
 export const zonderAfgevinkt = (tekst) => tekst.split("\n").filter((r) => PUNT.exec(r)?.[2] !== "☑").join("\n");
 export const allesOpen = (tekst) => tekst.replace(/^(\s*)☑/gm, "$1☐");
+/** Terugdraaien van "Afgevinkt weg" en "Alles weer open". Schreef je intussen verder, dan blijft dat staan. */
+export function draaiTerug(voor, na, nu) {
+  if (nu === na) return voor;
+  const af = voor.split("\n").filter((r) => PUNT.exec(r)?.[2] === "☑"), regels = nu.split("\n");
+  for (const r of af) { const open = regels.indexOf(allesOpen(r)); if (na === allesOpen(voor) && open >= 0) regels[open] = r; else if (na !== allesOpen(voor)) regels.push(r); }
+  return regels.join("\n");
+}
 
 const ELKE = { "": "Blijft afgevinkt", dag: "Elke dag weer open", werkdag: "Elke werkdag weer open", week: "Elke maandag weer open", maand: "Elke eerste van de maand weer open" };
 
@@ -23,7 +31,8 @@ const ELKE = { "": "Blijft afgevinkt", dag: "Elke dag weer open", werkdag: "Elke
  */
 export function createLijstje({ esc, tekstvak, schrijf, herhaal, herinner }) {
   const vak = document.createElement("div"), balk = document.createElement("div"); vak.id = "noteLijst"; balk.id = "noteDoen"; tekstvak.after(vak, balk);
-  let mag = false, alsTekst = false, begin = false, elke = null, bestaat = false;
+  vak.dataset.geenIcoon = ""; // je eigen woorden: "Oplader telefoon" is geen knop die een icoon nodig heeft (shared/knopiconen.js)
+  let mag = false, alsTekst = false, begin = false, elke = null, bestaat = false, notitie = null;
   const lees = () => tekstvak.value, zet = (t) => { schrijf(t); teken(); };
 
   function teken() {
@@ -36,10 +45,18 @@ export function createLijstje({ esc, tekstvak, schrijf, herhaal, herinner }) {
   }
   function tekenBalk() {
     const tekst = lees(), lijst = !vak.hidden, af = /^\s*☑/m.test(tekst); balk.hidden = !mag;
-    balk.innerHTML = lijst ? `${af ? `<button type="button" class="ghost" data-l="weg">Afgevinkt weg</button><button type="button" class="ghost" data-l="open">Alles weer open</button>` : ""}<button type="button" class="ghost" data-l="tekst">Tekst wijzigen</button>
+    const herinnerKnop = bestaat ? `<button type="button" class="ghost" data-l="herinner">${icoon("bel")}Herinner me</button>` : "";
+    balk.innerHTML = lijst ? `${af ? `<button type="button" class="ghost" data-l="weg">${icoon("prullenbak")}Afgevinkt weg</button><button type="button" class="ghost" data-l="open">Alles weer open</button>` : ""}<button type="button" class="ghost" data-l="tekst">Tekst wijzigen</button>${herinnerKnop}
       ${elke !== null && bestaat ? `<select aria-label="Vanzelf weer open">${Object.entries(ELKE).map(([k, n]) => `<option value="${k}" ${k === elke ? "selected" : ""}>${n}</option>`).join("")}</select>` : ""}`
-      : `<button type="button" class="ghost" data-l="lijst">${icoon("taken")}${isLijstje(tekst) ? "Lijstje bekijken" : "Afvinklijstje"}</button>`;
-    if (bestaat) balk.insertAdjacentHTML("beforeend", `<button type="button" class="ghost" data-l="herinner">${icoon("bel")}Herinner me</button>`);
+      : `<button type="button" class="ghost" data-l="lijst">${icoon("taken")}${isLijstje(tekst) ? "Lijstje bekijken" : "Afvinklijstje"}</button>${herinnerKnop}`;
+  }
+  /** Eén tik haalt soms een halve lijst weg of haalt alle vinkjes eraf: dat moet terug te draaien zijn. */
+  function metTerug(na, bericht) {
+    const voor = lees(), van = notitie; zet(na);
+    melding(bericht, () => {
+      if (notitie !== van && (!van?.id || notitie?.id !== van.id)) throw new Error("De notitie is niet meer open. Er is niets teruggedraaid.");
+      zet(draaiTerug(voor, na, lees()));
+    });
   }
   vak.onclick = (e) => {
     const b = e.target.closest("[data-nr]"); if (!b || !mag) return;
@@ -50,8 +67,8 @@ export function createLijstje({ esc, tekstvak, schrijf, herhaal, herinner }) {
   vak.addEventListener("paste", (e) => { const t = e.clipboardData?.getData("text") ?? ""; if (!e.target.matches("input") || !t.trim().includes("\n")) return; e.preventDefault(); voegToe(t); });
   balk.onclick = (e) => {
     const l = e.target.closest("[data-l]")?.dataset.l;
-    if (l === "weg") zet(zonderAfgevinkt(lees()));
-    if (l === "open") zet(allesOpen(lees()));
+    if (l === "weg") { begin = true; metTerug(zonderAfgevinkt(lees()), "Wat afgevinkt was is uit het lijstje."); } // ook als er niets over is blijft het een lijstje
+    if (l === "open") metTerug(allesOpen(lees()), "Alles staat weer open.");
     if (l === "tekst") { alsTekst = true; begin = false; teken(); tekstvak.focus(); }
     if (l === "lijst") { alsTekst = false; begin = true; zet(maakLijstje(lees())); vak.querySelector("input")?.focus(); }
     if (l === "herinner") herinner();
@@ -61,7 +78,7 @@ export function createLijstje({ esc, tekstvak, schrijf, herhaal, herinner }) {
   return {
     /** Een andere notitie, of dezelfde na het bewaren. `opnieuw`: weer beginnen met het lijstje in beeld. */
     toon(n, schrijven, opnieuw) {
-      mag = schrijven; bestaat = !!n?.id; elke = n && !n.eigenaar && n.herhaal !== undefined ? n.herhaal : null; if (opnieuw) alsTekst = begin = false;
+      notitie = n; mag = schrijven; bestaat = !!n?.id; elke = n && !n.eigenaar && n.herhaal !== undefined ? n.herhaal : null; if (opnieuw) alsTekst = begin = false;
       if (!opnieuw && vak.contains(document.activeElement)) return tekenBalk(); // je bent net iets aan het toevoegen
       teken();
     },
