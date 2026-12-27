@@ -95,7 +95,7 @@ export interface Opslagplek { naam: string; provider: string; bedrijf: string; p
 export function kiesOpslag(v: Pick<Voorkeur, "kopie" | "eigendom" | "prijs">, alle: Opslagplek[], serversBij: string[], kost: (namen: string[]) => number): { los: Opslagplek[]; letOp: string[] } {
   const n = v.kopie + 1;
   if (v.kopie >= 2 || alle.length === n) return { los: [], letOp: [] };
-  if (alle.length < n) return { los: [], letOp: [alle.length ? "Je hebt één back-up gekoppeld. Wil je er twee, koppel er dan een bij in Beheer." : "Je hebt nog geen back-up gekoppeld. Doe dat in Beheer."] };
+  if (alle.length < n) return { los: [], letOp: [alle.length ? "Je hebt één back-up gekoppeld. Wil je er twee, koppel er dan een bij in Beheer, of op een eigen machine bij Eigen servers." : "Je hebt nog geen back-up gekoppeld. Doe dat in Beheer, of op een eigen machine bij Eigen servers."] };
   const w = WAARDE[v.prijs], score = (s: Opslagplek[]) => kost(s.map((x) => x.naam)) + 5 * s.filter((x) => !x.bekend).length
     + 1000 * s.filter((x) => !MAG[v.eigendom].includes(x.oordeel)).length + w.oordeel * s.reduce((a, x) => a + TRAP[x.oordeel], 0)
     - w.bedrijf * (new Set(s.map((x) => x.provider)).size - 1) - (s.some((x) => !serversBij.includes(x.provider)) ? w.bedrijf : 0) - (s.some((x) => x.werk) ? 0.005 : 0);

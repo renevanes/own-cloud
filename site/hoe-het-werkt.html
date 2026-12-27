@@ -16,6 +16,19 @@
   <div><dt>Twee back-ups</dt><dd>Elke paar seconden gaat wat er veranderde op slot naar twee opslagplekken. Wie die plek beheert, kan het niet lezen.</dd></div>
 </dl></section>
 
+<section id="eigen-server"><h2>Wat een eigen server nodig heeft</h2>
+<p>Elke rol kan op een machine thuis of op kantoor draaien. In de app kies je een rol en krijg je één opdracht om op die machine te plakken.</p>
+<div class="tabel"><table>
+<thead><tr><th scope="col">Nodig</th><th scope="col">Hoofdserver of reserve</th><th scope="col">Scheidsrechter</th><th scope="col">Back-up</th></tr></thead>
+<tbody>
+<tr><th scope="row">Processor</th><td>1 kern, liever 2</td><td>1 kern</td><td>1 kern</td></tr>
+<tr><th scope="row">Geheugen</th><td>2 GB, liever 4 GB</td><td>1 GB</td><td>1 GB</td></tr>
+<tr><th scope="row">Vrije schijf</th><td>25 GB, en meer als je veel bewaart. Reken op drie keer je gegevens.</td><td>10 GB</td><td>10 GB plus anderhalf keer je gegevens, liever drie keer</td></tr>
+<tr><th scope="row">Uploaden</th><td>10 Mbit/s, liever 50 Mbit/s</td><td>Elke vaste lijn</td><td>10 Mbit/s, liever 50 Mbit/s</td></tr>
+<tr><th scope="row">Open poorten</th><td>25, 80, 443, 465, 993 en 7946</td><td>7946</td><td>7947</td></tr>
+</tbody></table></div>
+<p>Verder: een 64-bits processor van Intel of AMD, Ubuntu 22.04 of Debian 12 (of nieuwer), dag en nacht aan, en een vast IPv4-adres. Voor een back-up is ook een NAS met Docker goed. Wil je geen poort openzetten, dan haalt je NAS zelf een kopie op.</p></section>
+
 <section id="profiel"><h2>Jij zegt wat je belangrijk vindt</h2>
 <p>Zo goedkoop mogelijk, snel, veel ruimte of altijd bereikbaar: je kiest een profiel en ziet meteen waar je servers dan staan en wat het kost. Wil je dat, dan verhuist je cloud vanzelf mee als er een betere plek is, binnen het bedrag dat jij instelt. Eerst staat alles op de nieuwe plek, pas daarna gaat de oude weg.</p></section>
 

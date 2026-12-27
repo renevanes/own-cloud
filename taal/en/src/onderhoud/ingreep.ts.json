@@ -4,7 +4,6 @@
  "er is geen opslag met een back-up": "there is no storage with a backup",
  "de laatste wijzigingen staan nog niet in de opslag": "the latest changes are not in storage yet",
  "er komt eerst een verse volledige back-up": "a fresh full backup is being made first",
- "Hij geeft al lang geen antwoord. De nieuwe komt in {0} en krijgt alle gegevens. Daarna gaat de oude server weg.": "It has not responded for a long time. The new one will be in {0} and gets all data. Then the old server is removed.",
  "{0} Let op: {1}.": "{0} Note: {1}.",
  "{0} Zijn schijf blijft bewaard.": "{0} Its disk is kept.",
  "{0} Zijn schijf kan bij deze aanbieder niet bewaard blijven.": "{0} Its disk cannot be kept at this provider.",
@@ -25,5 +24,8 @@
  "Hij heeft al een dag bijna geen ruimte meer.": "It has had almost no space left for a day.",
  "Oude schijf bij {0} weggooien?": "Discard the old disk at {0}?",
  "Hij is van een server die is vervangen en kost geld zolang hij er staat. Na je ja is hij voorgoed weg.": "It belongs to a server that was replaced and costs money while it is there. After you say yes it is gone for good.",
- "De oude schijf bij {0} is weggegooid, zoals je vroeg": "The old disk at {0} was discarded, as you asked"
+ "De oude schijf bij {0} is weggegooid, zoals je vroeg": "The old disk at {0} was discarded, as you asked",
+ "Hij geeft al lang geen antwoord. De nieuwe komt in {0} en krijgt alle gegevens.": "It has not responded for a long time. The new one will be in {0} and gets all data.",
+ "Je eigen machine doet daarna niet meer mee; wat erop staat blijft staan.": "After that your own machine no longer takes part; what is on it stays there.",
+ "Daarna gaat de oude server weg.": "After that the old server is removed."
 }

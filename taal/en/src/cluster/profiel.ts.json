@@ -52,5 +52,7 @@
  "Niet meer gebruiken: een back-up bij {0}.": "No longer used: a backup at {0}.",
  "Je back-ups worden al losgekoppeld. Terugdraaien kan zodra het klaar is.": "Your backups are already being disconnected. You can undo this once it is done.",
  "Een losgekoppelde back-up wordt weer gebruikt": "A disconnected backup is in use again",
- "Een deel van je back-ups loskoppelen lukte niet op tijd. Wat nog gekoppeld is, blijft gewoon werken.": "Disconnecting some of your backups didn't finish in time. What is still connected simply keeps working."
+ "Een deel van je back-ups loskoppelen lukte niet op tijd. Wat nog gekoppeld is, blijft gewoon werken.": "Disconnecting some of your backups didn't finish in time. What is still connected simply keeps working.",
+ "Eigen machine {0}": "Own machine {0}",
+ "Je enige back-up staat op dezelfde plek als je server. Bij brand of diefstal ben je alles kwijt. Zet er een back-up ergens anders bij.": "Your only backup is in the same place as your server. In a fire or burglary you lose everything. Add a backup somewhere else."
 }

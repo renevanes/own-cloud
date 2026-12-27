@@ -8,21 +8,9 @@ import { dnsFields } from "./dns.js";
  */
 const ROOT_WACHTWOORD = `usermod -p '*' root && chage -d "$(date +%F)" root || true`;
 
-/**
- * Het opstartscript voor een nieuwe server. Bevat GEEN geheimen: alleen een tijdelijke download-URL
- * (verloopt na 2 uur) en een eenmalige join-token. De echte configuratie staat versleuteld in de opslag
- * en wordt na het aansluiten verwijderd — dus ook als de aanbieder de user-data bewaart, lekt er niets bruikbaars.
- */
-export function userData(c: ClusterConfig, opts: { nodeId: string; kind: "data" | "witness"; bootstrapUrl: string; joinToken: string; imageUrl?: string; caddyUrl?: string; appImage?: string; caddyImage?: string }) {
+/** De containers van een server, in /opt/eigen/docker-compose.yml. Bij een aanbieder en op een eigen server hetzelfde: het bijwerken rekent op deze regels. */
+export function composeVan(c: ClusterConfig, kind: "data" | "witness", appImage: string, caddyImage: string) {
   const domain = c.domain ?? "example.nl";
-  // Bij een update staat de doelversie vast (image@sha256:…), zodat nieuwe servers precies die versie krijgen.
-  const appImage = opts.appImage ?? c.image.ref ?? "eigen-cloud:latest";
-  const caddyImage = opts.caddyImage ?? (c.image as { caddyRef?: string }).caddyRef ?? "eigen-caddy:latest";
-  const allowedPrefix = updatePrefix(c.image.ref);
-
-  const loadImage = (url: string | undefined, ref: string) =>
-    url ? `curl -fsSL --retry 5 "${url}" | gunzip | docker load` : `docker pull ${ref}`;
-
   const appService = `  app:
     image: ${appImage}  # eigen-app
     restart: unless-stopped
@@ -53,6 +41,25 @@ ${CONTAINER_LOCK}
       - /opt/eigen/data:/etc/eigen:ro
       - /opt/eigen/caddy:/data`;
 
+  return `services:
+${appService}
+${kind === "data" ? caddyService : ""}`;
+}
+
+/**
+ * Het opstartscript voor een nieuwe server. Bevat GEEN geheimen: alleen een tijdelijke download-URL
+ * (verloopt na 2 uur) en een eenmalige join-token. De echte configuratie staat versleuteld in de opslag
+ * en wordt na het aansluiten verwijderd — dus ook als de aanbieder de user-data bewaart, lekt er niets bruikbaars.
+ */
+export function userData(c: ClusterConfig, opts: { nodeId: string; kind: "data" | "witness"; bootstrapUrl: string; joinToken: string; imageUrl?: string; caddyUrl?: string; appImage?: string; caddyImage?: string }) {
+  // Bij een update staat de doelversie vast (image@sha256:…), zodat nieuwe servers precies die versie krijgen.
+  const appImage = opts.appImage ?? c.image.ref ?? "eigen-cloud:latest";
+  const caddyImage = opts.caddyImage ?? (c.image as { caddyRef?: string }).caddyRef ?? "eigen-caddy:latest";
+  const allowedPrefix = updatePrefix(c.image.ref);
+
+  const loadImage = (url: string | undefined, ref: string) =>
+    url ? `curl -fsSL --retry 5 "${url}" | gunzip | docker load` : `docker pull ${ref}`;
+
   return `#!/bin/bash
 # Eigen Cloud — ${opts.kind}-node ${opts.nodeId} (cluster ${c.cluster})
 set -euo pipefail
@@ -76,9 +83,7 @@ ${loadImage(opts.imageUrl ?? c.image.url, appImage)}
 ${opts.kind === "data" ? loadImage(opts.caddyUrl ?? (c.image as { caddyUrl?: string }).caddyUrl, caddyImage) : ""}
 ${opts.kind === "data" ? `echo ':80 {\n\trespond "eigen-cloud start op" 503\n}' > /opt/eigen/data/Caddyfile` : ""}
 cat > /opt/eigen/docker-compose.yml <<'EOF'
-services:
-${appService}
-${opts.kind === "data" ? caddyService : ""}
+${composeVan(c, opts.kind, appImage, caddyImage)}
 EOF
 cd /opt/eigen && docker compose up -d
 ${allowedPrefix ? updaterInstall(allowedPrefix, c.clusterPort) : "# geen updates op afstand: image zonder registry-pad"}

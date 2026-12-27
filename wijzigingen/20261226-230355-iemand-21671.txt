@@ -1,0 +1,2 @@
+Je back-up kan nu ook op een eigen server of NAS staan. In de app zie je wat de machine nodig heeft en krijg je één opdracht om hem aan te sluiten.
+Profiel rekent mee met je eigen servers, je eigen back-up en je kopie thuis, en waarschuwt als alles op dezelfde plek staat.
