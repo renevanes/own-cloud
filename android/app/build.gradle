@@ -94,7 +94,8 @@ android {
     lint {
         abortOnError = true
         lintConfig = file("lint.xml")
-        disable.addAll(["SetJavaScriptEnabled", "AddJavascriptInterface", "QueryAllPackagesPermission", "GradleDependency"])
+        // GestureBackNavigation: Rand.java meldt de nieuwe terugknop voor elk scherm aan en roept daarna onBackPressed aan.
+        disable.addAll(["SetJavaScriptEnabled", "AddJavascriptInterface", "QueryAllPackagesPermission", "GradleDependency", "GestureBackNavigation"])
     }
 }
 
