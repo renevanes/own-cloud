@@ -36,5 +36,6 @@
  "Daarna gaat de oude server weg.": "After that the old server is removed.",
  "Hij geeft al langer dan {0} minuten geen antwoord. Er wordt niets gewist.": "It hasn't answered for more than {0} minutes. Nothing is erased.",
  "Leiding naar {0}, zodat {1} één keer opnieuw kan starten": "Lead to {0}, so that {1} can restart once",
- "{0} start één keer opnieuw, om zeker te weten dat hij vanzelf terugkomt voordat de oude schijf weggaat": "{0} is restarting once, to be sure it comes back by itself before the old disk is removed"
+ "{0} start één keer opnieuw, om zeker te weten dat hij vanzelf terugkomt voordat de oude schijf weggaat": "{0} is restarting once, to be sure it comes back by itself before the old disk is removed",
+ "Kopie van een oude schijf bij {0} weggooien?": "Delete the copy of an old disk at {0}?"
 }

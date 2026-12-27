@@ -24,7 +24,7 @@ import { standVoorEigenaar } from "./standeigenaar.js";
 import crypto from "node:crypto";
 import { resolve4 } from "node:dns/promises";
 import { sleep } from "../cluster/adapters/http.js";
-import { ScalewayProvider } from "../cluster/adapters/scaleway.js";
+import { ScalewayProvider, kopieNaam } from "../cluster/adapters/scaleway.js";
 import { UpCloudProvider } from "../cluster/adapters/upcloud.js";
 import { UpCloudOpslag } from "../cluster/adapters/upcloud-opslag.js";
 import { getAdapter } from "../cluster/adapters.js";
@@ -207,7 +207,7 @@ export async function wissel(actie: Actie, o: Opties): Promise<Uitkomst | null> 
         const { size } = await beheer.kijk(server);
         const nieuw = await vervangReserve({
           c, met, stores: c.stores.map((st) => makeStore(st)), nodeId: reserve.id, naar: { provider: "scaleway", region: ZONE, size, country: beheer.country(ZONE) },
-          bewaar: () => beheer.bewaarSchijven(server, `eigen-cloud-oude-schijf-${reserve.id}`, wacht), log: o.log, wachtMs: wacht, maxWachtMs: o.maxWachtMs ?? 45 * 60_000,
+          bewaar: () => beheer.bewaarSchijven(server, kopieNaam(reserve.id), wacht), log: o.log, wachtMs: wacht, maxWachtMs: o.maxWachtMs ?? 45 * 60_000,
         });
         o.log("○ Nu nog de DNS-regel: vervang bij je domein het adres van de oude reserve door dat van de nieuwe. Het staat bij Scaleway bij Instances.");
         return { domein, draait: true, ip: oudIp!, ...(nieuw.ipv4 ? { reserveIp: nieuw.ipv4 } : {}) };
