@@ -97,7 +97,7 @@ kluis ook zonder deze software openen.
 - **Zelf kiezen wat waar staat** (*Bestanden en Kluis* bij de instellingen): een Kluismap staat gewoon in Bestanden, met een slotje. Je cloud heeft de
   sleutel niet en kan dus zelf niets op slot zetten. Wat je in een Kluismap zet, kan de server lezen tot je de Kluis opent; dan zet je toestel het op slot.
   De naam van een Kluismap blijft leesbaar, de namen van wat erin op slot staat niet. Voor soorten documenten (zoals een paspoort) kijkt de server
-  alleen naar de naam van bestanden die in Bestanden staan. Wat je met anderen deelt gaat nooit vanzelf op slot, en een Kluismap kun je niet delen.
+  alleen naar de naam van bestanden die in Bestanden staan, en naar de soort die je er bij Papieren aan gaf. Wat je met anderen deelt gaat nooit vanzelf op slot, en een Kluismap kun je niet delen.
 - **Het tabblad Bestanden in de Kluis** vraagt de server om je gewone bestanden en zoekt daar ook. Je zoekterm in dat tabblad ziet de server; wat je
   op het tabblad Kluis zoekt niet.
 - **Een ingevuld formulier of een kopie van je ID-bewijs** bewaar je waar je zelf kiest: in Bestanden (leesbaar voor je cloud), in de Kluis of op je

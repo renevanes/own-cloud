@@ -15,6 +15,8 @@ export const SOORTEN = {
   wonen: ["huurcontract", "koopcontract", "koopakte", "polis", "verzekering", "insurance", "taxatie"],
 } as const satisfies Record<string, readonly string[]>;
 export type Soort = keyof typeof SOORTEN | "eigen";
+/** De soorten van Papieren (src/papieren/soorten.ts) die hier ook bestaan. Bij de rest kijken we naar de naam. */
+export const VAN_PAPIER: Record<string, Soort | undefined> = { zorg: "medisch", akte: "akten", belasting: "geld", bank: "geld", rekening: "geld", wonen: "wonen", verzekering: "wonen" };
 
 const KORT = 4;
 /** "Mijn ID-kaart_2025.pdf" wordt " mijn id kaart pdf ": elk woord begint met een spatie, en een cijfer plakt niet aan een woord vast. */

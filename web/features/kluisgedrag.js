@@ -18,7 +18,7 @@ function createKluisgedrag({ api, esc, me, section }, delen) {
       <p class="form-msg ok" role="status" data-nofold>${esc(tekst)}</p>${p && !p.bestaat ? `<p data-nofold>Je hebt nog geen Kluis. <a href="/kluis/">Kluis maken</a></p>` : ""}
       <h3>Mappen</h3><p class="muted">Een Kluismap staat gewoon in Bestanden, met een slotje. Wat je erin zet, ook vanaf je computer of met een scan, gaat op slot.</p>
         ${p?.mappen.length ? `<ul class="kluismappen">${p.mappen.map(kluismap).join("")}</ul>` : ""}<p><button type="button" class="ghost" data-map>${icoon("map-erbij")}Map kiezen</button></p>
-      <h3>Soorten documenten</h3><p class="muted">Je cloud kijkt naar woorden in de naam van een bestand. Voor elk bestand kun je altijd anders kiezen.</p><div class="form">
+      <h3>Soorten documenten</h3><p class="muted">Je cloud kijkt naar de soort die je bij Papieren koos, en anders naar woorden in de naam. Voor elk bestand kun je altijd anders kiezen.</p><div class="form">
         ${Object.entries(KLUISSOORTEN).filter(([id]) => id !== "eigen").map(soort).join("")}
         <label>Je eigen woorden<input id="kluiswoorden" maxlength="1000" autocomplete="off" placeholder="Bijvoorbeeld dagboek, erfenis" value="${esc(p?.woorden ?? "")}"><small>Met komma's ertussen. Bestanden met zo'n woord in de naam horen in je Kluis.</small></label></div>
       <h3>Op slot zetten</h3><div class="form">

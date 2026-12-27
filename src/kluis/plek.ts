@@ -12,7 +12,7 @@ import { db, getSetting, setSetting } from "../db.js";
 import { eenmaal, vergeet } from "../momentopname.js";
 import { standVan } from "../stand.js";
 import { kluisgedrag } from "./gedrag.js";
-import { eigenWoorden, soortZoeker, type Soort } from "./soorten.js";
+import { VAN_PAPIER, eigenWoorden, soortZoeker, type Soort } from "./soorten.js";
 
 /** Groter past niet in de kluis (web/kluis/kluis.js, MAX_BESTAND). */
 const MAX_BESTAND = 250e6, MAX_BLIJFT = 5000;
@@ -47,10 +47,12 @@ export function magDaarheen(user: number, id: number, naar: number | null | unde
   if (naar && pathOf(db, naar).some((m) => gedeeld(m.id)) && raaktKluismap(user, id)) throw fail(409, "Een Kluismap kan niet in een map die je deelt.");
 }
 
-/** Waar hoort een document met deze naam volgens de keuzes van deze gebruiker? Geeft de soort als het in de Kluis hoort, anders null. */
-export function hoortInKluis(user: number): (f: { id?: number; naam: string }) => Soort | null {
-  const p = plekken(user), keuzes = kluisgedrag.van(user), zoek = soortZoeker(eigenWoorden(p.woorden)), houd = new Set(p.blijft);
-  return (f) => { if (f.id && houd.has(f.id)) return null; const soort = zoek(f.naam); return soort && keuzes[soort] === "kluis" ? soort : null; };
+/** Wat iemand bij Papieren als soort koos (src/papieren) weegt zwaarder dan woorden in de naam. */
+const papieren = (user: number) => new Map((db.prepare("SELECT file_id, soort FROM papieren WHERE user_id = ? AND status = 'goed' AND file_id IS NOT NULL").raw().all(user) as [number, string][]).map(([id, soort]) => [id, VAN_PAPIER[soort]]));
+/** Waar hoort dit document volgens de keuzes van deze gebruiker? Geeft de soort als het in de Kluis hoort, anders null. `altijd` = ook als hij koos dat het blijft staan. */
+export function hoortInKluis(user: number, altijd = false): (f: { id?: number; naam: string }) => Soort | null {
+  const p = plekken(user), keuzes = kluisgedrag.van(user), zoek = soortZoeker(eigenWoorden(p.woorden)), houd = new Set(altijd ? [] : p.blijft), papier = papieren(user);
+  return (f) => { if (f.id && houd.has(f.id)) return null; const soort = (f.id && papier.get(f.id)) || zoek(f.naam); return soort && keuzes[soort] === "kluis" ? soort : null; };
 }
 /** Netjes teruggeschreven wat iemand als eigen woorden intypt. */
 export const eigenLijst = (tekst: string) => eigenWoorden(tekst).join(", ");
@@ -86,7 +88,7 @@ export function wachtrij(user: number, gedeeld: (id: number) => boolean): { item
 const geteld = new Map<number, { stand: string; aantal: number }>();
 /** Hoeveel er wacht, voor de regel in Bestanden. Alleen opnieuw tellen als er iets is veranderd. */
 export function wachtend(user: number, gedeeld: (id: number) => boolean): number {
-  const stand = `${standVan(user).bestanden} ${getSetting(sleutel(user))} ${getSetting(`kluisgedrag:${user}`)}`, al = geteld.get(user);
+  const nu = standVan(user), stand = `${nu.bestanden} ${nu.papieren} ${getSetting(sleutel(user))} ${getSetting(`kluisgedrag:${user}`)}`, al = geteld.get(user);
   if (al?.stand === stand) return al.aantal;
   const aantal = wachtrij(user, gedeeld).items.length; geteld.set(user, { stand, aantal }); return aantal;
 }

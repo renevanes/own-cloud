@@ -112,7 +112,7 @@ export function plekRoutes(app: FastifyInstance) {
   app.get<{ Params: { id: number } }>("/api/kluis/naast/bestand/:id", { schema: { params: nummer } }, async (req) => {
     const me = uid(req), f = mijn(me, req.params.id); if (f.is_folder) throw fail(400, "Dit is een map");
     let weigering = ""; try { magWeg(f); } catch (err) { weigering = (err as Error).message; }
-    const soort = hoortInKluis(me)({ naam: f.name });
+    const soort = hoortInKluis(me, true)({ id: f.id, naam: f.name });
     return { ...rij(me, hoortInKluis(me))(f), soort, gedeeld: kijken(f.id), weigering, map: f.parent_id ?? 0 };
   });
   /** De zoekterm staat in het verzoek zelf en niet in het adres: zo komt hij in geen enkel logboek. */

@@ -40,5 +40,5 @@
  "Welke map wordt een Kluismap?": "Which folder becomes a Vault folder?",
  "Deze map": "This folder",
  "Kies een map die in Bestanden staat": "Choose a folder that is in Files",
- "Je cloud kijkt naar woorden in de naam van een bestand. Voor elk bestand kun je altijd anders kiezen.": "Your cloud looks at words in a file's name. You can always choose differently for any file."
+ "Je cloud kijkt naar de soort die je bij Papieren koos, en anders naar woorden in de naam. Voor elk bestand kun je altijd anders kiezen.": "Your cloud looks at the kind you chose in Papers, and otherwise at words in the name. You can always choose differently for any file."
 }

@@ -168,7 +168,7 @@ function maak({ api, esc, me, lijst: mailLijst }, delen) {
     try { const t = await api(`/api/omgevingen/${st.van}/los/telling${vraag()}`); if (beurt === st.beurt) { st.tel = t; teken(); } } catch (err) { if (beurt === st.beurt) { teken(" "); mislukt(err); } }
   }
   function teken(leeg = st.q || st.tijd ? "Niets gevonden." : "Hier staat nog niets.") {
-    const ul = $(".omg-soorten"); if (!ul) return; ul.inert = false; const er = Object.keys(SOORT).filter((s) => st.tel[s]), n = som();
+    const ul = $(".omg-soorten"); if (!ul) return; ul.inert = $("[name=q]").value.trim() !== st.q; const er = Object.keys(SOORT).filter((s) => st.tel[s]), n = som();
     ul.innerHTML = er.map((s) => { const k = aantal(s), alles = k === st.tel[s]; return `<li><label class="check"><input type="checkbox" data-soort="${s}" ${alles ? "checked" : ""}>${icoon(BEELD[s])}<span class="grow">${SOORT[s]}<small>${k && !alles ? `${getal(k)} van ${getal(st.tel[s])} gekozen` : getal(st.tel[s])}</small></span></label><button type="button" class="ghost icoonknop" data-bekijk="${s}" title="Zelf kiezen" aria-label="${esc(`Zelf kiezen: ${SOORT[s]}`)}">${icoon("rechts")}</button></li>`; }).join("") || `<li class="muted">${leeg}</li>`;
     for (const s of er) ul.querySelector(`[data-soort=${s}]`).indeterminate = aantal(s) > 0 && aantal(s) < st.tel[s];
     $("[data-som]").textContent = n ? `${getal(n)} gekozen` : ""; $("form .primary").disabled = !n;

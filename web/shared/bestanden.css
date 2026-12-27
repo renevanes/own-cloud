@@ -64,4 +64,3 @@
 .kluismappen .meer-row .grow { display: grid; min-width: 0; }
 .kluismappen b, .kluismappen small { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 500; }
 .kluismappen > li > .link { flex: none; }
-a.file-row { display: flex; align-items: center; color: var(--text); text-decoration: none; }

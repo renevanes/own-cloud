@@ -121,6 +121,16 @@ test("per soort document kies je waar het hoort; wat je laat staan komt niet ter
   await json("PUT", "/api/settings/kluisgedrag", { geld: null, identiteit: null }); await json("PUT", "/api/kluis/plek/woorden", { woorden: "" }); assert.ok(inBestanden(p)); await leeg();
 });
 
+test("de soort die je bij Papieren koos telt, ook als de naam niets zegt", async () => {
+  const scan = await bestand("scan-0012.pdf", "s"), polis = await bestand("Medisch dossier.pdf", "d"), los = await bestand("scan-0013.pdf", "t");
+  const papier = (id: number, soort: string, status = "goed") => db.prepare("INSERT INTO papieren (id, user_id, status, bron, ding, file_id, naam, soort, gemaakt, gewijzigd) VALUES (?, 1, ?, 'bestand', ?, ?, '', ?, 0, 0)").run(crypto.randomUUID(), status, id, id, soort);
+  const teller = async () => (await json("GET", "/api/bestanden")).kluis.wacht; assert.equal(await teller(), 1);
+  papier(scan, "zorg"); papier(polis, "belasting"); papier(los, "zorg", "nieuw"); // nog niet nagekeken telt niet
+  assert.deepEqual((await wacht()).items.map((f: any) => [f.naam, f.soort]), [["scan-0012.pdf", "medisch"]]); assert.equal((await json("GET", `/api/kluis/naast/bestand/${scan}`)).soort, "medisch");
+  await json("PUT", "/api/kluis/plek/blijft", { ids: [scan], blijft: true }); assert.deepEqual((await wacht()).items, []); assert.equal((await json("GET", `/api/kluis/naast/bestand/${scan}`)).soort, "medisch");
+  db.prepare("DELETE FROM papieren").run(); await json("PUT", "/api/kluis/plek/blijft", { ids: [scan], blijft: false }); await leeg();
+});
+
 test("wat gedeeld is gaat niet vanzelf op slot, en een Kluismap kun je niet delen", async () => {
   const g = await map("Gezin"), p = await bestand("Paspoort kind.pdf", "p", g), leden = await json("GET", "/api/sharing/people"), deel = (id: number) => roep("POST", "/api/sharing", { kind: "file", resourceId: id, member: leden[0].address, role: "read" });
   assert.equal((await wacht()).items.length, 1); ok(await deel(g)); assert.equal((await wacht()).items.length, 0);
