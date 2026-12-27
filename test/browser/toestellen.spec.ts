@@ -1,7 +1,7 @@
 /** Toestellen: afsluiten vanaf een ander toestel, en wat er dan met de browser gebeurt die dicht ging. */
 import { test, expect, type Browser, type Page } from "@playwright/test";
 import { ADRES } from "./adres.js";
-import { bewaard, naar, past } from "./toestel.js";
+import { bewaard, klaargezet, naar, past } from "./toestel.js";
 import { volgLaden } from "../helpers/kaders.js";
 
 const inloggen = async (page: Page, user: string, password: string) => {
@@ -56,4 +56,11 @@ test("de eigenaar en een ander: pas te zien als die ander het goed vindt", async
   await expect(page.locator("#toestelDlg [name=naam]")).toHaveCount(0); await page.locator("#toestelDlg [data-afsluiten]").click(); await expect(mens).toContainText("is afgesloten."); await expect(mens).toContainText("Nergens ingelogd."); await mens.locator("[data-dicht]").click();
   await naar(jose, "#agenda"); await expect(jose.locator("#loginDicht")).toContainText("afgesloten door"); await jose.context().close();
   await naar(page, "#instellingen/logboek"); await expect(page.locator('.settings-sec[data-sec="logboek"]')).toContainText("sloot een toestel van José af");
+});
+
+test("de app wist alles terwijl de pagina op de achtergrond nog leeft: daarna gewoon weer verbinden", async ({ page, request }) => {
+  await page.addInitScript(() => { (window as any).EigenPhone = { info: () => "null" }; }); expect((await request.post("/__test/reset")).ok()).toBeTruthy(); await inloggen(page, "owner", "browser-test-password"); await klaargezet(page);
+  // Zoals Clouds.koppelLos: de cookies en wat de pagina's bewaarden gaan weg, maar de service worker loopt nog.
+  await page.goto("about:blank"); const cdp = await page.context().newCDPSession(page); await cdp.send("Storage.clearDataForOrigin", { origin: ADRES, storageTypes: "indexeddb,local_storage" }); await cdp.detach(); await page.context().clearCookies();
+  await inloggen(page, "owner", "browser-test-password"); await klaargezet(page); expect((await bewaard(page)).length).toBeGreaterThan(0);
 });

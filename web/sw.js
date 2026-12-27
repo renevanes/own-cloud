@@ -11,11 +11,15 @@ const GEDULD = 8000, KORT = 2000, SCHERM = 4000, wacht = (ms) => new Promise((r)
 const storing = (r) => r.status >= 502, vanCloud = (r) => !!r.headers.get("content-type")?.includes("json");
 let cacheWork = Promise.resolve(), cloudWeg = false, schermTot = 0, vullen, bewaardTeller = 0;
 async function zetWeg(aan) { if (!aan) schermTot = 0; if (cloudWeg !== aan) { cloudWeg = aan; await notify(); } }
-const database = new Promise((resolve, reject) => {
+let database;
+/** De tabel op dit toestel. De app kan alles van deze cloud wissen terwijl deze worker nog loopt (Clouds.koppelLos): dan opnieuw openen, en ook in het geheugen niets houden. */
+const opslag = () => (database ??= new Promise((resolve, reject) => {
   const open = indexedDB.open("eigen-offline-v1", 1);
   open.onupgradeneeded = () => { open.result.createObjectStore("meta"); open.result.createObjectStore("queue", { keyPath: "id" }); };
-  open.onsuccess = () => resolve(open.result); open.onerror = () => reject(open.error);
-});
+  open.onsuccess = () => { const deze = database; open.result.onclose = () => { if (database === deze) opslagWeg(); }; resolve(open.result); };
+  open.onerror = () => { database = undefined; reject(open.error); };
+}));
+function opslagWeg() { database = undefined; slotVergeten(); vergeetZoeklijst(); }
 /** De wachtrij en de namen van je offline bestanden gaan op slot de tabel in en komen er open uit (sw-slot.js). */
 async function table(store, method, value, key) {
   if (method === "put" && metSlot(store, key)) value = await rijDicht(store, value);
@@ -23,7 +27,8 @@ async function table(store, method, value, key) {
   return !open ? uit : method === "getAll" ? (await Promise.all(uit.map((r) => rijOpen(store, r)))).filter(Boolean) : method === "get" ? rijOpen(store, uit) : uit;
 }
 async function rauw(store, method, value, key) {
-  const db = await database, tx = db.transaction(store, ["get", "getAll"].includes(method) ? "readonly" : "readwrite");
+  const begin = async () => (await opslag()).transaction(store, ["get", "getAll"].includes(method) ? "readonly" : "readwrite");
+  const tx = await begin().catch((e) => { if (e.name !== "InvalidStateError") throw e; opslagWeg(); return begin(); });
   const request = tx.objectStore(store)[method](...(value === undefined ? [] : key === undefined ? [value] : [value, key]));
   return new Promise((resolve, reject) => { tx.oncomplete = () => resolve(request.result); tx.onerror = () => reject(tx.error); tx.onabort = () => reject(tx.error); });
 }
