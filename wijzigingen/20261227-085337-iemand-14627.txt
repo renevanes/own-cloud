@@ -1,3 +1,0 @@
-De app vindt een nieuwe versie nu binnen een kwartier in plaats van na een paar uur, en bijna meteen als hij open staat. Hij zet die er via wifi zelf op zodra je de app niet gebruikt.
-Automatisch bijwerken staat los van meldingen: de app vraagt er geen toestemming meer voor en zet ze niet aan. Staan meldingen op deze telefoon uit, dan zie je ook van bijwerken en de foto-back-up geen melding.
-Bij Telefoon, App kies je of nieuwe versies ook via mobiele data mogen, en zie je wanneer er voor het laatst is gekeken.
