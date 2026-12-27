@@ -1,2 +1,0 @@
-Mailprogramma's zoals Outlook en Thunderbird krijgen niet meer af en toe 'even niet beschikbaar': komen ze bij je reserveserver uit, dan geeft die ze door aan de hoofdserver
-Op een nieuwe server werken mailprogramma's meteen zodra het certificaat er is, zonder opnieuw te starten
