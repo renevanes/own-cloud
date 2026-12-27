@@ -82,10 +82,6 @@
  "Wie jouw toestel open krijgt.": "Whoever can unlock your device.",
  "Bewaar niets offline op een computer die je met anderen deelt.": "Don't keep anything offline on a computer you share with others.",
  "Een download van al je gegevens": "A download of all your data",
- "Gewone bestanden, zodat je ze overal kunt openen": "Ordinary files, so you can open them anywhere",
- "Het zip-bestand heeft geen slot. Alleen wat uit je Kluis komt, blijft versleuteld.": "The zip file has no lock. Only what comes from your Vault stays encrypted.",
- "Iedereen die het bestand in handen krijgt.": "Anyone who gets hold of the file.",
- "Bewaar hem op een plek die je vertrouwt en gooi hem weg als je hem niet meer nodig hebt.": "Keep it somewhere you trust and delete it when you no longer need it.",
  "Niet terug te lezen, ook niet door je cloud": "Cannot be read back, not even by your cloud",
  "Je cloud bewaart alleen een controlegetal. Bij het inloggen rekent hij opnieuw uit of het klopt.": "Your cloud only stores a check value. When you sign in, it works out again whether it matches.",
  "Niemand.": "Nobody.",
@@ -127,7 +123,6 @@
  "De aanbieder versleutelt de schijf en heeft de sleutel.": "The provider encrypts the disk and holds the key.",
  "Wie de schijf uit het datacenter meeneemt, kan er niets mee. De aanbieder zelf, en wie op de draaiende server binnenkomt, kan er wel bij.": "Someone who takes the disk out of the data centre can do nothing with it. The provider itself, and anyone who gets into the running server, can get at it.",
  "De schijf is niet versleuteld": "The disk is not encrypted",
- "Eigen Cloud regelt hier nu geen versleutelde schijf.": "Eigen Cloud does not arrange an encrypted disk here at the moment.",
  "Wie de schijf zelf in handen krijgt, of er bij de aanbieder bij kan, kan je gegevens lezen. De Kluis blijft ook dan op slot.": "Whoever gets hold of the disk itself, or can reach it at the provider, can read your data. The Vault stays locked even then.",
  "We weten niet of de schijf versleuteld is": "We don't know whether the disk is encrypted",
  "Dat hangt af van hoe deze server is ingericht.": "That depends on how this server was set up.",
@@ -192,5 +187,11 @@
  "Nu op slot zetten": "Lock now",
  "Standaard wacht je cloud tot je alleen nog terug kunt naar versies die dit slot kennen. Zet je het nu aan, dan kun je niet meer terug naar de versies van daarvoor.": "By default your cloud waits until you can only go back to versions that know this lock. If you turn it on now, you can no longer go back to earlier versions.",
  "Wij kiezen de standaard; hier kun je ervan afwijken.{0}": "We choose the default; here you can change it.{0}",
- "Kan de ander geen veilige verbinding maken, dan gaat je bericht niet weg. {0}": "If the other side can't make a secure connection, your message isn't sent. {0}"
+ "Kan de ander geen veilige verbinding maken, dan gaat je bericht niet weg. {0}": "If the other side can't make a secure connection, your message isn't sent. {0}",
+ "Er zit een wachtwoord op, tenzij je dat uitzet": "It has a password, unless you switch that off",
+ "Je krijgt één zipbestand dat alleen met het wachtwoord opengaat. Ook de namen van wat erin zit zijn van buiten niet te zien. We stellen een sterk wachtwoord voor; je mag er zelf een kiezen.": "You get one zip file that only opens with the password. Even the names of what is inside can't be seen from the outside. We suggest a strong password; you may choose your own.",
+ "Wie het bestand én het wachtwoord heeft. Je cloud bewaart het wachtwoord niet.": "Anyone who has both the file and the password. Your cloud doesn't keep the password.",
+ "Bewaar het wachtwoord op een andere plek dan het bestand. Zet je het slot uit, dan kan iedereen die het bestand vindt alles lezen, behalve wat uit je Kluis komt.": "Keep the password in a different place from the file. If you switch the lock off, anyone who finds the file can read everything except what comes from your Vault.",
+ "Zip met AES-256 (WinZip AE-2); een zipbestand in een zipbestand. Te openen met onder meer 7-Zip en Keka.": "Zip with AES-256 (WinZip AE-2); a zip file inside a zip file. Can be opened with 7-Zip and Keka, among others.",
+ "Deze server is ingericht voordat Eigen Cloud hier zelf voor een slot zorgde. Een nieuwe server bij deze aanbieder krijgt het vanzelf.": "This server was set up before Eigen Cloud added a lock here itself. A new server at this provider gets one automatically."
 }
