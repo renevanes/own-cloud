@@ -1,5 +1,14 @@
 [
   {
+    "version": "1.256",
+    "date": "2026-12-27",
+    "changes": [
+      "Een programma voor Windows, Mac en Linux houdt mappen op je computer gelijk met je cloud, ook als je even geen internet hebt. Je vindt het bij Bestanden, Op je computer.",
+      "Wijzig je een bestand op twee plekken, dan blijven beide versies staan. Gaan er veel bestanden tegelijk weg, dan vraagt het programma eerst of dat klopt.",
+      "Bij Op je computer zie je welke computers gekoppeld zijn en hoe het ermee gaat, en koppel je er een los."
+    ]
+  },
+  {
     "version": "1.255",
     "date": "2026-12-27",
     "changes": [
