@@ -14,18 +14,18 @@ small { font-size: var(--fs-small); }
 .brand span { color: var(--muted); font-weight: 400; }
 
 button { cursor: pointer; border: 0; background: none; padding: 0; }
-.btn { text-decoration: none; color: var(--text); display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-height: 42px; padding: 9px 16px; border-radius: 10px; border: 1px solid var(--line); background: var(--panel); font-weight: 500; transition: background-color .15s, border-color .15s, transform .1s; }
+.btn { text-decoration: none; color: var(--text); display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-height: 42px; padding: 9px 16px; border-radius: var(--hoek-knop, 10px); border: 1px solid var(--line); background: var(--panel); font-weight: 500; transition: background-color .15s, border-color .15s, transform .1s; }
 .btn:active { transform: scale(.98); }
 .btn:hover { border-color: var(--trail); }
 .btn.primary { background: var(--accent); border-color: var(--accent); color: var(--accent-ink); font-weight: 600; }
 .btn.primary:hover { background: color-mix(in srgb, var(--accent) 88%, var(--text)); }
 .btn.danger { color: var(--danger); }
 .btn:disabled { opacity: .5; cursor: default; filter: none; }
-.btn.big { min-height: 50px; padding: 12px 24px; font-size: 16px; border-radius: 14px; }
+.btn.big { min-height: 50px; padding: 12px 24px; font-size: 16px; border-radius: var(--hoek-knop, 14px); }
 .link { color: var(--accent); font-weight: 500; text-decoration: none; }
 .link:hover { text-decoration: underline; text-underline-offset: 3px; }
 
-input, select, textarea { width: 100%; min-height: 44px; padding: 9px 12px; border: 1px solid var(--line); border-radius: 10px; background-color: var(--panel); transition: border-color .15s, box-shadow .15s; }
+input, select, textarea { width: 100%; min-height: 44px; padding: 9px 12px; border: 1px solid var(--line); border-radius: var(--hoek-knop, 10px); background-color: var(--panel); transition: border-color .15s, box-shadow .15s; }
 input[type=checkbox], input[type=radio] { min-height: 0; }
 input:focus, select:focus { border-color: var(--accent); outline: none; box-shadow: 0 0 0 3px var(--accent-soft); }
 label { display: grid; gap: 6px; font-size: 14px; }

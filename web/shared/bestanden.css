@@ -20,7 +20,7 @@
 #fileList[data-aanzicht=tegels] li { position: relative; display: block; border: 0; min-width: 0; }
 #fileList[data-aanzicht=tegels] li:is(.files-empty, .deel-rij) { grid-column: 1 / -1; }
 #fileList[data-aanzicht=tegels] .deel-rij { display: flex; }
-#fileList[data-aanzicht=tegels] .file-row { display: grid; grid-template-columns: minmax(0, 1fr); align-content: start; gap: 6px; width: 100%; padding: 0 0 4px; min-height: 0; border-radius: 12px; }
+#fileList[data-aanzicht=tegels] .file-row { display: grid; grid-template-columns: minmax(0, 1fr); align-content: start; gap: 6px; width: 100%; padding: 0 0 4px; min-height: 0; border-radius: var(--hoek-vak, 12px); }
 #fileList[data-aanzicht=tegels] .file-row .tegel { width: 100%; height: 118px; border-radius: 12px; }
 #fileList[data-aanzicht=tegels] .file-row .tegel .ic { width: 38px; height: 38px; stroke-width: 1.4; }
 #fileList[data-aanzicht=tegels] .file-row .grow { padding: 0 6px; }

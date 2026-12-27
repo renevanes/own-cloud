@@ -2,11 +2,11 @@ html, body { height: 100%; }
 body { display: grid; grid-template-columns: minmax(0, 1fr); justify-items: center; }
 #kluis { width: min(760px, 100%); min-height: 100%; display: flex; flex-direction: column; padding: max(14px, env(safe-area-inset-top)) 16px max(12px, env(safe-area-inset-bottom)); }
 [hidden] { display: none !important; }
-input, textarea { width: 100%; min-height: 46px; padding: 9px 12px; border: 1px solid var(--line); border-radius: 10px; background: var(--panel); }
+input, textarea { width: 100%; min-height: 46px; padding: 9px 12px; border: 1px solid var(--line); border-radius: var(--hoek-knop, 10px); background: var(--panel); }
 input:focus, textarea:focus { outline: none; border-color: var(--accent); box-shadow: 0 0 0 3px var(--accent-soft); }
 input[type=checkbox] { width: auto; min-height: 0; accent-color: var(--accent); }
 label { display: grid; gap: 4px; font-size: 13px; color: var(--muted); }
-button, .btn { cursor: pointer; border: 0; border-radius: 10px; min-height: 44px; padding: 8px 14px; background: var(--sunk); color: var(--text); display: inline-flex; align-items: center; justify-content: center; gap: 8px; font-weight: 500; }
+button, .btn { cursor: pointer; border: 0; border-radius: var(--hoek-knop, 10px); min-height: 44px; padding: 8px 14px; background: var(--sunk); color: var(--text); display: inline-flex; align-items: center; justify-content: center; gap: 8px; font-weight: 500; }
 button:disabled { opacity: .5; cursor: default; }
 .primary { background: var(--accent); color: var(--accent-ink); font-weight: 600; }
 .kaal { background: none; }
@@ -21,13 +21,13 @@ button:disabled { opacity: .5; cursor: default; }
 
 /* Slot en opzetten: één kaart in het midden */
 .kaart { width: min(400px, 100%); margin: auto; display: grid; gap: 12px; }
-.kaart .tegel { width: 52px; height: 52px; border-radius: 16px; }
+.kaart .tegel { width: 52px; height: 52px; border-radius: var(--hoek-knop, 16px); }
 .kaart .tegel .ic { width: 26px; height: 26px; }
 .kaart h1 { margin: 0; font-size: 26px; line-height: 1.15; }
 .kaart p { margin: 0; }
 .kaart > button, .kaart form > button { width: 100%; }
 .kaart form { display: grid; gap: 12px; }
-.geheim { font: 600 16px/1.6 ui-monospace, monospace; padding: 10px 12px; border-radius: 10px; background: var(--sunk); overflow-wrap: anywhere; user-select: all; -webkit-user-select: all; }
+.geheim { font: 600 16px/1.6 ui-monospace, monospace; padding: 10px 12px; border-radius: var(--hoek-knop, 10px); background: var(--sunk); overflow-wrap: anywhere; user-select: all; -webkit-user-select: all; }
 input.geheim { font-size: 15px; background: var(--panel); }
 
 /* Sleutels, en een map op slot zetten */
@@ -93,7 +93,7 @@ legend { padding: 0 0 4px; font-size: 13px; color: var(--muted); }
 .notitie input { font-size: 18px; font-weight: 600; }
 .notitie textarea { flex: 1; min-height: 200px; resize: none; line-height: 1.5; }
 
-dialog { border: 0; border-radius: 20px; padding: 20px; width: min(420px, 94vw); background: var(--panel); color: var(--text); box-shadow: var(--shadow-l); }
+dialog { border: 0; border-radius: var(--hoek-vak, 20px); padding: 20px; width: min(420px, 94vw); background: var(--panel); color: var(--text); box-shadow: var(--shadow-l); }
 dialog::backdrop { background: rgb(8 12 11 / .5); }
 dialog h2 { margin: 0 0 8px; font-size: 19px; overflow-wrap: anywhere; }
 dialog form { display: grid; gap: 12px; }
@@ -112,7 +112,7 @@ dialog.kijker { width: calc(100vw / var(--zoom, 1)); height: calc(100dvh / var(-
 .kijker canvas { background: #fff; }
 
 /* Stamgegevens en formulieren */
-select { width: 100%; min-height: 46px; padding: 9px 12px; border: 1px solid var(--line); border-radius: 10px; background: var(--panel); color: var(--text); font: inherit; }
+select { width: 100%; min-height: 46px; padding: 9px 12px; border: 1px solid var(--line); border-radius: var(--hoek-knop, 10px); background: var(--panel); color: var(--text); font: inherit; }
 .chips { display: flex; gap: 6px; overflow-x: auto; scrollbar-width: none; padding: 2px 0 6px; }
 .chips button { flex: none; min-height: 40px; padding: 4px 13px; border-radius: 20px; font-size: 14px; }
 .chips [aria-selected=true] { background: var(--accent); color: var(--accent-ink); }

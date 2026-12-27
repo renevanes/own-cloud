@@ -21,6 +21,7 @@ import { regels } from "../inlogregels.js";
 import { totaalBudget } from "../kosten.js";
 import { bewaar, lees } from "../meldingen/instellingen.js";
 import { heeftTweedeStap } from "../security/eisen.js";
+import { eigenThema, kiesThema, THEMAS, themaVan } from "../thema.js";
 import { hasExtraUsers, OWNER_ID } from "../users.js";
 import { lagen, RUST, type Rust } from "./lagen.js";
 
@@ -28,7 +29,7 @@ const RUSTKEUZES = [["altijd", "Altijd een seintje"], ["nacht", "Stil in de nach
 const STARTKEUZES = [["vandaag", "Vandaag"], ["mail", "Mail"], ["agenda", "Agenda"], ["fotos", "Foto's"], ["bestanden", "Bestanden"], ["taken", "Taken"], ["notities", "Notities"]] as const;
 registreerInstelling({ id: "rust", naam: "Balans tussen rust en bereikbaar", uitleg: "Wanneer meldingen stil zijn op telefoon en computer. Herinneringen gaan gewoon door.", soort: "keuze", standaard: "altijd", keuzes: RUSTKEUZES, elders: true });
 registreerInstelling({ id: "startscherm", naam: "Openen met", uitleg: "Het scherm dat je als eerste ziet.", soort: "keuze", standaard: "vandaag", keuzes: STARTKEUZES, elders: true });
-// De eigen keuze staat bij Meldingen en bij Indeling zelf; hier komt alleen wat de lagen erboven zeggen.
+// De eigen keuze staat bij Meldingen, bij Indeling en bij Thema zelf; hier komt alleen wat de lagen erboven zeggen.
 const vooraf = (id: string, userId: number) => { const g = geldt(id, userId); return g.stand === "vrij" ? null : { waarde: g.waarde as never, vast: g.stand === "verplicht" }; };
 lagen.rust = (id) => vooraf("rust", id);
 lagen.start = (id) => vooraf("startscherm", id);
@@ -58,7 +59,8 @@ function stappen(me: number): Stap[] {
   const s = lees(me).stil, rust = (Object.keys(RUST) as Rust[]).find((k) => (k === "altijd" ? !s.aan : s.aan && s.van === RUST[k].van && s.tot === RUST[k].tot && s.dagen.length === 7));
   metLagen("rust", { titel: "Balans tussen rust en bereikbaar", uitleg: "Wanneer wil je geen seintje? Wat dan binnenkomt, zie je daarna. Herinneringen gaan door.", icoon: "bel", naar: "meldingen" }, RUSTKEUZES, s.eigen ? rust ?? "eigen" : undefined);
   metLagen("startscherm", { titel: "Openen met", uitleg: "Dit scherm zie je als eerste.", icoon: "overzicht", naar: "indeling" }, STARTKEUZES, indelingVan(me).start);
-  erbij({ id: "uiterlijk", waar: "mij", titel: "Taal en uiterlijk", uitleg: "Licht of donker, tekstgrootte en taal, voor dit apparaat.", icoon: "weergave", naar: "weergave" });
+  metLagen("thema", { titel: "Thema", uitleg: "Kleuren, hoeken en letters, op al je apparaten.", icoon: "palet", naar: "thema" }, THEMAS, eigenThema(me).thema);
+  erbij({ id: "uiterlijk", waar: "mij", titel: "Taal en weergave", uitleg: "Licht of donker, tekstgrootte en taal.", icoon: "weergave", naar: "weergave" });
   if (hasExtraUsers()) metLagen("vrij-bezet", { titel: "Laten zien wanneer je bezet bent", uitleg: "Anderen in deze cloud zien dan de tijden, nooit wat er in je agenda staat.", icoon: "agenda", naar: "samenplannen" }, [[true, "Ja, alleen de tijden"], [false, "Nee"]]);
   const stap = heeftTweedeStap(me), moet = !stap && regels.eisen.nodig(me);
   erbij({ id: "tweede-stap", waar: "mij", titel: "Veilig inloggen", uitleg: "Met een tweede stap is alleen je wachtwoord niet genoeg.", icoon: "beveiligd", naar: "beveiliging", nu: stap ? "De tweede stap staat aan" : moet ? "De tweede stap is hier verplicht" : "De tweede stap staat uit", ...(stap ? {} : { uit: true }) }, stap, false, moet);
@@ -96,11 +98,12 @@ export function inrichtenRoutes(app: FastifyInstance) {
       if (waarde !== undefined) {
         if (id === "rust") { const i = lees(me); bewaar(me, { ...i, stil: { ...RUST[waarde as Rust], eigen: true } }); }
         else if (id === "startscherm") zetIndeling(me, { start: waarde });
+        else if (id === "thema") kiesThema(me, String(waarde));
         else zetEigen(me, id!, waarde);
       }
       const nu = id ? [id] : alle.filter((s) => s.stand === "open").map((s) => s.id);
       setSetting(sleutel(me), JSON.stringify([...new Set([...gezien(me).filter((x) => alle.some((s) => s.id === x)), ...nu])]));
     })();
-    return { ...antwoord(me), indeling: indelingNu(me) };
+    return { ...antwoord(me), indeling: indelingNu(me), thema: themaVan(me) };
   });
 }

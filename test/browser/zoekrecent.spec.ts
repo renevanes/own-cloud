@@ -71,3 +71,12 @@ test("werk en privé blijven uit elkaar", async ({ page, request }) => {
   await zet(prive); await open(page, "mail"); await leeg(page); await expect(geopend(page)).toHaveCount(1); await expect(vragen(page)).toHaveCount(1);
   await zet(werk); await leeg(page); await expect(geopend(page)).toHaveCount(0); await expect(vragen(page)).toHaveCount(0);
 });
+
+test("iets dat je bewaart terwijl de vorige stand nog wordt opgehaald raakt niet kwijt", async ({ page }) => {
+  const [meteen, later] = await page.evaluate(async () => {
+    const lade = await import("/shared/lade.js" as string); await lade.haal("proef"); lade.zet("proef", ["a"]);
+    const halen = lade.haal("proef"); lade.zet("proef", ["a", "b"]); await halen; const nu = lade.lees("proef"); lade.zet("proef", [...(nu ?? []), "c"]);
+    return [nu, await lade.haal("proef")];
+  });
+  expect(meteen).toEqual(["a", "b"]); expect(later).toEqual(["a", "b", "c"]);
+});

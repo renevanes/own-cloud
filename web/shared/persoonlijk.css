@@ -5,7 +5,7 @@
 .ps-delen button[aria-pressed=true] { background: var(--accent-soft); color: var(--accent); font-weight: 600; }
 .ps .file-list li.gelezen b { color: var(--muted); font-weight: 400; }
 .ps .file-row b.vol, .ps .file-row small.vol { white-space: normal; }
-.ps-kaart { padding: 16px; border: 1px solid var(--line); border-radius: 16px; background: var(--panel); margin-bottom: 12px; display: grid; gap: 10px; }
+.ps-kaart { padding: 16px; border: 1px solid var(--line); border-radius: var(--hoek-vak, 16px); background: var(--panel); margin-bottom: 12px; display: grid; gap: 10px; }
 .ps-kaart > p { margin: 0; } .ps-kaart h3 { margin: 0; font-size: 18px; }
 .ps-groot { font-size: 30px; font-weight: 600; line-height: 1.1; font-variant-numeric: tabular-nums; }
 .ps-cijfers { display: grid; grid-template-columns: repeat(auto-fit, minmax(96px, 1fr)); gap: 8px 14px; margin: 0; }
