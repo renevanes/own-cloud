@@ -1,2 +1,0 @@
-Download je al je gegevens in één keer, dan zit het bestand nu op slot met een wachtwoord. Er staat al een sterk wachtwoord klaar; je mag er zelf een kiezen of het slot uitzetten.
-Nieuwe servers bij Hetzner en OVHcloud versleutelen nu zelf de schijf waar je gegevens op staan, zoals dat bij Scaleway al gebeurde.

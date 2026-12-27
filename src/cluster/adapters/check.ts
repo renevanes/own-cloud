@@ -4,8 +4,7 @@
  *
  * Elke controle is één regel in een lijstje: { id, label, ok, detail } met ok = true (✓), false (✗, detail zegt wat
  * je waar moet aanpassen) of null (? — niet te zien via de API, of niet gecontroleerd omdat inloggen al mislukte).
- * De teksten zijn Nederlands, in gewone taal, en precies gelijk aan die van de Java-kern (KeyCheck.java): de console
- * en de Android-app tonen hetzelfde lijstje.
+ * De teksten zijn Nederlands, in gewone taal.
  *
  * Adapters geven een `check` bij servers en/of DNS (zie types.ts); opslag is generiek S3 (checkStorage hieronder).
  */

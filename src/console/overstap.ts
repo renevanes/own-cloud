@@ -6,8 +6,6 @@
  * De toestand staat in de kluis (console.overstap), zodat hij na het herstarten van de console of de app verder kan.
  * Elke stap kan opnieuw: wat al gedaan is, wordt overgeslagen of herkend. De opslag van A blijft tijdens het
  * overstappen onaangeroerd; gaat er iets mis vóór je cloud bij B draait, dan kan hij terug naar A.
- *
- * De Android-app heeft dezelfde logica in Java (android/core Overstap.java); de antwoorden zijn gelijk.
  */
 import type { AdminConfig, ConsoleState } from "./vault.js";
 import type { StoreConfig } from "../cluster/stores.js";
@@ -161,7 +159,7 @@ const TERUG_LABELS = (o: OverstapState): [string, string][] => [
 
 /** Wat de console en de app laten zien (geen sleutels). */
 export function view(c: AdminConfig) {
-  const o = c.console.overstap;
+  const o = running ?? c.console.overstap;
   if (!o) return { actief: false };
   const stap = stapOf(o);
   const terug = stap === "terug" || stap === "teruggezet";
@@ -402,8 +400,12 @@ async function doelZelf(deps: Deps, c: AdminConfig, o: OverstapState) {
 
 // ───────── Het overzetten ─────────
 
-let running: Promise<void> | null = null;
+/** De overstap die nu loopt. In de app krijgt elke vraag een eigen kopie van de kluis; deze is dan verder dan die kopie. */
+let running: OverstapState | null = null;
 export const busy = () => !!running;
+let opBezig: (aan: boolean) => void = () => {};
+/** De app wil weten of er een overstap loopt: dan gaat de kluis niet vanzelf op slot. */
+export const meldBezig = (f: (aan: boolean) => void) => { opBezig = f; };
 
 /** Overzetten starten (of na een fout opnieuw proberen). Het werk loopt op de achtergrond; volg het via view(). */
 export function overzetten(deps: Deps, confirm: unknown) {
@@ -422,7 +424,9 @@ export function ensureRunning(deps: Deps) {
   const o = deps.cfg()?.console.overstap;
   if (running || !o || o.fout || (o.stap !== "overzetten" && o.stap !== "terug")) return;
   const c = deps.cfg();
-  running = (o.stap === "terug" ? runTerug(deps, c) : runOver(deps, c)).finally(() => { running = null; });
+  running = o;
+  opBezig(true);
+  void (o.stap === "terug" ? runTerug(deps, c) : runOver(deps, c)).catch(() => {}).finally(() => { running = null; opBezig(false); }); // op slot gedaan: na het openen gaat hij verder
 }
 
 async function runOver(deps: Deps, c: AdminConfig) {

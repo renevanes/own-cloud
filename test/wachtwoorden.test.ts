@@ -1,7 +1,7 @@
 /**
  * Wachtwoorden die de console zelf maakt en in de kluis bewaart: het inlogwachtwoord bij het opzetten
  * (bewaarWachtwoord), zelf gemaakte voor accounts bij aanbieders, tonen, wissen, en na op slot en weer open nog
- * steeds daar. De Java-kern (Wachtwoorden.java) doet hetzelfde; zie ConsoleApiTest.
+ * steeds daar.
  */
 import { test } from "node:test";
 import assert from "node:assert/strict";

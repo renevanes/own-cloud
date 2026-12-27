@@ -3,7 +3,7 @@
  * en Dubbele bestanden gaat naar de prullenbak; alleen Opruimen wist definitief, en vraagt dat altijd eerst.
  */
 import { bytes } from "/shared/weergave.js";
-import { foldSections } from "./fold.js";
+import { foldSections, phoneScreen } from "./fold.js";
 
 const NAAM = {
   mail: ["Mail", "Berichten met hun bijlagen"], postvakken: ["Extra postvakken", "Mail in de andere postvakken waar je in kunt"], fotos: ["Foto's", ""], videos: ["Video's", ""], bestanden: ["Bestanden", ""], versies: ["Oude versies van bestanden", ""], kluis: ["Kluis", ""], appbackups: ["Back-ups van andere apps", "Ook wat ze de laatste 30 dagen opruimden"],
@@ -22,20 +22,21 @@ const OPRUIMEN = {
 const SOORT = { mail: "Mail", fotos: "Foto of video", bestanden: "Bestand" };
 const getal = (n) => Number(n).toLocaleString("nl-NL");
 const deel = (n, van) => { const p = van > 0 ? (n / van) * 100 : 0; return p > 0 && p < 1 ? "<1%" : `${Math.round(p)}%`; };
-const PER_KEER = 6;
+const PER_KEER = 6, GROOTSTE = 3;
 
 export function createOpslaggebruik({ api, esc, section, openers, melding, reloadMail, photosChanged, houdBij }) {
   const root = section("opslaggebruik", "Opslag"), fold = { open: "Waar het aan opgaat" };
   let o = null, groot = null, dubbel = null, toon = PER_KEER, beurt = 0;
   const $ = (s) => root.querySelector(s);
 
-  /** Eén regel per onderdeel: naam, hoeveel, welk deel, en een balk die dat deel laat zien. */
+  /** Eén regel per onderdeel: naam, hoeveel, welk deel, en een balk die dat deel laat zien. Op de telefoon klappen de kleine onderdelen dicht. */
   function balken(delen) {
-    const totaal = delen.reduce((n, d) => n + d.bytes, 0);
-    return `<ul class="opslag-delen">${[...delen].sort((a, b) => b.bytes - a.bytes).map((d) => {
+    const totaal = delen.reduce((n, d) => n + d.bytes, 0), rij = [...delen].sort((a, b) => b.bytes - a.bytes), klein = phoneScreen() && rij.length > GROOTSTE + 1 ? rij.splice(GROOTSTE) : [];
+    const lijst = (l) => `<ul class="opslag-delen">${l.map((d) => {
       const [naam, uitleg] = NAAM[d.id] ?? [d.naam, ""];
       return `<li><p><span class="grow">${esc(naam)}${uitleg ? `<small>${uitleg}</small>` : ""}</span><b>${bytes(d.bytes)}</b><span class="deel">${deel(d.bytes, totaal)}</span></p><div class="kosten-meter" aria-hidden="true"><i style="width:${(d.bytes / totaal) * 100}%"></i></div></li>`;
     }).join("")}</ul>`;
+    return `${lijst(rij)}${klein.length ? `<details class="opslag-klein"><summary>Nog ${klein.length} kleinere, samen ${bytes(klein.reduce((n, d) => n + d.bytes, 0))}</summary>${lijst(klein)}</details>` : ""}`;
   }
   function kop() {
     const s = o.schijf, [in_, van] = s ? [s.gebruikt, s.totaal] : [o.telt, o.limiet], pct = van ? (in_ / van) * 100 : 0;

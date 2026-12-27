@@ -11,10 +11,12 @@ import zlib from "node:zlib";
 import type Database from "better-sqlite3";
 import { decryptBuffer, deriveKey, encryptBuffer } from "../cluster/crypto.js";
 import { S3Store, type ObjectStore } from "../cluster/stores.js";
+import { backupTime, latestBackup, PREFIX } from "./backuplijst.js";
+
+export { backupTime };
 
 export interface BackupTarget { endpoint: string; region: string; bucket: string; accessKey: string; secretKey: string }
 
-const PREFIX = "dienst/";
 /** Bestanden uit de datamap die naast de database meegaan (als ze er zijn). */
 const EXTRA_FILES = ["aanbieder.key", "bundles.json"];
 
@@ -36,11 +38,6 @@ export function backupStore(t: BackupTarget): ObjectStore {
 }
 
 const stamp = (ms: number) => new Date(ms).toISOString().replace(/[-:]/g, "").replace(/\.\d{3}Z$/, "Z");
-/** "dienst/20261011T120000Z-ab12.enc" → tijdstip in ms (of NaN). */
-export function backupTime(key: string) {
-  const m = /^dienst\/(\d{4})(\d{2})(\d{2})T(\d{2})(\d{2})(\d{2})Z/.exec(key);
-  return m ? Date.UTC(+m[1], +m[2] - 1, +m[3], +m[4], +m[5], +m[6]) : NaN;
-}
 
 /**
  * Eén back-up maken en wegschrijven. `adressenDb`: de database van de adressendienst op dezelfde server
@@ -70,12 +67,6 @@ export async function makeBackup(db: Database.Database, dataDir: string, store: 
     fs.rmSync(tmp, { force: true });
     fs.rmSync(tmpA, { force: true });
   }
-}
-
-export async function latestBackup(store: ObjectStore): Promise<{ key: string; at: number } | null> {
-  const list = (await store.list(PREFIX)).map((o) => ({ key: o.key, at: backupTime(o.key) })).filter((o) => Number.isFinite(o.at));
-  list.sort((a, b) => a.at - b.at || a.key.localeCompare(b.key));
-  return list.at(-1) ?? null;
 }
 
 /**

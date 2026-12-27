@@ -1,5 +1,6 @@
 import { expect, test, type Page } from "@playwright/test";
 import { kluisMaken } from "../helpers/kluisscherm.js";
+import { schermen } from "../helpers/hoogte.js";
 
 /** Check-in, CPAP en Slaappraat in de kluis. */
 const fouten: string[] = [], gestuurd: string[] = [];
@@ -12,7 +13,7 @@ test.beforeEach(async ({ page, request }) => {
 });
 test.afterEach(() => expect(fouten).toEqual([]));
 const foto = (page: Page, naam: string) => (process.env.SCHERM ? page.screenshot({ path: `${process.env.SCHERM}/${naam}.png`, animations: "disabled" }) : null);
-const past = async (page: Page) => expect(await page.evaluate(() => document.documentElement.scrollHeight / innerHeight)).toBeLessThan(1.05);
+const past = async (page: Page) => expect(await schermen(page)).toBeLessThan(1.05);
 const naar = async (page: Page, h: string, titel: string) => { await page.evaluate((x) => { location.hash = x; }, h); await expect(page.locator("#kluis h1")).toHaveText(titel); };
 
 test("check-in: in één tik invullen, terugkijken, notitie erbij en een vraag met herinnering", async ({ page }) => {

@@ -513,21 +513,25 @@
       </section>
 
       <section class="settings-sec" data-sec="importeren" hidden>
-        <header class="sec-head"><h2>Importeren uit Google</h2><p class="muted">Haal je Google Drive, foto's, contacten, agenda, notities, taken en mail in één keer over. Wat er al staat wordt overgeslagen, dus opnieuw importeren kan altijd. Blijf je Google Drive ook gebruiken? Dan kun je hem <a href="#instellingen/googledrive">vanzelf bijhouden</a>.</p></header>
+        <header class="sec-head"><h2>Importeren uit Google</h2><p class="muted">Haal alles uit je Google-account in één keer over. Wat er al staat wordt overgeslagen, dus opnieuw importeren kan altijd.</p></header>
+        <h3 id="importUitleg">Zo maak je de export bij Google</h3>
         <ol class="howto">
           <li>Ga naar <a href="https://takeout.google.com" target="_blank" rel="noopener">takeout.google.com</a>, tik op <b>Selectie ongedaan maken</b> en kies <b>Drive</b>, <b>Google Foto's</b>, <b>Contacten</b>, <b>Agenda</b>, <b>Keep</b> en <b>Taken</b>. Kies <b>Mail</b> alleen als je die niet al <a href="#instellingen/gmail">rechtstreeks kopieert</a>.</li>
           <li>Kies <b>.zip</b> en <b>10 GB</b> per bestand. Google mailt je als de export klaar is. Je hebt dan een week om hem te downloaden.</li>
-          <li>Download de zip-bestanden en sleep ze hieronder. Je hoeft ze niet uit te pakken.<span id="importRuimte"></span></li>
+          <li>Download de zip-bestanden en kies ze hieronder. Je hoeft ze niet uit te pakken.</li>
         </ol>
-        <label class="dropzone" id="dropzone">
+        <label class="dropzone" id="dropzone" data-nofold>
           <input type="file" id="takeoutInput" multiple accept=".zip,.mbox,.eml,.ics,.vcf" hidden>
-          <span class="dz-title">Sleep je Takeout-bestanden hierheen</span>
-          <span class="muted">of klik om ze te kiezen · .zip, .mbox, .eml, .ics of .vcf</span>
+          <span class="dz-title">Kies je Takeout-bestanden</span>
+          <span class="muted"><span class="dz-sleep">of sleep ze hierheen · </span>.zip, .mbox, .eml, .ics of .vcf</span>
         </label>
+        <p class="muted"><small id="importRuimte"></small></p>
         <ul id="uploadList" class="uploads"></ul>
+        <h3>Waar het terechtkomt</h3>
         <label>Map in Bestanden voor je Drive<input id="importMap" value="Google Drive" maxlength="80"><small class="muted">Heb je meer Google-accounts? Doe ze na elkaar en geef elk een eigen map, zoals Drive werk.</small></label>
         <label id="importOmgeving" hidden>Omgeving<select></select><small class="muted">Hier komt alles wat nieuw is. Alleen mail komt altijd in je eigen postvak.</small></label>
-        <div class="row-actions"><button class="primary" id="startImport" disabled>Importeren</button></div>
+        <p class="muted"><small>Blijf je Google Drive ook gebruiken? Dan kun je hem <a href="#instellingen/googledrive">vanzelf bijhouden</a>.</small></p>
+        <div class="row-actions" data-nofold><button class="primary" id="startImport" disabled>Importeren</button></div>
         <div id="importProgress" class="import-progress" hidden></div>
       </section>
 
@@ -544,18 +548,18 @@
         <p>Met de app gaan je foto's vanzelf naar je cloud, staat je agenda in de agenda-app van je telefoon en krijg je een melding bij nieuwe mail. Zonder Google-diensten. Je kunt er ook je cloud mee opzetten en beheren.</p>
         <p id="apkLine" hidden><a class="btn primary" href="/app/eigen-cloud.apk" download>App downloaden (apk)</a> <span class="muted" id="apkVersion"></span></p>
         <p class="muted" id="apkNone"><small>Deze server heeft nog geen app om te downloaden. Hij komt mee met de volgende versie van je servers.</small></p>
+        <h3 id="appVerbinden">App verbinden met deze cloud</h3>
         <div class="phone-grid">
           <div>
-            <h3>App verbinden met deze cloud</h3>
             <p id="appScan">Installeer eerst de app. Scan daarna de code met de camera van je telefoon en tik op <b>Openen in de Eigen Cloud-app</b>. Je hoeft dan alleen nog in te loggen.</p>
             <p id="appHere" hidden><a class="btn primary" data-openapp href="#">Openen in de Eigen Cloud-app</a></p>
             <p class="muted"><small>In de code staat alleen het adres van je cloud, geen wachtwoord.</small></p>
           </div>
           <div class="qr" id="appQr"></div>
         </div>
+        <h3>Agenda op je telefoon</h3>
         <div class="phone-grid">
           <div>
-            <h3>Agenda op je telefoon</h3>
             <p>Scan de code met je telefoon, of voeg het adres toe als agenda-abonnement (op Android met de gratis app ICSx⁵). Je afspraken verschijnen dan in je gewone agenda-app.</p>
             <div class="copyline"><input id="icalUrl" readonly aria-label="Adres van je agenda"><button class="ghost" data-copy="icalUrl">Kopiëren</button></div>
             <p class="muted"><small>Iedereen met dit adres kan je agenda lezen. Deel het niet.</small></p>

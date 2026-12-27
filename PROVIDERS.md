@@ -36,8 +36,7 @@ src/cluster/adapters.ts             de registry: de ENIGE lijst van aanbieders
         ├─ src/cluster/providers.ts makeProvider(): servers maken/opruimen (console én cluster)
         ├─ src/cluster/dns.ts       makeDns(): records bijwerken (het cluster doet dat zelf)
         ├─ src/cluster/cloudinit.ts Caddy-certificaten via DNS (als de adapter een Caddy-module heeft)
-        ├─ src/console/catalog.ts   storeOffers / serverOffers / dnsOffers / fetchSizes voor de console
-        └─ scripts/export-catalog.ts  catalog.json voor de Android-app
+        └─ src/console/catalog.ts   storeOffers / serverOffers / dnsOffers / fetchSizes voor de console
 ```
 
 De adapters staan in `src/cluster/` en niet bij de console, omdat de servers van je cluster ze zelf gebruiken:
@@ -106,7 +105,7 @@ Afspraken waar een adapter zich aan houdt:
 - **DNS-waarden** komen in zonebestand-notatie: A/AAAA een adres, MX `10 mail.voorbeeld.nl.`, TXT tussen
   aanhalingstekens (lang: `"…" "…"`). Een lege lijst haalt de records weg. Zet records alleen als ze anders zijn.
 - **Fouten** die de gebruiker ziet zijn Nederlands en zeggen wat hij moet doen ("Maak eerst de zone … aan").
-- **Gegevens zijn data.** Alles behalve functies gaat naar de console en `catalog.json`; houd het zonder geheimen.
+- **Gegevens zijn data.** Alles behalve functies gaat naar de schermen van de console; houd het zonder geheimen.
 - **Sleutels controleren is alleen lezen.** `check` doet uitsluitend GET (of HEAD) en geeft een lijstje
   `{ id, label, ok, detail }` (helpers in `adapters/check.ts`): `ok` is `true` (✓), `false` (✗, `detail` zegt in
   gewone taal wat je waar aanpast) of `null` (?, de aanbieder laat het niet zien, of niet gecontroleerd omdat
@@ -121,8 +120,7 @@ Afspraken waar een adapter zich aan houdt:
 ### Kosten en budget
 
 Het overzicht van de console toont bij **Kosten** wat de cloud ongeveer per maand kost, per aanbieder en in totaal
-(`GET /api/costs`; het budget zet je met `POST /api/costs/budget`). Zo wordt het berekend (`src/cluster/costs.ts`,
-in de app `Costs.java`):
+(`GET /api/costs`; het budget zet je met `POST /api/costs/budget`). Zo wordt het berekend (`src/cluster/costs.ts`):
 
 - **Servers**: per draaiende server de maandprijs die de aanbieder bij het aanmaken gaf (`ServerInfo.monthlyCost`,
   nu alleen Hetzner), anders de prijs van dat formaat uit `fetchSizes` zoals de console die bij het koppelen heeft
@@ -172,7 +170,7 @@ Weet je een prijs zeker, zet hem dan in de adapter (`pricePerGbMonth` en `priceI
    Een basis-URL die tests willen omleiden mag uit een omgevingsvariabele komen (`EIGEN_<ID>_API`).
 2. **In de registry zetten.** Importeer hem in `src/cluster/adapters.ts` en zet hem in `BUILTIN`. De volgorde is
    de volgorde in de console. Meer hoeft niet: de console (opslag, servers, DNS), de prijzen, de
-   verspreidingsvoorstellen en `catalog.json` volgen vanzelf.
+   verspreidingsvoorstellen en de Android-app volgen vanzelf.
 3. **Testen tegen een nagebootste API.** Zet tests in `test/adapters.test.ts` (of een eigen `test/<id>.test.ts`):
    - vervang `globalThis.fetch` door een nep-API die per verzoek antwoordt en de toestand bijhoudt (servers, records);
    - **reken in de nep-API de handtekening of het token zelf na** volgens de documentatie van de aanbieder, los van
@@ -182,12 +180,10 @@ Weet je een prijs zeker, zet hem dan in de adapter (`pricePerGbMonth` en `priceI
    - de registrytest controleert vanzelf dat je adapter compleet is (velden, uitleg, https-endpoints).
    Het voorbeeld onderaan `test/adapters.test.ts` ("een eigen aanbieder toevoegen") laat zien dat een geregistreerde
    adapter meteen in de console staat, te koppelen is, prijzen geeft en voor DNS te kiezen is.
-4. **Android.** De app leest `catalog.json` (`npx tsx scripts/export-catalog.ts`, gebeurt ook in
-   `android/core/test.sh`), maar de calls naar de aanbieder (koppelen, prijzen, servers) staan in de Java-kern
-   (`android/core`). Port je adapter daarheen; zie CONTRIBUTING.md.
+4. **Android.** De app gebruikt je adapter zoals hij is. Neem dus voor verzoeken `src/verkeer.ts`, en van `node:crypto` alleen wat in
+   `src/console/telefoon/crypto.ts` staat.
 5. **Sleutels controleren.** Geef `servers.check` en/of `dns.check` (alleen lezen, zie hierboven) en zet de
-   verwachte lijstjes in `test/fixtures/key-checks.json`: die gegevens gebruiken de TS-test
-   (`test/key-check.test.ts`) én de Java-test (`KeyCheckTest`), zodat console en app precies hetzelfde laten zien.
+   verwachte lijstjes in `test/fixtures/key-checks.json` (voor `test/key-check.test.ts`).
    Probeer het daarna met een echt account (zie "Testen met een echt account").
 6. **Soevereiniteit.** Zet je aanbieder in `web/shared/soevereiniteit.js`: eigenaar, recht, datacenters en keurmerken, elk met
    datum en bron. Een test faalt zolang dat ontbreekt. Zie SOEVEREINITEIT.md.
@@ -417,9 +413,8 @@ Europese resolvers die geen IP-adressen van gebruikers bewaren en niets wegfilte
 (`https://dns10.quad9.net/dns-query`, stichting in Zwitserland; docs.quad9.net/services, quad9.net/support/faq), anders
 DNS4EU zonder filter (`https://unfiltered.joindns4.eu/dns-query`, EU; IP-adres geanonimiseerd vóór het loggen,
 joindns4.eu/for-public). Zonder filter, zodat een domein op een blokkeerlijst niet als "bestaat niet" telt. JSON
-(`application/dns-json`) gebruiken we niet: Quad9 documenteert dat niet. Code: `src/console/doh.ts` en
-`android/core Doh.java` (precies hetzelfde, ook de herkenning van bekende DNS-aanbieders aan hun nameservers);
-andere resolvers in tests met `EIGEN_DOH_URLS` (desktop) of `Endpoints.DOH` (app).
+(`application/dns-json`) gebruiken we niet: Quad9 documenteert dat niet. Code: `src/console/doh.ts`, ook
+de herkenning van bekende DNS-aanbieders aan hun nameservers; andere resolvers in tests met `EIGEN_DOH_URLS`.
 
 ## Certificaten en DNS (Caddy)
 
@@ -442,4 +437,4 @@ veld (bijv. geen organisatie-ID bij Scaleway), dan telt de volgende koppeling, e
 
 Met HTTP-01 kan de controle bij meerdere servers op een andere server uitkomen en duurt het soms even voor elke
 server een certificaat heeft. Komt er een onderhouden module voor Exoscale, voeg die dan toe aan
-`Dockerfile.caddy` en een `caddy`-functie aan de adapter (TS én Java, `android/core`), in één pull request.
+`Dockerfile.caddy` en een `caddy`-functie aan de adapter, in één pull request.

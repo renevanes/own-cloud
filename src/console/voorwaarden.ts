@@ -2,7 +2,7 @@
  * "Voorwaarden en privacy" in Je dienst: wat de Dienst zelf host (GET /v1/juridisch: voorwaarden, privacyverklaring,
  * verwerkersovereenkomst met versie en datum) en welke links de app laat zien (GET /v1/brand: termsUrl, privacyUrl).
  * Maken en wijzigen gebeurt in het beheer van de Dienst (pagina Voorwaarden en privacy, zie src/broker/juridisch.ts).
- * De Android-app heeft hetzelfde in Java (android/core DienstVoorwaarden.java); de JSON is gelijk.
+ * De Android-app draait deze code ook (telefoon.ts).
  */
 import type { AdminConfig } from "./vault.js";
 import { aanbiederNet } from "./aanbieder.js";

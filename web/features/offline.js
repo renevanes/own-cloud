@@ -1,15 +1,17 @@
 import { foldSections } from "./fold.js";
+import { KLEUREN } from "./gezin.js";
 import { icoon } from "/shared/iconen.js";
 import { datumTijd } from "/shared/weergave.js";
 const KEUZES = [["mail", "Mail die je opent"], ["calendar", "Agenda's die je opent"], ["contacts", "Contacten"], ["notes", "Taken en notities die je opent"], ["photos", "Fotolijsten en kleine voorbeelden"], ["files", "Mappen in Bestanden die je opent"], ["work", "Klanten en uren"], ["queue", "Wijzigingen bewaren en later bijwerken"]];
-const SOORT = { taken: ["Taak", "taken"], notities: ["Notitie", "notitie"], events: ["Afspraak", "agenda"], contacts: ["Contact", "contacten"], mail: ["Bericht", "mail"], uren: ["Uren", "klok"], klok: ["Stopwatch", "klok"], bestanden: ["Bestand", "map"], photos: ["Foto", "foto"], upload: ["Toevoegen", "upload"], post: ["Te versturen", "verzonden"], concept: ["Concept", "schrijf"] };
-const VELD = { titel: "Titel", title: "Titel", name: "Naam", notitie: "Notitie", tekst: "Tekst", description: "Omschrijving", location: "Plek", start: "Begin", end: "Einde", all_day: "Hele dag", rrule: "Herhalen", herhaal: "Herhalen", calendar_id: "Agenda", reminder_min: "Herinnering", datum: "Datum", herinnering: "Herinnering", lijst: "Lijst", voor: "Voor", stand: "Hoe ver", email: "E-mail", phone: "Telefoon", map: "Map", is_favorite: "Favoriet", taken_at: "Datum", klant: "Klant", project: "Project", dag: "Datum", minuten: "Minuten", declarabel: "Op een factuur", soort: "Soort uren", vast: "Bovenaan", boek: "Adresboek",
+const SOORT = { lijsten: ["Takenlijst", "taken"], agendas: ["Agenda", "agenda"], boeken: ["Adresboek", "contacten"], taken: ["Taak", "taken"], notities: ["Notitie", "notitie"], events: ["Afspraak", "agenda"], contacts: ["Contact", "contacten"], mail: ["Bericht", "mail"], uren: ["Uren", "klok"], klok: ["Stopwatch", "klok"], bestanden: ["Bestand", "map"], photos: ["Foto", "foto"], upload: ["Toevoegen", "upload"], post: ["Te versturen", "verzonden"], concept: ["Concept", "schrijf"] };
+const VELD = { naam: "Naam", color: "Kleur", titel: "Titel", title: "Titel", name: "Naam", notitie: "Notitie", tekst: "Tekst", description: "Omschrijving", location: "Plek", start: "Begin", end: "Einde", all_day: "Hele dag", rrule: "Herhalen", herhaal: "Herhalen", calendar_id: "Agenda", reminder_min: "Herinnering", datum: "Datum", herinnering: "Herinnering", lijst: "Lijst", voor: "Voor", stand: "Hoe ver", email: "E-mail", phone: "Telefoon", map: "Map", is_favorite: "Favoriet", taken_at: "Datum", klant: "Klant", project: "Project", dag: "Datum", minuten: "Minuten", declarabel: "Op een factuur", soort: "Soort uren", vast: "Bovenaan", boek: "Adresboek",
   "details.emails": "Mailadressen", "details.phones": "Nummers", "details.adressen": "Adressen", "details.verjaardag": "Verjaardag", "details.bedrijf": "Bedrijf", "details.notitie": "Notitie", "details.groepen": "Groepen" };
 /** Een waarde in gewone tekst. */
 function waarde(veld, v) {
   if (v === null || v === "" || Array.isArray(v) && !v.length) return "Leeg";
   if (["start", "end", "herinnering", "taken_at"].includes(veld)) return datumTijd(v);
   if (["all_day", "vast", "declarabel", "is_favorite"].includes(veld)) return v ? "Ja" : "Nee";
+  if (veld === "color") return KLEUREN.find(([k]) => k === v)?.[1] ?? v;
   if (Array.isArray(v)) return v.map((x) => (typeof x === "string" ? x : x.waarde ?? [x.straat, x.postcode, x.plaats].filter(Boolean).join(" "))).join(", ");
   return typeof v === "object" ? v.naam ?? "" : String(v).slice(0, 300);
 }

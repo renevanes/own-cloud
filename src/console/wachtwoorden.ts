@@ -5,8 +5,7 @@ import type { AdminConfig } from "./vault.js";
  * Wachtwoorden die de console voor je maakt (bij het opzetten, of voor een account bij een aanbieder) en in de kluis
  * bewaart. Op de telefoon gaat de kluis open met je vingerafdruk; daar vraag je ze later weer op. Het wachtwoord van
  * je gratis deSEC-account (dat de console zelf aanmaakt) staat er ook bij. Het maken zelf gebeurt in het scherm
- * (web-console/wachtwoorden.js, crypto.getRandomValues); hier alleen bewaren, tonen en wissen. Gelijk aan
- * android/core/.../Wachtwoorden.java (zelfde routes, zelfde JSON).
+ * (web-console/wachtwoorden.js, crypto.getRandomValues); hier alleen bewaren, tonen en wissen.
  */
 
 export interface Wachtwoord { id: string; naam: string; gebruiker: string; wachtwoord: string; at: number }
@@ -51,4 +50,15 @@ export function wis(c: AdminConfig, id: unknown) {
   if (!eigen.some((x) => x.id === id)) throw new Error("Dat wachtwoord is er niet (meer)");
   c.console.wachtwoorden = eigen.filter((x) => x.id !== id);
   return { ok: true };
+}
+
+/** Het inlogwachtwoord bijwerken na een wijziging in je cloud, of bewaren als het er nog niet was. Geeft true als er iets veranderde. */
+export function zetInlog(c: AdminConfig, wachtwoord: unknown) {
+  const w = String(wachtwoord ?? "");
+  if (w.length < 8 || w.length > 200) return false;
+  const laatste = c.console.wachtwoorden?.filter((x) => x.naam === LOGIN_NAAM).at(-1);
+  if (!laatste) { bewaar(c, LOGIN_NAAM, c.appEnv?.MAIL_FROM, w); return true; }
+  if (laatste.wachtwoord === w) return false;
+  Object.assign(laatste, { wachtwoord: w, at: Date.now() });
+  return true;
 }

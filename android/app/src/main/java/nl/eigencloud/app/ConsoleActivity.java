@@ -22,13 +22,12 @@ import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 
 import nl.eigencloud.core.ConsoleApi;
-import nl.eigencloud.core.Extras;
 import nl.eigencloud.core.Json;
 
 /**
  * De beheerconsole op de telefoon: zelf je cloud opzetten bij Hetzner, Scaleway of UpCloud, opslag en DNS
- * koppelen, starten, laten slapen en wekken. De schermen zijn dezelfde als op de computer; het werk doet de
- * Java-kern ({@link ConsoleBackend}). Je sleutels staan versleuteld op deze telefoon.
+ * koppelen, starten, laten slapen en wekken. De schermen en de code zijn dezelfde als op de computer
+ * ({@link ConsoleBackend}). Je sleutels staan versleuteld op deze telefoon.
  */
 public final class ConsoleActivity extends Scherm {
     private WebView web;
@@ -54,7 +53,7 @@ public final class ConsoleActivity extends Scherm {
         // Geen schermafbeeldingen of voorbeeld in "recente apps": hier staan je herstelsleutel en API-tokens.
         getWindow().setFlags(WindowManager.LayoutParams.FLAG_SECURE, WindowManager.LayoutParams.FLAG_SECURE);
         backend = ConsoleBackend.get(this);
-        Extras.taal = Taal.nu(this);
+        backend.taal = Taal.nu(this);
         updateBiometricState(true);
         web = Assets.webView(this);
         web.setWebChromeClient(new WebChromeClient());
@@ -163,7 +162,7 @@ public final class ConsoleActivity extends Scherm {
         @JavascriptInterface
         public void printRecoverySheet() {
             if (!onOurPage()) return;
-            main.post(ConsoleActivity.this::print);
+            pool.execute(ConsoleActivity.this::print);
         }
 
         /** Afrekenen bij Mollie binnen de app. */
@@ -339,11 +338,11 @@ public final class ConsoleActivity extends Scherm {
         });
     }
 
-    /** Herstelblad via Android-afdrukken (daar kun je ook "Opslaan als pdf" kiezen). */
+    /** Herstelblad via Android-afdrukken (daar kun je ook "Opslaan als pdf" kiezen). Wacht op de console, dus niet op de schermdraad. */
     private void print() {
         final String html;
-        try { html = Taal.van(this).pagina(backend.recoverySheet()); } catch (SecurityException e) { return; }
-        printDocument(Taal.t(this, "Herstelblad Eigen Cloud"), html);
+        try { html = Taal.van(this).pagina(backend.recoverySheet()); } catch (SecurityException | java.io.IOException e) { return; }
+        main.post(() -> printDocument(Taal.t(this, "Herstelblad Eigen Cloud"), html));
     }
 
     private void printDocument(String title, String html) {

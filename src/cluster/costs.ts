@@ -9,7 +9,7 @@
  *              aanbieder samen). Onbekende prijs: null ("onbekend"); telt dan niet mee.
  *   uitgaand verkeer telt niet mee (bij gewoon gebruik klein en vaak inbegrepen).
  *
- * Pure functies: de console (src/console/costs.ts, en Costs.java in de Android-app) en het cluster
+ * Pure functies: de console (src/console/costs.ts) en het cluster
  * (src/cluster/service.ts, src/kosten.ts) rekenen hiermee op dezelfde manier.
  */
 export const r2 = (n: number) => Math.round(n * 100) / 100;

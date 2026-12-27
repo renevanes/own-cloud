@@ -405,7 +405,7 @@ abonnement bij een Dienst, volgen een eigen lijn: ze krijgen een versie pas als 
 
 ### Op de lijst via GitHub
 
-Zo zet een aanbieder zich op de lijst zonder kopiëren en plakken (`src/console/github.ts`, in de app `GitHub.java`):
+Zo zet een aanbieder zich op de lijst zonder kopiëren en plakken (`src/console/github.ts`):
 
 1. **GitHub koppelen** (één keer): de app geeft de link
    `https://github.com/settings/tokens/new?scopes=public_repo&description=Eigen%20Cloud`, waar GitHub een klassiek token
@@ -433,8 +433,7 @@ Zo zet een aanbieder zich op de lijst zonder kopiëren en plakken (`src/console/
    `aanbieders.json` wijzigt (`paths-ignore` in `.github/workflows/ci.yml`), dus geen mislukte stap *versie*. De lijst
    staat meteen online (de app leest hem van GitHub); een gewone versie met andere bestanden bouwt alles zoals altijd.
 
-GitHub-API: versie `2022-11-28`, basisadres `EIGEN_GITHUB_API` (standaard `https://api.github.com`; in de app
-`Endpoints.GITHUB`). Getest tegen een nep-GitHub (`test/helpers/fake-github.ts`), niet tegen de echte.
+GitHub-API: versie `2022-11-28`, basisadres `EIGEN_GITHUB_API` (standaard `https://api.github.com`). Getest tegen een nep-GitHub (`test/helpers/fake-github.ts`), niet tegen de echte.
 
 ### Hogere zonelimiet bij deSEC
 
@@ -455,8 +454,8 @@ Het eerste scherm van *Aanbieder worden* (en later *Je dienst* → **Wat je nodi
 met alles wat een aanbieder nodig heeft, met de status van nu (✓ geregeld, ! bijna, ○ nog niet), een korte uitleg, de
 kosten en **Regelen**. Uitgangspunt: wat via een API kan, doet de app; wat de persoon zelf moet doen (een account openen
 met naam, betaalgegevens of een ID-controle) wordt een begeleide stap: de app opent de juiste pagina en ziet daarna zelf
-dat het gelukt is (hooguit één geplakte sleutel). Code: `src/console/benodigdheden.ts` en `web-console/nodig.js`; in de
-app `android/core Benodigdheden.java` (dezelfde JSON; `BenodigdhedenTest` vergelijkt elk antwoord met TypeScript). Dezelfde
+dat het gelukt is (hooguit één geplakte sleutel). Code: `src/console/benodigdheden.ts` en `web-console/nodig.js`; de
+app draait dezelfde code. Dezelfde
 panelen openen ook in een venster vanuit de stap *Accounts* en *Je dienst → Accounts en sleutels* (knoppen **Regel het met
 één sleutel**, **Nog geen deSEC-account? Laat de app er een maken**, **Nagaan wat er bij Mollie nog aan moet**, **Regel de
 mail via Scaleway**).
@@ -502,8 +501,7 @@ Bij *Zo gratis mogelijk* staat bij elk onderdeel de gratis route (`route`) en wa
 (`kosten`): "€ 0 per maand tot je starttegoed op is; daarna ongeveer € X per maand voor de server (zonder btw)". X is het
 goedkoopste geschikte formaat (≥ 2 GB) bij de gekoppelde aanbieders met een bekende prijs (live via `fetchSizes`, niet die
 van de proef), anders de catalogus van je cloud, anders "vanaf ongeveer € 6" (zie de tabel). Code: `src/console/gratis.ts`
-en `benodigdheden.ts`; in de app `Gratis.java` en `Benodigdheden.java` (dezelfde JSON; `BenodigdhedenTest` speelt twee
-scenario's in TypeScript en Java na).
+en `benodigdheden.ts`; de app draait dezelfde code.
 
 | Onderdeel | Gratis route | Kosten |
 |---|---|---|

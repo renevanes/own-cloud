@@ -9,7 +9,7 @@
  * - de status (open, samengevoegd, gesloten) en of de regel in de openbare lijst staat; de beheerders kunnen het
  *   voorstel zelf samenvoegen (merge via de API; de CI draait zoals altijd).
  * Alles staat in de kluis onder console.github (het token alleen daar, nooit in een antwoord).
- * De Android-app heeft hetzelfde in Java (android/core GitHub.java); de JSON van de routes is gelijk.
+ * De Android-app draait deze code ook (telefoon.ts).
  *
  * GitHub REST (api.github.com, versie 2022-11-28): GET /user (kop X-OAuth-Scopes), GET /repos/{o}/{r} (permissions.push),
  * POST /repos/{o}/{r}/forks, POST /repos/{o}/{r}/merge-upstream, GET /repos/{o}/{r}/git/ref/heads/{b},

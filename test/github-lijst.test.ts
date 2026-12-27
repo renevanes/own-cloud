@@ -2,7 +2,7 @@
  * "Op de lijst" via GitHub vanuit de app (src/console/github.ts), tegen een nep-GitHub en twee echte Diensten
  * (test/helpers/lijst-scenario.ts): GitHub koppelen (tokens en meldingen), aanmelden met een fork, een open voorstel
  * bijwerken, samengevoegd/gesloten, later de regel bijwerken, de beheerders (branch in de repository zelf en zelf
- * samenvoegen), een ingetrokken token en ontkoppelen. De Java-kern doet hetzelfde scenario (GitHubTest).
+ * samenvoegen), een ingetrokken token en ontkoppelen.
  * Plus: zonelimiet bij deSEC (src/console/zonelimiet.ts) en de status van voorwaarden en privacy (voorwaarden.ts).
  */
 import { test } from "node:test";

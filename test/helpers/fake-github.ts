@@ -1,5 +1,5 @@
 /**
- * Nep-GitHub (REST, zoals api.github.com) voor "Op de lijst" (src/console/github.ts en android/core GitHub.java):
+ * Nep-GitHub (REST, zoals api.github.com) voor "Op de lijst" (src/console/github.ts):
  * gebruikers met tokens en scopes, de repository renevanes/own-cloud met aanbieders.json, forks (die eerst even niet
  * klaar zijn), refs, contents, pull requests en samenvoegen, plus de openbare lijst (zoals raw.githubusercontent.com)
  * op /raw/aanbieders.json. Bediening voor de tests op /_control/…:

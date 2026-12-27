@@ -13,7 +13,7 @@ export const isOwner = () => !!me?.owner;
 
 // Koppelen met de app: in de browser van een Android-telefoon opent deze knop de app met het adres van deze cloud
 // (eigencloud://verbinden). ?koppelen staat in de QR-code van Instellingen → Telefoon.
-const linking = new URLSearchParams(location.search).has("koppelen");
+export const linking = new URLSearchParams(location.search).has("koppelen");
 export const canOpenApp = !window.EigenPhone && /Android/i.test(navigator.userAgent);
 
 let snelKijken;

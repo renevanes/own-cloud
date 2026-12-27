@@ -1,6 +1,6 @@
 /**
- * "Sleutels controleren": per aanbieder tegen nagebootste API's (test/fixtures/key-checks.json, dezelfde gegevens als
- * de Java-test KeyCheckTest), opslag tegen een S3-nepserver, en de route POST /api/check in de beheerconsole.
+ * "Sleutels controleren": per aanbieder tegen nagebootste API's (test/fixtures/key-checks.json), opslag
+ * tegen een S3-nepserver, en de route POST /api/check in de beheerconsole.
  * Overal geldt: alleen GET of HEAD, nooit iets maken of wijzigen.
  */
 import { test, afterEach } from "node:test";
@@ -49,7 +49,7 @@ function fake(routes: Record<string, Route>) {
 }
 afterEach(() => { globalThis.fetch = realFetch; });
 
-test("per aanbieder: het lijstje klopt precies (zelfde gegevens als de Java-test) en er wordt alleen gelezen", async () => {
+test("per aanbieder: het lijstje klopt precies en er wordt alleen gelezen", async () => {
   assert.ok(fixture.scenarios.length >= 20);
   const covered = new Set<string>();
   for (const sc of fixture.scenarios) {

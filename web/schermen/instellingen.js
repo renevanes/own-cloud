@@ -22,10 +22,10 @@ const RELAYS = {
 };
 
 const gmailFold = { open: "Je Gmail-account" }, mailFold = { open: "Adressen" };
-/** Een vast onderdeel (uit index.html) één keer in uitklapblokken zetten. */
-function foldOnce(sec) {
+/** Een vast onderdeel (uit index.html) één keer in uitklapblokken zetten; het kopje met id `open` begint open. */
+function foldOnce(sec, open) {
   const root = $(`.settings-sec[data-sec="${sec}"]`);
-  if (phoneScreen() && !root.dataset.folded) { root.dataset.folded = "1"; foldSections(root); }
+  if (phoneScreen() && !root.dataset.folded) { root.dataset.folded = "1"; foldSections(root, { open: open && $("#" + open).textContent }); }
 }
 
 export function showSettings(sec) {
@@ -37,11 +37,12 @@ export function showSettings(sec) {
   $$(".settings-sec").forEach((s) => (s.hidden = s.dataset.sec !== sec));
   // Elk onderdeel heeft bovenaan een weg terug naar waar je vandaan kwam, of naar de lijst waar het in staat.
   features.terug.kop(sec);
+  laadSettings();
   if (sec === "meer" || sec === "hulp") features.menu.tel();
   if (sec === "meer") features.gezin.refresh().then(features.menu.bij);
   if (sec === "gezondheid") healthData ? renderHealth() : refreshHealthBanner();
   if (sec === "tijdmachine") loadTimeMachine();
-  if (sec === "importeren") loadUploads();
+  if (sec === "importeren") { foldOnce(sec, "importUitleg"); loadUploads(); }
   if (sec === "gmail") { foldFieldsets($("#gmailForm"), gmailFold); foldOnce(sec); loadGmail(); }
   if (sec === "mail") foldFieldsets($("#mailForm"), mailFold);
   if (sec === "account") foldOnce(sec);
@@ -52,17 +53,22 @@ export function showSettings(sec) {
   features.settings(sec);
 }
 
-export async function initSettings() {
-  settings = await api("/api/settings");
+export function initSettings() {
   initAccount();
   if (isOwner()) initUsers();
+  initImport();
+}
+let geladen;
+/** Wat je cloud over je instellingen vertelt. Zonder verbinding lukt dat niet: dan opnieuw als je weer een instelling opent. */
+const laadSettings = () => (geladen ??= haalSettings().catch(() => { geladen = undefined; }));
+async function haalSettings() {
+  settings = await api("/api/settings");
   if (settings.owner) initMailSettings();
   if (!canOpenApp && !phone) $("#appQr").innerHTML = await (await fetch("/api/settings/app-qr")).text();
   if (settings.icalUrl) {
     $("#icalUrl").value = settings.icalUrl;
     $("#icalQr").innerHTML = await (await fetch("/api/settings/ical-qr")).text();
   } else $("#icalUrl").value = "Niet beschikbaar (geen agenda-token ingesteld)";
-  initImport();
 }
 
 function initMailSettings() {

@@ -1,6 +1,7 @@
 import { test, expect, type Page } from "@playwright/test";
 import fs from "node:fs";
 import { pdf } from "../helpers/pdf.js";
+import { schermen } from "../helpers/hoogte.js";
 
 const errors: string[] = [];
 test.beforeEach(async ({ request, page }) => {
@@ -58,7 +59,7 @@ test("een pdf is te lezen, ook in de app waar de telefoon dat zelf niet kan", as
 test("veel bestanden: op de telefoon per bladzijde, dus geen lange pagina", async ({ page }) => {
   await put(page, ...Array.from({ length: 14 }, (_, i) => ({ name: `document ${String(i + 1).padStart(2, "0")}.txt`, mimeType: "text/plain", buffer: Buffer.from(`nummer ${i}`) })));
   await expect(page.locator("#filesPager")).toBeVisible();
-  expect(await page.evaluate(() => document.documentElement.scrollHeight / innerHeight)).toBeLessThanOrEqual(1.1);
+  expect(await schermen(page)).toBeLessThanOrEqual(1.1);
   await page.locator('#filesPager [data-blad="1"]').click(); await expect(row(page, "document 01.txt")).toHaveCount(0);
   await expect(page.locator("#fileList .file-row").first()).toBeVisible();
 });

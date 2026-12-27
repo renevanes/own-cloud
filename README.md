@@ -209,7 +209,7 @@ npm run dienst       # de Eigen Cloud Dienst van een aanbieder, zie BROKER.md (a
 npm run adressen     # de gratis-adressendienst, zie ADRESSEN.md
 npm test             # mail, agenda, foto's, import, instellingen, gezondheid, versleuteling, Gmail,
                      # replicatie, aanbieders, cluster end-to-end en de console end-to-end
-android/core/test.sh # Java-kern van de Android-app tegen de TypeScript-code, moto (S3) en een echte cluster-node
+android/core/test.sh # Java-kern van de Android-app: de kluis, Gmail, agenda, en een verdwenen cloud terughalen
 android/compile-check.sh  # app-code compileren tegen de Android-API (zonder Android Studio)
 ```
 
