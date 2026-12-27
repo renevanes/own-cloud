@@ -7,7 +7,10 @@ import android.app.job.JobService;
 import android.content.ComponentName;
 import android.content.ContentResolver;
 import android.content.Context;
+import android.net.ConnectivityManager;
 import android.net.Uri;
+import android.os.Handler;
+import android.os.Looper;
 import android.provider.DocumentsContract;
 
 import java.io.File;
@@ -45,6 +48,7 @@ public final class BewaarplekWerk extends JobService {
     private static final Object VERSTUREN = new Object(), KIJKEN = new Object();
     /** Bewaakt loopt en nogeens: wat er tijdens een ronde bij komt, mag nooit blijven liggen. */
     private static final Object PLAN = new Object();
+    private static final Handler ZELF = new Handler(Looper.getMainLooper());
     private static final AtomicBoolean KIJKT = new AtomicBoolean();
     private static volatile boolean loopt, nogeens;
     private static volatile long gepland;
@@ -119,6 +123,8 @@ public final class BewaarplekWerk extends JobService {
         if (nu - gepland < 10_000 && c.getSystemService(JobScheduler.class).getPendingJob(TAAK) != null) return; // Android telt mee hoe vaak je dit vraagt
         gepland = nu;
         opnieuw(c, 30_000);
+        ZELF.removeCallbacksAndMessages(null);
+        ZELF.postDelayed(() -> zelf(c), 32_000);
     }
 
     /** Knop "Nu versturen", of een andere keuze voor wifi. */
@@ -137,31 +143,51 @@ public final class BewaarplekWerk extends JobService {
         stopped = false;
         synchronized (PLAN) { loopt = true; nogeens = false; }
         POOL.execute(() -> {
-            boolean goed = false, meer = true;
-            long tot = System.currentTimeMillis() + 8 * 60_000L; // JobScheduler geeft ongeveer 10 minuten
-            try {
-                // Kwam er tijdens het versturen iets bij, dan in dezelfde taak nog een ronde. Een nieuwe taak inplannen terwijl deze nog
-                // aan het afsluiten is, raakt op Android 17 soms zoek.
-                while (meer) {
-                    goed = ronde(c, () -> stopped, tot);
-                    synchronized (PLAN) {
-                        meer = nogeens || aan(c) && !BewaarplekLijst.van(c).wachtend().isEmpty();
-                        nogeens = false;
-                        if (!goed || stopped || System.currentTimeMillis() > tot) { loopt = false; break; }
-                        if (!meer) loopt = false;
-                    }
-                    if (meer) Thread.sleep(1000); // een back-up bestaat uit meer bestanden
-                }
-            } catch (InterruptedException e) {
-                Thread.currentThread().interrupt();
-            } catch (RuntimeException e) {
-                Foutlogboek.draad(c, e);
-            } finally {
-                loopt = false;
-                jobFinished(params, (!goed || meer) && !stopped);
-            }
+            boolean klaar = false;
+            try { klaar = rondes(c, () -> stopped); } finally { jobFinished(params, !klaar && !stopped); }
         });
         return true;
+    }
+
+    /** Versturen tot er niets meer wacht. true = klaar, false = later opnieuw. */
+    private static boolean rondes(Context c, BooleanSupplier stop) {
+        long tot = System.currentTimeMillis() + 8 * 60_000L; // JobScheduler geeft ongeveer 10 minuten
+        try {
+            // Kwam er tijdens het versturen iets bij, dan in dezelfde taak nog een ronde. Een nieuwe taak inplannen terwijl deze nog
+            // aan het afsluiten is, raakt op Android 17 soms zoek.
+            while (true) {
+                boolean goed = ronde(c, stop, tot);
+                synchronized (PLAN) {
+                    boolean meer = nogeens || aan(c) && !BewaarplekLijst.van(c).wachtend().isEmpty();
+                    nogeens = false;
+                    if (goed && !meer) { loopt = false; return true; }
+                    if (!goed || stop.getAsBoolean() || System.currentTimeMillis() > tot) return false;
+                }
+                Thread.sleep(1000); // een back-up bestaat uit meer bestanden
+            }
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+        } catch (RuntimeException e) {
+            Foutlogboek.draad(c, e);
+        } finally {
+            loopt = false;
+        }
+        return false;
+    }
+
+    /**
+     * De app die net iets neerzette, houdt ons ook wakker. Dan versturen we zelf, want Android 17 laat de ingeplande taak soms minuten liggen.
+     * Is de app intussen gestopt, dan doet die taak het alsnog.
+     */
+    private static void zelf(Context c) {
+        synchronized (PLAN) {
+            if (loopt || !aan(c) || BewaarplekLijst.van(c).wachtend().isEmpty()) return;
+            ConnectivityManager net = c.getSystemService(ConnectivityManager.class);
+            if (net.getActiveNetwork() == null || Prefs.flag(c, Prefs.BEWAARPLEK_WIFI) && net.isActiveNetworkMetered()) return; // de taak wacht op het goede net
+            loopt = true;
+            nogeens = false;
+        }
+        POOL.execute(() -> rondes(c, () -> false));
     }
 
     @Override

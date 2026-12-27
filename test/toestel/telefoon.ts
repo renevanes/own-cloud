@@ -415,7 +415,8 @@ await step("Back-ups van andere apps: Eigen Cloud als map kiezen, bewaren, verst
   const doc = await until("sms.xml op de telefoon", () => /document_id=(b:\d+)/.exec(sh(`content query --uri ${AUT}/document/${kind}/children`))?.[1]);
   need(sh(`content read --uri ${AUT}/document/${encodeURIComponent(doc)}`) === "oud", "een andere app kreeg niet de inhoud uit de cloud");
   sh(`echo nieuwer | content write --uri ${AUT}/document/${encodeURIComponent(doc)}`);
-  await until("de nieuwe back-up in de cloud", async () => { const m = await api("GET", `/api/appbackups/map?in=${encodeURIComponent(`${telefoon}/SMS backup`)}`); return m.totaal === 1 && m.bestanden[0].grootte === 8; }, 120_000);
+  const taak = () => sh(`dumpsys jobscheduler ${PKG} | grep -A45 -E '^ +JOB #.*/7110:'`).split("\n").map((l) => l.trim()).join(" | ").slice(0, 3000), gepland = taak();
+  await until("de nieuwe back-up in de cloud", async () => { const m = await api("GET", `/api/appbackups/map?in=${encodeURIComponent(`${telefoon}/SMS backup`)}`); return m.totaal === 1 && m.bestanden[0].grootte === 8; }, 120_000).catch((e) => { console.log(`  taak bij het schrijven: ${gepland}\n  taak nu: ${taak()}`); throw e; });
   // En zo kiest iemand hem in een andere app.
   sh("am start -a android.intent.action.OPEN_DOCUMENT_TREE"); await tap(/^Show roots$/); await tap(/^Eigen Cloud$/); await tap(new RegExp(`^${telefoon.replace(/[^\w ]/g, ".")}$`));
   await until("deze map is te kiezen", () => screen().some((x) => /^use this folder$/i.test(x.text))); shot("bewaarplek-kiezen");
