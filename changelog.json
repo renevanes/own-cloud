@@ -1,5 +1,12 @@
 [
   {
+    "version": "1.247",
+    "date": "2026-12-27",
+    "changes": [
+      "Een voorbeeld in een leeg veld, zoals morgen 15 uur tandarts, begint nu met Bijv. en staat schuin. Zo zie je meteen dat er nog niets is ingevuld. Dat geldt voor alle velden in de app."
+    ]
+  },
+  {
     "version": "1.246",
     "date": "2026-12-27",
     "changes": [

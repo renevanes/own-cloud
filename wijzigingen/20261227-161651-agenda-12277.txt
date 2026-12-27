@@ -1,1 +1,0 @@
-Een voorbeeld in een leeg veld, zoals morgen 15 uur tandarts, begint nu met Bijv. en staat schuin. Zo zie je meteen dat er nog niets is ingevuld. Dat geldt voor alle velden in de app.
