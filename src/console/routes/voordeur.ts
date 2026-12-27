@@ -72,7 +72,7 @@ export function voordeurRoutes(s: Routes, v: Voordeur) {
     try { return await extras.dienstInfo(base()); } catch (e) { return reply.code(502).send(fout(e)); }
   });
   s.get<{ Querystring: { name?: string } }>("/api/dienst/check", async (req, reply) => {
-    try { return await extras.dienstCheck(req.query.name ?? "", base()); } catch (e) { return reply.code(400).send(fout(e)); }
+    try { return await extras.dienstCheck(req.query.name ?? "", base(), v.open()?.console.dienst?.token); } catch (e) { return reply.code(400).send(fout(e)); }
   });
 
   // ── Aanbieders: de openbare lijst, hun huisstijl en uitnodigingscodes ──

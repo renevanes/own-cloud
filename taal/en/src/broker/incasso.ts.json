@@ -1,0 +1,9 @@
+{
+ "De automatische incasso is gestopt": "The automatic direct debit has stopped",
+ "We kunnen niet meer afschrijven voor je cloud": "We can no longer collect payment for your cloud",
+ "Betaal het openstaande bedrag in de app, onder Abonnement. Daarna schrijven we weer elke maand af.": "Pay the outstanding amount in the app, under Subscription. After that we collect payment every month again.",
+ "Kies in de app, onder Abonnement, opnieuw een betaalmethode. Daarna schrijven we weer elke maand af.": "Choose a payment method again in the app, under Subscription. After that we collect payment every month again.",
+ "Hallo,\n\nDe automatische incasso voor {0} is gestopt. Je cloud blijft gewoon werken.\n\n{1}\n\nGroet,\nEigen Cloud Dienst": "Hello,\n\nThe automatic direct debit for {0} has stopped. Your cloud keeps working as usual.\n\n{1}\n\nKind regards,\nEigen Cloud Dienst",
+ "Incasso gestopt: {0}": "Direct debit stopped: {0}",
+ "Mollie schrijft niets meer af voor bestelling {0} ({1}, {2}). De klant heeft een mail gekregen. Zodra hij betaalt of een betaalmethode kiest, loopt het vanzelf weer.": "Mollie no longer collects payment for order {0} ({1}, {2}). The customer has received an email. As soon as they pay or choose a payment method, it runs again by itself."
+}

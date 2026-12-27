@@ -50,5 +50,7 @@
  "Je hebt al een abonnement bij een andere aanbieder. Overstappen regel je bij je abonnement.": "You already have a subscription with another provider. You arrange switching at your subscription.",
  "Deze uitnodiging is niet (meer) geldig": "This invitation is not valid (any more)",
  "Log eerst in bij je aanbieder": "Sign in to your provider first",
- "Deze hulpvraag bestaat niet": "This help request does not exist"
+ "Deze hulpvraag bestaat niet": "This help request does not exist",
+ "Deze bestelling loopt al. Opzeggen kan bij Abonnement.": "This order is already running. You can cancel under Subscription.",
+ "Je abonnement is opgeschort. Vraag je aanbieder wat er nodig is om verder te gaan.": "Your subscription is suspended. Ask your provider what is needed to continue."
 }

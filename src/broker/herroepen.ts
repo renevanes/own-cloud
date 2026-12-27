@@ -14,7 +14,7 @@ import { type Db, type OrderRow, type PaymentRow, type CustomerRow, getCustomer,
 import { type Ctx, withLock } from "./context.js";
 import { bedenktijdTot } from "./bedenktijd.js";
 import { cancelOrder } from "./ops.js";
-import { refundLeft, refundPayment } from "./payments.js";
+import { refundLeft, refundPayment } from "./terugbetalen.js";
 import { mailKlant, trySend } from "./mail.js";
 import { getBrand } from "./brand.js";
 import { EMAIL, RateLimit } from "./codes.js";

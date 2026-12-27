@@ -75,7 +75,7 @@ test("het blijft de eigen cloud van de klant", async () => {
 test("herstellen neemt de gehuurde cloud, niet het abonnement voor hulp", async () => {
   await assert.rejects(dienstOrderKit(bea.auth.slice(7), d.url)); // de proefklant heeft geen pakket; wel de juiste bestelling
   d.db.prepare("UPDATE orders SET status = 'suspended' WHERE id = ?").run(bea.order);
-  await assert.rejects(dienstOrderKit(bea.auth.slice(7), d.url), /geen actief abonnement/);
+  await assert.rejects(dienstOrderKit(bea.auth.slice(7), d.url), /Je abonnement is opgeschort/); // het abonnement voor hulp loopt nog, maar telt hier niet
 });
 
 test("na opzeggen stopt de hulp en blijft de cloud draaien", async () => {

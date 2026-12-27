@@ -18,7 +18,6 @@
  "Je cloud is nog niet gestart. Kies in de assistent gewoon een andere aanbieder.": "Your cloud has not been started yet. Simply choose another provider in the assistant.",
  "Je hebt geen abonnement bij een aanbieder": "You have no subscription with a provider",
  "Je zit al bij deze aanbieder": "You are already with this provider",
- "Overstappen kan als je abonnement loopt (niet opgezegd of opgeschort)": "You can switch when your subscription is running (not cancelled or suspended)",
  "je huidige aanbieder": "your current provider",
  "Je adres {0} hoort bij {1} zelf en kan niet mee naar een andere plek. Een ander adres kiezen kan bij een draaiende cloud (nog) niet; vraag {2} om hulp.": "Your address {0} belongs to {1} itself and cannot come along to another place. Choosing another address is not possible (yet) for a running cloud; ask {2} for help.",
  "Zelf beheren": "Manage it yourself",
@@ -86,5 +85,9 @@
  "Wachten tot je cloud slaapt": "Waiting until your cloud is asleep",
  "Kies eerst Terug naar {0} of probeer het opnieuw": "First choose Back to {0} or try again",
  "Het overzetten loopt; wacht tot het klaar is": "The move is in progress; wait until it is done",
- "Wacht even tot {0} klaar is; je adres staat daar al. Daarna kun je stoppen.": "Wait until {0} is ready; your address is already there. After that you can stop."
+ "Wacht even tot {0} klaar is; je adres staat daar al. Daarna kun je stoppen.": "Wait until {0} is ready; your address is already there. After that you can stop.",
+ "Je hebt opgezegd. Kies eerst Toch doorgaan bij je abonnement. Als je over bent, stopt het oude vanzelf.": "You have cancelled. First choose Continue after all in your subscription. Once you have switched, the old one stops by itself.",
+ "Je abonnement is opgeschort. Reken eerst af wat er openstaat, dan kun je overstappen.": "Your subscription is suspended. First pay what is outstanding, then you can switch.",
+ "Overstappen kan als je abonnement loopt": "You can switch while your subscription is running",
+ "Er is nog niets besteld": "Nothing has been ordered yet"
 }

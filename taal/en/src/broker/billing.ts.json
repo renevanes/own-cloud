@@ -24,17 +24,17 @@
  "Er staat niets open": "Nothing is outstanding",
  "Openstaand bedrag Eigen Cloud {0} ({1})": "Outstanding amount Eigen Cloud {0} ({1})",
  "Je abonnement kan niet meer worden voortgezet. Bestel opnieuw om weer te beginnen.": "Your subscription can no longer be continued. Order again to start over.",
- "We hebben geen geldige machtiging meer van je. Bestel opnieuw om weer te beginnen.": "We no longer have a valid mandate from you. Order again to start over.",
  "Je abonnement loopt weer door": "Your subscription continues",
  "Hallo,\n\nFijn dat je blijft! Je abonnement voor {0} loopt weer door. De volgende betaling van {1} wordt op {2} afgeschreven.\n\nGroet,\nEigen Cloud Dienst": "Hello,\n\nGreat that you are staying! Your subscription for {0} continues. The next payment of {1} will be collected on {2}.\n\nKind regards,\nEigen Cloud Service",
  "Opzegging teruggedraaid: {0}": "Cancellation reversed: {0}",
  "Bestelling {0} ({1}) loopt weer; nieuw abonnement {2} vanaf {3}.": "Order {0} ({1}) is active again; new subscription {2} from {3}.",
  "Dit domein staat niet bij ons geregistreerd. Je beheert het zelf bij je eigen registrar.": "This domain is not registered with us. You manage it yourself at your own registrar.",
  "Een gratis adres van de dienst kun je niet verhuizen. Wil je je eigen domein? Neem dan een domein en zet je mail daarnaartoe over.": "You cannot transfer a free address of the service. Do you want your own domain? Then get a domain and move your mail to it.",
- "Een verhuiscode kun je opvragen als je cloud klaar is of als je hebt opgezegd": "You can request a transfer code when your cloud is ready or when you have cancelled",
  "Je domein staat (nog) niet bij ons geregistreerd. Is de verhuizing al klaar?": "Your domain is not registered with us (yet). Has the transfer finished?",
  "Je hebt al 1 extra gebruiker": "You already have 1 extra user",
  "Je hebt al {0} extra gebruikers": "You already have {0} extra users",
  "SEPA-incasso": "SEPA direct debit",
- "Naar een pakket met één server gaat niet vanzelf. Vraag het bij Hulp vragen, dan zetten we het voor je om.": "Moving to a package with one server isn't automatic. Ask under Ask for help and we will change it for you."
+ "Naar een pakket met één server gaat niet vanzelf. Vraag het bij Hulp vragen, dan zetten we het voor je om.": "Moving to a package with one server isn't automatic. Ask under Ask for help and we will change it for you.",
+ "We hebben geen geldige machtiging meer van je. Kies eerst Betaalmethode wijzigen, en daarna Toch doorgaan.": "We no longer have a valid mandate from you. First choose Change payment method, then Continue after all.",
+ "Een verhuiscode kun je opvragen als je cloud klaar is": "You can request a transfer code once your cloud is ready"
 }
