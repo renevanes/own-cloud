@@ -27,6 +27,8 @@ import { bestellenOpen, registerGereed, teLaat, vragenTeLaat } from "./gereed.js
 import { bewaarTot, opTeRuimen, terugbetalingenVast } from "./nazorg.js";
 import { openIncidenten, registerIncidenten } from "./incidenten.js";
 import { openHerroepingen, registerHerroepen } from "./herroepen.js";
+import { registerWachtlijst, wachtenden } from "./wachtlijst/index.js";
+import { inschrijvenOpen, wieMagBestellen } from "./wachtlijst/stand.js";
 import { refundPayment } from "./terugbetalen.js";
 import { operationsOverview } from "./operations.js";
 import { registerWerkplek } from "./werkplek/index.js";
@@ -155,7 +157,7 @@ export async function lijstView(ctx: Ctx) {
   const entry: LijstRegel = {
     naam: b.name, url: ctx.cfg.publicUrl, land: typeof cur?.land === "string" ? cur.land : "NL", contact: b.contact.email ?? (typeof cur?.contact === "string" ? cur.contact : ""),
     omschrijving: typeof cur?.omschrijving === "string" ? cur.omschrijving : "", sleutel: ctx.cfg.providerPublicKey,
-    ...(cur?.standaard === true ? { standaard: true } : {}), ...(adressen ? { adressen } : {}),
+    ...(cur?.standaard === true ? { standaard: true } : {}), ...(adressen ? { adressen } : {}), ...(inschrijvenOpen(ctx) ? { wachtlijst: true } : {}),
   };
   const nieuweLijst = lijst ? (cur ? lijst.map((a) => (a === cur ? entry : a)) : [...lijst, entry]) : null;
   const same = !!cur && JSON.stringify(cur) === JSON.stringify(entry);
@@ -206,7 +208,7 @@ export function registerAdmin(app: FastifyInstance, ctx: Ctx, httpError: HttpErr
   app.get("/v1/admin/lijst", admin("brand", async () => lijstView(ctx)));
   // Voorwaarden, privacyverklaring en verwerkersovereenkomst (openbaar en in het beheer), zie juridisch.ts.
   registerJuridisch(app, ctx, admin);
-  registerHerroepen(app, ctx, admin);
+  registerHerroepen(app, ctx, admin); registerWachtlijst(app, ctx, admin);
   registerGereed(app, ctx, admin, backup);
   registerIncidenten(app, ctx, admin);
   registerWerkplek(app, ctx, admin, httpError, (o) => priceAndMargin(ctx, o.amount, metRuimte(ctx, o.id, bundleOf(ctx, o.bundle))));
@@ -256,7 +258,8 @@ export function registerAdmin(app: FastifyInstance, ctx: Ctx, httpError: HttpErr
       out.terugVast = terugbetalingenVast(ctx);
       out.arrears = (db.prepare("SELECT COUNT(*) AS n FROM orders WHERE status = 'payment_problem'").get() as { n: number }).n;
     }
-    if (can(s.role, "staff")) out.bestellenOpen = bestellenOpen(ctx);
+    if (can(s.role, "staff")) { out.bestellenOpen = bestellenOpen(ctx); out.wie = wieMagBestellen(ctx); }
+    if (can(s.role, "invites")) out.wachtlijst = wachtenden(db);
     if (can(s.role, "announcements")) out.incidenten = openIncidenten(ctx);
     if (can(s.role, "tickets")) out.teLaat = vragenTeLaat(ctx);
     if (can(s.role, "tickets")) out.openTickets = (db.prepare("SELECT COUNT(*) AS n FROM tickets WHERE status = 'open'").get() as { n: number }).n;

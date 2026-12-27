@@ -204,7 +204,8 @@ sqlite3 data/eigen-cloud.sqlite ".backup data/backup.sqlite"
 npm install
 npm run set-password
 npm run dev          # http://localhost:3000, SMTP op poort 2525
-npm run beheer       # beheerconsole op http://localhost:4000
+npm run beheer       # beheerconsole op http://localhost:4000 (CONSOLE_HOST=0.0.0.0: ook te openen op je eigen netwerk, via het IP-adres;
+                     # CONSOLE_NAAM=console.voorbeeld.nl: ook onder een eigen naam)
 npm run dienst       # de Eigen Cloud Dienst van een aanbieder, zie BROKER.md (aanbieders zetten hem op vanuit de app)
 npm run adressen     # de gratis-adressendienst, zie ADRESSEN.md
 npm test             # mail, agenda, foto's, import, instellingen, gezondheid, versleuteling, Gmail,

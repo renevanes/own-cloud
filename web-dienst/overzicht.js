@@ -8,13 +8,15 @@ export async function overzicht() {
   counts.openTickets = o.openTickets ?? 0;
   counts.herroepingen = o.herroepingen ?? 0;
   counts.incidenten = o.incidenten ?? 0;
+  counts.wachtlijst = o.wachtlijst ?? 0;
   renderNav("overzicht");
   const order = ["ready", "provisioning", "paid", "awaiting_payment", "payment_problem", "suspended", "failed", "cancelled"];
   const card = (href, label, big, cls = "", sub = "") => `<${href ? `a href="${href}"` : "div"} class="card ${cls}"><span class="muted">${esc(label)}</span><span class="big">${big}</span>${sub ? `<small class="muted">${sub}</small>` : ""}</${href ? "a" : "div"}>`;
   let html = `<h1>Overzicht</h1><p class="lead">Goedendag${me.staff.name ? ` ${esc(me.staff.name)}` : ""}. Je bent ingelogd als ${esc(ROLE_LABELS[me.staff.role])}.</p><div class="cards">`;
   if (o.revenueThisMonth) html += card("#/geld/omzet", "Omzet deze maand", euro(o.revenueThisMonth.net), "", `${o.revenueThisMonth.count === 1 ? "1 betaling" : `${o.revenueThisMonth.count} betalingen`}, incl. btw`);
   if (o.arrears !== undefined) html += card("#/geld/achterstand", "Achterstanden", o.arrears, o.arrears ? "warn" : "");
-  if (o.bestellenOpen === false) html += card("#/gereed", "Bestellen", "Dicht", "", "Zie Klaar voor klanten");
+  if (o.bestellenOpen === false) html += o.wie === "wachtlijst" ? card("#/gereed", "Bestellen", "Wachtlijst", "", "Wie je toelaat, kan bestellen") : card("#/gereed", "Bestellen", "Dicht", "", "Zie Klaar voor klanten");
+  if (o.wachtlijst) html += card("#/wachtlijst", "Op de wachtlijst", o.wachtlijst);
   if (o.incidenten) html += card("#/datalekken", "Datalekken", o.incidenten, "bad");
   if (o.openTickets !== undefined) html += card("#/hulpvragen", "Open hulpvragen", o.openTickets, o.teLaat ? "bad" : o.openTickets ? "warn" : "", o.teLaat ? (o.teLaat === 1 ? "1 wacht te lang" : `${o.teLaat} wachten te lang`) : "");
   if (o.herroepingen) html += card("#/herroepingen", "Herroepingen", o.herroepingen, "warn");

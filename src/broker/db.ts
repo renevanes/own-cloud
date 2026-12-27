@@ -6,6 +6,7 @@ import { werkplekTabellen } from "./werkplek/tabellen.js";
 import { samenTabellen } from "./samen/tabellen.js";
 import { wederverkoopTabellen } from "./wederverkoop/tabellen.js";
 import { ruimteTabellen } from "./ruimte/tabel.js";
+import { wachtlijstTabellen } from "./wachtlijst/tabel.js";
 import { meekijkTabellen } from "./meekijktabel.js";
 import { regelTabellen } from "./regels/tabel.js";
 import { prijsTabellen } from "./prijs/tabel.js";
@@ -184,7 +185,7 @@ export function openDb(dataDir: string) {
       created_by TEXT, created_at INTEGER NOT NULL, closed_at INTEGER);
   `);
   werkplekTabellen(db);
-  wederverkoopTabellen(db); meekijkTabellen(db); regelTabellen(db); prijsTabellen(db); samenTabellen(db); ruimteTabellen(db);
+  wederverkoopTabellen(db); meekijkTabellen(db); regelTabellen(db); prijsTabellen(db); samenTabellen(db); ruimteTabellen(db); wachtlijstTabellen(db);
   return db;
 }
 

@@ -37,13 +37,15 @@ const map = (name: string) => klein(path.posix.dirname(name).replace(/^iCloud[^/
 
 const MAANDEN = ["jan", "feb", "mar", "apr", "may", "jun", "jul", "aug", "sep", "oct", "nov", "dec"];
 /** "Wednesday October 19,2022 9:10 PM GMT", altijd in het Engels en in GMT. */
-export function appleDatum(tekst: string): number | undefined {
-  const m = /([a-z]{3})[a-z]*\.?\s+(\d{1,2}),?\s*(\d{4}),?\s+(\d{1,2}):(\d{2})(?::(\d{2}))?\s*([ap]m)?/i.exec(tekst ?? "");
+export function appleDatum(heel: string): number | undefined {
+  // Een datum is kort. Een heel lang stuk tekst op die plek zou het zoeken hieronder minuten laten duren.
+  const tekst = (heel ?? "").slice(0, 100);
+  const m = /([a-z]{3})[a-z]*\.?\s+(\d{1,2}),?\s*(\d{4}),?\s+(\d{1,2}):(\d{2})(?::(\d{2}))?\s*([ap]m)?/i.exec(tekst);
   let op: number;
   if (m) {
     const maand = MAANDEN.indexOf(m[1].toLowerCase()), uur = m[7] ? (Number(m[4]) % 12) + (/pm/i.test(m[7]) ? 12 : 0) : Number(m[4]);
     op = maand < 0 ? NaN : Date.UTC(Number(m[3]), maand, Number(m[2]), uur, Number(m[5]), Number(m[6] ?? 0));
-  } else op = /^\d{4}-\d\d-\d\d/.test(tekst ?? "") ? Date.parse(tekst) : NaN;
+  } else op = /^\d{4}-\d\d-\d\d/.test(tekst) ? Date.parse(tekst) : NaN;
   // 1 januari 1904 en 2001 om middernacht zijn het begin van de tel bij Apple: daar stond dan niets.
   return op > Date.UTC(1904, 0, 2) && op < Date.now() + 864e5 && op !== Date.UTC(2001, 0, 1) ? op : undefined;
 }
@@ -71,7 +73,7 @@ export class ICloudGegevens<Z> {
       const ja = (r: string[], naam: string) => /^(?:yes|true|1|ja)$/i.test((r[waar(naam)] ?? "").trim());
       for (const r of rijen) {
         const naam = klein((r[waar("imgname")] ?? "").trim()); if (!naam) continue;
-        per.set(naam, [...(per.get(naam) ?? []), { op: appleDatum(r[waar("originalcreationdate")]), favoriet: ja(r, "favorite"), verborgen: ja(r, "hidden"), weg: ja(r, "deleted") }]);
+        const er = per.get(naam) ?? []; per.set(naam, er); er.push({ op: appleDatum(r[waar("originalcreationdate")]), favoriet: ja(r, "favorite"), verborgen: ja(r, "hidden"), weg: ja(r, "deleted") });
       }
       this.zips.add(zip); return true;
     }

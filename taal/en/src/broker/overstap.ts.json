@@ -10,5 +10,6 @@
  "Deze overdrachtscode klopt niet bij dit adres": "This transfer code does not match this address",
  "{0} is niet (meer) in gebruik": "{0} is not in use (any more)",
  "Dit adres is nooit vrijgegeven": "This address was never released",
- "Je DNS staat nog bij de andere aanbieder. Die moet hem eerst vrijgeven.": "Your DNS is still with the other provider. They need to release it first."
+ "Je DNS staat nog bij de andere aanbieder. Die moet hem eerst vrijgeven.": "Your DNS is still with the other provider. They need to release it first.",
+ "De DNS van dit domein hoort niet (meer) bij dit abonnement": "The DNS of this domain does not (or no longer) belong to this subscription"
 }

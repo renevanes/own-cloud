@@ -6,6 +6,7 @@ import { inlogVak } from "./inloggen.js";
 import { dienstInfoCache, stepRegelen } from "./regelen.js";
 import { config, dienstTimer, nextOf, zetConfig, zetDienstTimer } from "./stand.js";
 import { go, wizardShell } from "./stappen.js";
+import { eerstWachtlijst } from "./wachtlijst.js";
 import { aanname } from "./wachtwoorden.js";
 
 function dienstShell(inner) {
@@ -16,9 +17,10 @@ function dienstShell(inner) {
 }
 
 export function dienstLogin(bundle) {
-  if (config.dienst?.loggedIn) return dienstOrder(bundle);
+  const verder = () => eerstWachtlijst(dienstInfoCache, bundle, dienstShell, () => dienstOrder(bundle));
+  if (config.dienst?.loggedIn) return verder();
   dienstShell(`<h1>Inloggen bij de dienst</h1><p class="lead">We sturen je een code van zes cijfers. Een wachtwoord heb je niet nodig.</p><div id="inlog"></div>`);
-  inlogVak($("#inlog"), () => dienstOrder(bundle));
+  inlogVak($("#inlog"), verder);
 }
 
 function dienstOrder(bundle) {

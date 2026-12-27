@@ -9,7 +9,9 @@ import { HETZNER_BUNDLES } from "../src/broker/config.js";
 import { BASIS, TALEN } from "../src/taal/index.js";
 
 const doel = path.join(fs.mkdtempSync(path.join(os.tmpdir(), "site-")), "uit");
-const lees = (f: string) => fs.readFileSync(path.join(doel, f), "utf8");
+/** Alleen de knop naar de wachtlijst van de standaardaanbieder mag naar buiten; die is hier al nagekeken en telt verder niet mee. */
+const LIJST = /<a class="knop" href="https:\/\/[a-z0-9.-]+\/wachtlijst(?:\?taal=[a-z]+)?">/g;
+const lees = (f: string) => fs.readFileSync(path.join(doel, f), "utf8").replace(LIJST, '<a class="knop">');
 const alle = TALEN.flatMap((t) => PAGINAS.map((p) => (t === BASIS ? p : `${t}/${p}`)));
 before(() => bouw(doel));
 after(() => fs.rmSync(path.dirname(doel), { recursive: true, force: true }));
@@ -36,9 +38,18 @@ test("elke link naar de site zelf en naar de broncode bestaat", () => {
 
 test("de prijzen zijn die uit de code, en niemand denkt dat hij al kan bestellen", () => {
   for (const b of HETZNER_BUNDLES) { assert.ok(lees("prijzen.html").includes(`€&nbsp;${b.monthly.value.replace(".", ",")}`)); assert.ok(lees("en/prijzen.html").includes(`€&nbsp;${b.monthly.value}`)); }
-  assert.match(lees("prijzen.html"), /Laat weten dat je interesse hebt[^]*Bestellen is nog niet open/);
-  assert.match(lees("en/prijzen.html"), /Ordering is not open yet/);
+  assert.match(lees("prijzen.html"), /Laat weten dat je interesse hebt[^]*Bestellen is nog niet open|Zet me op de wachtlijst[^]*als je aan de beurt bent/);
+  assert.match(lees("en/prijzen.html"), /Ordering is not open yet|order when it is your turn/);
   for (const f of alle) assert.doesNotMatch(lees(f), /\bstraks\b|binnenkort|zo moet het worden|coming soon/i, f);
+});
+
+test("staat de wachtlijst van de aanbieder open, dan wijst de knop daarheen", async () => {
+  const uit = path.join(path.dirname(doel), "wachtlijst"), kijk = (f: string) => fs.readFileSync(path.join(uit, f), "utf8");
+  await bouw(uit, [{ url: "https://dienst.test/", standaard: true, wachtlijst: true }]);
+  assert.match(kijk("prijzen.html"), /href="https:\/\/dienst\.test\/wachtlijst">Zet me op de wachtlijst</); assert.doesNotMatch(kijk("prijzen.html"), /issues\/new|nog niet open/);
+  assert.match(kijk("en/prijzen.html"), /href="https:\/\/dienst\.test\/wachtlijst\?taal=en">Put me on the waiting list</);
+  await bouw(uit, [{ url: "https://dienst.test", standaard: true }, { url: "https://ander.test", wachtlijst: true }]);
+  assert.match(kijk("prijzen.html"), /issues\/new/, "alleen de standaardaanbieder telt");
 });
 
 test("de licentie van de stem vraagt om deze vermelding; hij staat in de voet van elke pagina", () => {

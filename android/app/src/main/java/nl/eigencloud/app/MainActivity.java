@@ -106,6 +106,7 @@ public final class MainActivity extends Scherm {
     @Override
     protected void onDestroy() {
         Speler.stop(this);
+        main.removeCallbacks(vreemdNogOpen);
         thuisnetwerk.sluit();
         if (voorlezer != null) voorlezer.dicht();
         super.onDestroy();
@@ -295,11 +296,22 @@ public final class MainActivity extends Scherm {
         return c.getScheme().equals(u.getScheme()) && c.getHost().equals(u.getHost()) && c.getPort() == u.getPort();
     }
 
-    /** Alleen onze eigen pagina's (de cloud zelf en het startscherm van de app) mogen de brug gebruiken. */
+    /** Alleen onze eigen pagina's (de cloud zelf en het startscherm van de app) mogen de brug gebruiken, en niet zolang er een app van iemand anders open staat. */
     private boolean trusted() {
         Uri u = Uri.parse(currentUrl);
-        return isCloud(u) || (Assets.ours(u) && "/start.html".equals(u.getPath()));
+        return !vreemd.open() && (isCloud(u) || (Assets.ours(u) && "/start.html".equals(u.getPath())));
     }
+
+    private final VreemdVenster vreemd = new VreemdVenster();
+    private final Runnable vreemdNogOpen = new Runnable() {
+        @Override public void run() {
+            main.removeCallbacks(this);
+            if (!vreemd.open()) return;
+            int beurt = vreemd.beurt();
+            web.evaluateJavascript(VreemdVenster.KIJK, r -> vreemd.gezien(beurt, r)); // dit draait alleen in de pagina zelf, nooit in een venster daarop
+            main.postDelayed(this, VreemdVenster.RONDE);
+        }
+    };
 
     /** Er staat een nieuwe versie van de app klaar. Geeft true als je cloud in beeld is: die laat het zelf zien. */
     boolean updateKlaar(String versie) {
@@ -319,6 +331,7 @@ public final class MainActivity extends Scherm {
 
     private final class Client extends WebViewClient {
         @Override public WebResourceResponse shouldInterceptRequest(WebView v, WebResourceRequest r) {
+            if (!r.isForMainFrame() && vreemd.gevraagd(r.getUrl().getPath())) main.post(vreemdNogOpen);
             return Assets.ours(r.getUrl()) ? Assets.serve(MainActivity.this, r.getUrl()) : null;
         }
 
@@ -490,6 +503,13 @@ public final class MainActivity extends Scherm {
 
     /** Wat de cloud (web/app.js, Instellingen → Telefoon) en het startscherm van de app kunnen aanroepen. */
     final class Phone {
+        /**
+         * Alleen als deze er is, opent je cloud een app van iemand anders (web/features/apps.js): dan houdt de telefoon zijn brug zolang dicht
+         * ({@link VreemdVenster}). Aanroepen laat hem meteen kijken of het venster al weg is.
+         */
+        @JavascriptInterface
+        public void appVenster() { main.post(vreemdNogOpen); }
+
         @JavascriptInterface
         public String info() {
             if (!trusted()) return "null";
@@ -1013,7 +1033,7 @@ public final class MainActivity extends Scherm {
         /** Hoe je heet in de cloud die open is, voor in de lijst. */
         @JavascriptInterface
         public void wie(String naam) {
-            if (isCloud(Uri.parse(currentUrl)) && naam != null && naam.length() <= 200) Clouds.wie(MainActivity.this, naam);
+            if (trusted() && isCloud(Uri.parse(currentUrl)) && naam != null && naam.length() <= 200) Clouds.wie(MainActivity.this, naam);
         }
 
         // De assistent op deze telefoon (Assistent.java); antwoorden komen terug als gebeurtenis "ai".

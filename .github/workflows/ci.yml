@@ -150,7 +150,8 @@ jobs:
       - name: "Basisframework (kern uit René Tools): kopie klopt en eigen tests"
         run: android/kern-test.sh
 
-  apk:
+  # Bouwen gebeurt zonder de sleutel van de app: hulpmiddelen van anderen (npm, Gradle) draaien hier, en die hoeven er niet bij te kunnen.
+  bouwen:
     needs: versie
     if: needs.versie.outputs.skip != 'true'
     runs-on: ubuntu-24.04
@@ -177,6 +178,28 @@ jobs:
           set -o pipefail
           gradle --no-daemon :app:lintRelease :app:assembleRelease 2>&1 | tee build.log || {
             grep -E "error:|e: |What went wrong|FAILURE|ERROR" -A4 build.log | head -60 | sed 's/^/::error::/'; exit 1; }
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          name: app-gebouwd
+          path: |
+            android/app/build/outputs/apk/release/app-release.apk
+            android/app/build/reports/lint-results-release.html
+          retention-days: 1
+          if-no-files-found: error
+
+  # Ondertekenen op een schone machine, met alleen de code uit deze repository en de Android-hulpmiddelen van Google zelf.
+  apk:
+    needs: [versie, bouwen]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6
+        with: { distribution: temurin, java-version: 17 }
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
+        with: { name: app-gebouwd, path: android/app/build }
+      - name: Android SDK
+        run: '[ -x "$ANDROID_HOME/build-tools/36.0.0/apksigner" ] || yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "build-tools;36.0.0" > /dev/null'
       - name: Eigen handtekening (na de overstap; anders de openbare testsleutel)
         env: { ANDROID_SLEUTEL: "${{ secrets.ANDROID_SLEUTEL }}" }
         run: scripts/app-ondertekenen.sh android/app/build/outputs/apk/release/app-release.apk
