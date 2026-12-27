@@ -29,7 +29,11 @@ await proef("video", async () => {
 });
 await proef("tekst in een foto", () => moet(/[a-z]{4}/i.test(draai("tesseract", "/proef/ocr.png", "stdout", "-l", "eng+nld")), "gelezen in Nederlands en Engels"));
 await proef("tekst in een pdf", () => { const v = spawnVersie("pdftotext", "-v"); return moet(/poppler|version/i.test(v), v.split("\n")[0]); });
-await proef("taalmodel", () => moet(fs.existsSync(`motor/linux-${process.arch}/llm`) && !/not found|cannot open/i.test(spawnVersie(`motor/linux-${process.arch}/llm`, "--help")), "programma start"));
+const MOTOR = { x64: "motor/linux-x64/llm", arm64: "motor/jni/arm64-v8a/libllm.so" }[process.arch];
+await proef("taalmodel", () => moet(fs.existsSync(MOTOR) && !/not found|cannot open/i.test(spawnVersie(MOTOR, "--help")), "programma start"));
+await proef("spraak naar tekst", () => moet(/usage/i.test(spawnVersie(`spraak/whisper-${process.arch}`, "--help")), "programma start"));
+// Een Raspberry Pi 5 deelt zijn geheugen in blokken van 16 kB in plaats van 4. Een programma dat daar niet op gebouwd is, start er niet.
+if (process.arch === "arm64") await proef("grote geheugenblokken", () => { const { aantal, klein } = blokken(["/app/node_modules", "/app/motor/jni", "/app/spraak", "/usr/local/bin", "/usr/bin", "/usr/lib"]); return moet(aantal > 50 && !klein.length, klein.length ? `te klein: ${klein.slice(0, 5).join(", ")}` : `${aantal} programma's en bibliotheken in orde`); });
 await proef("de cloud start", async () => {
   const p = spawn("node", ["dist/main.js"], { env: { ...process.env, DATA_DIR: path.join(tmp, "data"), SESSION_SECRET: "geheim-alleen-voor-deze-proef-van-het-image", MAIL_DOMAINS: "proef.test" }, stdio: ["ignore", "pipe", "pipe"] });
   let log = ""; p.stdout.on("data", (d) => (log += d)); p.stderr.on("data", (d) => (log += d));
@@ -41,6 +45,20 @@ await proef("de cloud start", async () => {
 fs.rmSync(tmp, { recursive: true, force: true });
 console.log(fout ? `${fout} mislukt` : "alles werkt");
 process.exit(fout ? 1 : 0);
+
+/** Alle ARM-programma's in deze mappen, en welke daarvan op blokken van 4 kB rekenen (de uitlijning van hun stukken in de ELF-kop). */
+function blokken(mappen) {
+  let aantal = 0; const klein = [], kop = Buffer.alloc(8192);
+  for (const map of mappen) for (const f of fs.readdirSync(map, { recursive: true, withFileTypes: true })) {
+    if (!f.isFile()) continue;
+    const p = path.join(f.parentPath, f.name), fd = fs.openSync(p, "r"), n = fs.readSync(fd, kop, 0, kop.length, 0); fs.closeSync(fd);
+    if (n < 64 || kop.readUInt32BE(0) !== 0x7f454c46 || kop.readUInt16LE(18) !== 183) continue;
+    const begin = Number(kop.readBigUInt64LE(32)), maat = kop.readUInt16LE(54), hoeveel = kop.readUInt16LE(56); if (!hoeveel) continue;
+    aantal++;
+    for (let i = 0; i < hoeveel; i++) { const o = begin + i * maat; if (o + 56 > n) break; if (kop.readUInt32LE(o) === 1 && kop.readBigUInt64LE(o + 48) < 16384n) { klein.push(p); break; } }
+  }
+  return { aantal, klein };
+}
 
 /** Een programma dat zijn uitleg op het foutkanaal zet, of met een foutcode stopt. */
 function spawnVersie(wat, vlag) {

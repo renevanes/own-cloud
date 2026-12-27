@@ -122,7 +122,7 @@ export function startVersie(doel: Release | null, nieuwste: Release | null, hier
  * Welke versie een nieuwe server krijgt. Na een update: precies die versie — uit je eigen opslag als daar een kopie
  * van staat, anders vast (image@sha256) uit de registry. Daarvoor: wat er in je opslag staat, anders :latest.
  */
-export async function imageSource(svc: ClusterService, store: import("./stores.js").ObjectStore): Promise<{ imageUrl?: string; caddyUrl?: string; appImage?: string; caddyImage?: string }> {
+export async function imageSource(svc: ClusterService, store: import("./stores.js").ObjectStore): Promise<{ imageUrl?: string; caddyUrl?: string; appImage?: string; caddyImage?: string; /** Dezelfde versie in de registry: de kopie in je opslag is er alleen voor Intel en AMD. */ register?: { app: string; caddy?: string } }> {
   const target = startVersie(updateTarget(svc), latestKnown(svc), VERSION());
   // Een programma halen we nooit van een eigen machine: die lijn is http, dus onderweg te veranderen.
   if (store.config.eigen) return target ? { appImage: target.image, caddyImage: target.caddyImage ?? undefined } : {};
@@ -130,7 +130,7 @@ export async function imageSource(svc: ClusterService, store: import("./stores.j
   const tar = imageTar(svc);
   if (tar?.version === target.version) {
     const urls = await imageUrls(store);
-    if (urls.imageUrl) return { ...urls, appImage: `eigen-cloud:${tar.version}`, caddyImage: urls.caddyUrl ? `eigen-caddy:${tar.version}` : target.caddyImage ?? undefined };
+    if (urls.imageUrl) return { ...urls, appImage: `eigen-cloud:${tar.version}`, caddyImage: urls.caddyUrl ? `eigen-caddy:${tar.version}` : target.caddyImage ?? undefined, register: { app: target.image, caddy: target.caddyImage ?? undefined } };
   }
   return { appImage: target.image, caddyImage: target.caddyImage ?? undefined };
 }

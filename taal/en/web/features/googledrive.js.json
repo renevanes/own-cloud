@@ -49,5 +49,20 @@
  "Wat jij hier wijzigde blijft staan. Verandert het daarna ook bij de dienst, dan komt die versie ernaast, met de naam van de dienst erbij.": "What you changed here stays. If it later changes at the service too, that version is placed next to it, with the name of the service added.",
  "Deze halen we niet opnieuw op. Bij de dienst staan ze er nog.": "We won't fetch these again. They are still there at the service.",
  "Al {0} gezien.": "{0} seen so far.",
- "Stilgezet door de eigenaar van je cloud. Wat al binnen is blijft staan.": "Paused by the owner of your cloud. What has already arrived stays."
+ "Stilgezet door de eigenaar van je cloud. Wat al binnen is blijft staan.": "Paused by the owner of your cloud. What has already arrived stays.",
+ "Script opnieuw maken": "Create the script again",
+ "Met een script (makkelijkst)": "With a script (easiest)",
+ "Twee keer kopiëren en plakken bij Google. Doe dit op een computer.": "Copy and paste twice at Google. Do this on a computer.",
+ "Met een eigen project bij Google Cloud": "With your own Google Cloud project",
+ "Meer stappen. Voor wie dat liever zelf beheert.": "More steps. For those who prefer to manage it themselves.",
+ "Koppelen met een script": "Connect with a script",
+ "Script kopiëren": "Copy script",
+ "Instellingen kopiëren": "Copy settings",
+ "Open op je computer <a>een nieuw script bij Google</a>. Let op dat je daar het goede Google-account hebt.": "On your computer, open <a>a new script at Google</a>. Make sure you are using the right Google account there.",
+ "Haal weg wat er staat, plak het script en sla het op. {0}": "Remove what is there, paste the script and save it. {0}",
+ "Klik links op het tandwiel (Projectinstellingen) en zet het vinkje aan bij appsscript.json weergeven.": "Click the gear on the left (Project Settings) and tick the box to show appsscript.json.",
+ "Ga terug naar de editor, open appsscript.json, vervang alles en sla op. {0}": "Go back to the editor, open appsscript.json, replace everything and save. {0}",
+ "Open Code.gs, klik op Uitvoeren en geef toestemming. Google waarschuwt dat het de app niet kent. Dat klopt, want het is je eigen script. Kies Geavanceerd en daarna Ga naar.": "Open Code.gs, click Run and give permission. Google warns that it does not know the app. That is right, because it is your own script. Choose Advanced and then Go to.",
+ "Dit scherm gaat vanzelf verder zodra het gelukt is.": "This screen continues by itself once it has worked.",
+ "Kopiëren lukt hier niet. Open je cloud in een gewone browser op je computer.": "Copying does not work here. Open your cloud in a regular browser on your computer."
 }

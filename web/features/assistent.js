@@ -15,6 +15,7 @@ const ICOON = (soort) => SOORT[soort]?.[1] ?? "weergave"; // de weg naar een sch
 const LENGTE = { kort: "Kort", normaal: "Gewoon", uitgebreid: "Uitgebreid" };
 const VOORBEELD = ["Wat staat er vandaag op het programma?", "Wat staat er in mijn nieuwe mail?", "Waar zet ik meldingen uit?", "Zet morgen 15 uur tandarts in mijn agenda"], VOORBEELD_WERK = "Wie moet mij nog betalen?";
 const BEWAAR = "assistentPlek";
+const KAN_NIET = "De processor van deze server kan geen taalmodel draaien. Op een Raspberry Pi heb je daar een model 5 voor nodig. Op je telefoon kan het wel, in de app.";
 
 /**
  * De eigen AI-assistent (src/assistent). Het model draait op deze telefoon (alleen in de app) of op je eigen server. In beide
@@ -60,7 +61,7 @@ export function createAssistent({ api, esc, section, vandaag, openers }) {
     const knoppen = loopt.length ? "" : [m ? `<button type="button" class="primary" data-haal="telefoon">Op deze telefoon zetten (${bytes(m.grootte)})</button>` : "", s ? `<button type="button" class="${m ? "ghost" : "primary"}" data-haal="cloud">In je cloud zetten (${bytes(s.grootte)})</button>` : ""].join("");
     return `<div class="ai-begin">${icoon("assistent")}<h3>Je eigen assistent</h3>
       <p class="muted">Stel vragen over je mail, agenda, bestanden en foto's, of over hoe de app werkt. Het taalmodel draait op je eigen server of telefoon. Je vragen gaan naar geen enkele AI-dienst.</p>
-      ${loopt.join("")}${mis.map((x) => `<p class="error">${esc(x)}</p>`).join("")}${knoppen ? `<div class="row-actions">${knoppen}</div>` : loopt.length ? "" : c && !mis.length ? `<p>${c.eigenaar ? "Deze server heeft te weinig geheugen voor een taalmodel. Op je telefoon kan het wel, in de app." : "De eigenaar van deze cloud kan de assistent aanzetten."}</p>` : ""}</div>`;
+      ${loopt.join("")}${mis.map((x) => `<p class="error">${esc(x)}</p>`).join("")}${knoppen ? `<div class="row-actions">${knoppen}</div>` : loopt.length ? "" : c && !mis.length ? `<p>${c.eigenaar && c.cloud.kan === false ? KAN_NIET : c.eigenaar ? "Deze server heeft te weinig geheugen voor een taalmodel. Op je telefoon kan het wel, in de app." : "De eigenaar van deze cloud kan de assistent aanzetten."}</p>` : ""}</div>`;
   }
 
   /** Vet en opsommingen, verder gewone tekst: geen links of plaatjes, ook niet als die in een mail stonden. */
@@ -270,7 +271,7 @@ export function createAssistent({ api, esc, section, vandaag, openers }) {
     root.innerHTML = `<h2>Assistent</h2><p class="muted">Je eigen AI. Vragen en antwoorden gaan naar geen enkele AI-dienst en worden niet bewaard.</p>
       ${t ? `<h3 data-state="${telModel(t) ? "Aan" : "Uit"}">Op deze telefoon</h3>${t.kan ? `<div>${teKiezen(t.modellen, t.gekozen).map((m) => modelRegel({ ...m, aanrader: m.id === t.aanrader }, "telefoon", m.id === t.gekozen)).join("")}
         <label class="switch"><input type="checkbox" id="aiWifi" ${t.wifi ? "checked" : ""}><span><b>Alleen via wifi ophalen</b></span></label></div>` : `<p>${esc(t.reden)}</p>`}` : ""}
-      ${c.eigenaar ? `<h3 data-state="${cloudKlaar() ? "Aan" : "Uit"}">In je cloud</h3><div>${teKiezen(c.modellen.map((m) => ({ ...m, ...(m.id === c.cloud.model?.id ? c.cloud : m.id === c.cloud.gebruikt?.id ? { stand: "klaar", tijdelijk: true } : { stand: "uit" }) })), c.cloud.model?.id).map((m) => modelRegel({ ...m, aanrader: m.id === c.aanrader }, "cloud", m.id === c.cloud.model?.id)).join("")}<p class="muted"><small>Je server heeft ${(c.geheugen / 1024).toFixed(1).replace(".", ",")} GB geheugen. Kies je een ander model, dan blijft het oude werken tot het nieuwe klaarstaat. Iedereen in je cloud kan het gebruiken, met alleen de eigen gegevens.</small></p></div>` : ""}
+      ${c.eigenaar ? `<h3 data-state="${cloudKlaar() ? "Aan" : "Uit"}">In je cloud</h3><div>${c.cloud.kan === false ? `<p>${KAN_NIET}</p>` : teKiezen(c.modellen.map((m) => ({ ...m, ...(m.id === c.cloud.model?.id ? c.cloud : m.id === c.cloud.gebruikt?.id ? { stand: "klaar", tijdelijk: true } : { stand: "uit" }) })), c.cloud.model?.id).map((m) => modelRegel({ ...m, aanrader: m.id === c.aanrader }, "cloud", m.id === c.cloud.model?.id)).join("") + `<p class="muted"><small>Je server heeft ${(c.geheugen / 1024).toFixed(1).replace(".", ",")} GB geheugen. Kies je een ander model, dan blijft het oude werken tot het nieuwe klaarstaat. Iedereen in je cloud kan het gebruiken, met alleen de eigen gegevens.</small></p>`}</div>` : ""}
       ${pratenBlok()}
       <h3 data-state="${soorten.filter(([s]) => aan(s)).length}/${soorten.length}">Wat hij mag lezen</h3><div class="phone-block">${soorten.map(([s, [naam]]) => `<label class="switch"><input type="checkbox" data-soort="${s}" ${aan(s) ? "checked" : ""}><span><b>${naam}</b></span></label>`).join("")}</div>
       <h3 data-state="${LENGTE[c.mijn.lengte]}">Hoe hij antwoordt</h3><form class="form narrow-form" id="aiMijn"><div class="seg">${Object.entries(LENGTE).map(([k, n]) => `<label><input type="radio" name="lengte" value="${k}" ${k === c.mijn.lengte ? "checked" : ""}> ${n}</label>`).join("")}</div>

@@ -175,7 +175,7 @@ wachtwoord, en plak de opdracht op de machine (`src/cluster/eigenserver.ts`).
 | Uploaden, minstens / beter | 10 / 50 Mbit/s | elke vaste lijn | 10 / 50 Mbit/s |
 | Poorten open (TCP) | 25, 80, 443, 465, 993, 7946 | 7946 | 7947 |
 
-Altijd nodig: een 64-bits processor van Intel of AMD (nog geen ARM: het image en de AI-motor zijn alleen voor x86-64 gebouwd), Ubuntu 22.04+ of Debian 12+,
+Altijd nodig: een 64-bits processor van Intel, AMD of ARM, Ubuntu 22.04+, Debian 12+ of Raspberry Pi OS (64-bits),
 altijd aan, en een vast IPv4-adres dat van buiten te bereiken is. Achter één adres past één server met gegevens. De assistent met het model
 Middel vraagt 4 GB en 2 kernen, met Groot 8 GB en 4 kernen (`motor/modellen.json`).
 
@@ -185,14 +185,21 @@ Middel vraagt 4 GB en 2 kernen, met Groot 8 GB en 4 kernen (`motor/modellen.json
 - **De machine** houdt zijn eigen SSH-, Docker- en firewallinstellingen; staat `ufw` aan, dan komen alleen de poorten erbij. Weghalen: `sudo /opt/eigen/weg.sh ja`.
 - **Valt hij uit**, dan krijg je bericht; opnieuw starten kan alleen jij. Of er na een tijd een betaalde server voor in de plaats komt, kies je bij Regels
   (`src/cluster/eigenregels.ts`); standaard niet.
-- **Een back-up op een eigen machine of NAS** (`src/opslag`, `src/cluster/eigenopslag.ts`) heeft alleen Docker nodig, dus ook een NAS met een Intel- of
-  AMD-processor kan het. Het is een kleine opslagserver die S3 spreekt, voor één cloud. Voor de rest is het een gewone extra back-up, met naam `eigen-…`.
+- **Een back-up op een eigen machine of NAS** (`src/opslag`, `src/cluster/eigenopslag.ts`) heeft alleen Docker nodig, dus ook een NAS met een
+  64-bits processor kan het. Het is een kleine opslagserver die S3 spreekt, voor één cloud. Voor de rest is het een gewone extra back-up, met naam `eigen-…`.
   Over het netwerk kan er niets gewist worden, ook niet met de juiste sleutel; van wat overschreven wordt blijft de vorige inhoud in `.oud`
   staan, en oude volledige back-ups ruimt de machine zelf op, na het aantal dagen dat je bij het toevoegen koos (later: `.beheer.sh bewaren 90`, alleen op de machine zelf). De lijn is http met een handtekening: de inhoud is al versleuteld, maar wie meekijkt ziet
   wel de namen en groottes van de bestanden. Een programma (image) halen we er daarom nooit vandaan.
   Bijwerken doe je zelf: `sudo bash <map>/.beheer.sh bijwerken`. Terughalen kan uit de map zelf, met de opdracht in `LEESMIJ.txt`.
   Zonder vast adres of open poort: gebruik de kopie thuis, die haalt de NAS zelf op.
 - **Dezelfde plek**: wat achter hetzelfde internetadres staat, telt bij Profiel en Waar alles staat als één plek.
+- **Raspberry Pi en andere ARM-machines.** Een model 4 of 5 met 2 GB voor de hoofdcloud of reserve, een model 3 met 1 GB als scheidsrechter of back-up, liefst met een
+  SSD. Elke uitgave heeft onder één versienummer een image voor Intel/AMD en een voor ARM (`ci.yml`, taak `images`, elk op zijn eigen soort machine); Docker
+  haalt vanzelf het goede. Alles is gelijk, behalve:
+  - De assistent en het uitschrijven rekenen met opdrachten die pas een Raspberry Pi 5 kent. Op een ouder model bieden we ze niet aan (`src/processor.ts`).
+  - Een ARM-machine bewaart geen kopie van het image in je opslag: een server bij een aanbieder start daar niet mee. Zelf haalt hij het altijd uit de registry.
+  - Terug naar een versie van vóór ARM kan niet zolang er een ARM-machine meedoet (`arm` in `src/cluster/vorige.ts`).
+  - Raspberry Pi OS heeft soms een 64-bits kern met een 32-bits systeem eromheen. Het script herkent dat en weigert.
 - **Nog niet geprobeerd op een echte machine.** Het aansluiten is getest met echte processen, het script op een nagebootste machine.
 
 ## Aanbieders kiezen of uitsluiten
@@ -323,7 +330,7 @@ weggehaald als geen enkele rij het meer gebruikt.
 - **Mailreputatie.** Elke nieuwe server heeft een nieuw IP-adres. Bij Hetzner moet je poort 25 laten openzetten, en ook andere aanbieders blokkeren die vaak standaard. Gebruik daarom `SMTP_RELAY` (bijv. Scaleway TEM, Frans) voor uitgaande mail: dan maakt verhuizen niets uit voor je bezorging.
 - **DNS-01-certificaten** vereisen het Caddy-image uit `Dockerfile.caddy` (modules `caddy-dns/desec`, `caddy-dns/hetzner/v2`, `caddy-dns/scaleway`, `caddy-dns/ovh` en, voor de Eigen Cloud Dienst, `caddy-dns/acmedns`). Alleen met DNS bij Exoscale gebruikt Caddy HTTP-01 (zie PROVIDERS.md). Controleer of je Hetzner-zone al naar de Cloud-API is gemigreerd.
 - **deSEC** hanteert standaard een minimale TTL van 1 uur. Dat is geen probleem voor failover (die hangt niet van DNS af), alleen voor het toevoegen van nieuwe IP-adressen.
-- **Scheidsrechter**: elke server die stemt maar geen gegevens heeft volstaat, dus ook een kleine machine thuis (zie Eigen servers). Een Raspberry Pi kan nog niet.
+- **Scheidsrechter**: elke server die stemt maar geen gegevens heeft volstaat, dus ook een kleine machine thuis, zoals een Raspberry Pi (zie Eigen servers).
 - **De aanbieder van een draaiende server** kan in theorie altijd bij het geheugen. Versleuteling beschermt je opslag, je back-ups en de perioden waarin alles slaapt.
 - **Tijd**: de nodes vergelijken tijdstempels (±60 s), dus NTP moet aan staan. Cloud-init installeert chrony.
 
