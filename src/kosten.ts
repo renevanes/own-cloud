@@ -23,7 +23,11 @@ import { blocked, meld } from "./meldingen/index.js";
 import { OWNER_ID, getUser, listUsers, storageUsage } from "./users.js";
 
 /** Een aanbieder met wat het account daar echt verbruikte en het tegoed (null = laat de aanbieder niet zien). */
-export type Aanbieder = ProviderCost & { spent: number | null; balance: number | null };
+export type Aanbieder = ProviderCost & { spent: number | null; balance: number | null;
+  /** Deze maand tot nu toe: `spent`, of anders wat je cloud zelf uitrekende. */ totNu?: number | null; /** Waarom de aanbieder het verbruik niet laat zien. */ uitleg?: string | null };
+/** Eén maand bij één aanbieder. `geschat`: zelf uitgerekend, omdat de aanbieder het niet laat zien. */
+export interface Maandverbruik { maand: string; naam: string; bedrag: number; geschat: boolean }
+export interface AanbiederRekening { naam: string; tegoed: number | null; gelezen: number | null; uitleg: string | null; url: string | null; maanden: { maand: string; bedrag: number; geschat: boolean; posten: { naam: string; bedrag: number }[] }[] }
 export interface Stand { providers: Aanbieder[]; total: number; complete: boolean; sleeping: boolean; at: number }
 
 /** Koppeling naar het cluster (alleen gezet in clustermodus). */
@@ -32,13 +36,17 @@ export const kostenBron: {
   stand?: (vers: boolean) => Promise<Stand | null>;
   /** Wat er in een afgelopen maand echt verbruikt is, of null. */
   verbruik?: (maand: string) => Promise<number | null>;
+  /** Alle maanden die bewaard zijn, per aanbieder. */
+  maanden?: () => Maandverbruik[];
+  /** Verbruik, tegoed en uitleg bij één aanbieder. */
+  rekening?: (id: string) => AanbiederRekening | null;
 } = {};
 
 export const BIJNA = 0.8, KEEP_MONTHS = 24, MAX_ITEMS = 30;
 const DAGEN_LET_OP = 14, DAGEN_BIJNA_OP = 4;
 
 export interface Post { naam: string; bedrag: number; per: "maand" | "jaar" }
-interface Maand { total: number; spent: number | null; users: Record<string, number>; klaar?: boolean }
+interface Maand { total: number; spent: number | null; users: Record<string, number>; /** Vaste kosten: die kent geen aanbieder. */ vast?: number; klaar?: boolean }
 
 function json<T>(key: string, leeg: T): T {
   try { return (JSON.parse(getSetting(key) ?? "null") as T) ?? leeg; } catch { return leeg; }
@@ -81,6 +89,7 @@ export function overzicht(stand: Stand | null) {
   const geschat = r2((stand?.total ?? 0) + vast);
   const bekend = providers.filter((p) => p.spent !== null);
   const verbruikt = bekend.length ? r2(bekend.reduce((a, p) => a + p.spent!, 0)) : null;
+  const nu = providers.map((p) => p.totNu ?? p.spent), totNu = nu.some((x) => x !== null) ? r2(nu.reduce<number>((a, x) => a + (x ?? 0), 0)) : null;
   // Is er deze maand al meer verbruikt dan een hele maand hoort te kosten, dan telt dat.
   const bedrag = Math.max(geschat, r2((verbruikt ?? 0) + vast));
   const budget = totaalBudget();
@@ -89,9 +98,9 @@ export function overzicht(stand: Stand | null) {
   const opslag = providers.reduce((a, p) => a + (p.storage ?? 0), 0);
   const deel = verdeel(bedrag - opslag, opslag, users);
   return {
-    maand: maandVan(Date.now()), bedrag, geschat, verbruikt, vast, compleet: stand?.complete ?? true, slaapt: stand?.sleeping ?? false, gemeten: stand?.at ?? null,
+    maand: maandVan(Date.now()), bedrag, geschat, verbruikt, totNu, totNuGeschat: totNu !== null && providers.some((p) => p.spent === null && !!p.totNu), vast, compleet: stand?.complete ?? true, slaapt: stand?.sleeping ?? false, gemeten: stand?.at ?? null,
     budget, niveau: niveau(bedrag, budget),
-    aanbieders: providers.map((p) => ({ id: p.id, naam: p.name, servers: p.servers, opslag: p.storage, bytes: p.bytes, bedrag: p.total, verbruikt: p.spent, tegoed: p.balance, dagen: dagenTegoed(p) })),
+    aanbieders: providers.map((p) => ({ id: p.id, naam: p.name, servers: p.servers, opslag: p.storage, bytes: p.bytes, bedrag: p.total, verbruikt: p.spent, totNu: p.totNu ?? p.spent, tegoed: p.balance, dagen: dagenTegoed(p), uitleg: p.uitleg ?? null })),
     posten: items,
     gebruikers: users.map((u) => { const d = deel.get(u.id)!, b = eigenBudget(u.id); return { ...u, ...d, budget: b, niveau: niveau(d.totaal, b) }; }),
   };
@@ -135,7 +144,7 @@ export async function kostenRonde(stand: Stand | null, now = Date.now()) {
   const o = overzicht(stand), maand = maandVan(now);
   const hist = json<Record<string, Maand>>("cost_history", {});
   if (!hist[maand] || now - bewaard > 6 * 3600e3) {
-    hist[maand] = { total: o.bedrag, spent: o.verbruikt, users: Object.fromEntries(o.gebruikers.map((u) => [u.id, u.totaal])) };
+    hist[maand] = { total: o.bedrag, spent: o.verbruikt, vast: o.vast, users: Object.fromEntries(o.gebruikers.map((u) => [u.id, u.totaal])) };
     // De vorige maand is voorbij: nu is bekend wat er echt verbruikt is.
     const vorige = Object.keys(hist).filter((m) => m < maand && !hist[m].klaar).sort().pop();
     if (vorige && kostenBron.verbruik) {
@@ -176,6 +185,18 @@ const nullableBedrag = { type: ["number", "null"], minimum: 0, maximum: 100_000 
 export function kostenRoutes(app: FastifyInstance) {
   app.addHook("preHandler", requireAuth);
   const stand = async (vers = false) => (await kostenBron.stand?.(vers)) ?? null;
+  /**
+   * Elke maand die we kennen. Wat aanbieders opgaven of je cloud per aanbieder bijhield gaat voor de schatting van toen; de vaste kosten
+   * komen erbij, want die kent geen aanbieder. `van` en `geschat`: van wie het bedrag komt en van wie we het zelf uitrekenden.
+   */
+  const maanden = () => {
+    const per = new Map<string, Maandverbruik[]>(), hist = json<Record<string, Maand>>("cost_history", {});
+    for (const m of kostenBron.maanden?.() ?? []) per.set(m.maand, [...(per.get(m.maand) ?? []), m]);
+    return [...new Set([...Object.keys(hist), ...per.keys()])].sort().reverse().map((maand) => {
+      const l = per.get(maand), h = hist[maand], som = l ? l.reduce((a, x) => a + x.bedrag, 0) : h?.spent ?? null;
+      return { maand, bedrag: h?.total ?? null, verbruikt: som === null ? null : r2(som + (l ? h?.vast ?? 0 : 0)), van: (l ?? []).filter((x) => !x.geschat).map((x) => x.naam), geschat: (l ?? []).filter((x) => x.geschat).map((x) => x.naam) };
+    });
+  };
   const geschiedenis = () => Object.entries(json<Record<string, Maand>>("cost_history", {})).sort(([a], [b]) => b.localeCompare(a));
 
   /** De eigenaar en een betaler zien alles; een gebruiker alleen zijn eigen deel, en alleen als de eigenaar dat aanzet. */
@@ -183,11 +204,15 @@ export function kostenRoutes(app: FastifyInstance) {
     const id = uid(req), eigenaar = heeftRecht(id, "kosten");
     if (!eigenaar && !gebruikersZien()) return { eigenaar, zichtbaar: false };
     const o = overzicht(await stand(eigenaar && req.query.vers === "1"));
-    if (eigenaar) return { eigenaar, zichtbaar: true, ...o, gebruikersZien: gebruikersZien(), cluster: runtime.enabled, maanden: geschiedenis().map(([maand, m]) => ({ maand, bedrag: m.total, verbruikt: m.spent })) };
+    if (eigenaar) return { eigenaar, zichtbaar: true, ...o, gebruikersZien: gebruikersZien(), cluster: runtime.enabled, maanden: maanden() };
     const u = o.gebruikers.find((x) => x.id === id);
     return { eigenaar, zichtbaar: !!u, maand: o.maand, compleet: o.compleet, ...(u ? { bedrag: u.totaal, vast: u.vast, opslag: u.opslag, bytes: u.bytes, budget: u.budget, niveau: u.niveau } : {}),
       maanden: geschiedenis().filter(([, m]) => m.users[id] !== undefined).map(([maand, m]) => ({ maand, bedrag: m.users[id] })) };
   });
+
+  /** Eén aanbieder: wat er per maand verbruikt is en waaraan, het tegoed, en waarom iets er niet bij staat. */
+  app.get<{ Params: { id: string } }>("/api/kosten/aanbieders/:id", { preHandler: requireRecht("kosten"), schema: { params: object({ id: string(80) }, ["id"]) } }, async (req, reply) =>
+    kostenBron.rekening?.(req.params.id) ?? reply.code(404).send({ error: "Van deze aanbieder is nog niets bekend." }));
 
   app.put<{ Body: { budget?: number | null; posten?: Post[]; gebruikersZien?: boolean } }>("/api/kosten", {
     preHandler: requireRecht("kosten"),

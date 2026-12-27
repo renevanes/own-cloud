@@ -29,6 +29,7 @@ const wolk: Wolk = {
   plekken: [plek("EQ3"), plek("EU4"), plek("GS5")],
   netwerken: ["net-public", "net-public-ipv6"],
   prijs: transipPrijs,
+  bij: maand(3.47), // het vaste IPv4-adres
 };
 
 export const transip: ProviderAdapter = {

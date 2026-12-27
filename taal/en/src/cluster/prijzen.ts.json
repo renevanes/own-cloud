@@ -1,0 +1,14 @@
+{
+ "Een prijs is veranderd": "A price has changed",
+ "Een aanbieder vraagt voortaan meer of minder voor iets wat je cloud gebruikt.": "A provider now charges more or less for something your cloud uses.",
+ "Je hoeft niets te doen. Je cloud rekent al met de nieuwe prijs.": "You don't have to do anything. Your cloud already uses the new price.",
+ "Wil je iets anders? Bij Profiel zie je of er een voordeligere plek is.": "Want something else? Under Profile you see whether there is a cheaper place.",
+ "Naar Prijzen": "Go to Prices",
+ "Andere prijs bij {0}": "Different price at {0}",
+ "Deze cloud houdt zelf geen prijzen bij.": "This cloud doesn't keep track of prices itself.",
+ "Van deze plek zijn nog geen prijzen bekend.": "No prices are known for this place yet.",
+ "Je server in {0} kost nu {1} per maand. Dat was {2}.": "Your server in {0} now costs {1} per month. It was {2}.",
+ "100 GB gewone opslag in {0} kost nu {1} per maand. Dat was {2}.": "100 GB of regular storage in {0} now costs {1} per month. It was {2}.",
+ "100 GB goedkope opslag in {0} kost nu {1} per maand. Dat was {2}.": "100 GB of cheap storage in {0} now costs {1} per month. It was {2}.",
+ "100 GB in het archief in {0} kost nu {1} per maand. Dat was {2}.": "100 GB in the archive in {0} now costs {1} per month. It was {2}."
+}

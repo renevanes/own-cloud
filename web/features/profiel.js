@@ -76,7 +76,7 @@ export function createProfiel({ api, esc, section, me, houdBij }) {
         <p class="muted">Je hoort het een dag van tevoren en kunt het tegenhouden. Er gaat pas een server weg als alles over is en herstellen uit de back-up is getest.</p>
         ${p.adresVanzelf ? "" : `<p class="note">Je cloud kan je adres niet zelf bijwerken. De scheidsrechter verhuist wel vanzelf. Een server met je gegevens haalt hij niet weg.</p>`}
         <p class="error" role="alert"></p><button class="primary" ${bezig ? "disabled" : ""}>Opslaan</button></form>` : ""}
-      <p class="muted" data-nofold>${p.sleutels ? "Prijzen komen van de aanbieder zelf, bij de meeste zonder btw." : "Je cloud heeft nog geen sleutel om zelf servers te maken."} <a href="#instellingen/clouds">Aanbieders</a></p>`;
+      <p class="muted" data-nofold>${!p.sleutels ? "Je cloud heeft nog geen sleutel om zelf servers te maken." : p.prijzen?.nagekeken ? `Prijzen nagekeken op ${moment(p.prijzen.nagekeken)}, bij de meeste zonder btw.` : "Prijzen komen van de aanbieder zelf, bij de meeste zonder btw."} <a href="#instellingen/${p.sleutels ? "prijzen" : "clouds"}">${p.sleutels ? "Alle prijzen" : "Aanbieders"}</a></p>`;
     if (!v) fold.open = "Kies een profiel";
     foldSections(root, fold);
 
@@ -140,7 +140,7 @@ export function createProfiel({ api, esc, section, me, houdBij }) {
   }
   async function render() {
     if (!me()?.owner) { root.innerHTML = `<h2>Profiel</h2><p class="muted">Dit ziet alleen de eigenaar van deze cloud.</p>`; return; }
-    if (!p) root.innerHTML = `<h2>Profiel</h2><p class="muted">Prijzen ophalen…</p>`;
+    if (!p) root.innerHTML = `<h2>Profiel</h2><p class="muted">Bezig met laden…</p>`;
     try { await laad(); } catch (e) { root.innerHTML = `<h2>Profiel</h2><p class="error">${esc(e.message)}</p>`; }
   }
   // Terwijl je cloud servers maakt of weghaalt, zie je elke stap vanzelf. Anders alleen met de knop: prijzen veranderen niet elke minuut.

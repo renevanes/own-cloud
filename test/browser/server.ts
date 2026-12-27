@@ -199,7 +199,10 @@ app.post("/__test/spraak", async () => {
 });
 // Kosten zoals het cluster ze aanlevert.
 app.post("/__test/kosten", async () => {
-  (await import("../../src/kosten.js")).kostenBron.stand = async () => ({ total: 18, complete: true, sleeping: false, at: Date.now(), providers: [{ id: "upcloud", name: "UpCloud", servers: 13, storage: 5, bytes: 3e9, total: 18, source: "geschat", spent: 4.5, balance: 6 }] });
+  const { kostenBron } = await import("../../src/kosten.js"), maand = (terug: number) => { const d = new Date(); return new Date(Date.UTC(d.getUTCFullYear(), d.getUTCMonth() - terug, 15)).toISOString().slice(0, 7); };
+  kostenBron.maanden = () => [{ maand: maand(1), naam: "UpCloud", bedrag: 17.25, geschat: false }];
+  kostenBron.rekening = (id) => (id === "upcloud" ? { naam: "UpCloud", url: "https://hub.upcloud.com", uitleg: null, tegoed: 6, gelezen: Date.now(), maanden: [{ maand: maand(0), bedrag: 4.5, geschat: false, posten: [{ naam: "Servers", bedrag: 3.5 }, { naam: "Opslag", bedrag: 1 }] }, { maand: maand(1), bedrag: 17.25, geschat: false, posten: [{ naam: "Servers", bedrag: 17.25 }] }] } : null);
+  kostenBron.stand = async () => ({ total: 18, complete: true, sleeping: false, at: Date.now(), providers: [{ id: "upcloud", name: "UpCloud", servers: 13, storage: 5, bytes: 3e9, total: 18, source: "geschat", spent: 4.5, balance: 6 }] });
   return { ok: true };
 });
 // Bewaking: een dag en een maand aan metingen, met onderbrekingen, en een herstart die alleen telt.

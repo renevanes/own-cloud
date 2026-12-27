@@ -9,7 +9,7 @@ import { type StoreConfig, makeStore, S3Store } from "../cluster/stores.js";
 import type { AdminConfig } from "./vault.js";
 import { sleutelWerkt, eigenSleutel } from "./extraopslag.js";
 
-export type Actie = "opzetten" | "status" | "bijwerken" | "herstarten" | "reserve-herstarten" | "reserve-herstellen" | "reserve-vervangen" | "reserve-schone-schijf" | "hoofd-bijwerken" | "opnieuw" | "back-up" | "hersteltest" | "hersteltest-upcloud" | "terug-uit-upcloud" | "firewall-open" | "firewall-dicht" | "vernieuwen" | "oude-schijf-weg" | "naar-scaleway" | "naar-upcloud" | "oude-server-weg" | "formaat" | "tweede-opslag" | "kopie-upcloud" | "reserve" | "reserve-upcloud" | "overname-proef" | "adres-volgt" | "dns-vergelijken" | "opslagsoorten" | "pasje-aan" | "noodsleutel-aan";
+export type Actie = "opzetten" | "status" | "bijwerken" | "herstarten" | "reserve-herstarten" | "reserve-herstellen" | "reserve-vervangen" | "reserve-schone-schijf" | "hoofd-bijwerken" | "opnieuw" | "back-up" | "hersteltest" | "hersteltest-upcloud" | "terug-uit-upcloud" | "firewall-open" | "firewall-dicht" | "vernieuwen" | "oude-schijf-weg" | "naar-scaleway" | "naar-upcloud" | "oude-server-weg" | "formaat" | "tweede-opslag" | "kopie-upcloud" | "reserve" | "reserve-upcloud" | "overname-proef" | "adres-volgt" | "dns-vergelijken" | "opslagsoorten" | "verbruik-lezen" | "pasje-aan" | "noodsleutel-aan";
 export interface Antwoord { status: number; json: any }
 export interface Opties {
   /** Bij `pasje-aan`: welke repository op GitHub onderhoud mag vragen. */

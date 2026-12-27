@@ -41,6 +41,8 @@ export interface Wolk {
   zwevend?: boolean;
   /** Prijs per maand in euro, of null als die niet bekend is. OpenStack geeft zelf geen prijzen door. */
   prijs?(v: Vorm, plek: string): number | null;
+  /** Wat er per server los bij komt (een vast adres, de gewone schijf), in euro per maand. */
+  bij?: number;
   /** Verzoeken via een andere weg (aanbiedereigen.ts: nooit naar het eigen netwerk). */
   haal?: Haal;
 }
@@ -344,5 +346,7 @@ export function openstackServers(w: Wolk, schijf?: ServersCapability["schijf"]):
     vindPlekken: (f) => new OpenStackProvider(w, f).plekken(),
     schijf: schijf ?? { inbegrepen: async (f, region) => Object.fromEntries((await new OpenStackProvider(w, f).vormen(plek(region).regio)).filter((v) => v.disk > 0).map((v) => [v.name, v.disk])) },
     check: (f) => controle(w, f),
+    ...(w.bij === undefined ? {} : { fetchBij: async () => w.bij! }),
+    accountUitleg: `${w.naam} laat je verbruik alleen in het eigen controlepaneel zien, niet aan andere programma's. Je cloud rekent het daarom zelf uit.`,
   };
 }

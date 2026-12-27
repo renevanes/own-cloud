@@ -7,7 +7,7 @@ on:
       actie:
         description: "Wat wil je doen?"
         type: choice
-        options: [status, opzetten, bijwerken, herstarten, reserve-herstarten, reserve-herstellen, reserve-vervangen, reserve-schone-schijf, hoofd-schone-schijf, hoofd-bijwerken, opnieuw, back-up, hersteltest, hersteltest-upcloud, terug-uit-upcloud, firewall-dicht, firewall-open, vernieuwen, oude-schijf-weg, naar-scaleway, naar-upcloud, oude-server-weg, formaat, tweede-opslag, kopie-upcloud, reserve, reserve-upcloud, overname-proef, adres-volgt, dns-vergelijken, opslagsoorten, pasje-aan, noodsleutel-aan]
+        options: [status, opzetten, bijwerken, herstarten, reserve-herstarten, reserve-herstellen, reserve-vervangen, reserve-schone-schijf, hoofd-schone-schijf, hoofd-bijwerken, opnieuw, back-up, hersteltest, hersteltest-upcloud, terug-uit-upcloud, firewall-dicht, firewall-open, vernieuwen, oude-schijf-weg, naar-scaleway, naar-upcloud, oude-server-weg, formaat, tweede-opslag, kopie-upcloud, reserve, reserve-upcloud, overname-proef, adres-volgt, dns-vergelijken, opslagsoorten, verbruik-lezen, pasje-aan, noodsleutel-aan]
         default: status
       lees_sleutel:
         description: "Bij status en hersteltest-upcloud: openbare RSA-sleutel om de bijzonderheden versleuteld te tonen (mag leeg)"

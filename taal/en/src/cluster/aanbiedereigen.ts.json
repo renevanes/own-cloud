@@ -8,5 +8,6 @@
  "Bij de aanbieder heet dit Auth URL, Identity of Keystone.": "The provider calls this Auth URL, Identity or Keystone.",
  "Netwerk": "Network",
  "Laat leeg. Vul alleen iets in als je cloud het juiste netwerk niet zelf vindt.": "Leave empty. Only fill this in if your cloud can't find the right network by itself.",
- "Default": "Default"
+ "Default": "Default",
+ "Bijvoorbeeld https://identity.aanbieder.eu/v3": "For example https://identity.provider.eu/v3"
 }

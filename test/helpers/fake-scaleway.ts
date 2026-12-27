@@ -12,9 +12,11 @@ export function fakeScaleway() {
     req.on("end", () => {
       const u = new URL(req.url!, "http://x"), p = u.pathname, b = raw && !p.includes("/user_data/") ? JSON.parse(raw) : {};
       const uit = (s: number, j: unknown) => { res.writeHead(s, { "content-type": "application/json" }); res.end(JSON.stringify(j)); };
-      if (!p.startsWith("/product-catalog/") && req.headers["x-auth-token"] !== SCW.secretKey && !(p.startsWith("/instance/") && st.keys.some((k) => k.secret_key === req.headers["x-auth-token"]))) return uit(401, {});
+      if (!p.startsWith("/product-catalog/") && req.headers["x-auth-token"] !== SCW.secretKey && !((p.startsWith("/instance/") || p.startsWith("/billing/")) && st.keys.some((k) => k.secret_key === req.headers["x-auth-token"]))) return uit(401, {});
       if (p === `/iam/v1alpha1/api-keys/${SCW.accessKey}`) return uit(200, { access_key: SCW.accessKey, default_project_id: "proj-1" });
       if (p === "/account/v3/projects/proj-1") return uit(200, { id: "proj-1", organization_id: "org-1" });
+      // Pas te lezen als er een beleid met BillingReadOnly voor de hele organisatie bij die sleutel hoort.
+      if (p === "/billing/v2beta1/consumptions") return st.policies.some((x) => x.rules.some((r: any) => r.organization_id === "org-1" && r.permission_set_names.includes("BillingReadOnly"))) ? uit(200, { consumptions: [], total_count: 0 }) : uit(403, { type: "permissions_denied" });
       const z = /^\/instance\/v1\/zones\/[a-z]+-[a-z]+-\d/.exec(p)?.[0] ?? "-";
       if (p === `${z}/products/servers`) {
         // Zoals het echte antwoord op 24-12-2026: overal prijs 0, en meer dan 100 formaten.

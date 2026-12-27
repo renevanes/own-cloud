@@ -111,7 +111,7 @@ export function cloudRoutes(app: FastifyInstance, kern: () => ClusterService | n
         rollen: actief ? rollen(actief, a) : [],
         sleutel: !!actief?.cfg.providers[a.id],
         beheerd: !!actief?.cfg.providers[a.id]?.api, keuze: keuzes[a.id] ?? "alles",
-        velden: a.servers ? a.fields.map((f) => ({ key: f.key, label: f.label, help: f.help, geheim: !!f.secret, optioneel: !!f.optional, voorbeeld: f.placeholder })) : [],
+        velden: a.servers ? a.fields.map((f) => ({ key: f.key, label: f.label, help: f.help, geheim: !!f.secret, optioneel: !!f.optional, voorbeeld: f.placeholder?.replace(/^Bijvoorbeeld /, "") })) : [],
       })),
     };
   });

@@ -39,5 +39,10 @@
  "Client-ID (toepassings-ID)": "Client ID (application ID)",
  "Clientgeheim (de waarde)": "Client secret (the value)",
  "Verloopt na hooguit twee jaar. Zet de datum in je agenda: daarna kan je cloud geen servers meer maken tot je een nieuw geheim invult.": "Expires after two years at most. Put the date in your calendar: after that your cloud cannot create servers until you fill in a new secret.",
- "Abonnements-ID": "Subscription ID"
+ "Abonnements-ID": "Subscription ID",
+ "Custom": "Custom",
+ "None": "None",
+ "Sum": "Sum",
+ "De sleutel van je cloud mag je verbruik bij Azure niet lezen. Geef hem daar de rol Lezer van kostenbeheer (Cost Management Reader).": "Your cloud's key may not read your usage at Azure. Give it the role Cost Management Reader there.",
+ "Azure rekent dit account niet in euro's af. Daarom staat het verbruik er niet bij.": "Azure doesn't bill this account in euros. That is why the usage isn't shown."
 }

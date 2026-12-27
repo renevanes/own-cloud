@@ -21,6 +21,7 @@ import { aanbiederRoutes } from "./aanbiederroutes.js";
 import { zelfLijst } from "./aanbiedereigen.js";
 import { profielRoutes } from "./profiel.js";
 import { soortenRoutes } from "./soortenroutes.js";
+import { prijzenRoutes } from "./prijzen.js";
 
 let svc: ClusterService | null = null;
 export function setClusterService(s: ClusterService) {
@@ -59,6 +60,7 @@ export function clusterRoutes(app: FastifyInstance) {
   aanbiederRoutes(app, () => svc);
   profielRoutes(app, () => svc);
   soortenRoutes(app, () => svc);
+  prijzenRoutes(app, () => svc);
   eigenServerRoutes(app, () => svc);
 
   /** Status van déze node (wordt niet doorgestuurd naar de leider). */

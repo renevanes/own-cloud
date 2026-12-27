@@ -28,14 +28,15 @@ import { OWNER_ID } from "../users.js";
 import { isZelf } from "./aanbiedereigen.js";
 import { AANBIEDERS_INST, KEUZES, leesKeuzes, magOpslag, magServers, UITGESLOTEN, type Keuze, type Keuzes } from "./aanbiederkeuze.js";
 import { adapters, getAdapter, opslagIds } from "./adapters.js";
-import type { ServersCapability, SizeOption } from "./adapters/types.js";
+import type { ServersCapability } from "./adapters/types.js";
 import { BACKUP, KRACHT, PROFIELEN, RUIMTE, RUSTDAGEN, TREDEN, kenmerk, kiesOpslag, weeg, type Kandidaat, type Opslagplek, type Plan, type PlanServer, type Soort, type Staat, type Voorkeur } from "./afweging.js";
 import type { Policy } from "./config.js";
 import { gevolgen, inHetKort, type Regels } from "./gevolgen.js";
-import { estimate, euro, serverPrice, storeOfferId } from "./costs.js";
+import { estimate, euro, storeOfferId } from "./costs.js";
 import { eigenPlek } from "./eigeneisen.js";
 import { createJob } from "./jobs.js";
 import { aanbieder } from "./lagen.js";
+import { TOON, lijst, prijsBij, prijsStand, serverPrijs } from "./prijzen.js";
 import type { ClusterService } from "./service.js";
 import type { StoreConfig } from "./stores.js";
 import { fetchNodeInfo, maat, nodeInfos, type Maat } from "./updates.js";
@@ -55,13 +56,6 @@ const ADRES_MS = () => (snel() ? 2000 : 30 * 60_000);
 /** Lukt het nakijken niet binnen deze tijd, dan gaat alles terug: dubbele servers kosten dubbel. */
 const KIJK_MAX = DAG;
 export const TERUG_DAGEN = 30;
-
-/**
- * Wat een server kost bovenop de prijs van het formaat, in euro per maand: vast adres en schijf van 25 GB. Alleen waar de aanbieder
- * dat apart rekent en de adapter het niet al meetelt. Nagekeken 24-12-2026: Scaleway € 0,004 per uur voor het adres en
- * € 0,000118 per GB per uur; Hetzner € 0,50; OVHcloud € 0,0027 per uur voor het adres.
- */
-const ERBIJ: Record<string, number> = { scaleway: 0.004 * 730 + 25 * 0.000118 * 730, hetzner: 0.5, ovh: 0.0027 * 730 };
 
 type Fase = "bij" | "kijk" | "weg" | "los" | "klaar" | "mislukt" | "gestopt";
 /** Een losgekoppelde back-up. De gegevens staan hier zolang terugdraaien kan, en gaan nooit naar een scherm. */
@@ -101,21 +95,6 @@ let oordelen: Promise<(id: string) => string> | null = null;
 const oordeel = () => (oordelen ??= import(new URL("../../web/shared/soevereiniteit.js", import.meta.url).href)
   .then((m) => (id: string) => (getAdapter(id)?.testOnly ? "europees" : m.AANBIEDERS[id] ? m.klasse(m.AANBIEDERS[id]) as string : isZelf(id) && getAdapter(id) ? m.klasse(m.zelfOordeel(getAdapter(id)!.name, getAdapter(id)!.home)) as string : "onbekend")));
 
-const prijzen = new Map<string, { at: number; sizes: SizeOption[]; schijf: Record<string, number> }>();
-/** Alleen voor tests. */
-export const vergeetPrijzen = () => prijzen.clear();
-
-async function formaten(provider: string, velden: Record<string, string>, region: string, maxOud: number) {
-  const key = `${provider}/${region}`, oud = prijzen.get(key);
-  if (oud && Date.now() - oud.at < maxOud) return oud;
-  const s = getAdapter(provider)!.servers!;
-  const [sizes, schijf] = await Promise.all([s.fetchSizes(velden, region).catch(() => null), s.schijf?.inbegrepen?.(velden, region).catch(() => null)]);
-  if (!sizes) return null;
-  const nieuw = { at: Date.now(), sizes, schijf: schijf ?? {} };
-  prijzen.set(key, nieuw);
-  return nieuw;
-}
-
 /** Geheugen dat een server minstens nodig heeft. Een server van 2 GB meldt er zelf iets minder. */
 const ramNu = () => Math.max(2, Math.round((os.totalmem() / 2 ** 30) * 1.05 * 2) / 2 - 0.5);
 /** Ruimte (GB) die alles op deze server nodig heeft, met een kwart over. Past het in de standaardschijf, dan telt het niet. */
@@ -145,7 +124,7 @@ async function kandidaten(svc: ClusterService, maxOud: number, mag: Keuzes) {
     if (!a?.servers || velden.api) return;
     let gelukt = false;
     await Promise.all(a.servers.regions.filter((r) => !r.uit).map(async (r) => {
-      const f = await formaten(id, velden, r.id, maxOud);
+      const f = await lijst(svc, id, r.id, maxOud);
       if (!f) return;
       const gehad = new Set<string>();
       // Per trede van snelheid en ruimte het goedkoopste formaat; de afweging kiest daaruit wat bij de voorkeur past.
@@ -157,7 +136,7 @@ async function kandidaten(svc: ClusterService, maxOud: number, mag: Keuzes) {
         const sleutel = `${kind}/${s.size}/${s.gb}`;
         if (gehad.has(sleutel)) return;
         gehad.add(sleutel);
-        uit.push({ kind, provider: id, naam: a.name, region: r.id, stad: r.city, country: r.country, size: s.size, bedrag: s.prijs + (ERBIJ[id] ?? 0), oordeel: magServers(mag, id) ? klasse(id) : UITGESLOTEN, cpus: s.cpus, ram: s.ramGb, schijf: s.gb });
+        uit.push({ kind, provider: id, naam: a.name, region: r.id, stad: r.city, country: r.country, size: s.size, bedrag: s.prijs + f.bij, oordeel: magServers(mag, id) ? klasse(id) : UITGESLOTEN, cpus: s.cpus, ram: s.ramGb, schijf: s.gb });
       };
       for (const k of KRACHT) for (const gb of RUIMTE) zoek("data", Math.max(nodig, k.ram), k.cpus, Math.max(vol, gb));
       zoek("witness", 0.5, 0, 0);
@@ -170,16 +149,15 @@ async function kandidaten(svc: ClusterService, maxOud: number, mag: Keuzes) {
 
 async function staat(svc: ClusterService, mag: Keuzes): Promise<Staat[]> {
   const infos = nodeInfos(svc);
-  const klasse = await oordeel(), vast = lees<Record<string, number>>(svc, "cost_servers") ?? {};
+  const klasse = await oordeel();
   const alle = svc.nodes(LEVEND);
   return alle.map((n) => {
     const a = getAdapter(n.provider), r = a?.servers?.regions.find((x) => x.id === n.region);
-    const live = Object.fromEntries((prijzen.get(`${n.provider}/${n.region}`)?.sizes ?? []).filter((s) => s.monthly !== null).map((s) => [`${n.provider}/${n.region}/${s.size}`, s.monthly!]));
-    const p = n.provider === "manual" ? 0 : serverPrice({ ...vast, ...live }, n);
+    const p = serverPrijs(svc, n);
     const m: Partial<Maat> = n.id === svc.self.id ? maat() : infos[n.id]?.maat ?? {}, gb = a?.servers?.schijf?.prijsGb;
     const extra = gb && m.schijf ? Math.max(0, m.schijf * 1.04 - STANDAARD - 5) * gb : 0; // hij meet zelf iets minder dan er betaald wordt
     return { kind: n.kind, nodeId: n.id, provider: n.provider, naam: n.provider === "manual" ? "Eigen server" : a?.name ?? n.provider, region: n.region ?? "", stad: r?.city ?? eigenPlek(n, alle), country: r?.country ?? n.country ?? "",
-      size: n.size ?? "", bedrag: p === null ? null : p + (n.provider === "manual" ? 0 : (ERBIJ[n.provider] ?? 0) + extra), ...m,
+      size: n.size ?? "", bedrag: p === null ? null : p + (n.provider === "manual" ? 0 : prijsBij(svc, n.provider, n.region) + extra), ...m,
       oordeel: n.provider === "manual" ? "eigen" : magServers(mag, n.provider) ? klasse(n.provider) : UITGESLOTEN, vast: n.provider === "manual" || !n.server_id || !svc.cfg.providers[n.provider] };
   });
 }
@@ -430,7 +408,7 @@ const omschrijf = (p: Plan) => [
 let bekeken = 0;
 /** Opnieuw afwegen, en melden of doen wat daaruit komt. */
 async function afwegen(svc: ClusterService, v: Voorkeur, now: number) {
-  const b = await beeld(svc, 20 * UUR), plan = await maakPlan(svc, v, b);
+  const b = await beeld(svc, TOON), plan = await maakPlan(svc, v, b);
   if (!plan || !svc.raft.isLeader()) return;
   const wat = kenmerk(plan), vooraf = lees<{ wat: string; op: number }>(svc, "plaats_vooraf");
   if (!wat) { if (vooraf) zet(svc, "plaats_vooraf", null); return; }
@@ -493,7 +471,7 @@ export function profielRoutes(app: FastifyInstance, kern: () => ClusterService |
     const svc = kern();
     if (!svc?.db) return { enabled: false };
     if (Object.values(svc.cfg.providers).some((p) => p.api)) return { enabled: false, beheerd: true };
-    const b = await beeld(svc, 20 * UUR), v = voorkeur(svc), w = werk(svc), vooraf = lees<{ wat: string; op: number }>(svc, "plaats_vooraf");
+    const b = await beeld(svc, TOON), v = voorkeur(svc), w = werk(svc), vooraf = lees<{ wat: string; op: number }>(svc, "plaats_vooraf");
     const plan = v ? await maakPlan(svc, v, b) : null, thuis = await kopieThuis();
     return {
       enabled: true, voorkeur: v, treden: TREDEN, max: v ? v.max : totaalBudget(),
@@ -504,14 +482,14 @@ export function profielRoutes(app: FastifyInstance, kern: () => ClusterService |
       terug: !!w && w.fase === "klaar" && Date.now() - w.sinds < TERUG_DAGEN * DAG && w.vorige.length > 0,
       losgekoppeld: losNu(svc).map((x) => { const id = opslagBij(x.store), a = id ? getAdapter(id) : undefined; return { bedrijf: a?.name ?? (x.store.eigen ? `Eigen machine ${x.store.eigen}` : x.store.name), naam: x.store.eigen ? x.store.name : x.store.bucket ?? x.store.name, url: a?.signupUrl ?? null }; }),
       verdeling: svc.verdeling, aanbieders: aanbieders(svc),
-      adresVanzelf: adresVanzelf(svc), sleutels: new Set(b.lijst.map((k) => k.provider)).size,
+      adresVanzelf: adresVanzelf(svc), sleutels: new Set(b.lijst.map((k) => k.provider)).size, prijzen: prijsStand(svc),
     };
   });
 
   /** Wat een keuze zou betekenen, zonder iets te bewaren. */
   app.post<{ Body: Voorkeur & { aanbieders?: Keuzes } }>(`${pad}/voorbeeld`, { schema: { body: { ...KEUZE, properties: { ...KEUZE.properties, aanbieders: WELKE } } } }, async (req) => {
     const svc = nodig(), { aanbieders: mag, ...keuze } = req.body;
-    const v = { ...keuze, kopie: req.body.kopie ?? 2, opslag: req.body.opslag ?? 0, kracht: req.body.kracht ?? 0, ruimte: req.body.ruimte ?? 0 }, b = await beeld(svc, 20 * UUR, mag), plan = await maakPlan(svc, v, b);
+    const v = { ...keuze, kopie: req.body.kopie ?? 2, opslag: req.body.opslag ?? 0, kracht: req.body.kracht ?? 0, ruimte: req.body.ruimte ?? 0 }, b = await beeld(svc, TOON, mag), plan = await maakPlan(svc, v, b);
     const thuis = await kopieThuis();
     return { plan, kort: plan && inHetKort(plan.servers, svc.cfg.stores.length - plan.los.length), gevolgen: plan && gevolgen(v, plan.servers, regels(svc, v, plan.los, thuis), { servers: b.staat, regels: regels(svc, null, [], thuis) }) };
   });

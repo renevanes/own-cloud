@@ -129,7 +129,7 @@ Het overzicht van de console toont bij **Kosten** wat de cloud ongeveer per maan
 
 - **Servers**: per draaiende server de maandprijs die de aanbieder bij het aanmaken gaf (`ServerInfo.monthlyCost`,
   nu alleen Hetzner), anders de prijs van dat formaat uit `fetchSizes` zoals de console die bij het koppelen heeft
-  opgehaald. Ontbreekt die, dan vraagt de leider hem zelf op, hooguit eens per dag. UpCloud geeft centen per uur (`/price`);
+  opgehaald. Een prijs uit de eigen prijslijst (hieronder) gaat voor. UpCloud geeft centen per uur (`/price`);
   een maand is hooguit 672 uur. Geen prijs (Exoscale, AWS, Google, of UpCloud via een Dienst): "onbekend". Slaapt de cloud, dan zijn er geen servers en kosten die
   niets; is hij onbereikbaar, dan tellen de servers uit het manifest nog mee.
 - **Opslag**: de bytes in elke bucket (de console telt ze hooguit eens per uur, het cluster eens per 6 uur) maal
@@ -138,9 +138,25 @@ Het overzicht van de console toont bij **Kosten** wat de cloud ongeveer per maan
   basisbedrag van een abonnement (Hetzner) tellen niet mee.
 - **Niet meegeteld**: uitgaand verkeer (bij gewoon gebruik klein en vaak inbegrepen), btw-verschillen (Hetzner geeft
   serverprijzen inclusief btw, de rest exclusief), DNS en mail-relay.
-- **Verbruik en tegoed**: `servers.account` leest wat het account deze maand echt verbruikte en welk tegoed er nog is
-  (alleen lezen, hooguit eens per uur). Nu alleen UpCloud: `/account` (`credits`, in centen) en
-  `/account/billing/summary/<jaar-maand>`. Het geldt voor het hele account.
+- **Eigen prijslijst** (`src/cluster/prijzen.ts`, scherm *Prijzen*): de leider haalt de prijzen van elke aanbieder waar je cloud een sleutel van
+  heeft op de achtergrond op en bewaart ze in `prijslijsten`: elke 6 uur, elke dag (standaard) of elke week, en na een fout elk uur opnieuw. Schermen lezen
+  alleen die lijst. Verandert er iets, dan komt het in `prijs_wijzigingen` (bewaartijd bij Regels) en, als je het gebruikt, bij de meldingen
+  (`kosten.prijs`). Vlak voor de cloud een server koopt kijkt hij de prijs altijd nog eens na. Een nieuwe adapter doet mee met `fetchSizes`, `fetchBij`
+  (vast adres en schijf) en `storage.fetchPrijzen`.
+- **Verbruik en tegoed** (`src/cluster/verbruik.ts`): `servers.account(cfg, maand)` leest wat er in een maand echt verbruikt is, per soort, en welk tegoed er
+  nog is. Alleen lezen, hooguit eens per uur, tot 11 maanden terug, bewaard in `verbruik`. Kan een aanbieder dat niet, dan zegt `accountUitleg`
+  waarom en rekent de cloud het zelf uit (`geschat`).
+
+  | Aanbieder | Waar het vandaan komt | Bijzonder |
+  | --- | --- | --- |
+  | UpCloud | `/account` en `/account/billing/summary/<maand>` | geldt voor het hele account, met tegoed |
+  | Scaleway | `/billing/v2beta1/consumptions` van je project | vraagt het recht BillingReadOnly voor de hele organisatie; de actie `verbruik-lezen` (MIJN-CLOUD.md) zet dat klaar |
+  | OVHcloud | verbruik van je Public Cloud-project | de sleutel moet dat mogen lezen |
+  | Azure | Cost Management, van je hele abonnement | alleen als er in euro's wordt afgerekend |
+  | Hetzner, Exoscale | geen bedragen via de API | de cloud rekent het uit |
+  | AWS, Google Cloud | alleen tegen betaling of via een eigen export | de cloud rekent het uit |
+
+  Alleen UpCloud is in het echt gebruikt; Scaleway, OVHcloud en Azure volgen de documentatie en zijn getest tegen een nagebootste API.
 
 **In de app** (Meer, *Kosten*; `src/kosten.ts`, `web/features/kosten.js`) komt daar een laag bovenop: vaste kosten die de
 eigenaar zelf invult, een budget voor de cloud en per gebruiker, de verdeling per gebruiker (servers en vaste kosten gelijk,

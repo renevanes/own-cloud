@@ -1,7 +1,8 @@
-import type { CreateSpec, DnsProvider, Provider, ProviderAdapter, ServerInfo } from "./types.js";
+import type { AccountCosts, CreateSpec, DnsProvider, OpslagPrijzen, Provider, ProviderAdapter, ServerInfo } from "./types.js";
 import { api, getJson, parseMx, unquoteTxt } from "./http.js";
 import { L, RIGHTS_HIDDEN, failText, good, look, loginFailed, row, type KeyCheck } from "./check.js";
 import { grens } from "../../grens.js";
+import { telPosten } from "./rekening.js";
 import { slotSleutel } from "./slot.js";
 
 /** Basisadres van de Scaleway-API (in tests een nepserver via EIGEN_SCW_API). */
@@ -354,6 +355,44 @@ async function uurprijzen(base: string, zone: string): Promise<Map<string, numbe
   return uit;
 }
 
+/**
+ * Wat elke soort opslag nu kost, uit dezelfde openbare prijslijst (scaleway.com/en/developers/api/product-catalog/public-catalog-api),
+ * omgerekend naar GB per maand. Er staan ook prijzen in voor ophalen en verkeer; die horen hier niet bij.
+ */
+const OPSLAG_SOORT: Record<string, keyof OpslagPrijzen> = { standard: "gewoon", onezone_ia: "zuinig", glacier: "archief" };
+async function opslagprijzen(region: string): Promise<OpslagPrijzen> {
+  const uit: OpslagPrijzen = {};
+  for (let p = 1, n = 100; n === 100; p++) {
+    const { products = [] } = await getJson(`${scwApi()}/product-catalog/v2alpha1/public-catalog/products?product_types=object_storage&region=${region}&page_size=100&page=${p}`, {});
+    n = products.length;
+    for (const x of products) {
+      const g = x.price?.retail_price, prijs = (Number(g?.units) || 0) + (Number(g?.nanos) || 0) / 1e9, laag = OPSLAG_SOORT[x.properties?.object_storage?.class?.storage_class];
+      const keer = { gigabyte_hour: 730, gigabyte_day: 365 / 12, gigabyte_month: 1 }[x.unit_of_measure?.unit as string], per = Number(x.unit_of_measure?.size) || 1;
+      if (laag && keer && prijs > 0 && g.currency_code === "EUR") uit[laag] = Math.max(uit[laag] ?? 0, (prijs * keer) / per);
+    }
+  }
+  return uit;
+}
+
+/**
+ * Verbruik in een maand (scaleway.com/en/developers/api/billing, "consumptions"), zonder btw en vóór kortingen. Vraagt het recht
+ * BillingReadOnly, dat voor de hele organisatie geldt; 'verbruik-lezen' in Mijn cloud zet het erbij.
+ */
+export const SCW_GEEN_REKENING = "De sleutel van je cloud mag je verbruik bij Scaleway niet lezen. Geef hem daar het recht BillingReadOnly.";
+async function scalewayAccount(f: Record<string, string>, month: string): Promise<AccountCosts> {
+  if (f.api) return { spent: null, balance: null };
+  const regels: { wat: string; bedrag: number }[] = [];
+  for (let p = 1, klaar = false; !klaar && p <= 50; p++) {
+    const r = await look(`${scwApi()}/billing/v2beta1/consumptions?project_id=${encodeURIComponent(f.projectId ?? "")}&billing_period=${month}&page=${p}&page_size=100`, { "x-auth-token": f.secretKey });
+    if (r.status === 403) return { spent: null, balance: null, uitleg: SCW_GEEN_REKENING };
+    if (!good(r.status)) throw new Error(failText(r));
+    const l = (r.json?.consumptions ?? []) as { value?: { currency_code?: string; units?: number; nanos?: number }; product_name?: string; category_name?: string }[];
+    for (const x of l) if (x.value?.currency_code === "EUR") regels.push({ wat: `${x.product_name ?? ""} ${x.category_name ?? ""}`, bedrag: (Number(x.value.units) || 0) + (Number(x.value.nanos) || 0) / 1e9 });
+    klaar = l.length < 100;
+  }
+  return { ...telPosten(regels), balance: null };
+}
+
 /** DNS-zone bekijken (Domains and DNS) en de rechten via IAM. */
 async function scalewayDnsCheck(f: Record<string, string>, zone: string): Promise<KeyCheck[]> {
   const r = await look(`${scwApi()}/domain/v2beta1/dns-zones?${zone ? `dns_zone=${encodeURIComponent(zone)}` : "page_size=1"}`, { "x-auth-token": f.secretKey });
@@ -405,6 +444,7 @@ export const scaleway: ProviderAdapter = {
     // Block Storage 5K: € 0,000118 per GB per uur, nagekeken 24-12-2026.
     schijf: { kies: true, prijsGb: 0.000118 * 730 },
     check: scalewayCheck,
+    account: scalewayAccount,
   },
   storage: {
     name: "Scaleway Object Storage",
@@ -417,6 +457,7 @@ export const scaleway: ProviderAdapter = {
     // Standard Multi-AZ (de standaardklasse): € 0,000022 per GB per uur ≈ € 0,01606 per GB per maand, excl. btw.
     // Nagekeken op 12-10-2026 (prijslijst toont Parijs; Amsterdam en Warschau gaan we uit van hetzelfde).
     pricePerGbMonth: 0.01606,
+    fetchPrijzen: opslagprijzen,
     priceInfo: { vat: "excl", checked: "2026-10-12", source: "https://www.scaleway.com/en/pricing/storage/", note: "Standard Multi-AZ, prijs voor Parijs" },
   },
   dns: {

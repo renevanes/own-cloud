@@ -42,13 +42,14 @@ import * as updates from "./updates.js";
 import { pollMailPorts } from "./mailports.js";
 import { firewallRound } from "./firewall.js";
 import { storeOfferId } from "./costs.js";
-import type { AccountCosts } from "./adapters/types.js";
 import { pakUit, staatHier } from "../ingepakt.js";
 import type { Stand } from "../kosten.js";
 import { adapters, getAdapter } from "./adapters.js";
 import { EIGEN_INST, pasToe } from "./aanbiedereigen.js";
+import { prijsRonde } from "./prijzen.js";
 import { profielRonde } from "./profiel.js";
-import { aanbieder } from "./lagen.js";
+import { verbruikRonde } from "./verbruik.js";
+import { aanbieder, opslagPrijs } from "./lagen.js";
 import { Elders, type VerdeelStand } from "./verdelen.js";
 import { door } from "../stroom.js";
 import * as kosten from "./service/kosten.js";
@@ -108,8 +109,6 @@ export class ClusterService {
   /** Bytes per opslag (voor de kostenschatting), hooguit eens per 6 uur gemeten. */
   storeBytes = new Map<string, { at: number; bytes: number | null; /** Gemiddeld per GB, als er ook goedkopere klassen in gebruik zijn. */ prijs: number | null; archief: boolean }>();
   /** Prijzen per formaat van de aanbieder zelf ("aanbieder/regio"), en verbruik en tegoed ("aanbieder/maand"). */
-  livePrices = new Map<string, { at: number; prices: Record<string, number> }>();
-  accounts = new Map<string, { at: number; costs: AccountCosts }>();
   /** Laatste stand van de kosten (null: nog niet berekend). */
   costs: Stand | null = null;
   /** Per opslag wat erin staat en wat dat kost, van dezelfde meting als `costs`. */
@@ -431,6 +430,8 @@ export class ClusterService {
     if (this.due("eigenopslag", 5_000)) void opslagRonde(this).catch((e) => { if (!isNotLeader(e)) console.error("eigen opslag:", (e as Error).message); });
     if (this.due("stil", 5_000)) void stilRonde(this).catch((e) => { if (!isNotLeader(e)) console.error("stille servers:", (e as Error).message); });
     if (this.due("ingreep", 5 * 60_000)) void ingreepRonde(this).catch((e) => { if (!isNotLeader(e)) console.error("onderhoud:", (e as Error).message); });
+    if (this.due("prijzen", 60_000)) void prijsRonde(this).catch((e) => { if (!isNotLeader(e)) console.error("prijzen:", (e as Error).message); });
+    if (this.due("verbruik", 3600e3)) void verbruikRonde(this).catch((e) => { if (!isNotLeader(e)) console.error("verbruik:", (e as Error).message); });
     if (this.due("profiel", 5_000)) await profielRonde(this).catch((e) => { if (isNotLeader(e)) throw e; console.error("profiel:", (e as Error).message); });
     // Valt er een server uit of komt er een terug, dan meteen; lukte het bij een aanbieder niet, dan na een minuut opnieuw.
     if (this.cfg.dns.length && JSON.stringify(this.dnsAdressen()) !== this.dnsStand) this.dnsDirty = true;
@@ -609,8 +610,8 @@ export class ClusterService {
   verdeelNu() { this.timers.verdeel = 0; }
   haalOp(rels: string[]) { for (const r of rels) this.fetchQueue.add(r); }
   gewonePrijs(naam: string): number | null {
-    const id = storeOfferId(naam, adapters().filter((a) => a.storage).map((a) => a.id)) ?? aanbieder(this.cfg.stores.find((s) => s.name === naam) ?? { name: naam, purpose: "replica" });
-    return (id && getAdapter(id)?.storage?.pricePerGbMonth) || null;
+    const s = this.cfg.stores.find((x) => x.name === naam) ?? { name: naam, purpose: "replica" as const }, id = storeOfferId(naam, adapters().filter((a) => a.storage).map((a) => a.id)) ?? aanbieder(s);
+    return opslagPrijs(s, "gewoon") ?? ((id && getAdapter(id)?.storage?.pricePerGbMonth) || null);
   }
 
   blobQueueLength() {

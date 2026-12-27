@@ -277,6 +277,7 @@ export const exoscale: ProviderAdapter = {
     create: (f) => new ExoscaleProvider(f as never),
     fetchSizes: (f, zone) => exoSizes(f as never, zone),
     check: exoscaleCheck,
+    accountUitleg: "Exoscale geeft wel aantallen door, maar geen bedragen. Je cloud rekent het daarom zelf uit.",
   },
   storage: {
     name: "Exoscale SOS",

@@ -87,8 +87,11 @@ export interface Provider {
   country(region: string): string;
 }
 
-/** `uit`: de eigenaar wil dit niet meer voor iets nieuws (aanbiedereigen.ts). Wat er al staat houdt zijn naam en prijs. */
-export interface SizeOption { size: string; label: string; ramGb: number; cpus: number; monthly: number | null; uit?: boolean }
+/**
+ * `uit`: de eigenaar wil dit niet meer voor iets nieuws (aanbiedereigen.ts). Wat er al staat houdt zijn naam en prijs.
+ * `alles`: een prijs van de eigenaar zelf, met het adres en de gewone schijf er al in.
+ */
+export interface SizeOption { size: string; label: string; ramGb: number; cpus: number; monthly: number | null; uit?: boolean; alles?: boolean }
 
 export interface RegionInfo { id: string; label: string; country: string; city: string; uit?: boolean }
 
@@ -150,11 +153,20 @@ export interface ServersCapability {
   /**
    * Wat het account bij deze aanbieder echt verbruikte in een maand ("2026-12") en welk tegoed er nog is, in euro. ALLEEN
    * lezende verzoeken. Geldt voor het hele account, dus ook voor wat er buiten deze cloud op draait. null = niet te lezen.
+   * Mag de sleutel het niet lezen, geef dan `uitleg`. Lukt het even niet, gooi dan een fout: de vorige stand blijft staan.
    */
   account?(fields: Record<string, string>, month: string): Promise<AccountCosts>;
+  /** Zonder `account`: waarom deze aanbieder het verbruik niet laat zien. */
+  accountUitleg?: string;
+  /** Wat een server hier kost bovenop de prijs van het formaat (een vast adres), in euro per maand. null = weet hij niet. */
+  fetchBij?(fields: Record<string, string>, region: string): Promise<number | null>;
 }
 
-export interface AccountCosts { spent: number | null; balance: number | null }
+export interface Kostenpost { naam: string; bedrag: number }
+export interface AccountCosts { spent: number | null; balance: number | null; /** Het verbruik per soort (rekening.ts). */ posten?: Kostenpost[]; /** Waarom het er niet is, en wat eraan te doen is. */ uitleg?: string }
+
+/** Prijzen per GB per maand per soort opslag (lagen.ts). Wat ontbreekt is niet gevonden. */
+export interface OpslagPrijzen { gewoon?: number; zuinig?: number; archief?: number }
 
 export interface StorageCapability {
   /** Naam in de keuzelijst, bijv. "Hetzner Object Storage". */
@@ -174,6 +186,8 @@ export interface StorageCapability {
   pricePerGbMonth?: number | null;
   /** Prijs in euro per maand voor elke aangebroken stap van `gb` GB (minstens één stap), in plaats van een prijs per GB. */
   priceStep?: { gb: number; price: number };
+  /** De prijzen van nu in deze regio, als de aanbieder een openbare prijslijst heeft. Er is geen sleutel voor nodig. */
+  fetchPrijzen?(region: string): Promise<OpslagPrijzen>;
   priceInfo?: StoragePriceInfo;
 }
 

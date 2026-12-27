@@ -23,5 +23,6 @@
  "De prijslijst is in dollars; niet omgerekend": "The price list is in dollars; not converted",
  "External NAT": "External NAT",
  "Google Cloud": "Google Cloud",
- "Google Cloud Storage": "Google Cloud Storage"
+ "Google Cloud Storage": "Google Cloud Storage",
+ "Google geeft verbruik alleen door via een aparte database die je zelf moet inrichten. Kijk daarvoor in je account bij Google.": "Google only passes on usage through a separate database that you have to set up yourself. Check your account at Google for that."
 }

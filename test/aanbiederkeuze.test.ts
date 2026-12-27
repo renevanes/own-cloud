@@ -57,6 +57,7 @@ test("de routes: voorbeeld bewaart niets, bewaren verandert geen server, en onbe
   for (const [id, prijs] of [["aa", 5], ["bb", 9]] as const) t.after(registerAdapter({ id, name: id.toUpperCase(), owner: "", home: "NL", signupUrl: "", keyHelp: "", fields: [], testOnly: true, servers: {
     regions: [{ id: "r", label: "R", city: `Stad ${id}`, country: "NL" }], create: () => { throw new Error("niet echt"); }, fetchSizes: async () => [{ size: "s", label: "", ramGb: 512, cpus: 1, monthly: prijs }] } }));
   const db = new Database(":memory:"); t.after(() => db.close());
+  db.exec((await import("../src/migraties/202612271633-prijzen.js")).default.sql);
   db.exec("CREATE TABLE cluster_jobs (id TEXT, type TEXT, params TEXT, state TEXT, status TEXT, after TEXT, error TEXT, attempts INTEGER DEFAULT 0, created INTEGER, updated INTEGER)");
   const inst = new Map([["plaats_voorkeur", JSON.stringify(keuze("goedkoopst"))], ["plaats_aanbieders", '{"later":"niet"}'], ["plaats_vooraf", '{"wat":"x","op":1}']]);
   const svc = { db, self: { id: "n1" }, raft: { isLeader: () => true, status: () => ({ leaderId: "n1" }) }, event() {}, elders: { lijst: [] }, kostenStand: async () => null, getSetting: (k: string) => inst.get(k), setSettingRaw: (k: string, v: string) => void inst.set(k, v),

@@ -16,7 +16,7 @@ import { getAdapter } from "./adapters.js";
 import { prepareStore } from "./admin.js";
 import { aanbieders, beheerd, fout, LEVEND, metWachtwoord, winkels } from "./clouds.js";
 import { haalWeg } from "./eigenopslag.js";
-import { vergeetPrijzen } from "./profiel.js";
+import { prijzenOpnieuw } from "./prijzen.js";
 import type { ClusterService } from "./service.js";
 import type { StoreConfig } from "./stores.js";
 
@@ -46,15 +46,16 @@ export function aanbiederRoutes(app: FastifyInstance, kern: () => ClusterService
     if (!a) throw fout(404, "Deze aanbieder is er niet meer.");
     return { svc, a, kaal: zonderAanpassing(id)! };
   }
-  async function bewaar(svc: ClusterService, e: Eigen) {
+  async function bewaar(svc: ClusterService, e: Eigen, id?: string) {
     svc.setSettingRaw(EIGEN_INST, JSON.stringify(schoon(e)));
     await svc.applyAdminConfig();
-    vergeetPrijzen();
+    // Niet op wachten: de aanbieder kan traag zijn, en tot die tijd geldt de vorige lijst.
+    if (id) void prijzenOpnieuw(svc, id).catch((err) => console.error("prijzen:", (err as Error).message));
   }
   async function wijzig(id: string, doe: (x: Aanpassing, svc: ClusterService) => void) {
     const { svc } = kies(id), e = eigenVan(svc);
     doe((e.aanpassing[id] ??= {}), svc);
-    await bewaar(svc, e);
+    await bewaar(svc, e, id);
     return { ok: true };
   }
   /** Staat er op deze plek nu iets, of wil je cloud er iets neerzetten? */
@@ -186,7 +187,7 @@ export function aanbiederRoutes(app: FastifyInstance, kern: () => ClusterService
     const { [z.id]: sleutel, ...providers } = svc.cfg.providers;
     if (sleutel) await svc.zetBeheer({ providers });
     delete e.aanpassing[z.id];
-    await bewaar(svc, { ...e, zelf: e.zelf.filter((x) => x !== z) });
+    await bewaar(svc, { ...e, zelf: e.zelf.filter((x) => x !== z) }, z.id);
     svc.event("config", `${z.naam} is weggehaald als aanbieder`);
     if (sleutel) noteer(uid(req), "cloud-weg", { ip: req.ip, ua: req.headers["user-agent"], detail: z.naam });
     return { ok: true };

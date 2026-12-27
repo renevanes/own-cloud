@@ -56,7 +56,7 @@ const VELDEN: Record<"wachtwoord" | "sleutel", Field[]> = {
     { key: "appSecret", label: "Geheim van de sleutel", secret: true },
   ],
 };
-const ADRES: Field = { key: "authUrl", label: "Adres om in te loggen", placeholder: "https://identity.aanbieder.eu/v3", help: "Bij de aanbieder heet dit Auth URL, Identity of Keystone." };
+const ADRES: Field = { key: "authUrl", label: "Adres om in te loggen", placeholder: "Bijvoorbeeld https://identity.aanbieder.eu/v3", help: "Bij de aanbieder heet dit Auth URL, Identity of Keystone." };
 const NETWERK: Field = { key: "netwerk", label: "Netwerk", optional: true, help: "Laat leeg. Vul alleen iets in als je cloud het juiste netwerk niet zelf vindt." };
 
 /** Een zelf toegevoegde aanbieder als gewone adapter. De locaties komen er met de aanpassing bij. */
@@ -86,12 +86,12 @@ export function pasAan(a: ProviderAdapter, x: Aanpassing): ProviderAdapter {
       fetchSizes: async (f, region) => {
         const l = await s.fetchSizes(f, region), eigen = (x.typesBij ?? []).filter((t) => !l.some((y) => y.size === t.size));
         return [...l, ...eigen.map((t) => ({ ...t, label: `${t.cpus} vCPU, ${t.ramGb} GB`, monthly: null }))]
-          .map((t) => ({ ...t, monthly: x.prijzen?.[t.size] ?? t.monthly, ...(x.typesUit?.includes(t.size) ? { uit: true } : {}) }));
+          .map((t) => ({ ...t, ...(x.prijzen?.[t.size] === undefined ? {} : { monthly: x.prijzen[t.size], alles: true }), ...(x.typesUit?.includes(t.size) ? { uit: true } : {}) }));
       } };
   }
   if (a.storage) {
-    const { priceStep, priceInfo, ...rest } = a.storage;
-    uit.storage = { ...rest, regions: leg(rest.regions, x.opslagBij, x.opslagUit), ...(x.opslagPrijs === undefined ? { ...(priceStep ? { priceStep } : {}), ...(priceInfo ? { priceInfo } : {}) } : { pricePerGbMonth: x.opslagPrijs }) };
+    const { priceStep, priceInfo, fetchPrijzen, ...rest } = a.storage;
+    uit.storage = { ...rest, regions: leg(rest.regions, x.opslagBij, x.opslagUit), ...(x.opslagPrijs === undefined ? { ...(priceStep ? { priceStep } : {}), ...(priceInfo ? { priceInfo } : {}), ...(fetchPrijzen ? { fetchPrijzen } : {}) } : { pricePerGbMonth: x.opslagPrijs }) };
   }
   return uit;
 }

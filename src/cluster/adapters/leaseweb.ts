@@ -25,6 +25,7 @@ const wolk: Wolk = {
   ],
   zwevend: true,
   prijs: leasewebPrijs,
+  bij: 3 + 25 * 0.078, // het losse adres en de eerste 25 GB schijf
 };
 
 export const leaseweb: ProviderAdapter = {

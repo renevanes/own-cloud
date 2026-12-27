@@ -19,6 +19,8 @@ const { consoleSettings } = await import("../src/cluster/admin.js");
 const { registerAdapter } = await import("../src/cluster/adapters.js");
 const { storeOffers } = await import("../src/console/catalog.js");
 const { ClusterService } = await import("../src/cluster/service.js");
+const { default: Database } = await import("better-sqlite3");
+const { default: prijstabellen } = await import("../src/migraties/202612271633-prijzen.js");
 
 test("rekenregels: servers, opslag, onbekend en afronden", () => {
   const e = costs.estimate(
@@ -91,23 +93,30 @@ test("cluster: schatting met prijzen van de aanbieder, verbruik en tegoed (refre
       account: async () => { accounts++; if (stuk) throw new Error("stuk"); return { spent: 3.21, balance: 10 }; } },
     storage: { name: "Nepwolk", regions: [], keyHelp: "", pricePerGbMonth: null, priceStep: { gb: 250, price: 5 } } });
   try {
-    const settings: Record<string, string> = {};
+    const settings: Record<string, string> = {}, db = new Database(":memory:"); db.exec(prijstabellen.sql);
     const fake = Object.assign(Object.create(ClusterService.prototype), {
-      cfg: { providers: { nepwolk: { token: "t" } } },
+      db, setSettingRaw: (k: string, v: string) => { settings[k] = v; },
+      cfg: { providers: { nepwolk: { token: "t" } }, stores: [] },
       getSetting: (k: string) => settings[k],
       nodes: () => [{ provider: "nepwolk", region: "nl", size: "klein", monthly_cost: null }, { provider: "manual", region: "x", size: "y", monthly_cost: null }],
       stores: [{ name: "nepwolk-nl", list: async () => { lists++; return [{ key: "a", size: 2e9 }, { key: "b", size: 1e9 }]; } }],
-      storeBytes: new Map(), livePrices: new Map(), accounts: new Map(), costs: null, costsBusy: null,
+      storeBytes: new Map(), costs: null, costsBusy: null,
     });
     const s = await fake.kostenStand(false);
     assert.deepEqual([s.total, s.complete, s.sleeping], [18, true, false]);
     assert.deepEqual(s.providers.map((p: any) => [p.id, p.name, p.servers, p.storage, p.bytes, p.spent, p.balance]), [["nepwolk", "Nepwolk", 13, 5, 3e9, 3.21, 10]]);
     await fake.refreshCosts(); await fake.kostenStand(true);
     assert.deepEqual([lists, sizes, accounts], [1, 1, 1], "alles uit de cache");
-    stuk = true; for (const a of fake.accounts.values()) a.at = 0;
-    assert.equal((await fake.refreshCosts()).providers[0].balance, 10, "even niet te lezen: de vorige waarde blijft");
+    // Een andere server met dezelfde database, zoals na een herstart: niets opnieuw tellen of vragen.
+    fake.storeBytes = new Map(); fake.costs = null;
+    assert.equal((await fake.kostenStand(false)).total, 18); assert.deepEqual([lists, sizes, accounts], [1, 1, 1], "na een herstart uit de database");
+    stuk = true; db.exec("UPDATE aanbieder_rekening SET gevraagd = 0");
+    const weg = (await fake.refreshCosts()).providers[0];
+    assert.deepEqual([weg.spent, weg.balance, accounts], [3.21, 10, 2], "even niet te lezen: de vorige waarde blijft");
     settings.cost_servers = JSON.stringify({ "nepwolk/nl/klein": 9 });
-    assert.equal((await fake.refreshCosts()).total, 14, "de prijs uit de console gaat voor");
+    assert.equal((await fake.refreshCosts()).total, 18, "de eigen prijslijst is nieuwer dan de console");
+    db.exec("DELETE FROM prijslijsten");
+    assert.equal((await fake.refreshCosts()).total, 14, "zonder eigen prijs geldt die van de console");
   } finally { undo(); }
 });
 
