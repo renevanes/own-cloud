@@ -2,7 +2,8 @@ import { test, expect } from "@playwright/test";
 
 test.use({ serviceWorkers: "block" }); // anders gaan de vragen buiten page.route om
 const LANG = "Gezamenlijke agenda van Burgemeester van der Heijden-Oosterhuis";
-const pasBinnen = () => document.documentElement.scrollWidth <= innerWidth;
+/** Niets loopt buiten beeld, ook niet waar de rand het verbergt. */
+const pasBinnen = () => [...document.querySelectorAll<HTMLElement>("main:not([hidden]) *")].every((e) => !e.checkVisibility() || e.scrollWidth <= e.clientWidth + 1 || getComputedStyle(e).display === "inline");
 
 test("agenda en contacten bijhouden: Google met een script, kiezen, overnemen en opruimen", async ({ page, request }) => {
   const fouten: string[] = []; page.on("pageerror", (e) => fouten.push(e.message)); page.on("dialog", (d) => void d.accept());

@@ -87,7 +87,7 @@ function maak({ api, esc, section, metTerugknop, houdBij }, delen) {
   }
   function plek(id, nr) {
     const p = aan(bron(id)).find((x) => x.id === nr), S = p && SOORT[p.soort]; if (!p) return lijst(id);
-    open(`${kop(p.naam, "ja")}<p class="muted">${esc(p.wacht ? "Bezig met ophalen" : inhoud(p))}${p.gelukt ? `. ${esc(`Voor het laatst gekeken om ${tijd(p.gelukt)}.`)}` : ""}</p>${p.fout ? `<p class="note">${esc(p.fout)}</p>` : ""}${p.weg ? '<p class="note">Dit staat daar niet meer. Wat hier al is, blijft staan.</p>' : ""}
+    open(`${kop(p.naam, "ja")}<p class="muted">${esc(p.wacht ? "Bezig met ophalen" : inhoud(p))}${p.gelukt ? `. ${esc(`Voor het laatst gekeken om ${tijd(p.gelukt)}.`)}` : ""}</p>${p.fout && !p.weg ? `<p class="note">${esc(p.fout)}</p>` : ""}${p.weg ? '<p class="note">Dit staat daar niet meer. Wat hier al is, blijft staan.</p>' : ""}
       ${p.mis ? `<p class="note">${esc(p.mis === 1 ? "1 ding daar konden we niet lezen." : `${nf(p.mis)} dingen daar konden we niet lezen.`)}</p>` : ""}<ul class="meer-group">${link(S.naar, S.icoon, S.knop, "")}
       ${p.dubbel ? rij("data-ontdubbel", "kopieer", "Dubbele afspraken opruimen", `Ze staan ook in ${p.dubbel}, van een eerdere import.`) : ""}${p.hierWeg ? rij("data-terughalen", "terugdraai", "Toch weer ophalen", p.hierWeg === 1 ? "1 heb je hier weggegooid" : `${nf(p.hierWeg)} heb je hier weggegooid`) : ""}
       ${p.soort === "agenda" ? rij("data-overnemen", "vast", "Overnemen", "Voortaan hier bijhouden, met herinneringen") : ""}</ul><p class="error" role="alert"></p>`);
