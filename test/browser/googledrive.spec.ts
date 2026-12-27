@@ -6,7 +6,7 @@ test("Google Drive bijhouden: koppelen, mappen en filters kiezen, en zien wat er
   const foto = async (n: string) => { if (process.env.KIJK) { await page.waitForTimeout(300); await page.screenshot({ path: `${process.env.KIJK}/gd-${n}.png` }); } };
   await page.goto("/#instellingen/googledrive"); await page.locator("#password").fill("browser-test-password"); await page.locator("#loginForm button.primary").click();
   const scherm = page.locator('.settings-sec[data-sec="googledrive"]'), dlg = page.locator("#gdriveDlg"), kop = page.locator("#koppelDlg");
-  await foto("leeg"); await scherm.locator("[data-koppel]").click(); await dlg.locator("[data-manier=project]").click(); await expect(kop.locator(".howto li")).toHaveCount(5); await expect(kop.locator("[name=_gedeeld]")).toHaveCount(0); await foto("stappen");
+  await foto("leeg"); await scherm.locator("[data-koppel]").click(); await dlg.locator("[data-app]").click(); await expect(kop.locator(".howto li")).toHaveCount(5); await expect(kop.locator("[name=_gedeeld]")).toHaveCount(0); await foto("stappen");
   await kop.locator("[name=id]").fill("client-1"); await kop.locator("[name=geheim]").fill(geheim); await kop.locator("button.primary").click();
   const { url } = await (await request.post("/__test/drive-ja", { data: { adres: await kop.locator("a.btn").getAttribute("href") } })).json(), code = /<h2>([\d ]+)<\/h2>/.exec(await (await request.get(url)).text())![1];
   await kop.locator("[name=code]").fill(code); await kop.locator("button.primary").click(); await expect(kop).toBeHidden(); await expect(page).toHaveURL(/#instellingen\/googledrive$/);
@@ -23,19 +23,18 @@ test("Google Drive bijhouden: koppelen, mappen en filters kiezen, en zien wat er
   expect(fouten).toEqual([]);
 });
 
-test("Google Drive koppelen met een script: kopiëren, plakken en het scherm gaat vanzelf verder", async ({ page, request }) => {
+test("Google Drive koppelen door mappen te delen met het leesadres, op de telefoon", async ({ page, request }) => {
   const fouten: string[] = []; page.on("pageerror", (e) => fouten.push(e.message));
   await request.post("/__test/reset"); await request.post("/__test/drive"); await page.setViewportSize({ width: 390, height: 780 });
   await page.addInitScript(() => { Object.defineProperty(navigator, "clipboard", { value: { writeText: async (t: string) => { (window as unknown as { geplakt: string }).geplakt = t; } } }); });
   await page.goto("/#instellingen/googledrive"); await page.locator("#password").fill("browser-test-password"); await page.locator("#loginForm button.primary").click();
-  const scherm = page.locator('.settings-sec[data-sec="googledrive"]'), dlg = page.locator("#gdriveDlg"), geplakt = () => page.evaluate(() => (window as unknown as { geplakt: string }).geplakt);
-  const foto = async (n: string) => { if (process.env.KIJK) { await page.waitForTimeout(300); await page.screenshot({ path: `${process.env.KIJK}/gs-${n}.png` }); } };
-  await scherm.locator("[data-koppel]").click(); await foto("manier"); await dlg.locator("[data-manier=script]").click(); await foto("mag"); for (const w of ["agenda", "contacten", "taken"]) await dlg.locator(`[value=${w}]`).uncheck(); await dlg.locator("button.primary").click(); await expect(dlg.locator(".howto li")).toHaveCount(5); await foto("stappen");
-  await dlg.locator("[data-kopieer=instellingen]").click(); await expect(dlg.locator("[data-kopieer=instellingen]")).toHaveText("Gekopieerd"); expect(JSON.parse(await geplakt()).oauthScopes[0]).toBe("https://www.googleapis.com/auth/drive.readonly");
-  await dlg.locator("[data-kopieer=script]").click(); await expect(dlg.locator("[data-kopieer=script]")).toHaveText("Gekopieerd");
-  const tekst = await geplakt(), [, adres] = /CLOUD = "([^"]+)"/.exec(tekst)!, [, code] = /CODE = "([^"]+)"/.exec(tekst)!;
-  const { toegang } = await (await request.post("/__test/drive-script")).json(); expect((await request.post(new URL(adres).pathname, { data: { code, toegang } })).status()).toBe(200);
-  await expect(dlg).toBeHidden({ timeout: 15_000 }); await expect(scherm).toContainText("Er komen 4 bestanden mee", { timeout: 15_000 }); await foto("klaar");
-  await page.goto("/#instellingen/koppelingen"); await expect(page.locator('.settings-sec[data-sec="koppelingen"]')).toContainText("Google, ik@voorbeeld.test");
-  expect(fouten).toEqual([]);
+  const scherm = page.locator('.settings-sec[data-sec="googledrive"]'), dlg = page.locator("#gdriveDlg"), foto = async (n: string) => { if (process.env.KIJK) { await page.waitForTimeout(300); await page.screenshot({ path: `${process.env.KIJK}/gs-${n}.png` }); } };
+  await scherm.locator("[data-koppel]").click(); await expect(dlg.locator(".howto li")).toHaveCount(4); await foto("maken"); await dlg.locator("[name=wie]").fill("ik@voorbeeld.test");
+  await dlg.locator("[name=bestand]").setInputFiles({ name: "iets.json", mimeType: "application/json", buffer: Buffer.from("geen json") }); await dlg.locator("button.primary").click(); await expect(dlg.locator(".error")).toContainText("geen sleutelbestand");
+  const { sleutel } = await (await request.post("/__test/drive-deel", { data: { id: "brief" } })).json();
+  await dlg.locator("[name=bestand]").setInputFiles({ name: "sleutel.json", mimeType: "application/json", buffer: Buffer.from(sleutel) }); await dlg.locator("button.primary").click();
+  await expect(dlg).toContainText("lezer@proef.iam.gserviceaccount.com"); await foto("adres"); await dlg.locator("[data-kopieer]").click(); await expect(dlg.locator("[data-kopieer]")).toHaveText("Gekopieerd"); expect(await page.evaluate(() => (window as unknown as { geplakt: string }).geplakt)).toBe("lezer@proef.iam.gserviceaccount.com");
+  await dlg.locator('[data-act="sluit"]').click(); await expect(scherm).toContainText("Er komt 1 bestand mee", { timeout: 15_000 });
+  await request.post("/__test/drive-deel", { data: { id: "huis" } }); await scherm.locator("[data-nu]").click(); await expect(scherm).toContainText("Er komen 3 bestanden mee", { timeout: 15_000 }); await foto("klaar");
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true); expect(fouten).toEqual([]);
 });

@@ -29,11 +29,11 @@ export function neemAanmeldingMee(nieuw: Velden, oud: Velden): Velden {
 async function vraagToegang(d: Dienst, v: Velden, wat: Record<string, string>): Promise<Velden | null> {
   const begin = Date.now(), r = await stuur(d.oauth!().token, { methode: "POST", kop: { "Content-Type": "application/x-www-form-urlencoded", Accept: "application/json" }, inhoud: new URLSearchParams({ ...wat, client_id: v.id, client_secret: v.geheim }).toString() });
   if ([400, 401, 403].includes(r.status)) return null;
-  let t: { access_token?: string; refresh_token?: string; expires_in?: string | number } = {}; try { t = JSON.parse(r.data.toString("utf8")) as typeof t; } catch { /* hieronder */ }
+  let t: { access_token?: string; refresh_token?: string; expires_in?: string | number; scope?: string; id_token?: string } = {}; try { t = JSON.parse(r.data.toString("utf8")) as typeof t; } catch { /* hieronder */ }
   // Niet elke dienst geeft bij het vernieuwen een nieuwe; dan blijft de oude gelden.
   const vernieuw = t.refresh_token || wat.refresh_token;
   if (r.status !== 200 || !t.access_token || !vernieuw) throw fout(`${d.naam} is nu niet te bereiken. Probeer het later opnieuw.`, 502);
-  return { _toegang: t.access_token, _vernieuw: vernieuw, _tot: String(begin + (Number(t.expires_in) || 600) * 1000) };
+  return { ...d.oauth!().onthoud?.(t), _toegang: t.access_token, _vernieuw: vernieuw, _tot: String(begin + (Number(t.expires_in) || 600) * 1000) };
 }
 
 const rij = (id: string) => db.prepare("SELECT * FROM koppelingen WHERE id = ?").get(id) as Rij | undefined;

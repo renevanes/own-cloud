@@ -1,0 +1,11 @@
+{
+ "Dit is geen sleutelbestand van Google. Kies het JSON-bestand dat je bij Sleutels hebt gedownload.": "This is not a key file from Google. Choose the JSON file that you downloaded under Keys.",
+ "Google kent deze sleutel niet meer. Maak een nieuwe en kies die hier.": "Google no longer recognises this key. Create a new one and choose it here.",
+ "Je deelt in Google Drive een map met het leesadres van je cloud. Wat daarin staat of verandert, komt vanzelf hierheen. In Google verandert er niets.": "In Google Drive you share a folder with the reading address of your cloud. What is in it or changes in it comes here by itself. Nothing changes at Google.",
+ "Je Google-adres": "Your Google address",
+ "Alleen wat dit account deelt komt mee.": "Only what this account shares comes along.",
+ "Sleutelbestand": "Key file",
+ "Vul het hele e-mailadres in van je Google-account": "Enter the full email address of your Google account",
+ "sharedWithMe = true": "sharedWithMe = true",
+ "Google is nu niet te bereiken. Probeer het later opnieuw.": "Google cannot be reached right now. Try again later."
+}

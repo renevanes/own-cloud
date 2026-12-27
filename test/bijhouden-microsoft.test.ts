@@ -65,9 +65,9 @@ test("herhalingen: elke soort van Outlook, ook de 31e en een einde", () => {
 });
 
 test("koppelen met de app van OneDrive: alleen nog toestemming geven, en alleen leesrechten", async () => {
-  const dienst = async () => (await doe("GET", "/api/koppelingen")).diensten.find((d: { id: string }) => d.id === "outlook"); assert.equal((await dienst()).zelfde, null); await doe("POST", "/api/koppelingen", { dienst: "outlook", velden: {}, zelfde: true }, 400);
-  const od = await doe("POST", "/api/koppelingen", { dienst: "onedrive", velden: { id: "app-1", geheim: m.staat.geheim } }); assert.equal((await dienst()).zelfde, null, "pas als die is aangemeld"); await meldAan(od);
-  assert.equal((await dienst()).zelfde, "OneDrive, ik@werk.test");
+  const dienst = async () => (await doe("GET", "/api/koppelingen")).diensten.find((d: { id: string }) => d.id === "outlook"); assert.equal((await dienst()).zelfde, false); await doe("POST", "/api/koppelingen", { dienst: "outlook", velden: {}, zelfde: true }, 400);
+  const od = await doe("POST", "/api/koppelingen", { dienst: "onedrive", velden: { id: "app-1", geheim: m.staat.geheim } }); assert.equal((await dienst()).zelfde, false, "pas als die is aangemeld"); await meldAan(od);
+  assert.equal((await dienst()).zelfde, true);
   const k = await doe("POST", "/api/koppelingen", { dienst: "outlook", velden: {}, zelfde: true }), { af, scope } = await meldAan(k); id = k.id;
   assert.equal(af.naam, "Outlook, ik@outlook.test"); assert.deepEqual(scope.split(" ").map((s) => s.split("/").pop()).sort(), ["Calendars.Read", "Contacts.Read", "Tasks.Read", "offline_access"]);
   await ronde(); const s = await stand();

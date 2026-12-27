@@ -16,8 +16,8 @@ test("Outlook bijhouden: aanmelden, kiezen wat er meekomt, en daarna OneDrive me
   await page.goto("/#contacten"); await expect(page.locator("#contactList")).toContainText("Anna Bakker"); await page.goto("/#taken"); await expect(page.locator("#tab-taken")).toContainText("Melk halen");
 
   // OneDrive: de app is er al, dus alleen nog toestemming.
-  await page.goto("/#instellingen/onedrive"); await drive.locator("[data-koppel]").click(); await expect(kop).toContainText("Je hebt al een app voor Outlook, ik@outlook.test."); await expect(kop.locator("[name=id]")).toHaveCount(0); await foto("zelfde-app");
-  await kop.locator('[data-act="anders"]').click(); await expect(kop.locator("[name=id]")).toBeVisible(); await kop.locator('[data-act="sluit"]').click();
-  await drive.locator("[data-koppel]").click(); await kop.locator("button.primary").click(); await expect(kop.locator("[name=code]")).toBeVisible(); await toestemming(); await expect(drive).toContainText("Er komen 2 bestanden mee", { timeout: 15_000 });
+  await page.goto("/#instellingen/onedrive"); await drive.locator("[data-koppel]").click(); await expect(kop.locator("[name=code]")).toBeVisible(); await expect(kop.locator("[name=id]")).toHaveCount(0); await foto("zelfde-app");
+  await kop.locator('[data-act="gegevens"]').click(); await expect(kop.locator("[name=id]")).toBeVisible(); await kop.locator('[data-act="sluit"]').click();
+  await drive.locator("[data-koppel]").click(); await expect(kop.locator("[name=code]")).toBeVisible(); await toestemming(); await expect(drive).toContainText("Er komen 2 bestanden mee", { timeout: 15_000 });
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true); expect(fouten).toEqual([]);
 });

@@ -5,7 +5,7 @@ const SOORT = { boekhouden: ["Boekhouden", "bon"], betalen: ["Betalen", "betaal"
 /** Koppelingen met diensten van buiten (src/koppelingen): zien wat er is ingesteld, er een toevoegen, testen en weghalen. */
 export function createKoppelingen({ api, esc, section }, delen) {
   /** Een dienst met een eigen scherm: daar ga je na het aanmelden heen. */
-  const SCHERM = { "google-drive": "instellingen/googledrive", onedrive: "instellingen/onedrive", "google-drive-script": "instellingen/googledrive" };
+  const SCHERM = { "google-drive": "instellingen/googledrive", onedrive: "instellingen/onedrive", "google-drive-gedeeld": "instellingen/googledrive" };
   const root = section("koppelingen", "Koppelingen"), dialog = document.createElement("dialog");
   dialog.className = "dlg"; dialog.id = "koppelDlg"; document.body.append(dialog);
   let data = null, na = null;
@@ -37,16 +37,15 @@ export function createKoppelingen({ api, esc, section }, delen) {
     dialog.querySelectorAll("[data-dienst]").forEach((b) => { b.onclick = () => nieuw(dienst(b.dataset.dienst)); });
   }
   const invoer = (v, k) => `<label>${esc(v.naam)}<input name="${esc(v.id)}" ${v.geheim ? 'type="password"' : v.adres ? 'inputmode="url"' : ""} maxlength="4000" autocomplete="off" spellcheck="false" ${v.optioneel || (v.geheim && k) ? "" : "required"} placeholder="${esc(v.geheim && k ? "Ongewijzigd" : v.voorbeeld ?? "")}" value="${esc(k?.velden[v.id] ?? "")}">${v.uitleg ? `<small>${esc(v.uitleg)}</small>` : ""}</label>`;
-  /** Er is al een koppeling met dezelfde app, zoals OneDrive en Outlook: dan hoeft iemand alleen nog toestemming te geven. */
-  function zelfdeApp(d) {
-    open(`${kop(d.naam, true)}<p class="muted">${esc(d.uitleg)}</p><p>${esc(`Je hebt al een app voor ${d.zelfde}. Die gebruiken we hier ook. Je hoeft alleen nog toestemming te geven.`)}</p>
-      <form class="form"><p class="error" role="alert"></p><div class="row"><button type="button" class="ghost" data-act="anders">Andere app gebruiken</button><span class="grow"></span><button class="primary">Verder</button></div></form>`);
-    $('[data-act="anders"]').onclick = () => formulier(d);
-    $("form").onsubmit = (e) => { e.preventDefault(); doe(() => api("/api/koppelingen", { method: "POST", body: { dienst: d.id, velden: {}, zelfde: true } }).then((r) => () => aanmelden(r)), ""); };
+  /** De app bij deze dienst is er al, van jezelf of van de eigenaar van je cloud: dan log je meteen in. Een aanmelding die nog open stond gaat verder. */
+  async function inloggen(d) {
+    const nog = data.koppelingen.find((k) => k.dienst === d.id && k.vanMij && k.aanmelden && !k.gelukt), k = nog ?? await api("/api/koppelingen", { method: "POST", body: { dienst: d.id, velden: {}, zelfde: true } });
+    if (!nog) { data = await api("/api/koppelingen"); teken(); }
+    await aanmelden(k);
   }
-  const nieuw = (d) => (d.zelfde ? zelfdeApp(d) : formulier(d));
+  const nieuw = (d) => (d.zelfde ? void inloggen(d).catch((err) => { formulier(d); $(".error").textContent = err.message; }) : formulier(d));
   function formulier(d, k) {
-    open(`${kop(k ? k.naam : d.naam, !k)}<p class="muted">${esc(d.uitleg)}${d.site ? ` <a href="${esc(d.site)}" target="_blank" rel="noopener noreferrer">Naar de site</a>` : ""}</p>${d.stappen.length ? `<details ${k ? "" : "open"}><summary>Zo maak je die daar aan</summary><ol class="howto">${d.stappen.map((s) => `<li>${esc(s)}</li>`).join("")}</ol></details>` : ""}${k?.fout ? `<p class="note">${esc(k.fout)}</p>` : ""}
+    open(`${kop(k ? k.naam : d.naam, !k)}<p class="muted">${esc(d.uitleg)}${d.site ? ` <a href="${esc(d.site)}" target="_blank" rel="noopener noreferrer">Naar de site</a>` : ""}</p>${!k && d.samen ? `<p class="note">${data.eigenaar ? "Dit stel je één keer in. Daarna logt iedereen in je cloud hier gewoon in." : "Heeft de eigenaar van je cloud dit al ingesteld, dan log je hier gewoon in. Vraag daar eerst naar."}</p>` : ""}${d.stappen.length ? `<details ${k ? "" : "open"}><summary>Zo maak je die daar aan</summary><ol class="howto">${d.stappen.map((s) => `<li>${esc(s)}</li>`).join("")}</ol></details>` : ""}${k?.fout ? `<p class="note">${esc(k.fout)}</p>` : ""}
       <form class="form">${d.inloggen ? `<label>Adres voor de app (redirect URI)<span class="row"><input class="grow" name="_terug" readonly value="${esc(data.terug)}"><button type="button" class="ghost" data-act="kopieer">Kopiëren</button></span><small>Vul dit in bij de app die je daar maakt.</small></label>` : ""}${d.velden.map((v) => invoer(v, k)).join("")}${k ? `<label>Naam<input name="_naam" maxlength="80" required value="${esc(k.naam)}"></label>` : ""}
       ${data.eigenaar && !d.alleenJij ? `<label class="check"><input type="checkbox" name="_gedeeld" ${k?.gedeeld ? "checked" : ""}> Iedereen in je cloud mag dit gebruiken</label>` : ""}
       ${data.bedrijven?.length && !["videobellen", "bestanden", "agenda"].includes(d.soort) ? `<label>Voor bedrijf<select name="_bedrijf">${data.bedrijven.map((b) => `<option value="${b.id}" ${b.id === (k?.bedrijf ?? delen.omgevingen.open()?.id) ? "selected" : ""}>${esc(b.naam)}</option>`).join("")}</select></label>` : ""}

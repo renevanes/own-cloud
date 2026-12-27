@@ -1,3 +1,8 @@
 {
- "Google heeft dit nog niet aangezet. Plak appsscript.json nog eens in het script en klik op Uitvoeren.": "Google has not switched this on yet. Paste appsscript.json into the script again and click Run."
+ "Je agenda's, contacten en taken van Google komen vanzelf in je cloud. In Google verandert er niets. Je geeft alleen toestemming om te lezen.": "Your calendars, contacts and tasks from Google come into your cloud by themselves. Nothing changes at Google. You only give permission to read.",
+ "Google gaf geen toestemming om iets te lezen. Meld je opnieuw aan en laat de vinkjes aan staan.": "Google gave no permission to read anything. Sign in again and leave the boxes ticked.",
+ "Bij Google staat dit nog uit: {0}. Zet het aan in het project bij Google Cloud en meld je dan opnieuw aan.": "This is still turned off at Google: {0}. Turn it on in the project at Google Cloud and then sign in again.",
+ "Google Calendar API": "Google Calendar API",
+ "People API": "People API",
+ "Google Tasks API": "Google Tasks API"
 }

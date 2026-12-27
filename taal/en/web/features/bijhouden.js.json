@@ -17,11 +17,8 @@
  "Openen, overnemen of terughalen": "Open, take over or bring back",
  "Wat er meekomt": "What comes along",
  "Per agenda en lijst": "Per calendar and list",
- "Wat je cloud mag lezen": "What your cloud may read",
- "Bestanden uit Drive": "Files from Drive",
  "Mappen en filters kiezen": "Choose folders and filters",
  "Kiezen wat er meekomt": "Choose what comes along",
- "Met een klein script. Doe dit op een computer.": "With a small script. Do this on a computer.",
  "Alles met CalDAV of CardDAV": "Anything with CalDAV or CardDAV",
  "Staat daar niet meer": "No longer there",
  "Van iemand anders": "From someone else",
@@ -50,5 +47,6 @@
  "Bestanden van deze dienst": "Files from this service",
  "Gebruik Google, Microsoft, iCloud, Nextcloud of een andere dienst en je cloud naast elkaar. Wat daar verandert, komt vanzelf hierheen. Daar verandert er niets.": "Use Google, Microsoft, iCloud, Nextcloud or another service alongside your cloud. Whatever changes there comes here by itself. Nothing changes there.",
  "Outlook, Hotmail of je werk": "Outlook, Hotmail or your work",
- "Alleen een agenda van Outlook, zonder app? Deel hem daar met een link, en kies hier in Agenda voor Agenda volgen.": "Only a calendar from Outlook, without an app? Share it there with a link, and choose Follow calendar here in Calendar."
+ "Alleen een agenda van Outlook, zonder app? Deel hem daar met een link, en kies hier in Agenda voor Agenda volgen.": "Only a calendar from Outlook, without an app? Share it there with a link, and choose Follow calendar here in Calendar.",
+ "Inloggen bij Google": "Sign in with Google"
 }

@@ -7,19 +7,17 @@ const LANG = "Gezamenlijke agenda van Burgemeester van der Heijden-Oosterhuis";
 /** Wat er buiten zijn kader loopt op dit scherm. */
 const buiten = (page: Page) => page.evaluate(`(async () => await ${meet})()`);
 
-test("agenda en contacten bijhouden: Google met een script, kiezen, overnemen en opruimen", async ({ page, request }) => {
+test("agenda en contacten bijhouden: inloggen bij Google, kiezen, overnemen en opruimen", async ({ page, request }) => {
   const fouten: string[] = []; page.on("pageerror", (e) => fouten.push(e.message)); page.on("dialog", (d) => void d.accept());
-  await request.post("/__test/reset"); await request.post("/__test/drive"); await request.post("/__test/google-account"); await page.setViewportSize({ width: 390, height: 780 });
+  await request.post("/__test/reset"); const { geheim } = await (await request.post("/__test/drive")).json(); await request.post("/__test/google-account"); await page.setViewportSize({ width: 390, height: 780 });
   await page.addInitScript(() => { Object.defineProperty(navigator, "clipboard", { value: { writeText: async (t: string) => { (window as unknown as { geplakt: string }).geplakt = t; } } }); });
   await page.goto("/#instellingen/bijhouden"); await page.locator("#password").fill("browser-test-password"); await page.locator("#loginForm button.primary").click();
   const scherm = page.locator('.settings-sec[data-sec="bijhouden"]'), dlg = page.locator("#bijhoudenDlg"), geplakt = () => page.evaluate(() => (window as unknown as { geplakt: string }).geplakt);
   const foto = async (n: string) => { if (process.env.KIJK) { await page.waitForTimeout(400); await page.screenshot({ path: `${process.env.KIJK}/bij-${n}.png` }); } };
   await foto("leeg"); await scherm.locator("[data-koppel]").click(); await expect(dlg.locator("[data-dienst]")).toHaveCount(10); await foto("diensten");
-  await dlg.locator("[data-dienst=google]").click(); await expect(dlg.locator("[name=wat]:checked")).toHaveCount(4); await foto("mag"); await dlg.locator("[value=drive]").uncheck(); await dlg.locator("button.primary").click();
-  await expect(dlg.locator(".howto li")).toHaveCount(5); await foto("stappen"); await dlg.locator("[data-kopieer=instellingen]").click(); expect(await geplakt()).not.toContain("drive.readonly"); expect(await geplakt()).toContain("calendar.readonly");
-  await dlg.locator("[data-kopieer=script]").click(); await expect(dlg.locator("[data-kopieer=script]")).toHaveText("Gekopieerd"); const tekst = await geplakt(), [, adres] = /CLOUD = "([^"]+)"/.exec(tekst)!, [, code] = /CODE = "([^"]+)"/.exec(tekst)!;
-  const breng = async (wat: string[]) => { const { toegang } = await (await request.post("/__test/drive-script", { data: { wat } })).json(); expect((await request.post(new URL(adres).pathname, { data: { code, toegang } })).status()).toBe(200); };
-  await breng(["calendar", "contacts", "tasks"]); await expect(dlg).toBeHidden({ timeout: 15_000 }); await expect(scherm).toContainText("Gevonden: 2 agenda's, 1 adresboek, 2 takenlijsten.", { timeout: 15_000 }); await foto("gevonden");
+  const kop = page.locator("#koppelDlg"); await dlg.locator("[data-dienst=google-agenda]").click(); await expect(kop.locator(".howto li")).toHaveCount(5); await foto("stappen"); await kop.locator("[name=id]").fill("client-1"); await kop.locator("[name=geheim]").fill(geheim); await kop.locator("button.primary").click();
+  const toestemming = async () => { const { url } = await (await request.post("/__test/drive-ja", { data: { adres: await kop.locator("a.btn").getAttribute("href") } })).json(); await kop.locator("[name=code]").fill(/<h2>([\d ]+)<\/h2>/.exec(await (await request.get(url)).text())![1]); await kop.locator("button.primary").click(); await expect(kop).toBeHidden(); };
+  await toestemming(); await expect(scherm).toContainText("Gevonden: 2 agenda's, 1 adresboek, 2 takenlijsten.", { timeout: 15_000 }); await foto("gevonden");
 
   await scherm.locator("button[data-kies]").click(); await expect(dlg.locator("[name=plek]:checked")).toHaveCount(4); await foto("kiezen"); await dlg.locator("button.primary").click(); await expect(dlg).toBeHidden();
   await expect(scherm).toContainText("Voor het laatst gekeken om", { timeout: 15_000 }); await foto("binnen"); expect(await buiten(page)).toEqual([]);
@@ -30,10 +28,9 @@ test("agenda en contacten bijhouden: Google met een script, kiezen, overnemen en
 
   await scherm.locator("[data-lijst]").click(); await foto("lijst"); await dlg.locator("[data-plek]", { hasText: "Privé" }).click(); await expect(dlg).toContainText("3 afspraken"); await foto("plek"); await dlg.locator("[data-overnemen]").click(); await expect(dlg).toBeHidden({ timeout: 15_000 });
   await expect(page.locator("body")).toContainText("Dit is nu je eigen agenda"); await expect(scherm.locator("[data-kies]")).toContainText("1 adresboek, 2 takenlijsten");
-  // Drive er later bij: alleen het tweede stuk opnieuw plakken.
-  await scherm.locator("[data-mag]").click(); await expect(dlg.locator("[name=wat]:checked")).toHaveCount(3); await dlg.locator("[value=drive]").check(); await dlg.locator("button.primary").click(); await expect(dlg.locator(".howto li")).toHaveCount(3); await foto("erbij");
-  await breng(["drive", "calendar", "contacts", "tasks"]); await expect(dlg).toBeHidden({ timeout: 15_000 }); await scherm.locator('a[href="#instellingen/googledrive"]').click();
-  const drive = page.locator('.settings-sec[data-sec="googledrive"]'); await expect(drive).toContainText("Er komen 4 bestanden mee", { timeout: 15_000 }); await expect(drive.locator('a[href="#instellingen/bijhouden"]')).toBeVisible(); expect(fouten).toEqual([]);
+  // Drive er later bij: de app bij Google is er al, dus alleen inloggen.
+  await page.goto("/#instellingen/googledrive"); const drive = page.locator('.settings-sec[data-sec="googledrive"]'); await drive.locator("[data-koppel]").click(); await page.locator("#gdriveDlg [data-app]").click(); await expect(kop.locator("a.btn")).toBeVisible(); await foto("inloggen"); await toestemming();
+  await expect(drive).toContainText("Er komen 4 bestanden mee", { timeout: 15_000 }); expect(fouten).toEqual([]);
 });
 
 test("agenda en contacten bijhouden: Nextcloud met een adres en een wachtwoord", async ({ page, request }) => {
@@ -47,7 +44,7 @@ test("agenda en contacten bijhouden: Nextcloud met een adres en een wachtwoord",
   await scherm.locator("button[data-kies]").click(); await dlg.locator("button.primary").click(); await expect(scherm).toContainText("Voor het laatst gekeken om", { timeout: 15_000 }); await page.goto("/#contacten"); await expect(page.getByText("Karel Klein")).toBeVisible({ timeout: 15_000 });
   // Lange namen, en alles wat mis kan gaan tegelijk.
   const plek = (o: object) => ({ id: 1, soort: "agenda", naam: LANG, kleur: null, eigen: false, voorstel: true, aan: true, doel: 1, weg: true, wacht: false, gelukt: Date.now(), fout: "Dit staat daar niet meer. Wat hier al is, blijft staan.", mis: 12, aantal: 1234, hierWeg: 3, dubbel: LANG, ...o });
-  await page.route("**/api/bijhouden", (r) => r.fulfill({ json: { reden: null, omgevingen: [{ id: 1, naam: LANG }, { id: 2, naam: "Werk" }], bronnen: [{ id: "x", naam: "Google, penningmeester.oudercommissie@basisscholengemeenschap.voorbeeld.test", dienst: "Google", script: true, mag: ["drive", "agenda", "contacten", "taken"], gekozen: true, lezen: false, stil: false, opnieuwAanmelden: true, fout: "Het script bij Google meldt zich niet meer.", wissen: true, omgeving: null, plekken: [plek({}), plek({ id: 2, soort: "contacten", hierWeg: 1 }), plek({ id: 3, soort: "taken" })] }] } }));
+  await page.route("**/api/bijhouden", (r) => r.fulfill({ json: { reden: null, omgevingen: [{ id: 1, naam: LANG }, { id: 2, naam: "Werk" }], bronnen: [{ id: "x", naam: "Google, penningmeester.oudercommissie@basisscholengemeenschap.voorbeeld.test", dienst: "Google", gekozen: true, lezen: false, stil: false, opnieuwAanmelden: true, fout: "De aanmelding geldt niet meer. Meld je opnieuw aan.", wissen: true, omgeving: null, plekken: [plek({}), plek({ id: 2, soort: "contacten", hierWeg: 1 }), plek({ id: 3, soort: "taken" })] }] } }));
   await page.setViewportSize({ width: 360, height: 780 }); await page.goto("/#instellingen/bijhouden"); await expect(scherm).toContainText("Bij 3 lukt het niet"); await foto("mis"); expect(await buiten(page)).toEqual([]);
   const past = () => dlg.evaluate((d) => d.scrollWidth <= d.clientWidth); await scherm.locator("[data-lijst]").click(); await foto("mis-lijst"); expect(await past()).toBe(true); await dlg.locator("[data-plek]").first().click(); await foto("mis-plek"); expect(await past()).toBe(true); await page.keyboard.press("Escape");
   await scherm.locator("[data-kies]").click(); await foto("mis-kiezen"); expect(await past()).toBe(true); expect(fouten).toEqual([]);

@@ -1,4 +1,4 @@
-/** Agenda's, contacten en taken uit Google bijhouden met het script: kiezen, veranderingen, hier gewijzigd of weggegooid, overnemen en ontkoppelen. */
+/** Agenda's, contacten en taken uit Google bijhouden: kiezen, veranderingen, hier gewijzigd of weggegooid, overnemen en ontkoppelen. */
 import { test, before, after } from "node:test";
 import assert from "node:assert/strict";
 import fs from "node:fs";
@@ -15,22 +15,21 @@ const { lokaalVoorTests } = await import("../src/veiligophalen.js");
 const { GOOGLE } = await import("../src/gdrive/google.js");
 const { bijhoudenRonde } = await import("../src/bijhouden/index.js");
 const { neemOver } = await import("../src/contacten/bijhouden.js");
-const { veldenVan } = await import("../src/koppelingen/basis.js");
 
 type Plek = { id: number; soort: string; naam: string; voorstel: boolean; aan: boolean; doel: number | null; aantal: number; fout: string | null; mis: number; hierWeg: number; dubbel: string | null };
-let app: Awaited<ReturnType<typeof buildApp>>, g: Awaited<ReturnType<typeof nepDrive>>, a: Awaited<ReturnType<typeof nepDrive>>["account"], token = "", s: { id: string; script: string; instellingen: string; wat: string[]; mag: string[] };
-const ALLES = ["drive", "calendar", "contacts", "tasks"];
+let app: Awaited<ReturnType<typeof buildApp>>, g: Awaited<ReturnType<typeof nepDrive>>, a: Awaited<ReturnType<typeof nepDrive>>["account"], token = "", s: { id: string };
 const doe = async (method: string, url: string, body?: unknown, code = 200) => { const r = await app.inject({ method: method as "GET", url, payload: body as never, headers: { authorization: `Bearer ${token}`, host: "cloud.huis.test" } }); assert.equal(r.statusCode, code, `${method} ${url}: ${r.body}`); return r.json(); };
-const stand = async () => (await doe("GET", "/api/bijhouden")).bronnen.find((b: { id: string }) => b.id === s.id) as { plekken: Plek[]; mag: string[]; gekozen: boolean; fout: string | null; opnieuwAanmelden: boolean };
+const stand = async () => (await doe("GET", "/api/bijhouden")).bronnen.find((b: { id: string }) => b.id === s.id) as { plekken: Plek[]; gekozen: boolean; fout: string | null; opnieuwAanmelden: boolean };
 const plek = async (naam: string) => (await stand()).plekken.find((p) => p.naam === naam)!;
 const ronde = async () => { db.prepare("UPDATE bijhouden_bron SET gekeken = NULL, wacht = 0").run(); db.prepare("UPDATE bijhouden_plek SET gekeken = NULL").run(); await bijhoudenRonde(); };
-const breng = async (toegang: string) => { const k = db.prepare("SELECT * FROM koppelingen WHERE id = ?").get(s.id) as Parameters<typeof veldenVan>[0]; const r = await app.inject({ method: "POST", url: `/api/koppelingen/script/${s.id}/toegang`, payload: { code: veldenVan(k)._code, toegang } }); return [r.statusCode, r.json().tekst]; };
+/** Inloggen bij Google; `zonder` zijn de vinkjes die iemand daar weghaalt. */
+const meldAan = async (id: string, zonder?: RegExp) => { const { adres } = await doe("POST", `/api/koppelingen/${id}/aanmelden`), p = await app.inject({ method: "GET", url: g.log(adres, zonder) }); assert.equal(p.statusCode, 200, p.body); return { adres: new URL(adres), af: await doe("POST", `/api/koppelingen/${id}/afronden`, { code: /<h2>([\d ]+)<\/h2>/.exec(p.body)![1] }) }; };
 const afspraken = (agenda: number | null) => db.prepare("SELECT title, start, end, all_day, rrule, exdates, reminder_min, location, uid FROM events WHERE calendar_id = ? ORDER BY start, uid").all(agenda) as { title: string; start: number; end: number; all_day: number; rrule: string | null; exdates: string; reminder_min: number | null; location: string | null; uid: string }[];
 const taken = () => db.prepare("SELECT id, list_id, title, note, due, done_at, deleted_at FROM tasks ORDER BY id").all() as { id: number; list_id: number | null; title: string; note: string; due: string | null; done_at: number | null; deleted_at: number | null }[];
 const contact = (naam: string) => db.prepare("SELECT id, name, vcard FROM contacts WHERE name = ?").get(naam) as { id: string; vcard: string } | undefined;
 
 before(async () => {
-  g = await nepDrive(); a = g.account; Object.assign(GOOGLE, { info: `${g.basis}/tokeninfo`, basis: g.basis, mensen: g.basis, taken: g.basis }); lokaalVoorTests(true);
+  g = await nepDrive(); a = g.account; Object.assign(GOOGLE, { aanmelden: `${g.basis}/auth`, token: `${g.basis}/token`, basis: g.basis, mensen: g.basis, taken: g.basis }); lokaalVoorTests(true);
   app = await buildApp(); setPassword("een-lang-wachtwoord"); token = createToken();
   a.agenda("ik@voorbeeld.test", "Privé", { primary: true }); a.agenda("club", "Voetbalclub", { accessRole: "reader", selected: false }); a.agenda("bezet", "Collega", { accessRole: "freeBusyReader" });
   a.afspraak("ik@voorbeeld.test", "tand", { summary: "Tandarts", location: "Dorpsstraat 1", start: { dateTime: "2026-01-05T10:00:00+01:00", timeZone: "Europe/Amsterdam" }, end: { dateTime: "2026-01-05T10:30:00+01:00" }, reminders: { useDefault: true } });
@@ -47,15 +46,23 @@ before(async () => {
 });
 after(async () => { lokaalVoorTests(false); await app.close(); g.dicht(); fs.rmSync(tmp, { recursive: true, force: true }); });
 
-test("je kiest wat het script mag lezen, en een koppeling die alleen Drive las krijgt er later meer bij", async () => {
-  s = await doe("POST", "/api/koppelingen/script", {}); assert.deepEqual(s.wat, ["drive", "agenda", "contacten", "taken"]);
-  const i = JSON.parse((await doe("POST", "/api/koppelingen/script", { wat: ["agenda"] })).instellingen); assert.ok(i.oauthScopes.every((x: string) => /calendar\.readonly|userinfo\.email|script\./.test(x))); assert.deepEqual(i.dependencies.enabledAdvancedServices.map((x: { serviceId: string }) => x.serviceId), ["calendar"]);
-  await doe("POST", "/api/koppelingen/script", { wat: [] }, 400);
-  // Zo ging het in de versie hiervoor: alleen Drive, zonder mailadres erbij.
-  assert.equal((await breng(g.scriptToegang()))[0], 200); assert.equal((await doe("GET", "/api/bijhouden")).bronnen.length, 0); assert.deepEqual((await doe("POST", "/api/koppelingen/script", { id: s.id })).wat, ["drive"]);
-  a.staat.uit = "contacten"; const uit = await breng(g.toegangVoor(ALLES)); assert.equal(uit[0], 400); assert.match(uit[1], /People API/); a.staat.uit = "";
-  assert.equal((await breng(g.toegangVoor(ALLES, "ander@voorbeeld.test")))[0], 403);
-  assert.equal((await breng(g.toegangVoor(ALLES)))[0], 200); assert.deepEqual(await doe("GET", `/api/koppelingen/script/${s.id}`), { mag: ["drive", "agenda", "contacten", "taken"], gelukt: true });
+test("inloggen bij Google: alleen leesrechten, en een duidelijke zin als er iets uit staat of geen toestemming is", async () => {
+  s = await doe("POST", "/api/koppelingen", { dienst: "google-agenda", velden: { id: "client-1", geheim: g.staat.geheim } });
+  const niets = await meldAan(s.id, /readonly/); assert.match(niets.af.fout, /geen toestemming/); assert.equal((await doe("GET", "/api/bijhouden")).bronnen.length, 0);
+  a.staat.uit = "contacten"; assert.match((await meldAan(s.id)).af.fout, /People API/); a.staat.uit = "";
+  const { adres, af } = await meldAan(s.id); assert.equal(af.fout, null); assert.equal(af.naam, "Google, ik@voorbeeld.test");
+  assert.deepEqual(adres.searchParams.get("scope")!.split(" ").map((x) => x.split("/").pop()), ["openid", "email", "calendar.readonly", "contacts.readonly", "tasks.readonly"]);
+});
+
+test("wie een vinkje weghaalt krijgt de rest; en met een app die er al is hoeft niemand iets in te vullen", async () => {
+  const k = await doe("POST", "/api/koppelingen", { dienst: "google-agenda", velden: {}, zelfde: true }); assert.equal((await meldAan(k.id, /contacts/)).af.fout, null); await ronde();
+  const b = (await doe("GET", "/api/bijhouden")).bronnen.find((x: { id: string }) => x.id === k.id) as { plekken: Plek[] }; assert.deepEqual([...new Set(b.plekken.map((p) => p.soort))].sort(), ["agenda", "taken"]); await doe("DELETE", `/api/koppelingen/${k.id}`);
+  // Iemand anders in deze cloud gebruikt de app van de eigenaar, maar nooit diens aanmelding of geheim.
+  const { user } = await doe("POST", "/api/users", { name: "Kim", localpart: "kim", password: "nog-een-lang-wachtwoord", invite: false }), eigen = token; token = (await doe("POST", "/api/login", { user: "kim", password: "nog-een-lang-wachtwoord" })).token; assert.notEqual(user.id, 1);
+  try {
+    const { diensten } = await doe("GET", "/api/koppelingen"); assert.equal(diensten.find((d: { id: string }) => d.id === "google-drive").zelfde, true);
+    const van = await doe("POST", "/api/koppelingen", { dienst: "google-agenda", velden: {}, zelfde: true }); assert.equal(van.aanmelden, true); assert.doesNotMatch(JSON.stringify(van), new RegExp(g.staat.geheim)); assert.equal((await doe("GET", "/api/bijhouden")).bronnen.length, 0); await doe("DELETE", `/api/koppelingen/${van.id}`);
+  } finally { token = eigen; }
 });
 
 test("eerst alleen kijken wat er is; daarna komt mee wat je koos", async () => {

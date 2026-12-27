@@ -71,7 +71,6 @@ import { deellinkRoutes } from "./deellinks.js";
 import { koppelingRoutes } from "./koppelingen/routes.js";
 import { terugRoute } from "./koppelingen/aanmelden.js";
 import { gdriveRoutes } from "./gdrive/routes.js"; import { bijhoudenRoutes } from "./bijhouden/routes.js";
-import { SCRIPT_ROUTE, scriptBrengt, scriptRoutes } from "./gdrive/script.js";
 import { apiRoutes } from "./platform/api.js";
 import { appRoutes } from "./apps/routes.js";
 import { seintjeRoutes, sleutelRoutes } from "./platform/routes.js";
@@ -221,7 +220,7 @@ export async function buildApp() {
   });
   app.addHook("onRequest", async (req, reply) => {
     if (ownerOnly(req.routeOptions.url ?? req.url.split("?")[0], req.method)) return requireOwner(req, reply);
-    if (["POST", "PUT", "PATCH", "DELETE"].includes(req.method) && req.url.startsWith("/api/") && req.routeOptions.url !== BACKUP_ROUTE && req.routeOptions.url !== GITHUB_ROUTE && req.routeOptions.url !== SCRIPT_ROUTE && !/^\/api\/(?:login|invite|v1)(?:\/|\?|$)/.test(req.url)) return requireAuth(req, reply);
+    if (["POST", "PUT", "PATCH", "DELETE"].includes(req.method) && req.url.startsWith("/api/") && req.routeOptions.url !== BACKUP_ROUTE && req.routeOptions.url !== GITHUB_ROUTE && !/^\/api\/(?:login|invite|v1)(?:\/|\?|$)/.test(req.url)) return requireAuth(req, reply);
   });
 
   app.setErrorHandler((err, _req, reply) => {
@@ -310,7 +309,7 @@ export async function buildApp() {
   for (const g of [mailgedrag, agendagedrag]) await app.register(async (s) => g.routes(s));
   await app.register(async (s) => postvakRoutes(s)); await app.register(async (s) => postTeamRoutes(s));
   await app.register(async (s) => adressenRoutes(s)); await app.register(async (s) => bijlageRoutes(s)); await app.register(async (s) => deellinkRoutes(s));
-  await app.register(async (s) => koppelingRoutes(s)); await app.register(async (s) => terugRoute(s)); await app.register(async (s) => gdriveRoutes(s)); await app.register(async (s) => bijhoudenRoutes(s)); await app.register(async (s) => scriptRoutes(s)); await app.register(async (s) => scriptBrengt(s)); await app.register(async (s) => sleutelRoutes(s)); await app.register(async (s) => seintjeRoutes(s)); await app.register(async (s) => appRoutes(s)); await app.register(async (s) => apiRoutes(s));
+  await app.register(async (s) => koppelingRoutes(s)); await app.register(async (s) => terugRoute(s)); await app.register(async (s) => gdriveRoutes(s)); await app.register(async (s) => bijhoudenRoutes(s)); await app.register(async (s) => sleutelRoutes(s)); await app.register(async (s) => seintjeRoutes(s)); await app.register(async (s) => appRoutes(s)); await app.register(async (s) => apiRoutes(s));
   await app.register(async (s) => regelRoutes(s)); await app.register(async (s) => gewoonRoutes(s)); await app.register(automatischRoutes);
   await app.register(async (s) => labelRoutes(s));
   await app.register(async (s) => nieuwsbriefRoutes(s));

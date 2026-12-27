@@ -12,7 +12,7 @@ import { vertaalBericht } from "../taal/berichten.js";
 import { taalVan } from "../taal/index.js";
 import { vrijeRuimte } from "../work.js";
 import { blocked, bron, elke, gauw, gdriveRonde, HIER_WEG, lezerVan, teDoen, type Bron } from "./index.js";
-import { DIENST } from "./script.js";
+import { deelAdres } from "./gedeeld.js";
 import { GROEPEN, leesKeuze, type Keuze } from "./keuze.js";
 import { alleLezers, bijAanmelden, familie, type Lijst } from "./lezer.js";
 import { dienst, fout, type Rij } from "../koppelingen/basis.js";
@@ -41,7 +41,7 @@ function telling(id: string) {
 function toon(req: FastifyRequest, b: Bron & { naam: string; kfout: string | null }) {
   const id = b.koppeling_id, tel = telling(id);
   const { gelezen, aantal, bytes, binnen, nogBytes, ...lijsten } = tel, map = b.map_id === null ? undefined : getFile(b.map_id), er = b.map_id === null ? childByName(b.user_id, null, b.mapnaam) : undefined;
-  return { id, naam: b.naam, omgeving: map && !map.deleted_at ? plekVan(b.user_id, "bestand", map.id, b.user_id)?.id ?? null : null, aan: !!b.aan, script: b.dienst === DIENST, samen: !!andere(b.dienst), elke: elke(b), stil: !!pauze("gdrive"), opnieuwAanmelden: !!b.kfout, fout: zeg(req, b.kfout ?? b.fout), lezen: b.fase === "lijst" || !!b.rekenen, bezig: !!b.aan && teDoen(id), gekeken: b.gekeken, keuze: leesKeuze(b.keuze),
+  return { id, naam: b.naam, omgeving: map && !map.deleted_at ? plekVan(b.user_id, "bestand", map.id, b.user_id)?.id ?? null : null, aan: !!b.aan, deelAdres: deelAdres(id), samen: !!andere(b.dienst), elke: elke(b), stil: !!pauze("gdrive"), opnieuwAanmelden: !!b.kfout, fout: zeg(req, b.kfout ?? b.fout), lezen: b.fase === "lijst" || !!b.rekenen, bezig: !!b.aan && teDoen(id), gekeken: b.gekeken, keuze: leesKeuze(b.keuze),
     map: map && !map.deleted_at ? { id: map.id, naam: map.name } : null, mapWeg: b.map_id !== null && !(map && !map.deleted_at), mapnaam: b.mapnaam, mapBestaat: !!er?.is_folder, gelezen, aantal, bytes, binnen, nogBytes, lijsten };
 }
 
@@ -64,8 +64,8 @@ export function gdriveRoutes(app: FastifyInstance) {
   app.get<{ Querystring: { dienst?: string } }>("/api/gdrive", { schema: { querystring: object({ dienst: { enum: alleLezers() } }) } }, async (req) => ({
     reden: zeg(req, blocked(req.query.dienst)), vrij: vrijeRuimte(uid(req)), omgevingen: omgevingen(uid(req)).map(({ id, naam }) => ({ id, naam })),
     // Waar je al bent aangemeld voor agenda's en contacten, en wat je nog kunt koppelen.
-    diensten: familie(req.query.dienst ?? "google-drive").flatMap((id) => { const d = dienst(id); return d && !d.gebracht ? [{ id, naam: zeg(req, d.naam) }] : []; }),
-    gekoppeld: (db.prepare("SELECT * FROM koppelingen WHERE user_id = ? AND id NOT IN (SELECT koppeling_id FROM gdrive_bron) ORDER BY gemaakt, id").all(uid(req)) as Rij[]).filter((k) => andere(k.dienst) && familie(req.query.dienst ?? "google-drive").includes(k.dienst) && !dienst(k.dienst)?.gebracht).map((k) => ({ id: k.id, naam: k.naam })),
+    diensten: familie(req.query.dienst ?? "google-drive").flatMap((id) => { const d = dienst(id); return d && !d.elders ? [{ id, naam: zeg(req, d.naam) }] : []; }),
+    gekoppeld: (db.prepare("SELECT * FROM koppelingen WHERE user_id = ? AND id NOT IN (SELECT koppeling_id FROM gdrive_bron) ORDER BY gemaakt, id").all(uid(req)) as Rij[]).filter((k) => andere(k.dienst) && familie(req.query.dienst ?? "google-drive").includes(k.dienst)).map((k) => ({ id: k.id, naam: k.naam })),
     bronnen: (db.prepare(`${EIGEN} AND k.dienst IN (SELECT value FROM json_each(?)) ORDER BY b.gemaakt, b.koppeling_id`).all(uid(req), JSON.stringify(familie(req.query.dienst ?? "google-drive"))) as Parameters<typeof toon>[1][]).map((b) => toon(req, b)),
   }));
 
@@ -118,6 +118,8 @@ export function gdriveRoutes(app: FastifyInstance) {
   app.post<{ Params: { id: string } }>("/api/gdrive/:id/nu", async (req) => {
     const b = eigen(req);
     db.prepare("UPDATE gdrive_ding SET opnieuw = 0 WHERE koppeling_id = ? AND opnieuw > 0").run(b.koppeling_id); db.prepare("UPDATE gdrive_bron SET gekeken = 0, wacht = 0 WHERE koppeling_id = ?").run(b.koppeling_id);
+    // Staat het nog niet aan, dan kijken we opnieuw wat er is, zoals een map die iemand net deelde.
+    if (!b.aan) db.prepare("UPDATE gdrive_bron SET fase = 'lijst', blad = NULL, token = NULL, pas = pas + 1 WHERE koppeling_id = ? AND fase = 'bij'").run(b.koppeling_id);
     return na(req);
   });
   /** Wat iemand hier weggooide toch weer uit Google halen. */

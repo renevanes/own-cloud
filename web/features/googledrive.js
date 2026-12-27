@@ -1,6 +1,5 @@
 import { icoon } from "/shared/iconen.js";
 import { bytes, tijd } from "/shared/weergave.js";
-import { createGoogleScript } from "./googlescript.js";
 import { melding } from "./melding.js";
 
 const SOORTEN = { documenten: "Documenten", fotos: "Foto's", videos: "Video's", geluid: "Geluid", overig: "Al het andere" };
@@ -17,7 +16,7 @@ const LIJST = (d) => ({
   buiten: d.buiten,
 });
 export const GOOGLE = {
-  script: true, // kan ook met een script (src/gdrive/script.ts)
+  delen: true, // mappen delen met het leesadres van je cloud (src/gdrive/gedeeld.ts)
   sec: "googledrive", dienst: "google-drive", dlg: "gdriveDlg", titel: "Google Drive bijhouden", koppel: "Google Drive koppelen", uitleg: "Gebruik Google Drive en je cloud naast elkaar. Wat er in Google bij komt of verandert, komt vanzelf hierheen. In Google verandert er niets.",
   alles: "Alles uit Mijn Drive", kijken: "Bezig met kijken wat er in je Drive staat.", weg: "In Google weggegooid", dicht: "Van sommige bestanden staat de eigenaar downloaden niet toe. Bestanden boven 8 GB passen niet in Bestanden.", geen: "Formulieren, sites en snelkoppelingen bestaan alleen bij Google.",
   buiten: ["Niet in Mijn Drive", "Gedeeld met jou, of van een computer. Alleen Mijn Drive komt mee. Maak in Google een kopie in Mijn Drive als je het hier wilt."],
@@ -32,9 +31,9 @@ export function createBijhouden(D, { api, esc, section, metTerugknop, houdBij },
   const nf = (n) => Number(n).toLocaleString("nl-NL"), bestanden = (n) => (n === 1 ? "1 bestand" : `${nf(n)} bestanden`), $ = (s) => dlg.querySelector(s), bron = (id) => data.bronnen.find((b) => b.id === id);
   const rij = (attr, icon, naam, sub) => `<li><button type="button" class="meer-row" ${attr}>${icoon(icon)}<span class="grow">${esc(naam)}<small>${esc(sub)}</small></span>${icoon("rechts", "chev")}</button></li>`;
 
-  function mappenTekst({ alles, mappen }) {
+  function mappenTekst({ alles, mappen }, gedeeld) {
     const aan = mappen.filter((m) => m.aan).length, uit = mappen.length - aan;
-    if (alles) return uit ? `Alles, behalve ${uit === 1 ? "1 map" : `${uit} mappen`}` : D.alles;
+    if (alles) return uit ? `Alles, behalve ${uit === 1 ? "1 map" : `${uit} mappen`}` : gedeeld ? "Alles wat je deelt" : D.alles;
     return aan ? (aan === 1 ? mappen.find((m) => m.aan).naam : `${aan} mappen`) : "Nog niets gekozen";
   }
   function filterTekst(k) {
@@ -48,6 +47,7 @@ export function createBijhouden(D, { api, esc, section, metTerugknop, houdBij },
   }
   function stand(b) {
     if (b.stil && (b.aan || b.lezen)) return "Stilgezet door de eigenaar van je cloud. Wat al binnen is blijft staan.";
+    if (b.deelAdres && !b.lezen && !b.gelezen) return "Er is nog niets met je cloud gedeeld.";
     if (b.lezen) return b.gelezen ? `${D.kijken} ${`Al ${bestanden(b.gelezen)} gezien.`}` : D.kijken;
     if (!b.aan && !b.binnen) return b.aantal === 1 ? `Er komt 1 bestand mee, van ongeveer ${bytes(b.bytes)}. Je hebt ${bytes(data.vrij)} vrij.` : b.aantal ? `Er komen ${bestanden(b.aantal)} mee, samen ongeveer ${bytes(b.bytes)}. Je hebt ${bytes(data.vrij)} vrij.` : "Met deze keuze komt er niets mee.";
     if (!b.aan) return `Staat stil. ${bestanden(b.binnen)} binnen.`;
@@ -59,14 +59,14 @@ export function createBijhouden(D, { api, esc, section, metTerugknop, houdBij },
   function kaart(b) {
     const past = b.nogBytes < data.vrij, apart = Object.keys(lijsten).filter((w) => b.lijsten[w]), titel = data.bronnen.length > 1 || D.kies ? `<h3>${esc(b.naam)}</h3>` : "";
     return `${titel}<p role="status">${esc(stand(b))}</p>${b.aan && b.aantal ? `<span class="over-balk"><i style="width:${Math.floor((b.binnen / b.aantal) * 100)}%"></i></span>` : ""}
-      ${b.fout ? `<p class="note">${esc(b.fout)}${b.opnieuwAanmelden && !b.script ? ' <a href="#instellingen/koppelingen">Naar Koppelingen</a>' : ""}</p>${b.opnieuwAanmelden && b.script ? `<div class="row-actions"><button type="button" class="ghost" data-script="${b.id}">Script opnieuw maken</button></div>` : ""}` : ""}
+      ${b.fout ? `<p class="note">${esc(b.fout)}${b.opnieuwAanmelden ? ' <a href="#instellingen/koppelingen">Naar Koppelingen</a>' : ""}</p>` : ""}
       ${!b.lezen && !past && !b.fout ? '<p class="note">Dit past niet in je vrije ruimte. Kies minder mappen, of een grens aan de grootte.</p>' : ""}
-      <ul class="meer-group">${rij(`data-mappen="${b.id}"`, "map", "Mappen", mappenTekst(b.keuze))}${rij(`data-filters="${b.id}"`, "aanuit", "Filters", filterTekst(b.keuze))}
+      <ul class="meer-group">${b.deelAdres ? rij(`data-delen="${b.id}"`, "delen", "Mappen delen met je cloud", b.deelAdres) : ""}${rij(`data-mappen="${b.id}"`, "map", "Mappen", mappenTekst(b.keuze, b.deelAdres))}${rij(`data-filters="${b.id}"`, "aanuit", "Filters", filterTekst(b.keuze))}
         ${b.map ? `<li><a class="meer-row" href="#bestanden/${b.map.id}">${icoon("ophalen")}<span class="grow">Komt in Bestanden<small>${esc(b.map.naam)}</small></span>${icoon("rechts", "chev")}</a></li>` : rij(`data-doel="${b.id}"`, "ophalen", "Komt in Bestanden", b.mapnaam + (b.mapBestaat ? ", die is er al" : ""))}
         ${data.omgevingen.length > 1 ? rij(`data-omgeving="${b.id}"`, "wissel", "Omgeving", data.omgevingen.find((o) => o.id === omgevingVan(b))?.naam ?? "") : ""}
-        ${b.script || b.samen ? `<li><a class="meer-row" href="#instellingen/bijhouden">${icoon("agenda")}<span class="grow">Agenda's, contacten en taken<small>Uit hetzelfde account</small></span>${icoon("rechts", "chev")}</a></li>` : ""}
+        ${b.samen ? `<li><a class="meer-row" href="#instellingen/bijhouden">${icoon("agenda")}<span class="grow">Agenda's, contacten en taken<small>Uit hetzelfde account</small></span>${icoon("rechts", "chev")}</a></li>` : ""}
         ${apart.length ? rij(`data-letop="${b.id}"`, "info", "Wat niet meekomt of anders is", apart.map((w) => `${lijsten[w][0]}: ${nf(b.lijsten[w])}`).slice(0, 2).join(" · ")) : ""}</ul>
-      <div class="row-actions">${b.aan ? `<button type="button" class="ghost" data-nu="${b.id}">Nu kijken</button><button type="button" class="ghost" data-uit="${b.id}">Pauzeren</button>` : `<button type="button" class="primary" data-aan="${b.id}" ${b.opnieuwAanmelden || data.reden ? "disabled" : ""}>${b.binnen ? "Verdergaan" : "Beginnen"}</button>`}</div>`;
+      <div class="row-actions">${b.aan ? `<button type="button" class="ghost" data-nu="${b.id}">Nu kijken</button><button type="button" class="ghost" data-uit="${b.id}">Pauzeren</button>` : `<button type="button" class="primary" data-aan="${b.id}" ${b.opnieuwAanmelden || data.reden ? "disabled" : ""}>${b.binnen ? "Verdergaan" : "Beginnen"}</button>${b.deelAdres && !b.lezen ? `<button type="button" class="ghost" data-nu="${b.id}">Opnieuw kijken</button>` : ""}`}</div>`;
   }
   function teken() {
     root.innerHTML = `<header class="sec-head"><h2>${esc(D.titel)}</h2><p class="muted">${esc(D.uitleg)}</p></header>
@@ -101,8 +101,8 @@ export function createBijhouden(D, { api, esc, section, metTerugknop, houdBij },
     async function toon() {
       const nr = ++beurt, hier = pad.at(-1);
       open(`${kop(hier?.naam ?? "Mappen", pad.length ? "ja" : "")}
-        ${hier ? "" : `<label class="check"><input type="checkbox" data-alles ${k.alles ? "checked" : ""}> ${esc(D.alles)}</label>`}<div data-lijst><p class="muted">Laden…</p></div>
-        <p class="error" role="alert"></p><div class="row"><small class="grow muted" data-som>${esc(mappenTekst(k))}</small><button type="button" class="primary" data-klaar>Opslaan</button></div>`);
+        ${hier ? "" : `<label class="check"><input type="checkbox" data-alles ${k.alles ? "checked" : ""}> ${esc(bron(id).deelAdres ? "Alles wat je deelt" : D.alles)}</label>`}<div data-lijst><p class="muted">Laden…</p></div>
+        <p class="error" role="alert"></p><div class="row"><small class="grow muted" data-som>${esc(mappenTekst(k, bron(id).deelAdres))}</small><button type="button" class="primary" data-klaar>Opslaan</button></div>`);
       if (hier) $('[data-act="terug"]').onclick = () => { pad.pop(); void toon(); };
       else $("[data-alles]").onchange = (e) => { k.alles = e.target.checked; k.mappen = []; void toon(); };
       $("[data-klaar]").onclick = () => bewaar(() => zet(id, { keuze: k }));
@@ -110,7 +110,7 @@ export function createBijhouden(D, { api, esc, section, metTerugknop, houdBij },
       if (nr !== beurt || !dlg.open) return;
       const vak = $("[data-lijst]");
       vak.innerHTML = mappen.length ? `<ul class="gdrive-mappen">${mappen.map((m, i) => `<li><input type="checkbox" data-kies="${i}" aria-label="${esc(m.naam)}" ${(eigen(m.id)?.aan ?? hierAan()) ? "checked" : ""}><button type="button" class="meer-row" data-in="${i}">${icoon("map")}<span class="grow">${esc(m.naam)}${onder(m.id) ? "<small>Deels gekozen</small>" : ""}</span>${icoon("rechts", "chev")}</button></li>`).join("")}</ul>` : '<p class="muted">Hier zijn geen mappen.</p>';
-      vak.onchange = (e) => { zetMap(mappen[e.target.dataset.kies], e.target.checked); $("[data-som]").textContent = mappenTekst(k); e.target.closest("li").querySelector("small")?.remove(); };
+      vak.onchange = (e) => { zetMap(mappen[e.target.dataset.kies], e.target.checked); $("[data-som]").textContent = mappenTekst(k, bron(id).deelAdres); e.target.closest("li").querySelector("small")?.remove(); };
       vak.onclick = (e) => { const b = e.target.closest("[data-in]"); if (b) { pad.push(mappen[b.dataset.in]); void toon(); } };
     }
     void toon();
@@ -137,10 +137,32 @@ export function createBijhouden(D, { api, esc, section, metTerugknop, houdBij },
     $("form").onsubmit = (e) => { e.preventDefault(); const o = Number(e.target.elements.omgeving.value); void bewaar(async () => { plek[id] = o; if (b.map) await zet(id, { omgeving: o }); else teken(); }); };
   }
   // ───────── Koppelen ─────────
-  /** Google kan op twee manieren. Het script is het makkelijkst: dan hoeft er geen project bij Google Cloud te komen. */
-  function kiesManier() {
-    open(`${kop(D.koppel)}<ul class="meer-group">${rij("data-manier=script", "regels", "Met een script (makkelijkst)", "Twee keer kopiëren en plakken bij Google. Doe dit op een computer.")}${rij("data-manier=project", "sleutel", "Met een eigen project bij Google Cloud", "Meer stappen. Voor wie dat liever zelf beheert.")}</ul><p class="error" role="alert"></p>`);
-    $("[data-manier=script]").onclick = () => void script.kies(); $("[data-manier=project]").onclick = () => { dlg.close(); void delen.koppelingen.begin(D.dienst).catch((e) => melding(e.message)); };
+  const kopieer = (tekst) => { const k = $("[data-kopieer]"); k.onclick = async () => { try { await navigator.clipboard.writeText(tekst); k.lastChild.textContent = "Gekopieerd"; } catch { melding("Kopiëren lukt hier niet. Houd het adres ingedrukt om het te kopiëren."); } }; };
+  const buiten = (url, tekst) => `<a href="${url}" target="_blank" rel="noopener noreferrer">${tekst}</a>`;
+  /** Eén keer: het leesadres van je cloud maken bij Google. Kan op de telefoon. */
+  function maakAdres() {
+    open(`${kop(D.koppel)}<p class="muted">Je cloud krijgt een eigen leesadres bij Google. Daarna deel je in de Drive-app de mappen die mee moeten. Dit doe je één keer. Het is gratis en kan op je telefoon.</p>
+      <ol class="howto"><li>${buiten("https://console.cloud.google.com/flows/enableapi?apiid=drive.googleapis.com", "Zet de Google Drive API aan")}. Vraagt Google om een project, maak er dan een. Neem een gewoon Gmail-account: bij een bedrijf mag je vaak geen sleutel maken.</li>
+      <li>${buiten("https://console.cloud.google.com/iam-admin/serviceaccounts/create", "Maak een serviceaccount")}. De naam kies je zelf. De vragen daarna sla je over.</li>
+      <li>Open dat account en kies Sleutels, Sleutel toevoegen, JSON. Je krijgt een bestand.</li><li>Kies dat bestand hieronder.</li></ol>
+      <form class="form"><label>Sleutelbestand<input type="file" name="bestand" accept="application/json,.json" required></label><label>Google-adres waarvan je mappen deelt<input name="wie" type="email" maxlength="200" required autocomplete="email" placeholder="naam@gmail.com"><small>Alleen wat dit account deelt komt mee. Dit mag een ander account zijn dan hierboven.</small></label>
+      <p class="error" role="alert"></p><div class="row"><button type="button" class="link" data-geen-icoon data-app>Liever inloggen bij Google</button><span class="grow"></span><button class="primary">Verder</button></div></form>`);
+    $("[data-app]").onclick = () => { dlg.close(); void delen.koppelingen.begin(D.dienst).catch((e) => melding(e.message)); };
+    $("form").onsubmit = async (e) => {
+      e.preventDefault(); const f = e.target.elements, knop = $("button.primary"); knop.disabled = true; $(".error").textContent = "";
+      try {
+        const tekst = await f.bestand.files[0].text(); let sleutel = ""; try { const { type, client_email, private_key } = JSON.parse(tekst); sleutel = JSON.stringify({ type, client_email, private_key }); } catch { throw new Error("Dit is geen sleutelbestand van Google. Kies het JSON-bestand dat je bij Sleutels hebt gedownload."); }
+        const k = await api("/api/koppelingen", { method: "POST", body: { dienst: "google-drive-gedeeld", velden: { wie: f.wie.value, sleutel } } }); vorige = ""; await laad(); kijkMee(); toonAdres(k.id);
+      } catch (err) { if (dlg.open) $(".error").textContent = err.message; } finally { knop.disabled = false; }
+    };
+  }
+  /** Het leesadres, en hoe je een map deelt. */
+  function toonAdres(id) {
+    const { deelAdres } = bron(id);
+    open(`${kop("Mappen delen met je cloud")}<p class="note" style="user-select:all;overflow-wrap:anywhere">${esc(deelAdres)}</p><div class="row-actions"><button type="button" class="primary" data-kopieer>${icoon("kopieer")}Adres kopiëren</button></div>
+      <ol class="howto"><li>Open de Drive-app en tik bij een map op de drie puntjes, en dan op Delen.</li><li>Plak dit adres en kies Lezer. Zeg ja als Google waarschuwt dat het buiten je bedrijf is.</li><li>Kom hier terug en tik op Opnieuw kijken.</li></ol>
+      <p class="muted">Je cloud ziet alleen wat je zo deelt. Stop je met delen, dan blijft staan wat al binnen is.</p>`);
+    kopieer(deelAdres);
   }
   /** Uit een lijst van diensten. Wie voor zijn agenda al is aangemeld, hoeft dat niet nog eens te doen. */
   function kiesDienst() {
@@ -150,7 +172,6 @@ export function createBijhouden(D, { api, esc, section, metTerugknop, houdBij },
     dlg.querySelectorAll("[data-erbij]").forEach((x) => { x.onclick = () => { dlg.close(); void erbij(x.dataset.erbij); }; });
     dlg.querySelectorAll("[data-dienst]").forEach((x) => { x.onclick = () => { dlg.close(); void delen.koppelingen.begin(x.dataset.dienst, (k) => void erbij(k.id)).catch((e) => melding(e.message)); }; });
   }
-  const script = createGoogleScript({ api, esc, dlg, open, kop, gestart: () => kijkMee(), klaar: (mag) => { if (!mag.includes("drive")) location.hash = "instellingen/bijhouden"; } });
 
   /** Bij het beginnen hoort de omgeving die op het scherm staat. */
   const begin = (id) => { const b = bron(id), o = data.omgevingen.length > 1 && !b.map ? omgevingVan(b) : undefined; return { aan: true, ...(o ? { omgeving: o } : {}) }; };
@@ -173,11 +194,11 @@ export function createBijhouden(D, { api, esc, section, metTerugknop, houdBij },
     if (d.mappen) kiesMappen(d.mappen); else if (d.filters) kiesFilters(d.filters); else if (d.doel) kiesDoel(d.doel); else if (d.omgeving) kiesOmgeving(d.omgeving); else if (d.letop) letOp(d.letop);
     else {
       b.disabled = true;
-      try { if (d.script) await script.stappen(d.script); else if ("koppel" in d && D.script) kiesManier(); else if ("koppel" in d && D.kies) kiesDienst(); else if ("koppel" in d) await delen.koppelingen.begin(D.dienst); else if (d.aan) await zet(d.aan, begin(d.aan)); else if (d.uit) await zet(d.uit, { aan: false }); else if (d.nu) await zet(d.nu, undefined, "/nu", "POST"); } catch (err) { melding(err.message); }
+      try { if (d.delen) toonAdres(d.delen); else if ("koppel" in d && D.delen) maakAdres(); else if ("koppel" in d && D.kies) kiesDienst(); else if ("koppel" in d) await delen.koppelingen.begin(D.dienst); else if (d.aan) await zet(d.aan, begin(d.aan)); else if (d.uit) await zet(d.uit, { aan: false }); else if (d.nu) await zet(d.nu, undefined, "/nu", "POST"); } catch (err) { melding(err.message); }
       b.disabled = false;
     }
   };
-  const kijkMee = houdBij(D.sec, async () => { const wacht = await script.kijk(); await laad(); return wacht || data.bronnen.some((b) => !b.fout && (b.lezen || b.bezig)); });
+  const kijkMee = houdBij(D.sec, async () => { await laad(); return data.bronnen.some((b) => !b.fout && (b.lezen || b.bezig)); });
 
   return { async show(naam) {
     if (naam !== D.sec) return;

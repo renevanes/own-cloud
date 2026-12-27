@@ -57,7 +57,7 @@ after(async () => { lokaalVoorTests(false); await app.close(); g.dicht(); fs.rmS
 
 test("koppelen: alleen leesrechten, alleen voor jezelf, en eerst alleen kijken", async () => {
   const k = await koppel(), u = new URL(k.adres); id = k.id; assert.equal(k.naam, "Google Drive, ik@voorbeeld.test");
-  assert.deepEqual([u.searchParams.get("scope"), u.searchParams.get("access_type"), u.searchParams.get("prompt")], ["https://www.googleapis.com/auth/drive.readonly", "offline", "consent"]);
+  assert.deepEqual([u.searchParams.get("scope"), u.searchParams.get("access_type"), u.searchParams.get("prompt")], ["https://www.googleapis.com/auth/drive.readonly", "offline", "select_account consent"]);
   assert.match((await doe("PATCH", `/api/koppelingen/${id}`, { gedeeld: true }, 400)).error, /alleen voor jezelf/);
   await ronde(); const b = await stand();
   assert.deepEqual([b.aan, b.lezen, b.aantal, b.binnen, b.mapnaam], [false, false, 5, 0, "Google Drive"]); assert.deepEqual([b.lijsten.soort, b.lijsten.dicht, b.lijsten.buiten], [1, 1, 1]);

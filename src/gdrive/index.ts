@@ -55,7 +55,7 @@ registreerSoort({ id: "cloud.opslagdienst", onderdeel: "cloud", naam: "Andere op
 
 export interface Bron {
   koppeling_id: string; user_id: number; mapnaam: string; map_id: number | null; keuze: string; aan: number; wortel: string | null; fase: "lijst" | "bij";
-  /** De dienst van de koppeling: google-drive, google-drive-script, onedrive of een uit webdav.ts. */
+  /** De dienst van de koppeling: google-drive, google-drive-gedeeld, onedrive of een uit webdav.ts. */
   dienst: string;
   blad: string | null; token: string | null; pas: number; rekenen: number; gekeken: number | null; compleet: number | null; wacht: number; fout: string | null; gemaakt: number;
 }
