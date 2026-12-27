@@ -1,5 +1,12 @@
 [
   {
+    "version": "1.219",
+    "date": "2026-12-27",
+    "changes": [
+      "Raakt het bestand van een mail of bijlage kwijt doordat een server uitvalt tijdens het kopiëren uit Gmail of een ander postvak, dan haalt je cloud het daar vanzelf opnieuw op."
+    ]
+  },
+  {
     "version": "1.218",
     "date": "2026-12-27",
     "changes": [
