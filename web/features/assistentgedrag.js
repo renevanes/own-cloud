@@ -2,7 +2,7 @@ import { JA_NEE, kies, maakKeuzes } from "/shared/gedrag.js";
 import { TOON } from "./voorstel.js";
 
 /** Hoe het werkt zolang je niets kiest; hetzelfde als in src/assistent/gedrag.ts. */
-const STANDAARD = { ochtend: "schrijft", tot: "12", wacht: "ja", antwoord: "ja", toon: "gewoon" };
+const STANDAARD = { ochtend: "feiten", tot: "12", wacht: "ja", antwoord: "ja", toon: "gewoon" };
 
 /** Wat de assistent klaarzet, door iedereen zelf te kiezen. Staat bij Instellingen, Assistent (assistent.js); `vak` blijft hetzelfde als dat scherm opnieuw tekent. */
 function createAssistentgedrag({ api, me }, delen) {
@@ -10,7 +10,7 @@ function createAssistentgedrag({ api, me }, delen) {
   function teken(tekst) {
     vak.innerHTML = `<p class="muted">Dit staat klaar als je de app opent. Je krijgt er geen melding van, hij verstuurt niets en bewaart geen gesprekken.</p><p class="form-msg ok" role="status">${tekst}</p>
       <div class="form narrow-form">
-        ${kies("ochtend", "Overzicht op Vandaag", [["schrijft", "Hij schrijft het"], ["feiten", "Alleen de feiten"], ["uit", "Uit"]], "Een paar zinnen over je afspraken, je taken en wie op je wacht. Klopt er iets niet in wat hij schrijft, dan zie je de feiten.")}
+        ${kies("ochtend", "Overzicht op Vandaag", [["feiten", "Vaste zinnen, die kloppen altijd"], ["schrijft", "De assistent schrijft het"], ["uit", "Uit"]], "Over je afspraken, je taken en wie op je wacht. Schrijft hij het, dan leest het vlotter, maar een klein model vergist zich vaak. Staat er iets in wat niet uit je dag komt, dan zie je de vaste zinnen.")}
         ${kies("tot", "Het overzicht staat er", [["12", "Tot 12:00"], ["18", "Tot 18:00"], ["24", "De hele dag"]])}
         ${kies("wacht", "Laten zien welke mail op je antwoord wacht", JA_NEE, "Iemand vroeg je iets en je schreef nog niet terug. Dit gaat met vaste regels, zonder taalmodel.")}
         ${kies("antwoord", "Een antwoord voorstellen bij een mail", JA_NEE, "Hij leest alleen dat gesprek. Wat je hem over jezelf vertelde en je agenda gaan niet mee, dus daar kan een mail nooit om vragen.")}

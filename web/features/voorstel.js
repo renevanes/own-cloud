@@ -61,7 +61,7 @@ function createVoorstel({ api, esc, me, post, metTerugknop }, delen) {
       else {
         uit.textContent = st.tekst = heel(o); const mis = vreemd(kern(o.tekst), o.bron);
         // Een klein model bedenkt soms zelf een dag of tijd. Dat zie je hier, voordat het in je mail staat.
-        let_.textContent = [mis.length ? `Kijk dit na, het staat niet in de mail: ${mis.slice(0, 4).join(", ")}.` : "", INVULLEN.test(st.tekst) ? "Vul zelf in wat tussen haken staat." : ""].filter(Boolean).join(" "); let_.hidden = !let_.textContent;
+        let_.textContent = [mis.length ? `Kijk dit na, het staat niet in de mail: ${mis.slice(0, 4).join(", ")}.` : "Lees het na, een eigen model vergist zich soms.", INVULLEN.test(st.tekst) ? "Vul zelf in wat tussen haken staat." : ""].filter(Boolean).join(" "); let_.hidden = false;
       }
     } catch (err) { if (!nu()) return; if (!rem.signal.aborted) $(".error").textContent = err.message; }
     toon(false); if (!st.tekst) uit.hidden = true;

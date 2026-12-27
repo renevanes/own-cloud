@@ -72,5 +72,5 @@ export async function voorstel(me: number, w: Wens, o: { taal: string; ruimte: n
   const na = !taal || regels.some((r) => h.GROET.test(r)) ? "" : onder.trim() ? groet.split("\n")[0] : groet;
 
   const berichten = antwoordTekst(zeg, { mijn, ander: ander || m.from_name || adres || "?", onderwerp: m.subject ?? "", mail, eerder: oud.join("\n\n"), wat, eigen, toon: w.toon ?? "gewoon", u, stijl: o.stijl, sjabloon: basis.slice(0, 1500), anders: !taal });
-  return { berichten, max: LANG[w.toon ?? "gewoon"], temp: 0.3, voor, na, bron: [m.subject ?? "", mail, ...oud, eigen, basis].join("\n") };
+  return { berichten, max: LANG[w.toon ?? "gewoon"], temp: 0.2, voor, na, bron: [m.subject ?? "", mail, ...oud, eigen, basis].join("\n") };
 }

@@ -75,5 +75,5 @@ export async function ochtend(me: number, o: Vraagt) {
     ...f.wacht.filter((w) => w.bekend).slice(0, 3).map((w) => zeg("{0} vraagt in een mail: {1}", w.wie, veilig(w.vraag))).filter((r) => r.length > 20)];
   const wanneer = `${new Date(nu).toLocaleDateString(streek(o.taal), { timeZone: o.tz, weekday: "long", day: "numeric", month: "long" })}, ${klok(nu)}`;
   const berichten = ochtendTekst(zeg, { naam: getUser(me)?.name.split(/\s+/)[0] || zeg("de gebruiker"), nu: wanneer, regels });
-  return { berichten, max: 160, temp: 0.3, bron: `${wanneer}\n${regels.join("\n")}` };
+  return { berichten, max: 160, temp: 0.2, bron: `${getUser(me)?.name ?? ""}\n${wanneer}\n${regels.join("\n")}` };
 }

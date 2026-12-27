@@ -39,11 +39,32 @@ export function vreemd(tekst, bron) {
   return uit;
 }
 
-/** Het ochtendoverzicht in gewone zinnen, of "" als het niet te vertrouwen is: dan toont de app de feiten zelf. */
-export function overzicht(tekst, bron) {
+/** Woorden die er altijd bij mogen: ze lijmen de zin en voegen niets toe. "Niet", "geen" en "helaas" staan er met opzet niet bij. */
+const LIJM = new Set(`de het een en of om tot van met op te ten ter voor bij over in aan uit naar door als dan er die dat dit deze waar waarvan waaronder je jij jou jouw u uw ze zij hij hun
+  is zijn was heb hebt heeft hebben staat staan komt komen gaat gaan ga begint begin loopt loop ligt liggen wordt zit wacht wachten vraagt vragen kun kunt kan kunnen wil doen
+  let nu nog ook al eerst eerste laatste daarna daarnaast straks verder vervolgens tussendoor later dag dagje dagen vandaag ochtend middag avond rustig rustige druk drukke goedemorgen
+  een één afspraak afspraken taak taken agenda antwoord antwoorden mail mails bericht reactie samen tegelijk hele open klaar bezig laat tijd uur ander andere anderen iemand mensen
+  the a an and or at to until till of with on for by about in from into as then there that this these which who you your yours it its they them he she his her their
+  is are was be been have has had starts start begins runs comes come go goes stands wait waits waiting asks ask asking can could do
+  now still also yet first last after afterwards next later more day today morning afternoon evening quiet busy good
+  one appointment appointments task tasks calendar reply replies answer email emails message same time all open ready overdue late whether if`.split(/\s+/).map(klein));
+function klein(w) { return w.normalize("NFD").replace(/\p{M}/gu, "").toLowerCase(); }
+const woorden = (t) => (klein(String(t ?? "")).match(/\p{L}+/gu) ?? []);
+/** Hetzelfde woord, of een andere vorm ervan: "etentje" bij "eten", "overleggen" bij "overleg". */
+const verwant = (a, b) => { if (a === b) return true; const n = Math.min(a.length, b.length); let i = 0; while (i < n && a[i] === b[i]) i++; return i >= 4 && Math.max(a.length, b.length) - i <= 3; };
+
+/**
+ * Het ochtendoverzicht in gewone zinnen, of "" als het niet te vertrouwen is: dan toont de app de feiten zelf. Streng, want een klein model
+ * schrijft zo "Sam is niet jarig" of "je hoeft niets te doen". Elk woord moet uit de feiten komen of een lijmwoord zijn, en over elke zin
+ * van `zinnen` moet er iets in staan.
+ */
+export function overzicht(tekst, bron, zinnen = []) {
   const t = String(tekst ?? "").replace(/\*\*|^#+ +/gm, "").replace(/^[-*•]\s+/gm, "").replace(/\s+/g, " ").trim().replace(/^["“”]+|["“”]+$/g, "");
-  const goed = t.length >= 20 && t.length <= 460 && /[.!?]$/.test(t) && !/\[|\]|\{|\}|</.test(t) && !vreemd(t.replace(/^goede?(?:ie)?morgen/i, ""), bron).length;
-  return goed ? t : "";
+  if (t.length < 20 || t.length > 460 || !/[.!]$/.test(t) || /[[\]{}<]/.test(t) || (t.includes("?") && !String(bron).includes("?"))) return "";
+  if (vreemd(t.replace(/^goede?(?:ie)?morgen/i, ""), bron).length) return "";
+  const kent = [...new Set(woorden(bron))], hier = woorden(t);
+  if (hier.some((w) => !LIJM.has(w) && !kent.some((k) => verwant(w, k)))) return "";
+  return zinnen.every((z) => { const eigen = woorden(z).filter((w) => w.length > 2 && !LIJM.has(w)); return !eigen.length || eigen.some((w) => hier.some((h) => verwant(w, h))); }) ? t : "";
 }
 /** Wat jij nog moet invullen voordat het weg kan. */
 export const INVULLEN = /\[(?:invullen|fill in)[^\]\n]{0,60}\]/i;

@@ -12,7 +12,7 @@ const PER_KEER = 4;
 
 /**
  * Het ochtendoverzicht op Vandaag: een paar zinnen over je dag, en welke mail op je antwoord wacht. De feiten komen van je cloud
- * (src/assistent/ochtend.ts) en kloppen altijd. De assistent maakt er één keer per dag een verhaaltje van; wat hij schrijft staat alleen op dit
+ * (src/assistent/ochtend.ts) en kloppen altijd. Kies je dat (assistentgedrag.js), dan maakt de assistent er een verhaaltje van; wat hij schrijft staat alleen op dit
  * toestel, op slot, en verandert er iets aan je dag of schrijft hij iets wat niet klopt, dan zie je weer de feiten.
  */
 function createOchtend({ api, esc, post, metTerugknop, me }, delen) {
@@ -43,17 +43,17 @@ function createOchtend({ api, esc, post, metTerugknop, me }, delen) {
       const o = await delen.assistent.schrijf({ soort: "ochtend", zonder: delen.gezin.verborgen().slice(0, 200) }, { vanzelf: zelf });
       if (!o) { rust = Date.now() + 5 * 6e4; return; }
       // Niet te vertrouwen? Dan blijft de tekst leeg en staan de feiten er.
-      await bij({ sleutel: k, tekst: overzicht(o.tekst, o.bron), om: Date.now(), keer: (stand().keer ?? 0) + 1 });
+      await bij({ sleutel: k, tekst: overzicht(o.tekst, o.bron, van.zinnen), om: Date.now(), keer: (stand().keer ?? 0) + 1 });
     } finally { bezig = false; teken(); delen.vandaag.teken(); }
   }
 
   /** Tekent het blok; false als er niets te vertellen is. */
   function teken() {
     const el = blok(), f = nu; if (!el || !f) return false;
-    const s = stand(), vol = f.zinnen.length && opTijd() && !s.weg && !gedrag().is("ochtend", "uit"), eigen = vol && gedrag().is("ochtend", "schrijft") && s.sleutel === sleutel(f) && s.tekst, n = f.wacht.length;
+    const s = stand(), vol = f.zinnen.length && opTijd() && !s.weg && !gedrag().is("ochtend", "uit"), af = vol && gedrag().is("ochtend", "schrijft") && s.sleutel === sleutel(f), eigen = af && s.tekst, n = f.wacht.length;
     if (!vol && !n) { el.replaceChildren(); return false; }
     el.innerHTML = `${vol ? `<p class="ochtend-tekst">${esc(eigen || f.zinnen.join(" "))}</p>` : ""}<div class="ochtend-onder">${n ? `<button type="button" class="ghost" data-wacht>${icoon("antwoord")}${n === 1 ? "1 wacht op antwoord" : `${n} wachten op antwoord`}</button>` : ""}
-      ${vol ? `<small class="muted">${bezig ? "De assistent schrijft…" : eigen ? `Geschreven om ${tijd(s.om)}` : ""}</small><span>${gedrag().is("ochtend", "schrijft") ? `<button type="button" class="ghost icoonknop" data-opnieuw aria-label="Opnieuw schrijven" ${bezig ? "disabled" : ""}>${icoon("ververs")}</button>` : ""}<button type="button" class="ghost icoonknop" data-weg aria-label="Vandaag niet meer tonen">${icoon("sluit")}</button></span>` : ""}</div>`;
+      ${vol ? `<small class="muted">${bezig ? "De assistent schrijft…" : eigen ? `Geschreven om ${tijd(s.om)}` : af ? "Zijn tekst klopte niet helemaal, dus dit zijn de vaste zinnen." : ""}</small><span>${gedrag().is("ochtend", "schrijft") ? `<button type="button" class="ghost icoonknop" data-opnieuw aria-label="Opnieuw schrijven" ${bezig ? "disabled" : ""}>${icoon("ververs")}</button>` : ""}<button type="button" class="ghost icoonknop" data-weg aria-label="Vandaag niet meer tonen">${icoon("sluit")}</button></span>` : ""}</div>`;
     return true;
   }
   async function tik(e) {
