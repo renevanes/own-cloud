@@ -1028,7 +1028,7 @@ details.fold[open] { padding-bottom: 14px; }
 .contact-bar input { flex: 1; min-width: 0; }
 .contact-pager { justify-content: space-between; }
 .contact-pager[hidden] { display: none; }
-@media (min-width: 901px) { .contact-bar, .contact-pager { display: none; } }
+@media (min-width: 901px) { .contact-bar .primary, .contact-pager { display: none; } }
 @media (max-width: 900px) {
   details.fold > summary { min-height: 46px; }
   .phone-app { gap: 0; }
@@ -1055,7 +1055,7 @@ details.fold[open] { padding-bottom: 14px; }
   #foutenLijst:has(> details[open]) > details:not([open]) { display: none; }
   .contacts { padding: 16px 14px; }
   .contacts > h2 { margin: 0 0 10px; }
-  .contacts > p.muted, #contactForm, .contacts.bewerken .contact-bar, .contacts.bewerken .contact-pager, .contacts.bewerken #contactList { display: none; }
+  .contacts > p.muted, #contactForm, .contacts.bewerken .contact-bar, .contacts.bewerken .contact-pager, .contacts.bewerken .contact-vak { display: none; }
   .contacts.bewerken #contactForm { display: grid; }
   .contacts .feature-list { margin: 8px 0; }
   .contacts .feature-list li { padding: 4px 0; }
