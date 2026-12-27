@@ -36,7 +36,7 @@ export function createLaterLezen(kit) {
     if (!st.zonder) st.mappen = r.mappen;
     const niets = st.q ? "Niets gevonden." : { lezen: "Plak hierboven het adres van een pagina. Op je telefoon kies je in een andere app Delen en dan Later lezen.", bladwijzers: "Pagina's die je wilt houden. Neem ze over uit je browser met het tandwiel, of zet bij een pagina een bladwijzer.", gelezen: "Hier komt wat je uit hebt." }[lijst];
     return `<form class="later-veld"><input type="search" name="q" placeholder="Adres bewaren, of zoeken" aria-label="Adres bewaren, of zoeken" autocapitalize="off" autocomplete="off" spellcheck="false" maxlength="4000" value="${esc(st.q)}"><button class="primary" hidden>Bewaren</button></form>
-      ${st.zonder ? '<p class="muted ds-uitleg">Geen verbinding. Dit zijn de pagina\'s op dit toestel.</p>' : ""}${lijst === "bladwijzers" && r.mappen.length && !st.q ? chips("map", [["", "Alles"], ...r.mappen.map((m) => [esc(m), esc(m)])], esc(st.map)) : ""}
+      ${st.zonder ? '<p class="muted ds-uitleg">Geen verbinding. Dit zijn de pagina\'s op dit apparaat.</p>' : ""}${lijst === "bladwijzers" && r.mappen.length && !st.q ? chips("map", [["", "Alles"], ...r.mappen.map((m) => [esc(m), esc(m)])], esc(st.map)) : ""}
       ${r.items.length ? `<ul class="file-list">${r.items.map(regel).join("")}</ul>${ds.bladen([], n, r.totaal).knoppen}` : leeg("bladwijzer", niets)}`;
   }
 
@@ -90,10 +90,10 @@ export function createLaterLezen(kit) {
     };
   }
   function keuzes() {
-    ds.venster(`<h3>Later lezen</h3>${kan() ? vink("mee", "Op dit toestel bewaren, om zonder internet te lezen", mee.mag()) : ""}
+    ds.venster(`<h3>Later lezen</h3>${kan() ? vink("mee", "Op dit apparaat bewaren, om zonder internet te lezen", mee.mag()) : ""}
       <div class="later-knoppen"><button type="button" class="ghost" data-actie="over">${icoon("map-in")}Bladwijzers overnemen</button><a class="btn ghost" href="/api/later-lezen/bladwijzers.html" download="bladwijzers.html">${icoon("download")}Alles downloaden</a></div>
       <p class="muted">Overnemen: kies in je browser Bladwijzers exporteren en geef dat bestand hier op.</p>`);
-    const m = $("[name=mee]", dlg); if (m) m.onchange = async () => { try { await mee.zetMee(m.checked); if (m.checked) { await mee.bij(api); melding("Je leeslijst staat nu ook op dit toestel."); } } catch (e) { $(".error", dlg).textContent = e.message; } };
+    const m = $("[name=mee]", dlg); if (m) m.onchange = async () => { try { await mee.zetMee(m.checked); if (m.checked) { await mee.bij(api); melding("Je leeslijst staat nu ook op dit apparaat."); } } catch (e) { $(".error", dlg).textContent = e.message; } };
     $('[data-actie="over"]', dlg).onclick = async () => {
       try {
         const f = await ds.kiesBestand(".html,.htm,text/html"); if (f.size > 60 * 1024 ** 2) throw new Error("Dit bestand is te groot.");

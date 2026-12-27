@@ -1,0 +1,16 @@
+/* Eén regel boven Agenda, Foto's en Contacten als wat op je telefoon staat er nog niet bij komt (features/vantelefoon.js). */
+.van-telefoon { display: flex; align-items: center; gap: 10px; min-width: 0; margin: 0 0 10px; padding: 4px 4px 4px 14px; border-radius: 12px; background: var(--accent-soft); font-size: 14px; line-height: 1.35; }
+.van-telefoon[hidden], .contacts.bewerken > .van-telefoon { display: none; }
+.van-telefoon > .ic { flex: none; width: 18px; height: 18px; color: var(--accent); }
+.van-telefoon > span { flex: 1; min-width: 0; }
+.van-telefoon > .btn { flex: none; min-height: 40px; padding: 6px 12px; color: var(--accent); background: none; font-weight: 600; }
+.van-telefoon > .icoonknop { flex: none; width: 40px; min-height: 40px; margin-left: -8px; padding: 0; color: var(--muted); background: none; }
+#tab-agenda > .van-telefoon { margin: 0; }
+#tab-contacten:has(> .van-telefoon:not([hidden])) > p.muted { display: none; }
+@media (min-width: 901px) { #tab-contacten > .van-telefoon { grid-column: 1 / -1; margin: 0 0 14px; } }
+@media (min-width: 1500px) {
+  #tab-agenda[data-weergave=maand]:has(> .van-telefoon:not([hidden])) { grid-template-rows: auto auto auto minmax(0, 1fr); }
+  #tab-agenda[data-weergave=maand]:has(> .van-telefoon:not([hidden])) > :is(.cal-grid, .day-list) { grid-row: 4; }
+}
+/* Bij Telefoon: wat alleen op de telefoon zelf staat (schermen/telefoon.js). */
+.phone-hier { margin-top: 6px; } .phone-hier > p { margin: 0 0 6px; }

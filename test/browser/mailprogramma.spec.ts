@@ -5,6 +5,7 @@ const foto = async (page: Page, naam: string) => { if (process.env.FOTO) await p
 const past = (page: Page) => page.locator("#mailprogrammaDlg").evaluate((d) => d.scrollHeight <= d.clientHeight + 1);
 /** Alsof de namen van dit domein naar de cloud wijzen (dat zoekt de server zelf uit: test/mailprogramma.test.ts). */
 const vindt = (page: Page, stand: object) => page.route("**/api/mailprogramma", async (r) => { const a = await r.fetch(), d = await a.json(); for (const x of [...d.adressen, ...(d.domeinen ?? [])]) Object.assign(x, stand); return r.fulfill({ response: a, json: d }); });
+test.use({ serviceWorkers: "block" }); // anders gaan de vragen buiten page.route om
 test.beforeEach(async ({ page, request }) => {
   await request.post("/__test/reset");
   await page.setViewportSize({ width: 390, height: 780 });

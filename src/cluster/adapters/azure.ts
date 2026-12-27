@@ -139,7 +139,7 @@ async function azureAccount(f: Record<string, string>, month: string): Promise<A
   };
   let r: any;
   try { r = (await arm(f as never, "POST", "/providers/Microsoft.CostManagement/query?api-version=2025-03-01", vraag)).json; } catch (e) {
-    if (e instanceof AzureError && e.status === 403) return { spent: null, balance: null, uitleg: "De sleutel van je cloud mag je verbruik bij Azure niet lezen. Geef hem daar de rol Lezer van kostenbeheer (Cost Management Reader)." };
+    if (e instanceof AzureError && e.status === 403) return { spent: null, balance: null, uitleg: "De sleutel van je cloud mag je verbruik bij Azure niet lezen. Geef hem daar de rol Lezer van kostenbeheer (Cost Management Reader).", magNiet: true };
     throw e;
   }
   const kolom = (naam: RegExp) => ((r.properties?.columns ?? []) as { name: string }[]).findIndex((k) => naam.test(k.name)), prijs = kolom(/cost/i), dienst = kolom(/^servicename$/i), munt = kolom(/^currency$/i);

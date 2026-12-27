@@ -15,7 +15,7 @@ export const STAPPEN = {
   scaleway: [
     { tekst: "Maak een account en voeg een betaalmethode toe.", naam: "Scaleway Console", url: "https://console.scaleway.com" },
     { tekst: "Maak een project, alleen voor je cloud. Het project-ID staat bij Project, Settings." },
-    { tekst: "Maak bij IAM een API-sleutel en kies dat project.", naam: "API-sleutels bij Scaleway", url: "https://console.scaleway.com/iam/api-keys" },
+    { tekst: "Maak bij IAM een API-sleutel en kies dat project. Hoort de sleutel bij een applicatie, geef die dan ook BillingReadOnly. Dan ziet je cloud wat je verbruikt.", naam: "API-sleutels bij Scaleway", url: "https://console.scaleway.com/iam/api-keys" },
     { tekst: "Kopieer de geheime sleutel (Secret key). Je ziet hem maar één keer." },
   ],
   upcloud: [

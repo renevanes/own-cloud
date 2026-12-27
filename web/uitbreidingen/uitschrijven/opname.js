@@ -2,7 +2,7 @@
 const HZ = 16_000;
 
 export async function neemOp() {
-  if (!navigator.mediaDevices?.getUserMedia || !window.MediaRecorder) throw new Error("Dit toestel of deze browser kan niet opnemen.");
+  if (!navigator.mediaDevices?.getUserMedia || !window.MediaRecorder) throw new Error("Dit apparaat of deze browser kan niet opnemen.");
   let stroom;
   try { stroom = await navigator.mediaDevices.getUserMedia({ audio: { channelCount: 1, echoCancellation: false, noiseSuppression: true, autoGainControl: true } }); }
   catch (e) { throw new Error(e.name === "NotFoundError" ? "Er is geen microfoon gevonden." : "Je toestel geeft de microfoon niet vrij. Sta de microfoon toe voor deze app of website."); }

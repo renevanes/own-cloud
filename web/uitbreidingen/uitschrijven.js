@@ -73,7 +73,7 @@ function maakUitschrijven({ root, api, esc, melding, delen }) {
     await verwerk(new File([blob], `Gesprek ${op}.${ext}`, { type: blob.type }));
   }
   function kies() {
-    const v = b.venster({ titel: "Opname kiezen", vol: false, html: `<div class="row-actions">${b.knop({ doe: "toestel", icoon: "upload", tekst: "Van dit toestel" })}${b.knop({ doe: "cloud", icoon: "map", tekst: "Uit Bestanden" })}</div><input type="file" accept="audio/*,video/*" hidden>`, doen: {
+    const v = b.venster({ titel: "Opname kiezen", vol: false, html: `<div class="row-actions">${b.knop({ doe: "toestel", icoon: "upload", tekst: "Van dit apparaat" })}${b.knop({ doe: "cloud", icoon: "map", tekst: "Uit Bestanden" })}</div><input type="file" accept="audio/*,video/*" hidden>`, doen: {
       toestel: () => v.form.querySelector("input[type=file]").click(),
       cloud: () => { v.dicht(); delen.bijlagen.uitBestanden("Opname kiezen", async ([f]) => { await uitCloud(f.id, f.naam); }); },
     } });
