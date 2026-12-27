@@ -209,7 +209,7 @@ test("importeren via de browser: hervatbare upload, Takeout-zips over meerdere b
 test("tijdmachine op een losse server legt uit wat er nodig is", async () => {
   const r = (await call("GET", "/api/timemachine")).json();
   assert.equal(r.available, false);
-  assert.match(r.reason, /beheerconsole/);
+  assert.match(r.reason, /Beheer/);
 });
 
 test("app koppelen: de QR-code is alleen voor wie is ingelogd", async () => {

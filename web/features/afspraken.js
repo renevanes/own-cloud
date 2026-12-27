@@ -5,9 +5,9 @@
 import { icoon } from "/shared/iconen.js";
 
 const LAAG = { dienst: "je aanbieder", cloud: "de eigenaar van de cloud", groep: "een groep waar je in zit" };
-/** Een onderdeel (Uitbreidingen) staat aan of uit; iets anders mag of mag niet. */
-const WOORD = [["Mag", "Mag niet"], ["Aan", "Uit"]];
-const heet = (i, w) => (i.keuzes ? i.keuzes.find(([k]) => k === w)?.[1] ?? String(w) : i.soort === "aan" ? WOORD[i.elders ? 1 : 0][w ? 0 : 1] : String(w));
+/** Een onderdeel (Uitbreidingen) staat aan of uit; iets anders mag of mag niet, of is ja of nee. */
+const WOORD = [["Mag", "Mag niet"], ["Aan", "Uit"], ["Ja", "Nee"]], JA_NEE = ["tweede-stap", "vrij-bezet"];
+const heet = (i, w) => (i.keuzes ? i.keuzes.find(([k]) => k === w)?.[1] ?? String(w) : i.soort === "aan" ? WOORD[i.elders ? 1 : JA_NEE.includes(i.id) ? 2 : 0][w ? 0 : 1] : String(w));
 /** Het veld waarin je kiest wat het wordt. */
 function veld(esc, i, w) {
   if (i.soort === "getal" && !i.keuzes) return `<input name="waarde" type="number" required value="${esc(w)}">`;

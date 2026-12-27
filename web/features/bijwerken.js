@@ -70,7 +70,7 @@ function maak({ esc }) {
       ${i ? rij("Begonnen", `Om ${tijd(cloud.sinds)}, ${minuten(duur)} bezig`) : ""}
       ${i ? rij("Duurt meestal", i.meestal ? minuten(i.meestal) : "5 tot 10 minuten") : ""}
       ${weg ? "" : i?.servers ? i.servers.map((s) => rij(esc(s.naam), SERVER[s.stand])).join("") : i?.totaal > 1 ? rij("Servers", `${i.klaar} van ${i.totaal} klaar`) : ""}
-      ${rij("Wat moet je doen?", doen)}</dl>${i?.servers && !weg ? `<a href="#instellingen/bewaking">Bewaking en beheer</a>` : ""}`;
+      ${rij("Wat moet je doen?", doen)}</dl>${i?.servers && !weg ? `<a href="#instellingen/bewaking">Bewaking</a>` : ""}`;
   }
   /** Weggetikt blijft weg, tot er iets anders aan de hand is. */
   const cloudSoort = () => `${cloud.stand}:${cloud.info?.versie ?? ""}:${cloud.stand === "weg" ? wegLang() : traag()}`;

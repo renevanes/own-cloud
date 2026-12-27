@@ -32,7 +32,6 @@
  "Prijzen komen van de aanbieder zelf, bij de meeste zonder btw.": "Prices come from the provider itself, mostly without VAT.",
  "Je cloud heeft nog geen sleutel om zelf servers te maken.": "Your cloud doesn't have a key yet to create servers itself.",
  "Kies een profiel": "Choose a profile",
- "{0} <a>Mijn clouds</a>": "{0} <a>My clouds</a>",
  "Je cloud gaat aan de slag. Je krijgt een melding als het klaar is.": "Your cloud is getting to work. You'll get a notification when it's done.",
  "Tegengehouden. Je cloud doet dit niet vanzelf.": "Held back. Your cloud won't do this by itself.",
  "Stoppen? De nieuwe servers gaan weer weg en alles blijft zoals het was.": "Stop? The new servers go away again and everything stays as it was.",
@@ -71,5 +70,6 @@
  "<b>Je cloud kost daarna ongeveer {0} per maand</b>, nu {1}.{2}": "<b>Your cloud will then cost about {0} per month</b>, now {1}.{2}",
  "De back-up {0} bij {1} wordt niet meer gebruikt, maar kost nog geld. Gooi hem daar weg als je zeker weet dat je hem niet meer nodig hebt. Is hij beveiligd tegen wissen, dan kan dat pas na 30 dagen.{2}": "The backup {0} at {1} is no longer used, but still costs money. Delete it there once you are sure you no longer need it. If it is protected against deletion, that is only possible after 30 days.{2}",
  "Per soort gegevens kiezen, prijzen en uitleg: <a>Soorten opslag</a>.": "Choose per kind of data, see prices and how it works: <a>Storage types</a>.",
- "Opgeslagen. Er verhuist pas iets als je het advies doorvoert.": "Saved. Nothing moves until you carry out the advice."
+ "Opgeslagen. Er verhuist pas iets als je het advies doorvoert.": "Saved. Nothing moves until you carry out the advice.",
+ "{0} <a>Aanbieders</a>": "{0} <a>Providers</a>"
 }

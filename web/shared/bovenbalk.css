@@ -39,6 +39,7 @@ button.versie:hover { color: var(--text); background: none; }
 @media (max-width: 900px) {
   .bovenbalk { display: flex; align-items: center; gap: 0; flex: none; padding: env(safe-area-inset-top) 6px 0 16px; background: var(--bg); border-bottom: 1px solid var(--line); }
   #schermTitel { flex: 1; min-width: 0; margin: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 20px; font-weight: 650; line-height: 1.3; letter-spacing: -.02em; }
+  #schermTitel.lang { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; white-space: normal; overflow-wrap: anywhere; font-size: 16px; line-height: 1.15; }
   #kopTerug { display: grid; place-items: center; width: 40px; min-height: 48px; margin-left: -14px; color: var(--accent); }
   #kopTerug[hidden] { display: none; }
   .bovenbalk .zoek-knop { display: inline-flex; align-items: center; justify-content: center; width: 44px; min-height: 48px; padding: 0; color: var(--muted); }

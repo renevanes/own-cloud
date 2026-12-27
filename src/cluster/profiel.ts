@@ -288,7 +288,7 @@ function zetBeleid(svc: ClusterService, servers: PlanServer[]) {
 function begin(svc: ClusterService, plan: Pick<Plan, "servers" | "erbij" | "weg" | "bedrag"> & Partial<Pick<Plan, "los">>, nu: Staat[], vanzelf: boolean, vorigeKeuze: Voorkeur | null) {
   magBeginnen(svc);
   if (raaktAdres(plan) && !adresVanzelf(svc)) throw fout(409, HAND);
-  for (const s of plan.erbij) if (!svc.cfg.providers[s.provider]) throw fout(409, `Je cloud heeft geen sleutel van ${s.naam} meer. Vul hem in bij Mijn clouds.`);
+  for (const s of plan.erbij) if (!svc.cfg.providers[s.provider]) throw fout(409, `Je cloud heeft geen sleutel van ${s.naam} meer. Vul hem in bij Aanbieders.`);
   svc.db!.transaction(() => {
     const spawn = plan.erbij.map((s) => createJob(svc, "spawn", { kind: s.kind, provider: s.provider, region: s.region, size: s.size, country: s.country, ...schijfKeuze(s) }));
     const w: Werk = { fase: "bij", begonnen: Date.now(), sinds: Date.now(), vanzelf, servers: plan.servers, vorige: nu.map(({ vast: _v, oordeel: _o, ...s }) => s), weg: plan.weg.map((s) => s.nodeId!), los: (plan.los ?? []).map((s) => s.naam), spawn, beleid: svc.getSetting("cluster_policy") ?? null, voorkeur: vorigeKeuze, bedrag: plan.bedrag };
@@ -403,7 +403,7 @@ async function stap(svc: ClusterService, w: Werk) {
   }
   const jobs = (w.remove ?? []).map((id) => taak(svc, id)?.status);
   if (jobs.some((s) => s === "failed")) {
-    const reden = "Een oude server weghalen lukte niet. Hij kan nog geld kosten. Kijk bij Waar draait je cloud.";
+    const reden = "Een oude server weghalen lukte niet. Hij kan nog geld kosten. Kijk bij Servers.";
     naar("mislukt", { fout: reden });
     return bericht("Je cloud aanpassen is niet helemaal gelukt", reden, `mis:${w.begonnen}`);
   }

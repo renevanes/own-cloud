@@ -13,7 +13,7 @@ const SOORT = {
 };
 
 function createInloggen({ api, esc, me, section }) {
-  const root = section("inloggen", "Inloggen met een bedrijfsaccount"), fold = { open: "Bedrijfsaccount" }, dialog = document.createElement("dialog"); dialog.className = "dlg"; dialog.id = "inlogDlg"; document.body.append(dialog);
+  const root = section("inloggen", "Inloggen"), fold = { open: "Bedrijfsaccount" }, dialog = document.createElement("dialog"); dialog.className = "dlg"; dialog.id = "inlogDlg"; document.body.append(dialog);
   const $ = (s) => dialog.querySelector(s), kop = (t) => `<div class="row"><h3 class="grow">${t}</h3><button type="button" class="ghost icoonknop" data-dicht aria-label="Sluiten">${icoon("sluit")}</button></div>`;
   dialog.addEventListener("click", (e) => { if (e.target.closest("[data-dicht]")) dialog.close(); });
   const stuur = (pad, method, body) => api(pad, { method, body });

@@ -8,12 +8,16 @@ function maak() {
   const tekst = (el) => el?.textContent.replace(/\s+/g, " ").trim() ?? "";
   let tab = null;
 
+  /** Een lange titel wordt kleiner en mag over twee regels, in plaats van dat het eind wegvalt. */
+  function past() { titel.classList.remove("lang"); titel.classList.toggle("lang", titel.scrollWidth > titel.clientWidth); }
+  addEventListener("resize", past);
+
   function bij() {
     if (!tab) return;
     const sec = tab === "instellingen" ? instellingen.querySelector(".settings-sec:not([hidden])") : null, diep = !!sec && sec.dataset.sec !== "meer";
     const kop = diep ? sec.querySelector(":scope > h2, :scope > .sec-head h2") : [...$(`#tab-${tab}`).querySelectorAll(":scope > h2, .files-head h2, .deel h2, .deel-bericht h2")].find((h) => !h.closest("[hidden]"));
     const naam = diep ? tekst(kop) || tekst($(`#settingsNav a[data-sec="${sec.dataset.sec}"]`)) : tab === "deel" ? tekst(kop) : tekst($(`.tabs [data-tab="${tab}"] span`));
-    if (titel.textContent !== naam) titel.textContent = naam;
+    if (titel.textContent !== naam) { titel.textContent = naam; past(); }
     kop?.classList.toggle("dubbel", tekst(kop) === naam);
     terug.hidden = !diep;
   }
