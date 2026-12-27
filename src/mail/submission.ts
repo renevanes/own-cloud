@@ -15,6 +15,7 @@ import { extraAdressen } from "../domeinen/index.js";
 import { senderFor, signPrepared } from "./send.js";
 import { enqueuePrepared, processOutbox } from "./outbox.js";
 import { IMAP_FEATURE } from "./imap/server.js";
+import { openVoordeur } from "./voordeur.js";
 import { mailSettings, ownAddress } from "./instellingen.js";
 
 /**
@@ -69,7 +70,7 @@ export function startSubmissionServer(opts: { port?: number; host?: string; inse
   const port = opts.port ?? config.submissionPort;
   const certFile = process.env.TLS_CERT_FILE, keyFile = process.env.TLS_KEY_FILE;
   const haveTls = !!certFile && !!keyFile && fs.existsSync(certFile) && fs.existsSync(keyFile);
-  if (!haveTls && !opts.insecureForTests) { console.log("📭 Versturen vanuit mailprogramma's staat uit: nog geen certificaat"); return null; }
+  if (!haveTls && !opts.insecureForTests) return null;
   const read = () => ({ cert: fs.readFileSync(certFile!), key: fs.readFileSync(keyFile!) });
   const past = perBezoeker(15);
   /** Klopt het app-wachtwoord van deze verbinding nog? Ingetrokken of overal uitgelogd geldt ook voor wie nog verbonden is. */
@@ -86,6 +87,7 @@ export function startSubmissionServer(opts: { port?: number; host?: string; inse
     logger: false,
     maxClients: 50,
     socketTimeout: 120_000,
+    useProxy: !opts.insecureForTests, // de regel met het adres van de bezoeker, die de voordeur er altijd voor zet
     onConnect(session, cb) { cb(geblokkeerd(session.remoteAddress) ? fail("Te veel verkeerde pogingen, probeer het later", 421) : past.erbij(session, session.remoteAddress) ? undefined : fail("Te veel verbindingen tegelijk", 421)); },
     onClose(session) { past.dicht(session); },
     onAuth(auth, session, cb) {
@@ -123,6 +125,13 @@ export function startSubmissionServer(opts: { port?: number; host?: string; inse
     const t = setInterval(() => { try { server.updateSecureContext(read()); } catch { /* volgende keer */ } }, 12 * 3600_000); t.unref();
   }
   server.on("error", (e) => console.error("Verzend-SMTP-fout:", e.message));
-  server.listen(port, opts.host ?? "0.0.0.0", () => console.log(`📤 Versturen vanuit mailprogramma's op poort ${port}`));
-  return server;
+  const klaar = () => console.log(`📤 Versturen vanuit mailprogramma's op poort ${port}`);
+  if (opts.insecureForTests) { server.listen(port, opts.host ?? "0.0.0.0", klaar); return server; }
+  const voor = openVoordeur({ poort: port, host: opts.host, naam: "Verzend-SMTP-fout", binnen: (sock, ip) => {
+    const adres = ip.replace(/^::ffff:(?=\d+\.)/i, "");
+    sock.unshift(Buffer.from(`PROXY ${adres.includes(":") ? "TCP6" : "TCP4"} ${adres} ${sock.localAddress ?? "-"} ${sock.remotePort ?? 0} ${port}\r\n`));
+    server.server.emit("connection", sock);
+  } });
+  voor.server.on("listening", klaar);
+  return { server: voor.server, close: voor.close };
 }

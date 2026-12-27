@@ -127,7 +127,8 @@ export function createMailstart({ api, esc, section, metTerugknop, reloadMail, p
     const d = DOELEN[doel];
     if (doel === "meer" || doel === "alles") return open(() => scherm(doel === "meer" ? "Meer manieren" : "Mail erbij", `<div class="start-tegels">${mag(doel === "meer" ? MEER : [...EERST, ...MEER]).map(tegel).join("")}</div>`));
     if (d.haal) return open(() => vraagAdres(doel));
-    open({ nieuw, samen, bestand: () => bestand("google"), doorsturen, domein, programma }[doel]);
+    if (doel === "programma") { if (dlg.open) naar("instellingen/mailprogramma"); else location.hash = "instellingen/mailprogramma"; return; }
+    open({ nieuw, samen, bestand: () => bestand("google"), doorsturen, domein }[doel]);
   }
 
   // ───────── Zonder iets op te halen ─────────
@@ -161,10 +162,6 @@ export function createMailstart({ api, esc, section, metTerugknop, reloadMail, p
     const staat = scherm("Je eigen domein", `<p>Met een eigen domein houd je je adres. Deze cloud gebruikt nu ${esc(info.domain)}.</p><ol class="howto"><li>Haal eerst je oude mail op. Dat kan terwijl alles nog bij je oude aanbieder binnenkomt.</li>
       <li>Maak hier dezelfde adressen aan.</li><li>Laat als laatste je domein naar deze cloud wijzen. Pas dan komt nieuwe mail hier.</li></ol><p data-bereik></p><div class="row-actions"><button type="button" class="primary" data-doel="over">Oude mail ophalen</button></div>`);
     meldBereik(staat);
-  }
-  function programma() {
-    scherm("In een mailprogramma", `<p>Voeg in je mailprogramma een account toe met ${esc(info.address)} en een app-wachtwoord. Je leest dan dezelfde mail als hier.</p>
-      <p class="muted">Staat er oude mail in dat programma? Die kun je daarna naar je cloud slepen.</p>${gaNaar("instellingen/beveiliging", "App-wachtwoord maken")}`);
   }
 
   // ───────── Een ander postvak ophalen ─────────

@@ -13,6 +13,8 @@ test.beforeEach(async ({ request, page }) => {
   auth = { authorization: `Bearer ${(await (await request.post("/__test/reset")).json()).token}` };
   await page.clock.setFixedTime(nu);
   await page.goto("/"); await page.locator("#password").fill("browser-test-password"); await page.locator("#loginForm button.primary").click(); await expect(page.locator("#tab-vandaag")).toBeVisible();
+  // De balk over de gezondheid en de kaart om je werkomgeving in te stellen komen na het inloggen binnen en schuiven alles omlaag: eerst die, dan pas vegen.
+  await expect(page.locator("#healthBanner")).toBeVisible(); await expect(page.locator("#dagInrichten")).toBeVisible();
 });
 test.afterEach(() => expect(errors).toEqual([]));
 
