@@ -122,5 +122,6 @@
  "{0} staat weer in Bestanden.": "{0} is back in Files.",
  "Dit ging niet open en blijft in je kluis: {0}{1}": "This could not be opened and stays in your vault: {0}{1}",
  "{0} bestanden": "{0} files",
- "De kluis zit in de nieuwste versie van de app. Bij Instellingen, Telefoon vind je Meldingen en updates; daar kun je meteen bijwerken.": "The vault is in the latest version of the app. Under Settings, Phone you find Notifications and updates; you can update there right away."
+ "De kluis zit in de nieuwste versie van de app. Bij Instellingen, Telefoon vind je Meldingen en updates; daar kun je meteen bijwerken.": "The vault is in the latest version of the app. Under Settings, Phone you find Notifications and updates; you can update there right away.",
+ "Oude gegevens": "Old data"
 }
