@@ -26,7 +26,7 @@ function createContactgedrag({ api, esc, me, section, post }, delen) {
       <h3>Wat je van iemand ziet</h3><div class="form">
         ${kies("rondje", "Voor de naam", [["foto", "Foto, of anders de eerste letter"], ["initialen", "Foto, of anders de initialen"], ["letter", "Altijd de eerste letter"], ["niets", "Niets"]])}
         ${kies("regel", "Onder de naam", [["beide", "Mailadres en nummer"], ["mail", "Mailadres"], ["nummer", "Nummer"], ["bedrijf", "Bedrijf"], ["plaats", "Plaats"], ["verjaardag", "Verjaardag"], ["niets", "Niets"]])}
-        ${kies("knop", "Knop achter de naam", [["verwijderen", "Verwijderen"], ["bellen", "Bellen"], ["mailen", "Mailen"], ["niets", "Geen"]], "Alleen in een lijst. Verwijderen kan ook altijd als je een contact opent.")}</div>
+        ${kies("knop", "Knop achter de naam", [["niets", "Geen"], ["bellen", "Bellen"], ["mailen", "Mailen"], ["verwijderen", "Verwijderen"]], "Alleen in een lijst. Verwijderen kan altijd als je een contact opent.")}</div>
       <h3>Lijst of tegels</h3><div class="form">
         ${kies("vorm", "Contacten tonen als", [["lijst", "Lijst"], ["tegels", "Tegels"]])}
         ${kies("ruimte", "Ruimte tussen de regels", [["ruim", "Ruim"], ["compact", "Compact"]])}</div>

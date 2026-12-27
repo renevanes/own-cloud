@@ -72,6 +72,15 @@ test("samenvoegen houdt alles, en is terug te draaien", async () => {
   ok(await call("POST", "/api/contact-dubbel/samen", { ids: [weer[0], "bestaat-niet"] }), 409);
 });
 
+test("een groep die een programma er zelf op zette, zoals Imported, zie je nergens; het contact en je eigen groepen blijven", async () => {
+  schoon(); importVCards([kaart("FN:Anna", "EMAIL:anna@x.test", "CATEGORIES:Imported on 12/27/26,Familie"), kaart("FN:Bram", "EMAIL:bram@x.test", "CATEGORIES:imported"), kaart("FN:Cor", "EMAIL:cor@x.test", "CATEGORIES:Geïmporteerd op 27-12-2026 1,Importeurs")].join(""), 1);
+  const lijst = await alle(), van = (n: string) => lijst.find((c: any) => c.name === n); assert.deepEqual(["Anna", "Bram", "Cor"].map((n) => van(n).details.groepen), [["Familie"], [], ["Importeurs"]]);
+  assert.deepEqual(ok(await call("GET", "/api/mail/groepen")).map((g: any) => g.naam), ["Familie", "Importeurs"]);
+  // Opslaan laat staan wat er op de kaart stond.
+  ok(await call("PUT", `/api/contacts/${van("Anna").id}`, { name: "Anna", details: { ...van("Anna").details, groepen: ["Familie", "Club"] }, revision: 1 }));
+  assert.match(db.prepare("SELECT vcard FROM contacts WHERE name='Anna'").pluck().get() as string, /^CATEGORIES:Imported on 12\/27\/26,Familie,Club\r$/m);
+});
+
 test("groepen: op de kaart, bij samenvoegen, en om in één keer te mailen", async () => {
   schoon(); importVCards([kaart("FN:Anna", "EMAIL:anna@x.test", "CATEGORIES:myContacts,Familie"), kaart("FN:Bram", "EMAIL:bram@x.test")].join(""), 1);
   const bram = (await alle()).find((c: any) => c.name === "Bram"), anna = (await alle()).find((c: any) => c.name === "Anna"); assert.deepEqual(anna.details.groepen, ["Familie"], "wat Google er zelf op zet, tonen we niet");

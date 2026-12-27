@@ -3,7 +3,7 @@
  * wil zien staat in `g`: de keuzes van Hoe Contacten werkt.
  */
 /** Hoe het werkt zolang je niets kiest; hetzelfde als in src/contacten/gedrag.ts. */
-export const STANDAARD = { sorteer: "voornaam", kopjes: "letter", letterbalk: "ja", naam: "voor", bladeren: "blad", vorm: "lijst", rondje: "foto", regel: "beide", knop: "verwijderen", ruimte: "ruim" };
+export const STANDAARD = { sorteer: "voornaam", kopjes: "letter", letterbalk: "ja", naam: "voor", bladeren: "blad", vorm: "lijst", rondje: "foto", regel: "beide", knop: "niets", ruimte: "ruim" };
 
 /** Tellen niet mee bij het sorteren: Jan van der Berg staat bij de B. */
 const TUSSEN = new Set(["van", "de", "der", "den", "het", "'t", "’t", "ter", "ten", "te", "in", "op", "aan", "bij", "tot", "uit", "voor", "von", "zu", "zum", "zur"]);
