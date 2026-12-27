@@ -1,5 +1,19 @@
 [
   {
+    "version": "1.214",
+    "date": "2026-12-27",
+    "changes": [
+      "Wat is er nieuw: elke regel staat nog maar bij één versie. Bij 1.211 en 1.100 stonden regels die al bij een eerdere versie hoorden."
+    ]
+  },
+  {
+    "version": "1.213",
+    "date": "2026-12-27",
+    "changes": [
+      "De schermen van de app en van het beheer staan elk in een eigen bestand. Je ziet er niets van, maar verbeteringen aan verschillende schermen zitten elkaar niet meer in de weg."
+    ]
+  },
+  {
     "version": "1.212",
     "date": "2026-12-27",
     "changes": [
@@ -11,19 +25,8 @@
     "version": "1.211",
     "date": "2026-12-27",
     "changes": [
-      "Nieuw scherm Versleuteling (bij Meer, Jouw account): per onderdeel zie je hoe het op slot zit, wie erbij kan en wat dat voor jou betekent. Ook staat er wat níet op slot zit.",
-      "Je cloud meet zelf of zijn verbindingen bestand zijn tegen quantumcomputers en laat de uitkomst zien.",
-      "Je wachtwoord is beter beschermd als iemand ooit de database steelt. Dat gaat vanzelf bij het inloggen.",
-      "Wachtwoorden van andere postvakken, zoals Gmail, krijgen een eigen slot in je cloud.",
-      "Beide gaan in zodra je niet meer terug kunt naar een versie die dit nog niet kent, meestal na ongeveer een week.",
-      "Een nieuwe server bij Scaleway bewaart al je gegevens voortaan in een versleutelde map. Een losse schijf of een kopie ervan is dan onleesbaar.",
       "Ook je hoofdcloud kan een schone, versleutelde schijf krijgen met behoud van zijn adres; de reserve neemt het zolang over",
       "Een nieuwe of schone server haalt je bestanden sneller terug",
-      "Zet een hele map uit Bestanden op slot in je Kluis: daarna kun alleen jij hem nog openen.",
-      "Je Kluis heeft nu mappen.",
-      "Open je Kluis in een browser met een fysieke sleutel, zoals een YubiKey. Het wachtwoord kan daarna uit.",
-      "Bij Versleuteling kun je kiezen dat mail alleen nog versleuteld weggaat.",
-      "Bij Versleuteling zie je wat er staat ingesteld en of jij dat koos, en kun je van onze standaard afwijken.",
       "Open je Zoeken, dan zie je meteen wat je het laatst zocht en opende. Dat staat alleen op je eigen apparaat; je kunt de lijst wissen of het onthouden uitzetten.",
       "Waar alles staat: bij Lijst zie je meteen al je servers en back-ups. De kaart staat alleen nog op zijn eigen tabblad.",
       "Bij Profiel kies je per aanbieder of je cloud hem mag gebruiken: helemaal, alleen voor servers, alleen voor opslag, of niet",
@@ -1198,8 +1201,6 @@
     "version": "1.100",
     "date": "2026-12-23",
     "changes": [
-      "Eigen Cloud is er nu ook in het Engels. De app volgt de taal van je telefoon of computer, en je kiest zelf een taal bij Instellingen, Weergave en regio.",
-      "Snel toevoegen begrijpt ook Engels, zoals \"tomorrow 3 pm dentist\".",
       "Zoeken vindt nu ook alle schermen en instellingen, ook als je een ander woord gebruikt. Tik op een resultaat en je staat er meteen: het juiste blok gaat open en licht kort op.",
       "Zoeken kijkt nu ook in de tekst van je documenten en mailbijlagen: pdf, Word, Excel, PowerPoint en gewone tekst.",
       "De assistent wijst je de weg in de app, bijvoorbeeld bij \"Waar zet ik meldingen uit?\". Hij zoekt nu ook in je foto's, in wat er in je bestanden staat en in mailbijlagen. Je kiest nog steeds zelf wat hij mag lezen.",
