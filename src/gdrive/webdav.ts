@@ -11,14 +11,13 @@
  * grootte en tijd in dezelfde map; verplaatst aan dezelfde naam, grootte en tijd, als het op de oude plek weg is. Zo komt niets dubbel.
  */
 import crypto from "node:crypto";
-import type { Readable } from "node:stream";
 import { rommel } from "../bestanden/basis.js";
 import { davStatus, heeft, hrefIn, onder, pad, tekst, vraag, wil } from "../davvraag.js";
 import { db } from "../db.js";
-import { fout, registreerKoppeling, type Koppeling, type Velden } from "../koppelingen/basis.js";
+import { fout, registreerKoppeling, type Inhoud, type Koppeling, type Velden } from "../koppelingen/basis.js";
 import { stuurStroom, veiligAdres } from "../veiligophalen.js";
 import { MAP, PAKKET } from "./keuze.js";
-import { bijAanmelden, DaarWeg, Later, netwerk, OPSLAG, registreerLezer, Verlopen, wachttijd, type DriveDing, type Lijst, type Verandering } from "./lezer.js";
+import { bijAanmelden, DaarWeg, gelukt, Later, netwerk, OPSLAG, registreerLezer, stukKop, Verlopen, wachttijd, type DriveDing, type Lijst, type Verandering } from "./lezer.js";
 
 export const OPSLAG_FEATURE = "opslag-bijhouden-v1";
 const MIN = 60_000, UUR = 60 * MIN, DAG = 24 * UUR;
@@ -185,15 +184,15 @@ async function veranderd(k: Koppeling, token: string, o: { alles: boolean }): Pr
 /** Tien minuten als één vraag genoeg is om te zien dat er niets veranderde. Anders tussen een uur en een dag, naar hoeveel mappen er zijn. */
 function elke(token: string | null): number { let t: Token | null = null; try { t = token ? leesToken(token) : null; } catch { /* dan lezen we zo alles opnieuw */ } return !t || t.diep ? 10 * MIN : Math.min(DAG, Math.max(UUR, Math.round((t.n * 20_000) / UUR) * UUR)); }
 
-async function inhoud(k: Koppeling, d: { drive_id: string }): Promise<Readable> {
+async function inhoud(k: Koppeling, d: { drive_id: string }, bereik?: string): Promise<Inhoud> {
   const wie = k.dienst.zin ?? k.dienst.naam, p = padVan(k, d.drive_id); if (!p) throw fout("Dit staat daar niet meer.", 502);
-  let r, adres = await plek(k, p, false); try { r = await k.stroom(adres); } catch (e) { throw netwerk(e, wie); }
+  let r, adres = await plek(k, p, false); try { r = await k.stroom(adres, stukKop(bereik)); } catch (e) { throw netwerk(e, wie); }
   if (r.status >= 300 && r.status < 400 && r.kop.location) {
     // Een ander adres krijgt ons wachtwoord niet.
     r.inhoud.destroy(); const naar = veiligAdres(new URL(r.kop.location, adres).href), zelfde = naar.origin === new URL(adres).origin; adres = naar.href;
-    try { r = zelfde ? await k.stroom(adres) : await stuurStroom(adres); } catch (e) { throw netwerk(e, wie); }
+    try { r = zelfde ? await k.stroom(adres, stukKop(bereik)) : await stuurStroom(adres, { kop: stukKop(bereik) }); } catch (e) { throw netwerk(e, wie); }
   }
-  if (r.status === 200) return r.inhoud;
+  if (gelukt(r.status, bereik)) return r;
   r.inhoud.destroy();
   if (r.status === 401) throw fout("De aanmelding geldt niet meer. Vul een nieuw wachtwoord in.", 401);
   if (r.status === 429) throw new Later(wachttijd(r.kop), wie);
@@ -201,6 +200,8 @@ async function inhoud(k: Koppeling, d: { drive_id: string }): Promise<Readable> 
   if (r.status >= 500) await bekijk(k, await wortelVan(k), 0);
   throw fout(r.status === 404 ? "Dit staat daar niet meer." : r.status === 403 ? `${wie} laat dit niet toe.` : `${wie} gaf een fout (${r.status}).`, 502);
 }
+/** Nextcloud heeft voor elk nummer een vast adres. De andere diensten zeggen niet waar iets in de browser staat. */
+const openDaar = async (k: Koppeling, d: { drive_id: string }) => { const nr = /^f(\d+)(?:~|$)/.exec(d.drive_id)?.[1]; return nr && k.dienst.id === "dav-nextcloud" ? new URL(`index.php/f/${nr}`, nextcloud(k.velden)).href : null; };
 
 // ───────── De diensten ─────────
 
@@ -271,6 +272,6 @@ for (const d of DIENSTEN) {
     ...(d.id === OPSLAG ? { naam: "Opslag", zin: "opslag", merk: "opslag" } : { naam: d.naam, merk: d.naam, bij: OPSLAG }), soort: "cloud.opslagdienst", scherm: "opslagdienst", functie: OPSLAG_FEATURE, export: false, mappenZelf: true, elke,
     wortel: async () => WORTEL,
     beginToken: async (k) => { const { eigen } = await bekijk(k, await wortelVan(k), 0); return JSON.stringify({ e: eigen.etag, v: Date.now(), n: 0, diep: isDiep(eigen) } satisfies Token); },
-    lijst, veranderd, inhoud,
+    lijst, veranderd, inhoud, openDaar,
   });
 }

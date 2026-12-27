@@ -2,22 +2,23 @@
 import crypto from "node:crypto";
 import http from "node:http";
 import type { AddressInfo } from "node:net";
+import { stuurStuk } from "./stuk.js";
 
 export interface NepItem { id: string; name: string; in: string; soort: "bestand" | "map" | "pakket" | "elders"; mime: string; tijd: string; data: Buffer; onveilig?: boolean }
 export type Erbij = (u: URL, req: http.IncomingMessage, rechten: string, geef: (status: number, o: unknown, kop?: object) => void, res: http.ServerResponse) => boolean;
 export async function nepOneDrive(blad = 1000, erbij?: Erbij) {
-  const s = { geheim: "geheim-van-microsoft", toegang: new Set<string>(), vernieuw: new Set<string>(), codes: new Set<string>(), terug: "", scope: "", items: new Map<string, NepItem>(), log: [] as { id: string; weg?: boolean }[], opgehaald: [] as string[], anders: 0, sleutelMee: 0, blad, wie: "ik@werk.test",
+  const s = { geheim: "geheim-van-microsoft", toegang: new Set<string>(), vernieuw: new Set<string>(), codes: new Set<string>(), terug: "", scope: "", items: new Map<string, NepItem>(), log: [] as { id: string; weg?: boolean }[], opgehaald: [] as string[], stukken: [] as string[], anders: 0, sleutelMee: 0, blad, wie: "ik@werk.test",
     /** Zoals het vanaf april 2027 gaat: de inhoud komt meteen terug, zonder doorverwijzing. */ meteen: false,
     /** druk = 429, geen = geen OneDrive, weigert = het tijdelijke adres geeft 401, kapot = het bestand breekt af, verlopen = 410 op de plek waar we waren */
     storing: "" as "" | "druk" | "geen" | "weigert" | "kapot" | "verlopen" };
   let n = 0, klok = Date.parse("2026-01-01T00:00:00Z"); const tijdelijk = new Map<string, NepItem>(), /** Waar een code, toegang of vernieuwing toestemming voor heeft. */ rechten = new Map<string, string>();
-  const beeld = (i: NepItem) => ({ id: i.id, name: i.name, parentReference: { driveId: "d1", id: i.in }, lastModifiedDateTime: "2026-12-01T00:00:00Z", fileSystemInfo: { lastModifiedDateTime: i.tijd }, size: i.data.length,
+  const beeld = (i: NepItem) => ({ id: i.id, name: i.name, webUrl: `https://werk.sharepoint.test/${i.id}`, parentReference: { driveId: "d1", id: i.in }, lastModifiedDateTime: "2026-12-01T00:00:00Z", fileSystemInfo: { lastModifiedDateTime: i.tijd }, size: i.data.length,
     ...(i.soort === "map" ? { folder: { childCount: 1 } } : i.soort === "pakket" ? { package: { type: "oneNote" } } : i.soort === "elders" ? { remoteItem: { id: "x", folder: {} } } : { file: { mimeType: i.mime, hashes: { quickXorHash: crypto.createHash("md5").update(i.data).digest("base64") } } }), ...(i.onveilig ? { malware: {} } : {}) });
   const WORTEL = { id: "wortel", name: "root", root: {}, folder: {} };
   const server = http.createServer((req, res) => {
     const delen: Buffer[] = []; req.on("data", (d: Buffer) => delen.push(d)); req.on("end", () => {
       const u = new URL(req.url!, `http://${req.headers.host}`), geef = (status: number, o: unknown, kop = {}) => { res.writeHead(status, { "content-type": "application/json", ...kop }).end(JSON.stringify(o)); }, nee = (status: number, code: string, kop = {}) => geef(status, { error: { code, message: code } }, kop);
-      const stuur = (i: NepItem) => { if (s.storing === "kapot") { res.writeHead(200, { "content-length": String(i.data.length + 10) }); res.write(i.data); return void setTimeout(() => res.destroy(), 20); } res.writeHead(200, { "content-type": i.mime }).end(i.data); };
+      const stuur = (i: NepItem) => { if (s.storing === "kapot") { res.writeHead(200, { "content-length": String(i.data.length + 10) }); res.write(i.data); return void setTimeout(() => res.destroy(), 20); } stuurStuk(req, res, i.data, i.mime, s.stukken); };
       if (u.pathname === "/token") {
         const f = new URLSearchParams(Buffer.concat(delen).toString()); if (f.get("client_id") !== "app-1" || f.get("client_secret") !== s.geheim) return geef(401, { error: "invalid_client" });
         if (f.get("grant_type") === "authorization_code") { if (!s.codes.delete(f.get("code")!) || f.get("redirect_uri") !== s.terug) return geef(400, { error: "invalid_grant" }); }
@@ -44,6 +45,7 @@ export async function nepOneDrive(blad = 1000, erbij?: Erbij) {
         const van = Number(token?.slice(1) ?? 0), alle = [...s.items.values()];
         return geef(200, { value: [...(van ? [] : [WORTEL]), ...alle.slice(van, van + s.blad).map(beeld)], ...(van + s.blad < alle.length ? { "@odata.nextLink": link(`l${van + s.blad}`) } : { "@odata.deltaLink": link(`d${s.log.length}`) }) });
       }
+      const een = /^\/items\/([^/]+)$/.exec(pad), dit = een && s.items.get(decodeURIComponent(een[1])); if (dit) return geef(200, beeld(dit));
       const m = /^\/items\/([^/]+)\/(children|content)$/.exec(pad), id = m && decodeURIComponent(m[1]); if (!m || !id) return nee(400, "invalidRequest");
       if (m[2] === "children") return geef(200, { value: [...s.items.values()].filter((i) => i.in === id).map(beeld) });
       const i = s.items.get(id); if (!i || i.soort !== "bestand") return nee(404, "itemNotFound"); s.opgehaald.push(i.name);

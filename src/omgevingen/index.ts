@@ -20,7 +20,7 @@ import type { ZaakDing } from "./zaken.js";
 export const OMGEVINGEN_FEATURE = "omgevingen-v1";
 export const SOORTEN = ["prive", "bedrijf", "samenwerking"] as const;
 export type Soort = (typeof SOORTEN)[number];
-export type DingSoort = "postvak" | "agenda" | "takenlijst" | "bestand" | "adresboek" | "album" | "foto" | "notitie" | "telefoonmap" | "groep";
+export type DingSoort = "postvak" | "agenda" | "takenlijst" | "bestand" | "adresboek" | "album" | "foto" | "notitie" | "telefoonmap" | "elders" | "groep";
 /** Wanneer meldingen mogen komen. Dagen: 0 = zondag. Gaat de tijd over middernacht, dan hoort de nacht bij de dag waarop hij begint. */
 export interface Uren { aan: boolean; van: string; tot: string; dagen: number[] }
 export interface Omgeving { id: number; naam: string; soort: Soort; kleur: string; vast: boolean; uren: Uren }

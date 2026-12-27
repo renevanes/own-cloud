@@ -3,6 +3,8 @@
  * dienst lezen staat in google.ts, onedrive.ts, dropbox.ts en webdav.ts (lezer.ts zegt wat zo'n lezer moet kunnen). Hieronder staat Google; voor de
  * andere geldt hetzelfde.
  *
+ * Of iemand laat alles daar staan en ziet het hier alleen (elders.ts). Dan houden we de lijst wel bij, maar halen we niets op.
+ *
  * Eerst zetten we alles wat er in Drive staat op een rij (alleen namen en datums, gdrive_ding). Daarna bepaalt de keuze (keuze.ts) wat er
  * meekomt, en halen we dat op. Na die eerste keer vragen we alleen nog wat er veranderde.
  *
@@ -41,7 +43,7 @@ const MIN = 60_000, UUR = 60 * MIN;
 const ELKE = 10 * MIN, BEURT = 4 * MIN;
 export const elke = (b: Pick<Bron, "dienst" | "token">) => lezerVan(b).elke?.(b.token) ?? ELKE;
 
-registreerVertrek({ id: "gdrive", naam: "Google Drive, OneDrive en andere opslag bijhouden", eigen: true, tabellen: ["gdrive_ding", "gdrive_bron", "gdrive_bekeken"] });
+registreerVertrek({ id: "gdrive", naam: "Google Drive, OneDrive en andere opslag bijhouden", eigen: true, tabellen: ["gdrive_ding", "gdrive_bron", "gdrive_bekeken", "gdrive_elders"] });
 /** Is het klaar, of staat het stil? De sleutel van de melding zegt welke van de twee. */
 const isKlaar = (m: Rij) => !!m.sleutel?.endsWith(":compleet");
 const bronDoen = (m: Rij) => (isKlaar(m) ? ["Je hoeft niets te doen. Kijk in Bestanden of alles er is."] : ["Lees hierboven wat er in de weg zit en los dat op.", "Daarna gaat het vanzelf verder. Je hoeft niets opnieuw te starten."]);
@@ -53,7 +55,11 @@ registreerSoort({ id: "cloud.onedrive", onderdeel: "cloud", naam: "OneDrive bijh
 registreerSoort({ id: "cloud.opslagdienst", onderdeel: "cloud", naam: "Andere opslag bijhouden", uitleg: "Als alles voor het eerst binnen is, of als het niet verder kan.",
   doen: bronDoen, knop: "Naar je opslag", nu: bronNu });
 
+/** Pas als alle servers dit kennen: een oudere zou de keuze niet zien. */
+export const ELDERS_FEATURE = "elders-v1";
 export interface Bron {
+  /** 1 = alles blijft bij de dienst staan. `aan` is dan 0, zodat ook een oudere versie niets gaat ophalen. */
+  laten: number;
   koppeling_id: string; user_id: number; mapnaam: string; map_id: number | null; keuze: string; aan: number; wortel: string | null; fase: "lijst" | "bij";
   /** De dienst van de koppeling: google-drive, google-drive-gedeeld, onedrive of een uit webdav.ts. */
   dienst: string;
@@ -69,12 +75,13 @@ export function blocked(dienst = "google-drive"): string | null {
   const l = lezerVan({ dienst });
   return bestandenDicht() ?? (runtime.featureMissing(l.functie) ? `Je servers worden nog bijgewerkt. ${l.naam} bijhouden kan zodra alle dataservers de nieuwste versie draaien.` : null);
 }
-const BRON = "SELECT b.*, k.dienst FROM gdrive_bron b JOIN koppelingen k ON k.id = b.koppeling_id";
+export const LATEN = "b.koppeling_id IN (SELECT koppeling_id FROM gdrive_elders)";
+const BRON = `SELECT b.*, k.dienst, ${LATEN} AS laten FROM gdrive_bron b JOIN koppelingen k ON k.id = b.koppeling_id`;
 /** Weg zodra de koppeling weg is. */
 export const bron = (id: string) => db.prepare(`${BRON} WHERE b.koppeling_id = ?`).get(id) as Bron | undefined;
 const zetBron = (id: string, v: Partial<Bron>) => { const n = Object.keys(v); db.prepare(`UPDATE gdrive_bron SET ${n.map((x) => `${x} = ?`).join(", ")} WHERE koppeling_id = ?`).run(...Object.values(v), id); };
 const zetDing = (d: Ding, v: Partial<Ding>) => { const n = Object.keys(v); db.prepare(`UPDATE gdrive_ding SET ${n.map((x) => `${x} = ?`).join(", ")} WHERE koppeling_id = ? AND drive_id = ?`).run(...Object.values(v), d.koppeling_id, d.drive_id); Object.assign(d, v); };
-const dingVan = (id: string, drive: string) => db.prepare("SELECT * FROM gdrive_ding WHERE koppeling_id = ? AND drive_id = ?").get(id, drive) as Ding | undefined;
+export const dingVan = (id: string, drive: string) => db.prepare("SELECT * FROM gdrive_ding WHERE koppeling_id = ? AND drive_id = ?").get(id, drive) as Ding | undefined;
 
 /** Na het aanmelden: alvast kijken wat er is. Ophalen begint pas als iemand het aanzet. */
 bijAanmelden.klaar = (userId, id) => {
@@ -177,6 +184,7 @@ export async function reken(id: string) {
   const kies = kiezer(leesKeuze(b.keuze), b.wortel, (x) => alle.get(x)), zet = db.prepare("UPDATE gdrive_ding SET mee = ?, reden = ? WHERE koppeling_id = ? AND drive_id = ?");
   const anders: Ding[] = []; let n = 0;
   for (const d of alle.values()) { const reden = kies(d), mee = reden ? 0 : 1; if (d.reden !== reden || d.mee !== mee) anders.push({ ...d, reden, mee }); if (++n % 5000 === 0) await adem(); }
+  if (b.laten) db.prepare("UPDATE gdrive_elders SET stand = stand + 1 WHERE koppeling_id = ?").run(id);
   for (let i = 0; i < anders.length; i += 2000) { db.transaction(() => { for (const d of anders.slice(i, i + 2000)) zet.run(d.mee, d.reden, id, d.drive_id); })(); await adem(); }
 }
 
@@ -189,7 +197,7 @@ const bezet = (id: number) => !!db.prepare("SELECT 1 FROM gdrive_ding WHERE file
 /** Takeout maakt van sommige tekens in een naam een streepje. */
 const namen = (naam: string) => [...new Set([netteNaam(naam), netteNaam(naam.replace(/[<>:"/\\|?*&%'#~]/g, "_"))])];
 /** Dropbox zet achter een document van Google of Paper waar het vandaan komt; hier hoort er het achtervoegsel van het echte bestand. */
-const naamVan = (d: Ding) => { const ext = alsBestand(d.soort)?.[1] ?? "", naam = ext ? d.naam.replace(/\.(?:papert?|gdoc|gsheet|gslides)$/i, "") || d.naam : d.naam; return naam.toLowerCase().endsWith(ext) ? naam : naam + ext; };
+export const naamVan = (d: Pick<Ding, "naam" | "soort">) => { const ext = alsBestand(d.soort)?.[1] ?? "", naam = ext ? d.naam.replace(/\.(?:papert?|gdoc|gsheet|gslides)$/i, "") || d.naam : d.naam; return naam.toLowerCase().endsWith(ext) ? naam : naam + ext; };
 
 /** De map hier die bij een map in Drive hoort. Bestaat hij nog niet, dan maken we hem. */
 function mapVoor(b: Bron, id: string | null, diep = 0): number {
@@ -243,7 +251,7 @@ async function haal(b: Bron, k: Koppeling, d: Ding, tmp: string) {
   const ouder = d.file_id === null ? mapVoor(b, d.ouder) : null;
   if (ouder !== null && herken(b, d, ouder)) return;
   try {
-    const { size, sha256, release } = await spoolUpload(await lezerVan(b).inhoud(k, d), tmp, b.user_id, { rij: "gdrive" });
+    const { size, sha256, release } = await spoolUpload((await lezerVan(b).inhoud(k, d)).inhoud, tmp, b.user_id, { rij: "gdrive" });
     try {
       if (d.sha && d.sha !== sha256) throw new Error("Het bestand kwam niet heel aan");
       if (!bron(b.koppeling_id)) return; // intussen ontkoppeld
@@ -300,15 +308,23 @@ async function haalOp(b: Bron, k: Koppeling, tot: number) {
 
 const importLoopt = (user: number) => !!db.prepare("SELECT 1 FROM import_jobs WHERE user_id = ? AND status IN ('queued','running')").get(user);
 /** Aan de beurt: er is nog iets te lezen of te halen, of het is tijd om te kijken. */
-const aanDeBeurt = (b: Bron, nu: number) => b.wacht <= nu && (b.fase === "lijst" || !!b.rekenen || (!!b.aan && (nu - (b.gekeken ?? 0) >= elke(b) || teDoen(b.koppeling_id, nu))));
+const aanDeBeurt = (b: Bron, nu: number) => b.wacht <= nu && (b.fase === "lijst" || !!b.rekenen || moetKijken(b, nu) || (!!b.aan && teDoen(b.koppeling_id, nu)));
+const moetKijken = (b: Bron, nu: number) => (!!b.aan || !!b.laten) && (nu - (b.gekeken ?? 0) >= elke(b) || gevraagd.has(b.koppeling_id));
+/** Iemand kijkt nu naar deze bron. */
+const gevraagd = new Set<string>();
+/** Wat iemand op het scherm heeft moet kloppen: kijk meteen even, als dat bij deze dienst één kleine vraag is en het niet net al gebeurde. */
+export function kijkEven(b: Bron) {
+  if (b.fase !== "bij" || b.fout || elke(b) > ELKE || Date.now() - (b.gekeken ?? 0) < MIN) return;
+  gevraagd.add(b.koppeling_id); gauw();
+}
 
 async function eenBron(b: Bron) {
   const tot = Date.now() + BEURT, id = b.koppeling_id, wie = lezerVan(b);
   try {
     const k = koppeling(b.user_id, id);
     if (b.fase === "lijst" && !await leesLijst(b, k, tot)) return;
-    if (b.aan && Date.now() - (b.gekeken ?? 0) >= elke(b)) {
-      await leesVeranderd(b, k, tot);
+    if (moetKijken(b, Date.now())) {
+      gevraagd.delete(id); await leesVeranderd(b, k, tot);
       // Hier teruggehaald uit de prullenbak: dan houden we het weer bij.
       db.prepare(`UPDATE gdrive_ding SET hier = '' WHERE koppeling_id = ? AND hier = 'weg' AND (file_id IN (SELECT id FROM files WHERE deleted_at IS NULL)
         OR (file_id IS NULL AND ouder IN (SELECT m.drive_id FROM gdrive_ding m JOIN files f ON f.id = m.file_id WHERE m.koppeling_id = ? AND f.deleted_at IS NULL)))`).run(id, id);
@@ -346,7 +362,7 @@ export async function gdriveRonde(): Promise<void> {
 async function ronde() {
   const open = alleLezers().filter((d) => !blocked(d)); if (!runtime.isLeader() || !open.length) return;
   // De koppeling is weggehaald: wat al binnen is blijft staan, de rest hebben we niet meer nodig.
-  for (const t of ["gdrive_ding", "gdrive_bron", ...(runtime.featureMissing(FUNCTIE) ? [] : ["gdrive_bekeken"])]) if (db.prepare(`SELECT 1 FROM ${t} WHERE koppeling_id NOT IN (SELECT id FROM koppelingen) LIMIT 1`).get()) db.prepare(`DELETE FROM ${t} WHERE koppeling_id NOT IN (SELECT id FROM koppelingen)`).run();
+  for (const t of ["gdrive_ding", "gdrive_bron", ...(runtime.featureMissing(FUNCTIE) ? [] : ["gdrive_bekeken"]), ...(runtime.featureMissing(ELDERS_FEATURE) ? [] : ["gdrive_elders"])]) if (db.prepare(`SELECT 1 FROM ${t} WHERE koppeling_id NOT IN (SELECT id FROM koppelingen) LIMIT 1`).get()) db.prepare(`DELETE FROM ${t} WHERE koppeling_id NOT IN (SELECT id FROM koppelingen)`).run();
   const kan = () => (db.prepare(`${BRON} WHERE k.fout IS NULL ORDER BY COALESCE(b.gekeken, 0)`).all() as Bron[]).filter((b) => open.includes(b.dienst) && getUser(b.user_id)?.status === "active" && aanDeBeurt(b, Date.now()));
   if (kan().length) await zwaarRonde("gdrive", async () => { for (const b of kan()) { await eenBron(bron(b.koppeling_id) ?? b); await adem(); } });
 }

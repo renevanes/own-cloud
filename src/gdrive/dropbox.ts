@@ -9,11 +9,10 @@
  * en verplaatsen gelijk blijft. Komt er op dezelfde plek iets met een nieuw nummer (weggegooid en opnieuw neergezet), dan geven we het
  * oude nummer door als `was`, zodat het hier hetzelfde bestand blijft.
  */
-import type { Readable } from "node:stream";
 import { db } from "../db.js";
-import { fout, registreerKoppeling, type Koppeling } from "../koppelingen/basis.js";
+import { fout, registreerKoppeling, type Inhoud, type Koppeling } from "../koppelingen/basis.js";
 import { MAP, PAKKET, soortVoor } from "./keuze.js";
-import { bijAanmelden, Later, leesFout, netwerk, OPSLAG, registreerLezer, Verlopen, wachttijd, type DriveDing, type Lijst, type Verandering } from "./lezer.js";
+import { bijAanmelden, gelukt, Later, leesFout, netwerk, OPSLAG, registreerLezer, stukKop, Verlopen, wachttijd, type DriveDing, type Lijst, type Verandering } from "./lezer.js";
 
 /** Alleen de test zet hier een nagebootste Dropbox neer. */
 export const DROPBOX = { aanmelden: "https://www.dropbox.com/oauth2/authorize", token: "https://api.dropboxapi.com/oauth2/token", basis: "https://api.dropboxapi.com", inhoud: "https://content.dropboxapi.com" };
@@ -142,20 +141,26 @@ async function veranderd(k: Koppeling, token: string): Promise<{ lijst: Verander
   return { lijst: [...[...weg].map((id) => ({ fileId: id, removed: true })), ...er.values()], verder: r.has_more ? r.cursor : null, volgende: r.has_more ? null : r.cursor };
 }
 
-async function inhoud(k: Koppeling, d: { drive_id: string; soort: string }): Promise<Readable> {
-  const haal = async (wat: string, arg: object) => { try { return await k.stroom(`${DROPBOX.inhoud}/2/files/${wat}?arg=${encodeURIComponent(JSON.stringify(arg))}`); } catch (e) { throw netwerk(e, WIE); } };
+async function inhoud(k: Koppeling, d: { drive_id: string; soort: string }, bereik?: string): Promise<Inhoud> {
+  const haal = async (wat: string, arg: object) => { try { return await k.stroom(`${DROPBOX.inhoud}/2/files/${wat}?arg=${encodeURIComponent(JSON.stringify(arg))}`, stukKop(bereik)); } catch (e) { throw netwerk(e, WIE); } };
   const maken = d.soort !== "application/octet-stream", paper = d.soort === soortVoor("markdown");
   let r = await haal(maken ? "export" : "download", { path: d.drive_id, ...(paper ? { export_format: "markdown" } : {}) });
-  if (r.status === 200) return r.inhoud;
+  if (gelukt(r.status, bereik)) return r;
   const tekst = await leesFout(r.inhoud);
   // Is markdown al wat Dropbox uit zichzelf geeft, dan mag je er soms niet apart om vragen.
-  if (paper && r.status === 409 && /invalid_export_format/.test(tekst)) { r = await haal("export", { path: d.drive_id }); if (r.status === 200) return r.inhoud; weiger(r.status, await leesFout(r.inhoud), r.kop); }
+  if (paper && r.status === 409 && /invalid_export_format/.test(tekst)) { r = await haal("export", { path: d.drive_id }); if (gelukt(r.status, bereik)) return r; weiger(r.status, await leesFout(r.inhoud), r.kop); }
   return weiger(r.status, tekst, r.kop);
+}
+
+async function openDaar(k: Koppeling, d: { drive_id: string; is_map: number }) {
+  const p = (await vraag<{ path_display?: string }>(k, "files/get_metadata", { path: d.drive_id })).path_display; if (!p) return null;
+  const adres = (pad: string) => `https://www.dropbox.com/home${pad.split("/").map(encodeURIComponent).join("/")}`, in_ = p.lastIndexOf("/");
+  return d.is_map ? adres(p) : `${adres(p.slice(0, in_))}?${new URLSearchParams({ preview: p.slice(in_ + 1) })}`;
 }
 
 registreerLezer("dropbox", {
   naam: WIE, merk: WIE, bij: OPSLAG, soort: "cloud.opslagdienst", scherm: "opslagdienst", functie: DROPBOX_FEATURE, export: false, mappenZelf: true,
   wortel: async () => WORTEL,
   beginToken: async (k) => (await vraag<{ cursor: string }>(k, "files/list_folder/get_latest_cursor", ALLES)).cursor,
-  lijst, veranderd, inhoud,
+  lijst, veranderd, inhoud, openDaar,
 });

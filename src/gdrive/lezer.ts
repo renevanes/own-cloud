@@ -4,7 +4,7 @@
  * Een lezer kan alleen lezen: bij de dienst zelf verandert of verdwijnt er nooit iets.
  */
 import type { Readable } from "node:stream";
-import type { Koppeling } from "../koppelingen/basis.js";
+import type { Inhoud, Koppeling } from "../koppelingen/basis.js";
 
 /** Een bestand of map bij de dienst. Mappen hebben MAP (keuze.ts) als soort. `versie` verandert zodra de inhoud anders is. */
 export interface DriveDing { id: string; name: string; mimeType: string; parents?: string[]; size?: string | number; modifiedTime?: string; viewedByMeTime?: string; sha256Checksum?: string; versie?: string; trashed?: boolean; capabilities?: { canDownload?: boolean } }
@@ -33,7 +33,10 @@ export interface Lezer {
   lijst: (k: Koppeling, blad: string | null, o?: { in?: string; mappen?: boolean }) => Promise<Lijst>;
   /** `alles`: iemand vroeg erom, dus sla niets over. */
   veranderd: (k: Koppeling, token: string, o: { alles: boolean }) => Promise<{ lijst: Verandering[]; verder: string | null; volgende: string | null }>;
-  inhoud: (k: Koppeling, d: { drive_id: string; soort: string }) => Promise<Readable>;
+  /** Met `bereik` ("bytes=0-99") alleen dat stuk, als de dienst dat kan: zie `gelukt`. Zonder is het altijd het hele bestand. */
+  inhoud: (k: Koppeling, d: { drive_id: string; soort: string }, bereik?: string) => Promise<Inhoud>;
+  /** Waar iemand dit bij de dienst zelf opent, in de browser. `account` is het adres waarmee er is aangemeld. null = we weten geen adres. */
+  openDaar?: (k: Koppeling, d: { drive_id: string; is_map: number }, account: string) => Promise<string | null>;
   /** `veranderd` noemt zelf ook alles wat er in een nieuwe map staat. */
   mappenZelf?: boolean;
   /** Zo lang zit er tussen twee keer kijken (ms). Zonder dit: tien minuten. */
@@ -57,6 +60,11 @@ export class Later extends Error { statusCode = 502; constructor(public seconden
 export class DaarWeg extends Error { statusCode = 404; constructor() { super("Dit staat daar niet meer."); } }
 /** De plek waar we gebleven waren geldt niet meer: de lijst opnieuw lezen. */
 export class Verlopen extends Error {}
+
+/** Het hele bestand, of het stuk waar we om vroegen. 416 = zo groot is het bestand niet. */
+export const gelukt = (status: number, bereik?: string) => status === 200 || (!!bereik && (status === 206 || status === 416));
+/** Wat we meesturen voor een stuk. Zonder inpakken onderweg, want dan klopt de telling niet. */
+export const stukKop = (bereik?: string): Record<string, string> => (bereik ? { Range: bereik, "Accept-Encoding": "identity" } : {});
 
 /** Geen verbinding is niet de schuld van een bestand. Een aanmelding die niet meer geldt gaat wel door als fout. */
 export const netwerk = (e: unknown, wie: string) => ((e as { pakket?: number }).pakket === 401 || (e as { statusCode?: number }).statusCode === 503 ? e : (e as { statusCode?: number }).statusCode ? new Later(300, wie) : e);

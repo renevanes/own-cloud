@@ -8,11 +8,10 @@
  * Downloaden: nu verwijst Microsoft door naar een tijdelijk adres waar je geen sleutel bij mag sturen. Vanaf 1 april 2027 komt de inhoud
  * meteen terug (devblogs.microsoft.com/microsoft365dev, "Pre-authenticated URLs are retiring"). Beide werken hier.
  */
-import type { Readable } from "node:stream";
 import { stuurStroom, veiligAdres } from "../veiligophalen.js";
 import { MAP, PAKKET } from "./keuze.js";
-import { bijAanmelden, Later, leesFout, netwerk, registreerLezer, Verlopen, wachttijd, type DriveDing, type Lijst, type Verandering } from "./lezer.js";
-import { fout, registreerKoppeling, type Koppeling } from "../koppelingen/basis.js";
+import { bijAanmelden, gelukt, Later, leesFout, netwerk, registreerLezer, stukKop, Verlopen, wachttijd, type DriveDing, type Lijst, type Verandering } from "./lezer.js";
+import { fout, registreerKoppeling, type Inhoud, type Koppeling } from "../koppelingen/basis.js";
 
 /** Alleen de test zet hier een nagebootste Microsoft neer. */
 export const MICROSOFT = { aanmelden: "https://login.microsoftonline.com/common/oauth2/v2.0/authorize", token: "https://login.microsoftonline.com/common/oauth2/v2.0/token", basis: "https://graph.microsoft.com" };
@@ -82,23 +81,25 @@ async function veranderd(k: Koppeling, token: string): Promise<{ lijst: Verander
   let r: Blad; try { r = await vraag<Blad>(k, token); } catch (e) { throw (e as { microsoft?: number }).microsoft === 400 ? new Verlopen() : e; }
   return { lijst: laatste(r.value ?? []).map((i) => (i.deleted ? { fileId: i.id, removed: true } : { fileId: i.id, file: ding(i) })), verder: r["@odata.nextLink"] ?? null, volgende: r["@odata.deltaLink"] ?? null };
 }
-async function inhoud(k: Koppeling, d: { drive_id: string }): Promise<Readable> {
-  let r; try { r = await k.stroom(`${MICROSOFT.basis}${V1}/me/drive/items/${encodeURIComponent(d.drive_id)}/content`); } catch (e) { throw netwerk(e, WIE); }
-  if (r.status === 200) return r.inhoud;
+async function inhoud(k: Koppeling, d: { drive_id: string }, bereik?: string): Promise<Inhoud> {
+  let r; try { r = await k.stroom(`${MICROSOFT.basis}${V1}/me/drive/items/${encodeURIComponent(d.drive_id)}/content`, stukKop(bereik)); } catch (e) { throw netwerk(e, WIE); }
+  if (gelukt(r.status, bereik)) return r;
   const naar = r.status >= 300 && r.status < 400 ? r.kop.location : undefined;
   if (!naar) weiger(r.status, await leesFout(r.inhoud), r.kop);
   r.inhoud.destroy();
   // Een tijdelijk adres waar de toestemming al in zit: onze sleutel gaat er nooit heen.
-  let s; try { s = await stuurStroom(veiligAdres(naar).href); } catch (e) { throw netwerk(e, WIE); }
-  if (s.status === 200) return s.inhoud;
+  let s; try { s = await stuurStroom(veiligAdres(naar).href, { kop: stukKop(bereik) }); } catch (e) { throw netwerk(e, WIE); }
+  if (gelukt(s.status, bereik)) return s;
   s.inhoud.destroy();
   if (s.status === 429 || s.status >= 500) throw new Later(wachttijd(s.kop), WIE);
   throw fout("Microsoft gaf dit bestand niet door. We proberen het later opnieuw.", 502);
 }
 
+const openDaar = async (k: Koppeling, d: { drive_id: string }) => (await vraag<{ webUrl?: string }>(k, `${V1}/me/drive/items/${encodeURIComponent(d.drive_id)}?$select=webUrl`)).webUrl ?? null;
+
 registreerLezer("onedrive", {
   naam: "OneDrive", merk: "OneDrive", soort: "cloud.onedrive", scherm: "onedrive", functie: ONEDRIVE_FEATURE, export: false,
   wortel: async (k) => (await vraag<{ id: string }>(k, `${V1}/me/drive/root?$select=id`)).id,
   beginToken: async (k) => { const l = (await vraag<Blad>(k, `${V1}/me/drive/root/delta?token=latest&${VELDEN}`))["@odata.deltaLink"]; if (!l) throw new Later(300, WIE); return l; },
-  lijst, veranderd, inhoud,
+  lijst, veranderd, inhoud, openDaar,
 });
