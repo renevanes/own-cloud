@@ -102,26 +102,26 @@ export async function computerDavRoutes(app: FastifyInstance) {
 
     interface Zet { sha: string; datum: number; stuk?: string }
     const ZET = { sha: { type: "string", pattern: SHA }, datum: integer(0), stuk: string(36) };
-    /** Haalt de inhoud binnen, kijkt of die heel is, en doet dan `klaar` met het bestand op schijf. */
-    async function ontvang(req: FastifyRequest, q: Zet, eigenaar: number, klaar: (tmp: string, size: number) => FileRow) {
+    /** Haalt de inhoud binnen, kijkt of die heel is, en doet dan `klaar` met het bestand op schijf en het kenmerk dat we zelf uitrekenden: daarvan maken we de plek. */
+    async function ontvang(req: FastifyRequest, q: Zet, eigenaar: number, klaar: (tmp: string, size: number, sha256: string) => FileRow) {
       if (q.stuk) {
         const r = rondAf(q.stuk, req.computer!.id);
-        try { if (r.sha256 !== q.sha) throw fail(422, "Het bestand kwam niet heel aan"); return klaar(r.bestand, r.grootte); } finally { gooiWeg(q.stuk); }
+        try { if (r.sha256 !== q.sha) throw fail(422, "Het bestand kwam niet heel aan"); return klaar(r.bestand, r.grootte, r.sha256); } finally { gooiWeg(q.stuk); }
       }
       const dir = uploadDir();
       try {
         const tmp = path.join(dir, "0"), r = await spoolUpload(req.body instanceof Readable ? req.body : Readable.from([]), tmp, eigenaar, { rij: "computers" });
-        try { if (r.sha256 !== q.sha) throw fail(422, "Het bestand kwam niet heel aan"); return klaar(tmp, r.size); } finally { r.release(); }
+        try { if (r.sha256 !== q.sha) throw fail(422, "Het bestand kwam niet heel aan"); return klaar(tmp, r.size, r.sha256); } finally { r.release(); }
       } finally { fs.rmSync(dir, { recursive: true, force: true }); }
     }
     s.put<{ Querystring: Zet & { map: number; naam: string } }>("/dav/computer/nieuw", { schema: { querystring: object({ ...ZET, map, naam: string(240) }, ["sha", "datum", "map", "naam"]) } }, async (req) => {
       const q = req.query, naam = cleanName(q.naam), plek = doel(req, q.map), er = childByName(plek.eigenaar, plek.map, naam);
       if (er && (er.is_folder || er.sha256 !== q.sha)) throw anders(er, "Er staat hier al iets met deze naam");
-      return { rij: rij(await ontvang(req, q, plek.eigenaar, (tmp, size) => {
+      return { rij: rij(await ontvang(req, q, plek.eigenaar, (tmp, size, sha256) => {
         // Een groot bestand duurt lang: mag het nog steeds, en is de naam nog vrij?
         const nu = doel(req, q.map), intussen = childByName(nu.eigenaar, nu.map, naam);
         if (intussen && (intussen.is_folder || intussen.sha256 !== q.sha)) throw anders(intussen, "Er staat hier al iets met deze naam");
-        const r = addFile(tmp, { owner: nu.eigenaar, parent: nu.map, name: naam, size, sha256: q.sha, updated: q.datum });
+        const r = addFile(tmp, { owner: nu.eigenaar, parent: nu.map, name: naam, size, sha256, updated: q.datum });
         if (!r.duplicate) bestandErbij(r.file.id, ik(req));
         return r.file;
       })) };
@@ -129,7 +129,7 @@ export async function computerDavRoutes(app: FastifyInstance) {
     s.put<{ Params: { id: number }; Querystring: Zet & { was: string } }>("/dav/computer/inhoud/:id", { schema: { params: object({ id: nummer }), querystring: object({ ...ZET, was: { type: "string", pattern: SHA } }, ["sha", "datum", "was"]) } }, async (req) => {
       const q = req.query, kijk = () => { const f = mag(req, req.params.id, "write"); if (f.is_folder || (f.sha256 !== q.was && f.sha256 !== q.sha)) throw anders(f); return f; }, f = kijk();
       if (f.sha256 === q.sha) return { rij: rij(f) }; // het vorige antwoord kwam niet aan
-      return { rij: rij(await ontvang(req, q, f.user_id, (tmp, size) => { const nu = kijk(); return addFile(tmp, { owner: nu.user_id, parent: nu.parent_id, name: nu.name, size, sha256: q.sha, updated: q.datum }, true).file; })) };
+      return { rij: rij(await ontvang(req, q, f.user_id, (tmp, size, sha256) => { const nu = kijk(); return addFile(tmp, { owner: nu.user_id, parent: nu.parent_id, name: nu.name, size, sha256, updated: q.datum }, true).file; })) };
     });
 
     s.post<{ Body: { map: number; naam: string } }>("/dav/computer/map", { schema: { body: object({ map, naam: string(240) }, ["map", "naam"]) } }, async (req) => {
