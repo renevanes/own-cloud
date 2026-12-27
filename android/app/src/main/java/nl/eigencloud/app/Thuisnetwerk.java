@@ -50,7 +50,7 @@ final class Thuisnetwerk {
             for (InetAddress a : InetAddress.getAllByName(host)) {
                 if (ThuisAdres.is(a)) return true;
                 if (l == null || a.isLoopbackAddress()) continue;
-                for (RouteInfo r : l.getRoutes()) if (!r.isDefaultRoute() && !r.hasGateway() && r.matches(a)) return true; // zelfde netwerk, ook met een IPv6-adres van internet
+                for (RouteInfo r : l.getRoutes()) if (!r.isDefaultRoute() && (r.getGateway() == null || r.getGateway().isAnyLocalAddress()) && r.matches(a)) return true; // zelfde netwerk, ook met een IPv6-adres van internet
             }
         } catch (UnknownHostException e) { /* geen adres: dan is er ook niets te vragen */ }
         return false;
