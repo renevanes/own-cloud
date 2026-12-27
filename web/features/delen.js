@@ -7,6 +7,7 @@ const RECHTEN = {
   tasklist: ["Alleen bekijken", "Samen wijzigen"], note: ["Alleen bekijken", "Samen wijzigen"],
 };
 
+const CLOUD = new Set(["calendar", "tasklist"]); // zie SOORTEN in src/verbonden/schaduw.ts
 const GAST = new Set(["file", "tasklist", "calendar", "album"]); // zie VOOR_GASTEN in src/inlogregels.ts
 /** Tot en met: die hele dag telt nog mee. */
 const eindeVanDag = (dag) => { const d = new Date(`${dag}T00:00`); d.setDate(d.getDate() + 1); return d.getTime() - 1; };
@@ -16,7 +17,7 @@ let gasten = () => null;
 export const zetGasten = (f) => { gasten = f; };
 
 /**
- * Delen met mensen in dezelfde cloud: wie erbij kan, iemand uitnodigen en het delen stoppen. Voor een bestand of map ("file"),
+ * Delen met mensen in deze cloud, en met wie je kent in een andere cloud (verbonden.js): wie erbij kan, iemand uitnodigen en het delen stoppen. Voor een bestand of map ("file"),
  * een agenda ("calendar"), een album ("album"), een takenlijst ("tasklist"), een adresboek ("addressbook") of een notitie ("note"); `samen` = mag de ander ook wijzigen.
  */
 export function createMensen({ api, esc, me, dialog, open, changed }) {
@@ -25,16 +26,17 @@ export function createMensen({ api, esc, me, dialog, open, changed }) {
     const [all, everyone] = await Promise.all([api("/api/sharing"), api("/api/sharing/people")]);
     if (vorige && !(dialog.open && vorige.isConnected)) return; // intussen gesloten, of er staat al iets anders in het venster
     const now = all.filter((s) => s.kind === kind && s.resource_id === id && s.beheer && s.member_id !== me().id), [read, write] = RECHTEN[kind];
-    const others = everyone.filter((p) => !now.some((s) => s.member_id === p.id && s.status !== "declined"));
+    const others = everyone.filter((p) => (!p.cloud || p.soorten.includes(kind)) && !now.some((s) => s.member_id === p.id && s.status !== "declined"));
     const state = { invited: ", nog niet aangenomen", declined: ", afgewezen" };
-    open(`<div class="row"><h3 class="grow">Delen met iemand in je cloud</h3><button type="button" class="ghost icoonknop" data-close aria-label="Sluiten">${icoon("sluit")}</button></div><p class="muted">${esc(naam)}</p>
+    open(`<div class="row"><h3 class="grow">Delen met iemand</h3><button type="button" class="ghost icoonknop" data-close aria-label="Sluiten">${icoon("sluit")}</button></div><p class="muted">${esc(naam)}</p>
       <ul class="files-acts">${now.map((s) => `<li class="deel-rij"><span class="grow"><b>${esc(s.member ?? "Onbekend")}</b><small>${esc((s.role === "write" ? write : read) + (state[s.status] ?? "") + (s.tot ? `, tot en met ${new Date(s.tot).toLocaleDateString("nl-NL", { day: "numeric", month: "long", year: "numeric" })}` : ""))}</small></span><button type="button" class="ghost danger" data-weg="${esc(s.id)}">${s.status === "accepted" ? "Stoppen" : "Intrekken"}</button></li>`).join("")}</ul>
-      ${others.length ? `<form><label>Met wie?<select name="member">${others.map((p) => `<option value="${esc(p.address)}">${esc(p.name)} (${p.groep ? "groep" : `${p.gast ? "gast, " : ""}${esc(p.address)}`})</option>`).join("")}</select></label><label>Wat mag die persoon?<select name="role"><option value="read">${read}</option>${samen ? `<option value="write">${write}</option>` : ""}</select></label><label>Tot en met (leeg is zonder einde)<input name="tot" type="date" min="${vandaag()}"></label><p class="error" role="alert"></p><div class="row"><span class="grow"></span><button class="primary">Uitnodigen</button></div></form>`
-        : `<p>${everyone.length ? "Je deelt dit al met iedereen in je cloud." : `Er is nog niemand anders in je cloud.${me().owner ? "" : " De eigenaar kan iemand toevoegen."}`}</p><p class="error" role="alert"></p>${everyone.length || !me().owner ? "" : '<div class="row"><span class="grow"></span><a class="btn primary" href="#instellingen/gebruikers" data-close>Iemand toevoegen</a></div>'}`}`);
+      ${others.length ? `<form><label>Met wie?<select name="member">${others.map((p) => `<option value="${esc(p.address)}">${esc(p.name)} (${p.groep ? "groep" : p.cloud ? `andere cloud, ${esc(p.cloud)}` : `${p.gast ? "gast, " : ""}${esc(p.address)}`})</option>`).join("")}</select></label><label>Wat mag die persoon?<select name="role"><option value="read">${read}</option>${samen ? `<option value="write">${write}</option>` : ""}</select></label><label>Tot en met (leeg is zonder einde)<input name="tot" type="date" min="${vandaag()}"></label><p class="error" role="alert"></p><div class="row"><span class="grow"></span><button class="primary">Uitnodigen</button></div></form>`
+        : `<p>${everyone.some((p) => !p.cloud) ? "Je deelt dit al met iedereen in je cloud." : `Er is nog niemand anders in je cloud.${me().owner ? "" : " De eigenaar kan iemand toevoegen."}`}</p><p class="error" role="alert"></p>${everyone.some((p) => !p.cloud) || !me().owner ? "" : '<div class="row"><span class="grow"></span><a class="btn primary" href="#instellingen/gebruikers" data-close>Iemand toevoegen</a></div>'}`}`);
     if (me().gasten && GAST.has(kind)) {
       dialog.insertAdjacentHTML("beforeend", `<div class="row"><button type="button" class="link" data-gast>Nodig iemand van buiten uit</button></div>`);
       $("[data-gast]").onclick = () => { dialog.close(); gasten().nodigUit({ kind, id, naam, samen, rechten: [read, write] }, changed); };
     }
+    if (CLOUD.has(kind) && !me().gast) dialog.insertAdjacentHTML("beforeend", `<div class="row"><a class="link" href="#instellingen/verbonden" data-close>Iemand met een andere cloud</a></div>`);
     const hier = $("ul"), again = () => people({ kind, id, naam, samen, vorige: hier });
     const form = $("form");
     // Een groep hoeft niets aan te nemen: die kan er meteen bij.

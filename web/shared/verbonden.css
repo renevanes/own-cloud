@@ -1,0 +1,8 @@
+/* Andere clouds (features/verbonden.js). Aannemen en Afwijzen onder de tekst: naast elkaar past dat niet op een telefoon. */
+.cloud-vraag { flex-wrap: wrap; }
+.cloud-vraag > .grow { flex: 1 0 100%; }
+#verbondenDlg h4 { margin: 12px 0 2px; font-size: 15px; }
+#verbondenDlg .files-acts { margin: 0 0 8px; }
+#verbondenDlg .row { flex-wrap: wrap; }
+#verbondenDlg .row + .row { margin-top: 8px; }
+[data-sec="verbonden"] > .error:empty { display: none; }

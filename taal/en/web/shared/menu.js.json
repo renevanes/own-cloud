@@ -80,7 +80,6 @@
  "Extra onderdelen aan- of uitzetten": "Turn extra parts on or off",
  "Koppelingen": "Connections",
  "Koppelen en uitbreiden": "Connect and extend",
- "Andere diensten en programma's": "Other services and programs",
  "Laat een ander programma bij je gegevens": "Let another program use your data",
  "Seintjes": "Signals",
  "Een ander programma hoort wat er verandert": "Another program hears what changes",
@@ -208,5 +207,8 @@
  "Volgorde, letters en wat je ziet": "Order, letters and what you see",
  "Contacten van Google en andere diensten": "Contacts from Google and other services",
  "Nieuwe komen vanzelf mee": "New ones come along automatically",
- "Wat alles kost bij je aanbieders": "What everything costs at your providers"
+ "Wat alles kost bij je aanbieders": "What everything costs at your providers",
+ "Andere clouds, diensten en programma's": "Other clouds, services and programs",
+ "Andere clouds": "Other clouds",
+ "Delen met iemand die een eigen cloud heeft": "Share with someone who has their own cloud"
 }

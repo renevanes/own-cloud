@@ -13,6 +13,7 @@ import { soort } from "./soorten.js";
 import { vertaalBericht } from "../taal/berichten.js";
 import { taalVoor } from "../taal/gebruiker.js";
 import { kindStil } from "../gezin/stil.js";
+import { isSchaduw } from "../verbonden/schaduw.js";
 export { registreerSoort } from "./soorten.js";
 export type { Nu, Rij } from "./soorten.js";
 
@@ -52,7 +53,7 @@ export function meld(userId: number, soortId: string, b: Bericht, now = Date.now
   const s = soort(soortId);
   if (!s) throw new Error(`Onbekende soort melding: ${soortId}`);
   try {
-    if (!runtime.isLeader() || blocked() || getUser(userId)?.status !== "active" || (s.eigenaar && userId !== OWNER_ID)) return false;
+    if (!runtime.isLeader() || blocked() || getUser(userId)?.status !== "active" || (s.eigenaar && userId !== OWNER_ID) || isSchaduw(userId)) return false;
     const taal = b.vertaald ? "nl" : taalVoor(userId), los = { los: !!b.eigen }, titel = vertaalBericht(taal, b.titel, los), tekst = vertaalBericht(taal, b.tekst ?? "", los);
     const i = lees(userId), k = keuze(i, s), aan = i.aan || !!b.proef;
     const telefoon = aan && k.telefoon, computer = aan && k.computer;

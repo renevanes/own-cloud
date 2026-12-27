@@ -66,5 +66,7 @@
  "Noodhulp deed iets": "Emergency helper did something",
  "Koppeling toegevoegd": "Connection added",
  "Koppeling weggehaald": "Connection removed",
- "Opdracht voor een eigen server gemaakt": "Command for an own server created"
+ "Opdracht voor een eigen server gemaakt": "Command for an own server created",
+ "Kennisgemaakt met een andere cloud": "Connected with another cloud",
+ "Verbinding met een andere cloud verbroken": "Disconnected from another cloud"
 }

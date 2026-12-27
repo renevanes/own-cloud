@@ -206,7 +206,7 @@ export function createTaken({ api, esc, me, changed, gezin, omgevingen, verplaat
 
   function editList(l) {
     if (l?.eigenaar) return anderLijst(l);
-    const delen = l ? `<ul class="files-acts"><li><button type="button" class="meer-row" data-deel>${icoon("delen")}<span class="grow">Delen<small>${l.gedeeld ? "Gedeeld met iemand in je cloud" : "Met iemand in je cloud"}</small></span>${icoon("rechts", "chev")}</button></li></ul>` : "";
+    const delen = l ? `<ul class="files-acts"><li><button type="button" class="meer-row" data-deel>${icoon("delen")}<span class="grow">Delen<small>${l.gedeeld ? "Gedeeld met iemand" : "Met iemand in je cloud of een andere cloud"}</small></span>${icoon("rechts", "chev")}</button></li></ul>` : "";
     dialog.className = "dlg"; dialog.innerHTML = `<form><h3>${l ? "Lijst wijzigen" : "Nieuwe lijst"}</h3><label>Naam<input name="naam" required maxlength="100" autocomplete="off" value="${esc(l?.naam ?? "")}" placeholder="Bijvoorbeeld Boodschappen"></label>${delen}<p class="error" role="alert"></p>
       <div class="row">${l ? '<button type="button" class="ghost danger" data-weg>Verwijderen</button>' : ""}<span class="grow"></span><button type="button" class="ghost" data-close>Annuleren</button><button class="primary">Opslaan</button></div></form>`;
     const form = $("form", dialog), fout = $(".error", form);

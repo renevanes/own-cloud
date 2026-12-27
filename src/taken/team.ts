@@ -17,6 +17,7 @@ import { vertaalBericht } from "../taal/berichten.js";
 import { taalVoor } from "../taal/gebruiker.js";
 import { registreerVertrek } from "../vertrek/index.js";
 import { lijstLeden } from "../delen/toegang.js";
+import { isSchaduw } from "../verbonden/schaduw.js";
 import { fail, type TaskRow } from "./basis.js";
 
 export const STANDEN = ["", "bezig", "wacht"] as const;
@@ -40,7 +41,7 @@ const naam = (id: number) => getUser(id)?.name || "Iemand";
 const teamVan = (id: number) => db.prepare("SELECT * FROM taak_team WHERE task_id = ?").get(id) as Team | undefined;
 
 /** Wie een taak in deze lijst kan doen: de eigenaar en wie erin mag schrijven. Bij de lijst van een groep alleen de leden. */
-export const mensenIn = (lijst: number | null, eigenaar: number) => [...(groep(eigenaar) ? [] : [eigenaar]), ...lijstLeden(lijst)];
+export const mensenIn = (lijst: number | null, eigenaar: number) => [...(groep(eigenaar) ? [] : [eigenaar]), ...lijstLeden(lijst)].filter((id) => !isSchaduw(id)); // niet wie in een andere cloud zit (src/verbonden)
 
 /** Wat een scherm erbij wil weten, voor een hele bladzijde taken tegelijk. */
 export function metTeam<T extends { id: number }>(rijen: T[]) {

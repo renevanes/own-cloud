@@ -8,7 +8,7 @@ export const FUNCTIES: Record<string, string> = {
   apps: "Apps van anderen", sleutels: "Sleutels", seintjes: "Seintjes", automatisch: "Automatisch", tijdmachine: "Tijdmachine", opslaggebruik: "Opslag", offline: "Offline op dit apparaat",
   gegevens: "Je gegevens meenemen", overzetten: "Wat mist er nog?", importeren: "Importeren", indeling: "Indeling", weergave: "Weergave en regio",
   werk: "Werk", telefoon: "Telefoon", bewaking: "Bewaking", achtergrond: "Op de achtergrond", kosten: "Kosten", mailgemak: "Handtekening en afwezigheid", mailgedrag: "Hoe Mail werkt", agendagedrag: "Hoe Agenda werkt", contactgedrag: "Hoe Contacten werkt", fotogedrag: "Hoe Foto's werkt", bestandengedrag: "Hoe Bestanden werkt", takengedrag: "Hoe Taken werkt", notitiegedrag: "Hoe Notities werkt", postvakken: "Postvakken",
-  gasten: "Gasten", iedereen: "Ieders veiligheid", inloggen: "Inloggen", klaarzetten: "Klaarzetten", inrichten: "Werkomgeving", bedrijfinrichten: "Je bedrijf inrichten",
+  gasten: "Gasten", verbonden: "Andere clouds", iedereen: "Ieders veiligheid", inloggen: "Inloggen", klaarzetten: "Klaarzetten", inrichten: "Werkomgeving", bedrijfinrichten: "Je bedrijf inrichten",
 };
 /** Een onderdeel met een eigen scherm: deel-pdf. */
 export const DEEL = /^deel-[a-z][a-z-]{1,24}$/;

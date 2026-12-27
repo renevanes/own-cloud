@@ -63,7 +63,6 @@
  "Afwijzen": "Decline",
  "Stoppen": "Stop",
  "Er is nog niets gedeeld.": "Nothing has been shared yet.",
- "Je deelt alleen wat je zelf kiest, met mensen in deze cloud. De ander moet het eerst aannemen.": "You only share what you choose, with people in this cloud. The other person has to accept it first.",
  "Iets delen": "Share something",
  "Een agenda": "A calendar",
  "Open Agenda, kies Agenda's en dan de drie puntjes": "Open Calendar, choose Calendars and then the three dots",
@@ -93,5 +92,6 @@
  "Beveiliging": "Security",
  "Je krijgt één zipbestand met je mail, agenda's, contacten, notities en taken, en al je foto's en bestanden zoals je ze erin zette. Bewerkte foto's en oude versies zitten er ook in. Wachtwoorden en sleutels niet.": "You get one zip file with your mail, calendars, contacts, notes and tasks, and all your photos and files as you put them in. Edited photos and old versions are included too. Passwords and keys are not.",
  "Wat een ander met je deelt, zit er niet in. Je hele cloud verhuizen naar een andere aanbieder doet de eigenaar in de Android-app.": "What others share with you is not included. Moving your whole cloud to another provider is done by the owner in the Android app.",
- "Mail: {0} · Afspraken: {1} · Foto's: {2} · Contacten: {3} · Bestanden: ongeveer {4} MB": "Mail: {0} · Events: {1} · Photos: {2} · Contacts: {3} · Files: about {4} MB"
+ "Mail: {0} · Afspraken: {1} · Foto's: {2} · Contacten: {3} · Bestanden: ongeveer {4} MB": "Mail: {0} · Events: {1} · Photos: {2} · Contacts: {3} · Files: about {4} MB",
+ "Je deelt alleen wat je zelf kiest. De ander moet het eerst aannemen. Heeft iemand een eigen cloud, kijk dan bij <a>Andere clouds</a>.": "You only share what you choose. The other person has to accept it first. If someone has their own cloud, look at <a>Other clouds</a>."
 }
