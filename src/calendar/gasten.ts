@@ -16,6 +16,7 @@ import { vertaalBericht } from "../taal/berichten.js";
 import { taalVoor } from "../taal/gebruiker.js";
 import { streek } from "../taal/index.js";
 import { resourceAccess } from "../delen/toegang.js";
+import { noteerAgenda, organisator } from "../machtigen/agenda.js";
 
 /**
  * Gasten bij je eigen afspraken (iTIP: REQUEST, CANCEL en het antwoord REPLY). Er gaat alleen iets weg als jij in het scherm
@@ -62,7 +63,7 @@ function when(e: EventRow, taal: string): string {
   return day(e.start, tz) === day(e.end, tz) ? `${day(e.start, tz)}, ${time(e.start)} tot ${time(e.end)}` : `${day(e.start, tz)} ${time(e.start)} tot ${day(e.end, tz)} ${time(e.end)}`;
 }
 
-async function mailTo(userId: number, e: EventRow, to: Guest[], all: Guest[], kind: "new" | "changed" | "cancel", sequence: number): Promise<Result> {
+async function mailTo(userId: number, e: EventRow, to: Guest[], all: Guest[], kind: "new" | "changed" | "cancel", sequence: number, door = userId): Promise<Result> {
   const out: Result = { sent: [], closed: [], failed: [] }, me = getUser(userId)!, method = kind === "cancel" ? "CANCEL" : "REQUEST";
   const from = { name: me.name, address: bare(senderFor(userId).from) };
   // Welke taal een gast spreekt weten we niet; wie uitnodigt schrijft in zijn eigen taal.
@@ -74,7 +75,7 @@ async function mailTo(userId: number, e: EventRow, to: Guest[], all: Guest[], ki
       const queued = await enqueueMail({
         to: [g.address], subject: `${zeg(word)}: ${e.title.slice(0, 200)}`, auto: true,
         text: [`${me.name} ${zeg(kind === "cancel" ? "zegt een afspraak af" : kind === "changed" ? "heeft een afspraak gewijzigd" : "nodigt je uit")}: ${e.title}`, "", zeg(when(e, taal)), ...(e.location ? [e.location] : []), ...(e.description ? ["", e.description] : [])].join("\n"),
-        calendar: { method, content: ics(e, kind === "cancel" ? [g] : all, method, sequence, from) },
+        calendar: { method, content: ics(e, kind === "cancel" ? [g] : all, method, sequence, from) }, by: door, soort: "agenda",
       }, userId);
       await processOutbox(queued.id);
       if (db.prepare("SELECT 1 FROM mail_delivery WHERE outbox_id=? AND status='failed'").get(queued.id)) out.failed.push(g.address); else out.sent.push(g.address);
@@ -84,18 +85,19 @@ async function mailTo(userId: number, e: EventRow, to: Guest[], all: Guest[], ki
 }
 
 const eventOf = (id: number | string) => db.prepare("SELECT * FROM events WHERE id=?").get(id) as (EventRow & { user_id: number }) | undefined;
-/** Alleen bij afspraken in je eigen agenda, en niet bij een afspraak waarvoor een ander jou uitnodigde. */
+/** Alleen bij afspraken in je eigen agenda of een die je voor iemand bijhoudt, en niet bij een afspraak waarvoor een ander die persoon uitnodigde. */
 function assertOrganizer(e: (EventRow & { user_id: number }) | undefined, me: number): asserts e is EventRow & { user_id: number } {
-  if (!e || e.user_id !== me) throw bad("Gasten uitnodigen kan alleen bij afspraken in je eigen agenda", 403);
+  if (!e || organisator(e, me) === null) throw bad("Gasten uitnodigen kan alleen bij afspraken in je eigen agenda", 403);
   if (!resourceAccess("calendar", e.calendar_id, me, true)) throw bad("In een agenda die je volgt kun je geen gasten uitnodigen", 403);
   if (e.uid.includes("#")) throw bad("Nodig gasten uit voor de hele reeks, niet voor één keer");
-  if (db.prepare("SELECT 1 FROM mail_invites WHERE user_id=? AND uid=?").get(me, e.uid)) throw bad("Voor deze afspraak ben je zelf uitgenodigd. Alleen de organisator kan gasten toevoegen.", 403);
+  if (db.prepare("SELECT 1 FROM mail_invites WHERE user_id=? AND uid=?").get(e.user_id, e.uid)) throw bad("Voor deze afspraak ben je zelf uitgenodigd. Alleen de organisator kan gasten toevoegen.", 403);
 }
 
 /** Zet de gastenlijst en vertelt ze wat er nieuw is: nieuwe gasten altijd, de anderen alleen als de afspraak veranderde. */
-export async function setGuests(userId: number, eventId: number, wanted: { name: string; address: string }[]): Promise<Result> {
+export async function setGuests(door: number, eventId: number, wanted: { name: string; address: string }[]): Promise<Result> {
   const why = blocked(); if (why) throw bad(why, 409);
-  const e = eventOf(eventId); assertOrganizer(e, userId);
+  const e = eventOf(eventId); assertOrganizer(e, door);
+  const userId = e.user_id;
   const mine = [getUser(userId)?.address.toLowerCase(), bare(senderFor(userId).from)];
   const next = new Map(wanted.filter((g) => !mine.includes(g.address)).map((g) => [g.address, g]));
   if (next.size > MAX) throw bad(`Nodig hooguit ${MAX} gasten uit`);
@@ -109,9 +111,9 @@ export async function setGuests(userId: number, eventId: number, wanted: { name:
     if (changed) db.prepare("UPDATE event_guests SET status='pending' WHERE event_id=?").run(eventId);
   })();
   const all = guestsOf(eventId), results: Result[] = [];
-  results.push(await mailTo(userId, e, gone.filter((g) => g.sent), all, "cancel", sequence));
-  results.push(await mailTo(userId, e, all.filter((g) => !g.sent), all, "new", sequence));
-  if (changed) results.push(await mailTo(userId, e, all.filter((g) => g.sent), all, "changed", sequence));
+  results.push(await mailTo(userId, e, gone.filter((g) => g.sent), all, "cancel", sequence, door));
+  results.push(await mailTo(userId, e, all.filter((g) => !g.sent), all, "new", sequence, door));
+  if (changed) results.push(await mailTo(userId, e, all.filter((g) => g.sent), all, "changed", sequence, door));
   for (const a of results.slice(1).flatMap((r) => r.sent)) db.prepare("UPDATE event_guests SET sent=1 WHERE event_id=? AND address=?").run(eventId, a);
   return { sent: results.flatMap((r) => r.sent), closed: results.flatMap((r) => r.closed), failed: results.flatMap((r) => r.failed) };
 }
@@ -119,8 +121,9 @@ export async function setGuests(userId: number, eventId: number, wanted: { name:
 /** Vlak vóór het verwijderen: onthoudt wie er af te zeggen is. De functie die terugkomt verstuurt het, ná het verwijderen. */
 export function cancelGuests(e: EventRow & { user_id?: number }, userId: number): () => Promise<void> {
   const guests = guestsOf(e.id).filter((g) => g.sent), m = meeting(e.id);
-  if (!guests.length || !m || e.user_id !== userId) return async () => {};
-  return async () => { await mailTo(userId, e, guests, guests, "cancel", m.sequence + 1); };
+  const voor = e.user_id === undefined ? null : organisator({ user_id: e.user_id, calendar_id: e.calendar_id }, userId);
+  if (!guests.length || !m || voor === null) return async () => {};
+  return async () => { await mailTo(voor, e, guests, guests, "cancel", m.sequence + 1, userId); };
 }
 
 /** Een gast antwoordt. Alleen van de gast zelf, en niet op een oudere versie van de afspraak. */
@@ -160,7 +163,7 @@ export function gastenRoutes(app: FastifyInstance) {
       if (!isAddress(address)) throw bad(`Dit is geen e-mailadres: ${g.slice(0, 100)}`);
       return { address, name };
     });
-    const id = Number(req.params.id), result = await setGuests(uid(req), id, wanted);
+    const id = Number(req.params.id), result = await setGuests(uid(req), id, wanted); noteerAgenda(eventOf(id)!.calendar_id, uid(req));
     return { ok: true, ...result, guests: guestsOf(id) };
   });
 }

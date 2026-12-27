@@ -25,7 +25,7 @@ export function zonderHerhaling(tekst: string): string {
   const eigen = (i > 0 ? regels.slice(0, i) : regels).filter((r) => !r.startsWith(">")).join("\n").trim();
   return eigen || tekst;
 }
-const netjes = (t: string) => t.replace(/https?:\/\/\S+/g, "").replace(/[ \t\u00a0]+/g, " ").split("\n").map((r) => r.trim()).filter(Boolean).join("\n").trim();
+export const netjes = (t: string) => t.replace(/https?:\/\/\S+/g, "").replace(/[ \t\u00a0]+/g, " ").split("\n").map((r) => r.trim()).filter(Boolean).join("\n").trim();
 
 interface Bericht1 { id: number; user_id: number; thread_key: string; subject: string | null; from_name: string | null; from_addr: string | null; body_text: string | null; snippet: string | null; date: number }
 function lees(me: number, o: Over, tz: string, taal: string): { tekst: string; bron: Bron } | null {

@@ -1,0 +1,23 @@
+{
+ "Delen met andere clouds": "Sharing with other clouds",
+ "Agenda's en takenlijsten delen met iemand die een eigen cloud heeft. Staat dit uit, dan stopt ook wat er al gedeeld is, tot je het weer aanzet.": "Sharing calendars and task lists with someone who has their own cloud. When this is off, what is already shared stops too, until you turn it back on.",
+ "Iemand met een eigen cloud leerde je kennen, deelt iets met je, doet mee of stopt.": "Someone with their own cloud connected with you, shares something with you, joins or stops.",
+ "Kijk bij Andere clouds wat er gedeeld is.": "See what is shared under Other clouds.",
+ "Klopt er iets niet, verwijder diegene daar dan.": "If something is wrong, remove that person there.",
+ "Andere clouds openen": "Open Other clouds",
+ "Je servers worden nog bijgewerkt. Delen met andere clouds kan daarna.": "Your servers are still being updated. After that you can share with other clouds.",
+ "Delen met andere clouds staat hier uit. De eigenaar van je cloud kan het aanzetten.": "Sharing with other clouds is turned off here. The owner of your cloud can turn it on.",
+ "Kies iemand die je zelf kent": "Choose someone you know yourself",
+ "{0} heeft de verbinding verbroken. Maak opnieuw kennis om weer te delen.": "{0} has disconnected. Connect again to share again.",
+ "Dit kun je nog niet met een andere cloud delen": "You can't share this with another cloud yet",
+ "Je kunt hooguit {0} mensen in andere clouds kennen": "You can know at most {0} people in other clouds",
+ "Je hebt al {0} links klaarstaan. Trek er eerst een in.": "You already have {0} links ready. Revoke one first.",
+ "Dit is geen link om kennis te maken. Kopieer de hele link.": "This is not a link to connect. Copy the whole link.",
+ "Deze link is van je eigen cloud. Geef hem aan iemand met een andere cloud.": "This link is from your own cloud. Give it to someone with another cloud.",
+ "Deze link werkt niet meer. Vraag om een nieuwe.": "This link no longer works. Ask for a new one.",
+ "De andere cloud kan jouw cloud niet bereiken. Controleer of je cloud via internet te openen is.": "The other cloud can't reach your cloud. Check that your cloud can be opened over the internet.",
+ "Kennismaken lukte niet. Probeer het later opnieuw.": "Connecting did not work. Try again later.",
+ "Op het nieuwe adres staat een andere sleutel": "The new address has a different key",
+ "Kennisgemaakt met een andere cloud": "Connected with another cloud",
+ "Verbinding met een andere cloud verbroken": "Disconnected from another cloud"
+}

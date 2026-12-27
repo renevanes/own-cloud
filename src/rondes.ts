@@ -15,6 +15,7 @@ import { purgeVersies } from "./bestanden/versies.js";
 import { bijhoudenRonde } from "./bijhouden/index.js";
 import { drainBoekhouden } from "./boekhouden/index.js";
 import { volgRonde } from "./calendar/volgen.js";
+import { machtigRonde } from "./machtigen/index.js";
 import { eindeRonde } from "./delen/einde.js";
 import { erbijRonde } from "./delen/erbij.js";
 import { drainDocumenten } from "./documenttekst.js";
@@ -49,6 +50,7 @@ import { installSeintjes } from "./platform/veranderd.js";
 import { openLijstjes } from "./taken/herhaal.js";
 import { drainReminders, purgeTaken } from "./taken/store.js";
 import { zetKlaar } from "./wegwijzer/index.js";
+import { verbondenRonde } from "./verbonden/ronde.js";
 import { contactRonde } from "./werk/klanten.js";
 import { weekRonde } from "./werk/week.js";
 
@@ -64,6 +66,7 @@ export function vasteRondes(app: FastifyInstance) {
   elke(app, 10 * SEC, "automatisch", () => automatischRonde());
   elke(app, 10 * SEC, "nieuwsbrieven", () => leesNieuwsbrieven());
   elke(app, 10 * SEC, "import", () => drainImports());
+  elke(app, 10 * SEC, "andere clouds", () => verbondenRonde());
   elke(app, 10 * SEC, "fotoverwerking", () => zwaarRonde("fototekst", () => drainMedia()));
   elke(app, 10 * SEC, "scans", () => zwaarRonde("scans", () => drainScans()));
   elke(app, 10 * SEC, "documenten", () => zwaarRonde("documenten", () => drainDocumenten()));
@@ -72,6 +75,7 @@ export function vasteRondes(app: FastifyInstance) {
   elke(app, 15 * SEC, "meldingen", () => meldRonde());
   elke(app, 15 * SEC, "erbij in iets gedeelds", () => erbijRonde());
   elke(app, 15 * SEC, "einde van delen", () => eindeRonde());
+  elke(app, 15 * SEC, "namens een ander", () => machtigRonde());
   elke(app, 15 * SEC, "inkoop", () => drainInkoop());
   elke(app, 15 * SEC, "papieren", () => drainPapieren());
   elke(app, 30 * SEC, "bijhouden", () => bijhoudenRonde());
