@@ -135,6 +135,28 @@ test("veel tegelijk weg: eerst vragen, terugzetten kan, en anders gaat het naar 
   const weg = fs.readdirSync(plek(".eigencloud/weg"), { recursive: true }).filter((p) => String(p).includes("stuk ")); assert.equal(weg.length, 60, "hier nog te vinden bij Weggehaald");
 });
 
+test("een map van deze computer erbij, en een map die een ander deelt om te bekijken", async () => {
+  const docs = path.join(thuis, "Documenten"); fs.mkdirSync(path.join(docs, "Belasting"), { recursive: true }); fs.writeFileSync(path.join(docs, "Belasting", "2026.txt"), "aangifte");
+  await assert.rejects(pc("erbij", { map: 0, pad: path.join(hier, "Ander") }), /binnen/); await assert.rejects(pc("erbij", { nieuw: "Alles", pad: thuis }), /geenmap|binnen/);
+  const voor = (await daar()).size;
+  await pc("erbij", { nieuw: "Documenten", pad: docs }); await tot("documenten in de cloud", async () => (await daar()).get("Documenten/Belasting/2026.txt")?.sha256 === sha("aangifte"));
+  assert.ok(!fs.existsSync(plek("Documenten")), "niet nog een keer in de grote map"); assert.equal((await daar()).size, voor + 3);
+  // Iemand anders in de cloud deelt een map, alleen om te bekijken.
+  await web("POST", "/api/users", { name: "Piet", localpart: "piet", password: "piet-wachtwoord", invite: false });
+  const mij = token; token = (await web("POST", "/api/login", { user: "piet", password: "piet-wachtwoord" })).token;
+  const map = await cloudMap("Van Piet"); await stuur("plan.txt", "plan van Piet", map);
+  const deel = await web("POST", "/api/sharing", { kind: "file", resourceId: map, member: "rene", role: "read" }); const piet = token; token = mij; await web("POST", `/api/sharing/${deel.id}/respond`, { accept: true });
+  const g = (await pc("mappen?in=0")).gedeeld; assert.deepEqual(g.map((x: { naam: string; schrijven: boolean }) => [x.naam, x.schrijven]), [["Van Piet", false]]);
+  const samen = path.join(thuis, "Gedeeld in Eigen Cloud", "Van Piet"); await pc("erbij", { map, pad: samen });
+  await tot("plan van Piet hier", () => fs.readFileSync(path.join(samen, "plan.txt"), "utf8") === "plan van Piet");
+  fs.writeFileSync(path.join(samen, "van mij.txt"), "blijft hier"); await tot("alleen hier", async () => (await pc("stand")).paren.find((p: { map: number }) => p.map === map)?.alleenHier === 1);
+  token = piet; const id = (await daar()).get("Van Piet/plan.txt")!.id; await stuur("plan.txt", "nieuw plan", undefined, id); token = mij;
+  await tot("nieuw plan hier", () => fs.readFileSync(path.join(samen, "plan.txt"), "utf8") === "nieuw plan"); assert.ok(![...(await daar()).keys()].some((p) => p.includes("van mij")));
+  for (const p of (await pc("stand")).paren.slice(1)) await pc("eraf", { paar: p.id });
+  assert.ok(fs.existsSync(path.join(samen, "plan.txt")) && fs.existsSync(path.join(docs, "Belasting/2026.txt")), "stoppen met een map haalt niets weg");
+  token = piet; await web("DELETE", `/api/bestanden/${map}`); token = mij; await web("DELETE", `/api/bestanden/${(await daar()).get("Documenten")!.id}`);
+});
+
 test("de hele map weg is geen opdracht om de cloud leeg te maken", async () => {
   await stopProgramma(); const was = (await daar()).size; fs.renameSync(hier, `${hier} weg`); await startProgramma();
   await tot("gemerkt", async () => (await pc("stand")).paren[0].probleem === "mapweg"); assert.equal((await daar()).size, was);

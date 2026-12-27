@@ -54,6 +54,7 @@
   "Je bestanden staan dan in een gewone map, zonder iets te installeren. Het werkt alleen met internet. Je krijgt er een apart wachtwoord voor, dat alleen bij je bestanden kan.": "Your files then appear in an ordinary folder, without installing anything. It only works with internet. You get a separate password for it, which can only reach your files.",
   "Deze computer koppelen?": "Link this computer?",
   "{0} krijgt een eigen sleutel en kan dan bij je bestanden. Bij je mail, agenda en foto's kan hij niet.": "{0} gets its own key and can then reach your files. It cannot reach your mail, calendar or photos.",
-  "Klikte je niet zelf net op Verder in het programma Eigen Cloud? Sluit dit dan.": "Did you not just click Continue in the Eigen Cloud program yourself? Then close this.",
-  "Log in om je computer te koppelen.": "Sign in to link your computer."
+  "Klikte je niet zelf net op Verder in het programma Eigen Cloud? Sluit dit dan.": "Did you not just click Next in the Eigen Cloud program yourself? Then close this.",
+  "Log in om je computer te koppelen.": "Sign in to link your computer.",
+  "Pauze": "Paused"
 }
