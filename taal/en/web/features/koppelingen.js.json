@@ -32,5 +32,14 @@
  "Vul daar deze code in, log in en geef toestemming. Kom daarna hier terug.": "Enter this code there, sign in and give permission. Then come back here.",
  "Log daar in en geef toegang. Kom daarna hier terug.": "Sign in there and give access. Then come back here.",
  "Wachten tot je bent ingelogd…": "Waiting until you are signed in…",
- "De app bij deze dienst": "The app at this service"
+ "De app bij deze dienst": "The app at this service",
+ "Waar Google toestemming voor vraagt": "What Google asks permission for",
+ "Je lijst met agenda's zien. Dan kun je kiezen welke meekomen.": "See your list of calendars. Then you can choose which ones come along.",
+ "Je afspraken zien. Die komen in je cloud te staan.": "See your events. They will be in your cloud.",
+ "Je contacten zien. Die komen in je adresboek.": "See your contacts. They go into your address book.",
+ "Je taken zien. Die komen bij Taken.": "See your tasks. They go into Tasks.",
+ "Haal je bij Google een vinkje weg, dan komt dat niet mee. De twee voor je agenda horen bij elkaar.": "If you clear a checkbox at Google, that part doesn't come along. The two for your calendar belong together.",
+ "Verwijderd. Google reageerde niet. Trek de toegang van Eigen Cloud nog zelf in bij je Google-account.": "Removed. Google didn't respond. Please also remove Eigen Cloud's access yourself in your Google Account.",
+ "Met een eigen project": "Use your own project",
+ "Zo gaan we om met je gegevens van Google": "How we handle your Google data"
 }

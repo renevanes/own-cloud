@@ -1,6 +1,15 @@
+import { googleKnop } from "/shared/googleknop.js";
 import { icoon } from "/shared/iconen.js";
 
 const SOORT = { boekhouden: ["Boekhouden", "bon"], betalen: ["Betalen", "betaal"], videobellen: ["Videobellen", "film"], bestanden: ["Bestanden", "map"], agenda: ["Agenda's en contacten", "agenda"] };
+
+/** Google vraagt om elk recht apart (src/koppelingen/googlerechten.ts). Hier staat waar het voor is. */
+const RECHTEN = `<details class="fold"><summary>Waar Google toestemming voor vraagt</summary><ul class="feature-list">
+  <li>Je lijst met agenda's zien. Dan kun je kiezen welke meekomen.</li>
+  <li>Je afspraken zien. Die komen in je cloud te staan.</li>
+  <li>Je contacten zien. Die komen in je adresboek.</li>
+  <li>Je taken zien. Die komen bij Taken.</li>
+</ul><p class="muted">Haal je bij Google een vinkje weg, dan komt dat niet mee. De twee voor je agenda horen bij elkaar.</p></details>`;
 
 /** Koppelingen met diensten van buiten (src/koppelingen): zien wat er is ingesteld, er een toevoegen, testen en weghalen. */
 export function createKoppelingen({ api, esc, section }, delen) {
@@ -24,10 +33,10 @@ export function createKoppelingen({ api, esc, section }, delen) {
   const kop = (titel, terug) => `<div class="row">${terug ? `<button type="button" class="ghost icoonknop" data-act="terug" aria-label="Terug">${icoon("links")}</button>` : ""}<h3 class="grow">${esc(titel)}</h3><button type="button" class="ghost icoonknop" data-act="sluit" aria-label="Sluiten">${icoon("sluit")}</button></div>`;
   const open = (html) => { dialog.innerHTML = html; if (!dialog.open) dialog.showModal(); };
   dialog.addEventListener("click", (e) => { if (e.target === dialog || e.target.closest('[data-act="sluit"]')) dialog.close(); else if (e.target.closest('[data-act="terug"]')) kies(); });
-  /** Doet iets op de server, haalt de lijst opnieuw op en sluit het venster. Lukt het niet, dan staat er waarom. */
+  /** Doet iets op de server, haalt de lijst opnieuw op en sluit het venster. Lukt het niet, dan staat er waarom. `werk` geeft een functie terug voor wat er daarna moet, of een andere tekst. */
   async function doe(werk, tekst) {
     const knoppen = [...dialog.querySelectorAll("button")]; knoppen.forEach((b) => { b.disabled = true; }); $(".error").textContent = "";
-    try { const na = await werk(); data = await api("/api/koppelingen"); teken(tekst); if (typeof na === "function") await na(); else dialog.close(); } catch (err) { $(".error").textContent = err.message; } finally { knoppen.forEach((b) => { b.disabled = false; }); }
+    try { const na = await werk(); data = await api("/api/koppelingen"); teken(typeof na === "string" ? na : tekst); if (typeof na === "function") await na(); else dialog.close(); } catch (err) { $(".error").textContent = err.message; } finally { knoppen.forEach((b) => { b.disabled = false; }); }
   }
 
   function kies() {
@@ -44,7 +53,7 @@ export function createKoppelingen({ api, esc, section }, delen) {
     await aanmelden(k);
   }
   const nieuw = (d) => (d.zelfde ? void inloggen(d).catch((err) => {
-    if (d.app) { open(`${kop(d.naam, true)}<p class="error" role="alert"></p><div class="row-actions"><button type="button" class="primary" data-weer>Opnieuw proberen</button></div>`); $("[data-weer]").onclick = () => nieuw(d); } else formulier(d);
+    if (d.app || d.knop) { open(`${kop(d.naam, true)}<p class="error" role="alert"></p><div class="row-actions"><button type="button" class="primary" data-weer>Opnieuw proberen</button></div>`); $("[data-weer]").onclick = () => nieuw(d); } else formulier(d);
     $(".error").textContent = err.message;
   }) : formulier(d));
   /** Bij sommige diensten moet Eigen Cloud zelf eerst één keer worden aangemeld (src/koppelingen/apps.ts). Dat is niets voor een gewone gebruiker. */
@@ -55,7 +64,7 @@ export function createKoppelingen({ api, esc, section }, delen) {
     const howto = `<ol class="howto">${d.stappen.map((s) => `<li>${esc(s)}</li>`).join("")}</ol>`, uitleg = d.app || eerst.length || k?.zelfIngelogd || !d.stappen.length ? "" : `<details ${k ? "" : "open"}><summary>Zo maak je die daar aan</summary>${howto}</details>`;
     const nummer = app ? `<details data-app><summary>${k ? "De app bij deze dienst" : "Zo meld je Eigen Cloud daar aan"}</summary>${k ? "" : howto}${invoer(d.velden[0], k)}</details>` : "";
     open(`${kop(k ? k.naam : d.naam, !k)}<p class="muted">${esc(d.uitleg)}${d.site && (!d.app || app) ? ` <a href="${esc(d.site)}" target="_blank" rel="noopener noreferrer">Naar de site</a>` : ""}</p>${!k && d.samen ? `<p class="note">${data.eigenaar ? "Dit stel je één keer in. Daarna logt iedereen in je cloud hier gewoon in." : "Heeft de eigenaar van je cloud dit al ingesteld, dan log je hier gewoon in. Vraag daar eerst naar."}</p>` : ""}${d.app && !k ? nogNiet(d) : ""}${uitleg}${k?.fout ? `<p class="note">${esc(k.fout)}</p>` : ""}
-      <form class="form">${d.inloggen ? `<label>Adres voor de app (redirect URI)<span class="row"><input class="grow" name="_terug" readonly value="${esc(data.terug)}"><button type="button" class="ghost" data-act="kopieer">Kopiëren</button></span><small>Vul dit in bij de app die je daar maakt.</small></label>` : ""}${eerst.map((v) => invoer(v, k)).join("")}${eerst.length ? `<details data-zelf><summary>Liever met een app-wachtwoord</summary>${howto}${rest.map((v) => invoer({ ...v, optioneel: true }, k)).join("")}</details>` : rest.map((v) => invoer(v, k)).join("")}${nummer}${k ? `<label>Naam<input name="_naam" maxlength="80" required value="${esc(k.naam)}"></label>` : ""}
+      <form class="form">${d.inloggen && !k?.zelfIngelogd ? `<label>Adres voor de app (redirect URI)<span class="row"><input class="grow" name="_terug" readonly value="${esc(data.terug)}"><button type="button" class="ghost" data-act="kopieer">Kopiëren</button></span><small>Vul dit in bij de app die je daar maakt.</small></label>` : ""}${eerst.map((v) => invoer(v, k)).join("")}${eerst.length ? `<details data-zelf><summary>Liever met een app-wachtwoord</summary>${howto}${rest.map((v) => invoer({ ...v, optioneel: true }, k)).join("")}</details>` : rest.map((v) => invoer(v, k)).join("")}${nummer}${k ? `<label>Naam<input name="_naam" maxlength="80" required value="${esc(k.naam)}"></label>` : ""}
       ${data.eigenaar && !d.alleenJij ? `<label class="check"><input type="checkbox" name="_gedeeld" ${k?.gedeeld ? "checked" : ""}> Iedereen in je cloud mag dit gebruiken</label>` : ""}
       ${data.bedrijven?.length && !["videobellen", "bestanden", "agenda"].includes(d.soort) ? `<label>Voor bedrijf<select name="_bedrijf">${data.bedrijven.map((b) => `<option value="${b.id}" ${b.id === (k?.bedrijf ?? delen.omgevingen.open()?.id) ? "selected" : ""}>${esc(b.naam)}</option>`).join("")}</select></label>` : ""}
       <p class="error" role="alert"></p><div class="row">${k ? '<button type="button" class="ghost danger" data-act="weg">Verwijderen</button>' : ""}<span class="grow"></span>${k?.aanmelden && (d.app || k.zelfIngelogd) ? '<button type="button" class="ghost" data-act="weer">Opnieuw inloggen</button>' : ""}<button class="primary" ${d.app && !k ? "hidden" : ""}>${k ? "Opslaan" : eerst.length ? "Inloggen" : d.inloggen || d.app ? "Verder" : "Testen en opslaan"}</button></div></form>`);
@@ -67,7 +76,7 @@ export function createKoppelingen({ api, esc, section }, delen) {
     const kopieer = $('[data-act="kopieer"]'); if (kopieer) kopieer.onclick = async () => { const v = $("[name=_terug]"); v.select(); try { await navigator.clipboard.writeText(v.value); kopieer.textContent = "Gekopieerd"; } catch { /* hij staat al geselecteerd */ } };
     const weer = $('[data-act="weer"]'); if (weer) weer.onclick = () => aanmelden(k).catch((err) => { $(".error").textContent = err.message; });
     const weg = $('[data-act="weg"]');
-    if (weg) weg.onclick = () => { if (confirm("Deze koppeling verwijderen? De sleutel wordt gewist.")) doe(() => api(`/api/koppelingen/${k.id}`, { method: "DELETE" }), "Verwijderd."); };
+    if (weg) weg.onclick = () => { if (confirm("Deze koppeling verwijderen? De sleutel wordt gewist.")) doe(async () => ((await api(`/api/koppelingen/${k.id}`, { method: "DELETE" })).ingetrokken === false ? "Verwijderd. Google reageerde niet. Trek de toegang van Eigen Cloud nog zelf in bij je Google-account." : null), "Verwijderd."); };
   }
   /** Inloggen bij de dienst zelf, in een ander venster. Of dat gelukt is vragen wij na (`kijk`), of je vult hier de code in die je daar ziet. */
   async function aanmelden(k) {
@@ -80,11 +89,16 @@ export function createKoppelingen({ api, esc, section }, delen) {
       if (code) { kopieer.onclick = pak; $("a.btn").addEventListener("click", pak); }
       return void wacht(k, d);
     }
-    open(`${kop(`Aanmelden bij ${d.naam}`)}<p>Log in en geef toestemming. Daarna zie je een code. Die vul je hier in.</p>
-      ${naar}
+    const eigen = k.zelfIngelogd ? "Met een eigen project" : "Gegevens wijzigen", google = d.familie === "google";
+    open(`${kop(`Aanmelden bij ${d.naam}`)}${google ? `<p>${esc(d.uitleg)}</p>${d.id === "google-agenda" ? RECHTEN : ""}` : ""}<p>Log in en geef toestemming. Daarna zie je een code. Die vul je hier in.</p>
+      ${google ? `<div class="row-actions">${googleKnop(esc(adres))}</div>${k.zelfIngelogd && d.knop ? `<p><a href="${esc(d.knop.privacy)}" target="_blank" rel="noopener noreferrer">Zo gaan we om met je gegevens van Google</a></p>` : ""}` : naar}
       <form class="form"><label>Code<input name="code" ${manier === "plak" ? 'spellcheck="false" autocapitalize="off" maxlength="400"' : 'inputmode="numeric" maxlength="9"'} autocomplete="off" required></label><p class="error" role="alert"></p>
-      <div class="row">${d.app && !data.eigenaar ? "" : '<button type="button" class="ghost" data-act="gegevens">Gegevens wijzigen</button>'}<span class="grow"></span><button class="primary">Afronden</button></div></form>`);
-    const gegevens = $('[data-act="gegevens"]'); if (gegevens) gegevens.onclick = () => formulier(d, k);
+      <div class="row">${(d.app || k.zelfIngelogd) && !data.eigenaar ? "" : `<button type="button" class="ghost" data-act="gegevens">${eigen}</button>`}<span class="grow"></span><button class="primary">Afronden</button></div></form>`);
+    const gegevens = $('[data-act="gegevens"]'); if (gegevens) gegevens.onclick = () => {
+      if (!k.zelfIngelogd) return formulier(d, k);
+      // Zelf een project bij Google maken kan ook: dan vervalt deze poging, tenzij er al iets mee binnenkwam.
+      void doe(async () => { if (!k.gelukt) await api(`/api/koppelingen/${k.id}`, { method: "DELETE" }); return () => formulier(d); }, "");
+    };
     $("form").onsubmit = (e) => { e.preventDefault(); doe(async () => { const r = await api(`/api/koppelingen/${k.id}/afronden`, { method: "POST", body: { code: e.target.elements.code.value } }); return r.fout ? () => formulier(d, r) : naarScherm(k); }, "Gekoppeld."); };
   }
   /** Vraagt steeds of het inloggen gelukt is, zolang dit venster open staat. */

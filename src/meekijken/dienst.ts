@@ -1,4 +1,5 @@
 /** Vraagt de aanbieder van deze cloud wie de helper is. Zonder aanbieder, of zonder geldig bewijs, blijft een naam onbevestigd. */
+import { dienstAdres } from "../cluster/dienstadres.js";
 import { request } from "../verkeer.js";
 
 export interface Bevestigd { naam: string; bedrijf: string }
@@ -7,11 +8,9 @@ export const dienst: { vraag?: (bewijs: string) => Promise<Bevestigd | null> } =
 
 /** `melding`: de instelling dienst_report, waarmee de cloud ook zijn gezondheid meldt. */
 export async function vraagDienst(melding: string | undefined, bewijs: string): Promise<Bevestigd | null> {
-  let r: { url: string; orderId: string; token: string };
-  try { r = JSON.parse(melding ?? ""); } catch { return null; }
-  if (!/^https?:\/\//.test(r.url ?? "") || !/^[A-Za-z0-9_-]{4,64}$/.test(r.orderId ?? "") || !/^[0-9a-f]{64}$/i.test(r.token ?? "")) return null;
+  const r = dienstAdres(melding); if (!r) return null;
   try {
-    const res = await request(`${r.url.replace(/\/$/, "")}/v1/orders/${r.orderId}/helper`, {
+    const res = await request(`${r.url}/v1/orders/${r.orderId}/helper`, {
       method: "POST", headers: { "content-type": "application/json", authorization: `Token ${r.token}` }, body: JSON.stringify({ bewijs }), headersTimeout: 10_000, bodyTimeout: 10_000,
     });
     const b = await res.body.json().catch(() => null) as Partial<Bevestigd> | null;

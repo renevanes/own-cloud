@@ -1,0 +1,7 @@
+/* De maten en kleuren die Google voorschrijft voor zijn knop (googleknop.js). */
+.google-knop, .dlg a.google-knop { display: inline-flex; align-items: center; justify-content: center; gap: 10px; min-height: 40px; padding: 9px 12px; border: 1px solid #747775; border-radius: 20px; background: #fff; color: #1f1f1f; font: 500 14px/20px Roboto, Arial, sans-serif; letter-spacing: .25px; text-decoration: none; }
+.row-actions:has(> .google-knop) { margin-bottom: 14px; }
+.google-knop svg { flex-shrink: 0; }
+.google-knop:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
+:root[data-thema=donker] .google-knop { background: #131314; border-color: #8e918f; color: #e3e3e3; }
+@media (prefers-color-scheme: dark) { :root:not([data-thema=licht]) .google-knop { background: #131314; border-color: #8e918f; color: #e3e3e3; } }

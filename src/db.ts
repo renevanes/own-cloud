@@ -2,7 +2,7 @@ import Database from "better-sqlite3";
 import { paths } from "./config.js";
 import { migrateUserSchema } from "./userSchema.js";
 import { migrateFeatures } from "./migrations.js";
-import { schema } from "./schema.js";
+import { bijBotsing, schema } from "./schema.js";
 import { eenmaal, vergeet } from "./momentopname.js";
 import { opSlot, sluitAlles, vanSlot } from "./sloten.js";
 import { meetVragen } from "./tragevragen.js";
@@ -140,7 +140,7 @@ CREATE TABLE IF NOT EXISTS album_photos (
 const photoCols = (db.prepare("PRAGMA table_info(photos)").all() as { name: string }[]).map((c) => c.name);
 if (!photoCols.includes("deleted_at")) db.exec("ALTER TABLE photos ADD COLUMN deleted_at INTEGER");
 // Meerdere gebruikers: alleen schemawijzigingen (zie userSchema.ts en CLUSTER.md).
-migrateUserSchema(db);
+bijBotsing(() => migrateUserSchema(db));
 migrateFeatures(db);
 
 // ───────────── Cluster-register (gerepliceerd) ─────────────

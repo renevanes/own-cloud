@@ -3,6 +3,7 @@
  * elke handeling. Plus de openbare huisstijl (/v1/brand). Zie BROKER.md voor het overzicht.
  */
 import { registerApart } from "./apart/index.js";
+import { registerGoogle } from "./google.js";
 import type { FastifyInstance, FastifyReply, FastifyRequest } from "fastify";
 import { type OrderRow, type PaymentRow, getOrder, getCustomer, orderState, event } from "./db.js";
 import { type Ctx, bundleOf, getSteps, withLock } from "./context.js";
@@ -211,7 +212,7 @@ export function registerAdmin(app: FastifyInstance, ctx: Ctx, httpError: HttpErr
   registerWerkplek(app, ctx, admin, httpError, (o) => priceAndMargin(ctx, o.amount, metRuimte(ctx, o.id, bundleOf(ctx, o.bundle))));
   registerWederverkoop(app, ctx, admin, httpError);
   registerMeekijken(app, ctx, admin, httpError);
-  registerRegels(app, ctx, admin); registerPrijs(app, ctx, admin); registerSamen(app, ctx, admin); registerRuimte(app, ctx, admin); registerApart(app, ctx, admin);
+  registerRegels(app, ctx, admin); registerPrijs(app, ctx, admin); registerSamen(app, ctx, admin); registerRuimte(app, ctx, admin); registerApart(app, ctx, admin); registerGoogle(app, ctx, admin, httpError);
 
   // ── Adressendienst op deze server (alleen als de console hem hier opzette; zie ADRESSEN.md) ──
   const adresBeheer = () => {

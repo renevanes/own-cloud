@@ -14,6 +14,8 @@ import { veiligAdres } from "../veiligophalen.js";
 import { aangemeld, beginAanmelden, neemAanmeldingMee, nogAanmelden, rondAf, terugAdres } from "./aanmelden.js";
 import { appNummer, zetAppNummer } from "./apps.js";
 import { begin, kijk, plak, vergeet } from "./inloggen.js";
+import { trekToegangIn } from "./intrekken.js";
+import { knopVoor } from "./viadienst.js";
 import { blocked, maak, rijenVan, vergaderlink } from "./index.js";
 import "./diensten.js";
 import { alleDiensten, dicht, dienst, fout, logtIn, veldenVan, type Dienst, type Rij, type Velden } from "./basis.js";
@@ -53,8 +55,8 @@ export function koppelingRoutes(app: FastifyInstance) {
       velden: Object.fromEntries(d.velden.filter((x) => !x.geheim).map((x) => [x.id, v[x.id] ?? ""])) };
   };
   /** Is de app bij deze dienst er al, van jezelf of van de eigenaar van de cloud? Dan hoef je alleen nog in te loggen. We nemen alleen de gegevens van de app over, nooit de aanmelding. */
-  const zelfdeApp = (d: Dienst, me: number): Velden | undefined => { if (d.app) return appNummer(d.app) ? { id: appNummer(d.app) } : undefined; const r = rijMetApp(d, me); return r && veldenVan(r); };
-  const rijMetApp = (d: Dienst, me: number) => (d.familie ? (db.prepare("SELECT * FROM koppelingen WHERE user_id IN (?, ?) AND fout IS NULL ORDER BY user_id <> ?, gemaakt DESC").all(me, OWNER_ID, me) as Rij[]).find((r) => dienst(r.dienst)?.familie === d.familie && aangemeld(veldenVan(r))) : undefined);
+  const zelfdeApp = (d: Dienst, me: number): Velden | undefined => { if (knopVoor(d)) return { _via: "dienst" }; if (d.app) return appNummer(d.app) ? { id: appNummer(d.app) } : undefined; const r = rijMetApp(d, me); return r && veldenVan(r); };
+  const rijMetApp = (d: Dienst, me: number) => (d.familie ? (db.prepare("SELECT * FROM koppelingen WHERE user_id IN (?, ?) AND fout IS NULL ORDER BY user_id <> ?, gemaakt DESC").all(me, OWNER_ID, me) as Rij[]).find((r) => dienst(r.dienst)?.familie === d.familie && !veldenVan(r)._via && aangemeld(veldenVan(r))) : undefined);
   // Een 401 van die dienst is geen 401 van ons: dan zou de app denken dat je hier niet meer bent ingelogd.
   const test = async (id: string, d: Dienst, v: Velden) => { try { return (await d.test?.(maak(id, d, v)))?.slice(0, 80) || null; } catch (e) { if ((e as { statusCode?: number }).statusCode === 401) (e as { statusCode: number }).statusCode = 400; throw e; } };
   /** Het wachtwoord dat de dienst voor ons maakte. Lukt het niet, dan kan iemand het daar zelf weghalen. */
@@ -69,7 +71,7 @@ export function koppelingRoutes(app: FastifyInstance) {
     const me = uid(req), taal = taalVan(req), zeg = (s: string) => vertaalBericht(taal, s, { los: true });
     return {
       bedrijven: meerZaken(me).map(({ id, naam }) => ({ id, naam })), reden: blocked(), terug: terugAdres(req), eigenaar: me === OWNER_ID,
-      diensten: alleDiensten().map((d) => ({ id: d.id, soort: d.soort, naam: zeg(d.naam), uitleg: zeg(d.uitleg), site: d.site ?? null, stappen: (d.stappen ?? []).map(zeg), inloggen: !!d.oauth && !d.app, app: !!d.app, direct: d.inloggen?.velden ?? null, zelfde: !!zelfdeApp(d, me), samen: !!d.familie, elders: !!d.elders, alleenJij: !!d.alleenJij, velden: d.velden.map((v) => ({ ...v, naam: zeg(v.naam), uitleg: v.uitleg ? zeg(v.uitleg) : "" })) })),
+      diensten: alleDiensten().map((d) => ({ id: d.id, soort: d.soort, naam: zeg(d.naam), uitleg: zeg(d.uitleg), site: d.site ?? null, stappen: (d.stappen ?? []).map(zeg), inloggen: !!d.oauth && !d.app, app: !!d.app, direct: d.inloggen?.velden ?? null, zelfde: !!zelfdeApp(d, me), samen: !!d.familie, familie: d.familie ?? null, knop: knopVoor(d), elders: !!d.elders, alleenJij: !!d.alleenJij, velden: d.velden.map((v) => ({ ...v, naam: zeg(v.naam), uitleg: v.uitleg ? zeg(v.uitleg) : "" })) })),
       koppelingen: rijenVan(me).filter((r) => dienst(r.dienst)).map((r) => toon(r, me)),
     };
   });
@@ -82,7 +84,7 @@ export function koppelingRoutes(app: FastifyInstance) {
     if ((d.functie && runtime.featureMissing(d.functie)) || ((d.app || via) && runtime.featureMissing(INLOGGEN_FEATURE))) throw fout("Je servers worden nog bijgewerkt. Dit kan zodra alle dataservers de nieuwste versie draaien.", 409);
     const deel = delen(req, d, req.body.gedeeld), al = req.body.zelfde ? zelfdeApp(d, me) : undefined;
     if ((db.prepare("SELECT COUNT(*) FROM koppelingen WHERE user_id = ?").pluck().get(me) as number) >= MAX) throw fout(`Je kunt hooguit ${MAX} koppelingen maken`);
-    const id = crypto.randomUUID(), v: Velden = { ...lees(d, req.body.velden, al, via ? d.inloggen!.velden : undefined), ...(via ? { _via: "inloggen" } : {}) };
+    const id = crypto.randomUUID(), v: Velden = al?._via ? al : { ...lees(d, req.body.velden, al, via ? d.inloggen!.velden : undefined), ...(via ? { _via: "inloggen" } : {}) };
     if (d.app && v.id !== appNummer(d.app) && me !== OWNER_ID) throw fout("Inloggen bij deze dienst kan nog niet in jouw cloud. Vraag het de eigenaar.", 403);
     // Kan er niet worden ingelogd, dan blijft er ook niets half staan.
     if (d.app || via) await begin(id, d, v);
@@ -108,11 +110,12 @@ export function koppelingRoutes(app: FastifyInstance) {
     return toon(eigen(req).r, uid(req));
   });
   /** Zelf inloggen bij de dienst: het adres om naartoe te gaan, en hoe het daarna verder gaat (inloggen.ts). */
-  app.post<{ Params: { id: string } }>("/api/koppelingen/:id/aanmelden", async (req) => { const { r, d } = eigen(req); const v = veldenVan(r); if (!logtIn(d, v)) throw fout("Bij deze dienst hoef je niet in te loggen"); return d.app || !d.oauth ? begin(r.id, d, v) : { adres: beginAanmelden(req, r, d), manier: "terug" as const }; });
+  app.post<{ Params: { id: string } }>("/api/koppelingen/:id/aanmelden", async (req) => { const { r, d } = eigen(req); const v = veldenVan(r); if (!logtIn(d, v)) throw fout("Bij deze dienst hoef je niet in te loggen"); return d.app || !d.oauth ? begin(r.id, d, v) : { adres: await beginAanmelden(req, r, d), manier: "terug" as const }; });
   /** Alles is er: bewaren, proberen en aan de slag. */
   const binnen = async (req: FastifyRequest<{ Params: { id: string } }>, r: Rij, d: Dienst, v: Velden) => {
     const oud = veldenVan(r); db.prepare("UPDATE koppelingen SET velden = ? WHERE id = ?").run(dicht(r.id, v), r.id);
     if (oud._via && oud.wachtwoord && oud.wachtwoord !== v.wachtwoord) trekIn(d, oud);
+    if (oud._vernieuw !== v._vernieuw) void trekToegangIn(d, oud); // een ander account dan eerst
     let mis: string | null = null, gevonden: string | null = null; try { gevonden = await test(r.id, d, v); } catch (e) { if (!(e as { statusCode?: number }).statusCode) throw e; mis = (e as Error).message; }
     db.prepare("UPDATE koppelingen SET naam = ?, gelukt = ?, fout = ? WHERE id = ?").run((r.gelukt ? null : gevonden) ?? r.naam, mis ? r.gelukt : Date.now(), mis, r.id);
     if (!mis && d.app && uid(req) === OWNER_ID) zetAppNummer(d.app, v.id);
@@ -121,7 +124,7 @@ export function koppelingRoutes(app: FastifyInstance) {
   };
   app.post<{ Params: { id: string }; Body: { code: string } }>("/api/koppelingen/:id/afronden", { schema: { body: object({ code: string(400) }, ["code"]) } }, async (req) => { const { r, d } = eigen(req); return binnen(req, r, d, d.app ? await plak(r.id, d, req.body.code) : rondAf(r, req.body.code)); });
   app.post<{ Params: { id: string } }>("/api/koppelingen/:id/kijk", async (req) => { const { r, d } = eigen(req), v = await kijk(r.id); return v ? binnen(req, r, d, v) : { wacht: true }; });
-  app.delete<{ Params: { id: string } }>("/api/koppelingen/:id", async (req) => { const { r, d } = eigen(req), v = veldenVan(r); vergeet(r.id); if (v._via && v.wachtwoord) trekIn(d, v); db.prepare("DELETE FROM koppelingen WHERE id = ?").run(r.id); return { ok: true }; });
+  app.delete<{ Params: { id: string } }>("/api/koppelingen/:id", async (req) => { const { r, d } = eigen(req), v = veldenVan(r); vergeet(r.id); if (v._via && v.wachtwoord) trekIn(d, v); db.prepare("DELETE FROM koppelingen WHERE id = ?").run(r.id); return { ok: true, ingetrokken: await trekToegangIn(d, v) }; });
 
   /** Een adres voor een videogesprek, voor in een afspraak. */
   app.post("/api/koppelingen/vergaderlink", async (req) => {
