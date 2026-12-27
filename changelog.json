@@ -1,5 +1,15 @@
 [
   {
+    "version": "1.259",
+    "date": "2026-12-28",
+    "changes": [
+      "Bestanden en Kluis horen nu bij elkaar. Je kiest zelf welke mappen en welke soorten documenten op slot horen, en wat gewoon in Bestanden staat. Dat staat bij Instellingen, Bestanden en Kluis",
+      "Een Kluismap staat gewoon tussen je andere mappen in Bestanden, met een slotje. Wat je erin zet gaat op slot zodra je je Kluis opent",
+      "In je Kluis is een tabblad Bestanden bijgekomen. Daar bekijk en zoek je je gewone bestanden en zet je er een of meer tegelijk op slot. Terug naar Bestanden kan ook, naar een map die je zelf kiest",
+      "Heb je een formulier ingevuld of een kopie van je ID-bewijs gemaakt, dan kies je waar je het bewaart: in Bestanden, in de Kluis of op je telefoon. Een pdf uit Bestanden vul je meteen in"
+    ]
+  },
+  {
     "version": "1.258",
     "date": "2026-12-28",
     "changes": [
