@@ -1,1 +1,0 @@
-Een oude schijf gaat pas weg als elke server al je bestanden heeft en de nieuwe server één keer vanzelf is teruggekomen na opnieuw starten. Je cloud controleert dat nu zelf.
