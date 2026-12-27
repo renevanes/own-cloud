@@ -11,8 +11,8 @@
  * komt zonder beoordeling, of met een datacenter in een land dat hier niet staat.
  */
 
-/** Wanneer alle bronnen voor het laatst zijn nagelopen. */
-export const NAGEKEKEN = "2026-12-23";
+/** Wanneer we voor het laatst bronnen hebben nagelopen; bij elk feit staat zijn eigen datum. */
+export const NAGEKEKEN = "2026-12-27";
 
 // EU, EER en Zwitserland (de EU erkent de Zwitserse privacywet als gelijkwaardig). Het Verenigd Koninkrijk telt niet mee.
 const EUROPA = new Set("AT BE BG CY CZ DE DK EE ES FI FR GR HR HU IE IT LT LU LV MT NL PL PT RO SE SI SK IS LI NO CH".split(" "));
@@ -112,6 +112,27 @@ export const AANBIEDERS = {
       { keur: "SecNumCloud", tekst: "Ja, voor drie diensten. Niet voor de gewone Public Cloud die Eigen Cloud gebruikt.", ...ANSSI },
       { keur: "ISO 27001", tekst: "Ja, tot 3 februari 2027.", datum: "2026-12-23", bron: "https://c9group.dev/en/articles/ovhcloud-european-cloud-review", via: "onderzoek van c9group" }],
   },
+  transip: {
+    naam: "TransIP", bedrijf: { naam: "TransIP B.V.", land: "NL" }, eigenaar: { wie: "Investeerder Hg, via team.blue", land: "GB", soort: "Investeerders", onzeker: true }, europa: ["NL"], buiten: [],
+    feiten: {
+      eigenaar: { tekst: "Onderdeel van team.blue uit België. Daarvan is het Britse Hg de grootste investeerder. Een Canadees pensioenfonds heeft 20%, de oprichters en het bestuur hebben de rest.", datum: "2024-07-12", bron: "https://siliconcanals.com/?p=51521", via: "artikel van Silicon Canals" },
+      recht: { tekst: "Nederlands bedrijf. Of het Verenigd Koninkrijk via de eigenaar iets kan eisen, hebben we niet kunnen vaststellen.", datum: "2024-07-12", bron: "https://siliconcanals.com/?p=51521", via: "artikel van Silicon Canals" },
+      centra: { tekst: "Drie datacenters in Amsterdam. Bestanden in de opslag staan in alle drie.", datum: "2026-12-27", bron: "https://www.transip.eu/knowledgebase/ams-vs-ams2", zelf: true },
+    },
+    keuren: [geenSeal,
+      { keur: "ISO 27001", tekst: "Ja. Ook NEN 7510, voor gegevens uit de zorg.", datum: "2026-12-27", bron: "https://press.team.blue/178126-transip-is-now-iso-27001-and-nen-7510-certified", zelf: true }],
+  },
+  leaseweb: {
+    naam: "Leaseweb", bedrijf: { naam: "Leaseweb Netherlands B.V.", land: "NL" }, eigenaar: { wie: "Ocom B.V. in Amsterdam", land: "NL", soort: "Eigen bedrijf", onzeker: true }, europa: ["NL", "DE"], buiten: ["GB", "US", "CA", "SG", "JP", "AU"],
+    feiten: {
+      eigenaar: { tekst: "Van het Nederlandse Ocom. Een van de oprichters is nog steeds de directeur. Wie de aandelen heeft, is niet openbaar.", datum: "2026-10-16", bron: "https://c9group.dev/en/articles/leaseweb-european-cloud-review", via: "onderzoek van c9group" },
+      recht: { tekst: "Nederlands bedrijf, met zusterbedrijven in onder meer de VS, Canada en het VK. Of een rechter daar iets kan eisen, hangt van de zaak af.", datum: "2026-10-16", bron: "https://c9group.dev/en/articles/leaseweb-european-cloud-review", via: "onderzoek van c9group" },
+      centra: { tekst: "Nederland en Duitsland. Ook in het VK, de VS, Canada, Singapore, Japan en Australië. Je cloud gebruikt alleen Amsterdam en Duitsland.", datum: "2026-10-16", bron: "https://c9group.dev/en/articles/leaseweb-european-cloud-review", via: "onderzoek van c9group" },
+    },
+    keuren: [geenSeal,
+      { keur: "C5", tekst: "Nee, niet gevonden.", datum: "2026-10-16", bron: "https://c9group.dev/en/articles/leaseweb-european-cloud-review", via: "onderzoek van c9group" },
+      { keur: "ISO 27001", tekst: "Ja, maar volgens dit onderzoek niet voor de cloudservers en de opslag die Eigen Cloud gebruikt.", datum: "2026-10-16", bron: "https://c9group.dev/en/articles/leaseweb-european-cloud-review", via: "onderzoek van c9group" }],
+  },
   aws: {
     naam: "Amazon Web Services", bedrijf: { naam: "Amazon Web Services", land: "US" }, eigenaar: { wie: "Amazon", land: "US", soort: "Beursgenoteerd" }, europa: ["DE", "IE", "FR", "SE", "IT", "ES", "CH"], buiten: ["US", "GB", "CA", "SG", "AU"],
     feiten: {
@@ -160,6 +181,14 @@ export const AANBIEDERS = {
   },
   custom: { naam: "Eigen opslag", eigen: true, bedrijf: { naam: "Jijzelf", land: null }, eigenaar: { wie: "Jijzelf", land: null, soort: "Eigen" }, europa: [], buiten: [], feiten: {}, keuren: [] },
 };
+
+/** Een aanbieder die de eigenaar zelf toevoegde: daar weten we alleen het land van dat hij invulde. */
+export const zelfOordeel = (naam, land) => ({ naam, zelf: true, bedrijf: { naam, land }, eigenaar: { wie: "Door jou toegevoegd", land, soort: "Door jou ingevuld" }, europa: inEuropa(land) ? [land] : [], buiten: null, feiten: {}, keuren: [] });
+/** De eigen aanbieders van deze cloud erbij zetten, en wie weg is eruit. De server stuurt ze mee waar een scherm ze nodig heeft. */
+export function zetZelf(lijst = []) {
+  for (const id of Object.keys(AANBIEDERS)) if (AANBIEDERS[id].zelf) delete AANBIEDERS[id];
+  for (const z of lijst) AANBIEDERS[z.id] = zelfOordeel(z.naam, z.land);
+}
 
 /** Waar elke Eigen Cloud van afhankelijk is, welke aanbieder je ook kiest. `weg`: wat er gebeurt als het wegvalt. */
 export const AFHANKELIJK = [
@@ -245,7 +274,7 @@ export function toonAanbieder(id) {
   const a = AANBIEDERS[id]; if (!a) return;
   const k = klasse(a), wet = WETTEN[a.eigenaar.land];
   venster(`<h2>${esc(a.naam)}</h2><div>${merk(k)}</div><p>${esc(KLASSEN[k].uitleg)}</p>
-    ${a.eigen ? "" : `<dl>${feit(`Eigenaar: ${landNaam(a.eigenaar.land)}, ${a.eigenaar.soort.toLowerCase()}`, a.feiten.eigenaar)}${feit("Recht", a.feiten.recht)}${wet ? feit(wet.naam, wet) : ""}${feit("Datacenters", a.feiten.centra)}
+    ${a.zelf ? `<p class="muted">Je voegde deze aanbieder zelf toe. We gaan uit van het land dat je invulde (${esc(landNaam(a.eigenaar.land))}) en hebben verder niets nagekeken.</p>` : a.eigen ? "" : `<dl>${feit(`Eigenaar: ${landNaam(a.eigenaar.land)}, ${a.eigenaar.soort.toLowerCase()}`, a.feiten.eigenaar)}${feit("Recht", a.feiten.recht)}${wet ? feit(wet.naam, wet) : ""}${feit("Datacenters", a.feiten.centra)}
     ${a.keuren.map((f) => feit(f.keur, f)).join("")}</dl>`}`);
 }
 export function toonAfhankelijk(i) {
@@ -266,7 +295,8 @@ export function koppelSoev(root) {
 export const bijOpslag = (naam) => Object.keys(AANBIEDERS).filter((id) => naam.startsWith(`${id}-`)).sort((x, y) => y.length - x.length)[0] ?? null;
 
 /** Welke aanbieders een cloud gebruikt: Map van id naar rollen, plus wat we niet kennen. */
-export function inGebruik({ nodes = [], stores = [], dns = [] }) {
+export function inGebruik({ nodes = [], stores = [], dns = [], zelf }) {
+  if (zelf) zetZelf(zelf);
   const ids = new Map(), vreemd = [];
   const zet = (id, rol, naam) => { if (!id || !AANBIEDERS[id]) { if (!vreemd.includes(naam)) vreemd.push(naam); return; } const r = ids.get(id) ?? []; if (!r.includes(rol)) r.push(rol); ids.set(id, r); };
   for (const n of nodes) if (n.provider && n.provider !== "manual" && n.status !== "removed") zet(n.provider, "Servers", n.provider);

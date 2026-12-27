@@ -6,28 +6,30 @@
  * buiten, ook niet gemaskeerd. Invullen kan alleen met wachtwoord, en alleen als de sleutel werkt. Er wordt niets aangezet: servers
  * komen er pas door de plaatsing in het beleid of een opdracht.
  */
-import type { FastifyInstance } from "fastify";
+import type { FastifyInstance, FastifyRequest } from "fastify";
 import { object, string } from "../apiContract.js";
 import { passwordHashOf, requireOwner, uid, verifyPassword } from "../auth.js";
 import { secondFactor } from "../security/account.js";
 import { noteer } from "../security/logboek.js";
 import { checkRateLimit } from "../security/rateLimit.js";
+import { veiligAdres } from "../veiligophalen.js";
+import { eigenVan, isZelf, zelfLijst } from "./aanbiedereigen.js";
 import { leesKeuzes } from "./aanbiederkeuze.js";
-import { adapters, type KeyCheck, type ProviderAdapter } from "./adapters.js";
+import { adapters, opslagIds, type KeyCheck, type ProviderAdapter } from "./adapters.js";
 import { checkStorage, genericServersCheck } from "./adapters/check.js";
 import { storeOfferId } from "./costs.js";
 import type { ClusterService } from "./service.js";
+import type { StoreConfig } from "./stores.js";
 
 /** Zo lang geldt een controle; het scherm vraagt er bij elk openen een. */
 const VERS_MS = 5 * 60_000;
-const LEVEND = "status IN ('provisioning','syncing','ready')";
+export const LEVEND = "status IN ('provisioning','syncing','ready')";
 
 export type Rol = { soort: "hoofd" | "reserve" | "getuige" | "opslag" | "back-up" | "adres"; plek?: string };
 export type Controle = KeyCheck & { wat: "servers" | "opslag" | "adres" };
 
 /** "Eigen opslag" en de testaanbieder zijn geen cloud die je ergens afneemt. */
-const aanbieders = () => adapters().filter((a) => !a.testOnly && a.id !== "custom");
-const opslagIds = () => adapters().filter((a) => a.storage).map((a) => a.id);
+export const aanbieders = () => adapters().filter((a) => !a.testOnly && a.id !== "custom");
 
 function rollen(svc: ClusterService, a: ProviderAdapter): Rol[] {
   const stad = (id: string | null) => a.servers?.regions.find((r) => r.id === id)?.city;
@@ -41,7 +43,7 @@ function rollen(svc: ClusterService, a: ProviderAdapter): Rol[] {
   if (svc.cfg.dns.some((d) => d.type === a.id)) uit.push({ soort: "adres" });
   return uit;
 }
-const winkels = (svc: ClusterService, id: string) => svc.cfg.stores.filter((s) => storeOfferId(s.name, opslagIds()) === id);
+export const winkels = (svc: ClusterService, id: string) => svc.cfg.stores.filter((s) => storeOfferId(s.name, opslagIds()) === id);
 
 /** Alles wat je cloud van deze aanbieder heeft nakijken, met alleen lezende verzoeken. */
 async function controleer(svc: ClusterService, a: ProviderAdapter): Promise<Controle[]> {
@@ -57,7 +59,10 @@ async function controleer(svc: ClusterService, a: ProviderAdapter): Promise<Cont
 const sleutelCheck = (a: ProviderAdapter, fields: Record<string, string>, cluster: string) =>
   a.servers!.check ? a.servers!.check(fields) : genericServersCheck(a, fields, cluster);
 
-const fout = (statusCode: number, tekst: string) => Object.assign(new Error(tekst), { statusCode });
+export const fout = (statusCode: number, tekst: string) => Object.assign(new Error(tekst), { statusCode });
+
+/** Draait deze cloud bij een aanbieder die alles regelt, dan verandert de klant hier niets. */
+export const beheerd = (svc: ClusterService) => Object.values(svc.cfg.providers).some((p) => p.api);
 
 /** Een aanbieder waarvan je cloud de sleutel zelf mag wijzigen. */
 function kies(svc: ClusterService | null, id: string) {
@@ -78,16 +83,30 @@ async function onbekendeServers(svc: ClusterService, a: ProviderAdapter, fields:
   return (await a.servers!.create(fields).list(svc.cfg.cluster)).filter((s) => !nummers.has(s.serverId) && !namen.has(s.nodeId)).length;
 }
 
+/** Wachtwoord nakijken; de tweede stap pas aanroepen als de rest klopt, want een code werkt maar één keer. */
+export function metWachtwoord(req: FastifyRequest<{ Body: { password: string; code?: string } }>) {
+  checkRateLimit(`security:${uid(req)}`);
+  const hash = passwordHashOf(uid(req)), nee = () => fout(400, "Controleer je wachtwoord en tweede inlogcode");
+  if (!hash || !verifyPassword(req.body.password, hash)) throw nee();
+  return () => { if (!secondFactor(uid(req), req.body.code ?? "")) throw nee(); };
+}
+
 export function cloudRoutes(app: FastifyInstance, kern: () => ClusterService | null) {
   const bewaard = new Map<string, { at: number; controles: Controle[] }>();
 
   app.get("/api/cluster/clouds", async () => {
-    const svc = kern(), actief = svc?.db ? svc : null, keuzes = actief ? leesKeuzes(actief) : {};
+    const svc = kern(), actief = svc?.db ? svc : null, keuzes = actief ? leesKeuzes(actief) : {}, eigen = actief ? eigenVan(actief) : null;
+    const gekoppeld = (s: StoreConfig, a: ProviderAdapter) => ({ naam: s.name, plek: a.storage!.regions.find((r) => r.id === s.region)?.label ?? "", doel: s.purpose, uitApp: !!s.uitApp, bij: !s.uitApp || !!actief!.recoveryInfo().stores.find((x) => x.name === s.name && x.lag === 0) });
     return {
-      enabled: !!actief,
+      enabled: !!actief, wijzigen: !!actief && !beheerd(actief), eigen: actief ? zelfLijst(actief) : [],
+      /** Hoeveel er in een back-up staat, voor wat een nieuwe opslag ongeveer kost. */
+      gb: Math.max(0, ...(actief?.opslagMaten ?? []).map((m) => m.bytes ?? 0)) / 1e9,
       clouds: aanbieders().map((a) => ({
         id: a.id, naam: a.name, url: a.signupUrl,
-        servers: a.servers ? [...new Set(a.servers.regions.map((r) => r.city))] : [],
+        servers: a.servers ? [...new Set(a.servers.regions.filter((r) => !r.uit).map((r) => r.city))] : [], kanServers: !!a.servers,
+        zelf: eigen?.zelf.find((z) => z.id === a.id) ?? null, aangepast: !!eigen?.aanpassing[a.id] && !isZelf(a.id),
+        opslagPlekken: (a.storage?.regions ?? []).filter((r) => !r.uit).map((r) => ({ id: r.id, naam: r.label, land: r.country, adres: r.endpoint })), opslagHulp: a.storage?.keyHelp ?? "", opslagPrijs: a.storage?.pricePerGbMonth ?? null,
+        opslagen: actief ? winkels(actief, a.id).map((s) => gekoppeld(s, a)) : [],
         opslag: !!a.storage, adres: !!a.dns,
         rollen: actief ? rollen(actief, a) : [],
         sleutel: !!actief?.cfg.providers[a.id],
@@ -116,25 +135,24 @@ export function cloudRoutes(app: FastifyInstance, kern: () => ClusterService | n
     preHandler: requireOwner, bodyLimit: 32 * 1024,
     schema: { body: object({ velden: { type: "object", additionalProperties: string(10_000), maxProperties: 10 }, password: string(1024), code: string(100) }, ["velden", "password"]) },
   }, async (req) => {
-    checkRateLimit(`security:${uid(req)}`);
-    const { svc, a } = kies(kern(), req.params.id), nee = () => fout(400, "Controleer je wachtwoord en tweede inlogcode");
-    const hash = passwordHashOf(uid(req));
-    if (!hash || !verifyPassword(req.body.password, hash)) throw nee();
+    const { svc, a } = kies(kern(), req.params.id), zelf = isZelf(a.id);
+    const tweede = metWachtwoord(req);
     // Alleen de velden van deze aanbieder: een ander adres (`api`) mag hier niet binnenkomen.
     const velden: Record<string, string> = {};
     for (const f of a.fields) {
       const v = String(req.body.velden[f.key] ?? "").trim();
       if (v) velden[f.key] = v; else if (!f.optional) throw fout(400, `Vul nog in: ${f.label}`);
     }
+    if (zelf) velden.authUrl = veiligAdres(velden.authUrl).href.replace(/\/+$/, "");
     const controles = (await sleutelCheck(a, velden, svc.cfg.cluster)).map((x) => ({ ...x, wat: "servers" as const }));
     const mis = controles.find((x) => x.ok === false);
     if (mis) throw fout(400, mis.detail || "Deze sleutel werkt niet. Er is niets bewaard.");
     let vreemd: number;
     try { vreemd = await onbekendeServers(svc, a, velden); } catch { throw fout(400, "Je servers bij deze aanbieder zijn niet te bekijken met deze sleutel. Er is niets bewaard."); }
     if (vreemd) throw fout(409, "Bij deze aanbieder staat nog een oude server van je cloud. Met deze sleutel zou je cloud die opruimen. Haal hem eerst zelf weg bij de aanbieder als je hem niet meer nodig hebt. Er is niets bewaard.");
-    if (!secondFactor(uid(req), req.body.code ?? "")) throw nee();
+    tweede();
     const nieuw = !svc.cfg.providers[a.id];
-    await svc.zetBeheer({ providers: { ...svc.cfg.providers, [a.id]: { ...svc.cfg.providers[a.id], ...velden } } });
+    await svc.zetBeheer({ providers: { ...svc.cfg.providers, [a.id]: { ...(zelf ? {} : svc.cfg.providers[a.id]), ...velden, ...(nieuw || svc.cfg.providers[a.id].uitApp ? { uitApp: "1" } : {}) } } });
     svc.event("config", nieuw ? `${a.name} is ingesteld` : `De sleutel van ${a.name} is vernieuwd`);
     noteer(uid(req), "cloud-bij", { ip: req.ip, ua: req.headers["user-agent"], detail: a.name });
     bewaard.set(a.id, { at: Date.now(), controles });

@@ -13,6 +13,8 @@ Standaard zitten erin:
 | UpCloud | 🇫🇮 | ✓ Amsterdam, Frankfurt, Helsinki, Stockholm | ✓ (eigen endpoint) | — (heeft geen DNS) | — | — |
 | Exoscale | 🇨🇭 | ✓ Genève, Zürich, Frankfurt, München, Wenen, Sofia | ✓ (SOS) | ✓ | ✓ | — (geen prijs-API) |
 | OVHcloud | 🇫🇷 | ✓ Gravelines, Straatsburg, Frankfurt, Warschau, Londen | ✓ | ✓ | — | ✓ (openbare catalogus) |
+| TransIP | 🇳🇱 | ✓ Amsterdam (3 datacenters) | ✓ (Object Store) | — | — | — (vaste prijslijst) |
+| Leaseweb | 🇳🇱 | ✓ Amsterdam (2 datacenters) | ✓ | — | — | — (deels bekend) |
 | Amazon Web Services | 🇺🇸 | ✓ Frankfurt, Dublin, Parijs, Stockholm | ✓ (S3) | — | — | — (alleen dollars) |
 | Microsoft Azure | 🇺🇸 | ✓ Nederland, Brussel, Frankfurt, Parijs, Dublin, Gävle, Kopenhagen, Warschau, Wenen, Milaan, Madrid | — (geen S3) | — | — | ✓ (openbare prijslijst) |
 | Google Cloud | 🇺🇸 | ✓ Eemshaven (3 zones), Saint-Ghislain, Frankfurt, Parijs, Hamina, Warschau, Milaan, Madrid | ✓ (via S3) | — | — | — (alleen per onderdeel) |
@@ -22,6 +24,9 @@ Standaard zitten erin:
 
 Het land is dat van het moederbedrijf. AWS, Azure en Google staan er met alleen hun datacenters in de EU, maar het zijn
 Amerikaanse bedrijven: ook voor gegevens in Europa kan Amerikaans recht gelden.
+
+Staat een aanbieder er niet bij, dan kan de eigenaar hem in de app zelf toevoegen als hij OpenStack (servers) of S3 (opslag) gebruikt. Zie
+[Aanpassen en zelf toevoegen](#aanpassen-en-zelf-toevoegen).
 
 Een cloud mag aanbieders mengen: servers bij de een, de back-up bij een ander, de DNS bij een derde. Hoe meer
 landen en aanbieders, hoe beter je cloud een grote storing overleeft.
@@ -158,11 +163,32 @@ Lijstprijzen voor opslag (`pricePerGbMonth`), nagekeken op 12-10-2026:
 | UpCloud | € 5 per aangebroken 250 GB (`priceStep`, nagekeken op 23-12-2026) | [upcloud.com/pricing](https://upcloud.com/pricing/) |
 | AWS (S3) | onbekend: de prijslijst is in dollars | [aws.amazon.com/s3/pricing](https://aws.amazon.com/s3/pricing/) |
 | Google Cloud | onbekend: de prijslijst is in dollars | [cloud.google.com/storage/pricing](https://cloud.google.com/storage/pricing) |
+| TransIP | € 0,01 excl. btw, verkeer naar buiten ook € 0,01 per GB (nagekeken op 27-12-2026) | [transip.nl/public-cloud](https://www.transip.nl/public-cloud/) |
+| Leaseweb | € 0,01733, uit een overzicht van een ander (27-12-2026) | |
 | Eigen opslag | onbekend (geen aanbieder) | |
 
 Weet je een prijs zeker, zet hem dan in de adapter (`pricePerGbMonth` en `priceInfo` met datum en bron).
 
+## Aanpassen en zelf toevoegen
+
+In de app, bij *Aanbieders*, zet de eigenaar een aanbieder naar zijn hand (`src/cluster/aanbiedereigen.ts`, `aanbiederroutes.ts`,
+`web/features/aanbiederaanpassen.js`):
+
+- **Aanpassen**: locaties aan, uit of erbij, servertypes uit of erbij, een eigen prijs per type of per GB opslag, en het adres van een opslaglocatie.
+- **Zelf toevoegen**: een aanbieder met OpenStack en/of S3. De id begint met `zelf-`.
+- **Opslag koppelen**: een extra back-up bij elke aanbieder met opslag, met wachtwoord en alleen als schrijven en teruglezen lukt.
+
+Alles staat in één gedeelde instelling (`aanbieders_eigen`) die over de ingebouwde adapters heen gaat. `getAdapter` geeft dus altijd de aangepaste
+versie. Iets wat uit staat krijgt `uit: true` in plaats van te verdwijnen: het telt niet mee voor iets nieuws, maar een server die er al staat houdt zijn
+naam en prijs. Wie zelf een lijst van locaties of types toont voor iets nieuws, slaat `uit` dus over.
+
+Sleutels en opslag die in de app zijn ingevuld hebben `uitApp`. Stuurt de beheerconsole zijn eigen lijst, dan blijven ze staan
+(`eigenopslag.ts`). Verzoeken aan een zelf ingevuld adres gaan via `stuur` en komen nooit op het eigen netwerk uit.
+
 ## Een aanbieder toevoegen
+
+Gebruikt hij OpenStack? Dan hoef je alleen in te vullen waar hij afwijkt: zie `transip.ts` en `leaseweb.ts`, en `openstack.ts` voor wat er gedeeld is.
+
 
 1. **Adapter schrijven.** Maak `src/cluster/adapters/<id>.ts` met één `export const <id>: ProviderAdapter`.
    Kijk naar `hetzner.ts` (eenvoudig, met token) of `exoscale.ts`/`ovh.ts` (ondertekende verzoeken). Gebruik
@@ -211,6 +237,8 @@ niets aangemaakt of gewijzigd en geheimen worden niet afgedrukt. Exitcode 1 als 
 | UpCloud | `UPCLOUD_TOKEN`, of `UPCLOUD_USERNAME` en `UPCLOUD_PASSWORD` |
 | Exoscale (servers, DNS) | `EXOSCALE_KEY`, `EXOSCALE_SECRET` |
 | OVHcloud (servers, DNS) | `OVH_APP_KEY`, `OVH_APP_SECRET`, `OVH_CONSUMER_KEY`, voor servers ook `OVH_PROJECT` |
+| TransIP | `TRANSIP_PROJECT`, `TRANSIP_USERNAME`, `TRANSIP_PASSWORD` |
+| Leaseweb | `LEASEWEB_CUSTOMER`, `LEASEWEB_PROJECT`, `LEASEWEB_USERNAME`, `LEASEWEB_PASSWORD` |
 | AWS (servers) | `AWS_ACCESS_KEY_ID`, `AWS_SECRET_ACCESS_KEY` |
 | Azure (servers) | `AZURE_TENANT_ID`, `AZURE_CLIENT_ID`, `AZURE_CLIENT_SECRET`, `AZURE_SUBSCRIPTION_ID` |
 | Google Cloud (servers) | `GOOGLE_SERVICE_ACCOUNT` (inhoud van het sleutelbestand) |
@@ -332,6 +360,19 @@ Wat elke controle gebruikt (allemaal GET; bij Azure en Google vooraf één POST 
   de eenheid van `ram` bij formaten (wij gaan uit van GB, zoals bij `d2-2` = 2 GB), de prijs-eenheid in de catalogus
   (wij gaan uit van 1/100.000.000 euro), of `createToken` herhaalde parameters in de link accepteert, en of de
   record-API TXT-waarden mét aanhalingstekens teruggeeft (zo niet, dan zet de adapter ze bij elke ronde opnieuw).
+
+### TransIP en Leaseweb (Nederland)
+
+Allebei OpenStack, dus met dezelfde code (`openstack.ts`): inloggen bij Keystone v3, servers bij Nova, netwerk bij Neutron, images bij Glance.
+
+- **TransIP**: regio `AMS2` met drie zones (`AMS2@AMS2-EQ3`, `-EU4`, `-GS5`). De server hangt rechtstreeks aan `net-public` en `net-public-ipv6`. Geen
+  prijs-API: `transipPrijs` rekent de openbare prijslijst na, per 28 dagen omgerekend naar een maand. De gebruiker is een OpenStack-gebruiker, niet de
+  inlognaam van TransIP.
+- **Leaseweb**: het nieuwe platform, zones `eu-west-3-az1` en `-az2` in Amsterdam. Een server krijgt een los adres (floating IP) en start van een eigen
+  schijf, want de types hebben er geen. Alleen van drie types is de prijs bekend; de rest vul je zelf in bij *Aanpassen*.
+- **De deur**: een security group `eigen-cloud` met alleen mail, web en het verkeer tussen de servers. Geen SSH.
+- **Opslag**: S3. Kent een opslag de regio in het verzoek niet, dan maakt de cloud de bucket zonder regio.
+- **Niet tegen een echt account getest**: alles hierboven komt uit de documentatie en is getest tegen een nagebootste OpenStack (`test/helpers/nep-openstack.ts`).
 
 ### Amazon Web Services (Verenigde Staten)
 

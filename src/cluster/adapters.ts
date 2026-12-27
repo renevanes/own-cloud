@@ -11,6 +11,8 @@ import { hetzner } from "./adapters/hetzner.js";
 import { upcloud } from "./adapters/upcloud.js";
 import { exoscale } from "./adapters/exoscale.js";
 import { ovh } from "./adapters/ovh.js";
+import { transip } from "./adapters/transip.js";
+import { leaseweb } from "./adapters/leaseweb.js";
 import { aws } from "./adapters/aws.js";
 import { azure } from "./adapters/azure.js";
 import { google } from "./adapters/google.js";
@@ -22,7 +24,7 @@ import { local } from "./adapters/local.js";
 export type * from "./adapters/types.js";
 
 /** Volgorde = volgorde in de console (en bij gelijke keuze in de verspreidingsvoorstellen). */
-const BUILTIN: ProviderAdapter[] = [desec, scaleway, hetzner, upcloud, exoscale, ovh, aws, azure, google, openprovider, custom, local];
+const BUILTIN: ProviderAdapter[] = [desec, scaleway, hetzner, upcloud, exoscale, ovh, transip, leaseweb, aws, azure, google, openprovider, custom, local];
 
 const registry: ProviderAdapter[] = [...BUILTIN];
 
@@ -34,6 +36,9 @@ export function adapters(): readonly ProviderAdapter[] {
 export function getAdapter(id: string): ProviderAdapter | undefined {
   return registry.find((a) => a.id === id);
 }
+
+/** Aanbieders waar je opslag kunt afnemen: "Eigen opslag" hoort bij niemand. */
+export const opslagIds = () => registry.filter((a) => a.storage && a.id !== "custom").map((a) => a.id);
 
 /**
  * Een aanbieder toevoegen tijdens het draaien (tests, of een eigen build die er een adapter bij zet).

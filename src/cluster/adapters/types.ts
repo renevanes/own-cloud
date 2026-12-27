@@ -87,13 +87,14 @@ export interface Provider {
   country(region: string): string;
 }
 
-export interface SizeOption { size: string; label: string; ramGb: number; cpus: number; monthly: number | null }
+/** `uit`: de eigenaar wil dit niet meer voor iets nieuws (aanbiedereigen.ts). Wat er al staat houdt zijn naam en prijs. */
+export interface SizeOption { size: string; label: string; ramGb: number; cpus: number; monthly: number | null; uit?: boolean }
 
-export interface RegionInfo { id: string; label: string; country: string; city: string }
+export interface RegionInfo { id: string; label: string; country: string; city: string; uit?: boolean }
 
 // ───────── Opslag ─────────
 
-export interface StorageRegion { id: string; label: string; country: string; endpoint: string }
+export interface StorageRegion { id: string; label: string; country: string; endpoint: string; uit?: boolean }
 
 // ───────── DNS ─────────
 
@@ -129,6 +130,8 @@ export interface ServersCapability {
   create(fields: Record<string, string>): Provider;
   /** Live formaten en prijzen in een regio (prijs per maand in euro, of null als onbekend). */
   fetchSizes(fields: Record<string, string>, region: string): Promise<SizeOption[]>;
+  /** Welke plekken dit account heeft, zoals ze in `regions` staan ("REGIO" of "REGIO@ZONE"). Alleen lezen. */
+  vindPlekken?(fields: Record<string, string>): Promise<string[]>;
   /** De schijf van een server in GB, zover bekend. Ontbreekt dit, dan weten we het niet. */
   schijf?: {
     /** Wat er per formaat bij zit; met `kies` erbij is dat het meeste wat zonder extra kosten kan. */

@@ -17,6 +17,8 @@ import { keuze, klaar, stand, standaard } from "../onderhoud/keuze.js";
 import { onderhoudMet } from "../security/onderhoud.js";
 import { eigenServerRoutes } from "./eigenroutes.js";
 import { cloudRoutes } from "./clouds.js";
+import { aanbiederRoutes } from "./aanbiederroutes.js";
+import { zelfLijst } from "./aanbiedereigen.js";
 import { profielRoutes } from "./profiel.js";
 import { soortenRoutes } from "./soortenroutes.js";
 
@@ -54,6 +56,7 @@ export function clusterRoutes(app: FastifyInstance) {
   });
 
   cloudRoutes(app, () => svc);
+  aanbiederRoutes(app, () => svc);
   profielRoutes(app, () => svc);
   soortenRoutes(app, () => svc);
   eigenServerRoutes(app, () => svc);
@@ -91,7 +94,7 @@ export function clusterRoutes(app: FastifyInstance) {
       policy: svc.policy(),
       providers: Object.keys(svc.cfg.providers),
       stores: svc.stores.map((s) => ({ name: s.name, purpose: s.purpose, country: s.config.country ?? null, uploadedSeq: svc!.storeProgress.get(s.name) ?? null })),
-      dns: svc.cfg.dns.map((d) => d.type),
+      dns: svc.cfg.dns.map((d) => d.type), zelf: zelfLijst(svc),
       blobQueue: svc.blobQueueLength(),
       recovery: svc.recoveryInfo(),
       monthlyCost: nodes.filter((n) => n.status !== "removed").reduce((a, n) => a + (n.monthly_cost ?? 0), 0),

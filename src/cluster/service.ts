@@ -22,7 +22,7 @@ import { geremd, volg } from "../druk.js";
 import { schijfVol } from "../schijfruimte.js";
 import { runtime } from "./runtime.js";
 import { eigenRonde } from "./eigenserver.js";
-import { metEigen, opslagRonde } from "./eigenopslag.js";
+import { metEigen, opslagRonde, uitDeApp } from "./eigenopslag.js";
 import { stilRonde } from "./stil.js";
 import { schijfRonde } from "./schijfwacht.js";
 import { ruimExtraOp } from "./extraserver.js";
@@ -46,6 +46,7 @@ import type { AccountCosts } from "./adapters/types.js";
 import { pakUit, staatHier } from "../ingepakt.js";
 import type { Stand } from "../kosten.js";
 import { adapters, getAdapter } from "./adapters.js";
+import { EIGEN_INST, pasToe } from "./aanbiedereigen.js";
 import { profielRonde } from "./profiel.js";
 import { aanbieder } from "./lagen.js";
 import { Elders, type VerdeelStand } from "./verdelen.js";
@@ -386,6 +387,7 @@ export class ClusterService {
 
   /** Neemt opslag/aanbieders/DNS uit de (gerepliceerde) beheerconfiguratie over. Draait op elke data-node. */
   async applyAdminConfig() {
+    if (pasToe(this.getSetting(EIGEN_INST))) this.providerCache.clear();
     // Wakker worden na overstappen: tot de leider de nieuwe configuratie heeft vastgelegd, geldt die uit het opstarten.
     if (this.cfg.adminOverride) return;
     const raw = this.getSetting("admin_config");
@@ -773,7 +775,7 @@ export class ClusterService {
         const u = m.update as { stores?: unknown; providers?: unknown; dns?: unknown; placement?: unknown; settings?: Record<string, string> };
         const up = this.db.prepare("INSERT INTO settings (key, value) VALUES (?, ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value");
         this.db.transaction(() => {
-          up.run("admin_config", JSON.stringify({ v: Date.now(), stores: metEigen(this.cfg.stores, u.stores), providers: u.providers, dns: u.dns }));
+          up.run("admin_config", JSON.stringify({ v: Date.now(), stores: metEigen(this.cfg.stores, u.stores), providers: uitDeApp(this.cfg.providers, u.providers), dns: u.dns }));
           if (u.placement) {
             const cur = JSON.parse(this.getSetting("cluster_policy") ?? "{}");
             cur.placement = u.placement;
