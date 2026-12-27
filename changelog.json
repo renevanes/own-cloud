@@ -1,5 +1,20 @@
 [
   {
+    "version": "1.254",
+    "date": "2026-12-27",
+    "changes": [
+      "Een klantpagina: je klant opent één link en ziet de offertes, facturen, urenbriefjes, bestanden, afspraken en vragenlijsten die jij voor hem klaarzet. Hij kan er akkoord geven, betalen met je betaallink en je iets vragen. Je maakt hem bij Werk, bij de klant, onder Klantpagina",
+      "Je kiest zelf wat erop staat en hoelang de link werkt, met een wachtwoord als je wilt. De rest van het dossier blijft van jou, je trekt de link in wanneer je wilt en er gaat geen mail uit",
+      "Eén ondertekening van je bedrijf onder ieders mail, met je logo en kleur; ieder vult zelf zijn functie en nummer in",
+      "Plaatjes die in een mail zelf staan zie je nu op hun plek in het bericht, niet meer als losse bijlage",
+      "Verplaatsen: typ je een zoekwoord terwijl er nog geteld wordt, dan raakt wat je daarna aanvinkt niet meer kwijt",
+      "Je kunt nu van elk profiel naar elk ander profiel, ook naar goedkoper: je cloud haalt dan servers weg of kiest kleinere",
+      "Houd je je DNS zelf bij, dan zegt je cloud precies welk adres erbij en weg moet, kijkt dat na en haalt de oude server pas daarna weg",
+      "Kies je later weer een zwaarder profiel, dan doen back-ups die je had losgekoppeld vanzelf weer mee in het advies",
+      "Bij Profiel, Zelf bijstellen, Servers kies je of je cloud ook kleinere servers mag nemen"
+    ]
+  },
+  {
     "version": "1.253",
     "date": "2026-12-27",
     "changes": [
