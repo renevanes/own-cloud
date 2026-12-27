@@ -1,5 +1,12 @@
 [
   {
+    "version": "1.228",
+    "date": "2026-12-27",
+    "changes": [
+      "Een bewaarde kopie van een kapotte server kost geld. Je cloud vraagt nu ook bij Onderhoud of die weg mag."
+    ]
+  },
+  {
     "version": "1.227",
     "date": "2026-12-27",
     "changes": [
