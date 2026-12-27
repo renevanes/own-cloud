@@ -48,7 +48,7 @@ export function klopt(v: { methode: string; adressen: string[]; inhoud: Uint8Arr
   const invoer = kop("signature-input"), hand = kop("signature"); if (!invoer || !hand || invoer.length > 2000 || hand.length > 2000) return false;
   const m = /(?:^|,\s*)([a-z*][a-z0-9_.*-]*)=(\(((?:"[^"\\]*"(?: |(?=\))))*)\)((?:;[a-z]+=(?:"[^"\\]*"|\d+))*;tag="ocm"(?:;[a-z]+=(?:"[^"\\]*"|\d+))*))/.exec(invoer); if (!m) return false;
   const [, naam, params, lijst, rest] = m, velden = [...lijst.matchAll(/"([^"]*)"/g)].map((x) => x[1]);
-  const teken = new RegExp(`(?:^|,\\s*)${naam.replace(/[.*]/g, "\\$&")}=:([A-Za-z0-9+/=]+):`).exec(hand)?.[1]; if (!teken) return false;
+  const teken = [...hand.matchAll(/(?:^|,\s*)([a-z*][a-z0-9_.*-]*)=:([A-Za-z0-9+/=]+):/g)].find((x) => x[1] === naam)?.[2]; if (!teken) return false;
   // Alles waar het om gaat moet onder de handtekening vallen, anders kan iemand onderweg het verzoek veranderen.
   if (!["@method", "@target-uri", "content-digest"].every((x) => velden.includes(x)) || new Set(velden).size !== velden.length) return false;
   const created = Number(/;created=(\d+)/.exec(rest)?.[1]) * 1000; if (!(Math.abs(nu - created) <= GELDIG_MS)) return false;
