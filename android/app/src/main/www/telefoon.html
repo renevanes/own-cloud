@@ -12,7 +12,7 @@
   <main class="tel">
     <header class="tel-bar">
       <button class="backbtn" id="back" type="button" aria-label="Terug" title="Terug"><i data-icoon="links"></i></button>
-      <h1 id="title">Op deze telefoon</h1>
+      <div><h1 id="title">Op deze telefoon</h1><small id="los" hidden>Los van de agenda in je cloud</small></div>
     </header>
 
     <!-- Overzicht -->
@@ -48,7 +48,7 @@
 
     <!-- Foto's -->
     <section id="v-fotos" class="view" hidden>
-      <div class="tabs3" role="group" aria-label="Onderdeel" data-tabs="fotos"><button type="button" data-tab="galerij">Galerij</button><button type="button" data-tab="google">Van Google</button><button type="button" data-tab="cloud">Uit je cloud</button></div>
+      <div class="tabs3" role="group" aria-label="Onderdeel" data-tabs="fotos"><button type="button" data-tab="galerij">Galerij</button><button type="button" data-tab="google">Van Google</button><button type="button" data-tab="cloud">Offline</button></div>
       <div class="block" id="fGallery" data-part="galerij"></div>
       <div class="block" id="fTakeout" data-part="google"></div>
       <div class="block" id="fCache" data-part="cloud"></div>

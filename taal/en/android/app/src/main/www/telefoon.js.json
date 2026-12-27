@@ -111,7 +111,7 @@
  "· alles staat erin": "· everything is in it",
  "Back-up uitzetten": "Turn off backup",
  "Nieuwe foto's en video's automatisch naar je cloud, met de plaats waar ze gemaakt zijn. Wat moet er mee?": "New photos and videos to your cloud automatically, with the place where they were taken. What should be included?",
- "Google Foto's zelf kan deze app niet bijhouden: Google laat sinds 31 maart 2025 geen andere apps meer bij je hele fotobibliotheek (alleen nog bij foto's die je per keer kiest). Je oude foto's haal je daarom één keer over met Google Takeout, hieronder.": "This app cannot keep up with Google Photos itself: since 31 March 2025 Google no longer lets other apps into your whole photo library (only photos you pick each time). That is why you bring over your old photos once with Google Takeout, below.",
+ "Google Foto's zelf kan deze app niet bijhouden: Google laat sinds 31 maart 2025 geen andere apps meer bij je hele fotobibliotheek (alleen nog bij foto's die je per keer kiest). Je oude foto's haal je daarom één keer over met Google Takeout, bij Van Google.": "This app cannot keep up with Google Photos itself: since 31 March 2025 Google no longer lets other apps into your whole photo library (only photos you pick each time). That is why you bring over your old photos once with Google Takeout, under From Google.",
  "Uit Google Foto's halen (eenmalig)": "Get out of Google Photos (once)",
  "Verbind de app eerst met je cloud. Daarna haal je hier je foto's uit Google Foto's over.": "Connect the app to your cloud first. After that you bring over your photos from Google Photos here.",
  "foto nieuw": "new photo",
@@ -134,9 +134,7 @@
  "Gepauzeerd.": "Paused.",
  "Pauzeren": "Pause",
  "Dit gaat op de achtergrond door, ook als je de app sluit. Je ziet de voortgang in een melding.": "This continues in the background, even if you close the app. You see the progress in a notification.",
- "Je foto's uit je cloud op deze telefoon": "Your photos from your cloud on this phone",
  "Verbind de app eerst met je cloud.": "Connect the app to your cloud first.",
- "Bekijk je foto's uit je cloud, ook zonder internet: recente foto's helemaal, oudere als miniatuur. Een oudere foto haalt de app op zodra je hem opent.": "View your photos from your cloud, without internet too: recent photos in full, older ones as thumbnails. The app fetches an older photo as soon as you open it.",
  "Foto's uit je cloud op deze telefoon zetten": "Put photos from your cloud on this phone",
  "geen (alleen miniaturen)": "none (thumbnails only)",
  "· {0} in je cloud, {1} van de laatste maanden": "· {0} in your cloud, {1} from the last months",
@@ -149,7 +147,6 @@
  "Bezig met bijwerken. Dat gaat op de achtergrond door.": "Updating. This continues in the background.",
  "De import stoppen?\n\nWat al in je cloud staat, blijft daar. Opnieuw beginnen kan altijd; dubbele foto's worden overgeslagen.": "Stop the import?\n\nWhat is already in your cloud stays there. You can always start again; duplicate photos are skipped.",
  "{0} foto's en video's in je cloud. Met een groen stipje: helemaal op de telefoon.": "{0} photos and videos in your cloud. With a green dot: in full on the phone.",
- "Nog geen overzicht van je cloud. Zet Foto's uit je cloud aan bij Foto's op deze telefoon, en wacht even op wifi.": "No overview of your cloud yet. Turn on Photos from your cloud at Photos on this phone, and wait a moment for wifi.",
  "Dit origineel staat nog niet op je telefoon en je hebt nu geen wifi.": "This original is not on your phone yet and you have no wifi right now.",
  "Ophalen via mobiele data": "Fetch over mobile data",
  "Vrijmaken: alleen de nieuwste houden": "Free up space: keep only the newest",
@@ -205,5 +202,8 @@
  "Er zit meer in je Takeout dan alleen de foto's, zoals Drive, mail of contacten. Dat haal je over via Importeren in je cloud.": "There is more in your Takeout than just the photos, such as Drive, mail or contacts. Bring that over with Import in your cloud.",
  "{0} van {1}": "{0} of {1}",
  "Opnieuw met dezelfde bestanden": "Again with the same files",
- "Kies ze hier. De app leest ze op de telefoon en zet de foto's één voor één in je cloud, met datum, plaats, beschrijving, favoriet en album uit Google. Opnieuw doen kan altijd: wat er al staat komt er niet dubbel in, maar krijgt alsnog wat eraan ontbrak.": "Choose them here. The app reads them on the phone and puts the photos in your cloud one by one, with date, place, description, favourite and album from Google. You can always do it again: what is already there is not added twice, but still gets what it was missing."
+ "Kies ze hier. De app leest ze op de telefoon en zet de foto's één voor één in je cloud, met datum, plaats, beschrijving, favoriet en album uit Google. Opnieuw doen kan altijd: wat er al staat komt er niet dubbel in, maar krijgt alsnog wat eraan ontbrak.": "Choose them here. The app reads them on the phone and puts the photos in your cloud one by one, with date, place, description, favourite and album from Google. You can always do it again: what is already there is not added twice, but still gets what it was missing.",
+ "Foto's uit je cloud, ook zonder internet": "Photos from your cloud, also without internet",
+ "Nog geen overzicht van je cloud. Zet het aan bij Foto's op deze telefoon, Offline, en wacht even op wifi.": "No overview of your cloud yet. Turn it on under Photos on this phone, Offline, and wait for Wi-Fi.",
+ "Recente foto's komen helemaal op je telefoon, oudere als miniatuur. Een oudere foto haalt de app op zodra je hem opent.": "Recent photos are kept in full on your phone, older ones as thumbnails. The app fetches an older photo as soon as you open it."
 }

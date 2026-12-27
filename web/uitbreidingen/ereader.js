@@ -30,7 +30,7 @@ export function createEreader(kit) {
     const l = st.boeken.filter((b) => plat(`${b.titel} ${b.maker}`).includes(plat(st.q))), b = ds.bladen(l, smal() ? 3 * Math.max(1, Math.floor((schermHoogte() - 300) / (innerWidth / 3 * 1.35 + 50))) : 40);
     const erbij = `<button type="button" class="primary" data-doe="erbij">${icoon("plus")}Boek toevoegen</button>`;
     if (!st.boeken.length) return leeg("boek", "Zet hier je eigen boeken neer (epub). Ze komen in Bestanden, in de map Boeken.", erbij);
-    return `<div class="boek-kop">${st.boeken.length > 6 || st.q ? `<input type="search" name="q" placeholder="Zoeken" aria-label="Zoeken in je boeken" value="${esc(st.q)}">` : '<span class="grow"></span>'}${st.zonder ? "" : erbij}</div>${st.zonder ? '<p class="muted ds-uitleg">Geen verbinding. Dit zijn de boeken op dit toestel.</p>' : ""}<div class="boek-tegels">${b.deze.map(tegel).join("") || '<p class="muted">Niets gevonden.</p>'}</div>${b.knoppen}`;
+    return `<div class="boek-kop">${st.boeken.length > 6 || st.q ? `<input type="search" name="q" placeholder="Zoeken" aria-label="Zoeken in je boeken" value="${esc(st.q)}">` : '<span class="grow"></span>'}${st.zonder ? "" : erbij}</div>${st.zonder ? '<p class="muted ds-uitleg">Geen verbinding. Dit zijn de boeken op dit apparaat.</p>' : ""}<div class="boek-tegels">${b.deze.map(tegel).join("") || '<p class="muted">Niets gevonden.</p>'}</div>${b.knoppen}`;
   }
   async function teken() {
     const mij = ++beurt; let html; try { html = await kast(); } catch (e) { html = leeg("fout", esc(e.message)); }
@@ -75,7 +75,7 @@ export function createEreader(kit) {
   }
   function meer(b) {
     const hier = st.hier.some((x) => x.id === b.id), f = ds.venster(`<h3>${esc(b.titel)}</h3><p class="muted">${esc(b.maker)}</p><div class="boek-acties">
-      ${bewaard.kan() && !st.zonder ? `<button type="button" class="ghost" data-actie="hier">${icoon(hier ? "sluit" : "download")}${hier ? "Van dit toestel halen" : "Op dit toestel bewaren"}</button>` : ""}
+      ${bewaard.kan() && !st.zonder ? `<button type="button" class="ghost" data-actie="hier">${icoon(hier ? "sluit" : "download")}${hier ? "Van dit apparaat halen" : "Op dit apparaat bewaren"}</button>` : ""}
       ${st.zonder ? "" : `<button type="button" class="ghost" data-actie="klaar">${icoon("vink")}${b.klaar ? "Opnieuw beginnen" : "Uitgelezen"}</button><button type="button" class="ghost" data-actie="weg">${icoon("prullenbak")}Naar de prullenbak</button>`}</div>`);
     f.onclick = async (e) => {
       const k = e.target.closest("[data-actie]"); if (!k) return; k.disabled = true;

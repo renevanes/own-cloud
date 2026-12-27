@@ -147,7 +147,7 @@ function maak({ api, esc, root }) {
   async function begin(fout = "") {
     const mijn = ++beurt; kop("Pdf bewerken"); $(".pb-balk").hidden = true; for (const b of root.querySelectorAll(".files-head button")) b.hidden = true;
     $(".pb-inhoud").innerHTML = `<p class="muted">Voeg pdf's, foto's en documenten samen, haal bladzijden weg of draai ze, en zet er tekst of je handtekening op.</p>
-      <p><button type="button" class="primary" data-doe="erbij">${icoon("plus")}Van dit toestel</button> <button type="button" class="ghost" data-doe="plak">${icoon("plak")}Tekst plakken</button></p><h3>Uit je cloud</h3><ul class="file-list"><li class="files-empty">Laden…</li></ul>`;
+      <p><button type="button" class="primary" data-doe="erbij">${icoon("plus")}Van dit apparaat</button> <button type="button" class="ghost" data-doe="plak">${icoon("plak")}Tekst plakken</button></p><h3>Uit je cloud</h3><ul class="file-list"><li class="files-empty">Laden…</li></ul>`;
     melding(fout);
     let html;
     try {
