@@ -8,7 +8,7 @@ test.beforeEach(async ({ request, page }) => {
   auth = { authorization: `Bearer ${(await (await request.post("/__test/reset")).json()).token}` }; fouten = [];
   await request.put("/api/gebruik", { headers: auth, data: { soort: "gezin" } }); noor = (await (await request.post("/__test/gezin")).json()).noor;
   page.on("pageerror", (e) => fouten.push(e.message)); await page.setViewportSize(phone);
-  await page.goto("/"); if (await page.locator("#loginUser").isVisible()) await page.locator("#loginUser").fill("owner"); await page.locator("#password").fill("browser-test-password"); await page.locator("#loginForm button.primary").click(); await expect(page.locator("#app")).toBeVisible();
+  await page.goto("/"); await page.locator("#loginUser").fill("owner"); await page.locator("#password").fill("browser-test-password"); await page.locator("#loginForm button.primary").click(); await expect(page.locator("#app")).toBeVisible();
 });
 test.afterEach(() => { expect(fouten).toEqual([]); });
 
