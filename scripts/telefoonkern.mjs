@@ -1,0 +1,33 @@
+/**
+ * De console voor in de Android-app: src/console/telefoon.ts met alles wat hij nodig heeft in één bestand. Onderdelen van Node die een
+ * webweergave niet heeft, komen uit src/console/telefoon/; de rest (bestanden, processen) wordt leeg en geeft een fout als iets het toch gebruikt.
+ *   node scripts/telefoonkern.mjs <uitvoer.js>
+ */
+import path from "node:path";
+import { build } from "esbuild";
+
+const top = path.resolve(import.meta.dirname, ".."), hier = path.join(top, "src/console/telefoon");
+const EIGEN = { "node:crypto": "crypto.ts", "node:stream": "stroom.ts", "node:stream/promises": "stroom.ts" };
+
+export const bundel = (outfile) => build({
+  entryPoints: [path.join(hier, "begin.ts")], outfile, bundle: true, format: "iife", platform: "browser", target: "chrome100", charset: "utf8", metafile: true, logLevel: "warning",
+  inject: [path.join(hier, "buffer.ts")],
+  define: { "process.env.EIGEN_CONSOLE_LOCAL": "undefined", "process.env.DATA_DIR": "undefined" },
+  plugins: [{
+    name: "telefoon",
+    setup(b) {
+      b.onResolve({ filter: /\/verkeer\.js$/ }, () => ({ path: path.join(hier, "verkeer.ts") }));
+      b.onResolve({ filter: /^node:/ }, (a) => (EIGEN[a.path] ? { path: path.join(hier, EIGEN[a.path]) } : { path: a.path, namespace: "leeg" }));
+      // De nepaanbieder voor tests start echte processen; die hoort niet in de app.
+      b.onResolve({ filter: /\/adapters\/local\.js$/ }, () => ({ path: "local", namespace: "zonder" }));
+      b.onLoad({ filter: /.*/, namespace: "zonder" }, () => ({ loader: "js", contents: 'export const local = { id: "local", name: "Lokaal", testOnly: true };' }));
+      b.onLoad({ filter: /.*/, namespace: "leeg" }, (a) => ({ loader: "js", contents: `const nee = (n) => () => { throw new Error("${a.path} " + n + " kan niet op de telefoon"); };
+        module.exports = new Proxy({}, { get: (_, n) => n === "__esModule" ? false : n === "default" ? undefined : typeof n === "string" ? nee(n) : undefined });` }));
+    },
+  }],
+});
+if (import.meta.main) {
+  if (!process.argv[2]) throw new Error("Geef het bestand voor de uitvoer op");
+  const r = await bundel(process.argv[2]), eigen = Object.keys(r.metafile.inputs).filter((f) => f.startsWith("src/"));
+  console.log(`${process.argv[2]}: ${Math.round(Object.values(r.metafile.outputs)[0].bytes / 1024)} kB, uit ${eigen.length} eigen bestanden`);
+}

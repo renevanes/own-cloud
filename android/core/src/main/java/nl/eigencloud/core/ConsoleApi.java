@@ -28,6 +28,15 @@ public final class ConsoleApi {
         }
     }
 
+    /** De gedeelde console-code van de computer. Wat die kent, doet Java niet meer zelf (JsKern in de app). */
+    public interface Kern {
+        boolean kent(String key);
+
+        /** {@code {status, body, config?}}; {@code config} alleen als er iets in de kluis verandert. */
+        Map<String, Object> vraag(String method, String path, Map<String, Object> body, Map<String, Object> config, Object launch) throws IOException;
+    }
+
+    public volatile Kern kern;
     public final Vault vault;
     private final Catalog catalog;
     private final Listener listener;
@@ -476,6 +485,19 @@ public final class ConsoleApi {
         }
 
         if (!unlocked()) return err(401, "De kluis is op slot");
+        Kern gedeeld = kern;
+        if (gedeeld != null && gedeeld.kent(key)) {
+            touch();
+            Map<String, Object> r = gedeeld.vraag(method, path, b, Json.copy(cfg()), launchJson());
+            // Alleen het budget kan hier veranderen; de rest van de kluis is intussen misschien door iets anders bijgewerkt.
+            Map<String, Object> nieuw = Json.map(r, "config", "console");
+            if (nieuw != null) {
+                Map<String, Object> con = Json.map(cfg(), "console");
+                if (nieuw.get("budget") == null) con.remove("budget"); else con.put("budget", nieuw.get("budget"));
+                save();
+            }
+            return new Reply(Json.num(r, "status").intValue(), r.get("body"));
+        }
         touch();
         Map<String, Object> c = cfg();
         String base = Extras.baseOf(c, dienstUrl);

@@ -17,7 +17,7 @@ import nodemailer from "nodemailer";
 import { request } from "../verkeer.js";
 import { Vault, type AdminConfig } from "./vault.js";
 import * as catalog from "./catalog.js";
-import * as costs from "./costs.js";
+import * as overzicht from "./overzicht.js";
 import { fetchSizes, pickSize, buildPresets, type SizeOption, type ServerOffer, type StoreOffer, type DnsOffer } from "./catalog.js";
 import { DEFAULT_POLICY, keysFor, type Placement } from "../cluster/config.js";
 import { randomKeyHex } from "../cluster/crypto.js";
@@ -1124,23 +1124,12 @@ export async function buildConsole() {
     s.get("/api/launch", async () => launch);
 
     // ── Dashboard ──
-    s.get("/api/status", async () => {
-      const c = cfg();
-      const st = await clusterStatus(c, c.console.firstLaunch?.clusterUrl ? [c.console.firstLaunch.clusterUrl] : []);
-      const state = launch && !launch.done ? "starting"
-        : st.live?.leader ? (st.live.sleeping ? "falling-asleep" : "awake")
-        : st.manifest?.state === "asleep" ? "asleep" : st.manifest ? "unreachable" : "new";
-      return { state, domain: c.domain, appUrl: appUrl(c), manifest: st.manifest, live: st.live, launch };
-    });
+    s.get("/api/status", async () => overzicht.status(cfg(), launch, appUrl(cfg())));
 
     // ── Kosten en budget (zie costs.ts) ──
-    s.get<{ Querystring: { fresh?: string } }>("/api/costs", async (req) => {
-      const c = cfg();
-      const st = await clusterStatus(c, c.console.firstLaunch?.clusterUrl ? [c.console.firstLaunch.clusterUrl] : []);
-      return costs.view(c, st, { stores: storeOffers(), nameOf: (id) => getAdapter(id)?.name ?? id }, req.query.fresh === "1");
-    });
+    s.get<{ Querystring: { fresh?: string } }>("/api/costs", async (req) => overzicht.kosten(cfg(), storeOffers(), req.query.fresh === "1"));
     s.post<{ Body: { budget?: unknown } }>("/api/costs/budget", async (req, reply) => {
-      try { const r = costs.setBudget(cfg(), req.body?.budget); save(); return r; } catch (e) { return reply.code(400).send({ error: (e as Error).message }); }
+      try { const r = overzicht.budget(cfg(), req.body?.budget); save(); return r; } catch (e) { return reply.code(400).send({ error: (e as Error).message }); }
     });
 
     s.post<{ Body: { type: string; params?: Record<string, unknown> } }>("/api/action", async (req, reply) => {

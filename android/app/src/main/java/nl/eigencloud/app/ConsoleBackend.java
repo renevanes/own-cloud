@@ -33,6 +33,7 @@ final class ConsoleBackend {
                 if (Prefs.cloudUrl(app) == null) Clouds.erbij(app, url);
             });
             instance.dienstUrl = BuildConfig.DIENST_URL;
+            instance.kern = new JsKern(app);
             // De lijst van aanbieders bij deze versie: gebruikt als de lijst op GitHub niet op te halen is.
             try (InputStream in = app.getAssets().open("www/aanbieders.json")) {
                 java.io.ByteArrayOutputStream out = new java.io.ByteArrayOutputStream();

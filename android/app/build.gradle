@@ -56,6 +56,7 @@ android {
             java.srcDir "../../kern/java"
             assets.srcDir "$gemaakt/eigen-assets"
             assets.srcDir "$gemaakt/eigen-taal"
+            assets.srcDir "$gemaakt/eigen-kern"
             res.srcDir "$gemaakt/eigen-taal-res"
             jniLibs.srcDir "$gemaakt/eigen-jni/main"
         }
@@ -139,4 +140,12 @@ def copyMotor = tasks.register("copyMotor", Sync) {
     ["armeabi-v7a", "x86", "x86_64"].each { abi -> from("../../motor/plaatshouder.txt") { into "main/$abi"; rename { "libwhisper.so" } } }
     from("../../spraak/whisper-x64") { into "debug/x86_64"; rename { "libwhisper.so" } }
 }
-tasks.matching { it.name == "preBuild" }.configureEach { dependsOn copyWeb, taalWeb, copyMotor }
+// De console-code van de computer, in één bestand voor in de app (JsKern.java).
+def consoleKern = tasks.register("consoleKern", Exec) {
+    def uit = "$gemaakt/eigen-kern/www/kern.js"
+    workingDir "../.."
+    commandLine "node", "scripts/telefoonkern.mjs", uit
+    inputs.files(fileTree("../../src"), "../../scripts/telefoonkern.mjs")
+    outputs.file(uit)
+}
+tasks.matching { it.name == "preBuild" }.configureEach { dependsOn copyWeb, taalWeb, copyMotor, consoleKern }

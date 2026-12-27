@@ -789,6 +789,48 @@ await step("Uitgelogd: niets van je cloud meer op het beginscherm", async () => 
   await until("lege widget", () => ziet(/^Open Eigen Cloud om dit te vullen/)); need(!ziet(/^Afspraak$/), "er staat nog een afspraak");
 });
 
+voor(3);
+await step("Beheer: het overzicht met de code van de computer, ook als de cloud helemaal weg is", async () => {
+  const { overzichtDecor } = await import("../helpers/overzicht-decor.js"), overzicht = await import("../../src/console/overzicht.js"), { storeOffers } = await import("../../src/console/catalog.js");
+  const decor = await overzichtDecor(), zin = "een lange wachtwoordzin", zout = crypto.randomBytes(16), rond = 310_000;
+  const { open: ontsleutel, seal } = await import("../../src/cluster/crypto.js"), sleutel = crypto.pbkdf2Sync(zin, zout, rond, 32, "sha256");
+  const kluis = `/data/data/${PKG}/files/beheer/kluis.json`;
+  try {
+    // Een kluis zoals de app hem zelf bewaart (Vault.java).
+    const f = path.join(data, "kluis.json");
+    fs.writeFileSync(f, JSON.stringify({ v: 1, kdf: "pbkdf2", iter: rond, salt: zout.toString("base64"), data: seal(sleutel, JSON.stringify(decor.config), "vault").toString("base64") }));
+    sh(`am force-stop ${PKG}; mkdir -p ${path.posix.dirname(kluis)}`); adb("push", f, kluis);
+    sh(`chown -R $(stat -c %u:%g /data/data/${PKG}/files) ${path.posix.dirname(kluis)}; restorecon -R ${path.posix.dirname(kluis)}`);
+    for (const p of decor.poorten) adb("reverse", `tcp:${p}`, `tcp:${p}`);
+    open(); await sleep(1500); await attach();
+    await page.evaluate(() => (window as any).EigenPhone.openConsole());
+    const beheer = await until("beheer open", async () => { for (const w of device.webViews()) for (const p of (await w.page()).context().pages()) if (/androidplatform\.net\/(index\.html)?(#.*)?$/.test(p.url())) return p; return null; });
+    beheer.setDefaultTimeout(20_000);
+    await beheer.locator("input[name=pass]").fill(zin); await beheer.locator("form:has(input[name=pass]) button").first().click();
+    const vraag = (pad: string, o = {}) => within(beheer.evaluate(([p, o]) => (import("/basis.js" as string) as Promise<any>).then((m) => m.api(p, o)), [pad, o] as const), 60_000, pad) as Promise<any>;
+    const kop = (re: RegExp) => beheer.locator("#side h1", { hasText: re }).waitFor({ timeout: 60_000 });
+    const gelijk = (a: unknown, b: unknown, wat: string) => need(JSON.stringify(sorteer(a)) === JSON.stringify(sorteer(b)), `${wat} verschilt: ${JSON.stringify(a).slice(0, 400)} / ${JSON.stringify(b).slice(0, 400)}`);
+    const sorteer = (x: any): any => (Array.isArray(x) ? x.map(sorteer) : x && typeof x === "object" ? Object.fromEntries(Object.keys(x).sort().map((k) => [k, sorteer(x[k])])) : x);
+    await kop(/^Je cloud draait$/);
+    gelijk(await vraag("/api/status"), await overzicht.status(decor.config, null, "https://cloud.proef.test"), "cloud aan");
+    // Nu alles weg: de servers van het beheer en ook de cloud waar de app zelf op zit.
+    await decor.cloudUit(); await stopCloud(); await kop(/^Je cloud is niet bereikbaar$/);
+    const t = Date.now(), nu = await vraag("/api/status"); console.log(`  overzicht zonder cloud in ${Date.now() - t} ms`);
+    need(nu.manifest.lastSeq === 42, "de gegevens uit de opslag ontbreken");
+    gelijk(nu, await overzicht.status(decor.config, null, "https://cloud.proef.test"), "cloud uit");
+    await beheer.locator("#wake").waitFor();
+    const leeg = (x: any) => ({ ...x, updatedAt: 0 });
+    gelijk(leeg(await vraag("/api/costs?fresh=1")), leeg(await overzicht.kosten(decor.config, storeOffers(), true)), "kosten");
+    // Een wijziging komt in de kluis van de app terecht.
+    await vraag("/api/costs/budget", { method: "POST", body: { budget: 33 } });
+    const na = JSON.parse(ontsleutel(sleutel, Buffer.from(JSON.parse(sh(`cat ${kluis}`)).data, "base64"), "vault").toString()) as typeof decor.config;
+    need(na.console.budget === 33 && na.masterKey === decor.config.masterKey && na.stores.length === 1, "het budget staat niet goed in de kluis");
+    // Een cloud die wegvalt mag de app niet kunnen omleiden: die onzichtbare webweergave heeft zelf geen internet.
+    const kern = await until("de gedeelde code", async () => { for (const w of device.webViews()) for (const p of (await w.page()).context().pages()) if (p.url().endsWith("/kern.html")) return p; return null; });
+    need(await kern.evaluate((u) => fetch(u).then(() => false, () => true), `http://127.0.0.1:${decor.poorten[0]}/`), "de gedeelde code kan zelf op internet");
+  } finally { sh(`am force-stop ${PKG}; rm -rf ${path.posix.dirname(kluis)}`); await decor.close(); }
+});
+
 try { fs.writeFileSync(path.join(out, "logcat.txt"), adb("logcat", "-d", "-v", "time")); } catch { /* te groot */ }
 await stopCloud().catch(() => {});
 console.log(failed.length ? `\n${failed.length} onderdelen gingen mis: ${failed.join("; ")}` : "\nAlles werkt op het toestel.");
