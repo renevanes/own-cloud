@@ -51,9 +51,10 @@ test("zelf kiezen: op achternaam, naam omgedraaid, per groep, tegels en een ande
 });
 
 for (const breed of [390, 1280]) test(`een groot adresboek: de letter komt precies bovenaan (${breed})`, async ({ page }) => {
-  await page.route("**/api/contacts", (r) => r.fulfill({ json: Array.from({ length: 1500 }, (_, i) => ({ id: `c${i}`, name: `${String.fromCharCode(65 + i % 26)}naam ${i}`, email: `p${i}@x.test`, phone: "", revision: 1, updated: i })) }));
+  const tekst = Array.from({ length: 400 }, (_, i) => `BEGIN:VCARD\r\nVERSION:3.0\r\nFN:${String.fromCharCode(65 + i % 26)}naam ${i}\r\nEMAIL:n${i}@x.test\r\nEND:VCARD\r\n`).join("");
+  expect((await page.request.post("/api/contacts/inlezen", { headers: kop, data: { tekst, bewaar: true } })).ok()).toBe(true);
   for (const vorm of ["lijst", "tegels"]) {
-    await zet(page, { bladeren: "alles", vorm }); if (vorm === "lijst") await open(page, breed, { bladeren: "alles", vorm }); else await page.reload(); await expect(rijen(page)).toHaveCount(1500);
+    await zet(page, { bladeren: "alles", vorm }); if (vorm === "lijst") await open(page, breed, { bladeren: "alles", vorm }); else await page.reload(); await expect(rijen(page)).toHaveCount(400 + MENSEN.length);
     for (const l of ["T", "C", "Y"]) { await letter(page, l).click(); await expect.poll(() => page.evaluate((x) => { const s = [...document.querySelectorAll("#contactList section")].find((e) => e.querySelector("h3")!.textContent === x)!; return Math.abs(Math.round(s.getBoundingClientRect().top - document.querySelector("#tab-contacten")!.getBoundingClientRect().top)); }, l), `${vorm} ${l}`).toBeLessThan(6); }
   }
 });
