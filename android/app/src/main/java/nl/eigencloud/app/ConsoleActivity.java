@@ -120,7 +120,7 @@ public final class ConsoleActivity extends Scherm {
         web.evaluateJavascript("window.__eigenBack ? String(window.__eigenBack()) : 'false'", v -> {
             if ("\"true\"".equals(v) || "true".equals(v)) return;
             if (web.canGoBack()) web.goBack();
-            else finish();
+            else super.onBackPressed();
         });
     }
 

@@ -171,14 +171,14 @@ input[type=search]:focus { background-color: var(--panel); }
 .cal-grid .num { display: inline-grid; place-items: center; width: 26px; height: 26px; font-size: 13px; border-radius: 50%; font-variant-numeric: tabular-nums; }
 .cal-grid .ev { font-size: 12px; border-radius: 6px; padding: 2px 6px; margin-top: 3px; color: #fff; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .week { --tijd: 30px; border: 1px solid var(--line); border-radius: 14px; overflow: hidden; background: var(--panel); display: flex; flex-direction: column; height: calc(100dvh - 190px); min-height: 320px; }
-.week-kop, .week-dag { display: grid; grid-template-columns: var(--tijd) repeat(7, minmax(0, 1fr)); border-bottom: 1px solid var(--line); flex: none; }
-.week-kop > div { text-align: center; padding: 6px 0; color: var(--muted); }
+.week-kop, .week-dag { display: grid; grid-template-columns: var(--tijd) repeat(var(--dagen, 7), minmax(0, 1fr)); border-bottom: 1px solid var(--line); flex: none; }
+.week-kop > button { display: block; min-width: 0; text-align: center; padding: 6px 0; border: 0; border-radius: 0; background: none; color: var(--muted); font: inherit; cursor: pointer; }
 .week-kop .num { display: grid; place-items: center; width: 28px; height: 28px; margin: 2px auto 0; border-radius: 50%; color: var(--text); font-variant-numeric: tabular-nums; }
 .week-kop .today .num { background: var(--accent); color: var(--accent-ink); font-weight: 600; }
 .week-dag > div { padding: 2px; display: grid; gap: 2px; align-content: start; max-height: 76px; overflow-y: auto; }
 .week-taak { font-size: 11px; color: var(--muted); text-decoration: none; text-align: center; }
 .week-uren { flex: 1; overflow-y: auto; }
-.week-vlak { display: grid; grid-template-columns: var(--tijd) repeat(7, minmax(0, 1fr)); position: relative; }
+.week-vlak { display: grid; grid-template-columns: var(--tijd) repeat(var(--dagen, 7), minmax(0, 1fr)); position: relative; }
 .week-tijd { position: relative; }
 .week-tijd small { position: absolute; right: 5px; transform: translateY(-50%); font-size: 11px; color: var(--muted); }
 .week-kolom { position: relative; border-left: 1px solid var(--line); background: repeating-linear-gradient(to bottom, transparent 0 43px, var(--line) 43px 44px); cursor: pointer; }
@@ -363,7 +363,6 @@ input[type=search]:focus { background-color: var(--panel); }
 #noteList .file-row.open { background: var(--accent-soft); }
 @media (max-width: 900px) {
   #tab-taken, #tab-werk { padding: 10px 14px; }
-  .cal-grid .ev.taak { display: inline-block; background: var(--muted); } .cal-grid .ev.taak .ic { display: none; }
   #tab-notities { grid-template-columns: minmax(0, 1fr); }
   .notes-pane { padding: 10px 14px; border: 0; }
   .note-pane, #tab-notities.reading .notes-pane { display: none; }
@@ -610,9 +609,7 @@ dialog::backdrop { background: rgb(8 16 13 / .45); }
   .upload.metwoord { width: auto; padding: 8px 16px; } .upload.metwoord span { display: inline; }
   #newEvent, .upload:not(.metwoord) { width: 42px; padding: 0; flex: none; justify-content: center; margin-left: 4px; }
   .cal-grid .day { min-height: 54px; padding: 3px; text-align: center; }
-  .cal-grid .day .muted { display: none !important; }
   .cal-grid .num { display: grid; margin: 0 auto 3px; }
-  .cal-grid .ev { display: inline-block; vertical-align: top; font-size: 0; width: 6px; height: 6px; padding: 0; margin: 0 1px; border-radius: 50%; }
   #tab-fotos { padding: 12px 14px; }
   #calList, #albumBar .ghost span { display: none; }
   .day-head .ghost { display: inline-flex; background: var(--sunk); font-size: 14px; }

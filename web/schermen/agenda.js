@@ -1,7 +1,9 @@
-/** Agenda: maand, week, lijst en het venster van een afspraak. */
+/** Agenda: de weergaven (dag, week, maand, jaar, lijst …) en het venster van een afspraak. */
+import { PER_UUR, WEERGAVEN, periodeVan, titelVan, verder, weekBegin, wissel } from "/shared/agendaweergave.js";
 import { icoon } from "/shared/iconen.js";
 import { dagNamen, weekStart } from "/shared/weergave.js";
-import { DAGEN, lijstHtml, weeknummer } from "../features/agendalijst.js";
+import { dagenMetIets, jaarHtml } from "../features/agendajaar.js";
+import { lijstHtml, weekVan } from "../features/agendalijst.js";
 import { phoneScreen } from "../features/fold.js";
 import { veegVlak } from "../features/gebaren.js";
 import { suggestAddresses } from "../features/mail.js";
@@ -14,52 +16,53 @@ import { $, $$, api, esc, fmtTime } from "./basis.js";
 import { features } from "./onderdelen.js";
 import { afspraakGewijzigd } from "./openen.js";
 
-export const cal = { month: new Date(new Date().getFullYear(), new Date().getMonth(), 1), selected: new Date(), events: [], calendars: [], tasks: [], ...agendaStand((() => { try { return localStorage.getItem("agenda-weergave"); } catch { return null; } })()) };
-/** Maand, week of lijst. De knop gaat steeds naar de volgende. */
-function agendaStand(stand) { return { week: stand === "week", lijst: stand === "lijst" }; }
+export const cal = { month: new Date(new Date().getFullYear(), new Date().getMonth(), 1), selected: new Date(), events: [], calendars: [], tasks: [], weergave: (() => { try { const w = localStorage.getItem("agenda-weergave"); return Object.hasOwn(WEERGAVEN, w ?? "") ? w : "maand"; } catch { return "maand"; } })() };
 const dayKey = (d) => `${d.getFullYear()}-${d.getMonth()}-${d.getDate()}`;
 
 let calBeurt = 0;
+/** Een heel jaar per kwartaal: dat scheelt wachten op één groot antwoord, en zo kan het ook zonder verbinding (web/sw-voorraad.js). */
+const haalAfspraken = async (start, end) => {
+  if (cal.weergave !== "jaar") return api(`/api/events?from=${start.getTime()}&to=${end.getTime()}`);
+  const grens = [0, 3, 6, 9, 12].map((m) => new Date(start.getFullYear(), m, 1).getTime());
+  return (await Promise.all([0, 1, 2, 3].map((k) => api(`/api/events?from=${grens[k]}&to=${grens[k + 1]}`)))).flat();
+};
 export async function loadCalendar() {
-  const beurt = ++calBeurt;
-  const first = cal.week || cal.lijst ? new Date(cal.selected.getFullYear(), cal.selected.getMonth(), cal.selected.getDate()) : new Date(cal.month), aantal = cal.lijst ? DAGEN : cal.week ? 7 : 42;
-  const start = new Date(first); if (!cal.lijst) start.setDate((cal.week ? first.getDate() : 1) - ((first.getDay() - weekStart() + 7) % 7)); // maandag of zondag (Weergave en regio)
-  const end = new Date(start); end.setDate(start.getDate() + aantal);
+  const beurt = ++calBeurt, soort = cal.weergave, { start, dagen } = periodeVan(soort, cal, weekStart()); // maandag of zondag (Weergave en regio)
+  const end = new Date(start); end.setDate(start.getDate() + dagen);
   // Open taken met een datum staan er ook bij (zonder verbinding of tijdens een update gewoon niet).
-  const [events, taken] = await Promise.all([api(`/api/events?from=${start.getTime()}&to=${end.getTime()}`), features.agendagedrag.is("taken", "nee") ? null : api(`/api/taken?van=${dagVan(start)}&tot=${dagVan(new Date(end.getTime() - 432e5))}&aantal=200`).catch(() => null)]);
+  const [events, taken] = await Promise.all([haalAfspraken(start, end), soort === "jaar" || features.agendagedrag.is("taken", "nee") ? null : api(`/api/taken?van=${dagVan(start)}&tot=${dagVan(new Date(end.getTime() - 432e5))}&aantal=200`).catch(() => null)]);
   if (beurt !== calBeurt) return; // intussen opnieuw gevraagd: een ouder antwoord mag het nieuwere niet overschrijven
   cal.events = events.filter((e) => !features.gezin.hidden(e.calendar_id)); cal.tasks = taken?.items ?? [];
-  const color = (id) => cal.calendars.find((c) => c.id === id)?.color || "#3f6f4a";
+  const color = (id) => cal.calendars.find((c) => c.id === id)?.color || "#3f6f4a", perUur = PER_UUR.includes(soort), weeknummers = !features.agendagedrag.is("weeknummers", "nee");
 
-  $("#calGrid").hidden = cal.week || cal.lijst; $("#dayList").hidden = cal.week; $("#dayList").classList.toggle("lijst", cal.lijst); $("#calWeek").hidden = !cal.week; $("#calMode").textContent = cal.week ? "Lijst" : cal.lijst ? "Maand" : "Week";
-  for (const [k, l] of [["#calPrev", "Vorige"], ["#calNext", "Volgende"]]) $(k).setAttribute("aria-label", `${l} ${cal.lijst ? "twee weken" : cal.week ? "week" : "maand"}`);
-  if (cal.lijst) {
-    const laatste = new Date(start), kort = (d) => d.toLocaleDateString("nl-NL", { day: "numeric", month: "short" }); laatste.setDate(start.getDate() + DAGEN - 1);
-    $("#calTitle").textContent = `${kort(start)} – ${kort(laatste)}`;
-    $("#dayList").innerHTML = lijstHtml({ start, events: cal.events, bounds: dagGrens, tasks: cal.tasks, dag: dagVan, afspraak: afspraakRij, taak: taakRij }); return;
+  $("#calGrid").hidden = soort !== "maand"; $("#calWeek").hidden = !perUur; $("#calYear").hidden = soort !== "jaar"; $("#dayList").hidden = perUur || soort === "jaar";
+  $("#dayList").classList.toggle("lijst", soort === "lijst"); $("#tab-agenda").dataset.weergave = soort; features.agendakiezer.toon(soort);
+  for (const [k, l] of [["#calPrev", "vorige"], ["#calNext", "volgende"]]) $(k).setAttribute("aria-label", WEERGAVEN[soort][l]);
+  $("#calTitle").textContent = titelVan(soort, { start, dagen, month: cal.month }, phoneScreen());
+  const dagenIn = Array.from({ length: soort === "jaar" ? 0 : dagen }, (_, i) => { const d = new Date(start); d.setDate(start.getDate() + i); return d; });
+  if (soort === "lijst") { $("#dayList").innerHTML = lijstHtml({ start, events: cal.events, bounds: dagGrens, tasks: cal.tasks, dag: dagVan, afspraak: afspraakRij, taak: taakRij, week: weeknummers ? weekStart() : null }); return; }
+  if (soort === "jaar") { $("#calYear").innerHTML = jaarHtml({ jaar: start.getFullYear(), week: weekStart(), iets: dagenMetIets(cal.events, dagGrens, start.getFullYear()), namen: dagNamen(), weeknummers }); return; }
+  if (perUur) {
+    // Bij één dag staat de hele week erboven, zodat je zo naar een andere dag gaat.
+    const eerste = weekBegin(start, weekStart()), strook = soort === "dag" ? Array.from({ length: 7 }, (_, i) => new Date(eerste.getFullYear(), eerste.getMonth(), eerste.getDate() + i)) : null;
+    return drawWeek($("#calWeek"), { days: dagenIn, strook, events: cal.events, bounds: dagGrens, tasksOn: (d) => cal.tasks.filter((t) => t.datum === dagVan(d)).length, color, esc, tijd: fmtTime, weken: weeknummers ? [...new Set(dagenIn.map((d) => weekVan(d, weekStart())))] : [], begin: features.agendagedrag.begin() });
   }
-  if (cal.week) {
-    const days = Array.from({ length: 7 }, (_, i) => { const d = new Date(start); d.setDate(start.getDate() + i); return d; }), kort = (d) => d.toLocaleDateString("nl-NL", { day: "numeric", month: "short" });
-    $("#calTitle").textContent = days[0].getMonth() === days[6].getMonth() ? `${days[0].getDate()} – ${kort(days[6])}` : `${kort(days[0])} – ${kort(days[6])}`; $("#calTitle").title = `Week ${weeknummer(days[3])}`;
-    return drawWeek($("#calWeek"), { days, events: cal.events, bounds: dagGrens, tasksOn: (d) => cal.tasks.filter((t) => t.datum === dagVan(d)).length, color, esc, names: dagNamen(), begin: features.agendagedrag.begin() });
-  }
-  $("#calTitle").textContent = first.toLocaleDateString("nl-NL", { month: "long", ...(phoneScreen() && first.getFullYear() === new Date().getFullYear() ? {} : { year: "numeric" }) });
-  const today = dayKey(new Date());
-  let html = dagNamen().map((d) => `<div class="dow">${d}</div>`).join("");
-  // Op de telefoon geen laatste week die helemaal van de volgende maand is.
-  const na5 = new Date(start); na5.setDate(start.getDate() + 35);
-  const dagen = phoneScreen() && na5.getMonth() !== first.getMonth() ? 35 : 42;
-  for (let i = 0; i < dagen; i++) {
-    const d = new Date(start); d.setDate(start.getDate() + i);
+  // Op een groot scherm is de maand zo hoog als het scherm: dan passen er meer afspraken op een dag dan drie.
+  const passen = matchMedia("(min-width: 1500px)").matches ? Math.max(3, Math.floor((($("#tab-agenda").clientHeight - 130) / (dagen / 7) - 62) / 25)) : 3;
+  const today = dayKey(new Date()), dezeWeek = dayKey(weekBegin(new Date(), weekStart()));
+  let html = (weeknummers ? `<div class="dow wk" title="Weeknummer">wk</div>` : "") + dagNamen().map((d) => `<div class="dow">${d}</div>`).join("");
+  for (const [i, d] of dagenIn.entries()) {
     const ds = d.getTime(), de = new Date(d).setDate(d.getDate() + 1);
     const evs = cal.events.filter((e) => dagGrens(e)[0] < de && dagGrens(e)[1] > ds);
-    html += `<div class="day ${d.getMonth() !== first.getMonth() ? "other" : ""} ${dayKey(d) === today ? "today" : ""} ${dayKey(d) === dayKey(cal.selected) ? "sel" : ""}" data-ms="${ds}">
-      <span class="num">${d.getDate()}</span>${i % 7 || features.agendagedrag.is("weeknummers", "nee") ? "" : `<small class="weeknr" title="Weeknummer">${weeknummer(new Date(d.getFullYear(), d.getMonth(), d.getDate() + 3))}</small>`}
-      ${evs.slice(0, 3).map((e) => `<div class="ev" style="background:${color(e.calendar_id)}">${e.all_day ? "" : fmtTime(e.occurrence_start) + " "}${esc(e.title)}</div>`).join("")}
+    if (weeknummers && i % 7 === 0) { const nr = weekVan(d, weekStart()); html += `<button type="button" class="weeknr${dayKey(d) === dezeWeek ? " nu" : ""}" data-geen-icoon data-week="${ds}" aria-label="Week ${nr} openen">${nr}</button>`; }
+    html += `<div class="day ${d.getMonth() !== cal.month.getMonth() ? "other" : ""} ${dayKey(d) === today ? "today" : ""} ${dayKey(d) === dayKey(cal.selected) ? "sel" : ""}" data-ms="${ds}">
+      <span class="num">${d.getDate()}</span>
+      ${evs.slice(0, passen).map((e) => `<div class="ev" style="background:${color(e.calendar_id)}">${e.all_day ? "" : `<span class="om">${fmtTime(e.occurrence_start)}</span> `}${esc(e.title)}</div>`).join("")}
       ${cal.tasks.some((t) => t.datum === dagVan(d)) ? `<div class="ev taak">${icoon("taken", "klein")}${cal.tasks.filter((t) => t.datum === dagVan(d)).length}</div>` : ""}
-      ${evs.length > 3 ? `<div class="muted" style="font-size:11px">+${evs.length - 3}</div>` : ""}
+      ${evs.length > passen ? `<div class="muted" style="font-size:11px">+${evs.length - passen}</div>` : ""}
     </div>`;
   }
+  $("#calGrid").classList.toggle("met-wk", weeknummers); $("#calGrid").classList.toggle("namen", features.agendagedrag.is("maand", "namen"));
   $("#calGrid").innerHTML = html;
   renderDayList();
 }
@@ -175,14 +178,24 @@ async function eventAction(action) {
 }
 
 export async function initAgenda() {
-  const vast = features.agendagedrag.weergave(); if (vast) Object.assign(cal, agendaStand(vast));
+  cal.weergave = features.agendagedrag.weergave() ?? cal.weergave;
   // De knoppen werken meteen, ook als de agenda's bij een trage verbinding nog onderweg zijn.
   const agendas = api("/api/calendars").then((all) => { cal.calendars = all; });
-  $("#calGrid").onclick = (e) => { const d = e.target.closest(".day"); if (!d) return; cal.selected = new Date(Number(d.dataset.ms)); $$(".day").forEach((x) => x.classList.toggle("sel", x === d)); renderDayList(); };
+  /** Naar een andere weergave, en die onthouden. Met een dag erbij opent hij daar. */
+  const naar = async (soort, dag = null) => {
+    const { month, selected, weergave } = cal; Object.assign(cal, dag ? { selected: dag, month: new Date(dag.getFullYear(), dag.getMonth(), 1) } : wissel(cal.weergave, soort, cal), { weergave: soort });
+    try { await loadCalendar(); } catch (err) { if (cal.weergave === soort) Object.assign(cal, { month, selected, weergave }); throw err; } // lukt het niet, dan blijft wat je zag
+    try { localStorage.setItem("agenda-weergave", soort); } catch { /* zonder opslag onthouden we het niet */ }
+  };
+  const dagUit = (el) => new Date(Number(el.dataset.dag ?? el.dataset.week ?? el.dataset.maand));
+  $("#calGrid").onclick = (e) => { const w = e.target.closest("[data-week]"); if (w) return naar("week", dagUit(w)); const d = e.target.closest(".day"); if (!d) return; cal.selected = new Date(Number(d.dataset.ms)); $$(".day").forEach((x) => x.classList.toggle("sel", x === d)); renderDayList(); };
   $("#calGrid").ondblclick = (e) => { if (e.target.closest(".day")) openEvent(); };
-  $("#calMode").onclick = () => { const naar = cal.week ? "lijst" : cal.lijst ? "maand" : "week"; Object.assign(cal, agendaStand(naar)); try { localStorage.setItem("agenda-weergave", naar); } catch { /* zonder opslag onthouden we het niet */ } cal.month = new Date(cal.selected.getFullYear(), cal.selected.getMonth(), 1); loadCalendar(); };
+  $("#calMode").onclick = () => features.agendakiezer.kies(cal.weergave, naar);
+  // Met de muis open je ook een dag; op de telefoon zijn die te klein om te raken.
+  $("#calYear").onclick = (e) => { const d = phoneScreen() ? null : e.target.closest("[data-dag]"), m = e.target.closest("[data-maand]"); if (d) naar("dag", dagUit(d)); else if (m) { const eerste = dagUit(m), nu = new Date(); naar("maand", eerste.getMonth() === nu.getMonth() && eerste.getFullYear() === nu.getFullYear() ? nu : eerste); } };
   $("#calWeek").onclick = async (e) => {
     if (e.target.closest(".week-ev")) return openItem(e.target.closest(".week-ev"));
+    if (e.target.closest("[data-dag]")) return naar("dag", dagUit(e.target.closest("[data-dag]")));
     const kolom = e.target.closest(".week-kolom"); if (!kolom) return;
     await agendas.catch(() => {}); const start = timeAt(kolom, e.clientY); cal.selected = new Date(start); openEvent({ start, end: start + features.agendagedrag.duur() });
   };
@@ -197,12 +210,12 @@ export async function initAgenda() {
   }
   const blader = async (n) => {
     const was = { month: cal.month, selected: cal.selected };
-    if (cal.week || cal.lijst) cal.selected = new Date(cal.selected.getFullYear(), cal.selected.getMonth(), cal.selected.getDate() + (cal.lijst ? DAGEN : 7) * n); else cal.month = new Date(cal.month.getFullYear(), cal.month.getMonth() + n, 1);
+    Object.assign(cal, verder(cal.weergave, cal, n));
     const { month, selected } = cal; try { await loadCalendar(); } catch (err) { if (cal.month === month && cal.selected === selected) Object.assign(cal, was); throw err; } // lukt het niet, dan sta je nog waar je was
   };
   $("#calPrev").onclick = () => blader(-1);
   $("#calNext").onclick = () => blader(1);
-  for (const vlak of ["#calGrid", "#calWeek"]) veegVlak($(vlak), { links: () => blader(1), rechts: () => blader(-1) });
+  for (const vlak of ["#calGrid", "#calWeek", "#calYear"]) veegVlak($(vlak), { links: () => blader(1), rechts: () => blader(-1) });
   $("#calToday").onclick = () => { const n = new Date(); cal.month = new Date(n.getFullYear(), n.getMonth(), 1); cal.selected = n; loadCalendar(); };
   $("#newEvent").onclick = async () => { await agendas.catch(() => {}); openEvent(); };
   $("#calList").onclick = features.gezin.calendars;

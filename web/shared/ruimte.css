@@ -50,7 +50,6 @@
   .cal-head .icoonknop { width: 34px; }
   .cal-head #calToday { width: 38px; padding: 0; font-size: 0; gap: 0; background: none; }
   .cal-head #calMode { margin: 0; font-size: 14px; }
-  #calMode .ic { display: none; }
   .week { flex: 1 0 320px; height: auto; }
   .ai-zweef .week-uren { padding-bottom: 64px; }
 

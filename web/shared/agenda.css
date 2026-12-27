@@ -1,4 +1,4 @@
-/* Agenda: afspraken verslepen in de week (slepen.js) en de knop Afdrukken. */
+/* Agenda: de weergaven (agendaweergave.js), weeknummers, afspraken verslepen in de week (slepen.js) en de knop Afdrukken. */
 .week-ev { -webkit-touch-callout: none; user-select: none; }
 .week-ev.weg { opacity: .35; }
 .week.sleept, .week.sleept * { cursor: grabbing; }
@@ -7,3 +7,55 @@
 .week-ev.schim small { font-variant-numeric: tabular-nums; }
 @media (hover: hover) and (pointer: fine) { .week-kolom .week-ev:not(.schim)::after { content: ""; position: absolute; left: 0; right: 0; bottom: 0; height: 6px; cursor: ns-resize; } }
 @media (max-width: 900px) { #calPrint { display: none; } }
+
+/* Weeknummers staan in een eigen kolom, los van de dagen. Een tik opent die week. */
+.cal-grid.met-wk { grid-template-columns: 44px repeat(7, minmax(0, 1fr)); }
+.cal-grid .dow.wk, .cal-grid .weeknr { background: var(--sunk); }
+.cal-grid .weeknr { display: grid; justify-items: center; align-content: start; min-width: 0; padding: 10px 0 0; border: 0; border-radius: 0; color: var(--muted); font-size: 13px; font-weight: 600; line-height: 18px; font-variant-numeric: tabular-nums; cursor: pointer; }
+.cal-grid .weeknr:hover, .cal-grid .weeknr.nu { color: var(--accent); }
+.week-nr { display: grid; justify-items: center; align-content: center; background: var(--sunk); color: var(--muted); font-size: 13px; line-height: 1.35; font-variant-numeric: tabular-nums; }
+.week-nr small { font-size: 11px; }
+.week-vlag { flex: none; padding: 1px 9px; border-radius: 999px; background: var(--sunk); color: var(--muted); font-size: 12px; font-weight: 600; }
+
+/* Eén tot drie dagen naast elkaar: plek voor de tijd en de plaats. */
+.week-kop > button:hover .num { background: var(--sunk); } .week-kop > .today:hover .num { background: var(--accent); }
+.week-kop .sel:not(.today) .num { background: var(--accent-soft); color: var(--accent); font-weight: 600; } .week-kop .sel small { color: var(--accent); font-weight: 600; }
+.week-kolom .week-ev { justify-content: flex-start; }
+.week.ruim .week-kolom .week-ev { flex-direction: column; gap: 0 6px; padding: 3px 8px; font-size: 13px; line-height: 1.3; } .week.ruim .week-kolom .week-ev.laag { flex-flow: row wrap; align-items: baseline; align-content: flex-start; padding-block: 1px; }
+.week.ruim .week-ev small { font-size: 12px; opacity: .9; }
+
+/* Het jaar: twaalf kleine maanden. */
+.jaar { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 14px 26px; touch-action: pan-y pinch-zoom; }
+.jaar-maand { min-width: 0; padding: 8px 10px 10px; border: 1px solid var(--line); border-radius: 14px; background: var(--panel); cursor: pointer; }
+.jaar-maand > button { display: block; width: 100%; padding: 2px 4px 6px; color: var(--text); font-size: 14px; font-weight: 600; text-align: left; text-decoration: none; }
+.jaar-maand > button::first-letter { text-transform: uppercase; } .jaar-maand.nu > button { color: var(--accent); }
+.jaar-dagen { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); row-gap: 1px; text-align: center; font-size: 12px; line-height: 22px; font-variant-numeric: tabular-nums; }
+.jaar-dagen.met-wk { grid-template-columns: 26px repeat(7, minmax(0, 1fr)); }
+.jaar-dagen b { color: var(--muted); font-size: 11px; font-weight: 500; } .jaar-dagen i { margin-right: 4px; border-radius: 4px; color: var(--muted); font-size: 11px; font-style: normal; font-weight: 600; } .jaar-dagen .wk { background: var(--sunk); } .jaar-dagen .wk.nu { color: var(--accent); }
+.jaar-dagen span { justify-self: center; width: 22px; max-width: 100%; border-radius: 7px; } .jaar-dagen .iets { background: var(--accent-soft); color: var(--accent); font-weight: 600; }
+.jaar-dagen .today { background: var(--accent); color: var(--accent-ink); font-weight: 600; }
+
+@media (max-width: 900px) {
+  .cal-grid.met-wk { grid-template-columns: 30px repeat(7, minmax(0, 1fr)); } .cal-grid .weeknr { padding-top: 7px; font-size: 12px; }
+  .week-kolom .week-ev:not(.schim) { justify-content: flex-start; }
+  .cal-grid .ev { text-align: left; }
+  .week.ruim .week-ev { font-size: 13px; } .week-dag .week-ev { text-align: left; }
+  .jaar { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; }
+}
+/* Een smal scherm: in de maand stippen, of heel korte namen als je dat koos. */
+@media (max-width: 599px) {
+  .cal-grid:not(.namen) .ev { display: inline-block; vertical-align: top; font-size: 0; width: 6px; height: 6px; padding: 0; margin: 0 1px; border-radius: 50%; }
+  .cal-grid:not(.namen) .day .muted { display: none !important; } .cal-grid:not(.namen) .ev.taak { background: var(--muted); } .cal-grid:not(.namen) .ev.taak .ic { display: none; }
+  .cal-grid.namen .day { min-height: 74px; padding: 3px 1px; } .cal-grid.namen .ev { justify-content: center; margin-top: 1px; padding: 0 2px; border-radius: 3px; font-size: 10px; line-height: 14px; text-align: left; } .cal-grid.namen .om { display: none; } .cal-grid.namen .ev .ic { width: 10px; height: 10px; }
+  .cal-grid.met-wk { grid-template-columns: 26px repeat(7, minmax(0, 1fr)); }
+  .jaar { gap: 6px; } .jaar-maand { padding: 4px 4px 6px; border-radius: 10px; } .jaar-maand > button { padding: 0 2px 2px; font-size: 13px; }
+  .jaar-dagen, .jaar-dagen.met-wk { grid-template-columns: repeat(7, minmax(0, 1fr)); font-size: 9.5px; line-height: 15px; } .jaar-dagen i { display: none; } .jaar-dagen b { font-size: 9px; } .jaar-dagen span { border-radius: 4px; }
+}
+@media (max-width: 380px) { .cal-head h2 { font-size: 16px; } .cal-head .icoonknop { width: 28px; } .cal-head #calToday { width: 30px; } .cal-head #calMode { padding: 8px 2px; } .cal-head #newEvent { width: 38px; } }
+/* Een groot scherm: de gekozen dag naast de maand, en de maand zo hoog als het scherm. */
+@media (min-width: 1500px) {
+  #tab-agenda[data-weergave=maand]:not([hidden]) { display: grid; grid-template-columns: minmax(0, 1fr) 340px; grid-template-rows: auto auto minmax(0, 1fr); }
+  #tab-agenda[data-weergave=maand] > :not(#calGrid, #dayList) { grid-column: 1 / -1; }
+  [data-weergave=maand] .cal-grid { grid-row: 3; grid-template-rows: auto; grid-auto-rows: minmax(100px, 1fr); } [data-weergave=maand] .day-list { grid-row: 3; align-content: start; overflow-y: auto; }
+  .jaar-dagen { font-size: 13px; line-height: 27px; } .jaar-dagen span { width: 27px; }
+}
