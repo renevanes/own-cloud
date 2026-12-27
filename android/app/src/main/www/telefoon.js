@@ -531,10 +531,11 @@
       if (t.phase === "klaar") h += '<p class="state ok">Klaar: ' + plural(t.added || 0, "foto nieuw", "foto's nieuw") + ", " + nf(t.duplicates || 0) + " stonden er al" + (t.failed ? ", " + nf(t.failed) + " mislukt" + (t.lastError ? " (bijv. " + esc(t.lastError) + ")" : "") : "") + ".</p>";
       if (t.phase === "fout") h += '<p class="state warn">' + esc(t.fatal) + "</p>";
       if (t.note) h += '<p class="note warn small">' + esc(t.note) + "</p>";
+      if (t.phase === "klaar") h += '<div class="actions"><button class="btn" data-takeout="again">Opnieuw met dezelfde bestanden</button></div>';
       h += '<ol class="steps">' +
         '<li>Open Google Takeout. Kies <b>Alles deselecteren</b> en vink alleen <b>Google Foto\'s</b> aan. Kies daarna <b>.zip</b> en de grootste bestandsgrootte (50 GB). Google mailt je als het klaar is; dat duurt uren tot een paar dagen.<div class="actions"><button class="btn" data-act="open-takeout">Google Takeout openen</button></div></li>' +
         "<li>Download alle zip-bestanden naar deze telefoon (bijvoorbeeld in Downloads). Uitpakken hoeft niet.</li>" +
-        '<li>Kies ze hier. De app leest ze op de telefoon en zet de foto\'s één voor één in je cloud, met datum, plaats, beschrijving, favoriet en album uit Google. Dubbele foto\'s slaat je cloud over, dus opnieuw doen kan altijd.<div class="actions"><button class="btn primary" data-act="pick-zips">Takeout-bestanden kiezen</button></div></li></ol>' +
+        '<li>Kies ze hier. De app leest ze op de telefoon en zet de foto\'s één voor één in je cloud, met datum, plaats, beschrijving, favoriet en album uit Google. Opnieuw doen kan altijd: wat er al staat komt er niet dubbel in, maar krijgt alsnog wat eraan ontbrak.<div class="actions"><button class="btn primary" data-act="pick-zips">Takeout-bestanden kiezen</button></div></li></ol>' +
         '<label class="check"><input type="checkbox" data-takeout="wifi"' + (t.wifiOnly !== false ? " checked" : "") + "> <span>Alleen via wifi</span></label>" +
         '<p class="msg" id="tkMsg">' + esc(takeoutMsg) + "</p>" +
         '<p class="muted small">Liever op de computer? Gebruik <button class="link" data-act="cloud-import">Importeren</button> in je cloud; daar kunnen ook je mail en agenda mee.</p>';
@@ -594,6 +595,7 @@
     if (act === "cache-now") { call("fotos.refresh").then(function () { flash("Bezig met bijwerken. Dat gaat op de achtergrond door."); }); }
     var tk = t.dataset.takeout;
     if (tk === "pause" || tk === "resume") call("takeout.pause", { on: tk === "pause" }).then(renderFotos).catch(function (er) { flash(er.message, true); });
+    if (tk === "again") call("takeout.again").then(renderFotos).catch(function (er) { flash(er.message, true); });
     if (tk === "stop" && confirm("De import stoppen?\n\nWat al in je cloud staat, blijft daar. Opnieuw beginnen kan altijd; dubbele foto's worden overgeslagen.")) call("takeout.stop").then(renderFotos);
   });
   $("#v-fotos").addEventListener("change", function (e) {

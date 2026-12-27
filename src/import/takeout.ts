@@ -317,7 +317,7 @@ export async function processTakeout(files: Bron[], workDir: string, p: ImportPr
             try {
               await pipeline(await safeEntry(zip, entry), fs.createWriteStream(tmp));
               const mt = entry.getLastModDate?.(); if (mt) fs.utimesSync(tmp, mt, mt);
-              const r = await voegFotoToe(tmp, wat, userId, true);
+              const r = await voegFotoToe(tmp, wat, userId, { move: true });
               if (r.duplicate) s.duplicates++; else { s.added++; binnen.zet("foto", r.id); if (!wat.google) zonder.n++; }
             } finally { fs.rmSync(tmp, { force: true }); }
           }, s);
@@ -341,7 +341,7 @@ export async function processTakeout(files: Bron[], workDir: string, p: ImportPr
             await pipeline(await safeEntry(zip, entry), fs.createWriteStream(tmp));
             if (mt) fs.utimesSync(tmp, mt, mt);
             const wat = await apple.van(f, name, tmp, mt?.getTime()); if (!wat) { weg++; return; }
-            const r = await voegFotoToe(tmp, { meta: wat.meta, google: wat.zeker }, userId, true);
+            const r = await voegFotoToe(tmp, { meta: wat.meta, google: wat.zeker }, userId, { move: true });
             if (r.duplicate) s.duplicates++; else {
               s.added++; binnen.zet("foto", r.id);
               if (wat.verborgen) { apple.verborgen++; db.prepare("INSERT OR IGNORE INTO photo_tags (photo_id, tag) VALUES (?, 'verborgen')").run(r.id); }

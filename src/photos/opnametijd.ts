@@ -16,6 +16,8 @@ export interface Opname {
   klok: number;
 }
 interface Plek { lat?: number | null; lon?: number | null }
+/** Wat een ander over de foto zegt; `google` = het tijdstip komt van Google. */
+interface Gezegd extends Plek { takenAt?: number; google?: boolean }
 
 const TIJDEN = ["DateTimeOriginal", "CreateDate", "OffsetTimeOriginal", "OffsetTimeDigitized", "OffsetTime"];
 // Breedte- en lengtegraad rekent exifr uit de GPS-velden uit; die moeten dus zelf ook in de lijst staan.
@@ -48,4 +50,10 @@ export function opnameUit(velden: Velden | undefined, zone: string, plek: Plek =
   const daar = zoneOp({ lat: velden.latitude as number, lon: velden.longitude as number }) ?? zoneOp(plek); if (daar) return { klok, moment: wallToUtc(klok, daar) };
   // Deze hoort bij de laatste wijziging. Meestal is dat op dezelfde plek, maar zeker is het niet.
   const later = verschil(velden.OffsetTime); return { klok, moment: later !== undefined ? klok - later : wallToUtc(klok, zone) };
+}
+
+/** Het tijdstip dat telt. Noemt Google precies de klok van de camera, dan wist het de tijdzone ook niet. */
+export function tijdVan(velden: Velden | undefined, zone: string, meta: Gezegd): number | undefined {
+  const opname = opnameUit(velden, zone, meta);
+  return opname && meta.google && meta.takenAt === opname.klok ? opname.moment : meta.takenAt ?? opname?.moment;
 }

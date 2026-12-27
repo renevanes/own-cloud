@@ -10,7 +10,7 @@ import { getUser, removeUnreferencedFiles } from "../users.js";
 import { ALLEEN_BEELD, mini } from "./beeld.js";
 import { STANDAARD } from "../calendar/tijdzone.js";
 import { lees } from "../meldingen/instellingen.js";
-import { fotoVelden, opnameUit } from "./opnametijd.js";
+import { fotoVelden, opnameUit, tijdVan } from "./opnametijd.js";
 
 /** Wat een scherm van een foto nodig heeft, voor elke lijst met foto's. */
 export const LIST_COLS = "id, filename, mime, width, height, taken_at, lat, lon, camera, description, is_video, is_favorite, (thumb_path IS NOT NULL) AS has_thumb, (SELECT b.gewijzigd FROM foto_bewerkingen b WHERE b.photo_id = photos.id) AS bewerkt";
@@ -104,10 +104,8 @@ export async function addPhotoFromFile(src: string, meta: PhotoMeta = {}, opts: 
   const release = opts.reserved ? () => {} : reserveSpace(userId, fs.statSync(src).size);
   try {
 
-  const exif = isVideo ? undefined : await fotoVelden(src), opname = opnameUit(exif, lees(userId).tz, meta);
-  // Noemt Google precies de klok van de camera, dan wist het de tijdzone ook niet.
-  const gezegd = meta.google && meta.takenAt === opname?.klok ? undefined : meta.takenAt;
-  const takenAt = gezegd ?? opname?.moment ?? fs.statSync(src).mtimeMs;
+  const exif = isVideo ? undefined : await fotoVelden(src);
+  const takenAt = tijdVan(exif, lees(userId).tz, meta) ?? fs.statSync(src).mtimeMs;
   const d = new Date(takenAt);
   const rel = path.join(String(d.getUTCFullYear()), String(d.getUTCMonth() + 1).padStart(2, "0"), sha + ext);
   const dest = path.join(paths.photoOriginals, rel);
