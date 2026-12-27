@@ -64,7 +64,7 @@ export function toonDing(b: Bron, d: Ding) {
   const basis = { id: schermPlek(b, d.drive_id), ding: d.drive_id, elders: b.koppeling_id, isMap: !!d.is_map, gewijzigd: d.gewijzigd, dicht: false };
   if (d.is_map) return { ...basis, naam: d.naam, grootte: 0, soort: null };
   const naam = naamVan(d), kan = alsBestand(d.soort) !== null && !d.dicht, adres = (wat: string) => `/api/elders/${b.koppeling_id}/${wat}?${new URLSearchParams({ ding: d.drive_id, v: sleutelVan(d).slice(0, 16) })}`;
-  return { ...basis, naam, grootte: maat(d), soort: kan ? viewType(naam) : null, dicht: !kan, ...(kan ? { adres: adres(`inhoud/${encodeURIComponent(netteNaam(naam))}`), ...(HEEFT_BEELD.test(naam) ? { beeld: adres("beeld") } : {}) } : {}) };
+  return { ...basis, naam, grootte: maat(d), soort: kan ? viewType(naam) : null, dicht: !kan, ...(kan ? { adres: adres(`inhoud/${encodeURIComponent(netteNaam(naam))}`), ...(HEEFT_BEELD.test(naam) ? { beeldAdres: adres("beeld") } : {}) } : {}) };
 }
 /** De mappen boven een map, te beginnen bij de bron zelf. */
 export function padNaar(b: Bron, id: string | null): { id: string; name: string }[] {

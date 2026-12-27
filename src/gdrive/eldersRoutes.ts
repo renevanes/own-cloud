@@ -16,6 +16,7 @@ import { registreerSoort } from "../meldingen/soorten.js";
 import { omgevingenBlocked, plekVan, zetPlek } from "../omgevingen/index.js";
 import { checkRateLimit } from "../security/rateLimit.js";
 import { vertaalBericht } from "../taal/berichten.js";
+import { taalVoor } from "../taal/gebruiker.js";
 import { taalVan } from "../taal/index.js";
 import { spoolUpload, storageFull } from "../work.js";
 import { plat } from "../zoeken.js";
@@ -86,8 +87,8 @@ export function eldersRoutes(app: FastifyInstance) {
     })());
     let klok: NodeJS.Timeout; const later = new Promise<"later">((r) => { klok = setTimeout(() => r("later"), WACHT.ms); }), uit = await Promise.race([werk, later]).finally(() => clearTimeout(klok)); if (uit !== "later") return uit;
     // Wie niet meer wacht, ziet in de lijst met meldingen hoe het afliep.
-    const zeg = (titel: string, tekst: string, link: string) => meld(me, "bestanden.elders", { titel, tekst, link, sleutel: `elders:${b.koppeling_id}:${Date.now()}` });
-    void werk.then((r) => zeg("Je kopie staat in Bestanden", r.naam, `bestanden${map ? `/${map}` : ""}`), (e: Error) => zeg("Een kopie maken lukte niet", `${naam}. ${e.message}`, `bestanden/${padNaar(b, d.ouder).at(-1)!.id}`)).catch(() => {});
+    const t = (s: string) => vertaalBericht(taalVoor(me), s, { los: true }), zeg = (titel: string, tekst: string, link: string) => meld(me, "bestanden.elders", { titel: t(titel), tekst, vertaald: true, link, sleutel: `elders:${b.koppeling_id}:${Date.now()}` });
+    void werk.then((r) => zeg("Je kopie staat in Bestanden", r.naam, `bestanden${map ? `/${map}` : ""}`), (e: Error) => zeg("Een kopie maken lukte niet", `${naam}. ${t(e.message)}`, `bestanden/${padNaar(b, d.ouder).at(-1)!.id}`)).catch(() => {});
     return { later: true, naam };
   });
 }

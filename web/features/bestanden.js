@@ -14,16 +14,17 @@ import { LEESBAAR, leesDocument, toonDocument } from "/shared/leesdoc.js";
 import { pdfLezer } from "/shared/pdflezer.js";
 import { leesbalk } from "/shared/leesbalk.js";
 import { createUitgepakt } from "./uitgepakt.js";
+import { createElders } from "./elders.js";
 
-/** Bestanden: mappen en documenten in je cloud (src/bestanden). De map waarin je bent staat in het adres: #bestanden/12. */
-export function createBestanden({ api, esc, me, offline, mailen, akkoord, bijlage, foto, afdrukken, omgevingen }) {
+/** Bestanden: mappen en documenten in je cloud (src/bestanden), en wat bij een andere dienst blijft staan (elders.js). De map waarin je bent staat in het adres: #bestanden/12. */
+export function createBestanden({ api, esc, me, offline, mailen, akkoord, bijlage, foto, afdrukken, omgevingen, kiesMap }) {
   const $ = (s, el = document) => el.querySelector(s), tab = $("#tab-bestanden"), list = $("#fileList"), pager = $("#filesPager"), busy = $("#filesBusy"), note = $("#filesNote");
-  const st = { map: null, trash: false, shared: false, from: null, invites: [], count: 0, q: "", page: 0, total: 0, items: [], path: [], days: 30 };
-  let turn = 0;
+  const st = { map: null, /** ergens anders: { bron, map } */ daar: null, trash: false, shared: false, from: null, invites: [], count: 0, q: "", page: 0, total: 0, items: [], path: [], days: 30 };
+  let turn = 0, zoekDaar = "";
 
   // Telefoon: precies zoveel regels als er op het scherm passen, daarna een volgende bladzijde. Computer: een lange lijst mag.
   const perPage = () => (phoneScreen() ? Math.min(12, Math.max(4, Math.floor((innerHeight - 340) / 58))) : 100);
-  const url = (f, download) => f.data ? uitgepakt.adres(f) : f.adres ? f.adres + (download ? "?download=1" : "") : `/api/bestanden/${f.id}/inhoud/${encodeURIComponent(f.naam)}${download ? "?download=1" : ""}`;
+  const url = (f, download) => f.data ? uitgepakt.adres(f) : f.adres ? f.adres + (download ? (f.adres.includes("?") ? "&" : "?") + "download=1" : "") : `/api/bestanden/${f.id}/inhoud/${encodeURIComponent(f.naam)}${download ? "?download=1" : ""}`;
   const kind = (f) => (f.isMap ? "map" : /^image/.test(f.soort) ? "foto" : /^video/.test(f.soort) ? "film" : /^audio/.test(f.soort) ? "geluid" : /\.(zip|rar|7z|tar|gz)$/i.test(f.naam) ? "archief" : /\.(pdf|docx?|odt|txt|md|rtf|pages)$/i.test(f.naam) ? "tekst" : "bestand");
   const day = (ms) => new Date(ms).toLocaleDateString("nl-NL", { day: "numeric", month: "short", year: "numeric" });
   const size = (n) => (n < 1000 ? `${n} byte${n === 1 ? "" : "s"}` : bytes(n));
@@ -33,39 +34,42 @@ export function createBestanden({ api, esc, me, offline, mailen, akkoord, bijlag
   async function load() {
     const mine = ++turn, p = new URLSearchParams({ sorteer: $("#filesSort").value, aantal: perPage(), vanaf: st.page * perPage() });
     if (st.trash) p.set("prullenbak", "1"); else if (st.q) p.set("q", st.q); else if (st.map) p.set("map", st.map);
-    let r;
+    let r, rijen = "";
     try {
-      r = await api(st.shared ? "/api/bestanden/gedeeld" : "/api/bestanden?" + p);
+      // Zoek je in je cloud, dan zeggen we erbij waar elders ook iets gevonden is.
+      if (st.daar) r = await daar.haal(st.daar, st.q, p);
+      else [r, rijen] = await Promise.all([api(st.shared ? "/api/bestanden/gedeeld" : "/api/bestanden?" + p), st.trash || st.shared || st.page || (st.map && !st.q) ? "" : daar.rijen(st.q)]);
       if (st.shared) r = { ...r, totaal: r.items.length, pad: [], items: r.items.slice(st.page * perPage(), (st.page + 1) * perPage()) };
     }
     catch (err) {
       if (mine !== turn) return;
-      if (err.status === 404 && st.map) return go(null); // map is intussen weg
+      if (err.status === 404 && (st.map || st.daar)) return go(null); // map is intussen weg
       list.innerHTML = `<li class="files-empty">${esc(err.message)}</li>`; pager.hidden = true; return;
     }
     if (mine !== turn) return;
     if (!r.items.length && st.page) { st.page--; return load(); }
-    Object.assign(st, { items: r.items, total: r.totaal, path: r.pad, days: r.bewaarDagen, offline: !!r.offline, from: r.van ?? null, count: r.gedeeld ?? 0, invites: r.uitnodigingen ?? [] });
+    Object.assign(st, { items: r.items, total: r.totaal, path: r.pad, days: r.bewaarDagen, offline: !!r.offline, from: r.van ?? null, count: r.gedeeld ?? 0, invites: r.uitnodigingen ?? [], rijen: r.rijen ?? rijen, uitleg: r.uitleg ?? "" });
     draw();
     const before = st.items.map((f) => offline.has(f.id)).join(); offline.kept().then(() => { if (mine === turn && before !== st.items.map((f) => offline.has(f.id)).join()) draw(); }).catch(() => {});
   }
 
   function draw() {
-    const here = st.path.at(-1), top = !here && !st.trash && !st.shared && !st.offline && !st.q;
-    $("#filesTitle").textContent = st.shared ? "Gedeeld met mij" : st.offline ? "Offline bewaard" : st.trash ? "Prullenbak" : here?.name ?? "Bestanden";
-    $("#filesUp").hidden = !st.trash && !st.shared && !here;
+    const here = st.path.at(-1), top = !here && !st.daar && !st.trash && !st.shared && !st.offline && !st.q;
+    $("#filesTitle").textContent = st.shared ? "Gedeeld met mij" : st.daar && !here ? "Bestanden elders" : st.offline ? "Offline bewaard" : st.trash ? "Prullenbak" : here?.name ?? "Bestanden";
+    $("#filesUp").hidden = !st.trash && !st.shared && !st.daar && !here;
     $("#filesComputer").hidden = !top || phoneScreen();
-    $("#filesTrash").hidden = st.trash || st.shared || st.offline || !!here; $("#filesEmpty").hidden = !st.trash || !st.total;
-    $("#filesNew").hidden = $("#filesScan").hidden = $("#filesUpload").hidden = st.trash || st.shared || st.offline || st.from?.schrijven === false; $(".files-tools", tab).hidden = st.trash || st.shared;
+    $("#filesTrash").hidden = st.trash || st.shared || !!st.daar || st.offline || !!here; $("#filesEmpty").hidden = !st.trash || !st.total;
+    $("#filesNew").hidden = $("#filesScan").hidden = $("#filesUpload").hidden = !canAdd(); $(".files-tools", tab).hidden = st.trash || st.shared || !!st.daar && !st.daar.bron;
     // Kruimels: alleen nuttig als je dieper dan één map zit.
     $("#filesPath").innerHTML = st.path.length > 1 && !st.q ? [st.from ? { id: "gedeeld", name: "Gedeeld met mij" } : { id: "", name: "Bestanden" }, ...st.path.slice(0, -1)].map((p) => `<a href="#bestanden${p.id ? "/" + p.id : ""}">${esc(p.name)}</a>`).join(icoon("rechts", "klein")) : "";
     say(st.offline ? "Geen verbinding met je cloud. Dit zijn de bestanden die je hier hebt bewaard." : st.from ? `Van ${st.from.naam}.${st.from.schrijven ? "" : " Je kunt hier alleen kijken."}` : st.trash && st.total ? `Na ${st.days} dagen gaat het vanzelf definitief weg.` : "");
+    if (st.uitleg) { note.hidden = false; note.innerHTML = st.uitleg; }
     const extra = top && !st.page && st.count ? `<li><button type="button" class="file-row" data-shared><span class="tegel map">${icoon("personen")}</span><span class="grow"><b>Gedeeld met mij</b><small>Van anderen in je cloud</small></span></button></li>`
-      : st.invites.map((v) => `<li class="deel-rij"><span class="grow"><b>${esc(v.naam)}</b><small>${esc(v.eigenaar)} wil dit met je delen</small></span><button type="button" class="ghost" data-nee="${esc(v.id)}">Nee</button><button type="button" class="primary" data-ja="${esc(v.id)}">Aannemen</button></li>`).join("");
-    list.innerHTML = extra + (st.items.map((f, i) => `<li><button type="button" class="file-row" data-open="${i}"><span class="tegel${f.isMap ? " map" : ""}">${icoon(kind(f))}</span><span class="grow"><b>${omgevingen().stipVan(f.omgeving)}${esc(f.naam)}</b><small>${
-      [st.trash ? `weggegooid ${day(f.weg)}` : f.isMap ? "Map" : size(f.grootte), !st.trash && !f.isMap ? day(f.gewijzigd) : "", f.eigenaar ? `van ${esc(f.eigenaar)}` : "", f.gedeeld ? "gedeeld" : "", st.q && !st.offline ? "in " + esc(f.in || "Bestanden") : "", offline.has(f.id) && !st.offline ? "offline bewaard" : ""].filter(Boolean).join(" · ")}</small></span></button>
+      : st.invites.map((v) => `<li class="deel-rij"><span class="grow"><b>${esc(v.naam)}</b><small>${esc(v.eigenaar)} wil dit met je delen</small></span><button type="button" class="ghost" data-nee="${esc(v.id)}">Nee</button><button type="button" class="primary" data-ja="${esc(v.id)}">Aannemen</button></li>`).join(""), nog = extra + (st.page ? "" : st.rijen ?? "");
+    list.innerHTML = nog + (st.items.map((f, i) => `<li><button type="button" class="file-row" data-open="${i}"><span class="tegel${f.isMap ? " map" : ""}">${icoon(kind(f))}</span><span class="grow"><b>${omgevingen().stipVan(f.omgeving)}${esc(f.naam)}</b><small>${
+      [st.trash ? `weggegooid ${day(f.weg)}` : f.isMap ? "Map" : f.dicht ? "Alleen daar te openen" : f.elders && !f.grootte ? "" : size(f.grootte), !st.trash && !f.isMap ? day(f.gewijzigd) : "", f.eigenaar ? `van ${esc(f.eigenaar)}` : "", f.gedeeld ? "gedeeld" : "", st.q && !st.offline ? "in " + esc(f.in || "Bestanden") : "", offline.has(f.id) && !st.offline ? "offline bewaard" : ""].filter(Boolean).join(" · ")}</small></span></button>
       <button type="button" class="ghost icoonknop" data-more="${i}" aria-label="Meer voor ${esc(f.naam)}">${icoon("puntjes")}</button></li>`).join("")
-      || `<li class="files-empty">${icoon(st.trash ? "prullenbak" : st.q ? "zoek" : "map")}${st.trash ? "De prullenbak is leeg." : st.shared ? "Er is nu niets met je gedeeld." : st.q ? "Niets gevonden." : st.map ? "Deze map is leeg." : `Nog geen bestanden. Tik op Uploaden${phoneScreen() ? "" : " of sleep ze hierheen"}.`}</li>`);
+      || (st.rijen && (st.q || st.daar) ? "" : `<li class="files-empty">${icoon(st.trash ? "prullenbak" : st.q ? "zoek" : "map")}${st.trash ? "De prullenbak is leeg." : st.shared ? "Er is nu niets met je gedeeld." : st.q ? "Niets gevonden." : st.map || st.daar ? "Deze map is leeg." : `Nog geen bestanden. Tik op Uploaden${phoneScreen() ? "" : " of sleep ze hierheen"}.`}</li>`));
     if (st.invites.length && !st.items.length) $(".files-empty", list)?.remove();
     const pages = Math.ceil(st.total / perPage());
     pager.hidden = pages < 2; $("span", pager).textContent = `${st.page + 1} van ${pages}`;
@@ -80,6 +84,7 @@ export function createBestanden({ api, esc, me, offline, mailen, akkoord, bijlag
     dialog.onclick = (e) => { if (e.target === dialog || e.target.closest("[data-close]")) dialog.close(); };
   }
   const share = createDelen({ api, esc, me, dialog, open, changed: () => load() });
+  const daar = createElders({ api, esc, dialog, open, stip: (o) => omgevingen().stipVan(o), kiesMap });
   const opslagplek = createOpslagplek({ api, esc, dialog, open });
   const versies = createVersies({ api, esc, dialog, open, changed: () => { closeViewer(); load(); } });
   /** Een vraag met één tekstveld. `save` mag een fout geven; die komt onder het veld te staan. */
@@ -94,8 +99,11 @@ export function createBestanden({ api, esc, me, offline, mailen, akkoord, bijlag
   const FOTO = /\.(jpe?g|png|webp|avif|bmp|tiff?|heic|heif)$/i, bewerkbaar = (f) => !f.isMap && !f.data && !f.adres && !st.offline && !st.trash && st.from?.schrijven !== false && FOTO.test(f.naam);
   const bewerkFoto = (f) => foto(f, (r) => { load(); if (viewer.open) view({ ...f, ...r, v: Date.now() }); });
 
+  function mail(f) { dialog.close(); if (!viewer.open) return mailen(f); addEventListener("popstate", () => mailen(f), { once: true }); return closeViewer(); }
+
   function actions(f) {
     if (f.data) return uitgepakt.bewaar(f);
+    if (f.elders) return daar.acties(f, { downloaden: url(f, true), mailen: mail });
     if (f.adres) return bijlage(f);
     const act = (id, icon, label, cls = "") => `<li><button type="button" class="meer-row ${cls}" data-act="${id}">${icoon(icon)}<span class="grow">${label}</span></button></li>`;
     open(`<div class="row"><h3 class="grow">${esc(f.naam)}</h3><button type="button" class="ghost icoonknop" data-close aria-label="Sluiten">${icoon("sluit")}</button></div>
@@ -118,7 +126,7 @@ export function createBestanden({ api, esc, me, offline, mailen, akkoord, bijlag
         if (a === "plek") return opslagplek(f);
         if (a === "template") { await bewerken.alsSjabloon(f, url(f)); dialog.close(); await load(); return say("Staat bij je sjablonen. Je kiest het bij Nieuw."); }
         if (a === "akkoord") { await akkoord(f); return dialog.close(); }
-        if (a === "mail") { dialog.close(); if (!viewer.open) return mailen(f); addEventListener("popstate", () => mailen(f), { once: true }); return closeViewer(); }
+        if (a === "mail") return mail(f);
         if (a === "pdf") { const naar = () => { location.hash = `deel/pdf/${f.id}`; }; dialog.close(); if (!viewer.open) return naar(); addEventListener("popstate", naar, { once: true }); return closeViewer(); }
         if (a === "foto") { await bewerkFoto(f); return dialog.close(); }
         if (a === "leave") { await api(`/api/sharing/${f.delen}`, { method: "DELETE" }); dialog.close(); return load(); }
@@ -170,17 +178,24 @@ export function createBestanden({ api, esc, me, offline, mailen, akkoord, bijlag
   $("[data-shut]", viewer).onclick = closeViewer; $("[data-more]", viewer).onclick = () => actions(shown);
 
   async function view(f, meteen = false) {
+    if (f.dicht) return actions(f);
     const box = $(".viewer-media", viewer), src = url(f);
     shown = f; $(".files-name", viewer).textContent = f.naam;
     const dl = $("[data-download]", viewer); dl.href = url(f, true); dl.download = f.naam;
     box.className = "viewer-media";
     if (!viewer.open) { viewer.showModal(); history.pushState({ bestand: f.id }, ""); }
     const failed = (text) => { if (shown === f) box.innerHTML = `<div class="files-geen">${icoon(kind(f))}<p>${esc(text)}</p><a class="btn primary" href="${esc(url(f, true))}" download="${esc(f.naam)}">Downloaden</a></div>`; };
-    stopLezen(); const lezen = (vel) => { if (shown === f && vel) balk = leesbalk(viewer, vel, f.naam); };
+    stopLezen();
+    if (f.elders) {
+      box.innerHTML = `<div class="files-geen" role="status">${icoon(kind(f))}<p>Wordt opgehaald…</p></div>`;
+      try { await daar.klaar(f); } catch (err) { if (shown === f) $("p", box).textContent = err.message; return; }
+      if (shown !== f) return; box.innerHTML = "";
+    }
+    const lezen = (vel) => { if (shown === f && vel) balk = leesbalk(viewer, vel, f.naam); };
     if (bewerken.kan(f) && await bewerken.toon(f, box, { meteen, lezen: url(f), alleenKijken: st.offline || !!(f.adres || f.data) })) return lezen($(".vel, pre", box));
-    if (/^image/.test(f.soort) || (FOTO.test(f.naam) && f.id && !f.adres)) {
-      const plaat = new Image(), server = f.id && !f.data && !f.adres && !st.offline && `/api/bestanden/${f.id}/beeld`; plaat.alt = f.naam; box.replaceChildren(plaat);
-      plaat.onerror = () => { if (server && !plaat.src.endsWith("/beeld")) plaat.src = server; else failed("Deze afbeelding kan hier niet worden getoond."); }; plaat.src = /^image/.test(f.soort) ? src + (f.v ? `?v=${f.v}` : "") : server;
+    if (/^image/.test(f.soort) || f.beeldAdres || (FOTO.test(f.naam) && f.id && !f.adres)) {
+      const plaat = new Image(), server = f.beeldAdres ?? (f.id && !f.data && !f.adres && !st.offline && `/api/bestanden/${f.id}/beeld`); plaat.alt = f.naam; box.replaceChildren(plaat);
+      plaat.onerror = () => { if (server && !plaat.src.endsWith(server)) plaat.src = server; else failed("Deze afbeelding kan hier niet worden getoond."); }; plaat.src = /^image/.test(f.soort) ? src + (f.v ? `?v=${f.v}` : "") : server;
       if (bewerkbaar(f)) { const k = $("[data-bewerk]", viewer); k.hidden = false; k.textContent = "Bewerken"; k.onclick = () => bewerkFoto(f).catch((err) => failed(err.message)); }
     }
     else if (/^(video|audio)/.test(f.soort)) { const t = f.soort.slice(0, 5); box.innerHTML = `<${t} src="${esc(src)}" controls autoplay playsinline></${t}>`; }
@@ -257,7 +272,7 @@ export function createBestanden({ api, esc, me, offline, mailen, akkoord, bijlag
     for (const e of entries) await walk(e, map);
     return out;
   }
-  const canAdd = () => !st.trash && !st.shared && !st.offline && st.from?.schrijven !== false;
+  const canAdd = () => !st.trash && !st.shared && !st.daar && !st.offline && st.from?.schrijven !== false;
   tab.addEventListener("dragover", (e) => { if (canAdd()) { e.preventDefault(); tab.classList.add("over"); } });
   tab.addEventListener("dragleave", (e) => { if (!tab.contains(e.relatedTarget)) tab.classList.remove("over"); });
   tab.addEventListener("drop", async (e) => {
@@ -271,23 +286,24 @@ export function createBestanden({ api, esc, me, offline, mailen, akkoord, bijlag
 
   $("#filesInput").onchange = (e) => { upload(e.target.files); e.target.value = ""; };
   $("#filesNew").onclick = () => { ask("Nieuw", "Naam", "", "Maken", async (naam) => { const f = await bewerken.maak(dialog, naam, st.map); if (f) queueMicrotask(() => view(f, true)); }); bewerken.kies(dialog); };
-  let elders = null; // een ander onderdeel vroeg om een scan in zijn eigen map
-  const scannen = createScannen({ esc, map: () => elders?.map ?? st.map, klaar({ naam }) {
-    if (elders) return elders.klaar();
+  let vraagt = null; // een ander onderdeel vroeg om een scan in zijn eigen map
+  const scannen = createScannen({ esc, map: () => vraagt?.map ?? st.map, klaar({ naam }) {
+    if (vraagt) return vraagt.klaar();
     busy.hidden = false; busy.innerHTML = `<span class="grow">${esc(naam)} staat in je cloud. Over een paar minuten vind je hem ook op de tekst die erin staat.</span><button type="button" class="ghost">Sluiten</button>`;
     $("button", busy).onclick = () => { busy.hidden = true; }; const dit = busy.firstElementChild; setTimeout(() => { if (busy.firstElementChild === dit) busy.hidden = true; }, 10_000);
     load();
   } });
-  $("#filesScan").onclick = () => { elders = null; scannen.open(); };
+  $("#filesScan").onclick = () => { vraagt = null; scannen.open(); };
   $("#filesComputer").onclick = () => openComputer({ api, esc, dialog, open });
   $("#filesTrash").onclick = () => go("prullenbak");
-  $("#filesUp").onclick = () => go(st.trash || st.shared ? null : st.path.at(-2)?.id ?? (st.from ? "gedeeld" : null));
+  $("#filesUp").onclick = () => go(st.trash || st.shared ? null : st.path.at(-2)?.id ?? (st.from ? "gedeeld" : st.daar ? daar.terug(st.daar) : null));
   $("#filesEmpty").onclick = async () => { if (!confirm("Alles in de prullenbak definitief verwijderen?")) return; try { await api("/api/bestanden/prullenbak", { method: "DELETE" }); load(); } catch (err) { say(err.message); } };
   $("#filesSort").onchange = () => { st.page = 0; load(); };
   let timer; $("#filesSearch").oninput = (e) => { clearTimeout(timer); timer = setTimeout(() => { st.q = e.target.value.trim(); st.page = 0; load(); }, 250); };
   pager.onclick = (e) => { const b = e.target.closest("[data-blad]"); if (b) { st.page += Number(b.dataset.blad); load(); } };
   list.onclick = async (e) => {
     if (e.target.closest("[data-shared]")) return go("gedeeld");
+    const naar = e.target.closest("[data-elders]")?.dataset.elders; if (naar) { zoekDaar = st.q; return go(naar); }
     const answer = e.target.closest("[data-ja],[data-nee]")?.dataset;
     if (answer) { try { await api(`/api/sharing/${answer.ja ?? answer.nee}/respond`, { method: "POST", body: { accept: !!answer.ja } }); load(); } catch (err) { say(err.message); } return; }
     const more = e.target.closest("[data-more]"), row = e.target.closest("[data-open]"), f = st.items[more?.dataset.more ?? row?.dataset.open];
@@ -295,15 +311,15 @@ export function createBestanden({ api, esc, me, offline, mailen, akkoord, bijlag
     if (more || st.trash) actions(f); else if (f.isMap) go(f.id); else view(f);
   };
 
-  /** sub = map-nummer, "prullenbak", "gedeeld" of leeg. */
+  /** sub = map-nummer, "prullenbak", "gedeeld", een plek bij een andere dienst (elders.js) of leeg. */
   function show(sub) {
-    const trash = sub === "prullenbak", shared = sub === "gedeeld", map = Number(sub) || null;
-    if (trash !== st.trash || shared !== st.shared || map !== st.map) { st.page = 0; st.path = []; list.innerHTML = ""; }
-    Object.assign(st, { trash, shared, map, q: "" }); $("#filesSearch").value = "";
+    const trash = sub === "prullenbak", shared = sub === "gedeeld", map = Number(sub) || null, plek = daar.lees(sub), q = plek ? zoekDaar : ""; zoekDaar = "";
+    if (trash !== st.trash || shared !== st.shared || map !== st.map || JSON.stringify(plek) !== JSON.stringify(st.daar)) { st.page = 0; st.path = []; list.innerHTML = ""; }
+    Object.assign(st, { trash, shared, map, daar: plek, q }); $("#filesSearch").value = q;
     return load();
   }
-  return { show, view, ververs: load, scan(map, klaar) { elders = { map, klaar }; scannen.open(); } };
+  return { show, view, ververs: load, scan(map, klaar) { vraagt = { map, klaar }; scannen.open(); } };
 }
 
 /** Hoe dit onderdeel in de app komt: zie index.js. */
-export const onderdeel = { maak: (c, delen) => createBestanden({ ...c, omgevingen: () => delen.omgevingen, offline: delen.offline.files, mailen: (f) => delen.bijlagen.mailen([f]), akkoord: async (f) => (await delen.uitbreidingen.laad("team")).vraagAkkoord(f), bijlage: (f) => delen.bijlagen.acties(f), afdrukken: (...a) => delen.afdrukken.print(...a), foto: (f, klaar) => delen.fotobewerken.openBestand(f, klaar) }) };
+export const onderdeel = { maak: (c, delen) => createBestanden({ ...c, omgevingen: () => delen.omgevingen, kiesMap: (o) => delen.bijlagen.kiesMap(o), offline: delen.offline.files, mailen: (f) => delen.bijlagen.mailen([f]), akkoord: async (f) => (await delen.uitbreidingen.laad("team")).vraagAkkoord(f), bijlage: (f) => delen.bijlagen.acties(f), afdrukken: (...a) => delen.afdrukken.print(...a), foto: (f, klaar) => delen.fotobewerken.openBestand(f, klaar) }) };

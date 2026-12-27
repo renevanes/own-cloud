@@ -7,12 +7,12 @@ import { fillAlbums, haalFotos, loadPhotos, ph, showAlbum, verversFotos } from "
 import { healthData, phoneFold } from "./gezondheid.js";
 import { me } from "./inloggen.js";
 import { avatar, drawMessages, loadFolders, loadMessages, mail, mailGewijzigd, sluitBericht, sluitMappen, veegMail, verversMail } from "./mail.js";
-import { afspraakGewijzigd, afspraakHier, metTerugknop, nieuweAfspraak, zoekAfspraak, zoekBestand, zoekContact, zoekFoto, zoekMail } from "./openen.js";
+import { afspraakGewijzigd, afspraakHier, metTerugknop, nieuweAfspraak, zoekAfspraak, zoekBestand, zoekContact, zoekElders, zoekFoto, zoekMail } from "./openen.js";
 import { loaded, switchTab } from "./tabs.js";
 
 export let features;
 export function maakOnderdelen() {
-  features = createFeatures({ api, esc, datum: fmtDate, me: () => me, openers: { mail: zoekMail, agenda: zoekAfspraak, contacten: zoekContact, bestanden: zoekBestand, fotos: zoekFoto }, postvakGekozen: () => { mail.folder = "inbox"; mail.label = null; mail.q = ""; $("#mailQ").value = ""; sluitMappen(); sluitBericht(); loadFolders(); loadMessages(); }, reloadMail: () => { if (loaded.mail) { loadMessages(); loadFolders(); } }, reloadShared: async () => {
+  features = createFeatures({ api, esc, datum: fmtDate, me: () => me, openers: { mail: zoekMail, agenda: zoekAfspraak, contacten: zoekContact, bestanden: zoekBestand, elders: zoekElders, fotos: zoekFoto }, postvakGekozen: () => { mail.folder = "inbox"; mail.label = null; mail.q = ""; $("#mailQ").value = ""; sluitMappen(); sluitBericht(); loadFolders(); loadMessages(); }, reloadMail: () => { if (loaded.mail) { loadMessages(); loadFolders(); } }, reloadShared: async () => {
   await Promise.all([features.gezin.refresh(), features.omgevingen.laad()]); // ook wat er net bij kwam, heeft een omgeving
   if (loaded.agenda) { cal.calendars = await api("/api/calendars"); await loadCalendar(); }
   if (loaded.fotos && ph.album) fillAlbums(await api("/api/albums"));

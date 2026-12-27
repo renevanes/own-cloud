@@ -1,7 +1,6 @@
 {
  "OneDrive bijhouden": "OneDrive sync",
  "OneDrive koppelen": "Connect OneDrive",
- "Gebruik OneDrive en je cloud naast elkaar. Wat er in OneDrive bij komt of verandert, komt vanzelf hierheen. Bij Microsoft verandert er niets.": "Use OneDrive and your cloud side by side. Whatever is added or changed in OneDrive comes here by itself. Nothing changes at Microsoft.",
  "Alles uit Mijn bestanden": "Everything in My files",
  "Bezig met kijken wat er in je OneDrive staat.": "Looking at what is in your OneDrive.",
  "In OneDrive weggegooid": "Deleted in OneDrive",
@@ -9,5 +8,6 @@
  "Niet in Mijn bestanden": "Not in My files",
  "Alleen wat in Mijn bestanden staat komt mee. Maak daar een kopie als je het hier wilt.": "Only what is in My files comes along. Make a copy there if you want it here.",
  "Heb je deze bestanden al eens zelf hierheen gekopieerd? Kies dan die map, dan komt er niets dubbel.": "Did you already copy these files here yourself? Then choose that folder, so nothing is duplicated.",
- "Notitieblokken van OneNote, en mappen van een ander waar je een snelkoppeling naar hebt, komen niet mee.": "OneNote notebooks, and folders of someone else that you have a shortcut to, don't come along."
+ "Notitieblokken van OneNote, en mappen van een ander waar je een snelkoppeling naar hebt, komen niet mee.": "OneNote notebooks, and folders of someone else that you have a shortcut to, don't come along.",
+ "Gebruik OneDrive en je cloud naast elkaar. Haal je bestanden vanzelf hierheen, of laat ze in OneDrive staan en open ze hier. Bij Microsoft verandert er niets.": "Use OneDrive and your cloud side by side. Bring your files here automatically, or leave them in OneDrive and open them here. Nothing changes at Microsoft."
 }

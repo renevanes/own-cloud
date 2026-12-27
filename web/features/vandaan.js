@@ -7,14 +7,14 @@ import { icoon } from "/shared/iconen.js";
  *   bij    de koppelingen (src/koppelingen) die erbij horen, om te laten zien dat je er al bent aangemeld
  */
 const MAIL = { icoon: "mail", titel: "Mail", hoe: "vanzelf", naar: "instellingen/mailstart" }, LIJST = { icoon: "contacten", titel: "Contacten", hoe: "keer", doe: "contactlijst" };
-const DAV = { icoon: "agenda", titel: "Agenda's, contacten en taken", hoe: "vanzelf", naar: "instellingen/bijhouden" }, OPSLAG = { icoon: "map", titel: "Bestanden", hoe: "vanzelf", naar: "instellingen/opslagdienst" };
+const DAV = { icoon: "agenda", titel: "Agenda's, contacten en taken", hoe: "vanzelf", naar: "instellingen/bijhouden" }, OPSLAG = { icoon: "map", titel: "Bestanden", hoe: "vanzelf", sub: "Of laat ze daar staan en open ze hier.", naar: "instellingen/opslagdienst" };
 const TELEFOON = [{ icoon: "agenda", titel: "Agenda's", hoe: "app", naar: "instellingen/telefoon" }, { icoon: "contacten", titel: "Contacten", hoe: "app", naar: "instellingen/telefoon" }];
 const DIENSTEN = [
   { id: "google", icoon: "wereld", naam: "Google", sub: "Gmail, Drive, Agenda en Foto's", bij: /^(?:google|gdrive)/, wat: [
-    { ...MAIL, titel: "Gmail" }, { icoon: "map", titel: "Google Drive", hoe: "vanzelf", naar: "instellingen/googledrive" }, ...TELEFOON,
+    { ...MAIL, titel: "Gmail" }, { icoon: "map", titel: "Google Drive", hoe: "vanzelf", sub: "Of laat ze daar staan en open ze hier.", naar: "instellingen/googledrive" }, ...TELEFOON,
     { icoon: "foto", titel: "Foto's, taken en notities", hoe: "keer", naar: "instellingen/importeren" } ] },
   { id: "microsoft", icoon: "computer", naam: "Microsoft", sub: "Outlook, Hotmail, To Do en OneDrive", bij: /^(?:onedrive|outlook)/, wat: [
-    MAIL, { icoon: "map", titel: "OneDrive", hoe: "vanzelf", naar: "instellingen/onedrive" }, DAV, { ...TELEFOON[0], titel: "Agenda's zonder inloggen", sub: "Als Outlook op je telefoon staat of je account daar is toegevoegd." }, { ...LIJST, titel: "Contacten uit een bestand" } ] },
+    MAIL, { icoon: "map", titel: "OneDrive", hoe: "vanzelf", sub: "Of laat ze daar staan en open ze hier.", naar: "instellingen/onedrive" }, DAV, { ...TELEFOON[0], titel: "Agenda's zonder inloggen", sub: "Als Outlook op je telefoon staat of je account daar is toegevoegd." }, { ...LIJST, titel: "Contacten uit een bestand" } ] },
   { id: "apple", icoon: "wolk", naam: "Apple iCloud", sub: "Mail, agenda en contacten", bij: /^dav-icloud/, wat: [MAIL, { ...DAV, titel: "Agenda's en contacten" }, { icoon: "foto", titel: "Foto's", hoe: "keer", sub: "Download ze op privacy.apple.com en zet ze bij Foto's.", naar: "fotos" }], niet: "Herinneringen en notities geeft Apple niet door." },
   { id: "dropbox", icoon: "pakket", naam: "Dropbox", sub: "Al je bestanden", bij: /^dropbox/, wat: [OPSLAG] },
   { id: "opslag", icoon: "server", naam: "Nextcloud of andere opslag", sub: "STACK, Koofr, pCloud, kDrive, HiDrive en meer", bij: /^(?:opslag-|dav-nextcloud)/, wat: [OPSLAG, { ...DAV, sub: "Bij Nextcloud en ownCloud." }] },

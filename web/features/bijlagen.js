@@ -80,12 +80,13 @@ export function createBijlagen({ api, esc, melding }, delen) {
       $("input").focus();
       $("form").onsubmit = async (e) => { e.preventDefault(); try { const m = await api("/api/bestanden/map", { method: "POST", body: { naam: e.target.elements.naam.value, map: plek } }); await blader(o, m.id, [...spoor, { plek: m.id, naam: m.naam }]); } catch (err) { mis(err); } };
     });
-    $("[data-klaar]").onclick = async (e) => { const b = e.currentTarget; b.disabled = true; try { await (o.kies ? o.klaar([...gekozen.values()]) : o.klaar(plek, naam)); } catch (err) { b.disabled = false; mis(err); } };
+    $("[data-klaar]").onclick = async (e) => { const b = e.currentTarget; b.disabled = true; if (o.bezig) b.textContent = o.bezig; try { await (o.kies ? o.klaar([...gekozen.values()]) : o.klaar(plek, naam)); } catch (err) { b.disabled = false; b.textContent = knop(); mis(err); } };
   }
 
   // ───────── Meesturen met een mail ─────────
 
-  const bestand = (f) => ({ url: `/api/bestanden/${f.id}/inhoud/${encodeURIComponent(f.naam)}?download=1`, filename: f.naam, size: f.grootte, mime: f.soort });
+  /** Met een eigen adres staat het bij een andere dienst (elders.js). */
+  const bestand = (f) => ({ url: f.adres ? `${f.adres}&download=1` : `/api/bestanden/${f.id}/inhoud/${encodeURIComponent(f.naam)}?download=1`, filename: f.naam, size: f.grootte, mime: f.soort });
   const foto = (p) => ({ url: `/api/photos/${p.id}/download`, filename: p.filename, size: 0, mime: p.mime });
   /** Kies bestanden of foto's; `klaar` krijgt ze zoals een bijlage. */
   function kies(klaar) {
@@ -119,7 +120,9 @@ export function createBijlagen({ api, esc, melding }, delen) {
   const mailen = (lijst) => delen.mail.open({ forward: lijst.map(bestand) });
   /** Alleen uit Bestanden, voor een ander onderdeel; `klaar` krijgt de bestanden zelf. */
   const uitBestanden = (titel, klaar) => blader({ titel, kies: true, klaar: async (l) => { dialog.close(); await klaar(l); } });
-  return { rij, tik, acties, kies, uitBestanden, mailen, mailFoto: (...p) => delen.mail.open({ forward: p.map(foto) }) };
+  /** Een map kiezen voor een ander onderdeel: `klaar` krijgt het nummer (null = bovenaan) en de naam. Geeft dat een fout, dan staat die in het venster. */
+  const kiesMap = (o) => blader({ ...o, klaar: async (...a) => { await o.klaar(...a); dialog.close(); } });
+  return { rij, tik, acties, kies, kiesMap, uitBestanden, mailen, mailFoto: (...p) => delen.mail.open({ forward: p.map(foto) }) };
 }
 
 /** Hoe dit onderdeel in de app komt: zie index.js. */

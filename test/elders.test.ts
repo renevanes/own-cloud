@@ -6,6 +6,7 @@ import os from "node:os";
 import path from "node:path";
 import sharp from "sharp";
 import { nepDrive } from "./helpers/google-drive.js";
+import { wachtOpInlog } from "./helpers/inlog.js";
 import { nepOneDrive } from "./helpers/onedrive.js";
 import { nepDropbox } from "./helpers/dropbox.js";
 import { nepOpslag } from "./helpers/nep-opslag.js";
@@ -23,7 +24,7 @@ const { childByName, createFolder } = await import("../src/bestanden/store.js"),
 
 const G = "application/vnd.google-apps.", CACHE = path.join(tmp, "tmp", "elders");
 let app: Awaited<ReturnType<typeof buildApp>>, g: Awaited<ReturnType<typeof nepDrive>>, token = "", id = "";
-type Ding = { id: string; ding: string; naam: string; isMap: boolean; adres?: string; beeld?: string; soort: string | null; dicht: boolean; grootte: number; in?: string };
+type Ding = { id: string; ding: string; naam: string; isMap: boolean; adres?: string; beeldAdres?: string; soort: string | null; dicht: boolean; grootte: number; in?: string };
 const vraag = (method: string, url: string, body?: unknown, kop: Record<string, string> = {}) => app.inject({ method: method as "GET", url, payload: body as never, headers: { authorization: `Bearer ${token}`, host: "cloud.huis.test", ...kop } });
 const doe = async (method: string, url: string, body?: unknown, code = 200) => { const r = await vraag(method, url, body); assert.equal(r.statusCode, code, `${method} ${url}: ${r.body}`); return r.json(); };
 /** Loopt er al een ronde, dan sluiten we daarbij aan: wachten tot alles bekeken is. */
@@ -67,7 +68,7 @@ test("openen: een kleine komt één keer langs, veilig, en een gewijzigde opnieu
   assert.match(String((await vraag("GET", `${f.adres}&download=1`)).headers["content-disposition"]), /^attachment; filename\*=UTF-8''Brief\.txt$/);
   const h = await pak("site.html"), html = await vraag("GET", h.adres!); assert.equal(h.soort, null); assert.equal(html.headers["content-type"], "application/octet-stream"); assert.match(String(html.headers["content-disposition"]), /^attachment/, "een webpagina opent nooit binnen je cloud");
   g.zet("brief", { data: "beste lezer" }); await ronde(); const na = await pak("Brief.txt"); assert.notEqual(na.adres, f.adres); assert.equal((await vraag("GET", na.adres!)).body, "beste lezer");
-  const plan = await pak("Plan.docx", "huis"); assert.equal(plan.grootte, 0); assert.match((await vraag("GET", plan.adres!)).body, /^plan\nexport/); const beeld = await vraag("GET", (await pak("Scan.tiff")).beeld!); assert.deepEqual([beeld.statusCode, beeld.headers["content-type"]], [200, "image/webp"]);
+  const plan = await pak("Plan.docx", "huis"); assert.equal(plan.grootte, 0); assert.match((await vraag("GET", plan.adres!)).body, /^plan\nexport/); const beeld = await vraag("GET", (await pak("Scan.tiff")).beeldAdres!); assert.deepEqual([beeld.statusCode, beeld.headers["content-type"]], [200, "image/webp"]);
 });
 
 test("een grote film gaat rechtstreeks door, alleen in de stukken waar om gevraagd wordt", async () => {
@@ -130,10 +131,13 @@ test("wisselen: hierheen halen neemt het over, en daarna laten staan houdt wat e
 
 test("OneDrive, Dropbox en Nextcloud: ook in stukken, en met het adres daar", async () => {
   const m = await nepOneDrive(), d = await nepDropbox(), nc = await nepOpslag("nextcloud", { basis: "/remote.php/dav/files/ik" }), dav = await nepDav("nextcloud", undefined, undefined, nc.antwoord), kaal = await nepOpslag("kaal");
-  Object.assign(MICROSOFT, { aanmelden: `${m.basis}/auth`, token: `${m.basis}/token`, basis: m.basis }); Object.assign(DROPBOX, { aanmelden: `${d.basis}/auth`, token: `${d.basis}/token`, basis: d.basis, inhoud: d.basis });
+  Object.assign(MICROSOFT, { apparaat: `${m.basis}/apparaat`, token: `${m.basis}/token`, basis: m.basis }); Object.assign(DROPBOX, { aanmelden: `${d.basis}/auth`, token: `${d.basis}/token`, basis: d.basis, inhoud: d.basis });
   try {
     dav.map("personal", { naam: "Persoonlijk", soort: "calendar" }); m.zet("lied", { name: "Lied.mp3", mime: "audio/mpeg", data: "0123456789" }); d.map("/Muziek & meer"); d.zet("/Muziek & meer/Lied.mp3", "0123456789"); const muziek = nc.map("Muziek"), knoop = nc.zet("Lied.mp3", "0123456789", muziek); kaal.zet("Lied.mp3", "0123456789");
-    const bronnen: [string, string | RegExp | null][] = [[await meldAan("onedrive", { id: "app-1", geheim: m.staat.geheim }, m.log), "https://werk.sharepoint.test/lied"], [await meldAan("dropbox", { id: "sleutel-1", geheim: d.staat.geheim }, d.log), "https://www.dropbox.com/home/Muziek%20%26%20meer?preview=Lied.mp3"]];
+    const one = (await doe("POST", "/api/koppelingen", { dienst: "onedrive", velden: { id: "app-1" } })).id, drop = (await doe("POST", "/api/koppelingen", { dienst: "dropbox", velden: { id: "sleutel-1" } })).id;
+    await doe("POST", `/api/koppelingen/${one}/aanmelden`); m.ja(); assert.equal((await wachtOpInlog(() => doe("POST", `/api/koppelingen/${one}/kijk`))).fout, null);
+    assert.equal((await doe("POST", `/api/koppelingen/${drop}/afronden`, { code: d.log((await doe("POST", `/api/koppelingen/${drop}/aanmelden`)).adres) })).fout, null);
+    const bronnen: [string, string | RegExp | null][] = [[one, "https://werk.sharepoint.test/lied"], [drop, "https://www.dropbox.com/home/Muziek%20%26%20meer?preview=Lied.mp3"]];
     const nid = (await doe("POST", "/api/koppelingen", { dienst: "dav-nextcloud", velden: { gebruiker: "ik@voorbeeld.test", wachtwoord: "app-1234", adres: dav.adres } })).id; await doe("POST", "/api/gdrive", { koppeling: nid }); bronnen.push([nid, `${dav.adres}/index.php/f/${knoop.nr}`]);
     bronnen.push([(await doe("POST", "/api/koppelingen", { dienst: "opslag-server", velden: { gebruiker: "ik@voorbeeld.test", wachtwoord: "app-1234", adres: `${kaal.adres}/opslag` } })).id, null]);
     await ronde(); GRENS.heel = 5;
