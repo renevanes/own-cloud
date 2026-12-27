@@ -228,6 +228,46 @@ await step("Contacten: van de cloud naar de telefoon", async () => {
   need(rows("content://com.android.contacts/data", "mimetype", "account_type='nl.eigencloud.app' AND mimetype='vnd.android.cursor.item/photo'").length === 1, "de foto ontbreekt");
 });
 
+await step("Contacten: uit Google en van de telefoon zelf vanzelf naar de cloud, zonder dubbele", async () => {
+  const RAUW = "content://com.android.contacts/raw_contacts", DATA = "content://com.android.contacts/data";
+  // Een account "com.google" zonder echt account erachter: voor de app ziet dat er hetzelfde uit.
+  const zet = (bron: string, naam: string, nummer: string, account: string) => {
+    sh(`content insert --uri ${RAUW} ${account} --bind sourceid:s:${bron}`);
+    const id = /_id=(\d+)/.exec(rows(RAUW, "_id:sourceid", `sourceid='${bron}' AND deleted=0`).at(-1) ?? "")?.[1];
+    need(id, `${naam} staat niet op de telefoon`);
+    sh(`content insert --uri ${DATA} --bind raw_contact_id:l:${id} --bind mimetype:s:vnd.android.cursor.item/name --bind data1:s:${q(naam)}`);
+    sh(`content insert --uri ${DATA} --bind raw_contact_id:l:${id} --bind mimetype:s:vnd.android.cursor.item/phone_v2 --bind data1:s:${nummer} --bind data2:i:2`);
+    return id!;
+  };
+  const gina = zet("91ab", "Gina Google", "0611122233", "--bind account_type:s:com.google --bind account_name:s:proef@gmail.test");
+  zet("los1", "Loes Lokaal", "0622233344", "--bind aggregation_mode:i:0");
+  // Anna staat al in de cloud: die mag niet dubbel.
+  zet("92ab", "Anna Wolk", "0612345678", "--bind account_type:s:com.google --bind account_name:s:proef@gmail.test");
+  const wolk = async (naam: string) => (await api("GET", "/api/contacts")).filter((x: any) => x.name === naam);
+  await phoneSection("Contacten"); await flag("contactsIn").click({ force: true });
+  await page.locator("#bronnenDlg[open] .bronnen").waitFor();
+  const lijst = (await page.locator("#bronnenDlg .bronnen").innerText()).replace(/\s+/g, " "); shot("contacten-accounts");
+  need(/Google proef@gmail\.test · 2 contacten/.test(lijst) && /Alleen op deze telefoon 1 contact/.test(lijst) && !/nl\.eigencloud|Eigen Cloud/.test(lijst), "de lijst met accounts klopt niet: " + lijst);
+  await page.locator("#bronnenDlg button.primary").click();
+  await until("contact van Google in de cloud", async () => (await wolk("Gina Google"))[0]?.phone === "0611122233");
+  await until("contact van de telefoon zelf in de cloud", async () => (await wolk("Loes Lokaal")).length === 1);
+  await until("de app is klaar", async () => { const i = (await info()).contactsIn; return i.last && i.count === 3 && !i.error; });
+  need((await wolk("Anna Wolk")).length === 1, "Anna staat dubbel in de cloud");
+  // Wat al onder Google op de telefoon staat, zet de app niet nog eens onder Eigen Cloud.
+  const eigen = (naam: string) => rows(RAUW, "display_name", "account_type='nl.eigencloud.app' AND deleted=0").some((r) => r.includes(naam));
+  need(!eigen("Gina Google") && !eigen("Loes Lokaal"), "een contact staat dubbel op de telefoon");
+  sh(`content update --uri ${DATA} --bind data1:s:0699988877 --where ${q(`raw_contact_id=${gina} AND mimetype='vnd.android.cursor.item/phone_v2'`)}`);
+  await reopen();
+  await until("nieuw nummer in de cloud", async () => (await wolk("Gina Google"))[0]?.phone === "0699988877");
+  // Weg uit Google: blijft in de cloud, en staat daarna onder Eigen Cloud op de telefoon.
+  sh(`content delete --uri ${RAUW}/${gina}`);
+  await reopen();
+  await until("bewaard onder Eigen Cloud", () => eigen("Gina Google"));
+  need((await wolk("Gina Google")).length === 1, "het contact is uit de cloud verdwenen");
+  await phoneSection("Contacten"); shot("contacten-ophalen"); await flag("contactsIn").click({ force: true });
+  await until("ophalen uit", async () => !(await info()).contactsIn.on);
+});
+
 await step("Contacten: nieuw contact maken in de contacten-app zelf", async () => {
   sh("am start -a android.intent.action.INSERT -t vnd.android.cursor.dir/contact -e name 'Bram Telefoon' -e phone 0687654321");
   await sleep(4000); shot("contacten-app");
