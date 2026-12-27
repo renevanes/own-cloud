@@ -419,7 +419,7 @@ function cloudConfig(b: CloudInput): AdminConfig {
     image: { ref: "ghcr.io/renevanes/eigen-cloud:latest", caddyRef: "ghcr.io/renevanes/eigen-caddy:latest" } as AdminConfig["image"],
     appEnv: { MAIL_DOMAINS: domain, MAIL_FROM: `${b.mailbox}@${domain}`, HOSTNAME_FQDN: `mail.${domain}`, NODE_ENV: "production" },
     policy: adminPolicy([]),
-    console: { step: "sleutel", done: false, keyConfirmed: false, appPasswordHash: hashPassword(b.appPassword), alertEmail: b.alertEmail ?? "", domainMode: mode },
+    console: { step: "sleutel", done: false, keyConfirmed: false, appPasswordHash: hashPassword(b.appPassword, "scrypt"), alertEmail: b.alertEmail ?? "", domainMode: mode },
   };
 }
 

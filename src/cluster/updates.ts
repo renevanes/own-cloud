@@ -29,16 +29,18 @@ import { herkomst } from "../onderhoud/herkomst.js";
 import { PAST_BIJ, isDringend, onthoud, plan as tijden, rijp, wanneer, type Gezien } from "./bijwerktijd.js";
 import { vraagStand } from "./opstart.js";
 import { place } from "./places.js";
+import { eigenSlot, hostLevel } from "./hostlevel.js";
 import { bereikbaar, gemaakt, kostPerKeer, plekVoor, vraagExtra, type Extra } from "./extraserver.js";
 import { besluit, loopt, type Keuze, type Proef } from "./proef.js";
 import { rpc } from "./transport.js";
-import { erbij, gedraaid, keuzes, magVersie, DRINGEND_LABEL, TERUG_LABEL, terugWacht, WACHT_MS } from "./vorige.js";
+import { sluitAlles, SLOTEN_FEATURE } from "../sloten.js";
+import { erbij, gedraaid, keuzes, magVersie, slotOveral, DRINGEND_LABEL, TERUG_LABEL, terugWacht, WACHT_MS } from "./vorige.js";
 import type { ClusterService, NodeRow } from "./service.js";
 
 export interface Release { version: string; image: string; caddyImage?: string | null; /** Gevonden op de rustige lijn. */ rustig?: boolean; /** Tot welke versie een cloud terug mag (vorige.ts). */ terug?: string | null; /** Wie deze versie of een oudere draait, werkt zo snel mogelijk bij (bijwerktijd.ts). */ dringend?: string | null }
 /** Hoe groot een server is, zoals hij het zelf ziet: geheugen en schijf in GB. */
 export interface Maat { cpus: number; ram: number; schijf?: number }
-export interface NodeInfo { version: string; updater: boolean; result: UpdateResult | null; features?: string[]; /** Bestanden die deze server nog moet ophalen. */ mist?: number; maat?: Maat; /** Bytes op de schijf van deze server. */ ruimte?: Ruimte }
+export interface NodeInfo { version: string; updater: boolean; result: UpdateResult | null; features?: string[]; /** Bestanden die deze server nog moet ophalen. */ mist?: number; maat?: Maat; /** Bytes op de schijf van deze server. */ ruimte?: Ruimte; /** Hoe dicht de server zelf zit (hostlevel.ts). */ dicht?: number | null; /** De gegevens staan in een map met ons eigen slot (cloudinit.ts). */ slot?: boolean }
 
 /**
  * Wat deze versie kan, voor de andere servers. "users" = kent de tabel users en de kolom user_id (meerdere gebruikers).
@@ -46,7 +48,7 @@ export interface NodeInfo { version: string; updater: boolean; result: UpdateRes
  * "schone-schijf" = kent de taak 'move' met `zelfde` (zelfdeserver.ts).
  * Oudere servers melden geen features.
  */
-export const FEATURES = ["users", "schone-schijf", "overstap", "review-v1", "passkeys-v1", "push-v1", "imap-v1", "faces-v1", "foto-inhoud-v1", "fouten-v1", "bestanden-v1", "bestanden-delen-v1", "mailgemak-v1", "taken-v1", "veilig-v1", "mailregels-v2", "gasten-v1", "meldingen-v1", "kluis-v1", "postvakken-v1", "scannen-v1", "telefoon-login-v1", "bijlagetekst-v1", "fotos-bewerken-v1", "agenda-volgen-v1", "nieuwsbrieven-v1", "boeken-v1", "wegwerp-v1", "versies-v1", "lijstjes-delen-v1", "ontvangen-v1", "rollen-v1", "groepen-v1", "adresboeken-v1", "taken-samen-v1", "koppelingen-v1", "platform-v1", "seintjes-v1", "apps-v1", "vertrek-v1", "gebruikscijfers-v1", "domeinen-v1", "meekijken-v1", "nabestaanden-v1", "gezin-v1", "kinderen-v1", "keuken-v1", "post-verdelen-v1", "samen-plannen-v1", "bedrijfslogin-v1", "gasten-cloud-v1", "team-v1", "werk-v1", "facturen-oud-v1", "uren-samen-v1", "facturen-v1", "inkoop-v1", "geld-v1", "offertes-v1", "inkoop-websites-v1", "inkoop-overzetten-v1", "boekhouden-v1", "deling-einde-v1", "eigenaar-v1", "noodhulp-v1", "betaallink-v1", "automatisch-v1", "vragenlijsten-v1", "omgevingen-v1", "gdrive-v1", "onedrive-v1", "zaken-v1", "opslag-slim-v1"];
+export const FEATURES = ["users", "schone-schijf", "overstap", "review-v1", "passkeys-v1", "push-v1", "imap-v1", "faces-v1", "foto-inhoud-v1", "fouten-v1", "bestanden-v1", "bestanden-delen-v1", "mailgemak-v1", "taken-v1", "veilig-v1", "mailregels-v2", "gasten-v1", "meldingen-v1", "kluis-v1", "postvakken-v1", "scannen-v1", "telefoon-login-v1", "bijlagetekst-v1", "fotos-bewerken-v1", "agenda-volgen-v1", "nieuwsbrieven-v1", "boeken-v1", "wegwerp-v1", "versies-v1", "lijstjes-delen-v1", "ontvangen-v1", "rollen-v1", "groepen-v1", "adresboeken-v1", "taken-samen-v1", "koppelingen-v1", "platform-v1", "seintjes-v1", "apps-v1", "vertrek-v1", "gebruikscijfers-v1", "domeinen-v1", "meekijken-v1", "nabestaanden-v1", "gezin-v1", "kinderen-v1", "keuken-v1", "post-verdelen-v1", "samen-plannen-v1", "bedrijfslogin-v1", "gasten-cloud-v1", "team-v1", "werk-v1", "facturen-oud-v1", "uren-samen-v1", "facturen-v1", "inkoop-v1", "geld-v1", "offertes-v1", "inkoop-websites-v1", "inkoop-overzetten-v1", "boekhouden-v1", "deling-einde-v1", "eigenaar-v1", "noodhulp-v1", "betaallink-v1", "automatisch-v1", "vragenlijsten-v1", "omgevingen-v1", "gdrive-v1", "onedrive-v1", "zaken-v1", "opslag-slim-v1", SLOTEN_FEATURE];
 export interface UpdateResult { id: string; version: string; ok: boolean; rolledBack: boolean; saved?: boolean; error: string | null; at: number }
 export type UpdateMode = "auto" | "melden" | "uit";
 
@@ -57,7 +59,7 @@ const file = (name: string) => path.join(config.dataDir, name);
 export function localNodeInfo(): NodeInfo {
   let result: UpdateResult | null = null;
   try { result = JSON.parse(fs.readFileSync(file("update-result.json"), "utf8")); } catch { /* nog geen update gehad */ }
-  return { version: VERSION(), updater: fs.existsSync(file("updater.json")), result, features: FEATURES, maat: maat(), ruimte: schijfmeter.ruimte(config.dataDir) ?? undefined };
+  return { version: VERSION(), updater: fs.existsSync(file("updater.json")), result, features: FEATURES, maat: maat(), ruimte: schijfmeter.ruimte(config.dataDir) ?? undefined, dicht: hostLevel(), slot: eigenSlot() };
 }
 
 export function maat(): Maat {
@@ -237,7 +239,7 @@ export async function pollNodeInfo(svc: ClusterService) {
     const info = n.id === svc.self.id ? localNodeInfo() : await fetchNodeInfo(svc, n).catch(() => null);
     next[n.id] = info ? { ...info, at: Date.now() } : cur[n.id] ?? { version: "?", updater: false, result: null, at: 0 };
   }
-  const strip = (o: Record<string, { version: string; updater: boolean; result: unknown; features?: string[]; maat?: Maat; ruimte?: Ruimte }>) => JSON.stringify(Object.fromEntries(Object.entries(o).map(([k, v]) => [k, [v.version, v.updater, v.result, v.features ?? [], v.maat ?? null, v.ruimte ? Math.round((100 * v.ruimte.vrij) / v.ruimte.totaal) : null]])));
+  const strip = (o: Record<string, { version: string; updater: boolean; result: unknown; features?: string[]; maat?: Maat; ruimte?: Ruimte; dicht?: number | null; slot?: boolean }>) => JSON.stringify(Object.fromEntries(Object.entries(o).map(([k, v]) => [k, [v.version, v.updater, v.result, v.features ?? [], v.maat ?? null, v.ruimte ? Math.round((100 * v.ruimte.vrij) / v.ruimte.totaal) : null, v.dicht ?? null, v.slot ?? null]])));
   if (strip(next) !== strip(cur)) setSetting(svc, "node_info", next);
   return next;
 }
@@ -307,11 +309,21 @@ export function noteerVersie(svc: ClusterService) {
   const bron = [updateTarget(svc), latestKnown(svc)].find((r) => r?.version === v);
   const lijst = erbij(gedraaid(svc), { version: v, image: bron?.image ?? null, caddyImage: bron?.caddyImage ?? null });
   if (lijst) setSetting(svc, "versies_gedraaid", lijst);
+  sluitAlles(svc.db!);
+}
+
+/** Mogen geheimen in de nieuwe vorm (src/sloten.ts)? Vanzelf als elke versie van hiervoor ze kent, of eerder als de eigenaar dat koos (slot_nu). */
+const slotNu = (svc: ClusterService) => !!svc.getSetting("slot_nu");
+export const nieuwSlot = (svc: ClusterService) => !featureMissing(svc, SLOTEN_FEATURE) && (slotNu(svc) || slotOveral(gedraaid(svc), VERSION()));
+/** Niet wachten. Daarna kan de cloud niet meer terug naar een versie die de nieuwe vorm niet kent (terugKeuzes), ook niet later. */
+export function zetSlotNu(svc: ClusterService) {
+  if (featureMissing(svc, SLOTEN_FEATURE)) throw Object.assign(new Error("Nog niet al je servers draaien de nieuwste versie. Probeer het daarna opnieuw."), { statusCode: 409 });
+  setSetting(svc, "slot_nu", Date.now()); sluitAlles(svc.db!);
 }
 
 export function terugKeuzes(svc: ClusterService) {
   const uitRegister = !!parseRef(svc.cfg.image?.ref ?? "");
-  return keuzes(gedraaid(svc), VERSION(), latestKnown(svc)?.terug).filter((g) => g.image || uitRegister);
+  return keuzes(gedraaid(svc), VERSION(), latestKnown(svc)?.terug).filter((g) => (g.image || uitRegister) && (g.slot || !slotNu(svc)));
 }
 
 /** Begint met teruggaan. Gooit een fout met uitleg als het niet kan. `zonderBackup`: de uitweg als de back-up vooraf niet lukt. */

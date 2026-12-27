@@ -180,7 +180,8 @@ export function createZekerheid({ api, esc, section, me, houdBij }) {
       <ul class="sv-lijst">${rij("Van cloud wisselen", "De eigenaar kan elke server naar een ander bedrijf of land verhuizen. Je adres blijft hetzelfde.")}
         ${rij("Alles meenemen", "Iedereen kan zijn eigen gegevens downloaden, in gewone bestanden.")}
         ${rij("Zonder ons verder", "Het programma is openbaar en draait ook op je eigen server.")}</ul>
-      <p><a href="#instellingen/gegevens">Je gegevens meenemen</a></p></div>`;
+      <p><a href="#instellingen/gegevens">Je gegevens meenemen</a></p>
+      <p><a href="#instellingen/versleuteling">Wat op slot zit en wie de sleutel heeft</a></p></div>`;
     foldSections(root.querySelector("#zk-lijst"), fold); kies(gekozen, false);
     for (const el of root.querySelectorAll("[data-kaart]")) { const klein = el.dataset.kaart === "klein"; cloudKaart(el, z.plekken, { api, waar, esc, land, klein, stand: standen[klein ? "klein" : "kaart"], groot: openGroot }); }
     if (groot.open) vulGroot();

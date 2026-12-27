@@ -72,6 +72,7 @@ public final class CloudInit {
                 + "      - TLS_KEY_FILE=/caddy/caddy/certificates/acme-v02.api.letsencrypt.org-directory/mail." + domain + "/mail." + domain + ".key\n"
                 + "    volumes:\n"
                 + "      - /opt/eigen/data:/data\n"
+                + "      - /opt/eigen/tmp:/tmp\n"
                 + "      - /opt/eigen/caddy:/caddy:ro";
 
         String caddyService = "  caddy:\n"
@@ -99,7 +100,8 @@ public final class CloudInit {
                 + "ufw allow " + port + "/tcp\n"
                 + (data ? "ufw allow 25/tcp; ufw allow 80/tcp; ufw allow 443/tcp; ufw allow 465/tcp; ufw allow 993/tcp" : "") + "\n"
                 + "ufw --force enable\n"
-                + "mkdir -p /opt/eigen/data /opt/eigen/caddy\n"
+                + (data ? Schijfslot.TEXT : "") + "\n"
+                + "mkdir -p /opt/eigen/data /opt/eigen/caddy /opt/eigen/tmp && chmod 1777 /opt/eigen/tmp\n"
                 + "umask 077\n"
                 + "cat > /opt/eigen/bootstrap.env <<'EOF'\n"
                 + "NODE_ID=" + o.nodeId + "\n"

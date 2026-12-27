@@ -30,6 +30,15 @@ button:disabled { opacity: .5; cursor: default; }
 .geheim { font: 600 16px/1.6 ui-monospace, monospace; padding: 10px 12px; border-radius: 10px; background: var(--sunk); overflow-wrap: anywhere; user-select: all; -webkit-user-select: all; }
 input.geheim { font-size: 15px; background: var(--panel); }
 
+/* Sleutels, en een map op slot zetten */
+.sleutels { display: grid; gap: 8px; padding-top: 14px; border-top: 1px solid var(--line); }
+.sleutels h2 { margin: 0; font-size: 17px; }
+.sleutels > button { width: 100%; }
+.weet { margin: 10px 0; padding-left: 20px; display: grid; gap: 4px; }
+.vink { display: flex; align-items: center; gap: 10px; min-height: 44px; font-size: 15px; color: var(--text); }
+#zet { margin-bottom: 18px; }
+.ruim a.regel { display: flex; align-items: center; color: var(--text); text-decoration: none; }
+
 /* Lijst */
 .kop { display: flex; align-items: center; gap: 6px; margin-bottom: 10px; }
 .kop h1 { flex: 1; min-width: 0; margin: 0; font-size: 21px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }

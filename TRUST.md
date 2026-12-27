@@ -6,7 +6,7 @@ cloud is geen end-to-end versleutelde mailbox of fotobibliotheek; alleen de klui
 | Gegevens | Bescherming en toegang |
 |---|---|
 | Browser/app naar cloud | HTTPS. De server ontsleutelt verzoeken en verwerkt hun inhoud. |
-| Actieve SQLite-database, mail, bijlagen, foto's, thumbnails en bestanden | Gewone serverbestanden. De app scheidt gebruikers met toegangscontroles; iemand met voldoende serverrechten kan inhoud en sleutels lezen. Bij UpCloud krijgt elke nieuwe server een versleutelde schijf (de aanbieder beheert die sleutel); bij andere aanbieders hangt het van hun configuratie af. |
+| Actieve SQLite-database, mail, bijlagen, foto's, thumbnails en bestanden | Gewone serverbestanden. De app scheidt gebruikers met toegangscontroles; iemand met voldoende serverrechten kan inhoud en sleutels lezen. Of de schijf versleuteld is, verschilt per aanbieder: zie [Methoden en sleutels](#methoden-en-sleutels). |
 | Objectopslag/back-ups | Geauthenticeerde AES-GCM-versleuteling met afgeleide cloudsleutels. Alleen objectopslagcredentials geven geen leesbare cloudinhoud, maar objectnamen en groottes kunnen zichtbaar zijn. De master-/herstelsleutel geeft wel toegang. |
 | Node-naar-node | Berichten en bestandsoverdracht zijn versleuteld en geauthenticeerd met afgeleide clustersleutels. Data-nodes hebben de cloudsleutel; witnesses krijgen alleen de sleutel voor clusterberichten, geen database-/blobsleutel. |
 | Beheerkluis | Versleuteld met de wachtwoordzin; Android ontgrendelt via de apparaatbeveiliging. Maak zelf een veilige kopie van kluis en herstelblad. |
@@ -29,6 +29,41 @@ Een bestand of map delen met een link geeft iedereen die de link heeft toegang, 
 eigenaar het met zijn wachtwoord aanzet. De database bewaart alleen een hash van de link; een link verloopt altijd (hooguit
 90 dagen), kan een wachtwoord hebben en is in te trekken. Bestanden openen daar nooit als webpagina van je cloud.
 
+## Methoden en sleutels
+
+Dit staat ook in de app, bij Meer, Versleuteling (`web/features/versleuteling.js`). Verandert er iets, pas dan beide aan. Er is met opzet geen
+keuze in het algoritme: iedereen krijgt hetzelfde, en wat zwakker blijkt wordt voor iedereen beter.
+
+| Waar | Methode |
+| --- | --- |
+| Kluis | AES-256-GCM op het apparaat; PBKDF2-SHA256 met 1.000.000 rondes; herstelcode van 160 bits |
+| Back-ups en opslag | AES-256-GCM in blokken van 1 MB, sleutels via HKDF-SHA256 uit de herstelsleutel (256 bits) |
+| Tussen servers | AES-256-GCM met een clustersleutel; doorgestuurde bezoekers via HTTPS |
+| App en browser | TLS 1.2 of 1.3 (Caddy) |
+| Mailprogramma's | IMAP en SMTP met TLS 1.2 of hoger |
+| Mail naar buiten | STARTTLS als de ander het aanbiedt, zonder controle van het certificaat. Met "Mail alleen versleuteld versturen" aan: TLS 1.2 of hoger met een geldig certificaat, anders gaat het bericht niet weg (`src/mail/streng.ts`) |
+| Meldingen | Web Push, RFC 8291 (AES-128-GCM) |
+| Wachtwoorden | scrypt met eigen zout (N=16384, r=8, p=5). Wachtwoorden van voor januari 2027 hebben p=1 tot de volgende keer inloggen |
+| Sleutels van koppelingen, MFA | AES-256-GCM met een sleutel uit het sessiegeheim |
+| Wachtwoorden van opgehaalde postvakken | AES-256-GCM met een sleutel uit het sessiegeheim (`src/sloten.ts`) |
+| Android | AES-256-GCM met een sleutel in de Android Keystore |
+
+De laatste twee nieuwe vormen (wachtwoorden met p=5 en postvakwachtwoorden op slot) gaan pas in als alle servers ze kennen en ook elke versie
+waar de cloud naar terug kan. Tot dan zegt het scherm dat ze nog leesbaar in de database staan. De eigenaar kan het bij Zelf kiezen ook meteen aanzetten
+(`slot_nu`); de cloud kan dan niet meer terug naar een versie van daarvoor.
+
+**Schijven.** UpCloud (servers vanaf beveiligingsniveau 2) en AWS: door ons versleuteld aangevraagd. Google Cloud, Azure en Exoscale: versleuteld
+door de aanbieder. Scaleway versleutelt een opstartschijf niet. Daar versleutelt een nieuwe dataserver zelf de map `/opt/eigen` (database, bestanden,
+certificaten en tijdelijke bestanden) met fscrypt: AES-256-XTS. De sleutel staat bij Scaleway in de gegevens van de server, niet op de schijf, zodat
+de server zonder hulp kan herstarten (`schijfslot` in `src/cluster/cloudinit.ts`). Bestaande servers krijgen dit pas met een schone schijf. Buiten de
+map staan alleen het systeem, de programma's en de logboeken van Docker. Hetzner en OVHcloud: niet geregeld, dus niet versleuteld genoemd. De
+aanbieder kan in alle gevallen bij de sleutel; het helpt tegen diefstal van een schijf, niet tegen een inbraak op een draaiende server.
+
+**Quantumcomputers.** De cloud biedt voor TLS X25519MLKEM768 aan (Caddy vanaf 2.10, Node 26 met OpenSSL 3.5). Of beide kanten het ook gebruiken
+verschilt; de cloud meet daarom zelf elk uur zijn eigen adres en zijn opslag en toont de uitkomst. Alles met AES-256 en een vaste sleutel hoeft niet
+te veranderen. Nog niet bestand: certificaten, passkeys en de handtekening van de app. Dat vervalsen kan pas als er zo'n computer is en maakt
+oude gegevens niet leesbaar.
+
 ## Kluis
 
 De kluis (`web/kluis`, `src/kluis`) is het enige onderdeel met versleuteling van begin tot eind. Je apparaat maakt een
@@ -43,6 +78,11 @@ kluis ook zonder deze software openen.
 - **In een browser** komt de pagina van je server. Tegen iemand die meeleest op de schijf, in het geheugen of in de back-up ben
   je beschermd. Tegen iemand die de server heeft overgenomen én de pagina aanpast voordat jij de kluis opent, niet: gebruik
   bij twijfel de app.
+- **Fysieke sleutel of passkey:** in een browser kan de kluis ook open met een sleutel die WebAuthn PRF kent (hooguit vijf). De sleutel rekent
+  32 bytes uit die het toestel niet verlaten; daarmee is de hoofdsleutel nog een keer ingepakt. Het wachtwoord kan daarna uit: het krijgt een
+  willekeurige waarde die nergens bewaard blijft. De herstelcode blijft altijd werken. In de app kan een fysieke sleutel niet, de vingerafdruk wel.
+- **Map op slot:** het toestel leest de map uit Bestanden, versleutelt elk bestand en zet het in de kluis. De server gooit het origineel pas weg als
+  elk bestand compleet in de kluis staat en er in de map niets is veranderd. Dat mappen bestaan en hoe ze heten staat in de versleutelde kop.
 - **Wachtwoord én herstelcode kwijt:** dan is de inhoud weg. Niemand kan hem terughalen.
 - **Zonder internet:** de app bewaart een kopie van de kluis op je telefoon, precies zo versleuteld als op de server. Zonder je
   kluiswachtwoord, herstelcode of vingerafdruk is die kopie niet te openen. Een gewone browser bewaart niets.

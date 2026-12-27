@@ -87,7 +87,7 @@ final class UpdaterInstall {
             + "ExecStart=/opt/eigen/eigen-update.sh\n"
             + "EOF\n"
             + "systemctl daemon-reload && systemctl enable --now eigen-update.path\n"
-            + "echo '{\"v\":" + HostLock.LEVEL + "}' > /opt/eigen/data/updater.json";
+            + "echo '{\"v\":" + HostLock.LEVEL + ",\"slot\":'\"${SLOT:-false}\"'}' > /opt/eigen/data/updater.json";
 
     /** Alleen het updatescript (updaterScript in cloudinit.ts), ook gebruikt op de server van een Dienst. */
     static String script() {

@@ -62,18 +62,19 @@ public class ProvidersTest {
         api.json("^POST .*/ips$", 200, Json.parse("{\"ip\":{\"id\":\"ip-1\",\"address\":\"51.15.0.1\"}}"))
                 .json("^GET .*local-images", 200, Json.parse("{\"local_images\":[{\"id\":\"img-1\"}]}"))
                 .json("^POST .*/servers$", 200, Json.parse("{\"server\":{\"id\":\"srv-1\"}}"))
-                .on("^PATCH .*user_data/cloud-init", c -> new FakeApi.Reply(204, "", "text/plain"))
+                .on("^PATCH .*user_data/(eigen-slot|cloud-init)$", c -> new FakeApi.Reply(204, "", "text/plain"))
                 .json("^POST .*/action$", 202, Json.obj());
         ScalewayProvider p = new ScalewayProvider(Json.obj("secretKey", "sk", "projectId", "proj")).baseUrl(api.base());
         Provider.ServerInfo info = p.create(new Provider.CreateSpec("eigen", "n-2", "data", "nl-ams-1", "DEV1-S", "#!/bin/bash"));
         T.eq("{\"serverId\":\"nl-ams-1/srv-1/ip-1\",\"ipv4\":\"51.15.0.1\",\"country\":\"NL\"}", Json.stringify(info.toJson()), "Scaleway create result");
-        T.eq("[POST /instance/v1/zones/nl-ams-1/ips, GET /marketplace/v2/local-images?image_label=ubuntu_noble&zone=nl-ams-1&type=instance_sbs, POST /instance/v1/zones/nl-ams-1/servers, PATCH /instance/v1/zones/nl-ams-1/servers/srv-1/user_data/cloud-init, POST /instance/v1/zones/nl-ams-1/servers/srv-1/action]",
+        T.eq("[POST /instance/v1/zones/nl-ams-1/ips, GET /marketplace/v2/local-images?image_label=ubuntu_noble&zone=nl-ams-1&type=instance_sbs, POST /instance/v1/zones/nl-ams-1/servers, PATCH /instance/v1/zones/nl-ams-1/servers/srv-1/user_data/eigen-slot, PATCH /instance/v1/zones/nl-ams-1/servers/srv-1/user_data/cloud-init, POST /instance/v1/zones/nl-ams-1/servers/srv-1/action]",
                 api.calls.toString(), "Scaleway call sequence");
         T.eq("{\"project\":\"proj\",\"type\":\"routed_ipv4\",\"tags\":[\"cluster=eigen\",\"node=n-2\"]}", api.calls.get(0).rawBody, "Scaleway IP body");
         T.eq("sk", api.calls.get(0).headers.get("x-auth-token"), "Scaleway auth header");
         FakeApi.Call srv = api.find("POST .*/servers$");
         T.eq("{\"name\":\"eigen-n-2\",\"commercial_type\":\"DEV1-S\",\"image\":\"img-1\",\"project\":\"proj\",\"public_ips\":[\"ip-1\"],\"tags\":[\"cluster=eigen\",\"node=n-2\",\"kind=data\"]}", srv.rawBody, "Scaleway server body");
-        FakeApi.Call ci = api.find("PATCH");
+        FakeApi.Call ci = api.find("PATCH .*cloud-init");
+        T.check(api.find("PATCH .*eigen-slot").rawBody.matches("[0-9a-f]{64}"), "Scaleway: een eigen sleutel voor de versleutelde map");
         T.eq("#!/bin/bash", ci.rawBody, "Scaleway cloud-init body");
         T.eq("text/plain", ci.headers.get("content-type"), "Scaleway cloud-init content-type");
         T.eq("{\"action\":\"poweron\"}", api.last().rawBody, "Scaleway poweron");

@@ -30,19 +30,47 @@ declare module "fastify" {
   }
 }
 
-export function hashPassword(password: string): string {
+/**
+ * scrypt met N=16384, r=8. "scrypt$" heeft p=1 (tot en met december 2026), "scrypt5$" heeft p=5, zoals OWASP het nu als ondergrens noemt.
+ * Allebei blijven te lezen; bij het inloggen gaat een oude over naar de nieuwe. Wanneer de nieuwe mag: src/sloten.ts.
+ */
+const HERHAAL: Record<string, number> = { scrypt: 1, scrypt5: 5 };
+export function hashPassword(password: string, soort = runtime.nieuwSlot() ? "scrypt5" : "scrypt"): string {
   const salt = crypto.randomBytes(16);
-  const hash = crypto.scryptSync(password, salt, 64, { N: 16384, r: 8, p: 1 });
-  return `scrypt$${salt.toString("hex")}$${hash.toString("hex")}`;
+  const hash = crypto.scryptSync(password, salt, 64, { N: 16384, r: 8, p: HERHAAL[soort] });
+  return `${soort}$${salt.toString("hex")}$${hash.toString("hex")}`;
 }
 
 export function verifyPassword(password: string, stored: string): boolean {
   const [scheme, saltHex, hashHex] = stored.split("$");
-  if (scheme !== "scrypt") return false;
+  if (!Object.hasOwn(HERHAAL, scheme)) return false;
   const expected = Buffer.from(hashHex, "hex");
-  const actual = crypto.scryptSync(password, Buffer.from(saltHex, "hex"), expected.length, { N: 16384, r: 8, p: 1 });
+  const actual = crypto.scryptSync(password, Buffer.from(saltHex, "hex"), expected.length, { N: 16384, r: 8, p: HERHAAL[scheme] });
   return crypto.timingSafeEqual(expected, actual);
 }
+
+const reken = (password: string, salt: Buffer, p: number) => new Promise<Buffer>((ok, mis) => crypto.scrypt(password, salt, 64, { N: 16384, r: 8, p }, (e, h) => (e ? mis(e) : ok(h))));
+/**
+ * Voor het inloggen: rekent buiten de hoofdlus, zodat de cloud ondertussen doorwerkt. Altijd even zwaar, ook bij een oude hash of een onbekende
+ * naam: anders verraadt de snelheid welke namen bestaan.
+ */
+async function klopt(password: string, stored: string | undefined): Promise<boolean> {
+  const [scheme, saltHex, hashHex] = (stored ?? "").split("$"), p = Object.hasOwn(HERHAAL, scheme) ? HERHAAL[scheme] : 0;
+  const actual = p ? await reken(password, Buffer.from(saltHex, "hex"), p) : null;
+  if (p < 5) await reken(password, crypto.randomBytes(16), 5 - p);
+  const expected = Buffer.from(p ? hashHex : "", "hex");
+  return !!actual && expected.length === actual.length && crypto.timingSafeEqual(expected, actual);
+}
+/** Na goed inloggen: bewaar het wachtwoord in de nieuwe vorm. Je blijft overal ingelogd. */
+async function sterker(userId: number, password: string, stored: string) {
+  if (!stored.startsWith("scrypt$") || !runtime.nieuwSlot()) return;
+  const salt = crypto.randomBytes(16), nieuw = `scrypt5$${salt.toString("hex")}$${(await reken(password, salt, 5)).toString("hex")}`;
+  if (userId === OWNER_ID) db.prepare("UPDATE settings SET value = ? WHERE key = 'password_hash' AND value = ?").run(nieuw, stored);
+  else db.prepare("UPDATE users SET password_hash = ? WHERE id = ? AND password_hash = ?").run(nieuw, userId, stored);
+}
+/** Eén inlogpoging tegelijk: de rem hieronder telt eerst de vorige, dus duizend pogingen tegelijk komen er niet langs. */
+let beurt: Promise<unknown> = Promise.resolve();
+const omDeBeurt = <T>(doe: () => Promise<T>): Promise<T> => { const p = beurt.then(doe); beurt = p.catch(() => {}); return p; };
 
 export function checkPasswordRules(password: string) {
   if (password.length < 10) throw new Error("Wachtwoord moet minimaal 10 tekens zijn.");
@@ -176,8 +204,6 @@ export function setSessionCookie(reply: FastifyReply, token: string) {
   });
 }
 
-const NIEMAND = hashPassword(crypto.randomBytes(32).toString("hex"));
-
 // Eenvoudige rem op inlogpogingen.
 const attempts = new Map<string, { n: number; until: number; expires: number }>();
 // Ook een rem per account, voor wie vanaf veel adressen tegelijk raadt. Waar al eens goed is ingelogd blijft inloggen dan kunnen.
@@ -204,7 +230,7 @@ export function authRoutes(app: FastifyInstance) {
   /** Voor het inlogscherm: is er meer dan één gebruiker (dan ook om je adres vragen)? */
   app.get("/api/login/info", async (req) => ({ multiUser: hasExtraUsers(), telefoon: telefoonKan(), bedrijf: knoppen(), version: VERSION(), bijwerken: wordtBijgewerkt(req) }));
 
-  app.post<{ Body: { password?: string; user?: string; email?: string; code?: string } }>("/api/login", async (req, reply) => {
+  app.post<{ Body: { password?: string; user?: string; email?: string; code?: string } }>("/api/login", (req, reply) => omDeBeurt(async () => {
     const visitor = visitorKey(req.ip);
     const previous = attempts.get(visitor);
     const a = previous && previous.expires > Date.now() ? previous : undefined;
@@ -237,7 +263,9 @@ export function authRoutes(app: FastifyInstance) {
     const stored = user ? passwordHashOf(user.id) : undefined;
     const password = String(req.body?.password ?? "");
     // Ook bij een onbekende naam rekenen: anders verraadt de snelheid van het antwoord welke namen bestaan.
-    if (!verifyPassword(password, stored ?? NIEMAND) || !user || !stored || !password) return fail(login ? "Onjuist adres of wachtwoord" : "Onjuist wachtwoord");
+    if (!(await klopt(password, stored)) || !user || !stored || !password) return fail(login ? "Onjuist adres of wachtwoord" : "Onjuist wachtwoord");
+    // Tijdens het rekenen kan het wachtwoord veranderd zijn: dan geldt het oude niet meer.
+    if (passwordHashOf(user.id) !== stored) return fail(login ? "Onjuist adres of wachtwoord" : "Onjuist wachtwoord");
     if (user.status === "disabled") return reply.code(403).send({ error: "Je account is uitgeschakeld. Vraag de eigenaar van de cloud om hulp." });
     if (user.status !== "active") return fail("Onjuist adres of wachtwoord");
     if (regels.gasten.verlopen(user.id)) return reply.code(403).send({ error: "Je toegang als gast is voorbij. Vraag wie je uitnodigde om te verlengen." });
@@ -251,8 +279,9 @@ export function authRoutes(app: FastifyInstance) {
     // Onderhoud is geen teken dat jij er zelf was: ook de aanvraag van een nabestaande loopt dan gewoon door.
     if (user.id === OWNER_ID && isOnderhoud(req.headers["x-eigen-onderhoud"])) { onderhoudSessie(user.id, token.split(".")[2]); noteer(user.id, "onderhoud", { ua }); }
     else ingelogd(user.id, { ip: req.ip, ua, sessie: token.split(".")[2] });
+    await sterker(user.id, password, stored).catch((e) => console.error("wachtwoord sterker bewaren:", e.message));
     return { token };
-  });
+  }));
 
   app.post("/api/logout", async (req, reply) => {
     const token = tokenFrom(req);

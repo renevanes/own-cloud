@@ -124,7 +124,7 @@ import { zoekRoutes } from "./zoeken.js";
 import { assistentRoutes } from "./assistent/index.js";
 import { bewerkenRoutes } from "./bestanden/bewerken.js";
 import { plaatjesRoutes } from "./bestanden/plaatjes.js";
-import { zekerheidRoutes } from "./zekerheid/routes.js";
+import { zekerheidRoutes } from "./zekerheid/routes.js"; import { versleutelingRoutes } from "./zekerheid/versleuteling.js";
 import { thuisDavRoutes, thuiskopieRoutes } from "./zekerheid/thuiskopie.js";
 import { bestandenDavRoutes } from "./bestanden/dav.js";
 import { delenRoutes, linkRoutes } from "./bestanden/delen.js";
@@ -291,7 +291,7 @@ export async function buildApp() {
   await app.register(async (s) => eigenaarRoutes(s));
   await app.register(async (s) => domeinRoutes(s));
   await app.register(async (s) => beleidRoutes(s));
-  await app.register(async (s) => bewakingRoutes(s)); await app.register(async (s) => achtergrondRoutes(s)); await app.register(async (s) => zekerheidRoutes(s)); await app.register(async (s) => thuiskopieRoutes(s));
+  await app.register(async (s) => bewakingRoutes(s)); await app.register(async (s) => achtergrondRoutes(s)); await app.register(async (s) => zekerheidRoutes(s)); await app.register(async (s) => versleutelingRoutes(s)); await app.register(async (s) => thuiskopieRoutes(s));
   await app.register(async (s) => accountSecurityRoutes(s));
   await app.register(async (s) => passkeyRoutes(s));
   await app.register(async (s) => telefoonRoutes(s));
