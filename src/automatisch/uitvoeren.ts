@@ -18,6 +18,9 @@ import { meld, registreerSoort } from "../meldingen/index.js";
 import { lees as instellingen, minuten } from "../meldingen/instellingen.js";
 import { vertaalBericht } from "../taal/berichten.js";
 import { taalVoor } from "../taal/gebruiker.js";
+import { gesprek, zetGesprek } from "../omgevingen/gesprek.js";
+import { omgevingen } from "../omgevingen/index.js";
+import { mijnPostvakken } from "../postvakken/toegang.js";
 import { formatDay, today } from "../taken/store.js";
 import { defaultCalendar, getUser } from "../users.js";
 import { spoolUpload } from "../work.js";
@@ -54,7 +57,7 @@ const bestandPast = (als: Extract<Als, { soort: "bestand" }>, f: FileRow) => bev
 function feitBij(r: Regel, over: string): Feit | null {
   const [id, rest] = over.split("/"), als = r.als;
   if (als.soort === "mail") {
-    const m = db.prepare(`SELECT ${BERICHT_SQL} FROM messages WHERE id = ? AND user_id = ? AND folder IN ('inbox','archive')`).get(Number(id), r.user_id) as Mail | undefined;
+    const m = db.prepare(`SELECT ${BERICHT_SQL} FROM messages WHERE id = ? AND user_id IN (${mijnPostvakken(r.user_id).join(",")}) AND folder IN ('inbox','archive')`).get(Number(id)) as Mail | undefined;
     return m && pastBij(als.voorwaarden, m) ? vanMail(m) : null;
   }
   if (als.soort === "bestand") {
@@ -161,6 +164,12 @@ function doe(r: Regel, d: Dan, f: Feit, bijlagen: Los[], nu: number): Gemaakt[] 
     meld(me, "automatisch.melding", { titel, tekst: r.naam, link: f.link, vertaald: true, altijd: d.altijd, sleutel: `automatisch:${r.id}:${f.sleutel}:${titel}` }, nu);
     return [{ soort: d.soort, naam: titel, link: f.link }];
   }
+  if (d.soort === "omgeving") {
+    const o = omgevingen(me).find((x) => x.id === d.omgeving), m = db.prepare("SELECT user_id, thread_key FROM messages WHERE id = ?").get(f.mail) as { user_id: number; thread_key: string | null }; if (!o) throw fout("Deze omgeving bestaat niet meer. Kies een andere.");
+    // Eén keer per gesprek: heeft het al een plek, of zette iemand het daarna zelf ergens anders neer, dan blijft dat zo.
+    if (db.prepare("SELECT 1 FROM omgeving_plek WHERE user_id = ? AND soort = 'gesprek' AND ding = ?").get(me, gesprek(m.user_id, m.thread_key)) || db.prepare("SELECT 1 FROM messages m JOIN automatisch_gedaan g ON g.id = ? || m.id WHERE m.user_id = ? AND m.thread_key = ? AND m.id <> ? LIMIT 1").get(gedaan(r, ""), m.user_id, m.thread_key, f.mail)) return [];
+    zetGesprek(me, m.user_id, m.thread_key, o.id); return [{ soort: d.soort, naam: o.naam, link: f.link }];
+  }
   const map = mapMet(me, vul(d.map, f, tz, taal, true)), link = `bestanden/${map}`;
   if (d.soort === "verplaats") {
     const b = getFile(f.bestand!.id)!;
@@ -202,6 +211,7 @@ function mislukt(r: Regel, f: Feit, mis: string, nu: number) {
 }
 /** Mag deze regel vandaag nog? Anders gaat hij uit en hoor je het. */
 function teVaak(r: Regel, nu: number): boolean {
+  if (r.dan.every((d) => d.soort === "omgeving")) return false; // mail op de goede plek zetten maakt niets aan: dat mag zo vaak als nodig is
   if ((db.prepare("SELECT COUNT(*) FROM automatisch_gedaan WHERE regel_id = ? AND op > ?").pluck().get(r.id, nu - DAG) as number) < PER_DAG) return false;
   const mis = `Gestopt: dit gebeurde meer dan ${PER_DAG} keer op één dag`;
   zet(r.id, false, mis);

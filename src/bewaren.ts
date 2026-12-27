@@ -15,6 +15,8 @@ registreerInstelling({ id: "meldingen-bewaren", naam: "Hoe lang meldingen in de 
   soort: "getal", vak: "bewaren", standaard: 30, strengst: langst, keuzes: [[30, "30 dagen"], [60, "60 dagen"], [90, "90 dagen"], [180, "Een half jaar"], [365, "Een jaar"]] });
 registreerInstelling({ id: "cloudlogboek", naam: "Hoe lang het logboek van de cloud blijft", uitleg: "Wie wat wijzigde aan de cloud. Voor een bedrijf kan langer nodig zijn.",
   soort: "getal", vak: "bewaren", standaard: 365, alleenCloud: true, keuzes: [[365, "Een jaar"], [730, "Twee jaar"], [1095, "Drie jaar"], [1825, "Vijf jaar"]] });
+registreerInstelling({ id: "verplaatst-terug", naam: "Hoe lang verplaatsen naar een andere omgeving terug kan", uitleg: "Zo lang staat bij Verplaatsen wat je van werk naar privé bracht, of andersom, met een knop om het terug te zetten.",
+  soort: "getal", vak: "bewaren", standaard: 30, strengst: langst, keuzes: [[30, "30 dagen"], [90, "90 dagen"], [180, "Een half jaar"], [365, "Een jaar"]] });
 registreerInstelling({ id: "prijzen-bewaren", naam: "Hoe lang je ziet welke prijzen veranderden", uitleg: "Je cloud onthoudt wanneer een aanbieder een prijs wijzigde. Je ziet het bij Prijzen.",
   soort: "getal", vak: "bewaren", standaard: 730, alleenCloud: true, keuzes: [[365, "Een jaar"], [730, "Twee jaar"], [1825, "Vijf jaar"]] });
 registreerInstelling({ id: "elders-kopie", naam: "Hoe lang een tijdelijke kopie van elders blijft", uitleg: "Open je iets wat bij Google Drive, OneDrive of andere opslag blijft staan, dan opent het daarna sneller. Het telt niet mee in je ruimte.",
@@ -29,6 +31,7 @@ registreerInstelling({ id: "mail-per-dag", naam: "Mail naar buiten per dag", uit
 export const versieDagen = (userId: number) => geldt("oude-versies", userId).waarde as number;
 export const versieAantal = (userId: number) => geldt("oude-versies-aantal", userId).waarde as number;
 export const meldingenGrens = (userId: number, nu: number) => nu - (geldt("meldingen-bewaren", userId).waarde as number) * DAG;
+export const verhuisDagen = (userId: number) => geldt("verplaatst-terug", userId).waarde as number;
 export const eldersUren = () => cloudGeldt("elders-kopie") as number;
 export const linkDuur = (userId: number) => geldt("link-duur", userId).waarde as number;
 export const logboekDagen = () => cloudGeldt("cloudlogboek") as number;

@@ -301,6 +301,7 @@ div.files-empty { display: grid; justify-items: center; gap: 12px; padding: 40px
 .pf-prijs { position: sticky; z-index: 1; top: 0; margin: 0; padding: 8px 12px; border-radius: 12px; background: var(--accent-soft); } .pf-prijs b { font-size: 18px; } .pf-prijs small { display: block; color: var(--muted); } .pf-prijs[aria-busy] > * { opacity: .55; } .pf-knop { background: var(--sunk); margin-bottom: 12px; }
 [data-uitkomst] summary { min-height: 40px; display: flex; align-items: center; color: var(--accent); cursor: pointer; }
 .clouds-dlg a, [data-sec="clouds"] p a, [data-sec="profiel"] p a { color: var(--accent); }
+.clouds-dlg .sv-lijst .switch { flex: 1; } .clouds-dlg .row.wrap + :is(.fold, div) { margin-top: 10px; }
 .clouds-stappen { margin: 8px 0 14px; padding-left: 22px; }
 .clouds-stappen li { margin: 8px 0; }
 :is(.files-dlg, .bijlage-dlg, .groep-dlg) .row:has(> h3), #gezinDlg .row:has(> h3) { align-items: center; }

@@ -1,0 +1,13 @@
+{
+ "De naam of het ID van je project.": "The name or ID of your project.",
+ "Wachtwoord van die gebruiker": "Password of that user",
+ "Staat er bij de aanbieder niets over een domein, laat dit dan leeg.": "If the provider says nothing about a domain, leave this empty.",
+ "ID van de sleutel": "ID of the key",
+ "Geheim van de sleutel": "Secret of the key",
+ "Adres om in te loggen": "Sign-in address",
+ "Bij de aanbieder heet dit Auth URL, Identity of Keystone.": "The provider calls this Auth URL, Identity or Keystone.",
+ "Netwerk": "Network",
+ "Laat leeg. Vul alleen iets in als je cloud het juiste netwerk niet zelf vindt.": "Leave empty. Only fill this in if your cloud can't find the right network by itself.",
+ "Default": "Default",
+ "Bijvoorbeeld https://identity.aanbieder.eu/v3": "For example https://identity.provider.eu/v3"
+}

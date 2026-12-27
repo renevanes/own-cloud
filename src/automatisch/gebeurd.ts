@@ -17,13 +17,15 @@ export function installAutomatisch() {
   klaar = true;
   // Leeg betekent: niets klaarzetten. Op een volger omdat de leider het al deed; tijdens ons eigen werk omdat een regel geen andere start.
   db.function("_automatisch_nu", () => (bezig || (runtime.enabled && !runtime.isLeader()) ? null : Date.now()));
-  const trigger = (naam: string, op: string, als: string, soort: Als["soort"], over: string, wacht: number) =>
+  const trigger = (naam: string, op: string, als: string, soort: Als["soort"], over: string, wacht: number, ookVan = "0") =>
     db.exec(`CREATE TEMP TRIGGER "_automatisch_${naam}" AFTER ${op} WHEN ${als} BEGIN
       INSERT OR IGNORE INTO automatisch_rij (id, regel_id, user_id, over, tijd, volgende)
       SELECT r.id || ':' || ${over}, r.id, r.user_id, ${over}, _automatisch_nu(), _automatisch_nu() + ${wacht} FROM automatisch r
-      WHERE r.user_id = NEW.user_id AND r.soort = '${soort}' AND r.aan = 1 AND _automatisch_nu() IS NOT NULL; END`);
+      WHERE (r.user_id = NEW.user_id OR (${ookVan})) AND r.soort = '${soort}' AND r.aan = 1 AND _automatisch_nu() IS NOT NULL; END`);
   // Alleen mail van nu, geen archief dat binnenkomt. Ook wat een mailregel meteen in het archief zet.
-  trigger("mail", 'INSERT ON main."messages"', `NEW.folder IN ('inbox','archive') AND NEW.date > CAST((julianday('now') - 2440587.5) * 86400000 AS INTEGER) - ${DAG}`, "mail", "NEW.id", 0);
+  trigger("mail", 'INSERT ON main."messages"', `NEW.folder IN ('inbox','archive') AND NEW.date > CAST((julianday('now') - 2440587.5) * 86400000 AS INTEGER) - ${DAG}`, "mail", "NEW.id", 0,
+    // Een regel gaat over je eigen postvak. Alleen naar een andere omgeving brengen geldt voor elk postvak waar je in mag: dat zie alleen jij.
+    `r.dan LIKE '[{"soort":"omgeving"%' AND r.dan NOT LIKE '%},{%' AND EXISTS (SELECT 1 FROM main.postvak_leden l WHERE l.postvak_id = NEW.user_id AND l.user_id = r.user_id)`);
   // Even wachten: een computer maakt soms eerst een leeg bestand en vult of hernoemt het daarna.
   const map = "NEW.id || '/' || COALESCE(NEW.parent_id, 0)";
   trigger("bestand", 'INSERT ON main."files"', "NEW.is_folder = 0 AND NEW.deleted_at IS NULL", "bestand", map, 30_000);

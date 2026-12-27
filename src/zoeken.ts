@@ -26,6 +26,7 @@ import { kaartTekst } from "./contacten/kaart.js";
 import { contactAccessSql } from "./contacten/boeken.js";
 import { notitiesOverBinnen } from "./betekenis/index.js";
 import { inOmgevingSql, metOmgeving, omgevingen, plekVan } from "./omgevingen/index.js";
+import { GESPREK, mailHierSql } from "./omgevingen/gesprek.js";
 import { inZaak } from "./omgevingen/zaken.js";
 import { fotosVoor } from "./photos/plaatsen.js";
 import { view } from "./bestanden/stuur.js";
@@ -48,7 +49,7 @@ db.function("kaalnummer", { deterministic: true }, (s) => kaalNummer(String(s)))
 /** De tekst van elke kaart die iemand kan zien. Er kan een foto op staan: een kaart lezen we pas opnieuw als hij veranderde, niet bij elke letter die je typt. */
 const kaarten = new Map<string, { op: string; tekst: string }>();
 db.function("kaarttekst", (id) => kaarten.get(String(id))?.tekst ?? "");
-function leesKaarten(me: number) {
+export function leesKaarten(me: number) {
   if (kaarten.size > 50_000) kaarten.clear();
   const lees = db.prepare("SELECT vcard FROM contacts WHERE id = ?").pluck();
   for (const c of db.prepare(`SELECT id, revision, updated FROM contacts c WHERE ${contactAccessSql("c")}`).all(me, me) as { id: string; revision: number; updated: number }[]) {
@@ -77,9 +78,9 @@ export function zoekIn(soort: string, me: number, woorden: string[], aantal: num
 }
 
 /** Zelfde voorwaarde voor elk woord. In `sql` staat per ? hetzelfde woord. */
-export const perWoord = (sql: string, woorden: string[]) => ({ sql: woorden.map(() => `(${sql})`).join(" AND "), params: woorden.flatMap((w) => Array(sql.split("?").length - 1).fill(w) as string[]) });
+export const perWoord = (sql: string, woorden: string[]) => ({ sql: woorden.map(() => `(${sql})`).join(" AND ") || "1", params: woorden.flatMap((w) => Array(sql.split("?").length - 1).fill(w) as string[]) });
 /** Voor een SELECT op contacts c: in welk adresboek, 0 = je eigen contacten. */
-const IN_BOEK = "COALESCE((SELECT boek_id FROM contact_boek WHERE contact_id = c.id), 0)";
+export const IN_BOEK = "COALESCE((SELECT boek_id FROM contact_boek WHERE contact_id = c.id), 0)";
 /** Je eigen foto's staan zelf ergens; andermans foto hoort waar het album hoort waarin je hem ziet. */
 export const fotoHier = (me: number, omgeving?: number) => (inOmgevingSql(me, omgeving, "foto", "p.id") === "1" ? "1"
   : `CASE WHEN p.user_id = ${Number(me)} THEN ${inOmgevingSql(me, omgeving, "foto", "p.id")} ELSE EXISTS (SELECT 1 FROM album_photos ap JOIN albums a ON a.id = ap.album_id WHERE ap.photo_id = p.id AND ${inOmgevingSql(me, omgeving, "album", "a.id", "a.user_id")}) END`);
@@ -104,8 +105,8 @@ zoekbron({ soort: "mail", titel: "Mail", icoon: "mail", zoek(me, woorden, aantal
   if (!fts) return { totaal: 0, items: [] };
   // Kiezen en tellen gaat uit de index; alleen van wat op het scherm komt, lezen we het bericht. Anders leest elk zoekwoord alle mail waar het in staat.
   const keuze = bladzijde("id",
-    `FROM messages INDEXED BY messages_tellen WHERE user_id IN (${mijnPostvakken(me).join(",")}) AND ${inOmgevingSql(me, k.omgeving, "postvak", "messages.user_id", "messages.user_id")} AND folder NOT IN ('trash','spam') AND (id IN (SELECT rowid FROM messages_fts WHERE messages_fts MATCH ?) OR id IN (${IN_BIJLAGE}))`, [fts, fts], "date DESC, id DESC", aantal, vanaf);
-  const r = { totaal: keuze.totaal, rijen: db.prepare(`SELECT id, user_id, subject, from_name, from_addr, to_addrs, folder, snippet, date, is_read${metOmgeving(me, "postvak", "messages.user_id", "messages.user_id")}
+    `FROM messages INDEXED BY messages_tellen WHERE user_id IN (${mijnPostvakken(me).join(",")}) AND ${mailHierSql(me, k.omgeving, mijnPostvakken(me))} AND folder NOT IN ('trash','spam') AND (id IN (SELECT rowid FROM messages_fts WHERE messages_fts MATCH ?) OR id IN (${IN_BIJLAGE}))`, [fts, fts], "date DESC, id DESC", aantal, vanaf);
+  const r = { totaal: keuze.totaal, rijen: db.prepare(`SELECT id, user_id, subject, from_name, from_addr, to_addrs, folder, snippet, date, is_read${metOmgeving(me, "gesprek", GESPREK, "messages.user_id")}
     FROM messages WHERE id IN (${keuze.rijen.map((x) => x.id).join(",")}) ORDER BY date DESC, id DESC`).all() as any[] };
   const inBijlage = (id: number) => { const b = bijlageBij(id, woorden); return b && `${vertaalBericht(k.taal, "Bijlage", { los: true })} ${[b.naam, regelMet(b.tekst, woorden)?.slice(0, 120)].filter(Boolean).join(": ")}`; };
   const aan = (m: any) => (JSON.parse(m.to_addrs || "[]") as { name: string; address: string }[]).map((a) => a.name || a.address).join(", ");
@@ -181,14 +182,15 @@ zoekbron({ soort: "albums", titel: "Albums", icoon: "foto", zoek(me, woorden, aa
     sub: [vertaalBericht(k.taal, a.n === 1 ? "1 foto" : `${a.n} foto's`, { los: true }), a.user_id === me ? "" : getUser(a.user_id)?.name].filter(Boolean).join(" · ") })) };
 } });
 
-zoekbron({ soort: "fotos", titel: "Foto's", icoon: "foto", zoek(me, woorden, aantal, vanaf, k) {
-  // Naam, beschrijving en camera; tags en herkende tekst; de naam van een persoon (alleen je eigen gezichten) of van een album.
-  const w = perWoord(`instr(plat(COALESCE(p.filename,'') || ' ' || COALESCE(p.description,'') || ' ' || COALESCE(p.camera,'')), ?)
+/** Naam, beschrijving en camera; tags en herkende tekst; de naam van een persoon (alleen je eigen gezichten) of van een album. Voor een SELECT op photos p. */
+export const fotoWoorden = (me: number, woorden: string[]) => perWoord(`instr(plat(COALESCE(p.filename,'') || ' ' || COALESCE(p.description,'') || ' ' || COALESCE(p.camera,'')), ?)
     OR p.id IN (SELECT photo_id FROM photo_tags WHERE instr(plat(tag), ?))
     OR p.id IN (SELECT photo_id FROM photo_text WHERE instr(plat(text), ?))
     OR p.id IN (SELECT f.photo_id FROM faces f JOIN face_people pe ON pe.id = f.person_id WHERE pe.user_id = :me AND f.user_id = :me AND instr(plat(pe.name), ?))
     OR p.id IN (SELECT ap.photo_id FROM album_photos ap JOIN albums a ON a.id = ap.album_id WHERE instr(plat(a.name), ?) AND (a.user_id = :me OR EXISTS (
       SELECT 1 FROM resource_shares s WHERE s.kind='album' AND s.resource_id=a.id AND s.member_id = :me AND s.status='accepted')))`.replaceAll(":me", String(Number(me))), woorden);
+zoekbron({ soort: "fotos", titel: "Foto's", icoon: "foto", zoek(me, woorden, aantal, vanaf, k) {
+  const w = fotoWoorden(me, woorden);
   const r = bladzijde("p.id, p.filename, p.mime, p.taken_at, p.camera, p.description, p.is_video, p.is_favorite, (p.thumb_path IS NOT NULL) AS has_thumb",
     `FROM photos p WHERE p.deleted_at IS NULL AND ${fotoHier(me, k.omgeving)} AND ${photoAccessSql("p")} AND ((${w.sql}) OR p.id IN (SELECT value FROM json_each(?)))`, [me, me, me, ...w.params, JSON.stringify(k.fotos ?? [])], "p.taken_at DESC, p.id DESC", aantal, vanaf);
   return { totaal: r.totaal, items: r.rijen.map((p) => ({ ...p, titel: p.description || p.filename, datum: p.taken_at })) };

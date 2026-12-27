@@ -189,8 +189,8 @@ export function createFotoselectie({ api, esc, me, fotolijst }, delen) {
       if (wat === "tag") return geefTags();
       dialog.close();
       if (wat === "favoriet") void favoriet(ster); else if (wat === "mail") mail(); else if (wat === "uit") void uitAlbum(a); else if (wat === "datum") void datum();
-      else if (gekozen.size > 1000) melding("Je kunt hooguit 1000 foto's tegelijk verplaatsen.");
-      else delen.omgevingen.kiesVoor("foto", [...gekozen], aantal(gekozen.size), 0, () => { delen.omgevingen.sluit(); stop(); void fotolijst.opnieuw(); });
+      else if (gekozen.size > 5000) melding("Je kunt hier hooguit 5000 foto's tegelijk verplaatsen. Meer kan bij Instellingen, Omgevingen, Verplaatsen.");
+      else delen.omgevingen.kiesVoor("foto", [...gekozen], aantal(gekozen.size), 0, () => { stop(); void fotolijst.opnieuw(); });
     };
   }
 

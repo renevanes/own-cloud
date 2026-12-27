@@ -156,5 +156,22 @@
  "Deze aanbieder is nog niet beoordeeld": "This provider has not been assessed yet",
  "Ons oordeel volgt een vaste regel. We kijken wie de eigenaar is, onder welk recht die valt, en of het bedrijf ook buiten Europa zit. Een Amerikaanse of Chinese eigenaar is altijd \"Buiten de EU\". Europa is hier de EU, Noorwegen, IJsland, Liechtenstein en Zwitserland.": "Our verdict follows a fixed rule. We look at who the owner is, which law applies to them, and whether the company is also outside Europe. A US or Chinese owner is always \"Outside the EU\". Europe here means the EU, Norway, Iceland, Liechtenstein and Switzerland.",
  "Nagekeken op {0}. Dit is geen juridisch advies.": "Checked on {0}. This is not legal advice.",
- "niet bekend": "not known"
+ "niet bekend": "not known",
+ "TransIP": "TransIP",
+ "TransIP B.V.": "TransIP B.V.",
+ "Investeerder Hg, via team.blue": "Investor Hg, via team.blue",
+ "Onderdeel van team.blue uit België. Daarvan is het Britse Hg de grootste investeerder. Een Canadees pensioenfonds heeft 20%, de oprichters en het bestuur hebben de rest.": "Part of team.blue from Belgium. Its largest investor is Hg from the UK. A Canadian pension fund holds 20%, the founders and management hold the rest.",
+ "artikel van Silicon Canals": "article by Silicon Canals",
+ "Nederlands bedrijf. Of het Verenigd Koninkrijk via de eigenaar iets kan eisen, hebben we niet kunnen vaststellen.": "Dutch company. We could not establish whether the United Kingdom can demand anything through the owner.",
+ "Drie datacenters in Amsterdam. Bestanden in de opslag staan in alle drie.": "Three data centers in Amsterdam. Files in storage are kept in all three.",
+ "Ja. Ook NEN 7510, voor gegevens uit de zorg.": "Yes. Also NEN 7510, for health care data.",
+ "Leaseweb": "Leaseweb",
+ "Leaseweb Netherlands B.V.": "Leaseweb Netherlands B.V.",
+ "Ocom B.V. in Amsterdam": "Ocom B.V. in Amsterdam",
+ "Van het Nederlandse Ocom. Een van de oprichters is nog steeds de directeur. Wie de aandelen heeft, is niet openbaar.": "Owned by Ocom from the Netherlands. One of the founders is still the managing director. Who holds the shares is not public.",
+ "Nederlands bedrijf, met zusterbedrijven in onder meer de VS, Canada en het VK. Of een rechter daar iets kan eisen, hangt van de zaak af.": "Dutch company, with sister companies in the US, Canada and the UK among others. Whether a court there can demand anything depends on the case.",
+ "Nederland en Duitsland. Ook in het VK, de VS, Canada, Singapore, Japan en Australië. Je cloud gebruikt alleen Amsterdam en Duitsland.": "The Netherlands and Germany. Also in the UK, the US, Canada, Singapore, Japan and Australia. Your cloud only uses Amsterdam and Germany.",
+ "Ja, maar volgens dit onderzoek niet voor de cloudservers en de opslag die Eigen Cloud gebruikt.": "Yes, but according to this audit not for the cloud servers and storage that Eigen Cloud uses.",
+ "Door jou toegevoegd": "Added by you",
+ "Je voegde deze aanbieder zelf toe. We gaan uit van het land dat je invulde ({0}) en hebben verder niets nagekeken.": "You added this provider yourself. We go by the country you entered ({0}) and have not checked anything else."
 }

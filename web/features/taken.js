@@ -22,7 +22,7 @@ export function taakRegel(t, i, esc, naam = "", stip = "") {
 }
 
 /** Takenlijsten met datum, herhaling en herinnering (src/taken). */
-export function createTaken({ api, esc, me, changed, gezin, omgevingen, gedrag }) {
+export function createTaken({ api, esc, me, changed, gezin, omgevingen, verplaatsen, gedrag }) {
   const $ = (s, el = document) => el.querySelector(s), tab = $("#tab-taken"), list = $("#taskList"), pager = $("#taskPager"), kies = $("#taskView");
   const st = { items: [], total: 0, page: 0, lists: [] };
   let turn = 0;
@@ -138,7 +138,7 @@ export function createTaken({ api, esc, me, changed, gezin, omgevingen, gedrag }
       <div class="row taak-rij"><label data-voor>Voor<select name="voor"></select></label>${t.id ? `<label>Hoe ver<select name="stand">${opties(STANDEN, t.stand ?? "")}</select></label>` : ""}</div>
       <label>Notitie<textarea name="notitie" rows="2" maxlength="20000">${esc(t.notitie ?? "")}</textarea></label>
       ${t.id && (t.reacties || mensen(t.lijst).length) ? `<button type="button" class="ghost" data-reacties>${icoon("vraag")}${t.reacties ? `Reacties (${t.reacties})` : "Reageren"}</button>` : ""}
-      <p class="error" role="alert"></p>
+      ${t.id ? verplaatsen().knop(true) : ""}<p class="error" role="alert"></p>
       <div class="row">${t.id && !alleen ? '<button type="button" class="ghost danger" data-weg>Verwijderen</button>' : ""}<span class="grow"></span>${alleen ? '<button type="button" class="primary" data-close>Sluiten</button>' : '<button type="button" class="ghost" data-close>Annuleren</button><button class="primary">Opslaan</button>'}</div></form>`;
     const form = $("form", dialog), f = form.elements, fout = $(".error", form);
     if (alleen) for (const veld of form.querySelectorAll("input, select, textarea")) veld.disabled = true;
@@ -170,6 +170,7 @@ export function createTaken({ api, esc, me, changed, gezin, omgevingen, gedrag }
         await after(!!herinnering); if (!t.id) vertel(klaar);
       } catch (err) { fout.textContent = err.message; }
     };
+    $("[data-naar]", form)?.addEventListener("click", () => verplaatsen().kies("taak", t.id, { naam: t.titel, nu: omgevingen().van("takenlijst", t.lijst)?.id, vast: alleen, form, klaar: (naar) => { if (naar) dialog.close(); return refresh(); } }));
     $("[data-weg]", form)?.addEventListener("click", async () => {
       dialog.close(); await weg(t);
     });
@@ -255,4 +256,4 @@ export function createTaken({ api, esc, me, changed, gezin, omgevingen, gedrag }
 }
 
 /** Hoe dit onderdeel in de app komt: zie index.js. */
-export const onderdeel = { maak: (c, delen) => createTaken({ ...c, changed: c.tasksChanged, gezin: () => delen.gezin, omgevingen: () => delen.omgevingen, gedrag: () => delen.takengedrag }) };
+export const onderdeel = { maak: (c, delen) => createTaken({ ...c, changed: c.tasksChanged, gezin: () => delen.gezin, omgevingen: () => delen.omgevingen, verplaatsen: () => delen.verplaatsen, gedrag: () => delen.takengedrag }) };

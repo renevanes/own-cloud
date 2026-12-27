@@ -327,8 +327,8 @@ async function bovenop(request, response, c) {
   else if (p === "/api/photos") data = overFotos(url, data, st, hier);
   else if (p === "/api/uren") data = overUren(url, data, st);
   else if (p === "/api/uren/voorstellen") data = { ...data, items: data.items.filter((x) => !rijen.some((r) => r.velden?.bron === x.bron)) };
-  else if (p === "/api/mail/folders") data = overMappen(data, st.filter((s) => hier("postvak", s.nu?.postvak)));
-  else if (p === "/api/mail/messages") data = overMail(url, data, st.filter((s) => hier("postvak", s.nu?.postvak)));
+  else if (p === "/api/mail/folders") data = overMappen(data, st.filter((s) => mailHoort(hier, s.nu)));
+  else if (p === "/api/mail/messages") data = overMail(url, data, st.filter((s) => mailHoort(hier, s.nu)));
   else if (p === "/api/events") data = overAgenda(url, data, st);
   else if (p === "/api/contacts") {
     for (const s of st) data = data.filter((x) => String(x.id) !== s.id).concat(s.weg ? [] : [s.nu]);

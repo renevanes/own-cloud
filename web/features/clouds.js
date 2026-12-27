@@ -1,6 +1,7 @@
 import { icoon } from "/shared/iconen.js";
-import { AANBIEDERS, koppelSoev, merkKnop, vlag } from "/shared/soevereiniteit.js";
-import { STAPPEN } from "/shared/cloudstappen.js";
+import { AANBIEDERS, koppelSoev, merkKnop, vlag, zetZelf } from "/shared/soevereiniteit.js";
+import { STAPPEN, STAPPEN_ZELF } from "/shared/cloudstappen.js";
+import { createAanpassen } from "./aanbiederaanpassen.js";
 import { foldSections } from "./fold.js";
 import { melding } from "./melding.js";
 
@@ -14,14 +15,15 @@ const WAT = { servers: "Servers", opslag: "Opslag", adres: "Adres (DNS)" };
 /** Aanbieders: welke aanbieders je gebruikt en waarvoor, en hoe je er een instelt. De sleutel zelf komt nooit terug van de server. */
 export function createClouds({ api, esc, section, me }) {
   const root = section("clouds", "Aanbieders"), fold = { open: "In gebruik" };
-  let clouds = [], actief = false, controles = {};
+  let clouds = [], actief = false, wijzigen = false, gb = 0, controles = {};
+  const vensters = createAanpassen({ api, esc, klaar: () => laad() }), openId = (id) => { const c = clouds.find((x) => x.id === id); if (c) open(c); };
   koppelSoev(root);
 
   const rol = (r) => (r.plek ? ROL[r.soort][1].replace("{0}", r.plek) : ROL[r.soort][0]);
   const mis = (c) => (controles[c.id]?.controles ?? []).some((x) => x.id === "login" && x.ok === false);
   const stand = (c) => (mis(c) ? "kapot" : c.rollen.length ? "gebruikt" : c.sleutel ? "klaar" : "niet");
   const merk = (c) => { const [tekst, toon] = STAND[stand(c)]; return `<span class="sv-merk ${toon}">${tekst}</span>`; };
-  const kan = (c) => [c.servers.length && "Servers", c.opslag && "Opslag", c.adres && "Adres (DNS)"].filter(Boolean);
+  const kan = (c) => [c.kanServers && "Servers", c.opslag && "Opslag", c.adres && "Adres (DNS)"].filter(Boolean);
   const rij = (c) => `<li><button type="button" data-cloud="${esc(c.id)}"><span class="sv-naam"><b>${vlag(AANBIEDERS[c.id]?.bedrijf.land)} ${esc(c.naam)}</b><small>${esc((c.rollen.length ? c.rollen.map(rol) : kan(c)).join(", "))}</small></span>${merk(c)}</button></li>`;
 
   function teken() {
@@ -30,12 +32,14 @@ export function createClouds({ api, esc, section, me }) {
     root.innerHTML = `<h2>Aanbieders</h2>
       ${groep("In gebruik", gebruikt, "Deze cloud draait niet bij een aanbieder die we kennen.")}
       ${groep("Klaar om te gebruiken", klaar)}
-      ${groep("Nog niet ingesteld", rest.filter((c) => c.servers.length))}
-      ${groep("Alleen voor je adres", rest.filter((c) => !c.servers.length))}
+      ${groep("Nog niet ingesteld", rest.filter((c) => c.kanServers || c.opslag))}
+      ${groep("Alleen voor je adres", rest.filter((c) => !c.kanServers && !c.opslag))}
+      ${wijzigen ? `<p data-nofold><button type="button" class="ghost" data-toevoegen>${icoon("plus")}Aanbieder toevoegen</button></p>` : ""}
       <p class="muted" data-nofold>Een sleutel die je ergens anders bewaart, zoals in GitHub, ziet je cloud niet.</p>
       <p data-nofold>${actief ? `<a href="#nodes">Servers</a> · <a href="#instellingen/profiel">Profiel</a> · ` : ""}<a href="#instellingen/kosten">Kosten</a> · <a href="#instellingen/soevereiniteit">Soevereiniteit</a></p>`;
     foldSections(root, fold);
-    root.querySelectorAll("[data-cloud]").forEach((b) => { b.onclick = () => open(clouds.find((c) => c.id === b.dataset.cloud)); });
+    root.querySelectorAll("[data-cloud]").forEach((b) => { b.onclick = () => openId(b.dataset.cloud); });
+    const erbij = root.querySelector("[data-toevoegen]"); if (erbij) erbij.onclick = () => vensters.toevoegen(openId);
   }
 
   const regels = (id) => (controles[id]?.controles ?? []).map((x) => { const [soort, teken] = TEKEN[x.ok]; return `<li class="${soort}"><span class="glyph" aria-hidden="true">${teken}</span><span class="title">${esc(WAT[x.wat])}: ${esc(x.label)}</span>${x.detail ? `<span class="detail">${esc(x.detail)}</span>` : ""}</li>`; }).join("");
@@ -47,23 +51,36 @@ export function createClouds({ api, esc, section, me }) {
   /** Alles over één aanbieder: waarvoor je hem gebruikt, of de sleutel werkt, en de stappen om hem in te stellen. */
   function open(c) {
     const d = document.createElement("dialog"); d.className = "dlg files-dlg clouds-dlg"; document.body.append(d); d.onclose = () => d.remove(); koppelSoev(d);
-    const invullen = actief && c.velden.length && !c.beheerd, stappen = STAPPEN[c.id] ?? [];
-    const uitleg = c.beheerd ? "De sleutel van deze cloud is van je aanbieder. Je hoeft hier niets in te stellen."
+    const invullen = actief && c.velden.length && !c.beheerd, stappen = c.zelf ? STAPPEN_ZELF[c.zelf.inloggen] ?? [] : STAPPEN[c.id] ?? [], instellen = !c.beheerd && (!c.zelf || c.velden.length > 0);
+    const koppelen = wijzigen && c.opslagPlekken.length > 0 && !["niet", "servers"].includes(c.keuze);
+    const uitleg = c.zelf && wijzigen && ((c.sleutel && !c.servers.length) || (c.opslag && !c.kanServers && !c.opslagPlekken.length)) ? "Vul bij Aanpassen nog in welke locaties er zijn."
+      : c.beheerd ? "De sleutel van deze cloud is van je aanbieder. Je hoeft hier niets in te stellen."
       : mis(c) ? "Je cloud kan met deze sleutel niet meer inloggen. Vul een nieuwe in."
       : c.sleutel && !c.rollen.length ? "Je cloud heeft een werkende sleutel. Er is nog niets aangezet, dus dit kost nog niets."
       : c.rollen.length && !c.sleutel && c.velden.length ? "Je cloud draait hier, maar heeft geen sleutel om er zelf servers te maken of weg te halen. Dat hoeft ook niet." : "";
+    const hier = wijzigen ? c.opslagen.filter((s) => s.uitApp) : [];
     d.innerHTML = `<h3>${esc(c.naam)}</h3><p>${merk(c)} ${merkKnop(c.id)}</p>
       ${c.rollen.length ? `<p><b>Je gebruikt dit voor</b><br>${esc(c.rollen.map(rol).join(", "))}</p>` : ""}
       <p><b>Wat kan hier</b><br>${esc(kan(c).join(", "))}${c.servers.length ? `<br><small>${esc(c.servers.join(", "))}</small>` : ""}</p>
       ${uitleg ? `<p class="muted">${uitleg}</p>` : ""}
       ${GRENS[c.keuze] ? `<p class="note">${GRENS[c.keuze]} <a href="#instellingen/profiel">Aanpassen</a></p>` : ""}
+      ${wijzigen ? `<div class="row wrap"><button type="button" class="ghost" data-aanpassen>${icoon("instellingen")}Aanpassen</button>${koppelen ? `<button type="button" class="ghost" data-opslag>${icoon("opslag")}Opslag koppelen</button>` : ""}</div>` : ""}
+      ${hier.length ? `<ul class="sv-lijst">${hier.map((s) => `<li><div><span class="sv-naam"><b>Back-up ${esc(s.plek ? `in ${s.plek}` : s.naam)}</b><small>${s.bij ? "Gekoppeld in de app" : "Wordt nog gevuld"}</small></span><button type="button" class="ghost" data-los="${esc(s.naam)}">Loskoppelen</button></div></li>`).join("")}</ul>` : ""}
       <div data-controle></div>
-      ${c.beheerd ? "" : `<details class="fold" ${c.sleutel || c.rollen.length ? "" : "open"}><summary>${c.sleutel ? "Nieuwe sleutel invullen" : "Zo stel je dit in"}</summary>
+      ${!instellen ? "" : `<details class="fold" ${c.sleutel || c.rollen.length ? "" : "open"}><summary>${c.sleutel ? "Nieuwe sleutel invullen" : "Zo stel je dit in"}</summary>
         <ol class="clouds-stappen">${stappen.map((s) => `<li>${esc(s.tekst)}${s.url ? `<br><a href="${esc(s.url)}" target="_blank" rel="noopener">${esc(s.naam)}</a>` : ""}</li>`).join("")}<li>${invullen ? "Vul hieronder de sleutel in. Je cloud bewaart hem en laat hem nooit meer zien." : c.velden.length ? "Vul de sleutel in bij Beheer, als je daar een cloud maakt." : "Koppel je adres bij Beheer."}</li></ol>
         ${invullen ? `<form class="form">${c.velden.map(veld).join("")}<label>Je wachtwoord van deze cloud<input name="wachtwoord" type="password" required autocomplete="current-password"></label><label>Tweede inlogcode, als je die gebruikt<input name="code" inputmode="numeric" autocomplete="one-time-code"></label><p class="error" role="alert"></p><button class="primary">Controleren en bewaren</button></form>` : ""}</details>`}
       <div class="row">${actief && c.sleutel && !c.rollen.length && !c.beheerd ? `<button type="button" class="ghost danger" data-weg>Sleutel weghalen</button>` : ""}<span class="grow"></span><button type="button" class="ghost" data-dicht>Sluiten</button></div>`;
     d.querySelector("[data-dicht]").onclick = () => d.close();
     d.querySelectorAll("a[href^='#']").forEach((a) => { a.onclick = () => d.close(); });
+
+    const op = (sel, doe) => { const b = d.querySelector(sel); if (b) b.onclick = () => { d.close(); doe(); }; };
+    op("[data-aanpassen]", () => vensters.aanpassen(c)); op("[data-opslag]", () => vensters.opslagKoppelen(c, gb));
+    d.querySelectorAll("[data-los]").forEach((b) => { b.onclick = async () => {
+      if (!confirm("Deze back-up niet meer gebruiken? Wat er staat blijft bij de aanbieder staan tot je het daar zelf weghaalt.")) return;
+      b.disabled = true;
+      try { await api(`/api/security/clouds/${c.id}/opslag/${encodeURIComponent(b.dataset.los)}`, { method: "DELETE" }); d.close(); melding("De back-up is losgekoppeld."); await laad(); } catch (x) { melding(x.message); b.disabled = false; }
+    }; });
 
     const doos = d.querySelector("[data-controle]");
     const toon = () => { doos.innerHTML = regels(c.id) ? `<details class="fold" ${mis(c) ? "open" : ""}><summary>Controle van je sleutels</summary><ul class="checks">${regels(c.id)}</ul><button type="button" class="ghost" data-opnieuw>${icoon("ververs")}Opnieuw controleren</button></details>` : ""; const b = doos.querySelector("[data-opnieuw]"); if (b) b.onclick = async () => { b.disabled = true; try { await kijk(c, true); } catch (e) { melding(e.message); } toon(); teken(); }; };
@@ -77,6 +94,7 @@ export function createClouds({ api, esc, section, me }) {
       try {
         await api(`/api/security/clouds/${c.id}`, { method: "PUT", body: { velden: Object.fromEntries(c.velden.map((v) => [v.key, f[v.key].value])), password: f.wachtwoord.value, code: f.code.value } });
         d.close(); melding("De sleutel werkt en is bewaard."); await laad();
+        if (c.zelf && !c.servers.length) openId(c.id);
       } catch (x) { err.textContent = x.message; } finally { knop.disabled = false; knop.textContent = "Controleren en bewaren"; }
     };
     const weg = d.querySelector("[data-weg]");
@@ -91,7 +109,7 @@ export function createClouds({ api, esc, section, me }) {
 
   async function laad() {
     const r = await api("/api/cluster/clouds");
-    clouds = r.clouds; actief = r.enabled; teken();
+    clouds = r.clouds; actief = r.enabled; wijzigen = r.wijzigen; gb = r.gb; zetZelf(r.eigen); teken();
     // Daarna pas kijken of de sleutels nog werken: dat gaat langs elke aanbieder en kan even duren.
     await Promise.all(clouds.filter((c) => actief && (c.sleutel || c.rollen.length)).map((c) => kijk(c).then(teken, () => {})));
   }

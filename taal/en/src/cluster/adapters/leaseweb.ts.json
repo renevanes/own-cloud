@@ -1,0 +1,11 @@
+{
+ "Leaseweb": "Leaseweb",
+ "Leaseweb Netherlands B.V. (Nederland)": "Leaseweb Netherlands B.V. (Netherlands)",
+ "Leaseweb Customer Portal → Public Cloud → Settings: maak bij Projects een project en bij Users een gebruiker, alleen voor je cloud, en voeg die gebruiker toe aan het project. Je klantnummer staat onder je bedrijfsnaam als je rechtsboven op je naam klikt.": "Leaseweb Customer Portal → Public Cloud → Settings: create a project under Projects and a user under Users, only for your cloud, and add that user to the project. Your customer number is below your company name when you click your name at the top right.",
+ "Naam van het project": "Name of the project",
+ "Van de gebruiker die je bij Public Cloud maakte.": "Of the user you created in Public Cloud.",
+ "Wachtwoord van die gebruiker": "Password of that user",
+ "Leaseweb Object Storage": "Leaseweb Object Storage",
+ "Leaseweb Customer Portal → Object Storage → Manage → Access Keys → nieuwe sleutel. Je krijgt een toegangssleutel en een geheime sleutel.": "Leaseweb Customer Portal → Object Storage → Manage → Access Keys → new key. You get an access key and a secret key.",
+ "Uit een overzicht van een ander, niet van de prijslijst van Leaseweb zelf": "From someone else's overview, not from Leaseweb's own price list"
+}
