@@ -3,5 +3,10 @@
  "De gegevens van je cloud konden niet in alle opslagplaatsen worden bewaard. Kies opnieuw 'kopie-upcloud'.": "Your cloud's details couldn't be saved in all storage places. Choose 'kopie-upcloud' again.",
  "Je cloud gebruikt nu ook de opslag bij UpCloud": "Your cloud now also uses the storage at UpCloud",
  "Het kopiëren loopt nog; je cloud gaat vanzelf door. Kies later opnieuw 'kopie-upcloud'.": "Copying is still in progress; your cloud continues by itself. Choose 'kopie-upcloud' again later.",
- "Alles staat nu ook bij UpCloud": "Everything is now also at UpCloud"
+ "Alles staat nu ook bij UpCloud": "Everything is now also at UpCloud",
+ "Er is nog geen kopie bij UpCloud. Kies eerst 'kopie-upcloud'.": "There is no copy at UpCloud yet. Choose 'kopie-upcloud' first.",
+ "In de kopie bij UpCloud ontbreekt de sleutel van je cloud. Kies 'kopie-upcloud' om hem opnieuw te koppelen.": "The key of your cloud is missing from the copy at UpCloud. Choose 'kopie-upcloud' to connect it again.",
+ "Je noodsleutel": "Your emergency key",
+ "Je wachtwoord": "Your password",
+ "In de kopie bij UpCloud staat niet hoe je cloud in elkaar zit. Kies 'kopie-upcloud' om hem opnieuw te koppelen.": "The copy at UpCloud does not say how your cloud is put together. Choose 'kopie-upcloud' to connect it again."
 }
