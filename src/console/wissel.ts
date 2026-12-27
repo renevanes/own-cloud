@@ -126,7 +126,9 @@ export async function wissel(actie: Actie, o: Opties): Promise<Uitkomst | null> 
         gezondheid.unshift(`reserve: /healthz geeft ${pagina}, webserver ${await webserver(reserveIp, host) ? "antwoordt" : "antwoordt niet"}, clusterpoort ${await met.leeft(`http://${reserveIp}:${c.clusterPort}`)}`);
         // Ruimte en wat hij nog moet ophalen: dat weet alleen de reserve zelf; zijn webadres geeft het antwoord van de leider.
         const eigen = await rpc<NodeInfo>(keysFor(c).cluster, `http://${reserveIp}:${c.clusterPort}`, { type: "nodeInfo" }, 5000).catch(() => null);
-        gezondheid.unshift(`reserve meet zelf: ${JSON.stringify({ ruimte: eigen?.ruimte, mist: eigen?.mist, kwijt: eigen?.kwijt })}`);
+        gezondheid.unshift(`reserve meet zelf: ${JSON.stringify({ ruimte: eigen?.ruimte, mist: eigen?.mist, kwijt: eigen?.kwijt, slot: eigen?.slot, aan: eigen?.aan })}`);
+        const leider = await rpc<NodeInfo>(keysFor(c).cluster, `http://${oudIp}:${c.clusterPort}`, { type: "nodeInfo" }, 5000).catch(() => null);
+        gezondheid.unshift(`hoofdcloud meet zelf: ${JSON.stringify({ ruimte: leider?.ruimte, mist: leider?.mist, kwijt: leider?.kwijt, slot: leider?.slot, aan: leider?.aan })}`);
         const kwijt = await rpc<{ lijst?: Kwijt[] }>(keysFor(c).cluster, `http://${oudIp}:${c.clusterPort}`, { type: "kwijt" }, 10_000).catch(() => null);
         for (const k of kwijt?.lijst ?? []) gezondheid.push(`kwijt: ${JSON.stringify(k)}`);
         const scwReserve = actief.find((n) => n !== hoofd && n.kind === "data" && n.provider === "scaleway");

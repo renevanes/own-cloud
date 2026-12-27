@@ -34,5 +34,7 @@
  "Hij geeft al lang geen antwoord. De nieuwe komt in {0} en krijgt alle gegevens.": "It has not responded for a long time. The new one will be in {0} and gets all data.",
  "Je eigen machine doet daarna niet meer mee; wat erop staat blijft staan.": "After that your own machine no longer takes part; what is on it stays there.",
  "Daarna gaat de oude server weg.": "After that the old server is removed.",
- "Hij geeft al langer dan {0} minuten geen antwoord. Er wordt niets gewist.": "It hasn't answered for more than {0} minutes. Nothing is erased."
+ "Hij geeft al langer dan {0} minuten geen antwoord. Er wordt niets gewist.": "It hasn't answered for more than {0} minutes. Nothing is erased.",
+ "Leiding naar {0}, zodat {1} één keer opnieuw kan starten": "Lead to {0}, so that {1} can restart once",
+ "{0} start één keer opnieuw, om zeker te weten dat hij vanzelf terugkomt voordat de oude schijf weggaat": "{0} is restarting once, to be sure it comes back by itself before the old disk is removed"
 }
