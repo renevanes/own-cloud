@@ -1,5 +1,20 @@
 [
   {
+    "version": "1.248",
+    "date": "2026-12-27",
+    "changes": [
+      "Taken: kies met één knop hoe je ze ziet: Op datum met kopjes, Per lijst, Week (een kolom per dag, om te plannen) of Bord",
+      "Notities: kies Lijst, Compact of Tegels. Van een afvinklijstje zie je meteen hoeveel er klaar is, en op de telefoon past er meer op het scherm",
+      "Nieuw bij het tandwiel: Hoe Taken werkt en Hoe Notities werkt, met de volgorde en wat je altijd als eerste ziet",
+      "Mail: kopjes tussen je berichten (vandaag, gisteren, vorige week), en met één knop kies je Ruim, Compact of Eén regel",
+      "Mail op de computer: laat een bericht naast de lijst, eronder of over de hele breedte openen. Je kiest het bij Hoe Mail werkt",
+      "Vandaag gebruikt op de computer de hele breedte: je agenda, taken en mail staan naast elkaar. Liever onder elkaar? Dat kies je met de knop bovenin.",
+      "Bij Gezin zie je op de computer de zeven dagen van de week naast elkaar, ook bij Eten. Daar staat de dag nu voorop.",
+      "Bij Werk staan je uren op de computer per dag naast elkaar, de hele week in beeld.",
+      "Meldingen hebben een kopje per dag."
+    ]
+  },
+  {
     "version": "1.247",
     "date": "2026-12-27",
     "changes": [
