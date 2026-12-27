@@ -62,7 +62,11 @@ test("instellingen, en breed op de computer in het Engels", async ({ page, baseU
   await page.context().addCookies([{ name: "taal", value: "en", url: baseURL! }]);
   await begin(page); await stuur(page, "POST", "/api/papieren", { bestand: await bestand(page, "policy.txt", "Harbour Insurance Ltd\nDate: 1 March 2026\nHome insurance policy\nPolicy number: HI-22\n") }); await page.goto("/#deel/papieren"); await page.reload();
   const vak = page.locator("[data-deel=papieren]"), dlg = page.locator("#papierenDlg"); await expect(vak.locator("[data-doe=nakijken]")).toContainText("Check one paper"); await beeld(page, "computer");
-  await vak.locator("[data-doe=nakijken]").click(); await beeld(page, "computer-nakijken"); await page.goto("/#deel/papieren"); await vak.locator(".ds-tandwiel").click(); await dlg.locator("[name=waar]").selectOption("taken"); await dlg.locator("[name=opbergen]").uncheck(); await expect(dlg.locator("[name=indeling]")).toBeHidden();
+  // Ben je al ergens anders als het antwoord komt, dan word je niet teruggehaald.
+  let los = () => {}; const wacht = new Promise<void>((r) => { los = r; }); await page.route("**/api/papieren/nakijken", async (r) => { await wacht; await r.continue(); });
+  await vak.locator("[data-doe=nakijken]").click(); await page.goto("/#vandaag"); await expect(page.locator("#tab-vandaag")).toBeVisible(); const klaar = page.waitForResponse("**/api/papieren/nakijken"); los(); await (await klaar).finished(); await page.unroute("**/api/papieren/nakijken");
+  await page.waitForTimeout(300); expect(new URL(page.url()).hash).toBe("#vandaag");
+  await page.goto("/#deel/papieren"); await vak.locator("[data-doe=nakijken]").click(); await expect(vak.locator("#papierForm")).toBeVisible(); await beeld(page, "computer-nakijken"); await page.goto("/#deel/papieren"); await expect(vak.locator("#papierForm")).toHaveCount(0); await vak.locator(".ds-tandwiel").click(); await dlg.locator("[name=waar]").selectOption("taken"); await dlg.locator("[name=opbergen]").uncheck(); await expect(dlg.locator("[name=indeling]")).toBeHidden();
   await dlg.locator("[name=vooraf]").fill("60"); await beeld(page, "instellingen"); await dlg.locator("button.primary").click(); await expect(dlg).toBeHidden(); await vak.locator(".ds-tandwiel").click(); await expect(dlg.locator("[name=vooraf]")).toHaveValue("60"); await expect(dlg.locator("[name=opbergen]")).not.toBeChecked();
   await dlg.locator("[data-over]").click(); await expect(vak.locator("[data-doe=nakijken]")).toHaveCount(0); expect(fouten).toEqual([]);
 });

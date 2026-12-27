@@ -95,10 +95,12 @@ export function createPapieren(kit) {
   async function goed(form) {
     const p = st.deze, k = $("button.primary", form); k.disabled = true;
     try {
-      const r = await zet(`/${p.id}/goed`, "POST", { ...uit(form.elements), ...(st.map === undefined ? {} : { map: st.map }), ...(form.vervangt?.checked ? { vervangt: p.voorganger.id } : {}) });
-      st.vuil = false; melding(r.volgende ? "Bewaard. Hier is de volgende." : "Bewaard."); vervang(r.volgende ?? "");
+      const [r, hier] = await blijf(zet(`/${p.id}/goed`, "POST", { ...uit(form.elements), ...(st.map === undefined ? {} : { map: st.map }), ...(form.vervangt?.checked ? { vervangt: p.voorganger.id } : {}) }));
+      if (!hier) return melding("Bewaard."); st.vuil = false; melding(r.volgende ? "Bewaard. Hier is de volgende." : "Bewaard."); vervang(r.volgende ?? "");
     } catch (e) { k.disabled = false; $(".error", form).textContent = e.message; }
   }
+  /** Wacht op de server; geeft ook of je daarna nog op hetzelfde scherm bent. Wie intussen weg is, halen we niet terug. */
+  const blijf = async (vraag) => { const s = st.sub, r = await vraag; return [r, st.zichtbaar && st.sub === s]; };
   /** Naar het volgende papier, zonder dat Terug door alles wat al klaar is heen gaat. */
   const vervang = (sub) => { history.replaceState(history.state, "", `#deel/papieren/${sub}`); show(sub); };
 
@@ -131,21 +133,21 @@ export function createPapieren(kit) {
     if (veld && $("[name=q]")) { const v = $("[name=q]"); v.value = w; v.focus(); v.setSelectionRange(van, van); }
     const form = $("#papierForm"); if (form) loopt(form);
   }
-  async function kies() { const { eerste } = await zet("/nakijken", "GET"); if (eerste) vervang(eerste); else { melding("Alles is nagekeken."); vervang(""); } }
+  async function kies() { const [{ eerste }, hier] = await blijf(zet("/nakijken", "GET")); if (!hier) return; if (eerste) vervang(eerste); else { melding("Alles is nagekeken."); vervang(""); } }
 
   /** Uit Papieren; het bestand zelf blijft. Met Terug komt het papier opnieuw binnen, om na te kijken. */
   const eruit = async (p, tekst) => { const w = await zet(`/${p.id}`, "DELETE"); melding(tekst, async () => ga((await zet("", "POST", w.mail ? { bijlage: w.ding } : { bestand: w.ding })).id)); };
   const doe = {
-    erbij: () => erbij(ctx), hoe: () => hoeWerktHet(ctx), nakijken: async () => { const { eerste } = await zet("/nakijken", "GET"); if (eerste) ga(eerste); else await teken(); },
+    erbij: () => erbij(ctx), hoe: () => hoeWerktHet(ctx), nakijken: async () => { const [{ eerste }, hier] = await blijf(zet("/nakijken", "GET")); if (!hier) return; if (eerste) ga(eerste); else await teken(); },
     bekijk: () => delen.bestanden.view(st.deze.document),
     later: () => { st.vuil = false; vervang(st.deze.volgende); },
-    hoortniet: async () => { const p = st.deze; await eruit(p, "Staat niet in Papieren. Het bestand blijft waar het is."); st.vuil = false; vervang(p.volgende ?? ""); },
+    hoortniet: async () => { const p = st.deze, [, hier] = await blijf(eruit(p, "Staat niet in Papieren. Het bestand blijft waar het is.")); if (hier) { st.vuil = false; vervang(p.volgende ?? ""); } },
     map: () => delen.bijlagen.kiesMap({ titel: "In welke map?", knop: "Hier neerzetten", klaar: async (map, naam) => { st.map = map; st.mapNaam = naam; st.vuil = true; await plan($("#papierForm")); } }),
     opgezegd: async () => { await zet(`/${st.deze.id}/doe`, "POST", { wat: "opgezegd" }); melding("Genoteerd als opgezegd.", () => doe.terug()); await teken(); },
     gehad: async () => { await zet(`/${st.deze.id}/doe`, "POST", { wat: "gehad" }); melding("Klaar. Loopt het door, dan zie je hem op tijd terug.", () => doe.terug()); await teken(); },
     terug: async () => { await zet(`/${st.deze.id}/doe`, "POST", { wat: "terug" }); await teken(); },
     wijzig: () => wijzig(st.deze), mail: () => { location.hash = `mail/${st.deze.bericht}`; },
-    weg: async () => { await eruit(st.deze, "Staat niet meer in Papieren. Het bestand blijft in Bestanden."); vervang(""); },
+    weg: async () => { const [, hier] = await blijf(eruit(st.deze, "Staat niet meer in Papieren. Het bestand blijft in Bestanden.")); if (hier) vervang(""); },
   };
   vak.addEventListener("click", async (e) => {
     const b = e.target.closest("[data-doe],[data-soort],[data-blad]"); if (!b) return;
