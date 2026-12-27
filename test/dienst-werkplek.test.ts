@@ -84,6 +84,7 @@ test("hulpvragen: verdelen, notities die de klant niet ziet, vaste antwoorden en
   t.after(() => d.stop());
   const sam = d.medewerker("support", "Sam"), bo = d.medewerker("beheer", "Bo"), geld = d.medewerker("financien", "Fee"), k = d.klant("a");
   const vraag = await d.ok("POST", "/v1/tickets", { subject: "Mail doet het niet", message: "Help", orderId: k.order }, k.auth), pad = `/v1/admin/tickets/${vraag.id}`;
+  for (const [q, aantal] of [["mail dóét", 1], ["%", 0]] as const) assert.equal((await d.ok("GET", `/v1/admin/tickets?q=${encodeURIComponent(q)}`, undefined, sam.auth)).tickets.length, aantal, q);
   assert.equal((await d.api("PUT", `${pad}/werk`, { van: geld.id }, bo.auth)).status, 400, "financiën beantwoordt geen vragen");
   assert.equal((await d.api("PUT", `${pad}/werk`, { voorrang: "nu" }, bo.auth)).status, 400);
   await d.ok("PUT", `${pad}/werk`, { voorrang: "hoog" }, bo.auth);

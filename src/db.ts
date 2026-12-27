@@ -6,6 +6,7 @@ import { bijBotsing, schema } from "./schema.js";
 import { eenmaal, vergeet } from "./momentopname.js";
 import { opSlot, sluitAlles, vanSlot } from "./sloten.js";
 import { meetVragen } from "./tragevragen.js";
+import { plat } from "./plat.js";
 
 export const db = new Database(paths.db);
 meetVragen(db);
@@ -13,6 +14,7 @@ meetVragen(db);
 for (let keer = 0; ; keer++) try { db.pragma("journal_mode = WAL"); break; } catch (e) { if ((e as { code?: string }).code !== "SQLITE_BUSY" || keer >= 100) throw e; Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 50); }
 db.pragma("foreign_keys = ON");
 db.pragma("synchronous = FULL");
+db.function("plat", { deterministic: true }, plat);
 
 schema(db, `
 CREATE TABLE IF NOT EXISTS settings (

@@ -65,6 +65,8 @@ Lijsten waar iedereen iets aan toevoegt, ontstaan uit de bestanden zelf. Werk er
   verversknop erbij. Sla de tussenstand op de server ook tijdens het werk op, niet pas aan het eind.
 - **Zoeken in instellingen**: elke kop, keuze en knop op een scherm staat vanzelf in de zoekbalk en bij de assistent (`src/wegwijzer` leest de
   schermen). Iets zonder eigen instelling ("hoe doe ik dat?") of een ander woord ervoor zet je in `src/wegwijzer/hulp.ts`.
+- **Een zoekveld** let nooit op accenten of hoofdletters ("ideeen" vindt "Ideeën"): op de server `instr(plat(concat_ws(' ', kolom, kolom)), ?)` met `plat(…)` uit `src/plat.ts`, in de webapp `plat` uit
+  `web/shared/plat.js`. Dus geen `LIKE` en geen `toLowerCase().includes`. Zet je scherm erbij in `test/zoeken-accenten.test.ts` of `test/browser/zoeken-accenten.spec.ts`.
 - **Offline (`web/sw.js`)**: de lijst met bestanden en de naam van de verzameling maakt de server uit de inhoud
   (`src/webschil.ts`). Alles in `web/schermen`, `web/features`, `web/shared` en `web/fonts` hoort er vanzelf bij. Niets ophogen of bijhouden.
   Wat alvast klaargezet wordt om zonder verbinding te openen staat per onderdeel in `web/sw-voorraad.js`.

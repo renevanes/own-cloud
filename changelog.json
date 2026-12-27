@@ -1,5 +1,12 @@
 [
   {
+    "version": "1.239",
+    "date": "2026-12-27",
+    "changes": [
+      "Zoeken let nergens meer op accenten: wie \"ideeen\" typt, vindt ook \"ideeën\", en andersom. Dat werkt nu in alle zoekvelden: taken, notities, agenda, contacten, bestanden, foto's, klanten, recepten, boeken, later lezen, muziek en de mailfilters zoals van: en onderwerp:"
+    ]
+  },
+  {
     "version": "1.238",
     "date": "2026-12-27",
     "changes": [

@@ -4,6 +4,7 @@ import { bewaarplek } from "/shared/bewaren.js";
 import { kleineKaft, leesEpub } from "./ereader/epub.js";
 import { lezer } from "./ereader/lezer.js";
 import { schermHoogte } from "/shared/schermhoogte.js";
+import { plat } from "/shared/plat.js";
 
 export const onderdeel = { maak: createEreader, stijl: true };
 const MAP = "Boeken", inhoudVan = (b) => `/api/bestanden/${b.id}/inhoud/${encodeURIComponent(b.naam)}`;
@@ -26,7 +27,7 @@ export function createEreader(kit) {
   const tegel = (b) => `<div class="boek-tegel"><button type="button" data-boek="${b.id}"><span class="boek-kaft">${b.kaft && !st.zonder ? `<img src="${esc(b.kaft)}" alt="" loading="lazy">` : `<i>${esc(b.titel)}</i>`}</span><b>${esc(b.titel)}</b><small>${b.klaar ? "Uitgelezen" : b.gelezen ? `${Math.round(b.deel * 100)}%` : esc(b.maker) || "Nog niet begonnen"}</small></button><button type="button" class="ghost icoonknop boek-meer" data-meer="${b.id}" aria-label="Meer over ${esc(b.titel)}">${icoon("puntjes")}</button></div>`;
   async function kast() {
     await haal();
-    const l = st.boeken.filter((b) => `${b.titel} ${b.maker}`.toLowerCase().includes(st.q.toLowerCase())), b = ds.bladen(l, smal() ? 3 * Math.max(1, Math.floor((schermHoogte() - 300) / (innerWidth / 3 * 1.35 + 50))) : 40);
+    const l = st.boeken.filter((b) => plat(`${b.titel} ${b.maker}`).includes(plat(st.q))), b = ds.bladen(l, smal() ? 3 * Math.max(1, Math.floor((schermHoogte() - 300) / (innerWidth / 3 * 1.35 + 50))) : 40);
     const erbij = `<button type="button" class="primary" data-doe="erbij">${icoon("plus")}Boek toevoegen</button>`;
     if (!st.boeken.length) return leeg("boek", "Zet hier je eigen boeken neer (epub). Ze komen in Bestanden, in de map Boeken.", erbij);
     return `<div class="boek-kop">${st.boeken.length > 6 || st.q ? `<input type="search" name="q" placeholder="Zoeken" aria-label="Zoeken in je boeken" value="${esc(st.q)}">` : '<span class="grow"></span>'}${st.zonder ? "" : erbij}</div>${st.zonder ? '<p class="muted ds-uitleg">Geen verbinding. Dit zijn de boeken op dit toestel.</p>' : ""}<div class="boek-tegels">${b.deze.map(tegel).join("") || '<p class="muted">Niets gevonden.</p>'}</div>${b.knoppen}`;

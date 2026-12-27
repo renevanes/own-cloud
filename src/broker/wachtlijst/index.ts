@@ -4,6 +4,7 @@ import type { Ctx } from "../context.js";
 import { type CustomerRow, setSetting } from "../db.js";
 import { RateLimit } from "../codes.js";
 import { UserError } from "../fout.js";
+import { plat } from "../../plat.js";
 import { bestelSlot } from "../gereed.js";
 import { taalKlant } from "../taal.js";
 import { isTaal } from "../../taal/index.js";
@@ -28,9 +29,9 @@ export function registerWachtlijst(app: FastifyInstance, ctx: Ctx, admin: AdminH
     sinds: r.created_at, bevestigd: !!r.bevestigd_at, besluitAt: r.besluit_at, berichtAt: r.bericht_at, klant: !!r.klant,
   });
   const beeld = (stand?: string, q?: string) => {
-    const zoek = `%${String(q ?? "").trim().toLowerCase().replace(/[%_\\]/g, "\\$&")}%`, keuze = stand === "toegelaten" || stand === "afgewezen" ? stand : "wacht";
-    const rijen = ctx.db.prepare(`SELECT w.*, ${KLANT} FROM wachtlijst w WHERE w.stand = ? AND (w.email LIKE ? ESCAPE '\\' OR lower(w.naam) LIKE ? ESCAPE '\\') ORDER BY CASE w.stand WHEN 'wacht' THEN w.created_at ELSE -w.besluit_at END, w.id LIMIT ?`)
-      .all(keuze, zoek, zoek, MAX) as (Rij & { klant: number })[];
+    const zoek = plat(q).trim(), keuze = stand === "toegelaten" || stand === "afgewezen" ? stand : "wacht";
+    const rijen = ctx.db.prepare(`SELECT w.*, ${KLANT} FROM wachtlijst w WHERE w.stand = ? AND instr(plat(concat_ws(' ', w.email, w.naam)), ?) ORDER BY CASE w.stand WHEN 'wacht' THEN w.created_at ELSE -w.besluit_at END, w.id LIMIT ?`)
+      .all(keuze, zoek, MAX) as (Rij & { klant: number })[];
     const telling = Object.fromEntries((ctx.db.prepare("SELECT stand, COUNT(*) AS n FROM wachtlijst GROUP BY stand").all() as { stand: string; n: number }[]).map((r) => [r.stand, r.n]));
     return {
       stand: keuze, rijen: rijen.map(view), telling: { wacht: 0, toegelaten: 0, afgewezen: 0, ...telling }, instelling: getInstelling(ctx), eisen: eisen(ctx), open: inschrijvenOpen(ctx),

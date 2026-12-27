@@ -1,5 +1,6 @@
 import { icoon } from "./iconen.js";
 import { voorlezer } from "./voorlezen.js";
+import { platOpPlek as plat } from "./plat.js";
 
 /**
  * De knoppen onder een document dat je leest: letters groter en kleiner, zoeken en voorlezen. Het document zelf verandert niet: wat
@@ -19,7 +20,6 @@ function stuk({ delen }, van, tot) {
   const zoek = (plek) => { let a = 0, b = delen.length - 1; while (a < b) { const m = (a + b + 1) >> 1; if (delen[m].van <= plek) a = m; else b = m - 1; } return delen[a]; };
   const r = new Range(), x = zoek(van), y = zoek(tot - 1); r.setStart(x.n, Math.min(x.n.length, van - x.van)); r.setEnd(y.n, Math.min(y.n.length, tot - y.van)); return r;
 }
-const plat = (s) => s.replace(/[A-Z\u00c0-\u024f]/g, (c) => { const l = c.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, ""); return l.length === 1 ? l : c; });
 
 /** Zet de knoppen onderin `venster`. `vel` is het element met de tekst. Geeft een functie die alles weer weghaalt. */
 export function leesbalk(venster, vel, titel) {

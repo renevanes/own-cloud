@@ -4,6 +4,7 @@ import { voorlezer } from "/shared/voorlezen.js";
 import { bladen } from "./bladen.js";
 import { zinnen } from "./epub.js";
 import { schermHoogte } from "/shared/schermhoogte.js";
+import { platOpPlek } from "/shared/plat.js";
 
 const LETTERS = "ereaderLetters", STANDAARD = { grootte: 19, regel: 1.55, letter: "serif", kleur: "app", tempo: 1 };
 const lees = () => { try { return { ...STANDAARD, ...JSON.parse(localStorage.getItem(LETTERS) ?? "{}") }; } catch { return { ...STANDAARD }; } };
@@ -96,8 +97,8 @@ export function lezer({ esc, melding, ds }, o) {
   function zoek() {
     let beurt = 0, timer; const f = ds.venster(`<h3>Zoeken in het boek</h3><input type="search" name="woord" aria-label="Zoeken in het boek" autofocus><ul class="file-list boek-inhoud"></ul>`), uit = f.querySelector("ul");
     f.elements.woord.oninput = () => { clearTimeout(timer); timer = setTimeout(async () => {
-      const mij = ++beurt, w = f.elements.woord.value.trim(), plat = (t) => t.toLowerCase(), max = innerWidth <= 900 ? Math.max(4, Math.floor((schermHoogte() - 260) / 62)) : 12, l = []; if (w.length < 2) { uit.innerHTML = ""; return; }
-      for (let h = 0; h < boek.aantal && l.length < max; h++) { const t = await boek.tekst(h), p = plat(t), z = plat(w); if (mij !== beurt || p.length !== t.length) { if (mij !== beurt) return; continue; } for (let at = p.indexOf(z); at >= 0 && l.length < max; at = p.indexOf(z, at + z.length)) l.push({ hoofdstuk: h, van: at, tot: at + z.length, voor: t.slice(Math.max(0, at - 30), at), woord: t.slice(at, at + z.length), na: t.slice(at + z.length, at + z.length + 60) }); }
+      const mij = ++beurt, w = f.elements.woord.value.trim(), max = innerWidth <= 900 ? Math.max(4, Math.floor((schermHoogte() - 260) / 62)) : 12, l = []; if (w.length < 2) { uit.innerHTML = ""; return; }
+      for (let h = 0; h < boek.aantal && l.length < max; h++) { const t = await boek.tekst(h), p = platOpPlek(t), z = platOpPlek(w); if (mij !== beurt) return; for (let at = p.indexOf(z); at >= 0 && l.length < max; at = p.indexOf(z, at + z.length)) l.push({ hoofdstuk: h, van: at, tot: at + z.length, voor: t.slice(Math.max(0, at - 30), at), woord: t.slice(at, at + z.length), na: t.slice(at + z.length, at + z.length + 60) }); }
       if (mij !== beurt) return; uit.innerHTML = l.map((x, n) => `<li><button type="button" class="file-row" data-n="${n}"><span class="grow"><b class="boek-vond">${esc(x.voor)}<mark>${esc(x.woord)}</mark>${esc(x.na)}</b><small>${esc(naamVan(x.hoofdstuk))}</small></span></button></li>`).join("") + (l.length === max ? '<li class="muted">Er kunnen er meer zijn. Zoek op meer woorden om preciezer te zoeken.</li>' : "") || '<li class="files-empty">Niets gevonden.</li>';
       uit.onclick = async (e) => { const d = e.target.closest("[data-n]"); if (!d) return; gevonden = l[d.dataset.n]; ds.dlg.close(); await open(gevonden.hoofdstuk, gevonden.van); bewaar(); };
     }, 300); };
