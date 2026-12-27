@@ -33,7 +33,7 @@ function zet(abs: string, inhoud: Buffer) {
 /** Zet terug wat er van dit bericht ontbreekt en kwijt is. Geeft terug hoeveel bestanden er weer zijn. */
 async function zetTerug(r: Rij, raw: Buffer, kwijt: Set<string>): Promise<number> {
   let n = 0;
-  const m = await simpleParser(raw, { skipImageLinks: true });
+  const m = await simpleParser(raw, { skipImageLinks: true, skipHtmlToText: true, skipTextToHtml: true });
   // Een bijlage telt alleen als hij precies hetzelfde is: zijn naam op de schijf is zijn inhoud.
   for (const att of m.attachments) {
     const hash = sha256(att.content), abs = path.join(paths.mailAttachments, hash.slice(0, 2), hash);

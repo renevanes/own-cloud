@@ -7,6 +7,7 @@
  * Dit bestand heeft geen andere onderdelen van de cloud nodig, zodat ook de controle voor bouwers het gebruikt (scripts/app.ts).
  */
 import crypto from "node:crypto";
+import { scriptsIn } from "../scriptdelen.js";
 
 export const MAX_BESTAND = 1024 * 1024;
 /** Wat een app kan vragen. Zichzelf aanmelden voor seintjes kan niet: er draait niets als het venster dicht is. */
@@ -23,9 +24,9 @@ const host = (h: unknown) => typeof h === "string" && h.length <= 253 && /^(?=.*
 
 export function leesManifest(html: string): Manifest {
   if (Buffer.byteLength(html) > MAX_BESTAND) mis("The file is larger than 1 MB");
-  const alle = [...html.matchAll(/<script\b[^>]*\bid=["']eigen-cloud["'][^>]*>([\s\S]*?)<\/script>/gi)];
+  const alle = scriptsIn(html).filter((s) => /\sid=["']eigen-cloud["']/i.test(s.kop));
   if (alle.length !== 1) mis('The file needs exactly one <script type="application/json" id="eigen-cloud"> with the manifest');
-  let m: any; try { m = JSON.parse(alle[0][1]); } catch (e) { mis(`The manifest is not valid JSON: ${(e as Error).message}`); }
+  let m: any; try { m = JSON.parse(alle[0].inhoud); } catch (e) { mis(`The manifest is not valid JSON: ${(e as Error).message}`); }
   if (!m || typeof m !== "object" || Array.isArray(m)) mis("The manifest must be an object");
   const vreemd = Object.keys(m).find((k) => !KENT.has(k)); if (vreemd) mis(`Unknown field in the manifest: ${vreemd}`);
   const tekst = (w: unknown, naam: string, max: number, verplicht = true): Tekst => {
@@ -58,9 +59,9 @@ export const inTaal = (t: Tekst | undefined, taal: string): string => (typeof t 
 /** Dingen die in het afgesloten venster niet werken. Geen beveiliging (die zit in het venster zelf), wel handig om vooraf te weten. */
 export function waarschuwingen(html: string): string[] {
   const uit: string[] = [];
-  if (/<script\b[^>]*\bsrc=/i.test(html)) uit.push("A <script src> will not load: put the code in the file");
-  if (/<link\b[^>]*\brel=["']?stylesheet/i.test(html)) uit.push("A linked stylesheet will not load: put it in a <style>");
-  if (/<img\b[^>]*\bsrc=["']?https?:/i.test(html)) uit.push("Pictures from the internet will not load: use a data: address");
+  if (/<script\b[^<>]*\bsrc=/i.test(html)) uit.push("A <script src> will not load: put the code in the file");
+  if (/<link\b[^<>]*\brel=["']?stylesheet/i.test(html)) uit.push("A linked stylesheet will not load: put it in a <style>");
+  if (/<img\b[^<>]*\bsrc=["']?https?:/i.test(html)) uit.push("Pictures from the internet will not load: use a data: address");
   if (/<iframe\b/i.test(html)) uit.push("An iframe will stay empty");
   if (/(?<![.\w])fetch\s*\(|XMLHttpRequest|new WebSocket/.test(html)) uit.push("The page has no network: use cloud.api() and cloud.fetch()");
   if (/\b(?:localStorage|sessionStorage|indexedDB|document\.cookie)\b/.test(html)) uit.push("Browser storage is closed: use cloud.storage");

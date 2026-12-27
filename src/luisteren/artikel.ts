@@ -2,13 +2,13 @@
  * De tekst van een webpagina, zonder menu's en reclame. Alleen wat de site zonder inloggen aan iedereen laat zien: eerst de tekst die de
  * site zelf voor zoekmachines aanwijst (articleBody), anders het artikel op de pagina.
  */
-import { blokken, kap, kenmerk, regel, tekens, webadres, type Blok } from "./tekst.js";
+import { gegevensIn } from "../scriptdelen.js";
+import { blokken, kap, kenmerk, regel, tekens, webadres, zonder, type Blok } from "./tekst.js";
 
 const lengte = (b: Blok[]) => b.reduce((n, x) => n + x.t.length, 0);
 function uitGegevens(html: string): Blok[] {
   let beste = "";
-  for (const m of html.matchAll(/<script\b[^<>]*application\/ld\+json[^<>]*>([\s\S]{1,2000000}?)<\/script>/gi)) {
-    let ruw: unknown; try { ruw = JSON.parse(m[1]); } catch { continue; }
+  for (const ruw of gegevensIn(html)) {
     const rij = [ruw]; let n = 0;
     for (let x; (x = rij.pop()) !== undefined && n++ < 2000;) {
       if (Array.isArray(x)) rij.push(...x.slice(0, 200)); else if (x && typeof x === "object") { const t = (x as { articleBody?: unknown }).articleBody; if (typeof t === "string" && t.length > beste.length) beste = t; for (const v of Object.values(x)) if (v && typeof v === "object") rij.push(v); }
@@ -20,7 +20,7 @@ function uitGegevens(html: string): Blok[] {
 }
 function uitPagina(html: string): Blok[] {
   const delen = [...html.matchAll(/<article\b/gi)].slice(0, 30).map((m) => { const e = html.indexOf("</article", m.index); return html.slice(m.index, e < 0 ? undefined : e); });
-  const tekst = (d: string) => blokken(d.replace(/<header\b[\s\S]{0,20000}?<\/header>/gi, ""));
+  const tekst = (d: string) => blokken(zonder(d, "header"));
   let beste = delen.map(tekst).reduce((a, b) => (lengte(b) > lengte(a) ? b : a), [] as Blok[]);
   // Zonder artikel, of met alleen korte kaartjes naar andere pagina's: het hoofddeel. Heeft de pagina dat ook niet, dan alles.
   const main = /<main\b/i.exec(html);

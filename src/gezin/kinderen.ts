@@ -51,7 +51,7 @@ export function vraag(kind: number, soort: Vraag["soort"], wat: string, naam: st
 
 // ───────── Mail ─────────
 
-const schoon = (a: string) => (/<([^<>]+)>\s*$/.exec(a.trim())?.[1] ?? a).trim().toLowerCase();
+const schoon = (a: string) => (/<([^<>]+)>$/.exec(a.trim().slice(-400))?.[1] ?? a).trim().slice(0, 320).toLowerCase();
 /** Mag dit kind met dit adres mailen? Het gezin mag altijd: iedereen erin, en het gezin zelf. */
 function bekend(kind: number, adres: string): boolean {
   if (stand(kind, "adres", adres)?.stand === "goed") return true;

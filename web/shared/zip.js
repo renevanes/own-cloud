@@ -7,7 +7,13 @@ function crc32(b) { let c = 0xffffffff; for (let i = 0; i < b.length; i++) c = T
 const door = async (b, stroom) => new Uint8Array(await new Response(new Blob([b]).stream().pipeThrough(stroom)).arrayBuffer());
 /** Zoveel mag één deel uitgepakt zijn: daarboven loopt een telefoon vast. */
 const MAX_DEEL = 40e6;
-const KAPOT = "Dit bestand is beschadigd of heeft een wachtwoord.";
+const KAPOT = "Dit bestand is beschadigd of heeft een wachtwoord.", TE_GROOT = "Dit bestand is te groot om hier te openen. Download het om het te openen.";
+/** Uitpakken, en stoppen zodra het te groot wordt: de grootte die in de zip staat, hoeft niet te kloppen. */
+async function pakUit(b) {
+  const lezer = new Blob([b]).stream().pipeThrough(new DecompressionStream("deflate-raw")).getReader(), stukken = []; let n = 0;
+  for (let r; !(r = await lezer.read()).done; ) { n += r.value.length; if (n > MAX_DEEL) { lezer.cancel().catch(() => {}); throw new Error(TE_GROOT); } stukken.push(r.value); }
+  const uit = new Uint8Array(n); let at = 0; for (const x of stukken) { uit.set(x, at); at += x.length; } return uit;
+}
 
 export class Zip {
   /** naam → { methode, crc, grootte, data (ingepakt), vlag } */
@@ -34,8 +40,8 @@ export class Zip {
   heeft(naam) { return this.delen.has(naam); }
   async bytes(naam) {
     const d = this.delen.get(naam); if (!d) return null;
-    if (d.grootte > MAX_DEEL) throw new Error("Dit bestand is te groot om hier te openen. Download het om het te openen.");
-    return d.methode ? door(d.data, new DecompressionStream("deflate-raw")) : d.data;
+    if (d.grootte > MAX_DEEL) throw new Error(TE_GROOT);
+    return d.methode ? pakUit(d.data) : d.data;
   }
   async tekst(naam) { const b = await this.bytes(naam); return b && new TextDecoder().decode(b); }
   async xml(naam) {

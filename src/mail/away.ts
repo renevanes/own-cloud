@@ -25,7 +25,7 @@ export const AWAY_PER_DAY = 50;
 export interface Inbound { sender: SenderCheck; envelopeSender?: string; /** Van een ingelogde gebruiker van deze cloud. */ local?: boolean }
 
 const addresses = (a: AddressObject | AddressObject[] | undefined) => (Array.isArray(a) ? a : a ? [a] : []).flatMap((o) => o.value)
-  .flatMap((v) => (v.group ? v.group : [v])).map((v) => (v.address ?? "").toLowerCase()).filter(Boolean);
+  .flatMap((v) => (v.group ? v.group : [v])).map((v) => (v.address ?? "").toLowerCase()).filter((v) => v && v.length <= 320);
 const addressOf = (s: string) => (/<([^<>]+)>/.exec(s)?.[1] ?? s).trim().toLowerCase();
 const domainOf = (address: string) => address.split("@")[1]?.toLowerCase() ?? "";
 
