@@ -1,5 +1,5 @@
 # De Java-kern tegen de echte TypeScript-code, en de app bouwen. Niet bij een voorstel dat er niets aan kan veranderen.
-# Bij twijfel draait hij wel: alleen wat hieronder staat telt niet mee. Voor elke uitgave draait alles (ci.yml).
+# Bij twijfel draait hij wel: alleen wat hieronder staat telt niet mee. Een uitgave test alles wat nog niet precies zo getest is (ci.yml).
 name: App controleren
 on:
   pull_request:
@@ -28,6 +28,9 @@ concurrency:
   cancel-in-progress: true
 jobs:
   android:
+    permissions:
+      contents: read
+      statuses: write   # alleen om te onthouden dat deze code getest is
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     steps:
@@ -42,6 +45,11 @@ jobs:
       - run: android/core/test.sh
       - name: "Basisframework (kern uit René Tools): kopie klopt en eigen tests"
         run: android/kern-test.sh
+      - name: Onthouden dat deze code de proef doorstond (scripts/getest.sh)
+        if: github.event.pull_request.head.repo.full_name == github.repository
+        continue-on-error: true   # lukt het niet, dan test de uitgave gewoon alles
+        env: { GH_TOKEN: "${{ github.token }}", VOORSTEL: "${{ github.event.pull_request.head.sha }}" }
+        run: scripts/getest.sh onthoud core-java
       - name: Android SDK
         run: yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platforms;android-34" "build-tools;34.0.0" "build-tools;35.0.0" > /dev/null
       - run: gradle --no-daemon :app:lintDebug :app:assembleDebug

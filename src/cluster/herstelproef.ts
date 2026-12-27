@@ -8,7 +8,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { pathToFileURL } from "node:url";
 import Database from "better-sqlite3";
-import { request } from "undici";
+import { request } from "../verkeer.js";
 import { restoreFromStore } from "./backup.js";
 import { removeReplicationTriggers } from "./changelog.js";
 import { deriveKey, openJson, sealJson } from "./crypto.js";

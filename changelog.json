@@ -1,5 +1,13 @@
 [
   {
+    "version": "1.215",
+    "date": "2026-12-27",
+    "changes": [
+      "Nieuwe versies komen sneller uit: wat al precies zo getest is, wordt niet nog een keer getest.",
+      "Het onderdeel voor verkeer tussen je servers en naar de opslag, en het spamfilter, zijn bijgewerkt naar de nieuwste versie."
+    ]
+  },
+  {
     "version": "1.214",
     "date": "2026-12-27",
     "changes": [

@@ -30,7 +30,7 @@ services:
       - caddy_data:/data
 
   rspamd:
-    image: rspamd/rspamd:3.14
+    image: rspamd/rspamd:4.3
     profiles: [spam]
     restart: unless-stopped
     expose: ["11333"]

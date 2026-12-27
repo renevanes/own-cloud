@@ -1,15 +1,15 @@
 import crypto from "node:crypto";
 import net from "node:net";
 import type { FastifyInstance, FastifyReply, FastifyRequest } from "fastify";
-import { Agent, request } from "undici";
+import { maakAgent, request } from "../verkeer.js";
 import { config } from "../config.js";
 import { pipeline } from "node:stream/promises";
 
-const agents = new Map<string, Agent>();
+const agents = new Map<string, ReturnType<typeof maakAgent>>();
 function agentFor(servername?: string) {
   const k = servername ?? "";
   let a = agents.get(k);
-  if (!a) agents.set(k, (a = new Agent({ connect: servername ? { servername } : {} })));
+  if (!a) agents.set(k, (a = maakAgent({ connect: servername ? { servername } : {} })));
   return a;
 }
 

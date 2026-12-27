@@ -1,7 +1,7 @@
 import crypto from "node:crypto";
 import dns from "node:dns";
 import type { FastifyInstance } from "fastify";
-import { Agent, fetch as undiciFetch } from "undici";
+import { maakAgent, fetch as undiciFetch } from "./verkeer.js";
 import { db, getSetting, setSetting } from "./db.js";
 import { requireAuth, uid } from "./auth.js";
 import { object, string } from "./apiContract.js";
@@ -24,7 +24,7 @@ let allowPrivate = false;
 /** Alleen voor tests: een nagebootste pushserver op 127.0.0.1 toestaan. */
 export function allowPrivatePushForTests(on: boolean) { allowPrivate = on; }
 
-const agent = new Agent({
+const agent = maakAgent({
   connect: {
     timeout: 10_000,
     lookup(hostname, options, cb) {
