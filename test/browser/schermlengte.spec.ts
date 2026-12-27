@@ -47,7 +47,7 @@ test("Uitbreidingen: één regel per onderdeel, zeven tegelijk, en na aanzetten 
   await root.locator("[data-pakket=documenten]").click(); await expect(root.locator(".files-pager")).toHaveCount(0);
 });
 
-test("Importeren uit Google: de uitleg klapt dicht als je begint, en tijdens het importeren zie je alleen de stand", async ({ page }) => {
+test("Importeren: de uitleg klapt dicht als je begint, en tijdens het importeren zie je alleen de stand", async ({ page }) => {
   let running = true; const n = (added: number) => ({ added, updated: 0, skipped: 3, duplicates: 0, calendars: 2 });
   await ga(page, "instellingen/importeren"); await expect(page.locator("#importUitleg ol")).toBeVisible(); await expect(page.locator("#importMap")).toBeHidden(); await foto(page, "importeren");
   await page.route("**/api/import/status", (r) => r.fulfill({ json: { id: "x", status: running ? "running" : "done", running, error: null, progress: { phase: "mail", file: "takeout-20261226T080000Z-001.zip", mail: n(41250), calendar: n(812), photos: n(9120), contacts: n(312), notes: n(40), tasks: n(12), files: n(2210), mislukt: ["foto.heic"], log: Array.from({ length: 8 }, (_, i) => `Foto's van ${2015 + i}`) } } }));

@@ -3,7 +3,7 @@ import { icoon } from "/shared/iconen.js";
 /**
  * Waar kom je vandaan? Per dienst wat er mee kan, of dat vanzelf blijft lopen, en waar je het doet. Het werk zelf doen de andere schermen.
  *   hoe    vanzelf = blijft bijgewerkt; keer = eenmalig, uit een bestand; app = in de app op je telefoon
- *   naar   het adres in de app; doe = een venster van een ander onderdeel
+ *   naar   het adres in de app; doe = een venster van een ander onderdeel; blok = het kopje op dat scherm waar het over gaat
  *   app    kan pas als Eigen Cloud bij die dienst is aangemeld (src/koppelingen/apps.ts); deels = wat er tot die tijd wel kan
  *   bij    de koppelingen (src/koppelingen) die erbij horen, om te laten zien dat je er al bent aangemeld
  */
@@ -16,7 +16,7 @@ const DIENSTEN = [
     { icoon: "foto", titel: "Foto's, taken en notities", hoe: "keer", naar: "instellingen/importeren" } ] },
   { id: "microsoft", icoon: "computer", naam: "Microsoft", sub: "Outlook, Hotmail, To Do en OneDrive", deels: "Nu alleen agenda's via je telefoon, en contacten", bij: /^(?:onedrive|outlook)/, wat: [
     { ...MAIL, app: "onedrive" }, { icoon: "map", titel: "OneDrive", hoe: "vanzelf", sub: "Of laat ze daar staan en open ze hier.", naar: "instellingen/onedrive", app: "onedrive" }, { ...DAV, app: "outlook" }, { ...TELEFOON[0], titel: "Agenda's zonder inloggen", sub: "Als Outlook op je telefoon staat of je account daar is toegevoegd." }, { ...LIJST, titel: "Contacten uit een bestand" } ] },
-  { id: "apple", icoon: "wolk", naam: "Apple iCloud", sub: "Mail, agenda en contacten", bij: /^dav-icloud/, wat: [MAIL, { ...DAV, titel: "Agenda's en contacten" }, { icoon: "foto", titel: "Foto's", hoe: "keer", sub: "Download ze op privacy.apple.com en zet ze bij Foto's.", naar: "fotos" }], niet: "Herinneringen en notities geeft Apple niet door." },
+  { id: "apple", icoon: "wolk", naam: "Apple iCloud", sub: "Mail, agenda, contacten en foto's", bij: /^dav-icloud/, wat: [MAIL, { ...DAV, titel: "Agenda's en contacten" }, { icoon: "foto", titel: "Foto's", hoe: "keer", sub: "Met datums, albums en favorieten.", naar: "instellingen/importeren", blok: "importApple" }], niet: "Herinneringen en notities geeft Apple niet door." },
   { id: "dropbox", icoon: "pakket", naam: "Dropbox", sub: "Al je bestanden", bij: /^dropbox/, wat: [{ ...OPSLAG, app: "dropbox" }] },
   { id: "opslag", icoon: "server", naam: "Nextcloud of andere opslag", sub: "STACK, Koofr, pCloud, kDrive, HiDrive en meer", bij: /^(?:opslag-|dav-nextcloud)/, wat: [OPSLAG, { ...DAV, sub: "Bij Nextcloud en ownCloud." }] },
   { id: "mail", icoon: "mail", naam: "Een ander mailadres", sub: "KPN, Ziggo, mailbox.org, Proton en meer", bij: /^dav-(?!icloud|nextcloud)/, wat: [MAIL, { ...DAV, sub: "Als je aanbieder die ook heeft, zoals Fastmail, GMX en mailbox.org." }, LIJST] },
@@ -24,6 +24,8 @@ const DIENSTEN = [
   { id: "bestand", icoon: "bestand", naam: "Losse bestanden", sub: "Van je computer of uit een export", wat: [
     { icoon: "ophalen", titel: "Een export", hoe: "keer", sub: "Zip, mail (mbox, eml), agenda (ics) of contacten (vcf, csv).", naar: "instellingen/importeren" }, LIJST, { icoon: "map", titel: "Mappen en bestanden", hoe: "keer", sub: "Zet ze er in Bestanden bij.", naar: "bestanden" } ] },
 ];
+/** Op de telefoon is een kopje een uitklapblok (fold.js); op een groot scherm staat alles er al. */
+const naarBlok = (id) => { const blok = document.getElementById(id); if (blok?.tagName === "DETAILS") blok.open = true; blok?.scrollIntoView({ block: "nearest" }); };
 const HOE = { vanzelf: "Blijft vanzelf bijgewerkt", keer: "Eén keer overhalen", app: "Vanzelf, met de app op je telefoon" };
 
 export function createVandaan({ api, esc, section, metTerugknop }, delen) {
@@ -44,7 +46,7 @@ export function createVandaan({ api, esc, section, metTerugknop }, delen) {
     dlg.querySelectorAll("[data-wat]").forEach((b) => { b.onclick = () => {
       const w = kan[b.dataset.wat];
       // Eerst dit venster dicht (dat is een stap terug), dan pas verder.
-      addEventListener("popstate", () => setTimeout(() => { if (w.doe) delen[w.doe].open(() => { location.hash = "contacten"; }); else location.hash = w.naar; }), { once: true }); dlg.close();
+      addEventListener("popstate", () => setTimeout(() => { if (w.doe) delen[w.doe].open(() => { location.hash = "contacten"; }); else { location.hash = w.naar; if (w.blok) setTimeout(() => naarBlok(w.blok), 50); } }), { once: true }); dlg.close();
     }; });
     dlg.showModal(); metTerugknop(dlg);
   }

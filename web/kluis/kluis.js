@@ -14,6 +14,7 @@ import { aantalDelen, alleenFysiek, bestandSleutel, DEEL, fysiekErbij, fysiekWeg
 import { alles, api, stand as voorraad, vanCloud, verstuur, vulAan } from "./voorraad.js";
 import { voegSamen } from "./samenvoegen.js";
 import { bezwaar, doelen, inhoudVan, isMap, mapVan, pad, zetOpSlot } from "./mappen.js";
+import { watGaat, zetTerug } from "./terug.js";
 import { kanFysiek, nieuweSleutel, vraagSleutel } from "./fysiek.js";
 
 volgKnoppen();
@@ -341,6 +342,7 @@ async function toon() {
   const h = location.hash.slice(1);
   if (h === "instellingen") return instellingen();
   if (/^opslot(\/\d+)?$/.test(h)) return kiesMap(Number(h.split("/")[1]) || null);
+  if (h.startsWith("uit/")) return naarBestanden(h.slice(4));
   if (!h || h.startsWith("map/")) { const m = items.get(h.slice(4)); hier = isMap(m) && !m.weg ? m.id : null; return lijst(); }
   if (h === "nieuw") return schrijver(null);
   const i = items.get(h); if (i?.soort === "notitie" && !i.weg) return schrijver(i);
@@ -407,10 +409,10 @@ function venster(html) {
 function acties(i) {
   const actie = (id, icon, label, cls = "") => `<button type="button" class="keuze ${cls}" data-doe="${id}">${icoon(icon)}${label}</button>`;
   venster(`<h2>${esc(titel(i))}</h2>${i.weg ? `<p class="muted">Gaat na ${bewaarDagen} dagen vanzelf definitief weg.</p>` + actie("terug", "herhaal", "Terugzetten") + actie("weg", "prullenbak", "Definitief verwijderen", "danger")
-    : (i.soort === "bestand" ? actie("bewaar", "download", "Buiten de kluis bewaren") : "") + (i.soort === "bestand" || isMap(i) ? actie("naam", "schrijf", "Naam wijzigen") : "") + (i.soort !== "kapot" && !vanDeel(i) && doelen(items, i).length + !!mapVan(items, i) ? actie("plek", "map", "Verplaatsen") : "") + actie("weg", "prullenbak", "Naar de prullenbak", "danger")}<p class="fout" role="status"></p><div class="rij"><span class="grow"></span><button type="button" data-dicht>Sluiten</button></div>`);
+    : (i.soort === "bestand" ? actie("bewaar", "download", "Buiten de kluis bewaren") : "") + (i.soort === "bestand" || isMap(i) ? actie("naam", "schrijf", "Naam wijzigen") : "") + (i.soort !== "kapot" && !vanDeel(i) && doelen(items, i).length + !!mapVan(items, i) ? actie("plek", "map", "Verplaatsen") : "") + (kanUit(i) ? actie("uit", "extern", "Terug naar Bestanden") : "") + actie("weg", "prullenbak", "Naar de prullenbak", "danger")}<p class="fout" role="status"></p><div class="rij"><span class="grow"></span><button type="button" data-dicht>Sluiten</button></div>`);
   const zeg = (t) => { $(".fout", dialoog).textContent = t; };
   dialoog.querySelectorAll("[data-doe]").forEach((b) => (b.onclick = async () => {
-    const doe = b.dataset.doe; if (doe === "naam") return naam(i); if (doe === "plek") return verplaats(i);
+    const doe = b.dataset.doe; if (doe === "naam") return naam(i); if (doe === "plek") return verplaats(i); if (doe === "uit") { dialoog.close(); if (kijker.open) kijker.close(); return naar(`uit/${i.id}`); }
     b.disabled = true;
     try {
       if (doe === "bewaar") { kiest = true; const blob = await haal(i, (p) => zeg(`Ophalen: ${p}%`)); zeg(""); if (await bewaar(i.naam, blob)) zeg("Bewaard. Deze kopie is niet meer versleuteld."); kiest = false; b.disabled = false; return; }
@@ -470,6 +472,36 @@ const waar = definitief ? "Het origineel is weg." : "Het origineel ligt in de pr
     } catch (err) {
       uploadt = null; if (kluis !== mijn || !fout.isConnected) return;
       fout.textContent = err.message; gang.hidden = true; $(".lijst").hidden = false; knopje.disabled = $("#def").disabled = false;
+    }
+  };
+}
+const kanUit = (i) => isMap(i) || (["bestand", "notitie"].includes(i.soort) && !vanDeel(i));
+/** Een map (of één ding) uit de kluis terug naar Bestanden (terug.js). */
+function naarBestanden(id) {
+  const mijn = kluis, i = items.get(id); if (!i || i.weg || !kanUit(i)) return naar("");
+  const ouder = mapVan(items, i)?.id, terug = ouder ? `map/${ouder}` : "", w = watGaat(items, i), b = w.bestanden.length, n = w.notities.length;
+  const wat = [b === 1 ? "1 bestand" : b ? `${b} bestanden` : "", n === 1 ? "1 notitie" : n ? `${n} notities` : ""].filter(Boolean).join(", ");
+  main.innerHTML = `<div class="kop">${knop("terug", "links", "Terug")}<h1>${esc(titel(i))}</h1></div>
+    <p>${isMap(i) ? `Alles in deze map gaat terug naar Bestanden${wat ? ` (${wat})` : ""}.` : "Dit gaat terug naar Bestanden."}</p>
+    <ul class="weet"><li>Je cloud kan het daarna weer lezen. Zoeken, delen en de assistent werken er weer voor.</li>${n ? "<li>Een notitie wordt een tekstbestand.</li>" : ""}<li>In je kluis gaat het naar de prullenbak. Daar blijft het nog ${bewaarDagen} dagen.</li>${w.blijft.length ? "<li>Wat niet te openen is, blijft in je kluis.</li>" : ""}</ul>
+    <p class="fout" role="alert"></p><p id="gang" class="bezig" role="status" hidden></p><button type="button" class="primary" id="zet">${icoon("extern")}Terug naar Bestanden</button>`;
+  $("#terug").onclick = () => naar(terug);
+  $("#zet").onclick = async (e) => {
+    if (uploadt) return; const knopje = e.currentTarget, fout = $(".fout"), gang = $("#gang"), bezig = uploadt = { stop: false };
+    knopje.disabled = true; fout.textContent = ""; gang.hidden = false; gang.textContent = "Bezig…";
+    try {
+      if (inApp && !await verstuur((v) => losOp(mijn, v))) throw new Error("Hiervoor heb je verbinding met je cloud nodig.");
+      const r = await zetTerug({
+        items: () => items, api: netApi, haal: (p) => api("GET", p), titel, wis: k.wis, stop: () => { laatst = Date.now(); return bezig.stop || kluis !== mijn || !gang.isConnected; },
+        schrijf: async (oud, erbij) => { const nieuw = await schrijf(oud, { ...kopVan(oud), ...erbij }); items.set(nieuw.id, nieuw); return nieuw; },
+      }, i, { voortgang: (naam, p) => { gang.textContent = `${p}% · ${naam}`; } });
+      uploadt = null; laatst = Date.now(); if (kluis !== mijn) return;
+      bericht = `${isMap(i) ? `De map ${r.naam} staat weer in Bestanden.` : `${r.naam} staat weer in Bestanden.`}${r.mis.length ? ` Dit ging niet open en blijft in je kluis: ${r.mis.slice(0, 3).join(", ")}${r.mis.length > 3 ? "…" : ""}` : ""}`;
+      naar(terug);
+    } catch (err) {
+      uploadt = null; if (kluis !== mijn) return; laatst = Date.now();
+      if (!fout.isConnected) { bericht = err.message; if (opLijst()) toon(); return; }
+      fout.textContent = err.message; gang.hidden = true; knopje.disabled = false;
     }
   };
 }

@@ -91,6 +91,8 @@ kluis ook zonder deze software openen.
   willekeurige waarde die nergens bewaard blijft. De herstelcode blijft altijd werken. In de app kan een fysieke sleutel niet, de vingerafdruk wel.
 - **Map op slot:** het toestel leest de map uit Bestanden, versleutelt elk bestand en zet het in de kluis. De server gooit het origineel pas weg als
   elk bestand compleet in de kluis staat en er in de map niets is veranderd. Dat mappen bestaan en hoe ze heten staat in de versleutelde kop.
+- **Map weer van slot:** kies je *Terug naar Bestanden*, dan opent het toestel elk bestand en stuurt het leesbaar naar je cloud. Vanaf dat moment kan de
+  server die bestanden weer lezen. De versleutelde kopie blijft in de prullenbak van de kluis tot die verloopt.
 - **Wachtwoord én herstelcode kwijt:** dan is de inhoud weg. Niemand kan hem terughalen.
 - **Zonder internet:** de app bewaart een kopie van de kluis op je telefoon, precies zo versleuteld als op de server. Zonder je
   kluiswachtwoord, herstelcode of vingerafdruk is die kopie niet te openen. Een gewone browser bewaart niets.

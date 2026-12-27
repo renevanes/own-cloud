@@ -17,5 +17,5 @@
  "Dit ging niet mee": "These were left out",
  "Je hebt {0} vrij. Een zip heeft tijdens het importeren ongeveer twee keer zijn eigen grootte nodig.": "You have {0} free. While importing, a zip needs about twice its own size.",
  "Wacht even omdat je cloud onverwacht stopte. Gaat verder om {0}.": "Paused because your cloud stopped unexpectedly. Continues at {0}.",
- "Kies .zip-bestanden van Google Takeout (of .mbox, .eml, .ics, .vcf of .csv).": "Choose .zip files from Google Takeout (or .mbox, .eml, .ics, .vcf or .csv)."
+ "Kies de zip-bestanden van Google of Apple (of .mbox, .eml, .ics, .vcf of .csv).": "Choose the zip files from Google or Apple (or .mbox, .eml, .ics, .vcf or .csv)."
 }
