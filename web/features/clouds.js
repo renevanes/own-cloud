@@ -62,11 +62,13 @@ export function createClouds({ api, esc, section, me }) {
       : mis(c) ? "Je cloud kan met deze sleutel niet meer inloggen. Vul een nieuwe in."
       : c.sleutel && !c.rollen.length ? "Je cloud heeft een werkende sleutel. Er is nog niets aangezet, dus dit kost nog niets."
       : c.rollen.length && !c.sleutel && c.velden.length ? "Je cloud draait hier, maar heeft geen sleutel om er zelf servers te maken of weg te halen. Dat hoeft ook niet." : "";
+    const verbruik = (controles[c.id]?.controles ?? []).find((x) => x.id === "verbruik-mag-niet");
     const hier = wijzigen ? c.opslagen.filter((s) => s.uitApp) : [];
     d.innerHTML = `<h3>${esc(c.naam)}</h3><p>${merk(c)} ${merkKnop(c.id)}</p>
       ${c.rollen.length ? `<p><b>Je gebruikt dit voor</b><br>${esc(c.rollen.map(rol).join(", "))}</p>` : ""}
       <p><b>Wat kan hier</b><br>${esc(kan(c).join(", "))}${c.servers.length ? `<br><small>${esc(c.servers.join(", "))}</small>` : ""}</p>
       ${uitleg ? `<p class="muted">${uitleg}</p>` : ""}
+      ${verbruik ? `<p class="note">${esc(verbruik.detail)} Tot dan rekent je cloud het zelf uit.</p>` : ""}
       ${GRENS[c.keuze] ? `<p class="note">${GRENS[c.keuze]} <a href="#instellingen/profiel">Aanpassen</a></p>` : ""}
       ${wijzigen ? `<div class="row wrap"><button type="button" class="ghost" data-aanpassen>${icoon("instellingen")}Aanpassen</button>${koppelen ? `<button type="button" class="ghost" data-opslag>${icoon("opslag")}Opslag koppelen</button>` : ""}</div>` : ""}
       ${hier.length ? `<ul class="sv-lijst">${hier.map((s) => `<li><div><span class="sv-naam"><b>Back-up ${esc(s.plek ? `in ${s.plek}` : s.naam)}</b><small>${s.bij ? "Gekoppeld in de app" : "Wordt nog gevuld"}</small></span><button type="button" class="ghost" data-los="${esc(s.naam)}">Loskoppelen</button></div></li>`).join("")}</ul>` : ""}
@@ -96,9 +98,10 @@ export function createClouds({ api, esc, section, me }) {
       const knop = form.querySelector("button.primary"), err = form.querySelector(".error"), f = form.elements;
       knop.disabled = true; knop.textContent = "Bezig met controleren…"; err.textContent = "";
       try {
-        await api(`/api/security/clouds/${c.id}`, { method: "PUT", body: { velden: Object.fromEntries(c.velden.map((v) => [v.key, f[v.key].value])), password: f.wachtwoord.value, code: f.code.value } });
-        d.close(); melding("De sleutel werkt en is bewaard."); await laad();
-        if (c.zelf && !c.servers.length) openId(c.id);
+        const r = await api(`/api/security/clouds/${c.id}`, { method: "PUT", body: { velden: Object.fromEntries(c.velden.map((v) => [v.key, f[v.key].value])), password: f.wachtwoord.value, code: f.code.value } });
+        d.close(); melding(r.magVerbruik === false ? "De sleutel is bewaard. Je verbruik lezen mag hij nog niet." : "De sleutel werkt en is bewaard."); await laad();
+        // Nog iets te doen: dan gaat het venster weer open, met wat er moet gebeuren.
+        if ((c.zelf && !c.servers.length) || r.magVerbruik === false) openId(c.id);
       } catch (x) { err.textContent = x.message; } finally { knop.disabled = false; knop.textContent = "Controleren en bewaren"; }
     };
     const weg = d.querySelector("[data-weg]");

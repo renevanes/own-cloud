@@ -769,7 +769,7 @@ public final class MainActivity extends Scherm {
             ConsoleActivity.open(MainActivity.this, hash);
         }
 
-        /** "Op deze telefoon": "#agenda" (Google-agenda), "#fotos" (foto's en Takeout) of "#opslag" (ruimte). */
+        /** "Op deze telefoon": "#agenda" (Google-agenda), "#fotos" (foto's), "#google" (foto's uit Takeout) of "#opslag" (ruimte). */
         @JavascriptInterface
         public void openOnPhone(String hash) {
             if (!trusted()) return;

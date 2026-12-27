@@ -173,6 +173,9 @@ Het overzicht van de console toont bij **Kosten** wat de cloud ongeveer per maan
   | Hetzner, Exoscale | geen bedragen via de API | de cloud rekent het uit |
   | AWS, Google Cloud | alleen tegen betaling of via een eigen export | de cloud rekent het uit |
 
+  Mag een sleutel het niet lezen, geef dan `uitleg` en `magNiet: true`. *Aanbieders* zegt dat dan meteen bij het invullen van de sleutel (`verbruikCheck`),
+  met wat je bij de aanbieder aanzet. De sleutel wordt gewoon bewaard: zonder dit recht rekent de cloud het zelf uit.
+
   Alleen UpCloud is in het echt gebruikt; Scaleway, OVHcloud en Azure volgen de documentatie en zijn getest tegen een nagebootste API.
 
 **In de app** (Meer, *Kosten*; `src/kosten.ts`, `web/features/kosten.js`) komt daar een laag bovenop: vaste kosten die de

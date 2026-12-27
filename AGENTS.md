@@ -82,6 +82,9 @@ Lijsten waar iedereen iets aan toevoegt, ontstaan uit de bestanden zelf. Werk er
   regel, naast iets wat erbij hoort en niet onderaan de lijst. Herschik geen regels van anderen.
 - **Een voorbeeld in een invoerveld** begint met "Bijvoorbeeld " of in een smal veld "Bijv. ": het staat dan vanzelf schuin en lijkt niet op iets dat al is ingevuld
   (`test/voorbeeldtekst.test.ts`). `kaders.ts` meet of het in het veld past.
+- **Cloud of telefoon**: een onderdeel laat altijd zien wat in je cloud staat; zet er nooit een keuze tussen cloud en telefoon boven. Wat op de telefoon zelf staat zit achter het
+  tandwiel, bij "Op je telefoon" (`web/shared/menu.js`), en hoort in het blok van dat onderdeel in `web/schermen/telefoon.js`. Komt het nog niet vanzelf in de cloud, dan zegt
+  `web/features/vantelefoon.js` dat met één regel. In teksten: "in je cloud", "op deze telefoon" (alleen in de app) en "op dit apparaat" (overal). `test/cloudoftelefoon.test.ts` bewaakt dit.
 - **Een weergave kiezen** die je vaak wisselt (dag of week, lijst of tegels): `maakWeergavekiezer` (`web/shared/weergavekiezer.js`, voorbeeld `web/features/agendakiezer.js`).
   Vaste keuzes horen op een scherm als Hoe Agenda werkt (`web/shared/gedrag.js`).
 - **Niets buiten zijn kader**: `test/browser/kaders*.spec.ts` meet elk scherm op een smalle telefoon, ook met lange namen en in het Engels. Een nieuw

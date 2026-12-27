@@ -31,7 +31,7 @@ function maakRoutes({ root, api, esc, melding }) {
       { stop: async () => { const p = opname.punten; stop(); await bewaarOpname(p); } });
   }
   function start(punten) {
-    if (!navigator.geolocation) return melding("Dit toestel kan je plek niet bepalen.");
+    if (!navigator.geolocation) return melding("Dit apparaat kan je plek niet bepalen.");
     const zeef = maakZeef(); let getekend = 0;
     opname = { punten: [...punten], begin: punten[0]?.[3] ?? Date.now(), fout: "" };
     opname.volg = navigator.geolocation.watchPosition((p) => {

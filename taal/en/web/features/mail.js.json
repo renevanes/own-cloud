@@ -49,5 +49,7 @@
  "Gaat weg zodra er verbinding is": "Goes out as soon as there is a connection",
  "Je bericht gaat naar je cloud zodra er verbinding is, en daarna op tijd weg.": "Your message goes to your cloud as soon as there is a connection, and is then sent on time.",
  "Je bericht gaat vanzelf weg zodra er verbinding is.": "Your message goes out by itself as soon as there is a connection.",
- "Nog niet verstuurd.": "Not sent yet."
+ "Nog niet verstuurd.": "Not sent yet.",
+ "groep met 1 persoon": "group with 1 person",
+ "groep met {0} mensen": "group with {0} people"
 }

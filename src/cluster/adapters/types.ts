@@ -153,7 +153,7 @@ export interface ServersCapability {
   /**
    * Wat het account bij deze aanbieder echt verbruikte in een maand ("2026-12") en welk tegoed er nog is, in euro. ALLEEN
    * lezende verzoeken. Geldt voor het hele account, dus ook voor wat er buiten deze cloud op draait. null = niet te lezen.
-   * Mag de sleutel het niet lezen, geef dan `uitleg`. Lukt het even niet, gooi dan een fout: de vorige stand blijft staan.
+   * Mag de sleutel het niet lezen, geef dan `uitleg` en `magNiet`. Lukt het even niet, gooi dan een fout: de vorige stand blijft staan.
    */
   account?(fields: Record<string, string>, month: string): Promise<AccountCosts>;
   /** Zonder `account`: waarom deze aanbieder het verbruik niet laat zien. */
@@ -163,7 +163,7 @@ export interface ServersCapability {
 }
 
 export interface Kostenpost { naam: string; bedrag: number }
-export interface AccountCosts { spent: number | null; balance: number | null; /** Het verbruik per soort (rekening.ts). */ posten?: Kostenpost[]; /** Waarom het er niet is, en wat eraan te doen is. */ uitleg?: string }
+export interface AccountCosts { spent: number | null; balance: number | null; /** Het verbruik per soort (rekening.ts). */ posten?: Kostenpost[]; /** Waarom het er niet is, en wat eraan te doen is. */ uitleg?: string; /** Het ligt aan de rechten van de sleutel. Het scherm Aanbieders zegt dat meteen bij het invullen. */ magNiet?: boolean }
 
 /** Prijzen per GB per maand per soort opslag (lagen.ts). Wat ontbreekt is niet gevonden. */
 export interface OpslagPrijzen { gewoon?: number; zuinig?: number; archief?: number }

@@ -6,7 +6,6 @@
  "Kies Read & Write en kopieer het token. Je ziet het maar één keer.": "Choose Read & Write and copy the token. You only see it once.",
  "Scaleway Console": "Scaleway Console",
  "Maak een project, alleen voor je cloud. Het project-ID staat bij Project, Settings.": "Create a project just for your cloud. The project ID is under Project, Settings.",
- "Maak bij IAM een API-sleutel en kies dat project.": "Create an API key under IAM and choose that project.",
  "API-sleutels bij Scaleway": "API keys at Scaleway",
  "Kopieer de geheime sleutel (Secret key). Je ziet hem maar één keer.": "Copy the secret key. You only see it once.",
  "Maak een account en stort een bedrag. Een proefaccount stopt vanzelf en dan is alles daar weg.": "Create an account and make a deposit. A trial account ends by itself and then everything there is gone.",
@@ -126,5 +125,6 @@
  "Kies Application Keys, en dan Add a New Application Key, met Read and Write.": "Choose Application Keys, and then Add a New Application Key, with Read and Write.",
  "Kopieer keyID en applicationKey. De tweede zie je maar één keer.": "Copy keyID and applicationKey. You only see the second one once.",
  "Wasabi": "Wasabi",
- "Kies Access Keys, en dan Create Access Key.": "Choose Access Keys, and then Create Access Key."
+ "Kies Access Keys, en dan Create Access Key.": "Choose Access Keys, and then Create Access Key.",
+ "Maak bij IAM een API-sleutel en kies dat project. Hoort de sleutel bij een applicatie, geef die dan ook BillingReadOnly. Dan ziet je cloud wat je verbruikt.": "Create an API key under IAM and choose that project. If the key belongs to an application, also give it BillingReadOnly. Then your cloud can see what you use."
 }

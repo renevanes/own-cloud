@@ -44,5 +44,7 @@
  "De back-up is losgekoppeld.": "The backup is unlinked.",
  "Aanpassen": "Edit",
  "Tik hierboven op Opslag koppelen en vul de sleutels in.": "Tap Connect storage above and enter the keys.",
- "Koppel de opslag bij Beheer.": "Connect the storage in Management."
+ "Koppel de opslag bij Beheer.": "Connect the storage in Management.",
+ "{0} Tot dan rekent je cloud het zelf uit.": "{0} Until then your cloud calculates it itself.",
+ "De sleutel is bewaard. Je verbruik lezen mag hij nog niet.": "The key has been saved. It may not read your usage yet."
 }
