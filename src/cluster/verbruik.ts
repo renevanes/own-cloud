@@ -7,7 +7,8 @@
  */
 import { maandVan, type AanbiederRekening, type Maandverbruik } from "../kosten.js";
 import { getAdapter } from "./adapters.js";
-import type { AccountCosts, Kostenpost } from "./adapters/types.js";
+import { row, type KeyCheck } from "./adapters/check.js";
+import type { AccountCosts, Kostenpost, ProviderAdapter } from "./adapters/types.js";
 import type { ProviderCost } from "./costs.js";
 import { isNotLeader } from "./fence.js";
 import type { ClusterService } from "./service.js";
@@ -43,6 +44,24 @@ function bron(svc: ClusterService, id: string): { vraag: (maand: string) => Prom
   if (!velden) return { uitleg: "Je cloud heeft geen sleutel van deze aanbieder waarmee hij je verbruik kan lezen." };
   if (velden.api) return {};
   return { vraag: (maand) => s.account!(velden, maand) };
+}
+
+/** De regel die zegt dat een sleutel je verbruik niet mag lezen. Het scherm Aanbieders laat die meteen zien. */
+export const MAG_NIET = "verbruik-mag-niet";
+/**
+ * Voor 'Controle van je sleutels': komt je verbruik met deze sleutel binnen? Nooit een afkeuring (`false`), want zonder dit werkt je cloud
+ * gewoon en rekent hij het zelf uit. Geldt voor elke aanbieder: een nieuwe adapter hoeft er niets voor te doen.
+ */
+export async function verbruikCheck(a: ProviderAdapter, velden: Record<string, string>, nu = Date.now()): Promise<KeyCheck[]> {
+  const s = a.servers, label = "Verbruik lezen";
+  if (velden.api || !s?.account) return []; // geeft de aanbieder het niet door, dan staat dat bij Kosten
+  const c = await s.account(velden, maandVan(nu)).catch(() => null);
+  return [!c ? row("verbruik", label, null, "Dat was nu niet na te kijken. Je cloud probeert het elk uur opnieuw.") : row(c.magNiet ? MAG_NIET : "verbruik", label, c.uitleg ? null : true, c.uitleg)];
+}
+/** Een nieuwe sleutel: het verbruik mag meteen opnieuw gevraagd worden, ook als dat met de oude niet mocht. */
+export function nieuweSleutel(svc: ClusterService, id: string) {
+  for (const k of gevraagd.keys()) if (k.startsWith(`${id}/`)) gevraagd.delete(k);
+  schrijf(() => svc.db?.prepare("UPDATE aanbieder_rekening SET gevraagd = 0, uitleg = NULL WHERE aanbieder = ?").run(id));
 }
 
 /** Verbruik en tegoed van deze maand bij een aanbieder, uit de database zolang dat jonger is dan `maxOud`. Lukt vragen even niet, dan wat we al hadden. */
