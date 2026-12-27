@@ -1,9 +1,8 @@
 import fs from "node:fs";
-import os from "node:os";
-import path from "node:path";
 import { test, expect, type Page } from "@playwright/test";
 import { meet, meetVenster, volgLaden } from "../helpers/kaders.js";
 import { kluisMaken } from "../helpers/kluisscherm.js";
+import { kluisplek } from "../helpers/kluisplek.js";
 // Dezelfde meting als kaders.spec.ts, voor wat buiten de webapp zelf staat: de Kluis, Beheer en Mijn dienst.
 test.use({ serviceWorkers: "block", viewport: { width: 360, height: 780 } });
 const LANG = "Burgemeester van der Heijden-Oosterhuis en kinderen", TALEN = [["nl", "nl-NL"], ["en", "en-GB"]] as const;
@@ -43,9 +42,9 @@ for (const [taal, locale] of TALEN) test.describe(taal, () => {
 
   test(`Beheer valt niet buiten zijn kader (${taal})`, async ({ page }) => {
     test.setTimeout(90_000);
-    const map = fs.mkdtempSync(path.join(os.tmpdir(), "kaders-beheer-"));
+    const map = kluisplek();
     // Nooit naar buiten: elke dienst die Beheer kent staat hier op een poort waar niets luistert.
-    Object.assign(process.env, { EIGEN_CONSOLE_LOCAL: "1", EIGEN_VAULT: path.join(map, "kluis.json"), ...Object.fromEntries(["EIGEN_DESEC_URL", "EIGEN_DIENST_URL", "EIGEN_AANBIEDERS_URL", "EIGEN_GITHUB_API", "EIGEN_DOH_URLS"].map((k) => [k, "http://127.0.0.1:1"])) });
+    Object.assign(process.env, { EIGEN_CONSOLE_LOCAL: "1", ...Object.fromEntries(["EIGEN_DESEC_URL", "EIGEN_DIENST_URL", "EIGEN_AANBIEDERS_URL", "EIGEN_GITHUB_API", "EIGEN_DOH_URLS"].map((k) => [k, "http://127.0.0.1:1"])) });
     const { buildConsole } = await import("../../src/console/server.js"), app = await buildConsole();
     try {
       await app.listen({ port: 0, host: "127.0.0.1" });

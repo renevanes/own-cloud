@@ -98,7 +98,7 @@ export async function voegFotoToe(file: string, wat: ReturnType<FotoGegevens["va
     db.prepare("UPDATE photos SET description=COALESCE(NULLIF(description,''),?), lat=COALESCE(lat,?), lon=COALESCE(lon,?), is_favorite=MAX(is_favorite,?) WHERE id=? AND (description IS NULL OR description='' OR lat IS NULL OR is_favorite=0)")
       .run(meta.description ?? null, meta.lat ?? null, meta.lon ?? null, meta.favorite ? 1 : 0, r.id);
     // Eerder binnengekomen zonder datum in de foto zelf: dan was het een gok, en Google weet het beter.
-    if (meta.takenAt && !eigenDatum) db.prepare("UPDATE photos SET taken_at=? WHERE id=? AND taken_at<>?").run(meta.takenAt, r.id, meta.takenAt);
+    if (meta.takenAt && !eigenDatum) db.prepare("UPDATE photos SET taken_at=? WHERE id=? AND taken_at<>? AND id NOT IN (SELECT photo_id FROM foto_datums)").run(meta.takenAt, r.id, meta.takenAt); // tenzij iemand hem hier zelf koos
   }
   return r;
 }

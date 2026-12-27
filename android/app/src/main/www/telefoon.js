@@ -251,7 +251,7 @@
         return "<li><details name=\"kopie\"><summary><b>" + esc(c.name) + '</b></summary><span class="muted small">' + esc(c.account || "") + " · laatste kopie " + when(n.time) + (n.events >= 0 ? " · " + plural(n.events, "afspraak", "afspraken") : "") + " · " + plural(c.copies.length, "kopie", "kopieën") + "</span>" +
           '<div class="actions"><button class="btn small primary" data-restore="' + i + '">Herstel uit reservekopie</button><button class="btn small" data-savefile="' + i + '">Bewaren als bestand</button></div></details></li>';
       }).join("") + "</ul>" +
-        '<p class="muted small">Een bewaard .ics-bestand kun je ook in je cloud importeren (Instellingen → Importeren uit Google).</p></details>';
+        '<p class="muted small">Een bewaard .ics-bestand kun je ook in je cloud importeren (Instellingen → Importeren).</p></details>';
     }).catch(function (e) { $("#agCopies").innerHTML = '<p class="state warn">' + esc(e.message) + "</p>"; });
   }
 
@@ -537,7 +537,7 @@
         '<li>Kies ze hier. De app leest ze op de telefoon en zet de foto\'s één voor één in je cloud, met datum, plaats, beschrijving, favoriet en album uit Google. Dubbele foto\'s slaat je cloud over, dus opnieuw doen kan altijd.<div class="actions"><button class="btn primary" data-act="pick-zips">Takeout-bestanden kiezen</button></div></li></ol>' +
         '<label class="check"><input type="checkbox" data-takeout="wifi"' + (t.wifiOnly !== false ? " checked" : "") + "> <span>Alleen via wifi</span></label>" +
         '<p class="msg" id="tkMsg">' + esc(takeoutMsg) + "</p>" +
-        '<p class="muted small">Liever op de computer? Gebruik <button class="link" data-act="cloud-import">Importeren uit Google</button> in je cloud; daar kunnen ook je mail en agenda mee.</p>';
+        '<p class="muted small">Liever op de computer? Gebruik <button class="link" data-act="cloud-import">Importeren</button> in je cloud; daar kunnen ook je mail en agenda mee.</p>';
       $("#fTakeout").innerHTML = h;
       return;
     }
@@ -550,7 +550,7 @@
         '<p class="muted small">' + nf(t.withMeta || 0) + " met datum en plaats uit Google" + (t.skipped ? " · " + nf(t.skipped) + " uit de prullenbak overgeslagen" : "") + "</p>";
       if (t.paused) h += '<p class="state">Gepauzeerd.</p>';
       else if (t.waiting) h += '<p class="state warn">' + esc(t.waiting) + "</p>";
-      if (t.otherGoogle) h += '<p class="muted small">Er zit meer in je Takeout dan alleen de foto\'s, zoals Drive, mail of contacten. Dat haal je over via Importeren uit Google in je cloud.</p>';
+      if (t.otherGoogle) h += '<p class="muted small">Er zit meer in je Takeout dan alleen de foto\'s, zoals Drive, mail of contacten. Dat haal je over via Importeren in je cloud.</p>';
       if (t.note) h += '<p class="note warn small">' + esc(t.note) + "</p>";
     }
     h += '<div class="actions">' + (t.paused ? '<button class="btn primary" data-takeout="resume">Verder</button>' : '<button class="btn" data-takeout="pause">Pauzeren</button>') +

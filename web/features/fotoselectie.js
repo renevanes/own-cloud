@@ -137,6 +137,10 @@ export function createFotoselectie({ api, esc, me, fotolijst }, delen) {
     const per = []; let r; for (const tag of lijst) { r = await stuur(ids, { tag }); per.push([tag, r.gedaan]); }
     return { tekst: (lijst.length === 1 ? "Tag gegeven." : "Tags gegeven.") + ander(r.ander), terug: per.some(([, g]) => g.length) && (async () => { for (const [tagWeg, g] of per) if (g.length) await stuur(g, { tagWeg }); }) };
   });
+  async function datum() {
+    const ids = [...gekozen];
+    try { const keuze = await delen.fotodatum.kies(ids); if (keuze && actief) await doe(() => delen.fotodatum.wijzig(ids, keuze)); } catch (err) { melding(err.message); }
+  }
   function download() {
     if (gekozen.size > MAX_ZIP) return melding(`Je kunt hooguit ${MAX_ZIP} foto's tegelijk downloaden.`);
     const ids = [...gekozen], a = document.createElement("a"); a.href = ids.length === 1 ? `/api/photos/${ids[0]}/download` : `/api/photos/zip?ids=${ids.join(".")}`; a.download = ""; a.click(); stop();
@@ -178,12 +182,12 @@ export function createFotoselectie({ api, esc, me, fotolijst }, delen) {
   }
   function meer() {
     const a = fotolijst.album(), eigen = mag(), bekend = fotolijst.items().filter((f) => gekozen.has(f.id)), ster = !bekend.every((f) => f.is_favorite);
-    open(`${kop(aantal(gekozen.size))}<ul class="files-acts">${eigen ? rij("favoriet", "ster", ster ? "Favoriet maken" : "Geen favoriet meer") + rij("tag", "label", "Tag geven") : ""}${rij("mail", "mail", "Mailen")}${eigen && delen.omgevingen.meer() && !(a && (a.role !== "owner" || a.shared)) ? rij("omgeving", "wissel", "Naar een andere omgeving") : ""}${a && eigen ? rij("uit", "sluit", "Uit dit album halen") : ""}</ul>`);
+    open(`${kop(aantal(gekozen.size))}<ul class="files-acts">${eigen ? rij("favoriet", "ster", ster ? "Favoriet maken" : "Geen favoriet meer") + rij("tag", "label", "Tag geven") + rij("datum", "agenda", "Datum wijzigen") : ""}${rij("mail", "mail", "Mailen")}${eigen && delen.omgevingen.meer() && !(a && (a.role !== "owner" || a.shared)) ? rij("omgeving", "wissel", "Naar een andere omgeving") : ""}${a && eigen ? rij("uit", "sluit", "Uit dit album halen") : ""}</ul>`);
     $("ul").onclick = (e) => {
       const wat = e.target.closest("[data-act]")?.dataset.act; if (!wat) return;
       if (wat === "tag") return geefTags();
       dialog.close();
-      if (wat === "favoriet") void favoriet(ster); else if (wat === "mail") mail(); else if (wat === "uit") void uitAlbum(a);
+      if (wat === "favoriet") void favoriet(ster); else if (wat === "mail") mail(); else if (wat === "uit") void uitAlbum(a); else if (wat === "datum") void datum();
       else if (gekozen.size > 1000) melding("Je kunt hooguit 1000 foto's tegelijk verplaatsen.");
       else delen.omgevingen.kiesVoor("foto", [...gekozen], aantal(gekozen.size), 0, () => { delen.omgevingen.sluit(); stop(); void fotolijst.opnieuw(); });
     };

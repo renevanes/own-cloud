@@ -8,6 +8,7 @@ import { crc32 } from "node:zlib";
 import { db } from "../db.js";
 import { importIcs } from "../calendar/ics.js";
 import { gmailLabelsToOptions, importGmailMbox, plaatsVoorMap } from "./gmail.js";
+import { ICloudGegevens } from "./icloud.js";
 import { FotoGegevens, inPrullenbak, stoptImport, voegFotoToe } from "./photos.js";
 import { isMediaFile } from "../photos/store.js";
 import { storeRawMessage } from "../mail/store.js";
@@ -66,7 +67,7 @@ async function alsMbox(stream: Readable): Promise<AsyncIterable<Buffer> | null> 
   if (eerste.done || eerste.value.subarray(0, 5).toString("latin1") !== "From ") { stream.destroy(); return null; }
   return (async function* () { try { yield eerste.value; for (;;) { const n = await it.next(); if (n.done) return; yield n.value; } } finally { stream.destroy(); } })();
 }
-const MAX_VCF = 50 * 1024 ** 2, MAX_ICS = 200 * 1024 ** 2, MAX_JSON = 10 * 1024 ** 2, MAX_MISLUKT = 500;
+const MAX_LIJST = 100 * 1024 ** 2, MAX_VCF = 50 * 1024 ** 2, MAX_ICS = 200 * 1024 ** 2, MAX_JSON = 10 * 1024 ** 2, MAX_MISLUKT = 500;
 
 /** Herkent Takeout-paden in alle talen die Google gebruikt voor Foto's. */
 const PHOTOS_ROOT = /(^|\/)(Google Photos?|Google Foto(?:['’_]?s)?)\//i;
@@ -121,7 +122,8 @@ async function elk(f: Bron, doe: (entry: yauzl.Entry, zip: yauzl.ZipFile) => Pro
 }
 
 /**
- * Verwerkt Takeout-zips (en losse .mbox/.eml/.ics/.vcf/.csv-bestanden), en zips met mail uit Apple Mail, Thunderbird of Proton.
+ * Verwerkt Takeout-zips (en losse .mbox/.eml/.ics/.vcf/.csv-bestanden), zips met foto's van Apple (icloud.ts), en zips met mail uit Apple Mail,
+ * Thunderbird of Proton.
  *
  * Eerst gaan alle zips langs voor mail, agenda, contacten en de gegevensbestanden van foto's (Google zet een foto en zijn gegevens
  * soms in verschillende zips). Daarna de foto's zelf, één voor één: er staat er nooit meer dan één extra op de schijf.
@@ -204,9 +206,12 @@ export async function processTakeout(files: Bron[], workDir: string, p: ImportPr
   const map = p.map || DRIVE_MAP;
   const drive = new DriveGegevens(), perMap = new Map<string, number>();
   let media = 0, weggegooid = 0, driveWeg = 0, contactfotos = 0;
+  // Of een foto bij een export van Apple hoort, weten we pas als alle zips langs zijn.
+  const apple = new ICloudGegevens<Bron>(), appleFotos = new Map<Bron, Set<string>>();
   /** Gaat dit naar Bestanden? Alles uit Drive, ook een mail- of agendabestand dat je daar bewaarde, en wat nergens anders hoort. */
   const eigenPlek = (name: string) => !inDrive(name) && !NOTITIE_BIJLAGE.test(name) && (PHOTOS_ROOT.test(name) || /\.(mbox|eml|ics|vcf)$/i.test(name) || CONTACTENLIJST.test(name) || TAKEN.test(name) || NOTITIE.test(name) || /(^|\/)(Google )?Keep\/[^/]+\.(html|txt)$/i.test(name));
   const naarBestanden = (name: string) => (eigenPlek(name) || drive.is(name) || uitDrivePrullenbak(name) ? null : plekVoor(name, map));
+  const nietMee = (name: string) => { const base = path.basename(name), ext = path.extname(base).toLowerCase() || base; overig.set(ext, (overig.get(ext) ?? 0) + 1); };
   const lijstje = (soort: "notes" | "tasks") => { p.phase = "notities"; p.file = undefined; return (p[soort] ??= { added: 0, skipped: 0, failed: 0 }); };
   /** Loopt een zip langs; is de zip zelf niet te lezen, dan wordt dat genoemd en gaan de andere door. */
   const langs = async (f: Bron, doe: Parameters<typeof elk>[1]) => {
@@ -237,6 +242,7 @@ export async function processTakeout(files: Bron[], workDir: string, p: ImportPr
       await langs(f, async (entry, zip) => {
         const name = entry.fileName, base = path.basename(name), lowerName = name.toLowerCase(), foto = inDrive(name) ? null : PHOTOS_ROOT.exec(name), rel = foto && name.slice(foto.index + foto[0].length);
         if (DriveGegevens.mogelijk(name) && entry.uncompressedSize < MAX_JSON) await probeer(name, async () => drive.voeg(name, (await lees(zip, entry, MAX_JSON)).toString("utf8")));
+        if (ICloudGegevens.mogelijk(name) && entry.uncompressedSize < MAX_LIJST) { let is = false; await probeer(name, async () => { is = apple.voeg(f, name, alsTekst(await lees(zip, entry, MAX_LIJST))); }); if (is) return; }
         const plek = naarBestanden(name);
         if (uitDrivePrullenbak(name)) driveWeg++;
         else if (drive.is(name)) { /* gegevens van Google over een bestand */ }
@@ -256,11 +262,16 @@ export async function processTakeout(files: Bron[], workDir: string, p: ImportPr
         else if (!rel && TAKEN.test(name)) { const t = lijstje("tasks"); await probeer(name, async () => importTasks((await lees(zip, entry, 20 * 1024 ** 2)).toString("utf8"), userId, t, binnen), t); }
         else if (!rel && NOTITIE.test(name)) { const n = lijstje("notes"); await probeer(name, async () => importKeep((await lees(zip, entry, MAX_JSON)).toString("utf8"), userId, n, binnen), n); if ((n.added + n.skipped) % 50 === 0) onUpdate(); }
         else if (rel && isMediaFile(name)) { if (inPrullenbak(rel)) weggegooid++; else photoFiles++; }
-        else if (!/\.(json|html?|css|js|csv|txt|msf)$/i.test(base)) { const ext = path.extname(base).toLowerCase() || base; overig.set(ext, (overig.get(ext) ?? 0) + 1); }
+        else if (!rel && ICloudGegevens.misschien(name)) { const er = appleFotos.get(f) ?? new Set<string>(); appleFotos.set(f, er.add(name)); }
+        else if (!/\.(json|html?|css|js|csv|txt|msf|aae)$/i.test(base)) nietMee(name);
         if (cancelled()) throw new Error("IMPORT_CANCELLED");
       });
       media += photoFiles;
       if (photoFiles) log(`${photoFiles} foto's en video's in ${f.name}`);
+    }
+    for (const [f, namen] of appleFotos) {
+      for (const n of namen) if (!apple.is(f, f.name, n)) { namen.delete(n); nietMee(n); }
+      if (namen.size) log(`${namen.size} foto's en video's van Apple in ${f.name}`); else appleFotos.delete(f);
     }
 
     if (p.notes) log(`Notities uit Google Keep: ${p.notes.added} nieuw, ${p.notes.skipped} stonden er al${p.notes.failed ? `, ${p.notes.failed} niet gelukt` : ""}`);
@@ -317,6 +328,39 @@ export async function processTakeout(files: Bron[], workDir: string, p: ImportPr
       if (zonder.n) log(`Bij ${zonder.n} foto's ontbrak het gegevensbestand van Google. Heb je nog niet alle delen van je export erin gezet? Doe dat dan alsnog, samen met deze: dan kloppen de datums.`);
     }
     if (weggegooid) log(`${weggegooid} foto's uit de prullenbak van Google zijn niet meegenomen`);
+
+    if (appleFotos.size) {
+      p.phase = "foto's"; p.file = undefined; onUpdate();
+      const s = p.photos, was = { ...s }; let weg = 0;
+      for (const [f, namen] of appleFotos) await langs(f, async (entry, zip) => {
+        const name = entry.fileName; if (!namen.has(name)) return;
+        if (apple.weg(f, name)) { weg++; return; }
+        await probeer(name, async () => {
+          const tmp = path.join(staging, `foto${path.extname(name).toLowerCase()}`), mt = entry.getLastModDate?.();
+          try {
+            await pipeline(await safeEntry(zip, entry), fs.createWriteStream(tmp));
+            if (mt) fs.utimesSync(tmp, mt, mt);
+            const wat = await apple.van(f, name, tmp, mt?.getTime()); if (!wat) { weg++; return; }
+            const r = await voegFotoToe(tmp, { meta: wat.meta, google: wat.zeker }, userId, true);
+            if (r.duplicate) s.duplicates++; else {
+              s.added++; binnen.zet("foto", r.id);
+              if (wat.verborgen) { apple.verborgen++; db.prepare("INSERT OR IGNORE INTO photo_tags (photo_id, tag) VALUES (?, 'verborgen')").run(r.id); }
+            }
+            wat.klaar(r.id, db.prepare("SELECT taken_at FROM photos WHERE id = ?").pluck().get(r.id) as number);
+          } finally { fs.rmSync(tmp, { force: true }); }
+        }, s);
+        s.done++; onUpdate();
+      });
+      const fout = s.failed - was.failed, a = apple.vulAlbums(userId, binnen);
+      log(`Foto's van Apple: ${s.added - was.added} nieuw, ${s.duplicates - was.duplicates} stonden er al${fout ? `, ${fout} niet gelukt` : ""}`);
+      if (a.albums) log(`Albums van Apple: ${a.albums}`);
+      if (a.gekozen) log(`Bij ${a.gekozen} foto's in albums kwam de naam vaker voor. Daar kozen we de foto die qua datum het best bij het album past.`);
+      if (a.mist) log(`${a.mist} foto's uit je albums zaten niet in deze bestanden. Heb je nog niet alle delen van je export erin gezet? Doe dat dan alsnog, samen met deze.`);
+      if (apple.gegokt) log(`Bij ${apple.gegokt} foto's was niet zeker welke datum erbij hoort, omdat meer foto's dezelfde naam hebben. Klopt er een niet, dan wijzig je de datum bij Foto's.`);
+      if (apple.verborgen) log(`${apple.verborgen} foto's had je bij Apple verborgen. Ze staan gewoon bij je foto's, met de tag verborgen.`);
+      if (apple.herinneringen) log("De herinneringen van Apple zijn niet overgenomen. Je cloud maakt ze zelf.");
+      if (weg) log(`${weg} foto's die je bij Apple had weggegooid zijn niet meegenomen`);
+    }
     if (overig.size) log(`Niet meegenomen, want geen mail, agenda, contact of foto: ${[...overig].sort((a, b) => b[1] - a[1]).slice(0, 8).map(([ext, n]) => `${n} × ${ext}`).join(", ")}`);
     p.phase = "klaar"; p.file = undefined;
     onUpdate();

@@ -4,11 +4,11 @@
  */
 import assert from "node:assert/strict";
 import fs from "node:fs";
-import os from "node:os";
 import path from "node:path";
 import { addMonths } from "../../src/broker/context.js";
 import { todayNl } from "../../src/broker/dag.js";
 import { fakeMandate } from "./broker-fakes.js";
+import { kluisplek } from "./kluisplek.js";
 import { twoDiensten } from "./two-diensten.js";
 
 /** De klok van dit proces verzetten. Hij loopt gewoon door, zodat wachttijden blijven werken. */
@@ -69,12 +69,10 @@ export function mollie(w: Wereld, d: Dienst = w.A) {
 }
 
 export const ZIN = "vier losse woorden hier";
-let eigenMap = "";
-/** De beheerconsole van de klant, met een nieuwe kluis in een eigen map (één per proces: de console leest de plek van de kluis maar één keer). */
+/** De beheerconsole van de klant, met een nieuwe kluis in een eigen map. */
 export async function klantConsole() {
-  const map = eigenMap ||= fs.mkdtempSync(path.join(os.tmpdir(), "klantreis-"));
-  fs.mkdirSync(map, { recursive: true });
-  Object.assign(process.env, { EIGEN_VAULT: path.join(map, "kluis.json"), EIGEN_CONSOLE_LOCAL: "1", EIGEN_TEST_KIT_LOCAL: "1" });
+  const map = kluisplek();
+  Object.assign(process.env, { EIGEN_CONSOLE_LOCAL: "1", EIGEN_TEST_KIT_LOCAL: "1" });
   const { buildConsole } = await import("../../src/console/server.js");
   const app = await buildConsole();
   let cookie = "";

@@ -69,7 +69,7 @@ export const MENU = {
   overstap: { naam: "Overstappen", onder: "voorkeuren", regels: [
     { sec: "vandaan", naam: "Waar kom je vandaan?", sub: "Per dienst wat er mee kan", icoon: "vraag" },
     { sec: "overzetten", naam: "Wat mist er nog?", sub: "Wat er binnen is en wat je nog kunt doen", icoon: "taken" },
-    { sec: "importeren", naam: "Importeren uit Google", sub: "Drive, foto's, mail en agenda in één keer", icoon: "ophalen" },
+    { sec: "importeren", naam: "Importeren", sub: "Alles van Google, of je foto's uit iCloud", icoon: "ophalen" },
     { sec: "bijhouden", naam: "Agenda en contacten bijhouden", sub: "Van Google, iCloud, Nextcloud en meer", icoon: "agenda" },
     { sec: "googledrive", naam: "Google Drive bijhouden", sub: "Nieuwe bestanden komen vanzelf mee", icoon: "herhaal" },
     { sec: "onedrive", naam: "OneDrive bijhouden", sub: "Van je werk of van jezelf", icoon: "wolk" },

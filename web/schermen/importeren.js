@@ -26,7 +26,7 @@ export async function loadUploads() {
   $("#importRuimte").textContent = `Je hebt ${fmtSize(vrij)} vrij. Een zip heeft tijdens het importeren ongeveer twee keer zijn eigen grootte nodig.`;
 }
 
-const uitlegDicht = () => { const uitleg = $("details#importUitleg"); if (uitleg) uitleg.open = false; };
+const uitlegDicht = () => { for (const uitleg of $$("details#importUitleg, details#importApple")) uitleg.open = false; };
 
 async function uploadFile(file) {
   const key = file.name + "|" + file.size;
@@ -58,7 +58,7 @@ export function initImport() {
   const dz = $("#dropzone");
   const take = async (files) => {
     const list = [...files].filter((f) => /\.(zip|mbox|eml|ics|vcf|csv)$/i.test(f.name));
-    if (!list.length) return alert("Kies .zip-bestanden van Google Takeout (of .mbox, .eml, .ics, .vcf of .csv).");
+    if (!list.length) return alert("Kies de zip-bestanden van Google of Apple (of .mbox, .eml, .ics, .vcf of .csv).");
     for (const f of list) pending.set(f.name + "|" + f.size, f);
     await loadUploads();
     for (const f of list) { try { await uploadFile(f); } catch (e) { alert(`${f.name}: ${e.message}`); } }

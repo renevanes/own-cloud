@@ -8,7 +8,6 @@
  "De import is klaar.": "The import is done.",
  "Import gestopt; wat al binnen is blijft bewaard": "Import stopped; what is already in is kept",
  "De import is gestopt": "The import has stopped",
- "Alleen zip, mbox, eml, ics of vcf": "Only zip, mbox, eml, ics or vcf",
  "Verwerk of verwijder eerst je bestaande uploads": "Process or delete your existing uploads first",
  "Onbekende upload": "Unknown upload",
  "Leeg blok": "Empty block",
@@ -21,5 +20,6 @@
  "Deze import kan niet worden hervat": "This import cannot be resumed",
  "Upload de ontbrekende bestanden en begin een nieuwe import": "Upload the missing files and start a new import",
  "De import is klaar, maar {0} dingen gingen niet mee. Kijk bij Importeren welke.": "The import is done, but {0} items were left out. See Import for which ones.",
- "Deze omgeving is er niet meer": "This space no longer exists"
+ "Deze omgeving is er niet meer": "This space no longer exists",
+ "Alleen zip, mbox, eml, ics, vcf of csv": "Only zip, mbox, eml, ics, vcf or csv"
 }
