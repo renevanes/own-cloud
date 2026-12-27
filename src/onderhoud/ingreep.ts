@@ -132,24 +132,28 @@ const PROEF = "proefstart";
 const eigen = (svc: ClusterService): Info => ({ aan: localNodeInfo().aan, mist: svc.ontbreekt(), kwijt: svc.kwijt().length });
 /**
  * Kwam deze server al eens vanzelf terug na opnieuw starten? Pas dan is zeker dat hij zijn (versleutelde) schijf zelf open krijgt. Zo niet,
- * dan start hij nu opnieuw, hooguit eens per dag; leidt hij, dan geeft hij eerst de leiding door. Geeft pas ja als hij terug is.
+ * dan start hij nu opnieuw, hooguit eens per dag; leidt hij, dan geeft hij eerst de leiding door. Geeft pas ja als hij terug is, en
+ * "begonnen" als er nu iets start of van leiding wisselt: dan blijven de andere servers met rust tot de volgende ronde.
  */
-async function kwamTerug(svc: ClusterService, n: NodeRow, info: Info, nu: number): Promise<boolean> {
+async function kwamTerug(svc: ClusterService, n: NodeRow, info: Info, nu: number): Promise<"ja" | "nee" | "begonnen"> {
   let wanneer: Record<string, number> = {};
   try { wanneer = JSON.parse(svc.getSetting(PROEF) || "{}"); } catch { /* dan opnieuw */ }
   const prov = svc.provider(n.provider), sinds = wanneer[n.id] ?? 0, onthoud = (sleutel: string) => svc.setSettingRaw(PROEF, JSON.stringify({ ...wanneer, [sleutel]: nu }));
-  if (info.aan === undefined || !prov.restart || !n.server_id) return false;
-  if (sinds && info.aan > sinds) return true;
-  if (nu - sinds < 24 * UUR) return false;
+  if (info.aan === undefined || !prov.restart || !n.server_id) return "nee";
+  if (sinds && info.aan > sinds) return "ja";
+  if (nu - sinds < 24 * UUR) return "nee";
   if (n.id === svc.self.id) {
     const ander = svc.nodes("status = 'ready' AND kind = 'data'").find((x) => x.id !== n.id);
-    if (ander && nu - (wanneer[`leiding:${n.id}`] ?? 0) > UUR) { onthoud(`leiding:${n.id}`); svc.event("transfer", `Leiding naar ${place(ander)}, zodat ${place(n)} één keer opnieuw kan starten`); await svc.raft.transferTo(ander.id); }
-    return false; // de nieuwe leider gaat verder
+    if (!ander || nu - (wanneer[`leiding:${n.id}`] ?? 0) <= UUR) return "nee";
+    onthoud(`leiding:${n.id}`);
+    svc.event("transfer", `Leiding naar ${place(ander)}, zodat ${place(n)} één keer opnieuw kan starten`);
+    await svc.raft.transferTo(ander.id);
+    return "begonnen"; // de nieuwe leider gaat verder
   }
   onthoud(n.id);
   svc.event("onderhoud", `${place(n)} start één keer opnieuw, om zeker te weten dat hij vanzelf terugkomt voordat de oude schijf weggaat`);
   await prov.restart(n.server_id);
-  return false;
+  return "begonnen";
 }
 
 /** Bewaarde schijven kosten geld. Weg mag alleen na een ja, en alleen als er minstens twee servers met al je gegevens zijn. */
@@ -176,7 +180,9 @@ async function oudeSchijven(svc: ClusterService, nu: number, vraagInfo: Vraag) {
       const infos = await Promise.all(data.map((n) => (n.id === svc.self.id ? eigen(svc) : vraagInfo(svc, n).catch((): Info => ({})))));
       if (infos.some((i) => i.mist === undefined || i.mist > (i.kwijt ?? 0))) continue;
       const nieuw = data.findIndex((n) => n.provider === naam);
-      if (nieuw >= 0 && !(await kwamTerug(svc, data[nieuw], infos[nieuw], nu))) continue;
+      const terug = nieuw < 0 ? "ja" : await kwamTerug(svc, data[nieuw], infos[nieuw], nu);
+      if (terug === "begonnen") return; // nooit twee servers tegelijk
+      if (terug === "nee") continue;
       if (!svc.raft.isLeader()) return;
       await prov.deleteDisk(s);
       klaar(svc, `wissen:${naam}:${s}`);

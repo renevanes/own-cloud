@@ -77,6 +77,16 @@ test("een oude schijf gaat alleen weg na een ja, en alleen als twee servers alle
   info.aan = Date.now() + 60_000; await ronde(); assert.deepEqual(n.weg, ["d1"]); assert.deepEqual(k.vragen(n.svc), []);
 });
 
+test("twee oude schijven bij verschillende aanbieders: de servers starten na elkaar opnieuw, nooit tegelijk", async () => {
+  const n = nep(); n.los.push("d1"); n.svc.self.id = "fra"; n.contact.ams = Date.now(); let over = 0; const geef = n.svc.raft.transferTo; n.svc.raft.transferTo = async (id: string) => { over++; await geef(id); };
+  await ingreepRonde(n.svc); for (const q of k.vragen(n.svc)) k.antwoord(n.svc, q.id, true);
+  const aan: Record<string, number> = { ams: 1, fra: 1 }, ronde = () => ingreepRonde(n.svc, undefined, undefined, async (_s, x) => ({ mist: 0, kwijt: 0, aan: aan[x.id] }));
+  await ronde(); assert.deepEqual([n.herstart, over], [["s-ams"], 0], "de leider blijft leiden zolang de ander opnieuw start");
+  aan.ams = Date.now() + 60_000; n.prov.deleteDisk = async (s: string) => { n.weg.push(s); };
+  await ronde(); assert.deepEqual([n.herstart, over, n.svc.self.id, n.weg], [["s-ams"], 1, "ams", ["d1"]]);
+  await ronde(); assert.deepEqual([n.herstart, over], [["s-ams", "s-fra"], 1]);
+});
+
 test("op verzoek van GitHub: alleen als het nodig is, en volgens de keuze van de eigenaar", async () => {
   const n = nep(); assert.match((await opVerzoek(n.svc, "reserve-herstarten")).niet!, /niet nodig/); assert.match((await opVerzoek(n.svc, "reserve-vervangen")).niet!, /niet nodig/); assert.deepEqual(n.herstart, []);
   n.contact.fra = 1; n.zet({ stand: "alles" }); assert.deepEqual(await opVerzoek(n.svc, "reserve-herstarten"), { vraag: true }); assert.deepEqual(await opVerzoek(n.svc, "reserve-vervangen"), { vraag: true }); assert.deepEqual(n.herstart, []);
