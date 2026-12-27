@@ -21,7 +21,8 @@ jobs:
       matrix:
         include:
           - { naam: Windows 11, machine: windows-11-arm }
-          - { naam: Mac, machine: macos-latest }
+          # Een Intel-Mac, net als in computer.yml: voor een Apple-processor is bij GitHub vaak geen machine vrij (27-12-2026: twee keer 20 minuten gewacht en dan afgebroken).
+          - { naam: Mac, machine: macos-26-intel }
     runs-on: ${{ matrix.machine }}
     timeout-minutes: 25
     defaults:
