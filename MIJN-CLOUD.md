@@ -53,6 +53,7 @@ Kies daarna *Actions → Mijn cloud → Run workflow*:
 - **back-up**: koppelt een extra back-up bij Scaleway en wacht tot alles daar ook staat.
 - **naar-scaleway** en **naar-upcloud**: zet je cloud over naar de andere aanbieder, zie [Wisselen](#wisselen-tussen-upcloud-en-scaleway).
 - **hersteltest**: haalt je cloud op een tijdelijke server terug uit alleen die extra back-up, en haalt de server daarna weer weg.
+- **hersteltest-upcloud**: hetzelfde met de kopie bij UpCloud (**kopie-upcloud**). Mag altijd, ook met een reserve ernaast.
 
 ## Noodsleutel
 
@@ -91,6 +92,12 @@ dag komt er een volledige kopie van de database bij (foto's en bijlagen staan er
 **hersteltest** bewijst dat terughalen werkt, met alleen `CLOUD_WACHTWOORD` en wat er bij Scaleway staat: de database wordt teruggezet,
 elk bestand nagekeken, en de cloud gestart; daarna opent de test je mail, je agenda en een foto. De tijdelijke server doet niets naar buiten en je echte cloud verandert niet. Het duurt
 meestal een kwartier en kost een paar cent. Zelf controleert je cloud elke week al of beide back-ups leesbaar zijn.
+
+**hersteltest-upcloud** bewijst hetzelfde voor de kopie bij UpCloud, zoals het zou gaan als al je servers en alles bij Scaleway weg zijn: met alleen
+`UPCLOUD_TOKEN` en `NOODSLEUTEL`. De tijdelijke server krijgt een sleutel die alleen kan lezen, dus de kopie kan er niet door veranderen. Hij kijkt ook
+of de laatste wijzigingen van je echte cloud erin zitten. Vul je `lees_sleutel` in, dan staan de aantallen en eventuele fouten versleuteld in het
+logboek. Zodra de teruggehaalde cloud start gaat zijn netwerk dicht (`src/cluster/netdicht.ts`): in een back-up staan ook je koppelingen met andere
+diensten, en een oefening mag daar niets veranderen. Code: `src/console/hersteltest.ts`, test: `test/hersteltest-upcloud.test.ts`.
 
 Is er bij UpCloud niets meer, dan haalt **opzetten** je cloud terug uit de extra back-up. Daarvoor zijn dezelfde secrets nodig, en een
 `UPCLOUD_TOKEN` van een (nieuw) account.
