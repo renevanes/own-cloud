@@ -21,8 +21,8 @@ Standaard zitten erin:
 | SysEleven (secunet) | 🇩🇪 | ✓ Hamburg, Düsseldorf | ✓ | — | — | — (vaste prijslijst) |
 | Infomaniak | 🇨🇭 | ✓ Genève (2) | ✓ (sleutels vanzelf) | — | — | — (alleen frank) |
 | cloudscale.ch | 🇨🇭 | ✓ Rümlang, Lupfig | ✓ | — | — | — (alleen frank) |
-| Safespring | 🇸🇪 | ✓ Stockholm | ✓ | — | — | — (vaste prijslijst) |
-| Elastx | 🇸🇪 | ✓ Stockholm (3 zones) | ✓ | — | — | — (alleen kronen) |
+| Safespring | 🇸🇪 | ✓ Stockholm | ✓ (ook Oslo) | — | — | — (vaste prijslijst) |
+| Elastx | 🇸🇪 | ✓ Stockholm | — | — | — | — (alleen kronen) |
 | Binero | 🇸🇪 | ✓ Stockholm | ✓ (sleutels vanzelf) | — | — | — (alleen kronen) |
 | STACKIT, T Cloud Public, Impossible Cloud, Intercolo, Contabo | 🇩🇪 | — | ✓ | — | — | — |
 | Storadera | 🇪🇪 | — | ✓ | — | — | — |
@@ -420,7 +420,7 @@ Allebei OpenStack, dus met dezelfde code (`openstack.ts`): inloggen bij Keystone
 | SysEleven | sleutel van een service account | los adres | prijzen met 50 GB schijf erbij |
 | Infomaniak | gebruiker en wachtwoord | rechtstreeks aan `ext-net1` | je cloud maakt de sleutels voor de opslag zelf |
 | Safespring | sleutel | rechtstreeks aan `public` | |
-| Elastx | sleutel | los adres | drie zones in één regio |
+| Elastx | sleutel | los adres | alleen servers |
 | Binero | gebruiker en wachtwoord (domein `default`) | los adres | je cloud maakt de sleutels voor de opslag zelf |
 
 **Sleutels vanzelf** (`storage.maakSleutel`): kan een aanbieder zelf S3-sleutels uitgeven aan wie al is ingelogd, dan hoeft de eigenaar bij *Opslag koppelen*
