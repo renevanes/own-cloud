@@ -4,6 +4,7 @@
  */
 import { resolve4 } from "node:dns/promises";
 import { lastSeq } from "../cluster/changelog.js";
+import { zelfToegevoegd } from "../cluster/eigeneisen.js";
 import { place } from "../cluster/places.js";
 import type { ClusterService, NodeRow } from "../cluster/service.js";
 import { nodeInfos } from "../cluster/updates.js";
@@ -49,9 +50,10 @@ export async function magVervangen(svc: ClusterService, n: NodeRow, naar: string
     if (!sinds.has(n.id)) sinds.set(n.id, nu);
     if (nu - sinds.get(n.id)! < GEDULD) return false;
   }
-  const tekst = `Hij geeft al lang geen antwoord. De nieuwe komt in ${naar} en krijgt alle gegevens. Daarna gaat de oude server weg.`;
+  const eigen = zelfToegevoegd(n), begin = `Hij geeft al lang geen antwoord. De nieuwe komt in ${naar} en krijgt alle gegevens.`;
+  const tekst = `${begin} ${eigen ? "Je eigen machine doet daarna niet meer mee; wat erop staat blijft staan." : "Daarna gaat de oude server weg."}`;
   return mag(svc, "vervangen", { sleutel: `${n.id}:${n.server_id}`, titel: `${place(n)} vervangen door een nieuwe server?`, altijd: !!waarom || !kan,
-    tekst: waarom ? `${tekst} Let op: ${waarom}.` : kan ? `${tekst} Zijn schijf blijft bewaard.` : `${tekst} Zijn schijf kan bij deze aanbieder niet bewaard blijven.` }, nu);
+    tekst: waarom ? `${tekst} Let op: ${waarom}.` : eigen ? tekst : kan ? `${tekst} Zijn schijf blijft bewaard.` : `${tekst} Zijn schijf kan bij deze aanbieder niet bewaard blijven.` }, nu);
 }
 
 /** Een reserve een schone schijf geven. Geeft wat er gebeurde: begonnen, gevraagd, of waarom het nu niet kan. */

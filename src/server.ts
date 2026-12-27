@@ -112,6 +112,7 @@ import { resourceRoutes } from "./resourceRoutes.js";
 import { opslagRoutes } from "./opslag/index.js";
 import { installAfronden } from "./afronden.js";
 import "./druktijd.js";
+import "./cluster/eigenregels.js";
 import "./drukmelding.js";
 import { capabilityRoutes } from "./capabilities.js";
 import { bestandenRoutes } from "./bestanden/routes.js";

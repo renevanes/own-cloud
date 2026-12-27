@@ -12,6 +12,7 @@ import { isNotLeader } from "./fence.js";
 import type { Placement } from "./config.js";
 import { place, role } from "./places.js";
 import { magVervangen } from "../onderhoud/ingreep.js";
+import { wachtMs, zelfToegevoegd } from "./eigeneisen.js";
 import { klaar, vertel } from "../onderhoud/keuze.js";
 import { stilSinds } from "./stil.js";
 import { oudeSchijf, zelfdeServer } from "./zelfdeserver.js";
@@ -120,8 +121,10 @@ export function startVersie(doel: Release | null, nieuwste: Release | null, hier
  * Welke versie een nieuwe server krijgt. Na een update: precies die versie — uit je eigen opslag als daar een kopie
  * van staat, anders vast (image@sha256) uit de registry. Daarvoor: wat er in je opslag staat, anders :latest.
  */
-async function imageSource(svc: ClusterService, store: import("./stores.js").ObjectStore) {
+export async function imageSource(svc: ClusterService, store: import("./stores.js").ObjectStore): Promise<{ imageUrl?: string; caddyUrl?: string; appImage?: string; caddyImage?: string }> {
   const target = startVersie(updateTarget(svc), latestKnown(svc), VERSION());
+  // Een programma halen we nooit van een eigen machine: die lijn is http, dus onderweg te veranderen.
+  if (store.config.eigen) return target ? { appImage: target.image, caddyImage: target.caddyImage ?? undefined } : {};
   if (!target) return imageUrls(store);
   const tar = imageTar(svc);
   if (tar?.version === target.version) {
@@ -377,13 +380,13 @@ export async function autoHeal(svc: ClusterService) {
     if (n.id === svc.self.id || busyNodes.has(n.id) || updating.has(n.id)) continue;
     // Wisselt de leiding, dan telt het gewoon door (stil.ts).
     const last = Math.max(svc.raft.peers.get(n.id)?.lastContact ?? 0, stilSinds(svc, n.id) ?? since);
-    if (Date.now() - last > pol.autoReplaceAfterMin * 60_000) {
+    if (Date.now() - last > wachtMs(n, pol.autoReplaceAfterMin)) {
       const to = choosePlacement(svc, n.kind, { provider: n.provider, region: n.region });
       if (!to) continue;
       if (!(await magVervangen(svc, n, place(to)))) continue;
       const keer = `${n.id}:${n.server_id}`;
       klaar(svc, `vervangen:${n.id}`);
-      vertel(svc, "vervangen", { sleutel: keer, titel: `${place(n)} wordt vervangen`, tekst: `Hij gaf te lang geen antwoord. Er komt een nieuwe server in ${place(to)}; daarna gaat de oude weg. Zijn schijf blijft zo mogelijk bewaard. Je cloud werkt gewoon door.` });
+      vertel(svc, "vervangen", { sleutel: keer, titel: `${place(n)} wordt vervangen`, tekst: `Hij gaf te lang geen antwoord. Er komt een nieuwe server in ${place(to)}. ${zelfToegevoegd(n) ? "Je eigen machine doet daarna niet meer mee; wat erop staat blijft staan." : "Daarna gaat de oude weg. Zijn schijf blijft zo mogelijk bewaard."} Je cloud werkt gewoon door.` });
       svc.event("heal", `${place(n)} is ${Math.max(1, Math.round((Date.now() - last) / 60_000))} min onbereikbaar en wordt vervangen door een server in ${place(to)}`, "warn");
       createJob(svc, "move", { nodeId: n.id, to, kind: n.kind, bewaar: n.kind === "data" });
       busyNodes.add(n.id);
@@ -394,7 +397,7 @@ export async function autoHeal(svc: ClusterService) {
   openJobs = loadOpen();
   for (const kind of ["data", "witness"] as const) {
     const want = kind === "data" ? pol.minDataNodes : pol.witnesses;
-    const have = svc.nodes(`status IN ('provisioning','syncing','ready') AND kind = '${kind}'`).filter((n) => !busyNodes.has(n.id)).length;
+    const have = svc.nodes(`status IN ('provisioning','syncing','ready') AND kind = '${kind}'`).filter((n) => !busyNodes.has(n.id) && !(zelfToegevoegd(n) && n.status === "provisioning")).length;
     // Een verhuizing telt als één node in aanbouw (de spawn-job die hij maakt niet nog eens meetellen).
     const moves = openJobs.filter((j) => j.type === "move" && kindOf(j) === kind).length;
     const spawns = openJobs.filter((j) => j.type === "spawn" && kindOf(j) === kind).length;
