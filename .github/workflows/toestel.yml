@@ -55,7 +55,7 @@ jobs:
           export ANDROID_AVD_HOME="$HOME/.android/avd"; mkdir -p "$ANDROID_AVD_HOME" toestel-uitvoer
           for i in $(seq 20); do [ -w /dev/kvm ] && break; sleep 0.5; done; ls -l /dev/kvm; df -h "$HOME" | tail -1
           echo no | "$ANDROID_HOME/cmdline-tools/latest/bin/avdmanager" create avd -n proef -k "system-images;android-36;google_apis;x86_64" -d pixel_6
-          nohup "$ANDROID_HOME/emulator/emulator" -avd proef -no-window -no-audio -no-boot-anim -no-snapshot -gpu swiftshader_indirect -memory 3072 > toestel-uitvoer/emulator.log 2>&1 &
+          nohup "$ANDROID_HOME/emulator/emulator" -avd proef -no-window -no-audio -no-boot-anim -no-snapshot -gpu swiftshader_indirect -memory 4096 > toestel-uitvoer/emulator.log 2>&1 &
           EMU=$!; sleep 15
           kill -0 "$EMU" || { echo "::error::De emulator stopte meteen"; tail -40 toestel-uitvoer/emulator.log; exit 1; }
       - name: App bouwen

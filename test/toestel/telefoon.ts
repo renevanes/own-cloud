@@ -32,8 +32,16 @@ async function until<T>(what: string, fn: () => T | Promise<T>, ms = 60_000): Pr
   const end = Date.now() + ms; let last: unknown;
   for (;;) {
     try { const v = await fn(); if (v) return v as NonNullable<T>; last = v; } catch (e) { last = e; }
+    try { hangtAndroid(); } catch { /* het toestel antwoordt even niet */ }
     if (Date.now() > end) throw new Error(`Niet gebeurd binnen ${ms / 1000} s: ${what} (${last instanceof Error ? last.message.slice(0, 300) : JSON.stringify(last)?.slice(0, 300)})`);
     await sleep(700);
+  }
+}
+/** Android zelf loopt op een vol toestel wel eens vast en vraagt dan of je wilt wachten. Ja; alleen als het om het systeem gaat, niet om onze app. */
+function hangtAndroid() {
+  if (!sh("dumpsys window windows | grep -c 'Application Not Responding: com.android.systemui' || true").startsWith("0")) {
+    const wacht = screen().find((n) => /^wait$/i.test(n.text));
+    if (wacht) { console.log("  Android zelf hing even; op wachten gedrukt"); sh(`input tap ${Math.round(wacht.x)} ${Math.round(wacht.y)}`); }
   }
 }
 type Node = { text: string; x: number; y: number };
