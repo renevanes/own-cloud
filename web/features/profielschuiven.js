@@ -4,7 +4,7 @@
  */
 export const eur = (n) => `€ ${Number(n).toLocaleString("nl-NL", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
 
-const GROEPEN = [["zeker", "Zekerheid", ["uitval", "eigendom"]], ["backup", "Back-ups", ["kopie", "backup"]], ["kosten", "Kosten", ["max", "prijs", "opslag"]], ["servers", "Servers", ["kracht", "ruimte", "rust"]]];
+const GROEPEN = [["zeker", "Zekerheid", ["uitval", "eigendom"]], ["backup", "Back-ups", ["kopie", "backup", "opslag"]], ["kosten", "Kosten", ["max", "prijs", "rust"]], ["servers", "Servers", ["kracht", "ruimte", "kleiner"]]];
 /** De vakjes van de schuif voor de grens, in euro per maand; helemaal rechts is geen grens. */
 const GRENZEN = [10, 15, 20, 25, 30, 40, 50, 60, 80, 100, 150, 200, 300];
 
