@@ -1,0 +1,2 @@
+Beheer in de app werkt nu met precies dezelfde code als op de computer, ook als je cloud uit staat. Een verbetering zit voortaan meteen op allebei
+Word je in de app zelf aanbieder of stap je over, dan staat elke stap meteen in je kluis, ook als je telefoon halverwege uitvalt

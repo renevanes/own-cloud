@@ -1,32 +1,11 @@
 package nl.eigencloud.core;
 
-/**
- * scrypt (RFC 7914) and the password hash of src/auth.ts ({@code scrypt$<salt hex>$<hash hex>}, N=16384,
- * r=8, p=1, 64 bytes), so the phone can set the app's login password during setup.
- */
-public final class Scrypt {
+/** scrypt (RFC 7914): zit niet in Java zelf. Voor het inlogwachtwoord van een nieuwe cloud ({@link Rekenbrug}). */
+final class Scrypt {
     private Scrypt() {}
 
-    /** hashPassword() from src/auth.ts. */
-    public static String hashPassword(String password) { return hashPassword(password, Bytes.random(16)); }
-
-    /** hashPassword() with a given salt (tests). */
-    public static String hashPassword(String password, byte[] salt) {
-        byte[] hash = scrypt(Bytes.utf8(password), salt, 16384, 8, 1, 64);
-        return "scrypt$" + Bytes.hex(salt) + "$" + Bytes.hex(hash);
-    }
-
-    /** verifyPassword() from src/auth.ts. */
-    public static boolean verifyPassword(String password, String stored) {
-        String[] p = stored.split("\\$");
-        if (p.length != 3 || !"scrypt".equals(p[0])) return false;
-        byte[] want = Bytes.fromHex(p[2]);
-        byte[] got = scrypt(Bytes.utf8(password), Bytes.fromHex(p[1]), 16384, 8, 1, want.length);
-        return Bytes.equal(want, got);
-    }
-
     /** scrypt key derivation. */
-    public static byte[] scrypt(byte[] passwd, byte[] salt, int n, int r, int p, int dkLen) {
+    static byte[] scrypt(byte[] passwd, byte[] salt, int n, int r, int p, int dkLen) {
         if (n < 2 || (n & (n - 1)) != 0) throw new IllegalArgumentException("N moet een macht van 2 zijn");
         byte[] b = pbkdf2(passwd, salt, 1, p * 128 * r);
         int[] xy = new int[64 * r];
@@ -36,7 +15,7 @@ public final class Scrypt {
     }
 
     /** PBKDF2-HMAC-SHA256 on raw bytes. */
-    static byte[] pbkdf2(byte[] pw, byte[] salt, int iterations, int len) {
+    private static byte[] pbkdf2(byte[] pw, byte[] salt, int iterations, int len) {
         byte[] out = new byte[len];
         int blocks = (len + 31) / 32;
         for (int i = 1; i <= blocks; i++) {

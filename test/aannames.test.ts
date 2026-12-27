@@ -1,7 +1,6 @@
 /**
  * Snel beginnen met aannames: een gratis adres kan zonder meldadres (dat vraagt de deSEC-stap later zelf), en je
  * mailadres (het deel vóór de @) is later nog te wijzigen; het bewaarde inlogwachtwoord gaat mee naar het nieuwe adres.
- * De Java-kern doet hetzelfde (ConsoleApi.java, Extras.changeDomain).
  */
 import { test } from "node:test";
 import assert from "node:assert/strict";

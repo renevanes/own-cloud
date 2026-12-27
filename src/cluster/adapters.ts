@@ -1,7 +1,6 @@
 /**
  * Registry van aanbieders — de ENIGE plek waar aanbieders opgesomd worden. makeProvider, makeDns, de catalogus
- * (storeOffers / serverOffers / dnsOffers), fetchSizes, de beheerconsole en catalog.json voor de Android-app
- * worden hieruit afgeleid.
+ * (storeOffers / serverOffers / dnsOffers), fetchSizes, en de beheerconsole worden hieruit afgeleid.
  *
  * Een aanbieder toevoegen: maak src/cluster/adapters/<id>.ts met één `ProviderAdapter`, zet hem hieronder in de
  * lijst, en schrijf tests tegen een nagebootste API (zie PROVIDERS.md en test/adapters.test.ts).

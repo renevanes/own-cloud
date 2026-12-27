@@ -17,7 +17,7 @@
  *  - Mail van de Dienst via Scaleway Transactional Email: maildomein, SPF/DKIM/DMARC via de DNS-koppeling, SMTP.
  *  - Openprovider: het IP-adres van de server op de lijst, en controleren vanaf de server zelf.
  *
- * De Android-app doet hetzelfde in Java (android/core Benodigdheden.java); de JSON van de routes is gelijk.
+ * De Android-app draait deze code ook (telefoon.ts).
  */
 import crypto from "node:crypto";
 import type { AdminConfig } from "./vault.js";
@@ -28,7 +28,7 @@ import { temRecords, txtRecord } from "../tem.js";
 import { getAdapter } from "../cluster/adapters.js";
 import { OpenproviderApi, splitDomain } from "../cluster/adapters/openprovider.js";
 import { dohLookup, nsMatch, nsProvider } from "./doh.js";
-import { parsePhone, parseDnskey } from "../broker/provision.js";
+import { parsePhone, parseDnskey } from "../broker/houder.js";
 import * as voorwaarden from "./voorwaarden.js";
 import * as github from "./github.js";
 import * as G from "./gratis.js";

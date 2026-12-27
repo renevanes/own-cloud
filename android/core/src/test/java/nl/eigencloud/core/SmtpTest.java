@@ -37,23 +37,9 @@ public class SmtpTest {
             String b64 = data.substring(data.indexOf("\r\n\r\n") + 4).replaceAll("\\s", "");
             T.eq(text, Bytes.utf8(Bytes.fromBase64(b64)), "body decoded");
 
-            // Console mail step on an admin config (relay URL stored only when verify works).
-            Map<String, Object> c = Json.obj("appEnv", Json.obj("MAIL_FROM", "rene@vanes.nl"), "console", Json.obj("alertEmail", "melding@example.org"));
-            SmtpCheck.Relay bad = new SmtpCheck.Relay("127.0.0.1", plain, user, "fout", false);
-            T.throwsWith("Verbinden met 127.0.0.1 lukt niet: ", () -> SmtpCheck.configure(c, bad, " include:x ", false), "console mail step error message");
-            T.check(!Json.truthy(Json.path(c, "console", "mailRelay")), "relay not stored after failure");
-            T.eq("include:x", Json.str(c, "console", "spfExtra"), "spfExtra stored");
-            SmtpCheck.Relay good = new SmtpCheck.Relay("127.0.0.1", plain, user, pass, false);
-            T.check(SmtpCheck.configure(c, good, "", true, SmtpCheck.Security.NONE), "console mail step with test message");
-            T.eq("smtp://rene%40vanes.nl:geheim%20wachtwoord%2F%C3%A9@127.0.0.1:" + plain, Json.str(c, "console", "mailRelay"), "relay URL stored");
-            SmtpCheck.Relay noPass = new SmtpCheck.Relay("127.0.0.1", plain, user, "", false);
-            SmtpCheck.configure(c, noPass, "", false, SmtpCheck.Security.NONE);
-            T.check(true, "empty password reuses the stored one");
-            List<String> after = Files.readAllLines(new File(Json.str(info, "messages")).toPath());
-            T.eq(2, after.size(), "test message sent to alert address");
-            T.eq("[\"melding@example.org\"]", Json.stringify(Json.parseObject(after.get(1)).get("to")), "test message recipient");
-            SmtpCheck.configure(c, null, "", false);
-            T.eq("", Json.str(c, "console", "mailRelay"), "relay cleared");
+            // De brug voor de gedeelde code: alleen versleuteld, en een fout komt als tekst terug.
+            T.check(Json.str(Rekenbrug.mail("{\"url\":\"smtp://u:p@127.0.0.1:" + plain + "\"}"), "fout").contains("geen STARTTLS"), "bridge: never a password over a plain line");
+            T.eq("Ongeldig adres van de mailserver", Rekenbrug.mail("{\"url\":\"http://x\"}").get("fout"), "bridge: other address refused");
         });
     }
 }

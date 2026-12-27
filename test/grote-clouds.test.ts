@@ -1,6 +1,6 @@
 /**
  * AWS, Azure en Google Cloud tegen nagebootste API's (nooit tegen echte accounts). De nepservers controleren zelf of het
- * verzoek ondertekend is en of het token klopt. Dezelfde gevallen staan in Java in GroteCloudsTest.
+ * verzoek ondertekend is en of het token klopt.
  */
 import { test, afterEach } from "node:test";
 import assert from "node:assert/strict";

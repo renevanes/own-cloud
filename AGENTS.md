@@ -9,8 +9,9 @@ Dit bestand is voor iedereen die hier code wijzigt: Claude, OpenAI Codex, andere
 Eigen Cloud: mail, agenda en foto's in eigen beheer (vervanger van Gmail/Google Agenda/Google Foto's), verspreid over
 aanbieders in Europa. Onderdelen: de cloud zelf (`src/`, Node 26 + TypeScript + Fastify, SQLite met replicatie), de
 beheerconsole (`src/console` + `web-console/`), de Eigen Cloud Dienst voor aanbieders (`src/broker` + `web-dienst/`),
-de gratis-adressendienst (`src/adressen`) en de Android-app (`android/app`, Java zonder externe libraries; de
-Java-kern `android/core` doet in de app hetzelfde als de console in TypeScript). Achtergrond: README.md, ROLLEN.md,
+de gratis-adressendienst (`src/adressen`) en de Android-app (`android/app`, Java zonder externe libraries; de console
+in de app is dezelfde TypeScript-code, en de Java-kern `android/core` doet daar de kluis, het internet en het rekenen met sleutels voor).
+Achtergrond: README.md, ROLLEN.md,
 BROKER.md, PROVIDERS.md, TRUST.md, CLUSTER.md.
 
 ## Zo werk je naast anderen
@@ -104,7 +105,7 @@ en `kern/OVERSTAPPEN.md`.
 - Foutlogboek: `Foutlogboek.java` en `FoutTekst.java` gebruiken van de kern alleen het zuivere deel van `Logboek` (opmaak,
   opschonen, wat is nieuw). Versturen gaat naar de eigen cloud (`src/fouten.ts`), niet via de kern naar GitHub. Tests die de
   kern en Android-klassen nodig hebben staan in `android/app/src/jvmtest` en draaien mee in `android/kern-test.sh`.
-- `android/core` (Http, Json, DNS, GitHub, de kluis van de console) blijft van Eigen Cloud zelf.
+- `android/core` (Http, Json, de kluis van de console) blijft van Eigen Cloud zelf.
 
 ## Kwaliteitsregels
 
@@ -112,9 +113,10 @@ en `kern/OVERSTAPPEN.md`.
 - **Talen**: de webapp, de console, de app (ook Java), de Dienst en de berichten van de server zijn er in het Nederlands en Engels. Schrijf gewoon Nederlands in de code, draai `npm run taal -- bij` en vul
   de lege vertalingen in `taal/en/…` in; anders faalt `test/taal.test.ts`. Zinnen niet uit halve woorden opbouwen. Uitleg:
   `taal/LEESMIJ.md`.
-- **Console = app.** Wat je in `src/console` (TypeScript) wijzigt, hoort ook in `android/core` (Java): dezelfde
-  routes en exact dezelfde JSON, want beide gebruiken `web-console/` (elk scherm een eigen bestand; `stand.js` houdt bij wat de console weet). Gedeelde formaten staan in de
-  golden-tests (`scripts/golden.ts` ↔ `FormatsGoldenTest.java`).
+- **Console = app.** Alles in `src/console/routes` draait op de computer én in de app (gebundeld door `scripts/telefoonkern.mjs`, uitgevoerd door `JsKern.java` in een
+  webweergave zonder eigen internet): je schrijft het één keer. Gebruik daarin alleen wat `src/console/telefoon/` van Node nabootst; geen bestanden of processen.
+  Alleen de kluis is op beide plekken anders: `src/console/vault.ts` met `server.ts` op de computer, `Vault.java` met `ConsoleApi.java` in de app. Testen: `test/helpers/telefoonkern.ts`.
+  De schermen staan in `web-console/` (elk scherm een eigen bestand; `stand.js` houdt bij wat de console weet).
 - **Zwaar werk** (veel geheugen, processor of schijf, of een hulpprogramma) loopt altijd via `src/druk.ts` en `src/hulp.ts`, zodat het de cloud niet kan laten
   omvallen (CLUSTER.md, "Storingen").
 - **Grote clouds.** Eén trage vraag houdt iedereen op. Nieuw scherm of vaste ronde: `npx tsx scripts/proef-schermen.ts` opent alles met 60.000 mails en

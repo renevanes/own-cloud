@@ -29,7 +29,6 @@
  "Het meldadres is geen geldig e-mailadres": "The notification address is not a valid email address",
  "Kies voor meldingen een adres buiten je eigen domein, zodat een melding je ook bereikt als je mail stuk is": "Choose an address outside your own domain for notifications, so that one also reaches you if your mail is broken",
  "Er is al een kluis. Ontgrendel hem.": "There is already a vault. Unlock it.",
- "Er is al een kluis op deze computer": "There is already a vault on this computer",
  "De sleutel bestaat uit 64 tekens (0–9 en a–f)": "The key has 64 characters (0–9 and a–f)",
  "Vul eerst je e-mailadres in": "Fill in your email address first",
  "Log eerst in bij de dienst": "Sign in to the service first",

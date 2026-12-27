@@ -2,27 +2,21 @@
  * Alles regelen vanuit de console, zonder zelf accounts aan te maken:
  *  - gratis: een deSEC-account (open source, non-profit, Berlijn) met desgewenst een gratis naam.dedyn.io;
  *  - betaald: de Eigen Cloud Dienst (src/broker), die domein, servers, opslag en mail-relay centraal regelt.
- * De Android-app heeft dezelfde stappen in Java (android/core ConsoleApi).
  */
 import crypto from "node:crypto";
-import { readFileSync } from "node:fs";
 import type { AdminConfig } from "./vault.js";
 import { DEFAULT_POLICY, type Placement } from "../cluster/config.js";
 import { temRecords, subnameOf } from "../tem.js";
 import { scwApi } from "../cluster/providers.js";
 import { grens } from "../grens.js";
+import * as meegeleverd from "./meegeleverd.js";
 
 export const DESEC_URL = () => (process.env.EIGEN_DESEC_URL ?? "https://desec.io/api/v1").replace(/\/$/, "");
 /** Uit EIGEN_DIENST_URL, anders uit het bestand DIENST_URL in de repository (eerste regel zonder #). */
 export const DIENST_URL = () => (process.env.EIGEN_DIENST_URL || dienstFromFile()).replace(/\/$/, "");
 let dienstFile: string | null = null;
 function dienstFromFile() {
-  if (dienstFile === null) {
-    try {
-      const f = new URL("../../DIENST_URL", import.meta.url);
-      dienstFile = (readFileSync(f, "utf8").split("\n").map((l) => l.trim()).find((l) => l && !l.startsWith("#")) ?? "");
-    } catch { dienstFile = ""; }
-  }
+  dienstFile ??= meegeleverd.dienstUrl().split("\n").map((l) => l.trim()).find((l) => l && !l.startsWith("#")) ?? "";
   return dienstFile;
 }
 
@@ -483,7 +477,7 @@ export async function aanbieders(): Promise<Aanbieder[]> {
       if (r.ok) list = ((await r.json()) as Aanbieder[]).filter((a) => a && a.naam && a.url);
     } catch { /* geen internet: de meegeleverde lijst */ }
     if (!list.length) {
-      try { list = (JSON.parse(readFileSync(new URL("../../aanbieders.json", import.meta.url), "utf8")) as Aanbieder[]).filter((a) => a && a.naam && a.url); } catch { list = []; }
+      try { list = (JSON.parse(meegeleverd.aanbieders()) as Aanbieder[]).filter((a) => a && a.naam && a.url); } catch { list = []; }
     }
     aanbiedersCache = { at: Date.now(), from, list };
   }

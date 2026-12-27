@@ -37,7 +37,6 @@ test("lijst van aanbieders: standaard vooraan, alleen als hij antwoordt", { time
   process.env.EIGEN_VAULT = path.join(base, "kluis.json");
   delete process.env.EIGEN_DIENST_URL;
   const extras = await import("../src/console/extras.js");
-  // Zelfde lijst als in de Java-test (scripts/android-dienst.ts, /aanbieders-standaard.json).
   lijst = [{ naam: "Ander", url: "http://127.0.0.1:1" }, { naam: "Dienst Test", url: `${dienst.url}/`, land: "NL", standaard: true, adressen: "https://adressen.example" }, { naam: "Ook standaard", url: "http://127.0.0.1:2/", standaard: true }];
   extras.resetAanbiedersCache();
   const { buildConsole } = await import(`../src/console/server.js?aanbieders=${Date.now()}`);

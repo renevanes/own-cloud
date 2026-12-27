@@ -49,12 +49,6 @@ public final class Vault {
     /** The decrypted admin config (mutable; call {@link #save()} after changing it). Null when locked. */
     public Map<String, Object> config() { return config; }
 
-    /** Replaces the admin config (call {@link #save()} afterwards). */
-    public void setConfig(Map<String, Object> cfg) {
-        requireUnlocked();
-        this.config = cfg;
-    }
-
     /** PBKDF2-HMAC-SHA256 over the NFKC-normalized passphrase (UTF-8), 32 bytes. */
     public static byte[] deriveKey(String passphrase, byte[] salt, int iterations) {
         String norm = Normalizer.normalize(passphrase, Normalizer.Form.NFKC);
@@ -162,7 +156,7 @@ public final class Vault {
     public synchronized void save() throws IOException {
         requireUnlocked();
         Map<String, Object> f = Json.obj("v", 1L, "kdf", "pbkdf2", "iter", (long) iterations, "salt", Bytes.base64(salt),
-                "data", Bytes.base64(EigenCrypto.seal(key, Json.stringify(config), AAD)));
+                "data", Bytes.base64(EigenCrypto.seal(key, Bytes.utf8(Json.stringify(config)), AAD)));
         if (keyLock) f.put("lock", "herstelsleutel");
         File dir = file.getAbsoluteFile().getParentFile();
         if (dir != null) dir.mkdirs();

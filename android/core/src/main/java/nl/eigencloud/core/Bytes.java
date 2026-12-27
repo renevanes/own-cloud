@@ -36,20 +36,6 @@ public final class Bytes {
         return new String(c);
     }
 
-    /**
-     * Decodes hex like Node's {@code Buffer.from(s, "hex")}: stops at the first invalid pair and ignores a
-     * trailing odd nibble.
-     */
-    public static byte[] fromHex(String s) {
-        ByteArrayOutputStream out = new ByteArrayOutputStream(s.length() / 2);
-        for (int i = 0; i + 1 < s.length(); i += 2) {
-            int hi = Character.digit(s.charAt(i), 16), lo = Character.digit(s.charAt(i + 1), 16);
-            if (hi < 0 || lo < 0) break;
-            out.write(hi * 16 + lo);
-        }
-        return out.toByteArray();
-    }
-
     public static String base64(byte[] b) { return Base64.getEncoder().encodeToString(b); }
 
     public static byte[] fromBase64(String s) { return Base64.getDecoder().decode(s.trim()); }
