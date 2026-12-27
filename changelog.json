@@ -1,5 +1,18 @@
 [
   {
+    "version": "1.258",
+    "date": "2026-12-28",
+    "changes": [
+      "Nieuw scherm Toestellen bij je account: je ziet op welke telefoons en computers je bent ingelogd en sluit er een af. Dat toestel logt meteen uit en wist wat het van je cloud bewaarde.",
+      "Als eigenaar sluit je ook een toestel van een ander af, bijvoorbeeld van een medewerker die weggaat of een telefoon die kwijt is. In een bedrijf staat dat aan. Thuis kiest ieder zelf of jij de toestellen mag zien, en ouders zien die van hun kinderen.",
+      "Je ziet alleen welk toestel het is en op welke dag het voor het laatst is gebruikt. De ander leest in het postvak wie het afsloot.",
+      "Koppel je een cloud los van je telefoon, dan kun je hem nu meteen weer verbinden. Dat lukte eerst pas als je de app helemaal had afgesloten.",
+      "Bij de assistent blijft wat je typt bij \"Hoe jij schrijft\" staan, ook als het scherm net ververst.",
+      "Meer is nu een winkel met al je apps: bovenaan wat je hebt, eronder wat er nog bij kan, met per app een eigen pagina waar je hem toevoegt, in de balk zet of weghaalt",
+      "Instellingen heeft een eigen plek: achter het tandwiel bovenaan, en op de computer als eigen knop in de balk"
+    ]
+  },
+  {
     "version": "1.257",
     "date": "2026-12-27",
     "changes": [
