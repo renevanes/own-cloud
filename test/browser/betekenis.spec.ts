@@ -1,5 +1,6 @@
 /** Notities zoeken op betekenis: aanzetten onder het zoekveld, zoeken in andere woorden, en weer uitzetten. */
 import { test, expect, type Page } from "@playwright/test";
+import { schermen } from "../helpers/hoogte.js";
 
 const foto = async (page: Page, naam: string) => { if (process.env.SHOTS) await page.screenshot({ path: `${process.env.SHOTS}/${naam}.png` }); };
 test("telefoon: aanzetten, zoeken in andere woorden, en uitzetten", async ({ page, request }) => {
@@ -15,7 +16,7 @@ test("telefoon: aanzetten, zoeken in andere woorden, en uitzetten", async ({ pag
   await page.locator("#noteSearch").fill("een cadeau"); await expect(items).toHaveCount(1); await foto(page, "betekenis-aan");
   await page.evaluate(() => { location.hash = "#instellingen/notitiekeuzes"; }); await page.getByRole("link", { name: "Notities zoeken op betekenis" }).click();
   const scherm = page.locator('[data-sec="betekenis"].settings-sec'); await expect(scherm.getByRole("status")).toHaveText("Al je notities zijn gelezen."); await foto(page, "betekenis-scherm");
-  expect(await page.evaluate(() => document.documentElement.scrollHeight - innerHeight)).toBeLessThan(5);
+  expect(await schermen(page)).toBeLessThan(1.01);
   await scherm.getByRole("button", { name: "Uitzetten" }).click(); await expect(scherm.getByRole("button", { name: "Aanzetten" })).toBeVisible();
   expect(errors).toEqual([]);
 });

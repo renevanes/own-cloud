@@ -702,6 +702,7 @@ dialog::backdrop { background: rgb(8 16 13 / .45); }
 .opslag-delen b, .opslag-delen .deel { font-variant-numeric: tabular-nums; white-space: nowrap; }
 .opslag-delen .deel { width: 3em; text-align: right; color: var(--muted); }
 .opslag-delen .kosten-meter { height: 6px; margin: 5px 0 0; }
+.opslag-klein { margin: 0 0 12px; } .opslag-klein > summary { padding: 6px 0; color: var(--muted); font-size: 14px; cursor: pointer; }
 [data-sec="opslaggebruik"] .feature-list { max-width: 720px; }
 [data-sec="opslaggebruik"] .feature-list button.link.grow { min-width: 0; color: var(--text); text-decoration: none; overflow-wrap: anywhere; }
 /* Bewaking en beheer (features/bewaking.js) */
@@ -785,6 +786,7 @@ dialog::backdrop { background: rgb(8 16 13 / .45); }
 .howto { padding-left: 22px; margin: 0 0 18px; display: grid; gap: 6px; max-width: 62ch; }
 .howto a { color: var(--accent); }
 .dropzone { display: grid; place-items: center; gap: 4px; padding: 34px 20px; border: 2px dashed color-mix(in srgb, var(--accent) 45%, transparent); border-radius: var(--radius-l); background: var(--panel); text-align: center; cursor: pointer; }
+@media (max-width: 900px) { .dropzone { padding: 18px 14px; } .dz-sleep { display: none; } [data-sec="importeren"] > .row-actions { margin-top: 14px; } }
 .dropzone.over { background: var(--accent-soft); border-color: var(--accent); }
 .dz-title { font-size: var(--fs-1); font-weight: 600; }
 .uploads { list-style: none; padding: 0; margin: 16px 0; display: grid; gap: 8px; }
@@ -856,7 +858,12 @@ dialog::backdrop { background: rgb(8 16 13 / .45); }
   .sec-head { grid-template-columns: 1fr; }
   .sec-head button { grid-column: 1; grid-row: auto; justify-self: start; }
   .phone-grid { grid-template-columns: 1fr; }
-  .counters { grid-template-columns: 1fr; }
+  .counters { grid-template-columns: 1fr; gap: 0; }
+  .counters div { display: flex; gap: 12px; align-items: baseline; padding: 7px 0; background: none; border-radius: 0; font-size: 14px; } .counters div + div { border-top: 1px solid var(--line); }
+  .counters b { order: 1; margin-left: auto; font-size: 15px; }
+  .import-loopt > :is(.dropzone, details.fold, .row-actions, p) { display: none; }
+  .checklist { gap: 0; }
+  .checklist > .gezond-nu { margin-bottom: 16px; }
   .nodes-map-row { grid-template-columns: 1fr; }
   .node-map { max-width: 320px; }
   .records .rec { grid-template-columns: 1fr auto; }
@@ -999,7 +1006,8 @@ details.fold[open] > summary { margin-bottom: 4px; }
 details.fold > summary::after { content: ""; flex: none; margin: 0 6px 0 auto; width: 8px; height: 8px; border: solid var(--muted); border-width: 0 2px 2px 0; transform: rotate(45deg); }
 details.fold > summary:has(.fold-state)::after { margin-left: 10px; }
 details.fold[open] > summary::after { transform: rotate(-135deg); }
-.regel summary small { display: block; font-weight: 400; color: var(--muted); margin-top: 2px; } .regel form { display: grid; gap: 12px; padding-bottom: 14px; } .regel-vak > .regel { margin-left: 14px; }
+.regel > summary { gap: 10px; padding: 3px 0; } [data-lijst] + details.fold { border-top: 0; } details.regel .error:empty { display: none; }
+.regel summary small { display: block; font-weight: 400; color: var(--muted); margin-top: 2px; } .regel form { display: grid; gap: 12px; padding-bottom: 14px; } :is(.regel-vak > :is(.regel, .regel-vak, [data-mij]), .fold-onder) { margin-left: 14px; }
 details.fold[open] { padding-bottom: 14px; }
 
 /* Foutlogboek */

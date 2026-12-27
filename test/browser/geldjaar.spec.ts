@@ -1,4 +1,5 @@
 import { test, expect } from "@playwright/test";
+import { schermen } from "../helpers/hoogte.js";
 
 test("je jaar op één telefoonscherm, met per klant wat hij opleverde", async ({ page, request }) => {
   const fouten: string[] = []; page.on("pageerror", (e) => fouten.push(e.message)); const jaar = new Date().getFullYear() - 1;
@@ -11,7 +12,7 @@ test("je jaar op één telefoonscherm, met per klant wat hij opleverde", async (
   await page.setViewportSize({ width: 390, height: 780 }); const foto = async (n: string) => { if (process.env.KIJK) { await page.waitForTimeout(300); await page.screenshot({ path: `${process.env.KIJK}/j-${n}.png` }); } };
   await page.goto("/#werk/geld"); await page.locator("#password").fill("browser-test-password"); await page.locator("#loginForm button.primary").click(); await foto("geld"); await page.locator('[data-gdoe="jaar"]').click();
   await expect(page.locator("#werkTitel")).toHaveText("Je jaar"); if (!(await page.locator("#jaarCijfers").textContent())!.includes("5.000")) await page.locator('[data-jgaat="-1"]').click();
-  await expect(page.locator("#jaarCijfers")).toContainText("5.000"); await expect(page.locator("#jaarLijst")).toContainText("Uren zonder factuur"); await foto("jaar"); expect(await page.evaluate(() => document.documentElement.scrollHeight <= innerHeight + 1)).toBe(true);
+  await expect(page.locator("#jaarCijfers")).toContainText("5.000"); await expect(page.locator("#jaarLijst")).toContainText("Uren zonder factuur"); await foto("jaar"); expect(await schermen(page)).toBeLessThan(1.01);
   await page.locator('[data-jdoe="klanten"]').click(); await expect(page.locator("#jaarKlanten")).toContainText("betaalt in 12 dagen"); await expect(page.locator("#jaarKlanten")).toContainText("250,00 per uur"); await foto("klanten");
   await page.locator("#jaarKlanten [data-klant]").click(); await expect(page.locator("#werkTitel")).toHaveText("Bakkerij Jansen"); expect(fouten).toEqual([]);
 });

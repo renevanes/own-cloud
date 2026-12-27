@@ -22,7 +22,7 @@ import { resourceAccess } from "../delen/toegang.js";
 
 export const SAMEN_FEATURE = "samen-plannen-v1";
 registreerSoort({ id: "agenda.vrijbezet", onderdeel: "agenda", naam: "Iemand wil een afspraak met je plannen", uitleg: "En vraagt of je laat zien wanneer je bezet bent." });
-registreerInstelling({ id: "vrij-bezet", naam: "Laten zien wanneer je bezet bent", uitleg: "Anderen in deze cloud zien dan de tijden, nooit wat er in je agenda staat.", soort: "aan", standaard: false });
+registreerInstelling({ id: "vrij-bezet", naam: "Laten zien wanneer je bezet bent", uitleg: "Anderen in deze cloud zien dan de tijden, nooit wat er in je agenda staat.", soort: "aan", vak: "delen", standaard: false });
 
 const MIN = 60_000, DAG = 864e5, MAX_RUIMTES = 200, PER_DAG = 3, HOOGUIT = 12, VOORUIT = 400 * DAG;
 const fout = (code: number, tekst: string) => Object.assign(new Error(tekst), { statusCode: code });

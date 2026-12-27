@@ -84,7 +84,7 @@ const geldtVoor = (i: Instelling, userId: number) => !i.elders && !i.alleenCloud
 export const heeftRegels = (userId: number) => alleInstellingen().some((i) => geldtVoor(i, userId));
 
 /** De teksten komen uit de code, dus ze kunnen helemaal in de taal van de lezer. */
-const toon = (i: Instelling, t: (s: string) => string) => ({ id: i.id, naam: t(i.naam), uitleg: t(i.uitleg), soort: i.soort, keuzes: i.keuzes?.map(([k, n]) => [k, t(n)]) ?? null, standaard: i.standaard, alleenBeheer: !!i.alleenBeheer, elders: !!i.elders, alleenCloud: !!i.alleenCloud, vak: i.vak ?? null });
+const toon = (i: Instelling, t: (s: string) => string) => ({ id: i.id, naam: t(i.naam), uitleg: t(i.uitleg), soort: i.soort, keuzes: i.keuzes?.map(([k, n]) => [k, t(n)]) ?? null, standaard: i.standaard, alleenBeheer: !!i.alleenBeheer, elders: !!i.elders, alleenCloud: !!i.alleenCloud, vak: i.vak ?? null, pakket: i.pakket ? t(i.pakket) : null });
 const inTaal = (req: FastifyRequest) => { const taal = taalVan(req); return (s: string) => vertaalBericht(taal, s, { los: true }); };
 const waarde = {}; // wat kan, hangt van de instelling af: past()
 export function beleidRoutes(app: FastifyInstance) {

@@ -12,7 +12,7 @@ const VEGEN = [["archive", "Archiveren"], ["trash", "Verwijderen"], ["gelezen", 
  * in Mail wil wijzigen, zet hem hier en in src/mail/gedrag.ts bij; de rest van de app vraagt het met `is` of een van de functies.
  */
 export function createMailgedrag({ api, esc, me, section, lijst, ververs }, delen) {
-  const root = section("mailgedrag", "Hoe Mail werkt"), fold = { open: "Lezen" }, reader = document.querySelector("#reader");
+  const root = section("mailgedrag", "Hoe Mail werkt"), fold = {}, reader = document.querySelector("#reader");
   let wacht;
 
   // ───────── Het scherm ─────────

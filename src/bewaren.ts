@@ -16,7 +16,7 @@ registreerInstelling({ id: "meldingen-bewaren", naam: "Hoe lang meldingen in de 
 registreerInstelling({ id: "cloudlogboek", naam: "Hoe lang het logboek van de cloud blijft", uitleg: "Wie wat wijzigde aan de cloud. Voor een bedrijf kan langer nodig zijn.",
   soort: "getal", vak: "bewaren", standaard: 365, alleenCloud: true, keuzes: [[365, "Een jaar"], [730, "Twee jaar"], [1095, "Drie jaar"], [1825, "Vijf jaar"]] });
 registreerInstelling({ id: "link-duur", naam: "Hoe lang een nieuwe link werkt", uitleg: "Dit staat klaar als je iets met een link deelt. Per link kun je iets anders kiezen.",
-  soort: "getal", standaard: 7, strengst: kortst, keuzes: [[1, "1 dag"], [7, "7 dagen"], [30, "30 dagen"], [90, "90 dagen"]] });
+  soort: "getal", vak: "delen", standaard: 7, strengst: kortst, keuzes: [[1, "1 dag"], [7, "7 dagen"], [30, "30 dagen"], [90, "90 dagen"]] });
 registreerInstelling({ id: "mail-per-uur", naam: "Mail naar buiten per uur", uitleg: "Zoveel ontvangers buiten je cloud mag iemand hooguit per uur mailen. Lager beperkt de schade als een account gestolen wordt.",
   soort: "getal", vak: "server", standaard: 100, alleenCloud: true, keuzes: [[10, "10 ontvangers"], [25, "25 ontvangers"], [50, "50 ontvangers"], [100, "100 ontvangers"]] });
 registreerInstelling({ id: "mail-per-dag", naam: "Mail naar buiten per dag", uitleg: "Zoveel ontvangers buiten je cloud mag iemand hooguit per dag mailen.",
