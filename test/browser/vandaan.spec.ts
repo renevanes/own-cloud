@@ -8,6 +8,10 @@ test("Waar kom je vandaan: Dropbox koppelen, en contacten uit een lijst van Outl
   await expect(scherm.locator("[data-van]")).toHaveCount(8); await expect.poll(() => page.locator("#schermTitel").evaluate((t) => t.scrollWidth <= t.clientWidth)).toBe(true); await foto("diensten");
   await scherm.locator("[data-van=google]").click(); await expect(van.locator("[data-wat]")).toHaveCount(5); await foto("google"); await page.goBack(); await expect(van).toBeHidden(); await expect(page).toHaveURL(/#instellingen\/vandaan$/);
 
+  // Zolang Eigen Cloud niet bij Microsoft en Dropbox is aangemeld, staat er eerlijk dat het nog niet kan. Wat wel kan staat bovenaan.
+  await expect(scherm.locator("[data-van=dropbox]")).toContainText("Kan nog niet"); await expect(scherm.locator("[data-van=microsoft]")).toContainText("Nu alleen agenda's via je telefoon"); await scherm.locator("[data-van=microsoft]").click();
+  await expect(van.locator("[data-wat]").filter({ hasText: "Kan nog niet" })).toHaveCount(3); await expect(van.locator("[data-wat]").first()).toContainText("Agenda's zonder inloggen"); await foto("microsoft-nog-niet"); await page.goBack(); await expect(van).toBeHidden();
+
   // Dropbox: van hier naar het scherm waar je hem koppelt, tot de bestanden binnen zijn.
   await scherm.locator("[data-van=dropbox]").click(); await van.locator("[data-wat]").click(); await expect(page).toHaveURL(/#instellingen\/opslagdienst$/);
   await opslag.locator("[data-koppel]").click(); await dlg.locator("[data-dienst=dropbox]").click(); await expect(kop.locator(".howto li")).toHaveCount(3); await expect(kop.locator("button.primary")).toBeHidden(); await foto("dropbox-stappen"); await kop.locator("[data-app] summary").click(); await foto("dropbox-stappen-open");
