@@ -13,7 +13,7 @@ test("een bedrijf inrichten, van de stappen tot delen namens een groep", async (
   await page.setViewportSize({ width: 390, height: 780 }); await login(page); await stuur(page, "PUT", "/api/gebruik", { soort: "bedrijf" });
   const tim = (await stuur(page, "POST", "/api/users", { name: "Tim", localpart: "tim", password: "tim-password" })).user.id;
   const groep = (await stuur(page, "POST", "/api/groepen", { naam: "Verkoop", soort: "team", leden: [{ id: 1, beheer: true }], delen: ["file", "tasklist"] })).id;
-  await page.goto("/#instellingen/mijncloud"); await page.reload(); await page.locator('a[href="#instellingen/bedrijfinrichten"]:visible').click();
+  await page.goto("/#instellingen/inrichtcloud"); await page.reload(); await page.locator('a[href="#instellingen/bedrijfinrichten"]:visible').click();
   const sec = page.locator('.settings-sec[data-sec="bedrijfinrichten"]'); await expect(sec).toContainText("Nog 6 stappen"); await beeld(page, "stappen");
   await sec.locator('[data-over="inloggen"]').click(); await expect(sec).toContainText("Nog 5 stappen"); await expect(sec).toContainText("Overgeslagen");
 

@@ -24,10 +24,7 @@
  "Alles downloaden in één bestand": "Download everything in one file",
  "Nog een cloud, of zelf aanbieder worden": "Another cloud, or become a provider",
  "Mensen": "People",
- "Wie erin mag en hoeveel ruimte": "Who has access and how much space",
  "Servers en aanbieders": "Servers and providers",
- "Back-ups en updates": "Backups and updates",
- "Testen, bijwerken en laten slapen": "Test, update and put to sleep",
  "Mailadres en verzenden": "Email address and sending",
  "Bewaking": "Monitoring",
  "Iemand toevoegen of verwijderen": "Add or remove someone",
@@ -174,5 +171,14 @@
  "Wie het overneemt als jij weg bent": "Who takes over when you're away",
  "Starten, slapen en sleutels": "Starting, sleeping and keys",
  "Nieuwe bestanden komen vanzelf mee": "New files come along by themselves",
- "Nieuw adres, of je oude mail erbij": "New address, or add your old mail"
+ "Nieuw adres, of je oude mail erbij": "New address, or add your old mail",
+ "Gebruikers, groepen en gasten": "Users, groups and guests",
+ "Veiligheid en toegang": "Security and access",
+ "Regels, inloggen en wie erbij mag": "Rules, signing in and who has access",
+ "Inrichten": "Arrange",
+ "Domein en mail": "Domain and mail",
+ "Je domein, adressen en verzenden": "Your domain, addresses and sending",
+ "Onderhoud en back-ups": "Maintenance and backups",
+ "Bewaken, bijwerken en back-ups": "Monitoring, updating and backups",
+ "Soort gebruik en huisstijl": "Type of use and house style"
 }
