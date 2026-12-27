@@ -124,6 +124,7 @@ export function createBestanden({ api, esc, me, offline, mailen, akkoord, bijlag
         bewerkbaar(f) ? act("foto", "weergave", "Foto bewerken") : "",
         f.isMap || !offline.can() ? "" : offline.has(f.id) ? act("forget", "offline", "Niet meer offline bewaren") : act("keep", "offline", "Offline bewaren"),
         st.offline || st.trash || !(st.shared || f.map === null) ? "" : omgevingen().regel("bestand", f.id, f.omgeving),
+        st.offline || st.trash || st.shared || f.map === null || st.from || !omgevingen().meer() ? "" : act("omgeving", "wissel", "Naar een andere omgeving"),
         ...(st.offline || st.from?.schrijven === false ? [] : st.shared ? [f.beheer ? act("share", "delen", "Delen") : "", f.delen ? act("leave", "sluit", "Niet meer met mij delen", "danger") : ""] : [st.from && !st.from.beheer || f.kluis || st.kluismap ? "" : act("share", "delen", "Delen"), act("rename", "schrijf", "Naam wijzigen"), f.isMap ? "" : act("versions", "klok", "Oude versies"), st.from ? "" : act("plek", "opslag", "Waar het bewaard wordt"), bewerken.kanSjabloon(f) ? act("template", "kopieer", "Bewaren als sjabloon") : "", f.isMap || !me().onderdelen?.includes("team") ? "" : act("akkoord", "goed", "Akkoord vragen"), act("move", "map-in", "Verplaatsen"), st.from || st.kluismap ? "" : kluisActies(f, me()?.onderdelen?.includes("formulieren")), act("trash", "prullenbak", "Naar de prullenbak", "danger")])].join("")}</ul><p class="error" role="alert"></p>`);
     $("ul", dialog).onclick = async (e) => {
       const a = e.target.closest("[data-act]")?.dataset.act; if (!a) return;
@@ -131,7 +132,7 @@ export function createBestanden({ api, esc, me, offline, mailen, akkoord, bijlag
         if (a === "rename") return ask("Naam wijzigen", "Nieuwe naam", f.naam, "Opslaan", (naam) => api(`/api/bestanden/${f.id}`, { method: "PATCH", body: { naam } }));
         if (a === "move") return move(f, st.from ? st.path[0].id : null);
         if (a === "share") return share({ ...f, soort: undefined, van: f.eigenaar ?? st.from?.naam });
-        if (a === "omgeving") { dialog.close(); return omgevingen().kiesVoor("bestand", f.id, f.naam, f.omgeving, async () => { omgevingen().sluit(); await load(); }); }
+        if (a === "omgeving") { dialog.close(); return omgevingen().kiesVoor("bestand", f.id, f.naam, f.map === null || st.shared ? f.omgeving : null, load, f.isMap ? "map" : undefined); }
         if (a === "inzien") { dialog.close(); return go(f.id); }
         if (a === "versions") return versies(f);
         if (a === "plek") return opslagplek(f);

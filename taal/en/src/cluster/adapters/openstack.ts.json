@@ -1,0 +1,21 @@
+{
+ "{0}: het adres om in te loggen klopt niet": "{0}: the sign-in address is not valid",
+ "{0}: het adres moet met https:// beginnen": "{0}: the address must start with https://",
+ "{0} herkent deze gegevens niet. Kijk de gebruikersnaam, het wachtwoord en het project na.": "{0} does not recognize these details. Check the user name, the password and the project.",
+ "{0}: inloggen lukt nu niet (fout {1}{2})": "{0}: signing in does not work right now (error {1}{2})",
+ "{0}: deze gebruiker hoort niet bij dit project": "{0}: this user does not belong to this project",
+ "{0} kent de locatie {1} niet": "{0} does not know the location {1}",
+ "{0}: je account zit aan zijn grens. Vraag daar om meer ruimte{1}.": "{0}: your account has reached its limit. Ask them for more room{1}.",
+ "{0}: deze gebruiker mag dit niet{1}": "{0}: this user is not allowed to do this{1}",
+ "{0}: {1} is er niet in {2}": "{0}: {1} is not available in {2}",
+ "{0}: het netwerk {1} bestaat niet in {2}": "{0}: the network {1} does not exist in {2}",
+ "{0}: er is in {1} geen netwerk naar internet": "{0}: there is no network to the internet in {1}",
+ "{0}: het opstartscript is te groot": "{0}: the startup script is too large",
+ "{0}: de server kon niet starten{1}": "{0}: the server could not start{1}",
+ "{0}: het starten van de server duurt te lang": "{0}: starting the server takes too long",
+ "{0}: de server kreeg geen adres op internet": "{0}: the server did not get an address on the internet",
+ "{0} geeft hier geen formaten": "{0} does not offer any sizes here",
+ "; prijzen geeft deze aanbieder niet door": "; this provider does not pass on prices",
+ "Deze gebruiker mag alleen kijken. Geef hem de rol member in het project.": "This user can only look. Give it the member role in the project.",
+ "{0} laat je verbruik alleen in het eigen controlepaneel zien, niet aan andere programma's. Je cloud rekent het daarom zelf uit.": "{0} only shows your usage in its own control panel, not to other programs. So your cloud works it out itself."
+}

@@ -1,7 +1,8 @@
 name: Live-test bij een aanbieder
 # Met de hand te starten (Actions → Live-test bij een aanbieder → Run workflow). Gebruikt de sleutel uit de
 # repository-secrets (Settings → Secrets and variables → Actions): UPCLOUD_TOKEN, HCLOUD_TOKEN, AWS_ACCESS_KEY_ID en
-# AWS_SECRET_ACCESS_KEY, AZURE_TENANT_ID, AZURE_CLIENT_ID, AZURE_CLIENT_SECRET en AZURE_SUBSCRIPTION_ID, GOOGLE_SERVICE_ACCOUNT.
+# AWS_SECRET_ACCESS_KEY, AZURE_TENANT_ID, AZURE_CLIENT_ID, AZURE_CLIENT_SECRET en AZURE_SUBSCRIPTION_ID, GOOGLE_SERVICE_ACCOUNT,
+# TRANSIP_PROJECT, TRANSIP_USERNAME en TRANSIP_PASSWORD, LEASEWEB_CUSTOMER, LEASEWEB_PROJECT, LEASEWEB_USERNAME en LEASEWEB_PASSWORD.
 # Eerst alleen lezen (scripts/live-check.ts); met "server" ook één server maken en weer weghalen
 # (scripts/live-server.ts, kleinste formaat, een paar cent). Geheimen worden nooit afgedrukt.
 on:
@@ -10,7 +11,7 @@ on:
       aanbieder:
         description: "Aanbieder"
         type: choice
-        options: [upcloud, hetzner, aws, azure, google]
+        options: [upcloud, hetzner, transip, leaseweb, aws, azure, google]
         default: upcloud
       regio:
         description: "Regio (leeg = de eerste, bij UpCloud Amsterdam)"
@@ -63,6 +64,13 @@ jobs:
           AZURE_CLIENT_SECRET: ${{ secrets.AZURE_CLIENT_SECRET }}
           AZURE_SUBSCRIPTION_ID: ${{ secrets.AZURE_SUBSCRIPTION_ID }}
           GOOGLE_SERVICE_ACCOUNT: ${{ secrets.GOOGLE_SERVICE_ACCOUNT }}
+          TRANSIP_PROJECT: ${{ secrets.TRANSIP_PROJECT }}
+          TRANSIP_USERNAME: ${{ secrets.TRANSIP_USERNAME }}
+          TRANSIP_PASSWORD: ${{ secrets.TRANSIP_PASSWORD }}
+          LEASEWEB_CUSTOMER: ${{ secrets.LEASEWEB_CUSTOMER }}
+          LEASEWEB_PROJECT: ${{ secrets.LEASEWEB_PROJECT }}
+          LEASEWEB_USERNAME: ${{ secrets.LEASEWEB_USERNAME }}
+          LEASEWEB_PASSWORD: ${{ secrets.LEASEWEB_PASSWORD }}
         run: npm run live-check -- "$AANBIEDER"
       - name: Servers van Mijn cloud bekijken (alleen lezen)
         if: ${{ inputs.stand }}
@@ -82,6 +90,13 @@ jobs:
           AZURE_CLIENT_SECRET: ${{ secrets.AZURE_CLIENT_SECRET }}
           AZURE_SUBSCRIPTION_ID: ${{ secrets.AZURE_SUBSCRIPTION_ID }}
           GOOGLE_SERVICE_ACCOUNT: ${{ secrets.GOOGLE_SERVICE_ACCOUNT }}
+          TRANSIP_PROJECT: ${{ secrets.TRANSIP_PROJECT }}
+          TRANSIP_USERNAME: ${{ secrets.TRANSIP_USERNAME }}
+          TRANSIP_PASSWORD: ${{ secrets.TRANSIP_PASSWORD }}
+          LEASEWEB_CUSTOMER: ${{ secrets.LEASEWEB_CUSTOMER }}
+          LEASEWEB_PROJECT: ${{ secrets.LEASEWEB_PROJECT }}
+          LEASEWEB_USERNAME: ${{ secrets.LEASEWEB_USERNAME }}
+          LEASEWEB_PASSWORD: ${{ secrets.LEASEWEB_PASSWORD }}
         run: npm run live-server -- "$AANBIEDER" "$REGIO"
       - name: Beveiliging van een echte server nakijken
         if: ${{ inputs.beveiliging }}

@@ -13,6 +13,7 @@ interface Kind { lijst: (me: number) => Ding[]; mag?: (me: number, id: number | 
 const gedeeld = (kind: string) => `(SELECT resource_id FROM resource_shares WHERE kind = '${kind}' AND member_id = ? AND status = 'accepted')`;
 export const DINGEN: Record<DingSoort, Kind> = {
   postvak: { lijst: (me) => mijnPostvakken(me).map((id) => ({ id, naam: id === me ? "Mijn postvak" : postvak(id)?.name ?? "", eigenaar: id })) },
+  gesprek: { lijst: () => [], mag: (me, id) => mijnPostvakken(me).includes(Number(String(id).split(":")[0])) },
   agenda: {
     lijst: (me) => (db.prepare(`SELECT id, name AS naam, user_id AS eigenaar, id IN (SELECT calendar_id FROM agenda_volgen) AS volgt FROM calendars WHERE user_id = ? OR id IN ${gedeeld("calendar")} ORDER BY user_id != ?, id`)
       .all(me, me, me) as (Ding & { volgt: number })[]).map(({ volgt, ...a }) => ({ ...a, nieuw: a.eigenaar === me && !volgt })),

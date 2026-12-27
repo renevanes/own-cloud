@@ -65,6 +65,8 @@ export function createContacts({ api, esc, melding, post }, delen) {
   const boekVak = document.createElement("div"); boekVak.className = "contact-boek"; nog.after(boekVak);
   const adressen = meer.querySelector(".contact-adressen");
   const weg = document.createElement("button"); weg.type = "button"; weg.className = "ghost danger"; weg.textContent = "Verwijderen"; weg.hidden = true; form.querySelector("#contactBestand").before(weg);
+  const naar = document.createElement("span"); weg.after(naar);
+  naar.onclick = (e) => { const c = e.target.closest("[data-naar]") && rows.find((r) => r.id === form.elements.id.value); if (c) delen.verplaatsen.kies("contact", c.id, { naam: c.name, nu: delen.omgevingen.van("adresboek", c.boek ?? 0)?.id, vast: !!c.kijken, form, klaar: (o) => { if (o) { form.reset(); edit(false); } return load(); } }); };
   weg.onclick = async () => { const c = rows.find((r) => r.id === form.elements.id.value); if (c && await verwijder(c)) { form.reset(); edit(false); } };
   form.addEventListener("click", (e) => {
     const b = e.target.closest("button"); if (!b) return;
@@ -164,7 +166,7 @@ export function createContacts({ api, esc, melding, post }, delen) {
     form.classList.toggle("kijken", kijk);
     for (const el of form.querySelectorAll("input, select, textarea")) el.disabled = kijk;
     for (const el of [form.querySelector("button.primary"), nog, ...form.querySelectorAll("[data-rij-weg], [data-nog-adres]")]) el.hidden = kijk;
-    foto.alleenKijken(kijk); weg.hidden = kijk || !form.elements.id.value;
+    foto.alleenKijken(kijk); weg.hidden = kijk || !form.elements.id.value; naar.innerHTML = form.elements.id.value ? delen.verplaatsen.knop(false, form) : "";
     if (kijk) status.textContent = "Dit contact mag je alleen bekijken.";
   }
   /** Vanuit zoeken: haal de nieuwste versie op en open dit contact. */

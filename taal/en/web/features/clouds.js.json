@@ -35,5 +35,12 @@
  "Je koos bij Profiel om deze aanbieder alleen voor opslag te gebruiken.": "In Profile you chose to use this provider for storage only.",
  "{0} <a>Aanpassen</a>": "{0} <a>Change</a>",
  "Bezig met controleren…": "Checking…",
- "<a>Servers</a> · <a>Profiel</a> ·": "<a>Servers</a> · <a>Profile</a> ·"
+ "<a>Servers</a> · <a>Profiel</a> ·": "<a>Servers</a> · <a>Profile</a> ·",
+ "Vul bij Aanpassen nog in welke locaties er zijn.": "Under Edit, enter which locations there are.",
+ "Gekoppeld in de app": "Linked in the app",
+ "Wordt nog gevuld": "Still being filled",
+ "Back-up {0}": "Backup {0}",
+ "Deze back-up niet meer gebruiken? Wat er staat blijft bij de aanbieder staan tot je het daar zelf weghaalt.": "Stop using this backup? What is there stays with the provider until you remove it there yourself.",
+ "De back-up is losgekoppeld.": "The backup is unlinked.",
+ "Aanpassen": "Edit"
 }

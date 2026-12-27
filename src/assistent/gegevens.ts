@@ -11,6 +11,7 @@ import { mijnPostvakken } from "../postvakken/toegang.js";
 import { herkendeTekst } from "../bestanden/scannen.js";
 import { kijker, zoekWijzer } from "../wegwijzer/index.js";
 import { inOmgevingSql, omgevingen } from "../omgevingen/index.js";
+import { mailHierSql } from "../omgevingen/gesprek.js";
 import { inZaak } from "../omgevingen/zaken.js";
 import { bijlageBij, fotoHier, plat, zoekIn, type Zoekresultaat } from "../zoeken.js";
 import { vertaalBericht } from "../taal/berichten.js";
@@ -146,7 +147,7 @@ export function verzamel(me: number, vraag: string, o: { tz: string; ruimte: num
       bron: { soort: "mail" as const, id: m.id, titel: m.subject || zeg("(geen onderwerp)"), datum: m.date } };
   };
   if (mag.has("mail") && /\b(e?-?mails?|mailtjes?|berichten|bericht|inbox|postvak|ongelezen|gemaild|gestuurd|geschreven)\b/.test(v) && (!woorden.length || /\b(ongelezen|nieuwe|laatste|vandaag)\b/.test(v))) {
-    const rijen = db.prepare(`SELECT ${POST} FROM messages WHERE user_id IN (${(o.omgeving ? mijnPostvakken(me) : [Number(me)]).join(",")}) AND ${inOmgevingSql(me, o.omgeving, "postvak", "messages.user_id", "messages.user_id")} AND folder = 'inbox' ORDER BY is_read, date DESC LIMIT 8`).all() as Post[];
+    const rijen = db.prepare(`SELECT ${POST} FROM messages WHERE user_id IN (${(o.omgeving ? mijnPostvakken(me) : [Number(me)]).join(",")}) AND ${mailHierSql(me, o.omgeving, mijnPostvakken(me))} AND folder = 'inbox' ORDER BY is_read, date DESC LIMIT 8`).all() as Post[];
     rijen.forEach((m, i) => erbij("mail", m.id, () => post(m, 4 - i / 10, 140)));
   }
 

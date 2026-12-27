@@ -1,7 +1,8 @@
 /**
  * Hoe je een aanbieder instelt, in stappen met een link, voor het scherm "Mijn clouds" (web/features/clouds.js). De sleutel is de id
  * van de adapter (src/cluster/adapters.ts); test/clouds.test.ts faalt als er een aanbieder bij komt zonder stappen.
- * Knoppen en menu's staan er zoals de aanbieder ze noemt. Nagekeken bij Hetzner, UpCloud, Exoscale, OVHcloud en Azure op 24-12-2026.
+ * Knoppen en menu's staan er zoals de aanbieder ze noemt. Nagekeken bij Hetzner, UpCloud, Exoscale, OVHcloud en Azure op 24-12-2026, bij
+ * TransIP en Leaseweb op 27-12-2026.
  * De laatste stap (de sleutel invullen) zet het scherm er zelf bij.
  */
 export const STAPPEN = {
@@ -34,6 +35,18 @@ export const STAPPEN = {
     { tekst: "Maak de sleutels. De juiste rechten staan al ingevuld. Kies een geldigheid zonder einddatum.", naam: "Sleutels maken bij OVHcloud", url: "https://eu.api.ovh.com/createToken/?GET=/cloud/project/*&POST=/cloud/project/*/instance&DELETE=/cloud/project/*/instance/*&GET=/domain/zone/*&POST=/domain/zone/*&DELETE=/domain/zone/*/record/*" },
     { tekst: "Je krijgt drie sleutels: application key, application secret en consumer key. Kopieer ze alle drie." },
   ],
+  transip: [
+    { tekst: "Maak een account en bestel een OpenStack-project, alleen voor je cloud. Je betaalt per uur wat je gebruikt.", naam: "Public Cloud bij TransIP", url: "https://www.transip.nl/public-cloud/" },
+    { tekst: "Kies in het controlepaneel OpenStack, dan Users, en maak een gebruiker voor je cloud." },
+    { tekst: "Open het project en kies Grant access. Geef de nieuwe gebruiker daar toegang." },
+    { tekst: "Log met die gebruiker in bij Horizon. Kies API Access en dan View Credentials. Daar staan het project-ID en de gebruikersnaam." },
+  ],
+  leaseweb: [
+    { tekst: "Maak een account en bestel Public Cloud. Je betaalt per uur wat je gebruikt.", naam: "Public Cloud bij Leaseweb", url: "https://www.leaseweb.com/en/products-services/cloud/public-cloud" },
+    { tekst: "Kies in het klantenportaal Public Cloud en dan Settings. Maak bij Projects een project, alleen voor je cloud.", naam: "Klantenportaal van Leaseweb", url: "https://secure.leaseweb.com" },
+    { tekst: "Maak bij Users een gebruiker en voeg hem toe aan dat project." },
+    { tekst: "Klik rechtsboven op je naam. Onder je bedrijfsnaam staat je klantnummer." },
+  ],
   aws: [
     { tekst: "Maak een account en voeg een betaalmethode toe.", naam: "Amazon Web Services", url: "https://aws.amazon.com/" },
     { tekst: "Maak bij IAM een gebruiker met het beleid AmazonEC2FullAccess. Gebruik nooit de sleutel van je hoofdaccount.", naam: "IAM bij AWS", url: "https://console.aws.amazon.com/iam/" },
@@ -59,5 +72,19 @@ export const STAPPEN = {
   openprovider: [
     { tekst: "Je domein moet bij Openprovider staan.", naam: "Openprovider", url: "https://www.openprovider.com" },
     { tekst: "Zet bij Account, Contactpersonen, je naam, API de API-toegang aan." },
+  ],
+};
+
+/** Voor een aanbieder die de eigenaar zelf toevoegde. */
+export const STAPPEN_ZELF = {
+  wachtwoord: [
+    { tekst: "Maak bij de aanbieder een project, alleen voor je cloud. Je cloud mag daar servers maken en weghalen." },
+    { tekst: "Maak een gebruiker die alleen in dat project mag. Kopieer de gebruikersnaam en het wachtwoord." },
+    { tekst: "Zoek het adres om in te loggen op. Het staat in het RC-bestand (openrc) dat je bij API Access kunt ophalen, achter OS_AUTH_URL." },
+  ],
+  sleutel: [
+    { tekst: "Maak bij de aanbieder een project, alleen voor je cloud. Je cloud mag daar servers maken en weghalen." },
+    { tekst: "Kies Identity, Application Credentials, en maak een sleutel. Kopieer het ID en het geheim. Het geheim zie je maar één keer." },
+    { tekst: "Zoek het adres om in te loggen op. Het staat in het bestand dat je bij de sleutel kunt ophalen, achter auth_url." },
   ],
 };

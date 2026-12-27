@@ -38,5 +38,21 @@
  "Voeg je domein toe en maak bij Token Management een token.": "Add your domain and create a token under Token Management.",
  "Je domein moet bij Openprovider staan.": "Your domain has to be at Openprovider.",
  "Zet bij Account, Contactpersonen, je naam, API de API-toegang aan.": "Turn on API access under Account, Contacts, your name, API.",
- "Maak de sleutels. De juiste rechten staan al ingevuld. Kies een geldigheid zonder einddatum.": "Create the keys. The right permissions are already filled in. Choose a validity without an end date."
+ "Maak de sleutels. De juiste rechten staan al ingevuld. Kies een geldigheid zonder einddatum.": "Create the keys. The right permissions are already filled in. Choose a validity without an end date.",
+ "Maak een account en bestel een OpenStack-project, alleen voor je cloud. Je betaalt per uur wat je gebruikt.": "Create an account and order an OpenStack project, only for your cloud. You pay per hour for what you use.",
+ "Public Cloud bij TransIP": "Public Cloud at TransIP",
+ "Kies in het controlepaneel OpenStack, dan Users, en maak een gebruiker voor je cloud.": "In the control panel choose OpenStack, then Users, and create a user for your cloud.",
+ "Open het project en kies Grant access. Geef de nieuwe gebruiker daar toegang.": "Open the project and choose Grant access. Give the new user access there.",
+ "Log met die gebruiker in bij Horizon. Kies API Access en dan View Credentials. Daar staan het project-ID en de gebruikersnaam.": "Sign in to Horizon as that user. Choose API Access and then View Credentials. The project ID and user name are listed there.",
+ "Maak een account en bestel Public Cloud. Je betaalt per uur wat je gebruikt.": "Create an account and order Public Cloud. You pay per hour for what you use.",
+ "Public Cloud bij Leaseweb": "Public Cloud at Leaseweb",
+ "Kies in het klantenportaal Public Cloud en dan Settings. Maak bij Projects een project, alleen voor je cloud.": "In the customer portal choose Public Cloud and then Settings. Under Projects, create a project only for your cloud.",
+ "Klantenportaal van Leaseweb": "Leaseweb customer portal",
+ "Maak bij Users een gebruiker en voeg hem toe aan dat project.": "Under Users, create a user and add it to that project.",
+ "Klik rechtsboven op je naam. Onder je bedrijfsnaam staat je klantnummer.": "Click your name at the top right. Your customer number is below your company name.",
+ "Maak bij de aanbieder een project, alleen voor je cloud. Je cloud mag daar servers maken en weghalen.": "Create a project at the provider, only for your cloud. Your cloud may create and remove servers there.",
+ "Maak een gebruiker die alleen in dat project mag. Kopieer de gebruikersnaam en het wachtwoord.": "Create a user that only has access to that project. Copy the user name and password.",
+ "Zoek het adres om in te loggen op. Het staat in het RC-bestand (openrc) dat je bij API Access kunt ophalen, achter OS_AUTH_URL.": "Look up the sign-in address. It is in the RC file (openrc) you can download at API Access, after OS_AUTH_URL.",
+ "Kies Identity, Application Credentials, en maak een sleutel. Kopieer het ID en het geheim. Het geheim zie je maar één keer.": "Choose Identity, Application Credentials, and create a key. Copy the ID and the secret. You see the secret only once.",
+ "Zoek het adres om in te loggen op. Het staat in het bestand dat je bij de sleutel kunt ophalen, achter auth_url.": "Look up the sign-in address. It is in the file you can download with the key, after auth_url."
 }

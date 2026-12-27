@@ -9,7 +9,7 @@ const servers = (n) => (n === 1 ? "1 server" : `${n} servers`), backups = (n) =>
  * advies zou worden, en doorvoeren gaat met de knop bij Advies. `rekenen` vraagt de server om dat voorbeeld, `venster` opent een venster.
  */
 export function createAanbieders({ esc, lijst, rekenen, venster }) {
-  const naam = (a) => `${vlag(AANBIEDERS[a.id]?.bedrijf.land)} ${esc(a.naam)}`;
+  const naam = (a) => `${vlag(AANBIEDERS[a.id]?.bedrijf.land ?? a.land)} ${esc(a.naam)}`;
   const nu = (a) => [a.servers && servers(a.servers), a.opslag && backups(a.opslag)].filter(Boolean).join(", ") || (a.sleutel || !a.kanServers ? "Niet in gebruik" : "Nog geen sleutel");
   const nietGewenst = (a, k = a.keuze) => ((k === "niet" || k === "opslag") && a.servers > 0) || ((k === "niet" || k === "servers") && a.opslag > 0);
   const stand = (l) => (l.some((a) => a.keuze !== "alles") ? "Door jou gekozen" : "Alles mag");

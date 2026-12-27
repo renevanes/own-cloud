@@ -129,6 +129,9 @@ test("wat gedeeld is gaat niet vanzelf op slot, en een Kluismap kun je niet dele
   for (const id of [m, sub]) assert.match(ok(await deel(id), 409).json().error, /hoort in je Kluis/);
   // Er een map omheen delen, of hem in een gedeelde map zetten: ook niet.
   ok(await roep("PATCH", `/api/bestanden/${m}`, { map: boven })); ok(await deel(boven), 409); assert.match(ok(await roep("PATCH", `/api/bestanden/${m}`, { map: g }), 409).json().error, /die je deelt/);
+  // Ook niet langs een omweg: via de map op je computer, of bij verplaatsen naar een andere omgeving.
+  const pas = await json("POST", "/api/security/credentials", { password: "een-lang-wachtwoord", label: "pc", scopes: ["bestanden"] }), schuif = await app.inject({ method: "MOVE" as "GET", url: "/dav/files/Boven/Geheim", headers: { host: "huis.test", destination: "/dav/files/Gezin/Geheim", authorization: `Basic ${Buffer.from(`${pas.username}:${pas.password}`).toString("base64")}` } }); assert.equal(schuif.statusCode, 409, schuif.body);
+  await json("POST", "/api/omgevingen/begin"); const hier = (await json("GET", "/api/omgevingen")).lijst[0].id, { verplaatst } = await json("POST", `/api/omgevingen/${hier}/breng`, { keuze: [{ soort: "bestand", ids: [m] }], plek: { bestand: g } }); assert.match(verplaatst.over[0].reden, /die je deelt/); assert.deepEqual(db.prepare("SELECT parent_id FROM files WHERE id = ?").pluck().get(m), boven);
   // Weer een gewone map: dan kan het wel.
   await kluismap(m, false); ok(await deel(boven)); await leeg();
 });

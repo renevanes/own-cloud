@@ -25,6 +25,8 @@ export function createPostvakken({ api, esc, me, section, reloadMail, gekozen, o
   /** Het ene postvak waar labels, regels en nieuwe mail over gaan; bij alles samen is dat je eigen postvak. */
   const doel = () => (huidig() !== "alle" ? huidig() : hier().find((b) => b.id === eigen() || b.kind === "adres")?.id ?? eigen());
   /** De postvakken in de open omgeving, je eigen postvak eerst. */
+  /** Van welk postvak je de lijst ziet. In een omgeving zijn dat ze allemaal samen, tenzij je er zelf één koos: er kan ook een gesprek uit een ander postvak staan. */
+  const lijstVan = () => { if (!omgevingen().open()) return huidig(); const in_ = hier(); return keuze !== "alle" && in_.length > 1 && in_.some((b) => b.id === keuze) ? keuze : "alle"; };
   const hier = () => [...(data ? [data.own] : []), ...mijn()].filter((b) => omgevingen().hoort("postvak", b.id));
   const metPostvak = (path, id) => `${path}${path.includes("?") ? "&" : "?"}postvak=${id}`;
   const naam = (id) => (id === eigen() ? "Mijn postvak" : vind(id)?.name ?? "");
@@ -39,9 +41,9 @@ export function createPostvakken({ api, esc, me, section, reloadMail, gekozen, o
   /** Zet het gekozen postvak achter een verzoek van Mail. */
   function pad(path) {
     if (!meer() || !PER_POSTVAK.test(path) || EEN_BERICHT.test(path) || /[?&]postvak=/.test(path)) return path;
-    const id = huidig();
+    const id = SAMEN.test(path) ? lijstVan() : huidig();
     if (id === "alle") return SAMEN.test(path) ? metPostvak(path, "alle") : path;
-    return id === eigen() ? path : metPostvak(path, id);
+    return id === eigen() && !(SAMEN.test(path) && omgevingen().open()) ? path : metPostvak(path, id);
   }
 
   async function load() {
@@ -49,10 +51,12 @@ export function createPostvakken({ api, esc, me, section, reloadMail, gekozen, o
     const bewaard = localStorage.getItem(KEUZE); keuze = bewaard && bewaard !== "alle" && (Number(bewaard) === eigen() || vind(Number(bewaard))) ? Number(bewaard) : "alle";
     teken();
   }
+  /** In een omgeving alleen wat daar hoort. */
+  const ongelezen = (b) => { const o = omgevingen().open(); return (o ? b.per ? b.per[o.id] : omgevingen().hoort("postvak", b.id) && b.unread : b.unread) || 0; };
   function teken() {
     if (!data) return;
     const kies = document.querySelector("#postvakKeuze"), nu = String(huidig());
-    const vakken = hier(), alles = vakken.reduce((n, b) => n + (b.unread ?? 0), 0), optie = (id, label, n) => `<option value="${id}" ${String(id) === nu ? "selected" : ""}>${esc(label)}${n ? ` (${n})` : ""}</option>`;
+    const vakken = hier().map((b) => ({ ...b, unread: ongelezen(b) })), alles = [data.own, ...mijn()].reduce((n, b) => n + ongelezen(b), 0), optie = (id, label, n) => `<option value="${id}" ${String(id) === nu ? "selected" : ""}>${esc(label)}${n ? ` (${n})` : ""}</option>`;
     kies.hidden = !meer() || vakken.length < 2;
     kies.innerHTML = meer() ? optie("alle", "Alle postvakken", alles) + vakken.map((b) => optie(b.id, naam(b.id), b.unread)).join("") : "";
     tekenBalk(nu, alles, vakken);
@@ -101,7 +105,7 @@ export function createPostvakken({ api, esc, me, section, reloadMail, gekozen, o
     return before;
   }
   /** Naast een bericht: in welk postvak het zit, alleen als dat niet vanzelf spreekt. */
-  const merk = (m) => (huidig() === "alle" && m.postvak && m.postvak !== eigen() && naam(m.postvak) ? `<span class="vak">${esc(naam(m.postvak))}</span> ` : "");
+  const merk = (m) => (lijstVan() === "alle" && m.postvak && m.postvak !== (omgevingen().open() && hier()[0]?.id || eigen()) && naam(m.postvak) ? `<span class="vak">${esc(naam(m.postvak))}</span> ` : "");
 
   // ───────── Beheren ─────────
   const kop = (titel) => `<div class="row"><h2 class="grow">${esc(titel)}</h2><button type="button" class="ghost" data-close>Sluiten</button></div>`;

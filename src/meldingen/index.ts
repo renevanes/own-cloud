@@ -56,7 +56,7 @@ export function meld(userId: number, soortId: string, b: Bericht, now = Date.now
     const taal = b.vertaald ? "nl" : taalVoor(userId), los = { los: !!b.eigen }, titel = vertaalBericht(taal, b.titel, los), tekst = vertaalBericht(taal, b.tekst ?? "", los);
     const i = lees(userId), k = keuze(i, s), aan = i.aan || !!b.proef;
     const telefoon = aan && k.telefoon, computer = aan && k.computer;
-    const stil = (telefoon || computer) && !b.proef && !b.altijd && !k.altijd && (stilOp(i, now) || kindStil(userId, now, i.tz) || (!b.buitenWerktijd && vrijVanWerk(userId, s.id, b.postvak, now, i.tz)));
+    const stil = (telefoon || computer) && !b.proef && !b.altijd && !k.altijd && (stilOp(i, now) || kindStil(userId, now, i.tz) || (!b.buitenWerktijd && vrijVanWerk(userId, s.id, b.postvak, now, i.tz, b.bericht)));
     // Wat in stille uren binnenkomt is altijd terug te vinden in de lijst.
     const lijst = !b.proef && (k.lijst || stil);
     if (!lijst && !telefoon && !computer) return false;

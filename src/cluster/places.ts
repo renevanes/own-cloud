@@ -1,3 +1,5 @@
+import { getAdapter } from "./adapters.js";
+
 /** Menselijke namen voor aanbieders en regio's (voor meldingen en het logboek). */
 const PROVIDERS: Record<string, string> = { hetzner: "Hetzner", scaleway: "Scaleway", upcloud: "UpCloud", aws: "AWS", azure: "Azure", google: "Google", local: "Lokaal", manual: "Eigen server" };
 const CITIES: Record<string, string> = {
@@ -12,8 +14,9 @@ const CITIES: Record<string, string> = {
   ams: "Amsterdam", fra: "Frankfurt", hel: "Helsinki",
 };
 export function place(n: { provider: string; region?: string | null; kind?: string }) {
-  const city = n.region ? CITIES[n.region] ?? n.region : "";
-  return `${PROVIDERS[n.provider] ?? n.provider}${city ? " " + city : ""}`;
+  const a = PROVIDERS[n.provider] && CITIES[n.region ?? ""] ? undefined : getAdapter(n.provider);
+  const city = n.region ? CITIES[n.region] ?? a?.servers?.regions.find((r) => r.id === n.region)?.city ?? n.region : "";
+  return `${PROVIDERS[n.provider] ?? a?.name ?? n.provider}${city ? " " + city : ""}`;
 }
 export function role(kind: string) {
   return kind === "witness" ? "witness" : "dataserver";

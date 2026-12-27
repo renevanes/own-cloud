@@ -129,6 +129,7 @@ const NS_NAMES: [RegExp, string][] = [
   [/(^|\.)dom\.scw\.cloud$/, "Scaleway"],
   [/(^|\.)(ovh\.net|ovh\.ca|anycast\.me)$/, "OVHcloud"],
   [/(^|\.)exoscale\.(ch|com|io|net)$/, "Exoscale"],
+  [/(^|\.)leaseweb(net)?\.(net|com|nl|org)$/, "Leaseweb"],
   [/(^|\.)cloudflare\.com$/, "Cloudflare"],
   [/(^|\.)domaincontrol\.com$/, "GoDaddy"],
   [/(^|\.)registrar-servers\.com$/, "Namecheap"],

@@ -1,6 +1,6 @@
 import { icoon } from "/shared/iconen.js";
 /** Meerdere berichten tegelijk kiezen en verplaatsen, lezen of een label geven. */
-export function createSelectie({ api, lijst, melding, labels, postvakken }) {
+export function createSelectie({ api, lijst, melding, labels, postvakken, omgeving }) {
   const box = document.querySelector("#selectieBalk"), chosen = new Set();
   let active = false;
   const stop = () => { active = false; chosen.clear(); lijst.draw(); };
@@ -11,7 +11,7 @@ export function createSelectie({ api, lijst, melding, labels, postvakken }) {
     box.hidden = !active; if (!active) return;
     const picked = items.filter((m) => chosen.has(m.id)), unread = picked.some((m) => !m.is_read), trash = picked.length && picked.every((m) => m.folder === "trash"), archived = picked.length && picked.every((m) => ["archive", "trash", "spam"].includes(m.folder));
     const knop = (act, icon, label) => `<button type="button" class="ghost" data-doe="${act}" title="${label}" aria-label="${label}" ${chosen.size || act === "alles" || act === "klaar" ? "" : "disabled"}>${icoon(icon)}</button>`;
-    box.innerHTML = `<b role="status">${chosen.size ? chosen.size : "Kies"}</b>${knop("alles", "taken", "Alles in de lijst")}${archived ? knop("inbox", "inbox", "Naar inbox") : knop("archive", "archief", "Archiveren")}${knop(unread ? "read" : "unread", unread ? "vink" : "ongelezen", unread ? "Markeren als gelezen" : "Markeren als ongelezen")}${knop("label", "label", "Label geven")}${trash ? "" : knop("trash", "prullenbak", "Verwijderen")}${knop("klaar", "sluit", "Klaar met kiezen")}`;
+    box.innerHTML = `<b role="status">${chosen.size ? chosen.size : "Kies"}</b>${knop("alles", "taken", "Alles in de lijst")}${archived ? knop("inbox", "inbox", "Naar inbox") : knop("archive", "archief", "Archiveren")}${knop(unread ? "read" : "unread", unread ? "vink" : "ongelezen", unread ? "Markeren als gelezen" : "Markeren als ongelezen")}${knop("label", "label", "Label geven")}${omgeving.kan() ? knop("omgeving", "wissel", "Naar een andere omgeving") : ""}${trash ? "" : knop("trash", "prullenbak", "Verwijderen")}${knop("klaar", "sluit", "Klaar met kiezen")}`;
   }
   const send = (body) => postvakken.bulk([...chosen], body);
   async function undo(before) {
@@ -23,6 +23,7 @@ export function createSelectie({ api, lijst, melding, labels, postvakken }) {
     const act = e.target.closest("[data-doe]")?.dataset.doe; if (!act) return;
     if (act === "klaar") return stop();
     if (act === "alles") { const items = lijst.items(), full = items.every((m) => chosen.has(m.id)); chosen.clear(); if (!full) for (const m of items) chosen.add(m.id); return lijst.draw(); }
+    if (act === "omgeving") return omgeving.mail(lijst.items().filter((m) => chosen.has(m.id)), stop);
     if (act === "label") { if (await labels.pick([...chosen])) { melding("Label gegeven."); stop(); } return; }
     box.querySelectorAll("button").forEach((b) => (b.disabled = true));
     try {
@@ -38,4 +39,4 @@ export function createSelectie({ api, lijst, melding, labels, postvakken }) {
 }
 
 /** Hoe dit onderdeel in de app komt: zie index.js. */
-export const onderdeel = { maak: (c, delen) => createSelectie({ ...c, labels: delen.labels, postvakken: delen.postvakken }) };
+export const onderdeel = { maak: (c, delen) => createSelectie({ ...c, labels: delen.labels, postvakken: delen.postvakken, omgeving: { kan: () => delen.omgevingen.meer(), mail: (rijen, klaar) => delen.verplaatsen.mail(rijen, klaar) } }) };

@@ -25,6 +25,7 @@ const selections = {
   attachments: "SELECT a.* FROM attachments a JOIN messages m ON m.id=a.message_id WHERE m.user_id=?",
   environments: "SELECT id,naam,soort,kleur,vast,uren FROM omgevingen WHERE user_id=?",
   environmentItems: "SELECT soort,ding,omgeving_id FROM omgeving_plek WHERE user_id=?",
+  environmentMoves: "SELECT van,naar,kopie,naam,aantal,op FROM omgeving_verhuis WHERE user_id=?",
   calendars: "SELECT * FROM calendars WHERE user_id=?",
   events: "SELECT * FROM events WHERE user_id=?",
   photos: "SELECT * FROM photos WHERE user_id=?",
