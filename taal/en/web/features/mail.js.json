@@ -51,5 +51,7 @@
  "Je bericht gaat vanzelf weg zodra er verbinding is.": "Your message goes out by itself as soon as there is a connection.",
  "Nog niet verstuurd.": "Not sent yet.",
  "groep met 1 persoon": "group with 1 person",
- "groep met {0} mensen": "group with {0} people"
+ "groep met {0} mensen": "group with {0} people",
+ "Namens {0}": "On behalf of {0}",
+ "Namens {0} ({1})": "On behalf of {0} ({1})"
 }
