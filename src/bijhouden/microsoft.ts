@@ -44,9 +44,11 @@ registreerKoppeling({
 const zoek = (o: Record<string, string>) => Object.entries(o).map(([n, w]) => `${n}=${encodeURIComponent(w)}`).join("&");
 /** Tijden in UTC, en tekst zonder opmaak. */
 const LIEVER = { Prefer: 'outlook.timezone="UTC", outlook.body-content-type="text"' };
+/** Een pad over jezelf, of via het bedrijf over één persoon (bedrijfover/toegang.ts). */
+const naarGraph = (k: Koppeling, pad: string) => `${MICROSOFT.basis}/v1.0${k.velden.gebruiker ? pad.replace(/^\/me\//, `/users/${encodeURIComponent(k.velden.gebruiker)}/`) : pad}`;
 /** Een pad onder v1.0, of het hele adres van een volgend blad. Naar een ander adres dan Graph gaat het nooit (hosts). */
 async function vraag<T>(k: Koppeling, pad: string, o: Record<string, string> = {}): Promise<T> {
-  let r; try { r = await k.haal(pad.startsWith("/") ? `${MICROSOFT.basis}/v1.0${pad}${Object.keys(o).length ? `?${zoek(o)}` : ""}` : pad, { max: 48 * MB, tijd: 60_000, kop: LIEVER }); } catch (e) { throw netwerk(e, WIE); }
+  let r; try { r = await k.haal(pad.startsWith("/") ? `${naarGraph(k, pad)}${Object.keys(o).length ? `?${zoek(o)}` : ""}` : pad, { max: 48 * MB, tijd: 60_000, kop: LIEVER }); } catch (e) { throw netwerk(e, WIE); }
   if (r.ok) return r.json<T>();
   let code = ""; try { code = (JSON.parse(r.tekst) as { error?: { code?: string } }).error?.code ?? ""; } catch { /* dan alleen het nummer */ }
   if (r.status === 429 || r.status >= 500) throw new Later(wachttijd(r.kop), WIE);
@@ -194,7 +196,7 @@ function contactVan(m: Mens): { naam: string; details: Details } {
     adressen: [...adres(m.homeAddress, "home"), ...adres(m.businessAddress, "work"), ...adres(m.otherAddress, "")] } };
 }
 async function foto(k: Koppeling, id: string): Promise<string | undefined> {
-  let r; try { r = await k.haal(`${MICROSOFT.basis}/v1.0/me/contacts/${encodeURIComponent(id)}/photo/$value`, { max: MB, tijd: 15_000, kop: { Accept: "image/*" } }); } catch { return; /* dan zonder foto */ }
+  let r; try { r = await k.haal(naarGraph(k, `/me/contacts/${encodeURIComponent(id)}/photo/$value`), { max: MB, tijd: 15_000, kop: { Accept: "image/*" } }); } catch { return; /* dan zonder foto */ }
   if (r.status === 429) throw new Later(wachttijd(r.kop), WIE);
   const b = r.ok ? r.data.toString("base64") : ""; return b.length <= MAX_FOTO && /^(?:\/9j\/|iVBORw0KGgo)/.test(b) ? b : undefined;
 }
@@ -230,7 +232,7 @@ async function plekken(k: Koppeling): Promise<Plek[]> {
 }
 /** Wat dit account niet mag, wordt een zin bij die ene agenda of lijst. */
 const inZin = async <T>(werk: Promise<T>): Promise<T> => { try { return await werk; } catch (e) { throw e instanceof Niet ? fout(e.zin) : e; } };
-const outlook: Lezer = {
+export const outlook: Lezer = {
   naam: WIE, plekken: (k) => inZin(plekken(k)),
   lees: (k, p, merk) => inZin(p.soort === "agenda" ? agenda(k, p.extern, merk) : p.soort === "taken" ? taken(k, p.extern, merk) : contacten(k, p.extern, merk)),
 };

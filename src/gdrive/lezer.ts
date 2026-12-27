@@ -40,6 +40,8 @@ export interface Lezer {
   openDaar?: (k: Koppeling, d: { drive_id: string; is_map: number }, account: string) => Promise<string | null>;
   /** `veranderd` noemt zelf ook alles wat er in een nieuwe map staat. */
   mappenZelf?: boolean;
+  /** Ook alvast voor iemand die zijn uitnodiging nog niet gebruikte. */
+  vooraf?: boolean;
   /** Van een persoon in plaats van een dienst: dan staat er "Dit staat bij Piet". */
   vanMens?: boolean;
   /** Kan er daar ook iets veranderd worden? Alleen als degene van wie het is dat goed vindt: `mag` zegt dat per bron. */

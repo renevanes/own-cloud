@@ -85,6 +85,9 @@ export function createToegang({ api, esc, me, section }) {
       case "domein-weg": return `${a} haalde het domein ${r.detail} weg`;
       case "adres-bij": return `${a} gaf ${b} het adres ${r.detail}`;
       case "adres-weg": return `${a} haalde het adres ${r.detail} weg`;
+      case "overzet-begin": return `${a} gaf de cloud toegang tot een bedrijf bij Microsoft 365, om het over te zetten`;
+      case "overzet": return `${a} laat de mail en bestanden van ${r.detail} overzetten naar ${b}`;
+      case "overzet-klaar": return `De toegang tot ${r.detail || "het bedrijf"} bij Microsoft 365 is weer weg`;
       case "regel": return r.over ? `${a} wijzigde een regel van de groep ${b}` : `${a} wijzigde een regel van de cloud`;
       case "overdracht-vraag": return `${a} vroeg ${b} om gegevens over te dragen`;
       case "overgedragen": return `${a} sloot het account van ${r.detail} en droeg de gegevens over aan ${b}`;

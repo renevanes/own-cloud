@@ -17,6 +17,7 @@ const regel = (id: string) => beleidVan("cloud")[id] !== undefined;
 const wachtOp = () => listUsers().filter((u) => u.status === "invited").length;
 const STAPPEN: Stap[] = [
   { id: "mensen", naam: "Mensen toevoegen", uitleg: "Eén voor één, of een lijst in één keer.", icoon: "personen", naar: "instellingen/gebruikers", klaar: () => countUsers() > 1 },
+  { id: "overzetten", naam: "Alles uit Microsoft 365 overzetten", uitleg: "Mail, agenda's en bestanden van iedereen in één keer.", icoon: "verhuis", naar: "instellingen/bedrijfover", klaar: () => er("SELECT 1 FROM bedrijf_over WHERE stand = 'klaar'") },
   { id: "groepen", naam: "Teams maken", uitleg: "Elk team een eigen map, agenda, takenlijst en als je wilt een mailadres.", icoon: "contacten", naar: "instellingen/groepen", klaar: () => alleGroepen().length > 0 },
   { id: "sets", naam: "Mappen en lijsten klaarzetten", uitleg: "Kant-en-klaar voor een kantoor, salon, praktijk of club.", icoon: "pakket", naar: "instellingen/klaarzetten", klaar: () => getSetting("sets_klaar") === "1" },
   { id: "veilig", naam: "Een tweede inlogstap kiezen", uitleg: "Zet je dit aan, dan krijgt iedereen een week om hem in te stellen.", icoon: "beveiligd", naar: "instellingen/iedereen", klaar: () => regel("tweede-stap") },

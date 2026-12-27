@@ -56,8 +56,25 @@ function geldigeLeden(leden: Lid[], had: number[] = []) {
 }
 const geldigeNaam = (s: string) => { const n = s.replace(/[\u0000-\u001f\u007f]/g, " ").trim(); if (!n) throw fail("Geef de groep een naam"); return n; };
 
+/** Zet de groep neer, met wat ervan zelf is. `leden` zijn al nagekeken. */
+export function maakGroep(g: { naam: string; soort?: string; adres?: string | null; leden: { id: number; beheer: boolean }[]; delen?: Deel[]; post?: Partial<Post> }): number {
+  if (alleGroepen().length >= MAX_GROEPEN) throw fail(`Je kunt hooguit ${MAX_GROEPEN} groepen maken`);
+  return db.transaction(() => {
+    const nieuw = Math.max(OWNER_ID, (db.prepare("SELECT MAX(id) FROM users").pluck().get() as number | null) ?? 0) + 1, nu = Date.now();
+    db.prepare("INSERT INTO users (id, localpart, name, status, session_gen, created, updated) VALUES (?,?,?,'active',0,?,?)").run(nieuw, g.adres ?? null, g.naam, nu, nu);
+    db.prepare("INSERT INTO postvakken (user_id, kind, created) VALUES (?,?,?)").run(nieuw, g.adres ? "adres" : "groep", nu);
+    db.prepare("INSERT INTO groepen (user_id, soort, created) VALUES (?,?,?)").run(nieuw, g.soort ?? "groep", nu);
+    zetGroepsleden(nieuw, g.leden);
+    if (g.adres) zetPost(nieuw, g.post ?? {}, NIEUW);
+    zetDelen(nieuw, g.delen ?? []);
+    return nieuw;
+  })();
+}
+/** De eigen map van de groep. Had hij er nog geen, dan komt die er nu bij. */
+export function groepsmap(id: number): number { zetDelen(id, ["file"]); return eigenVan(id).file!; }
+
 /** Iedereen die er nieuw bij komt, hoort dat. */
-function welkom(id: number, had: number[], door: number) {
+export function welkom(id: number, had: number[], door: number) {
   const naam = groep(id)!.naam;
   for (const l of ledenVan(id)) if (!had.includes(l.id) && l.id !== door)
     meld(l.id, "delen.groep", { titel: vertaalBericht(taalVoor(l.id), `Je zit nu in de groep ${naam}`), vertaald: true, tekst: vertaalBericht(taalVoor(l.id), omgevingen(l.id).length > 1 ? "Wat de groep deelt, staat meteen bij jou. Je kiest zelf in welke omgeving." : "Wat de groep deelt, staat meteen bij jou."), link: "instellingen/groepen" });
@@ -94,17 +111,7 @@ export function groepRoutes(app: FastifyInstance) {
   }, async (req) => {
     const b = req.body, dicht = groepenBlocked() ?? (b.adres?.trim() ? postDicht() : null), naam = geldigeNaam(b.naam), wie = geldigeLeden(b.leden), adres = b.adres?.trim() ? geldigAdres(b.adres) : null;
     if (dicht) throw fail(dicht, 409);
-    if (alleGroepen().length >= MAX_GROEPEN) throw fail(`Je kunt hooguit ${MAX_GROEPEN} groepen maken`);
-    const id = db.transaction(() => {
-      const nieuw = Math.max(OWNER_ID, (db.prepare("SELECT MAX(id) FROM users").pluck().get() as number | null) ?? 0) + 1, nu = Date.now();
-      db.prepare("INSERT INTO users (id, localpart, name, status, session_gen, created, updated) VALUES (?,?,?,'active',0,?,?)").run(nieuw, adres, naam, nu, nu);
-      db.prepare("INSERT INTO postvakken (user_id, kind, created) VALUES (?,?,?)").run(nieuw, adres ? "adres" : "groep", nu);
-      db.prepare("INSERT INTO groepen (user_id, soort, created) VALUES (?,?,?)").run(nieuw, b.soort ?? "groep", nu);
-      zetGroepsleden(nieuw, wie);
-      if (adres) zetPost(nieuw, b.post ?? {}, NIEUW);
-      zetDelen(nieuw, b.delen ?? []);
-      return nieuw;
-    })();
+    const id = maakGroep({ naam, soort: b.soort, adres, leden: wie, delen: b.delen, post: b.post });
     if (isGroepslid(id, uid(req))) plaatsNieuw(req, uid(req), "groep", id);
     welkom(id, [], uid(req));
     return { id, ...stand(uid(req)) };

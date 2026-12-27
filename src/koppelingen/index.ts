@@ -79,7 +79,7 @@ function onthoud(r: Rij, d: Dienst, status: number) {
   const mis = status === 401 || (status === 403 && !d.oauth && !d.deels);
   if (!mis && (status >= 400 || (!r.fout && Date.now() - (r.gelukt ?? 0) < 36e5))) return;
   try {
-    if (mis) afgewezen(r, d);
+    if (mis && d.geweigerd) d.geweigerd(veldenVan(r), r.id); else if (mis) afgewezen(r, d);
     else db.prepare("UPDATE koppelingen SET fout = NULL, gelukt = ? WHERE id = ?").run(Date.now(), r.id);
   } catch (e) { if (!isNotLeader(e)) throw e; }
 }

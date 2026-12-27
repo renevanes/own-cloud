@@ -27,7 +27,7 @@ import { blocked as takenDicht } from "../taken/store.js";
 import type { EventRow } from "../calendar/recurrence.js";
 import { STANDAARD } from "../calendar/tijdzone.js";
 import type { TaskRow } from "../taken/basis.js";
-import { getUser } from "../users.js";
+import { doetMee } from "../users.js";
 import { registreerVertrek } from "../vertrek/index.js";
 import { alleLezers, bijToegang, lezer, type Lezer, type Plek, type Soort, type Stuk, type TaakDaar } from "./lezer.js";
 
@@ -359,7 +359,7 @@ async function ronde() {
   if (!runtime.isLeader() || blocked()) return;
   zorg(); ruimOp();
   const nu = Date.now(), kan = (db.prepare(`${BRON} WHERE k.fout IS NULL AND b.wacht <= ? ORDER BY COALESCE(b.gekeken, 0)`).all(nu) as Bron[])
-    .filter((b) => lezer(b.dienst) && !lezer(b.dienst)!.stuurt && getUser(b.user_id)?.status === "active" && (nu - (b.gekeken ?? 0) >= LIJST_ELKE || plekkenVan(b.koppeling_id).some((p) => tijdVoor(p, nu))));
+    .filter((b) => lezer(b.dienst) && !lezer(b.dienst)!.stuurt && doetMee(b.user_id, lezer(b.dienst)!.vooraf) && (nu - (b.gekeken ?? 0) >= LIJST_ELKE || plekkenVan(b.koppeling_id).some((p) => tijdVoor(p, nu))));
   if (kan.length) await zwaarRonde("bijhouden", async () => { for (const { koppeling_id } of kan) { const b = bron(koppeling_id); if (b && !b.kfout) await eenBron(b); await adem(); } });
 }
 /** Meteen kijken: bij dit account, of bij allemaal. */

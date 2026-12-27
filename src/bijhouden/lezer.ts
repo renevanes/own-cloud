@@ -28,6 +28,8 @@ export interface Lezer {
   rekening?: (k: Koppeling) => string;
   /** De bron stuurt zelf wat er veranderde (telefoon.ts): wij gaan er niet langs. */
   stuurt?: boolean;
+  /** Ook alvast voor iemand die zijn uitnodiging nog niet gebruikte. */
+  vooraf?: boolean;
   /** Overnemen als wij er niet zelf langs kunnen voor de herinneringen. */
   neemOver?: (plek: number) => void;
 }

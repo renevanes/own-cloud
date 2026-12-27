@@ -20,6 +20,7 @@ const { registreerOnderdeel } = await import("../../src/gebruik/index.js");
 const { storeRawMessage } = await import("../../src/mail/store.js");
 const { leesNieuwsbrieven } = await import("../../src/mail/nieuwsbrieven.js");
 const { verversEigenaar } = await import("../../src/users.js");
+const { resetRateLimitsForTests } = await import("../../src/security/rateLimit.js");
 const { postvakOpAdres } = await import("../../src/postvakken/toegang.js");
 const { vraag } = await import("../../src/gezin/kinderen.js");
 const app = await buildApp();
@@ -33,7 +34,7 @@ app.post("/__test/reset", async () => {
   for (const row of db.prepare("SELECT name FROM sqlite_master WHERE type='table' AND name NOT LIKE 'sqlite_%' AND name NOT LIKE '%\\_fts%' ESCAPE '\\' AND name NOT LIKE '\\_%' ESCAPE '\\'").all() as { name: string }[]) db.prepare(`DELETE FROM "${row.name}"`).run();
   db.pragma("foreign_keys=ON");
   verversEigenaar(); // een vorige proef kan de cloud hebben overgedragen
-  setPassword("browser-test-password");
+  setPassword("browser-test-password"); resetRateLimitsForTests(); // ook zonder de inlogpogingen van een vorige proef
   const token = createToken(undefined, "Chrome Linux");
   const id = await storeRawMessage(Buffer.from('From: attacker@outside.test\r\nTo: "<img src=x onerror=window.headerXss=1>" <owner@browser.test>\r\nSubject: Header safety\r\nMessage-ID: <browser-xss@browser.test>\r\nMIME-Version: 1.0\r\nContent-Type: text/html; charset=utf-8\r\n\r\n<img src=x onerror="parent.bodyXss=1;parent.EigenPhone.set(\'backupPhotos\',false)"><p>Message body</p>'));
   return { token, id };
@@ -125,6 +126,23 @@ app.post("/__test/outlook", async () => {
   return { ok: true };
 });
 app.post("/__test/onedrive-ja", async () => ({ scope: onedrive.ja() }));
+// En een heel bedrijf bij Microsoft 365, met een aanbieder die het open heeft staan (src/broker/microsoft.ts).
+let bedrijf: Awaited<ReturnType<typeof import("../helpers/bedrijf.js").nepBedrijf>> | undefined;
+app.post<{ Body: { knop?: boolean } }>("/__test/bedrijf-over", async (req) => {
+  const { APP, GEHEIM, nepBedrijf, TENANT } = await import("../helpers/bedrijf.js"), { INLOG } = await import("../../src/bedrijfover/toegang.js"), { onthoudMicrosoft } = await import("../../src/bedrijfover/viadienst.js"), { MICROSOFT_INLOG } = await import("../../src/broker/microsoft.js"), { proefDienst } = await import("../helpers/dienst.js");
+  bedrijf?.dicht(); const b = bedrijf = await nepBedrijf(); INLOG.basis = MICROSOFT_INLOG.basis = b.basis; MICROSOFT.basis = b.basis;
+  const rene = await b.persoon("Eva Bakker", "eva@bakkerij.test"), jan = await b.persoon("Jan Smit", "jan@bakkerij.test"), info = await b.persoon("Info", "info@bakkerij.test", { uit: true, spullen: false }); await b.persoon("Noor Vos", "noor@bakkerij.test");
+  rene.bericht("inbox", "Welkom", { gelezen: true }); jan.bericht("inbox", "Vraag over brood"); jan.bericht("sentitems", "Antwoord", { gelezen: true }); info.bericht("inbox", "Aanvraag"); jan.spul.zet("plan", { name: "Plan.txt", data: "het plan" });
+  const verkoop = await b.schijf("Verkoop", [jan.id]); verkoop.zet("prijs", { name: "Prijslijst.txt", data: "brood 3 euro" });
+  if (!req.body?.knop) return { tenant: TENANT, app: APP, geheim: GEHEIM };
+  aanbieder ??= await proefDienst({ BROKER_PRIVACY_URL: "https://aanbieder.test/privacy" }); const eigenaar = aanbieder.medewerker("eigenaar", `Eva${Date.now()}`).auth, k = aanbieder.klant(`klant${Date.now()}`);
+  await aanbieder.ok("PUT", "/v1/admin/microsoft", { stand: "aan", id: APP, geheim: GEHEIM }, eigenaar);
+  setSetting("dienst_report", JSON.stringify({ url: aanbieder.url, orderId: k.order, token: k.cloud.slice(6) })); onthoudMicrosoft(await aanbieder.ok("POST", `/v1/orders/${k.order}/health`, { healthy: true, storageUsedBytes: 1, users: 1, nodes: [] }, k.cloud));
+  return { dienst: aanbieder.url };
+});
+/** Inloggen bij Microsoft als beheerder, en daarna akkoord geven: waar de browser dan heen gaat. */
+app.post<{ Body: { adres: string } }>("/__test/bedrijf-over-ja", async (req) => ({ naar: /adminconsent/.test(req.body.adres) ? bedrijf!.geefAkkoord(req.body.adres) : bedrijf!.logIn(req.body.adres, { rollen: ["62e90394-69f5-4237-9190-012177145e10"] }) }));
+app.post("/__test/bedrijf-over-ronde", async () => { const { bedrijfRonde } = await import("../../src/bedrijfover/index.js"), { gdriveRonde } = await import("../../src/gdrive/index.js"), { bijhoudenRonde } = await import("../../src/bijhouden/index.js"); await gdriveRonde(); await bijhoudenRonde(); await bedrijfRonde(); return { ok: true }; });
 // En een nagebootste Dropbox.
 const { nepDropbox } = await import("../helpers/dropbox.js"), { DROPBOX } = await import("../../src/gdrive/dropbox.js"), dropbox = await nepDropbox();
 Object.assign(DROPBOX, { aanmelden: `${dropbox.basis}/auth`, token: `${dropbox.basis}/token`, basis: dropbox.basis, inhoud: dropbox.basis });
