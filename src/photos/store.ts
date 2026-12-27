@@ -7,7 +7,7 @@ import { paths, config } from "../config.js";
 import { blobWritten, relData } from "../blobs.js";
 import { boundedWork, fsyncFile, reserveSpace } from "../work.js";
 import { getUser, removeUnreferencedFiles } from "../users.js";
-import { mini } from "./beeld.js";
+import { ALLEEN_BEELD, mini } from "./beeld.js";
 import { leesExif } from "./exif.js";
 
 /** Wat een scherm van een foto nodig heeft, voor elke lijst met foto's. */
@@ -59,7 +59,7 @@ async function makeThumb(src: string, dest: string, isVideo: boolean): Promise<{
     if (!(await hasFfmpeg())) return { ok: false };
     // Na één seconde is er meestal meer te zien dan op het eerste beeld; een kortere video heeft daar niets.
     for (const begin of [["-ss", "1"], []]) if (!fs.existsSync(frame))
-      await run("ffmpeg", ["-nostdin", "-y", "-loglevel", "error", ...begin, "-i", src, "-threads", "1", "-frames:v", "1", frame], { timeout: 120_000 }).catch(() => {});
+      await run("ffmpeg", ["-nostdin", "-y", "-loglevel", "error", ...ALLEEN_BEELD, ...begin, "-i", src, "-threads", "1", "-frames:v", "1", frame], { timeout: 120_000 }).catch(() => {});
     return { ok: true, ...(await mini(frame, dest)) };
   } catch {
     return { ok: false };

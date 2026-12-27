@@ -35,6 +35,7 @@ import * as health from "../health.js";
 import { place, role } from "./places.js";
 import { gmailHooks, tickGmail } from "../gmail/sync.js";
 import { tickKopie } from "../mail/kopie.js";
+import { onleesbaar } from "../mail/lezen.js";
 import { haalMailTerug } from "../mail/terughalen.js";
 import { VERSION } from "../version.js";
 import * as updates from "./updates.js";
@@ -697,7 +698,7 @@ export class ClusterService {
       case "deliverMail": {
         if (!this.raft.isLeader()) return { ok: false };
         const { deliverInbound } = await import("../mail/inbound.js");
-        await deliverInbound(Buffer.from(String(m.raw), "base64"));
+        try { await deliverInbound(Buffer.from(String(m.raw), "base64")); } catch (e) { if (onleesbaar(e)) return { ok: false, onleesbaar: true }; throw e; }
         return { ok: await runtime.waitDurable() };
       }
       case "persistBlobs": {

@@ -1,0 +1,2 @@
+Je cloud kan beter tegen vreemde of kapotte mail en bestanden van anderen: zoiets houdt je mail en de rest van je cloud niet meer op.
+Mail die via een reserveserver binnenkomt wordt net zo goed nagekeken op een echte afzender als andere mail.

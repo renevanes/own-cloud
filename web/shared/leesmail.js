@@ -30,7 +30,7 @@ const ZONDER = new Set(["br", "hr", "img", "meta", "link", "input", "wbr", "col"
 export function html(bron, m, beelden = new Map()) {
   let al = [], weg = "", kop = 0, punt = false, lijst = 0, href = "", vast = 0; const tel = { b: 0, i: 0, u: 0, s: 0 }, SOORT = { strong: "b", b: "b", em: "i", i: "i", u: "u", ins: "u", s: "s", del: "s", strike: "s" };
   const klaar = () => { const uit = al; al = []; m.erbij(kop ? "kop" : punt ? "punt" : "alinea", uit, kop || Math.max(0, lijst - 1)); punt = false; };
-  for (const [, dicht, tag, rest, los] of bron.matchAll(/<!--[\s\S]*?(?:-->|$)|<[?!][^<>]*>|<(\/?)([a-z][\w:-]*)((?:[^<>"']|"[^"<]*"|'[^'<]*')*)>|([^<]+|<)/gi)) {
+  for (const [, dicht, tag, rest, los] of bron.matchAll(/<!--[\s\S]*?(?:-->|$)|<[?!][^<>]*>|<(\/?)([a-z][\w:-]*)(?![\w:-])((?:[^<>"']|"[^"<]*"|'[^'<]*')*)>|([^<]+|<)/gi)) {
     if (m.vol()) return;
     if (los !== undefined) {
       if (weg) continue; let t = ontcijfer(los); if (!vast) { t = t.replace(/[ \t\r\n\f]+/g, " "); if (!al.length || /\s$/.test(al.at(-1).t)) t = t.replace(/^ /, ""); }
@@ -74,7 +74,7 @@ function ontleed(s) {
 const inhoud = (d) => { const c = (d.kop["content-transfer-encoding"] ?? "").trim().toLowerCase(); return c === "base64" ? base64(d.lijf) : c === "quoted-printable" ? qp(d.lijf) : bytes(d.lijf); };
 const heet = (d) => deelVan(d.kop["content-disposition"], "filename") || deelVan(d.kop["content-type"], "name");
 
-export const isMail = (b) => { const s = tekens(b.subarray(0, 4096)); return /^(?:[\w-]+:[^\n]*\r?\n(?:[ \t][^\n]*\r?\n)*){2}/.test(s) && /^(from|to|subject|date|received|mime-version|return-path|message-id):/im.test(s); };
+export const isMail = (b) => { const s = tekens(b.subarray(0, 4096)); return /^[\w-]+:[^\n]*\n(?:[ \t][^\n]*\n)*[\w-]+:[^\n]*\n/.test(s) && /^(from|to|subject|date|received|mime-version|return-path|message-id):/im.test(s); };
 export function eml(b, m) {
   const uit = { tekst: null, web: null, los: [], beelden: new Map() }; let n = 0;
   const verdeel = (d, diep) => {

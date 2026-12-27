@@ -83,7 +83,8 @@ const str = (t: Token | undefined, what = "waarde"): string => {
 /** Een string zoals IMAP hem wil: NIL, "tekst" of een letterlijk blok bij regelovergangen/8 bits. */
 function q(s: string | null | undefined): string {
   if (s === null || s === undefined) return "NIL";
-  if (/[\r\n\0]/.test(s) || /[^\x20-\x7e]/.test(s)) { const b = Buffer.from(s, "utf8"); return `{${b.length}}\r\n${b.toString("latin1")}`; }
+  s = s.replaceAll("\0", ""); // mag niet in een antwoord, en hieronder is het onze eigen markering
+  if (/[\r\n]/.test(s) || /[^\x20-\x7e]/.test(s)) { const b = Buffer.from(s, "utf8"); return `{${b.length}}\r\n${b.toString("latin1")}`; }
   return `"${s.replace(/[\\"]/g, (m) => "\\" + m)}"`;
 }
 
@@ -190,12 +191,22 @@ function structure(raw: Buffer, p: Part, extended: boolean): string {
   return s + ")";
 }
 
+/** De adressen in een kopregel, geknipt op de komma's buiten aanhalingstekens. In één keer van voor naar achter: een vreemde regel houdt niets op. */
+function losseAdressen(v: string): string[] {
+  const uit: string[] = []; let van = 0, dicht = false;
+  for (let i = 0; i <= v.length && uit.length < 1000; i++) {
+    if (v[i] === '"') dicht = !dicht;
+    if (i === v.length || (v[i] === "," && !dicht)) { const x = v.slice(van, i).trim(); if (x) uit.push(x); van = i + 1; }
+  }
+  return uit;
+}
+
 /** ENVELOPE van een ingesloten bericht (uit de kopregels, zonder database). */
 function messageEnvelope(p: Part): string {
   const addr = (name: string) => {
     const v = headerValue(p, name); if (!v) return "NIL";
-    const list = v.split(/,(?=(?:[^"]*"[^"]*")*[^"]*$)/).map((x) => x.trim()).filter(Boolean).map((x) => {
-      const m = /^(.*?)<([^>]*)>$/.exec(x); const address = (m ? m[2] : x).trim(), name = m ? m[1].trim().replace(/^"|"$/g, "") : "";
+    const list = losseAdressen(v).map((x) => {
+      const p = x.endsWith(">") ? x.lastIndexOf("<") : -1, address = (p < 0 ? x : x.slice(p + 1, -1)).trim(), name = p < 0 ? "" : x.slice(0, p).trim().replace(/^"|"$/g, "");
       const [local, domain] = address.split("@"); return `(${q(name || null)} NIL ${q(local || null)} ${q(domain || null)})`;
     });
     return list.length ? `(${list.join("")})` : "NIL";
@@ -308,6 +319,8 @@ class Session {
       this.parts.push(line);
       const text = this.parts.join(""), literals = this.literals;
       this.parts = []; this.literals = []; this.total = 0;
+      // Een mailprogramma stuurt er soms een paar vooruit; wie er veel meer stuurt, vult alleen het geheugen.
+      if (this.queue.length >= (this.user === null ? 20 : 5000)) { this.send("* BYE Te veel opdrachten tegelijk"); this.close(); return; }
       this.queue.push({ text, literals });
       void this.pump();
     }
@@ -453,7 +466,7 @@ class Session {
   writable() { const s = this.needSel(); if (s.readOnly) throw no("Map is alleen-lezen"); return s; }
 
   async login(user: string, pass: string) {
-    try { checkRateLimit(`imap:${visitorKey(this.ip)}`, 20); checkRateLimit(`imap-user:${user.toLowerCase()}`, 20); }
+    try { checkRateLimit(`imap:${visitorKey(this.ip)}`, 20); }
     catch { await new Promise((r) => setTimeout(r, 1000)); throw no("Te veel pogingen, probeer het later", "AUTHENTICATIONFAILED"); }
     if (runtime.featureMissing(IMAP_FEATURE)) throw no("Mailprogramma's werken na de update van alle servers", "UNAVAILABLE");
     if (runtime.enabled && !runtime.isLeader()) throw no("Even niet beschikbaar, probeer het zo opnieuw", "UNAVAILABLE");

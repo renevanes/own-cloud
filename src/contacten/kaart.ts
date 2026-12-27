@@ -22,7 +22,7 @@ export const maakKaart = (regels: { rauw: string }[]) => regels.map((r) => r.rau
 const lees = (s: string) => s.replace(/\\([nN,;:\\])/g, (_h, c: string) => (c === "n" || c === "N" ? "\n" : c));
 const schrijf = (s: string) => s.replace(/\\/g, "\\\\").replace(/\r?\n/g, "\\n").replace(/[,;]/g, (c) => "\\" + c);
 /** Knippen op puntkomma's die geen onderdeel van de tekst zelf zijn. */
-const velden = (s: string) => (s.match(/(?:\\.|[^;\\])*(?:;|$)/g) ?? []).map((v) => lees(v.replace(/;$/, "")).trim());
+const velden = (s: string) => (s.match(/(?:\\.|[^;\\]|\\$)*(?:;|$)/g) ?? []).map((v) => lees(v.replace(/;$/, "")).trim());
 const soortVan = (params: string): Soort => { const p = params.toLowerCase(); return /\b(?:cell|mobile)\b/.test(p) ? "cell" : /\bwork\b/.test(p) ? "work" : /\bhome\b/.test(p) ? "home" : ""; };
 const kaal = (r: Regel) => lees(r.waarde).replace(/^(?:tel|mailto):/i, "").trim();
 
@@ -36,7 +36,7 @@ export function dagVan(s: string): string {
 
 /** Groepen die Google er zelf op zet; die laten we staan en tonen we niet. */
 const EIGEN = /^(?:mycontacts|starred)$/i;
-const categorieen = (r: Regel) => (r.waarde.match(/(?:\\.|[^,\\])*(?:,|$)/g) ?? []).map((v) => lees(v.replace(/,$/, "")).trim()).filter(Boolean);
+const categorieen = (r: Regel) => (r.waarde.match(/(?:\\.|[^,\\]|\\$)*(?:,|$)/g) ?? []).map((v) => lees(v.replace(/,$/, "")).trim()).filter(Boolean);
 const adresVan = (r: Regel): Adres => { const v = velden(r.waarde), f = (i: number) => v[i] ?? ""; return { postbus: f(0), extra: f(1), straat: f(2), plaats: f(3), regio: f(4), postcode: f(5), land: f(6), soort: soortVan(r.params) }; };
 export function detailsVan(kaart: string): Details {
   const regels = regelsVan(kaart), alle = (naam: string) => regels.filter((r) => r.naam === naam), een = (naam: string) => alle(naam)[0];
