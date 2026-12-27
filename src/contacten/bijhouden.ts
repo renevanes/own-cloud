@@ -9,7 +9,7 @@
  */
 import crypto from "node:crypto";
 import { composeVCard, parseVCard } from "../dav.js";
-import { db } from "../db.js";
+import { db, getSetting, setSetting } from "../db.js";
 import { binnenIn } from "../omgevingen/binnen.js";
 import { contactWeg, magWijzigen } from "./boeken.js";
 import { belSleutel, mailSleutel, naamSleutel, woorden, type VanTelefoon } from "./bron.js";
@@ -95,7 +95,7 @@ export function neemOver(me: number, bron: Bron, stapel: VanBuiten[]): Uitkomst 
   };
   const bestaat = (id: string) => !!db.prepare("SELECT 1 FROM contacts WHERE id=?").get(id);
   const bewaar = (id: string, van: number, kaart: string) => {
-    if (kaart.length > MAX_KAART) throw new Error("te groot");
+    if (kaart.length > MAX_KAART) throw new Error();
     const c = parseVCard(kaart);
     db.prepare("UPDATE contacts SET name=?,email=?,phone=?,vcard=?,revision=revision+1,updated=? WHERE id=? AND user_id=?").run(c.name, c.email, c.phone, c.data, Date.now(), id, van);
   };
@@ -123,7 +123,7 @@ export function neemOver(me: number, bron: Bron, stapel: VanBuiten[]): Uitkomst 
   const weg = db.prepare("DELETE FROM contact_bron WHERE user_id=? AND toestel=? AND rekening=? AND sleutel=?");
 
   const een = (b: VanBuiten) => {
-    const nu = netjes(b); if (!nu.naam) throw new Error("geen naam");
+    const nu = netjes(b); if (!nu.naam) throw new Error();
     let rij: Rij | undefined = hier(b.sleutel) ?? (b.eerder && b.eerder !== b.sleutel ? hier(b.eerder) : undefined);
     if (rij && !zelfdeMens(rij, nu)) { weg.run(me, bron.toestel, bron.rekening, rij.sleutel); rij = undefined; }
     if (rij && rij.sleutel !== b.sleutel) weg.run(me, bron.toestel, bron.rekening, rij.sleutel);
@@ -135,13 +135,13 @@ export function neemOver(me: number, bron: Bron, stapel: VanBuiten[]): Uitkomst 
     };
     // Een andere telefoon met hetzelfde account kent dit contact al onder hetzelfde nummer.
     const elders = rij || !b.sleutel.startsWith("s:") ? undefined : rijen("rekening=? AND sleutel=? AND toestel<>? ORDER BY actief DESC, bijgewerkt DESC LIMIT 1", bron.rekening, b.sleutel, bron.toestel)[0];
-    const bekend = rij?.contact_id ?? elders?.contact_id;
+    const bekend = rij?.contact_id ?? elders?.contact_id, nieuw = !!(rij ?? elders)?.nieuw;
     // Hier weggegooid: onthouden wat er daar staat, maar niets terughalen.
-    if (bekend && !bestaat(bekend)) return zet(bekend, !!rij?.nieuw, undefined);
+    if (bekend && !bestaat(bekend)) return zet(bekend, nieuw, undefined);
     const id = bekend ?? zoek(nu);
     if (!id) {
       const nr = crypto.randomUUID(), c = parseVCard(metDetails(metFoto(composeVCard(nr, nu.naam), b.foto), nu.details), nr);
-      if (c.data.length > MAX_KAART) throw new Error("te groot");
+      if (c.data.length > MAX_KAART) throw new Error();
       db.prepare("INSERT INTO contacts VALUES (?,?,?,?,?,?,1,?)").run(nr, me, c.name, c.email, c.phone, c.data, Date.now()); binnen.contact(nr);
       const s = sleutelVan(c.name); opNaam?.set(s, [...(opNaam.get(s) ?? []), nr]);
       zet(nr, true, c.data); uit.nieuw++; return;
@@ -155,9 +155,9 @@ export function neemOver(me: number, bron: Bron, stapel: VanBuiten[]): Uitkomst 
       if (kaart !== c.vcard) { bewaar(id, c.user_id, kaart); if (rij) uit.gewijzigd++; }
       if (!rij) uit.gekoppeld++;
       // Een foto die je hier zelf koos is niet van daar: die vervangen we dus ook later niet.
-      const f = fotoHier(kaart); if (f !== fotoHier(c.vcard) || f === toen?.hier) { zet(id, !!rij?.nieuw, kaart); return; }
+      const f = fotoHier(kaart); if (f !== fotoHier(c.vcard) || f === toen?.hier) { zet(id, nieuw, kaart); return; }
     }
-    zet(id, !!rij?.nieuw, undefined);
+    zet(id, nieuw, undefined);
   };
   db.transaction(() => {
     for (const b of stapel) {
@@ -168,6 +168,16 @@ export function neemOver(me: number, bron: Bron, stapel: VanBuiten[]): Uitkomst 
   return uit;
 }
 
+const DAG = 864e5, STIL = 30 * DAG;
+/**
+ * Een telefoon die je niet meer gebruikt meldt zich niet af. Hoort de cloud er een maand niets van, dan telt wat daar stond niet meer mee: anders
+ * zou een contact of nummer dat je op je nieuwe telefoon weghaalt voor altijd blijven staan. Komt de oude terug, dan doet hij gewoon weer mee.
+ */
+function gezien(me: number, toestel: string) {
+  const plek = `contacten_telefoons:${me}`, nu = Date.now(), wie = { ...(JSON.parse(getSetting(plek) ?? "{}") as Record<string, number>), [toestel]: Math.floor(nu / DAG) * DAG };
+  for (const [t, laatst] of Object.entries(wie)) if (nu - laatst > STIL) { db.prepare("UPDATE contact_bron SET actief=0 WHERE user_id=? AND toestel=? AND actief=1").run(me, t); delete wie[t]; }
+  setSetting(plek, JSON.stringify(wie));
+}
 /** Zoveel mogen er in één keer verdwijnen. Meer is eerder een account dat leeg raakte dan iemand die opruimt. */
 const veelWeg = (weg: number, alle: number) => weg > Math.max(5, alle / 10);
 /**
@@ -177,6 +187,7 @@ const veelWeg = (weg: number, alle: number) => weg > Math.max(5, alle / 10);
 export function rondAf(me: number, toestel: string, rekeningen: { rekening: string; sleutels: string[] }[], wissen = false): { gewist: number; gebleven: number } {
   const uit = { gewist: 0, gebleven: 0 }, nu = new Map(rekeningen.map((r) => [r.rekening, new Set(r.sleutels)]));
   db.transaction(() => {
+    gezien(me, toestel);
     const alle = db.prepare("SELECT rekening, sleutel, contact_id, nieuw, gegevens FROM contact_bron WHERE user_id=? AND toestel=? AND actief=1").all(me, toestel) as (Pick<Rij, "sleutel" | "contact_id" | "nieuw" | "gegevens"> & { rekening: string })[];
     for (const rekening of new Set(alle.map((r) => r.rekening))) {
       const van = alle.filter((r) => r.rekening === rekening), er = nu.get(rekening), weg = van.filter((r) => !er?.has(r.sleutel)), mag = wissen && !!er?.size && !veelWeg(weg.length, van.length);

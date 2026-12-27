@@ -1,9 +1,7 @@
 {
- "Agenda's, contacten en taken bijhouden": "",
- "Je kunt hooguit {0} agenda's, adresboeken en lijsten bijhouden": "",
+ "Agenda's, contacten en taken bijhouden": "Keep up with calendars, contacts and tasks",
+ "Je kunt hooguit {0} agenda's, adresboeken en lijsten bijhouden": "You can keep up with at most {0} calendars, address books and lists",
  "Zonder naam": "No name",
- "volg{0}:": "",
- "Hier staat te veel in om bij te houden": "",
- "Dit staat daar niet meer. Wat hier al is, blijft staan.": "",
- "kopie{0}-{1}:": ""
+ "Hier staat te veel in om bij te houden": "There is too much in here to keep up with",
+ "Dit staat daar niet meer. Wat hier al is, blijft staan.": "This is no longer there. What is already here stays."
 }

@@ -1,14 +1,14 @@
 {
- "Bestanden in Drive": "",
- "Wat mag je cloud lezen?": "",
- "In je Google-account": "",
- "Alleen lezen. In Google verandert er niets. Wat er echt meekomt, kies je daarna.": "",
- "Kies minstens één ding.": "",
- "Script aanpassen": "",
- "Open op je computer <a>je scripts bij Google</a> en open het script dat je eerder maakte.": "",
- "Open appsscript.json, vervang alles en sla op. {0}": "",
- "Open Code.gs, klik op Uitvoeren en geef opnieuw toestemming. Laat alle vinkjes aan staan.": "",
- "Ik heb dat script niet meer": "",
- "Open Code.gs, klik op Uitvoeren en geef toestemming. Laat alle vinkjes aan staan. Google waarschuwt dat het de app niet kent. Dat klopt, want het is je eigen script. Kies Geavanceerd en daarna Ga naar.": "",
- "Gekoppeld, maar Google gaf niet voor alles toestemming. Klik in het script nog eens op Uitvoeren en laat alle vinkjes aan staan.": ""
+ "Bestanden in Drive": "Files in Drive",
+ "Wat mag je cloud lezen?": "What may your cloud read?",
+ "In je Google-account": "In your Google account",
+ "Alleen lezen. In Google verandert er niets. Wat er echt meekomt, kies je daarna.": "Read only. Nothing changes at Google. You choose afterwards what really comes along.",
+ "Kies minstens één ding.": "Choose at least one thing.",
+ "Script aanpassen": "Change the script",
+ "Open op je computer <a>je scripts bij Google</a> en open het script dat je eerder maakte.": "On your computer, open <a>your scripts at Google</a> and open the script you made earlier.",
+ "Open appsscript.json, vervang alles en sla op. {0}": "Open appsscript.json, replace everything and save. {0}",
+ "Open Code.gs, klik op Uitvoeren en geef opnieuw toestemming. Laat alle vinkjes aan staan.": "Open Code.gs, click Run and give permission again. Leave all boxes ticked.",
+ "Ik heb dat script niet meer": "I no longer have that script",
+ "Open Code.gs, klik op Uitvoeren en geef toestemming. Laat alle vinkjes aan staan. Google waarschuwt dat het de app niet kent. Dat klopt, want het is je eigen script. Kies Geavanceerd en daarna Ga naar.": "Open Code.gs, click Run and give permission. Leave all boxes ticked. Google warns that it does not know the app. That is correct, because it is your own script. Choose Advanced and then Go to.",
+ "Gekoppeld, maar Google gaf niet voor alles toestemming. Klik in het script nog eens op Uitvoeren en laat alle vinkjes aan staan.": "Connected, but Google did not give permission for everything. Click Run in the script again and leave all boxes ticked."
 }

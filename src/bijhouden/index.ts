@@ -166,11 +166,13 @@ const MIS = "mis";
 /** Een afspraak met alle keren die apart gewijzigd zijn (daar staat "#" en het moment achter, zie ics.ts). */
 const REEKS = "user_id = ? AND calendar_id = ? AND (uid = ? OR (uid >= ? AND uid < ?))";
 const reeks = (p: PlekRij, uid: string) => [p.user_id, p.doel, uid, `${uid}#`, `${uid}$`] as const;
+/** Hiermee begint het nummer van een afspraak in een agenda die je volgt, net als in volgen.ts. */
+const voorUid = (agenda: number) => ["volg", agenda, ":"].join("");
 const uids = (d?: Ding) => (d?.hier ? JSON.parse(d.hier) as string[] : []);
 
 function zetAfspraak(p: PlekRij, s: Stuk, herinnering: boolean) {
   const gezien = new Set<string>(); let mis = !!s.mis;
-  if (s.ics) try { mis = importIcs(s.ics, p.doel!, p.user_id, { volgt: { voor: `volg${p.doel}:`, gezien, herinnering } }).skipped > 0 && !gezien.size; } catch (e) { if (!(e as { statusCode?: number }).statusCode) throw e; mis = true; }
+  if (s.ics) try { mis = importIcs(s.ics, p.doel!, p.user_id, { volgt: { voor: voorUid(p.doel!), gezien, herinnering } }).skipped > 0 && !gezien.size; } catch (e) { if (!(e as { statusCode?: number }).statusCode) throw e; mis = true; }
   const nu = [...new Set([...gezien].map((u) => u.split("#")[0]))];
   for (const u of new Set([...uids(dingVan(p, s.id)), ...nu])) for (const e of db.prepare(`SELECT id, uid FROM events WHERE ${REEKS}`).all(...reeks(p, u)) as { id: number; uid: string }[]) if (!gezien.has(e.uid)) db.prepare("DELETE FROM events WHERE id = ?").run(e.id);
   bewaarDing(p, s, JSON.stringify(nu), mis ? MIS : null);
@@ -211,14 +213,14 @@ function taakWeg(p: PlekRij, d: Ding, wissen: boolean) {
 function dubbel(p: PlekRij): number | null {
   const n = db.prepare("SELECT COUNT(*) FROM events WHERE calendar_id = ?").pluck().get(p.doel) as number;
   const r = db.prepare(`SELECT e.calendar_id AS id, COUNT(*) AS n FROM events e JOIN events f ON f.user_id = e.user_id AND f.uid = ? || e.uid WHERE e.user_id = ? AND e.calendar_id IN (SELECT id FROM calendars WHERE user_id = ? AND id NOT IN (SELECT calendar_id FROM agenda_volgen))
-    GROUP BY e.calendar_id ORDER BY n DESC LIMIT 1`).get(`volg${p.doel}:`, p.user_id, p.user_id) as { id: number; n: number } | undefined;
+    GROUP BY e.calendar_id ORDER BY n DESC LIMIT 1`).get(voorUid(p.doel!), p.user_id, p.user_id) as { id: number; n: number } | undefined;
   return r && r.n >= Math.max(3, n / 4) ? r.id : null;
 }
 /** Haalt uit die eigen agenda weg wat precies zo in de bijgehouden agenda staat. Wat iemand hier wijzigde of zelf toevoegde blijft. */
 export function ontdubbel(p: PlekRij): number {
   if (!p.dubbel || !p.doel) return 0;
   const n = db.prepare(`DELETE FROM events WHERE calendar_id = ? AND user_id = ? AND EXISTS (SELECT 1 FROM events f WHERE f.user_id = events.user_id AND f.calendar_id = ? AND f.uid = ? || events.uid
-    AND f.title = events.title AND f.start = events.start AND f.end = events.end AND f.rrule IS events.rrule AND COALESCE(f.location, '') = COALESCE(events.location, ''))`).run(p.dubbel, p.user_id, p.doel, `volg${p.doel}:`).changes;
+    AND f.title = events.title AND f.start = events.start AND f.end = events.end AND f.rrule IS events.rrule AND COALESCE(f.location, '') = COALESCE(events.location, ''))`).run(p.dubbel, p.user_id, p.doel, voorUid(p.doel!)).changes;
   zetRij(p, { dubbel: null }); return n;
 }
 
@@ -301,9 +303,9 @@ function ruimOp() {
 }
 /** De agenda is vanaf nu een gewone agenda. De afspraken krijgen hun eigen nummer terug, zodat een latere import ze herkent. */
 function wordtEigen(agenda: number) {
-  const voor = `volg${agenda}:`, terug = db.prepare("UPDATE OR IGNORE events SET uid = ? || substr(uid, ?) WHERE calendar_id = ? AND uid LIKE ? || '%'");
+  const voor = voorUid(agenda), terug = db.prepare("UPDATE OR IGNORE events SET uid = ? || substr(uid, ?) WHERE calendar_id = ? AND uid LIKE ? || '%'");
   // Staat een afspraak ook in een andere agenda, dan is zijn nummer al bezet.
-  terug.run("", voor.length + 1, agenda, voor); terug.run(`kopie${agenda}-${Date.now()}:`, voor.length + 1, agenda, voor);
+  terug.run("", voor.length + 1, agenda, voor); terug.run(["kopie", agenda, "-", Date.now(), ":"].join(""), voor.length + 1, agenda, voor);
   db.prepare("DELETE FROM agenda_volgen WHERE calendar_id = ? AND soort = 'dienst'").run(agenda);
 }
 /** Wat hier weggegooid is toch weer ophalen. Een taak die nog in de prullenbak ligt, komt daaruit terug zoals hij was. */

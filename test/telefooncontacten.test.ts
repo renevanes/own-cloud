@@ -10,7 +10,7 @@ const tmp = fs.mkdtempSync(path.join(os.tmpdir(), "eigen-telefooncontacten-"));
 process.env.DATA_DIR = path.join(tmp, "data"); process.env.MAIL_DOMAINS = "tel.test"; process.env.MAIL_FROM = "owner@tel.test";
 const { buildApp } = await import("../src/server.js");
 const { setPassword, createToken } = await import("../src/auth.js");
-const { db } = await import("../src/db.js");
+const { db, getSetting, setSetting } = await import("../src/db.js");
 const { importVCards } = await import("../src/dav.js");
 let app: Awaited<ReturnType<typeof buildApp>>, token: string;
 const call = (method: string, url: string, payload?: unknown, wie = token) => app.inject({ method: method as any, url, payload: payload as any, headers: { authorization: `Bearer ${wie}` } });
@@ -106,6 +106,17 @@ test("twee telefoons met hetzelfde account: niets dubbel, en een telefoon die ac
   await ronde([{ ...ANNA, bel: ["0699999999"] }], { toestel: OUD });
   assert.deepEqual(nummers(await een("Anna de Vries")), ["0699999999"]);
   ok(await call("DELETE", `/api/contacts/${(await een("Anna de Vries")).id}`)); await ronde([{ ...ANNA, bel: ["0699999999"] }], { toestel: "c".repeat(16) }); assert.equal((await alle()).length, 0);
+});
+
+test("weg op beide telefoons gaat mee; een oude telefoon die zich een maand niet meldt houdt niets tegen, en mag terugkomen", async () => {
+  const bram: C = { sleutel: "s:2b", naam: "Bram" }, carla: C = { sleutel: "s:3c", naam: "Carla", bel: ["0611111111", "0622222222"] }, samen = [ANNA, bram, carla], keus = { wissen: true };
+  await ronde(samen); await ronde(samen, { toestel: OUD });
+  await ronde([ANNA, carla], keus); assert.equal((await alle()).length, 3); // staat nog op de andere
+  assert.equal((await ronde([ANNA, carla], { toestel: OUD, ...keus })).gewist, 1); assert.equal((await alle()).length, 2);
+  const stand = JSON.parse(getSetting("contacten_telefoons:1")!); setSetting("contacten_telefoons:1", JSON.stringify({ ...stand, [OUD]: Date.now() - 40 * 864e5 }));
+  await ronde([ANNA, carla]); await ronde([{ ...carla, bel: ["0611111111"] }], keus);
+  assert.deepEqual((await alle()).map((c) => [c.name, nummers(c)]), [["Carla", ["0611111111"]]]);
+  await ronde([carla], { toestel: OUD }); assert.deepEqual(nummers(await een("Carla")), ["0611111111"]); // wat hij nog wist, was al weg
 });
 
 test("een contact krijgt later zijn vaste nummer; en na het wissen van een telefoon is nummer 5 iemand anders", async () => {

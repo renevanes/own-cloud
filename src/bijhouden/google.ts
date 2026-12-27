@@ -81,7 +81,7 @@ export function reeksen(items: Afspraak[], zone: string, standaard: Herinnering[
 
 const WAT_AGENDA = "id,iCalUID,status,summary,description,location,start,end,recurrence,recurringEventId,originalStartTime,eventType,reminders,attendees(self,responseStatus)";
 async function agenda(k: Koppeling, id: string, merk: string | null): Promise<Stand | null> {
-  const adres = `${GOOGLE.basis}/calendar/v3/calendars/${encodeURIComponent(id)}/events`, zoek = { maxResults: "2500", maxAttendees: "1", singleEvents: "false", showDeleted: "false", fields: `nextPageToken,nextSyncToken,timeZone,defaultReminders,items(${WAT_AGENDA})` };
+  const adres = `${GOOGLE.basis}/calendar/v3/calendars/${encodeURIComponent(id)}/events`, zoek = { maxResults: "2500", maxAttendees: "1", singleEvents: "false", showDeleted: "false", fields: ["nextPageToken,nextSyncToken,timeZone,defaultReminders,items(", WAT_AGENDA, ")"].join("") };
   if (merk) try { const r = await vraag<Blad>(k, adres, { ...zoek, syncToken: merk }); if (!r.items?.length && !r.nextPageToken) return null; } catch (e) { if (!(e instanceof Verlopen)) throw e; }
   const items: Afspraak[] = [], laatste = await bladen<Blad>(k, adres, zoek, (b) => { items.push(...b.items ?? []); });
   const alles = reeksen(items, bekendeZone(laatste.timeZone) ?? STANDAARD, laatste.defaultReminders);
@@ -126,7 +126,7 @@ function contactVan(m: Mens, groepen: Map<string, string>): { naam: string; deta
 /** Alleen een foto die iemand zelf bij het contact zette, van de plek waar Google die bewaart. */
 const fotoAdres = (m: Mens) => { const f = m.photos?.find((p) => p.url && !p.default && p.metadata?.source?.type !== "PROFILE"); if (!f) return ""; const u = new URL(f.url!); return /\.(?:googleusercontent|google)\.com$/.test(u.hostname) || u.origin === new URL(GOOGLE.mensen).origin ? f.url!.replace(/=s\d+(-[a-z-]*)?$/, "=s360") : ""; };
 async function foto(adres: string): Promise<string | undefined> {
-  if (adres) try { const r = await haalOp(adres, { accept: "image/jpeg, image/png", max: MB, tijd: 15_000 }), b = r.data.toString("base64"); if (r.status === 200 && b.length <= MAX_FOTO && /^(?:\/9j\/|iVBORw0KGgo)/.test(b)) return b; } catch { /* dan zonder foto */ }
+  if (adres) try { const r = await haalOp(adres, { accept: "image/*", max: MB, tijd: 15_000 }), b = r.data.toString("base64"); if (r.status === 200 && b.length <= MAX_FOTO && /^(?:\/9j\/|iVBORw0KGgo)/.test(b)) return b; } catch { /* dan zonder foto */ }
 }
 
 const WAT_MENS = "names,emailAddresses,phoneNumbers,addresses,birthdays,organizations,biographies,memberships,photos,metadata";

@@ -92,7 +92,7 @@ function maak({ api, esc, section, metTerugknop, houdBij }, delen) {
       ${p.dubbel ? rij("data-ontdubbel", "kopieer", "Dubbele afspraken opruimen", `Ze staan ook in ${p.dubbel}, van een eerdere import.`) : ""}${p.hierWeg ? rij("data-terughalen", "terugdraai", "Toch weer ophalen", p.hierWeg === 1 ? "1 heb je hier weggegooid" : `${nf(p.hierWeg)} heb je hier weggegooid`) : ""}
       ${p.soort === "agenda" ? rij("data-overnemen", "vast", "Overnemen", "Voortaan hier bijhouden, met herinneringen") : ""}</ul><p class="error" role="alert"></p>`);
     $('[data-act="terug"]').onclick = () => lijst(id); $("ul a").onclick = () => dlg.close();
-    const doe = (naam, vraag, na) => { const k = $(`[data-${naam}]`); if (k) k.onclick = () => { if (!vraag || confirm(vraag)) void bewaar(async () => { const d = await zet(`plek/${nr}/${naam}`); dlg.close(); melding(na(d)); }); }; };
+    const doe = (naam, vraag, na) => { const k = $(`[data-${naam}]`); if (k) k.onclick = () => { if (!vraag || confirm(vraag)) void bewaar(async () => { const d = await zet(["plek", nr, naam].join("/")); dlg.close(); melding(na(d)); }); }; };
     doe("ontdubbel", `Afspraken die precies gelijk zijn, gaan weg uit ${p.dubbel}. Wat daar anders is blijft staan. Doorgaan?`, (d) => (d.opgeruimd === 1 ? "1 dubbele afspraak opgeruimd." : `${nf(d.opgeruimd ?? 0)} dubbele afspraken opgeruimd.`));
     doe("terughalen", "", () => "We halen het weer op.");
     doe("overnemen", "Dit wordt een gewone agenda, waar je alles in kunt wijzigen en herinneringen van krijgt. Wat daar nog verandert komt niet meer mee. Doorgaan?", () => "Overgenomen. Dit is nu je eigen agenda.");
