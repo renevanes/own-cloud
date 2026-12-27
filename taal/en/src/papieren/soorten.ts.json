@@ -1,0 +1,21 @@
+{
+ "Contract": "Contract",
+ "Abonnement": "Subscription",
+ "Verzekering": "Insurance",
+ "Verzekeringen": "Insurance",
+ "Garantie": "Warranty",
+ "Rekening": "Bill",
+ "Rekeningen": "Bills",
+ "Belasting": "Tax",
+ "Wonen": "Home",
+ "Auto en vervoer": "Car and transport",
+ "Werk en inkomen": "Work and income",
+ "Zorg": "Health",
+ "Bank": "Bank",
+ "Overheid": "Government",
+ "Akte": "Deed",
+ "Akten": "Deeds",
+ "School en opleiding": "School and education",
+ "Iets anders": "Something else",
+ "Overig": "Other"
+}

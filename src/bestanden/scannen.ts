@@ -137,11 +137,14 @@ export function scanRoutes(app: FastifyInstance) {
         return r;
       })();
       if (map === null) plaatsNieuw(req, uid(req), "bestand", f.id);
-      bestandErbij(f.id, uid(req));
+      bestandErbij(f.id, uid(req)); naScan.forEach((doe) => doe(uid(req), f.id));
       return { id: f.id, naam: f.name, bladen: bladen.length };
     } finally { release?.(); fs.rmSync(dir, { recursive: true, force: true }); }
   });
 }
+
+/** Wie iets met een nieuwe scan doet, meldt zich hier aan (src/papieren). */
+export const naScan: ((me: number, bestand: number) => void)[] = [];
 
 // ───────── Tekst herkennen ─────────
 

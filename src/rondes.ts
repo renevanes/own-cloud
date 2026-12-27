@@ -30,6 +30,7 @@ import { zakgeldRonde } from "./gezin/klusjes.js";
 import { drainImports } from "./import/routes.js";
 import { abonnementRonde } from "./inkoop/abonnementen.js";
 import { drainInkoop } from "./inkoop/index.js";
+import { drainPapieren } from "./papieren/index.js";
 import { purgeKluis } from "./kluis/routes.js";
 import { houdAangemeld } from "./koppelingen/aanmelden.js";
 import { leesNieuwsbrieven } from "./mail/nieuwsbrieven.js";
@@ -71,6 +72,7 @@ export function vasteRondes(app: FastifyInstance) {
   elke(app, 15 * SEC, "erbij in iets gedeelds", () => erbijRonde());
   elke(app, 15 * SEC, "einde van delen", () => eindeRonde());
   elke(app, 15 * SEC, "inkoop", () => drainInkoop());
+  elke(app, 15 * SEC, "papieren", () => drainPapieren());
   elke(app, 30 * SEC, "bijhouden", () => bijhoudenRonde());
   elke(app, MIN, "agenda volgen", () => volgRonde());
   elke(app, 5 * MIN, "boekhouden", () => drainBoekhouden());

@@ -11,7 +11,7 @@
 .ds input[type=search] { width: 100%; }
 .ds-uitleg { margin: 4px 0 8px; font-size: 14px; }
 .ds-lees { max-width: 68ch; margin-top: 12px; white-space: pre-line; overflow-wrap: anywhere; }
-.ds a:not(.btn, .ds-delen a), dialog[id$=Dlg] .ds-lees a { color: var(--accent); } :is(.ds, .dlg) a.btn.ghost { color: inherit; }
+.ds a:not(.btn, .file-row, .ds-delen a), dialog[id$=Dlg] .ds-lees a { color: var(--accent); } :is(.ds, .dlg) a.btn.ghost { color: inherit; }
 @media (min-width: 901px) { .ds-delen { max-width: 480px; margin-left: 12px; } }
 @media (max-width: 900px) { .ds-delen a { font-size: 13.5px; } }
 /* Een plaatje met een icoon erachter (beeldVak in deelscherm.js) */

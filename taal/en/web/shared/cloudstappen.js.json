@@ -6,7 +6,6 @@
  "Kies Read & Write en kopieer het token. Je ziet het maar één keer.": "Choose Read & Write and copy the token. You only see it once.",
  "Scaleway Console": "Scaleway Console",
  "Maak een project, alleen voor je cloud. Het project-ID staat bij Project, Settings.": "Create a project just for your cloud. The project ID is under Project, Settings.",
- "Maak bij IAM een API-sleutel en kies dat project.": "Create an API key under IAM and choose that project.",
  "API-sleutels bij Scaleway": "API keys at Scaleway",
  "Kopieer de geheime sleutel (Secret key). Je ziet hem maar één keer.": "Copy the secret key. You only see it once.",
  "Maak een account en stort een bedrag. Een proefaccount stopt vanzelf en dan is alles daar weg.": "Create an account and make a deposit. A trial account ends by itself and then everything there is gone.",
@@ -54,5 +53,6 @@
  "Maak een gebruiker die alleen in dat project mag. Kopieer de gebruikersnaam en het wachtwoord.": "Create a user that only has access to that project. Copy the user name and password.",
  "Zoek het adres om in te loggen op. Het staat in het RC-bestand (openrc) dat je bij API Access kunt ophalen, achter OS_AUTH_URL.": "Look up the sign-in address. It is in the RC file (openrc) you can download at API Access, after OS_AUTH_URL.",
  "Kies Identity, Application Credentials, en maak een sleutel. Kopieer het ID en het geheim. Het geheim zie je maar één keer.": "Choose Identity, Application Credentials, and create a key. Copy the ID and the secret. You see the secret only once.",
- "Zoek het adres om in te loggen op. Het staat in het bestand dat je bij de sleutel kunt ophalen, achter auth_url.": "Look up the sign-in address. It is in the file you can download with the key, after auth_url."
+ "Zoek het adres om in te loggen op. Het staat in het bestand dat je bij de sleutel kunt ophalen, achter auth_url.": "Look up the sign-in address. It is in the file you can download with the key, after auth_url.",
+ "Maak bij IAM een API-sleutel en kies dat project. Hoort de sleutel bij een applicatie, geef die dan ook BillingReadOnly. Dan ziet je cloud wat je verbruikt.": "Create an API key under IAM and choose that project. If the key belongs to an application, also give it BillingReadOnly. Then your cloud can see what you use."
 }
