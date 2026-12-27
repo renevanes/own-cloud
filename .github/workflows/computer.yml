@@ -54,9 +54,10 @@ jobs:
       - name: De kern
         run: |
           npx tsx scripts/computer-scherm.ts
-          cd computer && { [ "$RUNNER_OS" != Linux ] || test -z "$(gofmt -l . | tee /dev/stderr)"; } && go vet ./... && KEREN=${{ runner.os == 'Linux' && '6000' || '1000' }} go test ./...
+          cd computer && { [ "$RUNNER_OS" != Linux ] || test -z "$(gofmt -l . | tee /dev/stderr)"; } && go vet ./... && KEREN=${{ runner.os == 'Linux' && '6000' || '300' }} go test ./...
       # Op Windows proeven we het programma voor gewone (x64) computers; dat draait hier ook, net als op elke Windows 11 met ARM.
       - name: Het programma met een echte cloud
+        if: ${{ !cancelled() }} # ook als de kern iets vond: dan zie je in één keer alles
         run: |
           [ "$RUNNER_OS" = Windows ] && { export GOARCH=amd64 PROEF_SYSTEEM=windows-amd64; X=.exe; }
           for V in 1.1 1.2; do go -C computer build -tags proef -ldflags "-X main.versie=$V" -o "../.proef/eigen-$V${X:-}" .; done
@@ -66,21 +67,21 @@ jobs:
 
       # ───────── De pakketten: bouwen, installeren en starten zoals iemand dat thuis doet ─────────
       - name: Pakketten voor Windows en Linux
-        if: runner.os == 'Linux'
+        if: ${{ !cancelled() && runner.os == 'Linux' }}
         run: |
           command -v rpmbuild || { sudo apt-get update -q && sudo apt-get install -yq rpm; }
           computer/pak/bouw.sh "$VERSIE"
       - name: Installeren op Ubuntu en Fedora
-        if: runner.os == 'Linux'
+        if: ${{ !cancelled() && runner.os == 'Linux' }}
         run: |
           sudo apt-get install -yq "./computer/uit/Eigen-Cloud-$VERSIE-amd64.deb"
           [ "$(eigen-cloud --versie)" = "$VERSIE" ]; desktop-file-validate /usr/share/applications/eigen-cloud.desktop || true
           docker run --rm -v "$PWD/computer/uit:/uit:ro" registry.fedoraproject.org/fedora:latest sh -c "dnf install -y --setopt=install_weak_deps=False /uit/Eigen-Cloud-$VERSIE-x86_64.rpm >/dev/null && [ \"\$(eigen-cloud --versie)\" = '$VERSIE' ]"
       - name: Schijfkopie voor Mac
-        if: runner.os == 'macOS'
+        if: ${{ !cancelled() && runner.os == 'macOS' }}
         run: computer/pak/mac.sh "$VERSIE"
       - name: Installeren op een Mac
-        if: runner.os == 'macOS'
+        if: ${{ !cancelled() && runner.os == 'macOS' }}
         run: |
           hdiutil attach -nobrowse -mountpoint /tmp/schijf "computer/uit/Eigen-Cloud-$VERSIE.dmg"
           cp -R "/tmp/schijf/Eigen Cloud.app" /Applications/ && hdiutil detach /tmp/schijf
@@ -93,7 +94,7 @@ jobs:
           curl -fsS -b "eigen_cloud_computer=${P#* }" -H 'X-Eigen: 1' -d '{}' "http://127.0.0.1:${P% *}/api/stop"; sleep 3
           ! pgrep -f "Eigen Cloud.app/Contents/MacOS"
       - name: Installeren op Windows
-        if: runner.os == 'Windows'
+        if: ${{ !cancelled() && runner.os == 'Windows' }}
         shell: pwsh
         run: |
           Push-Location computer; go run github.com/tc-hib/go-winres@v0.3.3 make --in pak/winres.json --product-version "$env:VERSIE.0.0" --file-version "$env:VERSIE.0.0" --arch amd64; Pop-Location

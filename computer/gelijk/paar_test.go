@@ -9,6 +9,7 @@ import (
 	"math/rand/v2"
 	"os"
 	"path/filepath"
+	"runtime"
 	"slices"
 	"strings"
 	"testing"
@@ -36,14 +37,24 @@ func nieuweProef(t testing.TB) *proef {
 		t.Cleanup(func() { os.RemoveAll(d) })
 	}
 	x := &proef{t: t, c: nieuweNep(), pad: filepath.Join(dir, "map"), staat: filepath.Join(dir, "staat"), klok: time.Now(), regels: Regels{Bewaar: 30, Computer: "Laptop"}}
+	x.venster, x.vouwt = runtime.GOOS == "windows", runtime.GOOS != "linux"
 	x.k = Keuze{Pad: x.pad}
 	if err := Maak(&x.k); err != nil {
 		t.Fatal(err)
 	}
 	x.open()
+	t.Cleanup(x.valUit)
 	return x
 }
+
+// valUit laat het geheugen los zonder iets op te schrijven, zoals een computer die uitvalt.
+func (x *proef) valUit() {
+	if x.p != nil && x.p.g.f != nil {
+		x.p.g.f.Close()
+	}
+}
 func (x *proef) open() {
+	x.valUit()
 	p, err := Open(x.k, x.staat, x.c, func() Regels { return x.regels })
 	if err != nil {
 		x.t.Fatal(err)
@@ -781,9 +792,6 @@ func willekeurig(t *testing.T, zaad uint64, praat bool) {
 		x.klok = x.klok.Add(time.Duration(g.r.IntN(8000)) * time.Millisecond)
 		if g.r.IntN(12) == 0 { // de computer valt uit
 			g.zeg("uitval")
-			if x.p.g.f != nil {
-				x.p.g.f.Close()
-			}
 			x.open()
 		}
 		if g.r.IntN(4) > 0 {
