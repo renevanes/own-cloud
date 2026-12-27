@@ -12,6 +12,7 @@ import { blok, staatErIn } from "../calendar/bezet.js";
 import { utcToWall, wallToUtc, type Occurrence } from "../calendar/recurrence.js";
 import { runtime } from "../cluster/runtime.js";
 import { db } from "../db.js";
+import { GEEN_BEELD } from "../mail/beelden.js";
 import { bijlageNaam } from "../mail/bijlagen.js";
 import { BERICHT_SQL, pastBij } from "../mail/regels.js";
 import { meld, registreerSoort } from "../meldingen/index.js";
@@ -189,7 +190,7 @@ async function voerUit(r: Regel, f: Feit, nu: number) {
   if (db.prepare("SELECT 1 FROM automatisch_gedaan WHERE id = ?").get(gedaan(r, f.sleutel))) return;
   const wil = r.dan.filter((d) => d.soort === "bijlagen"), los: Los[] = [], dir = wil.length ? uploadDir() : null;
   try {
-    if (dir) for (const a of db.prepare("SELECT filename, path FROM attachments WHERE message_id = ? ORDER BY id LIMIT 50").all(f.mail) as { filename: string | null; path: string }[]) {
+    if (dir) for (const a of db.prepare(`SELECT a.filename, a.path FROM attachments a WHERE a.message_id = ? AND ${GEEN_BEELD} ORDER BY a.id LIMIT 50`).all(f.mail) as { filename: string | null; path: string }[]) {
       const naam = bijlageNaam(a.filename); if (wil.every((d) => d.soort === "bijlagen" && d.pdf) && !/\.pdf$/i.test(naam)) continue;
       const bron = await ensureLocal(a.path, { stil: true }); if (!bron) throw fout("Een bijlage is nu niet beschikbaar", 503);
       const tmp = path.join(dir, String(los.length)); los.push({ tmp, naam, ...await spoolUpload(fs.createReadStream(bron), tmp, r.user_id) });
