@@ -26,7 +26,7 @@ export function maakHandtekening() {
     const t = document.createElement("dialog"); t.className = "dlg pb-teken";
     t.innerHTML = `<h3>Zet je handtekening</h3><canvas aria-label="Tekenvlak"></canvas><p class="muted" role="status">Met je vinger, pen of muis. Of maak een foto van je handtekening op wit papier.</p>
       <div class="row"><button type="button" class="ghost" data-foto>${icoon("foto")}Van een foto</button><button type="button" class="ghost" data-opnieuw>Opnieuw</button><input type="file" accept="image/*" hidden></div>
-      <label class="check"><input type="checkbox" ${bewaard ? "checked" : ""}> Bewaren op dit toestel</label><p class="muted">Hij gaat niet naar je cloud. Bij uitloggen verdwijnt hij.</p>
+      <label class="check"><input type="checkbox" ${bewaard ? "checked" : ""}> Bewaren op dit apparaat</label><p class="muted">Hij gaat niet naar je cloud. Bij uitloggen verdwijnt hij.</p>
       <div class="row"><span class="grow"></span><button type="button" class="ghost" data-close>Annuleren</button><button type="button" class="primary" disabled>Klaar</button></div>`;
     document.body.append(t); t.showModal(); t.addEventListener("close", () => t.remove());
     const c = t.querySelector("canvas"), S = 3, g = c.getContext("2d"), knop = t.querySelector(".primary"), kiezer = t.querySelector("input[type=file]"), zeg = (s) => { t.querySelector("[role=status]").textContent = s; }; c.width = c.clientWidth * S; c.height = c.clientHeight * S;
