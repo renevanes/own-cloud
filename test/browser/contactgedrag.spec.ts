@@ -23,6 +23,9 @@ test("op de telefoon: een letter brengt je naar de goede bladzijde, en bladeren 
   await open(page, 390); await expect(page.locator("#contactList h3").first()).toHaveText("A"); await expect(letter(page, "A")).toHaveAttribute("aria-current", "true"); await expect(letter(page, "Q")).toHaveCount(0);
   expect(await schermen(page)).toBeLessThanOrEqual(1.05); expect(await past(page)).toBe(true);
   await letter(page, "S").click(); await expect(namen(page).filter({ hasText: "Sanne Blom" })).toBeVisible(); await expect(letter(page, "S")).toHaveAttribute("aria-current", "true"); await expect(letter(page, "A")).not.toHaveAttribute("aria-current");
+  // Naast een naam staat geen knop, ook niet om te verwijderen; dat kan wie wil zelf aanzetten.
+  await expect(page.locator("#contactList li > :not([data-edit])")).toHaveCount(0); await zet(page, { knop: "verwijderen" }); await page.reload(); await expect(page.locator("#contactList [data-delete]").first()).toBeVisible();
+  await zet(page, { knop: null }); await page.reload(); await expect(page.locator("#contactList [data-delete]")).toHaveCount(0); await letter(page, "S").click();
   // Een contact openen en terug: je staat nog op dezelfde bladzijde.
   await namen(page).filter({ hasText: "Sanne Blom" }).click(); await page.locator("#contactForm [type=reset]").click(); await expect(namen(page).filter({ hasText: "Sanne Blom" })).toBeVisible();
   await letter(page, "A").click(); const gezien: string[] = [], pager = page.locator(".contact-pager");

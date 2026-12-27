@@ -3,6 +3,8 @@
  * De kaart zelf (vCard) blijft de bron. Bij opslaan wijzigen alleen de regels die echt anders zijn; wat een telefoon of ander
  * programma er verder op zette, blijft staan.
  */
+import { plat } from "../plat.js";
+
 export const SOORTEN = ["", "home", "work", "cell"] as const;
 export type Soort = (typeof SOORTEN)[number];
 export interface Waarde { waarde: string; soort: Soort }
@@ -34,8 +36,8 @@ export function dagVan(s: string): string {
   return d.getUTCMonth() === Number(m[2]) - 1 && d.getUTCDate() === Number(m[3]) ? `${jaar || "-"}-${m[2]}-${m[3]}` : "";
 }
 
-/** Groepen die Google er zelf op zet; die laten we staan en tonen we niet. */
-const EIGEN = /^(?:mycontacts|starred)$/i;
+/** Groepen die een programma er zelf op zet, zoals "Imported on 12/27/26" na het inlezen van een bestand; die laten we staan en tonen we niet. */
+export const vanzelf = (groep: string) => /^(?:mycontacts|starred)$|\b(?:imported|geimporteerd)\b/.test(plat(groep));
 const categorieen = (r: Regel) => (r.waarde.match(/(?:\\.|[^,\\]|\\$)*(?:,|$)/g) ?? []).map((v) => lees(v.replace(/,$/, "")).trim()).filter(Boolean);
 const adresVan = (r: Regel): Adres => { const v = velden(r.waarde), f = (i: number) => v[i] ?? ""; return { postbus: f(0), extra: f(1), straat: f(2), plaats: f(3), regio: f(4), postcode: f(5), land: f(6), soort: soortVan(r.params) }; };
 export function detailsVan(kaart: string): Details {
@@ -46,7 +48,7 @@ export function detailsVan(kaart: string): Details {
     adressen: alle("ADR").map(adresVan).filter((a) => Object.entries(a).some(([k, v]) => k !== "soort" && v)),
     verjaardag: een("BDAY") ? dagVan(een("BDAY").waarde) : "",
     bedrijf: een("ORG") ? velden(een("ORG").waarde).filter(Boolean).join(", ") : "", notitie: een("NOTE") ? lees(een("NOTE").waarde) : "",
-    groepen: [...new Set(alle("CATEGORIES").flatMap(categorieen))].filter((g) => !EIGEN.test(g)),
+    groepen: [...new Set(alle("CATEGORIES").flatMap(categorieen))].filter((g) => !vanzelf(g)),
   };
 }
 
@@ -76,7 +78,7 @@ export function metDetails(kaart: string, d: Partial<Details>): string {
   if (d.bedrijf !== undefined && d.bedrijf !== was.bedrijf) vervang("ORG", d.bedrijf ? [d.bedrijf] : [], () => false, (w) => `ORG:${schrijf(w)}`);
   if (d.notitie !== undefined && d.notitie !== was.notitie) vervang("NOTE", d.notitie ? [d.notitie] : [], () => false, (w) => `NOTE:${schrijf(w)}`);
   if (d.groepen && JSON.stringify(d.groepen) !== JSON.stringify(was.groepen)) {
-    const alles = [...new Set(regels.filter((r) => r.naam === "CATEGORIES").flatMap(categorieen).filter((g) => EIGEN.test(g))), ...d.groepen];
+    const alles = [...new Set([...regels.filter((r) => r.naam === "CATEGORIES").flatMap(categorieen).filter(vanzelf), ...d.groepen])];
     vervang("CATEGORIES", alles.length ? [alles] : [], () => false, (w) => `CATEGORIES:${w.map(schrijf).join(",")}`);
   }
   return maakKaart(regels);

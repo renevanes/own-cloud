@@ -14,7 +14,7 @@ import { binnenIn } from "../omgevingen/binnen.js";
 import { contactWeg, magWijzigen } from "./boeken.js";
 import { belSleutel, mailSleutel, naamSleutel, woorden, type VanTelefoon } from "./bron.js";
 import { fotoVan, metFoto } from "./foto.js";
-import { dagVan, detailsVan, maakKaart, metDetails, regelsVan, type Adres, type Details, type Waarde } from "./kaart.js";
+import { dagVan, detailsVan, maakKaart, metDetails, regelsVan, vanzelf, type Adres, type Details, type Waarde } from "./kaart.js";
 
 /** `toestel` is welke telefoon of dienst het stuurt, `rekening` het account daar ("com.google|naam@gmail.com"). */
 export interface Bron { toestel: string; rekening: string; /** Waar nieuwe contacten komen; leeg is je vaste omgeving. */ omgeving?: number }
@@ -48,7 +48,7 @@ function netjes(b: { naam: string; details: Partial<Details>; foto?: string }): 
     emails: waarden(d.emails, mailSleutel), phones: waarden(d.phones, belSleutel),
     adressen: uniek(d.adressen.map((a) => ({ postbus: t(a.postbus), extra: t(a.extra), straat: t(a.straat), plaats: t(a.plaats), regio: t(a.regio), postcode: t(a.postcode), land: t(a.land), soort: a.soort ?? "" })), adresSleutel),
     verjaardag: dagVan(d.verjaardag), bedrijf: d.bedrijf.replace(/\s+/g, " ").trim(), notitie: d.notitie.replace(/\r\n?/g, "\n").trim(),
-    groepen: uniek(d.groepen.map((g) => g.replace(/[\s,]+/g, " ").trim()), (g) => g.toLowerCase()),
+    groepen: uniek(d.groepen.map((g) => g.replace(/[\s,]+/g, " ").trim()).filter((g) => !vanzelf(g)), (g) => g.toLowerCase()),
   } };
 }
 

@@ -62,7 +62,7 @@ test("instellingen vinden zonder verbinding, en wat je net maakte, wijzigde of w
 
   await naar(page, "taken"); await page.locator("#taskForm input[name=titel]").fill("Paraplu kopen"); await page.locator("#taskForm input[name=titel]").press("Enter"); await expect(page.locator("#taskList")).toContainText("Paraplu kopen");
   await page.locator("#taskList [data-open]", { hasText: "Koffer pakken" }).click(); await page.locator("#taskDlg [name=titel]").fill("Rugzak pakken"); await page.locator("#taskDlg button.primary").click(); await expect(page.locator("#taskList")).toContainText("Rugzak pakken");
-  await naar(page, "contacten"); await page.locator("#contactList li", { hasText: "Hotel" }).locator("[data-delete]").click(); await expect(page.locator("#contactList")).not.toContainText("Hotel");
+  await naar(page, "contacten"); await page.locator("#contactList [data-edit]", { hasText: "Hotel" }).click(); await page.locator("#contactForm").getByRole("button", { name: "Verwijderen" }).click(); await expect(page.locator("#contactList")).not.toContainText("Hotel");
   await zoek(page, "paraplu"); await regel(page, "taken", "Paraplu kopen").click(); await expect(page.locator("#taskDlg [name=titel]")).toHaveValue("Paraplu kopen"); await page.locator("#taskDlg [data-close]").first().click();
   await zoek(page, "pakken"); await expect(regel(page, "taken", "Rugzak pakken")).toBeVisible(); await expect(page.locator("#zoekLijst")).not.toContainText("Koffer");
   await zoek(page, "lissabon"); await expect(regel(page, "mail", "Reis plannen")).toBeVisible(); await expect(page.locator("#zoekLijst")).not.toContainText("Hotel");

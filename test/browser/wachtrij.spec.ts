@@ -47,7 +47,7 @@ for (const hoe of ["storing", "offline"] as const) test(`taken, notities, agenda
   await page.locator("#newEvent").click(); await page.locator("#eventForm [name=title]").fill("Borrel"); await page.locator("#eventForm button.primary").last().click(); await expect(page.locator("#tab-agenda")).toContainText("Borrel");
   // Contacten: een nieuwe en een weg.
   await naar(page, "contacten"); await page.locator("#contactForm [name=name]").fill("Bram"); await page.locator("#contactForm button.primary").click(); await expect(page.locator("#contactList")).toContainText("Bram");
-  await page.locator("#contactList li", { hasText: "Anna" }).locator("[data-delete]").click(); await expect(page.locator("#contactList")).not.toContainText("Anna");
+  await page.locator("#contactList [data-edit]", { hasText: "Anna" }).click(); await page.locator("#contactForm").getByRole("button", { name: "Verwijderen" }).click(); await expect(page.locator("#contactList")).not.toContainText("Anna");
   await expect(page.locator("#offlineBanner")).toContainText("wachten op verbinding");
   // De app opnieuw openen: alles staat er nog.
   await page.reload(); await naar(page, "taken"); await expect(page.locator("#taskList")).toContainText("Havermelk halen", { timeout: 15_000 }); await expect(page.locator("#taskList")).not.toContainText("Band plakken");

@@ -39,7 +39,7 @@ after(async () => { await app.close(); db.close(); fs.rmSync(tmp, { recursive: t
 beforeEach(() => { db.prepare("DELETE FROM contacts").run(); db.prepare("DELETE FROM contact_bron").run(); });
 
 test("alles van een contact komt mee, en een tweede ronde stuurt niets", async () => {
-  const vol: C = { ...ANNA, bel: ["0612345678", "020 1234567"], verjaardag: "1985-04-12", bedrijf: "Bakkerij; Zn", notitie: "eerste\ntweede", groepen: ["Familie"], adressen: [{ straat: "Dorpsstraat 1", postcode: "3511 AA", plaats: "Utrecht", soort: "home" }] };
+  const vol: C = { ...ANNA, bel: ["0612345678", "020 1234567"], verjaardag: "1985-04-12", bedrijf: "Bakkerij; Zn", notitie: "eerste\ntweede", groepen: ["Imported on 12/27/26", "Familie"], adressen: [{ straat: "Dorpsstraat 1", postcode: "3511 AA", plaats: "Utrecht", soort: "home" }] };
   const r = await ronde([vol, { sleutel: "s:2b", naam: "Bram" }]); assert.deepEqual([r.nieuw, r.mislukt], [2, 0]);
   const c = await een("Anna de Vries");
   assert.deepEqual([nummers(c), c.email, c.details.verjaardag, c.details.bedrijf, c.details.notitie, c.details.groepen, c.details.adressen[0].plaats, c.details.adressen[0].soort], [["0612345678", "020 1234567"], "anna@x.test", "1985-04-12", "Bakkerij; Zn", "eerste\ntweede", ["Familie"], "Utrecht", "home"]);
