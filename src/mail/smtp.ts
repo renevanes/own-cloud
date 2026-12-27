@@ -9,6 +9,7 @@ import { deliverInbound, withEnvelope } from "./inbound.js";
 import { OWNER_ID, recipientUser, wegwerpadres } from "../users.js";
 import { onsDomein } from "../domeinen/index.js";
 import { mailOutOpen } from "./slot.js";
+import { alleenBinnen } from "../groepen/post.js";
 import { runtime } from "../cluster/runtime.js";
 import { isNotLeader } from "../cluster/fence.js";
 import { boundedWork, reserveSpace } from "../work.js";
@@ -60,7 +61,9 @@ export function startSmtpServer() {
         err.responseCode = 550;
         return cb(err);
       }
-      if (recipientUser(address.address) === null || (!mailOutOpen() && wegwerpadres(address.address.split("@")[0]))) {
+      const wie = recipientUser(address.address);
+      if (wie !== null && alleenBinnen(wie)) return cb(Object.assign(new Error("Dit adres neemt alleen mail aan van mensen binnen deze cloud"), { responseCode: 550 }));
+      if (wie === null || (!mailOutOpen() && wegwerpadres(address.address.split("@")[0]))) {
         const err = new Error("Dit adres is niet actief") as Error & { responseCode: number };
         err.responseCode = 550;
         return cb(err);

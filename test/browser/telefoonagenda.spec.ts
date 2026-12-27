@@ -44,7 +44,8 @@ test("agenda's van Google op de telefoon: aanzetten, kiezen, binnen, en overneme
   // Ook op een computer te zien en te wijzigen.
   await page.goto(`${URL}/#instellingen/bijhouden`); const scherm = page.locator('.settings-sec[data-sec="bijhouden"]'); await expect(scherm).toContainText("Je telefoon"); await expect(scherm).toContainText("De app op je telefoon haalt het op."); await expect(scherm.locator("[data-nu]")).toHaveCount(0); await beeld("scherm");
   await scherm.locator("[data-lijst]").click(); await dlg.locator("[data-plek]", { hasText: "rene@gmail.test" }).click(); await dlg.locator("[data-overnemen]").click(); await expect(page.locator("body")).toContainText("Wordt je eigen agenda zodra je telefoon alles nog één keer stuurt");
-  await stuur(agendas[0].id, "Tandarts"); await page.reload(); await expect(scherm.locator("[data-kies]")).toContainText("1 agenda");
+  // Het sluiten van een venster gaat een stap terug; ververs je precies dan, dan blijft het laden hangen.
+  await page.waitForFunction(() => !history.state?.venster); await stuur(agendas[0].id, "Tandarts"); await page.reload(); await expect(scherm.locator("[data-kies]")).toContainText("1 agenda");
   await page.goto(`${URL}/#agenda`); await expect(page.getByText("Tandarts").first()).toBeVisible({ timeout: 15_000 });
   expect(fouten).toEqual([]); await context.close();
 });

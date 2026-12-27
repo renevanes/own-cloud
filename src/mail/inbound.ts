@@ -9,6 +9,7 @@ import { replyAway, genuine } from "./away.js";
 import { noteReply } from "../calendar/gasten.js";
 import { mailEvents } from "./events.js";
 import { houdTegen } from "../gezin/kinderen.js";
+import { bijWie } from "../groepen/post.js";
 import crypto from "node:crypto";
 import { runtime } from "../cluster/runtime.js";
 
@@ -41,13 +42,13 @@ export function splitEnvelope(raw: Buffer): { raw: Buffer; recipients: string[] 
   return { raw: rest.subarray(eind + 1), recipients, van };
 }
 
-/** Bij wie komt mail voor deze ontvangers terecht (al aangenomen mail: nooit weggooien, desnoods bij de eigenaar). */
-export function mailboxesFor(recipients: string[] | null): number[] {
+/** Bij wie komt mail voor deze ontvangers terecht (al aangenomen mail: nooit weggooien, desnoods bij de eigenaar). `door`: wie hem hier verstuurt. */
+export function mailboxesFor(recipients: string[] | null, door?: number): number[] {
   if (!recipients?.length) return [OWNER_ID];
   const ids = new Set<number>();
   for (const r of recipients) {
     const id = recipientUser(r);
-    if (id !== null) { ids.add(id); continue; }
+    if (id !== null) { for (const wie of bijWie(id, door)) ids.add(wie); continue; }
     // Tussen aannemen en opslaan uitgeschakeld: toch bewaren bij die gebruiker.
     const los = wegwerpadres(r.split("@")[0] ?? "");
     if (los) { ids.add(los.user_id); continue; }
@@ -59,7 +60,7 @@ export function mailboxesFor(recipients: string[] | null): number[] {
 }
 
 /** Slaat een inkomend bericht op bij elke ontvanger. Geeft de nieuwe bericht-id's terug. */
-export async function deliverInbound(input: Buffer, direct: Verbinding & { recipients?: string[]; local?: boolean } = {}): Promise<number[]> {
+export async function deliverInbound(input: Buffer, direct: Verbinding & { recipients?: string[]; local?: boolean; door?: number } = {}): Promise<number[]> {
   const { raw, recipients, van } = splitEnvelope(input), connection = direct.ip || direct.local ? direct : { ...direct, ...van, recipients: direct.recipients ?? recipients ?? undefined };
   const out: number[] = [];
   const [scan, sender] = await Promise.all([scanMail(raw, connection), checkSender(raw, connection)]);
@@ -69,21 +70,25 @@ export async function deliverInbound(input: Buffer, direct: Verbinding & { recip
   const canonical = raw.subarray(0, Math.max(0, firstLine)).toString("utf8").startsWith("Received: from ") ? raw.subarray(firstLine + 1) : raw;
   const dedupKey = crypto.createHash("sha256").update(canonical).digest("hex");
   const notify: { userId: number; id: number }[] = [];
-  for (const userId of mailboxesFor(recipients)) {
-    const place = await placeMail(raw, userId, scan, sender), { folder } = place;
-    if (await houdTegen(raw, userId, place, dedupKey)) continue; // een kind, en een ouder moet nog ja zeggen
-    const id = await storeRawMessage(raw, { ...place, userId, dedupKey, inbound: true });
-    if (id && folder === "inbox" && !place.isRead) notify.push({ userId, id });
-    if (id) {
-      if (!runtime.featuresBlocked()) db.prepare("INSERT OR REPLACE INTO mail_security VALUES (?,?,?,?,?)").run(id, scan.status, scan.score, scan.action, JSON.stringify(details));
-      out.push(id);
-      // Het antwoord van een gast telt alleen als de afzender bewezen echt is; anders zou een ander namens hem kunnen antwoorden.
-      if (folder !== "spam") await noteReply(raw, userId, (from) => genuine(from, { sender, envelopeSender: connection.sender, local: connection.local })).catch((e) => console.error("antwoord van gast:", (e as Error).message));
-      // Een antwoord dat niet lukt mag het aannemen van mail nooit tegenhouden.
-      if (folder === "inbox") await replyAway(raw, userId, { sender, envelopeSender: connection.sender, local: connection.local }).catch((e) => console.error("afwezigheidsbericht:", (e as Error).message));
-    }
-  }
+  // Eén postvak dat vol is of hapert houdt de mail van de anderen niet tegen. Daarna hoort de afzender het wel: die probeert het opnieuw, en wie hem al heeft krijgt hem niet dubbel.
+  let fout: unknown;
+  for (const userId of mailboxesFor(recipients, direct.door)) try { await bewaarBij(userId); } catch (e) { fout ??= e; }
   if (out.length) telWegwerp(recipients);
   if (notify.length) { nieuweMail(notify); mailEvents.emit("new", notify.map((n) => n.userId)); }
+  if (fout) throw fout;
   return out;
+
+  async function bewaarBij(userId: number) {
+    const place = await placeMail(raw, userId, scan, sender), { folder } = place;
+    if (await houdTegen(raw, userId, place, dedupKey)) return; // een kind, en een ouder moet nog ja zeggen
+    const id = await storeRawMessage(raw, { ...place, userId, dedupKey, inbound: true });
+    if (!id) return;
+    if (folder === "inbox" && !place.isRead) notify.push({ userId, id });
+    if (!runtime.featuresBlocked()) db.prepare("INSERT OR REPLACE INTO mail_security VALUES (?,?,?,?,?)").run(id, scan.status, scan.score, scan.action, JSON.stringify(details));
+    out.push(id);
+    // Het antwoord van een gast telt alleen als de afzender bewezen echt is; anders zou een ander namens hem kunnen antwoorden.
+    if (folder !== "spam") await noteReply(raw, userId, (from) => genuine(from, { sender, envelopeSender: connection.sender, local: connection.local })).catch((e) => console.error("antwoord van gast:", (e as Error).message));
+    // Een antwoord dat niet lukt mag het aannemen van mail nooit tegenhouden.
+    if (folder === "inbox") await replyAway(raw, userId, { sender, envelopeSender: connection.sender, local: connection.local }).catch((e) => console.error("afwezigheidsbericht:", (e as Error).message));
+  }
 }
