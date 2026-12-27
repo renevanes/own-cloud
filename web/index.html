@@ -14,6 +14,7 @@
   <link rel="stylesheet" href="shared/opstellen.css">
   <link rel="stylesheet" href="shared/ruimte.css">
   <link rel="stylesheet" href="shared/foto.css">
+  <link rel="stylesheet" href="shared/opslagsoorten.css">
   <link rel="stylesheet" href="shared/vergroten.css">
   <link rel="stylesheet" href="shared/fotokaart.css">
   <link rel="stylesheet" href="shared/indeling.css">
@@ -354,13 +355,15 @@
           </form>
           <h3 id="software">Software</h3>
           <div id="updateBox" class="update-box"></div>
+          <div id="serverVersies"></div>
           <form id="updateForm" class="policy">
             <div class="seg">
               <label><input type="radio" name="mode" value="auto"> Automatisch bijwerken</label>
               <label><input type="radio" name="mode" value="melden"> Alleen melden</label>
               <label><input type="radio" name="mode" value="uit"> Uit</label>
             </div>
-            <label class="win">Wanneer<select name="window"><option value="0-24">Meteen, dag en nacht</option><option value="3-5">'s Nachts tussen 3:00 en 5:00</option></select><small>Je cloud kijkt elke 5 minuten of er een nieuwe versie is. Eén server tegelijk; de leider als laatste. Komt een server niet gezond terug, dan zet hij zelf de vorige versie terug en stopt de update.</small></label>
+            <button type="button" class="meer-row win" data-bijwerktijd><span class="grow">Wanneer bijwerken<small></small></span><i data-icoon="rechts"></i></button>
+            <p class="muted"><small>Je cloud kijkt elke 5 minuten of er een nieuwe versie is. Eén server tegelijk; de leider als laatste. Komt een server niet gezond terug, dan zet hij zelf de vorige versie terug en stopt de update.</small></p>
             <div class="row-actions"><button class="ghost">Opslaan</button><button type="button" class="ghost" id="updateCheck">Nu kijken</button><button type="button" class="primary" id="updateNow" hidden>Nu bijwerken</button></div>
             <p class="form-msg" id="updateMsg" role="status"></p>
           </form>

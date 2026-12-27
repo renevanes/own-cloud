@@ -98,7 +98,7 @@ function kandidaten(me: number, k: Keuze): Kandidaat[] {
   const over = overVan(me, k.doel);
   return [...verkoop(me, k.vanaf).map((f) => ({ soort: "verkoop" as const, id: f.id, naam: (JSON.parse(f.kop) as { aan: Aan }).aan.naam, nummer: f.nummer, vinger: vingerV(f), over: over.get(`verkoop:${f.id}`), maak: () => vanVerkoop(k, f, over.get(`verkoop:${f.id}`)?.poging ?? 0), pdf: async () => ({ naam: `${f.nummer}.pdf`.replace(/[^\w .-]/g, "-"), inhoud: pdfVoor(me, f.id) }) })),
     ...inkoop(me, k.vanaf).map((i) => ({ soort: "inkoop" as const, id: i.id, naam: i.leverancier, nummer: i.nummer, vinger: vingerI(i), over: over.get(`inkoop:${i.id}`), maak: () => vanInkoop(k, i, over.get(`inkoop:${i.id}`)?.poging ?? 0),
-      pdf: async () => { const f = i.file_id ? getFile(i.file_id) : undefined, local = f && !f.deleted_at && f.path ? await ensureLocal(f.path) : null; return local ? { naam: f!.name.replace(/[^\w .-]/g, "-"), inhoud: fs.readFileSync(local) } : null; } }))];
+      pdf: async () => { const f = i.file_id ? getFile(i.file_id) : undefined, local = f && !f.deleted_at && f.path ? await ensureLocal(f.path, { stil: true }) : null; return local ? { naam: f!.name.replace(/[^\w .-]/g, "-"), inhoud: fs.readFileSync(local) } : null; } }))];
 }
 const klaar = (c: Kandidaat) => !!c.over?.extern && !!c.over.pdf;
 

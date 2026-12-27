@@ -150,7 +150,7 @@ export function exportRoutes(app: FastifyInstance) {
       if (copy.prepare("SELECT 1 FROM spotify_lijsten WHERE user_id=?").get(userId)) addText(spotifyBestand(userId, copy), "spotify-backup.json");
       const appendFile = async (rel: string, name: string) => {
         if (archive.destroyed) throw new Error("Export afgebroken");
-        const local = await ensureLocal(rel); if (!local) throw new Error("Een bestand ontbreekt; controleer eerst je back-up");
+        const local = await ensureLocal(rel, { stil: true }); if (!local) throw new Error("Een bestand ontbreekt; controleer eerst je back-up");
         const h = crypto.createHash("sha256"); for await (const b of fs.createReadStream(local)) h.update(b);
         manifest.push({ name, bytes: fs.statSync(local).size, sha256: h.digest("hex") }); archive.file(local, { name });
       };
@@ -179,7 +179,7 @@ export function exportRoutes(app: FastifyInstance) {
       for (const d of copy.prepare("SELECT d.item_id,d.n,d.path FROM kluis_delen d JOIN kluis_items i ON i.id=d.item_id WHERE d.user_id=? AND i.klaar=1 ORDER BY d.item_id,d.n").all(userId) as any[]) await appendFile(d.path, `kluis/${d.item_id}/${d.n}.versleuteld`);
       for (const b of copy.prepare("SELECT id,pad,grootte,deleted_at FROM appbackups WHERE user_id=? AND klaar=1 ORDER BY id").all(userId) as { id: string; pad: string; grootte: number; deleted_at: number | null }[]) {
         const delen = copy.prepare("SELECT path FROM appbackup_delen WHERE item_id=? ORDER BY n").pluck().all(b.id) as string[], h = crypto.createHash("sha256");
-        async function* lees() { for (const p of delen) { const hier = await ensureLocal(p); if (!hier) throw new Error("Een bestand ontbreekt; controleer eerst je back-up"); yield await fs.promises.readFile(hier); } }
+        async function* lees() { for (const p of delen) { const hier = await ensureLocal(p, { stil: true }); if (!hier) throw new Error("Een bestand ontbreekt; controleer eerst je back-up"); yield await fs.promises.readFile(hier); } }
         const name = b.deleted_at ? `back-ups-van-apps-opgeruimd/${b.id}-${path.basename(b.pad)}` : `back-ups-van-apps/${b.pad}`;
         for await (const stuk of lees()) h.update(stuk);
         manifest.push({ name, bytes: b.grootte, sha256: h.digest("hex") }); archive.append(Readable.from(lees(), { objectMode: false }), { name });

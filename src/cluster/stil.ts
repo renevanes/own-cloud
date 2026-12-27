@@ -2,6 +2,7 @@
  * Een server die niet meer antwoordt. De leider houdt dat bij en
  *  - vertelt het de eigenaar na vijf minuten, ook wat je cloud er zelf aan doet, en nog eens als het voorbij is;
  *  - start hem na tien minuten opnieuw bij de aanbieder. Daarbij wordt niets gewist. Hooguit drie keer per etmaal, met een half uur ertussen.
+ *    De eigenaar kan deze drie getallen anders kiezen (onderhoud/grenzen.ts).
  * Een server die zijn gegevens terughaalt (`bezig` op /cluster/health, zie opstart.ts) laten we met rust: opnieuw starten zou dat werk
  * van voren af aan laten beginnen. Vervangen door een nieuwe server (die de oude wist) blijft bij `autoReplaceAfterMin` in het beleid.
  *
@@ -10,20 +11,21 @@
 import { meld } from "../meldingen/index.js";
 import { registreerSoort } from "../meldingen/soorten.js";
 import { OWNER_ID } from "../users.js";
+import { grenzen } from "../onderhoud/grenzen.js";
 import { keuze, klaar, mag, vertel } from "../onderhoud/keuze.js";
 import { vraagStand } from "./opstart.js";
 import { place } from "./places.js";
 import type { ClusterService } from "./service.js";
 
 const MIN = 60_000, ETMAAL = 24 * 60 * MIN;
-export const MELD_NA = 5 * MIN, HERSTART_NA = 10 * MIN, TUSSEN = 30 * MIN, MAX_PER_ETMAAL = 3;
+const TUSSEN = 30 * MIN;
 /** Zo lang laten we een server met rust die zegt dat hij gegevens terughaalt. */
 const TERUGHALEN_MAX = 4 * 60 * MIN;
 /** Korter dan dit niets gehoord telt nog niet. */
 const STIL_NA = 30_000;
 const SETTING = "stille_servers", ONRUST = "stil_onrust";
 
-registreerSoort({ id: "cloud.server", onderdeel: "cloud", naam: "Een van je servers valt weg", uitleg: "Na vijf minuten zonder antwoord. Je cloud probeert het zelf op te lossen, en je leest het als hij weer werkt.", eigenaar: true });
+registreerSoort({ id: "cloud.server", onderdeel: "cloud", naam: "Een van je servers valt weg", uitleg: "Als hij een paar minuten geen antwoord geeft. Je cloud probeert het zelf op te lossen, en je leest het als hij weer werkt.", eigenaar: true });
 
 interface Stil { sinds: number; gemeld?: boolean; /** Wanneer opnieuw gestart. */ herstart?: number[]; /** Laatst gehoord dat hij gegevens terughaalt. */ terughalen?: number; /** Laatst gehoord dat daar geen ruimte voor is. */ vol?: number; volGemeld?: boolean; /** Hij werkt weer sinds. */ weer?: number }
 type Stand = Record<string, Stil>;
@@ -46,7 +48,7 @@ export async function stilRonde(svc: ClusterService, nu = Date.now(), vraag = vr
 async function ronde(svc: ClusterService, nu: number, vraag: typeof vraagStand) {
   if (svc.getSetting("cluster_mode") === "sleeping") return;
   const factor = Number(process.env.EIGEN_STIL_FACTOR ?? 1); // alleen voor proeven
-  const stand = lees(svc), nodes = svc.nodes("status = 'ready'");
+  const g = grenzen(svc), stand = lees(svc), nodes = svc.nodes("status = 'ready'");
   const bewaar = () => { const nieuw = JSON.stringify(stand); if (nieuw !== (svc.getSetting(SETTING) || "{}")) svc.setSettingRaw(SETTING, nieuw); };
   const open = svc.db!.prepare("SELECT type, params, state FROM cluster_jobs WHERE status IN ('pending','running')").all() as { type: string; params: string; state: string }[];
   // Een server die wordt bijgewerkt of vervangen, is met reden even weg.
@@ -83,7 +85,7 @@ async function ronde(svc: ClusterService, nu: number, vraag: typeof vraagStand) 
     // Geen ruimte: opnieuw starten helpt niet, ruimte wel. Zodra die er is gaat hij zelf verder.
     const vol = nu - (s.vol ?? 0) < 3 * MIN;
     const haaltTerug = vol || nu - (s.terughalen ?? 0) < 3 * MIN && duur < TERUGHALEN_MAX * factor;
-    if (duur < MELD_NA * factor) continue;
+    if (duur < Math.min(g.meld, g.herstart) * MIN * factor) continue;
     if (vol && !s.volGemeld) {
       s.volGemeld = s.gemeld = true;
       svc.event("stil", `${place(n)} heeft te weinig schijfruimte om je gegevens terug te halen`, "warn");
@@ -96,14 +98,14 @@ async function ronde(svc: ClusterService, nu: number, vraag: typeof vraagStand) 
       svc.event("stil", `${place(n)} geeft al ${Math.round(duur / MIN)} minuten geen antwoord`, "warn");
       meld(OWNER_ID, "cloud.server", { titel: `${place(n)} doet even niet mee`, link: "bewaking", sleutel: `server:${n.id}:${s.sinds}`,
         tekst: haaltTerug ? "Je cloud werkt gewoon door. Deze server haalt je gegevens terug en doet daarna vanzelf weer mee."
-          : kan && keuze(svc, "herstarten").wijze === "vraag" ? "Je cloud werkt gewoon door. Duurt het langer dan tien minuten, dan vraagt hij of hij deze server opnieuw mag starten."
-          : kan ? "Je cloud werkt gewoon door. Duurt het langer dan tien minuten, dan start hij deze server zelf opnieuw. Er wordt niets gewist."
+          : kan && keuze(svc, "herstarten").wijze === "vraag" ? `Je cloud werkt gewoon door. Duurt het langer dan ${g.herstart} minuten, dan vraagt hij of hij deze server opnieuw mag starten.`
+          : kan ? `Je cloud werkt gewoon door. Duurt het langer dan ${g.herstart} minuten, dan start hij deze server zelf opnieuw. Er wordt niets gewist.`
           : n.provider === "manual" ? "Je cloud werkt gewoon door. Dit is je eigen server: kijk of hij aanstaat en internet heeft. Daarna doet hij vanzelf weer mee."
           : "Je cloud werkt gewoon door. Deze server kan je cloud niet zelf opnieuw starten; doe dat bij de aanbieder als het lang duurt." });
     }
     const keren = (s.herstart ?? []).filter((t) => nu - t < ETMAAL);
-    if (haaltTerug || !kan || duur < HERSTART_NA * factor || keren.length >= MAX_PER_ETMAAL || nu - (keren.at(-1) ?? 0) < TUSSEN * factor) continue;
-    if (!mag(svc, "herstarten", { sleutel: `${n.id}:${s.sinds}`, titel: `${place(n)} opnieuw starten?`, tekst: "Hij geeft al langer dan tien minuten geen antwoord. Er wordt niets gewist." }, nu)) continue;
+    if (haaltTerug || !kan || duur < g.herstart * MIN * factor || keren.length >= g.keren || nu - (keren.at(-1) ?? 0) < TUSSEN * factor) continue;
+    if (!mag(svc, "herstarten", { sleutel: `${n.id}:${s.sinds}`, titel: `${place(n)} opnieuw starten?`, tekst: `Hij geeft al langer dan ${g.herstart} minuten geen antwoord. Er wordt niets gewist.` }, nu)) continue;
     s.herstart = [...keren, nu];
     bewaar(); // eerst onthouden, dan doen: na een wissel van leider start een ander hem niet meteen nog eens
     try {

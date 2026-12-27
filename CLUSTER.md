@@ -26,6 +26,9 @@ Eigen Cloud kan als **cluster** draaien: verspreid over meerdere aanbieders in E
 | Onderdeel | Werking |
 |---|---|
 | **Snel en goedkoop** | Bestanden die lang niet open waren gaan naar een goedkopere plek, zo snel als het profiel zegt (`src/cluster/lagen.ts`, `verdelen.ts`): grote bestanden van de schijf van de server, en in de werkopslag naar een zuinige klasse (Scaleway One Zone, OVHcloud en AWS Infrequent Access). Een back-up schrijft nieuwe bestanden meteen zuinig of in het archief (Glacier); wat er al stond blijft staan, want een back-up bewaart elke versie. Van elk bestand blijft een kopie die meteen leest, en van de server gaat alleen wat op twee andere plekken staat. Zonder gekozen profiel gebeurt er niets. |
+| **Zelf kiezen** | Scherm Soorten opslag (`soortenroutes.ts`): per soort gegevens volgt het je profiel, of is het snel, goedkoop of archief. Per map of bestand kan ook (`src/opslag/vast.ts`); dat gaat voor, en snel wint. Elke wijziging komt met naam en datum in `opslag_log`. |
+| **Op gebruik** | `bestand_gebruik` onthoudt wanneer en op hoeveel dagen een mens iets opende (`src/opslag/gebruik.ts`). Leest de cloud zelf, geef dan `{ stil: true }` mee aan `ensureLocal` of `leesLokaal`. Groot gaat twee keer zo vroeg, vaak gebruikt blijft twee of vier keer zo lang (`wachtdagen`). Een import neemt de datum van elders over (`alOud`). |
+| **Inpakken en ontdubbelen** | Zelfde inhoud staat in Bestanden, Mail en Foto's maar één keer op de schijf, en oude tekst is ingepakt (`src/opslag/inpakken.ts`). In de opslag kan inpakken ook (`klein.ts`, staat standaard uit): eerst gzip, dan versleutelen, als "EC2" in plaats van "EC1". Oudere versies lezen dat niet. In stukken knippen en die ontdubbelen doen we niet: dan hangt een bestand aan veel losse stukken en is herstellen kwetsbaar. |
 | **Ingepakt op de schijf** | Mail en tekstachtige bestanden die een week niet open waren pakt elke server op zijn eigen schijf in (`src/ingepakt.ts`, `src/opslag/inpakken.ts`), en dezelfde inhoud op twee plekken staat er één keer. Het origineel gaat pas weg als het ingepakte bestand weer precies dezelfde SHA-256 geeft. In de database, tussen servers en in de opslag verandert er niets. |
 | **Eén schrijver** | Leiderverkiezing volgens Raft. Met 2 data-nodes + 1 witness is er altijd een meerderheid zolang er 2 van de 3 bereikbaar zijn. |
 | **Fencing in de database zelf** | Schrijven mag alleen tot `lease_until`, en dat wordt in SQLite-triggers gecontroleerd met de klok. Een leider die vastloopt of bevriest kan na het verlopen van zijn lease niets meer schrijven, ook niet via een ander proces (import, set-password). Andere nodes stemmen pas na `STICKY > LEASE`, dus twee schrijvers tegelijk kan niet. |
@@ -229,6 +232,24 @@ Zo gaat een update:
    eigen registry-map, start ze, en kijkt tot 5 minuten of de server gezond terugkomt met de nieuwe versie. Zo
    niet, dan zet hij zelf de vorige versie terug, stopt de update en blijven de andere servers onaangeroerd.
    Hetzelfde IP-adres, geen gegevens kopiëren.
+   **Proefdraaien** (`src/cluster/proef.ts`, *Wanneer bijwerken* → *Vangnet*; standaard uit): na het overdragen blijft de
+   oude hoofdserver nog 10 minuten, een uur of een dag op de vorige versie staan. Valt de reserve in die tijd weg, of kiest de eigenaar
+   *Vorige versie terug*, dan heeft de oude hoofdserver de leiding weer, stopt de update en gaan de andere servers terug naar zijn versie.
+   Die versie komt niet vanzelf opnieuw. Het wachten stopt eerder met *Nu afronden*, bij een dringende herstelversie, en als de oude
+   hoofdserver een minuut achterloopt: dat gebeurt zodra de nieuwe versie een tabel vult die de vorige niet kent. Er komt pas weer een
+   nieuwe versie als de proef voorbij is.
+   **Tijdelijke extra server** (`src/cluster/extraserver.ts`, *Wanneer bijwerken* → *Vangnet*; standaard uit): vooraf komt er een server bij met de
+   nieuwe versie, in hetzelfde datacenter als de hoofdserver of bij een andere cloud (uit `placement`). Heeft hij alles en is hij met een geldig
+   certificaat te bereiken, dan neemt hij de leiding over, eventueel met proefdraaien; daarna gaan de hoofdserver en de rest mee en verdwijnt hij
+   weer. Met maar één server en geen scheidsrechter komt er tijdelijk ook een scheidsrechter bij, zodat de cloud tijdens het bijwerken bereikbaar
+   blijft. Bezoekers blijven bij de eigen servers binnenkomen, dus de DNS hoeft niet te veranderen. Hooguit eens per week, of naar keuze per maand of per drie dagen (Let's
+   Encrypt geeft vijf certificaten per week voor dezelfde naam); bij een dringende herstelversie en bij teruggaan niet. Lukt het niet, dan gaat de update
+   op de eigen servers. Het opruimen (`ruimExtraOp`) staat los van de update-taak, zodat er ook na een fout geen server blijft staan.
+   Per profiel staat een voorstel klaar (`PAST_BIJ` in bijwerktijd.ts); het gaat nooit vanzelf aan.
+   **Inzicht**: *Wanneer bijwerken* en *Onderhoud* laten met de echte servers en keuzes zien hoe een update of een storing verloopt
+   (`web/features/verloop.js`; verander je de volgorde, pas die dan ook aan) en wie elke keuze maakte, wanneer en waarom
+   (`src/onderhoud/herkomst.ts`). Wie een instelling voor de eigenaar wijzigt, geeft `reden` mee. Ook de wachttijden zijn een keuze: na
+   elke server en op een stille server (`bijwerktijd.ts`), en tot bericht, opnieuw starten en vervangen (`src/onderhoud/grenzen.ts`).
 4. Servers van vóór deze functie (zonder updater) worden **vervangen** door een nieuwe server met de nieuwe versie.
 5. De eerste dataserver bewaart de nieuwe images ook in je eigen opslag (`images/…`), zodat nieuwe servers ook
    zonder de registry kunnen starten.

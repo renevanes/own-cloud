@@ -7,6 +7,7 @@ import { createDelen } from "./delen.js";
 import { openComputer } from "./computer.js";
 import { createScannen } from "./scannen.js";
 import { createBewerken } from "./bewerken.js";
+import { createOpslagplek } from "./opslagplek.js";
 import { createVersies } from "./versies.js";
 import { NAAR_PDF } from "/shared/pdftekst.js";
 import { LEESBAAR, leesDocument, toonDocument } from "/shared/leesdoc.js";
@@ -79,6 +80,7 @@ export function createBestanden({ api, esc, me, offline, mailen, akkoord, bijlag
     dialog.onclick = (e) => { if (e.target === dialog || e.target.closest("[data-close]")) dialog.close(); };
   }
   const share = createDelen({ api, esc, me, dialog, open, changed: () => load() });
+  const opslagplek = createOpslagplek({ api, esc, dialog, open });
   const versies = createVersies({ api, esc, dialog, open, changed: () => { closeViewer(); load(); } });
   /** Een vraag met één tekstveld. `save` mag een fout geven; die komt onder het veld te staan. */
   function ask(title, label, value, button, save) {
@@ -104,7 +106,7 @@ export function createBestanden({ api, esc, me, offline, mailen, akkoord, bijlag
         bewerkbaar(f) ? act("foto", "weergave", "Foto bewerken") : "",
         f.isMap || !offline.can() ? "" : offline.has(f.id) ? act("forget", "offline", "Niet meer offline bewaren") : act("keep", "offline", "Offline bewaren"),
         st.offline || st.trash || !(st.shared || f.map === null) ? "" : omgevingen().regel("bestand", f.id, f.omgeving),
-        ...(st.offline || st.from?.schrijven === false ? [] : st.shared ? [f.beheer ? act("share", "delen", "Delen") : "", f.delen ? act("leave", "sluit", "Niet meer met mij delen", "danger") : ""] : [st.from && !st.from.beheer ? "" : act("share", "delen", "Delen"), act("rename", "schrijf", "Naam wijzigen"), f.isMap ? "" : act("versions", "klok", "Oude versies"), bewerken.kanSjabloon(f) ? act("template", "kopieer", "Bewaren als sjabloon") : "", f.isMap || !me().onderdelen?.includes("team") ? "" : act("akkoord", "goed", "Akkoord vragen"), act("move", "map-in", "Verplaatsen"), act("trash", "prullenbak", "Naar de prullenbak", "danger")])].join("")}</ul><p class="error" role="alert"></p>`);
+        ...(st.offline || st.from?.schrijven === false ? [] : st.shared ? [f.beheer ? act("share", "delen", "Delen") : "", f.delen ? act("leave", "sluit", "Niet meer met mij delen", "danger") : ""] : [st.from && !st.from.beheer ? "" : act("share", "delen", "Delen"), act("rename", "schrijf", "Naam wijzigen"), f.isMap ? "" : act("versions", "klok", "Oude versies"), st.from ? "" : act("plek", "opslag", "Waar het bewaard wordt"), bewerken.kanSjabloon(f) ? act("template", "kopieer", "Bewaren als sjabloon") : "", f.isMap || !me().onderdelen?.includes("team") ? "" : act("akkoord", "goed", "Akkoord vragen"), act("move", "map-in", "Verplaatsen"), act("trash", "prullenbak", "Naar de prullenbak", "danger")])].join("")}</ul><p class="error" role="alert"></p>`);
     $("ul", dialog).onclick = async (e) => {
       const a = e.target.closest("[data-act]")?.dataset.act; if (!a) return;
       try {
@@ -113,6 +115,7 @@ export function createBestanden({ api, esc, me, offline, mailen, akkoord, bijlag
         if (a === "share") return share({ ...f, soort: undefined, van: f.eigenaar ?? st.from?.naam });
         if (a === "omgeving") { dialog.close(); return omgevingen().kiesVoor("bestand", f.id, f.naam, f.omgeving, async () => { omgevingen().sluit(); await load(); }); }
         if (a === "versions") return versies(f);
+        if (a === "plek") return opslagplek(f);
         if (a === "template") { await bewerken.alsSjabloon(f, url(f)); dialog.close(); await load(); return say("Staat bij je sjablonen. Je kiest het bij Nieuw."); }
         if (a === "akkoord") { await akkoord(f); return dialog.close(); }
         if (a === "mail") { dialog.close(); if (!viewer.open) return mailen(f); addEventListener("popstate", () => mailen(f), { once: true }); return closeViewer(); }

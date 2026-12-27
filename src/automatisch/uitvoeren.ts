@@ -180,7 +180,7 @@ async function voerUit(r: Regel, f: Feit, nu: number) {
   try {
     if (dir) for (const a of db.prepare("SELECT filename, path FROM attachments WHERE message_id = ? ORDER BY id LIMIT 50").all(f.mail) as { filename: string | null; path: string }[]) {
       const naam = bijlageNaam(a.filename); if (wil.every((d) => d.soort === "bijlagen" && d.pdf) && !/\.pdf$/i.test(naam)) continue;
-      const bron = await ensureLocal(a.path); if (!bron) throw fout("Een bijlage is nu niet beschikbaar", 503);
+      const bron = await ensureLocal(a.path, { stil: true }); if (!bron) throw fout("Een bijlage is nu niet beschikbaar", 503);
       const tmp = path.join(dir, String(los.length)); los.push({ tmp, naam, ...await spoolUpload(fs.createReadStream(bron), tmp, r.user_id) });
     }
     // Intussen uitgezet, gewijzigd of geen leider meer: dan niet.

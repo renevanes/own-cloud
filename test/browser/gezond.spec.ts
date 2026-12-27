@@ -30,7 +30,7 @@ test("check-in: in één tik invullen, terugkijken, notitie erbij en een vraag m
 
 test("cpap: export van myAir erin, grafiek, en zelf een nacht invullen", async ({ page }) => {
   await kluisMaken(page, {}, "#cpap"); await expect(page.locator(".leeg")).toContainText("Nog geen nachten"); await foto(page, "cpap-leeg");
-  const dag = (n: number) => new Date(Date.now() - n * 864e5).toISOString().slice(0, 10), tekst = `SESSION_DATE,USAGE_HOURS,SLEEP_SCORE,LEAK_95_PERCENTILE,AHI\n${Array.from({ length: 25 }, (_, i) => `${dag(i + 2)},${6 + (i % 4) * 0.6},${80 + (i % 15)},${i % 9},${(1 + (i % 5) * 0.4).toFixed(1)}`).join("\n")}\n`;
+  const dag = (n: number) => new Date(Date.now() - n * 864e5).toLocaleDateString("sv-SE"), tekst = `SESSION_DATE,USAGE_HOURS,SLEEP_SCORE,LEAK_95_PERCENTILE,AHI\n${Array.from({ length: 25 }, (_, i) => `${dag(i + 2)},${6 + (i % 4) * 0.6},${80 + (i % 15)},${i % 9},${(1 + (i % 5) * 0.4).toFixed(1)}`).join("\n")}\n`;
   const kies = page.waitForEvent("filechooser"); await page.getByLabel("Export van myAir toevoegen").click(); await (await kies).setFiles({ name: "SLEEP_RECORD.csv", mimeType: "text/csv", buffer: Buffer.from(tekst) });
   await expect(page.locator(".bezig")).toHaveText("25 nachten toegevoegd."); await expect(page.locator(".gz-grafiek rect")).toHaveCount(25); await past(page); await foto(page, "cpap");
   await page.getByLabel("Nacht toevoegen").click(); await page.locator("dialog [name=u]").fill("7"); await page.locator("dialog [name=m]").fill("30"); await page.locator("dialog [name=ahi]").fill("1.5"); await page.locator("dialog [name=mask]").fill("Neusmasker"); await foto(page, "cpap-nacht"); await page.getByRole("button", { name: "Opslaan" }).click();

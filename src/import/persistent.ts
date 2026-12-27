@@ -58,7 +58,7 @@ function bronVan(u: Upload): Bron {
   for (const c of chunks) { if (c.offset !== offset) throw new Error("Er ontbreekt een uploadblok; upload opnieuw vanaf de aangegeven positie"); offset += c.size; }
   if (offset !== u.size) throw new Error("Upload is nog niet compleet");
   const blok = async (c: (typeof chunks)[number]) => {
-    const file = await ensureLocal(c.path); if (!file) throw new Error("Wachten op een uploadblok uit de opslag");
+    const file = await ensureLocal(c.path, { stil: true }); if (!file) throw new Error("Wachten op een uploadblok uit de opslag");
     if (!goed.has(c.offset)) {
       const h = crypto.createHash("sha256"); let bytes = 0;
       for await (const b of fs.createReadStream(file)) { h.update(b); bytes += (b as Buffer).length; }

@@ -4,7 +4,7 @@ test("op de telefoon: een hele week invullen, een strippenkaart en een urenbrief
   const fouten: string[] = []; page.on("pageerror", (e) => fouten.push(e.message));
   const headers = { authorization: `Bearer ${(await (await request.post("/__test/reset")).json()).token}` };
   await request.put("/api/gebruik", { headers, data: { soort: "zelfstandige" } });
-  const k = await (await request.post("/api/klanten", { headers, data: { naam: "Bakkerij <b>Jansen</b>", adressen: ["jan@outside.test"], tarief: 9000 } })).json(), dag = (n: number) => { const d = new Date(); d.setDate(d.getDate() + n); return d.toISOString().slice(0, 10); };
+  const k = await (await request.post("/api/klanten", { headers, data: { naam: "Bakkerij <b>Jansen</b>", adressen: ["jan@outside.test"], tarief: 9000 } })).json(), dag = (n: number) => { const d = new Date(); d.setDate(d.getDate() + n); return d.toLocaleDateString("sv-SE"); };
   await request.post("/api/uren", { headers, data: { klant: k.id, dag: dag(-7), minuten: 90, tekst: "Ontwerp" } });
   await page.setViewportSize({ width: 390, height: 780 });
   await page.goto("/#werk/uren"); await page.locator("#password").fill("browser-test-password"); await page.locator("#loginForm button.primary").click(); await expect(page.locator("#app")).toBeVisible();

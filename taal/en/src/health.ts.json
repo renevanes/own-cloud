@@ -69,9 +69,6 @@
  "Bijwerken naar {0} lukte niet op {1} ({2}); de vorige versie draait gewoon door.": "Updating to {0} failed on {1} ({2}); the previous version just keeps running.",
  "de nieuwste versie": "the newest version",
  "Wordt nu bijgewerkt naar {0}": "Now being updated to {0}",
- "tussen {0}:00 en {1}:00": "between {0}:00 and {1}:00",
- ", binnen een paar minuten": ", within a few minutes",
- "; wordt automatisch geïnstalleerd{0}": "; is installed automatically{0}",
  "Versie {0} is beschikbaar{1}": "Version {0} is available{1}",
  "Kon niet kijken of er een nieuwe versie is: {0}": "Could not check for a new version: {0}",
  ". Je cloud draait versie {0}": ". Your cloud runs version {0}",
@@ -108,5 +105,9 @@
  "Teruggaan naar versie {0} is gestopt, want de back-up vooraf lukte niet. Bij Waar draai ik kan het ook zonder.": "Going back to version {0} was stopped because the backup beforehand failed. Under Where I run you can also go back without one.",
  "Vrije schijfruimte op {0}": "Free disk space on {0}",
  "Nog {0} GB vrij ({1}%). Je cloud ruimt zelf op wat veilig weg kan. Blijft dit zo, neem dan een grotere server.": "{0} GB left ({1}%). Your cloud clears what can safely go by itself. If this doesn't change, get a bigger server.",
- "Je koos in je profiel voor één back-up. Raakt die kwijt, dan staat alles alleen nog op je server.": "You chose one backup in your profile. If it is lost, everything is only on your server."
+ "versie {0} komt vanzelf {1}": "version {0} will come by itself on {1}",
+ "wordt vanzelf geïnstalleerd, binnen een paar minuten": "will be installed by itself within a few minutes",
+ "Je koos in je profiel voor één back-up. Raakt die kwijt, dan staat alles alleen nog op je server.": "You chose one backup in your profile. If it is lost, everything is only on your server.",
+ "Het proefdraaien van versie {0} is gestopt: {1}. Je cloud draait gewoon door op de vorige versie.": "The trial run of version {0} was stopped: {1}. Your cloud keeps running on the previous version.",
+ "Versie {0} draait proef op {1}, tot {2}. Daarna is {3} aan de beurt": "Version {0} is doing a trial run on {1}, until {2}. After that it is {3}'s turn"
 }

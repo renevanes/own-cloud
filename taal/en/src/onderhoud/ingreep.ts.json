@@ -27,5 +27,6 @@
  "De oude schijf bij {0} is weggegooid, zoals je vroeg": "The old disk at {0} was discarded, as you asked",
  "Hij geeft al lang geen antwoord. De nieuwe komt in {0} en krijgt alle gegevens.": "It has not responded for a long time. The new one will be in {0} and gets all data.",
  "Je eigen machine doet daarna niet meer mee; wat erop staat blijft staan.": "After that your own machine no longer takes part; what is on it stays there.",
- "Daarna gaat de oude server weg.": "After that the old server is removed."
+ "Daarna gaat de oude server weg.": "After that the old server is removed.",
+ "Hij geeft al langer dan {0} minuten geen antwoord. Er wordt niets gewist.": "It hasn't answered for more than {0} minutes. Nothing is erased."
 }

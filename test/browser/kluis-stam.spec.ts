@@ -33,7 +33,8 @@ test("jezelf en een ander, met relatie en een document dat bijna verloopt", asyn
 });
 test("weggooien neemt documenten en relaties mee, en dat staat herkenbaar in de prullenbak", async ({ page }) => {
   await kluisMaken(page, auth, "#stamgegevens"); await knop(page, "Toevoegen").click(); await page.locator("[name=roepnaam]").fill("Sanne"); await knop(page, "Opslaan").click();
-  await page.getByRole("tab", { name: "Documenten" }).click(); await knop(page, "Zelf invullen").click(); await page.locator("[name=document]").fill("NXC4R7K12"); await knop(page, "Opslaan").click(); await knop(page, "Terug").click();
+  await page.getByRole("tab", { name: "Documenten" }).click(); await knop(page, "Zelf invullen").click(); await page.locator("[name=document]").fill("NXC4R7K12"); await knop(page, "Opslaan").click(); await expect(page.locator("h1")).toHaveText("Paspoort Sanne"); await knop(page, "Terug").click();
+  await expect(page.locator("h1")).toHaveText("Sanne"); // het document heeft dezelfde knop: wacht tot de persoon er staat
   await knop(page, "Naar de prullenbak").click(); await knop(page, "Weggooien").click(); await expect(page.locator(".leeg")).toContainText("eerst jezelf"); await knop(page, "Terug").click();
   await expect(page.locator(".leeg")).toContainText("nog leeg"); await knop(page, "Prullenbak").click(); await expect(page.locator(".lijst li")).toHaveCount(2); await expect(page.locator(".lijst")).toContainText("Sanne");
 });

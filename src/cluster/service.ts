@@ -27,6 +27,7 @@ import { eigenRonde } from "./eigenserver.js";
 import { metEigen, opslagRonde } from "./eigenopslag.js";
 import { stilRonde } from "./stil.js";
 import { schijfRonde, eisPlaatsVoorBackup } from "./schijfwacht.js";
+import { ruimExtraOp } from "./extraserver.js";
 import { terugRonde } from "./terug.js";
 import { ingreepRonde } from "../onderhoud/ingreep.js";
 import { runJobs, autoHeal, createJob, choosePlacement, type JobType } from "./jobs.js";
@@ -47,8 +48,10 @@ import { pakUit, staatHier } from "../ingepakt.js";
 import { kostenControles, kostenRonde, overzicht, type Stand } from "../kosten.js";
 import { adapters, getAdapter } from "./adapters.js";
 import { profielRonde, voorkeur } from "./profiel.js";
-import { SERVER_MIN, aanbieder, doetMee, klasse, laagBijSchrijven, laagVan, magVanServer, telOp } from "./lagen.js";
-import { Elders, lijsten, tempo, verdeelRonde, vraagUitArchief, type VerdeelStand } from "./verdelen.js";
+import { FUNCTIE, opties } from "../opslag/opties.js";
+import { ingepakt } from "./klein.js";
+import { SERVER_MIN, aanbieder, doetMee, klasse, laagBijSchrijven, laagVan, magVanServer, soortVan, telOp } from "./lagen.js";
+import { Elders, lijsten, tempo, tempoNu, verdeelRonde, vraagUitArchief, type VerdeelStand } from "./verdelen.js";
 import { door } from "../stroom.js";
 import { domain } from "../adres.js";
 
@@ -489,6 +492,7 @@ export class ClusterService {
     await runJobs(this);
     if (this.due("heal", 5_000)) await autoHeal(this);
     if (this.due("terug", 5_000)) await terugRonde(this);
+    if (this.due("extraserver", process.env.CLUSTER_FAST === "1" ? 1000 : 30_000)) await ruimExtraOp(this);
     if (this.due("eigen", 5_000)) void eigenRonde(this).catch((e) => { if (!isNotLeader(e)) console.error("eigen server:", (e as Error).message); });
     if (this.due("eigenopslag", 5_000)) void opslagRonde(this).catch((e) => { if (!isNotLeader(e)) console.error("eigen opslag:", (e as Error).message); });
     if (this.due("stil", 5_000)) void stilRonde(this).catch((e) => { if (!isNotLeader(e)) console.error("stille servers:", (e as Error).message); });
@@ -750,12 +754,19 @@ export class ClusterService {
       if (allOk) this.unqueueBlob(rel);
       else this.blobRetry.set(rel, this.retryAt());
     }));
+    // Bij een grote import loopt de schijf vol met wat al in de opslag staat: dan niet wachten op de volgende ronde.
+    if (rows.length) { const v = fs.statfsSync(this.dataDir); if (v.bavail < v.blocks * 0.15 && this.due("verdeelImport", 10 * 60_000)) this.verdeelNu(); }
   }
 
   /** Eén bestand naar één opslag, in de laag die bij het profiel past. Kent de opslag die laag toch niet, dan gewoon. */
   private async zetBlob(s: ObjectStore, rel: string, abs: string, size: number) {
-    const inhoud = () => door(fs.createReadStream(abs), new EncryptStream(this.keys.blobs!)), groot = encryptedSize(size);
-    const k = klasse(s.config, laagBijSchrijven(tempo(this) ?? null, s.config, this.cfg.stores, rel, groot));
+    const klein = opties((k) => this.getSetting(k)).opslagInpakken && soortVan(rel) && !runtime.featureMissing(FUNCTIE) ? await ingepakt(abs, rel, size, path.join(this.dataDir, "tmp")) : null;
+    try { await this.zetInhoud(s, rel, klein?.file ?? abs, klein?.size ?? size, !!klein); } finally { if (klein) fs.rmSync(klein.file, { force: true }); }
+    if (klein && this.raft.isLeader()) this.db!.prepare("INSERT INTO opslag_klein (rel, bytes) VALUES (?, ?) ON CONFLICT(rel) DO UPDATE SET bytes = excluded.bytes WHERE bytes <> excluded.bytes").run(rel, encryptedSize(klein.size));
+  }
+  private async zetInhoud(s: ObjectStore, rel: string, abs: string, size: number, klein: boolean) {
+    const inhoud = () => door(fs.createReadStream(abs), new EncryptStream(this.keys.blobs!, klein)), groot = encryptedSize(size);
+    const k = klasse(s.config, laagBijSchrijven(tempoNu(this, rel) ?? null, s.config, this.cfg.stores, rel, groot));
     if (k) try { return await s.put(`blobs/${rel}`, inhoud(), groot, k.naam); } catch { /* hieronder zonder klasse */ }
     await s.put(`blobs/${rel}`, inhoud(), groot);
   }
@@ -827,11 +838,11 @@ export class ClusterService {
       if (++n % 200 === 0) await new Promise((r) => setImmediate(r)); // op een trage schijf duurt kijken naar elk bestand lang
       if (!this.elders.has(rel) && !staatHier(path.join(this.dataDir, rel))) mist.push(rel);
     }
-    const t = tempo(this);
+    const tempoVan = tempo(this);
     // Een nieuwe server haalt niet eerst alles op om het daarna weer weg te doen: grote oude bestanden blijven in de opslag.
-    const l = t && mist.length ? await lijsten(this).catch(() => null) : null, oud: string[] = [];
+    const l = mist.some((rel) => tempoVan(rel)) ? await lijsten(this).catch(() => null) : null, oud: string[] = [];
     for (const rel of mist) {
-      const o = l ? [...l.values()].map((x) => x.get(rel)).filter((x) => x !== undefined) : [];
+      const t = tempoVan(rel), o = l ? [...l.values()].map((x) => x.get(rel)).filter((x) => x !== undefined) : [];
       if (t && o.length && doetMee(rel) && o[0].size >= SERVER_MIN && magVanServer(l!, rel, o[0].size) && Date.now() - Math.min(...o.map((x) => x.at ?? Infinity)) > t.dagen * 864e5) oud.push(rel);
       else this.fetchQueue.add(rel);
     }
@@ -1236,7 +1247,7 @@ export class ClusterService {
       wantData: pol.minDataNodes,
       wantWitness: pol.witnesses,
       autoHeal: pol.autoHeal,
-      update: (() => { const u = updates.updateSummary(this); return { current: u.current, window: u.window, available: u.available, mode: u.mode, rustig: u.rustig, failed: u.failed?.version ? u.failed : null, running: !!u.running, naar: u.running?.version ?? null, terug: !!u.running?.terug, teruggegaan: u.teruggegaan, checkError: u.checkError }; })(),
+      update: (() => { const u = updates.updateSummary(this); return { current: u.current, window: u.window, komt: u.komt, available: u.available, mode: u.mode, rustig: u.rustig, failed: u.failed?.version ? u.failed : null, running: !!u.running, proef: u.running?.proef ?? null, naar: u.running?.version ?? null, terug: !!u.running?.terug, teruggegaan: u.teruggegaan, checkError: u.checkError }; })(),
       unreachable: ready.filter((n) => n.id !== this.self.id && Date.now() - (peers.get(n.id)?.lastContact ?? 0) > 30_000 && Date.now() - (this.raft.status().leaderSince ?? 0) > 30_000).map((n) => n.id),
       schijven: ready.filter((n) => n.id !== this.self.id).flatMap((n) => { const r = updates.nodeInfos(this)[n.id]?.ruimte; return r ? [{ id: n.id, naam: place(n), ...r }] : []; }),
       costs: this.costs ? kostenControles(overzicht(this.costs)) : [],
