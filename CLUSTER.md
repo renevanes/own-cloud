@@ -229,6 +229,24 @@ Zo gaat een update:
    eigen registry-map, start ze, en kijkt tot 5 minuten of de server gezond terugkomt met de nieuwe versie. Zo
    niet, dan zet hij zelf de vorige versie terug, stopt de update en blijven de andere servers onaangeroerd.
    Hetzelfde IP-adres, geen gegevens kopiëren.
+   **Proefdraaien** (`src/cluster/proef.ts`, *Wanneer bijwerken* → *Vangnet*; standaard uit): na het overdragen blijft de
+   oude hoofdserver nog 10 minuten, een uur of een dag op de vorige versie staan. Valt de reserve in die tijd weg, of kiest de eigenaar
+   *Vorige versie terug*, dan heeft de oude hoofdserver de leiding weer, stopt de update en gaan de andere servers terug naar zijn versie.
+   Die versie komt niet vanzelf opnieuw. Het wachten stopt eerder met *Nu afronden*, bij een dringende herstelversie, en als de oude
+   hoofdserver een minuut achterloopt: dat gebeurt zodra de nieuwe versie een tabel vult die de vorige niet kent. Er komt pas weer een
+   nieuwe versie als de proef voorbij is.
+   **Tijdelijke extra server** (`src/cluster/extraserver.ts`, *Wanneer bijwerken* → *Vangnet*; standaard uit): vooraf komt er een server bij met de
+   nieuwe versie, in hetzelfde datacenter als de hoofdserver of bij een andere cloud (uit `placement`). Heeft hij alles en is hij met een geldig
+   certificaat te bereiken, dan neemt hij de leiding over, eventueel met proefdraaien; daarna gaan de hoofdserver en de rest mee en verdwijnt hij
+   weer. Met maar één server en geen scheidsrechter komt er tijdelijk ook een scheidsrechter bij, zodat de cloud tijdens het bijwerken bereikbaar
+   blijft. Bezoekers blijven bij de eigen servers binnenkomen, dus de DNS hoeft niet te veranderen. Hooguit eens per week, of naar keuze per maand of per drie dagen (Let's
+   Encrypt geeft vijf certificaten per week voor dezelfde naam); bij een dringende herstelversie en bij teruggaan niet. Lukt het niet, dan gaat de update
+   op de eigen servers. Het opruimen (`ruimExtraOp`) staat los van de update-taak, zodat er ook na een fout geen server blijft staan.
+   Per profiel staat een voorstel klaar (`PAST_BIJ` in bijwerktijd.ts); het gaat nooit vanzelf aan.
+   **Inzicht**: *Wanneer bijwerken* en *Onderhoud* laten met de echte servers en keuzes zien hoe een update of een storing verloopt
+   (`web/features/verloop.js`; verander je de volgorde, pas die dan ook aan) en wie elke keuze maakte, wanneer en waarom
+   (`src/onderhoud/herkomst.ts`). Wie een instelling voor de eigenaar wijzigt, geeft `reden` mee. Ook de wachttijden zijn een keuze: na
+   elke server en op een stille server (`bijwerktijd.ts`), en tot bericht, opnieuw starten en vervangen (`src/onderhoud/grenzen.ts`).
 4. Servers van vóór deze functie (zonder updater) worden **vervangen** door een nieuwe server met de nieuwe versie.
 5. De eerste dataserver bewaart de nieuwe images ook in je eigen opslag (`images/…`), zodat nieuwe servers ook
    zonder de registry kunnen starten.

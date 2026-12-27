@@ -68,7 +68,7 @@ export async function metPasje(actie: string, o: PasOpties): Promise<{ draait: b
     await sleep(wacht);
     const nu = (await stand())?.cluster.update;
     if (nu?.failed?.version && nu.failed.at !== u.failed?.at) throw new Error(`Versie ${nu.failed.version} startte niet goed; je cloud draait versie ${nu.current}`);
-    if (nu && !nu.running && nu.current !== u.current) { o.log(`✓ Je cloud draait nu versie ${nu.current}`); return { draait: true }; }
+    if (nu && (!nu.running || nu.proef) && nu.current !== u.current) { o.log(`✓ Je cloud draait nu versie ${nu.current}`); return { draait: true }; }
     if (nu && !nu.running && !nu.available) { o.log("✓ Alle servers draaien de nieuwste versie"); return { draait: true }; }
   }
   throw new Error("Het bijwerken duurt te lang. Kies over een kwartier 'status'.");

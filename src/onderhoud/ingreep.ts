@@ -10,6 +10,7 @@ import type { ClusterService, NodeRow } from "../cluster/service.js";
 import { nodeInfos } from "../cluster/updates.js";
 import { oudeSchijf } from "../cluster/zelfdeserver.js";
 import { geremd } from "../druk.js";
+import { grenzen } from "./grenzen.js";
 import { klaar, mag, vertel } from "./keuze.js";
 
 const MIN = 60_000, UUR = 60 * MIN;
@@ -79,12 +80,12 @@ export async function opVerzoek(svc: ClusterService, wat: (typeof VANUIT_GITHUB)
   const n = svc.nodes("status = 'ready' AND kind = 'data'").find((x) => x.id !== svc.self.id);
   if (!n?.server_id) return { niet: "er is geen reserve" };
   if (wat === "reserve-schone-schijf") return schoonmaken(svc, n, "Zijn schijf zit vol met iets waar je cloud zelf niet bij kan.", undefined, nu);
-  if (nu - Math.max(svc.raft.peers.get(n.id)?.lastContact ?? 0, svc.raft.status().leaderSince ?? nu) < 10 * MIN) return { niet: "de reserve liet kort geleden nog van zich horen; dit is niet nodig" };
+  if (nu - Math.max(svc.raft.peers.get(n.id)?.lastContact ?? 0, svc.raft.status().leaderSince ?? nu) < grenzen(svc).herstart * MIN) return { niet: "de reserve liet kort geleden nog van zich horen; dit is niet nodig" };
   if (loopt(svc, ["spawn", "move", "remove", "update"])) return { niet: "je cloud is nog met een server bezig" };
   if (wat === "reserve-herstarten") {
     const prov = svc.provider(n.provider), keer = `${n.id}:${Math.floor(nu / UUR)}`;
     if (!prov.restart) return { niet: "je cloud kan deze server niet zelf opnieuw starten" };
-    if (!mag(svc, "herstarten", { sleutel: keer, titel: `${place(n)} opnieuw starten?`, tekst: "Hij geeft al langer dan tien minuten geen antwoord. Er wordt niets gewist." }, nu)) return { vraag: true };
+    if (!mag(svc, "herstarten", { sleutel: keer, titel: `${place(n)} opnieuw starten?`, tekst: `Hij geeft al langer dan ${grenzen(svc).herstart} minuten geen antwoord. Er wordt niets gewist.` }, nu)) return { vraag: true };
     await prov.restart(n.server_id, true);
     svc.event("onderhoud", `${place(n)} is opnieuw gestart omdat hij niet antwoordde`, "warn");
     vertel(svc, "herstarten", { sleutel: keer, titel: `${place(n)} is opnieuw gestart`, tekst: "Hij gaf te lang geen antwoord. Er is niets gewist." });

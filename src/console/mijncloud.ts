@@ -341,7 +341,7 @@ export async function mijnCloud(actie: Actie, o: Opties): Promise<{ domein: stri
           await sleep(wacht);
           const u = await stand();
           if (u?.failed?.version && u.failed.at !== begin.failed?.at) throw new Error(`Versie ${u.failed.version} startte niet goed; je cloud draait versie ${u.current}`);
-          if (u && !u.running && u.current !== begin.current) { stap(`Je cloud draait nu versie ${u.current}`); return { domein, draait: true }; }
+          if (u && (!u.running || u.running.proef) && u.current !== begin.current) { stap(`Je cloud draait nu versie ${u.current}`); return { domein, draait: true }; }
           if (Date.now() > eind) throw new Error("Het bijwerken duurt te lang. Kies over een kwartier 'status'.");
         }
       } finally { await vraag(ip, host, "/api/logout", {}, token).catch(() => {}); }
