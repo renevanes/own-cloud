@@ -5,6 +5,8 @@ export default {
   filmtaal: "De tekst en de stem in deze film zijn Nederlands.",
   aanbieder: "Aanbieder", eigenaar: "Eigenaar", oordeel: "Oordeel",
   naam_klein: "Klein", naam_compleet: "Compleet", naam_ruim: "Ruim",
+  interesse: "Laat weten dat je interesse hebt", interesse_uitleg: "Bestellen is nog niet open, ook niet voor meedenken. Je bericht komt op GitHub, waar iedereen het kan lezen.",
+  wachtlijst: "Zet me op de wachtlijst", wachtlijst_uitleg: "Bestellen kan als je aan de beurt bent, ook voor meedenken. Je krijgt bericht en zit nergens aan vast.",
   een_server: "Eén server",
   servers: "{0} servers en een scheidsrechter",
   opslag: "{0} GB opslag",

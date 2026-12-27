@@ -54,6 +54,9 @@ export const AUDIT = {
   "antwoord-bewaard": "Vast antwoord bewaard", "antwoord-weg": "Vast antwoord verwijderd", storingspagina: "Storingspagina aan of uit gezet",
   "wederverkoper-nieuw": "Wederverkoper toegevoegd", "wederverkoper-wijzig": "Wederverkoper gewijzigd", "wederverkoper-clouds": "Klanten van wederverkoper gekozen", "wederverkoper-betaald": "Aandeel als betaald vastgelegd", "ticket-doorgezet": "Hulpvraag doorgezet",
   "juridisch-change": "Voorwaarden of privacy gepubliceerd",
+  "bestellen-open": "Bestellen geopend voor iedereen", "bestellen-wachtlijst": "Bestellen geopend voor de wachtlijst", "bestellen-dicht": "Bestellen dichtgezet",
+  "wachtlijst-instelling": "Wachtlijst ingesteld", "wachtlijst-erbij": "Op de wachtlijst gezet", "wachtlijst-toegelaten": "Toegelaten van de wachtlijst", "wachtlijst-afgewezen": "Afgewezen van de wachtlijst",
+  "wachtlijst-terug": "Terug op de wachtlijst", "wachtlijst-weg": "Van de wachtlijst gewist", "wachtlijst-bericht": "Bericht aan iemand van de wachtlijst",
 };
 
 const KEY = "eigen-dienst-staff";

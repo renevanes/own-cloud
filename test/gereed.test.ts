@@ -154,7 +154,8 @@ test("klaar voor klanten", { timeout: 60_000 }, async (t) => {
     assert.equal((await call("POST", "/v1/admin/gereed/bestellen", beheer, { open: true, sure: true })).status, 403);
     assert.equal((await call("POST", "/v1/admin/gereed/bestellen", eigenaar, { open: true })).status, 400);
     assert.equal((await call("POST", "/v1/admin/gereed/bestellen", eigenaar, { open: true, sure: true })).json.open, true);
-    assert.equal((await call("GET", "/v1/info", "")).json.bestellen, true);
+    const info = (await call("GET", "/v1/info", "")).json;
+    assert.deepEqual([info.bestellen, info.wie, info.wachtlijst], [true, "iedereen", null]);
     assert.equal((await bestel(anna.auth, "anna2.test")).status, 200);
     cfg.mollie.apiKey = "test_mollie";
     assert.equal((await bestel(anna.auth, "anna4.test")).status, 403, "met een proefsleutel blijft het dicht");

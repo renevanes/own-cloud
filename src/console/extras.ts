@@ -538,7 +538,7 @@ export async function dienstBrand(base: string) {
       if (r.ok && /^image\/(png|svg\+xml|jpeg|webp)/.test(type) && buf.length <= 200 * 1024) logo = `data:${type.split(";")[0]};base64,${buf.toString("base64")}`;
     } catch { /* zonder logo */ }
   }
-  return { url: base, name: brand.name ?? info?.name ?? "Eigen Cloud Dienst", accentColor: brand.accentColor ?? null, contact: brand.contact ?? {}, termsUrl: brand.termsUrl ?? info?.termsUrl ?? null, privacyUrl: brand.privacyUrl ?? info?.privacyUrl ?? null, logo, bundles: info?.bundles ?? [], freeZone: info?.freeZone ?? null, bestellen: info?.bestellen ?? null, alleenHulp: info?.alleenHulp ?? null };
+  return { url: base, name: brand.name ?? info?.name ?? "Eigen Cloud Dienst", accentColor: brand.accentColor ?? null, contact: brand.contact ?? {}, termsUrl: brand.termsUrl ?? info?.termsUrl ?? null, privacyUrl: brand.privacyUrl ?? info?.privacyUrl ?? null, logo, bundles: info?.bundles ?? [], freeZone: info?.freeZone ?? null, bestellen: info?.bestellen ?? null, wie: info?.wie ?? null, wachtlijst: /^https?:\/\//.test(info?.wachtlijst ?? "") ? info.wachtlijst : null, alleenHulp: info?.alleenHulp ?? null };
 }
 
 export async function dienstInvite(base: string, code: string) {
@@ -585,6 +585,12 @@ export function dienstTicketReply(c: AdminConfig, id: string, message: string) {
 export const dienstAnnouncements = (c: AdminConfig) => dienst("/v1/announcements", session(c));
 
 /** Klussen en het collectief (src/broker/samen): de console geeft alleen door. */
+/** Mag je hier bestellen, en sta je op de wachtlijst? Met `bundel` zet je jezelf erop. */
+export async function dienstWachtlijst(c: AdminConfig, erop?: { bundel?: string }) {
+  const r = await dienst(erop ? "/v1/wachtlijst" : "/v1/bestellen", { ...session(c), ...(erop ? { body: { bundel: erop.bundel ?? null } } : {}) });
+  return { ...r, email: c.console.dienst?.email ?? "" };
+}
+
 export function dienstSamen(c: AdminConfig, body?: Record<string, unknown>) {
   const o = order(c);
   return dienst(`/v1/orders/${o.id}/samen`, { token: o.token, base: o.base, ...(body ? { body } : {}) });

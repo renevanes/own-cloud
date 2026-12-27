@@ -97,5 +97,15 @@
  "Wens gewijzigd": "Wish changed",
  "Jaarcijfers gepubliceerd": "Yearly figures published",
  "Extra opslag ingesteld": "Extra storage configured",
- "Ruimte van klant gewijzigd": "Customer's space changed"
+ "Ruimte van klant gewijzigd": "Customer's space changed",
+ "Bestellen geopend voor iedereen": "Ordering opened for everyone",
+ "Bestellen geopend voor de wachtlijst": "Ordering opened for the waiting list",
+ "Bestellen dichtgezet": "Ordering closed",
+ "Wachtlijst ingesteld": "Waiting list settings changed",
+ "Op de wachtlijst gezet": "Put on the waiting list",
+ "Toegelaten van de wachtlijst": "Let in from the waiting list",
+ "Afgewezen van de wachtlijst": "Declined from the waiting list",
+ "Terug op de wachtlijst": "Back on the waiting list",
+ "Van de wachtlijst gewist": "Erased from the waiting list",
+ "Bericht aan iemand van de wachtlijst": "Message to someone on the waiting list"
 }

@@ -18,6 +18,7 @@ Afspraken over de inhoud:
 - **De site beschrijft hoe Eigen Cloud is als alles er staat** (keuze van Rene, 26-12-2026), in de tegenwoordige tijd: geen "straks",
   "later" of "zo wordt het", en geen kanttekeningen of testverslagen. `stand.html` is de pagina over het idee.
 - Niemand mag denken dat hij al iets bestelt of betaalt. Dat lossen we op bij de knop zelf: in `prijzen.html` laat je interesse weten, met
-  daaronder één regel dat bestellen nog niet open is. Die regel gaat weg als Rene bestellen opent. Geen bedrag, korting of termijn noemen die Rene niet heeft gekozen.
+  daaronder één regel dat bestellen nog niet open is. Staat bij de standaardaanbieder in `aanbieders.json` `"wachtlijst": true`, dan
+  wordt het vanzelf een knop naar zijn wachtlijst (BROKER.md, "Wachtlijst"). Die regel gaat weg als Rene bestellen opent. Geen bedrag, korting of termijn noemen die Rene niet heeft gekozen.
 - Geen verzonnen klanten, ervaringen of cijfers. Niets van iemands eigen servers, adressen of gegevens.
 - Niets laden van een ander adres: geen lettertypen, tellers of kaarten van buiten.

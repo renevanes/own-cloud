@@ -228,6 +228,7 @@ export const HUB: [string, string, "console" | "dienst" | "beide", string | null
   ["voorwaarden", "Voorwaarden en privacy", "beide", "voorwaarden"],
   ["medewerkers", "Medewerkers", "dienst", "medewerkers"],
   ["klanten", "Klanten", "dienst", "klanten"],
+  ["wachtlijst", "Wachtlijst", "dienst", "wachtlijst"],
   ["hulpvragen", "Hulpvragen", "dienst", "hulpvragen"],
   ["berichten", "Berichten", "dienst", "berichten"],
   ["adressendienst", "Adressendienst", "beide", "adressen"],

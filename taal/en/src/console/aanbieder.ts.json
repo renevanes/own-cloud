@@ -152,5 +152,6 @@
  "De adressendienst antwoordt {0}": "The address service answers {0}",
  "Typ {0} om te bevestigen": "Type {0} to confirm",
  "{0} antwoordt {1}": "{0} answers {1}",
- "IP-adres {0}": "IP address {0}"
+ "IP-adres {0}": "IP address {0}",
+ "Wachtlijst": "Waiting list"
 }

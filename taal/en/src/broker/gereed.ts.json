@@ -37,5 +37,9 @@
  "Dit klopt nog niet: {0}": "This is not right yet: {0}",
  "Schrijf in een zin op hoe dit is bewezen": "Write in one sentence how this was proven",
  "Nog niet af: {0}": "Not finished yet: {0}",
- "Bevestig dat iedereen mag bestellen": "Confirm that everyone may order"
+ "Bevestig dat iedereen mag bestellen": "Confirm that everyone may order",
+ "Je bent aan de beurt bij {0}, maar bestellen is nog niet open. Je krijgt bericht zodra het kan.": "It is your turn at {0}, but ordering is not open yet. You will get a message as soon as it is.",
+ "Je staat op de wachtlijst van {0}. Je krijgt bericht als je aan de beurt bent.": "You are on the waiting list of {0}. You will get a message when it is your turn.",
+ "Je kunt nog niet bestellen bij {0}. Zet jezelf op de wachtlijst: {1}": "You cannot order from {0} yet. Put yourself on the waiting list: {1}",
+ "Bevestig dat wie is toegelaten mag bestellen": "Confirm that people you let in may order"
 }

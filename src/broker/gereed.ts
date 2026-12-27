@@ -17,6 +17,7 @@ import { UserError } from "./fout.js";
 import { todayNl } from "./dag.js";
 import { type StaffRow, audit } from "./verslag.js";
 import { type Afspraken, getAfspraken } from "./afspraken.js";
+import { type Wie, echtGeld, inschrijvenOpen, isWie, standVan, wachtlijstUrl, wieMagBestellen } from "./wachtlijst/stand.js";
 
 // ───────── Afspraken over hulp en vervanging ─────────
 
@@ -60,7 +61,6 @@ interface Punt { id: string; titel: string; uitleg: string; feiten?: (ctx: Ctx, 
 const telt = (ctx: Ctx, sql: string) => (ctx.db.prepare(sql).get() as { n: number }).n > 0;
 /** Proefbestellingen: besteld door een medewerker van de Dienst zelf. */
 const PROEF = "o.customer_id IN (SELECT c.id FROM customers c JOIN staff s ON s.email = c.email)";
-const echtGeld = (ctx: Ctx) => ctx.cfg.mollie.apiKey.startsWith("live_");
 
 export const PUNTEN: Punt[] = [
   { id: "klantweg", titel: "De hele weg van een klant", uitleg: "Bestel zelf een cloud met het adres waarmee je in het beheer inlogt. Betaal, wacht tot hij klaar is, zeg op en betaal terug. Doe dit eerst met proefbetalingen en daarna één keer met echt geld.",
@@ -108,19 +108,27 @@ export function gereedView(ctx: Ctx, backup: DienstBackup | null) {
     return { id: p.id, titel: p.titel, uitleg: p.uitleg, feiten, akkoord, klaar: !!akkoord && feiten.every((f) => f.ok) };
   });
   const s = getSetting<{ open: boolean; by: string; at: number }>(ctx.db, "bestellen");
-  return { open: bestellenOpen(ctx), sinds: s?.at ?? null, door: s?.by ?? null, echtGeld: echtGeld(ctx), klaar: punten.filter((p) => p.klaar).length, punten, afspraken: getAfspraken(ctx) };
+  return { open: bestellenOpen(ctx), wie: wieMagBestellen(ctx), sinds: s?.at ?? null, door: s?.by ?? null, echtGeld: echtGeld(ctx), klaar: punten.filter((p) => p.klaar).length, punten, afspraken: getAfspraken(ctx) };
 }
 
 // ───────── Het slot ─────────
 
-/** Met een proefsleutel van Mollie betaalt niemand echt: dan blijft het dicht, wat er ook is ingesteld. */
-export const bestellenOpen = (ctx: Ctx) => ctx.zonderSlot === true || (echtGeld(ctx) && getSetting<{ open: boolean }>(ctx.db, "bestellen")?.open === true);
+/** Mag iedereen bestellen? */
+export const bestellenOpen = (ctx: Ctx) => wieMagBestellen(ctx) === "iedereen";
 
 /** Mag deze klant nu bestellen? Null = ja; anders de melding. Een medewerker mag altijd, om te proberen. */
 export function bestelSlot(ctx: Ctx, email: string): string | null {
-  if (bestellenOpen(ctx) || ctx.db.prepare("SELECT 1 FROM staff WHERE email = ?").get(email.toLowerCase())) return null;
-  return `Je kunt nog niet bestellen bij ${getBrand(ctx).name}. We maken eerst alles goed af.`;
+  const wie = wieMagBestellen(ctx), adres = email.toLowerCase(), naam = getBrand(ctx).name;
+  if (wie === "iedereen" || ctx.db.prepare("SELECT 1 FROM staff WHERE email = ?").get(adres)) return null;
+  const stand = standVan(ctx, adres);
+  // Wie van de lijst klant is geworden, blijft dat: ook als zijn inschrijving na de bewaartijd is gewist.
+  if (wie === "wachtlijst" && (stand === "toegelaten" || isKlant(ctx, adres))) return null;
+  if (stand === "toegelaten") return `Je bent aan de beurt bij ${naam}, maar bestellen is nog niet open. Je krijgt bericht zodra het kan.`;
+  if (stand === "wacht") return `Je staat op de wachtlijst van ${naam}. Je krijgt bericht als je aan de beurt bent.`;
+  if (inschrijvenOpen(ctx) && !stand) return `Je kunt nog niet bestellen bij ${naam}. Zet jezelf op de wachtlijst: ${wachtlijstUrl(ctx)}`;
+  return `Je kunt nog niet bestellen bij ${naam}. We maken eerst alles goed af.`;
 }
+const isKlant = (ctx: Ctx, email: string) => !!ctx.db.prepare("SELECT 1 FROM orders o JOIN customers c ON c.id = o.customer_id WHERE c.email = ? AND o.paid_at IS NOT NULL AND o.status <> 'cancelled'").get(email);
 
 type AdminHandler = <R extends { Params?: any; Body?: any; Querystring?: any }>(perm: "staff", fn: (s: StaffRow, req: FastifyRequest<R>, reply: FastifyReply) => Promise<unknown>) =>
   (req: FastifyRequest<R>, reply: FastifyReply) => Promise<unknown>;
@@ -157,16 +165,18 @@ export function registerGereed(app: FastifyInstance, ctx: Ctx, admin: AdminHandl
     audit(ctx, s, ja[p.id] ? "gereed-akkoord" : "gereed-terug", p.id, ja[p.id] ? { bewijs: ja[p.id].bewijs } : undefined);
     return view();
   }));
-  app.post<{ Body: { open?: boolean; sure?: boolean } }>("/v1/admin/gereed/bestellen", admin("staff", async (s, req) => {
-    const open = req.body?.open === true;
-    if (open) {
+  /** `wie`: niemand, wie is toegelaten van de wachtlijst, of iedereen. Voor klanten van de wachtlijst geldt alles wat voor elke klant geldt. */
+  app.post<{ Body: { open?: boolean; wie?: Wie; sure?: boolean } }>("/v1/admin/gereed/bestellen", admin("staff", async (s, req) => {
+    const wie: Wie = isWie(req.body?.wie) ? req.body.wie : req.body?.open === true ? "iedereen" : "niemand";
+    if (wie !== "niemand") {
       const v = view(), over = v.punten.filter((p) => !p.klaar);
       if (over.length) throw new UserError(409, `Nog niet af: ${over.map((p) => p.titel).join("; ")}`);
-      if (req.body?.sure !== true) throw new UserError(400, "Bevestig dat iedereen mag bestellen");
+      if (req.body?.sure !== true) throw new UserError(400, wie === "iedereen" ? "Bevestig dat iedereen mag bestellen" : "Bevestig dat wie is toegelaten mag bestellen");
     }
-    setSetting(ctx.db, "bestellen", { open, by: s.email, at: Date.now() });
-    event(ctx.db, null, open ? "bestellen-open" : "bestellen-dicht", { by: s.email });
-    audit(ctx, s, open ? "bestellen-open" : "bestellen-dicht");
+    const wat = { iedereen: "bestellen-open", wachtlijst: "bestellen-wachtlijst", niemand: "bestellen-dicht" }[wie];
+    setSetting(ctx.db, "bestellen", { open: wie === "iedereen", wie, by: s.email, at: Date.now() });
+    event(ctx.db, null, wat, { by: s.email });
+    audit(ctx, s, wat);
     return view();
   }));
 }
