@@ -46,7 +46,7 @@ async function koppel() {
 const ALLES = { alles: true, mappen: [], soorten: ["documenten", "fotos", "videos", "geluid", "overig"], vanaf: null, max: 0 };
 
 before(async () => {
-  g = await nepDrive(3); Object.assign(GOOGLE, { aanmelden: `${g.basis}/auth`, token: `${g.basis}/token`, info: `${g.basis}/tokeninfo`, basis: g.basis }); lokaalVoorTests(true);
+  g = await nepDrive(3); Object.assign(GOOGLE, { aanmelden: `${g.basis}/auth`, token: `${g.basis}/token`, info: `${g.basis}/tokeninfo`, basis: g.basis, mensen: g.basis, taken: g.basis }); lokaalVoorTests(true);
   app = await buildApp(); setPassword("een-lang-wachtwoord"); token = createToken();
   g.map("huis", "Huis"); g.map("foto", "Foto's"); g.map("oud", "Oud", "huis");
   g.zet("brief", { name: "Brief.txt", data: "beste" }); g.zet("hyp", { name: "Hypotheek.txt", data: "rente", in: "huis" }); g.zet("akte", { name: "Akte.txt", data: "akte", in: "oud" });

@@ -47,7 +47,8 @@ export function koppelingRoutes(app: FastifyInstance) {
     return { id: r.id, dienst: r.dienst, soort: d.soort, naam: r.naam, gedeeld: !!r.gedeeld, vanMij: r.user_id === me, van: r.user_id === me ? null : getUser(r.user_id)?.name ?? "", ...(r.user_id === me && meerZaken(me).length && d.soort !== "videobellen" ? { bedrijf: zaakVan(me, "koppeling", r.id)!.id } : {}), gelukt: r.gelukt, fout: r.fout, aanmelden: !!d.oauth && r.user_id === me && (!aangemeld(v) || !!r.fout),
       velden: Object.fromEntries(d.velden.filter((x) => !x.geheim).map((x) => [x.id, v[x.id] ?? ""])) };
   };
-  const test = async (id: string, d: Dienst, v: Velden) => (await d.test?.(maak(id, d, v)))?.slice(0, 80) || null;
+  // Een 401 van die dienst is geen 401 van ons: dan zou de app denken dat je hier niet meer bent ingelogd.
+  const test = async (id: string, d: Dienst, v: Velden) => { try { return (await d.test?.(maak(id, d, v)))?.slice(0, 80) || null; } catch (e) { if ((e as { statusCode?: number }).statusCode === 401) (e as { statusCode: number }).statusCode = 400; throw e; } };
   const delen = (req: FastifyRequest, d: Dienst, wil: boolean | undefined) => {
     if (wil && d.alleenJij) throw fout("Deze koppeling is alleen voor jezelf");
     if (wil && uid(req) !== OWNER_ID) throw fout("Alleen de eigenaar kan een koppeling met iedereen delen", 403);
@@ -73,7 +74,8 @@ export function koppelingRoutes(app: FastifyInstance) {
     const id = crypto.randomUUID(), v = lees(d, req.body.velden), gevonden = d.oauth ? null : await test(id, d, v), nu = Date.now();
     db.prepare("INSERT INTO koppelingen (id, user_id, dienst, naam, velden, gedeeld, gemaakt, gelukt, fout) VALUES (?,?,?,?,?,?,?,?,?)")
       .run(id, me, d.id, req.body.naam?.trim() || gevonden || vertaalBericht(taalVan(req), d.naam, { los: true }), dicht(id, v), deel, nu, d.oauth ? null : nu, d.oauth ? nogAanmelden(d) : null);
-    const hier = d.soort === "bestanden" ? undefined : req.body.bedrijf ?? meerZaken(me).find((z) => z.id === openOmgeving(req, me))?.id; if (hier) zetZaak(me, "koppeling", id, hier);
+    const hier = d.soort === "bestanden" || d.soort === "agenda" ? undefined : req.body.bedrijf ?? meerZaken(me).find((z) => z.id === openOmgeving(req, me))?.id; if (hier) zetZaak(me, "koppeling", id, hier);
+    if (!d.oauth) d.klaar?.(me, id);
     return toon(db.prepare("SELECT * FROM koppelingen WHERE id = ?").get(id) as Rij, me);
   });
   app.patch<{ Params: { id: string }; Body: { naam?: string; velden?: Velden; gedeeld?: boolean; bedrijf?: number } }>("/api/koppelingen/:id", { schema: { body: object({ naam, velden, gedeeld, bedrijf }) } }, async (req) => {

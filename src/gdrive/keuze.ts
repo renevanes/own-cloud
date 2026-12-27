@@ -1,4 +1,4 @@
-/** Wat er meekomt uit Google Drive of OneDrive: welke mappen, welke soorten bestanden, vanaf wanneer en hoe groot hooguit. */
+/** Wat er meekomt uit Google Drive, OneDrive of andere opslag: welke mappen, welke soorten bestanden, vanaf wanneer en hoe groot hooguit. */
 export const MAP = "application/vnd.google-apps.folder", GOOGLE = "application/vnd.google-apps.";
 /** Iets zonder inhoud die op te halen is, zoals een notitieblok van OneNote. */
 export const PAKKET = `${GOOGLE}pakket`;
@@ -7,13 +7,16 @@ const ALS: Record<string, [mime: string, ext: string]> = {
   document: ["application/vnd.openxmlformats-officedocument.wordprocessingml.document", ".docx"],
   spreadsheet: ["application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", ".xlsx"],
   presentation: ["application/vnd.openxmlformats-officedocument.presentationml.presentation", ".pptx"],
-  drawing: ["image/png", ".png"], jam: ["application/pdf", ".pdf"],
+  drawing: ["image/png", ".png"], jam: ["application/pdf", ".pdf"], paper: ["text/markdown", ".md"],
 };
+/** Dropbox kent ook documenten zonder eigen bestand, van Google of van Paper. Het noemt waar het ze in om kan zetten. */
+const UIT_DROPBOX: Record<string, string> = { docx: "document", xlsx: "spreadsheet", pptx: "presentation", markdown: "paper" };
+export const soortVoor = (vorm: string) => (UIT_DROPBOX[vorm] ? GOOGLE + UIT_DROPBOX[vorm] : undefined);
 export const alsBestand = (soort: string) => (soort.startsWith(GOOGLE) ? ALS[soort.slice(GOOGLE.length)] ?? null : undefined);
 
 export const GROEPEN = ["documenten", "fotos", "videos", "geluid", "overig"] as const;
 export type Groep = (typeof GROEPEN)[number];
-const DOCUMENT = /^text\/|pdf|msword|ms-excel|ms-powerpoint|officedocument|opendocument|epub|rtf|google-apps\.(document|spreadsheet|presentation|jam)/;
+const DOCUMENT = /^text\/|pdf|msword|ms-excel|ms-powerpoint|officedocument|opendocument|epub|rtf|google-apps\.(document|spreadsheet|presentation|jam|paper)/;
 /** Google weet niet van elk bestand wat het is. Dan kijken we naar het achtervoegsel. */
 const EXT: [Groep, RegExp][] = [
   ["documenten", /\.(pdf|docx?|xlsx?|pptx?|od[tsp]|txt|md|csv|rtf|epub|pages|numbers|key)$/i], ["fotos", /\.(jpe?g|png|gif|webp|heic|heif|tiff?|bmp|svg|dng|cr2|nef|arw|raw)$/i],

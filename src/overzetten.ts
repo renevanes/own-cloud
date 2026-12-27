@@ -35,10 +35,12 @@ function view(userId: number) {
     else zelf(`mail:${s.id}`, "mail", { bron: s.id });
     if (s.plan) punten.push({ id: `plan:${s.id}`, soort: "plan", bron: s.id, zelf: false, af: s.plan.includes("klaar") });
   }
+  // Van een andere dienst vanzelf bijgehouden (bijhouden/index.ts): dan mist er niets.
+  const bij = new Set(db.prepare("SELECT DISTINCT soort FROM bijhouden_plek WHERE user_id = ? AND aan = 1 AND gelukt IS NOT NULL").pluck().all(userId) as string[]);
   if (eigenaar) zelf("accounts", "accounts", { aantal: lijst.length });
   const volgt = eigenaar && gmailConfig().mode === "naast" && gmailConfig().calendars.length > 0;
-  zelf("agenda", "agenda", { aantal: tel("SELECT COUNT(*) FROM events e JOIN calendars c ON c.id = e.calendar_id WHERE c.user_id = ?", userId), ...(volgt ? { af: true, zelf: false } : {}) });
-  zelf("contacten", "contacten", { aantal: tel("SELECT COUNT(*) FROM contacts WHERE user_id = ?", userId), ...(googleLoopt(userId) ? { af: true, zelf: false } : {}) });
+  zelf("agenda", "agenda", { aantal: tel("SELECT COUNT(*) FROM events e JOIN calendars c ON c.id = e.calendar_id WHERE c.user_id = ?", userId), ...(volgt || bij.has("agenda") ? { af: true, zelf: false } : {}) });
+  zelf("contacten", "contacten", { aantal: tel("SELECT COUNT(*) FROM contacts WHERE user_id = ?", userId), ...(googleLoopt(userId) || bij.has("contacten") ? { af: true, zelf: false } : {}) });
   zelf("fotos", "fotos", { aantal: tel("SELECT COUNT(*) FROM photos WHERE user_id = ? AND deleted_at IS NULL", userId) });
   zelf("bestanden", "bestanden", { aantal: tel("SELECT COUNT(*) FROM files WHERE user_id = ? AND path IS NOT NULL", userId) });
   zelf("lijstjes", "lijstjes", { aantal: tel("SELECT COUNT(*) FROM (SELECT user_id FROM user_notes WHERE deleted_at IS NULL UNION ALL SELECT user_id FROM tasks WHERE deleted_at IS NULL) WHERE user_id = ?", userId) });

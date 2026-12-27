@@ -30,12 +30,12 @@ test("Google Drive koppelen met een script: kopiëren, plakken en het scherm gaa
   await page.goto("/#instellingen/googledrive"); await page.locator("#password").fill("browser-test-password"); await page.locator("#loginForm button.primary").click();
   const scherm = page.locator('.settings-sec[data-sec="googledrive"]'), dlg = page.locator("#gdriveDlg"), geplakt = () => page.evaluate(() => (window as unknown as { geplakt: string }).geplakt);
   const foto = async (n: string) => { if (process.env.KIJK) { await page.waitForTimeout(300); await page.screenshot({ path: `${process.env.KIJK}/gs-${n}.png` }); } };
-  await scherm.locator("[data-koppel]").click(); await foto("manier"); await dlg.locator("[data-manier=script]").click(); await expect(dlg.locator(".howto li")).toHaveCount(5); await foto("stappen");
+  await scherm.locator("[data-koppel]").click(); await foto("manier"); await dlg.locator("[data-manier=script]").click(); await foto("mag"); for (const w of ["agenda", "contacten", "taken"]) await dlg.locator(`[value=${w}]`).uncheck(); await dlg.locator("button.primary").click(); await expect(dlg.locator(".howto li")).toHaveCount(5); await foto("stappen");
   await dlg.locator("[data-kopieer=instellingen]").click(); await expect(dlg.locator("[data-kopieer=instellingen]")).toHaveText("Gekopieerd"); expect(JSON.parse(await geplakt()).oauthScopes[0]).toBe("https://www.googleapis.com/auth/drive.readonly");
   await dlg.locator("[data-kopieer=script]").click(); await expect(dlg.locator("[data-kopieer=script]")).toHaveText("Gekopieerd");
   const tekst = await geplakt(), [, adres] = /CLOUD = "([^"]+)"/.exec(tekst)!, [, code] = /CODE = "([^"]+)"/.exec(tekst)!;
   const { toegang } = await (await request.post("/__test/drive-script")).json(); expect((await request.post(new URL(adres).pathname, { data: { code, toegang } })).status()).toBe(200);
   await expect(dlg).toBeHidden({ timeout: 15_000 }); await expect(scherm).toContainText("Er komen 4 bestanden mee", { timeout: 15_000 }); await foto("klaar");
-  await page.goto("/#instellingen/koppelingen"); await expect(page.locator('.settings-sec[data-sec="koppelingen"]')).toContainText("Google Drive, ik@voorbeeld.test");
+  await page.goto("/#instellingen/koppelingen"); await expect(page.locator('.settings-sec[data-sec="koppelingen"]')).toContainText("Google, ik@voorbeeld.test");
   expect(fouten).toEqual([]);
 });

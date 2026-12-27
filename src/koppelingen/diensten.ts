@@ -6,3 +6,6 @@ import "../boekhouden/exact.js";
 import "../gdrive/google.js";
 import "../gdrive/onedrive.js";
 import "../gdrive/script.js";
+import "../bijhouden/dav.js";
+import "../gdrive/dropbox.js";
+import "../gdrive/webdav.js";

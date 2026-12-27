@@ -82,13 +82,24 @@ const { fakeOidc } = await import("../helpers/fake-oidc.js"), idp = await fakeOi
 app.post<{ Body: Record<string, unknown> }>("/__test/bedrijf", async (req) => { idp.claims = req.body; return { url: idp.url }; });
 // Een nagebootste Google Drive, en toestemming geven zoals iemand dat bij Google doet.
 const { nepDrive } = await import("../helpers/google-drive.js"), { GOOGLE } = await import("../../src/gdrive/google.js"), drive = await nepDrive();
-Object.assign(GOOGLE, { aanmelden: `${drive.basis}/auth`, token: `${drive.basis}/token`, info: `${drive.basis}/tokeninfo`, basis: drive.basis });
+Object.assign(GOOGLE, { aanmelden: `${drive.basis}/auth`, token: `${drive.basis}/token`, info: `${drive.basis}/tokeninfo`, basis: drive.basis, mensen: drive.basis, taken: drive.basis });
 app.post("/__test/drive", async () => {
   drive.staat.bestanden.clear(); drive.map("huis", "Huis"); drive.map("tuin", "Tuin", "huis"); drive.map("foto", "Foto's");
   drive.zet("brief", { name: "Brief.txt", data: "beste" }); drive.zet("hyp", { name: "Hypotheek.txt", data: "rente", in: "huis" }); drive.zet("plant", { name: "Planten.txt", data: "roos", in: "tuin" }); drive.zet("kat", { name: "kat.jpg", mimeType: "image/jpeg", data: "miauw", in: "foto" });
   drive.zet("form", { name: "Vragen", mimeType: "application/vnd.google-apps.form" }); return { geheim: drive.staat.geheim };
 });
-app.post("/__test/drive-script", async () => ({ toegang: drive.scriptToegang() }));
+app.post<{ Body: { wat?: string[] } | undefined }>("/__test/drive-script", async (req) => ({ toegang: req.body?.wat ? drive.toegangVoor(req.body.wat) : drive.scriptToegang() }));
+// De agenda's, contacten en taken van datzelfde Google-account, en een nagebootste Nextcloud.
+app.post("/__test/google-account", async () => {
+  const a = drive.account; a.staat.agendas.clear(); a.staat.lijsten.clear(); a.staat.mensen.clear(); const morgen = (uur: number) => { const d = new Date(Date.now() + 864e5); d.setHours(uur, 0, 0, 0); return { dateTime: d.toISOString(), timeZone: "Europe/Amsterdam" }; };
+  a.agenda("ik@voorbeeld.test", "Privé", { primary: true }); a.agenda("club", "Voetbalclub", { accessRole: "reader", selected: false }); a.lijst("std", "Mijn taken"); a.lijst("klus", "Klussen");
+  a.afspraak("ik@voorbeeld.test", "tand", { summary: "Tandarts", start: morgen(10), end: morgen(11) }); a.afspraak("ik@voorbeeld.test", "eten", { summary: "Eten bij Anna", start: morgen(18), end: morgen(20) }); a.afspraak("ik@voorbeeld.test", "kap", { summary: "Kapper", start: morgen(14), end: morgen(15) });
+  a.taak("std", "t1", { title: "Melk halen" }); a.taak("klus", "t2", { title: "Schuur verven" }); a.mens("1a", { names: [{ displayName: "Anna de Vries" }], emailAddresses: [{ value: "anna@buiten.test" }] }); a.mens("2b", { names: [{ displayName: "Bram Bakker" }], phoneNumbers: [{ value: "0101234567" }] }); return { ok: true };
+});
+app.post("/__test/nextcloud", async () => {
+  const { nepDav, event, kaart } = await import("../helpers/nep-dav.js"), { nepOpslag } = await import("../helpers/nep-opslag.js"), schijf = await nepOpslag("nextcloud", { basis: "/remote.php/dav/files/ik" }), nc = await nepDav("nextcloud", undefined, undefined, schijf.antwoord), p = nc.map("personal", { naam: "Werk", soort: "calendar", kan: ["VEVENT"] }), c = nc.map("contacts", { naam: "Collega's", soort: "addressbook" });
+  nc.zet(p, "a.ics", event("a", "Vergadering", ":20260105T100000Z")); nc.zet(c, "k.vcf", kaart("k", "Karel Klein")); const project = schijf.map("Project"); schijf.map("Tekeningen", project); schijf.zet("Plan.txt", "plan", project); schijf.zet("Brief.txt", "beste"); schijf.map("Kluis").slot = true; return { adres: nc.adres };
+});
 app.post<{ Body: { adres: string } }>("/__test/drive-ja", async (req) => ({ url: drive.log(req.body.adres) }));
 app.post<{ Body: { id: string; name: string; data: string } }>("/__test/drive-zet", async (req) => { drive.zet(req.body.id, req.body); return { ok: true }; });
 // En een nagebootste OneDrive.
@@ -98,6 +109,13 @@ app.post("/__test/onedrive", async () => {
   onedrive.staat.items.clear(); onedrive.map("project", "Project"); onedrive.zet("plan", { name: "Plan.txt", data: "plan", in: "project" }); onedrive.zet("brief", { name: "Brief.txt", data: "beste" }); onedrive.zet("nota", { name: "Notitieblok", soort: "pakket" }); return { geheim: onedrive.staat.geheim };
 });
 app.post<{ Body: { adres: string } }>("/__test/onedrive-ja", async (req) => ({ url: onedrive.log(req.body.adres) }));
+// En een nagebootste Dropbox.
+const { nepDropbox } = await import("../helpers/dropbox.js"), { DROPBOX } = await import("../../src/gdrive/dropbox.js"), dropbox = await nepDropbox();
+Object.assign(DROPBOX, { aanmelden: `${dropbox.basis}/auth`, token: `${dropbox.basis}/token`, basis: dropbox.basis, inhoud: dropbox.basis });
+app.post("/__test/dropbox", async () => {
+  dropbox.staat.items.clear(); dropbox.map("/Project"); dropbox.zet("/Project/Plan.txt", "plan"); dropbox.zet("/Brief.txt", "beste"); return { geheim: dropbox.staat.geheim };
+});
+app.post<{ Body: { adres: string } }>("/__test/dropbox-ja", async (req) => ({ url: dropbox.log(req.body.adres) }));
 // Een melding van een onderdeel naar keuze.
 const { meld } = await import("../../src/meldingen/index.js");
 app.post<{ Body: { soort: string; titel: string; tekst: string; link: string } }>("/__test/melding", async (req) => ({ ok: !!meld(1, req.body.soort, req.body) }));

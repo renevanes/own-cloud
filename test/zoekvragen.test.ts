@@ -28,7 +28,7 @@ const NL: [string, string][] = [
   ["niet storen", "meldingen"], ["stille uren", "meldingen"], ["vingerafdruk", "telefoon|beveiliging"], ["app vergrendelen", "telefoon"],
   ["passkey", "beveiliging"], ["tweestapsverificatie", "beveiliging"], ["2fa", "beveiliging"], ["uitloggen op alle apparaten", "beveiliging"],
   ["apparaat kwijt", "veiligheid|beveiliging"], ["gmail importeren", "gmail|importeren|mailstart"], ["outlook mail", "mailkopie|mailstart"],
-  ["google foto's overzetten", "importeren"], ["contacten importeren", "importeren|contacten"], ["agenda van iphone", "telefoon|beveiliging"],
+  ["google foto's overzetten", "importeren"], ["contacten importeren", "importeren|contacten|bijhouden"], ["agenda van iphone", "telefoon|beveiliging|bijhouden"],
   ["caldav", "telefoon|beveiliging"], ["thunderbird", "telefoon|mail|sleutels|inloggen|beveiliging"],
   ["app wachtwoord", "telefoon|beveiliging|sleutels"], ["logo aanpassen", "huisstijl"], ["kleur veranderen", "weergave|huisstijl"],
   ["knoppen onderaan aanpassen", "indeling"], ["startscherm", "indeling"], ["widget", "telefoon|vandaag"], ["offline lezen", "offline"],

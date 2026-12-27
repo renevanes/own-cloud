@@ -9,7 +9,7 @@ type ICALTime = InstanceType<typeof ICAL.Time>;
 export interface ImportResult { added: number; updated: number; skipped: number }
 
 /** Importeert een .ics-bestand (bijv. Google Agenda-export uit Takeout) in een agenda. */
-export function importIcs(text: string, calendarId: number, userId = 1, opts: { preserveAfter?: number; /** Een agenda die je volgt: eigen namen, geen herinneringen van een ander, en alleen schrijven wat echt anders is. */ volgt?: { voor: string; gezien: Set<string> } } = {}): ImportResult {
+export function importIcs(text: string, calendarId: number, userId = 1, opts: { preserveAfter?: number; /** Een agenda die je volgt: eigen namen, geen herinneringen van een ander, en alleen schrijven wat echt anders is. */ volgt?: { voor: string; gezien: Set<string>; /** Toch de herinneringen erbij: de agenda wordt hierna je eigen agenda. */ herinnering?: boolean } } = {}): ImportResult {
   const cal = db.prepare("SELECT 1 FROM calendars WHERE id = ? AND user_id = ?").get(calendarId, userId);
   if (!cal) throw Object.assign(new Error("Onbekende agenda"), { statusCode: 400 });
   let root: ICAL.Component;
@@ -66,7 +66,7 @@ export function importIcs(text: string, calendarId: number, userId = 1, opts: { 
 
         let uid = ev.uid || (opts.volgt ? `${start}-${ev.summary ?? ""}` : crypto.randomUUID());
         if (opts.volgt) {
-          reminder = null; uid = opts.volgt.voor + uid.replace(/#/g, "_");
+          if (!opts.volgt.herinnering) reminder = null; uid = opts.volgt.voor + uid.replace(/#/g, "_");
           if (!ev.recurrenceId) exdates.splice(0, exdates.length, ...new Set([...exdates, ...(apart.get(ev.uid) ?? [])]));
         }
         if (ev.recurrenceId) {

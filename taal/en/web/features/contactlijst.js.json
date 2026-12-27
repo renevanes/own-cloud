@@ -1,0 +1,15 @@
+{
+ "Contacten uit een bestand": "Contacts from a file",
+ "Bewaar je contacten in het andere programma als csv of vcf, en kies dat bestand hier.": "Save your contacts in the other program as csv or vcf, and choose that file here.",
+ "<b>Outlook</b>: open <a>Personen</a> en kies Contacten beheren, Contacten exporteren.": "<b>Outlook</b>: open <a>People</a> and choose Manage contacts, Export contacts.",
+ "<b>Google</b>: open <a>Contacten</a> en kies Exporteren.": "<b>Google</b>: open <a>Contacts</a> and choose Export.",
+ "<b>Excel</b>: zet een kop boven elke kolom en bewaar als csv.": "<b>Excel</b>: put a heading above every column and save as csv.",
+ "Dit bestand is te groot. Zet het bij Overstappen, Importeren.": "This file is too large. Add it under Switching over, Import.",
+ "Eén regel zonder naam slaan we over.": "We skip one row without a name.",
+ "{0} regels zonder naam slaan we over.": "We skip {0} rows without a name.",
+ "Wie je al hebt, vullen we alleen aan.{0}": "People you already have are only completed.{0}",
+ "{0} toegevoegd.": "{0} added.",
+ "1 had je al.": "You already had 1.",
+ "1 was niet te lezen.": "1 could not be read.",
+ "{0} waren niet te lezen.": "{0} could not be read."
+}

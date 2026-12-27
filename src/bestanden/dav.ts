@@ -22,7 +22,7 @@ import { access, sharedWith } from "./delen.js";
 import { addFile, change, childByName, createFolder, overwrite, pathOf, copyTree, trash, treeIds, treeSize, uploadDir, viewType } from "./store.js";
 import { bestandErbij } from "../delen/erbij.js";
 import { sendContent } from "./stuur.js";
-import { blocked, fail, getFile, type FileRow } from "./basis.js";
+import { blocked, fail, getFile, rommel, type FileRow } from "./basis.js";
 
 const ROOT = "/dav/files/", SHARED = "Gedeeld met mij";
 const METHODS = ["OPTIONS", "GET", "HEAD", "PROPFIND", "PROPPATCH", "PUT", "DELETE", "MKCOL", "COPY", "MOVE", "LOCK", "UNLOCK"];
@@ -83,8 +83,7 @@ const href = (segments: string[], folder: boolean) => ROOT + segments.map(encode
 
 // ───────── Hulpbestanden van Mac en Windows ─────────
 
-/** Finder en Verkenner zetten overal kleine hulpbestanden neer. Die horen niet in je cloud: we onthouden ze even en vergeten ze dan. */
-const JUNK = /^(\._.*|\.DS_Store|\.Spotlight-V100|\.Trashes|\.fseventsd|\.metadata_never_index.*|Thumbs\.db|desktop\.ini)$/i;
+/** We onthouden ze even en vergeten ze dan. */
 const junk = new Map<string, { data: Buffer; at: number }>();
 function keepJunk(key: string, data: Buffer) {
   const old = Date.now() - 3600_000;
@@ -231,7 +230,7 @@ export async function bestandenDavRoutes(app: FastifyInstance) {
     if (why) return reply.code(503).header("Retry-After", "30").send(why);
     const segments = segmentsOf(req.url), last = segments.at(-1) ?? "";
 
-    if (JUNK.test(last)) {
+    if (rommel(last)) {
       const key = `${user}:${segments.join("/")}`, found = junk.get(key);
       if (method === "PUT") { keepJunk(key, await readBody(req, 1024 ** 2)); return reply.code(found ? 204 : 201).send(); }
       if (method === "LOCK") { await readXml(req); keepJunk(key, found?.data ?? Buffer.alloc(0)); const l: Lock = { token: `opaquelocktoken:${crypto.randomUUID()}`, user, file: 0, deep: false, until: 0, seconds: 600, owner: "" }; return reply.code(found ? 200 : 201).header("Lock-Token", `<${l.token}>`).type("application/xml; charset=utf-8").send(`<?xml version="1.0" encoding="utf-8"?><D:prop xmlns:D="DAV:"><D:lockdiscovery>${lockXml(l, href(segments, false))}</D:lockdiscovery></D:prop>`); }

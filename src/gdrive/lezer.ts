@@ -1,5 +1,6 @@
 /**
- * Wat een dienst moet kunnen om bijgehouden te worden (index.ts doet de rest). Elke dienst heeft een eigen bestand: google.ts, onedrive.ts.
+ * Wat een dienst moet kunnen om bijgehouden te worden (index.ts doet de rest). Elke dienst heeft een eigen bestand: google.ts, onedrive.ts,
+ * dropbox.ts, webdav.ts.
  * Een lezer kan alleen lezen: bij de dienst zelf verandert of verdwijnt er nooit iets.
  */
 import type { Readable } from "node:stream";
@@ -7,11 +8,14 @@ import type { Koppeling } from "../koppelingen/basis.js";
 
 /** Een bestand of map bij de dienst. Mappen hebben MAP (keuze.ts) als soort. `versie` verandert zodra de inhoud anders is. */
 export interface DriveDing { id: string; name: string; mimeType: string; parents?: string[]; size?: string | number; modifiedTime?: string; viewedByMeTime?: string; sha256Checksum?: string; versie?: string; trashed?: boolean; capabilities?: { canDownload?: boolean } }
-export interface Verandering { fileId?: string; removed?: boolean; file?: DriveDing }
+/** `was`: hetzelfde bestand of dezelfde map had hiervoor dit nummer. */
+export interface Verandering { fileId?: string; removed?: boolean; file?: DriveDing; was?: string }
 export interface Lijst { dingen: DriveDing[]; blad: string | null }
 export interface Lezer {
   /** Zo heet het in een zin en als map in Bestanden: "Google Drive". */
   naam: string;
+  /** Kan van alles zijn. Dan heet het zo in een zin ("Je opslag is binnen"), en de map in Bestanden naar de server. */
+  zin?: string;
   /** Komt achter de naam van een bestand dat ook hier gewijzigd is: "Brief (Google).txt". */
   merk: string;
   /** Nog een manier om dezelfde dienst te koppelen: staat op het scherm van die andere. */
@@ -27,9 +31,16 @@ export interface Lezer {
   beginToken: (k: Koppeling) => Promise<string>;
   /** Een blad van alles wat er staat. Met `in` alleen wat in die map staat; `mappen` = alleen mappen. */
   lijst: (k: Koppeling, blad: string | null, o?: { in?: string; mappen?: boolean }) => Promise<Lijst>;
-  veranderd: (k: Koppeling, token: string) => Promise<{ lijst: Verandering[]; verder: string | null; volgende: string | null }>;
+  /** `alles`: iemand vroeg erom, dus sla niets over. */
+  veranderd: (k: Koppeling, token: string, o: { alles: boolean }) => Promise<{ lijst: Verandering[]; verder: string | null; volgende: string | null }>;
   inhoud: (k: Koppeling, d: { drive_id: string; soort: string }) => Promise<Readable>;
+  /** `veranderd` noemt zelf ook alles wat er in een nieuwe map staat. */
+  mappenZelf?: boolean;
+  /** Zo lang zit er tussen twee keer kijken (ms). Zonder dit: tien minuten. */
+  elke?: (token: string | null) => number;
 }
+/** Onder deze dienst staan alle diensten van het scherm "Andere opslag bijhouden" samen. */
+export const OPSLAG = "opslag-server";
 const lezers = new Map<string, Lezer>();
 export const registreerLezer = (dienst: string, l: Lezer) => { lezers.set(dienst, l); };
 export const lezer = (dienst: string) => lezers.get(dienst);
@@ -42,6 +53,8 @@ export const bijAanmelden = { klaar: (_userId: number, _id: string): void => {} 
 
 /** De dienst is druk of even niet bereikbaar: later verder, dit ligt niet aan het bestand. */
 export class Later extends Error { statusCode = 502; constructor(public seconden: number, wie: string) { super(`${wie} is nu niet bereikbaar. We proberen het vanzelf opnieuw.`); } }
+/** Bestaat daar niet (meer). */
+export class DaarWeg extends Error { statusCode = 404; constructor() { super("Dit staat daar niet meer."); } }
 /** De plek waar we gebleven waren geldt niet meer: de lijst opnieuw lezen. */
 export class Verlopen extends Error {}
 
