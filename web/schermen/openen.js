@@ -39,6 +39,8 @@ export async function zoekBestand(r) {
   await vanZoeken("bestanden" + (r.isMap ? "/" + r.id : r.map ? "/" + r.map : r.los ? "/gedeeld" : ""));
   if (!r.isMap) features.bestanden.view(r);
 }
+/** Wat bij een andere dienst blijft staan: de map openen waar het in staat, en dan het bestand. */
+export async function zoekElders(r) { await vanZoeken("bestanden/" + (r.isMap ? r.id : r.in)); if (!r.isMap) features.bestanden.view(r); }
 export function zoekFoto(r, items) { ph.lijst = items; showPhoto(items.indexOf(r)); metTerugknop($("#photoDlg")); }
 
 /** De knoppen op dit scherm; app.js roept dit één keer aan. */

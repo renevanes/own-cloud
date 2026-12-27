@@ -4,10 +4,9 @@
  * hier in met een eigen project bij Google. Zo is de controle die Google van openbare apps eist niet nodig. Kiest iemand daar "Extern" en
  * "Testen", dan vervalt de aanmelding na zeven dagen.
  */
-import type { Readable } from "node:stream";
 import { alsBestand, MAP } from "./keuze.js";
-import { bijAanmelden, Later, leesFout, netwerk, registreerLezer, Verlopen, wachttijd, type DriveDing, type Lijst, type Verandering } from "./lezer.js";
-import { fout, registreerKoppeling, type Koppeling } from "../koppelingen/basis.js";
+import { bijAanmelden, gelukt, Later, leesFout, netwerk, registreerLezer, stukKop, Verlopen, wachttijd, type DriveDing, type Lijst, type Verandering } from "./lezer.js";
+import { fout, registreerKoppeling, type Inhoud, type Koppeling } from "../koppelingen/basis.js";
 
 /** Alleen de test zet hier een nagebootste Google neer. */
 export const GOOGLE = { aanmelden: "https://accounts.google.com/o/oauth2/v2/auth", token: "https://oauth2.googleapis.com/token", basis: "https://www.googleapis.com", mensen: "https://people.googleapis.com", taken: "https://tasks.googleapis.com" };
@@ -76,12 +75,15 @@ export async function veranderd(k: Koppeling, token: string, extra = ""): Promis
   } catch (e) { throw [400, 404, 410].includes((e as { google?: number }).google ?? 0) ? new Verlopen() : e; }
 }
 /** De inhoud. Van een document van Google zelf wordt het een Word-, Excel- of PowerPoint-bestand. */
-async function inhoud(k: Koppeling, d: { drive_id: string; soort: string }): Promise<Readable> {
+async function inhoud(k: Koppeling, d: { drive_id: string; soort: string }, bereik?: string): Promise<Inhoud> {
   const als = alsBestand(d.soort), pad = `${GOOGLE.basis}/drive/v3/files/${nummer(d.drive_id)}`;
-  let r; try { r = await k.stroom(als ? `${pad}/export?${new URLSearchParams({ mimeType: als[0] })}` : `${pad}?alt=media`); } catch (e) { throw netwerk(e, WIE); }
-  if (r.status === 200) return r.inhoud;
+  let r; try { r = await k.stroom(als ? `${pad}/export?${new URLSearchParams({ mimeType: als[0] })}` : `${pad}?alt=media`, stukKop(bereik)); } catch (e) { throw netwerk(e, WIE); }
+  if (gelukt(r.status, bereik)) return r;
   weiger(r.status, await leesFout(r.inhoud), r.kop);
 }
 
-export const lezer = { naam: "Google Drive", merk: "Google", soort: "cloud.googledrive", scherm: "googledrive", functie: "gdrive-v1", export: true, wortel, beginToken, lijst, veranderd: (k: Koppeling, token: string) => veranderd(k, token), inhoud };
+/** Met het adres erbij opent Google het in het goede account, ook als iemand er meer heeft. */
+const openDaar = async (_k: Koppeling, d: { drive_id: string }, account: string) => `https://drive.google.com/open?${new URLSearchParams({ id: d.drive_id, ...(account.includes("@") ? { authuser: account } : {}) })}`;
+
+export const lezer = { naam: "Google Drive", merk: "Google", soort: "cloud.googledrive", scherm: "googledrive", functie: "gdrive-v1", export: true, wortel, beginToken, lijst, veranderd: (k: Koppeling, token: string) => veranderd(k, token), inhoud, openDaar };
 registreerLezer("google-drive", lezer);
