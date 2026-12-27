@@ -29,6 +29,8 @@ test("opzetten, notitie, op slot en weer open; de server krijgt niets leesbaars"
   await openen(page, "helemaal-verkeerd-1"); await expect(page.locator(".fout")).toHaveText("Dit wachtwoord klopt niet");
   await openen(page); await page.locator(".regel").click(); await expect(page.locator("#t")).toHaveValue("links 3, rechts 7");
   await page.reload(); await expect(page.locator("h1")).toHaveText("Je kluis is op slot"); // opnieuw laden = op slot
+  // Terug is waar je vandaan kwam: Meer, of Bestanden.
+  for (const [adres, terug] of [["/kluis/", "meer"], ["/kluis/?van=bestanden", "bestanden"]]) { await page.goto(adres); await page.getByRole("button", { name: "Terug naar je cloud" }).click(); await expect(page).toHaveURL(new RegExp(`/#${terug}$`)); await expect(page.locator(`#tab-${terug}`)).toBeVisible(); }
   expect(gestuurd.length).toBeGreaterThan(3); for (const g of gestuurd) for (const w of ["Kluiscode", "links 3", KLUIS]) expect(g).not.toContain(w);
 });
 
