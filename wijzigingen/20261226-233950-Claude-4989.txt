@@ -1,2 +1,0 @@
-Een factuur of offerte die je net na middernacht maakt, krijgt nu de datum van vandaag in plaats van die van gisteren.
-Lukt het weghalen van een server of het opruimen van oude back-ups niet, dan staat dat nu in het logboek.
