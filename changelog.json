@@ -1,5 +1,18 @@
 [
   {
+    "version": "1.250",
+    "date": "2026-12-27",
+    "changes": [
+      "Verplaats losse dingen tussen werk en privé: een mail, afspraak, taak, contact, notitie, bestand, foto of album, met één tik bij het ding zelf.",
+      "Verplaats veel tegelijk bij Instellingen, Omgevingen, Verplaatsen. Zoek op een woord, een mailadres of een bedrijf en vink aan wat mee moet.",
+      "Een mail kan nu in een andere omgeving staan dan het postvak waar hij binnenkwam. Het hele gesprek gaat mee, ook nieuwe antwoorden.",
+      "Kies bij het verplaatsen van een mail dat nieuwe mail van dat adres of bedrijf voortaan vanzelf in de goede omgeving komt.",
+      "Maak als je wilt een kopie, zodat iets in beide omgevingen staat. Dat kan niet met mail en foto's.",
+      "Alles wat je verplaatst zet je met één tik terug, 30 dagen lang. Hoe lang kies je bij Regels.",
+      "Omgevingen stelt voor welke mail misschien bij je andere omgeving hoort, op basis van wie je daar kent."
+    ]
+  },
+  {
     "version": "1.249",
     "date": "2026-12-27",
     "changes": [
