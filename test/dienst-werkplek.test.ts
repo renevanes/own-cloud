@@ -1,9 +1,10 @@
 /** De werkplek van een aanbieder: alle clouds met wat aandacht vraagt, klantgroepen, notities, hulpvragen verdelen, het oordeel van een klant en de openbare storingspagina. */
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { cloudsView, telDag } from "../src/broker/werkplek/clouds.js";
+import { cloudsView } from "../src/broker/werkplek/clouds.js";
 import { hulpCijfers } from "../src/broker/werkplek/hulp.js";
 import { proefDienst } from "./helpers/dienst.js";
+import { telDag } from "../src/broker/werkplek/dagen.js";
 
 const DAG = 86400_000;
 

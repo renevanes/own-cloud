@@ -18,7 +18,7 @@ import { api, freePort, waitFor } from "./helpers/cluster.js";
 const root = path.resolve(import.meta.dirname, "..");
 const base = fs.mkdtempSync(path.join(os.tmpdir(), "wisselen-"));
 process.env.DATA_DIR = path.join(base, "console");
-const { mijnCloud, openSleutel, SLEUTEL, extraConfig } = await import("../src/console/mijncloud.js");
+const { mijnCloud } = await import("../src/console/mijncloud.js"), { openSleutel, SLEUTEL, extraConfig } = await import("../src/console/mijncloud-basis.js");
 const WW = "een-heel-lang-wachtwoord";
 
 test("mijn cloud: wisselen naar Scaleway en terug, en verder als UpCloud weg is", { skip: process.env.SKIP_CLUSTER === "1", timeout: 300_000 }, async (t) => {

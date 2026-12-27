@@ -2,8 +2,8 @@ import type { FastifyInstance } from "fastify";
 import { db } from "../db.js";
 import { requireAuth, uid } from "../auth.js";
 import { integer, list, object, string } from "../apiContract.js";
-import { assertRegels } from "./regels.js";
 import { forgetSnooze } from "./snooze.js";
+import { assertRegels } from "./regelsKlaar.js";
 
 /** Labels staan als lijstje bij elk bericht. mail_labels onthoudt daarnaast welke je zelf maakte, ook als er nog geen mail in zit. */
 export function cleanLabel(name: string): string {

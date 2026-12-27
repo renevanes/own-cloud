@@ -6,28 +6,20 @@
  * vooraf, en pas de eerste betaling op of na de ingangsdatum heeft het nieuwe bedrag.
  */
 import crypto from "node:crypto";
-import { type Ctx, bundleOf, todayNl, withLock } from "../context.js";
-import { type Db, type OrderRow, event, getCustomer, getOrder, getSetting } from "../db.js";
-import { UserError } from "../billing.js";
+import { type Ctx, bundleOf, withLock } from "../context.js";
+import { type OrderRow, event, getCustomer, getOrder, getSetting } from "../db.js";
 import { getBrand, hostedDoc } from "../brand.js";
-import { dateNl, euro, fromCents, toCents } from "../invoice.js";
 import { currentDoc } from "../juridisch.js";
 import { mailKlant } from "../mail.js";
-import type { StaffRow } from "../staff.js";
-import { createAnnouncement, endAnnouncement } from "../support.js";
-import { metRuimte } from "../ruimte/index.js";
 import { type Plek, kostenVan, zetTonen } from "./kosten.js";
+import { UserError } from "../fout.js";
+import { todayNl } from "../dag.js";
+import { dateNl, euro, fromCents, toCents } from "../bedrag.js";
+import type { StaffRow } from "../verslag.js";
+import { createAnnouncement, endAnnouncement } from "../mededeling.js";
+import { metRuimte } from "../ruimte/stand.js";
 
 export const VOORAF = 60;
-
-export const prijsTabellen = (db: Db) => db.exec(`
-  CREATE TABLE IF NOT EXISTS prijs_basis (order_id TEXT PRIMARY KEY REFERENCES orders(id) ON DELETE CASCADE, bundel TEXT NOT NULL, plek TEXT NOT NULL, kosten INTEGER NOT NULL, at INTEGER NOT NULL);
-  CREATE TABLE IF NOT EXISTS prijs_herzieningen (id TEXT PRIMARY KEY, ingang TEXT NOT NULL, door TEXT, at INTEGER NOT NULL, ingetrokken_at INTEGER);
-  CREATE TABLE IF NOT EXISTS prijs_wijzigingen (
-    herziening_id TEXT NOT NULL REFERENCES prijs_herzieningen(id), order_id TEXT NOT NULL REFERENCES orders(id) ON DELETE CASCADE,
-    oud TEXT NOT NULL, nieuw TEXT NOT NULL, kosten_oud INTEGER NOT NULL, kosten_nieuw INTEGER NOT NULL, stand TEXT NOT NULL,
-    bericht_id TEXT, gemaild INTEGER NOT NULL DEFAULT 0, volgende_at INTEGER NOT NULL DEFAULT 0, klaar_at INTEGER, PRIMARY KEY (herziening_id, order_id));
-`);
 
 export const plusDagen = (d: string, n: number) => new Date(Date.parse(`${d}T00:00:00Z`) + n * 864e5).toISOString().slice(0, 10);
 const jaarLater = (d: string) => `${Number(d.slice(0, 4)) + 1}${d.slice(4).replace("-02-29", "-03-01")}`;

@@ -8,8 +8,8 @@ OUDE_RECHTEN=(--set-installed-data true --set-shared-uid false --set-permission 
 
 apksigner_pad() {
   if [ -n "${APKSIGNER:-}" ]; then echo "$APKSIGNER"
-  elif [ -x "${ANDROID_HOME:-/geen}/build-tools/34.0.0/apksigner" ]; then echo "$ANDROID_HOME/build-tools/34.0.0/apksigner"
-  else command -v apksigner || { echo "apksigner ontbreekt (Android build-tools 34.0.0)" >&2; return 1; }; fi
+  elif [ -x "${ANDROID_HOME:-/geen}/build-tools/36.0.0/apksigner" ]; then echo "$ANDROID_HOME/build-tools/36.0.0/apksigner"
+  else command -v apksigner || { echo "apksigner ontbreekt (Android build-tools 36.0.0)" >&2; return 1; }; fi
 }
 
 sleutel_klaarzetten() {

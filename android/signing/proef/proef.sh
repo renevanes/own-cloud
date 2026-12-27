@@ -3,7 +3,7 @@
 #   android/signing/proef/proef.sh <app-release.apk zoals Gradle hem maakt, dus met de testsleutel>
 set -euo pipefail
 HERE="$(cd "$(dirname "$0")" && pwd)"; REPO="$(cd "$HERE/../../.." && pwd)"
-APP=nl.eigencloud.app; BT="$ANDROID_HOME/build-tools/34.0.0"
+APP=nl.eigencloud.app; BT="$ANDROID_HOME/build-tools/36.0.0"
 W=$(mktemp -d); trap 'rm -rf "$W"' EXIT
 cp "$1" "$W/oud.apk"; cp "$1" "$W/nieuw.apk"; cp "$1" "$W/vreemd.apk"
 wegwerp() { openssl genpkey -algorithm RSA -pkeyopt rsa_keygen_bits:4096 -outform DER 2>/dev/null | openssl pkcs8 -inform DER -topk8 -nocrypt -outform DER | base64 -w0; }
@@ -16,9 +16,9 @@ openssl pkcs8 -in "$W/v.pem" -topk8 -nocrypt -outform DER -out "$W/v.pk8"
 "$BT/apksigner" sign --key "$W/v.pk8" --cert "$W/v.crt" "$W/vreemd.apk"
 
 mkdir "$W/k"
-javac -nowarn --release 11 -cp "$ANDROID_HOME/platforms/android-34/android.jar" -d "$W/k" \
+javac -nowarn --release 11 -cp "$ANDROID_HOME/platforms/android-37.0/android.jar" -d "$W/k" \
   "$HERE/Proef.java" "$REPO/android/app/src/main/java/nl/eigencloud/app/Ondertekening.java"
-"$BT/d8" --min-api 26 --lib "$ANDROID_HOME/platforms/android-34/android.jar" --output "$W/proef.jar" $(find "$W/k" -name '*.class')
+"$BT/d8" --min-api 26 --lib "$ANDROID_HOME/platforms/android-37.0/android.jar" --output "$W/proef.jar" $(find "$W/k" -name '*.class')
 
 FOUT=0
 klopt() { if [ "$2" = "$3" ]; then echo "✓ $1"; else echo "✗ $1: '$2', verwacht '$3'"; FOUT=1; fi; }

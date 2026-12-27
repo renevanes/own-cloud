@@ -9,9 +9,9 @@ import { createBroker } from "../src/broker/app.js";
 import { bedenktijdTot, pasen, vrijeDag } from "../src/broker/bedenktijd.js";
 import { schoneNaam } from "../src/broker/herroepen.js";
 import { voorbeeld } from "../src/broker/juridisch.js";
-import { todayNl } from "../src/broker/context.js";
 import { sha256 } from "../src/broker/db.js";
 import { fakeUpstream } from "./helpers/broker-fakes.js";
+import { todayNl } from "../src/broker/dag.js";
 
 test("bedenktijd: 14 dagen, en door tot de eerste werkdag", () => {
   assert.equal(pasen(2026), "2026-04-05");

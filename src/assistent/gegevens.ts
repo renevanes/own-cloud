@@ -4,7 +4,6 @@
  * nooit iets wat je zelf niet kunt openen. Het model leest alleen; het kan niets wijzigen of versturen.
  */
 import { db } from "../db.js";
-import { calendarAccessSql, notitieAccessSql, photoAccessSql, takenAccessSql } from "../sharing.js";
 import { expand, utcToWall, wallToUtc, type EventRow } from "../calendar/recurrence.js";
 import { onderdeelAan } from "../gebruik/index.js";
 import { formatDay, parseDay } from "../taken/store.js";
@@ -17,6 +16,7 @@ import { bijlageBij, fotoHier, plat, zoekIn, type Zoekresultaat } from "../zoeke
 import { vertaalBericht } from "../taal/berichten.js";
 import { werkRegels } from "./werk.js";
 import { streek } from "../taal/index.js";
+import { calendarAccessSql, notitieAccessSql, photoAccessSql, takenAccessSql } from "../delen/toegang.js";
 
 export const SOORTEN = ["agenda", "taken", "mail", "notities", "contacten", "bestanden", "fotos", "werk"] as const;
 export type Soort = (typeof SOORTEN)[number];

@@ -4,9 +4,9 @@
  * Google van openbare apps eist niet nodig. Kiest iemand daar "Extern" en "Testen", dan vervalt de aanmelding na zeven dagen.
  */
 import type { Readable } from "node:stream";
-import { fout, registreerKoppeling, type Koppeling } from "../koppelingen/index.js";
 import { alsBestand, MAP } from "./keuze.js";
 import { bijAanmelden, Later, leesFout, netwerk, registreerLezer, Verlopen, wachttijd, type DriveDing, type Lijst, type Verandering } from "./lezer.js";
+import { fout, registreerKoppeling, type Koppeling } from "../koppelingen/basis.js";
 
 /** Alleen de test zet hier een nagebootste Google neer. */
 export const GOOGLE = { aanmelden: "https://accounts.google.com/o/oauth2/v2/auth", token: "https://oauth2.googleapis.com/token", basis: "https://www.googleapis.com" };

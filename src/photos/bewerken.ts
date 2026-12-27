@@ -8,12 +8,12 @@ import { absData, ensureLocal } from "../blobs.js";
 import { staatHier } from "../ingepakt.js";
 import { runtime } from "../cluster/runtime.js";
 import { FEATURES } from "../cluster/updates.js";
-import { accessiblePhoto } from "../sharing.js";
 import { beeld, fotoRij, herstelMinis, netRecept, receptVan, type Recept } from "./beeld.js";
 import { zwaarRonde } from "../druk.js";
 import { sendFileRange } from "../bereik.js";
 import { addPhotoFromFile } from "./store.js";
 import { plekVan, zetPlek } from "../omgevingen/index.js";
+import { accessiblePhoto } from "../delen/toegang.js";
 
 export const FOTO_FEATURE = "fotos-bewerken-v1";
 export const fotoBlocked = () => runtime.featuresBlocked() ?? (runtime.featureMissing(FOTO_FEATURE) ? "Je servers worden nog bijgewerkt. Dit kan zodra alle dataservers de nieuwste versie draaien." : null);

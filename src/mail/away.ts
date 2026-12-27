@@ -6,6 +6,7 @@ import { awayActive, gemakBlocked, mailPrefs } from "./gemak.js";
 import { enqueueMail } from "./outbox.js";
 import { isLocalRecipient, senderFor } from "./send.js";
 import { mailOutOpen } from "./slot.js";
+import { ROBOT } from "./robot.js";
 
 /**
  * Afwezigheidsbericht. Het mag nooit een bron van spam of een maillus worden (RFC 3834):
@@ -20,7 +21,6 @@ import { mailOutOpen } from "./slot.js";
  */
 const WEEK = 7 * 864e5;
 export const AWAY_PER_DAY = 50;
-export const ROBOT = /^(no[-_.]?reply|do[-_.]?not[-_.]?reply|mailer-daemon|postmaster|bounces?|notifications?|newsletters?|nieuwsbrief|news|root|daemon|list|owner|request)([-_+.=].*)?$|[-_.](noreply|no-reply|bounces?|owner|request)$/i;
 
 export interface Inbound { sender: SenderCheck; envelopeSender?: string; /** Van een ingelogde gebruiker van deze cloud. */ local?: boolean }
 

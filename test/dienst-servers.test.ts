@@ -10,7 +10,7 @@ import os from "node:os";
 import path from "node:path";
 import { loadConfig } from "../src/broker/config.js";
 import { createBroker } from "../src/broker/app.js";
-import { saveKit, writeSecrets } from "../src/broker/provision.js";
+import { saveKit } from "../src/broker/provision.js";
 import { patchState, getOrder, orderState } from "../src/broker/db.js";
 import { suspendOrder, resumeOrder, projectServers } from "../src/broker/ops.js";
 import { runGuard } from "../src/broker/guard.js";
@@ -20,6 +20,7 @@ import { applyKit, type Kit } from "../src/console/extras.js";
 import { freePort } from "./helpers/cluster.js";
 import { fakeUpstream } from "./helpers/broker-fakes.js";
 import { fakeServers } from "./helpers/fake-servers.js";
+import { writeSecrets } from "../src/broker/invoer.js";
 
 test("Dienst: servers bij UpCloud en Hetzner via de serverproxy, per klant afgeschermd", { timeout: 60_000 }, async (t) => {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), "dienst-servers-"));

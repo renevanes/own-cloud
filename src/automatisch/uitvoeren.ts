@@ -6,7 +6,7 @@
 import crypto from "node:crypto";
 import fs from "node:fs";
 import path from "node:path";
-import { addFile, change, childByName, createFolder, freeName, getFile, pathOf, uploadDir, type FileRow } from "../bestanden/store.js";
+import { addFile, change, childByName, createFolder, freeName, pathOf, uploadDir } from "../bestanden/store.js";
 import { ensureLocal } from "../blobs.js";
 import { blok, staatErIn } from "../calendar/bezet.js";
 import { utcToWall, wallToUtc, type Occurrence } from "../calendar/recurrence.js";
@@ -23,6 +23,7 @@ import { defaultCalendar, getUser } from "../users.js";
 import { spoolUpload } from "../work.js";
 import { actief, dicht, fout, regelMet, stukken, zet, type Als, type Dan, type Regel } from "./regels.js";
 import { zonderGevolg } from "./gebeurd.js";
+import { getFile, type FileRow } from "../bestanden/basis.js";
 
 registreerSoort({ id: "automatisch.melding", onderdeel: "automatisch", naam: "Melding uit een regel", uitleg: "Een regel die je zelf maakte bij Automatisch geeft je een melding." });
 registreerSoort({ id: "automatisch.mislukt", onderdeel: "automatisch", naam: "Een regel lukt niet", uitleg: "Een regel bij Automatisch kon zijn werk niet doen, of is gestopt." });

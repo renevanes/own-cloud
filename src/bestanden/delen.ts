@@ -17,8 +17,7 @@ import { meld } from "../meldingen/index.js";
 import { vertaalBericht } from "../taal/berichten.js";
 import { taalVoor } from "../taal/gebruiker.js";
 import { streek, taalVan } from "../taal/index.js";
-import { blocked, fail, getFile, pathOf, viewType, type FileRow } from "./store.js";
-import { sendContent } from "./routes.js";
+import { pathOf, viewType } from "./store.js";
 import { ask, esc, html, linkPaginas, linksMag, linkStand, linkVraag, nieuweLink, ontgrendel, sha, size, unlocked, zegIn, type Slot } from "./linkslot.js";
 import { stuurMap } from "./zip.js";
 import { ontvangBlocked } from "./ontvangen.js";
@@ -26,6 +25,8 @@ import { fotoBlocked } from "../photos/bewerken.js";
 import { magDelen } from "../gezin/kinderen.js";
 import { publicBase } from "../adres.js";
 import { linksOn } from "./linksaan.js";
+import { sendContent } from "./stuur.js";
+import { blocked, fail, getFile, type FileRow } from "./basis.js";
 
 
 export const DELEN_FEATURE = "bestanden-delen-v1";

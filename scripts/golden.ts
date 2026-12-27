@@ -17,6 +17,7 @@ import { S3Store } from "../src/cluster/stores.js";
 import { userData, caddyfile, dienstUserData, dienstCheckScript, updaterScript } from "../src/cluster/cloudinit.js";
 import { adminProof, consoleSettings } from "../src/cluster/admin.js";
 import * as aanbieder from "../src/console/aanbieder.js";
+import * as aanStand from "../src/console/aanbieder-stand.js";
 import * as github from "../src/console/github.js";
 import * as costs from "../src/console/costs.js";
 import { parseBudget } from "../src/cluster/costs.js";
@@ -377,7 +378,7 @@ const adressenState = {
 /** Zoals na opzetten: wat er op de server staat (sha256), uitgerekend met de TS-code. */
 function withDeployed(a: any) {
   const cfg = JSON.parse(JSON.stringify(withA(a)));
-  return { ...a, deployed: aanbieder.deployedHashes(cfg, aanbieder.migrate(cfg.console.aanbieder)) };
+  return { ...a, deployed: aanbieder.deployedHashes(cfg, aanStand.migrate(cfg.console.aanbieder)) };
 }
 const withA = (a: unknown, extra: Record<string, unknown> = {}) => ({ ...sampleConfig, ...extra, console: { ...sampleConfig.console, mailRelay: "smtp://proj:geheim@smtp.tem.scaleway.com:587", extraDns: [{ sub: "x._domainkey", type: "TXT", value: "v=DKIM1" }], ...(a ? { aanbieder: a } : {}) } });
 const aanbiederConfigs = [

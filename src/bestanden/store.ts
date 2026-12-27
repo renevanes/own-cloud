@@ -18,19 +18,10 @@ import { vervang } from "./versies.js";
 import { eersteGrens, verlopen } from "../prullenbak.js";
 import { magWeg } from "./bewaard.js";
 import { omgevingen, plekVan, zetPlek } from "../omgevingen/index.js";
+import { type FileRow, fail, blocked, getFile } from "./basis.js";
 
-export const BESTANDEN_FEATURE = "bestanden-v1";
 const MAX_DEPTH = 40;
 
-export interface FileRow {
-  id: number; user_id: number; parent_id: number | null; is_folder: number; name: string; size: number;
-  sha256: string | null; path: string | null; created: number; updated: number; deleted_at: number | null; trash_root: number | null;
-}
-export const fail = (statusCode: number, message: string) => Object.assign(new Error(message), { statusCode });
-
-export const blocked = () => runtime.featuresBlocked() ?? (runtime.featureMissing(BESTANDEN_FEATURE) ? "Je servers worden nog bijgewerkt. Bestanden kan zodra alle dataservers de nieuwste versie draaien." : null);
-
-export const getFile = (id: number) => db.prepare("SELECT * FROM files WHERE id = ?").get(id) as FileRow | undefined;
 export const childByName = (owner: number, parent: number | null, name: string) =>
   db.prepare("SELECT * FROM files WHERE user_id = ? AND COALESCE(parent_id, 0) = ? AND name = ? AND deleted_at IS NULL").get(owner, parent ?? 0, name.normalize("NFC")) as FileRow | undefined;
 

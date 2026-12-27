@@ -10,14 +10,14 @@ import { runtime } from "../cluster/runtime.js";
 import { uid } from "../auth.js";
 import { groep } from "../groepen/index.js";
 import { getUser } from "../users.js";
-import { lijstLeden } from "../sharing.js";
 import { integer, object, string } from "../apiContract.js";
 import { meld } from "../meldingen/index.js";
 import { registreerSoort } from "../meldingen/soorten.js";
 import { vertaalBericht } from "../taal/berichten.js";
 import { taalVoor } from "../taal/gebruiker.js";
 import { registreerVertrek } from "../vertrek/index.js";
-import { fail, type TaskRow } from "./store.js";
+import { lijstLeden } from "../delen/toegang.js";
+import { fail, type TaskRow } from "./basis.js";
 
 export const STANDEN = ["", "bezig", "wacht"] as const;
 export type Stand = (typeof STANDEN)[number];

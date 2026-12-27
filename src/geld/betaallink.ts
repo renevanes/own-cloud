@@ -13,7 +13,7 @@ import { db } from "../db.js";
 import { naamVan } from "../facturen/opmaak.js";
 import { openFacturen, stukBij } from "../facturen/index.js";
 import { onderdeelAan } from "../gebruik/index.js";
-import { dienst, koppeling, koppelingenVan } from "../koppelingen/index.js";
+import { koppeling, koppelingenVan } from "../koppelingen/index.js";
 import { koppelingBij } from "../omgevingen/zaken.js";
 import { meld, registreerSoort } from "../meldingen/index.js";
 import { checkRateLimit } from "../security/rateLimit.js";
@@ -21,6 +21,7 @@ import { vertaalBericht } from "../taal/berichten.js";
 import { taalVoor } from "../taal/gebruiker.js";
 import { registreerVertrek } from "../vertrek/index.js";
 import { fail, werkSetup } from "../werk/basis.js";
+import { dienst } from "../koppelingen/basis.js";
 
 export const BETAALLINK_FEATURE = "betaallink-v1";
 registreerVertrek({ id: "betaallinks", naam: "Betaallinks bij facturen", tabellen: ["betaallinks"] });

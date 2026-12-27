@@ -3,10 +3,10 @@ import { test, before, after } from "node:test";
 import assert from "node:assert/strict";
 import { proefDienst } from "./helpers/dienst.js";
 import { getOrder, setSetting } from "../src/broker/db.js";
-import { todayNl } from "../src/broker/context.js";
 import { setExtraUsers, changeBundle } from "../src/broker/billing.js";
 import { voorstel } from "../src/broker/prijs/kern.js";
 import { cloudsView } from "../src/broker/werkplek/clouds.js";
+import { todayNl } from "../src/broker/dag.js";
 
 let d: Awaited<ReturnType<typeof proefDienst>>, eigenaar: string, hulp: string, anna: ReturnType<typeof d.klant>;
 const sub = { id: "sub_a", status: "active", amount: { value: "17.95" }, nextPaymentDate: "2099-01-01" };

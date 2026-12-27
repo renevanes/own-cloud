@@ -1,11 +1,11 @@
 import type { FastifyInstance, FastifyRequest } from "fastify";
 import { requireAuth, uid } from "../auth.js";
 import { integer, object, string } from "../apiContract.js";
-import { childByName, createFolder, getFile, pathOf } from "../bestanden/store.js";
+import { childByName, createFolder, pathOf } from "../bestanden/store.js";
 import { db } from "../db.js";
 import { pauze } from "../druk.js";
 import { netteNaam } from "../import/bestanden.js";
-import { fout, koppeling } from "../koppelingen/index.js";
+import { koppeling } from "../koppelingen/index.js";
 import { omgevingen, omgevingenBlocked, openOmgeving, plekVan, zetPlek } from "../omgevingen/index.js";
 import { checkRateLimit } from "../security/rateLimit.js";
 import { vertaalBericht } from "../taal/berichten.js";
@@ -14,6 +14,8 @@ import { vrijeRuimte } from "../work.js";
 import { blocked, bron, gauw, gdriveRonde, HIER_WEG, lezerVan, teDoen, type Bron } from "./index.js";
 import { GROEPEN, leesKeuze, type Keuze } from "./keuze.js";
 import { alleLezers, type Lijst } from "./lezer.js";
+import { fout } from "../koppelingen/basis.js";
+import { getFile } from "../bestanden/basis.js";
 
 /** Wat er aandacht vraagt of niet meekomt, met waar je het aan herkent in gdrive_ding. */
 const LIJSTEN = {

@@ -13,7 +13,7 @@ const { setPassword, createToken } = await import("../src/auth.js");
 const { db } = await import("../src/db.js");
 const { deleteUserData } = await import("../src/users.js");
 const { lokaalVoorTests } = await import("../src/veiligophalen.js");
-const { registreerKoppeling, koppeling, koppelingenVan, vergaderlink, fout } = await import("../src/koppelingen/index.js");
+const { koppeling, koppelingenVan, vergaderlink } = await import("../src/koppelingen/index.js"), { registreerKoppeling, fout } = await import("../src/koppelingen/basis.js");
 let app: Awaited<ReturnType<typeof buildApp>>, token: string, bram: string, basis = "", geldig = "goed-geheim";
 const gezien: { url: string; auth?: string; body: string }[] = [];
 const nep = http.createServer((req, res) => {

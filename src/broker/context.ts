@@ -1,8 +1,9 @@
-import { APART, apartBundel } from "./apart/index.js";
 import type { BrokerConfig, Bundle } from "./config.js";
 import type { Apis } from "./apis.js";
 import type { Mailer } from "./mail.js";
 import { type Db, type OrderRow, Secrets } from "./db.js";
+import { todayNl } from "./dag.js";
+import { APART, apartBundel } from "./apart/soort.js";
 
 export interface Ctx {
   cfg: BrokerConfig;
@@ -54,11 +55,6 @@ export function withLock<T>(key: string, fn: () => Promise<T>): Promise<T> {
   locks.set(key, tail);
   void tail.then(() => { if (locks.get(key) === tail) locks.delete(key); });
   return next;
-}
-
-/** Datum (JJJJ-MM-DD) in Nederlandse tijd. */
-export function todayNl(at = new Date()): string {
-  return new Intl.DateTimeFormat("en-CA", { timeZone: "Europe/Amsterdam", year: "numeric", month: "2-digit", day: "2-digit" }).format(at);
 }
 
 /** Zelfde dag n maanden later; bestaat die dag niet (31 jan → feb), dan de laatste dag van die maand. */

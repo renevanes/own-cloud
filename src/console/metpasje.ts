@@ -5,8 +5,8 @@
 import { resolve4 } from "node:dns/promises";
 import { sleep } from "../cluster/adapters/http.js";
 import { publiek } from "../onderhoud/githubpas.js";
-import { vraagServer, type Antwoord } from "./mijncloud.js";
 import { regelsVanStand } from "./standeigenaar.js";
+import { vraagServer, type Antwoord } from "./mijncloud-basis.js";
 
 export interface PasOpties {
   domein: string; pasje(publiek: string): Promise<string | null>; log(s: string): void; lees?: boolean; wachtMs?: number; maxWachtMs?: number;

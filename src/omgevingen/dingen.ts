@@ -2,8 +2,8 @@
 import { db } from "../db.js";
 import { groepenVan } from "../groepen/index.js";
 import { mijnPostvakken, postvak } from "../postvakken/toegang.js";
-import { resourceAccess } from "../sharing.js";
 import type { DingSoort, Omgeving } from "./index.js";
+import { resourceAccess } from "../delen/toegang.js";
 
 /** `eigenaar` = van wie het is (jij, een ander of een groep). `nieuw` = hier kun jij iets nieuws in zetten en het is van jou. */
 export interface Ding { id: number | string; naam: string; eigenaar: number; nieuw?: boolean }

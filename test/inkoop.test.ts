@@ -11,7 +11,7 @@ const { buildApp } = await import("../src/server.js");
 const { setPassword, createToken } = await import("../src/auth.js");
 const { db } = await import("../src/db.js");
 const { drainInkoop } = await import("../src/inkoop/index.js");
-const { childByName, addFile, uploadDir, getFile, purgeTrash } = await import("../src/bestanden/store.js");
+const { childByName, addFile, uploadDir, purgeTrash } = await import("../src/bestanden/store.js"), { getFile } = await import("../src/bestanden/basis.js");
 const { deleteUserData } = await import("../src/users.js");
 const { maakUbl } = await import("../src/facturen/ubl.js");
 const { PROEF } = await import("../src/facturen/opmaak.js");

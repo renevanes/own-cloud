@@ -12,11 +12,12 @@ import { integer, object } from "../apiContract.js";
 import { ensureLocal } from "../blobs.js";
 import { spoolUpload } from "../work.js";
 import { access } from "../bestanden/delen.js";
-import { addFile, blocked, cleanName, fail, liveFolder, uploadDir, type FileRow } from "../bestanden/store.js";
+import { addFile, cleanName, liveFolder, uploadDir } from "../bestanden/store.js";
 import { bestandErbij } from "../delen/erbij.js";
-import { sendContent } from "../bestanden/routes.js";
 import { addPhotoFromFile, isMediaFile } from "../photos/store.js";
 import { plaatsNieuw } from "../omgevingen/index.js";
+import { sendContent } from "../bestanden/stuur.js";
+import { blocked, fail, type FileRow } from "../bestanden/basis.js";
 
 interface Bijlage { filename: string | null; path: string; size: number; date: number }
 type Vraag = { Params: { id: string }; Querystring: { download?: string }; Body: { naar: "bestanden" | "fotos"; map?: number | null } };

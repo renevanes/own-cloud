@@ -21,8 +21,10 @@ import { type OrderRow, type CustomerRow, getOrder, orderState } from "./db.js";
 import { getSteps } from "./context.js";
 import { retryOrder, suspendOrder, resumeOrder, cleanupOrder, releaseAdres } from "./ops.js";
 import { runGuard } from "./guard.js";
-import { type InvoiceRow, euro } from "./invoice.js";
-import { type StaffRow, ensureOwner, staffByEmail, resetSecondFactor, audit, staffView, ROLE_LABELS } from "./staff.js";
+import { type InvoiceRow } from "./invoice.js";
+import { ensureOwner, staffByEmail, resetSecondFactor, staffView, ROLE_LABELS } from "./staff.js";
+import { euro } from "./bedrag.js";
+import { type StaffRow, audit } from "./verslag.js";
 
 const STATUS: Record<string, string> = {
   awaiting_payment: "wacht op betaling", paid: "betaald", provisioning: "wordt klaargezet", ready: "klaar",

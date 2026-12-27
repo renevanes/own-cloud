@@ -289,7 +289,7 @@ test("console: gratis deSEC-account en naam.dedyn.io, daarna alles via de Eigen 
     assert.ok(r.json.bundles.length >= 1);
     const staff = await import("../src/broker/staff.js");
     const owner = staff.ensureOwner(broker.ctx, "eigenaar@dienst.test", "test") as any;
-    const support = await import("../src/broker/support.js");
+    const support = await import("../src/broker/support.js"), { createAnnouncement } = await import("../src/broker/mededeling.js");
     const inv = support.createInvite(broker.ctx, owner ?? broker.ctx.db.prepare("SELECT * FROM staff LIMIT 1").get(), { label: "test" });
     r = await c("GET", `/api/aanbieder/invite?url=${encodeURIComponent(PUBLIC)}&code=${inv.code}`);
     assert.equal(r.json.valid, true);
@@ -318,7 +318,7 @@ test("console: gratis deSEC-account en naam.dedyn.io, daarna alles via de Eigen 
     assert.equal((await c("GET", "/api/dienst/tickets")).json.tickets.length, 1);
 
     // Bericht van de aanbieder
-    support.createAnnouncement(broker.ctx, null, { title: "Onderhoud zondag", body: "Even geen mail tussen 2 en 3 uur.", severity: "onderhoud" });
+    createAnnouncement(broker.ctx, null, { title: "Onderhoud zondag", body: "Even geen mail tussen 2 en 3 uur.", severity: "onderhoud" });
     r = await c("GET", "/api/dienst/announcements");
     assert.equal(r.json.announcements[0].title, "Onderhoud zondag");
 

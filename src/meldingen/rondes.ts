@@ -3,7 +3,6 @@ import { db } from "../db.js";
 import { meldingenGrens } from "../bewaren.js";
 import { runtime } from "../cluster/runtime.js";
 import { expand, utcToWall, wallToUtc, type EventRow } from "../calendar/recurrence.js";
-import { calendarAccessSql, takenAccessSql } from "../sharing.js";
 import { listUsers, OWNER_ID, storageLimit, storageUsage } from "../users.js";
 import type { Check, Status } from "../health.js";
 import { afgehandeld, blocked, KEEP_MS, MAX_ROWS, meld, OPEN_SQL } from "./index.js";
@@ -15,7 +14,8 @@ import { vertaalBericht } from "../taal/berichten.js";
 import { taalVoor } from "../taal/gebruiker.js";
 import { herinneringen } from "../photos/herinneringen.js";
 import { streek } from "../taal/index.js";
-import { kindStil } from "../gezin/kinderen.js";
+import { calendarAccessSql, takenAccessSql } from "../delen/toegang.js";
+import { kindStil } from "../gezin/stil.js";
 
 const DAY = 864e5, HOUR = 36e5;
 const actief = () => listUsers().filter((u) => u.status === "active").map((u) => u.id);

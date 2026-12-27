@@ -27,8 +27,9 @@ import { smtpSink, fakeUpstream } from "../test/helpers/broker-fakes.js";
 import { freePort } from "../test/helpers/cluster.js";
 import { updateBrand, saveLogo } from "../src/broker/brand.js";
 import { ensureOwner } from "../src/broker/staff.js";
-import { createInvite, createAnnouncement, staffReply } from "../src/broker/support.js";
+import { createInvite, staffReply } from "../src/broker/support.js";
 import { view as overstapView } from "../src/console/overstap.js";
+import { createAnnouncement } from "../src/broker/mededeling.js";
 
 const out = process.argv[2];
 const smtp = await smtpSink();

@@ -12,10 +12,10 @@ import { zwaarRonde } from "../druk.js";
 import { runtime } from "../cluster/runtime.js";
 import { FEATURES } from "../cluster/updates.js";
 import { db } from "../db.js";
-import { notitieAccessSql } from "../sharing.js";
 import { getUser } from "../users.js";
 import { maakOphaler } from "../zoekmodel/ophalen.js";
 import { GeenRuimte, maakProces } from "../zoekmodel/proces.js";
+import { notitieAccessSql } from "../delen/toegang.js";
 
 export const BETEKENIS_FEATURE = "betekenis-v1";
 FEATURES.push(BETEKENIS_FEATURE);

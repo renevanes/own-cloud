@@ -1,5 +1,5 @@
 import { adminProof, BACKUP_ROUTE } from "../cluster/admin.js";
-import { inlogbewijs } from "./mijncloud.js";
+import { inlogbewijs } from "./mijncloud-basis.js";
 
 /** Bij "status" met een leessleutel: hoe elke server ervoor staat en wat er gebeurde. Alleen lezen; scripts/mijn-cloud.ts versleutelt het. */
 type Vraag = (ip: string, host: string, pad: string, body?: unknown, token?: string, bewijs?: string) => Promise<{ status: number; json: any }>;

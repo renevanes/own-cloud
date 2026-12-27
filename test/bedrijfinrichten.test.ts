@@ -11,7 +11,7 @@ const { buildApp } = await import("../src/server.js");
 const { setPassword, createToken } = await import("../src/auth.js");
 const { db } = await import("../src/db.js");
 const { bewaarDagen } = await import("../src/prullenbak.js");
-const { createFolder, getFile, trash, purgeTrash } = await import("../src/bestanden/store.js");
+const { createFolder, trash, purgeTrash } = await import("../src/bestanden/store.js"), { getFile } = await import("../src/bestanden/basis.js");
 const { purgeTaken } = await import("../src/taken/store.js");
 let app: Awaited<ReturnType<typeof buildApp>>, owner: string, sanne: string, sanneId: number;
 const call = (method: string, url: string, payload?: unknown, token = owner) => app.inject({ method: method as any, url, payload: payload as any, headers: { authorization: `Bearer ${token}` } });

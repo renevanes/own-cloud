@@ -10,9 +10,9 @@ import { requireAuth, uid } from "../auth.js";
 import { integer, object, string } from "../apiContract.js";
 import { db } from "../db.js";
 import { checkRevision, revisionTag } from "../security/preconditions.js";
-import { resourceAccess, resourceOwner } from "../sharing.js";
 import { metRuimtes, ruimteMee, ruimtesTerug } from "./samen.js";
 import { expand, utcToWall, validateRecurrence, wallToUtc, type EventRow } from "./recurrence.js";
+import { resourceAccess, resourceOwner } from "../delen/toegang.js";
 
 type Rij = EventRow & { user_id: number };
 export const DELEN = ["een", "volgend", "alles"] as const;

@@ -15,7 +15,7 @@ const { deblokkeer, geblokkeerd, isScan, PER_MINUUT, strafpunt, teDruk } = await
 const { perBezoeker } = await import("../src/security/verbindingen.js");
 const { onderhoudMet } = await import("../src/security/onderhoud.js");
 const { adminProof } = await import("../src/cluster/admin.js");
-const { inlogbewijs } = await import("../src/console/mijncloud.js");
+const { inlogbewijs } = await import("../src/console/mijncloud-basis.js");
 const { teMakkelijk } = await import("../src/security/wachtwoord.js");
 
 const PW = "vier losse woorden achterelkaar";

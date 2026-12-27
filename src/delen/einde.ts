@@ -5,12 +5,12 @@
 import { runtime } from "../cluster/runtime.js";
 import { db } from "../db.js";
 import { groep, ledenVan } from "../groepen/index.js";
-import { delingVan } from "../groepen/delen.js";
+import { delingVan, stopDeling, uitGroep, werkBij } from "../groepen/delen.js";
 import { meld } from "../meldingen/index.js";
-import { stopEen } from "../sharing.js";
 import { vertaalBericht } from "../taal/berichten.js";
 import { taalVoor } from "../taal/gebruiker.js";
 import { getUser } from "../users.js";
+import { doetNietMeerMee } from "./stoppen.js";
 
 export const EINDE_FEATURE = "deling-einde-v1";
 /** Waarom een einddatum nu niet kan, of null. Een oudere server zou hem overslaan, en dan stopt het delen nooit. */
@@ -37,4 +37,14 @@ export function eindeRonde(nu = Date.now()) {
     for (const wie of groep(van) ? ledenVan(van).filter((l) => l.beheer).map((l) => l.id) : [van])
       meld(wie, "delen.ingetrokken", { titel: vertaalBericht(taalVoor(wie), `Delen met ${met} is gestopt`), vertaald: true, tekst: vertaalBericht(taalVoor(wie), "De einddatum die je koos is voorbij.", { los: true }), link: "instellingen/delen" });
   }
+}
+
+/** Eén keer delen stoppen, met één persoon of met een hele groep, en alles wat daarbij hoort. Geeft terug wat het was. */
+export function stopEen(id: string): { kind: string; owner_id: number } | undefined {
+  const deling = delingVan(id);
+  if (deling) { stopDeling(deling); return deling; }
+  if (uitGroep(id)) return undefined; // één lid eruit halen gaat via de groep
+  const row = db.prepare("SELECT * FROM resource_shares WHERE id=?").get(id) as { id: string; kind: string; resource_id: number; owner_id: number; member_id: number } | undefined;
+  if (row) db.transaction(() => { doetNietMeerMee(row); db.prepare("DELETE FROM resource_shares WHERE id=?").run(row.id); werkBij(row.kind, row.resource_id); })();
+  return row;
 }

@@ -10,12 +10,10 @@ import { db } from "./db.js";
 import { requireAuth, uid } from "./auth.js";
 import { integer, object, string } from "./apiContract.js";
 import { getUser } from "./users.js";
-import { calendarAccessSql, notitieAccessSql, photoAccessSql, takenAccessSql } from "./sharing.js";
 import { mijnPostvakken } from "./postvakken/toegang.js";
 import { sharedWith } from "./bestanden/delen.js";
 import { herkendeTekst, NAAM_OF_TEKST } from "./bestanden/scannen.js";
-import { pathOf, type FileRow } from "./bestanden/store.js";
-import { view } from "./bestanden/routes.js";
+import { pathOf } from "./bestanden/store.js";
 import { parseDay } from "./taken/store.js";
 import { ftsQuery } from "./mail/routes.js";
 import { expand, type EventRow } from "./calendar/recurrence.js";
@@ -29,6 +27,9 @@ import { notitiesOverBinnen } from "./betekenis/index.js";
 import { inOmgevingSql, metOmgeving, omgevingen, plekVan } from "./omgevingen/index.js";
 import { inZaak } from "./omgevingen/zaken.js";
 import { fotosVoor } from "./photos/plaatsen.js";
+import { view } from "./bestanden/stuur.js";
+import type { FileRow } from "./bestanden/basis.js";
+import { calendarAccessSql, notitieAccessSql, photoAccessSql, takenAccessSql } from "./delen/toegang.js";
 
 export interface Zoekresultaat { id: number | string; titel: string; sub?: string; datum?: number | null; icoon?: string; naar?: string; [extra: string]: unknown }
 export interface Zoekbron {

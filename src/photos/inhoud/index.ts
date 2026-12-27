@@ -12,13 +12,13 @@ import { object } from "../../apiContract.js";
 import { ensureLocal } from "../../blobs.js";
 import { zwaarRonde } from "../../druk.js";
 import { runtime } from "../../cluster/runtime.js";
-import { photoAccessSql } from "../../sharing.js";
 import { beeld, fotoRij } from "../beeld.js";
 import { getUser } from "../../users.js";
 import { aan, grootte, haalModel, klaar, MODEL, past, stand, stopOphalen, zet } from "./model.js";
 import { taalVoor } from "../../taal/gebruiker.js";
 import { naarEngels } from "./woorden.js";
 import { GeenRuimte, model, stopProces, type Kijker } from "./proces.js";
+import { photoAccessSql } from "../../delen/toegang.js";
 
 export const INHOUD_FEATURE = "foto-inhoud-v1";
 /** Vanaf deze overeenkomst tonen we een foto, gemeten met scripts/fotozoek-proef.ts; en nooit veel zwakker dan de beste. */

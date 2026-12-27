@@ -21,17 +21,18 @@ gradle.taskGraph.whenReady { graph ->
     if (graph.allTasks.any { task -> task.name.toLowerCase().contains("release") && task.name.matches("(?i)(assemble|bundle|package|validateSigning).*Release.*") }) verifyReleaseSigner()
 }
 
+def gemaakt = layout.buildDirectory.dir("generated").get().asFile
 
 android {
-    namespace "nl.eigencloud.app"
-    compileSdk 34
+    namespace = "nl.eigencloud.app"
+    compileSdk = 37
 
     defaultConfig {
-        applicationId "nl.eigencloud.app"
-        minSdk 26
-        targetSdk 34
-        versionCode versionProps.getProperty("VERSION_CODE").toInteger()
-        versionName versionProps.getProperty("VERSION_NAME")
+        applicationId = "nl.eigencloud.app"
+        minSdk = 26
+        targetSdk = 36
+        versionCode = versionProps.getProperty("VERSION_CODE").toInteger()
+        versionName = versionProps.getProperty("VERSION_NAME")
         buildConfigField "String", "UPDATE_REPO", "\"${System.getenv("EIGEN_UPDATE_REPO") ?: "renevanes/own-cloud"}\""
         // Updates komen als OCI-pakket van ghcr.io (openbaar te lezen, ook als de repository privé is).
         buildConfigField "String", "UPDATE_IMAGE", "\"${System.getenv("EIGEN_UPDATE_IMAGE") ?: "renevanes/eigen-cloud-app"}\""
@@ -45,61 +46,62 @@ android {
         buildConfigField "String", "CLOUD_URL", "\"${cloudUrl}\""
     }
 
-    buildFeatures { buildConfig true }
+    buildFeatures { buildConfig = true }
 
     // De Java-kern (setup, aanbieders, versleuteling) staat los, zodat hij ook zonder Android te testen is.
     sourceSets {
         main {
-            java.srcDirs += "../core/src/main/java"
+            java.srcDir "../core/src/main/java"
             // Het gedeelde basisframework van René Tools (kern/, een gecontroleerde kopie; zie kern/OVERSTAPPEN.md).
-            java.srcDirs += "../../kern/java"
-            assets.srcDirs += "$buildDir/generated/eigen-assets"
-            assets.srcDirs += "$buildDir/generated/eigen-taal"
-            res.srcDirs += "$buildDir/generated/eigen-taal-res"
-            jniLibs.srcDirs += "$buildDir/generated/eigen-jni/main"
+            java.srcDir "../../kern/java"
+            assets.srcDir "$gemaakt/eigen-assets"
+            assets.srcDir "$gemaakt/eigen-taal"
+            res.srcDir "$gemaakt/eigen-taal-res"
+            jniLibs.srcDir "$gemaakt/eigen-jni/main"
         }
-        debug { jniLibs.srcDirs += "$buildDir/generated/eigen-jni/debug" }
+        debug { jniLibs.srcDir "$gemaakt/eigen-jni/debug" }
     }
 
     signingConfigs {
         release {
-            storeFile signer.store
-            storePassword signer.storePassword
-            keyAlias signer.alias
-            keyPassword signer.keyPassword
+            storeFile = signer.store
+            storePassword = signer.storePassword
+            keyAlias = signer.alias
+            keyPassword = signer.keyPassword
         }
     }
 
     buildTypes {
         release {
-            minifyEnabled false
-            signingConfig signingConfigs.release
+            minifyEnabled = false
+            signingConfig = signingConfigs.release
         }
     }
 
     // De AI-motor (motor/) is een los programma dat de app start: Android moet het uitpakken en het blijft zoals het is.
     packaging {
         jniLibs {
-            useLegacyPackaging true
-            keepDebugSymbols += ["**/libllm.so", "**/libwhisper.so"]
+            useLegacyPackaging = true
+            keepDebugSymbols.addAll(["**/libllm.so", "**/libwhisper.so"])
         }
     }
 
     compileOptions {
-        sourceCompatibility JavaVersion.VERSION_11
-        targetCompatibility JavaVersion.VERSION_11
+        sourceCompatibility = JavaVersion.VERSION_11
+        targetCompatibility = JavaVersion.VERSION_11
     }
 
     lint {
-        abortOnError true
-        lintConfig file("lint.xml")
-        disable "SetJavaScriptEnabled", "AddJavascriptInterface", "QueryAllPackagesPermission", "GradleDependency", "OldTargetApi"
+        abortOnError = true
+        lintConfig = file("lint.xml")
+        // GestureBackNavigation: Rand.java meldt de nieuwe terugknop voor elk scherm aan en roept daarna onBackPressed aan.
+        disable.addAll(["SetJavaScriptEnabled", "AddJavascriptInterface", "QueryAllPackagesPermission", "GradleDependency", "GestureBackNavigation"])
     }
 }
 
 // De schermen van de beheerconsole zijn dezelfde als op de computer: kopieer ze uit de repository.
 def copyWeb = tasks.register("copyWebAssets", Sync) {
-    into "$buildDir/generated/eigen-assets/www"
+    into "$gemaakt/eigen-assets/www"
     from("../../web-console")
     from("../../web/shared") { into "shared" }
     from("../../web/fonts") { into "fonts" }
@@ -119,7 +121,7 @@ def copyWeb = tasks.register("copyWebAssets", Sync) {
 }
 // Dezelfde schermen in de andere talen (taal/LEESMIJ.md). Dit is een Node-script: draai eerst `npm ci` in de hoofdmap.
 def taalWeb = tasks.register("taalWebAssets", Exec) {
-    def uit = "$buildDir/generated/eigen-taal"
+    def uit = "$gemaakt/eigen-taal"
     workingDir "../.."
     commandLine "node", "--import", "tsx", "scripts/taal-app.ts", uit, "${uit}-res"
     inputs.files(fileTree("../../taal"), fileTree("../../src/taal"), fileTree("../../web-console"), fileTree("../../web/shared"), fileTree("../../web/kluis"), fileTree("src/main/www"), fileTree("src/main/res/values"), fileTree("src/main/java"), fileTree("../core/src/main/java"), "../../scripts/taal-app.ts")
@@ -128,7 +130,7 @@ def taalWeb = tasks.register("taalWebAssets", Exec) {
 // De AI-motor voor telefoons (arm64). Voor andere processors gaat er een plaatshouder mee: zonder zou Android de hele app
 // daar weigeren. De proefversie heeft voor de emulator (x86_64) wel de echte motor.
 def copyMotor = tasks.register("copyMotor", Sync) {
-    into "$buildDir/generated/eigen-jni"
+    into "$gemaakt/eigen-jni"
     from("../../motor/jni") { into "main" }
     ["armeabi-v7a", "x86", "x86_64"].each { abi -> from("../../motor/plaatshouder.txt") { into "main/$abi"; rename { "libllm.so" } } }
     from("../../motor/linux-x64/llm") { into "debug/x86_64"; rename { "libllm.so" } }
@@ -137,4 +139,4 @@ def copyMotor = tasks.register("copyMotor", Sync) {
     ["armeabi-v7a", "x86", "x86_64"].each { abi -> from("../../motor/plaatshouder.txt") { into "main/$abi"; rename { "libwhisper.so" } } }
     from("../../spraak/whisper-x64") { into "debug/x86_64"; rename { "libwhisper.so" } }
 }
-preBuild.dependsOn copyWeb, taalWeb, copyMotor
+tasks.matching { it.name == "preBuild" }.configureEach { dependsOn copyWeb, taalWeb, copyMotor }

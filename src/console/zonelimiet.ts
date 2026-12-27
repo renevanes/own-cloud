@@ -8,8 +8,8 @@
  * De Android-app heeft hetzelfde in Java (android/core ZoneLimiet.java); de JSON is gelijk.
  */
 import type { AdminConfig } from "./vault.js";
-import type { AanbiederState } from "./aanbieder.js";
 import { DESEC_URL } from "./extras.js";
+import type { AanbiederState } from "./aanbieder-stand.js";
 
 export const DESEC_SUPPORT = "support@desec.io";
 

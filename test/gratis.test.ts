@@ -16,6 +16,7 @@ Object.assign(process.env, f.env);
 const aan = await import("../src/console/aanbieder.js");
 const nodig = await import("../src/console/benodigdheden.js");
 const G = await import("../src/console/gratis.js");
+const gratisStand = await import("../src/console/gratis-stand.js");
 const { serverOffers, storeOffers, dnsOffers } = await import("../src/console/catalog.js");
 const { makeMailer } = await import("../src/broker/mail.js");
 
@@ -38,10 +39,10 @@ test("Zo gratis mogelijk beginnen: adres, proefserver, waarschuwingen en verhuiz
   f.reset();
   nodig.resetNodigCache();
   G.resetGratisCache();
-  G.gratisNet.now = () => NU;
+  gratisStand.gratisNet.now = () => NU;
   const reach0 = aan.aanbiederNet.reach;
   aan.aanbiederNet.reach = () => f.dienst;
-  t.after(() => { aan.aanbiederNet.reach = reach0; G.gratisNet.now = () => Date.now(); });
+  t.after(() => { aan.aanbiederNet.reach = reach0; gratisStand.gratisNet.now = () => Date.now(); });
   const c = newConfig();
 
   // ── Standaard (geen keuze): precies zoals het was ──
@@ -119,7 +120,7 @@ test("Zo gratis mogelijk beginnen: adres, proefserver, waarschuwingen en verhuiz
   assert.match(await err(G.proef(c, { provider: "upcloud", fields: { token: "fout" } }, deps)) ?? "", /^Inloggen bij UpCloud lukt niet/);
   let p: any = await G.proef(c, { provider: "upcloud", fields: { token: "upc-token" } }, deps);
   assert.deepEqual([p.hosting.provider, p.hosting.region, p.hosting.size, p.backup.provider, p.backup.region, p.backup.auto], ["upcloud", "nl-ams1", "1xCPU-2GB", "scaleway", "fr-par", true]);
-  assert.equal(p.backupUitleg, G.PROEF.upcloud.backupUitleg);
+  assert.equal(p.backupUitleg, gratisStand.PROEF.upcloud.backupUitleg);
   assert.deepEqual([p.proef.eind, p.proef.eindBron, p.proef.eindTekst, p.proef.eindDatum, p.proef.dagenOver], [NU + 7 * DAG, "geschat", "ongeveer 19 oktober", "2026-10-19", 7]);
   assert.deepEqual([p.proef.tegoed.bedrag, p.proef.startTegoed, p.proef.tegoedTekst, p.proef.waarschuwing, p.proef.actief], [500, 500, "€ 500,00 van € 500,00", null, true]);
   l = await nodig.benodigdheden(c, true);
@@ -167,11 +168,11 @@ test("Zo gratis mogelijk beginnen: adres, proefserver, waarschuwingen en verhuiz
   assert.deepEqual([(aan.view(c, deps) as any).proef.waarschuwing, (aan.view(c, deps) as any).proef.procent], [W1, 16]);
   // Drie dagen voor het einde, en daarna.
   f.st.upc.credits = 45000;
-  G.gratisNet.now = () => NU + 5 * DAG;
+  gratisStand.gratisNet.now = () => NU + 5 * DAG;
   l = await nodig.benodigdheden(c, true);
   assert.equal(l.waarschuwing.tekst, "Je proefperiode bij UpCloud loopt over 2 dagen af (ongeveer 19 oktober). Daarna haalt UpCloud je server weg, tenzij je minstens € 10 stort. Verhuis je Dienst op tijd naar een betaalde server.");
   assert.equal(l.waarschuwing.titel, "Proefperiode bijna voorbij");
-  G.gratisNet.now = () => NU + 7 * DAG + 60_000;
+  gratisStand.gratisNet.now = () => NU + 7 * DAG + 60_000;
   l = await nodig.benodigdheden(c, true);
   assert.deepEqual([l.waarschuwing.titel, l.waarschuwing.tekst], ["Proefperiode voorbij", "Je proefperiode bij UpCloud is voorbij. Daarna haalt UpCloud je server weg, tenzij je minstens € 10 stort. Verhuis je Dienst nu naar een betaalde server."]);
   assert.equal(rij(l, "server").kosten, "gratis tot je starttegoed op is, daarna ongeveer € 6,42 per maand", "back-ups staan hier (in de test) in een eigen opslag");
@@ -204,8 +205,8 @@ test("Zo gratis mogelijk beginnen: adres, proefserver, waarschuwingen en verhuiz
 test("Zo gratis mogelijk: Exoscale met back-ups bij Exoscale, saldo en einddatum", async (t) => {
   f.reset();
   G.resetGratisCache();
-  G.gratisNet.now = () => NU;
-  t.after(() => { G.gratisNet.now = () => Date.now(); });
+  gratisStand.gratisNet.now = () => NU;
+  t.after(() => { gratisStand.gratisNet.now = () => Date.now(); });
   const c = newConfig();
   G.setModus(c, { modus: "gratis" });
   aan.saveBedrijf(c, { name: "ESAPE", email: "rene@esape.nl" });

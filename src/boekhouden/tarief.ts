@@ -1,6 +1,6 @@
 /** Welk btw-tarief van het pakket bij een regel hoort. */
-import { fout } from "../koppelingen/index.js";
 import type { Boekregel, Soort } from "./index.js";
+import { fout } from "../koppelingen/basis.js";
 
 export interface Tarief { id: string; name: string; percentage: string | number | null }
 const EU = /^(AT|BE|BG|CY|CZ|DE|DK|EE|EL|ES|FI|FR|HR|HU|IE|IT|LT|LU|LV|MT|PL|PT|RO|SE|SI|SK|XI)$/;

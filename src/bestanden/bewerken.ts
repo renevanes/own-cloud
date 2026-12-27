@@ -11,7 +11,8 @@ import { ensureLocal } from "../blobs.js";
 import { registreerOnderdeel } from "../gebruik/index.js";
 import { spoolUpload } from "../work.js";
 import { access } from "./delen.js";
-import { addFile, blocked, fail, uploadDir, type FileRow } from "./store.js";
+import { addFile, uploadDir } from "./store.js";
+import { blocked, fail, type FileRow } from "./basis.js";
 
 const KAN = /\.(docx|xlsx|xlsm|pdf|txt|md|csv|log|ini|json|ya?ml)$/i;
 /** Groter wordt te traag op een telefoon. */

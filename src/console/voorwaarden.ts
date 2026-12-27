@@ -5,7 +5,8 @@
  * De Android-app heeft hetzelfde in Java (android/core DienstVoorwaarden.java); de JSON is gelijk.
  */
 import type { AdminConfig } from "./vault.js";
-import { aanbiederNet, type AanbiederState } from "./aanbieder.js";
+import { aanbiederNet } from "./aanbieder.js";
+import type { AanbiederState } from "./aanbieder-stand.js";
 
 export const DOCUMENTEN: [string, string][] = [["voorwaarden", "Algemene voorwaarden"], ["privacy", "Privacyverklaring"], ["verwerkersovereenkomst", "Verwerkersovereenkomst"]];
 

@@ -19,9 +19,10 @@ import { strafpunt } from "../security/blokkade.js";
 import { checkRateLimit } from "../security/rateLimit.js";
 import { reserveSpace, spoolUpload } from "../work.js";
 import { access, sharedWith } from "./delen.js";
-import { sendContent } from "./routes.js";
-import { addFile, blocked, change, childByName, createFolder, fail, getFile, overwrite, pathOf, copyTree, trash, treeIds, treeSize, uploadDir, viewType, type FileRow } from "./store.js";
+import { addFile, change, childByName, createFolder, overwrite, pathOf, copyTree, trash, treeIds, treeSize, uploadDir, viewType } from "./store.js";
 import { bestandErbij } from "../delen/erbij.js";
+import { sendContent } from "./stuur.js";
+import { blocked, fail, getFile, type FileRow } from "./basis.js";
 
 const ROOT = "/dav/files/", SHARED = "Gedeeld met mij";
 const METHODS = ["OPTIONS", "GET", "HEAD", "PROPFIND", "PROPPATCH", "PUT", "DELETE", "MKCOL", "COPY", "MOVE", "LOCK", "UNLOCK"];

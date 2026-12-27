@@ -2,7 +2,7 @@
  * deSEC met het token van het centrale account (ADRES_DESEC_TOKEN). Dat token moet zones mogen maken en
  * verwijderen én tokens mogen beheren (perm_manage_tokens). Zie ADRESSEN.md voor wat wel en niet getest is.
  */
-import { ApiError, call } from "../broker/apis.js";
+import { ApiError, call } from "../broker/aanroep.js";
 
 export type Rrset = { subname: string; type: string; ttl: number; records: string[] };
 export type Policy = { domain: string | null; subname: string | null; type: string | null; perm_write: boolean };
@@ -13,17 +13,17 @@ export class CentralDesec {
   private req(method: string, p: string, body?: unknown) { return call("deSEC", `${this.c.url}${p}`, { method, headers: this.h(), body }).then((r) => r.json); }
 
   async getZone(name: string): Promise<any | null> {
-    try { return await this.req("GET", `/domains/${name}/`); }
+    try { return await this.req("GET", `/domains/${encodeURIComponent(name)}/`); }
     catch (e) { if (e instanceof ApiError && e.status === 404) return null; throw e; }
   }
   createZone(name: string) { return this.req("POST", "/domains/", { name }); }
   async deleteZone(name: string) {
-    try { await this.req("DELETE", `/domains/${name}/`); return true; }
+    try { await this.req("DELETE", `/domains/${encodeURIComponent(name)}/`); return true; }
     catch (e) { if (e instanceof ApiError && e.status === 404) return false; throw e; }
   }
   /** Alle regels van een zone (tot 500, meer staat deSEC niet toe zonder bladeren). */
-  rrsets(zone: string): Promise<Rrset[]> { return this.req("GET", `/domains/${zone}/rrsets/`); }
-  putRrsets(zone: string, rrsets: Rrset[]) { return this.req("PUT", `/domains/${zone}/rrsets/`, rrsets); }
+  rrsets(zone: string): Promise<Rrset[]> { return this.req("GET", `/domains/${encodeURIComponent(zone)}/rrsets/`); }
+  putRrsets(zone: string, rrsets: Rrset[]) { return this.req("PUT", `/domains/${encodeURIComponent(zone)}/rrsets/`, rrsets); }
 
   /** Nieuw token zonder beheerrechten. Het geheim (`token`) geeft deSEC maar één keer terug. */
   async createToken(name: string): Promise<{ id: string; token: string }> {

@@ -16,7 +16,8 @@ import { sendFileRange } from "../bereik.js";
 import { boundedWork, reserveSpace } from "../work.js";
 import { plekVan, zetPlek } from "../omgevingen/index.js";
 import { access } from "./delen.js";
-import { addFile, blocked, fail, uploadDir, type FileRow } from "./store.js";
+import { addFile, uploadDir } from "./store.js";
+import { blocked, fail, type FileRow } from "./basis.js";
 
 const KAN = /\.(jpe?g|png|webp|avif|bmp|gif|tiff?|heic|heif)$/i;
 const vorm = (naam: string) => (/\.png$/i.test(naam) ? "png" : /\.webp$/i.test(naam) ? "webp" : "jpg") as "png" | "webp" | "jpg";

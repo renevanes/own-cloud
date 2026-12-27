@@ -2,11 +2,11 @@
 import type { FastifyInstance } from "fastify";
 import type { Ctx } from "../context.js";
 import { getOrder } from "../db.js";
-import { UserError } from "../billing.js";
-import { audit } from "../staff.js";
-import { type AdminHandler, inhoud } from "../werkplek/index.js";
 import { groepen } from "../werkplek/clouds.js";
 import { catalogus, cloudRegels, regelsVan, zetRegel, zetZonder, zonder } from "./kern.js";
+import { UserError } from "../fout.js";
+import { audit } from "../verslag.js";
+import { type AdminHandler, inhoud } from "../werkplek/vraag.js";
 
 export function registerRegels(app: FastifyInstance, ctx: Ctx, admin: AdminHandler) {
   const lopend = (bundel: string) => ctx.db.prepare("SELECT COUNT(*) FROM orders WHERE bundle = ? AND status IN ('ready','payment_problem')").pluck().get(bundel) as number;

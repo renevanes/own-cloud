@@ -3,7 +3,7 @@
  * Een lezer kan alleen lezen: bij de dienst zelf verandert of verdwijnt er nooit iets.
  */
 import type { Readable } from "node:stream";
-import type { Koppeling } from "../koppelingen/index.js";
+import type { Koppeling } from "../koppelingen/basis.js";
 
 /** Een bestand of map bij de dienst. Mappen hebben MAP (keuze.ts) als soort. `versie` verandert zodra de inhoud anders is. */
 export interface DriveDing { id: string; name: string; mimeType: string; parents?: string[]; size?: string | number; modifiedTime?: string; viewedByMeTime?: string; sha256Checksum?: string; versie?: string; trashed?: boolean; capabilities?: { canDownload?: boolean } }

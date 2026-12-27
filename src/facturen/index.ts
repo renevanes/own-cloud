@@ -12,7 +12,6 @@ import sharp from "sharp";
 import { dagHier } from "../dag.js";
 import { uid } from "../auth.js";
 import { integer, list, object, string } from "../apiContract.js";
-import { getFile } from "../bestanden/store.js";
 import { ensureLocal } from "../blobs.js";
 import { runtime } from "../cluster/runtime.js";
 import { db } from "../db.js";
@@ -30,6 +29,7 @@ import { betaalAdres } from "./betaaladres.js";
 import { herinneringVan, LEEG, maakPdf, mailVan, PROEF, WERK } from "./opmaak.js";
 import { btwGoed, btwSchoon, BTW_SOORTEN, dagErbij, EENHEDEN, HEEL, ibanGoed, ibanSchoon, leesNummer, nummerVan, reeksVan, telOp, type Aan, type Bedrijf, type KlantKeuzes, type Regel, type Stuk } from "./rekenen.js";
 import { maakUbl } from "./ubl.js";
+import { getFile } from "../bestanden/basis.js";
 
 export const FACTUREN_FEATURE = "facturen-v1";
 registreerVertrek({ id: "facturen", naam: "Facturen", tabellen: ["facturen", "factuur_bron", "factuur_betalingen", "factuur_logos", "klant_factuur"] });

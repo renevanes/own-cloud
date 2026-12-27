@@ -2,9 +2,9 @@
 import { expand, type EventRow } from "../calendar/recurrence.js";
 import { feest, jarigen, type Jarige } from "../calendar/volgen.js";
 import { db } from "../db.js";
-import { calendarAccessSql } from "../sharing.js";
 import { plus, type Lid, type Thuis } from "./basis.js";
 import { week as menu } from "./eten.js";
+import { calendarAccessSql } from "../delen/toegang.js";
 
 const DAG = 864e5;
 /** Middernacht in Nederland van een kalenderdag. */

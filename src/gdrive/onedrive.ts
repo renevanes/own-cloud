@@ -9,10 +9,10 @@
  * meteen terug (devblogs.microsoft.com/microsoft365dev, "Pre-authenticated URLs are retiring"). Beide werken hier.
  */
 import type { Readable } from "node:stream";
-import { fout, registreerKoppeling, type Koppeling } from "../koppelingen/index.js";
 import { stuurStroom, veiligAdres } from "../veiligophalen.js";
 import { MAP, PAKKET } from "./keuze.js";
 import { bijAanmelden, Later, leesFout, netwerk, registreerLezer, Verlopen, wachttijd, type DriveDing, type Lijst, type Verandering } from "./lezer.js";
+import { fout, registreerKoppeling, type Koppeling } from "../koppelingen/basis.js";
 
 /** Alleen de test zet hier een nagebootste Microsoft neer. */
 export const MICROSOFT = { aanmelden: "https://login.microsoftonline.com/common/oauth2/v2.0/authorize", token: "https://login.microsoftonline.com/common/oauth2/v2.0/token", basis: "https://graph.microsoft.com" };

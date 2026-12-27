@@ -4,7 +4,7 @@
  * test/koppeling-voorbeeld.test.ts, pas ze aan en zet één regel in diensten.ts. Dit voorbeeld staat daar niet in en is dus nergens te kiezen.
  */
 import { veiligAdres } from "../veiligophalen.js";
-import { fout, registreerKoppeling } from "./index.js";
+import { fout, registreerKoppeling } from "./basis.js";
 
 /** Zo kan de test hier een nagebootste dienst neerzetten. In een test gaat nooit iets naar de echte. */
 export const VOORBEELD = { basis: "https://api.voorbeeldpay.example/v1" };

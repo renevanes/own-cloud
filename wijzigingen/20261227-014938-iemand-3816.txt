@@ -1,0 +1,1 @@
+De app is klaar voor Android 16: schermen blijven vrij van de balken en het toetsenbord, en terug werkt zoals je gewend bent.

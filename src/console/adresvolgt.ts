@@ -17,9 +17,9 @@ import { OvhDns, type OvhCfg } from "../cluster/adapters/ovh.js";
 import { adresNamen } from "../cluster/adresvolgt.js";
 import { adminProof, saveAdminCopy } from "../cluster/admin.js";
 import type { DnsConfig } from "../cluster/config.js";
-import type { Antwoord } from "./mijncloud.js";
 import type { AdminConfig } from "./vault.js";
 import { grens } from "../grens.js";
+import type { Antwoord } from "./mijncloud-basis.js";
 
 export interface DnsSleutels { desec: string; ovh: string }
 /** Vraag aan één nameserver; niets gevonden is een lege lijst, geen antwoord is een fout. */

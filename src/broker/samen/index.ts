@@ -2,13 +2,13 @@
 import type { FastifyInstance } from "fastify";
 import type { Ctx } from "../context.js";
 import type { OrderRow } from "../db.js";
-import { UserError } from "../billing.js";
-import { audit } from "../staff.js";
 import type { TicketRow } from "../support.js";
-import { fromCents, toCents } from "../invoice.js";
-import { type AdminHandler, inhoud } from "../werkplek/index.js";
 import * as col from "./collectief.js";
 import * as kl from "./klussen.js";
+import { UserError } from "../fout.js";
+import { fromCents, toCents } from "../bedrag.js";
+import { audit } from "../verslag.js";
+import { type AdminHandler, inhoud } from "../werkplek/vraag.js";
 
 /** Heeft deze aanbieder hier iets van? Dan laat de console het zien. */
 export const heeftSamen = (ctx: Ctx, orderId: string) => kl.instelling(ctx).aan || col.instelling(ctx).aan || kl.vanOrder(ctx, orderId).length > 0;

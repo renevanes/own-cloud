@@ -20,7 +20,8 @@ import { runtime } from "../cluster/runtime.js";
 import { db, setSetting } from "../db.js";
 import { vertaalBericht } from "../taal/berichten.js";
 import { taalVoor } from "../taal/gebruiker.js";
-import { today, type Repeat } from "../taken/store.js";
+import { today } from "../taken/store.js";
+import type { Repeat } from "../taken/basis.js";
 
 interface Taak { titel: string; herhaal?: Repeat }
 interface Pakket {

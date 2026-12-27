@@ -5,9 +5,9 @@
  * Exact blokkeert een uur lang wie te veel fouten maakt en laat 60 verzoeken per minuut toe. We kijken dus eerst en sturen dan pas. Er is geen
  * sleutel tegen dubbele verzoeken: daarom zoeken we altijd eerst of deze klant al een boeking met dit factuurnummer heeft.
  */
-import { fout, registreerKoppeling, type Koppeling, type Uitkomst } from "../koppelingen/index.js";
 import { registreerPakket, Wachten, type Relatie, type Soort, type Vraag } from "./index.js";
 import { kiesTarief, type Tarief } from "./tarief.js";
+import { fout, registreerKoppeling, type Koppeling, type Uitkomst } from "../koppelingen/basis.js";
 
 /** Alleen de test zet hier een nagebootste Exact neer. */
 export const EXACT = { basis: "https://start.exactonline.nl" };

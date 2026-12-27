@@ -7,11 +7,11 @@ import { db } from "../db.js";
 import { onderdeelAan } from "../gebruik/index.js";
 import { bak } from "../persoonlijk/bak.js";
 import { mijnPostvakken } from "../postvakken/toegang.js";
-import { notitieAccessSql } from "../sharing.js";
 import { vertaalBericht } from "../taal/berichten.js";
 import { streek } from "../taal/index.js";
 import type { Bron } from "./gegevens.js";
 import { fail, type Bericht } from "./motor.js";
+import { notitieAccessSql } from "../delen/toegang.js";
 
 export const STUKKEN = ["mail", "notities", "gesprek"] as const;
 export interface Over { soort: (typeof STUKKEN)[number]; id: string; deel?: number; punten?: string[] }

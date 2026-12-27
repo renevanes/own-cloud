@@ -3,12 +3,12 @@ import path from "node:path";
 import Database from "better-sqlite3";
 import { seal, open } from "../cluster/crypto.js";
 import { werkplekTabellen } from "./werkplek/tabellen.js";
-import { ruimteTabellen } from "./ruimte/index.js";
 import { samenTabellen } from "./samen/tabellen.js";
 import { wederverkoopTabellen } from "./wederverkoop/tabellen.js";
-import { meekijkTabellen } from "./meekijken.js";
-import { regelTabellen } from "./regels/kern.js";
-import { prijsTabellen } from "./prijs/kern.js";
+import { ruimteTabellen } from "./ruimte/tabel.js";
+import { meekijkTabellen } from "./meekijktabel.js";
+import { regelTabellen } from "./regels/tabel.js";
+import { prijsTabellen } from "./prijs/tabel.js";
 
 export type OrderStatus = "awaiting_payment" | "paid" | "provisioning" | "ready" | "failed" | "payment_problem" | "cancelled" | "suspended";
 /** sub = gratis adres onder de zone van de dienst (naam.<BROKER_FREE_ZONE>). */

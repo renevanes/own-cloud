@@ -32,8 +32,16 @@ async function until<T>(what: string, fn: () => T | Promise<T>, ms = 60_000): Pr
   const end = Date.now() + ms; let last: unknown;
   for (;;) {
     try { const v = await fn(); if (v) return v as NonNullable<T>; last = v; } catch (e) { last = e; }
+    try { hangtAndroid(); } catch { /* het toestel antwoordt even niet */ }
     if (Date.now() > end) throw new Error(`Niet gebeurd binnen ${ms / 1000} s: ${what} (${last instanceof Error ? last.message.slice(0, 300) : JSON.stringify(last)?.slice(0, 300)})`);
     await sleep(700);
+  }
+}
+/** Android zelf loopt op een vol toestel wel eens vast en vraagt dan of je wilt wachten. Ja; alleen als het om het systeem gaat, niet om onze app. */
+function hangtAndroid() {
+  if (!sh("dumpsys window windows | grep -c 'Application Not Responding: com.android.systemui' || true").startsWith("0")) {
+    const wacht = screen().find((n) => /^wait$/i.test(n.text));
+    if (wacht) { console.log("  Android zelf hing even; op wachten gedrukt"); sh(`input tap ${Math.round(wacht.x)} ${Math.round(wacht.y)}`); }
   }
 }
 type Node = { text: string; x: number; y: number };
@@ -46,13 +54,25 @@ function screen(): Node[] {
     return { text: at("text") || at("content-desc"), x: (b[0] + b[2]) / 2, y: (b[1] + b[3]) / 2 };
   }).filter((n) => n.text);
 }
+const ziet = (re: RegExp) => screen().some((n) => re.test(n.text));
 /** Tikken op iets van Android zelf (een toestemmingsvraag, de contacten-app). */
 async function tap(re: RegExp, ms = 20_000) {
   const n = await until(`"${re.source}" op het scherm`, () => screen().find((x) => re.test(x.text)), ms);
   sh(`input tap ${Math.round(n.x)} ${Math.round(n.y)}`); await sleep(800);
 }
-/** De meldingen openschuiven. Een druk toestel mist die opdracht wel eens; dan nog een keer, tot de melding er echt staat. */
-const meldingenOpen = (re: RegExp) => until(`"${re.source}" tussen de meldingen`, async () => { sh("cmd statusbar expand-notifications"); await sleep(1500); return screen().some((n) => re.test(n.text)); });
+/**
+ * De meldingen openschuiven. Een druk toestel mist die opdracht wel eens; dan nog een keer, tot de melding er echt staat. Android 16 bundelt
+ * alles van één app, en een tik op de bundel opent alleen de app. Dus eerst de bundel uitvouwen en dan de melding zelf, zoals iemand dat ook doet.
+ */
+async function meldingenOpen(re: RegExp) {
+  await until(`"${re.source}" tussen de meldingen`, async () => { sh("cmd statusbar expand-notifications"); await sleep(1500); return screen().some((n) => re.test(n.text)); });
+  for (let keer = 0; keer < 3; keer++) {
+    const er = screen(), bij = er.find((n) => re.test(n.text)), ver = (n: Node) => Math.abs(n.y - bij!.y);
+    const knop = bij && er.filter((n) => /^(expand|collapse)$/i.test(n.text)).sort((a, b) => ver(a) - ver(b))[0];
+    if (!knop || !/^expand$/i.test(knop.text)) break;
+    sh(`input tap ${Math.round(knop.x)} ${Math.round(knop.y)}`); await sleep(1500);
+  }
+}
 const rows = (uri: string, cols: string, where = "") => sh(`content query --uri ${uri} --projection ${cols}${where ? ` --where ${q(where)}` : ""}`).split("\n").filter((l) => l.startsWith("Row:"));
 const shot = (name: string) => fs.writeFileSync(path.join(out, `${name}.png`), execFileSync("adb", ["exec-out", "screencap", "-p"], { maxBuffer: 64 << 20, timeout: 20_000 }));
 
@@ -100,7 +120,7 @@ async function step(name: string, fn: () => Promise<void>) {
   try {
     if (page) { // elk onderdeel begint met een draaiende cloud en de app in beeld, ook als het vorige misging
       if (!server) await startCloud();
-      sh("am force-stop com.android.contacts"); open(); await sleep(500);
+      sh("am force-stop com.android.contacts; am force-stop com.google.android.contacts"); open(); await sleep(500);
       if (page.isClosed()) await attach();
     }
     await within(fn(), 300_000, "onderdeel");
@@ -133,6 +153,26 @@ await step("Verbinden en inloggen", async () => {
   await page.locator("#loginForm button.primary").click();
   await page.locator("#app").waitFor();
   need((await info()).cloud === BASE, "cloud niet onthouden");
+});
+
+// Vanaf Android 15 tekent een app van rand tot rand, vanaf 16 bestaat de oude terugknop niet meer (Rand.java).
+await step("Scherm: niets achter de balken of het toetsenbord, en terug blijft in de app", async () => {
+  const vak = () => { sh("uiautomator dump /sdcard/rand.xml >/dev/null 2>&1"); const m = /class="android\.webkit\.WebView"[^>]*bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"/.exec(sh("cat /sdcard/rand.xml")); return m && m.slice(1).map(Number); };
+  const hoogte = Number(/(\d+)x(\d+)/.exec(sh("wm size"))![2]);
+  const [, boven, , onder] = await until("de app op het scherm", vak);
+  need(boven > 40 && onder < hoogte, `de app staat achter een balk: ${boven} tot ${onder} van ${hoogte}`);
+  const vol = await page.evaluate(() => innerHeight);
+  await page.evaluate(() => { location.hash = "#mail"; }); await sleep(300);
+  await page.evaluate(() => { location.hash = "#instellingen/telefoon"; }); await sleep(700);
+  sh("input keyevent KEYCODE_BACK");
+  await until("terug naar het vorige scherm", () => page.evaluate(() => !location.hash.includes("telefoon")), 15_000);
+  need(sh("dumpsys activity activities").includes(`ResumedActivity: ActivityRecord`) && /ResumedActivity.*nl\.eigencloud\.app/.test(sh("dumpsys activity activities")), "terug sloot de app");
+  // Het toetsenbord maakt het scherm korter in plaats van eroverheen te vallen.
+  await page.evaluate(() => { const i = document.createElement("input"); i.id = "proefveld"; i.style.cssText = "position:fixed;top:40%;left:10%;width:80%;height:48px;z-index:99999"; document.body.append(i); });
+  const f = (await page.locator("#proefveld").boundingBox())!, schaal = (await page.evaluate(() => devicePixelRatio));
+  sh(`input tap ${Math.round((f.x + f.width / 2) * schaal)} ${Math.round(boven + (f.y + f.height / 2) * schaal)}`);
+  await until("ruimte voor het toetsenbord", () => page.evaluate((v) => innerHeight < v - 100, vol), 20_000);
+  sh("input keyevent KEYCODE_BACK"); await page.evaluate(() => document.getElementById("proefveld")!.remove());
 });
 
 voor(1);
@@ -192,9 +232,10 @@ await step("Contacten: nieuw contact maken in de contacten-app zelf", async () =
   sh("am start -a android.intent.action.INSERT -t vnd.android.cursor.dir/contact -e name 'Bram Telefoon' -e phone 0687654321");
   await sleep(4000); shot("contacten-app");
   // Bij het eerste contact vraagt de app waar hij het moet bewaren; daar moet Eigen Cloud tussen staan.
-  if (!screen().some((n) => /Eigen Cloud/.test(n.text))) await tap(/^Saving to/);
-  if (!screen().some((n) => /^save$/i.test(n.text))) await tap(/Eigen Cloud/);
-  await until("Eigen Cloud is te kiezen als bewaarplek", () => screen().some((n) => /Eigen Cloud/.test(n.text)), 10_000);
+  if (!ziet(/Eigen Cloud/)) await tap(/^Saving to/);
+  await until("Eigen Cloud is te kiezen als bewaarplek", () => ziet(/Eigen Cloud/), 10_000);
+  // Na het kiezen staat de naam er in nieuwe versies van die app niet meer bij; of het klopt, blijkt hieronder in de cloud.
+  if (!ziet(/^save$/i)) await tap(/Eigen Cloud/);
   await tap(/^save$/i); await sleep(1500);
   await reopen();
   const c = await until("contact in de cloud", async () => (await api("GET", "/api/contacts")).find((x: any) => x.name === "Bram Telefoon"));
@@ -405,7 +446,6 @@ await step("Taak: de herinnering gaat op tijd af zonder verbinding, en Klaar op 
   console.log(`  herinnering ${Math.round((Date.now() - at) / 1000)} s na het gekozen moment`);
   await startCloud();
   await meldingenOpen(/Vuilnis buiten zetten/); shot("herinnering");
-  if (!screen().some((n) => /^klaar$/i.test(n.text))) { await tap(/Vuilnis buiten zetten/); }
   await tap(/^klaar$/i);
   await until("afgevinkt in de cloud", async () => (await api("GET", `/api/taken/${id}`)).klaar);
   await until("melding weg", () => !notes().includes("Vuilnis buiten zetten"), 20_000);
@@ -414,7 +454,6 @@ await step("Taak: de herinnering gaat op tijd af zonder verbinding, en Klaar op 
 
 /** Alleen wat de browser terugstuurt: de rest weigert de cloud. */
 const vraagVan = (v: { id: string; geheim: string }) => ({ id: v.id, geheim: v.geheim });
-const ziet = (re: RegExp) => screen().some((n) => re.test(n.text));
 await step("Widgets: taken afvinken en je agenda zonder titels op het beginscherm", async () => {
   const start = Date.now() + 2 * 36e5;
   await api("POST", "/api/events", { title: "Kapper", start, end: start + 36e5 });

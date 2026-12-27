@@ -7,8 +7,7 @@ import type { FastifyInstance, FastifyReply, FastifyRequest } from "fastify";
 import { tokenFrom, tokenUser } from "../auth.js";
 import { ensureLocal } from "../blobs.js";
 import { esc, html, linkPaginas, size, zegIn } from "../bestanden/linkslot.js";
-import { sendContent } from "../bestanden/routes.js";
-import { getFile, pathOf, viewType, type FileRow } from "../bestanden/store.js";
+import { pathOf, viewType } from "../bestanden/store.js";
 import { stuurMap, stuurZip, type Rij } from "../bestanden/zip.js";
 import { exportIcs } from "../calendar/ics.js";
 import { expand, type EventRow } from "../calendar/recurrence.js";
@@ -25,6 +24,8 @@ import { schrijf } from "../rollen/logboek.js";
 import { streek, taalVan } from "../taal/index.js";
 import { getUser } from "../users.js";
 import { DAG, OPEN_DAGEN, delenVan, nabestaandenDicht, opCode, opId, stand, stop, vraagAan, type Deel, type Nabestaande } from "./index.js";
+import { sendContent } from "../bestanden/stuur.js";
+import { getFile, type FileRow } from "../bestanden/basis.js";
 
 const PAD = "/d/nabestaanden", KOEKJE = "nabestaande", PROEF = "proef:", PER = 60;
 const fout = (code: number, tekst: string) => Object.assign(new Error(tekst), { statusCode: code });

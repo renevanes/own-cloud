@@ -8,7 +8,6 @@ import { ensureLocal } from "../blobs.js";
 import { importIcs } from "../calendar/ics.js";
 import { bekendeZone, STANDAARD, tijdstip } from "../calendar/tijdzone.js";
 import { expand, type EventRow } from "../calendar/recurrence.js";
-import { calendarAccessSql } from "../sharing.js";
 import { OWNER_ID, defaultCalendar, getUser } from "../users.js";
 import { assertGemak } from "./gemak.js";
 import { kanVersturen, postvak } from "../postvakken/toegang.js";
@@ -17,6 +16,7 @@ import { enqueueMail, processOutbox } from "./outbox.js";
 import { isLocalRecipient, senderFor } from "./send.js";
 import { mailOutOpen } from "./slot.js";
 import { ownAddress } from "./instellingen.js";
+import { calendarAccessSql } from "../delen/toegang.js";
 
 /**
  * Uitnodigingen in je mail (iCalendar in een bericht, RFC 5546/6047). Er gebeurt niets vanzelf: pas als jij antwoordt, komt
