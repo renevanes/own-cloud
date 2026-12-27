@@ -63,7 +63,7 @@ export function gdriveRoutes(app: FastifyInstance) {
   const EIGEN = `SELECT b.*, k.dienst, k.naam, k.fout AS kfout, ${LATEN} AS laten FROM gdrive_bron b JOIN koppelingen k ON k.id = b.koppeling_id WHERE b.user_id = ?`;
   const eigen = (req: FastifyRequest, id = (req.params as { id: string }).id) => {
     const b = db.prepare(`${EIGEN} AND b.koppeling_id = ?`).get(uid(req), id) as (Bron & { naam: string; kfout: string | null }) | undefined;
-    if (!b) throw fout("Deze koppeling bestaat niet meer", 404);
+    if (!b || dienst(b.dienst)?.verborgen) throw fout("Deze koppeling bestaat niet meer", 404);
     const why = req.method === "GET" ? null : blocked(b.dienst); if (why) throw fout(why, 409);
     return b;
   };

@@ -47,7 +47,7 @@ export const DINGEN: Record<DingSoort, Kind> = {
   notitie: { lijst: () => [], mag: (me, id) => resourceAccess("note", id, me) },
   // Een map op je telefoon: nieuwe foto's daaruit komen in deze omgeving (src/photos/routes.ts).
   telefoonmap: { lijst: (me) => (db.prepare("SELECT ding FROM omgeving_plek WHERE user_id = ? AND soort = 'telefoonmap' ORDER BY ding").pluck().all(me) as string[]).map((naam) => ({ id: naam, naam, eigenaar: me })), mag: (_me, id) => typeof id === "string" && !!id },
-  // Opslag bij een andere dienst die daar blijft staan en hier te zien is (src/gdrive/elders.ts).
-  elders: { lijst: (me) => db.prepare("SELECT koppeling_id AS id, mapnaam AS naam, user_id AS eigenaar FROM gdrive_bron WHERE user_id = ? AND koppeling_id IN (SELECT koppeling_id FROM gdrive_elders) ORDER BY gemaakt, koppeling_id").all(me) as Ding[] },
+  // Opslag bij een andere dienst die daar blijft staan en hier te zien is (src/gdrive/elders.ts), en albums uit een andere cloud (src/verbonden/albums.ts).
+  elders: { lijst: (me) => db.prepare("SELECT koppeling_id AS id, mapnaam AS naam, user_id AS eigenaar, gemaakt FROM gdrive_bron WHERE user_id = ? AND koppeling_id IN (SELECT koppeling_id FROM gdrive_elders) UNION ALL SELECT id, naam, user_id, gemaakt FROM verbonden_delingen WHERE user_id = ? AND soort = 'album' AND stand = 'ja' ORDER BY 4, 1").all(me, me) as Ding[] },
   groep: { lijst: (me) => groepenVan(me).map((g) => ({ id: g.id, naam: g.naam, eigenaar: g.id })) },
 };

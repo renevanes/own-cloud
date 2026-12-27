@@ -1,4 +1,6 @@
+import { fotoAdres } from "/shared/fotoadres.js";
 import { icoon } from "/shared/iconen.js";
+import { albumNr, haalAlbums } from "./cloudalbums.js";
 import { createDelen, createMensen } from "./delen.js";
 import { createVolgen } from "./volgen.js";
 import { createBoeken } from "./boeken.js";
@@ -11,7 +13,7 @@ const PER_PAGINA = 60;
  * `reloadShared` haalt agenda's en albums opnieuw op, `photosChanged` tekent de foto's opnieuw en `openAlbum(id)` opent een album.
  * `aangenomen(soort)` ververst het scherm waar de uitnodiging stond.
  */
-export function createGezin({ api, esc, me, omgevingen, reloadShared, openAlbum, photosChanged, aangenomen, afdruk }) {
+export function createGezin({ api, esc, me, cloudalbums, omgevingen, reloadShared, openAlbum, photosChanged, aangenomen, afdruk }) {
   const dialog = document.createElement("dialog"); dialog.className = "dlg"; dialog.id = "gezinDlg"; document.body.append(dialog);
   const $ = (s) => dialog.querySelector(s);
   function open(html) {
@@ -26,7 +28,7 @@ export function createGezin({ api, esc, me, omgevingen, reloadShared, openAlbum,
   const attempt = async (work) => { try { await work(); } catch (err) { failed(err); } };
   const people = createMensen({ api, esc, me, dialog, open, changed: () => reloadShared().catch(() => {}) });
   const share = createDelen({ api, esc, me, dialog, open, changed: () => reloadShared().catch(() => {}) });
-  const from = (r) => (r.volgt && !r.ownerName ? (r.volgt.fout ? "Bijwerken lukt niet" : "Wordt vanzelf bijgehouden") : r.role === "owner" ? (r.shared ? "Gedeeld" : "") : `Van ${r.ownerName ?? "iemand anders"}${r.role === "read" ? ", alleen bekijken" : ""}`);
+  const from = (r) => (r.cloud ? r.fout || (r.role === "read" ? `Van ${r.ownerName}, in een andere cloud, alleen bekijken` : `Van ${r.ownerName}, in een andere cloud`) : r.volgt && !r.ownerName ? (r.volgt.fout ? "Bijwerken lukt niet" : "Wordt vanzelf bijgehouden") : r.role === "owner" ? (r.shared ? "Gedeeld" : "") : `Van ${r.ownerName ?? "iemand anders"}${r.role === "read" ? ", alleen bekijken" : ""}`);
 
   const volgen = createVolgen({ api, esc, open, head, act, fault, attempt, $, klaar: async (lijst = true) => { await reloadShared(); if (lijst) await calendars(); } });
 
@@ -108,12 +110,12 @@ export function createGezin({ api, esc, me, omgevingen, reloadShared, openAlbum,
   document.querySelector(".photo-filters").prepend(document.querySelector("#albumButton"));
 
   const photos = (n) => `${n} ${n === 1 ? "foto" : "foto's"}`;
-  const cover = (a) => `<span class="tegel album">${a.cover_id ? `<img src="/api/photos/${a.cover_id}/thumb" alt="" loading="lazy">` : icoon("foto")}</span>`;
+  const cover = (a) => `<span class="tegel album">${a.cover_id ? `<img src="${fotoAdres(a.cover_id, "thumb")}" alt="" loading="lazy">` : icoon("foto")}</span>`;
   async function albums() {
-    const rows = await api("/api/albums");
+    const rows = await haalAlbums(api);
     open(`${head("Albums")}<ul class="files-acts kies"><li><button type="button" class="meer-row" data-album=""><span class="tegel album">${icoon("foto")}</span><span class="grow">Al je foto's</span></button></li>${rows.map((a) => `<li><button type="button" class="meer-row" data-album="${a.id}">${cover(a)}<span class="grow">${omgevingen().stipVan(a.omgeving)}${esc(a.name)}<small>${[photos(a.count), from(a)].filter(Boolean).map(esc).join(" · ")}</small></span>${icoon("rechts", "chev")}</button></li>`).join("")}</ul>${fault}
       <div class="row"><span class="grow"></span><button type="button" class="primary" data-nieuw>Nieuw album</button></div>`);
-    $("ul").onclick = (e) => { const b = e.target.closest("[data-album]"); if (!b) return; dialog.close(); openAlbum(Number(b.dataset.album) || null); };
+    $("ul").onclick = (e) => { const b = e.target.closest("[data-album]"); if (!b) return; dialog.close(); openAlbum(albumNr(b.dataset.album)); };
     $("[data-nieuw]").onclick = () => albumForm();
   }
 
@@ -132,13 +134,13 @@ export function createGezin({ api, esc, me, omgevingen, reloadShared, openAlbum,
 
   /** De drie puntjes bij een geopend album. */
   function album(a) {
-    open(`${head(a.name, from(a))}<ul class="files-acts">${omgevingen().regel("album", a.id, a.omgeving)}${a.role === "owner" ? act("share", "delen", "Delen") + act("rename", "schrijf", "Naam wijzigen") + act("remove", "prullenbak", "Album verwijderen", "danger") : a.beheer ? act("share", "delen", "Delen") : a.shareId ? act("leave", "sluit", "Niet meer met mij delen", "danger") : ""}</ul>${fault}`);
+    open(`${head(a.name, from(a))}<ul class="files-acts">${a.cloud ? omgevingen().regel("elders", a.shareId.slice(6), a.omgeving) : omgevingen().regel("album", a.id, a.omgeving)}${a.role === "owner" ? act("share", "delen", "Delen") + act("rename", "schrijf", "Naam wijzigen") + act("remove", "prullenbak", "Album verwijderen", "danger") : a.beheer ? act("share", "delen", "Delen") : a.shareId ? act("leave", "sluit", "Niet meer met mij delen", "danger") : ""}</ul>${fault}`);
     $("ul").onclick = (e) => {
       const b = e.target.closest("[data-act]")?.dataset.act; if (!b) return;
       if (b === "share") return shareAlbum(a);
-      if (b === "omgeving") { dialog.close(); return omgevingen().kiesVoor("album", a.id, a.name, a.omgeving, () => photosChanged()); }
+      if (b === "omgeving") { dialog.close(); return omgevingen().kiesVoor(a.cloud ? "elders" : "album", a.cloud ? a.shareId.slice(6) : a.id, a.name, a.omgeving, () => photosChanged()); }
       if (b === "rename") return albumForm(a);
-      if (b === "leave" && !confirm(`${a.name} verdwijnt bij jou.${a.role === "write" ? " Foto's die jij erin zette, gaan er ook uit; ze blijven wel in je eigen foto's." : ""} Doorgaan?`)) return;
+      if (b === "leave" && !confirm(`${a.name} verdwijnt bij jou.${a.cloud ? ` ${a.ownerName} houdt het gewoon.` : a.role === "write" ? " Foto's die jij erin zette, gaan er ook uit; ze blijven wel in je eigen foto's." : ""} Doorgaan?`)) return;
       if (b === "remove" && !confirm(`Het album ${a.name} verwijderen? De foto's zelf blijven bewaard.`)) return;
       attempt(async () => { await api(b === "leave" ? `/api/sharing/${a.shareId}` : `/api/albums/${a.id}`, { method: "DELETE" }); dialog.close(); await reloadShared(); });
     };
@@ -164,7 +166,7 @@ export function createGezin({ api, esc, me, omgevingen, reloadShared, openAlbum,
     older.onclick = () => attempt(more);
     ready.onclick = () => attempt(async () => {
       const ids = [...chosen]; ready.disabled = true;
-      try { for (let i = 0; i < ids.length; i += 500) await api(`/api/albums/${a.id}/photos`, { method: "POST", body: { photo_ids: ids.slice(i, i + 500) } }); } finally { ready.disabled = false; }
+      try { if (a.cloud) await cloudalbums().erin(a.id, ids, (n) => { ready.textContent = `${n} van ${ids.length}`; }); else for (let i = 0; i < ids.length; i += 500) await api(`/api/albums/${a.id}/photos`, { method: "POST", body: { photo_ids: ids.slice(i, i + 500) } }); } finally { ready.disabled = false; }
       dialog.close(); await reloadShared(); photosChanged();
     });
     await attempt(more);
@@ -193,4 +195,4 @@ export function createGezin({ api, esc, me, omgevingen, reloadShared, openAlbum,
 }
 
 /** Hoe dit onderdeel in de app komt: zie index.js. */
-export const onderdeel = { maak: (c, delen) => createGezin({ ...c, omgevingen: () => delen.omgevingen, afdruk: () => delen.agendaafdruk.kies(), aangenomen: async (soort) => { await ({ tasklist: delen.taken, note: delen.notities, addressbook: delen.contacts })[soort]?.ververs(); } }) };
+export const onderdeel = { maak: (c, delen) => createGezin({ ...c, cloudalbums: () => delen.cloudalbums, omgevingen: () => delen.omgevingen, afdruk: () => delen.agendaafdruk.kies(), aangenomen: async (soort) => { await ({ tasklist: delen.taken, note: delen.notities, addressbook: delen.contacts })[soort]?.ververs(); } }) };

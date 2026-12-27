@@ -1,0 +1,15 @@
+{
+ "Op dit adres staat geen Nextcloud die met andere clouds deelt. Controleer het stuk na de laatste @.": "There is no Nextcloud at this address that shares with other clouds. Check the part after the last @.",
+ "Daar staat ook een Eigen Cloud. Nodig deze persoon uit met een link; dan kun je ook agenda's, takenlijsten en albums delen.": "That is an Eigen Cloud too. Invite this person with a link; then you can also share calendars, task lists and albums.",
+ "Deze Nextcloud staat delen met andere clouds niet toe. De beheerder daar kan het aanzetten.": "This Nextcloud doesn't allow sharing with other clouds. The administrator there can switch it on.",
+ "Delen met Nextcloud staat hier uit. De eigenaar van je cloud kan het aanzetten.": "Sharing with Nextcloud is switched off here. The owner of your cloud can switch it on.",
+ "Dit is geen Nextcloud-adres. Het ziet eruit als een mailadres: een naam, een @ en het adres van de Nextcloud.": "This is not a Nextcloud address. It looks like an email address: a name, an @ and the address of the Nextcloud.",
+ "Dit adres is van je eigen cloud. Vul het adres in van iemand met Nextcloud.": "This address belongs to your own cloud. Enter the address of someone with Nextcloud.",
+ "Deze persoon staat al in je lijst": "This person is already in your list",
+ "{0} is daar niet gevonden, of mag daar niets van buiten krijgen": "{0} was not found there, or isn't allowed to receive anything from outside",
+ "Die Nextcloud neemt niets van je cloud aan": "That Nextcloud doesn't accept anything from your cloud",
+ "De andere cloud is nu niet bereikbaar": "The other cloud can't be reached right now",
+ "Dit wordt daar niet meer gedeeld": "This is no longer shared there",
+ "Er kwam iets binnen van {0}. Klopt het adres dat je invulde niet, voeg deze persoon dan opnieuw toe": "Something came in from {0}. If the address you entered is wrong, add this person again",
+ "Dit adres is voor iemand anders": "This address is for someone else"
+}

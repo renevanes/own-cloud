@@ -1,6 +1,7 @@
 /**
  * Bestanden lezen bij elke dienst die WebDAV kent: Nextcloud, ownCloud, STACK, Koofr, pCloud, kDrive, HiDrive, mailbox.org of een eigen
- * server. Iemand vult een adres en een (app-)wachtwoord in. We vragen alleen wat er staat en halen op: daar verandert er niets.
+ * server. Iemand vult een adres en een (app-)wachtwoord in. We vragen alleen wat er staat en halen op: daar verandert er niets. Dezelfde manier van
+ * lezen gebruiken we voor een map in een andere Eigen Cloud (src/verbonden); mag je daar samen in werken, dan is `davSchrijver` er ook.
  *
  * WebDAV kan niet zeggen wat er veranderde. We lopen dus zelf langs de mappen, op twee manieren:
  *  - Nextcloud en ownCloud geven elk ding een vast nummer, en een map krijgt een nieuwe versie zodra er iets in verandert, hoe diep ook. Dan
@@ -18,7 +19,7 @@ import { fout, registreerKoppeling, type Inhoud, type Koppeling, type Velden } f
 import { nextcloudAdres as nextcloud } from "../koppelingen/nextcloud.js";
 import { stuurStroom, veiligAdres } from "../veiligophalen.js";
 import { MAP, PAKKET } from "./keuze.js";
-import { bijAanmelden, DaarWeg, gelukt, Later, netwerk, OPSLAG, registreerLezer, stukKop, Verlopen, wachttijd, type DriveDing, type Lijst, type Verandering } from "./lezer.js";
+import { bijAanmelden, DaarWeg, gelukt, Later, netwerk, OPSLAG, registreerLezer, stukKop, Verlopen, wachttijd, type DriveDing, type Lijst, type Schrijver, type Verandering } from "./lezer.js";
 
 export const OPSLAG_FEATURE = "opslag-bijhouden-v1";
 const MIN = 60_000, UUR = 60 * MIN, DAG = 24 * UUR;
@@ -44,6 +45,8 @@ async function bekijk(k: Koppeling, adres: string, diep: 0 | 1): Promise<{ adres
       tijd: tijd > 0 ? tijd : 0, mime: !mime || mime.startsWith("application/vnd.google-apps") ? "application/octet-stream" : mime, slot: tekst(a.prop["is-encrypted"]).trim() === "1" };
   };
   const diepte = zelf ? laag(zelf) + 1 : eerst, eigen: Item = zelf ? maak(zelf) : { naam: "", map: true, nummer: "", etag: "", grootte: 0, tijd: 0, mime: "", slot: false, dicht: false };
+  // Nextcloud deelt een los bestand zonder map eromheen: het adres is dan het bestand zelf. Hier staat het in een map waar verder niets in zit.
+  if (diep && k.velden._bestand && !eigen.map) return { adres: r.adres, eigen: { ...eigen, map: true }, items: [{ ...eigen, naam: k.velden._bestand }] };
   return { adres: r.adres, eigen, items: er.filter((a) => a !== zelf && laag(a) === diepte).map(maak).filter((i) => !rommel(i.naam) && !(i.map && i.dicht)) };
 }
 
@@ -61,7 +64,7 @@ function padVan(k: Koppeling, id: string): string[] | null {
   }
   return uit;
 }
-const plek = async (k: Koppeling, namen: string[], map: boolean) => (await wortelVan(k)) + namen.map(encodeURIComponent).join("/") + (map && namen.length ? "/" : "");
+const plek = async (k: Koppeling, namen: string[], map: boolean) => (await wortelVan(k)) + (k.velden._bestand ? [] : namen).map(encodeURIComponent).join("/") + (map && namen.length ? "/" : "");
 /** Staat dit er nog, op de plek die wij kennen? */
 async function staatEr(k: Koppeling, id: string, map: boolean): Promise<Item | null> {
   const p = padVan(k, id); if (!p) return null;
@@ -201,6 +204,26 @@ async function inhoud(k: Koppeling, d: { drive_id: string }, bereik?: string): P
   if (r.status >= 500) await bekijk(k, await wortelVan(k), 0);
   throw fout(r.status === 404 ? "Dit staat daar niet meer." : r.status === 403 ? `${wie} laat dit niet toe.` : `${wie} gaf een fout (${r.status}).`, 502);
 }
+
+// ───────── Iets veranderen (alleen waar dat mag: Lezer.schrijf) ─────────
+
+const MIS: Record<number, string> = { 403: "Je mag hier alleen kijken.", 404: "Dit staat daar niet meer.", 409: "Dit staat daar niet meer.", 412: "Hier staat al iets met die naam.", 413: "Dit bestand is te groot voor de andere cloud.", 423: "Dit is daar nu bij iemand geopend. Probeer het later opnieuw.", 507: "Daar is geen ruimte meer." };
+const gedaan = (status: number, wie: string) => { if (status >= 200 && status < 300) return; if (status === 401) throw fout("De aanmelding geldt niet meer.", 401); if (MIS[status]) throw fout(MIS[status], status === 412 || status === 423 ? 409 : status === 507 ? 413 : status); throw new Later(300, wie); };
+const plekIn = async (k: Koppeling, map: string, naam: string, isMap: boolean) => { const p = padVan(k, map); if (!p) throw fout(MIS[404], 404); return plek(k, [...p, naam], isMap); };
+async function opdracht(k: Koppeling, methode: "MKCOL" | "MOVE" | "DELETE", adres: string, kop: Record<string, string> = {}) {
+  const wie = k.dienst.zin ?? k.dienst.naam; let r; try { r = await k.haal(adres, { methode, kop, tijd: 90_000 }); } catch (e) { throw netwerk(e, wie); }
+  gedaan(methode === "MKCOL" && r.status === 405 ? 412 : r.status, wie);
+}
+export const davSchrijver: Schrijver = {
+  map: async (k, waar, naam) => opdracht(k, "MKCOL", await plekIn(k, waar, naam, true)),
+  async bestand(k, waar, naam, inhoud, gewijzigd) {
+    const wie = k.dienst.zin ?? k.dienst.naam, adres = await plekIn(k, waar, naam, false); let r;
+    try { r = await k.breng(adres, inhoud, { "If-None-Match": "*", "Content-Type": "application/octet-stream", ...(gewijzigd ? { "X-OC-MTime": String(Math.floor(gewijzigd / 1000)) } : {}) }); } catch (e) { throw netwerk(e, wie); }
+    gedaan(r.status, wie);
+  },
+  async zet(k, id, map, waar, naam) { const van = padVan(k, id); if (!van) throw fout(MIS[404], 404); await opdracht(k, "MOVE", await plek(k, van, map), { Destination: await plekIn(k, waar, naam, map), Overwrite: "F" }); },
+  async weg(k, id, map) { const van = padVan(k, id); if (!van?.length) throw fout(MIS[404], 404); await opdracht(k, "DELETE", await plek(k, van, map)); },
+};
 /** Nextcloud heeft voor elk nummer een vast adres. De andere diensten zeggen niet waar iets in de browser staat. */
 const openDaar = async (k: Koppeling, d: { drive_id: string }) => { const nr = /^f(\d+)(?:~|$)/.exec(d.drive_id)?.[1]; return nr && k.dienst.id === "dav-nextcloud" ? new URL(`index.php/f/${nr}`, nextcloud(k.velden)).href : null; };
 
@@ -259,6 +282,11 @@ async function zoekWortel(k: Koppeling): Promise<string> {
   throw (mis as { statusCode?: number } | null)?.statusCode === 401 ? mis : fout(NIETS);
 }
 
+/** Lezen over WebDAV, voor elke dienst die in `_basis` heeft staan waar het begint. */
+export const davLezer = {
+  mappenZelf: true, elke, wortel: async () => WORTEL, lijst, veranderd, inhoud,
+  beginToken: async (k: Koppeling) => { const { eigen } = await bekijk(k, await wortelVan(k), 0); return JSON.stringify({ e: eigen.etag, v: Date.now(), n: 0, diep: isDiep(eigen) } satisfies Token); },
+};
 for (const d of DIENSTEN) {
   if (d.nieuw) registreerKoppeling({
     id: d.id, soort: "bestanden", naam: d.naam, ...(d.id === OPSLAG ? { zin: "De server" } : {}), alleenJij: true, deels: true, site: d.nieuw.site, stappen: d.nieuw.stappen, uitleg: "Je bestanden komen vanzelf in je cloud, en wat daar verandert ook. Bij de dienst verandert er niets.",
@@ -268,9 +296,6 @@ for (const d of DIENSTEN) {
     klaar: (userId, id) => bijAanmelden.klaar(userId, id),
   });
   registreerLezer(d.id, {
-    ...(d.id === OPSLAG ? { naam: "Opslag", zin: "opslag", merk: "opslag" } : { naam: d.naam, merk: d.naam, bij: OPSLAG }), soort: "cloud.opslagdienst", scherm: "opslagdienst", functie: OPSLAG_FEATURE, export: false, mappenZelf: true, elke,
-    wortel: async () => WORTEL,
-    beginToken: async (k) => { const { eigen } = await bekijk(k, await wortelVan(k), 0); return JSON.stringify({ e: eigen.etag, v: Date.now(), n: 0, diep: isDiep(eigen) } satisfies Token); },
-    lijst, veranderd, inhoud, openDaar,
+    ...(d.id === OPSLAG ? { naam: "Opslag", zin: "opslag", merk: "opslag" } : { naam: d.naam, merk: d.naam, bij: OPSLAG }), soort: "cloud.opslagdienst", scherm: "opslagdienst", functie: OPSLAG_FEATURE, export: false, ...davLezer, openDaar,
   });
 }

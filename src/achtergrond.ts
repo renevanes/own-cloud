@@ -28,12 +28,15 @@ const tel = (sql: string) => db.prepare(sql).pluck().get() as number;
 const inRij = (tabel: string) => () => tel(`SELECT COUNT(*) FROM ${tabel} WHERE status IN ('queued','running')`);
 const koppelt = () => bronnen().filter((b) => b.on);
 
+/** Mappen uit een andere cloud horen niet bij je opslag elders: die gaan mee met Andere clouds. */
+const OPSLAG = `(b.aan = 1 OR ${LATEN}) AND b.koppeling_id NOT IN (SELECT id FROM koppelingen WHERE dienst = 'andere-cloud')`;
+
 /** Hoeveel er nog te doen is. null: deze taak wordt niet gebruikt, dan staat hij niet op het scherm. undefined: niet te tellen. */
 const NOG: Record<Taak, () => number | null | undefined> = {
   import: inRij("import_jobs"),
   mailkopie: () => (koppelt().length ? koppelt().reduce((n, b) => { const p = stand(b.id).progress; return n + (p ? Math.max(0, p.total - p.done) : 0); }, 0) : null),
   gmail: () => { if (gmailConfig().mode === "uit") return null; const s = readStatus().initialSync; return s ? Math.max(0, s.total - s.done) : 0; },
-  gdrive: () => (db.prepare(`SELECT 1 FROM gdrive_bron b WHERE b.aan = 1 OR ${LATEN} LIMIT 1`).get() ? bestandenTeHalen() : null),
+  gdrive: () => (db.prepare(`SELECT 1 FROM gdrive_bron b WHERE ${OPSLAG} LIMIT 1`).get() ? bestandenTeHalen() : null),
   bijhouden: () => (db.prepare("SELECT 1 FROM bijhouden_plek WHERE aan = 1 LIMIT 1").get() ? 0 : null),
   fototekst: inRij("media_jobs"),
   scans: inRij("file_text"),
@@ -53,7 +56,7 @@ const FOUT: Partial<Record<Taak, () => string | null>> = {
   import: () => (db.prepare("SELECT error FROM import_jobs WHERE status = 'paused' ORDER BY updated DESC LIMIT 1").pluck().get() as string | undefined) ?? null,
   mailkopie: () => koppelt().map((b) => stand(b.id).error).find(Boolean) ?? null,
   gmail: () => readStatus().error,
-  gdrive: () => (db.prepare(`SELECT COALESCE(k.fout, b.fout) AS f FROM gdrive_bron b JOIN koppelingen k ON k.id = b.koppeling_id WHERE (b.aan = 1 OR ${LATEN}) AND f IS NOT NULL LIMIT 1`).pluck().get() as string | undefined) ?? null,
+  gdrive: () => (db.prepare(`SELECT COALESCE(k.fout, b.fout) AS f FROM gdrive_bron b JOIN koppelingen k ON k.id = b.koppeling_id WHERE ${OPSLAG} AND f IS NOT NULL LIMIT 1`).pluck().get() as string | undefined) ?? null,
   bijhouden: () => (db.prepare("SELECT COALESCE(k.fout, b.fout) AS f FROM bijhouden_bron b JOIN koppelingen k ON k.id = b.koppeling_id WHERE b.gekozen = 1 AND f IS NOT NULL LIMIT 1").pluck().get() as string | undefined) ?? null,
 };
 /** Wat niet binnen een paar tellen uit zichzelf begint. De rest kijkt elke tien seconden of er werk is. */

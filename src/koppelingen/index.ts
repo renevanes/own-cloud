@@ -16,7 +16,7 @@ import { runtime } from "../cluster/runtime.js";
 import { isNotLeader } from "../cluster/fence.js";
 import { registreerSoort } from "../meldingen/soorten.js";
 import { registreerVertrek } from "../vertrek/index.js";
-import { stuur, stuurStroom, veiligAdres } from "../veiligophalen.js";
+import { stuur, stuurIn, stuurStroom, veiligAdres } from "../veiligophalen.js";
 import { zorgToegang } from "./aanmelden.js";
 import { trekAllesIn } from "./intrekken.js";
 import { type Soort, type Velden, type Dienst, dienst, fout, type Rij, veldenVan, type Koppeling, afgewezen } from "./basis.js";
@@ -42,11 +42,11 @@ export const rijenVan = (userId: number) => db.prepare("SELECT * FROM koppelinge
 /** Wat deze persoon heeft ingesteld, eigen koppelingen eerst. Zonder geheimen. */
 export const koppelingenVan = (userId: number, soort?: Soort) => rijenVan(userId).flatMap((r) => {
   const d = dienst(r.dienst);
-  return d && (!soort || d.soort === soort) ? [{ id: r.id, dienst: d.id, soort: d.soort, naam: r.naam, fout: r.fout, vanMij: r.user_id === userId }] : [];
+  return d && !d.verborgen && (!soort || d.soort === soort) ? [{ id: r.id, dienst: d.id, soort: d.soort, naam: r.naam, fout: r.fout, vanMij: r.user_id === userId }] : [];
 });
 
 /** Voor "Wie heeft toegang": alles in deze cloud, ook van diensten die deze versie niet meer kent. */
-export const alleKoppelingen = () => (db.prepare("SELECT * FROM koppelingen ORDER BY gemaakt, id").all() as Rij[]).map((r) => ({ id: r.id, user_id: r.user_id, naam: r.naam, soort: dienst(r.dienst)?.soort ?? null, gedeeld: !!r.gedeeld, werkt: !r.fout }));
+export const alleKoppelingen = () => (db.prepare("SELECT * FROM koppelingen ORDER BY gemaakt, id").all() as Rij[]).filter((r) => !dienst(r.dienst)?.verborgen).map((r) => ({ id: r.id, user_id: r.user_id, naam: r.naam, soort: dienst(r.dienst)?.soort ?? null, gedeeld: !!r.gedeeld, werkt: !r.fout }));
 
 // ───────── Gebruiken ─────────
 
@@ -61,6 +61,8 @@ export function maak(id: string, d: Dienst, velden: Velden, na?: (status: number
   };
   return { id, dienst: d, velden, async stroom(url, kop) {
     const r = await stuurStroom((await naar(url)).href, { kop: { ...kop, ...d.kop?.(velden) } }); na?.(r.status); return r;
+  }, async breng(url, inhoud, kop) {
+    const r = await stuurIn((await naar(url)).href, inhoud, { ...kop, ...d.kop?.(velden) }); na?.(r.status); return r;
   }, async haal(url, o = {}) {
     const u = await naar(url);
     const inhoud = o.json !== undefined ? JSON.stringify(o.json) : o.formulier ? new URLSearchParams(o.formulier).toString() : o.inhoud;
