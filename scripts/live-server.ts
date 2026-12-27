@@ -4,17 +4,19 @@
  *
  *   UPCLOUD_TOKEN=… npm run live-server -- upcloud [regio]
  *   HCLOUD_TOKEN=…  npm run live-server -- hetzner [regio]
- *   (ook aws, azure, google, transip en leaseweb; variabelen zoals in scripts/live-check.ts)
+ *   (ook elke andere aanbieder met servers; variabelen zoals in scripts/live-check.ts)
  *
  * Stappen: oude testservers (label cluster=live-test) opruimen → kleinste formaat kiezen → server maken met dezelfde
- * code als de console (adapter.create) → wachten tot hij opstart (poort 22; bij AWS, Azure, Google, TransIP en Leaseweb staat die dicht en start
+ * code als de console (adapter.create) → wachten tot hij opstart (poort 22; bij AWS, Azure, Google en alles met OpenStack staat die dicht en start
  * het opstartscript een lege webserver op poort 80) → weghalen (adapter.destroy) →
  * controleren dat hij weg is. Weghalen gebeurt altijd, ook als een stap misgaat. Geheimen worden nooit afgedrukt.
  * Draait ook als GitHub Action "Live-test bij een aanbieder" (.github/workflows/live-test.yml).
  */
 import net from "node:net";
 import { getAdapter } from "../src/cluster/adapters.js";
+import { OpenStackProvider } from "../src/cluster/adapters/openstack.js";
 import type { Provider } from "../src/cluster/adapters/types.js";
+import { uitOmgeving } from "./live-inlog.js";
 
 const env = (k: string) => process.env[k]?.trim() || "";
 const fieldsFor: Record<string, () => Record<string, string> | null> = {
@@ -32,7 +34,7 @@ const log = (s: string) => console.log(`[${Math.round((Date.now() - t0) / 1000)}
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
 const id = process.argv[2] ?? "upcloud";
-const fields = fieldsFor[id]?.();
+const fields = fieldsFor[id] ? fieldsFor[id]() : uitOmgeving(id);
 const adapter = getAdapter(id);
 if (!adapter?.servers || !fields) {
   console.log(`${id}: onbekend of geen sleutel gezet (zie bovenaan scripts/live-server.ts)`);
@@ -41,7 +43,7 @@ if (!adapter?.servers || !fields) {
 const region = process.argv[3] || adapter.servers.regions[0].id;
 
 /** Welke poort laat zien dat de server draait. */
-const PORT = ["aws", "azure", "google", "transip", "leaseweb"].includes(id) ? 80 : 22;
+const PORT = ["aws", "azure", "google"].includes(id) || adapter.servers.create(fields) instanceof OpenStackProvider ? 80 : 22;
 const SCRIPT = PORT === 80 ? "systemd-run --unit=live-test python3 -m http.server 80 --directory /var/empty" : "echo eigen-cloud-live-test";
 
 function reachable(ip: string, ms = 4000): Promise<boolean> {

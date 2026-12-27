@@ -1,7 +1,8 @@
 /** De stappen van het opzetten: herstelsleutel, opslag, servers en starten. */
 import { europeMap } from "/shared/europe.js";
 import { icoon } from "/shared/iconen.js";
-import { merkKnop } from "/shared/soevereiniteit.js";
+import { merkKnop, zoekWoorden } from "/shared/soevereiniteit.js";
+import { zoekLijst } from "/shared/zoeklijst.js";
 import { $, api, busy, checkButton, checkItems, DEVICE, esc, eur, fieldInputs, FLAGS, formMsg, root } from "./basis.js";
 import { storeFields, wireStoreFields } from "./beginnen.js";
 import { renderDash } from "./dashboard.js";
@@ -229,14 +230,18 @@ function stepStores() {
   $("#nx").onclick = () => go("servers");
 }
 
+/** Wat je zocht en op welke bladzijde je was, ook nadat je een aanbieder koppelde. */
+const zoekServers = {};
+
 async function stepServers() {
-  const offers = state.offers.servers;
+  // Wat je al koppelde staat bovenaan.
+  const offers = [...state.offers.servers].sort((a, b) => Number(!!config.providers[b.id]) - Number(!!config.providers[a.id]));
   const { presets, chosen } = await api("/api/presets");
   root.innerHTML = wizardShell("servers", `
     <h1>Servers</h1>
     <p class="lead">Koppel één of meer aanbieders en kies daarna hoe je cloud verspreid wordt.</p>
     <h2 class="alleen-tel">Aanbieders koppelen</h2>
-    <ul class="items">${offers.map((o) => `<li><span class="flag" title="Rechtsgebied">${FLAGS[o.home] ?? ""}</span>
+    <ul class="items" id="aanbod">${offers.map((o) => `<li data-zoek="${esc([zoekWoorden(o.id), ...o.regions.map((r) => r.city)].join(" "))}"><span class="flag" title="Rechtsgebied">${FLAGS[o.home] ?? ""}</span>
       <b>${esc(o.name)} ${merkKnop(o.id)}</b><span class="sub">${esc(o.owner)} <span class="alleen-pc">· servers in ${[...new Set(o.regions.map((r) => `${FLAGS[r.country] ?? ""} ${r.city}`))].map(esc).join(", ")}</span><span class="alleen-tel">· ${[...new Set(o.regions.map((r) => FLAGS[r.country] ?? r.country))].map(esc).join(" ")}</span></span>
       <span class="end">${config.providers[o.id] ? `<span class="muted">${icoon("vink", "klein")} gekoppeld</span> ${checkButton("servers", o.id, o.name, "#linkForm")} <button class="link" data-unlink="${o.id}">Loskoppelen</button>` : `<button class="btn" data-link="${o.id}">Koppelen</button>`}</span></li>`).join("")}</ul>
     <div id="linkForm"></div>
@@ -249,6 +254,7 @@ async function stepServers() {
     <p class="muted"><small>Plus opslagkosten (meestal enkele euro's per maand). Twee data-servers houden elkaar bij; de witness beslist mee bij een storing.</small></p>
     <p class="msg" id="pmsg"></p>
     <div class="next"><button class="btn primary" id="nx" ${chosen ? "" : "disabled"}>Verder</button></div>`);
+  zoekLijst($("#aanbod"), { per: 6, onthoud: zoekServers });
   vouw($(".pane"), "h2", { open: Object.keys(config.providers).length ? 1 : 0 });
   root.onclick = async (e) => {
     const link = e.target.dataset?.link, unlink = e.target.dataset?.unlink, preset = e.target.closest?.("[data-preset]")?.dataset.preset;

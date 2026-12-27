@@ -53,9 +53,10 @@ export function aanbiederRoutes(app: FastifyInstance, kern: () => ClusterService
     if (id) void prijzenOpnieuw(svc, id).catch((err) => console.error("prijzen:", (err as Error).message));
   }
   async function wijzig(id: string, doe: (x: Aanpassing, svc: ClusterService) => void) {
-    const { svc } = kies(id), e = eigenVan(svc);
-    doe((e.aanpassing[id] ??= {}), svc);
-    await bewaar(svc, e, id);
+    // De naam van de aanbieder die we kennen, niet wat er in het verzoek stond.
+    const { svc, a } = kies(id), e = eigenVan(svc);
+    doe((e.aanpassing[a.id] ??= {}), svc);
+    await bewaar(svc, e, a.id);
     return { ok: true };
   }
   /** Staat er op deze plek nu iets, of wil je cloud er iets neerzetten? */
@@ -196,9 +197,9 @@ export function aanbiederRoutes(app: FastifyInstance, kern: () => ClusterService
   // ───────── Opslag koppelen als extra back-up ─────────
 
   // Onder /api/security: verzoeken daar komen niet in het verzoekenlogboek (operations.ts), ook niet als hash.
-  app.put<{ Params: { id: string }; Body: { plek: string; adres?: string; toegang: string; geheim: string; bucket?: string; password: string; code?: string } }>("/api/security/clouds/:id/opslag", {
+  app.put<{ Params: { id: string }; Body: { plek: string; adres?: string; toegang?: string; geheim?: string; bucket?: string; password: string; code?: string } }>("/api/security/clouds/:id/opslag", {
     preHandler: requireOwner, bodyLimit: 16 * 1024,
-    schema: { body: object({ plek: string(64), adres: string(300), toegang: string(300), geheim: string(1000), bucket: string(63), password: string(1024), code: string(100) }, ["plek", "toegang", "geheim", "password"]) },
+    schema: { body: object({ plek: string(64), adres: string(300), toegang: string(300), geheim: string(1000), bucket: string(63), password: string(1024), code: string(100) }, ["plek", "password"]) },
   }, async (req) => {
     const { svc, a } = kies(req.params.id), b = req.body, r = a.storage?.regions.find((x) => x.id === b.plek);
     const tweede = metWachtwoord(req);
@@ -208,11 +209,14 @@ export function aanbiederRoutes(app: FastifyInstance, kern: () => ClusterService
     if (oud && !oud.uitApp) throw fout(409, "Deze opslag is al gekoppeld bij Beheer. Wijzig hem daar.");
     const endpoint = b.adres?.trim() ? opslagAdres(b.adres) : oud?.endpoint ?? r.endpoint, bucket = b.bucket?.trim() || oud?.bucket || `${svc.cfg.cluster}-backup-${crypto.randomBytes(3).toString("hex")}`;
     if (!endpoint) throw fout(400, "Vul het adres van de opslag in.");
-    if (!b.toegang.trim() || !b.geheim.trim()) throw fout(400, "Vul de toegangssleutel en de geheime sleutel in.");
+    const inlog = svc.cfg.providers[a.id], vanzelf = !b.toegang?.trim() && !b.geheim?.trim() && !!inlog && !!a.storage!.maakSleutel;
+    if (!vanzelf && (!b.toegang?.trim() || !b.geheim?.trim())) throw fout(400, "Vul de toegangssleutel en de geheime sleutel in.");
     if (!/^[a-z0-9][a-z0-9.-]{1,61}[a-z0-9]$/.test(bucket)) throw fout(400, "De naam van de bucket kan niet. Gebruik kleine letters, cijfers en streepjes.");
     if (svc.cfg.stores.some((s) => s.name !== naam && s.endpoint === endpoint && s.bucket === bucket)) throw fout(409, "Deze bucket is al gekoppeld.");
     tweede();
-    const store: StoreConfig = { name: naam, type: "s3", purpose: "backup", country: r.country, endpoint, region: r.id, bucket, accessKey: b.toegang.trim(), secretKey: b.geheim.trim(), uitApp: true };
+    let sleutel = { toegang: b.toegang?.trim() ?? "", geheim: b.geheim?.trim() ?? "" };
+    if (vanzelf) try { sleutel = await a.storage!.maakSleutel!(inlog); } catch (e) { throw fout(400, `Je cloud kan de sleutels niet zelf maken. ${zegt(e)}`); }
+    const store: StoreConfig = { name: naam, type: "s3", purpose: "backup", country: r.country, endpoint, region: r.id, bucket, accessKey: sleutel.toegang, secretKey: sleutel.geheim, uitApp: true };
     const stappen = await prepareStore(store), mis = stappen.find((s) => !s.ok && !/Versiebeheer|Onveranderbaar/.test(s.label));
     if (mis) throw fout(400, `Dit lukt nog niet: ${mis.label}${mis.detail ? ` (${zegt(mis.detail)})` : ""}. Er is niets gekoppeld.`);
     await svc.linkBackup(store);
