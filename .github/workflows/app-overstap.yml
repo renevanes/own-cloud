@@ -21,7 +21,7 @@ jobs:
   proef:
     if: github.event_name == 'pull_request'
     runs-on: ubuntu-24.04
-    timeout-minutes: 40
+    timeout-minutes: 15   # duurt normaal 3 tot 5 minuten; soms loopt een nagebootste telefoon vast en dan houdt hij een machine bezet
     strategy:
       fail-fast: false
       matrix:
