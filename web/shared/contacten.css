@@ -60,6 +60,9 @@
 .contact-rijen a.icoonknop { color: var(--accent); }
 .contact-rijen.zonder-rondje .feature-list [data-edit] { grid-template-columns: minmax(0, 1fr); }
 .contact-rijen.zonder-rondje [data-edit] > :is(b, small) { grid-column: 1; }
+/* Een groot adresboek: wat niet in beeld is, tekent de browser pas als je erheen schuift. */
+.contact-rijen.veel .feature-list { content-visibility: auto; contain-intrinsic-size: auto calc(var(--aantal) * var(--rij, 87px)); }
+.contact-rijen.compact { --rij: 51px; }
 /* Een letter staat vooraan naast de eerste, zodat hij geen regel kost, en blijft in beeld zolang je langs die letter schuift. */
 .contact-rijen.met-letter section { display: grid; grid-template-columns: 20px minmax(0, 1fr); column-gap: 4px; align-items: start; }
 .contact-rijen.met-letter h3 { position: sticky; top: 0; padding: 34px 0 0; font-size: 15px; }

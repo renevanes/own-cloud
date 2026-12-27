@@ -50,6 +50,14 @@ test("zelf kiezen: op achternaam, naam omgedraaid, per groep, tegels en een ande
   await zet(page, { kopjes: null, vorm: null, letterbalk: "nee", bladeren: "alles" }); await page.reload(); await expect(rijen(page)).toHaveCount(MENSEN.length); await expect(page.locator(".contact-letters")).toBeHidden(); await expect(page.locator(".contact-pager")).toBeHidden();
 });
 
+for (const breed of [390, 1280]) test(`een groot adresboek: de letter komt precies bovenaan (${breed})`, async ({ page }) => {
+  await page.route("**/api/contacts", (r) => r.fulfill({ json: Array.from({ length: 1500 }, (_, i) => ({ id: `c${i}`, name: `${String.fromCharCode(65 + i % 26)}naam ${i}`, email: `p${i}@x.test`, phone: "", revision: 1, updated: i })) }));
+  for (const vorm of ["lijst", "tegels"]) {
+    await zet(page, { bladeren: "alles", vorm }); if (vorm === "lijst") await open(page, breed, { bladeren: "alles", vorm }); else await page.reload(); await expect(rijen(page)).toHaveCount(1500);
+    for (const l of ["T", "C", "Y"]) { await letter(page, l).click(); await expect.poll(() => page.evaluate((x) => { const s = [...document.querySelectorAll("#contactList section")].find((e) => e.querySelector("h3")!.textContent === x)!; return Math.abs(Math.round(s.getBoundingClientRect().top - document.querySelector("#tab-contacten")!.getBoundingClientRect().top)); }, l), `${vorm} ${l}`).toBeLessThan(6); }
+  }
+});
+
 test("op de computer: zoeken in de lijst, en een letter schuift erheen", async ({ page }) => {
   await open(page, 1280, { ruimte: "compact" }); await expect(rijen(page)).toHaveCount(MENSEN.length); await letter(page, "T").click(); await expect(namen(page).filter({ hasText: "Tim Schouten" })).toBeInViewport(); await expect(namen(page).first()).not.toBeInViewport();
   await page.locator(".contact-bar input").fill("bakker"); await expect(rijen(page)).toHaveCount(1); await expect(page.locator(".contact-letters")).toBeHidden(); await page.locator(".contact-bar input").fill("niemand"); await expect(rijen(page)).toHaveText("Niets gevonden.");
