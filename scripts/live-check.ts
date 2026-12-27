@@ -15,6 +15,7 @@
  *   OVH_APP_KEY, OVH_APP_SECRET, OVH_CONSUMER_KEY [, OVH_PROJECT]   OVHcloud (servers met OVH_PROJECT, en DNS)
  *   TRANSIP_PROJECT, TRANSIP_USERNAME, TRANSIP_PASSWORD   TransIP (servers)
  *   LEASEWEB_CUSTOMER, LEASEWEB_PROJECT, LEASEWEB_USERNAME, LEASEWEB_PASSWORD   Leaseweb (servers)
+ *   <AANBIEDER>_<VELD>, zoals IONOS_TOKEN of CYSO_APP_ID en CYSO_APP_SECRET   elke andere aanbieder met servers (scripts/live-inlog.ts)
  *   AWS_ACCESS_KEY_ID, AWS_SECRET_ACCESS_KEY       Amazon Web Services (servers)
  *   AZURE_TENANT_ID, AZURE_CLIENT_ID, AZURE_CLIENT_SECRET, AZURE_SUBSCRIPTION_ID   Microsoft Azure (servers)
  *   GOOGLE_SERVICE_ACCOUNT                         Google Cloud: inhoud van het sleutelbestand (servers)
@@ -24,8 +25,9 @@
  *
  * Exitcode 1 als er een controle met ✗ is (of een formatenlijst niet op te halen is).
  */
-import { getAdapter } from "../src/cluster/adapters.js";
+import { adapters, getAdapter } from "../src/cluster/adapters.js";
 import { checkStorage, type KeyCheck } from "../src/cluster/adapters/check.js";
+import { uitOmgeving } from "./live-inlog.js";
 
 const env = (k: string) => process.env[k]?.trim() || "";
 const domain = env("DOMAIN");
@@ -44,6 +46,7 @@ const accounts: Record<string, () => Record<string, string> | null> = {
   google: () => env("GOOGLE_SERVICE_ACCOUNT") ? { serviceAccount: env("GOOGLE_SERVICE_ACCOUNT") } : null,
   desec: () => env("DESEC_TOKEN") ? { token: env("DESEC_TOKEN") } : null,
 };
+for (const a of adapters()) if (a.servers && !a.testOnly && !accounts[a.id]) accounts[a.id] = () => uitOmgeving(a.id);
 
 let failed = false;
 const mark = (ok: boolean | null) => (ok === true ? "✓" : ok === false ? "✗" : "?");

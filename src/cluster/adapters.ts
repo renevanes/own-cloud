@@ -13,6 +13,10 @@ import { exoscale } from "./adapters/exoscale.js";
 import { ovh } from "./adapters/ovh.js";
 import { transip } from "./adapters/transip.js";
 import { leaseweb } from "./adapters/leaseweb.js";
+import { binero, cyso, elastx, infomaniak, leafcloud, safespring, syseleven } from "./adapters/openstackaanbieders.js";
+import { ionos } from "./adapters/ionos.js";
+import { akamai, cloudscale, digitalocean, vultr } from "./adapters/restaanbieders.js";
+import { backblaze, clevercloud, contabo, cubbit, impossible, intercolo, outscale, stackit, storadera, tcloud, wasabi } from "./adapters/opslagaanbieders.js";
 import { aws } from "./adapters/aws.js";
 import { azure } from "./adapters/azure.js";
 import { google } from "./adapters/google.js";
@@ -24,7 +28,12 @@ import { local } from "./adapters/local.js";
 export type * from "./adapters/types.js";
 
 /** Volgorde = volgorde in de console (en bij gelijke keuze in de verspreidingsvoorstellen). */
-const BUILTIN: ProviderAdapter[] = [desec, scaleway, hetzner, upcloud, exoscale, ovh, transip, leaseweb, aws, azure, google, openprovider, custom, local];
+const BUILTIN: ProviderAdapter[] = [
+  desec, scaleway, hetzner, upcloud, exoscale, ovh, transip, leaseweb,
+  cyso, leafcloud, ionos, syseleven, infomaniak, cloudscale, safespring, elastx, binero,
+  stackit, tcloud, impossible, intercolo, storadera, cubbit, outscale, clevercloud, contabo,
+  aws, azure, google, digitalocean, vultr, akamai, backblaze, wasabi, openprovider, custom, local,
+];
 
 const registry: ProviderAdapter[] = [...BUILTIN];
 

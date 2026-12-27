@@ -29,7 +29,7 @@ import { appDistRoutes } from "./appDist.js";
 import { usersRoutes } from "./usersRoutes.js";
 import { kostenRoutes } from "./kosten.js";
 import { beleidRoutes } from "./beleid/index.js";
-import { domeinRoutes } from "./domeinen/routes.js";
+import { domeinRoutes } from "./domeinen/routes.js"; import { mailprogrammas } from "./mailprogramma/index.js";
 import { vertrekRoutes } from "./vertrek/overdracht.js";
 import { eigenaarRoutes } from "./eigenaar/index.js";
 import { gebruikscijferRoutes } from "./cijfers/index.js";
@@ -170,8 +170,8 @@ const here = path.dirname(fileURLToPath(import.meta.url));
 
 /** Zelfde regel als in de app (android/app Assets.java, KLUIS_CSP). */
 const KLUIS_CSP = "default-src 'none'; script-src 'self' 'wasm-unsafe-eval'; worker-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; media-src blob:; font-src 'self' data:; connect-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'";
-/** Een vraag aan de assistent wijzigt niets: er valt dus niets te bevestigen of op te slaan. */
-const ALLEEN_LEZEN = /^\/api\/assistent\/(?:vraag|antwoord|spraak)(?:\?|$)/;
+/** Een vraag aan de assistent, of van Outlook naar de instellingen, wijzigt niets: er valt dus niets te bevestigen of op te slaan. */
+const ALLEEN_LEZEN = /^\/(?:api\/assistent\/(?:vraag|antwoord|spraak)|autodiscover\/autodiscover\.xml)(?:\?|$)/i;
 
 export async function buildApp() {
   const app = Fastify({ rewriteUrl, logger: process.env.NODE_ENV === "production", bodyLimit: 60 * 1024 * 1024, trustProxy: ["loopback", "linklocal", "uniquelocal"],
@@ -293,7 +293,7 @@ export async function buildApp() {
   await app.register(async (s) => uitbreidingRoutes(s));
   await app.register(async (s) => vertrekRoutes(s));
   await app.register(async (s) => eigenaarRoutes(s));
-  await app.register(async (s) => domeinRoutes(s));
+  await app.register(async (s) => domeinRoutes(s)); await app.register(mailprogrammas);
   await app.register(async (s) => beleidRoutes(s));
   await app.register(async (s) => bewakingRoutes(s)); await app.register(async (s) => achtergrondRoutes(s)); await app.register(async (s) => zekerheidRoutes(s)); await app.register(async (s) => versleutelingRoutes(s)); await app.register(async (s) => thuiskopieRoutes(s));
   await app.register(async (s) => accountSecurityRoutes(s));

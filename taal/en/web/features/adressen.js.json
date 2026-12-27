@@ -30,5 +30,8 @@
   "Zet deze regel bij de beheerder van je domein en kijk daarna of hij er staat. Dat kan een uur duren.": "Add this record at your domain provider and then check whether it is there. That can take an hour.",
   "Voor mail horen deze regels in de DNS. Heb je daar nu mail bij een ander, dan stopt die zodra je de regel voor ontvangen verandert.": "Mail needs these records in the DNS. If you have mail elsewhere on this domain, it stops as soon as you change the record for receiving.",
   "De code staat er nog niet. Probeer het later opnieuw.": "The code is not there yet. Try again later.",
-  "Dit domein weghalen uit je cloud?": "Remove this domain from your cloud?"
+  "Dit domein weghalen uit je cloud?": "Remove this domain from your cloud?",
+  "Outlook stelt zichzelf in": "Outlook sets itself up",
+  "Thunderbird stelt zichzelf in": "Thunderbird sets itself up",
+  "Deze mag je overslaan. Zonder vul je de servers in een mailprogramma één keer zelf in.": "You may skip these. Without them you enter the servers in a mail program yourself once."
 }
