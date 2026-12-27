@@ -35,7 +35,7 @@ function machine(o: Partial<ScriptOpts> & { rol: ScriptOpts["rol"] }, nep: Recor
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), "eigenscript-")), bin = path.join(dir, "bin"), opt = path.join(dir, "opt"), log = path.join(dir, "log"), sys = path.join(dir, "systemd");
   for (const d of [bin, opt, sys]) fs.mkdirSync(d); fs.writeFileSync(log, "");
   const schrijf = 'echo "$(basename "$0") $*" >> "$LOG"\n';
-  const alle: Record<string, string> = { id: "echo 0", uname: '[ "$1" = -s ] && echo Linux || echo x86_64', "apt-get": schrijf, docker: schrijf, systemctl: schrijf, timedatectl: schrijf, sleep: "", ss: "", awk: 'case "$*" in *MemTotal*) echo 3900;; *) echo 90;; esac',
+  const alle: Record<string, string> = { id: "echo 0", uname: '[ "$1" = -s ] && echo Linux || echo x86_64', "apt-get": schrijf, docker: schrijf, systemctl: schrijf, timedatectl: schrijf, sleep: "", ss: "", awk: 'case "$*" in *MemTotal*) echo 3900;; *) echo 90;; esac', dpkg: "echo amd64", findmnt: "echo /dev/sda1",
     ufw: `${schrijf}[ "$1" = status ] && echo "Status: active"; true`, curl: `${schrijf}while [ $# -gt 0 ]; do [ "$1" = -o ] && echo geheim > "$2"; shift; done; case "$(tail -1 "$LOG")" in *stand*) echo "klaar|Klaar.";; esac`, ...nep };
   for (const [n, s] of Object.entries(alle)) fs.writeFileSync(path.join(bin, n), `#!/bin/bash\n${s}\n`, { mode: 0o755 });
   vooraf?.(opt);
@@ -62,10 +62,26 @@ test("het script zet de cloud klaar en laat de rest van de machine met rust", ()
   assert.equal(g.code, 0, g.tekst + g.fout); assert.doesNotMatch(g.lees("docker-compose.yml")!, /eigen-caddy/); assert.doesNotMatch(g.log, /ufw allow 443|eigen-caddy/); assert.equal(g.lees("data/Caddyfile"), null);
 });
 
+const PI = '[ "$1" = -s ] && echo Linux || echo aarch64', OP_PI = { uname: PI, dpkg: "echo arm64" };
+test("een Raspberry Pi: hetzelfde script, en het image voor zijn eigen soort processor", () => {
+  const r = machine({ rol: "hoofd" }, { ...OP_PI, findmnt: "echo /dev/mmcblk0p2" });
+  assert.equal(r.code, 0, r.tekst + r.fout); assert.equal(r.fout, ""); assert.match(r.tekst, /Let op: alles komt op een geheugenkaartje/); assert.match(r.log, /docker pull -q ghcr\.io\/x\/eigen-cloud@sha256:1\n/);
+  assert.doesNotMatch(machine({ rol: "hoofd" }, OP_PI).tekst, /geheugenkaartje/); assert.doesNotMatch(machine({ rol: "getuige" }, { ...OP_PI, findmnt: "echo /dev/mmcblk0p2" }).tekst, /geheugenkaartje/);
+  // De kopie in de eigen opslag is voor Intel en AMD. Een ARM-machine haalt dezelfde versie elders en noemt hem hetzelfde.
+  const kopie = { rol: "reserve" as const, app: "eigen-cloud:1.5", caddy: "eigen-caddy:1.5", appUrl: "https://opslag/app.tgz", caddyUrl: "https://opslag/caddy.tgz", register: { app: "ghcr.io/x/eigen-cloud@sha256:5", caddy: "ghcr.io/x/eigen-caddy@sha256:6" } };
+  const arm = machine(kopie, OP_PI); assert.equal(arm.code, 0, arm.tekst + arm.fout); assert.doesNotMatch(arm.log, /opslag\/app|docker load/);
+  assert.match(arm.log, /docker pull -q ghcr\.io\/x\/eigen-cloud@sha256:5\ndocker tag ghcr\.io\/x\/eigen-cloud@sha256:5 eigen-cloud:1\.5\ndocker pull -q ghcr\.io\/x\/eigen-caddy@sha256:6\ndocker tag \S+ eigen-caddy:1\.5\n/);
+  const pc = machine(kopie, { gunzip: "cat" }); assert.equal(pc.code, 0, pc.tekst + pc.fout); assert.match(pc.log, /opslag\/app\.tgz/); assert.match(pc.log, /docker load/); assert.doesNotMatch(pc.log, /docker (pull|tag)/);
+  // Een cloud met een zelfgebouwd image heeft er geen voor ARM: dan een duidelijke fout, en niets gestart.
+  const zelf = machine({ ...kopie, register: { app: "eigen-cloud:latest" } }, OP_PI); assert.equal(zelf.code, 1); assert.match(zelf.tekst, /Downloaden lukte niet/); assert.doesNotMatch(zelf.log, /compose up/);
+});
+
 test("het script weigert een machine die het niet kan, met uitleg en zonder iets te installeren", () => {
   const nee = (nep: Record<string, string>, tekst: RegExp, vooraf?: (opt: string) => void) => { const r = machine({ rol: "reserve" }, nep, vooraf); assert.equal(r.code, 1, r.tekst); assert.match(r.tekst, tekst); assert.doesNotMatch(r.log, /docker (pull|compose up)/); };
   nee({ id: "echo 1000" }, /sudo/);
-  nee({ uname: '[ "$1" = -s ] && echo Linux || echo aarch64' }, /ARM/);
+  nee({ uname: '[ "$1" = -s ] && echo Linux || echo armv7l' }, /64-bits versie van Raspberry Pi OS/);
+  nee({ uname: PI, dpkg: "echo armhf" }, /64-bits versie/); // een 64-bits kern met een 32-bits systeem eromheen
+  nee({ uname: '[ "$1" = -s ] && echo Darwin || echo arm64' }, /Linux/);
   nee({ awk: 'case "$*" in *MemTotal*) echo 900;; *) echo 90;; esac' }, /minstens 2 GB/);
   nee({ awk: 'case "$*" in *MemTotal*) echo 3900;; *) echo 12;; esac' }, /minstens 25 GB/);
   nee({ ss: 'case "$*" in *:443*) echo LISTEN;; esac' }, /✗ 443\n[\s\S]*al in gebruik/);

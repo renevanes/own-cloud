@@ -45,7 +45,7 @@ export async function uitschrijfRonde() {
   if (aanHetWerk || !magSchrijven()) return;
   aanHetWerk = true;
   try {
-    await haalModel();
+    if (kanHier()) await haalModel();
     for (;;) {
       if (!magSchrijven() || !bruikbaar() || pauze("uitschrijven")) return;
       const m = gekozen()!, wachtend = gesprekken.alles().filter((g) => g.kort.stand === "wacht").sort((a, b) => a.bijgewerkt - b.bijgewerkt);
