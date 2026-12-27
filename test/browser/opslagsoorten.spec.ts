@@ -26,7 +26,7 @@ test("soorten opslag op de telefoon: per soort kiezen, prijzen, uitleg, schakela
   await root.locator('[data-soort="fotos"]').click(); await expect(dlg).toContainText("€ 2,20"); await expect(dlg.locator("[data-na]")).toBeHidden();
   await dlg.locator('input[value="archief"]').check(); await dlg.locator("select").selectOption("365"); await shot("kiezen"); await dlg.locator(".primary").click(); await expect(dlg).toHaveCount(0);
   expect(keuze.fotos).toEqual({ wijze: "archief", dagen: 365 }); expect(keuze.mail.wijze).toBe("profiel"); await expect(root.locator('[data-soort="fotos"]')).toContainText("Archief, na 1 jaar");
-  await blok("Prijzen"); await expect(root).toContainText("€ 0,25"); await expect(root).toContainText("€ 5,00 per 250 GB"); expect(await hoog()).toBeLessThan(1.4); await shot("prijzen");
+  await blok("Prijzen"); await expect(root).toContainText("€ 0,25"); await expect(root).toContainText("€ 5,00 per 250 GB"); await expect.poll(hoog).toBeLessThan(1.4); await shot("prijzen");
   await blok("Waar het nu staat"); await expect(root).toContainText("alleen back-ups"); await shot("stand");
   await blok("Hoe het werkt"); await expect(root).toContainText("vanaf 10 dagen na 360 dagen"); await expect.poll(hoog).toBeLessThan(1.4); await shot("uitleg");
   await blok("Slim bewaren"); page.once("dialog", (d) => void d.dismiss()); await root.locator("input[name=opslagInpakken]").click(); await expect(root.locator("input[name=opslagInpakken]")).not.toBeChecked(); expect(opties.opslagInpakken).toBe(false);
