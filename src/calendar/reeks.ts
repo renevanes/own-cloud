@@ -6,6 +6,7 @@
  */
 import crypto from "node:crypto";
 import type { FastifyInstance } from "fastify";
+import { noteerAgenda } from "../machtigen/agenda.js";
 import { requireAuth, uid } from "../auth.js";
 import { integer, object, string } from "../apiContract.js";
 import { db } from "../db.js";
@@ -94,6 +95,7 @@ export function reeksRoutes(app: FastifyInstance) {
     if (!resourceAccess("calendar", b.calendar_id, me, true)) throw fout("Deze agenda kan je niet wijzigen");
     if (b.end < b.start) throw fout("Eind moet na start liggen");
     validateRecurrence(b.rrule, b.tz); eisKeer(e, b.occurrence);
+    noteerAgenda(e.calendar_id, me);
     return { ok: true, id: db.transaction(() => { const id = wijzig(e, b); ruimteMee(e.id, id); return id; })() };
   });
   /** Zet terug wat DELETE teruggaf (`was`). Alleen in agenda's waarin je mag schrijven, en op dezelfde uid, dus nooit dubbel. */
@@ -109,6 +111,7 @@ export function reeksRoutes(app: FastifyInstance) {
         ruimtesTerug(schrijf({ uid: r.uid, calendar_id: r.calendar_id, title: r.title, description: s(r.description), location: s(r.location), start: r.start, end: r.end, all_day: r.all_day ? 1 : 0, tz: s(r.tz), rrule: s(r.rrule), exdates: JSON.stringify(ex), reminder_min: Number.isInteger(r.reminder_min) ? r.reminder_min : null, user_id: resourceOwner("calendar", r.calendar_id)! }), (r as { ruimtes?: unknown }).ruimtes, me);
       }
     })();
+    for (const k of new Set(req.body.was.map((r) => r.calendar_id))) noteerAgenda(k, me);
     return { ok: true };
   });
 }

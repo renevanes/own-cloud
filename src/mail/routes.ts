@@ -23,6 +23,8 @@ import { labelsOf } from "./labels.js";
 import { IN_BIJLAGE } from "../documenttekst.js";
 import { zoekfilter } from "./zoekfilter.js";
 import { GEEN_BEELD, metBeelden } from "./beelden.js";
+import { isNamens, leestNamens, noteerLezen } from "../machtigen/post.js";
+import { agendaBij } from "../machtigen/agenda.js";
 import { onderteken } from "../ondertekening/kern.js";
 import { metTeam, teamSql, type Keuze } from "../postvakken/team.js";
 
@@ -111,6 +113,7 @@ export function mailRoutes(app: FastifyInstance) {
   });
 
   app.get<{ Querystring: ListQuery }>("/api/mail/messages", async (req) => {
+    noteerLezen(uid(req), persoon(req));
     const boxes = boxesOf(req), limit = Math.min(Number(req.query.limit ?? 50), 200), later = req.query.folder === "snoozed" && !req.query.q;
     // Per postvak apart vragen (dat gaat via de index) en dan samenvoegen: snel genoeg, ook met grote archieven.
     const found = boxes.map((box) => messagesOf(box, req.query, limit, persoon(req)));
@@ -126,6 +129,7 @@ export function mailRoutes(app: FastifyInstance) {
     const me = uid(req);
     const msg = db.prepare("SELECT * FROM messages WHERE id = ? AND user_id = ?").get(req.params.id, me) as Record<string, unknown> | undefined;
     if (!msg) return reply.code(404).send({ error: "Niet gevonden" });
+    const namens = isNamens(me, persoon(req)); noteerLezen(me, persoon(req));
     // Een ander programma dat je mail leest (src/platform) laat hem ongelezen: jij hebt hem nog niet gezien.
     const zelf = !bekijk && !tokenFrom(req)?.startsWith(BINNEN);
     // Of openen genoeg is om hem op gelezen te zetten, kiest iedereen zelf; anders doet het scherm dat later, of jij met de knop.
@@ -143,7 +147,8 @@ export function mailRoutes(app: FastifyInstance) {
     delete msg.user_id;
     msg.security = db.prepare("SELECT status,score,action,details FROM mail_security WHERE message_id=?").get(msg.id) ?? null;
     msg.snoozed_until = db.prepare("SELECT until FROM mail_snooze WHERE message_id = ? AND returned IS NULL").pluck().get(msg.id) ?? null;
-    return { ...msg, ...nieuwsbriefVan(me, msg.id as number, msg.from_addr as string | null), wegwerp: wegwerpVan(me, msg.to_addrs, msg.cc_addrs), is_read: gelezen ? 1 : msg.is_read, contact: isContact(persoon(req), msg.from_addr as string | null), attachments, thread, invite: await inviteFor(msg.id as number, msg.folder as string, me, persoon(req)) };
+    // Afmelden, blokkeren en wegwerpadressen regelt iedereen zelf, dus daar hoort namens een ander geen knop voor.
+    return { ...msg, ...(namens ? {} : { ...nieuwsbriefVan(me, msg.id as number, msg.from_addr as string | null), wegwerp: wegwerpVan(me, msg.to_addrs, msg.cc_addrs) }), is_read: gelezen ? 1 : msg.is_read, contact: isContact(persoon(req), msg.from_addr as string | null), attachments, thread, invite: await inviteFor(msg.id as number, msg.folder as string, me, agendaBij(me, persoon(req))) };
   });
 
   app.patch<{ Params: { id: string }; Body: { folder?: string; is_read?: boolean; is_starred?: boolean } }>("/api/mail/messages/:id", async (req, reply) => {
@@ -164,6 +169,7 @@ export function mailRoutes(app: FastifyInstance) {
       db.prepare("UPDATE messages SET folder = 'trash' WHERE id = ?").run(msg.id);
       return { ok: true, movedToTrash: true };
     }
+    if (isNamens(uid(req), persoon(req))) return reply.code(403).send({ error: "Voorgoed verwijderen kan alleen degene van wie de mail is" });
     wisBerichten([msg.id]);
     return { ok: true, deleted: true };
   });
@@ -197,8 +203,9 @@ export function mailRoutes(app: FastifyInstance) {
 
     let inReplyTo: string | undefined;
     let references: string[] | undefined;
+    const box = uid(req), wie = persoon(req), leest = !isNamens(box, wie) || leestNamens(box, wie);
     if (b.replyToId) {
-      const orig = db.prepare(`SELECT message_id FROM messages WHERE id = ? AND user_id IN (${mijnPostvakken(persoon(req)).join(",")})`).get(b.replyToId) as { message_id: string } | undefined;
+      const orig = db.prepare(`SELECT message_id FROM messages WHERE id = ? AND user_id IN (${[...mijnPostvakken(wie), ...(leest ? [box] : [])].join(",")})`).get(b.replyToId) as { message_id: string } | undefined;
       if (orig?.message_id) { inReplyTo = orig.message_id; references = [orig.message_id]; }
     }
     try {
@@ -212,7 +219,7 @@ export function mailRoutes(app: FastifyInstance) {
       if (wait > 0 && wait < 60_000) setTimeout(() => void processOutbox(outbox.id).catch((e) => console.error("postvak uit:", (e as Error).message)), wait + 20).unref();
       await processOutbox(outbox.id);
       const current = db.prepare("SELECT status,sent_id FROM mail_outbox WHERE id=?").get(outbox.id) as { status: string; sent_id: number | null };
-      return { ok: true, ...(naAntwoord(persoon(req), uid(req), b.replyToId) ? { gearchiveerd: true } : {}), id: current.sent_id, outboxId: outbox.id, status: current.status, queued: current.status !== "sent" };
+      return { ok: true, ...(leest && naAntwoord(wie, box, b.replyToId) ? { gearchiveerd: true } : {}), id: current.sent_id, outboxId: outbox.id, status: current.status, queued: current.status !== "sent" };
     } catch (e) {
       return reply.code((e as { statusCode?: number }).statusCode ?? 502).send({ error: (e as Error).message });
     }

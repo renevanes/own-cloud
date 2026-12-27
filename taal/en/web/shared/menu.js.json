@@ -71,6 +71,9 @@
  "Logboek van de cloud": "Cloud log",
  "Wat er gebeurde en door wie": "What happened and who did it",
  "Rollen, delen en links, en intrekken": "Roles, sharing and links, and withdrawing",
+ "Andere clouds, diensten en programma's": "Other clouds, services and programs",
+ "Andere clouds": "Other clouds",
+ "Delen met iemand die een eigen cloud heeft": "Share with someone who has their own cloud",
  "Alleen, gezin, zelfstandige of bedrijf": "On your own, family, self-employed or business",
  "Soort gebruik": "Type of use",
  "Mijn groepen": "My groups",
@@ -79,7 +82,6 @@
  "Extra onderdelen aan- of uitzetten": "Turn extra parts on or off",
  "Koppelingen": "Connections",
  "Koppelen en uitbreiden": "Connect and extend",
- "Andere diensten en programma's": "Other services and programs",
  "Laat een ander programma bij je gegevens": "Let another program use your data",
  "Seintjes": "Signals",
  "Een ander programma hoort wat er verandert": "Another program hears what changes",
@@ -218,5 +220,10 @@
  "Los van je cloud, ook zonder internet": "Apart from your cloud, also without internet",
  "Ophalen, en in je agenda-app": "Get them, and in your calendar app",
  "Ophalen, en in je contacten-app": "Get them, and in your contacts app",
- "Vanzelf in je cloud, en ruimte vrijmaken": "Into your cloud automatically, and free up space"
+ "Vanzelf in je cloud, en ruimte vrijmaken": "Into your cloud automatically, and free up space",
+ "Namens jou": "On your behalf",
+ "Iemand je mail of agenda laten doen": "Let someone handle your mail or calendar",
+ "Namens een ander mailen": "Mail on behalf of someone",
+ "Iemand je mail laten doen, of andersom": "Let someone handle your mail, or the other way round",
+ "Iemand je agenda laten bijhouden": "Let someone keep your calendar"
 }

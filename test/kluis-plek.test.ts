@@ -137,6 +137,7 @@ test("wat gedeeld is gaat niet vanzelf op slot, en een Kluismap kun je niet dele
   assert.match(ok(await roep("PUT", `/api/kluis/plek/map/${g}`, { kluis: true }), 409).json().error, /wordt gedeeld/); assert.equal((await json("GET", `/api/kluis/naast/bestand/${p}`)).gedeeld, true);
   const m = await map("Geheim"), sub = await map("Diep", m), boven = await map("Boven"); await kluismap(m);
   for (const id of [m, sub]) assert.match(ok(await deel(id), 409).json().error, /hoort in je Kluis/);
+  await json("PUT", "/api/gebruik", { soort: "bedrijf" }); assert.match(ok(await roep("POST", "/api/team/akkoord", { bestand: await bestand("contract.txt", "c", sub), wie: [leden[0].id] }), 409).json().error, /hoort in je Kluis/);
   // Er een map omheen delen, of hem in een gedeelde map zetten: ook niet.
   ok(await roep("PATCH", `/api/bestanden/${m}`, { map: boven })); ok(await deel(boven), 409); assert.match(ok(await roep("PATCH", `/api/bestanden/${m}`, { map: g }), 409).json().error, /die je deelt/);
   // Ook niet langs een omweg: via de map op je computer, of bij verplaatsen naar een andere omgeving.

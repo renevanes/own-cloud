@@ -11,7 +11,6 @@ import android.os.Looper;
 import android.provider.MediaStore;
 import android.view.WindowManager;
 import android.webkit.JavascriptInterface;
-import android.webkit.PermissionRequest;
 import android.webkit.ValueCallback;
 import android.webkit.WebChromeClient;
 import android.webkit.WebResourceRequest;
@@ -43,7 +42,6 @@ public final class KluisActivity extends Scherm {
     private static final String PAGE = Assets.ORIGIN + "/kluis/";
 
     private WebView web;
-    private final Toestemming toestemming = new Toestemming(this, Assets::ours);
     private final Handler main = new Handler(Looper.getMainLooper());
     /** Eén tegelijk: de delen van een bestand komen zo in de goede volgorde op de telefoon. */
     private final ExecutorService files = Executors.newSingleThreadExecutor();
@@ -76,10 +74,6 @@ public final class KluisActivity extends Scherm {
             @Override public boolean shouldOverrideUrlLoading(WebView v, WebResourceRequest r) { return !r.getUrl().toString().startsWith(PAGE); }
         });
         web.setWebChromeClient(new WebChromeClient() {
-            // Slaappraat luistert mee zolang je dat scherm open hebt.
-            @Override public void onPermissionRequest(PermissionRequest r) { main.post(() -> toestemming.vraag(r)); }
-            @Override public void onPermissionRequestCanceled(PermissionRequest r) { main.post(() -> toestemming.ingetrokken(r)); }
-
             @Override public boolean onShowFileChooser(WebView v, ValueCallback<Uri[]> cb, FileChooserParams params) {
                 if (fileCallback != null) fileCallback.onReceiveValue(null);
                 fileCallback = cb;
@@ -128,12 +122,6 @@ public final class KluisActivity extends Scherm {
         pool.shutdown();
         web.destroy();
         super.onDestroy();
-    }
-
-    @Override
-    public void onRequestPermissionsResult(int req, String[] perms, int[] results) {
-        super.onRequestPermissionsResult(req, perms, results);
-        toestemming.antwoord(req);
     }
 
     @Override

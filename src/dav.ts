@@ -21,6 +21,7 @@ import { boekVan, contactAccessSql, contactWeg, magWijzigen, mijnBoeken, zetInBo
 import { bronNaar, opTelefoon } from "./contacten/bron.js";
 import { heeftFoto, MAX_FOTO, metFoto, zonderGroteFoto } from "./contacten/foto.js";
 import { achternaamVan, dagVan, detailsVan, metDetails, SOORTEN, type Details } from "./contacten/kaart.js";
+import { noteerAgenda } from "./machtigen/agenda.js";
 import { resourceAccess, resourceOwner } from "./delen/toegang.js";
 import { stopDelen } from "./delen/stoppen.js";
 
@@ -243,6 +244,7 @@ export async function davRoutes(app: FastifyInstance) {
           db.prepare("DELETE FROM dav_resources WHERE calendar_id=? AND filename=?").run(cal, filename);
         } else contactWeg(resource.id);
       })();
+      if (isCalendar) noteerAgenda(cal!, user.id);
       return reply.code(204).send();
     }
     if (resource && !req.headers["if-match"]) return reply.code(428).send("Gebruik If-Match om een gewijzigd bestand te bewaren");
@@ -264,6 +266,7 @@ export async function davRoutes(app: FastifyInstance) {
         db.prepare("INSERT INTO dav_resources VALUES (?,?,?,?,?,?,?) ON CONFLICT(id) DO UPDATE SET data=excluded.data,etag=excluded.etag,updated=excluded.updated")
           .run(mapping, owner, cal, filename, body, etag(body), Date.now());
       })();
+      noteerAgenda(cal!, user.id);
     } else {
       const parsed = parseVCard(body, filename.slice(0, -4));
       if (resources.some((r) => { const kaart = r.filename === filename ? undefined : r.data(); return kaart !== undefined && parseVCard(kaart).uid === parsed.uid; })) return reply.code(409).send("Dit contact heeft al een ander adres");

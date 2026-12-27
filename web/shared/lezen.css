@@ -20,7 +20,7 @@
   .lees-kort .ava { flex: none; width: 26px; height: 26px; font-size: 12px; }
   .lees-kort .ic { margin-left: auto; transform: rotate(90deg); transition: transform .15s; }
   .lees-kort[aria-expanded=true] .ic { transform: rotate(-90deg); }
-  .reader:not(.meer) :is(.meta, .thread, .labels [data-act=label]), .reader .labels [data-samenvat], .reader .meta .ava { display: none; }
+  .reader:not(.meer) :is(.meta, .thread, .labels [data-act=label]), .reader .labels :is([data-samenvat], [data-voorstel]), .reader .meta .ava { display: none; }
   .reader .meta { margin: 0 0 8px; font-size: 13px; }
   .reader .thread { margin-bottom: 8px; }
   .reader .labels { margin: 0 0 6px; }

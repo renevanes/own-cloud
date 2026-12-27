@@ -22,7 +22,7 @@ test("een gezinsagenda maken, delen, aannemen en tijdelijk verbergen", async ({ 
   await page.locator('[data-tab="agenda"]').click(); await page.locator("#dayList [data-agendas]").click();
   await dlg.locator("[data-nieuw]").click(); await dlg.locator("[name=name]").fill("Gezin <b>"); await dlg.locator("button.primary").click();
   await dlg.getByLabel("Meer over Gezin <b>").click(); await dlg.locator('[data-act="share"]').click();
-  await expect(dlg).toContainText("nog niemand anders in je cloud"); await dlg.locator("a[data-close]").click(); await expect(page.locator('[data-sec="gebruikers"].settings-sec')).toBeVisible();
+  await expect(dlg).toContainText("nog niemand anders in je cloud"); await dlg.locator("a.btn[data-close]").click(); await expect(page.locator('[data-sec="gebruikers"].settings-sec')).toBeVisible();
   await addSanne(page);
   await page.locator('[data-tab="agenda"]').click(); await page.locator("#dayList [data-agendas]").click(); await dlg.getByLabel("Meer over Gezin <b>").click(); await dlg.locator('[data-act="share"]').click();
   await dlg.getByText("Uitnodigen").click(); await expect(dlg).toContainText("nog niet aangenomen"); await expect(dlg).toContainText("Je deelt dit al met iedereen"); await dlg.locator("[data-close]").first().click();

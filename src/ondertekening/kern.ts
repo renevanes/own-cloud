@@ -72,6 +72,11 @@ export async function onderteken(m: { text: string; html?: string }, vak: number
   const uit = metBlok(m, alsTekst(b, e), alsHtml(b, e, kleur(), l && { src: `cid:${cid}`, breed: l.breed, hoog: l.hoog }));
   return { ...uit, beelden: l ? [{ filename: "logo.png", content: l.png, contentType: "image/png", cid }] : [], voor: { ...m, ondertekening: true, cid } };
 }
+/** Als tekst zoals hij onder een bericht komt (`wil`: iemand laat het vinkje staan), of null als hij er niet onder komt. */
+export function onderTekst(vak: number, wil: boolean): string | null {
+  const g = voorVak(vak), b = bedrijfsblok();
+  return g && b && (g.vast || (g.aan && wil)) ? alsTekst(b, eigenVan(vak)) : null;
+}
 /** Voor het scherm van iemand zelf en voor een nieuw bericht. */
 export async function voorScherm(vak: number) {
   const g = voorVak(vak), b = bedrijfsblok(); if (!g || !b) return null;

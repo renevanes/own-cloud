@@ -280,7 +280,7 @@ export function createThuis({ api, esc, agenda, me }) {
 
   // ───────── Wie hoort erbij, en de afspraken met een kind ─────────
   const NIVEAU = { jong: ["Jong", "Tot een jaar of twaalf. Mailen kan met het gezin en met wie jij goedkeurt."], opgroeiend: ["Opgroeiend", "Vanaf een jaar of twaalf. Mailen kan met iedereen."], vrij: ["Vrij", "Je kind beslist alles zelf."] };
-  const DEEL = { bestand: "Een link naar een bestand of map", ontvangen: "Bestanden ontvangen van buiten", album: "Een link naar een album", boeken: "Een pagina waar anderen een afspraak maken" };
+  const DEEL = { bestand: "Een link naar een bestand of map", ontvangen: "Bestanden ontvangen van buiten", album: "Een link naar een album", boeken: "Een pagina waar anderen een afspraak maken", cloud: "Delen met iemand in een andere cloud" };
   const vraagTekst = (v) => (v.soort === "adres" ? [esc(v.naam || v.wat), [v.naam ? esc(v.wat) : "Wil hiermee mailen", v.wacht ? (v.wacht === 1 ? "1 bericht wacht" : `${v.wacht} berichten wachten`) : ""].filter(Boolean).join(" · ")] : v.soort === "onderdeel" ? [esc(v.naam), "Wil dit onderdeel gebruiken"] : [esc(v.naam) || DEEL[v.wat], v.naam ? DEEL[v.wat] : "Buiten de cloud"]);
   const afsprakenKort = (a) => (a ? [NIVEAU[a.niveau][0], a.stil ? `stil van ${a.stil.van} tot ${a.stil.tot}` : ""].filter(Boolean).join(" · ") : "Geen afspraken");
   async function leden() {
