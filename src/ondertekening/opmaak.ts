@@ -51,7 +51,8 @@ export function inTekst(tekst: string, blok: string): string {
   return `${voor}${voor ? "\n\n" : ""}${blok}${na ? `\n\n${na}` : ""}`;
 }
 const REGELEINDE = /<br\s{0,9}\/?>|<\/?(?:div|p|ul|ol|li|blockquote)\b[^<>]*>/gi, LEEG = ["<br>", "<br/>", "<br />", "&nbsp;", "<div></div>"];
-const kaal = (s: string) => s.replace(/<[^<>]*>/g, "").replace(/&nbsp;/g, " ").replace(/&lt;/g, "<").replace(/&gt;/g, ">").replace(/&amp;/g, "&");
+/** Alleen om te zien waar het citaat begint; dit komt nergens in een bericht. */
+const kaal = (s: string) => s.split("<").map((deel, i) => (i ? deel.slice(deel.indexOf(">") + 1) : deel)).join("").replace(/&nbsp;/g, " ").replace(/&lt;/g, "<").replace(/&gt;/g, ">").replace(/&amp;/g, "&");
 export function inHtml(html: string, blok: string): string {
   const stukken: { van: number; tekst: string }[] = []; let van = 0;
   for (const m of html.matchAll(REGELEINDE)) { stukken.push({ van, tekst: kaal(html.slice(van, m.index)) }); van = m.index + m[0].length; }
