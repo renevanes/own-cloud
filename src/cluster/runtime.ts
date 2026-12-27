@@ -25,4 +25,6 @@ export const runtime = {
   featuresBlocked: (): string | null => null,
   /** Draait er nog een dataserver zonder deze mogelijkheid (bijv. "passkeys-v1")? Dan nog niet naar die tabel schrijven. */
   featureMissing: (_name: string): boolean => false,
+  /** Mogen geheimen in de nieuwe vorm worden opgeslagen, die een oudere versie niet kan lezen (src/sloten.ts)? */
+  nieuwSlot: (): boolean => true,
 };

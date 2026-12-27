@@ -53,6 +53,7 @@
  "de back-up vooraf lukte niet": "the backup beforehand failed",
  "Je cloud gaat naar versie {0}": "Your cloud is moving to version {0}",
  "Hij is daarbij even weg. Er gaat niets verloren.": "It will be away for a moment. Nothing will be lost.",
+ "Nog niet al je servers draaien de nieuwste versie. Probeer het daarna opnieuw.": "Not all your servers run the latest version yet. Try again after that.",
  "Versie {0} is beschikbaar; je cloud werkt zich bij {1}": "Version {0} is available; your cloud will update on {1}",
  "Er wordt nu niets uitgeprobeerd": "Nothing is being tried out right now",
  "{0} draait proef als hoofdserver met versie {1}, tot {2}. {3} blijft zo lang op de vorige versie": "{0} is doing a trial run as main server with version {1}, until {2}. {3} stays on the previous version until then",

@@ -95,7 +95,7 @@ public final class KluisActivity extends Scherm {
         web.addJavascriptInterface(new Bridge(), "EigenKluis");
         // Bewust geen restoreState: na een herstart van de app begint de kluis altijd op slot.
         String deel = getIntent().getStringExtra(EXTRA_DEEL);
-        web.loadUrl(PAGE + "index.html" + (deel != null && deel.matches("[a-z][a-z-]{1,24}") ? "#" + deel : ""));
+        web.loadUrl(PAGE + "index.html" + (deel != null && deel.matches("[a-z][a-z-]{1,24}(/[0-9]{1,15})?") ? "#" + deel : ""));
     }
 
     /** Een document fotograferen. De foto komt alleen in deze app terecht, niet in de galerij. */

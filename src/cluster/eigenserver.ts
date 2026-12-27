@@ -160,7 +160,7 @@ ${zeg("Eigen Cloud downloaden. Dit duurt een paar minuten…")}
 { ${haal(o.appUrl, o.app)}; } >/dev/null || mis ${q(t("Downloaden lukte niet. Geef de opdracht over een paar minuten opnieuw."))}
 ${data ? `{ ${haal(o.caddyUrl, o.caddy)}; } >/dev/null || mis ${q(t("Downloaden lukte niet. Geef de opdracht over een paar minuten opnieuw."))}` : ""}
 umask 077
-mkdir -p /opt/eigen/data /opt/eigen/caddy
+mkdir -p /opt/eigen/data /opt/eigen/caddy /opt/eigen/tmp && chmod 1777 /opt/eigen/tmp
 curl -fsS -4 --retry 5 -H 'x-code: ${o.code}' ${q(`${o.basis}/api/aansluiten/instelling`)} -o /opt/eigen/data/aansluiten.enc || mis ${q(t("Je cloud gaf geen toestemming. Maak in de app een nieuwe opdracht."))}
 cat > /opt/eigen/bootstrap.env <<'EOF'
 NODE_ID=${o.nodeId}

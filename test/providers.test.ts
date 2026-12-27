@@ -52,6 +52,7 @@ test("Scaleway: IP, image, server, cloud-init, aanzetten; bij fout IP vrijgeven"
     [/GET .*local-images/, () => ({ json: { local_images: [{ id: "img-1" }] } })],
     [/POST .*\/servers$/, () => ({ json: { server: { id: "srv-1" } } })],
     [/PATCH .*user_data\/cloud-init/, () => ({ status: 204 })],
+    [/PATCH .*user_data\/eigen-slot/, () => ({ status: 204 })],
     [/POST .*\/action$/, () => ({ status: 202, json: {} })],
   ]);
   const p = new ScalewayProvider({ secretKey: "sk", projectId: "proj" });
@@ -62,6 +63,7 @@ test("Scaleway: IP, image, server, cloud-init, aanzetten; bij fout IP vrijgeven"
   assert.deepEqual(srv.public_ips, ["ip-1"]);
   assert.equal(calls.find((c) => c.url.includes("cloud-init"))!.body, "#!/bin/bash");
   assert.equal(calls.at(-1)!.body && (calls.at(-1)!.body as any).action, "poweron");
+  assert.match(String(calls.find((c) => c.url.endsWith("/user_data/eigen-slot"))!.body), /^[0-9a-f]{64}$/, "sleutel voor de versleutelde map");
 
   mock([
     [/POST .*\/ips$/, () => ({ json: { ip: { id: "ip-9", address: "x" } } })],

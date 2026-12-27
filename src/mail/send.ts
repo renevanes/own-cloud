@@ -9,6 +9,7 @@ import { OWNER_ID, getUser, listUsers, recipientUser, wegwerpadres } from "../us
 import { extraAdressen, extraDomein, wieHeeft } from "../domeinen/index.js";
 import { postvakOpAdres } from "../postvakken/toegang.js";
 import { assertMailOut } from "./slot.js";
+import { verstuur } from "./streng.js";
 import { vertaalBericht } from "../taal/berichten.js";
 import { taalVoor } from "../taal/gebruiker.js";
 
@@ -141,8 +142,7 @@ export async function deliverDirect(raw: Buffer, recipients: string[], from = ma
     let lastError: Error | undefined;
     for (const host of mxs) {
       try {
-        const t = nodemailer.createTransport({ host, port: 25, name: config.hostname, secure: false, tls: { rejectUnauthorized: false }, connectionTimeout: 20000 });
-        const delivered = await t.sendMail({ envelope: { from: envelopeFrom(from), to: rcpts }, raw });
+        const delivered = await verstuur({ host, port: 25, name: config.hostname, secure: false, tls: { rejectUnauthorized: false }, connectionTimeout: 20000 }, { envelope: { from: envelopeFrom(from), to: rcpts }, raw });
         if (!delivered.accepted?.length) throw Object.assign(new Error("Ontvanger niet geaccepteerd"), { responseCode: 550 });
         ok = true;
         break;
@@ -195,7 +195,7 @@ export async function deliverPrepared(raw: Buffer, recipient: string, from: stri
   assertMailOut();
   const relay = senderFor(userId).relay;
   if (!relay) return deliverDirect(raw, [recipient], from);
-  const result = await nodemailer.createTransport(relay).sendMail({ envelope: { from: envelopeFrom(from), to: [recipient] }, raw });
+  const result = await verstuur(relay, { envelope: { from: envelopeFrom(from), to: [recipient] }, raw });
   if (!result.accepted?.length) throw Object.assign(new Error("Ontvanger niet geaccepteerd"), { responseCode: 550 });
 }
 
@@ -209,6 +209,6 @@ export async function sendNotice(to: string, subject: string, text: string) {
   const info = await builder.sendMail({ from: `Eigen Cloud <${mailSettings().from}>`, to, subject, text, messageId: `<${crypto.randomUUID()}@${config.hostname}>`, dkim: dkimOptions() });
   const raw = info.message as Buffer;
   const { relay: relayUrl, from } = mailSettings();
-  if (relayUrl) await nodemailer.createTransport(relayUrl).sendMail({ envelope: { from, to: [to] }, raw });
+  if (relayUrl) await verstuur(relayUrl, { envelope: { from, to: [to] }, raw });
   else await deliverDirect(raw, [to]);
 }

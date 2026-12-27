@@ -113,6 +113,7 @@ public class AanbiederTest {
                     servers.add(s);
                     return new FakeApi.Reply(201, Json.stringify(Json.obj("server", s)), "application/json");
                 }));
+                f.on("^PATCH /scw/instance/v1/zones/nl-ams-1/servers/([^/]+)/user_data/eigen-slot$", auth(c -> new FakeApi.Reply(204, "", "text/plain")));
                 f.on("^PATCH /scw/instance/v1/zones/nl-ams-1/servers/([^/]+)/user_data/cloud-init$", auth(c -> { userData.put(c.path.split("/")[7], c.rawBody); return new FakeApi.Reply(204, "", "text/plain"); }));
                 f.on("^DELETE /scw/instance/v1/zones/nl-ams-1/servers/([^/]+)/user_data/cloud-init$", auth(c -> { userData.remove(c.path.split("/")[7]); return new FakeApi.Reply(204, "", "text/plain"); }));
                 f.on("^POST /scw/instance/v1/zones/nl-ams-1/servers/([^/]+)/action$", auth(c -> {

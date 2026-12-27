@@ -93,6 +93,7 @@ public class AanbiederHubTest {
                     servers.add(s);
                     return json(201, Json.obj("server", s));
                 }));
+                f.on("^PATCH /scw/instance/v1/zones/nl-ams-1/servers/([^/]+)/user_data/eigen-slot$", auth(c -> new FakeApi.Reply(204, "", "text/plain")));
                 f.on("^PATCH /scw/instance/v1/zones/nl-ams-1/servers/([^/]+)/user_data/cloud-init$", auth(c -> new FakeApi.Reply(204, "", "text/plain")));
                 f.on("^DELETE /scw/instance/v1/zones/nl-ams-1/servers/([^/]+)/user_data/cloud-init$", auth(c -> new FakeApi.Reply(204, "", "text/plain")));
                 f.on("^POST /scw/instance/v1/zones/nl-ams-1/servers/([^/]+)/action$", auth(c -> json(202, Json.obj())));

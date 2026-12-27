@@ -10,9 +10,11 @@ import { vergrootFoto } from "/shared/vergroten.js";
 import { bytes, datumTijd } from "/shared/weergave.js";
 import { api as netApi, bewaar, inApp, kopieer, oudeApp, vinger, weg, wekkers } from "./brug.js";
 import * as delen from "./delen.js";
-import { aantalDelen, bestandSleutel, DEEL, hoofdsleutel, inhoud, maakKluis, maakWachtwoord, nieuwWachtwoord, nieuweCode, openKluis, teZwak } from "./geheim.js";
+import { aantalDelen, alleenFysiek, bestandSleutel, DEEL, fysiekErbij, fysiekWeg, hoofdsleutel, inhoud, maakKluis, maakWachtwoord, metFysiek, nieuwWachtwoord, nieuweCode, openKluis, teZwak } from "./geheim.js";
 import { alles, api, stand as voorraad, vanCloud, verstuur, vulAan } from "./voorraad.js";
 import { voegSamen } from "./samenvoegen.js";
+import { bezwaar, doelen, inhoudVan, isMap, mapVan, pad, zetOpSlot } from "./mappen.js";
+import { kanFysiek, nieuweSleutel, vraagSleutel } from "./fysiek.js";
 
 volgKnoppen();
 const SLOT_NA = 5 * 60_000, WEG_NA = 60_000, MAX_BESTAND = 250e6, MAX_TEKST = 20_000;
@@ -22,7 +24,7 @@ const knop = (id, icon, label, cls = "kaal") => `<button type="button" id="${id}
 
 /** slot = wat de server van de kluis weet; kluis = de open kluis (null = op slot); items = alles wat erin zit, geopend. */
 let slot = null, kluis = null, items = new Map(), bewaarDagen = 30;
-let zoek = "", blad = 0, laatst = Date.now(), wegSinds = 0, uploadt = null, bericht = "", kiest = false;
+let zoek = "", blad = 0, laatst = Date.now(), wegSinds = 0, uploadt = null, bericht = "", kiest = false, hier = null; // hier = de map waar je in staat
 
 // ───────── Op slot ─────────
 
@@ -45,7 +47,7 @@ async function sluit() {
     const id = crypto.randomUUID(); nogSturen.push([id, { kop: await open.kop(id, 1, n.concept()), versie: 1, delen: 0 }]);
   }
   for (const d of gemaakt.values()) d.dicht?.(); gemaakt.clear(); deelNu = null;
-  kluis = null; items = new Map(); zoek = ""; bericht = ""; notitie = null; if (uploadt) uploadt.stop = true;
+  kluis = null; items = new Map(); zoek = ""; bericht = ""; notitie = null; hier = null; if (uploadt) uploadt.stop = true;
   if (dialoog.open) dialoog.close(); if (kijker.open) kijker.close();
   dialoog.innerHTML = ""; slotScherm(false);
 }
@@ -108,18 +110,26 @@ function bewaarCode(code, wachtwoord, klaar) {
 }
 
 function slotScherm(meteen) {
-  const v = vinger.stand(slot.id);
+  const v = vinger.stand(slot.id), { fysiek = [], alleen } = slot.sleutels, f1 = fysiek.length && kanFysiek(), eerst = (ja) => (ja ? "primary" : "");
   kaart("slot", "Je kluis is op slot", `${v.aan ? `<button type="button" class="primary" id="vinger">Openen met vingerafdruk</button>` : ""}
-    <form><label>Wachtwoord van je kluis<input name="w" type="password" required maxlength="200" autocomplete="off"></label><p class="fout" role="alert"></p><button class="${v.aan ? "" : "primary"}">Openen</button></form>
-    <button type="button" class="link" id="kwijt">Wachtwoord vergeten</button>${terugKnop}`);
+    ${f1 ? `<button type="button" class="${eerst(!v.aan)}" id="fysiek">${icoon("sleutel")}Openen met je sleutel</button>` : ""}
+    ${alleen ? `${f1 || v.aan ? "" : `<p>${inApp ? "Deze kluis gaat open met je fysieke sleutel. Dat kan alleen in een browser op je computer of telefoon. Hier kan het met je herstelcode; zet daarna je vingerafdruk aan." : "Deze kluis gaat open met je fysieke sleutel, en deze browser kan dat niet."}</p>`}<p class="fout" role="alert"></p>`
+    : `<form><label>Wachtwoord van je kluis<input name="w" type="password" required maxlength="200" autocomplete="off"></label><p class="fout" role="alert"></p><button class="${eerst(!v.aan && !f1)}">Openen</button></form>`}
+    <button type="button" class="link" id="kwijt">${alleen ? "Openen met je herstelcode" : "Wachtwoord vergeten"}</button>${terugKnop}`);
   const f = $("form");
-  formulier(f, async ({ w }) => { await ververs(); const hoofd = await hoofdsleutel(slot, { wachtwoord: w.value }); await ga(hoofd); if (!v.aan) vraagVinger(hoofd); });
+  if (f) formulier(f, async ({ w }) => { await ververs(); const hoofd = await hoofdsleutel(slot, { wachtwoord: w.value }); await ga(hoofd); if (!v.aan) vraagVinger(hoofd); });
   $("#kwijt").onclick = kwijt;
+  if (f1) $("#fysiek").onclick = async (e) => {
+    const b = e.currentTarget; $(".fout").textContent = ""; b.disabled = true;
+    try { await ververs(); await ga(await metSleutel()); } catch (err) { if (b.isConnected) { $(".fout").textContent = err.message; b.disabled = false; } }
+  };
   if (v.aan) {
     const met = async () => { $(".fout").textContent = ""; try { await ga(await vinger.open()); } catch (err) { if ($("#vinger")) $(".fout").textContent = err.message; if (!vinger.stand(slot.id).aan) $("#vinger")?.remove(); } };
     $("#vinger").onclick = met; if (meteen) met();
-  } else if (!inApp) f.elements.w.focus();
+  } else if (!inApp && f && !f1) f.elements.w.focus();
 }
+/** De hoofdsleutel, geopend met een van de fysieke sleutels van deze kluis. */
+async function metSleutel() { const { nummer, uitkomst } = await vraagSleutel(slot.id, slot.sleutels.fysiek.map((f) => f.id)); return metFysiek(slot, nummer, uitkomst); }
 /** Het slot kan op een ander apparaat vervangen zijn. */
 async function ververs() { const nu = await api("GET", "/api/kluis"); if (!nu.bestaat) { slot = nu; welkom(); throw new Error("Deze kluis bestaat niet meer"); } slot = nu; }
 
@@ -132,7 +142,7 @@ function kwijt() {
   formulier($("form"), async ({ c, w }) => {
     const zwak = teZwak(w.value); if (zwak) throw new Error(zwak);
     await ververs(); const hoofd = await hoofdsleutel(slot, { code: c.value });
-    await api("PUT", "/api/kluis/sleutels", await nieuwWachtwoord(slot, hoofd, w.value.trim())); await ververs(); await ga(hoofd);
+    await api("PUT", "/api/kluis/sleutels", await nieuwWachtwoord(slot, hoofd, w.value.trim())); await ververs(); await ga(hoofd); vraagVinger(hoofd);
   });
 }
 
@@ -194,7 +204,7 @@ async function bijwerken() {
   try {
     if (!await verstuur((v) => losOp(mijn, v))) return;
     const nieuw = await laad(mijn); if (kluis !== mijn) return;
-    items = nieuw; if (!location.hash && !dialoog.open && !kijker.open && document.activeElement?.id !== "zoek") lijst();
+    items = nieuw; if (opLijst() && !dialoog.open && !kijker.open && document.activeElement?.id !== "zoek") toon();
   } catch { /* straks weer */ } finally { bijwerkend = false; }
 }
 if (inApp) { addEventListener("online", bijwerken); setInterval(bijwerken, 20_000); }
@@ -280,17 +290,17 @@ async function zetErin(f, naam, extra = {}, voortgang, stop = () => false) {
   return item;
 }
 
+const zeg = (t) => { bericht = t; const b = $("#bezig"); if (b) { b.hidden = !t; b.textContent = t; } };
 async function upload(files) {
   if (uploadt) return;
-  const bezig = uploadt = { stop: false }, mijn = kluis, fouten = []; let klaar = 0;
-  const zeg = (t) => { bericht = t; const b = $("#bezig"); if (b) { b.hidden = !t; b.textContent = t; } };
+  const bezig = uploadt = { stop: false }, mijn = kluis, map = hier, fouten = []; let klaar = 0;
   for (const f of files) {
-    try { zeg(`${f.name} versleutelen…`); await zetErin(f, f.name, {}, (p) => zeg(`${f.name}: ${p}%`), () => bezig.stop); klaar++; }
+    try { zeg(`${f.name} versleutelen…`); await zetErin(f, f.name, map ? { in: map } : {}, (p) => zeg(`${f.name}: ${p}%`), () => bezig.stop); klaar++; }
     catch (err) { fouten.push(`${f.name}: ${err.message}`); }
   }
   uploadt = null; laatst = Date.now(); if (kluis !== mijn) return;
   zeg([klaar ? `${klaar} ${klaar === 1 ? "bestand staat" : "bestanden staan"} in je kluis. Het origineel staat er nog; verwijder dat zelf als je het nergens anders wilt.` : "", ...fouten.slice(0, 3)].filter(Boolean).join(" "));
-  if (!location.hash) lijst();
+  if (opLijst()) toon();
 }
 
 /** De inhoud ophalen en openen, deel voor deel. */
@@ -312,7 +322,7 @@ async function haal(i, voortgang) {
 const SOORT = { jpg: "image/jpeg", jpeg: "image/jpeg", png: "image/png", gif: "image/gif", webp: "image/webp", avif: "image/avif", bmp: "image/bmp", mp4: "video/mp4", m4v: "video/mp4", webm: "video/webm", mov: "video/quicktime",
   mp3: "audio/mpeg", m4a: "audio/mp4", ogg: "audio/ogg", wav: "audio/wav", flac: "audio/flac", opus: "audio/ogg", pdf: "application/pdf", txt: "text/plain", md: "text/plain", csv: "text/plain", log: "text/plain", json: "text/plain" };
 const soort = (naam) => { const e = /\.([a-z0-9]+)$/i.exec(naam)?.[1].toLowerCase(); return Object.hasOwn(SOORT, e ?? "") ? SOORT[e] : null; };
-const plaatje = (i) => (vanDeelMet(i) ? vanDeelMet(i).icoon : i.soort === "notitie" ? "notitie" : i.soort === "kapot" ? "let-op" : { image: "foto", video: "film", audio: "geluid", text: "tekst", application: "tekst" }[soort(i.naam)?.split("/")[0]] ?? "bestand");
+const plaatje = (i) => (isMap(i) ? "map" : vanDeelMet(i) ? vanDeelMet(i).icoon : i.soort === "notitie" ? "notitie" : i.soort === "kapot" ? "let-op" : { image: "foto", video: "film", audio: "geluid", text: "tekst", application: "tekst" }[soort(i.naam)?.split("/")[0]] ?? "bestand");
 const vanDeelMet = (i) => DELEN.find((d) => d.soorten?.includes(i.soort));
 const titel = (i) => vanDeelMet(i)?.titel?.(i) || i.naam || (i.tekst ?? "").replace(/\s+/g, " ").trim().slice(0, 80) || "Lege notitie";
 const dag = (ms) => new Date(ms).toLocaleDateString("nl-NL", { day: "numeric", month: "short", year: "numeric" });
@@ -322,6 +332,7 @@ const plat = (s) => s.normalize("NFD").replace(/\p{M}/gu, "").toLowerCase();
 
 /** Het adres zegt waar je bent: leeg = de lijst, #prullenbak, #instellingen, #nieuw of #<nummer van een notitie>. */
 let notitie = null;
+const opLijst = () => !location.hash || location.hash.startsWith("#map/"), thuis = () => (hier && items.get(hier) && !items.get(hier).weg ? `map/${hier}` : "");
 async function toon() {
   if (!kluis) return;
   // Lukt opslaan niet, dan blijft de notitie open staan: anders ben je je tekst kwijt.
@@ -329,6 +340,8 @@ async function toon() {
   notitie = null; deelNu?.weg?.(); deelNu = null; if (kijker.open) kijker.close(); if (dialoog.open) dialoog.close();
   const h = location.hash.slice(1);
   if (h === "instellingen") return instellingen();
+  if (/^opslot(\/\d+)?$/.test(h)) return kiesMap(Number(h.split("/")[1]) || null);
+  if (!h || h.startsWith("map/")) { const m = items.get(h.slice(4)); hier = isMap(m) && !m.weg ? m.id : null; return lijst(); }
   if (h === "nieuw") return schrijver(null);
   const i = items.get(h); if (i?.soort === "notitie" && !i.weg) return schrijver(i);
   if (opendeel(h)) return;
@@ -339,6 +352,8 @@ const naar = (h) => { if (location.hash.slice(1) === h) toon(); else location.ha
 /** De terugknop van de telefoon. false = er is niets om naar terug te gaan. */
 window.__kluisTerug = () => {
   if (kijker.open) { kijker.close(); return true; } if (dialoog.open) { dialoog.close(); return true; }
+  if (kluis && location.hash.startsWith("#map/")) { hier = mapVan(items, items.get(hier) ?? {})?.id ?? null; naar(thuis()); return true; }
+  if (kluis && hier && /^#(nieuw|[0-9a-f-]{36})$/.test(location.hash)) { naar(thuis()); return true; }
   if (kluis && location.hash) { if (!deelNu?.terug?.()) naar(location.hash.includes("/") ? location.hash.slice(1).split("/").slice(0, -1).join("/") : ""); return true; }
   return false;
 };
@@ -353,15 +368,16 @@ function netStand() {
 }
 
 function lijst(prullenbak = false) {
-  const kies = () => [...items.values()].filter((i) => !!i.weg === prullenbak && (prullenbak || !vanDeel(i)) && (!zoek || plat(`${i.naam} ${i.tekst ?? ""}`).includes(plat(zoek)))).sort((a, b) => (prullenbak ? b.weg - a.weg : b.gewijzigd - a.gewijzigd));
-  main.innerHTML = `<div class="kop">${prullenbak ? knop("terug", "links", "Terug") : knop("sluit", "links", "Terug naar je cloud")}<h1>${prullenbak ? "Prullenbak" : "Kluis"}</h1>${prullenbak ? "" : knop("bak", "prullenbak", "Prullenbak") + knop("inst", "sleutel", "Wachtwoord en herstel") + knop("slot", "slot", "Op slot doen")}</div>
-    <input type="search" id="zoek" placeholder="Zoeken in je kluis" aria-label="Zoeken in je kluis" autocomplete="off" value="${esc(zoek)}" ${prullenbak ? "hidden" : ""}><p id="bezig" class="bezig" role="status" ${bericht && !prullenbak ? "" : "hidden"}>${esc(bericht)}</p>${prullenbak ? "" : `<p id="net" class="bezig" role="status" ${netStand() ? "" : "hidden"}>${esc(netStand())}</p>${tegels()}`}
+  const kies = () => [...items.values()].filter((i) => !!i.weg === prullenbak && (prullenbak ? !mapVan(items, i) : !vanDeel(i) && (zoek || (mapVan(items, i)?.id ?? null) === hier)) && (!zoek || plat(`${i.naam} ${i.tekst ?? ""}`).includes(plat(zoek)))).sort((a, b) => (prullenbak ? b.weg - a.weg : isMap(b) - isMap(a) || (isMap(a) ? a.naam.localeCompare(b.naam, "nl", { numeric: true }) : b.gewijzigd - a.gewijzigd)));
+  const map = prullenbak ? null : items.get(hier) ?? null;
+  main.innerHTML = `<div class="kop">${prullenbak || map ? knop("terug", "links", "Terug") : knop("sluit", "links", "Terug naar je cloud")}<h1>${prullenbak ? "Prullenbak" : map ? esc(map.naam) : "Kluis"}</h1>${prullenbak ? "" : knop("bak", "prullenbak", "Prullenbak") + knop("inst", "sleutel", "Wachtwoord en herstel") + knop("slot", "slot", "Op slot doen")}</div>
+    <input type="search" id="zoek" placeholder="Zoeken in je kluis" aria-label="Zoeken in je kluis" autocomplete="off" value="${esc(zoek)}" ${prullenbak ? "hidden" : ""}><p id="bezig" class="bezig" role="status" ${bericht && !prullenbak ? "" : "hidden"}>${esc(bericht)}</p>${prullenbak ? "" : `<p id="net" class="bezig" role="status" ${netStand() ? "" : "hidden"}>${esc(netStand())}</p>${map ? "" : tegels()}`}
     <ul class="lijst"></ul><div class="bladen"><button type="button" data-blad="-1">Vorige</button><span class="muted"></span><button type="button" data-blad="1">Volgende</button></div>
-    ${prullenbak ? "" : `<div class="onder"><button type="button" id="nieuw">${icoon("notitie")}Notitie</button><button type="button" class="primary" id="erbij">${icoon("upload")}Bestand</button><input type="file" id="files" multiple hidden></div>`}`;
+    ${prullenbak ? "" : `<div class="onder"><button type="button" id="mapbij">${icoon("map")}Map</button><button type="button" id="nieuw">${icoon("notitie")}Notitie</button><button type="button" class="primary" id="erbij">${icoon("upload")}Bestand</button><input type="file" id="files" multiple hidden></div>`}`;
   const teken = () => {
     const alle = kies(), per = perBlad(), bladen = Math.max(1, Math.ceil(alle.length / per)); blad = Math.min(blad, bladen - 1);
     $(".lijst").innerHTML = alle.slice(blad * per, (blad + 1) * per).map((i) => `<li><button type="button" class="regel" data-open="${i.id}"><span class="tegel">${icoon(plaatje(i))}</span><span><b>${esc(titel(i))}</b><small>${esc([prullenbak ? `weggegooid ${dag(i.weg)}` : i.gewijzigd ? dag(i.gewijzigd) : "", i.soort === "bestand" ? (i.grootte >= 1000 ? bytes(i.grootte) : `${i.grootte} byte${i.grootte === 1 ? "" : "s"}`) : i.soort === "notitie" ? "notitie" : ""].filter(Boolean).join(" · "))}</small></span></button>
-      <button type="button" class="kaal icoonknop" data-meer="${i.id}" aria-label="Meer voor ${esc(titel(i))}">${icoon("puntjes")}</button></li>`).join("") || `<li class="leeg">${icoon(zoek ? "zoek" : prullenbak ? "prullenbak" : "slot")}${zoek ? "Niets gevonden." : prullenbak ? "De prullenbak is leeg." : "Je kluis is nog leeg. Zet er een bestand of notitie in."}</li>`;
+      <button type="button" class="kaal icoonknop" data-meer="${i.id}" aria-label="Meer voor ${esc(titel(i))}">${icoon("puntjes")}</button></li>`).join("") || `<li class="leeg">${icoon(zoek ? "zoek" : prullenbak ? "prullenbak" : "slot")}${zoek ? "Niets gevonden." : prullenbak ? "De prullenbak is leeg." : map ? "Deze map is nog leeg." : "Je kluis is nog leeg. Zet er een bestand of notitie in."}</li>`;
     $(".bladen").hidden = bladen < 2; $(".bladen span").textContent = `${blad + 1} van ${bladen}`;
     $('[data-blad="-1"]').disabled = !blad; $('[data-blad="1"]').disabled = blad >= bladen - 1;
   };
@@ -369,11 +385,12 @@ function lijst(prullenbak = false) {
   $(".bladen").onclick = (e) => { const b = e.target.closest("[data-blad]"); if (b) { blad += Number(b.dataset.blad); teken(); } };
   $(".lijst").onclick = (e) => {
     const meer = e.target.closest("[data-meer]"), i = items.get(meer?.dataset.meer ?? e.target.closest("[data-open]")?.dataset.open); if (!i) return;
-    if (meer || prullenbak || i.soort === "kapot") acties(i); else if (i.soort === "notitie") naar(i.id); else bekijk(i);
+    if (meer || prullenbak || i.soort === "kapot") acties(i); else if (isMap(i)) { zoek = ""; blad = 0; naar(`map/${i.id}`); } else if (i.soort === "notitie") naar(i.id); else bekijk(i);
   };
   $("#zoek").oninput = (e) => { zoek = e.target.value.trim(); blad = 0; teken(); };
   if (prullenbak) { $("#terug").onclick = () => naar(""); return; }
-  $("#sluit").onclick = async () => { await opSlot(); weg(); };
+  if (map) $("#terug").onclick = () => { blad = 0; hier = mapVan(items, map)?.id ?? null; naar(thuis()); }; else $("#sluit").onclick = async () => { await opSlot(); weg(); };
+  $("#mapbij").onclick = mapErbij;
   $("#slot").onclick = opSlot; $("#bak").onclick = () => { zoek = ""; blad = 0; naar("prullenbak"); }; $("#inst").onclick = () => naar("instellingen");
   $("#nieuw").onclick = () => naar("nieuw");
   $("#erbij").onclick = () => { if (uploadt) return; kiest = true; $("#files").click(); };
@@ -390,18 +407,71 @@ function venster(html) {
 function acties(i) {
   const actie = (id, icon, label, cls = "") => `<button type="button" class="keuze ${cls}" data-doe="${id}">${icoon(icon)}${label}</button>`;
   venster(`<h2>${esc(titel(i))}</h2>${i.weg ? `<p class="muted">Gaat na ${bewaarDagen} dagen vanzelf definitief weg.</p>` + actie("terug", "herhaal", "Terugzetten") + actie("weg", "prullenbak", "Definitief verwijderen", "danger")
-    : (i.soort === "bestand" ? actie("bewaar", "download", "Buiten de kluis bewaren") + actie("naam", "schrijf", "Naam wijzigen") : "") + actie("weg", "prullenbak", "Naar de prullenbak", "danger")}<p class="fout" role="status"></p><div class="rij"><span class="grow"></span><button type="button" data-dicht>Sluiten</button></div>`);
+    : (i.soort === "bestand" ? actie("bewaar", "download", "Buiten de kluis bewaren") : "") + (i.soort === "bestand" || isMap(i) ? actie("naam", "schrijf", "Naam wijzigen") : "") + (i.soort !== "kapot" && !vanDeel(i) && doelen(items, i).length + !!mapVan(items, i) ? actie("plek", "map", "Verplaatsen") : "") + actie("weg", "prullenbak", "Naar de prullenbak", "danger")}<p class="fout" role="status"></p><div class="rij"><span class="grow"></span><button type="button" data-dicht>Sluiten</button></div>`);
   const zeg = (t) => { $(".fout", dialoog).textContent = t; };
   dialoog.querySelectorAll("[data-doe]").forEach((b) => (b.onclick = async () => {
-    const doe = b.dataset.doe; if (doe === "naam") return naam(i);
+    const doe = b.dataset.doe; if (doe === "naam") return naam(i); if (doe === "plek") return verplaats(i);
     b.disabled = true;
     try {
       if (doe === "bewaar") { kiest = true; const blob = await haal(i, (p) => zeg(`Ophalen: ${p}%`)); zeg(""); if (await bewaar(i.naam, blob)) zeg("Bewaard. Deze kopie is niet meer versleuteld."); kiest = false; b.disabled = false; return; }
-      if (doe === "terug") { await api("POST", `/api/kluis/items/${i.id}/terugzetten`); i.weg = null; }
-      else { const r = await api("DELETE", `/api/kluis/items/${i.id}`); if (r.prullenbak && !i.weg) i.weg = Date.now(); else items.delete(i.id); }
+      // Een map gaat met alles erin. Eerst de inhoud, de map als laatste: breekt het af, dan is te zien wat er nog staat.
+      const alle = [...(isMap(i) ? inhoudVan(items, i.id, !!i.weg).reverse() : []), i]; if (doe === "terug") alle.reverse();
+      for (const x of alle) {
+        if (doe === "terug") { await api("POST", `/api/kluis/items/${x.id}/terugzetten`); x.weg = null; continue; }
+        const r = await api("DELETE", `/api/kluis/items/${x.id}`); if (r.prullenbak && !x.weg) x.weg = Date.now(); else items.delete(x.id);
+      }
       dialoog.close(); if (kijker.open) kijker.close(); toon();
     } catch (err) { kiest = false; b.disabled = false; zeg(err.message); }
   }));
+}
+function verplaats(i) {
+  const plekken = [...(mapVan(items, i) ? [{ id: "", naam: "Bovenaan in je kluis" }] : []), ...doelen(items, i)];
+  venster(`<form><h2>Verplaatsen</h2><label>Naar<select name="m">${plekken.map((m) => `<option value="${m.id}">${esc(m.naam)}</option>`).join("")}</select></label><p class="fout" role="alert"></p><div class="rij"><button type="button" class="grow" data-dicht>Annuleren</button><button class="primary grow">Verplaatsen</button></div></form>`);
+  formulier($("form", dialoog), async ({ m }) => {
+    const { in: _, ...inhoud } = kopVan(i);
+    try { items.set(i.id, await schrijf(i, { ...inhoud, ...(m.value ? { in: m.value } : {}) })); } catch (err) { if (err.status === 409) items = await laad(); throw err; }
+    dialoog.close(); toon();
+  });
+}
+/** Een lege map, of een map uit Bestanden die je op slot wilt. */
+function mapErbij() {
+  venster(`<form><h2>Nieuwe map</h2><label>Naam<input name="n" required maxlength="240" autocomplete="off"></label><p class="fout" role="alert"></p><div class="rij"><button type="button" class="grow" data-dicht>Annuleren</button><button class="primary grow">Maken</button></div></form>${hier || uploadt ? "" : `<button type="button" class="keuze" data-uit>${icoon("slot")}Een map uit Bestanden op slot zetten</button>`}`);
+  formulier($("form", dialoog), async ({ n }) => { const i = await schrijf(null, { soort: "map", naam: n.value.normalize("NFC").trim() || "Map", ...(hier ? { in: hier } : {}), gewijzigd: Date.now() }); items.set(i.id, i); dialoog.close(); toon(); });
+  $("[data-uit]", dialoog)?.addEventListener("click", () => { dialoog.close(); naar("opslot"); });
+}
+/** Een map uit Bestanden kiezen, en daarna op slot zetten (mappen.js). */
+async function kiesMap(id) {
+  const mijn = kluis; main.innerHTML = `<div class="kop">${knop("terug", "links", "Terug")}<h1>Map op slot zetten</h1></div><p class="muted">Openen…</p>`; $("#terug").onclick = () => naar("");
+  let b; try { b = await netApi("GET", `/api/kluis/bron${id ? `/${id}` : ""}`); } catch (err) { if (kluis === mijn) $(".muted").textContent = err.message; return; }
+  if (kluis !== mijn || location.hash.slice(1) !== (id ? `opslot/${id}` : "opslot")) return;
+  const n = b.items?.filter((f) => !f.isMap).length, tegen = id ? bezwaar(b, items) : "";
+  main.innerHTML = `<div class="kop">${knop("terug", "links", "Terug")}<h1>${id ? esc(b.naam) : "Map op slot zetten"}</h1></div>
+    ${id ? `<p>Alles in deze map (${n === 1 ? "1 bestand" : `${n} bestanden`}) gaat naar je kluis. Daarna kan alleen jij erbij.</p>
+      <ul class="weet"><li>Zoeken, delen en de assistent werken er niet meer voor.</li><li>Ben je je wachtwoord en je herstelcode kwijt, dan is de inhoud voorgoed weg.</li><li>In oude back-ups staan de bestanden nog leesbaar tot die verlopen.</li>${b.gedeeld ? "<li>Deze map wordt gedeeld. Dat stopt.</li>" : ""}</ul>
+      <label class="vink"><input type="checkbox" id="def">Origineel meteen definitief weg, niet eerst naar de prullenbak</label>
+      <p class="fout" role="alert">${esc(tegen)}</p><p id="gang" class="bezig" role="status" hidden></p><button type="button" class="primary" id="zet" ${tegen ? "disabled" : ""}>${icoon("slot")}Op slot zetten</button>` : `<p class="muted">Kies een map uit Bestanden.</p>`}
+    ${id && b.mappen.length ? `<p class="muted">Of kies een map hierin:</p>` : ""}<ul class="lijst ruim">${b.mappen.map((m) => `<li><a class="regel" href="#opslot/${m.id}"><span class="tegel">${icoon("map")}</span><span><b>${esc(m.naam)}</b></span></a></li>`).join("") || (id ? "" : `<li class="leeg">${icoon("map")}Je hebt nog geen mappen in Bestanden.</li>`)}</ul>`;
+  $("#terug").onclick = () => naar(id ? (b.boven ? `opslot/${b.boven}` : "opslot") : "");
+  if (id) $("#zet").onclick = async (e) => {
+    if (uploadt) return; const knopje = e.currentTarget, definitief = $("#def").checked, fout = $(".fout"), gang = $("#gang"), bezig = uploadt = { stop: false };
+    knopje.disabled = $("#def").disabled = true; fout.textContent = ""; gang.hidden = false; gang.textContent = "Bezig…"; $(".lijst").hidden = true;
+    try {
+      const vers = await netApi("GET", `/api/kluis/bron/${id}`), nee = bezwaar(vers, items); if (nee) throw new Error(nee);
+      if (inApp && !await verstuur((v) => losOp(mijn, v))) throw new Error("Hiervoor heb je verbinding met je cloud nodig.");
+      const r = await zetOpSlot({
+        items: () => items, api: netApi, stop: () => { laatst = Date.now(); return bezig.stop || kluis !== mijn; },
+        schrijf: async (inhoud) => { const i = await schrijf(null, inhoud); items.set(i.id, i); return i; },
+        zet: (blob, naam, extra) => zetErin(blob, naam, extra, undefined, () => bezig.stop),
+      }, vers, { definitief, voortgang: (naam, p) => { gang.textContent = `${p}% · ${naam}`; } });
+      uploadt = null; laatst = Date.now(); if (kluis !== mijn) return;
+const waar = definitief ? "Het origineel is weg." : "Het origineel ligt in de prullenbak van Bestanden.";
+      bericht = `${r.aantal === 1 ? "1 bestand staat nu op slot." : `${r.aantal} bestanden staan nu op slot.`} ${waar}`;
+      naar(`map/${r.map.id}`);
+    } catch (err) {
+      uploadt = null; if (kluis !== mijn || !fout.isConnected) return;
+      fout.textContent = err.message; gang.hidden = true; $(".lijst").hidden = false; knopje.disabled = $("#def").disabled = false;
+    }
+  };
 }
 function naam(i) {
   venster(`<form><h2>Naam wijzigen</h2><label>Nieuwe naam<input name="n" required maxlength="240" autocomplete="off" value="${esc(i.naam)}"></label><p class="fout" role="alert"></p><div class="rij"><button type="button" class="grow" data-dicht>Annuleren</button><button class="primary grow">Opslaan</button></div></form>`);
@@ -421,7 +491,8 @@ function schrijver(i) {
   if (i) stand.textContent = `Gewijzigd ${datumTijd(i.gewijzigd)}`;
   // Hoort bij deze ene keer openen: is de kluis intussen op slot geweest, dan doet dit scherm niets meer.
   const mijn = kluis; let wacht, bezig = null;
-  const concept = () => ({ soort: "notitie", naam: n.value, tekst: t.value, gewijzigd: Date.now() });
+  const plek = i ? i.in : hier;
+  const concept = () => ({ soort: "notitie", ...(plek ? { in: plek } : {}), naam: n.value, tekst: t.value, gewijzigd: Date.now() });
   const anders = () => n.value !== (i?.naam ?? "") || t.value !== (i?.tekst ?? "");
   /** Bewaren wat er staat, steeds één tegelijk. Elders gewijzigd of weg? Dan komt jouw tekst er als kopie naast. */
   async function slaOp() {
@@ -445,11 +516,11 @@ function schrijver(i) {
   }
   const zelf = notitie = { bewaar: slaOp, concept, adres: () => `#${i?.id ?? "nieuw"}` };
   n.oninput = t.oninput = () => { stand.textContent = ""; clearTimeout(wacht); wacht = setTimeout(() => slaOp().catch(() => {}), 1000); };
-  $("#terug").onclick = () => naar("");
+  $("#terug").onclick = () => naar(thuis());
   $("#weg").onclick = async () => {
     clearTimeout(wacht); try { await bezig; } catch { /* hij gaat toch weg */ }
     notitie = null;
-    try { if (i) { await api("DELETE", `/api/kluis/items/${i.id}`); i.weg = Date.now(); items.set(i.id, i); } naar(""); } catch (err) { notitie = zelf; stand.textContent = err.message; }
+    try { if (i) { await api("DELETE", `/api/kluis/items/${i.id}`); i.weg = Date.now(); items.set(i.id, i); } naar(thuis()); } catch (err) { notitie = zelf; stand.textContent = err.message; }
   };
   if (!i) n.focus();
 }
@@ -494,20 +565,30 @@ async function pdf(blob, beeld, hier) {
 // ───────── Wachtwoord en herstel ─────────
 
 function instellingen() {
-  const v = vinger.stand(slot.id);
+  const v = vinger.stand(slot.id), { fysiek = [], alleen } = slot.sleutels, kan = kanFysiek();
   main.innerHTML = `<div class="kop">${knop("terug", "links", "Terug")}<h1>Wachtwoord en herstel</h1></div>
-    <form class="kaart" style="margin:0"><label>Huidig wachtwoord van je kluis<input name="w" type="password" required maxlength="200" autocomplete="off"></label><p class="fout" role="alert"></p>
-    <button class="primary" value="wachtwoord">Wachtwoord wijzigen</button><button value="code">Nieuwe herstelcode</button>
-    ${v.kan && !v.aan ? `<button value="vinger">Vingerafdruk aanzetten</button>` : ""}${v.aan ? `<button type="button" id="uit">Vingerafdruk uitzetten</button>` : ""}<button type="button" class="link danger" id="wis">Kluis verwijderen</button></form>`;
+    <form class="kaart" style="margin:0">${alleen ? `<p>Je wachtwoord staat uit. ${v.aan ? "Je kluis gaat open met je sleutel, je vingerafdruk of je herstelcode." : "Je kluis gaat open met je sleutel of je herstelcode."}</p>` : `<label>Huidig wachtwoord van je kluis<input name="w" type="password" required maxlength="200" autocomplete="off"></label>`}<p class="fout" role="alert"></p>
+    <button class="primary" value="wachtwoord">${alleen ? "Wachtwoord weer aanzetten" : "Wachtwoord wijzigen"}</button><button value="code">Nieuwe herstelcode</button>
+    ${v.kan && !v.aan ? `<button value="vinger">Vingerafdruk aanzetten</button>` : ""}${v.aan ? `<button type="button" id="uit">Vingerafdruk uitzetten</button>` : ""}
+    <section class="sleutels"><h2>Fysieke sleutel</h2><p class="muted">${fysiek.length ? "Hiermee gaat je kluis open in een browser." : "Open je kluis met een sleutel die je in je computer steekt of tegen je telefoon houdt, zoals een YubiKey. Een passkey kan vaak ook."}</p>
+    ${fysiek.map((f, n) => `<div class="rij"><span class="grow">Sleutel ${n + 1}, toegevoegd ${dag(f.sinds)}</span><button class="kaal danger" value="weg:${esc(f.id)}">Weghalen</button></div>`).join("")}
+    ${kan ? (fysiek.length < 5 ? `<button value="sleutel">${fysiek.length ? "Nog een sleutel toevoegen" : "Sleutel toevoegen"}</button>` : "") : `<p class="muted">Een sleutel toevoegen kan in een browser, op het gewone adres van je cloud.</p>`}
+    ${fysiek.length && !alleen ? `<button value="alleen">Wachtwoord uitzetten</button><p class="muted">Dan gaat je kluis alleen nog open met een sleutel, je vingerafdruk in de app of je herstelcode. Neem liefst twee sleutels.</p>` : ""}</section>
+    <button type="button" class="link danger" id="wis">Kluis verwijderen</button></form>`;
   $("#terug").onclick = () => naar(""); $("#wis").onclick = wissen; if (v.aan) $("#uit").onclick = () => { vinger.uit(); instellingen(); };
   $("form").onsubmit = async (e) => {
-    e.preventDefault(); const doe = e.submitter?.value ?? "wachtwoord", fout = $(".fout"); fout.textContent = ""; e.submitter.disabled = true;
+    e.preventDefault(); const doe = e.submitter?.value ?? "wachtwoord", b = e.submitter, fout = $(".fout"), ww = e.target.elements.w?.value; fout.textContent = ""; b.disabled = true;
+    const bewaarSleutels = async (verzoek) => { await api("PUT", "/api/kluis/sleutels", verzoek); await ververs(); instellingen(); };
     try {
-      await ververs(); const hoofd = await hoofdsleutel(slot, { wachtwoord: e.target.elements.w.value });
+      await ververs(); const hoofd = !slot.sleutels.alleen ? await hoofdsleutel(slot, { wachtwoord: ww }) : v.aan ? await vinger.open() : kan ? await metSleutel() : null;
+      if (!hoofd) throw new Error("Dit kan in een browser, met je sleutel. Of kies op het slotscherm voor je herstelcode.");
       if (doe === "vinger") { await vinger.aan(slot.id, hoofd); instellingen(); }
       else if (doe === "code") { const { code, verzoek } = await nieuweCode(slot, hoofd); bewaarCode(code, null, async () => { await api("PUT", "/api/kluis/sleutels", verzoek); await ververs(); naar(""); }); }
+      else if (doe === "sleutel") { const { nummer, uitkomst } = await nieuweSleutel(slot.id, (slot.sleutels.fysiek ?? []).map((f) => f.id)); await bewaarSleutels(await fysiekErbij(slot, hoofd, nummer, uitkomst)); }
+      else if (doe.startsWith("weg:")) await bewaarSleutels(await fysiekWeg(slot, hoofd, doe.slice(4)));
+      else if (doe === "alleen") await bewaarSleutels(await alleenFysiek(slot, hoofd));
       else anderWachtwoord(hoofd);
-    } catch (err) { fout.textContent = err.message; e.submitter.disabled = false; }
+    } catch (err) { if (fout.isConnected) { fout.textContent = err.message; b.disabled = false; } }
   };
 }
 function anderWachtwoord(hoofd) {
