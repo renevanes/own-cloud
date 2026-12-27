@@ -31,7 +31,7 @@ export function beschikbaar(k: Pick<Kluis, "serverOffers">, t: AdminConfig) {
 
 /** "vanes.nl" (eigen of te kopen domein) of "rene" → "rene.dedyn.io" (gratis). */
 export function normalizeDomain(input: string | undefined, mode: string) {
-  let d = (input ?? "").trim().toLowerCase().replace(/^https?:\/\//, "").replace(/\/.*$/, "");
+  let d = (input ?? "").trim().toLowerCase().replace(/^https?:\/\//, "").split("/")[0];
   if (mode === "free") {
     d = d.replace(/\.dedyn\.io$/, "");
     if (!/^[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?$/.test(d)) throw new Error("Kies een naam met letters, cijfers en streepjes, zoals vanes");
