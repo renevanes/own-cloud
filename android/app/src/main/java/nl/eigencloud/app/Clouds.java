@@ -123,7 +123,10 @@ final class Clouds {
      * Loskoppelen: alles van deze cloud van de telefoon. De cloud zelf, en je andere clouds, blijven zoals ze zijn. Daarna is een van
      * de andere open, of geen. Op de UI-thread; wat langer duurt gaat op de achtergrond verder.
      */
-    static synchronized void koppelLos(Context c, int nr) {
+    static void koppelLos(Context c, int nr) { koppelLos(c, nr, () -> {}); }
+
+    /** {@code klaar} komt als echt alles weg is, op een andere thread. */
+    static synchronized void koppelLos(Context c, int nr, Runnable klaar) {
         Context hier = in(c, nr);
         String url = Prefs.cloudUrl(hier), rekening = rekening(hier);
         boolean bewaarplek = BewaarplekWerk.hoortBij(hier);
@@ -157,6 +160,7 @@ final class Clouds {
             OnPhoneStorage.forgetCloud(hier);
             wis(Prefs.get(hier), nr);
             wis(OnPhonePrefs.get(hier), nr);
+            klaar.run();
         }, "eigen-loskoppelen").start();
     }
 

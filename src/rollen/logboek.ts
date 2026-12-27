@@ -38,6 +38,7 @@ const HANDELINGEN: Record<string, Regel> = {
   "POST /api/adressen": { doe: (req) => ({ soort: "adres-bij", over: body(req).id, detail: String(body(req).adres) }) }, "DELETE /api/adressen/:adres": { doe: (req) => ({ soort: "adres-weg", detail: (req.params as { adres: string }).adres }) },
   "PUT /api/beleid": { doe: (req) => ({ soort: "regel", detail: String(body(req).id) }) }, "PUT /api/groepen/:id/beleid": { doe: (req) => ({ soort: "regel", over: id(req), detail: String(body(req).id) }) },
   "POST /api/users/:id/vertrek": over("overdracht-vraag"),
+  "POST /api/toestellen/dicht": { doe: (req) => (body(req).persoon && body(req).persoon !== persoon(req) ? { soort: "toestel-dicht", over: body(req).persoon } : null) },
   "PUT /api/users/:id/rol": { doe: (req) => ({ soort: "rol", over: id(req), detail: body(req).rol }) },
   "POST /api/postvakken": { doe: (_r, a) => ({ soort: "postvak-bij", over: a().id }) },
   "PATCH /api/postvakken/:id": { doe: (req) => (body(req).members ? { soort: "postvak-leden", over: id(req) } : null) },
@@ -107,14 +108,14 @@ export function installCloudlog(app: FastifyInstance) {
 // ───────── Lezen ─────────
 
 const GROEPEN: Record<Groep, string[]> = {
-  mensen: ["persoon-bij", "persoon-uit", "persoon-aan", "rol", "wachtwoord-nieuw", "postvak-bij", "postvak-leden", "groep-bij", "groep-leden", "overdracht-vraag", "eigenaar-vraag", "eigenaar", "domein-bij", "domein-weg", "adres-bij", "adres-weg", "regel", "dienst-regels", "inlog-bij", "inlog-weg", "programma-bij", "programma-weg", "gast-bij", "gast-weg", "noodhulp-bij", "noodhulp-weg", "noodhulp-vraagt", "noodhulp-ja", "noodhulp-open", "noodhulp-stop", "noodhulp-doet", "onderhoud"],
+  mensen: ["persoon-bij", "persoon-uit", "persoon-aan", "rol", "wachtwoord-nieuw", "toestel-dicht", "postvak-bij", "postvak-leden", "groep-bij", "groep-leden", "overdracht-vraag", "eigenaar-vraag", "eigenaar", "domein-bij", "domein-weg", "adres-bij", "adres-weg", "regel", "dienst-regels", "inlog-bij", "inlog-weg", "programma-bij", "programma-weg", "gast-bij", "gast-weg", "noodhulp-bij", "noodhulp-weg", "noodhulp-vraagt", "noodhulp-ja", "noodhulp-open", "noodhulp-stop", "noodhulp-doet", "onderhoud"],
   delen: ["deelt", "doet-mee", "deelt-niet", "link-bij", "link-weg", "ingetrokken", "koppeling-bij", "koppeling-weg", "sleutel-bij", "sleutel-weg", "app-bij", "app-weg", "meekijk-open", "meekijk-begin", "meekijk-stop", "nabestaande-vraagt", "nabestaande-binnen", "keuken-bij"],
   inloggen: [],
   weg: ["persoon-weg", "postvak-weg", "groep-weg", "overgedragen", "weg", "logboek-mee"],
 };
 /** Hoe een regel heet in de lijst die je opslaat; op het scherm staat er een zin (web/features/toegang.js). */
 export const HEET: Record<string, string> = {
-  "persoon-bij": "Persoon toegevoegd", "persoon-uit": "Persoon uitgeschakeld", "persoon-aan": "Persoon weer aangezet", "persoon-weg": "Persoon verwijderd", rol: "Rol gewijzigd", "wachtwoord-nieuw": "Nieuw wachtwoord gegeven",
+  "persoon-bij": "Persoon toegevoegd", "persoon-uit": "Persoon uitgeschakeld", "persoon-aan": "Persoon weer aangezet", "persoon-weg": "Persoon verwijderd", rol: "Rol gewijzigd", "wachtwoord-nieuw": "Nieuw wachtwoord gegeven", "toestel-dicht": "Toestel afgesloten",
   "postvak-bij": "Postvak gemaakt", "postvak-leden": "Leden van postvak gewijzigd", "postvak-weg": "Postvak verwijderd", "groep-bij": "Groep gemaakt", "groep-leden": "Leden van groep gewijzigd", "groep-weg": "Groep verwijderd",
   "domein-bij": "Domein toegevoegd", "domein-weg": "Domein weggehaald", "adres-bij": "Adres toegevoegd", "adres-weg": "Adres weggehaald", regel: "Regel gewijzigd", "dienst-regels": "Regels van de aanbieder gewijzigd",
   "overdracht-vraag": "Overdracht gevraagd", overgedragen: "Account gesloten en overgedragen", "eigenaar-vraag": "Nieuwe eigenaar gevraagd", eigenaar: "Nieuwe eigenaar", "inlog-bij": "Bedrijfsaccount aangezet", "inlog-weg": "Bedrijfsaccount weggehaald", "programma-bij": "Programma aangemeld", "programma-weg": "Programma weggehaald",

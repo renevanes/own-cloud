@@ -1,0 +1,14 @@
+{
+ "Een ander sloot je toestel af": "Someone else removed your device",
+ "De eigenaar van de cloud of een ouder sloot een van je toestellen af. Het staat ook in je postvak.": "The owner of the cloud or a parent removed one of your devices. It is also in your mailbox.",
+ "Klopt het? Dan hoef je niets te doen.": "Is this right? Then you don't have to do anything.",
+ "Klopt het niet? Vraag het aan wie het deed. Opnieuw inloggen kan met je wachtwoord.": "Is it wrong? Ask the person who did it. You can sign in again with your password.",
+ "Naar Toestellen": "Go to Devices",
+ "{0} sloot een toestel van je af": "{0} removed one of your devices",
+ "Afgesloten: {0}. Je bent daar uitgelogd. De app wist er wat hij bewaarde; in je cloud staat alles er nog.": "Removed: {0}. You are signed out there. The app erases what it kept; in your cloud everything is still there.",
+ "{0}\n\nWil je dat toestel weer gebruiken? Log er dan opnieuw in met je wachtwoord.": "{0}\n\nWant to use that device again? Then sign in on it with your password.",
+ "Diegene beheert de eigen toestellen zelf.": "That person manages their own devices.",
+ "Dit is het toestel waar je nu op werkt. Kies daar Uitloggen.": "This is the device you are using now. Choose Sign out there.",
+ "Dit is al afgesloten of uitgelogd.": "This has already been removed or signed out.",
+ "Door {0}": "By {0}"
+}

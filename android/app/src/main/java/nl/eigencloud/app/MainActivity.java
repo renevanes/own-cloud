@@ -128,6 +128,7 @@ public final class MainActivity extends Scherm {
         for (int nr : Clouds.alle(this)) if (CloudApi.fromApp(Clouds.in(this, nr)) != null) { SyncJob.runNow(this); break; }
         event(Json.obj("type", "changed")); // bijv. terug uit de instelling "onbekende apps installeren"
         UpdateCheck.resumed(this);
+        Toestel.open(this);
         main.removeCallbacks(vragen);
         main.postDelayed(vragen, 300);
     }
@@ -138,6 +139,7 @@ public final class MainActivity extends Scherm {
         main.removeCallbacks(vragen);
         adoptPreset(false);
         widgets();
+        Toestel.open(null);
         UpdateCheck.paused(this);
         CookieManager.getInstance().flush();
     }
@@ -168,6 +170,16 @@ public final class MainActivity extends Scherm {
             web.evaluateJavascript("(()=>{try{return Object.keys(localStorage).filter(k=>k.startsWith('eigen-agenda-verborgen:')).flatMap(k=>JSON.parse(localStorage.getItem(k))??[])}catch{return null}})()",
                     r -> { try { Widgets.verborgen(this, Json.parse(r)); } catch (RuntimeException e) { /* geen antwoord van de pagina: dan geldt de vorige keuze */ } });
         Widgets.ververs(this, 1_000);
+    }
+
+    /** Er is een cloud van deze telefoon gehaald: weg van zijn pagina, naar je andere cloud of het startscherm. */
+    void gewist() {
+        Prefs.setStr(this, Prefs.PRESET_OFF, "1"); // eerst laten kiezen
+        preset = null;
+        String at = web.getUrl();
+        if (at != null && Prefs.cloudUrl(this) != null && isCloud(Uri.parse(at))) return; // het ging om een cloud die niet open is
+        vergeetTerug = true;
+        open(null);
     }
 
     /** Een andere cloud openen, als die nog verbonden is. Geeft true als er echt is gewisseld. */
@@ -1012,11 +1024,16 @@ public final class MainActivity extends Scherm {
             if (!trusted()) return;
             main.post(() -> {
                 Clouds.koppelLos(MainActivity.this, Clouds.actief(MainActivity.this));
-                Prefs.setStr(MainActivity.this, Prefs.PRESET_OFF, "1"); // eerst laten kiezen
-                preset = null;
-                vergeetTerug = true;
-                open(null); // je andere cloud, of het startscherm
+                gewist();
             });
+        }
+
+        /** De cloud zei tegen de pagina dat deze telefoon is afgesloten: {door, op}. Wat de pagina bewaarde is al weg; hier gaat de rest. */
+        @JavascriptInterface
+        public void afgesloten(String dicht) {
+            if (!trusted()) return;
+            Context hier = Clouds.vast(MainActivity.this);
+            new Thread(() -> Toestel.wis(hier, dicht), "eigen-afgesloten").start();
         }
 
         /** De clouds op deze telefoon: [{nr, naam, wie, open, ingelogd}]. */

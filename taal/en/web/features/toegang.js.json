@@ -158,5 +158,6 @@
  "zei nee op een vraag over onderhoud": "said no to a maintenance question",
  "{0} maakte een opdracht om een eigen server toe te voegen": "{0} created a command to add an own server",
  "{0} keer": "{0} times",
- "tot {0}": "until {0}"
+ "tot {0}": "until {0}",
+ "{0} sloot een toestel van {1} af": "{0} removed a device of {1}"
 }

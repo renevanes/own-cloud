@@ -784,6 +784,27 @@ await step("Koppeling uit: agenda en contacten weg van de telefoon, niet uit de 
 });
 
 voor(1);
+await step("Op afstand afgesloten: de app wist alles van die cloud, dicht of open, en zegt wie het deed", async () => {
+  const agendas = () => rows("content://com.android.calendar/calendars", "_id:account_name", "account_name='Eigen Cloud'").length, mijn = async () => (await api("GET", "/api/toestellen")).toestellen as any[];
+  const telefoon = async () => (await mijn()).filter((t) => t.soort === "app" && !t.dicht), sluit = async () => { const [t, ...meer] = await telefoon(); need(!!t && !meer.length, "niet precies één telefoon: " + JSON.stringify(await mijn())); await api("POST", "/api/toestellen/dicht", { id: t.id }); return t.id as string; };
+  const gewist = (id: string) => until("de cloud weet dat de telefoon gewist is", async () => (await mijn()).find((t) => t.id === id)?.dicht?.gewist, 60_000);
+  /** Het bericht van de app, en daarna opnieuw verbinden met het adres en het wachtwoord. */
+  const weer = async (naam: string) => {
+    await until("het bericht op de telefoon", () => ziet(/Deze telefoon is afgesloten/), 40_000); need(ziet(/deze telefoon afgesloten van localhost/), "er staat niet van welke cloud: " + screen().map((n) => n.text).join(" | ")); shot(naam); await tap(/^Begrepen$/i);
+    await attach(); await until("het startscherm", () => page.url().endsWith("/start.html"), 20_000); need((await info())?.cloud == null, "er is nog een cloud verbonden");
+    await page.locator("#haveCloud").click(); await page.locator("#connect input[name=address]").fill(BASE); await page.locator("#connect button").click();
+    await page.locator("#password").fill(PASSWORD); await page.locator("#loginForm button.primary").click(); await page.locator("#app").waitFor(); need(!(await info()).calendar.on, "de agenda staat nog aan");
+  };
+  await phoneSection("Agenda"); await flag("calendar").click({ force: true }); await until("agenda op de telefoon", agendas);
+  // De app is dicht: het werk op de achtergrond merkt het, zonder dat er een melding in beeld komt.
+  await thuis(); const een = await sluit(); sh(`cmd jobscheduler run -f ${PKG} 1`); await gewist(een); await until("agenda van de telefoon af", () => !agendas()); need(!/afgesloten/.test(notes()), "er kwam een melding in beeld");
+  open(); await weer("afgesloten");
+  // De app staat open: de pagina merkt het bij de eerste vraag aan de cloud.
+  const twee = await sluit(); need(twee !== een, "dezelfde telefoon nog eens"); await page.evaluate(() => { location.hash = "#taken"; }).catch(() => {}); await gewist(twee); await weer("afgesloten-open");
+  need((await telefoon()).length === 1, "na opnieuw verbinden staat de telefoon er niet één keer");
+});
+
+voor(1);
 await step("Telefoon op Engels: de cloud, de schermen van de app en de meldingen gaan mee", async () => {
   sh(`cmd locale set-app-locales ${PKG} --user 0 --locales en-GB`); sh(`am force-stop ${PKG}`); open(); await sleep(1000); await attach();
   await page.locator("#app").waitFor({ timeout: 40_000 });

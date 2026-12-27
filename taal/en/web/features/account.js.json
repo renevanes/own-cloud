@@ -13,8 +13,6 @@
  "Voeg een authenticator-app toe, met herstelcodes voor als je je telefoon kwijt bent.": "Add an authenticator app, with recovery codes for when you lose your phone.",
  "Tweede stap uitschakelen": "Turn off second step",
  "Authenticator instellen": "Set up authenticator",
- "(dit apparaat)": "(this device)",
- "Laatst gebruikt {0}": "Last used {0}",
  "Open deze pagina in Safari op je iPhone of iPad. Je kunt het profiel ook hier downloaden en met AirDrop naar je iPhone sturen.": "Open this page in Safari on your iPhone or iPad. You can also download the profile here and send it to your iPhone with AirDrop.",
  "Mail": "Mail",
  "Mail komt erbij zodra je domein gekoppeld is; maak dan een nieuw profiel.": "Mail is added once your domain is connected; then make a new profile.",
@@ -25,9 +23,6 @@
  "Naam van het apparaat": "Name of the device",
  "Mail (mailprogramma)": "Mail (mail program)",
  "Tweede inlogstap": "Second sign-in step",
- "Apparaten en sessies": "Devices and sessions",
- "Wachtwoordwijzigingen trekken oude sessies en sync-wachtwoorden in. Bij oudere sessies verschijnt een apparaat na opnieuw inloggen.": "Changing your password revokes old sessions and sync passwords. For older sessions, a device appears after signing in again.",
- "Andere apparaten en sync-wachtwoorden uitloggen": "Sign out other devices and sync passwords",
  "iPhone of iPad": "iPhone or iPad",
  "Zet je mail, agenda en contacten in één keer in de apps van je iPhone of iPad, en Eigen Cloud op je beginscherm. Het profiel krijgt een eigen app-wachtwoord dat je hieronder weer kunt intrekken.": "Put your mail, calendar and contacts in the apps of your iPhone or iPad in one go, and Eigen Cloud on your home screen. The profile gets its own app password, which you can revoke below.",
  "Eigen Cloud op het beginscherm": "Eigen Cloud on the home screen",
@@ -93,5 +88,7 @@
  "Beveiliging": "Security",
  "Je krijgt één zipbestand met je mail, agenda's, contacten, notities en taken, en al je foto's en bestanden zoals je ze erin zette. Bewerkte foto's en oude versies zitten er ook in. Wachtwoorden en sleutels niet.": "You get one zip file with your mail, calendars, contacts, notes and tasks, and all your photos and files as you put them in. Edited photos and old versions are included too. Passwords and keys are not.",
  "Wat een ander met je deelt, zit er niet in. Je hele cloud verhuizen naar een andere aanbieder doet de eigenaar in de Android-app.": "What others share with you is not included. Moving your whole cloud to another provider is done by the owner in the Android app.",
- "Mail: {0} · Afspraken: {1} · Foto's: {2} · Contacten: {3} · Bestanden: ongeveer {4} MB": "Mail: {0} · Events: {1} · Photos: {2} · Contacts: {3} · Files: about {4} MB"
+ "Mail: {0} · Afspraken: {1} · Foto's: {2} · Contacten: {3} · Bestanden: ongeveer {4} MB": "Mail: {0} · Events: {1} · Photos: {2} · Contacts: {3} · Files: about {4} MB",
+ "Toestellen": "Devices",
+ "Op welke telefoons en computers je bent ingelogd, en er een afsluiten: dat staat bij <a>Toestellen</a>.": "Which phones and computers you are signed in on, and removing one: you find that under <a>Devices</a>."
 }

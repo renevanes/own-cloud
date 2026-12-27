@@ -89,19 +89,22 @@ final class CloudApi {
     }
 
     static String sessionToken(String base) {
+        String v = cookie(base, "session");
+        if (v == null) return null;
+        // Token = "<verloopt-ms>.<handtekening>"
+        int dot = v.indexOf('.');
+        try { return dot > 0 && Long.parseLong(v.substring(0, dot)) < System.currentTimeMillis() ? null : v; } catch (NumberFormatException e) { return null; }
+    }
+
+    /** Wat de cloud in deze app onthoudt onder een naam, of null. */
+    static String cookie(String base, String naam) {
         String cookies;
         if (base == null) return null;
         try { cookies = CookieManager.getInstance().getCookie(base); } catch (RuntimeException e) { return null; }
         if (cookies == null) return null;
         for (String part : cookies.split(";")) {
             String p = part.trim();
-            if (p.startsWith("session=")) {
-                String v = p.substring(8);
-                // Token = "<verloopt-ms>.<handtekening>"
-                int dot = v.indexOf('.');
-                try { if (dot > 0 && Long.parseLong(v.substring(0, dot)) < System.currentTimeMillis()) return null; } catch (NumberFormatException e) { return null; }
-                return v;
-            }
+            if (p.startsWith(naam + "=")) return p.substring(naam.length() + 1);
         }
         return null;
     }

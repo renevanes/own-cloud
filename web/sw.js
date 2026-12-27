@@ -110,9 +110,21 @@ async function keptResponse(request, c) {
   return new Response(saved.stroom(start, end), { status: 206, headers });
 }
 async function notify() { for (const client of await self.clients.matchAll()) client.postMessage({ type: "offline-status" }); }
+/**
+ * De cloud zegt dat je hier niet meer bent ingelogd. Sloot iemand dit toestel af (src/toestellen), dan gaat alles weg, ook wat nog wachtte; anders blijft
+ * dat staan tot je weer inlogt. In de app staat ook buiten de browser nog iets: daar meldt de telefoon zelf dat alles gewist is.
+ */
+async function nietIn(response) {
+  const dicht = (await response.clone().json().catch(() => null))?.afgesloten;
+  if (dicht) { await pushUit(); await table("meta", "put", dicht, "afgesloten"); } await clear(!dicht); await notify();
+  if (dicht && (await table("meta", "get", "toestel")) !== "app") await fetch("/api/toestel/gewist", { method: "POST", credentials: "same-origin" }).catch(() => {});
+  return !!dicht;
+}
+/** Was er geen pagina open toen dit toestel dichtging, of laadde die net opnieuw: dan hoort de volgende het van hier (web/shared/afgesloten.js). */
+const metBriefje = async (response) => { const dicht = await table("meta", "get", "afgesloten"); return dicht ? json({ error: "Niet ingelogd", afgesloten: dicht }, 401) : response; };
 async function session(c) {
   const response = await fetch("/api/me", { cache: "no-store", credentials: "same-origin" });
-  if (response.status === 401) { await clear(true); throw new Error("Log opnieuw in. Lokale gegevens zijn gewist."); }
+  if (response.status === 401) { await nietIn(response); throw new Error("Log opnieuw in. Lokale gegevens zijn gewist."); }
   if (!response.ok) throw new Error("Je cloud is nog niet bereikbaar.");
   const user = (await response.json()).user;
   if (c && c.identity !== identity(user)) { await clear(zelfde(c, user)); throw new Error("De sessie is veranderd. Lokale gegevens zijn gewist."); }
@@ -169,7 +181,7 @@ async function ophalen(request, event, c) {
     const response = await fetch(request);
     if (storing(response)) throw Object.assign(new Error("storing"), { response });
     if (path.startsWith("/api/")) { if (cloudWeg) event.waitUntil(werkBij().catch(() => {})); event.waitUntil(zetWeg(false)); }
-    if (response.status === 401 && path.startsWith("/api/")) { await clear(true); await notify(); }
+    if (response.status === 401 && path.startsWith("/api/")) { await nietIn(response); return metBriefje(response); }
     if (path === "/api/me" && response.ok && c && identity((await response.clone().json()).user) !== c.identity) { await clear(zelfde(c, (await response.clone().json()).user)); await notify(); }
     if (allowed(path, c)) {
       if (response.ok) event.waitUntil(remember(request, response.clone(), c));
@@ -328,7 +340,7 @@ async function write(request) {
   if (await table("meta", "get", "signedOut")) return json({ error: "Niet ingelogd" }, 401);
   const c = await config(), bewaard = await wijzig(request, c); if (bewaard) return bewaard;
   try {
-    const response = await fetch(request); if (response.status === 401) { await clear(true); await notify(); }
+    const response = await fetch(request); if (response.status === 401) await nietIn(response);
     if (storing(response) && !vanCloud(response)) throw new Error("storing");
     await zetWeg(false); return response;
   } catch { return json({ error: "Deze handeling heeft een verbinding met je cloud nodig." }, 503); }
@@ -345,6 +357,7 @@ const toon = (titel, { tekst, link, tag, belang }) => self.registration.showNoti
 async function toonNieuwe() {
   const p = await table("meta", "get", "push"); let r;
   try { r = await fetch(`/api/meldingen/computer${p ? `?na=${p.na}` : ""}`, { cache: "no-store", credentials: "same-origin" }); } catch { /* geen verbinding */ }
+  if (r?.status === 401 && await nietIn(r)) { await toon("Dit toestel is afgesloten", { tekst: "Wat hier van je cloud stond, is gewist.", link: "vandaag", tag: "inloggen" }); return; }
   if (!p || r?.status === 401) { await toon("Log opnieuw in bij je cloud", { tekst: "Daarna krijg je hier weer meldingen.", link: "vandaag", tag: "inloggen" }); return; }
   if (!r?.ok) { await toon("Er is iets nieuws in je cloud", { tekst: "", link: "meldingen", tag: "onbekend" }); return; }
   const { laatste, open, nieuw } = await r.json(), mail = nieuw.filter((m) => m.soort === "mail.nieuw");
@@ -394,7 +407,7 @@ self.addEventListener("message", (event) => {
     let value;
     try {
       const message = event.data ?? {};
-      if (message.type === "clear") { await clear(); value = { ok: true }; }
+      if (message.type === "clear") { await table("meta", "put", null, "afgesloten"); await clear(); value = { ok: true }; }
       else if (message.type === "slot") { event.waitUntil(slotAan(message.app).catch(() => { /* de volgende keer dat de app opent weer */ })); value = { ok: true }; }
       else if (message.type === "slot-vak") { if (!message.naam.startsWith(PRIVATE)) throw new Error("Onbekende handeling"); await slotToestel(message.app); value = await vakGeheim(message.naam); }
       else if (message.type === "configure") {

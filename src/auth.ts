@@ -3,7 +3,7 @@ import type { FastifyReply, FastifyRequest } from "fastify";
 import { config } from "./config.js";
 import { db, getSetting, setSetting } from "./db.js";
 import { OWNER_ID, getUser, userRow, type User } from "./users.js";
-import { regels, SESSION_DAYS } from "./inlogregels.js";
+import { appNaam, regels, SESSION_DAYS, type Sessie } from "./inlogregels.js";
 import { HERHAAL, maakSlot } from "./slot.js";
 import { runtime } from "./cluster/runtime.js";
 import { kiesPostvak } from "./postvakken/toegang.js";
@@ -101,7 +101,7 @@ export function createToken(user: Pick<User, "id" | "sessionGen"> = getUser(OWNE
   const id = crypto.randomBytes(16).toString("hex");
   const payload = `${exp}.${who}.${id}`;
   db.prepare("INSERT INTO auth_sessions (id,user_id,generation,created,expires,last_used,label) VALUES (?,?,?,?,?,?,?)")
-    .run(id, user.id, user.sessionGen, Date.now(), Number(exp), Date.now(), label.slice(0, 120));
+    .run(id, user.id, user.sessionGen, Date.now(), Number(exp), Date.now(), (appNaam(label) ?? label).slice(0, 120));
   return `${payload}.${sign(payload)}`;
 }
 
@@ -135,6 +135,12 @@ export function tokenUser(token: string | undefined): number | null {
   return dagen < SESSION_DAYS && Number(exp) - (SESSION_DAYS - dagen) * 864e5 <= Date.now() ? null : id;
 }
 
+/** Welke sessie dit was, ook als hij is verlopen of ingetrokken. Zo hoort een afgesloten toestel dat het zichzelf moet wissen. */
+export function sessieVan(token: string | undefined): Sessie | null {
+  const m = /^(\d+\.(\d+)-\d+\.([0-9a-f]{32}))\.([A-Za-z0-9_-]{43})$/.exec(token ?? "");
+  return m && crypto.timingSafeEqual(Buffer.from(m[4]), Buffer.from(sign(m[1]))) ? { id: m[3], user: Number(m[2]) } : null;
+}
+
 export function tokenFrom(req: FastifyRequest): string | undefined {
   const h = req.headers.authorization;
   if (h?.startsWith("Bearer ")) return h.slice(7);
@@ -143,7 +149,7 @@ export function tokenFrom(req: FastifyRequest): string | undefined {
 
 export async function requireAuth(req: FastifyRequest, reply: FastifyReply) {
   const id = tokenUser(tokenFrom(req));
-  if (id === null) return reply.code(401).send({ error: "Niet ingelogd" });
+  if (id === null) return reply.code(401).send({ error: "Niet ingelogd", ...regels.toestellen.stand(req, sessieVan(tokenFrom(req))) });
   if (regels.gasten.is(id) && !regels.gasten.mag(req)) return reply.code(403).send({ error: "Daar kun je als gast niet bij" });
   if (regels.eisen.dicht(id, req.method, req.url)) return reply.code(403).send({ error: "Stel eerst de tweede inlogstap in. Dat staat bij Beveiliging.", tweedeStap: true });
   const box = kiesPostvak(id, req.url);
@@ -183,6 +189,7 @@ export function setSessionCookie(reply: FastifyReply, token: string) {
     path: "/",
     maxAge: SESSION_DAYS * 86400,
   });
+  regels.toestellen.koppel(reply.request, reply, sessieVan(token));
 }
 
 const trusted = new Set<string>();

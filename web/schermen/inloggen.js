@@ -1,4 +1,5 @@
 /** Inloggen, uitloggen, een uitnodiging, en het opstarten van de app daarna. */
+import { afgeslotenTekst, weerIngelogd } from "/shared/afgesloten.js";
 import { loginWithPasskey, passkeySupported } from "../features/passkey.js";
 import { taalVanAccount } from "../features/taal.js";
 import { loginMetTelefoon, telefoonWeg } from "../features/telefoon.js";
@@ -29,6 +30,7 @@ export async function showLogin() {
   $("#loginApp").hidden = !(linking && canOpenApp);
   $("#loginKeuzes").hidden = !window.EigenPhone; // in de app: terug naar de keuzes van het startscherm
   $("#app").hidden = true; $("#invite").hidden = true; $("#login").hidden = false;
+  const dicht = afgeslotenTekst(); if (dicht) { $("#loginDicht").textContent = dicht; $("#loginDicht").hidden = false; }
   // Meer dan één gebruiker in deze cloud: ook om het adres vragen. Anders zoals altijd alleen het wachtwoord.
   const info = await fetch("/api/login/info").then((r) => r.json()).catch(() => ({ multiUser: false }));
   features.bijwerken.versie(info.version);
@@ -53,7 +55,7 @@ export let booted = false;
 export async function boot() {
   let r;
   try { r = await api("/api/me"); me = r.user; features.bijwerken.versie(r.version); kijkVersie(); } catch (err) { return err.status === undefined || err.status >= 502 ? cloudWeg() : showLogin(); }
-  if (await taalVanAccount(r.taal)) return;
+  weerIngelogd(); if (await taalVanAccount(r.taal)) return;
   features.indeling.zet(r.indeling); features.agendagedrag.start();
   // Het beginscherm staat in het adres voordat de app zichtbaar is; ga je meteen ergens heen, dan loopt dat niet door elkaar.
   if (!location.hash && !r.tweedeStap?.nu && !me.gast) history.replaceState(null, "", "#" + (linking && canOpenApp ? "instellingen/telefoon" : features.indeling.start()));

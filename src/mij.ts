@@ -16,7 +16,7 @@ import { vertrekGevraagd } from "./vertrek/index.js";
 import { GEDRAGEN } from "./gedragen.js";
 import { regels } from "./inlogregels.js";
 import { OWNER_ID, getUser } from "./users.js";
-import { persoon, requireAuth, uid } from "./auth.js";
+import { persoon, requireAuth, sessieVan, tokenFrom, uid } from "./auth.js";
 import { taalGezien, taalKeuze, taalVoor } from "./taal/gebruiker.js";
 import { config } from "./config.js";
 import { VERSION } from "./version.js";
@@ -41,9 +41,9 @@ export const overMij = (id: number, persoon: number) => ({
 });
 
 export function mijRoutes(app: FastifyInstance) {
-  app.get("/api/me", { preHandler: requireAuth }, async (req) => {
+  app.get("/api/me", { preHandler: requireAuth }, async (req, reply) => {
     const u = getUser(uid(req))!;
-    taalGezien(u.id, req);
+    taalGezien(u.id, req); regels.toestellen.koppel(req, reply, sessieVan(tokenFrom(req)));
     const cloudInstance = crypto.createHmac("sha256", config.sessionSecret).update("offline-cache-identity").digest("hex").slice(0, 32);
     return { ok: true, version: VERSION(), mailFrom: u.address, taal: taalKeuze(u.id), indeling: indelingNu(u.id), tweedeStap: regels.eisen.wacht(persoon(req)) ?? undefined, user: { id: u.id, name: u.name, address: u.address, owner: u.owner, costs: heeftRecht(u.id, "kosten") || getSetting("cost_show_users") === "1", logboek: heeftRecht(u.id, "logboek"), gebruik: gebruik(), ...inEenKeer(() => ({ onderdelen: onderdelenAan(u.id), uitbreidingen: schermenVan(u.id), uitbreidbaar: uitbreidbaar(u.id) })), ...overMij(u.id, persoon(req)), klant: u.owner && !!getSetting("dienst_report"), ...(u.owner ? {} : { eigenaar: { naam: getUser(OWNER_ID)?.name ?? "", adres: getUser(OWNER_ID)?.address ?? "" } }), sessionGeneration: u.sessionGen, cloudInstance } };
   });
