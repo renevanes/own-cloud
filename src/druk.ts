@@ -31,6 +31,7 @@ export const TAKEN = {
   import: { titel: "Het importeren van je gegevens wacht even" },
   mailkopie: { titel: "Het kopiëren van je mail wacht even", kort: true },
   gmail: { titel: "Het ophalen van je Gmail wacht even", kort: true },
+  bedrijfover: { titel: "Het overzetten van je bedrijf wacht even", kort: true },
   bijhouden: { titel: "Het bijhouden van je agenda's, contacten en taken wacht even", kort: true },
   gdrive: { titel: "Het bijhouden van Google Drive, OneDrive of andere opslag wacht even" },
   fototekst: { titel: "Tekst zoeken in foto's wacht even" },
@@ -47,7 +48,7 @@ export const TAKEN = {
 } satisfies Record<string, { titel: string; kort?: boolean }>;
 export type Taak = keyof typeof TAKEN;
 /** Zetten er nieuwe bestanden bij, dus houden in tot die op een tweede plek staan. */
-const ZET_BIJ = new Set<Taak>(["import", "mailkopie", "gmail", "gdrive", "kleinefotos"]);
+const ZET_BIJ = new Set<Taak>(["import", "mailkopie", "gmail", "bedrijfover", "gdrive", "kleinefotos"]);
 
 /** Zo lang wacht een taak na de eerste, tweede, derde … keer binnen een etmaal. */
 export const REM_MS = [5 * MIN, 30 * MIN, 2 * UUR, 6 * UUR];

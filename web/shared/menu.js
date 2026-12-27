@@ -73,6 +73,8 @@ export const MENU = {
   overstap: { naam: "Overstappen", onder: "voorkeuren", regels: [
     { sec: "vandaan", naam: "Waar kom je vandaan?", sub: "Per dienst wat er mee kan", icoon: "vraag" },
     { sec: "overzetten", naam: "Wat mist er nog?", sub: "Wat er binnen is en wat je nog kunt doen", icoon: "taken" },
+    { sec: "overgezet", naam: "Wat is overgezet", sub: "Je mail en bestanden van je oude werkplek", icoon: "goed", als: ["overgezet"] },
+    { sec: "bedrijfover", naam: "Een bedrijf overzetten", sub: "Iedereen in één keer uit Microsoft 365", icoon: "bedrijf", als: ["eigenaar"] },
     { sec: "importeren", naam: "Importeren", sub: "Alles van Google, of je foto's uit iCloud", icoon: "ophalen" },
     { sec: "bijhouden", naam: "Agenda en contacten bijhouden", sub: "Van Google, iCloud, Nextcloud en meer", icoon: "agenda" },
     { sec: "googledrive", naam: "Google Drive bijhouden", sub: "Nieuwe bestanden komen vanzelf mee", icoon: "herhaal" },
@@ -98,6 +100,7 @@ export const MENU = {
     { sec: "groepen", naam: "Groepen", sub: "Een gezin of team met een eigen map", icoon: "personen" },
     { sec: "gasten", naam: "Gasten", sub: "Iemand van buiten laten meewerken", icoon: "contacten" },
     { sec: "opslag", naam: "Limieten en spamcontrole", sub: "Ruimte per persoon", icoon: "opslag" },
+    { sec: "bedrijfover", naam: "Een bedrijf overzetten", sub: "Iedereen in één keer uit Microsoft 365", icoon: "bedrijf", ook: true },
     { sec: "noodhulp", naam: "Noodhulp", sub: "Wie het overneemt als jij weg bent", icoon: "hulp" },
     { sec: "eigenaar", naam: "Nieuwe eigenaar", sub: "De hele cloud aan iemand overdragen", icoon: "wissel" },
   ] },

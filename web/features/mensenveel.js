@@ -47,7 +47,7 @@ function createMensenveel({ api, esc }) {
     $("[data-csv]").onclick = () => { const url = URL.createObjectURL(new Blob([csv], { type: "text/csv" })), a = document.createElement("a"); a.href = url; a.download = "uitnodigingen.csv"; a.click(); setTimeout(() => URL.revokeObjectURL(url), 1000); };
   }
   document.querySelector("#userForm").insertAdjacentHTML("afterend", `<button type="button" class="ghost" id="userVeel">${icoon("personen")}Veel mensen tegelijk toevoegen</button>`);
-  return { open(na) { klaar = na; begin(); } };
+  return { open(na) { klaar = na; begin(); }, /** De links voor wie er net bij kwam, ook van een ander scherm (bedrijfover.js). */ links(mensen) { klaar = () => {}; links(mensen); if (!dialog.open) dialog.showModal(); } };
 }
 
 export const onderdeel = { maak: createMensenveel };

@@ -12,7 +12,7 @@ import { db } from "../db.js";
 import { config, paths } from "../config.js";
 import { blobWritten, relData } from "../blobs.js";
 import { fsyncFile } from "../work.js";
-import { getUser, removeUnreferencedFiles } from "../users.js";
+import { doetMee, removeUnreferencedFiles } from "../users.js";
 import { runtime } from "../cluster/runtime.js";
 import { vervang } from "./versies.js";
 import { eersteGrens, verlopen } from "../prullenbak.js";
@@ -95,7 +95,8 @@ export function createFolder(owner: number, parent: number | null, input: string
  */
 export function addFile(tmp: string, meta: { owner: number; parent: number | null; name: string; size: number; sha256: string; updated?: number }, replace: boolean | "zelfde" = false): { file: FileRow; duplicate: boolean; replaced: boolean } {
   const { owner, parent, size, sha256 } = meta;
-  if (getUser(owner)?.status !== "active") throw fail(401, "Dit account is niet meer actief");
+  // Wie nog niet inlogde kan al bestanden hebben: die komen dan mee van het oude bedrijf (bedrijfover).
+  if (!doetMee(owner, true)) throw fail(401, "Dit account is niet meer actief");
   liveFolder(owner, parent);
   const name = cleanName(meta.name), existing = childByName(owner, parent, name);
   if (existing && !existing.is_folder && existing.sha256 === sha256 && existing.size === size) { fs.rmSync(tmp, { force: true }); return { file: existing, duplicate: true, replaced: false }; }

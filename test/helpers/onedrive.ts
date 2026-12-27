@@ -67,5 +67,7 @@ export async function nepOneDrive(blad = 1000, erbij?: Erbij) {
   const weg = (id: string) => { s.items.delete(id); s.log.push({ id, weg: true }); };
   /** Wat iemand bij Microsoft doet: de code intikken, inloggen en toestemming geven. */
   const ja = (stand: "ja" | "nee" = "ja") => { s.apparaat!.stand = stand; return s.apparaat!.scope; };
-  return { staat: s, basis, zet, map, weg, ja, dicht: () => { server.closeAllConnections(); server.close(); } };
+  /** Een toegang die ergens anders vandaan komt (bedrijf.ts). */
+  const laatToe = (t: string, mag: string) => { s.toegang.add(t); rechten.set(t, mag); };
+  return { staat: s, basis, zet, map, weg, ja, laatToe, dicht: () => { server.closeAllConnections(); server.close(); } };
 }

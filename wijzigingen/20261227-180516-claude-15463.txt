@@ -1,0 +1,3 @@
+Je kunt nu een heel bedrijf in één keer overzetten van Microsoft 365. De beheerder geeft één keer toestemming, jij kiest wie en wat er meekomt: mail, agenda's, contacten, taken, bestanden en gedeelde schijven.
+Je kunt het eerst met één persoon proberen. Daarna houdt je cloud alles bij tot je het afrondt, zodat iedereen rustig kan overstappen. Iedereen die meekomt ziet wat er van hem is overgezet.
+Inloggen met één knop werkt pas als Eigen Cloud is aangemeld bij Microsoft. Je vindt het bij Instellingen, Overstappen, Een bedrijf overzetten.
