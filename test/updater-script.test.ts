@@ -98,3 +98,17 @@ test("updater: downloaden mislukt → niets veranderd", () => {
   assert.match(u.result().error, /downloaden/);
   assert.doesNotMatch(u.calls(), /compose/);
 });
+
+test("updater: schrijft alleen zijn eigen uitslag, en stuurt een kopie alleen naar een webadres", () => {
+  const u = setup(), elders = path.join(u.root, "elders.txt"), data = path.join(u.root, "data");
+  fs.writeFileSync(elders, "blijft zo");
+  // Een verwijzing die er al stond wordt vervangen, niet gevolgd.
+  fs.symlinkSync(elders, path.join(data, "update-result.json.tmp")); fs.symlinkSync(elders, path.join(data, "update-result.json"));
+  u.request({ id: "r6", app: NEW, caddy: NEWC, version: "1.0.0.2", saveApp: "--config=/tmp/x", saveCaddy: "file:///tmp/x" });
+  const r = u.run();
+  assert.equal(r.status, 0, r.stderr);
+  assert.equal(fs.readFileSync(elders, "utf8"), "blijft zo");
+  assert.ok(fs.lstatSync(path.join(data, "update-result.json")).isFile());
+  assert.deepEqual([u.result().id, u.result().ok, u.result().saved], ["r6", true, false]);
+  assert.doesNotMatch(u.calls(), /config=|file:|docker save/);
+});

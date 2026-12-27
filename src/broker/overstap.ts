@@ -13,17 +13,9 @@ import { ApiError } from "./aanroep.js";
 import { UserError } from "./fout.js";
 import { nietApart } from "./apart/soort.js";
 import { writeSecrets } from "./invoer.js";
+import { BezetError, magZoneWeg, zoekEigenDomein } from "./eigendom.js";
 
 const LIVE = ["ready", "payment_problem", "suspended"];
-
-async function opDomainId(ctx: Ctx, orderId: string): Promise<number | string | null> {
-  const o = getOrder(ctx.db, orderId)!;
-  const st = orderState(o);
-  if (st.opDomainId) return st.opDomainId;
-  const id = await ctx.apis.openprovider.findDomainId(o.domain);
-  if (id) patchState(ctx.db, o.id, { opDomainId: id });
-  return id;
-}
 
 /**
  * DNS-zone vrijgeven (alleen eigen domein of via ons geregistreerd/verhuisd). Zolang de cloud bij ons draait alleen
@@ -41,6 +33,8 @@ export async function dnsRelease(ctx: Ctx, orderId: string, body: { overstap?: u
     }
     if (![...LIVE, "cancelled"].includes(o.status)) throw new UserError(409, "Je abonnement is nog niet klaar");
     const st = orderState(o);
+    const mijnZone = magZoneWeg(ctx.db, o);
+    if (!mijnZone && !st.dnsReleasedAt) throw new UserError(409, "De DNS van dit domein hoort niet (meer) bij dit abonnement");
     if (LIVE.includes(o.status) && body?.overstap !== true && !st.dnsReleasedAt) {
       throw new UserError(409, "Je cloud gebruikt deze DNS nog. Geef hem alleen vrij als je overstapt naar een andere aanbieder.");
     }
@@ -49,7 +43,7 @@ export async function dnsRelease(ctx: Ctx, orderId: string, body: { overstap?: u
       if (st.dnssecOff) dnssec = "uitgezet";
       else {
         try {
-          const id = await opDomainId(ctx, o.id);
+          const id = await zoekEigenDomein(ctx, o);
           if (!id) throw new Error("domein niet gevonden bij Openprovider");
           await ctx.apis.openprovider.setDnssec(id, null);
           patchState(ctx.db, o.id, { dnssecOff: true });
@@ -60,8 +54,8 @@ export async function dnsRelease(ctx: Ctx, orderId: string, body: { overstap?: u
         }
       }
     }
-    const removed = await ctx.apis.desec.deleteZone(o.domain);
-    patchState(ctx.db, o.id, { dnsReleasedAt: st.dnsReleasedAt ?? Date.now(), zone: false });
+    const removed = mijnZone ? await ctx.apis.desec.deleteZone(o.domain) : false;
+    patchState(ctx.db, o.id, { dnsReleasedAt: st.dnsReleasedAt ?? Date.now(), zone: false, zoneBegonnen: false });
     event(ctx.db, o.id, "dns-vrijgegeven", { removed, dnssec });
     return { ok: true, domain: o.domain, released: true, dnssec };
   });
@@ -99,6 +93,7 @@ export async function dnsBack(ctx: Ctx, orderId: string, body: { transferCode?: 
     try { z = await ensureZone(ctx, o); }
     catch (e) {
       if (e instanceof WaitError) throw new UserError(409, "Je DNS staat nog bij de andere aanbieder. Die moet hem eerst vrijgeven.");
+      if (e instanceof BezetError) throw new UserError(409, e.message);
       throw e;
     }
     const dnskeys = ((z.keys ?? []) as { dnskey?: string }[]).map((k) => k.dnskey).filter((x): x is string => !!x);
@@ -114,7 +109,7 @@ export async function dnsBack(ctx: Ctx, orderId: string, body: { transferCode?: 
     let dnssec: "aan" | "zelf" | "mislukt" = "zelf";
     if ((o.domain_mode === "register" || o.domain_mode === "transfer") && st.dnssecOff) {
       try {
-        const id = await opDomainId(ctx, o.id);
+        const id = await zoekEigenDomein(ctx, getOrder(ctx.db, o.id)!);
         if (!id) throw new Error("domein niet gevonden bij Openprovider");
         await ctx.apis.openprovider.setDnssec(id, dnskeys.map(parseDnskey).filter((k): k is NonNullable<typeof k> => !!k));
         patchState(ctx.db, o.id, { dnssecOff: false });

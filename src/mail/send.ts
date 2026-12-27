@@ -9,6 +9,7 @@ import { extraAdressen, extraDomein, wieHeeft } from "../domeinen/index.js";
 import { postvakOpAdres } from "../postvakken/toegang.js";
 import { assertMailOut } from "./slot.js";
 import { verstuur } from "./streng.js";
+import { bestemmingen, naarAdres } from "./bestemming.js";
 import { vertaalBericht } from "../taal/berichten.js";
 import { taalVoor } from "../taal/gebruiker.js";
 import { mailSettings, ownAddress } from "./instellingen.js";
@@ -124,9 +125,13 @@ export async function deliverDirect(raw: Buffer, recipients: string[], from = ma
     if (!mxs.length) mxs = [domain];
     let ok = false;
     let lastError: Error | undefined;
-    for (const host of mxs) {
+    // Elke server op elk van zijn adressen. Is een server niet te vinden, dan gaat dat als fout de lijst in en komt de volgende.
+    const plekken: { host: string; adres: string | null; fout?: Error }[] = [];
+    for (const host of mxs) try { plekken.push(...(await bestemmingen(host)).map((adres) => ({ host, adres }))); } catch (e) { plekken.push({ host, adres: null, fout: e as Error }); }
+    for (const { host, adres, fout } of plekken) {
       try {
-        const delivered = await verstuur({ host, port: 25, name: config.hostname, secure: false, tls: { rejectUnauthorized: false }, connectionTimeout: 20000 }, { envelope: { from: envelopeFrom(from), to: rcpts }, raw });
+        if (!adres) throw fout;
+        const delivered = await verstuur({ ...naarAdres(host, adres), name: config.hostname, secure: false, connectionTimeout: 20000 }, { envelope: { from: envelopeFrom(from), to: rcpts }, raw });
         if (!delivered.accepted?.length) throw Object.assign(new Error("Ontvanger niet geaccepteerd"), { responseCode: 550 });
         ok = true;
         break;

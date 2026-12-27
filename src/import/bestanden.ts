@@ -121,7 +121,7 @@ export async function zetContactfoto(name: string, beeld: Buffer, userId: number
   const wie = db.prepare("SELECT id, vcard FROM contacts WHERE user_id=? AND name=? LIMIT 2").all(userId, naam) as { id: string; vcard: string }[];
   if (wie.length !== 1) return false;
   if (heeftFoto(wie[0].vcard)) return true;
-  const klein = await sharp(beeld).rotate().resize(360, 360, { fit: "cover" }).jpeg({ quality: 80 }).toBuffer();
+  const klein = await sharp(beeld, { limitInputPixels: 50_000_000 }).rotate().resize(360, 360, { fit: "cover" }).jpeg({ quality: 80 }).toBuffer();
   db.prepare("UPDATE contacts SET vcard=?, revision=revision+1, updated=? WHERE id=?").run(metFoto(wie[0].vcard, klein.toString("base64")), Date.now(), wie[0].id);
   return true;
 }

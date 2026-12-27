@@ -10,7 +10,7 @@ Object.assign(process.env, { DATA_DIR: path.join(tmp, "data"), MAIL_DOMAINS: "hu
 const { buildApp } = await import("../src/server.js");
 const { db } = await import("../src/db.js");
 const { newProgress, processTakeout } = await import("../src/import/takeout.js");
-const { appleDatum } = await import("../src/import/icloud.js");
+const { appleDatum, ICloudGegevens } = await import("../src/import/icloud.js");
 const { filmDatum } = await import("../src/photos/filmdatum.js");
 const { ZipArchive } = await import("archiver");
 const sharp = (await import("sharp")).default;
@@ -90,4 +90,11 @@ test("zonder zekerheid staat het in het verslag, en foto's van iets anders gaan 
   assert.equal(p.photos.added, 3); assert.equal(rij("IMG_8.JPG")[0].op, Date.UTC(2016, 2, 1, 8)); assert.equal(rij("IMG_8-1.JPG")[0].op, Date.UTC(2018, 5, 7, 9)); assert.equal(new Date(rij("los.jpg")[0].op).getUTCFullYear(), 2017);
   assert.ok(p.log.some((l) => l.startsWith("Bij 1 foto's was niet zeker welke datum"))); assert.ok(p.log.some((l) => l.includes("2 × .jpg")));
   assert.equal(rij("strand.jpg").length, 0);
+});
+
+test("een lijst die niet van Apple komt houdt de cloud niet op", () => {
+  const begin = performance.now(), g = new ICloudGegevens<number>();
+  assert.equal(appleDatum("a".repeat(3_000_000)), undefined);
+  g.voeg(1, "Photos/Photo Details.csv", `imgName,originalCreationDate\n${"a.jpg,\n".repeat(400_000)}`);
+  assert.ok(performance.now() - begin < 10_000, "dit hoort hooguit een paar seconden te duren");
 });

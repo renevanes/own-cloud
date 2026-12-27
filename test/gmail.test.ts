@@ -22,6 +22,7 @@ const { db, getSetting } = await import("../src/db.js");
 const health = await import("../src/health.js");
 const { domain } = await import("../src/adres.js");
 const { storeRawMessage } = await import("../src/mail/store.js");
+(await import("../src/veiligophalen.js")).lokaalVoorTests(true);
 
 const GMAIL = "rene@gmail.com";
 const APP_PW = "abcd efgh ijkl mnop"; // zoals Google het toont

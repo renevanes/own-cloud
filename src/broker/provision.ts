@@ -71,6 +71,7 @@ import { ApiError, isPermanent } from "./aanroep.js";
 import { isApart } from "./apart/soort.js";
 import { readInput, readSecrets, writeSecrets } from "./invoer.js";
 import { metRuimte } from "./ruimte/stand.js";
+import { BezetError, claimZone, eigenDomein } from "./eigendom.js";
 
 // ───────── Zone en records (ook gebruikt bij overstappen: dns-vrijgeven en dns-terug) ─────────
 
@@ -84,20 +85,22 @@ export class WaitError extends ApiError {
 }
 export const WAIT_RELEASE = "Wacht tot je vorige aanbieder je DNS vrijgeeft";
 
-/** Zone in ons deSEC-account: bestaande ophalen, anders aanmaken. Staat hij in een ander account, dan WaitError. */
-export async function ensureZone(ctx: Ctx, o: OrderRow) {
+/** Zone in ons deSEC-account: de eigen ophalen, anders aanmaken. Staat hij in een ander account, dan WaitError; is hij van een ander, dan BezetError. */
+export const ensureZone = (ctx: Ctx, o: OrderRow) => withLock(`zone:${o.domain}`, async () => {
+  await claimZone(ctx, o);
   let z = await ctx.apis.desec.getZone(o.domain);
   if (z) return z;
   try { z = await ctx.apis.desec.createZone(o.domain); }
   catch (e) {
     // Bestaat al (bijv. na een onderbroken poging)? Dan alsnog ophalen.
     if (e instanceof ApiError && (e.status === 409 || e.status === 400)) z = await ctx.apis.desec.getZone(o.domain);
+    if (!z && isPermanent(e)) patchState(ctx.db, o.id, { zoneBegonnen: false });
     // Niet in ons account maar wel bezet: bij een andere aanbieder (overstappen) of iemand anders.
     if (!z && e instanceof ApiError && (e.status === 409 || (e.status === 400 && /conflict|exist|unavailable|already|bezet/i.test(e.message)))) throw new WaitError(WAIT_RELEASE);
     if (!z) throw e;
   }
   return z;
-}
+});
 
 /** DKIM (en DMARC als die er nog niet is) van het maildomein bij Scaleway in de zone van de klant. */
 export async function writeMailRecords(ctx: Ctx, o: OrderRow, dom: unknown, projectId: string) {
@@ -168,9 +171,9 @@ const STEPS: [string, StepFn][] = [
     const op = ctx.apis.openprovider;
     const transferMsg = "Verhuizing aangevraagd. Je huidige registrar moet die nog goedkeuren; dat duurt meestal een paar dagen";
     if (st.opDomainId) return o.domain_mode === "transfer" ? transferMsg : "Geregistreerd";
-    const existing = await op.req("GET", `/domains?full_name=${encodeURIComponent(o.domain)}&limit=1`);
-    const found = (existing?.data?.results ?? []).find((d: any) => `${d.domain?.name}.${d.domain?.extension}` === o.domain || d.full_name === o.domain);
-    if (found?.id) { patchState(ctx.db, o.id, { opDomainId: found.id }); return o.domain_mode === "transfer" ? transferMsg : "Geregistreerd"; }
+    const found = await op.findDomainId(o.domain);
+    if (found && !eigenDomein(ctx.db, o, found)) throw new BezetError(o.domain);
+    if (found) { patchState(ctx.db, o.id, { opDomainId: found }); return o.domain_mode === "transfer" ? transferMsg : "Geregistreerd"; }
 
     const input = readInput(ctx, o);
     const r = input.registrant;
@@ -200,7 +203,8 @@ const STEPS: [string, StepFn][] = [
     };
     // Aanname: een create mét auth_code is bij Openprovider een verhuizing (zie BROKER.md).
     if (o.domain_mode === "transfer") body.auth_code = input.authCode;
-    const d = await op.req("POST", "/domains", body);
+    patchState(ctx.db, o.id, { domeinBegonnen: true });
+    const d = await op.req("POST", "/domains", body).catch((e) => { if (isPermanent(e)) patchState(ctx.db, o.id, { domeinBegonnen: false }); throw e; });
     const id = d?.data?.id;
     if (!id) throw new ApiError("Openprovider", 502, "Openprovider gaf geen domein-id terug");
     patchState(ctx.db, o.id, { opDomainId: id, opDomainStatus: d?.data?.status ?? null });

@@ -10,6 +10,7 @@ import { isNotLeader } from "../cluster/fence.js";
 import { runtime } from "../cluster/runtime.js";
 import { OWNER_ID } from "../users.js";
 import { mailSettings } from "../mail/instellingen.js";
+import { haalOp } from "../veiligophalen.js";
 
 /**
  * Gmail-koppeling.
@@ -287,9 +288,8 @@ async function syncCalendars(cfg: ReturnType<typeof gmailConfig>, status: GmailS
   for (const c of cfg.calendars) {
     try {
       if (!validCalendarUrl(c.url)) throw new Error("ongeldig adres");
-      const res = await fetch(c.url, { signal: AbortSignal.timeout(30_000), redirect: "follow", headers: { accept: "text/calendar" } });
-      if (!res.ok) throw new Error(res.status === 404 ? "Google kent dit adres niet (meer). Is het geheime adres opnieuw ingesteld?" : `Google antwoordde ${res.status}`);
-      const text = await res.text();
+      const res = await haalOp(c.url, { accept: "text/calendar", max: 100 * 1024 ** 2 }), text = res.tekst;
+      if (res.status !== 200) throw new Error(res.status === 404 ? "Google kent dit adres niet (meer). Is het geheime adres opnieuw ingesteld?" : `Google antwoordde ${res.status}`);
       if (!text.includes("BEGIN:VCALENDAR")) throw new Error("dit is geen agenda (iCal)");
       let id = ids[c.name];
       if (!id || !db.prepare("SELECT 1 FROM calendars WHERE id = ? AND user_id = ?").get(id, OWNER_ID)) {
