@@ -19,6 +19,7 @@ import { mailInput, object, string } from "../apiContract.js";
 import { checkRevision, revisionTag } from "../security/preconditions.js";
 import { magMailen } from "../gezin/kinderen.js";
 import { magGroepenMailen } from "../groepen/post.js";
+import { alleenEigen, alsAfzender, magNietMeer, noteerMail, type Soort } from "../machtigen/post.js";
 
 type Outbox = { id: string; user_id: number; mail: string; raw_path: string; status: string; created: number; updated: number; attempts: number; error: string | null; sent_id: number | null; next_attempt: number };
 type Delivery = { address: string; status: string; attempts: number; error: string | null };
@@ -34,14 +35,16 @@ export async function enqueueMail(mail: OutgoingMail, userId: number, operationK
   const hash = crypto.createHash("sha256").update(operationKey).digest("hex");
   const existing = db.prepare("SELECT id,status,sent_id FROM mail_outbox WHERE user_id=? AND request_hash=?").get(userId, hash) as { id: string; status: string; sent_id: number | null } | undefined;
   if (existing) return existing;
-  const from = senderFor(userId, mail.van).from;
+  const { sender, ...kant } = alsAfzender(userId, mail.by, senderFor(userId, mail.van).from, mail.soort), { from } = kant;
   const messageId = `<${crypto.randomUUID()}@${config.hostname}>`;
-  const raw = await boundedWork("mail-compose", 2, () => compose(mail, from, messageId));
-  return enqueuePrepared(raw, { from, to: mail.to, cc: mail.cc, subject: mail.subject, auto: mail.auto, by: mail.by !== userId ? mail.by : undefined, voor: mail.voor }, recipients, messageId, userId, hash, mail.sendAt);
+  const raw = await boundedWork("mail-compose", 2, () => compose({ ...mail, sender }, from, messageId));
+  const klaar = await enqueuePrepared(raw, { ...kant, to: mail.to, cc: mail.cc, subject: mail.subject, auto: mail.auto, by: mail.by !== userId ? mail.by : undefined, voor: mail.voor }, recipients, messageId, userId, hash, mail.sendAt);
+  if (kant.namens === "mail") noteerMail(userId, mail.by!);
+  return klaar;
 }
 
 /** Een kant-en-klaar bericht (bijvoorbeeld uit een mailprogramma) in het postvak uit zetten. */
-export async function enqueuePrepared(raw: Buffer, summary: { from: string; to: string[]; cc?: string[]; subject: string; auto?: boolean; by?: number; voor?: OutgoingMail["voor"] }, rcpts: string[], messageId: string, userId: number, hash = crypto.createHash("sha256").update(crypto.randomUUID()).digest("hex"), sendAt = 0) {
+export async function enqueuePrepared(raw: Buffer, summary: { from: string; to: string[]; cc?: string[]; subject: string; auto?: boolean; by?: number; voor?: OutgoingMail["voor"]; namens?: Soort; kopie?: boolean }, rcpts: string[], messageId: string, userId: number, hash = crypto.createHash("sha256").update(crypto.randomUUID()).digest("hex"), sendAt = 0) {
   const recipients = [...new Set(rcpts.map(address))];
   if (!recipients.length || recipients.length > 100) throw Object.assign(new Error("Kies tussen 1 en 100 ontvangers"), { statusCode: 400 });
   if (raw.length > config.maxMessageBytes) throw Object.assign(new Error("Bericht is te groot"), { statusCode: 413 });
@@ -82,7 +85,8 @@ export async function processOutbox(id: string) {
     if (row.status === "queued" && row.next_attempt > Date.now()) return; // staat klaar voor later
     if (getUser(row.user_id)?.status !== "active") return;
     const file = await ensureLocal(row.raw_path); if (!file) return;
-    const raw = fs.readFileSync(file), info = JSON.parse(row.mail) as { from: string; auto?: boolean; by?: number };
+    const raw = fs.readFileSync(file), info = JSON.parse(row.mail) as { from: string; auto?: boolean; by?: number; namens?: Soort; kopie?: boolean };
+    if (magNietMeer(id, row.user_id, info)) return;
     const deliveries = db.prepare("SELECT address,status,attempts,error FROM mail_delivery WHERE outbox_id=?").all(id) as Delivery[];
     for (const d of deliveries) {
       if (afStoppen() || !runtime.isLeader() || getUser(row.user_id)?.status !== "active" || !db.prepare("SELECT 1 FROM mail_outbox WHERE id=?").get(id)) return;
@@ -113,6 +117,7 @@ export async function processOutbox(id: string) {
     let sentId = row.sent_id;
     if (!info.auto && all.some((x) => x.status === "sent") && !sentId) sentId = await storeRawMessage(raw, { folder: "sent", isRead: true, userId: row.user_id });
     if (info.by && sentId && !row.sent_id) db.prepare("INSERT OR IGNORE INTO mail_sent_by (message_id, user_id) VALUES (?,?)").run(sentId, info.by);
+    if (info.by && info.kopie && sentId && !row.sent_id) await storeRawMessage(raw, { folder: "sent", isRead: true, userId: info.by }).catch((e) => console.error("kopie bij verzonden:", (e as Error).message));
     // Verstuurd is verstuurd: terughalen kan niet meer, dus de tekst hoeft er geen tweede keer te staan.
     if (status === "sent") db.prepare("UPDATE mail_outbox SET mail=json_remove(mail,'$.voor') WHERE id=? AND json_type(mail,'$.voor') IS NOT NULL").run(id);
     db.prepare("UPDATE mail_outbox SET status=?,sent_id=COALESCE(sent_id,?),updated=?,next_attempt=? WHERE id=?")
@@ -130,10 +135,10 @@ export async function drainOutbox() {
 
 export function outboxRoutes(app: FastifyInstance) {
   app.addHook("preHandler", requireAuth);
-  app.get("/api/mail/outbox", async (req) => db.prepare("SELECT id,status,created,updated,attempts,error,sent_id,mail,CASE WHEN status='queued' AND attempts=0 THEN next_attempt ELSE 0 END AS sendAt FROM mail_outbox WHERE user_id=? ORDER BY created DESC LIMIT 100").all(uid(req))
+  app.get("/api/mail/outbox", async (req) => db.prepare("SELECT id,status,created,updated,attempts,error,sent_id,mail,CASE WHEN status='queued' AND attempts=0 THEN next_attempt ELSE 0 END AS sendAt FROM mail_outbox WHERE user_id=?" + alleenEigen(uid(req), persoon(req)) + " ORDER BY created DESC LIMIT 100").all(uid(req))
     .map((r: any) => ({ ...r, mail: { ...JSON.parse(r.mail), voor: undefined }, deliveries: db.prepare("SELECT address,status,error FROM mail_delivery WHERE outbox_id=?").all(r.id) })));
   app.post<{ Params: { id: string } }>("/api/mail/outbox/:id/retry", async (req, reply) => {
-    const row = db.prepare("SELECT * FROM mail_outbox WHERE id=? AND user_id=?").get(req.params.id, uid(req)) as Outbox | undefined;
+    const row = db.prepare("SELECT * FROM mail_outbox WHERE id=? AND user_id=?" + alleenEigen(uid(req), persoon(req))).get(req.params.id, uid(req)) as Outbox | undefined;
     if (!row) return reply.code(404).send({ error: "Niet gevonden" });
     if (row.status === "queued" && row.next_attempt > Date.now()) return reply.code(409).send({ error: "Dit bericht staat klaar voor later" });
     if (row.status === "uncertain" || row.status === "processing") return reply.code(409).send({ error: "Controleer eerst welke ontvangers het bericht hebben gekregen" });
@@ -146,7 +151,7 @@ export function outboxRoutes(app: FastifyInstance) {
   app.post<{ Params: { id: string }; Body: { address: string; delivered: boolean } }>("/api/mail/outbox/:id/resolve", {
     schema: { body: object({ address: string(320), delivered: { type: "boolean" } }, ["address", "delivered"]) },
   }, async (req, reply) => {
-    const row = db.prepare("SELECT id FROM mail_outbox WHERE id=? AND user_id=?").get(req.params.id, uid(req));
+    const row = db.prepare("SELECT id FROM mail_outbox WHERE id=? AND user_id=?" + alleenEigen(uid(req), persoon(req))).get(req.params.id, uid(req));
     if (!row) return reply.code(404).send({ error: "Niet gevonden" });
     const result = db.prepare("UPDATE mail_delivery SET status=?,error=NULL WHERE outbox_id=? AND address=? AND status='uncertain'")
       .run(req.body.delivered ? "sent" : "pending", req.params.id, req.body.address);
@@ -155,7 +160,7 @@ export function outboxRoutes(app: FastifyInstance) {
   });
   /** Nog niet verstuurd: het bericht gaat uit het postvak uit en is weer een concept, van wie het terughaalt. */
   app.post<{ Params: { id: string } }>("/api/mail/outbox/:id/concept", async (req, reply) => {
-    const me = uid(req), person = persoon(req), find = () => db.prepare("SELECT * FROM mail_outbox WHERE id=? AND user_id=?").get(req.params.id, me) as Outbox | undefined;
+    const me = uid(req), person = persoon(req), find = () => db.prepare("SELECT * FROM mail_outbox WHERE id=? AND user_id=?" + alleenEigen(me, person)).get(req.params.id, me) as Outbox | undefined;
     const waits = (r: Outbox | undefined) => r?.status === "queued" && r.attempts === 0 && !running.has(r.id);
     const row = find();
     if (!row) return reply.code(404).send({ error: "Niet gevonden" });
@@ -187,7 +192,7 @@ export function outboxRoutes(app: FastifyInstance) {
   });
   /** Niet meer versturen, of een afgehandeld bericht uit de lijst halen. De kopie in Verzonden blijft staan. */
   app.delete<{ Params: { id: string } }>("/api/mail/outbox/:id", async (req, reply) => {
-    const row = db.prepare("SELECT id,raw_path,status FROM mail_outbox WHERE id=? AND user_id=?").get(req.params.id, uid(req)) as Outbox | undefined;
+    const row = db.prepare("SELECT id,raw_path,status FROM mail_outbox WHERE id=? AND user_id=?" + alleenEigen(uid(req), persoon(req))).get(req.params.id, uid(req)) as Outbox | undefined;
     if (!row) return reply.code(404).send({ error: "Niet gevonden" });
     if (row.status === "processing" || running.has(row.id)) return reply.code(409).send({ error: "Dit bericht wordt net verstuurd. Probeer het zo nog eens." });
     db.prepare("DELETE FROM mail_outbox WHERE id=?").run(row.id);

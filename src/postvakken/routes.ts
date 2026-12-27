@@ -10,6 +10,7 @@ import { gmailConfig } from "../gmail/sync.js";
 import { OWNER_ID, adresFout, deleteUserData, getUser, listUsers, mailDomain, storageUsage, usersBlocked } from "../users.js";
 import { groep } from "../groepen/index.js";
 import { extraAdressen } from "../domeinen/index.js";
+import { geldig, machtigingen } from "../machtigen/stand.js";
 import { POSTVAKKEN_FEATURE, allePostvakken, isLid, postvak, postvakkenVan, type Postvak, type PostvakSoort } from "./toegang.js";
 import { uitPostvak } from "./team.js";
 
@@ -70,6 +71,8 @@ export function postvakRoutes(app: FastifyInstance) {
     });
     return {
       own: { id: me, name: self.name, address: self.address, adressen: extraAdressen(me), unread: unread(me), ...perOmgeving(me, me) }, domain: mailDomain(), manage: owner, reason: owner ? postvakkenBlocked() : null,
+      // Van wie je de mail doet (src/machtigen): lezen en sturen, of alleen sturen.
+      namens: machtigingen({ wie: me }).filter((m) => m.mail !== "nee" && geldig(m)).map((m) => ({ id: m.gever, name: getUser(m.gever)!.name, address: getUser(m.gever)!.address, zichtbaar: m.zichtbaar, ...(m.mail === "lezen" ? { lezen: true, unread: unread(m.gever) } : {}) })),
       boxes: (owner ? allePostvakken() : postvakkenVan(me)).map(show),
       ...(owner ? { people: listUsers().map((u) => ({ id: u.id, name: u.name, address: u.address })), samen: doorElkaar() } : {}),
     };

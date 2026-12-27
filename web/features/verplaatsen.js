@@ -104,7 +104,7 @@ function maak({ api, esc, me, lijst: mailLijst }, delen) {
     : `<button type="button" class="ghost icoonknop" data-naar title="Naar een andere omgeving" aria-label="Naar een andere omgeving">${icoon("wissel")}</button>`);
   const hoortIn = (m) => (m.omgeving ? omg().vind(m.omgeving) : null) ?? omg().van("postvak", m.postvak ?? me()?.id);
   /** Bij een open mail: waar hij hoort. Een tik verplaatst het gesprek. */
-  const chip = (m) => (omg().meer() ? `<button type="button" data-act="omgeving" data-geen-icoon aria-label="${esc(`Omgeving: ${hoortIn(m).naam}`)}"><i class="omg-stip" style="background:${esc(hoortIn(m).kleur)}"></i>${esc(hoortIn(m).naam)}</button>` : "");
+  const chip = (m) => (omg().meer() && !delen.postvakken.vanAnder(m.postvak) ? `<button type="button" data-act="omgeving" data-geen-icoon aria-label="${esc(`Omgeving: ${hoortIn(m).naam}`)}"><i class="omg-stip" style="background:${esc(hoortIn(m).kleur)}"></i>${esc(hoortIn(m).naam)}</button>` : "");
   function mail(rijen, na) {
     const eigen = me()?.address?.toLowerCase(), van = [...new Set(rijen.map((m) => (m.from_addr ?? "").toLowerCase()))].filter((a) => ADRES.test(a) && a !== eigen), bij = [...new Set(van.map((a) => a.slice(a.lastIndexOf("@"))))];
     const adressen = [...(van.length === 1 ? van : []), ...(bij.length === 1 && !IEDEREEN.test(bij[0].slice(1)) && !eigen?.endsWith(bij[0]) ? bij : [])], waar = [...new Set(rijen.map((m) => hoortIn(m)?.id))];

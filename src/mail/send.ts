@@ -36,8 +36,10 @@ export interface OutgoingMail {
   auto?: boolean;
   /** Een ander adres van jezelf als afzender (src/domeinen). */
   van?: string;
-  /** Wie dit namens een gedeeld postvak verstuurt. */
+  /** Wie dit verstuurt vanuit een gedeeld postvak, of namens een ander (src/machtigen). */
   by?: number;
+  /** Bij een uitnodiging uit een agenda die `by` voor een ander bijhoudt. */
+  soort?: "agenda";
   /** Zoals je het schreef, zonder de ondertekening van het bedrijf (src/ondertekening). */
   voor?: { text: string; html?: string; ondertekening: true; cid: string };
 }
@@ -77,10 +79,11 @@ function dkimOptions(from = mailSettings().from) {
 }
 
 /** Stelt het bericht samen (met DKIM-handtekening als er een sleutel is). */
-export async function compose(mail: OutgoingMail, from: string, messageId = `<${crypto.randomUUID()}@${config.hostname}>`): Promise<Buffer> {
+export async function compose(mail: OutgoingMail & { sender?: string }, from: string, messageId = `<${crypto.randomUUID()}@${config.hostname}>`): Promise<Buffer> {
   const builder = nodemailer.createTransport({ streamTransport: true, buffer: true, newline: "windows" });
   const info = await builder.sendMail({
     from,
+    sender: mail.sender,
     to: mail.to,
     cc: mail.cc,
     bcc: mail.bcc,

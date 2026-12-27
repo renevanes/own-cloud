@@ -10,6 +10,7 @@ import { bekendeZone, STANDAARD, tijdstip } from "../calendar/tijdzone.js";
 import { expand, type EventRow } from "../calendar/recurrence.js";
 import { OWNER_ID, defaultCalendar, getUser } from "../users.js";
 import { assertGemak } from "./gemak.js";
+import { agendaBij } from "../machtigen/agenda.js";
 import { kanVersturen, postvak } from "../postvakken/toegang.js";
 import { extraAdressen } from "../domeinen/index.js";
 import { enqueueMail, processOutbox } from "./outbox.js";
@@ -92,7 +93,8 @@ const savedAnswer = (userId: number, i: Invite) =>
 const eventUid = (i: Invite) => (i.recurrence ? `${i.uid}#${i.recurrence}` : i.uid);
 const inCalendar = (userId: number, i: Invite) => !!db.prepare("SELECT 1 FROM events WHERE user_id=? AND uid IN (?,?)").get(userId, eventUid(i), i.uid);
 /** Waarom je hier niet (meer) op kunt antwoorden. */
-function refusal(folder: string, i: Invite, saved: Saved | undefined): string | null {
+function refusal(folder: string, i: Invite, saved: Saved | undefined, agenda: number | null): string | null {
+  if (agenda === null) return "Antwoorden kan alleen wie ook de agenda bijhoudt van degene voor wie deze mail is.";
   if (folder === "spam" || folder === "trash") return "Zet dit bericht eerst terug in je inbox als je erop wilt antwoorden.";
   if (saved && saved.organizer !== i.organizer.address) return "Dit bericht komt van een andere organisator dan de afspraak in je agenda.";
   if (saved && i.sequence < saved.sequence) return "Er is al een nieuwere versie van deze uitnodiging.";
@@ -100,11 +102,11 @@ function refusal(folder: string, i: Invite, saved: Saved | undefined): string | 
 }
 
 /** Wat het berichtvenster laat zien, of null als er geen uitnodiging in zit. */
-export async function inviteFor(messageId: number, folder: string, userId: number, agenda = userId) {
+export async function inviteFor(messageId: number, folder: string, userId: number, agenda: number | null = userId) {
   const i = await inviteOf(messageId);
   if (!i) return null;
   const saved = savedAnswer(userId, i);
-  const clashes = i.cancel || i.allDay || i.end <= i.start || i.end - i.start > 7 * 864e5 ? [] :
+  const clashes = agenda === null || i.cancel || i.allDay || i.end <= i.start || i.end - i.start > 7 * 864e5 ? [] :
     (db.prepare(`SELECT e.* FROM events e WHERE ${calendarAccessSql("e")} AND all_day=0 AND uid NOT IN (?,?) AND ((rrule IS NULL AND start<? AND end>?) OR (rrule IS NOT NULL AND start<?))`)
       .all(agenda, agenda, eventUid(i), i.uid, i.end, i.start, i.end) as EventRow[])
       .filter((e) => { try { return expand(e, i.start, i.end).length > 0; } catch { return false; } }).map((e) => e.title);
@@ -112,7 +114,7 @@ export async function inviteFor(messageId: number, folder: string, userId: numbe
   return {
     cancelled: i.cancel, title: i.title, location: i.location, start: i.start, end: i.end, all_day: i.allDay, recurring: !!i.rrule,
     organizer: i.organizer, answer: saved && !changed ? saved.answer : null, changed, sent: !!saved?.sent && !changed,
-    inCalendar: inCalendar(agenda, i), clashes: clashes.slice(0, 3), refusal: refusal(folder, i, saved),
+    inCalendar: agenda !== null && inCalendar(agenda, i), clashes: clashes.slice(0, 3), refusal: refusal(folder, i, saved, agenda),
   };
 }
 
@@ -160,18 +162,18 @@ export function inviteRoutes(app: FastifyInstance) {
     schema: { body: object({ answer: { enum: ["yes", "maybe", "no", "remove"] } }, ["answer"]) },
   }, async (req, reply) => {
     assertGemak();
-    // Een uitnodiging in een gedeeld postvak komt in de agenda van wie antwoordt.
-    const me = uid(req), ik = persoon(req), msg = db.prepare("SELECT id,folder,message_id FROM messages WHERE id=? AND user_id=?").get(req.params.id, me) as { id: number; folder: string; message_id: string | null } | undefined;
+    // Een uitnodiging in een gedeeld postvak komt in de agenda van wie antwoordt; namens een ander in de agenda van die ander.
+    const me = uid(req), ik = persoon(req), agenda = agendaBij(me, ik), msg = db.prepare("SELECT id,folder,message_id FROM messages WHERE id=? AND user_id=?").get(req.params.id, me) as { id: number; folder: string; message_id: string | null } | undefined;
     const i = msg ? await inviteOf(msg.id) : null;
     if (!msg || !i) return reply.code(404).send({ error: "Geen uitnodiging gevonden" });
-    const why = refusal(msg.folder, i, savedAnswer(me, i));
-    if (why) return reply.code(409).send({ error: why });
+    const why = refusal(msg.folder, i, savedAnswer(me, i), agenda);
+    if (why || agenda === null) return reply.code(409).send({ error: why });
     const { answer } = req.body;
     if (i.cancel !== (answer === "remove")) return reply.code(400).send({ error: i.cancel ? "Deze afspraak is afgezegd" : "Kies ja, misschien of nee" });
-    if (answer === "remove") { db.transaction(() => removeFromCalendar(ik, i))(); return { ok: true, sent: false }; }
+    if (answer === "remove") { db.transaction(() => removeFromCalendar(agenda, i))(); return { ok: true, sent: false }; }
 
     db.transaction(() => {
-      if (answer === "no") removeFromCalendar(ik, i); else putInCalendar(ik, i, answer);
+      if (answer === "no") removeFromCalendar(agenda, i); else putInCalendar(agenda, i, answer);
       db.prepare(`INSERT INTO mail_invites (user_id,uid,recurrence,answer,sequence,organizer,sent,updated) VALUES (?,?,?,?,?,?,0,?)
         ON CONFLICT(user_id,uid,recurrence) DO UPDATE SET answer=excluded.answer, sequence=excluded.sequence, organizer=excluded.organizer, sent=0, updated=excluded.updated`)
         .run(me, i.uid, i.recurrence, answer, i.sequence, i.organizer.address, Date.now());

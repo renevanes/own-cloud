@@ -161,5 +161,7 @@
  "tot {0}": "until {0}",
  "een klantpagina": "a client page",
  "{0} zette het mailadres van de groep {1} open voor mail van buiten": "{0} opened the email address of the group {1} to mail from outside",
- "{0} wijzigde de mail van de groep {1}": "{0} changed the mail of the group {1}"
+ "{0} wijzigde de mail van de groep {1}": "{0} changed the mail of the group {1}",
+ "{0} werkt namens {1}": "{0} acts on behalf of {1}",
+ "Namens een ander": "On behalf of someone"
 }

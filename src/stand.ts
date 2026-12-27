@@ -21,7 +21,7 @@ const TAAK = "user_id FROM tasks WHERE id = {rij}.task_id"; // wie de lijst deel
 const TABELLEN: [tabel: string, onderdeel: string, ...wie: string[]][] = [
   ["ereader_boeken", "'ereader'", EIGENAAR], ["ereader_merken", "'ereader'", EIGENAAR], ["later_lezen", "'later-lezen'", EIGENAAR], ["papieren", "'papieren'", EIGENAAR], ["spotify_koppeling", "'spotify'", EIGENAAR],
   ["messages", "'mail'", EIGENAAR], ["mail_labels", "'mail'", EIGENAAR], ["mail_snooze", "'mail'", EIGENAAR], ["mail_afzender", "'mail'", EIGENAAR], ["wegwerpadressen", "'mail'", EIGENAAR],
-  ["postvak_leden", "'mail'", EIGENAAR], ["groep_post", "'mail'", EIGENAAR], ["gesprek_team", "'mail'", "{rij}.postvak_id"], ["gesprek_notities", "'mail'", "{rij}.postvak_id"],
+  ["postvak_leden", "'mail'", EIGENAAR], ["groep_post", "'mail'", EIGENAAR], ["machtigingen", "'mail'", EIGENAAR, "{rij}.wie"], ["gesprek_team", "'mail'", "{rij}.postvak_id"], ["gesprek_notities", "'mail'", "{rij}.postvak_id"],
   ["calendars", "'agenda'", EIGENAAR], ["events", "'agenda'", EIGENAAR], ["event_guests", "'agenda'", EIGENAAR], ["event_ruimtes", "'agenda'", "user_id FROM events WHERE id = {rij}.event_id"], ["agenda_volgen", "'agenda'", EIGENAAR],
   ["photos", "'fotos'", EIGENAAR, ALBUMS], ["albums", "'fotos'", EIGENAAR],
   ["album_photos", "'fotos'", "user_id FROM albums WHERE id = {rij}.album_id"],
@@ -57,9 +57,9 @@ function installeer() {
     }
 }
 
-/** Van wie deze persoon in dit onderdeel iets ziet: zichzelf, wie iets met hem deelt, en de postvakken waar hij in mag. */
+/** Van wie deze persoon in dit onderdeel iets ziet: zichzelf, wie iets met hem deelt, en de postvakken waar hij in mag of die hij voor een ander leest. */
 function wieTellen(onderdeel: Onderdeel, ik: number): number[] {
-  if (onderdeel === "mail") return [ik, ...db.prepare("SELECT postvak_id FROM postvak_leden WHERE user_id = ?").pluck().all(ik) as number[]];
+  if (onderdeel === "mail") return [ik, ...db.prepare("SELECT postvak_id FROM postvak_leden WHERE user_id = ? UNION SELECT user_id FROM machtigingen WHERE wie = ? AND mail = 'lezen'").pluck().all(ik, ik) as number[]];
   if (onderdeel === "thuis") return [ik, ...db.prepare("SELECT groep_id FROM groep_leden WHERE user_id = ?").pluck().all(ik) as number[]];
   const soort = GEDEELD[onderdeel];
   return soort ? [ik, ...db.prepare("SELECT DISTINCT owner_id FROM resource_shares WHERE kind = ? AND member_id = ? AND status = 'accepted'").pluck().all(soort, ik) as number[]] : [ik];
