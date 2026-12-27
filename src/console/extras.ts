@@ -123,18 +123,20 @@ async function dienst(path: string, opts: { method?: string; body?: unknown; tok
     signal: AbortSignal.timeout(30_000),
   }).catch(() => { throw new Error("De Eigen Cloud Dienst is niet bereikbaar"); });
   const j = await json(r);
-  if (r.status === 401) throw new Error("Log opnieuw in bij de dienst");
+  // `inloggen`: het scherm laat dan meteen het inloggen zien (web-console/abonnement.js).
+  if (r.status === 401) throw Object.assign(new Error("Log opnieuw in bij de dienst"), { inloggen: true });
   if (!r.ok) throw new Error(j?.error ?? `De dienst antwoordt ${r.status}`);
   return j;
 }
 
 export const dienstInfo = (base?: string) => dienst("/v1/info", { base });
 
-export async function dienstCheck(name: string, base?: string) {
+export async function dienstCheck(name: string, base?: string, token?: string) {
   const d = name.trim().toLowerCase().replace(/^https?:\/\//, "").replace(/\/.*$/, "");
   // Zonder punt: een gratis adres van de dienst (naam.<zone>); de dienst controleert de naam zelf.
   if (!/^[a-z0-9-]+(\.[a-z0-9-]+)*$/.test(d)) throw new Error("Vul een domeinnaam in, zoals vanes.nl");
-  return dienst(`/v1/domains/check?name=${encodeURIComponent(d)}`, { base });
+  // Met de inlog weet de dienst ook of het adres eerder van jou was.
+  return dienst(`/v1/domains/check?name=${encodeURIComponent(d)}`, { base, token });
 }
 
 export async function dienstLogin(c: AdminConfig, email: string) {
@@ -182,6 +184,22 @@ export async function dienstStatus(c: AdminConfig) {
   return dienst(`/v1/orders/${d.orderId}`, { token: d.token, base: baseOf(c) });
 }
 
+/** De eerste betaling is niet afgemaakt: dezelfde bestelling alsnog betalen. */
+export async function dienstBetalen(c: AdminConfig) {
+  const o = order(c);
+  return dienst(`/v1/orders/${o.id}/betalen`, { token: o.token, base: o.base, body: {} });
+}
+
+/** Toch iets anders kiezen, zolang er nog niets draait: de bestelling loslaten. Een oude betaallink levert dan niets meer op. */
+export async function dienstAnders(c: AdminConfig) {
+  const o = order(c), st = await dienst(`/v1/orders/${o.id}`, { token: o.token, base: o.base });
+  if (c.console.done || !["awaiting_payment", "cancelled"].includes(st.status)) throw new Error("Deze bestelling loopt al. Opzeggen kan bij Abonnement.");
+  if (st.status === "awaiting_payment") await dienst(`/v1/orders/${o.id}/cancel`, { token: o.token, base: o.base, body: {} });
+  const { orderId: _o, bundle: _b, applied: _a, ...rest } = c.console.dienst!;
+  c.console.dienst = rest;
+  return { ok: true };
+}
+
 // ───────── Herstellen op een nieuw apparaat, via de dienst ─────────
 
 export async function dienstStartLogin(email: string, base?: string) {
@@ -199,9 +217,11 @@ export async function dienstFinishLogin(email: string, code: string, base?: stri
 /** Het lopende abonnement en zijn pakket (voor herstellen: opslag en sleutels komen uit het pakket). */
 export async function dienstOrderKit(token: string, base?: string) {
   const me = await dienst("/v1/me", { token, base });
-  const orders = ((me.orders ?? []) as { id: string; status: string; bundle: string; createdAt?: number }[])
+  // Na het opzeggen kan het ook, zolang je gegevens er nog zijn; een lopend abonnement gaat voor.
+  const orders = ((me.orders ?? []) as { id: string; status: string; bundle: string; createdAt?: string }[])
     .filter((o) => ["ready", "payment_problem", "cancelled"].includes(o.status) && o.bundle !== "alleen-hulp")
-    .sort((a, b) => (b.createdAt ?? 0) - (a.createdAt ?? 0));
+    .sort((a, b) => Number(a.status === "cancelled") - Number(b.status === "cancelled") || (b.createdAt ?? "").localeCompare(a.createdAt ?? ""));
+  if (!orders.length && (me.orders as { status: string; bundle: string }[] | undefined)?.some((o) => o.status === "suspended" && o.bundle !== "alleen-hulp")) throw new Error("Je abonnement is opgeschort. Vraag je aanbieder wat er nodig is om verder te gaan.");
   if (!orders.length) throw new Error("Bij dit e-mailadres hoort geen actief abonnement");
   const o = orders[0];
   const kit = (await dienst(`/v1/orders/${o.id}/kit`, { token, base })) as Kit;
@@ -222,15 +242,17 @@ export async function dienstBilling(c: AdminConfig) {
 }
 
 /** Ander pakket: de dienst past het abonnement aan; daarna nemen we de nieuwe plekken en aantallen over. */
-export async function dienstChangeBundle(c: AdminConfig, bundle: string) {
+export async function dienstChangeBundle(c: AdminConfig, bundle: string, localKit: LocalKit = (k) => k) {
   const o = order(c);
   const r = await dienst(`/v1/orders/${o.id}/bundle`, { token: o.token, base: o.base, body: { bundle } });
-  const kit = (await dienst(`/v1/orders/${o.id}/kit`, { token: o.token, base: o.base })) as Kit;
+  const kit = localKit((await dienst(`/v1/orders/${o.id}/kit`, { token: o.token, base: o.base })) as Kit, o.id);
   // Een andere bundel kan ook servers bij een andere aanbieder hebben (UpCloud of Hetzner via de Dienst).
   for (const p of kit.providers ?? []) c.providers[p.id] = { ...p.fields };
   c.policy = { ...c.policy, placement: kit.placement, minDataNodes: kit.policy.minDataNodes, witnesses: kit.policy.witnesses };
-  c.console.dienst = { ...c.console.dienst, bundle };
-  return { ok: true, bundle: r.bundle, effective: r.effective, policy: { minDataNodes: kit.policy.minDataNodes, witnesses: kit.policy.witnesses } };
+  // Bij het pakket hoort ook een aantal gebruikers.
+  c.console.maxUsers = kit.users ?? c.console.maxUsers;
+  c.console.dienst = { ...c.console.dienst, bundle, serversAanpassen: true };
+  return { ok: true, bundle: r.bundle, effective: r.effective };
 }
 
 export async function dienstAction(c: AdminConfig, action: "payment-method" | "settle" | "cancel" | "resume") {
@@ -284,7 +306,10 @@ export interface Kit {
 export type KitStoreInput = { offer: string; region: string; accessKey: string; secretKey: string; purpose: "replica" | "backup"; dir?: string };
 export type AddStoreFn = (b: KitStoreInput) => Promise<{ ok: boolean; steps: { label: string; ok: boolean; detail?: string }[]; name: string }>;
 
-export async function dienstApply(c: AdminConfig, addStore: AddStoreFn, localKit: (kit: Kit, orderId: string) => Kit = (k) => k) {
+/** Alleen in tests: het pakket op deze computer laten draaien (server.ts). */
+type LocalKit = (kit: Kit, orderId: string) => Kit;
+
+export async function dienstApply(c: AdminConfig, addStore: AddStoreFn, localKit: LocalKit = (k) => k) {
   const d = c.console.dienst;
   if (!d?.token || !d.orderId) throw new Error("Er is nog geen bestelling");
   const kit = localKit((await dienst(`/v1/orders/${d.orderId}/kit`, { token: d.token, base: baseOf(c) })) as Kit, d.orderId);

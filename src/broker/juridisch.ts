@@ -295,12 +295,12 @@ Van bundel wisselen en gebruikers bijkopen doe je in de app. Het nieuwe bedrag g
 ## 4. Betalen
 Je betaalt de eerste maand bij het bestellen, via Mollie (bijvoorbeeld met iDEAL). Daarna schrijven we elke maand automatisch af met de machtiging die je daarbij geeft. Bij elke betaling krijg je een factuur per mail; je vindt ze ook in de app.
 
-Lukt een maandelijkse afschrijving niet, dan krijg je een mail en zie je het openstaande bedrag in de app. Daar betaal je het in één keer. Je cloud blijft intussen gewoon werken. Is het na 14 dagen nog niet betaald, dan mogen we je abonnement opschorten: de servers gaan uit en de toegang wordt ingetrokken, maar je gegevens blijven bewaard. Na betaling zetten we alles weer aan.
+Lukt een maandelijkse afschrijving niet, dan krijg je een mail en zie je het openstaande bedrag in de app. Daar betaal je het in één keer. Vaak proberen we het de dagen erna ook nog een paar keer vanzelf. Blijft het misgaan, dan stopt de automatische afschrijving tot je hebt betaald of een andere betaalmethode kiest. Betaal je iets dubbel, dan storten we het dubbele terug. Je cloud blijft intussen gewoon werken. Is het na 14 dagen nog niet betaald, dan mogen we je abonnement opschorten: de servers gaan uit en de toegang wordt ingetrokken, maar je gegevens blijven bewaard. Na betaling zetten we alles weer aan.
 
 ## 5. Looptijd en opzeggen
-Je abonnement loopt per maand en is elke maand opzegbaar. Je zegt op in de app. Er wordt daarna niets meer afgeschreven en alles blijft werken tot het einde van de maand waarvoor je betaald hebt. Tot die datum kun je de opzegging in de app terugdraaien.
+Je abonnement loopt per maand en is elke maand opzegbaar. Je zegt op in de app. Er wordt daarna niets meer afgeschreven en alles blijft werken tot het einde van de maand waarvoor je betaald hebt.
 
-Na die datum bewaren we je cloud nog 30 dagen, zodat je alles kunt meenemen. Daarna verwijderen we de toegang, de servers en de opslag. Back-ups staan 30 dagen vast en verdwijnen daarna.
+Na die datum bewaren we je cloud nog 30 dagen, zodat je alles kunt meenemen. Zolang we hem bewaren, kun je de opzegging in de app terugdraaien; dan betaal je ook weer per maand. Daarna verwijderen we de toegang, de servers en de opslag. Back-ups staan 30 dagen vast en verdwijnen daarna.
 
 Je domeinnaam blijft van jou: in de app vraag je een verhuiscode aan om hem naar een andere partij te verhuizen.${g.gratis ? " Een gratis adres neem je met je overdrachtscode mee naar een andere aanbieder." : ""}
 

@@ -733,13 +733,15 @@ Hij kan daar zelf:
   geen verrekening naar rato:** de lopende maand blijft zoals betaald, het nieuwe bedrag geldt vanaf de
   volgende betaling. Het pakket wordt wél meteen bijgewerkt: de console mag direct extra servers bouwen en de
   bewaker rekent meteen met de grenzen van de nieuwe bundel. Bij teruggaan naar een kleinere bundel moet de
-  console zelf servers afbouwen; de bewaker meldt het als dat niet gebeurt.
+  console zelf servers weghalen: dat doet hij meteen na het wisselen (`src/console/bundel.ts`, nooit de leider), en lukt het dan
+  niet, de volgende keer dat de klant zijn abonnement opent. De bewaker meldt het als er toch te veel blijven draaien.
+  Naar een pakket met één server gaat niet vanzelf; dat vraagt de klant aan.
 - **Betaalmethode wijzigen.** De klant betaalt € 0,01 (eerste betaling; daarmee maakt Mollie een nieuwe
   machtiging). Als die betaald is, zet de dienst de nieuwe machtiging op het abonnement (`mandateId`) en stort
   de cent terug. Lukt het terugstorten niet (bijv. te weinig saldo bij Mollie), dan komt dat alleen in het
   logboek (`mandate-refund-error`); de wijziging gaat gewoon door. Voor de cent komt geen factuur.
-- **Achterstand betalen.** Alleen bij een betalingsprobleem: een eenmalige betaling (geen incasso) van alle
-  mislukte incasso's die nog openstaan.
+- **Achterstand betalen.** Een eenmalige betaling (geen incasso) van alles wat nog openstaat. Dat kan ook als het
+  abonnement is opgeschort (dan gaat de cloud daarna vanzelf weer aan) of opgezegd.
 - **Opzegging terugdraaien.** Zie *Opzeggen* hieronder.
 - **Domein meenemen.** Bij een geregistreerd of verhuisd domein (klaar of opgezegd) haalt de dienst de
   verhuiscode op bij Openprovider. Bij een eigen domein kan dat niet; dat beheert de klant al zelf.
@@ -831,21 +833,28 @@ npm run dienst:cli -- adres-vrijgeven <id> [--zeker]   # gratis adres (adressend
 In Docker: `docker exec dienst node dist/broker/cli.js klanten`.
 
 **Betalingsproblemen.** Mislukt een maandelijkse incasso, dan krijgen klant en jij een mail en staat de
-bestelling op *betalingsprobleem*. De cloud blijft werken. De dienst probeert een mislukte incasso niet zelf
-opnieuw (en Mollie doet dat bij een abonnement ook niet vanzelf — controleer dit). De klant ziet het
+bestelling op *betalingsprobleem*. De cloud blijft werken. Mollie probeert het zelf nog een paar keer, ongeveer elke dag
+([docs.mollie.com/payments/recurring](https://docs.mollie.com/payments/recurring), nagekeken 27-12-2026); al die pogingen
+tellen hier als één maand (`src/broker/incasso.ts`). Lukt geen enkele poging, dan stopt Mollie het abonnement zonder bericht.
+Daarom kijkt de Dienst het elke dag na. Is de incasso gestopt, dan krijgen klant en jij een mail en staat het bij
+*Achterstanden*; zodra de klant betaalt of een betaalmethode kiest, begint er een nieuw abonnement. Over maanden waarin zo
+niets is afgeschreven, komt er later geen rekening meer: neem dus contact op als iemand niet reageert. De klant ziet het
 openstaande bedrag in de app (onder Abonnement) en kan het daar in één keer betalen (iDEAL e.d.); daarna staat
-de bestelling weer op *klaar* en krijgt hij een factuur. Gebeurt dat niet, neem dan contact op en schort na
-een afgesproken termijn (bijv. 14 dagen) op (in het beheer bij de klant: *Opschorten*). Lukt de volgende maandelijkse incasso wel, dan
-gaat de bestelling ook vanzelf terug naar *klaar*, maar de eerder mislukte incasso blijft dan als openstaand
-staan (hij is immers nooit betaald) en telt mee bij een volgend betalingsprobleem. Heb je een achterstand
+de bestelling weer op *klaar* en krijgt hij een factuur. Lukt Mollie het intussen toch, dan gaat het dubbele vanzelf
+terug. Gebeurt het betalen niet, neem dan contact op en schort na
+een afgesproken termijn (bijv. 14 dagen) op (in het beheer bij de klant: *Opschorten*). Betaalt de klant daarna, dan gaat zijn
+cloud vanzelf weer aan (de servers die toen aan stonden, met een nieuwe sleutel). Schort je op om een andere reden dan betalen, doe dat
+dan pas als er niets openstaat: dan gaat hij alleen weer aan als jij *Hervatten* kiest. Lukt de volgende maandelijkse incasso wel, dan
+blijft de eerdere maand openstaan (hij is immers nooit betaald) en de bestelling op *betalingsprobleem*. Heb je een achterstand
 buiten de dienst om geregeld (bijv. een overschrijving), boek hem dan af in het beheer: bij de klant onder Betalingen
 **Al betaald? Afboeken…** (rol Financiën of Eigenaar, met een notitie). De mislukte incasso's krijgen `settled_by =
 "hand:<e-mail>"`, de bestelling staat weer op *klaar*; een factuur komt er niet (die maak je zelf).
 
 **Opzeggen.** De klant zegt op in de app; het Mollie-abonnement stopt meteen en alles blijft werken tot
-het einde van de betaalde maand (`endsAt`). Tot die datum kan de klant de opzegging in de app terugdraaien:
-dan komt er een nieuw Mollie-abonnement dat precies op `endsAt` begint, met de bestaande machtiging. Daarna
-(of na `opruimen`) moet hij opnieuw bestellen. Daarna bewaar je de gegevens nog 30 dagen. `opruimen --zeker`
+het einde van de betaalde maand (`endsAt`). Daarna bewaar je de gegevens nog 30 dagen, en blijft de cloud draaien. Zolang dat
+duurt kan de klant de opzegging in de app terugdraaien: dan komt er een nieuw Mollie-abonnement met de bestaande machtiging,
+dat op `endsAt` begint, of morgen als die datum voorbij is. Na het wissen (of na ontbinden) moet hij opnieuw bestellen; zijn
+eigen gratis adres kan hij dan weer nemen. `opruimen --zeker`
 verwijdert de IAM-applicatie (met sleutels en policy), trekt het maildomein in en schakelt de DNS-toegang
 uit. **Handmatig** (bewust, omdat het onherroepelijk is): servers en volumes verwijderen, buckets leegmaken
 (de back-upbucket heeft object-lock) en daarna het project verwijderen in de Scaleway-console. De DNS-zone
@@ -1262,18 +1271,19 @@ JSON; fouten als `{ "error": "…" }`. Inloggen met `Authorization: Bearer <toke
 | `GET /v1/brand` · `GET /v1/brand/logo` | Huisstijl van de aanbieder: `{name, accentColor, contact:{email,phone,website}, termsUrl, privacyUrl, logoUrl}`; het logo als PNG/SVG |
 | `GET /v1/invite/:code` | `{valid, code?, reason?, brand, bundle?}` (hoofdletters en streepjes maken niet uit) |
 | `POST /v1/auth/start` `{email}` | Mailt een code van 6 cijfers (15 minuten, 5 pogingen) → 202 |
-| `POST /v1/auth/verify` `{email, code}` | → `{token, customer}` (token 90 dagen geldig) |
+| `POST /v1/auth/verify` `{email, code}` | → `{token, customer}` (token 90 dagen geldig; elk gebruik verlengt dat) |
 | `GET /v1/domains/check?name=` | → `{domain, available, price}` |
 | `POST /v1/orders` | `{bundle, domain:{mode,name,authCode?,transferCode?}, registrant?, acceptTerms:true, invite?}` → `{orderId, checkoutUrl}`. Een ongeldige `invite` geeft 400; een geldige wordt bij de bestelling bewaard en geteld. `transferCode` (ook op het hoogste niveau toegestaan) alleen bij `mode: "sub"` met de adressendienst: het adres overnemen van een andere aanbieder; een foute code geeft 400, een adres dat niet bestaat 404 |
+| `POST /v1/orders/:id/betalen` | De eerste betaling is niet afgemaakt → `{orderId, checkoutUrl}`: dezelfde link als hij nog werkt, anders een nieuwe. 403: bestellen is dicht; 409: al betaald of vervallen. Een te veel betaalde link gaat vanzelf terug |
 | `GET /v1/orders/:id` | Status en stappen |
-| `GET /v1/orders/:id/kit` | Het pakket (alleen als het klaar is; anders 409). Bij een gratis adres van de adressendienst met `dns.transferCode` (de overdrachtscode van de klant); bij een eigen of geregistreerd domein met `ds` (de DS-records van de zone, DNSSEC) |
+| `GET /v1/orders/:id/kit` | Het pakket (alleen als het klaar is, of opgezegd en nog niet gewist; anders 409). Bij een gratis adres van de adressendienst met `dns.transferCode` (de overdrachtscode van de klant); bij een eigen of geregistreerd domein met `ds` (de DS-records van de zone, DNSSEC) |
 | `GET /v1/me` | Klant en bestellingen. Herstellen op een nieuw toestel gebruikt dit: inloggen met e-mail en code → nieuwste bestelling → `kit` → de console zoekt met de herstelsleutel de versleutelde configuratie in de opslag van het pakket (de dienst kan die zelf niet lezen) |
 | `POST /v1/orders/:id/cancel` | Opzeggen → `{ok, endsAt}` (`endsAt` hier als datum `JJJJ-MM-DD`) |
 | `GET /v1/orders/:id/billing` | Abonnement en betalingen, zie hieronder |
 | `POST /v1/orders/:id/bundle` | `{bundle}` → `{ok, bundle:{id,title,monthly}, effective:"JJJJ-MM-DD"}`. 400: onbekende of dezelfde bundel; 409: niet *klaar* |
 | `POST /v1/orders/:id/payment-method` | → `{checkoutUrl}` (betaling van € 0,01). 409: geen lopend abonnement |
 | `POST /v1/orders/:id/settle` | → `{checkoutUrl}` (eenmalige betaling van het openstaande bedrag). 409: niets open |
-| `POST /v1/orders/:id/resume` | → `{ok, status:"ready", nextPaymentDate}`. 409: niet opgezegd, of `endsAt` voorbij, of opgeruimd |
+| `POST /v1/orders/:id/resume` | → `{ok, status:"ready", nextPaymentDate}`. 409: niet opgezegd, of al gewist |
 | `GET /v1/orders/:id/authcode` | → `{domain, authCode}`. 409: eigen domein, of niet *klaar*/*opgezegd* |
 | `POST /v1/orders/:id/dns-vrijgeven` | `{overstap: true}` → `{ok, domain, released: true, dnssec: "uitgezet"\|"zelf"\|"mislukt"}`. Overstappen: de DNS-zone weghalen uit ons deSEC-account, zodat de nieuwe aanbieder hem kan maken. Zie *Overstappen* |
 | `POST /v1/orders/:id/dns-terug` | `{transferCode?}` → `{ok, domain, ds?, dnssec?, transferCode?}`. Na een mislukte overstap de DNS weer hier. Zie *Overstappen* |
@@ -1285,7 +1295,7 @@ JSON; fouten als `{ "error": "…" }`. Inloggen met `Authorization: Bearer <toke
 | `POST /v1/orders/:id/health` | Voor de cloud, met `Authorization: Token <dns-token>`; zie *Gezondheid van clouds* |
 | `/v1/admin/…` | Beheer door medewerkers; zie *Beheer door de aanbieder* |
 | `POST /v1/mollie/webhook` | Voor Mollie |
-| `GET /betaald?order=` | Bedankpagina na betalen |
+| `GET /betaald?order=&soort=` | Waar de klant na het betalen terugkomt (`betaald.ts`). De tekst volgt de betaling: gelukt, niet afgerond, of nog bezig |
 | `/v1/desec/domains/:zone/…` | DNS-proxy met `Authorization: Token <dns-token>` |
 
 Alles onder `/v1/orders/:id/…` en `/v1/invoices/:id` werkt alleen voor de eigen bestellingen en facturen
@@ -1300,7 +1310,7 @@ Alles onder `/v1/orders/:id/…` en `/v1/invoices/:id` werkt alleen voor de eige
   endsAt: number | null,                                  // ms (middernacht NL-tijd); alleen na opzeggen
   mandate: { method, label, status } | null,              // bijv. "NL** **** **** 1234" of "Visa •••• 4242"
   payments: [{ id, date, amount, status, description, invoiceId | null }],   // nieuwste eerst; zonder de € 0,01
-  outstanding: { currency, value } | null,                // alleen bij betalingsprobleem
+  outstanding: { currency, value } | null,                // wat nog betaald moet worden, ook na opschorten of opzeggen
   bundles: [{ id, title, monthly, current }],
   users: { included, extra, extraUserMonthly: { currency, value } | null },
   canResume: boolean,

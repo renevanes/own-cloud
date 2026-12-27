@@ -1,7 +1,5 @@
 {
  "Betaling ontvangen": "Payment received",
- "Dank je wel! Ga terug naar de app of je beheerconsole. Je cloud wordt nu klaargezet; dat duurt meestal een paar minuten.": "Thank you! Go back to the app or your management console. Your cloud is now being set up; this usually takes a few minutes.",
- "Zie je hier een fout? Dan is de betaling misschien nog niet verwerkt. Even wachten en de app opnieuw openen helpt meestal.": "Do you see an error here? Then the payment may not have been processed yet. It usually helps to wait a moment and open the app again.",
  "Dit verzoek klopt niet": "This request is not valid",
  "De dienst verhuist naar een nieuwe server. Probeer het over een paar minuten opnieuw.": "The service is moving to a new server. Try again in a few minutes.",
  "Geen toegang": "No access",
@@ -73,5 +71,8 @@
  "Ontbinden lukt nu even niet. Probeer het zo opnieuw.": "Withdrawing isn't working right now. Try again in a moment.",
  "Dit kan nu even niet worden opgehaald. Probeer het zo opnieuw.": "This can't be loaded right now. Try again in a moment.",
  "Dit lukt nu even niet. Probeer het zo opnieuw.": "This isn't working right now. Try again in a moment.",
- "Je opslag aanpassen lukt nu even niet. Probeer het zo opnieuw.": "Changing your storage isn't working right now. Try again in a moment."
+ "Je opslag aanpassen lukt nu even niet. Probeer het zo opnieuw.": "Changing your storage isn't working right now. Try again in a moment.",
+ "{0} hoort nog bij je opgezegde cloud. Kies daar bij Abonnement voor Toch doorgaan; dan houd je ook je gegevens.": "{0} still belongs to the cloud you cancelled. Choose Continue after all there, under Subscription; that way you keep your data too.",
+ "Deze cloud is gewist na het opzeggen": "This cloud was erased after you cancelled",
+ "Je hebt deze overeenkomst ontbonden": "You withdrew from this agreement"
 }

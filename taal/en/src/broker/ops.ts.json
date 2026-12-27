@@ -1,16 +1,13 @@
 {
  "Je abonnement is opgezegd": "Your subscription has been cancelled",
- "Hallo,\n\nJe abonnement voor {0} is opgezegd. Er wordt niets meer afgeschreven. Alles blijft werken tot {1}; daarna bewaren we je gegevens nog 30 dagen, zodat je ze kunt meenemen.\n\nWil je je domeinnaam houden? Vraag dan een verhuiscode aan, dan zetten we die voor je klaar.\n\nGroet,\nEigen Cloud Dienst": "Hello,\n\nYour subscription for {0} has been cancelled. Nothing more will be charged. Everything keeps working until {1}; after that we keep your data for another 30 days, so you can take it with you.\n\nDo you want to keep your domain name? Then request a transfer code and we will prepare it for you.\n\nKind regards,\nEigen Cloud Service",
  "Opgezegd: {0}": "Cancelled: {0}",
  "API-sleutel {0} ingetrokken": "API key {0} withdrawn",
  "Toegang tot servers bij UpCloud en Hetzner ingetrokken": "Access to servers at UpCloud and Hetzner withdrawn",
  "Server {0} ({1}{2}) uitgezet": "Server {0} ({1}{2}) turned off",
  "Opgeschort": "Suspended",
  "Je cloud is opgeschort": "Your cloud has been suspended",
- "Hallo,\n\nJe cloud voor {0} is opgeschort en de servers staan uit. Je gegevens blijven bewaard.\n\nNeem contact met ons op om hem weer aan te zetten.\n\nGroet,\nEigen Cloud Dienst": "Hello,\n\nYour cloud for {0} has been suspended and the servers are off. Your data is kept.\n\nContact us to turn it back on.\n\nKind regards,\nEigen Cloud Service",
  "Bestelling staat op '{0}', niet op opgeschort": "Order has status '{0}', not suspended",
  "Je cloud kan weer aan": "Your cloud can be turned on again",
- "Hallo,\n\nJe cloud voor {0} is niet langer opgeschort. Open je beheerconsole of de app: die haalt de nieuwe toegang op en zet je servers weer aan.\n\nGroet,\nEigen Cloud Dienst": "Hello,\n\nYour cloud for {0} is no longer suspended. Open your management console or the app: it fetches the new access and turns your servers back on.\n\nKind regards,\nEigen Cloud Service",
  "Bestelling staat op '{0}'; alleen 'failed' of 'provisioning' kan opnieuw": "Order has status '{0}'; only 'failed' or 'provisioning' can be retried",
  "Alleen een opgezegde bestelling kan worden opgeruimd (deze staat op '{0}')": "Only a cancelled order can be cleaned up (this one has status '{0}')",
  "IAM-policy {0} verwijderen": "Delete IAM policy {0}",
@@ -35,7 +32,14 @@
  "al weg of overgenomen": "already gone or taken over",
  "{0} vrijgegeven; weer beschikbaar vanaf {1}": "{0} released; available again from {1}",
  "{0} was al vrijgegeven of hoort nu bij een andere aanbieder": "{0} had already been released or now belongs to another provider",
- "Hallo,\n\nJe abonnement voor hulp bij {0} is opgezegd. Er wordt niets meer afgeschreven. Tot {1} kun je nog om hulp vragen. Je cloud blijft gewoon draaien: de servers staan op jouw naam.\n\nGroet,\nEigen Cloud Dienst": "Hello,\n\nYour subscription for help with {0} has been cancelled. Nothing more will be charged. You can still ask for help until {1}. Your cloud simply keeps running: the servers are in your name.\n\nKind regards,\nEigen Cloud Service",
  "Opruimen daarna: npm run dienst:cli -- opruimen {0} --zeker": "Clean up afterwards: npm run dienst:cli -- opruimen {0} --zeker",
- "Bestelling {0} ({1}) loopt af op {2}.{3}": "Order {0} ({1}) ends on {2}.{3}"
+ "Bestelling {0} ({1}) loopt af op {2}.{3}": "Order {0} ({1}) ends on {2}.{3}",
+ "Er staat nog {0} open. Dat betaal je in de app, onder Abonnement.": "{0} is still outstanding. You can pay it in the app, under Subscription.",
+ "Hallo,\n\nJe abonnement voor hulp bij {0} is opgezegd. Er wordt niets meer afgeschreven. Tot {1} kun je nog om hulp vragen. Je cloud blijft gewoon draaien: de servers staan op jouw naam.{2}\n\nGroet,\nEigen Cloud Dienst": "Hello,\n\nYour subscription for help with {0} has been cancelled. Nothing more will be charged. You can still ask for help until {1}. Your cloud simply keeps running: the servers are in your name.{2}\n\nKind regards,\nEigen Cloud Dienst",
+ "Wil je je domeinnaam houden? Vraag dan in de app een verhuiscode aan.": "Do you want to keep your domain name? Then request a transfer code in the app.",
+ "Hallo,\n\nJe abonnement voor {0} is opgezegd. Er wordt niets meer afgeschreven. Alles blijft werken tot {1}; daarna bewaren we je gegevens nog 30 dagen, zodat je ze kunt meenemen.\n\nToch doorgaan? Dat kan tot die tijd in de app, onder Abonnement.{2}{3}\n\nGroet,\nEigen Cloud Dienst": "Hello,\n\nYour subscription for {0} has been cancelled. Nothing more will be charged. Everything keeps working until {1}; after that we keep your data for another 30 days, so you can take it with you.\n\nContinue after all? You can do that until then in the app, under Subscription.{2}{3}\n\nKind regards,\nEigen Cloud Dienst",
+ "Er staat {0} open. Betaal dat in de app, onder Abonnement. Daarna zetten we je cloud weer aan.": "{0} is outstanding. Pay it in the app, under Subscription. After that we switch your cloud back on.",
+ "Neem contact met ons op om hem weer aan te zetten.": "Contact us to have it switched back on.",
+ "Hallo,\n\nJe cloud voor {0} is opgeschort en de servers staan uit. Je gegevens blijven bewaard.\n\n{1}\n\nGroet,\nEigen Cloud Dienst": "Hello,\n\nYour cloud for {0} has been suspended and the servers are off. Your data is kept.\n\n{1}\n\nKind regards,\nEigen Cloud Dienst",
+ "Hallo,\n\nJe cloud voor {0} is niet langer opgeschort. Je servers gaan weer aan.\n\nOpen nu één keer de app of je beheerconsole. Die haalt je nieuwe toegang op, zodat ook je opslag weer werkt.\n\nGroet,\nEigen Cloud Dienst": "Hello,\n\nYour cloud for {0} is no longer suspended. Your servers are being switched on again.\n\nNow open the app or your management console once. It fetches your new access, so your storage works again too.\n\nKind regards,\nEigen Cloud Dienst"
 }

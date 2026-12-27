@@ -7,7 +7,7 @@ import { config, nextOf, state, stepsFor, zetConfig, zetSTEPS } from "./stand.js
 import { go, wizardShell } from "./stappen.js";
 import { pwLink } from "./wachtwoorden.js";
 
-export let dienstInfoCache = null, lastCheckout = null;
+export let dienstInfoCache = null;
 
 /** Huisstijl van de gekozen aanbieder toepassen (accentkleur), of terug naar de standaard. */
 export function applyBrand(brand) {
@@ -228,4 +228,3 @@ export function stepJij() {
     catch (err) { formMsg(f, err.message); }
   };
 }
-export const zetLastCheckout = (v) => (lastCheckout = v);

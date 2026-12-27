@@ -13,7 +13,7 @@ import Fastify, { type FastifyRequest, type FastifyReply } from "fastify";
 import { type BrokerConfig, NAMESERVERS } from "./config.js";
 import { makeApis, type Apis } from "./apis.js";
 import { makeMailer, type Mailer } from "./mail.js";
-import { openDb, Secrets, sha256, type CustomerRow, type OrderRow, type DomainMode, getOrder, getCustomer, event } from "./db.js";
+import { openDb, Secrets, sha256, type CustomerRow, type OrderRow, type DomainMode, getOrder, getCustomer, orderState, event } from "./db.js";
 import { type Ctx, DOMAIN, bundleOf, getSteps, initSteps, normDomain } from "./context.js";
 import { parsePhone, readKit, splitDomain, provisionDue, desecFor } from "./provision.js";
 import { registerServerProxy } from "./servers.js";
@@ -21,11 +21,14 @@ import { parseFreeName } from "../adressen/labels.js";
 import { handleWebhook, ensureSubscription } from "./payments.js";
 import { bestellenOpen, bestelSlot } from "./gereed.js";
 import { nazorg } from "./nazorg.js";
-import { herroep, herroepingenBij } from "./herroepen.js";
+import { herroep, herroepingenBij, herroepingVan } from "./herroepen.js";
 import { cancelOrder } from "./ops.js";
 import { runGuard } from "./guard.js";
 import { billingView, changeBundle, startMandateChange, startSettle, resumeSubscription, domainAuthCode, setExtraUsers } from "./billing.js";
-import { taalBerichten, vertaalOm, vertaalPagina } from "../taal/berichten.js";
+import { taalBerichten, vertaalOm } from "../taal/berichten.js";
+import { betaaldRoute } from "./betaald.js";
+import { betaalAlsnog, eersteBetaling } from "./eerste.js";
+import { bewaakIncasso } from "./incasso.js";
 import { taalSchermen, taalVan } from "../taal/index.js";
 import { EIGEN_ROUTES, onthoudTaal, taalKlant } from "./taal.js";
 import { type InvoiceRow, readInvoice, renderInvoiceHtml } from "./invoice.js";
@@ -48,7 +51,7 @@ import { VERSION } from "../version.js";
 import { ApiError } from "./aanroep.js";
 import { UserError } from "./fout.js";
 import { APART, isApart } from "./apart/soort.js";
-import type { Registrant } from "./invoer.js";
+import { readSecrets, type Registrant } from "./invoer.js";
 import { SupportError } from "./mededeling.js";
 
 const here = path.dirname(fileURLToPath(import.meta.url));
@@ -73,11 +76,8 @@ async function nsDelegated(domain: string) {
   } catch { return false; }
 }
 
-const PAID_PAGE = `<!doctype html><html lang="nl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Betaling ontvangen</title><style>body{font-family:system-ui,sans-serif;max-width:32rem;margin:15vh auto;padding:0 1rem;line-height:1.5;color:#1c2430;background:#f7f8fa}
-h1{font-size:1.6rem}p{font-size:1.1rem}@media (prefers-color-scheme:dark){body{background:#12161c;color:#e7ebf0}}</style></head>
-<body><h1>Betaling ontvangen</h1><p>Dank je wel! Ga terug naar de app of je beheerconsole. Je cloud wordt nu klaargezet; dat duurt meestal een paar minuten.</p>
-<p>Zie je hier een fout? Dan is de betaling misschien nog niet verwerkt. Even wachten en de app opnieuw openen helpt meestal.</p></body></html>`;
+/** Zolang blijft iemand ingelogd zonder iets te doen. */
+const SESSIE = 90 * 86400_000;
 
 // ───────── De app ─────────
 
@@ -226,6 +226,16 @@ export async function createBroker(cfg: BrokerConfig, deps: { apis?: Apis; mail?
     const p = parseFreeName(normDomain(raw), z);
     return p && !("error" in p) ? { domain: p.naam, label: p.label } : p;
   };
+  /**
+   * Een gratis adres dat deze klant zelf eerder had en dat na het opzeggen is gewist: met de overdrachtscode die we nog hebben
+   * krijgt hij het terug. "bezig": de gegevens zijn er nog, dan is voortzetten beter dan opnieuw beginnen.
+   */
+  const eigenAdres = (c: CustomerRow | null, domain: string): { code: string } | "bezig" | null => {
+    const o = c && ctx.apis.adres ? db.prepare("SELECT * FROM orders WHERE domain = ? AND customer_id = ? AND status = 'cancelled' AND paid_at IS NOT NULL ORDER BY created_at DESC").get(domain, c.id) as OrderRow | undefined : undefined;
+    if (!o || db.prepare("SELECT 1 FROM orders WHERE domain = ? AND status NOT IN ('awaiting_payment','cancelled','failed')").get(domain)) return null;
+    const code = readSecrets(ctx, o).transferCode;
+    return !code ? null : orderState(o).cleanedAt || herroepingVan(db, o.id) ? { code } : "bezig";
+  };
   /** Vrij als er geen lopende bestelling voor is en de naam (zone) nog niet bestaat; met de adressendienst vraagt die het na. */
   const freeAvailable = async (domain: string, label: string) => {
     if (db.prepare("SELECT 1 FROM orders WHERE domain = ? AND status NOT IN ('awaiting_payment','failed')").get(domain)) return false;
@@ -240,6 +250,8 @@ export async function createBroker(cfg: BrokerConfig, deps: { apis?: Apis; mail?
     if (!m) return null;
     const s = db.prepare("SELECT customer_id, expires_at FROM sessions WHERE token_hash = ?").get(sha256(m[1].toLowerCase())) as { customer_id: string; expires_at: number } | undefined;
     if (!s || s.expires_at < Date.now()) return null;
+    // Wie zijn cloud blijft gebruiken, blijft ingelogd; na 90 dagen niets doen is een nieuwe code nodig.
+    if (s.expires_at < Date.now() + SESSIE - 30 * 86400_000) db.prepare("UPDATE sessions SET expires_at = ? WHERE token_hash = ?").run(Date.now() + SESSIE, sha256(m[1].toLowerCase()));
     return getCustomer(db, s.customer_id) ?? null;
   };
   const needAuth = (req: FastifyRequest, reply: FastifyReply) => {
@@ -297,7 +309,7 @@ export async function createBroker(cfg: BrokerConfig, deps: { apis?: Apis; mail?
     }
     onthoudTaal(db, c, req);
     const token = crypto.randomBytes(32).toString("hex");
-    db.prepare("INSERT INTO sessions (token_hash, customer_id, expires_at, created_at) VALUES (?, ?, ?, ?)").run(sha256(token), c.id, Date.now() + 90 * 86400_000, Date.now());
+    db.prepare("INSERT INTO sessions (token_hash, customer_id, expires_at, created_at) VALUES (?, ?, ?, ?)").run(sha256(token), c.id, Date.now() + SESSIE, Date.now());
     db.prepare("DELETE FROM sessions WHERE expires_at < ?").run(Date.now());
     return { token, customer: { id: c.id, email: c.email } };
   });
@@ -310,7 +322,7 @@ export async function createBroker(cfg: BrokerConfig, deps: { apis?: Apis; mail?
     if (sub) {
       if ("error" in sub) return httpError(reply, 400, sub.error);
       if (!limits.checkIp.ok(req.ip)) return httpError(reply, 429, "Even rustig aan: probeer het over een minuut opnieuw.");
-      try { return { domain: sub.domain, available: await freeAvailable(sub.domain, sub.label), price: null, free: true }; }
+      try { return { domain: sub.domain, available: !!eigenAdres(auth(req), sub.domain) || await freeAvailable(sub.domain, sub.label), price: null, free: true }; }
       catch (e) { console.error(`[dienst] adrescheck: ${(e as Error).message}`); return httpError(reply, 502, "De controle werkt nu even niet. Probeer het zo opnieuw."); }
     }
     const domain = normDomain(req.query.name);
@@ -341,7 +353,7 @@ export async function createBroker(cfg: BrokerConfig, deps: { apis?: Apis; mail?
     const z = await freeZone();
     // Overstappen met een gratis adres: de overdrachtscode van de klant (uit het pakket bij de vorige aanbieder).
     const rawTransfer = b.domain?.transferCode ?? b.transferCode;
-    const transferCode = typeof rawTransfer === "string" ? rawTransfer.trim() : "";
+    let transferCode = typeof rawTransfer === "string" ? rawTransfer.trim() : "";
     if (transferCode && (mode !== "sub" || !ctx.apis.adres)) return httpError(reply, 400, "Een overdrachtscode hoort bij een gratis adres van de adressendienst; die gebruikt deze dienst niet");
     if (transferCode && !/^[A-Za-z0-9-]{16,40}$/.test(transferCode)) return httpError(reply, 400, "Deze overdrachtscode klopt niet");
     if (mode === "sub") {
@@ -350,6 +362,9 @@ export async function createBroker(cfg: BrokerConfig, deps: { apis?: Apis; mail?
       if (!sub) return httpError(reply, 400, "Gratis adressen staan uit bij deze dienst");
       if ("error" in sub) return httpError(reply, 400, sub.error);
       domain = sub.domain;
+      const eerder = transferCode ? null : eigenAdres(c, domain);
+      if (eerder === "bezig") return httpError(reply, 409, `${domain} hoort nog bij je opgezegde cloud. Kies daar bij Abonnement voor Toch doorgaan; dan houd je ook je gegevens.`);
+      if (eerder) transferCode = eerder.code;
       try {
         if (transferCode) {
           if (!(await ctx.apis.adres!.verify(domain, transferCode))) return httpError(reply, 400, "Deze overdrachtscode klopt niet bij dit adres");
@@ -407,26 +422,7 @@ export async function createBroker(cfg: BrokerConfig, deps: { apis?: Apis; mail?
     koppelViaCode(db, id, inviteCode);
     initSteps(db, id, mode);
     try {
-      let mcid = c.mollie_customer_id;
-      if (!mcid) {
-        const mc = await ctx.apis.mollie.createCustomer(registrant ? `${registrant.firstName} ${registrant.lastName}` : c.email, c.email);
-        mcid = mc.id as string;
-        db.prepare("UPDATE customers SET mollie_customer_id = ? WHERE id = ?").run(mcid, c.id);
-      }
-      const p = await ctx.apis.mollie.createPayment({
-        amount: { currency: "EUR", value: bundle.monthly.value },
-        description: `Eigen Cloud ${bundle.title} — ${domain}`,
-        redirectUrl: `${cfg.publicUrl}/betaald?order=${id}`,
-        webhookUrl: `${cfg.publicUrl}/v1/mollie/webhook`,
-        customerId: mcid,
-        sequenceType: "first",
-        locale: "nl_NL",
-        metadata: { orderId: id },
-      });
-      const checkoutUrl = p?._links?.checkout?.href;
-      if (!p?.id || !checkoutUrl) throw new Error("Mollie gaf geen betaallink terug");
-      db.prepare("UPDATE orders SET mollie_payment_id = ? WHERE id = ?").run(p.id, id);
-      setImmediateStep(id);
+      const checkoutUrl = await eersteBetaling(ctx, id, registrant ? `${registrant.firstName} ${registrant.lastName}` : undefined);
       event(db, id, "order-created", { bundle: bundle.id, mode, ...(inviteCode ? { invite: inviteCode } : {}), ...(transferCode ? { adres: "overnemen" } : {}) });
       return { orderId: id, checkoutUrl };
     } catch (e) {
@@ -437,7 +433,6 @@ export async function createBroker(cfg: BrokerConfig, deps: { apis?: Apis; mail?
       return httpError(reply, 502, "Betalen lukt nu even niet. Probeer het zo opnieuw.");
     }
   });
-  const setImmediateStep = (id: string) => db.prepare("UPDATE steps SET state = 'busy', detail = 'Wacht op je betaling' WHERE order_id = ? AND id = 'payment'").run(id);
 
   app.get<{ Params: { id: string } }>("/v1/orders/:id", async (req, reply) => {
     const c = needAuth(req, reply); if (!c) return;
@@ -459,8 +454,11 @@ export async function createBroker(cfg: BrokerConfig, deps: { apis?: Apis; mail?
     const o = ownOrder(c, req.params.id);
     if (!o) return httpError(reply, 404, "Deze bestelling bestaat niet");
     if (o.status === "suspended") return httpError(reply, 409, "Je abonnement is opgeschort. Neem contact met ons op.");
-    // Ook bij een betalingsprobleem blijft het pakket beschikbaar: de cloud draait gewoon door.
-    if (!["ready", "payment_problem"].includes(o.status) || !o.kit_enc) return httpError(reply, 409, "Je cloud is nog niet klaar. Even geduld.");
+    // Ook bij een betalingsprobleem blijft het pakket beschikbaar: de cloud draait gewoon door. Na opzeggen ook, tot het wissen: zo kun
+    // je op een nieuw toestel nog bij je gegevens.
+    if (o.status === "cancelled" && !o.kit_enc) return httpError(reply, 409, "Deze cloud is gewist na het opzeggen");
+    if (o.status === "cancelled" && herroepingVan(db, o.id)) return httpError(reply, 409, "Je hebt deze overeenkomst ontbonden");
+    if (!["ready", "payment_problem", "cancelled"].includes(o.status) || !o.kit_enc) return httpError(reply, 409, "Je cloud is nog niet klaar. Even geduld.");
     const kit = readKit(ctx, o)!;
     kit.delegated = o.domain_mode === "register" || o.domain_mode === "sub" ? true : await nsDelegated(o.domain);
     return kit;
@@ -503,6 +501,7 @@ export async function createBroker(cfg: BrokerConfig, deps: { apis?: Apis; mail?
       }
     };
 
+  app.post("/v1/orders/:id/betalen", selfService("betalen", "Betalen lukt nu even niet. Probeer het zo opnieuw.", (o) => betaalAlsnog(ctx, o.id), limits.checkoutCustomer));
   app.get("/v1/orders/:id/billing", selfService("billing", "Je abonnement kan nu even niet worden opgehaald. Probeer het zo opnieuw.", (o) => billingView(ctx, o)));
   app.post<{ Params: { id: string }; Body: { bundle?: string } }>("/v1/orders/:id/bundle", (req, reply) =>
     selfService("bundle", "Je bundel wisselen lukt nu even niet. Probeer het zo opnieuw.", (o) => changeBundle(ctx, o.id, String(req.body?.bundle ?? "")))(req, reply));
@@ -539,7 +538,7 @@ export async function createBroker(cfg: BrokerConfig, deps: { apis?: Apis; mail?
     return reply.code(200).send("");
   });
 
-  app.get("/betaald", async (req, reply) => reply.type("text/html; charset=utf-8").header("cache-control", "no-store").send(vertaalPagina(taalVan(req), PAID_PAGE)));
+  betaaldRoute(app, ctx, new RateLimit(60, 60_000));
 
   // ── DNS-proxy: het cluster praat "deSEC" met zijn eigen token, wij met het echte (of dat van het gratis adres) ──
   const proxy = async (req: FastifyRequest<{ Params: { zone: string; "*"?: string } }>, reply: FastifyReply) => {
@@ -629,6 +628,7 @@ export async function createBroker(cfg: BrokerConfig, deps: { apis?: Apis; mail?
       for (const { id } of noSub) await ensureSubscription(ctx, id).catch((e) => event(db, id, "subscription-error", (e as Error).message));
       await herroepingenBij(ctx).catch((e) => console.error(`[dienst] herroepingen: ${(e as Error).message}`));
       await nazorg(ctx).catch((e) => console.error(`[dienst] nazorg: ${(e as Error).message}`));
+      if (cfg.mollie.apiKey) await bewaakIncasso(ctx).catch((e) => console.error(`[dienst] incasso: ${(e as Error).message}`));
       await voerDoor(ctx).catch((e) => console.error(`[dienst] prijs: ${(e as Error).message}`));
       await provisionDue(ctx);
       await checkHealth(ctx).catch((e) => console.error(`[dienst] gezondheid: ${(e as Error).message}`));

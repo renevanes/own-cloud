@@ -7,7 +7,8 @@ import path from "node:path";
 import { loadConfig } from "../src/broker/config.js";
 import { createBroker } from "../src/broker/app.js";
 import { getOrder, type PaymentRow } from "../src/broker/db.js";
-import { handleWebhook, refundLeft, refundPayment } from "../src/broker/payments.js";
+import { handleWebhook } from "../src/broker/payments.js";
+import { refundLeft, refundPayment } from "../src/broker/terugbetalen.js";
 import { outstandingOf } from "../src/broker/billing.js";
 import { bewaarTot, opruimBerichten, opTeRuimen, terugbetalingenVast, volgTerugbetalingen } from "../src/broker/nazorg.js";
 import { fakeUpstream } from "./helpers/broker-fakes.js";
@@ -30,6 +31,7 @@ test("nazorg", { timeout: 60_000 }, async (t) => {
   db.prepare("INSERT INTO customers (id, email, mollie_customer_id, created_at) VALUES ('c', 'anna@klant.test', 'cst_1', 1)").run();
   db.prepare(`INSERT INTO orders (id, customer_id, bundle, domain, domain_mode, status, amount, state, created_at, paid_at, mollie_payment_id, mollie_subscription_id, subscription_start, kit_enc)
     VALUES ('o', 'c', 'compleet', 'anna.test', 'own', 'ready', '24.95', '{}', 1, ?, 'tr_eerste', 'sub_1', '2026-11-01', x'00')`).run(Date.now() - 60 * DAG);
+  mollie.subscriptions.push({ id: "sub_1", customerId: "cst_1", status: "active", nextPaymentDate: "2099-01-01", metadata: { orderId: "o" } });
   const betaling = (id: string, extra: object = {}) => mollie.payments.set(id, { id, status: "paid", customerId: "cst_1", amount: eur("24.95"), createdAt: new Date().toISOString(), paidAt: new Date().toISOString(), ...extra });
 
   await t.test("een teruggeboekte incasso staat open, en levert geen tweede factuur op", async () => {

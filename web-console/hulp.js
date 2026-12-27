@@ -1,5 +1,7 @@
 // Hulp van een aanbieder bij een cloud die je zelf regelt (src/broker/apart): servers, opslag en adres blijven op jouw naam.
 
+import { inlogVak } from "./inloggen.js";
+
 /** `g`: api, esc, busy, eurStr, openCheckout, bedenktijd, config (de nieuwste ophalen) en `klaar` als het abonnement loopt. */
 export async function hulpBlok(box, g) {
   const { api, esc, busy, eurStr } = g;
@@ -24,23 +26,8 @@ export async function hulpBlok(box, g) {
   };
 
   function inloggen(m) {
-    kop(`<form class="fields" id="hm"><label>E-mailadres<input type="email" name="email" required value="${esc(config.dienst?.email ?? config.alertEmail ?? "")}"></label>
-      <p class="muted" style="margin:0"><small>Je krijgt een code van zes cijfers. Een wachtwoord heb je niet nodig.</small></p><div><button class="btn primary">Stuur de code</button></div></form>`);
-    const f = box.querySelector("form");
-    f.onsubmit = async (e) => {
-      e.preventDefault();
-      try { await busy(f.querySelector("button"), () => api("/api/dienst/login", { method: "POST", body: { email: f.email.value } })); code(m); } catch (err) { fout(err); }
-    };
-  }
-  function code(m) {
-    kop(`<form class="fields" id="hc"><label>Code uit de mail<input name="code" inputmode="numeric" autocomplete="one-time-code" maxlength="7" required></label>
-      <div><button class="btn primary">Inloggen</button> <button type="button" class="link" id="hopnieuw">Andere code sturen</button></div></form>`);
-    const f = box.querySelector("form");
-    box.querySelector("#hopnieuw").onclick = () => inloggen(m);
-    f.onsubmit = async (e) => {
-      e.preventDefault();
-      try { await busy(f.querySelector("button"), () => api("/api/dienst/verify", { method: "POST", body: { code: f.code.value } })); await ververs(); bestel(m); } catch (err) { fout(err); }
-    };
+    kop("<div data-inlogvak></div>");
+    inlogVak(box.querySelector("[data-inlogvak]"), async () => { await ververs(); bestel(m); });
   }
   function bestel(m) {
     const link = (url, tekst) => (/^https?:/.test(url ?? "") ? `<a href="${esc(url)}" target="_blank" rel="noopener">${tekst}</a>` : tekst);
@@ -58,7 +45,11 @@ export async function hulpBlok(box, g) {
     clearTimeout(wacht);
     if (!box.isConnected) return;
     let s;
-    try { s = (await api("/api/dienst/hulp")).status; } catch (err) { kop(""); return fout(err); }
+    try { s = (await api("/api/dienst/hulp")).status; } catch (err) {
+      if (!err.data?.inloggen) { kop(""); return fout(err); }
+      kop("<p>Log opnieuw in om verder te gaan.</p><div data-inlogvak></div>");
+      return inlogVak(box.querySelector("[data-inlogvak]"), stand);
+    }
     if (!box.isConnected) return;
     if (s === "geen") { await ververs(); return hulpBlok(box, { ...g, config }); }
     if (!["awaiting_payment", "paid", "provisioning"].includes(s)) return g.klaar();

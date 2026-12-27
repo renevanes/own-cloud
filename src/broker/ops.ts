@@ -9,6 +9,8 @@ import { ApiError } from "./aanroep.js";
 import { todayNl } from "./dag.js";
 import { isApart, nietApart } from "./apart/soort.js";
 import { writeSecrets, readSecrets } from "./invoer.js";
+import { betaalStand, openstaand } from "./incasso.js";
+import { dateNl, euro, fromCents, toCents } from "./bedrag.js";
 
 /** `herroepen`: binnen de bedenktijd ontbonden. Dan stopt het vandaag, ook na een gewone opzegging, en mailt herroepen.ts zelf. */
 export async function cancelOrder(ctx: Ctx, orderId: string, opts: { herroepen?: boolean } = {}) {
@@ -27,9 +29,12 @@ export async function cancelOrder(ctx: Ctx, orderId: string, opts: { herroepen?:
     ctx.db.prepare("UPDATE orders SET status = 'cancelled', cancelled_at = ?, ends_at = ? WHERE id = ?").run(Date.now(), endsAt, o.id);
     event(ctx.db, o.id, "cancelled", { endsAt });
     if (o.paid_at && !opts.herroepen) {
+      // Wat nog openstaat, vervalt niet met het opzeggen.
+      const cents = openstaand(ctx, o.id).reduce((n, p) => n + toCents(p.amount ?? o.amount), 0);
+      const open = cents ? `\n\nEr staat nog ${euro(fromCents(cents))} open. Dat betaal je in de app, onder Abonnement.` : "";
       await mailKlant(ctx.mail, cust, "Je abonnement is opgezegd", isApart(o)
-        ? `Hallo,\n\nJe abonnement voor hulp bij ${o.domain} is opgezegd. Er wordt niets meer afgeschreven. Tot ${endsAt} kun je nog om hulp vragen. Je cloud blijft gewoon draaien: de servers staan op jouw naam.\n\nGroet,\nEigen Cloud Dienst`
-        : `Hallo,\n\nJe abonnement voor ${o.domain} is opgezegd. Er wordt niets meer afgeschreven. Alles blijft werken tot ${endsAt}; daarna bewaren we je gegevens nog 30 dagen, zodat je ze kunt meenemen.\n\nWil je je domeinnaam houden? Vraag dan een verhuiscode aan, dan zetten we die voor je klaar.\n\nGroet,\nEigen Cloud Dienst`);
+        ? `Hallo,\n\nJe abonnement voor hulp bij ${o.domain} is opgezegd. Er wordt niets meer afgeschreven. Tot ${dateNl(endsAt)} kun je nog om hulp vragen. Je cloud blijft gewoon draaien: de servers staan op jouw naam.${open}\n\nGroet,\nEigen Cloud Dienst`
+        : `Hallo,\n\nJe abonnement voor ${o.domain} is opgezegd. Er wordt niets meer afgeschreven. Alles blijft werken tot ${dateNl(endsAt)}; daarna bewaren we je gegevens nog 30 dagen, zodat je ze kunt meenemen.\n\nToch doorgaan? Dat kan tot die tijd in de app, onder Abonnement.${o.domain_mode === "register" || o.domain_mode === "transfer" ? "\n\nWil je je domeinnaam houden? Vraag dan in de app een verhuiscode aan." : ""}${open}\n\nGroet,\nEigen Cloud Dienst`);
       await trySend(ctx.mail, ctx.cfg.adminEmail, `Opgezegd: ${o.domain}`, `Bestelling ${o.id} (${cust.email}) loopt af op ${endsAt}.${isApart(o) ? "" : ` Opruimen daarna: npm run dienst:cli -- opruimen ${o.id} --zeker`}`);
     }
     return { endsAt };
@@ -60,6 +65,12 @@ export async function powerOffServer(ctx: Ctx, s: Pick<ProjectServer, "provider"
   else await ctx.apis.scaleway.serverAction(s.zone, s.id, "poweroff");
 }
 
+/** Weer aanzetten wat bij het opschorten is uitgezet. */
+async function powerOnServer(ctx: Ctx, s: Pick<ProjectServer, "provider" | "zone" | "id">) {
+  if (isProxied(s.provider)) await serverApi(ctx, s.provider).powerOn(s.id);
+  else await ctx.apis.scaleway.serverAction(s.zone, s.id, "poweron");
+}
+
 /** Sleutel intrekken en servers uitzetten. Gegevens blijven staan. */
 export async function suspendOrder(ctx: Ctx, orderId: string) {
   nietApart(getOrder(ctx.db, orderId)!);
@@ -78,22 +89,25 @@ export async function suspendOrder(ctx: Ctx, orderId: string) {
       writeSecrets(ctx, o.id, { serverToken: undefined });
       log.push("Toegang tot servers bij UpCloud en Hetzner ingetrokken");
     }
+    const uitgezet: Pick<ProjectServer, "provider" | "zone" | "id" | "name">[] = [];
     for (const s of await projectServers(ctx, o)) {
       if (s.state !== "running") continue;
       await powerOffServer(ctx, s);
+      uitgezet.push({ provider: s.provider, zone: s.zone, id: s.id, name: s.name });
       log.push(`Server ${s.name || s.id} (${s.provider === "scaleway" ? "" : `${providerName(s.provider)} `}${s.zone}) uitgezet`);
     }
-    patchState(ctx.db, o.id, { suspendedFrom: o.status });
+    patchState(ctx.db, o.id, { suspendedFrom: o.status, uitgezet });
     setStatus(ctx.db, o.id, "suspended", "Opgeschort");
     event(ctx.db, o.id, "suspended", log);
     const cust = getCustomer(ctx.db, o.customer_id)!;
+    const open = openstaand(ctx, o.id).reduce((n, p) => n + toCents(p.amount ?? o.amount), 0);
     await mailKlant(ctx.mail, cust, "Je cloud is opgeschort",
-      `Hallo,\n\nJe cloud voor ${o.domain} is opgeschort en de servers staan uit. Je gegevens blijven bewaard.\n\nNeem contact met ons op om hem weer aan te zetten.\n\nGroet,\nEigen Cloud Dienst`);
+      `Hallo,\n\nJe cloud voor ${o.domain} is opgeschort en de servers staan uit. Je gegevens blijven bewaard.\n\n${open ? `Er staat ${euro(fromCents(open))} open. Betaal dat in de app, onder Abonnement. Daarna zetten we je cloud weer aan.` : "Neem contact met ons op om hem weer aan te zetten."}\n\nGroet,\nEigen Cloud Dienst`);
     return log;
   });
 }
 
-/** Nieuwe sleutel en pakket; de console haalt het nieuwe pakket op en start de servers weer. */
+/** Nieuwe sleutel en pakket, en de servers weer aan. De console van de klant neemt het nieuwe pakket over (src/console/bundel.ts). */
 export async function resumeOrder(ctx: Ctx, orderId: string) {
   return withLock(orderId, async () => {
     const o = getOrder(ctx.db, orderId)!;
@@ -101,12 +115,18 @@ export async function resumeOrder(ctx: Ctx, orderId: string) {
     await newApiKey(ctx, o.id);
     const ready = !!o.kit_enc;
     if (ready) saveKit(ctx, o.id);
-    setStatus(ctx.db, o.id, ready ? "ready" : "provisioning");
+    for (const s of orderState<{ uitgezet?: Pick<ProjectServer, "provider" | "zone" | "id" | "name">[] }>(o).uitgezet ?? []) {
+      await powerOnServer(ctx, s).catch((e) => event(ctx.db, o.id, "server-aan-error", { server: s.name || s.id, fout: (e as Error).message }));
+    }
+    patchState(ctx.db, o.id, { uitgezet: null, suspendedFrom: null, toegangAt: Date.now() });
+    // Staat er nog iets open, dan blijft dat te zien en te betalen.
+    const stand = betaalStand(ctx, getOrder(ctx.db, o.id)!);
+    setStatus(ctx.db, o.id, stand);
     event(ctx.db, o.id, "resumed");
     const cust = getCustomer(ctx.db, o.customer_id)!;
     await mailKlant(ctx.mail, cust, "Je cloud kan weer aan",
-      `Hallo,\n\nJe cloud voor ${o.domain} is niet langer opgeschort. Open je beheerconsole of de app: die haalt de nieuwe toegang op en zet je servers weer aan.\n\nGroet,\nEigen Cloud Dienst`);
-    return ready ? "ready" : "provisioning";
+      `Hallo,\n\nJe cloud voor ${o.domain} is niet langer opgeschort. Je servers gaan weer aan.\n\nOpen nu één keer de app of je beheerconsole. Die haalt je nieuwe toegang op, zodat ook je opslag weer werkt.\n\nGroet,\nEigen Cloud Dienst`);
+    return stand;
   });
 }
 

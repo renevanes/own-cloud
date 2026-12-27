@@ -5,7 +5,7 @@
 import crypto from "node:crypto";
 import { type OrderRow, getCustomer, getOrder } from "../db.js";
 import { type Ctx, bundleOf } from "../context.js";
-import { unsettled } from "../billing.js";
+import { incassoStil, openstaand } from "../incasso.js";
 import { compareVersions } from "../../version.js";
 import { type HealthRow } from "../support.js";
 import { teLaat } from "../gereed.js";
@@ -103,8 +103,8 @@ export interface Reden { id: string; uitleg: string; zwaar: boolean }
 function redenen(ctx: Ctx, o: OrderRow, h: HealthRow | undefined, x: { opslagPct: number | null; stil: boolean; achter: boolean; gezondPct: number | null }, now: number): Reden[] {
   const uit: Reden[] = [], bij = (id: string, uitleg: string, zwaar = false) => { uit.push({ id, uitleg, zwaar }); };
   if (o.status === "payment_problem") {
-    const n = unsettled(ctx, o.id).length;
-    bij("betaling", n > 1 ? "Er zijn meer betalingen mislukt" : "De laatste betaling is mislukt", n > 1);
+    const n = openstaand(ctx, o.id).length;
+    bij("betaling", !n && incassoStil(o) ? "De automatische incasso is gestopt" : n > 1 ? "Er zijn meer betalingen mislukt" : "De laatste betaling is mislukt", n > 1);
   }
   if (o.status === "suspended") bij("opgeschort", "De cloud is opgeschort", true);
   if (o.status === "ready" && !h) { if (o.paid_at && now - o.paid_at > 7 * DAG) bij("nooit", "Betaalt, maar heeft de cloud nog nooit gestart", true); }
