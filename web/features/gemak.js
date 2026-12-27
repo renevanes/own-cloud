@@ -1,6 +1,7 @@
 import { icoon } from "/shared/iconen.js";
 import { tijd } from "/shared/weergave.js";
 import { foldSections } from "./fold.js";
+import { eigenRegels, startEigenRegels } from "./ondertekening.js";
 
 const DAY = 864e5;
 const dag = (ms, opts = {}) => new Date(ms).toLocaleDateString("nl-NL", { weekday: "short", day: "numeric", month: "long", ...(new Date(ms).getFullYear() === new Date().getFullYear() ? {} : { year: "numeric" }), ...opts });
@@ -25,10 +26,13 @@ export function createGemak({ api, esc, section, postvakken, gedrag }) {
   const root = section("mailgemak", "Handtekening en afwezigheid"), fold = { open: "Handtekening" };
   let prefs = null, loading = null, vak = null; // vak: over welk postvak dit scherm gaat
   const load = () => (loading ??= api("/api/mail/prefs").then((p) => { prefs = p; banner(); return p; }).finally(() => { loading = null; }));
-  /** De handtekening voor een nieuw bericht; zonder verbinding gewoon geen. */
+  const voorkeur = async (postvak) => (postvak === postvakken.eigen() ? prefs ?? await load().catch(() => null) : await api(postvakken.metPostvak("/api/mail/prefs", postvak)).catch(() => null));
+  /** De ondertekening van het bedrijf voor dit adres, of null. */
+  const bedrijf = async (postvak) => (await voorkeur(postvak))?.bedrijf ?? null;
+  /** De handtekening voor een nieuw bericht; zonder verbinding gewoon geen. Komt de ondertekening van het bedrijf eronder, dan ook geen. */
   async function signature(postvak) {
-    const p = postvak === postvakken.eigen() ? prefs ?? await load().catch(() => null) : await api(postvakken.metPostvak("/api/mail/prefs", postvak)).catch(() => null);
-    return p?.signature ? `\n\n-- \n${p.signature}` : "";
+    const p = await voorkeur(postvak);
+    return p?.signature && !p.bedrijf?.aan ? `\n\n-- \n${p.signature}` : "";
   }
 
   function banner() {
@@ -46,6 +50,7 @@ export function createGemak({ api, esc, section, postvakken, gedrag }) {
     if (part) fold.open = part;
     root.innerHTML = `<h2>Handtekening en afwezigheid</h2><p class="form-msg ok" role="status">${esc(message)}</p>
       ${vakken.length > 1 ? `<label>Voor welk adres<select id="gemakVak">${vakken.map((b) => `<option value="${b.id}" ${b.id === id ? "selected" : ""}>${esc(b.address)}</option>`).join("")}</select></label>` : ""}
+      ${hier.bedrijf ? `<h3 data-state="${hier.bedrijf.aan ? "Aan" : "Uit"}">Ondertekening van het bedrijf</h3>${eigenRegels(esc, hier.bedrijf)}` : ""}
       <h3 data-state="${hier.signature ? "Aan" : "Uit"}">Handtekening</h3>
       <form id="signatureForm" class="form narrow-form"><label>Staat onder elk nieuw bericht<textarea name="signature" rows="4" maxlength="2000" placeholder="Bijvoorbeeld:&#10;Groeten,&#10;je naam">${esc(hier.signature)}</textarea><small>Leeg is geen handtekening. Je kunt hem per bericht nog aanpassen.</small></label><button class="primary">Handtekening opslaan</button></form>
       <h3 data-state="${a.on ? "Aan" : "Uit"}">Afwezigheidsbericht</h3>
@@ -59,6 +64,7 @@ export function createGemak({ api, esc, section, postvakken, gedrag }) {
     const signatureForm = root.querySelector("#signatureForm"), form = root.querySelector("#awayForm"), f = form.elements, say = (e) => { form.querySelector(".error").textContent = e.message; };
     if (vakken.length > 1) root.querySelector("#gemakVak").onchange = (e) => { vak = Number(e.target.value); void render(); };
     const save = async (body, text, open) => { const nieuw = await api(pad, { method: "PUT", body }); if (id === eigen) prefs = nieuw; vak = id; banner(); await render(text, open); };
+    if (hier.bedrijf) startEigenRegels(root.querySelector("#bedrijfForm"), hier.bedrijf, (body) => save(body, "Ondertekening opgeslagen.", "Ondertekening van het bedrijf"));
     signatureForm.onsubmit = (e) => { e.preventDefault(); save({ signature: signatureForm.elements.signature.value }, "Handtekening opgeslagen.", "Handtekening").catch((err) => { root.querySelector("[role=status]").textContent = err.message; }); };
     // Zolang je de tekst niet zelf hebt aangepast, loopt de datum erin mee.
     let shown = until;
@@ -122,7 +128,7 @@ export function createGemak({ api, esc, section, postvakken, gedrag }) {
     return `${agenda} ${r.sent ? "De organisator krijgt je antwoord." : r.reason === "mail-uit" ? "De organisator hoort niets, want mail naar buiten staat uit." : r.reason === "mislukt" ? `Je antwoord ging niet weg: ${r.error}` : ""}`.trim();
   }
 
-  return { signature, snooze, pickTime, comesBack, card, answer, start: () => load().catch(() => {}), show: (name) => (name === "mailgemak" ? render() : undefined) };
+  return { signature, bedrijf, snooze, pickTime, comesBack, card, answer, start: () => load().catch(() => {}), show: (name) => { if (name === "mailgemak") { prefs = null; return render(); } } };
 }
 
 /** Hoe dit onderdeel in de app komt: zie index.js. */

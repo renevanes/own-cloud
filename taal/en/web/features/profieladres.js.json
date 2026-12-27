@@ -1,0 +1,11 @@
+{
+ "Je DNS klopt. Je oude server gaat pas weg na {0}, want tot dan kan iemand het oude adres nog bewaard hebben.": "Your DNS is right. Your old server is only removed after {0}, because until then someone may still have the old address stored.",
+ "Pas nu je DNS aan": "Change your DNS now",
+ "Je DNS klopt nog niet met je servers": "Your DNS does not match your servers yet",
+ "Je cloud kan je DNS nu niet lezen. Hij probeert het vanzelf opnieuw.": "Your cloud cannot read your DNS right now. It tries again by itself.",
+ "Kijk nu na": "Check now",
+ "Nieuwe regel van het type A": "New record of type A",
+ "Elke regel met dit adres": "Every record with this address",
+ "Dat doe je bij de partij waar je je domein hebt, voor cloud.{0} en mail.{1}. Dat kan ook één regel met een sterretje zijn.": "You do that at the company where you have your domain, for cloud.{0} and mail.{1}. It can also be one record with an asterisk.",
+ "Tot het klopt gaat er niets weg en blijft alles werken. Je cloud ziet het vanzelf.": "Until it is right nothing is removed and everything keeps working. Your cloud notices by itself."
+}

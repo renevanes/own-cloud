@@ -10,7 +10,7 @@ const tmp = fs.mkdtempSync(path.join(os.tmpdir(), "kluisplek-"));
 Object.assign(process.env, { DATA_DIR: tmp, MAIL_DOMAINS: "huis.test", MAIL_FROM: "rene@huis.test", SESSION_SECRET: "geheim-voor-de-test" });
 const { buildApp } = await import("../src/server.js");
 const { setPassword, createToken } = await import("../src/auth.js");
-const { db } = await import("../src/db.js");
+const { db, setSetting } = await import("../src/db.js");
 const { SOORTEN, eigenWoorden, soortZoeker } = await import("../src/kluis/soorten.js");
 const { kluisgedrag } = await import("../src/kluis/gedrag.js");
 const laad = (naam: string): Promise<any> => import(new URL(`../web/${naam}.js`, import.meta.url).href);
@@ -144,6 +144,19 @@ test("wat gedeeld is gaat niet vanzelf op slot, en een Kluismap kun je niet dele
   await json("POST", "/api/omgevingen/begin"); const hier = (await json("GET", "/api/omgevingen")).lijst[0].id, { verplaatst } = await json("POST", `/api/omgevingen/${hier}/breng`, { keuze: [{ soort: "bestand", ids: [m] }], plek: { bestand: g } }); assert.match(verplaatst.over[0].reden, /die je deelt/); assert.deepEqual(db.prepare("SELECT parent_id FROM files WHERE id = ?").pluck().get(m), boven);
   // Weer een gewone map: dan kan het wel.
   await kluismap(m, false); ok(await deel(boven)); await leeg();
+});
+
+test("ook op een klantpagina komt niets uit een Kluismap", async () => {
+  await json("PUT", "/api/gebruik", { soort: "zelfstandige" }); setSetting("file_links", "on"); const { id: klant } = await json("POST", "/api/klanten", { naam: "Bakkerij Jansen" }), pagina = `/api/klanten/${klant}/pagina`;
+  const zet = (id: number) => roep("PUT", `${pagina}/dingen`, { erop: [{ soort: "bestand", id: String(id) }] }), link = () => roep("POST", `${pagina}/link`, {});
+  const m = await map("Geheim"), los = await map("Voor de klant"), pas = await bestand("Paspoort klant.pdf", "p", los); await kluismap(m);
+  assert.match(ok(await zet(m), 409).json().error, /hoort in je Kluis/); ok(await zet(los));
+  // Zonder link kijkt er niemand mee; daarna telt het als gedeeld en gaat het niet vanzelf op slot.
+  assert.equal((await wacht()).items.length, 1); ok(await link()); assert.equal((await wacht()).items.length, 0); assert.equal((await json("GET", `/api/kluis/naast/bestand/${pas}`)).gedeeld, true);
+  assert.match(ok(await roep("PATCH", `/api/bestanden/${m}`, { map: los }), 409).json().error, /die je deelt/);
+  // Link eraf, de Kluismap erin: dan komt er ook geen nieuwe link.
+  await json("DELETE", `${pagina}/link`); ok(await roep("PATCH", `/api/bestanden/${m}`, { map: los })); assert.match(ok(await link(), 409).json().error, /hoort in je Kluis/);
+  await kluismap(m, false); ok(await link()); await json("DELETE", `${pagina}/link`); setSetting("file_links", "off"); await leeg();
 });
 
 test("terug uit de Kluis: naar de plek die je kiest, en daarna blijft het in Bestanden", async () => {

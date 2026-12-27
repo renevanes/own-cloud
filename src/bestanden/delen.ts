@@ -17,8 +17,9 @@ import { meld } from "../meldingen/index.js";
 import { vertaalBericht } from "../taal/berichten.js";
 import { taalVoor } from "../taal/gebruiker.js";
 import { streek, taalVan } from "../taal/index.js";
-import { pathOf, viewType } from "./store.js";
-import { ask, esc, html, linkPaginas, linksMag, linkStand, linkVraag, nieuweLink, ontgrendel, sha, size, unlocked, zegIn, type Slot } from "./linkslot.js";
+import { pathOf } from "./store.js";
+import { binnen, toonDeling } from "./linkmap.js";
+import { ask, linkPaginas, linksMag, linkStand, linkVraag, nieuweLink, ontgrendel, sha, unlocked, zegIn, type Slot } from "./linkslot.js";
 import { stuurMap } from "./zip.js";
 import { ontvangBlocked } from "./ontvangen.js";
 import { fotoBlocked } from "../photos/bewerken.js";
@@ -57,8 +58,8 @@ export const sharedWith = (user: number, status: "accepted" | "invited") => (db.
   .filter((f) => getUser(f.user_id)?.status === "active");
 
 const nu = () => (linksOn() ? Date.now() : Number.MAX_SAFE_INTEGER);
-/** Kan een ander dit lezen, of is iemand daarvoor uitgenodigd? */
-export const kijktMee = (id: number) => !!db.prepare("SELECT 1 FROM resource_shares WHERE kind='file' AND resource_id=? AND status!='declined' UNION ALL SELECT 1 FROM file_links WHERE file_id=? AND expires>?").get(id, id, nu());
+/** Kan een ander dit lezen (ook op een klantpagina), of is iemand daarvoor uitgenodigd? */
+export const kijktMee = (id: number) => !!db.prepare("SELECT 1 FROM resource_shares WHERE kind='file' AND resource_id=? AND status!='declined' UNION ALL SELECT 1 FROM file_links WHERE file_id=? AND expires>? UNION ALL SELECT 1 FROM klant_pagina_dingen d JOIN klant_paginas p ON p.id=d.pagina_id WHERE d.soort='bestand' AND d.ding=? AND p.token_hash IS NOT NULL AND p.expires>?").get(id, id, nu(), String(id), nu());
 /** Voor de eigenaar: staat hier een uitnodiging of een werkende link op? Met een ontvanglink kan iemand er alleen iets in zetten. */
 export const isShared = (id: number) => kijktMee(id) || !!db.prepare("SELECT 1 FROM ontvang_links WHERE file_id=? AND expires>?").get(id, nu());
 
@@ -89,7 +90,7 @@ export function delenRoutes(app: FastifyInstance) {
     return {
       mensen: (db.prepare("SELECT id, member_id, role, status FROM resource_shares WHERE kind='file' AND resource_id=? ORDER BY created").all(f.id) as { id: string; member_id: number; role: string; status: string }[])
         .map((s) => ({ id: s.id, naam: getUser(s.member_id)?.name ?? "Onbekend", schrijven: s.role === "write", status: s.status })),
-      ...linkStand(uid(req)),
+      ...linkStand(uid(req)), klanten: db.prepare("SELECT k.id, k.naam FROM klant_pagina_dingen d JOIN klant_paginas p ON p.id=d.pagina_id JOIN klanten k ON k.id=p.klant_id WHERE d.soort='bestand' AND d.ding=? AND p.token_hash IS NOT NULL AND p.expires>? ORDER BY k.naam COLLATE NOCASE").all(String(f.id), Date.now()) as { id: string; naam: string }[],
       links: (db.prepare("SELECT * FROM file_links WHERE file_id=? AND expires>? ORDER BY created").all(f.id, Date.now()) as LinkRow[])
         .map((l) => ({ id: l.id, gemaakt: l.created, verloopt: l.expires, wachtwoord: !!l.password_hash, geopend: l.opened, laatst: l.last_opened })),
     };
@@ -120,27 +121,16 @@ export async function linkRoutes(app: FastifyInstance) {
     if (!l || !linksMag(l.user_id) || !root || root.deleted_at || root.user_id !== l.user_id || getUser(l.user_id)?.status !== "active") throw fail(404, "Deze link werkt niet (meer). Vraag een nieuwe aan degene die hem stuurde.");
     return { link: l, root };
   };
-  /** Het gedeelde item zelf of iets wat erin zit; nooit iets daarbuiten. */
-  const inside = (root: FileRow, id: string) => {
-    const f = getFile(Number(id));
-    if (!f || f.deleted_at || f.user_id !== root.user_id || !pathOf(db, f.id).some((p) => p.id === root.id)) throw fail(404, "Dit bestand is er niet meer.");
-    return f;
-  };
   const page = async (req: FastifyRequest<{ Params: { token: string; id?: string } }>, reply: FastifyReply) => {
     const { link, root } = find(req), z = zegIn(reply);
     if (!unlocked(req, link)) return ask(reply);
-    const at = req.params.id ? inside(root, req.params.id) : root, base = `/d/${req.params.token}`;
+    const at = req.params.id ? binnen(root, req.params.id) : root;
     if (!req.params.id && runtime.isLeader() && !sharingBlocked()) {
       db.prepare("UPDATE file_links SET opened=opened+1, last_opened=? WHERE id=?").run(Date.now(), link.id);
       meld(link.user_id, "delen.link", { vertaald: true, titel: vertaalBericht(taalVoor(link.user_id), "Je deellink is geopend"), tekst: root.name, link: root.parent_id ? `bestanden/${root.parent_id}` : "bestanden", sleutel: `link:${link.id}:${new Date().toISOString().slice(0, 10)}` });
     }
     const until = `<p class="klein">${z(`Deze link werkt tot ${new Date(link.expires).toLocaleDateString(streek(taalVan(req)), { day: "numeric", month: "long", year: "numeric", timeZone: "Europe/Amsterdam" })}.`)}</p>`;
-    const href = (f: FileRow) => `${base}/${f.id}/inhoud/${encodeURIComponent(f.name)}`;
-    if (!at.is_folder) return html(reply, at.name, `<h1>${esc(at.name)}</h1><p>${size(at.size)}</p><p class="knoppen"><a class="knop" href="${esc(href(at))}?download=1">${z("Downloaden")}</a>${viewType(at.name) ? `<a class="knop licht" href="${esc(href(at))}">${z("Bekijken")}</a>` : ""}</p>${until}`);
-    const items = db.prepare("SELECT * FROM files WHERE parent_id=? AND deleted_at IS NULL ORDER BY is_folder DESC, name COLLATE NOCASE LIMIT 1000").all(at.id) as FileRow[];
-    const up = at.id === root.id ? "" : `<p><a href="${base}${at.parent_id === root.id ? "" : `/${at.parent_id}`}">${z("Terug")}</a></p>`;
-    return html(reply, at.name, `<h1>${esc(at.name)}</h1>${up}${items.length ? `<p class="knoppen"><a class="knop licht" href="${base}${at.id === root.id ? "" : `/${at.id}`}/zip">${z("Alles downloaden")}</a></p>` : ""}<ul>${items.map((f) => (f.is_folder ? `<li><a href="${base}/${f.id}"><b>${esc(f.name)}</b><small>${z("Map")}</small></a></li>`
-      : `<li><a href="${esc(href(f))}${viewType(f.name) ? "" : "?download=1"}"><b>${esc(f.name)}</b><small>${size(f.size)}</small></a><a class="licht" href="${esc(href(f))}?download=1">${z("Downloaden")}</a></li>`)).join("") || `<li>${z("Deze map is leeg.")}</li>`}</ul>${until}`);
+    return toonDeling(reply, { base: `/d/${req.params.token}`, root, at, onder: until });
   };
   // De link zelf is de sleutel en hoort dus niet in het logboek van de server.
   const quiet = { logLevel: "silent" as const };
@@ -151,7 +141,7 @@ export async function linkRoutes(app: FastifyInstance) {
     checkRateLimit(`deelzip:${visitorKey(req.ip)}`, 30);
     const { link, root } = find(req);
     if (!unlocked(req, link)) return reply.redirect(`/d/${req.params.token}`, 303);
-    const map = req.params.id ? inside(root, req.params.id) : root;
+    const map = req.params.id ? binnen(root, req.params.id) : root;
     if (!map.is_folder) throw fail(404, "Dit bestand is er niet meer.");
     return stuurMap(reply, map, "ziplink");
   };
@@ -165,7 +155,7 @@ export async function linkRoutes(app: FastifyInstance) {
   app.get<{ Params: { token: string; id: string }; Querystring: { download?: string } }>("/d/:token/:id/inhoud/*", quiet, async (req, reply) => {
     const { link, root } = find(req);
     if (!unlocked(req, link)) return reply.redirect(`/d/${req.params.token}`, 303);
-    const f = inside(root, req.params.id);
+    const f = binnen(root, req.params.id);
     if (f.is_folder) throw fail(404, "Dit bestand is er niet meer.");
     return sendContent(req, reply, f, !!req.query.download);
   });

@@ -10,6 +10,8 @@ import { loaded } from "./tabs.js";
 
 const FOLDERS = { inbox: ["inbox", "Inbox"], sent: ["verzonden", "Verzonden"], archive: ["archief", "Archief"], drafts: ["schrijf", "Concepten"], spam: ["spam", "Spam"], trash: ["prullenbak", "Prullenbak"] };
 const folderName = (f) => (FOLDERS[f] ? icoon(FOLDERS[f][0]) + FOLDERS[f][1] : esc(f));
+/** Haalt de opmaak ergens iets van internet? Alleen dan valt er iets te laden. */
+const VAN_BUITEN = /(?:src|srcset|background)\s*=\s*["']?\s*(?:https?:)?\/\/|url\(\s*["']?\s*(?:https?:)?\/\//i;
 /** Rondje met de eerste letter; dezelfde afzender krijgt altijd dezelfde tint. */
 export const avatar = (name) => { const t = String(name || "?").replace(/^[^\p{L}\p{N}]+/u, "") || "?"; return `<span class="ava" style="--tint:${[...t].reduce((n, c) => (n * 31 + c.codePointAt(0)) % 360, 7)}" aria-hidden="true">${esc([...t][0].toUpperCase())}</span>`; };
 export const mail = { folder: "inbox", label: null, q: "", items: [], current: null };
@@ -165,7 +167,7 @@ export async function openMessage(id, opmaak = false) {
     <div id="inviteCard">${features.gemak.card(m.invite)}</div>
     ${features.mailgedrag.alsTekst(m) ? `<p class="muted"><small><a href="#" id="metOpmaak">Met opmaak tonen</a></small></p>` : ""}
     ${m.body_html && !features.mailgedrag.alsTekst(m)
-      ? `<p class="muted" id="imgNote"><small>Externe afbeeldingen zijn geblokkeerd. <a href="#" id="loadImgs">Toch laden</a></small></p><iframe sandbox="allow-popups allow-popups-to-escape-sandbox" referrerpolicy="no-referrer"></iframe>`
+      ? `${VAN_BUITEN.test(m.body_html) ? `<p class="muted" id="imgNote"><small>Externe afbeeldingen zijn geblokkeerd. <a href="#" id="loadImgs">Toch laden</a></small></p>` : ""}<iframe sandbox="allow-popups allow-popups-to-escape-sandbox" referrerpolicy="no-referrer"></iframe>`
       : `<pre>${esc(m.body_text)}</pre>`}`;
 
   void features.postteam.vul(m); void features.mailideeen.vul(m);
@@ -177,8 +179,8 @@ export async function openMessage(id, opmaak = false) {
       frame.srcdoc = `<!doctype html><html><head>${csp}<base target="_blank"><style>body{font-family:system-ui,sans-serif;margin:12px;color:#111}</style></head><body>${m.body_html}</body></html>`;
       frame.onload = () => { frame.style.height = Math.max(phoneScreen() ? 120 : 400, frame.contentDocument?.body?.scrollHeight + 40 || 600) + "px"; };
     };
-    const meteen = features.mailgedrag.toonAfbeeldingen(m); render(meteen); if (meteen) $("#imgNote").remove();
-    else $("#loadImgs").onclick = (e) => { e.preventDefault(); render(true); $("#imgNote").remove(); };
+    const meteen = features.mailgedrag.toonAfbeeldingen(m); render(meteen); if (meteen) $("#imgNote")?.remove();
+    else if ($("#loadImgs")) $("#loadImgs").onclick = (e) => { e.preventDefault(); render(true); $("#imgNote").remove(); };
   }
 
   $$(".thread div", r).forEach((d) => (d.onclick = () => openMessage(Number(d.dataset.id))));

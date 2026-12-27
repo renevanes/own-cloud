@@ -22,11 +22,13 @@ import { hasOthers } from "./adressen.js";
 import { labelsOf } from "./labels.js";
 import { IN_BIJLAGE } from "../documenttekst.js";
 import { zoekfilter } from "./zoekfilter.js";
+import { GEEN_BEELD, metBeelden } from "./beelden.js";
+import { onderteken } from "../ondertekening/kern.js";
 import { metTeam, teamSql, type Keuze } from "../postvakken/team.js";
 
 const FOLDERS = ["inbox", "sent", "archive", "trash", "spam", "drafts"] as const;
 
-const LIST_COLS = `id, thread_key, folder, labels, from_addr, from_name, to_addrs, subject, snippet, date, is_read, is_starred, user_id AS postvak, (SELECT COUNT(*) FROM attachments a WHERE a.message_id = messages.id) AS attachment_count, ${SNOOZE_COLS}`;
+const LIST_COLS = `id, thread_key, folder, labels, from_addr, from_name, to_addrs, subject, snippet, date, is_read, is_starred, user_id AS postvak, (SELECT COUNT(*) FROM attachments a WHERE a.message_id = messages.id AND ${GEEN_BEELD}) AS attachment_count, ${SNOOZE_COLS}`;
 
 export function ftsQuery(q: string) {
   // Elk woord als prefix-term; quotes verwijderen om FTS-syntaxfouten te voorkomen.
@@ -129,7 +131,8 @@ export function mailRoutes(app: FastifyInstance) {
     // Of openen genoeg is om hem op gelezen te zetten, kiest iedereen zelf; anders doet het scherm dat later, of jij met de knop.
     const gelezen = zelf && mailgedrag.van(persoon(req)).gelezen === "meteen";
     if (gelezen) try { db.prepare("UPDATE messages SET is_read = 1 WHERE id = ? AND is_read = 0").run(msg.id); } catch (e) { if (!isNotLeader(e)) throw e; }
-    const attachments = (db.prepare("SELECT id, filename, mime, size FROM attachments WHERE message_id = ?").all(msg.id) as { filename: string | null }[]).map((a) => ({ ...a, soort: viewType(a.filename ?? ""), foto: isMediaFile(a.filename ?? "") }));
+    const { html, erin } = await metBeelden(msg.id as number, msg.body_html as string | null); msg.body_html = html;
+    const attachments = (db.prepare("SELECT id, filename, mime, size FROM attachments WHERE message_id = ?").all(msg.id) as { id: number; filename: string | null }[]).filter((a) => !erin.has(a.id)).map((a) => ({ ...a, soort: viewType(a.filename ?? ""), foto: isMediaFile(a.filename ?? "") }));
     const thread = db.prepare(`SELECT ${LIST_COLS} FROM messages WHERE thread_key = ? AND user_id = ? ORDER BY date`).all(msg.thread_key, me) as { id: number; sent_by?: string }[];
     // In een gedeeld postvak: wie van jullie dit antwoord stuurde.
     const by = db.prepare("SELECT user_id FROM mail_sent_by WHERE message_id = ?").pluck();
@@ -185,7 +188,7 @@ export function mailRoutes(app: FastifyInstance) {
   });
 
   type SendBody = { to: string[] | string; cc?: string[]; bcc?: string[]; subject: string; text: string; html?: string; replyToId?: number;
-            attachments?: { filename: string; base64: string; contentType?: string }[]; sendAt?: number; van?: string };
+            attachments?: { filename: string; base64: string; contentType?: string }[]; sendAt?: number; van?: string; ondertekening?: boolean };
   const send = async (req: FastifyRequest<{ Body: SendBody }>, reply: FastifyReply) => {
     const b = req.body;
     if (b.sendAt !== undefined && b.sendAt > Date.now() + 366 * 864e5) return reply.code(400).send({ error: "Kies een moment binnen een jaar" });
@@ -199,9 +202,10 @@ export function mailRoutes(app: FastifyInstance) {
       if (orig?.message_id) { inReplyTo = orig.message_id; references = [orig.message_id]; }
     }
     try {
+      const { beelden, ...tekst } = await onderteken({ text: b.text ?? "", html: b.html }, uid(req), b.ondertekening);
       const outbox = await enqueueMail({
-        to, cc: b.cc, bcc: b.bcc, subject: b.subject ?? "", text: b.text ?? "", html: b.html, inReplyTo, references, sendAt: b.sendAt, by: persoon(req), van: b.van,
-        attachments: b.attachments?.map((a) => ({ filename: a.filename, content: Buffer.from(a.base64, "base64"), contentType: a.contentType })),
+        to, cc: b.cc, bcc: b.bcc, subject: b.subject ?? "", ...tekst, inReplyTo, references, sendAt: b.sendAt, by: persoon(req), van: b.van,
+        attachments: [...(b.attachments ?? []).map((a) => ({ filename: a.filename, content: Buffer.from(a.base64, "base64"), contentType: a.contentType })), ...beelden],
       }, uid(req), typeof req.headers["idempotency-key"] === "string" ? req.headers["idempotency-key"] : undefined);
       // Binnen een minuut: precies op tijd. Anders pakt de vaste ronde van het postvak uit hem op.
       const wait = (b.sendAt ?? 0) - Date.now();
