@@ -3,6 +3,7 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import Database from "better-sqlite3";
+import { alleenDaar, WACHT } from "./alleendaar.js";
 import { sealJson } from "./crypto.js";
 import { verifyRestoredBlobs, type BlobProof } from "./recovery.js";
 import { lastSeq } from "./changelog.js";
@@ -205,6 +206,11 @@ const STEPS: Record<JobType, Step> = {
         await svc.raft.transferTo(target.id);
         return; // nieuwe leider gaat verder met deze job
       }
+      if (s.wacht && !svc.due(`alleendaar:${n.id}`, process.env.CLUSTER_FAST === "1" ? 1000 : 15_000)) return;
+      const nog = await alleenDaar(svc, n);
+      if (nog && Date.now() - (s.wacht ?? Date.now()) > WACHT) return { fail: `Op ${place(n)} staan nog ${nog} bestanden die nergens anders staan. De server blijft daarom; probeer het later opnieuw.` };
+      if (nog && !s.wacht) svc.event("node", `${place(n)} gaat weg zodra ${nog} bestanden die alleen daar staan ook ergens anders staan`);
+      if (nog) return { state: { wacht: s.wacht ?? Date.now() } };
       updateNode(svc, n.id, { status: "removing" });
       svc.dnsDirty = true;
       return { state: { step: "destroy" } };
@@ -269,6 +275,7 @@ const STEPS: Record<JobType, Step> = {
       const seq = lastSeq(db);
       const behind = svc.stores.filter((x) => (svc.storeProgress.get(x.name) ?? 0) < seq);
       if (behind.length || svc.blobQueueLength()) return;
+      for (const n of svc.nodes("status = 'ready' AND kind = 'data'")) if (n.id !== svc.self.id && await alleenDaar(svc, n)) return;
       return { state: { ...s, step: "verify" } };
     }
     if (s.step === "verify") {

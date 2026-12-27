@@ -5,10 +5,11 @@ import Fastify, { type FastifyInstance } from "fastify";
 import type Database from "better-sqlite3";
 import { EncryptStream, deriveKey, sealJson } from "./crypto.js";
 import {
-  applyEntries, blobRefs, entriesAfter, ensureSequence, firstSeq, installReplication, lastSeq, lastSeqTerm,
+  applyEntries, blobRefs, ensureSequence, firstSeq, installReplication, lastSeq, lastSeqTerm,
   setLease, setTerm, termAt, trim, type Entry,
 } from "./changelog.js";
 import { keysFor, writeClusterConfig, type ClusterConfig, type Keys, type Member, type Policy } from "./config.js";
+import { BestandEerst } from "./bestandeerst.js";
 import { haalIn } from "./inhalen.js";
 import { Zoektocht, telling } from "./kwijt.js";
 import { snapshotNodig, listChain, prune, storedUpTo } from "./backup.js";
@@ -18,6 +19,7 @@ import { openMsg, rpc, sealMsg, verifyGet } from "./transport.js";
 import { makeProvider, type Provider } from "./providers.js";
 import { caddyfile } from "./cloudinit.js";
 import { geremd, volg } from "../druk.js";
+import { schijfVol } from "../schijfruimte.js";
 import { runtime } from "./runtime.js";
 import { eigenRonde } from "./eigenserver.js";
 import { metEigen, opslagRonde } from "./eigenopslag.js";
@@ -50,6 +52,7 @@ import { door } from "../stroom.js";
 import * as kosten from "./service/kosten.js";
 import * as gezondheid from "./service/gezondheid.js";
 import * as bestanden from "./service/bestanden.js";
+import { EersteKopie } from "./service/eerstekopie.js";
 import * as opslag from "./service/opslag.js";
 import * as dns from "./service/dns.js";
 import * as spool from "./service/spool.js";
@@ -114,6 +117,10 @@ export class ClusterService {
   constructor(public cfg: ClusterConfig, private cfgFile: string, readonly dataDir: string) {
     this.keys = keysFor(cfg);
     this.elders = new Elders(dataDir);
+    this.eerst = new BestandEerst({
+      db: () => this.db, dataDir, veilig: this.safeBlobs, open: () => this.kopie.open(), haast: () => this.kopie.start(),
+      losgelaten: () => { if (this.due("losgelaten", 10 * 60_000)) this.event("store", "Een bestand staat na een minuut nog op één server. De rest van je cloud gaat vast door, het bestand volgt.", "warn"); },
+    });
     this.stores = cfg.kind === "data" ? cfg.stores.map(makeStore) : [];
     this.self = { id: cfg.nodeId, kind: cfg.kind, clusterUrl: cfg.advertise.clusterUrl, apiUrl: cfg.advertise.apiUrl, voter: true };
   }
@@ -130,7 +137,7 @@ export class ClusterService {
         last: () => lastSeqTerm(db),
         termAt: (s) => termAt(db, s),
         firstSeq: () => firstSeq(db),
-        entriesAfter: (s, max) => entriesAfter(db, s, max),
+        entriesAfter: (s, max) => this.eerst.wijzigingen(s, max),
         apply: (p, t, e) => applyEntries(db, p, t, e, (x) => this.onEntryApplied(x)),
         setTerm: (t) => setTerm(db, t),
         setLease: (u) => setLease(db, u),
@@ -148,12 +155,14 @@ export class ClusterService {
       onAppended: (info) => this.onAppended(info),
       onMessage: (m) => this.onMessage(m),
       leaderExtras: () => ({ uploadedSeq: this.uploadedSeq }),
+      voorOverdracht: async () => { await this.kopie.alles(20_000); },
     });
 
     await this.startRpcServer();
     this.raft.start({ seeds: this.cfg.seeds, bootstrapLeader: this.cfg.bootstrapLeader, bootstrapTerm: this.cfg.bootstrapTerm });
     this.wireRuntime();
     setInterval(() => void this.loop(), 1000);
+    if (this.db) setInterval(() => this.brengWeg(), 1000);
     if (this.cfg.joinToken) void this.joinLoop();
     if (this.db) setTimeout(() => void bestanden.scanMissingBlobs(this).catch((e) => console.error("bestanden:", (e as Error).message)).finally(() => { this.gezien = true; }), 2000);
   }
@@ -196,6 +205,7 @@ export class ClusterService {
       return this.raft.leader()?.apiUrl ?? null;
     };
     runtime.waitDurable = async () => this.waitDurable();
+    runtime.achterstand = () => this.db ? this.kopie.achterstand() : 0;
     runtime.spool = (raw) => this.spool(raw);
     runtime.sleeping = () => this.getSetting("cluster_mode") === "sleeping";
     runtime.usersBlocked = () => updates.usersBlocked(this);
@@ -241,40 +251,21 @@ export class ClusterService {
     const pending = (this.db.prepare("SELECT rel FROM blob_queue").all() as { rel: string }[]).map((x) => x.rel);
     let waarom = "duurde te lang";
     const persist = async () => {
-      const peers = this.raft.members.filter((m) => m.kind === "data" && m.id !== this.self.id);
-      const peerDurable = peers.length > 0 && await this.raft.waitDurable(seq, Math.min(timeoutMs, 750));
-      let everyBlobCopied = true, weg = false;
+      // Eerst de bestanden: zolang die alleen hier staan, gaat wat ernaar verwijst de deur niet uit (bestandeerst.ts).
+      let uit: "ok" | "weg" | "nergens" = "ok";
       const rij = pending.filter((rel) => !this.safeBlobs.has(rel));
       await Promise.all(Array.from({ length: Math.min(8, rij.length) }, async () => {
-        for (let rel = rij.shift(); rel && !weg; rel = rij.shift()) {
-          const uit = await opslag.veiligeKopie(this, rel);
-          if (uit === "weg") weg = true; else if (uit === "nergens") everyBlobCopied = false;
-        }
+        for (let rel = rij.shift(); rel && uit === "ok"; rel = rij.shift()) { const r = await this.kopie.breng(rel); if (r !== "ok") uit = r; }
       }));
-      if (weg) { waarom = "een wachtend bestand staat niet op de schijf"; return false; }
-      if (!everyBlobCopied) {
-        for (const peer of peers) {
-          try {
-            let ok = true;
-            for (let start = 0; start < pending.length; start += 250) {
-              const result = await rpc<{ ok: boolean }>(this.keys.cluster, peer.clusterUrl, { type: "persistBlobs", seq, rels: pending.slice(start, start + 250) }, timeoutMs);
-              if (!result.ok) { ok = false; break; }
-            }
-            if (ok) return true;
-          } catch { /* another data peer may be reachable */ }
-        }
-        waarom = "een bestand kon nergens naartoe";
-        return false;
-      }
-      if (!peerDurable) {
-        // Eén veilige kopie is genoeg voor de bevestiging; de andere opslag volgt in de hoofdlus.
-        await this.uploadSegments(seq);
-        const store = this.stores.find((s) => (this.storeProgress.get(s.name) ?? 0) >= seq);
-        if (!store) { waarom = "geen reserve en geen opslag is bij"; return false; }
-        if (!(await this.heeftSnapshot(store))) await this.snapshot([store]);
-        return (this.storeProgress.get(store.name) ?? 0) >= seq && this.raft.isLeader();
-      }
-      return true;
+      if ((uit as string) !== "ok") { waarom = (uit as string) === "weg" ? "een wachtend bestand staat niet op de schijf" : "een bestand kon nergens naartoe"; return false; }
+      const reserve = this.raft.members.some((m) => m.kind === "data" && m.id !== this.self.id);
+      if (reserve && await this.raft.waitDurable(seq, Math.min(timeoutMs, 750))) return true;
+      // Eén veilige kopie is genoeg voor de bevestiging; de andere opslag volgt in de hoofdlus.
+      await this.uploadSegments(seq);
+      const store = this.stores.find((s) => (this.storeProgress.get(s.name) ?? 0) >= seq);
+      if (!store) { waarom = "geen reserve en geen opslag is bij"; return reserve && await this.raft.waitDurable(seq, timeoutMs); }
+      if (!(await this.heeftSnapshot(store))) await this.snapshot([store]);
+      return (this.storeProgress.get(store.name) ?? 0) >= seq && this.raft.isLeader();
     };
     let timer: ReturnType<typeof setTimeout> | undefined;
     try {
@@ -284,9 +275,6 @@ export class ClusterService {
       return ok && this.raft.isLeader();
     } finally { if (timer) clearTimeout(timer); }
   }
-
-  /** Een wachtend bestand naar één opslag. Wachten er meer schrijfacties op hetzelfde bestand, dan gaat het toch maar één keer. */
-  onderweg = new Map<string, Promise<"ok" | "weg" | "nergens">>();
 
   /** Opslag waarvan we weten dat er een volledige back-up staat. Eén keer kijken is genoeg: bij elke schrijfactie de hele lijst lezen duurt te lang. */
   metSnapshot = new Set<string>();
@@ -430,7 +418,6 @@ export class ClusterService {
     if (this.due("segments", pol.segmentEverySec * 1000)) await this.uploadSegments();
     if (this.due("snapshotCheck", 60_000) && !geremd("backup") && snapshotNodig(Date.now() - this.lastSnapshotAt, lastSeq(db) - this.lastSnapshotSeq, pol.snapshotEveryHours)) await volg("backup", () => this.snapshot()).catch((e) => opslag.backupMislukt(this, e));
     await bestanden.fetchSome(this); // na terughalen: ook de leider haalt ontbrekende bestanden op, zodat elke opslag weer compleet wordt
-    await this.uploadBlobs();
     this.promoteSyncing();
     if (this.due("trim", 60_000)) this.trimLog();
     await runJobs(this);
@@ -602,10 +589,18 @@ export class ClusterService {
 
   // ───────── Bestanden ─────────
 
-  /** Bestanden in de wachtrij die al in minstens één opslag staan: een schrijfactie hoeft daar niet op te wachten. */
+  /** Bestanden in de wachtrij die al op een tweede plek staan: een schrijfactie hoeft daar niet op te wachten. */
   safeBlobs = new Set<string>();
+  /** Daarvan: die tweede plek is een andere server, niet een opslag. Zo'n server mag nog niet weg (alleendaar.ts). */
+  opServer = new Set<string>();
   blobRetry = new Map<string, number>();
 
+  /** Wat nu naar een opslag gaat ("opslag/bestand"): vraagt iets anders hetzelfde, dan wacht dat daarop. */
+  zetten = new Map<string, Promise<void>>();
+  readonly eerst: BestandEerst;
+  readonly kopie = new EersteKopie(this);
+  /** Los van de hoofdlus: een groot bestand of een trage opslag houdt zo niets op, en andersom. */
+  private brengWeg() { this.eerst.tik(); this.kopie.start(); this.kopie.overal(); }
   uploadBlobs(max = 20) { return bestanden.uploadBlobs(this, max); }
   /** Meteen opnieuw kijken, bijvoorbeeld na een ander profiel. */
   verdeelNu() { this.timers.verdeel = 0; }
@@ -631,7 +626,7 @@ export class ClusterService {
     let results: { store: string; ok: boolean; seq: number | null; lastTs: number | null; durationMs: number | null; checked: number | null; missing: number | null; damaged: number | null }[] = [];
     try { results = JSON.parse(drill?.data ?? "[]").map((r: any) => ({ store: r.store, ok: !!r.ok, seq: r.seq ?? null, lastTs: r.lastTs ?? null, durationMs: r.durationMs ?? null, checked: r.blobs?.checked ?? null, missing: r.blobs?.missing ?? null, damaged: r.blobs?.damaged ?? null })); } catch { /* older events have no proof */ }
     const successful = this.db!.prepare("SELECT MAX(ts) AS ts FROM cluster_events WHERE kind='drill' AND level='info'").get() as { ts: number | null };
-    return { kwijt: kwijt.length ? { aantal: kwijt.length, wat: telling(kwijt) } : null, pendingBlobs: pending.count, oldestPendingAt: pending.oldest, lastSuccessfulRestoreAt: successful.ts,
+    return { kwijt: kwijt.length ? { aantal: kwijt.length, wat: telling(kwijt) } : null, pendingBlobs: pending.count, alleenHier: this.kopie.aantal(), oldestPendingAt: pending.oldest, lastSuccessfulRestoreAt: successful.ts,
       verifiedAt: drill?.ts ?? null, verified: drill?.level === "info" && results.length > 0 && results.every((r) => r.checked !== null), results,
       stores: this.stores.map((s) => ({ name: s.name, contiguousSeq: this.storeProgress.get(s.name) ?? null, lag: this.storeProgress.has(s.name) ? Math.max(0, lastSeq(this.db!) - this.storeProgress.get(s.name)!) : null })) };
   }
@@ -645,8 +640,8 @@ export class ClusterService {
 
   fetchPause = 0;
 
-  /** Haalt een bestand op bij de leider of uit de opslag, ontsleutelt en controleert de hash. */
-  fetchBlob(rel: string): Promise<boolean> { return bestanden.fetchBlob(this, rel); }
+  /** Haalt een bestand op bij een andere server of uit de opslag, ontsleutelt en controleert de hash. */
+  fetchBlob(rel: string, van?: string): Promise<boolean> { return bestanden.fetchBlob(this, rel, van); }
 
   // ───────── Volger ─────────
 
@@ -671,7 +666,7 @@ export class ClusterService {
 
   private promoteSyncing() {
     const db = this.db!;
-    const last = lastSeq(db);
+    const last = this.eerst.tot(lastSeq(db));
     for (const n of this.nodes("status = 'syncing'")) {
       const p = this.raft.peers.get(n.id);
       if (!p || Date.now() - p.lastContact > 5000) continue;
@@ -708,7 +703,9 @@ export class ClusterService {
       case "persistBlobs": {
         if (!this.db || !Array.isArray(m.rels) || m.rels.length > 250 || !Number.isSafeInteger(m.seq)) return { ok: false };
         for (const rel of m.rels) {
-          if (typeof rel !== "string" || rel.length > 500 || path.isAbsolute(rel) || rel.includes("..") || !(await this.fetchBlob(rel))) return { ok: false };
+          if (typeof rel !== "string" || rel.length > 500 || path.isAbsolute(rel) || rel.includes("..")) return { ok: false };
+          // Een bijna volle schijf neemt er niets bij: dan zoekt de vrager een andere plek.
+          if ((!staatHier(path.join(this.dataDir, rel)) && schijfVol(this.dataDir)) || !(await this.fetchBlob(rel, typeof m.van === "string" ? m.van : undefined))) return { ok: false };
         }
         return { ok: lastSeq(this.db) >= Number(m.seq) };
       }
@@ -738,7 +735,7 @@ export class ClusterService {
         };
       }
       case "nodeInfo":
-        return { ...updates.localNodeInfo(), mist: this.ontbreekt(), kwijt: this.kwijt().length };
+        return { ...updates.localNodeInfo(), mist: this.ontbreekt(), kwijt: this.kwijt().length, alleenHier: this.db ? this.kopie.aantal() : 0 };
       case "kwijt":
         return { lijst: this.kwijt() };
       case "applyUpdate": {

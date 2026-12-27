@@ -20,7 +20,11 @@ const PLEKKEN: [string, string][] = [
 /** Houdt bij waar vergeefs naar gezocht is. Een opslag die niet antwoordt telt niet: dan weten we het niet. */
 export class Zoektocht {
   private mis = new Map<string, { n: number; sinds: number; waarom: string }>();
-  gevonden(rel: string) { this.mis.delete(rel); }
+  /** Welke server zei zelf dat hij het niet heeft ("bestand" → servers). */
+  private niet = new Map<string, Set<string>>();
+  heeftNiet(rel: string, server: string) { this.niet.set(rel, (this.niet.get(rel) ?? new Set()).add(server)); }
+  gezocht(rel: string, server: string) { return !!this.niet.get(rel)?.has(server); }
+  gevonden(rel: string) { this.mis.delete(rel); this.niet.delete(rel); }
   nergens(rel: string, waarom: string, nu = Date.now()) {
     const w = this.mis.get(rel);
     if (w) { w.n++; w.waarom = waarom; } else if (this.mis.size < 5000) this.mis.set(rel, { n: 1, sinds: nu, waarom });
