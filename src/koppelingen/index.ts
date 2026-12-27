@@ -50,6 +50,7 @@ export function maak(id: string, d: Dienst, velden: Velden, na?: (status: number
     const u = veiligAdres(url), mag = typeof d.hosts === "function" ? d.hosts(velden) : d.hosts ?? [];
     if (!past(u.hostname, mag)) throw new Error(`Koppeling ${d.id} mag niet naar ${u.hostname}`);
     if (d.oauth) await zorgToegang(id, d, velden);
+    d.gebracht?.(id, velden);
     return u;
   };
   return { id, dienst: d, velden, async stroom(url) {
@@ -65,9 +66,9 @@ export function maak(id: string, d: Dienst, velden: Velden, na?: (status: number
   } };
 }
 
-/** Onthoudt of het nog lukt. Na zelf inloggen betekent 403 dat je daar iets niet mag; de aanmelding is dan nog goed. */
+/** Onthoudt of het nog lukt. Na zelf inloggen (of met een script) betekent 403 dat je daar iets niet mag; de aanmelding is dan nog goed. */
 function onthoud(r: Rij, d: Dienst, status: number) {
-  const mis = status === 401 || (status === 403 && !d.oauth);
+  const mis = status === 401 || (status === 403 && !d.oauth && !d.gebracht);
   if (!mis && (status >= 400 || (!r.fout && Date.now() - (r.gelukt ?? 0) < 36e5))) return;
   try {
     if (mis) afgewezen(r, d);
