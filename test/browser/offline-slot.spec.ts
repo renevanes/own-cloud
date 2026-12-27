@@ -52,7 +52,8 @@ test("een oudere app bewaart zonder slot; na het bijwerken gaat alles er alsnog 
   test.setTimeout(90_000); await alsApp(page); await begin(page); await sleutel(page, 0); await inloggen(page); const id = await bewaarBestand(page, groot);
   await context.setOffline(true); await page.reload(); await expect(page.locator("#app")).toBeVisible();
   await page.evaluate(() => fetch("/api/taken", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ titel: "Offline taak" }) })); expect(await ruw(page)).toMatch(/Offline taak/);
-  await context.setOffline(false); await sleutel(page, 7); await storing(page, "fout"); // de app is er weer, je cloud nog niet
+  // De app is er weer, je cloud nog niet. Eerst de storing, dan pas verbinding: anders is de taak soms al doorgegeven.
+  await sleutel(page, 7); await storing(page, "fout"); await context.setOffline(false);
   try {
     await herstart(page); await expect(page.locator("#app")).toBeVisible(); await expect.poll(async () => GEHEIM.exec(await ruw(page))?.[0], { timeout: 20_000 }).toBeUndefined();
     expect(await taken(page)).toContain("Offline taak"); expect(await stuk(page, id, `bytes=${MB}-${MB}`)).toMatchObject({ status: 206, eerste: 77 }); await klaar(page);

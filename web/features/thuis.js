@@ -108,10 +108,11 @@ export function createThuis({ api, esc, agenda, me }) {
       ${open.length || af.length ? "" : leeg("koop", "De lijst is leeg.")}
       ${af.length ? `<details class="thuis-af"${open.length ? "" : " open"}><summary>In de kar (${af.length})</summary><ul class="thuis-lijst">${af.map(regel).join("")}</ul></details><div class="row-actions"><button type="button" class="primary" data-doe="klaar">Boodschappen gedaan</button></div>` : ""}`;
   }
-  /** Meteen op het scherm, daarna pas doorgeven. */
+  /** Eerst op dit toestel vastleggen (dat duurt een oogwenk), dan op het scherm, daarna pas doorgeven: wat je afgevinkt ziet blijft afgevinkt, ook als je de app meteen sluit. */
   async function vink(id) {
-    const b = st.lijst.items.find((x) => x.id === id), af = b.af === null; b.af = af ? Date.now() : null; beurt++;
-    lade.zet(`${plank()}s`, { ...wachtrij(), [id]: af }); lade.zet(plank(), st.lijst); zet(lijstHtml());
+    const b = st.lijst.items.find((x) => x.id === id), af = b.af === null, mij = ++beurt; b.af = af ? Date.now() : null;
+    const vast = lade.zet(`${plank()}s`, { ...wachtrij(), [id]: af }); lade.zet(plank(), st.lijst);
+    await Promise.race([vast, new Promise((r) => setTimeout(r, 1000))]); if (mij === beurt) zet(lijstHtml());
     await geefDoor(id, af);
   }
   async function erbij(tekst) { if (!tekst.trim()) return; const l = await stuur("/api/gezin/boodschappen", "POST", { tekst }); beurt++; st.lijst = l; lade.zet(plank(), l); zet(lijstHtml()); }
