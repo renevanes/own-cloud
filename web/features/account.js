@@ -5,8 +5,8 @@ import { overalUit } from "./veiligheid.js";
 const isApple = /iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
 export function createAccountTools({ api, esc, me, section, reloadShared }, delen) {
   const security = section("beveiliging", "Beveiliging");
-  const sharing = section("delen", "Delen");
-  const data = section("gegevens", "Je gegevens");
+  const sharing = section("delen", "Samen");
+  const data = section("gegevens", "Je gegevens meenemen");
   const error = (root, err) => { root.querySelector("[role=status]").textContent = err.message; };
   const field = (name, label, type = "text", attrs = "") => `<label>${label}<input name="${name}" type="${type}" ${attrs}></label>`;
   const password = field("password", "Wachtwoord", "password", 'autocomplete="current-password" required maxlength="1024"');
@@ -90,7 +90,7 @@ export function createAccountTools({ api, esc, me, section, reloadShared }, dele
   }
   async function renderData() {
     try { const p = await api("/api/export/preview");
-      data.innerHTML = `<h2>Je gegevens meenemen</h2><p>Download alle eigen mail, agenda's, contacten, foto's (bewerkte foto's ook zoals jij ze maakte), albums, bestanden met hun oude versies, notities, taken, instellingen van je mail, concepten en postvak uit. Het zipbestand bevat originele bestanden en een SHA-256-controlelijst. Accountgeheimen en nog niet verwerkte importarchieven zitten er niet in.</p><p>${p.messages} berichten · ${p.events} afspraken · ${p.photos} foto's · ${p.contacts} contacten · ongeveer ${(p.bytes / 1e6).toFixed(1)} MB aan bestanden.</p><a class="btn primary" href="/api/export/download" download>Alles downloaden</a><p class="muted">Gedeelde gegevens blijven eigendom van de gebruiker die ze heeft gemaakt. Voor overstappen naar een andere aanbieder open je de beheerconsole of de Android-app.</p>`;
+      data.innerHTML = `<h2>Je gegevens meenemen</h2><p>Je krijgt één zipbestand met je mail, agenda's, contacten, notities en taken, en al je foto's en bestanden zoals je ze erin zette. Bewerkte foto's en oude versies zitten er ook in. Wachtwoorden en sleutels niet.</p><p>Mail: ${p.messages} · Afspraken: ${p.events} · Foto's: ${p.photos} · Contacten: ${p.contacts} · Bestanden: ongeveer ${(p.bytes / 1e6).toLocaleString("nl-NL", { maximumFractionDigits: 1 })} MB</p><a class="btn primary" href="/api/export/download" download>Alles downloaden</a><p class="muted">Wat een ander met je deelt, zit er niet in. Je hele cloud verhuizen naar een andere aanbieder doet de eigenaar in de Android-app.</p>`;
     } catch (err) { data.textContent = err.message; }
   }
   return { show: (name) => { if (name === "beveiliging") return renderSecurity(); if (name === "delen") return renderSharing(); if (name === "gegevens") return renderData(); } };

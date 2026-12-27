@@ -48,7 +48,7 @@ export function createOverzetten({ api, esc, section, metTerugknop, houdBij }, {
     if (p.soort === "fout") return { titel: `${s.address} werkt niet`, tekst: s.error, knop: doe("Oplossen", "naar", s.id === "gmail" ? "instellingen/gmail" : "instellingen/mailkopie") };
     if (p.soort === "plan") return { titel: "Verhuisplan", tekst: `${s.address}.`, knop: doe("Openen", "plan", s.id) };
     if (p.soort === "accounts") return { titel: "Al je e-mailaccounts koppelen", tekst: p.aantal === 1 ? "1 account gekoppeld." : `${nf(p.aantal)} accounts gekoppeld.`, knop: p.af ? "" : doe("Account koppelen", "erbij", "mail") };
-    return { titel: "Extra back-up", tekst: p.af ? "Er is een aparte back-up." : "Er is nog geen aparte back-up.", knop: p.af ? "" : doe("Mijn clouds", "naar", "instellingen/clouds") };
+    return { titel: "Extra back-up", tekst: p.af ? "Er is een aparte back-up." : "Er is nog geen aparte back-up.", knop: p.af ? "" : doe("Aanbieders", "naar", "instellingen/clouds") };
   }
   function punt(p) {
     const r = regel(p);

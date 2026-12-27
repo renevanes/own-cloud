@@ -6,7 +6,6 @@
  "Je hebt al een eigen server met deze naam.": "You already have an own server with this name.",
  "Kies het land waar de server staat.": "Choose the country where the server is.",
  "Dit is geen internetadres. Het bestaat uit vier getallen met punten, zoals 203.0.113.7.": "This is not an internet address. It consists of four numbers with dots, such as 203.0.113.7.",
- "De server haalt je gegevens al op. Wacht tot hij meedoet en haal hem daarna weg bij Waar draait je cloud.": "The server is already fetching your data. Wait until it has joined and then remove it under Where your cloud runs.",
  "echo {0}\nexit 1": "echo {0}\nexit 1",
  "curl -fsSL --retry 5 {0} | gunzip | docker load": "curl -fsSL --retry 5 {0} | gunzip | docker load",
  "docker pull -q {0}": "docker pull -q {0}",
@@ -34,5 +33,6 @@
  "Je cloud kan deze server niet bereiken op {0}. Zet in je router poort {1} open naar deze machine. Het gaat daarna vanzelf verder.": "Your cloud cannot reach this server at {0}. Open port {1} to this machine in your router. It then continues by itself.",
  "De server is aangesloten en haalt je gegevens op": "The server is connected and is fetching your data",
  "Klaar. Deze server doet mee met je cloud.": "Done. This server is part of your cloud.",
- "Deze opdracht is verlopen. Maak in de app een nieuwe.": "This command has expired. Create a new one in the app."
+ "Deze opdracht is verlopen. Maak in de app een nieuwe.": "This command has expired. Create a new one in the app.",
+ "De server haalt je gegevens al op. Wacht tot hij meedoet en haal hem daarna weg bij Servers.": "The server is already fetching your data. Wait until it takes part, then remove it under Servers."
 }

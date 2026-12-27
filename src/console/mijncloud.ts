@@ -323,10 +323,10 @@ export async function mijnCloud(actie: Actie, o: Opties): Promise<{ domein: stri
       // Via het gewone webadres: de clusterpoort is van buiten niet altijd bereikbaar (UpCloud sluit hem bij een proefaccount).
       const ip = ipVan(manifest) ?? c?.console.firstLaunch?.apiUrl?.replace(/^https:\/\//, "") ?? null;
       if (!bestaand.length || !ip || !(await leeft(ip))) throw new Error("Je cloud antwoordt niet. Kies 'status' om te kijken wat er is.");
-      if (!o.wachtwoord) throw new Error("Je cloud neemt het pasje van GitHub niet aan. Kies in de app bij Waar draait je cloud → Software 'Nu bijwerken'.");
+      if (!o.wachtwoord) throw new Error("Je cloud neemt het pasje van GitHub niet aan. Kies in de app bij Servers → Software 'Nu bijwerken'.");
       const login = await vraag(ip, host, "/api/login", { password: o.wachtwoord }, undefined, masterKey ? inlogbewijs(masterKey) : undefined);
       const token = login.json?.token as string | undefined;
-      if (login.status !== 200 || !token) throw new Error("Inloggen met CLOUD_WACHTWOORD lukt niet; waarschijnlijk heb je in de app een ander wachtwoord of een tweede stap ingesteld. Kies in de app bij Waar draait je cloud → Software 'Nu bijwerken'.");
+      if (login.status !== 200 || !token) throw new Error("Inloggen met CLOUD_WACHTWOORD lukt niet; waarschijnlijk heb je in de app een ander wachtwoord of een tweede stap ingesteld. Kies in de app bij Servers → Software 'Nu bijwerken'.");
       const stand = async () => (await vraag(ip, host, "/api/cluster/status", undefined, token).catch(() => null))?.json?.update;
       try {
         const begin = await stand();

@@ -30,7 +30,7 @@ export interface Wijzer {
   /** Alleen voor wie dit onderdeel aan heeft (src/gebruik). */
   deel?: string;
 }
-interface Woorden { titel: Set<string>; plek: Set<string>; uitleg: Set<string> }
+interface Woorden { titel: Set<string>; /** Andere woorden ervoor, die niet op het scherm staan. */ extra: Set<string>; plek: Set<string>; uitleg: Set<string>; /** De titel in elke taal, in losse woorden. */ titels: string[][] }
 export interface Kijker { eigenaar: boolean; kosten: boolean; logboek: boolean; app: boolean; taal: string; /** Foto's die laten zien wat er gezocht wordt (photos/inhoud). */ fotos?: number[]; /** Notities die over hetzelfde gaan (betekenis). */ notities?: number[]; /** Alleen wat in deze omgeving hoort (src/omgevingen). */ omgeving?: number; delen?: string[] }
 export const kijker = (me: number, o: { taal?: string; app?: boolean; omgeving?: number } = {}): Kijker => {
   const eigenaar = !!getUser(me)?.owner;
@@ -108,13 +108,14 @@ function* maak(): Generator<void, Alles> {
 
   /** Zelfde plek in elke taal; `extra` telt mee bij het zoeken maar staat niet op het scherm. */
   const zet = (per: (taal: string, v: Taalversie) => Omit<Wijzer, "als" | "soort" | "naar"> & { anders?: string[] }, vast: Pick<Wijzer, "soort" | "naar" | "als">, extra = "") => {
-    const w = { titel: "", plek: "", uitleg: "" };
+    const w = { titel: "", plek: "", uitleg: "" }, titels: string[][] = [];
     for (const t of talen) {
       const { anders = [], ...r } = per(t, versies.get(t)!);
       lijst.get(t)!.push({ ...r, ...vast, als: [...new Set(vast.als)], uitleg: zonderGat(r.uitleg).slice(0, 500) });
+      titels.push([...new Set(splits(r.titel))].map(stam));
       w.titel += ` ${r.titel} ${anders.join(" ")}`; w.plek += ` ${r.pad.join(" ")}`; w.uitleg += ` ${r.uitleg}`;
     }
-    woorden.push({ titel: woordenVan(w.titel, extra), plek: woordenVan(w.plek), uitleg: woordenVan(w.uitleg) });
+    woorden.push({ titel: woordenVan(w.titel), extra: woordenVan(extra), plek: woordenVan(w.plek), uitleg: woordenVan(w.uitleg), titels });
   };
 
   // De schermen zelf, met wat er bovenaan staat.
@@ -153,7 +154,7 @@ function* maak(): Generator<void, Alles> {
   });
 
   for (const s of soorten()) zet((t, v) => { const [titel, uitleg, deel] = [s.naam, s.uitleg, ONDERDELEN[s.onderdeel]].map((x) => vertaalBericht(t, x, { los: true })); return { titel, uitleg, pad: [...schermPad(v, "instellingen/meldingen"), deel], plek: [deel, titel] }; }, { soort: "keuze", naar: "#instellingen/meldingen", als: s.eigenaar ? ["eigenaar"] : [], ...(s.deel ? { deel: s.deel } : {}) }, "notification");
-  for (const h of HULP) zet((t, v) => { const [titel, uitleg] = t === "en" ? h.en : h.nl, tab = v.tabs.get(/^#(\w+)/.exec(h.naar)?.[1] ?? ""), eigen = alleOnderdelen().find((o) => o.id === h.deel); return { titel, uitleg, pad: [eigen ? vertaalBericht(t, eigen.naam, { los: true }) : tab || (v.tabs.get("instellingen") ?? "Meer")], plek: [] }; }, { soort: "hulp", naar: h.naar, als: [], ...(h.deel ? { deel: h.deel } : {}) }, h.woorden);
+  for (const h of HULP) zet((t, v) => { const [titel, uitleg] = t === "en" ? h.en : h.nl, tab = v.tabs.get(/^#(\w+)/.exec(h.naar)?.[1] ?? ""), eigen = alleOnderdelen().find((o) => o.id === h.deel); return { titel, uitleg, pad: [eigen ? vertaalBericht(t, eigen.naam, { los: true }) : tab || (v.tabs.get("instellingen") ?? "Meer")], plek: [] }; }, { soort: "hulp", naar: h.naar, als: h.als ?? [], ...(h.deel ? { deel: h.deel } : {}) }, h.woorden);
   return { lijst, woorden };
 }
 let klaar: Alles | undefined;
@@ -184,18 +185,20 @@ function raak(in_: Set<string>, w: string): number {
   if (w.length > 2) for (const x of in_) if (x.startsWith(w)) best = Math.max(best, x.length - w.length < 4 ? 0.95 : 0.75); else if (w.length > 4 && x.includes(w)) best = Math.max(best, 0.55);
   return best;
 }
-const punten = (x: Woorden, w: string) => Math.max(4 * raak(x.titel, w), 2 * raak(x.plek, w), 1.3 * raak(x.uitleg, w));
+/** Hoeveel van de titel er in de vraag staat, van 0 tot 1: "Alles downloaden" past beter bij "alles downloaden" dan een lange zin. */
+const past = (x: Woorden, vraag: string[]) => Math.max(...x.titels.map((t) => (t.length ? t.filter((w) => vraag.includes(w)).length / t.length : 0)));
+const punten = (x: Woorden, w: string) => Math.max(4 * raak(x.titel, w), 3.4 * raak(x.extra, w), 2 * raak(x.plek, w), 1.3 * raak(x.uitleg, w));
 
 /**
  * `streng` (de zoekbalk): elk woord moet kloppen. Anders (de assistent) telt hoeveel er klopt, want in een vraag staan ook woorden
  * die er niets mee te maken hebben.
  */
 export function zoekWijzer(vraag: string, k: Kijker, streng: boolean): { w: Wijzer; punten: number }[] {
-  const alle = [...new Set(splits(vraag))], nuttig = alle.filter((w) => !STOP.has(w)), zoek = (nuttig.length ? nuttig : streng ? alle : []).slice(0, 10).map(stam);
+  const alle = [...new Set(splits(vraag.replace(/\bapp (?=wachtwoord|password)/i, "app-")))], nuttig = alle.filter((w) => !STOP.has(w)), zoek = (nuttig.length ? nuttig : streng ? alle : []).slice(0, 10).map(stam);
   if (!zoek.length) return [];
   // "Waar zet ik ... uit?" gaat over een instelling, niet over het scherm dat net zo heet.
   const instellen = !streng && alle.some((w) => /^(zet|zetten|stel|instell\w*|uit|uitzetten|aanzetten|verander\w*|wijzig\w*|turn|change|set|settings?)$/.test(w));
-  const { woorden } = alles(), lijst = alles().lijst.get(k.taal) ?? alles().lijst.get(BASIS)!, uit: { w: Wijzer; punten: number }[] = [];
+  const { woorden } = alles(), gevraagd = alle.map(stam), lijst = alles().lijst.get(k.taal) ?? alles().lijst.get(BASIS)!, uit: { w: Wijzer; punten: number }[] = [];
   lijst.forEach((w, i) => {
     if (!mag(w, k)) return;
     let som = 0, sterk = false, n = 0;
@@ -209,7 +212,7 @@ export function zoekWijzer(vraag: string, k: Kijker, streng: boolean): { w: Wijz
     }
     if (!som || (!streng && !sterk)) return;
     // Bij gelijke woorden eerst het scherm, dan het blok, dan de losse keuze; en niet eerst wat alleen in de app op je telefoon kan.
-    som = som / zoek.length + (streng ? 0 : 0.4 * (n - 1)) + { scherm: 0.5, kop: 0.35, hulp: 0.35, keuze: 0.2, knop: 0 }[w.soort] - (w.als.includes("app") && !k.app ? 0.6 : 0) + (instellen && w.naar.startsWith("#instellingen/") ? 0.1 : 0);
+    som = som / zoek.length + (streng ? 0 : 0.4 * (n - 1)) + { scherm: 0.5, kop: 0.35, hulp: 0.35, keuze: 0.2, knop: 0 }[w.soort] + (!streng ? 0 : w.soort === "knop" ? 0.4 : 0.8) * past(woorden[i], gevraagd) - (w.als.includes("app") && !k.app ? 0.6 : 0) + (instellen && w.naar.startsWith("#instellingen/") ? 0.1 : 0);
     uit.push({ w, punten: som });
   });
   uit.sort((a, b) => b.punten - a.punten);

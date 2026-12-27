@@ -67,7 +67,7 @@ test("de grens telt altijd, en wat niet lukt staat erbij", () => {
   assert.equal(krap.gehaald, false); assert.match(krap.letOp.join(" "), /meer dan je grens van € 20,00/);
   assert.equal(weeg(keuze("altijd", { max: 2 }), aanbod(alles), nu, 2), null);
   const alleen = weeg(keuze("altijd"), aanbod(["scaleway"]), nu, 0)!;
-  assert.equal(alleen.niveau, 2); assert.match(alleen.letOp.join(" "), /Mijn clouds/);
+  assert.equal(alleen.niveau, 2); assert.match(alleen.letOp.join(" "), /Aanbieders/);
 });
 
 test("minder zekerheid dan nu doet de cloud nooit vanzelf, tenzij je daar zelf voor koos", () => {

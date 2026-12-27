@@ -2,7 +2,6 @@
  "Je server levert mail zelf af. Dat werkt alleen als je aanbieder poort 25 openzet, en na een verhuizing moet het nieuwe IP-adres eerst vertrouwen opbouwen.": "Your server delivers mail itself. This only works if your provider opens port 25, and after a move the new IP address first has to build up trust.",
  "Scaleway Transactional Email (Frankrijk). Gebruikersnaam is je project-ID, wachtwoord een API-sleutel. Controleer de servernaam in je Scaleway-console.": "Scaleway Transactional Email (France). The username is your project ID, the password is an API key. Check the server name in your Scaleway console.",
  "Brevo (Frankrijk). Gebruikersnaam en SMTP-sleutel vind je onder SMTP & API.": "Brevo (France). You can find the username and SMTP key under SMTP & API.",
- "Elke SMTP-relay die je vertrouwt.": "Any SMTP relay you trust.",
  "Je Gmail-account": "Your Gmail account",
  "Adressen": "Addresses",
  "Niet beschikbaar (geen agenda-token ingesteld)": "Not available (no calendar token set)",
@@ -17,5 +16,6 @@
  "Versturen…": "Sending…",
  "Testbericht verstuurd naar {0}. Kijk of het aankomt (ook in je spammap).": "Test message sent to {0}. Check that it arrives (also look in your spam folder).",
  "Bezig…": "Working…",
- "Opnieuw": "Again"
+ "Opnieuw": "Again",
+ "Elke verzenddienst (SMTP) die je vertrouwt.": "Any sending service (SMTP) you trust."
 }

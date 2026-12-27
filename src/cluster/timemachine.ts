@@ -78,7 +78,7 @@ export function timeMachineRoutes(app: FastifyInstance) {
 
   app.get("/api/timemachine", async () => {
     const svc = timeMachine.svc;
-    if (!svc) return { available: false, reason: "De tijdmachine werkt zodra je cloud back-ups naar opslag maakt (via de beheerconsole)." };
+    if (!svc) return { available: false, reason: "De tijdmachine werkt zodra je cloud back-ups buiten je server bewaart. De eigenaar regelt dat in Beheer." };
     for (const s of svc.stores) {
       try {
         const chain = await listChain(s);

@@ -203,7 +203,7 @@ export function weeg(v: Voorkeur, kandidaten: Kandidaat[], staat: Staat[], opsla
   if (!gehaald) {
     const zonder = v.max === null ? null : zoek(v.uitval, null);
     letOp.push(zonder ? `Wat je bij uitval wilt, kost ongeveer ${euro(r2(som(zonder) + opslag))} per maand. Dat is meer dan je grens van ${euro(v.max!)}.`
-      : "Wat je bij uitval wilt, lukt niet met de aanbieders die je nu hebt. Stel er een bij in Mijn clouds.");
+      : "Wat je bij uitval wilt, lukt niet met de aanbieders die je nu hebt. Stel er een in bij Aanbieders.");
   }
   if (verkeerd.some((s) => s.vast)) letOp.push("Eén server past niet bij je keuze, maar je cloud heeft geen sleutel om hem weg te halen.");
   if (klein.some((s) => s.vast)) letOp.push("Eén server is kleiner dan je wilt, maar je cloud heeft geen sleutel om hem te vervangen.");

@@ -17,7 +17,7 @@ const RELAYS = {
   none: { hint: "Je server levert mail zelf af. Dat werkt alleen als je aanbieder poort 25 openzet, en na een verhuizing moet het nieuwe IP-adres eerst vertrouwen opbouwen." },
   scaleway: { host: "smtp.tem.scw.cloud", port: 465, secure: true, hint: "Scaleway Transactional Email (Frankrijk). Gebruikersnaam is je project-ID, wachtwoord een API-sleutel. Controleer de servernaam in je Scaleway-console." },
   brevo: { host: "smtp-relay.brevo.com", port: 587, secure: false, spf: "include:spf.brevo.com", hint: "Brevo (Frankrijk). Gebruikersnaam en SMTP-sleutel vind je onder SMTP & API." },
-  custom: { hint: "Elke SMTP-relay die je vertrouwt." },
+  custom: { hint: "Elke verzenddienst (SMTP) die je vertrouwt." },
 };
 
 const gmailFold = { open: "Je Gmail-account" }, mailFold = { open: "Adressen" };
