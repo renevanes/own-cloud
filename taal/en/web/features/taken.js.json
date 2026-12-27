@@ -36,9 +36,6 @@
  "Nieuwe lijst": "New list",
  "Boodschappen": "Groceries",
  "De lijst {0} verwijderen? De taken erin blijven bestaan en gaan naar Mijn taken.": "Delete the list {0}? The tasks in it stay and move to My tasks.",
- "vandaag": "today",
- "morgen": "tomorrow",
- "gisteren": "yesterday",
  "afvinken": "complete",
  "{0} van {1}": "{0} of {1}",
  "Niet": "Doesn't repeat",
@@ -62,5 +59,6 @@
  "Reactie verwijderen": "Delete comment",
  "Nog geen reacties.": "No comments yet.",
  "Met iemand die niet in de groep zit": "With someone who is not in the group",
- "Toegevoegd. De taak staat onder \"{0}\".": "Added. The task is under \"{0}\"."
+ "Toegevoegd. De taak staat onder \"{0}\".": "Added. The task is under \"{0}\".",
+ "Hoe Taken werkt": "How Tasks works"
 }

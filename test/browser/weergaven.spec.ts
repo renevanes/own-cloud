@@ -1,18 +1,13 @@
 import { test, expect, type Page } from "@playwright/test";
 import sharp from "sharp";
 import { ADRES } from "./adres.js";
-import { meet, volgLaden } from "../helpers/kaders.js";
-import { klaargezet } from "./toestel.js";
+import { volgLaden } from "../helpers/kaders.js";
+import { klaargezet, kiesWeergave as kies, naar, openOp as open, past } from "./toestel.js";
 // Kiezen hoe je je bestanden en foto's ziet: elke weergave past op een smalle telefoon, wordt per toestel onthouden en volgt wat je bij Hoe … werkt koos.
 let auth: Record<string, string>, errors: string[];
 const LANG = "Jaarverslag van de vereniging van eigenaren van de Burgemeester van der Heijden-Oosterhuisstraat 2026.pdf";
-const naar = (page: Page, hash: string) => page.evaluate((h) => { location.hash = h; }, hash);
 const zet = async (page: Page, url: string, name: string, buffer: Buffer) => expect((await page.request.post(url, { headers: auth, multipart: { file: { name, mimeType: "application/octet-stream", buffer } } })).ok()).toBe(true);
 const foto = (kleur: string, breed: number, hoog: number, dag?: string) => { const s = sharp({ create: { width: breed, height: hoog, channels: 3, background: kleur } }); return (dag ? s.withExif({ IFD2: { DateTimeOriginal: `${dag} 12:00:00` } } as any) : s).jpeg().toBuffer(); };
-/** Kiezen met de knop boven de lijst. */
-const kies = async (page: Page, knop: string, naam: string) => { await page.locator(knop).click(); await page.locator("dialog:modal").getByRole("button", { name: naam }).click(); await expect(page.locator("dialog:modal")).toHaveCount(0); };
-/** Niets buiten zijn kader, ook met langere teksten. */
-const past = async (page: Page, wat: string) => expect(await page.evaluate(meet), wat).toEqual([]);
 
 test.beforeEach(async ({ request, page }) => {
   errors = []; page.on("pageerror", (e) => errors.push(e.message)); await page.addInitScript(volgLaden);
@@ -20,7 +15,6 @@ test.beforeEach(async ({ request, page }) => {
   await page.context().addCookies([{ name: "taal", value: "nl", url: ADRES }]); await page.setViewportSize({ width: 360, height: 740 });
 });
 test.afterEach(() => expect(errors).toEqual([]));
-const open = async (page: Page, hash: string) => { await page.goto("/"); await page.locator("#password").fill("browser-test-password"); await page.locator("#loginForm button.primary").click(); await expect(page.locator("#app")).toBeVisible(); await naar(page, hash); };
 
 test("bestanden: lijst, compact, tegels en details, elk soort herkenbaar", async ({ page }) => {
   for (const [naam, inhoud] of [[LANG, Buffer.from("pdf")], ["begroting.xlsx", Buffer.alloc(90_000)], ["strand.jpg", await foto("#c8553d", 800, 600)], ["kapot.jpg", Buffer.from("geen foto")]] as const) await zet(page, "/api/bestanden/upload", naam, inhoud);

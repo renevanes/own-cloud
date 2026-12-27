@@ -184,7 +184,13 @@ export const MENU = {
     { sec: "overstap", naam: "Bestanden van een ander", sub: "Google Drive, OneDrive, Dropbox en meer", icoon: "verhuis", ook: true },
     { sec: "offline", naam: "Offline op dit apparaat", sub: "Ook zonder internet lezen", icoon: "offline", ook: true },
   ] },
+  takenkeuzes: { naam: "Instellingen van Taken", tab: "taken", regels: [
+    { sec: "takengedrag", naam: "Hoe Taken werkt", sub: "Weergave, waar je begint en wat je ziet", icoon: "instellingen" },
+    { sec: "doen", naam: "Wat moet er nog", sub: "Alles wat openstaat in één lijst", icoon: "taken", ook: true },
+    { sec: "meldingen", naam: "Meldingen", sub: "Wanneer je iets hoort", icoon: "bel", ook: true },
+  ] },
   notitiekeuzes: { naam: "Instellingen van Notities", tab: "notities", regels: [
+    { sec: "notitiegedrag", naam: "Hoe Notities werkt", sub: "Weergave, volgorde en wat je ziet", icoon: "instellingen" },
     { sec: "betekenis", naam: "Notities zoeken op betekenis", sub: "Ook als je andere woorden gebruikt", icoon: "zoek" },
     { sec: "assistent", naam: "Assistent", sub: "Welke gegevens hij mag gebruiken", icoon: "assistent", ook: true },
   ] },

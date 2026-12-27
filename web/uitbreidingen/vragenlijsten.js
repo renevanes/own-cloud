@@ -1,3 +1,4 @@
+import { leeg } from "/shared/deelscherm.js";
 import { icoon } from "/shared/iconen.js";
 import { maakBouwen } from "./vragenlijsten/bouwen.js";
 import { maakDelen } from "./vragenlijsten/delen.js";
@@ -50,7 +51,7 @@ function maak(kit) {
     vak.innerHTML = `<div class="files-head"><h2>Vragenlijsten</h2><button type="button" class="primary" data-nieuw>${icoon("plus")}Nieuw</button></div>
       ${r.voorMij.length || mij ? `<div class="chips"><a href="${HIER}" class="${mij ? "" : "active"}" ${mij ? "" : 'aria-current="page"'}>Van mij</a><a href="${HIER}/mij" class="${mij ? "active" : ""}" ${mij ? 'aria-current="page"' : ""}>Aan mij gevraagd${doen.length ? ` <b>${doen.length}</b>` : ""}</a></div>` : ""}
       ${rijen.length ? `<ul class="vl-lijst">${toon.map(mij ? rijVoorMij : rijVanMij).join("")}</ul>${rijen.length > toon.length ? `<button type="button" class="ghost" data-alles>${`Nog ${rijen.length - toon.length} tonen`}</button>` : ""}`
-        : `<p class="muted">${mij ? "Er is nu niets om in te vullen." : "Prik een datum, vraag wie er mee-eet of verzamel aanmeldingen. Begin met Nieuw."}</p>`}`;
+        : leeg("vraag", mij ? "Er is nu niets om in te vullen." : "Prik een datum, vraag wie er mee-eet of verzamel aanmeldingen. Begin met Nieuw.")}`;
     vak.querySelector("[data-nieuw]").onclick = bouwen.nieuw;
     vak.querySelector("[data-alles]")?.addEventListener("click", () => { alles = true; void teken(); });
   }

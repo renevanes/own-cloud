@@ -3,5 +3,7 @@
  "Apps": "Apps",
  "Vraag over onze cloud": "Question about our cloud",
  "Mail, agenda, foto's, bestanden, back-ups en servers": "Mail, calendar, photos, files, backups and servers",
- "{0} nieuw": "{0} new"
+ "{0} nieuw": "{0} new",
+ "#tab-taken > .files-head": "#tab-taken > .files-head",
+ "#tab-notities .files-head": "#tab-notities .files-head"
 }

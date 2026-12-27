@@ -1,0 +1,23 @@
+/* Vandaag, Gezin en de uren van Werk op een breed scherm: blokken of dagen naast elkaar (shared/naastelkaar.js). En kopjes per dag in een lijst, zoals bij Meldingen. */
+.file-list .lijst-kop { padding: 12px 4px 2px; border: 0; color: var(--muted); font-size: 14px; font-weight: 600; } .file-list .lijst-kop:first-child { padding-top: 2px; }
+.thuis-maal .thuis-dagnaam { flex: none; width: 92px; font-size: 14px; color: var(--muted); } .thuis-maal { min-height: 48px; } .file-list li:first-child .thuis-dagnaam { color: var(--text); }
+#dagWeergave, #thuisWeergave, #werkWeergave { display: none; }
+@media (max-width: 900px) { #tab-meldingen:has(.lijst-kop) .files-head { margin-bottom: -44px; } #meldingList .lijst-kop:first-child { min-height: 44px; padding: 12px 180px 0 4px; } }
+@media (min-width: 1100px) {
+  :is(#dagWeergave, #thuisWeergave, #werkWeergave):not([hidden]) { display: inline-flex; } .dag-kop { align-items: center; margin-bottom: 8px; } .dag-kop > * { margin-block: 0; } #dagWeergave { margin-left: auto; } #dagDoen:not([hidden]) + #dagWeergave { margin-left: 0; } .dag-kop #dagDoen { margin-left: auto; }
+  #tab-vandaag[data-aanzicht=naast] { display: grid; grid-template-columns: repeat(auto-fit, minmax(330px, 1fr)); align-content: start; align-items: start; grid-auto-rows: minmax(4px, auto); gap: 0 36px; } #tab-vandaag[data-aanzicht=naast][hidden] { display: none; }
+  #tab-vandaag[data-aanzicht=naast] > * { min-width: 0; max-width: none; margin-inline: 0; } #tab-vandaag[data-aanzicht=naast] > [data-blok] { margin-block: 0; padding-bottom: 20px; }
+  #tab-vandaag[data-aanzicht=naast] > :is(.dag-kop, #dagInrichten, [data-blok=snel], [data-blok=herinnering], [data-blok=fotos]) { grid-column: 1 / -1; }
+  /* Zeven dagen naast elkaar: per dag een kaart, met de tijd boven de afspraak. */
+  :is(#tab-thuis, #tab-werk).met-dagen:has(> [data-aanzicht=naast]) > :is(#thuisVak, #werkVak, .files-head) { max-width: 1500px; }
+  [data-aanzicht=naast] > .zeven { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 10px; } [data-aanzicht=naast] > .zeven > li { min-width: 0; min-height: 190px; padding: 12px; border: 1px solid var(--line); border-radius: var(--radius); }
+  [data-aanzicht=naast] > .zeven > li:has(> .file-row) { padding: 0; min-height: 120px; } [data-aanzicht=naast] > .zeven .thuis-maal { display: grid; align-content: start; gap: 6px; height: 100%; padding: 12px; border-radius: inherit; } [data-aanzicht=naast] > .zeven .thuis-maal b { white-space: normal; overflow-wrap: anywhere; }
+  [data-aanzicht=naast] > .zeven .thuis-dagnaam { width: auto; font-weight: 600; } [data-aanzicht=naast] > .zeven .thuis-punt { display: grid; gap: 1px; justify-items: start; padding: 6px 0; } [data-aanzicht=naast] > .zeven .thuis-tijd { width: auto; font-size: 13px; }
+  [data-aanzicht=naast] > .zeven .thuis-bollen { margin: 4px 0 0 2px; }
+  [data-aanzicht=naast] > .werk-uren.zeven > li { display: block; padding: 6px 10px 10px; } [data-aanzicht=naast] > .werk-uren .taak-kop { padding: 4px 0; color: var(--text); font-size: 14px; }
+  [data-aanzicht=naast] > .werk-uren .file-row { display: grid; justify-items: start; gap: 2px; padding: 8px 0; } [data-aanzicht=naast] > .werk-uren :is(b, small) { white-space: normal; overflow-wrap: anywhere; } [data-aanzicht=naast] > .werk-uren > .zonder { padding-top: 14px; color: var(--muted); font-size: 14px; }
+  #tab-werk.met-dagen > [data-aanzicht=naast] > .werk-klok { max-width: 760px; } [data-aanzicht=naast] > .zeven ~ .row-actions { margin-top: 14px; }
+}
+/* Uren per dag, onder elkaar. */
+.werk-uren > li { display: block; border: 0; } .werk-uren > .zonder { display: none; }
+@media (min-width: 1100px) { [data-aanzicht=naast] > .werk-uren.zeven > .zonder { display: block; } }

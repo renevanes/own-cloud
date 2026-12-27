@@ -6,6 +6,7 @@ import { phoneScreen } from "./fold.js";
 import { melding } from "./melding.js";
 import { zonderToetsenbord } from "./ruimte.js";
 import { dagTekst, dagVan } from "./taken.js";
+import { naastElkaar } from "/shared/naastelkaar.js";
 import { schermHoogte } from "/shared/schermhoogte.js";
 import { plat } from "/shared/plat.js";
 
@@ -24,7 +25,7 @@ const hoofdletter = (s) => s.charAt(0).toUpperCase() + s.slice(1);
 export function createThuis({ api, esc, agenda, me }) {
   const $ = (s, el = document) => el.querySelector(s), tab = $("#tab-thuis"), vak = $("#thuisVak"), balk = $("#thuisDelen"), titel = $("#thuisTitel"), terug = $("#thuisTerug"), plusKnop = $("#thuisNieuw"), keuzeKnop = $("#thuisKeuzes");
   const st = { deel: "week", sub: "", g: null, van: dagVan(new Date()), open: null, wie: null, gezin: null, dag: dagVan(new Date()), eten: dagVan(new Date()), zoek: "", blad: 0, lijst: null };
-  let beurt = 0;
+  let beurt = 0; const naastKnop = $("#thuisWeergave"); naastElkaar({ id: "thuis", knop: naastKnop, vak }); // de dagen van de week en van het eten
   const url = (pad) => (st.gezin ? `${pad}${pad.includes("?") ? "&" : "?"}gezin=${st.gezin}` : pad);
   const haal = (pad) => api(url(pad)), stuur = (pad, method, body = {}) => api(url(pad), { method, body });
   const ga = (pad) => { location.hash = `thuis/${pad}`; };
@@ -43,13 +44,14 @@ export function createThuis({ api, esc, agenda, me }) {
   async function teken() {
     const mij = ++beurt, hier = st.deel;
     try {
-      if (!st.g) plusKnop.hidden = keuzeKnop.hidden = true; // pas te gebruiken als bekend is wie er in het gezin zitten
+      if (!st.g) plusKnop.hidden = keuzeKnop.hidden = naastKnop.hidden = true; // pas te gebruiken als bekend is wie er in het gezin zitten
       if (!st.g || hier === "week") { const g = await haal(`/api/gezin?van=${st.van}`); if (mij !== beurt) return; st.g = g; }
       const er = !!st.g.gezin;
       for (const b of balk.children) { b.setAttribute("aria-pressed", String(b.dataset.deel === (ONDER[hier] ?? hier))); if (b.dataset.deel === "boodschappen" && st.g.boodschappen !== undefined) b.dataset.aantal = st.g.boodschappen || ""; }
       balk.hidden = !er || !!ONDER[hier]; terug.hidden = !ONDER[hier]; keuzeKnop.hidden = !er || !(hier === "boodschappen" || hier === "week");
+      naastKnop.hidden = !er || hier !== "week" && hier !== "eten"; tab.classList.toggle("met-dagen", !naastKnop.hidden);
       plusKnop.hidden = !er || hier === "boodschappen" || hier === "eten" || hier === "leden" && !me().owner || hier === "zakgeld" && !st.g.ouder || hier === "klusjes" && !st.g.ouder;
-      if (!er) { titel.textContent = "Gezin"; vak.innerHTML = me().owner ? `${leeg("personen", "Je hebt nog geen gezin. Maak er een en kies wie erbij hoort.")}<div class="row-actions"><button type="button" class="primary" data-doe="maakgezin">Gezin maken</button></div>` : leeg("personen", "Je zit nog niet in een gezin. De eigenaar van deze cloud kan een gezin maken en jou erbij zetten."); return; }
+      if (!er) { titel.textContent = "Gezin"; vak.innerHTML = me().owner ? leeg("personen", "Je hebt nog geen gezin. Maak er een en kies wie erbij hoort.", `<button type="button" class="primary" data-doe="maakgezin">${icoon("plus")}Gezin maken</button>`) : leeg("personen", "Je zit nog niet in een gezin. De eigenaar van deze cloud kan een gezin maken en jou erbij zetten."); return; }
       const html = await SCHERM[hier](); if (mij !== beurt) return;
       titel.textContent = hier === "week" ? st.g.gezin.naam : { recepten: "Recepten", zakgeld: "Zakgeld", gegevens: "Belangrijke gegevens", leden: "Wie hoort erbij" }[hier] ?? st.g.gezin.naam;
       zet(html);
@@ -76,7 +78,7 @@ export function createThuis({ api, esc, agenda, me }) {
     return `${g.briefjes.length && nuOp ? `<div class="thuis-briefjes">${g.briefjes.map((b) => `<button type="button" class="thuis-brief" data-ga="prikbord"><span>${esc(b.tekst)}</span><small>${esc(naam(b.door) || b.van)}</small></button>`).join("")}</div>` : ""}
       <div class="chips thuis-wie" role="group" aria-label="Van wie"><button type="button" data-wie="" aria-pressed="${!st.wie}">Iedereen</button>${g.leden.map((l) => `<button type="button" data-wie="${l.id}" aria-pressed="${st.wie === l.id}"><i class="k${kleur(l.id)}"></i>${esc(l.naam.split(" ")[0])}</button>`).join("")}</div>
       ${bladeren(nuOp ? "Deze week" : `${dagTekst(st.van)} tot en met ${dagTekst(verder(st.van, 6))}`, "", 7, "week")}
-      <ul class="file-list thuis-week">${g.dagen.map(dagRegel).join("")}</ul>
+      <ul class="file-list thuis-week zeven">${g.dagen.map(dagRegel).join("")}</ul>
       ${nuOp ? `<ul class="file-list">${straks ? rij('data-doe="jarigen"', `${esc(straks.naam)} is jarig`, `${hoofdletter(dagTekst(straks.dag))}${straks.wordt ? ` · wordt ${straks.wordt}` : ""}${g.jarig.length > 1 ? ` · en nog ${g.jarig.length - 1}` : ""}`, "", "ster") : ""}
       ${klusjes.length ? rij('data-ga="klusjes"', klusjes.length === 1 ? esc(klusjes[0].naam) : `${klusjes.length} klusjes te doen`, klusjes.length === 1 ? "Klusje voor vandaag" : "", "", "taken") : ""}
       ${g.vragen ? rij('data-ga="leden"', g.vragen === 1 ? "Een vraag van je kind" : `${g.vragen} vragen van je kinderen`, "Er staat iets klaar om goed te keuren", "", "vraag") : ""}
@@ -137,7 +139,7 @@ export function createThuis({ api, esc, agenda, me }) {
   async function eten() {
     const w = await haal(`/api/gezin/weekmenu?van=${st.eten}`); st.menu = w;
     return `${bladeren(st.eten === dagVan(new Date()) ? "Deze week" : `${dagTekst(st.eten)} tot en met ${dagTekst(verder(st.eten, 6))}`, "", 7, "eten")}
-      <ul class="file-list">${w.dagen.map((d) => rij(`data-eetdag="${d.dag}"`, d.naam ? esc(d.naam) : '<span class="muted">Nog niets gekozen</span>', hoofdletter(dagTekst(d.dag)), d.recept ? `<span class="thuis-merk" title="Met recept">${icoon("lijst")}</span>` : "")).join("")}</ul>
+      <ul class="file-list thuis-week zeven">${w.dagen.map((d) => `<li><button type="button" class="file-row thuis-maal" data-eetdag="${d.dag}"><span class="thuis-dagnaam">${hoofdletter(dagTekst(d.dag))}</span><span class="grow">${d.naam ? `<b>${esc(d.naam)}</b>` : '<span class="muted">Nog niets gekozen</span>'}</span>${d.recept ? `<span class="thuis-merk" title="Met recept">${icoon("lijst")}</span>` : ""}</button></li>`).join("")}</ul>
       <div class="row-actions">${w.dagen.some((d) => d.recept) ? '<button type="button" class="primary" data-doe="menulijst">Naar de boodschappen</button>' : ""}<button type="button" class="ghost" data-ga="recepten">Recepten</button></div>`;
   }
   async function eetVenster(dag) {

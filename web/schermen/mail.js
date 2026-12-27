@@ -80,8 +80,9 @@ export async function verversMail() {
 /** Alle berichten tekenen; met `vanaf` alleen wat er onderaan bij komt. */
 export function drawMessages(vanaf = 0) {
   const who = (m) => (mail.folder === "sent" ? JSON.parse(m.to_addrs || "[]").map((a) => a.name || a.address).join(", ") : m.from_name || m.from_addr);
-  const html = mail.items.slice(vanaf).map((m) => `
-    <li data-id="${m.id}" class="${m.is_read ? "" : "unread"} ${mail.current === m.id ? "active" : ""} ${features.selectie.has(m.id) ? "gekozen" : ""}">
+  const nieuw = mail.items.slice(vanaf), koppen = features.mailgedrag.koppen(mail, nieuw, mail.items[vanaf - 1]);
+  const html = nieuw.map((m, i) => `
+    <li data-id="${m.id}"${koppen[i] ? ` data-kop="${esc(koppen[i])}"` : ""} class="${m.is_read ? "" : "unread"} ${mail.current === m.id ? "active" : ""} ${features.selectie.has(m.id) ? "gekozen" : ""}">
       ${features.selectie.has(m.id) ? `<span class="ava" aria-hidden="true">${icoon("vink")}</span>` : avatar(who(m))}<span class="from">${esc(who(m))}</span>
       <span class="date">${m.is_starred ? icoon("ster", "klein vol ster") : ""}${m.attachment_count ? icoon("bijlage", "klein") : ""}${m.snoozed_until ? `${icoon("klok", "klein")}${features.gemak.comesBack(m.snoozed_until)}` : m.returned ? `${icoon("klok", "klein")}Terug` : fmtDate(m.date)}</span>
       <span class="subj">${features.omgevingen.stip("postvak", m.postvak)}${features.postvakken.merk(m)}${features.postteam.merk(m)}${esc(m.subject)}</span><span class="snip">${esc(m.snippet)}</span>

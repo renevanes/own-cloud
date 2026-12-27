@@ -99,8 +99,8 @@ function maak({ esc, me, section, gezond, logUit, klapTelefoon }, delen) {
 
   // Het tandwiel: in de kop op de telefoon, en op de computer bij de knoppen van het scherm zelf.
   const kop = $("#kopTandwiel");
-  for (const [tab, waar] of [["mail", ".side-tools"], ["agenda", "#calList"], ["fotos", ".photo-filters"], ["bestanden", ".files-tools:has(#filesSearch)"], ["notities", ".files-tools:has(#noteSearch)"]]) {
-    const a = document.createElement("a"); a.className = "btn ghost tandwiel"; a.href = `#instellingen/${TANDWIEL[tab]}`; a.innerHTML = `${icoon("instellingen")}Instellingen`;
+  for (const [tab, waar, smal] of [["mail", ".side-tools"], ["agenda", "#calList"], ["fotos", ".photo-filters"], ["bestanden", ".files-tools:has(#filesSearch)"], ["taken", "#tab-taken > .files-head"], ["notities", "#tab-notities .files-head", true]]) {
+    const a = document.createElement("a"); a.className = "btn ghost tandwiel"; a.href = `#instellingen/${TANDWIEL[tab]}`; a.innerHTML = `${icoon("instellingen")}${smal ? "" : "Instellingen"}`; if (smal) { a.classList.add("icoonknop"); a.setAttribute("aria-label", "Instellingen"); }
     const doel = $(waar); if (tab === "agenda") doel.after(a); else if (tab === "mail") doel.querySelector("small").before(a); else doel.append(a);
   }
 

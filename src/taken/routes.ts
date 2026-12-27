@@ -7,6 +7,7 @@ import { withSharing } from "../sharing.js";
 import { integer, object, string } from "../apiContract.js";
 import { inOmgevingSql, metOmgeving, plaatsNieuw, plekVan } from "../omgevingen/index.js";
 import { herhaalt } from "./herhaal.js";
+import { lijstjesVan, NOTITIEVOLGORDE, type Notitievolgorde } from "./notitielijst.js";
 import { erbij } from "../delen/erbij.js";
 import { bewaarDagen } from "../prullenbak.js";
 import { blocked, checkZone, complete, formatDay, parseDay } from "./store.js";
@@ -121,8 +122,9 @@ export function takenRoutes(app: FastifyInstance) {
    * voor = "mij" (staat op jouw naam) of "anderen" (wat jij uitdeelde of in jouw lijst op naam van een ander staat).
    * Wat je alleen mag bekijken, staat alleen in de lijst zelf: in de overzichten staat wat jij kunt doen.
    */
-  app.get<{ Querystring: { lijst?: string; van?: string; tot?: string; q?: string; klaar?: string; voor?: string; vanaf?: number; aantal?: number; omgeving?: number } }>("/api/taken", {
-    schema: { querystring: object({ lijst: { type: "string", pattern: "^(geen|[1-9]\\d{0,14})$" }, van: day, tot: day, q: string(200), klaar: string(5), voor: { enum: ["mij", "anderen"] }, omgeving: integer(0), ...page }) },
+  /** `zonder` = alleen wat geen datum heeft; `sorteer=lijst` zet de taken per lijst bij elkaar, met Mijn taken voorop. */
+  app.get<{ Querystring: { lijst?: string; van?: string; tot?: string; zonder?: string; sorteer?: "datum" | "lijst"; q?: string; klaar?: string; voor?: string; vanaf?: number; aantal?: number; omgeving?: number } }>("/api/taken", {
+    schema: { querystring: object({ lijst: { type: "string", pattern: "^(geen|[1-9]\\d{0,14})$" }, van: day, tot: day, zonder: string(5), sorteer: { enum: ["datum", "lijst"] }, q: string(200), klaar: string(5), voor: { enum: ["mij", "anderen"] }, omgeving: integer(0), ...page }) },
   }, async (req) => {
     const q = req.query, where = [takenAccessSql("t", !q.lijst && q.voor !== "anderen"), "deleted_at IS NULL", q.klaar ? "done_at IS NOT NULL" : "done_at IS NULL"], params: unknown[] = [uid(req), uid(req)];
     if (q.lijst === "geen") where.push("list_id IS NULL");
@@ -132,9 +134,10 @@ export function takenRoutes(app: FastifyInstance) {
     if (q.voor === "anderen") { where.push("EXISTS (SELECT 1 FROM taak_team k WHERE k.task_id = t.id AND k.wie <> ? AND (k.door = ? OR t.user_id = ?))"); params.push(uid(req), uid(req), uid(req)); }
     if (q.van) { where.push("due >= ?"); params.push(q.van); }
     if (q.tot) { where.push("due <= ?"); params.push(q.tot); }
+    if (q.zonder) where.push("due IS NULL");
     if (q.q?.trim()) { where.push("instr(plat(concat_ws(' ', title, note)), ?)"); params.push(plat(q.q).trim()); }
     const sql = `FROM tasks t WHERE ${where.join(" AND ")}`;
-    const rows = db.prepare(`SELECT * ${sql} ORDER BY ${q.klaar ? "done_at DESC, id DESC" : "due IS NULL, due, remind_at IS NULL, remind_at, id"} LIMIT ? OFFSET ?`).all(...params, q.aantal ?? 100, q.vanaf ?? 0) as TaskRow[];
+    const rows = db.prepare(`SELECT * ${sql} ORDER BY ${q.klaar ? "done_at DESC, id DESC" : `${q.sorteer === "lijst" ? "list_id IS NOT NULL, (SELECT l.name FROM task_lists l WHERE l.id = t.list_id) COLLATE NOCASE, list_id, " : ""}due IS NULL, due, remind_at IS NULL, remind_at, id`} LIMIT ? OFFSET ?`).all(...params, q.aantal ?? 100, q.vanaf ?? 0) as TaskRow[];
     return { totaal: db.prepare(`SELECT COUNT(*) ${sql}`).pluck().get(...params) as number, items: metTeam(rows.map(taskView)) };
   });
 
@@ -209,10 +212,10 @@ export function notitieRoutes(app: FastifyInstance) {
     return { ...short(n), vast: eigen && !!n.pinned, eigenaar: d.ownerName, gedeeld: d.shared, schrijven: eigen || resourceAccess("note", n.id, uid(req), true), omgeving: plekVan(uid(req), "notitie", n.id, n.user_id)?.id, deling: d.shareId, herhaal: herhaalt(n.id) };
   };
   /** Zonder de tekst zelf: antwoorden op wijzigingen worden bewaard om dubbel werk te voorkomen. */
-  const short = (n: NoteRow) => ({ id: n.id, titel: n.title, vast: !!n.pinned, gewijzigd: n.updated, weg: n.deleted_at });
+  const short = (n: NoteRow) => ({ id: n.id, titel: n.title, vast: !!n.pinned, gewijzigd: n.updated, gemaakt: n.created, weg: n.deleted_at });
 
-  app.get<{ Querystring: { q?: string; prullenbak?: string; vanaf?: number; aantal?: number; omgeving?: number } }>("/api/notities", {
-    schema: { querystring: object({ q: string(200), prullenbak: string(5), omgeving: integer(0), ...page }) },
+  app.get<{ Querystring: { q?: string; prullenbak?: string; sorteer?: Notitievolgorde; vanaf?: number; aantal?: number; omgeving?: number } }>("/api/notities", {
+    schema: { querystring: object({ q: string(200), prullenbak: string(5), sorteer: { enum: Object.keys(NOTITIEVOLGORDE) }, omgeving: integer(0), ...page }) },
   }, async (req) => {
     const q = req.query, me = uid(req), where = [notitieAccessSql("n"), `deleted_at IS ${q.prullenbak ? "NOT " : ""}NULL`], params: unknown[] = [me, me];
     // Op de woorden zelf, en (als dat aan staat) ook op notities die er in andere woorden over gaan.
@@ -220,10 +223,10 @@ export function notitieRoutes(app: FastifyInstance) {
     if (z) { where.push(`(${RAAK} OR n.id IN (SELECT value FROM json_each(?)))`); params.push(z, JSON.stringify(over)); }
     where.push(inOmgevingSql(me, q.omgeving, "notitie", "n.id", "n.user_id"));
     const sql = `FROM user_notes n WHERE ${where.join(" AND ")}`;
-    const rows = db.prepare(`SELECT id, user_id, title, (pinned AND user_id = ?) AS pinned, updated, deleted_at, substr(body, 1, 300) AS body${metOmgeving(me, "notitie", "n.id", "n.user_id")} ${sql} ORDER BY ${over.length ? `${RAAK} DESC, ` : ""}${q.prullenbak ? "deleted_at DESC" : "pinned DESC, updated DESC"}, id DESC LIMIT ? OFFSET ?`)
+    const rows = db.prepare(`SELECT id, user_id, title, (pinned AND user_id = ?) AS pinned, created, updated, deleted_at, substr(body, 1, 400) AS body${metOmgeving(me, "notitie", "n.id", "n.user_id")} ${sql} ORDER BY ${over.length ? `${RAAK} DESC, ` : ""}${q.prullenbak ? "deleted_at DESC" : `pinned DESC, ${NOTITIEVOLGORDE[q.sorteer ?? "gewijzigd"]}`}, id DESC LIMIT ? OFFSET ?`)
       .all(me, ...params, ...(over.length ? [z] : []), q.aantal ?? 100, q.vanaf ?? 0) as (NoteRow & { omgeving?: number })[];
-    const van = withSharing("note", rows.map((n) => ({ id: n.id, ownerId: n.user_id })), me);
-    return { totaal: db.prepare(`SELECT COUNT(*) ${sql}`).pluck().get(...params) as number, bewaarDagen: bewaarDagen(me), items: rows.map((n, i) => ({ ...short(n), ...(n.omgeving ? { omgeving: n.omgeving } : {}), eigenaar: van[i].ownerName, gedeeld: van[i].shared, begin: n.body.replace(/\s+/g, " ").trim().slice(0, 160) })) };
+    const lijstjes = lijstjesVan(rows.map((n) => n.id)), van = withSharing("note", rows.map((n) => ({ id: n.id, ownerId: n.user_id })), me);
+    return { totaal: db.prepare(`SELECT COUNT(*) ${sql}`).pluck().get(...params) as number, bewaarDagen: bewaarDagen(me), items: rows.map((n, i) => ({ ...short(n), ...(n.omgeving ? { omgeving: n.omgeving } : {}), eigenaar: van[i].ownerName, gedeeld: van[i].shared, begin: n.body.replace(/\s+/g, " ").trim().slice(0, 160), kaart: n.body.trim(), ...(lijstjes.has(n.id) ? { lijstje: lijstjes.get(n.id) } : {}) })) };
   });
   app.get<{ Params: { id: string } }>("/api/notities/:id", async (req) => { const n = own(req, req.params.id); return { ...delen(req, n), tekst: n.body }; });
 

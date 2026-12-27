@@ -1,0 +1,41 @@
+/* Taken: wat onder een taak staat, compacte regels en de week (features/taken.js en takenborden.js). */
+.file-list.taken small .ic, .bord-open small .ic { display: inline-block; margin-right: 3px; vertical-align: -2px; }
+.file-list.taken .laat, .bord-open .laat { color: var(--danger); }
+.file-list.taken .taak-kop { color: var(--text); font-size: 14px; }
+.file-list.taken .taak-begin { opacity: .85; }
+
+#taskList[data-regels=compact] .file-row { min-height: 42px; padding-block: 2px; }
+#taskList[data-regels=compact] .vinkje { min-height: 42px; }
+#taskList[data-regels=compact] .grow { flex: 1; display: flex; align-items: baseline; gap: 12px; }
+#taskList[data-regels=compact] b { flex: 0 1 auto; }
+#taskList[data-regels=compact] small { flex: 0 1 auto; min-width: 0; max-width: 45%; margin-left: auto; }
+#taskList[data-regels=compact] .taak-begin { flex: 1 1 0; order: -1; max-width: none; margin: 0; }
+#taskList[data-regels=compact] b { order: -2; }
+
+.bord-week { display: flex; align-items: center; gap: 4px; margin: 0 0 8px; } .bord-week b { min-width: 128px; text-align: center; font-size: 15px; }
+[data-soort=week] .bord { grid-template-columns: repeat(8, minmax(136px, 1fr)); gap: 8px; overflow-x: auto; padding: 2px; }
+[data-soort=week] .bord-kolom { padding: 8px; }
+[data-soort=week] .bord-kolom h3 { gap: 6px; } .bord-kolom h3 > :first-child { display: inline-block; } .bord-kolom h3 > :first-child::first-letter { text-transform: uppercase; }
+.bord-open small { display: block; overflow-wrap: anywhere; }
+.bord .files-empty { padding: 6px 4px; color: var(--muted); font-size: 13px; }
+#tab-taken .files-head h2 { flex: none; } #tab-taken #taskView { flex: 1 1 140px; max-width: 340px; margin-right: auto; }
+[data-soort=week] .bord-kaart { position: relative; }
+[data-soort=week] .bord-kaart .vinkje { flex: none; width: 34px; min-height: 44px; }
+[data-soort=week] .bord-open { padding-left: 0; font-size: 14px; hyphens: auto; }
+.bord-kaart > .bord-pijlen { display: flex; width: auto; }
+@media (min-width: 901px) {
+  #tab-taken:has(#taskBord[data-soort=week]:not([hidden])) > * { max-width: none; }
+  /* Met de muis sleep je; de pijltjes komen erbij als je er bent, ook met het toetsenbord. */
+  .bord-kaart > .bord-pijlen { position: absolute; right: 3px; bottom: 3px; z-index: 1; opacity: 0; border-radius: 10px; background: var(--panel); box-shadow: 0 0 0 1px var(--line), var(--shadow); }
+  .bord-pijlen .icoonknop { width: 32px; min-height: 30px; }
+  .bord-kaart:is(:hover, :focus-within) .bord-pijlen { opacity: 1; } .bord-kaart.sleept .bord-pijlen { opacity: 0; }
+}
+@media (max-width: 900px) {
+  [data-soort=week] .bord { grid-template-columns: minmax(0, 1fr); overflow: visible; }
+  [data-soort=week] .bord-kolom { padding: 0; }
+  [data-soort=week] .bord-keuze { display: flex; flex-wrap: nowrap; gap: 4px; overflow-x: auto; scrollbar-width: none; }
+  [data-soort=week] .bord-keuze button { flex: 1 0 auto; min-width: 42px; padding: 4px 5px; font-size: 12px; }
+  .bord-pijlen .icoonknop { width: 40px; min-height: 44px; }
+  .bord-week { justify-content: center; }
+}
+@media (max-width: 560px) { #taskWeergave > span, #taskWeergave > .neer { display: none; } #taskWeergave > .ic:first-child { display: block; } }

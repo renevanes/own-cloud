@@ -1,10 +1,14 @@
 import { JA_NEE, kies, maakKeuzes } from "/shared/gedrag.js";
 import { icoon } from "/shared/iconen.js";
+import { maakWeergavekiezer } from "/shared/weergavekiezer.js";
+import { weergaveVan } from "/shared/weergavevan.js";
+import { weekStart } from "/shared/weergave.js";
 import { foldSections } from "./fold.js";
+import { kopjes, WEERGAVEN } from "./mailkopjes.js";
 import { melding } from "./melding.js";
 
 /** Hoe het werkt zolang je niets kiest; hetzelfde als in src/mail/gedrag.ts. */
-const STANDAARD = { gelezen: "meteen", afbeeldingen: "vragen", weergave: "opmaak", daarna: "lijst", rechts: "archive", links: "trash", voorbeeld: "ja", regels: "ruim", aantal: "50", ongedaan: "10", antwoord: "afzender", citaat: "ja", handtekening: "altijd", beantwoord: "laten", bijlage: "nee", bevestig: "nee", ochtend: "08:00", avond: "18:00" };
+const STANDAARD = { gelezen: "meteen", afbeeldingen: "vragen", weergave: "opmaak", daarna: "lijst", rechts: "archive", links: "trash", voorbeeld: "ja", regels: "laatst", kopjes: "dag", rondje: "ja", leesvenster: "rechts", aantal: "50", ongedaan: "10", antwoord: "afzender", citaat: "ja", handtekening: "altijd", beantwoord: "laten", bijlage: "nee", bevestig: "nee", ochtend: "08:00", avond: "18:00" };
 const VEGEN = [["archive", "Archiveren"], ["trash", "Verwijderen"], ["gelezen", "Gelezen of ongelezen"], ["ster", "Ster geven of weghalen"], ["later", "Later terugzien"], ["niets", "Niets doen"]];
 
 /**
@@ -24,8 +28,11 @@ export function createMailgedrag({ api, esc, me, section, lijst, ververs }, dele
         ${kies("weergave", "Mail tonen", [["opmaak", "Met opmaak"], ["tekst", "Als gewone tekst"]])}
         ${kies("daarna", "Na archiveren of verwijderen", [["lijst", "Terug naar de lijst"], ["volgende", "De volgende mail openen"]])}</div>
       <h3>Lijst</h3><div class="form">
+        ${kies("regels", "Mail openen met", [["laatst", "Wat ik het laatst koos"], ...Object.entries(WEERGAVEN).map(([id, w]) => [id, w.naam])], "Wisselen kan altijd met de knop Weergave naast de zoekbalk. Elk apparaat onthoudt zijn eigen weergave.")}
+        ${kies("leesvenster", "Een mail openen op de computer", [["rechts", "Naast de lijst"], ["onder", "Onder de lijst"], ["uit", "Over de hele breedte"]])}
+        ${kies("kopjes", "Kopjes tussen de berichten", [["dag", "Vandaag, gisteren, vorige week"], ["geen", "Geen"]])}
         ${kies("voorbeeld", "Begin van de tekst tonen", JA_NEE)}
-        ${kies("regels", "Ruimte tussen de regels", [["ruim", "Ruim"], ["compact", "Compact"]])}
+        ${kies("rondje", "Rondje met de eerste letter", JA_NEE)}
         ${kies("aantal", "Berichten per keer laden", [["25", "25"], ["50", "50"], ["100", "100"]])}</div>
       <h3>Vegen op de telefoon</h3><div class="form">
         ${kies("rechts", "Naar rechts vegen", VEGEN)}
@@ -45,10 +52,18 @@ export function createMailgedrag({ api, esc, me, section, lijst, ververs }, dele
       <p data-nofold><button type="button" class="ghost" data-standaard>Terug naar standaard</button></p>`;
     foldSections(root, fold);
   }
-  const { alles, toon, is } = maakKeuzes({ api, me, root, id: "mailgedrag", standaard: STANDAARD, teken, na: (w) => { start(); if ("aantal" in w) lijst.changed(); } });
+  const { alles, toon, is } = maakKeuzes({ api, me, root, id: "mailgedrag", standaard: STANDAARD, teken, na: (w) => { if ("regels" in w) beeld.opnieuw(); start(); if ("aantal" in w) lijst.changed(); else if ("kopjes" in w) lijst.draw(); } });
 
   // ───────── De lijst ─────────
-  function start() { const el = document.querySelector("#messages"); el.classList.toggle("zonder-voorbeeld", is("voorbeeld", "nee")); el.classList.toggle("compact", is("regels", "compact")); }
+  const berichten = document.querySelector("#messages"), beeld = weergaveVan({ id: "mail", weergaven: WEERGAVEN, standaard: "ruim", vast: () => (is("regels", "laatst") ? null : alles().regels) });
+  const kiezer = maakWeergavekiezer({ knop: document.querySelector("#mailWeergave"), id: "mailWeergaveDlg", weergaven: WEERGAVEN, meer: { href: "#instellingen/mailgedrag", tekst: "Hoe Mail werkt" } });
+  document.querySelector("#mailWeergave").onclick = () => kiezer.kies(beeld.nu(), (w) => { beeld.kies(w); start(); });
+  function start() {
+    const nu = beeld.nu(); kiezer.toon(nu); document.querySelector("#tab-mail").dataset.venster = alles().leesvenster;
+    for (const [naam, aan] of [["compact", nu === "compact"], ["regel", nu === "regel"], ["zonder-voorbeeld", is("voorbeeld", "nee")], ["zonder-rondje", is("rondje", "nee")]]) berichten.classList.toggle(naam, aan);
+  }
+  /** Per bericht het kopje erboven. Niet bij wat je zocht of wat later terugkomt: dat lees je niet op volgorde van binnenkomst. */
+  const koppen = ({ q, folder }, nieuw, vorige) => (is("kopjes", "dag") && !q && folder !== "snoozed" ? kopjes(nieuw, weekStart(), vorige) : []);
   const zet = (m, body) => api(`/api/mail/messages/${m.id}`, { method: "PATCH", body });
   const wissel = async (m, body) => { try { await zet(m, body); await lijst.changed(); } catch (err) { melding(err.message); lijst.draw(); } };
   /** Wat een veeg naar `kant` met dit bericht doet; `verplaats` zet het in een andere map. */
@@ -94,7 +109,7 @@ export function createMailgedrag({ api, esc, me, section, lijst, ververs }, dele
   }
 
   return {
-    toon, start, is, alles, veeg, knop, open, zetGelezen, magWeg,
+    toon, start, koppen, is, alles, veeg, knop, open, zetGelezen, magWeg,
     aantal: () => Number(alles().aantal), ongedaan: () => Number(alles().ongedaan) * 1000,
     volgorde: (een, allen) => (is("antwoord", "allen") ? allen + een : een + allen),
     alsTekst: (m) => !!m.body_html && !!m.body_text?.trim() && !m.opmaak && is("weergave", "tekst"),

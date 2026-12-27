@@ -6,7 +6,7 @@ import { maakGedrag } from "../gedrag.js";
 const VEGEN = ["archive", "trash", "gelezen", "ster", "later", "niets"];
 export const mailgedrag = maakGedrag("mailgedrag", {
   gelezen: ["meteen", "3", "10", "zelf"], afbeeldingen: ["vragen", "contacten", "altijd"], weergave: ["opmaak", "tekst"], daarna: ["lijst", "volgende"],
-  rechts: VEGEN, links: ["trash", ...VEGEN.filter((v) => v !== "trash")], voorbeeld: ["ja", "nee"], regels: ["ruim", "compact"], aantal: ["50", "25", "100"],
+  rechts: VEGEN, links: ["trash", ...VEGEN.filter((v) => v !== "trash")], voorbeeld: ["ja", "nee"], regels: ["laatst", "ruim", "compact", "regel"], kopjes: ["dag", "geen"], rondje: ["ja", "nee"], leesvenster: ["rechts", "onder", "uit"], aantal: ["50", "25", "100"],
   ongedaan: ["10", "0", "5", "20", "30"], antwoord: ["afzender", "allen"], citaat: ["ja", "nee"], handtekening: ["altijd", "nieuw"], beantwoord: ["laten", "archive"],
   bijlage: ["nee", "ja"], bevestig: ["nee", "ja"],
 }, { ochtend: "08:00", avond: "18:00" });

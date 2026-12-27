@@ -277,8 +277,9 @@ input[type=search]:focus { background-color: var(--panel); }
 .file-row b { font-weight: 500; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .file-row small { color: var(--muted); font-size: 13px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .file-row .tegel.map { background: var(--accent-soft); color: var(--accent); }
+div.files-empty { display: grid; justify-items: center; gap: 12px; padding: 40px 12px; color: var(--muted); text-align: center; }
 .file-list .files-empty, .files-acts .files-empty { display: grid; justify-items: center; gap: 12px; padding: 48px 12px; color: var(--muted); text-align: center; border: 0; }
-.files-empty .ic { width: 36px; height: 36px; stroke-width: 1.25; }
+.files-empty .ic { width: 36px; height: 36px; stroke-width: 1.25; } .files-empty :is(button, .btn) .ic { width: 18px; height: 18px; stroke-width: 1.75; }
 .files-pager { display: flex; align-items: center; justify-content: center; gap: 14px; padding-top: 8px; }
 .files-pager .ghost { background: var(--sunk); }
 .files-busy { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; padding: 8px 14px; margin: 4px 0 8px; border-radius: 12px; background: var(--accent-soft); font-size: 14px; }
@@ -339,7 +340,6 @@ input[type=search]:focus { background-color: var(--panel); }
 .taak-nieuw .ghost { background: var(--sunk); }
 .file-list.taken .taak-kop { padding: 12px 4px 2px; border: 0; font-size: 13px; font-weight: 600; color: var(--muted); }
 .file-list.taken .taak-kop.laat { color: var(--danger); }
-.file-list.taken small, #noteList small { display: flex; align-items: center; gap: 4px; }
 .file-list.taken .file-row { min-height: 54px; }
 .vinkje { flex: none; width: 44px; min-height: 44px; padding: 0; }
 .vinkje .ic { width: 24px; height: 24px; padding: 3px; border: 2px solid var(--muted); border-radius: 50%; color: transparent; }

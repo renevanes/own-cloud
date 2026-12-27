@@ -6,6 +6,7 @@ import { planVan } from "./snel.js";
 import { dagTekst, dagVan, HERHAAL, taakRegel } from "./taken.js";
 import { veegbaar } from "./vegen.js";
 import { schermHoogte } from "/shared/schermhoogte.js";
+import { metsel, naastElkaar } from "/shared/naastelkaar.js";
 
 /** Hele dagen staan in UTC: hier het begin en einde in de tijd van dit toestel, zodat ze niet over de dagrand schuiven. */
 export function dagGrens(e) {
@@ -36,6 +37,8 @@ export function createVandaag({ api, esc, taken, agenda, post, metTerugknop, pos
   const $ = (s, el = document) => el.querySelector(s), tab = $("#tab-vandaag"), form = $("#snelForm"), veld = form.elements.zin, uitleg = $("#snelUitleg");
   const st = { agenda: { items: [] }, taken: { items: [], totaal: 0 }, mail: { items: [] }, thuis: { items: [] }, notities: { items: [] }, fotos: { items: [] }, kleur: new Map(), geladen: false };
   const lijst = { agenda: $("#dagAgenda"), taken: $("#dagTaken"), mail: $("#dagMail"), thuis: $("#dagThuis"), notities: $("#dagNotities"), fotos: $("#dagFotos") };
+  const beeld = naastElkaar({ id: "dag", knop: $("#dagWeergave"), vak: tab, meer: { href: "#instellingen/indeling", tekst: "Indeling" }, klaar: () => teken() });
+  metsel(tab.querySelectorAll("[data-blok]"));
   let beurt = 0, andere = null; // andere = zelf gekozen: "taak" of "afspraak"
 
   // ───────── De drie lijstjes ─────────
@@ -65,7 +68,7 @@ export function createVandaag({ api, esc, taken, agenda, post, metTerugknop, pos
   function verdeel() {
     const blokken = indeling().blokken(), namen = LIJSTJES.filter((n) => blokken.includes(n) && (n !== "thuis" || st.thuis.items.length)), tellen = namen.map((n) => st[n].items.length);
     const geef = (aantal) => Object.fromEntries(LIJSTJES.map((n) => [n, aantal[namen.indexOf(n)] ?? 0]));
-    if (!phoneScreen()) return geef(tellen.map((n) => Math.min(n, 6)));
+    if (!phoneScreen()) return geef(tellen.map((n) => Math.min(n, beeld.staat() ? 8 : 6)));
     const uit = tellen.map(() => 0), zoom = Number(getComputedStyle(document.body).zoom) || 1;
     let over = Math.max(namen.length, Math.floor((schermHoogte() / zoom - 266 - 42 * namen.length - ($("#dagInrichten").hidden ? 0 : $("#dagInrichten").offsetHeight / zoom + 8) - (blokken.includes("fotos") ? 130 : 0) - (st.herinnering?.items.length ? 76 : 0)) / 58));
     for (const n of tellen) if (!n) over--; // "Geen …" neemt ook een regel
