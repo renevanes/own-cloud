@@ -45,11 +45,13 @@ const list = (a: AddressObject | AddressObject[] | undefined) => (Array.isArray(
 export async function submitRaw(userId: number, envelopeFrom: string, rcpts: string[], input: Buffer, by = userId) {
   const allowed = allowedSenders(userId);
   if (!allowed.has(envelopeFrom.toLowerCase())) throw fail("Gebruik je eigen adres als afzender", 553);
-  // Bcc hoort niet in het bericht zelf; de ontvangers staan in de envelop.
-  let raw = Buffer.from(input.toString("latin1").replace(/^Bcc:.*(?:\r?\n[ \t].*)*\r?\n/im, ""), "latin1");
+  // Bcc hoort niet in het bericht zelf; de ontvangers staan in de envelop. Alleen in de kopregels: in de tekst mag dat woord gewoon staan.
+  const tekst = input.toString("latin1"), leeg = /\n\r?\n/.exec(tekst), grens = leeg ? leeg.index + 1 : tekst.length;
+  let raw = Buffer.from(tekst.slice(0, grens).replace(/^Bcc:[^\n]*(?:\n[ \t][^\n]*)*(?:\n|$)/gim, "") + tekst.slice(grens), "latin1");
   const m = await simpleParser(raw, { skipHtmlToText: true, skipTextToHtml: true, skipImageLinks: true });
-  const from = m.from?.value[0]?.address?.toLowerCase() ?? "";
-  if (!allowed.has(from)) throw fail("Gebruik je eigen adres als afzender (Van)", 553);
+  // Precies één afzender, en die ben jij: met een tweede erbij zou een bericht van een ander kunnen lijken.
+  const van = m.headerLines.filter((h) => h.key === "from"), afzenders = list(m.from), from = afzenders[0]?.toLowerCase() ?? "";
+  if (van.length !== 1 || afzenders.length !== 1 || m.from?.value.length !== 1 || !allowed.has(from)) throw fail("Gebruik je eigen adres als afzender (Van)", 553);
   let messageId = m.messageId;
   if (!messageId) {
     messageId = `<${crypto.randomUUID()}@${config.hostname}>`;

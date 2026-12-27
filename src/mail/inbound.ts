@@ -19,18 +19,26 @@ import { runtime } from "../cluster/runtime.js";
  */
 export const ENVELOPE_HEADER = "X-Eigen-Envelope-To";
 
-export function withEnvelope(raw: Buffer, recipients: string[]): Buffer {
+/** Van wie de verbinding kwam. Reist mee als tweede regel, zodat ook mail via een andere server op een echte afzender is na te kijken. */
+export interface Verbinding { ip?: string; helo?: string; sender?: string }
+const VAN_HEADER = "X-Eigen-Envelope-Via";
+
+export function withEnvelope(raw: Buffer, recipients: string[], van?: Verbinding): Buffer {
   const clean = recipients.map((r) => r.replace(/[\r\n,]/g, "").trim()).filter(Boolean);
-  return Buffer.concat([Buffer.from(`${ENVELOPE_HEADER}: ${clean.join(", ")}\r\n`), raw]);
+  return Buffer.concat([Buffer.from(`${ENVELOPE_HEADER}: ${clean.join(", ")}\r\n${van?.ip ? `${VAN_HEADER}: ${Buffer.from(JSON.stringify(van)).toString("base64url")}\r\n` : ""}`), raw]);
 }
 
-export function splitEnvelope(raw: Buffer): { raw: Buffer; recipients: string[] | null } {
+export function splitEnvelope(raw: Buffer): { raw: Buffer; recipients: string[] | null; van?: Verbinding } {
   const prefix = `${ENVELOPE_HEADER}: `;
   if (raw.subarray(0, prefix.length).toString("latin1") !== prefix) return { raw, recipients: null };
   const nl = raw.indexOf("\n");
   if (nl < 0) return { raw, recipients: null };
   const line = raw.subarray(prefix.length, nl).toString("utf8").replace(/\r$/, "");
-  return { raw: raw.subarray(nl + 1), recipients: line.split(",").map((s) => s.trim().toLowerCase()).filter(Boolean) };
+  const recipients = line.split(",").map((s) => s.trim().toLowerCase()).filter(Boolean), rest = raw.subarray(nl + 1), via = `${VAN_HEADER}: `, eind = rest.indexOf("\n");
+  if (eind < 0 || rest.subarray(0, via.length).toString("latin1") !== via) return { raw: rest, recipients };
+  let van: Verbinding | undefined;
+  try { van = JSON.parse(Buffer.from(rest.subarray(via.length, eind).toString("latin1").trim(), "base64url").toString("utf8")) as Verbinding; } catch { /* dan zonder */ }
+  return { raw: rest.subarray(eind + 1), recipients, van };
 }
 
 /** Bij wie komt mail voor deze ontvangers terecht (al aangenomen mail: nooit weggooien, desnoods bij de eigenaar). */
@@ -51,8 +59,8 @@ export function mailboxesFor(recipients: string[] | null): number[] {
 }
 
 /** Slaat een inkomend bericht op bij elke ontvanger. Geeft de nieuwe bericht-id's terug. */
-export async function deliverInbound(input: Buffer, connection: { ip?: string; helo?: string; sender?: string; recipients?: string[]; local?: boolean } = {}): Promise<number[]> {
-  const { raw, recipients } = splitEnvelope(input);
+export async function deliverInbound(input: Buffer, direct: Verbinding & { recipients?: string[]; local?: boolean } = {}): Promise<number[]> {
+  const { raw, recipients, van } = splitEnvelope(input), connection = direct.ip || direct.local ? direct : { ...direct, ...van, recipients: direct.recipients ?? recipients ?? undefined };
   const out: number[] = [];
   const [scan, sender] = await Promise.all([scanMail(raw, connection), checkSender(raw, connection)]);
   const details = [...scan.details, ...senderDetails(sender)];

@@ -27,6 +27,7 @@ import { gedeeld } from "./routes/index.js";
 import { voordeurRoutes, zoekAanbieders } from "./routes/voordeur.js";
 import { vergeet } from "./starten.js";
 import { Vault, type AdminConfig } from "./vault.js";
+import { rewriteUrl } from "../weg.js";
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const LOCAL = process.env.EIGEN_CONSOLE_LOCAL === "1";
@@ -96,7 +97,7 @@ function localKit(kit: extras.Kit, orderId: string): extras.Kit {
 // ───────── Server ─────────
 
 export async function buildConsole() {
-  const app = Fastify({ logger: false, bodyLimit: 2 * 1024 * 1024 });
+  const app = Fastify({ rewriteUrl, logger: false, bodyLimit: 2 * 1024 * 1024 });
   await app.register(cookie);
   taalSchermen(app, path.resolve(here, "../../web-console"), "web-console", [["/shared/", path.resolve(here, "../../web/shared"), "web/shared"]]);
   taalBerichten(app, /^\/api\//);

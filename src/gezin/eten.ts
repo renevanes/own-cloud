@@ -3,6 +3,7 @@ import crypto from "node:crypto";
 import type { FastifyInstance } from "fastify";
 import { integer, object, string } from "../apiContract.js";
 import { db } from "../db.js";
+import { gegevensIn } from "../scriptdelen.js";
 import { checkRateLimit } from "../security/rateLimit.js";
 import { platteTekst } from "../platteTekst.js";
 import { haalOp } from "../veiligophalen.js";
@@ -20,8 +21,7 @@ const tekstVan = (v: unknown): string => (typeof v === "string" ? v : Array.isAr
 const ontdaan = (s: string) => platteTekst(s).split("\n").filter(Boolean).join("\n");
 /** Bijna elke receptensite zet het recept ook als gegevens in de pagina (schema.org/Recipe). */
 export function uitPagina(html: string): Omit<Recept, "id" | "bron" | "gewijzigd"> | null {
-  for (const m of html.matchAll(/<script[^>]*application\/ld\+json[^>]*>([\s\S]*?)<\/script>/gi)) {
-    let blok: unknown; try { blok = JSON.parse(m[1]); } catch { continue; }
+  for (const blok of gegevensIn(html)) {
     const rij: any[] = [blok]; let stappen = 0;
     while (rij.length && stappen++ < 500) {
       const x = rij.shift();

@@ -28,7 +28,7 @@ export const regel = (s: string, max = 300) => kap(tekens(s.replace(/<\/?(?:p|br
 /** Een stuk van een artikel: alinea, kopje, punt van een lijst of citaat. Alleen tekst, dus er kan geen code in zitten. */
 export interface Blok { s: "p" | "h" | "li" | "q"; t: string }
 /** Alles van <naam> tot </naam> weg. Lineair, ook bij een pagina die niet klopt. */
-function zonder(html: string, naam: string): string {
+export function zonder(html: string, naam: string): string {
   const begin = new RegExp(`<${naam}(?=[\\s>/])`, "gi"), eind = new RegExp(`</${naam}\\s*>`, "gi"); let uit = "", van = 0;
   for (let m; (m = begin.exec(html));) {
     if (m.index < van) continue;

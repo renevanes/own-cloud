@@ -1,13 +1,14 @@
 import crypto from "node:crypto";
 import fs from "node:fs";
 import path from "node:path";
-import { simpleParser, type AddressObject, type ParsedMail } from "mailparser";
+import type { ParsedMail } from "mailparser";
 import { gesprekVerhuist } from "../postvakken/team.js";
 import { db } from "../db.js";
 import { paths, config } from "../config.js";
 import { fsyncFile, reserveSpace } from "../work.js";
 import { OWNER_ID, getUser, removeUnreferencedFiles } from "../users.js";
 import { blobWritten, relData } from "../blobs.js";
+import { adressenUit, leesBericht } from "./lezen.js";
 
 export type Folder = "inbox" | "sent" | "archive" | "trash" | "spam" | "drafts";
 
@@ -23,14 +24,6 @@ export interface StoreOptions {
   datum?: number;
   reserved?: boolean;
   inbound?: boolean;
-}
-
-interface Addr { name: string; address: string }
-
-function addrs(a: AddressObject | AddressObject[] | undefined): Addr[] {
-  if (!a) return [];
-  const list = Array.isArray(a) ? a : [a];
-  return list.flatMap((o) => o.value).map((v) => ({ name: v.name ?? "", address: (v.address ?? "").toLowerCase() }));
 }
 
 function normSubject(s: string | undefined) {
@@ -59,7 +52,7 @@ export const eigenId = (raw: Buffer, key = crypto.createHash("sha256").update(ra
 
 /** Bewaart een ruw RFC 822-bericht. Geeft het nieuwe id terug, of null als het al bestond. */
 export async function storeRawMessage(raw: Buffer, opts: StoreOptions = {}): Promise<number | null> {
-  const m = await simpleParser(raw, { skipImageLinks: true });
+  const m = await leesBericht(raw);
   let userId = opts.userId ?? OWNER_ID;
   if (getUser(userId)?.status === "removed") {
     if (opts.inbound) userId = OWNER_ID;
@@ -99,7 +92,7 @@ export async function storeRawMessage(raw: Buffer, opts: StoreOptions = {}): Pro
   if (!fs.existsSync(rawPath)) fs.writeFileSync(rawPath, raw);
   fsyncFile(rawPath);
 
-  const from = addrs(m.from)[0];
+  const from = adressenUit(m.from)[0];
   const date = eigenDatum ?? opts.datum ?? m.date?.getTime() ?? Date.now();
 
   // Bijlagen eerst naar schijf, daarna alles in één transactie in de database.
@@ -130,8 +123,8 @@ export async function storeRawMessage(raw: Buffer, opts: StoreOptions = {}): Pro
         labels: JSON.stringify(opts.labels ?? []),
         from_addr: from?.address ?? null,
         from_name: from?.name ?? null,
-        to_addrs: JSON.stringify(addrs(m.to)),
-        cc_addrs: JSON.stringify(addrs(m.cc)),
+        to_addrs: JSON.stringify(adressenUit(m.to)),
+        cc_addrs: JSON.stringify(adressenUit(m.cc)),
         subject: m.subject ?? GEEN_ONDERWERP,
         snippet: snippetOf(m.text),
         body_text: m.text ?? null,

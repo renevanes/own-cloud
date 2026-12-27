@@ -50,7 +50,7 @@ function linkIn(html: string): string | null {
   return gevonden && isWeb(gevonden) ? gevonden : null;
 }
 export function afmeldenUit(raw: Buffer, html: string | null): Afmelden | null {
-  const k = kop(raw), lijst = k.get("list-unsubscribe") ?? "", manieren = [...lijst.matchAll(/<\s*([^<>]+?)\s*>/g)].map((m) => m[1].replace(/\s/g, ""));
+  const k = kop(raw), lijst = (k.get("list-unsubscribe") ?? "").slice(0, 20_000), manieren = [...lijst.matchAll(/<([^<>]+)>/g)].map((m) => m[1].replace(/\s/g, ""));
   const web = manieren.find((m) => /^https?:/i.test(m) && isWeb(m)) ?? null, mail = manieren.find((m) => /^mailto:[^@?]+@[^@?]+/i.test(m) && m.length <= 2000) ?? null;
   if (web || mail) return { web, mail, klik: !!web && /List-Unsubscribe\s*=\s*One-Click/i.test(k.get("list-unsubscribe-post") ?? "") };
   // Een antwoord of doorgestuurde nieuwsbrief is er zelf geen.

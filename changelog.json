@@ -1,5 +1,15 @@
 [
   {
+    "version": "1.233",
+    "date": "2026-12-27",
+    "changes": [
+      "Zijn al je servers weg en is er ook bij Scaleway niets meer, dan haal je je cloud nu met alleen de noodsleutel terug uit de kopie bij UpCloud.",
+      "Haal je je cloud terug met de herstelsleutel en staan er bij die aanbieder meer back-ups, dan komt de nieuwste terug. Eerst kon dat een oude zijn.",
+      "Bestanden bij Google Drive, OneDrive, Dropbox, Nextcloud of andere opslag kun je nu daar laten staan en toch hier zien, zoeken en openen. Ze nemen dan geen ruimte in. Je kiest het per account bij Instellingen, Overstappen, met Ophalen of daar laten.",
+      "Van een bestand dat daar blijft staan zet je met één tik een kopie in je cloud. Je kunt het ook downloaden, mailen of bij de dienst zelf openen."
+    ]
+  },
+  {
     "version": "1.232",
     "date": "2026-12-27",
     "changes": [

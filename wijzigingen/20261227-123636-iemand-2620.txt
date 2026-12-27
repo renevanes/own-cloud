@@ -1,2 +1,0 @@
-Bestanden bij Google Drive, OneDrive, Dropbox, Nextcloud of andere opslag kun je nu daar laten staan en toch hier zien, zoeken en openen. Ze nemen dan geen ruimte in. Je kiest het per account bij Instellingen, Overstappen, met Ophalen of daar laten.
-Van een bestand dat daar blijft staan zet je met één tik een kopie in je cloud. Je kunt het ook downloaden, mailen of bij de dienst zelf openen.

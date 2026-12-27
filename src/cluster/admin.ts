@@ -45,9 +45,9 @@ export function adminProof(masterKeyHex: string, payload: unknown) {
   return { ts, mac };
 }
 export function verifyAdminProof(masterKeyHex: string, payload: unknown, proof: { ts: number; mac: string } | undefined) {
-  if (!proof || Math.abs(Date.now() - proof.ts) > 120_000) return false;
+  if (!proof || typeof proof.mac !== "string" || !/^[0-9a-f]{64}$/.test(proof.mac) || !(Math.abs(Date.now() - proof.ts) <= 120_000)) return false;
   const good = crypto.createHmac("sha256", deriveKey(Buffer.from(masterKeyHex, "hex"), "admin")).update(`${proof.ts}:${JSON.stringify(payload)}`).digest("hex");
-  return good.length === proof.mac.length && crypto.timingSafeEqual(Buffer.from(good), Buffer.from(proof.mac));
+  return crypto.timingSafeEqual(Buffer.from(good), Buffer.from(proof.mac));
 }
 
 function memberUrls(m: Manifest, c: ClusterConfig) {
