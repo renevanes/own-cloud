@@ -44,7 +44,7 @@
     "imapflow": "^2.15.0",
     "mailauth": "^8.2.3",
     "mailparser": "^3.9.36",
-    "nodemailer": "^10.6.11",
+    "nodemailer": "^11.1.0",
     "onnxruntime-node": "^1.31.1",
     "qrcode": "^1.5.4",
     "rrule": "^2.8.1",
