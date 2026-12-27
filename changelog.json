@@ -1,5 +1,12 @@
 [
   {
+    "version": "1.213",
+    "date": "2026-12-27",
+    "changes": [
+      "De schermen van de app en van het beheer staan elk in een eigen bestand. Je ziet er niets van, maar verbeteringen aan verschillende schermen zitten elkaar niet meer in de weg."
+    ]
+  },
+  {
     "version": "1.212",
     "date": "2026-12-27",
     "changes": [
