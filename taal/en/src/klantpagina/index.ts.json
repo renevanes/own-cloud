@@ -1,0 +1,12 @@
+{
+ "Een klantpagina verloopt bijna": "A client page is about to expire",
+ "Een paar dagen voordat de link van een pagina die je klant gebruikt niet meer werkt.": "A few days before the link of a page your client uses stops working.",
+ "Is het klaar met deze klant? Dan hoef je niets te doen.": "Finished with this client? Then you don't have to do anything.",
+ "Naar de klantpagina": "To the client page",
+ "Deze boekingspagina bestaat niet meer": "This booking page no longer exists",
+ "Je kunt alleen je eigen bestanden op de pagina zetten": "You can only put your own files on the page",
+ "Dit bestaat niet meer, of het hoort niet bij deze klant": "This no longer exists, or it doesn't belong to this client",
+ "Er kunnen hooguit {0} dingen op een klantpagina": "A client page can hold at most {0} things",
+ "De link voor {0} werkt tot {1}.": "The link for {0} works until {1}.",
+ "Tik bij de klant op Klantpagina, dan op Link, en laat hem langer werken. Het blijft dezelfde link.": "Tap Client page at the client, then Link, and keep it working longer. The link stays the same."
+}

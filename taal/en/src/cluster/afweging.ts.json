@@ -82,5 +82,11 @@
  "Je gebruikt geen back-up meer bij {0}.": "You no longer use a backup at {0}.",
  "Er gaat een server weg bij een aanbieder die jij uitsloot. Dat doet je cloud niet zonder dat jij het zegt.": "A server is removed at a provider you excluded. Your cloud does not do that unless you say so.",
  "Je servers staan daarna minder verspreid. Valt een heel bedrijf of een hele stad uit, dan merk je dat eerder.": "Your servers are then less spread out. If a whole company or city fails, you notice it sooner.",
- "Wat je bij uitval wilt, lukt niet met de aanbieders die je nu hebt. Stel er een in bij Aanbieders.": "What you want in an outage isn't possible with the providers you have now. Set one up under Providers."
+ "Wat je bij uitval wilt, lukt niet met de aanbieders die je nu hebt. Stel er een in bij Aanbieders.": "What you want in an outage isn't possible with the providers you have now. Set one up under Providers.",
+ "Kleinere servers": "Smaller servers",
+ "Nooit kleiner dan nu": "Never smaller than now",
+ "Mag, als alles er goed op past": "Allowed, if everything fits well",
+ "Je back-up bij {0} doet weer mee.": "Your backup at {0} is used again.",
+ "Er komt een kleinere server in de plaats. Zwaar werk, zoals foto's verwerken, duurt daar langer.": "A smaller server takes its place. Heavy work, such as processing photos, takes longer there.",
+ "Er doet weer een back-up mee die je eerder loskoppelde. Dat doet je cloud niet zonder dat jij het zegt.": "A backup you disconnected earlier is used again. Your cloud does not do that unless you say so."
 }

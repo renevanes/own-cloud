@@ -5,7 +5,7 @@
  "Blijft": "Stays",
  "Met deze keuzes past er geen enkele server. Verhoog je grens, of kies ruimer.": "No server fits these choices. Raise your limit or choose more broadly.",
  "De nieuwe servers worden gemaakt.": "The new servers are being created.",
- "De nieuwe servers staan klaar. Je cloud controleert of alles over is.": "The new servers are ready. Your cloud is checking that everything has been copied.",
+ "De servers die blijven staan klaar. Je cloud controleert of alles over is.": "The servers that stay are ready. Your cloud is checking that everything has been copied.",
  "De oude servers worden weggehaald.": "The old servers are being removed.",
  "Stoppen en terug": "Stop and go back",
  "Je cloud blijft gewoon werken. Je krijgt een melding als het klaar is.": "Your cloud keeps working. You'll get a notification when it's done.",
@@ -59,7 +59,6 @@
  "Welke servers": "Which servers",
  "Zelf bijstellen met schuiven": "Adjust it yourself with sliders",
  "Bijstellen": "Adjust",
- "Je cloud kan je adres niet zelf bijwerken. De scheidsrechter verhuist wel vanzelf. Een server met je gegevens haalt hij niet weg.": "Your cloud can't update your address by itself. The referee does move by itself. It does not remove a server with your data.",
  "Los": "Disconnected",
  "Je cloud gaat minder back-ups gebruiken.": "Your cloud is switching to fewer backups.",
  "Terug naar de servers en back-ups van hiervoor? Vanzelf doorvoeren gaat dan uit.": "Back to the previous servers and backups? Automatic changes will then be turned off.",
@@ -71,5 +70,10 @@
  "Per soort gegevens kiezen, prijzen en uitleg: <a>Soorten opslag</a>.": "Choose per kind of data, see prices and how it works: <a>Storage types</a>.",
  "Opgeslagen. Er verhuist pas iets als je het advies doorvoert.": "Saved. Nothing moves until you carry out the advice.",
  "Prijzen nagekeken op {0}, bij de meeste zonder btw.": "Prices checked on {0}, without VAT at most providers.",
- "Alle prijzen": "All prices"
+ "Alle prijzen": "All prices",
+ "Weer mee": "Used again",
+ "Je houdt je DNS zelf bij. Een server met je gegevens gaat daarom nooit vanzelf weg. Dat doe je met Nu doorvoeren: je cloud zegt dan wat je in je DNS aanpast. De scheidsrechter verhuist wel vanzelf.": "You manage your DNS yourself. That is why a server with your data is never removed automatically. You do that with Carry out now: your cloud then tells you what to change in your DNS. The referee does move automatically.",
+ "Je DNS klopt. Je cloud gaat vanzelf verder.": "Your DNS is right. Your cloud continues by itself.",
+ "Je DNS klopt nog niet. Een wijziging kan een paar minuten duren.": "Your DNS is not right yet. A change can take a few minutes.",
+ "Je cloud kan je DNS nu niet lezen. Probeer het zo nog eens.": "Your cloud cannot read your DNS right now. Try again in a moment."
 }

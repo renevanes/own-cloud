@@ -4,7 +4,7 @@ import assert from "node:assert/strict";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
-import { PROFIELEN, kenmerk, kiesOpslag, weeg, type Opslagplek, type Staat, type Voorkeur } from "../src/cluster/afweging.js";
+import { PROFIELEN, kenmerk, kiesOpslag, kiesWeer, weeg, type Opslagplek, type Staat, type Voorkeur } from "../src/cluster/afweging.js";
 import { inHetKort } from "../src/cluster/gevolgen.js";
 import { TEMPO } from "../src/cluster/lagen.js";
 import { tempo } from "../src/cluster/verdelen.js";
@@ -28,6 +28,15 @@ test("welke back-up blijft: de goedkoopste, nooit een die niet helemaal te lezen
   assert.match(kiesOpslag(keuze("zuinig"), [drie[0]], [], kost).letOp[0], /Beheer/);
   // Mag een betere plek iets kosten, dan staat de back-up bij een ander bedrijf dan de server.
   assert.deepEqual(los(keuze("goedkoopst", { prijs: 2 })), ["ams", "parijs"]);
+});
+
+test("meer back-ups: wat je eerder loskoppelde doet weer mee, de goedkoopste eerst en nooit bij wie niet mag", () => {
+  const losse = [{ ...drie[2], kost: 5 }, { ...drie[1], kost: 1 }, { ...plek("amerika", "aws", { oordeel: "niet" }), kost: 0 }], weer = (id: string, alle = [drie[0]]) => kiesWeer(keuze(id), alle, losse).map((s) => s.naam);
+  assert.deepEqual(weer("gewoon"), ["parijs", "kopie"]); assert.deepEqual(weer("goedkoopst"), []); assert.deepEqual(weer("voordelig"), ["parijs"]);
+  assert.deepEqual(weer("voordelig", drie.slice(0, 2)), [], "er zijn er al genoeg");
+  const nu: Staat[] = [{ kind: "data", nodeId: "n1", provider: "scaleway", naam: "Scaleway", region: "a", stad: "Amsterdam", country: "NL", size: "s", bedrag: 10, oordeel: "europees", vast: false }];
+  const p = weeg(keuze("goedkoopst"), [], nu, 2, { los: [], weer: [drie[1]], opslagNu: 1 })!;
+  assert.deepEqual([p.bedrag, p.nu, kenmerk(p)], [12, 11, "+opslag/parijs"]); assert.match(p.waarom.join(" "), /doet weer mee/); assert.ok(p.vanzelf);
 });
 
 test("minder back-ups telt mee in de prijs, staat in het advies en gaat nooit vanzelf", () => {
@@ -68,4 +77,12 @@ test("echt: na een geslaagde hersteltest gaat er een back-up los, er wordt niets
   assert.equal((await vraag("POST", "/terug")).status, 200); await klaar();
   await waitFor("weer bij", async () => { const s = await stand(); const b = s.stores.find((x: { name: string }) => x.name === "backup-fi"); return b && b.uploadedSeq === s.stores[0].uploadedSeq; }, 60_000);
   assert.equal((await lees()).losgekoppeld.length, 0);
+
+  // Weer los, en dan een zwaarder profiel: de back-up komt terug zonder iets terug te draaien.
+  const doe = async () => { const { plan } = await lees(); assert.equal((await vraag("POST", "/doen", { wat: plan.wat, bedrag: plan.bedrag })).status, 200); await klaar(); };
+  const kies = (id: string) => vraag("PUT", "", keuze(id, { uitval: 0 }));
+  await waitFor("weer minder", async () => (await kies("goedkoopst")).status === 200 && (await lees()).plan?.los.length === 1); await doe();
+  assert.equal((await stand()).stores.length, 1); assert.equal((await kies("gewoon")).status, 200);
+  assert.deepEqual((await lees()).plan.weer.map((s: { naam: string }) => s.naam), ["backup-fi"]); await doe();
+  assert.equal((await stand()).stores.length, 2); assert.equal((await lees()).losgekoppeld.length, 0); assert.equal((await lees()).plan.wat, "");
 });

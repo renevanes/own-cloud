@@ -26,6 +26,7 @@ import { vertaalBericht } from "../taal/berichten.js";
 import { taalVoor } from "../taal/gebruiker.js";
 import { blocked, fail, werkSetup, OPEN_UREN } from "./basis.js";
 import { getFile } from "../bestanden/basis.js";
+import { wisKlantpagina } from "../klantpagina/opslag.js";
 import { calendarAccessSql, notitieAccessSql, takenAccessSql } from "../delen/toegang.js";
 
 const DAG = 864e5;
@@ -302,6 +303,7 @@ export function klantRoutes(app: FastifyInstance) {
     if (db.prepare("SELECT 1 FROM uren WHERE klant_id = ? UNION SELECT 1 FROM ritten WHERE klant_id = ? UNION SELECT 1 FROM facturen WHERE klant_id = ? UNION SELECT 1 FROM offertes WHERE klant_id = ? LIMIT 1").get(k.id, k.id, k.id, k.id)) throw fail(409, "Bij deze klant staan uren, ritten, offertes of facturen. Zet de klant op Archief, dan blijft je administratie kloppen.");
     db.transaction(() => {
       for (const t of ["klant_projecten", "klant_contact", "klant_koppelingen", "klant_factuur", "factuur_herhalen", "inkoop_door", "klant_afspraken", "uren_dekking", "urenbriefjes"]) db.prepare(`DELETE FROM ${t} WHERE klant_id = ?`).run(k.id);
+      wisKlantpagina(k.id);
       db.prepare("DELETE FROM project_team WHERE project_id NOT IN (SELECT id FROM klant_projecten)").run();
       db.prepare("UPDATE uren_klok SET klant_id = NULL, project_id = NULL WHERE klant_id = ?").run(k.id);
       db.prepare("DELETE FROM klanten WHERE id = ?").run(k.id);

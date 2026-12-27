@@ -4,6 +4,8 @@ import { requireAuth, uid } from "../auth.js";
 import { integer, object, string } from "../apiContract.js";
 import { runtime } from "../cluster/runtime.js";
 import { mailOutOpen } from "./slot.js";
+import { voorScherm, voorVak, zetEigenRegels, REGEL } from "../ondertekening/kern.js";
+import { zetEigen } from "../beleid/index.js";
 
 /** Handtekening, afwezigheidsbericht, mail later terugzien en uitnodigingen delen deze mogelijkheid (tabellen uit migratie 11). */
 export const MAILGEMAK_FEATURE = "mailgemak-v1";
@@ -26,10 +28,10 @@ export function mailPrefs(userId: number): MailPrefs {
 /** Het bericht stopt vanzelf: na de einddatum is er niets meer dat antwoordt. */
 export const awayActive = (p: MailPrefs, now = Date.now()) => !!p.away_on && p.away_from <= now && now < p.away_until;
 
-function view(userId: number) {
+async function view(userId: number) {
   const p = mailPrefs(userId);
   return {
-    signature: p.signature, mailOutOpen: mailOutOpen(),
+    signature: p.signature, mailOutOpen: mailOutOpen(), bedrijf: await voorScherm(userId),
     away: { on: !!p.away_on && Date.now() < p.away_until, active: awayActive(p), from: p.away_from, until: p.away_until, text: p.away_text },
   };
 }
@@ -38,11 +40,20 @@ type Away = { on: boolean; from?: number; until?: number; text?: string };
 export function gemakRoutes(app: FastifyInstance) {
   app.addHook("preHandler", requireAuth);
   app.get("/api/mail/prefs", async (req) => view(uid(req)));
-  app.put<{ Body: { signature?: string; away?: Away } }>("/api/mail/prefs", {
-    schema: { body: object({ signature: string(2000), away: object({ on: { type: "boolean" }, from: integer(), until: integer(), text: string(5000) }, ["on"]) }) },
+  type Bedrijf = { aan?: boolean; naam?: string; functie?: string; telefoon?: string; groet?: string };
+  app.put<{ Body: { signature?: string; away?: Away; bedrijf?: Bedrijf } }>("/api/mail/prefs", {
+    schema: { body: object({ signature: string(2000), away: object({ on: { type: "boolean" }, from: integer(), until: integer(), text: string(5000) }, ["on"]),
+      bedrijf: object({ aan: { type: "boolean" }, naam: string(80), functie: string(80), telefoon: string(40), groet: string(120) }) }) },
   }, async (req, reply) => {
     assertGemak();
-    const me = uid(req), p = mailPrefs(me), { signature, away } = req.body;
+    const me = uid(req), p = mailPrefs(me), { signature, away, bedrijf } = req.body;
+    if (bedrijf) {
+      const nu = voorVak(me), { aan, ...regels } = bedrijf;
+      if (!nu) return reply.code(409).send({ error: "Je cloud heeft geen ondertekening van het bedrijf" });
+      if (aan === false && nu.vast) return reply.code(403).send({ error: "Deze ondertekening staat vast voor iedereen" });
+      if (aan !== undefined && !nu.vast) zetEigen(me, REGEL, aan);
+      zetEigenRegels(me, Object.fromEntries(Object.entries(regels).map(([k, v]) => [k, v.replace(/\s+/g, " ").trim()])));
+    }
     if (signature !== undefined) p.signature = signature.replace(/\r\n/g, "\n").trimEnd();
     if (away) {
       p.away_on = away.on ? 1 : 0;
@@ -58,6 +69,6 @@ export function gemakRoutes(app: FastifyInstance) {
       ON CONFLICT(user_id) DO UPDATE SET signature=excluded.signature, away_on=excluded.away_on, away_from=excluded.away_from,
         away_until=excluded.away_until, away_text=excluded.away_text, updated=excluded.updated`)
       .run(me, p.signature, p.away_on, p.away_from, p.away_until, p.away_text, Date.now());
-    return { ok: true, ...view(me) };
+    return { ok: true, ...(await view(me)) };
   });
 }

@@ -17,7 +17,7 @@ export interface Instelling {
   /** Geldt voor de hele cloud tegelijk: alleen de aanbieder en de eigenaar kiezen, niet per groep of persoon. Vraag hem met `cloudGeldt`. */
   alleenCloud?: boolean;
   /** Het onderwerp waar hij bij Regels onder staat. Zonder staat hij los bovenaan; geef een nieuwe er dus een. */
-  vak?: "delen" | "toegang" | "bewaren" | "server";
+  vak?: "delen" | "mail" | "toegang" | "bewaren" | "server";
   /** Bij `elders`: het pakket van Uitbreidingen waar hij in zit, zoals het daar heet. */
   pakket?: string;
 }

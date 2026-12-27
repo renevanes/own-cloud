@@ -62,10 +62,12 @@ test("beantwoorden zonder het oude bericht, en een waarschuwing bij een vergeten
   await page.locator("#sendBtn").click(); await expect(page.locator("#composeDlg")).toBeHidden(); await expect(page.locator("#melding")).toContainText("Bericht verstuurd."); await expect(page.locator("#melding button")).toHaveCount(0);
 });
 
-test("afbeeldingen van internet: standaard dicht, en open als je dat koos", async ({ page }) => {
-  await rij(page, "Header safety").click(); await expect(page.locator("#imgNote")).toBeVisible(); await page.locator("#reader [data-act=back]").click();
-  await zet(page, { afbeeldingen: "contacten" }); await page.reload(); await rij(page, "Header safety").click(); await expect(page.locator("#reader iframe")).toBeVisible(); await expect(page.locator("#imgNote")).toBeVisible();
-  await zet(page, { afbeeldingen: "altijd" }); await page.goto("/#mail"); await page.reload(); await rij(page, "Header safety").click(); await expect(page.locator("#reader iframe")).toBeVisible(); await expect(page.locator("#imgNote")).toHaveCount(0);
+test("afbeeldingen van internet: standaard dicht, en open als je dat koos", async ({ page, request }) => {
+  await rij(page, "Header safety").click(); await expect(page.locator("#reader iframe")).toBeVisible(); await expect(page.locator("#imgNote")).toHaveCount(0); // niets van internet, dus ook niets te laden
+  await request.post("/__test/mail", { data: { subject: "Aanbieding", opmaak: '<p>Kijk eens</p><img src="https://plaatjes.outside.test/a.png" alt="">' } }); await page.goto("/#mail"); await page.reload();
+  await rij(page, "Aanbieding").click(); await expect(page.locator("#imgNote")).toBeVisible(); await page.locator("#reader [data-act=back]").click();
+  await zet(page, { afbeeldingen: "contacten" }); await page.reload(); await rij(page, "Aanbieding").click(); await expect(page.locator("#reader iframe")).toBeVisible(); await expect(page.locator("#imgNote")).toBeVisible();
+  await zet(page, { afbeeldingen: "altijd" }); await page.goto("/#mail"); await page.reload(); await rij(page, "Aanbieding").click(); await expect(page.locator("#reader iframe")).toBeVisible(); await expect(page.locator("#imgNote")).toHaveCount(0);
 });
 
 test("terug naar standaard, met een weg terug", async ({ page }) => {
