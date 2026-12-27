@@ -41,10 +41,10 @@ export async function vraagMens(m: Mens, pad: string, body: unknown): Promise<an
     const { status, json } = await vraag(m.host, pad, body, m.adres);
     if (status >= 200 && status < 300 && json) { zetFout(m, null, true); return json; }
     const weg = json?.weg === "mens" || json?.weg === "deling" ? json.weg as "mens" | "deling" : null;
-    throw new Daar(json?.uit ? "Daar staat delen met andere clouds uit" : weg ? "Dit wordt niet meer gedeeld" : status === 401 ? "De andere cloud herkent deze cloud niet meer. Maak opnieuw kennis." : status === 429 ? "De andere cloud is even druk" : "De andere cloud geeft nu geen goed antwoord", status, weg, !!json?.wacht);
-  } catch (e) { if (e instanceof Daar && !e.weg && !e.wacht) zetFout(m, e.message); throw e; }
+    throw new Daar(json?.uit ? "Daar staat delen met andere clouds uit" : weg ? "Dit wordt niet meer gedeeld" : status === 401 ? "De andere cloud herkent deze cloud niet meer. Maak opnieuw kennis." : status === 429 ? "De andere cloud is even druk" : status === 501 ? "De andere cloud kent dit nog niet" : "De andere cloud geeft nu geen goed antwoord", status, weg, !!json?.wacht);
+  } catch (e) { if (e instanceof Daar && !e.weg && !e.wacht && e.status !== 501) zetFout(m, e.message); throw e; }
 }
-function zetFout(m: Mens, tekst: string | null, gezien = false) {
+export function zetFout(m: Mens, tekst: string | null, gezien = false) {
   const nu = Date.now(), vers = gezien && nu - (m.gezien ?? 0) > 36e5; // niet bij elk verzoek schrijven: dat moet naar alle servers
   if (m.fout === tekst && !vers) return;
   db.prepare("UPDATE verbonden_mensen SET fout = ?, gezien = ? WHERE id = ?").run(tekst, vers || (gezien && m.fout) ? nu : m.gezien, m.id);

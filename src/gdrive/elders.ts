@@ -46,7 +46,7 @@ export type Elders = Bron & { naam: string; kfout: string | null; omgeving?: num
 export function mijnElders(me: number, omgeving?: number): Elders[] {
   if (runtime.featureMissing(ELDERS_FEATURE)) return [];
   return (db.prepare(`SELECT b.*, k.dienst, k.naam, k.fout AS kfout, 1 AS laten${metOmgeving(me, "elders", "b.koppeling_id")} FROM gdrive_elders e JOIN gdrive_bron b ON b.koppeling_id = e.koppeling_id JOIN koppelingen k ON k.id = b.koppeling_id
-    WHERE b.user_id = ? AND ${inOmgevingSql(me, omgeving, "elders", "b.koppeling_id")} ORDER BY b.gemaakt, b.koppeling_id`).all(me) as Elders[]).filter((b) => lezer(b.dienst) && !blocked(b.dienst));
+    WHERE b.user_id = ? AND ${inOmgevingSql(me, omgeving, "elders", "b.koppeling_id")} ORDER BY b.gemaakt, b.koppeling_id`).all(me) as Elders[]).filter((b) => { const l = lezer(b.dienst); return l && !blocked(b.dienst) && (l.mag?.(me, b.koppeling_id) ?? true); });
 }
 /** Wat van deze bron te zien is. Een map boven een gekozen map hoort erbij, anders kom je er niet. */
 function zicht(b: Bron): { sql: string; params: string[] } {
@@ -109,7 +109,7 @@ function daarMis(b: Bron, e: unknown): unknown {
   console.error("bestand elders:", (e as { code?: string }).code ?? (e as Error).name);
   return daarFout("Het ophalen brak af. Probeer het opnieuw.");
 }
-async function daar<T>(b: Bron, werk: (k: Koppeling) => Promise<T>): Promise<T> {
+export async function daar<T>(b: Bron, werk: (k: Koppeling) => Promise<T>): Promise<T> {
   try { return await werk(koppeling(b.user_id, b.koppeling_id)); } catch (e) { throw daarMis(b, e); }
 }
 const inhoud = (b: Bron, d: Ding, bereik?: string): Promise<Inhoud> => daar(b, (k) => lezerVan(b).inhoud(k, d, bereik));
@@ -191,6 +191,11 @@ export async function veegElders(nu = Date.now()) {
   }
   let som = er.reduce((n, x) => n + x.n, 0); const r = schijfmeter.ruimte(config.dataDir), grens = r ? Math.min(GB, (r.vrij + som) / 5) : GB;
   for (const x of er.sort((a, b) => a.t - b.t)) { if (som <= grens) break; await fs.promises.rm(x.f, { force: true }); som -= x.n; }
+}
+/** Iemand kan er niet meer bij: dan ook niet bij wat hier nog even bewaard werd. Vraag dit voordat de lijst weg is. */
+export function vergeetElders(koppeling: string) {
+  const er = new Set(fs.existsSync(MAP) ? fs.readdirSync(MAP) : []); if (!er.size) return;
+  for (const d of db.prepare("SELECT koppeling_id, drive_id, versie FROM gdrive_ding WHERE koppeling_id = ? AND is_map = 0").iterate(koppeling) as IterableIterator<Ding>) { const s = sleutelVan(d); for (const naam of [s, `${s}.webp`]) if (er.has(naam)) fs.rmSync(path.join(MAP, naam), { force: true }); }
 }
 /** Na een herstart beginnen we leeg. */
 export function startElders(): () => void {

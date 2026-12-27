@@ -9,10 +9,12 @@ import { db } from "../db.js";
 import { MIN } from "../elke.js";
 import { standVan } from "../stand.js";
 import { anders, delingen, isWeg, pauzeer, werkBij, zetFout, zetVerteld as hierVerteld, zetWeg } from "./delingen.js";
-import { daarGestopt, dicht, mag } from "./mensen.js";
+import { daarGestopt } from "./mensen.js";
+import { werkBuur } from "./nextcloud.js";
+import { dicht, magMet } from "./regel.js";
 import { bijHost } from "../veiligophalen.js";
-import { mens, type Mens } from "./schaduw.js";
-import { deelVan, ONDERDEEL, overDeel, teVertellen, zetVerteld } from "./uit.js";
+import { buur, mens, type Mens } from "./schaduw.js";
+import { deelVan, ONDERDEEL, overDeel, teNieuw, teVertellen, zetVerteld } from "./uit.js";
 import { Daar, eigenHost, vraagMens } from "./vraag.js";
 
 const ELKE = 10 * MIN, TEGELIJK = 6;
@@ -26,6 +28,7 @@ export function gauw(id: string, seintje = true) { const l = loopVan(id); if (se
 const melding = (m: Mens, soort: string, resourceType: string, notification: object) => vraagMens(m, "/ocm/notifications", { notificationType: soort, senderDomain: m.adres, resourceType, shareType: "user", notification: { ...notification, met: m.extern } });
 
 async function werk(m: Mens, l: Loop, alles: boolean) {
+  if (buur(m.id)) return werkBuur(m, alles);
   const nu = eigenHost();
   // De cloud heeft een nieuw adres: de ander moet dat weten voordat het oude ophoudt.
   if (nu && nu !== m.adres) { await melding(m, "CONTACT_MOVED", "contact", { adres: nu }); db.prepare("UPDATE verbonden_mensen SET adres = ? WHERE id = ?").run(nu, m.id); m.adres = nu; }
@@ -34,11 +37,12 @@ async function werk(m: Mens, l: Loop, alles: boolean) {
       try { await melding(m, "SHARE_UNSHARED", t.soort, { providerId: t.id }); } catch (e) { if (!(e instanceof Daar && e.weg === "deling")) throw e; }
       if (!deelVan(m, t.id)) zetVerteld(m, t.id, t.soort, ""); continue;
     }
-    const over = overDeel(m, t.deel); if (!over) continue;
-    await vraagMens(m, "/ocm/shares", {
+    const over = overDeel(m, t.deel); if (!over || (teNieuw.has(t.id) && !alles)) continue;
+    try { await vraagMens(m, "/ocm/shares", {
       shareWith: `${m.extern}@${m.host}`, name: over.naam, providerId: t.id, owner: `${m.id}@${m.adres}`, sender: `${m.id}@${m.adres}`, shareType: "user", resourceType: t.soort, ...(over.tot ? { expiration: Math.floor(over.tot / 1000) } : {}),
       protocol: { name: "multi", "eigen-cloud": { uri: `${bijHost(m.adres)}/ocm/met/${m.id}/`, permissions: over.rol === "write" ? ["read", "write"] : ["read"], kleur: over.kleur, tot: over.tot } },
-    });
+    }); } catch (e) { if (!(e instanceof Daar && e.status === 501)) throw e; teNieuw.add(t.id); continue; }
+    teNieuw.delete(t.id);
     zetVerteld(m, t.id, t.soort, t.tekst);
   }
   let straks = false;
@@ -61,14 +65,14 @@ const hierWeg = (d: Parameters<typeof zetWeg>[0]) => { zetWeg(d); hierVerteld(d)
 const hierOpnieuw = (id: string) => db.prepare("UPDATE verbonden_delingen SET verteld = 0 WHERE id = ?").run(id);
 
 const standHier = (m: Mens) => { const s = standVan(m.user_id); return `${s.agenda} ${s.taken}`; };
-const standDaar = (m: Mens) => { const s = standVan(m.schaduw); return `${s[ONDERDEEL.calendar]} ${s[ONDERDEEL.tasklist]}`; };
+const standDaar = (m: Mens) => { const s = standVan(m.schaduw); return Object.values(ONDERDEEL).map((o) => s[o]).join(" "); };
 
 function begin(m: Mens, nu: number) {
-  const l = loopVan(m.id), aan = mag(m.user_id); pauzeer(m, aan); if (!aan || m.gestopt) return;
+  const l = loopVan(m.id), aan = magMet(m); pauzeer(m, aan); if (!aan || m.gestopt) return;
   const hier = standHier(m), daar = standDaar(m), alles = l.seintje || nu >= l.volgende, geduld = nu < l.volgende && l.mis > 0;
-  // Wat ik deel is veranderd: een kort seintje, de andere cloud haalt het zelf op.
-  const vertel = l.daar !== null && l.daar !== daar && !geduld && !!db.prepare("SELECT 1 FROM resource_shares WHERE member_id = ? AND status = 'accepted'").get(m.schaduw);
-  if (!alles && (geduld || (hier === l.vanMij && !vertel && !teVertellen(m).length))) return;
+  // Wat ik deel is veranderd: een kort seintje, de andere cloud haalt het zelf op. Nextcloud kent zo'n seintje niet en kijkt zelf.
+  const vertel = !buur(m.id) && l.daar !== null && l.daar !== daar && !geduld && !!db.prepare("SELECT 1 FROM resource_shares WHERE member_id = ? AND status = 'accepted'").get(m.schaduw);
+  if (!alles && (geduld || (hier === l.vanMij && !vertel && !teVertellen(m).some((t) => !teNieuw.has(t.id))))) return;
   Object.assign(l, { seintje: false, vanMij: hier, daar }); if (alles) l.volgende = nu + ELKE;
   const p = (async () => {
     try { if (vertel) await melding(m, "SHARE_CHANGED", "contact", {}); await werk(m, l, alles); l.mis = 0; }

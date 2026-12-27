@@ -89,7 +89,7 @@ test("delen: een map met iemand in je cloud en een link met wachtwoord voor iema
   await row(page, "Vakantie").click(); await expect(page.locator("#filesTitle")).toHaveText("Vakantie"); await put(page, { name: "route.txt", mimeType: "text/plain", buffer: Buffer.from("naar het zuiden") }); await page.locator("#filesUp").click();
   const dlg = page.locator(".files-dlg");
   await more(page, "Vakantie", "Delen"); await dlg.getByText("Met iemand in je cloud").click(); await dlg.locator("[name=member]").selectOption("sanne@browser.test"); await dlg.getByText("Uitnodigen").click();
-  await expect(dlg).toContainText("nog niet aangenomen"); await dlg.locator("[data-close]").click(); await expect(row(page, "Vakantie")).toContainText("gedeeld");
+  await expect(dlg).toContainText("nog niet aangenomen"); await dlg.locator("button[data-close]").click(); await expect(row(page, "Vakantie")).toContainText("gedeeld");
 
   await more(page, "Vakantie", "Delen"); await dlg.getByText("Met een link").click(); await dlg.locator("[name=password]").fill("browser-test-password"); await dlg.getByText("Aanzetten").click();
   await dlg.locator("[name=wachtwoord]").fill("zomer2026"); await dlg.getByText("Link maken").click();

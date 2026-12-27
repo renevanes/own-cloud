@@ -167,6 +167,9 @@ import { verversEigenaar } from "./users.js";
 import { notitieHerhaalRoutes } from "./taken/herhaal.js";
 import { versieRoutes } from "./bestanden/versieRoutes.js";
 import { kennisPaginas, ocmRoutes } from "./verbonden/buiten.js";
+import { fotosUit } from "./verbonden/fotos.js";
+import { mappenDav } from "./verbonden/mappen.js";
+import { kentSleutel } from "./verbonden/slot.js";
 import { verbondenRoutes } from "./verbonden/routes.js";
 import { urenSamenRoutes } from "./werk/samenRoutes.js";
 import { authRoutes } from "./inloggen/routes.js";
@@ -205,7 +208,7 @@ export async function buildApp() {
   const eigenaarTimer = setInterval(() => { try { verversEigenaar(); } catch { /* database even dicht */ } }, 5_000);
   eigenaarTimer.unref(); app.addHook("onClose", async () => { clearInterval(eigenaarTimer); });
   installBezoeker(app);
-  installBlokkade(app, (req) => tokenUser(tokenFrom(req)) !== null || vindSleutel(tokenFrom(req)) !== null);
+  installBlokkade(app, (req) => tokenUser(tokenFrom(req)) !== null || vindSleutel(tokenFrom(req)) !== null || kentSleutel(req));
 
   // Cluster: API-verzoeken op een niet-leider gaan door naar de leider.
   app.addHook("onRequest", async (req, reply) => {
@@ -240,7 +243,7 @@ export async function buildApp() {
 
   // Een computer probeert een groot bestand niet vanzelf opnieuw: daar wachten we langer tot de tweede kopie er staat.
   const confirmed = async (url: string) => {
-    for (const until = Date.now() + (url.startsWith("/dav/files") ? 45_000 : 0); ;) {
+    for (const until = Date.now() + (/^\/(dav\/files|ocm\/dav)/.test(url) ? 45_000 : 0); ;) {
       if (await runtime.waitDurable()) return true;
       if (Date.now() >= until || !runtime.isLeader()) return false;
       await new Promise((r) => setTimeout(r, 500));
@@ -330,7 +333,7 @@ export async function buildApp() {
   await app.register(async (s) => samenRoutes(s)); await app.register(teamRoutes); await app.register(vragenlijstRoutes); await app.register(async (s) => papierRoutes(s)); await app.register(setsRoutes); await app.register(bedrijfInrichtRoutes);
   await app.register(async (s) => snoozeRoutes(s));
   await app.register(async (s) => inviteRoutes(s));
-  await app.register(async (s) => sharingRoutes(s)); await app.register(async (s) => verbondenRoutes(s)); await app.register(ocmRoutes); await app.register(kennisPaginas);
+  await app.register(async (s) => sharingRoutes(s)); await app.register(async (s) => verbondenRoutes(s)); await app.register(ocmRoutes); await app.register(mappenDav); await app.register(fotosUit); await app.register(kennisPaginas);
   await app.register(async (s) => filterRoutes(s));
   await app.register(async (s) => contactRoutes(s));
   await app.register(async (s) => adresboekRoutes(s)); await app.register(async (s) => dubbelRoutes(s)); await app.register(async (s) => contactFotoRoutes(s)); await app.register(async (s) => telefoonContactRoutes(s)); await app.register(async (s) => contactLijstRoutes(s));

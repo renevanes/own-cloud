@@ -13,7 +13,8 @@ export function createPhotoTools({ api, esc, show }, delen) {
   }
   let current, polling;
   async function annotate(p) {
-    current = p.id; clearTimeout(polling); annotations.textContent = "Laden…";
+    current = p.id; clearTimeout(polling); if (p.van) return delen.cloudalbums.onder(p, annotations);
+    annotations.textContent = "Laden…";
     try {
       const a = await api(`/api/photos/${p.id}/annotations`); if (current !== p.id) return;
       document.querySelector("#pvFav").hidden = !a.canEdit; document.querySelector("#pvDelete").hidden = !a.canEdit; document.querySelector("#pvBewerk").hidden = !a.canEdit || !!p.is_video;

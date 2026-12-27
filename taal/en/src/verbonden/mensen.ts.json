@@ -1,6 +1,5 @@
 {
  "Delen met andere clouds": "Sharing with other clouds",
- "Agenda's en takenlijsten delen met iemand die een eigen cloud heeft. Staat dit uit, dan stopt ook wat er al gedeeld is, tot je het weer aanzet.": "Sharing calendars and task lists with someone who has their own cloud. When this is off, what is already shared stops too, until you turn it back on.",
  "Iemand met een eigen cloud leerde je kennen, deelt iets met je, doet mee of stopt.": "Someone with their own cloud connected with you, shares something with you, joins or stops.",
  "Kijk bij Andere clouds wat er gedeeld is.": "See what is shared under Other clouds.",
  "Klopt er iets niet, verwijder diegene daar dan.": "If something is wrong, remove that person there.",
@@ -19,5 +18,6 @@
  "Kennismaken lukte niet. Probeer het later opnieuw.": "Connecting did not work. Try again later.",
  "Op het nieuwe adres staat een andere sleutel": "The new address has a different key",
  "Kennisgemaakt met een andere cloud": "Connected with another cloud",
- "Verbinding met een andere cloud verbroken": "Disconnected from another cloud"
+ "Verbinding met een andere cloud verbroken": "Disconnected from another cloud",
+ "Met Nextcloud kun je alleen mappen en bestanden delen": "With Nextcloud you can only share folders and files"
 }

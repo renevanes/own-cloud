@@ -46,7 +46,7 @@ export function koppelingRoutes(app: FastifyInstance) {
   });
   const eigen = (req: FastifyRequest<{ Params: { id: string } }>) => {
     const r = db.prepare("SELECT * FROM koppelingen WHERE id = ? AND user_id = ?").get(req.params.id, uid(req)) as Rij | undefined, d = r && dienst(r.dienst);
-    if (!r || !d) throw fout("Deze koppeling bestaat niet meer", 404);
+    if (!r || !d || d.verborgen) throw fout("Deze koppeling bestaat niet meer", 404);
     return { r, d };
   };
   const toon = (r: Rij, me: number) => {
@@ -71,19 +71,19 @@ export function koppelingRoutes(app: FastifyInstance) {
     const me = uid(req), taal = taalVan(req), zeg = (s: string) => vertaalBericht(taal, s, { los: true });
     return {
       bedrijven: meerZaken(me).map(({ id, naam }) => ({ id, naam })), reden: blocked(), terug: terugAdres(req), eigenaar: me === OWNER_ID,
-      diensten: alleDiensten().map((d) => ({ id: d.id, soort: d.soort, naam: zeg(d.naam), uitleg: zeg(d.uitleg), site: d.site ?? null, stappen: (d.stappen ?? []).map(zeg), inloggen: !!d.oauth && !d.app, app: !!d.app, direct: d.inloggen?.velden ?? null, zelfde: !!zelfdeApp(d, me), samen: !!d.familie, familie: d.familie ?? null, knop: knopVoor(d), elders: !!d.elders, alleenJij: !!d.alleenJij, velden: d.velden.map((v) => ({ ...v, naam: zeg(v.naam), uitleg: v.uitleg ? zeg(v.uitleg) : "" })) })),
-      koppelingen: rijenVan(me).filter((r) => dienst(r.dienst)).map((r) => toon(r, me)),
+      diensten: alleDiensten().filter((d) => !d.verborgen).map((d) => ({ id: d.id, soort: d.soort, naam: zeg(d.naam), uitleg: zeg(d.uitleg), site: d.site ?? null, stappen: (d.stappen ?? []).map(zeg), inloggen: !!d.oauth && !d.app, app: !!d.app, direct: d.inloggen?.velden ?? null, zelfde: !!zelfdeApp(d, me), samen: !!d.familie, familie: d.familie ?? null, knop: knopVoor(d), elders: !!d.elders, alleenJij: !!d.alleenJij, velden: d.velden.map((v) => ({ ...v, naam: zeg(v.naam), uitleg: v.uitleg ? zeg(v.uitleg) : "" })) })),
+      koppelingen: rijenVan(me).filter((r) => { const d = dienst(r.dienst); return d && !d.verborgen; }).map((r) => toon(r, me)),
     };
   });
 
   const velden = { type: "object", additionalProperties: string(4000), maxProperties: 20 }, naam = string(80), gedeeld = { type: "boolean" }, bedrijf = integer(1);
   app.post<{ Body: { dienst: string; naam?: string; velden: Velden; zelfde?: boolean; inloggen?: boolean; gedeeld?: boolean; bedrijf?: number } }>("/api/koppelingen", { schema: { body: object({ dienst: string(40), naam, velden, zelfde: { type: "boolean" }, inloggen: { type: "boolean" }, gedeeld, bedrijf }, ["dienst", "velden"]) } }, async (req) => {
     const d = dienst(req.body.dienst), me = uid(req);
-    if (!d) throw fout("Deze dienst kennen we niet", 404);
+    if (!d || d.verborgen) throw fout("Deze dienst kennen we niet", 404);
     const via = !!req.body.inloggen && !!d.inloggen, later = !!d.oauth || via;
     if ((d.functie && runtime.featureMissing(d.functie)) || ((d.app || via) && runtime.featureMissing(INLOGGEN_FEATURE))) throw fout("Je servers worden nog bijgewerkt. Dit kan zodra alle dataservers de nieuwste versie draaien.", 409);
     const deel = delen(req, d, req.body.gedeeld), al = req.body.zelfde ? zelfdeApp(d, me) : undefined;
-    if ((db.prepare("SELECT COUNT(*) FROM koppelingen WHERE user_id = ?").pluck().get(me) as number) >= MAX) throw fout(`Je kunt hooguit ${MAX} koppelingen maken`);
+    if (rijenVan(me).filter((r) => r.user_id === me && !dienst(r.dienst)?.verborgen).length >= MAX) throw fout(`Je kunt hooguit ${MAX} koppelingen maken`);
     const id = crypto.randomUUID(), v: Velden = al?._via ? al : { ...lees(d, req.body.velden, al, via ? d.inloggen!.velden : undefined), ...(via ? { _via: "inloggen" } : {}) };
     if (d.app && v.id !== appNummer(d.app) && me !== OWNER_ID) throw fout("Inloggen bij deze dienst kan nog niet in jouw cloud. Vraag het de eigenaar.", 403);
     // Kan er niet worden ingelogd, dan blijft er ook niets half staan.
