@@ -1,4 +1,7 @@
 {
   "Veilig openen": "Safe opening",
-  "Plak een link uit een bericht en zie of hij te vertrouwen lijkt, voordat je hem opent.": "Paste a link from a message and see whether it looks trustworthy before you open it."
+  "Plak een link uit een bericht en zie of hij te vertrouwen lijkt, voordat je hem opent.": "Paste a link from a message and see whether it looks trustworthy before you open it.",
+  "Zien of een adres op een bekend merk lijkt": "See whether an address imitates a well-known brand",
+  "Zien waar een korte link echt heen gaat": "See where a short link really goes",
+  "Het nakijken gebeurt op je eigen toestel. Alleen om te zien waar een link heen gaat, vraagt je cloud hem op.": "Checking happens on your own device. Only to see where a link goes does your cloud request it."
 }

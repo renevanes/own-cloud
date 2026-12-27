@@ -7,8 +7,8 @@ import { kort } from "./sleutels.js";
  * bij; het stuurt berichten, en hieronder staat wat daarmee gebeurt. Elk verzoek gaat met X-App naar de server, en die kijkt wat
  * deze app mag. Wat hier staat hoeft dus niet te vertrouwen wat er binnenkomt.
  */
-export function createApps({ api, esc, section, me }, indeling) {
-  const root = section("apps", "Apps van anderen"), dialog = document.createElement("dialog"), venster = document.createElement("dialog");
+export function createApps({ api, esc, me }, indeling) {
+  const root = document.querySelector("#meerAnderen"), dialog = document.createElement("dialog"), venster = document.createElement("dialog");
   dialog.className = "dlg"; dialog.id = "appDlg"; venster.className = "dlg app-venster"; venster.id = "appVenster"; document.body.append(dialog, venster);
   let data = null, bezig = null; // bezig = de app die open is
   const $ = (s) => dialog.querySelector(s);
@@ -16,7 +16,7 @@ export function createApps({ api, esc, section, me }, indeling) {
   const label = (u) => (u.proef ? ' <span class="pill">Proef</span>' : "") + (u.lijst ? "" : ' <span class="pill">Privé</span>');
   const rij = (u, knop, sub) => `<li><button type="button" class="meer-row" ${knop}>${icoon("pakket")}<span class="grow">${esc(u.naam)}${label(u)}<small>${esc(sub)}</small></span>${icoon("rechts", "chev")}</button>`;
   function teken(tekst = "") {
-    // Ze staan ook onder Meer en kunnen in de balk (features/indeling.js).
+    // Ze staan bij je apps op Meer en kunnen in de balk (features/indeling.js).
     me().apps = data.mijn.filter((u) => u.werkt).map(({ nr, naam }) => ({ nr, naam })); indeling().opnieuw();
     const heb = new Set(data.mijn.map((u) => u.id)), over = data.lijst.filter((u) => !heb.has(u.id));
     root.innerHTML = `<h2>Apps van anderen</h2><p class="muted">Kleine apps die anderen maakten. Ze draaien in een afgesloten venster en kunnen alleen bij wat jij toestaat.</p><p class="form-msg ok" role="status">${esc(tekst)}</p>
@@ -91,7 +91,7 @@ export function createApps({ api, esc, section, me }, indeling) {
   // ───────── Openen ─────────
 
   /** Iets laten weten: op dit scherm, of als melding als je de app vanuit de balk of Meer opende. */
-  const zeg = (tekst) => (root.hidden ? melding(tekst) : teken(tekst));
+  const zeg = (tekst) => (root.offsetParent ? teken(tekst) : melding(tekst));
   async function start(nr) {
     try { data = await api("/api/apps"); teken(); } catch (err) { return melding(err.message); }
     const u = data.mijn.find((x) => x.nr === nr); if (!u) return melding("Deze app bestaat niet meer");
@@ -152,12 +152,11 @@ export function createApps({ api, esc, section, me }, indeling) {
     } catch (err) { terug({ fout: { message: err.message, status: err.status ?? 0 } }); }
   });
 
-  return { start, async show(naam) {
-    if (naam !== "apps") return;
+  return { start, async show() {
     if (!data) root.innerHTML = '<h2>Apps van anderen</h2><p class="muted">Laden…</p>';
     try { data = await api("/api/apps"); teken(); } catch (err) { root.innerHTML = `<h2>Apps van anderen</h2><p class="error">${esc(err.message)}</p>`; }
   } };
 }
 
 /** Hoe dit onderdeel in de app komt: zie index.js. */
-export const onderdeel = { maak: (c, delen) => createApps(c, () => delen.indeling), instellingen: (d, naam) => d.show(naam) };
+export const onderdeel = { maak: (c, delen) => createApps(c, () => delen.indeling) };

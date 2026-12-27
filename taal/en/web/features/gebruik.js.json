@@ -6,9 +6,10 @@
  "Zelfstandige": "Self-employed",
  "Werk en privé, met klanten en uren.": "Work and private, with customers and hours.",
  "Samen met collega's.": "Together with colleagues.",
- "Dit zit niet in je pakket.": "This is not in your plan.",
- "Wat uit staat, ziet niemand in je cloud.": "Nobody in your cloud sees what is turned off.",
- "Je keuze zet de onderdelen aan die erbij horen. Later wijzigen kan altijd; er gaat niets weg.": "Your choice turns on the parts that go with it. You can always change it later; nothing is lost.",
  "Soort gebruik": "Type of use",
- "Onderdelen": "Parts"
+ "Onderdelen": "Parts",
+ "Nu staat aan: {0}.": "Now on: {0}.",
+ "{0}<a>Apps kiezen bij Meer</a>": "{0}<a>Choose apps under More</a>",
+ "Je keuze zet de apps aan die erbij horen. Later wijzigen kan altijd; er gaat niets weg.": "Your choice turns on the apps that go with it. You can always change it later; nothing is deleted.",
+ "Ook proefapps bij Meer": "Show trial apps under More too"
 }

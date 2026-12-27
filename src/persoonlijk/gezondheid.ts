@@ -14,7 +14,10 @@ import { meld, registreerSoort } from "../meldingen/index.js";
 import { bak, beschermd, blocked, gebruikersMet, instellingen } from "./bak.js";
 
 const eigen = { voor: [], label: "prive", pakket: "persoonlijk", scherm: true } as const;
-registreerOnderdeel({ id: "checkin", naam: "Check-in", uitleg: "Elke dag in één tik hoe het gaat, en later terugkijken. Staat versleuteld in je Kluis.", icoon: "gezond", ...eigen });
+registreerOnderdeel({ id: "checkin", naam: "Check-in", uitleg: "Elke dag in één tik hoe het gaat, en later terugkijken.", icoon: "gezond", ...eigen,
+  kan: ["Zelf de vragen en de tijden kiezen", "Terugkijken over een langere tijd"],
+  gegevens: "Staat versleuteld in je Kluis. Alleen jij kunt het lezen.",
+});
 registreerSoort({ id: "checkin.moment", onderdeel: "persoonlijk", deel: "checkin", naam: "Tijd voor je check-in", uitleg: "Op de tijden die je in de Kluis koos.", standaard: { belang: "gewoon" }, direct: true });
 
 /** dagen: 1 = maandag tot 7 = zondag, of maanddag: 1 tot 31 (31 is in een korte maand de laatste dag). */

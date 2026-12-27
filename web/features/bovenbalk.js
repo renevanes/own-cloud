@@ -1,6 +1,6 @@
 /**
  * De kop bovenaan elk scherm op de telefoon: links waar je bent, rechts verversen, zoeken en meldingen. De titel is de naam
- * van de knop in de balk, en bij Instellingen het kopje van het onderdeel. Staat dezelfde titel nog eens op het scherm zelf,
+ * van de knop in de balk, en een laag dieper bij Instellingen of Meer het kopje van dat scherm. Staat dezelfde titel nog eens op het scherm zelf,
  * dan krijgt die de klasse `dubbel` en is hij op de telefoon niet te zien (shared/bovenbalk.css).
  */
 function maak() {
@@ -15,16 +15,16 @@ function maak() {
 
   function bij() {
     if (!tab) return;
-    const sec = tab === "instellingen" ? instellingen.querySelector(".settings-sec:not([hidden])") : null, diep = !!sec && sec.dataset.sec !== "meer";
-    const kop = diep ? sec.querySelector(":scope > h2, :scope > .sec-head h2") : [...$(`#tab-${tab}`).querySelectorAll(":scope > h2, .files-head h2, .deel h2, .deel-bericht h2")].find((h) => !h.closest("[hidden]"));
-    const naam = diep ? tekst(kop) || tekst($(`#settingsNav a[data-sec="${sec.dataset.sec}"]`)) : tab === "deel" ? tekst(kop) : tekst($(`.tabs [data-tab="${tab}"] span`));
+    const sec = tab === "instellingen" ? instellingen.querySelector(".settings-sec:not([hidden])") : null, diep = sec ? sec.dataset.sec !== "begin" : tab === "meer" && $("#meerThuis").hidden;
+    const kop = sec ? sec.querySelector(":scope > h2, :scope > .sec-head h2") : [...$(`#tab-${tab}`).querySelectorAll(":scope > h2, .files-head h2, .deel h2, .deel-bericht h2, .meer-deel > h2")].find((h) => !h.closest("[hidden]"));
+    const naam = sec && diep ? tekst(kop) || tekst($(`#settingsNav a[data-sec="${sec.dataset.sec}"]`)) : tab === "deel" || diep && kop ? tekst(kop) : tekst($(`.tabs [data-tab="${tab}"] span`));
     if (titel.textContent !== naam) { titel.textContent = naam; past(); }
     kop?.classList.toggle("dubbel", tekst(kop) === naam);
     terug.hidden = !diep;
   }
   // Een onderdeel tekent zijn kopje soms pas later, en in een map of de prullenbak verandert het.
   const kijker = new MutationObserver(bij);
-  for (const el of [instellingen, $("#tab-deel"), $("#filesTitle"), $("#notesTitle"), $("#thuisTitel"), $("#werkTitel")]) kijker.observe(el, { childList: true, subtree: true, characterData: true });
+  for (const el of [instellingen, $("#tab-deel"), $("#tab-meer"), $("#filesTitle"), $("#notesTitle"), $("#thuisTitel"), $("#werkTitel")]) kijker.observe(el, { childList: true, subtree: true, characterData: true });
 
   return { open(naam) { tab = naam; bij(); } };
 }

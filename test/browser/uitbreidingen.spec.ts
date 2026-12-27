@@ -14,14 +14,12 @@ test.beforeEach(async ({ context, page, request }) => {
 test.afterEach(() => expect(fouten).toEqual([]));
 
 test("een uitbreiding aanzetten: pas dan is er een knop, en pas bij openen wordt hij geladen", async ({ page }) => {
-  await page.locator('.tabs [data-tab="instellingen"]').click(); await expect(page.locator('#meerList a[href="#deel/proefscherm"]')).toHaveCount(0);
-  await page.locator('#meerList a[href="#instellingen/uitbreidingen"]').click();
-  const root = page.locator('.settings-sec[data-sec="uitbreidingen"]'), schakel = root.locator('[data-deel="proefscherm"]');
-  await root.locator('[data-pakket="luisteren"]').click(); await expect(root).toContainText("Proef"); await expect(schakel).not.toBeChecked();
-  await schakel.check(); await expect(root.locator('a[href="#deel/proefscherm"]')).toBeVisible(); await expect(schakel).toBeFocused();
+  const open = page.locator('#meerList .menu-apps a[href="#deel/proefscherm"]'), rij = page.locator('#meerList [data-id="proefscherm"]');
+  await page.locator('.tabs [data-tab="meer"]').click(); await page.locator('#meerList [data-soort="luisteren"]').click(); await expect(rij).toContainText("Proef"); await expect(open).toHaveCount(0);
+  await rij.getByRole("button", { name: "Proefscherm toevoegen" }).click(); await expect(open).toBeVisible(); await expect(rij.getByRole("link", { name: "Proefscherm openen" })).toBeFocused();
   if (process.env.SCHERM) await page.screenshot({ path: `${process.env.SCHERM}/uitbreidingen.png` });
   expect(gevraagd).toEqual([]);
-  await page.locator('.tabs [data-tab="instellingen"]').click(); await page.locator('#meerList a[href="#deel/proefscherm"]').click();
+  await open.click();
   const deel = page.locator('[data-deel="proefscherm"].deel'); await expect(deel).toContainText("Open:"); await expect(deel.locator("p")).toHaveCSS("color", "rgb(1, 2, 3)");
   await expect(page.locator("#schermTitel")).toHaveText("Proefscherm"); expect(gevraagd.sort()).toEqual(["css", "js"]);
   await page.evaluate(() => { location.hash = "deel/proefscherm/een/twee"; }); await expect(deel).toContainText("Open: een/twee");
@@ -30,10 +28,12 @@ test("een uitbreiding aanzetten: pas dan is er een knop, en pas bij openen wordt
   await page.goto("/#deel/proefscherm/direct"); await page.reload(); await expect(deel).toContainText("Open: direct");
 });
 
-test("wat uit staat opent niet, en proefonderdelen kun je verbergen", async ({ page }) => {
-  await page.evaluate(() => { location.hash = "deel/proefscherm"; }); await expect(page.locator("#tab-deel")).toContainText("staat uit");
+test("wat uit staat opent niet: je komt op de pagina van die app, en proefapps kun je verbergen", async ({ page }) => {
+  await page.evaluate(() => { location.hash = "deel/proefscherm"; }); await expect(page).toHaveURL(/#meer\/proefscherm$/); await expect(page.locator("#meerApp h2")).toHaveText("Proefscherm");
   expect(gevraagd).toEqual([]);
-  await page.locator('#tab-deel a[href="#instellingen/uitbreidingen"]').click();
-  const root = page.locator('.settings-sec[data-sec="uitbreidingen"]'); await expect(root.locator('[data-pakket="luisteren"]')).toBeVisible();
-  await root.locator("[data-proef]").uncheck(); await expect(root.locator('[data-pakket="luisteren"]')).toHaveCount(0); await root.locator('[data-blad="1"]').click(); await expect(root).toContainText("Proefgeheim");
+  await page.locator('.tabs [data-tab="meer"]').click(); const soort = page.locator('#meerList [data-soort="luisteren"]'); await soort.click(); await expect(page.locator('#meerList [data-id="proefscherm"]')).toBeVisible();
+  // Proefapps laat je weg bij Soort gebruik.
+  await page.evaluate(() => { location.hash = "instellingen/gebruik"; }); const proef = page.locator('.settings-sec[data-sec="gebruik"] [data-proef]'); await proef.uncheck(); await expect(proef).toBeFocused();
+  await page.locator('.tabs [data-tab="meer"]').click(); await expect(page.locator("#meerList .winkel li").first()).toBeVisible(); await expect(soort).toHaveCount(0); await expect(page.locator('#meerList [data-id="proefscherm"]')).toHaveCount(0);
+  await page.locator("#meerZoek").fill("proefgeheim"); await expect(page.locator("#meerList [data-id]")).toHaveCount(1); await expect(page.locator("#meerList [data-id]")).toContainText("Proefgeheim");
 });

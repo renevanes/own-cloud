@@ -14,10 +14,12 @@ function maak({ api, esc, section }, delen) {
   let stappen = null;
 
   const zin = (s) => [s.groep, s.nu ?? (s.stand === "open" ? s.uitleg : "Bekeken")].filter(Boolean).join(": ");
+  /** Een scherm van Instellingen, of je apps bij Meer. */
+  const adres = (naar) => esc(naar === "meer" ? "#meer" : `#instellingen/${naar}`);
   const af = (s) => s.stand === "klaar" && !s.uit;
   function rij(s) {
     const vast = s.stand === "vast", in_ = `<span class="tegel${af(s) ? " klaar" : ""}">${icoon(af(s) ? "vink" : vast ? "slot" : s.icoon)}</span><span class="grow">${esc(s.titel)}<small>${esc(zin(s))}</small>${vast ? `<small>${DOOR[s.door]}</small>` : ""}</span>`;
-    return `<li data-stap="${esc(s.id)}" data-stand="${s.stand}">${vast ? `<div class="meer-row">${in_}</div>` : s.keuzes ? `<button type="button" class="meer-row" data-kies>${in_}${icoon("rechts", "chev")}</button>` : `<a class="meer-row" href="#instellingen/${esc(s.naar)}" data-naar>${in_}${icoon("rechts", "chev")}</a>`}</li>`;
+    return `<li data-stap="${esc(s.id)}" data-stand="${s.stand}">${vast ? `<div class="meer-row">${in_}</div>` : s.keuzes ? `<button type="button" class="meer-row" data-kies>${in_}${icoon("rechts", "chev")}</button>` : `<a class="meer-row" href="${adres(s.naar)}" data-naar>${in_}${icoon("rechts", "chev")}</a>`}</li>`;
   }
   function teken() {
     const vast = stappen.filter((s) => s.stand === "vast"), kan = stappen.filter((s) => s.stand !== "vast"), klaar = kan.filter((s) => s.stand === "klaar").length;
@@ -42,7 +44,7 @@ function maak({ api, esc, section }, delen) {
     const d = document.createElement("dialog"); d.className = "dlg"; document.body.append(d); d.onclose = () => d.remove();
     d.innerHTML = `<form><h3>${esc(s.titel)}</h3><p class="muted">${esc(s.uitleg)}</p>
       ${s.keuzes.map((k, i) => `<label class="check"><input type="radio" name="keuze" value="${i}" ${k.id === s.gekozen ? "checked" : ""} required><span>${esc(k.naam)}</span></label>`).join("")}
-      ${s.naar ? `<p><a class="stel-meer" href="#instellingen/${esc(s.naar)}" data-meer>Meer hierover instellen</a></p>` : ""}
+      ${s.naar ? `<p><a class="stel-meer" href="${adres(s.naar)}" data-meer>Meer hierover instellen</a></p>` : ""}
       <p class="error" role="alert"></p><div class="row"><span class="grow"></span><button type="button" class="ghost" data-dicht>Annuleren</button><button class="primary">Opslaan</button></div></form>`;
     const form = d.querySelector("form"), knop = d.querySelector(".primary");
     d.querySelector("[data-dicht]").onclick = () => d.close();

@@ -14,7 +14,7 @@ test("telefoon: het icoon staat op elk scherm, vrij van andere knoppen", async (
   for (let i = 0; i < 14; i++) { await request.post("/__test/mail", { data: { subject: `Bericht ${i}` } }); await request.post("/api/taken", { headers: hoofd, data: { titel: `Taak ${i}` } }); await request.post("/api/notities", { headers: hoofd, data: { titel: `Notitie ${i}`, tekst: "x" } }); await request.post("/api/contacts", { headers: hoofd, data: { name: `Naam ${i}`, email: `n${i}@x.test` } }); await request.post("/api/bestanden/map", { headers: hoofd, data: { naam: `Map ${i}` } }); }
   await open(page, "vandaag");
   const mis: string[] = [];
-  for (const hash of ["vandaag", "mail", "agenda", "fotos", "bestanden", "taken", "notities", "contacten", "meldingen", "zoeken", "instellingen/meer", "instellingen/assistent", "instellingen/beveiliging"]) {
+  for (const hash of ["vandaag", "mail", "agenda", "fotos", "bestanden", "taken", "notities", "contacten", "meldingen", "zoeken", "meer", "instellingen", "instellingen/assistent", "instellingen/beveiliging"]) {
     await page.evaluate((h) => { location.hash = `#${h}`; }, hash); await page.waitForTimeout(350);
     if (hash === "zoeken") await page.evaluate(() => (document.activeElement as HTMLElement).blur());
     await expect(knop(page), hash).toBeVisible(); await foto(page, `z-${hash.replace("/", "-")}`);

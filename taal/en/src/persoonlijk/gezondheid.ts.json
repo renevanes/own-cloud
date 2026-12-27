@@ -1,7 +1,10 @@
 {
   "Check-in": "Check-in",
-  "Elke dag in één tik hoe het gaat, en later terugkijken. Staat versleuteld in je Kluis.": "One tap a day for how you are doing, and look back later. Stored encrypted in your Vault.",
+  "Elke dag in één tik hoe het gaat, en later terugkijken.": "One tap a day for how you are doing, and look back later.",
   "Tijd voor je check-in": "Time for your check-in",
   "Op de tijden die je in de Kluis koos.": "At the times you chose in the Vault.",
-  "Open je Kluis om hem in te vullen.": "Open your Vault to fill it in."
+  "Open je Kluis om hem in te vullen.": "Open your Vault to fill it in.",
+  "Zelf de vragen en de tijden kiezen": "Choose the questions and times yourself",
+  "Terugkijken over een langere tijd": "Look back over a longer time",
+  "Staat versleuteld in je Kluis. Alleen jij kunt het lezen.": "Stored encrypted in your Vault. Only you can read it."
 }

@@ -35,7 +35,7 @@ eigenaar het met zijn wachtwoord aanzet. De database bewaart alleen een hash van
 
 ## Methoden en sleutels
 
-Dit staat ook in de app, bij Meer, Versleuteling (`web/features/versleuteling.js`). Verandert er iets, pas dan beide aan. Er is met opzet geen
+Dit staat ook in de app, bij Instellingen, Versleuteling (`web/features/versleuteling.js`). Verandert er iets, pas dan beide aan. Er is met opzet geen
 keuze in het algoritme: iedereen krijgt hetzelfde, en wat zwakker blijkt wordt voor iedereen beter.
 
 | Waar | Methode |
@@ -122,7 +122,7 @@ vereist een aparte productkeuze voor deze functies; alleen de kluis werkt zo.
 
 ## Wie er inlogt en wie er aanklopt
 
-Elke gebruiker heeft een eigen beveiligingslogboek (*Meer → Veiligheidscheck*, `src/security/logboek.ts`): inloggen, mislukte
+Elke gebruiker heeft een eigen beveiligingslogboek (*Instellingen → Veiligheidscheck*, `src/security/logboek.ts`): inloggen, mislukte
 pogingen, en wijzigingen aan wachtwoord, tweede stap, passkeys en app-wachtwoorden. Geprobeerde wachtwoorden staan er nooit in.
 Regels verdwijnen na 180 dagen. Een nieuw apparaat of een nieuw netwerk geeft een bericht in het eigen postvak; dat gaat nooit
 naar buiten.

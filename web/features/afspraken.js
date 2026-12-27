@@ -6,7 +6,7 @@ import { icoon } from "/shared/iconen.js";
 import { oneOpen, phoneScreen } from "./fold.js";
 
 const LAAG = { dienst: "je aanbieder", cloud: "de eigenaar van de cloud", groep: "een groep waar je in zit" };
-/** Een onderdeel (Uitbreidingen) staat aan of uit; iets anders mag of mag niet, of is ja of nee. */
+/** Een app (bij Meer) staat aan of uit; iets anders mag of mag niet, of is ja of nee. */
 const WOORD = [["Mag", "Mag niet"], ["Aan", "Uit"], ["Ja", "Nee"]], JA_NEE = ["tweede-stap", "vrij-bezet"];
 const heet = (i, w) => (i.keuzes ? i.keuzes.find(([k]) => k === w)?.[1] ?? String(w) : i.soort === "aan" ? WOORD[i.elders ? 1 : JA_NEE.includes(i.id) ? 2 : 0][w ? 0 : 1] : String(w));
 /** Het veld waarin je kiest wat het wordt. */
@@ -36,7 +36,7 @@ export function regelLijst(plek, { api, esc }, pad, laag, gegevens, na) {
         <label>Regel<select name="stand"><option value="vrij">Geen regel</option><option value="voor" ${nu?.stand === "voor" ? "selected" : ""}>Vooraf ingevuld, afwijken mag</option><option value="verplicht" ${nu?.stand === "verplicht" ? "selected" : ""}>Verplicht voor iedereen</option></select></label>
         <label data-waarde>Wat geldt er?${veld(esc, i, nu?.waarde ?? basis)}</label><p class="error" role="alert"></p><div class="row"><span class="grow"></span><button class="primary">Opslaan</button></div></form>`}</details>`;
   };
-  /** Een onderwerp, met rechts hoeveel regels er gelden. Uitbreidingen staan daarbinnen nog eens per pakket. */
+  /** Een onderwerp, met rechts hoeveel regels er gelden. Apps staan daarbinnen nog eens per soort. */
   const vak = (titel, l) => {
     const n = l.filter((i) => i[laag] || vastDoor(i)).length, los = l.filter((i) => !i.pakket), pakketten = [...new Set(l.flatMap((i) => i.pakket ?? []))].sort();
     const binnen = los.map(rij).join("") + pakketten.map((p) => vak(p, l.filter((i) => i.pakket === p).map((i) => ({ ...i, pakket: null })))).join("");

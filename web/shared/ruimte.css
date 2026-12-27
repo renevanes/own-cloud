@@ -5,7 +5,7 @@
 .foto-over { margin: 0 0 10px; }
 .files-head #taskView { width: auto; }
 @media (max-width: 900px) {
-  /* Problemen met je cloud: de balk staat op Vandaag, de rode stip bij Meer blijft overal. */
+  /* Problemen met je cloud: de balk staat op Vandaag, de rode stip op het tandwiel blijft overal. */
   #app:has(> #tab-vandaag[hidden]) > #healthBanner { display: none; }
 
   /* Een open notitie krijgt het hele scherm; Terug staat erboven. */
@@ -61,5 +61,5 @@
   .settings { padding-top: 4px; gap: 4px; }
   .settings .sec-back { margin-bottom: 0; }
   .settings .sec-head { margin-bottom: 10px; }
-  .settings-sec[data-sec="meer"] { padding-top: 8px; }
+  .settings-sec[data-sec="begin"] { padding-top: 8px; }
 }

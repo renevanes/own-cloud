@@ -15,8 +15,6 @@
  "De tweede stap staat aan": "The second step is on",
  "De tweede stap is hier verplicht": "The second step is required here",
  "De tweede stap staat uit": "The second step is off",
- "Extra onderdelen": "Extra features",
- "Zet aan wat je gebruikt; de rest blijft uit beeld.": "Turn on what you use; the rest stays out of sight.",
  "Alleen": "On my own",
  "Zelfstandige": "Self-employed",
  "Waarvoor je je cloud gebruikt": "What you use your cloud for",
@@ -35,5 +33,8 @@
  "Thema": "Theme",
  "Kleuren, hoeken en letters, op al je apparaten.": "Colours, corners and font, on all your devices.",
  "Taal en weergave": "Language and display",
- "Licht of donker, tekstgrootte en taal.": "Light or dark, text size and language."
+ "Licht of donker, tekstgrootte en taal.": "Light or dark, text size and language.",
+ "Je apps": "Your apps",
+ "Voeg bij Meer toe wat je gebruikt; de rest blijft uit beeld.": "Under More, add what you use; the rest stays out of sight.",
+ "Dan staan de apps aan die bij je passen.": "Then the apps that suit you are on."
 }

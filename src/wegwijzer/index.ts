@@ -15,7 +15,7 @@ import { BASIS, TALEN, vertaalBestand } from "../taal/index.js";
 import { heeftRecht } from "../rollen/index.js";
 import { getUser } from "../users.js";
 import { GAT, Lezer, OF, regels, type Als, type Ruw } from "./lezen.js";
-import { alleOnderdelen, onderdelenAan, staatUit } from "../gebruik/index.js";
+import { alleOnderdelen, keuzeVoor, onderdelenAan, staatUit } from "../gebruik/index.js";
 import { HULP, ZELFDE } from "./hulp.js";
 import { plat } from "../plat.js";
 
@@ -23,19 +23,19 @@ const WEB = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../../we
 
 export interface Wijzer {
   soort: Ruw["soort"] | "hulp"; naar: string; titel: string;
-  /** De weg erheen: "Meer", "Instellingen", "Meldingen", "Stille uren". */
+  /** De weg erheen: "Instellingen", "Meldingen", "Stille uren". */
   pad: string[];
   /** Wat het scherm moet openklappen en aanwijzen, van buiten naar binnen (web/features/wijzen.js). Andere namen staan elk op een nieuwe regel. */
   plek: string[];
   uitleg: string; als: Als[];
-  /** Alleen voor wie dit onderdeel aan heeft (src/gebruik). */
-  deel?: string;
+  /** Alleen voor wie dit onderdeel aan heeft (src/gebruik), of juist alleen zolang iemand het nog niet heeft. */
+  deel?: string; zonder?: string;
 }
 interface Woorden { titel: Set<string>; /** Andere woorden ervoor, die niet op het scherm staan. */ extra: Set<string>; plek: Set<string>; uitleg: Set<string>; /** De titel in elke taal, in losse woorden. */ titels: string[][] }
-export interface Kijker { eigenaar: boolean; kosten: boolean; logboek: boolean; app: boolean; taal: string; /** Foto's die laten zien wat er gezocht wordt (photos/inhoud). */ fotos?: number[]; /** Notities die over hetzelfde gaan (betekenis). */ notities?: number[]; /** Alleen wat in deze omgeving hoort (src/omgevingen). */ omgeving?: number; delen?: string[] }
+export interface Kijker { eigenaar: boolean; kosten: boolean; logboek: boolean; app: boolean; taal: string; /** Foto's die laten zien wat er gezocht wordt (photos/inhoud). */ fotos?: number[]; /** Notities die over hetzelfde gaan (betekenis). */ notities?: number[]; /** Alleen wat in deze omgeving hoort (src/omgevingen). */ omgeving?: number; delen?: string[]; /** De apps die iemand bij Meer kan toevoegen. */ kiesbaar?: string[] }
 export const kijker = (me: number, o: { taal?: string; app?: boolean; omgeving?: number } = {}): Kijker => {
   const eigenaar = !!getUser(me)?.owner;
-  return { eigenaar, kosten: heeftRecht(me, "kosten") || getSetting("cost_show_users") === "1", logboek: heeftRecht(me, "logboek"), app: !!o.app, omgeving: o.omgeving || undefined, delen: onderdelenAan(me), taal: o.taal && TALEN.includes(o.taal) ? o.taal : BASIS };
+  return { eigenaar, kosten: heeftRecht(me, "kosten") || getSetting("cost_show_users") === "1", logboek: heeftRecht(me, "logboek"), app: !!o.app, omgeving: o.omgeving || undefined, delen: onderdelenAan(me), kiesbaar: keuzeVoor(me).map((o) => o.id), taal: o.taal && TALEN.includes(o.taal) ? o.taal : BASIS };
 };
 
 /** Losse woorden; "back-up" telt als "backup", en in de lijst ook als "back" en "up". */
@@ -48,6 +48,8 @@ interface Taalversie { rauw: Ruw[]; tabs: Map<string, string>; nav: Map<string, 
 /** De indeling van het menu: web/shared/menu.js. */
 interface Regel { sec?: string; naar?: string; doe?: string; plek?: string; klik?: string; naam: string; sub?: string; als?: string[]; ook?: boolean }
 type Menu = Record<string, { naam: string; onder?: string; tab?: string; als?: string[]; regels: Regel[] }>;
+/** De pagina's onder Meer (web/features/meer.js) gaan over één app: die komen uit src/gebruik, en Apps van anderen staat in hulp.ts. */
+const APPS = ["meerApp", "meerAnderen"];
 /** In stappen, zodat het klaarzetten op de achtergrond de cloud niet ophoudt (`zetKlaar`). */
 function* lees(taal: string): Generator<void, Taalversie> {
   const bestand = (f: string) => { const p = path.join(WEB, f); return fs.existsSync(p) ? vertaalBestand(taal, `web/${f}`, fs.readFileSync(p, "utf8")) : null; };
@@ -61,11 +63,11 @@ function* lees(taal: string): Generator<void, Taalversie> {
     for (const s of lezer.schermen(f)) {
       if (s.sectie && s.naam) nav.set(s.sectie, s.naam);
       const [scherm, als] = s.sectie ? [`instellingen/${s.sectie}`, [] as Als[]] : ids.get(s.id ?? "") ?? ["", []];
-      if (scherm) rauw.push(...regels(s.html, scherm, undefined, als));
+      if (scherm && !APPS.includes(s.id ?? "")) rauw.push(...regels(s.html, scherm, undefined, als));
     }
   }
   const menu = lezer.gegevens("shared/menu.js", "MENU") as Menu;
-  for (const [id, m] of Object.entries(menu)) if (id !== "meer") nav.set(id, m.naam);
+  for (const [id, m] of Object.entries(menu)) if (id !== "begin") nav.set(id, m.naam);
   return { rauw, tabs, nav, navEigenaar, menu };
 }
 
@@ -81,14 +83,14 @@ function* maak(): Generator<void, Alles> {
   const talen = [...versies.keys()], lijst = new Map(talen.map((t) => [t, [] as Wijzer[]])), woorden: Woorden[] = [];
 
   // In het menu staat hoe een scherm heet, in welke lijst het staat en voor wie het is. Zelfde plek in elke taal: [lijst, nummer].
-  const MEER = "instellingen/meer", rij = new Map<string, [string, number]>();
+  const BEGIN = "instellingen/begin", rij = new Map<string, [string, number]>();
   for (const [id, m] of Object.entries(nl.menu)) m.regels.forEach((r, i) => { if (r.sec && !r.ook) rij.set(r.sec, [id, i]); });
   const eigen = (als: string[] = []) => als.filter((a): a is Als => ["eigenaar", "kosten", "logboek", "app", "browser"].includes(a));
   const alsKop = (v: Taalversie, scherm: string, kop: string) => [kop, ...(v.rauw.find((r) => r.scherm === scherm && r.soort === "kop" && r.titel === kop)?.anders ?? [])].join("\n");
-  /** De weg naar een lijst: "Meer", "Mijn cloud", "Mensen". Achter een tandwiel begint hij bij het onderdeel zelf. */
+  /** De weg naar een lijst: "Instellingen", "Mijn cloud", "Mensen". Achter een tandwiel begint hij bij het onderdeel zelf. */
   const lijstPad = (v: Taalversie, id: string): string[] => {
     const m = v.menu[id];
-    return id === "meer" ? [m.naam] : m.tab ? [v.tabs.get(m.tab) ?? m.tab, m.naam] : [...lijstPad(v, m.onder ?? "meer"), m.naam];
+    return id === "begin" ? [m.naam] : m.tab ? [v.tabs.get(m.tab) ?? m.tab, m.naam] : [...lijstPad(v, m.onder ?? "begin"), m.naam];
   };
   const lijstAls = (id: string): Als[] => { const m = nl.menu[id]; return [...eigen(m.als), ...(m.onder && id !== "nieuw" ? lijstAls(m.onder) : [])]; };
   const schermPad = (v: Taalversie, scherm: string): string[] => {
@@ -96,7 +98,7 @@ function* maak(): Generator<void, Alles> {
     if (!sec) return [v.tabs.get(scherm) ?? scherm];
     if (v.menu[sec]) return lijstPad(v, sec);
     const p = rij.get(sec);
-    return p ? [...lijstPad(v, p[0]), v.menu[p[0]].regels[p[1]].naam] : [...lijstPad(v, "meer"), v.nav.get(sec) ?? sec];
+    return p ? [...lijstPad(v, p[0]), v.menu[p[0]].regels[p[1]].naam] : [...lijstPad(v, "begin"), v.nav.get(sec) ?? sec];
   };
   const schermAls = (scherm: string): Als[] => {
     const sec = /^instellingen\/(\w+)$/.exec(scherm)?.[1], p = sec ? rij.get(sec) : undefined;
@@ -119,7 +121,7 @@ function* maak(): Generator<void, Alles> {
   };
 
   // De schermen zelf, met wat er bovenaan staat.
-  const schermen = [...new Set(["vandaag", ...nl.tabs.keys(), ...[...nl.nav.keys()].map((s) => `instellingen/${s}`)])].filter((s) => !["instellingen", "zoeken", MEER].includes(s));
+  const schermen = [...new Set(["vandaag", ...nl.tabs.keys(), ...[...nl.nav.keys()].map((s) => `instellingen/${s}`)])].filter((s) => !["zoeken", BEGIN].includes(s));
   for (const scherm of schermen) {
     const sec = scherm.replace("instellingen/", ""), p = scherm !== sec ? rij.get(sec) : undefined, koppen = nl.rauw.flatMap((r, i) => (r.scherm === scherm && r.soort === "scherm" ? [i] : []));
     zet((_t, v) => {
@@ -135,7 +137,7 @@ function* maak(): Generator<void, Alles> {
   nl.rauw.forEach((r, i) => {
     if (!r.scherm || r.soort === "scherm" || !heel(r.titel) || (r.kop && !heel(r.kop))) return;
     if (["assistent", "vandaag", "zoeken"].includes(r.scherm)) return; // voorbeeldvragen en je eigen dag
-    if (r.scherm === MEER) return; // het menu zelf komt hieronder
+    if (r.scherm === BEGIN) return; // het menu zelf komt hieronder
     if (r.soort !== "kop" && (plekken.get(r.titel)!.size > 2 || (r.soort === "knop" && !/\s/.test(r.titel)))) return;
     if (r.titel === r.kop) return;
     const sleutel = `${r.scherm}|${r.kop}|${r.titel}`, al = gezien.get(sleutel);
@@ -152,6 +154,13 @@ function* maak(): Generator<void, Alles> {
     if (r.sec || (r.naar && !r.klik && !r.plek)) return;
     zet((_t, v) => { const x = v.menu[id].regels[i]; return { titel: x.naam, uitleg: x.sub ?? "", pad: lijstPad(v, id), plek: [x.naam] }; }, { soort: "knop", naar: `#instellingen/${id}`, als: [...lijstAls(id), ...eigen(r.als)] });
   });
+
+  // Elke app die je erbij kunt zetten: open hem als je hem hebt, en anders zijn pagina bij Meer.
+  for (const o of alleOnderdelen()) {
+    const app = (naar: string, wie: Pick<Wijzer, "deel" | "zonder">) => zet((t, v) => { const [titel, uitleg] = [o.naam, o.uitleg].map((x) => vertaalBericht(t, x, { los: true })); return { titel, uitleg, pad: [v.tabs.get("meer")!], plek: [], ...wie }; }, { soort: "scherm", naar, als: [] }, (o.kan ?? []).join(" "));
+    if (o.scherm) app(`#deel/${o.id}`, { deel: o.id });
+    app(`#meer/${o.id}`, { zonder: o.id });
+  }
 
   for (const s of soorten()) zet((t, v) => { const [titel, uitleg, deel] = [s.naam, s.uitleg, ONDERDELEN[s.onderdeel]].map((x) => vertaalBericht(t, x, { los: true })); return { titel, uitleg, pad: [...schermPad(v, "instellingen/meldingen"), deel], plek: [deel, titel] }; }, { soort: "keuze", naar: "#instellingen/meldingen", als: s.eigenaar ? ["eigenaar"] : [], ...(s.deel ? { deel: s.deel } : {}) }, "notification");
   for (const h of HULP) zet((t, v) => { const [titel, uitleg] = t === "en" ? h.en : h.nl, tab = v.tabs.get(/^#(\w+)/.exec(h.naar)?.[1] ?? ""), eigen = alleOnderdelen().find((o) => o.id === h.deel); return { titel, uitleg, pad: [eigen ? vertaalBericht(t, eigen.naam, { los: true }) : tab || (v.tabs.get("instellingen") ?? "Meer")], plek: [] }; }, { soort: "hulp", naar: h.naar, als: h.als ?? [], ...(h.deel ? { deel: h.deel } : {}) }, h.woorden);
@@ -170,7 +179,9 @@ export const wijzers = (k: Kijker) => (alles().lijst.get(k.taal) ?? alles().lijs
 
 // ───────── Zoeken ─────────
 
-const mag = (w: Wijzer, k: Kijker) => !(w.deel && !k.delen?.includes(w.deel)) && !(w.als.includes("eigenaar") && !k.eigenaar) && !(w.als.includes("kosten") && !k.kosten) && !(w.als.includes("logboek") && !k.logboek) && !(w.als.includes("browser") && k.app) && !staatUit(/^#([a-z-]+)/.exec(w.naar)?.[1] ?? "");
+const mag = (w: Wijzer, k: Kijker) => !(w.deel && !k.delen?.includes(w.deel)) && !(w.zonder && k.delen?.includes(w.zonder)) && magApp(/^#meer\/([a-z-]+)$/.exec(w.naar)?.[1], k) && !(w.als.includes("eigenaar") && !k.eigenaar) && !(w.als.includes("kosten") && !k.kosten) && !(w.als.includes("logboek") && !k.logboek) && !(w.als.includes("browser") && k.app) && !staatUit(/^#([a-z-]+)/.exec(w.naar)?.[1] ?? "");
+/** Een app die er in deze cloud niet is, of die een ander voor je dichthoudt, komt niet in beeld. */
+function magApp(id: string | undefined, k: Kijker) { return !id || id === "anderen" || !!k.kiesbaar?.includes(id); }
 /** Woorden die in elke vraag kunnen staan en niets zeggen over welke instelling iemand zoekt. */
 const STOP = new Set(`de het een en of maar dus dat die dit deze er hier daar is zijn ben wordt worden heb hebben heeft ik je jij jouw u uw mij mijn me we wij ons onze ze zij hij
   wat wie waar wanneer welke hoe waarom kan kun kunt kunnen moet moeten mag wil willen zal zou ga gaat gaan doe doet doen staat staan in op aan uit van voor met naar bij om over tot door te als dan ook nog al wel niet geen iets alles

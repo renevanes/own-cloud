@@ -16,5 +16,8 @@
   "Komt {0}": "Arrives {0}",
   "De vervoerder stuurt door naar een andere site": "The carrier redirects to another site",
   "De vervoerder kent deze code (nog) niet": "The carrier does not know this code (yet)",
-  "De vervoerder is nu niet te bereiken": "The carrier cannot be reached right now"
+  "De vervoerder is nu niet te bereiken": "The carrier cannot be reached right now",
+  "Nieuwe pakketten komen vanzelf uit je mail": "New parcels come from your mail by themselves",
+  "Zien wanneer de bezorger komt": "See when the delivery arrives",
+  "Je cloud vraagt de stand op bij de bezorger, met de code van je pakket en als dat moet je postcode.": "Your cloud asks the carrier for the status, with your parcel code and, if needed, your postcode."
 }

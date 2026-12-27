@@ -12,5 +12,9 @@
  "De einddatum ligt vóór de datum van het papier": "The end date is before the date of the paper",
  "Kies een bestand of een bijlage": "Choose a file or an attachment",
  "Dit bestand is van iemand anders. Zet eerst een kopie bij je eigen bestanden.": "This file belongs to someone else. Put a copy with your own files first.",
- "Vul eerst in tot wanneer het loopt": "First fill in how long it runs"
+ "Vul eerst in tot wanneer het loopt": "First fill in how long it runs",
+ "Scannen, of een bestand kiezen": "Scan, or choose a file",
+ "Je cloud stelt voor wat het is en waar het hoort": "Your cloud suggests what it is and where it belongs",
+ "Op tijd horen wanneer je kunt opzeggen": "Hear in time when you can cancel",
+ "Alles blijft in je eigen cloud.": "Everything stays in your own cloud."
 }

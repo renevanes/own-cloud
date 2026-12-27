@@ -19,5 +19,9 @@
  "Deze vragenlijst is gesloten": "This questionnaire is closed",
  "Je hebt vandaag al een herinnering gestuurd": "You already sent a reminder today",
  "Dit antwoord is al weg": "This answer is already gone",
- "Een anonieme uitslag zie je vanaf {0} antwoorden, zodat niemand te herkennen is.": "Anonymous results appear from {0} answers, so nobody can be recognised."
+ "Een anonieme uitslag zie je vanaf {0} antwoorden, zodat niemand te herkennen is.": "Anonymous results appear from {0} answers, so nobody can be recognised.",
+ "Een snelle peiling of een hele vragenlijst": "A quick poll or a full questionnaire",
+ "Delen in je cloud of met een link": "Share in your cloud or with a link",
+ "De uitslag meteen zien": "See the results right away",
+ "Vragen en antwoorden staan in je eigen cloud, ook als je een link deelt.": "Questions and answers are in your own cloud, even when you share a link."
 }

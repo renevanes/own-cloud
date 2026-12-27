@@ -6,7 +6,7 @@ test("een regel maken uit een voorbeeld, zelf samenstellen, uitzetten en weghale
   await page.evaluate(() => fetch("/api/login", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ password: "browser-test-password" }) }).then((r) => r.text()));
   await request.post("/__test/bijlagen");
   const plaatje = (naam: string) => (process.env.PLAATJES ? page.screenshot({ path: `${process.env.PLAATJES}/${naam}.png` }) : null);
-  await page.goto("/#instellingen/voorkeuren"); await page.reload(); await page.locator('a.meer-row[href="#instellingen/automatisch"]:visible').click();
+  await page.goto("/#instellingen/verbinden"); await page.reload(); await page.locator('a.meer-row[href="#instellingen/automatisch"]:visible').click();
   const scherm = page.locator('.settings-sec[data-sec="automatisch"]'), dlg = page.locator("#automatischDlg"), breed = () => page.evaluate(() => { const d = document.querySelector("#automatischDlg")!; return d.scrollWidth <= d.clientWidth && document.documentElement.scrollWidth <= innerWidth; });
   await expect(scherm).toContainText("nog geen regels"); await scherm.locator("[data-nieuw]").click(); await expect(dlg.locator("[data-v]")).toHaveCount(9); await plaatje("voorbeelden"); expect(await breed()).toBe(true);
 

@@ -1,4 +1,4 @@
-/** Waarvoor je je cloud gebruikt, en welke onderdelen aan staan (src/gebruik). Alleen voor de eigenaar; het geldt voor iedereen in de cloud. */
+/** Waarvoor je je cloud gebruikt (src/gebruik): dat zet de apps aan die erbij horen. Alleen voor de eigenaar. Een losse app kies je bij Meer. */
 import { melding } from "./melding.js";
 
 const SOORT = {
@@ -13,9 +13,11 @@ function maak({ api, esc, me, section }) {
   let bezig = false;
 
   function teken(d) {
-    root.innerHTML = `<h2>Soort gebruik</h2><p class="muted">Je keuze zet de onderdelen aan die erbij horen. Later wijzigen kan altijd; er gaat niets weg.</p>
+    const aan = d.delen.filter((o) => o.aan).map((o) => o.naam);
+    root.innerHTML = `<h2>Soort gebruik</h2><p class="muted">Je keuze zet de apps aan die erbij horen. Later wijzigen kan altijd; er gaat niets weg.</p>
       <form>${Object.entries(SOORT).map(([k, [naam, uitleg]]) => `<label class="check"><input type="radio" name="soort" value="${k}" ${k === d.soort ? "checked" : ""}><span><b>${naam}</b><small class="muted" style="display:block">${uitleg}</small></span></label>`).join("")}</form>
-      ${d.delen.length ? `<h3>Onderdelen</h3><p class="muted">Wat uit staat, ziet niemand in je cloud.</p>${d.delen.map((o) => `<label class="check"><input type="checkbox" data-deel="${esc(o.id)}" ${o.aan ? "checked" : ""} ${o.inPakket ? "" : "disabled"}><span><b>${esc(o.naam)}</b><small class="muted" style="display:block">${esc(o.uitleg)}${o.inPakket ? "" : " Dit zit niet in je pakket."}</small></span></label>`).join("")}` : ""}`;
+      ${d.delen.length ? `<p class="muted">${aan.length ? `${esc(`Nu staat aan: ${aan.join(", ")}.`)} ` : ""}<a href="#meer">Apps kiezen bij Meer</a></p>` : ""}
+      <label class="switch"><input type="checkbox" role="switch" data-proef ${d.proef ? "checked" : ""}><span>Ook proefapps bij Meer<small>Die werken, maar kunnen nog veranderen.</small></span></label>`;
     // De rest van de app kijkt hiernaar, bijvoorbeeld het menu.
     Object.assign(me(), { gebruik: d.soort, onderdelen: d.onderdelen });
   }
@@ -25,9 +27,11 @@ function maak({ api, esc, me, section }) {
   root.addEventListener("change", async (e) => {
     if (bezig) return;
     bezig = true;
-    const t = e.target, body = t.name === "soort" ? { soort: t.value } : { onderdelen: { [t.dataset.deel]: t.checked } };
-    root.querySelectorAll("input").forEach((i) => { i.disabled = true; });
-    try { teken(await api("/api/gebruik", { method: "PUT", body })); melding("Opgeslagen."); } catch (err) { melding(err.message); await laad(); } finally { bezig = false; }
+    const proef = "proef" in e.target.dataset; root.querySelectorAll("input").forEach((i) => { i.disabled = true; });
+    try {
+      if (proef) { await api("/api/uitbreidingen", { method: "PUT", body: { proef: e.target.checked } }); await laad(); } else teken(await api("/api/gebruik", { method: "PUT", body: { soort: e.target.value } }));
+      root.querySelector(proef ? "[data-proef]" : "[name=soort]:checked")?.focus(); melding("Opgeslagen.");
+    } catch (err) { melding(err.message); await laad(); } finally { bezig = false; }
   });
   return { show: laad };
 }

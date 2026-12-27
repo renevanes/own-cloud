@@ -64,11 +64,11 @@ function stappen(me: number): Stap[] {
   if (hasExtraUsers()) metLagen("vrij-bezet", { titel: "Laten zien wanneer je bezet bent", uitleg: "Anderen in deze cloud zien dan de tijden, nooit wat er in je agenda staat.", icoon: "agenda", naar: "samenplannen" }, [[true, "Ja, alleen de tijden"], [false, "Nee"]]);
   const stap = heeftTweedeStap(me), moet = !stap && regels.eisen.nodig(me);
   erbij({ id: "tweede-stap", waar: "mij", titel: "Veilig inloggen", uitleg: "Met een tweede stap is alleen je wachtwoord niet genoeg.", icoon: "beveiligd", naar: "beveiliging", nu: stap ? "De tweede stap staat aan" : moet ? "De tweede stap is hier verplicht" : "De tweede stap staat uit", ...(stap ? {} : { uit: true }) }, stap, false, moet);
-  if (uitbreidbaar(me)) erbij({ id: "uitbreidingen", waar: "mij", titel: "Extra onderdelen", uitleg: "Zet aan wat je gebruikt; de rest blijft uit beeld.", icoon: "pakket", naar: "uitbreidingen" });
+  if (uitbreidbaar(me)) erbij({ id: "uitbreidingen", waar: "mij", titel: "Je apps", uitleg: "Voeg bij Meer toe wat je gebruikt; de rest blijft uit beeld.", icoon: "tegels", naar: "meer" });
 
   if (eigenaar) {
     const SOORT = { alleen: "Alleen", gezin: "Gezin", zelfstandige: "Zelfstandige", bedrijf: "Bedrijf" }, g = gebruik();
-    if (alleOnderdelen().some((o) => !o.pakket)) erbij({ id: "gebruik", waar: "cloud", titel: "Waarvoor je je cloud gebruikt", uitleg: "Dan staan de onderdelen aan die bij je passen.", icoon: "aanuit", naar: "gebruik", ...(g ? { nu: SOORT[g] } : {}) }, !!g);
+    if (alleOnderdelen().some((o) => !o.pakket)) erbij({ id: "gebruik", waar: "cloud", titel: "Waarvoor je je cloud gebruikt", uitleg: "Dan staan de apps aan die bij je passen.", icoon: "aanuit", naar: "gebruik", ...(g ? { nu: SOORT[g] } : {}) }, !!g);
     if (runtime.enabled) {
       let gekozen: string | undefined; try { gekozen = JSON.parse(getSetting("plaats_voorkeur") || "null")?.profiel; } catch { /* nog niets gekozen */ }
       const aanrader = PROFIELEN.find((p) => p.aanrader)!, p = PROFIELEN.find((x) => x.id === gekozen) ?? aanrader, beheerd = !!getSetting("dienst_report"), budget = totaalBudget();

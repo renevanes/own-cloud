@@ -24,7 +24,10 @@ import { kanHier, schrijfUit, stopLuisteren, wavKop, type Zin } from "./luistera
 import { aanrader, gekozen, haalModel, kies, klaar, MODELLEN, modelPad, past, ruimteVrij, stand, stopOphalen } from "./model.js";
 
 const DEEL = "uitschrijven", HZ = 16_000, STUK = 8 * 1024 ** 2, MAX_DUUR = 4 * UUR, MAX_WACHT = 20, TALEN = ["nl", "en", "de", "fr", "auto"] as const;
-registreerOnderdeel({ id: DEEL, naam: "Gesprekken uitschrijven", uitleg: "Maakt van een opname tekst, op je eigen server.", voor: [], label: "prive", pakket: "persoonlijk", icoon: "microfoon", scherm: true });
+registreerOnderdeel({ id: DEEL, naam: "Gesprekken uitschrijven", uitleg: "Maakt van een opname tekst, op je eigen server.", voor: [], label: "prive", pakket: "persoonlijk", icoon: "microfoon", scherm: true,
+  kan: ["Opnemen in de app, of een opname kiezen", "Meelezen terwijl je terugluistert", "Zoeken in wat er gezegd is"],
+  gegevens: "Het uitschrijven gebeurt op je eigen server.",
+});
 registreerSoort({ id: "uitschrijven.klaar", onderdeel: "persoonlijk", deel: DEEL, naam: "Een gesprek is uitgeschreven", uitleg: "De tekst van je opname staat klaar.", direct: true });
 
 interface Gesprek { naam: string; bestand: number; duur: number; taal: string; stand: "sturen" | "wacht" | "klaar" | "mis"; fout: string; begin: string }

@@ -11,10 +11,10 @@
 /* ───────── Waar de waarden gebruikt worden ───────── */
 
 [data-skin] body { background: var(--behang); }
-[data-skin] :is(.meer-group, .start-tegel, .uitnodiging, .ai-kaart, .cal-grid, .week, .node, .store, .policy, .form fieldset:not(.kaal, .folded), .ps-kaart, .werk-klok, .werk-tegel, .werk-doel, .ub-lijst, .choice, .contact-kaart, .update-box) { background-color: var(--kaart); border: var(--kaart-rand); box-shadow: var(--kaart-schaduw); }
+[data-skin] :is(.meer-group, .start-tegel, .uitnodiging, .ai-kaart, .cal-grid, .week, .node, .store, .policy, .form fieldset:not(.kaal, .folded), .ps-kaart, .werk-klok, .werk-tegel, .werk-doel, .choice, .contact-kaart, .update-box) { background-color: var(--kaart); border: var(--kaart-rand); box-shadow: var(--kaart-schaduw); }
 [data-skin] :is(.day-list .item, .bord-kaart, .uploads li, .user-list li, .log li) { background-color: var(--kaart); box-shadow: var(--kaart-schaduw); }
 [data-skin] #dagInrichten { background: var(--kaart); border: var(--kaart-rand); box-shadow: var(--kaart-schaduw); }
-[data-skin] :is(.primary, .btn:not(.ghost), .menu-apps .tegel, .chips button, .keuzes button, .zoek-soorten button, .seg label, .start-meer, .row-actions > .ghost, .sec-head > .ghost, .dlg .row > .ghost, .copyline > .ghost, .form .row > .ghost, .form > .ghost, .contact-pager .ghost, .card .ghost, .day-head .ghost, .sleutels > button, .onder > button) { border: var(--knop-rand); box-shadow: var(--knop-schaduw); }
+[data-skin] :is(.primary, .btn:not(.ghost), :is(.menu-apps, .winkel-app, .app-kop) .tegel, .chips button, .keuzes button, .zoek-soorten button, .winkel-soorten button, .seg label, .start-meer, .row-actions > .ghost, .sec-head > .ghost, .dlg .row > .ghost, .copyline > .ghost, .form .row > .ghost, .form > .ghost, .contact-pager .ghost, .card .ghost, .day-head .ghost, .sleutels > button, .onder > button) { border: var(--knop-rand); box-shadow: var(--knop-schaduw); }
 [data-skin] :is(.fab, .start-meer) { box-shadow: var(--knop-schaduw); }
 [data-skin] #aiZweef { border: var(--knop-rand); box-shadow: var(--knop-schaduw); }
 [data-skin] :is(.primary, .btn:not(.ghost), .chips button, .keuzes button, .seg label, .fab):active { box-shadow: var(--knop-in, var(--knop-schaduw)); }
@@ -26,6 +26,9 @@
 [data-skin] :is(dialog, #aiPaneel, .side.open, .aanvullen, .veegt, .foto-balk) { --panel: var(--vol-panel); --bg: var(--vol-bg); --sunk: var(--vol-sunk); }
 [data-skin] :is(button.primary.danger, .veeg-achter.weg.ver, .tegel.klaar) { color: var(--vol-panel); }
 [data-skin] .switch input::after { background: var(--vol-panel); }
+/* De winkel bij Meer: op de computer is elke app een kaart, op de telefoon de hele lijst. */
+@media (min-width: 901px) { [data-skin] .winkel li { background-color: var(--kaart); border: var(--kaart-rand); box-shadow: var(--kaart-schaduw); } }
+@media (max-width: 900px) { [data-skin] .winkel { background-color: var(--kaart); border: var(--kaart-rand); box-shadow: var(--kaart-schaduw); } }
 @media (min-width: 901px) { [data-skin] .tab:not(#x) { background: var(--vel, var(--vol-panel)); border: var(--kaart-rand); box-shadow: var(--vel-schaduw, var(--kaart-schaduw)); } }
 @media (max-width: 900px) {
   [data-skin] .tab:not(#x) { background: var(--blad); }
@@ -51,8 +54,8 @@
   --kop-vlak: var(--vol-panel); --kop-rand: 0; --balk-vlak: color-mix(in srgb, var(--vol-sunk), var(--kop-zacht) 35%); --balk-rand: 0;
   --bg: var(--vol-panel); --line: color-mix(in srgb, var(--vol-line) 55%, var(--vol-panel));
 }
-[data-skin=vlak] :is(.seg label, .chips button, .pill) { background: var(--vol-sunk); }
-[data-skin=vlak] :is(.seg label:has(input:checked), .chips button[aria-pressed=true]) { background: var(--kop-zacht); }
+[data-skin=vlak] :is(.seg label, .chips button, .winkel-soorten button, .pill) { background: var(--vol-sunk); }
+[data-skin=vlak] :is(.seg label:has(input:checked), .chips button[aria-pressed=true], .winkel-soorten [aria-selected=true]) { background: var(--kop-zacht); }
 [data-skin=vlak] .fab { background: var(--kop-zacht); color: var(--kop); }
 [data-skin=vlak] #aiZweef { background: var(--vol-sunk); }
 
@@ -102,7 +105,7 @@
   --kop-vlak: linear-gradient(90deg, color-mix(in srgb, var(--kop) 72%, var(--inkt)), var(--kop)); --kop-rand: 0; --balk-vlak: var(--vol-sunk); --balk-rand: 1px solid var(--schijn);
   --shadow: var(--op); --bg: var(--vol-sunk); --vel: var(--vol-sunk); --vel-schaduw: var(--op);
 }
-[data-skin=klassiek] :is(.seg label, .chips button, .zoek-soorten button, .pill, .photo-filters > *) { border-radius: var(--hoek-knop, 3px); } [data-skin=klassiek] #aiZweef { border-radius: var(--hoek-knop, 3px); }
+[data-skin=klassiek] :is(.seg label, .chips button, .zoek-soorten button, .winkel-soorten button, .winkel .btn, .pill, .photo-filters > *) { border-radius: var(--hoek-knop, 3px); } [data-skin=klassiek] #aiZweef { border-radius: var(--hoek-knop, 3px); }
 [data-skin=klassiek] .dlg:not(.vol) { padding-top: 40px; background: var(--kop-vlak) 0 0 / 100% 24px no-repeat, var(--vol-sunk); }
 [data-skin=klassiek] .bovenbalk { --text: var(--kop-inkt); --muted: var(--kop-inkt); --accent: var(--kop-inkt); color: var(--kop-inkt); }
-[data-skin=klassiek] :is(.chips button, .seg label, .ghost, .keuzes button):not(:has(input:checked), [aria-pressed=true], .icoonknop) { background-color: var(--vol-sunk); }
+[data-skin=klassiek] :is(.chips button, .winkel-soorten button, .seg label, .ghost, .keuzes button):not(:has(input:checked), [aria-pressed=true], [aria-selected=true], .icoonknop) { background-color: var(--vol-sunk); }

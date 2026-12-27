@@ -7,7 +7,8 @@ button.versie { cursor: pointer; }
 button.versie:hover { color: var(--text); background: none; }
 .versie.nieuw::after { content: ""; display: inline-block; width: 7px; height: 7px; margin-left: 6px; border-radius: 50%; background: var(--accent); }
 .versie-login { margin: 0; text-align: center; }
-.versie-voet { margin: 10px 0 0; text-align: center; }
+.begin-voet { display: flex; flex-wrap: wrap; justify-content: center; margin-top: 6px; }
+.versie-voet { margin: 0; text-align: center; }
 .versie-voet .versie { min-height: 40px; padding: 4px 14px; }
 .broncode { margin: 0; text-align: center; font-size: 12px; }
 .broncode a { display: inline-flex; align-items: center; min-height: 40px; padding: 4px 14px; color: var(--muted); }
@@ -49,7 +50,7 @@ button.versie:hover { color: var(--text); background: none; }
   /* Wat al in de kop staat, niet nog eens op het scherm. Schermlezers en "wijs aan" vinden het nog wel. */
   .tab h2.dubbel { position: absolute; width: 1px; height: 1px; margin: 0; overflow: hidden; clip-path: inset(50%); }
   .files-head:has(> h2.dubbel):not(#tab-taken *)::before { content: ""; flex: 1; }
-  #secBack { display: none; }
+  :is(#secBack, #meerTerug) { display: none; }
 
   /* Direct boven de knoppen, zodat de strook binnen bereik is en nooit iets bovenaan verschuift. */
   .bijwerk-balk { order: 9; flex: none; margin: 0; padding: 4px 6px 4px 16px; border-radius: 0; }

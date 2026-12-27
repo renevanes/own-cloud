@@ -19,7 +19,7 @@ test.beforeEach(async ({ request, page }) => {
 test.afterEach(async ({ request }) => { await request.delete("/api/huisstijl", { headers: kop }); expect(fouten).toEqual([]); });
 
 test("een thema kiezen: meteen te zien, na opnieuw openen, op een ander toestel en in de Kluis", async ({ page, browser, baseURL }) => {
-  await openOp(page, "instellingen/voorkeuren"); await page.locator('a[href="#instellingen/thema"]:visible').click();
+  await openOp(page, "instellingen/uiterlijk"); await page.locator('a[href="#instellingen/thema"]:visible').click();
   await expect(page.locator("[data-kies]")).toHaveCount(9); await expect(page.locator("[data-kies=standaard]")).toHaveAttribute("aria-pressed", "true"); expect(await waarde(page, "--accent")).toBe(GROEN);
   await foto(page, "thema-begin"); await kies(page, "zee"); expect(await waarde(page, "--accent")).toBe(ZEE); await foto(page, "thema-zee");
   // Bij het openen staat de kleur er al voordat de app geladen is: het inlogscherm en de kleur van de balk doen ook mee.

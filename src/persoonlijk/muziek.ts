@@ -10,7 +10,10 @@ import { registreerOnderdeel } from "../gebruik/index.js";
 import { bak, beschermd, mis, nietGevonden } from "./bak.js";
 
 const DEEL = "muziek", MAX = 500;
-registreerOnderdeel({ id: DEEL, naam: "Muziek herkennen", uitleg: "Luistert tien seconden mee en zegt welk nummer het is. Werkt met je eigen sleutel van AudD.", voor: [], label: "prive", pakket: "persoonlijk", icoon: "geluid", scherm: true });
+registreerOnderdeel({ id: DEEL, naam: "Muziek herkennen", uitleg: "Luistert tien seconden mee en zegt welk nummer het is. Werkt met je eigen sleutel van AudD.", voor: [], label: "prive", pakket: "persoonlijk", icoon: "geluid", scherm: true,
+  kan: ["Tien seconden luisteren is genoeg", "Teruglezen wat je eerder hoorde"],
+  gegevens: "De opname van tien seconden gaat naar AudD. De rest blijft in je eigen cloud.",
+});
 /** Aan te passen door tests. */
 export const bron = { adres: "https://api.audd.io/" };
 interface Nummer { artiest: string; titel: string; album: string; jaar: string; link: string }

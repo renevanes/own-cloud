@@ -18,7 +18,7 @@ const openen = async (page: Page, w = KLUIS) => { await page.locator("[name=w]")
 
 test("opzetten, notitie, op slot en weer open; de server krijgt niets leesbaars", async ({ page }) => {
   const gestuurd: string[] = []; page.on("request", (r) => { if (r.url().includes("/api/kluis")) gestuurd.push(r.postDataBuffer()?.toString("latin1") ?? ""); });
-  await page.locator('[data-tab="instellingen"]').click(); await page.locator('a[href="/kluis/"]').click(); await expect(page).toHaveURL(/\/kluis\/$/);
+  await page.locator('[data-tab="meer"]').click(); await page.locator('#meerList .menu-apps a[href="/kluis/"]').click(); await expect(page).toHaveURL(/\/kluis\/$/);
   await expect(page.locator("[name=w]")).toHaveValue(/^\w{5}(-\w{5}){3}$/); // al ingevuld
   await page.locator("[name=w]").fill("te kort"); await page.getByRole("button", { name: "Verder" }).click(); await expect(page.locator(".fout")).toContainText("minstens 14");
   await opzetten(page);

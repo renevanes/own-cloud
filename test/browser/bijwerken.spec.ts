@@ -135,11 +135,11 @@ test("de kop op de telefoon zegt waar je bent", async ({ page, context, request 
   const { token } = await (await request.post(`${URL}/__test/reset`)).json(); await context.addCookies([{ name: "session", value: token, url: URL }]);
   await page.setViewportSize({ width: 360, height: 740 }); await page.goto(`${URL}/#mail`);
   const titel = page.locator("#schermTitel");
-  for (const [hash, naam] of [["mail", "Mail"], ["vandaag", "Vandaag"], ["agenda", "Agenda"], ["fotos", "Foto's"], ["bestanden", "Bestanden"], ["taken", "Taken"], ["notities", "Notities"], ["contacten", "Contacten"], ["meldingen", "Meldingen"], ["assistent", "Assistent"], ["zoeken", "Zoeken"], ["instellingen", "Meer"], ["instellingen/gezondheid", "Gezondheid"], ["instellingen/kosten", "Kosten"], ["instellingen/weergave", "Weergave en regio"]]) {
+  for (const [hash, naam] of [["mail", "Mail"], ["vandaag", "Vandaag"], ["agenda", "Agenda"], ["fotos", "Foto's"], ["bestanden", "Bestanden"], ["taken", "Taken"], ["notities", "Notities"], ["contacten", "Contacten"], ["meldingen", "Meldingen"], ["assistent", "Assistent"], ["zoeken", "Zoeken"], ["meer", "Meer"], ["instellingen", "Instellingen"], ["instellingen/gezondheid", "Gezondheid"], ["instellingen/kosten", "Kosten"], ["instellingen/weergave", "Weergave en regio"]]) {
     await page.evaluate((h) => { location.hash = h; }, hash); await expect(titel).toHaveText(naam);
     if (process.env.BEELD) { await page.waitForTimeout(400); await page.screenshot({ path: `${process.env.BEELD}/kop-${hash.replace("/", "-")}.png` }); }
     expect(await page.evaluate(() => { const b = document.querySelector(".bovenbalk")!; return [document.documentElement.scrollWidth <= innerWidth, b.scrollWidth <= b.clientWidth]; })).toEqual([true, true]);
   }
   await page.locator("#kopTerug").click(); await expect(titel).toHaveText("Kosten"); // terug naar waar je vandaan kwam
-  await page.evaluate(() => { location.hash = "instellingen"; }); await expect(titel).toHaveText("Meer"); await expect(page.locator("#kopTerug")).toBeHidden();
+  await page.evaluate(() => { location.hash = "instellingen"; }); await expect(titel).toHaveText("Instellingen"); await expect(page.locator("#kopTerug")).toBeHidden();
 });

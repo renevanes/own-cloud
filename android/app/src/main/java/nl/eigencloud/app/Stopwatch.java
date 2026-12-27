@@ -71,7 +71,7 @@ final class Stopwatch {
         if (api.afgemeld()) return;
         if (r != null) { uit(c, Json.path(r, "loopt")); return; }
         zet(c, 0, null);
-        fout(c, "Zet Klanten en uren aan in de app");
+        fout(c, "Zet Werk aan bij Meer in de app");
     }
 
     /** Op Start of Stop getikt. Wacht op je cloud; lukt dat niet, dan staat er waarom en verandert er niets. */
@@ -81,7 +81,7 @@ final class Stopwatch {
                 CloudApi api = CloudApi.fromApp(c);
                 if (api == null) throw new CloudApi.NotLoggedIn();
                 Object nu = api.getOrNull("/api/uren/klok");
-                if (nu == null) { zet(c, 0, null); fout(c, "Zet Klanten en uren aan in de app"); return; }
+                if (nu == null) { zet(c, 0, null); fout(c, "Zet Werk aan bij Meer in de app"); return; }
                 boolean loopt = Json.asMap(Json.path(nu, "loopt")) != null;
                 if (start) uit(c, loopt ? Json.path(nu, "loopt") : Json.path(api.sendJson("POST", "/api/uren/klok", Json.obj()), "loopt"));
                 else {

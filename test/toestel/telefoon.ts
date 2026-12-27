@@ -436,7 +436,7 @@ await step("Openen met Eigen Cloud: een document uit een andere app staat meteen
 
 await step("Kluis: uit de app zelf, versleuteld naar de cloud, en na terugkomen weer open met het wachtwoord", async () => {
   const wachtwoord = "paarse-olifant-fietst-42";
-  await page.evaluate(() => { location.hash = "#instellingen/meer"; });
+  await page.evaluate(() => { location.hash = "#meer"; });
   let vorige: Page | null = null;
   const kluisOpenen = async () => {
     await page.evaluate(() => (document.querySelector('a[href="/kluis/"]') as any).click());
@@ -847,7 +847,7 @@ await step("Terugvegen: een veeg vanaf de rand gaat één stap terug, en pas van
   await page.locator('.tabs [data-tab="agenda"]').click(); await page.locator("#newEvent").click(); await page.locator("#eventDlg[open]").waitFor();
   await until("toetsenbord en venster weg", async () => { if (await page.locator("#eventDlg[open]").count()) { await terug(); return false; } return true; }, 15_000);
   need(await hash() === "#agenda", "na het venster: " + await hash());
-  await page.locator('.tabs [data-tab="instellingen"]').click(); await page.evaluate(() => { location.hash = "#instellingen/weergave"; }); await sleep(500);
+  await page.evaluate(() => { location.hash = "#instellingen"; }); await sleep(500); await page.evaluate(() => { location.hash = "#instellingen/weergave"; }); await sleep(500);
   // Eén veeg per stap; op een druk toestel duurt het soms langer dan een seconde voor de app hem verwerkt.
   // Raakt een veeg op zo'n toestel helemaal kwijt (na 5 seconden nog hetzelfde scherm), dan nog één keer. Een stap te veel blijft een fout.
   const stap = async (wat: string, van: string, naar: string) => {
@@ -855,7 +855,7 @@ await step("Terugvegen: een veeg vanaf de rand gaat één stap terug, en pas van
     if (await hash() === van) { console.log(`  ${wat}: veeg kwijt, nog een keer`); await terug(); }
     await until(wat, async () => await hash() === naar, 10_000);
   };
-  await stap("na Weergave terug op Meer", "#instellingen/weergave", "#instellingen"); await stap("na Meer terug op Vandaag", "#instellingen", "#vandaag");
+  await stap("na Weergave terug op Instellingen", "#instellingen/weergave", "#instellingen"); await stap("na Instellingen terug op Agenda", "#instellingen", "#agenda"); await stap("na Agenda terug op Vandaag", "#agenda", "#vandaag");
   need(voorop().includes(PKG), "de app ging te vroeg weg");
   await terug(); await until("app op de achtergrond", () => !voorop().includes(PKG), 10_000);
 });
@@ -991,7 +991,7 @@ const f = document.createElement("iframe"); document.body.append(f);
 document.getElementById("uit").textContent = "Klaar " + [window, f.contentWindow].map((w) => { try { return w.EigenPhone ? w.EigenPhone.info() + w.EigenPhone.clouds() : "geen"; } catch (e) { return "fout"; } }).join(" ");
 </script>`;
   const u = await api("POST", "/api/apps/bekijk", { html }); await api("POST", "/api/apps", { pakket: u.pakket, rechten: [] });
-  await page.evaluate(() => { location.hash = "#instellingen/apps"; }); await page.reload(); await page.locator("[data-open]", { hasText: "Kijker" }).click();
+  await page.evaluate(() => { location.hash = "#meer/anderen"; }); await page.reload(); await page.locator("[data-open]", { hasText: "Kijker" }).click();
   const uit = page.frameLocator("#appVenster iframe").locator("#uit"); await uit.filter({ hasText: "Klaar" }).waitFor();
   const vond = (await uit.textContent())!; console.log(`  vond: ${vond}`); need(/^Klaar (geen|null\[\]|fout) (geen|null\[\]|fout)$/.test(vond), `de app kon bij de telefoon: ${vond.slice(0, 200)}`);
   need(await info() === null, "de brug staat nog open terwijl er een app van iemand anders open is");

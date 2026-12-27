@@ -1,6 +1,6 @@
 # Soevereiniteit van aanbieders
 
-De app (Meer, *Soevereiniteit*) en de beheerconsole laten per aanbieder zien wie er macht heeft over je gegevens. Alles
+De app (Instellingen, *Soevereiniteit*) en de beheerconsole laten per aanbieder zien wie er macht heeft over je gegevens. Alles
 staat in één bestand: `web/shared/soevereiniteit.js`. De cloud, de console en de Android-app laden datzelfde bestand.
 
 ## Feiten en oordeel zijn gescheiden

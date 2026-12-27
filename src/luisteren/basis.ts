@@ -12,8 +12,8 @@ export const blocked = (feature: string) => runtime.featuresBlocked()
   ?? (runtime.featureMissing(feature) ? "Je servers worden nog bijgewerkt. Dit kan zodra alle dataservers de nieuwste versie draaien." : null);
 
 /** Alle onderdelen van dit pakket zijn een proef, met een eigen scherm in web/uitbreidingen. */
-export function luisterDeel(id: string, naam: string, uitleg: string, icoon: string) {
-  registreerOnderdeel({ id, naam, uitleg, voor: [], label: "proef", pakket: "luisteren", icoon, scherm: true });
+export function luisterDeel(id: string, naam: string, uitleg: string, icoon: string, kan: string[], gegevens: string) {
+  registreerOnderdeel({ id, naam, uitleg, voor: [], label: "proef", pakket: "luisteren", icoon, scherm: true, kan, gegevens });
 }
 
 /** Inloggen, het onderdeel aan, en schrijven pas als elke server de tabellen kent. */

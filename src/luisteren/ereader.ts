@@ -7,7 +7,8 @@ import { deelSetup, fail, luisterDeel } from "./basis.js";
 
 /** E-reader: de epub-boeken uit Bestanden lezen. Hier staan alleen je plek, bladwijzers en markeringen; het boek opent op je eigen toestel. */
 export const EREADER_FEATURE = "ereader-v1";
-luisterDeel("ereader", "E-reader", "Je eigen boeken (epub) lezen en laten voorlezen, op elk toestel verder waar je was.", "boek");
+luisterDeel("ereader", "E-reader", "Je eigen boeken (epub) lezen en laten voorlezen, op elk toestel verder waar je was.", "boek",
+  ["Boeken uit Bestanden openen", "Laten voorlezen", "Bladwijzers en markeringen zetten"], "Je boeken staan in Bestanden, in je eigen cloud.");
 registreerVertrek({ id: "ereader", naam: "E-reader", eigen: true, tabellen: ["ereader_merken", "ereader_boeken"] });
 
 const MAX_KAFT = 80_000, MAX_MERKEN = 5000;

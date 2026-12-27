@@ -178,7 +178,7 @@ Het overzicht van de console toont bij **Kosten** wat de cloud ongeveer per maan
 
   Alleen UpCloud is in het echt gebruikt; Scaleway, OVHcloud en Azure volgen de documentatie en zijn getest tegen een nagebootste API.
 
-**In de app** (Meer, *Kosten*; `src/kosten.ts`, `web/features/kosten.js`) komt daar een laag bovenop: vaste kosten die de
+**In de app** (Instellingen, Mijn cloud, *Kosten*; `src/kosten.ts`, `web/features/kosten.js`) komt daar een laag bovenop: vaste kosten die de
 eigenaar zelf invult, een budget voor de cloud en per gebruiker, de verdeling per gebruiker (servers en vaste kosten gelijk,
 opslag naar wat ieder bewaart) en de afgelopen maanden. De leider kijkt elk kwartier. Bij 80% van het budget, erboven, en bij
 een tegoed voor minder dan 14 en minder dan 4 dagen komt er één bericht per maand in het postvak, en een aandachtspunt in

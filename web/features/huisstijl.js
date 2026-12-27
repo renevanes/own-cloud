@@ -18,7 +18,7 @@ function maak({ api, esc, section }) {
   const balk = document.createElement("div"); balk.className = "huisbalk"; $("#app").prepend(balk);
   const link = () => `<a class="werkt-op" href="${SITE}" target="_blank" rel="noopener">Werkt op Eigen Cloud</a>`;
   const onder = document.createElement("p"); onder.className = "huis-onder"; onder.hidden = true; onder.innerHTML = link(); $("#loginForm").append(onder);
-  const voet = document.createElement("p"); voet.className = "broncode huis-voet"; voet.hidden = true; voet.innerHTML = link(); $("[data-sec=meer] .versie-voet").after(voet);
+  const voet = document.createElement("p"); voet.className = "broncode huis-voet"; voet.hidden = true; voet.innerHTML = link(); $("[data-sec=begin] .begin-voet").after(voet);
 
   function toon(h) {
     nu = h; const eigen = !!(h.naam || h.logo), naam = h.naam ?? inlogNaam;

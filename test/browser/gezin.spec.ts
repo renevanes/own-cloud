@@ -30,7 +30,7 @@ test("een gezinsagenda maken, delen, aannemen en tijdelijk verbergen", async ({ 
   await expect(page.locator("#dayList .item")).toContainText("Zwemles");
 
   const other = await (await browser.newContext({ viewport: { width: 390, height: 780 } })).newPage(); await login(other, "sanne");
-  await other.locator('[data-tab="instellingen"]').click(); await expect(other.locator("#meerList")).toContainText("1 nieuw");
+  await other.locator("#kopTandwiel").click(); await expect(other.locator("#beginList")).toContainText("1 nieuw");
   await other.locator('[data-tab="agenda"]').click(); await expect(other.locator("#calInvites")).toContainText("Gezin <b>"); expect(await fits(other)).toBe(true);
   await other.locator("[data-ja]").click(); await expect(other.locator("#calInvites")).toBeEmpty();
   await expect(other.locator("#dayList .item")).toContainText("Gezin <b> van"); await other.locator("#dayList .item").click();
@@ -68,7 +68,7 @@ test("een album maken, vullen, delen en samen aanvullen", async ({ page, browser
 });
 
 test("opslag per persoon instellen bij Gebruikers", async ({ page }) => {
-  await addSanne(page); await page.locator('[data-tab="instellingen"]').click(); await page.evaluate(() => { location.hash = "instellingen/gebruikers"; });
+  await addSanne(page); await page.evaluate(() => { location.hash = "instellingen/gebruikers"; });
   const row = page.locator("#userList li").nth(1); await row.locator("summary").click(); await row.getByText("Opslag instellen").click();
   await page.locator("dialog[open] [name=limit]").selectOption("50000000000"); await page.locator("dialog[open] button.primary").click(); await expect(page.locator("dialog[open]")).toHaveCount(0);
   await expect(page.locator("#userList li").nth(1)).toContainText(/van (50|47|46[,.]\d) ?Gi?B/);

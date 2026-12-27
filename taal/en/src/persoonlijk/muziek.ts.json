@@ -5,5 +5,8 @@
   "Je sleutel van AudD klopt niet, of je tegoed is op": "Your AudD key is not correct, or your credit has run out",
   "AudD kon dit niet verwerken. Probeer het zo nog eens.": "AudD could not process this. Try again in a moment.",
   "Dit is geen sleutel van AudD": "This is not an AudD key",
-  "Vul eerst je sleutel van AudD in": "Enter your AudD key first"
+  "Vul eerst je sleutel van AudD in": "Enter your AudD key first",
+  "Tien seconden luisteren is genoeg": "Listening for ten seconds is enough",
+  "Teruglezen wat je eerder hoorde": "Look back at what you heard before",
+  "De opname van tien seconden gaat naar AudD. De rest blijft in je eigen cloud.": "The ten-second recording goes to AudD. The rest stays in your own cloud."
 }

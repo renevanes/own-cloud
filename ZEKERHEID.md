@@ -9,7 +9,7 @@ Eén belofte: **jouw gegevens blijven van jou en blijven bereikbaar.** Vier vast
 | Onafhankelijkheid | Van wie hangt het af? | eigenaar en recht per aanbieder (SOEVEREINITEIT.md); de zwakste schakel telt |
 | Keuzevrijheid | Kan ik weg als ik wil? | server verhuizen, alles downloaden, zelf draaien |
 
-Regels voor het scherm (Meer, Waar alles staat):
+Regels voor het scherm (Instellingen, Waar alles staat):
 
 - Nooit mooier dan het is. De derde server telt niet mee als plek met gegevens. Wat de plekken nog delen (land, Europese regels, adres,
   herstelsleutel, programma) staat erbij.

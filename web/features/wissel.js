@@ -1,6 +1,6 @@
 import { icoon } from "/shared/iconen.js";
 
-// Meer clouds in één app (Clouds.java): een tik op je naam bij Meer laat zien welke er zijn. Elke cloud houdt zijn eigen keuzes bij
+// Meer clouds in één app (Clouds.java): een tik op je naam bij Instellingen laat zien welke er zijn. Elke cloud houdt zijn eigen keuzes bij
 // Telefoon en Meldingen, en ze lopen op de achtergrond allemaal door. In een browser, of met een oudere app, is er niets te wisselen.
 const app = window.EigenPhone ?? null, KEUZES = "https://appassets.androidplatform.net/start.html#keuzes";
 const kan = () => typeof app?.clouds === "function";
@@ -30,7 +30,7 @@ function maak({ esc, me }) {
 
   return {
     kan, open,
-    /** Onder je naam bij Meer. */
+    /** Onder je naam bij Instellingen. */
     onder: () => (!kan() ? "Account en beveiliging" : lijst().length > 1 ? hier() : "Account en je clouds"),
     /** Bovenaan Telefoon, zodat je ziet over welke cloud het gaat. */
     uitleg: () => (lijst().length > 1 ? `<p class="note">Dit zijn je keuzes voor <b>${esc(hier())}</b>. Je andere clouds hebben hun eigen keuzes; die lopen gewoon door.</p>` : ""),

@@ -34,7 +34,7 @@ test("de eigenaar ziet ook wat voor de hele cloud geldt, en kan de kaart wegtikk
   await request.post("/api/groepen", { headers, data: { naam: "Team <b>", leden: [{ id: 1, beheer: true }, { id: user.id }] } });
   await page.setViewportSize({ width: 1280, height: 800 }); await login(page, "browser-test-password", "owner");
   const kaart = page.locator("#dagInrichten"); await expect(kaart).toBeVisible(); await foto(page, "computer-vandaag");
-  await page.goto("/#instellingen/voorkeuren"); await page.locator('.settings-sec:not([hidden]) a[href="#instellingen/inrichten"]').click();
+  await page.goto("/#instellingen"); await page.locator('.settings-sec:not([hidden]) a[href="#instellingen/inrichten"]').click();
   const root = page.locator('.settings-sec[data-sec="inrichten"]'); await expect(root).toContainText("Voor iedereen in je cloud"); await expect(root.locator('[data-stap="afspraken"]')).toBeVisible(); await expect(root).toContainText("Team <b>"); await foto(page, "computer");
   await page.setViewportSize({ width: 360, height: 740 }); await page.reload(); await expect(root.locator("summary").first()).toBeVisible(); await foto(page, "eigenaar-telefoon"); expect(await schermen(page)).toBeLessThanOrEqual(1.3); await page.setViewportSize({ width: 1280, height: 800 });
   await page.locator('[data-tab="vandaag"]').click(); await kaart.getByRole("button").click(); await expect(kaart).toBeHidden(); await page.reload(); await expect(page.locator("#dagTitel")).toBeVisible(); await expect(kaart).toBeHidden();

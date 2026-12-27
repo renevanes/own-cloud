@@ -13,7 +13,10 @@ export const fail = (statusCode: number, message: string) => Object.assign(new E
 export const blocked = () => runtime.featuresBlocked()
   ?? (runtime.featureMissing(WERK_FEATURE) ? "Je servers worden nog bijgewerkt. Klanten en uren kunnen zodra alle dataservers de nieuwste versie draaien." : null);
 
-registreerOnderdeel({ id: "werk", naam: "Klanten en uren", uitleg: "Per klant alle mail en afspraken, een stopwatch, uren en ritten.", voor: ["zelfstandige", "bedrijf"] });
+registreerOnderdeel({ id: "werk", naam: "Werk", icoon: "bedrijf", uitleg: "Je klanten, uren, ritten en facturen bij elkaar.", voor: ["zelfstandige", "bedrijf"],
+  kan: ["Uren en ritten per klant, met een stopwatch", "Offertes en facturen maken", "Alle mail en afspraken van een klant bij elkaar"],
+  gegevens: "Alles blijft in je eigen cloud. Een boekhoudpakket krijgt pas iets als jij het koppelt.",
+});
 registreerVertrek({ id: "werk", naam: "Klanten en uren", tabellen: ["klanten", "klant_projecten", "klant_contact", "klant_koppelingen", "uren", "ritten", "uren_soort", "klant_afspraken", "uren_dekking", "urenbriefjes"],
   // Schreven ze allebei uren bij dezelfde afspraak, dan blijven beide regels staan; alleen de verwijzing gaat eraf.
   overdragen: (van, naar) => { db.prepare("UPDATE uren SET bron = NULL WHERE user_id = ? AND bron IN (SELECT bron FROM uren WHERE user_id = ?)").run(van, naar); } });

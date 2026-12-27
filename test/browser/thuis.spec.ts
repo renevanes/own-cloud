@@ -17,7 +17,7 @@ test("de week van het gezin, met een briefje en een afspraak voor Noor", async (
   await request.post("/api/events", { headers: auth, data: { title: "Zwemles Noor <b>", start: d.getTime(), end: d.getTime() + 36e5, location: "Zwembad" } });
   await request.post("/api/events", { headers: auth, data: { title: "Overleg", start: d.getTime() + 36e5, end: d.getTime() + 72e5 } });
   await request.post("/api/contacts", { headers: auth, data: { name: "Oma", email: "oma@outside.test" } });
-  await page.locator('[data-tab="instellingen"]').click(); await page.locator('#meerList a[href="#thuis"]').click();
+  await page.locator('[data-tab="meer"]').click(); await page.locator('#meerList a[href="#thuis"]').click();
   await expect(page.locator("#thuisTitel")).toHaveText("Thuis"); await expect(page.locator(".thuis-dag")).toContainText("Zwemles Noor <b>");
   await page.locator("#thuisNieuw").click(); await page.locator('#thuisDlg [data-doe="briefje"]').click(); await page.locator("#thuisDlg [name=tekst]").fill("Sleutel ligt bij de buren"); await page.locator("#thuisDlg button.primary").click();
   await expect(page.locator(".thuis-brief")).toContainText("Sleutel ligt bij de buren"); await foto(page, "week");

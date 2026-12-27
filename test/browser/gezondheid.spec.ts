@@ -22,7 +22,7 @@ test("Gezondheid op de telefoon: wat er mis is staat meteen open bovenaan, met w
   await expect(page.locator("#healthList")).not.toContainText(/let op/i);
   if (process.env.SCHERM) await page.screenshot({ path: `${process.env.SCHERM}/gezondheid.png` });
   await page.locator("#healthList summary", { hasText: "Domein" }).click(); await expect(page.getByText("Titel tls")).toBeVisible();
-  await page.goto("/#instellingen/meer"); await expect(page.locator(".meer-status")).toContainText("Er is één probleem");
+  await page.goto("/#instellingen"); await expect(page.locator(".meer-status")).toContainText("Er is één probleem");
 });
 
 test("Gezondheid: veel punten blijft een kort scherm, en op de computer staat alles open", async ({ page }) => {
@@ -39,7 +39,7 @@ test("Gezondheid: veel punten blijft een kort scherm, en op de computer staat al
 test("Bericht als er iets misgaat: de knop brengt je naar het veld", async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 780 });
   await page.route("**/api/health*", (r) => r.fulfill({ json: samen([c("alerts", "Meldingen", "warn")]) }));
-  await page.goto("/#instellingen/meer"); await page.reload(); await expect(page.locator(".meer-status small")).toHaveText("Titel alerts");
+  await page.goto("/#instellingen"); await page.reload(); await expect(page.locator(".meer-status small")).toHaveText("Titel alerts");
   await page.goto("/#instellingen/gezondheid"); if (process.env.SCHERM) await page.screenshot({ path: `${process.env.SCHERM}/adres.png` });
   await page.getByRole("button", { name: "Mailadres invullen" }).click();
   await expect(page.locator("#mailForm [name=alertEmail]")).toBeInViewport(); await expect(page.locator("#mailForm .aangewezen")).toContainText("Bericht als er iets misgaat");

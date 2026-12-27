@@ -18,7 +18,7 @@ async function alsApp(page: Page, andere: object[]) {
     };
   }, [{ nr: 0, naam: "cloud.thuis.test", wie: "Rene", open: true, ingelogd: true }, ...andere]);
   await page.goto("/"); await page.evaluate(async () => { await fetch("/api/login", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ password: "browser-test-password" }) }); });
-  await page.reload(); await expect(page.locator("#app")).toBeVisible(); await page.locator('[data-tab="instellingen"]').click();
+  await page.reload(); await expect(page.locator("#app")).toBeVisible(); await page.evaluate(() => { location.hash = "instellingen"; });
 }
 const gedaan = (page: Page) => page.evaluate(() => (window as any).gedaan);
 

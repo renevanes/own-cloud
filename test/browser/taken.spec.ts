@@ -10,7 +10,7 @@ test("taken op de telefoon: toevoegen, datum en herinnering, afvinken en ongedaa
   const errors: string[] = []; page.on("pageerror", (e) => errors.push(e.message));
   await page.setViewportSize(phone);
   await page.evaluate(() => { (window as any).wekker = []; (window as any).EigenPhone = { remindersChanged: (ask: boolean) => (window as any).wekker.push(ask) }; });
-  await page.locator('[data-tab="instellingen"]').click(); await page.locator('#meerList a[href="#taken"]').click();
+  await page.locator('[data-tab="meer"]').click(); await page.locator('#meerList a[href="#taken"]').click();
   await expect(page.locator("#taskList")).toContainText("Geen open taken");
   await page.locator("#taskForm input").fill("Melk <b>halen</b>"); await page.keyboard.press("Enter");
   await expect(page.locator("#taskList [data-open]")).toHaveText("Melk <b>halen</b>"); await expect(page.locator("#taskForm input")).toHaveValue("");

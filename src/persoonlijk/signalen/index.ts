@@ -19,7 +19,10 @@ import { datumUit, leesFeed, leesHtml, past, slak, stukje, type Link } from "./p
 
 const DEEL = "signalen", MAX_BRONNEN = 40, MAX_BERICHTEN = 500, MAX_GEZIEN = 3000, PER_KEER = 6;
 export const ELKE = [1, 3, 6, 12, 24, 168];
-registreerOnderdeel({ id: DEEL, naam: "Signalen", uitleg: "Houdt websites voor je in de gaten en meldt wat nieuw is, bijvoorbeeld alleen met bepaalde woorden.", voor: [], label: "prive", pakket: "persoonlijk", icoon: "bel", scherm: true });
+registreerOnderdeel({ id: DEEL, naam: "Signalen", uitleg: "Houdt websites voor je in de gaten en meldt wat nieuw is, bijvoorbeeld alleen met bepaalde woorden.", voor: [], label: "prive", pakket: "persoonlijk", icoon: "bel", scherm: true,
+  kan: ["Alleen berichten met woorden die jij kiest", "Zelf kiezen hoe vaak er gekeken wordt"],
+  gegevens: "Je cloud bezoekt zelf de websites die je volgt.",
+});
 registreerSoort({ id: "signalen.nieuw", onderdeel: "persoonlijk", deel: DEEL, naam: "Iets nieuws op een website", uitleg: "Voor de websites die je bij Signalen volgt.", direct: true });
 registreerSoort({ id: "signalen.stuk", onderdeel: "persoonlijk", deel: DEEL, naam: "Een website is niet meer te lezen", uitleg: "Als het drie keer achter elkaar niet lukt.", standaard: { telefoon: false, computer: false, belang: "stil" },
   doen: ["Open de website zelf. Is het adres veranderd? Vul dan het nieuwe in bij Signalen.", "Doet de website het even niet? Dan gaat het later vanzelf weer verder."], knop: "Naar Signalen" });

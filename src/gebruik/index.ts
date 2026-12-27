@@ -5,8 +5,8 @@
  * Een nieuw onderdeel meldt zich in zijn eigen bestand aan met registreerOnderdeel({ … }) en beschermt zijn routes met
  * requireOnderdeel("…"). In het menu: als: ["deel-<id>"]; in de webapp: me().onderdelen.includes("<id>").
  *
- * Er kiezen er drie: de aanbieder (pakket), de eigenaar (bestaat het in deze cloud, en ook voor de anderen) en jijzelf. Een
- * onderdeel met een `pakket` staat bij Uitbreidingen (./uitbreidingen.ts); de rest bij Soort gebruik.
+ * Er kiezen er drie: de aanbieder (pakket), de eigenaar (bestaat het in deze cloud, en ook voor de anderen) en jijzelf. Kiezen gaat
+ * bij Meer (./uitbreidingen.ts), waar elk onderdeel een app is. Een `pakket` is de soort waar hij daar bij staat.
  */
 import { huurt } from "../cluster/huurt.js";
 import type { FastifyInstance, FastifyReply, FastifyRequest } from "fastify";
@@ -16,6 +16,8 @@ import { geldt } from "../beleid/index.js";
 import { registreerInstelling } from "../beleid/lijst.js";
 import { db, getSetting, setSetting } from "../db.js";
 import { inEenKeer } from "../momentopname.js";
+import { vertaalBericht } from "../taal/berichten.js";
+import { BASIS } from "../taal/index.js";
 import { OWNER_ID } from "../users.js";
 
 export const GEBRUIK = ["alleen", "gezin", "zelfstandige", "bedrijf"] as const;
@@ -34,6 +36,10 @@ export interface Onderdeel {
   icoon?: string;
   /** Heeft een eigen scherm in web/uitbreidingen/<id>.js, dat pas laadt als het nodig is. */
   scherm?: boolean;
+  /** Op zijn eigen pagina bij Meer: wat je ermee kunt, in hooguit drie korte regels. */
+  kan?: readonly string[];
+  /** Ook daar: waar je gegevens staan, en wie er van buiten iets te zien krijgt. Klopt dit niet meer, pas het dan aan. */
+  gegevens?: string;
 }
 
 const onderdelen = new Map<string, Onderdeel>();
@@ -101,22 +107,22 @@ export function kiesOnderdeel(id: string, keuze: { aan?: boolean; anderen?: bool
 export const staatUit = (id: string, userId?: number) => onderdelen.has(id) && !onderdeelAan(id, userId);
 export const onderdelenAan = (userId?: number) => inEenKeer(() => [...onderdelen.keys()].filter((id) => onderdeelAan(id, userId)));
 /** De onderdelen met een eigen scherm die voor iemand aan staan: de webapp maakt er een knop van en laadt ze als je ze opent. */
-export const schermenVan = (userId: number) => inEenKeer(() => alleOnderdelen().filter((o) => o.scherm && onderdeelAan(o.id, userId))).map(({ id, naam, icoon }) => ({ id, naam, icoon: icoon ?? "pakket" }));
+export const schermenVan = (userId: number, taal: string = BASIS) => inEenKeer(() => alleOnderdelen().filter((o) => o.scherm && onderdeelAan(o.id, userId))).map(({ id, naam, icoon }) => ({ id, naam: vertaalBericht(taal, naam, { los: true }), icoon: icoon ?? "pakket" }));
 
-/** Uitbreidingen: de eigenaar ziet alles wat er te kiezen is, een ander alleen wat de eigenaar aanbiedt. */
-export const keuzeVoor = (userId: number) => inEenKeer(() => alleOnderdelen().filter((o) => o.pakket && (userId === OWNER_ID ? teKiezen(o) : onderdeelAan(o.id) && voorAnderen(o))));
+/** Wat er bij Meer te kiezen is: de eigenaar ziet alles, een ander alleen wat de eigenaar aanbiedt. */
+export const keuzeVoor = (userId: number) => inEenKeer(() => alleOnderdelen().filter((o) => (userId === OWNER_ID ? teKiezen(o) : onderdeelAan(o.id) && voorAnderen(o))));
 export const uitbreidbaar = (userId: number) => keuzeVoor(userId).length > 0 || (userId === OWNER_ID && alleOnderdelen().some((o) => o.pakket && inPakket(o.id) && !(o.label === "prive" && klant())));
 
 /** Na requireAuth. Kijkt ook naar wat iemand voor zichzelf koos. */
 export const requireOnderdeel = (id: string) => async (req: FastifyRequest, reply: FastifyReply) => {
   if (!onderdeelAan(id)) return reply.code(404).send({ error: "Dit onderdeel staat uit in deze cloud. De eigenaar kan het aanzetten." });
-  if (!onderdeelAan(id, uid(req))) return reply.code(404).send({ error: "Dit onderdeel staat voor jou uit. Kijk bij Uitbreidingen." });
+  if (!onderdeelAan(id, uid(req))) return reply.code(404).send({ error: "Dit onderdeel staat voor jou uit. Zet het aan bij Meer." });
 };
 
 export function gebruikRoutes(app: FastifyInstance) {
   app.addHook("preHandler", requireAuth);
   meldInstellingenAan();
-  const stand = () => ({ soort: gebruik(), delen: alleOnderdelen().filter((o) => !o.pakket && (teKiezen(o) || !inPakket(o.id))).map((o) => ({ ...o, aan: onderdeelAan(o.id), inPakket: inPakket(o.id) })), onderdelen: onderdelenAan(OWNER_ID) });
+  const stand = () => ({ soort: gebruik(), delen: alleOnderdelen().filter((o) => !o.pakket && (teKiezen(o) || !inPakket(o.id))).map((o) => ({ ...o, aan: onderdeelAan(o.id), inPakket: inPakket(o.id) })), onderdelen: onderdelenAan(OWNER_ID), proef: toontProef() });
   app.get("/api/gebruik", { preHandler: requireOwner }, async () => stand());
   /** Alleen wat je meestuurt verandert. Een ander soort gebruik laat staan wat je zelf aan- of uitzette. */
   app.put<{ Body: { soort?: Gebruik; onderdelen?: Record<string, boolean> } }>("/api/gebruik", {

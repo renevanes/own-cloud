@@ -17,7 +17,10 @@ export const GEZIN_FEATURE = "gezin-v1";
 export const fout = (statusCode: number, message: string) => Object.assign(new Error(message), { statusCode });
 export const gezinDicht = () => runtime.featuresBlocked() ?? (runtime.featureMissing(GEZIN_FEATURE) ? "Je servers worden nog bijgewerkt. Gezin kan daarna." : null);
 
-registreerOnderdeel({ id: "thuis", naam: "Gezin", uitleg: "Samen boodschappen, een weekmenu, klusjes, zakgeld en een prikbord.", voor: ["gezin"] });
+registreerOnderdeel({ id: "thuis", naam: "Gezin", icoon: "huis", uitleg: "Samen boodschappen, een weekmenu, klusjes, zakgeld en een prikbord.", voor: ["gezin"],
+  kan: ["Samen boodschappen en een weekmenu", "Klusjes en zakgeld bijhouden", "Briefjes op het prikbord"],
+  gegevens: "Alles blijft in je eigen cloud.",
+});
 registreerVertrek({
   id: "gezin", naam: "Gezin", eigen: true, tabellen: ["boodschappen", "boodschap_eerder", "recepten", "weekmenu", "klusjes", "klus_gedaan", "zakgeld", "zakgeld_vast", "prikbord", "gezin_gegevens"],
   // Is het een persoon die weggaat, dan verdwijnt alleen wat over die persoon gaat. Zijn beurt bij klusjes vervalt vanzelf.
