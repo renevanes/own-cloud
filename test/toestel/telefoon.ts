@@ -95,7 +95,12 @@ const events = () => api("GET", `/api/events?from=${Date.now() - 864e5}&to=${Dat
 let device: AndroidDevice, page: Page;
 /** Zoals een tik op het pictogram. */
 const open = () => sh(`am start -W -a android.intent.action.MAIN -c android.intent.category.LAUNCHER -n ${PKG}/.MainActivity`);
-async function attach() { page = await (await device.webView({ pkg: PKG })).page(); page.setDefaultTimeout(20_000); }
+async function attach() {
+  const eerste = await (await device.webView({ pkg: PKG })).page();
+  // Sloot Android het scherm terwijl de app bleef draaien, dan geeft Playwright nog het oude; het nieuwe staat ernaast.
+  page = eerste.isClosed() ? await until("het nieuwe scherm van de app", () => eerste.context().pages().find((p) => !p.isClosed() && p.url().startsWith(BASE)), 30_000) : eerste;
+  page.setDefaultTimeout(20_000);
+}
 /** Instellingen → Telefoon met één onderdeel open, en daar een schakelaar omzetten (zoals een mens dat doet). */
 async function phoneSection(part: string | RegExp) {
   await page.evaluate(() => { location.hash = "#mail"; }); await sleep(300);
@@ -871,7 +876,8 @@ await step("Slot op de app: ook dicht als je meteen terug bent, en open na een b
       const v = [...sh("logcat -d -b events").matchAll(/wm_on_(paused|stop|resume)_called.*MainActivity/g)].map((m) => m[1]).join(" ");
       console.log(`  ${wat}: ${v}`); return v;
     };
-    for (const tel of ["", "sleep 0.2;", "sleep 0.5;", ""]) {
+    for (const tel of ["sleep 0.2;", "sleep 0.5;", "", "", "", "", "", ""]) {
+      if (snel > 1) break;
       sh("logcat -b events -c");
       sh(`input keyevent KEYCODE_HOME; ${tel} am start -n ${PKG}/.MainActivity --es hash '#agenda'`);
       await until("op slot na meteen terug", opSlot, 15_000);
@@ -905,12 +911,13 @@ await step("Slot op de app: ook dicht als je meteen terug bent, en open na een b
     await page.evaluate(() => document.getElementById("proefkies")!.remove());
     // En daarna telt gewoon weggaan weer.
     await reopen(); await until("weer op slot", opSlot, 15_000); await typ(); await los();
-    // Terug vanaf het eerste scherm is ook weg. Dat sluit hier het scherm zelf (alleen vanaf het beginscherm geopend blijft het staan): daarna met een verse app verder.
+    // Terug vanaf het eerste scherm is ook weg. Android sluit het scherm dan (alleen wie de app vanaf het beginscherm opende houdt hetzelfde scherm).
     await page.evaluate(() => { location.hash = "#vandaag"; }); await sleep(800);
     await until("app weg", async () => { if (!voorop().includes(PKG)) return true; sh("input keyevent KEYCODE_BACK"); await sleep(1000); return !voorop().includes(PKG); }, 20_000);
-    open(); await until("op slot na terug", opSlot, 15_000); console.log("  op slot na terug");
-  } finally { sh(`locksettings clear --old ${PIN}; am force-stop ${PKG}`); open(); await sleep(1000); await attach(); }
-  await page.locator("#app").waitFor({ timeout: 40_000 });
+    open(); await until("op slot na terug", opSlot, 15_000); await typ(); await los();
+    if (page.isClosed()) await attach();
+    await page.locator("#app").waitFor({ timeout: 40_000 });
+  } finally { sh(`locksettings clear --old ${PIN}`); }
 });
 
 /** Hoe het slot op de offline gegevens ervoor staat (web/sw-slot.js), en welke adressen er bewaard zijn. */
