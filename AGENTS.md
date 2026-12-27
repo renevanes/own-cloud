@@ -50,6 +50,9 @@ BROKER.md, PROVIDERS.md, TRUST.md, CLUSTER.md.
    nagebootste toestel (`toestel.yml`) als je wijziging ze kan raken. Een uitgave (`ci.yml`) doet Node, browser
    en Java-kern ook, en slaat alleen over wat bij het voorstel al met precies dezelfde code slaagde (`scripts/getest.sh`). GitHub doet hooguit 20 taken tegelijk voor iedereen samen en één voorstel vraagt er al zo'n 13: push pas
    als je klaar bent en lokaal test, niet voor elk tussenstapje, en maak een nieuwe proef in `.github/workflows` met een eigen `paths`. Een nieuw onderdeel in `test/toestel/telefoon.ts` hoort bij één van de drie delen (`voor(…)`).
+   **Houd een voorstel concept (draft) zolang je er nog aan werkt**: dan draaien de browser en het nagebootste toestel nog niet, en de rest wel. Klaar en lokaal goed? Zet het
+   op klaar (`gh pr ready {n}`, of `gh api -X POST repos/{owner}/{repo}/pulls/{n}/ccr/ready_for_review` als dat niet mag); dan draait alles, en pas dan laat GitHub je
+   samenvoegen. Moet er daarna nog veel aan gebeuren, zet het dan terug op concept (keuze van Rene, 27-12-2026).
 
 Wat je niet doet: force-pushen naar `main`, tags of releases met de hand maken of verwijderen, andermans branches
 verwijderen, `VERSION`/`changelog.json` met de hand wijzigen, ondertekensleutels of secrets in de repository zetten.
