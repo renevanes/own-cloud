@@ -23,9 +23,11 @@ export function bewaarGebruik() {
   if (!wacht.size) return;
   const lijst = [...wacht]; wacht.clear();
   if (!kan()) return; // een kopie schrijft niet; de schijf van die server weet het dan nog wel
-  const zet = db.prepare(`INSERT INTO bestand_gebruik (rel, laatst, dagen) VALUES (?, ?, 1)
-    ON CONFLICT(rel) DO UPDATE SET dagen = dagen + (excluded.laatst - laatst > ${DAG / 2}), laatst = MAX(laatst, excluded.laatst)`);
-  try { db.transaction(() => { for (const [rel, at] of lijst) zet.run(rel, at); })(); } catch (e) { console.error("gebruik:", (e as Error).message); }
+  try { // ook het klaarzetten: de klok kan nog aflopen als de database bij het stoppen net dicht is
+    const zet = db.prepare(`INSERT INTO bestand_gebruik (rel, laatst, dagen) VALUES (?, ?, 1)
+      ON CONFLICT(rel) DO UPDATE SET dagen = dagen + (excluded.laatst - laatst > ${DAG / 2}), laatst = MAX(laatst, excluded.laatst)`);
+    db.transaction(() => { for (const [rel, at] of lijst) zet.run(rel, at); })();
+  } catch (e) { console.error("gebruik:", (e as Error).message); }
 }
 /** Net binnengehaald van elders, maar al lang niet meer gebruikt: dan hoeft het hier niet eerst maanden snel te staan. */
 export function alOud(rel: string | null | undefined, sinds: number | undefined, nu = Date.now()) {
