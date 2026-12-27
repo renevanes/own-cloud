@@ -39,7 +39,10 @@ import type { ClusterService } from "./service.js";
 import type { StoreConfig } from "./stores.js";
 import { fetchNodeInfo, maat, nodeInfos, type Maat } from "./updates.js";
 
-registreerSoort({ id: "cloud.plaats", onderdeel: "cloud", naam: "Advies over waar je cloud draait", uitleg: "Er is een betere plek voor je servers, of je cloud gaat verhuizen of is verhuisd.", eigenaar: true });
+registreerSoort({ id: "cloud.plaats", onderdeel: "cloud", naam: "Advies over waar je cloud draait", uitleg: "Er is een betere plek voor je servers, of je cloud gaat verhuizen of is verhuisd.", eigenaar: true,
+  doen: (m) => (m.sleutel?.startsWith("plaats:advies") ? ["Bekijk het voorstel bij Profiel. Daar staat wat er verandert en wat het kost.", "Voer het door, of laat het zoals het is. Er verandert niets zonder jou."]
+    : m.sleutel?.startsWith("plaats:vooraf") ? ["Vind je het goed? Dan hoef je niets te doen.", "Wil je het niet? Open Profiel en tik op Tegenhouden."]
+    : m.sleutel?.startsWith("plaats:mis") ? ["Lees hierboven waarom het niet lukte. Je cloud werkt gewoon door.", "Probeer het later opnieuw bij Profiel, of kies een andere aanbieder."] : ["Je hoeft niets te doen. Bij Profiel zie je waar je cloud nu draait."]), knop: "Naar Profiel" });
 
 const snel = () => process.env.CLUSTER_FAST === "1";
 const LEVEND = "status IN ('provisioning','syncing','ready')";

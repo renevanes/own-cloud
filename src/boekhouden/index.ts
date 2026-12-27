@@ -29,7 +29,8 @@ import { getFile } from "../bestanden/basis.js";
 
 export const BOEKHOUDEN_FEATURE = "boekhouden-v1";
 registreerVertrek({ id: "boekhouden", naam: "Wat er naar je boekhoudpakket ging", eigen: true, tabellen: ["boekhoud_over", "boekhoud_relatie"], wissen: (wie) => { db.prepare("DELETE FROM settings WHERE key = ?").run(`boekhouden:${wie}`); } });
-registreerSoort({ id: "werk.boekhouden", onderdeel: "werk", naam: "Factuur niet in je boekhoudpakket", uitleg: "Als een factuur niet vanzelf overgezet kon worden.", standaard: { belang: "stil" } });
+registreerSoort({ id: "werk.boekhouden", onderdeel: "werk", naam: "Factuur niet in je boekhoudpakket", uitleg: "Als een factuur niet vanzelf overgezet kon worden.", standaard: { belang: "stil" },
+  doen: ["Open Geld en dan Boekhoudpakket. Bij elke factuur staat wat er mist.", "Vul dat aan en zet de factuur opnieuw over."], knop: "Naar Geld" });
 
 // ───────── Wat een pakket moet kunnen ─────────
 

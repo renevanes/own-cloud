@@ -36,7 +36,8 @@ const fout = (statusCode: number, message: string) => Object.assign(new Error(me
 export const noodhulpDicht = () => runtime.featuresBlocked() ?? (runtime.featureMissing(NOODHULP_FEATURE) ? "Je servers worden nog bijgewerkt. Dit kan daarna." : null);
 
 registreerVertrek({ id: "noodhulp", naam: "Noodhulp", tabellen: ["noodhulp"], eigen: true });
-registreerSoort({ id: "veilig.noodhulp", onderdeel: "cloud", naam: "Noodhulp bij het beheer", uitleg: "Als iemand het beheer van je cloud wil overnemen, of als jij dat voor een ander mag. Het komt ook altijd in je postvak.", standaard: { belang: "dringend", altijd: true } });
+registreerSoort({ id: "veilig.noodhulp", onderdeel: "cloud", naam: "Noodhulp bij het beheer", uitleg: "Als iemand het beheer van je cloud wil overnemen, of als jij dat voor een ander mag. Het komt ook altijd in je postvak.", standaard: { belang: "dringend", altijd: true },
+  doen: ["Lees wie er helpt of wil helpen, en tot wanneer.", "Bij Noodhulp zeg je ja of nee, en kun je het altijd stoppen."], knop: "Naar Noodhulp" });
 
 const alsDag = (ms: number) => new Date(ms).toLocaleDateString("nl-NL", { day: "numeric", month: "long", year: "numeric", timeZone: "Europe/Amsterdam" });
 const naam = (id: number) => getUser(id)?.name ?? "";

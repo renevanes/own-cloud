@@ -6,7 +6,8 @@ import { OWNER_ID } from "../users.js";
 import { gekozen, geheugen, klaar, opvolger } from "./modellen.js";
 
 const GEMELD = "assistent_nieuwer_gemeld";
-registreerSoort({ id: "assistent.nieuwer", onderdeel: "cloud", naam: "Nieuwer model voor de assistent", uitleg: "Je kiest zelf of je overstapt.", eigenaar: true, standaard: { belang: "stil" } });
+registreerSoort({ id: "assistent.nieuwer", onderdeel: "cloud", naam: "Nieuwer model voor de assistent", uitleg: "Je kiest zelf of je overstapt.", eigenaar: true, standaard: { belang: "stil" },
+  doen: ["Je hoeft niets te doen, je assistent blijft gewoon werken.", "Wil je het nieuwe model? Kies het dan bij Assistent."], knop: "Naar Assistent" });
 
 export function meldNieuwer(totaal = geheugen().totaal) {
   const m = gekozen();

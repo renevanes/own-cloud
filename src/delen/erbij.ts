@@ -24,10 +24,10 @@ FEATURES.push(ERBIJ_FEATURE);
 const RUST = 2 * 60_000, UITERLIJK = 30 * 60_000;
 type Soort = Exclude<SharedKind, "note">;
 
-registreerSoort({ id: "fotos.erbij", onderdeel: "fotos", naam: "Nieuwe foto's in een gedeeld album", uitleg: "Een ander zette er foto's in. Meer tegelijk is één melding.", standaard: { belang: "stil" } });
-registreerSoort({ id: "agenda.erbij", onderdeel: "agenda", naam: "Nieuwe afspraak in een gedeelde agenda", uitleg: "Een ander zette er een afspraak in.", standaard: { belang: "stil" } });
-registreerSoort({ id: "taken.erbij", onderdeel: "taken", naam: "Nieuwe taak in een gedeelde lijst", uitleg: "Een ander zette er een taak in.", standaard: { belang: "stil" } });
-registreerSoort({ id: "delen.erbij", onderdeel: "delen", naam: "Nieuw in een gedeelde map of adresboek", uitleg: "Een ander zette er bestanden of contacten in. Meer tegelijk is één melding.", standaard: { belang: "stil" } });
+registreerSoort({ id: "fotos.erbij", onderdeel: "fotos", naam: "Nieuwe foto's in een gedeeld album", uitleg: "Een ander zette er foto's in. Meer tegelijk is één melding.", standaard: { belang: "stil" }, direct: true });
+registreerSoort({ id: "agenda.erbij", onderdeel: "agenda", naam: "Nieuwe afspraak in een gedeelde agenda", uitleg: "Een ander zette er een afspraak in.", standaard: { belang: "stil" }, direct: true });
+registreerSoort({ id: "taken.erbij", onderdeel: "taken", naam: "Nieuwe taak in een gedeelde lijst", uitleg: "Een ander zette er een taak in.", standaard: { belang: "stil" }, direct: true });
+registreerSoort({ id: "delen.erbij", onderdeel: "delen", naam: "Nieuw in een gedeelde map of adresboek", uitleg: "Een ander zette er bestanden of contacten in. Meer tegelijk is één melding.", standaard: { belang: "stil" }, direct: true });
 
 registreerVertrek({ id: "deel-erbij", naam: "Nog te melden toevoegingen", eigen: true, wissen: (wie) => { db.prepare("DELETE FROM deel_erbij WHERE door=?").run(wie); } });
 

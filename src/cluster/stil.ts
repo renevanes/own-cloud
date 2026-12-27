@@ -9,7 +9,8 @@
  * Sinds wanneer hij stil is staat in de instellingen: wisselt de leiding, dan telt de volgende leider gewoon door.
  */
 import { meld } from "../meldingen/index.js";
-import { registreerSoort } from "../meldingen/soorten.js";
+import { registreerSoort, type Rij } from "../meldingen/soorten.js";
+import { getSetting } from "../db.js";
 import { OWNER_ID } from "../users.js";
 import { grenzen } from "../onderhoud/grenzen.js";
 import { keuze, klaar, mag, vertel } from "../onderhoud/keuze.js";
@@ -25,7 +26,19 @@ const TERUGHALEN_MAX = 4 * 60 * MIN;
 const STIL_NA = 30_000;
 const SETTING = "stille_servers", ONRUST = "stil_onrust";
 
-registreerSoort({ id: "cloud.server", onderdeel: "cloud", naam: "Een van je servers valt weg", uitleg: "Als hij een paar minuten geen antwoord geeft. Je cloud probeert het zelf op te lossen, en je leest het als hij weer werkt.", eigenaar: true });
+/** De sleutel is server:<id>:<sinds>, met :vol of :weer erachter, of onrust:<wanneer>. */
+const serverDoen = ({ sleutel }: Rij) => (sleutel?.endsWith(":weer") ? ["Je hoeft niets te doen.", "Valt deze server vaker weg? Kijk dan bij Servers of je hem beter kunt vervangen."]
+  : sleutel?.endsWith(":vol") ? ["Geef deze server een grotere schijf bij de aanbieder, of vervang hem door een grotere.", "Daarna haalt hij zelf je gegevens terug. Je hoeft niets opnieuw te starten."]
+  : sleutel?.startsWith("onrust:") ? ["Kijk bij Bewaking of het werkgeheugen of de processor bijna vol zit.", "Zet dan zwaar werk stil bij Op de achtergrond, of neem een grotere server."]
+  : ["Wacht eerst even. Je cloud laat het weten zodra de server weer werkt.", "Duurt het langer dan een uur? Kijk bij de aanbieder of de server aanstaat en of er genoeg tegoed is."]);
+const serverNu = ({ sleutel }: Rij) => {
+  const id = /^server:(.+?):\d+(?::vol)?$/.exec(sleutel ?? "")?.[1];
+  if (!id) return null;
+  let s: Stil | undefined; try { s = (JSON.parse(getSetting(SETTING) || "{}") as Stand)[id]; } catch { return null; }
+  return s && !s.weer ? { klaar: false, tekst: "Deze server doet nog niet mee." } : { klaar: true, tekst: "Dit is voorbij." };
+};
+registreerSoort({ id: "cloud.server", onderdeel: "cloud", naam: "Een van je servers valt weg", uitleg: "Als hij een paar minuten geen antwoord geeft. Je cloud probeert het zelf op te lossen, en je leest het als hij weer werkt.", eigenaar: true,
+  doen: serverDoen, knop: "Naar Bewaking", nu: serverNu });
 
 interface Stil { sinds: number; gemeld?: boolean; /** Wanneer opnieuw gestart. */ herstart?: number[]; /** Laatst gehoord dat hij gegevens terughaalt. */ terughalen?: number; /** Laatst gehoord dat daar geen ruimte voor is. */ vol?: number; volGemeld?: boolean; /** Hij werkt weer sinds. */ weer?: number }
 type Stand = Record<string, Stil>;
@@ -65,7 +78,7 @@ async function ronde(svc: ClusterService, nu: number, vraag: typeof vraagStand) 
         if (s.gemeld) {
           const min = Math.max(1, Math.round((nu - s.sinds) / MIN));
           svc.event("stil", `${place(n)} werkt weer, na ${min} minuten`);
-          meld(OWNER_ID, "cloud.server", { titel: `${place(n)} werkt weer`, tekst: `De server was ${min} minuten weg en doet weer gewoon mee.`, link: "bewaking", sleutel: `server:${n.id}:${s.sinds}:weer` });
+          meld(OWNER_ID, "cloud.server", { titel: `${place(n)} werkt weer`, tekst: `De server was ${min} minuten weg en doet weer gewoon mee.`, link: "instellingen/bewaking", sleutel: `server:${n.id}:${s.sinds}:weer` });
         }
       }
       // Bewaren hoe vaak hij opnieuw gestart is, anders begint het tellen bij elke hapering opnieuw.
@@ -89,14 +102,14 @@ async function ronde(svc: ClusterService, nu: number, vraag: typeof vraagStand) 
     if (vol && !s.volGemeld) {
       s.volGemeld = s.gemeld = true;
       svc.event("stil", `${place(n)} heeft te weinig schijfruimte om je gegevens terug te halen`, "warn");
-      meld(OWNER_ID, "cloud.server", { titel: `De schijf van ${place(n)} is te vol`, link: "bewaking", sleutel: `server:${n.id}:${s.sinds}:vol`,
+      meld(OWNER_ID, "cloud.server", { titel: `De schijf van ${place(n)} is te vol`, link: "instellingen/bewaking", sleutel: `server:${n.id}:${s.sinds}:vol`,
         tekst: "Je cloud werkt gewoon door op je andere server. Deze heeft te weinig ruimte om je gegevens terug te halen. Geef hem een grotere schijf, dan gaat hij vanzelf verder." });
     }
     const p = svc.cfg.providers[n.provider] && n.server_id ? svc.provider(n.provider) : null, kan = !!p?.restart;
     if (!s.gemeld) {
       s.gemeld = true;
       svc.event("stil", `${place(n)} geeft al ${Math.round(duur / MIN)} minuten geen antwoord`, "warn");
-      meld(OWNER_ID, "cloud.server", { titel: `${place(n)} doet even niet mee`, link: "bewaking", sleutel: `server:${n.id}:${s.sinds}`,
+      meld(OWNER_ID, "cloud.server", { titel: `${place(n)} doet even niet mee`, link: "instellingen/bewaking", sleutel: `server:${n.id}:${s.sinds}`,
         tekst: haaltTerug ? "Je cloud werkt gewoon door. Deze server haalt je gegevens terug en doet daarna vanzelf weer mee."
           : kan && keuze(svc, "herstarten").wijze === "vraag" ? `Je cloud werkt gewoon door. Duurt het langer dan ${g.herstart} minuten, dan vraagt hij of hij deze server opnieuw mag starten.`
           : kan ? `Je cloud werkt gewoon door. Duurt het langer dan ${g.herstart} minuten, dan start hij deze server zelf opnieuw. Er wordt niets gewist.`
@@ -126,6 +139,6 @@ async function ronde(svc: ClusterService, nu: number, vraag: typeof vraagStand) 
   if (vaak >= 4 && nu - Number(svc.getSetting(ONRUST) ?? 0) > ETMAAL) {
     svc.setSettingRaw(ONRUST, String(nu));
     svc.event("stil", "Je servers namen het in een uur vier keer of vaker van elkaar over", "warn");
-    meld(OWNER_ID, "cloud.server", { titel: "Je servers wisselen steeds", tekst: "Ze namen het in een uur vier keer of vaker van elkaar over. Je cloud werkt, maar kan traag zijn. Kijk bij Bewaking hoe druk hij het heeft.", link: "bewaking", sleutel: `onrust:${nu}` });
+    meld(OWNER_ID, "cloud.server", { titel: "Je servers wisselen steeds", tekst: "Ze namen het in een uur vier keer of vaker van elkaar over. Je cloud werkt, maar kan traag zijn. Kijk bij Bewaking hoe druk hij het heeft.", link: "instellingen/bewaking", sleutel: `onrust:${nu}` });
   }
 }

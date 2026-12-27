@@ -5,5 +5,8 @@
  "Alleen programma's die jij het recht gaf om je een melding te sturen.": "Only programs you allowed to send you notifications.",
  "Deze sleutel werkt niet (meer)": "This key doesn't work (anymore)",
  "Deze sleutel mist het recht {0}": "This key lacks the right {0}",
- "Stuur het bestand als multipart/form-data": "Send the file as multipart/form-data"
+ "Stuur het bestand als multipart/form-data": "Send the file as multipart/form-data",
+ "Dit bericht komt niet van je cloud zelf, maar van een programma dat jij toegang gaf. Kijk daar voor meer.": "This message does not come from your cloud itself, but from a program you gave access to. Look there for more.",
+ "Wil je deze berichten niet meer? Trek dan de sleutel van dat programma in.": "Don't want these messages any more? Then revoke that program's key.",
+ "Naar Sleutels": "Go to Keys"
 }

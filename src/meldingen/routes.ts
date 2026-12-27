@@ -13,6 +13,7 @@ import { onderdeelAan } from "../gebruik/index.js";
 import { BELANG, ONDERDELEN, OPTIES, soort, soorten, standaard, type Keuze, type Soort } from "./soorten.js";
 import { vertaalBericht } from "../taal/berichten.js";
 import { taalVoor } from "../taal/gebruiker.js";
+import { detail, rechteLink } from "./details.js";
 import { agendaWekkers, takenWekkers } from "./wekkers.js";
 
 const DAY = 864e5, boolean = { type: "boolean" }, uur = { type: "string", pattern: "^([01]\\d|2[0-3]):[0-5]\\d$" };
@@ -45,12 +46,13 @@ export function meldingRoutes(app: FastifyInstance) {
       items: rijen.map((r) => ({ id: r.id, soort: r.soort, onderdeel: soort(r.soort)?.onderdeel ?? "cloud", titel: r.titel, tekst: r.tekst, link: r.link, gemaakt: r.gemaakt, nieuw: !!r.open })) };
   });
   app.get("/api/meldingen/aantal", async (req) => ({ nieuw: nieuw(uid(req)) }));
-  /** Je opent een melding: hij is gezien, en je krijgt terug waar hij heen gaat. */
+  /** Je opent een melding: hij is gezien, en je krijgt terug waar hij heen gaat, met uitleg als hij niet over één ding gaat. */
   app.post<{ Params: { id: string } }>("/api/meldingen/:id/open", async (req) => {
     const r = db.prepare("SELECT * FROM meldingen WHERE id = ? AND user_id = ?").get(Number(req.params.id) || 0, uid(req)) as Rij | undefined;
     if (!r) throw fout(404, "Deze melding is er niet meer");
     if (!r.gelezen) db.prepare("UPDATE meldingen SET gelezen = ? WHERE id = ?").run(Date.now(), r.id);
-    return { link: r.link, soort: r.soort };
+    const uitleg = detail(r);
+    return { link: rechteLink(r.link), soort: r.soort, ...(uitleg ? { detail: uitleg } : {}) };
   });
   app.post("/api/meldingen/gelezen", async (req) => {
     db.prepare("UPDATE meldingen SET gelezen = ? WHERE user_id = ? AND lijst = 1 AND gelezen IS NULL").run(Date.now(), uid(req));
