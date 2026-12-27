@@ -357,7 +357,7 @@ Je mail, agenda en foto's staan in je eigen cloud. De opslag en de back-ups zijn
 
 ## 3. Welke gegevens, waarvoor en hoe lang
 - **E-mailadres**: om in te loggen met een code per mail, en voor je abonnement, facturen, hulpvragen en berichten. Zolang je klant bent; daarna zolang we je facturen moeten bewaren.
-- **Inlogcodes en sessies**: alleen als hash opgeslagen. Een code is 15 minuten geldig, een sessie 90 dagen.
+- **Inlogcodes en sessies**: alleen als hash opgeslagen. Een code is 15 minuten geldig, een sessie hooguit 90 dagen nadat je hem voor het laatst gebruikte.
 ${g.openprovider ? "- **Gegevens van de houder** van je domeinnaam (naam, adres, telefoon, e-mail), als je via ons een domeinnaam registreert of verhuist. Het register van de extensie vraagt daarom (bij .nl: SIDN). We bewaren ze versleuteld, zolang de domeinnaam via ons loopt.\n" : ""}- **Betalingen**: Mollie verwerkt je betaling. Wij bewaren per betaling het bedrag, de datum, de status en de betaalmethode (bijvoorbeeld de laatste cijfers van je rekening). Facturen bewaren we 7 jaar, omdat de wet dat vraagt.
 - **Je adres en je bestelling**: je domeinnaam of gratis adres, je bundel, de uitnodigingscode waarmee je bestelde, en wat we voor je hebben aangemaakt (zoals je project bij Scaleway). Plus een logboek van wat er met je bestelling gebeurt, zoals betaald of klaargezet.
 - **Technische meldingen van je cloud**: versie, gezond of niet, korte probleemmeldingen, opslaggebruik, het aantal gebruikers en servers. Zo kunnen we je waarschuwen bij een storing. We bewaren alleen de laatste melding.
