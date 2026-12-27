@@ -1,5 +1,14 @@
 [
   {
+    "version": "1.229",
+    "date": "2026-12-27",
+    "changes": [
+      "Google Drive bijhouden gaat nu zonder script en zonder computer: je cloud krijgt één keer een eigen leesadres, en daarna deel je in de Drive-app gewoon de mappen die mee moeten.",
+      "Agenda's, contacten en taken van Google koppel je door in te loggen bij Google. Het script is overal weg.",
+      "Heeft de eigenaar van je cloud Google, Microsoft of een andere dienst al een keer klaargezet, dan logt iedereen in die cloud daar gewoon in, zonder iets in te vullen."
+    ]
+  },
+  {
     "version": "1.228",
     "date": "2026-12-27",
     "changes": [
