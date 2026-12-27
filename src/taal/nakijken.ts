@@ -1,4 +1,5 @@
 /** Welke teksten staan er in de code, en welke hebben nog geen vertaling? Voor scripts/taal.ts en test/taal.test.ts. */
+import crypto from "node:crypto";
 import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
@@ -82,6 +83,15 @@ export function kapot(): string[] {
     .filter(([k, v]) => v && (vakken(k) !== vakken(v) || tags(k) !== tags(v))).map(([k, v]) => `${taal}/${bestand}: ${k} → ${v}`)));
 }
 
+/**
+ * Een nieuwe tekst komt op een plek die uit de tekst zelf volgt, en nooit onderaan. Onderaan zetten twee voorstellen hun tekst op dezelfde regel;
+ * dan botsen ze en moet het tweede helemaal opnieuw door de controles (27-12-2026: bij 33 van de 62 botsingen zat er een vertaalbestand tussen).
+ */
+export function erbij(m: Record<string, string>, sleutel: string, vertaling: string): Record<string, string> {
+  const paren = Object.entries(m), plek = paren.length ? crypto.createHash("sha256").update(sleutel).digest().readUInt32BE() % paren.length : 0;
+  return Object.fromEntries([...paren.slice(0, plek), [sleutel, vertaling], ...paren.slice(plek)]);
+}
+
 export function bijwerken(): string[] {
   const alles = teksten(), uit: string[] = [], overal = new Set([...alles.values()].flatMap((m) => [...m.keys()]));
   for (const taal of TALEN.filter((t) => t !== BASIS)) {
@@ -95,8 +105,8 @@ export function bijwerken(): string[] {
     for (const { bestand, sleutel } of ontbreekt(alles).filter((o) => o.taal === taal)) {
       const pad = boekPad(taal, bestand), m = fs.existsSync(pad) ? JSON.parse(fs.readFileSync(pad, "utf8")) : {};
       if (sleutel in m) continue;
-      m[sleutel] = bekend.get(sleutel) ?? ""; uit.push(`${taal}/${bestand}: + ${sleutel}`);
-      fs.mkdirSync(path.dirname(pad), { recursive: true }); fs.writeFileSync(pad, JSON.stringify(m, null, 1) + "\n");
+      uit.push(`${taal}/${bestand}: + ${sleutel}`);
+      fs.mkdirSync(path.dirname(pad), { recursive: true }); fs.writeFileSync(pad, JSON.stringify(erbij(m, sleutel, bekend.get(sleutel) ?? ""), null, 1) + "\n");
     }
   }
   return uit;

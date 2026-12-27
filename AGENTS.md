@@ -18,6 +18,9 @@ BROKER.md, PROVIDERS.md, TRUST.md, CLUSTER.md.
 
 1. **Begin bij de laatste stand.** `git fetch origin && git rebase origin/main` (of een verse clone). Kijk in
    `git log origin/main` en de open pull requests wat anderen net deden; draai hun werk niet terug.
+   Staat je voorstel eenmaal open, haal `main` dan alleen nog binnen als het echt botst (`gh api repos/{owner}/{repo}/pulls/{n} --jq .mergeable_state`
+   zegt `dirty`) of als je iets nodig hebt wat er net bij kwam, en liefst één keer, vlak voor het samenvoegen. GitHub test je voorstel al samen
+   met de nieuwste `main`. Elke push start zo'n 13 taken en kost bijna een uur machinetijd; op 27-12-2026 was een vijfde van alles alleen main binnenhalen.
 2. **Werk klein en afgerond.** Eén onderwerp per publicatie. Groot werk dat niet in één keer af komt: zet het op een
    eigen branch `wip/<onderwerp>` (push mag altijd) en open eventueel een draft pull request, zodat anderen zien waar
    je mee bezig bent. Nooit onaf werk op `main`.
@@ -76,6 +79,9 @@ Lijsten waar iedereen iets aan toevoegt, ontstaan uit de bestanden zelf. Werk er
   Android-app `Prefs.setDicht`. Dus nooit rechtstreeks `caches.open` of `localStorage` voor iets uit je cloud.
 - **Nieuwe tabel**: een eigen bestand in `src/migraties/` met het tijdstip als nummer (zie LEESMIJ.md daar). De lijst in
   `src/migrations.ts` groeit niet meer.
+- **Een nieuwe mogelijkheid melden aan de andere servers**: `FEATURES.push("onderdeel-v1")` in het bestand van je onderdeel (voorbeeld `src/appbackups/routes.ts`). De lijst in
+  `src/cluster/updates.ts` groeit niet meer.
+- **Vertalingen** zet je erbij met `npm run taal -- bij`, nooit zelf onderaan het bestand: het script kiest per tekst een eigen plek, zodat twee voorstellen elkaar niet raken.
 - **De webapp**: `web/app.js` is alleen het begin. Elk scherm staat in een eigen bestand in `web/schermen/` (mail, agenda, foto's …), een los onderdeel in
   `web/features/`. Knoppen die er meteen zijn koppel je in de functie `start…` onderaan het bestand, niet los ernaast: bij het laden bestaat de rest nog niet.
 - **`src/server.ts`, `web/style.css`**: zet nieuwe code in een eigen bestand en houd de aansluiting op één

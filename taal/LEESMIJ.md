@@ -11,7 +11,8 @@ krijgt de taal van zijn toestel. Kennen we die niet, dan Nederlands.
    die nergens meer staan gaan weg.
 3. Vul de lege vertalingen in. `npm run taal` zegt wat er nog mist; `test/taal.test.ts` laat een voorstel zonder vertaling falen.
 
-Elk bronbestand heeft een eigen vertaalbestand, dus twee mensen botsen niet. Staat een tekst al vertaald bij een ander bestand,
+Elk bronbestand heeft een eigen vertaalbestand, en het script zet een nieuwe tekst op een eigen plek in plaats van onderaan. Zo
+botsen twee mensen niet, ook niet in een bestand waar iedereen iets aan toevoegt, zoals het menu. Staat een tekst al vertaald bij een ander bestand,
 dan hoeft het niet nog een keer. Is hij op twee plaatsen anders vertaald ("Aan" is On of To), dan kiest elk bestand zelf.
 
 ## Wat je moet weten
