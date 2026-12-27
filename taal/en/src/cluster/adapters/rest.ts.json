@@ -1,0 +1,4 @@
+{
+ "{0} herkent dit token niet. Maak een nieuw token en vul dat in.": "{0} does not recognize this token. Create a new token and enter it.",
+ "{0}: dit token mag dit niet{1}": "{0}: this token is not allowed to do this{1}"
+}

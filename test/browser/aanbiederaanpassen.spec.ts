@@ -15,6 +15,7 @@ test("aanbieder aanpassen, zelf toevoegen en opslag koppelen op de telefoon", as
     if (!rest && m === "GET") {
       const j = await (await r.fetch()).json(), c = j.clouds.find((x: { id: string }) => x.id === "scaleway");
       Object.assign(c, { sleutel: true, rollen: [{ soort: "hoofd", plek: "Amsterdam" }], opslagPrijs: 0.016, opslagen: [{ naam: "scaleway-fr-par-backup", plek: "Parijs", uitApp: true, bij: true }] });
+      Object.assign(j.clouds.find((x: { id: string }) => x.id === "infomaniak"), { sleutel: true, opslagVanzelf: true });
       if (nieuw) j.clouds.push(ZELF);
       return r.fulfill({ json: { ...j, enabled: true, wijzigen: true, gb: 12, eigen: nieuw ? [{ id: ZELF.id, naam: ZELF.naam, land: "BE" }] : [] } });
     }
@@ -57,6 +58,12 @@ test("aanbieder aanpassen, zelf toevoegen en opslag koppelen op de telefoon", as
   await dlg.locator("[name=plek]").selectOption("pl-waw"); await dlg.locator("[name=toegang]").fill("SCW1"); await dlg.locator("[name=geheim]").fill("geheim"); await dlg.locator("[name=wachtwoord]").fill("browser-test-password"); await dlg.locator("button.primary").click();
   await expect(page.locator("dialog[open]")).toHaveCount(0);
   expect(gestuurd.at(-1)).toEqual(["PUT", "scaleway/opslag", { plek: "pl-waw", adres: "https://s3.pl-waw.scw.cloud", toegang: "SCW1", geheim: "geheim", bucket: "", password: "browser-test-password", code: "" }]);
+
+  // Een aanbieder waar je cloud de sleutels zelf maakt: alleen je wachtwoord.
+  await root.locator("summary", { hasText: "Klaar om te gebruiken" }).click(); await root.locator('[data-cloud="infomaniak"]').click(); await dlg.locator("[data-opslag]").click();
+  await expect(dlg).toContainText("maakt je cloud zelf"); await expect(dlg.locator("[name=toegang]")).toHaveCount(0); await past(); await shot("vanzelf");
+  await dlg.locator("[name=wachtwoord]").fill("browser-test-password"); await dlg.locator("button.primary").click(); await expect(page.locator("dialog[open]")).toHaveCount(0);
+  expect(gestuurd.at(-1)![2]).toEqual({ plek: "dc3-a", adres: "https://s3.pub1.infomaniak.cloud", bucket: "", password: "browser-test-password", code: "" });
 
   // Zelf toevoegen: daarna staat het venster met de volgende stap open.
   await root.locator("[data-toevoegen]").click(); await dlg.locator("[name=naam]").fill("Mijn Wolk"); await dlg.locator("[name=land]").selectOption("BE"); await past(); await shot("toevoegen"); await dlg.locator("button.primary").click();

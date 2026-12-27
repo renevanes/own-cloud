@@ -17,5 +17,6 @@
  "{0} geeft hier geen formaten": "{0} does not offer any sizes here",
  "; prijzen geeft deze aanbieder niet door": "; this provider does not pass on prices",
  "Deze gebruiker mag alleen kijken. Geef hem de rol member in het project.": "This user can only look. Give it the member role in the project.",
- "{0} laat je verbruik alleen in het eigen controlepaneel zien, niet aan andere programma's. Je cloud rekent het daarom zelf uit.": "{0} only shows your usage in its own control panel, not to other programs. So your cloud works it out itself."
+ "{0} laat je verbruik alleen in het eigen controlepaneel zien, niet aan andere programma's. Je cloud rekent het daarom zelf uit.": "{0} only shows your usage in its own control panel, not to other programs. So your cloud works it out itself.",
+ "een sleutel voor de opslag maken lukt niet": "creating a key for the storage did not work"
 }

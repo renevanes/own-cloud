@@ -1,0 +1,4 @@
+Je kunt nu uit 23 aanbieders meer kiezen. Bij twaalf kunnen je servers draaien, zoals Cyso Cloud, Leafcloud, IONOS en Infomaniak. Elf zijn er alleen voor opslag, zoals STACKIT, Storadera en Clever Cloud.
+Bij elke aanbieder staan de stappen, wie de eigenaar is en welk recht er geldt.
+In de lijsten met aanbieders kun je zoeken op naam, stad of land.
+Bij Infomaniak en Binero maakt je cloud de sleutels voor de opslag zelf. Je hoeft alleen je wachtwoord in te vullen.

@@ -51,7 +51,7 @@ ${kind === "data" ? caddyService : ""}`;
  * Het opstartscript voor een nieuwe server. Bevat GEEN geheimen van je cloud: alleen een tijdelijke download-URL
  * (verloopt na 2 uur) en een eenmalige join-token. De echte configuratie staat versleuteld in de opslag
  * en wordt na het aansluiten verwijderd — dus ook als de aanbieder de user-data bewaart, lekt er niets bruikbaars.
- * Bij Hetzner en OVHcloud zet de adapter er de sleutel van de schijf onder (schijfslot); zonder die schijf heb je daar niets aan.
+ * Bij Hetzner, OVHcloud, DigitalOcean, cloudscale.ch en alles met OpenStack zet de adapter er de sleutel van de schijf onder (schijfslot); zonder die schijf heb je daar niets aan.
  */
 export function userData(c: ClusterConfig, opts: { nodeId: string; kind: "data" | "witness"; bootstrapUrl: string; joinToken: string; imageUrl?: string; caddyUrl?: string; appImage?: string; caddyImage?: string }) {
   // Bij een update staat de doelversie vast (image@sha256:…), zodat nieuwe servers precies die versie krijgen.
@@ -154,11 +154,11 @@ else
 fi`;
 }
 
-/** Waar de server zijn sleutel vindt: Scaleway geeft hem apart, bij Hetzner en OVHcloud staat hij als laatste regel in het opstartscript (adapters/slot.ts). */
-const SLOT_BRONNEN = "http://169.254.42.42/user_data/eigen-slot http://169.254.169.254/hetzner/v1/userdata http://169.254.169.254/openstack/latest/user_data";
+/** Waar de server zijn sleutel vindt: Scaleway geeft hem apart, bij de andere staat hij als laatste regel in het opstartscript (adapters/slot.ts). */
+const SLOT_BRONNEN = "http://169.254.42.42/user_data/eigen-slot http://169.254.169.254/hetzner/v1/userdata http://169.254.169.254/openstack/latest/user_data http://169.254.169.254/metadata/v1/user-data";
 
 /**
- * De map met alle gegevens versleutelen, bij een aanbieder die de schijf zelf niet versleutelt (Scaleway, Hetzner en OVHcloud). Dat gebeurt met
+ * De map met alle gegevens versleutelen, bij een aanbieder die de schijf zelf niet versleutelt (Scaleway, en elke adapter met `metSleutel`). Dat gebeurt met
  * fscrypt van ext4, dus zonder vaste maat vooraf. De sleutel staat niet op de schijf, maar bij de aanbieder in de gegevens van de server: die geeft
  * hij alleen aan deze ene server. Zo start de server zonder hulp weer op, en is een losse schijf of een kopie ervan onleesbaar. Wie op de
  * draaiende server binnenkomt, en de aanbieder zelf, houdt dit niet tegen (TRUST.md).

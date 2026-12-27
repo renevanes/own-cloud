@@ -22,7 +22,7 @@ export function nepOpenstack(o: { regios: string[]; zones?: string[]; netten: { 
   ];
   const regios = new Map<string, Regio>(o.regios.map((naam) => [naam, { naam, servers: [], subnetten: [], routers: [], poorten: [], adressen: [], groepen: [], zones: o.zones ?? ["nova"],
     netten: o.netten.map((n) => ({ id: nr(), name: n.name, status: "ACTIVE", "router:external": !!n.extern, shared: !!n.gedeeld, v6: n.v6 })) }]));
-  const stand = { kapot: new Set<string>(), rondes: 1, fout: "", verlopen: false };
+  const stand = { kapot: new Set<string>(), rondes: 1, fout: "", verlopen: false, sleutels: [] as { access: string; secret: string; tenant_id: string; user_id: string }[] };
 
   function antwoord(v: Vraag): Antwoord {
     vragen.push(v);
@@ -31,10 +31,16 @@ export function nepOpenstack(o: { regios: string[]; zones?: string[]; netten: { 
       if (!o.mag(j.auth)) return nee(401, "The request you have made requires authentication.", "error");
       const token = `token-${++tokens}`; goed.add(token);
       const ep = (type: string, staart: string) => ({ type, endpoints: o.regios.flatMap((r) => [{ interface: "admin", region_id: r, url: "https://intern.test" }, { interface: "public", region_id: r, region: r, url: `${basis.url}/${r}/${type}${staart}` }]) });
-      return { status: 201, kop: { "x-subject-token": token }, json: { token: { expires_at: new Date(Date.now() + 3600_000).toISOString(), project: { id: "proj" }, roles: [{ name: o.rol ?? "member" }], catalog: [ep("compute", "/v2.1"), ep("network", ""), ep("image", "/v2")] } } };
+      return { status: 201, kop: { "x-subject-token": token }, json: { token: { expires_at: new Date(Date.now() + 3600_000).toISOString(), project: { id: "proj" }, user: { id: "gebr" }, roles: [{ name: o.rol ?? "member" }], catalog: [ep("compute", "/v2.1"), ep("network", ""), ep("image", "/v2")] } } };
     }
     if (stand.verlopen) { goed.clear(); stand.verlopen = false; }
     if (!goed.has(v.headers["x-auth-token"])) return nee(401, "verlopen", "error");
+    if (pad === "/v3/users/gebr/credentials/OS-EC2") {
+      if (v.method === "GET") return { status: 200, json: { credentials: stand.sleutels } };
+      if (stand.fout === "sleutel") return nee(403, "You are not authorized to perform the requested action.", "error");
+      stand.sleutels.push({ access: `toegang-${nr()}`, secret: "geheim", tenant_id: j.tenant_id, user_id: "gebr" });
+      return { status: 201, json: { credential: stand.sleutels.at(-1) } };
+    }
     const [, naam, onderdeel, , ...rest] = pad.split("/"), r = regios.get(naam);
     if (!r) return nee(404, "regio");
     if (stand.kapot.has(naam)) return nee(500, "storing");
