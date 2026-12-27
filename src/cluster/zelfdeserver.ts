@@ -43,7 +43,7 @@ export async function zelfdeServer(svc: ClusterService, p: Stand, s: Stand, jobI
     const ander = oud.id === svc.self.id ? svc.nodes("status = 'ready' AND kind = 'data'").find((n) => n.id !== oud.id) : null;
     if (ander === undefined) return { fail: "er is geen reserve die het werk kan overnemen" };
     if (ander) {
-      const mist = (await fetchNodeInfo(svc, ander).catch(() => null))?.mist ?? Infinity, keer = (s.keer ?? 0) + 1;
+      const info = await fetchNodeInfo(svc, ander).catch(() => null), mist = (info?.mist ?? Infinity) - (info?.kwijt ?? 0), keer = (s.keer ?? 0) + 1;
       if (mist > MAG_MISSEN) return { fail: "de reserve heeft nog niet al je bestanden; probeer het later opnieuw" };
       if (keer > 5) return { fail: "de reserve nam de leiding niet over; er is niets veranderd" };
       svc.event("transfer", `Leiding naar ${place(ander)}, zodat ${place(oud)} een schone schijf kan krijgen`);

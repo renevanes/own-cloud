@@ -15,19 +15,19 @@ after(() => { db.close(); fs.rmSync(tmp, { recursive: true, force: true }); });
 const UUR = 36e5;
 
 function nep() {
-  const inst: Record<string, string> = {}, weg: string[] = [], herstart: string[] = [], los: string[] = [], contact: Record<string, number> = { fra: Date.now(), hel: Date.now() };
+  const kwijt: string[] = [], inst: Record<string, string> = {}, weg: string[] = [], herstart: string[] = [], los: string[] = [], contact: Record<string, number> = { fra: Date.now(), hel: Date.now() };
   const rij = (id: string, kind: string, provider: string) => ({ id, kind, provider, region: null, status: "ready", server_id: `s-${id}`, ipv4: `10.0.0.${id.length}`, created: 0 });
   const nodes = [rij("ams", "data", "scaleway"), rij("fra", "data", "upcloud"), rij("hel", "witness", "hetzner")];
   const prov: any = { rebuild: async () => "", destroyKeepDisk: async () => {}, looseDisks: async () => los, deleteDisk: async (s: string) => { weg.push(s); los.splice(0); }, restart: async (s: string) => { herstart.push(s); } };
   db.exec("DELETE FROM cluster_jobs");
   const svc: any = {
     db, self: { id: "ams" }, cfg: { cluster: "c", domain: "proef.nl", providers: { scaleway: {}, upcloud: {} } }, stores: [{ name: "o" }], storeProgress: new Map([["o", 1e9]]), lastSnapshotAt: Date.now(),
-    getSetting: (x: string) => inst[x], setSettingRaw: (x: string, v: string) => { inst[x] = v; }, event() {}, provider: () => prov, policy: () => ({ placement: [{ provider: "upcloud", region: "de-fra1", size: "x", country: "DE" }] }),
+    kwijt: () => kwijt, getSetting: (x: string) => inst[x], setSettingRaw: (x: string, v: string) => { inst[x] = v; }, event() {}, provider: () => prov, policy: () => ({ placement: [{ provider: "upcloud", region: "de-fra1", size: "x", country: "DE" }] }),
     nodes: (w: string) => nodes.filter((n) => !/kind = 'data'/.test(w) || n.kind === "data"),
     raft: { isLeader: () => true, status: () => ({ leaderSince: 1 }), peers: { get: (id: string) => ({ lastContact: contact[id], ackSeq: 1e9 }) } },
   };
   const zet = (w: Parameters<typeof k.nieuweKeuzes>[1]) => k.bewaar(svc, w, k.nieuweKeuzes(svc, w));
-  return { svc, inst, weg, los, herstart, contact, nodes, prov, zet };
+  return { svc, kwijt, inst, weg, los, herstart, contact, nodes, prov, zet };
 }
 const jobs = () => db.prepare("SELECT type, params FROM cluster_jobs ORDER BY created, rowid").all().map((j: any) => ({ type: j.type, ...JSON.parse(j.params) }));
 const dns = async () => ["10.0.0.3"];
@@ -54,9 +54,9 @@ test("een schone schijf: pas als de DNS klopt en er geen oude meer ligt, en vanz
   const n = nep(), fra = n.nodes[1] as any;
   assert.match((await schoonmaken(n.svc, fra, "Vol.", async () => ["1.2.3.4"])).niet!, /DNS/); n.los.push("d1"); assert.match((await schoonmaken(n.svc, fra, "Vol.", dns)).niet!, /oude schijf/); n.los.splice(0);
   // De hoofdcloud zelf: alleen als de reserve alles heeft en bezoekers die kunnen vinden.
-  const ams = n.nodes[0] as any, zelf = (mist?: number, waar = dns) => schoonmaken(n.svc, ams, "Oud.", waar, undefined, async () => ({ mist })); ams.ipv4 = "10.0.0.9";
+  const ams = n.nodes[0] as any, zelf = (mist?: number, waar = dns, kwijt = 0) => schoonmaken(n.svc, ams, "Oud.", waar, undefined, async () => ({ mist, kwijt })); ams.ipv4 = "10.0.0.9";
   assert.match((await zelf(900)).niet!, /nog 900/); assert.match((await zelf()).niet!, /antwoordt nu niet/); assert.match((await zelf(0, async () => ["10.0.0.9"])).niet!, /reserve/); assert.equal(jobs().length, 0);
-  assert.deepEqual(await zelf(0), { begonnen: true }); assert.deepEqual(jobs(), [{ type: "move", nodeId: "ams", kind: "data", zelfde: true }]); db.exec("DELETE FROM cluster_jobs"); ams.ipv4 = "10.0.0.3";
+  assert.deepEqual(await zelf(54, dns, 54), { begonnen: true }, "wat nergens is houdt het niet tegen"); assert.deepEqual(jobs(), [{ type: "move", nodeId: "ams", kind: "data", zelfde: true }]); db.exec("DELETE FROM cluster_jobs"); ams.ipv4 = "10.0.0.3";
   n.zet({ stand: "ingrepen" }); assert.deepEqual(await schoonmaken(n.svc, fra, "Vol.", dns), { vraag: true }); assert.equal(jobs().length, 0);
   n.zet({ stand: "regel" }); n.inst.node_info = JSON.stringify({ fra: { version: "1", ruimte: { totaal: 100, vrij: 5 } } });
   const nu = Date.now(); await ingreepRonde(n.svc, nu, dns); assert.equal(jobs().length, 0);
@@ -68,6 +68,7 @@ test("een oude schijf gaat alleen weg na een ja, en alleen als twee servers alle
   const nu = Date.now(); await ingreepRonde(n.svc, nu); await ingreepRonde(n.svc, nu + 500 * UUR); assert.deepEqual(n.weg, []);
   const q = k.vragen(n.svc)[0]; assert.match(q.titel, /Upcloud weggooien/); assert.equal(k.wachttijd(n.svc, q), 0); k.antwoord(n.svc, q.id, true);
   n.contact.fra = 1; await ingreepRonde(n.svc); assert.deepEqual(n.weg, [], "de reserve doet niet mee"); n.contact.fra = Date.now();
+  n.kwijt.push("mail/x"); await ingreepRonde(n.svc); assert.deepEqual(n.weg, [], "er is iets kwijt dat er nog op kan staan"); n.kwijt.splice(0);
   await ingreepRonde(n.svc); assert.deepEqual(n.weg, ["d1"]); assert.deepEqual(k.vragen(n.svc), []);
 });
 

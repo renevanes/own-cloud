@@ -35,8 +35,11 @@ export function migrateUserSchema(db: DB) {
     );
   `);
 
-  if (exists("messages") && !cols("messages").includes("user_id")) db.exec("ALTER TABLE messages ADD COLUMN user_id INTEGER NOT NULL DEFAULT 1");
-  if (exists("calendars") && !cols("calendars").includes("user_id")) db.exec("ALTER TABLE calendars ADD COLUMN user_id INTEGER NOT NULL DEFAULT 1");
+  // Eerst op slot, dan pas kijken: een tweede proces (wachtwoord zetten tijdens het opstarten) kan hier tegelijk mee bezig zijn.
+  const zonder = (t: string) => exists(t) && !cols(t).includes("user_id");
+  for (const t of ["messages", "calendars"]) if (zonder(t)) {
+    db.transaction(() => { if (zonder(t)) db.exec(`ALTER TABLE ${t} ADD COLUMN user_id INTEGER NOT NULL DEFAULT 1`); }).immediate();
+  }
   if (exists("messages")) {
     db.exec(`
       DROP INDEX IF EXISTS messages_msgid;
@@ -134,6 +137,7 @@ export function migrateUserSchema(db: DB) {
       db.transaction(() => {
         for (const r of todo) {
           const old = cols(r.table);
+          if (old.includes("user_id")) continue;
           db.exec(`DROP TABLE IF EXISTS ${r.table}_new`);
           db.exec(r.create);
           const keep = old.map((c) => `"${c}"`).join(", ");
@@ -141,7 +145,7 @@ export function migrateUserSchema(db: DB) {
           db.exec(`DROP TABLE ${r.table}`);
           db.exec(`ALTER TABLE ${r.table}_new RENAME TO ${r.table}`);
         }
-      })();
+      }).immediate();
     } finally {
       if (fk) db.pragma("foreign_keys = ON");
     }
