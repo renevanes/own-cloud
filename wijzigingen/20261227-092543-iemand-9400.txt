@@ -1,2 +1,0 @@
-Bestanden van Nextcloud, STACK, Koofr, pCloud, kDrive, HiDrive, mailbox.org of een eigen server komen vanzelf in je cloud, en wat daar verandert ook. Je vindt het bij Instellingen, Overstappen, Andere opslag bijhouden.
-Je kiest zelf welke mappen meekomen. Bij die dienst verandert er niets. Gebruik je Nextcloud al voor je agenda, dan hoef je daarvoor niet opnieuw in te loggen.

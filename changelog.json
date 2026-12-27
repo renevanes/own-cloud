@@ -1,5 +1,21 @@
 [
   {
+    "version": "1.225",
+    "date": "2026-12-27",
+    "changes": [
+      "Agenda's, contacten en taken van Google, iCloud, Nextcloud, Fastmail, GMX, mailbox.org, Posteo, Yahoo of een eigen server komen vanzelf in je cloud, en blijven bijgewerkt. Je vindt het bij Instellingen, Overstappen, Agenda en contacten bijhouden.",
+      "Bij Google werkt dat met hetzelfde script als voor Drive. Je kiest zelf wat je cloud mag lezen, en daarna welke agenda's en lijsten er meekomen. Bij de andere dienst verandert er niets.",
+      "Een agenda van een ander kun je later overnemen als je eigen agenda. Staan er door een eerdere import afspraken dubbel, dan ruim je die met één tik op.",
+      "Is een wachtwoord van een koppeling verkeerd, dan zegt de app dat nu. Eerst leek het alsof je zelf niet meer was ingelogd.",
+      "Bestanden van Nextcloud, STACK, Koofr, pCloud, kDrive, HiDrive, mailbox.org of een eigen server komen vanzelf in je cloud, en wat daar verandert ook. Je vindt het bij Instellingen, Overstappen, Andere opslag bijhouden.",
+      "Je kiest zelf welke mappen meekomen. Bij die dienst verandert er niets. Gebruik je Nextcloud al voor je agenda, dan hoef je daarvoor niet opnieuw in te loggen.",
+      "Bestanden uit Dropbox kun je nu ook bijhouden. Je kiest de mappen, en wat er nieuw is of verandert komt vanzelf in Bestanden. Bij Dropbox verandert er niets.",
+      "Contacten uit Outlook, Google of Excel haal je op uit een bestand. Je ziet eerst wat eruit komt, en wie je al hebt wordt alleen aangevuld.",
+      "Bij Overstappen staat nu Waar kom je vandaan. Kies een dienst en je ziet wat er mee kan, wat vanzelf bijgewerkt blijft en waar je het doet.",
+      "Kwam er bij een andere dienst een nieuw bestand met de naam van een bestand dat daar eerder was weggegooid, dan kon dat het bewaarde bestand hier vervangen. Nu komt het ernaast."
+    ]
+  },
+  {
     "version": "1.224",
     "date": "2026-12-27",
     "changes": [

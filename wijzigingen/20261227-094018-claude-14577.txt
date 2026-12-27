@@ -1,4 +1,0 @@
-Bestanden uit Dropbox kun je nu ook bijhouden. Je kiest de mappen, en wat er nieuw is of verandert komt vanzelf in Bestanden. Bij Dropbox verandert er niets.
-Contacten uit Outlook, Google of Excel haal je op uit een bestand. Je ziet eerst wat eruit komt, en wie je al hebt wordt alleen aangevuld.
-Bij Overstappen staat nu Waar kom je vandaan. Kies een dienst en je ziet wat er mee kan, wat vanzelf bijgewerkt blijft en waar je het doet.
-Kwam er bij een andere dienst een nieuw bestand met de naam van een bestand dat daar eerder was weggegooid, dan kon dat het bewaarde bestand hier vervangen. Nu komt het ernaast.
