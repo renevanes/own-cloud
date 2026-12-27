@@ -26,8 +26,8 @@ const NL: [string, string][] = [
   ["server toevoegen", "plekken|nodes|clouds"], ["domein koppelen", "adressen|mail"], ["nieuw mailadres", "adressen|postvakken|mailstart"],
   ["alias", "adressen|mail|wegwerp"], ["spam", "mail|opslag"], ["afzender blokkeren", "mail"], ["meldingen uit", "meldingen"],
   ["niet storen", "meldingen"], ["stille uren", "meldingen"], ["vingerafdruk", "telefoon|beveiliging"], ["app vergrendelen", "telefoon"],
-  ["passkey", "beveiliging"], ["tweestapsverificatie", "beveiliging"], ["2fa", "beveiliging"], ["uitloggen op alle apparaten", "beveiliging"],
-  ["apparaat kwijt", "veiligheid|beveiliging"], ["gmail importeren", "gmail|importeren|mailstart"], ["outlook mail", "mailkopie|mailstart"],
+  ["passkey", "beveiliging"], ["tweestapsverificatie", "beveiliging"], ["2fa", "beveiliging"], ["uitloggen op alle apparaten", "toestellen"],
+  ["apparaat kwijt", "toestellen"], ["gmail importeren", "gmail|importeren|mailstart"], ["outlook mail", "mailkopie|mailstart"],
   ["google foto's overzetten", "importeren"], ["contacten importeren", "importeren|contacten|bijhouden"], ["agenda van iphone", "telefoon|beveiliging|bijhouden"],
   ["caldav", "telefoon|beveiliging"], ["thunderbird", "telefoon|mail|sleutels|inloggen|beveiliging"],
   ["app wachtwoord", "telefoon|beveiliging|sleutels"], ["logo aanpassen", "huisstijl"], ["kleur veranderen", "weergave|huisstijl"],
@@ -45,7 +45,7 @@ const EN: [string, string][] = [
   ["change password", "account|beveiliging"], ["dark mode", "weergave"], ["font size", "weergave"], ["signature", "mailgemak"],
   ["out of office", "mailgemak"], ["add user", "gebruikers"], ["make a backup", "nodes|onderhoud"], ["restore backup", "tijdmachine"],
   ["add server", "plekken|nodes|clouds"], ["connect domain", "adressen"], ["do not disturb", "meldingen"], ["lock the app", "telefoon"],
-  ["2fa", "beveiliging"], ["lost phone", "veiligheid"], ["app password", "beveiliging|gmail"], ["storage full", "opslaggebruik"],
+  ["2fa", "beveiliging"], ["lost phone", "toestellen"], ["app password", "beveiliging|gmail"], ["storage full", "opslaggebruik"],
   ["encryption", "versleuteling"], ["recovery key", "onderhoud"], ["work offline", "offline"], ["report a problem", "hulp"],
 ];
 
