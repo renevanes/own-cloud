@@ -55,13 +55,24 @@ export function composeVCard(id: string, name: string, email = "", phone = "") {
   return ["BEGIN:VCARD", "VERSION:4.0", `UID:${vescape(id)}`, `FN:${vescape(name)}`, ...(email ? [`EMAIL:${vescape(email)}`] : []), ...(phone ? [`TEL:${vescape(phone)}`] : []), "END:VCARD", ""].join("\r\n");
 }
 
+/** De losse kaartjes in een bestand, in één keer van voor naar achter gelezen. */
+export function* kaartenIn(text: string) {
+  const begin = /^BEGIN:VCARD\r?\n/gim, eind = /^END:VCARD[ \t]*$/gim;
+  for (let m; (m = begin.exec(text));) {
+    eind.lastIndex = begin.lastIndex;
+    if (!eind.exec(text)) return;
+    yield text.slice(m.index, eind.lastIndex);
+    begin.lastIndex = eind.lastIndex;
+  }
+}
+
 /** Contacten uit een .vcf-bestand (Google Contacten, Takeout, telefoon). Wat er al precies zo staat, komt er niet nog eens bij. */
 export function importVCards(text: string, userId: number, nieuw?: (id: string) => void) {
   const out = { added: 0, skipped: 0, failed: 0 };
   const seen = db.prepare("SELECT 1 FROM contacts WHERE user_id=? AND name=? AND email=? AND phone=?");
   const insert = db.prepare("INSERT INTO contacts VALUES (?,?,?,?,?,?,1,?)");
   db.transaction(() => {
-    for (const [raw] of text.replace(/^\uFEFF/, "").matchAll(/^BEGIN:VCARD\r?\n[\s\S]*?^END:VCARD[ \t]*$/gim)) {
+    for (const raw of kaartenIn(text.replace(/^\uFEFF/, ""))) {
       let card = zonderGroteFoto(raw.replace(/\r?\n[ \t]/g, "") + "\r\n");
       const value = (f: string) => new RegExp(`^(?:[^:;.\\r\\n]+\\.)?${f}(?:;[^:\\r\\n]*)?:[ \\t]*(\\S.*)$`, "im").exec(card)?.[1]?.trim();
       if (!value("FN")) { // zonder naam: bedrijf, mailadres of nummer als naam

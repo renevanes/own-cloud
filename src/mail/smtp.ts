@@ -11,14 +11,21 @@ import { onsDomein } from "../domeinen/index.js";
 import { mailOutOpen } from "./slot.js";
 import { runtime } from "../cluster/runtime.js";
 import { isNotLeader } from "../cluster/fence.js";
-import { reserveSpace } from "../work.js";
+import { boundedWork, reserveSpace } from "../work.js";
+import { leesBericht, onleesbaar } from "./lezen.js";
+
+const ONTVANGEN = 30, PER_AFZENDER = 10;
+/** Zo lang mag het insturen van één bericht duren. Voor de proef te veranderen. */
+export const ontvangst = { tijd: 15 * 60_000 };
 
 /**
  * Ontvangt inkomende mail (MX) voor de geconfigureerde domeinen.
  * Accepteert alleen ontvangers op eigen domeinen → geen open relay.
  */
 export function startSmtpServer() {
+  // Aannemen kost weinig, dus daar mogen er veel tegelijk van lopen. Een trage afzender houdt zo de mail van anderen niet op.
   let receiving = 0;
+  const tegelijk = perBezoeker(PER_AFZENDER);
   const certFile = process.env.TLS_CERT_FILE;
   const keyFile = process.env.TLS_KEY_FILE;
   const tls = certFile && keyFile && fs.existsSync(certFile) && fs.existsSync(keyFile)
@@ -62,8 +69,9 @@ export function startSmtpServer() {
     },
 
     onData(stream, session, cb) {
-      if (receiving >= 2) { stream.resume(); return cb(Object.assign(new Error("Tijdelijk druk, probeer later"), { responseCode: 451 })); }
+      if (receiving >= ONTVANGEN || !tegelijk.erbij(stream, session.remoteAddress)) { stream.resume(); return cb(Object.assign(new Error("Tijdelijk druk, probeer later"), { responseCode: 451 })); }
       receiving++;
+      const grens = setTimeout(() => { for (const c of server.connections) if (c.session === session) c.close(); }, ontvangst.tijd);
       void (async () => {
         const releases: ReturnType<typeof reserveSpace>[] = [];
         let tmp: string | undefined;
@@ -82,37 +90,46 @@ export function startSmtpServer() {
             } catch (e) { callback(e as Error); }
           } });
           await pipeline(stream, budget, fs.createWriteStream(file, { mode: 0o600 }));
+          clearTimeout(grens);
           if (stream.sizeExceeded) throw Object.assign(new Error("Bericht te groot"), { responseCode: 552 });
-          const clean = (s: string) => String(s ?? "").replace(/[\r\n]/g, "");
-          const header = `Received: from ${clean(session.clientHostname)} ([${clean(session.remoteAddress)}]) by ${config.hostname}; ${new Date().toUTCString()}\r\n`;
-          // De ontvangers (envelop) gaan mee, zodat elke gebruiker zijn eigen kopie krijgt; ook via de secundaire MX.
-          const raw = withEnvelope(Buffer.concat([Buffer.from(header), fs.readFileSync(file)]), session.envelope.rcptTo.map((r) => r.address));
-          if (runtime.enabled && !runtime.isLeader()) {
-            // Secundaire MX: veilig op schijf, wordt doorgegeven aan de leider.
-            if (!(await runtime.spool(raw))) throw new Error("Wachten op de primaire MX");
-            return cb();
-          }
-          try {
-            await deliverInbound(raw, { ip: session.remoteAddress, helo: session.clientHostname, sender: session.envelope.mailFrom && session.envelope.mailFrom.address || "", recipients: session.envelope.rcptTo.map((r) => r.address) });
-            if (runtime.enabled && !(await runtime.waitDurable())) throw new Error("Bericht nog niet duurzaam bevestigd");
-          } catch (e) {
-            if (!runtime.enabled || !isNotLeader(e)) throw e;
-            if (!(await runtime.spool(raw))) throw new Error("Wachten op de primaire MX");
-          }
+          await boundedWork("mail-aannemen", 2, () => verwerk(file), ONTVANGEN);
           cb();
         } catch (e) {
-          console.error("Opslaan inkomende mail mislukt:", e);
+          if (!onleesbaar(e)) console.error("Opslaan inkomende mail mislukt:", e);
           const err = new Error("Tijdelijke fout, probeer later") as Error & { responseCode: number };
-          err.responseCode = (e as { responseCode?: number }).responseCode === 552 ? 552 : 451;
+          err.responseCode = (e as { responseCode?: number }).responseCode === 552 ? 552 : onleesbaar(e) ? 554 : 451;
           if (err.responseCode === 552) err.message = "Bericht te groot";
+          if (err.responseCode === 554) err.message = "Dit bericht is niet te lezen";
           stream.resume();
           cb(err);
         } finally {
+          clearTimeout(grens); tegelijk.dicht(stream);
           for (const release of releases) release();
           if (tmp) fs.rmSync(tmp, { recursive: true, force: true });
           receiving--;
         }
       })();
+
+      async function verwerk(file: string) {
+        const clean = (s: string) => String(s ?? "").replace(/[\r\n]/g, "");
+        const header = `Received: from ${clean(session.clientHostname)} ([${clean(session.remoteAddress)}]) by ${config.hostname}; ${new Date().toUTCString()}\r\n`;
+        // De ontvangers (envelop) gaan mee, zodat elke gebruiker zijn eigen kopie krijgt; ook via de secundaire MX.
+        const van = { ip: session.remoteAddress, helo: session.clientHostname, sender: session.envelope.mailFrom && session.envelope.mailFrom.address || "" };
+        const raw = withEnvelope(Buffer.concat([Buffer.from(header), fs.readFileSync(file)]), session.envelope.rcptTo.map((r) => r.address), van);
+        if (runtime.enabled && !runtime.isLeader()) {
+          await leesBericht(raw); // is het niet te lezen, dan hoort de afzender dat nu
+          // Secundaire MX: veilig op schijf, wordt doorgegeven aan de leider.
+          if (!(await runtime.spool(raw))) throw new Error("Wachten op de primaire MX");
+          return;
+        }
+        try {
+          await deliverInbound(raw, { ...van, recipients: session.envelope.rcptTo.map((r) => r.address) });
+          if (runtime.enabled && !(await runtime.waitDurable())) throw new Error("Bericht nog niet duurzaam bevestigd");
+        } catch (e) {
+          if (!runtime.enabled || !isNotLeader(e)) throw e;
+          if (!(await runtime.spool(raw))) throw new Error("Wachten op de primaire MX");
+        }
+      }
     },
   });
 

@@ -20,7 +20,7 @@ export function opmaakSoort(code) {
   const c = (code ?? "").split(";")[0], kaal = c.replace(/"[^"]*"|\\.|\[(?!h|m|s|\$)[^\]]*\]|\[\$[^\]]*\]|_./gi, "");
   if (c === "@") return { soort: "tekst" };
   if (/[ymdhs]/i.test(kaal) && !/general/i.test(kaal)) return { soort: "datum", datum: /[yd]/i.test(kaal) || /m{3}/i.test(kaal), tijd: /h/i.test(kaal), seconden: /s/i.test(kaal), maandnaam: /m{3}/i.test(kaal), jaar: /y/i.test(kaal), dag: /d/i.test(kaal) };
-  const munt = /€|\[\$€/.test(c) ? "€" : /\$(?!€)/.test(c.replace(/\[\$([^\]-]*)[^\]]*\]/g, "$1")) ? "$" : /£/.test(c) ? "£" : "", na = /[0#?]\.([0#?]+)/.exec(kaal);
+  const munt = /€|\[\$€/.test(c) ? "€" : /\$(?!€)/.test(c.replace(/\[\$([^\]-]*)(?:-[^\]]*)?\]/g, "$1")) ? "$" : /£/.test(c) ? "£" : "", na = /[0#?]\.([0#?]+)/.exec(kaal);
   if (!/[0#?]/.test(kaal) || /general/i.test(kaal) || /E[+-]/i.test(kaal) || /\/[?#\d]/.test(kaal)) return { soort: "gewoon" };
   return { soort: "getal", procent: kaal.includes("%"), cijfers: na ? na[1].length : 0, vast: na ? na[1].replace(/[#?]/g, "").length : 0, duizend: /[#0],[#0]/.test(kaal), munt };
 }

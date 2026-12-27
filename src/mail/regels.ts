@@ -4,6 +4,7 @@ import type { FastifyInstance } from "fastify";
 import { db } from "../db.js";
 import { requireAuth, uid } from "../auth.js";
 import { list, object, string } from "../apiContract.js";
+import { leesBericht } from "./lezen.js";
 import { cleanLabel, addLabel, existing } from "./labels.js";
 import { forgetSnooze } from "./snooze.js";
 import { geblokkeerd } from "./nieuwsbrieven.js";
@@ -38,7 +39,7 @@ export async function applyRules(raw: Buffer, userId: number): Promise<Outcome> 
   const rules = rulesOf(userId).filter((r) => r.enabled), dicht = geblokkeerd(userId);
   if (!rules.length && !dicht.size) return { folder: null, labels: [], isRead: false, isStarred: false };
   const body = rules.some((r) => r.conditions.some((c) => c.field === "body"));
-  const m = await simpleParser(raw, { skipHtmlToText: !body, skipTextToHtml: true, skipImageLinks: true });
+  const m = body ? await leesBericht(raw) : await simpleParser(raw, { skipHtmlToText: true, skipTextToHtml: true, skipImageLinks: true });
   if (dicht.has((m.from?.value[0]?.address ?? "").toLowerCase())) return { folder: "trash", labels: [], isRead: true, isStarred: false };
   return judge(rules, { from: m.from?.text ?? "", to: [text(m.to), text(m.cc)].filter(Boolean).join(", "), subject: m.subject ?? "", body: m.text ?? "", attachment: m.attachments.length > 0 });
 }

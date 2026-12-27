@@ -11,6 +11,7 @@ import { passwordHashOf, requireOwner, uid, verifyPassword } from "../auth.js";
 import { clusterService } from "../cluster/routes.js";
 import type { ClusterService } from "../cluster/service.js";
 import { startNu } from "../cluster/updates.js";
+import { visitorKey } from "../net.js";
 import { openBinnen } from "../platform/binnen.js";
 import { schrijf } from "../rollen/logboek.js";
 import { secondFactor } from "../security/account.js";
@@ -94,7 +95,7 @@ export function onderhoudRoutes(app: FastifyInstance) {
 
   /** Geen sessie: alleen het pasje, en alleen voor deze handelingen. Zegt niet waarom iets geweigerd wordt; dat staat in het logboek van de server. */
   app.post<{ Body: { actie: (typeof KIJKEN)[number] | (typeof VANUIT_GITHUB)[number] } }>(GITHUB_ROUTE, { bodyLimit: 1024, schema: { body: object({ actie: { type: "string", enum: [...KIJKEN, ...VANUIT_GITHUB] } }, ["actie"]) } }, async (req, reply) => {
-    checkRateLimit(`githubpas:${req.ip}`, 200);
+    checkRateLimit(`githubpas:${visitorKey(req.ip)}`, 200);
     const svc = clusterService(), mee = svc?.db ? repo(svc) : null;
     const waarom = !svc || !mee || !svc.cfg.domain ? "staat uit" : await keurPasje(req.headers["x-eigen-pasje"], { mag: mee, domein: svc.cfg.domain });
     if (waarom) { console.warn(`onderhoud vanuit GitHub geweigerd: ${waarom}`); return reply.code(403).send({ error: "Geen toegang" }); }

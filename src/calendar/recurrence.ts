@@ -21,6 +21,7 @@ export function validateRecurrence(rrule: string | null | undefined, tz?: string
     const opts = RRule.parseString(rrule.replace(/^RRULE:/, ""));
     if (opts.freq === undefined || !Number.isInteger(opts.freq) || opts.freq < 0 || opts.freq > RRule.SECONDLY || (opts.interval !== undefined && (opts.interval < 1 || opts.interval > 10000))) throw new Error();
     if (opts.freq > RRule.DAILY && !(opts.count && opts.count <= 10000)) throw new Error();
+    if (opts.freq > RRule.HOURLY && (opts.interval ?? 1) > 1 && [opts.byhour, opts.byminute, opts.freq > RRule.MINUTELY ? opts.bysecond : null].some((v) => v != null)) throw new Error(); // zie grijpt()
     if (opts.count != null && (!Number.isInteger(opts.count) || opts.count < 1 || opts.count > 100000)) throw new Error();
     for (const [value, maximum] of [[opts.byhour, 23], [opts.byminute, 59], [opts.bysecond, 59]] as const)
       if (value != null && (Array.isArray(value) ? value : [value]).some((n) => !Number.isInteger(n) || n < 0 || n > maximum)) throw new Error();
@@ -29,6 +30,23 @@ export function validateRecurrence(rrule: string | null | undefined, tz?: string
     new RRule(opts);
   } catch { throw Object.assign(new Error("Controleer de tijdzone en herhaling. Snelle herhalingen hebben een maximum van 10.000 afspraken nodig."), { statusCode: 400 }); }
 }
+
+type Regel = InstanceType<typeof RRule>;
+/** Hoelang één stap minstens duurt, van jaar tot seconde. */
+const STAP = [365 * 864e5, 28 * 864e5, 7 * 864e5, 864e5, 36e5, 6e4, 1e3], MEESTE = 50_000;
+/**
+ * Een herhaling die nooit voorkomt, zoals elke 30 februari, zoekt anders tot het jaar 9999: dat duurt seconden, elke keer dat iemand zijn agenda opent.
+ * Meer stappen dan er tot `tot` passen zijn nooit nodig. rrule stopt als `interval` nul is, en kijkt daar bij elke stap één keer naar; daarna leest
+ * het hem nog een keer om verder te tellen, en dan moet hij gewoon kloppen.
+ */
+function begrens(regel: Regel, tot: number): Regel {
+  const o = regel.options, stap = o.interval, over = 3 + Math.min(MEESTE, Math.ceil(Math.max(0, tot - o.dtstart.getTime()) / (STAP[o.freq] * stap))); let keer = 0;
+  Object.defineProperty(o, "interval", { get: () => (++keer % 2 === 0 && keer / 2 > over ? 0 : stap) });
+  return regel;
+}
+const deler = (a: number, b: number): number => (b ? deler(b, a % b) : a);
+/** Elke twee uur, maar alleen om 13 uur, en begonnen om 10 uur: dat komt nooit uit, en rrule blijft dan eeuwig zoeken. */
+const grijpt = (o: { freq?: number; interval?: number; byhour?: number | number[] | null }, uur: number) => o.freq !== RRule.HOURLY || o.byhour == null || [o.byhour].flat().some((u) => (u - uur) % deler(o.interval ?? 1, 24) === 0);
 
 const DAG = 864e5, dagen = new Map<string, number | null>();
 /**
@@ -79,16 +97,20 @@ export interface Occurrence extends Omit<EventRow, "exdates"> { occurrence_start
 export function expand(ev: EventRow, from: number, to: number): Occurrence[] {
   const dur = ev.end - ev.start, zicht = Math.max(dur, 1); // een afspraak zonder duur valt ook op het randje van een dag nog in beeld
   const { exdates, ...base } = ev;
-  if (!ev.rrule) {
+  const eens = () => {
     return ev.start < to && Math.max(ev.end, ev.start + 1) > from ? [{ ...base, occurrence_start: ev.start, occurrence_end: ev.end, recurring: false }] : [];
-  }
+  };
+  if (!ev.rrule) return eens();
   const tz = ev.all_day ? "UTC" : ev.tz || "Europe/Amsterdam";
-  // Een reeks die al lang voorbij is, hoeft niet uitgerekend te worden.
-  const [, j, m, d] = /UNTIL=(\d{4})(\d\d)(\d\d)/.exec(ev.rrule) ?? []; if (j && Date.UTC(+j, +m - 1, +d + 2) + dur < from) return [];
-  validateRecurrence(ev.rrule, tz);
+  // Een reeks die al lang voorbij is, hoeft niet uitgerekend of nagekeken te worden.
+  const [, j, m, d] = /UNTIL=(\d{4})(\d\d)(\d\d)/.exec(ev.rrule) ?? []; if (j && Date.UTC(+j, +m - 1, +d + 2) + dur < from && Math.max(ev.end, ev.start + 1) <= from) return [];
+  // Een afspraak van een ander met een herhaling die niet kan, staat er één keer. Anders gaat je hele agenda niet meer open.
+  try { validateRecurrence(ev.rrule, tz); } catch { return eens(); }
   const ex = new Set((JSON.parse(exdates || "[]") as number[]));
   const opts = RRule.parseString(ev.rrule.replace(/^RRULE:/, ""));
   opts.dtstart = new Date(utcToWall(ev.start, tz));
+  opts.tzid = null; // de tijdzone staat bij de afspraak zelf
+  if (!grijpt(opts, opts.dtstart.getUTCHours())) return eens();
   if (opts.until) opts.until = new Date(utcToWall(opts.until.getTime(), tz));
   const wallFrom = new Date(utcToWall(from - dur, tz) - 864e5);
   const wallTo = new Date(utcToWall(to, tz) + 864e5);
@@ -96,8 +118,7 @@ export function expand(ev: EventRow, from: number, to: number): Occurrence[] {
   // dezelfde maat; met een maximum aantal keren (COUNT) kan dat niet.
   const ronde = (opts.interval ?? 1) * (opts.freq === RRule.DAILY ? 1 : opts.freq === RRule.WEEKLY ? 7 : 0) * 864e5, over = ronde && opts.count == null ? Math.floor((wallFrom.getTime() - opts.dtstart.getTime()) / ronde) - 1 : 0;
   if (over > 0) opts.dtstart = new Date(opts.dtstart.getTime() + over * ronde);
-  const rule = new RRule(opts);
-  return rule
+  return begrens(new RRule(opts), wallTo.getTime())
     .between(wallFrom, wallTo, true, (_date, count) => count < 10000)
     .map((d) => wallToUtc(d.getTime(), tz))
     .filter((s) => !ex.has(s) && s < to && s + zicht > from)
