@@ -29,5 +29,8 @@
  "Foto's, taken en notities": "Photos, tasks and notes",
  "Foto's, agenda's en contacten": "Photos, calendars and contacts",
  "Agenda's zonder inloggen": "Calendars without signing in",
- "Als Outlook op je telefoon staat of je account daar is toegevoegd.": "If Outlook is on your phone or your account has been added there."
+ "Als Outlook op je telefoon staat of je account daar is toegevoegd.": "If Outlook is on your phone or your account has been added there.",
+ "Nu alleen agenda's via je telefoon, en contacten": "For now only calendars through your phone, and contacts",
+ "Kan nog niet": "Not possible yet",
+ "Kan nog niet. Eigen Cloud is daar nog niet aangemeld.": "Not possible yet. Eigen Cloud hasn't been registered there yet."
 }
