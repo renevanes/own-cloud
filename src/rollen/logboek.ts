@@ -39,6 +39,7 @@ const HANDELINGEN: Record<string, Regel> = {
   "POST /api/adressen": { doe: (req) => ({ soort: "adres-bij", over: body(req).id, detail: String(body(req).adres) }) }, "DELETE /api/adressen/:adres": { doe: (req) => ({ soort: "adres-weg", detail: (req.params as { adres: string }).adres }) },
   "PUT /api/beleid": { doe: (req) => ({ soort: "regel", detail: String(body(req).id) }) }, "PUT /api/groepen/:id/beleid": { doe: (req) => ({ soort: "regel", over: id(req), detail: String(body(req).id) }) },
   "POST /api/users/:id/vertrek": over("overdracht-vraag"),
+  "POST /api/toestellen/dicht": { doe: (req) => (body(req).persoon && body(req).persoon !== persoon(req) ? { soort: "toestel-dicht", over: body(req).persoon } : null) },
   "PUT /api/users/:id/rol": { doe: (req) => ({ soort: "rol", over: id(req), detail: body(req).rol }) },
   "POST /api/postvakken": { doe: (_r, a) => ({ soort: "postvak-bij", over: a().id }) },
   "PATCH /api/postvakken/:id": { doe: (req) => (body(req).members ? { soort: "postvak-leden", over: id(req) } : null) },
