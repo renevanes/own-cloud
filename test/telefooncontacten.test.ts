@@ -119,6 +119,23 @@ test("weg op beide telefoons gaat mee; een oude telefoon die zich een maand niet
   await ronde([carla], { toestel: OUD }); assert.deepEqual(nummers(await een("Carla")), ["0611111111"]); // wat hij nog wist, was al weg
 });
 
+test("langs twee wegen (de telefoon en rechtstreeks bij Google, of bij een andere dienst): niets dubbel, en wat overal weg is gaat mee", async () => {
+  const { neemOver, rondAf } = await import("../src/contacten/bijhouden.js"), keus = { wissen: true };
+  /** Een ronde rechtstreeks bij de dienst, zoals src/bijhouden dat doet. */
+  const dienst = (contacten: C[], rekening = GOOGLE, toestel = "bijhouden:7") => { const r = neemOver(1, { toestel, rekening }, contacten.map(vorm)); return { ...r, ...rondAf(1, toestel, [{ rekening, sleutels: contacten.map((c) => c.sleutel) }], true) }; };
+  const bram: C = { sleutel: "s:2b", naam: "Bram", bel: ["0687654321"] }, rest = Array.from({ length: 5 }, (_, i) => ({ sleutel: `s:9${i}`, naam: `Persoon ${i}` }));
+  await ronde([ANNA, bram, ...rest]); assert.deepEqual([dienst([{ ...ANNA, bel: ["+31 6 12345678"] }, bram, ...rest]).nieuw, (await alle()).length], [0, 7]);
+  // Een nieuw nummer: Google weet het eerder dan de telefoon. Geen van beide draait de ander terug.
+  dienst([{ ...ANNA, bel: ["0699999999"] }, bram, ...rest]); await ronde([ANNA, bram, ...rest]); await ronde([{ ...ANNA, bel: ["0699999999"] }, bram, ...rest]); assert.deepEqual(nummers(await een("Anna de Vries")), ["0699999999"]);
+  // Bram staat ook in iCloud, onder een ander nummer. Pas als hij overal weg is, gaat hij hier ook weg.
+  const icloud = (l: C[]) => dienst(l, "dav|8", "bijhouden:8"), daar = [{ ...bram, sleutel: "/bram.vcf" }, ...rest.map((r, i) => ({ ...r, sleutel: `/p${i}.vcf` }))]; assert.deepEqual([icloud(daar).nieuw, (await alle()).length], [0, 7]);
+  dienst([{ ...ANNA, bel: ["0699999999"] }, ...rest]); await ronde([{ ...ANNA, bel: ["0699999999"] }, ...rest], keus); assert.equal((await alle()).length, 7);
+  assert.equal(icloud(daar.slice(1)).gewist, 1); assert.deepEqual((await alle()).filter((c) => c.name === "Bram"), []);
+  // Hier weggegooid: geen van de drie haalt hem terug.
+  ok(await call("DELETE", `/api/contacts/${(await een("Persoon 0")).id}`)); await ronde([{ ...ANNA, bel: ["0699999999"] }, { ...rest[0], notitie: "nieuw" }, ...rest.slice(1)]); dienst([{ ...ANNA, bel: ["0699999999"] }, { ...rest[0], notitie: "nieuw" }, ...rest.slice(1)]); icloud([{ ...daar[1], notitie: "nieuw" }, ...daar.slice(2)]);
+  assert.equal((await alle()).length, 5);
+});
+
 test("een contact krijgt later zijn vaste nummer; en na het wissen van een telefoon is nummer 5 iemand anders", async () => {
   await ronde([{ sleutel: "r:5", naam: "Nieuw" }]); await ronde([{ sleutel: "s:ff", eerder: "r:5", naam: "Nieuw", bel: ["0611111111"] }]);
   assert.deepEqual(nummers(await een("Nieuw")), ["0611111111"]); assert.equal(db.prepare("SELECT COUNT(*) FROM contact_bron").pluck().get(), 1);

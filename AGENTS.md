@@ -67,6 +67,7 @@ Lijsten waar iedereen iets aan toevoegt, ontstaan uit de bestanden zelf. Werk er
   schermen). Iets zonder eigen instelling ("hoe doe ik dat?") of een ander woord ervoor zet je in `src/wegwijzer/hulp.ts`.
 - **Offline (`web/sw.js`)**: de lijst met bestanden en de naam van de verzameling maakt de server uit de inhoud
   (`src/webschil.ts`). Alles in `web/schermen`, `web/features`, `web/shared` en `web/fonts` hoort er vanzelf bij. Niets ophogen of bijhouden.
+  Wat alvast klaargezet wordt om zonder verbinding te openen staat per onderdeel in `web/sw-voorraad.js`.
   Moet een nieuw onderdeel ook zonder verbinding te vinden zijn, geef het dan een regel in `ZOEK` (`web/sw-zoeken.js`), naast de zoekbron op de
   server. Kan er iets nieuws in een lijst of agenda staan die iemand zonder verbinding maakt, dan hoort het in `WIJST` (`web/sw-wachtrij.js`).
 - **Iets bewaren op het toestel** gaat altijd op slot: een pagina gebruikt `vak(naam)` (`web/shared/vak.js`), iets kleins `lade.js` ernaast, de service worker `kast(c)` en `table` (`web/sw-slot.js`), de
@@ -81,6 +82,7 @@ Lijsten waar iedereen iets aan toevoegt, ontstaan uit de bestanden zelf. Werk er
   scherm doet vanzelf mee; de knop naar een nieuw venster zet je in `VENSTERS` in `kaders.spec.ts`. Herstellen kan vaak in `web/shared/kaders.css`.
 - **Geen lange schermen**: `test/browser/schermlengte.spec.ts` meet elk scherm op de telefoon (hooguit 1,3 scherm). Te lang? Kopjes worden uitklapblokken met `foldSections`
   (`web/features/fold.js`), een lange lijst gaat per blad. Meet met `schermen()` uit `test/helpers/hoogte.ts`: de app schuift in `main`, niet in de pagina.
+  Reken met `schermHoogte()` uit `web/shared/schermhoogte.js`, niet met `innerHeight`: dat wordt korter zodra het toetsenbord opent, en dan slaat de volgende bladzijde regels over.
 - **Geen nieuwe kringen**: haal niets uit een bestand dat jouw bestand zelf ook nodig heeft; zet dat stukje in een eigen klein bestand (zoals `src/adres.ts`).
   `test/kringen.test.ts` bewaakt dit, `node scripts/kringen.mjs <bestand>` laat zien waar het zit.
 - **Tests**: een eigen bestand per onderdeel. Er draaien er vier tegelijk, dus gebruik een eigen tijdelijke map en `freePort()`
@@ -122,7 +124,7 @@ en `kern/OVERSTAPPEN.md`.
 - **Zwaar werk** (veel geheugen, processor of schijf, of een hulpprogramma) loopt altijd via `src/druk.ts` en `src/hulp.ts`, zodat het de cloud niet kan laten
   omvallen (CLUSTER.md, "Storingen").
 - **Grote clouds.** Eén trage vraag houdt iedereen op. Nieuw scherm of vaste ronde: `npx tsx scripts/proef-schermen.ts` opent alles met 60.000 mails en
-  noemt wat te lang duurt. Lange lijsten in stukjes (`langs` in `src/davLijst.ts`), nooit een vraag per rij.
+  noemt wat te lang duurt. Hoe snel het op een telefoon voelt (openen, tikken, bladeren): `npx tsx scripts/proef-browser.ts`. Lange lijsten in stukjes (`langs` in `src/davLijst.ts`), nooit een vraag per rij.
 - **Storingen klein houden.** Een bestand door een bewerking heen: `door(a, b)` (`src/stroom.ts`), nooit `a.pipe(b)`. Een vraag aan iets van buiten heeft altijd een
   tijdslimiet: `signal: grens()` (`src/grens.ts`). `request`, `fetch` en `maakAgent` van undici komen uit `src/verkeer.ts`, nooit rechtstreeks. Werk dat een herstart niet mag afbreken: `rondAf` (`src/afronden.ts`).
 - **Bewaartijden en grenzen** zijn een keuze bij Regels (`src/bewaren.ts`), met wat het was als standaard. Geen nieuwe vaste getallen voor hoelang iets blijft.

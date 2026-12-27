@@ -5,6 +5,7 @@ import { melding } from "./melding.js";
 import { planVan } from "./snel.js";
 import { dagTekst, dagVan, HERHAAL, taakRegel } from "./taken.js";
 import { veegbaar } from "./vegen.js";
+import { schermHoogte } from "/shared/schermhoogte.js";
 
 /** Hele dagen staan in UTC: hier het begin en einde in de tijd van dit toestel, zodat ze niet over de dagrand schuiven. */
 export function dagGrens(e) {
@@ -66,7 +67,7 @@ export function createVandaag({ api, esc, taken, agenda, post, metTerugknop, pos
     const geef = (aantal) => Object.fromEntries(LIJSTJES.map((n) => [n, aantal[namen.indexOf(n)] ?? 0]));
     if (!phoneScreen()) return geef(tellen.map((n) => Math.min(n, 6)));
     const uit = tellen.map(() => 0), zoom = Number(getComputedStyle(document.body).zoom) || 1;
-    let over = Math.max(namen.length, Math.floor((innerHeight / zoom - 266 - 42 * namen.length - ($("#dagInrichten").hidden ? 0 : $("#dagInrichten").offsetHeight / zoom + 8) - (blokken.includes("fotos") ? 130 : 0) - (st.herinnering?.items.length ? 76 : 0)) / 58));
+    let over = Math.max(namen.length, Math.floor((schermHoogte() / zoom - 266 - 42 * namen.length - ($("#dagInrichten").hidden ? 0 : $("#dagInrichten").offsetHeight / zoom + 8) - (blokken.includes("fotos") ? 130 : 0) - (st.herinnering?.items.length ? 76 : 0)) / 58));
     for (const n of tellen) if (!n) over--; // "Geen …" neemt ook een regel
     for (let gaf = true; gaf && over > 0;) { gaf = false; for (let i = 0; i < namen.length && over > 0; i++) if (uit[i] < tellen[i]) { uit[i]++; over--; gaf = true; } }
     return geef(uit.map((n, i) => Math.max(n, Math.min(1, tellen[i]))));

@@ -1,7 +1,7 @@
 /** Zonder verbinding wisselen tussen omgevingen: je ziet alleen wat daar hoort, ook als je dat nog niet eerder opende. */
 import { ADRES } from "./adres.js";
 import { test, expect, type Page } from "@playwright/test";
-import { staatEr } from "./toestel.js";
+import { klaargezet } from "./toestel.js";
 const naar = (page: Page, hash: string) => page.evaluate((h) => { location.hash = h; }, hash);
 
 test("wisselen van omgeving werkt zonder verbinding", async ({ page, request, context }) => {
@@ -12,7 +12,7 @@ test("wisselen van omgeving werkt zonder verbinding", async ({ page, request, co
   await page.addInitScript(() => { (window as any).EigenPhone = { info: () => "null" }; });
   await page.context().addCookies([{ name: "taal", value: "nl", url: ADRES }]);
   await page.goto("/"); await page.locator("#password").fill("browser-test-password"); await page.locator("#loginForm button.primary").click(); await expect(page.locator("#app")).toBeVisible();
-  await expect.poll(() => staatEr(page, /\/api\/mail\/messages\/\d+$/), { timeout: 20_000 }).toBe(true);
+  await klaargezet(page);
 
   await context.setOffline(true); await page.reload(); await expect(page.locator("#app")).toBeVisible();
   const kies = async (naam: string) => { await page.locator("[data-omgeving-knop]:visible").click(); await page.locator("dialog[open]").getByRole("button", { name: naam, exact: true }).click(); };
@@ -36,7 +36,7 @@ test("notities, bestanden en foto's per omgeving, en iets nieuws komt in de omge
   await stuur("/api/notities", { titel: "Boodschappen" }); await stuur("/api/notities", { titel: "Overleg" }, inWerk); await stuur("/api/bestanden/map", { naam: "Recepten" }); await stuur("/api/bestanden/map", { naam: "Offertes" }, inWerk);
   await page.addInitScript(() => { (window as any).EigenPhone = { info: () => "null" }; }); await page.context().addCookies([{ name: "taal", value: "nl", url: ADRES }]);
   await page.goto("/"); await page.locator("#password").fill("browser-test-password"); await page.locator("#loginForm button.primary").click(); await expect(page.locator("#app")).toBeVisible();
-  await expect.poll(() => staatEr(page, /\/api\/photos\?/), { timeout: 20_000 }).toBe(true);
+  await klaargezet(page);
 
   await context.setOffline(true); await page.reload(); await expect(page.locator("#app")).toBeVisible();
   const kies = async (naam: string) => { await page.locator("[data-omgeving-knop]:visible").click(); await page.locator("dialog[open]").getByRole("button", { name: naam, exact: true }).click(); }, notities = page.locator("#noteList"), lijst = page.locator("#fileList");

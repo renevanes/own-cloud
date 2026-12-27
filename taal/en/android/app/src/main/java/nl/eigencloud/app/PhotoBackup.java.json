@@ -6,5 +6,6 @@
  "Log opnieuw in in de app": "Sign in to the app again",
  "verbinding weg": "connection lost",
  "niet leesbaar": "not readable",
- "Back-up naar je eigen cloud": "Backup to your own cloud"
+ "Back-up naar je eigen cloud": "Backup to your own cloud",
+ "{0} van {1}": "{0} of {1}"
 }

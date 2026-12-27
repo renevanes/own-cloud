@@ -121,5 +121,6 @@
  "In je kluis gaat het naar de prullenbak. Daar blijft het nog {0} dagen.": "In your vault it goes to the bin. It stays there for another {0} days.",
  "De map {0} staat weer in Bestanden.": "The folder {0} is back in Files.",
  "{0} staat weer in Bestanden.": "{0} is back in Files.",
- "Dit ging niet open en blijft in je kluis: {0}{1}": "This could not be opened and stays in your vault: {0}{1}"
+ "Dit ging niet open en blijft in je kluis: {0}{1}": "This could not be opened and stays in your vault: {0}{1}",
+ "{0} bestanden": "{0} files"
 }

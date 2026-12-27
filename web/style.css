@@ -241,7 +241,7 @@ input[type=search]:focus { background-color: var(--panel); }
 .photo-grid h3::first-letter { text-transform: uppercase; }
 .photo-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 6px; overflow-anchor: none; }
 .photo-grid > p { grid-column: 1 / -1; text-align: center; padding: 60px 12px; }
-.photo-grid .ph { aspect-ratio: 1; background: var(--sunk); position: relative; cursor: pointer; overflow: hidden; border-radius: 10px; }
+.photo-grid .ph { aspect-ratio: 1; background: var(--sunk); position: relative; cursor: pointer; overflow: hidden; border-radius: 10px; content-visibility: auto; }
 .photo-grid .ph img { width: 100%; height: 100%; object-fit: cover; display: block; transition: transform .25s; }
 .photo-grid .ph:hover img { transform: scale(1.03); }
 .photo-grid .ph .badge { position: absolute; bottom: 7px; right: 8px; display: flex; gap: 4px; color: #fff; filter: drop-shadow(0 0 3px rgb(0 0 0 / .7)); }

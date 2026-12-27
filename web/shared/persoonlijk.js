@@ -1,5 +1,6 @@
 import { icoon } from "/shared/iconen.js";
 import { phoneScreen } from "/features/fold.js";
+import { schermHoogte } from "/shared/schermhoogte.js";
 
 /**
  * Bouwstenen voor de persoonlijke onderdelen in web/uitbreidingen: een kop met knoppen, een lijst die in bladzijden past, een venster met
@@ -21,7 +22,7 @@ export function maakBasis({ root, esc }) {
     /** Zoveel als er past, met Vorige en Volgende eronder. `bij` onderscheidt lijsten, zodat een andere lijst weer vooraan begint. */
     bladen(items, regel, { bij = "", leeg = "", boven = 260, hoog = 60 } = {}) {
       if (sleutel !== bij) [sleutel, blad] = [bij, 0];
-      const per = phoneScreen() ? Math.max(3, Math.floor((innerHeight - boven) / hoog)) : 25, n = Math.max(1, Math.ceil(items.length / per)); blad = Math.min(blad, n - 1);
+      const per = phoneScreen() ? Math.max(3, Math.floor((schermHoogte() - boven) / hoog)) : 25, n = Math.max(1, Math.ceil(items.length / per)); blad = Math.min(blad, n - 1);
       return `<ul class="file-list">${items.slice(blad * per, (blad + 1) * per).map(regel).join("") || leeg}</ul>${n > 1 ? `<div class="files-pager"><button type="button" class="ghost" data-doe="_blad" data-id="-1"${blad ? "" : " disabled"}>Vorige</button><span class="muted">${blad + 1} van ${n}</span><button type="button" class="ghost" data-doe="_blad" data-id="1"${blad < n - 1 ? "" : " disabled"}>Volgende</button></div>` : ""}`;
     },
     teken(html, acties) { doen = { ...acties, _blad: (d) => { blad += Number(d); acties._opnieuw?.(); } }; vak.innerHTML = html; },

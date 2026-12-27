@@ -1,4 +1,5 @@
 import { icoon } from "./iconen.js";
+import { schermHoogte } from "/shared/schermhoogte.js";
 
 /**
  * Het geraamte van een uitbreiding met meer schermen: bovenaan de delen (of een knop terug), daaronder één vak, en bladeren in plaats van
@@ -34,7 +35,7 @@ export function deelScherm({ root }, { id, titel, delen, tandwiel }) {
       $("h2").textContent = naam; $(".ds-terug").hidden = !diep; $(".ds-delen").hidden = diep || delen.length < 2; if (tandwiel) $(".ds-tandwiel").hidden = diep;
     },
     /** Hoeveel regels er op de telefoon op één scherm passen; op een groot scherm altijd een ruime lijst. */
-    past: (hoog, rest = 270, groot = 25) => (smal() ? Math.min(14, Math.max(3, Math.floor((innerHeight - rest - (document.body.classList.contains("speelt") ? 62 : 0)) / hoog))) : groot),
+    past: (hoog, rest = 270, groot = 25) => (smal() ? Math.min(14, Math.max(3, Math.floor((schermHoogte() - rest - (document.body.classList.contains("speelt") ? 62 : 0)) / hoog))) : groot),
     bladen(items, n, totaal = items.length) {
       const max = Math.max(1, Math.ceil(totaal / n)); this.blad = Math.min(this.blad, max - 1);
       return { deze: items.slice(this.blad * n, (this.blad + 1) * n), knoppen: max < 2 ? "" : `<div class="files-pager"><button type="button" class="ghost" data-blad="-1" ${this.blad ? "" : "disabled"}>Vorige</button><span class="muted">${this.blad + 1} van ${max}</span><button type="button" class="ghost" data-blad="1" ${this.blad < max - 1 ? "" : "disabled"}>Volgende</button></div>` };

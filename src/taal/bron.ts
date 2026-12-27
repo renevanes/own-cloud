@@ -25,7 +25,9 @@ const ATTRIBUUT = /(\s(?:title|placeholder|aria-label|alt|data-leeg|data-tip|dat
 const CODE = /\{[^}<]*[\w-]+:[^}]*\}|\(\?[:=!<]|\\[dswb]/;
 
 const zonderVakken = (s: string) => s.replace(IS_VAK, " ").replace(/<[^>]*>/g, " ").replace(/&\w+;/g, " ");
-const isZeker = (s: string) => { const kaal = zonderVakken(s).trim(); return /\S\s+\S/.test(kaal) || /^\p{Lu}\p{Ll}/u.test(kaal) || /\p{L}{2}[.!?…:]$/u.test(kaal); };
+/** Een aantal ("1 dag", `${n} dagen`) of een bereik (`${a} van ${b}`) is tekst, ook al is het maar één woord met een kleine letter. */
+const AANTAL = /^(?:\d+|[\ue000-\uefff]) (?:dag|dagen|uur|uren|minuut|minuten|week|weken|maand|maanden|jaar|jaren|keer|bestand|bestanden|bericht|berichten|foto|foto's|nieuw|(?:van|tot) [\ue000-\uefff])$/;
+const isZeker = (s: string) => { const kaal = zonderVakken(s).trim(); return AANTAL.test(s.trim()) || /\S\s+\S/.test(kaal) || /^\p{Lu}\p{Ll}/u.test(kaal) || /\p{L}{2}[.!?…:]$/u.test(kaal); };
 
 /** Eén stuk tekst (zonder spaties eromheen) opzoeken. Geeft dezelfde tekst terug als er geen vertaling is. */
 function zin(tekst: string, zoek: Zoek, html = true): string {

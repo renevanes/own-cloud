@@ -5,6 +5,7 @@ import { zonderToetsenbord } from "./ruimte.js";
 import { melding } from "./melding.js";
 import { veegbaar } from "./vegen.js";
 import { createBord, STANDEN } from "./bord.js";
+import { schermHoogte } from "/shared/schermhoogte.js";
 
 export const HERHAAL = { "": "Niet", dag: "Elke dag", werkdag: "Elke werkdag", week: "Elke week", maand: "Elke maand", jaar: "Elk jaar" };
 const pad = (n) => String(n).padStart(2, "0");
@@ -39,7 +40,7 @@ export function createTaken({ api, esc, me, changed, gezin, omgevingen }) {
   /** Met wie je deze lijst deelt en wie dus een taak kan doen; alleen jij = niets te verdelen. */
   const mensen = (id) => { const m = st.lists.find((l) => l.id === (id ?? null))?.mensen ?? []; return m.length > 1 ? m : []; };
 
-  const perPage = () => (phoneScreen() ? Math.min(12, Math.max(4, Math.floor((innerHeight - 390) / 56))) : 100);
+  const perPage = () => (phoneScreen() ? Math.min(12, Math.max(4, Math.floor((schermHoogte() - 390) / 56))) : 100);
   const inList = () => (/^-?\d+$/.test(kies.value) ? Number(kies.value) : null);
 
   /** Een lijst van een ander die je alleen mag bekijken. */

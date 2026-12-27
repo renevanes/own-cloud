@@ -32,6 +32,13 @@ export async function loadFolders() {
   $("#labels").innerHTML = labels.map((l) => `<li data-label="${esc(l)}" class="${mail.label === l ? "active" : ""}">${icoon("label")}${esc(l)}</li>`).join("") || `<li class="muted">Geen</li>`;
 }
 
+/** Wijst de map aan waar je in zit, meteen bij de tik; de aantallen komen daarna. */
+function wijsMap() {
+  for (const el of $$("#folders li, #labels li, #mapStrook button")) {
+    const { label, starred, folder } = el.dataset, hier = !mail.q && (label ? label === mail.label : !mail.label && mail.folder === (starred ? "starred" : folder));
+    if (el.matches("li")) el.classList.toggle("active", hier); else if (hier) el.setAttribute("aria-current", "true"); else el.removeAttribute("aria-current");
+  }
+}
 /** De filters van de lijst die je nu ziet, als adres. */
 function mailVraag(limit) {
   const p = new URLSearchParams({ limit: String(limit) });
@@ -41,16 +48,23 @@ function mailVraag(limit) {
   else p.set("folder", mail.folder);
   return features.postteam.vraag(p);
 }
-let mailBeurt = 0;
+let mailBeurt = 0, getekend = "";
 export async function loadMessages(append = false) {
   const beurt = ++mailBeurt, per = features.mailgedrag.aantal(), p = mailVraag(per);
   if (append && mail.items.length) { p.set("before", mail.items.at(-1).date); p.set("beforeId", mail.items.at(-1).id); }
-  const postvak = features.postvakken.huidig(), rows = await api("/api/mail/messages?" + p);
+  const postvak = features.postvakken.huidig(), lijst = `${postvak} ${features.omgevingen.open()?.id ?? ""} ${mailVraag(0)}`; let rows;
+  try { rows = await api("/api/mail/messages?" + p); }
+  catch (err) {
+    // Een andere map die niet komt: de berichten van de vorige map horen daar niet te blijven staan.
+    if (beurt === mailBeurt && !append && lijst !== getekend) { mail.items = []; getekend = ""; $("#moreMail").hidden = true; $("#messages").innerHTML = `<li class="muted">${esc(err.message)}</li>`; }
+    throw err;
+  }
   if (postvak !== features.postvakken.huidig() || beurt !== mailBeurt) return; // intussen een andere map gekozen
+  getekend = lijst;
   features.postvakken.onthoud(rows);
-  mail.items = append ? mail.items.concat(rows) : rows;
+  const vanaf = append ? mail.items.length : 0; mail.items = append ? mail.items.concat(rows) : rows;
   $("#moreMail").hidden = rows.length < per;
-  drawMessages();
+  drawMessages(vanaf);
 }
 /** Stil bijwerken: wat je al had geladen en je plek in de lijst blijven. false = er kwam iets tussen, straks nog eens. */
 export async function verversMail() {
@@ -58,19 +72,21 @@ export async function verversMail() {
   const [rows] = await Promise.all([api("/api/mail/messages?" + mailVraag(aantal)), loadFolders()]);
   if (beurt !== mailBeurt || oud !== mail.items || postvak !== features.postvakken.huidig()) return false;
   features.postvakken.onthoud(rows);
-  if (oud.length > aantal && rows.length) mail.items = rows.concat(oud.filter((m) => m.date < rows.at(-1).date)); // verder terug dan de cloud in één keer geeft
+  if (oud.length > aantal && rows.length) mail.items = rows.concat(oud.filter((m) => { const l = rows.at(-1); return m.date < l.date || m.date === l.date && m.id < l.id; })); // verder terug dan de cloud in één keer geeft
   else { mail.items = rows; $("#moreMail").hidden = rows.length < aantal; }
   drawMessages();
 }
 
-export function drawMessages() {
+/** Alle berichten tekenen; met `vanaf` alleen wat er onderaan bij komt. */
+export function drawMessages(vanaf = 0) {
   const who = (m) => (mail.folder === "sent" ? JSON.parse(m.to_addrs || "[]").map((a) => a.name || a.address).join(", ") : m.from_name || m.from_addr);
-  $("#messages").innerHTML = mail.items.map((m) => `
+  const html = mail.items.slice(vanaf).map((m) => `
     <li data-id="${m.id}" class="${m.is_read ? "" : "unread"} ${mail.current === m.id ? "active" : ""} ${features.selectie.has(m.id) ? "gekozen" : ""}">
       ${features.selectie.has(m.id) ? `<span class="ava" aria-hidden="true">${icoon("vink")}</span>` : avatar(who(m))}<span class="from">${esc(who(m))}</span>
       <span class="date">${m.is_starred ? icoon("ster", "klein vol ster") : ""}${m.attachment_count ? icoon("bijlage", "klein") : ""}${m.snoozed_until ? `${icoon("klok", "klein")}${features.gemak.comesBack(m.snoozed_until)}` : m.returned ? `${icoon("klok", "klein")}Terug` : fmtDate(m.date)}</span>
       <span class="subj">${features.omgevingen.stip("postvak", m.postvak)}${features.postvakken.merk(m)}${features.postteam.merk(m)}${esc(m.subject)}</span><span class="snip">${esc(m.snippet)}</span>
-    </li>`).join("") || `<li class="muted">Geen berichten</li>`;
+    </li>`).join("");
+  if (vanaf) $("#messages").insertAdjacentHTML("beforeend", html); else $("#messages").innerHTML = html || `<li class="muted">Geen berichten</li>`;
   if (!mail.items.length) features.mailstart.leeg($("#messages"), mail);
   features.selectie.bar();
 }
@@ -104,17 +120,19 @@ export function veegMail(m) {
     rechts: features.mailgedrag.veeg("rechts", m, veeg), links: features.mailgedrag.veeg("links", m, veeg),
   };
 }
+let leesBeurt = 0;
 export function sluitBericht() {
-  mail.current = null;
+  mail.current = null; leesBeurt++;
   const r = $("#reader"); r.className = "reader empty"; r.innerHTML = `<p class="muted">${icoon("mail")}Selecteer een bericht</p>`;
   $("#tab-mail").classList.remove("reading");
 }
 
 export async function openMessage(id, opmaak = false) {
-  mail.current = id;
-  const m = Object.assign(await api("/api/mail/messages/" + id), { opmaak });
+  const beurt = ++leesBeurt, vorige = mail.current, wijsAan = () => $$("#messages li").forEach((li) => li.classList.toggle("active", Number(li.dataset.id) === mail.current));
+  mail.current = id; wijsAan(); // meteen: bij een trage verbinding zie je dat je tik aankwam
+  let m; try { m = Object.assign(await api("/api/mail/messages/" + id), { opmaak }); } catch (err) { if (beurt === leesBeurt) { mail.current = vorige; wijsAan(); } throw err; }
+  if (beurt !== leesBeurt) return; // intussen op een ander bericht getikt
   features.postvakken.onthoud([m]);
-  $$("#messages li").forEach((li) => li.classList.toggle("active", Number(li.dataset.id) === id));
   $("#tab-mail").classList.add("reading");
   features.mailgedrag.open(m);
   const to = JSON.parse(m.to_addrs || "[]").map((a) => a.name ? `${esc(a.name)} &lt;${esc(a.address)}&gt;` : esc(a.address)).join(", ");
@@ -226,7 +244,7 @@ export function initMail() {
     mail.q = ""; $("#mailQ").value = "";
     mail.label = li.dataset.label ?? null;
     mail.folder = li.dataset.starred ? "starred" : li.dataset.folder ?? mail.folder;
-    klapIn();
+    klapIn(); wijsMap();
     loadFolders(); loadMessages();
   };
   // Tik op het rondje om te kiezen; is er iets gekozen, dan kiest een tik op de rest van de regel ook.

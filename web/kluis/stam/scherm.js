@@ -6,6 +6,7 @@ import { NEDERLAND } from "../lezen/mrz.js";
 import { lezen } from "./lezen.js";
 import { overzetten } from "../overzetten/scherm.js";
 import { DOCUMENTEN, GESLACHT, naamVan, RELATIES, relatieTussen, schoonmaken, SOORTEN, STATUS, statussen, VELDEN, veldenVan, veldNaam, verlopend, verloopTekst, volledig, dagenTot, LANG_VOORAF, wekkers } from "./schema.js";
+import { schermHoogte } from "/shared/schermhoogte.js";
 
 const LIJSTEN = [["persoon", "Mensen"], ["identiteit", "Documenten"], ["adres", "Adressen"], ["organisatie", "Organisaties"], ["reis", "Reizen"]];
 export const stam = (k, type) => k.items().filter((i) => i.soort === "stam" && (!type || i.type === type));
@@ -37,7 +38,7 @@ function maak(k) {
 
   function overzicht() {
     const alle = stam(k, lijst).sort(lijst === "identiteit" ? opDatum : lijst === "reis" ? (a, b) => (b.velden.van ?? "").localeCompare(a.velden.van ?? "") : opNaam), letOp = verlopend(stam(k));
-    const per = matchMedia("(max-width: 900px)").matches ? Math.min(12, Math.max(4, Math.floor((innerHeight - 300) / 58))) : 50, bladen = Math.max(1, Math.ceil(alle.length / per)); blad = Math.min(blad, bladen - 1);
+    const per = matchMedia("(max-width: 900px)").matches ? Math.min(12, Math.max(4, Math.floor((schermHoogte() - 300) / 58))) : 50, bladen = Math.max(1, Math.ceil(alle.length / per)); blad = Math.min(blad, bladen - 1);
     main.innerHTML = `${kop("Stamgegevens")}${letOp.length ? `<button type="button" class="bezig let-op" id="letop">${icoon("let-op")}<span>${letOp.length === 1 ? `${esc(naam(letOp[0]))}: ${esc(klein(letOp[0]).toLowerCase())}` : `${letOp.length} documenten verlopen binnenkort of zijn verlopen`}</span></button>` : ""}
       ${chips(LIJSTEN, lijst, "Soort")}<ul class="lijst">${alle.slice(blad * per, (blad + 1) * per).map(regel).join("") || leeg({ persoon: "Zet hier eerst jezelf neer. Met een foto van je paspoort of ID-kaart is het zo gebeurd.", identiteit: "Nog geen documenten. Maak een foto van je paspoort, ID-kaart of rijbewijs.", adres: "Nog geen adressen.", organisatie: "Nog geen organisaties, zoals een school of huisarts.", reis: "Nog geen reizen." }[lijst], SOORTEN[lijst].icoon)}</ul>
       ${bladen > 1 ? `<div class="bladen"><button type="button" id="vorige" ${blad ? "" : "disabled"}>Vorige</button><span class="muted">${blad + 1} van ${bladen}</span><button type="button" id="volgende" ${blad < bladen - 1 ? "" : "disabled"}>Volgende</button></div>` : ""}

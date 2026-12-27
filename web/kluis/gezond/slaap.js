@@ -2,6 +2,7 @@ import { tijd } from "/shared/weergave.js";
 import { lager, luister } from "/shared/geluid.js";
 import { KOP, maakOor, naarMu, wavMu } from "./oor.js";
 import { vast } from "./maand.js";
+import { schermHoogte } from "/shared/schermhoogte.js";
 
 /**
  * Slaappraat: luistert met het scherm aan en bewaart alleen de stukjes waarin je iets zegt, versleuteld in de kluis. Een nacht is één
@@ -61,11 +62,11 @@ function maak(k) {
   }
   async function weg(n) { for (const f of k.items().filter((i) => i.bij === n.id)) await k.wis(f); await k.wis(n); }
   function lijst() {
-    const l = nachten(); main.innerHTML = `<div class="kop">${knop("terug", "links", "Terug")}<h1>Slaappraat</h1>${knop("inst", "instellingen", "Slaappraat instellen")}</div><p class="bezig" role="status" ${bericht ? "" : "hidden"}>${esc(bericht)}</p><ul class="lijst">${l.slice(0, Math.max(3, Math.floor((innerHeight - 200) / 58))).map((n) => { const a = Object.keys(n.stukjes).length; return `<li><button type="button" class="regel" data-id="${n.id}"><span class="tegel">${icoon("maan")}</span><span><b>${esc(naam(n))}</b><small>${esc(`${tijd(n.begin)} tot ${tijd(n.eind)}`)} · ${a === 1 ? "één stukje" : `${a} stukjes`}</small></span></button></li>`; }).join("") || `<li class="leeg">${icoon("maan")}Zet dit aan als je gaat slapen. Alleen als je iets zegt, wordt dat bewaard.</li>`}</ul><div class="onder"><button type="button" class="primary" id="start">${icoon("geluid")}Luisteren</button></div>`;
+    const l = nachten(); main.innerHTML = `<div class="kop">${knop("terug", "links", "Terug")}<h1>Slaappraat</h1>${knop("inst", "instellingen", "Slaappraat instellen")}</div><p class="bezig" role="status" ${bericht ? "" : "hidden"}>${esc(bericht)}</p><ul class="lijst">${l.slice(0, Math.max(3, Math.floor((schermHoogte() - 200) / 58))).map((n) => { const a = Object.keys(n.stukjes).length; return `<li><button type="button" class="regel" data-id="${n.id}"><span class="tegel">${icoon("maan")}</span><span><b>${esc(naam(n))}</b><small>${esc(`${tijd(n.begin)} tot ${tijd(n.eind)}`)} · ${a === 1 ? "één stukje" : `${a} stukjes`}</small></span></button></li>`; }).join("") || `<li class="leeg">${icoon("maan")}Zet dit aan als je gaat slapen. Alleen als je iets zegt, wordt dat bewaard.</li>`}</ul><div class="onder"><button type="button" class="primary" id="start">${icoon("geluid")}Luisteren</button></div>`;
     $("#terug").onclick = () => k.naar(""); $("#start").onclick = () => { bericht = ""; start(); }; $("#inst").onclick = instellen; $(".lijst").onclick = (e) => { const b = e.target.closest("[data-id]"); if (b) k.naar(`slaappraat/${b.dataset.id}`); };
   }
   function nacht(id, blad = 0) {
-    const n = k.item(id); if (!n) return lijst(); const alle = stukjes(n), per = Math.max(4, Math.floor((innerHeight - 170) / 58)), bladen = Math.max(1, Math.ceil(alle.length / per));
+    const n = k.item(id); if (!n) return lijst(); const alle = stukjes(n), per = Math.max(4, Math.floor((schermHoogte() - 170) / 58)), bladen = Math.max(1, Math.ceil(alle.length / per));
     main.innerHTML = `<div class="kop">${knop("terug", "links", "Terug")}<h1>${esc(naam(n))}</h1>${knop("weg", "prullenbak", "Nacht verwijderen")}</div><p class="fout" role="alert"></p><ul class="lijst">${alle.slice(blad * per, (blad + 1) * per).map((s) => `<li><button type="button" class="regel" data-t="${s.t}"><span class="tegel">${icoon("speel")}</span><span><b>${tijd(s.t)}</b><small>${Math.max(1, Math.round(s.d / 1000))} seconden</small></span></button><button type="button" class="kaal icoonknop" data-wis="${s.t}" aria-label="Stukje verwijderen">${icoon("prullenbak")}</button></li>`).join("") || `<li class="leeg">${icoon("maan")}Geen stukjes.</li>`}</ul><div class="bladen" ${bladen > 1 ? "" : "hidden"}><button type="button" data-blad="-1" ${blad ? "" : "disabled"}>Vorige</button><span class="muted">${blad + 1} van ${bladen}</span><button type="button" data-blad="1" ${blad < bladen - 1 ? "" : "disabled"}>Volgende</button></div>`;
     const probeer = async (f) => { try { $(".fout").textContent = ""; await f(); } catch (e) { if ($(".fout")) $(".fout").textContent = e.message; } };
     $("#terug").onclick = () => k.naar("slaappraat"); main.querySelectorAll("[data-blad]").forEach((b) => { b.onclick = () => nacht(id, blad + Number(b.dataset.blad)); });

@@ -26,6 +26,7 @@ export function createFotoselectie({ api, esc, me, fotolijst }, delen) {
   const vanMaand = (kop) => { const uit = []; for (let el = kop.nextElementSibling; el && el.tagName !== "H3"; el = el.nextElementSibling) if (el.classList.contains("ph")) uit.push(el); return uit; };
   function teken() {
     if (actief && waar !== omgeving()) return stop(); // een andere omgeving: wat je koos staat er niet meer
+    if (!actief && !raster.classList.contains("kiest")) return; // er was niets gekozen
     const was = balk.offsetHeight; tekenBalk();
     // De balk komt boven de foto's; stond je verderop, dan blijven ze onder je vinger liggen.
     if (scherm.scrollTop > 80) scherm.scrollTop += balk.offsetHeight - was;

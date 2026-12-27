@@ -203,5 +203,6 @@
  "Back-up naar je cloud staat aan{0}{1}{2} · laatste {3}": "Backup to your cloud is on{0}{1}{2} · last {3}",
  "{0} en {1} ({2}) staan op deze telefoon. Ze blijven hier tot je ze zelf weghaalt.": "{0} and {1} ({2}) are on this phone. They stay here until you remove them yourself.",
  "Een bewaard .ics-bestand kun je ook in je cloud importeren (Instellingen → Importeren).": "You can also import a saved .ics file into your cloud (Settings → Import).",
- "Er zit meer in je Takeout dan alleen de foto's, zoals Drive, mail of contacten. Dat haal je over via Importeren in je cloud.": "There is more in your Takeout than just the photos, such as Drive, mail or contacts. Bring that over with Import in your cloud."
+ "Er zit meer in je Takeout dan alleen de foto's, zoals Drive, mail of contacten. Dat haal je over via Importeren in je cloud.": "There is more in your Takeout than just the photos, such as Drive, mail or contacts. Bring that over with Import in your cloud.",
+ "{0} van {1}": "{0} of {1}"
 }

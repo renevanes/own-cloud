@@ -196,8 +196,10 @@ export function rondAf(me: number, toestel: string, rekeningen: { rekening: stri
         if (!wissen || !er) continue;
         const c = db.prepare("SELECT name, vcard FROM contacts WHERE id=? AND user_id=?").get(r.contact_id, me) as { name: string; vcard: string } | undefined, t = JSON.parse(r.gegevens) as VanTelefoon;
         if (!c) continue;
+        // Het kan langs een andere weg zijn binnengekomen (de telefoon) dan waar het nu als laatste weggaat (rechtstreeks bij Google).
+        const vanBuiten = !!r.nieuw || !!db.prepare("SELECT 1 FROM contact_bron WHERE user_id=? AND contact_id=? AND nieuw=1").get(me, r.contact_id);
         const nogErgens = !!db.prepare("SELECT 1 FROM contact_bron WHERE user_id=? AND contact_id=? AND actief=1").get(me, r.contact_id);
-        if (!mag || !r.nieuw || nogErgens || c.name !== t.naam || !gelijk(netjes({ naam: c.name, details: detailsVan(c.vcard) }).details, t.details)) { uit.gebleven++; continue; }
+        if (!mag || !vanBuiten || nogErgens || c.name !== t.naam || !gelijk(netjes({ naam: c.name, details: detailsVan(c.vcard) }).details, t.details)) { uit.gebleven++; continue; }
         // Ook de koppeling weg: komt het contact daar terug, dan komt het hier ook terug.
         contactWeg(r.contact_id); db.prepare("DELETE FROM contact_bron WHERE user_id=? AND contact_id=?").run(me, r.contact_id); uit.gewist++;
       }

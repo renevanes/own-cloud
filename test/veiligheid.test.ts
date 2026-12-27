@@ -104,6 +104,7 @@ test("wie blijft raden komt er niet meer in; wie al is ingelogd merkt niets", as
   for (let i = 0; i < 15; i++) strafpunt(ip, 1, `anders-${i}`);
   assert.equal(geblokkeerd(ip), true);
   assert.equal((await vraag("GET", "/", { ip })).statusCode, 429);
+  for (const url of ["/", "/app.js", "/sw.js"]) assert.equal((await app.inject({ method: "GET", url, headers: { "x-forwarded-for": ip, "user-agent": CHROME, "accept-language": "en" }, remoteAddress: "127.0.0.1" })).statusCode, 429, `ook in een andere taal: ${url}`);
   assert.equal((await login(PW, ip)).statusCode, 429, "ook het goede wachtwoord werkt dan niet");
   assert.equal((await vraag("GET", "/api/me", { ip, token })).statusCode, 200);
   assert.equal((await vraag("GET", "/", { ip: "192.0.2.11" })).statusCode, 200, "een ander adres heeft er geen last van");

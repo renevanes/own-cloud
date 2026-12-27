@@ -160,10 +160,11 @@ function* maak(): Generator<void, Alles> {
 let klaar: Alles | undefined;
 const alles = (): Alles => { if (!klaar) { const m = maak(); let r = m.next(); while (!r.done) r = m.next(); klaar = r.value; } return klaar; };
 /** De lijst alvast maken, met tussendoor ruimte voor anderen: het kost een grote server een seconde, een kleine veel meer. */
-export async function zetKlaar() {
+let maken: Promise<void> | undefined;
+export const zetKlaar = (): Promise<void> => (klaar ? Promise.resolve() : (maken ??= (async () => {
   const m = maak();
   for (let r = m.next(); !klaar; r = m.next()) { if (r.done) klaar = r.value; else await new Promise((door) => setImmediate(door)); }
-}
+})().finally(() => { maken = undefined; })));
 /** Alles wat deze persoon kan openen, in zijn taal (voor tests en controle). */
 export const wijzers = (k: Kijker) => (alles().lijst.get(k.taal) ?? alles().lijst.get(BASIS)!).filter((w) => mag(w, k));
 

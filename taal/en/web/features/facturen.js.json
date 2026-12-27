@@ -125,5 +125,6 @@
  "Oude facturen inlezen": "Import old invoices",
  "Uit een ander programma": "From another program",
  "Hij gaat uit je overzichten. De pdf blijft in Bestanden staan.": "It disappears from your overviews. The PDF stays in Files.",
- "<a>Pdf</a>{0}{1}{2}{3}": "<a>Pdf</a>{0}{1}{2}{3}"
+ "<a>Pdf</a>{0}{1}{2}{3}": "<a>Pdf</a>{0}{1}{2}{3}",
+ "{0} van {1}": "{0} of {1}"
 }

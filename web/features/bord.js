@@ -2,6 +2,7 @@ import { icoon } from "/shared/iconen.js";
 import { phoneScreen } from "./fold.js";
 import { melding } from "./melding.js";
 import { dagTekst } from "./taken.js";
+import { schermHoogte } from "/shared/schermhoogte.js";
 
 export const STANDEN = { "": "Te doen", bezig: "Bezig", wacht: "Wacht op iets" };
 const KOLOMMEN = [...Object.entries(STANDEN), ["klaar", "Klaar"]];
@@ -37,7 +38,7 @@ export function createBord({ api, esc, vak, open, klaar }) {
     const klein = phoneScreen(), per = new Map(KOLOMMEN.map(([id]) => [id, st.items.filter((t) => kolomVan(t) === id)]));
     const keuze = klein ? `<div class="chips bord-keuze" role="tablist">${KOLOMMEN.map(([id, naam]) => `<button type="button" role="tab" aria-selected="${id === st.kolom}" data-kolom="${id}">${naam} <b>${per.get(id).length}</b></button>`).join("")}</div>` : "";
     vak.innerHTML = `${keuze}<div class="bord">${KOLOMMEN.filter(([id]) => !klein || id === st.kolom).map(([id, naam]) => {
-      const rij = per.get(id), n = st.alles.has(id) ? rij.length : klein ? Math.max(4, Math.floor((innerHeight - 330) / 66)) : EVEN;
+      const rij = per.get(id), n = st.alles.has(id) ? rij.length : klein ? Math.max(4, Math.floor((schermHoogte() - 330) / 66)) : EVEN;
       return `<section class="bord-kolom" data-in="${id}" aria-label="${naam}">${klein ? "" : `<h3>${naam}<span class="muted">${rij.length}</span></h3>`}<ul>${rij.slice(0, n).map((t) => kaart(t, id)).join("") || '<li class="files-empty">Hier staat niets.</li>'}</ul>${rij.length > n ? `<button type="button" class="link" data-alles="${id}">Nog ${rij.length - n} tonen</button>` : ""}</section>`;
     }).join("")}</div>`;
   }

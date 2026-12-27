@@ -195,7 +195,11 @@ export async function initAgenda() {
     const full = await api("/api/events/" + occ.id);
     openEvent({ ...full, occurrence_start: occ.recurring ? occ.occurrence_start : undefined });
   }
-  const blader = (n) => { if (cal.week || cal.lijst) cal.selected = new Date(cal.selected.getFullYear(), cal.selected.getMonth(), cal.selected.getDate() + (cal.lijst ? DAGEN : 7) * n); else cal.month.setMonth(cal.month.getMonth() + n); loadCalendar(); };
+  const blader = async (n) => {
+    const was = { month: cal.month, selected: cal.selected };
+    if (cal.week || cal.lijst) cal.selected = new Date(cal.selected.getFullYear(), cal.selected.getMonth(), cal.selected.getDate() + (cal.lijst ? DAGEN : 7) * n); else cal.month = new Date(cal.month.getFullYear(), cal.month.getMonth() + n, 1);
+    const { month, selected } = cal; try { await loadCalendar(); } catch (err) { if (cal.month === month && cal.selected === selected) Object.assign(cal, was); throw err; } // lukt het niet, dan sta je nog waar je was
+  };
   $("#calPrev").onclick = () => blader(-1);
   $("#calNext").onclick = () => blader(1);
   for (const vlak of ["#calGrid", "#calWeek"]) veegVlak($(vlak), { links: () => blader(1), rechts: () => blader(-1) });

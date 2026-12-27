@@ -183,10 +183,8 @@ export async function buildApp() {
   installOperations(app); installKindgrens(app);
   installBewaking(app);
   installCloudlog(app);
-  taalSchermen(app, path.resolve(here, "../web"), "web");
   taalBerichten(app);
   await app.register(fastifyStatic, { root: path.resolve(here, "../web"), prefix: "/" });
-  webSchilRoutes(app, path.resolve(here, "../web"));
   huisstijlOpenbaar(app, path.resolve(here, "../web"));
   // iPhone en iPad zoeken dit icoon als je de webapp op het beginscherm zet (SVG kennen ze daar niet).
   app.get("/apple-touch-icon.png", async (_req, reply) => {
@@ -223,6 +221,8 @@ export async function buildApp() {
     if (ownerOnly(req.routeOptions.url ?? req.url.split("?")[0], req.method)) return requireOwner(req, reply);
     if (["POST", "PUT", "PATCH", "DELETE"].includes(req.method) && req.url.startsWith("/api/") && req.routeOptions.url !== BACKUP_ROUTE && req.routeOptions.url !== GITHUB_ROUTE && !/^\/api\/(?:login|invite|v1)(?:\/|\?|$)/.test(req.url)) return requireAuth(req, reply);
   });
+  // Na alles wat iemand kan tegenhouden: deze twee geven zelf al antwoord.
+  webSchilRoutes(app, path.resolve(here, "../web")); taalSchermen(app, path.resolve(here, "../web"), "web");
 
   app.setErrorHandler((err, _req, reply) => {
     if (isNotLeader(err)) return reply.code(503).header("retry-after", "3").send({ error: "Even geduld: het cluster wisselt van leider. Probeer het zo opnieuw." });

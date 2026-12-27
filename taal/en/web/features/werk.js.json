@@ -167,5 +167,8 @@
  "{0} gaf deze uren terug{1}": "{0} returned these hours{1}",
  "Dit gaat altijd over één bedrijf. Welk wil je zien?": "This is always about one company. Which one do you want to see?",
  "Voor welk bedrijf?": "For which company?",
- "Daarna zie je alleen dit bedrijf. Bovenin wissel je weer.": "After that you only see this company. Switch again at the top."
+ "Daarna zie je alleen dit bedrijf. Bovenin wissel je weer.": "After that you only see this company. Switch again at the top.",
+ "{0} van {1}": "{0} of {1}",
+ "<b>{0} uur</b>{1}": "<b>{0} hours</b>{1}",
+ "{0} uur{1}": "{0} hours{1}"
 }

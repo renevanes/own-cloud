@@ -28,5 +28,6 @@
  "Klaar met verhuizen?": "Finish moving?",
  "{0} De facturen die hier staan, blijven.": "{0} The invoices that are here stay.",
  "Hele map kiezen": "Choose a whole folder",
- "Neem je facturen uit René Tools mee. Maak daar eerst de lijst: Facturen, Dossier, Meer, Exporteren als CSV. Kies hier daarna die lijst en de pdf's uit de map van Tools.": "Bring your invoices from René Tools. First make the list there: Facturen, Dossier, Meer, Exporteren als CSV. Then choose that list and the PDFs from the Tools folder here."
+ "Neem je facturen uit René Tools mee. Maak daar eerst de lijst: Facturen, Dossier, Meer, Exporteren als CSV. Kies hier daarna die lijst en de pdf's uit de map van Tools.": "Bring your invoices from René Tools. First make the list there: Facturen, Dossier, Meer, Exporteren als CSV. Then choose that list and the PDFs from the Tools folder here.",
+ "{0} van {1}": "{0} of {1}"
 }

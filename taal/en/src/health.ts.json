@@ -112,5 +112,6 @@
  "Er is nog geen e-mailadres met een eigen domein ingesteld (Mijn cloud → Domein en mail).": "No email address with your own domain has been set up yet (My cloud → Domain and mail).",
  "Alles staat in je opslag. Elk nieuw bestand krijgt meteen een tweede plek, zodat het er nog is als een server uitvalt.": "Everything is in your storage. Every new file gets a second place right away, so it is still there if a server fails.",
  "{0} bestanden wachten, de oudste {1} minuten. Daarvan staan er {2} nog maar op één server; die gaan voor.": "{0} files are waiting, the oldest for {1} minutes. Of those, {2} are still on one server only; they go first.",
- "{0} bestanden wachten, de oudste {1} minuten. Ze staan al wel op een tweede plek.": "{0} files are waiting, the oldest for {1} minutes. They do already have a second place."
+ "{0} bestanden wachten, de oudste {1} minuten. Ze staan al wel op een tweede plek.": "{0} files are waiting, the oldest for {1} minutes. They do already have a second place.",
+ "{0} uur": "{0} hours"
 }
