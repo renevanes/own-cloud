@@ -14,7 +14,6 @@
  "Nog geen facturen.": "No invoices yet.",
  "Alle facturen, nieuwste eerst. Neem ze mee in je boekhouding.": "All invoices, newest first. Include them in your bookkeeping.",
  "Geen achterstanden.": "No arrears.",
- "Klanten bij wie een maandelijkse incasso is mislukt. De cloud blijft werken; de klant kan zelf betalen in de app. Opschorten doe je bij de klant.": "Customers whose monthly direct debit failed. The cloud keeps working; the customer can pay in the app. You suspend a customer on their own page.",
  "Nog geen omzet.": "No revenue yet.",
  "Ontvangen per maand (op de dag van betalen), met de btw ({0}%) apart en min terugbetalingen.": "Received per month (on the day of payment), with VAT ({0}%) shown separately and minus refunds.",
  "Incl. btw": "Incl. VAT",
@@ -41,9 +40,11 @@
  "Geen klant draait te veel servers.": "No customer is running too many servers.",
  "1 mislukte incasso": "1 failed direct debit",
  "{0} mislukte incasso's": "{0} failed direct debits",
- "{0} · sinds {1} · {2}": "{0} · since {1} · {2}",
  "Per server bij Scaleway: IP-adres en schijf (€ per maand)": "Per server at Scaleway: IP address and disk (€ per month)",
  "Per klant: betalingen en domeinnaam (€ per maand)": "Per customer: payments and domain name (€ per month)",
  "Geschatte maandkosten per klant naast wat de klant betaalt, excl. btw. Jouw eigen tijd en de server van de Dienst zitten er niet in. De echte facturen kunnen afwijken.": "Estimated monthly costs per customer next to what the customer pays, excl. VAT. Your own time and the server of the service are not included. The real invoices may differ.",
- "Wat je zelf betaalt, excl. btw, per maand. Vergelijk ze met je eigen factuur; de marge rekent hiermee.": "What you pay yourself, excl. VAT, per month. Compare them with your own invoice; the margin is based on these."
+ "Wat je zelf betaalt, excl. btw, per maand. Vergelijk ze met je eigen factuur; de marge rekent hiermee.": "What you pay yourself, excl. VAT, per month. Compare them with your own invoice; the margin is based on these.",
+ "· sinds {0}": "· since {0}",
+ "· incasso gestopt": "· direct debit stopped",
+ "Klanten bij wie iets openstaat of de incasso is gestopt. De cloud blijft werken; de klant kan zelf betalen in de app. Opschorten doe je bij de klant.": "Customers with an outstanding amount or a stopped direct debit. The cloud keeps working; the customer can pay in the app. You suspend from the customer's page."
 }

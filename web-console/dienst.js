@@ -2,38 +2,23 @@
 import { bedenktijdRegel } from "./abonnement.js";
 import { $, $$, api, busy, esc, eurStr, formMsg, openCheckout, root } from "./basis.js";
 import { launchView } from "./dashboard.js";
-import { dienstInfoCache, lastCheckout, stepRegelen, zetLastCheckout } from "./regelen.js";
+import { inlogVak } from "./inloggen.js";
+import { dienstInfoCache, stepRegelen } from "./regelen.js";
 import { config, dienstTimer, nextOf, zetConfig, zetDienstTimer } from "./stand.js";
 import { go, wizardShell } from "./stappen.js";
 import { aanname } from "./wachtwoorden.js";
 
 function dienstShell(inner) {
-  root.innerHTML = wizardShell("regelen", `${inner}<p style="margin-top:22px"><button class="link" id="dienstBack">Terug naar de keuze</button></p>`);
-  $("#dienstBack").onclick = () => { clearTimeout(dienstTimer); stepRegelen(); };
+  // Loopt er een bestelling, dan is er niets om naar terug te gaan: "Iets anders kiezen" laat hem los.
+  const keuze = !config.dienst?.orderId;
+  root.innerHTML = wizardShell("regelen", `${inner}${keuze ? `<p style="margin-top:22px"><button class="link" id="dienstBack">Terug naar de keuze</button></p>` : ""}`);
+  if (keuze) $("#dienstBack").onclick = () => { clearTimeout(dienstTimer); stepRegelen(); };
 }
 
 export function dienstLogin(bundle) {
   if (config.dienst?.loggedIn) return dienstOrder(bundle);
-  dienstShell(`
-    <h1>Inloggen bij de dienst</h1>
-    <p class="lead">We sturen je een code van zes cijfers. Een wachtwoord heb je niet nodig.</p>
-    <form class="fields" id="f"><label>E-mailadres<input type="email" name="email" required value="${esc(config.dienst?.email ?? "")}"></label>
-      <p class="msg"></p><div><button class="btn primary">Stuur de code</button></div></form>
-    <form class="fields" id="g" hidden><label>Code uit de mail<input name="code" inputmode="numeric" autocomplete="one-time-code" maxlength="7" required></label>
-      <p class="msg"></p><div><button class="btn primary">Inloggen</button> <button type="button" class="link" id="again">Andere code sturen</button></div></form>`);
-  const f = $("#f"), g = $("#g");
-  aanname(f.email, config.alertEmail, "Je meldadres. Klopt het niet, typ dan een ander.");
-  f.onsubmit = async (e) => {
-    e.preventDefault();
-    try { await busy($("button", f), () => api("/api/dienst/login", { method: "POST", body: { email: f.email.value } })); f.hidden = true; g.hidden = false; g.code.focus(); formMsg(g, `De code is verstuurd naar ${f.email.value}.`, true); }
-    catch (err) { formMsg(f, err.message); }
-  };
-  $("#again").onclick = () => { g.hidden = true; f.hidden = false; };
-  g.onsubmit = async (e) => {
-    e.preventDefault();
-    try { await busy($("button", g), () => api("/api/dienst/verify", { method: "POST", body: { code: g.code.value } })); zetConfig(await api("/api/config")); dienstOrder(bundle); }
-    catch (err) { formMsg(g, err.message); }
-  };
+  dienstShell(`<h1>Inloggen bij de dienst</h1><p class="lead">We sturen je een code van zes cijfers. Een wachtwoord heb je niet nodig.</p><div id="inlog"></div>`);
+  inlogVak($("#inlog"), () => dienstOrder(bundle));
 }
 
 function dienstOrder(bundle) {
@@ -48,8 +33,8 @@ function dienstOrder(bundle) {
       <p class="lead">${zone ? `Neem een gratis adres van de dienst, of een eigen domein zoals vanes.nl.` : `Bij de dienst hoort een eigen domein, zoals vanes.nl, in plaats van ${esc(config.domain)}. De registratie zit in je abonnement.`}</p>
       <form class="fields" id="f">
         ${zone ? `<fieldset class="radios">
-          <label class="check"><input type="radio" name="kind" value="sub" checked> Gratis adres van de dienst</label>
-          <label class="check"><input type="radio" name="kind" value="domain"> Eigen domein</label>
+          <label class="check"><input type="radio" name="kind" value="sub" checked><span>Gratis adres van de dienst</span></label>
+          <label class="check"><input type="radio" name="kind" value="domain"><span>Eigen domein</span></label>
         </fieldset>` : `<input type="hidden" name="kind" value="domain">`}
         <label class="sub"><span>Naam</span><div class="suffix"><input name="label" value="${esc(label)}" autocapitalize="off" autocomplete="off"><span>.${esc(zone ?? "")}</span></div><small>Je mail wordt dan bijvoorbeeld ${esc(config.mailFrom?.split("@")[0] ?? "post")}@<b id="subPreview">${esc(label)}.${esc(zone ?? "")}</b></small></label>
         <label class="dom">Domeinnaam<input name="domain" placeholder="vanes.nl" autocapitalize="off"></label>
@@ -85,8 +70,8 @@ function dienstOrder(bundle) {
     <form class="fields" id="f">
       ${mode === "sub" ? `<input type="hidden" name="dmode" value="sub"><p class="note" style="margin:0">Je adres wordt <b>${esc(config.domain)}</b>. Geen domein nodig, geen gegevens voor een register. <button type="button" class="link" id="otherName">Andere naam</button></p>`
       : mode === "own" ? `<fieldset class="radios">
-          <label class="check"><input type="radio" name="dmode" value="transfer" checked> Domein verhuizen naar de dienst (dan regelt de dienst ook de verlenging)</label>
-          <label class="check"><input type="radio" name="dmode" value="own"> Domein blijft waar hij staat; ik zet zelf de nameservers om</label>
+          <label class="check"><input type="radio" name="dmode" value="transfer" checked><span>Domein verhuizen naar de dienst (dan regelt de dienst ook de verlenging)</span></label>
+          <label class="check"><input type="radio" name="dmode" value="own"><span>Domein blijft waar hij staat; ik zet zelf de nameservers om</span></label>
         </fieldset>
         <label class="auth">Verhuiscode (auth-code)<input name="authCode" autocomplete="off"><small>Vraag je op bij de partij waar je domein nu staat.</small></label>`
       : `<input type="hidden" name="dmode" value="register"><p class="note" style="margin:0">${esc(config.domain)} wordt op jouw naam geregistreerd.</p>`}
@@ -123,7 +108,6 @@ function dienstOrder(bundle) {
     const registrant = Object.fromEntries(["firstName", "lastName", "company", "street", "number", "zipcode", "city", "country", "phone", "email"].map((k) => [k, f[k].value.trim()]));
     try {
       const r = await busy($("button", f), () => api("/api/dienst/order", { method: "POST", body: { bundle, mode: m, authCode: f.authCode?.value, registrant, acceptTerms: f.terms.checked } }));
-      zetLastCheckout(r.checkoutUrl);
       zetConfig(await api("/api/config"));
       openCheckout(r.checkoutUrl);
       dienstProgress();
@@ -131,25 +115,48 @@ function dienstOrder(bundle) {
   };
 }
 
+const TITEL = { awaiting_payment: "Wacht op je betaling", paid: "Betaling ontvangen", provisioning: "Alles wordt klaargezet", ready: "Alles staat klaar", failed: "Er ging iets mis", payment_problem: "Probleem met de betaling", cancelled: "Deze bestelling is gestopt", suspended: "Je abonnement is opgeschort" };
+const uitlegBij = (st) => st.status === "awaiting_payment" ? (st.steps?.find((x) => x.id === "payment")?.state === "fail" ? "Er is niets afgeschreven. Je bestelling staat nog klaar: betaal opnieuw, of kies iets anders." : "Rond de betaling af in het venster van Mollie. Daarna gaat het hier vanzelf verder.")
+  : st.status === "ready" ? (config.dienst?.applied ? "Opslag, servers, DNS en mail zijn gekoppeld. Je kunt je cloud starten." : "De opslag wordt nu op jouw sleutel ingesteld…")
+  : st.status === "failed" ? `${esc(st.error ?? "")} De dienst probeert het opnieuw of neemt contact met je op; je betaling is niet verloren.`
+  : st.status === "cancelled" ? "Er wordt niets meer afgeschreven. Kies opnieuw waar je cloud komt te staan."
+  : st.status === "payment_problem" || st.status === "suspended" ? "Er staat nog een bedrag open. Reken het af, dan kun je verder."
+  : "Domein, DNS, servers en opslag worden aangemaakt. Dit duurt meestal een paar minuten.";
+
 export async function dienstProgress() {
   clearTimeout(dienstTimer);
   let st;
   try { st = await api("/api/dienst/status"); }
-  catch (err) { dienstShell(`<h1>De dienst</h1><p class="note warn">${esc(err.message)}</p><div><button class="btn" id="retry">Opnieuw</button></div>`); $("#retry").onclick = dienstProgress; return; }
-  const title = { awaiting_payment: "Wacht op je betaling", paid: "Betaling ontvangen", provisioning: "Alles wordt klaargezet", ready: "Alles staat klaar", failed: "Er ging iets mis", payment_problem: "Probleem met de betaling", cancelled: "Opgezegd", suspended: "Opgeschort" }[st.status] ?? "De dienst";
-  const lead = st.status === "awaiting_payment" ? "Rond de betaling af in het venster van Mollie. Daarna gaat het hier vanzelf verder."
-    : st.status === "ready" ? (config.dienst?.applied ? "Opslag, servers, DNS en mail zijn gekoppeld. Je kunt je cloud starten." : "De opslag wordt nu op jouw sleutel ingesteld…")
-    : st.status === "failed" ? `${esc(st.error ?? "")} De dienst probeert het opnieuw of neemt contact met je op; je betaling is niet verloren.`
-    : "Domein, DNS, servers en opslag worden aangemaakt. Dit duurt meestal een paar minuten.";
-  dienstShell(`<h1>${title}</h1><p class="lead">${lead}</p>
-    ${st.steps?.length ? launchView(st) : ""}
-    ${st.status === "awaiting_payment" && lastCheckout ? `<p><a class="btn" href="${esc(lastCheckout)}" target="_blank" rel="noopener">Naar de betaalpagina</a></p>` : ""}
+  catch (err) {
+    dienstShell(`<h1>${err.data?.inloggen ? "Log opnieuw in" : "De dienst"}</h1>${err.data?.inloggen ? `<p class="lead">Het is een tijd geleden dat je bij je aanbieder was. Daarna ga je verder waar je was.</p><div id="inlog"></div>` : `<p class="note warn">${esc(err.message)}</p><div><button class="btn" id="retry">Opnieuw</button></div>`}`);
+    if (err.data?.inloggen) inlogVak($("#inlog"), dienstProgress); else $("#retry").onclick = dienstProgress;
+    return;
+  }
+  const betaal = { awaiting_payment: "betalen", payment_problem: "settle", suspended: "settle" }[st.status], mis = st.steps?.find((x) => x.id === "payment")?.state === "fail";
+  dienstShell(`<h1>${mis && st.status === "awaiting_payment" ? "De betaling is niet afgerond" : TITEL[st.status] ?? "De dienst"}</h1><p class="lead">${uitlegBij(st)}</p>
+    ${st.steps?.length && !["awaiting_payment", "cancelled"].includes(st.status) ? launchView(st) : ""}
+    ${betaal || st.status === "cancelled" ? `<div class="next">${betaal ? `<button class="btn primary" id="betaal">${st.status !== "awaiting_payment" ? "Nu betalen" : mis ? "Opnieuw betalen" : "Naar de betaalpagina"}</button>` : ""}
+      ${["awaiting_payment", "cancelled"].includes(st.status) && !config.done ? `<button class="btn" id="anders">Iets anders kiezen</button>` : ""}</div>` : ""}
     <p class="msg" id="dmsg"></p>
     ${st.status === "ready" && config.dienst?.applied ? `<div class="next"><button class="btn primary" id="nx">Verder</button></div>` : ""}`);
+  const fout = (err) => { $("#dmsg").textContent = err.message; $("#dmsg").className = "msg err"; };
   $("#nx")?.addEventListener("click", () => go(nextOf("regelen")));
+  $("#betaal")?.addEventListener("click", async (e) => { try { openCheckout((await busy(e.target, () => api(`/api/dienst/${betaal}`, { method: "POST" }))).checkoutUrl); } catch (err) { fout(err); } });
+  $("#anders")?.addEventListener("click", async (e) => {
+    if (st.status === "awaiting_payment" && !confirm("Iets anders kiezen?\n\nDeze bestelling vervalt. Er is niets afgeschreven.")) return;
+    try { await busy(e.target, () => api("/api/dienst/anders", { method: "POST" })); clearTimeout(dienstTimer); zetConfig(await api("/api/config")); stepRegelen(); } catch (err) { fout(err); }
+  });
   if (st.status === "ready" && !config.dienst?.applied) {
     try { await api("/api/dienst/apply", { method: "POST" }); zetConfig(await api("/api/config")); return dienstProgress(); }
-    catch (err) { $("#dmsg").textContent = err.message; $("#dmsg").className = "msg err"; zetDienstTimer(setTimeout(dienstProgress, 15000)); return; }
+    catch (err) { fout(err); zetDienstTimer(setTimeout(dienstProgress, 15000)); return; }
   }
-  if (!["ready", "cancelled", "suspended"].includes(st.status)) zetDienstTimer(setTimeout(dienstProgress, 3000));
+  // Alleen opnieuw tekenen als er iets veranderde: anders verdwijnt een knop of melding onder je vinger.
+  if (["ready", "cancelled"].includes(st.status)) return;
+  const was = JSON.stringify(st), kijk = async () => {
+    const nu = await api("/api/dienst/status").catch(() => null);
+    if (!$("#dmsg")) return;
+    if (nu && JSON.stringify(nu) !== was) return dienstProgress();
+    zetDienstTimer(setTimeout(kijk, 3000));
+  };
+  zetDienstTimer(setTimeout(kijk, 3000));
 }

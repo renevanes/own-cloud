@@ -19,7 +19,8 @@ import { freePort } from "./helpers/cluster.js";
 import { smtpSink, fakeUpstream, fakeMandate } from "./helpers/broker-fakes.js";
 import { periodLabel, periodStartFor, readInvoice, type InvoiceRow } from "../src/broker/invoice.js";
 import { bedenktijdTot } from "../src/broker/bedenktijd.js";
-import { mandateLabel, nlMidnight } from "../src/broker/billing.js";
+import { nlMidnight } from "../src/broker/billing.js";
+import { mandateLabel } from "../src/broker/machtiging.js";
 import { todayNl } from "../src/broker/dag.js";
 import { vatSplit, euro, dateNl } from "../src/broker/bedrag.js";
 
@@ -201,7 +202,7 @@ test("Eigen Cloud Dienst: van inloggen tot opruimen", { timeout: 60_000 }, async
     const pay = up.calls.find((c) => c.method === "POST" && c.path === "/mollie/payments")!;
     assert.deepEqual(pay.body.amount, { currency: "EUR", value: "34.95" });
     assert.equal(pay.body.sequenceType, "first");
-    assert.equal(pay.body.redirectUrl, `${PUBLIC}/betaald?order=${orderId}`);
+    assert.equal(pay.body.redirectUrl, `${PUBLIC}/betaald?order=${orderId}&soort=first`);
     assert.equal(pay.body.webhookUrl, `${PUBLIC}/v1/mollie/webhook`);
     assert.deepEqual(pay.body.metadata, { orderId });
     assert.equal(pay.body.customerId, up.st.mollie.customers[0].id);
@@ -222,7 +223,8 @@ test("Eigen Cloud Dienst: van inloggen tot opruimen", { timeout: 60_000 }, async
 
     const page = await fetch(`${PUBLIC}/betaald?order=${orderId}`);
     assert.match(page.headers.get("content-type")!, /text\/html/);
-    assert.match(await page.text(), /Betaling ontvangen/);
+    assert.match(await page.text(), /We wachten op je bank/, "nog niet betaald");
+    assert.match(await (await fetch(`${PUBLIC}/betaald`)).text(), /Terug naar je cloud/);
   });
 
   await t.test("webhook: open doet niets, betaald → abonnement en klaarzetten", async () => {
@@ -613,7 +615,7 @@ test("Eigen Cloud Dienst: van inloggen tot opruimen", { timeout: 60_000 }, async
     const call = up.calls.filter((c) => c.method === "POST" && c.path === "/mollie/payments").at(-1)!;
     assert.deepEqual(call.body, {
       amount: { currency: "EUR", value: "0.01" }, description: `Betaalmethode wijzigen ${orderId.slice(0, 8)}`,
-      redirectUrl: `${PUBLIC}/betaald?order=${orderId}`, webhookUrl: `${PUBLIC}/v1/mollie/webhook`,
+      redirectUrl: `${PUBLIC}/betaald?order=${orderId}&soort=mandate`, webhookUrl: `${PUBLIC}/v1/mollie/webhook`,
       customerId: up.st.mollie.customers[0].id, sequenceType: "first", locale: "nl_NL", metadata: { orderId, purpose: "mandate" },
     });
     const pay = [...up.st.mollie.payments.values()].at(-1)!;
@@ -659,7 +661,12 @@ test("Eigen Cloud Dienst: van inloggen tot opruimen", { timeout: 60_000 }, async
     await webhook("tr_rec3");
     let b = await billing(orderId);
     assert.equal(b.status, "payment_problem");
-    // De eerder mislukte incasso (tr_rec1, € 34,95) is nooit alsnog betaald en telt dus mee.
+    // tr_rec1 lukte een poging later (tr_rec2) en telt dus niet mee; een maand eerder die nooit is betaald wel.
+    assert.deepEqual(b.outstanding, { currency: "EUR", value: "69.95" });
+    up.st.mollie.payments.set("tr_oud", { id: "tr_oud", status: "failed", sequenceType: "recurring", subscriptionId: subId(), customerId: cid, metadata: { orderId },
+      amount: { currency: "EUR", value: "34.95" }, createdAt: new Date(Date.now() - 31 * 86400_000).toISOString() });
+    await webhook("tr_oud");
+    b = await billing(orderId);
     assert.deepEqual(b.outstanding, { currency: "EUR", value: "104.90" });
     assert.equal(b.payments.find((p: any) => p.id === "tr_rec3").status, "failed");
     assert.equal(b.payments.find((p: any) => p.id === "tr_rec3").invoiceId, null);
@@ -673,7 +680,7 @@ test("Eigen Cloud Dienst: van inloggen tot opruimen", { timeout: 60_000 }, async
     assert.deepEqual(call.body.amount, { currency: "EUR", value: "104.90" });
     assert.equal(call.body.sequenceType, "oneoff");
     assert.deepEqual(call.body.metadata, { orderId, purpose: "settle" });
-    assert.equal(call.body.redirectUrl, `${PUBLIC}/betaald?order=${orderId}`);
+    assert.equal(call.body.redirectUrl, `${PUBLIC}/betaald?order=${orderId}&soort=settle`);
     assert.equal(call.body.mandateId, undefined);
     const pay = [...up.st.mollie.payments.values()].at(-1)!;
     Object.assign(pay, { status: "paid", method: "ideal", paidAt: new Date().toISOString() });
@@ -693,7 +700,7 @@ test("Eigen Cloud Dienst: van inloggen tot opruimen", { timeout: 60_000 }, async
     assert.equal(d.period!.split("; ").length, 2);
     assert.deepEqual({ incl: d.amountIncl, excl: d.amountExcl, vat: d.vatAmount }, { incl: "104.90", excl: "86.69", vat: "18.21" });
     const settled = broker.ctx.db.prepare("SELECT id FROM payments WHERE settled_by = ? ORDER BY id").all(pay.id) as { id: string }[];
-    assert.deepEqual(settled.map((x) => x.id), ["tr_rec1", "tr_rec3"]);
+    assert.deepEqual(settled.map((x) => x.id), ["tr_oud", "tr_rec3"]);
     assert.equal((await api("POST", `/v1/orders/${orderId}/settle`, undefined, tokenA)).status, 409);
   });
 

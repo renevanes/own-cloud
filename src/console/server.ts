@@ -88,8 +88,7 @@ function localKit(kit: extras.Kit, orderId: string): extras.Kit {
     provider: { id: "local", fields: { baseDir: path.join(dir, `servers-${orderId}`) } },
     storage: kit.storage.map((s) => ({ ...s, offer: "localfs", region: "nl", dir: path.join(dir, "opslag", `${orderId}-${s.purpose}`) })),
     placement: [
-      { provider: "local", region: "ams", size: "local", country: "NL", kind: "data" },
-      { provider: "local", region: "fra", size: "local", country: "DE", kind: "data" },
+      ...([["ams", "NL"], ["fra", "DE"], ["hel", "FI"]] as const).slice(0, kit.policy.minDataNodes).map(([region, country]) => ({ provider: "local", region, size: "local", country, kind: "data" as const })),
       { provider: "local", region: "hel", size: "local", country: "FI", kind: "witness" },
     ],
   };

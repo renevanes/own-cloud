@@ -15,7 +15,7 @@ import { todayNl } from "../dag.js";
 import { dateNl, euro, fromCents, toCents } from "../bedrag.js";
 import { type StaffRow, getStaff } from "../verslag.js";
 import { createAnnouncement, endAnnouncement } from "../mededeling.js";
-import { recordPayment } from "../abonnement.js";
+import { betaaldUrl, recordPayment } from "../abonnement.js";
 
 export const SOORTEN = { meedenken: "Meedenken", overzetten: "Overzetten", bouwen: "Laten bouwen", wens: "Samen betaald" } as const;
 export type Soort = keyof typeof SOORTEN;
@@ -223,7 +223,7 @@ export async function betaal(ctx: Ctx, k0: Klus) {
     magNu(k, "klaar");
     const p = await ctx.apis.mollie.createPayment({
       amount: { currency: "EUR", value: fromCents(k.te_betalen!) }, description: `Klus bij ${o.domain} (${k.id.slice(0, 8)})`,
-      redirectUrl: `${ctx.cfg.publicUrl}/betaald?order=${o.id}`, webhookUrl: `${ctx.cfg.publicUrl}/v1/mollie/webhook`,
+      redirectUrl: betaaldUrl(ctx, o.id, "klus"), webhookUrl: `${ctx.cfg.publicUrl}/v1/mollie/webhook`,
       ...(cust.mollie_customer_id ? { customerId: cust.mollie_customer_id } : {}), sequenceType: "oneoff", locale: "nl_NL",
       metadata: { orderId: o.id, purpose: "klus", klusId: k.id },
     });

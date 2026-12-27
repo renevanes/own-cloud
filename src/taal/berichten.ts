@@ -112,9 +112,10 @@ function vertaald(taal: string, v: unknown, eigen: boolean, veld = ""): unknown 
  * mensen (de console heeft die nergens; daar is het elke route).
  */
 export function taalBerichten(app: FastifyInstance, eigen = EIGEN) {
-  app.addHook("preSerialization", async (req, _reply, payload) => {
+  // Zonder async: een route die na een foutmelding gewoon stopt (`httpError(…); return;`), zou anders nog een tweede, leeg antwoord sturen.
+  app.addHook("preSerialization", (req, _reply, payload, klaar) => {
     const taal = taalVan(req);
-    return taal === BASIS ? payload : vertaald(taal, payload, eigen.test(req.url.split("?")[0]));
+    klaar(null, taal === BASIS ? payload : vertaald(taal, payload, eigen.test(req.url.split("?")[0])));
   });
 }
 

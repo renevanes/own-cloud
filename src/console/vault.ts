@@ -32,7 +32,11 @@ export interface ConsoleState {
   desec?: { email: string; password: string; at: number };
   /** Eigen Cloud Dienst (centrale betaalde dienst). */
   /** url = de gekozen aanbieder (zijn Eigen Cloud Dienst); invite = uitnodigingscode van die aanbieder. */
-  dienst?: { url?: string; invite?: string; email?: string; token?: string; orderId?: string; bundle?: string; applied?: boolean; transferCode?: string; hulp?: string };
+  dienst?: { url?: string; invite?: string; email?: string; token?: string; orderId?: string; bundle?: string; applied?: boolean; transferCode?: string; hulp?: string;
+    /** Een ander pakket gekozen: de draaiende cloud moet nog servers bijbouwen of weghalen (bundel.ts). */
+    serversAanpassen?: boolean;
+    /** Welke toegang de cloud heeft; na opschorten geeft de Dienst een nieuwe. */
+    toegang?: number };
   /** Overstappen naar een andere aanbieder of naar zelf beheren (zie overstap.ts). */
   overstap?: import("./overstap.js").OverstapState;
   /** Aantal gebruikers in de cloud volgens het abonnement (0 = onbeperkt). */

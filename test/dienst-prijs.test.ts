@@ -61,7 +61,8 @@ test("de factuur bewaart de verdeling van de dag van betalen, ook over twee maan
   assert.equal(f.verdeling!.vergoeding, "4.13"); assert.match(renderInvoiceHtml(f), /Waar je geld heen gaat[\s\S]*€ 4,13[\s\S]*schatting/); assert.match(renderInvoiceHtml(f, "en"), /Where your money goes/);
   d.ctx.cfg.costs.customerMonthly = "2.35"; assert.equal(readInvoice(d.ctx, createInvoice(d.ctx, o, een)!.row).verdeling!.vergoeding, "4.13"); d.ctx.cfg.costs.customerMonthly = was;
   betaal("tr_2", "recurring", "17.95", null, "failed"); betaal("tr_3", "recurring", "17.95", null, "failed");
-  const twee = readInvoice(d.ctx, createInvoice(d.ctx, o, betaal("tr_4", "settle", "35.90", ["tr_2", "tr_3"]))!.row).verdeling!;
+  const alsnog = betaal("tr_4", "settle", "35.90", ["tr_2", "tr_3"]); d.db.prepare("UPDATE payments SET settled_by = 'tr_4' WHERE id IN ('tr_2', 'tr_3')").run();
+  const twee = readInvoice(d.ctx, createInvoice(d.ctx, o, alsnog)!.row).verdeling!;
   assert.equal(twee.servers, "11.98"); assert.equal(som(twee), 3590);
 });
 

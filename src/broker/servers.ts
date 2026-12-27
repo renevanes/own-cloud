@@ -116,6 +116,11 @@ export class ServerApi {
     if (this.provider === "hetzner") await this.req("POST", `/servers/${encodeURIComponent(id)}/actions/poweroff`, {});
     else await this.req("POST", `/server/${encodeURIComponent(id)}/stop`, { stop_server: { stop_type: "hard", timeout: "60" } }).catch((e) => { if (!(e instanceof ApiError && e.status === 400)) throw e; });
   }
+  /** Weer aanzetten na opschorten. */
+  async powerOn(id: string) {
+    if (this.provider === "hetzner") await this.req("POST", `/servers/${encodeURIComponent(id)}/actions/poweron`, {});
+    else await this.req("POST", `/server/${encodeURIComponent(id)}/start`, {});
+  }
 }
 
 export function serverApi(ctx: Ctx, p: ProxiedProvider) { return new ServerApi(p, ctx.cfg[p]); }

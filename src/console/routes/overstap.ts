@@ -29,6 +29,7 @@ export function overstapRoutes(s: Routes, k: Kluis) {
   op<{ email?: string }>("/api/overstap/login", (b) => overstap.login(k.cfg(), b.email ?? ""), k.bewaar);
   op<{ code?: string }>("/api/overstap/verify", (b) => overstap.verify(k.cfg(), b.code ?? ""), k.bewaar);
   op<Parameters<typeof overstap.order>[1]>("/api/overstap/order", (b) => overstap.order(k.cfg(), b), k.bewaar);
+  op("/api/overstap/betalen", () => overstap.betalen(k.cfg()), k.bewaar);
   op<Parameters<typeof overstap.zelf>[1]>("/api/overstap/zelf", (b) => overstap.zelf(k.cfg(), b), k.bewaar);
   op<{ confirm?: boolean }>("/api/overstap/nu", (b) => overstap.overzetten(deps, b.confirm));
   op("/api/overstap/terug", () => overstap.terug(deps));

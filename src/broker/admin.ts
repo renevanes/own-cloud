@@ -4,10 +4,12 @@
  */
 import { registerApart } from "./apart/index.js";
 import type { FastifyInstance, FastifyReply, FastifyRequest } from "fastify";
-import { type OrderRow, type PaymentRow, getOrder, getCustomer, orderState, event, setStatus } from "./db.js";
-import { type Ctx, bundleOf, getSteps } from "./context.js";
+import { type OrderRow, type PaymentRow, getOrder, getCustomer, orderState, event } from "./db.js";
+import { type Ctx, bundleOf, getSteps, withLock } from "./context.js";
 import type { Bundle } from "./config.js";
-import { billingView, outstandingOf, unsettled } from "./billing.js";
+import { billingView, outstandingOf } from "./billing.js";
+import { boekAf, incassoStil, openstaand, weerInOrde } from "./incasso.js";
+import { hervatIncasso } from "./payments.js";
 import { suspendOrder, resumeOrder, cancelOrder, retryOrder, cleanupOrder, projectServers, releaseAdres } from "./ops.js";
 import { isCentral } from "./provision.js";
 import { runGuard } from "./guard.js";
@@ -24,7 +26,7 @@ import { bestellenOpen, registerGereed, teLaat, vragenTeLaat } from "./gereed.js
 import { bewaarTot, opTeRuimen, terugbetalingenVast } from "./nazorg.js";
 import { openIncidenten, registerIncidenten } from "./incidenten.js";
 import { openHerroepingen, registerHerroepen } from "./herroepen.js";
-import { refundPayment } from "./payments.js";
+import { refundPayment } from "./terugbetalen.js";
 import { operationsOverview } from "./operations.js";
 import { registerWerkplek } from "./werkplek/index.js";
 import { registerWederverkoop } from "./wederverkoop/index.js";
@@ -84,7 +86,7 @@ function orderListView(ctx: Ctx, o: OrderRow & { email?: string }) {
   };
 }
 
-function actionsFor(o: OrderRow) {
+function actionsFor(ctx: Ctx, o: OrderRow) {
   return {
     suspend: !isApart(o) && ["ready", "payment_problem", "provisioning"].includes(o.status),
     resume: o.status === "suspended",
@@ -94,7 +96,7 @@ function actionsFor(o: OrderRow) {
     /** Gratis adres van de adressendienst teruggeven (alleen na opzeggen, als het nog van ons is). */
     adres: o.status === "cancelled" && isCentral(o) && !orderState(o).adresReleasedAt,
     /** Achterstand buiten de dienst om betaald: met de hand afboeken. */
-    afboeken: o.status === "payment_problem",
+    afboeken: openstaand(ctx, o.id).length > 0,
   };
 }
 
@@ -311,7 +313,7 @@ export function registerAdmin(app: FastifyInstance, ctx: Ctx, httpError: HttpErr
       ...(can(s.role, "costs") ? { costs: priceAndMargin(ctx, o.amount, metRuimte(ctx, o.id, b)) } : {}),
       tickets: can(s.role, "tickets") ? tickets : undefined,
       otherOrders: others,
-      actions: can(s.role, "customers.act") ? actionsFor(o) : null,
+      actions: can(s.role, "customers.act") ? actionsFor(ctx, o) : null,
     };
   }));
 
@@ -327,7 +329,7 @@ export function registerAdmin(app: FastifyInstance, ctx: Ctx, httpError: HttpErr
       return { ok: true, result, order: orderListView(ctx, getOrder(db, o.id)!) };
     });
   app.post("/v1/admin/orders/:id/suspend", orderAction("suspend", (o) => {
-    if (!actionsFor(o).suspend) throw new UserError(409, `Opschorten kan niet bij status '${STATUS_LABELS[o.status]}'`);
+    if (!actionsFor(ctx, o).suspend) throw new UserError(409, `Opschorten kan niet bij status '${STATUS_LABELS[o.status]}'`);
     return suspendOrder(ctx, o.id);
   }));
   app.post("/v1/admin/orders/:id/resume", orderAction("resume", (o) => resumeOrder(ctx, o.id)));
@@ -341,12 +343,15 @@ export function registerAdmin(app: FastifyInstance, ctx: Ctx, httpError: HttpErr
   // Een achterstand die buiten de dienst om is betaald (bijv. per bankoverschrijving): mislukte incasso's afboeken.
   app.post<{ Params: { id: string }; Body: { note?: string } }>("/v1/admin/orders/:id/afboeken", admin("money", async (s, req) => {
     const o = needOrder(req.params.id);
-    const rows = unsettled(ctx, o.id);
+    const rows = openstaand(ctx, o.id);
     if (!rows.length) throw new UserError(409, "Er staat niets open");
     const note = String(req.body?.note ?? "").trim().slice(0, 200);
     const by = `hand:${s.email}`;
-    for (const r of rows) db.prepare("UPDATE payments SET settled_by = ? WHERE id = ? AND settled_by IS NULL").run(by, r.id);
-    if (o.status === "payment_problem") setStatus(db, o.id, o.kit_enc || isApart(o) ? "ready" : "provisioning");
+    await withLock(o.id, async () => {
+      boekAf(ctx, o.id, rows.map((r) => r.id), by);
+      await hervatIncasso(ctx, o);
+      weerInOrde(ctx, o.id);
+    });
     event(db, o.id, "settled-by-hand", { by: s.email, payments: rows.map((r) => r.id), ...(note ? { note } : {}) });
     audit(ctx, s, "order-afboeken", o.id, { domain: o.domain, payments: rows.length, ...(note ? { note } : {}) });
     return { ok: true, settled: rows.length, order: orderListView(ctx, getOrder(db, o.id)!) };
@@ -426,10 +431,10 @@ export function registerAdmin(app: FastifyInstance, ctx: Ctx, httpError: HttpErr
     return {
       orders: rows.map((o) => {
         const out = outstandingOf(ctx, o);
-        const failed = unsettled(ctx, o.id);
+        const failed = openstaand(ctx, o.id);
         return {
           id: o.id, domain: o.domain, email: o.email, status: o.status, outstanding: out ? fromCents(out.cents) : "0.00",
-          since: failed[0]?.created_at ?? null, failedPayments: failed.map((p) => ({ id: p.id, amount: p.amount, status: p.status, createdAt: p.created_at })),
+          since: failed[0]?.created_at ?? null, incassoStil: incassoStil(o), failedPayments: failed.map((p) => ({ id: p.id, amount: p.amount, status: p.status, createdAt: p.created_at })),
         };
       }),
     };
