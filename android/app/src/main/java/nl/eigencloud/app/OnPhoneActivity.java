@@ -438,6 +438,9 @@ public final class OnPhoneActivity extends Scherm {
                 OnPhonePrefs.setFlag(c, OnPhonePrefs.TK_WIFI, Json.truthy(a.get("on")));
                 if (TakeoutRun.active(c)) OnPhoneJob.takeout(c);
                 return TakeoutRun.status(c);
+            case "takeout.again":
+                TakeoutRun.again(c);
+                return TakeoutRun.status(c);
             case "takeout.stop":
                 TakeoutRun.stop(c);
                 return TakeoutRun.status(c);

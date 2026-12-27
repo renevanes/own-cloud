@@ -81,8 +81,8 @@ for (const [taal, locale] of [["nl", "nl-NL"], ["en", "en-GB"]]) test.describe(t
 
   test(`Op deze telefoon valt niet buiten zijn kader (${taal})`, async ({ page }) => {
     await page.addInitScript((antwoord) => {
-      const w = window as any; w.antwoord = antwoord;
-      w.EigenDevice = { call: (id: string, m: string) => setTimeout(() => window.dispatchEvent(new CustomEvent("eigendevice", { detail: { type: "result", id, ok: true, data: structuredClone(w.antwoord[m] ?? {}) } }))) };
+      const w = window as any; w.antwoord = antwoord; w.gevraagd = [];
+      w.EigenDevice = { call: (id: string, m: string) => w.gevraagd.push(m) && setTimeout(() => window.dispatchEvent(new CustomEvent("eigendevice", { detail: { type: "result", id, ok: true, data: structuredClone(w.antwoord[m] ?? {}) } }))) };
     }, TELEFOON);
     const klik = (s: string) => page.evaluate((s) => { const e = document.querySelector<HTMLElement>(s); if (!e) throw new Error(`${s} staat er niet`); e.click(); }, s);
     /** Knoppen na elkaar; `terug` sluit het venster weer. */
@@ -97,6 +97,9 @@ for (const [taal, locale] of [["nl", "nl-NL"], ["en", "en-GB"]]) test.describe(t
     // Zonder toestemming, zonder Google-account en voor de eerste import staat er iets anders.
     await page.evaluate(() => { const a = (window as any).antwoord; a["agenda.status"] = { ...a["agenda.status"], permitted: false }; a["fotos.status"] = { cloud: true, gallery: {}, backup: {}, takeout: { phase: "leeg" }, cache: {} }; });
     await stap("agenda"); for (const t of ["galerij", "google", "cloud"]) await stap("fotos", `#v-fotos [data-tab=${t}]`);
+    // Klaar met importeren: met dezelfde bestanden nog een keer kan meteen.
+    await page.evaluate((t) => { (window as any).antwoord["fotos.status"].takeout = { ...t, phase: "klaar" }; }, (TELEFOON["fotos.status"] as { takeout: object }).takeout);
+    await stap("opslag"); await stap("fotos", "#v-fotos [data-tab=google]", "[data-takeout=again]"); expect(await page.evaluate("gevraagd")).toContain("takeout.again");
     await page.evaluate(() => { const a = (window as any).antwoord; a["agenda.status"] = { ...a["agenda.status"], permitted: true, accounts: [] }; }); await stap("agenda", "#v-agenda [data-tab=agendas]");
   });
 

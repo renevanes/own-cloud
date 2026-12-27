@@ -10,6 +10,7 @@ import { withSharing } from "../sharing.js";
 import { sendFileRange } from "../bereik.js";
 import { spoolUpload } from "../work.js";
 import { erbij } from "../delen/erbij.js";
+import { gegevensUitVelden, voegFotoToe } from "../import/photos.js";
 import { beeld, fotoRij, receptVan } from "./beeld.js";
 import { bewerkRoutes } from "./bewerken.js";
 import { herinneringRoutes } from "./herinneringen.js";
@@ -104,11 +105,13 @@ export function photoRoutes(app: FastifyInstance) {
         const { release } = await spoolUpload(part.file, tmp, userId);
         try {
         // Optioneel veld 'lastModified' (ms) vóór het bestand: gebruikt als datum als er geen EXIF is.
-        const lmField = part.fields.lastModified as { value?: string } | { value?: string }[] | undefined;
-        const lastModified = Number((Array.isArray(lmField) ? lmField.at(-1) : lmField)?.value);
+        const veld = (naam: string) => { const v = part.fields[naam] as { value?: string } | { value?: string }[] | undefined; return (Array.isArray(v) ? v.at(-1) : v)?.value; };
+        const lastModified = Number(veld("lastModified"));
         if (lastModified > 0) fs.utimesSync(tmp, lastModified / 1000, lastModified / 1000);
         try {
-          const r = await addPhotoFromFile(tmp, { filename: part.filename }, { move: true, userId, reserved: true });
+          // Wat Google van een foto weet hoort bij één foto: de app stuurt ze één voor één.
+          const google = results.length ? undefined : gegevensUitVelden(veld, part.filename), opts = { move: true, reserved: true };
+          const r = google ? await voegFotoToe(tmp, google, userId, opts) : await addPhotoFromFile(tmp, { filename: part.filename }, { ...opts, userId });
           // Een album en een map op je telefoon hebben hun eigen omgeving; anders telt wat er open staat.
           const map = telefoonmap(req), blijft = omgevingenBlocked();
           // Een map die we nog niet kenden, staat daarna bij je omgevingen om ergens anders te zetten.
