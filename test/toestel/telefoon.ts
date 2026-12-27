@@ -46,13 +46,25 @@ function screen(): Node[] {
     return { text: at("text") || at("content-desc"), x: (b[0] + b[2]) / 2, y: (b[1] + b[3]) / 2 };
   }).filter((n) => n.text);
 }
+const ziet = (re: RegExp) => screen().some((n) => re.test(n.text));
 /** Tikken op iets van Android zelf (een toestemmingsvraag, de contacten-app). */
 async function tap(re: RegExp, ms = 20_000) {
   const n = await until(`"${re.source}" op het scherm`, () => screen().find((x) => re.test(x.text)), ms);
   sh(`input tap ${Math.round(n.x)} ${Math.round(n.y)}`); await sleep(800);
 }
-/** De meldingen openschuiven. Een druk toestel mist die opdracht wel eens; dan nog een keer, tot de melding er echt staat. */
-const meldingenOpen = (re: RegExp) => until(`"${re.source}" tussen de meldingen`, async () => { sh("cmd statusbar expand-notifications"); await sleep(1500); return screen().some((n) => re.test(n.text)); });
+/**
+ * De meldingen openschuiven. Een druk toestel mist die opdracht wel eens; dan nog een keer, tot de melding er echt staat. Android 16 bundelt
+ * alles van één app, en een tik op de bundel opent alleen de app. Dus eerst de bundel uitvouwen en dan de melding zelf, zoals iemand dat ook doet.
+ */
+async function meldingenOpen(re: RegExp) {
+  await until(`"${re.source}" tussen de meldingen`, async () => { sh("cmd statusbar expand-notifications"); await sleep(1500); return screen().some((n) => re.test(n.text)); });
+  for (let keer = 0; keer < 3; keer++) {
+    const er = screen(), bij = er.find((n) => re.test(n.text)), ver = (n: Node) => Math.abs(n.y - bij!.y);
+    const knop = bij && er.filter((n) => /^(expand|collapse)$/i.test(n.text)).sort((a, b) => ver(a) - ver(b))[0];
+    if (!knop || !/^expand$/i.test(knop.text)) break;
+    sh(`input tap ${Math.round(knop.x)} ${Math.round(knop.y)}`); await sleep(1500);
+  }
+}
 const rows = (uri: string, cols: string, where = "") => sh(`content query --uri ${uri} --projection ${cols}${where ? ` --where ${q(where)}` : ""}`).split("\n").filter((l) => l.startsWith("Row:"));
 const shot = (name: string) => fs.writeFileSync(path.join(out, `${name}.png`), execFileSync("adb", ["exec-out", "screencap", "-p"], { maxBuffer: 64 << 20, timeout: 20_000 }));
 
@@ -212,9 +224,10 @@ await step("Contacten: nieuw contact maken in de contacten-app zelf", async () =
   sh("am start -a android.intent.action.INSERT -t vnd.android.cursor.dir/contact -e name 'Bram Telefoon' -e phone 0687654321");
   await sleep(4000); shot("contacten-app");
   // Bij het eerste contact vraagt de app waar hij het moet bewaren; daar moet Eigen Cloud tussen staan.
-  if (!screen().some((n) => /Eigen Cloud/.test(n.text))) await tap(/^Saving to/);
-  if (!screen().some((n) => /^save$/i.test(n.text))) await tap(/Eigen Cloud/);
-  await until("Eigen Cloud is te kiezen als bewaarplek", () => screen().some((n) => /Eigen Cloud/.test(n.text)), 10_000);
+  if (!ziet(/Eigen Cloud/)) await tap(/^Saving to/);
+  await until("Eigen Cloud is te kiezen als bewaarplek", () => ziet(/Eigen Cloud/), 10_000);
+  // Na het kiezen staat de naam er in nieuwe versies van die app niet meer bij; of het klopt, blijkt hieronder in de cloud.
+  if (!ziet(/^save$/i)) await tap(/Eigen Cloud/);
   await tap(/^save$/i); await sleep(1500);
   await reopen();
   const c = await until("contact in de cloud", async () => (await api("GET", "/api/contacts")).find((x: any) => x.name === "Bram Telefoon"));
@@ -425,7 +438,6 @@ await step("Taak: de herinnering gaat op tijd af zonder verbinding, en Klaar op 
   console.log(`  herinnering ${Math.round((Date.now() - at) / 1000)} s na het gekozen moment`);
   await startCloud();
   await meldingenOpen(/Vuilnis buiten zetten/); shot("herinnering");
-  if (!screen().some((n) => /^klaar$/i.test(n.text))) { await tap(/Vuilnis buiten zetten/); }
   await tap(/^klaar$/i);
   await until("afgevinkt in de cloud", async () => (await api("GET", `/api/taken/${id}`)).klaar);
   await until("melding weg", () => !notes().includes("Vuilnis buiten zetten"), 20_000);
@@ -434,7 +446,6 @@ await step("Taak: de herinnering gaat op tijd af zonder verbinding, en Klaar op 
 
 /** Alleen wat de browser terugstuurt: de rest weigert de cloud. */
 const vraagVan = (v: { id: string; geheim: string }) => ({ id: v.id, geheim: v.geheim });
-const ziet = (re: RegExp) => screen().some((n) => re.test(n.text));
 await step("Widgets: taken afvinken en je agenda zonder titels op het beginscherm", async () => {
   const start = Date.now() + 2 * 36e5;
   await api("POST", "/api/events", { title: "Kapper", start, end: start + 36e5 });
