@@ -81,8 +81,6 @@
  "Maak hier dezelfde adressen aan.": "Create the same addresses here.",
  "Laat als laatste je domein naar deze cloud wijzen. Pas dan komt nieuwe mail hier.": "Point your domain to this cloud last. Only then does new mail arrive here.",
  "Oude mail ophalen": "Fetch old mail",
- "Voeg in je mailprogramma een account toe met {0} en een app-wachtwoord. Je leest dan dezelfde mail als hier.": "In your mail program, add an account with {0} and an app password. You then read the same mail as here.",
- "Staat er oude mail in dat programma? Die kun je daarna naar je cloud slepen.": "Is there old mail in that program? You can then drag it to your cloud.",
  "Hun oude e-mailadres": "Their old email address",
  "Je oude e-mailadres": "Your old email address",
  "Verder": "Next",

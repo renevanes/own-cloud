@@ -17,7 +17,6 @@
   "Meldingen bij nieuwe mail": "Notifications for new mail",
   "Bijv. club": "E.g. club",
   "Bijvoorbeeld Club": "For example Club",
-  "Voeg een account toe met {0} en je eigen app-wachtwoord. Dat maak je bij Beveiliging.": "Add an account with {0} and your own app password. You create that at Security.",
   "Dit is een kopie. Antwoorden gaan vanuit je eigen adres.": "This is a copy. Replies are sent from your own address.",
   "Alle mail in dit postvak gaat weg, voor iedereen. Dit kun je niet terugdraaien.": "All mail in this mailbox is deleted, for everyone. You can't undo this.",
   "Typ ter bevestiging {0}": "Type {0} to confirm",
@@ -32,5 +31,6 @@
   "Zo laten": "Leave it like this",
   "Je mail wordt nu gesplitst. Dat kan een paar minuten duren.": "Your mail is now being split. This can take a few minutes.",
   "{0} is klaar. Je vindt het bovenaan in Mail.": "{0} is ready. You can find it at the top of Mail.",
-  "Dit postvak is van een groep. Wie erin mag, regel je bij <a>Groepen</a>.": "This mailbox belongs to a group. You choose who has access at <a>Groups</a>."
+  "Dit postvak is van een groep. Wie erin mag, regel je bij <a>Groepen</a>.": "This mailbox belongs to a group. You choose who has access at <a>Groups</a>.",
+  "Lees dit postvak ook in Outlook of Thunderbird. Je krijgt de stappen en een eigen wachtwoord bij <a>Mailprogramma's</a>; kies daar {0}.": "Read this mailbox in Outlook or Thunderbird too. You get the steps and a separate password at <a>Mail programs</a>; choose {0} there."
 }

@@ -220,12 +220,15 @@ async function main() {
   console.log(`🐌 Data-node ${cfg.nodeId}: web ${config.httpPort}, mail ${config.smtpPort}, cluster ${process.env.CLUSTER_PORT ?? cfg.clusterPort}`);
 }
 
-/** IMAP en versturen voor mailprogramma's (alleen met een certificaat). */
+/** IMAP en versturen voor mailprogramma's. Op een nieuwe server komt het certificaat pas na het opstarten: dan kijken we elke minuut of het er is. */
 async function startMailClients() {
   const { startImapServer } = await import("./mail/imap/server.js");
   const { startSubmissionServer } = await import("./mail/submission.js");
-  startImapServer();
-  startSubmissionServer();
+  let lezen = false, versturen = false;
+  const start = () => { try { lezen ||= !!startImapServer(); versturen ||= !!startSubmissionServer(); } catch (e) { console.error("mailprogramma's:", (e as Error).message); } return lezen && versturen; };
+  if (start()) return;
+  console.log("📭 Mailprogramma's kunnen er nog niet bij: nog geen certificaat voor het mailadres");
+  const t = setInterval(() => { if (start()) clearInterval(t); }, 60_000); t.unref();
 }
 
 main().catch((e) => {

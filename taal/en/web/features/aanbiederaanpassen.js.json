@@ -68,5 +68,6 @@
  "Bijv. mijn-backup": "E.g. my-backup",
  "Leeg betekent dat je cloud er zelf een maakt. Neem anders een lege bucket die nergens anders voor dient.": "Empty means your cloud creates one itself. Otherwise use an empty bucket that has no other purpose.",
  "Gekoppeld. Je cloud zet er nu een back-up neer.": "Linked. Your cloud is now putting a backup there.",
- "Gekoppeld. Je cloud zet er nu een back-up neer. Deze aanbieder kan een back-up niet tegen wissen vergrendelen.": "Linked. Your cloud is now putting a backup there. This provider can't lock a backup against erasing."
+ "Gekoppeld. Je cloud zet er nu een back-up neer. Deze aanbieder kan een back-up niet tegen wissen vergrendelen.": "Linked. Your cloud is now putting a backup there. This provider can't lock a backup against erasing.",
+ "De sleutels voor de opslag maakt je cloud zelf. Je hoeft bij de aanbieder niets te doen.": "Your cloud creates the storage keys itself. There is nothing to do at the provider."
 }

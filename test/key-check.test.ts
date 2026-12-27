@@ -23,7 +23,7 @@ const s3 = fakeS3();
 const s3url = `http://127.0.0.1:${await s3.listening}`;
 process.env.EIGEN_TEST_S3 = s3url;
 
-const { getAdapter } = await import("../src/cluster/adapters.js");
+const { adapters, getAdapter } = await import("../src/cluster/adapters.js");
 const { checkStorage, ruleCovers } = await import("../src/cluster/adapters/check.js");
 const { buildConsole } = await import("../src/console/server.js");
 
@@ -68,7 +68,7 @@ test("per aanbieder: het lijstje klopt precies en er wordt alleen gelezen", asyn
 });
 
 test("elke aanbieder met servers of DNS heeft een eigen controle", () => {
-  for (const id of ["scaleway", "hetzner", "upcloud", "exoscale", "ovh", "aws", "azure", "google", "transip", "leaseweb"]) assert.equal(typeof getAdapter(id)!.servers!.check, "function", id);
+  for (const { id } of adapters().filter((a) => a.servers && !a.testOnly)) assert.equal(typeof getAdapter(id)!.servers!.check, "function", id);
   for (const id of ["desec", "scaleway", "hetzner", "exoscale", "ovh"]) assert.equal(typeof getAdapter(id)!.dns!.check, "function", id);
 });
 

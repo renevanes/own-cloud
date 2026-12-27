@@ -179,19 +179,19 @@ export function createAanpassen({ api, esc, klaar }) {
       : `Je back-up is nu ${gb < 10 ? gb.toFixed(1).replace(".", ",") : Math.round(gb)} GB. Dat kost hier ongeveer ${eur(Math.max(0.01, maand))} per maand, en het groeit mee met je cloud.`;
     const { form } = formulier(`<h3>Opslag bij ${esc(c.naam)} koppelen</h3><p class="muted">Je cloud bewaart er een extra, versleutelde back-up. Je andere back-ups blijven zoals ze zijn.</p>
       <p class="note">${kosten} Je betaalt de aanbieder.</p>
-      ${c.opslagHulp ? `<p><b>Zo maak je de sleutels</b><br>${esc(c.opslagHulp)}</p>` : ""}
+      ${c.opslagVanzelf ? `<p>De sleutels voor de opslag maakt je cloud zelf. Je hoeft bij de aanbieder niets te doen.</p>` : c.opslagHulp ? `<p><b>Zo maak je de sleutels</b><br>${esc(c.opslagHulp)}</p>` : ""}
       <label>Locatie<select name="plek">${plekken.map((p) => `<option value="${esc(p.id)}">${vlag(p.land)} ${esc(p.naam)}</option>`).join("")}</select></label>
       <label data-adres>Adres van de opslag<input name="adres" maxlength="300" autocomplete="off" autocapitalize="off" spellcheck="false" inputmode="url" placeholder="Bijv. https://s3.aanbieder.eu"><small>Bij de aanbieder heet dit S3 endpoint.</small></label>
-      <label>Toegangssleutel<input name="toegang" required maxlength="300" autocomplete="off" autocapitalize="off" spellcheck="false"><small>Bij de aanbieder heet dit Access key.</small></label>
-      <label>Geheime sleutel<input name="geheim" type="password" required maxlength="1000" autocomplete="off"><small>Bij de aanbieder heet dit Secret key.</small></label>
+      ${c.opslagVanzelf ? "" : `<label>Toegangssleutel<input name="toegang" required maxlength="300" autocomplete="off" autocapitalize="off" spellcheck="false"><small>Bij de aanbieder heet dit Access key.</small></label>
+      <label>Geheime sleutel<input name="geheim" type="password" required maxlength="1000" autocomplete="off"><small>Bij de aanbieder heet dit Secret key.</small></label>`}
       <details><summary>Zelf een bucket kiezen</summary><label>Bucket<input name="bucket" maxlength="63" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="Bijv. mijn-backup"><small>Leeg betekent dat je cloud er zelf een maakt. Neem anders een lege bucket die nergens anders voor dient.</small></label></details>
       <label>Je wachtwoord van deze cloud<input name="wachtwoord" type="password" required autocomplete="current-password"></label><label>Tweede inlogcode, als je die gebruikt<input name="code" inputmode="numeric" autocomplete="one-time-code"></label>
       ${knoppen("Controleren en koppelen")}`, async (f) => {
-      const { beschermd } = await api(`/api/security/clouds/${c.id}/opslag`, { method: "PUT", body: { plek: f.plek.value, adres: f.adres.value, toegang: f.toegang.value, geheim: f.geheim.value, bucket: f.bucket.value, password: f.wachtwoord.value, code: f.code.value } });
+      const { beschermd } = await api(`/api/security/clouds/${c.id}/opslag`, { method: "PUT", body: { plek: f.plek.value, adres: f.adres.value, ...(c.opslagVanzelf ? {} : { toegang: f.toegang.value, geheim: f.geheim.value }), bucket: f.bucket.value, password: f.wachtwoord.value, code: f.code.value } });
       await klaar();
       return beschermd ? "Gekoppeld. Je cloud zet er nu een back-up neer." : "Gekoppeld. Je cloud zet er nu een back-up neer. Deze aanbieder kan een back-up niet tegen wissen vergrendelen.";
     });
-    const adres = () => { const p = plekken.find((x) => x.id === form.elements.plek.value); form.elements.adres.value = p?.adres ?? ""; form.elements.adres.required = true; form.querySelector("[data-adres]").hidden = !!p?.adres && !c.zelf && c.id !== "transip"; };
+    const adres = () => { const p = plekken.find((x) => x.id === form.elements.plek.value); form.elements.adres.value = p?.adres ?? ""; form.elements.adres.required = true; form.querySelector("[data-adres]").hidden = !!p?.adres && !c.zelf && !c.opslagAdres; };
     form.elements.plek.onchange = adres; adres();
   }
 

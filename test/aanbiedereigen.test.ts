@@ -166,6 +166,21 @@ test("opslag koppelen: alleen als hij werkt, zichtbaar in de app, en een push va
   assert.deepEqual(losgemaakt, [naam]); assert.equal(s3.buckets.size, 1, "er wordt niets gewist");
 });
 
+test("maakt de aanbieder zelf sleutels, dan hoef je bij het koppelen niets in te vullen", async () => {
+  const st = getAdapter("infomaniak")!.storage!, echt = st.maakSleutel, met: object[] = [], url = "/api/security/clouds/infomaniak/opslag", b = { plek: st.regions[0].id, adres: s3Adres, password: PW };
+  try {
+    st.maakSleutel = async (f) => { met.push(f); if (met.length === 1) throw new Error("Infomaniak: dat mag niet"); return { toegang: "VANZELF", geheim: "heel-geheim" }; };
+    await mis("PUT", url, b, /Vul de toegangssleutel/); assert.equal((await cloud("infomaniak")).opslagVanzelf, false, "eerst de sleutel voor servers");
+    svc.cfg.providers.infomaniak = { project: "p", username: "u", password: "w" }; assert.equal((await cloud("infomaniak")).opslagVanzelf, true);
+    assert.equal((await vraag("PUT", url, { ...b, password: "fout wachtwoord" })).code, 400); assert.equal(met.length, 0, "zonder wachtwoord maken we niets");
+    await mis("PUT", url, b, /niet zelf maken\. Infomaniak: dat mag niet/); assert.equal(svc.cfg.stores.some((s) => s.name.startsWith("infomaniak")), false);
+    const { naam } = await goed("PUT", url, b), s = svc.cfg.stores.find((x) => x.name === naam)! as unknown as Record<string, string>;
+    assert.deepEqual([s.accessKey, s.secretKey, s.endpoint, met[1]], ["VANZELF", "heel-geheim", s3Adres, svc.cfg.providers.infomaniak]);
+    assert.doesNotMatch(JSON.stringify(await cloud("infomaniak")), /VANZELF|heel-geheim/);
+    await goed("DELETE", `${url}/${naam}`);
+  } finally { st.maakSleutel = echt; delete svc.cfg.providers.infomaniak; losgemaakt.length = 0; }
+});
+
 test("een eigen aanbieder weghalen neemt sleutel en instellingen mee", async () => {
   await goed("PUT", `${pad}/${ID}`, { naam: "Onze Wolk", land: "BE", url: "" });
   assert.equal(getAdapter(ID)!.name, "Onze Wolk"); assert.equal((await cloud(ID)).sleutel, true);

@@ -1,5 +1,27 @@
 [
   {
+    "version": "1.253",
+    "date": "2026-12-27",
+    "changes": [
+      "Agenda en Foto's laten in de app altijd zien wat in je cloud staat: de grote knoppen In je cloud en Op deze telefoon zijn weg",
+      "Wat op je telefoon zelf staat vind je overal op dezelfde plek: tik op het tandwiel en dan op Op je telefoon",
+      "Staan de agenda's, foto's of contacten van je telefoon nog niet in je cloud, dan zie je dat in één regel bovenaan, die je ook kunt wegtikken",
+      "De knop bij de back-up van je foto's opent nu meteen de foto's op je telefoon in plaats van een overzicht",
+      "Mailprogramma's: kies Outlook, Thunderbird, Apple Mail of een ander programma en je krijgt een eigen wachtwoord met een paar korte stappen (Instellingen van Mail)",
+      "Outlook en Thunderbird kunnen nu zelf vinden op welke server je mail staat, je hoeft dan alleen je adres en dat wachtwoord in te vullen",
+      "Nieuw onderdeel Papieren: contracten, polissen, garantiebewijzen en brieven bij elkaar. Je cloud leest in een scan of bijlage van wie het is, wat het is, tot wanneer het loopt en hoe je opzegt",
+      "Je kijkt het voorstel eerst na en verbetert wat niet klopt. Daarna komt het bestand vanzelf in de juiste map",
+      "Moet je iets opzeggen of loopt een garantie af, dan staat het op tijd op Vandaag of in Taken. Je kiest zelf waar en hoeveel dagen vooraf",
+      "Mailprogramma's zoals Outlook en Thunderbird krijgen niet meer af en toe 'even niet beschikbaar': komen ze bij je reserveserver uit, dan geeft die ze door aan de hoofdserver",
+      "Op een nieuwe server werken mailprogramma's meteen zodra het certificaat er is, zonder opnieuw te starten",
+      "Je kunt nu uit 23 aanbieders meer kiezen. Bij twaalf kunnen je servers draaien, zoals Cyso Cloud, Leafcloud, IONOS en Infomaniak. Elf zijn er alleen voor opslag, zoals STACKIT, Storadera en Clever Cloud.",
+      "Bij elke aanbieder staan de stappen, wie de eigenaar is en welk recht er geldt.",
+      "In de lijsten met aanbieders kun je zoeken op naam, stad of land.",
+      "Bij Infomaniak en Binero maakt je cloud de sleutels voor de opslag zelf. Je hoeft alleen je wachtwoord in te vullen.",
+      "Vul je bij Aanbieders een sleutel in die je verbruik niet mag lezen, dan zegt de app dat nu meteen, met wat je bij die aanbieder aanzet. De sleutel werkt verder gewoon."
+    ]
+  },
+  {
     "version": "1.252",
     "date": "2026-12-27",
     "changes": [
