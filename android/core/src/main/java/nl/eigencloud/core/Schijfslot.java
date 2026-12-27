@@ -1,22 +1,48 @@
 package nl.eigencloud.core;
 
+import java.security.SecureRandom;
+
 /**
  * De versleutelde map op een server waarvan de aanbieder de schijf niet versleutelt: schijfslot() in src/cluster/cloudinit.ts
- * (FormatsGoldenTest bewaakt dat het hetzelfde is). Gegenereerd uit de TypeScript-versie.
+ * (FormatsGoldenTest bewaakt dat het hetzelfde is). TEXT is gegenereerd uit de TypeScript-versie.
  */
 final class Schijfslot {
     private Schijfslot() {}
+
+    /** Een sleutel voor de versleutelde map op een dataserver (adapters/slot.ts). */
+    static String sleutel() {
+        byte[] b = new byte[32];
+        new SecureRandom().nextBytes(b);
+        return Bytes.hex(b);
+    }
+
+    /** Hetzner en OVHcloud: de sleutel als laatste regel in het opstartscript (metSleutel in adapters/slot.ts). */
+    static String metSleutel(String script) { return script.contains("eigen-slot maak") ? script + "\n# eigen-slot " + sleutel() + "\n" : script; }
 
     static final String TEXT =
             "cat > /usr/local/sbin/eigen-slot <<'SLOT'\n"
             + "#!/bin/bash\n"
             + "# Eigen Cloud: maakt de versleutelde map open. \"eigen-slot maak\" zet het slot er één keer op.\n"
             + "set -uo pipefail\n"
-            + "MAP=\"${EIGEN_SLOT_MAP:-/opt/eigen}\"; URL=\"${EIGEN_SLOT_URL:-http://169.254.42.42/user_data/eigen-slot}\"\n"
+            + "MAP=\"${EIGEN_SLOT_MAP:-/opt/eigen}\"; BRON=\"${EIGEN_SLOT_BRON:-/etc/eigen-slot.url}\"\n"
+            + "URLS=\"${EIGEN_SLOT_URL:-http://169.254.42.42/user_data/eigen-slot http://169.254.169.254/hetzner/v1/userdata http://169.254.169.254/openstack/latest/user_data}\"\n"
+            + "if [ \"${1:-}\" = opruimen ]; then # de kopieën van cloud-init, met de sleutel erin\n"
+            + "  C=\"${EIGEN_SLOT_CLOUDINIT:-}\"\n"
+            + "  touch \"$C/etc/cloud/cloud-init.disabled\" || exit 1 # eerst uit: vindt cloud-init zijn map leeg terug, dan richt hij de server opnieuw in\n"
+            + "  find \"$C/var/lib/cloud/instances/\" -type f -exec shred -u {} +\n"
+            + "  rm -rf \"$C/var/lib/cloud/instances\" \"$C/var/lib/cloud/instance\" \"$C\"/run/cloud-init/instance-data*.json\n"
+            + "  sync; [ -n \"$C\" ] || fstrim / || true\n"
+            + "  exit 0\n"
+            + "fi\n"
             + "K=$(mktemp /run/eigen-slot.XXXXXX) || exit 1; trap 'rm -f \"$K\"' EXIT\n"
-            + "sleutel() { # de aanbieder geeft hem alleen aan een poort onder 1024, dus alleen aan root\n"
-            + "  local h; h=$(curl -fsS --max-time 5 --local-port 700-1000 \"$URL\" 2>/dev/null) || return 1\n"
-            + "  [[ \"$h\" =~ ^[0-9a-f]{64}$ ]] && printf '%b' \"$(sed 's/../\\\\x&/g' <<<\"$h\")\" > \"$K\"\n"
+            + "haal() { # de aanbieder geeft hem alleen aan een poort onder 1024, dus alleen aan root\n"
+            + "  local h; h=$(curl -fsS --connect-timeout 3 --max-time 5 --local-port 700-1000 \"$1\" 2>/dev/null) || return 1\n"
+            + "  h=$(sed -nE 's/^(# eigen-slot )?([0-9a-f]{64})$/\\2/p' <<<\"$h\" | tail -n 1)\n"
+            + "  [ -n \"$h\" ] && printf '%b' \"$(sed 's/../\\\\x&/g' <<<\"$h\")\" > \"$K\"\n"
+            + "}\n"
+            + "sleutel() { # de eerste keer kijken wie hem heeft; daarna weten we het\n"
+            + "  local u; for u in $([ -s \"$BRON\" ] && cat \"$BRON\" || echo \"$URLS\"); do haal \"$u\" && { [ -s \"$BRON\" ] || echo \"$u\" > \"$BRON\"; return 0; }; done\n"
+            + "  return 1\n"
             + "}\n"
             + "# Niet met \"| grep -q\": stopt grep eerder, dan breekt pipefail een goed antwoord af.\n"
             + "open() { [[ \"$(fscrypt status \"$MAP\" 2>/dev/null)\" == *\"Unlocked: Yes\"* ]]; }\n"
@@ -54,5 +80,18 @@ final class Schijfslot {
             + "  mkdir -p /etc/systemd/system/docker.service.d\n"
             + "  printf '[Unit]\\nRequires=eigen-slot.service\\nAfter=eigen-slot.service\\n' > /etc/systemd/system/docker.service.d/eigen-slot.conf\n"
             + "  systemctl daemon-reload && systemctl enable --now eigen-slot.service\n"
+            + "  if grep -q 'user.\\?data$' /etc/eigen-slot.url; then\n"
+            + "    cat > /etc/systemd/system/eigen-slot-opruimen.service <<'EOF'\n"
+            + "[Unit]\n"
+            + "Description=Eigen Cloud: sleutel uit de kopie van het opstartscript halen\n"
+            + "After=cloud-final.service\n"
+            + "[Service]\n"
+            + "Type=oneshot\n"
+            + "ExecStart=/usr/local/sbin/eigen-slot opruimen\n"
+            + "[Install]\n"
+            + "WantedBy=cloud-init.target\n"
+            + "EOF\n"
+            + "    systemctl daemon-reload && systemctl enable eigen-slot-opruimen.service && systemctl start --no-block eigen-slot-opruimen.service\n"
+            + "  fi\n"
             + "fi";
 }

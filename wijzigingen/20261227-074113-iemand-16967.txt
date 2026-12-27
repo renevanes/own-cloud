@@ -1,0 +1,2 @@
+De app is klaar voor Android 17, de nieuwste versie van Android.
+Draait je cloud op een eigen server in huis, dan vraagt de app op Android 17 eerst of hij in je thuisnetwerk mag, met uitleg erbij.

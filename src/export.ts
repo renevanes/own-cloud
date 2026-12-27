@@ -17,6 +17,8 @@ import { boundedWork } from "./work.js";
 import { pathOf } from "./bestanden/store.js";
 import { beeld, type FotoRij, type Recept } from "./photos/beeld.js";
 import { door } from "./stroom.js";
+import { object } from "./apiContract.js";
+import { SlotZip, WACHTWOORD } from "./slotzip.js";
 
 const selections = {
   messages: "SELECT * FROM messages WHERE id IN (SELECT id FROM messages WHERE user_id=?) ORDER BY id",
@@ -110,11 +112,29 @@ export function exportPreview(user: number) {
   const bytes = db.prepare("SELECT COALESCE(SUM(size),0) FROM (SELECT size FROM messages WHERE user_id=? UNION ALL SELECT size FROM photos WHERE user_id=? UNION ALL SELECT size FROM files WHERE user_id=? UNION ALL SELECT size FROM file_versions WHERE user_id=? UNION ALL SELECT size FROM kluis_delen WHERE user_id=? UNION ALL SELECT size FROM appbackup_delen WHERE user_id=? UNION ALL SELECT a.size FROM attachments a JOIN messages m ON m.id=a.message_id WHERE m.user_id=?)").pluck().get(user, user, user, user, user, user, user) as number;
   return { messages: count("messages"), events: count("events"), photos: count("photos"), files: db.prepare("SELECT COUNT(*) FROM files WHERE user_id=? AND is_folder=0").pluck().get(user) as number, contacts: count("contacts"), drafts: count("mail_drafts"), outbox: count("mail_outbox"), bytes, format: "zip", includesDeletedPhotos: true, includesSecrets: false };
 }
+/**
+ * Het wachtwoord voor een download die op slot gaat. De download zelf is een gewone link, want zo haalt ook de telefoon hem op; een wachtwoord hoort
+ * niet in een adres (logboeken, geschiedenis). Daarom eerst een bon, die alleen voor jou geldt en na een kwartier verloopt. Alleen in het geheugen.
+ */
+const bonnen = new Map<string, { user: number; wachtwoord: string; tot: number }>(), KWARTIER = 15 * 60_000;
+function geldig(bon: string, user: number) {
+  for (const [k, b] of bonnen) if (b.tot < Date.now()) bonnen.delete(k);
+  const b = bonnen.get(bon); return b?.user === user ? b.wachtwoord : null;
+}
+
 export function exportRoutes(app: FastifyInstance) {
   app.addHook("preHandler", requireAuth);
   app.get("/api/export/preview", async (req) => exportPreview(uid(req)));
-  app.get("/api/export/download", async (req, reply) => boundedWork("exports", 2, async () => {
-    const userId = uid(req), user = getUser(userId)!;
+  app.post<{ Body: { wachtwoord: string } }>("/api/export/slot", { schema: { body: object({ wachtwoord: { type: "string", maxLength: 200 } }, ["wachtwoord"]) } }, async (req, reply) => {
+    const { wachtwoord } = req.body;
+    if (!new RegExp(WACHTWOORD).test(wachtwoord)) return reply.code(400).send({ error: "Kies minstens 14 tekens: gewone letters, cijfers en leestekens, zonder accenten." });
+    geldig("", 0); const bon = crypto.randomBytes(24).toString("base64url"); bonnen.set(bon, { user: uid(req), wachtwoord, tot: Date.now() + KWARTIER });
+    return { bon };
+  });
+  app.get<{ Querystring: { bon?: string } }>("/api/export/download", { schema: { querystring: object({ bon: { type: "string", maxLength: 64 } }) } }, async (req, reply) => boundedWork("exports", 2, async () => {
+    const userId = uid(req), user = getUser(userId)!, wachtwoord = req.query.bon ? geldig(req.query.bon, userId) : null;
+    // Nooit stilletjes zonder slot als er een gevraagd was.
+    if (req.query.bon && !wachtwoord) return reply.code(410).type("text/plain; charset=utf-8").send("Deze download is verlopen. Begin opnieuw bij Je gegevens meenemen.");
     const tmp = fs.mkdtempSync(path.join(os.tmpdir(), "eigen-export-"));
     const archive = new ZipArchive({ zlib: { level: 3 } });
     let copy: Database.Database | undefined;
@@ -125,8 +145,8 @@ export function exportRoutes(app: FastifyInstance) {
       await db.backup(file); fs.chmodSync(file, 0o600); copy = new Database(file, { readonly: true });
       archive.on("error", (e) => { archive.abort(); reply.raw.destroy(e); });
       reply.raw.on("close", abort);
-      reply.header("Content-Disposition", 'attachment; filename="eigen-cloud-export.zip"').type("application/zip");
-      reply.send(archive);
+      reply.header("Content-Disposition", `attachment; filename="eigen-cloud-export${wachtwoord ? "-op-slot" : ""}.zip"`).type("application/zip");
+      reply.send(wachtwoord ? door(archive, new SlotZip("eigen-cloud-export.zip", wachtwoord)) : archive);
       const manifest: { name: string; bytes: number; sha256: string }[] = [];
       const addText = (text: string, name: string) => {
         archive.append(text, { name }); manifest.push({ name, bytes: Buffer.byteLength(text), sha256: crypto.createHash("sha256").update(text).digest("hex") });
