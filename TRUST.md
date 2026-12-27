@@ -12,7 +12,8 @@ cloud is geen end-to-end versleutelde mailbox of fotobibliotheek; alleen de klui
 | Beheerkluis | Versleuteld met de wachtwoordzin; Android ontgrendelt via de apparaatbeveiliging. Maak zelf een veilige kopie van kluis en herstelblad. |
 | Kluis | Wat je in de kluis zet, wordt op je eigen apparaat versleuteld en is op de server niet te openen. Zie [Kluis](#kluis). |
 | Accountbeveiliging | Wachtwoordhashes, gehashte herstelcodes/app-wachtwoorden en versleutelde MFA-secrets. De actieve server kan MFA-secrets ontsleutelen om codes te controleren. |
-| Offline browsergegevens | Leesbare lokale gegevens beschermd door het apparaat/browserprofiel. Gebruik een vertrouwd apparaat; een gedeelde of onbeveiligde computer geeft anderen mogelijk toegang. |
+| Offline gegevens in de app | Versleuteld met AES-256-GCM, ook de adressen, de wachtrij en wat widgets en herinneringen nodig hebben (`web/sw-slot.js`, `web/shared/slotvak.js`, `OfflineSleutel.java`). De sleutel staat op slot in de telefoon en gaat weg bij uitloggen. Een oudere app bewaart nog zonder slot tot hij is bijgewerkt. Wat er al stond wordt dan omgezet; een kopie die vóór die tijd is gemaakt blijft leesbaar. Nog niet met deze sleutel op slot: kopieën van foto's op de telefoon, de lijst van gekopieerde Gmail-berichten en de reservekopie van je telefoonagenda. Die beschermt alleen Android zelf. |
+| Offline gegevens in een browser | Versleuteld, maar met de sleutel in dezelfde browser: een browser heeft er geen veilige plek voor. Wie het hele browserprofiel heeft, kan ze lezen. Gebruik een vertrouwd apparaat met schijfversleuteling. |
 | ZIP-export | Standaard op slot met een wachtwoord: AES-256 in een zip volgens WinZip AE-2 (`src/slotzip.ts`), met de hele export als één bestand erin, zodat ook namen en aantallen niet te zien zijn. De sleutel komt uit het wachtwoord met PBKDF2-SHA1, 1000 rondes; dat ligt in het formaat vast en is weinig, daarom is het voorgestelde wachtwoord lang en willekeurig en is minder dan 14 tekens niet toegestaan. De server bewaart het wachtwoord hooguit een kwartier in het geheugen, tot het downloaden begint. Zonder slot kan ook; dan is het een gewoon zipbestand. |
 | Internetmail | SMTP tussen mailservers gebruikt beschikbare STARTTLS; externe aflevering heeft geen gegarandeerde end-to-end versleuteling. Ontvangende servers kunnen de mail lezen. |
 
@@ -48,6 +49,7 @@ keuze in het algoritme: iedereen krijgt hetzelfde, en wat zwakker blijkt wordt v
 | Sleutels van koppelingen, MFA | AES-256-GCM met een sleutel uit het sessiegeheim |
 | Wachtwoorden van opgehaalde postvakken | AES-256-GCM met een sleutel uit het sessiegeheim (`src/sloten.ts`) |
 | Android | AES-256-GCM met een sleutel in de Android Keystore |
+| Offline gegevens | AES-256-GCM in stukken van 1 MB, elk gebonden aan bestand, volgorde en einde; plaatsen onleesbaar met HMAC-SHA-256; sleutels per vak via HKDF uit één geheim en een willekeurig getal dat bij uitloggen weggaat |
 
 De laatste twee nieuwe vormen (wachtwoorden met p=5 en postvakwachtwoorden op slot) gaan pas in als alle servers ze kennen en ook elke versie
 waar de cloud naar terug kan. Tot dan zegt het scherm dat ze nog leesbaar in de database staan. De eigenaar kan het bij Zelf kiezen ook meteen aanzetten

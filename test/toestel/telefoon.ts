@@ -828,6 +828,25 @@ await step("Slot op de app: pincode en vingerafdruk, ook via een melding, en nie
   await reopen(); await sleep(3000); need(!opSlot(), "op slot zonder schermvergrendeling: dan kom je er nooit meer in");
 });
 
+/** Hoe het slot op de offline gegevens ervoor staat (web/sw-slot.js), en welke adressen er bewaard zijn. */
+const offlineStand = () => within(page.evaluate(() => new Promise<any>((klaar) => { const k = new MessageChannel(); k.port1.onmessage = (e) => klaar(e.data.value); navigator.serviceWorker.controller!.postMessage({ type: "status" }, [k.port2]); })), 15_000, "offline");
+const offlineAdressen = () => within(page.evaluate(async () => { const { vak } = await import("/shared/vak.js" as string), uit: string[] = []; for (const n of await caches.keys()) if (n.startsWith("eigen-private-")) uit.push(...(await (await vak(n)).keys()).map((k: any) => k.url)); return uit; }), 30_000, "offline");
+/** In welke bestanden van de app staat dit letterlijk? Zoals iemand het vindt die de opslag van de telefoon kopieert. */
+const leesbaarIn = (woord: string) => sh(`grep -rlaF ${q(woord)} /data/data/${PKG} 2>/dev/null || true`).trim();
+voor(2);
+await step("Offline gegevens op slot: niets leesbaar op de telefoon, en wel te gebruiken zonder je cloud", async () => {
+  const { id } = await api("POST", "/api/notities", { titel: "Zeppelinnotitie", tekst: "Zeppelininhoud van de notitie" }), start = Date.now() + 3 * 36e5;
+  await api("POST", "/api/events", { title: "Zeppelinafspraak", start, end: start + 36e5 }); await api("POST", "/api/taken", { titel: "Zeppelintaak", datum: new Date().toLocaleDateString("sv"), herinnering: start });
+  await reopen(); await page.reload(); await page.locator("#app").waitFor();
+  await until("het slot erop, met de sleutel uit de telefoon", async () => { const s = (await offlineStand()).slot; return s.soort === "app" && s.open && s.klaar; }, 60_000);
+  await until("de notitie op de telefoon", async () => (await offlineAdressen()).some((u) => u.endsWith(`/api/notities/${id}`)), 90_000);
+  await thuis(); await sleep(8000); sh(`am force-stop ${PKG}`); await sleep(1500);
+  need(leesbaarIn(`localhost:${PORT}`), "de proef kan de bestanden van de app niet lezen"); const open_ = leesbaarIn("Zeppelin"); need(!open_, `leesbaar in ${open_}`);
+  // De app opnieuw starten zonder je cloud: de service worker haalt de sleutel dan weer bij de telefoon.
+  await stopCloud(); open(); await sleep(1000); await attach(); await page.locator("#app").waitFor({ timeout: 40_000 });
+  await page.evaluate(() => { location.hash = "#notities"; }); await page.locator("#tab-notities", { hasText: "Zeppelinnotitie" }).waitFor({ timeout: 40_000 }); shot("offline-op-slot"); await startCloud();
+});
+
 voor(2);
 await step("Uitgelogd: niets van je cloud meer op het beginscherm", async () => {
   await page.evaluate(() => (document.querySelector("#logout") as any).click()); await thuis();
@@ -839,6 +858,7 @@ await step("Uitgelogd: niets van je cloud meer op het beginscherm", async () => 
   };
   const alles = await until("lege widget", async () => { const t = await beginscherm(); return t.some((x) => /^Open Eigen Cloud om dit te vullen/.test(x)) ? t : null; });
   need(!alles.some((x) => /^Afspraak$/.test(x)), "er staat nog een afspraak");
+  open(); await until("de sleutel van wat er stond is weg", async () => !(await offlineStand()).slot.soort, 30_000);
 });
 
 voor(3);

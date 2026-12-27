@@ -155,8 +155,8 @@ final class Widgets {
             for (Object t : Json.listAt(r, "items")) taken.add(Json.obj("id", Json.num(t, "id"), "titel", Json.str(t, "titel"), "datum", Json.str(t, "datum")));
             synchronized (STAND) {
                 if (mijn != beurt) return;
-                Prefs.setStr(c, AGENDA, Json.stringify(afspraken));
-                Prefs.setStr(c, TAKEN, Json.stringify(Json.obj("totaal", r == null ? 0 : Json.num(r, "totaal"), "items", taken)));
+                Prefs.setDicht(c, AGENDA, Json.stringify(afspraken));
+                Prefs.setDicht(c, TAKEN, Json.stringify(Json.obj("totaal", r == null ? 0 : Json.num(r, "totaal"), "items", taken)));
                 Prefs.setNum(c, VAN, System.currentTimeMillis());
             }
         }
@@ -217,7 +217,7 @@ final class Widgets {
                 Object t = lees(c, TAKEN);
                 List<Object> items = new ArrayList<>(Json.listAt(t, "items"));
                 if (items.removeIf(x -> sleutel(x).equals(sleutel(k))))
-                    Prefs.setStr(c, TAKEN, Json.stringify(Json.obj("totaal", Json.num(t, "totaal").longValue() - 1, "items", items)));
+                    Prefs.setDicht(c, TAKEN, Json.stringify(Json.obj("totaal", Json.num(t, "totaal").longValue() - 1, "items", items)));
             }
         }
     }
@@ -240,7 +240,7 @@ final class Widgets {
         Prefs.setNum(c, VAN, 0);
     }
 
-    private static Object lees(Context c, String naam) { String s = Prefs.str(c, naam); return s == null ? null : Json.parse(s); }
+    private static Object lees(Context c, String naam) { String s = Prefs.dicht(c, naam); return s == null ? null : Json.parse(s); }
 
     private static List<Object> lijst(Context c, String naam) { List<Object> l = Json.asList(lees(c, naam)); return l == null ? new ArrayList<>() : new ArrayList<>(l); }
 

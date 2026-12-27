@@ -1,6 +1,7 @@
 /** Wijzigen zonder verbinding: je ziet het meteen, het komt later één keer aan, en bij een botsing kies je zelf. */
 import { test, expect, type Page, type APIRequestContext } from "@playwright/test";
 import { ADRES } from "./adres.js";
+import { staatEr } from "./toestel.js";
 let auth: Record<string, string>, errors: string[];
 const storing = (page: Page, soort: "" | "fout") => page.request.post("/__test/storing", { data: { soort } });
 const morgen = (uur: number) => { const d = new Date(); d.setHours(uur, 0, 0, 0); return d.getTime(); };
@@ -17,7 +18,7 @@ test.beforeEach(async ({ request, page }) => {
   await page.context().addCookies([{ name: "taal", value: "nl", url: ADRES }]); // de offline-werker volgt hier anders de taal van deze computer (taal.spec.ts)
   await page.goto("/"); await page.locator("#password").fill("browser-test-password"); await page.locator("#loginForm button.primary").click(); await expect(page.locator("#app")).toBeVisible();
   // De app zet alles klaar; het laatste is de tekst van je berichten.
-  await expect.poll(() => page.evaluate(async () => { for (const n of await caches.keys()) if (n.startsWith("eigen-private-") && (await (await caches.open(n)).keys()).some((k) => /\/api\/mail\/messages\/\d+$/.test(k.url))) return true; return false; }), { timeout: 15_000 }).toBe(true);
+  await expect.poll(() => staatEr(page, /\/api\/mail\/messages\/\d+$/), { timeout: 15_000 }).toBe(true);
 });
 test.afterEach(async ({ page }) => { await storing(page, ""); expect(errors).toEqual([]); });
 const weer = async (page: Page) => { await storing(page, ""); await naar(page, "instellingen/offline"); await page.locator("#syncOffline").click(); };
@@ -144,7 +145,7 @@ test("uren schrijven, wijzigen en de stopwatch zonder verbinding", async ({ page
   const k = await (await request.post("/api/klanten", { headers: auth, data: { naam: "Jansen", tarief: 8000 } })).json(), nu = new Date(), dag = `${nu.getFullYear()}-${String(nu.getMonth() + 1).padStart(2, "0")}-${String(nu.getDate()).padStart(2, "0")}`;
   for (const [tekst, minuten] of [["Bouwen", 60], ["Weg ermee", 30]] as const) await request.post("/api/uren", { headers: auth, data: { klant: k.id, dag, minuten, tekst } });
   await page.reload(); await expect(page.locator("#app")).toBeVisible();
-  await expect.poll(() => page.evaluate(async () => { for (const n of await caches.keys()) if ((await (await caches.open(n)).keys()).some((x) => x.url.includes("/api/inkoop"))) return true; return false; }), { timeout: 15_000 }).toBe(true);
+  await expect.poll(() => staatEr(page, /\/api\/inkoop/), { timeout: 15_000 }).toBe(true);
   await storing(page, "fout"); await naar(page, "werk"); const dlg = page.locator("#werkDlg"), rijen = page.locator(".werk-uren [data-uur]");
   // Stopwatch: hier gestart en gestopt.
   await page.locator('[data-doe="start"]').click(); await dlg.locator("[name=klant]").selectOption(k.id); await dlg.locator("[name=tekst]").fill("Onderweg"); await dlg.locator("button.primary").click();

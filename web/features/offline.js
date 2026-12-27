@@ -2,6 +2,7 @@ import { foldSections } from "./fold.js";
 import { KLEUREN } from "./gezin.js";
 import { icoon } from "/shared/iconen.js";
 import { datumTijd } from "/shared/weergave.js";
+import { openVak } from "/shared/slotvak.js";
 const KEUZES = [["mail", "Mail die je opent"], ["calendar", "Agenda's die je opent"], ["contacts", "Contacten"], ["notes", "Taken en notities die je opent"], ["photos", "Fotolijsten en kleine voorbeelden"], ["files", "Mappen in Bestanden die je opent"], ["work", "Klanten en uren"], ["queue", "Wijzigingen bewaren en later bijwerken"]];
 const SOORT = { lijsten: ["Takenlijst", "taken"], agendas: ["Agenda", "agenda"], boeken: ["Adresboek", "contacten"], taken: ["Taak", "taken"], notities: ["Notitie", "notitie"], events: ["Afspraak", "agenda"], contacts: ["Contact", "contacten"], mail: ["Bericht", "mail"], uren: ["Uren", "klok"], klok: ["Stopwatch", "klok"], bestanden: ["Bestand", "map"], photos: ["Foto", "foto"], upload: ["Toevoegen", "upload"], post: ["Te versturen", "verzonden"], concept: ["Concept", "schrijf"] };
 const VELD = { naam: "Naam", color: "Kleur", titel: "Titel", title: "Titel", name: "Naam", notitie: "Notitie", tekst: "Tekst", description: "Omschrijving", location: "Plek", start: "Begin", end: "Einde", all_day: "Hele dag", rrule: "Herhalen", herhaal: "Herhalen", calendar_id: "Agenda", reminder_min: "Herinnering", datum: "Datum", herinnering: "Herinnering", lijst: "Lijst", voor: "Voor", stand: "Hoe ver", email: "E-mail", phone: "Telefoon", map: "Map", is_favorite: "Favoriet", taken_at: "Datum", klant: "Klant", project: "Project", dag: "Datum", minuten: "Minuten", declarabel: "Op een factuur", soort: "Soort uren", vast: "Bovenaan", boek: "Adresboek",
@@ -15,12 +16,18 @@ function waarde(veld, v) {
   if (Array.isArray(v)) return v.map((x) => (typeof x === "string" ? x : x.waarde ?? [x.straat, x.postcode, x.plaats].filter(Boolean).join(" "))).join(", ");
   return typeof v === "object" ? v.naam ?? "" : String(v).slice(0, 300);
 }
+/** Waar de sleutel staat van wat hier bewaard wordt (web/sw-slot.js). */
+const slotTekst = (s) => (!s?.app ? "Alles wat hier staat zit op slot, maar de sleutel ligt in dezelfde browser. Wie dit browserprofiel kan openen, kan het lezen."
+  : !s.soort ? "Werk de app bij: dan gaat alles wat hier staat op slot." : !s.open ? "Je telefoon geeft de sleutel nu niet. Wat hier staat is even niet te lezen. Sluit de app en open hem opnieuw."
+  : !s.klaar ? "Wat hier al stond gaat nu op slot." : "Alles wat hier staat zit op slot. De sleutel zit in het beveiligde deel van je telefoon.");
 export function createOffline({ api, esc, section }, delen) {
   const root = section("offline", "Offline op dit apparaat"), banner = document.querySelector("#offlineBanner");
   let registration, starting;
   async function start() {
     if (!navigator.serviceWorker) return;
     if (!starting) starting = navigator.serviceWorker.register("/sw.js").then(async (r) => { registration = r; await navigator.serviceWorker.ready;
+      // Of de sleutel van wat hier bewaard wordt in de telefoon kan staan (sw-slot.js).
+      (navigator.serviceWorker.controller ?? r.active)?.postMessage({ type: "slot", app: !!window.EigenPhone });
       if (!navigator.serviceWorker.controller) await new Promise((resolve) => {
         // Nam de worker de andere pagina's al over net voordat deze pagina erbij kwam, dan komt dit bericht nooit: niet eeuwig wachten (uitloggen wacht hierop).
         navigator.serviceWorker.addEventListener("controllerchange", resolve, { once: true }); setTimeout(resolve, 2000);
@@ -60,7 +67,7 @@ export function createOffline({ api, esc, section }, delen) {
     const r = await fetch(`/api/bestanden/${id}/inhoud/${encodeURIComponent(naam)}`);
     if (r.status !== 200) throw new Error("Het bestand kon niet worden opgehaald.");
     let got = 0; const count = new TransformStream({ transform(part, out) { got += part.length; onProgress(got / Math.max(1, grootte)); out.enqueue(part); } });
-    try { await (await caches.open(to.cache)).put(to.key, new Response(r.body.pipeThrough(count), { headers: r.headers })); }
+    try { await (await openVak(to.cache, to.geheim)).put(to.key, new Response(r.body.pipeThrough(count), { headers: r.headers })); }
     catch { await message("keep-drop", { id }).catch(() => {}); throw new Error("Bewaren lukte niet. Is er nog genoeg ruimte op dit apparaat?"); }
     await message("keep-done", { file: copy, identity: to.identity }); ids.add(id);
   }
@@ -106,7 +113,7 @@ export function createOffline({ api, esc, section }, delen) {
     try { const s = await message("status"), c = s.config ?? {};
       // Wacht er iets, dan staat dat bovenaan: daar kom je voor.
       const wachtend = `<h3>Wijzigingen op dit apparaat</h3><p>Ze gaan vanzelf naar je cloud zodra je verbinding hebt.</p><ul class="feature-list" id="offlineWacht">${s.wacht.map(rij).join("") || "<li>Alles is bijgewerkt.</li>"}</ul><button id="syncOffline" class="ghost">Nu bijwerken</button>`;
-      root.innerHTML = `<h2>Offline op dit apparaat</h2>${s.wacht.length ? wachtend : ""}<h3>Wat je bewaart</h3><p>Bewaar alleen op je eigen apparaat. Je browser bewaart gekozen gegevens tot 7 dagen na je laatste verbinding, tot 300 MB. Ze zijn leesbaar voor iemand die dit browserprofiel kan openen. Bestanden waarbij je zelf <b>Offline bewaren</b> koos blijven langer: tot 30 dagen na je laatste verbinding, samen tot 1 GB. Uitloggen of een ander account wist alles wat hier staat, ook wijzigingen die nog wachten.</p><form id="offlineForm" class="form narrow-form">${KEUZES.map(([name, label]) => `<label class="check"><input type="checkbox" name="${name}" ${c[name] ? "checked" : ""}> ${label}</label>`).join("")}<button class="primary">Offline toegang inschakelen</button><button type="button" id="clearOffline" class="ghost danger">Alles wissen en uitschakelen</button></form><p class="error" id="offlineMessage" role="status"></p>${s.wacht.length ? "" : wachtend}`;
+      root.innerHTML = `<h2>Offline op dit apparaat</h2>${s.wacht.length ? wachtend : ""}<h3>Wat je bewaart</h3><p>Bewaar alleen op je eigen apparaat. Je browser bewaart gekozen gegevens tot 7 dagen na je laatste verbinding, tot 300 MB. Bestanden waarbij je zelf <b>Offline bewaren</b> koos blijven langer: tot 30 dagen na je laatste verbinding, samen tot 1 GB. Uitloggen of een ander account wist alles wat hier staat, ook wijzigingen die nog wachten.</p><p class="muted" data-slot>${slotTekst(s.slot)} <a href="#instellingen/versleuteling">Hoe het slot werkt</a></p><form id="offlineForm" class="form narrow-form">${KEUZES.map(([name, label]) => `<label class="check"><input type="checkbox" name="${name}" ${c[name] ? "checked" : ""}> ${label}</label>`).join("")}<button class="primary">Offline toegang inschakelen</button><button type="button" id="clearOffline" class="ghost danger">Alles wissen en uitschakelen</button></form><p class="error" id="offlineMessage" role="status"></p>${s.wacht.length ? "" : wachtend}`;
       fold.open ??= s.wacht.length ? "Wijzigingen op dit apparaat" : "Wat je bewaart"; foldSections(root, fold);
       root.querySelector("form").onsubmit = async (e) => { e.preventDefault(); const choices = Object.fromEntries([...e.target.querySelectorAll("input")].map((input) => [input.name, input.checked]));
         // Niets aangevinkt en toch inschakelen: dan bedoel je alles.

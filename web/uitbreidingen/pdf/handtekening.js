@@ -1,5 +1,6 @@
 import { icoon } from "/shared/iconen.js";
 import { haalInkt } from "/shared/inkt.js";
+import { vak } from "/shared/vak.js";
 
 /**
  * Je handtekening zetten: tekenen, of van een foto van papier halen. Hij blijft bij de hand zolang de app open is. Alleen als je dat aanvinkt
@@ -11,14 +12,14 @@ const naarCanvas = (b, breed, hoog) => { const c = document.createElement("canva
 
 export function maakHandtekening() {
   let nu = null, bewaard = false, gezocht = false;
-  const opslag = async () => { try { return await window.caches?.open(VAK); } catch { return null; } };
+  const opslag = async () => { try { return await window.caches?.has(VAK) ? await vak(VAK) : null; } catch { return null; } };
   async function haal() {
     if (nu || gezocht) return nu; gezocht = true;
     try { const r = await (await opslag())?.match(ADRES); if (r) { const b = await createImageBitmap(await r.blob()); nu = await alsPng(naarCanvas(b, b.width, b.height)); bewaard = true; } } catch { /* dan zet je hem opnieuw */ }
     return nu;
   }
   async function bewaar(aan) {
-    try { if (aan) { await (await caches.open(VAK)).put(ADRES, new Response(new Blob([nu.png], { type: "image/png" }), { headers: { "Content-Type": "image/png" } })); bewaard = true; } else { await window.caches?.delete(VAK); bewaard = false; } } catch { bewaard = false; }
+    try { if (aan) { await (await vak(VAK)).put(ADRES, new Response(new Blob([nu.png], { type: "image/png" }), { headers: { "Content-Type": "image/png" } })); bewaard = true; } else { await window.caches?.delete(VAK); bewaard = false; } } catch { bewaard = false; }
   }
 
   function vraag(klaar) {

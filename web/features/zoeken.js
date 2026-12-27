@@ -102,12 +102,12 @@ export function createZoeken({ api, esc, me, openers }, delen) {
   async function uitRecent(knop) {
     const { recent: doe, wat, nr, q } = knop.dataset;
     if (doe === "vraag") { veld.value = q; nieuw(); return recent.vraag(q); }
-    if (doe === "weg") recent.haalWeg(wat, Number(nr)); else if (doe === "wis") recent.wis(); else recent.zet(doe === "aan");
+    await (doe === "weg" ? recent.haalWeg(wat, Number(nr)) : doe === "wis" ? recent.wis() : recent.zet(doe === "aan"));
     teken("");
   }
   async function openRecent(i) {
     const x = recent.pak(i); if (!x) return;
-    if (!(await recent.nogEr(x))) { recent.haalWeg("geopend", i); return teken(`“${x.r.titel}” is er niet meer.`); }
+    if (!(await recent.nogEr(x))) { await recent.haalWeg("geopend", i); return teken(`“${x.r.titel}” is er niet meer.`); }
     recent.geopend(x.soort, x.icoon, { ...x.r, omgeving: x.omg ?? undefined }, true);
     await openResultaat(x.soort, x.r, [x.r]);
   }
@@ -130,7 +130,7 @@ export function createZoeken({ api, esc, me, openers }, delen) {
     /** Een andere omgeving geopend: dezelfde zoekopdracht, daar. */
     wissel() { st.overal = false; st.blad = 0; if (st.q) zoek(); else teken(""); },
     /** Terug van een resultaat: je zoekwoord staat er nog; de lijst wordt stil ververst. */
-    show() { if (st.q) return zoek(); teken(""); veld.focus(); },
+    show() { void recent.laad().then(() => { if (!st.q) teken(""); }); if (st.q) return zoek(); teken(""); veld.focus(); },
     /** Bij uitloggen: niets blijft op dit apparaat staan. */
     vergeet: recent.vergeet,
   };

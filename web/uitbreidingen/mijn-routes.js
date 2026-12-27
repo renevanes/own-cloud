@@ -1,3 +1,4 @@
+import * as lade from "/shared/lade.js";
 import { tijd } from "/shared/weergave.js";
 import { afstandTekst, dagKort, duurTekst, maakBasis } from "/shared/persoonlijk.js";
 import { cijfers, leesGpx, lijn, maakGpx, maakZeef } from "./mijn-routes/route.js";
@@ -17,13 +18,13 @@ function maakRoutes({ root, api, esc, melding }) {
       ${los ? `<section class="ps-kaart"><p>Er staat nog een opname van ${esc(dagKort(los.punten[0][3]))} klaar, van ${afstandTekst(cijfers(los.punten).meter)}.</p><div class="row-actions">${b.knop({ doe: "verder", icoon: "speel", tekst: "Verdergaan", vol: true })}${b.knop({ doe: "redden", icoon: "bewaar", tekst: "Bewaren" })}${b.knop({ doe: "gooi", icoon: "prullenbak", tekst: "Weggooien" })}</div></section>` : ""}
       ${b.bladen(items, (r) => b.rij({ id: r.id, icoon: "kaart", titel: r.naam, sub: esc(`${dagKort(r.begin)} · ${SOORT[r.soort] ?? ""} · ${duurTekst(r.duur)}`), rechts: afstandTekst(r.meter) }), { leeg: b.leeg("kaart", "Nog geen routes. Neem er een op, of kies een GPX-bestand uit een andere app.") })}
       <input type="file" accept=".gpx,application/gpx+xml" multiple hidden>`,
-    { open, start: () => start([]), gpx: () => b.vak.querySelector("input[type=file]").click(), verder: () => start(los.punten), redden: () => bewaarOpname(los.punten), gooi: () => { localStorage.removeItem(BEWAARD); teken(); melding("Opname weggegooid."); }, _opnieuw: teken });
+    { open, start: () => start([]), gpx: () => b.vak.querySelector("input[type=file]").click(), verder: () => start(los.punten), redden: () => bewaarOpname(los.punten), gooi: () => { lade.zet(BEWAARD, null); teken(); melding("Opname weggegooid."); }, _opnieuw: teken });
     b.vak.querySelector("input[type=file]").onchange = (e) => bestanden([...e.target.files]);
   }
   async function laad() { items = (await api(API)).items; if (!opname) teken(); }
 
   // ───────── Opnemen ─────────
-  const bewaard = () => { try { const o = JSON.parse(localStorage.getItem(BEWAARD)); return o?.punten?.length > 1 ? o : null; } catch { return null; } };
+  const bewaard = () => { const o = lade.lees(BEWAARD); return o?.punten?.length > 1 ? o : null; };
   function tekenOpname() {
     const c = cijfers(opname.punten);
     b.teken(`${b.kop("Route opnemen")}<section class="ps-kaart"><p class="ps-groot">${afstandTekst(c.meter)}</p>${tekening(lijn(opname.punten))}${blok({ ...c, duur: Date.now() - opname.begin })}<p class="muted">${opname.fout ? esc(opname.fout) : "Laat dit scherm open. Met het scherm uit stopt de opname."}</p><div class="row-actions">${b.knop({ doe: "stop", icoon: "stop", tekst: "Stoppen en bewaren", vol: true })}</div></section>`,
@@ -35,16 +36,16 @@ function maakRoutes({ root, api, esc, melding }) {
     opname = { punten: [...punten], begin: punten[0]?.[3] ?? Date.now(), fout: "" };
     opname.volg = navigator.geolocation.watchPosition((p) => {
       const n = zeef(p.coords.latitude, p.coords.longitude, p.coords.altitude, p.timestamp, p.coords.accuracy, p.coords.speed); if (!opname) return; opname.fout = "";
-      if (n) { opname.punten.push(n); if (opname.punten.length % 5 === 0) try { localStorage.setItem(BEWAARD, JSON.stringify({ punten: opname.punten })); } catch { /* vol: dan alleen in het geheugen */ } }
+      if (n) { opname.punten.push(n); if (opname.punten.length % 5 === 0) lade.zet(BEWAARD, { punten: opname.punten }); }
       if (Date.now() - getekend > 2000 && !root.hidden) { getekend = Date.now(); tekenOpname(); }
     }, (e) => { if (!opname) return; opname.fout = e.code === 1 ? "Je toestel geeft je plek niet door. Sta locatie toe voor deze app of website." : "Je plek is nu niet te bepalen. We proberen het opnieuw."; tekenOpname(); }, { enableHighAccuracy: true, maximumAge: 0 });
     navigator.wakeLock?.request("screen").then((s) => { if (opname) opname.scherm = s; else s.release(); }).catch(() => {});
     tekenOpname();
   }
-  function stop() { navigator.geolocation.clearWatch(opname.volg); opname.scherm?.release().catch(() => {}); if (opname.punten.length > 1) try { localStorage.setItem(BEWAARD, JSON.stringify({ punten: opname.punten })); } catch { /* staat nog in het geheugen */ } opname = null; }
+  function stop() { navigator.geolocation.clearWatch(opname.volg); opname.scherm?.release().catch(() => {}); if (opname.punten.length > 1) lade.zet(BEWAARD, { punten: opname.punten }); opname = null; }
   async function bewaarOpname(punten) {
-    if (punten.length < 2) { localStorage.removeItem(BEWAARD); teken(); return melding("Er is niets opgenomen: je bent nog niet van je plek geweest."); }
-    try { const r = await maak("", punten, "wandelen"); localStorage.removeItem(BEWAARD); await laad(); open(r.id); } catch (e) { teken(); melding(e.message); }
+    if (punten.length < 2) { lade.zet(BEWAARD, null); teken(); return melding("Er is niets opgenomen: je bent nog niet van je plek geweest."); }
+    try { const r = await maak("", punten, "wandelen"); lade.zet(BEWAARD, null); await laad(); open(r.id); } catch (e) { teken(); melding(e.message); }
   }
 
   const rond = (p) => [Math.round(p[0] * 1e6) / 1e6, Math.round(p[1] * 1e6) / 1e6, p[2] === null ? null : Math.round(p[2] * 10) / 10, p[3]];
@@ -66,6 +67,6 @@ function maakRoutes({ root, api, esc, melding }) {
       doen: { gpx: async () => { const { punten } = await api(`${API}/${id}/punten`), a = document.createElement("a"); a.href = URL.createObjectURL(new Blob([maakGpx(r.naam, punten)], { type: "application/gpx+xml" })); a.download = `${r.naam.replace(/[\\/:*?"<>|]/g, " ")}.gpx`; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 30_000); } },
       bewaar: async (f) => { if (f.naam.value !== r.naam || f.soort.value !== r.soort) { await api(`${API}/${id}`, { method: "PATCH", body: { naam: f.naam.value, soort: f.soort.value } }); await laad(); } } });
   }
-  return { show: async () => { try { await laad(); } catch (e) { if (!opname) b.fout("Mijn routes", e); } }, ververs: laad };
+  return { show: async () => { if (!opname) await lade.haal(BEWAARD); try { await laad(); } catch (e) { if (!opname) b.fout("Mijn routes", e); } }, ververs: laad };
 }
 export const onderdeel = { maak: maakRoutes };

@@ -22,7 +22,12 @@ const { verversEigenaar } = await import("../../src/users.js");
 const { postvakOpAdres } = await import("../../src/postvakken/toegang.js");
 const { vraag } = await import("../../src/gezin/kinderen.js");
 const app = await buildApp();
+// De app op je telefoon geeft de service worker zelf antwoord op dit adres (OfflineSleutel.java); in een proef met window.EigenPhone doet deze server dat.
+let appSleutel = 7; // 0 = een oude app, die dit nog niet kan; -1 = de telefoon hapert
+app.get("/eigen-app/sleutel", async (req, reply) => (!appSleutel || req.headers["x-eigen-slot"] !== "1" ? reply.code(404).send() : reply.header("x-eigen-slot", "app").code(appSleutel < 0 ? 503 : 200).send(appSleutel < 0 ? {} : { sleutel: Buffer.alloc(32, appSleutel).toString("base64") })));
+app.post<{ Body: { sleutel: number } }>("/__test/appsleutel", async (req) => { appSleutel = req.body.sleutel; return { ok: true }; });
 app.post("/__test/reset", async () => {
+  appSleutel = 7;
   db.pragma("foreign_keys=OFF");
   for (const row of db.prepare("SELECT name FROM sqlite_master WHERE type='table' AND name NOT LIKE 'sqlite_%' AND name NOT LIKE '%\\_fts%' ESCAPE '\\' AND name NOT LIKE '\\_%' ESCAPE '\\'").all() as { name: string }[]) db.prepare(`DELETE FROM "${row.name}"`).run();
   db.pragma("foreign_keys=ON");
@@ -187,7 +192,7 @@ app.server.on("request", (req, res) => {
   if (storing === "antwoordkwijt" && !req.url?.startsWith("/__test/")) {
     if (req.method !== "GET") { const eind = res.end.bind(res); res.end = ((...a: Parameters<typeof eind>) => { setTimeout(() => req.socket.destroy(), 50); void a; return res; }) as typeof res.end; res.writeHead = (() => res) as typeof res.writeHead; res.write = (() => true) as typeof res.write; }
     for (const doe of gewoon) doe.call(app.server, req, res);
-  } else if (!storing || req.url?.startsWith("/__test/")) for (const doe of gewoon) doe.call(app.server, req, res);
+  } else if (!storing || /^\/(__test|eigen-app)\//.test(req.url ?? "")) for (const doe of gewoon) doe.call(app.server, req, res);
   else if (storing === "fout") res.writeHead(502).end(); else wachten.push(() => req.socket.destroy());
 });
 await app.listen({ port: Number(process.env.BROWSER_POORT ?? 4137), host: "127.0.0.1" });

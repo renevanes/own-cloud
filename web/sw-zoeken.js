@@ -8,8 +8,8 @@
  * De lijst waarin gezocht wordt staat alleen in het geheugen van de browser, nooit apart op het toestel. Hij wordt opnieuw gemaakt als
  * er iets bij kwam of veranderde.
  */
-/** De enige plek waar dit bestand leest wat er bewaard is. */
-const zoekKast = (c) => caches.open(PRIVATE + c.identity), leesKast = () => caches.open(PRIVATE + "later-lezen");
+/** De enige plek waar dit bestand leest wat er bewaard is. Alles staat op slot en komt hier open uit (sw-slot.js). */
+const zoekKast = (c) => kast(c), leesKast = () => vakVan(PRIVATE + "later-lezen");
 /** Hoe lang we op je cloud wachten. Foto's zoeken op wat erop staat mag even duren: dan moet er misschien nog iets op gang komen. */
 const zoekGeduld = (request) => (cloudWeg ? 500 : new URL(request.url).searchParams.get("soort") === "fotos" ? 30_000 : GEDULD);
 const MAX_TEKST = 10_000;
