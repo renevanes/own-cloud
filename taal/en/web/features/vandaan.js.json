@@ -1,6 +1,5 @@
 {
  "Gmail, Drive, Agenda en Foto's": "Gmail, Drive, Calendar and Photos",
- "Foto's en notities": "Photos and notes",
  "OneDrive": "OneDrive",
  "Mail, agenda en contacten": "Mail, calendar and contacts",
  "Download ze op privacy.apple.com en zet ze bij Foto's.": "Download them at privacy.apple.com and add them under Photos.",
@@ -14,7 +13,6 @@
  "KPN, Ziggo, mailbox.org, Proton en meer": "KPN, Ziggo, mailbox.org, Proton and more",
  "Als je aanbieder die ook heeft, zoals Fastmail, GMX en mailbox.org.": "If your provider has them too, such as Fastmail, GMX and mailbox.org.",
  "Je telefoon": "Your phone",
- "Foto's en contacten": "Photos and contacts",
  "Losse bestanden": "Separate files",
  "Van je computer of uit een export": "From your computer or from an export",
  "Een export": "An export",
@@ -27,5 +25,12 @@
  "Gekoppeld: {0}": "Connected: {0}",
  "Kies een dienst en zie wat er mee kan. Daar verandert er niets.": "Choose a service and see what can come along. Nothing changes there.",
  "Al gekoppeld: {0}": "Already connected: {0}",
- "Outlook, Hotmail, To Do en OneDrive": "Outlook, Hotmail, To Do and OneDrive"
+ "Outlook, Hotmail, To Do en OneDrive": "Outlook, Hotmail, To Do and OneDrive",
+ "Foto's, taken en notities": "Photos, tasks and notes",
+ "Foto's, agenda's en contacten": "Photos, calendars and contacts",
+ "Agenda's zonder inloggen": "Calendars without signing in",
+ "Als Outlook op je telefoon staat of je account daar is toegevoegd.": "If Outlook is on your phone or your account has been added there.",
+ "Nu alleen agenda's via je telefoon, en contacten": "For now only calendars through your phone, and contacts",
+ "Kan nog niet": "Not possible yet",
+ "Kan nog niet. Eigen Cloud is daar nog niet aangemeld.": "Not possible yet. Eigen Cloud hasn't been registered there yet."
 }

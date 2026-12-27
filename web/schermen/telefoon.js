@@ -55,6 +55,7 @@ export function renderPhone() {
     </div>
     <div class="phone-block">
       <h3>Agenda</h3>
+      ${features.telefoonagenda.blok(i.calendarIn, sw, when)}
       ${sw("calendar", i.calendar.on, "In de agenda-app van je telefoon", "In twee richtingen: wat je in de agenda-app maakt, wijzigt of verwijdert in de agenda Eigen Cloud, staat binnen een kwartier ook in je cloud. Een herhalende afspraak wijzig je hier.")}
       ${i.calendar.on ? `<p class="phone-state${i.calendar.error ? " warn" : ""}">${i.calendar.error ? esc(i.calendar.error) : `${i.calendar.count} afspraken · bijgewerkt ${when(i.calendar.last)}`}</p>` : ""}
     </div>
@@ -99,7 +100,7 @@ export function renderPhone() {
     </div>`;
   if (phoneScreen()) {
     // Elk onderdeel (foto's, agenda, contacten …) een uitklapblok, met rechts of het aan staat.
-    const stand = { "Foto's en video's": b.photos, Agenda: i.calendar.on, Contacten: i.contacts?.on || i.contactsIn?.on, Meldingen: i.notify.all === undefined ? i.notify.mail || i.notify.health : meldt, "Slot op de app": i.slot?.on && i.slot.kan };
+    const stand = { "Foto's en video's": b.photos, Agenda: i.calendar.on || i.calendarIn?.on, Contacten: i.contacts?.on || i.contactsIn?.on, Meldingen: i.notify.all === undefined ? i.notify.mail || i.notify.health : meldt, "Slot op de app": i.slot?.on && i.slot.kan };
     box.querySelectorAll(".phone-block").forEach((bl) => {
       const h = bl.querySelector("h3");
       if (h.textContent in stand) h.dataset.state = stand[h.textContent] ? "Aan" : "Uit";

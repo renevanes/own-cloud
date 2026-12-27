@@ -2,22 +2,26 @@
 <div class="vak lees">
 <h1>Hoe het werkt</h1>
 <p class="inleiding">"De cloud" is gewoon de computer van een ander. Eigen Cloud is software die daar een laag overheen legt: jij kiest de computers, en de software zorgt dat ze samen één cloud zijn.</p>
+<nav class="opblad" aria-label="Op deze pagina"><a href="#plekken">Waar je gegevens staan</a> <a href="#eigen-server">Eigen server</a> <a href="#opslag">Slimme opslag</a> <a href="#wat-als">Als er iets wegvalt</a> <a href="#bijwerken">Nieuwe versies</a> <a href="#lezen">Wat er op slot zit</a> <a href="#soeverein">Aanbieders</a></nav>
 
 <section id="film"><h2>De hele uitleg in nog geen drie minuten</h2>
 %%video-lang%%
 </section>
 
-<section><h2>Waar je gegevens staan</h2>
+<section id="plekken"><h2>Waar je gegevens staan</h2>
 <p>In de volledige opzet gebruik je drie clouds. Dat mogen drie aanbieders zijn, maar ook je eigen server of die van je werk.</p>
 <dl class="rij">
   <div><dt>Hoofdserver</dt><dd>Hier werkt je app mee. Alles wat je opslaat gaat meteen door naar de reserve.</dd></div>
   <div><dt>Reserve</dt><dd>Een tweede server met dezelfde gegevens, die het overneemt als de hoofdserver uitvalt.</dd></div>
   <div><dt>Scheidsrechter</dt><dd>Een kleine server zonder jouw gegevens. Hij stemt mee, zodat er nooit twee servers tegelijk denken dat zij de baas zijn.</dd></div>
   <div><dt>Twee back-ups</dt><dd>Elke paar seconden gaat wat er veranderde op slot naar twee opslagplekken. Wie die plek beheert, kan het niet lezen.</dd></div>
-</dl></section>
+</dl>
+<p>In de app zie je dit als tekening en op een kaart. Tik op een plek en je leest wat die doet.</p></section>
 
-<section id="eigen-server"><h2>Wat een eigen server nodig heeft</h2>
-<p>Elke rol kan op een machine thuis of op kantoor draaien. In de app kies je een rol en krijg je één opdracht om op die machine te plakken.</p>
+<section id="eigen-server"><h2>Op je eigen server of een Raspberry Pi</h2>
+<p>Elke rol kan op een machine thuis of op kantoor draaien, ook samen met gehuurde servers. In de app kies je een rol en krijg je één opdracht om op die machine te plakken.</p>
+<p>Een Raspberry Pi kan ook, met de 64-bits versie van Raspberry Pi OS en liefst een SSD. Voor de hoofdserver of de reserve neem je een model 4 of 5 met minstens 2 GB geheugen. Als scheidsrechter of back-up is een model 3 genoeg. De assistent draait op een model 5.</p>
+<details><summary>Wat elke machine nodig heeft</summary>
 <div class="tabel"><table>
 <thead><tr><th scope="col">Nodig</th><th scope="col">Hoofdserver of reserve</th><th scope="col">Scheidsrechter</th><th scope="col">Back-up</th></tr></thead>
 <tbody>
@@ -28,41 +32,69 @@
 <tr><th scope="row">Open poorten</th><td>25, 80, 443, 465, 993 en 7946</td><td>7946</td><td>7947</td></tr>
 </tbody></table></div>
 <p>Verder: een 64-bits processor van Intel, AMD of ARM, Ubuntu 22.04 of Debian 12 (of nieuwer), dag en nacht aan, en een vast IPv4-adres. Voor een back-up is ook een NAS met Docker goed. Wil je geen poort openzetten, dan haalt je NAS zelf een kopie op.</p>
-<p>Een Raspberry Pi kan ook, met de 64-bits versie van Raspberry Pi OS en liefst een SSD. Voor de hoofdserver of de reserve neem je een model 4 of 5 met minstens 2 GB geheugen. Als scheidsrechter of back-up is een model 3 genoeg. De assistent draait op een model 5.</p></section>
+</details>
+<p>Reageert je eigen server niet meer, dan krijg je bericht. Je kiest vooraf of je cloud op hem wacht, of na een tijd een gehuurde server neemt.</p></section>
 
 <section id="profiel"><h2>Jij zegt wat je belangrijk vindt</h2>
-<p>Zo goedkoop mogelijk, snel, veel ruimte of altijd bereikbaar: je kiest een profiel en ziet meteen waar je servers dan staan en wat het kost. Wil je dat, dan verhuist je cloud vanzelf mee als er een betere plek is, binnen het bedrag dat jij instelt. Eerst staat alles op de nieuwe plek, pas daarna gaat de oude weg.</p></section>
+<p>Zo goedkoop mogelijk, snel, veel ruimte of altijd bereikbaar: je kiest een profiel en ziet meteen waar je servers dan staan en wat het kost. Per aanbieder zeg je of je cloud hem mag gebruiken: helemaal, alleen voor servers, alleen voor opslag, of niet.</p>
+<p> Wil je dat, dan verhuist je cloud vanzelf mee als er een betere plek is, binnen het bedrag dat jij instelt. Eerst staat alles op de nieuwe plek, pas daarna gaat de oude weg.</p></section>
+
+<section id="opslag"><h2>Slimme opslag</h2>
+<p>Foto's en oude bestanden vullen een server snel. Daarom kijkt je cloud wat je echt gebruikt, en zet hij de rest op een goedkopere plek. Er gaat nooit iets weg.</p>
+<dl class="rij">
+  <div><dt>Snel</dt><dd>Wat je gebruikt staat op je server en opent meteen. Je agenda, contacten en notities blijven altijd hier.</dd></div>
+  <div><dt>Goedkoop</dt><dd>Wat je lang niet opent, gaat naar goedkopere opslag. Open je het weer, dan komt het vanzelf terug.</dd></div>
+  <div><dt>Archief</dt><dd>Eén van je back-ups kan naar de goedkoopste opslag. Daar merk je niets van, want openen gaat via een andere kopie.</dd></div>
+</dl>
+<p>Voor foto's, mail en bestanden kies je apart hoe snel dat gaat, en voor een map of bestand kun je iets anders kiezen. Grote bestanden gaan eerder, en wat je vaak opent blijft langer snel.</p>
+<p>Staat dezelfde foto of bijlage op meer plekken in je cloud, dan neemt hij op je server maar één keer ruimte in. Haal je een groot archief binnen, bijvoorbeeld uit Google Drive, dan gaat wat oud is meteen naar de goedkope plek.</p></section>
 
 <section id="wat-als"><h2>Wat als er iets wegvalt?</h2>
 <div class="tabel"><table>
 <thead><tr><th scope="col">Dit gaat mis</th><th scope="col">Dit merk je</th><th scope="col">Dit gebeurt er</th></tr></thead>
 <tbody>
-<tr><th scope="row">Eén server</th><td>Hooguit even wachten</td><td>De reserve neemt het over, meestal binnen een minuut. Na een kwartier wordt er een nieuwe server gemaakt. Een server thuis vervang je zelf.</td></tr>
+<tr><th scope="row">Eén server</th><td>Hooguit even wachten</td><td>De reserve neemt het over, meestal binnen een minuut. Na een kwartier wordt er een nieuwe server gemaakt. Bij een server thuis kies je zelf of dat mag.</td></tr>
 <tr><th scope="row">Een hele aanbieder</th><td>Hooguit even wachten</td><td>Hetzelfde, zolang je andere servers bij een andere aanbieder staan.</td></tr>
 <tr><th scope="row">Je gooit iets per ongeluk weg</th><td>Het is ook weg op de reserve</td><td>De back-up weet nog hoe het was, standaard tot 30 dagen terug.</td></tr>
 <tr><th scope="row">Twee van de drie clouds tegelijk</th><td>Je cloud staat stil</td><td>Hij gaat verder als er één terug is. Duurt dat te lang, dan bouw je hem elders op uit een back-up waar je nog bij kunt.</td></tr>
 <tr><th scope="row">Alle servers</th><td>Je cloud is weg</td><td>Met je herstelsleutel komt alles terug uit de back-up. Dat duurt uren, geen dagen.</td></tr>
 <tr><th scope="row">Je herstelsleutel én al je servers</th><td>Je gegevens zijn weg</td><td>Niemand kan ze terughalen, ook wij niet. Bewaar de sleutel op papier, op twee plekken.</td></tr>
-</tbody></table></div></section>
+</tbody></table></div>
+<p>Je bepaalt wat je cloud zelf herstelt en wat hij eerst aan jou vraagt. In de app zie je altijd wat hij op de achtergrond doet.</p></section>
+
+<section id="bijwerken"><h2>Nieuwe versies</h2>
+<p>Je cloud werkt zichzelf bij, server voor server. Eerst is de reserve aan de beurt. Gaat dat goed, dan neemt die het werk over en volgt de hoofdserver.</p>
+<ul>
+  <li><b>Wanneer jij wilt.</b> Je kiest de dagen en tijden, kijkt een versie eerst een paar dagen aan of zet bijwerken even stil. Een dringende herstelversie komt meteen, tenzij je dat uitzet.</li>
+  <li><b>Eerst proefdraaien.</b> De nieuwe versie draait een uur of een dag op de reserve, terwijl je hoofdserver met de vorige klaarstaat. Gaat het mis, dan neemt die het weer over.</li>
+  <li><b>Met een extra server.</b> Heb je er maar één, dan neemt een tijdelijke server het over tijdens het bijwerken.</li>
+  <li><b>Terug kan ook.</b> Bevalt een versie niet, dan ga je terug naar een vorige.</li>
+</ul></section>
 
 <section id="gemeen"><h2>Een vangnet voor wat overblijft</h2>
 <p>Meer plekken helpen het best als ze weinig met elkaar te maken hebben. Voor wat ze toch delen, is er een vangnet:</p>
 <ul>
   <li><b>Je adres.</b> Met een eigen domeinnaam neem je je adres altijd mee naar een andere aanbieder.</li>
   <li><b>Je herstelsleutel.</b> Eén sleutel opent alle back-ups. Bewaar hem op papier, op twee plekken.</li>
-  <li><b>De software.</b> Updates gaan server voor server. Start een nieuwe versie niet, dan gaat de server terug naar de vorige.</li>
+  <li><b>De software.</b> Updates gaan server voor server. Start een nieuwe versie niet, dan gaat de server terug naar de vorige. <a href="#bijwerken">Zo gaat bijwerken</a>.</li>
   <li><b>Het land en de eigenaar.</b> Je ziet per aanbieder waar hij staat, van wie hij is en welk recht er geldt. Zo spreid je ook over landen en bedrijven.</li>
 </ul>
 <p>Een extra kopie bij je thuis, op een eigen NAS, maakt het af. Die haalt elke nacht zelf een versleutelde kopie op, en daarmee kun je alles terughalen, ook als geen enkele aanbieder meer meewerkt.</p></section>
 
-<section id="lezen"><h2>Wie kan er meelezen?</h2>
-<p>Een server moet je mail kunnen lezen om hem te sorteren en te doorzoeken. Wie die server beheert, kan er in theorie dus bij, net als bij elke maildienst. Daarom houden we die kring zo klein mogelijk:</p>
-<ul>
-  <li>Back-ups gaan pas weg als ze op slot zitten. De opslagaanbieder ziet geen inhoud.</li>
-  <li>De scheidsrechter krijgt je gegevens en de sleutel daarvan nooit.</li>
-  <li>Wat je in de <b>Kluis</b> zet, gaat op je eigen toestel op slot. Dat kan de server ook niet openen.</li>
-  <li>De assistent draait op je eigen server of telefoon. Er gaat niets naar een AI-bedrijf.</li>
-</ul></section>
+<section id="lezen"><h2>Wat er op slot zit, en wie de sleutel heeft</h2>
+<p>Je cloud moet je mail kunnen lezen om hem te sorteren en te doorzoeken. Wie de server beheert, kan er in theorie dus bij, net als bij elke maildienst. Daarom houden we die kring zo klein mogelijk. Voor wat echt niemand mag zien, is er de Kluis.</p>
+<div class="tabel"><table>
+<thead><tr><th scope="col">Wat</th><th scope="col">Zo zit het op slot</th><th scope="col">Wie erbij kan</th></tr></thead>
+<tbody>
+<tr><th scope="row">Je Kluis</th><td>Je toestel doet hem op slot, voordat er iets naar je cloud gaat.</td><td>Alleen jij</td></tr>
+<tr><th scope="row">Je back-ups</th><td>Je server doet ze op slot, voordat ze naar de opslag gaan.</td><td>Je servers, en wie je herstelsleutel heeft. Het opslagbedrijf niet.</td></tr>
+<tr><th scope="row">Alles wat onderweg is</th><td>Een versleutelde verbinding. Met een nieuwe browser of telefoon krijgt ook een quantumcomputer die niet open.</td><td>Jij en je cloud</td></tr>
+<tr><th scope="row">Wat de app offline bewaart</th><td>De sleutel zit in het beveiligde deel van je telefoon.</td><td>Alleen de app, op jouw telefoon</td></tr>
+<tr><th scope="row">De schijf van een gehuurde server</th><td>Je gegevens staan er versleuteld op. Een losse schijf is onleesbaar.</td><td>Je cloud, en wie de server beheert</td></tr>
+<tr><th scope="row">Een download van al je gegevens</th><td>Eén bestand met een sterk wachtwoord.</td><td>Wie het bestand en het wachtwoord heeft</td></tr>
+</tbody></table></div>
+<p>De scheidsrechter krijgt je gegevens en de sleutel daarvan nooit. De assistent draait op je eigen server of telefoon, dus er gaat niets naar een AI-bedrijf. Mail naar anderen gaat op slot als hun aanbieder dat kan. Je kunt instellen dat hij anders niet weggaat.</p>
+<p>In de app zie je per onderdeel hoe het op slot zit, wie erbij kan en ook wat niet op slot zit.</p></section>
 
 <section id="soeverein"><h2>Wie is de baas over de aanbieder?</h2>
 <p>Een server in Amsterdam kan van een Amerikaans bedrijf zijn. Dan geldt ook Amerikaans recht, en dat kan een bedrijf dwingen om gegevens af te geven. Daarom kijken we naar de eigenaar en niet alleen naar de plek. De zwakste schakel telt voor je hele cloud.</p>

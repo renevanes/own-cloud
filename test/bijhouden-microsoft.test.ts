@@ -4,6 +4,7 @@ import assert from "node:assert/strict";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
+import { wachtOpInlog } from "./helpers/inlog.js";
 import { nepOutlook } from "./helpers/outlook.js";
 
 const tmp = fs.mkdtempSync(path.join(os.tmpdir(), "mbij-"));
@@ -25,8 +26,7 @@ const stand = async (nr = id) => (await doe("GET", "/api/bijhouden")).bronnen.fi
 const plek = async (naam: string) => (await stand()).plekken.find((p) => p.naam === naam)!;
 const ronde = async () => { db.prepare("UPDATE bijhouden_bron SET gekeken = NULL, wacht = 0").run(); db.prepare("UPDATE bijhouden_plek SET gekeken = NULL").run(); m.outlook.vragen.length = 0; await bijhoudenRonde(); return m.outlook.vragen; };
 const meldAan = async (k: { id: string }) => {
-  const { adres } = await doe("POST", `/api/koppelingen/${k.id}/aanmelden`), r = await app.inject({ url: m.log(adres), headers: { host: "cloud.huis.test" } }), code = /<h2>([\d ]+)<\/h2>/.exec(r.body)![1];
-  return { af: await doe("POST", `/api/koppelingen/${k.id}/afronden`, { code }), scope: new URL(adres).searchParams.get("scope")! };
+  await doe("POST", `/api/koppelingen/${k.id}/aanmelden`); const scope = m.ja(); return { af: await wachtOpInlog(() => doe("POST", `/api/koppelingen/${k.id}/kijk`)), scope };
 };
 const afspraken = (agenda: number | null) => db.prepare("SELECT title, description, start, end, all_day, tz, rrule, exdates, reminder_min, location, uid FROM events WHERE calendar_id = ? ORDER BY start, uid").all(agenda) as { title: string; description: string | null; start: number; end: number; all_day: number; tz: string | null; rrule: string | null; exdates: string; reminder_min: number | null; location: string | null; uid: string }[];
 const taken = () => db.prepare("SELECT id, list_id, title, note, due, done_at FROM tasks WHERE deleted_at IS NULL ORDER BY id").all() as { id: number; list_id: number | null; title: string; note: string; due: string | null; done_at: number | null }[];
@@ -35,7 +35,7 @@ const T = Date.parse, week = (dagen: string[], o = {}) => ({ pattern: { type: "w
 let werk = "", club = "", sport: ReturnType<typeof m.afspraak>, tand: ReturnType<typeof m.afspraak>, todo = "", klus = "", anna: { id: string };
 
 before(async () => {
-  m = await nepOutlook(); Object.assign(MICROSOFT, { aanmelden: `${m.basis}/auth`, token: `${m.basis}/token`, basis: m.basis }); lokaalVoorTests(true);
+  m = await nepOutlook(); Object.assign(MICROSOFT, { apparaat: `${m.basis}/apparaat`, token: `${m.basis}/token`, basis: m.basis }); lokaalVoorTests(true);
   app = await buildApp(); setPassword("een-lang-wachtwoord"); token = createToken();
   werk = m.agenda("Agenda", { hexColor: "#0078d4" }); club = m.agenda("Van Piet", { owner: { name: "Piet", address: "piet@outlook.test" }, canEdit: false }); m.agenda("Feestdagen", { canEdit: false });
   tand = m.afspraak(werk, "Tandarts", "2026-01-05T10:00:00+01:00", "2026-01-05T10:30:00+01:00", { location: { displayName: "Dorpsstraat 1" }, body: { content: "Neem je pasje mee\r\n" }, isReminderOn: true });
@@ -64,9 +64,9 @@ test("herhalingen: elke soort van Outlook, ook de 31e en een einde", () => {
   assert.deepEqual(keren("absoluteYearly", { dayOfMonth: 29, month: 2 }, "2028-02-29", "2032-03-01", 5), ["02-29", "02-28", "02-28", "02-28", "02-29"]);
 });
 
-test("koppelen met de app van OneDrive: alleen nog toestemming geven, en alleen leesrechten", async () => {
+test("koppelen met dezelfde app als OneDrive: alleen inloggen, en alleen leesrechten", async () => {
   const dienst = async () => (await doe("GET", "/api/koppelingen")).diensten.find((d: { id: string }) => d.id === "outlook"); assert.equal((await dienst()).zelfde, false); await doe("POST", "/api/koppelingen", { dienst: "outlook", velden: {}, zelfde: true }, 400);
-  const od = await doe("POST", "/api/koppelingen", { dienst: "onedrive", velden: { id: "app-1", geheim: m.staat.geheim } }); assert.equal((await dienst()).zelfde, false, "pas als die is aangemeld"); await meldAan(od);
+  const od = await doe("POST", "/api/koppelingen", { dienst: "onedrive", velden: { id: "app-1" } }); assert.equal((await dienst()).zelfde, false, "pas als die is aangemeld"); await meldAan(od);
   assert.equal((await dienst()).zelfde, true);
   const k = await doe("POST", "/api/koppelingen", { dienst: "outlook", velden: {}, zelfde: true }), { af, scope } = await meldAan(k); id = k.id;
   assert.equal(af.naam, "Outlook, ik@outlook.test"); assert.deepEqual(scope.split(" ").map((s) => s.split("/").pop()).sort(), ["Calendars.Read", "Contacts.Read", "Tasks.Read", "offline_access"]);
@@ -100,7 +100,7 @@ test("storingen: druk, een vervallen plek, een vraag die niet kan, en een accoun
   m.outlook.storing = "druk"; await ronde(); assert.deepEqual((await stand()).plekken.filter((p) => p.aan && p.fout), []); assert.equal(taken().length, 4); m.outlook.storing = "verlopen"; m.taak(klus, "Hek"); await ronde(); assert.ok(taken().some((t) => t.title === "Hek"));
   m.outlook.storing = "telt"; m.wijzig(tand, { subject: "Tandarts, weer" }); await ronde(); assert.ok(afspraken((await plek("Agenda")).doel).some((e) => e.title === "Tandarts, weer"));
   m.outlook.storing = "geenTaken"; await ronde(); const s = await stand(); assert.equal(s.opnieuwAanmelden, false); assert.equal(taken().length, 5, "wat er is blijft staan"); assert.ok(s.plekken.find((p) => p.naam === "Agenda")!.fout === null);
-  m.outlook.storing = "geenAgenda"; const k = await doe("POST", "/api/koppelingen", { dienst: "outlook", velden: { id: "app-1", geheim: m.staat.geheim } }), { af } = await meldAan(k); assert.equal(af.fout, "Bij dit account hoort geen agenda van Microsoft.");
+  m.outlook.storing = "geenAgenda"; const k = await doe("POST", "/api/koppelingen", { dienst: "outlook", velden: { id: "app-1" } }), { af } = await meldAan(k); assert.equal(af.fout, "Bij dit account hoort geen agenda van Microsoft.");
   m.outlook.storing = ""; await doe("DELETE", `/api/koppelingen/${k.id}`); await ronde(); assert.deepEqual((await stand()).plekken.filter((p) => p.aan && p.fout), []);
   const er = afspraken((await plek("Agenda")).doel).length, doel = (await plek("Agenda")).doel; await doe("DELETE", `/api/koppelingen/${id}`); await ronde(); assert.equal(afspraken(doel).length, er, "ontkoppelen laat alles staan"); assert.equal(m.outlook.anders + m.staat.anders, 0);
 });

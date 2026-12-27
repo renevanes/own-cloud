@@ -4,21 +4,23 @@ import { icoon } from "/shared/iconen.js";
  * Waar kom je vandaan? Per dienst wat er mee kan, of dat vanzelf blijft lopen, en waar je het doet. Het werk zelf doen de andere schermen.
  *   hoe    vanzelf = blijft bijgewerkt; keer = eenmalig, uit een bestand; app = in de app op je telefoon
  *   naar   het adres in de app; doe = een venster van een ander onderdeel
+ *   app    kan pas als Eigen Cloud bij die dienst is aangemeld (src/koppelingen/apps.ts); deels = wat er tot die tijd wel kan
  *   bij    de koppelingen (src/koppelingen) die erbij horen, om te laten zien dat je er al bent aangemeld
  */
 const MAIL = { icoon: "mail", titel: "Mail", hoe: "vanzelf", naar: "instellingen/mailstart" }, LIJST = { icoon: "contacten", titel: "Contacten", hoe: "keer", doe: "contactlijst" };
 const DAV = { icoon: "agenda", titel: "Agenda's, contacten en taken", hoe: "vanzelf", naar: "instellingen/bijhouden" }, OPSLAG = { icoon: "map", titel: "Bestanden", hoe: "vanzelf", naar: "instellingen/opslagdienst" };
+const TELEFOON = [{ icoon: "agenda", titel: "Agenda's", hoe: "app", naar: "instellingen/telefoon" }, { icoon: "contacten", titel: "Contacten", hoe: "app", naar: "instellingen/telefoon" }];
 const DIENSTEN = [
   { id: "google", icoon: "wereld", naam: "Google", sub: "Gmail, Drive, Agenda en Foto's", bij: /^(?:google|gdrive)/, wat: [
-    { ...MAIL, titel: "Gmail" }, { icoon: "map", titel: "Google Drive", hoe: "vanzelf", naar: "instellingen/googledrive" }, DAV,
-    { icoon: "foto", titel: "Foto's en notities", hoe: "keer", naar: "instellingen/importeren" } ] },
-  { id: "microsoft", icoon: "computer", naam: "Microsoft", sub: "Outlook, Hotmail, To Do en OneDrive", bij: /^(?:onedrive|outlook)/, wat: [
-    MAIL, { icoon: "map", titel: "OneDrive", hoe: "vanzelf", naar: "instellingen/onedrive" }, DAV, { ...LIJST, titel: "Contacten uit een bestand" } ] },
+    { ...MAIL, titel: "Gmail" }, { icoon: "map", titel: "Google Drive", hoe: "vanzelf", naar: "instellingen/googledrive" }, ...TELEFOON,
+    { icoon: "foto", titel: "Foto's, taken en notities", hoe: "keer", naar: "instellingen/importeren" } ] },
+  { id: "microsoft", icoon: "computer", naam: "Microsoft", sub: "Outlook, Hotmail, To Do en OneDrive", deels: "Nu alleen agenda's via je telefoon, en contacten", bij: /^(?:onedrive|outlook)/, wat: [
+    { ...MAIL, app: "onedrive" }, { icoon: "map", titel: "OneDrive", hoe: "vanzelf", naar: "instellingen/onedrive", app: "onedrive" }, { ...DAV, app: "outlook" }, { ...TELEFOON[0], titel: "Agenda's zonder inloggen", sub: "Als Outlook op je telefoon staat of je account daar is toegevoegd." }, { ...LIJST, titel: "Contacten uit een bestand" } ] },
   { id: "apple", icoon: "wolk", naam: "Apple iCloud", sub: "Mail, agenda en contacten", bij: /^dav-icloud/, wat: [MAIL, { ...DAV, titel: "Agenda's en contacten" }, { icoon: "foto", titel: "Foto's", hoe: "keer", sub: "Download ze op privacy.apple.com en zet ze bij Foto's.", naar: "fotos" }], niet: "Herinneringen en notities geeft Apple niet door." },
-  { id: "dropbox", icoon: "pakket", naam: "Dropbox", sub: "Al je bestanden", bij: /^dropbox/, wat: [OPSLAG] },
+  { id: "dropbox", icoon: "pakket", naam: "Dropbox", sub: "Al je bestanden", bij: /^dropbox/, wat: [{ ...OPSLAG, app: "dropbox" }] },
   { id: "opslag", icoon: "server", naam: "Nextcloud of andere opslag", sub: "STACK, Koofr, pCloud, kDrive, HiDrive en meer", bij: /^(?:opslag-|dav-nextcloud)/, wat: [OPSLAG, { ...DAV, sub: "Bij Nextcloud en ownCloud." }] },
   { id: "mail", icoon: "mail", naam: "Een ander mailadres", sub: "KPN, Ziggo, mailbox.org, Proton en meer", bij: /^dav-(?!icloud|nextcloud)/, wat: [MAIL, { ...DAV, sub: "Als je aanbieder die ook heeft, zoals Fastmail, GMX en mailbox.org." }, LIJST] },
-  { id: "telefoon", icoon: "telefoon", naam: "Je telefoon", sub: "Foto's en contacten", wat: [{ icoon: "foto", titel: "Foto's en video's", hoe: "app", naar: "instellingen/telefoon" }, { icoon: "contacten", titel: "Contacten", hoe: "app", naar: "instellingen/telefoon" }] },
+  { id: "telefoon", icoon: "telefoon", naam: "Je telefoon", sub: "Foto's, agenda's en contacten", wat: [{ icoon: "foto", titel: "Foto's en video's", hoe: "app", naar: "instellingen/telefoon" }, ...TELEFOON] },
   { id: "bestand", icoon: "bestand", naam: "Losse bestanden", sub: "Van je computer of uit een export", wat: [
     { icoon: "ophalen", titel: "Een export", hoe: "keer", sub: "Zip, mail (mbox, eml), agenda (ics) of contacten (vcf, csv).", naar: "instellingen/importeren" }, LIJST, { icoon: "map", titel: "Mappen en bestanden", hoe: "keer", sub: "Zet ze er in Bestanden bij.", naar: "bestanden" } ] },
 ];
@@ -26,20 +28,21 @@ const HOE = { vanzelf: "Blijft vanzelf bijgewerkt", keer: "Eén keer overhalen",
 
 export function createVandaan({ api, esc, section, metTerugknop }, delen) {
   const root = section("vandaan", "Waar kom je vandaan?"), dlg = document.createElement("dialog"); dlg.className = "dlg"; dlg.id = "vandaanDlg"; document.body.append(dlg);
-  let gekoppeld = [];
+  let gekoppeld = [], nogNiet = new Set();
+  const dicht = (w) => nogNiet.has(w.app), stand = (d) => (d.wat.every(dicht) ? "Kan nog niet" : (d.wat.some(dicht) && d.deels) || d.sub);
   const rij = (attr, i, naam, sub) => `<li><button type="button" class="meer-row" ${attr}>${icoon(i)}<span class="grow">${esc(naam)}<small>${esc(sub)}</small></span>${icoon("rechts", "chev")}</button></li>`;
   const van = (d) => (d.bij ? gekoppeld.filter((k) => d.bij.test(k.dienst)) : []);
   function teken() {
     root.innerHTML = `<header class="sec-head"><h2>Waar kom je vandaan?</h2><p class="muted">Kies een dienst en zie wat er mee kan. Daar verandert er niets.</p></header>
-      <ul class="meer-group">${DIENSTEN.map((d) => rij(`data-van="${d.id}"`, d.icoon, d.naam, van(d).length ? `Gekoppeld: ${van(d).map((k) => k.naam).join(" · ")}` : d.sub)).join("")}</ul>`;
+      <ul class="meer-group">${DIENSTEN.map((d) => rij(`data-van="${d.id}"`, d.icoon, d.naam, van(d).length ? `Gekoppeld: ${van(d).map((k) => k.naam).join(" · ")}` : stand(d))).join("")}</ul>`;
   }
   function open(d) {
-    const er = van(d);
+    const er = van(d), kan = [...d.wat].sort((a, b) => dicht(a) - dicht(b)); // wat nog niet kan staat onderaan
     dlg.innerHTML = `<div class="row"><h2 class="grow">${esc(d.naam)}</h2><button type="button" class="ghost icoonknop" data-sluit aria-label="Sluiten">${icoon("sluit")}</button></div>
-      ${er.length ? `<p class="muted">Al gekoppeld: ${esc(er.map((k) => k.naam).join(" · "))}</p>` : ""}<ul class="meer-group">${d.wat.map((w, i) => rij(`data-wat="${i}"`, w.icoon, w.titel, [`${HOE[w.hoe]}.`, w.sub].filter(Boolean).join(" "))).join("")}</ul>${d.niet ? `<p class="muted">${esc(d.niet)}</p>` : ""}`;
+      ${er.length ? `<p class="muted">Al gekoppeld: ${esc(er.map((k) => k.naam).join(" · "))}</p>` : ""}<ul class="meer-group">${kan.map((w, i) => rij(`data-wat="${i}"`, w.icoon, w.titel, dicht(w) ? "Kan nog niet. Eigen Cloud is daar nog niet aangemeld." : [`${HOE[w.hoe]}.`, w.sub].filter(Boolean).join(" "))).join("")}</ul>${d.niet ? `<p class="muted">${esc(d.niet)}</p>` : ""}`;
     dlg.querySelector("[data-sluit]").onclick = () => dlg.close();
     dlg.querySelectorAll("[data-wat]").forEach((b) => { b.onclick = () => {
-      const w = d.wat[b.dataset.wat];
+      const w = kan[b.dataset.wat];
       // Eerst dit venster dicht (dat is een stap terug), dan pas verder.
       addEventListener("popstate", () => setTimeout(() => { if (w.doe) delen[w.doe].open(() => { location.hash = "contacten"; }); else location.hash = w.naar; }), { once: true }); dlg.close();
     }; });
@@ -48,7 +51,7 @@ export function createVandaan({ api, esc, section, metTerugknop }, delen) {
   root.onclick = (e) => { const b = e.target.closest("[data-van]"); if (b) open(DIENSTEN.find((d) => d.id === b.dataset.van)); };
   return { show: async (naam) => {
     if (naam !== "vandaan") return; teken();
-    try { gekoppeld = (await api("/api/koppelingen")).koppelingen; teken(); } catch { /* zonder dit werkt de rest ook */ }
+    try { const r = await api("/api/koppelingen"); gekoppeld = r.koppelingen; nogNiet = new Set(r.diensten.filter((d) => d.app && !d.zelfde).map((d) => d.id)); teken(); } catch { /* zonder dit werkt de rest ook */ }
   } };
 }
 

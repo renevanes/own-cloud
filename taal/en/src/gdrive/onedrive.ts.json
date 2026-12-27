@@ -1,16 +1,14 @@
 {
  "Nieuwe en gewijzigde bestanden uit OneDrive komen vanzelf in je cloud. Bij Microsoft verandert er niets. Je geeft alleen toestemming om te lezen.": "New and changed files from OneDrive come into your cloud by themselves. Nothing changes at Microsoft. You only give permission to read.",
- "Open App-registraties bij Microsoft Entra en maak een nieuwe registratie. Lukt dat niet met je privéaccount, maak dan eerst een gratis Azure-account.": "Open App registrations at Microsoft Entra and create a new registration. If that doesn't work with your personal account, create a free Azure account first.",
- "Kies bij de accounttypen de keuze met alle organisaties én persoonlijke Microsoft-accounts.": "Under account types, choose the option with all organizations and personal Microsoft accounts.",
- "Kies bij de omleidings-URI voor Web en plak daar het adres voor de app dat hieronder staat.": "Under Redirect URI, choose Web and paste the address for the app shown below.",
- "Maak bij Certificaten en geheimen een nieuw clientgeheim, zo lang mogelijk geldig. Loopt het af, dan vraagt je cloud om een nieuw.": "Under Certificates & secrets, create a new client secret, valid for as long as possible. When it expires, your cloud asks for a new one.",
- "Vul de toepassings-ID en de waarde van het clientgeheim hieronder in. Bij een account van je werk moet de beheerder daar soms eerst akkoord geven.": "Enter the application ID and the value of the client secret below. For a work account, the administrator there sometimes has to approve first.",
  "Toepassings-ID (client)": "Application (client) ID",
- "Waarde van het clientgeheim": "Value of the client secret",
  "OneDrive, {0}": "OneDrive, {0}",
  "Bij dit account hoort geen OneDrive.": "This account has no OneDrive.",
  "Microsoft noemt dit bestand onveilig en geeft het niet door.": "Microsoft considers this file unsafe and doesn't pass it on.",
  "Dit staat niet meer in OneDrive.": "This is no longer in OneDrive.",
  "Microsoft laat dit niet toe. Bij een account van je werk moet de beheerder misschien eerst akkoord geven.": "Microsoft doesn't allow this. For a work account, the administrator may have to approve first.",
- "Microsoft gaf dit bestand niet door. We proberen het later opnieuw.": "Microsoft didn't pass on this file. We'll try again later."
+ "Microsoft gaf dit bestand niet door. We proberen het later opnieuw.": "Microsoft didn't pass on this file. We'll try again later.",
+ "Open App-registraties bij Microsoft Entra en maak een nieuwe registratie met de naam Eigen Cloud. Lukt dat niet met je privéaccount, maak dan eerst een gratis Azure-account.": "Open App registrations at Microsoft Entra and create a new registration named Eigen Cloud. If that doesn't work with your personal account, create a free Azure account first.",
+ "Kies bij de accounttypen de keuze met alle organisaties én persoonlijke Microsoft-accounts. De omleidings-URI blijft leeg.": "For the account types, choose the option with all organisations and personal Microsoft accounts. Leave the redirect URI empty.",
+ "Zet bij Verificatie openbare clientstromen aan (Allow public client flows).": "Under Authentication, turn on Allow public client flows.",
+ "Kopieer de toepassings-ID en plak die hieronder.": "Copy the application ID and paste it below."
 }

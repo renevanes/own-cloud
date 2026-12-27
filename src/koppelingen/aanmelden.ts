@@ -19,17 +19,19 @@ import { afgewezen, alleDiensten, dicht, dienst, fout, veldenVan, type Dienst, t
 export const TERUG = "/api/koppelingen/terug";
 const VERS = 25_000, GELDIG = 10 * 60_000, DAG = 864e5;
 export const nogAanmelden = (d: Dienst) => `Meld je nog aan bij ${d.naam}.`;
-export const aangemeld = (v: Velden) => !!v._vernieuw;
+export const aangemeld = (v: Velden) => !!(v._vernieuw || (v._via && v.wachtwoord));
 /** Andere gegevens van de app betekent opnieuw aanmelden; anders blijft de aanmelding staan. */
 export function neemAanmeldingMee(nieuw: Velden, oud: Velden): Velden {
   if (nieuw.id !== oud.id || nieuw.geheim !== oud.geheim) return nieuw;
   return { ...nieuw, ...Object.fromEntries(Object.entries(oud).filter(([n]) => n.startsWith("_"))) };
 }
 
-async function vraagToegang(d: Dienst, v: Velden, wat: Record<string, string>): Promise<Velden | null> {
-  const begin = Date.now(), r = await stuur(d.oauth!().token, { methode: "POST", kop: { "Content-Type": "application/x-www-form-urlencoded", Accept: "application/json" }, inhoud: new URLSearchParams({ ...wat, client_id: v.id, client_secret: v.geheim }).toString() });
-  if ([400, 401, 403].includes(r.status)) return null;
-  let t: { access_token?: string; refresh_token?: string; expires_in?: string | number; scope?: string; id_token?: string } = {}; try { t = JSON.parse(r.data.toString("utf8")) as typeof t; } catch { /* hieronder */ }
+const vraagToegang = async (d: Dienst, v: Velden, wat: Record<string, string>) => { const t = await haalToegang(d, v, wat); return typeof t === "string" ? null : t; };
+/** Een app die Eigen Cloud zelf aanmeldde heeft geen geheim (apps.ts). Lukt het niet, dan komt terug wat de dienst als reden gaf. */
+export async function haalToegang(d: Dienst, v: Velden, wat: Record<string, string>): Promise<Velden | string> {
+  const begin = Date.now(), r = await stuur(d.oauth!().token, { methode: "POST", kop: { "Content-Type": "application/x-www-form-urlencoded", Accept: "application/json" }, inhoud: new URLSearchParams({ ...wat, client_id: v.id, ...(v.geheim ? { client_secret: v.geheim } : {}) }).toString() });
+  let t: { error?: string; access_token?: string; refresh_token?: string; expires_in?: string | number; scope?: string; id_token?: string } = {}; try { t = JSON.parse(r.data.toString("utf8")) as typeof t; } catch { /* hieronder */ }
+  if ([400, 401, 403].includes(r.status)) return String(t.error || "geweigerd");
   // Niet elke dienst geeft bij het vernieuwen een nieuwe; dan blijft de oude gelden.
   const vernieuw = t.refresh_token || wat.refresh_token;
   if (r.status !== 200 || !t.access_token || !vernieuw) throw fout(`${d.naam} is nu niet te bereiken. Probeer het later opnieuw.`, 502);

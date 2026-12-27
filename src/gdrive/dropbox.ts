@@ -2,7 +2,8 @@
  * Dropbox lezen (HTTP API v2). We vragen alleen leesrechten: bij Dropbox kan hiermee niets veranderen of verdwijnen.
  *   https://www.dropbox.com/developers/documentation/http/documentation (files/list_folder, files/download, files/export)
  *   https://docs.dropboxapi.com/dropbox-api/docs/oauth
- * Wie dit gebruikt, maakt bij Dropbox een eigen app, net als bij OneDrive. Zo'n app hoeft voor eigen gebruik niet gekeurd te worden.
+ * Iemand logt in bij de app die Eigen Cloud bij Dropbox heeft (koppelingen/apps.ts) en plakt de code die Dropbox laat zien (koppelingen/inloggen.ts).
+ * Tot vijftig mensen mag dat zo; daarna wil Dropbox de app eerst keuren.
  *
  * Dropbox denkt in plekken: een wijziging zegt wat er nu op een plek staat, of dat die plek leeg is, en noemt nooit in welke map (met welk
  * nummer) dat is. De plek zoeken we dus zelf op in wat we al kenden. Elk bestand en elke map heeft wel een eigen nummer, dat bij hernoemen
@@ -22,15 +23,14 @@ export const DROPBOX_FEATURE = "dropbox-v1";
 const WIE = "Dropbox", WORTEL = "/";
 
 registreerKoppeling({
-  id: "dropbox", soort: "bestanden", naam: WIE, site: "https://www.dropbox.com/developers/apps/create", alleenJij: true,
+  id: "dropbox", soort: "bestanden", naam: WIE, app: "dropbox", site: "https://www.dropbox.com/developers/apps/create", alleenJij: true,
   uitleg: "Nieuwe en gewijzigde bestanden uit Dropbox komen vanzelf in je cloud. Bij Dropbox verandert er niets. Je geeft alleen toestemming om te lezen. Van een werkaccount komt je eigen map mee, de teammappen niet.",
   stappen: [
     "Maak bij Dropbox een app: kies Scoped access en Full Dropbox, en geef hem een naam, zoals Eigen Cloud met je eigen naam erachter.",
-    "Plak bij Settings, onder Redirect URIs, het adres voor de app dat hieronder staat en kies Add.",
     "Zet bij Permissions een vinkje bij files.metadata.read en files.content.read, en kies Submit. Doe dit voordat je je aanmeldt.",
-    "Vul de App key en het App secret van Settings hieronder in.",
+    "Kopieer de App key van Settings en plak die hieronder.",
   ],
-  velden: [{ id: "id", naam: "App key" }, { id: "geheim", naam: "App secret", geheim: true }],
+  velden: [{ id: "id", naam: "App key" }],
   hosts: () => [new URL(DROPBOX.basis).hostname, new URL(DROPBOX.inhoud).hostname], kop: (v) => ({ Authorization: `Bearer ${v._toegang}` }),
   oauth: () => ({ aanmelden: DROPBOX.aanmelden, token: DROPBOX.token, extra: { scope: LEZEN, token_access_type: "offline" } }),
   async test(k) {

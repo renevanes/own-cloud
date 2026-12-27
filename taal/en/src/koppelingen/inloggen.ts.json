@@ -1,0 +1,6 @@
+{
+ "Dit duurde te lang. Begin opnieuw.": "This took too long. Start again.",
+ "Je hebt geen toestemming gegeven. Begin opnieuw als je dat wel wilt.": "You did not give permission. Start again if you do want to.",
+ "De dienst kent dit nummer niet, of de app mag nog niet zonder geheim inloggen. Kijk het na bij de dienst.": "The service doesn't know this ID, or the app is not allowed to sign in without a secret yet. Check it at the service.",
+ "Deze code klopt niet of is verlopen. Open de dienst opnieuw voor een nieuwe code.": "This code is wrong or has expired. Open the service again for a new code."
+}

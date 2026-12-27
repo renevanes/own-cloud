@@ -221,6 +221,32 @@ await step("Agenda: een herhalende afspraak van de telefoon blijft herhalen", as
   need(all[0].occurrence_end - all[0].occurrence_start === 54e5, "duur klopt niet");
 });
 
+await step("Agenda: een andere agenda op de telefoon vanzelf naar de cloud, en niet dubbel terug", async () => {
+  // Op "LOCAL" na ruimt Android agenda's op van accounts die er niet zijn; voor de app loopt een Google-agenda verder gelijk.
+  const AG = "content://com.android.calendar", dag = 864e5, start = Math.ceil(Date.now() / 36e5) * 36e5 + dag;
+  sh(`content insert --uri ${q(`${AG}/calendars?caller_is_syncadapter=true&account_name=thuis&account_type=LOCAL`)} --bind account_name:s:thuis --bind account_type:s:LOCAL --bind ownerAccount:s:thuis --bind name:s:Thuisagenda --bind calendar_displayName:s:Thuisagenda --bind calendar_access_level:i:700 --bind sync_events:i:1 --bind visible:i:1 --bind calendar_color:i:255`);
+  const cal = /_id=(\d+)/.exec(rows(`${AG}/calendars`, "_id:account_name", "account_name='thuis'")[0] ?? "")?.[1]; need(cal, "de agenda staat niet op de telefoon");
+  const zet = (titel: string, extra: string) => { sh(`content insert --uri ${AG}/events --bind calendar_id:l:${cal} --bind title:s:${q(titel)} --bind dtstart:l:${start} --bind eventTimezone:s:Europe/Amsterdam ${extra}`); return /_id=(\d+)/.exec(eventRow(titel))![1]; };
+  const tand = zet("Tandarts thuis", `--bind dtend:l:${start + 36e5}`), koor = zet("Koor", "--bind duration:s:P3600S --bind rrule:s:'FREQ=DAILY;COUNT=5'");
+  sh(`content insert --uri ${AG}/exception/${koor} --bind originalInstanceTime:l:${start + dag} --bind eventStatus:i:2`);
+  const inCloud = async (titel: string) => (await events()).filter((x) => x.title === titel);
+  await phoneSection("Agenda"); await flag("calendarIn").click({ force: true });
+  await page.locator("#bijhoudenDlg[open] [name=plek]").first().waitFor(); shot("agendas-kiezen");
+  const lijst = await page.locator("#bijhoudenDlg").innerText(); need(/Thuisagenda/.test(lijst) && !/Eigen Cloud/.test(lijst), "de lijst met agenda's klopt niet: " + lijst);
+  await page.locator("#bijhoudenDlg button.primary").click();
+  await until("afspraak in de cloud", async () => (await inCloud("Tandarts thuis"))[0]?.occurrence_start === start);
+  need((await inCloud("Koor")).length === 4, "de reeks klopt niet: " + (await inCloud("Koor")).length);
+  await until("de app is klaar", async () => { const i = (await info()).calendarIn; return i.last && i.count === 2 && i.agendas === 1 && !i.error; });
+  sh(`content update --uri ${AG}/events/${tand} --bind title:s:${q("Tandarts later")}`); await reopen();
+  await until("wijziging in de cloud", async () => (await inCloud("Tandarts later")).length === 1 && !(await inCloud("Tandarts thuis")).length);
+  sh(`content delete --uri ${AG}/events/${koor}`); await reopen();
+  await until("weg in de cloud", async () => !(await inCloud("Koor")).length);
+  // De agenda Eigen Cloud op de telefoon laat weg wat er al staat.
+  need(rows(`${AG}/events`, "_id:title", "title='Tandarts later' AND deleted=0").length === 1, "de afspraak staat dubbel op de telefoon");
+  await phoneSection("Agenda"); shot("agendas-ophalen"); await flag("calendarIn").click({ force: true });
+  await until("ophalen uit", async () => !(await info()).calendarIn.on);
+});
+
 await step("Contacten: van de cloud naar de telefoon", async () => {
   const foto = (await sharp({ create: { width: 200, height: 200, channels: 3, background: "#3377aa" } }).jpeg().toBuffer()).toString("base64");
   await api("POST", "/api/contacts", { name: "Anna Wolk", email: "anna@elders.test", phone: "+31612345678", foto });
@@ -289,7 +315,7 @@ await step("Contacten: nieuw contact maken in de contacten-app zelf", async () =
 
 await step("Cloud even weg: niets van de telefoon gaat verloren", async () => {
   const start = Math.ceil(Date.now() / 36e5) * 36e5 + 3 * 864e5;
-  await until("vorige ronde klaar", () => !rows("content://com.android.calendar/events", "_id:dirty", "dirty=1").length);
+  await until("vorige ronde klaar", () => !rows("content://com.android.calendar/events", "_id:dirty", `calendar_id=${calendar()} AND dirty=1`).length); // alleen onze agenda: in een andere ruimt de app niets op
   await stopCloud();
   phoneEvent("Zonder verbinding", `--bind dtend:l:${start + 36e5}`, start);
   sh("content insert --uri content://com.android.contacts/raw_contacts --bind account_name:s:'Eigen Cloud' --bind account_type:s:nl.eigencloud.app");

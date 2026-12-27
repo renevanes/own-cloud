@@ -11,7 +11,8 @@ import { fotoVan, MAX_FOTO } from "../contacten/foto.js";
 import { detailsVan, regelsVan } from "../contacten/kaart.js";
 import { DaarWeg } from "../gdrive/lezer.js";
 import { heeft, hrefIn, NS, onder, pad, tekst, vraag as stel, wil, xml, type Xml } from "../davvraag.js";
-import { fout, registreerKoppeling, type Koppeling, type Velden } from "../koppelingen/basis.js";
+import { fout, registreerKoppeling, type Dienst, type Koppeling, type Velden } from "../koppelingen/basis.js";
+import { nextcloudInloggen, nextcloudWeg } from "../koppelingen/nextcloud.js";
 import { registreerLezer, type Plek, type Soort, type Stand, type Stuk, type TaakDaar } from "./lezer.js";
 import { versieVan } from "./versie.js";
 
@@ -108,7 +109,7 @@ async function lees(k: Koppeling, p: { soort: Soort; extern: string; adres: stri
 
 // ───────── De diensten ─────────
 
-interface Dav { id: string; naam: string; /** Zo heet het in een zin, als dat anders is. */ zin?: string; /** Kan ook met bestanden (gdrive/webdav.ts). */ bestanden?: boolean; uitleg?: string; site?: string; stappen: string[]; /** Iemand vult zelf een adres in. */ zelf?: { naam: string; voorbeeld: string; uitleg: string }; hosts?: string[]; agenda: (v: Velden) => string[]; contacten: (v: Velden) => string[]; /** Taken staan bij de agenda's. */ taken?: boolean; gebruiker?: string }
+interface Dav { id: string; naam: string; /** Zo heet het in een zin, als dat anders is. */ zin?: string; /** Kan ook met bestanden (gdrive/webdav.ts). */ bestanden?: boolean; /** Inloggen in de browser in plaats van een app-wachtwoord maken. */ inloggen?: Dienst["inloggen"]; uitleg?: string; site?: string; stappen: string[]; /** Iemand vult zelf een adres in. */ zelf?: { naam: string; voorbeeld: string; uitleg: string }; hosts?: string[]; agenda: (v: Velden) => string[]; contacten: (v: Velden) => string[]; /** Taken staan bij de agenda's. */ taken?: boolean; gebruiker?: string }
 const kaal = (v: Velden) => { try { return new URL(v.adres); } catch { return new URL("https://cloud.voorbeeld.nl/"); } };
 /** Eerst wat iemand invulde, dan de vaste plek waar een server zegt waar het staat, en dan waar Nextcloud en Eigen Cloud het hebben. */
 const zoek = (v: Velden, wat: string) => { const u = kaal(v); return [...new Set([u.pathname === "/" ? "" : u.href, new URL(`/.well-known/${wat}`, u).href, new URL(u.pathname.replace(/\/(?:index\.php|apps|login|settings|remote\.php)(?:\/.*)?$/, "/").replace(/\/?$/, "/remote.php/dav/"), u).href, new URL("/remote.php/dav/", u).href, new URL("/dav/", u).href, u.href].filter(Boolean))]; };
@@ -117,7 +118,7 @@ const WACHTWOORD = "Kopieer het wachtwoord en plak het hieronder.";
 export const DAV: Dav[] = [
   { id: "icloud", naam: "iCloud", site: "https://account.apple.com/", hosts: ["*.icloud.com"], agenda: () => ["https://caldav.icloud.com/"], contacten: () => ["https://contacts.icloud.com/"], gebruiker: "Je Apple-account, meestal je mailadres.",
     stappen: ["Log in op account.apple.com.", "Open Inloggen en beveiliging, en kies App-specifieke wachtwoorden.", "Maak er een met de naam Eigen Cloud.", WACHTWOORD] },
-  { id: "nextcloud", naam: "Nextcloud", taken: true, bestanden: true, agenda: (v) => zoek(v, "caldav"), contacten: (v) => zoek(v, "carddav"), zelf: { naam: "Adres van je Nextcloud", voorbeeld: "https://cloud.voorbeeld.nl", uitleg: "Het adres dat je ook in je browser gebruikt." },
+  { id: "nextcloud", naam: "Nextcloud", taken: true, bestanden: true, inloggen: { velden: ["adres"], begin: nextcloudInloggen, weg: nextcloudWeg }, agenda: (v) => zoek(v, "caldav"), contacten: (v) => zoek(v, "carddav"), zelf: { naam: "Adres van je Nextcloud", voorbeeld: "https://cloud.voorbeeld.nl", uitleg: "Het adres dat je ook in je browser gebruikt." },
     stappen: ["Open je Nextcloud in de browser en ga naar Persoonlijke instellingen, Beveiliging.", "Vul onderaan bij Apparaten en sessies de naam Eigen Cloud in en maak een app-wachtwoord.", WACHTWOORD] },
   { id: "fastmail", naam: "Fastmail", site: "https://app.fastmail.com/settings/security", hosts: ["*.fastmail.com"], agenda: () => ["https://caldav.fastmail.com/"], contacten: () => ["https://carddav.fastmail.com/"],
     stappen: ["Open bij Fastmail de instellingen, en dan Privacy en beveiliging.", "Maak bij App-wachtwoorden een nieuw wachtwoord met toegang tot agenda's en contacten.", WACHTWOORD] },
@@ -140,7 +141,7 @@ async function plekken(k: Koppeling): Promise<Plek[]> {
 
 for (const d of DAV) {
   registreerKoppeling({
-    id: `dav-${d.id}`, soort: "agenda", naam: d.naam, zin: d.zin, alleenJij: true, deels: true, site: d.site, stappen: d.stappen,
+    id: `dav-${d.id}`, soort: "agenda", naam: d.naam, zin: d.zin, alleenJij: true, deels: true, site: d.site, stappen: d.stappen, inloggen: d.inloggen,
     uitleg: d.uitleg ?? (d.bestanden ? "Je agenda's, contacten en taken komen vanzelf in je cloud, en als je wilt ook je bestanden. Bij de dienst verandert er niets." : d.taken ? "Je agenda's, contacten en taken komen vanzelf in je cloud. Bij de dienst verandert er niets." : "Je agenda's en contacten komen vanzelf in je cloud. Bij de dienst verandert er niets."),
     velden: [...(d.zelf ? [{ id: "adres", adres: true, ...d.zelf }] : []), { id: "gebruiker", naam: "Gebruikersnaam", uitleg: d.gebruiker ?? "Meestal je hele mailadres." }, { id: "wachtwoord", naam: "Wachtwoord of app-wachtwoord", geheim: true }],
     hosts: (v) => (d.zelf ? [kaal(v).hostname] : d.hosts!), kop: (v) => ({ Authorization: `Basic ${Buffer.from(`${v.gebruiker}:${v.wachtwoord}`).toString("base64")}` }),

@@ -64,6 +64,10 @@ dt { font-weight: 600; } dd { margin: 0; color: var(--muted); }
 .telefoons img { width: 100%; height: auto; display: block; border-radius: clamp(14px, 1.8vw, 24px); border: 5px solid #101916; background: #101916; }
 .telefoons img:nth-child(2) { position: relative; z-index: 1; width: 112%; margin-left: -6%; box-shadow: 0 24px 50px -20px rgb(0 0 0 / .5); }
 
+.overstap { display: grid; grid-template-columns: minmax(0, .8fr) minmax(0, 1.2fr); gap: clamp(32px, 6vw, 80px); align-items: center; padding-bottom: clamp(56px, 8vw, 104px); }
+.overstap figure { margin: 0; } .overstap img { width: min(100%, 300px); height: auto; display: block; margin-inline: auto; border-radius: 24px; border: 5px solid #101916; background: #101916; }
+.overstap .tekst > p { margin-top: 14px; color: var(--muted); } .overstap .kan { margin-top: 22px; } .overstap .kan div:last-child { border-bottom: 1px solid var(--line); }
+
 .film { background: var(--bg); padding: clamp(48px, 7vw, 88px) 0; }
 .film p { margin-top: 18px; color: var(--muted); }
 video { display: block; width: 100%; height: auto; border-radius: 18px; background: var(--nacht); margin-top: 24px; }
@@ -89,6 +93,8 @@ video.staand { display: none; max-width: 420px; margin-inline: auto; }
 .lees .inleiding { font-size: 1.22rem; line-height: 1.5; margin-top: 18px; color: var(--muted); }
 .lees section { margin-top: 56px; display: grid; gap: 16px; grid-template-columns: minmax(0, 1fr); }
 .lees section h3 { margin-top: 12px; }
+.opblad { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 26px; } .opblad a { padding: 6px 13px; border: 1px solid var(--line); border-radius: 10px; font-size: 15.5px; text-decoration: none; } .opblad a:hover { background: var(--bg); }
+.lees details { border: 1px solid var(--line); border-radius: 14px; padding: 0 18px; } .lees summary { padding: 14px 0; font-weight: 600; cursor: pointer; } .lees details[open] { padding-bottom: 18px; } .lees details .tabel + p { margin-top: 14px; }
 .lees ul { margin: 0; padding-left: 22px; display: grid; gap: 9px; }
 .lees video { margin-top: 0; }
 .rij { margin: 0; } .rij div { display: grid; grid-template-columns: 150px minmax(0, 1fr); gap: 16px; padding: 13px 0; border-top: 1px solid var(--line); }
@@ -119,7 +125,8 @@ thead th { border-top: 0; font-size: 14px; color: var(--muted); font-weight: 500
   html { scroll-padding-top: 16px; }
 }
 @media (max-width: 900px) {
-  .held > .vak, .app-deel, .voet .vak { grid-template-columns: minmax(0, 1fr); }
+  .held > .vak, .app-deel, .overstap, .voet .vak { grid-template-columns: minmax(0, 1fr); }
+  .overstap figure { order: 1; }
 }
 @media (max-width: 620px) {
   .punt, .twee, .bundels { grid-template-columns: minmax(0, 1fr); }
