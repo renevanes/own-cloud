@@ -12,6 +12,7 @@ import { fileURLToPath } from "node:url";
 import { config } from "../config.js";
 import { getSetting, setSetting } from "../db.js";
 import { runtime } from "../cluster/runtime.js";
+import { kanAi } from "../processor.js";
 
 export interface Model {
   id: string; naam: string; versie: string; uitleg: string; repo: string; commit: string; bestand: string; grootte: number; sha256: string;
@@ -141,7 +142,7 @@ async function haalOp(m: Model, taak: NonNullable<typeof bezig>) {
 /** Elke paar seconden: is het gekozen model er nog niet, haal het dan op. Na een andere leider haalt die het zelf. */
 export async function drainModel(nu = Date.now()) {
   if (bezig) return;
-  const m = runtime.isLeader() ? gekozen() : null;
+  const m = runtime.isLeader() && (kanAi() || process.env.EIGEN_AI_MOTOR) ? gekozen() : null;
   opruimen([m, inGebruik()].filter((x) => !!x));
   if (!m || klaar(m) || (fout?.id === m.id && nu - fout.op < OPNIEUW)) return;
   const taak = (bezig = { id: m.id, stop: new AbortController(), bytes: 0, controle: false });

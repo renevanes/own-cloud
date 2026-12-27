@@ -1,5 +1,5 @@
-# Bouwt het server-image en kijkt of alles erin werkt, vóórdat het samengaat: de Node-tests draaien op Ubuntu en zien niet dat er in het image
-# iets ontbreekt. Alleen als de basis of de bouwstenen veranderen.
+# Bouwt het server-image, voor gewone servers en voor ARM (zoals een Raspberry Pi), en kijkt of alles erin werkt, vóórdat het samengaat:
+# de Node-tests draaien op Ubuntu en zien niet dat er in het image iets ontbreekt. Alleen als de basis of de bouwstenen veranderen.
 name: Server-image
 on:
   pull_request:
@@ -12,7 +12,10 @@ concurrency:
   cancel-in-progress: true
 jobs:
   serverbeeld:
-    runs-on: ubuntu-24.04
+    strategy:
+      fail-fast: false
+      matrix: { machine: [ubuntu-24.04, ubuntu-24.04-arm] }
+    runs-on: ${{ matrix.machine }}
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7

@@ -26,7 +26,7 @@ export function spraakStand(eigenaar: boolean) {
 }
 
 /** Haalt het model op als het er nog niet is (elke server die leider wordt, doet dat zelf). */
-export const spraakRonde = () => (runtime.isLeader() ? haalModel() : Promise.resolve());
+export const spraakRonde = () => (runtime.isLeader() && kanHier() ? haalModel() : Promise.resolve());
 export const stopSpraak = stopOphalen;
 
 const bezig = new Set<number>(); let rij: Promise<unknown> = Promise.resolve();
