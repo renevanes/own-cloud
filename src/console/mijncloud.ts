@@ -20,17 +20,16 @@ import { DEFAULT_POLICY, keysFor } from "../cluster/config.js";
 import { portsFor } from "../cluster/firewall.js";
 import { randomKeyHex } from "../cluster/crypto.js";
 import { oudeSchijf } from "../cluster/zelfdeserver.js";
-import { openUitkomst, proefUserData, verpakOpdracht } from "../cluster/herstelproef.js";
 import { makeProvider } from "../cluster/providers.js";
 import { makeStore, type ObjectStore, type StoreConfig } from "../cluster/stores.js";
 import { pickSize } from "./catalog.js";
 import { eigenSleutel, sleutelWerkt } from "./extraopslag.js";
 import { scwKeys } from "./extras.js";
+import { hersteltestKopie, oefen } from "./hersteltest.js";
 import { wissel } from "./wissel.js";
 import type { AdminConfig } from "./vault.js";
 import { type Actie, type Antwoord, type Opties, SLEUTEL, EXTRA, EXTRA_BUCKET, verpakSleutel, slot, openSleutel, metGeduld, inlogbewijs, vraagServer, webserverKlaar, extraConfig, leesExtra, zoekExtra } from "./mijncloud-basis.js";
 
-const PROEF = "herstelproef";
 /** Zo heet de schijf van vóór 'vernieuwen' bij UpCloud, tot 'oude-schijf-weg' hem weghaalt. */
 const OUDE_SCHIJF = oudeSchijf("mijn-cloud");
 const tijd = (ts: number) => new Date(ts).toLocaleString("nl-NL", { timeZone: "Europe/Amsterdam" });
@@ -69,6 +68,8 @@ export async function mijnCloud(actie: Actie, o: Opties): Promise<{ domein: stri
   if (o.noodsleutel && o.noodsleutel.length < 20) throw new Error("NOODSLEUTEL moet minstens 20 tekens hebben: hij opent je back-ups");
   if (o.wachtwoord && o.wachtwoord.length < 16) throw new Error("CLOUD_WACHTWOORD moet minstens 16 tekens hebben: het beschermt ook de sleutel van je back-ups");
   if (o.backup) o = { ...o, backup: scwKeys(o.backup) };
+  // Vraagt niets aan Scaleway en niets aan je servers: het moet ook werken als die weg zijn.
+  if (actie === "hersteltest-upcloud") return hersteltestKopie(o);
   // Wisselen van aanbieder, en alles zolang je cloud bij Scaleway draait: zie wissel.ts.
   if (o.backup) { const r = await wissel(actie, o); if (r) return r; }
   else if (["naar-scaleway", "naar-upcloud", "oude-server-weg", "formaat", "tweede-opslag", "kopie-upcloud", "reserve", "reserve-upcloud", "overname-proef", "reserve-herstarten", "reserve-herstellen", "reserve-vervangen", "reserve-schone-schijf", "hoofd-bijwerken", "adres-volgt", "dns-vergelijken", "opslagsoorten", "pasje-aan", "noodsleutel-aan"].includes(actie)) throw new Error("Zet eerst de secrets SCALEWAY_ACCESS_KEY en SCALEWAY_SECRET_KEY. Hoe je die maakt, staat in MIJN-CLOUD.md.");
@@ -362,35 +363,7 @@ export async function mijnCloud(actie: Actie, o: Opties): Promise<{ domein: stri
       const los = await leesExtra(o, extra);
       if (!los) throw new Error("In de extra back-up ontbreekt de sleutel van je cloud. Kies 'back-up' om hem opnieuw te koppelen.");
       stap(`${o.noodsleutel ? "Je noodsleutel" : "Je wachtwoord"} opent de extra back-up`);
-      const keys = keysFor({ masterKey: los.masterKey });
-      const proefServers = makeProvider("upcloud", { token: o.upcloudToken });
-      const opruimen = async () => { for (const s of await proefServers.list(PROEF)) await proefServers.destroy(s.serverId); };
-      await opruimen();
-      const maat = pickSize(await upc.servers!.fetchSizes(velden, regio), "data");
-      if (!maat) throw new Error("UpCloud heeft geen geschikt formaat voor de server");
-      const id = crypto.randomBytes(6).toString("hex"), token = crypto.randomBytes(32).toString("hex");
-      const opdracht = `proef/${id}.enc`, uitkomst = `proef/${id}-uit.enc`;
-      try {
-        await store.put(opdracht, verpakOpdracht(token, { store: extra, dbKey: keys.db!.toString("hex"), blobKey: keys.blobs!.toString("hex"), uitkomstUrl: store.presignPut!(uitkomst, 7200)! }));
-        await proefServers.create({ cluster: PROEF, nodeId: `p-${id}`, kind: "data", region: regio, size: maat.size,
-          userData: proefUserData({ image: los.c.image.ref ?? "ghcr.io/renevanes/eigen-cloud:latest", opdrachtUrl: store.presignGet(opdracht, 7200), token }) });
-        stap("Tijdelijke server gemaakt");
-        o.log("  Je cloud daar terughalen en elk bestand nakijken");
-        const eind = Date.now() + (o.maxWachtMs ?? 50 * 60_000);
-        let buf: Buffer | null;
-        while (!(buf = await store.getBuffer(uitkomst).catch(() => null))) {
-          if (Date.now() > eind) throw new Error("De tijdelijke server gaf geen uitkomst. Probeer het later opnieuw; je echte cloud is niet veranderd.");
-          await sleep(wacht);
-        }
-        const u = openUitkomst(token, buf);
-        if (!u.ok) throw new Error(`Terughalen uit de extra back-up lukte niet: ${{ database: "de back-up van de gegevens is niet te lezen", bestanden: "er ontbreken bestanden of ze zijn beschadigd", starten: "de app werkt niet met de teruggehaalde gegevens", klaar: "het ging aan het eind mis" }[u.stap]}`); // u.fout kan namen bevatten; dit logboek is openbaar
-        stap(`Gegevens teruggehaald${u.lastTs ? `, bijgewerkt tot ${tijd(u.lastTs)}` : ""}`);
-        stap("Alle bestanden zijn compleet en onbeschadigd");
-        stap("De teruggehaalde cloud start, en je mail, agenda en foto's openen");
-      } finally {
-        await opruimen().then(() => stap("Tijdelijke server weggehaald"), () => o.log("! De tijdelijke server kon niet worden weggehaald. Haal hem weg in UpCloud Hub (de naam begint met herstelproef), want hij kost geld."));
-        for (const k of [opdracht, uitkomst]) await store.delete(k).catch(() => {});
-      }
+      await oefen({ o, velden: { token: o.upcloudToken }, regio, image: los.c.image.ref, masterKey: los.masterKey, bron: extra, wat: "de extra back-up", post: store });
     }
   } finally {
     await opslag.sleutelsWeg(plek.uuid, "beheer").catch(() => o.log("! De tijdelijke opslagsleutel kon niet worden weggehaald; de volgende keer gebeurt dat alsnog."));

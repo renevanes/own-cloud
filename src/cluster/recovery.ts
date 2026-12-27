@@ -9,8 +9,11 @@ import { InArchief, type ObjectStore } from "./stores.js";
 
 export interface BlobProof { total: number; checked: number; bytes: number; missing: number; damaged: number; /** Staat in het archief van de aanbieder: het is er, maar nu niet te lezen. */ archief: number; failures: string[] }
 
-/** Verify every reference from the restored database, including staging and queued outgoing mail. `into`: also keep the files there (a real restore). */
-export async function verifyRestoredBlobs(db: Database.Database, store: ObjectStore, key: Buffer, into?: string): Promise<BlobProof> {
+/**
+ * Verify every reference from the restored database, including staging and queued outgoing mail. `into`: also keep the files there (a real restore).
+ * `tegelijk`: hoeveel bestanden tegelijk; op een server die ook iets anders doet blijft dat één.
+ */
+export async function verifyRestoredBlobs(db: Database.Database, store: ObjectStore, key: Buffer, into?: string, tegelijk = 1): Promise<BlobProof> {
   const proof: BlobProof = { total: 0, checked: 0, bytes: 0, missing: 0, damaged: 0, archief: 0, failures: [] };
   const seen = new Set<string>();
   const wacht = db.prepare("SELECT 1 FROM sqlite_master WHERE type='table' AND name='mail_wacht'").get() ? "UNION ALL SELECT raw_path, size, NULL, 0 FROM mail_wacht" : ""; // staat niet in een oudere back-up
@@ -24,16 +27,14 @@ export async function verifyRestoredBlobs(db: Database.Database, store: ObjectSt
     UNION ALL SELECT path, size, sha256, 0 FROM kluis_delen
     UNION ALL SELECT path, size, sha256, 0 FROM appbackup_delen
     UNION ALL SELECT path, size, sha256, 0 FROM file_versions
-    UNION ALL SELECT path, size, sha256, 0 FROM import_chunks`).iterate() as Iterable<{ p: string; size: number | null; hash: string | null; thumbnail: number }>;
-  for (const r of rows) {
-    if (seen.has(r.p)) continue;
-    seen.add(r.p); proof.total++;
+    UNION ALL SELECT path, size, sha256, 0 FROM import_chunks`).iterate() as IterableIterator<{ p: string; size: number | null; hash: string | null; thumbnail: number }>;
+  const een = async (r: { p: string; size: number | null; hash: string | null; thumbnail: number }, poging = 1): Promise<void> => {
     if (!r.p || r.p.startsWith("/") || r.p.split(/[\\/]/).includes("..")) {
-      proof.damaged++; if (proof.failures.length < 20) proof.failures.push("Ongeldig bestandspad"); continue;
+      proof.damaged++; if (proof.failures.length < 20) proof.failures.push("Ongeldig bestandspad"); return;
     }
     try {
       const stream = await store.get(`blobs/${r.p}`);
-      if (!stream) { proof.missing++; if (proof.failures.length < 20) proof.failures.push(`Ontbreekt: ${r.p}`); continue; }
+      if (!stream) { proof.missing++; if (proof.failures.length < 20) proof.failures.push(`Ontbreekt: ${r.p}`); return; }
       const hash = crypto.createHash("sha256"); let bytes = 0;
       const count = (chunk: Buffer) => { hash.update(chunk); bytes += chunk.length; };
       if (into) {
@@ -45,9 +46,18 @@ export async function verifyRestoredBlobs(db: Database.Database, store: ObjectSt
       if ((r.size !== null && bytes !== r.size) || (expected && hash.digest("hex") !== expected)) throw new Error("Inhoud of grootte klopt niet");
       proof.checked++; proof.bytes += bytes;
     } catch (e) {
-      if (e instanceof InArchief) { proof.archief++; continue; }
+      if (e instanceof InArchief) { proof.archief++; return; }
+      // Eén haperende verbinding op tienduizenden bestanden is geen kapotte back-up; wat echt beschadigd is, blijft dat.
+      if (poging < 3) { await new Promise((k) => setTimeout(k, 500 * poging)); return een(r, poging + 1); }
       proof.damaged++; if (proof.failures.length < 20) proof.failures.push(`Beschadigd: ${r.p}`);
     }
-  }
+  };
+  await Promise.all(Array.from({ length: tegelijk }, async () => {
+    for (let n = rows.next(); !n.done; n = rows.next()) {
+      if (seen.has(n.value.p)) continue;
+      seen.add(n.value.p); proof.total++;
+      await een(n.value);
+    }
+  }));
   return proof;
 }

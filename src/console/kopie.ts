@@ -13,7 +13,8 @@ import { SLEUTEL, verpakSleutel, type Antwoord } from "./mijncloud-basis.js";
 
 /** Begint met de aanbieder, voor de kosten in de app; 'tweede-opslag' laat deze staan. */
 export const KOPIE = "upcloud-kopie";
-const BUCKET = "mijn-cloud-kopie", GEBRUIKER = "kopie";
+export const KOPIE_BUCKET = "mijn-cloud-kopie";
+const GEBRUIKER = "kopie";
 
 export async function koppelKopie(x: {
   c: AdminConfig; masterKey: string; wachtwoord: string; velden: Record<string, string>; naam: string; url?: (adres: string) => string;
@@ -26,8 +27,8 @@ export async function koppelKopie(x: {
     const opslag = new UpCloudOpslag(x.velden, x.wachtMs);
     log("  Opslag klaarzetten bij UpCloud (nieuwe opslag kan een halfuur duren)");
     const p = await opslag.zorgVoor(x.naam);
-    const nieuw: StoreConfig = { name: KOPIE, type: "s3", purpose: "backup", country: p.land, endpoint: (x.url ?? ((a) => `https://${a}`))(p.adres), region: p.regio, bucket: BUCKET, ...(await opslag.nieuweSleutel(p.uuid, GEBRUIKER)) };
-    await opslag.zorgVoorBucket(p.uuid, BUCKET);
+    const nieuw: StoreConfig = { name: KOPIE, type: "s3", purpose: "backup", country: p.land, endpoint: (x.url ?? ((a) => `https://${a}`))(p.adres), region: p.regio, bucket: KOPIE_BUCKET, ...(await opslag.nieuweSleutel(p.uuid, GEBRUIKER)) };
+    await opslag.zorgVoorBucket(p.uuid, KOPIE_BUCKET);
     if (!(await sleutelWerkt(nieuw, x.wachtMs, 24))) throw new Error("De opslag bij UpCloud werkt nog niet; er is niets veranderd. Probeer het over een paar minuten opnieuw.");
     for (const s of await prepareStore(nieuw)) if (!s.ok) log(`! ${s.label}: niet gelukt; de opslag werkt wel`);
     kopie = nieuw;

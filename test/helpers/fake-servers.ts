@@ -6,7 +6,7 @@ import http from "node:http";
 
 export type FakeCall = { method: string; path: string; auth: string; body: any };
 
-export function fakeServers(token = "dienst-token", extra: { bucket?: (naam: string) => void; proefaccount?: boolean; vernieuwFaalt?: () => boolean } = {}) {
+export function fakeServers(token = "dienst-token", extra: { bucket?: (naam: string) => void; bucketWeg?: (naam: string) => void; proefaccount?: boolean; vernieuwFaalt?: () => boolean } = {}) {
   const calls: FakeCall[] = [];
   let n = 100;
   const hz = new Map<string, any>();
@@ -43,6 +43,7 @@ export function fakeServers(token = "dienst-token", extra: { bucket?: (naam: str
     }
     if (soort === "buckets") {
       if (c.method === "GET") return [200, d.buckets.map((name: string) => ({ name }))];
+      if (c.method === "DELETE") { d.buckets = d.buckets.filter((b: string) => b !== naam); extra.bucketWeg?.(naam); return [204, null]; } // met alles erin
       d.buckets.push(c.body.name); extra.bucket?.(c.body.name);
       return [201, { name: c.body.name }];
     }

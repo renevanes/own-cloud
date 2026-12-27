@@ -11,6 +11,8 @@ interface Dienst { uuid: string; name: string; region: string; operational_state
 /** Voorkeur: Frankfurt (dicht bij Amsterdam, maar een ander land), daarna de andere regio's in de EU. */
 const REGIOS: [string, string][] = [["europe-2", "DE"], ["europe-1", "FI"], ["europe-3", "SE"], ["europe-4", "DK"]];
 const BELEID = "ECSS3FullAccess";
+/** Voor een sleutel die niets kan veranderen of wissen. */
+export const ALLEEN_LEZEN = "ECSS3ReadOnlyAccess";
 
 export class UpCloudOpslag {
   private base: string;
@@ -70,13 +72,18 @@ export class UpCloudOpslag {
     await this.call("POST", `/${uuid}/buckets`, { name: naam });
   }
 
-  /** Gebruiker met volledige toegang tot deze instantie en één verse sleutel; eerdere sleutels van die gebruiker vervallen. */
-  async nieuweSleutel(uuid: string, gebruiker: string): Promise<{ accessKey: string; secretKey: string }> {
+  /** Verwijdert de bucket met alles wat erin staat. */
+  async bucketWeg(uuid: string, naam: string) {
+    if (await this.heeftBucket(uuid, naam)) await this.call("DELETE", `/${uuid}/buckets/${encodeURIComponent(naam)}`, undefined, [404]);
+  }
+
+  /** Gebruiker met toegang tot deze instantie (volledig, tenzij `recht` minder zegt) en één verse sleutel; eerdere sleutels van die gebruiker vervallen. */
+  async nieuweSleutel(uuid: string, gebruiker: string, recht = BELEID): Promise<{ accessKey: string; secretKey: string }> {
     const pad = `/${uuid}/users/${gebruiker}`;
     const { status } = await this.call("GET", pad, undefined, [404]);
     if (status === 404) await this.call("POST", `/${uuid}/users`, { username: gebruiker });
     const { json: beleid } = await this.call("GET", `${pad}/policies`);
-    if (!(beleid as { name: string }[]).some((p) => p.name === BELEID)) await this.call("POST", `${pad}/policies`, { name: BELEID });
+    if (!(beleid as { name: string }[]).some((p) => p.name === recht)) await this.call("POST", `${pad}/policies`, { name: recht });
     await this.sleutelsWeg(uuid, gebruiker);
     const { json: k } = await this.call("POST", `${pad}/access-keys`);
     return { accessKey: k.access_key_id, secretKey: k.secret_access_key };

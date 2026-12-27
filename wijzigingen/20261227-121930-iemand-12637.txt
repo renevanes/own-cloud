@@ -1,0 +1,2 @@
+Je kunt nu oefenen of je cloud terugkomt uit alleen de kopie bij UpCloud. Er verandert niets aan je echte cloud.
+Haal je een back-up terug om in te kijken, dan maakt die kopie geen verbinding meer met je gekoppelde diensten.
