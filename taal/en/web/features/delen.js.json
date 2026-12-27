@@ -14,6 +14,9 @@
  "Er is nog niemand anders in je cloud.{0}": "There is nobody else in your cloud yet.{0}",
  "Iemand toevoegen": "Add someone",
  "Delen met een link": "Share with a link",
+ "andere cloud, {0}": "other cloud, {0}",
+ "Delen met iemand": "Share with someone",
+ "Iemand met een andere cloud": "Someone with another cloud",
  "Tot {0}": "Until {0}",
  "Met wachtwoord,": "With password,",
  "{0} keer geopend": "opened {0} times",
@@ -44,8 +47,5 @@
  "Hoe lang werkt de link?": "How long does the link work?",
  "Een regel van je cloud of je groep staat dit niet toe.": "A rule of your cloud or your group does not allow this.",
  "Nodig iemand van buiten uit": "Invite someone from outside",
- ", tot en met {0}": ", until {0}",
- "andere cloud, {0}": "other cloud, {0}",
- "Delen met iemand": "Share with someone",
- "Iemand met een andere cloud": "Someone with another cloud"
+ ", tot en met {0}": ", until {0}"
 }

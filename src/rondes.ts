@@ -65,6 +65,7 @@ export function vasteRondes(app: FastifyInstance) {
   elke(app, 10 * SEC, "automatisch", () => automatischRonde());
   elke(app, 10 * SEC, "nieuwsbrieven", () => leesNieuwsbrieven());
   elke(app, 10 * SEC, "import", () => drainImports());
+  elke(app, 10 * SEC, "andere clouds", () => verbondenRonde());
   elke(app, 10 * SEC, "fotoverwerking", () => zwaarRonde("fototekst", () => drainMedia()));
   elke(app, 10 * SEC, "scans", () => zwaarRonde("scans", () => drainScans()));
   elke(app, 10 * SEC, "documenten", () => zwaarRonde("documenten", () => drainDocumenten()));
@@ -73,7 +74,6 @@ export function vasteRondes(app: FastifyInstance) {
   elke(app, 15 * SEC, "meldingen", () => meldRonde());
   elke(app, 15 * SEC, "erbij in iets gedeelds", () => erbijRonde());
   elke(app, 15 * SEC, "einde van delen", () => eindeRonde());
-  elke(app, 10 * SEC, "andere clouds", () => verbondenRonde());
   elke(app, 15 * SEC, "inkoop", () => drainInkoop());
   elke(app, 15 * SEC, "papieren", () => drainPapieren());
   elke(app, 30 * SEC, "bijhouden", () => bijhoudenRonde());

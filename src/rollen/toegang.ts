@@ -20,14 +20,14 @@ import { alleKoppelingen } from "../koppelingen/index.js";
 import { sleutelsVan } from "../platform/sleutels.js";
 import { haalWeg, rechtenVan, vanMij } from "../apps/index.js";
 import { postvak, postvakkenVan } from "../postvakken/toegang.js";
+import { vergeet } from "../verbonden/mensen.js";
+import { bijSchaduw, mens } from "../verbonden/schaduw.js";
 import { vertaalBericht } from "../taal/berichten.js";
 import { taalVan } from "../taal/index.js";
 import { gast } from "../groepen/index.js";
 import { ROLLEN, requireRecht, rolVan, rollenDicht, zetRol, type Rol } from "./index.js";
 import { csv } from "../werk/basis.js";
 import { HEET, MAX_REGELS, lees, schrijf, type Groep } from "./logboek.js";
-import { vergeet } from "../verbonden/mensen.js";
-import { bijSchaduw, mens } from "../verbonden/schaduw.js";
 import { linksOn } from "../bestanden/linksaan.js";
 import { trekIn, type Pagina } from "../klantpagina/opslag.js";
 
@@ -105,19 +105,20 @@ export function toegangRoutes(app: FastifyInstance) {
   app.delete<{ Params: { soort: string; id: string } }>("/api/toegang/:soort/:id", { preHandler: requireOwner }, async (req, reply) => {
     const { soort, id } = req.params, me = uid(req);
     let van: number | undefined, detail = soort;
-    if (soort === "delen") { const s = stopEen(id); if (s) { van = s.owner_id; detail = s.kind; const m = bijSchaduw(van); if (m) van = m.user_id; } }
-    else if (soort === "clouds") { const m = mens(id); if (m) { van = m.user_id; vergeet(m); } }
+    if (soort === "delen") { const s = stopEen(id); if (s) { van = s.owner_id; detail = s.kind; } }
     else if (soort === "keuken") van = ontkoppel(id)?.door;
     else if (soort === "nabestaande") { const n = opId(id); if (n?.vanaf) { stopNabestaande(n); van = n.user_id; } }
     else if (soort === "boeken") van = db.prepare("UPDATE boekingspaginas SET aan = 0 WHERE id = ? AND aan = 1 RETURNING user_id").pluck().get(id) as number | undefined;
     else if (soort === "vragen") van = db.prepare("UPDATE vragenlijsten SET token = NULL, link_tot = NULL WHERE id = ? AND token IS NOT NULL RETURNING user_id").pluck().get(id) as number | undefined;
     else if (soort === "klantpagina") { const p = db.prepare("SELECT * FROM klant_paginas WHERE id = ? AND token_hash IS NOT NULL").get(id) as Pagina | undefined; if (p) { trekIn(p); van = p.user_id; } }
     else if (soort === "meekijken") van = stopId(id);
+    else if (soort === "clouds") { const m = mens(id); if (m) { van = m.user_id; vergeet(m); } }
     else if (soort === "apps") { van = db.prepare("SELECT user_id FROM apps WHERE id = ?").pluck().get(id) as number | undefined; if (van !== undefined) haalWeg(id); }
     else if (soort === "koppelingen") van = db.prepare("DELETE FROM koppelingen WHERE id = ? RETURNING user_id").pluck().get(id) as number | undefined;
     else if (soort === "sleutels") van = db.prepare("DELETE FROM koppelsleutels WHERE id = ? RETURNING user_id").pluck().get(id) as number | undefined;
     else if (Object.hasOwn(LINKS, soort)) van = db.prepare(`DELETE FROM ${LINKS[soort as keyof typeof LINKS]} WHERE id = ? RETURNING user_id`).pluck().get(id) as number | undefined;
     if (van === undefined) return reply.code(404).send({ error: "Dit is al ingetrokken" });
+    van = bijSchaduw(van)?.user_id ?? van; // deelde iemand uit een andere cloud het, dan gaat het om degene hier die hem kent
     schrijf(me, { soort: "ingetrokken", over: van, detail });
     if (van !== me) meld(van, "delen.ingetrokken", { eigen: true, titel: "De eigenaar van de cloud stopte iets wat jij deelde", tekst: "Bij Samen zie je wat je nog deelt.", link: "instellingen/delen" });
     return { ok: true };

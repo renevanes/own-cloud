@@ -17,5 +17,7 @@
  "Deze link werkt niet meer. Vraag om een nieuwe.": "This link no longer works. Ask for a new one.",
  "De andere cloud kan jouw cloud niet bereiken. Controleer of je cloud via internet te openen is.": "The other cloud can't reach your cloud. Check that your cloud can be opened over the internet.",
  "Kennismaken lukte niet. Probeer het later opnieuw.": "Connecting did not work. Try again later.",
- "Op het nieuwe adres staat een andere sleutel": "The new address has a different key"
+ "Op het nieuwe adres staat een andere sleutel": "The new address has a different key",
+ "Kennisgemaakt met een andere cloud": "Connected with another cloud",
+ "Verbinding met een andere cloud verbroken": "Disconnected from another cloud"
 }

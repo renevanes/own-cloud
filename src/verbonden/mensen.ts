@@ -16,7 +16,7 @@ import { stopEen } from "../delen/einde.js";
 import type { SharedKind } from "../delen/toegang.js";
 import { gast } from "../groepen/index.js";
 import { registreerSoort } from "../meldingen/soorten.js";
-import { schrijf } from "../rollen/logboek.js";
+import { logSoorten, schrijf } from "../rollen/logboek.js";
 import { deleteUserData, getUser, OWNER_ID, sha256 } from "../users.js";
 import { bijHost, stuur, veiligAdres } from "../veiligophalen.js";
 import { registreerVertrek } from "../vertrek/index.js";
@@ -27,6 +27,7 @@ import { Daar, eigenHost, fout, hostVan, ontdek, vraag, vraagMens, zorgHost } fr
 
 export const VERBONDEN_FEATURE = "clouds-delen-v1";
 FEATURES.push(VERBONDEN_FEATURE);
+logSoorten("mensen", { "cloud-bij": "Kennisgemaakt met een andere cloud", "cloud-weg": "Verbinding met een andere cloud verbroken" });
 export const REGEL = "delen-clouds";
 registreerInstelling({ id: REGEL, naam: "Delen met andere clouds", uitleg: "Agenda's en takenlijsten delen met iemand die een eigen cloud heeft. Staat dit uit, dan stopt ook wat er al gedeeld is, tot je het weer aanzet.", soort: "aan", vak: "delen", standaard: true, strengst: (a, b) => a && b, alleenBeheer: true });
 registreerSoort({ id: "delen.clouds", onderdeel: "delen", naam: "Delen met andere clouds", uitleg: "Iemand met een eigen cloud leerde je kennen, deelt iets met je, doet mee of stopt.", standaard: { telefoon: false, computer: false, belang: "stil" }, doen: ["Kijk bij Andere clouds wat er gedeeld is.", "Klopt er iets niet, verwijder diegene daar dan."], knop: "Andere clouds openen", naar: "instellingen/verbonden" });

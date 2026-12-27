@@ -37,11 +37,11 @@ export async function enqueueMail(mail: OutgoingMail, userId: number, operationK
   const from = senderFor(userId, mail.van).from;
   const messageId = `<${crypto.randomUUID()}@${config.hostname}>`;
   const raw = await boundedWork("mail-compose", 2, () => compose(mail, from, messageId));
-  return enqueuePrepared(raw, { from, to: mail.to, cc: mail.cc, subject: mail.subject, auto: mail.auto, by: mail.by !== userId ? mail.by : undefined }, recipients, messageId, userId, hash, mail.sendAt);
+  return enqueuePrepared(raw, { from, to: mail.to, cc: mail.cc, subject: mail.subject, auto: mail.auto, by: mail.by !== userId ? mail.by : undefined, voor: mail.voor }, recipients, messageId, userId, hash, mail.sendAt);
 }
 
 /** Een kant-en-klaar bericht (bijvoorbeeld uit een mailprogramma) in het postvak uit zetten. */
-export async function enqueuePrepared(raw: Buffer, summary: { from: string; to: string[]; cc?: string[]; subject: string; auto?: boolean; by?: number }, rcpts: string[], messageId: string, userId: number, hash = crypto.createHash("sha256").update(crypto.randomUUID()).digest("hex"), sendAt = 0) {
+export async function enqueuePrepared(raw: Buffer, summary: { from: string; to: string[]; cc?: string[]; subject: string; auto?: boolean; by?: number; voor?: OutgoingMail["voor"] }, rcpts: string[], messageId: string, userId: number, hash = crypto.createHash("sha256").update(crypto.randomUUID()).digest("hex"), sendAt = 0) {
   const recipients = [...new Set(rcpts.map(address))];
   if (!recipients.length || recipients.length > 100) throw Object.assign(new Error("Kies tussen 1 en 100 ontvangers"), { statusCode: 400 });
   if (raw.length > config.maxMessageBytes) throw Object.assign(new Error("Bericht is te groot"), { statusCode: 413 });
@@ -113,6 +113,8 @@ export async function processOutbox(id: string) {
     let sentId = row.sent_id;
     if (!info.auto && all.some((x) => x.status === "sent") && !sentId) sentId = await storeRawMessage(raw, { folder: "sent", isRead: true, userId: row.user_id });
     if (info.by && sentId && !row.sent_id) db.prepare("INSERT OR IGNORE INTO mail_sent_by (message_id, user_id) VALUES (?,?)").run(sentId, info.by);
+    // Verstuurd is verstuurd: terughalen kan niet meer, dus de tekst hoeft er geen tweede keer te staan.
+    if (status === "sent") db.prepare("UPDATE mail_outbox SET mail=json_remove(mail,'$.voor') WHERE id=? AND json_type(mail,'$.voor') IS NOT NULL").run(id);
     db.prepare("UPDATE mail_outbox SET status=?,sent_id=COALESCE(sent_id,?),updated=?,next_attempt=? WHERE id=?")
       .run(status, sentId, Date.now(), Date.now() + Math.min(6 * 3600e3, 30_000 * 2 ** Math.min(row.attempts, 10)), id);
   }));
@@ -129,7 +131,7 @@ export async function drainOutbox() {
 export function outboxRoutes(app: FastifyInstance) {
   app.addHook("preHandler", requireAuth);
   app.get("/api/mail/outbox", async (req) => db.prepare("SELECT id,status,created,updated,attempts,error,sent_id,mail,CASE WHEN status='queued' AND attempts=0 THEN next_attempt ELSE 0 END AS sendAt FROM mail_outbox WHERE user_id=? ORDER BY created DESC LIMIT 100").all(uid(req))
-    .map((r: any) => ({ ...r, mail: JSON.parse(r.mail), deliveries: db.prepare("SELECT address,status,error FROM mail_delivery WHERE outbox_id=?").all(r.id) })));
+    .map((r: any) => ({ ...r, mail: { ...JSON.parse(r.mail), voor: undefined }, deliveries: db.prepare("SELECT address,status,error FROM mail_delivery WHERE outbox_id=?").all(r.id) })));
   app.post<{ Params: { id: string } }>("/api/mail/outbox/:id/retry", async (req, reply) => {
     const row = db.prepare("SELECT * FROM mail_outbox WHERE id=? AND user_id=?").get(req.params.id, uid(req)) as Outbox | undefined;
     if (!row) return reply.code(404).send({ error: "Niet gevonden" });
@@ -165,8 +167,9 @@ export function outboxRoutes(app: FastifyInstance) {
     const to = list(m.to), cc = list(m.cc), shown = new Set([...to, ...cc].map(address));
     const bcc = (db.prepare("SELECT address FROM mail_delivery WHERE outbox_id=?").pluck().all(row.id) as string[]).filter((a) => !shown.has(a));
     const original = m.inReplyTo ? db.prepare("SELECT id FROM messages WHERE message_id=? AND user_id=?").pluck().get(m.inReplyTo, me) as number | undefined : undefined;
-    const mail = { to, cc, bcc, subject: m.subject ?? "", text: (m.text ?? "").replace(/\n$/, ""), ...(typeof m.html === "string" ? { html: m.html } : {}), ...(original ? { replyToId: original } : {}), ...(me !== person ? { postvak: me } : {}),
-      attachments: m.attachments.map((a) => ({ filename: a.filename ?? "bijlage", contentType: a.contentType, base64: a.content.toString("base64") })) };
+    const voor = (JSON.parse(row.mail) as { voor?: OutgoingMail["voor"] }).voor, tekst = voor ?? { text: (m.text ?? "").replace(/\n$/, ""), html: typeof m.html === "string" ? m.html : undefined };
+    const mail = { to, cc, bcc, subject: m.subject ?? "", text: tekst.text, ...(tekst.html === undefined ? {} : { html: tekst.html }), ...(voor ? { ondertekening: true } : {}), ...(original ? { replyToId: original } : {}), ...(me !== person ? { postvak: me } : {}),
+      attachments: m.attachments.filter((a) => !voor || a.cid !== voor.cid).map((a) => ({ filename: a.filename ?? "bijlage", contentType: a.contentType, base64: a.content.toString("base64") })) };
     const id = crypto.randomUUID(), updated = Date.now(), json = JSON.stringify(mail);
     const release = reserveSpace(person, Buffer.byteLength(json));
     try {

@@ -178,6 +178,12 @@ export function bewaakRonde(now = Date.now()) {
   if (now - laatsteDagen >= UUR) { bewaarDagen(); laatsteDagen = now; }
 }
 
+/** Zoveel geheugen (MB) was op deze server de laatste twee dagen bijna altijd genoeg. */
+export function geheugenInGebruik(): number {
+  const l = (punten.length ? punten : minuten).map((p) => p.mem).sort((a, b) => a - b);
+  return ((l.length ? l[Math.floor((l.length - 1) * 0.9)] : 100 * (1 - os.freemem() / os.totalmem())) / 100) * (os.totalmem() / 1024 ** 2);
+}
+
 // ───────── Voor Gezondheid ─────────
 
 /** Dagen tot de schijf vol is als het zo doorgaat, of null (te weinig gemeten, of hij groeit niet). */

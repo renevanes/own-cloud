@@ -3,5 +3,7 @@
  "Schrijf eerst je afwezigheidsbericht": "Write your out-of-office message first",
  "Kies een einddatum die nog moet komen": "Choose an end date that is still to come",
  "De einddatum ligt vóór de begindatum": "The end date is before the start date",
- "Kies een periode van hooguit een jaar": "Choose a period of at most one year"
+ "Kies een periode van hooguit een jaar": "Choose a period of at most one year",
+ "Je cloud heeft geen ondertekening van het bedrijf": "Your cloud has no company signature",
+ "Deze ondertekening staat vast voor iedereen": "This signature is fixed for everyone"
 }
