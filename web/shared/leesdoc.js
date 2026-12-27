@@ -86,7 +86,7 @@ const LETTER = { amp: "&", lt: "<", gt: ">", quot: '"', apos: "'" };
 const ontcijfer = (s) => s.replace(/&(?:#x([\da-f]{1,6})|#(\d{1,7})|(\w{2,4}));/gi, (h, x, d, n) => { if (n) return LETTER[n] ?? h; const c = x ? parseInt(x, 16) : Number(d); return c > 0 && c < 0x110000 ? String.fromCodePoint(c) : ""; });
 /** Loopt door de XML: begin(naam, attr), eind(naam) en tekst(t). De namen zijn zonder voorvoegsel, attr("style-name") ook. */
 function xml(bron, { begin, eind, tekst }) {
-  for (const [, dicht, naam, rest, leeg, los] of bron.matchAll(/<!--[\s\S]*?-->|<[?!][^<>]*>|<(\/?)([\w:.-]+)((?:[^<>"']|"[^"<]*"|'[^'<]*')*?)(\/?)>|([^<]+)/g)) {
+  for (const [, dicht, naam, rest, leeg, los] of bron.matchAll(/<!--[\s\S]*?(?:-->|$)|<[?!][^<>]*>|<(\/?)([\w:.-]+)(?![\w:.-])((?:[^<>"']|"[^"<]*"|'[^'<]*')*?)(\/?)>|([^<]+)/g)) {
     if (los !== undefined) { tekst?.(ontcijfer(los)); continue; } if (!naam) continue;
     const kort = naam.slice(naam.indexOf(":") + 1); if (dicht) { eind?.(kort); continue; }
     begin?.(kort, (a) => { const m = new RegExp(`(?:^|\\s|:)${a}\\s*=\\s*(?:"([^"]*)"|'([^']*)')`).exec(rest); return m ? ontcijfer(m[1] ?? m[2]) : ""; }); if (leeg) eind?.(kort);

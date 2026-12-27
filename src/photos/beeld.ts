@@ -71,6 +71,9 @@ function kleuren(img: Sharp, r: Recept): Sharp {
 
 // ───────── Lezen en omzetten ─────────
 
+/** Voor ffmpeg: alleen echte foto's en films, en niets van het internet. Een afspeellijst die zich als film voordoet verwijst naar andere bestanden. */
+export const ALLEEN_BEELD = ["-protocol_whitelist", "file", "-format_whitelist", "mov,matroska,avi,mpegts,mpeg,mpegvideo,asf,ogg,flv,h264,hevc,m4v,mjpeg,gif,image2,tiff_pipe,jpeg_pipe,png_pipe,webp_pipe,bmp_pipe"];
+
 /**
  * Geeft een foto rechtop aan `werk`. HEIC (iPhone en veel Samsungs) kan sharp niet lezen; dat gaat via heif-convert, dat de foto
  * ook meteen rechtop zet. Wat dan nog niet lukt (een raw-foto), proberen we met ffmpeg.
@@ -87,7 +90,7 @@ export async function metFoto<T>(bron: string, werk: (maak: () => Sharp) => Prom
       const eerste = fs.existsSync(los) ? los : path.join(map, "foto-1.jpg");
       return await werk(() => open(eerste));
     }
-    await run("ffmpeg", ["-nostdin", "-y", "-loglevel", "error", "-i", bron, "-threads", "1", "-frames:v", "1", los], { timeout: 60_000 });
+    await run("ffmpeg", ["-nostdin", "-y", "-loglevel", "error", ...ALLEEN_BEELD, "-i", bron, "-threads", "1", "-frames:v", "1", los], { timeout: 60_000 });
     return await werk(() => open(los).rotate());
   } finally { await fs.promises.rm(map, { recursive: true, force: true }); }
 }
@@ -197,7 +200,7 @@ export async function schoneVideo(p: FotoRij): Promise<string | null> {
   const bron = await ensureLocal(p.path); if (!bron) return null;
   const ext = path.extname(p.path).toLowerCase();
   return bewaard(`${p.sha256}-schoon${ext}`, async (doel) => {
-    await run("ffmpeg", ["-nostdin", "-y", "-loglevel", "error", "-i", bron, "-map", "0:v:0", "-map", "0:a?", "-map_metadata", "-1", "-c", "copy", ...([".mp4", ".mov", ".m4v", ".3gp"].includes(ext) ? ["-movflags", "+faststart"] : []), doel], { timeout: 10 * 60_000 });
+    await run("ffmpeg", ["-nostdin", "-y", "-loglevel", "error", ...ALLEEN_BEELD, "-i", bron, "-map", "0:v:0", "-map", "0:a?", "-map_metadata", "-1", "-c", "copy", ...([".mp4", ".mov", ".m4v", ".3gp"].includes(ext) ? ["-movflags", "+faststart"] : []), doel], { timeout: 10 * 60_000 });
   }, 1).catch(() => { throw Object.assign(new Error("Deze video kan niet gedeeld worden."), { statusCode: 415 }); });
 }
 

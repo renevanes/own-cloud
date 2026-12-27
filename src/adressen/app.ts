@@ -15,6 +15,7 @@ import { parseFreeName } from "./labels.js";
 import { RateLimit } from "../broker/codes.js";
 import { NAMESERVERS } from "../broker/config.js";
 import { ApiError } from "../broker/aanroep.js";
+import { rewriteUrl } from "../weg.js";
 
 export class AdresError extends Error {
   constructor(readonly status: number, message: string) { super(message); }
@@ -183,7 +184,7 @@ export interface Adressen { app: ReturnType<typeof Fastify>; ctx: AdresCtx; clos
 export async function createAdressen(cfg: AdresConfig): Promise<Adressen> {
   const db = openAdresDb(cfg.dataDir);
   const ctx: AdresCtx = { cfg, db, desec: new CentralDesec(cfg.desec), providers: new ProviderList(cfg.listUrl, cfg.listCacheMs, cfg.lokaal) };
-  const app = Fastify({ logger: false, trustProxy: cfg.trustProxy, bodyLimit: 16 * 1024 });
+  const app = Fastify({ rewriteUrl, logger: false, trustProxy: cfg.trustProxy, bodyLimit: 16 * 1024 });
 
   // De handtekening gaat over de body zoals verstuurd: die bewaren we naast de geparste JSON.
   app.removeContentTypeParser("application/json");

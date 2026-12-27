@@ -3,6 +3,7 @@ import type { FastifyInstance, FastifyRequest } from "fastify";
 import { object, string } from "../apiContract.js";
 import { passwordHashOf, requireOwner, uid, verifyPassword } from "../auth.js";
 import { config } from "../config.js";
+import { visitorKey } from "../net.js";
 import { schijfmeter } from "../schijfruimte.js";
 import { secondFactor } from "../security/account.js";
 import { noteer } from "../security/logboek.js";
@@ -88,8 +89,8 @@ export function eigenServerRoutes(app: FastifyInstance, kern: () => ClusterServi
   });
 
   // ── Voor de machine zelf: zonder inloggen, met de code ──
-  const code = (req: FastifyRequest) => { checkRateLimit(`aansluiten:${req.ip}`, 300); return bijCode(klaarSvc(), req.headers["x-code"]); };
-  const opslagCode = (req: FastifyRequest) => { checkRateLimit(`aansluiten:${req.ip}`, 300); return opslagBijCode(klaarSvc(), req.headers["x-code"]); };
+  const code = (req: FastifyRequest) => { checkRateLimit(`aansluiten:${visitorKey(req.ip)}`, 300); return bijCode(klaarSvc(), req.headers["x-code"]); };
+  const opslagCode = (req: FastifyRequest) => { checkRateLimit(`aansluiten:${visitorKey(req.ip)}`, 300); return opslagBijCode(klaarSvc(), req.headers["x-code"]); };
   const t = (s: string) => vertaalBericht(taalVoor(OWNER_ID), s, { los: true });
 
   app.get("/api/aansluiten", async (req, reply) => {

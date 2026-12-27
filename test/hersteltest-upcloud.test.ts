@@ -111,7 +111,7 @@ test("je cloud komt terug uit alleen de kopie bij UpCloud", { timeout: 180_000 }
     const tekst = r.gezondheid!.join("\n");
     assert.match(tekst, new RegExp(`stand ${lastSeq(db)},`)); assert.match(tekst, /bestanden 42, ontbreken 0, beschadigd 0/); assert.match(tekst, /^mail: 41$/m);
     assert.ok(regels.some((x) => /Ook de laatste wijzigingen/.test(x)));
-    assert.ok(!regels.join("\n").match(/\b42\b|\b41\b|voorbeeld/), "geen aantallen en adressen in het openbare logboek");
+    assert.ok(!regels.join("\n").replace(/\d+:\d+:\d+/g, "").match(/\b42\b|\b41\b|voorbeeld/), "geen aantallen en adressen in het openbare logboek");
     opgeruimd();
   });
 

@@ -11,6 +11,7 @@ import { requireAuth, requireOwner, uid } from "../auth.js";
 import { integer, list, object, string } from "../apiContract.js";
 import { db, getSetting, setSetting } from "../db.js";
 import { groepenVan } from "../groepen/index.js";
+import { visitorKey } from "../net.js";
 import { schrijf } from "../rollen/logboek.js";
 import { strafpunt } from "../security/blokkade.js";
 import { checkRateLimit } from "../security/rateLimit.js";
@@ -93,7 +94,7 @@ export async function programmaRoutes(app: FastifyInstance) {
   /** Ingewisseld door het programma zelf. Een code werkt één keer. */
   app.post<{ Body: Record<string, string> }>("/api/login/oidc/token", { logLevel: "silent" }, async (req, reply) => {
     reply.header("Pragma", "no-cache");
-    checkRateLimit(`oidc:${req.ip}`, 600);
+    checkRateLimit(`oidc:${visitorKey(req.ip)}`, 600);
     const nee = (error: string, code = 400) => reply.code(code).send({ error }), b = req.body ?? {};
     let id = b.client_id, geheim = b.client_secret; const kop = /^Basic (.+)$/i.exec(req.headers.authorization ?? "");
     if (kop) try { const [a, ...rest] = Buffer.from(kop[1], "base64").toString().split(":"); id = decodeURIComponent(a); geheim = decodeURIComponent(rest.join(":")); } catch { return nee("invalid_request"); }

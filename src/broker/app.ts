@@ -50,6 +50,7 @@ import { UserError } from "./fout.js";
 import { APART, isApart } from "./apart/soort.js";
 import type { Registrant } from "./invoer.js";
 import { SupportError } from "./mededeling.js";
+import { rewriteUrl } from "../weg.js";
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 /** De beheerpagina's (web-dienst/) en de lettertypes (web/fonts/), vanuit src/broker of dist/broker. */
@@ -109,7 +110,7 @@ export async function createBroker(cfg: BrokerConfig, deps: { apis?: Apis; mail?
   }
 
   // Alleen een proxy op dezelfde machine of in het eigen (Docker-)netwerk mag het IP-adres van de bezoeker doorgeven.
-  const app = Fastify({ logger: false, trustProxy: cfg.trustProxy, bodyLimit: 1024 * 1024 });
+  const app = Fastify({ rewriteUrl, logger: false, trustProxy: cfg.trustProxy, bodyLimit: 1024 * 1024 });
   app.addContentTypeParser("application/x-www-form-urlencoded", { parseAs: "string" }, (_r, body, done) => {
     done(null, Object.fromEntries(new URLSearchParams(String(body))));
   });

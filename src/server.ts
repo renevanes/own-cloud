@@ -164,6 +164,7 @@ import { notitieHerhaalRoutes } from "./taken/herhaal.js";
 import { versieRoutes } from "./bestanden/versieRoutes.js";
 import { urenSamenRoutes } from "./werk/samenRoutes.js";
 import { authRoutes } from "./inloggen/routes.js";
+import { rewriteUrl } from "./weg.js";
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 
@@ -173,7 +174,7 @@ const KLUIS_CSP = "default-src 'none'; script-src 'self' 'wasm-unsafe-eval'; wor
 const ALLEEN_LEZEN = /^\/api\/assistent\/(?:vraag|antwoord|spraak)(?:\?|$)/;
 
 export async function buildApp() {
-  const app = Fastify({ logger: process.env.NODE_ENV === "production", bodyLimit: 60 * 1024 * 1024, trustProxy: ["loopback", "linklocal", "uniquelocal"],
+  const app = Fastify({ rewriteUrl, logger: process.env.NODE_ENV === "production", bodyLimit: 60 * 1024 * 1024, trustProxy: ["loopback", "linklocal", "uniquelocal"],
     ajv: { customOptions: { removeAdditional: false } } });
   installApiSchemas(app); installAfronden(app);
   for (const method of ["PROPFIND", "PROPPATCH", "REPORT", "MKCALENDAR", "MKCOL", "LOCK", "UNLOCK", "COPY", "MOVE"]) app.addHttpMethod(method, { hasBody: true });
