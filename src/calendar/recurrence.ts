@@ -30,8 +30,22 @@ export function validateRecurrence(rrule: string | null | undefined, tz?: string
   } catch { throw Object.assign(new Error("Controleer de tijdzone en herhaling. Snelle herhalingen hebben een maximum van 10.000 afspraken nodig."), { statusCode: 400 }); }
 }
 
-/** Offset (ms) van tijdzone tz t.o.v. UTC op moment `utcMs`. */
+const DAG = 864e5, dagen = new Map<string, number | null>();
+/**
+ * Offset (ms) van tijdzone tz t.o.v. UTC op moment `utcMs`. Een maand met veel herhalingen vraagt dit honderden keren voor dezelfde dagen, en elke
+ * keer de klok aflezen is wat zo'n maand traag maakt: we onthouden het per dag. Alleen een dag waarop de klok verzet wordt, lezen we steeds zelf af.
+ */
 function tzOffset(utcMs: number, tz: string): number {
+  if (utcMs < 0) return leesOffset(utcMs, tz); // vóór 1970 werden klokken soms vreemder verzet
+  const dag = Math.floor(utcMs / DAG), sleutel = `${dag} ${tz}`; let vast = dagen.get(sleutel);
+  if (vast === undefined) {
+    const begin = leesOffset(dag * DAG, tz); vast = begin === leesOffset((dag + 1) * DAG, tz) ? begin : null;
+    if (dagen.size >= 20_000) dagen.clear();
+    dagen.set(sleutel, vast);
+  }
+  return vast ?? leesOffset(utcMs, tz);
+}
+function leesOffset(utcMs: number, tz: string): number {
   const parts = klokVan(tz).formatToParts(new Date(utcMs));
   const g = (t: string) => Number(parts.find((p) => p.type === t)!.value);
   const asUtc = Date.UTC(g("year"), g("month") - 1, g("day"), g("hour"), g("minute"), g("second"));
@@ -69,14 +83,20 @@ export function expand(ev: EventRow, from: number, to: number): Occurrence[] {
     return ev.start < to && Math.max(ev.end, ev.start + 1) > from ? [{ ...base, occurrence_start: ev.start, occurrence_end: ev.end, recurring: false }] : [];
   }
   const tz = ev.all_day ? "UTC" : ev.tz || "Europe/Amsterdam";
+  // Een reeks die al lang voorbij is, hoeft niet uitgerekend te worden.
+  const [, j, m, d] = /UNTIL=(\d{4})(\d\d)(\d\d)/.exec(ev.rrule) ?? []; if (j && Date.UTC(+j, +m - 1, +d + 2) + dur < from) return [];
   validateRecurrence(ev.rrule, tz);
   const ex = new Set((JSON.parse(exdates || "[]") as number[]));
   const opts = RRule.parseString(ev.rrule.replace(/^RRULE:/, ""));
   opts.dtstart = new Date(utcToWall(ev.start, tz));
   if (opts.until) opts.until = new Date(utcToWall(opts.until.getTime(), tz));
-  const rule = new RRule(opts);
   const wallFrom = new Date(utcToWall(from - dur, tz) - 864e5);
   const wallTo = new Date(utcToWall(to, tz) + 864e5);
+  // Een dagelijkse afspraak van tien jaar oud zou anders bij elke maand die je opent vanaf het begin worden afgelopen. Een heel aantal rondes verder begint hij in
+  // dezelfde maat; met een maximum aantal keren (COUNT) kan dat niet.
+  const ronde = (opts.interval ?? 1) * (opts.freq === RRule.DAILY ? 1 : opts.freq === RRule.WEEKLY ? 7 : 0) * 864e5, over = ronde && opts.count == null ? Math.floor((wallFrom.getTime() - opts.dtstart.getTime()) / ronde) - 1 : 0;
+  if (over > 0) opts.dtstart = new Date(opts.dtstart.getTime() + over * ronde);
+  const rule = new RRule(opts);
   return rule
     .between(wallFrom, wallTo, true, (_date, count) => count < 10000)
     .map((d) => wallToUtc(d.getTime(), tz))

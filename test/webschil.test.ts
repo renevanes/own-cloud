@@ -1,6 +1,7 @@
 /** De lijsten die vanzelf ontstaan: onderdelen van de webapp, wat offline bewaard wordt, en losse migraties. */
 import { test, after } from "node:test";
 import assert from "node:assert/strict";
+import crypto from "node:crypto";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
@@ -32,8 +33,22 @@ test("de server zet de lijst boven sw.js, en browsers vragen steeds of er een ni
   const r = await app.inject({ url: "/sw.js" }), { schil } = webSchil("web");
   assert.match(String(r.headers["content-type"]), /^text\/javascript/); assert.equal(r.headers["cache-control"], "public, max-age=0");
   assert.ok(r.body.startsWith(`self.EIGEN_SCHIL = ${JSON.stringify(schil)};\n`));
-  assert.ok(r.body.includes(["sw", "sw-wachtrij", "sw-zoeken"].map((f) => fs.readFileSync(`web/${f}.js`, "utf8")).join("\n"))); assert.ok(r.body.endsWith(fs.readFileSync("web/sw-slot.js", "utf8")));
+  assert.ok(r.body.includes(["sw", "sw-voorraad", "sw-wachtrij", "sw-zoeken"].map((f) => fs.readFileSync(`web/${f}.js`, "utf8")).join("\n"))); assert.ok(r.body.endsWith(fs.readFileSync("web/sw-slot.js", "utf8")));
   assert.doesNotThrow(() => new vm.Script(r.body)); assert.match(r.body, /^const \{ .*\bopenVak\b.* \} = \(\(\) => \{$/m); // het slot uit web/shared, zonder export
+});
+
+test("de beginpagina noemt alle modules vooraf en welke verzameling erbij hoort, in elke taal", async () => {
+  const namen = new Set<string>();
+  for (const taal of ["nl", "en"]) {
+    const cookie = `taal=${taal}`, { schil } = webSchil("web", taal), r = await app.inject({ url: "/", headers: { cookie } }), vooraf = [...r.body.matchAll(/<link rel="modulepreload" href="([^"]+)">/g)].map((m) => m[1]);
+    assert.equal(r.headers["x-eigen-schil"], schil.naam); namen.add(schil.naam); assert.equal((await app.inject({ url: "/", headers: { cookie, "if-none-match": String(r.headers.etag) } })).statusCode, 304);
+    // Alles wat app.js nodig heeft, hoe diep ook: anders ontdekt een telefoon het laag voor laag en duurt het openen langer.
+    for (const f of vooraf) for (const m of (await app.inject({ url: f, headers: { cookie } })).body.matchAll(/^(?:import|export)\b(?:[^;"'`]*\bfrom)?\s*"([./][^"]+)"/gm)) assert.ok(vooraf.includes(new URL(m[1], `http://x${f}`).pathname), `${f} gebruikt ${m[1]}`);
+    assert.ok(vooraf[0] === "/app.js" && vooraf.length > 100 && vooraf.every((f) => schil.bestanden.includes(f)));
+    // Hiermee ziet een toestel of zijn verzameling heel is.
+    const som = crypto.createHash("sha256"); for (const f of schil.bestanden.slice(1)) som.update((await app.inject({ url: f, headers: { cookie } })).rawPayload); assert.equal(som.digest("hex"), schil.heel, taal);
+  }
+  assert.equal(namen.size, 2);
 });
 
 test("een nieuw onderdeel verschijnt vanzelf, en elke wijziging geeft een nieuwe verzameling", () => {

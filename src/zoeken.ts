@@ -19,7 +19,7 @@ import { ftsQuery } from "./mail/routes.js";
 import { expand, type EventRow } from "./calendar/recurrence.js";
 import { IN_BIJLAGE } from "./documenttekst.js";
 import { taalVan } from "./taal/index.js";
-import { kijker, plat, wijzersMee, zoekWijzer, type Kijker } from "./wegwijzer/index.js";
+import { kijker, plat, wijzersMee, zetKlaar, zoekWijzer, type Kijker } from "./wegwijzer/index.js";
 import { vertaalBericht } from "./taal/berichten.js";
 import { kaartTekst } from "./contacten/kaart.js";
 import { contactAccessSql } from "./contacten/boeken.js";
@@ -46,7 +46,16 @@ db.function("plat", { deterministic: true }, (s) => plat(s));
 /** Een telefoonnummer zonder streepjes, haakjes en punten; elk ander woord blijft zoals het is. */
 const kaalNummer = (w: string) => (/^[\d+()./-]{5,}$/.test(w) ? w.replace(/[^\d+]/g, "") || w : w);
 db.function("kaalnummer", { deterministic: true }, (s) => kaalNummer(String(s)));
-db.function("kaarttekst", { deterministic: true }, (s) => plat(kaartTekst(String(s))));
+/** De tekst van elke kaart die iemand kan zien. Er kan een foto op staan: een kaart lezen we pas opnieuw als hij veranderde, niet bij elke letter die je typt. */
+const kaarten = new Map<string, { op: string; tekst: string }>();
+db.function("kaarttekst", (id) => kaarten.get(String(id))?.tekst ?? "");
+function leesKaarten(me: number) {
+  if (kaarten.size > 50_000) kaarten.clear();
+  const lees = db.prepare("SELECT vcard FROM contacts WHERE id = ?").pluck();
+  for (const c of db.prepare(`SELECT id, revision, updated FROM contacts c WHERE ${contactAccessSql("c")}`).all(me, me) as { id: string; revision: number; updated: number }[]) {
+    const op = `${c.revision} ${c.updated}`; if (kaarten.get(c.id)?.op !== op) kaarten.set(c.id, { op, tekst: plat(kaartTekst(String(lees.get(c.id)))) });
+  }
+}
 
 /** Voor de mail zoekt SQLite zelf (FTS); welke bijlage het was, zoeken we er per bericht bij. */
 export function bijlageBij(bericht: number, woorden: string[]): { naam: string; tekst: string } | null {
@@ -83,10 +92,10 @@ const bladzijde = (kolommen: string, van: string, params: unknown[], volgorde: s
 
 zoekbron({ soort: "contacten", titel: "Contacten", icoon: "contacten", zoek(me, woorden, aantal, vanaf, k) {
   // Alles op de kaart telt mee: elk nummer en mailadres, adres, bedrijf, groep en notitie.
-  const w = perWoord("instr(kaarttekst(vcard), ?) OR instr(kaarttekst(vcard), kaalnummer(?))", woorden);
-  const r = bladzijde(`id, name, email, phone, vcard${metOmgeving(me, "adresboek", IN_BOEK, "c.user_id")}`, `FROM contacts c WHERE ${contactAccessSql("c")} AND ${inOmgevingSql(me, k.omgeving, "adresboek", IN_BOEK, "c.user_id")} AND ${w.sql}`, [me, me, ...w.params], "name COLLATE NOCASE, id", aantal, vanaf);
+  leesKaarten(me); const w = perWoord("instr(kaarttekst(c.id), ?) OR instr(kaarttekst(c.id), kaalnummer(?))", woorden), kaart = db.prepare("SELECT vcard FROM contacts WHERE id = ?").pluck();
+  const r = bladzijde(`id, name, email, phone${metOmgeving(me, "adresboek", IN_BOEK, "c.user_id")}`, `FROM contacts c WHERE ${contactAccessSql("c")} AND ${inOmgevingSql(me, k.omgeving, "adresboek", IN_BOEK, "c.user_id")} AND ${w.sql}`, [me, me, ...w.params], "name COLLATE NOCASE, id", aantal, vanaf);
   return { totaal: r.totaal, items: r.rijen.map((c) => {
-    const sub = [c.email, c.phone].filter(Boolean).join(" · "), buiten = woorden.find((x) => !plat(`${c.name} ${sub}`).includes(x)), regel = buiten && kaartTekst(c.vcard).split("\n").find((l) => plat(l).includes(buiten) || plat(l).includes(kaalNummer(buiten)));
+    const sub = [c.email, c.phone].filter(Boolean).join(" · "), buiten = woorden.find((x) => !plat(`${c.name} ${sub}`).includes(x)), regel = buiten && kaartTekst(String(kaart.get(c.id))).split("\n").find((l) => plat(l).includes(buiten) || plat(l).includes(kaalNummer(buiten)));
     return { id: c.id, titel: c.name, sub, ...plek(c), ...(regel ? { tekst: regel.slice(0, 160) } : {}) };
   }) };
 } });
@@ -198,7 +207,7 @@ export function zoekRoutes(app: FastifyInstance) {
   app.addHook("preHandler", requireAuth);
   const inApp = (req: FastifyRequest) => / EigenCloudApp\//.test(req.headers["user-agent"] ?? "");
   /** Alle schermen en instellingen in één keer, om ook zonder verbinding te kunnen vinden (web/sw-zoeken.js). */
-  app.get("/api/zoeken/wijzer", async (req) => wijzersMee(kijker(uid(req), { taal: taalVan(req), app: inApp(req) })));
+  app.get("/api/zoeken/wijzer", async (req) => (await zetKlaar(), wijzersMee(kijker(uid(req), { taal: taalVan(req), app: inApp(req) }))));
   /** Zonder soort: van elk onderdeel de eerste paar. Met soort: één bladzijde van dat onderdeel. */
   app.get<{ Querystring: { q: string; soort?: string; aantal?: number; vanaf?: number; omgeving?: number } }>("/api/zoeken", {
     schema: { querystring: object({ q: string(200), soort: string(40), aantal: integer(1, 60), vanaf: integer(0, 100_000), omgeving: integer(0) }, ["q"]) },
@@ -210,6 +219,7 @@ export function zoekRoutes(app: FastifyInstance) {
     // Leestekens los (en aanhalingstekens) zijn geen zoekwoord.
     const woorden = [...new Set(plat(req.query.q).split(/\s+/).filter((w) => /[\p{L}\p{N}]/u.test(w)))].slice(0, 10);
     if (woorden.join("").length < 2) return { groepen: [] };
+    await zetKlaar(); // net gestart: de lijst met schermen in stappen maken, dan staat de rest niet stil
     // Het zoekmodel voor foto's moet soms eerst laden. In de lijst met alles wachten we daar niet op: het scherm vraagt de foto's dan apart.
     let fotosVolgen = false;
     if (!alleen || alleen === "fotos") {

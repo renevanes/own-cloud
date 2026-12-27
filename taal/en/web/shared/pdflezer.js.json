@@ -15,5 +15,6 @@
  "Afdrukken lukt nu niet.": "Printing doesn't work right now.",
  "Op deze bladzijde staat geen tekst om te kopiëren.": "There is no text to copy on this page.",
  "De tekst van bladzijde {0} is gekopieerd.": "The text of page {0} has been copied.",
- "Kopiëren lukt hier niet. Houd je vinger op de tekst om hem te selecteren.": "Copying doesn't work here. Press and hold the text to select it."
+ "Kopiëren lukt hier niet. Houd je vinger op de tekst om hem te selecteren.": "Copying doesn't work here. Press and hold the text to select it.",
+ "{0} van {1}": "{0} of {1}"
 }

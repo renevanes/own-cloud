@@ -11,7 +11,7 @@ import { loaded } from "./tabs.js";
 // lijst = waar je doorheen bladert: het raster zelf (items) of de zoekresultaten.
 export const ph = { items: [], lijst: [], done: false, loading: false, filter: "", album: null, index: -1 }; // album: het geopende album (rij uit /api/albums), of null
 
-let fotoBeurt = 0;
+let fotoBeurt = 0, straks;
 /** Een bladzijde foto's met de filters die nu gekozen zijn, na de foto `last`. */
 export function haalFotos(last, limit = 150, extra = {}) {
   const p = new URLSearchParams({ limit: String(limit), ...extra });
@@ -23,23 +23,27 @@ export function haalFotos(last, limit = 150, extra = {}) {
   if (last) { p.set("before", last.taken_at); p.set("beforeId", last.id); }
   return api("/api/photos?" + p);
 }
-const tekenFotos = () => { tekenRaster($("#photoGrid"), ph.items, { esc, stip: features.omgevingen.stipVan, leeg: ph.filter === "trash" ? "De prullenbak is leeg." : ph.album && !ph.filter && !features.photos.search() ? "Dit album is nog leeg." : features.photos.search() ? "Niets gevonden." : "Nog geen foto's. Upload er een paar of importeer je Google Foto's." }); features.fotoselectie.teken(); };
+const tekenFotos = (vanaf = 0) => { tekenRaster($("#photoGrid"), ph.items, { vanaf, esc, stip: features.omgevingen.stipVan, leeg: ph.filter === "trash" ? "De prullenbak is leeg." : ph.album && !ph.filter && !features.photos.search() ? "Dit album is nog leeg." : features.photos.search() ? "Niets gevonden." : "Nog geen foto's. Upload er een paar of importeer je Google Foto's." }); features.fotoselectie.teken(); };
 
 export async function loadPhotos(reset = false) {
   if (!reset && (ph.loading || ph.done)) return;
-  const beurt = ++fotoBeurt;
-  ph.loading = true;
+  const beurt = ++fotoBeurt; let gelukt = false;
+  ph.loading = true; clearTimeout(straks);
   if (reset) { features.fotoselectie.stop(); ph.items = []; ph.done = false; $("#photoGrid").innerHTML = ""; }
   try {
     const rows = await haalFotos(ph.items.at(-1));
     if (beurt !== fotoBeurt) return; // intussen een ander filter gekozen
     ph.done = rows.length < 150;
-    ph.items.push(...rows);
-    tekenFotos();
+    const vanaf = ph.items.length; ph.items.push(...rows);
+    tekenFotos(vanaf); gelukt = true;
   } catch (err) {
     if (beurt === fotoBeurt && !ph.items.length) $("#photoGrid").innerHTML = `<p class="muted">${esc(err.message)}</p>`;
   } finally { if (beurt === fotoBeurt) ph.loading = false; }
+  // De wachter onderaan het raster (initPhotos) meldt alleen een verandering. Staat het einde nog steeds in beeld, zoals op een groot scherm, of viel de verbinding weg, dan gaan we hier zelf verder.
+  if (beurt === fotoBeurt) straks = setTimeout(() => { if (!ph.done && onderInBeeld()) loadPhotos().catch(() => {}); }, gelukt ? 0 : 5000);
 }
+/** Staat het einde van het raster (bijna) in beeld? */
+const onderInBeeld = () => { const tab = $("#tab-fotos"); return !tab.hidden && $("#photoSentinel").getBoundingClientRect().top < tab.getBoundingClientRect().bottom + 800; };
 
 /** Stil bijwerken: nieuwe foto's komen erbij en je blijft staan waar je was. false = er kwam iets tussen, straks nog eens. */
 export async function verversFotos() {
@@ -139,7 +143,7 @@ export function startFotos() {
   $("#pvPrev").onclick = () => showPhoto(ph.index - 1);
   $("#pvNext").onclick = () => showPhoto(ph.index + 1);
   $("#pvClose").onclick = () => $("#photoDlg").close();
-  $("#pvFav").onclick = async () => { const p = ph.lijst[ph.index]; p.is_favorite = p.is_favorite ? 0 : 1; await api("/api/photos/" + p.id, { method: "PATCH", body: { is_favorite: !!p.is_favorite } }); if ($("#photoDlg").open) showPhoto(ph.index); }; // intussen gesloten? Dan niet weer open
+  $("#pvFav").onclick = async () => { const p = ph.lijst[ph.index]; const aan = !p.is_favorite; await api("/api/photos/" + p.id, { method: "PATCH", body: { is_favorite: aan } }); p.is_favorite = aan ? 1 : 0; if ($("#photoDlg").open) showPhoto(ph.index); }; // intussen gesloten? Dan niet weer open
   $("#pvBewerk").onclick = () => features.fotobewerken.open(ph.lijst[ph.index], (nieuw) => { if (nieuw) { $("#photoDlg").close(); return loadPhotos(true); } showPhoto(ph.index); tekenFotos(); });
   $("#pvAlbum").onclick = () => features.gezin.photo(ph.lijst[ph.index], ph.lijst === ph.items ? ph.album?.id : null);
   $("#pvDelete").onclick = async () => {

@@ -35,5 +35,7 @@
  "Dit album is leeg.": "This album is empty.",
  "Voor iemand van buiten. Je gast ziet alleen {0} en wat je later nog deelt.": "For someone from outside. Your guest only sees {0} and what you share later.",
  "Voor iemand van buiten. Je gast ziet alleen wat jullie delen.": "For someone from outside. Your guest only sees what you share.",
- "Laat iemand van buiten meewerken, zoals een klant. Een gast ziet alleen wat je deelt, en telt niet mee als gebruiker.": "Let someone from outside work with you, such as a client. A guest only sees what you share, and does not count as a user."
+ "Laat iemand van buiten meewerken, zoals een klant. Een gast ziet alleen wat je deelt, en telt niet mee als gebruiker.": "Let someone from outside work with you, such as a client. A guest only sees what you share, and does not count as a user.",
+ "van {0}": "from {0}",
+ "voor {0}": "for {0}"
 }

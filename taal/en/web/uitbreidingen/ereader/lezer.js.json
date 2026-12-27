@@ -28,5 +28,6 @@
  "Nacht": "Night",
  "Tempo van voorlezen": "Reading speed",
  "Grootte": "Size",
- "Deel {0}": "Part {0}"
+ "Deel {0}": "Part {0}",
+ "{0} van {1}": "{0} of {1}"
 }

@@ -1,9 +1,9 @@
 /** Wat de app op dit toestel bewaart staat op slot (web/sw-slot.js, web/shared/slotvak.js): niets leesbaar op de schijf, en niets kwijt. */
 import { test, expect, type Page } from "@playwright/test";
-import { staatEr } from "./toestel.js";
+import { klaargezet, staatEr } from "./toestel.js";
 let auth: Record<string, string>;
 const vandaag = (uur: number) => new Date(new Date().setHours(uur, 0, 0, 0)).getTime(), GEHEIM = /Kluiscode|links 3|Tandarts|Header safety|attacker@|Offline taak|plan\.pdf|zeer geheim plan|\/api\/|offline@/;
-const klaar = (page: Page) => expect.poll(() => staatEr(page, /\/api\/mail\/messages\/\d+$/), { timeout: 20_000 }).toBe(true);
+const klaar = klaargezet;
 const sleutel = (page: Page, n: number) => page.request.post("/__test/appsleutel", { data: { sleutel: n } });
 const storing = (page: Page, soort: string) => page.request.post("/__test/storing", { data: { soort } });
 const taken = (page: Page) => page.evaluate(async () => (await (await fetch("/api/taken?aantal=200")).json()).items?.map((t: { titel: string }) => t.titel));

@@ -17,5 +17,6 @@
  "minuten": "minutes",
  "Servers": "Servers",
  "Werkgeheugen": "Memory",
- "Processor": "Processor"
+ "Processor": "Processor",
+ "{0} dagen": "{0} days"
 }

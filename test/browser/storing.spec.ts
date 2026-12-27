@@ -1,6 +1,6 @@
 /** Je cloud ligt eruit (de webserver geeft een kale 502, of er komt niets): de app opent dan met wat er op het toestel staat. */
 import { test, expect, type Page } from "@playwright/test";
-import { staatEr } from "./toestel.js";
+import { klaargezet } from "./toestel.js";
 let auth: Record<string, string>;
 const storing = (page: Page, soort: "" | "fout" | "stil") => page.request.post("/__test/storing", { data: { soort } });
 const vandaag = (uur: number) => new Date(new Date().setHours(uur, 0, 0, 0)).getTime();
@@ -16,7 +16,7 @@ async function inloggen(page: Page) {
   await page.goto("/"); await page.locator("#password").fill("browser-test-password"); await page.locator("#loginForm button.primary").click(); await expect(page.locator("#app")).toBeVisible();
 }
 /** Wacht tot de app klaar heeft gezet wat je zonder verbinding nodig hebt; van deze proef komt de mail het laatst. */
-const klaar = (page: Page) => expect.poll(() => staatEr(page, /\/api\/mail\/messages\/\d+$/), { timeout: 15_000 }).toBe(true);
+const klaar = klaargezet;
 
 for (const soort of ["fout", "stil"] as const) test(`de app opent bij een storing (${soort}) met alles wat klaarstond, en herstelt vanzelf`, async ({ page }) => {
   test.setTimeout(90_000);

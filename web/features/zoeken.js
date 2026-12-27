@@ -3,6 +3,7 @@ import { datumTijd } from "/shared/weergave.js";
 import { phoneScreen } from "./fold.js";
 import { wijsAan } from "./wijzen.js";
 import { createZoekrecent } from "./zoekrecent.js";
+import { schermHoogte } from "/shared/schermhoogte.js";
 
 /**
  * Eén zoekbalk voor alles (src/zoeken.ts). Zonder keuze van elk onderdeel de beste paar; kies je een onderdeel, dan alles daarvan
@@ -24,7 +25,7 @@ export function createZoeken({ api, esc, me, openers }, delen) {
   }
 
   // Telefoon: zoveel regels als er passen. Foto's staan in een raster en tellen dus anders.
-  const perBlad = () => (st.soort === "fotos" ? (phoneScreen() ? 4 * Math.max(3, Math.floor((innerHeight - 300) / (innerWidth / 4))) : 48) : phoneScreen() ? Math.max(4, Math.floor((innerHeight - 290) / 62)) : 25);
+  const perBlad = () => (st.soort === "fotos" ? (phoneScreen() ? 4 * Math.max(3, Math.floor((schermHoogte() - 300) / (innerWidth / 4))) : 48) : phoneScreen() ? Math.max(4, Math.floor((schermHoogte() - 290) / 62)) : 25);
   const dag = (ms) => new Date(ms).toLocaleDateString("nl-NL", { day: "numeric", month: "short", year: "numeric" });
 
   async function zoek() {
@@ -69,7 +70,7 @@ export function createZoeken({ api, esc, me, openers }, delen) {
   function verdeel(groepen) {
     if (!phoneScreen()) return new Map(groepen.map((g) => [g.soort, g.soort === "fotos" ? 6 : 4]));
     const uit = new Map(groepen.map((g) => [g.soort, g.soort === "fotos" ? 4 : 1]));
-    let over = Math.floor((innerHeight - 210 - groepen.reduce((n, g) => n + 44 + (g.soort === "fotos" ? 90 : 62), 0)) / 62);
+    let over = Math.floor((schermHoogte() - 210 - groepen.reduce((n, g) => n + 44 + (g.soort === "fotos" ? 90 : 62), 0)) / 62);
     for (let ronde = 2; ronde <= 4 && over > 0; ronde++) for (const g of groepen) if (over > 0 && g.soort !== "fotos" && g.items.length >= ronde) { uit.set(g.soort, ronde); over--; }
     return uit;
   }

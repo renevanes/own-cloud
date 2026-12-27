@@ -6,6 +6,7 @@ import { phoneScreen } from "./fold.js";
 import { melding } from "./melding.js";
 import { zonderToetsenbord } from "./ruimte.js";
 import { dagTekst, dagVan } from "./taken.js";
+import { schermHoogte } from "/shared/schermhoogte.js";
 
 const DELEN = { week: "Week", boodschappen: "Boodschappen", eten: "Eten", klusjes: "Klusjes", prikbord: "Prikbord" };
 /** Delen die onder een ander deel hangen: het adres, en welke knop dan aan staat. */
@@ -34,7 +35,7 @@ export function createThuis({ api, esc, agenda, me }) {
   const leeg = (ic, tekst, knop = "") => `<div class="files-empty thuis-leeg">${icoon(ic)}<span>${tekst}</span>${knop}</div>`;
   const rij = (data, kop, sub = "", rechts = "", teken = "") => `<li><button type="button" class="file-row" ${data}>${teken ? `<span class="tegel">${icoon(teken)}</span>` : ""}<span class="grow"><b>${kop}</b>${sub ? `<small>${sub}</small>` : ""}</span>${rechts}</button></li>`;
   const bladeren = (kop, sub, stap, wat) => `<div class="thuis-blader"><button type="button" class="ghost icoonknop" data-${wat}="${-stap}" aria-label="Vorige">${icoon("links")}</button><span class="grow"><b>${kop}</b>${sub ? `<small>${sub}</small>` : ""}</span><button type="button" class="ghost icoonknop" data-${wat}="${stap}" aria-label="Volgende">${icoon("rechts")}</button></div>`;
-  const perBlad = () => (phoneScreen() ? Math.min(10, Math.max(4, Math.floor((innerHeight - 380) / 58))) : 40);
+  const perBlad = () => (phoneScreen() ? Math.min(10, Math.max(4, Math.floor((schermHoogte() - 380) / 58))) : 40);
   const pager = (bladen) => (bladen > 1 ? `<div class="files-pager"><button type="button" class="ghost" data-blad="-1" ${st.blad ? "" : "disabled"}>Vorige</button><span class="muted">${st.blad + 1} van ${bladen}</span><button type="button" class="ghost" data-blad="1" ${st.blad < bladen - 1 ? "" : "disabled"}>Volgende</button></div>` : "");
 
   /** Het deel dat open staat opnieuw ophalen en tekenen. Komt er intussen een ander aan de beurt, dan telt dit niet meer. */

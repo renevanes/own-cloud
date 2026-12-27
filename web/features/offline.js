@@ -20,6 +20,8 @@ function waarde(veld, v) {
 const slotTekst = (s) => (!s?.app ? "Alles wat hier staat zit op slot, maar de sleutel ligt in dezelfde browser. Wie dit browserprofiel kan openen, kan het lezen."
   : !s.soort ? "Werk de app bij: dan gaat alles wat hier staat op slot." : !s.open ? "Je telefoon geeft de sleutel nu niet. Wat hier staat is even niet te lezen. Sluit de app en open hem opnieuw."
   : !s.klaar ? "Wat hier al stond gaat nu op slot." : "Alles wat hier staat zit op slot. De sleutel zit in het beveiligde deel van je telefoon.");
+/** Staat alles al klaar om zonder verbinding te openen (web/sw-voorraad.js)? */
+const klaarTekst = ({ config, voorraad }) => (!config?.enabled ? "" : voorraad?.bezig ? "Wordt nu klaargezet. Laat de app nog even open." : voorraad?.klaar ? `Staat klaar. Voor het laatst bijgewerkt: ${datumTijd(voorraad.klaar)}.` : "");
 export function createOffline({ api, esc, section }, delen) {
   const root = section("offline", "Offline op dit apparaat"), banner = document.querySelector("#offlineBanner");
   let registration, starting;
@@ -36,7 +38,7 @@ export function createOffline({ api, esc, section }, delen) {
     });
     // Werkt de worker hier al, dan niet wachten op het kijken naar een nieuwe versie: bij een storing komt daar geen antwoord op.
     if (navigator.serviceWorker.controller) starting.catch(() => {}); else await starting;
-    update();
+    if (!updating) update(); // kijken gaat zelf ook hierlangs: niet nog eens, anders houdt het nooit op
     if (!klaargezet) { klaargezet = true; await vanzelf().catch(() => { klaargezet = false; }); vulAan(); setInterval(vulAan, 5 * 60_000); }
   }
   /** In de app op je telefoon staat offline bewaren vanzelf aan, tot je het hier zelf uitzet. In een gewone browser kies je er zelf voor. */
@@ -86,15 +88,17 @@ export function createOffline({ api, esc, section }, delen) {
   }
   const weg = async () => !navigator.onLine || !!navigator.serviceWorker?.controller && (await message("status").catch(() => ({}))).weg === true;
   const files = { wachten, weg, can: () => !!navigator.serviceWorker && !!window.caches, has: (id) => ids.has(id), keep, kept, drop: async (id) => { await message("keep-drop", { id }); ids.delete(id); } };
-  let updating = false;
+  let updating = false, nogEens = false;
   async function update() {
-    if (updating || !navigator.serviceWorker?.controller) return;
+    if (!navigator.serviceWorker?.controller) return;
+    if (updating) { nogEens = true; return; } // er veranderde weer iets terwijl we keken: anders blijft bijvoorbeeld "niet bereikbaar" staan
     updating = true;
     try { const s = await message("status"); const count = s.wacht.filter((r) => r.status === "pending").length, vraag = s.wacht.length - count;
+      const klaar = root.querySelector("[data-klaar]"); if (klaar) klaar.textContent = klaarTekst(s);
       banner.hidden = navigator.onLine && !s.weg && !s.wacht.length;
       banner.textContent = `${!navigator.onLine ? "Offline — je ziet eerder bewaarde gegevens. " : s.weg ? "Je cloud is nu niet bereikbaar. Je ziet wat op dit apparaat is bewaard. " : ""}${count === 1 ? "1 wijziging wacht op verbinding. " : count ? `${count} wijzigingen wachten op verbinding. ` : ""}`;
       if (s.wacht.length) banner.insertAdjacentHTML("beforeend", `<a href="#instellingen/offline">${vraag === 1 ? "1 wijziging vraagt je keuze" : vraag ? `${vraag} wijzigingen vragen je keuze` : "Bekijken"}</a>`);
-    } catch { /* initial worker startup */ } finally { updating = false; }
+    } catch { /* initial worker startup */ } finally { updating = false; if (nogEens) { nogEens = false; void update(); } }
   }
   const fold = { open: null };
   /** Eén wachtende wijziging: wat het is, hoe het ervoor staat, en bij een botsing jouw versie naast die in je cloud. */
@@ -113,7 +117,7 @@ export function createOffline({ api, esc, section }, delen) {
     try { const s = await message("status"), c = s.config ?? {};
       // Wacht er iets, dan staat dat bovenaan: daar kom je voor.
       const wachtend = `<h3>Wijzigingen op dit apparaat</h3><p>Ze gaan vanzelf naar je cloud zodra je verbinding hebt.</p><ul class="feature-list" id="offlineWacht">${s.wacht.map(rij).join("") || "<li>Alles is bijgewerkt.</li>"}</ul><button id="syncOffline" class="ghost">Nu bijwerken</button>`;
-      root.innerHTML = `<h2>Offline op dit apparaat</h2>${s.wacht.length ? wachtend : ""}<h3>Wat je bewaart</h3><p>Bewaar alleen op je eigen apparaat. Je browser bewaart gekozen gegevens tot 7 dagen na je laatste verbinding, tot 300 MB. Bestanden waarbij je zelf <b>Offline bewaren</b> koos blijven langer: tot 30 dagen na je laatste verbinding, samen tot 1 GB. Uitloggen of een ander account wist alles wat hier staat, ook wijzigingen die nog wachten.</p><p class="muted" data-slot>${slotTekst(s.slot)} <a href="#instellingen/versleuteling">Hoe het slot werkt</a></p><form id="offlineForm" class="form narrow-form">${KEUZES.map(([name, label]) => `<label class="check"><input type="checkbox" name="${name}" ${c[name] ? "checked" : ""}> ${label}</label>`).join("")}<button class="primary">Offline toegang inschakelen</button><button type="button" id="clearOffline" class="ghost danger">Alles wissen en uitschakelen</button></form><p class="error" id="offlineMessage" role="status"></p>${s.wacht.length ? "" : wachtend}`;
+      root.innerHTML = `<h2>Offline op dit apparaat</h2>${s.wacht.length ? wachtend : ""}<h3>Wat je bewaart</h3><p>Bewaar alleen op je eigen apparaat. Je browser bewaart gekozen gegevens tot 7 dagen na je laatste verbinding, tot 300 MB. Bestanden waarbij je zelf <b>Offline bewaren</b> koos blijven langer: tot 30 dagen na je laatste verbinding, samen tot 1 GB. Uitloggen of een ander account wist alles wat hier staat, ook wijzigingen die nog wachten.</p><p class="muted" data-slot>${slotTekst(s.slot)} <a href="#instellingen/versleuteling">Hoe het slot werkt</a></p><p class="muted" role="status" data-klaar>${klaarTekst(s)}</p><form id="offlineForm" class="form narrow-form">${KEUZES.map(([name, label]) => `<label class="check"><input type="checkbox" name="${name}" ${c[name] ? "checked" : ""}> ${label}</label>`).join("")}<button class="primary">Offline toegang inschakelen</button><button type="button" id="clearOffline" class="ghost danger">Alles wissen en uitschakelen</button></form><p class="error" id="offlineMessage" role="status"></p>${s.wacht.length ? "" : wachtend}`;
       fold.open ??= s.wacht.length ? "Wijzigingen op dit apparaat" : "Wat je bewaart"; foldSections(root, fold);
       root.querySelector("form").onsubmit = async (e) => { e.preventDefault(); const choices = Object.fromEntries([...e.target.querySelectorAll("input")].map((input) => [input.name, input.checked]));
         // Niets aangevinkt en toch inschakelen: dan bedoel je alles.

@@ -1,6 +1,7 @@
 import { Zip } from "/shared/zip.js";
 import { csv, dagVan, kortDag, maandbak } from "./maand.js";
 import { leesMyAir, nacht } from "./regels.js";
+import { schermHoogte } from "/shared/schermhoogte.js";
 
 /** CPAP: één regel per nacht, zelf ingevuld of uit een export van myAir. Alleen bijhouden; er staat bewust geen oordeel bij. */
 const TOON = { usage: "Gebruik", ahi: "AHI", leak95: "Lek", score: "Score" };
@@ -15,7 +16,7 @@ function maak(k) {
     return `<svg class="gz-grafiek" viewBox="0 0 320 126" role="img" aria-label="${TOON[veld]}, laatste ${dagen} nachten"><line x1="0" y1="110" x2="320" y2="110"/><line x1="0" y1="14" x2="320" y2="14"/>${waarden.map((x, i) => (x === undefined ? "" : `<rect x="${(i * b + b * 0.14).toFixed(1)}" y="${(110 - (96 * x) / top).toFixed(1)}" width="${(b * 0.72).toFixed(1)}" height="${Math.max(1, (96 * x) / top).toFixed(1)}" rx="1.5"><title>${esc(`${kortDag(reeks[i])}: ${schrijf(veld, x)}`)}</title></rect>`)).join("")}<text x="0" y="10">${schrijf(veld, top)}</text><text x="0" y="123">${esc(kortDag(reeks[0]))}</text><text x="320" y="123" text-anchor="end">${esc(kortDag(reeks.at(-1)))}</text></svg>`;
   }
   function toon() {
-    const er = bak.alles(), alle = Object.entries(er).sort(([a], [b]) => (a < b ? 1 : -1)), vanaf = new Date(); vanaf.setDate(vanaf.getDate() - dagen + 1); const recent = alle.filter(([d]) => d >= dagVan(vanaf)), per = Math.max(2, Math.floor((innerHeight - 470) / 58)), n = Math.max(1, Math.ceil(alle.length / per)); blad = Math.min(blad, n - 1);
+    const er = bak.alles(), alle = Object.entries(er).sort(([a], [b]) => (a < b ? 1 : -1)), vanaf = new Date(); vanaf.setDate(vanaf.getDate() - dagen + 1); const recent = alle.filter(([d]) => d >= dagVan(vanaf)), per = Math.max(2, Math.floor((schermHoogte() - 470) / 58)), n = Math.max(1, Math.ceil(alle.length / per)); blad = Math.min(blad, n - 1);
     main.innerHTML = `<div class="kop">${knop("terug", "links", "Terug")}<h1>CPAP</h1>${alle.length ? knop("csv", "download", "Bewaren voor een rekenblad") : ""}${knop("import", "upload", "Export van myAir toevoegen")}${knop("erbij", "plus", "Nacht toevoegen")}</div><p class="bezig" role="status" ${bericht ? "" : "hidden"}>${esc(bericht)}</p>
       ${alle.length ? `<div class="gz"><nav class="gz-tabs" data-geen-icoon>${Object.entries(TOON).map(([v, t]) => `<button type="button" data-veld="${v}" aria-pressed="${v === veld}">${t}</button>`).join("")}</nav>${grafiek(er)}
       <dl class="gz-cijfers"><div><dt>Nachten</dt><dd>${recent.length}</dd></div><div><dt>Gemiddeld</dt><dd>${schrijf(veld, gem(recent, veld))}</dd></div><div><dt>Periode</dt><dd><button type="button" class="link" id="periode" style="padding:0;min-height:0">${dagen === 30 ? "30 nachten" : "90 nachten"}</button></dd></div></dl></div>

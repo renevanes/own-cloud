@@ -1,19 +1,18 @@
 /** Zoeken zonder verbinding: in alles wat op dit toestel staat, met wat je net wijzigde erbij, en in de instellingen. */
 import { test, expect, type Page } from "@playwright/test";
-import { staatEr } from "./toestel.js";
+import { klaargezet } from "./toestel.js";
 import { ADRES } from "./adres.js";
 let auth: Record<string, string>, errors: string[];
 const naar = (page: Page, hash: string) => page.evaluate((h) => { location.hash = h; }, hash);
 const regel = (page: Page, soort: string, tekst: string) => page.locator(`#zoekLijst [data-soort="${soort}"]`, { hasText: tekst });
 const zoek = async (page: Page, q: string) => { await naar(page, "zoeken"); await page.locator("#zoekQ").fill(q); };
 /** Een pad dat op dit toestel klaarstaat. */
-const staatKlaar = (page: Page, pad: string) => expect.poll(() => staatEr(page, new RegExp(pad)), { timeout: 30_000 }).toBe(true);
 async function begin(page: Page, taal = "nl") {
   errors = []; page.on("pageerror", (e) => errors.push(e.message)); if (process.env.LOG) page.on("response", (r) => { if (r.status() === 503) console.log("503", r.url()); }); page.on("dialog", (d) => d.accept());
   await page.addInitScript(() => { (window as any).EigenPhone = { info: () => "null" }; });
   await page.context().addCookies([{ name: "taal", value: taal, url: ADRES }]); await page.setViewportSize({ width: 390, height: 780 });
   await page.goto("/"); await page.locator("#password").fill("browser-test-password"); await page.locator("#loginForm button.primary").click(); await expect(page.locator("#app")).toBeVisible();
-  await staatKlaar(page, "/api/photos\\?"); await staatKlaar(page, "/api/photos/\\d+/thumb");
+  await klaargezet(page);
 }
 test.beforeEach(async ({ request }) => {
   auth = { authorization: `Bearer ${(await (await request.post("/__test/reset")).json()).token}` };
@@ -72,7 +71,7 @@ test("instellingen vinden zonder verbinding, en wat je net maakte, wijzigde of w
 test("per omgeving, en in het Engels", async ({ page, context, request }) => {
   const stuur = async (pad: string, data: unknown) => (await request.post(pad, { headers: auth, data: data as object })).json(), [prive, werk] = (await stuur("/api/omgevingen/begin", {})).lijst, lijst = await stuur(`/api/omgevingen/${werk.id}/thuis`, { soort: "takenlijst" });
   await stuur("/api/taken", { titel: "Offerte Lissabon", lijst: lijst.id });
-  await begin(page, "en"); await staatKlaar(page, "/api/zoeken/wijzer"); await context.setOffline(true);
+  await begin(page, "en"); await klaargezet(page); await context.setOffline(true);
   const kies = async (naam: string) => { await page.locator("[data-omgeving-knop]:visible").click(); await page.locator("dialog[open]").getByRole("button", { name: naam, exact: true }).click(); };
   await kies(werk.naam); await zoek(page, "lissabon"); await expect(regel(page, "taken", "Offerte Lissabon")).toBeVisible(); await expect(page.locator("#zoekLijst")).not.toContainText("Koffer"); await expect(page.locator("#zoekLijst")).not.toContainText("Hotel"); await expect(page.locator("#zoekLijst")).not.toContainText("Inpakken");
   await expect(page.getByText("Without a connection you search what is on this device.")).toBeVisible(); await expect(page.locator("#zoekLijst h3").first()).toHaveText(/Tasks/);

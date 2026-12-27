@@ -49,14 +49,14 @@ async function kast(c) {
 
 // ───────── De tabellen ─────────
 const rijSleutel = async () => { const g = await slotGeheim(); return g && (slotRijen ??= sleutelsUit(await slotMac(g, letters("rijen")), "rijen")).then((s) => s.inhoud); };
-/** Alleen wat iets over jou zegt: de wachtrij, en de namen van de bestanden die je offline bewaart. */
-const metSlot = (store, key) => store === "queue" || key === "bewaard";
+/** Alleen wat iets over jou zegt: de wachtrij, de namen van de bestanden die je offline bewaart, en welke adressen er klaarstaan (sw-voorraad.js). */
+const metSlot = (store, key) => store === "queue" || ["bewaard", "voorraad"].includes(key);
 async function dichtBlob(sleutel, blob) {
   const beurt = crypto.randomUUID(), lezer = blob.stream().pipeThrough(dichtStroom(sleutel, beurt)).getReader(), delen = [];
   for (;;) { const { done, value } = await lezer.read(); if (done) return { beurt, dicht: new Blob(delen) }; delen.push(new Blob([value])); } // los per stuk: dan hoeft het niet allemaal tegelijk in het geheugen
 }
 async function rijDicht(store, value) {
-  if (Array.isArray(value) && !value.length) return value; // niets te verbergen, en wissen moet ook zonder sleutel kunnen
+  if (value === null || Array.isArray(value) && !value.length) return value; // niets te verbergen, en wissen moet ook zonder sleutel kunnen
   const sleutel = await rijSleutel(); if (!sleutel) return value;
   const { blob, ...rest } = store === "queue" ? value : { lijst: value };
   return { ...(store === "queue" ? { id: value.id } : {}), slot: await dicht(sleutel, letters(JSON.stringify(rest)), `rij ${value.id ?? ""}`), ...(blob ? { blob: blob instanceof Blob ? await dichtBlob(sleutel, blob) : blob } : {}) };
@@ -79,6 +79,7 @@ async function slotAan(app) {
   const c = await config(); if (c) await (await kast(c)).omzetten();
   for (const naam of await caches.keys()) if (naam.startsWith(PRIVATE) && naam !== PRIVATE + c?.identity) await (await vakVan(naam)).omzetten();
   await opBeurt(async () => { for (const r of await table("queue", "getAll")) await table("queue", "put", r); await zetKept(await kept()); });
+  const voorraad = await table("meta", "get", "voorraad"); if (voorraad) await table("meta", "put", voorraad, "voorraad");
   const nu = await table("meta", "get", "slot"); if (nu?.zout.join() === s.zout.join()) await table("meta", "put", { ...nu, klaar: true }, "slot");
 }
 /** Voor het scherm: waar de sleutel staat, en of alles er al achter zit. */

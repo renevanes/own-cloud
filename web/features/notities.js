@@ -3,6 +3,7 @@ import { datumTijd } from "/shared/weergave.js";
 import { phoneScreen } from "./fold.js";
 import { createLijstje } from "./lijstjes.js";
 import { melding } from "./melding.js";
+import { schermHoogte } from "/shared/schermhoogte.js";
 
 /** Notities (src/taken). Wat je typt wordt vanzelf bewaard. De open notitie staat in het adres: #notities/12. */
 export function createNotities({ api, esc, gezin, vandaag, samenvatten, omgevingen }) {
@@ -11,7 +12,7 @@ export function createNotities({ api, esc, gezin, vandaag, samenvatten, omgeving
   /** De open notitie. basis = het moment van de versie waar je op verder schrijft; id null = nog niet bewaard. */
   let cur = null, turn = 0, wait, busy = null;
 
-  const perPage = () => (phoneScreen() ? Math.min(12, Math.max(4, Math.floor((innerHeight - 330) / 62))) : 100);
+  const perPage = () => (phoneScreen() ? Math.min(12, Math.max(4, Math.floor((schermHoogte() - 330) / 62))) : 100);
   const go = (sub) => { location.hash = "#notities" + (sub ? "/" + sub : ""); };
   const day = (ms) => new Date(ms).toLocaleDateString("nl-NL", { day: "numeric", month: "short", ...(new Date(ms).getFullYear() === new Date().getFullYear() ? {} : { year: "numeric" }) });
 

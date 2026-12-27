@@ -15,6 +15,7 @@ import { pdfLezer } from "/shared/pdflezer.js";
 import { leesbalk } from "/shared/leesbalk.js";
 import { createUitgepakt } from "./uitgepakt.js";
 import { createElders } from "./elders.js";
+import { schermHoogte } from "/shared/schermhoogte.js";
 
 /** Bestanden: mappen en documenten in je cloud (src/bestanden), en wat bij een andere dienst blijft staan (elders.js). De map waarin je bent staat in het adres: #bestanden/12. */
 export function createBestanden({ api, esc, me, offline, mailen, akkoord, bijlage, foto, afdrukken, omgevingen, kiesMap }) {
@@ -23,7 +24,7 @@ export function createBestanden({ api, esc, me, offline, mailen, akkoord, bijlag
   let turn = 0, zoekDaar = "";
 
   // Telefoon: precies zoveel regels als er op het scherm passen, daarna een volgende bladzijde. Computer: een lange lijst mag.
-  const perPage = () => (phoneScreen() ? Math.min(12, Math.max(4, Math.floor((innerHeight - 340) / 58))) : 100);
+  const perPage = () => (phoneScreen() ? Math.min(12, Math.max(4, Math.floor((schermHoogte() - 340) / 58))) : 100);
   const url = (f, download) => f.data ? uitgepakt.adres(f) : f.adres ? f.adres + (download ? (f.adres.includes("?") ? "&" : "?") + "download=1" : "") : `/api/bestanden/${f.id}/inhoud/${encodeURIComponent(f.naam)}${download ? "?download=1" : ""}`;
   const kind = (f) => (f.isMap ? "map" : /^image/.test(f.soort) ? "foto" : /^video/.test(f.soort) ? "film" : /^audio/.test(f.soort) ? "geluid" : /\.(zip|rar|7z|tar|gz)$/i.test(f.naam) ? "archief" : /\.(pdf|docx?|odt|txt|md|rtf|pages)$/i.test(f.naam) ? "tekst" : "bestand");
   const day = (ms) => new Date(ms).toLocaleDateString("nl-NL", { day: "numeric", month: "short", year: "numeric" });

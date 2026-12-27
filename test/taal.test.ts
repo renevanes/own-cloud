@@ -40,6 +40,9 @@ const js = (bron: string) => vertaalJs(bron, (s) => EN[s], "en-GB");
 test("alleen tekst wordt vertaald, code en gegevens niet", () => {
   assert.equal(js('zeg("Weggooien")'), 'zeg("Discard")');
   assert.equal(js("a = `Van ${x} tot ${y}`"), "a = `From ${x} to ${y}`");
+  // Een aantal of een bereik is tekst, ook met maar één woord; anders bleef "3 dagen" in het Engels staan zonder dat iemand het zag.
+  const zeker = (bron: string) => { const uit: [string, boolean][] = []; vertaalJs(bron, (s, z) => { uit.push([s, z]); return undefined; }); return uit; };
+  assert.deepEqual(zeker('a = [`${n} dagen`, "1 dag", `${a} van ${b}`, "dagen", `foto ${n}`]'), [["{0} dagen", true], ["1 dag", true], ["{0} van {1}", true], ["dagen", false], ["foto {0}", false]]);
   assert.equal(js('a = "Van " + x + " tot " + y'), "a = `From ${x} to ${y}`");
   assert.equal(js('a = `${n} ${n === 1 ? "taak" : "taken"}`'), 'a = `${n} ${n === 1 ? "task" : "tasks"}`');
   assert.equal(js('a = `<i class="${x ? "taak" : "taken"}">Weggooien</i>`'), 'a = `<i class="${x ? "taak" : "taken"}">Discard</i>`', "een class is geen tekst");

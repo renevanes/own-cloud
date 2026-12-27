@@ -15,6 +15,7 @@ import { alles, api, stand as voorraad, vanCloud, verstuur, vulAan } from "./voo
 import { voegSamen } from "./samenvoegen.js";
 import { bezwaar, doelen, inhoudVan, isMap, mapVan, pad, zetOpSlot } from "./mappen.js";
 import { kanFysiek, nieuweSleutel, vraagSleutel } from "./fysiek.js";
+import { schermHoogte } from "/shared/schermhoogte.js";
 
 volgKnoppen();
 const SLOT_NA = 5 * 60_000, WEG_NA = 60_000, MAX_BESTAND = 250e6, MAX_TEKST = 20_000;
@@ -327,7 +328,7 @@ const vanDeelMet = (i) => DELEN.find((d) => d.soorten?.includes(i.soort));
 const titel = (i) => vanDeelMet(i)?.titel?.(i) || i.naam || (i.tekst ?? "").replace(/\s+/g, " ").trim().slice(0, 80) || "Lege notitie";
 const dag = (ms) => new Date(ms).toLocaleDateString("nl-NL", { day: "numeric", month: "short", year: "numeric" });
 const smal = () => matchMedia("(max-width: 900px)").matches;
-const perBlad = () => (smal() ? Math.min(12, Math.max(4, Math.floor((innerHeight - (DELEN.some(deelAan) ? 350 : 260)) / 58))) : 50);
+const perBlad = () => (smal() ? Math.min(12, Math.max(4, Math.floor((schermHoogte() - (DELEN.some(deelAan) ? 350 : 260)) / 58))) : 50);
 const plat = (s) => s.normalize("NFD").replace(/\p{M}/gu, "").toLowerCase();
 
 /** Het adres zegt waar je bent: leeg = de lijst, #prullenbak, #instellingen, #nieuw of #<nummer van een notitie>. */

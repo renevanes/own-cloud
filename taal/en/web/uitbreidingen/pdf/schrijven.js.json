@@ -20,5 +20,6 @@
  "Vorige bladzijde": "Previous page",
  "Volgende bladzijde": "Next page",
  "Stap terug": "Step back",
- "Andere": "Another"
+ "Andere": "Another",
+ "{0} van {1}": "{0} of {1}"
 }

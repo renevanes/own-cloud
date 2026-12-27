@@ -182,10 +182,9 @@ export async function buildApp() {
   installOperations(app); installKindgrens(app);
   installBewaking(app);
   installCloudlog(app);
-  taalSchermen(app, path.resolve(here, "../web"), "web");
+  webSchilRoutes(app, path.resolve(here, "../web")); taalSchermen(app, path.resolve(here, "../web"), "web");
   taalBerichten(app);
   await app.register(fastifyStatic, { root: path.resolve(here, "../web"), prefix: "/" });
-  webSchilRoutes(app, path.resolve(here, "../web"));
   huisstijlOpenbaar(app, path.resolve(here, "../web"));
   // iPhone en iPad zoeken dit icoon als je de webapp op het beginscherm zet (SVG kennen ze daar niet).
   app.get("/apple-touch-icon.png", async (_req, reply) => {

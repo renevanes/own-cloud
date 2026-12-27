@@ -13,6 +13,7 @@ import { createInlezen } from "./klantlijst.js";
 import { createWerksamen } from "./werksamen.js";
 import { createWerkuren, UREN_SOORT } from "./werkuren.js";
 import { euro, kilometers, leesDuur, leesEuro, uurTekst } from "/shared/werkgetallen.js";
+import { schermHoogte } from "/shared/schermhoogte.js";
 
 const DELEN = { overzicht: "Overzicht", klanten: "Klanten", uren: "Uren", ritten: "Ritten", facturen: "Facturen" };
 const HOE = { bellen: ["Gebeld", "telefoon"], bezoek: ["Bezoek", "plek"], bericht: ["Bericht", "bericht"], anders: ["Anders", "persoon"] };
@@ -40,7 +41,7 @@ export function createWerk({ api, esc, openers, agenda }, delen) {
   const zeg = (tekst, undo) => melding(tekst, undo && (async () => { await undo(); await teken(); }));
   const leeg = (ic, tekst, knop = "") => `<div class="files-empty werk-leeg">${icoon(ic)}<span>${tekst}</span>${knop}</div>`;
   const rij = (data, kop, sub, rechts = "", teken = "") => `<li><button type="button" class="file-row" ${data}>${teken ? `<span class="tegel">${icoon(teken)}</span>` : ""}<span class="grow"><b>${kop}</b>${sub ? `<small>${sub}</small>` : ""}</span>${rechts ? `<span class="werk-getal">${rechts}</span>` : ""}</button></li>`;
-  const perBlad = () => (phoneScreen() ? Math.min(10, Math.max(4, Math.floor((innerHeight - 400) / 58))) : 50);
+  const perBlad = () => (phoneScreen() ? Math.min(10, Math.max(4, Math.floor((schermHoogte() - 400) / 58))) : 50);
 
   async function basis() {
     const [k, u] = await Promise.all([api("/api/klanten"), api("/api/uren/klok")]);

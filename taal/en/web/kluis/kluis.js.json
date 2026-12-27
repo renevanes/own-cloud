@@ -111,5 +111,6 @@
  "{0} bestanden staan nu op slot.": "{0} files are now locked.",
  "Je kluis gaat open met je sleutel, je vingerafdruk of je herstelcode.": "Your vault opens with your key, your fingerprint or your recovery code.",
  "Je kluis gaat open met je sleutel of je herstelcode.": "Your vault opens with your key or your recovery code.",
- "Je wachtwoord staat uit. {0}": "Your password is turned off. {0}"
+ "Je wachtwoord staat uit. {0}": "Your password is turned off. {0}",
+ "{0} bestanden": "{0} files"
 }

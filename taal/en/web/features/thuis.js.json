@@ -204,5 +204,7 @@
  "Foto's {0} · Mail {1} · Bestanden {2}": "Photos {0} · Mail {1} · Files {2}",
  "Van een deel van de cloud is de prijs onbekend. Dat telt niet mee.": "The price of part of the cloud is unknown. That is not included.",
  "We hebben het je ouders gevraagd.": "We have asked your parents.",
- "Onderdelen": "Parts"
+ "Onderdelen": "Parts",
+ "{0} van {1}": "{0} of {1}",
+ "{0} voor {1}": "{0} for {1}"
 }

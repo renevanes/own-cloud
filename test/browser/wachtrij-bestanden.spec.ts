@@ -2,7 +2,7 @@
 import { test, expect, type Page } from "@playwright/test";
 import zlib from "node:zlib";
 import { ADRES } from "./adres.js";
-import { staatEr } from "./toestel.js";
+import { klaargezet } from "./toestel.js";
 const storing = (page: Page, soort: "" | "fout") => page.request.post("/__test/storing", { data: { soort } }), naar = (page: Page, hash: string) => page.evaluate((h) => { location.hash = h; }, hash);
 /** Een kleine png in één kleur; steeds een andere, anders is het dezelfde foto. */
 function png(kleur: number) {
@@ -19,7 +19,7 @@ test.beforeEach(async ({ request, page }) => {
   for (const k of [40, 90]) await zet("/api/photos/upload", `foto${k}.png`, "image/png", png(k));
   await page.addInitScript(() => { (window as any).EigenPhone = { info: () => "null" }; }); await page.context().addCookies([{ name: "taal", value: "nl", url: ADRES }]);
   await page.goto("/"); await page.locator("#password").fill("browser-test-password"); await page.locator("#loginForm button.primary").click(); await expect(page.locator("#app")).toBeVisible();
-  await expect.poll(() => staatEr(page, /\/thumb/), { timeout: 15_000 }).toBe(true);
+  await klaargezet(page);
 });
 test.afterEach(async ({ page }) => { await storing(page, ""); expect(errors).toEqual([]); });
 const klaar = async (page: Page) => { await storing(page, ""); await naar(page, "instellingen/offline"); await page.locator("#syncOffline").click(); await expect(page.locator("#offlineWacht")).toContainText("Alles is bijgewerkt", { timeout: 20_000 }); };

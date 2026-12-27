@@ -3,6 +3,7 @@
  * staat er één keer, met hoe vaak hij voorkwam. Korte schermen: steeds een paar regels, de technische tekst zit dichtgeklapt.
  */
 import { datumTijd } from "/shared/weergave.js";
+import { melding } from "./melding.js";
 
 const SOORT = { CRASH: "App liep vast", HANGT: "App reageerde niet", DRAAD: "Fout op de achtergrond", SCHERM: "Fout in een scherm" };
 const PER_PAGINA = 5;
@@ -10,7 +11,12 @@ const PER_PAGINA = 5;
 /** Fouten in de code van een scherm naar het foutlogboek van de app. Geen verbinding of een geweigerd wachtwoord is geen fout in de code. */
 export function vangSchermfouten() {
   // Net uitgelogd terwijl er nog iets werd opgehaald: het inlogscherm staat er al, er valt niets te melden.
-  window.addEventListener("unhandledrejection", (ev) => { if (ev.reason?.status === 401) ev.preventDefault(); });
+  window.addEventListener("unhandledrejection", (ev) => {
+    const e = ev.reason; if (e?.status === 401) return ev.preventDefault();
+    // Je tikte net ergens op en je cloud kon het niet doen: zeg dat, anders lijkt het of de tik niet telde. Wat vanzelf op de achtergrond misgaat komt later weer.
+    if (!navigator.userActivation?.isActive) return;
+    if (e?.status) melding(e.message); else if (e instanceof TypeError && /failed to fetch|networkerror|load failed/i.test(e.message)) melding("Geen verbinding met je cloud. Probeer het zo nog eens.");
+  });
   const phone = window.EigenPhone;
   if (typeof phone?.fout !== "function") return;
   const gehad = new Set();

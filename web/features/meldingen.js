@@ -3,6 +3,7 @@ import { tijd } from "/shared/weergave.js";
 import { foldSections, oneOpen, phoneScreen } from "./fold.js";
 import { melding } from "./melding.js";
 import { createMeldingDetail } from "./meldingdetail.js";
+import { schermHoogte } from "/shared/schermhoogte.js";
 
 const ICOON = { mail: "mail", agenda: "agenda", taken: "taken", werk: "bedrijf", gezin: "huis", fotos: "foto", delen: "delen", luisteren: "geluid", persoonlijk: "persoon", cloud: "server" };
 /** Op de telefoon staan deze meteen in beeld; de andere onderdelen zitten samen achter één regel. */
@@ -31,7 +32,7 @@ export function createMeldingen({ api, esc, section, openers, message }) {
   navigator.serviceWorker?.addEventListener("message", (e) => { if (e.data?.type === "melding") { aantal(); if (!tab.hidden) load(); } });
 
   // ───────── De lijst ─────────
-  const perPage = () => (phoneScreen() ? Math.min(12, Math.max(4, Math.floor((innerHeight - 260) / 62))) : 25);
+  const perPage = () => (phoneScreen() ? Math.min(12, Math.max(4, Math.floor((schermHoogte() - 260) / 62))) : 25);
   const wanneer = (ms) => { const d = new Date(ms), nu = new Date(); return d.toDateString() === nu.toDateString() ? tijd(ms) : `${d.toLocaleDateString("nl-NL", { day: "numeric", month: "short" })} ${tijd(ms)}`; };
   async function load() {
     let r;
