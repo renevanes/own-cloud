@@ -9,7 +9,7 @@ import { maakWeergavekiezer } from "/shared/weergavekiezer.js";
 import { weergaveVan } from "/shared/weergavevan.js";
 
 /** Notities (src/taken). Wat je typt wordt vanzelf bewaard. De open notitie staat in het adres: #notities/12. */
-export function createNotities({ api, esc, gezin, vandaag, samenvatten, omgevingen, gedrag }) {
+export function createNotities({ api, esc, gezin, vandaag, samenvatten, omgevingen, verplaatsen, gedrag }) {
   const $ = (s, el = document) => el.querySelector(s), tab = $("#tab-notities"), list = $("#noteList"), pager = $("#notePager"), zoek = $("#noteSearch"), volgorde = $("#noteSort"), state = $("#noteState"), titel = $("#noteTitle"), tekst = $("#noteText");
   const st = { items: [], total: 0, page: 0, trash: false, days: 30, sort: "" };
   const beeld = weergaveVan({ id: "notities", weergaven: WEERGAVEN, standaard: "lijst", vast: () => gedrag().weergave() });
@@ -65,9 +65,13 @@ export function createNotities({ api, esc, gezin, vandaag, samenvatten, omgeving
     $("#noteSum").hidden = !cur.id || !!cur.weg;
     $("#noteShare").hidden = !cur.id || !!cur.weg || !!cur.eigenaar;
     $("#notePin").hidden = !cur.id || !!cur.weg || !!cur.eigenaar; $("#notePin").setAttribute("aria-pressed", String(!!cur.vast)); $("#notePin").setAttribute("aria-label", cur.vast ? "Niet meer bovenaan zetten" : "Bovenaan zetten");
+    naar.innerHTML = cur.id && !cur.weg ? verplaatsen().knop() : "";
     lijstje.toon(cur, !cur.weg && !kijken(), opnieuw);
     $("#noteBack").hidden = !cur.weg; $("#noteDelete").hidden = !cur.id; $("#noteDelete").setAttribute("aria-label", cur.eigenaar ? "Niet meer met mij delen" : cur.weg ? "Definitief verwijderen" : "Naar de prullenbak");
   }
+  // Naast Delen. Je eigen notitie of een van een ander: bij een ander verandert er niets.
+  const naar = document.createElement("span"); $("#noteShare").before(naar);
+  naar.onclick = (e) => { if (e.target.closest("[data-naar]")) void act(async () => verplaatsen().kies("notitie", cur.id, { naam: cur.titel || "Notitie zonder titel", nu: cur.omgeving ?? null, klaar: async (o) => { cur.omgeving = o?.id; paint(); await load(); } }))(); };
   const say = (text) => { state.textContent = text; };
   const lijstje = createLijstje({
     esc, tekstvak: tekst,
@@ -168,4 +172,4 @@ export function createNotities({ api, esc, gezin, vandaag, samenvatten, omgeving
 }
 
 /** Hoe dit onderdeel in de app komt: zie index.js. */
-export const onderdeel = { maak: (c, delen) => createNotities({ ...c, gezin: () => delen.gezin, vandaag: () => delen.vandaag, samenvatten: () => delen.samenvatten, omgevingen: () => delen.omgevingen, gedrag: () => delen.notitiegedrag }) };
+export const onderdeel = { maak: (c, delen) => createNotities({ ...c, gezin: () => delen.gezin, vandaag: () => delen.vandaag, samenvatten: () => delen.samenvatten, omgevingen: () => delen.omgevingen, verplaatsen: () => delen.verplaatsen, gedrag: () => delen.notitiegedrag }) };

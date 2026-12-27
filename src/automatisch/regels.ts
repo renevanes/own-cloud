@@ -10,6 +10,8 @@ import { list, integer, object, string } from "../apiContract.js";
 import { runtime } from "../cluster/runtime.js";
 import { db } from "../db.js";
 import { FIELDS, type Condition } from "../mail/regels.js";
+import { losDicht } from "../omgevingen/gesprek.js";
+import { omgevingen } from "../omgevingen/index.js";
 import { registreerVertrek } from "../vertrek/index.js";
 
 export const AUTOMATISCH_FEATURE = "automatisch-v1";
@@ -32,7 +34,9 @@ export type Dan =
   | { soort: "agenda"; titel: string; dagen: number }
   | { soort: "melding"; titel: string; altijd?: boolean }
   | { soort: "bijlagen"; map: string; pdf?: boolean }
-  | { soort: "verplaats"; map: string };
+  | { soort: "verplaats"; map: string }
+  /** Alleen bij mail: het gesprek hoort dan in deze omgeving (src/omgevingen/gesprek.ts). */
+  | { soort: "omgeving"; omgeving: number };
 export interface Regel { id: string; user_id: number; naam: string; als: Als; dan: Dan[]; aan: boolean; gemaakt: number; sinds: number; fout: string | null }
 
 const boolean = { type: "boolean" }, lijst = { type: ["integer", "null"], minimum: 1 }, tekst = (max: number) => ({ ...string(max), minLength: 1 });
@@ -51,6 +55,7 @@ export const danSchema = { type: "array", minItems: 1, maxItems: 5, items: { one
   object({ soort: soort("melding"), titel: tekst(200), altijd: boolean }, ["soort", "titel"]),
   object({ soort: soort("bijlagen"), map: tekst(500), pdf: boolean }, ["soort", "map"]),
   object({ soort: soort("verplaats"), map: tekst(500) }, ["soort", "map"]),
+  object({ soort: soort("omgeving"), omgeving: integer(1) }, ["soort", "omgeving"]),
 ] } };
 
 type Rij = Omit<Regel, "als" | "dan" | "aan"> & { als: string; dan: string; aan: number };
@@ -75,6 +80,11 @@ function controleer(userId: number, i: Invoer) {
   for (const d of i.dan) {
     if (d.soort === "bijlagen" && i.als.soort !== "mail") throw fout("Bijlagen bewaren kan alleen bij mail");
     if (d.soort === "verplaats" && i.als.soort !== "bestand") throw fout("Verplaatsen kan alleen bij een bestand");
+    if (d.soort === "omgeving") {
+      if (i.als.soort !== "mail") throw fout("Naar een andere omgeving kan alleen bij mail");
+      if (!omgevingen(userId).some((o) => o.id === d.omgeving)) throw fout("Kies een omgeving");
+      const why = losDicht(); if (why) throw fout(why, 409);
+    }
     if (d.soort === "taak") eigenLijst(userId, d.lijst);
     if ("titel" in d && !d.titel.trim()) throw fout("Geef een naam op");
     if ("map" in d && !stukken(d.map).length) throw fout("Kies een map");
@@ -88,6 +98,7 @@ export function bewaar(userId: number, i: Invoer, id?: string): Regel {
   controleer(userId, i);
   const nu = Date.now(), naam = i.naam.replace(/\s+/g, " ").trim();
   if (!naam) throw fout("Geef een naam op");
+  i = { ...i, dan: i.dan.map((d) => (d.soort === "omgeving" ? { soort: d.soort, omgeving: d.omgeving } : d)) }; // vaste volgorde: gebeurd.ts zoekt erop
   if (id) {
     // Na een wijziging begint de regel opnieuw: wat er al klaarstond, hoorde bij de vorige.
     db.transaction(() => {
@@ -106,6 +117,17 @@ export function zet(id: string, aan: boolean, reden: string | null = null) {
     if (!aan) db.prepare("DELETE FROM automatisch_rij WHERE regel_id = ?").run(id);
     db.prepare("UPDATE automatisch SET aan = ?, sinds = CASE WHEN ? THEN ? ELSE sinds END, fout = ? WHERE id = ?").run(Number(aan), Number(aan), Date.now(), reden, id);
   })();
+}
+/** Een omgeving verdwijnt: wat ernaartoe ging, gaat voortaan naar de omgeving die het overneemt. */
+export function omgevingNaar(userId: number, van: number, naar: number) {
+  for (const r of regelsVan(userId)) if (r.dan.some((d) => d.soort === "omgeving" && d.omgeving === van))
+    db.prepare("UPDATE automatisch SET dan = ? WHERE id = ?").run(JSON.stringify(r.dan.map((d) => (d.soort === "omgeving" && d.omgeving === van ? { ...d, omgeving: naar } : d))), r.id);
+}
+/** Mail van dit adres of @bedrijf.nl hoort voortaan in deze omgeving. Was er al zo'n regel, dan wijst die nu hierheen. */
+export function mailVoortaan(userId: number, adres: string, omgeving: { id: number; naam: string }) {
+  const pattern = adres.trim().toLowerCase(), als: Als = { soort: "mail", voorwaarden: [{ field: "from", pattern }] }, dan: Dan[] = [{ soort: "omgeving", omgeving: omgeving.id }];
+  const er = regelsVan(userId).find((r) => r.dan.length === 1 && r.dan[0].soort === "omgeving" && r.als.soort === "mail" && r.als.voorwaarden.length === 1 && r.als.voorwaarden[0].field === "from" && r.als.voorwaarden[0].pattern.toLowerCase() === pattern);
+  const naam = `${pattern.replace(/^@/, "")}: ${omgeving.naam}`.slice(0, 100); if (er) { bewaar(userId, { naam, als, dan }, er.id); if (!er.aan) zet(er.id, true); } else bewaar(userId, { naam, als, dan });
 }
 export function verwijder(id: string) {
   db.transaction(() => { for (const [t, k] of [["automatisch_rij", "regel_id"], ["automatisch_gedaan", "regel_id"], ["automatisch", "id"]]) db.prepare(`DELETE FROM ${t} WHERE ${k} = ?`).run(id); })();

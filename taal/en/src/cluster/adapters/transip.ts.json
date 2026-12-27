@@ -1,0 +1,11 @@
+{
+ "Amsterdam {0}": "Amsterdam {0}",
+ "TransIP B.V., deel van team.blue (Nederland en België)": "TransIP B.V., part of team.blue (Netherlands and Belgium)",
+ "TransIP-controlepaneel → OpenStack: maak een project en bij Users een gebruiker, alleen voor je cloud, en geef die bij Grant access toegang tot het project. Log daarmee in bij Horizon: bij API Access → View Credentials staan het project-ID en de gebruikersnaam.": "TransIP control panel → OpenStack: create a project and, under Users, a user, only for your cloud, and give it access to the project with Grant access. Sign in to Horizon as that user: API Access → View Credentials shows the project ID and the user name.",
+ "Gebruikersnaam van OpenStack": "OpenStack user name",
+ "Niet je gewone inlognaam van TransIP.": "Not your normal TransIP sign-in name.",
+ "Wachtwoord van die gebruiker": "Password of that user",
+ "TransIP Object Store": "TransIP Object Store",
+ "TransIP-controlepaneel → OpenStack → je project → Manage S3-tokens → Create token. Kies daarna View: daar staan het adres (https://…objectstore.eu), de toegangssleutel en de geheime sleutel.": "TransIP control panel → OpenStack → your project → Manage S3-tokens → Create token. Then choose View: it shows the address (https://…objectstore.eu), the access key and the secret key.",
+ "Verkeer naar buiten kost ook € 0,01 per GB": "Outgoing traffic also costs € 0.01 per GB"
+}

@@ -67,7 +67,7 @@ const ZOEK = [
       return metWacht(rijen, wacht, "mail").filter((m) => m.date && !["trash", "spam"].includes(m.folder)).map((m) => {
         const h = heel.get(String(m.id)), tekst = (h?.body_text || zonderOpmaak(h?.body_html ?? "") || m.snippet || "").slice(0, MAX_TEKST), aan = JSON.parse(m.to_addrs || "[]").map((a) => a.name || a.address).join(", ");
         const x = { id: m.id, onderwerp: m.subject, van: m.from_name || m.from_addr || "", aan, map: m.folder, begin: m.snippet ?? "", op: m.date };
-        return { x, tekst, t: [m.subject, m.from_name, m.from_addr, m.to_addrs, h?.cc_addrs, ...(h?.attachments ?? []).map((a) => a.filename), tekst].join(" "), plek: ["postvak", m.postvak] };
+        return { x, tekst, t: [m.subject, m.from_name, m.from_addr, m.to_addrs, h?.cc_addrs, ...(h?.attachments ?? []).map((a) => a.filename), tekst].join(" "), plek: m.omgeving ? ["gesprek", 0, m] : ["postvak", m.postvak] };
       });
     },
     volgorde: (a, b) => b.x.op - a.x.op || b.x.id - a.x.id,

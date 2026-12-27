@@ -44,7 +44,7 @@ function maak({ api, esc, me, section, reloadShared, reloadMail, lijst: mailLijs
   function pad(path, method = "GET") {
     const o = open(); if (!o || method !== "GET" || /[?&](omgeving|lijst|map|album)=/.test(path)) return path;
     const erbij = (p) => `${p}${p.includes("?") ? "&" : "?"}omgeving=${o.id}`;
-    if (MAIL.test(path)) return !delen.postvakken.meer() || /[?&]postvak=alle(&|$)/.test(path) ? erbij(path) : path;
+    if (MAIL.test(path)) return erbij(path); // postvakken.js zette er al bij uit welk postvak
     return PER_OMGEVING.test(path) ? erbij(path) : path;
   }
 
@@ -88,8 +88,9 @@ function maak({ api, esc, me, section, reloadShared, reloadMail, lijst: mailLijs
   const stuur = async (method, pad, body) => neem(await api(`/api/omgevingen${pad}`, { method, body }));
 
   /** Eén ding (of een lijst met nummers) in een andere omgeving zetten, vanuit zijn eigen scherm. */
-  function kiesVoor(soort, id, naam, nu, klaar = () => dialog.close()) {
-    venster(`${kop(naam)}<p class="muted">In welke omgeving hoort dit?</p>${keuzes(nu ?? van(soort, id)?.id, false)}${soort === "album" ? `<p class="muted">Je eigen foto's uit dit album gaan mee.</p>` : ""}<p class="error" role="alert"></p>`);
+  function kiesVoor(soort, id, naam, nu, klaar = () => dialog.close(), uitleg) {
+    if (delen.verplaatsen.kan(soort)) return delen.verplaatsen.kies(soort, id, { naam, nu: nu || null, klaar, uitleg });
+    venster(`${kop(naam)}<p class="muted">In welke omgeving hoort dit?</p>${keuzes(nu ?? van(soort, id)?.id, false)}<p class="error" role="alert"></p>`);
     $("ul").onclick = (e) => { const b = e.target.closest("[data-omg]"); if (b) void probeer(async () => { await stuur("PUT", `/${b.dataset.omg}/dingen`, { soort, ids: [id].flat().map(Number) }); await klaar(); }); };
   }
 
@@ -117,18 +118,21 @@ function maak({ api, esc, me, section, reloadShared, reloadMail, lijst: mailLijs
   // ───────── Instellingen ─────────
   const naamVan = (soort, d) => (soort === "postvak" && d.id === me().id ? "Mijn postvak" : ZELF[`${soort}:${d.id}`] ?? d.naam);
   const inhoud = (o) => Object.keys(DING).flatMap((s) => (data.dingen[s] ?? []).filter((d) => d.omgeving === o.id).map((d) => naamVan(s, d)));
+  let staat; // wat er nu staat: alleen iets nieuws tekenen, anders valt een tik weg die net onder je vinger ververst
   function render() {
-    root.innerHTML = `<h2>Omgevingen</h2>${lijst().length ? `<p class="muted">Wissel met de knop bovenin. Alleen jij ziet deze indeling.</p>
+    const html = `<h2>Omgevingen</h2>${lijst().length ? `<p class="muted">Wissel met de knop bovenin. Alleen jij ziet deze indeling.</p>
       <ul class="meer-group">${lijst().map((o) => `<li><button type="button" class="meer-row" data-geen-icoon data-open="${o.id}">${beeld(o)}<span class="grow">${esc(o.naam)}<small>${esc(inhoud(o).slice(0, 4).join(", ") || SOORT[o.soort])}</small></span>${icoon("rechts", "chev")}</button></li>`).join("")}</ul>
-      <div class="row-actions"><button type="button" class="primary" data-nieuw>Nieuwe omgeving</button>${meer() ? '<button type="button" class="ghost" data-geen-icoon data-verhuis>Alles verplaatsen</button>' : ""}</div>
+      <div class="row-actions"><button type="button" class="primary" data-nieuw>Nieuwe omgeving</button>${meer() ? '<button type="button" class="ghost" data-geen-icoon data-verplaats>Verplaatsen</button>' : ""}</div>
       ${data.terug ? `<p class="muted">${esc(`Alles uit ${data.terug.van} staat nu in ${data.terug.naar}.`)} <button type="button" class="link" data-geen-icoon data-terug>Terugzetten</button></p>` : ""}`
       : `<p>Houd werk en privé uit elkaar, met één inlog. Je mail, agenda's, taken, bestanden en foto's krijgen elk hun plek, en met één tik zie je alleen je werk, alleen privé of alles.</p>
       <div class="row-actions"><button type="button" class="primary" data-begin>Beginnen met Privé en Werk</button><button type="button" class="ghost" data-nieuw>Zelf kiezen</button></div>`}`;
+    if (html !== staat) root.innerHTML = staat = html;
+    void delen.verplaatsen.erbij(root);
   }
   root.onclick = (e) => {
     const b = e.target.closest("button"); if (!b) return;
     if ("begin" in b.dataset) void probeer(async () => { b.disabled = true; try { await stuur("POST", "/begin", {}); } finally { b.disabled = false; } });
-    else if ("verhuis" in b.dataset) void verhuis(); else if ("terug" in b.dataset) void probeer(async () => { b.disabled = true; try { await terugzetten(); } finally { b.disabled = false; } });
+    else if ("verplaats" in b.dataset) delen.verplaatsen.open(); else if ("terug" in b.dataset) void probeer(async () => { b.disabled = true; try { await terugzetten(); } finally { b.disabled = false; } });
     else if ("nieuw" in b.dataset) formulier(); else if (b.dataset.open) toon(vind(b.dataset.open));
   };
   async function toon(o) {
@@ -225,7 +229,7 @@ function maak({ api, esc, me, section, reloadShared, reloadMail, lijst: mailLijs
     $("form").onsubmit = (e) => { e.preventDefault(); void probeer(async () => { const naar = Number(e.target.elements.naar.value); await stuur("DELETE", `/${o.id}`, { naar }); dialog.close(); }); };
   }
 
-  return { afzender, importKeuze, sluit: () => dialog.close(), laad, teken, zet, open, meer, hoort, van, stip, stipVan, regel, pad, eerste, nieuwOptie, thuis, kiesVoor, async show() { render(); await laad(); render(); } };
+  return { lijst, vind, beeld, naamVan, neem, verhuis, dingen: (soort) => data.dingen[soort] ?? [], afzender, importKeuze, sluit: () => dialog.close(), laad, teken, zet, open, meer, hoort, van, stip, stipVan, regel, pad, eerste, nieuwOptie, thuis, kiesVoor, async show() { render(); await laad(); render(); } };
 }
 
 /** Hoe dit onderdeel in de app komt: zie index.js. */

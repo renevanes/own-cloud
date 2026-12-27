@@ -42,7 +42,7 @@ export interface KlantRij {
 export interface ProjectRij { id: string; user_id: number; klant_id: string; naam: string; budget: number | null; tarief: number | null; klaar: number | null; gemaakt: number }
 
 /** Bij deze aanbieders heeft iedereen een adres: een heel domein is dan geen klant. */
-const VOOR_IEDEREEN = new Set("gmail.com,googlemail.com,outlook.com,outlook.nl,hotmail.com,hotmail.nl,live.com,live.nl,msn.com,icloud.com,me.com,mac.com,yahoo.com,yahoo.nl,proton.me,protonmail.com,gmx.com,gmx.net,kpnmail.nl,kpnplanet.nl,planet.nl,hetnet.nl,home.nl,ziggo.nl,ziggomail.com,xs4all.nl,casema.nl,chello.nl,upcmail.nl,quicknet.nl,telfort.nl,tele2.nl,solcon.nl,zeelandnet.nl,online.nl,caiway.nl,freedom.nl".split(","));
+export const VOOR_IEDEREEN = new Set("gmail.com,googlemail.com,outlook.com,outlook.nl,hotmail.com,hotmail.nl,live.com,live.nl,msn.com,icloud.com,me.com,mac.com,yahoo.com,yahoo.nl,proton.me,protonmail.com,gmx.com,gmx.net,kpnmail.nl,kpnplanet.nl,planet.nl,hetnet.nl,home.nl,ziggo.nl,ziggomail.com,xs4all.nl,casema.nl,chello.nl,upcmail.nl,quicknet.nl,telfort.nl,tele2.nl,solcon.nl,zeelandnet.nl,online.nl,caiway.nl,freedom.nl".split(","));
 const domeinVan = (adres: string) => adres.slice(adres.lastIndexOf("@") + 1);
 export function schoneAdressen(invoer: string[]): string[] {
   const uit = new Set<string>();
@@ -102,7 +102,7 @@ function klantInTekst(klanten: KlantRij[], tekst: string): KlantRij | undefined 
 
 export const adressenIn = (json: string | null): { address: string; name?: string }[] => { try { return (JSON.parse(json || "[]") as { address: string; name?: string }[]).filter((a) => a?.address); } catch { return []; } };
 /** Mail van of aan deze adressen, in elk postvak waar deze persoon in mag. */
-function mailSql(me: number, adressen: string[]): { sql: string; params: string[] } | null {
+export function mailSql(me: number, adressen: string[]): { sql: string; params: string[] } | null {
   if (!adressen.length) return null;
   const like = (s: string) => s.replace(/[\\%_]/g, "\\$&"), vak = mijnPostvakken(me).join(","), heel = adressen.filter((a) => !a.startsWith("@")), domein = adressen.filter((a) => a.startsWith("@"));
   const van = [...(heel.length ? [`lower(from_addr) IN (${heel.map(() => "?").join(",")})`] : []), ...domein.map(() => "lower(from_addr) LIKE ? ESCAPE '\\'")];

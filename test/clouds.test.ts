@@ -33,6 +33,7 @@ const svc = {
   db: {}, raft: { isLeader: () => true, status: () => ({ leaderId: "n-1" }) }, nodes: () => nodes, policy: () => beleid, event() {},
   cfg: { cluster: "mijn-cloud", domain: "clouds.test", dns: [], providers: {} as Record<string, Record<string, string>>,
     stores: [{ name: "scaleway-nl-ams", type: "fs", purpose: "replica" }, { name: "scaleway-fr-par-backup", type: "fs", purpose: "backup" }] },
+  getSetting: () => null,
   async zetBeheer(w: object) { Object.assign(this.cfg, w); },
 };
 let app: Awaited<ReturnType<typeof buildApp>>, token = "";
@@ -71,7 +72,7 @@ test("een sleutel: alleen met wachtwoord, alleen als hij werkt, en hij komt nooi
   assert.deepEqual(svc.cfg.providers, {});
 
   assert.equal((await vul({ token: ` ${GOED} `, api: "http://127.0.0.1:1" })).code, 200);
-  assert.deepEqual(svc.cfg.providers, { hetzner: { token: GOED } }, "een ander adres komt er niet in");
+  assert.deepEqual(svc.cfg.providers, { hetzner: { token: GOED, uitApp: "1" } }, "een ander adres komt er niet in");
   assert.equal((await cloud("hetzner")).sleutel, true);
   assert.doesNotMatch((await vraag("GET", "/api/cluster/clouds")).tekst, new RegExp(GOED));
   assert.ok(methodes.every((m) => m === "GET"), "controleren leest alleen");

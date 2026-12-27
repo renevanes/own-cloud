@@ -29,7 +29,7 @@ export type Schijf = "ja" | "eigen" | "nee" | "onbekend";
  */
 const ALTIJD = new Set(["aws", "azure", "google", "exoscale"]);
 /** Hier versleutelt de aanbieder de schijf van een cloudserver niet, of belooft hij er niets over. Een nieuwe dataserver zet er zelf een slot op ("eigen"). */
-const NIET = new Set(["scaleway", "hetzner", "ovh"]);
+const NIET = new Set(["scaleway", "hetzner", "ovh", "transip", "leaseweb"]);
 
 /** `dicht`: het beveiligingsniveau van de server. Vanaf 2 vraagt UpCloud-code om een versleutelde schijf; daarvoor niet. */
 export const schijfVan = (cloud: string | null, dicht: number | null | undefined, slot = false): Schijf =>

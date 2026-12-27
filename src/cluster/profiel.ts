@@ -25,8 +25,9 @@ import { totaalBudget } from "../kosten.js";
 import { meld } from "../meldingen/index.js";
 import { registreerSoort } from "../meldingen/soorten.js";
 import { OWNER_ID } from "../users.js";
+import { isZelf } from "./aanbiedereigen.js";
 import { AANBIEDERS_INST, KEUZES, leesKeuzes, magOpslag, magServers, UITGESLOTEN, type Keuze, type Keuzes } from "./aanbiederkeuze.js";
-import { adapters, getAdapter } from "./adapters.js";
+import { adapters, getAdapter, opslagIds } from "./adapters.js";
 import type { ServersCapability } from "./adapters/types.js";
 import { BACKUP, KRACHT, PROFIELEN, RUIMTE, RUSTDAGEN, TREDEN, kenmerk, kiesOpslag, weeg, type Kandidaat, type Opslagplek, type Plan, type PlanServer, type Soort, type Staat, type Voorkeur } from "./afweging.js";
 import type { Policy } from "./config.js";
@@ -92,7 +93,7 @@ const bezig = (svc: ClusterService) => { const w = werk(svc); return w && BEZIG.
 /** Het oordeel over een aanbieder staat in het gedeelde bestand van de schermen; dat draait ook hier. */
 let oordelen: Promise<(id: string) => string> | null = null;
 const oordeel = () => (oordelen ??= import(new URL("../../web/shared/soevereiniteit.js", import.meta.url).href)
-  .then((m) => (id: string) => (getAdapter(id)?.testOnly ? "europees" : m.AANBIEDERS[id] ? m.klasse(m.AANBIEDERS[id]) as string : "onbekend")));
+  .then((m) => (id: string) => (getAdapter(id)?.testOnly ? "europees" : m.AANBIEDERS[id] ? m.klasse(m.AANBIEDERS[id]) as string : isZelf(id) && getAdapter(id) ? m.klasse(m.zelfOordeel(getAdapter(id)!.name, getAdapter(id)!.home)) as string : "onbekend")));
 
 /** Geheugen dat een server minstens nodig heeft. Een server van 2 GB meldt er zelf iets minder. */
 const ramNu = () => Math.max(2, Math.round((os.totalmem() / 2 ** 30) * 1.05 * 2) / 2 - 0.5);
@@ -122,13 +123,13 @@ async function kandidaten(svc: ClusterService, maxOud: number, mag: Keuzes) {
     const a = getAdapter(id);
     if (!a?.servers || velden.api) return;
     let gelukt = false;
-    await Promise.all(a.servers.regions.map(async (r) => {
+    await Promise.all(a.servers.regions.filter((r) => !r.uit).map(async (r) => {
       const f = await lijst(svc, id, r.id, maxOud);
       if (!f) return;
       const gehad = new Set<string>();
       // Per trede van snelheid en ruimte het goedkoopste formaat; de afweging kiest daaruit wat bij de voorkeur past.
       const zoek = (kind: Soort, ram: number, cpus: number, gb: number) => {
-        const [s] = f.sizes.filter((x) => x.monthly !== null && x.ramGb >= ram && x.cpus >= cpus)
+        const [s] = f.sizes.filter((x) => !x.uit && x.monthly !== null && x.ramGb >= ram && x.cpus >= cpus)
           .flatMap((x) => { const schijf = schijfBij(a.servers!.schijf, velden, f.schijf[x.size], gb); return schijf ? [{ ...x, gb: schijf.gb, prijs: x.monthly! + schijf.extra }] : []; }).sort((x, y) => x.prijs - y.prijs);
         if (!s) return;
         gelukt = true;
@@ -169,7 +170,6 @@ async function beeld(svc: ClusterService, maxOud: number, mag = leesKeuzes(svc))
   return { lijst, stil, staat: await staat(svc, mag), opslag: (kosten?.providers ?? []).reduce((a, p) => a + (p.storage ?? 0), 0), opslagBekend: !!kosten && kosten.providers.every((p) => p.storage !== null), opslagen: await opslagen(svc, mag) };
 }
 
-const opslagIds = () => ["scaleway", "hetzner", "ovh", "upcloud", "exoscale", "aws", "azure", "google"];
 const opslagBij = (s: StoreConfig) => aanbieder(s) ?? storeOfferId(s.name, opslagIds());
 /** De gekoppelde back-ups, met wat de laatste meting van de kosten ervan weet. */
 async function opslagen(svc: ClusterService, mag: Keuzes): Promise<Opslagplek[]> {
@@ -228,7 +228,7 @@ function aanbieders(svc: ClusterService) {
   const k = leesKeuzes(svc), servers = svc.nodes(LEVEND).map((n) => n.provider), opslag = svc.cfg.stores.map(opslagBij);
   const tel = (l: (string | null)[], id: string) => l.filter((x) => x === id).length;
   return adapters().filter((a) => a.id !== "custom" && (a.servers || a.storage) && (!a.testOnly || svc.cfg.providers[a.id]))
-    .map((a) => ({ id: a.id, naam: a.name, keuze: k[a.id] ?? "alles" as Keuze, kanServers: !!a.servers, kanOpslag: !!a.storage, sleutel: !!svc.cfg.providers[a.id], servers: tel(servers, a.id), opslag: tel(opslag, a.id) }))
+    .map((a) => ({ id: a.id, naam: a.name, keuze: k[a.id] ?? "alles" as Keuze, kanServers: !!a.servers, kanOpslag: !!a.storage, land: a.home, sleutel: !!svc.cfg.providers[a.id], servers: tel(servers, a.id), opslag: tel(opslag, a.id) }))
     .sort((a, b) => Number(b.servers + b.opslag > 0) - Number(a.servers + a.opslag > 0) || Number(b.sleutel) - Number(a.sleutel) || a.naam.localeCompare(b.naam));
 }
 

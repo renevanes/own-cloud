@@ -22,6 +22,8 @@ export interface StoreConfig {
   prefix?: string;
   /** Naam van een eigen machine met een back-up (eigenopslag.ts). De lijn is dan http: er gaat alleen versleutelde inhoud over, nooit een programma. */
   eigen?: string;
+  /** Gekoppeld in de app (aanbiederroutes.ts). De beheerconsole kent hem niet; stuurt die zijn lijst, dan blijft hij staan. */
+  uitApp?: boolean;
   // fs (NAS, USB-schijf, tests)
   dir?: string;
 }
@@ -306,8 +308,10 @@ export class S3Store implements ObjectStore {
   async createBucket(objectLock: boolean) {
     const region = this.config.region ?? "us-east-1";
     const body = region === "us-east-1" ? Buffer.alloc(0) : Buffer.from(`<CreateBucketConfiguration xmlns="http://s3.amazonaws.com/doc/2006-03-01/"><LocationConstraint>${region}</LocationConstraint></CreateBucketConfiguration>`);
-    const r = await this.req("PUT", "", {}, body, undefined, objectLock ? { "x-amz-bucket-object-lock-enabled": "true" } : {});
-    const text = await r.body.text();
+    const slot: Record<string, string> = objectLock ? { "x-amz-bucket-object-lock-enabled": "true" } : {};
+    let r = await this.req("PUT", "", {}, body, undefined, slot), text = await r.body.text();
+    // Niet elke aanbieder kent zijn eigen regio als plek voor een bucket. Zonder die regel kiest hij hem zelf.
+    if (r.statusCode === 400 && body.length && /LocationConstraint/.test(text)) { r = await this.req("PUT", "", {}, Buffer.alloc(0), undefined, slot); text = await r.body.text(); }
     if (r.statusCode >= 300 && !/BucketAlreadyOwnedByYou/.test(text)) throw new Error(`Bucket aanmaken mislukt: ${r.statusCode} ${text.slice(0, 200)}`);
   }
 

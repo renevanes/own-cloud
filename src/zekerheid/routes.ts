@@ -1,10 +1,11 @@
 /** Het scherm "Waar je gegevens staan": voor iedereen in de cloud, zonder adressen, sleutels of namen van servers. */
 import type { FastifyInstance } from "fastify";
 import { requireAuth, uid } from "../auth.js";
-import { adapters } from "../cluster/adapters.js";
+import { adapters, opslagIds } from "../cluster/adapters.js";
 import { storeOfferId } from "../cluster/costs.js";
 import { aanbieder } from "../cluster/lagen.js";
 import { eigenPlek } from "../cluster/eigeneisen.js";
+import { zelfLijst } from "../cluster/aanbiedereigen.js";
 import { place } from "../cluster/places.js";
 import { clusterService } from "../cluster/routes.js";
 import type { ClusterService } from "../cluster/service.js";
@@ -23,7 +24,7 @@ const UPCLOUD_OPSLAG: Record<string, [string, string]> = { "europe-1": ["Helsink
 
 /** Bij wie een opslag staat; de naam zegt het meestal, anders het adres. */
 function opslagBij(s: StoreConfig): string | null {
-  const id = storeOfferId(s.name, adapters().filter((a) => a.storage && a.id !== "custom").map((a) => a.id)) ?? aanbieder(s);
+  const id = storeOfferId(s.name, opslagIds()) ?? aanbieder(s);
   if (id) return id;
   const host = (() => { try { return new URL(s.endpoint ?? "").host; } catch { return ""; } })();
   return host.endsWith(".upcloudobjects.com") ? "upcloud" : host.endsWith(".your-objectstorage.com") ? "hetzner" : null;
@@ -66,7 +67,7 @@ export function zekerheidRoutes(app: FastifyInstance) {
     const gevolgen = gevolgenVan(plekken), stad = (id: string | undefined) => { const n = svc.nodes("status = 'ready'").find((x) => x.id === id); return n ? adapters().find((a) => a.id === n.provider)?.servers?.regions.find((r) => r.id === n.region)?.city ?? null : null; };
     const vast = svc.getSetting(HOOFD), leider = svc.raft.status().leaderId ?? undefined;
     return {
-      cluster: true, plekken, gevolgen, blijft: blijftWerken(gevolgen), kwijt: nietsKwijt(plekken, getest),
+      cluster: true, zelf: zelfLijst(svc), plekken, gevolgen, blijft: blijftWerken(gevolgen), kwijt: nietsKwijt(plekken, getest),
       getest: test.lastSuccessfulRestoreAt, terugDagen: beleid.retentionDays, vanzelf: beleid.autoHeal,
       /** Doet een andere server het werk dan je als hoofdcloud koos? */
       wissel: vast && leider && vast !== leider && stad(vast) && stad(leider) ? { nu: stad(leider), anders: stad(vast) } : null,

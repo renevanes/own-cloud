@@ -11,7 +11,7 @@ import { uid } from "../auth.js";
 import { db, getSetting, setSetting } from "../db.js";
 import { LOG, OPTIE, OPTIES, opties, type Opties } from "../opslag/opties.js";
 import { getUser } from "../users.js";
-import { getAdapter } from "./adapters.js";
+import { getAdapter, opslagIds } from "./adapters.js";
 import { PROFIELEN } from "./afweging.js";
 import { storeOfferId } from "./costs.js";
 import { DAGEN, GROOT, SOORTEN, WIJZEN, aanbieder, klasse, per100, tempoBij, wachtdagen, type Keuze, type Keuzes, type Soort } from "./lagen.js";
@@ -32,7 +32,7 @@ export function noteerKeuze(wie: number, nieuw: Omit<Regel, "at" | "door">[]) {
 }
 
 function plek(s: StoreConfig) {
-  const id = aanbieder(s) ?? storeOfferId(s.name, ["scaleway", "upcloud", "hetzner", "exoscale", "ovh", "aws", "google"]), a = id ? getAdapter(id) : undefined;
+  const id = aanbieder(s) ?? storeOfferId(s.name, opslagIds()), a = id ? getAdapter(id) : undefined;
   return { bedrijf: a?.name ?? (s.eigen ? `Eigen machine ${s.eigen}` : s.name), plek: a?.storage?.regions.find((r) => r.id === s.region)?.label ?? "", stap: a?.storage?.priceStep ?? null };
 }
 const tel = (sql: string) => { try { return db.prepare(sql).get() as { aantal: number; bytes: number | null }; } catch { return { aantal: 0, bytes: 0 }; } };

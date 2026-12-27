@@ -1,6 +1,6 @@
 import { icoon } from "/shared/iconen.js";
 import { CITIES } from "/shared/europe.js";
-import { AANBIEDERS, inEu, klasse, KLASSEN, koppelSoev, merkKnop, SOEV_CSS, venster, vlag, zwakste } from "/shared/soevereiniteit.js";
+import { AANBIEDERS, inEu, klasse, KLASSEN, koppelSoev, merkKnop, SOEV_CSS, venster, vlag, zetZelf, zwakste } from "/shared/soevereiniteit.js";
 import { cloudKaart, opKaart } from "./cloudkaart.js";
 import { mistNaam, rolBadge, rolBeeld, ROLLEN, rolNaam, tekening, TEKENING_CSS } from "./cloudtekening.js";
 import { foldSections } from "./fold.js";
@@ -192,7 +192,7 @@ export function createZekerheid({ api, esc, section, me, houdBij }) {
     try {
       const z = await api("/api/zekerheid"), tekst = JSON.stringify(z); gehaald = Date.now();
       if (stil && tekst === laatst) return;
-      laatst = tekst; if (z.cluster) teken(z); else los();
+      laatst = tekst; zetZelf(z.zelf); if (z.cluster) teken(z); else los();
     } catch (e) { if (stil) return; laatst = ""; root.innerHTML = `<h2>Waar alles staat</h2><p class="error">${esc(e.message)}</p>`; }
   }
   // Valt er iets uit terwijl je kijkt, dan zie je dat vanzelf. Alleen als er iets veranderde wordt er opnieuw getekend.

@@ -5,7 +5,8 @@ import { persoon, requireAuth, tokenFrom, uid } from "../auth.js";
 import { BINNEN } from "../platform/binnen.js";
 import { getUser } from "../users.js";
 import { mijnPostvakken } from "../postvakken/toegang.js";
-import { plekVan } from "../omgevingen/index.js";
+import { omgevingen } from "../omgevingen/index.js";
+import { gesprek, hierSql, mailHier, plekGesprek, type Hier } from "../omgevingen/gesprek.js";
 import { enqueueMail, processOutbox } from "./outbox.js";
 import { viewType } from "../bestanden/store.js";
 import { isMediaFile } from "../photos/store.js";
@@ -32,22 +33,30 @@ export function ftsQuery(q: string) {
   return q.split(/\s+/).filter(Boolean).map((w) => `"${w.replace(/["\0]/g, "")}"*`).join(" ");
 }
 
-function foldersOf(me: number) {
-  const rows = db.prepare("SELECT folder, COUNT(*) AS total, SUM(is_read = 0) AS unread FROM messages WHERE user_id = ? GROUP BY folder").all(me) as { folder: string; total: number; unread: number }[];
+/** Wat hier niet hoort telt niet mee; hoort het postvak zelf ergens anders, dan telt alleen wat je hierheen haalde. */
+function foldersOf({ postvak: me, thuis, los }: Hier) {
+  const alles = los && !thuis ? null : tellingOf(me), weg = los ? tellingOf(me, los) : null;
+  if (!alles) return weg!;
+  if (!weg) return alles;
+  return { snoozed: alles.snoozed - weg.snoozed, folders: alles.folders.map((f, i) => ({ folder: f.folder, total: f.total - weg.folders[i].total, unread: f.unread - weg.folders[i].unread })), labels: alles.labels };
+}
+/** `alleen`: een SELECT van nummers, voor een deel van het postvak. */
+function tellingOf(me: number, alleen?: string) {
+  const rows = db.prepare(`SELECT folder, COUNT(*) AS total, SUM(is_read = 0) AS unread FROM messages WHERE user_id = ?${alleen ? ` AND id IN (${alleen})` : ""} GROUP BY folder`).all(me) as { folder: string; total: number; unread: number }[];
   // Mail die later terugkomt staat in het archief, maar telt daar niet mee.
-  const later = db.prepare("SELECT COUNT(*) AS total, COALESCE(SUM(m.is_read = 0), 0) AS unread FROM mail_snooze s JOIN messages m ON m.id = s.message_id WHERE s.user_id = ? AND s.returned IS NULL AND m.folder = 'archive'").get(me) as { total: number; unread: number };
+  const later = db.prepare(`SELECT COUNT(*) AS total, COALESCE(SUM(m.is_read = 0), 0) AS unread FROM mail_snooze s JOIN messages m ON m.id = s.message_id WHERE s.user_id = ? AND s.returned IS NULL AND m.folder = 'archive'${alleen ? ` AND m.id IN (${alleen})` : ""}`).get(me) as { total: number; unread: number };
   const archive = rows.find((r) => r.folder === "archive");
   if (archive) { archive.total -= later.total; archive.unread -= later.unread; }
-  return { snoozed: later.total, folders: FOLDERS.map((f) => ({ folder: f, total: 0, unread: 0, ...rows.find((r) => r.folder === f) })), labels: labelsOf(me) };
+  return { snoozed: later.total, folders: FOLDERS.map((f) => ({ folder: f, total: 0, unread: 0, ...rows.find((r) => r.folder === f) })), labels: alleen ? db.prepare(`SELECT DISTINCT value FROM messages, json_each(labels) WHERE labels <> '[]' AND messages.id IN (${alleen})`).pluck().all() as string[] : labelsOf(me) };
 }
 
 interface ListQuery { folder?: string; q?: string; label?: string; starred?: string; before?: string; beforeId?: string; limit?: string; postvak?: string; team?: Keuze }
 interface ListRow { id: number; date: number; returned: number; snoozed_until: number }
 /** Eén bladzijde uit één postvak; `top` is teruggekomen mail, die altijd bovenaan de inbox staat. */
-function messagesOf(me: number, query: ListQuery, limit: number, ik = me): { top: ListRow[]; rest: ListRow[] } {
-  const { folder, q, label, starred, before } = query;
-  if (folder === "snoozed" && !q) return { top: [], rest: db.prepare(`SELECT ${LIST_COLS} FROM messages WHERE user_id = ? AND folder = 'archive' AND ${SNOOZED_SQL} ORDER BY snoozed_until, id LIMIT ?`).all(me, limit) as ListRow[] };
-  const where: string[] = ["user_id = ?"];
+function messagesOf(vak: Hier, query: ListQuery, limit: number, ik: number): { top: ListRow[]; rest: ListRow[] } {
+  const { folder, q, label, starred, before } = query, me = vak.postvak, hier = hierSql(vak);
+  if (folder === "snoozed" && !q) return { top: [], rest: db.prepare(`SELECT ${LIST_COLS} FROM messages WHERE user_id = ? AND folder = 'archive' AND ${SNOOZED_SQL} AND ${hier} ORDER BY snoozed_until, id LIMIT ?`).all(me, limit) as ListRow[] };
+  const where: string[] = ["user_id = ?", ...(vak.los ? [hier] : [])];
   const params: unknown[] = [me];
   if (q) {
     const f = zoekfilter(q); where.push(...f.where); params.push(...f.params);
@@ -61,7 +70,8 @@ function messagesOf(me: number, query: ListQuery, limit: number, ik = me): { top
     if (folder === "archive") where.push(`NOT ${SNOOZED_SQL}`);
   }
   // Teruggekomen mail staat bovenaan de inbox, ook als hij oud is; op de volgende pagina's slaan we hem over.
-  const top = folder === "inbox" && !q && !label && !starred && !query.team ? returnedIds(me, Math.min(20, Math.floor(limit / 2))) : [];
+  const terug = folder === "inbox" && !q && !label && !starred && !query.team ? returnedIds(me, Math.min(20, Math.floor(limit / 2))) : [];
+  const top = terug.length && vak.los ? db.prepare(`SELECT id FROM messages WHERE id IN (${terug.join(",")}) AND ${hier}`).pluck().all() as number[] : terug;
   if (top.length) where.push(`id NOT IN (${top.join(",")})`);
   if (label) { where.push("labels <> '[]' AND EXISTS (SELECT 1 FROM json_each(messages.labels) WHERE value = ?)"); params.push(label); }
   if (starred) where.push("is_starred = 1");
@@ -77,11 +87,16 @@ function messagesOf(me: number, query: ListQuery, limit: number, ik = me): { top
 export function mailRoutes(app: FastifyInstance) {
   app.addHook("preHandler", requireAuth);
 
-  /** Met ?postvak=alle: je eigen mail en die van al je extra postvakken bij elkaar. Met ?omgeving=: alleen die daar horen. */
-  const boxesOf = (req: FastifyRequest) => {
-    const { postvak, omgeving } = req.query as { postvak?: string; omgeving?: string }, me = persoon(req);
-    if (omgeving) return mijnPostvakken(me).filter((id) => plekVan(me, "postvak", id, id)?.id === Number(omgeving));
-    return postvak === "alle" ? mijnPostvakken(me) : [uid(req)];
+  /** Met ?postvak=alle: je eigen mail en die van al je extra postvakken bij elkaar. Met ?omgeving=: alleen wat daar hoort, uit alle postvakken of uit dat ene. */
+  const boxesOf = (req: FastifyRequest): Hier[] => {
+    const { postvak, omgeving } = req.query as { postvak?: string; omgeving?: string }, me = persoon(req), o = omgeving ? omgevingen(me).find((x) => x.id === Number(omgeving)) : undefined;
+    const vakken = postvak === "alle" || (omgeving && !postvak) ? mijnPostvakken(me) : [uid(req)];
+    return vakken.flatMap((id) => (o ? mailHier(me, o, id) ?? [] : { postvak: id, thuis: true, los: null }));
+  };
+  /** Bij een gesprek dat ergens anders hoort dan zijn postvak staat welke omgeving dat is. */
+  const metPlek = <T extends { postvak: number; thread_key: string }>(rijen: T[], me: number) => {
+    const los = new Map(db.prepare("SELECT ding, omgeving_id FROM omgeving_plek WHERE user_id = ? AND soort = 'gesprek' AND ding IN (SELECT value FROM json_each(?))").raw().all(me, JSON.stringify(rijen.map((r) => gesprek(r.postvak, r.thread_key)))) as [string, number][]);
+    return los.size ? rijen.map((r) => { const omgeving = los.get(gesprek(r.postvak, r.thread_key)); return omgeving ? { ...r, omgeving } : r; }) : rijen;
   };
 
   app.get("/api/mail/folders", async (req) => {
@@ -97,10 +112,11 @@ export function mailRoutes(app: FastifyInstance) {
     const boxes = boxesOf(req), limit = Math.min(Number(req.query.limit ?? 50), 200), later = req.query.folder === "snoozed" && !req.query.q;
     // Per postvak apart vragen (dat gaat via de index) en dan samenvoegen: snel genoeg, ook met grote archieven.
     const found = boxes.map((box) => messagesOf(box, req.query, limit, persoon(req)));
-    if (boxes.length === 1) return metTeam([...found[0].top, ...found[0].rest] as (ListRow & { postvak: number; thread_key: string })[], persoon(req));
+    const uit = (rijen: ListRow[]) => metPlek(metTeam(rijen as (ListRow & { postvak: number; thread_key: string })[], persoon(req)), persoon(req));
+    if (boxes.length === 1) return uit([...found[0].top, ...found[0].rest]);
     const top = found.flatMap((f) => f.top).sort((a, b) => b.returned - a.returned || b.id - a.id);
     const rest = found.flatMap((f) => f.rest).sort((a, b) => (later ? a.snoozed_until - b.snoozed_until || a.id - b.id : b.date - a.date || b.id - a.id));
-    return metTeam([...top, ...rest].slice(0, Math.max(limit, top.length)) as (ListRow & { postvak: number; thread_key: string })[], persoon(req));
+    return uit([...top, ...rest].slice(0, Math.max(limit, top.length)));
   });
 
   // /bekijk: hetzelfde bericht, maar het blijft ongelezen. De app zet er vast berichten mee klaar voor als er geen verbinding is.
@@ -118,7 +134,7 @@ export function mailRoutes(app: FastifyInstance) {
     // In een gedeeld postvak: wie van jullie dit antwoord stuurde.
     const by = db.prepare("SELECT user_id FROM mail_sent_by WHERE message_id = ?").pluck();
     for (const t of thread) { const who = by.get(t.id) as number | undefined; if (who) t.sent_by = getUser(who)?.name ?? "Onbekend"; }
-    msg.postvak = me;
+    msg.postvak = me; msg.omgeving = plekGesprek(persoon(req), me, msg.thread_key as string | null)?.id;
     msg.has_others = hasOthers(msg as unknown as Parameters<typeof hasOthers>[0], me);
     delete msg.raw_path;
     delete msg.user_id;

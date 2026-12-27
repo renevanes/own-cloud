@@ -34,6 +34,8 @@ test("notities, bestanden en foto's per omgeving, en iets nieuws komt in de omge
   const stuur = async (pad: string, data: unknown, kop = {}) => (await request.post(pad, { headers: { ...headers, ...kop }, data: data as object })).json(), haal = async (pad: string) => (await (await request.get(pad, { headers })).json()).items.map((x: any) => x.naam ?? x.titel).sort();
   const [prive, werk] = (await stuur("/api/omgevingen/begin", {})).lijst, inWerk = { "x-omgeving": String(werk.id) };
   await stuur("/api/notities", { titel: "Boodschappen" }); await stuur("/api/notities", { titel: "Overleg" }, inWerk); await stuur("/api/bestanden/map", { naam: "Recepten" }); await stuur("/api/bestanden/map", { naam: "Offertes" }, inWerk);
+  // Een gesprek dat naar Werk ging, terwijl het postvak bij Privé hoort.
+  const mail = (await (await request.get("/api/mail/messages?folder=inbox", { headers })).json())[0]; await stuur(`/api/omgevingen/${werk.id}/breng`, { keuze: [{ soort: "bericht", ids: [mail.id] }] });
   await page.addInitScript(() => { (window as any).EigenPhone = { info: () => "null" }; }); await page.context().addCookies([{ name: "taal", value: "nl", url: ADRES }]);
   await page.goto("/"); await page.locator("#password").fill("browser-test-password"); await page.locator("#loginForm button.primary").click(); await expect(page.locator("#app")).toBeVisible();
   await klaargezet(page);
@@ -46,6 +48,7 @@ test("notities, bestanden en foto's per omgeving, en iets nieuws komt in de omge
   await page.locator("#filesInput").setInputFiles({ name: "bon.txt", mimeType: "text/plain", buffer: Buffer.from("vijf euro") }); await expect(lijst).toContainText("bon.txt");
   // Bij het bijwerken staat Privé open; wat bij Werk gemaakt is, hoort daar nog steeds.
   await kies(prive.naam); await expect(lijst).toContainText("Recepten"); await expect(lijst).not.toContainText("bon.txt"); await naar(page, "notities"); await expect(notities).toContainText("Boodschappen"); await expect(notities).not.toContainText("Klant");
+  await naar(page, "mail"); const berichten = page.locator("#messages li[data-id]"); await expect(berichten).toHaveCount(0); await kies(werk.naam); await expect(berichten).toContainText([mail.subject]);
   await context.setOffline(false); await naar(page, "instellingen/offline"); await page.locator("#syncOffline").click(); await expect(page.locator("#offlineWacht")).toContainText("Alles is bijgewerkt", { timeout: 20_000 });
   expect(await haal(`/api/notities?omgeving=${werk.id}`)).toEqual(["Klant", "Overleg"]); expect(await haal(`/api/bestanden?omgeving=${werk.id}`)).toEqual(["Offertes", "bon.txt"]); expect(await haal(`/api/bestanden?omgeving=${prive.id}`)).toEqual(["Recepten"]);
 });

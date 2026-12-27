@@ -18,6 +18,8 @@ export const CITIES = {
   // opslag
   "upcloud/europe-1": [24.8, 60.25], "upcloud/europe-2": [8.68, 50.11], "upcloud/europe-3": [18.07, 59.33], "upcloud/europe-4": [12.57, 55.68],
   "scaleway/nl-ams": [4.9, 52.37], "scaleway/fr-par": [2.35, 48.86], "scaleway/pl-waw": [21, 52.23],
+  "transip/AMS2@AMS2-EQ3": [4.9, 52.37], "transip/AMS2@AMS2-EU4": [4.75, 52.3], "transip/AMS2@AMS2-GS5": [5.05, 52.42], "transip/EU": [4.9, 52.37],
+  "leaseweb/eu-west-3-az1": [4.9, 52.37], "leaseweb/eu-west-3-az2": [4.75, 52.3], "leaseweb/nl-01": [4.9, 52.37], "leaseweb/de-01": [8.68, 50.11],
   "local/ams": [4.9, 52.37], "local/fra": [8.68, 50.11], "local/hel": [24.94, 60.17],
 };
 const HOME = [4.48, 51.92];
