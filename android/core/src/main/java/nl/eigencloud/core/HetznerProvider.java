@@ -48,7 +48,7 @@ public final class HetznerProvider implements Provider {
                 "server_type", s.size,
                 "image", cfg.get("image") != null ? cfg.get("image") : "ubuntu-24.04",
                 "location", s.region,
-                "user_data", s.userData,
+                "user_data", Schijfslot.metSleutel(s.userData),
                 "labels", Json.obj("cluster", s.cluster, "node", s.nodeId, "kind", s.kind),
                 "public_net", Json.obj("enable_ipv4", true, "enable_ipv6", true));
         if (Json.truthy(cfg.get("sshKey"))) body.put("ssh_keys", Json.list(cfg.get("sshKey")));

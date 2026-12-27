@@ -134,7 +134,7 @@ public final class OvhProvider implements Provider {
     public ServerInfo create(CreateSpec s) throws IOException {
         String imageId = image(s.region), flavorId = flavor(s.region, s.size);
         Object inst = c.call("POST", p() + "/instance", Json.obj(
-                "name", s.cluster + "-" + s.nodeId, "region", s.region, "flavorId", flavorId, "imageId", imageId, "userData", s.userData, "monthlyBilling", false)).json;
+                "name", s.cluster + "-" + s.nodeId, "region", s.region, "flavorId", flavorId, "imageId", imageId, "userData", Schijfslot.metSleutel(s.userData), "monthlyBilling", false)).json;
         // The IP address only comes once the instance is built.
         for (int i = 0; pub(inst, 4) == null && i < polls; i++) {
             ProviderApi.sleep(pollMs);

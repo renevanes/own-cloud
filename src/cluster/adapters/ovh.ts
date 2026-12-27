@@ -2,6 +2,7 @@ import crypto from "node:crypto";
 import type { CreateSpec, DnsProvider, Provider, ProviderAdapter, ServerInfo, SizeOption } from "./types.js";
 import { api, sleep } from "./http.js";
 import { L, failText, good, look, loginFailed, row, ruleCovers, type KeyCheck } from "./check.js";
+import { metSleutel } from "./slot.js";
 
 /**
  * OVHcloud (Frankrijk). API https://eu.api.ovh.com/1.0 met een application key, application secret en consumer key.
@@ -96,7 +97,7 @@ export class OvhProvider implements Provider {
   async create(s: CreateSpec): Promise<ServerInfo> {
     const [imageId, flavorId] = [await this.image(s.region), await this.flavor(s.region, s.size)];
     let { json: inst } = await this.c.call("POST", `${this.p}/instance`, {
-      name: `${s.cluster}-${s.nodeId}`, region: s.region, flavorId, imageId, userData: s.userData, monthlyBilling: false,
+      name: `${s.cluster}-${s.nodeId}`, region: s.region, flavorId, imageId, userData: metSleutel(s.userData), monthlyBilling: false,
     }) as { json: OvhInstance };
     const pub = (i: OvhInstance, v: number) => i.ipAddresses?.find((a) => a.type === "public" && a.version === v)?.ip;
     // Het IP-adres komt pas als de instance is opgebouwd.

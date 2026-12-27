@@ -225,7 +225,8 @@ doen zonder te botsen; zie [AGENTS.md](AGENTS.md).
 
 Account biedt passkeys (inloggen met de vingerafdruk, het gezicht of de pincode van je telefoon of computer, zonder wachtwoord), inloggen op de computer goedkeuren in de Eigen Cloud-app (getal overtypen en vingerafdruk), een authenticator, herstelcodes, apparaatbeheer en aparte sync-wachtwoorden.
 Offline opslag is optioneel en alleen geschikt voor een vertrouwd apparaat. Met Export
-download je je eigen gegevens en originelen, inclusief een controlelijst van alle bestanden.
+download je je eigen gegevens en originelen, inclusief een controlelijst van alle bestanden. Het zipbestand zit standaard
+op slot met een wachtwoord (AES-256).
 Zie [de overgang en functies van 1.17](RELEASE-1.17.md) en [het toegangs- en versleutelingsmodel](TRUST.md).
 
 Iedereen in je cloud heeft een eigen mailadres (`naam@jouwdomein`), wachtwoord, agenda's en foto's. Gebruikers zien
