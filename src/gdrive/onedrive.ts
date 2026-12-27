@@ -20,9 +20,9 @@ export const LEZEN = "https://graph.microsoft.com/Files.Read offline_access";
 export const ONEDRIVE_FEATURE = "onedrive-v1";
 const WIE = "Microsoft";
 
-registreerKoppeling({
-  id: "onedrive", soort: "bestanden", naam: "OneDrive", site: "https://entra.microsoft.com/#view/Microsoft_AAD_RegisteredApps/ApplicationsListBlade", alleenJij: true,
-  uitleg: "Nieuwe en gewijzigde bestanden uit OneDrive komen vanzelf in je cloud. Bij Microsoft verandert er niets. Je geeft alleen toestemming om te lezen.",
+/** De app die iemand bij Microsoft registreert: dezelfde voor OneDrive en voor je agenda (bijhouden/microsoft.ts). */
+export const MICROSOFT_APP = {
+  familie: "microsoft", site: "https://entra.microsoft.com/#view/Microsoft_AAD_RegisteredApps/ApplicationsListBlade",
   stappen: [
     "Open App-registraties bij Microsoft Entra en maak een nieuwe registratie. Lukt dat niet met je privéaccount, maak dan eerst een gratis Azure-account.",
     "Kies bij de accounttypen de keuze met alle organisaties én persoonlijke Microsoft-accounts.",
@@ -31,6 +31,10 @@ registreerKoppeling({
     "Vul de toepassings-ID en de waarde van het clientgeheim hieronder in. Bij een account van je werk moet de beheerder daar soms eerst akkoord geven.",
   ],
   velden: [{ id: "id", naam: "Toepassings-ID (client)", voorbeeld: "11111111-2222-3333-4444-555555555555" }, { id: "geheim", naam: "Waarde van het clientgeheim", geheim: true }],
+};
+registreerKoppeling({
+  ...MICROSOFT_APP, id: "onedrive", soort: "bestanden", naam: "OneDrive", alleenJij: true,
+  uitleg: "Nieuwe en gewijzigde bestanden uit OneDrive komen vanzelf in je cloud. Bij Microsoft verandert er niets. Je geeft alleen toestemming om te lezen.",
   hosts: () => [new URL(MICROSOFT.basis).hostname], kop: (v) => ({ Authorization: `Bearer ${v._toegang}` }),
   oauth: () => ({ aanmelden: MICROSOFT.aanmelden, token: MICROSOFT.token, extra: { scope: LEZEN, prompt: "select_account" } }),
   test: async (k) => { const u = (await vraag<{ owner?: { user?: { email?: string; displayName?: string } } }>(k, `${V1}/me/drive?$select=id,driveType,owner`)).owner?.user; return `OneDrive, ${u?.email || u?.displayName || ""}`.replace(/, $/, ""); },

@@ -42,7 +42,7 @@ function maak({ api, esc, section, metTerugknop, houdBij }, delen) {
       <div class="row-actions">${b.gekozen ? `<button type="button" class="ghost" data-nu="${b.id}">Nu kijken</button>` : b.plekken.length ? `<button type="button" class="primary" data-kies="${b.id}" ${data.reden ? "disabled" : ""}>Kiezen wat er meekomt</button>` : ""}</div>`;
   }
   function teken() {
-    root.innerHTML = `<header class="sec-head"><h2>${esc(TITEL)}</h2><p class="muted">Gebruik Google, iCloud, Nextcloud of een andere dienst en je cloud naast elkaar. Wat daar verandert, komt vanzelf hierheen. Daar verandert er niets.</p></header>
+    root.innerHTML = `<header class="sec-head"><h2>${esc(TITEL)}</h2><p class="muted">Gebruik Google, Microsoft, iCloud, Nextcloud of een andere dienst en je cloud naast elkaar. Wat daar verandert, komt vanzelf hierheen. Daar verandert er niets.</p></header>
       ${data.reden ? `<p class="note">${esc(data.reden)}</p>` : ""}${data.bronnen.map(kaart).join("")}
       <div class="row-actions"><button type="button" class="${data.bronnen.length ? "ghost" : "primary"}" data-koppel ${data.reden ? "disabled" : ""}>${data.bronnen.length ? "Nog een account koppelen" : "Account koppelen"}</button></div>`;
   }
@@ -64,8 +64,8 @@ function maak({ api, esc, section, metTerugknop, houdBij }, delen) {
   /** De diensten komen van de server (src/bijhouden/dav.ts); Google gaat met een script. */
   async function koppel() {
     const { diensten } = await api("/api/koppelingen");
-    open(`${kop("Account koppelen")}<ul class="meer-group">${rij('data-dienst="google"', "agenda", "Google", "Met een klein script. Doe dit op een computer.")}${diensten.filter((d) => d.soort === "agenda").map((d) => rij(`data-dienst="${esc(d.id)}"`, d.id === "dav-server" ? "server" : "agenda", d.naam, d.id === "dav-server" ? "Alles met CalDAV of CardDAV" : "")).join("")}</ul>
-      <p class="muted">Gebruik je Outlook? Deel je agenda daar met een link, en kies hier in Agenda voor Agenda volgen.</p><p class="error" role="alert"></p>`);
+    open(`${kop("Account koppelen")}<ul class="meer-group">${rij('data-dienst="google"', "agenda", "Google", "Met een klein script. Doe dit op een computer.")}${diensten.filter((d) => d.soort === "agenda").map((d) => rij(`data-dienst="${esc(d.id)}"`, d.id === "dav-server" ? "server" : "agenda", d.naam, d.id === "dav-server" ? "Alles met CalDAV of CardDAV" : d.id === "outlook" ? "Outlook, Hotmail of je werk" : "")).join("")}</ul>
+      <p class="muted">Alleen een agenda van Outlook, zonder app? Deel hem daar met een link, en kies hier in Agenda voor Agenda volgen.</p><p class="error" role="alert"></p>`);
     dlg.querySelectorAll("[data-dienst]").forEach((x) => { x.onclick = () => { const d = x.dataset.dienst; if (d === "google") return void script.kies(); dlg.close(); void delen.koppelingen.begin(d, () => void laad().then(kijkMee).catch(() => {})).catch((e) => melding(e.message)); }; });
   }
   function kies(id) {

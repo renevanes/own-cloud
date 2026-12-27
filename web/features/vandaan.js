@@ -12,9 +12,8 @@ const DIENSTEN = [
   { id: "google", icoon: "wereld", naam: "Google", sub: "Gmail, Drive, Agenda en Foto's", bij: /^(?:google|gdrive)/, wat: [
     { ...MAIL, titel: "Gmail" }, { icoon: "map", titel: "Google Drive", hoe: "vanzelf", naar: "instellingen/googledrive" }, DAV,
     { icoon: "foto", titel: "Foto's en notities", hoe: "keer", naar: "instellingen/importeren" } ] },
-  { id: "microsoft", icoon: "computer", naam: "Microsoft", sub: "Outlook, Hotmail en OneDrive", bij: /^onedrive/, wat: [
-    MAIL, { icoon: "map", titel: "OneDrive", hoe: "vanzelf", naar: "instellingen/onedrive" }, LIJST, { icoon: "agenda", titel: "Agenda", hoe: "vanzelf", sub: "Publiceer je agenda in Outlook. Kies daarna hier bij Agenda's voor Agenda volgen.", naar: "agenda" } ],
-  niet: "Taken uit Microsoft To Do kunnen niet mee." },
+  { id: "microsoft", icoon: "computer", naam: "Microsoft", sub: "Outlook, Hotmail, To Do en OneDrive", bij: /^(?:onedrive|outlook)/, wat: [
+    MAIL, { icoon: "map", titel: "OneDrive", hoe: "vanzelf", naar: "instellingen/onedrive" }, DAV, { ...LIJST, titel: "Contacten uit een bestand" } ] },
   { id: "apple", icoon: "wolk", naam: "Apple iCloud", sub: "Mail, agenda en contacten", bij: /^dav-icloud/, wat: [MAIL, { ...DAV, titel: "Agenda's en contacten" }, { icoon: "foto", titel: "Foto's", hoe: "keer", sub: "Download ze op privacy.apple.com en zet ze bij Foto's.", naar: "fotos" }], niet: "Herinneringen en notities geeft Apple niet door." },
   { id: "dropbox", icoon: "pakket", naam: "Dropbox", sub: "Al je bestanden", bij: /^dropbox/, wat: [OPSLAG] },
   { id: "opslag", icoon: "server", naam: "Nextcloud of andere opslag", sub: "STACK, Koofr, pCloud, kDrive, HiDrive en meer", bij: /^(?:opslag-|dav-nextcloud)/, wat: [OPSLAG, { ...DAV, sub: "Bij Nextcloud en ownCloud." }] },
