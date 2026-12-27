@@ -26,6 +26,8 @@ import { pickSize } from "./catalog.js";
 import { eigenSleutel, sleutelWerkt } from "./extraopslag.js";
 import { scwKeys } from "./extras.js";
 import { hersteltestKopie, oefen } from "./hersteltest.js";
+import { terugUitKopie } from "./terugkopie.js";
+import { KOPIE_BUCKET } from "./kopie.js";
 import { wissel } from "./wissel.js";
 import type { AdminConfig } from "./vault.js";
 import { type Actie, type Antwoord, type Opties, SLEUTEL, EXTRA, EXTRA_BUCKET, verpakSleutel, slot, openSleutel, metGeduld, inlogbewijs, vraagServer, webserverKlaar, extraConfig, leesExtra, zoekExtra } from "./mijncloud-basis.js";
@@ -70,6 +72,7 @@ export async function mijnCloud(actie: Actie, o: Opties): Promise<{ domein: stri
   if (o.backup) o = { ...o, backup: scwKeys(o.backup) };
   // Vraagt niets aan Scaleway en niets aan je servers: het moet ook werken als die weg zijn.
   if (actie === "hersteltest-upcloud") return hersteltestKopie(o);
+  if (actie === "terug-uit-upcloud") return terugUitKopie(o);
   // Wisselen van aanbieder, en alles zolang je cloud bij Scaleway draait: zie wissel.ts.
   if (o.backup) { const r = await wissel(actie, o); if (r) return r; }
   else if (["naar-scaleway", "naar-upcloud", "oude-server-weg", "formaat", "tweede-opslag", "kopie-upcloud", "reserve", "reserve-upcloud", "overname-proef", "reserve-herstarten", "reserve-herstellen", "reserve-vervangen", "reserve-schone-schijf", "hoofd-bijwerken", "adres-volgt", "dns-vergelijken", "opslagsoorten", "pasje-aan", "noodsleutel-aan"].includes(actie)) throw new Error("Zet eerst de secrets SCALEWAY_ACCESS_KEY en SCALEWAY_SECRET_KEY. Hoe je die maakt, staat in MIJN-CLOUD.md.");
@@ -106,8 +109,13 @@ export async function mijnCloud(actie: Actie, o: Opties): Promise<{ domein: stri
   });
 
   // Tijdelijke sleutel voor deze keer; de cloud zelf heeft een eigen sleutel.
-  const beheer = opslagConfig(await opslag.nieuweSleutel(plek.uuid, "beheer"));
+  let beheer = opslagConfig(await opslag.nieuweSleutel(plek.uuid, "beheer"));
   try {
+    // Kwam je cloud terug uit de kopie bij UpCloud (terugkopie.ts), dan staat daar de stand van nu en hier die van vroeger.
+    if (await opslag.heeftBucket(plek.uuid, KOPIE_BUCKET)) {
+      const kopie = { ...beheer, bucket: KOPIE_BUCKET }, [hier, daar] = await Promise.all([beheer, kopie].map((s) => tot(async () => (await makeStore(s).list("manifest.enc"))[0]?.at ?? 0, wacht)));
+      if (daar > hier) beheer = kopie;
+    }
     const store = makeStore(beheer);
     const verpakt = await tot(() => store.getBuffer(SLEUTEL), wacht);
     let masterKey = verpakt ? openSleutel(verpakt, o) : null;
@@ -239,7 +247,7 @@ export async function mijnCloud(actie: Actie, o: Opties): Promise<{ domein: stri
     }
     // Staat er ook iets bij een andere aanbieder, dan mag hier geen tweede leider bij komen.
     if (manifest?.state === "awake" && manifest.nodes.some((n) => n.status !== "removed" && n.provider !== "upcloud")) {
-      throw new Error("Je cloud heeft ook servers bij een andere aanbieder. Beheer hem dan met de app of de console.");
+      throw new Error("Je cloud heeft ook servers bij een andere aanbieder. Beheer hem dan met de app of de console. Zijn al je servers weg, kies dan 'terug-uit-upcloud'.");
     }
 
     if (!manifest && !o.wachtwoord) throw new Error("Voor een nieuwe cloud is ook CLOUD_WACHTWOORD nodig: daarmee log je de eerste keer in. Er is niets veranderd.");

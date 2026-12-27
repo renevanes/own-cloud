@@ -1,5 +1,4 @@
 {
- "Bij Scaleway is niet na te gaan of je cloud daar draait; er is niets veranderd. {0}": "Can't check whether your cloud is running at Scaleway; nothing has changed. {0}",
  "Bij Scaleway staat nog geen kopie van je cloud. Kies eerst 'back-up'.": "There is no copy of your cloud at Scaleway yet. Choose 'back-up' first.",
  "In de kopie staat niet waar je cloud draait. Kies eerst 'back-up'.": "The copy doesn't say where your cloud is running. Choose 'back-up' first.",
  "Bij Scaleway staat een server van een wissel die niet af is. Kies 'naar-upcloud' of 'naar-scaleway' om hem af te maken.": "There is a server at Scaleway from a switch that wasn't finished. Choose 'naar-upcloud' or 'naar-scaleway' to finish it.",
@@ -80,5 +79,6 @@
  "Hiervoor is één keer CLOUD_WACHTWOORD nodig; er is niets veranderd": "This needs CLOUD_WACHTWOORD once; nothing has changed",
  "De oude opslag bij UpCloud antwoordt niet. Laat CLOUD_WACHTWOORD staan en kies opnieuw 'noodsleutel-aan'.": "The old storage at UpCloud is not responding. Keep CLOUD_WACHTWOORD and choose 'noodsleutel-aan' again.",
  "kwijt: {0}": "lost: {0}",
- "hoofdcloud meet zelf: {0}": "main cloud measures itself: {0}"
+ "hoofdcloud meet zelf: {0}": "main cloud measures itself: {0}",
+ "Bij Scaleway is niet na te gaan of je cloud daar draait; er is niets veranderd. Is alles daar voorgoed weg en antwoordt je cloud niet, kies dan 'terug-uit-upcloud'. {0}": "It is not possible to check at Scaleway whether your cloud is running there; nothing has changed. If everything there is gone for good and your cloud does not answer, choose 'terug-uit-upcloud'. {0}"
 }

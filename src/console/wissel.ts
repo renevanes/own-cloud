@@ -68,7 +68,7 @@ export async function wissel(actie: Actie, o: Opties): Promise<Uitkomst | null> 
     // Alleen kijken of er bij Scaleway iets draait. Is Scaleway er even niet, dan mag er bij UpCloud niets nieuws beginnen.
     let daar: string[];
     try { daar = await bijScaleway(true); } catch (e) {
-      if (actie === "opzetten" || actie === "opnieuw" || actie === "vernieuwen") throw new Error(`Bij Scaleway is niet na te gaan of je cloud daar draait; er is niets veranderd. ${(e as Error).message}`);
+      if (actie === "opzetten" || actie === "opnieuw" || actie === "vernieuwen") throw new Error(`Bij Scaleway is niet na te gaan of je cloud daar draait; er is niets veranderd. Is alles daar voorgoed weg en antwoordt je cloud niet, kies dan 'terug-uit-upcloud'. ${(e as Error).message}`);
       return null;
     }
     if (!daar.length && actie !== "oude-server-weg" && !(await heeftReserve(o))) return null;
