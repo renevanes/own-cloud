@@ -39,6 +39,7 @@ export const TAKEN = {
   gezichten: { titel: "Gezichten herkennen in foto's wacht even" },
   fotoinhoud: { titel: "Het bekijken van je foto's wacht even" },
   kleinefotos: { titel: "Het maken van kleine foto's wacht even" },
+  fototijd: { titel: "Het nakijken van de tijd van je foto's wacht even" },
   notities: { titel: "Het doorzoekbaar maken van notities wacht even" },
   uitschrijven: { titel: "Het uitschrijven van opnames wacht even" },
   inpakken: { titel: "Het opruimen van je opslag wacht even" },

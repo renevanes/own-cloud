@@ -2,3 +2,5 @@ De kaart (wereld.json, detail.json) is gemaakt met Natural Earth, publiek domein
 De plaatsen (plaatsen.txt) komen van GeoNames, https://www.geonames.org, onder CC BY 4.0
 (https://creativecommons.org/licenses/by/4.0/), via het npm-pakket all-the-cities. Wijkdelen en kleine plaatsen buiten Europa zijn weggelaten;
 Nederlandse namen komen uit Natural Earth. Opnieuw maken: scripts/kaart.mjs.
+Welke tijdzone bij een plek hoort (src/photos/opnametijd.ts) komt uit het npm-pakket @photostructure/tz-lookup (CC0), gemaakt met
+timezone-boundary-builder en gegevens van OpenStreetMap-bijdragers: https://www.openstreetmap.org/copyright.

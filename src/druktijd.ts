@@ -9,7 +9,7 @@ registreerInstelling({ id: "zwaar-werk", naam: "Zwaar werk op de achtergrond", u
   soort: "keuze", vak: "server", standaard: "meteen", alleenCloud: true, keuzes: [["meteen", "Meteen"], ["nacht", "Alleen 's nachts"]] });
 
 /** Hier wacht niemand op. Mail en Drive ophalen, scans lezen en een opname uitschrijven gaan altijd door. */
-const KAN_WACHTEN = new Set<Taak>(["fototekst", "documenten", "gezichten", "fotoinhoud", "kleinefotos", "notities", "inpakken"]);
+const KAN_WACHTEN = new Set<Taak>(["fototekst", "documenten", "gezichten", "fotoinhoud", "kleinefotos", "fototijd", "notities", "inpakken"]);
 export function magNu(taak: Taak, nu = Date.now()): boolean {
   if (!KAN_WACHTEN.has(taak) || cloudGeldt("zwaar-werk") !== "nacht") return true;
   const uur = new Date(utcToWall(nu, STANDAARD)).getUTCHours();

@@ -1,0 +1,16 @@
+{
+ "Tijd van foto's": "Time of photos",
+ "Je cloud kijkt nog 1 foto na.": "Your cloud still has 1 photo to check.",
+ "Je cloud kijkt je eerdere foto's na. Nog {0} te gaan.": "Your cloud is checking your earlier photos. {0} to go.",
+ "Je eerdere foto's zijn nagekeken. Er hoefde niets te veranderen.": "Your earlier photos have been checked. Nothing had to change.",
+ "Je eerdere foto's hebben weer hun oude tijd.": "Your earlier photos have their old time again.",
+ "Bij 1 foto stond de tijd verkeerd. Die is rechtgezet.": "1 photo had the wrong time. It has been corrected.",
+ "Bij {0} foto's stond de tijd verkeerd. Die zijn rechtgezet.": "{0} photos had the wrong time. They have been corrected.",
+ "Weer rechtzetten": "Correct them again",
+ "Oude tijden terugzetten": "Put the old times back",
+ "Een camera schrijft op hoe laat het was, maar niet altijd in welke tijdzone. Zegt de foto dat niet zelf, dan kijkt je cloud naar de plek waar hij gemaakt is. Is die er ook niet, dan geldt de tijd in {0}.": "A camera records what time it was, but not always in which time zone. If the photo itself doesn't say, your cloud looks at the place where it was taken. If that is missing too, the time in {0} applies.",
+ "Een datum die je zelf koos blijft altijd staan. Klopt er een niet, kies de foto dan bij Foto's en tik op Datum wijzigen.": "A date you chose yourself always stays. If one is wrong, choose the photo in Photos and tap Change date.",
+ "De oude tijden staan er weer.": "The old times are back.",
+ "De tijden zijn weer rechtgezet.": "The times have been corrected again.",
+ "Eerst {0}, goed is {1}": "Was {0}, correct is {1}"
+}

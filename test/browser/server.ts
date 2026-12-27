@@ -140,6 +140,7 @@ app.post("/__test/groep", async () => ({ id: await storeRawMessage(Buffer.from([
 // Gezichtsherkenning: een nagebootste herkenner (iedere foto toont dezelfde persoon) en foto's op verzoek.
 const { setFaceEngine, drainFaces } = await import("../../src/photos/faces/index.js");
 const { addPhotoFromFile } = await import("../../src/photos/store.js");
+const { drainFototijd } = await import("../../src/photos/fototijd.js");
 const sharp = (await import("sharp")).default;
 setFaceEngine({ analyze: async () => { const v = new Float32Array(128); v[3] = 1; return [{ box: [0.3, 0.1, 0.3, 0.4], score: 0.95, embedding: v }]; } });
 app.post("/__test/faces", async () => {
@@ -149,6 +150,15 @@ app.post("/__test/faces", async () => {
     await addPhotoFromFile(file, { takenAt: Date.UTC(2026, 5, i + 1) });
   }
   return { ok: true };
+});
+// Drie foto's uit Nederland met de tijd die ze vroeger kregen: twee uur te laat. Daarna kijkt de cloud ze na.
+app.post("/__test/fototijd", async () => {
+  for (let i = 0; i < 3; i++) {
+    const file = path.join(tmp, `tijd-${Date.now()}-${i}.jpg`);
+    await sharp(path.resolve("test/fixtures/astronaut.jpg")).modulate({ brightness: 1 + i / 10 }).withExif({ IFD2: { DateTimeOriginal: `2026:07:0${i + 1} 12:00:00` } } as never).toFile(file);
+    const { id } = await addPhotoFromFile(file, { filename: `strand ${i + 1}.jpg` }); db.prepare("UPDATE photos SET taken_at = ? WHERE id = ?").run(Date.UTC(2026, 6, i + 1, 12), id);
+  }
+  setSetting("fototijd", ""); return { goed: await drainFototijd() };
 });
 // Veel groepen tegelijk, om te kijken of het scherm kort blijft.
 app.post("/__test/many-faces", async () => {
