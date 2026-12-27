@@ -1,3 +1,0 @@
-Bij Alle clouds zie je welke clouds jij voor klanten beheert, en wie er nog onderweg is van toelaten tot starten
-Klanten zien in hun app dat jij hun cloud beheert en wat dat inhoudt, en kunnen het zelf wijzigen
-Je herstart een server van een klant met één tik, zonder zijn herstelsleutel
