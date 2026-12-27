@@ -1,5 +1,6 @@
 import { test, expect, type Page } from "@playwright/test";
 import { ADRES } from "./adres.js";
+import { schermen } from "../helpers/hoogte.js";
 
 let kop: { authorization: string };
 const foto = async (page: Page, naam: string) => { if (process.env.FOTO) await page.screenshot({ path: `${process.env.FOTO}/${naam}.png` }); };
@@ -17,7 +18,7 @@ test("lege inbox: keuzes met iconen, en elke keuze past op het scherm en sluit m
   const fouten: string[] = []; page.on("pageerror", (e) => fouten.push(e.message));
   await page.goto("/#mail"); const start = page.locator("#messages .mailstart"), dlg = page.locator("#mailstartDlg");
   await expect(start.locator(".start-tegel")).toHaveCount(6); await foto(page, "start");
-  expect(await page.evaluate(() => document.documentElement.scrollHeight / innerHeight)).toBeLessThan(1.3);
+  expect(await schermen(page)).toBeLessThan(1.3);
   for (const doel of ["nieuw", "naast", "over", "eenkeer", "bestand", "samen", "meer"]) {
     await start.locator(`[data-doel="${doel}"]`).click(); await expect(dlg).toBeVisible(); await expect(dlg).not.toContainText("Even kijken"); await foto(page, `doel-${doel}`);
     expect(await past(page), doel).toBe(true);

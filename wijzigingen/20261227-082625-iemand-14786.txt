@@ -1,3 +1,0 @@
-Valt een server uit terwijl er veel mail of foto's binnenkomen, dan raken er geen bestanden meer zoek: elk nieuw bestand staat eerst op een tweede plek, en pas daarna komt het op je andere server in de lijst.
-Mist een server een bestand, dan vraagt hij het nu ook aan je andere servers. Een server gaat pas weg als er niets meer op staat wat nergens anders staat.
-Bij Gezondheid zie je hoeveel nieuwe bestanden nog op een tweede plek wachten.

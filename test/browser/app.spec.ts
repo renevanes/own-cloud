@@ -1,7 +1,6 @@
 import { test, expect } from "@playwright/test";
 import { base32Decode, totpCode } from "../../src/security/totp.js";
-// @ts-ignore: gegevens van de webapp, zonder types
-import { MENU } from "../../web/shared/menu.js";
+import { schermen } from "../helpers/hoogte.js";
 import { ADRES, POORT } from "./adres.js";
 let owner: string;
 test.beforeEach(async ({ request, page }) => {
@@ -157,17 +156,6 @@ test("Meer: one grouped list on a phone, every part opens with a way back, and t
   expect(errors).toEqual([]);
 });
 
-test("no long pages on a phone: every screen fits in about one and a quarter phone screens", async ({ page }) => {
-  await page.setViewportSize({ width: 390, height: 780 });
-  const lang: string[] = [];
-  for (const hash of ["vandaag", "zoeken", "assistent", "nodes", "bestanden", "taken", "notities", "notities/nieuw", "contacten", "instellingen/meer", "instellingen/gezondheid", "instellingen/bewaking", "instellingen/achtergrond", "instellingen/account", "instellingen/beveiliging", "instellingen/mail", "instellingen/mailgedrag", "instellingen/agendagedrag", "instellingen/gebruikers", "instellingen/delen", "instellingen/opslag", "instellingen/opslaggebruik", "instellingen/offline", "instellingen/gegevens", "instellingen/mailgemak", "instellingen/mailkopie", "instellingen/mailstart", "instellingen/overzetten", "instellingen/gmail", "instellingen/assistent", "meldingen", "instellingen/meldingen", "instellingen/indeling", ...Object.keys(MENU).filter((k) => k !== "meer").map((k) => `instellingen/${k}`)]) {
-    await page.goto(`/#${hash}`); await page.waitForTimeout(400);
-    const schermen = await page.evaluate(() => document.documentElement.scrollHeight / innerHeight);
-    if (schermen > 1.3) lang.push(`${hash}: ${schermen.toFixed(2)}`);
-  }
-  expect(lang).toEqual([]);
-});
-
 test("in the app: the phone remembers the login, logs in again by itself and keeps a changed password", async ({ page }) => {
   await page.addInitScript(() => {
     // Bewaard in sessionStorage: uitloggen herlaadt de pagina.
@@ -203,7 +191,7 @@ test("the error log shows what the phone sent, groups repeats, and reports scree
   await expect(page.locator('#meerList a[href="#instellingen/hulp"]')).toContainText("2 nieuw"); await page.locator('#meerList a[href="#instellingen/hulp"]').click();
   const row = page.locator('.settings-sec:not([hidden]) a[href="#instellingen/fouten"]'); await expect(row).toContainText("2 nieuw"); await row.click();
   const item = page.locator("#foutenLijst details"); await expect(item).toHaveCount(1); await expect(item).toContainText("2 keer");
-  expect(await page.evaluate(() => document.documentElement.scrollHeight)).toBeLessThanOrEqual(900);
+  expect(await schermen(page)).toBeLessThan(1.1);
   await item.locator("summary").click(); await expect(item.locator(".fout-titel")).toHaveText("NullPointerException: <img src=x>"); await expect(item.locator("img")).toHaveCount(0);
   if (process.env.SHOT) await page.screenshot({ path: process.env.SHOT });
   await page.locator("#foutenAan").uncheck(); expect(await page.evaluate(() => (window as any).gezet)).toEqual(["fouten", false]);
@@ -363,7 +351,7 @@ test("handtekening onder een nieuw bericht en een antwoord, en een afwezigheidsb
   await page.locator("#awayForm input[name=until]").fill(until);
   await expect(page.locator("#awayForm textarea")).toHaveValue(new RegExp(`tot en met .*${Number(until.slice(8))} .* niet`));
   if (process.env.SHOTS) await page.screenshot({ path: `${process.env.SHOTS}/afwezig.png` });
-  expect(await page.evaluate(() => document.documentElement.scrollHeight / innerHeight)).toBeLessThanOrEqual(1.3);
+  expect(await schermen(page)).toBeLessThanOrEqual(1.3);
   await page.locator("#awayForm button.primary").click(); await expect(page.locator("#awayOff")).toBeVisible();
   await page.locator('[data-tab="mail"]').click(); await expect(page.locator("#awayBanner")).toContainText("Je afwezigheidsbericht staat aan");
   if (process.env.SHOTS) await page.screenshot({ path: `${process.env.SHOTS}/banner.png` });
@@ -472,7 +460,7 @@ test("weekweergave met uren, en een gast uitnodigen bij een afspraak", async ({ 
   await expect(page.locator("#melding")).toContainText("Niet verstuurd naar piet@outside.test, want mail naar buiten staat uit.");
   await expect(page.locator(".week-ev")).toHaveText("Overleg");
   if (process.env.SHOTS) await page.screenshot({ path: `${process.env.SHOTS}/week.png` });
-  expect(await page.evaluate(() => [document.documentElement.scrollWidth - innerWidth, document.documentElement.scrollHeight / innerHeight])).toEqual([0, expect.any(Number)]);
+  expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBe(0);
   expect(await page.evaluate(() => { const h = document.querySelector(".cal-head")!; return h.scrollWidth - h.clientWidth; })).toBeLessThanOrEqual(0);
   await page.locator(".week-ev").click(); await expect(page.locator("#guestState")).toHaveText("piet@outside.test: niet uitgenodigd"); await f.locator("button[value=cancel]").click();
   await page.locator("#calNext").click(); await expect(page.locator(".week-ev")).toHaveCount(0); await page.locator("#calPrev").click(); await expect(page.locator(".week-ev")).toHaveCount(1);

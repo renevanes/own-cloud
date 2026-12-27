@@ -35,5 +35,5 @@ test("wat uit staat opent niet, en proefonderdelen kun je verbergen", async ({ p
   expect(gevraagd).toEqual([]);
   await page.locator('#tab-deel a[href="#instellingen/uitbreidingen"]').click();
   const root = page.locator('.settings-sec[data-sec="uitbreidingen"]'); await expect(root.locator('[data-pakket="luisteren"]')).toBeVisible();
-  await root.locator("[data-proef]").uncheck(); await expect(root.locator('[data-pakket="luisteren"]')).toHaveCount(0); await expect(root).toContainText("Proefgeheim");
+  await root.locator("[data-proef]").uncheck(); await expect(root.locator('[data-pakket="luisteren"]')).toHaveCount(0); await root.locator('[data-blad="1"]').click(); await expect(root).toContainText("Proefgeheim");
 });

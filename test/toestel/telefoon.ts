@@ -525,7 +525,8 @@ await step("Meldingen: elk onderdeel en je eigen keuzes werken door op de telefo
   // Alleen de dagelijkse gang van zaken: instellen in de app zelf, en kijken wat Android ervan maakt.
   await page.evaluate(() => { location.hash = "#instellingen/meldingen"; });
   const sec = page.locator('.settings-sec[data-sec="meldingen"]');
-  await sec.locator("summary", { hasText: "Delen" }).click(); await sec.locator('[data-soort="delen.uitnodiging"]').click();
+  for (const naam of ["Andere onderdelen", "Delen"]) await sec.locator(`[data-fold="${naam}"] > summary`).click();
+  await sec.locator('[data-soort="delen.uitnodiging"]').click();
   await page.locator("#meldingDlg [name=belang]").selectOption("dringend"); await page.locator("#meldingDlg [data-proef]").click();
   await until("proef op de telefoon", () => notes().includes("Proef: Iemand deelt iets met je"), 30_000);
   need(notes().includes("m1.delen.uitnodiging.dringend"), "het belang kwam niet mee");

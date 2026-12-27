@@ -21,16 +21,16 @@ function foldNodes() {
   part("Stand en kosten", $("#clusterSummary"));
   part("Acties", $(".nodes-head .row-actions"));
   $$(".nodes-cols > section").forEach((s) => box.append(...s.childNodes));
-  tab.replaceChildren(box);
+  tab.replaceChildren(...tab.querySelectorAll(":scope > #menuPad"), box); // het pad erboven blijft staan (features/terug.js)
   foldSections(box, { open: "Servers" });
 }
 
 async function loadCluster() {
   cluster = await api("/api/cluster/status");
+  foldNodes();
   if (!cluster.enabled) return;
   const c = cluster;
   const active = c.nodes.filter((n) => !["removed", "failed"].includes(n.status));
-  foldNodes();
   const countries = [...new Set(active.map((n) => n.country).filter(Boolean))];
   const data = active.filter((n) => n.kind === "data").length, witness = active.filter((n) => n.kind === "witness").length;
   const priced = active.filter((n) => n.monthly_cost != null);

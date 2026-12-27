@@ -1,3 +1,0 @@
-Je cloud kan nu ook op een Raspberry Pi draaien, in elke rol. Kijk bij Mijn cloud, Servers en aanbieders, Eigen servers. Daar staat ook welk model je nodig hebt.
-Een back-up op een NAS kan nu ook als die een ARM-processor heeft.
-Kan de processor van je server de assistent niet aan, dan zegt de app dat vooraf en hoef je geen model meer op te halen.

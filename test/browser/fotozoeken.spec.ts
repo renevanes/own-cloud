@@ -1,5 +1,6 @@
 /** Foto's zoeken op wat erop staat: aanzetten onder het zoekveld, zoeken bij Foto's en in de zoekbalk, en weer uitzetten. */
 import { test, expect, type Page } from "@playwright/test";
+import { schermen } from "../helpers/hoogte.js";
 
 const foto = async (page: Page, naam: string) => { if (process.env.SHOTS) await page.screenshot({ path: `${process.env.SHOTS}/${naam}.png` }); };
 test("telefoon: aanzetten, zoeken op wat je ziet, en uitzetten", async ({ page, request }) => {
@@ -17,7 +18,7 @@ test("telefoon: aanzetten, zoeken op wat je ziet, en uitzetten", async ({ page, 
   await page.evaluate(() => { location.hash = "#zoeken"; }); await page.locator("#zoekQ").fill("astronaut"); await expect(page.locator(".zoek-foto")).toHaveCount(3);
   await page.evaluate(() => { location.hash = "#instellingen/fotozoeken"; });
   const scherm = page.locator('[data-sec="fotozoeken"].settings-sec'); await expect(scherm.getByRole("status")).toHaveText("Al je foto's zijn bekeken."); await foto(page, "fotozoek-scherm");
-  expect(await page.evaluate(() => document.documentElement.scrollHeight - innerHeight)).toBeLessThan(5);
+  expect(await schermen(page)).toBeLessThan(1.01);
   await scherm.getByRole("button", { name: "Uitzetten" }).click(); await expect(scherm.getByRole("button", { name: "Aanzetten" })).toBeVisible();
   expect(errors).toEqual([]);
 });
