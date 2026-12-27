@@ -3,6 +3,9 @@ package nl.eigencloud.app;
 import android.content.Context;
 import android.content.SharedPreferences;
 
+import java.io.IOException;
+import java.security.GeneralSecurityException;
+
 /**
  * Instellingen van de app (alleen op deze telefoon; Google-back-up van app-gegevens staat uit). Wat bij een cloud hoort, staat er voor
  * elke cloud apart: zie {@link Clouds} en {@link CloudSleutel}.
@@ -74,4 +77,28 @@ final class Prefs {
     static String str(Context c, String key) { return get(c).getString(naam(c, key), null); }
 
     static void setStr(Context c, String key, String v) { if (mag(c, key)) get(c).edit().putString(naam(c, key), v).apply(); }
+
+    private static final String SLOT = "slot:";
+
+    /**
+     * Voor wat uit je cloud komt, zoals afspraken en taken voor de widgets en de wekker: versleuteld met de sleutel uit de beveiligde
+     * hardware ({@link DeviceSecrets}). Lukt dat even niet, dan blijft het vorige staan tot de volgende ronde.
+     */
+    static void setDicht(Context c, String key, String v) {
+        if (v == null) { setStr(c, key, null); return; }
+        try {
+            setStr(c, key, SLOT + DeviceSecrets.encrypt(naam(c, key), v));
+        } catch (GeneralSecurityException | IOException | RuntimeException e) { /* de beveiligde opslag hapert */ }
+    }
+
+    /** Wat {@link #setDicht} bewaarde, of null. Wat een oudere versie van de app nog zonder slot bewaarde, lezen we ook. */
+    static String dicht(Context c, String key) {
+        String s = str(c, key);
+        if (s == null || !s.startsWith(SLOT)) return s;
+        try {
+            return DeviceSecrets.decrypt(naam(c, key), s.substring(SLOT.length()));
+        } catch (GeneralSecurityException | IOException | RuntimeException e) {
+            return null;
+        }
+    }
 }

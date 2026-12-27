@@ -1,5 +1,6 @@
 import { test, expect, type Page } from "@playwright/test";
 import { ADRES } from "./adres.js";
+import { antwoord, bewaard } from "./toestel.js";
 
 /** Mail zoals jij het kiest: het scherm Hoe Mail werkt, en wat er dan verandert. */
 let kop: Record<string, string>;
@@ -78,11 +79,7 @@ for (const [keuze, gelezen] of [["zelf", 0], ["meteen", 1]] as const) test(`zond
   await page.context().addCookies([{ name: "taal", value: "nl", url: ADRES }]);
   await page.addInitScript(() => { (window as unknown as Record<string, unknown>).EigenPhone = { info: () => "null" }; }); // de app zet je mail vast klaar
   await page.goto("/#instellingen/mailgedrag"); await page.reload(); await veld(page, "gelezen").selectOption("3"); await veld(page, "gelezen").selectOption(keuze); await expect(page.locator("[data-sec=mailgedrag] [role=status]")).toHaveText("Opgeslagen.");
-  await expect.poll(() => page.evaluate(async (k) => {
-    let ik = false, tekst = 0;
-    for (const n of await caches.keys()) if (n.startsWith("eigen-private-")) { const c = await caches.open(n); ik ||= (await (await c.match("/api/me"))?.json())?.user.mailgedrag?.gelezen === k; tekst += (await c.keys()).filter((r) => /\/api\/mail\/messages\/\d+$/.test(r.url)).length; }
-    return ik && tekst > 1;
-  }, keuze), { timeout: 30_000 }).toBe(true);
+  await expect.poll(async () => (await antwoord(page, "/api/me"))?.user.mailgedrag?.gelezen === keuze && (await bewaard(page)).filter((url) => /\/api\/mail\/messages\/\d+$/.test(url)).length > 1, { timeout: 30_000 }).toBe(true);
   await storing("fout");
   try {
     await page.goto("/#mail"); await rij(page, "Etentje").click(); await expect(page.locator("#reader h2")).toHaveText("Etentje");

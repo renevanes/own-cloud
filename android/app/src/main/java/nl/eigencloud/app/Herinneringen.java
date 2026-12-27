@@ -34,7 +34,7 @@ public final class Herinneringen extends BroadcastReceiver {
         Context c = Clouds.vast(context);
         if (aan(c)) {
             Object r = api.getOrNull("/api/meldingen/wekkers"); // met je keuzes bij Meldingen al toegepast
-            Prefs.setStr(c, LIST, Json.stringify(r != null ? r : api.getJson("/api/taken/herinneringen")));
+            Prefs.setDicht(c, LIST, Json.stringify(r != null ? r : api.getJson("/api/taken/herinneringen")));
         }
         plan(c);
     }
@@ -95,7 +95,7 @@ public final class Herinneringen extends BroadcastReceiver {
     }
 
     private static List<Object> read(Context c, String key) {
-        String s = Prefs.str(c, key);
+        String s = Prefs.dicht(c, key);
         List<Object> l = s == null ? null : Json.asList(Json.parse(s));
         return l == null ? new ArrayList<>() : l;
     }

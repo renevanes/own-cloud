@@ -1,0 +1,2 @@
+Alles wat de app op je telefoon bewaart om zonder verbinding te gebruiken staat nu op slot, met een sleutel in het beveiligde deel van je telefoon. Dat geldt ook voor wijzigingen die nog wachten, je boodschappenlijst, een route die nog loopt, je laatste zoekwoorden en wat de widgets en herinneringen nodig hebben. Wat er al stond gaat vanzelf op slot zodra je de app bijwerkt.
+Bij Instellingen, Versleuteling en bij Offline op dit apparaat zie je waar die sleutel staat. In een gewone browser ligt hij ernaast, en dat staat er eerlijk bij.

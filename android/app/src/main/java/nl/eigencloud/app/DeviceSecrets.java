@@ -71,6 +71,18 @@ public final class DeviceSecrets {
         }
     }
 
+    /** Als {@link #put}, maar pas klaar als het echt op de telefoon staat: voor een sleutel waar meteen iets aan hangt. */
+    static boolean putNu(Context c, String name, String value) {
+        try {
+            return prefs(c).edit().putString(name, encrypt(name, value)).commit();
+        } catch (GeneralSecurityException | IOException | RuntimeException e) {
+            return false;
+        }
+    }
+
+    /** Zoals het bewaard is, nog op slot: om te zien of er iets staat, ook als het nu niet te lezen is. */
+    static String dicht(Context c, String name) { return prefs(c).getString(name, null); }
+
     /** Het geheim onder {@code name}, of null als het er niet is of niet meer te lezen is. */
     public static String get(Context c, String name) {
         String s = prefs(c).getString(name, null);

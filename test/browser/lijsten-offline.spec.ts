@@ -1,5 +1,6 @@
 /** Een nieuwe lijst, agenda of adresboek maken zonder verbinding, en er meteen iets in zetten. */
 import { test, expect, type Page, type APIRequestContext } from "@playwright/test";
+import { staatEr } from "./toestel.js";
 import { ADRES } from "./adres.js";
 let auth: Record<string, string>, errors: string[];
 const naar = (page: Page, hash: string) => page.evaluate((h) => { location.hash = h; }, hash);
@@ -13,7 +14,7 @@ async function begin(page: Page) {
   await page.addInitScript(() => { (window as any).EigenPhone = { info: () => "null" }; });
   await page.context().addCookies([{ name: "taal", value: "nl", url: ADRES }]); await page.setViewportSize({ width: 390, height: 780 });
   await page.goto("/"); await page.locator("#password").fill("browser-test-password"); await page.locator("#loginForm button.primary").click(); await expect(page.locator("#app")).toBeVisible();
-  await expect.poll(() => page.evaluate(async () => { for (const n of await caches.keys()) if (n.startsWith("eigen-private-") && (await (await caches.open(n)).keys()).some((k) => /\/api\/photos\?/.test(k.url))) return true; return false; }), { timeout: 30_000 }).toBe(true);
+  await expect.poll(() => staatEr(page, /\/api\/photos\?/), { timeout: 30_000 }).toBe(true);
 }
 const taak = async (page: Page, titel: string) => { await page.locator("#taskForm input[name=titel]").fill(titel); await page.locator("#taskForm input[name=titel]").press("Enter"); await expect(page.locator("#taskList")).toContainText(titel); };
 const lijstVan = async (page: Page, knop: "#taskListNew" | "#taskListEdit", naam: string) => { await page.locator(knop).click(); await page.locator("#taskDlg [name=naam]").fill(naam); await page.locator("#taskDlg button.primary").click(); await expect(page.locator("#taskView option:checked")).toContainText(naam); };

@@ -22,6 +22,9 @@ on:
       - src/taken/**
       - web/app.js
       - web/schermen/**
+      - web/sw*.js
+      - web/shared/slotvak.js
+      - web/shared/vak.js
 permissions:
   contents: read
 concurrency:

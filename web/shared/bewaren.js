@@ -1,6 +1,7 @@
+import { vak } from "./vak.js";
 /**
  * Een plek op dit toestel voor dingen die ook zonder verbinding moeten werken (afleveringen, boeken). Alles staat in een eigen verzameling
- * van de browser waarvan de naam met "eigen-private-" begint: uitloggen wist hem dus (sw.js, dat ook deze namen kent). De lijst met namen
+ * van de browser, op slot (vak.js), waarvan de naam met "eigen-private-" begint: uitloggen wist hem dus (sw.js, dat ook deze namen kent). De lijst met namen
  * staat erin, zodat ook die dan weg is.
  *   haal(x) = het adres van het bestand, stand(id) = waar je plek heen gaat (PUT) zodra er weer verbinding is.
  */
@@ -12,8 +13,8 @@ export const klaarzetten = () => new Promise((klaar, mis) => {
 });
 export function bewaarplek(naam, o) {
   const VAK = `eigen-private-${naam}`, LIJST = `/${naam}-bewaard/lijst`, STAND = `/${naam}-bewaard/stand`, adres = (id) => `/${naam}-bewaard/${id}`;
-  const lees = async (wat, leeg) => { const r = await (await caches.open(VAK)).match(wat); return r ? r.json() : leeg; };
-  const schrijf = async (wat, v) => (await caches.open(VAK)).put(wat, new Response(JSON.stringify(v)));
+  const lees = async (wat, leeg) => { const r = await (await vak(VAK)).match(wat); return r ? r.json() : leeg; };
+  const schrijf = async (wat, v) => (await vak(VAK)).put(wat, new Response(JSON.stringify(v)));
   const bezig = new Map();
 
   const lijst = async () => { try { return kan() ? await lees(LIJST, []) : []; } catch { return []; } };
@@ -30,18 +31,18 @@ export function bewaarplek(naam, o) {
       if (!r.ok) throw new Error((await r.json().catch(() => ({}))).error ?? "Bewaren lukt nu niet.");
       const totaal = Number(r.headers.get("content-length")) || a.grootte || 0; let bytes = 0, laatst = 0;
       const teller = new TransformStream({ transform(stuk, c) { bytes += stuk.length; if (totaal && Date.now() - laatst > 400) { laatst = Date.now(); bezig.get(a.id).deel = Math.min(1, bytes / totaal); stap?.(); } c.enqueue(stuk); } });
-      await (await caches.open(VAK)).put(adres(a.id), new Response(r.body.pipeThrough(teller), { headers: { "content-type": r.headers.get("content-type") ?? o.soort } }));
+      await (await vak(VAK)).put(adres(a.id), new Response(r.body.pipeThrough(teller), { headers: { "content-type": r.headers.get("content-type") ?? o.soort } }));
       if (r.headers.get("content-length") && bytes < totaal) throw new Error("Het bestand kwam niet helemaal binnen. Probeer het opnieuw.");
       await schrijf(LIJST, [{ ...a, grootte: bytes, bewaard: Date.now() }, ...(await lees(LIJST, [])).filter((x) => x.id !== a.id)]);
-    } catch (e) { await (await caches.open(VAK)).delete(adres(a.id)); if (e.name !== "AbortError") throw e; }
+    } catch (e) { await (await vak(VAK)).delete(adres(a.id)); if (e.name !== "AbortError") throw e; }
     finally { bezig.delete(a.id); stap?.(); }
   }
   async function weg(id) {
     bezig.get(id)?.stop.abort();
-    await schrijf(LIJST, (await lees(LIJST, [])).filter((x) => x.id !== id)); await (await caches.open(VAK)).delete(adres(id));
+    await schrijf(LIJST, (await lees(LIJST, [])).filter((x) => x.id !== id)); await (await vak(VAK)).delete(adres(id));
   }
   /** Het bewaarde bestand zelf, of null. */
-  async function bestand(id) { if (!kan()) return null; try { return await (await (await caches.open(VAK)).match(adres(id)))?.blob() ?? null; } catch { return null; } }
+  async function bestand(id) { if (!kan()) return null; try { return await (await (await vak(VAK)).match(adres(id)))?.blob() ?? null; } catch { return null; } }
   /** Zonder verbinding verder gegaan: onthouden, en later alsnog naar je cloud. */
   async function onthoud(id, stand) {
     if (!kan()) return;

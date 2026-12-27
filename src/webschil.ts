@@ -7,6 +7,7 @@ import crypto from "node:crypto";
 import fs from "node:fs";
 import path from "node:path";
 import type { FastifyInstance } from "fastify";
+import { alsBlok } from "./alsblok.js";
 import { BASIS, taalVan, vertaalBestand } from "./taal/index.js";
 
 const VAST = ["/index.html", "/style.css", "/app.js", "/icon.svg"];
@@ -31,7 +32,8 @@ export function webSchil(root: string, taal = BASIS) {
   const hash = crypto.createHash("sha256");
   for (const [naam, data] of [...inhoud, ...extra.map((f) => [f, lees(f)] as const)]) hash.update(`${naam}\0${data.length}\0`).update(data);
   const schil = { naam: `eigen-shell-${hash.digest("hex").slice(0, 16)}`, bestanden: ["/", ...inhoud.keys()], uitbreidingen };
-  return { lijst, schil, sw: `self.EIGEN_SCHIL = ${JSON.stringify(schil)};\n${["/sw.js", "/sw-wachtrij.js", "/sw-zoeken.js"].map(lees).join("\n")}` };
+  const werker = ["/sw.js", "/sw-wachtrij.js", "/sw-zoeken.js"].map(lees).join("\n"), slot = `${alsBlok(lees("/shared/slotvak.js").toString())}\n${lees("/sw-slot.js")}`;
+  return { lijst, schil, sw: `self.EIGEN_SCHIL = ${JSON.stringify(schil)};\n${werker}\n${slot}` };
 }
 
 export function webSchilRoutes(app: FastifyInstance, root: string) {

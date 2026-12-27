@@ -145,5 +145,5 @@ export function startInloggen() {
   };
   $("#logout").onclick = async () => {
     if (navigator.serviceWorker?.controller && await features.offline.wacht() && !confirm("Er staan nog wijzigingen op dit apparaat die niet in je cloud staan. Als je uitlogt zijn ze weg. Toch uitloggen?")) return;
-    await telefoonWeg(api); window.EigenPhone?.loggedOut?.(); features.zoeken.vergeet(); await features.clearOffline(); await api("/api/logout", { method: "POST" }); if (booted) location.reload(); else showLogin(); };
+    await telefoonWeg(api); window.EigenPhone?.loggedOut?.(); await features.zoeken.vergeet(); await features.clearOffline(); await api("/api/logout", { method: "POST" }); if (booted) location.reload(); else showLogin(); };
 }

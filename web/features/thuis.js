@@ -1,3 +1,4 @@
+import * as lade from "/shared/lade.js";
 import { icoon } from "/shared/iconen.js";
 import { bytes, tijd } from "/shared/weergave.js";
 import { euro, leesEuro } from "/shared/werkgetallen.js";
@@ -82,22 +83,20 @@ export function createThuis({ api, esc, agenda, me }) {
 
   // ───────── Boodschappen: werkt ook door als je in de winkel geen bereik hebt ─────────
   const plank = () => "kar" + st.g.gezin.id;
-  const lees = (k, anders) => { try { return JSON.parse(localStorage.getItem(k)) ?? anders; } catch { return anders; } };
-  const bewaar = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch { /* vol of niet toegestaan: dan alleen met verbinding */ } };
   /** Wat is afgevinkt maar nog niet doorgegeven, bijvoorbeeld zonder verbinding. Het gaat er pas af als de cloud antwoord gaf. */
-  const wachtrij = () => lees(`${plank()}s`, {});
+  const wachtrij = () => lade.lees(`${plank()}s`, {});
   async function geefDoor(id, af) {
     let r; try { r = await stuur(`/api/gezin/boodschappen/${id}`, "PATCH", { af }); } catch (err) { if (err.status !== 404) return false; /* straks opnieuw; alleen bij 404 staat het er niet meer */ }
-    const nu = wachtrij(); if (nu[id] === af) { delete nu[id]; bewaar(`${plank()}s`, nu); }
+    const nu = wachtrij(); if (nu[id] === af) { delete nu[id]; lade.zet(`${plank()}s`, nu); }
     return !!r;
   }
   async function boodschappen() {
-    const mij = beurt; let l;
+    const mij = beurt; let l; await Promise.all([lade.haal(plank()), lade.haal(`${plank()}s`)]);
     try { for (const [id, af] of Object.entries(wachtrij())) await geefDoor(id, af); l = await haal("/api/gezin/boodschappen"); }
-    catch (err) { l = lees(plank(), null); if (!l || err.status) throw err; }
+    catch (err) { l = lade.lees(plank()); if (!l || err.status) throw err; }
     if (mij !== beurt) return ""; // intussen is er getikt: dat is nieuwer
     for (const [id, af] of Object.entries(wachtrij())) { const b = l.items.find((x) => x.id === id); if (b) b.af = af ? b.af ?? 1 : null; }
-    st.lijst = l; bewaar(plank(), l); return lijstHtml();
+    st.lijst = l; lade.zet(plank(), l); return lijstHtml();
   }
   function lijstHtml() {
     const l = st.lijst, open = l.items.filter((b) => b.af === null), af = l.items.filter((b) => b.af !== null); st.g.boodschappen = open.length; $('[data-deel="boodschappen"]', balk).dataset.aantal = open.length || "";
@@ -112,10 +111,10 @@ export function createThuis({ api, esc, agenda, me }) {
   /** Meteen op het scherm, daarna pas doorgeven. */
   async function vink(id) {
     const b = st.lijst.items.find((x) => x.id === id), af = b.af === null; b.af = af ? Date.now() : null; beurt++;
-    bewaar(`${plank()}s`, { ...wachtrij(), [id]: af }); bewaar(plank(), st.lijst); zet(lijstHtml());
+    lade.zet(`${plank()}s`, { ...wachtrij(), [id]: af }); lade.zet(plank(), st.lijst); zet(lijstHtml());
     await geefDoor(id, af);
   }
-  async function erbij(tekst) { if (!tekst.trim()) return; const l = await stuur("/api/gezin/boodschappen", "POST", { tekst }); beurt++; st.lijst = l; bewaar(plank(), l); zet(lijstHtml()); }
+  async function erbij(tekst) { if (!tekst.trim()) return; const l = await stuur("/api/gezin/boodschappen", "POST", { tekst }); beurt++; st.lijst = l; lade.zet(plank(), l); zet(lijstHtml()); }
   function boodschapVenster(b) {
     venster(`<h3>Boodschap wijzigen</h3><label>Wat<input name="naam" required maxlength="120" autocomplete="off" value="${esc(b.naam)}"></label><label>Hoeveel<input name="aantal" maxlength="60" autocomplete="off" value="${esc(b.aantal)}"></label>
       <label>Waar in de winkel<select name="gang">${st.lijst.gangen.map((g) => `<option value="${g}" ${g === b.gang ? "selected" : ""}>${GANGEN[g]}</option>`).join("")}</select><small>Dit onthouden we voor de volgende keer.</small></label>`, {
@@ -366,7 +365,7 @@ export function createThuis({ api, esc, agenda, me }) {
   const nieuweAfspraak = () => { const d = new Date(); d.setDate(d.getDate() + 1); d.setHours(10, 0, 0, 0); return agenda.nieuw({ title: "", start: d.getTime(), end: d.getTime() + 36e5 }, () => teken()); };
   const SCHERM = { week, boodschappen, eten, recepten, klusjes, zakgeld, prikbord, gegevens, leden };
   const DOE = {
-    klaar: async () => { for (const [id, af] of Object.entries(wachtrij())) await geefDoor(id, af); const l = await stuur("/api/gezin/boodschappen/klaar", "POST"); beurt++; st.lijst = l; bewaar(plank(), l); zet(lijstHtml()); }, menulijst: () => menulijst(), ophalen, receptnieuw: () => receptVenster(), alleklusjes, afspraak: nieuweAfspraak, briefje: () => briefVenster(), leden: () => ga("leden"), schermen: () => schermen(), kind: kindErbij, ruimte, maakgezin: () => { location.hash = "instellingen/groepen"; },
+    klaar: async () => { for (const [id, af] of Object.entries(wachtrij())) await geefDoor(id, af); const l = await stuur("/api/gezin/boodschappen/klaar", "POST"); beurt++; st.lijst = l; lade.zet(plank(), l); zet(lijstHtml()); }, menulijst: () => menulijst(), ophalen, receptnieuw: () => receptVenster(), alleklusjes, afspraak: nieuweAfspraak, briefje: () => briefVenster(), leden: () => ga("leden"), schermen: () => schermen(), kind: kindErbij, ruimte, maakgezin: () => { location.hash = "instellingen/groepen"; },
     receptlijst: () => menulijst(st.recept.id), receptwijzig: () => receptVenster(st.recept),
     receptdag: async () => { const w = await haal("/api/gezin/weekmenu"), r = st.recept; venster(`<h3>${esc(r.naam)}</h3><ul class="file-list">${w.dagen.map((d) => rij(`data-zet="${d.dag}"`, hoofdletter(dagTekst(d.dag)), d.naam ? `Nu: ${esc(d.naam)}` : "Nog niets gekozen")).join("")}</ul>`); $("ul", dlg).onclick = (e) => { const b = e.target.closest("[data-zet]"); if (b) probeer(async () => { await stuur(`/api/gezin/weekmenu/${b.dataset.zet}`, "PUT", { recept: r.id }); dlg.close(); zeg("Het staat op het menu."); }); }; },
     jarigen: () => venster(`<h3>Jarig binnenkort</h3><ul class="file-list">${st.g.jarig.slice(0, 12).map((j) => `<li class="thuis-regel"><span class="grow"><b>${esc(j.naam)}</b><small>${hoofdletter(dagTekst(j.dag))}</small></span>${j.wordt ? `<span>wordt ${j.wordt}</span>` : ""}</li>`).join("")}</ul>`),

@@ -68,6 +68,8 @@ Lijsten waar iedereen iets aan toevoegt, ontstaan uit de bestanden zelf. Werk er
   (`src/webschil.ts`). Alles in `web/schermen`, `web/features`, `web/shared` en `web/fonts` hoort er vanzelf bij. Niets ophogen of bijhouden.
   Moet een nieuw onderdeel ook zonder verbinding te vinden zijn, geef het dan een regel in `ZOEK` (`web/sw-zoeken.js`), naast de zoekbron op de
   server. Kan er iets nieuws in een lijst of agenda staan die iemand zonder verbinding maakt, dan hoort het in `WIJST` (`web/sw-wachtrij.js`).
+- **Iets bewaren op het toestel** gaat altijd op slot: een pagina gebruikt `vak(naam)` (`web/shared/vak.js`), iets kleins `lade.js` ernaast, de service worker `kast(c)` en `table` (`web/sw-slot.js`), de
+  Android-app `Prefs.setDicht`. Dus nooit rechtstreeks `caches.open` of `localStorage` voor iets uit je cloud.
 - **Nieuwe tabel**: een eigen bestand in `src/migraties/` met het tijdstip als nummer (zie LEESMIJ.md daar). De lijst in
   `src/migrations.ts` groeit niet meer.
 - **De webapp**: `web/app.js` is alleen het begin. Elk scherm staat in een eigen bestand in `web/schermen/` (mail, agenda, foto's …), een los onderdeel in
