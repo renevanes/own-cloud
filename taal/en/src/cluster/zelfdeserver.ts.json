@@ -1,10 +1,14 @@
 {
  "{0} oude schijf": "{0} oude schijf",
  "deze aanbieder kan de schijf niet vervangen": "this provider cannot replace the disk",
- "alleen een reserve die meedoet kan een schone schijf krijgen": "only a standby server that is taking part can get a clean disk",
  "{0} krijgt een schone schijf, op hetzelfde adres. De oude blijft bewaard": "{0} is getting a clean disk, at the same address. The old one is kept",
  "het vervangen werd onderbroken": "the replacement was interrupted",
  "{0}. De oude schijf hoort er weer in te zitten": "{0}. The old disk should be back in place",
  "De oude schijf terugzetten lukte niet: {0}": "Putting the old disk back failed: {0}",
- "de server kwam met de schone schijf niet op tijd bij; de oude schijf zit er weer in": "the server did not catch up in time with the clean disk; the old disk is back in place"
+ "de server kwam met de schone schijf niet op tijd bij; de oude schijf zit er weer in": "the server did not catch up in time with the clean disk; the old disk is back in place",
+ "alleen een server die meedoet kan een schone schijf krijgen": "only a server that is taking part can get a clean disk",
+ "er is geen reserve die het werk kan overnemen": "there is no standby that can take over the work",
+ "de reserve heeft nog niet al je bestanden; probeer het later opnieuw": "the standby does not have all your files yet; try again later",
+ "de reserve nam de leiding niet over; er is niets veranderd": "the standby did not take over the lead; nothing has changed",
+ "Leiding naar {0}, zodat {1} een schone schijf kan krijgen": "Lead goes to {0}, so that {1} can get a clean disk"
 }

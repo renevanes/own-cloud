@@ -11,6 +11,9 @@ export const scwApi = () => (process.env.EIGEN_SCW_API ?? "https://api.scaleway.
 
 const ZONES = ["nl-ams-1", "nl-ams-2", "nl-ams-3", "fr-par-1", "fr-par-2", "fr-par-3", "pl-waw-1", "pl-waw-2", "pl-waw-3"];
 
+/** Voor de kenmerken van een server die alleen nog bewaard wordt; zo vindt `list` hem niet. */
+const BEWAARD = "bewaard:";
+
 export class ScalewayProvider implements Provider {
   readonly name = "scaleway";
   constructor(private cfg: { secretKey: string; projectId: string; imageLabel?: string; disk?: string }) {}
@@ -136,6 +139,69 @@ export class ScalewayProvider implements Provider {
   async setUserData(serverId: string, userData: string) {
     const [zone, id] = serverId.split("/");
     await api(`${this.base(zone)}/servers/${id}/user_data/cloud-init`, { method: "PATCH", headers: this.h("text/plain"), body: userData });
+  }
+  /**
+   * Een schone schijf met behoud van het adres (types.ts). Scaleway kent geen "schijf vervangen", dus komt er een tweede server naast en
+   * verhuist het IP-adres. Pas als die klaarstaat gaat de oude uit; daarna is terug alleen het adres terugzetten. De oude server blijft uit
+   * bestaan tot `naRebuild`, met andere kenmerken: zo ziet de cloud hem niet als vergeten server die weg kan.
+   */
+  async rebuild(serverId: string, nodeId: string, userData: string): Promise<string> {
+    const [zone, id, ipId] = serverId.split("/"), oud = (await api(`${this.base(zone)}/servers/${id}`, { headers: this.h() })).json.server;
+    const schijf = await this.schijf(serverId), { size } = (await api(`${scwApi()}/block/v1/zones/${zone}/volumes/${schijf.split("/")[1]}`, { headers: this.h() })).json;
+    if (!ipId || !size) throw new Error("De server of zijn schijf is bij Scaleway niet goed te lezen; er is niets veranderd");
+    await this.opruimenNaast(zone, id);
+    const nieuw = (await api(`${this.base(zone)}/servers`, { method: "POST", headers: this.h(), body: JSON.stringify({
+      name: `${oud.name.split("-n-")[0]}-${nodeId}`, commercial_type: oud.commercial_type, image: await this.image(zone), project: this.cfg.projectId, public_ips: [], dynamic_ip_required: false,
+      tags: [...(oud.tags as string[]).map((t) => t.replace(BEWAARD, "")).filter((t) => !/^(node|naast)=/.test(t)), `node=${nodeId}`, `naast=${id}`], volumes: { 0: { size, volume_type: "sbs_volume" } },
+    }) })).json.server.id as string;
+    try {
+      await this.zorgSlot(`${zone}/${nieuw}`);
+      await this.setUserData(`${zone}/${nieuw}`, userData);
+      await this.power(serverId, false);
+      await this.kenmerken(zone, id, (t) => `${BEWAARD}${t}`);
+      await this.adresNaar(zone, ipId, nieuw);
+      await this.power(`${zone}/${nieuw}`, true);
+    } catch (e) {
+      await this.restoreDisk(serverId).catch((t) => { throw new Error(`${(e as Error).message}. Ook de oude server terugzetten lukte niet: ${(t as Error).message}`); });
+      throw e;
+    }
+    return schijf;
+  }
+  /** De server van vóór `rebuild` krijgt zijn adres terug en gaat weer aan; de nieuwe gaat weg. */
+  async restoreDisk(serverId: string) {
+    const [zone, id, ipId] = serverId.split("/"), nu = await this.opIp(zone, ipId);
+    if (nu !== id) {
+      if (nu) await this.power(`${zone}/${nu}`, false);
+      await this.adresNaar(zone, ipId, id);
+    }
+    await this.kenmerken(zone, id, (t) => t.replace(BEWAARD, ""));
+    await this.power(serverId, true);
+    await this.opruimenNaast(zone, id);
+  }
+  /** De oude server weg; zijn schijf blijft los staan onder deze naam. Nog eens mag. */
+  naRebuild(serverId: string, naam: string) { const [zone, id] = serverId.split("/"); return this.weg(`${zone}/${id}/`, naam); }
+  /** De server die dit adres nu heeft; na `rebuild` is dat een andere. */
+  async opAdres(serverId: string) { const [zone, , ipId] = serverId.split("/"), nu = await this.opIp(zone, ipId); return nu ? `${zone}/${nu}/${ipId}` : null; }
+  /** De opstartschijf van de server die dit adres nu heeft. */
+  async schijf(serverId: string) {
+    const [zone] = serverId.split("/"), nu = await this.opAdres(serverId);
+    const v = nu && (await api(`${this.base(zone)}/servers/${nu.split("/")[1]}`, { headers: this.h() })).json.server?.volumes?.["0"];
+    if (!v?.id || v.volume_type !== "sbs_volume") throw new Error("Deze server heeft geen losse schijf op dit adres");
+    return `${zone}/${v.id}`;
+  }
+  private async opIp(zone: string, ipId: string) { return ((await api(`${this.base(zone)}/ips/${ipId}`, { headers: this.h() })).json.ip?.server?.id ?? null) as string | null; }
+  private async adresNaar(zone: string, ipId: string, server: string) {
+    for (const s of [null, server]) await api(`${this.base(zone)}/ips/${ipId}`, { method: "PATCH", headers: this.h(), body: JSON.stringify({ server: s }) });
+    if (await this.opIp(zone, ipId) !== server) throw new Error("Het adres verhuisde niet mee");
+  }
+  private async kenmerken(zone: string, id: string, om: (t: string) => string) {
+    const { tags } = (await api(`${this.base(zone)}/servers/${id}`, { headers: this.h() })).json.server as { tags: string[] };
+    await api(`${this.base(zone)}/servers/${id}`, { method: "PATCH", headers: this.h(), body: JSON.stringify({ tags: tags.map((t) => om(t.replace(BEWAARD, ""))) }) });
+  }
+  /** Wat een eerdere poging naast deze server liet staan. Heeft zo'n server een adres, dan blijft hij: dan doet hij mee. */
+  private async opruimenNaast(zone: string, id: string) {
+    const { json } = await api(`${this.base(zone)}/servers?tags=${encodeURIComponent(`naast=${id}`)}&per_page=100`, { headers: this.h() });
+    for (const s of (json.servers ?? []) as { id: string; public_ips?: unknown[] }[]) if (s.id !== id && !s.public_ips?.length) await this.weg(`${zone}/${s.id}/`);
   }
   /** Hoe Scaleway de server zelf ziet: aan of uit, welke schijven, en of er nog een opdracht klaarstaat. */
   async kijk(serverId: string) {

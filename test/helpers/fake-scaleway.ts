@@ -5,7 +5,7 @@ export const SCW = { accessKey: "SCWEIGENAAR000000000", secretKey: "11111111-222
 /** Alleen wat Mijn cloud gebruikt van de API van Scaleway: sleutels, projecten en servers met hun IP-adres en schijf. */
 export function fakeScaleway() {
   let n = 0;
-  const st = { servers: [] as any[], ips: [] as any[], schijven: [] as string[], kopieen: [] as any[], namen: {} as Record<string, string>, vol: false, apps: [] as any[], policies: [] as any[], keys: [] as any[], weiger: false };
+  const st = { servers: [] as any[], ips: [] as any[], schijven: [] as string[], kopieen: [] as any[], namen: {} as Record<string, string>, maten: {} as Record<string, number>, adresWeigert: false, vol: false, apps: [] as any[], policies: [] as any[], keys: [] as any[], weiger: false };
   const server = http.createServer((req, res) => {
     let raw = "";
     req.on("data", (d) => { raw += d; });
@@ -29,8 +29,9 @@ export function fakeScaleway() {
       if (p === `${z}/servers`) {
         if (st.vol) return uit(400, { message: "out of stock" });
         const schijf = `schijf-${++n}`; st.schijven.push(schijf);
-        const s = { id: `srv-${n}`, state: "stopped", ...b, public_ips: st.ips.filter((i) => b.public_ips.includes(i.id)), volumes: { 0: { id: schijf, ...b.volumes[0] } } };
-        st.servers.push(s); return uit(201, { server: s });
+        const s = { id: `srv-${n}`, state: "stopped", ...b, get public_ips() { return st.ips.filter((i) => i.server?.id === this.id); }, volumes: { 0: { id: schijf, ...b.volumes[0] } } };
+        for (const i of st.ips) if (b.public_ips.includes(i.id)) i.server = { id: s.id };
+        st.maten[schijf] = b.volumes[0].size; st.servers.push(s); return uit(201, { server: s });
       }
       const sm = /^\/instance\/v1\/zones\/nl-ams-1\/servers\/([^/]+)(\/.*)?$/.exec(p);
       if (sm) {
@@ -40,7 +41,7 @@ export function fakeScaleway() {
         if (sm[2] === "/user_data/eigen-slot" && req.method === "PATCH") { s.slot = raw; res.writeHead(204); return res.end(); }
         if (sm[2] === "/user_data") return uit(200, { user_data: [...(s.user_data ? ["cloud-init"] : []), ...(s.slot ? ["eigen-slot"] : [])] });
         if (!sm[2] && req.method === "GET") return uit(200, { server: s });
-        if (!sm[2] && req.method === "PATCH") { if (s.state !== "stopped") return uit(400, { message: "instance should be stopped" }); Object.assign(s, b); return uit(200, { server: s }); }
+        if (!sm[2] && req.method === "PATCH") { if (s.state !== "stopped" && b.commercial_type) return uit(400, { message: "instance should be stopped" }); Object.assign(s, b); return uit(200, { server: s }); }
         if (!sm[2] || b.action === "terminate") {
           if (b.action === "terminate" && s.state !== "running") return uit(400, { message: "instance should be running" });
           st.servers = st.servers.filter((x) => x !== s); return uit(202, {});
@@ -50,6 +51,11 @@ export function fakeScaleway() {
         return uit(202, {});
       }
       const im = /\/ips\/([^/]+)$/.exec(p);
+      if (im && req.method === "GET") return uit(200, { ip: st.ips.find((i) => i.id === im[1]) });
+      if (im && req.method === "PATCH") {
+        if (st.adresWeigert && b.server) { st.adresWeigert = false; return uit(400, { message: "ip busy" }); }
+        const ip = st.ips.find((i) => i.id === im[1]); ip.server = b.server ? { id: b.server } : null; return uit(200, { ip });
+      }
       if (im) { st.ips = st.ips.filter((i) => i.id !== im[1]); res.writeHead(204); return res.end(); }
       if (p === "/block/v1/zones/nl-ams-1/snapshots") { const k = { id: `kopie-${++n}`, status: "creating", ...b }; st.kopieen.push(k); return uit(200, k); }
       const km = /^\/block\/v1\/zones\/nl-ams-1\/snapshots\/([^/]+)$/.exec(p);
@@ -57,6 +63,7 @@ export function fakeScaleway() {
       const vm = /^\/block\/v1\/zones\/nl-ams-1\/volumes\/([^/]+)$/.exec(p);
       const vl = /^\/block\/v1\/zones\/([a-z]+-[a-z]+-\d)\/volumes$/.exec(p);
       if (vl) return uit(200, { volumes: vl[1] !== "nl-ams-1" ? [] : st.schijven.map((id) => ({ id, name: st.namen[id] ?? "root", status: st.servers.some((s) => s.volumes[0].id === id) ? "in_use" : "available" })).filter((v) => v.name.includes(u.searchParams.get("name") ?? "")) });
+      if (vm && req.method === "GET") return st.schijven.includes(vm[1]) ? uit(200, { id: vm[1], size: st.maten[vm[1]] }) : uit(404, {});
       if (vm && req.method === "PATCH") { st.namen[vm[1]] = b.name; return uit(200, { id: vm[1], name: b.name }); }
       if (vm) { st.schijven = st.schijven.filter((x) => x !== vm[1]); res.writeHead(204); return res.end(); }
       if (st.weiger) return uit(403, { message: "insufficient permissions" });

@@ -50,12 +50,13 @@ function leesbaarVoorEigenaar(naam: string, regels: string[]) {
 }
 let code = 0;
 try {
-  const acties: string[] = ["opzetten", "status", "bijwerken", "herstarten", "reserve-herstarten", "reserve-herstellen", "reserve-vervangen", "reserve-schone-schijf", "hoofd-bijwerken", "opnieuw", "back-up", "hersteltest", "firewall-open", "firewall-dicht", "vernieuwen", "oude-schijf-weg", "naar-scaleway", "naar-upcloud", "oude-server-weg", "formaat", "tweede-opslag", "kopie-upcloud", "reserve", "reserve-upcloud", "overname-proef", "adres-volgt", "dns-vergelijken", "opslagsoorten", "pasje-aan", "noodsleutel-aan"];
+  const acties: string[] = ["opzetten", "status", "bijwerken", "herstarten", "reserve-herstarten", "reserve-herstellen", "reserve-vervangen", "reserve-schone-schijf", "hoofd-schone-schijf", "hoofd-bijwerken", "opnieuw", "back-up", "hersteltest", "firewall-open", "firewall-dicht", "vernieuwen", "oude-schijf-weg", "naar-scaleway", "naar-upcloud", "oude-server-weg", "formaat", "tweede-opslag", "kopie-upcloud", "reserve", "reserve-upcloud", "overname-proef", "adres-volgt", "dns-vergelijken", "opslagsoorten", "pasje-aan", "noodsleutel-aan"];
   if (!acties.includes(actie)) throw new Error(`Kies ${acties.join(", ")}`);
   if (!env("SCALEWAY_ACCESS_KEY") !== !env("SCALEWAY_SECRET_KEY")) throw new Error("Zet SCALEWAY_ACCESS_KEY en SCALEWAY_SECRET_KEY allebei, of geen van beide");
   const backup = env("SCALEWAY_ACCESS_KEY") && env("SCALEWAY_SECRET_KEY") ? { accessKey: env("SCALEWAY_ACCESS_KEY"), secretKey: env("SCALEWAY_SECRET_KEY") } : undefined;
   // Eerst zonder wachtwoord. Kent je cloud het pasje nog niet, dan zoals het altijd ging. NOOD: meteen met de sleutels, na goedkeuring in GitHub.
   const zonder = env("NOOD") === "true" ? null : await metPasje(actie, { domein: env("CLOUD_DOMEIN"), pasje: haalPasje, lees: !!env("LEES_SLEUTEL"), log: (s) => console.log(verberg(s)) });
+  if (!zonder && actie === "hoofd-schone-schijf") throw new Error("Je cloud antwoordt niet, neemt het pasje niet aan of kent dit nog niet. Er is niets veranderd.");
   if (!zonder && !env("NOODSLEUTEL") && !env("CLOUD_WACHTWOORD")) throw new Error("Je cloud antwoordt niet of neemt het pasje niet aan. Kies het opnieuw met 'noodgeval' aangevinkt; GitHub vraagt dan eerst de goedkeuring van de eigenaar.");
   const r = zonder ? { domein: null, wachtOpDns: false, ip: undefined, reserveIp: undefined, ...zonder } : await mijnCloud(actie as Actie, {
     repo: env("GITHUB_REPOSITORY") && env("GITHUB_REPOSITORY_ID") ? { repo: env("GITHUB_REPOSITORY"), id: env("GITHUB_REPOSITORY_ID") } : undefined,

@@ -35,7 +35,10 @@ Kies daarna *Actions → Mijn cloud → Run workflow*:
   volloopt met oude versies waar je cloud zelf niet bij kan. Er komt eerst een verse volledige back-up en je hoofdcloud werkt door. Dit gaat
   alleen door als alle servers meedoen en je domein ook naar je hoofdcloud wijst. De oude schijf blijft bewaard (en kost geld) tot je
   **oude-schijf-weg** kiest. Komt de server niet op tijd bij, dan gaat de oude schijf er vanzelf weer in.
-- **pasje-aan**: laat je cloud het tijdelijke pasje van GitHub accepteren. Daarna gaan **status**, **bijwerken**, **reserve-herstarten**, **reserve-vervangen** en **reserve-schone-schijf** zonder wachtwoord: GitHub geeft
+- **hoofd-schone-schijf**: hetzelfde voor de server die nu je hoofdcloud is, bij UpCloud of Scaleway. De reserve neemt het zolang over; daarna
+  gaat de leiding vanzelf terug. Bij Scaleway komt er een nieuwe server met hetzelfde adres en een versleutelde map. Dit gaat alleen door als
+  de reserve al je bestanden heeft en je domein ook naar de reserve wijst.
+- **pasje-aan**: laat je cloud het tijdelijke pasje van GitHub accepteren. Daarna gaan **status**, **bijwerken**, **reserve-herstarten**, **reserve-vervangen**, **reserve-schone-schijf** en **hoofd-schone-schijf** zonder wachtwoord: GitHub geeft
   elke taak een ondertekend bewijs dat een paar minuten geldig is, en je cloud controleert dat het van deze workflow op `main` komt. Meer dan dit
   kan er niet mee, en je cloud kijkt zelf of het nodig en veilig is en houdt zich aan je keuze bij Onderhoud. Uitzetten doe je in de app bij Mijn cloud, Onderhoud.
 - **noodsleutel-aan**: laat `NOODSLEUTEL` je back-ups openen in plaats van `CLOUD_WACHTWOORD`, zie [Noodsleutel](#noodsleutel).

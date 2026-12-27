@@ -29,5 +29,9 @@
  "Scaleway DNS": "Scaleway DNS",
  "Van deze schijf kan geen kopie worden gemaakt; er is niets veranderd": "No copy can be made of this disk; nothing has changed",
  "De kopie van de oude schijf lukte niet; de oude server blijft staan": "Copying the old disk did not succeed; the old server stays",
- "De oude schijf kan niet los bewaard worden; de oude server blijft staan": "The old disk cannot be kept separately; the old server stays"
+ "De oude schijf kan niet los bewaard worden; de oude server blijft staan": "The old disk cannot be kept separately; the old server stays",
+ "De server of zijn schijf is bij Scaleway niet goed te lezen; er is niets veranderd": "The server or its disk cannot be read properly at Scaleway; nothing has changed",
+ "{0}. Ook de oude server terugzetten lukte niet: {1}": "{0}. Putting the old server back also failed: {1}",
+ "Deze server heeft geen losse schijf op dit adres": "This server has no separate disk at this address",
+ "Het adres verhuisde niet mee": "The address did not move along"
 }
