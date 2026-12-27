@@ -31,7 +31,9 @@ jobs:
   toestel:
     runs-on: ubuntu-24.04
     timeout-minutes: 30
-    env: { SYSTEEM: "system-images;android-37.0;google_apis_ps16k;x86_64" }
+    # Bewust niet "ps16k" (geheugen per 16 kB): de AI-motor en Voorlezen zijn voor deze nagebootste processor per 4 kB gemaakt, en
+    # dan zet Android een waarschuwing voor de app. Op echte telefoons (arm64) zijn ze er wel op gemaakt.
+    env: { SYSTEEM: "system-images;android-37.0;google_apis;x86_64" }
     # Drie toestellen naast elkaar, elk met een deel van de proef (test/toestel/telefoon.ts).
     strategy:
       fail-fast: false
@@ -49,7 +51,7 @@ jobs:
         # De hulpprogramma's van GitHub (12.0) kennen "37.0" niet en maken dan een kapot toestel; daarom versie 22 ernaast.
         run: |
           yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "cmdline-tools;22.0" > /dev/null
-          SDKM="$ANDROID_HOME/cmdline-tools/22.0/bin/sdkmanager"; "$SDKM" --list 2>/dev/null | grep -o 'system-images;android-37[^ ]*x86_64' | sort -u || true
+          SDKM="$ANDROID_HOME/cmdline-tools/22.0/bin/sdkmanager";
           yes | "$SDKM" "platforms;android-37.0" "build-tools;36.0.0" "platform-tools" "emulator" "$SYSTEEM" > /dev/null
       - name: Toestel starten
         run: |
