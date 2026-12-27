@@ -11,7 +11,10 @@ public class DnsTest {
 
     /** POST /api/dns met deze configuratie; de nieuwe configuratie komt terug onder "config". */
     private static Map<String, Object> koppel(Map<String, Object> c, String mode, String token) throws Exception {
-        return kern.vraag(Json.obj("method", "POST", "path", "/api/dns", "body", Json.obj("mode", mode, "token", token), "config", c, "launch", null, "omgeving", Json.obj()));
+        Map<String, Object> nieuwste = Json.obj();
+        Map<String, Object> r = kern.vraag(Json.obj("method", "POST", "path", "/api/dns", "body", Json.obj("mode", mode, "token", token), "config", c, "launch", null, "omgeving", Json.obj()), (was, nieuw) -> nieuwste.putAll(nieuw));
+        if (Json.num(r, "status").intValue() == 200) r.put("config", nieuwste.isEmpty() ? c : nieuwste);
+        return r;
     }
 
     private static Map<String, Object> config(String domain) { return Json.obj("domain", domain, "dns", Json.list(), "providers", Json.obj(), "stores", Json.list(), "console", Json.obj()); }

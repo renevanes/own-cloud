@@ -56,6 +56,10 @@ public final class Rekenbrug {
 
     private static byte[] uit(String wat, Map<String, Object> a) throws GeneralSecurityException {
         switch (wat) {
+            case "gunzip": {
+                try (java.util.zip.GZIPInputStream in = new java.util.zip.GZIPInputStream(new java.io.ByteArrayInputStream(b(a, "data")))) { return Bytes.readAll(in); }
+                catch (IOException e) { throw new IllegalArgumentException(e); }
+            }
             case "hash": {
                 String s = Json.str(a, "soort");
                 byte[] d = b(a, "data");

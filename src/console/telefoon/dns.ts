@@ -8,4 +8,5 @@ async function zoek(naam: string, soort: DohType) {
 }
 export const resolveNs = (naam: string) => zoek(naam, "NS");
 export const resolve4 = (naam: string) => zoek(naam, "A");
-export default { resolveNs, resolve4 };
+export class Resolver { resolve4 = resolve4; }
+export default { resolveNs, resolve4, Resolver };

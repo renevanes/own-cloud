@@ -9,14 +9,8 @@ import path from "node:path";
 import Database from "better-sqlite3";
 import { deriveKey, open, seal } from "../cluster/crypto.js";
 import { getSetting, setSetting } from "./db.js";
+import { INSTELBAAR } from "./instelbaar.js";
 
-/** Wat de console zo mag wijzigen. Adres, BROKER_SECRET en de back-upplek horen bij de server: die blijven. */
-export const INSTELBAAR = [
-  "BROKER_OWNER_EMAIL", "BROKER_ADMIN_EMAIL", "BROKER_BRAND_NAME", "BROKER_MAIL_FROM",
-  "BROKER_COMPANY_NAME", "BROKER_COMPANY_ADDRESS", "BROKER_COMPANY_KVK", "BROKER_COMPANY_VAT", "BROKER_VAT_PERCENT", "BROKER_ENFORCE",
-  "MOLLIE_API_KEY", "DESEC_TOKEN", "SCW_SECRET_KEY", "SCW_ORGANIZATION_ID", "BROKER_SMTP_URL", "OPENPROVIDER_USERNAME", "OPENPROVIDER_PASSWORD",
-  "UPCLOUD_TOKEN", "HETZNER_TOKEN", "BROKER_ADRES_URL", "BROKER_ADRES_PUBLIEK",
-] as const;
 const AAD = "dienst-instellingen";
 const keyOf = (secret: Buffer) => deriveKey(secret, AAD);
 

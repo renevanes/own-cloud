@@ -99,13 +99,15 @@ final class T {
             }
 
             /** De nagebootste aanbieders van de test ({@link Endpoints}) gaan mee; in de app gelden de echte. */
-            @Override public Map<String, Object> vraag(Map<String, Object> v) throws IOException {
+            @Override public Map<String, Object> vraag(Map<String, Object> v, ConsoleApi.Bewaar bewaar) throws IOException {
                 Map<String, Object> o = Json.map(v, "omgeving");
                 o.putAll(Json.obj("EIGEN_HETZNER_API", Endpoints.HETZNER, "EIGEN_SCW_API", Endpoints.SCALEWAY, "EIGEN_UPCLOUD_API", Endpoints.UPCLOUD, "EIGEN_DESEC_URL", Endpoints.DESEC,
                         "EIGEN_EXO_API", Endpoints.EXOSCALE, "EIGEN_OVH_API", Endpoints.OVH, "EIGEN_AWS_API", Endpoints.AWS, "EIGEN_AZURE_LOGIN", Endpoints.AZURE_LOGIN, "EIGEN_AZURE_API", Endpoints.AZURE,
                         "EIGEN_AZURE_PRICES", Endpoints.AZURE_PRICES, "EIGEN_GOOGLE_TOKEN", Endpoints.GOOGLE_TOKEN, "EIGEN_GOOGLE_API", Endpoints.GOOGLE, "EIGEN_OPENPROVIDER_URL", Endpoints.OPENPROVIDER,
                         "EIGEN_AANBIEDERS_URL", Endpoints.AANBIEDERS, "EIGEN_DOH_URLS", String.join(",", Endpoints.DOH), "EIGEN_TEST_S3", testS3));
-                return Json.parseObject(Http.request("POST", url, Http.headers("content-type", "application/json"), Bytes.utf8(Json.stringify(v)), 60_000).text());
+                Map<String, Object> r = Json.parseObject(Http.request("POST", url, Http.headers("content-type", "application/json"), Bytes.utf8(Json.stringify(v)), 60_000).text());
+                if (r.get("bewaard") != null) for (Object b : Json.listAt(r, "bewaard")) bewaar.bewaar(Json.map(b, "was"), Json.map(b, "nieuw"));
+                return r;
             }
         };
         return api;
@@ -114,7 +116,7 @@ final class T {
     /** Eén vraag aan de gedeelde code met deze configuratie; wat verandert komt in {@code c}. Een fout wordt een IOException met de tekst. */
     static Map<String, Object> vraag(Map<String, Object> c, String method, String path, Map<String, Object> body) throws IOException {
         Map<String, Object> r = kern(new ConsoleApi(new java.io.File("bestaat-niet"), null, null)).kern
-                .vraag(Json.obj("method", method, "path", path, "body", body, "config", c, "launch", null, "omgeving", Json.obj()));
+                .vraag(Json.obj("method", method, "path", path, "body", body, "config", c, "launch", null, "omgeving", Json.obj()), (was, nieuw) -> { });
         if (r.get("config") != null) { c.clear(); c.putAll(Json.map(r, "config")); }
         if (Json.num(r, "status").intValue() >= 400) throw new IOException(Json.str(r, "body", "error"));
         return Json.map(r, "body");

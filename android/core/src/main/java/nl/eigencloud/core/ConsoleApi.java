@@ -32,11 +32,14 @@ public final class ConsoleApi {
         List<Object> routes();
 
         /**
-         * {@code {method, path, body, config, launch, omgeving}} → {@code {status, body, config?, wis?}}; {@code config} alleen als er iets in
-         * de kluis verandert, {@code wis} als de kluis weg moet (opnieuw beginnen).
+         * {@code {method, path, body, config, launch, omgeving, taal}} → {@code {status, body, wis?}}; {@code wis} als de kluis weg moet (opnieuw
+         * beginnen). Wat er in de kluis verandert gaat meteen naar {@code bewaar}, ook halverwege en soms nog na het antwoord.
          */
-        Map<String, Object> vraag(Map<String, Object> vraag) throws IOException;
+        Map<String, Object> vraag(Map<String, Object> vraag, Bewaar bewaar) throws IOException;
     }
+
+    /** Bewaart in de kluis wat er tussen {@code was} en {@code nieuw} verschilt. */
+    public interface Bewaar { void bewaar(Map<String, Object> was, Map<String, Object> nieuw) throws IOException; }
 
     public volatile Kern kern;
     public final Vault vault;
@@ -199,11 +202,19 @@ public final class ConsoleApi {
             // Zonder eigen cloud: de herstelkopie in de back-upbucket van de Dienst (zodra die er is).
             Map<String, Object> copy = Json.copy(c);
             Thread t = new Thread(() -> {
-                try { Aanbieder.saveDienstCopy(copy); } catch (IOException | RuntimeException ignored) { /* volgende keer */ }
+                try { DienstKopie.bewaar(copy); } catch (IOException | RuntimeException ignored) { /* volgende keer */ }
             }, "eigen-save");
             t.setDaemon(true);
             t.start();
         }
+    }
+
+    private void neemOver(Map<String, Object> was, Map<String, Object> nieuw) throws IOException {
+        synchronized (this) {
+            if (!vault.isUnlocked()) throw new IOException("De kluis is op slot");
+            Verschil.neemOver(cfg(), was, nieuw);
+        }
+        save();
     }
 
     /** What /api/state reports about biometric unlock (filled in by the app). */
@@ -422,17 +433,8 @@ public final class ConsoleApi {
         Kern gedeeld = kern;
         if (gedeeld != null && kent(gedeeld, key)) {
             touch();
-            Map<String, Object> was = Json.copy(cfg());
-            Map<String, Object> r = gedeeld.vraag(Json.obj("method", method, "path", path, "body", b, "config", was, "launch", launchJson(), "omgeving", Json.obj("EIGEN_DIENST_URL", dienstUrl), "taal", Extras.taal));
-            Map<String, Object> nieuw = Json.map(r, "config");
+            Map<String, Object> r = gedeeld.vraag(Json.obj("method", method, "path", path, "body", b, "config", Json.copy(cfg()), "launch", launchJson(), "omgeving", Json.obj("EIGEN_DIENST_URL", dienstUrl), "taal", Extras.taal), this::neemOver);
             if (Boolean.TRUE.equals(r.get("wis"))) vault.destroy();
-            else if (nieuw != null) {
-                synchronized (this) {
-                    if (!vault.isUnlocked()) return err(401, "De kluis is op slot");
-                    Verschil.neemOver(cfg(), was, nieuw);
-                }
-                save();
-            }
             return new Reply(Json.num(r, "status").intValue(), r.get("body"));
         }
         touch();
@@ -480,199 +482,6 @@ public final class ConsoleApi {
             case "POST /api/overstap/stoppen":
                 return ok(Overstap.stoppen(overstapDeps()));
 
-            // ── Aanbieder worden: je eigen Eigen Cloud Dienst opzetten en bijhouden ──
-            case "GET /api/aanbieder":
-                return ok(Aanbieder.view(c, aanbiederDeps()));
-            // ── Wat je nodig hebt om aanbieder te worden, en het regelen ervan (Benodigdheden) ──
-            case "GET /api/aanbieder/benodigdheden":
-                return ok(Benodigdheden.benodigdheden(c, "1".equals(query(path, "fresh")), aanbiederDeps()));
-            // ── Zo gratis mogelijk beginnen (Gratis): de keuze, het gratis adres, de server op starttegoed, verhuizen ──
-            case "POST /api/aanbieder/modus": {
-                Map<String, Object> r = Gratis.setModus(c, b);
-                save();
-                return ok(r);
-            }
-            case "POST /api/aanbieder/gratis-adres":
-                try {
-                    return ok(Gratis.gratisAdres(c, b, aanbiederDeps()));
-                } catch (IOException | RuntimeException e) {
-                    save();
-                    throw e;
-                }
-            case "POST /api/aanbieder/proef":
-                try {
-                    return ok(Gratis.proef(c, b, aanbiederDeps()));
-                } catch (IOException | RuntimeException e) {
-                    save();
-                    throw e;
-                }
-            case "POST /api/aanbieder/verhuizen":
-                try {
-                    return ok(Gratis.verhuizen(c, b, aanbiederDeps()));
-                } catch (Aanbieder.SetupException e) {
-                    save();
-                    return err(400, e.getMessage(), "steps", e.steps);
-                } catch (IOException | RuntimeException e) {
-                    save();
-                    throw e;
-                }
-            case "POST /api/aanbieder/scaleway":
-                try {
-                    return ok(Benodigdheden.scaleway(c, b, aanbiederDeps()));
-                } catch (Benodigdheden.StepsException e) {
-                    save();
-                    return err(400, e.getMessage(), "steps", e.steps);
-                }
-            case "POST /api/aanbieder/mollie":
-                try {
-                    Map<String, Object> r = Benodigdheden.mollie(c, b);
-                    save();
-                    return ok(r);
-                } catch (IOException | RuntimeException e) {
-                    save();
-                    throw e;
-                }
-            case "POST /api/aanbieder/desec/register": {
-                Map<String, Object> r = Benodigdheden.desecRegister(c, b);
-                save();
-                return ok(r);
-            }
-            case "POST /api/aanbieder/desec/finish":
-                try {
-                    Map<String, Object> r = Benodigdheden.desecFinish(c, b);
-                    save();
-                    return ok(r);
-                } catch (IOException | RuntimeException e) {
-                    save();
-                    throw e;
-                }
-            case "POST /api/aanbieder/domein":
-                return ok(Benodigdheden.domein(c, b, aanbiederDeps()));
-            case "POST /api/aanbieder/domein/delegeren":
-                try {
-                    return ok(Benodigdheden.delegeren(c, b, aanbiederDeps()));
-                } catch (Benodigdheden.StepsException e) {
-                    return err(400, e.getMessage(), "steps", e.steps);
-                }
-            case "POST /api/aanbieder/domein/kopen":
-                try {
-                    return ok(Benodigdheden.kopen(c, b, aanbiederDeps()));
-                } catch (Benodigdheden.StepsException e) {
-                    return err(400, e.getMessage(), "steps", e.steps);
-                }
-            case "GET /api/aanbieder/mail":
-                return ok(Benodigdheden.mailStatus(c, aanbiederDeps()));
-            case "POST /api/aanbieder/mail":
-                try {
-                    return ok(Benodigdheden.mail(c, b, aanbiederDeps()));
-                } catch (IOException | RuntimeException e) {
-                    save();
-                    throw e;
-                }
-            case "GET /api/aanbieder/openprovider":
-                return ok(Benodigdheden.openproviderCheck(c, aanbiederDeps()));
-            case "POST /api/aanbieder/openprovider":
-                try {
-                    return ok(Benodigdheden.openprovider(c, b, aanbiederDeps()));
-                } catch (IOException | RuntimeException e) {
-                    save();
-                    throw e;
-                }
-            case "POST /api/aanbieder/stap": {
-                Map<String, Object> r = Aanbieder.setStep(c, Json.str(b, "step") == null ? "" : Json.str(b, "step"));
-                save();
-                return ok(r);
-            }
-            case "POST /api/aanbieder/bedrijf": {
-                Map<String, Object> r = Aanbieder.saveBedrijf(c, b);
-                save();
-                return ok(r);
-            }
-            case "POST /api/aanbieder/accounts": {
-                Map<String, Object> r = Aanbieder.saveAccounts(c, b);
-                save();
-                return ok(r);
-            }
-            case "POST /api/aanbieder/adres": {
-                Map<String, Object> r = Aanbieder.saveAdres(c, b);
-                save();
-                return ok(r);
-            }
-            case "POST /api/aanbieder/adressen": {
-                Map<String, Object> r = Aanbieder.saveAdressen(c, b);
-                save();
-                return ok(r);
-            }
-            case "POST /api/aanbieder/beheer-link":
-                return ok(Aanbieder.beheerTicketLink(c, b.get("page")));
-            case "POST /api/aanbieder/toepassen":
-                return ok(Aanbieder.toepassen(c, aanbiederDeps()));
-            case "POST /api/aanbieder/server": {
-                Map<String, Object> r = Aanbieder.saveServer(c, b, aanbiederDeps());
-                save();
-                return ok(r);
-            }
-            case "POST /api/aanbieder/backup": {
-                Map<String, Object> r = Aanbieder.saveBackup(c, b, aanbiederDeps());
-                save();
-                return ok(r);
-            }
-            case "POST /api/aanbieder/opzetten":
-                try {
-                    return ok(Aanbieder.opzetten(c, aanbiederDeps()));
-                } catch (Aanbieder.SetupException e) {
-                    return err(400, e.getMessage(), "steps", e.steps);
-                }
-            case "GET /api/aanbieder/status":
-                return ok(Aanbieder.status(c, aanbiederDeps()));
-            case "POST /api/aanbieder/verwijderen":
-                return ok(Aanbieder.verwijderen(c, b, aanbiederDeps()));
-            case "POST /api/aanbieder/dns":
-                try {
-                    Map<String, Object> r = Aanbieder.saveDns(c, b, aanbiederDeps());
-                    save();
-                    return ok(r);
-                } catch (IOException | RuntimeException e) {
-                    save();
-                    throw e;
-                }
-            case "POST /api/aanbieder/hersteltest":
-                return ok(Aanbieder.hersteltest(c, aanbiederDeps()));
-            // ── Op de lijst via GitHub, voorwaarden en privacy, zonelimiet bij deSEC (GitHub, DienstVoorwaarden, ZoneLimiet) ──
-            case "GET /api/aanbieder/lijst":
-                return ok(GitHub.view(c, this::save));
-            case "POST /api/github/koppelen": {
-                Map<String, Object> r = GitHub.koppelen(c, b);
-                save();
-                return ok(r);
-            }
-            case "POST /api/github/ontkoppelen": {
-                Map<String, Object> r = GitHub.ontkoppelen(c);
-                save();
-                return ok(r);
-            }
-            case "POST /api/aanbieder/lijst/aanmelden":
-                try {
-                    Map<String, Object> r = GitHub.aanmelden(c, b);
-                    save();
-                    return ok(r);
-                } catch (IOException | RuntimeException e) {
-                    save();
-                    throw e;
-                }
-            case "POST /api/aanbieder/lijst/samenvoegen":
-                try {
-                    Map<String, Object> r = GitHub.samenvoegen(c, b);
-                    save();
-                    return ok(r);
-                } catch (IOException | RuntimeException e) {
-                    save();
-                    throw e;
-                }
-            case "GET /api/aanbieder/juridisch":
-                return ok(DienstVoorwaarden.status(c));
-            case "GET /api/aanbieder/zonelimiet":
-                return ok(ZoneLimiet.status(c, query(path, "welke")));
             case "POST /api/setup/cloud": {
                 // Kluis alleen voor een Dienst: er komt toch een eigen cloud bij.
                 if (!Json.truthy(Json.path(c, "console", "alleenDienst"))) return err(409, "Je hebt al een eigen cloud");
@@ -730,19 +539,6 @@ public final class ConsoleApi {
                 startLaunch(c, first, term);
                 return Json.str(c, "console", "firstLaunch", "clusterUrl");
             }
-        };
-    }
-
-    /** Wat Aanbieder nodig heeft: de aanbieders en opslag uit de catalogus, en bewaren. */
-    private Aanbieder.Deps aanbiederDeps() {
-        return new Aanbieder.Deps() {
-            @Override public List<Map<String, Object>> serverOffers() { return catalog.serverOffers(); }
-
-            @Override public List<Map<String, Object>> storeOffers() { return catalog.storeOffers(); }
-
-            @Override public List<Map<String, Object>> dnsOffers() { return catalog.dnsOffers(); }
-
-            @Override public void save() throws IOException { ConsoleApi.this.save(); }
         };
     }
 

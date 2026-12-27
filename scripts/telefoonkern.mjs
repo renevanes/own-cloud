@@ -9,7 +9,7 @@ import vm from "node:vm";
 import { build } from "esbuild";
 
 const top = path.resolve(import.meta.dirname, ".."), hier = path.join(top, "src/console/telefoon");
-const EIGEN = { "node:crypto": "crypto.ts", "node:dns/promises": "dns.ts", "node:stream": "stroom.ts", "node:stream/promises": "stroom.ts" };
+const EIGEN = { "node:crypto": "crypto.ts", "node:dns/promises": "dns.ts", "node:stream": "stroom.ts", "node:stream/promises": "stroom.ts", "node:zlib": "zlib.ts" };
 
 /** De bundel, met ernaast in kern-routes.json welke vragen hij beantwoordt. */
 export async function bundel(outfile) {

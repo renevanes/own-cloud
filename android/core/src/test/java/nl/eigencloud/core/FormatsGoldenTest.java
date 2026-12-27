@@ -54,49 +54,12 @@ public class FormatsGoldenTest {
             }
             for (Object o : Json.listAt(g, "caddyfile")) T.eq(Json.str(o, "out"), CloudInit.caddyfile(Json.map(o, "cfg")), "caddyfile");
 
-            // Server van een Eigen Cloud Dienst (aanbieder), de updater en de dagelijkse versiecontrole
-            T.eq(Json.str(g, "updaterScript"), CloudInit.updaterScript(), "updaterScript");
-            T.eq(Json.str(g, "dienstCheckScript"), CloudInit.dienstCheckScript(), "dienstCheckScript");
-            for (Object o : Json.listAt(g, "dienstUserData")) {
-                Map<String, Object> in = Json.map(o, "o");
-                CloudInit.DienstInit d = new CloudInit.DienstInit();
-                d.host = Json.str(in, "host");
-                d.email = Json.str(in, "email");
-                d.appImage = Json.str(in, "appImage");
-                d.caddyImage = Json.str(in, "caddyImage");
-                d.appRef = Json.str(in, "appRef");
-                d.caddyRef = Json.str(in, "caddyRef");
-                for (Object kv : Json.listAt(in, "env")) d.env.add(new String[] {Json.str(kv, 0), Json.str(kv, 1)});
-                if (Json.map(in, "adressen") != null) {
-                    d.adressenHost = Json.str(in, "adressen", "host");
-                    for (Object kv : Json.listAt(in, "adressen", "env")) d.adressenEnv.add(new String[] {Json.str(kv, 0), Json.str(kv, 1)});
-                }
-                T.eq(Json.str(o, "out"), CloudInit.dienstUserData(d), "dienstUserData " + d.host + (d.adressenHost != null ? " met adressendienst" : ""));
-            }
-            int nb = 0;
-            for (Object o : Json.listAt(g, "bedrijf")) {
-                Map<String, Object> cfg = Json.obj("console", Json.obj());
-                Map<String, Object> b = Json.copy(Json.map(o, "b"));
-                nb++;
-                if (Json.str(o, "error") != null) T.throwsWith(Json.str(o, "error"), () -> Aanbieder.saveBedrijf(cfg, b), "bedrijf " + nb);
-                else {
-                    Aanbieder.saveBedrijf(cfg, b);
-                    T.eq(Json.stringify(Json.path(o, "company")), Json.stringify(Json.path(cfg, "console", "aanbieder", "company")), "bedrijf " + nb);
-                }
-            }
-            T.check(nb >= 7, "bedrijf-gevallen");
+            T.eq(Json.str(g, "updaterScript"), UpdaterInstall.script(), "updaterScript");
+            // Wat je cloud meekrijgt als je ook aanbieder bent
             int n = 0;
-            Aanbieder.Offers offers;
-            try (java.io.FileInputStream in = new java.io.FileInputStream(System.getProperty("catalog.file"))) { offers = Aanbieder.offers(Catalog.load(in)); }
             for (Object o : Json.listAt(g, "aanbieder")) {
-                Map<String, Object> cfg = Json.copy(Json.map(o, "cfg"));
                 n++;
-                T.eq(Json.stringify(Json.path(o, "view")), Json.stringify(Aanbieder.view(cfg, offers)), "aanbieder view " + n);
-                T.eq(Json.stringify(Json.path(o, "migrated")), Json.stringify(Json.path(cfg, "console", "aanbieder")), "aanbieder bijgewerkt " + n);
-                T.eq(Json.stringify(Json.path(o, "settings")), Json.stringify(Admin.consoleSettings(cfg, "")), "consoleSettings met aanbieder " + n);
-                Map<String, Object> a = Json.map(cfg, "console", "aanbieder");
-                String ud = a != null && a.get("server") != null ? Aanbieder.serverUserData(cfg, a) : null;
-                T.eq(Json.str(o, "userData"), ud, "aanbieder user-data " + n);
+                T.eq(Json.stringify(Json.path(o, "settings")), Json.stringify(Admin.consoleSettings(Json.map(o, "cfg"), "")), "consoleSettings met aanbieder " + n);
             }
             T.check(n >= 16, "aanbieder-gevallen");
             // Kosten en budget (Costs ↔ src/cluster/costs.ts)
@@ -107,12 +70,6 @@ public class FormatsGoldenTest {
                 Object in = Json.path(o, "input");
                 T.eq(Json.stringify(Json.path(o, "out")), Json.stringify(Costs.parseBudget(in)), "parseBudget " + Json.stringify(in));
             }
-            for (Object o : Json.listAt(g, "cleanUrl")) {
-                String in = Json.str(o, "input");
-                if (Json.str(o, "out") != null) T.eq(Json.str(o, "out"), Aanbieder.cleanUrl(in), "cleanUrl " + in);
-                else T.throwsWith(Json.str(o, "error"), () -> Aanbieder.cleanUrl(in), "cleanUrl " + in);
-            }
-            for (Object o : Json.listAt(g, "smtpDisplay")) T.eq(Json.str(o, "out"), Aanbieder.smtpDisplay(Json.str(o, "input")), "smtpDisplay " + Json.str(o, "input"));
 
             // 8. pickSize / buildPresets
             for (Object o : Json.listAt(g, "pickSize")) {

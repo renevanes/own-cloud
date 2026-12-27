@@ -3,9 +3,12 @@ import assert from "node:assert/strict";
 import crypto from "node:crypto";
 import http from "node:http";
 import { after, before, test } from "node:test";
+import zlib from "node:zlib";
 import { storeOffers } from "../src/console/catalog.js";
 import { SMTPServer } from "smtp-server";
 import * as overzicht from "../src/console/overzicht.js";
+import { fakeUpstream, smtpSink } from "./helpers/broker-fakes.js";
+import { fakeS3 } from "./helpers/fake-s3.js";
 import { LOGO, nepDienst } from "./helpers/nep-dienst.js";
 import { overzichtDecor } from "./helpers/overzicht-decor.js";
 import { telefoonkern } from "./helpers/telefoonkern.js";
@@ -146,4 +149,37 @@ test("aanbieder: kiezen met huisstijl, inloggen in de taal van de telefoon en je
     assert.match(JSON.stringify((await doe("GET", "/api/dienst/tickets")).body), /Hoe werkt dit\?/);
     assert.equal(d.gevraagd.find((x) => x.pad === "POST /v1/auth/start")?.taal, "en");
   } finally { await d.close(); }
+});
+
+test("zelf aanbieder worden: van bedrijf tot server, en elke stap staat meteen in de kluis", async () => {
+  const s3 = fakeS3(), up = fakeUpstream(), smtp = await smtpSink(), u = `http://127.0.0.1:${await up.listening}`, sleutel = "12345678-aaaa-bbbb-cccc-1234567890ab";
+  up.st.scw.keys.add(sleutel);
+  const omgeving = { EIGEN_TEST_S3: `http://127.0.0.1:${await s3.listening}`, EIGEN_SCW_API: `${u}/scw`, EIGEN_MOLLIE_URL: `${u}/mollie`, EIGEN_DESEC_URL: `${u}/desec`, EIGEN_OPENPROVIDER_URL: `${u}/op` };
+  let config = { ...kopie(decor.config), image: {} } as typeof decor.config, stappen = 0;
+  const doe = async (method: string, path: string, body: Record<string, unknown> = {}) => {
+    const r = await kern.vraag({ method, path, body, config: kopie(config), launch: null, omgeving });
+    if (r.config) config = r.config;
+    stappen = r.bewaard?.length ?? 0;
+    assert.equal(r.status, 200, JSON.stringify(r.body));
+    return r.body;
+  };
+  try {
+    await doe("POST", "/api/aanbieder/bedrijf", { name: "ESAPE", address: "Coolsingel 1\n3011 AD Rotterdam", kvk: "12345678", email: "support@esape.nl" });
+    const acc = await doe("POST", "/api/aanbieder/accounts", { scalewaySecretKey: sleutel, scalewayOrgId: "87654321-dddd-eeee-ffff-ba0987654321", mollieKey: "test_mollie", desecToken: "desec-dienst", smtpUrl: `smtp://127.0.0.1:${smtp.port}` });
+    assert.equal(acc.ok, true, JSON.stringify(acc.checks));
+    await doe("POST", "/api/aanbieder/adres", { url: "dienst.esape.nl" });
+    await doe("POST", "/api/aanbieder/server", { provider: "scaleway", region: "nl-ams-1" });
+    await doe("POST", "/api/aanbieder/backup", { provider: "scaleway", region: "fr-par" });
+    const op = await doe("POST", "/api/aanbieder/opzetten");
+    assert.ok(op.server.ipv4);
+    // Valt de telefoon halverwege uit, dan weet de kluis nog van de bucket en de server die er al zijn.
+    assert.ok(stappen >= 3, `maar ${stappen} keer bewaard`);
+    assert.match(up.st.scw.userData.get(up.st.scw.servers[0].id)!, /BROKER_COMPANY_NAME=ESAPE/);
+    // Een back-up zoals de Dienst hem maakt.
+    const { backupKey } = await import("../src/broker/backup.js"), { encryptBuffer } = await import("../src/cluster/crypto.js"), a = config.console.aanbieder!;
+    const pak = zlib.gzipSync(JSON.stringify({ v: 1, at: 1_760_000_000_000, files: { "dienst.sqlite": Buffer.from("SQLite format 3\0rest").toString("base64") } }));
+    s3.buckets.get(a.backup!.bucket!)!.objects.set("dienst/20261011T120000Z-ab12.enc", [{ id: "null", body: await encryptBuffer(backupKey(Buffer.from(a.secret!, "hex")), pak), lockedUntil: 0 }]);
+    const test = await doe("POST", "/api/aanbieder/hersteltest");
+    assert.deepEqual([test.ok, test.detail], [true, "Terug te zetten: dienst.sqlite (database 1 KB)"]);
+  } finally { await Promise.all([s3.close(), up.close(), smtp.close()]); }
 });

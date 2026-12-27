@@ -8,6 +8,8 @@ interface Brug {
   http(nr: number, json: string): void;
   /** Een mailserver proberen, met of zonder bericht; het antwoord komt net zo. */
   mail(nr: number, json: string): void;
+  /** In de kluis zetten wat vraag `nr` veranderde; leeg als het gelukt is, anders wat er mis is. Kan ook nog na `klaar`. */
+  bewaar(nr: number, json: string): string;
   klaar(nr: number, json: string): void;
 }
 declare const EigenKern: Brug;
@@ -29,3 +31,4 @@ export const http = (v: Record<string, unknown>) => stuur("http", v);
 export async function mail(v: Record<string, unknown>) { const r = await stuur("mail", v); if (!r.ok) throw new Error(r.fout ?? "Geen verbinding"); }
 export function antwoord(n: number, h: Http) { const k = wacht.get(n); wacht.delete(n); k?.(h); }
 export const klaar = (n: number, r: unknown) => EigenKern.klaar(n, JSON.stringify(r));
+export const bewaar = (n: number, b: unknown) => { const fout = EigenKern.bewaar(n, JSON.stringify(b)); if (fout) throw new Error(fout); };

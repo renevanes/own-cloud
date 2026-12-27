@@ -14,11 +14,10 @@ import { deriveKey, seal, sealJson, encryptBuffer } from "../src/cluster/crypto.
 import { sealMsg } from "../src/cluster/transport.js";
 import { keysFor, DEFAULT_POLICY, type ClusterConfig } from "../src/cluster/config.js";
 import { S3Store } from "../src/cluster/stores.js";
-import { userData, caddyfile, dienstUserData, dienstCheckScript, updaterScript } from "../src/cluster/cloudinit.js";
+import { userData, caddyfile, updaterScript } from "../src/cluster/cloudinit.js";
 import { adminProof, consoleSettings } from "../src/cluster/admin.js";
 import * as aanbieder from "../src/console/aanbieder.js";
 import * as aanStand from "../src/console/aanbieder-stand.js";
-import * as github from "../src/console/github.js";
 import { parseBudget } from "../src/cluster/costs.js";
 import { getAdapter } from "../src/cluster/adapters.js";
 import { buildPresets, pickSize, fetchSizes, SERVER_OFFERS, serverOffers, storeOffers, type SizeOption, type RegionInfo } from "../src/console/catalog.js";
@@ -413,43 +412,11 @@ const offers = { serverOffers: () => serverOffers(), storeOffers: () => storeOff
 const clean = (x: unknown) => JSON.parse(JSON.stringify(x));
 const aanbiederOut = aanbiederConfigs.map((cfg) => {
   const c = clean(cfg);
-  // De kluis zoals hij was (oude vorm); view werkt hem bij, Java moet dat net zo doen.
+  // De kluis zoals hij was (oude vorm); view werkt hem bij.
   const before = clean(c);
-  const view = aanbieder.view(c, offers);
-  const a = c.console.aanbieder;
-  let ud: string | null = null;
-  try { ud = a?.server ? aanbieder.serverUserData(c, a) : null; } catch (e) { ud = `FOUT ${(e as Error).message}`; }
-  return { cfg: before, view, migrated: a ?? null, settings: consoleSettings(c), userData: ud };
+  aanbieder.view(c, offers);
+  return { cfg: before, settings: consoleSettings(c) };
 });
-const dienstInits = [
-  { host: "dienst.vanes.nl", email: "rene@elders.example", env: [["A", "x y 'z' \\n $HOME"], ["B_2", ""]], appImage: "ghcr.io/renevanes/eigen-cloud:latest", caddyImage: "ghcr.io/renevanes/eigen-caddy:latest", appRef: "ghcr.io/renevanes/eigen-cloud:latest", caddyRef: "ghcr.io/renevanes/eigen-caddy:latest" },
-  { host: "d.example.org", email: "a@b.c", env: [], appImage: "eigen-cloud:1", caddyImage: "caddy:2", appRef: "eigen-cloud:1", caddyRef: "caddy:2" },
-  { host: "dienst.vanes.nl", email: "rene@elders.example", env: [["BROKER_ADRES_URL", "http://127.0.0.1:4200"]], appImage: "ghcr.io/renevanes/eigen-cloud@sha256:" + "a".repeat(64), caddyImage: "ghcr.io/renevanes/eigen-caddy:latest", appRef: "ghcr.io/renevanes/eigen-cloud:latest", caddyRef: "ghcr.io/renevanes/eigen-caddy:latest",
-    adressen: { host: "adressen.vanes.nl", env: [["ADRES_ZONE", "eigencloud.nl"], ["ADRES_DESEC_TOKEN", "t'ok $x"]] } },
-] as const;
-const dienstUserDataOut = dienstInits.map((o) => ({ o, out: dienstUserData(o as never) }));
-const urlCases = ["dienst.vanes.nl", " HTTPS://Dienst.Vanes.NL/ ", "http://dienst.vanes.nl", "https://dienst.vanes.nl/pad", "https://dienst.vanes.nl:8443", "https://u:p@d.nl", "localhost", "https://d.nl?x=1"]
-  .map((input) => { try { return { input, out: aanbieder.cleanUrl(input) }; } catch (e) { return { input, error: (e as Error).message }; } });
-// Bedrijf: btw-percentage en de bewaker (zelfde controle en opslag in Java).
-const bedrijfCases = [
-  { name: "Van Es", email: "a@b.nl", vatPercent: " 9,50 % " }, { name: "Van Es", email: "a@b.nl", vatPercent: "21.0", enforce: true }, { name: "Van Es", email: "a@b.nl", vatPercent: "0" },
-  { name: "Van Es", email: "a@b.nl", vatPercent: "101" }, { name: "Van Es", email: "a@b.nl", vatPercent: "abc" }, { name: "Van Es", email: "a@b.nl", enforce: "on" }, { name: "Van Es", email: "a@b.nl", vatPercent: "" },
-].map((b) => {
-  const cfg = clean(withA(null));
-  try { aanbieder.saveBedrijf(cfg, b as never); return { b, company: cfg.console.aanbieder.company }; } catch (e) { return { b, error: (e as Error).message }; }
-});
-const smtpCases = ["smtp://user%40x.nl:geheim@smtp.example.org:587", "smtps://mail.example.org", "smtp://127.0.0.1:2525", "", "geen url"].map((input) => ({ input, out: aanbieder.smtpDisplay(input) }));
-
-// ───────── Op de lijst: aanbieders.json samenvoegen zoals src/console/github.ts (Java: GitHub.mergeLijst) ─────────
-const lijstIn = JSON.parse(fs.readFileSync(new URL("../aanbieders.json", import.meta.url), "utf8"));
-const lijstCases = [
-  { lijst: lijstIn, entry: { naam: "Ünïcode € B.V.", url: "https://Dienst.Elders.example/", land: "DE", contact: "", omschrijving: "a \"b\" \\ c\n\t\u0001", sleutel: "MCow", standaard: true } },
-  { lijst: [...lijstIn, { naam: "Oud", url: "https://dienst.elders.example", opmerking: "x", getal: 1.5, groot: 12345678901, lijst: [1, { a: null }, []], leeg: {} }],
-    entry: { naam: "Nieuw", url: "https://dienst.elders.example/", land: "NL", contact: "x@y.z", omschrijving: "😀 \u2028", sleutel: "S2", adressen: "https://adr.example" } },
-  { lijst: [], entry: { naam: "Leeg", url: "https://a.example", adressen: "" } },
-  { lijst: [null, "x", 3, { url: "https://A.example//", standaard: true, adressen: "https://oud.example" }], entry: { naam: "A", url: "https://a.example", standaard: false } },
-].map((x) => ({ ...x, out: github.mergeLijst(x.lijst, x.entry) }));
-const branchCases = ["https://dienst.esape.nl", "https://Dienst.Vanes.test:8443/x", "https://d.example:443", "http://d.example:80", "geen url", "https://xn--bcher-kva.example"].map((url) => ({ url, out: github.branchFor(url) }));
 
 // ───────── Kosten en budget (src/cluster/costs.ts) ─────────
 const costCatalog = {
@@ -501,7 +468,7 @@ const out = {
   pickSize: pickCases, presets, apiResponses, fetchSizes: fetchSizesOut, dnsFormat, scalewayDns, signatures, secretFields,
   azureTemplate: azureTemplate({ cluster: "eigen", nodeId: "n-1", kind: "data", region: "westeurope", size: "Standard_B2als_v2", userData: "x" }, "ssh-rsa AAAA eigen-cloud", 32),
   sheets, sheetDateText: dateText, dates, checklists, pbkdf2, passwords, proofs, sampleConfig,
-  aanbieder: aanbiederOut, lijstMerge: lijstCases, branchFor: branchCases, costs: costsOut, dienstUserData: dienstUserDataOut, dienstCheckScript: dienstCheckScript(), updaterScript: updaterScript(), cleanUrl: urlCases, smtpDisplay: smtpCases, bedrijf: bedrijfCases,
+  aanbieder: aanbiederOut, costs: costsOut, updaterScript: updaterScript(),
 };
 fs.mkdirSync(path.dirname(outFile), { recursive: true });
 fs.writeFileSync(outFile, JSON.stringify(out, null, 1));

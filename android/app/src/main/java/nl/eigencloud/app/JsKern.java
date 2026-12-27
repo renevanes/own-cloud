@@ -42,6 +42,8 @@ final class JsKern implements ConsoleApi.Kern {
     private final ExecutorService draden = Executors.newCachedThreadPool();
     private final AtomicInteger teller = new AtomicInteger();
     private final Map<Integer, CompletableFuture<String>> wacht = new ConcurrentHashMap<>();
+    /** Waar de kluis zit; blijft gelden voor wat er na een antwoord nog doorloopt. */
+    private volatile ConsoleApi.Bewaar bewaar;
     private CompletableFuture<WebView> web;
     private List<Object> routes;
 
@@ -56,7 +58,8 @@ final class JsKern implements ConsoleApi.Kern {
         return routes;
     }
 
-    @Override public Map<String, Object> vraag(Map<String, Object> v) throws IOException {
+    @Override public Map<String, Object> vraag(Map<String, Object> v, ConsoleApi.Bewaar b) throws IOException {
+        bewaar = b;
         int nr = teller.incrementAndGet();
         CompletableFuture<String> f = new CompletableFuture<>();
         wacht.put(nr, f);
@@ -128,6 +131,17 @@ final class JsKern implements ConsoleApi.Kern {
 
         @JavascriptInterface
         public String reken(String wat, String json) { return Rekenbrug.reken(wat, json); }
+
+        @JavascriptInterface
+        public String bewaar(int nr, String json) {
+            try {
+                Map<String, Object> b = Json.parseObject(json);
+                bewaar.bewaar(Json.map(b, "was"), Json.map(b, "nieuw"));
+                return "";
+            } catch (IOException | RuntimeException e) {
+                return e.getMessage() == null ? "Bewaren in de kluis lukte niet" : e.getMessage();
+            }
+        }
 
         @JavascriptInterface
         public void klaar(int nr, String json) {

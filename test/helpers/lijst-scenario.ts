@@ -1,6 +1,5 @@
 /**
- * Vaste opzet voor "Op de lijst" via GitHub, zowel voor test/github-lijst.test.ts als (via scripts/android-github.ts)
- * voor de Java-test GitHubTest: een nep-GitHub met de echte aanbieders.json uit de repository en twee echte Diensten,
+ * Vaste opzet voor "Op de lijst" via GitHub voor test/github-lijst.test.ts: een nep-GitHub met de echte aanbieders.json uit de repository en twee echte Diensten,
  * "Van Es" (nog niet op de lijst) en "ESAPE" (op de lijst als standaard, met de adressendienst op dezelfde server).
  * De Diensten lezen de openbare lijst van de nep-GitHub (EIGEN_AANBIEDERS_URL).
  */

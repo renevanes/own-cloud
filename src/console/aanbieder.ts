@@ -11,7 +11,7 @@
  * zet dan zelf de A/AAAA-records via de DNS-adapter, en werkt ze bij als het IP-adres verandert of de Dienst weggaat.
  * Na het opzetten is er één plek voor alles ("Je dienst", `hub` in de view): wat in de kluis staat beheert de console,
  * wat in de database van de Dienst staat opent /beheer op de juiste pagina.
- * De Android-app heeft hetzelfde in Java (android/core Aanbieder.java); de JSON van de routes is gelijk.
+ * De Android-app draait deze code ook (telefoon.ts).
  */
 import crypto from "node:crypto";
 import dnsp from "node:dns/promises";
@@ -29,8 +29,8 @@ import { getAdapter } from "../cluster/adapters.js";
 import { upcBase } from "../cluster/adapters/upcloud.js";
 import { hzBase } from "../cluster/adapters/hetzner.js";
 import { dnsOffers as catalogDnsOffers, fetchSizes, pickSize, type DnsOffer, type ServerOffer, type StoreOffer, type SizeOption } from "./catalog.js";
-import { INSTELBAAR } from "../broker/instellingen.js";
-import { latestBackup } from "../broker/backup.js";
+import { INSTELBAAR } from "../broker/instelbaar.js";
+import { latestBackup } from "../broker/backuplijst.js";
 import * as gratisStand from "./gratis-stand.js";
 import { STEPS, type Step, type AanbiederState, type DnsRec, type Health, state, existing } from "./aanbieder-stand.js";
 
@@ -280,7 +280,7 @@ export function defaultAdressenHost(c: AdminConfig, a: AanbiederState) {
 }
 
 const sha = (x: unknown) => crypto.createHash("sha256").update(JSON.stringify(x)).digest("hex");
-/** De instellingen die zonder nieuwe server kunnen wijzigen (zie INSTELBAAR in src/broker/instellingen.ts). */
+/** De instellingen die zonder nieuwe server kunnen wijzigen (zie INSTELBAAR in src/broker/instelbaar.ts). */
 export const instelbaarEnv = (c: AdminConfig, a: AanbiederState) => dienstEnv(c, a).filter(([k]) => (INSTELBAAR as readonly string[]).includes(k));
 /** Wat bij de server hoort: adres, plek, back-upbucket en de adressendienst. Anders: opnieuw opzetten. */
 const shapeOf = (a: AanbiederState) => [a.url ?? "", a.hosting?.provider ?? "", a.hosting?.region ?? "", a.hosting?.size ?? "", a.backup?.bucket ?? "", a.adressen?.host ?? "", a.adressen?.zone ?? "", a.adressen?.desecToken ?? ""];
