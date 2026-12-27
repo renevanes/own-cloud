@@ -10,7 +10,8 @@ Eigen Cloud: mail, agenda en foto's in eigen beheer (vervanger van Gmail/Google 
 aanbieders in Europa. Onderdelen: de cloud zelf (`src/`, Node 26 + TypeScript + Fastify, SQLite met replicatie), de
 beheerconsole (`src/console` + `web-console/`), de Eigen Cloud Dienst voor aanbieders (`src/broker` + `web-dienst/`),
 de gratis-adressendienst (`src/adressen`) en de Android-app (`android/app`, Java zonder externe libraries; de console
-in de app is dezelfde TypeScript-code, en de Java-kern `android/core` doet daar de kluis, het internet en het rekenen met sleutels voor).
+in de app is dezelfde TypeScript-code, en de Java-kern `android/core` doet daar de kluis, het internet en het rekenen met sleutels voor)
+en het programma op je computer (`computer/`, Go; lees `computer/LEESMIJ.md`, het heeft een eigen versie en eigen workflow).
 Achtergrond: README.md, ROLLEN.md,
 BROKER.md, PROVIDERS.md, TRUST.md, CLUSTER.md.
 

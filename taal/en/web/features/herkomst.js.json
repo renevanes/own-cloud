@@ -39,5 +39,6 @@
  "door Claude": "by Claude",
  "door jou": "by you",
  "{0}, {1}. Was: {2}. Nu: {3}.{4}": "{0}, {1}. Was: {2}. Now: {3}.{4}",
- "Laatst veranderd": "Last changed"
+ "Laatst veranderd": "Last changed",
+ "Pauze": "Pause"
 }

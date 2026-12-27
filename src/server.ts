@@ -130,7 +130,7 @@ import { bewerkenRoutes } from "./bestanden/bewerken.js";
 import { plaatjesRoutes } from "./bestanden/plaatjes.js";
 import { zekerheidRoutes } from "./zekerheid/routes.js"; import { versleutelingRoutes } from "./zekerheid/versleuteling.js";
 import { thuisDavRoutes, thuiskopieRoutes } from "./zekerheid/thuiskopie.js";
-import { bestandenDavRoutes } from "./bestanden/dav.js";
+import { bestandenDavRoutes } from "./bestanden/dav.js"; import { computerDavRoutes } from "./computers/routes.js"; import { computerRoutes } from "./computers/scherm.js";
 import { delenRoutes, linkRoutes } from "./bestanden/delen.js";
 import { ontvangPaginas, ontvangRoutes } from "./bestanden/ontvangen.js";
 import { scanRoutes } from "./bestanden/scannen.js";
@@ -242,7 +242,7 @@ export async function buildApp() {
 
   // Een computer probeert een groot bestand niet vanzelf opnieuw: daar wachten we langer tot de tweede kopie er staat.
   const confirmed = async (url: string) => {
-    for (const until = Date.now() + (/^\/(dav\/files|ocm\/dav)/.test(url) ? 45_000 : 0); ;) {
+    for (const until = Date.now() + (/^\/(dav\/(files|computer)|ocm\/dav)/.test(url) ? 45_000 : 0); ;) {
       if (await runtime.waitDurable()) return true;
       if (Date.now() >= until || !runtime.isLeader()) return false;
       await new Promise((r) => setTimeout(r, 500));
@@ -361,7 +361,7 @@ export async function buildApp() {
   await app.register(async (s) => kluisRoutes(s)); await app.register(async (s) => appbackupRoutes(s));
   await luisteren(app);
   await app.register(persoonlijkRoutes); persoonlijkRondes(app);
-  await app.register(bestandenDavRoutes); await app.register(thuisDavRoutes);
+  await app.register(bestandenDavRoutes); await app.register(computerDavRoutes); await app.register(async (s) => computerRoutes(s)); await app.register(thuisDavRoutes);
   vasteRondes(app);
   app.get("/healthz", async () => ({ ok: true }));
   return app;
