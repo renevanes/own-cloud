@@ -11,6 +11,8 @@ import { privateIp } from "./net.js";
 let lokaal = false;
 /** Alleen voor tests: een nagebootste server op 127.0.0.1. */
 export function lokaalVoorTests(aan: boolean) { lokaal = aan; }
+/** Het hele adres bij een naam als cloud.voorbeeld.nl; in een test staat de andere cloud op deze computer, zonder https. */
+export const bijHost = (host: string) => veiligAdres(`${lokaal && /^127\.0\.0\.1(:\d+)?$/.test(host) ? "http" : "https"}://${host}`).origin;
 
 const agent = maakAgent({ connect: { timeout: 10_000, lookup(host, opties, cb) {
   dns.lookup(host, { ...opties, all: true }, (fout, adressen) => {

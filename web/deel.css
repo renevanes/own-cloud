@@ -81,6 +81,9 @@ main.keuken:has(header) { width: 100%; min-height: 100vh; padding: 24px 28px; bo
 .logo { object-fit: contain; }
 .huis { display: flex; align-items: center; gap: 12px; font-size: var(--fs-small); line-height: 1.35; } .huis span { min-width: 0; } .huis b { display: block; overflow-wrap: anywhere; color: var(--text); font-size: var(--fs-0); }
 .keuken:has(header) > .huis { display: none; }
+/* Kennismaken met een andere cloud (src/verbonden/buiten.ts): één tik kiest de hele link. */
+.stappen { margin: 0 0 14px; padding-left: 22px; } .stappen li { display: list-item; padding: 4px 0; border: 0; }
+.kopieer { padding: 12px 14px; border-radius: var(--radius); background: var(--sunk); color: var(--text); font-size: var(--fs-small); overflow-wrap: anywhere; user-select: all; -webkit-user-select: all; }
 /* De klantpagina (src/klantpagina/pagina.ts). */
 main.klant { width: min(100%, 620px); align-self: start; } .klant h1 { font-size: calc(var(--fs-2) * 1.15); margin-bottom: 2px; } .klant ul { max-height: none; margin: 0; } .klant li b { white-space: normal; overflow-wrap: anywhere; } .klant li a, .klant li .grow { padding: 11px 0; } .klant li .grow { flex: 1; min-width: 0; } .klant li small { display: block; overflow-wrap: anywhere; }
 .klant li .knop { flex: none; padding: 9px 14px; } .klant li .licht { flex: none; font-size: var(--fs-small); } .klant section { margin-top: 22px; } .klant h2 { margin: 0 0 6px; font-size: var(--fs-1); } .klant .knoppen { margin: 12px 0 0; }

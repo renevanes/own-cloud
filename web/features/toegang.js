@@ -50,11 +50,12 @@ export function createToegang({ api, esc, me, section }) {
       ${d.meekijken?.length ? `<h3 data-state="${d.meekijken.length}">Meekijken</h3><ul class="feature-list">${d.meekijken.map((m) => { const zin = m.wie ? `${m.wie} kijkt mee bij ${m.van}` : `${m.van} laat iemand meekijken`; return rij(zin, `tot ${datumTijd(m.tot)}`, intrek(d, "meekijken", m.id, zin)); }).join("")}</ul>` : ""}`;
     if (d.gasten?.length) wie.insertAdjacentHTML("beforeend", `<h3 data-state="${d.gasten.length}">Gasten van buiten</h3><p class="muted">Zij zien alleen wat met hen gedeeld is.${d.beheer ? ' Weghalen doe je bij <a href="#instellingen/gasten">Gasten</a>.' : ""}</p>
       <ul class="feature-list">${d.gasten.map((g) => rij(g.naam, [g.email, g.verlopen ? "toegang voorbij" : g.tot ? `tot en met ${dag(g.tot)}` : "zonder einddatum", g.door && `uitgenodigd door ${g.door}`].filter(Boolean).join(" · "))).join("")}</ul>`);
+    if (d.clouds?.length) wie.insertAdjacentHTML("beforeend", `<h3 data-state="${d.clouds.length}">Mensen in andere clouds</h3><p class="muted">Zij krijgen alleen wat hierboven met hen gedeeld is.</p><ul class="feature-list">${d.clouds.map((m) => { const zin = `${m.naam} (${m.host})`; return rij(zin, m.gestopt ? "heeft de verbinding verbroken" : `kent ${m.van}`, intrek(d, "clouds", m.id, zin)); }).join("")}</ul>`);
     if (d.programmas?.length) wie.insertAdjacentHTML("beforeend", `<h3 data-state="${d.programmas.length}">Andere programma's</h3><p class="muted">Hier loggen mensen in met hun account van deze cloud. Het programma krijgt alleen hun naam, adres en groepen.</p><ul class="feature-list">${d.programmas.map((p) => rij(p.naam)).join("")}</ul>${d.beheer ? '<p class="muted">Intrekken doe je bij <a href="#instellingen/inloggen">Inloggen</a>.</p>' : ""}`);
     foldSections(wie, fold);
     wie.onclick = async (e) => {
       const b = e.target.closest("[data-weg]"); if (!b) return;
-      if (!confirm(b.dataset.soort === "koppelingen" ? "Deze koppeling intrekken? De sleutel wordt gewist en alles wat ermee werkt, stopt." : "Dit intrekken? De ander kan er dan meteen niet meer bij. Wie het deelde, krijgt een bericht.")) return;
+      if (!confirm(b.dataset.soort === "clouds" ? "De verbinding met deze persoon verbreken? Alles wat over en weer gedeeld is, stopt meteen." : b.dataset.soort === "koppelingen" ? "Deze koppeling intrekken? De sleutel wordt gewist en alles wat ermee werkt, stopt." : "Dit intrekken? De ander kan er dan meteen niet meer bij. Wie het deelde, krijgt een bericht.")) return;
       b.disabled = true;
       try { await api(`/api/toegang/${b.dataset.soort}/${encodeURIComponent(b.dataset.weg)}`, { method: "DELETE" }); await toegang("Ingetrokken."); }
       catch (err) { b.disabled = false; wie.querySelector('[role="status"]').textContent = err.message; }
@@ -88,6 +89,8 @@ export function createToegang({ api, esc, me, section }) {
       case "overgedragen": return `${a} sloot het account van ${r.detail} en droeg de gegevens over aan ${b}`;
       case "gast-bij": return `${a} nodigde ${b} uit als gast`;
       case "gast-weg": return `${a} haalde de gast ${r.detail || b} weg`;
+      case "cloud-bij": return `${a} maakte kennis met ${r.detail || b} in een andere cloud`;
+      case "cloud-weg": return `${a} verbrak de verbinding met ${r.detail || b}`;
       case "inlog-bij": return `${a} zette inloggen met ${r.detail} aan`;
       case "inlog-weg": return `${a} zette inloggen met ${r.detail} uit`;
       case "programma-bij": return `${a} liet het programma ${r.detail} toe om hier in te loggen`;
