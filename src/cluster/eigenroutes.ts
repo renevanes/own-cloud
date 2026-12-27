@@ -18,7 +18,7 @@ import { begin, bijCode, faseVan, fout, hash, installScript, leesAdres, lees, ne
 import { uitvalNaam } from "./eigenregels.js";
 import { imageSource } from "./jobs.js";
 import type { ClusterService } from "./service.js";
-import { HOOFD } from "./updates.js";
+import { HOOFD, localNodeInfo, nodeInfos } from "./updates.js";
 
 /** Wat alles op een server met gegevens nu inneemt. */
 const gebruikt = () => { const r = schijfmeter.ruimte(config.dataDir); return r ? r.totaal - r.vrij : 0; };
@@ -27,6 +27,7 @@ const gebruikt = () => { const r = schijfmeter.ruimte(config.dataDir); return r 
 const inBackup = (svc: ClusterService) => Math.max(0, ...(svc.opslagMaten ?? []).map((m) => m.bytes ?? 0)) || gebruikt();
 
 export function eigenServerRoutes(app: FastifyInstance, kern: () => ClusterService | null) {
+  const apparaatVan = (svc: ClusterService, id: string) => (id === svc.self.id ? localNodeInfo() : nodeInfos(svc)[id])?.apparaat ?? null;
   const klaarSvc = () => {
     const svc = kern();
     if (!svc?.db || !svc.cfg.masterKey) throw fout(400, "Deze cloud draait op één losse server en kan er nog geen andere bij hebben.");
@@ -44,7 +45,7 @@ export function eigenServerRoutes(app: FastifyInstance, kern: () => ClusterServi
     const opslag = await Promise.all(eigenOpslag(svc).map(async (c) => ({ c, r: await standVan(svc, c) })));
     return {
       enabled: !!svc.cfg.masterKey, regels: { tekst: uitvalNaam(), backupUren: svc.policy().snapshotEveryHours, proefDagen: svc.policy().drillEveryDays }, eisen: eisen(vol, svc.cfg.clusterPort), gebruikt: vol, adresVanzelf: svc.cfg.dns.length > 0,
-      servers: svc.nodes("status IN ('syncing','ready')").filter((x) => x.provider === "manual").map((x) => ({ id: x.id, eigennaam: x.region ?? "", land: x.country, adres: x.ipv4, rol: x.kind === "witness" ? "getuige" : x.id === hoofd ? "hoofd" : "reserve", status: x.status })),
+      servers: svc.nodes("status IN ('syncing','ready')").filter((x) => x.provider === "manual").map((x) => ({ id: x.id, eigennaam: x.region ?? "", land: x.country, adres: x.ipv4, rol: x.kind === "witness" ? "getuige" : x.id === hoofd ? "hoofd" : "reserve", status: x.status, apparaat: apparaatVan(svc, x.id) })),
       opslagEis: opslagEis(inBackup(svc)), opslagMap: MAP,
       opslag: opslag.map(({ c, r }) => ({ id: c.name, eigennaam: c.eigen, land: c.country ?? null, werkt: !!r, vrij: r?.vrij ?? null, versie: r?.versie ?? null, dagen: r?.dagen ?? null })),
       opslagLopend: o && of && of !== "vullen" ? { eigennaam: o.naam, verloopt: o.verloopt, fase: of, tekst: OPSLAG_STAND[of](o) } : null, opslagVult: of === "vullen" ? o!.naam : null,
@@ -102,12 +103,12 @@ export function eigenServerRoutes(app: FastifyInstance, kern: () => ClusterServi
       try { vulAdres(svc, x.n.id, ip); } catch (e) { return nee(t((e as Error).message)); }
     }
     const store = svc.stores.find((s) => s.purpose === "replica") ?? svc.stores[0];
-    const im: { imageUrl?: string; caddyUrl?: string; appImage?: string; caddyImage?: string } = store ? await imageSource(svc, store) : {};
+    const im: Partial<Awaited<ReturnType<typeof imageSource>>> = store ? await imageSource(svc, store) : {};
     const vast = svc.cfg.image as { url?: string; ref?: string; caddyUrl?: string; caddyRef?: string }, kind = soortVan(x.l.rol);
     const appImage = im.appImage ?? vast.ref ?? "eigen-cloud:latest", caddyImage = im.caddyImage ?? vast.caddyRef ?? "eigen-caddy:latest";
     zet(svc, { ...x.l, gestart: Date.now(), dicht: false });
     return installScript({ nodeId: x.n.id, rol: x.l.rol, code: String(req.headers["x-code"]), basis: b, eis: eisen(gebruikt(), svc.cfg.clusterPort).find((e) => e.rol === x.l.rol)!, clusterPort: svc.cfg.clusterPort,
-      compose: composeVan(svc.cfg, kind, appImage, caddyImage), prefix: updatePrefix(vast.ref), app: appImage, caddy: caddyImage, appUrl: im.imageUrl ?? vast.url, caddyUrl: im.caddyUrl ?? vast.caddyUrl, t });
+      compose: composeVan(svc.cfg, kind, appImage, caddyImage), prefix: updatePrefix(vast.ref), app: appImage, caddy: caddyImage, appUrl: im.imageUrl ?? vast.url, caddyUrl: im.caddyUrl ?? vast.caddyUrl, register: im.register ?? { app: vast.ref, caddy: vast.caddyRef }, t });
   });
 
   app.get("/api/aansluiten/instelling", async (req, reply) => {

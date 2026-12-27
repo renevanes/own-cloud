@@ -95,3 +95,13 @@ test("een nieuwer model: je ziet het, en het oude blijft werken tot het nieuwe k
   // Er kan nog een verzoek onderweg zijn; dat mag de test niet laten vallen als hij al klaar is.
   await context.unrouteAll({ behavior: "ignoreErrors" });
 });
+
+test.describe("een server met een te oude processor, zoals een Raspberry Pi 4", () => {
+  test.use({ serviceWorkers: "block" }); // anders gaat het nagebootste antwoord eraan voorbij
+  test("geen model om op te halen, wel uitleg", async ({ page }) => {
+    await page.route("**/api/assistent", async (r) => { const j = await (await r.fetch()).json(); await r.fulfill({ json: { ...j, cloud: { ...j.cloud, stand: "uit", kan: false }, spraak: { kan: false, stand: "uit" }, modellen: j.modellen.map((m: object) => ({ ...m, past: false })), aanrader: null } }); });
+    await open(page); await expect(page.locator("#aiGesprek")).toContainText("De processor van deze server kan geen taalmodel draaien"); await expect(page.locator("[data-haal]")).toHaveCount(0);
+    await page.evaluate(() => { location.hash = "#instellingen/assistent"; });
+    await page.locator("details.fold summary", { hasText: "In je cloud" }).click(); await expect(page.locator('.settings-sec[data-sec="assistent"]')).toContainText("heb je daar een model 5 voor nodig"); await expect(page.locator(".ai-model [data-kies]")).toHaveCount(0); await foto(page, "ai-kan-niet");
+  });
+});
