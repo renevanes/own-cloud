@@ -1,13 +1,13 @@
 /* De weergaven van Foto's (features/fotoweergave.js) en de kopjes die blijven staan. Maanden is de gewone: die staat in style.css. */
 #photoGrid { --hoog: 190px; --vlak: var(--panel); touch-action: pan-y; }
-#photoGrid[data-vorm=groot] { grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); }
-#photoGrid[data-vorm=jaren] { grid-template-columns: repeat(auto-fill, minmax(64px, 1fr)); gap: 3px; }
-#photoGrid[data-vorm=jaren] .ph { border-radius: 5px; }
-#photoGrid[data-vorm=jaren] .badge { transform: scale(.7); transform-origin: 100% 100%; bottom: 3px; right: 3px; }
-#photoGrid[data-vorm=heel] { display: flex; flex-wrap: wrap; }
-#photoGrid[data-vorm=heel] > :is(h3, p) { flex: 1 0 100%; }
-#photoGrid[data-vorm=heel] .ph { flex: var(--vorm) 1 calc(var(--vorm) * var(--hoog)); min-width: 0; aspect-ratio: var(--vorm); }
-#photoGrid[data-vorm=heel] .vul, #photoGrid[data-vorm=heel]::after { content: ""; flex: 1000 1 0; }
+#photoGrid[data-aanzicht=groot] { grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); }
+#photoGrid[data-aanzicht=jaren] { grid-template-columns: repeat(auto-fill, minmax(64px, 1fr)); gap: 3px; }
+#photoGrid[data-aanzicht=jaren] .ph { border-radius: 5px; }
+#photoGrid[data-aanzicht=jaren] .badge { transform: scale(.7); transform-origin: 100% 100%; bottom: 3px; right: 3px; }
+#photoGrid[data-aanzicht=heel] { display: flex; flex-wrap: wrap; }
+#photoGrid[data-aanzicht=heel] > :is(h3, p) { flex: 1 0 100%; }
+#photoGrid[data-aanzicht=heel] .ph { flex: var(--vorm) 1 calc(var(--vorm) * var(--hoog)); min-width: 0; aspect-ratio: var(--vorm); }
+#photoGrid[data-aanzicht=heel] .vul, #photoGrid[data-aanzicht=heel]::after { content: ""; flex: 1000 1 0; }
 #photoGrid.strak { gap: 2px; } #photoGrid.strak .ph { border-radius: 0; }
 
 /* De kop blijft staan zolang je door zijn foto's bladert; kies je foto's, dan onder de balk daarvan. */
@@ -24,7 +24,7 @@
 @media (max-width: 900px) {
   #photoGrid { --hoog: 120px; --vlak: var(--bg); }
   #photoGrid h3 { margin-top: 8px; padding-top: 6px; box-shadow: 0 -12px var(--vlak); }
-  #photoGrid[data-vorm=groot] { grid-template-columns: 1fr 1fr; gap: 6px; }
-  #photoGrid[data-vorm=jaren] { grid-template-columns: repeat(auto-fill, minmax(46px, 1fr)); gap: 2px; }
+  #photoGrid[data-aanzicht=groot] { grid-template-columns: 1fr 1fr; gap: 6px; }
+  #photoGrid[data-aanzicht=jaren] { grid-template-columns: repeat(auto-fill, minmax(46px, 1fr)); gap: 2px; }
   #photoGrid.strak { gap: 2px; }
 }

@@ -11,7 +11,7 @@ const dag = (ms) => new Date(ms).toLocaleDateString("nl-NL", { day: "numeric", m
  * alleen onderaan iets bij. `vorm`: een van WEERGAVEN, met de keuzes uit fotogedrag.js: `kopjes`, `rand` en `opfoto`.
  */
 export function tekenRaster(raster, fotos, { esc, leeg, stip = () => "", vanaf = 0, vorm = "maanden", kopjes = "passend", rand = "rond", opfoto = "tekens" }) {
-  const klas = () => { raster.dataset.vorm = vorm; raster.classList.toggle("strak", rand === "strak"); };
+  const klas = () => { raster.dataset.aanzicht = vorm; raster.classList.toggle("strak", rand === "strak"); };
   if (!fotos.length) { klas(); raster.innerHTML = `<p class="muted">${esc(leeg)}</p>`; return; }
   const groep = kopjes === "passend" ? WEERGAVEN[vorm].groep : kopjes, tekst = (f) => (vorm === "jaren" ? "" : opfoto === "datum" ? dag(f.taken_at) : opfoto === "naam" ? f.description || f.filename : "");
   const oud = new Map(vanaf ? [] : [...raster.children].filter((el) => el.sleutel).map((el) => [el.sleutel, el])), nieuw = [];

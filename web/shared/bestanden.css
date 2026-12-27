@@ -10,49 +10,49 @@
 @media (max-width: 560px) { #filesWeergave > span, #filesWeergave > .neer { display: none; } #filesWeergave > .ic:first-child { display: block; } }
 @media (max-width: 900px) { #filesSearch { flex: 1 1 90px; } #filesSort { flex: 0 1 auto; max-width: 132px; padding-left: 10px; padding-right: 28px; } }
 
-#fileList[data-vorm=compact] .file-row { min-height: 44px; padding: 3px 4px; gap: 12px; }
-#fileList[data-vorm=compact] .file-row .tegel { width: 28px; height: 28px; border-radius: 8px; }
-#fileList[data-vorm=compact] .file-row .tegel .ic { width: 17px; height: 17px; }
-#fileList[data-vorm=compact] .file-row > small { flex: none; }
+#fileList[data-aanzicht=compact] .file-row { min-height: 44px; padding: 3px 4px; gap: 12px; }
+#fileList[data-aanzicht=compact] .file-row .tegel { width: 28px; height: 28px; border-radius: 8px; }
+#fileList[data-aanzicht=compact] .file-row .tegel .ic { width: 17px; height: 17px; }
+#fileList[data-aanzicht=compact] .file-row > small { flex: none; }
 
 /* Tegels: de telefoon rekent met deze maten uit hoeveel er op een bladzijde passen (perPage in features/bestanden.js). */
-#fileList[data-vorm=tegels] { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 12px; align-items: start; }
-#fileList[data-vorm=tegels] li { position: relative; display: block; border: 0; min-width: 0; }
-#fileList[data-vorm=tegels] li:is(.files-empty, .deel-rij) { grid-column: 1 / -1; }
-#fileList[data-vorm=tegels] .deel-rij { display: flex; }
-#fileList[data-vorm=tegels] .file-row { display: grid; grid-template-columns: minmax(0, 1fr); align-content: start; gap: 6px; width: 100%; padding: 0 0 4px; min-height: 0; border-radius: 12px; }
-#fileList[data-vorm=tegels] .file-row .tegel { width: 100%; height: 118px; border-radius: 12px; }
-#fileList[data-vorm=tegels] .file-row .tegel .ic { width: 38px; height: 38px; stroke-width: 1.4; }
-#fileList[data-vorm=tegels] .file-row .grow { padding: 0 6px; }
-#fileList[data-vorm=tegels] .file-row b { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; white-space: normal; overflow-wrap: anywhere; font-size: 14px; line-height: 1.25; }
-#fileList[data-vorm=tegels] [data-more] { position: absolute; top: 4px; right: 4px; width: 34px; min-height: 34px; }
-#fileList[data-vorm=tegels] li:has(.beeld) [data-more] { background: color-mix(in srgb, var(--panel) 82%, transparent); }
+#fileList[data-aanzicht=tegels] { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 12px; align-items: start; }
+#fileList[data-aanzicht=tegels] li { position: relative; display: block; border: 0; min-width: 0; }
+#fileList[data-aanzicht=tegels] li:is(.files-empty, .deel-rij) { grid-column: 1 / -1; }
+#fileList[data-aanzicht=tegels] .deel-rij { display: flex; }
+#fileList[data-aanzicht=tegels] .file-row { display: grid; grid-template-columns: minmax(0, 1fr); align-content: start; gap: 6px; width: 100%; padding: 0 0 4px; min-height: 0; border-radius: 12px; }
+#fileList[data-aanzicht=tegels] .file-row .tegel { width: 100%; height: 118px; border-radius: 12px; }
+#fileList[data-aanzicht=tegels] .file-row .tegel .ic { width: 38px; height: 38px; stroke-width: 1.4; }
+#fileList[data-aanzicht=tegels] .file-row .grow { padding: 0 6px; }
+#fileList[data-aanzicht=tegels] .file-row b { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; white-space: normal; overflow-wrap: anywhere; font-size: 14px; line-height: 1.25; }
+#fileList[data-aanzicht=tegels] [data-more] { position: absolute; top: 4px; right: 4px; width: 34px; min-height: 34px; }
+#fileList[data-aanzicht=tegels] li:has(.beeld) [data-more] { background: color-mix(in srgb, var(--panel) 82%, transparent); }
 @media (max-width: 900px) {
-  #fileList[data-vorm=tegels] { grid-template-columns: repeat(auto-fill, minmax(104px, 1fr)); gap: 12px 8px; }
-  #fileList[data-vorm=tegels] li { height: 130px; }
-  #fileList[data-vorm=tegels] li:is(.files-empty, .deel-rij) { height: auto; }
-  #fileList[data-vorm=tegels] .file-row .tegel { height: 84px; }
-  #fileList[data-vorm=tegels] .file-row b { font-size: 13px; }
-  #fileList[data-vorm=tegels] .file-row small { display: none; }
+  #fileList[data-aanzicht=tegels] { grid-template-columns: repeat(auto-fill, minmax(104px, 1fr)); gap: 12px 8px; }
+  #fileList[data-aanzicht=tegels] li { height: 130px; }
+  #fileList[data-aanzicht=tegels] li:is(.files-empty, .deel-rij) { height: auto; }
+  #fileList[data-aanzicht=tegels] .file-row .tegel { height: 84px; }
+  #fileList[data-aanzicht=tegels] .file-row b { font-size: 13px; }
+  #fileList[data-aanzicht=tegels] .file-row small { display: none; }
 }
 
 /* Details: kolommen op een groot scherm, op de telefoon de hele naam met alles eronder. */
-#fileList[data-vorm=details] .file-row { display: grid; grid-template-columns: 30px minmax(0, 1fr) 118px 84px 158px; gap: 12px; align-items: center; min-height: 44px; padding: 3px 4px; }
-#fileList[data-vorm=details] .file-row .tegel { width: 28px; height: 28px; border-radius: 8px; }
-#fileList[data-vorm=details] .file-row .tegel .ic { width: 17px; height: 17px; }
-#fileList[data-vorm=details] .kol { color: var(--muted); font-size: 13px; font-variant-numeric: tabular-nums; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+#fileList[data-aanzicht=details] .file-row { display: grid; grid-template-columns: 30px minmax(0, 1fr) 118px 84px 158px; gap: 12px; align-items: center; min-height: 44px; padding: 3px 4px; }
+#fileList[data-aanzicht=details] .file-row .tegel { width: 28px; height: 28px; border-radius: 8px; }
+#fileList[data-aanzicht=details] .file-row .tegel .ic { width: 17px; height: 17px; }
+#fileList[data-aanzicht=details] .kol { color: var(--muted); font-size: 13px; font-variant-numeric: tabular-nums; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 #fileList .kolom-kop { display: grid; grid-template-columns: 30px minmax(0, 1fr) 118px 84px 158px 34px; gap: 12px; padding: 0 4px; }
 .kolom-kop > :first-child { grid-column: 2; }
 .kolom-kop .link { justify-self: start; min-height: 38px; font-size: 13px; font-weight: 600; color: var(--muted); }
 .kolom-kop .link[aria-pressed=true] { color: var(--text); }
 .kolom-kop i { display: inline-block; margin-left: 6px; border: 4px solid transparent; border-top-color: currentColor; vertical-align: -1px; } .kolom-kop i.op { border-top-color: transparent; border-bottom-color: currentColor; vertical-align: 3px; }
 @media (max-width: 900px) {
-  #fileList[data-vorm=details] .file-row { grid-template-columns: 36px auto auto minmax(0, 1fr); align-content: center; gap: 2px 12px; min-height: 66px; }
-  #fileList[data-vorm=details] .file-row .tegel { grid-row: 1 / span 2; width: 36px; height: 36px; border-radius: 11px; }
-  #fileList[data-vorm=details] .file-row .tegel .ic { width: 20px; height: 20px; }
-  #fileList[data-vorm=details] .file-row .grow { grid-column: 2 / -1; }
-  #fileList[data-vorm=details] .file-row b { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; white-space: normal; overflow-wrap: anywhere; line-height: 1.25; }
-  #fileList[data-vorm=details] .kol { font-size: 12.5px; } #fileList[data-vorm=details] .kol:empty { display: none; }
-  #fileList[data-vorm=details] .grow small { display: none; }
+  #fileList[data-aanzicht=details] .file-row { grid-template-columns: 36px auto auto minmax(0, 1fr); align-content: center; gap: 2px 12px; min-height: 66px; }
+  #fileList[data-aanzicht=details] .file-row .tegel { grid-row: 1 / span 2; width: 36px; height: 36px; border-radius: 11px; }
+  #fileList[data-aanzicht=details] .file-row .tegel .ic { width: 20px; height: 20px; }
+  #fileList[data-aanzicht=details] .file-row .grow { grid-column: 2 / -1; }
+  #fileList[data-aanzicht=details] .file-row b { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; white-space: normal; overflow-wrap: anywhere; line-height: 1.25; }
+  #fileList[data-aanzicht=details] .kol { font-size: 12.5px; } #fileList[data-aanzicht=details] .kol:empty { display: none; }
+  #fileList[data-aanzicht=details] .grow small { display: none; }
 }
-@media (max-width: 380px) { #fileList[data-vorm=details] .tijd { display: none; } }
+@media (max-width: 380px) { #fileList[data-aanzicht=details] .tijd { display: none; } }
