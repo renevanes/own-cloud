@@ -244,26 +244,26 @@ jobs:
       - name: Vaste app-uitgave publiceren
         env: { V: "${{ needs.versie.outputs.name }}", GH_TOKEN: "${{ github.token }}" }
         run: |
-          echo "$GH_TOKEN" | oras login ghcr.io -u "${{ github.actor }}" --password-stdin
+          scripts/nogeens.sh bash -c 'echo "$GH_TOKEN" | oras login ghcr.io -u "${{ github.actor }}" --password-stdin'
           IMG="ghcr.io/${{ github.repository_owner }}/eigen-cloud-app"
           if oras manifest fetch "$IMG:v$V" > prior-app.json 2>/dev/null; then
             python3 scripts/verify-release-manifest.py prior-app.json "$GITHUB_SHA" "$V" art/out/eigen-cloud.apk
           else
             cd art/out
-            oras push "$IMG:v$V" --artifact-type application/vnd.eigencloud.app.v1 \
+            "$GITHUB_WORKSPACE/scripts/nogeens.sh" oras push "$IMG:v$V" --artifact-type application/vnd.eigencloud.app.v1 \
               --annotation "org.opencontainers.image.revision=$GITHUB_SHA" --annotation "org.opencontainers.image.version=$V" \
               update.json:application/json eigen-cloud.apk:application/vnd.android.package-archive
           fi
       - name: De geteste images samenvoegen en hun versienummer geven
         env: { V: "${{ needs.versie.outputs.name }}", GH_TOKEN: "${{ github.token }}" }
         run: |
-          echo "$GH_TOKEN" | docker login ghcr.io -u "${{ github.actor }}" --password-stdin
+          scripts/nogeens.sh bash -c 'echo "$GH_TOKEN" | docker login ghcr.io -u "${{ github.actor }}" --password-stdin'
           for P in eigen-cloud eigen-caddy; do
             IMG="ghcr.io/${{ github.repository_owner }}/$P"
             if oras manifest fetch "$IMG:v$V" > "$P.json" 2>/dev/null; then
               python3 scripts/verify-release-manifest.py "$P.json" "$GITHUB_SHA" "$V"
             else
-              docker buildx imagetools create -t "$IMG:v$V" --annotation "index:org.opencontainers.image.version=$V" \
+              scripts/nogeens.sh docker buildx imagetools create -t "$IMG:v$V" --annotation "index:org.opencontainers.image.version=$V" \
                 --annotation "index:org.opencontainers.image.revision=$GITHUB_SHA" "$IMG:$GITHUB_SHA-amd64" "$IMG:$GITHUB_SHA-arm64"
             fi
           done
@@ -290,7 +290,15 @@ jobs:
         with: { name: app, path: art }
       - run: cp art/out/eigen-cloud.apk art/out/update.json app-dist/
       - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4
-      - uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4
+      - id: inloggen
+        continue-on-error: true   # geeft ghcr.io geen antwoord, dan nog één keer hieronder
+        uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+      - if: steps.inloggen.outcome == 'failure'
+        uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4
         with:
           registry: ghcr.io
           username: ${{ github.actor }}
@@ -300,7 +308,7 @@ jobs:
         name: Bestaande vaste images bewaren
         env: { V: "${{ needs.versie.outputs.name }}", GH_TOKEN: "${{ github.token }}" }
         run: |
-          echo "$GH_TOKEN" | oras login ghcr.io -u "${{ github.actor }}" --password-stdin
+          scripts/nogeens.sh bash -c 'echo "$GH_TOKEN" | oras login ghcr.io -u "${{ github.actor }}" --password-stdin'
           for PAIR in cloud:eigen-cloud caddy:eigen-caddy; do
             NAME=${PAIR%:*}; IMAGE=${PAIR#*:}
             if oras manifest fetch "ghcr.io/${{ github.repository_owner }}/$IMAGE:v$V" > "$NAME.json" 2>/dev/null; then
@@ -361,20 +369,20 @@ jobs:
         env: { V: "${{ needs.versie.outputs.name }}", GH_TOKEN: "${{ github.token }}" }
         run: |
           set -euo pipefail
-          echo "$GH_TOKEN" | oras login ghcr.io -u "${{ github.actor }}" --password-stdin
+          scripts/nogeens.sh bash -c 'echo "$GH_TOKEN" | oras login ghcr.io -u "${{ github.actor }}" --password-stdin'
           for P in eigen-cloud eigen-caddy eigen-cloud-app; do
             IMG="${{ github.repository_owner }}/$P"
-            oras manifest fetch "ghcr.io/$IMG:v$V" > "$P.json"
+            scripts/nogeens.sh oras manifest fetch "ghcr.io/$IMG:v$V" > "$P.json"
             python3 scripts/verify-release-manifest.py "$P.json" "$GITHUB_SHA" "$V"
-            T=$(curl -fsS "https://ghcr.io/token?service=ghcr.io&scope=repository:$IMG:pull" | python3 -c 'import sys,json;print(json.load(sys.stdin)["token"])')
-            curl -fsS -o /dev/null -H "Authorization: Bearer $T" -H "Accept: application/vnd.oci.image.manifest.v1+json,application/vnd.oci.image.index.v1+json" "https://ghcr.io/v2/$IMG/manifests/v$V"
+            T=$(curl -fsS --retry 4 --retry-all-errors "https://ghcr.io/token?service=ghcr.io&scope=repository:$IMG:pull" | python3 -c 'import sys,json;print(json.load(sys.stdin)["token"])')
+            curl -fsS --retry 4 --retry-all-errors -o /dev/null -H "Authorization: Bearer $T" -H "Accept: application/vnd.oci.image.manifest.v1+json,application/vnd.oci.image.index.v1+json" "https://ghcr.io/v2/$IMG/manifests/v$V"
           done
           # Ook als main intussen verder is: op een drukke dag kregen servers en telefoons anders urenlang niets nieuws.
-          SERVERS=$(oras manifest fetch "ghcr.io/${{ github.repository_owner }}/eigen-cloud:latest" | python3 -c 'import sys,json;print(json.load(sys.stdin)["annotations"]["org.opencontainers.image.version"])')
+          SERVERS=$(scripts/nogeens.sh oras manifest fetch "ghcr.io/${{ github.repository_owner }}/eigen-cloud:latest" | python3 -c 'import sys,json;print(json.load(sys.stdin)["annotations"]["org.opencontainers.image.version"])')
           TELEFOONS=$(gh api "repos/${{ github.repository }}/releases/latest" --jq .tag_name)
           LATEST=$(python3 scripts/is-nieuwste.py "$V" "$SERVERS" "$TELEFOONS")
           if [ "$LATEST" = true ]; then
-            for P in eigen-caddy eigen-cloud eigen-cloud-app; do oras tag "ghcr.io/${{ github.repository_owner }}/$P:v$V" latest; done
+            for P in eigen-caddy eigen-cloud eigen-cloud-app; do scripts/nogeens.sh oras tag "ghcr.io/${{ github.repository_owner }}/$P:v$V" latest; done
           fi
           cp art/out/eigen-cloud.apk "Eigen-Cloud-v$V.apk"
           cp art/out/eigen-cloud.apk Eigen-Cloud.apk
