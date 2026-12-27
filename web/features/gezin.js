@@ -136,7 +136,7 @@ export function createGezin({ api, esc, me, omgevingen, reloadShared, openAlbum,
     $("ul").onclick = (e) => {
       const b = e.target.closest("[data-act]")?.dataset.act; if (!b) return;
       if (b === "share") return shareAlbum(a);
-      if (b === "omgeving") { dialog.close(); return omgevingen().kiesVoor("album", a.id, a.name, a.omgeving, () => { omgevingen().sluit(); photosChanged(); }); }
+      if (b === "omgeving") { dialog.close(); return omgevingen().kiesVoor("album", a.id, a.name, a.omgeving, () => photosChanged()); }
       if (b === "rename") return albumForm(a);
       if (b === "leave" && !confirm(`${a.name} verdwijnt bij jou.${a.role === "write" ? " Foto's die jij erin zette, gaan er ook uit; ze blijven wel in je eigen foto's." : ""} Doorgaan?`)) return;
       if (b === "remove" && !confirm(`Het album ${a.name} verwijderen? De foto's zelf blijven bewaard.`)) return;
@@ -178,7 +178,7 @@ export function createGezin({ api, esc, me, omgevingen, reloadShared, openAlbum,
     const list = rows.filter((a) => a.role !== "read" && (detail.own || inside.has(a.id)));
     open(`${head("In welk album?")}<ul class="files-acts kies">${list.map((a) => `<li><label class="check album-keuze"><input type="checkbox" data-album="${a.id}" ${inside.has(a.id) ? "checked" : ""}><span><b>${esc(a.name)}</b>${from(a) ? `<small>${esc(from(a))}</small>` : ""}</span></label></li>`).join("") || '<li class="muted">Je hebt nog geen album.</li>'}</ul>${fault}
       <div class="row">${detail.own ? '<button type="button" class="ghost" data-nieuw>Nieuw album</button>' : ""}${detail.own && omgevingen().meer() ? '<button type="button" class="ghost" data-omgeving data-geen-icoon>Omgeving</button>' : ""}<span class="grow"></span><button type="button" class="primary" data-close>Klaar</button></div>`);
-    $("[data-omgeving]")?.addEventListener("click", () => { dialog.close(); omgevingen().kiesVoor("foto", p.id, "Deze foto", detail.omgeving, () => { omgevingen().sluit(); photosChanged(); }); });
+    $("[data-omgeving]")?.addEventListener("click", () => { dialog.close(); omgevingen().kiesVoor("foto", p.id, "Deze foto", detail.omgeving, () => photosChanged()); });
     const put = (id, on) => (on ? api(`/api/albums/${id}/photos`, { method: "POST", body: { photo_ids: [p.id] } }) : api(`/api/albums/${id}/photos/${p.id}`, { method: "DELETE" }));
     $("ul").onchange = (e) => attempt(async () => {
       const id = Number(e.target.dataset.album), on = e.target.checked;

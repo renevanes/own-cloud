@@ -37,6 +37,7 @@ import { drainOutbox } from "./mail/outbox.js";
 import { drainSnoozed } from "./mail/snooze.js";
 import { meldRonde } from "./meldingen/rondes.js";
 import { nabestaandenRonde } from "./nabestaanden/index.js";
+import { ruimVerplaatst } from "./omgevingen/breng.js";
 import { startInpakken } from "./opslag/inpakken.js";
 import { drainFaces } from "./photos/faces/index.js";
 import { drainFototijd, fototijdKlaar } from "./photos/fototijd.js";
@@ -79,6 +80,7 @@ export function vasteRondes(app: FastifyInstance) {
   elke(app, UUR, "deellinks", () => purgeLinks());
   elke(app, UUR, "taken opruimen", () => purgeTaken());
   elke(app, UUR, "kluis opruimen", () => purgeKluis());
+  elke(app, UUR, "verplaatst", () => ruimVerplaatst());
   elke(app, UUR, "back-ups van apps", () => purgeAppbackups());
   elke(app, UUR, "nabestaanden", () => nabestaandenRonde());
   elke(app, UUR, "zakgeld", () => zakgeldRonde());

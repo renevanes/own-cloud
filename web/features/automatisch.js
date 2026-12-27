@@ -12,6 +12,7 @@ const VOORBEELDEN = [
   { naam: "Facturen uit mail bewaren", sub: "De pdf in een map, en een taak om te betalen", icoon: "bon", als: mail(["subject", "factuur"], ["attachment", "1"]), dan: [{ soort: "bijlagen", map: "Facturen/{jaar}", pdf: true }, { soort: "taak", titel: "Betalen: {naam}", dagen: 7 }] },
   { naam: "Taak bij mail van iemand", sub: "Zodat je het antwoord niet vergeet", icoon: "taken", als: mail(["from", ""]), dan: [{ soort: "taak", titel: "Antwoorden: {naam}", dagen: 1 }], vraag: "from" },
   { naam: "Melding bij belangrijke mail", sub: "Ook tijdens je stille uren", icoon: "bel", als: mail(["from", ""]), dan: [{ soort: "melding", titel: "{van}: {naam}", altijd: true }], vraag: "from" },
+  { naam: "Mail vanzelf in de goede omgeving", sub: "Van een klant, je werk of een club", icoon: "wissel", als: mail(["from", ""]), dan: [{ soort: "omgeving" }], vraag: "from", omgeving: true },
   { naam: "Bestanden vanzelf opruimen", sub: "Op naam naar de goede map", icoon: "map", als: { soort: "bestand", map: "", naam: "" }, dan: [{ soort: "verplaats", map: "" }], vraag: "naam" },
   { naam: "Voorbereiden op een afspraak", sub: "Een dag ervoor een taak", icoon: "agenda", als: { soort: "afspraak", wanneer: "voor", minuten: 1440, naam: "" }, dan: [{ soort: "taak", titel: "Voorbereiden: {naam}", dagen: 0 }], vraag: "naam" },
   { naam: "Verslag na een afspraak", sub: "Een notitie staat voor je klaar", icoon: "notitie", als: { soort: "afspraak", wanneer: "na", minuten: 0, naam: "" }, dan: [{ soort: "notitie", titel: "{naam} {datum}", tekst: "Besproken:\n\nAfgesproken:\n" }], vraag: "naam" },
@@ -21,8 +22,8 @@ const VOORBEELDEN = [
 ];
 const LEEG = { mail: () => mail(["from", ""]), bestand: () => ({ soort: "bestand" }), taak: () => ({ soort: "taak" }), afspraak: () => ({ soort: "afspraak", wanneer: "voor", minuten: 1440 }), tijd: () => ({ soort: "tijd", elke: "dag", om: "08:00" }) };
 const ALS = { mail: "Er komt mail binnen", bestand: "Er komt een bestand in Bestanden", taak: "Ik vink een taak af", afspraak: "Er is een afspraak", tijd: "Op een vast moment" };
-const DAN = { taak: "Maak een taak", notitie: "Schrijf een notitie", melding: "Geef een melding", agenda: "Zet iets in de agenda", bijlagen: "Bewaar de bijlagen", verplaats: "Verplaats het bestand" };
-const NIEUW = { taak: { titel: "{naam}", dagen: null }, notitie: { titel: "{naam}", tekst: "" }, melding: { titel: "{naam}" }, agenda: { titel: "{naam}", dagen: 0 }, bijlagen: { map: "", pdf: false }, verplaats: { map: "" } };
+const DAN = { taak: "Maak een taak", notitie: "Schrijf een notitie", melding: "Geef een melding", agenda: "Zet iets in de agenda", bijlagen: "Bewaar de bijlagen", verplaats: "Verplaats het bestand", omgeving: "Zet het gesprek in een omgeving" };
+const NIEUW = { taak: { titel: "{naam}", dagen: null }, notitie: { titel: "{naam}", tekst: "" }, melding: { titel: "{naam}" }, agenda: { titel: "{naam}", dagen: 0 }, bijlagen: { map: "", pdf: false }, verplaats: { map: "" }, omgeving: {} };
 const UITLEG = { mail: "{naam} wordt het onderwerp van de mail en {van} de afzender.", bestand: "{naam} wordt de naam van het bestand.", taak: "{naam} wordt de naam van de taak.", afspraak: "{naam} wordt de naam van de afspraak.", tijd: "{naam} wordt de naam van deze regel." };
 const DAGEN = [["", "Geen datum"], ["0", "Vandaag"], ["1", "Morgen"], ["2", "Over 2 dagen"], ["3", "Over 3 dagen"], ["7", "Over een week"], ["14", "Over 2 weken"], ["30", "Over 30 dagen"]];
 const TIJDEN = [["0", "Meteen"], ["15", "15 minuten"], ["60", "1 uur"], ["180", "3 uur"], ["1440", "1 dag"], ["2880", "2 dagen"], ["10080", "1 week"]];
@@ -45,7 +46,7 @@ function afspraakTijd(a) {
   return a.wanneer === "voor" ? `${zoek(TIJDEN, a.minuten)} voor een afspraak` : `${zoek(TIJDEN, a.minuten)} na een afspraak`;
 }
 
-export function createAutomatisch({ api, esc, section, melding }) {
+export function createAutomatisch({ api, esc, section, melding, omgevingen }) {
   const root = section("automatisch", "Automatisch"), dialog = document.createElement("dialog");
   dialog.className = "dlg"; dialog.id = "automatischDlg"; document.body.append(dialog);
   let data = null, mappen = [], lijsten = [];
@@ -67,7 +68,7 @@ export function createAutomatisch({ api, esc, section, melding }) {
   root.onclick = (e) => { const b = e.target.closest("button"); if (!b || !data) return; if ("nieuw" in b.dataset) kies(); else if (b.dataset.open) toon(data.regels.find((r) => r.id === b.dataset.open)); };
 
   function kies() {
-    open(`${kop("Nieuwe regel")}<ul class="meer-group auto-kies">${VOORBEELDEN.map((v, i) => rij(`data-v="${i}"`, v.icoon, v.naam, v.sub)).join("")}</ul><p class="error" role="alert"></p><div class="row"><button type="button" class="ghost" data-zelf>Zelf samenstellen</button></div>`);
+    open(`${kop("Nieuwe regel")}<ul class="meer-group auto-kies">${VOORBEELDEN.map((v, i) => (v.omgeving && !omgevingen().meer() ? "" : rij(`data-v="${i}"`, v.icoon, v.naam, v.sub))).join("")}</ul><p class="error" role="alert"></p><div class="row"><button type="button" class="ghost" data-zelf>Zelf samenstellen</button></div>`);
     $("ul").onclick = (e) => { const b = e.target.closest("[data-v]"); if (b) doe(b, () => formulier(structuredClone(VOORBEELDEN[b.dataset.v]), kies)); };
     $("[data-zelf]").onclick = (e) => doe(e.currentTarget, () => formulier({ naam: "", als: LEEG.mail(), dan: [{ soort: "taak", ...NIEUW.taak }] }, kies));
   }
@@ -75,7 +76,7 @@ export function createAutomatisch({ api, esc, section, melding }) {
   // ───────── Bekijken ─────────
 
   async function toon(r) {
-    open(`${kop(r.naam)}<p>${esc(alsZin(r.als))}</p><ul>${r.dan.map((d) => `<li>${esc(DAN[d.soort])}: ${esc(d.titel ?? d.map)}</li>`).join("")}</ul>
+    open(`${kop(r.naam)}<p>${esc(alsZin(r.als))}</p><ul>${r.dan.map((d) => `<li>${esc(DAN[d.soort])}: ${esc(d.titel ?? d.map ?? omgevingen().vind(d.omgeving)?.naam ?? "")}</li>`).join("")}</ul>
       <label class="switch"><span>Deze regel staat aan</span><input type="checkbox" role="switch" data-aan ${r.aan ? "checked" : ""}></label>
       <p class="error" role="alert">${esc(r.fout ?? "")}</p><div data-gedaan></div>
       <div class="row"><button type="button" class="ghost danger" data-weg>Verwijderen</button><span class="grow"></span><button type="button" class="primary" data-wijzig>Wijzigen</button></div>`);
@@ -111,6 +112,7 @@ export function createAutomatisch({ api, esc, section, melding }) {
     return { soort, elke: w("elke"), om: w("om"), ...(f.dag ? { dag: Number(w("dag")) } : {}) };
   }
   function danVelden(d) {
+    if (d.soort === "omgeving") return kiezer("omgeving", omgevingen().lijst().map((o) => [String(o.id), o.naam]), d.omgeving ?? omgevingen().lijst()[1]?.id, "Omgeving");
     if (d.soort === "bijlagen" || d.soort === "verplaats") return invoer("map", "Naar map", d.map, 'maxlength="500" list="autoMappen" placeholder="Bijvoorbeeld Facturen" required') + (d.soort === "bijlagen" ? vink("pdf", d.pdf, "Alleen pdf") : "");
     const titel = invoer("titel", d.soort === "melding" ? "Tekst" : "Naam", d.titel, `maxlength="${d.soort === "melding" ? 200 : 300}" required`);
     if (d.soort === "taak") return titel + kiezer("dagen", DAGEN, d.dagen, "Datum") + (lijsten.length ? kiezer("lijst", lijstKeuze(false), d.lijst, "Lijst") : "");
@@ -122,6 +124,7 @@ export function createAutomatisch({ api, esc, section, melding }) {
     const soort = vak.querySelector("[name=wat]").value, el = (n) => vak.querySelector(`[name=${n}]`), w = (n) => el(n)?.value.trim() ?? "";
     if (soort === "bijlagen") return { soort, map: w("map"), pdf: el("pdf").checked };
     if (soort === "verplaats") return { soort, map: w("map") };
+    if (soort === "omgeving") return { soort, omgeving: Number(w("omgeving")) };
     if (soort === "taak") return { soort, titel: w("titel"), dagen: w("dagen") === "" ? null : Number(w("dagen")), lijst: Number(w("lijst")) || null };
     if (soort === "agenda") return { soort, titel: w("titel"), dagen: Number(w("dagen")) };
     if (soort === "melding") return { soort, titel: w("titel"), altijd: el("altijd").checked };
@@ -130,7 +133,7 @@ export function createAutomatisch({ api, esc, section, melding }) {
 
   async function formulier(r, terug) {
     [mappen, lijsten] = await Promise.all([api("/api/bestanden?mappen=1&aantal=200&omgeving=0").then((x) => x.items.filter((f) => f.isMap).map((f) => f.naam)).catch(() => []), api("/api/taken/lijsten").then((l) => l.filter((x) => x.id && !x.eigenaar)).catch(() => [])]);
-    const past = (soort) => Object.entries(DAN).filter(([k]) => (k !== "bijlagen" || soort === "mail") && (k !== "verplaats" || soort === "bestand"));
+    const past = (soort) => Object.entries(DAN).filter(([k]) => (k !== "bijlagen" || soort === "mail") && (k !== "verplaats" || soort === "bestand") && (k !== "omgeving" || (soort === "mail" && omgevingen().meer())));
     const actie = (d, soort) => `<div class="auto-dan" data-dan><div class="row"><select name="wat" class="grow" aria-label="Wat er dan gebeurt">${past(soort).map(([k, t]) => `<option value="${k}" ${k === d.soort ? "selected" : ""}>${t}</option>`).join("")}</select><button type="button" class="ghost icoonknop" data-min aria-label="Weghalen">${icoon("prullenbak")}</button></div><div class="auto-velden">${danVelden(d)}</div></div>`;
     open(`${kop(r.id ? "Regel wijzigen" : r.naam || "Zelf samenstellen", true)}<form class="form auto-form"><datalist id="autoMappen">${mappen.map((m) => `<option value="${esc(m)}">`).join("")}</datalist>
       <h4>Als dit gebeurt</h4><select name="soort" aria-label="Wat er gebeurt">${Object.entries(ALS).map(([k, t]) => `<option value="${k}" ${k === r.als.soort ? "selected" : ""}>${t}</option>`).join("")}</select><div class="auto-velden" data-als></div>
@@ -180,4 +183,4 @@ export function createAutomatisch({ api, esc, section, melding }) {
 }
 
 /** Hoe dit onderdeel in de app komt: zie index.js. */
-export const onderdeel = { maak: createAutomatisch, instellingen: (k, naam) => k.show(naam) };
+export const onderdeel = { maak: (c, delen) => createAutomatisch({ ...c, omgevingen: () => delen.omgevingen }), instellingen: (k, naam) => k.show(naam) };

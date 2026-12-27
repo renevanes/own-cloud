@@ -109,7 +109,7 @@ export function openEvent(ev, bewaard = null) {
   f.elements.start.value = toLocalInput(start, allDay);
   f.elements.end.value = toLocalInput(allDay ? end - 864e5 : end, allDay);
   for (const k of ["title", "location", "description", "id"]) f.elements[k].value = ev?.[k] ?? "";
-  features.reeks.vul(ev, readOnly); features.samenplannen.vul(ev, readOnly); features.videogesprek.vul(readOnly);
+  features.reeks.vul(ev, readOnly); features.samenplannen.vul(ev, readOnly); features.videogesprek.vul(readOnly); features.verplaatsen.afspraak(ev, readOnly);
   f.elements.calendar_id.value = ev?.calendar_id ?? features.omgevingen.eerste("agenda") ?? (writable.find((c) => c.role === "owner") ?? writable[0])?.id;
   f.elements.occurrence.value = ev?.occurrence_start ?? "";
   showGuests(ev?.id && !readOnly ? ev.id : null, readOnly);

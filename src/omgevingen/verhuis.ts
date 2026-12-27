@@ -22,12 +22,15 @@ const losSql = (me: number, van: number, soort: Los) => {
   return `FROM ${tabel} WHERE ((user_id = ${ik} AND ${boven})${deel ? ` OR id IN (SELECT resource_id FROM resource_shares WHERE kind = '${deel}' AND member_id = ${ik} AND status = 'accepted')` : ""})
     AND ${inOmgevingSql(me, van, soort, `${tabel}.id`, deel ? `${tabel}.user_id` : undefined)}`;
 };
-const losse = Object.keys(LOS) as Los[], inLijst = (Object.keys(DINGEN) as DingSoort[]).filter((s) => !(s in LOS));
+const losse = Object.keys(LOS) as Los[], inLijst = (Object.keys(DINGEN) as DingSoort[]).filter((s) => !(s in LOS) && s !== "gesprek");
+/** Mail die hier los van zijn postvak staat (gesprek.ts); mail die bij zijn postvak hoort gaat daarmee mee. */
+const GESPREKKEN = "FROM omgeving_plek WHERE user_id = ? AND soort = 'gesprek' AND omgeving_id = ?";
 const lijst = (me: number, van: number, soort: DingSoort) => DINGEN[soort].lijst(me).filter((d) => plekVan(me, soort, d.id, d.eigenaar)?.id === van).map((d) => d.id);
 
 /** Hoeveel er per soort in deze omgeving hoort. */
 export const telling = (me: number, van: number): Record<string, number> => Object.fromEntries([
   ...inLijst.map((s) => [s, lijst(me, van, s).length]), ...losse.map((s) => [s, Number(db.prepare(`SELECT COUNT(*) ${losSql(me, van, s)} AND deleted_at IS NULL`).pluck().get())]),
+  ["gesprek", Number(db.prepare(`SELECT COUNT(*) ${GESPREKKEN}`).pluck().get(me, van))],
 ]) as Record<string, number>;
 
 /** De laatste keer, zolang het nog terug kan. */
@@ -53,6 +56,10 @@ export async function verhuis(me: number, van: number, naar: number, later: bool
   for (const soort of losse) for (let na = 0; er();) {
     const ids = db.prepare(`SELECT id ${losSql(me, van, soort)} AND id > ? ORDER BY id LIMIT ${STUK}`).pluck().all(na) as number[]; if (!ids.length) break;
     db.transaction(() => { for (const id of ids) zet(soort, id); bewaar(false); })(); na = ids.at(-1)!; await even();
+  }
+  while (er()) {
+    const ids = db.prepare(`SELECT ding ${GESPREKKEN} LIMIT ${STUK}`).pluck().all(me, van) as string[]; if (!ids.length) break;
+    db.transaction(() => { for (const id of ids) zet("gesprek", id); bewaar(false); })(); await even();
   }
   db.transaction(() => { const vast = later && er() && omgevingen(me)[0].id === van; if (vast) maakVast(me, naar); bewaar(true, vast); })();
   return n;
