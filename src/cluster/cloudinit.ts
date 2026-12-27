@@ -51,7 +51,7 @@ ${kind === "data" ? caddyService : ""}`;
  * Het opstartscript voor een nieuwe server. Bevat GEEN geheimen van je cloud: alleen een tijdelijke download-URL
  * (verloopt na 2 uur) en een eenmalige join-token. De echte configuratie staat versleuteld in de opslag
  * en wordt na het aansluiten verwijderd — dus ook als de aanbieder de user-data bewaart, lekt er niets bruikbaars.
- * Bij Hetzner en OVHcloud zet de adapter er de sleutel van de schijf onder (schijfslot); zonder die schijf heb je daar niets aan.
+ * Bij Hetzner, OVHcloud, DigitalOcean, cloudscale.ch en alles met OpenStack zet de adapter er de sleutel van de schijf onder (schijfslot); zonder die schijf heb je daar niets aan.
  */
 export function userData(c: ClusterConfig, opts: { nodeId: string; kind: "data" | "witness"; bootstrapUrl: string; joinToken: string; imageUrl?: string; caddyUrl?: string; appImage?: string; caddyImage?: string }) {
   // Bij een update staat de doelversie vast (image@sha256:…), zodat nieuwe servers precies die versie krijgen.
@@ -154,11 +154,11 @@ else
 fi`;
 }
 
-/** Waar de server zijn sleutel vindt: Scaleway geeft hem apart, bij Hetzner en OVHcloud staat hij als laatste regel in het opstartscript (adapters/slot.ts). */
-const SLOT_BRONNEN = "http://169.254.42.42/user_data/eigen-slot http://169.254.169.254/hetzner/v1/userdata http://169.254.169.254/openstack/latest/user_data";
+/** Waar de server zijn sleutel vindt: Scaleway geeft hem apart, bij de andere staat hij als laatste regel in het opstartscript (adapters/slot.ts). */
+const SLOT_BRONNEN = "http://169.254.42.42/user_data/eigen-slot http://169.254.169.254/hetzner/v1/userdata http://169.254.169.254/openstack/latest/user_data http://169.254.169.254/metadata/v1/user-data";
 
 /**
- * De map met alle gegevens versleutelen, bij een aanbieder die de schijf zelf niet versleutelt (Scaleway, Hetzner en OVHcloud). Dat gebeurt met
+ * De map met alle gegevens versleutelen, bij een aanbieder die de schijf zelf niet versleutelt (Scaleway, en elke adapter met `metSleutel`). Dat gebeurt met
  * fscrypt van ext4, dus zonder vaste maat vooraf. De sleutel staat niet op de schijf, maar bij de aanbieder in de gegevens van de server: die geeft
  * hij alleen aan deze ene server. Zo start de server zonder hulp weer op, en is een losse schijf of een kopie ervan onleesbaar. Wie op de
  * draaiende server binnenkomt, en de aanbieder zelf, houdt dit niet tegen (TRUST.md).
@@ -600,7 +600,7 @@ PY`;
  * Met `andere` gaan ook bezoekers door als de cloud op déze server niet antwoordt (gestopt, bevroren of nog aan het terughalen):
  * zie `opvang`. Zo ziet niemand een fout zolang één van de servers werkt.
  */
-export function caddyfile(c: ClusterConfig, andere: string[] = []): string | null {
+export function caddyfile(c: ClusterConfig, andere: string[] = [], mailnamen: string[] = []): string | null {
   if (!c.domain) return null;
   // De eerste DNS-koppeling waarvan de adapter een Caddy-module heeft (deSEC, Hetzner, Scaleway, OVHcloud) én waarvoor
   // de velden compleet zijn. Anders (bijv. Exoscale): geen DNS-01, Caddy valt terug op HTTP-01 (zie PROVIDERS.md).
@@ -617,9 +617,28 @@ export function caddyfile(c: ClusterConfig, andere: string[] = []): string | nul
   }
   const samen = !(d && dnsLine) && andere.length > 0;
   const tls = d && dnsLine ? `\ttls {\n\t\t${dnsLine}\n\t}\n` : samen ? "\ttls {\n\t\tissuer acme {\n\t\t\tdisable_tlsalpn_challenge\n\t\t}\n\t}\n" : "";
-  const door = samen ? `http://cloud.${c.domain}, http://mail.${c.domain} {\n\t@door {\n\t\tpath /.well-known/acme-challenge/*\n\t\tnot header X-Eigen-Door *\n\t}\n\thandle @door {\n\t\treverse_proxy ${andere.map((ip) => `${ip}:80`).join(" ")} {\n\t\t\theader_up X-Eigen-Door 1\n\t\t}\n\t}\n\thandle /.well-known/acme-challenge/* {\n\t\trespond 404\n\t}\n\thandle {\n\t\tredir https://{host}{uri} permanent\n\t}\n}\n` : "";
+  const door = samen ? doorgeven([`cloud.${c.domain}`, `mail.${c.domain}`], andere) : "";
   const vang = andere.length ? opvang(c.domain, andere) : { kop: "", app: "\treverse_proxy 127.0.0.1:3000\n" };
-  return `{\n\temail postmaster@${c.domain}\n${vang.kop}}\n${door}cloud.${c.domain}, mail.${c.domain} {\n${tls}\tencode zstd gzip\n\trequest_body {\n\t\tmax_size 8GB\n\t}\n${vang.app}}\n`;
+  const mail = mailprogrammas(mailnamen, andere);
+  return `{\n\temail postmaster@${c.domain}\n${mail.kop}${vang.kop}}\n${door}cloud.${c.domain}, mail.${c.domain} {\n${tls}\tencode zstd gzip\n\trequest_body {\n\t\tmax_size 8GB\n\t}\n${vang.app}}\n${mail.blok}`;
+}
+
+/** Poort 80 voor deze namen: een vraag om een certificaat die hier verkeerd uitkomt, gaat één keer door naar de andere servers. */
+const doorgeven = (namen: string[], andere: string[]) => `${namen.map((n) => `http://${n}`).join(", ")} {\n\t@door {\n\t\tpath /.well-known/acme-challenge/*\n\t\tnot header X-Eigen-Door *\n\t}\n\thandle @door {\n\t\treverse_proxy ${andere.map((ip) => `${ip}:80`).join(" ")} {\n\t\t\theader_up X-Eigen-Door 1\n\t\t}\n\t}\n\thandle /.well-known/acme-challenge/* {\n\t\trespond 404\n\t}\n\thandle {\n\t\tredir https://{host}{uri} permanent\n\t}\n}\n`;
+
+/**
+ * De namen waar mailprogramma's hun instellingen zoeken (src/mailprogramma/namen.ts). Alleen die paar adressen; de cloud zelf is er niet
+ * te openen. Het certificaat komt pas bij de eerste vraag, en alleen als de cloud zegt dat de naam hierheen wijst. Zo kost een naam die
+ * niemand gebruikt niets, en raakt de grens van Let's Encrypt niet op. Altijd over poort 80: een domein van een klant staat niet in onze DNS.
+ */
+function mailprogrammas(alle: string[], andere: string[]): { kop: string; blok: string } {
+  const namen = alle.filter((n) => /^[a-z0-9-]+(?:\.[a-z0-9-]+)+$/.test(n)); // een rare naam mag de webserver nooit tegenhouden
+  if (!namen.length) return { kop: "", blok: "" };
+  const tls = andere.length ? "\t\ton_demand\n\t\tissuer acme {\n\t\t\tdisable_tlsalpn_challenge\n\t\t}\n" : "\t\ton_demand\n";
+  return {
+    kop: "\ton_demand_tls {\n\t\task http://127.0.0.1:3000/mailprogramma/mag\n\t}\n",
+    blok: `${andere.length ? doorgeven(namen, andere) : ""}${namen.join(", ")} {\n\ttls {\n${tls}\t}\n\trequest_body {\n\t\tmax_size 64KB\n\t}\n\t@vraag path /mail/config-v1.1.xml /.well-known/autoconfig/mail/config-v1.1.xml /.well-known/client-autoconfig.xml /autodiscover/autodiscover.xml\n\thandle @vraag {\n\t\treverse_proxy 127.0.0.1:3000\n\t}\n\thandle {\n\t\trespond 404\n\t}\n}\n`,
+  };
 }
 
 const WACHTPAGINA = `<!doctype html><html lang="nl"><meta charset="utf-8"><meta name="viewport" content="width=device-width"><meta http-equiv="refresh" content="10"><title>Eigen Cloud</title><body style="font:18px/1.5 system-ui,sans-serif;max-width:30em;margin:20vh auto;padding:0 1.5em"><h1 style="font-size:1.4em">Je cloud is zo terug</h1><p>Hij start opnieuw op. Deze pagina probeert het vanzelf nog eens; je hoeft niets te doen.</p><p lang="en">Your cloud is starting up. This page tries again by itself.</p>`;

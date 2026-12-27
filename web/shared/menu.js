@@ -55,6 +55,7 @@ export const MENU = {
   ] },
   verbinden: { naam: "Koppelen en uitbreiden", onder: "voorkeuren", regels: [
     { sec: "koppelingen", naam: "Koppelingen", sub: "Boekhouden, betalen en videobellen", icoon: "stekker" },
+    { sec: "mailprogramma", naam: "Mailprogramma's", sub: "Outlook, Thunderbird en Apple Mail", icoon: "computer", ook: true },
     { sec: "apps", naam: "Apps van anderen", sub: "Kleine apps die anderen maakten", icoon: "pakket" },
     { sec: "sleutels", naam: "Sleutels", sub: "Laat een ander programma bij je gegevens", icoon: "sleutel" },
     { sec: "seintjes", naam: "Seintjes", sub: "Een ander programma hoort wat er verandert", icoon: "bericht" },
@@ -156,6 +157,7 @@ export const MENU = {
     { sec: "mailgedrag", naam: "Hoe Mail werkt", sub: "Openen, vegen, beantwoorden en versturen", icoon: "instellingen" },
     { sec: "mailgemak", naam: "Handtekening en afwezigheid", icoon: "schrijf" },
     { sec: "postvakken", naam: "Postvakken", sub: "Extra adressen, ook samen te gebruiken", icoon: "mail" },
+    { sec: "mailprogramma", naam: "Mailprogramma's", sub: "Outlook, Thunderbird en Apple Mail", icoon: "computer" },
     { naar: "mail", klik: "[data-kind=rules]", naam: "Mailregels", sub: "Nieuwe mail vanzelf sorteren", icoon: "regels" },
     { naar: "mail", klik: "[data-kind=nieuws]", naam: "Nieuwsbrieven", sub: "Afmelden en afzenders blokkeren", icoon: "verboden" },
     { naar: "mail", klik: "[data-kind=wegwerp]", naam: "Wegwerpadressen", sub: "Een eigen adres per winkel of site", icoon: "label" },

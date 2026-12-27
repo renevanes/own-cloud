@@ -1,0 +1,13 @@
+{
+ "Berlijn": "Berlin",
+ "Logroño": "Logroño",
+ "vcpu-{0}-{1}": "vcpu-{0}-{1}",
+ "IONOS herkent dit token niet. Maak een nieuw token en vul dat in.": "IONOS does not recognize this token. Create a new token and enter it.",
+ "IONOS Cloud": "IONOS Cloud",
+ "IONOS SE, deel van United Internet (Duitsland)": "IONOS SE, part of United Internet (Germany)",
+ "IONOS Cloud (Data Center Designer) → Management → Token Manager → Generate Token. Maak daarvoor een gebruiker, alleen voor je cloud, die datacenters mag maken en IP-blokken mag reserveren.": "IONOS Cloud (Data Center Designer) → Management → Token Manager → Generate Token. Use a user only for your cloud, that may create data centers and reserve IP blocks.",
+ "IONOS laat je verbruik alleen in het eigen controlepaneel zien. Je cloud rekent het daarom zelf uit.": "IONOS shows your usage only in its own control panel. So your cloud works it out itself.",
+ "IONOS Object Storage": "IONOS Object Storage",
+ "IONOS Cloud → Storage → Object Storage → Key management → Generate a key. Je krijgt een toegangssleutel en een geheime sleutel.": "IONOS Cloud → Storage → Object Storage → Key management → Generate a key. You get an access key and a secret key.",
+ "Verkeer naar buiten kost extra": "Outgoing traffic costs extra"
+}

@@ -58,14 +58,15 @@ waar de cloud naar terug kan. Tot dan zegt het scherm dat ze nog leesbaar in de 
 (`slot_nu`); de cloud kan dan niet meer terug naar een versie van daarvoor.
 
 **Schijven.** UpCloud (servers vanaf beveiligingsniveau 2) en AWS: door ons versleuteld aangevraagd. Google Cloud, Azure en Exoscale: versleuteld
-door de aanbieder. Scaleway versleutelt een opstartschijf niet, en Hetzner en OVHcloud beloven er voor een cloudserver niets over. Daar versleutelt
-een nieuwe dataserver zelf de map `/opt/eigen` (database, bestanden, certificaten en tijdelijke bestanden) met fscrypt: AES-256-XTS. De sleutel staat
+door de aanbieder. Scaleway versleutelt een opstartschijf niet, en Hetzner, OVHcloud, DigitalOcean, cloudscale.ch en de aanbieders met OpenStack
+(zoals TransIP, Leaseweb en Cyso Cloud) beloven er voor een cloudserver niets over. Daar versleutelt een nieuwe dataserver zelf de map `/opt/eigen` (database, bestanden, certificaten en tijdelijke bestanden) met fscrypt: AES-256-XTS. De sleutel staat
 bij de aanbieder in de gegevens van de server, niet op de schijf, zodat de server zonder hulp kan herstarten (`schijfslot` in
 `src/cluster/cloudinit.ts`). Bestaande servers krijgen dit pas met een schone schijf of als er een nieuwe voor in de plaats komt. Buiten de map staan
 alleen het systeem, de programma's en de logboeken van Docker. De aanbieder kan in alle gevallen bij de sleutel; het helpt tegen diefstal van een
-schijf, niet tegen een inbraak op een draaiende server.
+schijf, niet tegen een inbraak op een draaiende server. Bij IONOS, Vultr en Akamai (Linode) doet de cloud dit niet: daar vonden we geen plek waar
+de server zijn sleutel na een herstart weer kan ophalen. Het scherm Versleuteling zegt het erbij.
 
-Bij Hetzner en OVHcloud is de enige plek voor die sleutel het opstartscript van de server. Bij de eerste start zet Ubuntu daar een kopie van op de
+Behalve bij Scaleway is de enige plek voor die sleutel het opstartscript van de server. Bij de eerste start zet Ubuntu daar een kopie van op de
 schijf. Zodra het inrichten klaar is, overschrijft de server die kopie, gooit hem weg en zet hij het onderdeel uit dat hem maakt. Wie een kopie van
 de schijf maakt in de eerste minuten van een nieuwe server, heeft de sleutel dus wel; dan staan er nog geen gegevens op.
 

@@ -1,9 +1,10 @@
 import { SOEV_CSS, afhankelijkHtml, inGebruik, koppelSoev, metenHtml, nuHtml, vergelijkHtml } from "/shared/soevereiniteit.js";
+import { zoekLijst } from "/shared/zoeklijst.js";
 import { foldSections } from "./fold.js";
 
 /** Soevereiniteit: wie er macht heeft over je cloud, hoe andere aanbieders het doen en waar je verder van afhankelijk bent. */
 export function createSoevereiniteit({ api, esc, section }) {
-  const root = section("soevereiniteit", "Soevereiniteit"), fold = {};
+  const root = section("soevereiniteit", "Soevereiniteit"), fold = {}, zoek = {};
   const stijl = document.createElement("style"); stijl.textContent = SOEV_CSS; document.head.append(stijl);
   koppelSoev(root);
   async function render() {
@@ -14,6 +15,7 @@ export function createSoevereiniteit({ api, esc, section }) {
       <h3>Vergelijk aanbieders</h3>${vergelijkHtml()}
       <h3>Ook van afhankelijk</h3><p class="muted">Dit gebruikt elke Eigen Cloud, welke aanbieder je ook kiest.</p>${afhankelijkHtml()}
       <h3>Hoe we meten</h3>${metenHtml()}`;
+    zoekLijst(root.querySelector("[data-vergelijk]"), { per: 6, onthoud: zoek });
     foldSections(root, fold);
   }
   return { show: (name) => (name === "soevereiniteit" ? render() : undefined) };

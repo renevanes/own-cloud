@@ -1,5 +1,6 @@
 import { icoon } from "/shared/iconen.js";
-import { AANBIEDERS, koppelSoev, merkKnop, vlag, zetZelf } from "/shared/soevereiniteit.js";
+import { AANBIEDERS, koppelSoev, merkKnop, vlag, zetZelf, zoekWoorden } from "/shared/soevereiniteit.js";
+import { behoudZoekveld, zoekLijst } from "/shared/zoeklijst.js";
 import { STAPPEN, STAPPEN_ZELF } from "/shared/cloudstappen.js";
 import { createAanpassen } from "./aanbiederaanpassen.js";
 import { foldSections } from "./fold.js";
@@ -14,7 +15,7 @@ const WAT = { servers: "Servers", opslag: "Opslag", adres: "Adres (DNS)" };
 
 /** Aanbieders: welke aanbieders je gebruikt en waarvoor, en hoe je er een instelt. De sleutel zelf komt nooit terug van de server. */
 export function createClouds({ api, esc, section, me }) {
-  const root = section("clouds", "Aanbieders"), fold = { open: "In gebruik" };
+  const root = section("clouds", "Aanbieders"), fold = { open: "In gebruik" }, zoek = {};
   let clouds = [], actief = false, wijzigen = false, gb = 0, controles = {};
   const vensters = createAanpassen({ api, esc, klaar: () => laad() }), openId = (id) => { const c = clouds.find((x) => x.id === id); if (c) open(c); };
   koppelSoev(root);
@@ -24,10 +25,11 @@ export function createClouds({ api, esc, section, me }) {
   const stand = (c) => (mis(c) ? "kapot" : c.rollen.length ? "gebruikt" : c.sleutel ? "klaar" : "niet");
   const merk = (c) => { const [tekst, toon] = STAND[stand(c)]; return `<span class="sv-merk ${toon}">${tekst}</span>`; };
   const kan = (c) => [c.kanServers && "Servers", c.opslag && "Opslag", c.adres && "Adres (DNS)"].filter(Boolean);
-  const rij = (c) => `<li><button type="button" data-cloud="${esc(c.id)}"><span class="sv-naam"><b>${vlag(AANBIEDERS[c.id]?.bedrijf.land)} ${esc(c.naam)}</b><small>${esc((c.rollen.length ? c.rollen.map(rol) : kan(c)).join(", "))}</small></span>${merk(c)}</button></li>`;
+  const rij = (c) => `<li data-zoek="${esc([zoekWoorden(c.id), ...kan(c), ...c.servers, ...c.opslagPlekken.map((p) => p.naam)].join(" "))}"><button type="button" data-cloud="${esc(c.id)}"><span class="sv-naam"><b>${vlag(AANBIEDERS[c.id]?.bedrijf.land)} ${esc(c.naam)}</b><small>${esc((c.rollen.length ? c.rollen.map(rol) : kan(c)).join(", "))}</small></span>${merk(c)}</button></li>`;
 
-  function teken() {
-    const groep = (kop, lijst, leeg) => (lijst.length || leeg ? `<h3 data-state="${lijst.length}">${kop}</h3>${lijst.length ? `<ul class="sv-lijst">${lijst.map(rij).join("")}</ul>` : `<p class="muted">${leeg}</p>`}` : "");
+  const teken = () => behoudZoekveld(root, tekenNu);
+  function tekenNu() {
+    const groep = (kop, lijst, leeg) => (lijst.length || leeg ? `<h3 data-state="${lijst.length}">${kop}</h3>${lijst.length ? `<ul class="sv-lijst" data-groep="${kop}">${lijst.map(rij).join("")}</ul>` : `<p class="muted">${leeg}</p>`}` : "");
     const gebruikt = clouds.filter((c) => c.rollen.length), klaar = clouds.filter((c) => !c.rollen.length && c.sleutel), rest = clouds.filter((c) => !c.rollen.length && !c.sleutel);
     root.innerHTML = `<h2>Aanbieders</h2>
       ${groep("In gebruik", gebruikt, "Deze cloud draait niet bij een aanbieder die we kennen.")}
@@ -37,6 +39,8 @@ export function createClouds({ api, esc, section, me }) {
       ${wijzigen ? `<p data-nofold><button type="button" class="ghost" data-toevoegen>${icoon("plus")}Aanbieder toevoegen</button></p>` : ""}
       <p class="muted" data-nofold>Een sleutel die je ergens anders bewaart, zoals in GitHub, ziet je cloud niet.</p>
       <p data-nofold>${actief ? `<a href="#nodes">Servers</a> · <a href="#instellingen/profiel">Profiel</a> · ` : ""}<a href="#instellingen/kosten">Kosten</a> · <a href="#instellingen/soevereiniteit">Soevereiniteit</a></p>`;
+    // Bijna alles staat bij wat je nog niet gebruikt; de andere groepen blijven kort.
+    root.querySelectorAll("ul[data-groep]").forEach((l) => zoekLijst(l, { onthoud: (zoek[l.dataset.groep] ??= {}) }));
     foldSections(root, fold);
     root.querySelectorAll("[data-cloud]").forEach((b) => { b.onclick = () => openId(b.dataset.cloud); });
     const erbij = root.querySelector("[data-toevoegen]"); if (erbij) erbij.onclick = () => vensters.toevoegen(openId);
@@ -70,7 +74,7 @@ export function createClouds({ api, esc, section, me }) {
       ${hier.length ? `<ul class="sv-lijst">${hier.map((s) => `<li><div><span class="sv-naam"><b>Back-up ${esc(s.plek ? `in ${s.plek}` : s.naam)}</b><small>${s.bij ? "Gekoppeld in de app" : "Wordt nog gevuld"}</small></span><button type="button" class="ghost" data-los="${esc(s.naam)}">Loskoppelen</button></div></li>`).join("")}</ul>` : ""}
       <div data-controle></div>
       ${!instellen ? "" : `<details class="fold" ${c.sleutel || c.rollen.length ? "" : "open"}><summary>${c.sleutel ? "Nieuwe sleutel invullen" : "Zo stel je dit in"}</summary>
-        <ol class="clouds-stappen">${stappen.map((s) => `<li>${esc(s.tekst)}${s.url ? `<br><a href="${esc(s.url)}" target="_blank" rel="noopener">${esc(s.naam)}</a>` : ""}</li>`).join("")}<li>${invullen ? "Vul hieronder de sleutel in. Je cloud bewaart hem en laat hem nooit meer zien." : c.velden.length ? "Vul de sleutel in bij Beheer, als je daar een cloud maakt." : "Koppel je adres bij Beheer."}</li></ol>
+        <ol class="clouds-stappen">${stappen.map((s) => `<li>${esc(s.tekst)}${s.url ? `<br><a href="${esc(s.url)}" target="_blank" rel="noopener">${esc(s.naam)}</a>` : ""}</li>`).join("")}<li>${invullen ? "Vul hieronder de sleutel in. Je cloud bewaart hem en laat hem nooit meer zien." : c.velden.length ? "Vul de sleutel in bij Beheer, als je daar een cloud maakt." : c.opslag && !c.adres ? (koppelen ? "Tik hierboven op Opslag koppelen en vul de sleutels in." : "Koppel de opslag bij Beheer.") : "Koppel je adres bij Beheer."}</li></ol>
         ${invullen ? `<form class="form">${c.velden.map(veld).join("")}<label>Je wachtwoord van deze cloud<input name="wachtwoord" type="password" required autocomplete="current-password"></label><label>Tweede inlogcode, als je die gebruikt<input name="code" inputmode="numeric" autocomplete="one-time-code"></label><p class="error" role="alert"></p><button class="primary">Controleren en bewaren</button></form>` : ""}</details>`}
       <div class="row">${actief && c.sleutel && !c.rollen.length && !c.beheerd ? `<button type="button" class="ghost danger" data-weg>Sleutel weghalen</button>` : ""}<span class="grow"></span><button type="button" class="ghost" data-dicht>Sluiten</button></div>`;
     d.querySelector("[data-dicht]").onclick = () => d.close();

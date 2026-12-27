@@ -1,6 +1,5 @@
 import { regels } from "../inlogregels.js";
 import crypto from "node:crypto";
-import fs from "node:fs";
 import type { FastifyInstance, FastifyRequest } from "fastify";
 import { db, setSetting } from "../db.js";
 import { config } from "../config.js";
@@ -12,6 +11,7 @@ import { object, string } from "../apiContract.js";
 import { checkRateLimit } from "./rateLimit.js";
 import { apparaat, noteer, waarschuw, type Soort } from "./logboek.js";
 import { mailOutOpen, setMailOut } from "../mail/slot.js";
+import { mailClientsAvailable } from "../mail/certificaat.js";
 import QRCode from "qrcode";
 import { appleProfileRoutes, profileTicket } from "./appleProfile.js";
 import { linksOn, setLinks } from "../bestanden/linksaan.js";
@@ -50,8 +50,6 @@ export function revokeAll(id: number) {
     db.prepare("DELETE FROM app_credentials WHERE user_id = ?").run(id);
   })();
 }
-
-const mailClientsAvailable = () => !!process.env.TLS_CERT_FILE && fs.existsSync(process.env.TLS_CERT_FILE) && process.env.DISABLE_IMAP !== "1";
 
 export function accountSecurityRoutes(app: FastifyInstance) {
   app.addHook("preHandler", requireAuth);

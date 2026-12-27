@@ -1,1 +1,0 @@
-Vul je bij Aanbieders een sleutel in die je verbruik niet mag lezen, dan zegt de app dat nu meteen, met wat je bij die aanbieder aanzet. De sleutel werkt verder gewoon.

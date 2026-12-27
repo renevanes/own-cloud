@@ -17,7 +17,6 @@
  "Mail": "Mail",
  "Mail komt erbij zodra je domein gekoppeld is; maak dan een nieuw profiel.": "Mail is added once your domain is connected; then make a new profile.",
  "Dit werkt zodra je domein gekoppeld is en de server een certificaat heeft.": "This works once your domain is connected and the server has a certificate.",
- "Mailprogramma's zoals Thunderbird, Apple Mail, Outlook of FairEmail: inkomende mail (IMAP) <code>{0}</code> poort {1}, uitgaande mail (SMTP) <code>{2}</code> poort {3}, allebei met SSL/TLS en een normaal wachtwoord.{4}": "Mail programs such as Thunderbird, Apple Mail, Outlook or FairEmail: incoming mail (IMAP) <code>{0}</code> port {1}, outgoing mail (SMTP) <code>{2}</code> port {3}, both with SSL/TLS and a normal password.{4}",
  "{0} · verloopt {1}": "{0} · expires {1}",
  "Intrekken": "Revoke",
  "Naam van het apparaat": "Name of the device",
@@ -89,6 +88,7 @@
  "Je krijgt één zipbestand met je mail, agenda's, contacten, notities en taken, en al je foto's en bestanden zoals je ze erin zette. Bewerkte foto's en oude versies zitten er ook in. Wachtwoorden en sleutels niet.": "You get one zip file with your mail, calendars, contacts, notes and tasks, and all your photos and files as you put them in. Edited photos and old versions are included too. Passwords and keys are not.",
  "Wat een ander met je deelt, zit er niet in. Je hele cloud verhuizen naar een andere aanbieder doet de eigenaar in de Android-app.": "What others share with you is not included. Moving your whole cloud to another provider is done by the owner in the Android app.",
  "Mail: {0} · Afspraken: {1} · Foto's: {2} · Contacten: {3} · Bestanden: ongeveer {4} MB": "Mail: {0} · Events: {1} · Photos: {2} · Contacts: {3} · Files: about {4} MB",
+ "Voor Outlook, Thunderbird en Apple Mail staan de stappen bij <a>Mailprogramma's</a>. In elk ander programma: inkomende mail (IMAP) <code>{0}</code> poort {1}, uitgaande mail (SMTP) <code>{2}</code> poort {3}, allebei met SSL/TLS en een normaal wachtwoord.{4}": "For Outlook, Thunderbird and Apple Mail, the steps are under <a>Mail programs</a>. In any other program: incoming mail (IMAP) <code>{0}</code> port {1}, outgoing mail (SMTP) <code>{2}</code> port {3}, both with SSL/TLS and a normal password.{4}",
  "Toestellen": "Devices",
  "Op welke telefoons en computers je bent ingelogd, en er een afsluiten: dat staat bij <a>Toestellen</a>.": "Which phones and computers you are signed in on, and removing one: you find that under <a>Devices</a>."
 }
