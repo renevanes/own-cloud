@@ -35,6 +35,7 @@ function maak({ api, esc, section, houdBij }) {
     const nog = t.over ? `Nog ${nf(t.over)} te doen` : "";
     if (t.stand === "stil") return t.afronden ? "Stopt zodra dit stukje af is" : t.tot ? `Stilgezet tot ${moment(t.tot)}` : "Stilgezet tot je het weer aanzet";
     if (t.stand === "bezig") return nog || "Bezig";
+    if (t.stand === "tweede") return "Wacht tot nieuwe bestanden ook op een tweede plek staan";
     if (t.stand === "rem") return `Je cloud stopte hierbij onverwacht. Gaat verder vanaf ${moment(t.tot)}`;
     if (t.stand === "vol") return "Wacht tot er weer ruimte op de schijf is";
     if (t.stand === "beurt") return nog ? `Wacht op zijn beurt. ${nog}` : "Wacht op zijn beurt";
@@ -56,7 +57,7 @@ function maak({ api, esc, section, houdBij }) {
   function teken() {
     if (!d) return;
     const rustig = d.taken.filter((t) => t.stand === "klaar" && !t.fout), actief = d.taken.filter((t) => !rustig.includes(t));
-    const plek = (t) => ["bezig", "beurt", "straks", "nacht", "rem", "vol", "klaar", "stil"].indexOf(t.stand); actief.sort((a, b) => plek(a) - plek(b));
+    const plek = (t) => ["bezig", "tweede", "beurt", "straks", "nacht", "rem", "vol", "klaar", "stil"].indexOf(t.stand); actief.sort((a, b) => plek(a) - plek(b));
     const stil = d.taken.some((t) => t.stand === "stil"), kan = d.taken.some((t) => t.magStil && t.stand !== "stil");
     root.innerHTML = `<h2>Op de achtergrond</h2>
       <p class="muted">${actief.length ? "Dit doet je cloud vanzelf. Je mail en de rest gaan altijd voor. Tik op een taak om hem stil te zetten of meteen te laten doen." : "Er loopt nu niets. Nieuwe taken beginnen vanzelf."}</p>
@@ -115,7 +116,7 @@ function maak({ api, esc, section, houdBij }) {
   const kijkMee = houdBij("achtergrond", async () => {
     // Niet onder iemands toetsenbord vandaan tekenen als er niets veranderde.
     const was = JSON.stringify(d); d = await api("/api/achtergrond"); if (JSON.stringify(d) !== was) teken();
-    return d.taken.some((t) => ["bezig", "beurt", "straks"].includes(t.stand)) || d.werk.opdrachten.some((o) => o.status !== "failed");
+    return d.taken.some((t) => ["bezig", "tweede", "beurt", "straks"].includes(t.stand)) || d.werk.opdrachten.some((o) => o.status !== "failed");
   });
   return { show: laad };
 }
