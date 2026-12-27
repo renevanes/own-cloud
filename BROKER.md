@@ -890,6 +890,20 @@ Het plan voor dienstverleners staat in DIENSTVERLENERS.md; de code in `src/broke
 - **Hulpvragen**: toewijzen, voorrang, notities voor collega's, vaste antwoorden, en het oordeel van de klant via een ondertekende link.
 - **Storingspagina** (`GET /storingen`): uit tot je hem aanzet; toont alleen berichten die je zelf openbaar plaatst.
 
+### Clouds die je beheert
+
+Een klant kan zijn cloud door de aanbieder laten beheren (`src/broker/beheerd`). Hij kiest dat op de wachtlijst of bij het bestellen, en kan het
+later wijzigen bij Abonnement. Het zit in de prijs van de bundel. Bij Aanbod zet je de keuze uit; wie het al koos, houdt het.
+
+- **De herstelsleutel heeft alleen de klant** (keuze van Rene, 27-12-2026). Hij zet zijn cloud zelf op in de app. De Dienst bouwt hem dus niet
+  en kan ook niets terughalen als de sleutel kwijt is.
+- **Onderweg** (Alle clouds): wie wil dat jij beheert en nog niet draait, met waar hij is gebleven: toegelaten, besteld, betaald, klaar.
+- **Wij beheren**: een eigen filter bij Alle clouds. Zo'n cloud vraagt al na twee dagen aandacht als hij nog niet gestart is, in plaats van na
+  een week. Meldt hij zich niet, dan leest de klant dat jij het uitzoekt.
+- **Herstarten** kan per server op de pagina van een klant (Kosten en marge, Servers bekijken). Er wordt niets gewist, en binnen vijf
+  minuten gaat er geen tweede server van dezelfde klant uit.
+- De rest werkt zoals bij elke klant: regels per klantgroep, vanzelf bijwerken, hulpvragen, en meekijken als de klant dat toestaat.
+
 ### Wederverkopers
 
 Een wederverkoper biedt Eigen Cloud onder zijn eigen naam aan zijn klanten aan (`src/broker/wederverkoop`). De Dienst levert, factureert en
@@ -1008,6 +1022,9 @@ als Mollie of Scaleway een fout gaf).
 | `POST /v1/admin/orders/:id/adres-vrijgeven` `{sure?}` | customers.act | Gratis adres (adressendienst) van een opgezegde bestelling teruggeven; zonder `sure` alleen het plan (`actions.adres`) |
 | `POST /v1/admin/orders/:id/afboeken` `{note?}` | money | Achterstand buiten de dienst om betaald: mislukte incasso's afboeken, weer *klaar* (`actions.afboeken`; 409 als niets open staat) |
 | `POST /v1/admin/bewaker` | customers.act | Bewaker nu draaien → `{findings, enforce}` |
+| `PUT /v1/admin/orders/:id/beheerd` `{beheerd}` | customers.act | Beheer van deze cloud overnemen of teruggeven |
+| `POST /v1/admin/orders/:id/herstart` `{server}` | customers.act | Eén server opnieuw starten. 409: hij staat uit, of er startte net een andere |
+| `GET /v1/admin/beheerd` · `PUT …` `{aan}` | offering | Kunnen klanten kiezen dat jij beheert |
 | `GET /v1/admin/orders/:id/servers` | costs | Servers in het Scaleway-project (alle zones), toegestaan aantal, geschatte kosten, prijs en marge |
 | `GET /v1/admin/costs` | costs | Per actieve bestelling prijs excl. btw, geschatte kosten, marge en totalen |
 | `PUT /v1/admin/costs` `{servers: {formaat: "4.50" \| null}, storageGbMonthly?}` | offering | Geschatte kosten wijzigen (leeg of `null` = formaat weg); gaat voor `bundles.json` |
@@ -1329,7 +1346,7 @@ JSON; fouten als `{ "error": "…" }`. Inloggen met `Authorization: Bearer <toke
 | `POST /v1/status/instellingen` | `{at, env}` met `Authorization: Beheer …`; zie *Instellingen wijzigen zonder nieuwe server* |
 | `GET /v1/info` | Naam, bundels (met `includes.users` en `extraUserMonthly`), links naar voorwaarden en privacy, `brand`, `freeZone` (zone voor gratis adressen: van de adressendienst of `BROKER_FREE_ZONE`; `null` = uit), `bestellen` en `wie` (zie *Klaar voor klanten*), `wachtlijst` (de link als inschrijven open is, anders `null`) |
 | `GET /wachtlijst` · `GET /wachtlijst/mijn?i=&s=` | De openbare pagina om je in te schrijven, en je eigen inschrijving met de link uit de mail (zie *Wachtlijst*) |
-| `GET /v1/bestellen` | Ingelogd → `{mag, reden, wachtlijst: {open, stand}}`: mag deze klant bestellen, en zo niet, staat hij op de wachtlijst |
+| `GET /v1/bestellen` | Ingelogd → `{mag, reden, wachtlijst: {open, stand}, hoe}`: mag deze klant bestellen, en zo niet, staat hij op de wachtlijst; `hoe` is wat hij daar koos (`beheerd`, `zelf` of `null`) |
 | `POST /v1/wachtlijst` `{naam?, hoe?, voor?, bundel?, tekst?}` | Ingelogd: zet jezelf op de wachtlijst → hetzelfde als `/v1/bestellen`. 409: inschrijven is dicht |
 | `GET /voorwaarden` · `/privacy` · `/verwerkersovereenkomst` (`?versie=N`) | De gepubliceerde tekst als pagina in de huisstijl (404 als hij er nog niet is); eerdere versies blijven te lezen |
 | `GET /v1/juridisch` | `{documents: [{kind, title, url, version, updatedAt}]}`: wat er gepubliceerd is |
@@ -1338,13 +1355,14 @@ JSON; fouten als `{ "error": "…" }`. Inloggen met `Authorization: Bearer <toke
 | `POST /v1/auth/start` `{email}` | Mailt een code van 6 cijfers (15 minuten, 5 pogingen) → 202 |
 | `POST /v1/auth/verify` `{email, code}` | → `{token, customer}` (token 90 dagen geldig; elk gebruik verlengt dat) |
 | `GET /v1/domains/check?name=` | → `{domain, available, price}` |
-| `POST /v1/orders` | `{bundle, domain:{mode,name,authCode?,transferCode?}, registrant?, acceptTerms:true, invite?}` → `{orderId, checkoutUrl}`. Een ongeldige `invite` geeft 400; een geldige wordt bij de bestelling bewaard en geteld. `transferCode` (ook op het hoogste niveau toegestaan) alleen bij `mode: "sub"` met de adressendienst: het adres overnemen van een andere aanbieder; een foute code geeft 400, een adres dat niet bestaat 404 |
+| `POST /v1/orders` | `{bundle, domain:{mode,name,authCode?,transferCode?}, registrant?, acceptTerms:true, invite?, beheerd?}` → `{orderId, checkoutUrl}`. Zonder `beheerd` telt wat er op de wachtlijst is gekozen. Een ongeldige `invite` geeft 400; een geldige wordt bij de bestelling bewaard en geteld. `transferCode` (ook op het hoogste niveau toegestaan) alleen bij `mode: "sub"` met de adressendienst: het adres overnemen van een andere aanbieder; een foute code geeft 400, een adres dat niet bestaat 404 |
 | `POST /v1/orders/:id/betalen` | De eerste betaling is niet afgemaakt → `{orderId, checkoutUrl}`: dezelfde link als hij nog werkt, anders een nieuwe. 403: bestellen is dicht; 409: al betaald of vervallen. Een te veel betaalde link gaat vanzelf terug |
 | `GET /v1/orders/:id` | Status en stappen |
 | `GET /v1/orders/:id/kit` | Het pakket (alleen als het klaar is, of opgezegd en nog niet gewist; anders 409). Bij een gratis adres van de adressendienst met `dns.transferCode` (de overdrachtscode van de klant); bij een eigen of geregistreerd domein met `ds` (de DS-records van de zone, DNSSEC) |
 | `GET /v1/me` | Klant en bestellingen. Herstellen op een nieuw toestel gebruikt dit: inloggen met e-mail en code → nieuwste bestelling → `kit` → de console zoekt met de herstelsleutel de versleutelde configuratie in de opslag van het pakket (de dienst kan die zelf niet lezen) |
 | `POST /v1/orders/:id/cancel` | Opzeggen → `{ok, endsAt}` (`endsAt` hier als datum `JJJJ-MM-DD`) |
 | `GET /v1/orders/:id/billing` | Abonnement en betalingen, zie hieronder |
+| `POST /v1/orders/:id/beheer` | `{aan}` → `{aan}`: laat de aanbieder je cloud beheren, of doe het zelf. 409: de aanbieder biedt dit niet aan |
 | `POST /v1/orders/:id/bundle` | `{bundle}` → `{ok, bundle:{id,title,monthly}, effective:"JJJJ-MM-DD"}`. 400: onbekende of dezelfde bundel; 409: niet *klaar* |
 | `POST /v1/orders/:id/payment-method` | → `{checkoutUrl}` (betaling van € 0,01). 409: geen lopend abonnement |
 | `POST /v1/orders/:id/settle` | → `{checkoutUrl}` (eenmalige betaling van het openstaande bedrag). 409: niets open |
@@ -1378,6 +1396,7 @@ Alles onder `/v1/orders/:id/…` en `/v1/invoices/:id` werkt alleen voor de eige
   outstanding: { currency, value } | null,                // wat nog betaald moet worden, ook na opschorten of opzeggen
   bundles: [{ id, title, monthly, current }],
   users: { included, extra, extraUserMonthly: { currency, value } | null },
+  beheer?: { aan: boolean, kan: boolean },                // beheert de aanbieder de cloud, en kan de klant daarvoor kiezen
   canResume: boolean,
   doorTot?: number,                                       // ms; tot wanneer opzeggen terug te draaien is (alleen als canResume)
   incassoStil?: true,                                     // er wordt niets meer afgeschreven tot de klant betaalt of een betaalmethode kiest

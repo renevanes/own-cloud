@@ -7,6 +7,7 @@ import { RateLimit } from "../codes.js";
 import { esc, openPagina } from "../openpagina.js";
 import { BASIS, isTaal, taalVan } from "../../taal/index.js";
 import { VOOR, bevestig, haalWeg, kanBestellen, lees, schrijfIn, uitnodiging, vanLink, vol, vraagBevestiging } from "./kern.js";
+import { beheerAan } from "../beheerd/kern.js";
 import { getInstelling, inschrijvenOpen, magMailen, wieMagBestellen } from "./stand.js";
 
 /** Een thuisnetwerk heeft één IPv4-adres, maar een heel blok IPv6-adressen (/64): dat telt als één bezoeker. */
@@ -38,7 +39,7 @@ export function registerWachtlijstPagina(app: FastifyInstance, ctx: Ctx) {
 ${fout ? `<p class="fout" role="alert">${fout}</p>` : ""}<form method="post" action="/wachtlijst">
 <label>Je naam<input name="naam" autocomplete="name" required maxlength="100" value="${vast(f.naam)}"></label>
 <label>Je e-mailadres<input name="email" type="email" autocomplete="email" required maxlength="254" value="${vast(f.email)}"></label>
-<fieldset><legend>Wie beheert je cloud?</legend>${hoe("beheerd", "Jullie beheren hem voor mij", "Wij houden hem draaiende.")}${hoe("zelf", "Ik beheer hem zelf", "Je regelt alles in de app.")}</fieldset>
+${beheerAan(ctx) ? `<fieldset><legend>Wie beheert je cloud?</legend>${hoe("beheerd", "Jullie beheren hem voor mij", "Wij houden hem draaiende.")}${hoe("zelf", "Ik beheer hem zelf", "Je regelt alles in de app.")}</fieldset>` : ""}
 <label>Voor wie is de cloud?<select name="voor">${Object.entries(VOOR).map(([id, naam]) => keuze(id, naam, f.voor)).join("")}</select></label>
 <details${f.tekst || f.bundel ? " open" : ""}><summary>Meer vertellen, als je wilt</summary><label>Welk pakket lijkt je wat?<select name="bundel">${keuze("", "Dat weet ik nog niet", f.bundel)}${ctx.cfg.bundles.map((x) => keuze(x.id, esc(x.title), f.bundel)).join("")}</select></label>
 <label>Iets erbij schrijven<textarea name="tekst" maxlength="500">${vast(f.tekst)}</textarea></label></details>

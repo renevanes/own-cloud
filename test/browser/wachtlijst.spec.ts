@@ -97,7 +97,7 @@ for (const [taal, locale] of [["nl", "nl-NL"], ["en", "en-GB"]] as const) test.d
       await page.locator("[data-inlog=adres] button").click(); await page.locator("[name=code]").fill(await w.code(A, ADRES)); await page.locator("[data-inlog=code] button.primary").click();
       await expect(page.locator("#wdoe")).toHaveText(nl ? "Zet me op de wachtlijst" : "Put me on the waiting list");
       for (const x of await page.evaluate(meet) as string[]) fout.push(x);
-      await page.locator("#wbeheer").check(); await page.locator("#wdoe").click(); await expect(page.locator("h1")).toHaveText(nl ? "Je staat op de wachtlijst" : "You are on the waiting list");
+      await expect(page.locator("[name=beheerd]")).toBeChecked(); await page.locator("#wdoe").click(); await expect(page.locator("h1")).toHaveText(nl ? "Je staat op de wachtlijst" : "You are on the waiting list");
       expect(A.broker.ctx.db.prepare("SELECT hoe FROM wachtlijst").pluck().all()).toEqual(["beheerd"]);
       expect(ctx.db.prepare("SELECT email, via, bundel, taal FROM wachtlijst").get()).toEqual({ email: ADRES, via: "app", bundel: "compleet", taal });
       expect([...new Set(fout)]).toEqual([]);

@@ -20,6 +20,7 @@ import { googleAangemeld } from "./google.js";
 import { adapters, getAdapter } from "../cluster/adapters.js";
 import { UserError } from "./fout.js";
 import { getInstelling } from "./wachtlijst/stand.js";
+import { beheerAan } from "./beheerd/kern.js";
 import { type StaffRow, audit, getStaff } from "./verslag.js";
 import { getAfspraken } from "./afspraken.js";
 import { createAnnouncement, announcementView, documentGewijzigd } from "./mededeling.js";
@@ -359,7 +360,9 @@ We bewaren je gegevens dan nog 30 dagen, zodat je ze kunt meenemen. Heb je via o
 Heb je een vraag, stel hem dan in de app onder Hulp of mail ons. Je krijgt binnen ${werkdagen(af.antwoordDagen)} antwoord. Werkt je cloud niet, dan beginnen we binnen ${werkdagen(af.storingDagen)} aan een oplossing en hoor je van ons hoe het staat.
 
 We doen ons best om alles goed te laten werken. ${beschikbaar(ctx)} Onderhoud en storingen melden we in de app. Een garantie dat alles altijd werkt, geven we niet.
-
+${beheerAan(ctx) ? `
+Je kunt ons je cloud laten beheren. Je kiest dat bij het bestellen of later in de app, en het zit in de prijs van je bundel. Wij letten dan op de techniek, lossen storingen op waar dat kan en laten het je weten als we je nodig hebben. Je zet je cloud zelf op in de app en alleen jij hebt de herstelsleutel. In je cloud meekijken kunnen we alleen als jij dat toestaat. Je kunt altijd weer kiezen om je cloud zelf te beheren.
+` : ""}
 ## 9. Aansprakelijkheid
 Zijn wij aansprakelijk voor schade, dan hooguit tot het bedrag dat je ons in de 3 maanden daarvoor betaald hebt. Dat geldt niet bij opzet of grove nalatigheid. We zijn niet aansprakelijk als je je gegevens niet meer kunt openen omdat je je herstelsleutel kwijt bent.
 

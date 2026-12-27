@@ -1,6 +1,7 @@
 /** Je abonnement bij de dienst, met facturen en betalen. */
 import { icoon } from "/shared/iconen.js";
 import { $, api, busy, day, esc, eurStr, NATIVE, openCheckout, PAY_STATUS } from "./basis.js";
+import { beheerPaneel, beheerRegel } from "./beheer.js";
 import { foldPhone, renderHulp } from "./dashboard.js";
 import { dienstProgress } from "./dienst.js";
 import { inlogVak } from "./inloggen.js";
@@ -85,7 +86,7 @@ export async function renderAbo(msg) {
     ${brandLine(brand)}
     <div class="panel abo">
       <div><b>${esc(b.bundle.title)}</b> · ${eurStr(b.bundle.monthly)} per maand<br>
-        <span class="muted">${[stand, b.mandate && esc(b.mandate.label ?? b.mandate.method)].filter(Boolean).join(" · ")}</span></div>
+        <span class="muted">${[stand, b.mandate && esc(b.mandate.label ?? b.mandate.method), !cancelled && beheerRegel(b)].filter(Boolean).join(" · ")}</span></div>
       ${geld}${opgezegd(b)}
       ${b.nieuwePrijs && !cancelled ? `<p class="note" style="margin:0">Vanaf je eerste betaling op of na ${day(b.nieuwePrijs.vanaf)} betaal je ${eurStr(b.nieuwePrijs)} per maand.</p>` : ""}
       ${geldHtml([b], esc)}
@@ -96,6 +97,7 @@ export async function renderAbo(msg) {
         ${loopt && !b.alleenHulp ? `<button class="btn" data-a="overstap">Overstappen</button>` : ""}
         ${users && users.extraUserMonthly && loopt ? `<button class="btn" data-a="users">Gebruikers</button>` : ""}
         ${b.opslag && loopt && (b.opslag.stap || b.opslag.extraGb) ? `<button class="btn" data-a="opslag">Opslag</button>` : ""}
+        ${b.beheer && loopt ? `<button class="btn" data-a="beheer">Beheer</button>` : ""}
         <button class="btn" data-a="help">Hulp vragen</button>
         ${b.samen ? `<button class="btn" data-a="samen">Klussen en collectief</button>` : ""}
         ${!cancelled ? `<button class="btn danger" data-a="cancel">Opzeggen</button>` : ""}
@@ -133,6 +135,7 @@ export async function renderAbo(msg) {
       return;
     }
     if (a === "opslag") return opslagPaneel(extra, b.opslag, { api, busy, fail, eurStr, klaar: (r) => renderAbo({ ok: true, text: `Je cloud heeft nu ${r.opslag.gb} GB opslag. Vanaf ${day(r.effective)} betaal je ${eurStr(r.amount)} per maand.` }) });
+    if (a === "beheer") return beheerPaneel(extra, b.beheer, { api, busy, fail, klaar: (text) => renderAbo({ ok: true, text }) });
     if (a === "help") return helpPanel(extra, fail);
     if (a === "samen") return samenPaneel(extra, { api, esc, busy, fail, day, openCheckout });
     if (a === "herroepen") {

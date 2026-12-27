@@ -9,6 +9,7 @@ import { bestelSlot } from "../gereed.js";
 import { taalKlant } from "../taal.js";
 import { isTaal } from "../../taal/index.js";
 import { audit } from "../verslag.js";
+import { eerderGekozen } from "../beheerd/kern.js";
 import { type AdminHandler, inhoud } from "../werkplek/vraag.js";
 import { type Rij, berichtTekst, eersten, haalWeg, kanBestellen, lees, needRij, schrijfIn, wachtenden, wachtlijstBij, zetStand } from "./kern.js";
 import { registerWachtlijstPagina } from "./pagina.js";
@@ -72,6 +73,12 @@ export function registerWachtlijst(app: FastifyInstance, ctx: Ctx, admin: AdminH
     if (zetStand(ctx, s, [r.id], stand).length) audit(ctx, s, actie, r.id);
     return beeld(r.stand);
   }));
+  app.put<Id>("/v1/admin/wachtlijst/:id/hoe", admin<Id>("invites", async (s, req) => {
+    const r = needRij(ctx.db, req.params.id), hoe = inhoud(req).hoe;
+    if (hoe !== "beheerd" && hoe !== "zelf") throw new UserError(400, "Kies wie de cloud beheert");
+    ctx.db.prepare("UPDATE wachtlijst SET hoe = ? WHERE id = ?").run(hoe, r.id); audit(ctx, s, "wachtlijst-beheer", r.id, { hoe });
+    return een(r.id);
+  }));
   app.delete<Id>("/v1/admin/wachtlijst/:id", admin<Id>("invites", async (s, req) => {
     const r = needRij(ctx.db, req.params.id);
     haalWeg(ctx, r, "beheer"); audit(ctx, s, "wachtlijst-weg", r.id);
@@ -101,7 +108,7 @@ export function registerWachtlijstApp(app: FastifyInstance, ctx: Ctx, needAuth: 
   const limiet = new RateLimit(10, 3600_000);
   const stand = (c: CustomerRow) => {
     const reden = bestelSlot(ctx, c.email);
-    return { mag: !reden, reden, wachtlijst: { open: inschrijvenOpen(ctx), stand: standVan(ctx, c.email) } };
+    return { mag: !reden, reden, wachtlijst: { open: inschrijvenOpen(ctx), stand: standVan(ctx, c.email) }, hoe: eerderGekozen(ctx, c.email) ?? null };
   };
   app.get("/v1/bestellen", async (req, reply) => { const c = needAuth(req, reply); return c ? stand(c) : undefined; });
   app.post<{ Body: Record<string, unknown> }>("/v1/wachtlijst", async (req, reply) => {

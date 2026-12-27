@@ -76,6 +76,9 @@ export function dienstRoutes(s: Routes, k: Kluis) {
   s.post<{ Body: { acceptTerms?: boolean } }>("/api/dienst/hulp", async (req, reply) => {
     try { const r = await hulpBestellen(k.cfg(), req.body ?? {}); k.save(); return r; } catch (e) { return mis(reply, e); }
   });
+  s.post<{ Body: { aan?: boolean } }>("/api/dienst/beheer", async (req, reply) => {
+    try { return await extras.dienstBeheer(k.cfg(), req.body?.aan === true); } catch (e) { return mis(reply, e); }
+  });
   s.post<{ Body: { gb?: number } }>("/api/dienst/opslag", async (req, reply) => {
     try { return await extras.dienstOpslag(k.cfg(), Number(req.body?.gb)); } catch (e) { return mis(reply, e); }
   });
