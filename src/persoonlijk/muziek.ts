@@ -3,7 +3,7 @@
  * als je op de knop drukt; de opname zelf bewaren we niet.
  */
 import type { FastifyInstance } from "fastify";
-import { fetch, FormData } from "undici";
+import { fetch, FormData } from "../verkeer.js";
 import { uid } from "../auth.js";
 import { object, string } from "../apiContract.js";
 import { registreerOnderdeel } from "../gebruik/index.js";

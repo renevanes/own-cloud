@@ -8,7 +8,7 @@ import path from "node:path";
 import { promisify } from "node:util";
 import zlib from "node:zlib";
 import type { FastifyInstance } from "fastify";
-import { fetch } from "undici";
+import { fetch } from "../verkeer.js";
 import { object } from "../apiContract.js";
 import { config } from "../config.js";
 import { registreerOnderdeel } from "../gebruik/index.js";

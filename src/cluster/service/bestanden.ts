@@ -13,7 +13,7 @@ import { lijsten, tempo, tempoNu, verdeelRonde, vraagUitArchief } from "../verde
 import { isNotLeader } from "../fence.js";
 import { schijfVol } from "../../schijfruimte.js";
 import crypto from "node:crypto";
-import { request } from "undici";
+import { request } from "../../verkeer.js";
 import { signGet } from "../transport.js";
 import { pipeline } from "node:stream/promises";
 import { eersteGrens, verlopen } from "../../prullenbak.js";

@@ -1,5 +1,5 @@
 import crypto from "node:crypto";
-import { request } from "undici";
+import { request } from "../verkeer.js";
 import { open, seal } from "./crypto.js";
 
 /**

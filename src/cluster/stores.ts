@@ -4,7 +4,7 @@ import os from "node:os";
 import path from "node:path";
 import { Readable } from "node:stream";
 import { pipeline } from "node:stream/promises";
-import { request } from "undici";
+import { request } from "../verkeer.js";
 
 export interface StoreConfig {
   name: string;

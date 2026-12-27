@@ -19,7 +19,7 @@ import { schijfmeter, type Ruimte } from "../schijfruimte.js";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
-import { request } from "undici";
+import { request } from "../verkeer.js";
 import { config } from "../config.js";
 import { VERSION, compareVersions } from "../version.js";
 import { parseRef, RUSTIG, rustigeLijn } from "./rustig.js";

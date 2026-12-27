@@ -8,7 +8,7 @@ import { kostenControles, kostenRonde, overzicht } from "../../kosten.js";
 import { firewalls, protectable } from "../firewall.js";
 import { domain } from "../../adres.js";
 import { createJob } from "../jobs.js";
-import { request } from "undici";
+import { request } from "../../verkeer.js";
 import { VERSION } from "../../version.js";
 import { ips } from "./dns.js";
 import type { ClusterService } from "../service.js";
