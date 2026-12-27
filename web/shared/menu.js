@@ -7,7 +7,7 @@
  *   naar  een ander adres in de app; klik: knop om daar te gebruiken; plek: waar het scherm naartoe schuift
  *   doe   een handeling (features/menu.js)
  *   als   voor wie: eigenaar, lid (juist niet de eigenaar), kosten, logboek (eigenaar en controleur), groep (zit in een groep), noodhulp (aangewezen door de eigenaar), vertrek (gevraagd om over te dragen), gevraagd (om eigenaar te worden), regels (er geldt een regel voor je), bedrijf (eigenaar, met bedrijf als soort gebruik), klant (abonnement bij een aanbieder), cluster (servers in eigen beheer), app, browser, aanbieder, uitbreidbaar (er valt iets te kiezen), deel-<id> (dat onderdeel staat aan, src/gebruik)
- *   deel  welk uitklapblok bij Telefoon open gaat
+ *   deel  welk uitklapblok bij Telefoon open gaat. Achter elk tandwiel heet die regel "Op je telefoon" (test/cloudoftelefoon.test.ts)
  *   ook   dit scherm heeft zijn vaste plek ergens anders; dit is een tweede weg erheen
  */
 export const MENU = {
@@ -78,8 +78,7 @@ export const MENU = {
     { sec: "mailstart", naam: "Mail starten of verhuizen", sub: "Nieuw adres, of je oude mail erbij", icoon: "verhuis" },
     { sec: "gmail", naam: "Gmail koppelen", icoon: "stekker", als: ["eigenaar"] },
     { sec: "mailkopie", naam: "Andere mail kopiëren", sub: "Microsoft, iCloud, KPN, Ziggo en meer", icoon: "kopieer", als: ["eigenaar"] },
-    { doe: "google", naam: "Google-agenda en foto's op deze telefoon", icoon: "telefoon", als: ["app"] },
-    { doe: "gmail", naam: "Gmail op deze telefoon", icoon: "mail", als: ["app"] },
+    { doe: "google", naam: "Google Foto's vanaf je telefoon", sub: "Uit een export van Google", icoon: "foto", als: ["app"] },
   ] },
   mijncloud: { naam: "Mijn cloud", onder: "meer", als: ["eigenaar"], stand: true, voet: { sec: "nieuw", naam: "Nog een cloud, of zelf aanbieder worden" }, regels: [
     { sec: "kosten", naam: "Kosten", sub: "Wat je cloud kost, met een budget", icoon: "kosten" },
@@ -160,22 +159,23 @@ export const MENU = {
     { naar: "mail", klik: "[data-kind=nieuws]", naam: "Nieuwsbrieven", sub: "Afmelden en afzenders blokkeren", icoon: "verboden" },
     { naar: "mail", klik: "[data-kind=wegwerp]", naam: "Wegwerpadressen", sub: "Een eigen adres per winkel of site", icoon: "label" },
     { sec: "mailstart", naam: "Oude mail ophalen", sub: "Van je vorige mailadres", icoon: "ophalen", ook: true },
+    { doe: "gmail", naam: "Gmail op deze telefoon", sub: "Los van je cloud, ook zonder internet", icoon: "telefoon", als: ["app"] },
   ] },
   agendakeuzes: { naam: "Instellingen van Agenda", tab: "agenda", regels: [
     { sec: "agendagedrag", naam: "Hoe Agenda werkt", sub: "Duur, herinnering en wat je ziet", icoon: "instellingen" },
+    { sec: "telefoon", deel: "Agenda", naam: "Op je telefoon", sub: "Ophalen, en in je agenda-app", icoon: "telefoon", ook: true },
     { naar: "agenda", klik: "#calList", naam: "Agenda's", sub: "Delen, volgen en je boekingspagina", icoon: "agenda" },
     { sec: "samenplannen", naam: "Samen plannen", sub: "Vrij of bezet, ruimtes en spullen", icoon: "deur" },
-    { sec: "telefoon", deel: "Agenda", naam: "In de agenda-app van je telefoon", icoon: "telefoon", ook: true },
     { sec: "weergave", naam: "Klok en eerste dag van de week", icoon: "klok", ook: true },
   ] },
   contactkeuzes: { naam: "Instellingen van Contacten", tab: "contacten", regels: [
     { sec: "contactgedrag", naam: "Hoe Contacten werkt", sub: "Volgorde, letters en wat je ziet", icoon: "instellingen" },
+    { sec: "telefoon", deel: "Contacten", naam: "Op je telefoon", sub: "Ophalen, en in je contacten-app", icoon: "telefoon", ook: true },
     { sec: "bijhouden", naam: "Contacten van Google en andere diensten", sub: "Nieuwe komen vanzelf mee", icoon: "ververs", ook: true },
-    { sec: "telefoon", deel: "Contacten", naam: "In de contacten-app van je telefoon", icoon: "telefoon", ook: true },
   ] },
   fotokeuzes: { naam: "Instellingen van Foto's", tab: "fotos", regels: [
     { sec: "fotogedrag", naam: "Hoe Foto's werkt", sub: "Weergave, kopjes en wat erop staat", icoon: "instellingen" },
-    { sec: "telefoon", deel: "Foto's en video's", naam: "Foto's van je telefoon", sub: "Vanzelf in je cloud zetten", icoon: "telefoon", ook: true },
+    { sec: "telefoon", deel: "Foto's en video's", naam: "Op je telefoon", sub: "Vanzelf in je cloud, en ruimte vrijmaken", icoon: "telefoon", ook: true },
     { sec: "fotozoeken", naam: "Foto's zoeken op inhoud", sub: "Zoeken op wat je op een foto ziet", icoon: "zoek" },
     { sec: "fototijd", naam: "Tijd van foto's", sub: "Hoe je cloud weet hoe laat het was", icoon: "klok" },
     { naar: "fotos", klik: "#facesButton", naam: "Personen", sub: "Gezichten herkennen", icoon: "personen" },

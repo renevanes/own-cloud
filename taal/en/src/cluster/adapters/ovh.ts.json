@@ -36,5 +36,6 @@
  "onbekend": "unknown",
  "OVHcloud Object Storage": "OVHcloud Object Storage",
  "OVHcloud DNS": "OVHcloud DNS",
- "object storage": "object storage"
+ "object storage": "object storage",
+ "De sleutel van je cloud mag je verbruik bij OVHcloud niet lezen. Maak daar nieuwe sleutels met de link bij Aanbieders. Daar staan de juiste rechten al in.": "Your cloud's key may not read your usage at OVHcloud. Create new keys there with the link under Providers. The right permissions are already filled in."
 }

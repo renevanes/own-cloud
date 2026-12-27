@@ -62,7 +62,7 @@ public final class OnPhoneActivity extends Scherm {
     }
 
     static String validHash(String h) {
-        return h != null && h.matches("#(agenda|fotos|galerij|opslag)") ? h : "";
+        return h != null && h.matches("#(agenda|fotos|google|galerij|opslag)") ? h : "";
     }
 
     @Override

@@ -105,7 +105,7 @@
 #vInfo { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; text-align: center; }
 .viewer-bar .btn, .tel-bar .backbtn { flex: none; }
 .tel-bar .backbtn { margin-left: -4px; }
-.tel-bar h1 { min-width: 0; overflow-wrap: anywhere; }
+.tel-bar > div, .tel-bar h1 { min-width: 0; overflow-wrap: anywhere; } .tel-bar small { display: block; color: var(--muted); font-size: 13px; } .tel-bar small[hidden] { display: none; }
 .sheet-card .fields label.check { display: flex; flex-flow: row nowrap; align-items: center; gap: 10px; }
 .sheet-card .fields label.check input { flex: none; width: 20px; height: 20px; }
 @media (max-width: 420px) { .tabs3 button svg { display: none; } }
