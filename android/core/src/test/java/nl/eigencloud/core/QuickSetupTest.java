@@ -113,12 +113,12 @@ public class QuickSetupTest {
             // Bestellen met een gratis adres van de dienst: mode "sub", geen houdergegevens.
             try (FakeApi dienst = new FakeApi()) {
                 dienst.json("^POST /v1/orders$", 200, Json.obj("orderId", "o-1", "checkoutUrl", "https://mollie.test/checkout/1"));
-                Map<String, Object> c = Json.obj("domain", "rene.eigencloud.nl", "console", Json.obj("domainMode", "sub", "dienst", Json.obj("token", "t")));
-                Extras.dienstOrder(dienst.base(), c, Json.obj("bundle", "basis", "mode", "register", "registrant", Json.obj("firstName", "Rene"), "acceptTerms", true));
+                Map<String, Object> c = Json.obj("domain", "rene.eigencloud.nl", "console", Json.obj("domainMode", "sub", "dienst", Json.obj("url", dienst.base(), "token", "t")));
+                T.vraag(c, "POST", "/api/dienst/order", Json.obj("bundle", "basis", "mode", "register", "registrant", Json.obj("firstName", "Rene"), "acceptTerms", true));
                 T.eq("sub", Json.str(dienst.last().json, "domain", "mode"), "order mode sub from console.domainMode");
                 T.check(!Json.asMap(dienst.last().json).containsKey("registrant"), "no registrant for sub");
-                Map<String, Object> d2 = Json.obj("domain", "x.dedyn.io", "console", Json.obj("dienst", Json.obj("token", "t")));
-                T.throwsWith("of een gratis adres van de dienst", () -> Extras.dienstOrder(dienst.base(), d2, Json.obj("bundle", "basis", "mode", "own", "acceptTerms", true)), "dedyn.io message");
+                Map<String, Object> d2 = Json.obj("domain", "x.dedyn.io", "console", Json.obj("dienst", Json.obj("url", dienst.base(), "token", "t")));
+                T.throwsWith("of een gratis adres van de dienst", () -> T.vraag(d2, "POST", "/api/dienst/order", Json.obj("bundle", "basis", "mode", "own", "acceptTerms", true)), "dedyn.io message");
             }
 
             // Catalogus met de Scaleway-opslag op moto (in het echt: s3.nl-ams.scw.cloud enz.)

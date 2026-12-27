@@ -854,6 +854,16 @@ await step("Beheer: het overzicht met de code van de computer, ook als de cloud 
       const mail = await vraag("/api/mail", { method: "POST", body: { relay: { host: "127.0.0.1", port: postpoort, user: "ik", password: "geheim", secure: false } } }).then(() => "gelukt", (e: Error) => e.message);
       need(/STARTTLS/.test(mail), `mailserver zonder versleuteling: ${mail}`);
     } finally { post.close(); await s3.close(); }
+    // Een aanbieder kiezen, inloggen en je hulpvragen zien, nog steeds zonder cloud.
+    const { LOGO, nepDienst } = await import("../helpers/nep-dienst.js"), dienst = await nepDienst();
+    try {
+      adb("reverse", `tcp:${dienst.poort}`, `tcp:${dienst.poort}`);
+      const merk = await vraag("/api/dienst/select", { method: "POST", body: { url: dienst.url } });
+      need(merk.name === "Proefaanbieder" && merk.logo === `data:image/png;base64,${LOGO.toString("base64")}`, `aanbieder kiezen: ${JSON.stringify(merk)}`);
+      await vraag("/api/dienst/login", { method: "POST", body: { email: "ik@elders.test" } });
+      await vraag("/api/dienst/verify", { method: "POST", body: { code: "123456" } });
+      need(/Hoe werkt dit/.test(JSON.stringify(await vraag("/api/dienst/tickets"))), "de hulpvragen komen niet door");
+    } finally { await dienst.close(); }
     // Een cloud die wegvalt mag de app niet kunnen omleiden: die onzichtbare webweergave heeft zelf geen internet.
     const kern = await until("de gedeelde code", async () => { for (const w of device.webViews()) for (const p of (await w.page()).context().pages()) if (p.url().endsWith("/kern.html")) return p; return null; });
     need(await kern.evaluate((u) => fetch(u).then(() => false, () => true), `http://127.0.0.1:${decor.poorten[0]}/`), "de gedeelde code kan zelf op internet");

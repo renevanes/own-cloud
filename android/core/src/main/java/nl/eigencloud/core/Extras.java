@@ -112,57 +112,6 @@ public final class Extras {
         return dienst(base, "GET", "/v1/domains/check?name=" + Bytes.encodeURIComponent(d), null, null);
     }
 
-    private static Map<String, Object> dienstState(Map<String, Object> c) {
-        Map<String, Object> con = console(c);
-        Map<String, Object> d = Json.map(con, "dienst");
-        if (d == null) { d = Json.obj(); con.put("dienst", d); }
-        return d;
-    }
-
-    public static Map<String, Object> dienstLogin(String base, Map<String, Object> c, String email) throws IOException {
-        String e = email == null ? "" : email.trim();
-        if (!EMAIL.matcher(e).matches()) throw new IllegalArgumentException("Vul een geldig e-mailadres in");
-        dienst(base, "POST", "/v1/auth/start", Json.obj("email", e), null);
-        dienstState(c).put("email", e);
-        return Json.obj("ok", true, "email", e);
-    }
-
-    public static Map<String, Object> dienstVerify(String base, Map<String, Object> c, String code) throws IOException {
-        Map<String, Object> d = dienstState(c);
-        String email = Json.str(d, "email");
-        if (email == null) throw new IllegalArgumentException("Vul eerst je e-mailadres in");
-        Object r = dienst(base, "POST", "/v1/auth/verify", Json.obj("email", email, "code", code == null ? "" : code.replaceAll("\\s", "")), null);
-        d.put("token", Json.str(r, "token"));
-        return Json.obj("ok", true, "email", email);
-    }
-
-    public static Map<String, Object> dienstOrder(String base, Map<String, Object> c, Map<String, Object> b) throws IOException {
-        Map<String, Object> d = dienstState(c);
-        String token = Json.str(d, "token");
-        if (token == null) throw new IllegalArgumentException("Log eerst in bij de dienst");
-        if (!Json.truthy(b.get("acceptTerms"))) throw new IllegalArgumentException("Ga akkoord met de voorwaarden om verder te gaan");
-        String domain = Json.jsString(c.get("domain"));
-        if (domain.endsWith(".dedyn.io")) throw new IllegalArgumentException("Bij de dienst hoort een eigen domeinnaam of een gratis adres van de dienst. Kies eerst een adres.");
-        String mode = "sub".equals(Json.str(c, "console", "domainMode")) ? "sub" : Json.str(b, "mode");
-        Map<String, Object> dom = Json.obj("mode", mode, "name", domain);
-        String auth = Json.str(b, "authCode");
-        if (auth != null && !auth.isEmpty()) dom.put("authCode", auth);
-        Map<String, Object> body = Json.obj("bundle", b.get("bundle"), "domain", dom, "acceptTerms", true);
-        if (("register".equals(mode) || "transfer".equals(mode)) && b.get("registrant") != null) body.put("registrant", b.get("registrant"));
-        if (Json.truthy(d.get("invite"))) body.put("invite", d.get("invite"));
-        Object r = dienst(base, "POST", "/v1/orders", body, token);
-        d.put("orderId", Json.str(r, "orderId"));
-        d.put("bundle", b.get("bundle"));
-        d.put("applied", false);
-        return Json.obj("ok", true, "orderId", Json.str(r, "orderId"), "checkoutUrl", Json.str(r, "checkoutUrl"));
-    }
-
-    public static Object dienstStatus(String base, Map<String, Object> c) throws IOException {
-        Map<String, Object> d = dienstState(c);
-        if (Json.str(d, "token") == null || Json.str(d, "orderId") == null) return Json.obj("status", "none");
-        return dienst(base, "GET", "/v1/orders/" + Json.str(d, "orderId"), null, Json.str(d, "token"));
-    }
-
     // ───────── Herstellen op een nieuw apparaat, via de dienst ─────────
 
     public static String dienstStartLogin(String base, String email) throws IOException {
@@ -188,7 +137,7 @@ public final class Extras {
         for (Object o : Json.listAt(me, "orders")) {
             String st = Json.str(o, "status");
             if (!"ready".equals(st) && !"payment_problem".equals(st) && !"cancelled".equals(st)) continue;
-            if (Hulp.ALLEEN_HULP.equals(Json.str(o, "bundle"))) continue;
+            if ("alleen-hulp".equals(Json.str(o, "bundle"))) continue;
             Number at = Json.num(o, "createdAt");
             long t = at == null ? 0 : at.longValue();
             if (t >= newest) { newest = t; order = Json.asMap(o); }
@@ -228,77 +177,6 @@ public final class Extras {
     }
 
     // ───────── Abonnement beheren ─────────
-
-    private static String[] order(Map<String, Object> c) {
-        Map<String, Object> d = dienstState(c);
-        if (Json.str(d, "token") == null || Json.str(d, "orderId") == null) throw new IllegalArgumentException("Er is geen abonnement bij de dienst");
-        return new String[]{Json.str(d, "token"), Json.str(d, "orderId")};
-    }
-
-    public static Object dienstBilling(String base, Map<String, Object> c) throws IOException {
-        String[] o = order(c);
-        return dienst(base, "GET", "/v1/orders/" + o[1] + "/billing", null, o[0]);
-    }
-
-    /** Ander pakket; daarna de nieuwe plekken en aantallen overnemen. Geeft ook "policy" terug voor het cluster. */
-    public static Map<String, Object> dienstChangeBundle(String base, Map<String, Object> c, String bundle) throws IOException {
-        String[] o = order(c);
-        Object r = dienst(base, "POST", "/v1/orders/" + o[1] + "/bundle", Json.obj("bundle", bundle), o[0]);
-        Map<String, Object> kit = Json.asMap(dienst(base, "GET", "/v1/orders/" + o[1] + "/kit", null, o[0]));
-        Map<String, Object> pol = Json.map(c, "policy");
-        if (pol == null) { pol = ClusterConfig.defaultPolicy(); c.put("policy", pol); }
-        // Another bundle can have servers at another provider too (UpCloud or Hetzner via the Dienst).
-        Map<String, Object> provs = Json.map(c, "providers");
-        if (provs == null) { provs = Json.obj(); c.put("providers", provs); }
-        for (Object p : Json.listAt(kit, "providers")) provs.put(Json.str(p, "id"), Json.copy(Json.map(p, "fields")));
-        pol.put("placement", Json.copy(Json.listAt(kit, "placement")));
-        Map<String, Object> counts = Json.obj("minDataNodes", Json.num(kit, "policy", "minDataNodes"), "witnesses", Json.num(kit, "policy", "witnesses"));
-        pol.putAll(counts);
-        dienstState(c).put("bundle", bundle);
-        return Json.obj("ok", true, "bundle", Json.path(r, "bundle"), "effective", Json.path(r, "effective"), "policy", counts);
-    }
-
-    /** payment-method, settle, cancel of resume. */
-    public static Object dienstAction(String base, Map<String, Object> c, String action) throws IOException {
-        if (!action.matches("payment-method|settle|cancel|resume")) throw new IllegalArgumentException("Onbekende actie");
-        String[] o = order(c);
-        return dienst(base, "POST", "/v1/orders/" + o[1] + "/" + action, Json.obj(), o[0]);
-    }
-
-    /** De overeenkomst ontbinden binnen de bedenktijd (herroepingsknop). */
-    public static Object dienstHerroepen(String base, Map<String, Object> c, String naam) throws IOException {
-        String[] o = order(c);
-        return dienst(base, "POST", "/v1/orders/" + o[1] + "/herroepen", Json.obj("naam", naam), o[0]);
-    }
-
-    public static Object dienstAuthcode(String base, Map<String, Object> c) throws IOException {
-        String[] o = order(c);
-        return dienst(base, "GET", "/v1/orders/" + o[1] + "/authcode", null, o[0]);
-    }
-
-    /** Factuur als HTML (de dienst vraagt een sessie; de console toont hem zelf). */
-    public static Map<String, Object> dienstInvoice(String base, Map<String, Object> c, String id) throws IOException {
-        String[] o = order(c);
-        if (id == null || !id.matches("[A-Za-z0-9_-]+")) throw new IllegalArgumentException("Onbekende factuur");
-        Http.Response r = Http.request("GET", base.replaceAll("/+$", "") + "/v1/invoices/" + id, Http.headers("authorization", "Bearer " + o[0], "x-taal", taal), null, 20_000);
-        if (!r.ok()) throw new IOException(r.status == 404 ? "Factuur niet gevonden" : "De dienst antwoordt " + r.status);
-        return Json.obj("html", r.text());
-    }
-
-    /** Het pakket van de dienst overnemen: aanbieder, opslag (buckets klaarzetten), plekken, DNS via de dienst, mail. */
-    public static Map<String, Object> dienstApply(String base, Map<String, Object> c, Catalog catalog) throws IOException {
-        Map<String, Object> d = dienstState(c);
-        if (Json.str(d, "token") == null || Json.str(d, "orderId") == null) throw new IllegalArgumentException("Er is nog geen bestelling");
-        Map<String, Object> kit = Json.asMap(dienst(base, "GET", "/v1/orders/" + Json.str(d, "orderId") + "/kit", null, Json.str(d, "token")));
-        if (kit == null) throw new IOException("Leeg pakket van de dienst");
-        if (!Json.jsString(kit.get("domain")).equals(Json.jsString(c.get("domain")))) throw new IOException("Het pakket is voor " + kit.get("domain") + ", niet voor " + c.get("domain"));
-        List<Object> names = applyKit(c, kit, catalog);
-        d.put("applied", true);
-        // De overdrachtscode van een gratis adres (adressendienst) hoort bij de klant: nodig om over te stappen.
-        String code = Json.str(kit, "dns", "transferCode");
-        if (code != null) d.put("transferCode", code);
-        return Json.obj("ok", true, "stores", names, "nameservers", kit.get("nameservers"), "delegated", kit.get("delegated"));
-    }
 
     /**
      * Het pakket in een configuratie zetten (applyKit in extras.ts): aanbieder, opslag (buckets aanmaken en
@@ -675,93 +553,7 @@ public final class Extras {
         return dienst(base, "GET", "/v1/invite/" + Bytes.encodeURIComponent(code), null, null);
     }
 
-    /** Aanbieder kiezen (of wisselen zolang er nog niets besteld is). Met een uitnodigingscode wordt die meegestuurd bij bestellen. */
-    public static Map<String, Object> dienstSelect(Map<String, Object> c, String defaultBase, String url, String invite) throws IOException {
-        String base = cleanDienstUrl(url);
-        Map<String, Object> con = console(c);
-        Map<String, Object> cur = Json.map(con, "dienst");
-        if (Json.truthy(Json.path(cur, "orderId")) && !baseOf(c, defaultBase).equals(base))
-            throw new IllegalArgumentException("Je hebt al een abonnement bij een andere aanbieder. Overstappen regel je bij je abonnement.");
-        String code = null;
-        if (invite != null && !invite.isEmpty()) {
-            Object r = dienstInvite(base, invite);
-            if (!Json.truthy(Json.path(r, "valid"))) throw new IOException(Json.str(r, "reason") != null ? Json.str(r, "reason") : "Deze uitnodiging is niet (meer) geldig");
-            code = Json.str(r, "code") != null ? Json.str(r, "code") : invite;
-        }
-        Map<String, Object> brand = dienstBrand(base);
-        boolean same = baseOf(c, defaultBase).equals(base);
-        Map<String, Object> d = same && cur != null ? cur : Json.obj();
-        d.put("url", base);
-        if (code != null) d.put("invite", code);
-        con.put("dienst", d);
-        return brand;
-    }
-
     // ───────── Hulpvragen, berichten en extra gebruikers ─────────
-
-    private static final Pattern TICKET_ID = Pattern.compile("^[A-Za-z0-9_-]{4,64}$");
-
-    private static String session(Map<String, Object> c) {
-        String token = Json.str(c, "console", "dienst", "token");
-        if (token == null || token.isEmpty()) throw new IllegalArgumentException("Log eerst in bij je aanbieder");
-        return token;
-    }
-
-    public static Object dienstTickets(String base, Map<String, Object> c) throws IOException {
-        return dienst(base, "GET", "/v1/tickets", null, session(c));
-    }
-
-    public static Object dienstTicket(String base, Map<String, Object> c, String id) throws IOException {
-        if (id == null || !TICKET_ID.matcher(id).matches()) throw new IllegalArgumentException("Deze hulpvraag bestaat niet");
-        String token = session(c);
-        return dienst(base, "GET", "/v1/tickets/" + id, null, token);
-    }
-
-    public static Object dienstNewTicket(String base, Map<String, Object> c, Map<String, Object> b) throws IOException {
-        String token = session(c);
-        Map<String, Object> body = Json.obj();
-        if (b != null && b.containsKey("subject")) body.put("subject", b.get("subject"));
-        if (b != null && b.containsKey("message")) body.put("message", b.get("message"));
-        String orderId = Json.str(c, "console", "dienst", "orderId");
-        if (orderId != null && !orderId.isEmpty()) body.put("orderId", orderId);
-        return dienst(base, "POST", "/v1/tickets", body, token);
-    }
-
-    public static Object dienstTicketReply(String base, Map<String, Object> c, String id, String message) throws IOException {
-        if (id == null || !TICKET_ID.matcher(id).matches()) throw new IllegalArgumentException("Deze hulpvraag bestaat niet");
-        String token = session(c);
-        return dienst(base, "POST", "/v1/tickets/" + id + "/messages", Json.obj("message", message), token);
-    }
-
-    public static Object dienstAnnouncements(String base, Map<String, Object> c) throws IOException {
-        return dienst(base, "GET", "/v1/announcements", null, session(c));
-    }
-
-    /** Klussen en het collectief: de console geeft alleen door. Zonder {@code body} alleen lezen. */
-    public static Object dienstSamen(String base, Map<String, Object> c, Map<String, Object> body) throws IOException {
-        String[] o = order(c);
-        return dienst(base, body == null ? "GET" : "POST", "/v1/orders/" + o[1] + "/samen", body, o[0]);
-    }
-
-    /** Opslag bijkopen of minderen; {@code gb} is het totaal erbij. */
-    public static Object dienstOpslag(String base, Map<String, Object> c, Object gb) throws IOException {
-        String[] o = order(c);
-        return dienst(base, "POST", "/v1/orders/" + o[1] + "/opslag", Json.obj("gb", gb), o[0]);
-    }
-
-    /** Extra gebruikers bijkopen of minderen; daarna het nieuwe aantal uit het pakket overnemen. */
-    public static Map<String, Object> dienstSetUsers(String base, Map<String, Object> c, Object count) throws IOException {
-        String[] o = order(c);
-        Object r = dienst(base, "POST", "/v1/orders/" + o[1] + "/users", Json.obj("count", count), o[0]);
-        Map<String, Object> kit = Json.asMap(dienst(base, "GET", "/v1/orders/" + o[1] + "/kit", null, o[0]));
-        Object users = kit != null && kit.get("users") != null ? kit.get("users") : (Object) 0L;
-        console(c).put("maxUsers", users);
-        Map<String, Object> out = Json.obj();
-        Map<String, Object> rm = Json.asMap(r);
-        if (rm != null) out.putAll(rm);
-        out.put("maxUsers", users);
-        return out;
-    }
 
     /** Voor de cloud: waar hij zijn technische gezondheid meldt (alleen bij een abonnement bij een aanbieder). Null anders. */
     public static Map<String, Object> dienstReport(Map<String, Object> c, String defaultBase) {

@@ -18,6 +18,7 @@ import * as catalog from "./catalog.js";
 import { gedeeld } from "./routes/index.js";
 import { checklist, koppelaar, normalizeDomain, opslagAanbod } from "./koppelen.js";
 import type { Kluis, Routes } from "./routes/basis.js";
+import { brandCached } from "./routes/dienst.js";
 import { keyCheckCode, keyGroups } from "./routes/sleutel.js";
 import type { ServerOffer, StoreOffer, DnsOffer } from "./catalog.js";
 import { DEFAULT_POLICY, keysFor, type Placement } from "../cluster/config.js";
@@ -27,7 +28,6 @@ import { makeStore, type StoreConfig } from "../cluster/stores.js";
 import { restoreFromAny, restoreFromStore } from "../cluster/backup.js";
 import { rpc } from "../cluster/transport.js";
 import * as extras from "./extras.js";
-import { hulpBestellen, hulpStand } from "./hulp.js";
 import * as aanbieder from "./aanbieder.js";
 import * as overstap from "./overstap.js";
 import * as nodig from "./benodigdheden.js";
@@ -58,15 +58,6 @@ let session: { token: string; lastUse: number } | null = null;
 let recoverDienst: { email: string; token?: string; base?: string } | null = null;
 const IDLE_MS = 30 * 60_000;
 let knownAanbieders = 0;
-const brandCache = new Map<string, { at: number; v: Awaited<ReturnType<typeof extras.dienstBrand>> }>();
-async function brandCached(base: string) {
-  const hit = brandCache.get(base);
-  if (hit && Date.now() - hit.at < 10 * 60_000) return hit.v;
-  const v = await extras.dienstBrand(base);
-  brandCache.set(base, { at: Date.now(), v });
-  return v;
-}
-
 function newSession(reply: FastifyReply) {
   session = { token: crypto.randomBytes(24).toString("hex"), lastUse: Date.now() };
   reply.setCookie("beheer", session.token, { httpOnly: true, sameSite: "strict", path: "/" });
@@ -102,6 +93,7 @@ const save = () => {
 const kluis: Kluis = {
   cfg, save, launch: () => launch, appUrl, storeOffers, serverOffers, dnsOffers,
   ...(LOCAL ? { testmap: path.dirname(vault.file) } : {}),
+  pakket: localKit,
   wis: () => { vault.destroy(); session = null; },
 };
 const { addStore, linkProvider, choosePreset } = koppelaar(kluis);
@@ -380,101 +372,6 @@ export async function buildConsole() {
       const c = cfg();
       reply.header("content-type", "text/html; charset=utf-8");
       return vertaalPagina(taalVan(req), recoverySheet(c, keyGroups(c), keyCheckCode(c)));
-    });
-
-    // ── Eigen Cloud Dienst ──
-    s.post<{ Body: { email: string } }>("/api/dienst/login", async (req, reply) => {
-      try { const r = await extras.dienstLogin(cfg(), req.body.email); save(); return r; } catch (e) { return reply.code(400).send({ error: (e as Error).message }); }
-    });
-    s.post<{ Body: { code: string } }>("/api/dienst/verify", async (req, reply) => {
-      try { const r = await extras.dienstVerify(cfg(), req.body.code); save(); return r; } catch (e) { return reply.code(400).send({ error: (e as Error).message }); }
-    });
-    s.post<{ Body: extras.OrderInput }>("/api/dienst/order", async (req, reply) => {
-      try { const r = await extras.dienstOrder(cfg(), req.body); save(); return r; } catch (e) { return reply.code(400).send({ error: (e as Error).message }); }
-    });
-    s.get("/api/dienst/status", async (_req, reply) => {
-      try { return await extras.dienstStatus(cfg()); } catch (e) { return reply.code(400).send({ error: (e as Error).message }); }
-    });
-    // ── Aanbieder kiezen, huisstijl, hulpvragen, berichten, gebruikers ──
-    s.post<{ Body: { url?: string; invite?: string } }>("/api/dienst/select", async (req, reply) => {
-      try { const r = await extras.dienstSelect(cfg(), req.body?.url ?? "", req.body?.invite || undefined); save(); return r; } catch (e) { return reply.code(400).send({ error: (e as Error).message }); }
-    });
-    s.get("/api/dienst/brand", async (_req, reply) => {
-      const base = extras.baseOf(cfg());
-      if (!base) return { url: null };
-      try { return await brandCached(base); } catch (e) { return reply.code(502).send({ error: (e as Error).message }); }
-    });
-    s.get("/api/dienst/tickets", async (_req, reply) => {
-      try { return await extras.dienstTickets(cfg()); } catch (e) { return reply.code(400).send({ error: (e as Error).message }); }
-    });
-    s.post<{ Body: { subject?: string; message?: string } }>("/api/dienst/tickets", async (req, reply) => {
-      try { return await extras.dienstNewTicket(cfg(), req.body ?? {}); } catch (e) { return reply.code(400).send({ error: (e as Error).message }); }
-    });
-    s.get<{ Querystring: { id?: string } }>("/api/dienst/ticket", async (req, reply) => {
-      try { return await extras.dienstTicket(cfg(), req.query.id ?? ""); } catch (e) { return reply.code(400).send({ error: (e as Error).message }); }
-    });
-    s.post<{ Body: { id?: string; message?: string } }>("/api/dienst/ticket/reply", async (req, reply) => {
-      try { return await extras.dienstTicketReply(cfg(), req.body?.id ?? "", req.body?.message ?? ""); } catch (e) { return reply.code(400).send({ error: (e as Error).message }); }
-    });
-    s.get("/api/dienst/announcements", async (_req, reply) => {
-      try { return await extras.dienstAnnouncements(cfg()); } catch (e) { return reply.code(400).send({ error: (e as Error).message }); }
-    });
-    s.get("/api/dienst/samen", async (_req, reply) => {
-      try { return await extras.dienstSamen(cfg()); } catch (e) { return reply.code(400).send({ error: (e as Error).message }); }
-    });
-    s.post<{ Body: Record<string, unknown> }>("/api/dienst/samen", async (req, reply) => {
-      try { return await extras.dienstSamen(cfg(), req.body ?? {}); } catch (e) { return reply.code(400).send({ error: (e as Error).message }); }
-    });
-    s.get("/api/dienst/hulp", async (_req, reply) => {
-      try { const r = await hulpStand(cfg()); if (r.gewijzigd) save(); return { status: r.status }; } catch (e) { return reply.code(400).send({ error: (e as Error).message }); }
-    });
-    s.post<{ Body: { acceptTerms?: boolean } }>("/api/dienst/hulp", async (req, reply) => {
-      try { const r = await hulpBestellen(cfg(), req.body ?? {}); save(); return r; } catch (e) { return reply.code(400).send({ error: (e as Error).message }); }
-    });
-    s.post<{ Body: { gb?: number } }>("/api/dienst/opslag", async (req, reply) => {
-      try { return await extras.dienstOpslag(cfg(), Number(req.body?.gb)); } catch (e) { return reply.code(400).send({ error: (e as Error).message }); }
-    });
-    s.post<{ Body: { count?: number } }>("/api/dienst/users", async (req, reply) => {
-      try { const r = await extras.dienstSetUsers(cfg(), Number(req.body?.count ?? 0)); save(); return r; } catch (e) { return reply.code(400).send({ error: (e as Error).message }); }
-    });
-
-    s.get("/api/dienst/billing", async (_req, reply) => {
-      try { return await extras.dienstBilling(cfg()); } catch (e) { return reply.code(400).send({ error: (e as Error).message }); }
-    });
-    s.post<{ Body: { bundle: string } }>("/api/dienst/bundle", async (req, reply) => {
-      const c = cfg();
-      try {
-        const r = await extras.dienstChangeBundle(c, req.body?.bundle);
-        save();
-        // Een draaiend cluster krijgt de nieuwe aantallen meteen (de plekken gaan mee met save()).
-        if (c.console.done) {
-          const st = await clusterStatus(c).catch(() => null);
-          if (st?.leaderUrl) await rpc(keysFor(c).cluster, st.leaderUrl, { type: "setPolicy", policy: r.policy, proof: adminProof(c.masterKey!, r.policy) }, 5000).catch(() => null);
-        }
-        return r;
-      } catch (e) { return reply.code(400).send({ error: (e as Error).message }); }
-    });
-    for (const action of ["payment-method", "settle", "cancel", "resume"] as const) {
-      s.post(`/api/dienst/${action}`, async (_req, reply) => {
-        try { return await extras.dienstAction(cfg(), action); } catch (e) { return reply.code(400).send({ error: (e as Error).message }); }
-      });
-    }
-    s.post<{ Body: { naam?: string } }>("/api/dienst/herroepen", async (req, reply) => {
-      try { return await extras.dienstHerroepen(cfg(), req.body?.naam ?? ""); } catch (e) { return reply.code(400).send({ error: (e as Error).message }); }
-    });
-    s.get("/api/dienst/authcode", async (_req, reply) => {
-      try { return await extras.dienstAuthcode(cfg()); } catch (e) { return reply.code(400).send({ error: (e as Error).message }); }
-    });
-    s.get<{ Querystring: { id?: string } }>("/api/dienst/invoice", async (req, reply) => {
-      try { return await extras.dienstInvoice(cfg(), req.query.id ?? ""); } catch (e) { return reply.code(400).send({ error: (e as Error).message }); }
-    });
-    s.post("/api/dienst/apply", async (_req, reply) => {
-      const c = cfg();
-      try {
-        const r = await extras.dienstApply(c, (b) => addStore(b), localKit);
-        save();
-        return r;
-      } catch (e) { save(); return reply.code(400).send({ error: (e as Error).message }); }
     });
 
     // ── Overstappen naar een andere aanbieder of naar zelf beheren ──

@@ -5,12 +5,13 @@
  * Welke vragen hier uitkomen staat in routes/index.ts; de rest doet de Java-kern nog (android/core).
  */
 import * as catalog from "./catalog.js";
+import { zetTaalDienst } from "./extras.js";
 import { opslagAanbod } from "./koppelen.js";
 import type { Antwoord, Kluis, Routes, Verzoek } from "./routes/basis.js";
 import { gedeeld } from "./routes/index.js";
 import type { AdminConfig } from "./vault.js";
 
-export interface Vraag { method: string; path: string; body: Record<string, unknown>; config: AdminConfig; launch: { done: boolean } | null; /** Wat op de computer in process.env staat: het adres van de Dienst, en in tests nagebootste aanbieders. */ omgeving?: Record<string, string> }
+export interface Vraag { method: string; path: string; body: Record<string, unknown>; config: AdminConfig; launch: { done: boolean } | null; /** Wat op de computer in process.env staat: het adres van de Dienst, en in tests nagebootste aanbieders. */ omgeving?: Record<string, string>; /** De taal van de telefoon, voor mails van de Dienst. */ taal?: string }
 export interface Uitkomst { status: number; body: unknown; /** Alleen als er iets veranderde. */ config?: AdminConfig; /** Opnieuw beginnen: de app gooit de kluis weg. */ wis?: true }
 
 /** Wat Fastify op de computer doet, voor zover de schermen het nodig hebben. */
@@ -28,6 +29,7 @@ export async function vraag(v: Vraag): Promise<Uitkomst> {
   let veranderd = false, wis = false, status = 200, verstuurd: { body: unknown } | undefined;
   const c = v.config, [pad, zoek] = v.path.split("?");
   if (v.omgeving) for (const [n, x] of Object.entries(v.omgeving)) process.env[n] = x;
+  if (v.taal) zetTaalDienst(v.taal);
   const lijst = verdeler({
     cfg: () => c, save: () => { veranderd = true; }, wis: () => { wis = true; }, launch: () => v.launch, appUrl: () => (c.domain ? `https://cloud.${c.domain}` : null),
     storeOffers: () => opslagAanbod(), serverOffers: () => catalog.serverOffers(), dnsOffers: () => catalog.dnsOffers(),

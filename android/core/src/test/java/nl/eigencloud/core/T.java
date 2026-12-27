@@ -111,5 +111,14 @@ final class T {
         return api;
     }
 
+    /** Eén vraag aan de gedeelde code met deze configuratie; wat verandert komt in {@code c}. Een fout wordt een IOException met de tekst. */
+    static Map<String, Object> vraag(Map<String, Object> c, String method, String path, Map<String, Object> body) throws IOException {
+        Map<String, Object> r = kern(new ConsoleApi(new java.io.File("bestaat-niet"), null, null)).kern
+                .vraag(Json.obj("method", method, "path", path, "body", body, "config", c, "launch", null, "omgeving", Json.obj()));
+        if (r.get("config") != null) { c.clear(); c.putAll(Json.map(r, "config")); }
+        if (Json.num(r, "status").intValue() >= 400) throw new IOException(Json.str(r, "body", "error"));
+        return Json.map(r, "body");
+    }
+
     static String env(String k) { return System.getenv(k); }
 }

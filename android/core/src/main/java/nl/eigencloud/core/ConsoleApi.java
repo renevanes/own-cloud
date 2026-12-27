@@ -423,7 +423,7 @@ public final class ConsoleApi {
         if (gedeeld != null && kent(gedeeld, key)) {
             touch();
             Map<String, Object> was = Json.copy(cfg());
-            Map<String, Object> r = gedeeld.vraag(Json.obj("method", method, "path", path, "body", b, "config", was, "launch", launchJson(), "omgeving", Json.obj("EIGEN_DIENST_URL", dienstUrl)));
+            Map<String, Object> r = gedeeld.vraag(Json.obj("method", method, "path", path, "body", b, "config", was, "launch", launchJson(), "omgeving", Json.obj("EIGEN_DIENST_URL", dienstUrl), "taal", Extras.taal));
             Map<String, Object> nieuw = Json.map(r, "config");
             if (Boolean.TRUE.equals(r.get("wis"))) vault.destroy();
             else if (nieuw != null) {
@@ -437,110 +437,11 @@ public final class ConsoleApi {
         }
         touch();
         Map<String, Object> c = cfg();
-        String base = Extras.baseOf(c, dienstUrl);
 
         switch (key) {
             case "POST /api/lock":
                 vault.lock();
                 return ok(Json.obj("ok", true));
-            // ── Aanbieder kiezen, huisstijl, hulpvragen, berichten, gebruikers ──
-            case "POST /api/dienst/select": {
-                String invite = Json.str(b, "invite");
-                Map<String, Object> r = Extras.dienstSelect(c, dienstUrl, Json.str(b, "url") == null ? "" : Json.str(b, "url"), invite == null || invite.isEmpty() ? null : invite);
-                save();
-                return ok(r);
-            }
-            case "GET /api/dienst/brand": {
-                if (base.isEmpty()) return ok(Json.obj("url", null));
-                try {
-                    return ok(brandCached(base));
-                } catch (IOException | RuntimeException e) {
-                    return err(502, e.getMessage());
-                }
-            }
-            case "GET /api/dienst/tickets":
-                return ok(Extras.dienstTickets(base, c));
-            case "POST /api/dienst/tickets":
-                return ok(Extras.dienstNewTicket(base, c, b));
-            case "GET /api/dienst/ticket":
-                return ok(Extras.dienstTicket(base, c, query(path, "id")));
-            case "POST /api/dienst/ticket/reply":
-                return ok(Extras.dienstTicketReply(base, c, Json.str(b, "id") == null ? "" : Json.str(b, "id"), Json.str(b, "message") == null ? "" : Json.str(b, "message")));
-            case "GET /api/dienst/announcements":
-                return ok(Extras.dienstAnnouncements(base, c));
-            case "GET /api/dienst/samen":
-                return ok(Extras.dienstSamen(base, c, null));
-            case "POST /api/dienst/samen":
-                return ok(Extras.dienstSamen(base, c, b == null ? Json.obj() : b));
-            case "GET /api/dienst/hulp": {
-                Map<String, Object> r = Hulp.stand(base, c);
-                if (Json.truthy(r.get("gewijzigd"))) save();
-                return ok(Json.obj("status", r.get("status")));
-            }
-            case "POST /api/dienst/hulp": {
-                Map<String, Object> r = Hulp.bestellen(base, c, b);
-                save();
-                return ok(r);
-            }
-            case "POST /api/dienst/opslag":
-                return ok(Extras.dienstOpslag(base, c, jsNumber(b.get("gb"))));
-            case "POST /api/dienst/users": {
-                Map<String, Object> r = Extras.dienstSetUsers(base, c, jsNumber(b.get("count")));
-                save();
-                return ok(r);
-            }
-
-            case "POST /api/dienst/login": {
-                Map<String, Object> r = Extras.dienstLogin(base, c, Json.str(b, "email"));
-                save();
-                return ok(r);
-            }
-            case "POST /api/dienst/verify": {
-                Map<String, Object> r = Extras.dienstVerify(base, c, Json.str(b, "code"));
-                save();
-                return ok(r);
-            }
-            case "POST /api/dienst/order": {
-                Map<String, Object> r = Extras.dienstOrder(base, c, b);
-                save();
-                return ok(r);
-            }
-            case "GET /api/dienst/status":
-                return ok(Extras.dienstStatus(base, c));
-            case "GET /api/dienst/billing":
-                return ok(Extras.dienstBilling(base, c));
-            case "POST /api/dienst/bundle": {
-                Map<String, Object> r = Extras.dienstChangeBundle(base, c, Json.str(b, "bundle"));
-                save();
-                if (Json.truthy(Json.path(c, "console", "done"))) {
-                    Admin.Status st = Admin.clusterStatus(c, Console.knownUrls(c));
-                    if (st.leaderUrl != null) {
-                        try { Admin.setPolicy(c, st.leaderUrl, Json.map(r, "policy")); } catch (IOException ignored) { /* volgende keer via de beheerconfiguratie */ }
-                    }
-                }
-                return ok(r);
-            }
-            case "POST /api/dienst/payment-method":
-            case "POST /api/dienst/settle":
-            case "POST /api/dienst/cancel":
-            case "POST /api/dienst/resume":
-                return ok(Extras.dienstAction(base, c, p.substring("/api/dienst/".length())));
-            case "POST /api/dienst/herroepen":
-                return ok(Extras.dienstHerroepen(base, c, Json.str(b, "naam") == null ? "" : Json.str(b, "naam")));
-            case "GET /api/dienst/authcode":
-                return ok(Extras.dienstAuthcode(base, c));
-            case "GET /api/dienst/invoice": {
-                int q = path.indexOf("?id=");
-                return ok(Extras.dienstInvoice(base, c, q < 0 ? "" : Bytes.decodeURIComponent(path.substring(q + 4).replaceFirst("&.*$", ""))));
-            }
-            case "POST /api/dienst/apply": {
-                try {
-                    return ok(Extras.dienstApply(base, c, catalog));
-                } finally {
-                    save();
-                }
-            }
-
             // ── Overstappen naar een andere aanbieder of naar zelf beheren ──
             case "GET /api/overstap": {
                 if (Overstap.refresh(c)) vault.save();
@@ -843,25 +744,6 @@ public final class ConsoleApi {
 
             @Override public void save() throws IOException { ConsoleApi.this.save(); }
         };
-    }
-
-    /** JS {@code Number(v ?? 0)} for a JSON value: a number, or null for NaN (as JSON.stringify writes it). */
-    static Object jsNumber(Object v) {
-        if (v == null) return 0L;
-        if (v instanceof Number) return v;
-        if (v instanceof Boolean) return (Boolean) v ? 1L : 0L;
-        if (v instanceof String) {
-            String t = ((String) v).trim();
-            if (t.isEmpty()) return 0L;
-            try {
-                double d = Double.parseDouble(t);
-                if (Double.isInfinite(d) || Double.isNaN(d)) return null;
-                return d == Math.rint(d) && Math.abs(d) < 9.007199254740992E15 ? (Object) (long) d : (Object) d;
-            } catch (NumberFormatException e) {
-                return null;
-            }
-        }
-        return null;
     }
 
     /** "ongeveer € 13,34": toFixed(2) met een komma. */

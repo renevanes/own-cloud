@@ -57,17 +57,17 @@ public class ConsoleExtrasTest {
                     .json("^GET /hulp/v1/orders/h1/koppeling$", 200, Json.obj("orderId", "h1", "token", code));
             String base = f.base() + "/hulp";
             Map<String, Object> c = Json.obj("domain", "zelf.nl", "dns", Json.list(), "console", Json.obj("done", true, "dienst", Json.obj("url", base, "token", "t")));
-            T.eq("geen", Hulp.stand(base, c).get("status"), "nothing ordered yet");
-            T.eq("https://betaal.test/1", Hulp.bestellen(base, c, Json.obj("acceptTerms", true)).get("checkoutUrl"), "help ordered");
-            T.eq("awaiting_payment", Hulp.stand(base, c).get("status"), "waiting for the payment");
+            T.eq("geen", T.vraag(c, "GET", "/api/dienst/hulp", Json.obj()).get("status"), "nothing ordered yet");
+            T.eq("https://betaal.test/1", T.vraag(c, "POST", "/api/dienst/hulp", Json.obj("acceptTerms", true)).get("checkoutUrl"), "help ordered");
+            T.eq("awaiting_payment", T.vraag(c, "GET", "/api/dienst/hulp", Json.obj()).get("status"), "waiting for the payment");
             T.eq("", Admin.consoleSettings(c, "").get("dienst_report"), "no health reports before paying");
             stand[0] = "ready";
-            T.eq(true, Hulp.stand(base, c).get("gewijzigd"), "connected after paying");
+            T.eq(true, "ready".equals(T.vraag(c, "GET", "/api/dienst/hulp", Json.obj()).get("status")), "connected after paying");
             T.eq(Json.stringify(Json.obj("url", base, "orderId", "h1", "token", code, "alleenHulp", true)), Admin.consoleSettings(c, "").get("dienst_report"), "health reports, still your own cloud");
             stand[0] = "cancelled"; stand[1] = "2099-01-01";
-            T.eq("cancelled", Hulp.stand(base, c).get("status"), "cancelled, still running");
+            T.eq("cancelled", T.vraag(c, "GET", "/api/dienst/hulp", Json.obj()).get("status"), "cancelled, still running");
             stand[1] = "2020-01-01";
-            T.eq("geen", Hulp.stand(base, c).get("status"), "over");
+            T.eq("geen", T.vraag(c, "GET", "/api/dienst/hulp", Json.obj()).get("status"), "over");
             T.eq("", Admin.consoleSettings(c, "").get("dienst_report"), "no more reports");
             T.eq(null, Json.path(c, "console", "dienst", "orderId"), "subscription forgotten");
         }

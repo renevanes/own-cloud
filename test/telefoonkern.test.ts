@@ -6,6 +6,7 @@ import { after, before, test } from "node:test";
 import { storeOffers } from "../src/console/catalog.js";
 import { SMTPServer } from "smtp-server";
 import * as overzicht from "../src/console/overzicht.js";
+import { LOGO, nepDienst } from "./helpers/nep-dienst.js";
 import { overzichtDecor } from "./helpers/overzicht-decor.js";
 import { telefoonkern } from "./helpers/telefoonkern.js";
 
@@ -124,4 +125,25 @@ test("opnieuw beginnen: de app krijgt de opdracht de kluis te wissen, maar niet 
   assert.deepEqual([(await reset()).status, (await reset()).wis], [409, undefined]);
   c.console.done = false; delete c.console.firstLaunch;
   assert.deepEqual(await reset(), { status: 200, body: { ok: true, done: [], left: [] }, wis: true });
+});
+
+test("aanbieder: kiezen met huisstijl, inloggen in de taal van de telefoon en je hulpvragen zien", async () => {
+  const d = await nepDienst();
+  let config = kopie(decor.config);
+  const doe = async (method: string, path: string, body: Record<string, unknown> = {}) => {
+    const r = await kern.vraag({ method, path, body, config: kopie(config), launch: null, taal: "en" });
+    if (r.config) config = r.config as typeof config;
+    return r;
+  };
+  try {
+    const gekozen = await doe("POST", "/api/dienst/select", { url: d.url });
+    assert.deepEqual([gekozen.status, gekozen.body.name, gekozen.body.logo], [200, "Proefaanbieder", `data:image/png;base64,${LOGO.toString("base64")}`]);
+    assert.equal((await doe("POST", "/api/dienst/login", { email: "ik@elders.test" })).status, 200);
+    const mis = await doe("POST", "/api/dienst/verify", { code: "000000" });
+    assert.deepEqual([mis.status, mis.body.error, mis.config], [400, "Deze code klopt niet", undefined]);
+    assert.equal((await doe("POST", "/api/dienst/verify", { code: "123 456" })).status, 200);
+    assert.equal(config.console.dienst?.token, "proefsleutel");
+    assert.match(JSON.stringify((await doe("GET", "/api/dienst/tickets")).body), /Hoe werkt dit\?/);
+    assert.equal(d.gevraagd.find((x) => x.pad === "POST /v1/auth/start")?.taal, "en");
+  } finally { await d.close(); }
 });
