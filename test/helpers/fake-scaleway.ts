@@ -57,8 +57,11 @@ export function fakeScaleway() {
         const ip = st.ips.find((i) => i.id === im[1]); ip.server = b.server ? { id: b.server } : null; return uit(200, { ip });
       }
       if (im) { st.ips = st.ips.filter((i) => i.id !== im[1]); res.writeHead(204); return res.end(); }
+      const kl = /^\/block\/v1\/zones\/([a-z]+-[a-z]+-\d)\/snapshots$/.exec(p);
+      if (kl && req.method === "GET") return uit(200, { snapshots: kl[1] === "nl-ams-1" ? st.kopieen : [] });
       if (p === "/block/v1/zones/nl-ams-1/snapshots") { const k = { id: `kopie-${++n}`, status: "creating", ...b }; st.kopieen.push(k); return uit(200, k); }
       const km = /^\/block\/v1\/zones\/nl-ams-1\/snapshots\/([^/]+)$/.exec(p);
+      if (km && req.method === "DELETE") { st.kopieen = st.kopieen.filter((x) => x.id !== km[1]); res.writeHead(204); return res.end(); }
       if (km) { const k = st.kopieen.find((x) => x.id === km[1]); const nu = { ...k }; k.status = "available"; return uit(200, nu); }
       const vm = /^\/block\/v1\/zones\/nl-ams-1\/volumes\/([^/]+)$/.exec(p);
       const vl = /^\/block\/v1\/zones\/([a-z]+-[a-z]+-\d)\/volumes$/.exec(p);

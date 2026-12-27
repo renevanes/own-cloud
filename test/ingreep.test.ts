@@ -10,7 +10,7 @@ const tmp = fs.mkdtempSync(path.join(os.tmpdir(), "eigen-ingreep-"));
 process.env.DATA_DIR = tmp;
 const { db } = await import("../src/db.js"), k = await import("../src/onderhoud/keuze.js");
 const { ingreepRonde, magVervangen, opVerzoek, schoonmaken, vangnet } = await import("../src/onderhoud/ingreep.js");
-const { UpCloudProvider } = await import("../src/cluster/adapters/upcloud.js"), { ScalewayProvider } = await import("../src/cluster/adapters/scaleway.js");
+const { UpCloudProvider } = await import("../src/cluster/adapters/upcloud.js"), { ScalewayProvider, kopieNaam } = await import("../src/cluster/adapters/scaleway.js");
 after(() => { db.close(); fs.rmSync(tmp, { recursive: true, force: true }); });
 const UUR = 36e5;
 
@@ -96,4 +96,10 @@ test("de aanbieders: server weg, schijf bewaard, en pas later weg", async (t) =>
     await p.destroyKeepDisk(i.serverId, "c oude schijf"); await p.destroyKeepDisk(i.serverId, "c oude schijf"); assert.deepEqual(await p.list("c"), []);
     const [los, ...meer] = await p.looseDisks("c oude schijf"); assert.ok(los); assert.equal(meer.length, 0); await p.deleteDisk(los); assert.deepEqual(await p.looseDisks("c oude schijf"), []);
   }
+  // Een kopie van de schijf: alleen die van de eigen vervangen servers.
+  const p = new ScalewayProvider({ secretKey: SCW.secretKey, projectId: "proj-1", disk: "25" }), i = await p.create({ ...s, region: "nl-ams-1", size: "DEV1-L" });
+  await p.bewaarSchijven(i.serverId, kopieNaam("n-oud"), 1); await p.bewaarSchijven(i.serverId, kopieNaam("n-ander"), 1);
+  const kopieen = await p.oudeKopieen(["n-oud"]); assert.equal(kopieen.length, 1); assert.match(kopieen[0], /^nl-ams-1\/.+\/kopie$/);
+  await p.deleteDisk(kopieen[0]); assert.deepEqual(await p.oudeKopieen(["n-oud"]), []); assert.equal((await p.oudeKopieen(["n-ander"])).length, 1);
+  assert.equal(new Set((await p.list("c")).map((x) => x.serverId.split("/")[1])).size, 1, "de server zelf blijft"); // de nabootsing geeft hem in elke zone
 });

@@ -48,6 +48,8 @@ export interface Provider {
   destroyKeepDisk?(serverId: string, naam: string): Promise<void>;
   looseDisks?(naam: string): Promise<string[]>;
   deleteDisk?(disk: string): Promise<unknown>;
+  /** Kopieën van de schijf van deze vervangen servers (console/reservevervangen.ts). Weg met `deleteDisk`. */
+  oudeKopieen?(nodeIds: string[]): Promise<string[]>;
   /**
    * Opnieuw starten zonder iets te wissen, voor een server die niet meer antwoordt (stil.ts). `hard`: de gewone manier hielp niet, dus
    * zonder het systeem eerst af te sluiten.

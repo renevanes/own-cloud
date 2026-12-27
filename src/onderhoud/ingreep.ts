@@ -161,11 +161,13 @@ async function oudeSchijven(svc: ClusterService, nu: number, vraagInfo: Vraag) {
     // Geeft de ene aanbieder geen antwoord, dan gaat de andere gewoon door. Niet weten wat er staat is nooit een reden om iets te doen.
     const schijven = await prov.looseDisks(oudeSchijf(svc.cfg.cluster)).catch((e) => { console.error(`oude schijven bij ${naam}:`, (e as Error).message); return null; });
     if (!schijven) continue;
+    // Mag de sleutel geen kopieën zien, dan gaat het voor de schijven gewoon door.
+    if (prov.oudeKopieen) schijven.push(...await prov.oudeKopieen(svc.nodes("status = 'removed'").filter((n) => n.provider === naam).map((n) => n.id)).catch((e) => { console.error(`oude kopieën bij ${naam}:`, (e as Error).message); return []; }));
     if (!svc.raft.isLeader()) return;
     if (!schijven.length) { klaar(svc, `wissen:${naam}:`); continue; }
     for (const s of schijven) {
       const plek = naam.charAt(0).toUpperCase() + naam.slice(1);
-      if (!mag(svc, "wissen", { sleutel: `${naam}:${s}`, titel: `Oude schijf bij ${plek} weggooien?`, tekst: "Hij is van een server die is vervangen en kost geld zolang hij er staat. Na je ja is hij voorgoed weg." }, nu)) continue;
+      if (!mag(svc, "wissen", { sleutel: `${naam}:${s}`, titel: s.endsWith("/kopie") ? `Kopie van een oude schijf bij ${plek} weggooien?` : `Oude schijf bij ${plek} weggooien?`, tekst: "Hij is van een server die is vervangen en kost geld zolang hij er staat. Na je ja is hij voorgoed weg." }, nu)) continue;
       const data = svc.nodes("status = 'ready' AND kind = 'data'"), last = lastSeq(svc.db!);
       const bij = data.filter((n) => n.id === svc.self.id || (nu - (svc.raft.peers.get(n.id)?.lastContact ?? 0) < MIN && (svc.raft.peers.get(n.id)?.ackSeq ?? 0) >= last - 100));
       if (svc.kwijt().length) continue; // misschien staat het nog op deze schijf

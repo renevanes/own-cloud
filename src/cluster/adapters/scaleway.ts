@@ -14,6 +14,9 @@ const ZONES = ["nl-ams-1", "nl-ams-2", "nl-ams-3", "fr-par-1", "fr-par-2", "fr-p
 /** Voor de kenmerken van een server die alleen nog bewaard wordt; zo vindt `list` hem niet. */
 const BEWAARD = "bewaard:";
 
+/** Zo heet de kopie van de schijf van een server die is vervangen. */
+export const kopieNaam = (nodeId: string) => `eigen-cloud-oude-schijf-${nodeId}`;
+
 export class ScalewayProvider implements Provider {
   readonly name = "scaleway";
   constructor(private cfg: { secretKey: string; projectId: string; imageLabel?: string; disk?: string }) {}
@@ -67,7 +70,15 @@ export class ScalewayProvider implements Provider {
     }
     return uit;
   }
-  deleteDisk(schijf: string) { const [zone, id] = schijf.split("/"); return api(`${scwApi()}/block/v1/zones/${zone}/volumes/${id}`, { method: "DELETE", headers: this.h(), okStatus: [404] }); }
+  async oudeKopieen(nodeIds: string[]): Promise<string[]> {
+    const uit: string[] = [], namen = new Set(nodeIds.map(kopieNaam));
+    for (const zone of ZONES) {
+      const { json } = await api(`${scwApi()}/block/v1/zones/${zone}/snapshots?page_size=100`, { headers: this.h() });
+      for (const k of (json.snapshots ?? []) as { id: string; name: string; status: string }[]) if (namen.has(k.name) && k.status === "available") uit.push(`${zone}/${k.id}/kopie`);
+    }
+    return uit;
+  }
+  deleteDisk(schijf: string) { const [zone, id, kopie] = schijf.split("/"); return api(`${scwApi()}/block/v1/zones/${zone}/${kopie ? "snapshots" : "volumes"}/${id}`, { method: "DELETE", headers: this.h(), okStatus: [404] }); }
   private async weg(serverId: string, bewaar?: string) {
     const [zone, id, ipId] = serverId.split("/");
     // 'terminate' laat schijven van Block Storage staan (en die kosten geld): eerst onthouden, straks zelf weghalen.
