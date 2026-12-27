@@ -2,3 +2,4 @@ Nieuw scherm Toestellen bij je account: je ziet op welke telefoons en computers 
 Als eigenaar sluit je ook een toestel van een ander af, bijvoorbeeld van een medewerker die weggaat of een telefoon die kwijt is. In een bedrijf staat dat aan. Thuis kiest ieder zelf of jij de toestellen mag zien, en ouders zien die van hun kinderen.
 Je ziet alleen welk toestel het is en op welke dag het voor het laatst is gebruikt. De ander leest in het postvak wie het afsloot.
 Koppel je een cloud los van je telefoon, dan kun je hem nu meteen weer verbinden. Dat lukte eerst pas als je de app helemaal had afgesloten.
+Bij de assistent blijft wat je typt bij "Hoe jij schrijft" staan, ook als het scherm net ververst.
