@@ -22,9 +22,9 @@ import java.util.concurrent.Executors;
  * en meteen als er een nieuwe foto bij komt). Ben je met meer clouds verbonden, dan komen ze allemaal aan de beurt ({@link Clouds}).
  */
 public final class SyncJob extends JobService {
-    static final int PERIODIC = 1, MEDIA = 2, NOW = 3, PUSH = 4, VINK = 5, SHARE_BASE = 100;
+    static final int PERIODIC = 1, MEDIA = 2, NOW = 3, PUSH = 4, VINK = 5, UPDATE = 6, SHARE_BASE = 100;
     private static final ExecutorService POOL = Executors.newSingleThreadExecutor();
-    private volatile boolean stopped;
+    private volatile boolean stopped, updateStop;
 
     static void schedule(Context c) {
         JobScheduler js = c.getSystemService(JobScheduler.class);
@@ -71,6 +71,14 @@ public final class SyncJob extends JobService {
         if (android.os.Build.VERSION.SDK_INT >= 31) b.setExpedited(true);
         else b.setOverrideDeadline(1_000);
         c.getSystemService(JobScheduler.class).schedule(b.build());
+    }
+
+    /** Je verliet de app terwijl er een nieuwe versie klaarstaat: die gaat er zo op, tenzij je dan alweer terug bent ({@link UpdateCheck}). */
+    static void naSluiten(Context c) {
+        c.getSystemService(JobScheduler.class).schedule(new JobInfo.Builder(UPDATE, new ComponentName(c, SyncJob.class))
+                .setRequiredNetworkType(JobInfo.NETWORK_TYPE_ANY)
+                .setMinimumLatency(UpdateRegel.NA_SLUITEN)
+                .build());
     }
 
     /** Vangnet voor een taak die op de widget is afgevinkt: zodra er verbinding is, en na de bedenktijd. */
@@ -122,6 +130,17 @@ public final class SyncJob extends JobService {
             }, "eigen-seintje").start();
             return true;
         }
+        if (params.getJobId() == UPDATE) { // ook niet, en een lange back-up gaat na het bijwerken verder
+            updateStop = false;
+            new Thread(() -> {
+                try {
+                    Updater.periodic(c, () -> updateStop);
+                } finally {
+                    jobFinished(params, false);
+                }
+            }, "eigen-update").start();
+            return true;
+        }
         if (params.getExtras().containsKey("link")) { // klein werk: niet achter een lange foto-back-up aansluiten
             new Thread(() -> {
                 boolean again = true;
@@ -150,6 +169,7 @@ public final class SyncJob extends JobService {
     @Override
     public boolean onStopJob(JobParameters params) {
         if (params.getJobId() == PUSH || params.getJobId() == VINK) return false;
+        if (params.getJobId() == UPDATE) { updateStop = true; return false; } // de gewone ronde pakt het op
         if (params.getExtras().containsKey("link")) return true;
         stopped = true;
         return true; // later opnieuw

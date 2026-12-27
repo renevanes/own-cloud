@@ -425,6 +425,9 @@ public final class MainActivity extends Scherm {
 
     // ───────── Toestemmingen ─────────
 
+    private static final String[] MELDEN = Build.VERSION.SDK_INT >= 33 ? new String[]{"android.permission.POST_NOTIFICATIONS"} : new String[0];
+
+    /** Wat Android moet toestaan voor deze schakelaar. Bijwerken staat er bewust niet bij: dat werkt zonder meldingen. */
     private String[] permissionsFor(String flag) {
         switch (flag) {
             case Prefs.BACKUP_PHOTOS:
@@ -442,10 +445,9 @@ public final class MainActivity extends Scherm {
             case Prefs.NOTIFY_MAIL:
             case Prefs.NOTIFY_HEALTH:
             case Prefs.NOTIFY_TASKS:
-            case Prefs.PUSH:
-            case Prefs.UPDATES:
-            case Prefs.AUTO_INSTALL:
-                return Build.VERSION.SDK_INT >= 33 ? new String[]{"android.permission.POST_NOTIFICATIONS"} : new String[0];
+                return MELDEN;
+            case Prefs.PUSH: // sneller horen is ook zonder meldingen goed (taken, widgets); dan dus niets vragen
+                return Prefs.flag(this, Prefs.NOTIFY) ? MELDEN : new String[0];
             default:
                 return new String[0];
         }
@@ -468,7 +470,10 @@ public final class MainActivity extends Scherm {
         pendingFlag = null;
         boolean ok = granted(permissionsFor(flag));
         if (ok) enable(flag);
-        else Prefs.setFlag(this, flag, false);
+        else {
+            Prefs.setFlag(this, flag, false);
+            if (permissionsFor(flag) == MELDEN) Prefs.setFlag(this, Prefs.NOTIFY, false); // je zei net nee tegen meldingen
+        }
         event(Json.obj("type", "changed", "flag", flag, "denied", !ok));
     }
 

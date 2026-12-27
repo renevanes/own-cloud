@@ -12,5 +12,7 @@
  "De nieuwe versie heeft een andere handtekening dan deze app en is daarom niet geïnstalleerd.": "The new version has a different signature from this app and was therefore not installed.",
  "Wordt via wifi geïnstalleerd, of tik om nu bij te werken": "Will be installed over Wi-Fi, or tap to update now",
  "Tik om bij te werken": "Tap to update",
- "Nieuwe versie: {0}": "New version: {0}"
+ "Nieuwe versie: {0}": "New version: {0}",
+ "Het installeren gaat later verder": "Installing continues later",
+ "GitHub antwoordt nu niet": "GitHub isn't responding right now"
 }

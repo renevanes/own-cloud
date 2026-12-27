@@ -53,8 +53,22 @@ final class Notify {
         return Clouds.vast(c) == c && Clouds.meer(c) ? b.setSubText(Clouds.naam(c)) : b; // bij meer clouds: van welke komt dit
     }
 
+    /**
+     * Mag de app uit zichzelf iets laten zien? Alleen met "Meldingen op deze telefoon" aan. Wat je zelf startte (delen, de stopwatch,
+     * voorlezen) valt hier buiten: daar hoort te zien te zijn hoe het gaat.
+     */
+    static boolean zelf(Context c) { return allowed(c) && Prefs.flag(c, Prefs.NOTIFY); }
+
+    /**
+     * Voor een onderdeel dat zelf toestemming voor meldingen vraagt (Gmail op deze telefoon): die toestemming geldt voor de hele app, maar
+     * de meldingen van je clouds gaan daar niet ongemerkt mee aan. Waren ze niet te zien, dan staan ze vanaf nu echt uit.
+     */
+    static void cloudsBlijvenUit(Context c) {
+        if (!allowed(c)) for (int nr : Clouds.alle(c)) Prefs.setFlag(Clouds.in(c, nr), Prefs.NOTIFY, false);
+    }
+
     static void show(Context c, int id, Notification n) {
-        if (!allowed(c)) return;
+        if (id == ID_UPDATE || id == ID_BACKUP || id == ID_BEWAARPLEK ? !zelf(c) : !allowed(c)) return;
         c.getSystemService(NotificationManager.class).notify(tag(c), id, n);
     }
 

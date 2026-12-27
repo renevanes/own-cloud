@@ -334,6 +334,7 @@ public final class GmailActivity extends Scherm {
         @JavascriptInterface
         public void askNotifications() {
             if (!onOurPage() || Build.VERSION.SDK_INT < 33 || Notify.allowed(GmailActivity.this)) return;
+            Notify.cloudsBlijvenUit(GmailActivity.this);
             main.post(() -> requestPermissions(new String[]{"android.permission.POST_NOTIFICATIONS"}, REQ_NOTIFY));
         }
 

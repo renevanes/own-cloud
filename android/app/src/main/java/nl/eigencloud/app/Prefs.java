@@ -41,6 +41,8 @@ final class Prefs {
     static final String SLOT_NA = "slot.na";
     static final String UPDATES = "updates";
     static final String AUTO_INSTALL = "autoInstall";
+    /** Nieuwe versies ook via mobiele data ophalen (standaard alleen via wifi). */
+    static final String UPDATE_MOBIEL = "update.mobiel";
     /** Laatst geopende Eigen Cloud Dienst (beheer voor aanbieders). */
     static final String DIENST_URL = "dienst.url";
     /** Je eigen Dienst (opgezet in de console van deze telefoon): adres en naam, voor "<naam> beheren" op het startscherm. */

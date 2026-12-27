@@ -28,9 +28,10 @@ import nl.rene.kern.Download;
 
 /**
  * Automatische updates, zonder Play Store. Elke build op main wordt door GitHub Actions als pakket op ghcr.io
- * gezet (openbaar te lezen, ook als de code privé is): een klein update.json en de APK. De app kijkt elke paar
- * uur, downloadt een nieuwere versie via wifi (na een onderbreking verder waar hij was, {@link AppDownload}),
- * controleert de SHA-256 en de ondertekening, en installeert hem zelf. Vanaf Android 12 gebeurt dat stil (na de eerste keer); daarvoor vraagt Android één tik.
+ * gezet (openbaar te lezen, ook als de code privé is): een klein update.json en de APK. De app kijkt elk kwartier
+ * ({@link UpdateRegel}), downloadt een nieuwere versie via wifi (na een onderbreking verder waar hij was, {@link AppDownload}),
+ * controleert de SHA-256 en de ondertekening, en installeert hem zelf zodra je de app niet gebruikt. Vanaf Android 12 gebeurt dat stil
+ * (na de eerste keer); daarvoor vraagt Android één tik. Meldingen zijn hier niet voor nodig: zonder staat het alleen in de app.
  */
 final class Updater {
     private Updater() {}
@@ -197,6 +198,8 @@ final class Updater {
     static void install(Context c, Release r, BooleanSupplier stop) throws IOException {
         if (!BEZIG.compareAndSet(false, true)) throw new AppDownload.NietNu("De nieuwe versie wordt al opgehaald");
         try {
+            Prefs.setStr(c, "update.mislukt", null);
+            Prefs.setStr(c, "update.error", null);
             File dir = new File(c.getCacheDir(), "update");
             File apk;
             File deel = AppDownload.deel(dir, sha(r.apkDigest));
@@ -208,17 +211,22 @@ final class Updater {
                 }, stop);
             } catch (IOException e) {
                 boolean half = deel.length() > 0;
-                Prefs.setNum(c, "update.verder", half ? System.currentTimeMillis() + VERDER_NA : 0);
+                boolean zelfGestopt = e instanceof AppDownload.NietNu; // geen wifi meer, of je pakte de app erbij: verder zodra het weer mag
+                Prefs.setNum(c, "update.verder", half ? System.currentTimeMillis() + (zelfGestopt ? 0 : VERDER_NA) : 0);
                 Prefs.setStr(c, "update.half", half ? r.version + "|" + UpdateStand.procent(deel.length(), r.size) : null);
+                if (!half && !zelfGestopt) mislukt(c, r.version);
                 toon(c, null);
                 throw e;
             }
+            // Pakte je de app er tijdens het ophalen bij, dan sluiten we hem niet: het bestand blijft staan tot de volgende keer.
+            if (stop.getAsBoolean()) { toon(c, null); throw new AppDownload.NietNu("Het installeren gaat later verder"); }
             Prefs.setNum(c, "update.verder", 0);
             Prefs.setStr(c, "update.half", null);
             toon(c, new UpdateStand(r.version, UpdateStand.INSTALLEREN, 100));
             try {
                 installeer(c, r, apk);
             } catch (IOException | RuntimeException e) {
+                mislukt(c, r.version);
                 toon(c, null);
                 throw e;
             } finally {
@@ -263,9 +271,7 @@ final class Updater {
         String half = Prefs.str(c, "update.half");
         int streep = half == null ? -1 : half.lastIndexOf('|');
         if (streep < 0 || !half.substring(0, streep).equals(Prefs.str(c, "update.version"))) return null;
-        ConnectivityManager cm = c.getSystemService(ConnectivityManager.class);
-        boolean vanzelf = Prefs.flag(c, Prefs.UPDATES) && Prefs.flag(c, Prefs.AUTO_INSTALL) && canInstall(c);
-        String fase = !vanzelf ? UpdateStand.HALF : cm.getActiveNetwork() != null && cm.isActiveNetworkMetered() ? UpdateStand.WIFI : UpdateStand.LATER;
+        String fase = !zelf(c) ? UpdateStand.HALF : c.getSystemService(ConnectivityManager.class).getActiveNetwork() != null && !netwerkMag(c) ? UpdateStand.WIFI : UpdateStand.LATER;
         return new UpdateStand(half.substring(0, streep), fase, Integer.parseInt(half.substring(streep + 1)));
     }
 
@@ -284,8 +290,28 @@ final class Updater {
         return Prefs.str(c, "update.version") != null && Prefs.str(c, "update.installing") == null && Prefs.str(c, "update.error") == null;
     }
 
-    /** Stopt vanzelf downloaden als de telefoon onderweg op mobiele data overgaat; zonder netwerk wacht de download zelf even. */
-    static BooleanSupplier alleenWifi(Context c) {
+    /** Deze versie lukte niet, of Android wil eerst een tik: vanzelf pas later weer proberen ({@link UpdateRegel#NA_FOUT}). */
+    static void mislukt(Context c, String versie) { Prefs.setStr(c, "update.mislukt", UpdateRegel.mislukt(versie, System.currentTimeMillis())); }
+
+    static boolean evenNiet(Context c, String versie) { return UpdateRegel.evenNiet(Prefs.str(c, "update.mislukt"), versie, System.currentTimeMillis()); }
+
+    /** Installeert de app nieuwe versies zelf? */
+    private static boolean zelf(Context c) { return Prefs.flag(c, Prefs.UPDATES) && Prefs.flag(c, Prefs.AUTO_INSTALL) && canInstall(c); }
+
+    /** Mag een nieuwe versie nu zonder te vragen worden opgehaald en geïnstalleerd? */
+    static boolean vanzelf(Context c) { return zelf(c) && netwerkMag(c); }
+
+    /** Via wifi, of via mobiele data als je dat koos; in het buitenland nooit via mobiele data. */
+    @SuppressWarnings("deprecation")
+    private static boolean netwerkMag(Context c) {
+        ConnectivityManager cm = c.getSystemService(ConnectivityManager.class);
+        if (!cm.isActiveNetworkMetered()) return true;
+        android.net.NetworkInfo n = Prefs.flag(c, Prefs.UPDATE_MOBIEL) ? cm.getActiveNetworkInfo() : null;
+        return n != null && !n.isRoaming();
+    }
+
+    /** Stopt vanzelf downloaden als de telefoon onderweg op een netwerk komt dat niet mag; zonder netwerk wacht de download zelf even. */
+    static BooleanSupplier netwerkWeg(Context c) {
         ConnectivityManager cm = c.getSystemService(ConnectivityManager.class);
         return new BooleanSupplier() {
             private long keek;
@@ -295,7 +321,7 @@ final class Updater {
                 if (!stop && (!net || nu - keek >= 2_000)) {
                     keek = nu;
                     net = cm.getActiveNetwork() != null;
-                    stop = net && cm.isActiveNetworkMetered();
+                    stop = net && !netwerkMag(c);
                 }
                 return stop;
             }
@@ -337,34 +363,57 @@ final class Updater {
 
     // ───────── Planning ─────────
 
-    /** Kijkt of er een nieuwere versie is; onthoudt het resultaat voor het instellingenscherm. */
+    /** Kijkt op alle plekken of er een nieuwere versie is; onthoudt het resultaat voor het instellingenscherm. */
     static Release check(Context c) throws IOException {
         Release r = newest(c);
-        Prefs.setNum(c, "update.checked", System.currentTimeMillis());
-        if (Prefs.num(c, "update.verder") != 0) Prefs.setNum(c, "update.verder", System.currentTimeMillis() + VERDER_NA); // niet elke ronde
-        if (r.code <= BuildConfig.VERSION_CODE) { Prefs.setStr(c, "update.version", null); Prefs.setStr(c, "update.half", null); return null; }
-        Prefs.setStr(c, "update.version", r.version);
-        Prefs.setStr(c, "update.error", null);
-        return r;
+        Prefs.setNum(c, "update.ruim", System.currentTimeMillis());
+        return onthoud(c, r);
     }
 
-    /** Vanuit de achtergrondtaak: hooguit elke 3 uur kijken (eerder als een download onderbroken is), en via wifi meteen installeren. */
+    /**
+     * Even kijken, elke ronde: alleen het kleine bestandje van de nieuwste release, want daar staat een nieuwe versie het eerst. Af en toe,
+     * en als er al een nieuwe versie bekend is, toch overal: die kan van een andere plek komen.
+     */
+    static Release kort(Context c) throws IOException {
+        if (Prefs.str(c, "update.version") != null || UpdateRegel.tijd(System.currentTimeMillis(), Prefs.num(c, "update.ruim"), UpdateRegel.RUIM)) return check(c);
+        try {
+            return onthoud(c, fromGitHub());
+        } catch (IOException e) {
+            throw new AppDownload.NietNu("GitHub antwoordt nu niet"); // straks weer; de volgende ruime ronde kijkt ook elders
+        }
+    }
+
+    private static Release onthoud(Context c, Release r) {
+        Prefs.setNum(c, "update.checked", System.currentTimeMillis());
+        boolean nieuwer = r.code > BuildConfig.VERSION_CODE;
+        Prefs.setStr(c, "update.version", nieuwer ? r.version : null);
+        if (!nieuwer) Prefs.setStr(c, "update.half", null);
+        if (!nieuwer || !evenNiet(c, r.version)) Prefs.setStr(c, "update.error", null); // waarom het niet lukte blijft staan tot de volgende poging
+        return nieuwer ? r : null;
+    }
+
+    /**
+     * Vanuit de achtergrondtaak: elke ronde even kijken, en een nieuwe versie meteen installeren. Gebruik je de app op dat moment, dan sluiten
+     * we hem niet: de versie staat onderin klaar en gaat erop zodra je weg bent ({@link UpdateCheck}).
+     */
     static void periodic(Context c, BooleanSupplier gestopt) {
         if (!Prefs.flag(c, Prefs.UPDATES)) return;
-        boolean vanzelf = staatKlaar(c) && Prefs.flag(c, Prefs.AUTO_INSTALL) && canInstall(c) && !c.getSystemService(ConnectivityManager.class).isActiveNetworkMetered();
-        if (System.currentTimeMillis() - Prefs.num(c, "update.checked") < 3 * 3_600_000L && !magVerder(c) && !vanzelf) return;
+        String bekend = Prefs.str(c, "update.version");
+        boolean half = Prefs.num(c, "update.verder") != 0, wacht = half && !magVerder(c);
+        boolean nu = vanzelf(c) && !UpdateCheck.inGebruik() && !wacht && (half || staatKlaar(c)) && !evenNiet(c, bekend);
+        if (!nu && !UpdateRegel.tijd(System.currentTimeMillis(), Prefs.num(c, "update.checked"), UpdateRegel.RONDE)) return;
         try {
-            Release r = check(c);
+            Release r = kort(c);
             if (r == null) return;
-            boolean metered = c.getSystemService(ConnectivityManager.class).isActiveNetworkMetered();
-            if (Prefs.flag(c, Prefs.AUTO_INSTALL) && canInstall(c) && !metered) {
-                BooleanSupplier wifi = alleenWifi(c);
-                install(c, r, () -> gestopt.getAsBoolean() || wifi.getAsBoolean());
+            if (vanzelf(c)) {
+                if (wacht || UpdateCheck.inGebruik() || evenNiet(c, r.version)) return;
+                BooleanSupplier net = netwerkWeg(c);
+                install(c, r, () -> gestopt.getAsBoolean() || UpdateCheck.inGebruik() || net.getAsBoolean());
                 return;
             }
             if (r.version.equals(Prefs.str(c, "update.notified"))) return;
             Prefs.setStr(c, "update.notified", r.version);
-            String how = canInstall(c) ? "Wordt via wifi geïnstalleerd, of tik om nu bij te werken" : "Tik om bij te werken";
+            String how = zelf(c) ? "Wordt via wifi geïnstalleerd, of tik om nu bij te werken" : "Tik om bij te werken";
             Notification n = Notify.builder(c, Notify.UPDATE)
                     .setContentTitle(Taal.t(c, "Nieuwe versie: " + r.version))
                     .setContentText(Taal.t(c, how))
@@ -384,7 +433,7 @@ final class Updater {
         return Json.obj("current", BuildConfig.VERSION_NAME, "available", Prefs.str(c, "update.version"),
                 "currentNotes", new java.util.ArrayList<Object>(WhatsNew.changesOf(WhatsNew.log(c), BuildConfig.VERSION_NAME)),
                 "checked", Prefs.num(c, "update.checked"),
-                "auto", Prefs.flag(c, Prefs.AUTO_INSTALL), "canInstall", canInstall(c), "error", Prefs.str(c, "update.error"),
+                "auto", Prefs.flag(c, Prefs.AUTO_INSTALL), "mobiel", Prefs.flag(c, Prefs.UPDATE_MOBIEL), "canInstall", canInstall(c), "error", Prefs.str(c, "update.error"),
                 "installing", Prefs.str(c, "update.installing"), "voortgang", voortgang(c));
     }
 }

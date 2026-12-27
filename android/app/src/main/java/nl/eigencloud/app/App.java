@@ -21,6 +21,7 @@ public final class App extends Application {
         if ((getApplicationInfo().flags & android.content.pm.ApplicationInfo.FLAG_DEBUGGABLE) != 0) android.webkit.WebView.setWebContentsDebuggingEnabled(true);
         Rand.start(this);
         Appslot.start(this);
+        UpdateCheck.start(this);
         RadioWeg.ruimOp(this);
         Kern.naam("Eigen Cloud");
         // Alleen vaste woorden van de kern, nooit gegevens: naar het Android-logboek.

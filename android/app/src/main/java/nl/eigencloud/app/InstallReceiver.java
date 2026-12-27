@@ -20,7 +20,7 @@ public final class InstallReceiver extends BroadcastReceiver {
         Updater.uitkomst(c);
         if (status == PackageInstaller.STATUS_PENDING_USER_ACTION) {
             // Eerste keer (of Android ouder dan 12): Android vraagt toestemming. Vanuit de achtergrond mag de app geen
-            // scherm openen, dus een melding waarop je tikt.
+            // scherm openen, dus een melding waarop je tikt. Staan meldingen uit, dan komt de vraag als je de app opent (UpdateCheck).
             Intent confirm = intent.getParcelableExtra(Intent.EXTRA_INTENT);
             if (confirm == null) return;
             confirm.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
@@ -29,6 +29,8 @@ public final class InstallReceiver extends BroadcastReceiver {
             if (open != null && !open.isFinishing()) {
                 try { open.startActivity(confirm); return; } catch (RuntimeException ignored) { /* dan via een melding */ }
             }
+            Prefs.setStr(c, "update.vraagt", version);
+            Updater.mislukt(c, version); // niet elk kwartier opnieuw ophalen om hetzelfde te vragen
             PendingIntent pi = PendingIntent.getActivity(c, 5, confirm, PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
             Notification n = Notify.builder(c, Notify.UPDATE).setContentTitle(Taal.t(c, "Versie " + version + " is klaar")).setContentText(Taal.t(c, "Tik om bij te werken"))
                     .setContentIntent(pi).setAutoCancel(true).build();
@@ -37,6 +39,7 @@ public final class InstallReceiver extends BroadcastReceiver {
             Prefs.setStr(c, "update.version", null);
             Prefs.setStr(c, "update.error", null);
         } else {
+            Updater.mislukt(c, version);
             Prefs.setStr(c, "update.error", "Installeren mislukt: " + intent.getStringExtra(PackageInstaller.EXTRA_STATUS_MESSAGE));
         }
     }
