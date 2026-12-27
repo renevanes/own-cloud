@@ -10,7 +10,7 @@ const wijstNaar = () => [...document.querySelectorAll<HTMLElement>('main:not([hi
   .map((e) => (e.dataset.deel ? `${location.hash.slice(1).split("/")[0]}/${e.dataset.deel}` : e.getAttribute("href")!.slice(1)).replace(/\/$/, "")).filter((h) => /^(deel|werk|thuis|instellingen)\//.test(h));
 /** Per scherm de knoppen die een venster openen; na ">>" een knop in dat venster. Een nieuw venster hoort hierbij, zonder woorden uit één taal. */
 const VENSTERS: Record<string, string[]> = {
-  vandaag: ["[data-omgeving-knop]"], mail: ["#composeFab", "#composeFab >> #composeDlg .onderteken-rij button", "#composeFab >> #composeDlg button:text-matches('Vaste antwoorden|Saved replies')", "#composeFab >> #composeDlg button:text-matches('Uit je cloud|From your cloud')", "#mailFilter", "#mailWeergave"],
+  vandaag: ["[data-omgeving-knop]", "[data-wacht]", "[data-wacht] >> #wachtDlg [data-voorstel]"], mail: ["#composeFab", "#composeFab >> #composeDlg .onderteken-rij button", "#composeFab >> #composeDlg button:text-matches('Vaste antwoorden|Saved replies')", "#composeFab >> #composeDlg button:text-matches('Uit je cloud|From your cloud')", "#mailFilter", "#mailWeergave"],
   agenda: ["#calMode", "#dayList [data-agendas]", "#newEvent", "#newEvent >> #eventDlg [data-moment]", "#dayList .item"], taken: ["#taskWeergave", "#taskListNew", "#taskMore", "#taskList [data-open]"], notities: ["#noteWeergave"], contacten: [".contact-dubbel button", ".contact-bar button >> #contactBestand"],
   fotos: ["#fotoWeergave", "#facesButton", "#albumButton", "#albumButton >> #gezinDlg [data-nieuw]", "#photoMapButton", "#photoGrid .ph", "#fotoKies >> #photoGrid .ph >> #fotoBalk [data-doe=meer]", "#fotoBalk [data-doe=album]", "#fotoBalk [data-doe=meer] >> dialog:modal [data-act=tag]", "#fotoBalk [data-doe=meer] >> dialog:modal [data-act=datum] >> #fotoDatumDlg [name=hoe], #fotoDatumDlg [name=op]"],
   bestanden: ["#filesWeergave", "#filesNew", "#filesScan", "[data-more]", ...["share", "rename", "move"].map((a) => `[data-more] >> dialog:modal [data-act=${a}]`), "[data-more='1'] >> dialog:modal [data-act=versions]", "[data-more='1'] >> dialog:modal [data-act=akkoord]", "[data-open='1']"],
@@ -21,6 +21,7 @@ const VENSTERS: Record<string, string[]> = {
   "instellingen/mailprogramma": ["[data-programma=outlook]", "[data-programma=mac]"], "instellingen/meldingen": ["[data-soort]"], "instellingen/nabestaanden": ["[data-nieuw]"], "instellingen/namens": ["[data-nieuw]", "[data-wie]"], "instellingen/noodhulp": ["[data-kies]"], "instellingen/omgevingen": ["[data-nieuw]", "[data-verplaats]", "[data-verplaats] >> #verplaatsDlg [data-bekijk]", "[data-verplaats] >> #verplaatsDlg [data-heel]", "[data-open]", ...["inhoud", "uren", "wijzig", "weg"].map((a) => `[data-open] >> dialog:modal [data-act=${a}]`)],
   "instellingen/samenplannen": ["[data-nieuw]"], "instellingen/seintjes": ["[data-nieuw]"], "instellingen/sleutels": ["[data-nieuw]"], "instellingen/soevereiniteit": ["[data-soev]"], "instellingen/versleuteling": ["[data-over=kluis]", "[data-over=mail]"],
   "deel/papieren": ["[data-doe=erbij]", "[data-doe=hoe]", ".ds-tandwiel"],
+  "instellingen/verbonden": ["[data-link]", "[data-heb]"],
   "deel/vragenlijsten": ["[data-nieuw]", "[data-nieuw] >> #vragenVenster [data-begin=mening]"], "deel/later-lezen": [".ds-tandwiel"], "deel/muziek": ["[data-doe=sleutel]"], "deel/pakketten": ["[data-doe=instellen]", "[data-doe=nieuw]"], "deel/signalen": ["[data-doe=nieuw]"], "deel/uitschrijven": ["[data-doe=instellen]"], "deel/pdf": ["[data-doe=plak]"],
 };
 const server = (id: string, o: object) => ({ id, status: "ready", kind: "data", provider: "scaleway", place: id, country: "NL", monthly_cost: 12.5, lastContact: Date.now(), size: "4 kernen, 8 GB", ipv4: "192.168.100.200", ...o });
@@ -49,7 +50,7 @@ async function vul(page: Page) {
 
 for (const taal of ["nl", "en"]) test(`niets valt buiten zijn kader op een smalle telefoon (${taal})`, async ({ page, context, request }) => {
   test.setTimeout(120_000);
-  await request.post("/__test/reset"); await request.post("/__test/mail", { data: { subject: `${LANG}: uitnodiging voor de algemene ledenvergadering` } });
+  await request.post("/__test/reset"); await request.post("/__test/mail", { data: { subject: `${LANG}: uitnodiging voor de algemene ledenvergadering`, tekst: "Kun je laten weten of je komt?" } });
   await page.route("**/api/cluster/status", (r) => r.fulfill({ json: CLUSTER }));
   await context.route(/\/api\/cluster\/prijzen(\/.*)?$/, (r) => r.fulfill({ json: /prijzen$/.test(r.request().url()) ? prijzenStand() : { nagekeken: Date.now(), formaten } }));
   await page.goto("/"); await page.locator("#password").fill("browser-test-password"); await page.locator("#loginForm button.primary").click(); await expect(page.locator("#app")).toBeVisible();

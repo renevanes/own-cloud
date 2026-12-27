@@ -145,3 +145,6 @@ export function lees(o: { groep?: Groep; aantal: number; over?: number; soorten?
   };
   return { meer: rij.length > o.aantal, regels: rij.slice(0, o.aantal).map((r) => ({ at: r.at, soort: r.soort, wie: r.van_buiten || naam(r.wie), buiten: !!r.van_buiten, over: r.over === null ? null : naam(r.over), detail: r.detail, aantal: r.aantal })) };
 }
+
+/** Een onderdeel meldt zijn eigen regels hier aan, zodat de lijsten hierboven niet mee hoeven. */
+export function logSoorten(groep: Groep, namen: Record<string, string>) { GROEPEN[groep].push(...Object.keys(namen)); Object.assign(HEET, namen); }

@@ -78,7 +78,7 @@ test("Vandaag: blokken erbij, eraf en in je eigen volgorde, en alles past nog op
   await expect(lijst.locator('[data-id="snel"] [data-doe="weg"]')).toHaveCount(0);
   for (const knop of ['[data-erbij="notities"]', '[data-erbij="fotos"]', '[data-id="taken"] [data-doe="weg"]', '[data-id="mail"] [data-doe="omhoog"]']) { const klaar = bewaard(page); await page.locator(`[data-deel="vandaag"] ${knop}`).click(); await klaar; }
   await foto(page, "indeling-vandaag");
-  await page.locator('.tabs [data-tab="vandaag"]').click(); expect(await blokken(page)).toEqual(["snel", "mail", "agenda", "notities", "fotos"]);
+  await page.locator('.tabs [data-tab="vandaag"]').click(); await expect.poll(() => blokken(page)).toEqual(["snel", "mail", "agenda", "notities", "fotos"]);
   await expect(page.locator("#dagNotities")).toContainText("Boodschappen <b>"); await expect(page.locator("#dagFotos img").first()).toBeVisible();
   expect(await page.locator("#tab-vandaag").evaluate((el) => el.scrollHeight - el.clientHeight)).toBeLessThanOrEqual(0);
   await foto(page, "vandaag-eigen");

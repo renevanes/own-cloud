@@ -1,3 +1,4 @@
+import { INVULLEN } from "/shared/schrijfhulp.js";
 import { JA_NEE, kies, maakKeuzes } from "/shared/gedrag.js";
 import { icoon } from "/shared/iconen.js";
 import { maakWeergavekiezer } from "/shared/weergavekiezer.js";
@@ -104,6 +105,7 @@ export function createMailgedrag({ api, esc, me, section, lijst, ververs }, dele
   /** Mag dit bericht weg? Vraagt het na als je dat wilt, of als er een bijlage lijkt te missen. */
   function magWeg({ to, subject, text, attachments }) {
     const zelf = text.split(/^(?:>|-{5,})/m)[0]; // niet wat een ander schreef
+    if (INVULLEN.test(zelf)) return confirm("In je bericht staat nog iets tussen haken dat je zelf moet invullen. Toch versturen?");
     if (is("bijlage", "ja") && !attachments.length && /\b(bijlagen?|bijgevoegde?|bijgaande?|attached|attachments?|enclosed)\b/i.test(`${subject}\n${zelf}`)) return confirm("Je schrijft over een bijlage, maar er zit niets bij. Toch versturen?");
     return !is("bevestig", "ja") || confirm(`Dit bericht versturen naar ${to.join(", ")}?`);
   }

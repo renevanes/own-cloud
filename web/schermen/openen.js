@@ -22,7 +22,7 @@ export function metTerugknop(dlg) {
   window.addEventListener("popstate", pop, { once: true });
   dlg.addEventListener("close", () => { window.removeEventListener("popstate", pop); if (!terug) stapTerug(); }, { once: true });
 }
-export async function zoekMail(r) { vanZoeken("mail"); mail.vanZoeken = true; await openMessage(r.id); }
+export async function zoekMail(r) { vanZoeken("mail"); mail.vanZoeken = true; return openMessage(r.id); }
 export async function zoekContact(r) { loaded.contacten = true; vanZoeken("contacten"); await features.contacts.open(r.id); }
 export async function zoekAfspraak(r) {
   const full = await api("/api/events/" + r.id), d = new Date(r.datum);

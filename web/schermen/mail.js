@@ -159,8 +159,8 @@ export async function openMessage(id, opmaak = false) {
     <h2>${esc(m.subject)}</h2>
     ${features.postteam.plek(m)}
     ${features.mailideeen.plek()}
-    <div class="chips labels">${JSON.parse(m.labels || "[]").map((l) => `<button type="button" data-weg="${esc(l)}" aria-label="Label ${esc(l)} weghalen">${icoon("label", "klein")} ${esc(l)} ×</button>`).join("")}<button type="button" data-act="label">+ Label</button>${features.verplaatsen.chip(m)}${features.samenvatten.knop()}</div>
-    ${features.lezen.kort(m, avatar(m.from_name || m.from_addr), fmtDate(m.date))}
+    <div class="chips labels">${JSON.parse(m.labels || "[]").map((l) => `<button type="button" data-weg="${esc(l)}" aria-label="Label ${esc(l)} weghalen">${icoon("label", "klein")} ${esc(l)} ×</button>`).join("")}<button type="button" data-act="label">+ Label</button>${features.verplaatsen.chip(m)}${features.voorstel.knop(m)}${features.samenvatten.knop()}</div>
+    ${features.lezen.kort(m, avatar(m.from_name || m.from_addr), fmtDate(m.date), features.voorstel.klein(m))}
     <div class="meta">${avatar(m.from_name || m.from_addr)}<div><b>${esc(m.from_name || "")}</b> &lt;${esc(m.from_addr)}&gt;<br>Aan: ${to}<br>${fmtFull(m.date)}${features.postvakken.meer() && m.postvak !== features.postvakken.eigen() ? ` in ${esc(features.postvakken.naam(m.postvak))}` : ""}${features.wegwerp.regel(m)}${features.nieuwsbrieven.knop(m)}${features.afdrukken.knop()}</div></div>
     ${m.thread.length > 1 ? `<div class="thread">${m.thread.map((t) => `<div data-id="${t.id}" class="${t.id === m.id ? "cur" : ""}">${fmtDate(t.date)} · ${esc(t.from_name || t.from_addr)}${t.sent_by ? ` (verstuurd door ${esc(t.sent_by)})` : ""}</div>`).join("")}</div>` : ""}
     ${features.bijlagen.rij(m)}
@@ -194,7 +194,7 @@ export async function openMessage(id, opmaak = false) {
     } catch (err) { $$("button", box).forEach((x) => (x.disabled = false)); $(".error", box).textContent = err.message; }
   };
   r.onclick = async (e) => {
-    if (features.bijlagen.tik(e, m) || features.samenvatten.tik(e, m) || features.afdrukken.tik(e, m, fmtFull)) return;
+    if (features.bijlagen.tik(e, m) || features.voorstel.tik(e, m) || features.samenvatten.tik(e, m) || features.afdrukken.tik(e, m, fmtFull)) return;
     if (await features.nieuwsbrieven.tik(e, m, () => sluitBericht(), () => openMessage(m.id)) || await features.wegwerp.tik(e, () => openMessage(m.id))) return;
     const weg = e.target.closest("[data-weg]")?.dataset.weg;
     if (weg !== undefined) { await features.postvakken.bulk([m.id], { removeLabel: weg }); loadFolders(); return openMessage(m.id); }
@@ -203,11 +203,7 @@ export async function openMessage(id, opmaak = false) {
     if (act === "label") { if (await features.labels.pick([m.id])) openMessage(m.id); return; }
     if (act === "back" && mail.vanZoeken) { $("#tab-mail").classList.remove("reading"); return history.back(); }
     if (act === "back") { $("#tab-mail").classList.remove("reading"); return; }
-    if (act === "reply" || act === "replyAll") {
-      const wie = await api(`/api/mail/messages/${m.id}/recipients`).catch((err) => { if (act === "replyAll") melding(err.message); return act === "reply" ? { reply: [m.from_addr] } : null; });
-      if (!wie) return;
-      return openCompose({ ...(act === "reply" ? { to: wie.reply } : wie.all), subject: /^re:/i.test(m.subject) ? m.subject : "Re: " + m.subject, text: features.mailgedrag.is("citaat", "nee") ? "" : `\n\nOp ${fmtFull(m.date)} schreef ${m.from_name || m.from_addr}:\n` + (m.body_text || "").split("\n").map((l) => "> " + l).join("\n"), replyToId: m.id, postvak: m.postvak, van: features.postvakken.binnenOp(m) });
-    }
+    if (act === "reply" || act === "replyAll") return beantwoord(m, act);
     if (act === "forward") return openCompose({ subject: "Fwd: " + m.subject, text: `\n\n---------- Doorgestuurd bericht ----------\nVan: ${m.from_name} <${m.from_addr}>\nDatum: ${fmtFull(m.date)}\nOnderwerp: ${m.subject}\n\n${m.body_text || ""}`, forward: m.attachments, postvak: m.postvak });
     if (act === "star") { await api("/api/mail/messages/" + m.id, { method: "PATCH", body: { is_starred: !m.is_starred } }); return openMessage(m.id); }
     if (act === "omgeving") return features.verplaatsen.mail([m]);
@@ -223,6 +219,14 @@ export async function openMessage(id, opmaak = false) {
     if (volgende) await openMessage(volgende); else sluitBericht();
     loadMessages(); loadFolders();
   };
+  return m;
+}
+
+/** Het opstelvenster met een antwoord; `voor` is tekst die er al boven staat. */
+export async function beantwoord(m, act, voor) {
+  const wie = await api(`/api/mail/messages/${m.id}/recipients`).catch((err) => { if (act === "replyAll") melding(err.message); return act === "reply" ? { reply: [m.from_addr] } : null; });
+  if (!wie) return;
+  return openCompose({ ...(act === "reply" ? { to: wie.reply } : wie.all), voor, subject: /^re:/i.test(m.subject) ? m.subject : "Re: " + m.subject, text: features.mailgedrag.is("citaat", "nee") ? "" : `\n\nOp ${fmtFull(m.date)} schreef ${m.from_name || m.from_addr}:\n` + (m.body_text || "").split("\n").map((l) => "> " + l).join("\n"), replyToId: m.id, postvak: m.postvak, van: features.postvakken.binnenOp(m) });
 }
 
 function openCompose(pre = {}) { return features.mail.open(pre); }

@@ -13,6 +13,7 @@ import * as delen from "./delen.js";
 import { aantalDelen, alleenFysiek, bestandSleutel, DEEL, fysiekErbij, fysiekWeg, hoofdsleutel, inhoud, maakKluis, maakWachtwoord, metFysiek, nieuwWachtwoord, nieuweCode, openKluis, teZwak } from "./geheim.js";
 import { alles, api, stand as voorraad, vanCloud, verstuur, vulAan } from "./voorraad.js";
 import { voegSamen } from "./samenvoegen.js";
+import { maakRest } from "./rest.js";
 import { bezwaar, doelen, inhoudVan, isMap, mapVan, pad, zetOpSlot } from "./mappen.js";
 import { watGaat, zetTerug } from "./terug.js";
 import { kanFysiek, nieuweSleutel, vraagSleutel } from "./fysiek.js";
@@ -223,7 +224,7 @@ function vraagVinger(hoofd) {
 const deelAan = (d) => !d.onderdeel || !slot?.onderdelen || slot.onderdelen.includes(d.onderdeel);
 const DELEN = Object.values(delen), eigenSoort = new Set(DELEN.flatMap((d) => d.soorten ?? []));
 /** Hoort dit bij een deel (of bij een item daarvan, zoals een foto), dan staat het niet in de gewone lijst. */
-const vanDeel = (i) => eigenSoort.has(i.soort) || !!i.bij;
+const vanDeel = (i) => eigenSoort.has(i.soort) || !!i.bij || rest.is(i);
 let deelNu = null; const gemaakt = new Map();
 /** Wat een deel van de kluis kan gebruiken. Alles werkt ook zonder internet en wordt versleuteld voor het de pagina verlaat. */
 const k = {
@@ -257,6 +258,7 @@ const k = {
   /** Lang rekenwerk telt als bezig zijn: de kluis gaat dan niet op slot. */
   actief: () => { laatst = Date.now(); }, isOpen: () => !!kluis,
 };
+const rest = maakRest(k, () => items, (soort) => eigenSoort.has(soort));
 function opendeel(h) {
   const [id, ...pad] = h.split("/"), d = DELEN.find((x) => x.id === id && deelAan(x)); if (!d) return false;
   if (!gemaakt.has(id)) gemaakt.set(id, d.maak(k));
@@ -326,7 +328,7 @@ const SOORT = { jpg: "image/jpeg", jpeg: "image/jpeg", png: "image/png", gif: "i
 const soort = (naam) => { const e = /\.([a-z0-9]+)$/i.exec(naam)?.[1].toLowerCase(); return Object.hasOwn(SOORT, e ?? "") ? SOORT[e] : null; };
 const plaatje = (i) => (isMap(i) ? "map" : vanDeelMet(i) ? vanDeelMet(i).icoon : i.soort === "notitie" ? "notitie" : i.soort === "kapot" ? "let-op" : { image: "foto", video: "film", audio: "geluid", text: "tekst", application: "tekst" }[soort(i.naam)?.split("/")[0]] ?? "bestand");
 const vanDeelMet = (i) => DELEN.find((d) => d.soorten?.includes(i.soort));
-const titel = (i) => vanDeelMet(i)?.titel?.(i) || i.naam || (i.tekst ?? "").replace(/\s+/g, " ").trim().slice(0, 80) || "Lege notitie";
+const titel = (i) => (rest.is(i) ? "Oude gegevens" : "") || vanDeelMet(i)?.titel?.(i) || i.naam || (i.tekst ?? "").replace(/\s+/g, " ").trim().slice(0, 80) || "Lege notitie";
 const dag = (ms) => new Date(ms).toLocaleDateString("nl-NL", { day: "numeric", month: "short", year: "numeric" });
 const smal = () => matchMedia("(max-width: 900px)").matches;
 const perBlad = () => (smal() ? Math.min(12, Math.max(4, Math.floor((schermHoogte() - (DELEN.some(deelAan) ? 350 : 260)) / 58))) : 50);
@@ -383,6 +385,7 @@ function lijst(prullenbak = false) {
       <button type="button" class="kaal icoonknop" data-meer="${i.id}" aria-label="Meer voor ${esc(titel(i))}">${icoon("puntjes")}</button></li>`).join("") || `<li class="leeg">${icoon(zoek ? "zoek" : prullenbak ? "prullenbak" : "slot")}${zoek ? "Niets gevonden." : prullenbak ? "De prullenbak is leeg." : map ? "Deze map is nog leeg." : "Je kluis is nog leeg. Zet er een bestand of notitie in."}</li>`;
     $(".bladen").hidden = bladen < 2; $(".bladen span").textContent = `${blad + 1} van ${bladen}`;
     $('[data-blad="-1"]').disabled = !blad; $('[data-blad="1"]').disabled = blad >= bladen - 1;
+    if (!prullenbak && !map && !zoek && blad === bladen - 1) rest.regel($(".lijst"));
   };
   teken();
   $(".bladen").onclick = (e) => { const b = e.target.closest("[data-blad]"); if (b) { blad += Number(b.dataset.blad); teken(); } };
