@@ -23,6 +23,7 @@ const KAN = /\.(jpe?g|png|webp|avif|bmp|gif|tiff?|heic|heif)$/i;
 const vorm = (naam: string) => (/\.png$/i.test(naam) ? "png" : /\.webp$/i.test(naam) ? "webp" : "jpg") as "png" | "webp" | "jpg";
 /** Deze soorten kunnen we in hetzelfde formaat terugschrijven; de rest wordt een nieuw bestand. */
 const ZELFDE = /\.(jpe?g|png|webp)$/i;
+const MINI_MAX = 25e6;
 
 export function plaatjesRoutes(app: FastifyInstance) {
   app.addHook("preHandler", requireAuth);
@@ -40,6 +41,16 @@ export function plaatjesRoutes(app: FastifyInstance) {
     const { file } = pak(req), bron = await lokaal(file);
     const f = await bewaard(`${file.sha256}-bestand.webp`, (doel) => maakBeeld(bron, null, "groot", doel, file.name)).catch(() => { throw mis(); });
     return sendFileRange(req, reply.header("X-Versie", file.sha256!), f, "image/webp", "private, no-cache");
+  });
+
+  /**
+   * Klein, voor in de lijst. Een heel groot plaatje slaan we over: dat zou voor een klein voorbeeld van ver opgehaald moeten worden.
+   * Het telt niet als openen, anders blijft alles wat je langsbladert in de snelle opslag (opslag/gebruik.ts).
+   */
+  app.get("/api/bestanden/:id/mini", async (req, reply) => {
+    const { file } = pak(req); if ((file.size ?? 0) > MINI_MAX) return reply.code(404).send();
+    const f = await bewaard(`${file.sha256}-bestand-mini.webp`, async (doel) => maakBeeld((file.path ? await ensureLocal(file.path, { stil: true }) : null) ?? (() => { throw mis(); })(), null, "mini", doel, file.name)).catch(() => null);
+    return f ? sendFileRange(req, reply, f, "image/webp", "private, max-age=604800") : reply.code(404).send();
   });
 
   /** Bewerken. `nieuw`: als nieuw bestand ernaast. `basis` is de inhoud die je zag, zodat je het werk van een ander niet overschrijft. */

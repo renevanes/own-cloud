@@ -1,7 +1,10 @@
 /** Foto's: het raster, albums en een foto bekijken. */
 import { icoon } from "/shared/iconen.js";
+import { maakWeergavekiezer } from "/shared/weergavekiezer.js";
+import { weergaveVan } from "/shared/weergavevan.js";
 import { phoneScreen } from "../features/fold.js";
-import { tekenRaster } from "../features/fotoraster.js";
+import { tekenRaster, volgVorm } from "../features/fotoraster.js";
+import { ernaast, knijpen, WEERGAVEN } from "../features/fotoweergave.js";
 import { veegVlak } from "../features/gebaren.js";
 import { $, api, esc, fmtFull } from "./basis.js";
 import { me } from "./inloggen.js";
@@ -11,9 +14,12 @@ import { loaded } from "./tabs.js";
 // lijst = waar je doorheen bladert: het raster zelf (items) of de zoekresultaten.
 export const ph = { items: [], lijst: [], done: false, loading: false, filter: "", album: null, index: -1 }; // album: het geopende album (rij uit /api/albums), of null
 
-let fotoBeurt = 0, straks;
+let fotoBeurt = 0, straks, kiezer;
+const beeld = weergaveVan({ id: "fotos", weergaven: WEERGAVEN, standaard: "maanden", vast: () => features.fotogedrag.weergave() });
+/** Zoveel foto's per keer: bij Jaren zijn ze klein en passen er meer op je scherm. */
+const perKeer = () => (beeld.nu() === "jaren" ? 400 : 150);
 /** Een bladzijde foto's met de filters die nu gekozen zijn, na de foto `last`. */
-export function haalFotos(last, limit = 150, extra = {}) {
+export function haalFotos(last, limit = perKeer(), extra = {}) {
   const p = new URLSearchParams({ limit: String(limit), ...extra });
   if (features.photos.search()) p.set("q", features.photos.search());
   if (features.photos.tag()) p.set("tag", features.photos.tag());
@@ -23,7 +29,12 @@ export function haalFotos(last, limit = 150, extra = {}) {
   if (last) { p.set("before", last.taken_at); p.set("beforeId", last.id); }
   return api("/api/photos?" + p);
 }
-const tekenFotos = (vanaf = 0) => { tekenRaster($("#photoGrid"), ph.items, { vanaf, esc, stip: features.omgevingen.stipVan, leeg: ph.filter === "trash" ? "De prullenbak is leeg." : ph.album && !ph.filter && !features.photos.search() ? "Dit album is nog leeg." : features.photos.search() ? "Niets gevonden." : "Nog geen foto's. Upload er een paar of importeer je Google Foto's." }); features.fotoselectie.teken(); };
+const tekenFotos = (vanaf = 0) => { kiezer.toon(beeld.nu()); tekenRaster($("#photoGrid"), ph.items, { ...features.fotogedrag.alles(), vorm: beeld.nu(), vanaf, esc, stip: features.omgevingen.stipVan, leeg: ph.filter === "trash" ? "De prullenbak is leeg." : ph.album && !ph.filter && !features.photos.search() ? "Dit album is nog leeg." : features.photos.search() ? "Niets gevonden." : "Nog geen foto's. Upload er een paar of importeer je Google Foto's." }); features.fotoselectie.teken(); };
+
+/** Een andere weergave: wat er al is blijft staan, en je blijft kijken waar je was. */
+function andersBekijken(w) { if (!w || w === beeld.nu()) return; beeld.kies(w); tekenFotos(); if (!ph.done && onderInBeeld()) loadPhotos().catch(() => {}); }
+/** Iets gewijzigd bij Hoe Foto's werkt. */
+export function fotoKeuze(w) { if ("weergave" in w) beeld.opnieuw(); if (loaded.fotos && !ph.loading) tekenFotos(); }
 
 export async function loadPhotos(reset = false) {
   if (!reset && (ph.loading || ph.done)) return;
@@ -31,9 +42,9 @@ export async function loadPhotos(reset = false) {
   ph.loading = true; clearTimeout(straks);
   if (reset) { features.fotoselectie.stop(); ph.items = []; ph.done = false; $("#photoGrid").innerHTML = ""; }
   try {
-    const rows = await haalFotos(ph.items.at(-1));
+    const vraag = perKeer(), rows = await haalFotos(ph.items.at(-1), vraag);
     if (beurt !== fotoBeurt) return; // intussen een ander filter gekozen
-    ph.done = rows.length < 150;
+    ph.done = rows.length < vraag;
     const vanaf = ph.items.length; ph.items.push(...rows);
     tekenFotos(vanaf); gelukt = true;
   } catch (err) {
@@ -129,6 +140,8 @@ export async function initPhotos() {
     if (b === "terug") showAlbum(null); else if (b === "erbij") features.gezin.pick(ph.album); else if (b === "delen") features.gezin.shareAlbum(ph.album); else features.gezin.album(ph.album);
   };
   $("#uploadInput").onchange = (e) => uploadFiles(e.target.files);
+  volgVorm($("#photoGrid")); knijpen($("#photoGrid"), (stap) => andersBekijken(ernaast(beeld.nu(), stap)));
+  $("#fotoWeergave").onclick = () => kiezer.kies(beeld.nu(), andersBekijken);
   $("#photoGrid").onclick = (e) => { const t = e.target.closest(".ph"); if (features.fotoselectie.tik(e)) return; if (t) { ph.lijst = ph.items; showPhoto(Number(t.dataset.i)); } };
   new IntersectionObserver((en) => { if (en[0].isIntersecting) loadPhotos(); }, { root: $("#tab-fotos"), rootMargin: "800px" }).observe($("#photoSentinel"));
   // Slepen & neerzetten
@@ -139,6 +152,7 @@ export async function initPhotos() {
 
 /** De knoppen op dit scherm; app.js roept dit één keer aan. */
 export function startFotos() {
+  kiezer = maakWeergavekiezer({ knop: $("#fotoWeergave"), id: "fotoWeergaveDlg", weergaven: WEERGAVEN, meer: { href: "#instellingen/fotogedrag", tekst: "Hoe Foto's werkt" } }); kiezer.toon("maanden");
   // De knoppen van het fotovenster: ook nodig als je een foto opent vanuit zoeken.
   $("#pvPrev").onclick = () => showPhoto(ph.index - 1);
   $("#pvNext").onclick = () => showPhoto(ph.index + 1);

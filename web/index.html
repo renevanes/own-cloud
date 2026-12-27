@@ -26,6 +26,9 @@
   <link rel="stylesheet" href="shared/praten.css">
   <link rel="stylesheet" href="shared/lezen.css">
   <link rel="stylesheet" href="shared/mailgedrag.css">
+  <link rel="stylesheet" href="shared/weergavekiezer.css">
+  <link rel="stylesheet" href="shared/bestanden.css">
+  <link rel="stylesheet" href="shared/fotoraster.css">
   <link rel="stylesheet" href="shared/bewerken.css">
   <link rel="stylesheet" href="shared/pdflezer.css">
   <link rel="stylesheet" href="shared/contacten.css">
@@ -211,6 +214,7 @@
         </select>
         <button type="button" id="albumButton" class="ghost"><i data-icoon="foto"></i>Albums</button>
         </div>
+        <button type="button" id="fotoWeergave" class="ghost weergave-knop"></button>
         <button type="button" id="fotoKies" class="ghost icoonknop" aria-label="Foto's selecteren"><i data-icoon="taken"></i></button>
         <label class="primary upload" id="photoUpload"><i data-icoon="upload"></i><span>Uploaden</span><input type="file" id="uploadInput" multiple accept="image/*,video/*" hidden></label>
       </div>
@@ -235,8 +239,9 @@
         <label class="primary upload" id="filesUpload"><i data-icoon="upload"></i><span>Uploaden</span><input type="file" id="filesInput" multiple hidden aria-label="Bestanden uploaden"></label>
       </div>
       <div class="files-tools">
-        <input type="search" id="filesSearch" placeholder="Zoeken in bestanden" aria-label="Zoeken in bestanden">
-        <select id="filesSort" aria-label="Volgorde"><option value="naam">Op naam</option><option value="nieuw">Nieuwste eerst</option><option value="groot">Grootste eerst</option></select>
+        <input type="search" id="filesSearch" placeholder="Zoeken" aria-label="Zoeken in bestanden">
+        <select id="filesSort" aria-label="Volgorde"><option value="naam">Op naam</option><option value="naam-af">Van Z naar A</option><option value="nieuw">Nieuwste eerst</option><option value="oud">Oudste eerst</option><option value="groot">Grootste eerst</option><option value="klein">Kleinste eerst</option><option value="soort">Op soort</option></select>
+        <button type="button" id="filesWeergave" class="ghost weergave-knop"></button>
       </div>
       <nav id="filesPath" class="files-path" aria-label="Waar je bent"></nav>
       <p id="filesNote" class="muted" hidden></p>

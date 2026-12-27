@@ -1,37 +1,50 @@
 import { icoon } from "/shared/iconen.js";
+import { kopVan, WEERGAVEN } from "./fotoweergave.js";
 
 /** Het rondje om te kiezen; fotoselectie.js doet de rest. */
 const VINK = `<i class="ph-vink" aria-hidden="true">${icoon("vink")}</i>`;
-const maanden = new Map();
-/** De naam van de maand. Per maand één keer maken: dat is traag, en er staan er zo duizenden in het raster. */
-const maand = (ms) => { const d = new Date(ms), k = d.getFullYear() * 12 + d.getMonth(); return maanden.get(k) ?? maanden.set(k, d.toLocaleDateString("nl-NL", { month: "long", year: "numeric" })).get(k); };
+const dag = (ms) => new Date(ms).toLocaleDateString("nl-NL", { day: "numeric", month: "short", year: "numeric" });
 
 /**
- * Het fotoraster, met een kop per maand. Wat er al stond blijft staan (de kleine foto's worden dus niet opnieuw
+ * Het fotoraster, met een kop per dag, maand of jaar. Wat er al stond blijft staan (de kleine foto's worden dus niet opnieuw
  * opgehaald) en komt er boven je iets bij, dan blijf je kijken waar je was. `vanaf`: tot daar staat alles er al precies zo, er komt
- * alleen onderaan iets bij.
+ * alleen onderaan iets bij. `vorm`: een van WEERGAVEN, met de keuzes uit fotogedrag.js: `kopjes`, `rand` en `opfoto`.
  */
-export function tekenRaster(raster, fotos, { esc, leeg, stip = () => "", vanaf = 0 }) {
-  if (!fotos.length) { raster.innerHTML = `<p class="muted">${esc(leeg)}</p>`; return; }
+export function tekenRaster(raster, fotos, { esc, leeg, stip = () => "", vanaf = 0, vorm = "maanden", kopjes = "passend", rand = "rond", opfoto = "tekens" }) {
+  const klas = () => { raster.dataset.vorm = vorm; raster.classList.toggle("strak", rand === "strak"); };
+  if (!fotos.length) { klas(); raster.innerHTML = `<p class="muted">${esc(leeg)}</p>`; return; }
+  const groep = kopjes === "passend" ? WEERGAVEN[vorm].groep : kopjes, tekst = (f) => (vorm === "jaren" ? "" : opfoto === "datum" ? dag(f.taken_at) : opfoto === "naam" ? f.description || f.filename : "");
   const oud = new Map(vanaf ? [] : [...raster.children].filter((el) => el.sleutel).map((el) => [el.sleutel, el])), nieuw = [];
   const neem = (sleutel, maak) => { const el = oud.get(sleutel) ?? maak(); el.sleutel = sleutel; nieuw.push(el); return el; };
-  let vorige = vanaf ? maand(fotos[vanaf - 1].taken_at) : "";
+  let vorige = vanaf ? kopVan(fotos[vanaf - 1].taken_at, groep) : "";
   fotos.slice(vanaf).forEach((f, n) => {
-    const m = maand(f.taken_at);
-    if (m !== vorige) neem(`maand ${vorige = m}`, () => { const h = document.createElement("h3"); h.textContent = m; h.insertAdjacentHTML("beforeend", VINK); return h; });
-    neem([f.id, f.has_thumb, f.is_video, f.is_favorite, f.bewerkt, stip(f.omgeving)].join(), () => {
-      const el = document.createElement("div"); el.className = "ph";
+    const m = kopVan(f.taken_at, groep);
+    if (m !== vorige) {
+      // Bij hele foto's vult dit de rest van de laatste regel, anders worden die foto's opgeblazen.
+      if (vorm === "heel" && vorige) neem(`vul ${vorige}`, () => { const v = document.createElement("i"); v.className = "vul"; return v; });
+      neem(`kop ${vorige = m}`, () => { const h = document.createElement("h3"); h.textContent = m; h.insertAdjacentHTML("beforeend", VINK); return h; });
+    }
+    neem([f.id, f.has_thumb, f.is_video, f.is_favorite, f.bewerkt, stip(f.omgeving), opfoto === "niets", tekst(f)].join(), () => {
+      const el = document.createElement("div"), onder = tekst(f); el.className = "ph"; el.style.setProperty("--vorm", Math.min(3, Math.max(0.4, f.width && f.height ? f.width / f.height : 1)).toFixed(3));
       el.innerHTML = `${f.has_thumb ? `<img loading="lazy" src="/api/photos/${f.id}/thumb${f.bewerkt ? `?v=${f.bewerkt}` : ""}" alt="">` : `<div class="muted" style="padding:8px;font-size:12px">${esc(f.filename)}</div>`}
-      <span class="badge">${stip(f.omgeving)}${f.is_video ? icoon("speel", "klein vol") : ""}${f.is_favorite ? icoon("ster", "klein vol") : ""}</span>${VINK}`;
+      ${onder ? `<span class="ph-tekst">${esc(onder)}</span>` : ""}<span class="badge">${opfoto === "niets" ? "" : `${stip(f.omgeving)}${f.is_video ? icoon("speel", "klein vol") : ""}${f.is_favorite ? icoon("ster", "klein vol") : ""}`}</span>${VINK}`;
       return el;
     }).dataset.i = vanaf + n;
   });
   if (vanaf) return raster.append(...nieuw);
   const blijft = new Set(nieuw), scherm = raster.closest(".tab"), boven = scherm.getBoundingClientRect().top;
-  // Bovenaan wil je het nieuwste juist zien; anders houden we de eerste foto in beeld op zijn plek.
-  const anker = scherm.scrollTop > 80 ? [...raster.children].find((el) => blijft.has(el) && el.getBoundingClientRect().bottom > boven) : null, was = anker?.getBoundingClientRect().top;
+  // Bovenaan wil je het nieuwste juist zien; anders houden we de eerste foto in beeld op zijn plek. Een kop telt niet mee: die blijft bovenaan hangen.
+  const anker = scherm.scrollTop > 80 ? [...raster.children].find((el) => el.tagName !== "H3" && blijft.has(el) && el.getBoundingClientRect().bottom > boven) : null, was = anker?.getBoundingClientRect().top;
+  klas();
   for (const el of [...raster.childNodes]) if (!blijft.has(el)) el.remove();
   let hier = raster.firstChild;
   for (const el of nieuw) if (el === hier) hier = hier.nextSibling; else raster.insertBefore(el, hier);
   if (anker) scherm.scrollTop += anker.getBoundingClientRect().top - was;
+}
+/** Een bewerkte foto heeft een andere vorm dan het origineel: bij hele foto's nemen we die over zodra hij er is. */
+export function volgVorm(raster) {
+  raster.addEventListener("load", (e) => {
+    const el = e.target.closest?.(".ph"), w = e.target.naturalWidth / e.target.naturalHeight; if (!el || !w) return;
+    if (Math.abs(w - Number(el.style.getPropertyValue("--vorm"))) > 0.03 && w > 0.4 && w < 3) el.style.setProperty("--vorm", w.toFixed(3));
+  }, true);
 }

@@ -1,0 +1,4 @@
+/* De knop die zegt welke weergave je ziet, en het venster met de andere (weergavekiezer.js). */
+.weergave-knop { white-space: nowrap; } .weergave-knop .neer { display: block; width: 16px; height: 16px; transform: rotate(90deg); color: var(--muted); }
+.weergave-dlg > .row { margin-top: 10px; } .weergave-dlg .meer-row { min-height: 48px; padding-block: 5px; } .weergave-dlg .meer-row[aria-current] { background: var(--accent-soft); } .weergave-dlg .meer-row > .nu { color: var(--accent); }
+@media (max-width: 900px) { .weergave-knop > .ic:first-child { display: none; } .weergave-knop { gap: 2px; } }

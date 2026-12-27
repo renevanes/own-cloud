@@ -235,5 +235,9 @@
  "Ga naar <a>privacy.apple.com</a>, log in en vraag een kopie van je gegevens aan. Vink alleen <b>iCloud-foto's</b> aan en kies <b>10 GB</b> per bestand.": "Go to <a>privacy.apple.com</a>, sign in and request a copy of your data. Tick only <b>iCloud Photos</b> and choose <b>10 GB</b> per file.",
  "Apple mailt je als alles klaarstaat. Dat duurt vaak een paar dagen.": "Apple emails you when everything is ready. That often takes a few days.",
  "Download alle zip-bestanden en kies ze hieronder allemaal tegelijk. Datums, albums en favorieten komen mee.": "Download all zip files and choose them all at once below. Dates, albums and favourites come along.",
- "Kies je zip-bestanden": "Choose your zip files"
+ "Kies je zip-bestanden": "Choose your zip files",
+ "Van Z naar A": "Z to A",
+ "Oudste eerst": "Oldest first",
+ "Kleinste eerst": "Smallest first",
+ "Op soort": "By type"
 }

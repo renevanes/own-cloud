@@ -1,7 +1,9 @@
 import { veegVlak } from "./gebaren.js";
 import { vergrootFoto } from "/shared/vergroten.js";
 import { icoon } from "/shared/iconen.js";
-import { bytes, datumTijd } from "/shared/weergave.js";
+import { bestandRij, dag, kolomKoppen, soortVan, WEERGAVEN } from "./bestandrijen.js";
+import { maakWeergavekiezer } from "/shared/weergavekiezer.js";
+import { weergaveVan } from "/shared/weergavevan.js";
 import { phoneScreen } from "./fold.js";
 import { createDelen } from "./delen.js";
 import { openComputer } from "./computer.js";
@@ -18,22 +20,27 @@ import { createElders } from "./elders.js";
 import { schermHoogte } from "/shared/schermhoogte.js";
 
 /** Bestanden: mappen en documenten in je cloud (src/bestanden), en wat bij een andere dienst blijft staan (elders.js). De map waarin je bent staat in het adres: #bestanden/12. */
-export function createBestanden({ api, esc, me, offline, mailen, akkoord, bijlage, foto, afdrukken, omgevingen, kiesMap }) {
+export function createBestanden({ api, esc, me, offline, mailen, akkoord, bijlage, foto, afdrukken, omgevingen, kiesMap, gedrag }) {
   const $ = (s, el = document) => el.querySelector(s), tab = $("#tab-bestanden"), list = $("#fileList"), pager = $("#filesPager"), busy = $("#filesBusy"), note = $("#filesNote");
   const st = { map: null, /** ergens anders: { bron, map } */ daar: null, trash: false, shared: false, from: null, invites: [], count: 0, q: "", page: 0, total: 0, items: [], path: [], days: 30 };
   let turn = 0, zoekDaar = "";
 
   // Telefoon: precies zoveel regels als er op het scherm passen, daarna een volgende bladzijde. Computer: een lange lijst mag.
-  const perPage = () => (phoneScreen() ? Math.min(12, Math.max(4, Math.floor((schermHoogte() - 340) / 58))) : 100);
+  const beeld = weergaveVan({ id: "bestanden", weergaven: WEERGAVEN, standaard: "lijst", vast: () => gedrag().weergave() });
+  const PAST = { lijst: [58, 12], compact: [47, 16], details: [84, 12] };
+  function perPage() {
+    if (!phoneScreen()) return 100;
+    const hoog = schermHoogte() - 340, vorm = beeld.nu();
+    if (vorm === "tegels") return Math.max(2, Math.floor(hoog / 142)) * Math.max(2, Math.floor((tab.clientWidth - 20) / 112)); // de maten in shared/bestanden.css
+    return Math.min(PAST[vorm][1], Math.max(4, Math.floor(hoog / PAST[vorm][0])));
+  }
   const url = (f, download) => f.data ? uitgepakt.adres(f) : f.adres ? f.adres + (download ? (f.adres.includes("?") ? "&" : "?") + "download=1" : "") : `/api/bestanden/${f.id}/inhoud/${encodeURIComponent(f.naam)}${download ? "?download=1" : ""}`;
-  const kind = (f) => (f.isMap ? "map" : /^image/.test(f.soort) ? "foto" : /^video/.test(f.soort) ? "film" : /^audio/.test(f.soort) ? "geluid" : /\.(zip|rar|7z|tar|gz)$/i.test(f.naam) ? "archief" : /\.(pdf|docx?|odt|txt|md|rtf|pages)$/i.test(f.naam) ? "tekst" : "bestand");
-  const day = (ms) => new Date(ms).toLocaleDateString("nl-NL", { day: "numeric", month: "short", year: "numeric" });
-  const size = (n) => (n < 1000 ? `${n} byte${n === 1 ? "" : "s"}` : bytes(n));
+  const kind = (f) => soortVan(f)[0];
   const go = (map) => { const to = "#bestanden" + (map ? "/" + map : ""); if (location.hash === to) show(map); else location.hash = to; };
   const say = (text) => { note.hidden = !text; note.textContent = text ?? ""; };
 
   async function load() {
-    const mine = ++turn, p = new URLSearchParams({ sorteer: $("#filesSort").value, aantal: perPage(), vanaf: st.page * perPage() });
+    const mine = ++turn, p = new URLSearchParams({ sorteer: $("#filesSort").value, aantal: perPage(), vanaf: st.page * perPage(), ...(gedrag().is("mappen", "tussen") ? { tussen: "1" } : {}) });
     if (st.trash) p.set("prullenbak", "1"); else if (st.q) p.set("q", st.q); else if (st.map) p.set("map", st.map);
     let r, rijen = "";
     try {
@@ -67,9 +74,10 @@ export function createBestanden({ api, esc, me, offline, mailen, akkoord, bijlag
     if (st.uitleg) { note.hidden = false; note.innerHTML = st.uitleg; }
     const extra = top && !st.page && st.count ? `<li><button type="button" class="file-row" data-shared><span class="tegel map">${icoon("personen")}</span><span class="grow"><b>Gedeeld met mij</b><small>Van anderen in je cloud</small></span></button></li>`
       : st.invites.map((v) => `<li class="deel-rij"><span class="grow"><b>${esc(v.naam)}</b><small>${esc(v.eigenaar)} wil dit met je delen</small></span><button type="button" class="ghost" data-nee="${esc(v.id)}">Nee</button><button type="button" class="primary" data-ja="${esc(v.id)}">Aannemen</button></li>`).join(""), nog = extra + (st.page ? "" : st.rijen ?? "");
-    list.innerHTML = nog + (st.items.map((f, i) => `<li><button type="button" class="file-row" data-open="${i}"><span class="tegel${f.isMap ? " map" : ""}">${icoon(kind(f))}</span><span class="grow"><b>${omgevingen().stipVan(f.omgeving)}${esc(f.naam)}</b><small>${
-      [st.trash ? `weggegooid ${day(f.weg)}` : f.isMap ? "Map" : f.dicht ? "Alleen daar te openen" : f.elders && !f.grootte ? "" : size(f.grootte), !st.trash && !f.isMap ? day(f.gewijzigd) : "", f.eigenaar ? `van ${esc(f.eigenaar)}` : "", f.gedeeld ? "gedeeld" : "", st.q && !st.offline ? "in " + esc(f.in || "Bestanden") : "", offline.has(f.id) && !st.offline ? "offline bewaard" : ""].filter(Boolean).join(" · ")}</small></span></button>
-      <button type="button" class="ghost icoonknop" data-more="${i}" aria-label="Meer voor ${esc(f.naam)}">${icoon("puntjes")}</button></li>`).join("")
+    const vorm = beeld.nu(), o = { vorm, beeld: !st.offline && gedrag().is("voorbeeld", "ja"), regel: gedrag().alles().regel, weg: st.trash };
+    kiezer.toon(vorm); list.dataset.vorm = vorm;
+    list.innerHTML = nog + (st.items.length && vorm === "details" && !phoneScreen() && !st.trash && !st.shared ? kolomKoppen($("#filesSort").value) : "") + (st.items.map((f, i) => bestandRij(f, i, esc, { ...o, stip: omgevingen().stipVan(f.omgeving),
+      extra: [f.eigenaar ? `van ${esc(f.eigenaar)}` : "", f.gedeeld ? "gedeeld" : "", st.q && !st.offline ? "in " + esc(f.in || "Bestanden") : "", offline.has(f.id) && !st.offline ? "offline bewaard" : ""].filter(Boolean) })).join("")
       || (st.rijen && (st.q || st.daar) ? "" : `<li class="files-empty">${icoon(st.trash ? "prullenbak" : st.q ? "zoek" : "map")}${st.trash ? "De prullenbak is leeg." : st.shared ? "Er is nu niets met je gedeeld." : st.q ? "Niets gevonden." : st.map || st.daar ? "Deze map is leeg." : `Nog geen bestanden. Tik op Uploaden${phoneScreen() ? "" : " of sleep ze hierheen"}.`}</li>`));
     if (st.invites.length && !st.items.length) $(".files-empty", list)?.remove();
     const pages = Math.ceil(st.total / perPage());
@@ -285,6 +293,13 @@ export function createBestanden({ api, esc, me, offline, mailen, akkoord, bijlag
 
   // ───────── Knoppen ─────────
 
+  const kiezer = maakWeergavekiezer({ knop: $("#filesWeergave"), id: "filesWeergaveDlg", weergaven: WEERGAVEN, meer: { href: "#instellingen/bestandengedrag", tekst: "Hoe Bestanden werkt" } });
+  $("#filesWeergave").onclick = () => kiezer.kies(beeld.nu(), (w) => { beeld.kies(w); st.page = 0; load(); });
+  /** Je volgorde van Hoe Bestanden werkt, tot je op het scherm zelf iets anders kiest. */
+  let volgorde = null; const zetVolgorde = () => { const s = gedrag().alles().sorteer; if (s !== volgorde) $("#filesSort").value = volgorde = s; };
+  // Lukt een klein voorbeeld niet, dan het icoon. Een fout bij een plaatje borrelt niet op, dus hier al bij het afdalen.
+  list.addEventListener("error", (e) => { const t = e.target.closest?.(".tegel.beeld"); if (t) { t.className = "tegel tint"; t.style.setProperty("--tint", soortVan(st.items[t.closest("[data-open]").dataset.open])[1]); t.innerHTML = icoon("foto"); } }, true);
+
   $("#filesInput").onchange = (e) => { upload(e.target.files); e.target.value = ""; };
   $("#filesNew").onclick = () => { ask("Nieuw", "Naam", "", "Maken", async (naam) => { const f = await bewerken.maak(dialog, naam, st.map); if (f) queueMicrotask(() => view(f, true)); }); bewerken.kies(dialog); };
   let vraagt = null; // een ander onderdeel vroeg om een scan in zijn eigen map
@@ -303,6 +318,7 @@ export function createBestanden({ api, esc, me, offline, mailen, akkoord, bijlag
   let timer; $("#filesSearch").oninput = (e) => { clearTimeout(timer); timer = setTimeout(() => { st.q = e.target.value.trim(); st.page = 0; load(); }, 250); };
   pager.onclick = (e) => { const b = e.target.closest("[data-blad]"); if (b) { st.page += Number(b.dataset.blad); load(); } };
   list.onclick = async (e) => {
+    const op = e.target.closest("[data-sorteer]")?.dataset.sorteer; if (op) { $("#filesSort").value = op; st.page = 0; return load(); }
     if (e.target.closest("[data-shared]")) return go("gedeeld");
     const naar = e.target.closest("[data-elders]")?.dataset.elders; if (naar) { zoekDaar = st.q; return go(naar); }
     const answer = e.target.closest("[data-ja],[data-nee]")?.dataset;
@@ -314,13 +330,16 @@ export function createBestanden({ api, esc, me, offline, mailen, akkoord, bijlag
 
   /** sub = map-nummer, "prullenbak", "gedeeld", een plek bij een andere dienst (elders.js) of leeg. */
   function show(sub) {
-    const trash = sub === "prullenbak", shared = sub === "gedeeld", map = Number(sub) || null, plek = daar.lees(sub), q = plek ? zoekDaar : ""; zoekDaar = "";
+    const trash = sub === "prullenbak", shared = sub === "gedeeld", map = Number(sub) || null, plek = daar.lees(sub), q = plek ? zoekDaar : ""; zoekDaar = ""; zetVolgorde();
     if (trash !== st.trash || shared !== st.shared || map !== st.map || JSON.stringify(plek) !== JSON.stringify(st.daar)) { st.page = 0; st.path = []; list.innerHTML = ""; }
     Object.assign(st, { trash, shared, map, daar: plek, q }); $("#filesSearch").value = q;
     return load();
   }
-  return { show, view, ververs: load, scan(map, klaar) { vraagt = { map, klaar }; scannen.open(); } };
+  return { show, view, ververs: load,
+    /** Er is iets gekozen bij Hoe Bestanden werkt. */
+    keuze(w) { if ("weergave" in w) beeld.opnieuw(); st.page = 0; if (!tab.hidden) { zetVolgorde(); load(); } },
+    scan(map, klaar) { vraagt = { map, klaar }; scannen.open(); } };
 }
 
 /** Hoe dit onderdeel in de app komt: zie index.js. */
-export const onderdeel = { maak: (c, delen) => createBestanden({ ...c, omgevingen: () => delen.omgevingen, kiesMap: (o) => delen.bijlagen.kiesMap(o), offline: delen.offline.files, mailen: (f) => delen.bijlagen.mailen([f]), akkoord: async (f) => (await delen.uitbreidingen.laad("team")).vraagAkkoord(f), bijlage: (f) => delen.bijlagen.acties(f), afdrukken: (...a) => delen.afdrukken.print(...a), foto: (f, klaar) => delen.fotobewerken.openBestand(f, klaar) }) };
+export const onderdeel = { maak: (c, delen) => createBestanden({ ...c, omgevingen: () => delen.omgevingen, gedrag: () => delen.bestandengedrag, kiesMap: (o) => delen.bijlagen.kiesMap(o), offline: delen.offline.files, mailen: (f) => delen.bijlagen.mailen([f]), akkoord: async (f) => (await delen.uitbreidingen.laad("team")).vraagAkkoord(f), bijlage: (f) => delen.bijlagen.acties(f), afdrukken: (...a) => delen.afdrukken.print(...a), foto: (f, klaar) => delen.fotobewerken.openBestand(f, klaar) }) };
