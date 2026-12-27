@@ -1,8 +1,12 @@
 {
-  "Abonnementen": "Subscriptions",
-  "Iets met een abonnement": "Something about a subscription",
-  "Als een vaste factuur uitblijft, of duurder is dan de vorige keer.": "When a regular invoice is missing, or costs more than last time.",
-  "Er ontbreekt een vaste factuur": "A regular invoice is missing",
-  "Een vaste factuur is duurder": "A regular invoice went up",
-  "Deze leverancier bestaat niet meer": "This supplier no longer exists"
+ "Abonnementen": "Subscriptions",
+ "Iets met een abonnement": "Something about a subscription",
+ "Als een vaste factuur uitblijft, of duurder is dan de vorige keer.": "When a regular invoice is missing, or costs more than last time.",
+ "Er ontbreekt een vaste factuur": "A regular invoice is missing",
+ "Een vaste factuur is duurder": "A regular invoice went up",
+ "Deze leverancier bestaat niet meer": "This supplier no longer exists",
+ "Kijk op de factuur waarom het bedrag hoger is.": "Look at the invoice to see why the amount is higher.",
+ "Klopt het niet met wat je afsprak? Neem dan contact op met de leverancier.": "Does it not match what you agreed? Then contact the supplier.",
+ "Kijk of de factuur in je mail zit, of haal hem op bij de leverancier.": "Check whether the invoice is in your mail, or get it from the supplier.",
+ "Opgezegd? Zeg dat dan bij Abonnementen, dan hoor je er niets meer over.": "Cancelled it? Then say so under Subscriptions, and you won't hear about it again."
 }

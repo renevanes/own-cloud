@@ -16,8 +16,8 @@ import { OWNER_ID } from "../users.js";
 import { beslissers, collegas, DEEL, fout, leidt, magBeslissen, mensen, naam, teamAan } from "./mensen.js";
 import { vrijeDag } from "./vrijedagen.js";
 
-registreerSoort({ id: "team.verlofvraag", onderdeel: "team", deel: DEEL, naam: "Iemand vraagt verlof aan of is ziek", uitleg: "Als jij daarover beslist." });
-registreerSoort({ id: "team.verlof", onderdeel: "team", deel: DEEL, naam: "Antwoord op je verlofaanvraag", uitleg: "Goedgekeurd of afgewezen." });
+registreerSoort({ id: "team.verlofvraag", onderdeel: "team", deel: DEEL, naam: "Iemand vraagt verlof aan of is ziek", uitleg: "Als jij daarover beslist.", direct: true });
+registreerSoort({ id: "team.verlof", onderdeel: "team", deel: DEEL, naam: "Antwoord op je verlofaanvraag", uitleg: "Goedgekeurd of afgewezen.", direct: true });
 
 const DAG = 864e5, SOORTEN = ["verlof", "ziek"] as const;
 export interface Afwezig { id: number; user_id: number; soort: (typeof SOORTEN)[number]; van: string; tot: string; half: number; notitie: string; stand: "gevraagd" | "goed" | "nee"; door: number | null; reden: string; created: number }

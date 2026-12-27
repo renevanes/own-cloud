@@ -39,7 +39,7 @@ import { blocked as bestandenDicht, getFile, type FileRow } from "../bestanden/b
 export { INKOOP_FEATURE };
 registreerVertrek({ id: "inkoop", naam: "Inkomende facturen", tabellen: ["inkoop", "inkoop_gezien", "leveranciers", "bewaard"] });
 registreerVertrek({ id: "inkoop-eigen", naam: "Wat geleerd is over inkomende facturen", eigen: true, tabellen: ["inkoop_leer"], wissen: (wie) => { db.prepare("DELETE FROM settings WHERE key = ?").run(`inkoop:${wie}`); } });
-registreerSoort({ id: "werk.inkoop", onderdeel: "werk", naam: "Nieuwe factuur van een leverancier", uitleg: "Als er in je mail of in de map Binnen een factuur staat om na te kijken.", standaard: { telefoon: false, belang: "stil" } });
+registreerSoort({ id: "werk.inkoop", onderdeel: "werk", naam: "Nieuwe factuur van een leverancier", uitleg: "Als er in je mail of in de map Binnen een factuur staat om na te kijken.", standaard: { telefoon: false, belang: "stil" }, direct: true });
 
 export interface Rij {
   id: string; user_id: number; soort: "mail" | "bestand"; ding: number; message_id: number | null; xml: number | null; file_id: number | null; naam: string; status: "nieuw" | "goed" | "geen" | "over"; leverancier_id: string | null; leverancier: string;

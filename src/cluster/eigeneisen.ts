@@ -4,7 +4,8 @@
  *
  * Gemeten op 26-12-2026: een server met gegevens gebruikt in rust, met een lege cloud, ongeveer 210 MB geheugen en een scheidsrechter 110 MB.
  * De download is 440 MB, zonder de webserver 400 MB. Foto's verwerken en back-ups vragen op piekmomenten veel meer; daarom is 2 GB het minimum,
- * net als bij de servers die je cloud zelf bij een aanbieder maakt.
+ * net als bij de servers die je cloud zelf bij een aanbieder maakt. Intel, AMD en ARM hebben dezelfde eisen; wat er op een Raspberry Pi niet kan,
+ * staat in src/processor.ts.
  */
 export type EigenRol = "hoofd" | "reserve" | "getuige";
 export const ROLLEN: EigenRol[] = ["hoofd", "reserve", "getuige"];

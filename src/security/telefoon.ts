@@ -31,7 +31,7 @@ export const VRAAG_MS = 3 * 60_000;
 export const MAX_OPEN = 3, MAX_VREEMD = 5;
 const MAX_VRAGEN = 2000;
 
-registreerSoort({ id: "veilig.goedkeuren", onderdeel: "cloud", naam: "Inloggen goedkeuren", uitleg: "Iemand wil inloggen op je cloud en vraagt om goedkeuring op je telefoon.", standaard: { belang: "dringend", altijd: true, computer: false, lijst: false } });
+registreerSoort({ id: "veilig.goedkeuren", onderdeel: "cloud", naam: "Inloggen goedkeuren", uitleg: "Iemand wil inloggen op je cloud en vraagt om goedkeuring op je telefoon.", standaard: { belang: "dringend", altijd: true, computer: false, lijst: false }, direct: true });
 
 interface Vraag {
   id: string; geheim: Buffer; getal: string; userId: number; wie: string; echt: boolean; ip: string; ua: string; at: number; tot: number;

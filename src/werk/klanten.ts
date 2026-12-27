@@ -182,7 +182,8 @@ export function laatsteContact(me: number, klanten: KlantRij[], nu = Date.now())
   return uit;
 }
 
-registreerSoort({ id: "werk.contact", onderdeel: "werk", naam: "Lang geen contact met een klant", uitleg: "Als je bij een klant koos na hoeveel dagen je het wilt weten.", standaard: { belang: "stil" } });
+registreerSoort({ id: "werk.contact", onderdeel: "werk", naam: "Lang geen contact met een klant", uitleg: "Als je bij een klant koos na hoeveel dagen je het wilt weten.", standaard: { belang: "stil" },
+  doen: ["Bel of mail je klant en schrijf het op bij de klant. Dan begint het tellen opnieuw.", "Komt dit te vaak? Kies bij de klant een langere tijd."], knop: "Naar de klant" });
 /** Eén keer per dag per persoon; dezelfde stilte geeft nooit een tweede melding. */
 const gekeken = new Map<number, number>();
 export function contactRonde(nu = Date.now()) {

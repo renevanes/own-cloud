@@ -12,5 +12,8 @@
  "De scan is nog niet beschikbaar": "The scan is not available yet",
  "De tekst in een scan is niet herkend": "The text in a scan was not recognised",
  "{0} staat wel in Bestanden. Je vindt hem alleen op zijn naam.": "{0} is in Files. You can only find it by its name.",
- "tekst lezen in een scan": "reading text in a scan"
+ "tekst lezen in een scan": "reading text in a scan",
+ "Geef de scan een duidelijke naam, dan vind je hem terug.": "Give the scan a clear name, so you can find it again.",
+ "Wil je op de tekst kunnen zoeken? Scan hem dan opnieuw, recht en met genoeg licht.": "Want to search the text? Then scan it again, straight and with enough light.",
+ "Naar de map": "Go to the folder"
 }

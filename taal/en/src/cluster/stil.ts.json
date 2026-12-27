@@ -23,5 +23,16 @@
  "Als hij een paar minuten geen antwoord geeft. Je cloud probeert het zelf op te lossen, en je leest het als hij weer werkt.": "When it hasn't answered for a few minutes. Your cloud tries to fix it by itself, and you'll read it when it works again.",
  "Je cloud werkt gewoon door. Duurt het langer dan {0} minuten, dan vraagt hij of hij deze server opnieuw mag starten.": "Your cloud keeps working. If it takes longer than {0} minutes, it asks whether it may restart this server.",
  "Je cloud werkt gewoon door. Duurt het langer dan {0} minuten, dan start hij deze server zelf opnieuw. Er wordt niets gewist.": "Your cloud keeps working. If it takes longer than {0} minutes, it restarts this server by itself. Nothing is erased.",
- "Hij geeft al langer dan {0} minuten geen antwoord. Er wordt niets gewist.": "It hasn't answered for more than {0} minutes. Nothing is erased."
+ "Hij geeft al langer dan {0} minuten geen antwoord. Er wordt niets gewist.": "It hasn't answered for more than {0} minutes. Nothing is erased.",
+ "Je hoeft niets te doen.": "You don't have to do anything.",
+ "Valt deze server vaker weg? Kijk dan bij Servers of je hem beter kunt vervangen.": "Does this server drop out more often? Then check under Servers whether it is better to replace it.",
+ "Geef deze server een grotere schijf bij de aanbieder, of vervang hem door een grotere.": "Give this server a larger disk at the provider, or replace it with a larger one.",
+ "Daarna haalt hij zelf je gegevens terug. Je hoeft niets opnieuw te starten.": "After that it fetches your data by itself. You don't have to restart anything.",
+ "Kijk bij Bewaking of het werkgeheugen of de processor bijna vol zit.": "Check under Monitoring whether the memory or the processor is almost full.",
+ "Zet dan zwaar werk stil bij Op de achtergrond, of neem een grotere server.": "If so, pause heavy work under In the background, or get a larger server.",
+ "Wacht eerst even. Je cloud laat het weten zodra de server weer werkt.": "Wait a little first. Your cloud lets you know as soon as the server works again.",
+ "Duurt het langer dan een uur? Kijk bij de aanbieder of de server aanstaat en of er genoeg tegoed is.": "Does it take longer than an hour? Check with the provider whether the server is on and whether there is enough credit.",
+ "Deze server doet nog niet mee.": "This server is not taking part yet.",
+ "Naar Bewaking": "Go to Monitoring",
+ "Dit is voorbij.": "This is over."
 }

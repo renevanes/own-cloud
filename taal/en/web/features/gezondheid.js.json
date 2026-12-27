@@ -23,5 +23,20 @@
  "Mailadres invullen": "Enter email address",
  "Bericht als er iets misgaat": "Message when something goes wrong",
  "Naar Bestanden": "Go to Files",
- "Kopie thuis bekijken": "View home copy"
+ "Kopie thuis bekijken": "View home copy",
+ "Je cloud blijft het zelf proberen. Duurt het langer dan een dag? Kijk bij de aanbieder of er genoeg tegoed is en of de sleutel nog geldt.": "Your cloud keeps trying by itself. Does it take longer than a day? Check with the provider whether there is enough credit and whether the key is still valid.",
+ "Je cloud gaat vanzelf verder. Blijft dit staan, kijk dan hierboven of er iets mis is met de opslag of de schijf.": "Your cloud continues by itself. If this stays, check above whether something is wrong with the storage or the disk.",
+ "Staat er nog een oude server uit? Zet hem weer aan, dan zoekt je cloud daar ook.": "Is an old server still off? Turn it back on, then your cloud looks there too.",
+ "Je cloud vernieuwt dit zelf. Blijft het langer dan een dag, kijk dan of je domein nog naar je servers wijst.": "Your cloud renews this by itself. If it stays longer than a day, check whether your domain still points to your servers.",
+ "Log in bij de aanbieder en vul je tegoed aan. Zet daar automatisch aanvullen aan als dat kan.": "Sign in at the provider and top up your credit. Turn on automatic top-up there if you can.",
+ "Kijk waar het geld naartoe gaat. Ruim op wat je niet nodig hebt, of zet het budget hoger als dit bedrag goed is.": "See where the money goes. Clean up what you don't need, or raise the budget if this amount is fine.",
+ "Vaak lost dit zichzelf op. Blijft het zo, koppel Gmail dan opnieuw met een nieuw app-wachtwoord.": "This often resolves itself. If it stays, connect Gmail again with a new app password.",
+ "Meld je bij dat postvak opnieuw aan. Daarna gaat het kopiëren vanzelf verder.": "Sign in to that mailbox again. After that the copying continues by itself.",
+ "Kijk bij Servers welke er niet meedoet. Staat hij uit, zet hem dan aan bij de aanbieder.": "Check under Servers which one is not taking part. If it is off, turn it on at the provider.",
+ "Ruim op wat je niet nodig hebt, of neem op tijd een grotere schijf.": "Clean up what you don't need, or get a larger disk in time.",
+ "Opslag bekijken": "View storage",
+ "Naar Kosten": "Go to Costs",
+ "Naar het postvak": "Go to the mailbox",
+ "Naar Bewaking": "Go to Monitoring",
+ "Op de achtergrond bekijken": "View In the background"
 }
