@@ -51,3 +51,6 @@
 .lees-balk button { display: flex; align-items: center; justify-content: center; gap: 6px; min-width: 44px; min-height: 44px; padding: 0 10px; border: 0; border-radius: 10px; background: none; color: var(--text); font: inherit; font-size: 14px; } .lees-balk button[aria-pressed=true] { background: var(--accent-soft); color: var(--accent); } .lees-balk button:disabled { opacity: .35; }
 .lees-bericht { margin: 0; padding: 8px 6px; font-size: 14px; } .viewer:has(.bewerk.bezig) .lees-balk { display: none; }
 ::highlight(lees-raak) { background: #ffe58a; color: #1b1b1b; } ::highlight(lees-nu) { background: #ff9f43; color: #1b1b1b; } ::highlight(lees-zin) { background: #cdeedd; color: #0c2f22; }
+/* Op je computer (web/features/computer.js). */
+.files-uitleg summary { min-height: 40px; display: flex; align-items: center; color: var(--accent); cursor: pointer; } .files-uitleg ul { margin: 0 0 8px; padding-left: 20px; display: grid; gap: 4px; }
+.files-stappen a { color: var(--accent); } .row:has(> .btn) + .files-stappen { margin-top: 10px; }

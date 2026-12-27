@@ -19,3 +19,6 @@ test-results/
 toestel-uitvoer/
 .proef
 /proef/
+/computer/programma/uit/*/
+/computer/uit/
+*.syso

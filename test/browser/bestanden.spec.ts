@@ -113,7 +113,7 @@ test("delen: een map met iemand in je cloud en een link met wachtwoord voor iema
 
 test("op je computer: een apart wachtwoord en uitleg voor de netwerkmap", async ({ page, request }) => {
   await page.setViewportSize({ width: 1200, height: 800 }); await page.reload();
-  const dlg = page.locator(".files-dlg"); await page.locator("#filesComputer").click();
+  const dlg = page.locator(".files-dlg"); await page.locator("#filesComputer").click(); await dlg.getByText("Liever niets installeren").click();
   await dlg.locator("[name=password]").fill("browser-test-password"); await dlg.getByText("Verder").click();
   await dlg.getByText("Windows", { exact: true }).click(); await expect(dlg).toContainText("Verkenner");
   const [url, user, password] = await dlg.locator("input[readonly]").evaluateAll((all) => all.map((i) => (i as HTMLInputElement).value));

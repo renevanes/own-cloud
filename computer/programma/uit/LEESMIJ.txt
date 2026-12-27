@@ -1,0 +1,1 @@
+scripts/computer-scherm.ts zet hier de schermen neer; ze staan niet in git.

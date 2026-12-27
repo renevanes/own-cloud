@@ -9,7 +9,7 @@ import { JAVA, tekstenJava, tekstenXml } from "./java.js";
 
 const TOP = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../..");
 /** De mappen die al in alle talen bestaan. Een nieuw bestand hierin hoort er vanzelf bij. */
-const MAPPEN = ["web-console", "web-dienst", "android/app/src/main/www", "web", "src", "site"];
+const MAPPEN = ["web-console", "web-dienst", "android/app/src/main/www", "web", "src", "site", "computer/venster"];
 /** Zonder schermen voor mensen. De voorwaarden van een aanbieder (juridisch.ts) blijven Nederlands: de aanbieder past ze zelf aan en het Nederlandse recht geldt. */
 const MODELLEN = "motor/modellen.json";
 const OVERSLAAN = /^web\/pdf\/|(^|\/)(fonts|node_modules)\/|^src\/(taal|migraties)\/|^src\/(broker|adressen)\/(cli|main|db|config|juridisch|desec|sign|labels)\.ts$|^web-dienst\/(iconen|knopiconen|tooltip)\.js$|^src\/(migrations|main|setPassword|export|config|cluster\/(cli|cloudinit|crypto|config|raft|transport|herstelproef|firewall|proxy)|import\/cli|console\/mijncloud(-basis)?|mail\/(smtp|submission|imap\/server|imap\/mailbox)|davFilter|dav|bestanden\/dav)\.ts$/;
