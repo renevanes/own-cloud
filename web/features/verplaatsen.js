@@ -143,7 +143,7 @@ function maak({ api, esc, me, lijst: mailLijst }, delen) {
     const opties = (nu, zonder) => omg().lijst().filter((o) => o.id !== zonder).map((o) => `<option value="${o.id}" ${o.id === nu ? "selected" : ""}>${esc(o.naam)}</option>`).join("");
     venster(`${kop("Verplaatsen")}<form class="omg-breng"><div class="row"><label>Van<select name="van">${opties(st.van)}</select></label><label>Naar<select name="naar">${opties(st.naar, st.van)}</select></label></div>
       <div class="row"><input type="search" name="q" maxlength="200" value="${esc(st.q)}" placeholder="Zoeken, of @bedrijf.nl" aria-label="Zoeken op woord, adres of bedrijf" autocomplete="off"><select name="tijd" aria-label="Uit welke tijd">${Object.entries(TIJD).map(([k, n]) => `<option value="${k}" ${k === st.tijd ? "selected" : ""}>${n}</option>`).join("")}</select></div>
-      <div class="row" data-dagen><label>Vanaf<input type="date" name="begin" value="${st.begin}"></label><label>Tot en met<input type="date" name="eind" value="${st.eind}"></label></div>
+      <div class="row" data-dagen><label>Vanaf<input type="date" name="begin" value="${esc(st.begin)}"></label><label>Tot en met<input type="date" name="eind" value="${esc(st.eind)}"></label></div>
       <ul class="omg-soorten" aria-live="polite"></ul><p class="error" role="alert"></p>
       <div class="row"><span class="grow muted" data-som></span><button class="primary" data-geen-icoon>Verder</button></div><div><button type="button" class="link" data-geen-icoon data-heel>Een hele omgeving verplaatsen</button></div></form>`);
     const form = $("form"), f = form.elements; let typt;

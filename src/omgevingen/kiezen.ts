@@ -83,9 +83,12 @@ const WAT: Record<Los, (z: Zoek) => Vraag> = {
   },
 };
 
+/** De soort uit onze eigen lijst, nooit de tekst die iemand stuurde: daarmee kiezen we hieronder een functie. */
+function eigen(soort: Los): Los { const s = LOS.find((x) => x === soort); if (!s) throw Object.assign(new Error("Kies eerst wat je wilt verplaatsen"), { statusCode: 400 }); return s; }
+
 function vraag(me: number, omgeving: number, soort: Los, f: Filter): Vraag {
   const q = (f.q ?? "").trim(), adres = ADRES.test(q) ? q.toLowerCase() : null;
-  const v = WAT[soort]({ me, omgeving, q, adres, woorden: plat(q).split(/\s+/).filter(Boolean) }), tijd: string[] = [], params: unknown[] = [];
+  const v = WAT[eigen(soort)]({ me, omgeving, q, adres, woorden: plat(q).split(/\s+/).filter(Boolean) }), tijd: string[] = [], params: unknown[] = [];
   if (f.van !== undefined) { tijd.push("op >= ?"); params.push(f.van); }
   if (f.tot !== undefined) { tijd.push("op < ?"); params.push(f.tot); }
   // Een contact en een album hebben geen datum: die vallen buiten elke periode.
@@ -121,5 +124,5 @@ const TOON: Record<Los, (me: number, ids: string) => Keuze[]> = {
     .map((a) => ({ id: a.id, titel: a.name, n: a.n })),
 };
 export function toonLos(me: number, soort: Los, ids: (number | string)[]): Keuze[] {
-  const per = new Map(TOON[soort](me, JSON.stringify(ids)).map((k) => [String(k.id), k])); return ids.flatMap((id) => per.get(String(id)) ?? []);
+  const per = new Map(TOON[eigen(soort)](me, JSON.stringify(ids)).map((k) => [String(k.id), k])); return ids.flatMap((id) => per.get(String(id)) ?? []);
 }
