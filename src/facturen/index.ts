@@ -30,6 +30,7 @@ import { herinneringVan, LEEG, maakPdf, mailVan, PROEF, WERK } from "./opmaak.js
 import { btwGoed, btwSchoon, BTW_SOORTEN, dagErbij, EENHEDEN, HEEL, ibanGoed, ibanSchoon, leesNummer, nummerVan, reeksVan, telOp, type Aan, type Bedrijf, type KlantKeuzes, type Regel, type Stuk } from "./rekenen.js";
 import { maakUbl } from "./ubl.js";
 import { getFile } from "../bestanden/basis.js";
+import { vanzelfErop } from "../klantpagina/opslag.js";
 
 export const FACTUREN_FEATURE = "facturen-v1";
 registreerVertrek({ id: "facturen", naam: "Facturen", tabellen: ["facturen", "factuur_bron", "factuur_betalingen", "factuur_logos", "klant_factuur"] });
@@ -93,6 +94,9 @@ const pdfVan = (r: Rij) => pdfMet(stukVan(r), r.maker);
 /** Uit een ander programma (oud.ts): daar is alleen de oorspronkelijke pdf van, als je die meebracht. */
 const oudVan = (id: string) => db.prepare("SELECT file_id FROM factuur_oud WHERE factuur_id = ?").get(id) as { file_id: number | null } | undefined;
 async function oudePdf(file: number | null) { const f = file ? getFile(file) : undefined, local = f && !f.deleted_at && f.path ? await ensureLocal(f.path) : null; if (!local) throw fail(404, "Van deze factuur is hier geen pdf. Lees hem in bij Facturen instellen."); return fs.readFileSync(local); }
+const pdfOfOud = async (r: Rij) => { const oud = oudVan(r.id); return oud ? oudePdf(oud.file_id) : pdfVan(r); };
+/** Wat je klant opent (src/klantpagina): alleen definitief, ook als de factuur uit een ander programma komt. */
+export async function klantPdf(me: number, klant: string, id: string) { const r = factuurVan(me, id); if (!r.definitief || r.klant_id !== klant) throw fail(404, "Deze factuur bestaat niet meer"); return { naam: r.nummer!, pdf: await pdfOfOud(r) }; }
 /** Met het logo van wie hem maakte. */
 export function pdfMet(s: Stuk, maker: number) {
   const l = s.bedrijf.logo ? db.prepare("SELECT jpeg, breed, hoog FROM factuur_logos WHERE maker = ? AND sha = ?").get(maker, s.bedrijf.logo) as { jpeg: string; breed: number; hoog: number } | undefined : undefined;
@@ -129,6 +133,8 @@ const LIJST = `SELECT f.*, ${betaaldSql} AS betaald, ${creditSql} AS gecrediteer
 type LijstRij = Rij & { betaald: number; gecrediteerd: number; open: number };
 /** Wat klanten nog moeten betalen, het oudste eerst (src/geld). */
 export const openFacturen = (me: number, alle = false) => db.prepare(`SELECT x.id, x.nummer, x.datum, x.vervalt, x.open, k.naam FROM (${LIJST} WHERE f.user_id = ? AND f.definitief IS NOT NULL${alle ? "" : hier(me, "maker", "f.maker")}) x JOIN klanten k ON k.id = x.klant_id WHERE x.open > 0 ORDER BY x.vervalt, x.volg`).all(me) as { id: string; nummer: string; datum: string; vervalt: string; open: number; naam: string }[];
+/** De definitieve facturen van één klant, het nieuwste eerst (src/klantpagina). `pdf`: is er iets te openen? */
+export const facturenVan = (me: number, klant: string) => (db.prepare(`${LIJST} WHERE f.user_id = ? AND f.klant_id = ? AND f.definitief IS NOT NULL ORDER BY f.datum DESC, f.volg DESC, f.id LIMIT 1000`).all(me, klant) as LijstRij[]).map((r) => ({ id: r.id, soort: r.soort, nummer: r.nummer!, datum: r.datum!, vervalt: r.vervalt, incl: r.incl, betaald: r.betaald, gecrediteerd: r.gecrediteerd, open: r.open, pdf: oudVan(r.id)?.file_id !== null }));
 const kort = (r: LijstRij) => ({ ...bedrijfBij(r), id: r.id, klant: r.klant_id, soort: r.soort, nummer: r.nummer, datum: r.datum, vervalt: r.vervalt, excl: r.excl, btw: r.btw, incl: r.incl, betaald: r.betaald, gecrediteerd: r.gecrediteerd, open: r.open, definitief: r.definitief, verstuurd: r.verstuurd, gewijzigd: r.gewijzigd });
 /** Welk bedrijf hem maakte, als er meer zijn. */
 const bedrijfBij = (r: Pick<Rij, "user_id" | "maker">) => { const l = meerZaken(r.user_id); return l.length ? { bedrijf: (l.find((z) => z.maker === r.maker) ?? l[0]).id } : {}; };
@@ -321,6 +327,7 @@ export function factuurRoutes(app: FastifyInstance) {
       if (r.soort === "credit") { const o = db.prepare(`${LIJST} WHERE f.id = ?`).get(r.credit_van) as LijstRij; if (r.incl > o.incl - o.gecrediteerd) throw fail(400, "Je kunt niet meer crediteren dan er op de factuur stond"); }
       const maker = makerVoor(me, r.maker), n = volgende(me, datum.slice(0, 4), s.bedrijf, maker);
       db.prepare("UPDATE facturen SET maker=?, nummer=?, reeks=?, volg=?, datum=?, vervalt=?, tot=COALESCE(tot, ?), kop=?, definitief=?, gewijzigd=? WHERE id=?").run(maker, n.nummer, n.reeks, n.volg, datum, dagErbij(datum, r.dagen), datum, JSON.stringify({ bedrijf: s.bedrijf, aan: s.aan }), Date.now(), Date.now(), r.id);
+      vanzelfErop(me, r.klant_id, "factuur", r.id);
       if (r.soort === "credit" && r.heropen) laatLos({ id: r.credit_van! });
       return lang(me, r.id);
     })();
@@ -358,7 +365,7 @@ export function factuurRoutes(app: FastifyInstance) {
 
   const naam = (r: Rij, soort: string) => `${(r.nummer ?? "concept").replace(/[^\w.-]/g, "-")}.${soort}`;
   app.get<Id & { Querystring: { download?: string } }>("/api/facturen/:id/pdf", { schema: { querystring: object({ download: string(1) }) } }, async (req, reply) => {
-    const r = factuurVan(uid(req), req.params.id), oud = oudVan(r.id), pdf = oud ? await oudePdf(oud.file_id) : pdfVan(r);
+    const r = factuurVan(uid(req), req.params.id), pdf = await pdfOfOud(r);
     return reply.type("application/pdf").header("Content-Disposition", `${req.query.download ? "attachment" : "inline"}; filename="${naam(r, "pdf")}"`).header("Cache-Control", "private, no-store").send(pdf);
   });
   app.get<Id>("/api/facturen/:id/efactuur", async (req, reply) => {
