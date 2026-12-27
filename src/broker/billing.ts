@@ -19,6 +19,7 @@ import { UserError } from "./fout.js";
 import { todayNl } from "./dag.js";
 import { toCents, fromCents, euro, dateNl } from "./bedrag.js";
 import { APART, isApart, nietApart } from "./apart/soort.js";
+import { beheerView } from "./beheerd/kern.js";
 import { betaaldUrl, short, subscriptionDescription, recordPayment } from "./abonnement.js";
 import { zoekEigenDomein } from "./eigendom.js";
 import { bedragVoor, metRuimte, ruimteView } from "./ruimte/stand.js";
@@ -99,7 +100,7 @@ export async function billingView(ctx: Ctx, o: OrderRow) {
       ...(terug(r) > 0 ? { terug: { currency: "EUR", value: fromCents(terug(r)) } } : {}),
     })),
     outstanding: out ? { currency: "EUR", value: fromCents(out.cents) } : null,
-    ...(isApart(o) ? { alleenHulp: true } : {}),
+    ...(isApart(o) ? { alleenHulp: true } : {}), ...beheerView(ctx, o),
     bundles: isApart(o) ? [] : ctx.cfg.bundles.map((x) => { const mist = nietErbij(ctx, x.id); return { id: x.id, title: x.title, monthly: x.monthly, current: x.id === o.bundle, ...(mist.length ? { nietErbij: mist } : {}) }; }),
     users: isApart(o) ? null : { included: metRuimte(ctx, o.id, b)?.includes.users ?? 1, extra: o.extra_users, extraUserMonthly: b?.extraUserMonthly ?? null },
     ...(opslag ? { opslag } : {}),

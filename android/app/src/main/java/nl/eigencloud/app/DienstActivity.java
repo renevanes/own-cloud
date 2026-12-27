@@ -42,7 +42,7 @@ import nl.eigencloud.core.Json;
  * De app geeft die pagina's de brug {@code EigenNative} (zie BROKER.md, "Brug met de app"), zodat een medewerker de
  * tweede inlogstap met zijn vingerafdruk doet: per Dienst een sleutelpaar in de beveiligde hardware van de telefoon.
  */
-public final class DienstActivity extends Activity {
+public final class DienstActivity extends Scherm {
     static final String EXTRA_URL = "dienstUrl";
     /** Pagina van het beheer om mee te openen (bijv. "klanten"); zie {@link BeheerLink}. */
     static final String EXTRA_PAGE = "dienstPage";

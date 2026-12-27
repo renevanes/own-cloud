@@ -7,6 +7,7 @@ import { RateLimit } from "../codes.js";
 import { esc, openPagina } from "../openpagina.js";
 import { BASIS, isTaal, taalVan } from "../../taal/index.js";
 import { VOOR, bevestig, haalWeg, kanBestellen, lees, schrijfIn, uitnodiging, vanLink, vol, vraagBevestiging } from "./kern.js";
+import { beheerAan } from "../beheerd/kern.js";
 import { getInstelling, inschrijvenOpen, magMailen, wieMagBestellen } from "./stand.js";
 
 /** Een thuisnetwerk heeft één IPv4-adres, maar een heel blok IPv6-adressen (/64): dat telt als één bezoeker. */
@@ -31,14 +32,17 @@ export function registerWachtlijstPagina(app: FastifyInstance, ctx: Ctx) {
 
   const formulier = (req: FastifyRequest, reply: FastifyReply, taal: string, f: Form = {}, fout = "", status = 200) => pagina(req, reply, status, (vast) => {
     const b = getBrand(ctx), keuze = (waarde: string, naam: string, nu: string | undefined) => `<option value="${esc(waarde)}"${waarde === (nu ?? "") ? " selected" : ""}>${naam}</option>`;
+    // Beheerd staat voorop: dat zijn voorlopig de eerste klanten.
+    const hoe = (waarde: string, naam: string, uitleg: string) => `<label class="keus"><input type="radio" name="hoe" value="${waarde}"${waarde === (f.hoe === "zelf" ? "zelf" : "beheerd") ? " checked" : ""}><span>${naam}<small>${uitleg}</small></span></label>`;
     return `<h1>Zet jezelf op de wachtlijst</h1>
 <p>Wil je een eigen cloud? Je krijgt bericht als je aan de beurt bent. Je zit nergens aan vast.</p>
 ${fout ? `<p class="fout" role="alert">${fout}</p>` : ""}<form method="post" action="/wachtlijst">
 <label>Je naam<input name="naam" autocomplete="name" required maxlength="100" value="${vast(f.naam)}"></label>
 <label>Je e-mailadres<input name="email" type="email" autocomplete="email" required maxlength="254" value="${vast(f.email)}"></label>
+${beheerAan(ctx) ? `<fieldset><legend>Wie beheert je cloud?</legend>${hoe("beheerd", "Jullie beheren hem voor mij", "Wij houden hem draaiende.")}${hoe("zelf", "Ik beheer hem zelf", "Je regelt alles in de app.")}</fieldset>` : ""}
 <label>Voor wie is de cloud?<select name="voor">${Object.entries(VOOR).map(([id, naam]) => keuze(id, naam, f.voor)).join("")}</select></label>
-<label>Welk pakket lijkt je wat?<select name="bundel">${keuze("", "Dat weet ik nog niet", f.bundel)}${ctx.cfg.bundles.map((x) => keuze(x.id, esc(x.title), f.bundel)).join("")}</select></label>
-<details${f.tekst ? " open" : ""}><summary>Iets erbij schrijven</summary><label><span class="sr">Je bericht</span><textarea name="tekst" maxlength="500">${vast(f.tekst)}</textarea></label></details>
+<details${f.tekst || f.bundel ? " open" : ""}><summary>Meer vertellen, als je wilt</summary><label>Welk pakket lijkt je wat?<select name="bundel">${keuze("", "Dat weet ik nog niet", f.bundel)}${ctx.cfg.bundles.map((x) => keuze(x.id, esc(x.title), f.bundel)).join("")}</select></label>
+<label>Iets erbij schrijven<textarea name="tekst" maxlength="500">${vast(f.tekst)}</textarea></label></details>
 <label class="pot" aria-hidden="true">Laat dit leeg<input name="website" tabindex="-1" autocomplete="off"></label>
 <input type="hidden" name="t" value="${esc(f.t ?? stempel())}"><input type="hidden" name="taal" value="${esc(taal)}">
 <button>Zet me op de wachtlijst</button></form>
@@ -88,7 +92,7 @@ ${fout ? `<p class="fout" role="alert">${fout}</p>` : ""}<form method="post" act
       : r.stand === "wacht" ? "Je krijgt bericht als je aan de beurt bent. Je hoeft tot dan niets te doen."
       : r.stand === "afgewezen" ? "We kunnen je nu niet als klant aannemen. Over een maand zijn je gegevens hier gewist."
       : kanBestellen(ctx) ? "Je kunt nu je eigen cloud bestellen. Log in de app in met dit e-mailadres." : "Bestellen gaat bijna open. Je krijgt bericht zodra het kan.";
-    return `<h1>${kop}</h1><p>${uitleg}</p><dl><dt>Naam</dt><dd>${vast(r.naam)}</dd><dt>E-mailadres</dt><dd>${vast(r.email)}</dd></dl>
+    return `<h1>${kop}</h1><p>${uitleg}</p><dl><dt>Naam</dt><dd>${vast(r.naam)}</dd><dt>E-mailadres</dt><dd>${vast(r.email)}</dd><dt>Beheer</dt><dd>${r.hoe === "beheerd" ? "Wij beheren je cloud" : "Je beheert hem zelf"}</dd></dl>
 ${r.stand === "toegelaten" && kanBestellen(ctx) ? `<p><a href="${esc(uitnodiging(ctx))}">Zo begin je</a></p>` : ""}<form method="post" action="/wachtlijst/mijn"><input type="hidden" name="i" value="${esc(f.i)}"><input type="hidden" name="s" value="${esc(f.s)}">
 ${vraag ? `<button name="doe" value="ja">Ja, zet me op de wachtlijst</button>` : ""}<button class="stil" name="doe" value="weg">Haal me van de lijst</button></form>
 ${b.contact.email ? `<p class="onder"><small>Vragen? Mail ${vast(b.contact.email)}.</small></p>` : ""}`;

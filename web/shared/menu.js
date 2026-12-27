@@ -11,7 +11,7 @@
  *   ook   dit scherm heeft zijn vaste plek ergens anders; dit is een tweede weg erheen
  */
 export const MENU = {
-  meer: { naam: "Meer", regels: [
+  meer: { naam: "Meer", voet: { sec: "indeling", naam: "Knoppen in de balk kiezen", ook: true }, regels: [
     { sec: "delen", naam: "Samen", sub: "Wat je deelt en met wie", icoon: "delen" },
     { sec: "uitbreidingen", naam: "Uitbreidingen", sub: "Extra onderdelen aan- of uitzetten", icoon: "pakket", als: ["uitbreidbaar"] },
     { sec: "zekerheid", naam: "Waar alles staat", sub: "En wat er bij een storing gebeurt", icoon: "kaart" },

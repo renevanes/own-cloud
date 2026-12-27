@@ -162,6 +162,8 @@ export interface OrderInput {
   authCode?: string;
   registrant?: Record<string, string>;
   acceptTerms: boolean;
+  /** De aanbieder beheert de cloud; weggelaten: wat er op de wachtlijst is gekozen. */
+  beheerd?: boolean;
 }
 
 export async function dienstOrder(c: AdminConfig, b: OrderInput) {
@@ -172,7 +174,7 @@ export async function dienstOrder(c: AdminConfig, b: OrderInput) {
   const mode = c.console.domainMode === "sub" ? "sub" : b.mode;
   const r = await dienst("/v1/orders", {
     token, base: baseOf(c),
-    body: { bundle: b.bundle, domain: { mode, name: c.domain, authCode: b.authCode || undefined }, registrant: mode === "register" || mode === "transfer" ? b.registrant : undefined, acceptTerms: true, ...(c.console.dienst?.invite ? { invite: c.console.dienst.invite } : {}) },
+    body: { bundle: b.bundle, domain: { mode, name: c.domain, authCode: b.authCode || undefined }, registrant: mode === "register" || mode === "transfer" ? b.registrant : undefined, acceptTerms: true, ...(typeof b.beheerd === "boolean" ? { beheerd: b.beheerd } : {}), ...(c.console.dienst?.invite ? { invite: c.console.dienst.invite } : {}) },
   });
   c.console.dienst = { ...(c.console.dienst ?? {}), orderId: r.orderId, bundle: b.bundle, applied: false };
   return { ok: true, orderId: r.orderId, checkoutUrl: r.checkoutUrl };
@@ -538,7 +540,7 @@ export async function dienstBrand(base: string) {
       if (r.ok && /^image\/(png|svg\+xml|jpeg|webp)/.test(type) && buf.length <= 200 * 1024) logo = `data:${type.split(";")[0]};base64,${buf.toString("base64")}`;
     } catch { /* zonder logo */ }
   }
-  return { url: base, name: brand.name ?? info?.name ?? "Eigen Cloud Dienst", accentColor: brand.accentColor ?? null, contact: brand.contact ?? {}, termsUrl: brand.termsUrl ?? info?.termsUrl ?? null, privacyUrl: brand.privacyUrl ?? info?.privacyUrl ?? null, logo, bundles: info?.bundles ?? [], freeZone: info?.freeZone ?? null, bestellen: info?.bestellen ?? null, wie: info?.wie ?? null, wachtlijst: /^https?:\/\//.test(info?.wachtlijst ?? "") ? info.wachtlijst : null, alleenHulp: info?.alleenHulp ?? null };
+  return { url: base, name: brand.name ?? info?.name ?? "Eigen Cloud Dienst", accentColor: brand.accentColor ?? null, contact: brand.contact ?? {}, termsUrl: brand.termsUrl ?? info?.termsUrl ?? null, privacyUrl: brand.privacyUrl ?? info?.privacyUrl ?? null, logo, bundles: info?.bundles ?? [], freeZone: info?.freeZone ?? null, bestellen: info?.bestellen ?? null, wie: info?.wie ?? null, wachtlijst: /^https?:\/\//.test(info?.wachtlijst ?? "") ? info.wachtlijst : null, alleenHulp: info?.alleenHulp ?? null, beheer: info?.beheer === true };
 }
 
 export async function dienstInvite(base: string, code: string) {
@@ -586,14 +588,20 @@ export const dienstAnnouncements = (c: AdminConfig) => dienst("/v1/announcements
 
 /** Klussen en het collectief (src/broker/samen): de console geeft alleen door. */
 /** Mag je hier bestellen, en sta je op de wachtlijst? Met `bundel` zet je jezelf erop. */
-export async function dienstWachtlijst(c: AdminConfig, erop?: { bundel?: string }) {
-  const r = await dienst(erop ? "/v1/wachtlijst" : "/v1/bestellen", { ...session(c), ...(erop ? { body: { bundel: erop.bundel ?? null } } : {}) });
+export async function dienstWachtlijst(c: AdminConfig, erop?: { bundel?: string; hoe?: string }) {
+  const r = await dienst(erop ? "/v1/wachtlijst" : "/v1/bestellen", { ...session(c), ...(erop ? { body: { bundel: erop.bundel ?? null, hoe: erop.hoe ?? null } } : {}) });
   return { ...r, email: c.console.dienst?.email ?? "" };
 }
 
 export function dienstSamen(c: AdminConfig, body?: Record<string, unknown>) {
   const o = order(c);
   return dienst(`/v1/orders/${o.id}/samen`, { token: o.token, base: o.base, ...(body ? { body } : {}) });
+}
+
+/** Wie de cloud beheert: de aanbieder of de klant zelf. */
+export function dienstBeheer(c: AdminConfig, aan: boolean) {
+  const o = order(c);
+  return dienst(`/v1/orders/${o.id}/beheer`, { token: o.token, base: o.base, body: { aan } });
 }
 
 /** Opslag bijkopen of minderen; `gb` is het totaal erbij. */

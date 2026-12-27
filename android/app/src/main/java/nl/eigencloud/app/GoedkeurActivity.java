@@ -1,7 +1,6 @@
 package nl.eigencloud.app;
 
 import android.annotation.TargetApi;
-import android.app.Activity;
 import android.os.Bundle;
 import android.os.Handler;
 import android.os.Looper;
@@ -28,7 +27,7 @@ import nl.eigencloud.core.Json;
  * schermvergrendeling. Een eigen scherm van de app, dus geen webpagina die iets anders kan laten zien dan je tekent.
  */
 @TargetApi(29) // eerder kan een telefoon niet worden ingesteld (Goedkeuren.kan)
-public final class GoedkeurActivity extends Activity {
+public final class GoedkeurActivity extends Scherm {
     private final Handler main = new Handler(Looper.getMainLooper());
     private String id;
     private EditText getal;

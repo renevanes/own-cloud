@@ -17,6 +17,7 @@ import os from "node:os";
 import path from "node:path";
 import sharp from "sharp";
 import { _android, type AndroidDevice, type Page } from "@playwright/test";
+import "./verbinding.js";
 
 const [apk, ntfy] = process.argv.slice(2);
 const PKG = "nl.eigencloud.app", PORT = 4137, BASE = `http://localhost:${PORT}`, PASSWORD = "toestel-wachtwoord-123";
@@ -95,7 +96,12 @@ const events = () => api("GET", `/api/events?from=${Date.now() - 864e5}&to=${Dat
 let device: AndroidDevice, page: Page;
 /** Zoals een tik op het pictogram. */
 const open = () => sh(`am start -W -a android.intent.action.MAIN -c android.intent.category.LAUNCHER -n ${PKG}/.MainActivity`);
-async function attach() { page = await (await device.webView({ pkg: PKG })).page(); page.setDefaultTimeout(20_000); }
+async function attach() {
+  const eerste = await (await device.webView({ pkg: PKG })).page();
+  // Sloot Android het scherm terwijl de app bleef draaien, dan geeft Playwright nog het oude; het nieuwe staat ernaast.
+  page = eerste.isClosed() ? await until("het nieuwe scherm van de app", () => eerste.context().pages().find((p) => !p.isClosed() && p.url().startsWith(BASE)), 30_000) : eerste;
+  page.setDefaultTimeout(20_000);
+}
 /** Instellingen → Telefoon met één onderdeel open, en daar een schakelaar omzetten (zoals een mens dat doet). */
 async function phoneSection(part: string | RegExp) {
   await page.evaluate(() => { location.hash = "#mail"; }); await sleep(300);
@@ -819,10 +825,10 @@ await step("Terugvegen: een veeg vanaf de rand gaat één stap terug, en pas van
 });
 
 voor(2);
+const PIN = "4826", voorop = () => /ResumedActivity.*/.exec(sh("dumpsys activity activities"))?.[0] ?? "", opSlot = () => voorop().includes("SlotActivity");
+const typ = async () => { await sleep(3000); sh(`input text ${PIN}`); sh("input keyevent KEYCODE_ENTER"); };
+const los = () => until("ontgrendeld", () => !opSlot() && voorop().includes(PKG), 20_000);
 await step("Slot op de app: pincode en vingerafdruk, ook via een melding, en niets te zien tot je ontgrendelt", async () => {
-  const PIN = "4826", voorop = () => /ResumedActivity.*/.exec(sh("dumpsys activity activities"))?.[0] ?? "", opSlot = () => voorop().includes("SlotActivity");
-  const typ = async () => { await sleep(3000); sh(`input text ${PIN}`); sh("input keyevent KEYCODE_ENTER"); };
-  const los = () => until("ontgrendeld", () => !opSlot() && voorop().includes(PKG), 20_000);
   sh(`locksettings set-pin ${PIN}`);
   try {
     await page.evaluate(() => { location.hash = "#taken"; });
@@ -859,6 +865,60 @@ await step("Slot op de app: pincode en vingerafdruk, ook via een melding, en nie
     await page.evaluate(() => (window as any).EigenPhone.slot(true, 0)); await sleep(500);
   } finally { sh(`locksettings clear --old ${PIN}`); }
   await reopen(); await sleep(3000); need(!opSlot(), "op slot zonder schermvergrendeling: dan kom je er nooit meer in");
+});
+
+await step("Slot op de app: ook dicht als je meteen terug bent, en open na een bestand kiezen, een foto maken of een toestemming", async () => {
+  sh(`locksettings set-pin ${PIN}`);
+  try {
+    await reopen(); await until("op slot", opSlot, 15_000); await typ(); await los();
+    // Weg en meteen terug. Wat Android intussen over het scherm meldde (het logboek "events") zegt of dit echt sneller was dan "uit beeld".
+    let snel = 0;
+    const verloop = (wat: string) => {
+      const v = [...sh("logcat -d -b events").matchAll(/wm_on_(paused|stop|resume)_called.*MainActivity/g)].map((m) => m[1]).join(" ");
+      console.log(`  ${wat}: ${v}`); return v;
+    };
+    for (const tel of ["sleep 0.2;", "sleep 0.5;", "", "", "", "", "", ""]) {
+      if (snel > 1) break;
+      sh("logcat -b events -c");
+      sh(`input keyevent KEYCODE_HOME; ${tel} am start -n ${PKG}/.MainActivity --es hash '#agenda'`);
+      await until("op slot na meteen terug", opSlot, 15_000);
+      if (/^paused resume/.test(verloop("weg en terug"))) snel++;
+      await typ(); await los();
+    }
+    need(snel, "geen enkele keer sneller terug dan Android het scherm uit beeld meldde: deze proef zegt zo niets");
+    // De telefoon even uit en weer aan. Duurde dat voor Android te lang, dan vraagt de telefoon zelf eerst om de pincode.
+    sh("logcat -b events -c; input keyevent KEYCODE_SLEEP; sleep 0.5; input keyevent KEYCODE_WAKEUP"); await sleep(1500);
+    if (/KeyguardShowing=true/.test(sh("dumpsys activity activities"))) { sh("wm dismiss-keyguard"); await sleep(1500); sh(`input text ${PIN}`); sh("input keyevent KEYCODE_ENTER"); }
+    await until("op slot na scherm uit", opSlot, 15_000); verloop("scherm uit en aan"); await typ(); await los();
+    // Wat de app zelf opent is geen weggaan: een eigen scherm, een toestemming, een bestand kiezen en een foto maken.
+    const nogOpen = async (na: string) => { await until(`terug na ${na}`, () => voorop().includes(PKG), 15_000); await sleep(2000); need(!opSlot(), `op slot na ${na}`); };
+    await page.evaluate(() => (window as any).EigenPhone.openOnPhone("#fotos")); await until("eigen scherm", () => voorop().includes("OnPhoneActivity"), 15_000); await sleep(1500);
+    need(!opSlot(), "op slot bij een eigen scherm");
+    await until("eigen scherm dicht", async () => { if (voorop().includes("MainActivity")) return true; sh("input keyevent KEYCODE_BACK"); await sleep(1500); return voorop().includes("MainActivity"); }, 20_000);
+    await nogOpen("een eigen scherm");
+    await page.evaluate(() => { void navigator.mediaDevices.getUserMedia({ audio: true }).catch(() => {}); });
+    await until("vraag om de microfoon", () => /permissioncontroller/.test(voorop()), 15_000); shot("slot-toestemming"); await tap(/^Don.t allow$/i); await nogOpen("een toestemming");
+    for (const [wat, camera] of [["een bestand kiezen", false], ["een foto maken", true]] as const) {
+      await page.evaluate((c) => {
+        document.getElementById("proefkies")?.remove(); const i = document.createElement("input"); i.id = "proefkies"; i.type = "file";
+        if (c) { i.accept = "image/*"; i.setAttribute("capture", "environment"); }
+        i.style.cssText = "position:fixed;top:40%;left:10%;width:80%;height:48px;z-index:99999"; document.body.append(i);
+      }, camera);
+      await page.locator("#proefkies").click(); await until(wat, () => { const v = voorop(); return !!v && !v.includes(PKG); }, 20_000); await sleep(1500);
+      console.log(`  ${wat}: ${/ (\S+\/\S+) /.exec(voorop())?.[1]}`); shot(camera ? "slot-camera" : "slot-kiezer");
+      await until(`${wat} afgebroken`, async () => { if (voorop().includes(PKG)) return true; sh("input keyevent KEYCODE_BACK"); await sleep(1500); return voorop().includes(PKG); }, 30_000);
+      await nogOpen(wat);
+    }
+    await page.evaluate(() => document.getElementById("proefkies")!.remove());
+    // En daarna telt gewoon weggaan weer.
+    await reopen(); await until("weer op slot", opSlot, 15_000); await typ(); await los();
+    // Terug vanaf het eerste scherm is ook weg. Android sluit het scherm dan (alleen wie de app vanaf het beginscherm opende houdt hetzelfde scherm).
+    await page.evaluate(() => { location.hash = "#vandaag"; }); await sleep(800);
+    await until("app weg", async () => { if (!voorop().includes(PKG)) return true; sh("input keyevent KEYCODE_BACK"); await sleep(1000); return !voorop().includes(PKG); }, 20_000);
+    open(); await until("op slot na terug", opSlot, 15_000); await typ(); await los();
+    if (page.isClosed()) await attach();
+    await page.locator("#app").waitFor({ timeout: 40_000 });
+  } finally { sh(`locksettings clear --old ${PIN}`); }
 });
 
 /** Hoe het slot op de offline gegevens ervoor staat (web/sw-slot.js), en welke adressen er bewaard zijn. */

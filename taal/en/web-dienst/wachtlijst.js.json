@@ -56,5 +56,8 @@
  "De bestelling en de cloud blijven gewoon bestaan.": "The order and the cloud simply stay.",
  "De gegevens zijn dan echt weg. Inschrijven kan daarna opnieuw.": "The details are then really gone. Signing up again is possible afterwards.",
  "Genoteerd": "Noted",
- "Gemaild": "Mailed"
+ "Gemaild": "Mailed",
+ "Wij beheren": "Managed by us",
+ "Beheert zelf": "Self-managed",
+ "· <a>Wijzigen</a>": "· <a>Change</a>"
 }

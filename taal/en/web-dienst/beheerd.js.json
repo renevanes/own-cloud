@@ -1,0 +1,18 @@
+{
+ "Je beheert nu 1 cloud.": "You now manage 1 cloud.",
+ "Je beheert nu {0} clouds.": "You now manage {0} clouds.",
+ "{0} Zet je dit uit, dan blijft dat zo.": "{0} That stays the same if you switch this off.",
+ "De klant zet zijn cloud op in de app. Daarna houd jij hem draaiende. Je krijgt geen herstelsleutel: die heeft de klant alleen.": "The customer sets up the cloud in the app. After that you keep it running. You do not get a recovery key: only the customer has it.",
+ "Klanten kunnen dit kiezen": "Customers can choose this",
+ "Het zit in de prijs van de bundel.{0}": "It is included in the price of the package.{0}",
+ "Deze mensen laten hun cloud door jou beheren, maar hij draait nog niet. Help ze op weg als het lang duurt.": "These people have you manage their cloud, but it is not running yet. Help them along if it takes long.",
+ "Beheer teruggeven aan de klant?": "Hand management back to the customer?",
+ "De klant lost storingen dan zelf op en vraagt hulp als dat nodig is. Dat staat ook in de app van de klant.": "The customer then solves problems and asks for help when needed. The customer's app shows this too.",
+ "Deze cloud beheren?": "Manage this cloud?",
+ "Jij let dan op de techniek en lost storingen op. Dat staat ook in de app van de klant. De herstelsleutel krijg je niet.": "You then look after the technology and solve problems. The customer's app shows this too. You do not get the recovery key.",
+ "Er wordt niets gewist. De andere servers nemen het zolang over.": "Nothing is erased. The other servers take over in the meantime.",
+ "Er wordt niets gewist. De cloud is een paar minuten niet te bereiken.": "Nothing is erased. The cloud cannot be reached for a few minutes.",
+ "Onderweg ({0})": "On the way ({0})",
+ "Server herstarten?": "Restart the server?",
+ "De server herstart": "The server is restarting"
+}

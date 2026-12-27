@@ -171,6 +171,7 @@ public final class TakeoutImport {
                 String side = finders.computeIfAbsent(dir(it.rel), k -> new TakeoutSidecar.Finder(here.keySet())).find(it.name);
                 if (side != null) { it.meta = here.get(side); s.withMeta++; }
             }
+            if (it.meta == null) it.zipTime = TakeoutSidecar.inYear(TakeoutSidecar.folder(it.rel), it.zipTime);
             s.bytes += it.size;
             s.items.add(it);
         }

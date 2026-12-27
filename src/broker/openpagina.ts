@@ -24,6 +24,10 @@ main{max-width:34rem;margin:0 auto;padding:28px 20px 48px}h1{font-size:27px;line
 .merk{color:var(--muted);font-size:15px;margin:0}label{display:block;font-weight:600;margin:0 0 14px}
 input,select,textarea{display:block;width:100%;margin-top:5px;padding:12px;font:inherit;font-weight:400;color:inherit;background:var(--panel);border:1px solid var(--line);border-radius:10px}
 textarea{min-height:84px;resize:vertical}label small{font-weight:400}.pot{position:absolute;left:-9999px}.onder{margin-top:14px}
+fieldset{border:0;padding:0;margin:0 0 14px}legend{font-weight:600;padding:0;margin:0 0 5px}
+label.keus{display:flex;gap:10px;align-items:flex-start;padding:11px 12px;margin:0 0 8px;background:var(--panel);border:1px solid var(--line);border-radius:10px;cursor:pointer}
+label.keus:has(:checked){border-color:var(--accent);box-shadow:inset 0 0 0 1px var(--accent)}label.keus small{display:block}
+input[type=radio],input[type=checkbox]{flex:none;width:20px;height:20px;margin:3px 0 0;accent-color:var(--accent)}
 .sr{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}details{margin:0 0 14px}summary{cursor:pointer;font-weight:600;padding:6px 0}
 button{font:inherit;font-weight:650;padding:14px 18px;border:0;border-radius:10px;background:${accent};color:#fff;width:100%;cursor:pointer}
 button.stil{background:none;color:inherit;border:1px solid var(--line);margin-top:12px}

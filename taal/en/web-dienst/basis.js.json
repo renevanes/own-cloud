@@ -107,5 +107,9 @@
  "Afgewezen van de wachtlijst": "Declined from the waiting list",
  "Terug op de wachtlijst": "Back on the waiting list",
  "Van de wachtlijst gewist": "Erased from the waiting list",
- "Bericht aan iemand van de wachtlijst": "Message to someone on the waiting list"
+ "Bericht aan iemand van de wachtlijst": "Message to someone on the waiting list",
+ "Beheer op de wachtlijst gewijzigd": "Management changed on the waiting list",
+ "Beheer voor klanten aan of uit gezet": "Management for customers switched on or off",
+ "Beheer van een cloud gewijzigd": "Management of a cloud changed",
+ "Server opnieuw gestart": "Server restarted"
 }

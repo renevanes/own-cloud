@@ -1,5 +1,29 @@
 [
   {
+    "version": "1.241",
+    "date": "2026-12-27",
+    "changes": [
+      "Op de wachtlijst kiezen mensen nu of jij hun cloud beheert of dat ze het zelf doen; beheren staat voorop",
+      "Wie jou laat beheren, houdt zijn herstelsleutel zelf; dat staat ook in het bericht als iemand aan de beurt is",
+      "Het slot op de app op je telefoon gaat nu ook dicht als je de app maar heel even verlaat.",
+      "Je kiest nu uit alle apps voor de knoppen in de balk: ook je uitbreidingen, apps van anderen, Boodschappen, Facturen, Uren en Beheer. Is de balk vol, dan tik je op een app en kies je welke knop ervoor weggaat.",
+      "Onderaan Meer staat een snelle weg erheen: Knoppen in de balk kiezen. Apps van anderen die je toevoegde staan nu ook zelf onder Meer.",
+      "Een scherm bij Instellingen begint altijd bovenaan, ook als je in het vorige scherm naar beneden was geschoven.",
+      "Bij Alle clouds zie je welke clouds jij voor klanten beheert, en wie er nog onderweg is van toelaten tot starten",
+      "Klanten zien in hun app dat jij hun cloud beheert en wat dat inhoudt, en kunnen het zelf wijzigen",
+      "Je herstart een server van een klant met één tik, zonder zijn herstelsleutel",
+      "Bij het opruimen van oude schijven start je cloud je servers voortaan altijd na elkaar opnieuw, nooit tegelijk."
+    ]
+  },
+  {
+    "version": "1.240",
+    "date": "2026-12-27",
+    "changes": [
+      "Haal je je foto's uit Google op je telefoon over, dan komen de plek, omschrijving, favorieten en albums nu mee. Eerder ging alleen de datum mee.",
+      "Al gedaan? Kies op je telefoon bij Foto's nog een keer dezelfde bestanden van Google. Wat er al staat komt er niet dubbel in, maar krijgt alsnog wat eraan ontbrak."
+    ]
+  },
+  {
     "version": "1.239",
     "date": "2026-12-27",
     "changes": [

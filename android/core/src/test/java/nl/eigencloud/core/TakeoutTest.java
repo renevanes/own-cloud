@@ -99,6 +99,10 @@ public class TakeoutTest {
         T.eq(null, TakeoutSidecar.folder("IMG_1.jpg"), "direct in de hoofdmap");
         T.eq("Vakantie Italië", TakeoutSidecar.album("Vakantie Italië"), "album");
         T.eq(null, TakeoutSidecar.album("Photos from 2019"), "jaarmap is geen album");
+        T.eq(1546344000000L, TakeoutSidecar.inYear("Photos from 2019", 1798300800000L), "dag van de export: dan 1 januari van de jaarmap");
+        T.eq(1546344000000L, TakeoutSidecar.inYear("Foto's uit 2019", 0), "geen tijd in de zip");
+        T.eq(1556700000000L, TakeoutSidecar.inYear("Photos from 2019", 1556700000000L), "past al bij de jaarmap");
+        T.check(TakeoutSidecar.inYear("Vakantie", 5) == 5 && TakeoutSidecar.inYear(null, 5) == 5, "geen jaarmap");
         T.eq(null, TakeoutSidecar.album("Foto's van 2021"), "jaarmap (NL)");
         T.eq(null, TakeoutSidecar.album("Google Photos"), "hoofdmap");
         T.eq(null, TakeoutSidecar.album("Archief"), "archief is geen album");
@@ -286,6 +290,8 @@ public class TakeoutTest {
         T.eq(null, iv.meta, "video zonder JSON");
         T.eq("video/mp4", iv.mime, "mime video");
         T.check(iv.zipTime > 0 && iv.lastModified() == iv.zipTime, "zonder Google-datum: tijd uit de zip");
+        TakeoutImport.Item los = TakeoutImport.scan(List.of(new FileSource(zipFile("los.zip", "Takeout/Google Foto's/Photos from 2011/d.jpg", a))), null).items.get(0);
+        T.eq(1293883200000L, los.lastModified(), "zonder Google-datum in een jaarmap: het jaar klopt dan wel");
         // Bewaren en terugladen
         TakeoutImport.Scan s2 = TakeoutImport.Scan.fromJson(Json.parseObject(Json.stringify(s.toJson())));
         T.eq(Json.stringify(s.toJson()), Json.stringify(s2.toJson()), "doorzoeking bewaren en teruglezen");

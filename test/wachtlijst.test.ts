@@ -1,10 +1,12 @@
 /** De wachtlijst: inschrijven, bescherming tegen misbruik, toelaten, en dan bestellen en betalen als gewone klant. */
 import { test } from "node:test";
 import assert from "node:assert/strict";
+import Database from "better-sqlite3";
 import { setSetting, sha256 } from "../src/broker/db.js";
 import { PUNTEN } from "../src/broker/gereed.js";
 import { lijstView } from "../src/broker/admin.js";
 import { voorbeeld } from "../src/broker/juridisch.js";
+import { wachtlijstTabellen } from "../src/broker/wachtlijst/tabel.js";
 import { PER_DAG, mijnLink, wachtlijstBij } from "../src/broker/wachtlijst/kern.js";
 import { bezoeker } from "../src/broker/wachtlijst/pagina.js";
 import { twoDiensten } from "./helpers/two-diensten.js";
@@ -16,6 +18,13 @@ test("een heel IPv6-blok is één bezoeker", () => {
   assert.notEqual(bezoeker("2001:db8:1:2::1"), bezoeker("2001:db8:1:3::1"));
   assert.equal(bezoeker("192.0.2.7"), "192.0.2.7");
   assert.equal(bezoeker("::ffff:192.0.2.7"), "::ffff:192.0.2.7");
+});
+
+test("een wachtlijst van een eerdere versie krijgt de keuze erbij", () => {
+  const db = new Database(":memory:");
+  wachtlijstTabellen(db); db.exec("ALTER TABLE wachtlijst DROP COLUMN hoe; INSERT INTO wachtlijst (id, email, naam, taal, via, created_at) VALUES ('a', 'a@test.nl', 'A', 'nl', 'web', 1)");
+  wachtlijstTabellen(db); wachtlijstTabellen(db);
+  assert.equal(db.prepare("SELECT hoe FROM wachtlijst").pluck().get(), "zelf");
 });
 
 test("de wachtlijst van begin tot eind", { timeout: 120_000 }, async (t) => {
@@ -77,6 +86,7 @@ test("de wachtlijst van begin tot eind", { timeout: 120_000 }, async (t) => {
     assert.deepEqual(l.rijen.map((x: any) => [x.email, x.naam, x.voor, x.bevestigd, x.klant]), [["anna@klant.test", "Anna Jansen", "gezin", false, false]]);
     assert.equal(l.rijen[0].tekst, "Ik wil graag <b>over</b>."); assert.ok(l.rijen[0].bundel);
     assert.equal(mails().length, 0);
+    assert.match(pagina, /value="beheerd" checked/, "beheerd staat voorop en is alvast gekozen"); assert.equal(l.rijen[0].hoe, "zelf");
     const twee = await stuur({ email: "anna@klant.test", naam: "Anna de Boer" });
     assert.equal(twee.html, r.html, "van buiten zie je niet dat een adres er al op staat");
     assert.equal((await lijst()).rijen.length, 1);
@@ -206,9 +216,13 @@ test("de wachtlijst van begin tot eind", { timeout: 120_000 }, async (t) => {
     assert.ok(!mails().some((m) => m.aan === "carla@klant.test"), "geen mail zolang dat uit staat");
     assert.equal((await adm(beheer, "POST", `wachtlijst/${id}/bericht`, {})).status, 409);
     assert.ok((await adm(beheer, "POST", `wachtlijst/${id}/bericht`, { zelf: true })).json.rij.berichtAt);
-    assert.equal((await adm(beheer, "POST", "wachtlijst", { naam: "Dirk", email: "dirk@klant.test" })).status, 200);
+    assert.equal((await adm(beheer, "POST", "wachtlijst", { naam: "Dirk", email: "dirk@klant.test", hoe: "beheerd" })).status, 200);
+    const dirk = rij("dirk@klant.test"); assert.equal(dirk.hoe, "beheerd");
+    await adm(beheer, "POST", "wachtlijst/toelaten", { ids: [dirk.id] });
+    const b = (await adm(beheer, "GET", `wachtlijst/${dirk.id}`)).json.bericht;
+    assert.match(b.tekst, /Wij beheren hem daarna voor je/); assert.match(b.tekst, /Alleen jij hebt hem/); assert.match(b.tekst, /\/uitnodiging\//);
     assert.equal((await adm(beheer, "POST", "wachtlijst", { naam: "Dirk", email: "dirk@klant.test" })).status, 409);
-    for (const [q, wie] of [["dïrk", ["Dirk"]], ["DIRK@klant", ["Dirk"]], ["%", []]] as const) assert.deepEqual((await adm(beheer, "GET", `wachtlijst?q=${encodeURIComponent(q)}`)).json.rijen.map((r: any) => r.naam), wie, q);
+    for (const [q, wie] of [["dïrk", ["Dirk"]], ["DIRK@klant", ["Dirk"]], ["%", []]] as const) assert.deepEqual((await adm(beheer, "GET", `wachtlijst?stand=toegelaten&q=${encodeURIComponent(q)}`)).json.rijen.map((r: any) => r.naam), wie, q);
     assert.equal((await adm(beheer, "DELETE", `wachtlijst/${id}`)).status, 200);
     assert.equal((await adm(beheer, "DELETE", `wachtlijst/${id}`)).status, 404);
     assert.ok((db.prepare("SELECT COUNT(*) AS n FROM audit WHERE action LIKE 'wachtlijst-%'").get() as any).n >= 8);

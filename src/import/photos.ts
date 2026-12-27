@@ -4,7 +4,9 @@ import { db } from "../db.js";
 import { isNotLeader } from "../cluster/fence.js";
 import { storageFull } from "../work.js";
 import { alOud } from "../opslag/gebruik.js";
-import { addPhotoFromFile, exifDatum, isMediaFile, isVideoFile, type PhotoMeta } from "../photos/store.js";
+import { lees } from "../meldingen/instellingen.js";
+import { fotoVelden, opnameUit, tijdVan } from "../photos/opnametijd.js";
+import { addPhotoFromFile, isMediaFile, isVideoFile, type PhotoMeta } from "../photos/store.js";
 import { OWNER_ID } from "../users.js";
 
 interface TakeoutJson {
@@ -86,19 +88,36 @@ export class FotoGegevens {
 }
 export const inPrullenbak = (rel: string) => rel.split("/").slice(0, -1).some((d) => TRASH_FOLDER.test(d));
 
+/**
+ * De app leest Takeout op de telefoon zelf (TakeoutRun.java) en stuurt wat Google van een foto weet mee in velden vóór het bestand
+ * (CloudPhotos.multipartHead). undefined = een gewone foto. Wat niet kan kloppen tellen we niet mee: de foto zelf gaat voor.
+ */
+export function gegevensUitVelden(veld: (naam: string) => string | undefined, filename: string): ReturnType<FotoGegevens["van"]> | undefined {
+  const getal = (naam: string, van: number, tot: number) => { const v = veld(naam)?.trim(), n = Number(v); return v && n >= van && n <= tot ? n : undefined; };
+  const meta: PhotoMeta = { filename }, takenAt = getal("takenAt", 1, Date.now() + 864e5), lat = getal("lat", -90, 90), lon = getal("lon", -180, 180), album = veld("album")?.trim();
+  if (takenAt) { meta.takenAt = Math.round(takenAt); meta.google = true; }
+  if (lat && lon) { meta.lat = lat; meta.lon = lon; }
+  if (veld("description")) meta.description = veld("description");
+  if (veld("favorite") === "1") meta.favorite = true;
+  const google = Object.keys(meta).length > 1;
+  if (album) meta.albums = [album];
+  return google || album ? { meta, google } : undefined;
+}
+
 /** Eén foto of video uit het archief toevoegen. Staat hij er al, dan vullen we aan wat we er nog niet van wisten. */
-export async function voegFotoToe(file: string, wat: ReturnType<FotoGegevens["van"]>, userId: number, move = false): Promise<{ id: number; duplicate: boolean }> {
+export async function voegFotoToe(file: string, wat: ReturnType<FotoGegevens["van"]>, userId: number, opts: { move?: boolean; reserved?: boolean } = {}): Promise<{ id: number; duplicate: boolean }> {
   const { meta, google, jaar } = wat;
   // Geen gegevens van Google: de datum in de foto zelf telt, en anders die van het bestand. Dat is vaak de dag van de export; dan weten we het jaar beter.
   if (!google && jaar && new Date(fs.statSync(file).mtimeMs).getUTCFullYear() !== jaar) fs.utimesSync(file, new Date(Date.UTC(jaar, 0, 1, 12)), new Date(Date.UTC(jaar, 0, 1, 12)));
-  const eigenDatum = google && meta.takenAt ? await exifDatum(file) : undefined;
-  const r = await addPhotoFromFile(file, meta, { userId, move });
+  const velden = google && meta.takenAt && !isVideoFile(file) ? await fotoVelden(file) : undefined, zone = lees(userId).tz;
+  const r = await addPhotoFromFile(file, meta, { ...opts, userId });
   if (!r.duplicate) { const f = db.prepare("SELECT path, taken_at FROM photos WHERE id = ?").get(r.id) as { path: string; taken_at: number }; alOud(f.path, f.taken_at); }
   if (r.duplicate && google) {
     db.prepare("UPDATE photos SET description=COALESCE(NULLIF(description,''),?), lat=COALESCE(lat,?), lon=COALESCE(lon,?), is_favorite=MAX(is_favorite,?) WHERE id=? AND (description IS NULL OR description='' OR lat IS NULL OR is_favorite=0)")
       .run(meta.description ?? null, meta.lat ?? null, meta.lon ?? null, meta.favorite ? 1 : 0, r.id);
-    // Eerder binnengekomen zonder datum in de foto zelf: dan was het een gok, en Google weet het beter.
-    if (meta.takenAt && !eigenDatum) db.prepare("UPDATE photos SET taken_at=? WHERE id=? AND taken_at<>? AND id NOT IN (SELECT photo_id FROM foto_datums)").run(meta.takenAt, r.id, meta.takenAt); // tenzij iemand hem hier zelf koos
+    // Eerder binnengekomen zonder wat Google weet: dan was de datum een gok, of hij kwam van de klok in de foto. Google weet het beter, tenzij iemand hem hier zelf koos.
+    const klok = opnameUit(velden, zone)?.moment, beter = tijdVan(velden, zone, meta);
+    if (meta.takenAt && beter && (klok === undefined || meta.google)) db.prepare("UPDATE photos SET taken_at=? WHERE id=? AND taken_at<>? AND taken_at=COALESCE(?,taken_at) AND id NOT IN (SELECT photo_id FROM foto_datums)").run(beter, r.id, beter, klok ?? null);
   }
   return r;
 }

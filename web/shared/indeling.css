@@ -1,6 +1,6 @@
 /* De eigen indeling (features/indeling.js): de balk, de blokken op Vandaag en het scherm om ze te kiezen. */
 .tabs .uit-balk { display: none; }
-@media (max-width: 900px) { .tabs button span { text-overflow: ellipsis; } } /* een lang woord, zoals Notifications */
+@media (max-width: 900px) { .tabs button span { text-overflow: ellipsis; } .tabs button.breed { flex: 1 0 auto; max-width: 88px; } } /* een lang woord, zoals Boodschappen, krijgt iets meer plek */
 .indeling { list-style: none; margin: 0 0 10px; padding: 0; max-width: 520px; touch-action: pan-y; }
 .indeling li { display: flex; align-items: center; gap: 4px; min-height: 48px; padding-left: 4px; border-bottom: 1px solid var(--line); background: var(--panel); user-select: none; -webkit-user-select: none; }
 .indeling li > .ic { margin-right: 10px; color: var(--muted); }
@@ -13,6 +13,8 @@
 .indeling-erbij { display: flex; flex-wrap: wrap; gap: 8px; max-width: 520px; }
 .indeling-erbij button { min-height: 40px; padding: 0 12px; border: 1px solid var(--line); border-radius: 999px; background: var(--panel); font-size: 14px; }
 .indeling-erbij .ic { width: 18px; height: 18px; color: var(--accent); }
+.indeling-apps { max-width: 520px; }
+@media (max-width: 900px) { .menu-apps.indeling-apps { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
 .indeling-start { display: grid; gap: 6px; max-width: 520px; }
 
 .dag-kop { display: flex; align-items: flex-start; justify-content: space-between; gap: 8px; }

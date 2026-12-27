@@ -2,11 +2,13 @@ package nl.eigencloud.core.fotos;
 
 import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.Calendar;
 import java.util.HashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.TimeZone;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
@@ -127,6 +129,19 @@ public final class TakeoutSidecar {
         if (folder == null || folder.isEmpty()) return null;
         if (YEAR_FOLDER.matcher(folder).matches() || NO_ALBUM.matcher(folder).matches()) return null;
         return folder;
+    }
+
+    /** Zonder gegevens van Google weten we alleen de tijd in de zip, en dat is vaak de dag van de export. Dan weet de jaarmap het beter (voegFotoToe in photos.ts). */
+    public static long inYear(String folder, long time) {
+        Matcher m = YEAR_FOLDER.matcher(folder == null ? "" : folder);
+        if (!m.matches()) return time;
+        Calendar c = Calendar.getInstance(TimeZone.getTimeZone("UTC"));
+        c.setTimeInMillis(time);
+        int year = Integer.parseInt(m.group(1));
+        if (time > 0 && c.get(Calendar.YEAR) == year) return time;
+        c.clear();
+        c.set(year, Calendar.JANUARY, 1, 12, 0);
+        return c.getTimeInMillis();
     }
 
     private static final Pattern NR = Pattern.compile("^(.*)\\((\\d+)\\)$");
