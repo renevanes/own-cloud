@@ -1,0 +1,18 @@
+{
+ "Afschrijven is een paar keer niet gelukt en daarom gestopt; na deze betaling gaat dat weer vanzelf.": "The direct debit failed a few times and has therefore stopped; after this payment it runs by itself again.",
+ "Je abonnement is opgeschort: je servers staan uit. Je gegevens zijn er nog. Reken {0} af, dan gaat je cloud vanzelf weer aan.{1}": "Your subscription is suspended: your servers are off. Your data is still there. Pay {0} and your cloud switches back on by itself.{1}",
+ "Je abonnement is opgeschort: je servers staan uit. Je gegevens zijn er nog. Je aanbieder zet hem weer aan; vraag het bij Hulp vragen.": "Your subscription is suspended: your servers are off. Your data is still there. Your provider can switch it back on; ask under Ask for help.",
+ "Er staat nog {0} open van vóór je opzegging.": "{0} is still outstanding from before you cancelled.",
+ "Je laatste betaling is teruggeboekt": "Your last payment was charged back",
+ "De laatste betaling is niet gelukt": "The last payment failed",
+ "{0} ({1} staat open). Je cloud draait gewoon door; reken het openstaande bedrag af of kies een andere betaalmethode.{2}": "{0} ({1} is outstanding). Your cloud keeps running; pay the outstanding amount or choose another payment method.{2}",
+ "Afschrijven is een paar keer niet gelukt en daarom gestopt. Er staat niets open. Kies opnieuw een betaalmethode, dan loopt je abonnement gewoon door.": "The direct debit failed a few times and has therefore stopped. Nothing is outstanding. Choose a payment method again and your subscription simply continues.",
+ "Je gegevens blijven staan tot en met {0}. Tot dan kun je toch doorgaan. Wil je weg, <a>download dan eerst alles uit je cloud</a>.": "Your data stays until {0}. Until then you can continue after all. If you want to leave, <a>first download everything from your cloud</a>.",
+ "Het is een tijd geleden dat je bij je aanbieder was. Log opnieuw in om je abonnement te zien.": "It has been a while since you visited your provider. Sign in again to see your subscription.",
+ "· {0} teruggestort": "· {0} refunded",
+ "Je abonnement opzeggen?\n\nJe betaalt niets meer. Na het einde van de betaalde periode blijft je cloud nog 30 dagen staan. In die tijd kun je je bedenken, of alles downloaden wat je wilt houden. Daarna wissen we hem.": "Cancel your subscription?\n\nYou pay nothing more. After the end of the paid period your cloud stays for another 30 days. During that time you can change your mind, or download everything you want to keep. After that we erase it.",
+ "Je betaling is binnen.": "Your payment has arrived.",
+ "Je betaalmethode is bijgewerkt.": "Your payment method has been updated.",
+ "{0} — {1} per maand{2}": "{0} — {1} per month{2}",
+ "Je bent weer ingelogd.": "You are signed in again."
+}

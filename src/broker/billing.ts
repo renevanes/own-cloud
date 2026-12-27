@@ -6,17 +6,20 @@ import { nietErbij } from "./regels/kern.js";
 import { geplandVoor, plekVan, zelfGekozen } from "./prijs/kern.js";
 import { getoond } from "./prijs/kosten.js";
 import { heeftSamen } from "./samen/index.js";
-import { type OrderRow, type PaymentRow, getOrder, getCustomer, orderState, event } from "./db.js";
+import { type OrderRow, type PaymentRow, getOrder, getCustomer, orderState, patchState, event } from "./db.js";
 import { type Ctx, bundleOf, withLock, paidThrough } from "./context.js";
 import { saveKit } from "./provision.js";
 import { mailKlant, trySend } from "./mail.js";
-import { openstaand } from "./payments.js";
-import { herroepView } from "./herroepen.js";
+import { betaalStand, incassoStil, openstaand } from "./incasso.js";
+import { pickMandate, mandateLabel } from "./machtiging.js";
+import { bewaarTot } from "./nazorg.js";
+import { refundLeft } from "./terugbetalen.js";
+import { herroepingVan, herroepView } from "./herroepen.js";
 import { UserError } from "./fout.js";
 import { todayNl } from "./dag.js";
 import { toCents, fromCents, euro, dateNl } from "./bedrag.js";
 import { APART, isApart, nietApart } from "./apart/soort.js";
-import { short, subscriptionDescription, recordPayment } from "./abonnement.js";
+import { betaaldUrl, short, subscriptionDescription, recordPayment } from "./abonnement.js";
 import { zoekEigenDomein } from "./eigendom.js";
 import { bedragVoor, metRuimte, ruimteView } from "./ruimte/stand.js";
 
@@ -31,40 +34,19 @@ export function nlMidnight(date: string): number {
   return Date.UTC(y, m - 1, d);
 }
 
-/** "NL** **** **** 1234", "Visa •••• 4242" of de naam van de betaalmethode. */
-export function mandateLabel(m: any): string {
-  const d = m?.details ?? {};
-  if (m?.method === "directdebit" && d.consumerAccount) {
-    const iban = String(d.consumerAccount).replace(/\s/g, "");
-    return `${iban.slice(0, 2)}** **** **** ${iban.slice(-4)}`;
-  }
-  if (m?.method === "creditcard" && (d.cardNumber || d.cardLabel)) {
-    const last4 = String(d.cardNumber ?? "").replace(/\D/g, "").slice(-4);
-    return [d.cardLabel ?? "Creditcard", last4 ? `•••• ${last4}` : ""].filter(Boolean).join(" ");
-  }
-  if (m?.method === "paypal") return d.consumerAccount ? `PayPal (${d.consumerAccount})` : "PayPal";
-  return { directdebit: "SEPA-incasso", creditcard: "Creditcard" }[m?.method as string] ?? String(m?.method ?? "Onbekend");
-}
+/** Je domeinnaam is van jou: ook met een openstaand bedrag, opgeschort of opgezegd kun je hem meenemen. */
+const transferable = (o: OrderRow) => (o.domain_mode === "register" || o.domain_mode === "transfer") && ["ready", "payment_problem", "suspended", "cancelled"].includes(o.status);
+/**
+ * Tot wanneer iemand zijn opzegging kan terugdraaien: zolang de gegevens er nog zijn (bij alleen hulp tot het einde van de
+ * betaalde periode). Niet na ontbinden, en niet als de cloud toen was opgeschort: dan staan de servers uit.
+ */
+const doorTot = (ctx: Ctx, o: OrderRow) => (o.status !== "cancelled" || !o.paid_at || !o.ends_at || herroepingVan(ctx.db, o.id) || orderState(o).suspendedFrom || !(o.kit_enc || isApart(o)) ? null
+  : isApart(o) ? (o.ends_at > todayNl() ? o.ends_at : null) : bewaarTot(o));
+const canResume = (ctx: Ctx, o: OrderRow) => { const t = doorTot(ctx, o); return !!t && todayNl() <= t; };
 
-/** De nieuwste geldige (of nog te bevestigen) machtiging; bij voorkeur die van het abonnement. */
-export function pickMandate(mandates: any[], preferId?: string | null) {
-  const usable = mandates.filter((m) => m.status === "valid" || m.status === "pending");
-  const pref = preferId ? usable.find((m) => m.id === preferId) : undefined;
-  if (pref) return pref;
-  return [...usable].sort((a, b) => String(b.createdAt ?? "").localeCompare(String(a.createdAt ?? "")) || (a.status === "valid" ? -1 : 1))[0] ?? null;
-}
-
-const transferable = (o: OrderRow) => (o.domain_mode === "register" || o.domain_mode === "transfer") && (o.status === "ready" || (o.status === "cancelled" && !!o.paid_at));
-const canResume = (o: OrderRow) => o.status === "cancelled" && !!o.paid_at && !!o.ends_at && o.ends_at > todayNl() && (!!o.kit_enc || isApart(o)) && !orderState(o).cleanedAt;
-
-/** Mislukte incasso's die nog niet alsnog betaald zijn. */
-export function unsettled(ctx: Ctx, orderId: string) {
-  return openstaand(ctx, orderId);
-}
-
+/** Wat er nog openstaat, ook na opschorten of opzeggen. Na ontbinden krijgt de klant juist alles terug. */
 export function outstandingOf(ctx: Ctx, o: OrderRow) {
-  if (o.status !== "payment_problem") return null;
-  const rows = unsettled(ctx, o.id);
+  const rows = herroepingVan(ctx.db, o.id) ? [] : openstaand(ctx, o.id);
   const cents = rows.reduce((n, r) => n + toCents(r.amount ?? o.amount), 0);
   return cents > 0 ? { cents, rows } : null;
 }
@@ -96,6 +78,8 @@ export async function billingView(ctx: Ctx, o: OrderRow) {
   }
   const rows = ctx.db.prepare("SELECT p.*, i.id AS invoice_id FROM payments p LEFT JOIN invoices i ON i.payment_id = p.id WHERE p.order_id = ? AND COALESCE(p.kind, 'first') IN ('first','recurring','settle','klus') ORDER BY COALESCE(p.paid_at, p.created_at, p.updated_at) DESC, p.rowid DESC")
     .all(o.id) as (PaymentRow & { invoice_id: string | null })[];
+  /** Wat er van een betaling is teruggestort, bijvoorbeeld omdat er dubbel betaald was. */
+  const terug = (r: PaymentRow) => (r.status === "paid" ? toCents(r.amount ?? o.amount) - refundLeft(ctx, r) : 0);
   const out = outstandingOf(ctx, o), straks = active ? geplandVoor(ctx, o.id) : undefined, verdeling = getoond(ctx, o.amount, plekVan(ctx, o)), opslag = ruimteView(ctx, o);
   return {
     orderId: o.id,
@@ -112,13 +96,19 @@ export async function billingView(ctx: Ctx, o: OrderRow) {
       status: r.status,
       description: r.description ?? (r.kind === "settle" ? "Achterstallige betaling" : `Eigen Cloud ${b?.title ?? o.bundle} — ${o.domain}`),
       invoiceId: r.invoice_id,
+      ...(terug(r) > 0 ? { terug: { currency: "EUR", value: fromCents(terug(r)) } } : {}),
     })),
     outstanding: out ? { currency: "EUR", value: fromCents(out.cents) } : null,
     ...(isApart(o) ? { alleenHulp: true } : {}),
     bundles: isApart(o) ? [] : ctx.cfg.bundles.map((x) => { const mist = nietErbij(ctx, x.id); return { id: x.id, title: x.title, monthly: x.monthly, current: x.id === o.bundle, ...(mist.length ? { nietErbij: mist } : {}) }; }),
     users: isApart(o) ? null : { included: metRuimte(ctx, o.id, b)?.includes.users ?? 1, extra: o.extra_users, extraUserMonthly: b?.extraUserMonthly ?? null },
     ...(opslag ? { opslag } : {}),
-    canResume: canResume(o),
+    canResume: canResume(ctx, o),
+    ...(canResume(ctx, o) ? { doorTot: nlMidnight(doorTot(ctx, o)!) } : {}),
+    /** Er wordt niets meer afgeschreven tot de klant betaalt of een betaalmethode kiest. */
+    ...(active && incassoStil(o) ? { incassoStil: true } : {}),
+    /** Na opschorten kreeg de cloud een nieuwe sleutel: de console haalt dan het pakket opnieuw op. */
+    ...(orderState(o).toegangAt ? { toegang: orderState(o).toegangAt as number } : {}),
     domainTransferable: transferable(o),
     herroepen: herroepView(ctx, o),
     ...(heeftSamen(ctx, o.id) ? { samen: true } : {}),
@@ -202,12 +192,12 @@ export async function setExtraUsers(ctx: Ctx, orderId: string, countRaw: unknown
 export async function startMandateChange(ctx: Ctx, orderId: string) {
   const o = getOrder(ctx.db, orderId)!;
   const cust = getCustomer(ctx.db, o.customer_id)!;
-  if (!["ready", "payment_problem", "provisioning", "paid"].includes(o.status) || !o.mollie_subscription_id || !cust.mollie_customer_id)
+  if (!(["ready", "payment_problem", "suspended", "provisioning", "paid"].includes(o.status) || canResume(ctx, o)) || !o.mollie_subscription_id || !cust.mollie_customer_id)
     throw new UserError(409, "Je kunt je betaalmethode alleen wijzigen bij een lopend abonnement");
   const p = await ctx.apis.mollie.createPayment({
     amount: { currency: "EUR", value: "0.01" },
     description: `Betaalmethode wijzigen ${short(o)}`,
-    redirectUrl: `${ctx.cfg.publicUrl}/betaald?order=${o.id}`,
+    redirectUrl: betaaldUrl(ctx, o.id, "mandate"),
     webhookUrl: `${ctx.cfg.publicUrl}/v1/mollie/webhook`,
     customerId: cust.mollie_customer_id,
     sequenceType: "first",
@@ -221,19 +211,22 @@ export async function startMandateChange(ctx: Ctx, orderId: string) {
   return { checkoutUrl: checkoutUrl as string };
 }
 
-/** Achterstand in één keer betalen (eenmalige betaling, geen incasso). */
+/**
+ * Achterstand in één keer betalen. Eenmalig, zonder nieuwe machtiging; alleen als de incasso is gestopt geeft de klant er meteen
+ * een nieuwe machtiging bij, zodat we daarna weer elke maand kunnen afschrijven.
+ */
 export async function startSettle(ctx: Ctx, orderId: string) {
   const o = getOrder(ctx.db, orderId)!;
   const out = outstandingOf(ctx, o);
   if (!out) throw new UserError(409, "Er staat niets open");
-  const cust = getCustomer(ctx.db, o.customer_id)!;
+  const cust = getCustomer(ctx.db, o.customer_id)!, opnieuw = !!cust.mollie_customer_id && o.status !== "cancelled" && !!incassoStil(o);
   const p = await ctx.apis.mollie.createPayment({
     amount: { currency: "EUR", value: fromCents(out.cents) },
     description: `Openstaand bedrag Eigen Cloud ${o.domain} (${short(o)})`,
-    redirectUrl: `${ctx.cfg.publicUrl}/betaald?order=${o.id}`,
+    redirectUrl: betaaldUrl(ctx, o.id, "settle"),
     webhookUrl: `${ctx.cfg.publicUrl}/v1/mollie/webhook`,
     ...(cust.mollie_customer_id ? { customerId: cust.mollie_customer_id } : {}),
-    sequenceType: "oneoff",
+    sequenceType: opnieuw ? "first" : "oneoff",
     locale: "nl_NL",
     metadata: { orderId: o.id, purpose: "settle" },
   });
@@ -249,13 +242,13 @@ export async function startSettle(ctx: Ctx, orderId: string) {
 export async function resumeSubscription(ctx: Ctx, orderId: string) {
   return withLock(orderId, async () => {
     const o = getOrder(ctx.db, orderId)!;
-    if (!canResume(o)) throw new UserError(409, "Je abonnement kan niet meer worden voortgezet. Bestel opnieuw om weer te beginnen.");
     const cust = getCustomer(ctx.db, o.customer_id)!;
-    if (!cust.mollie_customer_id) throw new UserError(409, "Je abonnement kan niet meer worden voortgezet. Bestel opnieuw om weer te beginnen.");
+    if (!canResume(ctx, o) || !cust.mollie_customer_id) throw new UserError(409, "Je abonnement kan niet meer worden voortgezet. Bestel opnieuw om weer te beginnen.");
     const mandate = pickMandate(await ctx.apis.mollie.mandates(cust.mollie_customer_id));
-    if (!mandate) throw new UserError(409, "We hebben geen geldige machtiging meer van je. Bestel opnieuw om weer te beginnen.");
+    if (!mandate) throw new UserError(409, "We hebben geen geldige machtiging meer van je. Kies eerst Betaalmethode wijzigen, en daarna Toch doorgaan.");
     const b = bundleOf(ctx, o.bundle);
-    const startDate = o.ends_at!;
+    // Na de einddatum maar voor het wissen: dan betaalt de klant weer vanaf morgen.
+    const startDate = o.ends_at! > todayNl() ? o.ends_at! : todayNl(new Date(Date.now() + 86400_000));
     const sub = await ctx.apis.mollie.createSubscription(cust.mollie_customer_id, {
       amount: { currency: "EUR", value: o.amount },
       interval: "1 month",
@@ -266,13 +259,15 @@ export async function resumeSubscription(ctx: Ctx, orderId: string) {
       mandateId: mandate.id,
       metadata: { orderId: o.id },
     });
-    ctx.db.prepare("UPDATE orders SET mollie_subscription_id = ?, subscription_start = ?, status = 'ready', error = NULL, ends_at = NULL, cancelled_at = NULL WHERE id = ?")
-      .run(sub.id, sub.startDate ?? startDate, o.id);
+    patchState(ctx.db, o.id, { incassoStil: null });
+    const stand = betaalStand(ctx, getOrder(ctx.db, o.id)!);
+    ctx.db.prepare("UPDATE orders SET mollie_subscription_id = ?, subscription_start = ?, status = ?, error = NULL, ends_at = NULL, cancelled_at = NULL WHERE id = ?")
+      .run(sub.id, sub.startDate ?? startDate, stand, o.id);
     event(ctx.db, o.id, "subscription-resumed", { id: sub.id, startDate, mandate: mandate.id });
     await mailKlant(ctx.mail, cust, "Je abonnement loopt weer door",
       `Hallo,\n\nFijn dat je blijft! Je abonnement voor ${o.domain} loopt weer door. De volgende betaling van ${euro(o.amount)} wordt op ${dateNl(startDate)} afgeschreven.\n\nGroet,\nEigen Cloud Dienst`);
     await trySend(ctx.mail, ctx.cfg.adminEmail, `Opzegging teruggedraaid: ${o.domain}`, `Bestelling ${o.id} (${cust.email}) loopt weer; nieuw abonnement ${sub.id} vanaf ${startDate}.`);
-    return { ok: true, status: "ready" as const, nextPaymentDate: (sub.nextPaymentDate ?? startDate) as string };
+    return { ok: true, status: stand, nextPaymentDate: (sub.nextPaymentDate ?? startDate) as string };
   });
 }
 
@@ -282,7 +277,7 @@ export async function domainAuthCode(ctx: Ctx, orderId: string) {
   const o = getOrder(ctx.db, orderId)!;
   if (o.domain_mode === "own") throw new UserError(409, "Dit domein staat niet bij ons geregistreerd. Je beheert het zelf bij je eigen registrar.");
   if (o.domain_mode === "sub") throw new UserError(409, "Een gratis adres van de dienst kun je niet verhuizen. Wil je je eigen domein? Neem dan een domein en zet je mail daarnaartoe over.");
-  if (!transferable(o)) throw new UserError(409, "Een verhuiscode kun je opvragen als je cloud klaar is of als je hebt opgezegd");
+  if (!transferable(o)) throw new UserError(409, "Een verhuiscode kun je opvragen als je cloud klaar is");
   const id = await zoekEigenDomein(ctx, o);
   if (!id) throw new UserError(409, "Je domein staat (nog) niet bij ons geregistreerd. Is de verhuizing al klaar?");
   const authCode = await ctx.apis.openprovider.authCode(id);

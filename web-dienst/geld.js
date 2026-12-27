@@ -23,8 +23,8 @@ export async function geld(tab) {
       <span class="sub">${dateStr(i.date)} · ${esc(i.domain)} · ${esc(i.email)}</span><span class="end"><button class="btn small" data-invoice="${esc(i.id)}">Bekijken</button></span></div></li>`).join("") || `<li class="empty">Nog geen facturen.</li>`}</ul>`;
   } else if (tab === "achterstand") {
     const r = await api("/v1/admin/arrears");
-    html += `<p class="lead">Klanten bij wie een maandelijkse incasso is mislukt. De cloud blijft werken; de klant kan zelf betalen in de app. Opschorten doe je bij de klant.</p>
-      <ul class="list">${r.orders.map((o) => `<li><a href="#/klant/${esc(o.id)}"><span class="title">${esc(o.domain)}</span><span class="sub">${esc(o.email)} · sinds ${dt(o.since)} · ${o.failedPayments.length === 1 ? "1 mislukte incasso" : `${o.failedPayments.length} mislukte incasso's`}</span>
+    html += `<p class="lead">Klanten bij wie iets openstaat of de incasso is gestopt. De cloud blijft werken; de klant kan zelf betalen in de app. Opschorten doe je bij de klant.</p>
+      <ul class="list">${r.orders.map((o) => `<li><a href="#/klant/${esc(o.id)}"><span class="title">${esc(o.domain)}</span><span class="sub">${esc(o.email)}${o.since ? ` · sinds ${dt(o.since)}` : ""}${o.failedPayments.length ? ` · ${o.failedPayments.length === 1 ? "1 mislukte incasso" : `${o.failedPayments.length} mislukte incasso's`}` : ""}${o.incassoStil ? " · incasso gestopt" : ""}</span>
       <span class="end"><span class="chip warn">${euro(o.outstanding)}</span></span></a></li>`).join("") || `<li class="empty">Geen achterstanden.</li>`}</ul>`;
   } else {
     const r = await api("/v1/admin/revenue?months=24");

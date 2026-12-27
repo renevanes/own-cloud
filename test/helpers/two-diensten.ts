@@ -70,12 +70,12 @@ export async function twoDiensten() {
     let json: any = null; try { json = JSON.parse(text); } catch { /* */ }
     return { status: r.status, json, text };
   };
-  /** De nieuwste inlogcode die naar dit adres is gestuurd (en weghalen). */
+  /** De nieuwste inlogcode die naar dit adres is gestuurd (en weghalen); de mail is in de taal van de klant. */
   const code = async (d: D, email: string) => {
-    let m; for (let i = 0; i < 200 && !m; i++) { m = d.smtp.mails.find((x) => x.to.includes(email) && /inlogcode: \d{6}/.test(x.data)); if (!m) await new Promise((res) => setTimeout(res, 25)); }
+    let m; for (let i = 0; i < 200 && !m; i++) { m = d.smtp.mails.find((x) => x.to.includes(email) && /(inlogcode|sign-in code|login code): \d{6}/i.test(x.data)); if (!m) await new Promise((res) => setTimeout(res, 25)); }
     assert.ok(m, `inlogcode voor ${email}`);
     d.smtp.mails.splice(d.smtp.mails.indexOf(m!), 1);
-    return /inlogcode: (\d{6})/.exec(m!.data)![1];
+    return /code: (\d{6})/i.exec(m!.data)![1];
   };
   const login = async (d: D, email: string) => {
     assert.equal((await api(d, "POST", "/v1/auth/start", { email })).status, 202);

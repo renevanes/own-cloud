@@ -27,7 +27,7 @@ test("Dienst: schermen, fouten en inlogcode volgen de taal van wie kijkt", { tim
   assert.match(await (await fetch(`${url}/beheer/`, { headers: EN })).text(), /<html lang="en">/);
   assert.match(await (await fetch(`${url}/beheer/account.js`)).text(), /Mijn account/, "zonder taal gewoon Nederlands");
   assert.match(await (await fetch(`${url}/beheer/shared/talen.js`)).text(), /English/);
-  assert.match(await (await fetch(`${url}/betaald`, { headers: EN })).text(), /Payment received/);
+  assert.match(await (await fetch(`${url}/betaald`, { headers: EN })).text(), /Back to your cloud/);
   assert.match(await (await fetch(`${url}/uitnodiging/BESTAATNIET`, { headers: EN })).text(), /This invitation no longer works[\s\S]*This code does not exist\. Ask/);
 
   const post = (p: string, body: unknown, headers: Record<string, string> = {}) => fetch(url + p, { method: "POST", headers: { "content-type": "application/json", ...headers }, body: JSON.stringify(body) });

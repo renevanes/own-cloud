@@ -34,7 +34,7 @@ export async function opruimBerichten(ctx: Ctx, vandaag = todayNl()) {
       patchState(ctx.db, o.id, { wisBericht: tot });
       const brand = getBrand(ctx).name;
       await mailKlant(ctx.mail, getCustomer(ctx.db, o.customer_id)!, `Je cloud ${o.domain} wordt binnenkort gewist`,
-        (vast) => `Hallo,\n\nJe abonnement voor ${vast(o.domain)} is afgelopen. We bewaren je gegevens nog tot en met ${dateNl(tot)}. Daarna wissen we je cloud en kan niemand hem nog terughalen.\n\nWil je iets houden, haal het er dan voor die tijd uit, of stap in de app over naar een andere aanbieder.\n\nGroet,\n${vast(brand)}`);
+        (vast) => `Hallo,\n\nJe abonnement voor ${vast(o.domain)} is afgelopen. We bewaren je gegevens nog tot en met ${dateNl(tot)}. Daarna wissen we je cloud en kan niemand hem nog terughalen.\n\nWil je iets houden, download het dan voor die tijd uit je cloud. Wil je toch doorgaan, of overstappen naar een andere aanbieder? Kies dan voor die tijd in de app, onder Abonnement, Toch doorgaan.\n\nGroet,\n${vast(brand)}`);
       event(ctx.db, o.id, "wis-bericht", { tot });
     }
     if (vandaag > tot && st.opruimBericht !== tot) {

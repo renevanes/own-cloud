@@ -14,6 +14,7 @@ import { beeld, fotoRij, receptVan } from "./beeld.js";
 import { bewerkRoutes } from "./bewerken.js";
 import { herinneringRoutes } from "./herinneringen.js";
 import { samenRoutes } from "./samen.js";
+import { datumRoutes, zetFotoDatum } from "./datum.js";
 import { fotosVoor, gebiedVan, plaatsRoutes } from "./plaatsen.js";
 import { inOmgevingSql, metOmgeving, omgevingenBlocked, plaatsNieuw, plekVan, zetPlek } from "../omgevingen/index.js";
 import { accessiblePhoto, resourceAccess, resourceOwner } from "../delen/toegang.js";
@@ -26,7 +27,7 @@ interface PhotoRow { id: number; path: string; thumb_path: string | null; mime: 
 
 export function photoRoutes(app: FastifyInstance) {
   app.addHook("preHandler", requireAuth);
-  bewerkRoutes(app); samenRoutes(app);
+  bewerkRoutes(app); samenRoutes(app); datumRoutes(app);
   void app.register(async (s) => plaatsRoutes(s)); void app.register(async (s) => herinneringRoutes(s));
 
   /** Tijdlijn, nieuwste eerst. Pagineren met ?before=<taken_at>&beforeId=<id>. */
@@ -134,9 +135,10 @@ export function photoRoutes(app: FastifyInstance) {
 
   app.patch<{ Params: { id: string }; Body: { is_favorite?: boolean; description?: string; taken_at?: number } }>("/api/photos/:id", async (req, reply) => {
     const b = req.body ?? {};
-    const r = db.prepare("UPDATE photos SET is_favorite = COALESCE(?, is_favorite), description = COALESCE(?, description), taken_at = COALESCE(?, taken_at) WHERE id = ? AND user_id = ?")
-      .run(b.is_favorite === undefined ? null : Number(b.is_favorite), b.description ?? null, b.taken_at ?? null, req.params.id, uid(req));
+    const r = db.prepare("UPDATE photos SET is_favorite = COALESCE(?, is_favorite), description = COALESCE(?, description) WHERE id = ? AND user_id = ?")
+      .run(b.is_favorite === undefined ? null : Number(b.is_favorite), b.description ?? null, req.params.id, uid(req));
     if (!r.changes) return reply.code(404).send({ error: "Niet gevonden" });
+    if (b.taken_at != null) zetFotoDatum(Number(req.params.id), Number(b.taken_at));
     return { ok: true };
   });
 

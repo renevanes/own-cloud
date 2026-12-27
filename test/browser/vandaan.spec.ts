@@ -33,3 +33,12 @@ test("Waar kom je vandaan: Dropbox koppelen, en contacten uit een lijst van Outl
   await expect(page.locator("#contactList")).toContainText("Cato Smit"); await expect(page.locator("#contactList li").filter({ hasText: "Anna Bakker" })).toHaveCount(1);
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true); expect(fouten).toEqual([]);
 });
+
+test("Waar kom je vandaan: bij Apple brengt Foto's je bij de uitleg over iCloud", async ({ page, request }) => {
+  const errors: string[] = []; page.on("pageerror", (e) => errors.push(e.message)); expect((await request.post("/__test/reset")).ok()).toBeTruthy();
+  await page.setViewportSize({ width: 390, height: 780 }); await page.goto("/#instellingen/vandaan"); await page.locator("#password").fill("browser-test-password"); await page.locator("#loginForm button.primary").click();
+  await page.locator("[data-van=apple]").click(); await page.locator("#vandaanDlg [data-wat]", { hasText: "Foto's" }).click(); await expect(page).toHaveURL(/#instellingen\/importeren$/);
+  await expect(page.getByText("Vink alleen iCloud-foto's aan")).toBeInViewport(); await expect(page.getByText("takeout.google.com")).toBeHidden();
+  if (process.env.SCHERM) { await page.waitForTimeout(300); await page.screenshot({ path: `${process.env.SCHERM}/apple.png` }); }
+  await expect(page.locator("#dropzone")).toContainText("Kies je zip-bestanden"); expect(errors).toEqual([]);
+});

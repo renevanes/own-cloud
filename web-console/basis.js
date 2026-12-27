@@ -129,7 +129,7 @@ export function openCheckout(url) {
   else window.open(url, "_blank", "noopener");
 }
 
-export const PAY_STATUS = { paid: "betaald", failed: "niet gelukt", open: "nog open", pending: "bezig", expired: "verlopen", canceled: "afgebroken" };
+export const PAY_STATUS = { paid: "betaald", failed: "niet gelukt", open: "nog open", pending: "bezig", expired: "verlopen", canceled: "afgebroken", charged_back: "teruggeboekt" };
 export const day = (d) => new Date(typeof d === "number" ? d : d + "T12:00:00").toLocaleDateString("nl-NL", { day: "numeric", month: "long", year: "numeric" });
 
 export const mbStr = (b) => (b < 1e6 ? `${Math.max(1, Math.round(b / 1e3))} kB` : b < 1e9 ? `${Math.round(b / 1e6)} MB` : `${(b / 1e9).toFixed(1).replace(".", ",")} GB`);

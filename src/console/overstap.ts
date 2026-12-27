@@ -201,7 +201,9 @@ export async function start(c: AdminConfig, naarIn: string) {
   const naar = naarIn === "zelf" ? "zelf" : extras.cleanDienstUrl(naarIn);
   if (naar === vanUrl) throw new Error("Je zit al bij deze aanbieder");
   const order = await extras.dienstCall(`/v1/orders/${d.orderId}`, { token: d.token, base: vanUrl });
-  if (!["ready", "payment_problem"].includes(order.status)) throw new Error("Overstappen kan als je abonnement loopt (niet opgezegd of opgeschort)");
+  if (order.status === "cancelled") throw new Error("Je hebt opgezegd. Kies eerst Toch doorgaan bij je abonnement. Als je over bent, stopt het oude vanzelf.");
+  if (order.status === "suspended") throw new Error("Je abonnement is opgeschort. Reken eerst af wat er openstaat, dan kun je overstappen.");
+  if (!["ready", "payment_problem"].includes(order.status)) throw new Error("Overstappen kan als je abonnement loopt");
   const mode = order.domainMode as OverstapState["van"]["mode"];
   let transferCode = d.transferCode;
   if (mode === "sub" && !transferCode) {
@@ -285,6 +287,15 @@ export async function order(c: AdminConfig, b: { bundle?: string; acceptTerms?: 
   log(o, `Besteld bij ${o.naarNaam}`);
   o.stap = stapOf(o);
   return { ok: true, orderId: r.orderId, checkoutUrl: r.checkoutUrl };
+}
+
+/** De betaling bij de nieuwe aanbieder is niet afgemaakt: dezelfde bestelling alsnog betalen. */
+export async function betalen(c: AdminConfig) {
+  const o = st(c);
+  if (!o.orderId || !o.token) throw new Error("Er is nog niets besteld");
+  const r = await extras.dienstCall(`/v1/orders/${o.orderId}/betalen`, { token: o.token, base: o.naar, body: {} });
+  o.checkoutUrl = r.checkoutUrl;
+  return { checkoutUrl: r.checkoutUrl as string };
 }
 
 /** Stand van de bestelling bij de nieuwe aanbieder bijwerken (voor het wachtscherm). */

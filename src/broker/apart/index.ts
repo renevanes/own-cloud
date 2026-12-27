@@ -7,6 +7,7 @@ import crypto from "node:crypto";
 import type { FastifyInstance } from "fastify";
 import { type Ctx, DOMAIN, normDomain, setStep } from "../context.js";
 import { type CustomerRow, type OrderRow, event, getCustomer, setSetting, setStatus, sha256 } from "../db.js";
+import { betaalAlsnog, eersteBetaling } from "../eerste.js";
 import { bestelSlot } from "../gereed.js";
 import { mailKlant } from "../mail.js";
 import { zetBasis } from "../prijs/kern.js";
@@ -29,11 +30,8 @@ export async function bestelApart(ctx: Ctx, klant: CustomerRow, b: Record<string
   if (!DOMAIN.test(domein)) throw new UserError(400, "Dat is geen geldige domeinnaam (bijvoorbeeld: jouwnaam.nl)");
   if (ctx.db.prepare("SELECT 1 FROM orders WHERE domain = ? AND customer_id = ? AND status NOT IN ('awaiting_payment','cancelled','failed')").get(domein, klant.id)) throw new UserError(409, "Voor dit domein loopt al een abonnement");
   // Nog niet betaald? Dan dezelfde betaling opnieuw openen, zodat niemand twee keer betaalt.
-  const open = ctx.db.prepare("SELECT id, mollie_payment_id AS p FROM orders WHERE domain = ? AND customer_id = ? AND bundle = ? AND status = 'awaiting_payment' ORDER BY created_at DESC").get(domein, klant.id, APART) as { id: string; p: string | null } | undefined;
-  if (open?.p) {
-    const p = await ctx.apis.mollie.getPayment(open.p).catch(() => null), link = p?.status === "open" ? p._links?.checkout?.href as string | undefined : undefined;
-    if (link) return { orderId: open.id, checkoutUrl: link };
-  }
+  const open = ctx.db.prepare("SELECT id FROM orders WHERE domain = ? AND customer_id = ? AND bundle = ? AND status = 'awaiting_payment' ORDER BY created_at DESC").get(domein, klant.id, APART) as { id: string } | undefined;
+  if (open) return betaalAlsnog(ctx, open.id);
   const id = crypto.randomBytes(8).toString("hex"), bundel = apartBundel(ctx);
   ctx.db.transaction(() => {
     ctx.db.prepare("INSERT INTO orders (id, customer_id, bundle, domain, domain_mode, status, amount, state, created_at) VALUES (?, ?, ?, ?, 'own', 'awaiting_payment', ?, '{}', ?)").run(id, klant.id, APART, domein, bundel.monthly.value, Date.now());
@@ -41,18 +39,7 @@ export async function bestelApart(ctx: Ctx, klant: CustomerRow, b: Record<string
     stap.run(id, "payment", 0, "Betaling", "busy", "Wacht op je betaling", Date.now()); stap.run(id, "koppelen", 1, "Je cloud koppelen", "wait", null, Date.now());
   })();
   try {
-    let mcid = klant.mollie_customer_id;
-    if (!mcid) {
-      mcid = (await ctx.apis.mollie.createCustomer(klant.email, klant.email)).id as string;
-      ctx.db.prepare("UPDATE customers SET mollie_customer_id = ? WHERE id = ?").run(mcid, klant.id);
-    }
-    const p = await ctx.apis.mollie.createPayment({
-      amount: bundel.monthly, description: `Eigen Cloud ${bundel.title} — ${domein}`, redirectUrl: `${ctx.cfg.publicUrl}/betaald?order=${id}`, webhookUrl: `${ctx.cfg.publicUrl}/v1/mollie/webhook`,
-      customerId: mcid, sequenceType: "first", locale: "nl_NL", metadata: { orderId: id },
-    });
-    const checkoutUrl = p?._links?.checkout?.href as string | undefined;
-    if (!p?.id || !checkoutUrl) throw new Error("Mollie gaf geen betaallink terug");
-    ctx.db.prepare("UPDATE orders SET mollie_payment_id = ? WHERE id = ?").run(p.id, id);
+    const checkoutUrl = await eersteBetaling(ctx, id);
     event(ctx.db, id, "order-created", { bundle: APART });
     return { orderId: id, checkoutUrl };
   } catch (e) {

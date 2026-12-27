@@ -78,6 +78,10 @@ export interface InvoiceRow { id: string; number: string; year: number; seq: num
 
 export const readInvoice = (ctx: Ctx, row: InvoiceRow) => ctx.secrets.open<InvoiceData>(row.data_enc, `invoice:${row.id}`)!;
 
+/** De maanden die een betaling van een achterstand echt heeft betaald (niet wat intussen al betaald bleek). */
+const gedekt = (ctx: Ctx, pay: PaymentRow) => (JSON.parse(pay.covers ?? "[]") as string[])
+  .filter((id) => (ctx.db.prepare("SELECT settled_by FROM payments WHERE id = ?").get(id) as { settled_by: string | null } | undefined)?.settled_by === pay.id);
+
 /** Omschrijving en periode voor de factuurregel. */
 function invoiceLine(ctx: Ctx, o: OrderRow, pay: PaymentRow): { description: string; period: string | null } {
   const title = bundleOf(ctx, o.bundle)?.title ?? o.bundle;
@@ -88,8 +92,7 @@ function invoiceLine(ctx: Ctx, o: OrderRow, pay: PaymentRow): { description: str
     return { description: `${k?.titel ?? "Klus"} — ${o.domain}`, period: k?.detail ?? null };
   }
   if (pay.kind === "settle") {
-    const ids: string[] = pay.covers ? JSON.parse(pay.covers) : [];
-    const rows = ids.map((id) => ctx.db.prepare("SELECT * FROM payments WHERE id = ?").get(id) as PaymentRow | undefined).filter(Boolean) as PaymentRow[];
+    const rows = gedekt(ctx, pay).map((id) => ctx.db.prepare("SELECT * FROM payments WHERE id = ?").get(id) as PaymentRow | undefined).filter(Boolean) as PaymentRow[];
     const periods = rows.map((r) => (r.period_start ? periodLabel(r.period_start) : null)).filter(Boolean) as string[];
     return { description: `Achterstallige betaling ${base}`, period: periods.length ? periods.join("; ") : monthLabel(paidDay) };
   }
@@ -108,9 +111,11 @@ export function createInvoice(ctx: Ctx, o: OrderRow, pay: PaymentRow): { row: In
   const reg = readInput(ctx, o).registrant;
   const line = invoiceLine(ctx, o, pay);
   // Een teruggeboekte betaling had al een factuur: die maand niet nog eens factureren als de klant alsnog betaalt.
-  const covers = pay.kind === "settle" ? (JSON.parse((db.prepare("SELECT covers FROM payments WHERE id = ?").get(pay.id) as { covers: string | null }).covers ?? "[]") as string[]) : [];
+  const covers = pay.kind === "settle" ? gedekt(ctx, pay) : [];
   const al = covers.reduce((n, id) => n + toCents((db.prepare("SELECT amount FROM invoices WHERE payment_id = ?").get(id) as { amount: string } | undefined)?.amount ?? "0"), 0);
-  const incl = toCents(pay.amount ?? o.amount) - al;
+  // Wat dubbel betaald was, is al terug voordat de factuur er komt.
+  const terug = (db.prepare("SELECT amount FROM refunds WHERE payment_id = ?").all(pay.id) as { amount: string }[]).reduce((n, r) => n + toCents(r.amount), 0);
+  const incl = toCents(pay.amount ?? o.amount) - al - terug;
   if (incl <= 0) return null;
   const { excl, vat } = vatSplit(incl, ctx.cfg.vatPercent);
   const maanden = covers.filter((id) => !db.prepare("SELECT 1 FROM invoices WHERE payment_id = ?").get(id)).length || 1, deel = pay.kind === "klus" ? null : getoond(ctx, fromCents(incl), plekVan(ctx, o), maanden);
