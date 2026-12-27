@@ -21,7 +21,7 @@ import { kluisActies, kluisNoot, kluisRij, naarKluis } from "./kluisbij.js";
 import { schermHoogte } from "/shared/schermhoogte.js";
 
 /** Bestanden: mappen en documenten in je cloud (src/bestanden), en wat bij een andere dienst blijft staan (elders.js). De map waarin je bent staat in het adres: #bestanden/12. */
-export function createBestanden({ api, esc, me, offline, mailen, akkoord, bijlage, foto, afdrukken, omgevingen, papieren, kiesMap, gedrag }) {
+export function createBestanden({ api, esc, me, offline, mailen, akkoord, bijlage, foto, afdrukken, omgevingen, papieren, kiesMap, gedrag, houdBij }) {
   const $ = (s, el = document) => el.querySelector(s), tab = $("#tab-bestanden"), list = $("#fileList"), pager = $("#filesPager"), busy = $("#filesBusy"), note = $("#filesNote");
   const st = { map: null, /** ergens anders: { bron, map } */ daar: null, trash: false, shared: false, from: null, invites: [], count: 0, q: "", page: 0, total: 0, items: [], path: [], days: 30 };
   let turn = 0, zoekDaar = "";
@@ -316,7 +316,7 @@ export function createBestanden({ api, esc, me, offline, mailen, akkoord, bijlag
     load();
   } });
   $("#filesScan").onclick = () => { vraagt = null; scannen.open(); };
-  $("#filesComputer").onclick = () => openComputer({ api, esc, dialog, open });
+  $("#filesComputer").onclick = openComputer({ api, esc, dialog, open, houdBij });
   $("#filesTrash").onclick = () => go("prullenbak");
   $("#filesUp").onclick = () => go(st.trash || st.shared ? null : st.path.at(-2)?.id ?? (st.from ? "gedeeld" : st.daar ? daar.terug(st.daar) : null));
   $("#filesEmpty").onclick = async () => { if (!confirm("Alles in de prullenbak definitief verwijderen?")) return; try { await api("/api/bestanden/prullenbak", { method: "DELETE" }); load(); } catch (err) { say(err.message); } };
