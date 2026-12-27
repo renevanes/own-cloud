@@ -22,7 +22,8 @@ test("waar je gegevens staan: kort, en eerlijk over wat niet sterk is", async ({
   await request.post("/__test/reset"); await page.route("**/api/zekerheid", (r) => r.fulfill({ json: STAND }));
   const root = await open(page, "zekerheid"); await root.getByRole("tab", { name: "Lijst" }).click();
   await expect(root.locator(".zk-samen")).toHaveText("Al je gegevens staan op 3 plekken, in 3 landen, bij 2 cloudbedrijven.");
-  await expect(root).toContainText("Frankfurt doet nu het werk in plaats van Amsterdam"); await expect(root.locator(".zk-stand")).toBeHidden(); await expect(root.locator("[data-kaart=klein] .ct-label")).toHaveCount(4);
+  await expect(root).toContainText("Frankfurt doet nu het werk in plaats van Amsterdam"); await expect(root.locator(".zk-stand")).toBeHidden(); await expect(root.locator("#zk-lijst canvas")).toHaveCount(0); // de kaart staat op zijn eigen tabblad
+  await expect(root.locator("#zk-lijst .ct-badge").first()).toBeVisible();
   expect(await hoogte(page)).toBeLessThan(1.3); await shot(page, "zekerheid");
   await root.locator("summary", { hasText: "Blijft het werken?" }).click();
   await expect(root.locator("li", { hasText: "Als een land wegvalt" })).toContainText("Duitsland: Je gegevens staan er nog"); await shot(page, "zekerheid-werken");
@@ -66,7 +67,7 @@ test("rol als badge: op de kaart, in de lijst en bij een plek, met de uitleg era
   await request.post("/__test/reset"); await page.route("**/api/zekerheid", (r) => r.fulfill({ json: met(FRA, HEL, AMS, KOPIE[0], KOPIE[1], plek("kopie", "Frankfurt", "DE", "upcloud", "UpCloud", "upcloud/europe-2")) }));
   const root = await open(page, "zekerheid"), dlg = page.locator("dialog[open]"); await root.getByRole("tab", { name: "Lijst" }).click();
   await expect(root.locator(".zk-samen")).toContainText("op 3 plekken, in 3 landen, bij 2 cloudbedrijven");
-  await root.locator("summary", { hasText: /^Servers en back-ups/ }).click(); await expect(root.locator("#zk-lijst .ct-badge")).toHaveText(["Hoofdserver", "Reserve", "Scheidsrechter", "Back-up", "Back-up", "Back-up"]); await shot(page, "rol-lijst");
+  await expect(root.locator("#zk-lijst .ct-badge")).toHaveText(["Hoofdserver", "Reserve", "Scheidsrechter", "Back-up", "Back-up", "Back-up"]); await shot(page, "rol-lijst");
   await root.locator("li", { hasText: "Helsinki" }).getByRole("button").click(); await expect(dlg.locator("h2")).toHaveText("Scheidsrechter"); await expect(dlg).toContainText("Staan mijn gegevens erop?Nee."); await shot(page, "rol-uitleg");
   await dlg.getByRole("button", { name: /Reserve$/ }).click(); await expect(dlg).toHaveCount(1); await expect(dlg.locator("h2")).toHaveText("Reserve"); await page.keyboard.press("Escape"); await expect(dlg).toHaveCount(0);
   // Een badge op de kaart gaat naar de rol, de rest van het label naar de plek.

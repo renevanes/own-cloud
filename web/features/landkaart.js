@@ -11,9 +11,9 @@ const lagen = {};
  * - kleuren(): { zee, land, grens }; `fijn`: vanaf welke zoom de kaart met alle details geladen wordt
  * - minZoom(st) en maxZoom; actief(): is de kaart in beeld?
  * - erop(g): wat er bij elke tekening bovenop komt; inRust(): de kaart staat even stil; bewogen(): iemand schoof of zoomde zelf
- * - wiel(e): mag het wieltje zoomen? naar(): het punt op het scherm waar de plusknop op inzoomt, anders het midden
+ * - naar(): het punt op het scherm waar de plusknop op inzoomt, anders het midden
  */
-export function landkaart(vlak, doek, { kleuren, fijn, minZoom, maxZoom = MAX_ZOOM, actief, erop, inRust, bewogen = () => {}, wiel = () => true, naar = () => null }) {
+export function landkaart(vlak, doek, { kleuren, fijn, minZoom, maxZoom = MAX_ZOOM, actief, erop, inRust, bewogen = () => {}, naar = () => null }) {
   const g = doek.getContext("2d"), st = { x: 0.5, y: 0.4, zoom: 1, breed: 0, hoog: 0 }; let geknipt = null, beeld = 0, rust = 0;
   const maat = () => TEGEL * 2 ** st.zoom, grens = (z) => Math.max(minZoom(st), Math.min(maxZoom, z));
   const scherm = (x, y) => [(x - st.x) * maat() + st.breed / 2, (y - st.y) * maat() + st.hoog / 2];
@@ -96,7 +96,7 @@ export function landkaart(vlak, doek, { kleuren, fijn, minZoom, maxZoom = MAX_ZO
   const los = (e) => { if (!vingers.delete(e.pointerId)) return; if (sleep?.los) schoof = Date.now(); if (vingers.size) sleep = { ...greep(), los: true }; else sleep = null; };
   for (const s of ["pointerup", "pointercancel"]) vlak.addEventListener(s, los);
   vlak.addEventListener("click", (e) => { if (Date.now() - schoof < 80) e.stopImmediatePropagation(); }, true); // dat was slepen
-  vlak.addEventListener("wheel", (e) => { if (!wiel(e)) return; e.preventDefault(); bewogen(); const [x, y] = punt(e); zoomOp(x, y, st.zoom - Math.max(-0.6, Math.min(0.6, e.deltaY * (e.deltaMode ? 0.06 : 0.003) * (e.ctrlKey ? 3 : 1)))); }, { passive: false });
+  vlak.addEventListener("wheel", (e) => { e.preventDefault(); bewogen(); const [x, y] = punt(e); zoomOp(x, y, st.zoom - Math.max(-0.6, Math.min(0.6, e.deltaY * (e.deltaMode ? 0.06 : 0.003) * (e.ctrlKey ? 3 : 1)))); }, { passive: false });
   vlak.addEventListener("dblclick", (e) => { if (!e.target.closest("button, [role=button]")) { bewogen(); zoomOp(...punt(e), st.zoom + 1); } });
   vlak.addEventListener("click", (e) => { const z = e.target.closest("[data-zoom]"); if (z) stap(Number(z.dataset.zoom)); });
   doek.addEventListener("keydown", (e) => {
