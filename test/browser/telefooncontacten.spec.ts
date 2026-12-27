@@ -23,9 +23,8 @@ test("contacten uit Google en andere accounts op de telefoon: aanzetten, kiezen,
   const zet = (o: object) => page.evaluate((x) => { const w = window as any; Object.assign(w.bron, x); window.dispatchEvent(new CustomEvent("eigenphone", { detail: { type: "changed" } })); }, o);
   const beeld = async (naam: string) => { if (process.env.BEELD) await page.screenshot({ path: `${process.env.BEELD}/${naam}.png` }); };
 
-  // Een leeg adresboek wijst de weg.
-  await page.goto(`${URL}/#contacten`); await page.locator("#contactList a", { hasText: "Ophalen van je telefoon" }).click();
-  await page.locator("#phoneApp summary", { hasText: "Contacten" }).click();
+  // Zolang ze er niet bij komen, wijst Contacten de weg.
+  await page.goto(`${URL}/#contacten`); await page.locator("#tab-contacten > .van-telefoon a").click();
   const schakel = page.locator("label.switch", { has: page.locator("[data-flag=contactsIn]") }), dlg = page.locator("#bronnenDlg"), blok = page.locator("#phoneApp details[open]");
   await beeld("uit");
   await schakel.click(); await expect(page.locator("body")).toContainText("De app mag je contacten niet lezen"); await expect(page.locator("[data-flag=contactsIn]")).not.toBeChecked();
