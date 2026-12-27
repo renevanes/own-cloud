@@ -24,11 +24,12 @@ import { koppeling } from "../koppelingen/index.js";
 import { binnenIn } from "../omgevingen/binnen.js";
 import { omgevingenBlocked, zetPlek } from "../omgevingen/index.js";
 import { blocked as takenDicht } from "../taken/store.js";
+import type { EventRow } from "../calendar/recurrence.js";
 import { STANDAARD } from "../calendar/tijdzone.js";
 import type { TaskRow } from "../taken/basis.js";
 import { getUser } from "../users.js";
 import { registreerVertrek } from "../vertrek/index.js";
-import { alleLezers, bijToegang, lezer, type Lezer, type Soort, type Stuk, type TaakDaar } from "./lezer.js";
+import { alleLezers, bijToegang, lezer, type Lezer, type Plek, type Soort, type Stuk, type TaakDaar } from "./lezer.js";
 
 const MIN = 60_000, UUR = 60 * MIN, DAG = 24 * UUR;
 /** Zo vaak kijken we of er iets veranderde, en zo vaak of er een agenda of lijst bij kwam. */
@@ -39,8 +40,12 @@ export const MAX_AAN = 60;
 const MAX_DINGEN = 20_000, MAX_TAKEN = 20_000, MAX_LIJSTEN = 100;
 /** Staat een agenda zo lang niet meer in de lijst van de dienst, dan is hij daar echt weg. */
 const ECHT_WEG = 3 * DAG;
+/** Hoort een agenda bij een telefoon die zo lang niets stuurde, dan mag een andere telefoon hem overnemen. */
+const STIL = 7 * DAG;
 const NOOIT = 9e15;
 export const FUNCTIE = "bijhouden-v1";
+/** Staat als merk bij een agenda die iemand overneemt, tot de telefoon hem nog één keer heeft gestuurd (telefoon.ts). */
+export const OVERNEMEN = "overnemen";
 
 registreerVertrek({ id: "bijhouden", naam: "Agenda's, contacten en taken bijhouden", eigen: true, tabellen: ["bijhouden_ding", "bijhouden_plek", "bijhouden_bron"] });
 
@@ -49,7 +54,7 @@ export interface PlekRij {
   id: number; koppeling_id: string; user_id: number; soort: Soort; extern: string; adres: string | null; naam: string; kleur: string | null; eigen: number; voorstel: number; gewoon: number; aan: number;
   doel: number | null; merk: string | null; vol: number | null; gekeken: number | null; gelukt: number | null; mis: number; fout: string | null; dubbel: number | null; weg: number | null;
 }
-interface Ding { extern: string; versie: string; hier: string | null; daar: string | null; weg: number }
+export interface Ding { extern: string; versie: string; hier: string | null; daar: string | null; weg: number }
 
 export const blocked = () => takenDicht()
   ?? (runtime.featureMissing(FUNCTIE) || runtime.featureMissing("telefooncontacten-v1") ? "Je servers worden nog bijgewerkt. Dit kan zodra alle dataservers de nieuwste versie draaien." : null);
@@ -61,7 +66,7 @@ export const plek = (id: number) => db.prepare("SELECT * FROM bijhouden_plek WHE
 const lezerVan = (b: Pick<Bron, "dienst">): Lezer => { const l = lezer(b.dienst); if (!l) throw new Error(`Onbekende dienst: ${b.dienst}`); return l; };
 const zet = (tabel: "bijhouden_bron" | "bijhouden_plek", id: string | number, v: Record<string, unknown>) => { const n = Object.keys(v); db.prepare(`UPDATE ${tabel} SET ${n.map((x) => `${x} = ?`).join(", ")} WHERE ${tabel === "bijhouden_bron" ? "koppeling_id" : "id"} = ?`).run(...Object.values(v), id); };
 export const zetBron = (id: string, v: Partial<Bron>) => zet("bijhouden_bron", id, v);
-const zetRij = (p: PlekRij, v: Partial<PlekRij>) => { zet("bijhouden_plek", p.id, v); Object.assign(p, v); };
+export const zetRij = (p: PlekRij, v: Partial<PlekRij>) => { zet("bijhouden_plek", p.id, v); Object.assign(p, v); };
 /** Zo heet deze plek als bron van contacten. */
 export const toestel = (p: Pick<PlekRij, "id">) => `bijhouden:${p.id}`;
 
@@ -72,7 +77,7 @@ export function begin(userId: number, id: string) {
 /** Een dienst waar je zelf inlogt (dav.ts) doet mee zodra de koppeling er is. */
 export function zorg(userId?: number): boolean {
   const zelf = alleLezers().filter((d) => d.startsWith("dav-"));
-  const nieuw = db.prepare(`SELECT id, user_id FROM koppelingen WHERE dienst IN (${zelf.map(() => "?").join()}) AND id NOT IN (SELECT koppeling_id FROM bijhouden_bron) ${userId ? "AND user_id = ?" : ""}`).all(...zelf, ...(userId ? [userId] : [])) as { id: string; user_id: number }[];
+  const nieuw = db.prepare(`SELECT id, user_id FROM koppelingen WHERE gelukt IS NOT NULL AND dienst IN (${zelf.map(() => "?").join()}) AND id NOT IN (SELECT koppeling_id FROM bijhouden_bron) ${userId ? "AND user_id = ?" : ""}`).all(...zelf, ...(userId ? [userId] : [])) as { id: string; user_id: number }[];
   for (const k of nieuw) begin(k.user_id, k.id);
   return !!nieuw.length;
 }
@@ -132,11 +137,13 @@ export function kies(b: Bron, o: { aan?: number[]; wissen?: boolean; omgeving?: 
 
 // ───────── Wat er daar is ─────────
 
-async function leesPlekken(b: Bron, k: Koppeling) {
-  const daar = await lezerVan(b).plekken(k), nu = Date.now();
+const leesPlekken = async (b: Bron, k: Koppeling) => zetPlekken(b, await lezerVan(b).plekken(k));
+/** `van`: de telefoon die dit stuurt (telefoon.ts). Een agenda hoort bij één telefoon; een andere neemt hem pas over als hij daar weg is, of als die lang niets stuurde. */
+export function zetPlekken(b: Bron, daar: Plek[], van?: string) {
+  const nu = Date.now(), bezet = (p: PlekRij) => !!van && !!p.aan && p.adres !== van && !p.weg && nu - (p.gekeken ?? 0) < STIL;
   db.transaction(() => {
     if (!bron(b.koppeling_id)) return;
-    const er = new Map(plekkenVan(b.koppeling_id).map((p) => [`${p.soort} ${p.extern}`, p])), gezien = new Set<number>();
+    const er = new Map(plekkenVan(b.koppeling_id).filter((p) => !bezet(p)).map((p) => [`${p.soort} ${p.extern}`, p])), gezien = new Set<number>();
     for (const d of daar.slice(0, 500)) {
       const p = er.get(`${d.soort} ${d.extern}`), v = { naam: d.naam.replace(/\s+/g, " ").trim().slice(0, 120) || "Zonder naam", kleur: d.kleur ?? null, adres: d.adres ?? null, eigen: d.vanAnder ? 0 : 1, voorstel: d.voorstel ? 1 : 0, gewoon: d.gewoon ? 1 : 0 };
       if (!p) { db.prepare("INSERT OR IGNORE INTO bijhouden_plek (koppeling_id, user_id, soort, extern, naam, kleur, adres, eigen, voorstel, gewoon, gemaakt) VALUES (?,?,?,?,?,?,?,?,?,?,?)").run(b.koppeling_id, b.user_id, d.soort, d.extern, ...Object.values(v), nu); continue; }
@@ -145,7 +152,7 @@ async function leesPlekken(b: Bron, k: Koppeling) {
       if (v.naam !== p.naam && p.aan && p.doel) db.prepare(`UPDATE ${p.soort === "agenda" ? "calendars" : "task_lists"} SET name = ? WHERE id = ? AND user_id = ? AND name = ?`).run(v.naam, p.doel, p.user_id, p.naam);
       if (Object.entries(v).some(([n, w]) => p[n as "naam"] !== w) || p.weg) zetRij(p, { ...v, weg: null });
     }
-    for (const p of er.values()) if (!gezien.has(p.id)) {
+    for (const p of er.values()) if (!gezien.has(p.id) && (!van || p.adres === van)) {
       if (!p.weg) zetRij(p, { weg: nu });
       // Echt weg: wat hier staat blijft, en een agenda is dan gewoon van jou.
       else if (nu - p.weg > ECHT_WEG) { if (p.aan && p.soort === "contacten") rondAf(p.user_id, toestel(p), []); if (p.aan && p.soort === "agenda" && p.doel) wordtEigen(p.doel); wisDingen(p); db.prepare("DELETE FROM bijhouden_plek WHERE id = ?").run(p.id); }
@@ -168,13 +175,21 @@ const reeks = (p: PlekRij, uid: string) => [p.user_id, p.doel, uid, `${uid}#`, `
 const voorUid = (agenda: number) => ["volg", agenda, ":"].join("");
 const uids = (d?: Ding) => (d?.hier ? JSON.parse(d.hier) as string[] : []);
 
-function zetAfspraak(p: PlekRij, s: Stuk, herinnering: boolean) {
+export function zetAfspraak(p: PlekRij, s: Stuk, herinnering: boolean) {
   const gezien = new Set<string>(); let mis = !!s.mis;
   if (s.ics) try { mis = importIcs(s.ics, p.doel!, p.user_id, { volgt: { voor: voorUid(p.doel!), gezien, herinnering } }).skipped > 0 && !gezien.size; } catch (e) { if (!(e as { statusCode?: number }).statusCode) throw e; mis = true; }
   const nu = [...new Set([...gezien].map((u) => u.split("#")[0]))];
   for (const u of new Set([...uids(dingVan(p, s.id)), ...nu])) for (const e of db.prepare(`SELECT id, uid FROM events WHERE ${REEKS}`).all(...reeks(p, u)) as { id: number; uid: string }[]) if (!gezien.has(e.uid)) db.prepare("DELETE FROM events WHERE id = ?").run(e.id);
   bewaarDing(p, s, JSON.stringify(nu), mis ? MIS : null);
 }
+
+/** De afspraken die hier bij een afspraak daar horen, ook de keren van een reeks die apart gewijzigd zijn. */
+export const afsprakenVan = (p: PlekRij, d: Ding) => uids(d).flatMap((u) => db.prepare(`SELECT * FROM events WHERE ${REEKS}`).all(...reeks(p, u)) as EventRow[]);
+export function afspraakWeg(p: PlekRij, d: Ding) {
+  for (const e of afsprakenVan(p, d)) db.prepare("DELETE FROM events WHERE id = ?").run(e.id);
+  db.prepare("DELETE FROM bijhouden_ding WHERE plek_id = ? AND extern = ?").run(p.id, d.extern);
+}
+export const dingenVan = (p: PlekRij) => db.prepare("SELECT extern, versie, hier, daar, weg FROM bijhouden_ding WHERE plek_id = ?").all(p.id) as Ding[];
 
 const taakVan = (d?: Ding) => (d?.daar && d.daar !== MIS ? JSON.parse(d.daar) as TaakDaar : null);
 const taakHier = (id: string | null) => (id === null ? undefined : db.prepare("SELECT * FROM tasks WHERE id = ?").get(Number(id)) as TaskRow | undefined);
@@ -231,7 +246,7 @@ async function kijk(b: Bron, p: PlekRij, k: Koppeling, o: { herinnering?: boolea
   if (!aan()) return;
   if (!stand) return zetRij(p, { gekeken: nu, gelukt: nu, fout: null });
   if (stand.alles.size > MAX_DINGEN) throw Object.assign(new Error("Hier staat te veel in om bij te houden"), { statusCode: 400 });
-  const dingen = new Map((db.prepare("SELECT extern, versie, hier, daar, weg FROM bijhouden_ding WHERE plek_id = ?").all(p.id) as Ding[]).map((d) => [d.extern, d])), contact = p.soort === "contacten";
+  const dingen = new Map(dingenVan(p).map((d) => [d.extern, d])), contact = p.soort === "contacten";
   const bekend = new Map([...dingen.values()].map((d) => [d.extern, d.versie])); if (contact) for (const r of standVanBron(p.user_id, toestel(p)).rijen) bekend.set(r.sleutel, r.hash);
   const nieuw = [...stand.alles].filter(([id, versie]) => o.herinnering || bekend.get(id) !== versie || dingen.get(id)?.weg).map(([id]) => id);
   const rekening = lezerVan(b).rekening?.(k) || `dav|${p.id}`;
@@ -249,14 +264,15 @@ async function kijk(b: Bron, p: PlekRij, k: Koppeling, o: { herinnering?: boolea
   if (!aan()) return;
   db.transaction(() => {
     const weg = [...dingen.values()].filter((d) => !d.weg && !stand.alles.has(d.extern)), wissen = !!bron(b.koppeling_id)?.wissen && stand.alles.size > 0;
-    for (const d of weg) if (p.soort === "taken") taakWeg(p, d, wissen); else {
-      for (const u of uids(d)) db.prepare(`DELETE FROM events WHERE ${REEKS}`).run(...reeks(p, u));
-      db.prepare("DELETE FROM bijhouden_ding WHERE plek_id = ? AND extern = ?").run(p.id, d.extern);
-    }
+    for (const d of weg) if (p.soort === "taken") taakWeg(p, d, wissen); else afspraakWeg(p, d);
     if (contact) rondAf(p.user_id, toestel(p), [{ rekening, sleutels: [...stand.alles.keys()] }], wissen);
-    const mis = db.prepare("SELECT COUNT(*) FROM bijhouden_ding WHERE plek_id = ? AND daar = ? AND weg = 0").pluck().get(p.id, MIS) as number;
-    zetRij(p, { merk: stand.merk, ...(alles ? { vol: nu } : {}), gekeken: nu, gelukt: nu, fout: null, mis, ...(p.soort === "agenda" ? { dubbel: dubbel(p) } : {}) });
+    klaarMet(p, { merk: stand.merk, ...(alles ? { vol: nu } : {}) });
   })();
+}
+/** Alles is vergeleken: dit is de nieuwe stand. */
+export function klaarMet(p: PlekRij, v: Partial<PlekRij>) {
+  const nu = Date.now(), mis = db.prepare("SELECT COUNT(*) FROM bijhouden_ding WHERE plek_id = ? AND daar = ? AND weg = 0").pluck().get(p.id, MIS) as number;
+  zetRij(p, { ...v, gekeken: nu, gelukt: nu, fout: null, mis, ...(p.soort === "agenda" ? { dubbel: dubbel(p) } : {}) });
 }
 
 /** De zin voor wie het leest. Zonder eigen zin is het een fout van ons: die komt in het logboek. */
@@ -295,6 +311,7 @@ function ruimOp() {
     if (db.prepare("SELECT 1 FROM bijhouden_bron WHERE koppeling_id NOT IN (SELECT id FROM koppelingen) LIMIT 1").get()) db.prepare("DELETE FROM bijhouden_bron WHERE koppeling_id NOT IN (SELECT id FROM koppelingen)").run();
     const weg = db.prepare(`SELECT * FROM bijhouden_plek WHERE aan = 1 AND ((soort = 'agenda' AND doel NOT IN (SELECT calendar_id FROM agenda_volgen WHERE soort = 'dienst')) OR (soort = 'taken' AND doel <> 0 AND doel NOT IN (SELECT id FROM task_lists)))`).all() as PlekRij[];
     for (const p of weg) { if (p.soort === "agenda") wisDingen(p); zetRij(p, { ...LEEG_PLEK, aan: 0, doel: null }); }
+    for (const p of db.prepare("SELECT * FROM bijhouden_plek WHERE aan = 1 AND merk = ? AND gekeken < ?").all(OVERNEMEN, Date.now() - DAG) as PlekRij[]) wordtVanJou(p);
     const vrij = db.prepare("SELECT calendar_id FROM agenda_volgen WHERE soort = 'dienst' AND calendar_id NOT IN (SELECT doel FROM bijhouden_plek WHERE soort = 'agenda' AND aan = 1 AND doel IS NOT NULL)").pluck().all() as number[];
     for (const id of vrij) wordtEigen(id);
   })();
@@ -319,13 +336,16 @@ export function terughalen(p: PlekRij, weg: string) {
 }
 /** Voortaan hier bijhouden: nog één keer alles ophalen, nu met de herinneringen, en daarna is het een gewone agenda. */
 export async function neemAgendaOver(p: PlekRij) {
-  const b = bron(p.koppeling_id)!, doel = p.doel;
-  await kijk(b, p, koppeling(p.user_id, p.koppeling_id), { herinnering: true });
-  db.transaction(() => { if (doel === null || !plek(p.id)?.aan) return; wisDingen(p); zetRij(p, { ...LEEG_PLEK, aan: 0, doel: null }); wordtEigen(doel); })();
+  const b = bron(p.koppeling_id)!, l = lezerVan(b);
+  if (l.neemOver) return l.neemOver(p.id);
+  await kijk(b, p, koppeling(p.user_id, p.koppeling_id), { herinnering: true }); wordtVanJou(p);
+}
+export function wordtVanJou(p: PlekRij) {
+  const doel = p.doel; db.transaction(() => { if (doel === null || !plek(p.id)?.aan) return; wisDingen(p); zetRij(p, { ...LEEG_PLEK, aan: 0, doel: null }); wordtEigen(doel); })();
 }
 // "Nu bijwerken" bij de agenda zelf.
 dienstAgenda.werkBij = async (agenda) => {
-  const p = db.prepare("SELECT * FROM bijhouden_plek WHERE soort = 'agenda' AND aan = 1 AND doel = ?").get(agenda) as PlekRij | undefined, b = p && bron(p.koppeling_id); if (!p || !b || blocked()) return;
+  const p = db.prepare("SELECT * FROM bijhouden_plek WHERE soort = 'agenda' AND aan = 1 AND doel = ?").get(agenda) as PlekRij | undefined, b = p && bron(p.koppeling_id); if (!p || !b || blocked() || lezerVan(b).stuurt) return;
   try { await eenPlek(b, p, koppeling(b.user_id, b.koppeling_id)); } catch (e) { if (!isNotLeader(e)) db.prepare("UPDATE agenda_volgen SET fout = ? WHERE calendar_id = ? AND soort = 'dienst'").run(zin(e), agenda); }
 };
 
@@ -339,10 +359,11 @@ async function ronde() {
   if (!runtime.isLeader() || blocked()) return;
   zorg(); ruimOp();
   const nu = Date.now(), kan = (db.prepare(`${BRON} WHERE k.fout IS NULL AND b.wacht <= ? ORDER BY COALESCE(b.gekeken, 0)`).all(nu) as Bron[])
-    .filter((b) => lezer(b.dienst) && getUser(b.user_id)?.status === "active" && (nu - (b.gekeken ?? 0) >= LIJST_ELKE || plekkenVan(b.koppeling_id).some((p) => tijdVoor(p, nu))));
+    .filter((b) => lezer(b.dienst) && !lezer(b.dienst)!.stuurt && getUser(b.user_id)?.status === "active" && (nu - (b.gekeken ?? 0) >= LIJST_ELKE || plekkenVan(b.koppeling_id).some((p) => tijdVoor(p, nu))));
   if (kan.length) await zwaarRonde("bijhouden", async () => { for (const { koppeling_id } of kan) { const b = bron(koppeling_id); if (b && !b.kfout) await eenBron(b); await adem(); } });
 }
 /** Meteen kijken: bij dit account, of bij allemaal. */
 export function kijkNu(id?: string) {
-  db.prepare(`UPDATE bijhouden_bron SET gekeken = NULL, wacht = 0 ${id ? "WHERE koppeling_id = ?" : ""}`).run(...(id ? [id] : [])); db.prepare(`UPDATE bijhouden_plek SET gekeken = NULL WHERE aan = 1 ${id ? "AND koppeling_id = ?" : ""}`).run(...(id ? [id] : [])); gauw();
+  const zelf = alleLezers().filter((d) => !lezer(d)!.stuurt), waar = `koppeling_id IN (SELECT id FROM koppelingen WHERE dienst IN (${zelf.map(() => "?").join()})) ${id ? "AND koppeling_id = ?" : ""}`, w = [...zelf, ...(id ? [id] : [])];
+  db.prepare(`UPDATE bijhouden_bron SET gekeken = NULL, wacht = 0 WHERE ${waar}`).run(...w); db.prepare(`UPDATE bijhouden_plek SET gekeken = NULL WHERE aan = 1 AND ${waar}`).run(...w); gauw();
 }

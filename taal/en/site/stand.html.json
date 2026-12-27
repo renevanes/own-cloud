@@ -5,11 +5,9 @@
  "Beweegt mee": "Moves with you",
  "Wordt een aanbieder duurder of krijgt hij een andere eigenaar, dan verhuist je cloud naar een betere plek. Jij bepaalt de grenzen.": "If a provider becomes more expensive or gets a different owner, your cloud moves to a better place. You set the limits.",
  "Ook thuis": "At home too",
- "Een kastje bij je thuis bewaart elke nacht een versleutelde kopie van alles.": "A small box at home keeps an encrypted copy of everything, every night.",
  "Op elk toestel": "On every device",
  "Een eigen assistent": "Your own assistant",
  "Hij zoekt, vat samen en helpt met schrijven. Hij draait op je eigen server of telefoon, dus er gaat niets naar een AI-bedrijf.": "It searches, summarises and helps you write. It runs on your own server or phone, so nothing goes to an AI company.",
- "Je mail, foto's, agenda en bestanden komen over van Google, Microsoft, Apple of je internetprovider. Of je laat ze daar staan en ziet ze hier.": "Your mail, photos, calendar and files come over from Google, Microsoft, Apple or your internet provider. Or you leave them there and see them here.",
  "Werk en privé apart": "Work and private apart",
  "Eén keer inloggen, en dan wisselen tussen thuis, je bedrijf en elke samenwerking. Elk met eigen mail, foto's, bestanden en opslag.": "Log in once, then switch between home, your company and each collaboration. Each with its own mail, photos, files and storage.",
  "Ook zonder verbinding": "Without a connection too",
@@ -17,7 +15,6 @@
  "Het idee": "The idea",
  "Zo werkt het voor jou": "How it works for you",
  "Je kiest een pakket en je cloud staat voor je klaar, op plekken die bij je passen. Of je zet hem zelf op.": "You choose a plan and your cloud is ready for you, in places that suit you. Or you set it up yourself.",
- "De app doet het in de trein en tijdens een storing. Wat je verandert, gaat vanzelf mee zodra je weer verbinding hebt.": "The app works on the train and during an outage. What you change is passed on by itself once you are connected again.",
  "Je telefoon, je tablet, je computer en het scherm in de keuken.": "Your phone, your tablet, your computer and the screen in the kitchen.",
  "Zo blijft het van jou": "How it stays yours",
  "De broncode is openbaar. Iedereen kan hem nakijken, verbeteren en ermee verder.": "The source code is public. Anyone can check it, improve it and carry on with it.",
@@ -28,5 +25,10 @@
  "Leden kopen samen in, zien de cijfers en stemmen mee over wat er gebouwd wordt. <a>Zo werkt het</a>.": "Members buy together, see the figures and vote on what gets built. <a>How it works</a>.",
  "Zij verzorgen Eigen Cloud onder hun eigen naam, voor hun eigen klanten. <a>Zelf aanbieder worden</a>.": "They run Eigen Cloud under their own name, for their own customers. <a>Become a provider yourself</a>.",
  "Bij <a>Versies op GitHub</a> lees je wat er in elke versie zit.": "Under <a>Versions on GitHub</a> you can read what is in each version.",
- "Een eigen cloud voor iedereen: gezin, zelfstandige, vereniging of bedrijf. Zonder verstand van servers, en zonder vast te zitten aan één groot bedrijf.": "A cloud of your own for everyone: family, self-employed, club or company. Without knowing about servers, and without being tied to one large company."
+ "Een eigen cloud voor iedereen: gezin, zelfstandige, vereniging of bedrijf. Zonder verstand van servers, en zonder vast te zitten aan één groot bedrijf.": "A cloud of your own for everyone: family, self-employed, club or company. Without knowing about servers, and without being tied to one large company.",
+ "Je mail, foto's, agenda en bestanden komen over van Google, Microsoft, Apple, Dropbox, Nextcloud of je internetprovider. Of je laat alles daar staan, en ziet wat er nieuw is vanzelf ook hier.": "Your mail, photos, calendar and files come over from Google, Microsoft, Apple, Dropbox, Nextcloud or your internet provider. Or you leave everything there, and whatever is new shows up here by itself.",
+ "De app doet het in de trein en tijdens een storing. Je zoekt, leest en schrijft gewoon door, en alles gaat vanzelf mee zodra je weer verbinding hebt.": "The app works on the train and during an outage. You just keep searching, reading and writing, and everything comes along by itself once you are connected again.",
+ "Wat reist en wat in de back-up staat is versleuteld. Je ziet per onderdeel wie de sleutel heeft, en van je Kluis ben jij dat alleen.": "What travels and what is in the backup is encrypted. For each part you see who has the key, and for your Vault that is you alone.",
+ "Wat je lang niet opent, staat vanzelf op een goedkopere plek. Je kiest zelf hoe snel dat gaat.": "What you haven't opened for a long time is kept in a cheaper place by itself. You choose how fast that goes.",
+ "Je cloud draait op je eigen server of een Raspberry Pi, helemaal of voor een deel. Of een kastje bij je thuis bewaart elke nacht een versleutelde kopie van alles.": "Your cloud runs on your own server or a Raspberry Pi, fully or in part. Or a small box at home keeps an encrypted copy of everything every night."
 }

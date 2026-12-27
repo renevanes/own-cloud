@@ -6,6 +6,7 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { nepOneDrive } from "./helpers/onedrive.js";
+import { wachtOpInlog } from "./helpers/inlog.js";
 
 const tmp = fs.mkdtempSync(path.join(os.tmpdir(), "onedrive-"));
 Object.assign(process.env, { DATA_DIR: tmp, MAIL_DOMAINS: "huis.test", MAIL_FROM: "rene@huis.test", SESSION_SECRET: "geheim-voor-de-test" });
@@ -35,13 +36,12 @@ function legNeer(ouder: number, name: string, inhoud: string, updated?: number, 
   return addFile(file, { owner: 1, parent: ouder, name, size: Buffer.byteLength(inhoud), sha256: crypto.createHash("sha256").update(inhoud).digest("hex"), updated }, vervang).file;
 }
 async function koppel() {
-  const k = await doe("POST", "/api/koppelingen", { dienst: "onedrive", velden: { id: "app-1", geheim: m.staat.geheim } }), { adres } = await doe("POST", `/api/koppelingen/${k.id}/aanmelden`), p = await app.inject({ method: "GET", url: m.log(adres) });
-  assert.equal(p.statusCode, 200, p.body);
-  const af = await doe("POST", `/api/koppelingen/${k.id}/afronden`, { code: /<h2>([\d ]+)<\/h2>/.exec(p.body)![1] }); assert.equal(af.fout, null); return { ...af, adres };
+  const k = await doe("POST", "/api/koppelingen", { dienst: "onedrive", velden: { id: "app-1" } }), a = await doe("POST", `/api/koppelingen/${k.id}/aanmelden`), scope = m.ja(), af = await wachtOpInlog(() => doe("POST", `/api/koppelingen/${k.id}/kijk`));
+  assert.deepEqual(a, { adres: `${m.basis}/inloggen`, manier: "kijk", code: "BCDF2345" }); assert.equal(af.fout, null); return { ...af, scope };
 }
 
 before(async () => {
-  m = await nepOneDrive(3); Object.assign(MICROSOFT, { aanmelden: `${m.basis}/auth`, token: `${m.basis}/token`, basis: m.basis }); lokaalVoorTests(true);
+  m = await nepOneDrive(3); Object.assign(MICROSOFT, { apparaat: `${m.basis}/apparaat`, token: `${m.basis}/token`, basis: m.basis }); lokaalVoorTests(true);
   app = await buildApp(); setPassword("een-lang-wachtwoord"); token = createToken();
   m.map("werk", "Werk"); m.map("oud", "Oud", "werk"); m.zet("brief", { name: "Brief.txt", data: "beste" }); m.zet("plan", { name: "Plan.docx", mime: "application/vnd.openxmlformats-officedocument.wordprocessingml.document", data: "plan", in: "werk" }); m.zet("akte", { name: "Akte.txt", data: "akte", in: "oud" });
   m.zet("nota", { name: "Notitieblok", soort: "pakket" }); m.zet("team", { name: "Map van een ander", soort: "elders" }); m.zet("virus", { name: "Virus.exe", data: "x", onveilig: true });
@@ -49,7 +49,7 @@ before(async () => {
 after(async () => { lokaalVoorTests(false); await app.close(); m.dicht(); fs.rmSync(tmp, { recursive: true, force: true }); });
 
 test("koppelen: alleen leesrecht, alleen voor jezelf, en eerst alleen kijken", async () => {
-  const k = await koppel(), u = new URL(k.adres); id = k.id; assert.equal(k.naam, "OneDrive, ik@werk.test"); assert.equal(u.searchParams.get("scope"), "https://graph.microsoft.com/Files.Read offline_access");
+  const k = await koppel(); id = k.id; assert.equal(k.naam, "OneDrive, ik@werk.test"); assert.equal(k.scope, "https://graph.microsoft.com/Files.Read offline_access");
   assert.match((await doe("PATCH", `/api/koppelingen/${id}`, { gedeeld: true }, 400)).error, /alleen voor jezelf/);
   await ronde(); const b = await stand(); assert.deepEqual([b.aan, b.lezen, b.aantal, b.binnen, b.mapnaam, b.fout], [false, false, 3, 0, "OneDrive", null]); assert.deepEqual([b.lijsten.soort, b.lijsten.dicht, b.lijsten.buiten], [2, 1, 0]);
   assert.equal(m.staat.opgehaald.length, 0); assert.deepEqual((await doe("GET", "/api/gdrive")).bronnen, [], "niet bij Google Drive"); assert.deepEqual((await doe("GET", `/api/gdrive/${id}/mappen`)).mappen, [{ id: "werk", naam: "Werk" }]);

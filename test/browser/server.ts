@@ -96,31 +96,32 @@ app.post("/__test/google-account", async () => {
   a.afspraak("ik@voorbeeld.test", "tand", { summary: "Tandarts", start: morgen(10), end: morgen(11) }); a.afspraak("ik@voorbeeld.test", "eten", { summary: "Eten bij Anna", start: morgen(18), end: morgen(20) }); a.afspraak("ik@voorbeeld.test", "kap", { summary: "Kapper", start: morgen(14), end: morgen(15) });
   a.taak("std", "t1", { title: "Melk halen" }); a.taak("klus", "t2", { title: "Schuur verven" }); a.mens("1a", { names: [{ displayName: "Anna de Vries" }], emailAddresses: [{ value: "anna@buiten.test" }] }); a.mens("2b", { names: [{ displayName: "Bram Bakker" }], phoneNumbers: [{ value: "0101234567" }] }); return { ok: true };
 });
+let ingelogd = () => {}; app.post("/__test/nextcloud-ja", async () => { ingelogd(); return { ok: true }; });
 app.post("/__test/nextcloud", async () => {
   const { nepDav, event, kaart } = await import("../helpers/nep-dav.js"), { nepOpslag } = await import("../helpers/nep-opslag.js"), schijf = await nepOpslag("nextcloud", { basis: "/remote.php/dav/files/ik" }), nc = await nepDav("nextcloud", undefined, undefined, schijf.antwoord), p = nc.map("personal", { naam: "Werk", soort: "calendar", kan: ["VEVENT"] }), c = nc.map("contacts", { naam: "Collega's", soort: "addressbook" });
-  nc.zet(p, "a.ics", event("a", "Vergadering", ":20260105T100000Z")); nc.zet(c, "k.vcf", kaart("k", "Karel Klein")); const project = schijf.map("Project"); schijf.map("Tekeningen", project); schijf.zet("Plan.txt", "plan", project); schijf.zet("Brief.txt", "beste"); schijf.map("Kluis").slot = true; return { adres: nc.adres };
+  nc.zet(p, "a.ics", event("a", "Vergadering", ":20260105T100000Z")); nc.zet(c, "k.vcf", kaart("k", "Karel Klein")); const project = schijf.map("Project"); schijf.map("Tekeningen", project); schijf.zet("Plan.txt", "plan", project); schijf.zet("Brief.txt", "beste"); schijf.map("Kluis").slot = true; ingelogd = () => { nc.staat.geeft = "app-1234"; nc.staat.ja = true; }; return { adres: nc.adres };
 });
 app.post<{ Body: { adres: string } }>("/__test/drive-ja", async (req) => ({ url: drive.log(req.body.adres) }));
 app.post<{ Body: { id: string; name: string; data: string } }>("/__test/drive-zet", async (req) => { drive.zet(req.body.id, req.body); return { ok: true }; });
 // En een nagebootst account van Microsoft: OneDrive en Outlook.
 const { nepOutlook } = await import("../helpers/outlook.js"), { MICROSOFT } = await import("../../src/gdrive/onedrive.js"), onedrive = await nepOutlook(50);
-Object.assign(MICROSOFT, { aanmelden: `${onedrive.basis}/auth`, token: `${onedrive.basis}/token`, basis: onedrive.basis });
+Object.assign(MICROSOFT, { apparaat: `${onedrive.basis}/apparaat`, token: `${onedrive.basis}/token`, basis: onedrive.basis });
 app.post("/__test/onedrive", async () => {
-  onedrive.staat.items.clear(); onedrive.map("project", "Project"); onedrive.zet("plan", { name: "Plan.txt", data: "plan", in: "project" }); onedrive.zet("brief", { name: "Brief.txt", data: "beste" }); onedrive.zet("nota", { name: "Notitieblok", soort: "pakket" }); return { geheim: onedrive.staat.geheim };
+  onedrive.staat.items.clear(); onedrive.map("project", "Project"); onedrive.zet("plan", { name: "Plan.txt", data: "plan", in: "project" }); onedrive.zet("brief", { name: "Brief.txt", data: "beste" }); onedrive.zet("nota", { name: "Notitieblok", soort: "pakket" }); return { ok: true };
 });
 app.post("/__test/outlook", async () => {
   const o = onedrive.outlook; o.agendas.length = o.mappen.length = o.lijsten.length = 0; o.mensen.set("", []); const over = (dagen: number, uur: number) => new Date(new Date().setHours(uur, 0, 0, 0) + dagen * 864e5).toISOString(), agenda = onedrive.agenda("Agenda");
   onedrive.agenda("Van Piet", { owner: { name: "Piet", address: "piet@outlook.test" }, canEdit: false }); onedrive.afspraak(agenda, "Tandarts", over(1, 10), over(1, 11)); onedrive.contact({ displayName: "Anna Bakker", emailAddresses: [{ address: "anna@voorbeeld.test" }] }); onedrive.taak(onedrive.lijst("Tasks"), "Melk halen");
-  return { geheim: onedrive.staat.geheim };
+  return { ok: true };
 });
-app.post<{ Body: { adres: string } }>("/__test/onedrive-ja", async (req) => ({ url: onedrive.log(req.body.adres) }));
+app.post("/__test/onedrive-ja", async () => ({ scope: onedrive.ja() }));
 // En een nagebootste Dropbox.
 const { nepDropbox } = await import("../helpers/dropbox.js"), { DROPBOX } = await import("../../src/gdrive/dropbox.js"), dropbox = await nepDropbox();
 Object.assign(DROPBOX, { aanmelden: `${dropbox.basis}/auth`, token: `${dropbox.basis}/token`, basis: dropbox.basis, inhoud: dropbox.basis });
 app.post("/__test/dropbox", async () => {
-  dropbox.staat.items.clear(); dropbox.map("/Project"); dropbox.zet("/Project/Plan.txt", "plan"); dropbox.zet("/Brief.txt", "beste"); return { geheim: dropbox.staat.geheim };
+  dropbox.staat.items.clear(); dropbox.map("/Project"); dropbox.zet("/Project/Plan.txt", "plan"); dropbox.zet("/Brief.txt", "beste"); return { ok: true };
 });
-app.post<{ Body: { adres: string } }>("/__test/dropbox-ja", async (req) => ({ url: dropbox.log(req.body.adres) }));
+app.post<{ Body: { adres: string } }>("/__test/dropbox-ja", async (req) => ({ code: dropbox.log(req.body.adres) }));
 // Een melding van een onderdeel naar keuze.
 const { meld } = await import("../../src/meldingen/index.js");
 app.post<{ Body: { soort: string; titel: string; tekst: string; link: string } }>("/__test/melding", async (req) => ({ ok: !!meld(1, req.body.soort, req.body) }));

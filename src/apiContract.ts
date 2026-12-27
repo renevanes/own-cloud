@@ -23,7 +23,7 @@ export const API_SCHEMAS: Record<string, Record<string, unknown>> = {
   "POST /api/mail/later": { body: { ...mailInput, properties: { ...mailInput.properties, sendAt: date }, required: ["sendAt"] } },
   "PATCH /api/mail/messages/:id": { body: object({ folder: { enum: ["inbox", "sent", "archive", "trash", "spam", "drafts"] }, is_read: boolean, is_starred: boolean }) },
   "POST /api/events": { body: object(event, ["title", "start", "end"]) },
-  "GET /api/events": { querystring: object({ from: date, to: date, q: string(1000) }, ["from", "to"]) },
+  "GET /api/events": { querystring: object({ from: date, to: date, q: string(1000), toestel: { type: "string", pattern: "^[0-9a-f]{16}$" } }, ["from", "to"]) },
   "DELETE /api/events/:id": { querystring: object({ occurrence: date, deel: { enum: ["een", "volgend"] } }) },
   "POST /api/calendar/import": { body: object({ ics: { ...string(10 * 1024 ** 2), minLength: 1 }, calendar_id: integer(1) }, ["ics"]) },
   "PATCH /api/events/:id": { body: object(event) },

@@ -439,6 +439,8 @@ public final class MainActivity extends Scherm {
                 return new String[]{Manifest.permission.READ_CALENDAR, Manifest.permission.WRITE_CALENDAR};
             case Prefs.CONTACTS:
                 return new String[]{Manifest.permission.READ_CONTACTS, Manifest.permission.WRITE_CONTACTS};
+            case Prefs.CALENDAR_IN:
+                return new String[]{Manifest.permission.READ_CALENDAR};
             case Prefs.CONTACTS_IN:
                 return new String[]{Manifest.permission.READ_CONTACTS};
             case Prefs.NOTIFY:
@@ -505,6 +507,8 @@ public final class MainActivity extends Scherm {
                     "backup", backup,
                     "calendar", Json.obj("on", Prefs.flag(c, Prefs.CALENDAR), "permitted", CalendarSync.permitted(c), "last", Prefs.num(c, "calendar.last"),
                             "count", Prefs.num(c, "calendar.count"), "error", Prefs.str(c, "calendar.error")),
+                    "calendarIn", Json.obj("on", Prefs.flag(c, Prefs.CALENDAR_IN), "last", Prefs.num(c, "calendarIn.last"), "agendas", Prefs.num(c, "calendarIn.agendas"),
+                            "count", Prefs.num(c, "calendarIn.count"), "error", Prefs.str(c, "calendarIn.error")),
                     "contacts", Json.obj("on", Prefs.flag(c, Prefs.CONTACTS), "permitted", ContactsSync.permitted(c), "last", Prefs.num(c, "contacts.last"),
                             "count", Prefs.num(c, "contacts.count"), "error", Prefs.str(c, "contacts.error")),
                     "contactsIn", Json.obj("on", Prefs.flag(c, Prefs.CONTACTS_IN), "gekozen", TelefoonContacten.gekozen(c), "last", Prefs.num(c, "contactsIn.last"), "count", Prefs.num(c, "contactsIn.count"),
@@ -549,6 +553,10 @@ public final class MainActivity extends Scherm {
                 requestPermissions(perms, REQ_PERMS);
             });
         }
+
+        /** De agenda's op deze telefoon (web/features/telefoonagenda.js). Welke meedoen bewaart de cloud. */
+        @JavascriptInterface
+        public String agendaBronnen() { return trusted() ? Json.stringify(Taal.van(MainActivity.this).antwoord(TelefoonAgenda.scherm(MainActivity.this), false)) : "null"; }
 
         /** De accounts op deze telefoon waar contacten in staan, en welke je koos (web/features/telefooncontacten.js). */
         @JavascriptInterface

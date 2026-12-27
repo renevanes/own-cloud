@@ -6,5 +6,6 @@
  "De agenda weigerde dit: {0}": "The calendar refused this: {0}",
  "Deze keer verwijderen lukte niet": "Deleting this occurrence failed",
  "In deze agenda kun je geen afspraken terugzetten": "You can't restore events to this calendar",
- "Terugzetten lukte niet helemaal ({0} toegevoegd): {1}": "Restoring did not fully work ({0} added): {1}"
+ "Terugzetten lukte niet helemaal ({0} toegevoegd): {1}": "Restoring did not fully work ({0} added): {1}",
+ "Je telefoon gaf de agenda's niet. De app probeert het straks weer.": "Your phone did not provide the calendars. The app will try again soon."
 }

@@ -6,7 +6,7 @@ import { stuurStuk } from "./stuk.js";
 
 export interface NepItem { id: string; pad: string; map: boolean; data: string; tijd: string; rev: string; /** Een document zonder eigen bestand: wat Dropbox ervan kan maken. */ als?: { export_as?: string; export_options?: string[] }; dicht?: boolean }
 export async function nepDropbox(blad = 2000) {
-  const s = { geheim: "geheim-van-dropbox", toegang: new Set<string>(), vernieuw: new Set<string>(), codes: new Set<string>(), terug: "", adres: null as URL | null, items: new Map<string, NepItem>(), log: [] as string[], opgehaald: [] as string[], stukken: [] as string[], vragen: [] as string[], anders: 0, blad,
+  const s = { toegang: new Set<string>(), vernieuw: new Set<string>(), /** Een code hoort bij het bewijs waarmee iemand begon. */ codes: new Map<string, string>(), adres: null as URL | null, items: new Map<string, NepItem>(), log: [] as string[], opgehaald: [] as string[], stukken: [] as string[], vragen: [] as string[], anders: 0, blad,
     /** Een map na wat erin zit noemen. */ omgekeerd: false,
     /** druk = 429, verlopen = de plek waar we waren geldt niet meer, scope = de vinkjes staan niet aan, kapot = het bestand breekt af */
     storing: "" as "" | "druk" | "verlopen" | "scope" | "kapot" };
@@ -18,8 +18,8 @@ export async function nepDropbox(blad = 2000) {
     const delen: Buffer[] = []; req.on("data", (d: Buffer) => delen.push(d)); req.on("end", () => {
       const u = new URL(req.url!, "http://x"), tekst = Buffer.concat(delen).toString(), geef = (status: number, o: unknown, kop = {}) => { res.writeHead(status, { "content-type": "application/json", ...kop }).end(JSON.stringify(o)); }, nee = (status: number, reden: string, kop = {}) => geef(status, { error_summary: `${reden}/..`, error: { ".tag": reden.split("/")[0] } }, kop);
       if (u.pathname === "/token") {
-        const f = new URLSearchParams(tekst); if (f.get("client_id") !== "sleutel-1" || f.get("client_secret") !== s.geheim) return geef(400, { error: "invalid_client" });
-        if (f.get("grant_type") === "authorization_code") { if (!s.codes.delete(f.get("code")!) || f.get("redirect_uri") !== s.terug) return geef(400, { error: "invalid_grant" }); const v = `v${++n}`, t = `t${n}`; s.toegang.add(t); s.vernieuw.add(v); return geef(200, { access_token: t, refresh_token: v, expires_in: 14400, token_type: "bearer" }); }
+        const f = new URLSearchParams(tekst); if (f.get("client_id") !== "sleutel-1" || f.has("client_secret")) return geef(400, { error: "invalid_client" });
+        if (f.get("grant_type") === "authorization_code") { const bij = s.codes.get(f.get("code")!); if (!bij || bij !== crypto.createHash("sha256").update(f.get("code_verifier") ?? "").digest("base64url") || f.has("redirect_uri")) return geef(400, { error: "invalid_grant" }); s.codes.delete(f.get("code")!); const v = `v${++n}`, t = `t${n}`; s.toegang.add(t); s.vernieuw.add(v); return geef(200, { access_token: t, refresh_token: v, expires_in: 14400, token_type: "bearer" }); }
         // Bij het vernieuwen geeft Dropbox geen nieuwe: de eerste blijft gelden.
         if (!s.vernieuw.has(f.get("refresh_token")!)) return geef(400, { error: "invalid_grant" }); const t = `t${++n}`; s.toegang.add(t); return geef(200, { access_token: t, expires_in: 14400, token_type: "bearer" });
       }
@@ -62,7 +62,7 @@ export async function nepDropbox(blad = 2000) {
   /** Een map weg: Dropbox noemt alleen de map. */
   const weg = (pad: string) => { const p = pad.toLowerCase(); for (const x of onder(p)) s.items.delete(x); s.log.push(p); };
   const naar = (van: string, pad: string) => { const p = van.toLowerCase(), mee = onder(p).map((x) => s.items.get(x)!); for (const i of mee) s.items.delete(i.pad.toLowerCase()); s.log.push(p); for (const i of mee) { i.pad = pad + i.pad.slice(van.length); s.items.set(i.pad.toLowerCase(), i); s.log.push(i.pad.toLowerCase()); } };
-  /** Wat de browser doet: toestemming geven en teruggaan met een code. */
-  const log = (adres: string) => { const u = new URL(adres), code = crypto.randomUUID(); s.codes.add(code); s.adres = u; s.terug = u.searchParams.get("redirect_uri")!; return `${new URL(s.terug).pathname}?${new URLSearchParams({ code, state: u.searchParams.get("state")! })}`; };
+  /** Wat iemand bij Dropbox doet: toestemming geven. Dan staat er een code. */
+  const log = (adres: string) => { const u = new URL(adres), code = crypto.randomUUID(); if (u.searchParams.has("redirect_uri") || u.searchParams.get("code_challenge_method") !== "S256") throw new Error("geen code voor " + adres); s.codes.set(code, u.searchParams.get("code_challenge")!); s.adres = u; return code; };
   return { staat: s, basis, zet, map, weg, naar, log, dicht: () => { server.closeAllConnections(); server.close(); } };
 }

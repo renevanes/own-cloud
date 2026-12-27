@@ -4,7 +4,6 @@
  "Je doet het zelf, of je laat het doen. In beide gevallen moet je kunnen zien wat je betaalt en wie waarvoor zorgt.": "You do it yourself, or you have it done. Either way you should be able to see what you pay and who takes care of what.",
  "Laten doen": "Have it done",
  "Zelf doen": "Do it yourself",
- "De software kost niets. Je sluit zelf een rekening af bij één of meer aanbieders en betaalt hun. De installatiehulp laat de prijzen zien voordat je kiest, en in de app zie je daarna wat je cloud per maand kost. Je hebt een eigen domeinnaam nodig, of een gratis adres.": "The software costs nothing. You open an account with one or more providers and pay them. The setup guide shows the prices before you choose, and afterwards the app shows what your cloud costs per month. You need your own domain name, or a free address.",
  "Zo begin je zelf": "How to start yourself",
  "Wie doet wat?": "Who does what?",
  "Bij laten doen nemen wij de techniek over. Je sleutel en je gegevens blijven van jou, en dus ook een deel van de taken.": "If you have it done, we take over the technical side. Your key and your data remain yours, and so do some of the tasks.",
@@ -12,7 +11,6 @@
  "Wij": "We do",
  "Servers kiezen en klaarzetten": "Choosing and preparing servers",
  "Jij, met hulp van de app": "You, with help from the app",
- "Vanzelf, jij kijkt of het goed ging": "Automatic, you check that it went well",
  "Vanzelf en een week later, wij kijken mee": "Automatic and a week later, we keep an eye on it",
  "Back-ups maken en testen": "Making and testing backups",
  "Vanzelf": "Automatic",
@@ -41,5 +39,8 @@
  "Laat weten dat je interesse hebt": "Let us know you are interested",
  "Bestellen is nog niet open, ook niet voor meedenken. Je bericht komt op GitHub, waar iedereen het kan lezen.": "Ordering is not open yet, and that includes thinking along. Your message goes on GitHub, where everyone can read it.",
  "Daarnaast is er het collectief: een afspraak tussen mensen die meedoen. Kopen we samen voordeliger in, dan gaat dat voordeel helemaal naar de leden. Ze zien elk jaar de cijfers en stemmen mee over wat er gebouwd wordt.": "There is also the collective: an agreement between people who take part. If buying together gets us a better price, that benefit goes entirely to the members. They see the figures every year and have a vote on what gets built.",
- "Heb je een vraag of idee? <a>Zet het op GitHub</a>.": "Do you have a question or idea? <a>Post it on GitHub</a>."
+ "Heb je een vraag of idee? <a>Zet het op GitHub</a>.": "Do you have a question or idea? <a>Post it on GitHub</a>.",
+ "De software kost niets. Je sluit zelf een rekening af bij één of meer aanbieders en betaalt hun. Of je gebruikt je eigen machines, zoals een server op kantoor of een <a>Raspberry Pi thuis</a>. De installatiehulp laat de prijzen zien voordat je kiest, en in de app zie je daarna wat je cloud per maand kost. Je hebt een eigen domeinnaam nodig, of een gratis adres.": "The software costs nothing. You open an account yourself with one or more providers and pay them. Or you use your own machines, such as a server at the office or a <a>Raspberry Pi at home</a>. The installation guide shows the prices before you choose, and afterwards the app shows what your cloud costs per month. You need your own domain name, or a free address.",
+ "Vanzelf, op de dagen en tijden die jij kiest": "By themselves, on the days and times you choose",
+ "Je cloud herstelt veel zelf, jij doet de rest": "Your cloud repairs a lot by itself, you do the rest"
 }

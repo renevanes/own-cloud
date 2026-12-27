@@ -41,8 +41,8 @@ after(async () => { lokaalVoorTests(false); await app.close(); m.dicht(); fs.rmS
 
 test("koppelen: alleen leesrecht, op het scherm bij de andere opslag, en eerst alleen kijken", async () => {
   const s = await doe("GET", "/api/gdrive?dienst=opslag-server"); assert.deepEqual(s.diensten[0], { id: "dropbox", naam: "Dropbox" });
-  id = (await doe("POST", "/api/koppelingen", { dienst: "dropbox", velden: { id: "sleutel-1", geheim: m.staat.geheim } })).id;
-  const meldAan = async () => { const { adres } = await doe("POST", `/api/koppelingen/${id}/aanmelden`), p = await app.inject({ method: "GET", url: m.log(adres) }); assert.equal(p.statusCode, 200, p.body); return doe("POST", `/api/koppelingen/${id}/afronden`, { code: /<h2>([\d ]+)<\/h2>/.exec(p.body)![1] }); };
+  id = (await doe("POST", "/api/koppelingen", { dienst: "dropbox", velden: { id: "sleutel-1" } })).id;
+  const meldAan = async () => { const a = await doe("POST", `/api/koppelingen/${id}/aanmelden`); assert.equal(a.manier, "plak"); assert.match((await doe("POST", `/api/koppelingen/${id}/afronden`, { code: "zomaar" }, 400)).error, /klopt niet of is verlopen/); return doe("POST", `/api/koppelingen/${id}/afronden`, { code: ` ${m.log(a.adres)} ` }); };
   m.staat.storing = "scope"; assert.match((await meldAan()).fout, /mag nog niet lezen. Zet bij Permissions de vinkjes aan/); m.staat.storing = "";
   const af = await meldAan(), q = m.staat.adres!.searchParams;
   assert.deepEqual([af.fout, af.naam, q.get("scope"), q.get("token_access_type")], [null, "Dropbox, ik@voorbeeld.test", "account_info.read files.metadata.read files.content.read", "offline"]);

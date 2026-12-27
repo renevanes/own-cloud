@@ -15,6 +15,7 @@ import { rommel } from "../bestanden/basis.js";
 import { davStatus, heeft, hrefIn, onder, pad, tekst, vraag, wil } from "../davvraag.js";
 import { db } from "../db.js";
 import { fout, registreerKoppeling, type Inhoud, type Koppeling, type Velden } from "../koppelingen/basis.js";
+import { nextcloudAdres as nextcloud } from "../koppelingen/nextcloud.js";
 import { stuurStroom, veiligAdres } from "../veiligophalen.js";
 import { MAP, PAKKET } from "./keuze.js";
 import { bijAanmelden, DaarWeg, gelukt, Later, netwerk, OPSLAG, registreerLezer, stukKop, Verlopen, wachttijd, type DriveDing, type Lijst, type Verandering } from "./lezer.js";
@@ -211,8 +212,6 @@ interface Opslag {
   nieuw?: { site?: string; stappen: string[]; velden?: { id: string; naam: string; voorbeeld: string; uitleg: string; adres?: boolean }[]; hosts: (v: Velden) => string[]; gebruiker?: string };
 }
 const kaal = (v: Velden) => { try { return new URL(v.adres); } catch { return new URL("https://opslag.voorbeeld.nl/"); } };
-/** Ook als iemand het adres van een geopende map of de inlogpagina plakt. */
-const nextcloud = (v: Velden) => { const u = kaal(v); return new URL(u.pathname.replace(/\/(?:index\.php|apps|login|settings|remote\.php)(?:\/.*)?$/, "/").replace(/\/?$/, "/"), u.origin).href; };
 const onderIn = (basis: string, ...paden: string[]) => paden.map((p) => new URL(p, basis).href);
 const APP = "Heeft de dienst app-wachtwoorden, maak er dan een voor Eigen Cloud. Dat werkt ook als je inlogt in twee stappen.", NAAM_EN_WACHTWOORD = "Gebruik het mailadres en wachtwoord van je account.";
 const kdrive = (v: Velden) => /\/drive\/(\d+)/.exec(v.nummer ?? "")?.[1] ?? /\d+/.exec(v.nummer ?? "")?.[0] ?? "0";

@@ -24,5 +24,13 @@
  "Voor bedrijf": "For company",
  "Agenda's en contacten": "Calendars and contacts",
  "Dit stel je één keer in. Daarna logt iedereen in je cloud hier gewoon in.": "You set this up once. After that everyone in your cloud simply signs in here.",
- "Heeft de eigenaar van je cloud dit al ingesteld, dan log je hier gewoon in. Vraag daar eerst naar.": "If the owner of your cloud has set this up, you simply sign in here. Ask about that first."
+ "Heeft de eigenaar van je cloud dit al ingesteld, dan log je hier gewoon in. Vraag daar eerst naar.": "If the owner of your cloud has set this up, you simply sign in here. Ask about that first.",
+ "Inloggen kan hier nog niet. Eigen Cloud moet eerst één keer bij deze dienst worden aangemeld. Daarna logt iedereen in je cloud gewoon in.": "You can't sign in here yet. Eigen Cloud first has to be registered with this service once. After that everyone in your cloud simply signs in.",
+ "Inloggen kan hier nog niet in jouw cloud. De eigenaar kan dat aanzetten.": "Signing in here is not possible in your cloud yet. The owner can turn it on.",
+ "Zo meld je Eigen Cloud daar aan": "How to register Eigen Cloud there",
+ "Liever met een app-wachtwoord": "Use an app password instead",
+ "Vul daar deze code in, log in en geef toestemming. Kom daarna hier terug.": "Enter this code there, sign in and give permission. Then come back here.",
+ "Log daar in en geef toegang. Kom daarna hier terug.": "Sign in there and give access. Then come back here.",
+ "Wachten tot je bent ingelogd…": "Waiting until you are signed in…",
+ "De app bij deze dienst": "The app at this service"
 }

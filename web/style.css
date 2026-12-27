@@ -493,7 +493,7 @@ input[type=search]:focus { background-color: var(--panel); }
 .mailstart-dlg fieldset { border: 0; margin: 0; padding: 0; }
 .mailstart-dlg legend { padding: 0; margin-bottom: 6px; color: var(--muted); font-size: 14px; }
 .mailstart-dlg form p { margin: 0; }
-.mailstart-dlg .copyline { margin: 0 0 12px; }
+.mailstart-dlg .copyline, #koppelDlg .copyline { margin: 0 0 12px; }
 .start-plan { list-style: none; margin: 0 0 12px; padding: 0; }
 .start-plan li { display: flex; gap: 12px; align-items: flex-start; padding: 9px 0; border-top: 1px solid var(--line); }
 .start-plan li > span:last-child { display: grid; gap: 1px; }

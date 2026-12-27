@@ -3,7 +3,7 @@
  * veranderen of verdwijnen, en alleen je eigen OneDrive is te lezen, niet wat anderen met je delen.
  *   https://learn.microsoft.com/en-us/graph/api/driveitem-delta
  *   https://learn.microsoft.com/en-us/graph/api/driveitem-get-content
- * Wie dit gebruikt, registreert bij Microsoft een eigen app, net als bij Google Drive.
+ * Iemand logt in met een korte code (koppelingen/inloggen.ts), bij de app die Eigen Cloud bij Microsoft heeft (koppelingen/apps.ts).
  *
  * Downloaden: nu verwijst Microsoft door naar een tijdelijk adres waar je geen sleutel bij mag sturen. Vanaf 1 april 2027 komt de inhoud
  * meteen terug (devblogs.microsoft.com/microsoft365dev, "Pre-authenticated URLs are retiring"). Beide werken hier.
@@ -14,28 +14,27 @@ import { bijAanmelden, gelukt, Later, leesFout, netwerk, registreerLezer, stukKo
 import { fout, registreerKoppeling, type Inhoud, type Koppeling } from "../koppelingen/basis.js";
 
 /** Alleen de test zet hier een nagebootste Microsoft neer. */
-export const MICROSOFT = { aanmelden: "https://login.microsoftonline.com/common/oauth2/v2.0/authorize", token: "https://login.microsoftonline.com/common/oauth2/v2.0/token", basis: "https://graph.microsoft.com" };
+export const MICROSOFT = { apparaat: "https://login.microsoftonline.com/common/oauth2/v2.0/devicecode", aanmelden: "https://login.microsoftonline.com/common/oauth2/v2.0/authorize", token: "https://login.microsoftonline.com/common/oauth2/v2.0/token", basis: "https://graph.microsoft.com" };
 export const LEZEN = "https://graph.microsoft.com/Files.Read offline_access";
 export const ONEDRIVE_FEATURE = "onedrive-v1";
 const WIE = "Microsoft";
 
-/** De app die iemand bij Microsoft registreert: dezelfde voor OneDrive en voor je agenda (bijhouden/microsoft.ts). */
+/** De app van Eigen Cloud bij Microsoft: dezelfde voor OneDrive en voor je agenda (bijhouden/microsoft.ts). */
 export const MICROSOFT_APP = {
-  familie: "microsoft", site: "https://entra.microsoft.com/#view/Microsoft_AAD_RegisteredApps/ApplicationsListBlade",
+  app: "microsoft" as const, site: "https://entra.microsoft.com/#view/Microsoft_AAD_RegisteredApps/ApplicationsListBlade",
   stappen: [
-    "Open App-registraties bij Microsoft Entra en maak een nieuwe registratie. Lukt dat niet met je privéaccount, maak dan eerst een gratis Azure-account.",
-    "Kies bij de accounttypen de keuze met alle organisaties én persoonlijke Microsoft-accounts.",
-    "Kies bij de omleidings-URI voor Web en plak daar het adres voor de app dat hieronder staat.",
-    "Maak bij Certificaten en geheimen een nieuw clientgeheim, zo lang mogelijk geldig. Loopt het af, dan vraagt je cloud om een nieuw.",
-    "Vul de toepassings-ID en de waarde van het clientgeheim hieronder in. Bij een account van je werk moet de beheerder daar soms eerst akkoord geven.",
+    "Open App-registraties bij Microsoft Entra en maak een nieuwe registratie met de naam Eigen Cloud. Lukt dat niet met je privéaccount, maak dan eerst een gratis Azure-account.",
+    "Kies bij de accounttypen de keuze met alle organisaties én persoonlijke Microsoft-accounts. De omleidings-URI blijft leeg.",
+    "Zet bij Verificatie openbare clientstromen aan (Allow public client flows).",
+    "Kopieer de toepassings-ID en plak die hieronder.",
   ],
-  velden: [{ id: "id", naam: "Toepassings-ID (client)", voorbeeld: "11111111-2222-3333-4444-555555555555" }, { id: "geheim", naam: "Waarde van het clientgeheim", geheim: true }],
+  velden: [{ id: "id", naam: "Toepassings-ID (client)", voorbeeld: "11111111-2222-3333-4444-555555555555" }],
 };
 registreerKoppeling({
   ...MICROSOFT_APP, id: "onedrive", soort: "bestanden", naam: "OneDrive", alleenJij: true,
   uitleg: "Nieuwe en gewijzigde bestanden uit OneDrive komen vanzelf in je cloud. Bij Microsoft verandert er niets. Je geeft alleen toestemming om te lezen.",
   hosts: () => [new URL(MICROSOFT.basis).hostname], kop: (v) => ({ Authorization: `Bearer ${v._toegang}` }),
-  oauth: () => ({ aanmelden: MICROSOFT.aanmelden, token: MICROSOFT.token, extra: { scope: LEZEN, prompt: "select_account" } }),
+  oauth: () => ({ aanmelden: MICROSOFT.aanmelden, apparaat: MICROSOFT.apparaat, token: MICROSOFT.token, extra: { scope: LEZEN } }),
   test: async (k) => { const u = (await vraag<{ owner?: { user?: { email?: string; displayName?: string } } }>(k, `${V1}/me/drive?$select=id,driveType,owner`)).owner?.user; return `OneDrive, ${u?.email || u?.displayName || ""}`.replace(/, $/, ""); },
   klaar: (userId, id) => bijAanmelden.klaar(userId, id),
 });
