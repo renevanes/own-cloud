@@ -2,6 +2,7 @@ import { icoon } from "/shared/iconen.js";
 import { tijd } from "/shared/weergave.js";
 import { foldSections, oneOpen, phoneScreen } from "./fold.js";
 import { melding } from "./melding.js";
+import { createMeldingDetail } from "./meldingdetail.js";
 
 const ICOON = { mail: "mail", agenda: "agenda", taken: "taken", werk: "bedrijf", gezin: "huis", fotos: "foto", delen: "delen", luisteren: "geluid", persoonlijk: "persoon", cloud: "server" };
 /** Op de telefoon staan deze meteen in beeld; de andere onderdelen zitten samen achter één regel. */
@@ -48,7 +49,7 @@ export function createMeldingen({ api, esc, section, openers, message }) {
     const open = e.target.closest("[data-open]"), stel = e.target.closest("[data-stel]");
     try {
       if (open) await openen(st.items[open.dataset.open].id);
-      else if (stel) { inst = await api("/api/meldingen/instellingen"); instellen(st.items[stel.dataset.stel].soort); }
+      else if (stel) await stelIn(st.items[stel.dataset.stel].soort);
     } catch (err) { melding(err.message); }
   };
   pager.onclick = (e) => { const b = e.target.closest("[data-blad]"); if (b) { st.page += Number(b.dataset.blad); load(); } };
@@ -66,12 +67,17 @@ export function createMeldingen({ api, esc, section, openers, message }) {
       return;
     }
     if (link === "meldingen") return load();
+    if (deel === "meldingen") return openen(Number(id));
     location.hash = link;
   }
+  const venster = createMeldingDetail({ api, esc, wanneer, icoonVan: (deel) => ICOON[deel] ?? "bel", naar: (link) => naar(link), stelIn: (soort) => stelIn(soort) });
+  /** Gaat hij over één ding, dan open je dat meteen. Anders zie je eerst wat er is, waar het vandaan komt en wat je kunt doen. */
   async function openen(id) {
-    const { link } = await api(`/api/meldingen/${id}/open`, { method: "POST", body: {} });
+    const { link, soort, detail } = await api(`/api/meldingen/${id}/open`, { method: "POST", body: {} });
     aantal();
-    await naar(link);
+    if (!detail) return naar(link);
+    if (!tab.hidden) load();
+    await venster(soort, detail);
   }
   /** #meldingen toont de lijst; #meldingen/<id> of #meldingen/<link> (een tik op een melding van je toestel) opent meteen waar hij over gaat. */
   async function show(sub) {
@@ -154,6 +160,7 @@ export function createMeldingen({ api, esc, section, openers, message }) {
 
   const telefoonAgenda = () => { try { return !!JSON.parse(app.info()).calendar.on; } catch { return false; } };
 
+  const stelIn = async (soort) => { inst = await api("/api/meldingen/instellingen"); await instellen(soort); };
   async function instellen(id) {
     const s = inst.soorten.find((x) => x.id === id); if (!s) return;
     const k = s.keuze, heeft = (o) => s.opties.includes(o);

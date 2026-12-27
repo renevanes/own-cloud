@@ -13,5 +13,11 @@
  "Onbekende dienst: {0}": "Unknown service: {0}",
  "Je servers worden nog bijgewerkt. {0} bijhouden kan zodra alle dataservers de nieuwste versie draaien.": "Your servers are still being updated. You can keep up with {0} as soon as all data servers run the latest version.",
  "Je {0} is binnen": "Your {0} is in",
- "{0} bijhouden staat stil": "Keeping up with {0} has stopped"
+ "{0} bijhouden staat stil": "Keeping up with {0} has stopped",
+ "Je hoeft niets te doen. Kijk in Bestanden of alles er is.": "You don't have to do anything. Check in Files whether everything is there.",
+ "Lees hierboven wat er in de weg zit en los dat op.": "Read above what is in the way and fix that.",
+ "Daarna gaat het vanzelf verder. Je hoeft niets opnieuw te starten.": "After that it continues by itself. You don't have to restart anything.",
+ "Het loopt weer.": "It is running again.",
+ "Naar Google Drive": "Go to Google Drive",
+ "Naar OneDrive": "Go to OneDrive"
 }

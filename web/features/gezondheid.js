@@ -10,11 +10,21 @@ import { wijsAan } from "./wijzen.js";
 const GLYPH = { ok: icoon("vink", "klein"), warn: "!", fail: icoon("sluit", "klein"), skip: "–" };
 const NAAM = { ok: "In orde", warn: "Waarschuwing", fail: "Probleem", skip: "Niet nodig" };
 const ORDE = { fail: 0, warn: 1, ok: 2, skip: 3 }, TEGELIJK = 3;
-/** Wat je zelf kunt doen als er geen knop bij staat. */
+/** Wat je zelf kunt doen als er geen knop bij staat. Het deel voor de laatste punt telt ook: backup.store geldt voor elke opslagplaats. */
 const RAAD = {
   alerts: "Zet in de app op je telefoon meldingen aan. Of vul een mailadres in dat niet van deze cloud afhangt; daarvoor moet mail naar buiten aan staan.",
   disk: "Gooi weg wat je niet meer nodig hebt en leeg de prullenbak. Helpt dat niet, geef je server dan een nieuwe of grotere schijf.",
   "backup.spread": "Je back-up werkt, maar staat op één plek. Zet er bij Beheer een tweede opslagplaats bij, het liefst in een ander land.",
+  "backup.store": "Je cloud blijft het zelf proberen. Duurt het langer dan een dag? Kijk bij de aanbieder of er genoeg tegoed is en of de sleutel nog geldt.",
+  "backup.files": "Je cloud gaat vanzelf verder. Blijft dit staan, kijk dan hierboven of er iets mis is met de opslag of de schijf.",
+  "backup.kwijt": "Staat er nog een oude server uit? Zet hem weer aan, dan zoekt je cloud daar ook.",
+  tls: "Je cloud vernieuwt dit zelf. Blijft het langer dan een dag, kijk dan of je domein nog naar je servers wijst.",
+  credit: "Log in bij de aanbieder en vul je tegoed aan. Zet daar automatisch aanvullen aan als dat kan.",
+  costs: "Kijk waar het geld naartoe gaat. Ruim op wat je niet nodig hebt, of zet het budget hoger als dit bedrag goed is.",
+  gmail: "Vaak lost dit zichzelf op. Blijft het zo, koppel Gmail dan opnieuw met een nieuw app-wachtwoord.",
+  mailkopie: "Meld je bij dat postvak opnieuw aan. Daarna gaat het kopiëren vanzelf verder.",
+  "cluster.nodes": "Kijk bij Servers welke er niet meedoet. Staat hij uit, zet hem dan aan bij de aanbieder.",
+  "disk.growth": "Ruim op wat je niet nodig hebt, of neem op tijd een grotere schijf.",
   "dns.ptr": "Dit stel je in bij de aanbieder van je server. Het is alleen nodig om zelf mail naar buiten te sturen.",
 };
 
@@ -25,20 +35,47 @@ const HEEN = {
   "backup.thuis": [{ naam: "Kopie thuis bekijken", naar: "#instellingen/thuiskopie" }],
   disk: [{ naam: "Naar Bestanden", naar: "#bestanden" }],
   "cluster.nodes": [{ naam: "Servers bekijken", naar: "#nodes" }],
+  "backup.store": [{ naam: "Opslag bekijken", naar: "#nodes" }],
+  credit: [{ naam: "Naar Kosten", naar: "#instellingen/kosten" }],
+  costs: [{ naam: "Naar Kosten", naar: "#instellingen/kosten" }],
+  gmail: [{ naam: "Gmail koppelen", naar: "#instellingen/gmail" }],
+  mailkopie: [{ naam: "Naar het postvak", naar: "#instellingen/mailkopie" }],
+  "load.mem": [{ naam: "Naar Bewaking", naar: "#instellingen/bewaking" }],
+  "load.cpu": [{ naam: "Naar Bewaking", naar: "#instellingen/bewaking" }],
+  "load.heavy": [{ naam: "Op de achtergrond bekijken", naar: "#instellingen/achtergrond" }],
 };
+/** Het raad of de weg bij een controle: eerst die van hemzelf ("disk.growth"), anders die van zijn soort ("disk" voor "disk.server-2"). */
+function bij(lijst, id) { for (let k = id; k; k = k.includes(".") ? k.slice(0, k.lastIndexOf(".")) : "") if (Object.hasOwn(lijst, k)) return lijst[k]; }
 
 const aantal = (n, een, meer) => `${n} ${n === 1 ? een : meer}`;
 /** "1 probleem en 2 waarschuwingen", of leeg als alles goed is. */
 export const watErIs = (s) => [s.fail && aantal(s.fail, "probleem", "problemen"), s.warn && aantal(s.warn, "waarschuwing", "waarschuwingen")].filter(Boolean).join(" en ");
 
+const glyph = (c) => `<span class="glyph" role="img" aria-label="${NAAM[c.status]}">${GLYPH[c.status]}</span>`;
+const records = (c, esc) => (c.manual ? `<details class="gezond-dns"${phoneScreen() ? "" : " open"}><summary>Zet dit bij de beheerder van je domein</summary><div class="records">${c.manual.map((r) => `<div class="rec"><span class="rtype">${r.type}</span><code>${esc(r.name)}</code><code>${esc(r.value)}</code><button type="button" class="ghost" data-copytext="${esc(r.value)}">Kopiëren</button></div>`).join("")}</div></details>` : "");
+/** Een controle die aandacht vraagt, met wat je eraan kunt doen. Ook in het venster bij een melding (meldingdetail.js). */
+export function punt(c, esc) {
+  const raad = !c.fix && !c.manual && bij(RAAD, c.id), heen = !c.fix && bij(HEEN, c.id);
+  return `<li class="${c.status}">${glyph(c)}<div><small class="gezond-soort">${NAAM[c.status]}</small><b class="title">${esc(c.title)}</b><p class="detail">${esc(c.detail)}</p>
+    ${raad ? `<p class="gezond-raad">${esc(raad)}</p>` : ""}${records(c, esc)}${heen ? `<div class="row-actions">${heen.map((h, i) => `<button type="button" class="ghost" data-heen="${esc(c.id)}/${i}">${h.naam}</button>`).join("")}</div>` : ""}${c.fix ? `<button type="button" class="ghost" data-fix="${esc(c.fix.action)}">${esc(c.fix.label)}</button>` : ""}</div></li>`;
+}
+/** De knoppen in die lijst. `weg` sluit eerst het venster waar de lijst in staat; `klaar` krijgt wat er na een reparatie te zeggen is. */
+export function puntKnoppen(lijst, { api, weg = () => {}, klaar }) {
+  lijst.onclick = async (e) => {
+    const b = e.target.closest("[data-fix], [data-copytext], [data-heen]"); if (!b) return;
+    if (b.dataset.copytext) { navigator.clipboard?.writeText(b.dataset.copytext); b.textContent = "Gekopieerd"; return; }
+    if (b.dataset.heen) { const i = b.dataset.heen.lastIndexOf("/"); e.stopPropagation(); weg(); wijsAan(bij(HEEN, b.dataset.heen.slice(0, i))[b.dataset.heen.slice(i + 1)]); return; }
+    b.disabled = true; b.textContent = "Bezig…";
+    try { const r = await api("/api/health/fix", { method: "POST", body: { action: b.dataset.fix } }); b.textContent = "✓"; klaar(r.message); }
+    catch (err) { b.textContent = "Opnieuw"; b.disabled = false; alert(err.message); }
+  };
+}
+
 export function tekenGezondheid({ checks, summary, checkedAt }, { lijst, kop, esc }) {
   const klein = phoneScreen(), mis = checks.filter((c) => c.status === "fail" || c.status === "warn").sort((a, b) => ORDE[a.status] - ORDE[b.status]);
   const wanneer = `gecontroleerd om ${tijd(checkedAt)}`;
   kop.textContent = mis.length ? `${watErIs(summary)} · ${wanneer}` : `Alles in orde · ${wanneer}`;
-  const glyph = (c) => `<span class="glyph" role="img" aria-label="${NAAM[c.status]}">${GLYPH[c.status]}</span>`;
-  const records = (c) => (c.manual ? `<details class="gezond-dns"${klein ? "" : " open"}><summary>Zet dit bij de beheerder van je domein</summary><div class="records">${c.manual.map((r) => `<div class="rec"><span class="rtype">${r.type}</span><code>${esc(r.name)}</code><code>${esc(r.value)}</code><button class="ghost" data-copytext="${esc(r.value)}">Kopiëren</button></div>`).join("")}</div></details>` : "");
-  const open = (c) => `<li class="${c.status}">${glyph(c)}<div><small class="gezond-soort">${NAAM[c.status]}</small><b class="title">${esc(c.title)}</b><p class="detail">${esc(c.detail)}</p>
-    ${!c.fix && !c.manual && RAAD[c.id] ? `<p class="gezond-raad">${esc(RAAD[c.id])}</p>` : ""}${records(c)}${!c.fix && HEEN[c.id] ? `<div class="row-actions">${HEEN[c.id].map((h, i) => `<button type="button" class="ghost" data-heen="${esc(c.id)}/${i}">${h.naam}</button>`).join("")}</div>` : ""}${c.fix ? `<button class="ghost" data-fix="${esc(c.fix.action)}">${esc(c.fix.label)}</button>` : ""}</div></li>`;
+  const open = (c) => punt(c, esc);
   // Op de telefoon hooguit een paar tegelijk; de rest zit achter één regel die zegt hoeveel het er zijn.
   const nu = klein && mis.length > TEGELIJK + 1 ? mis.slice(0, TEGELIJK) : mis, rest = mis.slice(nu.length);
   const goed = checks.filter((c) => !mis.includes(c)), groepen = [...new Set(goed.map((c) => c.group))];
@@ -50,7 +87,6 @@ export function tekenGezondheid({ checks, summary, checkedAt }, { lijst, kop, es
       ? `<li class="${c.status} klap"><details><summary>${glyph(c)}<span class="title">${esc(c.title)}</span></summary><p class="detail">${esc(c.detail)}</p></details></li>`
       : `<li class="${c.status}">${glyph(c)}<span class="title">${esc(c.title)}</span><span class="detail">${esc(c.detail)}</span></li>`)).join("")}</ul>${klein ? "</details>" : "</div>"}`;
   }).join("")}`;
-  for (const b of lijst.querySelectorAll("[data-heen]")) b.onclick = (e) => { const [id, i] = b.dataset.heen.split("/"); e.stopPropagation(); wijsAan(HEEN[id][i]); };
   if (!klein) return;
   const blokken = [...lijst.querySelectorAll(":scope > details")];
   oneOpen(blokken);

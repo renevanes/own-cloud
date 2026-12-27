@@ -8,11 +8,19 @@
  * Bijwerken had al een eigen instelling (update_mode). Die blijft de baas, ook voor een server met een oudere versie die nu leidt.
  */
 import { meld } from "../meldingen/index.js";
-import { registreerSoort } from "../meldingen/soorten.js";
+import { registreerSoort, type Rij } from "../meldingen/soorten.js";
+import { getSetting } from "../db.js";
 import { OWNER_ID } from "../users.js";
 
-registreerSoort({ id: "cloud.vraag", onderdeel: "cloud", naam: "Je cloud vraagt of iets mag", uitleg: "Alleen voor onderhoud waarvan je bij Onderhoud koos dat je cloud het eerst vraagt.", eigenaar: true });
-registreerSoort({ id: "cloud.onderhoud", onderdeel: "cloud", naam: "Je cloud deed zelf onderhoud", uitleg: "Alleen voor onderhoud waarvan je bij Onderhoud koos dat je er bericht van wilt.", eigenaar: true, standaard: { belang: "stil" } });
+/** De sleutel is vraag:<id van de vraag>:<wanneer>. */
+const vraagNu = ({ sleutel }: Rij) => {
+  const id = sleutel?.replace(/^vraag:/, "").replace(/:\d+$/, ""), q = vragen({ getSetting, setSettingRaw: () => {} }).find((x) => x.id === id);
+  return !q ? { klaar: true, tekst: "Je antwoord is niet meer nodig." } : !q.antwoord ? { klaar: false, tekst: "Je cloud wacht op je antwoord." } : { klaar: true, tekst: q.antwoord === "ja" ? "Je zei al ja." : "Je zei al nee." };
+};
+registreerSoort({ id: "cloud.vraag", onderdeel: "cloud", naam: "Je cloud vraagt of iets mag", uitleg: "Alleen voor onderhoud waarvan je bij Onderhoud koos dat je cloud het eerst vraagt.", eigenaar: true,
+  doen: ["Lees wat je cloud wil doen.", "Zeg ja of nee. Bij de vraag staat of hij ook zonder antwoord verdergaat."], knop: "Antwoord geven", nu: vraagNu });
+registreerSoort({ id: "cloud.onderhoud", onderdeel: "cloud", naam: "Je cloud deed zelf onderhoud", uitleg: "Alleen voor onderhoud waarvan je bij Onderhoud koos dat je er bericht van wilt.", eigenaar: true, standaard: { belang: "stil" },
+  doen: ["Je hoeft niets te doen, het is al gebeurd.", "Wil je dat je cloud dit eerst vraagt, of er niets over zegt? Dat kies je bij Onderhoud."], knop: "Naar Bewaking" });
 
 export type Stand = "regel" | "ingrepen" | "alles";
 export type Wijze = "stil" | "bericht" | "vraag";
@@ -96,5 +104,5 @@ export function klaar(b: Bron, begin: string) {
 }
 /** Bericht achteraf, als de eigenaar dat bij deze handeling wil. Ging het door omdat er geen antwoord kwam, dan ook. */
 export function vertel(b: Bron, actie: ActieId, v: { sleutel: string; titel: string; tekst: string }) {
-  if (keuze(b, actie).wijze !== "stil") meld(OWNER_ID, "cloud.onderhoud", { titel: v.titel, tekst: v.tekst, link: "bewaking", sleutel: `gedaan:${actie}:${v.sleutel}` });
+  if (keuze(b, actie).wijze !== "stil") meld(OWNER_ID, "cloud.onderhoud", { titel: v.titel, tekst: v.tekst, link: "instellingen/bewaking", sleutel: `gedaan:${actie}:${v.sleutel}` });
 }

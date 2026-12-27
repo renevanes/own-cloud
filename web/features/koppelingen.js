@@ -5,7 +5,7 @@ const SOORT = { boekhouden: ["Boekhouden", "bon"], betalen: ["Betalen", "betaal"
 /** Koppelingen met diensten van buiten (src/koppelingen): zien wat er is ingesteld, er een toevoegen, testen en weghalen. */
 export function createKoppelingen({ api, esc, section }, delen) {
   /** Een dienst met een eigen scherm: daar ga je na het aanmelden heen. */
-  const SCHERM = { "google-drive": "instellingen/googledrive", onedrive: "instellingen/onedrive" };
+  const SCHERM = { "google-drive": "instellingen/googledrive", onedrive: "instellingen/onedrive", "google-drive-script": "instellingen/googledrive" };
   const root = section("koppelingen", "Koppelingen"), dialog = document.createElement("dialog");
   dialog.className = "dlg"; dialog.id = "koppelDlg"; document.body.append(dialog);
   let data = null;
@@ -31,8 +31,8 @@ export function createKoppelingen({ api, esc, section }, delen) {
   }
 
   function kies() {
-    const soorten = Object.keys(SOORT).filter((s) => data.diensten.some((d) => d.soort === s));
-    open(`${kop("Koppeling toevoegen")}${soorten.map((s) => `<h4>${SOORT[s][0]}</h4><ul class="files-acts">${data.diensten.filter((d) => d.soort === s).map((d) => rij(`data-dienst="${esc(d.id)}"`, SOORT[s][1], d.naam, "")).join("")}</ul>`).join("")}`);
+    const soorten = Object.keys(SOORT).filter((s) => data.diensten.some((d) => d.soort === s && !d.elders));
+    open(`${kop("Koppeling toevoegen")}${soorten.map((s) => `<h4>${SOORT[s][0]}</h4><ul class="files-acts">${data.diensten.filter((d) => d.soort === s && !d.elders).map((d) => rij(`data-dienst="${esc(d.id)}"`, SOORT[s][1], d.naam, "")).join("")}</ul>`).join("")}`);
     dialog.querySelectorAll("[data-dienst]").forEach((b) => { b.onclick = () => formulier(dienst(b.dataset.dienst)); });
   }
   const invoer = (v, k) => `<label>${esc(v.naam)}<input name="${esc(v.id)}" ${v.geheim ? 'type="password"' : v.adres ? 'inputmode="url"' : ""} maxlength="4000" autocomplete="off" spellcheck="false" ${v.optioneel || (v.geheim && k) ? "" : "required"} placeholder="${esc(v.geheim && k ? "Ongewijzigd" : v.voorbeeld ?? "")}" value="${esc(k?.velden[v.id] ?? "")}">${v.uitleg ? `<small>${esc(v.uitleg)}</small>` : ""}</label>`;

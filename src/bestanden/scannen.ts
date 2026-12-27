@@ -35,7 +35,8 @@ const MAX_PIXELS = 50_000_000, LANGE_KANT = 3508, MAX_POGINGEN = 3;
 const A4 = { kort: 595.28, lang: 841.89 };
 const scanBlocked = () => blocked() ?? (runtime.featureMissing(SCAN_FEATURE) ? "Je servers worden nog bijgewerkt. Scannen kan zodra alle dataservers de nieuwste versie draaien." : null);
 
-registreerSoort({ id: "cloud.scan", onderdeel: "cloud", naam: "Tekst in een scan niet herkend", uitleg: "De scan zelf staat dan wel in Bestanden, maar je vindt hem alleen op zijn naam.", standaard: { telefoon: false, computer: false, belang: "stil" } });
+registreerSoort({ id: "cloud.scan", onderdeel: "cloud", naam: "Tekst in een scan niet herkend", uitleg: "De scan zelf staat dan wel in Bestanden, maar je vindt hem alleen op zijn naam.", standaard: { telefoon: false, computer: false, belang: "stil" },
+  doen: ["Geef de scan een duidelijke naam, dan vind je hem terug.", "Wil je op de tekst kunnen zoeken? Scan hem dan opnieuw, recht en met genoeg licht."], knop: "Naar de map" });
 
 // ───────── De pdf ─────────
 

@@ -11,7 +11,7 @@ import crypto from "node:crypto";
 import net from "node:net";
 import { request } from "../verkeer.js";
 import { grens } from "../grens.js";
-import { updaterInstall } from "./cloudinit.js";
+import { updatePrefix, updaterInstall } from "./cloudinit.js";
 import { soortVan, zelfToegevoegd, type EigenRol, type Eis } from "./eigeneisen.js";
 import { place } from "./places.js";
 import type { ClusterService, NodeRow } from "./service.js";
@@ -126,18 +126,27 @@ export const q = (s: string) => `'${s.replace(/'/g, `'\\''`)}'`;
 /** Een script dat alleen zegt wat er mis is. Zonder dit doet `curl | bash` bij een fout niets, zonder uitleg. */
 export const nee = (tekst: string) => `echo ${q(tekst)}\nexit 1\n`;
 
-export interface ScriptOpts { nodeId: string; rol: EigenRol; code: string; basis: string; eis: Eis; clusterPort: number; compose: string; prefix: string | null; app: string; caddy: string; appUrl?: string; caddyUrl?: string; t?: (s: string) => string }
+/** Welke machines kunnen: 64-bits Intel, AMD en ARM. Een Raspberry Pi kan een 64-bits kern hebben met een 32-bits systeem eromheen; dat werkt niet. */
+export const soortMachine = (t: (s: string) => string) => `case "$(uname -s) $(uname -m)" in "Linux x86_64"|"Linux aarch64") SYS=64;; *) SYS=;; esac
+if command -v dpkg >/dev/null; then case "$(dpkg --print-architecture)" in amd64|arm64) ;; *) SYS=;; esac; fi
+[ -n "$SYS" ] || mis ${q(t("Deze machine kan het niet: nodig is Linux op een 64-bits processor. Heb je een Raspberry Pi 3, 4 of 5, zet er dan de 64-bits versie van Raspberry Pi OS op."))}`;
+/** Zegt het als de gegevens op een geheugenkaartje komen; tegenhouden doet het niet. */
+export const kaartje = (t: (s: string) => string, map: string) => `case "$(findmnt -no SOURCE -T ${map} 2>/dev/null)" in /dev/mmcblk*) echo ${q(t("Let op: alles komt op een geheugenkaartje. Dat is traag en kan na een tijd stukgaan. Een SSD is beter."))};; esac`;
+
+export interface ScriptOpts { nodeId: string; rol: EigenRol; code: string; basis: string; eis: Eis; clusterPort: number; compose: string; prefix: string | null; app: string; caddy: string; appUrl?: string; caddyUrl?: string; /** Waar een ARM-machine de images haalt als `appUrl` een kopie voor Intel en AMD is. */ register?: { app?: string; caddy?: string }; t?: (s: string) => string }
 
 export function installScript(o: ScriptOpts) {
   const t = o.t ?? ((s: string) => s), zeg = (s: string) => `echo ${q(t(s))}`, data = soortVan(o.rol) === "data", m = o.eis.minstens;
-  const haal = (url: string | undefined, ref: string) => (url ? `curl -fsSL --retry 5 ${q(url)} | gunzip | docker load` : `docker pull -q ${q(ref)}`);
+  // De kopie in je eigen opslag is er voor Intel en AMD. Een ARM-machine haalt dezelfde versie uit de registry en geeft hem dezelfde naam.
+  const armHaal = (ref: string, uit = "") => (!updatePrefix(uit) ? "false" : `docker pull -q ${q(uit)}${uit === ref ? "" : ` && docker tag ${q(uit)} ${q(ref)}`}`);
+  const haal = (url: string | undefined, ref: string, uit?: string) => (url ? `if [ "$(uname -m)" = aarch64 ]; then ${armHaal(ref, uit)}; else curl -fsSL --retry 5 ${q(url)} | gunzip | docker load; fi` : `docker pull -q ${q(ref)}`);
   return `#!/bin/bash
 # Eigen Cloud op een eigen server. Laat SSH, Docker en de rest van deze machine zoals ze zijn.
 set -uo pipefail
 mis() { echo; echo "✗ $1"; exit 1; }
 main() {
 [ "$(id -u)" = 0 ] || mis ${q(t("Voer de opdracht uit als beheerder, met sudo ervoor."))}
-[ "$(uname -s)" = Linux ] && [ "$(uname -m)" = x86_64 ] || mis ${q(t("Deze machine kan het niet: nodig is Linux op een 64-bits processor van Intel of AMD. Een Raspberry Pi of andere ARM-machine werkt nog niet."))}
+${soortMachine(t)}
 command -v systemctl >/dev/null && command -v apt-get >/dev/null || mis ${q(t("Dit systeem kennen we niet. Gebruik Ubuntu 22.04 of nieuwer, of Debian 12 of nieuwer."))}
 [ ! -e /opt/eigen/data/cluster.json ] || mis ${q(t("Op deze machine staat al een server van Eigen Cloud. Gebruik een andere machine, of haal eerst de map /opt/eigen weg."))}
 export DEBIAN_FRONTEND=noninteractive
@@ -146,6 +155,7 @@ MEM=$(awk '/^MemTotal/ {print int($2/1024)}' /proc/meminfo)
 [ "$MEM" -ge ${Math.round(m.ram * 1024 * 0.85)} ] || mis ${q(t(`Te weinig geheugen: er is minstens ${m.ram} GB nodig.`))}
 VRIJ=$(df -Pk /opt | awk 'NR==2 {print int($4/1000000)}')
 [ "$VRIJ" -ge ${Math.floor(m.schijf * 0.85)} ] || mis ${q(t(`Te weinig vrije schijfruimte: er is minstens ${m.schijf} GB nodig.`))}
+${data ? kaartje(t, "/opt") : ""}
 command -v ss >/dev/null || apt-get install -y -q iproute2 >/dev/null 2>&1
 for P in ${o.eis.poorten.join(" ")}; do
   if ss -Hltn "sport = :$P" | grep -q .; then echo "✗ $P"; mis ${q(t("Deze poort is al in gebruik door een ander programma op deze machine. Zet dat uit of gebruik een andere machine."))}; fi
@@ -157,8 +167,8 @@ docker compose version >/dev/null 2>&1 || mis ${q(t("Docker installeren lukte ni
 timedatectl set-ntp true >/dev/null 2>&1 || true
 if command -v ufw >/dev/null && ufw status | grep -q '^Status: active'; then for P in ${o.eis.poorten.join(" ")}; do ufw allow "$P/tcp" >/dev/null; done; fi
 ${zeg("Eigen Cloud downloaden. Dit duurt een paar minuten…")}
-{ ${haal(o.appUrl, o.app)}; } >/dev/null || mis ${q(t("Downloaden lukte niet. Geef de opdracht over een paar minuten opnieuw."))}
-${data ? `{ ${haal(o.caddyUrl, o.caddy)}; } >/dev/null || mis ${q(t("Downloaden lukte niet. Geef de opdracht over een paar minuten opnieuw."))}` : ""}
+{ ${haal(o.appUrl, o.app, o.register?.app)}; } >/dev/null || mis ${q(t("Downloaden lukte niet. Geef de opdracht over een paar minuten opnieuw."))}
+${data ? `{ ${haal(o.caddyUrl, o.caddy, o.register?.caddy)}; } >/dev/null || mis ${q(t("Downloaden lukte niet. Geef de opdracht over een paar minuten opnieuw."))}` : ""}
 umask 077
 mkdir -p /opt/eigen/data /opt/eigen/caddy /opt/eigen/tmp && chmod 1777 /opt/eigen/tmp
 curl -fsS -4 --retry 5 -H 'x-code: ${o.code}' ${q(`${o.basis}/api/aansluiten/instelling`)} -o /opt/eigen/data/aansluiten.enc || mis ${q(t("Je cloud gaf geen toestemming. Maak in de app een nieuwe opdracht."))}

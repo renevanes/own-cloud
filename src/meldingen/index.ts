@@ -14,6 +14,7 @@ import { vertaalBericht } from "../taal/berichten.js";
 import { taalVoor } from "../taal/gebruiker.js";
 import { kindStil } from "../gezin/stil.js";
 export { registreerSoort } from "./soorten.js";
+export type { Nu, Rij } from "./soorten.js";
 
 export const MELDINGEN_FEATURE = "meldingen-v1";
 export const KEEP_MS = 30 * 864e5, MAX_ROWS = 500;
@@ -42,10 +43,6 @@ export interface Bericht {
   vertaald?: boolean;
   /** Er staat niets in van mensen zelf; dan vertalen we ook korte teksten ("Eigen domein"). */
   eigen?: boolean;
-}
-export interface Rij {
-  id: number; user_id: number; soort: string; sleutel: string | null; titel: string; tekst: string; link: string; bericht: number | null;
-  lijst: number; telefoon: number; computer: number; wekker: number; wacht: number; gemaakt: number; gelezen: number | null;
 }
 /** Nog niet gezien (voor in een WHERE op meldingen m). */
 export const OPEN_SQL = "m.gelezen IS NULL AND (m.bericht IS NULL OR EXISTS (SELECT 1 FROM messages b WHERE b.id = m.bericht AND b.is_read = 0 AND b.folder = 'inbox'))";

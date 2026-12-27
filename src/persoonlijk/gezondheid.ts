@@ -17,7 +17,7 @@ const eigen = { voor: [], label: "prive", pakket: "persoonlijk", scherm: true } 
 registreerOnderdeel({ id: "checkin", naam: "Check-in", uitleg: "Elke dag in één tik hoe het gaat, en later terugkijken. Staat versleuteld in je Kluis.", icoon: "gezond", ...eigen });
 registreerOnderdeel({ id: "cpap", naam: "CPAP", uitleg: "Je nachten met het masker, ook uit een export van myAir. Staat versleuteld in je Kluis.", icoon: "maan", ...eigen });
 registreerOnderdeel({ id: "slaappraat", naam: "Slaappraat", uitleg: "Neemt 's nachts alleen op als je iets zegt. Het scherm moet aan blijven. Staat versleuteld in je Kluis.", icoon: "geluid", ...eigen });
-registreerSoort({ id: "checkin.moment", onderdeel: "persoonlijk", deel: "checkin", naam: "Tijd voor je check-in", uitleg: "Op de tijden die je in de Kluis koos.", standaard: { belang: "gewoon" } });
+registreerSoort({ id: "checkin.moment", onderdeel: "persoonlijk", deel: "checkin", naam: "Tijd voor je check-in", uitleg: "Op de tijden die je in de Kluis koos.", standaard: { belang: "gewoon" }, direct: true });
 
 /** dagen: 1 = maandag tot 7 = zondag, of maanddag: 1 tot 31 (31 is in een korte maand de laatste dag). */
 interface Moment { dagen: number[]; maanddag: number; tijd: string }

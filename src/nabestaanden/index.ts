@@ -34,7 +34,8 @@ const fout = (statusCode: number, message: string) => Object.assign(new Error(me
 export const nabestaandenDicht = () => runtime.featuresBlocked() ?? (runtime.featureMissing(NABESTAANDEN_FEATURE) ? "Je servers worden nog bijgewerkt. Dit kan daarna." : null);
 
 registreerVertrek({ id: "nabestaanden", naam: "Nabestaanden", tabellen: ["nabestaanden"], eigen: true });
-registreerSoort({ id: "veilig.nabestaande", onderdeel: "cloud", naam: "Iemand vraagt toegang als nabestaande", uitleg: "Je hebt dan de tijd om te zeggen dat je er nog bent. Het komt ook altijd in je postvak.", standaard: { belang: "dringend", altijd: true } });
+registreerSoort({ id: "veilig.nabestaande", onderdeel: "cloud", naam: "Iemand vraagt toegang als nabestaande", uitleg: "Je hebt dan de tijd om te zeggen dat je er nog bent. Het komt ook altijd in je postvak.", standaard: { belang: "dringend", altijd: true },
+  doen: (m) => (m.sleutel ? ["Ben je er nog? Open Nabestaanden en tik op Ik ben er nog. Dan stopt de aanvraag meteen.", "Vertrouw je het niet? Haal die persoon daarna weg bij Nabestaanden."] : ["Je hoeft niets te doen.", "Was de aanvraag niet de bedoeling? Haal die persoon dan weg bij Nabestaanden en maak een nieuw blad."]), knop: "Naar Nabestaanden" });
 
 export const stand = (n: Nabestaande, nu = Date.now()): Stand => (n.vanaf === null || n.tot === null || nu >= n.tot ? "rust" : nu < n.vanaf ? "wacht" : "open");
 export const delenVan = (n: Nabestaande): Deel[] => { const d = JSON.parse(n.delen) as string[]; return DELEN.filter((x) => d.includes(x)); };

@@ -21,7 +21,7 @@ import { dagVan, leesStand, momenten, schoon, vraagAdres, type Stand } from "./s
 
 export const DEEL = "pakketten", MAX = 100;
 registreerOnderdeel({ id: DEEL, naam: "Pakketten", uitleg: "Volgt je pakketten van DHL, PostNL, DPD en GLS, en vindt ze vanzelf in je mail.", voor: [], label: "prive", pakket: "persoonlijk", icoon: "pakket", scherm: true });
-registreerSoort({ id: "pakketten.moment", onderdeel: "persoonlijk", deel: DEEL, naam: "Nieuws over je pakket", uitleg: "Het bezorgmoment is bekend, de bezorger is onderweg, het ligt klaar of het is bezorgd." });
+registreerSoort({ id: "pakketten.moment", onderdeel: "persoonlijk", deel: DEEL, naam: "Nieuws over je pakket", uitleg: "Het bezorgmoment is bekend, de bezorger is onderweg, het ligt klaar of het is bezorgd.", direct: true });
 
 export interface Zending { vervoerder: Vervoerder; code: string; postcode: string; land: string; naam: string; bron: "hand" | "mail"; gekeken: number; fouten: number; fout: string; klaar: number; stand: Stand | null }
 export const zendingen = bak<Zending>(DEEL, "zending");

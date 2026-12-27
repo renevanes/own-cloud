@@ -25,7 +25,12 @@ export const dicht = () => platformDicht() ?? (runtime.featureMissing(SEINTJES_F
 const fout = (tekst: string, statusCode = 400) => Object.assign(new Error(tekst), { statusCode });
 
 registreerVertrek({ id: "seintjes", naam: "Seintjes", tabellen: ["seintjes", "seintjes_rij"], eigen: true });
-registreerSoort({ id: "cloud.seintje", onderdeel: "cloud", naam: "Seintjes komen niet meer aan", uitleg: "Een ander programma antwoordt al dagen niet, en krijgt daarom geen seintjes meer." });
+registreerSoort({ id: "cloud.seintje", onderdeel: "cloud", naam: "Seintjes komen niet meer aan", uitleg: "Een ander programma antwoordt al dagen niet, en krijgt daarom geen seintjes meer.",
+  doen: ["Kijk of het andere programma nog werkt en of het adres klopt.", "Zet het seintje daarna weer aan."], knop: "Naar Seintjes",
+  nu: ({ sleutel }) => {
+    const r = db.prepare("SELECT aan, fout FROM seintjes WHERE id = ?").get(sleutel?.split(":")[1] ?? "") as { aan: number; fout: string | null } | undefined;
+    return !r ? { klaar: true, tekst: "Dit seintje is er niet meer." } : !r.aan ? { klaar: false, tekst: "Dit seintje staat uit." } : r.fout ? { klaar: false, tekst: "Het staat weer aan, maar er komt nog geen goed antwoord." } : { klaar: true, tekst: "Dit seintje staat weer aan." };
+  } });
 
 // ───────── Bewaren ─────────
 
