@@ -34,7 +34,14 @@ async function vensterKlaar() {
     return (await fetch(`${venster}/api/stand`, { headers: { cookie: koek } })).ok;
   });
 }
-const stopProgramma = async () => { const uit = new Promise((r) => prog.once("exit", r)); await pc("stop", {}); await uit; };
+/** Stoppen, en wachten tot het echt weg is. Na het bijwerken draait het op Windows als een ander proces dan `prog`: dan kijken we of het venster dicht is. */
+async function stopProgramma() {
+  const weg = prog.exitCode !== null || prog.signalCode ? Promise.resolve() : new Promise<void>((r) => prog.once("exit", () => r()));
+  await pc("stop", {});
+  const dicht = async () => { await weg; while (await fetch(venster).then(() => true, () => false)) await wacht(150); return true; };
+  if (await Promise.race([dicht(), wacht(30_000)])) return;
+  prog.kill("SIGKILL"); throw new Error(`stopt niet binnen 30 seconden\n${uitvoer.slice(-3000)}`);
+}
 
 /** Wacht tot iets klopt; zegt anders wat er wel was. */
 async function tot<T>(wat: string, kijk: () => Promise<T> | T, sec = 60): Promise<T> {
@@ -45,8 +52,8 @@ async function tot<T>(wat: string, kijk: () => Promise<T> | T, sec = 60): Promis
     await wacht(150);
   }
 }
-const pc = async (pad: string, body?: unknown): Promise<any> => { const r = await fetch(`${venster}/api/${pad}`, { method: body ? "POST" : "GET", headers: { cookie: koek, "x-eigen": "1", ...(body ? { "content-type": "application/json" } : {}) }, body: body ? JSON.stringify(body) : undefined }); const j = await r.json() as any; if (!r.ok) throw new Error(`${pad}: ${JSON.stringify(j)}`); return j; };
-const web = async (method: string, url: string, body?: unknown): Promise<any> => { const r = await fetch(adres + url, { method, headers: { authorization: `Bearer ${token}`, ...(body !== undefined ? { "content-type": "application/json" } : {}) }, body: body && JSON.stringify(body) }); const t = await r.text(); if (!r.ok) throw new Error(`${method} ${url}: ${r.status} ${t}`); return t ? JSON.parse(t) : null; };
+const pc = async (pad: string, body?: unknown): Promise<any> => { const r = await fetch(`${venster}/api/${pad}`, { signal: AbortSignal.timeout(90_000), method: body ? "POST" : "GET", headers: { cookie: koek, "x-eigen": "1", ...(body ? { "content-type": "application/json" } : {}) }, body: body ? JSON.stringify(body) : undefined }); const j = await r.json() as any; if (!r.ok) throw new Error(`${pad}: ${JSON.stringify(j)}`); return j; };
+const web = async (method: string, url: string, body?: unknown): Promise<any> => { const r = await fetch(adres + url, { signal: AbortSignal.timeout(90_000), method, headers: { authorization: `Bearer ${token}`, ...(body !== undefined ? { "content-type": "application/json" } : {}) }, body: body && JSON.stringify(body) }); const t = await r.text(); if (!r.ok) throw new Error(`${method} ${url}: ${r.status} ${t}`); return t ? JSON.parse(t) : null; };
 /** Een bestand via de webapp in de cloud zetten; dezelfde plek en naam met `over` erbij is een nieuwe versie. */
 async function stuur(naam: string, inhoud: string | Buffer, map?: number, over?: number) {
   const f = new FormData(); f.append("file", new Blob([inhoud as never]), naam);

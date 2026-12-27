@@ -135,18 +135,14 @@ func main() {
 	if !stil {
 		systeem.OpenAdres(p.Adres())
 	}
-	if geenIcoon || !systeem.KanIcoon() {
-		p.StopNu = stop
+	p.StopNu = stop
+	afronden := func() {
 		<-ctx.Done()
-	} else {
-		p.StopNu = systray.Quit
-		context.AfterFunc(ctx, systray.Quit)
-		systray.Run(func() { bijDeKlok(p, anders) }, func() {})
-		stop()
-	}
-	klaar.Wait()
-	dicht()
-	if straks != "" {
+		klaar.Wait()
+		dicht()
+		if straks == "" {
+			return
+		}
 		a := []string{"--stil"}
 		if geenIcoon {
 			a = append(a, "--geen-icoon")
@@ -155,6 +151,22 @@ func main() {
 			log.Print(err)
 		}
 	}
+	if geenIcoon || !systeem.KanIcoon() {
+		afronden()
+		return
+	}
+	// Het icoon hoort bij het systeem en kan daarop wachten; stoppen en bijwerken gaan daarom hun eigen gang.
+	gedaan := make(chan struct{})
+	go func() {
+		afronden()
+		close(gedaan)
+		systray.Quit()
+		time.Sleep(5 * time.Second)
+		os.Exit(0)
+	}()
+	systray.Run(func() { bijDeKlok(p, anders) }, func() {})
+	stop()
+	<-gedaan
 }
 
 // bijDeKlok zet het icoon neer met een klein menu.
@@ -241,7 +253,7 @@ func bijDeKlok(p *programma.Programma, anders <-chan struct{}) {
 			case <-verder.ClickedCh:
 				go p.Pauzeer(0)
 			case <-stop.ClickedCh:
-				systray.Quit()
+				p.StopNu()
 			}
 		}
 	}()
