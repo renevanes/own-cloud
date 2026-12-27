@@ -26,7 +26,7 @@ Je eigen vervanger voor Gmail, Google Agenda, Google Foto's en Google Drive, op 
 
 > Het eerdere Lovable-project uit deze repository staat bewaard in de branch `archief/lovable`.
 
-Techniek: Node.js 22 + TypeScript, Fastify, SQLite (één bestand, makkelijk te back-uppen), sharp/ffmpeg, Caddy voor automatische HTTPS. Webapp werkt op telefoon en is als app op je startscherm te zetten.
+Techniek: Node.js 26 + TypeScript, Fastify, SQLite (één bestand, makkelijk te back-uppen), sharp/ffmpeg, Caddy voor automatische HTTPS. Webapp werkt op telefoon en is als app op je startscherm te zetten.
 
 ---
 
@@ -39,7 +39,7 @@ Techniek: Node.js 22 + TypeScript, Fastify, SQLite (één bestand, makkelijk te 
 - Optioneel: een mail-relay (Scaleway TEM of Brevo), en een e-mailadres buiten je nieuwe domein voor meldingen.
 
 **Zo start je**
-1. Installeer [Node.js 22](https://nodejs.org) op je computer.
+1. Installeer [Node.js 26](https://nodejs.org) op je computer.
 2. Pak deze map uit. Op Windows dubbelklik je **`beheer.cmd`**; op Mac/Linux draai je `npm install && npm run beheer`.
 3. Je browser opent de beheerconsole. Volg de stappen:
    - **Jij en je domein** — domein, e-mailadres, inlogwachtwoord, meldadres en een wachtwoordzin voor de kluis.

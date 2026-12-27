@@ -33,7 +33,7 @@ export function noteerKeuze(wie: number, nieuw: Omit<Regel, "at" | "door">[]) {
 
 function plek(s: StoreConfig) {
   const id = aanbieder(s) ?? storeOfferId(s.name, ["scaleway", "upcloud", "hetzner", "exoscale", "ovh", "aws", "google"]), a = id ? getAdapter(id) : undefined;
-  return { bedrijf: a?.name ?? s.name, plek: a?.storage?.regions.find((r) => r.id === s.region)?.label ?? "", stap: a?.storage?.priceStep ?? null };
+  return { bedrijf: a?.name ?? (s.eigen ? `Eigen machine ${s.eigen}` : s.name), plek: a?.storage?.regions.find((r) => r.id === s.region)?.label ?? "", stap: a?.storage?.priceStep ?? null };
 }
 const tel = (sql: string) => { try { return db.prepare(sql).get() as { aantal: number; bytes: number | null }; } catch { return { aantal: 0, bytes: 0 }; } };
 
@@ -45,7 +45,7 @@ export function soortenRoutes(app: FastifyInstance, kern: () => ClusterService |
     const svc = kern(), slim = opties(getSetting).slim, altijd = { opties: opties(getSetting), log: logboek().slice(0, 5) };
     if (!svc?.db || !svc.cfg.stores.length) return { enabled: false, ...altijd };
     if (beheerd(svc)) return { enabled: false, beheerd: true, ...altijd };
-    const eigen = keuzes(svc), v = voorkeur(svc), stores = svc.cfg.stores, prijs = (naam: string) => svc.gewonePrijs(naam);
+    const eigen = keuzes(svc), v = voorkeur(svc), stores = svc.cfg.stores, prijs = (naam: string) => (stores.find((s) => s.name === naam)?.eigen ? 0 : svc.gewonePrijs(naam));
     const bij = (k: Keuze) => per100(eenKopie(svc) ? null : tempoBij(k, profielTempo(svc) ?? null), stores, prijs);
     const wacht = (d: number) => ({ gewoon: d, groot: wachtdagen(d, GROOT, undefined, slim), soms: wachtdagen(d, 0, { laatst: 0, dagen: 3 }, slim), vaak: wachtdagen(d, 0, { laatst: 0, dagen: 10 }, slim) });
     return {

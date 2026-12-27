@@ -155,5 +155,6 @@
  "zette onderhoud vanuit GitHub aan": "turned on maintenance from GitHub",
  "zette onderhoud vanuit GitHub uit": "turned off maintenance from GitHub",
  "zei ja op een vraag over onderhoud": "said yes to a maintenance question",
- "zei nee op een vraag over onderhoud": "said no to a maintenance question"
+ "zei nee op een vraag over onderhoud": "said no to a maintenance question",
+ "{0} maakte een opdracht om een eigen server toe te voegen": "{0} created a command to add an own server"
 }

@@ -23,6 +23,8 @@ import { caddyfile } from "./cloudinit.js";
 import { geremd, volg } from "../druk.js";
 import { schijfVol } from "../schijfruimte.js";
 import { runtime } from "./runtime.js";
+import { eigenRonde } from "./eigenserver.js";
+import { metEigen, opslagRonde } from "./eigenopslag.js";
 import { stilRonde } from "./stil.js";
 import { schijfRonde, eisPlaatsVoorBackup } from "./schijfwacht.js";
 import { terugRonde } from "./terug.js";
@@ -438,10 +440,11 @@ export class ClusterService {
   }
   /** Staan de wachtende bestanden in alle opslag behalve `name`? Dan wachten ze alleen nog op die ene. */
   private async blobsElders(name: string) {
-    const rels = (this.db!.prepare("SELECT rel FROM blob_queue LIMIT 201").all() as { rel: string }[]).map((r) => r.rel);
-    if (rels.length > 200) return false;
+    const rels = (this.db!.prepare("SELECT rel FROM blob_queue LIMIT 5001").all() as { rel: string }[]).map((r) => r.rel);
+    // Staat een eigen machine al dagen uit, dan wachten er veel. Daarom twintig tegelijk.
+    if (rels.length > 5000) return false;
     try {
-      for (const s of this.stores) if (s.name !== name) for (const rel of rels) if (!(await s.head(`blobs/${rel}`))) return false;
+      for (const s of this.stores) if (s.name !== name) for (let i = 0; i < rels.length; i += 20) if (!(await Promise.all(rels.slice(i, i + 20).map((rel) => s.head(`blobs/${rel}`)))).every(Boolean)) return false;
       return true;
     } catch { return false; }
   }
@@ -487,6 +490,8 @@ export class ClusterService {
     await runJobs(this);
     if (this.due("heal", 5_000)) await autoHeal(this);
     if (this.due("terug", 5_000)) await terugRonde(this);
+    if (this.due("eigen", 5_000)) void eigenRonde(this).catch((e) => { if (!isNotLeader(e)) console.error("eigen server:", (e as Error).message); });
+    if (this.due("eigenopslag", 5_000)) void opslagRonde(this).catch((e) => { if (!isNotLeader(e)) console.error("eigen opslag:", (e as Error).message); });
     if (this.due("stil", 5_000)) void stilRonde(this).catch((e) => { if (!isNotLeader(e)) console.error("stille servers:", (e as Error).message); });
     if (this.due("ingreep", 5 * 60_000)) void ingreepRonde(this).catch((e) => { if (!isNotLeader(e)) console.error("onderhoud:", (e as Error).message); });
     if (this.due("profiel", 5_000)) await profielRonde(this).catch((e) => { if (isNotLeader(e)) throw e; console.error("profiel:", (e as Error).message); });
@@ -1083,7 +1088,7 @@ export class ClusterService {
         const u = m.update as { stores?: unknown; providers?: unknown; dns?: unknown; placement?: unknown; settings?: Record<string, string> };
         const up = this.db.prepare("INSERT INTO settings (key, value) VALUES (?, ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value");
         this.db.transaction(() => {
-          up.run("admin_config", JSON.stringify({ v: Date.now(), stores: u.stores, providers: u.providers, dns: u.dns }));
+          up.run("admin_config", JSON.stringify({ v: Date.now(), stores: metEigen(this.cfg.stores, u.stores), providers: u.providers, dns: u.dns }));
           if (u.placement) {
             const cur = JSON.parse(this.getSetting("cluster_policy") ?? "{}");
             cur.placement = u.placement;
@@ -1279,7 +1284,7 @@ export class ClusterService {
         this.storeBytes.set(s.name, m);
       }
       const provider = storeOfferId(s.name, ids), offer = provider ? getAdapter(provider)?.storage : undefined;
-      stores.push({ name: s.name, provider, bytes: m.bytes, pricePerGbMonth: m.prijs ?? offer?.pricePerGbMonth ?? null, step: offer?.priceStep ?? null, archief: m.archief });
+      stores.push({ name: s.name, provider, bytes: m.bytes, pricePerGbMonth: s.config?.eigen ? 0 : m.prijs ?? offer?.pricePerGbMonth ?? null, step: offer?.priceStep ?? null, archief: m.archief });
     }
     this.opslagMaten = stores;
     const e = estimate(servers, stores, (id) => getAdapter(id)?.name ?? id);

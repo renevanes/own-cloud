@@ -22,5 +22,6 @@
  "{0} opnieuw starten?": "Restart {0}?",
  "Hij geeft al langer dan tien minuten geen antwoord. Er wordt niets gewist.": "It has not responded for more than ten minutes. Nothing will be erased.",
  "{0} is opnieuw gestart": "{0} has been restarted",
- "Hij gaf te lang geen antwoord. Er is niets gewist.": "It did not respond for too long. Nothing was erased."
+ "Hij gaf te lang geen antwoord. Er is niets gewist.": "It did not respond for too long. Nothing was erased.",
+ "Je cloud werkt gewoon door. Dit is je eigen server: kijk of hij aanstaat en internet heeft. Daarna doet hij vanzelf weer mee.": "Your cloud keeps working. This is your own server: check that it is on and has internet. After that it joins again by itself."
 }

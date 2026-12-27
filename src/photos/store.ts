@@ -1,7 +1,6 @@
 import crypto from "node:crypto";
 import fs from "node:fs";
 import path from "node:path";
-import exifr from "exifr";
 import { db } from "../db.js";
 import { hulpProgramma } from "../hulp.js";
 import { paths, config } from "../config.js";
@@ -9,6 +8,7 @@ import { blobWritten, relData } from "../blobs.js";
 import { boundedWork, fsyncFile, reserveSpace } from "../work.js";
 import { getUser, removeUnreferencedFiles } from "../users.js";
 import { mini } from "./beeld.js";
+import { leesExif } from "./exif.js";
 
 /** Wat een scherm van een foto nodig heeft, voor elke lijst met foto's. */
 export const LIST_COLS = "id, filename, mime, width, height, taken_at, lat, lon, camera, description, is_video, is_favorite, (thumb_path IS NOT NULL) AS has_thumb, (SELECT b.gewijzigd FROM foto_bewerkingen b WHERE b.photo_id = photos.id) AS bewerkt";
@@ -35,7 +35,7 @@ export function isMediaFile(name: string) {
 export const isVideoFile = (name: string) => VIDEO_EXT.has(path.extname(name).toLowerCase());
 /** De opnamedatum die in de foto zelf staat, als die er is. */
 export async function exifDatum(file: string): Promise<number | undefined> {
-  const e = isVideoFile(file) ? undefined : await exifr.parse(file, ["DateTimeOriginal", "CreateDate"]).catch(() => undefined), d = e?.DateTimeOriginal ?? e?.CreateDate;
+  const e = isVideoFile(file) ? undefined : await leesExif(file, ["DateTimeOriginal", "CreateDate"]), d = e?.DateTimeOriginal ?? e?.CreateDate;
   return d instanceof Date && !isNaN(d.getTime()) ? d.getTime() : undefined;
 }
 
@@ -104,7 +104,7 @@ export async function addPhotoFromFile(src: string, meta: PhotoMeta = {}, opts: 
 
   let exif: Record<string, unknown> | undefined;
   // Breedte- en lengtegraad rekent exifr uit de GPS-velden uit; die moeten dus zelf ook in de lijst staan.
-  if (!isVideo) exif = await exifr.parse(src, { gps: true, pick: ["DateTimeOriginal", "CreateDate", "Make", "Model", "GPSLatitude", "GPSLatitudeRef", "GPSLongitude", "GPSLongitudeRef", "OffsetTimeOriginal"] }).catch(() => undefined);
+  if (!isVideo) exif = await leesExif(src, { gps: true, pick: ["DateTimeOriginal", "CreateDate", "Make", "Model", "GPSLatitude", "GPSLatitudeRef", "GPSLongitude", "GPSLongitudeRef", "OffsetTimeOriginal"] });
 
   const exifDate = (exif?.DateTimeOriginal ?? exif?.CreateDate) as Date | undefined;
   const takenAt = meta.takenAt ?? (exifDate instanceof Date && !isNaN(exifDate.getTime()) ? exifDate.getTime() : fs.statSync(src).mtimeMs);

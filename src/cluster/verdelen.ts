@@ -172,6 +172,7 @@ function perSoort(l: Map<string, { size: number; klasse?: string }>) {
 
 /** Eén ronde. Geeft terug wat er nu staat, en of er nog werk ligt; null als er niets te doen valt. */
 export async function verdeelRonde(svc: ClusterService, nu = Date.now()): Promise<{ stand: VerdeelStand; meer: boolean } | null> {
+  vergeetVaste(svc); // een bestand dat net in een vaste map kwam, telt meteen mee
   const t = tempo(svc), per = SOORTEN.map((s) => tempoSoort(svc, s)), zelf = vasteVan(svc), gekozen = per.some((x) => x !== undefined) || zelf.size > 0;
   // Zonder keuze verandert er niets; de leider kijkt dan alleen hoeveel er staat.
   if (!svc.db || svc.getSetting("cluster_mode") === "sleeping" || (!gekozen && !svc.raft.isLeader())) return null;
@@ -197,7 +198,7 @@ export async function verdeelRonde(svc: ClusterService, nu = Date.now()): Promis
   }
   let bytes = 0;
   for (const rel of svc.elders.lijst) bytes += Math.max(0, ...[...l.values()].map((x) => x.get(rel)?.size ?? 0));
-  return { meer, stand: { at: nu, server: { bytes, aantal: svc.elders.lijst.length }, opslag: svc.stores.map((s) => ({ naam: s.name, doel: s.purpose, ...telOp(s.config, l.get(s.name)!.values(), svc.gewonePrijs(s.name)), soorten: perSoort(l.get(s.name)!) })) } };
+  return { meer, stand: { at: nu, server: { bytes, aantal: svc.elders.lijst.length }, opslag: svc.stores.map((s) => ({ naam: s.name, doel: s.purpose, ...telOp(s.config, l.get(s.name)!.values(), s.config.eigen ? 0 : svc.gewonePrijs(s.name)), soorten: perSoort(l.get(s.name)!) })) } };
 }
 
 /** Wat van een gewist bestand is, hoeven we niet te onthouden. */
