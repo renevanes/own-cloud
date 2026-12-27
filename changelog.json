@@ -1,5 +1,23 @@
 [
   {
+    "version": "1.243",
+    "date": "2026-12-27",
+    "changes": [
+      "Contacten staan nu op letter, met de letters ernaast: tik op een letter of schuif erlangs en je bent er meteen",
+      "Kies met Weergave hoe je je contacten ziet: op voornaam, achternaam of laatst gewijzigd, per letter, groep of bedrijf, als lijst of als tegels, en wat er voor, onder en achter een naam staat",
+      "Op de computer kun je nu ook zoeken in je contacten"
+    ]
+  },
+  {
+    "version": "1.242",
+    "date": "2026-12-27",
+    "changes": [
+      "Weeknummers in de agenda staan nu duidelijk in een eigen kolom, los van de dagen. Tik op een weeknummer om die week te openen.",
+      "De agenda kun je nu zien per dag, 3 dagen, werkweek, week, maand of jaar, of als lijst. Tik op de knop met de weergave, naast Vandaag.",
+      "Op een tablet staan de namen van afspraken in de maand, en op een groot scherm staat de gekozen dag ernaast. Op je telefoon kies je zelf voor stippen of namen."
+    ]
+  },
+  {
     "version": "1.241",
     "date": "2026-12-27",
     "changes": [

@@ -7,7 +7,7 @@ export const FUNCTIES: Record<string, string> = {
   contacten: "Contacten", zoeken: "Zoeken", assistent: "Assistent", nodes: "Servers", delen: "Samen", uitbreidingen: "Uitbreidingen", koppelingen: "Koppelingen",
   apps: "Apps van anderen", sleutels: "Sleutels", seintjes: "Seintjes", automatisch: "Automatisch", tijdmachine: "Tijdmachine", opslaggebruik: "Opslag", offline: "Offline op dit apparaat",
   gegevens: "Je gegevens meenemen", overzetten: "Wat mist er nog?", importeren: "Importeren", indeling: "Indeling", weergave: "Weergave en regio",
-  werk: "Werk", telefoon: "Telefoon", bewaking: "Bewaking", achtergrond: "Op de achtergrond", kosten: "Kosten", mailgemak: "Handtekening en afwezigheid", mailgedrag: "Hoe Mail werkt", agendagedrag: "Hoe Agenda werkt", fotogedrag: "Hoe Foto's werkt", bestandengedrag: "Hoe Bestanden werkt", postvakken: "Postvakken",
+  werk: "Werk", telefoon: "Telefoon", bewaking: "Bewaking", achtergrond: "Op de achtergrond", kosten: "Kosten", mailgemak: "Handtekening en afwezigheid", mailgedrag: "Hoe Mail werkt", agendagedrag: "Hoe Agenda werkt", contactgedrag: "Hoe Contacten werkt", fotogedrag: "Hoe Foto's werkt", bestandengedrag: "Hoe Bestanden werkt", postvakken: "Postvakken",
   gasten: "Gasten", iedereen: "Ieders veiligheid", inloggen: "Inloggen", klaarzetten: "Klaarzetten", inrichten: "Werkomgeving", bedrijfinrichten: "Je bedrijf inrichten",
 };
 /** Een onderdeel met een eigen scherm: deel-pdf. */

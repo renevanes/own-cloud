@@ -20,7 +20,7 @@ import { afsprakenErbij, laatsteAfspraak } from "./delen/erbij.js";
 import { boekVan, contactAccessSql, contactWeg, magWijzigen, mijnBoeken, zetInBoek } from "./contacten/boeken.js";
 import { bronNaar, opTelefoon } from "./contacten/bron.js";
 import { heeftFoto, MAX_FOTO, metFoto, zonderGroteFoto } from "./contacten/foto.js";
-import { dagVan, detailsVan, metDetails, SOORTEN, type Details } from "./contacten/kaart.js";
+import { achternaamVan, dagVan, detailsVan, metDetails, SOORTEN, type Details } from "./contacten/kaart.js";
 import { resourceAccess, resourceOwner } from "./delen/toegang.js";
 import { stopDelen } from "./delen/stoppen.js";
 
@@ -304,7 +304,7 @@ export function contactRoutes(app: FastifyInstance) {
     const me = uid(req), boeken = new Map(mijnBoeken(me).map((b) => [b.id, b]));
     // boek = het adresboek waar het in staat; kijken = je mag het niet wijzigen; bekend = staat al op de telefoon die dit vraagt.
     return (db.prepare(`SELECT id,name,email,phone,revision,updated,vcard,b.boek_id AS boek FROM contacts c LEFT JOIN contact_boek b ON b.contact_id=c.id WHERE ${contactAccessSql("c")} ORDER BY name`).all(me, me) as { id: string; name: string; email: string; phone: string; vcard: string; boek: number | null }[])
-      .map(({ vcard, boek, ...c }) => ({ ...c, details: detailsVan(vcard), ...(heeftFoto(vcard) ? { foto: true } : {}), ...(daar?.(c) ? { bekend: true } : {}), ...(boek ? { boek, ...(boeken.get(boek)?.schrijven === false ? { kijken: true } : {}) } : {}) }));
+      .map(({ vcard, boek, ...c }) => ({ ...c, details: detailsVan(vcard), ...(achternaamVan(vcard) ? { achternaam: achternaamVan(vcard) } : {}), ...(heeftFoto(vcard) ? { foto: true } : {}), ...(daar?.(c) ? { bekend: true } : {}), ...(boek ? { boek, ...(boeken.get(boek)?.schrijven === false ? { kijken: true } : {}) } : {}) }));
   });
   app.get("/api/contacts/export.vcf", async (req, reply) => {
     reply.type("text/vcard; charset=utf-8").header("Content-Disposition", 'attachment; filename="contacten.vcf"');

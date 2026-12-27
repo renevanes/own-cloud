@@ -82,6 +82,12 @@ export function metDetails(kaart: string, d: Partial<Details>): string {
   return maakKaart(regels);
 }
 
+/** De achternaam zoals die apart op de kaart staat (N), als hij er staat. Niet de hele kaart lezen: dit gebeurt voor de hele lijst. */
+export function achternaamVan(kaart: string): string {
+  const m = /^(?:[\w-]+\.)?N(?:;[^:\r\n]*)?:((?:[^\r\n]|\r?\n[ \t])*)/im.exec(kaart);
+  return m ? velden(m[1].replace(/\r?\n[ \t]/g, ""))[0] ?? "" : "";
+}
+
 /** Alles van een kaart waar je op kunt zoeken, een regel per gegeven. Een nummer staat er ook zonder streepjes en spaties in. */
 export function kaartTekst(kaart: string): string {
   const d = detailsVan(kaart), naam = regelsVan(kaart).filter((r) => r.naam === "FN").map(kaal);
