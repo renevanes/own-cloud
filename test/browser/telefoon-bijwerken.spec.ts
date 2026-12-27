@@ -17,8 +17,8 @@ test("bijwerken staat los van meldingen, en zegt wanneer er gekeken is", async (
     } };
   });
   await page.goto("/#instellingen/telefoon");
-  const vak = page.locator("#phoneApp"), vlag = (naam: string) => vak.locator(`[data-flag="${naam}"]`), deel = (naam: string) => vak.locator("summary", { hasText: naam });
-  await deel("App").last().click();
+  const vak = page.locator("#phoneApp"), vlag = (naam: string) => vak.locator(`[data-flag="${naam}"]`), deel = (naam: string | RegExp) => vak.locator("details.fold", { has: page.locator("summary", { hasText: naam }) }).locator("summary").first();
+  await deel(/^\s*App\b/).click(); // niet "Slot op de app"
   await expect(vak).toContainText("Meldingen hoeven hiervoor niet aan"); await expect(vak).toContainText("Laatst gekeken: vandaag"); await expect(vlag("autoInstall")).toHaveCount(0);
   await vlag("updates").check(); await expect(vlag("updates")).toBeChecked();
   await vlag("update.mobiel").check(); await expect(vlag("update.mobiel")).toBeChecked();

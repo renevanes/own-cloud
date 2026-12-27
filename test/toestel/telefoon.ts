@@ -96,7 +96,7 @@ let device: AndroidDevice, page: Page;
 const open = () => sh(`am start -W -a android.intent.action.MAIN -c android.intent.category.LAUNCHER -n ${PKG}/.MainActivity`);
 async function attach() { page = await (await device.webView({ pkg: PKG })).page(); page.setDefaultTimeout(20_000); }
 /** Instellingen → Telefoon met één onderdeel open, en daar een schakelaar omzetten (zoals een mens dat doet). */
-async function phoneSection(part: string) {
+async function phoneSection(part: string | RegExp) {
   await page.evaluate(() => { location.hash = "#mail"; }); await sleep(300);
   await page.evaluate(() => { location.hash = "#instellingen/telefoon"; });
   const fold = page.locator("#phoneApp details.fold", { has: page.locator("summary", { hasText: part }) }).first();
@@ -425,7 +425,7 @@ await step("Melding bij de eerste mail; oude mail die binnenkomt meldt niets", a
   open(); await phoneSection("Meldingen");
   if (!(await info()).notify.permitted) {
     // Bijwerken uit en weer aan: dat vraagt niets over meldingen, en zet ze ook niet aan.
-    await phoneSection("App"); await flag("updates").click({ force: true }); await until("bijwerken uit", async () => !(await info()).updates.on, 10_000);
+    await phoneSection(/^\s*App\b/); await flag("updates").click({ force: true }); await until("bijwerken uit", async () => !(await info()).updates.on, 10_000);
     await flag("updates").click({ force: true }); await until("bijwerken weer aan", async () => (await info()).updates.on, 10_000); await sleep(1000);
     need(!ziet(/send you notifications/i) && !(await info()).notify.permitted, "bijwerken vroeg om meldingen");
     await phoneSection("Meldingen"); need(!(await flag("notify").isChecked()), "de schakelaar staat aan terwijl Android geen meldingen toestaat");
