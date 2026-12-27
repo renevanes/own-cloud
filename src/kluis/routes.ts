@@ -11,6 +11,8 @@
 import "./onderdelen.js";
 import { bronRoutes } from "./bron.js";
 import { uitRoutes } from "./uit.js";
+import { plekRoutes } from "./plekRoutes.js";
+import { bewaarPlekken } from "./plek.js";
 import crypto from "node:crypto";
 import fs from "node:fs";
 import path from "node:path";
@@ -117,11 +119,11 @@ export function kluisRoutes(app: FastifyInstance) {
     vault(req);
     if (!secondFactor(me, req.body.code ?? "")) throw fail(400, "Vul een geldige tweede inlogcode in");
     destroy(db.prepare("SELECT id FROM kluis_items WHERE user_id = ?").pluck().all(me) as string[]);
-    db.prepare("DELETE FROM kluizen WHERE user_id = ?").run(me);
+    db.prepare("DELETE FROM kluizen WHERE user_id = ?").run(me); bewaarPlekken(me, { mappen: [], blijft: [], laatst: {} });
     return { ok: true };
   });
 
-  bronRoutes(app); uitRoutes(app);
+  bronRoutes(app); uitRoutes(app); plekRoutes(app);
 
   // ───────── Wat erin zit ─────────
 

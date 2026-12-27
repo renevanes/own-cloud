@@ -14,20 +14,21 @@ export function watGaat(items, i) {
 
 /**
  * `k` = { items(), api (rechtstreeks naar de cloud), haal(pad) (een deel uit de kluis), schrijf(item, inhoud), wis(item), titel(item), stop() }.
+ * `doel` = de map in Bestanden waar het heen gaat (0 = bovenaan); zonder doel gaat een map terug naar waar hij stond, en één ding naar boven.
  * Geeft { aantal, naam, mis }: naam = hoe de map of het bestand in Bestanden heet, mis = namen van wat niet open ging en in de kluis blijft.
  */
-export async function zetTerug(k, item, { voortgang } = {}) {
+export async function zetTerug(k, item, { doel, voortgang } = {}) {
   const { bestanden, notities, mappen: onder, blijft } = watGaat(k.items(), item), mappen = new Map(), mis = [...blijft]; let er = [], naam = "";
   const maak = async (m, extra) => { const nieuw = await k.api("POST", "/api/kluis/uit/map", { naam: m.naam, ...extra }); await k.schrijf(m, { naar: nieuw.id }); return nieuw; };
   if (isMap(item)) {
     let boven = null;
     if (item.naar) try { boven = await k.api("GET", `/api/kluis/bron/${item.naar}`); er = boven.items; } catch (err) { if (err.status !== 404) throw err; }
-    boven ??= await maak(item, item.bron?.id ? { was: item.bron.id } : {});
+    boven ??= await maak(item, doel ? { ouder: doel } : doel === undefined && item.bron?.id ? { was: item.bron.id } : {});
     mappen.set(item.id, boven.id); naam = boven.naam;
     // Van boven naar beneden, zodat de map waar iets in komt er altijd al is.
     for (let nog = onder; nog.length;) {
       const nu = nog.filter((m) => mappen.has(m.in)); if (!nu.length) break;
-      for (const m of nu) { stop(k); mappen.set(m.id, (er.find((f) => f.isMap && f.id === m.naar) ?? await maak(m, { ouder: mappen.get(m.in) })).id); }
+      for (const m of nu) { stop(k); mappen.set(m.id, (er.find((f) => f.isMap && (f.id === m.naar || f.id === m.bron?.id)) ?? await maak(m, { ouder: mappen.get(m.in) })).id); }
       nog = nog.filter((m) => !mappen.has(m.id));
     }
   }
@@ -37,7 +38,7 @@ export async function zetTerug(k, item, { voortgang } = {}) {
     const f = er.find((x) => !x.isMap && !geteld.has(x.id) && x.ouder === map && zelfdeNaam(x.naam, heet) && x.grootte === grootte && x.gewijzigd === wanneer); if (f) geteld.add(f.id); return !!f;
   };
   for (const i of alles) {
-    stop(k); const map = mappen.get(i.in) ?? 0, meld = (bij) => voortgang?.(k.titel(i), Math.min(99, Math.floor(((gedaan + bij) / totaal) * 100))); meld(0);
+    stop(k); const map = mappen.get(i.in) ?? doel ?? 0, meld = (bij) => voortgang?.(k.titel(i), Math.min(99, Math.floor(((gedaan + bij) / totaal) * 100))); meld(0);
     const tekst = i.soort === "notitie" ? new TextEncoder().encode(i.tekst ?? "") : null, heet = tekst ? `${k.titel(i)}.txt` : i.naam, grootte = tekst ? tekst.length : i.grootte, wanneer = Math.round(i.gewijzigd) || Date.now();
     if (!staatEr(map, heet, grootte, wanneer)) {
       const upload = crypto.randomUUID(), doos = tekst ? null : await inhoud(i.sleutel, i.id, i.delen).catch(() => null); let bytes = 0, goed = true;
@@ -60,6 +61,12 @@ export async function zetTerug(k, item, { voortgang } = {}) {
   const wis = (i) => k.wis(k.items().get(i.id) ?? i); for (const i of klaar) await wis(i);
   for (const m of [...(isMap(item) ? [item] : []), ...onder].reverse()) if (!houd.has(m.id)) await wis(m);
   return { aantal: klaar.length, naam, mis: mis.map((i) => k.titel(i)) };
+}
+/** Iets dat je in de Kluis maakte meteen als gewoon bestand in Bestanden zetten, in map `map` (0 = bovenaan). Geeft { id, naam }. */
+export async function zetInBestanden(api, blob, naam, map = 0) {
+  const upload = crypto.randomUUID();
+  for (let n = 0; n * DEEL < blob.size; n++) await api("PUT", `/api/kluis/uit/deel/${upload}/${n}`, new Uint8Array(await blob.slice(n * DEEL, (n + 1) * DEEL).arrayBuffer()));
+  return api("POST", `/api/kluis/uit/bestand/${upload}`, { map, naam, grootte: blob.size, gewijzigd: Date.now() });
 }
 /** Bestanden zet er "(2)" achter als een naam al bestond. */
 const zelfdeNaam = (naam, heet) => naam === heet || naam.replace(/ \(\d+\)(?=(\.[^.]*)?$)/, "") === heet;

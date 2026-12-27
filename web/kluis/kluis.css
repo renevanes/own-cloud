@@ -56,6 +56,32 @@ input.geheim { font-size: 15px; background: var(--panel); }
 .bezig { padding: 9px 14px; margin-top: 8px; border-radius: 12px; background: var(--accent-soft); font-size: 14px; overflow-wrap: anywhere; }
 .onder { margin-top: auto; padding-top: 12px; display: flex; gap: 8px; }
 .onder > button { flex: 1; }
+.onder > #zet { margin: 0; }
+.onder > #niet { flex: 0 1 auto; }
+
+/* Kluis en Bestanden naast elkaar */
+.tabs { display: flex; gap: 4px; margin-bottom: 8px; padding: 3px; border-radius: 12px; background: var(--sunk); }
+.tabs button { flex: 1; min-height: 38px; background: none; color: var(--muted); }
+.tabs [aria-selected=true] { background: var(--panel); color: var(--text); }
+.tegel.deur { background: var(--accent-soft); color: var(--accent); }
+button.let-op { background: var(--accent-soft); color: var(--text); margin: 8px 0 0; }
+button.let-op span { font-weight: 400; }
+label.regel { display: flex; align-items: center; color: var(--text); font-size: inherit; }
+.regel input, .waar input { flex: none; width: 20px; min-height: 0; height: 20px; padding: 0; accent-color: var(--accent); }
+.keuze.plek, .keuzes.ruim .keuze { width: 100%; justify-content: flex-start; gap: 12px; background: var(--sunk); text-align: left; font-weight: 400; }
+.keuze .ic { flex: none; }
+.keuzes.ruim { display: grid; gap: 8px; margin: 12px 0; max-height: none; }
+.keuzes.ruim .keuze { padding: 12px 14px; }
+.keuzes.ruim .keuze span { display: grid; white-space: normal; }
+.keuzes.ruim small { color: var(--muted); font-size: 13px; }
+#naar { margin: 4px 0 8px; }
+fieldset { margin: 0; padding: 0; border: 0; display: grid; gap: 6px; }
+legend { padding: 0 0 4px; font-size: 13px; color: var(--muted); }
+.waar { display: flex; align-items: center; gap: 10px; padding: 6px 10px; border: 1px solid var(--line); border-radius: 12px; color: var(--text); cursor: pointer; }
+.waar:has(:checked) { border-color: var(--accent); background: var(--accent-soft); }
+.waar > span:last-child { flex: 1; min-width: 0; display: grid; line-height: 1.3; }
+.waar b { font-size: 15px; font-weight: 500; }
+.waar small { color: var(--muted); font-size: 13px; }
 
 /* Delen: schermen met eigen gegevens, als rij tegels boven de lijst */
 .delen { display: grid; grid-template-columns: repeat(auto-fit, minmax(76px, 1fr)); gap: 6px; margin-top: 10px; }
@@ -71,7 +97,8 @@ dialog { border: 0; border-radius: 20px; padding: 20px; width: min(420px, 94vw);
 dialog::backdrop { background: rgb(8 12 11 / .5); }
 dialog h2 { margin: 0 0 8px; font-size: 19px; overflow-wrap: anywhere; }
 dialog form { display: grid; gap: 12px; }
-dialog .keuze { width: 100%; justify-content: flex-start; background: none; gap: 14px; }
+dialog .keuze { width: 100%; justify-content: flex-start; background: none; gap: 14px; text-align: left; }
+dialog .keuze.plek { background: var(--sunk); }
 dialog .keuze:hover { background: var(--sunk); }
 dialog.kijker { width: calc(100vw / var(--zoom, 1)); height: calc(100dvh / var(--zoom, 1)); max-width: none; max-height: none; padding: 0; border-radius: 0; background: #0a0d0c; color: #fff; }
 .kijker[open] { display: flex; flex-direction: column; }

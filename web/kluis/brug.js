@@ -67,5 +67,5 @@ export const vinger = {
 };
 /** Tijdstippen (ms) waarop de telefoon zegt dat er iets in de kluis is om naar te kijken. Een oudere app kent dit nog niet. */
 export const wekkers = (tijden) => app?.wekkers?.(JSON.stringify(tijden));
-/** Terug naar de cloud. */
-export function weg() { if (app) app.sluit(); else location.href = "/#instellingen"; }
+/** Terug naar de cloud, waar je vandaan kwam. */
+export function weg() { if (app) app.sluit(); else location.href = /[?&]van=bestanden\b/.test(location.search) ? "/#bestanden" : "/#instellingen"; }

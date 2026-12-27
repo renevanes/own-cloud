@@ -54,7 +54,7 @@ public final class KluisActivity extends Scherm {
     private int saveId;
     private OutputStream saving; // alleen op de draad van files
 
-    /** deel = waar de kluis opent zodra hij van het slot is, bijvoorbeeld "stamgegevens"; null = de lijst. */
+    /** deel = waar de kluis opent zodra hij van het slot is, bijvoorbeeld "stamgegevens", "bestand/12" of "zoek/loonstrook"; null = de lijst. */
     static Intent intent(Context c, String deel) { return new Intent(c, KluisActivity.class).putExtra(EXTRA_DEEL, deel); }
 
     static void open(Context c, String deel) { c.startActivity(intent(c, deel)); }
@@ -96,7 +96,7 @@ public final class KluisActivity extends Scherm {
         web.addJavascriptInterface(new Bridge(), "EigenKluis");
         // Bewust geen restoreState: na een herstart van de app begint de kluis altijd op slot.
         String deel = getIntent().getStringExtra(EXTRA_DEEL);
-        web.loadUrl(PAGE + "index.html" + (deel != null && deel.matches("[a-z][a-z-]{1,24}(/[0-9]{1,15})?") ? "#" + deel : ""));
+        web.loadUrl(PAGE + "index.html" + (deel != null && deel.matches("[a-z][a-z-]{1,24}(/[0-9]{1,15})?|zoek/[A-Za-z0-9%._~!*'()-]{1,900}") ? "#" + deel : ""));
     }
 
     /** Een document fotograferen. De foto komt alleen in deze app terecht, niet in de galerij. */

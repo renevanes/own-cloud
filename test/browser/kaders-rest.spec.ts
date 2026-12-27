@@ -36,7 +36,11 @@ for (const [taal, locale] of TALEN) test.describe(taal, () => {
     }
     await page.locator("#files").setInputFiles({ name: `${LANG} - jaarrekening en polis.txt`, mimeType: "text/plain", buffer: Buffer.from("proef") });
     await expect(page.locator("main")).toContainText("jaarrekening");
-    const { fout, schermen } = await loop(page, [""], { vensters: { "": ["[data-meer]", "[data-meer] >> dialog:modal [data-doe=naam]", "[data-open]"] } });
+    // Bestanden, vanuit de Kluis: een Kluismap, en iets dat volgens je keuzes op slot hoort.
+    const zet = async (pad: string, data: object) => (await (await request.post(pad, { headers: auth, data })).json()).id as number, stuur = async (naam: string) => (await (await request.post("/api/bestanden/upload", { headers: auth, multipart: { file: { name: naam, mimeType: "text/plain", buffer: Buffer.alloc(2_400_000, "x") } } })).json())[0].id as number;
+    const map = await zet("/api/bestanden/map", { naam: LANG }), slotmap = await zet("/api/bestanden/map", { naam: `${LANG} medisch` }), een = await stuur(`${LANG} - paspoort.txt`), twee = await stuur(`${LANG} - vakantie.txt`);
+    expect((await request.put(`/api/kluis/plek/map/${slotmap}`, { headers: auth, data: { kluis: true } })).ok()).toBe(true); await page.goto("about:blank"); await page.goto("/kluis/"); await page.locator("[name=w]").fill("paarse-olifant-fietst-42"); await page.locator("form button.primary").click(); await expect(page.locator(".let-op")).toBeVisible();
+    const { fout, schermen } = await loop(page, ["", "wacht", "bestanden", `bestand/${een}`, `bestand/${een}-${twee}`, `opslot/${map}`, `map-uit/${slotmap}`], { vensters: { "": ["[data-meer]", "[data-meer] >> dialog:modal [data-doe=naam]", "[data-open]"] } });
     expect(schermen).toBeGreaterThan(5); expect(fout).toEqual([]);
   });
 

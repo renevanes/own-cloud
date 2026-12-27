@@ -94,10 +94,18 @@ kluis ook zonder deze software openen.
   elk bestand compleet in de kluis staat en er in de map niets is veranderd. Dat mappen bestaan en hoe ze heten staat in de versleutelde kop.
 - **Map weer van slot:** kies je *Terug naar Bestanden*, dan opent het toestel elk bestand en stuurt het leesbaar naar je cloud. Vanaf dat moment kan de
   server die bestanden weer lezen. De versleutelde kopie blijft in de prullenbak van de kluis tot die verloopt.
+- **Zelf kiezen wat waar staat** (*Bestanden en Kluis* bij de instellingen): een Kluismap staat gewoon in Bestanden, met een slotje. Je cloud heeft de
+  sleutel niet en kan dus zelf niets op slot zetten. Wat je in een Kluismap zet, kan de server lezen tot je de Kluis opent; dan zet je toestel het op slot.
+  De naam van een Kluismap blijft leesbaar, de namen van wat erin op slot staat niet. Voor soorten documenten (zoals een paspoort) kijkt de server
+  alleen naar de naam van bestanden die in Bestanden staan. Wat je met anderen deelt gaat nooit vanzelf op slot, en een Kluismap kun je niet delen.
+- **Het tabblad Bestanden in de Kluis** vraagt de server om je gewone bestanden en zoekt daar ook. Je zoekterm in dat tabblad ziet de server; wat je
+  op het tabblad Kluis zoekt niet.
+- **Een ingevuld formulier of een kopie van je ID-bewijs** bewaar je waar je zelf kiest: in Bestanden (leesbaar voor je cloud), in de Kluis of op je
+  toestel. De eerste keer is niets vooraf gekozen.
 - **Wachtwoord én herstelcode kwijt:** dan is de inhoud weg. Niemand kan hem terughalen.
 - **Zonder internet:** de app bewaart een kopie van de kluis op je telefoon, precies zo versleuteld als op de server. Zonder je
   kluiswachtwoord, herstelcode of vingerafdruk is die kopie niet te openen. Een gewone browser bewaart niets.
-- **Stamgegevens, formulieren en ID-kopieën** staan ook in de kluis. Een foto van een paspoort of ID-kaart wordt op je eigen toestel
+- **Stamgegevens** staan ook in de kluis, en daar vul je ook formulieren in en maak je ID-kopieën. Een foto van een paspoort of ID-kaart wordt op je eigen toestel
   gelezen, met tesseract dat bij de app zit; daarvoor mag de kluispagina WebAssembly uitvoeren, maar niets van buiten laden. Een
   afgeschermde kopie bevat alleen een nieuw plaatje: wat zwart is, zit er niet meer in. Het voorstel voor wat zwart wordt kan iets
   missen, dus kijk elke bladzijde na.

@@ -48,11 +48,9 @@
  "{0} verplichte velden zijn nog leeg.": "{0} required fields are still empty.",
  "Print het en laat wie toestemming geeft zelf tekenen. Neem ook een kopie van hun identiteitsbewijs mee.": "Print it and have the person giving consent sign it. Also bring a copy of their identity document.",
  "Formulier klaar": "Form ready",
- "Bewaren in je kluis": "Save in your vault",
- "Op dit apparaat bewaren": "Save on this device",
  "Verder invullen": "Continue filling in",
- "Formulier": "Form",
  "Bewaard. Deze kopie is niet versleuteld.": "Saved. This copy is not encrypted.",
  "Formulieren": "Forms",
- "{0} van {1}": "{0} of {1}"
+ "{0} van {1}": "{0} of {1}",
+ "Pdf uit Bestanden": "PDF from Files"
 }

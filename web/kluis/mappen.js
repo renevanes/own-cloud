@@ -6,6 +6,8 @@
  * (src/kluis/bron.ts). Breekt het af, dan staat het origineel er nog en gaat de volgende keer alleen verder wat nog miste: aan `bron`
  * in de kop is te zien welk bestand al binnen is.
  */
+import { DEEL } from "./geheim.js";
+
 const MAX_ITEMS = 5000, MAX_BESTAND = 250e6;
 
 export const isMap = (i) => i?.soort === "map";
@@ -39,6 +41,14 @@ export function bezwaar(bron, items) {
   return "";
 }
 
+/** Een bestand uit Bestanden, in stukken opgehaald. `per` wordt voor elk stuk aangeroepen, met hoeveel procent er is. */
+export async function leesBron(k, f, per) {
+  const stukken = [], delen = Math.max(1, Math.ceil(f.grootte / DEEL));
+  for (let n = 0; n < delen; n++) { per?.(Math.round((n / delen) * 100)); stukken.push(new Blob([await k.api("GET", `/api/kluis/bron/deel/${f.id}/${f.sha}/${n}`)])); }
+  const blob = new Blob(stukken); if (blob.size !== f.grootte) throw new Error(`${f.naam} kwam niet helemaal over. Probeer het opnieuw.`);
+  return blob;
+}
+
 /**
  * Een map uit Bestanden overnemen. `k` = { items(), schrijf(inhoud), zet(blob, naam, extra), api, stop() }. Geeft { aantal, map }.
  * Bestaat de map al van een vorige, afgebroken keer, dan gaat het daarin verder.
@@ -60,9 +70,7 @@ export async function zetOpSlot(k, bron, { definitief = false, voortgang } = {})
     let i = al.get(`${f.id} ${f.sha}`);
     if (!i) {
       voortgang?.(f.naam, Math.floor((gedaan / totaal) * 100));
-      const stukken = [], delen = Math.max(1, Math.ceil(f.grootte / (2 * 1024 ** 2)));
-      for (let n = 0; n < delen; n++) { stop(k); stukken.push(new Blob([await k.api("GET", `/api/kluis/bron/deel/${f.id}/${f.sha}/${n}`)])); }
-      const blob = new Blob(stukken); if (blob.size !== f.grootte) throw new Error(`${f.naam} kwam niet helemaal over. Probeer het opnieuw.`);
+      const blob = await leesBron(k, f, () => stop(k));
       i = await k.zet(blob, f.naam, { in: mappen.get(f.ouder)?.id ?? mappen.get(bron.id).id, bron: { id: f.id, sha: f.sha }, gewijzigd: f.gewijzigd });
     }
     klaar.push({ id: f.id, sha: f.sha, item: i.id }); gedaan += f.grootte; voortgang?.(f.naam, Math.floor((gedaan / totaal) * 100));

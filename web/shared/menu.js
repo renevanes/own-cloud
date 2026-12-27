@@ -181,6 +181,7 @@ export const MENU = {
   ] },
   bestandkeuzes: { naam: "Instellingen van Bestanden", tab: "bestanden", regels: [
     { sec: "bestandengedrag", naam: "Hoe Bestanden werkt", sub: "Weergave, volgorde en voorbeelden", icoon: "instellingen" },
+    { sec: "kluisgedrag", naam: "Bestanden en Kluis", sub: "Wat op slot hoort en wat niet", icoon: "slot" },
     { sec: "opslaggebruik", naam: "Opslag", sub: "Waar de ruimte aan opgaat, en opruimen", icoon: "opslag", ook: true },
     { sec: "overstap", naam: "Bestanden van een ander", sub: "Google Drive, OneDrive, Dropbox en meer", icoon: "verhuis", ook: true },
     { sec: "offline", naam: "Offline op dit apparaat", sub: "Ook zonder internet lezen", icoon: "offline", ook: true },

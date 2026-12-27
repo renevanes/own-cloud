@@ -16,6 +16,7 @@ import { deelMetGroep, delingId, delingVan, delingenVan, groepVanRij, uitGroep }
 import { deeltNamens, gast, groep, groepenVan, isGroepslid, ledenVan } from "./groepen/index.js";
 import { eindeMis, eindes, zetEinde, stopEen } from "./delen/einde.js";
 import { type SharedKind, TABLE, resourceOwner } from "./delen/toegang.js";
+import { magGedeeld } from "./kluis/plek.js";
 import { doetNietMeerMee } from "./delen/stoppen.js";
 
 /** Hoe hetzelfde ding bij een omgeving heet (src/omgevingen). */
@@ -69,6 +70,7 @@ export function sharingRoutes(app: FastifyInstance) {
   }, async (req, reply) => {
     const b = req.body, me = uid(req), owner = resourceOwner(b.kind, b.resourceId);
     if (owner === null || !deeltNamens(owner, me)) return reply.code(403).send({ error: "Alleen de eigenaar kan dit delen" });
+    if (b.kind === "file") magGedeeld(owner, b.resourceId);
     const mis = eindeMis(b.tot);
     if (mis) return reply.code(400).send({ error: mis });
     const nodig = NODIG[b.kind];

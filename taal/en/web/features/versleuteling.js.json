@@ -171,7 +171,6 @@
  "Van Bestanden naar je Kluis, met alles erin": "From Files to your Vault, with everything in it",
  "Je toestel versleutelt elk bestand met jouw eigen sleutel. Pas als alles er staat, gaat het leesbare origineel weg.": "Your device encrypts every file with your own key. Only once everything is there is the readable original removed.",
  "Daarna alleen jij. Je cloud kan de map niet meer lezen.": "From then on, only you. Your cloud can no longer read the folder.",
- "Zoeken, delen en de assistent werken er niet meer voor. In oude back-ups staan de bestanden nog leesbaar tot die verlopen.": "Search, sharing and the assistant no longer work for it. Old backups still contain the readable files until they expire.",
  "AES-256-GCM, met een eigen sleutel per bestand.": "AES-256-GCM, with a separate key for each file.",
  "Staat aan, en je wachtwoord staat uit": "On, and your password is turned off",
  "Staat aan, naast je wachtwoord. Aantal sleutels: {0}": "On, alongside your password. Number of keys: {0}",
@@ -203,5 +202,6 @@
  "Deze versie van de app kan de sleutel nog niet bewaren. Je telefoon versleutelt zelf wel alles wat erop staat.": "This version of the app can't keep the key yet. Your phone does encrypt everything on it by itself.",
  "Wie jouw telefoon open krijgt.": "Anyone who can unlock your phone.",
  "Werk de app bij. Wat er al staat gaat dan vanzelf op slot.": "Update the app. What is already there then gets locked by itself.",
- "Iemand die je telefoon open in handen heeft, kan de app ook openen. Zet daarvoor het slot op de app aan. Bij uitloggen gaat de sleutel weg. Kopieën van foto's op je telefoon staan gewoon in je galerij: daar geldt alleen het slot van Android.": "Someone holding your unlocked phone can open the app too. Turn on the app lock for that. Signing out removes the key. Copies of photos on your phone are simply in your gallery: only Android's own lock covers those."
+ "Iemand die je telefoon open in handen heeft, kan de app ook openen. Zet daarvoor het slot op de app aan. Bij uitloggen gaat de sleutel weg. Kopieën van foto's op je telefoon staan gewoon in je galerij: daar geldt alleen het slot van Android.": "Someone holding your unlocked phone can open the app too. Turn on the app lock for that. Signing out removes the key. Copies of photos on your phone are simply in your gallery: only Android's own lock covers those.",
+ "Zoeken, delen en de assistent werken er niet meer voor. In oude back-ups staan de bestanden nog leesbaar tot die verlopen. Wat je later in een Kluismap zet, kan je cloud lezen tot je de Kluis opent.": "Search, sharing and the assistant no longer work for it. Old backups still contain the readable files until they expire. Your cloud can read whatever you add to a Vault folder later until you open the Vault."
 }
