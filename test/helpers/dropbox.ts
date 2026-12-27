@@ -2,10 +2,11 @@
 import crypto from "node:crypto";
 import http from "node:http";
 import type { AddressInfo } from "node:net";
+import { stuurStuk } from "./stuk.js";
 
 export interface NepItem { id: string; pad: string; map: boolean; data: string; tijd: string; rev: string; /** Een document zonder eigen bestand: wat Dropbox ervan kan maken. */ als?: { export_as?: string; export_options?: string[] }; dicht?: boolean }
 export async function nepDropbox(blad = 2000) {
-  const s = { toegang: new Set<string>(), vernieuw: new Set<string>(), /** Een code hoort bij het bewijs waarmee iemand begon. */ codes: new Map<string, string>(), adres: null as URL | null, items: new Map<string, NepItem>(), log: [] as string[], opgehaald: [] as string[], vragen: [] as string[], anders: 0, blad,
+  const s = { toegang: new Set<string>(), vernieuw: new Set<string>(), /** Een code hoort bij het bewijs waarmee iemand begon. */ codes: new Map<string, string>(), adres: null as URL | null, items: new Map<string, NepItem>(), log: [] as string[], opgehaald: [] as string[], stukken: [] as string[], vragen: [] as string[], anders: 0, blad,
     /** Een map na wat erin zit noemen. */ omgekeerd: false,
     /** druk = 429, verlopen = de plek waar we waren geldt niet meer, scope = de vinkjes staan niet aan, kapot = het bestand breekt af */
     storing: "" as "" | "druk" | "verlopen" | "scope" | "kapot" };
@@ -30,7 +31,7 @@ export async function nepDropbox(blad = 2000) {
         const arg = JSON.parse(u.searchParams.get("arg")!) as { path: string; export_format?: string }, i = bij(arg.path)?.[1]; if (!i || i.map) return nee(409, "path/not_found"); if (i.dicht) return nee(409, "path/restricted_content");
         if (!!i.als !== (wat === "files/export")) return nee(409, i.als ? "unsupported_file" : "non_exportable"); if (arg.export_format && !i.als!.export_options?.includes(arg.export_format)) return nee(409, "invalid_export_format");
         s.opgehaald.push(naam(i.pad)); if (s.storing === "kapot") { res.writeHead(200, { "content-length": String(i.data.length + 10) }); res.write(i.data); return void setTimeout(() => res.destroy(), 20); }
-        return void res.writeHead(200, { "content-type": "application/octet-stream" }).end(i.als ? `${arg.export_format ?? i.als.export_as}:${i.data}` : i.data);
+        return stuurStuk(req, res, i.als ? `${arg.export_format ?? i.als.export_as}:${i.data}` : i.data, "application/octet-stream", s.stukken);
       }
       if (req.method !== "POST" || req.headers["content-type"] !== "application/json") { s.anders++; return nee(400, "nee"); }
       const v = JSON.parse(tekst) as { path: string; recursive?: boolean; cursor: string } | null; s.vragen.push(wat);

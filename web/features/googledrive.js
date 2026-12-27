@@ -17,13 +17,13 @@ const LIJST = (d) => ({
 });
 export const GOOGLE = {
   delen: true, // mappen delen met het leesadres van je cloud (src/gdrive/gedeeld.ts)
-  sec: "googledrive", dienst: "google-drive", dlg: "gdriveDlg", titel: "Google Drive bijhouden", koppel: "Google Drive koppelen", uitleg: "Gebruik Google Drive en je cloud naast elkaar. Wat er in Google bij komt of verandert, komt vanzelf hierheen. In Google verandert er niets.",
+  sec: "googledrive", dienst: "google-drive", dlg: "gdriveDlg", titel: "Google Drive bijhouden", koppel: "Google Drive koppelen", uitleg: "Gebruik Google Drive en je cloud naast elkaar. Haal je bestanden vanzelf hierheen, of laat ze in Google staan en open ze hier. In Google verandert er niets.",
   alles: "Alles uit Mijn Drive", kijken: "Bezig met kijken wat er in je Drive staat.", weg: "In Google weggegooid", dicht: "Van sommige bestanden staat de eigenaar downloaden niet toe. Bestanden boven 8 GB passen niet in Bestanden.", geen: "Formulieren, sites en snelkoppelingen bestaan alleen bij Google.",
   buiten: ["Niet in Mijn Drive", "Gedeeld met jou, of van een computer. Alleen Mijn Drive komt mee. Maak in Google een kopie in Mijn Drive als je het hier wilt."],
   doel: "Haalde je ditzelfde account al op met Takeout? Kies dan die map, dan komt er niets dubbel. Is het een ander account, kies dan een nieuwe naam.",
 };
 
-/** Google Drive, OneDrive (onedrive.js) of andere opslag (opslagdienst.js) bijhouden (src/gdrive): eenmaal aanmelden via Koppelingen, daarna hier mappen en filters kiezen en zien hoe ver het is. */
+/** Google Drive, OneDrive (onedrive.js) of andere opslag (opslagdienst.js) bijhouden (src/gdrive): eenmaal aanmelden via Koppelingen, daarna hier kiezen of het hierheen komt of daar blijft, mappen en filters kiezen en zien hoe ver het is. */
 export function createBijhouden(D, { api, esc, section, metTerugknop, houdBij }, delen) {
   const root = section(D.sec, D.titel), lijsten = LIJST(D), plek = {}, dlg = document.createElement("dialog");
   dlg.className = "dlg"; dlg.id = D.dlg; document.body.append(dlg);
@@ -45,10 +45,14 @@ export function createBijhouden(D, { api, esc, section, metTerugknop, houdBij },
     const uur = Math.round(b.elke / 36e5); if (!D.kies || !uur) return "";
     return uur === 1 ? " We kijken elk uur." : uur < 24 ? ` We kijken elke ${uur} uur, want er zijn veel mappen.` : " We kijken elke dag, want er zijn veel mappen.";
   }
+  const laten = (b) => b.wijze === "laten", dienst = (b) => b.naam.split(", ")[0];
+  const LET_OP = (b) => (laten(b) ? "Wat je hier niet ziet of opent" : "Wat niet meekomt of anders is");
   function stand(b) {
+    if (b.stil && laten(b)) return "Stilgezet door de eigenaar van je cloud. De lijst in Bestanden wordt nu niet bijgewerkt.";
     if (b.stil && (b.aan || b.lezen)) return "Stilgezet door de eigenaar van je cloud. Wat al binnen is blijft staan.";
     if (b.deelAdres && !b.lezen && !b.gelezen) return "Er is nog niets met je cloud gedeeld.";
     if (b.lezen) return b.gelezen ? `${D.kijken} ${`Al ${bestanden(b.gelezen)} gezien.`}` : D.kijken;
+    if (laten(b)) return `Te zien in Bestanden: ${bestanden(b.aantal)}. Ze nemen hier geen ruimte in.${b.gekeken ? ` Voor het laatst gekeken om ${tijd(b.gekeken)}.` : ""}${hoeVaak(b)}`;
     if (!b.aan && !b.binnen) return b.aantal === 1 ? `Er komt 1 bestand mee, van ongeveer ${bytes(b.bytes)}. Je hebt ${bytes(data.vrij)} vrij.` : b.aantal ? `Er komen ${bestanden(b.aantal)} mee, samen ongeveer ${bytes(b.bytes)}. Je hebt ${bytes(data.vrij)} vrij.` : "Met deze keuze komt er niets mee.";
     if (!b.aan) return `Staat stil. ${bestanden(b.binnen)} binnen.`;
     if (b.bezig) return `${nf(b.binnen)} van ${bestanden(b.aantal)} binnen.`;
@@ -60,13 +64,13 @@ export function createBijhouden(D, { api, esc, section, metTerugknop, houdBij },
     const past = b.nogBytes < data.vrij, apart = Object.keys(lijsten).filter((w) => b.lijsten[w]), titel = data.bronnen.length > 1 || D.kies ? `<h3>${esc(b.naam)}</h3>` : "";
     return `${titel}<p role="status">${esc(stand(b))}</p>${b.aan && b.aantal ? `<span class="over-balk"><i style="width:${Math.floor((b.binnen / b.aantal) * 100)}%"></i></span>` : ""}
       ${b.fout ? `<p class="note">${esc(b.fout)}${b.opnieuwAanmelden ? ' <a href="#instellingen/koppelingen">Naar Koppelingen</a>' : ""}</p>` : ""}
-      ${!b.lezen && !past && !b.fout ? '<p class="note">Dit past niet in je vrije ruimte. Kies minder mappen, of een grens aan de grootte.</p>' : ""}
-      <ul class="meer-group">${b.deelAdres ? rij(`data-delen="${b.id}"`, "delen", "Mappen delen met je cloud", b.deelAdres) : ""}${rij(`data-mappen="${b.id}"`, "map", "Mappen", mappenTekst(b.keuze, b.deelAdres))}${rij(`data-filters="${b.id}"`, "aanuit", "Filters", filterTekst(b.keuze))}
-        ${b.map ? `<li><a class="meer-row" href="#bestanden/${b.map.id}">${icoon("ophalen")}<span class="grow">Komt in Bestanden<small>${esc(b.map.naam)}</small></span>${icoon("rechts", "chev")}</a></li>` : rij(`data-doel="${b.id}"`, "ophalen", "Komt in Bestanden", b.mapnaam + (b.mapBestaat ? ", die is er al" : ""))}
+      ${!b.lezen && !past && !b.fout && !laten(b) ? '<p class="note">Dit past niet in je vrije ruimte. Kies minder mappen, of een grens aan de grootte.</p>' : ""}
+      <ul class="meer-group">${rij(`data-wijze="${b.id}"`, "wolk", "Ophalen of daar laten", laten(b) ? `Blijft bij ${dienst(b)}, hier te openen` : "Komt hierheen")}${b.deelAdres ? rij(`data-delen="${b.id}"`, "delen", "Mappen delen met je cloud", b.deelAdres) : ""}${rij(`data-mappen="${b.id}"`, "map", "Mappen", mappenTekst(b.keuze, b.deelAdres))}${rij(`data-filters="${b.id}"`, "aanuit", "Filters", filterTekst(b.keuze))}
+        ${laten(b) ? "" : b.map ? `<li><a class="meer-row" href="#bestanden/${b.map.id}">${icoon("ophalen")}<span class="grow">Komt in Bestanden<small>${esc(b.map.naam)}</small></span>${icoon("rechts", "chev")}</a></li>` : rij(`data-doel="${b.id}"`, "ophalen", "Komt in Bestanden", b.mapnaam + (b.mapBestaat ? ", die is er al" : ""))}
         ${data.omgevingen.length > 1 ? rij(`data-omgeving="${b.id}"`, "wissel", "Omgeving", data.omgevingen.find((o) => o.id === omgevingVan(b))?.naam ?? "") : ""}
         ${b.samen ? `<li><a class="meer-row" href="#instellingen/bijhouden">${icoon("agenda")}<span class="grow">Agenda's, contacten en taken<small>Uit hetzelfde account</small></span>${icoon("rechts", "chev")}</a></li>` : ""}
-        ${apart.length ? rij(`data-letop="${b.id}"`, "info", "Wat niet meekomt of anders is", apart.map((w) => `${lijsten[w][0]}: ${nf(b.lijsten[w])}`).slice(0, 2).join(" · ")) : ""}</ul>
-      <div class="row-actions">${b.aan ? `<button type="button" class="ghost" data-nu="${b.id}">Nu kijken</button><button type="button" class="ghost" data-uit="${b.id}">Pauzeren</button>` : `<button type="button" class="primary" data-aan="${b.id}" ${b.opnieuwAanmelden || data.reden ? "disabled" : ""}>${b.binnen ? "Verdergaan" : "Beginnen"}</button>${b.deelAdres && !b.lezen ? `<button type="button" class="ghost" data-nu="${b.id}">Opnieuw kijken</button>` : ""}`}</div>`;
+        ${apart.length ? rij(`data-letop="${b.id}"`, "info", LET_OP(b), apart.map((w) => `${lijsten[w][0]}: ${nf(b.lijsten[w])}`).slice(0, 2).join(" · ")) : ""}</ul>
+      <div class="row-actions">${laten(b) ? `<a class="btn primary" href="#bestanden/elders/${b.id}">Openen in Bestanden</a><button type="button" class="ghost" data-nu="${b.id}">Nu kijken</button>` : b.aan ? `<button type="button" class="ghost" data-nu="${b.id}">Nu kijken</button><button type="button" class="ghost" data-uit="${b.id}">Pauzeren</button>` : `<button type="button" class="primary" data-aan="${b.id}" ${b.opnieuwAanmelden || data.reden ? "disabled" : ""}>${b.binnen ? "Verdergaan" : "Beginnen"}</button>${b.deelAdres && !b.lezen ? `<button type="button" class="ghost" data-nu="${b.id}">Opnieuw kijken</button>` : ""}`}</div>`;
   }
   function teken() {
     root.innerHTML = `<header class="sec-head"><h2>${esc(D.titel)}</h2><p class="muted">${esc(D.uitleg)}</p></header>
@@ -121,7 +125,7 @@ export function createBijhouden(D, { api, esc, section, metTerugknop, houdBij },
     open(`${kop("Filters")}<form class="form"><fieldset><legend>Soorten</legend>${Object.entries(SOORTEN).map(([s, naam]) => `<label class="check"><input type="checkbox" name="soort" value="${s}" ${k.soorten.includes(s) ? "checked" : ""}> ${esc(naam)}</label>`).join("")}</fieldset>
       <label>Gewijzigd sinds<input type="date" name="vanaf" value="${esc(k.vanaf ?? "")}"><small>Leeg is alles, hoe oud ook.</small></label>
       <label>Grootte<select name="max">${groottes.map(([n, t]) => `<option value="${n}" ${n === k.max ? "selected" : ""}>${esc(t)}</option>`).join("")}</select></label>
-      <p class="muted">Wat al binnen is, blijft staan en houden we bij.</p><p class="error" role="alert"></p><div class="row"><span class="grow"></span><button class="primary">Opslaan</button></div></form>`);
+      <p class="muted">${laten(bron(id)) ? "Je ziet in Bestanden alleen wat hierbij past." : "Wat al binnen is, blijft staan en houden we bij."}</p><p class="error" role="alert"></p><div class="row"><span class="grow"></span><button class="primary">Opslaan</button></div></form>`);
     $("form").onsubmit = (e) => { e.preventDefault(); const f = e.target; void bewaar(() => zet(id, { keuze: { ...k, soorten: [...f.querySelectorAll("[name=soort]:checked")].map((x) => x.value), vanaf: f.vanaf.value || null, max: Number(f.max.value) } })); };
   }
   function kiesDoel(id) {
@@ -130,11 +134,19 @@ export function createBijhouden(D, { api, esc, section, metTerugknop, houdBij },
       <p class="error" role="alert"></p><div class="row"><span class="grow"></span><button class="primary">Opslaan</button></div></form>`);
     $("form").onsubmit = (e) => { e.preventDefault(); void bewaar(() => zet(id, { mapnaam: e.target.elements.map.value, ...(b.mapWeg ? begin(id) : {}) })); };
   }
+  /** Hierheen halen, of bij de dienst laten staan en hier alleen openen (src/gdrive/elders.ts). */
+  function kiesWijze(id) {
+    const b = bron(id), d = dienst(b), keuze = (w, naam, uitleg) => `<label class="check"><input type="radio" name="wijze" value="${w}" ${b.wijze === w ? "checked" : ""}><span><b>${esc(naam)}</b><small class="muted" style="display:block">${esc(uitleg)}</small></span></label>`;
+    open(`${kop("Ophalen of daar laten")}<form class="form">${keuze("halen", "Hierheen halen", `Je bestanden komen in je cloud en in je back-up. Je kunt erbij, ook als ${d} een storing heeft.${b.nogBytes && !b.lezen ? ` Kost hier ongeveer ${bytes(b.nogBytes)}.` : ""}`)}
+      ${keuze("laten", "Daar laten staan", `Je ziet en opent ze in Bestanden, en het kost hier geen ruimte. Er is hier geen back-up van, en ${d} moet bereikbaar zijn. Van wat je wilt houden zet je een kopie in je cloud.`)}
+      ${b.binnen ? '<p class="muted">Wat al binnen is, blijft staan. Laat je de rest daar, dan houden we dat niet meer bij.</p>' : ""}<p class="error" role="alert"></p><div class="row"><span class="grow"></span><button class="primary">Opslaan</button></div></form>`);
+    $("form").onsubmit = (e) => { e.preventDefault(); const w = e.target.elements.wijze.value, o = w === "laten" && data.omgevingen.length > 1 ? omgevingVan(b) : undefined; void bewaar(() => (w === b.wijze ? undefined : zet(id, { wijze: w, ...(o ? { omgeving: o } : {}) }))); };
+  }
   function kiesOmgeving(id) {
     const b = bron(id), nu = omgevingVan(b);
     open(`${kop("Omgeving")}<form class="form"><label>In welke omgeving hoort dit?<select name="omgeving">${data.omgevingen.map((o) => `<option value="${o.id}" ${o.id === nu ? "selected" : ""}>${esc(o.naam)}</option>`).join("")}</select></label>
       <p class="error" role="alert"></p><div class="row"><span class="grow"></span><button class="primary">Opslaan</button></div></form>`);
-    $("form").onsubmit = (e) => { e.preventDefault(); const o = Number(e.target.elements.omgeving.value); void bewaar(async () => { plek[id] = o; if (b.map) await zet(id, { omgeving: o }); else teken(); }); };
+    $("form").onsubmit = (e) => { e.preventDefault(); const o = Number(e.target.elements.omgeving.value); void bewaar(async () => { plek[id] = o; if (b.map || laten(b)) await zet(id, { omgeving: o }); else teken(); }); };
   }
   // ───────── Koppelen ─────────
   const kopieer = (tekst) => { const k = $("[data-kopieer]"); k.onclick = async () => { try { await navigator.clipboard.writeText(tekst); k.lastChild.textContent = "Gekopieerd"; } catch { melding("Kopiëren lukt hier niet. Houd het adres ingedrukt om het te kopiëren."); } }; };
@@ -177,12 +189,12 @@ export function createBijhouden(D, { api, esc, section, metTerugknop, houdBij },
   const begin = (id) => { const b = bron(id), o = data.omgevingen.length > 1 && !b.map ? omgevingVan(b) : undefined; return { aan: true, ...(o ? { omgeving: o } : {}) }; };
   function letOp(id) {
     const b = bron(id);
-    open(`${kop("Wat niet meekomt of anders is")}<ul class="meer-group">${Object.keys(lijsten).filter((w) => b.lijsten[w]).map((w) => rij(`data-wat="${w}"`, "info", lijsten[w][0], bestanden(b.lijsten[w]))).join("")}</ul>`);
+    open(`${kop(LET_OP(b))}<ul class="meer-group">${Object.keys(lijsten).filter((w) => b.lijsten[w]).map((w) => rij(`data-wat="${w}"`, "info", lijsten[w][0], bestanden(b.lijsten[w]))).join("")}</ul>`);
     dlg.querySelectorAll("[data-wat]").forEach((x) => { x.onclick = () => void toonLijst(id, x.dataset.wat).catch((e) => melding(e.message)); });
   }
   async function toonLijst(id, wat, vanaf = 0) {
     const r = await api(`/api/gdrive/${id}/lijst?wat=${wat}&vanaf=${vanaf}`), sub = (i) => i.mis ?? (wat === "dicht" ? (i.groot ? bytes(i.grootte) : "Downloaden mag niet") : i.waar);
-    open(`${kop(lijsten[wat][0], "ja")}<p class="muted">${esc(lijsten[wat][1])}</p><ul class="feature-list">${r.items.map((i) => `<li>${i.map ? `<a href="#bestanden/${i.map}" data-act="sluit">${esc(i.naam)}</a>` : `<b>${esc(i.naam)}</b>`}${sub(i) ? `<small>${esc(sub(i))}</small>` : ""}</li>`).join("")}</ul><p class="error" role="alert"></p>
+    open(`${kop(lijsten[wat][0], "ja")}<p class="muted">${esc(wat === "dicht" && laten(bron(id)) ? `Dit open je bij ${dienst(bron(id))} zelf. Een bestand boven 8 GB kun je hier wel bekijken, maar niet naar je cloud kopiëren.` : lijsten[wat][1])}</p><ul class="feature-list">${r.items.map((i) => `<li>${i.map ? `<a href="#bestanden/${i.map}" data-act="sluit">${esc(i.naam)}</a>` : `<b>${esc(i.naam)}</b>`}${sub(i) ? `<small>${esc(sub(i))}</small>` : ""}</li>`).join("")}</ul><p class="error" role="alert"></p>
       <div class="row-actions">${wat === "hierweg" ? '<button type="button" class="primary" data-terughalen>Toch weer ophalen</button>' : ""}${vanaf ? '<button type="button" class="ghost" data-blad="-50">Vorige</button>' : ""}${r.meer ? '<button type="button" class="ghost" data-blad="50">Volgende</button>' : ""}</div>`);
     $('[data-act="terug"]').onclick = () => letOp(id);
     dlg.querySelectorAll("[data-blad]").forEach((x) => { x.onclick = () => void toonLijst(id, wat, vanaf + Number(x.dataset.blad)).catch((e) => melding(e.message)); });
@@ -191,7 +203,7 @@ export function createBijhouden(D, { api, esc, section, metTerugknop, houdBij },
 
   root.onclick = async (e) => {
     const b = e.target.closest("button"); if (!b || !data) return; const d = b.dataset;
-    if (d.mappen) kiesMappen(d.mappen); else if (d.filters) kiesFilters(d.filters); else if (d.doel) kiesDoel(d.doel); else if (d.omgeving) kiesOmgeving(d.omgeving); else if (d.letop) letOp(d.letop);
+    if (d.wijze) kiesWijze(d.wijze); else if (d.mappen) kiesMappen(d.mappen); else if (d.filters) kiesFilters(d.filters); else if (d.doel) kiesDoel(d.doel); else if (d.omgeving) kiesOmgeving(d.omgeving); else if (d.letop) letOp(d.letop);
     else {
       b.disabled = true;
       try { if (d.delen) toonAdres(d.delen); else if ("koppel" in d && D.delen) maakAdres(); else if ("koppel" in d && D.kies) kiesDienst(); else if ("koppel" in d) await delen.koppelingen.begin(D.dienst); else if (d.aan) await zet(d.aan, begin(d.aan)); else if (d.uit) await zet(d.uit, { aan: false }); else if (d.nu) await zet(d.nu, undefined, "/nu", "POST"); } catch (err) { melding(err.message); }
