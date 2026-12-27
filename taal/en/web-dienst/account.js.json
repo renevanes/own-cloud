@@ -1,0 +1,21 @@
+{
+ "Authenticator-app": "Authenticator app",
+ "QR-code voor je authenticator-app": "QR code for your authenticator app",
+ "· laatst {0}": "· last {0}",
+ "Ingesteld": "Set up",
+ "Niet ingesteld": "Not set up",
+ "Gekoppeld {0}{1}": "Linked {0}{1}",
+ "Deze telefoon koppelen (vingerafdruk)": "Link this phone (fingerprint)",
+ "Een telefoon koppel je door dit beheer te openen in de Eigen Cloud-app.": "You link a phone by opening this management page in the Eigen Cloud app.",
+ "Mijn account": "My account",
+ "(klanten zien je voornaam bij antwoorden)": "(customers see your first name with answers)",
+ "Tweede stap": "Second step",
+ "Authenticator-app ingesteld": "Authenticator app set up",
+ "Authenticator-app uitzetten?": "Turn off authenticator app?",
+ "Je logt daarna alleen nog in met je gekoppelde telefoon.": "After that you can only sign in with your linked phone.",
+ "Telefoon gekoppeld": "Phone linked",
+ "Toestel ontkoppelen?": "Unlink device?",
+ "Met dit toestel kun je dan niet meer inloggen.": "You can then no longer sign in with this device.",
+ "Dat lukte niet. Probeer het zo opnieuw.": "That did not work. Please try again shortly.",
+ "Taal van dit toestel": "Language of this device"
+}

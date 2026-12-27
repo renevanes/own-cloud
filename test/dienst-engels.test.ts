@@ -20,12 +20,12 @@ test("Dienst: schermen, fouten en inlogcode volgen de taal van wie kijkt", { tim
   await broker.app.listen({ port, host: "127.0.0.1" });
   t.after(async () => { await broker.close(); fs.rmSync(dir, { recursive: true, force: true }); });
 
-  const app = await fetch(`${url}/beheer/app.js`, { headers: EN }), js = await app.text();
+  const app = await fetch(`${url}/beheer/account.js`, { headers: EN }), js = await app.text();
   assert.equal(app.status, 200);
   assert.match(app.headers.get("content-security-policy")!, /script-src 'self'/);
   assert.match(js, /My account/); assert.doesNotMatch(js, /Mijn account<\/h1>/);
   assert.match(await (await fetch(`${url}/beheer/`, { headers: EN })).text(), /<html lang="en">/);
-  assert.match(await (await fetch(`${url}/beheer/app.js`)).text(), /Mijn account/, "zonder taal gewoon Nederlands");
+  assert.match(await (await fetch(`${url}/beheer/account.js`)).text(), /Mijn account/, "zonder taal gewoon Nederlands");
   assert.match(await (await fetch(`${url}/beheer/shared/talen.js`)).text(), /English/);
   assert.match(await (await fetch(`${url}/betaald`, { headers: EN })).text(), /Payment received/);
   assert.match(await (await fetch(`${url}/uitnodiging/BESTAATNIET`, { headers: EN })).text(), /This invitation no longer works[\s\S]*This code does not exist\. Ask/);
