@@ -11,7 +11,7 @@ import { db } from "../db.js";
 import { resourceOwner } from "../delen/toegang.js";
 import { REPEATS, type TaskRow } from "../taken/basis.js";
 import { wisTeam } from "../taken/team.js";
-import type { Soort } from "./schaduw.js";
+import type { Kopie as Soort } from "./schaduw.js";
 
 /** Zoveel mag er in één gedeelde agenda of lijst staan. */
 export const MAX_DINGEN = 20_000;

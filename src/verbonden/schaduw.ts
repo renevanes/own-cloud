@@ -12,9 +12,20 @@ export interface Mens {
   gestopt: number; fout: string | null; gezien: number | null; gemaakt: number;
 }
 /** Wat je met een andere cloud kunt delen. */
-export type Soort = "calendar" | "tasklist";
-export const SOORTEN: readonly Soort[] = ["calendar", "tasklist"];
+export type Soort = "calendar" | "tasklist" | "file" | "album";
+/** Hiervan staat bij de ander een kopie die meegaat. Bestanden en foto's blijven staan waar ze zijn (mappen.ts en fotos.ts, daar.ts en albums.ts). */
+export type Kopie = Exclude<Soort, "file" | "album">;
+export const isKopie = (soort: Soort): soort is Kopie => soort !== "file" && soort !== "album";
+export const SOORTEN: readonly Soort[] = ["calendar", "tasklist", "file", "album"];
 export const kanNaarCloud = (kind: SharedKind): kind is Soort => (SOORTEN as readonly string[]).includes(kind);
+
+/**
+ * Een kennis zonder Eigen Cloud: iemand met Nextcloud, of iets anders dat alleen Open Cloud Mesh kent (nextcloud.ts). Zo iemand heeft geen
+ * vastgelegde sleutel, maar een eigen adres hier (`adres`) dat niemand anders kent, en kan alleen mappen en bestanden delen.
+ */
+export interface Buur { mens_id: string; adres: string; basis: string; eind: string; dav: string; tekent: number }
+export const buur = (mensId: string) => db.prepare("SELECT * FROM verbonden_ocm WHERE mens_id = ?").get(mensId) as Buur | undefined;
+export const soortenVoor = (m: Mens): readonly Soort[] => (buur(m.id) ? ["file"] : SOORTEN);
 
 export const mens = (id: unknown) => (typeof id === "string" ? db.prepare("SELECT * FROM verbonden_mensen WHERE id = ?").get(id) as Mens | undefined : undefined);
 export const bijSchaduw = (schaduw: number) => db.prepare("SELECT * FROM verbonden_mensen WHERE schaduw = ?").get(schaduw) as Mens | undefined;

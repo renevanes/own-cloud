@@ -334,7 +334,19 @@ export function kijkEven(b: Bron) {
   gevraagd.add(b.koppeling_id); gauw();
 }
 
+/** Kijk nu meteen, ook al is het nog geen tijd of ging het net mis. Klaar als de lijst klopt met wat daar staat. */
+export async function kijkNu(id: string) {
+  zetBron(id, { wacht: 0 }); gevraagd.add(id);
+  const b = bron(id); if (b?.fase === "lijst") return gauw(); // alles op een rij zetten kan lang duren: dat gaat om de beurt
+  if (b && runtime.isLeader()) await eenBron(b).catch((e) => console.error("bron bijhouden:", (e as Error).message));
+}
+/** Een bron tegelijk maar één keer: twee keer door elkaar zou de lijst in de war maken. */
+const aanHet = new Map<string, Promise<void>>();
 async function eenBron(b: Bron) {
+  const id = b.koppeling_id, was = aanHet.get(id), p: Promise<void> = (async () => { await was?.catch(() => {}); const nu = bron(id); if (nu) await werkAan(nu); })().finally(() => { if (aanHet.get(id) === p) aanHet.delete(id); });
+  aanHet.set(id, p); return p;
+}
+async function werkAan(b: Bron) {
   const tot = Date.now() + BEURT, id = b.koppeling_id, wie = lezerVan(b);
   try {
     const k = koppeling(b.user_id, id);
@@ -378,6 +390,6 @@ async function ronde() {
   const open = alleLezers().filter((d) => !blocked(d)); if (!runtime.isLeader() || !open.length) return;
   // De koppeling is weggehaald: wat al binnen is blijft staan, de rest hebben we niet meer nodig.
   for (const t of ["gdrive_ding", "gdrive_bron", ...(runtime.featureMissing(FUNCTIE) ? [] : ["gdrive_bekeken"]), ...(runtime.featureMissing(ELDERS_FEATURE) ? [] : ["gdrive_elders"])]) if (db.prepare(`SELECT 1 FROM ${t} WHERE koppeling_id NOT IN (SELECT id FROM koppelingen) LIMIT 1`).get()) db.prepare(`DELETE FROM ${t} WHERE koppeling_id NOT IN (SELECT id FROM koppelingen)`).run();
-  const kan = () => (db.prepare(`${BRON} WHERE k.fout IS NULL ORDER BY COALESCE(b.gekeken, 0)`).all() as Bron[]).filter((b) => open.includes(b.dienst) && doetMee(b.user_id, lezer(b.dienst)?.vooraf) && aanDeBeurt(b, Date.now()));
+  const kan = () => (db.prepare(`${BRON} WHERE k.fout IS NULL ORDER BY COALESCE(b.gekeken, 0)`).all() as Bron[]).filter((b) => open.includes(b.dienst) && doetMee(b.user_id, lezerVan(b).vooraf) && (lezerVan(b).mag?.(b.user_id, b.koppeling_id) ?? true) && aanDeBeurt(b, Date.now()));
   if (kan().length) await zwaarRonde("gdrive", async () => { for (const b of kan()) { await eenBron(bron(b.koppeling_id) ?? b); await adem(); } });
 }

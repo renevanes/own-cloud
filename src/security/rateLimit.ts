@@ -13,3 +13,5 @@ export function checkRateLimit(key: string, limit = 20, windowMs = 10 * 60_000) 
   }
   if (++w.count > limit) throw Object.assign(new Error("Te veel pogingen. Probeer het later opnieuw."), { statusCode: 429 });
 }
+/** Alleen voor proeven: elke proef begint zonder pogingen van de vorige. */
+export const resetRateLimitsForTests = () => windows.clear();

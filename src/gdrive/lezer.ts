@@ -1,7 +1,8 @@
 /**
  * Wat een dienst moet kunnen om bijgehouden te worden (index.ts doet de rest). Elke dienst heeft een eigen bestand: google.ts, onedrive.ts,
  * dropbox.ts, webdav.ts.
- * Een lezer kan alleen lezen: bij de dienst zelf verandert of verdwijnt er nooit iets.
+ * Een lezer kan alleen lezen: bij de dienst zelf verandert of verdwijnt er nooit iets. Alleen een map die iemand met je deelt om samen in te
+ * werken (src/verbonden) kan meer: dan is er ook een `schrijf`.
  */
 import type { Readable } from "node:stream";
 import type { Inhoud, Koppeling } from "../koppelingen/basis.js";
@@ -41,8 +42,22 @@ export interface Lezer {
   mappenZelf?: boolean;
   /** Ook alvast voor iemand die zijn uitnodiging nog niet gebruikte. */
   vooraf?: boolean;
+  /** Van een persoon in plaats van een dienst: dan staat er "Dit staat bij Piet". */
+  vanMens?: boolean;
+  /** Kan er daar ook iets veranderd worden? Alleen als degene van wie het is dat goed vindt: `mag` zegt dat per bron. */
+  schrijf?: Schrijver & { mag: (bron: string) => boolean };
+  /** Mag iemand deze bron nu gebruiken? Zo niet, dan is er even niets van te zien. */
+  mag?: (userId: number, bron: string) => boolean;
   /** Zo lang zit er tussen twee keer kijken (ms). Zonder dit: tien minuten. */
   elke?: (token: string | null) => number;
+}
+/** Iets veranderen waar het staat. Met `in` bedoelen we het nummer van de map. */
+export interface Schrijver {
+  map: (k: Koppeling, waar: string, naam: string) => Promise<void>;
+  /** Een nieuw bestand. Nooit over iets heen: staat er al iets met die naam, dan is het een fout met 412. */
+  bestand: (k: Koppeling, waar: string, naam: string, inhoud: Readable, gewijzigd?: number) => Promise<void>;
+  zet: (k: Koppeling, id: string, map: boolean, waar: string, naam: string) => Promise<void>;
+  weg: (k: Koppeling, id: string, map: boolean) => Promise<void>;
 }
 /** Onder deze dienst staan alle diensten van het scherm "Andere opslag bijhouden" samen. */
 export const OPSLAG = "opslag-server";

@@ -7,44 +7,30 @@
  */
 import crypto from "node:crypto";
 import type { FastifyRequest } from "fastify";
-import { geldt } from "../beleid/index.js";
-import { registreerInstelling } from "../beleid/lijst.js";
-import { FEATURES } from "../cluster/updates.js";
-import { runtime } from "../cluster/runtime.js";
 import { db } from "../db.js";
 import { stopEen } from "../delen/einde.js";
 import type { SharedKind } from "../delen/toegang.js";
-import { gast } from "../groepen/index.js";
 import { registreerSoort } from "../meldingen/soorten.js";
 import { logSoorten, schrijf } from "../rollen/logboek.js";
 import { deleteUserData, getUser, OWNER_ID, sha256 } from "../users.js";
 import { bijHost, stuur, veiligAdres } from "../veiligophalen.js";
 import { registreerVertrek } from "../vertrek/index.js";
 import { ruimDeling, type Deling } from "./delingen.js";
-import { kanNaarCloud, mensenVan, type Mens } from "./schaduw.js";
+import { nette } from "./naam.js";
+import { dicht, eisMag, mag, magMet, soortDicht } from "./regel.js";
+import { buur, kanNaarCloud, mensenVan, type Mens } from "./schaduw.js";
 import { zorgSleutel } from "./sleutel.js";
 import { Daar, eigenHost, fout, hostVan, ontdek, vraag, vraagMens, zorgHost } from "./vraag.js";
 
-export const VERBONDEN_FEATURE = "clouds-delen-v1";
-FEATURES.push(VERBONDEN_FEATURE);
 logSoorten("mensen", { "cloud-bij": "Kennisgemaakt met een andere cloud", "cloud-weg": "Verbinding met een andere cloud verbroken" });
-export const REGEL = "delen-clouds";
-registreerInstelling({ id: REGEL, naam: "Delen met andere clouds", uitleg: "Agenda's en takenlijsten delen met iemand die een eigen cloud heeft. Staat dit uit, dan stopt ook wat er al gedeeld is, tot je het weer aanzet.", soort: "aan", vak: "delen", standaard: true, strengst: (a, b) => a && b, alleenBeheer: true });
 registreerSoort({ id: "delen.clouds", onderdeel: "delen", naam: "Delen met andere clouds", uitleg: "Iemand met een eigen cloud leerde je kennen, deelt iets met je, doet mee of stopt.", standaard: { telefoon: false, computer: false, belang: "stil" }, doen: ["Kijk bij Andere clouds wat er gedeeld is.", "Klopt er iets niet, verwijder diegene daar dan."], knop: "Andere clouds openen", naar: "instellingen/verbonden" });
 registreerVertrek({ id: "verbonden", naam: "Delen met andere clouds", eigen: true, tabellen: ["verbonden_uitnodigingen"], wissen: (id) => { for (const m of mensenVan(id)) wisMens(m); } });
 
 export const MAX_MENSEN = 100;
 const MAX_LINKS = 20, DAGEN = 7, PAD = "/d/samen/";
-export const mag = (userId: number) => getUser(userId)?.status === "active" && !gast(userId) && geldt(REGEL, userId).waarde === true;
-export const dicht = () => runtime.featuresBlocked() ?? (runtime.featureMissing(VERBONDEN_FEATURE) ? "Je servers worden nog bijgewerkt. Delen met andere clouds kan daarna." : null);
-export function eisMag(userId: number) {
-  const d = dicht(); if (d) throw fout(503, d);
-  if (!mag(userId)) throw fout(403, "Delen met andere clouds staat hier uit. De eigenaar van je cloud kan het aanzetten.");
-}
-
 /** Waarom dit nu niet met deze kennis gedeeld kan worden, of null. */
 export const deelMis = (m: Mens, me: number, kind: SharedKind): string | null => (m.user_id !== me ? "Kies iemand die je zelf kent" : m.gestopt ? `${m.naam} heeft de verbinding verbroken. Maak opnieuw kennis om weer te delen.`
-  : !kanNaarCloud(kind) ? "Dit kun je nog niet met een andere cloud delen" : dicht() ?? (mag(me) ? null : "Delen met andere clouds staat hier uit. De eigenaar van je cloud kan het aanzetten."));
+  : !kanNaarCloud(kind) ? "Dit kun je nog niet met een andere cloud delen" : kind !== "file" && buur(m.id) ? "Met Nextcloud kun je alleen mappen en bestanden delen" : soortDicht(kind) ?? (magMet(m) ? null : "Delen met andere clouds staat hier uit. De eigenaar van je cloud kan het aanzetten."));
 
 // ───────── De link ─────────
 
@@ -72,12 +58,10 @@ function leesLink(link: string): { host: string; token: string } {
 
 // ───────── Kennismaken ─────────
 
-/** Een naam van buiten: één regel, zonder tekens die de tekst omdraaien of iets verbergen. */
-export const nette = (s: unknown, max = 60, anders = "") => (typeof s === "string" ? s.normalize("NFC").replace(/[\p{C}\p{Zl}\p{Zp}]+/gu, " ").replace(/\s+/g, " ").trim().slice(0, max).trim() : "") || anders;
 const EMAIL = /^[^\s@<>"',;:]{1,64}@[a-z0-9.-]{1,190}$/i;
-const roepnaam = (naam: string, host: string) => `${naam} (${host})`;
+export const roepnaam = (naam: string, host: string) => `${naam} (${host})`;
 
-function nieuweMens(me: number, m: { id: string; host: string; extern: string; naam: string; email: string; sleutel: string; adres: string }): number {
+export function nieuweMens(me: number, m: { id: string; host: string; extern: string; naam: string; email: string; sleutel: string; adres: string }): number {
   const nu = Date.now(), schaduw = Math.max(OWNER_ID, (db.prepare("SELECT MAX(id) FROM users").pluck().get() as number | null) ?? 0) + 1;
   db.prepare("INSERT INTO users (id, localpart, name, password_hash, status, session_gen, created, updated) VALUES (?, NULL, ?, NULL, 'active', 0, ?, ?)").run(schaduw, roepnaam(m.naam, m.host), nu, nu);
   db.prepare("INSERT INTO gasten (user_id, email, tot, door, created) VALUES (?,?,NULL,?,?)").run(schaduw, `${m.id}@${m.host}`, me, nu);
@@ -135,14 +119,14 @@ export function stopAlles(m: Mens) {
 }
 function wisMens(m: Mens) {
   db.transaction(() => {
-    stopAlles(m); db.prepare("DELETE FROM verbonden_mensen WHERE id = ?").run(m.id); deleteUserData(m.schaduw);
+    stopAlles(m); for (const t of ["verbonden_mensen WHERE id", "verbonden_ocm WHERE mens_id"]) db.prepare(`DELETE FROM ${t} = ?`).run(m.id); deleteUserData(m.schaduw);
     db.prepare("UPDATE users SET status = 'removed', name = '', updated = ? WHERE id = ?").run(Date.now(), m.schaduw);
   })();
 }
 /** Iemand niet meer kennen. Hier is het meteen klaar; de andere cloud hoort het als hij bereikbaar is, en merkt het anders bij zijn volgende verzoek. */
 export function vergeet(m: Mens) {
-  wisMens(m); schrijf(m.user_id, { soort: "cloud-weg", detail: roepnaam(m.naam, m.host) });
-  if (!m.gestopt) void vraagMens(m, "/ocm/notifications", { notificationType: "CONTACT_REMOVED", senderDomain: m.adres, resourceType: "contact", shareType: "user", notification: { met: m.extern } }).catch(() => {});
+  const metLink = !buur(m.id); wisMens(m); schrijf(m.user_id, { soort: "cloud-weg", detail: roepnaam(m.naam, m.host) });
+  if (metLink && !m.gestopt) void vraagMens(m, "/ocm/notifications", { notificationType: "CONTACT_REMOVED", senderDomain: m.adres, resourceType: "contact", shareType: "user", notification: { met: m.extern } }).catch(() => {});
 }
 /** De andere kant stopte. Je ziet nog wie het was; weghalen doe je zelf. */
 export function daarGestopt(m: Mens) {
