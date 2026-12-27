@@ -3,13 +3,22 @@
  * webweergave niet heeft, komen uit src/console/telefoon/; de rest (bestanden, processen) wordt leeg en geeft een fout als iets het toch gebruikt.
  *   node scripts/telefoonkern.mjs <uitvoer.js>
  */
+import fs from "node:fs";
 import path from "node:path";
+import vm from "node:vm";
 import { build } from "esbuild";
 
 const top = path.resolve(import.meta.dirname, ".."), hier = path.join(top, "src/console/telefoon");
 const EIGEN = { "node:crypto": "crypto.ts", "node:stream": "stroom.ts", "node:stream/promises": "stroom.ts" };
 
-export const bundel = (outfile) => build({
+/** De bundel, met ernaast in kern-routes.json welke vragen hij beantwoordt. */
+export async function bundel(outfile) {
+  const r = await maak(outfile), w = vm.createContext({ console, URL, URLSearchParams, TextEncoder, TextDecoder, setTimeout, clearTimeout });
+  vm.runInContext(fs.readFileSync(outfile, "utf8"), w);
+  fs.writeFileSync(path.join(path.dirname(outfile), "kern-routes.json"), JSON.stringify(w.__kernRoutes()));
+  return r;
+}
+const maak = (outfile) => build({
   entryPoints: [path.join(hier, "begin.ts")], outfile, bundle: true, format: "iife", platform: "browser", target: "chrome100", charset: "utf8", metafile: true, logLevel: "warning",
   inject: [path.join(hier, "buffer.ts")],
   define: { "process.env.EIGEN_CONSOLE_LOCAL": "undefined", "process.env.DATA_DIR": "undefined" },

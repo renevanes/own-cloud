@@ -72,7 +72,7 @@ public class AanbiederHubTest {
                         }
                     }, null)));
             File dir = Files.createTempDirectory("aanbieder-hub").toFile();
-            api = new ConsoleApi(new File(dir, "kluis.json"), cat, null);
+            api = T.kern(new ConsoleApi(new File(dir, "kluis.json"), cat, null));
 
             final List<Map<String, Object>> servers = new ArrayList<>();
             final String[] dienstSecret = {null};

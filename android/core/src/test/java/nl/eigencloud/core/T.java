@@ -81,5 +81,27 @@ final class T {
         try (FileOutputStream o = new FileOutputStream(new File(dir, name))) { o.write(Bytes.utf8(Json.stringify(json, 1))); }
     }
 
+    /** De gedeelde console-code, zoals de app hem in een webweergave draait; hier in Node (scripts/android-kern.ts). */
+    static ConsoleApi kern(ConsoleApi api) {
+        String url = env("KERN_URL");
+        if (url == null) throw new IllegalStateException("KERN_URL niet gezet");
+        api.kern = new ConsoleApi.Kern() {
+            private java.util.List<Object> routes;
+
+            @Override public synchronized boolean kent(String key) {
+                try {
+                    if (routes == null) routes = Json.asList(Json.parse(Http.request("GET", url, null, null, 10_000).text()));
+                } catch (IOException e) { throw new IllegalStateException(e); }
+                return routes.contains(key);
+            }
+
+            @Override public Map<String, Object> vraag(String method, String path, Map<String, Object> body, Map<String, Object> config, Object launch) throws IOException {
+                byte[] v = Bytes.utf8(Json.stringify(Json.obj("method", method, "path", path, "body", body, "config", config, "launch", launch)));
+                return Json.parseObject(Http.request("POST", url, Http.headers("content-type", "application/json"), v, 60_000).text());
+            }
+        };
+        return api;
+    }
+
     static String env(String k) { return System.getenv(k); }
 }

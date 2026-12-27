@@ -108,7 +108,8 @@ en `kern/OVERSTAPPEN.md`.
 - **Talen**: de webapp, de console, de app (ook Java), de Dienst en de berichten van de server zijn er in het Nederlands en Engels. Schrijf gewoon Nederlands in de code, draai `npm run taal -- bij` en vul
   de lege vertalingen in `taal/en/…` in; anders faalt `test/taal.test.ts`. Zinnen niet uit halve woorden opbouwen. Uitleg:
   `taal/LEESMIJ.md`.
-- **Console = app.** Wat je in `src/console` (TypeScript) wijzigt, hoort ook in `android/core` (Java): dezelfde
+- **Console = app.** Vragen in `src/console/routes` draaien op de computer én in de app (gebundeld door `scripts/telefoonkern.mjs`, uitgevoerd door `JsKern.java`):
+  die schrijf je één keer. We zetten de console scherm voor scherm zo over; wat nog in `src/console/server.ts` staat, hoort ook in `android/core` (Java): dezelfde
   routes en exact dezelfde JSON, want beide gebruiken `web-console/` (elk scherm een eigen bestand; `stand.js` houdt bij wat de console weet). Gedeelde formaten staan in de
   golden-tests (`scripts/golden.ts` ↔ `FormatsGoldenTest.java`).
 - **Zwaar werk** (veel geheugen, processor of schijf, of een hulpprogramma) loopt altijd via `src/druk.ts` en `src/hulp.ts`, zodat het de cloud niet kan laten

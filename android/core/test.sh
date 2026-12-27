@@ -82,8 +82,12 @@ setsid npx tsx scripts/android-cluster-node.ts "$BUILD/cluster-info.json" >"$BUI
 GROUPS_STARTED+=($!)
 CLUSTER_HELPER=$!
 
+export KERN_URL="http://127.0.0.1:$(free_port)"
+setsid npx tsx scripts/android-kern.ts "${KERN_URL##*:}" >"$BUILD/kern.log" 2>&1 &
+GROUPS_STARTED+=($!)
 wait_for 30 port_open "$MOTO_PORT" || { echo "FAIL moto_server start niet"; cat "$BUILD/moto.log"; exit 1; }
 wait_for 60 test -s "$BUILD/smtp-info.json" || { echo "FAIL smtp-server start niet"; cat "$BUILD/smtp.log"; exit 1; }
+wait_for 30 port_open "${KERN_URL##*:}" || { echo "FAIL gedeelde console-code start niet"; cat "$BUILD/kern.log"; exit 1; }
 rm -f "$BUILD/herstel-info.json"
 MOTO_URL="http://127.0.0.1:$MOTO_PORT" setsid npx tsx scripts/android-herstel.ts "$BUILD/herstel-info.json" >"$BUILD/herstel.log" 2>&1 &
 GROUPS_STARTED+=($!)
@@ -122,7 +126,6 @@ run golden-verify.ts npx tsx scripts/golden-verify.ts "$BUILD"
 jrun SmtpTest SMTP_INFO="$BUILD/smtp-info.json"
 jrun S3MotoTest MOTO_URL="http://127.0.0.1:$MOTO_PORT"
 jrun ConsoleApiTest MOTO_URL="http://127.0.0.1:$MOTO_PORT"
-jrun CostsTest MOTO_URL="http://127.0.0.1:$MOTO_PORT"
 if wait_for 60 test -s "$BUILD/dienst-info.json"; then
   jrun ConsoleExtrasTest MOTO_URL="http://127.0.0.1:$MOTO_PORT" DIENST_INFO="$BUILD/dienst-info.json"
   DIENST_OK=1

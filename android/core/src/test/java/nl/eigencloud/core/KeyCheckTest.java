@@ -125,7 +125,7 @@ public class KeyCheckTest {
                 Catalog cat;
                 try (FileInputStream in = new FileInputStream(System.getProperty("catalog.file"))) { cat = Catalog.load(in); }
                 File dir = Files.createTempDirectory("keycheck").toFile();
-                ConsoleApi console = new ConsoleApi(new File(dir, "kluis.json"), cat, url -> { });
+                ConsoleApi console = T.kern(new ConsoleApi(new File(dir, "kluis.json"), cat, url -> { }));
                 call(console, 401, "POST", "/api/check", Json.obj("kind", "servers", "id", "hetzner"));
                 call(console, 200, "POST", "/api/setup/create", Json.obj("domain", "vanes.nl", "mailbox", "rene", "appPassword", "mijn-cloud-wachtwoord", "alertEmail", "rene@elders.example", "passphrase", "vier losse woorden hier"));
                 Object hz = null, hz401 = null, desec401 = null;

@@ -146,6 +146,6 @@ def consoleKern = tasks.register("consoleKern", Exec) {
     workingDir "../.."
     commandLine "node", "scripts/telefoonkern.mjs", uit
     inputs.files(fileTree("../../src"), "../../scripts/telefoonkern.mjs")
-    outputs.file(uit)
+    outputs.files(uit, "$gemaakt/eigen-kern/www/kern-routes.json")
 }
 tasks.matching { it.name == "preBuild" }.configureEach { dependsOn copyWeb, taalWeb, copyMotor, consoleKern }

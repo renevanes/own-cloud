@@ -19,7 +19,7 @@ public class ConsoleBridgeServer {
         File www = new File(args[0]);
         Catalog cat;
         try (FileInputStream in = new FileInputStream(System.getProperty("catalog.file"))) { cat = Catalog.load(in); }
-        ConsoleApi api = new ConsoleApi(new File(args[2]), cat, url -> System.out.println("cloudReady " + url));
+        ConsoleApi api = T.kern(new ConsoleApi(new File(args[2]), cat, url -> System.out.println("cloudReady " + url)));
         api.biometric = Json.obj("available", true, "enrolled", false, "auto", false);
         HttpServer s = HttpServer.create(new InetSocketAddress("127.0.0.1", Integer.parseInt(args[1])), 0);
         s.createContext("/", ex -> {

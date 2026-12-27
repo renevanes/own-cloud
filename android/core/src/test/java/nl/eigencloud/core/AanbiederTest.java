@@ -89,7 +89,7 @@ public class AanbiederTest {
             for (Object o : Json.listAt(catJson, "stores")) for (Object r : Json.listAt(o, "regions")) if (!Json.str(r, "endpoint").isEmpty()) Json.asMap(r).put("endpoint", moto);
             Catalog cat = new Catalog(Json.stringify(catJson));
             File dir = Files.createTempDirectory("aanbieder").toFile();
-            api = new ConsoleApi(new File(dir, "kluis.json"), cat, null);
+            api = T.kern(new ConsoleApi(new File(dir, "kluis.json"), cat, null));
 
             final List<Map<String, Object>> servers = new ArrayList<>();
             final List<Map<String, Object>> hz = new ArrayList<>();

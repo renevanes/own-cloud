@@ -37,7 +37,6 @@ public class ClusterRpcTest {
             List<Object> nodes = Json.listAt(status.live, "nodes");
             T.check(!nodes.isEmpty(), "clusterSummary has nodes");
             T.eq("n-first", Json.str(nodes.get(0), "id"), "first node listed");
-            T.eq("awake", Console.state(status, false), "dashboard state");
 
             Map<String, Object> job = Admin.sendJob(cfg, url, "snapshot", Json.obj());
             T.eq(Boolean.TRUE, job.get("ok"), "sendJob snapshot → ok:true (proof accepted by the Node leader): " + Json.stringify(job));

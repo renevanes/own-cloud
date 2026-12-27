@@ -117,69 +117,6 @@ public final class Console {
     /** Check code: first 6 hex chars of sha256(master key hex text). */
     public static String keyCheck(Map<String, Object> c) { return Bytes.sha256Hex(Bytes.utf8(Json.str(c, "masterKey"))).substring(0, 6); }
 
-    /** Confirms that groups 3 and 7 were written down; sets console.keyConfirmed. */
-    public static void confirmKey(Map<String, Object> c, String g3, String g7) {
-        List<String> g = keyGroups(c);
-        if (!norm(g3).equals(g.get(2)) || !norm(g7).equals(g.get(6))) throw new IllegalArgumentException("Dat klopt niet met je sleutel. Kijk nog eens naar groep 3 en 7.");
-        keyConfirmed(c);
-    }
-
-    private static String norm(String x) { return (x == null ? "" : x).replaceAll("\\s", "").toLowerCase(java.util.Locale.ROOT); }
-
-    private static final java.security.SecureRandom RANDOM = new java.security.SecureRandom();
-
-    /** A typed group: no spaces, lowercase, o → 0 and i/l → 1 (normGroup in server.ts). */
-    public static String normGroup(String x) { return norm(x).replace('o', '0').replace('i', '1').replace('l', '1'); }
-
-    /** A random group (1–8) other than {@code not} (pickKeyGroup in server.ts). */
-    public static long pickKeyGroup(Long not) {
-        long n;
-        do n = RANDOM.nextInt(8) + 1; while (not != null && n == not);
-        return n;
-    }
-
-    /** The group the key check asks (1–8); chosen once and kept until the check succeeds or a new one is asked. Returns whether it was newly set via {@code changed[0]}. */
-    public static long keyAsk(Map<String, Object> c, boolean[] changed) {
-        Object a = console(c).get("keyAsk");
-        if (a instanceof Number) {
-            double d = ((Number) a).doubleValue();
-            if (d >= 1 && d <= 8 && d == Math.floor(d)) return (long) d;
-        }
-        long n = pickKeyGroup(null);
-        console(c).put("keyAsk", n);
-        if (changed != null) changed[0] = true;
-        return n;
-    }
-
-    /** POST /api/key/new-group: ask a different group after going back to the key. */
-    public static long newKeyGroup(Map<String, Object> c) {
-        long n = pickKeyGroup(keyAsk(c, null));
-        console(c).put("keyAsk", n);
-        return n;
-    }
-
-    /** POST /api/key/later: continue without the check; returns whether the reminder is now on. */
-    public static boolean keyLater(Map<String, Object> c) {
-        Map<String, Object> con = console(c);
-        if (!Json.truthy(con.get("keyConfirmed"))) con.put("keyCheckLater", true);
-        return !Json.truthy(con.get("keyConfirmed"));
-    }
-
-    /** Marks the key as checked (clears the asked group and the reminder). */
-    public static void keyConfirmed(Map<String, Object> c) {
-        Map<String, Object> con = console(c);
-        con.put("keyConfirmed", true);
-        con.remove("keyCheckLater");
-        con.remove("keyAsk");
-    }
-
-    /** "ok", "later" or "open" (keyCheck in /api/config). */
-    public static String keyCheckState(Map<String, Object> c) {
-        Map<String, Object> con = Json.map(c, "console");
-        if (con != null && Json.truthy(con.get("keyConfirmed"))) return "ok";
-        return con != null && Json.truthy(con.get("keyCheckLater")) ? "later" : "open";
-    }
-
     private static Map<String, Object> console(Map<String, Object> c) {
         Map<String, Object> con = Json.map(c, "console");
         if (con == null) { con = Json.obj(); c.put("console", con); }
@@ -509,25 +446,5 @@ public final class Console {
         String u = Json.str(c, "console", "firstLaunch", "clusterUrl");
         if (u != null && !u.isEmpty()) l.add(u);
         return l;
-    }
-
-    /** Dashboard state as GET /api/status: starting, falling-asleep, awake, asleep, unreachable or new. */
-    public static String state(Admin.Status st, boolean launching) {
-        if (launching) return "starting";
-        if (st.live != null && Json.truthy(st.live.get("leader"))) return Json.truthy(st.live.get("sleeping")) ? "falling-asleep" : "awake";
-        if (st.manifest != null && "asleep".equals(st.manifest.get("state"))) return "asleep";
-        return st.manifest != null ? "unreachable" : "new";
-    }
-
-    /** Allowed keys for a policy change (PUT /api/policy) — the rest is ignored. */
-    public static Map<String, Object> policyChange(Map<String, Object> c, Map<String, Object> change) {
-        Map<String, Object> pol = Json.obj();
-        for (Map.Entry<String, Object> e : change.entrySet()) {
-            String k = e.getKey();
-            if (k.equals("minDataNodes") || k.equals("witnesses") || k.equals("autoHeal") || k.equals("autoReplaceAfterMin")) pol.put(k, e.getValue());
-        }
-        Map<String, Object> cur = Json.map(c, "policy");
-        if (cur != null) cur.putAll(pol);
-        return pol;
     }
 }

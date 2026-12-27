@@ -130,7 +130,7 @@ public class QuickSetupTest {
 
             File dir = Files.createTempDirectory("quick-setup").toFile();
             File vaultFile = new File(dir, "kluis.json");
-            api = new ConsoleApi(vaultFile, cat, null);
+            api = T.kern(new ConsoleApi(vaultFile, cat, null));
             List<Map<String, Object>> tem = new ArrayList<>();
             try (FakeApi scw = fakeScaleway(tem)) {
                 Endpoints.SCALEWAY = scw.base();

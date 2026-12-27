@@ -27,7 +27,7 @@ public class HerstelTest {
             Catalog cat;
             try (FileInputStream in = new FileInputStream(System.getProperty("catalog.file"))) { cat = Catalog.load(in); }
             File vault = new File(Files.createTempDirectory("nieuwe-telefoon").toFile(), "beheer/kluis.json");
-            api = new ConsoleApi(vault, cat, url -> { });
+            api = T.kern(new ConsoleApi(vault, cat, url -> { }));
             Endpoints.HETZNER = Json.str(info, "hetzner");
 
             T.eq(false, call(200, "GET", "/api/state", null).get("vault"), "a new phone knows nothing");

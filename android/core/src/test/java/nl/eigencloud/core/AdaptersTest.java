@@ -736,7 +736,7 @@ public class AdaptersTest {
             Catalog cat = new Catalog(Json.stringify(raw));
 
             File dir = Files.createTempDirectory("adapters").toFile();
-            ConsoleApi console = new ConsoleApi(new File(dir, "kluis.json"), cat, url -> { });
+            ConsoleApi console = T.kern(new ConsoleApi(new File(dir, "kluis.json"), cat, url -> { }));
             Map<String, Object> state = call(console, 200, "GET", "/api/state", null);
             List<String> dnsIds = new ArrayList<>();
             for (Object o : Json.listAt(state, "offers", "dns")) dnsIds.add(Json.str(o, "id"));

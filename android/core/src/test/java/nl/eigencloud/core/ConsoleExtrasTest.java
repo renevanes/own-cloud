@@ -85,7 +85,7 @@ public class ConsoleExtrasTest {
             Catalog cat = new Catalog(Json.stringify(catJson));
 
             File dir = Files.createTempDirectory("console-extras").toFile();
-            api = new ConsoleApi(new File(dir, "kluis.json"), cat, null);
+            api = T.kern(new ConsoleApi(new File(dir, "kluis.json"), cat, null));
             api.dienstUrl = Json.str(info, "url");
 
             try (FakeApi desec = new FakeApi()) {
@@ -356,7 +356,7 @@ public class ConsoleExtrasTest {
             Json.asMap(dienstCfg.get("console")).put("done", true);
             T.check(Admin.saveAdminCopy(dienstCfg) >= 1, "admin copy in the service storage");
             ConsoleApi first = api;
-            api = new ConsoleApi(new File(dir, "kluis-nieuw.json"), cat, null);
+            api = T.kern(new ConsoleApi(new File(dir, "kluis-nieuw.json"), cat, null));
             api.dienstUrl = Json.str(info, "url");
             T.check(Json.str(call(400, "POST", "/api/setup/recover-dienst", Json.obj("masterKey", masterKey, "passphrase", "vier losse woorden hier")), "error").contains("Log eerst in"), "recover needs login");
             int seen = Json.asList(Json.parse(get(Json.str(info, "control") + "/mails"))).size();
@@ -382,7 +382,7 @@ public class ConsoleExtrasTest {
             T.eq(included + 2, Json.num(rconf, "maxUsers").longValue(), "recovered maxUsers from the kit");
 
             // ── E. Herstellen bij een gekozen aanbieder (versie zonder standaarddienst) ──
-            api = new ConsoleApi(new File(dir, "kluis-aanbieder.json"), cat, null);
+            api = T.kern(new ConsoleApi(new File(dir, "kluis-aanbieder.json"), cat, null));
             T.eq(false, call(200, "GET", "/api/state", null).get("dienst"), "no default and no list: no service");
             T.check(Json.str(call(400, "POST", "/api/recover/dienst/login", Json.obj("email", "rene@elders.example")), "error").contains("Kies eerst een aanbieder"), "no provider chosen");
             T.check(Json.str(call(400, "POST", "/api/recover/dienst/login", Json.obj("email", "rene@elders.example", "url", "http://elders.example")), "error").contains("https://"), "recover: provider url checked");

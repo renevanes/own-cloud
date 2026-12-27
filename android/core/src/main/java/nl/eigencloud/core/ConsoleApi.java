@@ -204,74 +204,6 @@ public final class ConsoleApi {
         }
     }
 
-    private static String mask(String v) {
-        if (v == null || v.isEmpty()) return "";
-        return "••••••••" + v.substring(Math.max(0, v.length() - 4));
-    }
-
-    private Map<String, Object> sanitized(Map<String, Object> c) {
-        List<Object> stores = new ArrayList<>();
-        for (Map<String, Object> s : ClusterConfig.stores(c)) {
-            Map<String, Object> m = Json.copy(s);
-            if (Json.truthy(m.get("accessKey"))) m.put("accessKey", mask(Json.str(m, "accessKey")));
-            if (Json.truthy(m.get("secretKey"))) m.put("secretKey", "••••••••");
-            stores.add(m);
-        }
-        Map<String, Object> providers = Json.obj();
-        Map<String, Object> pv = Json.map(c, "providers");
-        if (pv != null) for (Map.Entry<String, Object> e : pv.entrySet()) {
-            Map<String, Object> f = Json.obj();
-            Map<String, Object> fields = Json.asMap(e.getValue());
-            String type = fields != null && fields.get("type") != null ? Json.jsString(fields.get("type")) : e.getKey();
-            if (fields != null) for (Map.Entry<String, Object> x : fields.entrySet()) {
-                String v = Json.jsString(x.getValue());
-                f.put(x.getKey(), catalog.isSecretField(type, x.getKey()) ? mask(v) : v);
-            }
-            providers.put(e.getKey(), f);
-        }
-        List<Object> dns = new ArrayList<>();
-        for (Object d : Json.listAt(c, "dns")) {
-            Map<String, Object> m = Json.copy(Json.asMap(d));
-            // { ...d, token: d.token ? mask(d.token) : undefined, fields?: masked per field }
-            if (Json.truthy(m.get("token"))) m.put("token", mask(Json.jsString(m.get("token"))));
-            else m.remove("token");
-            Map<String, Object> df = Json.map(m, "fields");
-            if (df != null) {
-                String type = Json.str(m, "type");
-                Map<String, Object> masked = Json.obj();
-                for (Map.Entry<String, Object> x : df.entrySet()) {
-                    String v = Json.jsString(x.getValue());
-                    masked.put(x.getKey(), type != null && catalog.isSecretField(type, x.getKey()) ? mask(v) : x.getValue());
-                }
-                m.put("fields", masked);
-            }
-            dns.add(m);
-        }
-        Map<String, Object> con = Json.map(c, "console");
-        Object relay = null;
-        String relayUrl = Json.str(con, "mailRelay");
-        if (relayUrl != null && !relayUrl.isEmpty()) {
-            SmtpCheck.Relay r = SmtpCheck.parseRelayUrl(relayUrl);
-            if (r != null) relay = r.toPublicJson();
-        }
-        return Json.obj("cluster", c.get("cluster"), "domain", c.get("domain"), "mailFrom", Json.path(c, "appEnv", "MAIL_FROM"),
-                "alertEmail", Json.str(con, "alertEmail") == null ? "" : Json.str(con, "alertEmail"),
-                "stores", stores, "providers", providers, "dns", dns,
-                "dnsMode", con == null ? null : con.get("dnsMode"), "mailRelay", relay,
-                "spfExtra", Json.str(con, "spfExtra") == null ? "" : Json.str(con, "spfExtra"),
-                "policy", c.get("policy"), "preset", con == null ? null : con.get("preset"),
-                "domainMode", con == null || con.get("domainMode") == null ? "own" : con.get("domainMode"),
-                "desec", Json.map(con, "desec") == null ? null : Json.obj("email", Json.str(con, "desec", "email"), "at", Json.path(con, "desec", "at")),
-                "quick", con == null ? null : con.get("quick"),
-                "dienst", Json.map(con, "dienst") == null ? null : Json.obj("url", Json.path(con, "dienst", "url"), "invite", Json.path(con, "dienst", "invite"),
-                        "email", Json.str(con, "dienst", "email"), "loggedIn", Json.str(con, "dienst", "token") != null,
-                        "orderId", Json.str(con, "dienst", "orderId"), "bundle", Json.path(con, "dienst", "bundle"), "applied", Json.truthy(Json.path(con, "dienst", "applied")), "alleenHulp", Hulp.heeftHulp(c)),
-                "maxUsers", con == null || con.get("maxUsers") == null ? (Object) 0L : con.get("maxUsers"),
-                "overstap", Json.map(con, "overstap") == null ? null : Json.obj("naar", Json.path(con, "overstap", "naar"), "stap", Json.path(con, "overstap", "stap")),
-                "alleenDienst", Json.truthy(Json.path(con, "alleenDienst")),
-                "keyCheck", Console.keyCheckState(c));
-    }
-
     /** What /api/state reports about biometric unlock (filled in by the app). */
     public volatile Map<String, Object> biometric = Json.obj("available", false, "enrolled", false);
 
@@ -488,12 +420,12 @@ public final class ConsoleApi {
         Kern gedeeld = kern;
         if (gedeeld != null && gedeeld.kent(key)) {
             touch();
-            Map<String, Object> r = gedeeld.vraag(method, path, b, Json.copy(cfg()), launchJson());
-            // Alleen het budget kan hier veranderen; de rest van de kluis is intussen misschien door iets anders bijgewerkt.
-            Map<String, Object> nieuw = Json.map(r, "config", "console");
+            Map<String, Object> was = Json.copy(cfg()), r = gedeeld.vraag(method, path, b, was, launchJson()), nieuw = Json.map(r, "config");
             if (nieuw != null) {
-                Map<String, Object> con = Json.map(cfg(), "console");
-                if (nieuw.get("budget") == null) con.remove("budget"); else con.put("budget", nieuw.get("budget"));
+                synchronized (this) {
+                    if (!vault.isUnlocked()) return err(401, "De kluis is op slot");
+                    Verschil.neemOver(cfg(), was, nieuw);
+                }
                 save();
             }
             return new Reply(Json.num(r, "status").intValue(), r.get("body"));
@@ -507,65 +439,6 @@ public final class ConsoleApi {
             case "POST /api/lock":
                 vault.lock();
                 return ok(Json.obj("ok", true));
-            case "GET /api/config":
-                return ok(sanitized(c));
-            case "POST /api/step":
-                Json.map(c, "console").put("step", Json.str(b, "step"));
-                save();
-                return ok(Json.obj("ok", true));
-
-            case "GET /api/key": {
-                boolean[] changed = { false };
-                long ask = Console.keyAsk(c, changed);
-                if (changed[0]) save();
-                boolean confirmed = Json.truthy(Json.path(c, "console", "keyConfirmed"));
-                return ok(Json.obj("groups", Console.keyGroups(c), "check", Console.keyCheck(c), "confirmed", confirmed,
-                        "later", !confirmed && Json.truthy(Json.path(c, "console", "keyCheckLater")), "ask", ask));
-            }
-            case "POST /api/key/confirm": {
-                if (b.get("value") == null && (b.get("g3") != null || b.get("g7") != null)) {
-                    Console.confirmKey(c, Json.str(b, "g3"), Json.str(b, "g7")); // oude vorm: groep 3 en 7
-                } else {
-                    boolean[] changed = { false };
-                    long ask = Console.keyAsk(c, changed);
-                    if (changed[0]) save();
-                    Object group = b.get("group") == null ? null : jsNumber(b.get("group"));
-                    if (b.get("group") != null && (!(group instanceof Number) || ((Number) group).doubleValue() != ask)) return err(409, "Er wordt nu naar groep " + ask + " gevraagd", "ask", ask);
-                    String value = b.get("value") == null ? "" : Json.jsString(b.get("value"));
-                    if (!Console.normGroup(value).equals(Console.keyGroups(c).get((int) ask - 1))) return err(400, "Dat is niet groep " + ask + ". Kijk nog eens op je herstelblad.", "ask", ask);
-                    Console.keyConfirmed(c);
-                }
-                save();
-                return ok(Json.obj("ok", true));
-            }
-            case "POST /api/key/new-group": {
-                long ask = Console.newKeyGroup(c);
-                save();
-                return ok(Json.obj("ask", ask));
-            }
-            case "GET /api/wachtwoorden":
-                return ok(Wachtwoorden.lijst(c));
-            case "POST /api/wachtwoorden/toon": {
-                Map<String, Object> w = Wachtwoorden.toon(c, b.get("id"));
-                return w == null ? err(404, "Dat wachtwoord is er niet (meer)") : ok(w);
-            }
-            case "POST /api/wachtwoorden": {
-                Map<String, Object> r = Wachtwoorden.bewaar(c, b.get("naam"), b.get("gebruiker"), b.get("wachtwoord"));
-                save();
-                return ok(r);
-            }
-            case "POST /api/wachtwoorden/wissen": {
-                Map<String, Object> r = Wachtwoorden.wis(c, b.get("id"));
-                save();
-                return ok(r);
-            }
-
-            case "POST /api/key/later": {
-                boolean later = Console.keyLater(c);
-                save();
-                return ok(Json.obj("ok", true, "later", later));
-            }
-
             case "POST /api/stores": {
                 Console.StoreSetup r = Console.addStore(c, catalog, Json.str(b, "offer"), Json.str(b, "region"), Json.str(b, "endpoint"), Json.str(b, "accessKey"),
                         Json.str(b, "secretKey"), Json.str(b, "bucket"), "backup".equals(Json.str(b, "purpose")) ? "backup" : "replica");
@@ -1085,37 +958,6 @@ public final class ConsoleApi {
             case "GET /api/launch":
                 return ok(launchJson());
 
-            case "GET /api/status": {
-                Admin.Status st = Admin.clusterStatus(c, Console.knownUrls(c));
-                return ok(Json.obj("state", Console.state(st, launching()), "domain", c.get("domain"), "appUrl", Console.appUrl(c),
-                        "manifest", st.manifest, "live", st.live, "launch", launchJson()));
-            }
-            case "GET /api/costs": {
-                Admin.Status st = Admin.clusterStatus(c, Console.knownUrls(c));
-                return ok(Costs.view(c, st.manifest, st.live, catalog, "1".equals(query(path, "fresh"))));
-            }
-            case "POST /api/costs/budget": {
-                Map<String, Object> r = Costs.setBudget(c, b.get("budget"));
-                save();
-                return ok(r);
-            }
-            case "POST /api/action": {
-                Admin.Status st = Admin.clusterStatus(c, Console.knownUrls(c));
-                if (st.leaderUrl == null) return err(409, "Het cluster is niet bereikbaar");
-                Map<String, Object> r = Admin.sendJob(c, st.leaderUrl, Json.str(b, "type"), Json.map(b, "params"));
-                if (!Json.truthy(r.get("ok"))) return err(400, Json.str(r, "error") != null ? Json.str(r, "error") : "Mislukt");
-                return ok(r);
-            }
-            case "PUT /api/policy": {
-                Map<String, Object> pol = Console.policyChange(c, b);
-                save();
-                Admin.saveAdminCopy(c);
-                Admin.Status st = Admin.clusterStatus(c, Console.knownUrls(c));
-                if (st.leaderUrl != null) {
-                    try { Admin.setPolicy(c, st.leaderUrl, pol); } catch (IOException ignored) { /* wordt bij de volgende push alsnog gezet */ }
-                }
-                return ok(Json.obj("ok", true));
-            }
             case "POST /api/wake": {
                 Map<String, Object> man = Admin.readManifest(c);
                 if (man != null && !"asleep".equals(man.get("state")) && !Admin.probeCluster(c, man).isEmpty()) return err(409, "Je cloud is al wakker");

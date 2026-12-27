@@ -9,7 +9,7 @@ import * as costs from "./costs.js";
 import type { AdminConfig } from "./vault.js";
 
 /** De eerste server staat soms nog niet in de back-up; zijn adres weten we van het starten. */
-const bekend = (c: AdminConfig) => (c.console.firstLaunch?.clusterUrl ? [c.console.firstLaunch.clusterUrl] : []);
+export const bekend = (c: AdminConfig) => (c.console.firstLaunch?.clusterUrl ? [c.console.firstLaunch.clusterUrl] : []);
 
 export async function status<L extends { done: boolean }>(c: AdminConfig, launch: L | null, appUrl: string | null) {
   const st = await clusterStatus(c, bekend(c));

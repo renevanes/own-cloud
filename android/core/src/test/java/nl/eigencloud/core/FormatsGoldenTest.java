@@ -99,20 +99,7 @@ public class FormatsGoldenTest {
                 T.eq(Json.str(o, "userData"), ud, "aanbieder user-data " + n);
             }
             T.check(n >= 16, "aanbieder-gevallen");
-            // Kosten en budget (Costs ↔ src/cluster/costs.ts + src/console/costs.ts)
-            Catalog costCat;
-            try (java.io.FileInputStream in = new java.io.FileInputStream(System.getProperty("catalog.file"))) { costCat = Catalog.load(in); }
-            int nc = 0;
-            for (Object o : Json.listAt(g, "costs", "compute")) {
-                Map<String, Object> st = Json.map(o, "st");
-                Map<String, Object> r = Costs.compute(Json.map(o, "cfg"), Json.map(st, "manifest"), Json.map(st, "live"), Json.map(o, "bytes"), costCat.storeOffers(), id -> {
-                    String nm = Json.str(costCat.adapter(id), "name");
-                    return nm != null ? nm : id;
-                });
-                T.eq(Json.stringify(Json.path(o, "out")), Json.stringify(r), "kosten " + Json.str(o, "name"));
-                nc++;
-            }
-            T.check(nc >= 5, "kosten-gevallen");
+            // Kosten en budget (Costs ↔ src/cluster/costs.ts)
             for (Object o : Json.listAt(g, "costs", "settings")) {
                 T.eq(Json.stringify(Json.path(o, "out")), Json.stringify(Admin.consoleSettings(Json.map(o, "cfg"), "")), "consoleSettings met kosten");
             }

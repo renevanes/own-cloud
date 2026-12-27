@@ -825,6 +825,10 @@ await step("Beheer: het overzicht met de code van de computer, ook als de cloud 
     await vraag("/api/costs/budget", { method: "POST", body: { budget: 33 } });
     const na = JSON.parse(ontsleutel(sleutel, Buffer.from(JSON.parse(sh(`cat ${kluis}`)).data, "base64"), "vault").toString()) as typeof decor.config;
     need(na.console.budget === 33 && na.masterKey === decor.config.masterKey && na.stores.length === 1, "het budget staat niet goed in de kluis");
+    // Herstelsleutel en wachtwoorden, met de cloud nog steeds uit.
+    need((await vraag("/api/key")).groups.join("") === decor.config.masterKey, "de herstelsleutel klopt niet");
+    const { id } = await vraag("/api/wachtwoorden", { method: "POST", body: { naam: "Proef", gebruiker: "rene", wachtwoord: "Ab3de-fGh4j" } });
+    need((await vraag("/api/wachtwoorden/toon", { method: "POST", body: { id } })).wachtwoord === "Ab3de-fGh4j", "het wachtwoord staat niet in de kluis");
     // Een cloud die wegvalt mag de app niet kunnen omleiden: die onzichtbare webweergave heeft zelf geen internet.
     const kern = await until("de gedeelde code", async () => { for (const w of device.webViews()) for (const p of (await w.page()).context().pages()) if (p.url().endsWith("/kern.html")) return p; return null; });
     need(await kern.evaluate((u) => fetch(u).then(() => false, () => true), `http://127.0.0.1:${decor.poorten[0]}/`), "de gedeelde code kan zelf op internet");

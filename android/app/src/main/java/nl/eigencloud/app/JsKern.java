@@ -13,6 +13,7 @@ import android.webkit.WebViewClient;
 
 import java.io.IOException;
 import java.util.LinkedHashMap;
+import java.util.List;
 import java.util.Map;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.ConcurrentHashMap;
@@ -41,10 +42,18 @@ final class JsKern implements ConsoleApi.Kern {
     private final AtomicInteger teller = new AtomicInteger();
     private final Map<Integer, CompletableFuture<String>> wacht = new ConcurrentHashMap<>();
     private CompletableFuture<WebView> web;
+    private List<Object> routes;
 
     JsKern(Context c) { this.c = c.getApplicationContext(); }
 
-    @Override public boolean kent(String key) { return key.equals("GET /api/status") || key.equals("GET /api/costs") || key.equals("POST /api/costs/budget"); }
+    /** Welke vragen de gedeelde code beantwoordt; het lijstje maakt scripts/telefoonkern.mjs bij het bouwen. */
+    @Override public synchronized boolean kent(String key) {
+        if (routes == null) {
+            try (java.io.InputStream in = c.getAssets().open("www/kern-routes.json")) { routes = Json.asList(Json.parse(Bytes.utf8(Bytes.readAll(in)))); }
+            catch (IOException e) { throw new IllegalStateException(e); }
+        }
+        return routes.contains(key);
+    }
 
     @Override public Map<String, Object> vraag(String method, String path, Map<String, Object> body, Map<String, Object> config, Object launch) throws IOException {
         int nr = teller.incrementAndGet();

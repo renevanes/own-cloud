@@ -84,5 +84,17 @@ test("kosten en budget zijn gelijk, en alleen een wijziging gaat terug naar de k
 });
 
 test("een onbekende vraag geeft een nette fout", async () => {
-  assert.equal((await vraag("GET", "/api/key")).status, 404);
+  assert.equal((await vraag("GET", "/api/bestaat-niet")).status, 404);
+});
+
+test("herstelsleutel en wachtwoorden: de app doet wat de computer doet, zonder geheimen in de lijsten", async () => {
+  const sleutel = await vraag("GET", "/api/key");
+  assert.deepEqual([sleutel.body.groups.join(""), sleutel.body.check.length], [decor.config.masterKey, 6]);
+  assert.equal(sleutel.config.console.keyAsk, sleutel.body.ask);
+  const conf = await vraag("GET", "/api/config"), tekst = JSON.stringify(conf);
+  assert.ok(!tekst.includes("geheim-van-de-proef") && !tekst.includes(decor.config.masterKey!), tekst);
+  const w = await vraag("POST", "/api/wachtwoorden", { naam: "UpCloud", gebruiker: "rene", wachtwoord: "Ab3de-fGh4j" });
+  assert.deepEqual(w.config.console.wachtwoorden.map((x: any) => [x.id, x.wachtwoord]), [[w.body.id, "Ab3de-fGh4j"]]);
+  const routes = JSON.parse(fs.readFileSync(path.join(map, "kern-routes.json"), "utf8"));
+  assert.ok(routes.includes("GET /api/status") && routes.includes("PUT /api/policy"), routes.join());
 });

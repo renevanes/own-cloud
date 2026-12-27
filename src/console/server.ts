@@ -17,7 +17,9 @@ import nodemailer from "nodemailer";
 import { request } from "../verkeer.js";
 import { Vault, type AdminConfig } from "./vault.js";
 import * as catalog from "./catalog.js";
-import * as overzicht from "./overzicht.js";
+import { gedeeld } from "./routes/index.js";
+import type { Routes } from "./routes/basis.js";
+import { keyCheckCode, keyGroups } from "./routes/sleutel.js";
 import { fetchSizes, pickSize, buildPresets, type SizeOption, type ServerOffer, type StoreOffer, type DnsOffer } from "./catalog.js";
 import { DEFAULT_POLICY, keysFor, type Placement } from "../cluster/config.js";
 import { randomKeyHex } from "../cluster/crypto.js";
@@ -109,29 +111,6 @@ const save = () => {
 };
 
 // ───────── Hulpjes ─────────
-
-const mask = (v?: string) => (v ? "•".repeat(8) + v.slice(-4) : "");
-
-function sanitized(c: AdminConfig) {
-  return {
-    cluster: c.cluster, domain: c.domain, mailFrom: c.appEnv.MAIL_FROM, alertEmail: c.console.alertEmail ?? "",
-    stores: c.stores.map((s) => ({ ...s, accessKey: s.accessKey ? mask(s.accessKey) : undefined, secretKey: s.secretKey ? "••••••••" : undefined })),
-    providers: Object.fromEntries(Object.entries(c.providers).map(([k, v]) => [k, Object.fromEntries(Object.entries(v).map(([f, x]) => [f, isSecretField(v.type ?? k, f) ? mask(x) : x]))])),
-    dns: c.dns.map((d) => ({ ...d, token: d.token ? mask(d.token) : undefined, ...(d.fields ? { fields: Object.fromEntries(Object.entries(d.fields).map(([f, x]) => [f, isSecretField(d.type, f) ? mask(x) : x])) } : {}) })),
-    dnsMode: c.console.dnsMode ?? null,
-    mailRelay: c.console.mailRelay ? (() => { try { const u = new URL(c.console.mailRelay!); return { host: u.hostname, port: Number(u.port), user: decodeURIComponent(u.username), secure: u.protocol === "smtps:" }; } catch { return null; } })() : null,
-    spfExtra: c.console.spfExtra ?? "",
-    policy: c.policy, preset: c.console.preset ?? null,
-    domainMode: c.console.domainMode ?? "own",
-    desec: c.console.desec ? { email: c.console.desec.email, at: c.console.desec.at } : null,
-    quick: c.console.quick ?? null,
-    dienst: c.console.dienst ? { url: c.console.dienst.url ?? null, invite: c.console.dienst.invite ?? null, email: c.console.dienst.email ?? null, loggedIn: !!c.console.dienst.token, orderId: c.console.dienst.orderId ?? null, bundle: c.console.dienst.bundle ?? null, applied: !!c.console.dienst.applied, alleenHulp: heeftHulp(c) } : null,
-    maxUsers: c.console.maxUsers ?? 0,
-    overstap: c.console.overstap ? { naar: c.console.overstap.naar, stap: c.console.overstap.stap } : null,
-    alleenDienst: !!c.console.alleenDienst,
-    keyCheck: c.console.keyConfirmed ? "ok" : c.console.keyCheckLater ? "later" : "open",
-  };
-}
 
 interface Step { id: string; label: string; state: "wait" | "busy" | "done" | "fail"; detail?: string }
 let launch: { steps: Step[]; appUrl: string | null; done: boolean; startedAt: number } | null = null;
@@ -436,27 +415,6 @@ function dienstConfig(): AdminConfig {
   };
 }
 
-// ───────── Herstelsleutel ─────────
-
-const keyGroups = (c: AdminConfig) => c.masterKey!.match(/.{8}/g)!;
-const keyCheckCode = (c: AdminConfig) => crypto.createHash("sha256").update(c.masterKey!).digest("hex").slice(0, 6);
-/** Een getypte groep: spaties weg, kleine letters, o → 0 en i/l → 1 (die komen in een sleutel niet voor). */
-const normGroup = (x: unknown) => String(x ?? "").replace(/\s/g, "").toLowerCase().replace(/o/g, "0").replace(/[il]/g, "1");
-/** Een willekeurige groep (1–8), anders dan `not`. */
-function pickKeyGroup(not?: number) {
-  let n: number;
-  do n = crypto.randomInt(1, 9); while (n === not);
-  return n;
-}
-/** De groep die we vragen; blijft hetzelfde (ook na herladen) tot de controle lukt of je teruggaat naar de sleutel. */
-function keyAsk(c: AdminConfig) {
-  const a = c.console.keyAsk;
-  if (typeof a === "number" && a >= 1 && a <= 8) return a;
-  c.console.keyAsk = pickKeyGroup();
-  save();
-  return c.console.keyAsk;
-}
-
 // ───────── Server ─────────
 
 export async function buildConsole() {
@@ -604,70 +562,12 @@ export async function buildConsole() {
   app.register(async (s) => {
     s.addHook("preHandler", requireUnlocked);
 
+    gedeeld(s as unknown as Routes, { cfg, save, launch: () => launch, appUrl, storeOffers });
     s.post("/api/lock", async () => { vault.lock(); session = null; return { ok: true }; });
-    s.get("/api/config", async () => sanitized(cfg()));
-    s.post<{ Body: { step: string } }>("/api/step", async (req) => { cfg().console.step = req.body.step; save(); return { ok: true }; });
-
-    // ── Sleutel ──
-    // Eerst de sleutel tonen (groups), dan zonder sleutel in beeld één groep vragen (ask, 1–8, door de server gekozen en bewaard).
-    s.get("/api/key", async () => {
-      const c = cfg();
-      return { groups: keyGroups(c), check: keyCheckCode(c), confirmed: c.console.keyConfirmed, later: !c.console.keyConfirmed && !!c.console.keyCheckLater, ask: keyAsk(c) };
-    });
-    s.post<{ Body: { group?: number; value?: string; g3?: string; g7?: string } }>("/api/key/confirm", async (req, reply) => {
-      const c = cfg(), b = req.body ?? {};
-      const g = keyGroups(c);
-      if (b.value === undefined && (b.g3 !== undefined || b.g7 !== undefined)) {
-        // Oude vorm: groep 3 en 7.
-        if (normGroup(b.g3) !== g[2] || normGroup(b.g7) !== g[6]) return reply.code(400).send({ error: "Dat klopt niet met je sleutel. Kijk nog eens naar groep 3 en 7." });
-      } else {
-        const ask = keyAsk(c);
-        if (b.group !== undefined && Number(b.group) !== ask) return reply.code(409).send({ error: `Er wordt nu naar groep ${ask} gevraagd`, ask });
-        if (normGroup(b.value) !== g[ask - 1]) return reply.code(400).send({ error: `Dat is niet groep ${ask}. Kijk nog eens op je herstelblad.`, ask });
-      }
-      c.console.keyConfirmed = true;
-      delete c.console.keyCheckLater;
-      delete c.console.keyAsk;
-      save();
-      return { ok: true };
-    });
-    // Terug naar de sleutel: daarna wordt een andere groep gevraagd.
-    s.post("/api/key/new-group", async () => {
-      const c = cfg();
-      c.console.keyAsk = pickKeyGroup(keyAsk(c));
-      save();
-      return { ask: c.console.keyAsk };
-    });
-    // Later controleren: de stappen gaan door; het overzicht toont een herinnering.
-    s.post("/api/key/later", async () => {
-      const c = cfg();
-      if (!c.console.keyConfirmed) c.console.keyCheckLater = true;
-      save();
-      return { ok: true, later: !c.console.keyConfirmed };
-    });
-    // ── Wachtwoorden (gemaakt door de console, bewaard in de kluis) ──
-    s.get("/api/wachtwoorden", async () => wachtwoorden.lijst(cfg()));
-    s.post<{ Body: { id?: string } }>("/api/wachtwoorden/toon", async (req, reply) => {
-      try { return wachtwoorden.toon(cfg(), req.body?.id); } catch (e) { return reply.code(404).send({ error: (e as Error).message }); }
-    });
-    s.post<{ Body: { naam?: string; gebruiker?: string; wachtwoord?: string } }>("/api/wachtwoorden", async (req, reply) => {
-      let r;
-      try { r = wachtwoorden.bewaar(cfg(), req.body?.naam, req.body?.gebruiker, req.body?.wachtwoord); } catch (e) { return reply.code(400).send({ error: (e as Error).message }); }
-      save();
-      return r;
-    });
-    s.post<{ Body: { id?: string } }>("/api/wachtwoorden/wissen", async (req, reply) => {
-      let r;
-      try { r = wachtwoorden.wis(cfg(), req.body?.id); } catch (e) { return reply.code(400).send({ error: (e as Error).message }); }
-      save();
-      return r;
-    });
     s.get("/api/recovery-sheet", async (req, reply) => {
       const c = cfg();
-      const g = c.masterKey!.match(/.{8}/g)!;
-      const check = crypto.createHash("sha256").update(c.masterKey!).digest("hex").slice(0, 6);
       reply.header("content-type", "text/html; charset=utf-8");
-      return vertaalPagina(taalVan(req), recoverySheet(c, g, check));
+      return vertaalPagina(taalVan(req), recoverySheet(c, keyGroups(c), keyCheckCode(c)));
     });
 
     // ── Opslag ──
@@ -1122,36 +1022,6 @@ export async function buildConsole() {
     });
 
     s.get("/api/launch", async () => launch);
-
-    // ── Dashboard ──
-    s.get("/api/status", async () => overzicht.status(cfg(), launch, appUrl(cfg())));
-
-    // ── Kosten en budget (zie costs.ts) ──
-    s.get<{ Querystring: { fresh?: string } }>("/api/costs", async (req) => overzicht.kosten(cfg(), storeOffers(), req.query.fresh === "1"));
-    s.post<{ Body: { budget?: unknown } }>("/api/costs/budget", async (req, reply) => {
-      try { const r = overzicht.budget(cfg(), req.body?.budget); save(); return r; } catch (e) { return reply.code(400).send({ error: (e as Error).message }); }
-    });
-
-    s.post<{ Body: { type: string; params?: Record<string, unknown> } }>("/api/action", async (req, reply) => {
-      const c = cfg();
-      const st = await clusterStatus(c);
-      if (!st.leaderUrl) return reply.code(409).send({ error: "Het cluster is niet bereikbaar" });
-      const r = await sendJob(c, st.leaderUrl, req.body.type, req.body.params ?? {});
-      if (!r.ok) return reply.code(400).send({ error: r.error ?? "Mislukt" });
-      return r;
-    });
-
-    s.put<{ Body: Record<string, unknown> }>("/api/policy", async (req, reply) => {
-      const c = cfg();
-      const allowed = ["minDataNodes", "witnesses", "autoHeal", "autoReplaceAfterMin"];
-      const pol = Object.fromEntries(Object.entries(req.body).filter(([k]) => allowed.includes(k)));
-      Object.assign(c.policy, pol);
-      save();
-      await saveAdminCopy(c);
-      const st = await clusterStatus(c);
-      if (st.leaderUrl) await rpc(keysFor(c).cluster, st.leaderUrl, { type: "setPolicy", policy: pol, proof: adminProof(c.masterKey!, pol) }, 5000).catch(() => null);
-      return { ok: true };
-    });
 
     s.post("/api/wake", async (_req, reply) => {
       const c = cfg();

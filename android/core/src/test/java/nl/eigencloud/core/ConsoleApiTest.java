@@ -26,12 +26,18 @@ public class ConsoleApiTest {
             String moto = T.env("MOTO_URL");
             if (moto == null) throw new IllegalStateException("MOTO_URL niet gezet");
             Map<String, Object> g = T.golden();
+            // Wat de gedeelde code verandert komt in de kluis; wat intussen door iets anders veranderde blijft staan.
+            Map<String, Object> was = Json.parseObject("{\"a\":{\"x\":1,\"weg\":2},\"b\":[1],\"c\":3}"), echt = Json.copy(was);
+            Json.map(echt, "a").put("intussen", true);
+            echt.put("c", 4L);
+            Verschil.neemOver(echt, was, Json.parseObject("{\"a\":{\"x\":5},\"b\":[1,2],\"c\":3,\"d\":{\"e\":null}}"));
+            T.eq("{\"a\":{\"x\":5,\"intussen\":true},\"b\":[1,2],\"c\":4,\"d\":{\"e\":null}}", Json.stringify(echt), "Verschil");
             Catalog cat;
             try (FileInputStream in = new FileInputStream(System.getProperty("catalog.file"))) { cat = Catalog.load(in); }
             File dir = Files.createTempDirectory("console-api").toFile();
             File vaultFile = new File(dir, "beheer/kluis.json");
             final String[] ready = {null};
-            api = new ConsoleApi(vaultFile, cat, url -> ready[0] = url);
+            api = T.kern(new ConsoleApi(vaultFile, cat, url -> ready[0] = url));
 
             try (FakeApi hz = new FakeApi()) {
                 hz.json("^GET /hz/server_types\\?per_page=50$", 200, Json.path(g, "apiResponses", "hetzner"))
@@ -86,17 +92,12 @@ public class ConsoleApiTest {
                 call(400, "POST", "/api/wachtwoorden/wissen", Json.obj("id", pwId));
                 Map<String, Object> fake = Json.obj("appEnv", Json.obj("MAIL_FROM", "rene@vanes.test"), "console", Json.obj("desec", Json.obj("email", "rene@elders.example", "password", "desec-geheim", "at", 5L)));
                 Wachtwoorden.bewaarLogin(fake, Json.obj("appPassword", "Kd7mq-x3vBn-p9raS-wz4hT", "bewaarWachtwoord", true));
-                List<Object> fakeItems = Json.listAt(Wachtwoorden.lijst(fake), "items");
-                T.eq(2, fakeItems.size(), "login + desec");
-                T.eq("rene@vanes.test", Json.str(fakeItems.get(0), "gebruiker"), "login user = mail address");
-                T.eq(true, Json.path(fakeItems.get(1), "vast"), "desec fixed");
-                T.eq("desec-geheim", Json.str(Wachtwoorden.toon(fake, "desec"), "wachtwoord"), "desec password");
                 // De app logt zelf in met het bewaarde wachtwoord en houdt het bij na een wijziging in de cloud.
                 T.eq("Kd7mq-x3vBn-p9raS-wz4hT", Wachtwoorden.login(fake), "stored login password");
                 T.eq(false, Wachtwoorden.zetLogin(fake, "Kd7mq-x3vBn-p9raS-wz4hT"), "same password: no change");
                 T.eq(true, Wachtwoorden.zetLogin(fake, "nieuw-wachtwoord-123"), "changed password");
                 T.eq("nieuw-wachtwoord-123", Wachtwoorden.login(fake), "login updated");
-                T.eq(2, Json.listAt(Wachtwoorden.lijst(fake), "items").size(), "updated, not added");
+                T.eq(1, Json.listAt(fake, "console", "wachtwoorden").size(), "updated, not added");
                 T.eq(false, Wachtwoorden.zetLogin(fake, "kort"), "too short ignored");
                 T.eq(null, api.cloudLogin("https://cloud.vanes.test"), "own password chosen: nothing stored");
                 T.eq(false, api.updateCloudLogin("https://cloud.elders.test", "nieuw-wachtwoord-123"), "other cloud ignored");
