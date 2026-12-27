@@ -913,9 +913,16 @@ await step("Slot op de app: ook dicht als je meteen terug bent, en open na een b
     // En daarna telt gewoon weggaan weer.
     await reopen(); await until("weer op slot", opSlot, 15_000); await typ(); await los();
     // Terug vanaf het eerste scherm is ook weg. Android sluit het scherm dan (alleen wie de app vanaf het beginscherm opende houdt hetzelfde scherm).
-    await page.evaluate(() => { location.hash = "#vandaag"; }); await sleep(800);
+    await page.evaluate(() => { location.hash = "#vandaag"; }); await sleep(800); sh("logcat -b events -c"); await page.evaluate(() => { (window as any).vorige = true; });
     await until("app weg", async () => { if (!voorop().includes(PKG)) return true; sh("input keyevent KEYCODE_BACK"); await sleep(1000); return !voorop().includes(PKG); }, 20_000);
+    const gesloten = /wm_finish_activity.*MainActivity/.test(sh("logcat -d -b events"));
     open(); await until("op slot na terug", opSlot, 15_000); await typ(); await los();
+    // Een gesloten scherm ruimt Android pas later op. Tot dan werkt de oude pagina nog, en valt hij midden in een volgend onderdeel weg: ga dus verder in de nieuwe.
+    console.log(`  terug vanaf het eerste scherm: ${gesloten ? "nieuw scherm" : "hetzelfde scherm"}`);
+    if (gesloten) {
+      page = await until("het nieuwe scherm van de app", async () => { for (const p of page.context().pages()) if (!p.isClosed() && p.url().startsWith(BASE) && !(await within(p.evaluate(() => (window as any).vorige), 5_000, "pagina").catch(() => true))) return p; return null; }, 30_000);
+      page.setDefaultTimeout(20_000);
+    }
     if (page.isClosed()) await attach();
     await page.locator("#app").waitFor({ timeout: 40_000 });
   } finally { sh(`locksettings clear --old ${PIN}`); }
