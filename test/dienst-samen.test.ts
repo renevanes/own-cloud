@@ -2,8 +2,8 @@
 import { test, before, after } from "node:test";
 import assert from "node:assert/strict";
 import { proefDienst } from "./helpers/dienst.js";
-import { type InvoiceRow, getOrder } from "../src/broker/db.js";
-import { readInvoice, renderInvoiceHtml } from "../src/broker/invoice.js";
+import { getOrder } from "../src/broker/db.js";
+import { type InvoiceRow, readInvoice, renderInvoiceHtml } from "../src/broker/invoice.js";
 import { handleWebhook } from "../src/broker/payments.js";
 import { todayNl } from "../src/broker/dag.js";
 
