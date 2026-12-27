@@ -55,11 +55,11 @@ export let booted = false;
 export async function boot() {
   let r;
   try { r = await api("/api/me"); me = r.user; features.bijwerken.versie(r.version); kijkVersie(); } catch (err) { return err.status === undefined || err.status >= 502 ? cloudWeg() : showLogin(); }
-  weerIngelogd(); if (await taalVanAccount(r.taal)) return;
+  if (await taalVanAccount(r.taal)) return;
   features.indeling.zet(r.indeling); features.agendagedrag.start();
   // Het beginscherm staat in het adres voordat de app zichtbaar is; ga je meteen ergens heen, dan loopt dat niet door elkaar.
   if (!location.hash && !r.tweedeStap?.nu && !me.gast) history.replaceState(null, "", "#" + (linking && canOpenApp ? "instellingen/telefoon" : features.indeling.start()));
-  $("#login").hidden = true; $("#invite").hidden = true; $("#app").hidden = false;
+  $("#login").hidden = true; $("#invite").hidden = true; $("#app").hidden = false; weerIngelogd();
   if (r.tweedeStap?.nu) return features.eisen.eerst();
   if (me.gast) return features.gasten.scherm();
   features.boot();
