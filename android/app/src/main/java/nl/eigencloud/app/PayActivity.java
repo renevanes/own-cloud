@@ -1,6 +1,5 @@
 package nl.eigencloud.app;
 
-import android.app.Activity;
 import android.content.ActivityNotFoundException;
 import android.content.Intent;
 import android.net.Uri;
@@ -16,7 +15,7 @@ import java.net.URISyntaxException;
  * dienst, sluit dit scherm en werkt de beheerconsole zichzelf bij. Bank-apps (iDEAL) openen gewoon; kom je daarna
  * via de browser terug, dan werkt de console bij bij het openen.
  */
-public final class PayActivity extends Activity {
+public final class PayActivity extends Scherm {
     static final String EXTRA_URL = "url";
     private WebView web;
 

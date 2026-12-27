@@ -7,6 +7,7 @@ import android.content.Context;
 import android.content.Intent;
 import android.os.Build;
 import android.os.Bundle;
+import android.os.PowerManager;
 import android.os.SystemClock;
 import android.view.View;
 import android.view.WindowManager;
@@ -20,12 +21,7 @@ import android.view.WindowManager;
  * schermvergrendeling, dan is er niets om mee te ontgrendelen en doet het slot niets. Alleen op de UI-thread.
  */
 final class Appslot implements Application.ActivityLifecycleCallbacks {
-    /** Zolang na het openen van de camera of bestandskiezer moet de app uit beeld gaan om als uitstapje te tellen. */
-    private static final long VERTREK = 5_000L;
-
-    private static boolean open, uitstap;
-    private static int inBeeld;
-    private static long weg, vertrek;
+    private static final SlotRegel REGEL = new SlotRegel();
 
     static void start(Application app) { app.registerActivityLifecycleCallbacks(new Appslot()); }
 
@@ -38,15 +34,26 @@ final class Appslot implements Application.ActivityLifecycleCallbacks {
                 && (Prefs.cloudUrl(c) != null || Prefs.str(c, Prefs.DIENST_URL) != null || GmailBackend.configured(c) || ConsoleBackend.get(c).vault.exists());
     }
 
-    static boolean dicht(Context c) { return !open && actief(c); }
+    static boolean dicht(Context c) { return !REGEL.open() && actief(c); }
 
-    static void ontgrendeld() {
-        open = true;
-        weg = 0;
-    }
+    static void ontgrendeld() { REGEL.ontgrendeld(); }
 
     /** De app opent zelf de camera, de bestandskiezer of iets dergelijks: daarna niet meteen weer op slot. */
-    static void uitstap() { vertrek = SystemClock.elapsedRealtime(); }
+    static void uitstap() { REGEL.uitstap(nu()); }
+
+    /** De app opent zelf een eigen scherm, of een venster van Android dat over dit scherm heen ligt: dat is geen weggaan. */
+    static void eroverheen() { REGEL.eroverheen(nu()); }
+
+    /** Iemand verlaat dit scherm ({@link Scherm}). Android zegt dit meteen; dat het scherm echt uit beeld is soms pas veel later. */
+    static void verlaat() { REGEL.verlaat(nu()); }
+
+    /** Zeker weg, ook als Android het nog niet meldt. */
+    static void weg() { REGEL.weg(nu()); }
+
+    /** Een vraag van Android over het scherm heen (een toestemming) is beantwoord. */
+    static void beantwoord() { REGEL.beantwoord(); }
+
+    private static long nu() { return SystemClock.elapsedRealtime(); }
 
     /** Deze tonen niets uit je cloud: delen naar de cloud, een document van een andere app aannemen, en de keuze bij het neerzetten van een widget. */
     private static boolean telt(Activity a) { return !(a instanceof ShareActivity || a instanceof OpenActivity || a instanceof WidgetKeuze); }
@@ -54,28 +61,35 @@ final class Appslot implements Application.ActivityLifecycleCallbacks {
     @Override
     public void onActivityStarted(Activity a) {
         if (!telt(a)) return;
-        if (inBeeld++ == 0) {
-            if (SlotRegel.dicht(weg, SystemClock.elapsedRealtime(), SlotRegel.keuze(Prefs.num(a, Prefs.SLOT_NA)), uitstap)) open = false;
-            weg = 0;
-            uitstap = false;
-            if (!actief(a)) open = true; // zet je het slot nu aan, dan geldt het vanaf de volgende keer
-        }
+        REGEL.gestart(a);
+        terug(a);
         beeld(a);
     }
 
     @Override
     public void onActivityResumed(Activity a) {
-        if (!telt(a) || a instanceof SlotActivity) return;
+        if (!telt(a)) return;
+        REGEL.vooraan(s -> ((Activity) s).isFinishing());
+        terug(a); // ook hier: wie snel genoeg terug is, was voor Android nooit uit beeld
+        if (a instanceof SlotActivity) return;
         beeld(a);
         if (dicht(a)) a.startActivity(new Intent(a, SlotActivity.class).addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP | Intent.FLAG_ACTIVITY_NO_ANIMATION));
     }
 
+    private static void terug(Context c) {
+        REGEL.terug(nu(), SlotRegel.keuze(Prefs.num(c, Prefs.SLOT_NA)));
+        if (!actief(c)) REGEL.ontgrendeld(); // zet je het slot nu aan, dan geldt het vanaf de volgende keer
+    }
+
+    /** Scherm van de telefoon uit: ook weg, al zet je hem meteen weer aan. */
+    @Override
+    public void onActivityPaused(Activity a) {
+        if (telt(a) && !a.getSystemService(PowerManager.class).isInteractive()) weg();
+    }
+
     @Override
     public void onActivityStopped(Activity a) {
-        if (!telt(a) || --inBeeld > 0 || a.isChangingConfigurations()) return;
-        weg = SystemClock.elapsedRealtime();
-        uitstap = vertrek != 0 && weg - vertrek < VERTREK;
-        vertrek = 0;
+        if (telt(a)) REGEL.gestopt(a, a.isChangingConfigurations(), nu());
     }
 
     /** Op slot: niets laten zien tot het slot erover staat, en geen voorbeeld in "recente apps". */
@@ -98,8 +112,6 @@ final class Appslot implements Application.ActivityLifecycleCallbacks {
     }
 
     @Override public void onActivityCreated(Activity a, Bundle b) { /* niets */ }
-
-    @Override public void onActivityPaused(Activity a) { /* niets */ }
 
     @Override public void onActivitySaveInstanceState(Activity a, Bundle b) { /* niets */ }
 
