@@ -13,6 +13,10 @@ on:
       - .github/workflows/app-overstap.yml
 permissions:
   contents: read
+# Een nieuwere stand van hetzelfde voorstel vervangt de proef die nog loopt; het maken met de hand wordt nooit afgebroken.
+concurrency:
+  group: app-overstap-${{ github.event.pull_request.number || github.run_id }}
+  cancel-in-progress: true
 jobs:
   proef:
     if: github.event_name == 'pull_request'
