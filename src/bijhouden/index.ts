@@ -71,9 +71,11 @@ export function begin(userId: number, id: string) {
   db.prepare("INSERT INTO bijhouden_bron (koppeling_id, user_id, gemaakt) VALUES (?,?,?) ON CONFLICT(koppeling_id) DO UPDATE SET gekeken = NULL, wacht = 0, fout = NULL").run(id, userId, Date.now());
 }
 /** Een dienst waar je zelf inlogt (dav.ts) doet mee zodra de koppeling er is. Een dienst met een script meldt zich als hij mag lezen. */
-export function zorg() {
+export function zorg(userId?: number): boolean {
   const zelf = alleLezers().filter((d) => d.startsWith("dav-"));
-  for (const k of db.prepare(`SELECT id, user_id FROM koppelingen WHERE dienst IN (${zelf.map(() => "?").join()}) AND id NOT IN (SELECT koppeling_id FROM bijhouden_bron)`).all(...zelf) as { id: string; user_id: number }[]) begin(k.user_id, k.id);
+  const nieuw = db.prepare(`SELECT id, user_id FROM koppelingen WHERE dienst IN (${zelf.map(() => "?").join()}) AND id NOT IN (SELECT koppeling_id FROM bijhouden_bron) ${userId ? "AND user_id = ?" : ""}`).all(...zelf, ...(userId ? [userId] : [])) as { id: string; user_id: number }[];
+  for (const k of nieuw) begin(k.user_id, k.id);
+  return !!nieuw.length;
 }
 bijToegang.klaar = (userId, id) => { if (!blocked()) { begin(userId, id); gauw(); } };
 bijToegang.vers = (id) => { if (!blocked() && db.prepare("UPDATE bijhouden_bron SET wacht = 0, fout = NULL WHERE koppeling_id = ? AND fout IS NOT NULL").run(id).changes) gauw(); };
@@ -148,7 +150,7 @@ async function leesPlekken(b: Bron, k: Koppeling) {
     for (const p of er.values()) if (!gezien.has(p.id)) {
       if (!p.weg) zetRij(p, { weg: nu });
       // Echt weg: wat hier staat blijft, en een agenda is dan gewoon van jou.
-      else if (nu - p.weg > ECHT_WEG) { if (p.aan && p.soort === "contacten") rondAf(p.user_id, toestel(p), []); wisDingen(p); db.prepare("DELETE FROM bijhouden_plek WHERE id = ?").run(p.id); }
+      else if (nu - p.weg > ECHT_WEG) { if (p.aan && p.soort === "contacten") rondAf(p.user_id, toestel(p), []); if (p.aan && p.soort === "agenda" && p.doel) wordtEigen(p.doel); wisDingen(p); db.prepare("DELETE FROM bijhouden_plek WHERE id = ?").run(p.id); }
     }
     zetBron(b.koppeling_id, { gekeken: nu });
   })();
@@ -187,7 +189,8 @@ function zetTaak(p: PlekRij, s: Stuk) {
         ...(!!t.klaar !== !!toen.klaar && !!h.done_at === !!toen.klaar ? { done_at: t.klaar } : {}) };
       if (Object.keys(v).length) db.prepare(`UPDATE tasks SET ${Object.keys(v).map((x) => `${x} = ?`).join(", ")}, updated = ? WHERE id = ?`).run(...Object.values(v), nu, h.id);
     }
-    return bewaarDing(p, s, er.hier, daar);
+    // Hier in de prullenbak: onthouden wat er stond, dan komt de wijziging mee als hij terugkomt.
+    return bewaarDing(p, s, er.hier, h?.deleted_at ? er.daar : daar);
   }
   // Stond hij er al, bijvoorbeeld uit een import? Dan komt hij niet dubbel.
   const al = db.prepare(`SELECT id FROM tasks WHERE user_id = ? AND list_id IS ? AND title = ? AND due IS ? AND (done_at IS NULL) = ? AND deleted_at IS NULL
@@ -298,9 +301,21 @@ function ruimOp() {
 }
 /** De agenda is vanaf nu een gewone agenda. De afspraken krijgen hun eigen nummer terug, zodat een latere import ze herkent. */
 function wordtEigen(agenda: number) {
-  const voor = `volg${agenda}:`;
-  db.prepare("UPDATE OR IGNORE events SET uid = substr(uid, ?) WHERE calendar_id = ? AND uid LIKE ? || '%'").run(voor.length + 1, agenda, voor);
+  const voor = `volg${agenda}:`, terug = db.prepare("UPDATE OR IGNORE events SET uid = ? || substr(uid, ?) WHERE calendar_id = ? AND uid LIKE ? || '%'");
+  // Staat een afspraak ook in een andere agenda, dan is zijn nummer al bezet.
+  terug.run("", voor.length + 1, agenda, voor); terug.run(`kopie${agenda}-${Date.now()}:`, voor.length + 1, agenda, voor);
   db.prepare("DELETE FROM agenda_volgen WHERE calendar_id = ? AND soort = 'dienst'").run(agenda);
+}
+/** Wat hier weggegooid is toch weer ophalen. Een taak die nog in de prullenbak ligt, komt daaruit terug zoals hij was. */
+export function terughalen(p: PlekRij, weg: string) {
+  db.transaction(() => {
+    if (p.soort === "taken") {
+      db.prepare(`UPDATE bijhouden_ding SET versie = '' WHERE plek_id = ? AND ${weg}`).run(p.id);
+      db.prepare(`UPDATE tasks SET deleted_at = NULL, updated = ? WHERE user_id = ? AND deleted_at IS NOT NULL AND id IN (SELECT CAST(hier AS INTEGER) FROM bijhouden_ding WHERE plek_id = ? AND ${weg})`).run(Date.now(), p.user_id, p.id);
+      db.prepare(`DELETE FROM bijhouden_ding WHERE plek_id = ? AND ${weg}`).run(p.id);
+    }
+    zetRij(p, { merk: null, vol: null, gekeken: null });
+  })();
 }
 /** Voortaan hier bijhouden: nog één keer alles ophalen, nu met de herinneringen, en daarna is het een gewone agenda. */
 export async function neemAgendaOver(p: PlekRij) {

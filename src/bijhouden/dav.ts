@@ -158,8 +158,8 @@ async function lees(k: Koppeling, p: { soort: Soort; extern: string; adres: stri
 
 interface Dav { id: string; naam: string; uitleg?: string; site?: string; stappen: string[]; /** Iemand vult zelf een adres in. */ zelf?: { naam: string; voorbeeld: string; uitleg: string }; hosts?: string[]; agenda: (v: Velden) => string[]; contacten: (v: Velden) => string[]; /** Taken staan bij de agenda's. */ taken?: boolean; gebruiker?: string }
 const kaal = (v: Velden) => { try { return new URL(v.adres); } catch { return new URL("https://cloud.voorbeeld.nl/"); } };
-/** Eerst wat iemand invulde, dan de vaste plek waar een server zegt waar het staat, en dan waar Nextcloud het heeft. */
-const zoek = (v: Velden, wat: string) => { const u = kaal(v); return [...new Set([u.pathname === "/" ? "" : u.href, new URL(`/.well-known/${wat}`, u).href, new URL("/remote.php/dav/", u).href, u.href].filter(Boolean))]; };
+/** Eerst wat iemand invulde, dan de vaste plek waar een server zegt waar het staat, en dan waar Nextcloud en Eigen Cloud het hebben. */
+const zoek = (v: Velden, wat: string) => { const u = kaal(v); return [...new Set([u.pathname === "/" ? "" : u.href, new URL(`/.well-known/${wat}`, u).href, new URL("/remote.php/dav/", u).href, new URL("/dav/", u).href, u.href].filter(Boolean))]; };
 const WACHTWOORD = "Kopieer het wachtwoord en plak het hieronder.";
 /** Alleen de test zet hier een nagebootste server neer. */
 export const DAV: Dav[] = [

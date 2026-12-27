@@ -9,6 +9,7 @@ const TAAK = {
   mailkopie: { naam: "Andere mail kopiëren", uitleg: "Mail van je andere adressen komt hierheen. Zet je dit stil, dan komt nieuwe mail van die adressen later binnen.", icoon: "mail", naar: ["mailkopie", "Andere mail kopiëren"] },
   gmail: { naam: "Gmail ophalen", uitleg: "Nieuwe mail uit Gmail komt hierheen. Zet je dit stil, dan komt die mail later binnen.", icoon: "mail", naar: ["gmail", "Gmail koppelen"] },
   gdrive: { naam: "Google Drive en OneDrive bijhouden", uitleg: "Nieuwe en gewijzigde bestanden komen hierheen.", icoon: "map", naar: ["googledrive", "Google Drive bijhouden"] },
+  bijhouden: { naam: "Agenda en contacten bijhouden", uitleg: "Wat er bij Google, iCloud of een andere dienst verandert, komt hierheen.", icoon: "agenda", naar: ["bijhouden", "Agenda en contacten bijhouden"] },
   scans: { naam: "Scans lezen", uitleg: "Zo vind je een gescand papier terug op de tekst die erin staat.", icoon: "scan" },
   documenten: { naam: "Documenten doorzoekbaar maken", uitleg: "Zo vind je bestanden en bijlagen terug op wat erin staat.", icoon: "bestand" },
   fototekst: { naam: "Tekst zoeken in foto's", uitleg: "Zo vind je een foto terug op de tekst die erop staat.", icoon: "tekst" },

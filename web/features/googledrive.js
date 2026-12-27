@@ -1,5 +1,6 @@
 import { icoon } from "/shared/iconen.js";
 import { bytes, tijd } from "/shared/weergave.js";
+import { createGoogleScript } from "./googlescript.js";
 import { melding } from "./melding.js";
 
 const SOORTEN = { documenten: "Documenten", fotos: "Foto's", videos: "Video's", geluid: "Geluid", overig: "Al het andere" };
@@ -58,6 +59,7 @@ export function createBijhouden(D, { api, esc, section, metTerugknop, houdBij },
       <ul class="meer-group">${rij(`data-mappen="${b.id}"`, "map", "Mappen", mappenTekst(b.keuze))}${rij(`data-filters="${b.id}"`, "aanuit", "Filters", filterTekst(b.keuze))}
         ${b.map ? `<li><a class="meer-row" href="#bestanden/${b.map.id}">${icoon("ophalen")}<span class="grow">Komt in Bestanden<small>${esc(b.map.naam)}</small></span>${icoon("rechts", "chev")}</a></li>` : rij(`data-doel="${b.id}"`, "ophalen", "Komt in Bestanden", b.mapnaam + (b.mapBestaat ? ", die is er al" : ""))}
         ${data.omgevingen.length > 1 ? rij(`data-omgeving="${b.id}"`, "wissel", "Omgeving", data.omgevingen.find((o) => o.id === omgevingVan(b))?.naam ?? "") : ""}
+        ${b.script ? `<li><a class="meer-row" href="#instellingen/bijhouden">${icoon("agenda")}<span class="grow">Agenda's, contacten en taken<small>Uit hetzelfde account</small></span>${icoon("rechts", "chev")}</a></li>` : ""}
         ${apart.length ? rij(`data-letop="${b.id}"`, "info", "Wat niet meekomt of anders is", apart.map((w) => `${lijsten[w][0]}: ${nf(b.lijsten[w])}`).slice(0, 2).join(" · ")) : ""}</ul>
       <div class="row-actions">${b.aan ? `<button type="button" class="ghost" data-nu="${b.id}">Nu kijken</button><button type="button" class="ghost" data-uit="${b.id}">Pauzeren</button>` : `<button type="button" class="primary" data-aan="${b.id}" ${b.opnieuwAanmelden || data.reden ? "disabled" : ""}>${b.binnen ? "Verdergaan" : "Beginnen"}</button>`}</div>`;
   }
@@ -133,25 +135,9 @@ export function createBijhouden(D, { api, esc, section, metTerugknop, houdBij },
   /** Google kan op twee manieren. Het script is het makkelijkst: dan hoeft er geen project bij Google Cloud te komen. */
   function kiesManier() {
     open(`${kop(D.koppel)}<ul class="meer-group">${rij("data-manier=script", "regels", "Met een script (makkelijkst)", "Twee keer kopiëren en plakken bij Google. Doe dit op een computer.")}${rij("data-manier=project", "sleutel", "Met een eigen project bij Google Cloud", "Meer stappen. Voor wie dat liever zelf beheert.")}</ul><p class="error" role="alert"></p>`);
-    $("[data-manier=script]").onclick = () => void toonScript(); $("[data-manier=project]").onclick = () => { dlg.close(); void delen.koppelingen.begin(D.dienst).catch((e) => melding(e.message)); };
+    $("[data-manier=script]").onclick = () => void script.kies(); $("[data-manier=project]").onclick = () => { dlg.close(); void delen.koppelingen.begin(D.dienst).catch((e) => melding(e.message)); };
   }
-  /** Zolang dit open staat kijken we of het script zich al meldde. */
-  let wachtOp = null;
-  dlg.addEventListener("close", () => { wachtOp = null; });
-  async function toonScript(id) {
-    let s; try { s = await api("/api/koppelingen/script", { method: "POST", body: id ? { id } : {} }); } catch (e) { if (dlg.open) $(".error").textContent = e.message; else melding(e.message); return; }
-    const kopieer = (wat, tekst) => `<button type="button" class="ghost" data-kopieer="${wat}">${icoon("kopieer")}${tekst}</button>`;
-    open(`${kop("Koppelen met een script")}<ol class="howto">
-      <li>Open op je computer <a href="https://script.new" target="_blank" rel="noopener noreferrer">een nieuw script bij Google</a>. Let op dat je daar het goede Google-account hebt.</li>
-      <li>Haal weg wat er staat, plak het script en sla het op. ${kopieer("script", "Script kopiëren")}</li>
-      <li>Klik links op het tandwiel (Projectinstellingen) en zet het vinkje aan bij appsscript.json weergeven.</li>
-      <li>Ga terug naar de editor, open appsscript.json, vervang alles en sla op. ${kopieer("instellingen", "Instellingen kopiëren")}</li>
-      <li>Open Code.gs, klik op Uitvoeren en geef toestemming. Google waarschuwt dat het de app niet kent. Dat klopt, want het is je eigen script. Kies Geavanceerd en daarna Ga naar.</li></ol>
-      <p class="note" role="status">Dit scherm gaat vanzelf verder zodra het gelukt is.</p><p class="error" role="alert"></p>`);
-    dlg.querySelectorAll("[data-kopieer]").forEach((b) => { b.onclick = async () => { try { await navigator.clipboard.writeText(s[b.dataset.kopieer]); b.lastChild.textContent = "Gekopieerd"; } catch { $(".error").textContent = "Kopiëren lukt hier niet. Open je cloud in een gewone browser op je computer."; } }; });
-    wachtOp = s.id; kijkMee();
-  }
-  const isBinnen = () => { const b = wachtOp && data.bronnen.find((x) => x.id === wachtOp); if (!b || b.opnieuwAanmelden) return; dlg.close(); melding("Gekoppeld."); };
+  const script = createGoogleScript({ api, esc, dlg, open, kop, gestart: () => kijkMee(), klaar: (mag) => { if (!mag.includes("drive")) location.hash = "instellingen/bijhouden"; } });
 
   /** Bij het beginnen hoort de omgeving die op het scherm staat. */
   const begin = (id) => { const b = bron(id), o = data.omgevingen.length > 1 && !b.map ? omgevingVan(b) : undefined; return { aan: true, ...(o ? { omgeving: o } : {}) }; };
@@ -174,11 +160,11 @@ export function createBijhouden(D, { api, esc, section, metTerugknop, houdBij },
     if (d.mappen) kiesMappen(d.mappen); else if (d.filters) kiesFilters(d.filters); else if (d.doel) kiesDoel(d.doel); else if (d.omgeving) kiesOmgeving(d.omgeving); else if (d.letop) letOp(d.letop);
     else {
       b.disabled = true;
-      try { if (d.script) await toonScript(d.script); else if ("koppel" in d && D.script) kiesManier(); else if ("koppel" in d) await delen.koppelingen.begin(D.dienst); else if (d.aan) await zet(d.aan, begin(d.aan)); else if (d.uit) await zet(d.uit, { aan: false }); else if (d.nu) await zet(d.nu, undefined, "/nu", "POST"); } catch (err) { melding(err.message); }
+      try { if (d.script) await script.stappen(d.script); else if ("koppel" in d && D.script) kiesManier(); else if ("koppel" in d) await delen.koppelingen.begin(D.dienst); else if (d.aan) await zet(d.aan, begin(d.aan)); else if (d.uit) await zet(d.uit, { aan: false }); else if (d.nu) await zet(d.nu, undefined, "/nu", "POST"); } catch (err) { melding(err.message); }
       b.disabled = false;
     }
   };
-  const kijkMee = houdBij(D.sec, async () => { await laad(); isBinnen(); return !!wachtOp || data.bronnen.some((b) => !b.fout && (b.lezen || b.bezig)); });
+  const kijkMee = houdBij(D.sec, async () => { const wacht = await script.kijk(); await laad(); return wacht || data.bronnen.some((b) => !b.fout && (b.lezen || b.bezig)); });
 
   return { async show(naam) {
     if (naam !== D.sec) return;

@@ -1,8 +1,6 @@
 {
- "Agenda ophalen": "Get calendar",
  "afspraak hier": "event here",
  "afspraken hier": "events here",
- "Contacten ophalen": "Get contacts",
  "contact hier": "contact here",
  "contacten hier": "contacts here",
  "Foto's ophalen": "Get photos",
@@ -48,5 +46,7 @@
  "Uit Google halen": "Get from Google",
  "notitie of taak hier": "note or task here",
  "notities en taken hier": "notes and tasks here",
- "Drive, foto's, contacten en meer": "Drive, photos, contacts and more"
+ "Drive, foto's, contacten en meer": "Drive, photos, contacts and more",
+ "Agenda koppelen": "",
+ "Contacten koppelen": ""
 }

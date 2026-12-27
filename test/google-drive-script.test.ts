@@ -36,7 +36,7 @@ function apps(tekst: string, toegang: () => string) {
 }
 
 before(async () => {
-  g = await nepDrive(); Object.assign(GOOGLE, { aanmelden: `${g.basis}/auth`, token: `${g.basis}/token`, info: `${g.basis}/tokeninfo`, basis: g.basis }); lokaalVoorTests(true);
+  g = await nepDrive(); Object.assign(GOOGLE, { aanmelden: `${g.basis}/auth`, token: `${g.basis}/token`, info: `${g.basis}/tokeninfo`, basis: g.basis, mensen: g.basis, taken: g.basis }); lokaalVoorTests(true);
   app = await buildApp(); setPassword("een-lang-wachtwoord"); token = createToken(); g.zet("brief", { name: "Brief.txt", data: "beste" });
 });
 after(async () => { lokaalVoorTests(false); await app.close(); g.dicht(); fs.rmSync(tmp, { recursive: true, force: true }); });
@@ -47,7 +47,7 @@ test("het script draait bij Google, vraagt alleen leesrechten en koppelt vanzelf
   assert.equal(await stand(), undefined);
   const a = apps(s.script, () => g.scriptToegang()); assert.equal(await a.roep("start"), 200); assert.deepEqual(a.timers, ["bijhouden"]); assert.match(a.gezegd.at(-1)!, /^Gelukt/);
   await a.roep("start"); assert.deepEqual(a.timers, ["bijhouden"], "nog eens uitvoeren maakt geen tweede");
-  assert.equal(rij().naam, "Google Drive, ik@voorbeeld.test"); await ronde(); const b = await stand(); assert.deepEqual([b.aantal, b.mapnaam, b.fout, b.script], [1, "Google Drive", null, true]);
+  assert.equal(rij().naam, "Google, ik@voorbeeld.test"); await ronde(); const b = await stand(); assert.deepEqual([b.aantal, b.mapnaam, b.fout, b.script], [1, "Google Drive", null, true]);
   await doe("PUT", `/api/gdrive/${s.id}`, { aan: true }); await ronde(); assert.equal((await stand()).binnen, 1);
   const lijst = await doe("GET", "/api/koppelingen"); assert.ok(!JSON.stringify(lijst).includes(veldenVan(rij())._code)); assert.equal(g.staat.anders, 0);
   await doe("PATCH", `/api/koppelingen/${s.id}`, { naam: "Mijn Drive", velden: {} }); assert.ok(veldenVan(rij())._toegang, "een andere naam laat de toegang staan");

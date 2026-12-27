@@ -164,7 +164,12 @@ export function scriptRoutes(app: FastifyInstance) {
     }
     // Zonder keuze: wat het al mocht, en bij een nieuwe koppeling alles.
     const v = veldenVan(r), mag = magVan(v), kies = req.body.wat ?? (mag.length ? mag : ALLE), wat = ALLE.filter((o) => kies.includes(o)); if (!wat.length) throw fout("Kies wat het script mag lezen");
-    return { id: r.id, wat, mag, ...script(`${terugAdres(req).slice(0, -TERUG.length)}${SCRIPT_ROUTE.replace(":id", r.id)}`, v._code, taal, wat) };
+    return { id: r.id, wat, mag, gelukt: !r.fout, ...script(`${terugAdres(req).slice(0, -TERUG.length)}${SCRIPT_ROUTE.replace(":id", r.id)}`, v._code, taal, wat) };
+  });
+  /** Terwijl iemand bij Google bezig is: heeft het script zich gemeld, en wat mag het? */
+  app.get<{ Params: { id: string } }>("/api/koppelingen/script/:id", async (req) => {
+    const r = rij(req.params.id); if (!r || r.user_id !== uid(req)) throw fout("Deze koppeling bestaat niet meer", 404);
+    return { mag: magVan(veldenVan(r)), gelukt: !r.fout };
   });
 }
 

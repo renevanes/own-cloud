@@ -5,8 +5,8 @@ import { melding } from "./melding.js";
 
 /** Wat je zelf bijhoudt: de titel, waar het heen gaat en wat je daar doet. Postvakken, plannen en de back-up staan in `regel`. */
 const VAST = {
-  agenda: { titel: "Agenda", naar: "instellingen/importeren", knop: "Agenda ophalen", een: "afspraak hier", meer: "afspraken hier" },
-  contacten: { titel: "Contacten", naar: "instellingen/importeren", knop: "Contacten ophalen", een: "contact hier", meer: "contacten hier" },
+  agenda: { titel: "Agenda", naar: "instellingen/bijhouden", knop: "Agenda koppelen", een: "afspraak hier", meer: "afspraken hier" },
+  contacten: { titel: "Contacten", naar: "instellingen/bijhouden", knop: "Contacten koppelen", een: "contact hier", meer: "contacten hier" },
   fotos: { titel: "Foto's en video's", naar: "instellingen/importeren", knop: "Foto's ophalen", een: "foto hier", meer: "foto's hier" },
   lijstjes: { titel: "Notities en taken", naar: "instellingen/importeren", knop: "Uit Google halen", een: "notitie of taak hier", meer: "notities en taken hier" },
   bestanden: { titel: "Bestanden", naar: "instellingen/importeren", knop: "Uit Google halen", een: "bestand hier", meer: "bestanden hier" },
