@@ -387,7 +387,7 @@
         <a href="#instellingen/gezondheid" data-sec="gezondheid" data-owner>Gezondheid</a>
         <a href="#instellingen/mail" data-sec="mail" data-owner>Mailadres en verzenden</a>
         <a href="#instellingen/gmail" data-sec="gmail" data-owner>Gmail koppelen</a>
-        <a href="#instellingen/importeren" data-sec="importeren">Importeren uit Google</a>
+        <a href="#instellingen/importeren" data-sec="importeren">Importeren</a>
         <a href="#instellingen/tijdmachine" data-sec="tijdmachine">Tijdmachine</a>
         <a href="#instellingen/telefoon" data-sec="telefoon">Telefoon</a>
         <a href="#instellingen/gebruikers" data-sec="gebruikers" data-owner>Gebruikers</a>
@@ -482,7 +482,7 @@
 
           <fieldset data-show="naast">
             <legend>Foto's</legend>
-            <small>Google laat sinds 2025 geen andere apps meer bij je foto's, dus die kunnen niet doorlopend mee. Haal ze over via <a href="#instellingen/importeren">Importeren uit Google</a>. Bij Google Takeout kun je kiezen voor een export elke 2 maanden; importeer die dan gewoon opnieuw.</small>
+            <small>Google laat sinds 2025 geen andere apps meer bij je foto's, dus die kunnen niet doorlopend mee. Haal ze over via <a href="#instellingen/importeren">Importeren</a>. Bij Google Takeout kun je kiezen voor een export elke 2 maanden; importeer die dan gewoon opnieuw.</small>
           </fieldset>
 
           <fieldset data-show="vangnet">
@@ -513,16 +513,22 @@
       </section>
 
       <section class="settings-sec" data-sec="importeren" hidden>
-        <header class="sec-head"><h2>Importeren uit Google</h2><p class="muted">Haal alles uit je Google-account in één keer over. Wat er al staat wordt overgeslagen, dus opnieuw importeren kan altijd.</p></header>
+        <header class="sec-head"><h2>Importeren</h2><p class="muted">Haal alles uit je Google-account of je foto's bij Apple in één keer over. Wat er al staat wordt overgeslagen, dus opnieuw importeren kan altijd.</p></header>
         <h3 id="importUitleg">Zo maak je de export bij Google</h3>
         <ol class="howto">
           <li>Ga naar <a href="https://takeout.google.com" target="_blank" rel="noopener">takeout.google.com</a>, tik op <b>Selectie ongedaan maken</b> en kies <b>Drive</b>, <b>Google Foto's</b>, <b>Contacten</b>, <b>Agenda</b>, <b>Keep</b> en <b>Taken</b>. Kies <b>Mail</b> alleen als je die niet al <a href="#instellingen/gmail">rechtstreeks kopieert</a>.</li>
           <li>Kies <b>.zip</b> en <b>10 GB</b> per bestand. Google mailt je als de export klaar is. Je hebt dan een week om hem te downloaden.</li>
           <li>Download de zip-bestanden en kies ze hieronder. Je hoeft ze niet uit te pakken.</li>
         </ol>
+        <h3 id="importApple">Zo haal je je foto's uit iCloud</h3>
+        <ol class="howto">
+          <li>Ga naar <a href="https://privacy.apple.com" target="_blank" rel="noopener">privacy.apple.com</a>, log in en vraag een kopie van je gegevens aan. Vink alleen <b>iCloud-foto's</b> aan en kies <b>10 GB</b> per bestand.</li>
+          <li>Apple mailt je als alles klaarstaat. Dat duurt vaak een paar dagen.</li>
+          <li>Download alle zip-bestanden en kies ze hieronder allemaal tegelijk. Datums, albums en favorieten komen mee.</li>
+        </ol>
         <label class="dropzone" id="dropzone" data-nofold>
           <input type="file" id="takeoutInput" multiple accept=".zip,.mbox,.eml,.ics,.vcf,.csv" hidden>
-          <span class="dz-title">Kies je Takeout-bestanden</span>
+          <span class="dz-title">Kies je zip-bestanden</span>
           <span class="muted"><span class="dz-sleep">of sleep ze hierheen · </span>.zip, .mbox, .eml, .ics, .vcf of .csv</span>
         </label>
         <p class="muted"><small id="importRuimte"></small></p>
