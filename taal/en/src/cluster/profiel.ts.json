@@ -56,5 +56,13 @@
  "Deze keuze kan niet bij deze aanbieder.": "This choice is not possible for this provider.",
  "Je keuze van aanbieders is gewijzigd": "Your choice of providers has changed",
  "Je cloud heeft geen sleutel van {0} meer. Vul hem in bij Aanbieders.": "Your cloud no longer has a key for {0}. Enter it under Providers.",
- "Een oude server weghalen lukte niet. Hij kan nog geld kosten. Kijk bij Servers.": "Removing an old server didn't work. It may still cost money. Check under Servers."
+ "Een oude server weghalen lukte niet. Hij kan nog geld kosten. Kijk bij Servers.": "Removing an old server didn't work. It may still cost money. Check under Servers.",
+ "Bekijk het voorstel bij Profiel. Daar staat wat er verandert en wat het kost.": "Look at the proposal under Profile. It shows what changes and what it costs.",
+ "Voer het door, of laat het zoals het is. Er verandert niets zonder jou.": "Carry it out, or leave things as they are. Nothing changes without you.",
+ "Vind je het goed? Dan hoef je niets te doen.": "Is this fine with you? Then you don't have to do anything.",
+ "Wil je het niet? Open Profiel en tik op Tegenhouden.": "Don't want it? Open Profile and tap Hold back.",
+ "Lees hierboven waarom het niet lukte. Je cloud werkt gewoon door.": "Read above why it didn't work. Your cloud just keeps working.",
+ "Probeer het later opnieuw bij Profiel, of kies een andere aanbieder.": "Try again later under Profile, or choose another provider.",
+ "Je hoeft niets te doen. Bij Profiel zie je waar je cloud nu draait.": "You don't have to do anything. Profile shows where your cloud runs now.",
+ "Naar Profiel": "Go to Profile"
 }

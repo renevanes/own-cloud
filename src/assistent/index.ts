@@ -18,7 +18,7 @@ import { checkZone } from "../taken/store.js";
 import { vertaalBericht } from "../taal/berichten.js";
 import { taalVan } from "../taal/index.js";
 import { SOORTEN, verzamel, type Soort } from "./gegevens.js";
-import { antwoord, fail, stopMotor, wachtrij, type Bericht } from "./motor.js";
+import { antwoord, fail, motorKan, stopMotor, wachtrij, type Bericht } from "./motor.js";
 import { aanrader, drainModel, gekozen, geheugen, inGebruik, kiesModel, MODELLEN, opvolger, past, stand, stopOphalen } from "./modellen.js";
 import { meldNieuwer } from "./nieuwer.js";
 import { openOmgeving } from "../omgevingen/index.js";
@@ -88,10 +88,10 @@ export function assistentRoutes(app: FastifyInstance) {
   const wijzigbaar = () => { const why = runtime.featuresBlocked(); if (why) throw fail(503, why); };
 
   app.get("/api/assistent", async (req) => {
-    const me = uid(req), kort = (m: ReturnType<typeof gekozen>) => m && { id: m.id, naam: m.naam, versie: m.versie }, mem = geheugen(), eigenaar = !!getUser(me)?.owner;
+    const me = uid(req), kort = (m: ReturnType<typeof gekozen>) => m && { id: m.id, naam: m.naam, versie: m.versie }, mem = geheugen(), eigenaar = !!getUser(me)?.owner, kan = motorKan();
     return {
-      cloud: { model: kort(gekozen()), gebruikt: kort(inGebruik()), ...stand() }, eigenaar, mijn: mijn(me), spraak: spraakStand(eigenaar), werk: onderdeelAan("werk", me),
-      ...(eigenaar ? { modellen: MODELLEN.map((x) => ({ id: x.id, naam: x.naam, versie: x.versie, uitleg: x.uitleg, grootte: x.grootte, past: past(x, mem.totaal), opvolger: opvolger(x, mem.totaal)?.id ?? null })), aanrader: aanrader(mem.totaal)?.id ?? null, geheugen: mem.totaal } : {}),
+      cloud: { model: kort(gekozen()), gebruikt: kort(inGebruik()), ...(kan ? stand() : { stand: "uit" as const }), kan }, eigenaar, mijn: mijn(me), spraak: spraakStand(eigenaar), werk: onderdeelAan("werk", me),
+      ...(eigenaar ? { modellen: MODELLEN.map((x) => ({ id: x.id, naam: x.naam, versie: x.versie, uitleg: x.uitleg, grootte: x.grootte, past: kan && past(x, mem.totaal), opvolger: opvolger(x, mem.totaal)?.id ?? null })), aanrader: (kan && aanrader(mem.totaal)?.id) || null, geheugen: mem.totaal } : {}),
     };
   });
   app.put<{ Body: Partial<Mijn> }>("/api/assistent/mijn", { schema: { body: object({ soorten: list({ enum: SOORTEN }, 10), over: string(500), lengte: { enum: Object.keys(LENGTE) }, onthoud: list(string(200), ONTHOUD_MAX) }) } }, async (req) => {
@@ -108,6 +108,7 @@ export function assistentRoutes(app: FastifyInstance) {
   // Alleen de eigenaar (apiContract.ts): het model kost geheugen en ruimte op de server.
   app.put<{ Body: { model: string | null } }>("/api/assistent/model", { schema: { body: object({ model: { type: ["string", "null"], maxLength: 40 } }, ["model"]) } }, async (req) => {
     wijzigbaar();
+    if (req.body.model && !motorKan()) throw fail(409, "De processor van deze server kan geen taalmodel draaien");
     kiesModel(req.body.model); stopMotor();
     void drainModel();
     return { cloud: stand() };
@@ -120,6 +121,7 @@ export function assistentRoutes(app: FastifyInstance) {
   app.post<{ Body: Vraag }>("/api/assistent/antwoord", { schema: { body: vraagBody } }, async (req, reply) => {
     const me = uid(req), model = inGebruik();
     if (!gekozen()) throw fail(409, "De assistent staat nog niet aan in je cloud");
+    if (!motorKan()) throw fail(501, "De assistent werkt niet op dit soort server");
     if (!model) throw fail(409, "Het model voor de assistent wordt nog opgehaald");
     if (bezig.has(me)) throw fail(429, "De assistent is nog bezig met je vorige vraag");
     bezig.add(me);

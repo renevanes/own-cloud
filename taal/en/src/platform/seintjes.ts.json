@@ -7,5 +7,12 @@
  "Je kunt hooguit {0} seintjes instellen": "You can set up at most {0} signals",
  "Dit adres is te lang": "This address is too long",
  "Dit adres nam het proefseintje niet aan (antwoord {0})": "This address did not accept the test signal (answer {0})",
- "Antwoord {0}": "Answer {0}"
+ "Antwoord {0}": "Answer {0}",
+ "Kijk of het andere programma nog werkt en of het adres klopt.": "Check whether the other program still works and whether the address is right.",
+ "Zet het seintje daarna weer aan.": "Then turn the signal back on.",
+ "Naar Seintjes": "Go to Signals",
+ "Dit seintje is er niet meer.": "This signal no longer exists.",
+ "Dit seintje staat uit.": "This signal is off.",
+ "Het staat weer aan, maar er komt nog geen goed antwoord.": "It is on again, but there is no proper answer yet.",
+ "Dit seintje staat weer aan.": "This signal is on again."
 }

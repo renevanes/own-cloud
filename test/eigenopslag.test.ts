@@ -91,7 +91,7 @@ test("eisen, plekken, en wat de beheerconsole en nieuwe servers ermee doen", asy
 function machine(o: Partial<OpslagScript> = {}, nep: Record<string, string> = {}, vooraf?: (map: string) => void) {
   const dir = tmp("opslagscript"), bin = path.join(dir, "bin"), map = path.join(dir, "vol/eigen"), log = path.join(dir, "log"); fs.mkdirSync(bin); fs.writeFileSync(log, "");
   const schrijf = 'echo "$(basename "$0") $*" >> "$LOG"\n';
-  const alle = { id: "echo 0", uname: '[ "$1" = -s ] && echo Linux || echo x86_64', docker: schrijf, sleep: "", ss: "", ufw: `${schrijf}[ "$1" = status ] && echo "Status: active"; true`, awk: 'case "$*" in *MemTotal*) echo 3900;; *) echo 900;; esac', curl: 'case "$*" in *stand*) echo "vullen|Aangesloten.";; esac', ...nep };
+  const alle = { id: "echo 0", uname: '[ "$1" = -s ] && echo Linux || echo x86_64', dpkg: "echo amd64", findmnt: "echo /dev/sda1", docker: schrijf, sleep: "", ss: "", ufw: `${schrijf}[ "$1" = status ] && echo "Status: active"; true`, awk: 'case "$*" in *MemTotal*) echo 3900;; *) echo 900;; esac', curl: 'case "$*" in *stand*) echo "vullen|Aangesloten.";; esac', ...nep };
   for (const [n, s] of Object.entries(alle)) fs.writeFileSync(path.join(bin, n), `#!/bin/bash\n${s}\n`, { mode: 0o755 });
   vooraf?.(map);
   const script = opslagScript({ code: "ab".repeat(32), basis: "https://cloud.test.nl", eis: opslagEis(4e9), poort: 7947, map, dagen: 30, accessKey: "EC1", secretKey: "geheim", app: "ghcr.io/x/eigen-cloud@sha256:1", nieuwste: "ghcr.io/x/eigen-cloud:latest", ...o });
@@ -107,7 +107,9 @@ test("het script: een map, één container zonder rechten, en geen geheim in de 
   assert.equal(beheer("bewaren", "090").status, 0); assert.equal(dagen(), 90); assert.match(r.log(), /docker restart eigen-opslag/);
   for (const n of ["29", "", "x9", "1;id", "99999"]) assert.equal(beheer("bewaren", n).status, 1, n); assert.equal(dagen(), 90);
   const nee = (tekst: RegExp, nep: Record<string, string>, vooraf?: (map: string) => void) => { const x = machine({}, nep, vooraf); assert.equal(x.code, 1, x.tekst); assert.match(x.tekst, tekst); assert.doesNotMatch(x.log(), /docker (run|pull)/); };
-  nee(/sudo/, { id: "echo 1000" }); nee(/ARM/, { uname: '[ "$1" = -s ] && echo Linux || echo aarch64' }); nee(/minstens 1 GB/, { awk: "echo 500" }); nee(/minstens 20 GB/, { awk: 'case "$*" in *MemTotal*) echo 3900;; *) echo 9;; esac' });
+  nee(/sudo/, { id: "echo 1000" }); nee(/64-bits versie/, { uname: '[ "$1" = -s ] && echo Linux || echo armv7l' });
+  const pi = machine({}, { uname: '[ "$1" = -s ] && echo Linux || echo aarch64', dpkg: "echo arm64", findmnt: "echo /dev/mmcblk0p2" }); assert.equal(pi.code, 0, pi.tekst + pi.fout); assert.match(pi.tekst, /geheugenkaartje/); assert.match(pi.log(), /docker run -d --name eigen-opslag/);
+  nee(/minstens 1 GB/, { awk: "echo 500" }); nee(/minstens 20 GB/, { awk: 'case "$*" in *MemTotal*) echo 3900;; *) echo 9;; esac' });
   nee(/✗ 7947\n[\s\S]*al in gebruik/, { ss: "echo LISTEN" }); nee(/staat al iets/, {}, (m) => { fs.mkdirSync(m, { recursive: true }); fs.writeFileSync(path.join(m, "foto.jpg"), ""); });
   nee(/Docker werkt niet/, { docker: "exit 1" });
 });

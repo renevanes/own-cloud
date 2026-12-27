@@ -12,7 +12,8 @@ cloud is geen end-to-end versleutelde mailbox of fotobibliotheek; alleen de klui
 | Beheerkluis | Versleuteld met de wachtwoordzin; Android ontgrendelt via de apparaatbeveiliging. Maak zelf een veilige kopie van kluis en herstelblad. |
 | Kluis | Wat je in de kluis zet, wordt op je eigen apparaat versleuteld en is op de server niet te openen. Zie [Kluis](#kluis). |
 | Accountbeveiliging | Wachtwoordhashes, gehashte herstelcodes/app-wachtwoorden en versleutelde MFA-secrets. De actieve server kan MFA-secrets ontsleutelen om codes te controleren. |
-| Offline browsergegevens en ZIP-export | Leesbare lokale gegevens beschermd door het apparaat/browserprofiel. Gebruik een vertrouwd apparaat; een gedeelde of onbeveiligde computer geeft anderen mogelijk toegang. |
+| Offline browsergegevens | Leesbare lokale gegevens beschermd door het apparaat/browserprofiel. Gebruik een vertrouwd apparaat; een gedeelde of onbeveiligde computer geeft anderen mogelijk toegang. |
+| ZIP-export | Standaard op slot met een wachtwoord: AES-256 in een zip volgens WinZip AE-2 (`src/slotzip.ts`), met de hele export als één bestand erin, zodat ook namen en aantallen niet te zien zijn. De sleutel komt uit het wachtwoord met PBKDF2-SHA1, 1000 rondes; dat ligt in het formaat vast en is weinig, daarom is het voorgestelde wachtwoord lang en willekeurig en is minder dan 14 tekens niet toegestaan. De server bewaart het wachtwoord hooguit een kwartier in het geheugen, tot het downloaden begint. Zonder slot kan ook; dan is het een gewoon zipbestand. |
 | Internetmail | SMTP tussen mailservers gebruikt beschikbare STARTTLS; externe aflevering heeft geen gegarandeerde end-to-end versleuteling. Ontvangende servers kunnen de mail lezen. |
 
 De eigenaar kan accounts en wachtwoorden beheren. Serverbeheerders, hostingaanbieders
@@ -53,11 +54,16 @@ waar de cloud naar terug kan. Tot dan zegt het scherm dat ze nog leesbaar in de 
 (`slot_nu`); de cloud kan dan niet meer terug naar een versie van daarvoor.
 
 **Schijven.** UpCloud (servers vanaf beveiligingsniveau 2) en AWS: door ons versleuteld aangevraagd. Google Cloud, Azure en Exoscale: versleuteld
-door de aanbieder. Scaleway versleutelt een opstartschijf niet. Daar versleutelt een nieuwe dataserver zelf de map `/opt/eigen` (database, bestanden,
-certificaten en tijdelijke bestanden) met fscrypt: AES-256-XTS. De sleutel staat bij Scaleway in de gegevens van de server, niet op de schijf, zodat
-de server zonder hulp kan herstarten (`schijfslot` in `src/cluster/cloudinit.ts`). Bestaande servers krijgen dit pas met een schone schijf. Buiten de
-map staan alleen het systeem, de programma's en de logboeken van Docker. Hetzner en OVHcloud: niet geregeld, dus niet versleuteld genoemd. De
-aanbieder kan in alle gevallen bij de sleutel; het helpt tegen diefstal van een schijf, niet tegen een inbraak op een draaiende server.
+door de aanbieder. Scaleway versleutelt een opstartschijf niet, en Hetzner en OVHcloud beloven er voor een cloudserver niets over. Daar versleutelt
+een nieuwe dataserver zelf de map `/opt/eigen` (database, bestanden, certificaten en tijdelijke bestanden) met fscrypt: AES-256-XTS. De sleutel staat
+bij de aanbieder in de gegevens van de server, niet op de schijf, zodat de server zonder hulp kan herstarten (`schijfslot` in
+`src/cluster/cloudinit.ts`). Bestaande servers krijgen dit pas met een schone schijf of als er een nieuwe voor in de plaats komt. Buiten de map staan
+alleen het systeem, de programma's en de logboeken van Docker. De aanbieder kan in alle gevallen bij de sleutel; het helpt tegen diefstal van een
+schijf, niet tegen een inbraak op een draaiende server.
+
+Bij Hetzner en OVHcloud is de enige plek voor die sleutel het opstartscript van de server. Bij de eerste start zet Ubuntu daar een kopie van op de
+schijf. Zodra het inrichten klaar is, overschrijft de server die kopie, gooit hem weg en zet hij het onderdeel uit dat hem maakt. Wie een kopie van
+de schijf maakt in de eerste minuten van een nieuwe server, heeft de sleutel dus wel; dan staan er nog geen gegevens op.
 
 **Quantumcomputers.** De cloud biedt voor TLS X25519MLKEM768 aan (Caddy vanaf 2.10, Node 26 met OpenSSL 3.5). Of beide kanten het ook gebruiken
 verschilt; de cloud meet daarom zelf elk uur zijn eigen adres en zijn opslag en toont de uitkomst. Alles met AES-256 en een vaste sleutel hoeft niet

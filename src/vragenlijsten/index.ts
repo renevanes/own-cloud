@@ -31,8 +31,8 @@ import { alsTekst, ANONIEM_VANAF, leesVragen, MAX_OPTIES, MAX_VRAGEN, SOORTEN, t
 import { publicBase } from "../adres.js";
 
 registreerOnderdeel({ id: DEEL, naam: "Vragenlijsten en peilingen", uitleg: "Stel een vraag aan je gezin, team of klanten, deel hem in de cloud of met een link, en zie meteen de uitslag.", voor: [], label: "proef", pakket: "documenten", icoon: "vraag", scherm: true });
-registreerSoort({ id: "delen.vragenlijst", onderdeel: "delen", deel: DEEL, naam: "Iemand stelt je een vraag", uitleg: "Een vragenlijst of peiling om in te vullen." });
-registreerSoort({ id: "delen.vragenantwoord", onderdeel: "delen", deel: DEEL, naam: "Antwoord op je vragenlijst", uitleg: "Hooguit één keer per uur voor elke vragenlijst." });
+registreerSoort({ id: "delen.vragenlijst", onderdeel: "delen", deel: DEEL, naam: "Iemand stelt je een vraag", uitleg: "Een vragenlijst of peiling om in te vullen.", direct: true });
+registreerSoort({ id: "delen.vragenantwoord", onderdeel: "delen", deel: DEEL, naam: "Antwoord op je vragenlijst", uitleg: "Hooguit één keer per uur voor elke vragenlijst.", direct: true });
 registreerVertrek({ id: "vragenlijsten", naam: "Vragenlijsten en peilingen", tabellen: ["vragenlijsten"], wissen: (wie) => { for (const l of vanMij(wie)) wisBij(l.id); } });
 registreerVertrek({ id: "vragenlijsten-eigen", naam: "Antwoorden op vragenlijsten", eigen: true, tabellen: ["vragenlijst_wie", "vragenlijst_antwoorden"] });
 

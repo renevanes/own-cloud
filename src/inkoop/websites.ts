@@ -23,7 +23,9 @@ import { VOORBEELDEN } from "./websiteVoorbeelden.js";
 
 export const WEBSITES_FEATURE = "inkoop-websites-v1";
 registreerVertrek({ id: "inkoop-websites", naam: "Websites van leveranciers", eigen: true, tabellen: ["inkoop_websites", "inkoop_opgehaald"] });
-registreerSoort({ id: "werk.website", onderdeel: "werk", naam: "Facturen ophalen lukt niet", uitleg: "Als je zelf moet inloggen bij de website van een leverancier.", standaard: { belang: "stil" } });
+registreerSoort({ id: "werk.website", onderdeel: "werk", naam: "Facturen ophalen lukt niet", uitleg: "Als je zelf moet inloggen bij de website van een leverancier.", standaard: { belang: "stil" },
+  doen: ["Open de app op je telefoon en ga naar de websites van je leveranciers.", "Kijk daar wat er mis is, log zo nodig opnieuw in en haal de facturen nog een keer op."], knop: "Naar de websites",
+  nu: ({ sleutel }) => { const r = db.prepare("SELECT reden FROM inkoop_websites WHERE id = ?").get(sleutel?.split(":")[1] ?? "") as { reden: string } | undefined; return !r?.reden ? { klaar: true, tekst: "Het ophalen lukt weer, of je haalde deze website weg." } : { klaar: false, tekst: "Het ophalen lukt nog niet." }; } });
 
 /** Waarom het ophalen stopte, in vaste woorden van de app. Zo komt er nooit tekst van een website in je cloud. */
 export const REDENEN = ["", "gegevens", "geweigerd", "code", "domein", "menu", "lijst", "maximum", "geen-pdf", "deels", "tijd", "website", "gestopt"] as const;

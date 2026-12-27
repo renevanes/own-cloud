@@ -1,8 +1,8 @@
-import crypto from "node:crypto";
 import type { CreateSpec, DnsProvider, Provider, ProviderAdapter, ServerInfo } from "./types.js";
 import { api, getJson, parseMx, unquoteTxt } from "./http.js";
 import { L, RIGHTS_HIDDEN, failText, good, look, loginFailed, row, type KeyCheck } from "./check.js";
 import { grens } from "../../grens.js";
+import { slotSleutel } from "./slot.js";
 
 /** Basisadres van de Scaleway-API (in tests een nepserver via EIGEN_SCW_API). */
 export const scwApi = () => (process.env.EIGEN_SCW_API ?? "https://api.scaleway.com").replace(/\/$/, "");
@@ -134,7 +134,7 @@ export class ScalewayProvider implements Provider {
     await this.nieuwSlot(zone, id);
   }
   private nieuwSlot(zone: string, id: string) {
-    return api(`${this.base(zone)}/servers/${id}/user_data/eigen-slot`, { method: "PATCH", headers: this.h("text/plain"), body: crypto.randomBytes(32).toString("hex") });
+    return api(`${this.base(zone)}/servers/${id}/user_data/eigen-slot`, { method: "PATCH", headers: this.h("text/plain"), body: slotSleutel() });
   }
   async setUserData(serverId: string, userData: string) {
     const [zone, id] = serverId.split("/");

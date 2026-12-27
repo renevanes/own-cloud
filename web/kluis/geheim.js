@@ -50,22 +50,10 @@ async function wachtwoordSleutel(wachtwoord, zout, rondes) {
 }
 
 // ───────── Wachtwoord en herstelcode ─────────
+export { maakWachtwoord, teZwak } from "../shared/wachtwoord.js";
 
-// Zonder tekens die op elkaar lijken (0/O, 1/l/I); bij de herstelcode maakt groot of klein niet uit.
-const LETTERS = "abcdefghijkmnpqrstuvwxyzABCDEFGHJKLMNPQRSTUVWXYZ23456789", CODE = "0123456789ABCDEFGHJKMNPQRSTVWXYZ";
-/** Vier blokjes van vijf willekeurige tekens: met geen computer te raden. */
-export function maakWachtwoord() {
-  let s = "";
-  while (s.length < 20) for (const x of random(32)) if (x < 256 - (256 % LETTERS.length) && s.length < 20) s += LETTERS[x % LETTERS.length];
-  return s.match(/.{5}/g).join("-");
-}
-/** null als het sterk genoeg is, anders wat er mis is. De back-up kan in verkeerde handen komen, dus kort mag hier niet. */
-export function teZwak(wachtwoord) {
-  const w = wachtwoord.trim();
-  if (w.length < 14) return "Kies minstens 14 tekens. Een korte zin mag ook.";
-  if (new Set(w.toLowerCase()).size < 7 || /^\d+$/.test(w)) return "Dit is te makkelijk te raden. Gebruik meer verschillende tekens.";
-  return null;
-}
+// Zonder tekens die op elkaar lijken (0/O, 1/l/I); groot of klein maakt niet uit.
+const CODE = "0123456789ABCDEFGHJKMNPQRSTVWXYZ";
 const maakCode = () => [...random(32)].map((x) => CODE[x & 31]).join("").match(/.{4}/g).join("-");
 /** Wat iemand overtypt, met of zonder streepjes, en een O voor een 0. */
 const leesCode = (code) => {

@@ -1,4 +1,9 @@
 {
  "Een zware actie wacht even": "A heavy task is paused for a while",
- "Je cloud stopte onverwacht terwijl die actie bezig was. Hij gaat later vanzelf verder.": "Your cloud stopped unexpectedly while that task was running. It continues by itself later."
+ "Je cloud stopte onverwacht terwijl die actie bezig was. Hij gaat later vanzelf verder.": "Your cloud stopped unexpectedly while that task was running. It continues by itself later.",
+ "De actie wacht nog even.": "The task is still waiting.",
+ "De actie mag weer verder.": "The task can continue.",
+ "Je hoeft niets te doen. De actie gaat vanzelf verder.": "You don't have to do anything. The task continues by itself.",
+ "Komt dit steeds terug? Zet de actie dan stil bij Op de achtergrond, of neem een grotere server.": "Does this keep coming back? Then pause the task under In the background, or get a larger server.",
+ "Naar Op de achtergrond": "Go to In the background"
 }

@@ -7,6 +7,7 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { hulp } from "../../hulp.js";
+import { kanAi } from "../../processor.js";
 import { mis } from "../bak.js";
 import { spraakDir } from "./model.js";
 
@@ -14,7 +15,7 @@ import { spraakDir } from "./model.js";
 export type Zin = [number, string];
 const PROGRAMMA: Record<string, string> = { x64: "whisper-x64", arm64: "whisper-arm64" };
 const programma = () => process.env.EIGEN_SPRAAK_MOTOR ?? path.join(spraakDir, PROGRAMMA[process.arch] ?? "ontbreekt");
-export const kanHier = () => fs.existsSync(programma());
+export const kanHier = () => !!process.env.EIGEN_SPRAAK_MOTOR || (fs.existsSync(programma()) && kanAi());
 
 /** Wat het model bij stilte verzint: het leerde van ondertitels. */
 const VERZONNEN = /^\W*(?:(?:ondertite(?:ls|ling|ld)|subtitles?|untertitel|sous-titr\w+)\b.*(?:amara|community|gemeenschap|door|by|von|par|tv|zdf|ard).*|tv gelderland \d{4}|(?:\[|\().{0,40}(?:\]|\))|(?:bedankt voor het kijken|thanks for watching)\W*)\W*$/i;

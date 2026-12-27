@@ -17,7 +17,8 @@ import { regel } from "./tekst.js";
 /** Spotify-backup: elke dag je afspeellijsten en bibliotheek bewaren, met oude versies, en terugzetten als er iets kwijt is. */
 export const SPOTIFY_FEATURE = "spotify-v1";
 luisterDeel("spotify", "Spotify-backup", "Bewaart elke dag je afspeellijsten en bibliotheek, zodat je ze kunt terugzetten.", "muzieklijst");
-registreerSoort({ id: "spotify.koppeling", onderdeel: "luisteren", naam: "Spotify opnieuw koppelen", uitleg: "Als de backup van Spotify stopt omdat de koppeling verlopen is." });
+registreerSoort({ id: "spotify.koppeling", onderdeel: "luisteren", naam: "Spotify opnieuw koppelen", uitleg: "Als de backup van Spotify stopt omdat de koppeling verlopen is.",
+  doen: ["Open Spotify in je cloud en koppel opnieuw.", "Daarna gaat de back-up vanzelf verder. Wat al bewaard was, blijft staan."], knop: "Opnieuw koppelen" });
 registreerVertrek({ id: "spotify", naam: "Spotify-backup", eigen: true, tabellen: ["spotify_versies", "spotify_lijsten", "spotify_bieb", "spotify_geluisterd", "spotify_koppeling"] });
 
 const DAG = 864e5, UUR = 36e5, VERSIES = 60, BLAD = 50;
