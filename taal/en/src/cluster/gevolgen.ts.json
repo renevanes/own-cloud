@@ -31,5 +31,6 @@
  "1 stad: {0}": "1 city: {0}",
  "{0} steden: {1}": "{0} cities: {1}",
  "{0} met al je gegevens, en een scheidsrechter": "{0} with all your data, and a referee",
- "1 back-up": "1 backup"
+ "1 back-up": "1 backup",
+ ", en je kopie thuis": ", and your home copy"
 }

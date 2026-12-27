@@ -134,6 +134,7 @@ export function createToegang({ api, esc, me, section }) {
       case "veilig-mail-dicht": return `${a} zette mail naar buiten dicht`;
       case "veilig-links-open": return `${a} zette delen met een link aan`;
       case "veilig-links-dicht": return `${a} zette delen met een link uit`;
+      case "veilig-server-bij": return `${a} maakte een opdracht om een eigen server toe te voegen`;
       case "veilig-cloud-bij": return `${a} vulde een sleutel van een aanbieder in`;
       case "veilig-cloud-weg": return `${a} haalde een sleutel van een aanbieder weg`;
       default: return `${a} deed iets wat deze versie nog niet kent`;

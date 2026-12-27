@@ -158,6 +158,40 @@ Zware acties mogen de cloud niet laten omvallen, en valt er toch een server om, 
 Naspelen met echte processen en een echte Caddy: `CADDY=/pad/naar/caddy npx tsx scripts/proef-storing.ts 1000`. Gemeten op 26-12-2026, met een lopende
 import en een hoofdserver die een halve minuut wegblijft en daarna alles terughaalt: aan beide deuren 8 tot 10 seconden geen antwoord (vóór deze aanpak: 36 seconden bij de hoofdserver, zolang hij weg was).
 
+## Eigen servers
+
+Elke rol kan op je eigen apparatuur draaien, ook de back-up. In de app: Meer, Mijn cloud, Servers en aanbieders, **Eigen servers**. Kies een rol, geef de naam en je
+wachtwoord, en plak de opdracht op de machine (`src/cluster/eigenserver.ts`).
+
+| | Hoofdcloud of reserve | Scheidsrechter | Back-up |
+|---|---|---|---|
+| Processor, minstens / beter | 1 kern / 2 kernen | 1 kern | 1 kern |
+| Geheugen, minstens / beter | 2 GB / 4 GB | 1 GB | 1 GB |
+| Vrije schijf, minstens | 25 GB, en meer naarmate je meer bewaart (1,25 keer je gegevens plus 10 GB) | 10 GB | 1,5 keer je back-up plus 10 GB |
+| Vrije schijf, beter | 3 keer je gegevens plus 10 GB, minstens 80 GB, SSD | 20 GB | 3 keer je back-up plus 10 GB, minstens 50 GB |
+| Uploaden, minstens / beter | 10 / 50 Mbit/s | elke vaste lijn | 10 / 50 Mbit/s |
+| Poorten open (TCP) | 25, 80, 443, 465, 993, 7946 | 7946 | 7947 |
+
+Altijd nodig: een 64-bits processor van Intel of AMD (nog geen ARM: het image en de AI-motor zijn alleen voor x86-64 gebouwd), Ubuntu 22.04+ of Debian 12+,
+altijd aan, en een vast IPv4-adres dat van buiten te bereiken is. Achter één adres past één server met gegevens. De assistent met het model
+Middel vraagt 4 GB en 2 kernen, met Groot 8 GB en 4 kernen (`motor/modellen.json`).
+
+- De getallen staan in `src/cluster/eigeneisen.ts`; het scherm toont ze en het script weigert een machine die eronder zit. Het geheugen in rust is
+  gemeten (210 MB met een lege cloud, een scheidsrechter 110 MB). De uploadsnelheden zijn een richtlijn, geen meting.
+- **De code** in de opdracht laat één server toe, geldt twee uur en staat alleen als hash in de database. De configuratie gaat ermee versleuteld over de lijn.
+- **De machine** houdt zijn eigen SSH-, Docker- en firewallinstellingen; staat `ufw` aan, dan komen alleen de poorten erbij. Weghalen: `sudo /opt/eigen/weg.sh ja`.
+- **Valt hij uit**, dan krijg je bericht; opnieuw starten kan alleen jij. Of er na een tijd een betaalde server voor in de plaats komt, kies je bij Regels
+  (`src/cluster/eigenregels.ts`); standaard niet.
+- **Een back-up op een eigen machine of NAS** (`src/opslag`, `src/cluster/eigenopslag.ts`) heeft alleen Docker nodig, dus ook een NAS met een Intel- of
+  AMD-processor kan het. Het is een kleine opslagserver die S3 spreekt, voor één cloud. Voor de rest is het een gewone extra back-up, met naam `eigen-…`.
+  Over het netwerk kan er niets gewist worden, ook niet met de juiste sleutel; van wat overschreven wordt blijft de vorige inhoud in `.oud`
+  staan, en oude volledige back-ups ruimt de machine zelf op, na het aantal dagen dat je bij het toevoegen koos (later: `.beheer.sh bewaren 90`, alleen op de machine zelf). De lijn is http met een handtekening: de inhoud is al versleuteld, maar wie meekijkt ziet
+  wel de namen en groottes van de bestanden. Een programma (image) halen we er daarom nooit vandaan.
+  Bijwerken doe je zelf: `sudo bash <map>/.beheer.sh bijwerken`. Terughalen kan uit de map zelf, met de opdracht in `LEESMIJ.txt`.
+  Zonder vast adres of open poort: gebruik de kopie thuis, die haalt de NAS zelf op.
+- **Dezelfde plek**: wat achter hetzelfde internetadres staat, telt bij Profiel en Waar alles staat als één plek.
+- **Nog niet geprobeerd op een echte machine.** Het aansluiten is getest met echte processen, het script op een nagebootste machine.
+
 ## Bijwerken naar een nieuwe versie
 
 Elke build op `main` maakt nieuwe images met een versienummer (`<package.json-versie>.<bouwnummer>`). De leider kijkt
@@ -195,6 +229,24 @@ Zo gaat een update:
    eigen registry-map, start ze, en kijkt tot 5 minuten of de server gezond terugkomt met de nieuwe versie. Zo
    niet, dan zet hij zelf de vorige versie terug, stopt de update en blijven de andere servers onaangeroerd.
    Hetzelfde IP-adres, geen gegevens kopiëren.
+   **Proefdraaien** (`src/cluster/proef.ts`, *Wanneer bijwerken* → *Vangnet*; standaard uit): na het overdragen blijft de
+   oude hoofdserver nog 10 minuten, een uur of een dag op de vorige versie staan. Valt de reserve in die tijd weg, of kiest de eigenaar
+   *Vorige versie terug*, dan heeft de oude hoofdserver de leiding weer, stopt de update en gaan de andere servers terug naar zijn versie.
+   Die versie komt niet vanzelf opnieuw. Het wachten stopt eerder met *Nu afronden*, bij een dringende herstelversie, en als de oude
+   hoofdserver een minuut achterloopt: dat gebeurt zodra de nieuwe versie een tabel vult die de vorige niet kent. Er komt pas weer een
+   nieuwe versie als de proef voorbij is.
+   **Tijdelijke extra server** (`src/cluster/extraserver.ts`, *Wanneer bijwerken* → *Vangnet*; standaard uit): vooraf komt er een server bij met de
+   nieuwe versie, in hetzelfde datacenter als de hoofdserver of bij een andere cloud (uit `placement`). Heeft hij alles en is hij met een geldig
+   certificaat te bereiken, dan neemt hij de leiding over, eventueel met proefdraaien; daarna gaan de hoofdserver en de rest mee en verdwijnt hij
+   weer. Met maar één server en geen scheidsrechter komt er tijdelijk ook een scheidsrechter bij, zodat de cloud tijdens het bijwerken bereikbaar
+   blijft. Bezoekers blijven bij de eigen servers binnenkomen, dus de DNS hoeft niet te veranderen. Hooguit eens per week, of naar keuze per maand of per drie dagen (Let's
+   Encrypt geeft vijf certificaten per week voor dezelfde naam); bij een dringende herstelversie en bij teruggaan niet. Lukt het niet, dan gaat de update
+   op de eigen servers. Het opruimen (`ruimExtraOp`) staat los van de update-taak, zodat er ook na een fout geen server blijft staan.
+   Per profiel staat een voorstel klaar (`PAST_BIJ` in bijwerktijd.ts); het gaat nooit vanzelf aan.
+   **Inzicht**: *Wanneer bijwerken* en *Onderhoud* laten met de echte servers en keuzes zien hoe een update of een storing verloopt
+   (`web/features/verloop.js`; verander je de volgorde, pas die dan ook aan) en wie elke keuze maakte, wanneer en waarom
+   (`src/onderhoud/herkomst.ts`). Wie een instelling voor de eigenaar wijzigt, geeft `reden` mee. Ook de wachttijden zijn een keuze: na
+   elke server en op een stille server (`bijwerktijd.ts`), en tot bericht, opnieuw starten en vervangen (`src/onderhoud/grenzen.ts`).
 4. Servers van vóór deze functie (zonder updater) worden **vervangen** door een nieuwe server met de nieuwe versie.
 5. De eerste dataserver bewaart de nieuwe images ook in je eigen opslag (`images/…`), zodat nieuwe servers ook
    zonder de registry kunnen starten.
@@ -258,7 +310,7 @@ weggehaald als geen enkele rij het meer gebruikt.
 - **Mailreputatie.** Elke nieuwe server heeft een nieuw IP-adres. Bij Hetzner moet je poort 25 laten openzetten, en ook andere aanbieders blokkeren die vaak standaard. Gebruik daarom `SMTP_RELAY` (bijv. Scaleway TEM, Frans) voor uitgaande mail: dan maakt verhuizen niets uit voor je bezorging.
 - **DNS-01-certificaten** vereisen het Caddy-image uit `Dockerfile.caddy` (modules `caddy-dns/desec`, `caddy-dns/hetzner/v2`, `caddy-dns/scaleway`, `caddy-dns/ovh` en, voor de Eigen Cloud Dienst, `caddy-dns/acmedns`). Alleen met DNS bij Exoscale gebruikt Caddy HTTP-01 (zie PROVIDERS.md). Controleer of je Hetzner-zone al naar de Cloud-API is gemigreerd.
 - **deSEC** hanteert standaard een minimale TTL van 1 uur. Dat is geen probleem voor failover (die hangt niet van DNS af), alleen voor het toevoegen van nieuwe IP-adressen.
-- **Witness**: elke node die stemt maar geen data heeft volstaat, dus ook een Raspberry Pi thuis in Rotterdam (`kind: "witness"`, handmatig).
+- **Scheidsrechter**: elke server die stemt maar geen gegevens heeft volstaat, dus ook een kleine machine thuis (zie Eigen servers). Een Raspberry Pi kan nog niet.
 - **De aanbieder van een draaiende server** kan in theorie altijd bij het geheugen. Versleuteling beschermt je opslag, je back-ups en de perioden waarin alles slaapt.
 - **Tijd**: de nodes vergelijken tijdstempels (±60 s), dus NTP moet aan staan. Cloud-init installeert chrony.
 

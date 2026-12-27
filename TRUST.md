@@ -59,7 +59,7 @@ de server zonder hulp kan herstarten (`schijfslot` in `src/cluster/cloudinit.ts`
 map staan alleen het systeem, de programma's en de logboeken van Docker. Hetzner en OVHcloud: niet geregeld, dus niet versleuteld genoemd. De
 aanbieder kan in alle gevallen bij de sleutel; het helpt tegen diefstal van een schijf, niet tegen een inbraak op een draaiende server.
 
-**Quantumcomputers.** De cloud biedt voor TLS X25519MLKEM768 aan (Caddy vanaf 2.10, Node 22 met OpenSSL 3.5). Of beide kanten het ook gebruiken
+**Quantumcomputers.** De cloud biedt voor TLS X25519MLKEM768 aan (Caddy vanaf 2.10, Node 26 met OpenSSL 3.5). Of beide kanten het ook gebruiken
 verschilt; de cloud meet daarom zelf elk uur zijn eigen adres en zijn opslag en toont de uitkomst. Alles met AES-256 en een vaste sleutel hoeft niet
 te veranderen. Nog niet bestand: certificaten, passkeys en de handtekening van de app. Dat vervalsen kan pas als er zo'n computer is en maakt
 oude gegevens niet leesbaar.

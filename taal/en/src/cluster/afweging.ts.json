@@ -73,10 +73,10 @@
  "Allergoedkoopst": "Cheapest of all",
  "Van alles één: één server en één back-up. Dit is het goedkoopst, maar je loopt het meeste risico. Gaan die twee tegelijk stuk, dan ben je alles kwijt.": "One of everything: one server and one backup. This is the cheapest, but carries the most risk. If both fail at the same time, you lose everything.",
  "Eén server op de goedkoopste plek, en twee back-ups. Valt je server uit, dan ben je even offline en komt alles terug uit je back-up.": "One server in the cheapest place, and two backups. If your server fails, you are offline for a while and everything comes back from your backup.",
- "Je hebt één back-up gekoppeld. Wil je er twee, koppel er dan een bij in Beheer.": "You have connected one backup. If you want two, connect another one in the console.",
- "Je hebt nog geen back-up gekoppeld. Doe dat in Beheer.": "You haven't connected a backup yet. Do that in the console.",
  "Minder back-ups kan nu nog niet: geen enkele back-up is nagekeken en meteen helemaal te lezen.": "Fewer backups isn't possible yet: no backup has been checked and can be read in full right away.",
  "Je houdt twee back-ups.": "You keep two backups.",
  "Je houdt één back-up. Dat is goedkoper, maar raakt die kwijt, dan staat alles alleen nog op je server.": "You keep one backup. That is cheaper, but if it is lost, everything is only on your server.",
- "Je krijgt minder back-ups. Dat doet je cloud niet zonder dat jij het zegt.": "You get fewer backups. Your cloud won't do that without your say."
+ "Je krijgt minder back-ups. Dat doet je cloud niet zonder dat jij het zegt.": "You get fewer backups. Your cloud won't do that without your say.",
+ "Je hebt één back-up gekoppeld. Wil je er twee, koppel er dan een bij in Beheer, of op een eigen machine bij Eigen servers.": "You have linked one backup. If you want two, link another one in Manage, or on your own machine under Own servers.",
+ "Je hebt nog geen back-up gekoppeld. Doe dat in Beheer, of op een eigen machine bij Eigen servers.": "You haven't linked a backup yet. Do that in Manage, or on your own machine under Own servers."
 }

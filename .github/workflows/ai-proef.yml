@@ -38,4 +38,4 @@ jobs:
           print("https://huggingface.co/%s/resolve/%s/%s" % (m["repo"],m["commit"],m["bestand"])); print(m["sha256"]+"  m.gguf")' "${{ matrix.model }}" > gegevens.txt
           curl -fsSL --retry 12 --retry-all-errors --retry-delay 30 --retry-max-time 900 -C - -o m.gguf "$(head -1 gegevens.txt)" && tail -1 gegevens.txt | sha256sum -c -
       - name: Vragen stellen
-        run: docker run --rm --cpus=${{ matrix.kernen }} --memory=${{ matrix.geheugen }} --memory-swap=${{ matrix.geheugen }} --network none -v "$PWD:/w:ro" node:22-slim node /w/motor/proef.mjs /w/motor/${{ matrix.motor }} /w/m.gguf ${{ matrix.kernen }} ${{ matrix.extra }}
+        run: docker run --rm --cpus=${{ matrix.kernen }} --memory=${{ matrix.geheugen }} --memory-swap=${{ matrix.geheugen }} --network none -v "$PWD:/w:ro" node:26-slim node /w/motor/proef.mjs /w/motor/${{ matrix.motor }} /w/m.gguf ${{ matrix.kernen }} ${{ matrix.extra }}
