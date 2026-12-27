@@ -1,7 +1,7 @@
 /**
- * Check-in, CPAP en Slaappraat staan in de Kluis (web/kluis/gezond): alles wordt op het toestel versleuteld en de cloud kan er niet
- * bij. Hier staat alleen dat ze bestaan, en wanneer iemand een herinnering voor de check-in wil. Dus dagen en tijden, nooit een vraag
- * of antwoord. De melding zelf noemt daarom ook niets.
+ * Check-in staat in de Kluis (web/kluis/gezond): alles wordt op het toestel versleuteld en de cloud kan er niet bij. Hier staat alleen
+ * dat hij bestaat, en wanneer iemand een herinnering wil. Dus dagen en tijden, nooit een vraag of antwoord. De melding zelf noemt daarom
+ * ook niets.
  */
 import type { FastifyInstance } from "fastify";
 import { uid } from "../auth.js";
@@ -15,8 +15,6 @@ import { bak, beschermd, blocked, gebruikersMet, instellingen } from "./bak.js";
 
 const eigen = { voor: [], label: "prive", pakket: "persoonlijk", scherm: true } as const;
 registreerOnderdeel({ id: "checkin", naam: "Check-in", uitleg: "Elke dag in één tik hoe het gaat, en later terugkijken. Staat versleuteld in je Kluis.", icoon: "gezond", ...eigen });
-registreerOnderdeel({ id: "cpap", naam: "CPAP", uitleg: "Je nachten met het masker, ook uit een export van myAir. Staat versleuteld in je Kluis.", icoon: "maan", ...eigen });
-registreerOnderdeel({ id: "slaappraat", naam: "Slaappraat", uitleg: "Neemt 's nachts alleen op als je iets zegt. Het scherm moet aan blijven. Staat versleuteld in je Kluis.", icoon: "geluid", ...eigen });
 registreerSoort({ id: "checkin.moment", onderdeel: "persoonlijk", deel: "checkin", naam: "Tijd voor je check-in", uitleg: "Op de tijden die je in de Kluis koos.", standaard: { belang: "gewoon" }, direct: true });
 
 /** dagen: 1 = maandag tot 7 = zondag, of maanddag: 1 tot 31 (31 is in een korte maand de laatste dag). */
