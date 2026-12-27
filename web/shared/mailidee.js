@@ -25,6 +25,13 @@ const VRAAG_EN = /\b(?:could you|can you|would you|will you|please (?:send|let|c
 const NIET = /geannuleerd|afgezegd|gaat niet door|niet door(?:gaan)?(?!\p{L})|openingstijd|geopend|bereikbaar|spreekuur|afwezig|cancel+ed|opening hours|office hours|out of office|available (?:from|between)|(?<!\p{L})(?:was|waren|gisteren|yesterday|afgelopen|vorige)(?!\p{L})/iu;
 const VRIJBLIJVEND = /(?<!\p{L})(?:hoe gaat het|kun je dat vinden|would you believe)(?!\p{L})/iu;
 
+/** Een adres waar geen mens achter zit. */
+export const isAutomaat = (adres) => /^(?:no-?reply|do-?not-?reply|noreply|mailer-daemon|postmaster|notifications?|nieuwsbrief|newsletter)[@+._-]/i.test(String(adres ?? ""));
+const AAN_JOU = /(?<!\p{L})(?:je|jij|jou|jouw|jullie|u|uw|we|wij|ons|you|your|we|us)(?!\p{L})/iu;
+const GROET = /(?<!\p{L})(?:hoe gaat het|alles goed|how are (?:you|things)|how(?:'s| is) it going)(?!\p{L})/iu;
+/** Wacht iemand met deze zin op een antwoord? Met `aanJou` alleen als hij je ook aanspreekt: "Op zoek naar korting?" is reclame. */
+export const isVraag = (zin, aanJou = false) => (/\?["')\s]*$/.test(zin) || VRAAG_NL.test(zin) || VRAAG_EN.test(zin)) && !GROET.test(zin) && !VRIJBLIJVEND.test(zin) && (!aanJou || AAN_JOU.test(zin));
+
 const kaleTitel = (onderwerp) => String(onderwerp ?? "").replace(/^(?:\s*(?:re|fw|fwd|aw|antw|tr)\s*:\s*)+/i, "").replace(/\s+/g, " ").trim().slice(0, 200);
 /** Een dag of tijd die in het onderwerp staat, hoort niet nog eens in de titel. */
 function titelVan(onderwerp, naam, soort) {
