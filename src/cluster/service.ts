@@ -10,6 +10,7 @@ import {
 } from "./changelog.js";
 import { keysFor, writeClusterConfig, type ClusterConfig, type Keys, type Member, type Policy } from "./config.js";
 import { haalIn } from "./inhalen.js";
+import { Zoektocht, telling } from "./kwijt.js";
 import { snapshotNodig, listChain, prune, storedUpTo } from "./backup.js";
 import { makeStore, type ObjectStore, type StoreConfig } from "./stores.js";
 import { RaftNode, type DataLog } from "./raft.js";
@@ -84,6 +85,7 @@ export class ClusterService {
   timers: Record<string, number> = {};
   private looping = false;
   fetchQueue = new Set<string>();
+  zoektocht = new Zoektocht();
   /** Bestanden die expres niet op deze server staan (verdelen.ts), en hoe alles nu verdeeld is. */
   readonly elders: Elders;
   verdeling: VerdeelStand | null = null;
@@ -615,13 +617,17 @@ export class ClusterService {
     return (this.db!.prepare("SELECT COUNT(*) AS n FROM blob_queue").get() as { n: number }).n;
   }
 
+  /** Bestanden die nergens meer te vinden zijn (kwijt.ts). */
+  kwijt() { return this.db ? this.zoektocht.lijst(this.db, (rel) => bestanden.isReferenced(this, rel)) : []; }
+
   recoveryInfo() {
+    const kwijt = this.kwijt();
     const pending = this.db!.prepare("SELECT COUNT(*) AS count, MIN(added) AS oldest FROM blob_queue").get() as { count: number; oldest: number | null };
     const drill = this.db!.prepare("SELECT ts,level,data FROM cluster_events WHERE kind='drill' ORDER BY id DESC LIMIT 1").get() as { ts: number; level: string; data: string | null } | undefined;
     let results: { store: string; ok: boolean; seq: number | null; lastTs: number | null; durationMs: number | null; checked: number | null; missing: number | null; damaged: number | null }[] = [];
     try { results = JSON.parse(drill?.data ?? "[]").map((r: any) => ({ store: r.store, ok: !!r.ok, seq: r.seq ?? null, lastTs: r.lastTs ?? null, durationMs: r.durationMs ?? null, checked: r.blobs?.checked ?? null, missing: r.blobs?.missing ?? null, damaged: r.blobs?.damaged ?? null })); } catch { /* older events have no proof */ }
     const successful = this.db!.prepare("SELECT MAX(ts) AS ts FROM cluster_events WHERE kind='drill' AND level='info'").get() as { ts: number | null };
-    return { pendingBlobs: pending.count, oldestPendingAt: pending.oldest, lastSuccessfulRestoreAt: successful.ts,
+    return { kwijt: kwijt.length ? { aantal: kwijt.length, wat: telling(kwijt) } : null, pendingBlobs: pending.count, oldestPendingAt: pending.oldest, lastSuccessfulRestoreAt: successful.ts,
       verifiedAt: drill?.ts ?? null, verified: drill?.level === "info" && results.length > 0 && results.every((r) => r.checked !== null), results,
       stores: this.stores.map((s) => ({ name: s.name, contiguousSeq: this.storeProgress.get(s.name) ?? null, lag: this.storeProgress.has(s.name) ? Math.max(0, lastSeq(this.db!) - this.storeProgress.get(s.name)!) : null })) };
   }
@@ -728,7 +734,9 @@ export class ClusterService {
         };
       }
       case "nodeInfo":
-        return { ...updates.localNodeInfo(), mist: this.fetchQueue.size + (this.gezien ? 0 : 1) };
+        return { ...updates.localNodeInfo(), mist: this.fetchQueue.size + (this.gezien ? 0 : 1), kwijt: this.kwijt().length };
+      case "kwijt":
+        return { lijst: this.kwijt() };
       case "applyUpdate": {
         // Van de leider (berichten zijn versleuteld en ondertekend met de clustersleutel).
         updates.writeUpdateRequest({ id: String(m.id), app: String(m.app), caddy: (m.caddy as string) ?? null, version: String(m.version), saveApp: (m.saveApp as string) ?? null, saveCaddy: (m.saveCaddy as string) ?? null });

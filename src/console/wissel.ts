@@ -28,6 +28,7 @@ import { ScalewayProvider } from "../cluster/adapters/scaleway.js";
 import { UpCloudProvider } from "../cluster/adapters/upcloud.js";
 import { UpCloudOpslag } from "../cluster/adapters/upcloud-opslag.js";
 import { getAdapter } from "../cluster/adapters.js";
+import type { Kwijt } from "../cluster/kwijt.js";
 import type { HoofdStand } from "../cluster/reserve.js";
 import { adminProof, BACKUP_ROUTE, prepareStore, provisionFirstNode, readManifest, saveAdminCopy } from "../cluster/admin.js";
 import { makeStore, type StoreConfig } from "../cluster/stores.js";
@@ -125,7 +126,9 @@ export async function wissel(actie: Actie, o: Opties): Promise<Uitkomst | null> 
         gezondheid.unshift(`reserve: /healthz geeft ${pagina}, webserver ${await webserver(reserveIp, host) ? "antwoordt" : "antwoordt niet"}, clusterpoort ${await met.leeft(`http://${reserveIp}:${c.clusterPort}`)}`);
         // Ruimte en wat hij nog moet ophalen: dat weet alleen de reserve zelf; zijn webadres geeft het antwoord van de leider.
         const eigen = await rpc<NodeInfo>(keysFor(c).cluster, `http://${reserveIp}:${c.clusterPort}`, { type: "nodeInfo" }, 5000).catch(() => null);
-        gezondheid.unshift(`reserve meet zelf: ${JSON.stringify({ ruimte: eigen?.ruimte, mist: eigen?.mist })}`);
+        gezondheid.unshift(`reserve meet zelf: ${JSON.stringify({ ruimte: eigen?.ruimte, mist: eigen?.mist, kwijt: eigen?.kwijt })}`);
+        const kwijt = await rpc<{ lijst?: Kwijt[] }>(keysFor(c).cluster, `http://${oudIp}:${c.clusterPort}`, { type: "kwijt" }, 10_000).catch(() => null);
+        for (const k of kwijt?.lijst ?? []) gezondheid.push(`kwijt: ${JSON.stringify(k)}`);
         const scwReserve = actief.find((n) => n !== hoofd && n.kind === "data" && n.provider === "scaleway");
         if (scwReserve && !(await leeft(reserveIp))) gezondheid.unshift(...await Promise.all([
           poorten(reserveIp, [22, 25, 80, 443, 993, c.clusterPort, 9]).then((p) => `reserve poorten: ${p}`),

@@ -108,6 +108,8 @@
  "Je koos in je profiel voor één back-up. Raakt die kwijt, dan staat alles alleen nog op je server.": "You chose one backup in your profile. If it is lost, everything is only on your server.",
  "Het proefdraaien van versie {0} is gestopt: {1}. Je cloud draait gewoon door op de vorige versie.": "The trial run of version {0} was stopped: {1}. Your cloud keeps running on the previous version.",
  "Versie {0} draait proef op {1}, tot {2}. Daarna is {3} aan de beurt": "Version {0} is doing a trial run on {1}, until {2}. After that it is {3}'s turn",
+ "Bestanden die je cloud niet meer kan vinden": "Files your cloud can no longer find",
+ "Op geen enkele server en in geen enkele back-up: {0}. Je cloud blijft zoeken. Gooi geen oude schijf of oude server weg voordat dit is opgelost.": "On none of your servers and in none of your backups: {0}. Your cloud keeps looking. Do not discard an old disk or old server until this is solved.",
  "Teruggaan naar versie {0} is gestopt, want de back-up vooraf lukte niet. Bij Servers kan het ook zonder.": "Going back to version {0} was stopped, because the backup beforehand failed. Under Servers you can also do it without one.",
  "Deze server draait los. Zet in Beheer opslag klaar, dan krijg je vanzelf back-ups en werkt de tijdmachine.": "This server runs on its own. Set up storage in Management; you then get automatic backups and the time machine works."
 }

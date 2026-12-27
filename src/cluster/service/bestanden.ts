@@ -137,6 +137,9 @@ export async function fetchSome(cluster: ClusterService) {
   // Een volle reserve kan niets overnemen: dan blijft de rest in de opslag tot er plek is (schijfwacht.ts).
   if (schijfVol(cluster.dataDir)) { cluster.fetchPause = Date.now() + 60_000; return; }
   const batch = [...cluster.fetchQueue].slice(0, 8);
+  // Verwijst er niets meer naar (intussen weggegooid), dan hoeft het ook niet meer.
+  const weg = batch.filter((rel) => !isReferenced(cluster, rel));
+  if (weg.length) { for (const rel of weg) { cluster.fetchQueue.delete(rel); cluster.zoektocht.gevonden(rel); } return; }
   const ok = await Promise.all(batch.map(async (rel) => {
     const got = await cluster.fetchBlob(rel);
     cluster.fetchQueue.delete(rel);
@@ -165,7 +168,7 @@ export function fetchBlob(cluster: ClusterService, rel: string): Promise<boolean
 
 export async function doFetchBlob(cluster: ClusterService, rel: string): Promise<boolean> {
   const abs = path.join(cluster.dataDir, rel);
-  if (await pakUit(abs)) return true;
+  if (await pakUit(abs)) { cluster.zoektocht.gevonden(rel); return true; }
   fs.mkdirSync(path.dirname(abs), { recursive: true });
   const tmp = `${abs}.${crypto.randomBytes(4).toString("hex")}.part`;
   const sources: (() => Promise<NodeJS.ReadableStream | null>)[] = [];
@@ -179,11 +182,13 @@ export async function doFetchBlob(cluster: ClusterService, rel: string): Promise
   }
   // De werkopslag eerst: een back-up kan in het archief staan.
   for (const s of [...cluster.stores].sort((a, b) => Number(a.purpose === "backup") - Number(b.purpose === "backup"))) sources.push(() => s.get(`blobs/${rel}`));
-  let archief = false;
+  let archief = false, onzeker = !cluster.stores.length, stuk = false;
   for (const src of sources) {
+    let open = false;
     try {
       const stream = await src();
       if (!stream) continue;
+      open = true;
       const hash = crypto.createHash("sha256");
       const out = fs.createWriteStream(tmp);
       const dec = new DecryptStream(cluster.keys.blobs!);
@@ -194,14 +199,18 @@ export async function doFetchBlob(cluster: ClusterService, rel: string): Promise
       const fd = fs.openSync(tmp, "r"); try { fs.fsyncSync(fd); } finally { fs.closeSync(fd); }
       fs.renameSync(tmp, abs);
       const directory = fs.openSync(path.dirname(abs), "r"); try { fs.fsyncSync(directory); } finally { fs.closeSync(directory); }
+      cluster.zoektocht.gevonden(rel);
       return true;
     } catch (e) {
       archief ||= e instanceof InArchief;
+      // Een opslag die niet antwoordt of een volle schijf zegt niets over het bestand; iets wat er wel is maar niet te lezen, is beschadigd.
+      if (!open || /^(E[A-Z]+$|UND_)/.test((e as NodeJS.ErrnoException).code ?? "")) onzeker = true; else stuk = true;
       fs.rmSync(tmp, { force: true });
     }
   }
   if (archief && cluster.due(`archief:${rel}`, 12 * 3600e3) && await vraagUitArchief(cluster, rel) && cluster.due("archiefMelding", 3600e3) && cluster.raft.isLeader())
     cluster.event("store", "Bestanden worden uit het archief gehaald. Dat kan een paar uur duren.", "warn");
+  if (!onzeker) cluster.zoektocht.nergens(rel, stuk ? "beschadigd" : "nergens");
   return false;
 }
 
