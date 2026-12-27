@@ -8,7 +8,7 @@ test("op de achtergrond: zien wat er loopt, één taak een uur stilzetten, metee
   const root = page.locator('.settings-sec[data-sec="achtergrond"]'), dlg = page.locator("#achtergrondDlg"), rij = (id: string) => root.locator(`[data-taak=${id}]`);
 
   // Tegen de echte server: niets te doen, en stilzetten blijft bewaard.
-  await page.goto("/#instellingen/mijncloud"); await page.locator('.settings-sec:not([hidden]) a[href="#instellingen/achtergrond"]').click();
+  await page.goto("/#instellingen/onderhoud"); await page.locator('.settings-sec:not([hidden]) a[href="#instellingen/achtergrond"]').click();
   await expect(root).toContainText("Er loopt nu niets"); await root.locator("summary", { hasText: "Klaar" }).click(); await rij("inpakken").click();
   await dlg.getByRole("button", { name: "Een uur" }).click(); await expect(dlg).toBeHidden(); await expect(rij("inpakken")).toContainText("Stilgezet tot"); await page.reload(); await expect(rij("inpakken")).toContainText("Stilgezet tot");
   await rij("inpakken").click(); await dlg.getByRole("button", { name: "Verder laten gaan" }).click(); await expect(root).toContainText("Er loopt nu niets");

@@ -40,7 +40,7 @@ Kies daarna *Actions → Mijn cloud → Run workflow*:
   de reserve al je bestanden heeft en je domein ook naar de reserve wijst.
 - **pasje-aan**: laat je cloud het tijdelijke pasje van GitHub accepteren. Daarna gaan **status**, **bijwerken**, **reserve-herstarten**, **reserve-vervangen**, **reserve-schone-schijf** en **hoofd-schone-schijf** zonder wachtwoord: GitHub geeft
   elke taak een ondertekend bewijs dat een paar minuten geldig is, en je cloud controleert dat het van deze workflow op `main` komt. Meer dan dit
-  kan er niet mee, en je cloud kijkt zelf of het nodig en veilig is en houdt zich aan je keuze bij Onderhoud. Uitzetten doe je in de app bij Mijn cloud, Onderhoud.
+  kan er niet mee, en je cloud kijkt zelf of het nodig en veilig is en houdt zich aan je keuze bij Onderhoud. Uitzetten doe je in de app bij Mijn cloud, Onderhoud en back-ups, Onderhoud.
 - **noodsleutel-aan**: laat `NOODSLEUTEL` je back-ups openen in plaats van `CLOUD_WACHTWOORD`, zie [Noodsleutel](#noodsleutel).
 - **hoofd-bijwerken**: zet de nieuwste versie op alleen je hoofdcloud. Voor als de reserve stil ligt en je cloud daarom wacht met bijwerken.
   Er komt eerst een verse volledige back-up. Je cloud is een paar minuten weg; komt de nieuwe versie niet gezond op, dan gaat de vorige terug.
