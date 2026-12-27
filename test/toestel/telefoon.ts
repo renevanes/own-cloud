@@ -224,8 +224,10 @@ await step("Contacten: van de cloud naar de telefoon", async () => {
   await phoneSection("Contacten"); await flag("contacts").click({ force: true });
   await tap(/^allow$/i);
   await until("contact op de telefoon", () => rows("content://com.android.contacts/raw_contacts", "display_name:account_type", "account_type='nl.eigencloud.app' AND deleted=0").some((r) => r.includes("Anna Wolk")));
-  need(rows("content://com.android.contacts/data", "data1:mimetype", "account_type='nl.eigencloud.app'").length >= 3, "mailadres of nummer ontbreekt");
-  need(rows("content://com.android.contacts/data", "mimetype", "account_type='nl.eigencloud.app' AND mimetype='vnd.android.cursor.item/photo'").length === 1, "de foto ontbreekt");
+  // Vanaf Android 17 staat het account niet meer bij de gegevens zelf, alleen nog bij het contact.
+  const anna = /_id=(\d+)/.exec(rows("content://com.android.contacts/raw_contacts", "_id:display_name", "account_type='nl.eigencloud.app' AND deleted=0").find((r) => r.includes("Anna Wolk"))!)![1];
+  need(rows("content://com.android.contacts/data", "data1:mimetype", `raw_contact_id=${anna}`).length >= 3, "mailadres of nummer ontbreekt");
+  need(rows("content://com.android.contacts/data", "mimetype", `raw_contact_id=${anna} AND mimetype='vnd.android.cursor.item/photo'`).length === 1, "de foto ontbreekt");
 });
 
 await step("Contacten: nieuw contact maken in de contacten-app zelf", async () => {
@@ -566,6 +568,27 @@ await step("Sessie ingetrokken: de app logt zelf weer in", async () => {
 });
 
 voor(3);
+await step("Voorlezen gaat door met het scherm uit", async () => {
+  await page.evaluate(() => { const w = window as any; w.__stem = []; addEventListener("eigenphone", (e: any) => { if (e.detail?.type === "voorlezen") w.__stem.push(e.detail); }); });
+  const lees = (id: number) => page.evaluate((id) => {
+    const p = (window as any).EigenPhone; p.voorlezen(JSON.stringify({ id, taal: "en", zinnen: Array.from({ length: 30 }, (_, i) => `This is sentence number ${i} of the test.`) }));
+    p.speler(JSON.stringify({ titel: "Proefboek", sub: "Hoofdstuk", speelt: true }));
+  }, id);
+  const gezegd = (id: number) => page.evaluate((id) => (window as any).__stem.filter((x: any) => x.id === id).map((x: any) => x.wat), id) as Promise<string[]>;
+  sh("logcat -c"); await lees(1);
+  const eerste = await until("de stem begint", async () => { const g = await gezegd(1); return g.length ? g : null; }, 60_000);
+  if (eerste[0] === "stem") { console.log("::warning::dit toestel heeft geen eigen stem; voorlezen is niet geprobeerd"); return; }
+  need(eerste[0] === "zin", "voorlezen begon niet: " + eerste);
+  await thuis(); sh("input keyevent KEYCODE_SLEEP"); await sleep(5000);
+  try {
+    // Het volgende hoofdstuk begint terwijl het scherm uit is: juist dan weigert Android 17 geluid als het niet goed is aangemeld.
+    await lees(2); await until("volgend hoofdstuk met het scherm uit", async () => { const g = await gezegd(2); need(!g.includes("fout"), "Android weigerde het geluid"); return g.includes("zin"); }, 30_000);
+    const geweigerd = adb("logcat", "-d").split("\n").filter((l) => /AudioHardening/.test(l) && l.includes(PKG));
+    need(!geweigerd.length, "Android hield geluid tegen: " + geweigerd.slice(0, 3).join(" / "));
+  } finally { sh("input keyevent KEYCODE_WAKEUP"); await sleep(500); sh("input keyevent 82"); await page.evaluate(() => { const p = (window as any).EigenPhone; p.voorlezen("{}"); p.speler("{}"); }); }
+});
+
+voor(3);
 await step("Assistent op de telefoon: model ophalen, controleren en antwoorden", async () => {
   const ai = () => within(page.evaluate(() => JSON.parse((window as any).EigenPhone.aiInfo())), 15_000, "assistent");
   const eerst = await ai(); need(eerst.kan, `kan niet: ${eerst.reden}`);
@@ -619,6 +642,12 @@ await step("Twee clouds: allebei bijgewerkt, elk met zijn eigen gegevens, wissel
 
     await meer(); await page.locator("#wisselDlg a", { hasText: "Cloud toevoegen" }).click();
     await page.locator("#haveCloud").click(); await page.locator("#connect input[name=address]").fill(adres); await page.locator("#connect button").click();
+    // Dit adres hoort bij het thuisnetwerk: vanaf Android 17 eerst onze uitleg en dan de vraag van Android. Nee zeggen is een duidelijke melding, en daarna kan het alsnog.
+    if (Number(sh("getprop ro.build.version.sdk")) >= 37) {
+      await tap(/^Niet nu$/i);
+      await page.locator("#connect .msg", { hasText: "thuisnetwerk" }).waitFor(); shot("thuisnetwerk-nee");
+      await page.locator("#connect button").click(); await tap(/^Verder$/i); shot("thuisnetwerk-vraag"); await tap(/^allow$/i);
+    }
     await page.locator("#password").fill(wachtwoord); await page.locator("#loginForm button.primary").click(); await page.locator("#app").waitFor();
     need((await info()).cloud === adres && (await clouds()).length === 2, "niet erbij gezet: " + JSON.stringify(await clouds()));
     need(!(await info()).backup.photos && !(await info()).calendar.on, "de tweede cloud nam keuzes van de eerste over");

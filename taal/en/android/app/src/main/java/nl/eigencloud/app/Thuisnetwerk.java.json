@@ -1,0 +1,6 @@
+{
+  "Je cloud staat in je thuisnetwerk en de app mag daar niet bij. Sta bij de instellingen van je telefoon voor Eigen Cloud apparaten in de buurt toe.": "Your cloud is on your home network and the app isn't allowed to reach it. In your phone's settings, allow Eigen Cloud to access nearby devices.",
+  "Je cloud staat in je thuisnetwerk": "Your cloud is on your home network",
+  "Android vraagt zo of Eigen Cloud apparaten in de buurt mag vinden. De app gebruikt dat alleen om je eigen cloud te bereiken.": "Android will now ask if Eigen Cloud may find nearby devices. The app only uses this to reach your own cloud.",
+  "Instellingen openen": "Open settings"
+}

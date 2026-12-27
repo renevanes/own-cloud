@@ -31,6 +31,7 @@ jobs:
   toestel:
     runs-on: ubuntu-24.04
     timeout-minutes: 30
+    env: { SYSTEEM: "system-images;android-37.0;google_apis_ps16k;x86_64" }
     # Drie toestellen naast elkaar, elk met een deel van de proef (test/toestel/telefoon.ts).
     strategy:
       fail-fast: false
@@ -45,7 +46,11 @@ jobs:
         with: { gradle-version: "9.9.4" }
       - run: npm ci || npm ci   # één keer opnieuw als het netwerk hapert
       - name: Android SDK en systeem
-        run: yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platforms;android-37.0" "build-tools;36.0.0" "platform-tools" "emulator" "system-images;android-36;google_apis;x86_64" > /dev/null
+        # De hulpprogramma's van GitHub (12.0) kennen "37.0" niet en maken dan een kapot toestel; daarom versie 22 ernaast.
+        run: |
+          yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "cmdline-tools;22.0" > /dev/null
+          SDKM="$ANDROID_HOME/cmdline-tools/22.0/bin/sdkmanager"; "$SDKM" --list 2>/dev/null | grep -o 'system-images;android-37[^ ]*x86_64' | sort -u || true
+          yes | "$SDKM" "platforms;android-37.0" "build-tools;36.0.0" "platform-tools" "emulator" "$SYSTEEM" > /dev/null
       - name: Toestel starten
         run: |
           echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
@@ -54,7 +59,7 @@ jobs:
           # avdmanager en de emulator zoeken anders op verschillende plekken (~/.config/.android en ~/.android).
           export ANDROID_AVD_HOME="$HOME/.android/avd"; mkdir -p "$ANDROID_AVD_HOME" toestel-uitvoer
           for i in $(seq 20); do [ -w /dev/kvm ] && break; sleep 0.5; done; ls -l /dev/kvm; df -h "$HOME" | tail -1
-          echo no | "$ANDROID_HOME/cmdline-tools/latest/bin/avdmanager" create avd -n proef -k "system-images;android-36;google_apis;x86_64" -d pixel_6
+          echo no | "$ANDROID_HOME/cmdline-tools/22.0/bin/avdmanager" create avd -n proef -k "$SYSTEEM" -d pixel_6
           nohup "$ANDROID_HOME/emulator/emulator" -avd proef -no-window -no-audio -no-boot-anim -no-snapshot -gpu swiftshader_indirect -memory 4096 -cores 4 > toestel-uitvoer/emulator.log 2>&1 &
           EMU=$!; sleep 15
           kill -0 "$EMU" || { echo "::error::De emulator stopte meteen"; tail -40 toestel-uitvoer/emulator.log; exit 1; }
