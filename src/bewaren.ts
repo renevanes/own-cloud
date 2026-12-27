@@ -7,9 +7,9 @@ import { registreerInstelling } from "./beleid/lijst.js";
 
 const langst = (a: number, b: number) => Math.max(a, b), kortst = (a: number, b: number) => Math.min(a, b), DAG = 864e5;
 
-registreerInstelling({ id: "oude-versies", naam: "Hoe lang oude versies van een bestand blijven", uitleg: "Zo haal je terug wat er eerst in een bestand stond. Is je ruimte bijna op, dan gaan de oudste eerder weg.",
+registreerInstelling({ id: "oude-versies", naam: "Hoe lang oude versies blijven", uitleg: "Zo haal je terug wat er eerst in een bestand of notitie stond. Is je ruimte bijna op, dan gaan de oudste eerder weg.",
   soort: "getal", vak: "bewaren", standaard: 30, strengst: langst, keuzes: [[30, "30 dagen"], [60, "60 dagen"], [90, "90 dagen"], [180, "Een half jaar"], [365, "Een jaar"]] });
-registreerInstelling({ id: "oude-versies-aantal", naam: "Hoeveel oude versies per bestand", uitleg: "Meer dan dit, dan gaat de oudste weg.",
+registreerInstelling({ id: "oude-versies-aantal", naam: "Hoeveel oude versies per bestand of notitie", uitleg: "Meer dan dit, dan gaat de oudste weg.",
   soort: "getal", vak: "bewaren", standaard: 50, strengst: langst, keuzes: [[50, "50 versies"], [100, "100 versies"], [200, "200 versies"]] });
 registreerInstelling({ id: "meldingen-bewaren", naam: "Hoe lang meldingen in de lijst blijven", uitleg: "Daarna verdwijnen ze vanzelf. Alleen de melding, niet waar hij over gaat.",
   soort: "getal", vak: "bewaren", standaard: 30, strengst: langst, keuzes: [[30, "30 dagen"], [60, "60 dagen"], [90, "90 dagen"], [180, "Een half jaar"], [365, "Een jaar"]] });

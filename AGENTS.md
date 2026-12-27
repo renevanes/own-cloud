@@ -67,7 +67,7 @@ Lijsten waar iedereen iets aan toevoegt, ontstaan uit de bestanden zelf. Werk er
 - **Onderdeel van de webapp**: één bestand in `web/features/` met onderaan `export const onderdeel = { maak, instellingen }`
   (uitleg in `web/features/index.js`). Het staat dan vanzelf in de app als `features.<bestandsnaam>`; `index.js` hoeft niet mee.
 - **Vanzelf verversen**: laat een scherm gegevens uit een tabel zien, zet die tabel dan in `src/stand.ts` en het scherm in
-  `web/features/verversen.js` (met een functie `ververs` in je onderdeel). Maak geen eigen timer. Loopt er iets op de achtergrond (mail ophalen,
+  `web/features/verversen.js` (met een functie `ververs` in je onderdeel). Maak geen eigen timer: over de open lijn (`src/lijn`) hoort de app meteen dat er iets veranderde. Loopt er iets op de achtergrond (mail ophalen,
   een back-up), meld je scherm of venster dan aan met `houdBij` (uitleg in `verversen.js`): dan loopt de stand vanzelf mee en komt de
   verversknop erbij. Sla de tussenstand op de server ook tijdens het werk op, niet pas aan het eind.
 - **Zoeken in instellingen**: elke kop, keuze en knop op een scherm staat vanzelf in de zoekbalk en bij de assistent (`src/wegwijzer` leest de

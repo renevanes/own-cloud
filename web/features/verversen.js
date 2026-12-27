@@ -1,6 +1,6 @@
 import { melding } from "./melding.js";
 
-const ELKE = 10_000, EVEN = 2_000, SNEL = 3_000;
+const ELKE = 10_000, EVEN = 2_000, SNEL = 3_000, MET_LIJN = 60_000, NET = 5_000;
 /** Per scherm: van welke onderdelen het iets laat zien (src/stand.ts). Verandert daar iets, dan haalt het scherm het opnieuw op. */
 const SCHERMEN = {
   vandaag: ["mail", "agenda", "taken", "notities", "fotos", "thuis", "papieren"], mail: ["mail"], agenda: ["agenda", "taken"], fotos: ["fotos"], bestanden: ["bestanden"],
@@ -10,14 +10,15 @@ const SCHERMEN = {
 const DEEL = { contacten: "contacts", deel: "uitbreidingen" }; // het onderdeel heet anders dan het scherm
 
 /**
- * Houdt het scherm dat je ziet vanzelf bij: elke tien seconden één klein verzoek of er iets veranderd is, en alleen dan de
- * gegevens zelf. Ook meteen als je de app weer opent, van scherm wisselt of weer verbinding hebt. De knop haalt alles direct op.
+ * Houdt het scherm dat je ziet vanzelf bij: over de open lijn (lijn.js) hoort de app meteen dat er iets veranderde, en alleen dan haalt het scherm
+ * de gegevens op. Zonder lijn vraagt de app het elke tien seconden. Ook meteen als je de app weer opent, van scherm wisselt of weer verbinding hebt.
+ * De knop haalt alles direct op.
  */
 export function createVerversen({ api, ververs }, delen) {
   const knoppen = [...document.querySelectorAll("[data-ververs]")];
   /** gezien = de stand waarbij elk scherm voor het laatst is opgehaald. */
   const gezien = {};
-  let stand = null, tab = null, bezig = null, straks, aangeraakt = 0, vinger = false;
+  let stand = null, tab = null, bezig = null, straks, aangeraakt = 0, vinger = false, gevraagd = 0;
 
   const doe = (naam) => (ververs[naam] ?? delen[DEEL[naam] ?? naam].ververs)();
   const nu = (naam) => stand && SCHERMEN[naam].map((o) => stand[o]).join();
@@ -29,9 +30,9 @@ export function createVerversen({ api, ververs }, delen) {
   for (const soort of ["pointerup", "pointercancel"]) addEventListener(soort, () => { vinger = false; aangeraakt = Date.now(); }, { capture: true, passive: true });
   addEventListener("keydown", () => { aangeraakt = Date.now(); }, { capture: true, passive: true });
 
-  async function haalStand() {
-    const vorige = stand;
-    stand = await api("/api/stand");
+  async function haalStand() { await neem(await api("/api/stand")); gevraagd = Date.now(); delen.lijn.start(); }
+  async function neem(nieuw) {
+    const vorige = stand; stand = nieuw;
     if (vorige && vorige.meldingen !== stand.meldingen) delen.meldingen.aantal();
     // Op een ander toestel anders ingedeeld: opnieuw tekenen met de nieuwe indeling.
     if (vorige && vorige.omgevingen !== stand.omgevingen) { await delen.omgevingen.laad(); delen.postvakken.teken(); for (const k of Object.keys(gezien)) gezien[k] = null; }
@@ -48,6 +49,9 @@ export function createVerversen({ api, ververs }, delen) {
     if (!zichtbaar()) return;
     return bezig ??= (async () => { try { if (vraag) await haalStand(); await bij(); } catch { /* straks weer */ } })().finally(() => { bezig = null; });
   }
+
+  /** Er veranderde iets. Deed je net zelf iets, dan staat dat er al: dan pas bij de volgende ronde kijken. */
+  delen.lijn.bij("stand", async (nieuw) => { try { await bezig; await neem(nieuw); gevraagd = Date.now(); if (Date.now() - aangeraakt > NET) kijk(false); } catch { /* straks weer */ } });
 
   // ───────── Werk dat loopt (houdBij) ─────────
   /** Elk scherm of venster met iets wat even duurt: `waar` zegt of je het ziet, `haal` haalt de stand op. */
@@ -87,7 +91,7 @@ export function createVerversen({ api, ververs }, delen) {
   }
   knoppen.forEach((k) => (k.onclick = zelf));
 
-  setInterval(kijk, ELKE); setInterval(volgRonde, SNEL);
+  setInterval(() => kijk(!delen.lijn.id() || Date.now() - gevraagd >= MET_LIJN), ELKE); setInterval(volgRonde, SNEL);
   document.addEventListener("visibilitychange", () => { kijk(); volgRonde(true); });
   addEventListener("online", () => { kijk(); volgRonde(true); });
   navigator.serviceWorker?.addEventListener("message", (e) => { if (["melding", "bijgewerkt"].includes(e.data?.type)) kijk(); });

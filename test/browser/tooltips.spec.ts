@@ -23,7 +23,7 @@ test("elk icoon zonder tekst heeft uitleg, op elk scherm", async ({ page, contex
   await Promise.all(Array.from({ length: 4 }, async () => {
     const p = await context.newPage(); await p.goto("/#vandaag"); await expect(p.locator("#app")).toBeVisible();
     for (let s; (s = rij.shift()); ) {
-      await p.evaluate((h) => { location.hash = h; }, s); await p.waitForLoadState("networkidle"); await p.waitForTimeout(150);
+      await p.evaluate((h) => { location.hash = h; }, s); await p.waitForTimeout(400); // de open lijn blijft openstaan, dus "geen verkeer meer" komt nooit
       await p.evaluate(() => { for (const d of document.querySelectorAll("details")) d.open = true; });
       for (const x of await p.evaluate(zonderUitleg)) fout.push(`#${s}: ${x}`);
       for (const knop of VENSTERS[s] ?? []) {

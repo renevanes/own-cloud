@@ -30,7 +30,8 @@ export function installOperations(app: FastifyInstance) {
   app.addHook("preHandler", async (req, reply) => {
     if (!["POST", "PUT", "PATCH", "DELETE"].includes(req.method) || !req.url.startsWith("/api/") || req.isMultipart()) return;
     // De kluis (en de back-ups van andere apps) mag elk verzoek zelf herhalen, en een wachtwoord of bewijs hoort niet in een hash in de database.
-    if (/^\/api\/(?:kluis|appbackups)(?:\/|\?|$)/.test(req.url)) return;
+    // Samen typen herhaalt zelf wat niet aankwam, en elk stukje apart onthouden zou de database vullen.
+    if (/^\/api\/(?:kluis|appbackups|samen)(?:\/|\?|$)/.test(req.url)) return;
     // Antwoorden met een geheim (sessie, app-wachtwoord, deellink, uitnodiging) mogen niet in de database terechtkomen; vragen aan de assistent ook niet.
     if (/^\/api\/(?:login|logout|invite|security|settings\/password|assistent|inloggen|oidc|gasten|nabestaanden|gezin\/schermen|verbonden|koppelingen|meekijken|sleutels|seintjes|apps|v1|users(?:\/veel|\/\d+\/reset|(?=\?|$))|(?:bestanden|albums)\/\d+\/(?:links|ontvangen)|klanten\/[\w-]+\/pagina)(?:\/|\?|$)/.test(req.url)) return;
     if (Buffer.isBuffer(req.body)) return;

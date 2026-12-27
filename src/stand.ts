@@ -4,7 +4,8 @@ import { requireAuth, uid } from "./auth.js";
 import { db } from "./db.js";
 
 /**
- * Is er iets nieuws? De webapp vraagt elke paar seconden /api/stand en haalt alleen opnieuw op wat veranderde.
+ * Is er iets nieuws? De webapp krijgt het over de open lijn (src/lijn) of vraagt anders elke paar seconden /api/stand, en haalt alleen opnieuw
+ * op wat veranderde.
  *
  * Elk onderdeel heeft per gebruiker een stand die verandert bij elke wijziging, van welk toestel of programma die ook komt
  * (de app, een mailprogramma, binnenkomende mail, een import). Tijdelijke triggers op deze databaseverbinding houden dat bij:
@@ -46,11 +47,14 @@ const GEDEELD: Partial<Record<Onderdeel, string>> = { agenda: "calendar", fotos:
 const start = crypto.randomBytes(6).toString("base64url");
 const standen = new Map<string, number>();
 let teller = 0, klaar = false;
+/** Meteen iets doen als er iets verandert (src/lijn, src/samen). Loopt midden in het schrijven: alleen onthouden dat het gebeurde, niet zelf lezen of schrijven. */
+const luisteraars: ((onderdeel: string, wie: number) => void)[] = [];
+export const bijStand = (f: (onderdeel: string, wie: number) => void) => void luisteraars.push(f);
 
 function installeer() {
   if (klaar) return;
   klaar = true;
-  db.function("_stand", (onderdeel: unknown, wie: unknown) => { if (wie !== null) standen.set(`${onderdeel}:${wie}`, ++teller); return null; });
+  db.function("_stand", (onderdeel: unknown, wie: unknown) => { if (wie !== null) { standen.set(`${onderdeel}:${wie}`, ++teller); for (const f of luisteraars) f(String(onderdeel), Number(wie)); } return null; });
   for (const [tabel, onderdeel, ...wie] of TABELLEN)
     for (const [wat, rij] of [["INSERT", "NEW"], ["UPDATE", "NEW"], ["DELETE", "OLD"]]) {
       const roep = wie.map((w) => `SELECT _stand(${onderdeel}, ${w.replace(/( FROM |$)/, ")$1")};`.replaceAll("{rij}", rij)).join(" ");

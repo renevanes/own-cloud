@@ -49,3 +49,14 @@
   #noteSearch { order: 10; } .files-head:has(> h2.dubbel) :is(#noteSearch, #noteWeergave) { order: 0; } .files-head:has(> h2.dubbel) #noteSearch { flex: 1 1 0; } #noteSort { display: none; }
 }
 @media (max-width: 560px) { #noteWeergave > span, #noteWeergave > .neer { display: none; } #noteWeergave > .ic:first-child { display: block; } }
+
+/* Samen typen (shared/meetypen.js): wie er meeleest, en in de tekst waar de ander staat. */
+#noteEditor { position: relative; }
+#noteMensen { display: flex; align-items: center; gap: 8px; margin: 0 2px 4px; font-size: 13px; color: var(--accent); overflow-wrap: anywhere; } #noteMensen[hidden] { display: none; }
+#noteMensen::before { content: ""; flex: none; width: 8px; height: 8px; border-radius: 50%; background: var(--accent); }
+.meetypen { position: absolute; overflow: hidden; pointer-events: none; }
+.meetypen > div { position: relative; box-sizing: border-box; width: 100%; color: transparent; white-space: pre-wrap; overflow-wrap: break-word; }
+.meetypen i { position: absolute; } .meetypen .keuze { background: var(--accent); opacity: .22; } .meetypen .cursor { width: 2px; background: var(--accent); }
+.meetypen b { position: absolute; bottom: 100%; left: 0; max-width: 160px; padding: 1px 6px; border-radius: 6px 6px 6px 0; background: var(--accent); color: var(--accent-ink); font: 600 11px/1.4 var(--font, inherit); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; text-indent: 0; }
+.meetypen b.onder { bottom: auto; top: 100%; border-radius: 0 6px 6px 6px; } .meetypen b.links { left: auto; right: 0; }
+.nv-tekst { max-height: 50vh; overflow: auto; padding: 12px; border: 1px solid var(--line); border-radius: var(--hoek-vak, 14px); white-space: pre-wrap; overflow-wrap: anywhere; line-height: 1.5; } .nv-tekst b { display: block; margin-bottom: 8px; }
