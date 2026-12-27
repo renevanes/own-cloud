@@ -34,5 +34,5 @@
  "{0}. Ook de oude server terugzetten lukte niet: {1}": "{0}. Putting the old server back also failed: {1}",
  "Deze server heeft geen losse schijf op dit adres": "This server has no separate disk at this address",
  "Het adres verhuisde niet mee": "The address did not move along",
- "De sleutel van je cloud mag je verbruik bij Scaleway niet lezen. Geef hem daar het recht BillingReadOnly.": "Your cloud's key may not read your usage at Scaleway. Give it the permission BillingReadOnly there."
+ "De sleutel van je cloud mag je verbruik bij Scaleway niet lezen. Maak daar bij IAM een policy voor deze sleutel, met BillingReadOnly voor je hele organisatie.": "Your cloud's key may not read your usage at Scaleway. Create a policy for this key there under IAM, with BillingReadOnly for your whole organisation."
 }

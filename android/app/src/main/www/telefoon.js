@@ -74,11 +74,16 @@
 
   // ── Navigatie ──
   var TITLES = { "": "Op deze telefoon", agenda: "Agenda op deze telefoon", fotos: "Foto's op deze telefoon", galerij: "Je foto's uit je cloud", opslag: "Opslag op deze telefoon" };
-  function view() { var h = location.hash.replace("#", ""); return TITLES[h] !== undefined ? h : ""; }
+  function view() {
+    var h = location.hash.replace("#", "");
+    if (h === "google") { tabNow.fotos = "google"; h = "fotos"; history.replaceState(history.state, "", "#fotos"); } // meteen bij Van Google
+    return TITLES[h] !== undefined ? h : "";
+  }
   function route() {
     var v = view();
     ["home", "agenda", "fotos", "galerij", "opslag"].forEach(function (n) { $("#v-" + n).hidden = (n === "home" ? "" : n) !== v; });
     $("#title").textContent = TITLES[v];
+    $("#los").hidden = true;
     if (v === "") renderHome();
     if (v === "agenda") renderAgenda();
     if (v === "fotos") renderFotos();
@@ -145,6 +150,7 @@
   function renderAgenda() {
     call("agenda.status").then(function (s) {
       ag.status = s;
+      $("#los").hidden = !s.cloud || view() !== "agenda";
       $("#agPerm").hidden = s.permitted;
       $("#agMain").hidden = !s.permitted;
       $("#agPermMsg").textContent = permMsg;
@@ -473,7 +479,7 @@
           '<div class="actions"><button class="btn primary" data-backup="all">Alles, ook wat er al op staat</button><button class="btn" data-backup="now">Alleen nieuwe foto\'s</button></div>';
       }
     }
-    h += '<p class="muted small">Google Foto\'s zelf kan deze app niet bijhouden: Google laat sinds 31 maart 2025 geen andere apps meer bij je hele fotobibliotheek (alleen nog bij foto\'s die je per keer kiest). Je oude foto\'s haal je daarom één keer over met Google Takeout, hieronder.</p>';
+    h += '<p class="muted small">Google Foto\'s zelf kan deze app niet bijhouden: Google laat sinds 31 maart 2025 geen andere apps meer bij je hele fotobibliotheek (alleen nog bij foto\'s die je per keer kiest). Je oude foto\'s haal je daarom één keer over met Google Takeout, bij Van Google.</p>';
     $("#fGallery").innerHTML = h;
   }
 
@@ -562,9 +568,9 @@
   }
 
   function renderCache(s) {
-    var c = s.cache, h = "<h2>Je foto's uit je cloud op deze telefoon</h2>";
+    var c = s.cache, h = "<h2>Foto's uit je cloud, ook zonder internet</h2>";
     if (!s.cloud) { $("#fCache").innerHTML = h + "<p>Verbind de app eerst met je cloud.</p>"; return; }
-    h += "<p>Bekijk je foto's uit je cloud, ook zonder internet: recente foto's helemaal, oudere als miniatuur. Een oudere foto haalt de app op zodra je hem opent.</p>" +
+    h += "<p>Recente foto's komen helemaal op je telefoon, oudere als miniatuur. Een oudere foto haalt de app op zodra je hem opent.</p>" +
       '<label class="check"><input type="checkbox" data-cache="on"' + (c.on ? " checked" : "") + "> <span>Foto's uit je cloud op deze telefoon zetten</span></label>";
     if (c.on) {
       var months = [[3, "3 maanden"], [6, "6 maanden"], [12, "12 maanden"], [24, "2 jaar"], [0, "geen (alleen miniaturen)"]];
@@ -619,7 +625,7 @@
       gal.total = p.total;
       var start = gal.items.length;
       gal.items = gal.items.concat(p.items);
-      $("#gInfo").textContent = p.total ? nf(p.total) + " foto's en video's in je cloud. Met een groen stipje: helemaal op de telefoon." : "Nog geen overzicht van je cloud. Zet Foto's uit je cloud aan bij Foto's op deze telefoon, en wacht even op wifi.";
+      $("#gInfo").textContent = p.total ? nf(p.total) + " foto's en video's in je cloud. Met een groen stipje: helemaal op de telefoon." : "Nog geen overzicht van je cloud. Zet het aan bij Foto's op deze telefoon, Offline, en wacht even op wifi.";
       var h = "", last = start ? monthOf(gal.items[start - 1].t) : "";
       p.items.forEach(function (it, i) {
         var m = monthOf(it.t);

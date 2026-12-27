@@ -58,7 +58,7 @@ function stappen(me: number): Stap[] {
   const s = lees(me).stil, rust = (Object.keys(RUST) as Rust[]).find((k) => (k === "altijd" ? !s.aan : s.aan && s.van === RUST[k].van && s.tot === RUST[k].tot && s.dagen.length === 7));
   metLagen("rust", { titel: "Balans tussen rust en bereikbaar", uitleg: "Wanneer wil je geen seintje? Wat dan binnenkomt, zie je daarna. Herinneringen gaan door.", icoon: "bel", naar: "meldingen" }, RUSTKEUZES, s.eigen ? rust ?? "eigen" : undefined);
   metLagen("startscherm", { titel: "Openen met", uitleg: "Dit scherm zie je als eerste.", icoon: "overzicht", naar: "indeling" }, STARTKEUZES, indelingVan(me).start);
-  erbij({ id: "uiterlijk", waar: "mij", titel: "Taal en uiterlijk", uitleg: "Licht of donker, tekstgrootte en taal, voor dit toestel.", icoon: "weergave", naar: "weergave" });
+  erbij({ id: "uiterlijk", waar: "mij", titel: "Taal en uiterlijk", uitleg: "Licht of donker, tekstgrootte en taal, voor dit apparaat.", icoon: "weergave", naar: "weergave" });
   if (hasExtraUsers()) metLagen("vrij-bezet", { titel: "Laten zien wanneer je bezet bent", uitleg: "Anderen in deze cloud zien dan de tijden, nooit wat er in je agenda staat.", icoon: "agenda", naar: "samenplannen" }, [[true, "Ja, alleen de tijden"], [false, "Nee"]]);
   const stap = heeftTweedeStap(me), moet = !stap && regels.eisen.nodig(me);
   erbij({ id: "tweede-stap", waar: "mij", titel: "Veilig inloggen", uitleg: "Met een tweede stap is alleen je wachtwoord niet genoeg.", icoon: "beveiligd", naar: "beveiliging", nu: stap ? "De tweede stap staat aan" : moet ? "De tweede stap is hier verplicht" : "De tweede stap staat uit", ...(stap ? {} : { uit: true }) }, stap, false, moet);

@@ -25,7 +25,7 @@ test("later lezen: bewaren, lezen, bladwijzers overnemen en zonder internet verd
   await rij.click(); await expect(page.locator(".nieuws-tekst p").first()).toBeVisible(); await expect(page.locator(".nieuws-bericht h2")).toHaveText("Soep");
   await page.locator('[data-doe="meer"]').click(); await page.getByRole("button", { name: "Weggooien" }).click(); await page.getByRole("button", { name: "Ongedaan maken" }).click(); await naar("bladwijzers"); await page.locator('[data-map=""]').click(); await expect(rij).toHaveCount(2);
   // Op dit toestel, en dan zonder internet: lezen, zoeken en afvinken.
-  await page.locator(".ds-tandwiel").click(); await page.locator("[name=mee]").check(); await expect(page.getByText("staat nu ook op dit toestel")).toBeVisible(); await page.locator("#later-lezenDlg [data-close]").click(); await page.waitForTimeout(500);
+  await page.locator(".ds-tandwiel").click(); await page.locator("[name=mee]").check(); await expect(page.getByText("staat nu ook op dit apparaat")).toBeVisible(); await page.locator("#later-lezenDlg [data-close]").click(); await page.waitForTimeout(500);
   await page.context().setOffline(true); await naar(""); await expect(page.getByText("Geen verbinding. Dit zijn")).toBeVisible(); await expect(rij).toHaveCount(2); await foto("zonder-internet");
   await rij.first().click(); await expect(page.locator(".nieuws-tekst p")).toHaveCount(60); await page.locator('[data-doe="klaar"]').first().click(); await expect(rij).toHaveCount(1);
   // Ook als je de app zonder verbinding opnieuw opent.

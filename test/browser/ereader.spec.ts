@@ -42,7 +42,7 @@ test("e-reader: boek toevoegen, bladeren, markeren, zoeken, voorlezen en verder 
   await page.getByRole("button", { name: "Boek sluiten" }).click(); await expect(page.locator(".boek")).toHaveCount(0); await expect(page.locator("[data-boek] small")).toContainText("%");
   await page.locator("[data-boek]").click(); await expect(page.locator(".boek-tekst h2")).toHaveText("Hoofdstuk 2"); await page.getByRole("button", { name: "Boek sluiten" }).click();
   // Op dit toestel bewaren: ook zonder internet open.
-  await page.locator(".boek-meer").click(); await page.getByRole("button", { name: "Op dit toestel bewaren" }).click(); await expect(page.getByText("ook zonder internet lezen")).toBeVisible();
+  await page.locator(".boek-meer").click(); await page.getByRole("button", { name: "Op dit apparaat bewaren" }).click(); await expect(page.getByText("ook zonder internet lezen")).toBeVisible();
   await page.context().setOffline(true); await page.evaluate(() => { location.hash = "deel/ereader/"; }); await page.locator("[data-boek]").click(); await expect(page.locator(".boek-tekst h2")).toHaveText("Hoofdstuk 2"); await tik(20); await page.waitForTimeout(1500); await page.getByRole("button", { name: "Boek sluiten" }).click(); await expect(page.getByText("Geen verbinding. Dit zijn")).toBeVisible(); await page.context().setOffline(false);
   expect(await page.evaluate(() => (window as any).kwaad)).toBeUndefined(); expect(naarBuiten).toEqual([]); expect(fouten).toEqual([]);
 });

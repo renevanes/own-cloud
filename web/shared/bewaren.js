@@ -25,7 +25,7 @@ export function bewaarplek(naam, o) {
     if (bezig.has(a.id)) return;
     const stop = new AbortController(); bezig.set(a.id, { stop, deel: 0 });
     try {
-      const { quota = Infinity, usage = 0 } = await navigator.storage?.estimate?.() ?? {}; if (a.grootte && quota - usage < a.grootte * 1.2) throw new Error("Er is te weinig ruimte vrij op dit toestel.");
+      const { quota = Infinity, usage = 0 } = await navigator.storage?.estimate?.() ?? {}; if (a.grootte && quota - usage < a.grootte * 1.2) throw new Error("Er is te weinig ruimte vrij op dit apparaat.");
       navigator.storage?.persist?.().catch(() => {}); await klaarzetten();
       const r = await fetch(o.haal(a), { signal: stop.signal });
       if (!r.ok) throw new Error((await r.json().catch(() => ({}))).error ?? "Bewaren lukt nu niet.");
