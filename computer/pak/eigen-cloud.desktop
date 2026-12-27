@@ -1,0 +1,10 @@
+[Desktop Entry]
+Type=Application
+Name=Eigen Cloud
+Comment=Houdt mappen op je computer gelijk met je eigen cloud
+Comment[en]=Keeps folders on your computer in sync with your own cloud
+Exec=eigen-cloud
+Icon=eigen-cloud
+Terminal=false
+Categories=Network;FileTransfer;
+Keywords=cloud;bestanden;mappen;sync;
