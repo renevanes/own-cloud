@@ -28,13 +28,14 @@
 @media (max-width: 900px) { .contacts.bewerken .contact-dubbel { display: none; } }
 /* Op een breed scherm staat de lijst naast het formulier. */
 @media (min-width: 901px) {
-  #tab-contacten:not([hidden]) { display: grid; grid-template-columns: minmax(300px, 460px) minmax(0, 1fr); grid-template-rows: auto auto auto auto auto auto 1fr; column-gap: 40px; align-content: start; }
+  #tab-contacten:not([hidden]) { display: grid; grid-template-columns: minmax(300px, 460px) minmax(0, 1fr); grid-template-rows: auto auto auto auto auto auto auto 1fr; column-gap: 40px; align-content: start; }
   #tab-contacten > #contactInvites, #tab-contacten > h2, #tab-contacten > .muted { grid-column: 1 / -1; }
-  #tab-contacten > #contactForm { grid-column: 1; grid-row: 4 / span 4; align-content: start; }
+  #tab-contacten > #contactForm { grid-column: 1; grid-row: 4 / span 5; align-content: start; }
   #tab-contacten > #contactMessage { grid-column: 2; grid-row: 4; margin: 0; }
   #tab-contacten > .contact-dubbel { grid-column: 2; grid-row: 5; margin: 0; }
-  #tab-contacten > #contactGroepen { grid-column: 2; grid-row: 6; margin: 0; align-self: start; }
-  #tab-contacten > #contactList { grid-column: 2; grid-row: 7; margin: 0; }
+  #tab-contacten > .contact-bar { grid-column: 2; grid-row: 6; }
+  #tab-contacten > #contactGroepen { grid-column: 2; grid-row: 7; margin: 10px 0 0; align-self: start; }
+  #tab-contacten > .contact-vak { grid-column: 2; grid-row: 8; margin: 10px 0 0; }
 }
 #contactGroepen[hidden], .contacts.bewerken > #contactGroepen { display: none; }
 #contactGroepen [aria-pressed=true] { background: var(--accent-soft); border-color: var(--accent); color: var(--accent); }
@@ -46,10 +47,70 @@
 .contact-foto { display: flex; align-items: center; gap: 10px; }
 .contact-foto [data-foto-weg] { color: var(--muted); }
 .contact-foto .ava { width: 64px; height: 64px; font-size: 24px; }
-#contactList [data-edit] { display: grid; grid-template-columns: 38px minmax(0, 1fr); column-gap: 12px; align-items: center; text-align: left; }
-#contactList [data-edit] .ava { grid-row: 1 / span 2; }
-#contactList [data-edit] > :is(b, small) { grid-column: 2; }
-#contactList [data-edit] > b:has(+ small:empty) { grid-row: 1 / span 2; }
+/* De lijst zoals je hem koos (features/contactrijen.js), met de letters ernaast (features/contactletters.js). */
+.contact-vak { display: flex; align-items: flex-start; gap: 6px; min-width: 0; }
+.contact-vak > #contactList { flex: 1; min-width: 0; }
+.contact-bar a.btn { flex: none; color: inherit; text-decoration: none; }
+.contact-rijen .feature-list { margin: 0; }
+.contact-rijen h3 { margin: 0; padding: 8px 0 2px; font-size: 13px; line-height: 20px; font-weight: 600; color: var(--accent); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.contact-rijen .feature-list [data-edit] { display: grid; grid-template-columns: var(--rond, 38px) minmax(0, 1fr); column-gap: 12px; align-items: center; text-align: left; min-width: 0; overflow-wrap: anywhere; }
+.contact-rijen [data-edit] .ava { grid-row: 1 / span 2; width: var(--rond, 38px); height: var(--rond, 38px); }
+.contact-rijen [data-edit] > :is(b, small) { grid-column: 2; }
+.contact-rijen [data-edit] > b:has(+ small:empty) { grid-row: 1 / span 2; }
+.contact-rijen a.icoonknop { color: var(--accent); }
+.contact-rijen.zonder-rondje .feature-list [data-edit] { grid-template-columns: minmax(0, 1fr); }
+.contact-rijen.zonder-rondje [data-edit] > :is(b, small) { grid-column: 1; }
+/* Een groot adresboek: wat niet in beeld is, tekent de browser pas als je erheen schuift. */
+.contact-rijen.veel li { content-visibility: auto; contain-intrinsic-block-size: auto 62px; }
+.contact-rijen.veel.compact li { contain-intrinsic-block-size: auto 48px; }
+.contact-rijen.veel.tegels li { contain-intrinsic-block-size: auto 112px; }
+.contact-rijen.veel.tegels.compact li { contain-intrinsic-block-size: auto 86px; }
+/* Een letter staat vooraan naast de eerste, zodat hij geen regel kost, en blijft in beeld zolang je langs die letter schuift. */
+.contact-rijen.met-letter section { display: grid; grid-template-columns: 20px minmax(0, 1fr); column-gap: 4px; align-items: start; }
+.contact-rijen.met-letter h3 { position: sticky; top: 0; padding: 34px 0 0; font-size: 15px; }
+.contact-rijen.compact { --rond: 30px; }
+.contact-rijen.compact .feature-list li { padding: 1px 0; }
+.contact-rijen.compact .feature-list [data-edit] { padding: 3px 0; min-height: 40px; }
+.contact-rijen.compact .ava { font-size: 13px; }
+.contact-rijen.compact small { margin-top: 0; }
+.contact-rijen.compact.met-letter h3 { padding-top: 14px; }
+.contact-rijen.tegels { --rond: 52px; }
+.contact-rijen.tegels.met-letter h3 { padding-top: 24px; }
+.contact-rijen.tegels .feature-list { display: grid; grid-template-columns: repeat(auto-fill, minmax(96px, 1fr)); gap: 6px; }
+.contact-rijen.tegels .feature-list li { padding: 0; border: 0; min-width: 0; }
+.contact-rijen.tegels .feature-list [data-edit] { grid-template-columns: minmax(0, 1fr); justify-items: center; align-content: start; row-gap: 3px; height: 112px; padding: 8px 4px; text-align: center; }
+.contact-rijen.tegels [data-edit] > :is(.ava, b, small) { grid-column: 1; grid-row: auto; }
+.contact-rijen.tegels .ava { font-size: 20px; }
+.contact-rijen.tegels :is(b, small) { max-width: 100%; margin: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.contact-rijen.tegels b { font-size: 14px; }
+.contact-rijen.tegels.compact { --rond: 36px; }
+.contact-rijen.tegels.compact .feature-list [data-edit] { height: 86px; padding: 6px 2px; }
+.contact-rijen.tegels.compact .ava { font-size: 15px; }
+.contact-letters { --hoog: min(calc(var(--n) * 24px), calc(100dvh - var(--rest, 380px))); position: sticky; top: 0; flex: none; display: flex; flex-direction: column; width: 26px; height: var(--hoog); touch-action: none; user-select: none; -webkit-user-select: none; cursor: pointer; }
+.contact-letters[hidden] { display: none; }
+.contact-letters button { flex: 1 1 0; min-height: 0; width: 100%; padding: 0; border: 0; border-radius: 6px; background: none; color: var(--muted); font-size: 11.5px; font-weight: 600; line-height: 1; }
+.contact-letters button:hover, .contact-letters [aria-current] { color: var(--accent); }
+.contact-letters [aria-current] { background: var(--accent-soft); }
+.contact-letter-groot { position: absolute; right: 44px; top: 50%; width: 72px; height: 72px; margin-top: -36px; display: grid; place-items: center; border-radius: 50%; background: var(--accent); color: var(--accent-ink); font-size: 32px; font-weight: 600; pointer-events: none; }
+.contact-letter-groot[hidden] { display: none; }
+.contact-voorbeeld { max-width: 460px; margin: 4px 0; }
+.contact-voorbeeld section:last-child li:last-child { border-bottom: 0; }
+@media (max-width: 900px) {
+  .contact-bar a.btn { width: 42px; padding: 0; justify-content: center; }
+  .contact-bar a.btn span { display: none; }
+  .contact-vak { margin: 4px 0; }
+  .contact-letters { --rest: 310px; }
+  .contact-rijen.veel.ruim.lijst li { contain-intrinsic-block-size: auto 58px; }
+  .contact-rijen.ruim.met-letter h3 { padding-top: 22px; }
+  .contact-voorbeeld .feature-list li { padding: 4px 0; }
+  .contact-voorbeeld .feature-list [data-edit] { padding: 6px 0; }
+  /* Bladeren naast het icoon van de assistent, niet eronder. */
+  .contact-pager { gap: 6px; } .contact-pager .ghost { padding-inline: 12px; } .contact-pager span { text-align: center; }
+  .ai-zweef .contact-pager { padding-right: 60px; }
+  .ai-zweef #tab-contacten.tab:not(.bewerken):has(.contact-pager:not([hidden]))::after { display: none; }
+}
+/* Op een heel smal scherm is er naast het icoon geen plaats voor het nummer van de bladzijde. */
+@media (max-width: 345px) { .ai-zweef .contact-pager span { display: none; } }
 
 /* Welke accounts op de telefoon meedoen (features/telefooncontacten.js) */
 .bronnen { list-style: none; margin: 0; padding: 0; display: grid; }

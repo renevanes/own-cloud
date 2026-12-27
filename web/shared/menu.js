@@ -166,6 +166,11 @@ export const MENU = {
     { sec: "telefoon", deel: "Agenda", naam: "In de agenda-app van je telefoon", icoon: "telefoon", ook: true },
     { sec: "weergave", naam: "Klok en eerste dag van de week", icoon: "klok", ook: true },
   ] },
+  contactkeuzes: { naam: "Instellingen van Contacten", tab: "contacten", regels: [
+    { sec: "contactgedrag", naam: "Hoe Contacten werkt", sub: "Volgorde, letters en wat je ziet", icoon: "instellingen" },
+    { sec: "bijhouden", naam: "Contacten van Google en andere diensten", sub: "Nieuwe komen vanzelf mee", icoon: "ververs", ook: true },
+    { sec: "telefoon", deel: "Contacten", naam: "In de contacten-app van je telefoon", icoon: "telefoon", ook: true },
+  ] },
   fotokeuzes: { naam: "Instellingen van Foto's", tab: "fotos", regels: [
     { sec: "telefoon", deel: "Foto's en video's", naam: "Foto's van je telefoon", sub: "Vanzelf in je cloud zetten", icoon: "telefoon", ook: true },
     { sec: "fotozoeken", naam: "Foto's zoeken op inhoud", sub: "Zoeken op wat je op een foto ziet", icoon: "zoek" },
