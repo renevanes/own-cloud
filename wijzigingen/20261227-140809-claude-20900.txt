@@ -1,0 +1,2 @@
+Foto's krijgen de juiste tijd. Foto's uit de browser en van je telefoon stonden vaak een of twee uur te laat, omdat je cloud de tijdzone niet meetelde
+Foto's die al verkeerd stonden zet je cloud vanzelf recht. Datums die je zelf koos blijven staan. Bij Foto's, tandwiel, Tijd van foto's zie je wat er veranderde en kun je de oude tijden terugzetten

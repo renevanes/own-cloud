@@ -20,6 +20,7 @@ import { bestandenTeHalen, gauw, LATEN } from "./gdrive/index.js";
 import { gmailConfig, kickGmail, readStatus } from "./gmail/sync.js";
 import { bronnen, kickKopie, stand } from "./mail/kopie.js";
 import { opnamesInRij } from "./persoonlijk/uitschrijven/index.js";
+import { fototijdTeDoen } from "./photos/fototijd.js";
 import { fotosTeZien } from "./photos/inhoud/index.js";
 import { snelInpakken } from "./opslag/inpakken.js";
 
@@ -41,6 +42,7 @@ const NOG: Record<Taak, () => number | null | undefined> = {
     ? tel("SELECT COUNT(*) FROM photos p JOIN face_users u ON u.user_id = p.user_id AND u.enabled = 1 WHERE p.deleted_at IS NULL AND p.is_video = 0 AND NOT EXISTS (SELECT 1 FROM face_scans s WHERE s.photo_id = p.id)") : null),
   fotoinhoud: fotosTeZien,
   kleinefotos: () => undefined,
+  fototijd: fototijdTeDoen,
   notities: notitiesTeLezen,
   uitschrijven: opnamesInRij,
   inpakken: () => undefined,

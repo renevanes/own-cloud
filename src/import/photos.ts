@@ -69,7 +69,7 @@ export class FotoGegevens {
     const m = this.map(path.dirname(rel)), ts = Number(j.photoTakenTime?.timestamp), meta: PhotoMeta = {};
     // De naam van een map is ingekort en zonder leestekens; de echte naam van het album staat in metadata.json.
     if (!j.photoTakenTime) { if (typeof j.title === "string" && j.title.trim() && /^meta/i.test(path.basename(rel))) m.album = j.title.trim(); return; }
-    if (ts > 0) meta.takenAt = ts * 1000;
+    if (ts > 0) { meta.takenAt = ts * 1000; meta.google = true; }
     const geo = j.geoData?.latitude ? j.geoData : j.geoDataExif;
     if (geo?.latitude && geo?.longitude) { meta.lat = geo.latitude; meta.lon = geo.longitude; }
     if (j.description) meta.description = j.description;

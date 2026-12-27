@@ -8,7 +8,9 @@ import { blobWritten, relData } from "../blobs.js";
 import { boundedWork, fsyncFile, reserveSpace } from "../work.js";
 import { getUser, removeUnreferencedFiles } from "../users.js";
 import { ALLEEN_BEELD, mini } from "./beeld.js";
-import { leesExif } from "./exif.js";
+import { STANDAARD } from "../calendar/tijdzone.js";
+import { lees } from "../meldingen/instellingen.js";
+import { fotoVelden, opnameUit } from "./opnametijd.js";
 
 /** Wat een scherm van een foto nodig heeft, voor elke lijst met foto's. */
 export const LIST_COLS = "id, filename, mime, width, height, taken_at, lat, lon, camera, description, is_video, is_favorite, (thumb_path IS NOT NULL) AS has_thumb, (SELECT b.gewijzigd FROM foto_bewerkingen b WHERE b.photo_id = photos.id) AS bewerkt";
@@ -35,8 +37,7 @@ export function isMediaFile(name: string) {
 export const isVideoFile = (name: string) => VIDEO_EXT.has(path.extname(name).toLowerCase());
 /** De opnamedatum die in de foto zelf staat, als die er is. */
 export async function exifDatum(file: string): Promise<number | undefined> {
-  const e = isVideoFile(file) ? undefined : await leesExif(file, ["DateTimeOriginal", "CreateDate"]), d = e?.DateTimeOriginal ?? e?.CreateDate;
-  return d instanceof Date && !isNaN(d.getTime()) ? d.getTime() : undefined;
+  return isVideoFile(file) ? undefined : opnameUit(await fotoVelden(file), STANDAARD)?.moment;
 }
 
 async function sha256File(file: string): Promise<string> {
@@ -69,6 +70,7 @@ async function makeThumb(src: string, dest: string, isVideo: boolean): Promise<{
 export interface PhotoMeta {
   filename?: string;
   takenAt?: number;      // overschrijft EXIF (bijv. uit Google Takeout-JSON)
+  google?: boolean;      // takenAt komt van Google
   lat?: number; lon?: number;
   description?: string;
   favorite?: boolean;
@@ -102,12 +104,10 @@ export async function addPhotoFromFile(src: string, meta: PhotoMeta = {}, opts: 
   const release = opts.reserved ? () => {} : reserveSpace(userId, fs.statSync(src).size);
   try {
 
-  let exif: Record<string, unknown> | undefined;
-  // Breedte- en lengtegraad rekent exifr uit de GPS-velden uit; die moeten dus zelf ook in de lijst staan.
-  if (!isVideo) exif = await leesExif(src, { gps: true, pick: ["DateTimeOriginal", "CreateDate", "Make", "Model", "GPSLatitude", "GPSLatitudeRef", "GPSLongitude", "GPSLongitudeRef", "OffsetTimeOriginal"] });
-
-  const exifDate = (exif?.DateTimeOriginal ?? exif?.CreateDate) as Date | undefined;
-  const takenAt = meta.takenAt ?? (exifDate instanceof Date && !isNaN(exifDate.getTime()) ? exifDate.getTime() : fs.statSync(src).mtimeMs);
+  const exif = isVideo ? undefined : await fotoVelden(src), opname = opnameUit(exif, lees(userId).tz, meta);
+  // Noemt Google precies de klok van de camera, dan wist het de tijdzone ook niet.
+  const gezegd = meta.google && meta.takenAt === opname?.klok ? undefined : meta.takenAt;
+  const takenAt = gezegd ?? opname?.moment ?? fs.statSync(src).mtimeMs;
   const d = new Date(takenAt);
   const rel = path.join(String(d.getUTCFullYear()), String(d.getUTCMonth() + 1).padStart(2, "0"), sha + ext);
   const dest = path.join(paths.photoOriginals, rel);

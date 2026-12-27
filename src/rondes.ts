@@ -39,6 +39,7 @@ import { meldRonde } from "./meldingen/rondes.js";
 import { nabestaandenRonde } from "./nabestaanden/index.js";
 import { startInpakken } from "./opslag/inpakken.js";
 import { drainFaces } from "./photos/faces/index.js";
+import { drainFototijd, fototijdKlaar } from "./photos/fototijd.js";
 import { drainMedia } from "./photos/tools.js";
 import { seintjesRonde } from "./platform/seintjes.js";
 import { installSeintjes } from "./platform/veranderd.js";
@@ -64,6 +65,7 @@ export function vasteRondes(app: FastifyInstance) {
   elke(app, 10 * SEC, "scans", () => zwaarRonde("scans", () => drainScans()));
   elke(app, 10 * SEC, "documenten", () => zwaarRonde("documenten", () => drainDocumenten()));
   elke(app, 10 * SEC, "gezichtsherkenning", () => zwaarRonde("gezichten", () => drainFaces()));
+  elke(app, 10 * SEC, "tijd van foto's", () => { if (!fototijdKlaar()) return zwaarRonde("fototijd", () => drainFototijd()); });
   elke(app, 15 * SEC, "meldingen", () => meldRonde());
   elke(app, 15 * SEC, "erbij in iets gedeelds", () => erbijRonde());
   elke(app, 15 * SEC, "einde van delen", () => eindeRonde());

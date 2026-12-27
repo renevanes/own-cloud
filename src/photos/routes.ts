@@ -15,6 +15,7 @@ import { bewerkRoutes } from "./bewerken.js";
 import { herinneringRoutes } from "./herinneringen.js";
 import { samenRoutes } from "./samen.js";
 import { datumRoutes, zetFotoDatum } from "./datum.js";
+import { fototijdRoutes } from "./fototijd.js";
 import { fotosVoor, gebiedVan, plaatsRoutes } from "./plaatsen.js";
 import { inOmgevingSql, metOmgeving, omgevingenBlocked, plaatsNieuw, plekVan, zetPlek } from "../omgevingen/index.js";
 import { accessiblePhoto, resourceAccess, resourceOwner } from "../delen/toegang.js";
@@ -27,7 +28,7 @@ interface PhotoRow { id: number; path: string; thumb_path: string | null; mime: 
 
 export function photoRoutes(app: FastifyInstance) {
   app.addHook("preHandler", requireAuth);
-  bewerkRoutes(app); samenRoutes(app); datumRoutes(app);
+  bewerkRoutes(app); samenRoutes(app); datumRoutes(app); fototijdRoutes(app);
   void app.register(async (s) => plaatsRoutes(s)); void app.register(async (s) => herinneringRoutes(s));
 
   /** Tijdlijn, nieuwste eerst. Pagineren met ?before=<taken_at>&beforeId=<id>. */

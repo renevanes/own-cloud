@@ -16,6 +16,7 @@ const TAAK = {
   gezichten: { naam: "Gezichten herkennen", uitleg: "Zet foto's van dezelfde persoon bij elkaar. Dit gebeurt op je eigen server.", icoon: "personen" },
   fotoinhoud: { naam: "Foto's bekijken", uitleg: "Zo kun je zoeken op wat er op een foto staat. Dit gebeurt op je eigen server.", icoon: "foto" },
   kleinefotos: { naam: "Kleine foto's maken", uitleg: "Voor het overzicht bij Foto's, zodat dat snel opent.", icoon: "foto" },
+  fototijd: { naam: "Tijd van foto's nakijken", uitleg: "Zet foto's recht die een of twee uur te laat stonden. Een datum die je zelf koos blijft staan.", icoon: "klok", naar: ["fototijd", "Tijd van foto's"] },
   notities: { naam: "Notities doorzoekbaar maken", uitleg: "Zo vind je een notitie ook als je andere woorden gebruikt.", icoon: "notitie" },
   uitschrijven: { naam: "Opnames uitschrijven", uitleg: "Maakt van een gesprek tekst, op je eigen server.", icoon: "microfoon" },
   inpakken: { naam: "Opslag opruimen", uitleg: "Slaat bestanden zuiniger op. Er gaat niets weg.", icoon: "opslag", naar: ["opslaggebruik", "Opslag"] },

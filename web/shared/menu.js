@@ -169,6 +169,7 @@ export const MENU = {
   fotokeuzes: { naam: "Instellingen van Foto's", tab: "fotos", regels: [
     { sec: "telefoon", deel: "Foto's en video's", naam: "Foto's van je telefoon", sub: "Vanzelf in je cloud zetten", icoon: "telefoon", ook: true },
     { sec: "fotozoeken", naam: "Foto's zoeken op inhoud", sub: "Zoeken op wat je op een foto ziet", icoon: "zoek" },
+    { sec: "fototijd", naam: "Tijd van foto's", sub: "Hoe je cloud weet hoe laat het was", icoon: "klok" },
     { naar: "fotos", klik: "#facesButton", naam: "Personen", sub: "Gezichten herkennen", icoon: "personen" },
   ] },
   notitiekeuzes: { naam: "Instellingen van Notities", tab: "notities", regels: [
