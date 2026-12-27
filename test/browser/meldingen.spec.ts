@@ -21,7 +21,7 @@ test("de bel telt nieuwe meldingen, en een tik brengt je naar waar het over gaat
   await page.reload();
   await expect(page.locator("#belKnop .bel-aantal")).toHaveText("2");
   await page.locator("#belKnop").click();
-  await expect(page.locator("#meldingList li")).toHaveCount(2); await foto(page, "lijst");
+  await expect(page.locator("#meldingList .file-row")).toHaveCount(2); await foto(page, "lijst");
   await page.locator("#meldingList .file-row", { hasText: "Anna" }).click();
   await expect(page.locator('.settings-sec[data-sec="delen"]')).toBeVisible();
   await expect(page.locator("#belKnop .bel-aantal")).toHaveText("1");

@@ -1,4 +1,4 @@
-/* Wat je bij Mail zelf kiest (features/mailgedrag.js): het scherm (ook dat van Agenda en Contacten), en hoe de lijst er dan uitziet. */
+/* Wat je bij Mail zelf kiest (features/mailgedrag.js): het scherm (ook dat van Agenda en Contacten), en hoe de lijst er dan uitziet. De rest staat in mail.css. */
 :is([data-sec="mailgedrag"], [data-sec="agendagedrag"], [data-sec="contactgedrag"]) h3 { margin: 22px 0 10px; }
 :is([data-sec="mailgedrag"], [data-sec="agendagedrag"], [data-sec="contactgedrag"]) .form-msg:empty { display: none; }
 .messages.zonder-voorbeeld .snip { display: none; }

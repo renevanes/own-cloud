@@ -1,23 +1,37 @@
 import { icoon } from "/shared/iconen.js";
-import { datumTijd } from "/shared/weergave.js";
+import { datumTijd, tijd } from "/shared/weergave.js";
 import { phoneScreen } from "./fold.js";
 import { createLijstje } from "./lijstjes.js";
 import { melding } from "./melding.js";
+import { notitieRij, WEERGAVEN } from "./notitierijen.js";
 import { schermHoogte } from "/shared/schermhoogte.js";
+import { maakWeergavekiezer } from "/shared/weergavekiezer.js";
+import { weergaveVan } from "/shared/weergavevan.js";
 
 /** Notities (src/taken). Wat je typt wordt vanzelf bewaard. De open notitie staat in het adres: #notities/12. */
-export function createNotities({ api, esc, gezin, vandaag, samenvatten, omgevingen }) {
-  const $ = (s, el = document) => el.querySelector(s), tab = $("#tab-notities"), list = $("#noteList"), pager = $("#notePager"), zoek = $("#noteSearch"), state = $("#noteState"), titel = $("#noteTitle"), tekst = $("#noteText");
-  const st = { items: [], total: 0, page: 0, trash: false, days: 30 };
+export function createNotities({ api, esc, gezin, vandaag, samenvatten, omgevingen, gedrag }) {
+  const $ = (s, el = document) => el.querySelector(s), tab = $("#tab-notities"), list = $("#noteList"), pager = $("#notePager"), zoek = $("#noteSearch"), volgorde = $("#noteSort"), state = $("#noteState"), titel = $("#noteTitle"), tekst = $("#noteText");
+  const st = { items: [], total: 0, page: 0, trash: false, days: 30, sort: "" };
+  const beeld = weergaveVan({ id: "notities", weergaven: WEERGAVEN, standaard: "lijst", vast: () => gedrag().weergave() });
+  const kiezer = maakWeergavekiezer({ knop: $("#noteWeergave"), id: "noteWeergaveDlg", weergaven: WEERGAVEN, meer: { href: "#instellingen/notitiegedrag", tekst: "Hoe Notities werkt" } });
   /** De open notitie. basis = het moment van de versie waar je op verder schrijft; id null = nog niet bewaard. */
   let cur = null, turn = 0, wait, busy = null;
 
-  const perPage = () => (phoneScreen() ? Math.min(12, Math.max(4, Math.floor((schermHoogte() - 330) / 62))) : 100);
+  /** Op de telefoon zoveel als er op één scherm passen; een kaartje staat met zijn tweeën op een rij. */
+  const perPage = () => {
+    if (!phoneScreen()) return 100;
+    const vorm = beeld.nu(), hoogte = schermHoogte() - 280, rijen = (hoog, min, max) => Math.min(max, Math.max(min, Math.floor(hoogte / hoog)));
+    return vorm === "tegels" ? rijen(178, 2, 5) * Math.max(2, Math.floor((innerWidth - 18) / 158)) : vorm === "compact" ? rijen(45, 5, 16) : rijen(58, 4, 12);
+  };
   const go = (sub) => { location.hash = "#notities" + (sub ? "/" + sub : ""); };
   const day = (ms) => new Date(ms).toLocaleDateString("nl-NL", { day: "numeric", month: "short", ...(new Date(ms).getFullYear() === new Date().getFullYear() ? {} : { year: "numeric" }) });
 
+  /** In de lijst: van vandaag de tijd, anders de dag. */
+  const kort = (ms) => (new Date(ms).toDateString() === new Date().toDateString() ? tijd(ms) : day(ms));
+
   async function load() {
     const mine = ++turn, p = new URLSearchParams({ aantal: perPage(), vanaf: st.page * perPage() });
+    if (!st.trash && st.sort !== "gewijzigd") p.set("sorteer", st.sort);
     if (st.trash) p.set("prullenbak", "1"); if (zoek.value.trim()) p.set("q", zoek.value.trim());
     let r;
     try { r = await api("/api/notities?" + p); }
@@ -31,7 +45,8 @@ export function createNotities({ api, esc, gezin, vandaag, samenvatten, omgeving
     $("#notesTitle").textContent = st.trash ? "Prullenbak" : "Notities";
     $("#notesUp").hidden = !st.trash; $("#notesTrash").hidden = $("#notesNew").hidden = st.trash;
     $("#notesNote").hidden = !st.trash || !st.total; $("#notesNote").textContent = `Na ${st.days} dagen gaat het vanzelf definitief weg.`;
-    list.innerHTML = st.items.map((n) => `<li><button type="button" class="file-row${cur?.id === n.id ? " open" : ""}" data-id="${n.id}"><span class="grow"><b>${omgevingen().stipVan(n.omgeving)}${esc(n.titel || n.begin || "Lege notitie")}</b><small>${n.vast && !st.trash ? icoon("vast", "klein") : ""}${esc([day(st.trash ? n.weg : n.gewijzigd), n.eigenaar ? `Van ${n.eigenaar}` : n.gedeeld ? "Gedeeld" : "", n.titel ? n.begin : ""].filter(Boolean).join(" · "))}</small></span></button></li>`).join("")
+    const vorm = beeld.nu(), g = gedrag(); kiezer.toon(vorm); list.dataset.aanzicht = vorm; volgorde.value = st.sort; volgorde.hidden = st.trash;
+    list.innerHTML = st.items.map((n) => notitieRij(n, esc, { vorm, begin: g.is("begin", "ja"), wanneer: kort(st.trash ? n.weg : st.sort === "gemaakt" ? n.gemaakt ?? n.gewijzigd : n.gewijzigd), open: cur?.id === n.id, weg: st.trash, stip: omgevingen().stipVan(n.omgeving) })).join("")
       || `<li class="files-empty">${icoon(st.trash ? "prullenbak" : zoek.value ? "zoek" : "notitie")}${st.trash ? "De prullenbak is leeg." : zoek.value ? "Niets gevonden." : "Nog geen notities."}</li>`;
     const pages = Math.ceil(st.total / perPage());
     pager.hidden = pages < 2; $("span", pager).textContent = `${st.page + 1} van ${pages}`;
@@ -134,18 +149,23 @@ export function createNotities({ api, esc, gezin, vandaag, samenvatten, omgeving
   $("#notesUp").onclick = () => { st.trash = false; st.page = 0; if (cur) go(); load(); };
   pager.onclick = (e) => { const b = e.target.closest("[data-blad]"); if (b) { st.page += Number(b.dataset.blad); load(); } };
   list.onclick = (e) => { const b = e.target.closest("[data-id]"); if (b) go(b.dataset.id); };
+  $("#noteWeergave").onclick = () => kiezer.kies(beeld.nu(), (w) => { beeld.kies(w); st.page = 0; load(); });
+  volgorde.onchange = () => { st.sort = volgorde.value; st.page = 0; load(); };
   let typing; zoek.oninput = () => { clearTimeout(typing); typing = setTimeout(() => { st.page = 0; load(); }, 250); };
 
   return {
     async show(sub) {
+      st.sort ||= gedrag().alles().sorteer;
       await save(); // eerst bewaren waar je mee bezig was
       if (!sub) edit(null); else if (sub === "nieuw" ? cur?.id !== null || !cur : String(cur?.id) !== sub) await open(sub);
       gezin().refresh(); await load();
     },
     leave: () => save(),
+    /** Na een wijziging bij Hoe Notities werkt. */
+    keuze(w) { if ("sorteer" in w) st.sort = w.sorteer ?? "gewijzigd"; if ("weergave" in w) beeld.opnieuw(); st.page = 0; },
     ververs,
   };
 }
 
 /** Hoe dit onderdeel in de app komt: zie index.js. */
-export const onderdeel = { maak: (c, delen) => createNotities({ ...c, gezin: () => delen.gezin, vandaag: () => delen.vandaag, samenvatten: () => delen.samenvatten, omgevingen: () => delen.omgevingen }) };
+export const onderdeel = { maak: (c, delen) => createNotities({ ...c, gezin: () => delen.gezin, vandaag: () => delen.vandaag, samenvatten: () => delen.samenvatten, omgevingen: () => delen.omgevingen, gedrag: () => delen.notitiegedrag }) };

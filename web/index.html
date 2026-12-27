@@ -26,9 +26,13 @@
   <link rel="stylesheet" href="shared/praten.css">
   <link rel="stylesheet" href="shared/lezen.css">
   <link rel="stylesheet" href="shared/mailgedrag.css">
+  <link rel="stylesheet" href="shared/mail.css">
+  <link rel="stylesheet" href="shared/overzicht.css">
   <link rel="stylesheet" href="shared/weergavekiezer.css">
   <link rel="stylesheet" href="shared/bestanden.css">
   <link rel="stylesheet" href="shared/fotoraster.css">
+  <link rel="stylesheet" href="shared/taken.css">
+  <link rel="stylesheet" href="shared/notities.css">
   <link rel="stylesheet" href="shared/bewerken.css">
   <link rel="stylesheet" href="shared/pdflezer.css">
   <link rel="stylesheet" href="shared/contacten.css">
@@ -143,7 +147,7 @@
 
     <!-- VANDAAG -->
     <main id="tab-vandaag" class="tab" hidden>
-      <div class="dag-kop"><h2 id="dagTitel"></h2><a id="dagDoen" class="btn ghost" href="#instellingen/doen" hidden></a><a class="btn ghost icoonknop" id="dagAanpassen" href="#instellingen/indeling" title="Vandaag aanpassen" aria-label="Vandaag aanpassen"><i data-icoon="schrijf"></i></a></div>
+      <div class="dag-kop"><h2 id="dagTitel"></h2><a id="dagDoen" class="btn ghost" href="#instellingen/doen" hidden></a><button type="button" id="dagWeergave" class="ghost weergave-knop"></button><a class="btn ghost icoonknop" id="dagAanpassen" href="#instellingen/indeling" title="Vandaag aanpassen" aria-label="Vandaag aanpassen"><i data-icoon="schrijf"></i></a></div>
       <div id="dagInrichten" hidden></div>
       <section data-blok="snel">
       <form id="snelForm" class="taak-nieuw"><input name="zin" maxlength="500" placeholder="Morgen 15 uur tandarts" aria-label="Snel een afspraak of taak toevoegen" autocomplete="off" enterkeyhint="done"><button class="primary icoonknop" aria-label="Toevoegen"><i data-icoon="plus"></i></button></form>
@@ -173,7 +177,7 @@
       </div>
       <section class="list-pane">
         <button type="button" id="composeFab" class="primary fab" aria-label="Nieuw bericht"><i data-icoon="schrijf"></i></button>
-        <form id="mailSearch" class="search"><input type="search" id="mailQ" placeholder="Zoeken in mail"><button type="button" class="ghost icoonknop" id="kiesMail" title="Berichten kiezen" aria-label="Berichten kiezen"><i data-icoon="taken"></i></button></form>
+        <form id="mailSearch" class="search"><input type="search" id="mailQ" placeholder="Zoeken in mail"><button type="button" class="ghost weergave-knop" id="mailWeergave"></button><button type="button" class="ghost icoonknop" id="kiesMail" title="Berichten kiezen" aria-label="Berichten kiezen"><i data-icoon="taken"></i></button></form>
         <div id="postvakBalk" class="postvak-balk" role="group" aria-label="Postvak" hidden></div>
         <p id="awayBanner" class="away-banner" hidden></p>
         <div id="selectieBalk" class="selectie-balk" role="toolbar" aria-label="Gekozen berichten" hidden></div>
@@ -258,7 +262,7 @@
         <h2>Taken</h2>
         <select id="taskView" aria-label="Welke taken"></select>
         <button type="button" id="taskListEdit" class="ghost icoonknop" aria-label="Lijst wijzigen" hidden><i data-icoon="schrijf"></i></button>
-        <button type="button" id="taskBordKnop" class="ghost icoonknop" aria-label="Als bord" title="Als bord" aria-pressed="false" hidden><i data-icoon="bord"></i></button>
+        <button type="button" id="taskWeergave" class="ghost"></button>
         <button type="button" id="taskListNew" class="ghost" aria-label="Nieuwe lijst"><i data-icoon="plus"></i>Lijst</button>
       </div>
       <div id="taskInvites"></div>
@@ -274,6 +278,7 @@
       <div class="files-head">
         <button type="button" id="werkTerug" class="ghost icoonknop" aria-label="Terug naar klanten" hidden><i data-icoon="links"></i></button>
         <h2 id="werkTitel">Werk</h2>
+        <button type="button" id="werkWeergave" class="ghost weergave-knop" hidden></button>
         <button type="button" id="werkKeuzes" class="ghost icoonknop" aria-label="Uren en ritten instellen"><i data-icoon="weergave"></i></button>
         <button type="button" id="werkNieuw" class="primary icoonknop" aria-label="Toevoegen"><i data-icoon="plus"></i></button>
       </div>
@@ -288,6 +293,7 @@
       <div class="files-head">
         <button type="button" id="thuisTerug" class="ghost icoonknop" aria-label="Terug" hidden><i data-icoon="links"></i></button>
         <h2 id="thuisTitel">Gezin</h2>
+        <button type="button" id="thuisWeergave" class="ghost weergave-knop"></button>
         <button type="button" id="thuisKeuzes" class="ghost icoonknop" aria-label="Wie hoort erbij en instellen" hidden><i data-icoon="weergave"></i></button>
         <button type="button" id="thuisNieuw" hidden class="primary icoonknop" aria-label="Toevoegen"><i data-icoon="plus"></i></button>
       </div>
@@ -314,11 +320,13 @@
           <h2 id="notesTitle">Notities</h2>
           <button type="button" id="notesTrash" class="ghost icoonknop" aria-label="Prullenbak"><i data-icoon="prullenbak"></i></button>
           <button type="button" id="notesNew" class="primary icoonknop" aria-label="Nieuwe notitie"><i data-icoon="plus"></i></button>
+          <input type="search" id="noteSearch" placeholder="Zoeken in notities" aria-label="Zoeken in notities">
+          <button type="button" id="noteWeergave" class="ghost weergave-knop"></button>
+          <select id="noteSort" aria-label="Volgorde"><option value="gewijzigd">Laatst gewijzigd</option><option value="gemaakt">Nieuwste eerst</option><option value="titel">Op titel</option></select>
         </div>
-        <div class="files-tools"><input type="search" id="noteSearch" placeholder="Zoeken in notities" aria-label="Zoeken in notities"></div>
         <div id="noteInvites"></div>
         <p id="notesNote" class="muted" hidden></p>
-        <ul id="noteList" class="file-list"></ul>
+        <ul id="noteList" class="file-list notities"></ul>
         <div class="files-pager" id="notePager" hidden><button type="button" class="ghost" data-blad="-1">Vorige</button><span class="muted"></span><button type="button" class="ghost" data-blad="1">Volgende</button></div>
       </section>
       <section class="note-pane">

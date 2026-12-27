@@ -4,51 +4,49 @@ import { phoneScreen } from "./fold.js";
 import { zonderToetsenbord } from "./ruimte.js";
 import { melding } from "./melding.js";
 import { veegbaar } from "./vegen.js";
-import { createBord, STANDEN } from "./bord.js";
+import { createBord } from "./bord.js";
+import { maakBorden, STANDEN } from "./takenborden.js";
+import { WEERGAVEN } from "./takengedrag.js";
+import { dagTekst, dagVan, groepVan, invoerTijd, moment, over } from "./taakdag.js";
 import { schermHoogte } from "/shared/schermhoogte.js";
+import { maakWeergavekiezer } from "/shared/weergavekiezer.js";
+import { weergaveVan } from "/shared/weergavevan.js";
 
 export const HERHAAL = { "": "Niet", dag: "Elke dag", werkdag: "Elke werkdag", week: "Elke week", maand: "Elke maand", jaar: "Elk jaar" };
-const pad = (n) => String(n).padStart(2, "0");
-/** De kalenderdag (JJJJ-MM-DD) van een moment, in de tijd van dit toestel. */
-export const dagVan = (d) => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
-/** Een moment op een kalenderdag, een aantal dagen verderop. */
-const moment = (dag, plus, uur) => { const [y, m, d] = dag.split("-").map(Number); return new Date(y, m - 1, d + plus, uur).getTime(); };
-const over = (n) => dagVan(new Date(moment(dagVan(new Date()), n, 12)));
+export { dagTekst, dagVan } from "./taakdag.js";
 
-export function dagTekst(dag) {
-  if (dag === over(0)) return "vandaag";
-  if (dag === over(1)) return "morgen";
-  if (dag === over(-1)) return "gisteren";
-  const d = new Date(moment(dag, 0, 12));
-  return d.toLocaleDateString("nl-NL", { weekday: "short", day: "numeric", month: "short", ...(d.getFullYear() === new Date().getFullYear() ? {} : { year: "numeric" }) });
-}
-
-/** Eén taak als regel in een lijst, met een rondje om af te vinken (`t.kijk` = dat mag hier niet). `naam` = de lijst waar hij in staat, als dat iets toevoegt. */
+/** Eén taak als regel in een lijst, met een rondje om af te vinken (`t.kijk` = dat mag hier niet). `t.kop` = de dag staat er al boven, `t.begin` = het begin van de notitie. `naam` = de lijst waar hij in staat, als dat iets toevoegt. */
 export function taakRegel(t, i, esc, naam = "", stip = "") {
-  const sub = [t.datum ? esc(dagTekst(t.datum)) : "", t.herhaal ? `${icoon("herhaal", "klein")}${HERHAAL[t.herhaal].toLowerCase()}` : "", t.herinnering && !t.klaar ? `${icoon("bel", "klein")}${dagVan(new Date(t.herinnering)) === t.datum ? "" : `${esc(dagTekst(dagVan(new Date(t.herinnering))))} `}${tijd(t.herinnering)}` : "", t.voor ? `${icoon("persoon", "klein")}${esc(t.voor.naam)}` : "", t.stand && !t.klaar ? STANDEN[t.stand].toLowerCase() : "", t.reacties ? `${icoon("vraag", "klein")}${t.reacties}` : "", esc(naam)].filter(Boolean).join(" · ");
-  return `<li><button type="button" class="vinkje" role="checkbox" aria-checked="${!!t.klaar}" data-check="${i}"${t.kijk ? " disabled" : ""} aria-label="${esc(t.titel)} ${t.klaar ? "weer openzetten" : "afvinken"}">${icoon("vink")}</button><button type="button" class="file-row" data-open="${i}"><span class="grow"><b>${stip}${esc(t.titel)}</b>${sub ? `<small>${sub}</small>` : ""}</span></button></li>`;
+  const sub = [t.datum && !t.kop ? `<span${t.datum < over(0) && !t.klaar ? ' class="laat"' : ""}>${esc(dagTekst(t.datum))}</span>` : "", t.herhaal ? `${icoon("herhaal", "klein")}${HERHAAL[t.herhaal].toLowerCase()}` : "", t.herinnering && !t.klaar ? `${icoon("bel", "klein")}${dagVan(new Date(t.herinnering)) === t.datum ? "" : `${esc(dagTekst(dagVan(new Date(t.herinnering))))} `}${tijd(t.herinnering)}` : "", t.voor ? `${icoon("persoon", "klein")}${esc(t.voor.naam)}` : "", t.stand && !t.klaar ? STANDEN[t.stand].toLowerCase() : "", t.reacties ? `${icoon("vraag", "klein")}${t.reacties}` : "", esc(naam)].filter(Boolean).join(" · ");
+  return `<li><button type="button" class="vinkje" role="checkbox" aria-checked="${!!t.klaar}" data-check="${i}"${t.kijk ? " disabled" : ""} aria-label="${esc(t.titel)} ${t.klaar ? "weer openzetten" : "afvinken"}">${icoon("vink")}</button><button type="button" class="file-row" data-open="${i}"><span class="grow"><b>${stip}${esc(t.titel)}</b>${sub ? `<small>${sub}</small>` : ""}${t.begin ? `<small class="taak-begin">${esc(t.begin)}</small>` : ""}</span></button></li>`;
 }
 
 /** Takenlijsten met datum, herhaling en herinnering (src/taken). */
-export function createTaken({ api, esc, me, changed, gezin, omgevingen }) {
+export function createTaken({ api, esc, me, changed, gezin, omgevingen, gedrag }) {
   const $ = (s, el = document) => el.querySelector(s), tab = $("#tab-taken"), list = $("#taskList"), pager = $("#taskPager"), kies = $("#taskView");
   const st = { items: [], total: 0, page: 0, lists: [] };
   let turn = 0;
-  const bordKnop = $("#taskBordKnop"), bord = createBord({ api, esc, vak: $("#taskBord"), open: (t) => edit(t), klaar: () => after() });
-  /** Per lijst onthouden, op dit toestel: als bord of als lijst. */
-  const alsBord = (id) => { try { return localStorage.getItem(`eigen-bord:${id}`) === "1"; } catch { return false; } };
+  // Welke weergave: per toestel en per lijst onthouden. Vroeger was het alleen lijst of bord.
+  try { for (const k of Object.keys(localStorage)) if (k.startsWith("eigen-bord:")) { if (localStorage.getItem(k) === "1") localStorage.setItem(`weergave-taken-${k.slice(11)}`, "bord"); localStorage.removeItem(k); } } catch { /* geen opslag */ }
+  const beeld = weergaveVan({ id: () => `taken-${kies.value || "alles"}`, weergaven: WEERGAVEN, standaard: "datum", vast: () => gedrag().weergave() });
+  /** Afgevinkt is altijd een lijst, en binnen één lijst valt er niets per lijst te verdelen. */
+  const vorm = () => (kies.value === "klaar" ? "datum" : beeld.nu() === "lijst" && inList() !== null ? "datum" : beeld.nu());
+  const kiezer = maakWeergavekiezer({ knop: $("#taskWeergave"), id: "taskWeergaveDlg", weergaven: WEERGAVEN, meer: { href: "#instellingen/takengedrag", tekst: "Hoe Taken werkt" } });
+  const bord = createBord({ esc, vak: $("#taskBord"), open: (t) => edit(t) }), borden = maakBorden({ api, esc, melding, check: (t) => check(t), klaar: () => after(), herlaad: () => load(), stip: (t) => (inList() === null ? omgevingen().stip("takenlijst", t.lijst) : ""), lijstNaam: (t) => (inList() === null ? naamVan(t) : "") });
   /** Met wie je deze lijst deelt en wie dus een taak kan doen; alleen jij = niets te verdelen. */
   const mensen = (id) => { const m = st.lists.find((l) => l.id === (id ?? null))?.mensen ?? []; return m.length > 1 ? m : []; };
 
-  const perPage = () => (phoneScreen() ? Math.min(12, Math.max(4, Math.floor((schermHoogte() - 390) / 56))) : 100);
+  const perPage = () => (phoneScreen() ? Math.min(12, Math.max(4, Math.floor((schermHoogte() - 410) / (gedrag().is("regels", "compact") ? 48 : gedrag().is("notitie", "ja") ? 68 : 56)))) : 100);
   const inList = () => (/^-?\d+$/.test(kies.value) ? Number(kies.value) : null);
+  /** De naam van de lijst waar een taak in staat, als dat iets toevoegt. */
+  const naamVan = (t) => (st.lists.length > 1 && t.lijst ? st.lists.find((l) => l.id === t.lijst)?.naam ?? "" : "");
 
   /** Een lijst van een ander die je alleen mag bekijken. */
   const kijken = (id) => st.lists.find((l) => l.id === id)?.schrijven === false;
 
   async function loadLists() {
     st.lists = (await api("/api/taken/lijsten")).map((l) => (l.id === null ? { ...l, naam: "Mijn taken" } : l)); // onze eigen naam, dus in jouw taal
-    const now = kies.value || "alles", omg = omgevingen(), hier = st.lists.filter((l) => omg.hoort("takenlijst", l.id));
+    const now = kies.value || gedrag().alles().begin, omg = omgevingen(), hier = st.lists.filter((l) => omg.hoort("takenlijst", l.id));
     const groep = (titel, lijsten) => (lijsten.length ? `<optgroup label="${titel}">${lijsten.map((l) => `<option value="${l.id ?? "geen"}">${esc(l.naam)}${l.open ? ` (${l.open})` : ""}</option>`).join("")}</optgroup>` : "");
     const lijsten = hier.length > 1 || omg.open() ? groep("Lijsten", hier.filter((l) => !l.eigenaar)) + groep("Met je gedeeld", hier.filter((l) => l.eigenaar)) : "";
     kies.innerHTML = `<option value="alles">Alle taken</option><option value="vandaag">Vandaag en te laat</option>${st.lists.some((l) => mensen(l.id).length) ? '<option value="mij">Op mijn naam</option><option value="anderen">Op naam van een ander</option>' : ""}${lijsten}<option value="klaar">Afgevinkt</option>`;
@@ -58,12 +56,12 @@ export function createTaken({ api, esc, me, changed, gezin, omgevingen }) {
   }
 
   async function load() {
-    const opBord = inList() !== null && alsBord(inList());
-    bordKnop.hidden = inList() === null; bordKnop.setAttribute("aria-pressed", String(opBord)); list.hidden = opBord;
-    if (opBord) { ++turn; pager.hidden = true; $("#taskForm").hidden = kijken(inList()); return bord.toon(inList(), kijken(inList())); }
+    const v = kies.value, w = vorm(), mine = ++turn, welke = v === "vandaag" ? { tot: over(0) } : v === "mij" || v === "anderen" ? { voor: v } : v === "alles" || v === "klaar" ? {} : { lijst: v };
+    kiezer.toon(w); $("#taskWeergave").hidden = v === "klaar"; const opBord = w === "week" || w === "bord"; list.hidden = opBord;
+    // Een week laat altijd zeven dagen zien, ook als je bij Vandaag begint.
+    if (opBord) { pager.hidden = true; $("#taskForm").hidden = kijken(inList()); return bord.toon(borden[w === "week" ? "week" : "stand"], new URLSearchParams(w === "week" && v === "vandaag" ? {} : welke).toString(), (t) => kijken(t.lijst)); }
     bord.weg();
-    const mine = ++turn, p = new URLSearchParams({ aantal: perPage(), vanaf: st.page * perPage() }), v = kies.value;
-    if (v === "klaar") p.set("klaar", "1"); else if (v === "vandaag") p.set("tot", over(0)); else if (v === "mij" || v === "anderen") p.set("voor", v); else if (v !== "alles") p.set("lijst", v);
+    const p = new URLSearchParams({ aantal: perPage(), vanaf: st.page * perPage(), ...welke, ...(v === "klaar" ? { klaar: "1" } : w === "lijst" ? { sorteer: "lijst" } : {}) });
     let r;
     try { r = await api("/api/taken?" + p); }
     catch (err) { if (mine === turn) { list.innerHTML = `<li class="files-empty">${esc(err.message)}</li>`; pager.hidden = true; } return; }
@@ -73,15 +71,14 @@ export function createTaken({ api, esc, me, changed, gezin, omgevingen }) {
   }
   async function refresh() { gezin().refresh(); try { await loadLists(); } catch { /* de lijst hieronder vertelt wat er mis is */ } await load(); }
 
-  const groep = (t) => (!t.datum ? "Zonder datum" : t.datum < over(0) ? "Te laat" : t.datum === over(0) ? "Vandaag" : "Later");
   function draw() {
-    const klaar = kies.value === "klaar", v = kies.value;
+    const klaar = kies.value === "klaar", v = kies.value, perLijst = vorm() === "lijst";
     const alleen = kijken(inList()); $("#taskForm").hidden = klaar || alleen; $("#taskListEdit").hidden = inList() === null;
-    let last = "";
+    list.dataset.regels = gedrag().alles().regels; let last = "";
     list.innerHTML = st.items.map((t, i) => {
-      const g = klaar ? "" : groep(t), kop = g !== last ? `<li class="taak-kop${g === "Te laat" ? " laat" : ""}">${g}</li>` : ""; last = g;
-      const naam = st.lists.length > 1 && ["alles", "vandaag", "mij", "anderen", "klaar"].includes(v) && t.lijst ? st.lists.find((l) => l.id === t.lijst)?.naam : "";
-      return kop + taakRegel({ ...t, kijk: alleen }, i, esc, naam ?? "", omgevingen().stip("takenlijst", t.lijst));
+      const g = klaar ? "" : perLijst ? st.lists.find((l) => l.id === (t.lijst ?? null))?.naam ?? "" : groepVan(t.datum), kop = g !== last ? `<li class="taak-kop${!perLijst && t.datum && t.datum < over(0) ? " laat" : ""}">${esc(g)}</li>` : ""; last = g;
+      const naam = perLijst || inList() !== null ? "" : naamVan(t), begin = gedrag().is("notitie", "ja") ? (t.notitie ?? "").replace(/\s+/g, " ").trim().slice(0, 160) : "";
+      return kop + taakRegel({ ...t, begin, kop: !klaar && !perLijst && [over(0), over(1)].includes(t.datum), kijk: kijken(t.lijst) }, i, esc, naam, omgevingen().stip("takenlijst", t.lijst));
     }).join("") || `<li class="files-empty">${icoon("taken")}${klaar ? "Nog niets afgevinkt." : v === "vandaag" ? "Niets te doen voor vandaag." : v === "mij" ? "Er staat niets op jouw naam." : v === "anderen" ? "Je hebt niets uitgedeeld." : "Geen open taken."}</li>`;
     const pages = Math.ceil(st.total / perPage());
     pager.hidden = pages < 2; $("span", pager).textContent = `${st.page + 1} van ${pages}`;
@@ -93,7 +90,7 @@ export function createTaken({ api, esc, me, changed, gezin, omgevingen }) {
   /** Een nieuwe taak die niet in beeld is, omdat hij op een later blad staat: zeg waar hij bleef. */
   function vertel(t) {
     if (tab.hidden || !list.offsetParent || st.items.some((x) => x.id === t.id)) return;
-    say(`Toegevoegd. De taak staat onder "${groep(t)}".`, () => send("DELETE", `/${t.id}`));
+    say(`Toegevoegd. De taak staat onder "${vorm() === "lijst" ? st.lists.find((l) => l.id === (t.lijst ?? null))?.naam ?? "" : groepVan(t.datum)}".`, () => send("DELETE", `/${t.id}`));
   }
   /** Na elke wijziging: lijst, agenda en de wekker op de telefoon bijwerken. */
   async function after(reminder = false) { window.EigenPhone?.remindersChanged?.(reminder); await changed(); if (!tab.hidden) await refresh(); }
@@ -130,14 +127,13 @@ export function createTaken({ api, esc, me, changed, gezin, omgevingen }) {
     const HERINNER = { "": "Geen", dag: "Die dag om 9.00", avond: "De avond ervoor om 19.00", zelf: "Zelf kiezen" };
     const vast = (soort, datum) => (datum ? (soort === "dag" ? moment(datum, 0, 9) : moment(datum, -1, 19)) : null);
     const soort = !t.herinnering ? "" : t.herinnering === vast("dag", t.datum) ? "dag" : t.herinnering === vast("avond", t.datum) ? "avond" : "zelf";
-    const lokaal = (ms) => `${dagVan(new Date(ms))}T${pad(new Date(ms).getHours())}:${pad(new Date(ms).getMinutes())}`;
     const opties = (o, now) => Object.entries(o).map(([k, l]) => `<option value="${k}" ${k === now ? "selected" : ""}>${l}</option>`).join("");
     const alleen = kijken(t.lijst), lijsten = st.lists.filter((l) => l.schrijven !== false || l.id === t.lijst), erbij = t.id ? "" : omgevingen().nieuwOptie("takenlijst"), inLijst = t.lijst ?? (t.id ? null : omgevingen().eerste("takenlijst") || null);
     dialog.className = "dlg vol"; dialog.innerHTML = `<form><h3>${t.id ? "Taak" : "Nieuwe taak"}</h3>${alleen ? `<p class="muted">Je mag hier alleen kijken.</p>` : ""}
       <label>Wat wil je doen<input name="titel" required maxlength="500" autocomplete="off" value="${esc(t.titel)}"></label>
       <div class="row taak-rij"><label>Datum<input type="date" name="datum" value="${t.datum ?? ""}"></label><label>Herhalen<select name="herhaal">${opties(HERHAAL, t.herhaal ?? "")}</select></label></div>
       <label>Herinnering<select name="soort">${opties(HERINNER, soort)}</select></label>
-      <label data-zelf>Dag en tijd<input type="datetime-local" name="moment" value="${lokaal(t.herinnering ?? moment(t.datum ?? over(1), 0, 9))}"></label>
+      <label data-zelf>Dag en tijd<input type="datetime-local" name="moment" value="${invoerTijd(t.herinnering ?? moment(t.datum ?? over(1), 0, 9))}"></label>
       ${lijsten.length > 1 || erbij ? `<label>Lijst<select name="lijst">${erbij}${lijsten.map((l) => `<option value="${l.id ?? ""}" ${l.id === inLijst ? "selected" : ""}>${esc(l.naam)}</option>`).join("")}</select></label>` : ""}
       <div class="row taak-rij"><label data-voor>Voor<select name="voor"></select></label>${t.id ? `<label>Hoe ver<select name="stand">${opties(STANDEN, t.stand ?? "")}</select></label>` : ""}</div>
       <label>Notitie<textarea name="notitie" rows="2" maxlength="20000">${esc(t.notitie ?? "")}</textarea></label>
@@ -223,14 +219,15 @@ export function createTaken({ api, esc, me, changed, gezin, omgevingen }) {
     dialog.showModal(); form.elements.naam.focus();
   }
 
-  const fresh = () => ({ titel: $("#taskForm").elements.titel.value.trim(), datum: kies.value === "vandaag" ? over(0) : null, lijst: inList() });
+  /** Een nieuwe taak hoort bij wat je ziet: de lijst, en in de week de dag die op de telefoon open staat. */
+  const fresh = () => ({ titel: $("#taskForm").elements.titel.value.trim(), datum: vorm() === "week" ? (bord.kolom() ?? "geen").replace("geen", "") || null : kies.value === "vandaag" ? over(0) : null, lijst: inList() });
   $("#taskForm").onsubmit = async (e) => {
     e.preventDefault(); const t = fresh(); if (!t.titel) return $("#taskForm").elements.titel.focus();
     try { const n = await send("POST", "", { ...(await metLijst(t)), tz: tz() }); $("#taskForm").reset(); await after(); vertel(n); } catch (err) { say(err.message); }
   };
   $("#taskMore").onclick = () => edit(fresh());
   $("#taskListNew").onclick = () => editList(); $("#taskListEdit").onclick = () => editList(st.lists.find((l) => l.id === inList()));
-  bordKnop.onclick = () => { const id = inList(); try { localStorage.setItem(`eigen-bord:${id}`, alsBord(id) ? "0" : "1"); } catch { /* geen opslag: dan blijft het een lijst */ } load(); };
+  $("#taskWeergave").onclick = () => kiezer.kies(vorm(), (w) => { if (w === "lijst" && inList() !== null) kies.value = "alles"; beeld.kies(w); st.page = 0; load(); });
   kies.onchange = () => { st.page = 0; load(); };
   pager.onclick = (e) => { const b = e.target.closest("[data-blad]"); if (b) { st.page += Number(b.dataset.blad); load(); } };
   list.onclick = (e) => { const c = e.target.closest("[data-check]"), o = e.target.closest("[data-open]"); if (c) { c.disabled = true; c.setAttribute("aria-checked", "true"); check(st.items[c.dataset.check]); } else if (o) edit(st.items[o.dataset.open]); };
@@ -239,6 +236,8 @@ export function createTaken({ api, esc, me, changed, gezin, omgevingen }) {
   return {
     // Voor het beginscherm (vandaag.js): dezelfde handelingen, zonder dit scherm te openen.
     check, weg, vegen, ververs: refresh,
+    /** Iets gewijzigd bij Hoe Taken werkt. */
+    keuze(w) { if ("weergave" in w) beeld.opnieuw(); if ("begin" in w) kies.value = w.begin ?? "alles"; st.page = 0; if (kies.options.length) void load(); },
     async maak(body) { const t = await send("POST", "", { ...(await metLijst(body)), tz: tz() }); await after(!!body.herinnering); return t; },
     async open(t, bewaard) { await loadLists(); edit(t, bewaard); return dialog; },
     /** Weg van dit scherm (ook met de terugknop): dan hoort een open taak niet te blijven staan. */
@@ -256,4 +255,4 @@ export function createTaken({ api, esc, me, changed, gezin, omgevingen }) {
 }
 
 /** Hoe dit onderdeel in de app komt: zie index.js. */
-export const onderdeel = { maak: (c, delen) => createTaken({ ...c, changed: c.tasksChanged, gezin: () => delen.gezin, omgevingen: () => delen.omgevingen }) };
+export const onderdeel = { maak: (c, delen) => createTaken({ ...c, changed: c.tasksChanged, gezin: () => delen.gezin, omgevingen: () => delen.omgevingen, gedrag: () => delen.takengedrag }) };

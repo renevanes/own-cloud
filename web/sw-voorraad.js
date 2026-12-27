@@ -62,7 +62,7 @@ function vul(mail = {}) {
     await deel("wijzer", [], (haal) => haal("/api/zoeken/wijzer"))();
     // De tekst van een notitie alleen opnieuw halen als er iets aan veranderde.
     await deel("notitieteksten", ["notities", "omgevingen"], async (haal) => samen((await bewaard(notities))?.items ?? [], async (n) => {
-      const pad = `/api/notities/${n.id}`, oud = await bewaard(pad), { begin: _, omgeving: __, ...rest } = n; if (!oud || Object.keys(rest).some((k) => !gelijk(rest[k], oud[k]))) await haal(pad);
+      const pad = `/api/notities/${n.id}`, oud = await bewaard(pad), { begin, kaart, lijstje, omgeving, ...rest } = n; if (!oud || Object.keys(rest).some((k) => !gelijk(rest[k], oud[k]))) await haal(pad);
     }))();
     await deel("voorbeelden", ["fotos"], async () => samen((await bewaard(fotos) ?? []).slice(0, 60).filter((f) => f.has_thumb), async (f) => {
       const pad = `/api/photos/${f.id}/thumb${f.bewerkt ? `?v=${f.bewerkt}` : ""}`; if (staat(pad)) return;

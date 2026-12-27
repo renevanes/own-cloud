@@ -145,7 +145,11 @@ function stapels(rijen, soort) {
   for (const s of st) s.stappen.sort((a, b) => a.op - b.op);
   return st.sort((a, b) => Number(!!a.van) - Number(!!b.van)); // eerst de reeks zelf: wat eruit komt rekent daarop
 }
-const inLijst = (n) => { const { tekst, ...rest } = n; return tekst === undefined ? n : { ...rest, begin: tekst.replace(/\s+/g, " ").trim().slice(0, 120) }; };
+const inLijst = (n) => {
+  const { tekst, ...rest } = n; if (tekst === undefined) return n;
+  const punten = tekst.match(/[☐☑]/g) ?? [];
+  return { ...rest, begin: tekst.replace(/\s+/g, " ").trim().slice(0, 160), kaart: tekst.slice(0, 400).trim(), lijstje: punten.length ? { klaar: punten.filter((p) => p === "☑").length, totaal: punten.length } : undefined };
+};
 /** Een map in Bestanden, met wat je hier wijzigde en met de bestanden die nog weg moeten. */
 const alsBestand = (r) => ({ ...LEEG.bestanden, id: Number(r.item), naam: r.naam, map: r.map, isMap: false, grootte: r.grootte, gewijzigd: r.gewijzigd, soort: toonbaar(r.type), wacht: true, omgeving: r.omgeving ?? null });
 /** Alleen wat een browser zonder gevaar kan tonen; de rest is een download. */
@@ -215,12 +219,25 @@ const VOLGORDE = {
   taken: (a, b) => vrij(a.datum, b.datum) || vrij(a.herinnering, b.herinnering) || a.id - b.id,
   notities: (a, b) => Number(!!b.vast) - Number(!!a.vast) || b.gewijzigd - a.gewijzigd,
 };
+/** Notities op titel of op wanneer je ze maakte; vastgezet blijft voorop en zonder titel komt achteraan. */
+function notitieVolgorde(p) {
+  const hoe = p.get("sorteer"), gemaakt = (n) => n.gemaakt ?? n.gewijzigd, naam = (n) => n.titel.toLowerCase(), op = {
+    gemaakt: (a, b) => gemaakt(b) - gemaakt(a), titel: (a, b) => Number(!a.titel) - Number(!b.titel) || (naam(a) < naam(b) ? -1 : naam(a) > naam(b) ? 1 : 0),
+  }[hoe];
+  return op ? (a, b) => Number(!!b.vast) - Number(!!a.vast) || op(a, b) || VOLGORDE.notities(a, b) : VOLGORDE.notities;
+}
+/** Per lijst bij elkaar: Mijn taken voorop en de rest in de volgorde waarin ze al stonden. */
+function taakVolgorde(p, items) {
+  if (p.get("sorteer") !== "lijst") return VOLGORDE.taken;
+  const plek = new Map([[null, -1]]); for (const t of items) if (!plek.has(t.lijst ?? null)) plek.set(t.lijst, plek.size);
+  return (a, b) => plek.get(a.lijst ?? null) - plek.get(b.lijst ?? null) || VOLGORDE.taken(a, b);
+}
 /** Hoort deze taak of notitie in de lijst waar naar gevraagd is? null = dat weten we hier niet; dan blijft hij staan waar hij stond. */
 function past(soort, p, t) {
   if (p.get("q")) return null;
   if (soort === "notities") return !p.get("prullenbak");
   if (p.get("voor")) return null;
-  return !!p.get("klaar") === !!t.klaar && (!p.has("van") || !!t.datum && t.datum >= p.get("van")) && (!p.has("tot") || !!t.datum && t.datum <= p.get("tot")) && (!p.has("lijst") || String(t.lijst ?? "geen") === p.get("lijst"));
+  return !!p.get("klaar") === !!t.klaar && (!p.has("van") || !!t.datum && t.datum >= p.get("van")) && (!p.has("tot") || !!t.datum && t.datum <= p.get("tot")) && (!p.has("zonder") || !t.datum) && (!p.has("lijst") || String(t.lijst ?? "geen") === p.get("lijst"));
 }
 function overLijst(soort, url, data, st, hier) {
   const p = url.searchParams, items = [...data.items]; let totaal = data.totaal, geraakt = false;
@@ -231,7 +248,7 @@ function overLijst(soort, url, data, st, hier) {
     else if (plek >= 0) { items[plek] = { ...items[plek], ...nieuw }; geraakt = true; }
     else if (hoort && !Number(p.get("vanaf") ?? 0)) { items.push(nieuw); totaal++; geraakt = true; }
   }
-  if (geraakt && !p.get("klaar") && !p.get("prullenbak")) items.sort(VOLGORDE[soort]);
+  if (geraakt && !p.get("klaar") && !p.get("prullenbak")) items.sort(soort === "taken" ? taakVolgorde(p, items) : notitieVolgorde(p));
   return { ...data, items, totaal };
 }
 function overAgenda(url, data, st) {

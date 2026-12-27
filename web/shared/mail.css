@@ -1,0 +1,36 @@
+/* De lijst in Mail: kopjes per dag, de weergaven, en waar een bericht op de computer opengaat (features/mailkopjes.js en mailgedrag.js). */
+.messages li[data-kop] { margin-top: 32px; }
+.messages li[data-kop]::after { content: attr(data-kop); position: absolute; left: 12px; bottom: calc(100% + 4px); color: var(--muted); font-size: 13px; font-weight: 600; line-height: 20px; white-space: nowrap; }
+@supports (content: "a" / "b") { .messages li[data-kop]::after { content: attr(data-kop) / ""; } } /* de dag staat al bij elk bericht */
+.messages.zonder-rondje li[data-id] { grid-template-columns: minmax(0, 1fr) auto; } .messages.zonder-rondje .ava { display: none; } .messages.zonder-rondje :is(.subj, .snip) { grid-column: 1 / -1; }
+.messages.zonder-rondje .gekozen .ava { display: grid; position: absolute; left: 3px; top: 50%; width: 26px; height: 26px; margin-top: -13px; } .messages.zonder-rondje .gekozen { padding-left: 36px; }
+
+/* Eén regel: afzender, onderwerp, begin en datum naast elkaar. Past dat niet, dan valt eerst het begin weg. */
+.messages.regel li[data-id] { display: flex; align-items: center; gap: 10px; min-height: 40px; padding-block: 4px; }
+.messages.regel .ava { flex: none; width: 26px; height: 26px; font-size: 12px; }
+.messages.regel .from { flex: 0 0 34%; font-size: 14px; }
+.messages.regel .subj { flex: 1 1 0; min-width: 0; }
+.messages.regel .snip { display: none; }
+.messages.regel .date { flex: none; order: 9; margin-left: auto; }
+
+#mailWeergave > span, #mailWeergave > .neer { display: none; } #mailWeergave { flex: none; width: 40px; padding: 0; } #mailWeergave > .ic:first-child { display: block; }
+@media (max-width: 900px) {
+  .messages.regel li[data-id] { min-height: 44px; }
+  .search:has(#mailQ:focus) :is(#mailWeergave, #kiesMail) { display: none; } /* tijdens het typen gaat de ruimte naar het zoekveld */
+}
+
+@media (min-width: 901px) {
+  .list-pane { container: maillijst / inline-size; }
+  /* Een bericht onder de lijst, of over de hele breedte met Terug erboven. */
+  #tab-mail:is([data-venster=onder], [data-venster=uit]) { grid-template-columns: 224px minmax(0, 1fr); }
+  #tab-mail[data-venster=onder] { grid-template-rows: minmax(170px, 42%) minmax(0, 1fr); } #tab-mail[data-venster=onder] .side { grid-row: 1 / span 2; }
+  #tab-mail[data-venster=onder] .list-pane { border: 0; border-bottom: 1px solid var(--line); } #tab-mail[data-venster=onder] .reader { grid-column: 2; }
+  #tab-mail[data-venster=uit]:not(.reading) .reader, #tab-mail[data-venster=uit].reading .list-pane { display: none; }
+  #tab-mail[data-venster=uit] .list-pane { border: 0; } #tab-mail[data-venster=uit] .reader .back { display: inline-flex; }
+}
+@container maillijst (min-width: 620px) {
+  .search #mailQ { max-width: 460px; }
+  #mailWeergave { width: auto; padding: 0 12px; } #mailWeergave > span, #mailWeergave > .neer { display: revert; }
+  .messages.regel li[data-id] { gap: 14px; } .messages.regel .from { flex-basis: 210px; } .messages.regel .subj { flex: 0 1 auto; max-width: 60%; }
+  .messages.regel:not(.zonder-voorbeeld) .snip { display: block; flex: 1 1 0; min-width: 0; }
+}

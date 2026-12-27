@@ -6,7 +6,7 @@ import { bytes } from "/shared/weergave.js";
  */
 export function createBetekenis({ api, esc, section }) {
   const root = section("betekenis", "Notities zoeken op betekenis"), veld = document.querySelector("#noteSearch");
-  const regel = document.createElement("p"); regel.className = "muted"; regel.id = "betekenisRegel"; regel.hidden = true; veld.closest(".files-tools").after(regel);
+  const regel = document.createElement("p"); regel.className = "muted"; regel.id = "betekenisRegel"; regel.hidden = true; veld.closest(".files-head").after(regel);
   let s = null, volgt, scherm = false, vers = 0;
 
   const laad = async () => { try { s = await api("/api/betekenis"); } catch { s = null; } }; // oudere cloud: dan zoekt hij zoals eerst

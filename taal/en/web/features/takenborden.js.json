@@ -1,0 +1,9 @@
+{
+ "Geen dag": "No day",
+ "Een week terug": "One week back",
+ "Een week verder": "One week ahead",
+ "Een taak die terugkomt heeft een datum nodig.": "A repeating task needs a date.",
+ "De taak heeft geen datum meer.": "The task no longer has a date.",
+ "Verplaatst naar {0}. De herinnering vervalt, want dat moment is al voorbij.": "Moved to {0}. The reminder is removed because that time has already passed.",
+ "Verplaatst naar {0}.": "Moved to {0}."
+}

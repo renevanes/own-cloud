@@ -1,0 +1,51 @@
+/* Notities: de kop met zoeken en weergave, en de drie weergaven van de lijst (features/notitierijen.js). */
+.notes-pane { container: notities / inline-size; }
+.notes-pane .files-head { flex-wrap: wrap; gap: 8px; }
+#notesTrash { order: 1; } .notes-pane .tandwiel { order: 2; } #notesNew { order: 3; } #noteSearch { order: 4; flex: 1 0 100%; min-width: 0; } #noteWeergave { order: 5; } #noteSort { order: 6; }
+#noteSort { flex: 1; width: auto; min-width: 0; }
+
+.notities .nt-kop { display: flex; align-items: baseline; gap: 6px; min-width: 0; }
+.notities .nt-kop b { flex: 1; min-width: 0; }
+.notities .ic.klein { flex: none; align-self: center; width: 14px; height: 14px; color: var(--muted); }
+.notities time { flex: none; color: var(--muted); font-size: 13px; }
+.notities .nt-stand { display: inline-flex; align-items: center; gap: 3px; margin-right: 8px; color: var(--muted); font-size: 13px; vertical-align: top; }
+.notities .nt-stand.klaar, .notities .nt-stand.klaar .ic { color: var(--ok, var(--accent)); }
+
+#noteList[data-aanzicht=compact] .file-row { min-height: 44px; padding-block: 3px; gap: 10px; }
+#noteList[data-aanzicht=compact] b { flex: 0 1 auto; }
+#noteList[data-aanzicht=compact] .nt-begin { flex: 1 1 0; min-width: 0; }
+#noteList[data-aanzicht=compact] .nt-stand { margin: 0; }
+
+#noteList[data-aanzicht=tegels]:not(:has(.files-empty)) { display: grid; grid-template-columns: repeat(auto-fill, minmax(148px, 1fr)); gap: 10px; }
+#noteList[data-aanzicht=tegels] li:not(.files-empty) { align-items: stretch; border: 0; }
+#noteList[data-aanzicht=tegels] .file-row { display: flex; flex-direction: column; align-items: stretch; justify-content: flex-start; gap: 6px; height: 168px; padding: 12px; border: 1px solid var(--line); border-radius: 14px; background: var(--panel); overflow: hidden; }
+#noteList[data-aanzicht=tegels] .file-row:hover, #noteList[data-aanzicht=tegels] .file-row.open { border-color: var(--accent); }
+#noteList[data-aanzicht=tegels] b { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; font-weight: 600; line-height: 1.3; white-space: normal; overflow-wrap: anywhere; }
+#noteList[data-aanzicht=tegels] .nt-kop .ic { align-self: flex-start; margin-top: 3px; }
+.nt-tekst { flex: 1 1 0; min-height: 0; overflow: hidden; display: block; font-size: 14px; line-height: 1.4; color: var(--muted); -webkit-mask-image: linear-gradient(#000 calc(100% - 18px), transparent); mask-image: linear-gradient(#000 calc(100% - 18px), transparent); }
+.nt-regel { display: flex; gap: 6px; } .nt-regel > span { min-width: 0; overflow-wrap: anywhere; }
+.nt-regel.klaar > span { text-decoration: line-through; opacity: .75; }
+.nt-vak { flex: none; display: grid; place-items: center; width: 14px; height: 14px; margin-top: 3px; border: 1.5px solid var(--muted); border-radius: 4px; } .nt-regel .nt-vak .ic { width: 10px; height: 10px; stroke-width: 3; }
+#noteList[data-aanzicht=tegels] small { flex: none; display: flex; align-items: center; gap: 8px; margin-top: auto; white-space: nowrap; }
+#noteList[data-aanzicht=tegels] small .nt-stand { margin: 0; } #noteList[data-aanzicht=tegels] small time { margin-left: auto; }
+
+/* Genoeg ruimte: alles naast elkaar in één kop. */
+@container notities (min-width: 620px) {
+  .files-head h2 { flex: none; margin-right: 8px; } #noteSearch { order: 0; flex: 1 1 160px; max-width: 420px; } #noteWeergave, #noteSort { flex: none; order: 0; }
+  #notesTrash { margin-left: auto; }
+  #noteList[data-aanzicht=tegels]:not(:has(.files-empty)) { grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 14px; }
+  #noteList[data-aanzicht=tegels] .file-row { height: 220px; padding: 14px 16px; }
+}
+@media (min-width: 901px) {
+  /* Tegels krijgen het hele scherm, tot je er een opent. */
+  #tab-notities:has(#noteList[data-aanzicht=tegels]):not(.reading) { grid-template-columns: minmax(0, 1fr); }
+  #tab-notities:has(#noteList[data-aanzicht=tegels]):not(.reading) .note-pane { display: none; }
+  #tab-notities.reading #noteList[data-aanzicht=tegels] { grid-template-columns: minmax(0, 1fr); } #tab-notities.reading #noteList[data-aanzicht=tegels] .file-row { height: auto; } #tab-notities.reading #noteList[data-aanzicht=tegels] .nt-tekst { flex: none; max-height: 62px; }
+  #tab-notities:has(#noteList[data-aanzicht=tegels]) #noteClose { display: inline-flex; }
+}
+@media (max-width: 900px) {
+  /* Zoeken, weergave, prullenbak en nieuw op één regel. De volgorde staat bij Hoe Notities werkt. */
+  #tab-notities .notes-pane .files-head:has(> h2.dubbel)::before { content: none; }
+  #noteSearch { order: 10; } .files-head:has(> h2.dubbel) :is(#noteSearch, #noteWeergave) { order: 0; } .files-head:has(> h2.dubbel) #noteSearch { flex: 1 1 0; } #noteSort { display: none; }
+}
+@media (max-width: 560px) { #noteWeergave > span, #noteWeergave > .neer { display: none; } #noteWeergave > .ic:first-child { display: block; } }

@@ -18,7 +18,6 @@
  "Na archiveren of verwijderen": "After archiving or deleting",
  "De volgende mail openen": "Open the next email",
  "Begin van de tekst tonen": "Show the start of the text",
- "Ruimte tussen de regels": "Space between the rows",
  "Ruim": "Roomy",
  "Compact": "Compact",
  "Berichten per keer laden": "Messages to load at a time",
@@ -52,5 +51,14 @@
  "Je schrijft over een bijlage, maar er zit niets bij. Toch versturen?": "You mention an attachment, but nothing is attached. Send anyway?",
  "Dit bericht versturen naar {0}?": "Send this message to {0}?",
  "Hoe Mail werkt": "How Mail works",
- "Markeren als ongelezen": "Mark as unread"
+ "Markeren als ongelezen": "Mark as unread",
+ "Mail openen met": "Open Mail with",
+ "Wisselen kan altijd met de knop Weergave naast de zoekbalk. Elk apparaat onthoudt zijn eigen weergave.": "You can always switch with the View button next to the search bar. Each device remembers its own view.",
+ "Een mail openen op de computer": "Open an email on the computer",
+ "Naast de lijst": "Next to the list",
+ "Onder de lijst": "Below the list",
+ "Over de hele breedte": "Across the full width",
+ "Kopjes tussen de berichten": "Headings between messages",
+ "Vandaag, gisteren, vorige week": "Today, yesterday, last week",
+ "Rondje met de eerste letter": "Circle with the first letter"
 }

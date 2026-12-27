@@ -1,5 +1,6 @@
 import { icoon } from "/shared/iconen.js";
-import { tijd } from "/shared/weergave.js";
+import { kopVan } from "/shared/dagkop.js";
+import { tijd, weekStart } from "/shared/weergave.js";
 import { foldSections, oneOpen, phoneScreen } from "./fold.js";
 import { melding } from "./melding.js";
 import { createMeldingDetail } from "./meldingdetail.js";
@@ -32,7 +33,7 @@ export function createMeldingen({ api, esc, section, openers, message }) {
   navigator.serviceWorker?.addEventListener("message", (e) => { if (e.data?.type === "melding") { aantal(); if (!tab.hidden) load(); } });
 
   // ───────── De lijst ─────────
-  const perPage = () => (phoneScreen() ? Math.min(12, Math.max(4, Math.floor((schermHoogte() - 260) / 62))) : 25);
+  const perPage = () => (phoneScreen() ? Math.min(12, Math.max(4, Math.floor((schermHoogte() - 300) / 62))) : 25);
   const wanneer = (ms) => { const d = new Date(ms), nu = new Date(); return d.toDateString() === nu.toDateString() ? tijd(ms) : `${d.toLocaleDateString("nl-NL", { day: "numeric", month: "short" })} ${tijd(ms)}`; };
   async function load() {
     let r;
@@ -40,7 +41,8 @@ export function createMeldingen({ api, esc, section, openers, message }) {
     catch (err) { list.innerHTML = `<li class="files-empty">${esc(err.message)}</li>`; pager.hidden = true; return; }
     if (!r.items.length && st.page) { st.page--; return load(); }
     st.items = r.items; st.total = r.totaal; toonAantal(r.nieuw);
-    list.innerHTML = r.items.map((m, i) => `<li class="${m.nieuw ? "nieuw" : ""}"><button type="button" class="file-row" data-open="${i}"><span class="tegel">${icoon(ICOON[m.onderdeel] ?? "bel")}</span><span class="grow"><b>${esc(m.titel)}</b><small>${wanneer(m.gemaakt)}${m.tekst ? ` · ${esc(m.tekst)}` : ""}</small></span></button><button type="button" class="ghost icoonknop" data-stel="${i}" aria-label="Dit soort meldingen instellen">${icoon("weergave")}</button></li>`).join("")
+    let last = ""; const kop = (m) => { const k = kopVan(m.gemaakt, weekStart()), uit = k === last ? "" : `<li class="lijst-kop">${esc(k)}</li>`; last = k; return uit; };
+    list.innerHTML = r.items.map((m, i) => `${kop(m)}<li class="${m.nieuw ? "nieuw" : ""}"><button type="button" class="file-row" data-open="${i}"><span class="tegel">${icoon(ICOON[m.onderdeel] ?? "bel")}</span><span class="grow"><b>${esc(m.titel)}</b><small>${last === "Gisteren" ? tijd(m.gemaakt) : wanneer(m.gemaakt)}${m.tekst ? ` · ${esc(m.tekst)}` : ""}</small></span></button><button type="button" class="ghost icoonknop" data-stel="${i}" aria-label="Dit soort meldingen instellen">${icoon("weergave")}</button></li>`).join("")
       || `<li class="files-empty">${icoon("bel")}Geen meldingen.</li>`;
     const pages = Math.ceil(st.total / perPage());
     pager.hidden = pages < 2; $("span", pager).textContent = `${st.page + 1} van ${pages}`;

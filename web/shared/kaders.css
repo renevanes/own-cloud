@@ -22,3 +22,5 @@
   #melding { flex-wrap: wrap; justify-content: flex-end; }
   #melding > :first-child { flex: 1 1 120px; min-width: 0; overflow-wrap: anywhere; }
 }
+/* Past "Zoeken in …" niet in het veld, dan eindigt het op puntjes. */
+input[type=search]:placeholder-shown { text-overflow: ellipsis; }

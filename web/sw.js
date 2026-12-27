@@ -235,9 +235,11 @@ async function uitVoorraad(request, c) {
   return null;
 }
 /** Hoe een lijst gesorteerd is: staat hij hier helemaal, dan zetten we hem zelf in een andere volgorde. */
-const ANDERS = ["sorteer", "tussen"], VOLGORDEN = { "/api/bestanden": (p) => bestandVolgorde(p) };
+const ANDERS = ["sorteer", "tussen"], VOLGORDEN = { "/api/bestanden": (p) => bestandVolgorde(p), "/api/taken": (p, items) => taakVolgorde(p, items), "/api/notities": (p) => notitieVolgorde(p) };
+/** Wat je bij Taken kunt vragen en we hier zelf uitzoeken. */
+const FILTERS = ["van", "tot", "lijst", "zonder"];
 /** Per lijst: welke filters we hier zelf kunnen toepassen. Staat er een ander filter in de vraag, dan moet dat in de bewaarde vraag hetzelfde zijn. */
-const ZELF = { "/api/events": ["from", "to"], "/api/taken": ["aantal", "vanaf", "van", "tot", "lijst", "omgeving"], "/api/notities": ["aantal", "vanaf", "omgeving"], "/api/mail/messages": ["limit", "omgeving"], "/api/uren": ["van", "tot", "aantal"], "/api/uren/voorstellen": ["van", "tot"], "/api/facturen": ["vandaag"], "/api/bestanden": ["aantal", "vanaf", "omgeving", ...ANDERS], "/api/photos": ["limit", "omgeving"] };
+const ZELF = { "/api/events": ["from", "to"], "/api/taken": ["aantal", "vanaf", ...FILTERS, "omgeving", ...ANDERS], "/api/notities": ["aantal", "vanaf", "omgeving", ...ANDERS], "/api/mail/messages": ["limit", "omgeving"], "/api/uren": ["van", "tot", "aantal"], "/api/uren/voorstellen": ["van", "tot"], "/api/facturen": ["vandaag"], "/api/bestanden": ["aantal", "vanaf", "omgeving", ...ANDERS], "/api/photos": ["limit", "omgeving"] };
 /** Bij deze lijsten zegt je cloud per regel in welke omgeving hij hoort. */
 const PER_RIJ = { "/api/notities": "notitie", "/api/bestanden": "bestand", "/api/photos": "foto" };
 /** Staat er een omgeving in de vraag: hoort dit ding daar? Zo zegt web/features/omgevingen.js het ook. Zonder omgeving hoort alles; null = dat weten we hier niet.
@@ -273,13 +275,13 @@ function neemDeel(vraag, ander, data, hoort) {
     return { ...data, ...(vraag.pathname === "/api/uren" ? urenSom(items) : {}), items: items.slice(0, getal(v, "aantal", 200)) };
   }
   // Taken en notities per bladzijde: alleen uit een lijst die vooraan begint en zelf geen filter heeft.
-  if (getal(a, "vanaf", 0) || ["van", "tot", "lijst"].some((k) => a.has(k))) return null;
+  if (getal(a, "vanaf", 0) || FILTERS.some((k) => a.has(k))) return null;
   const compleet = data.items.length >= data.totaal, vanaf = getal(v, "vanaf", 0), aantal = getal(v, "aantal", 100), lijst = v.get("lijst");
-  const filter = ["van", "tot", "lijst"].some((k) => v.has(k)) || v.has("omgeving") && !a.has("omgeving");
+  const filter = FILTERS.some((k) => v.has(k)) || v.has("omgeving") && !a.has("omgeving");
   const anders = VOLGORDEN[vraag.pathname] && !v.has("prullenbak") && ANDERS.some((k) => v.get(k) !== a.get(k));
   if (!compleet && (filter || anders || vanaf + aantal > data.items.length)) return null;
-  const items = data.items.filter((t) => (!v.has("van") || t.datum && t.datum >= v.get("van")) && (!v.has("tot") || t.datum && t.datum <= v.get("tot")) && (!lijst || String(t.lijst ?? "geen") === lijst) && (vraag.pathname === "/api/taken" ? hoort("takenlijst", t.lijst) : !v.has("omgeving") || hoort(PER_RIJ[vraag.pathname], t.id, t)));
-  if (anders) items.sort(VOLGORDEN[vraag.pathname](v));
+  const items = data.items.filter((t) => (!v.has("van") || t.datum && t.datum >= v.get("van")) && (!v.has("tot") || t.datum && t.datum <= v.get("tot")) && (!v.has("zonder") || !t.datum) && (!lijst || String(t.lijst ?? "geen") === lijst) && (vraag.pathname === "/api/taken" ? hoort("takenlijst", t.lijst) : !v.has("omgeving") || hoort(PER_RIJ[vraag.pathname], t.id, t)));
+  if (anders) items.sort(VOLGORDEN[vraag.pathname](v, items));
   return { ...data, totaal: filter ? items.length : data.totaal, items: items.slice(vanaf, vanaf + aantal) };
 }
 /** Is de verzameling precies wat de server bedoelde? Alleen dan openen we de app van dit toestel (`zelfdeSchil`). Bij twijfel blijft alles zoals het was: van je cloud. */

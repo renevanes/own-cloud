@@ -1,5 +1,6 @@
 /** Wat er op dit toestel bewaard is (web/sw-slot.js zet alles op slot): zelf kijken in de verzamelingen laat alleen onleesbare plekken zien. */
 import { expect, type Page } from "@playwright/test";
+import { meet } from "../helpers/kaders.js";
 
 /** De adressen die nu bewaard zijn, over alle vakken heen. */
 export const bewaard = (page: Page): Promise<string[]> => page.evaluate(async () => {
@@ -19,3 +20,10 @@ export const antwoord = (page: Page, adres: string): Promise<any> => page.evalua
 export const klaargezet = (page: Page) => expect.poll(() => page.evaluate(() => new Promise((klaar) => {
   const k = new MessageChannel(); k.port1.onmessage = (e) => { const v = e.data.value?.voorraad; klaar(!!v?.klaar && !v.bezig); }; navigator.serviceWorker.controller ? navigator.serviceWorker.controller.postMessage({ type: "status" }, [k.port2]) : klaar(false);
 })), { timeout: 30_000 }).toBe(true);
+/** Een andere weergave kiezen met de knop boven een lijst (web/shared/weergavekiezer.js). */
+export const kiesWeergave = async (page: Page, knop: string, naam: string) => { await page.locator(knop).click(); await page.locator("dialog:modal").getByRole("button", { name: naam }).click(); await expect(page.locator("dialog:modal")).toHaveCount(0); };
+/** Aanmelden en meteen naar een scherm. */
+export const openOp = async (page: Page, hash: string) => { await page.goto("/"); await page.locator("#password").fill("browser-test-password"); await page.locator("#loginForm button.primary").click(); await expect(page.locator("#app")).toBeVisible(); await naar(page, hash); };
+export const naar = (page: Page, hash: string) => page.evaluate((h) => { location.hash = h; }, hash);
+/** Niets buiten zijn kader, ook met langere teksten. Zet eerst `volgLaden` klaar (test/helpers/kaders.ts). */
+export const past = async (page: Page, wat: string) => expect(await page.evaluate(meet), wat).toEqual([]);

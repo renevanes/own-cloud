@@ -1,4 +1,5 @@
 import { test, expect, type Page } from "@playwright/test";
+import { kiesWeergave } from "./toestel.js";
 
 /** Een lijst met zijn tweeën: uitdelen, reageren en het bord, op de telefoon en op de computer. */
 const errors: string[] = [];
@@ -38,22 +39,22 @@ test("een taak uitdelen, erop reageren, en hem over het bord schuiven", async ({
   await sanne.locator("#taskDlg [data-close]").click(); await expect(sanne.locator("#taskDlg")).toBeHidden();
 
   // Het bord op de telefoon: één kolom tegelijk, met pijltjes.
-  await sanne.locator("#taskView").selectOption({ label: "Verbouwing (1)" }); await sanne.locator("#taskBordKnop").click();
+  await sanne.locator("#taskView").selectOption({ label: "Verbouwing (1)" }); await kiesWeergave(sanne, "#taskWeergave", "Bord");
   await expect(sanne.locator(".bord-kolom")).toHaveCount(1); await sanne.locator('.bord-kaart [data-naar="bezig"]').click();
   await expect(sanne.locator("[data-kolom=bezig]")).toContainText("1"); await sanne.locator("[data-kolom=bezig]").click(); await expect(sanne.locator(".bord-kaart")).toContainText("Verf <b>kopen</b>"); expect(await fits(sanne)).toBe(true);
 
   // Op de computer vier kolommen; slepen naar Klaar vinkt af, en terug zet hem weer open.
-  await page.locator("#taskView").selectOption(String(lijst)); await page.locator("#taskBordKnop").click(); await expect(page.locator(".bord-kolom")).toHaveCount(4);
+  await page.locator("#taskView").selectOption(String(lijst)); await kiesWeergave(page, "#taskWeergave", "Bord"); await expect(page.locator(".bord-kolom")).toHaveCount(4);
   await expect(page.locator('[data-in="bezig"] .bord-kaart')).toHaveCount(1);
   await page.locator(".bord-kaart").dragTo(page.locator('[data-in="klaar"]')); await expect(page.locator('[data-in="klaar"] .bord-kaart')).toHaveCount(1);
   await page.locator('.bord-kaart [data-naar="wacht"]').click(); await expect(page.locator('[data-in="wacht"] .bord-kaart')).toHaveCount(1);
   await page.reload(); await expect(page.locator("#app")).toBeVisible(); await page.locator("#taskView").selectOption(String(lijst)); await expect(page.locator(".bord-kolom")).toHaveCount(4); // onthouden
-  await page.locator("#taskBordKnop").click(); await expect(page.locator("#taskList")).toContainText("wacht op iets");
+  await kiesWeergave(page, "#taskWeergave", "Op datum"); await expect(page.locator("#taskList")).toContainText("wacht op iets");
 });
 
 test("zonder delen valt er niets te verdelen, maar een bord kan wel", async ({ page }) => {
   const eigen = (await post(page, "/api/taken/lijsten", { naam: "Zelf" })).id; await post(page, "/api/taken", { titel: "Alleen", lijst: eigen });
   await page.evaluate(() => { location.hash = "#taken"; }); await page.locator("#taskView").selectOption(String(eigen)); await page.locator("#taskList [data-open]").click();
   await expect(page.locator("#taskDlg [data-voor]")).toBeHidden(); await page.locator("#taskDlg [name=stand]").selectOption("bezig"); await page.locator("#taskDlg button.primary").click();
-  await page.locator("#taskBordKnop").click(); await expect(page.locator('[data-in="bezig"]')).toContainText("Alleen");
+  await kiesWeergave(page, "#taskWeergave", "Bord"); await expect(page.locator('[data-in="bezig"]')).toContainText("Alleen");
 });

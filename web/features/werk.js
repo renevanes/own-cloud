@@ -13,6 +13,7 @@ import { createInlezen } from "./klantlijst.js";
 import { createWerksamen } from "./werksamen.js";
 import { createWerkuren, UREN_SOORT } from "./werkuren.js";
 import { euro, kilometers, leesDuur, leesEuro, uurTekst } from "/shared/werkgetallen.js";
+import { naastElkaar } from "/shared/naastelkaar.js";
 import { schermHoogte } from "/shared/schermhoogte.js";
 import { plat } from "/shared/plat.js";
 
@@ -27,7 +28,7 @@ const maandag = (dag) => { const [y, m, d] = dag.split("-").map(Number); return 
 export function createWerk({ api, esc, openers, agenda }, delen) {
   const $ = (s, el = document) => el.querySelector(s), tab = $("#tab-werk"), vak = $("#werkVak"), balk = $("#werkDelen"), titel = $("#werkTitel"), terug = $("#werkTerug");
   const st = { deel: "overzicht", klant: null, factuur: null, inkoop: null, geld: null, offerte: null, kant: "verkoop", blok: "contact", klanten: [], bedrijven: [], bedrijf: null, van: null, projecten: [], keuzes: null, loopt: null, zoek: "", soort: "actief", blad: 0, week: maandag(dagVan(new Date())), jaar: new Date().getFullYear() };
-  let beurt = 0, klok, meer = null;
+  let beurt = 0, klok, meer = null; const naastKnop = $("#werkWeergave"), naast = naastElkaar({ id: "werk", knop: naastKnop, vak, klaar: () => { if (st.deel === "uren") teken(); } });
 
   const naam = (id) => st.klanten.find((k) => k.id === id)?.naam ?? "";
   /** Alleen met meer dan één eigen bedrijf, en als er geen open staat: het rondje van het bedrijf waar iets bij hoort. */
@@ -57,7 +58,7 @@ export function createWerk({ api, esc, openers, agenda }, delen) {
     clearInterval(klok);
     for (const b of balk.children) b.hidden = alleenUren() && ["klanten", "facturen"].includes(b.dataset.deel);
     for (const b of balk.children) b.setAttribute("aria-pressed", String(b.dataset.deel === (st.klant ? "klanten" : st.deel)));
-    const los = !!(st.klant || st.factuur || st.inkoop || st.geld || st.offerte); balk.hidden = los; terug.hidden = !los; $("#werkNieuw").hidden = los; $("#werkKeuzes").hidden = !!st.geld; $("#werkKeuzes").setAttribute("aria-label", st.factuur || st.inkoop || st.deel === "facturen" ? "Facturen instellen" : "Uren en ritten instellen");
+    const los = !!(st.klant || st.factuur || st.inkoop || st.geld || st.offerte); balk.hidden = los; terug.hidden = !los; $("#werkNieuw").hidden = los; naastKnop.hidden = los || st.deel !== "uren"; tab.classList.toggle("met-dagen", !naastKnop.hidden); $("#werkKeuzes").hidden = !!st.geld; $("#werkKeuzes").setAttribute("aria-label", st.factuur || st.inkoop || st.deel === "facturen" ? "Facturen instellen" : "Uren en ritten instellen");
     try {
       await basis();
       const html = await (st.factuur ? facturen.scherm(st.factuur) : st.inkoop ? inkoop.scherm(st.inkoop) : st.geld ? geld.scherm(st.geld) : st.offerte ? offertes.scherm(st.offerte) : st.klant ? klantScherm() : { overzicht, klanten: klantenLijst, uren: urenLijst, ritten: rittenLijst, facturen: async () => kanten() + await (st.kant === "geld" ? geld.overzicht() : (st.kant === "inkoop" ? inkoop : facturen).lijst()) }[st.deel]());
@@ -142,10 +143,13 @@ export function createWerk({ api, esc, openers, agenda }, delen) {
   const urenRij = (u, i) => rij(`data-uur="${i}"`, klantStip(u.klant) + esc(naam(u.klant) || samen.naam(u) || u.tekst || "Zonder klant"), [u.klant || u.samen ? esc(u.tekst) : "", samen.stand(u), u.soort !== "werk" ? UREN_SOORT[u.soort] : !u.declarabel && !u.samen ? "Niet op een factuur" : "", u.afspraak ? "Hoort bij een vaste afspraak" : "", u.gefactureerd ? "Op een factuur" : ""].filter(Boolean).join(" · "), uurTekst(u.minuten));
   async function urenLijst() {
     const tot = verder(st.week, 6), [r, v] = await Promise.all([api(`/api/uren?van=${st.week}&tot=${tot}&aantal=500`), api(`/api/uren/voorstellen?van=${st.week}&tot=${tot}&tz=${encodeURIComponent(tz())}`)]);
-    st.uren = r.items; let dag = "";
-    const lijst = r.items.map((u, i) => { const kop = u.dag === dag ? "" : `<li class="taak-kop">${dagTekst(u.dag)}<span>${uurTekst(r.items.filter((x) => x.dag === u.dag).reduce((n, x) => n + x.minuten, 0))}</span></li>`; dag = u.dag; return kop + urenRij(u, i); }).join("");
+    st.uren = r.items;
+    // Per dag een blok: onder elkaar zie je alleen de dagen met uren, naast elkaar de hele week van maandag tot zondag.
+    const kopDag = (dag) => { const t = dagTekst(dag); return t.charAt(0).toUpperCase() + t.slice(1); }, per = new Map(); r.items.forEach((u, i) => per.set(u.dag, [...(per.get(u.dag) ?? []), i]));
+    const blok = (dag) => { const mijn = per.get(dag); return mijn ? `<li><div class="taak-kop">${kopDag(dag)}<span>${uurTekst(mijn.reduce((n, i) => n + r.items[i].minuten, 0))}</span></div><ul class="file-list">${mijn.map((i) => urenRij(r.items[i], i)).join("")}</ul></li>` : `<li class="zonder"><b>${kopDag(dag)}</b></li>`; };
+    const week = Array.from({ length: 7 }, (_, i) => verder(st.week, i)), lijst = r.items.length ? `<ul class="file-list werk-uren zeven">${(naast.staat() ? week : [...per.keys()]).map(blok).join("")}</ul>` : "";
     return `${klokKaart()}<div class="werk-week"><button type="button" class="ghost icoonknop" data-week="-7" aria-label="Vorige week">${icoon("links")}</button><span class="grow"><b>${st.week === maandag(dagVan(new Date())) ? "Deze week" : `${dagTekst(st.week)} tot en met ${dagTekst(tot)}`}</b><small>${uurTekst(r.minuten)} uur, waarvan ${uurTekst(r.declarabel)} voor klanten</small></span><button type="button" class="ghost icoonknop" data-week="7" aria-label="Volgende week">${icoon("rechts")}</button></div>
-      <ul class="file-list werk-uren">${v.items.length ? rij('data-doe="voorstellenweek"', "Uren overnemen", v.items.length === 1 ? "Eén afspraak of taak zonder uren" : `${v.items.length} afspraken en taken zonder uren`, "", "agenda") : ""}${lijst}</ul>${r.items.length ? "" : leeg("klok", "Nog geen uren in deze week.")}
+      ${v.items.length ? `<ul class="file-list">${rij('data-doe="voorstellenweek"', "Uren overnemen", v.items.length === 1 ? "Eén afspraak of taak zonder uren" : `${v.items.length} afspraken en taken zonder uren`, "", "agenda")}</ul>` : ""}${lijst}${r.items.length ? "" : leeg("klok", "Nog geen uren in deze week.")}
       <div class="row-actions"><button type="button" class="ghost" data-doe="weekstaat">Hele week invullen</button></div>`;
   }
   async function rittenLijst() {
