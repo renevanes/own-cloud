@@ -131,8 +131,8 @@ export const dienst = (cluster: ClusterService) => dienstAdres(cluster.getSettin
  * servers). Nooit inhoud. De aanbieder ziet zo een storing, en zijn klant krijgt er een bericht over.
  */
 export async function reportToDienst(cluster: ClusterService, checks: health.Check[]) {
-  const regels = await import("../../beleid/dienst.js"), { onthoudKnop } = await import("../../koppelingen/viadienst.js"), r = dienst(cluster);
-  if (!r) { if (!cluster.getSetting("dienst_report")) { regels.wisRegels(); onthoudKnop(null); } return; }
+  const regels = await import("../../beleid/dienst.js"), { onthoudKnop } = await import("../../koppelingen/viadienst.js"), { onthoudMicrosoft } = await import("../../bedrijfover/viadienst.js"), r = dienst(cluster);
+  if (!r) { if (!cluster.getSetting("dienst_report")) { regels.wisRegels(); onthoudKnop(null); onthoudMicrosoft(null); } return; }
   const { countUsers, storageUsage } = await import("../../users.js");
   let storageUsedBytes = 0;
   for (const u of storageUsage().values()) storageUsedBytes += u.total;
@@ -147,5 +147,5 @@ export async function reportToDienst(cluster: ClusterService, checks: health.Che
   });
   const antwoord = await res.body.json().catch(() => null);
   if (res.statusCode >= 300) throw new Error(`aanbieder antwoordt ${res.statusCode}`);
-  regels.pasToe(antwoord); onthoudKnop(antwoord);
+  regels.pasToe(antwoord); onthoudKnop(antwoord); onthoudMicrosoft(antwoord);
 }

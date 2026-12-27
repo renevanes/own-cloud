@@ -21,6 +21,7 @@ import { UserError } from "./fout.js";
 import { type StaffRow, getStaff } from "./verslag.js";
 import { vanCloud } from "./vancloud.js";
 import { googleVoor } from "./google.js";
+import { microsoftVoor } from "./microsoft.js";
 import { getAfspraken } from "./afspraken.js";
 import { SupportError, createAnnouncement, endAnnouncement, announcementView, announcementsFor } from "./mededeling.js";
 import { kijkRuimte } from "./ruimte/stand.js";
@@ -369,6 +370,6 @@ ${st.valid ? `<h1>Je bent uitgenodigd door ${vast(e(brand.name))}</h1>
     try { h = sanitizeHealth(req.body); } catch (e) { return fail(reply, e); }
     recordHealth(ctx, o, h); bewaarKent(ctx, o.id, (req.body as any)?.kent);
     await checkHealth(ctx, o.id);
-    return { ok: true, next: 300, regels: voorCloud(ctx, o), google: googleVoor(ctx, o) };
+    return { ok: true, next: 300, regels: voorCloud(ctx, o), google: googleVoor(ctx, o), microsoft: microsoftVoor(ctx, o) };
   });
 }

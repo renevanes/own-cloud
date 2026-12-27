@@ -2,6 +2,8 @@ import { test, expect, type Page } from "@playwright/test";
 import { buitenKader } from "../helpers/kaders.js";
 import { schermen } from "../helpers/hoogte.js";
 
+test.use({ serviceWorkers: "block" }); // anders gaan de vragen buiten page.route om
+
 /** De weergaven van de agenda op elk formaat scherm, en weeknummers die niet meer bij een dag lijken te horen. Vandaag is zondag 27 december 2026. */
 const errors: string[] = [], om = (d: number, u: number, m = 0) => new Date(2026, 11, d, u, m).getTime();
 const AFSPRAKEN = [{ title: "Tandarts", start: om(27, 10), end: om(27, 11), location: "Dorpsstraat 1" }, { title: "Kort overleg over de verbouwing van de zolder", start: om(28, 9), end: om(28, 9, 30) }, { title: "Lunch met een heel lange naam erachter", start: om(28, 9), end: om(28, 10) },

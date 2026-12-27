@@ -10,7 +10,7 @@
  */
 import { stuurStroom, veiligAdres } from "../veiligophalen.js";
 import { MAP, PAKKET } from "./keuze.js";
-import { bijAanmelden, gelukt, Later, leesFout, netwerk, registreerLezer, stukKop, Verlopen, wachttijd, type DriveDing, type Lijst, type Verandering } from "./lezer.js";
+import { bijAanmelden, gelukt, Later, leesFout, netwerk, registreerLezer, stukKop, Verlopen, wachttijd, type DriveDing, type Lezer, type Lijst, type Verandering } from "./lezer.js";
 import { fout, registreerKoppeling, type Inhoud, type Koppeling } from "../koppelingen/basis.js";
 
 /** Alleen de test zet hier een nagebootste Microsoft neer. */
@@ -49,6 +49,8 @@ function weiger(status: number, tekst: string, kop: Record<string, string>): nev
     : status === 404 ? "Dit staat niet meer in OneDrive." : status === 403 ? "Microsoft laat dit niet toe. Bij een account van je werk moet de beheerder misschien eerst akkoord geven." : `Microsoft gaf een fout (${status}).`;
   throw Object.assign(fout(zin, status === 401 ? 401 : 502), { microsoft: status, reden });
 }
+/** Wiens bestanden: die van jezelf, of via het bedrijf die van één persoon of een gedeelde schijf (bedrijfover/toegang.ts). */
+const plek = (k: Koppeling) => (k.velden.schijf ? `/drives/${encodeURIComponent(k.velden.schijf)}` : k.velden.gebruiker ? `/users/${encodeURIComponent(k.velden.gebruiker)}/drive` : "/me/drive");
 const V1 = "/v1.0", VELDEN = "$select=id,name,size,parentReference,folder,file,package,remoteItem,deleted,malware,root,fileSystemInfo,lastModifiedDateTime&$top=1000";
 /** Een pad, of het hele adres van een volgend blad dat Microsoft gaf. Naar een ander adres dan Graph gaat het nooit (hosts). */
 async function vraag<T>(k: Koppeling, pad: string): Promise<T> {
@@ -73,7 +75,7 @@ function ding(i: Item): DriveDing {
 const laatste = (items: Item[]) => [...new Map(items.filter((i) => !i.root).map((i) => [i.id, i])).values()];
 
 async function lijst(k: Koppeling, blad: string | null, o: { in?: string; mappen?: boolean } = {}): Promise<Lijst> {
-  const r = await vraag<Blad>(k, blad ?? (o.in ? `${V1}/me/drive/items/${encodeURIComponent(o.in)}/children?${VELDEN}` : `${V1}/me/drive/root/delta?${VELDEN}`));
+  const r = await vraag<Blad>(k, blad ?? (o.in ? `${V1}${plek(k)}/items/${encodeURIComponent(o.in)}/children?${VELDEN}` : `${V1}${plek(k)}/root/delta?${VELDEN}`));
   return { dingen: laatste(r.value ?? []).filter((i) => !i.deleted).map(ding).filter((d) => !o.mappen || d.mimeType === MAP), blad: r["@odata.nextLink"] ?? null };
 }
 async function veranderd(k: Koppeling, token: string): Promise<{ lijst: Verandering[]; verder: string | null; volgende: string | null }> {
@@ -81,7 +83,7 @@ async function veranderd(k: Koppeling, token: string): Promise<{ lijst: Verander
   return { lijst: laatste(r.value ?? []).map((i) => (i.deleted ? { fileId: i.id, removed: true } : { fileId: i.id, file: ding(i) })), verder: r["@odata.nextLink"] ?? null, volgende: r["@odata.deltaLink"] ?? null };
 }
 async function inhoud(k: Koppeling, d: { drive_id: string }, bereik?: string): Promise<Inhoud> {
-  let r; try { r = await k.stroom(`${MICROSOFT.basis}${V1}/me/drive/items/${encodeURIComponent(d.drive_id)}/content`, stukKop(bereik)); } catch (e) { throw netwerk(e, WIE); }
+  let r; try { r = await k.stroom(`${MICROSOFT.basis}${V1}${plek(k)}/items/${encodeURIComponent(d.drive_id)}/content`, stukKop(bereik)); } catch (e) { throw netwerk(e, WIE); }
   if (gelukt(r.status, bereik)) return r;
   const naar = r.status >= 300 && r.status < 400 ? r.kop.location : undefined;
   if (!naar) weiger(r.status, await leesFout(r.inhoud), r.kop);
@@ -94,11 +96,12 @@ async function inhoud(k: Koppeling, d: { drive_id: string }, bereik?: string): P
   throw fout("Microsoft gaf dit bestand niet door. We proberen het later opnieuw.", 502);
 }
 
-const openDaar = async (k: Koppeling, d: { drive_id: string }) => (await vraag<{ webUrl?: string }>(k, `${V1}/me/drive/items/${encodeURIComponent(d.drive_id)}?$select=webUrl`)).webUrl ?? null;
+const openDaar = async (k: Koppeling, d: { drive_id: string }) => (await vraag<{ webUrl?: string }>(k, `${V1}${plek(k)}/items/${encodeURIComponent(d.drive_id)}?$select=webUrl`)).webUrl ?? null;
 
-registreerLezer("onedrive", {
+export const onedrive: Lezer = {
   naam: "OneDrive", merk: "OneDrive", soort: "cloud.onedrive", scherm: "onedrive", functie: ONEDRIVE_FEATURE, export: false,
-  wortel: async (k) => (await vraag<{ id: string }>(k, `${V1}/me/drive/root?$select=id`)).id,
-  beginToken: async (k) => { const l = (await vraag<Blad>(k, `${V1}/me/drive/root/delta?token=latest&${VELDEN}`))["@odata.deltaLink"]; if (!l) throw new Later(300, WIE); return l; },
+  wortel: async (k) => (await vraag<{ id: string }>(k, `${V1}${plek(k)}/root?$select=id`)).id,
+  beginToken: async (k) => { const l = (await vraag<Blad>(k, `${V1}${plek(k)}/root/delta?token=latest&${VELDEN}`))["@odata.deltaLink"]; if (!l) throw new Later(300, WIE); return l; },
   lijst, veranderd, inhoud, openDaar,
-});
+};
+registreerLezer("onedrive", onedrive);

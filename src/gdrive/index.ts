@@ -30,7 +30,7 @@ import { netteNaam } from "../import/bestanden.js";
 import { koppeling } from "../koppelingen/index.js";
 import { meld } from "../meldingen/index.js";
 import { registreerSoort, type Rij } from "../meldingen/soorten.js";
-import { getUser } from "../users.js";
+import { doetMee } from "../users.js";
 import { registreerVertrek } from "../vertrek/index.js";
 import { spoolUpload, storageFull } from "../work.js";
 import { alleLezers, bijAanmelden, familie, Later, lezer, Verlopen, type DriveDing, type Lezer, type Lijst } from "./lezer.js";
@@ -91,6 +91,22 @@ bijAanmelden.klaar = (userId, id) => {
     .run(id, userId, eerste || !adres ? map : netteNaam(`${map} ${adres}`), Date.now());
   gauw();
 };
+/** Aanzetten zonder scherm (src/bedrijfover): in deze map, of in de map met de naam die klaarstaat. Mapkeuze en soorten staan dan op alles. */
+export function zetAan(id: string, map?: number) {
+  const b = bron(id); if (!b) return;
+  const er = childByName(b.user_id, null, b.mapnaam);
+  zetBron(id, { aan: 1, rekenen: 1, map_id: map ?? (er?.is_folder ? er : createFolder(b.user_id, null, freeName(b.user_id, null, b.mapnaam, true))).id }); gauw();
+}
+export const zetUit = (id: string) => { if (bron(id)?.aan) zetBron(id, { aan: 0 }); };
+/** Kijk zo snel mogelijk nog een keer, ook naar wat eerder niet lukte. */
+export function kijkOpnieuw(id: string) {
+  db.prepare("UPDATE gdrive_ding SET opnieuw = 0 WHERE koppeling_id = ? AND opnieuw > 0").run(id); zetBron(id, { gekeken: 0, wacht: 0 }); gauw();
+}
+/** Alles binnen sinds `na`, op wat na zes keer nog niet lukte na? */
+export function helemaalBinnen(id: string, na: number): boolean {
+  const b = bron(id); if (!b?.aan) return true;
+  return b.fase === "bij" && !b.rekenen && (b.gekeken ?? 0) >= na && !db.prepare(`SELECT 1 FROM gdrive_ding WHERE ${TE_DOEN} AND keer < 6 LIMIT 1`).get(id);
+}
 /** Niet wachten op de volgende ronde. */
 export function gauw() { setTimeout(() => void gdriveRonde().catch((e) => console.error("bron bijhouden:", (e as Error).message)), 50).unref(); }
 
@@ -374,6 +390,6 @@ async function ronde() {
   const open = alleLezers().filter((d) => !blocked(d)); if (!runtime.isLeader() || !open.length) return;
   // De koppeling is weggehaald: wat al binnen is blijft staan, de rest hebben we niet meer nodig.
   for (const t of ["gdrive_ding", "gdrive_bron", ...(runtime.featureMissing(FUNCTIE) ? [] : ["gdrive_bekeken"]), ...(runtime.featureMissing(ELDERS_FEATURE) ? [] : ["gdrive_elders"])]) if (db.prepare(`SELECT 1 FROM ${t} WHERE koppeling_id NOT IN (SELECT id FROM koppelingen) LIMIT 1`).get()) db.prepare(`DELETE FROM ${t} WHERE koppeling_id NOT IN (SELECT id FROM koppelingen)`).run();
-  const kan = () => (db.prepare(`${BRON} WHERE k.fout IS NULL ORDER BY COALESCE(b.gekeken, 0)`).all() as Bron[]).filter((b) => open.includes(b.dienst) && getUser(b.user_id)?.status === "active" && (lezerVan(b).mag?.(b.user_id, b.koppeling_id) ?? true) && aanDeBeurt(b, Date.now()));
+  const kan = () => (db.prepare(`${BRON} WHERE k.fout IS NULL ORDER BY COALESCE(b.gekeken, 0)`).all() as Bron[]).filter((b) => open.includes(b.dienst) && doetMee(b.user_id, lezerVan(b).vooraf) && (lezerVan(b).mag?.(b.user_id, b.koppeling_id) ?? true) && aanDeBeurt(b, Date.now()));
   if (kan().length) await zwaarRonde("gdrive", async () => { for (const b of kan()) { await eenBron(bron(b.koppeling_id) ?? b); await adem(); } });
 }
