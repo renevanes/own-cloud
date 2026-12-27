@@ -48,5 +48,14 @@
  "Gebruik Google, Microsoft, iCloud, Nextcloud of een andere dienst en je cloud naast elkaar. Wat daar verandert, komt vanzelf hierheen. Daar verandert er niets.": "Use Google, Microsoft, iCloud, Nextcloud or another service alongside your cloud. Whatever changes there comes here by itself. Nothing changes there.",
  "Outlook, Hotmail of je werk": "Outlook, Hotmail or your work",
  "Alleen een agenda van Outlook, zonder app? Deel hem daar met een link, en kies hier in Agenda voor Agenda volgen.": "Only a calendar from Outlook, without an app? Share it there with a link, and choose Follow calendar here in Calendar.",
- "Inloggen bij Google": "Sign in with Google"
+ "De app op je telefoon haalt het op.": "The app on your phone is fetching it.",
+ "De app leest alleen mee. Aan de agenda's op je telefoon verandert niets.": "The app only reads. Nothing changes in the calendars on your phone.",
+ "In je cloud kun je ze bekijken. Kies later Overnemen als je er hier in wilt schrijven.": "You can view them in your cloud. Choose Take over later if you want to write in them here.",
+ "Een telefoon bewaart van Google niet alles van vroeger. Oudere afspraken haal je één keer op bij Importeren.": "A phone does not keep everything from the past from Google. You fetch older events once at Import.",
+ "Mis je een agenda? Zet dan bij de instellingen van je telefoon aan dat het account zijn agenda bijwerkt.": "Missing a calendar? In your phone's settings, turn on calendar sync for that account.",
+ "Wordt je eigen agenda zodra je telefoon alles nog één keer stuurt": "Becomes your own calendar as soon as your phone sends everything once more",
+ "Google, met de app op je telefoon": "Google, with the app on your phone",
+ "Agenda's en contacten, zonder inloggen": "Calendars and contacts, without signing in",
+ "Ook taken. Inloggen bij Google": "Tasks too. Sign in with Google",
+ "Moet eerst één keer worden ingesteld": "Has to be set up once first"
 }

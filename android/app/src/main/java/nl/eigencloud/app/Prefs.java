@@ -24,6 +24,8 @@ final class Prefs {
     static final String CONTACTS = "contacts";
     /** Contacten uit andere accounts op de telefoon naar je cloud ({@link TelefoonContacten}). */
     static final String CONTACTS_IN = "contactsIn";
+    /** Agenda's van Google en andere accounts op de telefoon naar je cloud ({@link TelefoonAgenda}). */
+    static final String CALENDAR_IN = "calendarIn";
     /** Meldingen van je cloud op deze telefoon ({@link Meldingen}). De drie hieronder gelden alleen nog bij een oudere cloud. */
     static final String NOTIFY = "notify";
     static final String NOTIFY_MAIL = "notifyMail";

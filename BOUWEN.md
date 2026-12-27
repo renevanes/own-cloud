@@ -164,6 +164,9 @@ access" and the notice when a key stops working all follow from that.
 | `boekhouden` | `registreerPakket`, see [`moneybird.ts`](src/boekhouden/moneybird.ts) | Money, Accounting package |
 
 Does the user sign in at the service instead of pasting a key? Add `oauth`, see [`exact.ts`](src/boekhouden/exact.ts).
+Never ask a user to register an app, paste a script or create a password if signing in can do it: register Eigen Cloud once at that service
+([`apps.ts`](src/koppelingen/apps.ts), `app`) and let people sign in with a code, or let the service hand out the password (`inloggen`), see
+[`inloggen.ts`](src/koppelingen/inloggen.ts).
 
 Rules: `haal` only goes to the `hosts` you list, over https, and never follows a redirect, so a key can't end up elsewhere. Amounts are whole cents.
 Never log a key or an answer. Follow the official documentation of the service. No service that sends the contents of someone's cloud to an AI model of others.

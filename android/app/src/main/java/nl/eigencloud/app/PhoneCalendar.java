@@ -34,11 +34,14 @@ final class PhoneCalendar {
     private PhoneCalendar() {}
 
     static final String GOOGLE = "com.google";
+    private static final String GEEN_ANTWOORD = "Je telefoon gaf de agenda's niet. De app probeert het straks weer.";
 
     static final class Cal {
         long id;
         String account;
         String accountType;
+        /** Van wie de agenda is; bij Google het adres van de agenda zelf. */
+        String owner;
         String name;
         int color;
         int access;
@@ -64,15 +67,26 @@ final class PhoneCalendar {
 
     private static final String[] CAL_COLS = {CalendarContract.Calendars._ID, CalendarContract.Calendars.ACCOUNT_NAME, CalendarContract.Calendars.ACCOUNT_TYPE,
             CalendarContract.Calendars.CALENDAR_DISPLAY_NAME, CalendarContract.Calendars.CALENDAR_COLOR, CalendarContract.Calendars.CALENDAR_ACCESS_LEVEL,
-            CalendarContract.Calendars.SYNC_EVENTS, CalendarContract.Calendars.VISIBLE, CalendarContract.Calendars.IS_PRIMARY};
+            CalendarContract.Calendars.SYNC_EVENTS, CalendarContract.Calendars.VISIBLE, CalendarContract.Calendars.IS_PRIMARY,
+            CalendarContract.Calendars.OWNER_ACCOUNT};
 
     /** Alle agenda's op de telefoon (ook "Eigen Cloud" en alleen-lezen-agenda's). */
     static List<Cal> calendars(Context c) {
+        if (!CalendarSync.permitted(c)) return new ArrayList<>();
+        try {
+            return lees(c);
+        } catch (IOException | RuntimeException e) {
+            return new ArrayList<>(); // geen toegang of geen agenda-opslag op dit toestel
+        }
+    }
+
+    /** Als {@link #calendars}, maar geen antwoord is iets anders dan geen agenda's: dan mag er niets als "weg" gelden. */
+    static List<Cal> lees(Context c) throws IOException {
         List<Cal> out = new ArrayList<>();
-        if (!CalendarSync.permitted(c)) return out;
         try (Cursor cur = c.getContentResolver().query(CalendarContract.Calendars.CONTENT_URI, CAL_COLS, null, null,
                 CalendarContract.Calendars.ACCOUNT_NAME + " ASC, " + CalendarContract.Calendars.CALENDAR_DISPLAY_NAME + " ASC")) {
-            while (cur != null && cur.moveToNext()) {
+            if (cur == null) throw new IOException(GEEN_ANTWOORD);
+            while (cur.moveToNext()) {
                 Cal k = new Cal();
                 k.id = cur.getLong(0);
                 k.account = cur.getString(1);
@@ -83,10 +97,9 @@ final class PhoneCalendar {
                 k.sync = !cur.isNull(6) && cur.getInt(6) != 0;
                 k.visible = !cur.isNull(7) && cur.getInt(7) != 0;
                 k.primary = !cur.isNull(8) && cur.getInt(8) != 0;
+                k.owner = cur.getString(9);
                 out.add(k);
             }
-        } catch (RuntimeException e) {
-            // geen toegang of geen agenda-opslag op dit toestel
         }
         return out;
     }
@@ -306,6 +319,25 @@ final class PhoneCalendar {
             while (cur != null && cur.moveToNext()) out.add(row(cur, cal.accountType));
         }
         return out;
+    }
+
+    /** Alles uit één agenda, voor je cloud ({@link TelefoonAgenda}). Wat je afsloeg gaat niet mee, ook niet als het één keer van een reeks is. */
+    static List<AgendaEvent> voorCloud(Context c, Cal cal) throws IOException {
+        List<AndroidAgenda.Row> rows = new ArrayList<>();
+        List<Long> ids = new ArrayList<>();
+        String[] cols = java.util.Arrays.copyOf(EVENT_COLS, EVENT_COLS.length + 1);
+        cols[EVENT_COLS.length] = CalendarContract.Events.SELF_ATTENDEE_STATUS;
+        try (Cursor cur = c.getContentResolver().query(CalendarContract.Events.CONTENT_URI, cols,
+                CalendarContract.Events.CALENDAR_ID + " = ? AND " + CalendarContract.Events.DELETED + " = 0", new String[]{String.valueOf(cal.id)}, CalendarContract.Events._ID)) {
+            if (cur == null) throw new IOException(GEEN_ANTWOORD);
+            while (cur.moveToNext()) {
+                AndroidAgenda.Row r = row(cur, cal.accountType);
+                if (!cur.isNull(EVENT_COLS.length) && cur.getInt(EVENT_COLS.length) == CalendarContract.Attendees.ATTENDEE_STATUS_DECLINED) r.status = CalendarContract.Events.STATUS_CANCELED;
+                rows.add(r);
+                ids.add(r.id);
+            }
+        }
+        return AndroidAgenda.toEvents(rows, reminders(c, ids), Long.MIN_VALUE);
     }
 
     /** Herinneringen (minuten) per afspraak: meldingen en wekkers, geen e-mail of sms. */

@@ -6,7 +6,7 @@ import type { AddressInfo } from "node:net";
 export interface NepItem { id: string; name: string; in: string; soort: "bestand" | "map" | "pakket" | "elders"; mime: string; tijd: string; data: Buffer; onveilig?: boolean }
 export type Erbij = (u: URL, req: http.IncomingMessage, rechten: string, geef: (status: number, o: unknown, kop?: object) => void, res: http.ServerResponse) => boolean;
 export async function nepOneDrive(blad = 1000, erbij?: Erbij) {
-  const s = { geheim: "geheim-van-microsoft", toegang: new Set<string>(), vernieuw: new Set<string>(), codes: new Set<string>(), terug: "", scope: "", items: new Map<string, NepItem>(), log: [] as { id: string; weg?: boolean }[], opgehaald: [] as string[], anders: 0, sleutelMee: 0, blad, wie: "ik@werk.test",
+  const s = { /** Wie met een korte code inlogt: `ja` of `nee` zegt wat er bij Microsoft gebeurde. */ apparaat: null as null | { code: string; scope: string; stand: "" | "ja" | "nee" }, /** De app mag niet zonder geheim inloggen. */ dicht: false, toegang: new Set<string>(), vernieuw: new Set<string>(), scope: "", items: new Map<string, NepItem>(), log: [] as { id: string; weg?: boolean }[], opgehaald: [] as string[], anders: 0, sleutelMee: 0, blad, wie: "ik@werk.test",
     /** Zoals het vanaf april 2027 gaat: de inhoud komt meteen terug, zonder doorverwijzing. */ meteen: false,
     /** druk = 429, geen = geen OneDrive, weigert = het tijdelijke adres geeft 401, kapot = het bestand breekt af, verlopen = 410 op de plek waar we waren */
     storing: "" as "" | "druk" | "geen" | "weigert" | "kapot" | "verlopen" };
@@ -18,11 +18,15 @@ export async function nepOneDrive(blad = 1000, erbij?: Erbij) {
     const delen: Buffer[] = []; req.on("data", (d: Buffer) => delen.push(d)); req.on("end", () => {
       const u = new URL(req.url!, `http://${req.headers.host}`), geef = (status: number, o: unknown, kop = {}) => { res.writeHead(status, { "content-type": "application/json", ...kop }).end(JSON.stringify(o)); }, nee = (status: number, code: string, kop = {}) => geef(status, { error: { code, message: code } }, kop);
       const stuur = (i: NepItem) => { if (s.storing === "kapot") { res.writeHead(200, { "content-length": String(i.data.length + 10) }); res.write(i.data); return void setTimeout(() => res.destroy(), 20); } res.writeHead(200, { "content-type": i.mime }).end(i.data); };
-      if (u.pathname === "/token") {
-        const f = new URLSearchParams(Buffer.concat(delen).toString()); if (f.get("client_id") !== "app-1" || f.get("client_secret") !== s.geheim) return geef(401, { error: "invalid_client" });
-        if (f.get("grant_type") === "authorization_code") { if (!s.codes.delete(f.get("code")!) || f.get("redirect_uri") !== s.terug) return geef(400, { error: "invalid_grant" }); }
+      if (u.pathname === "/token" || u.pathname === "/apparaat") {
+        const f = new URLSearchParams(Buffer.concat(delen).toString()); if (f.get("client_id") !== "app-1" || f.has("client_secret") || s.dicht) return geef(s.dicht ? 401 : 400, { error: s.dicht ? "invalid_client" : "unauthorized_client" });
+        if (u.pathname === "/apparaat") { s.scope = f.get("scope")!; s.apparaat = { code: crypto.randomUUID(), scope: s.scope, stand: "" }; rechten.set(s.apparaat.code, s.scope); return geef(200, { device_code: s.apparaat.code, user_code: "BCDF2345", verification_uri: `http://${req.headers.host}/inloggen`, interval: 1, expires_in: 900 }); }
+        if (f.get("grant_type") === "urn:ietf:params:oauth:grant-type:device_code") {
+          const a = s.apparaat; if (!a || a.code !== f.get("device_code")) return geef(400, { error: "bad_verification_code" });
+          if (a.stand !== "ja") return geef(400, { error: a.stand ? "authorization_declined" : "authorization_pending" }); s.apparaat = null;
+        }
         else if (!s.vernieuw.has(f.get("refresh_token")!)) return geef(400, { error: "invalid_grant" });
-        const v = `v${++n}`, t = `t${n}`; s.toegang.add(t); s.vernieuw.add(v); const r = rechten.get(f.get("code") ?? f.get("refresh_token")!) ?? ""; rechten.set(t, r).set(v, r); return geef(200, { access_token: t, refresh_token: v, expires_in: 3599, scope: s.scope });
+        const v = `v${++n}`, t = `t${n}`; s.toegang.add(t); s.vernieuw.add(v); const r = rechten.get(f.get("device_code") ?? f.get("refresh_token")!) ?? ""; rechten.set(t, r).set(v, r); return geef(200, { access_token: t, refresh_token: v, expires_in: 3599, scope: s.scope });
       }
       if (req.method !== "GET") { s.anders++; return nee(403, "accessDenied"); }
       const tijd = /^\/tijdelijk\/(.+)$/.exec(u.pathname);
@@ -59,7 +63,7 @@ export async function nepOneDrive(blad = 1000, erbij?: Erbij) {
   };
   const map = (id: string, name: string, in_ = "wortel") => zet(id, { name, in: in_, soort: "map" });
   const weg = (id: string) => { s.items.delete(id); s.log.push({ id, weg: true }); };
-  /** Wat de browser doet: toestemming geven en teruggaan met een code. */
-  const log = (adres: string) => { const u = new URL(adres), code = `M.${crypto.randomUUID()}`; s.codes.add(code); s.terug = u.searchParams.get("redirect_uri")!; s.scope = u.searchParams.get("scope")!; rechten.set(code, s.scope); return `${new URL(s.terug).pathname}?${new URLSearchParams({ code, state: u.searchParams.get("state")! })}`; };
-  return { staat: s, basis, zet, map, weg, log, dicht: () => { server.closeAllConnections(); server.close(); } };
+  /** Wat iemand bij Microsoft doet: de code intikken, inloggen en toestemming geven. */
+  const ja = (stand: "ja" | "nee" = "ja") => { s.apparaat!.stand = stand; return s.apparaat!.scope; };
+  return { staat: s, basis, zet, map, weg, ja, dicht: () => { server.closeAllConnections(); server.close(); } };
 }

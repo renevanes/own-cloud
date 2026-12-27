@@ -26,6 +26,10 @@ export interface Lezer {
   lees: (k: Koppeling, p: { soort: Soort; extern: string; adres: string | null }, merk: string | null) => Promise<Stand | null>;
   /** De naam van dit account bij contacten; gelijk aan die van een telefoon met hetzelfde account, dan komt er niets dubbel. */
   rekening?: (k: Koppeling) => string;
+  /** De bron stuurt zelf wat er veranderde (telefoon.ts): wij gaan er niet langs. */
+  stuurt?: boolean;
+  /** Overnemen als wij er niet zelf langs kunnen voor de herinneringen. */
+  neemOver?: (plek: number) => void;
 }
 const lezers = new Map<string, Lezer>();
 export const registreerLezer = (dienst: string, l: Lezer) => { lezers.set(dienst, l); };
