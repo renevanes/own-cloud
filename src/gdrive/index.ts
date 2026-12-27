@@ -1,6 +1,7 @@
 /**
- * Google Drive of OneDrive bijhouden: eenrichting, van die dienst naar je cloud. Aanmelden gaat via Koppelingen. Hoe we elke dienst lezen
- * staat in google.ts en onedrive.ts (lezer.ts zegt wat zo'n lezer moet kunnen). Hieronder staat Google; voor OneDrive geldt hetzelfde.
+ * Google Drive, OneDrive of andere opslag bijhouden: eenrichting, van die dienst naar je cloud. Aanmelden gaat via Koppelingen. Hoe we elke
+ * dienst lezen staat in google.ts, onedrive.ts en webdav.ts (lezer.ts zegt wat zo'n lezer moet kunnen). Hieronder staat Google; voor de
+ * andere geldt hetzelfde.
  *
  * Eerst zetten we alles wat er in Drive staat op een rij (alleen namen en datums, gdrive_ding). Daarna bepaalt de keuze (keuze.ts) wat er
  * meekomt, en halen we dat op. Na die eerste keer vragen we alleen nog wat er veranderde.
@@ -36,16 +37,18 @@ import type { Koppeling } from "../koppelingen/basis.js";
 import { blocked as bestandenDicht, getFile, type FileRow } from "../bestanden/basis.js";
 
 const MIN = 60_000, UUR = 60 * MIN;
-/** Zo vaak kijken we of er iets veranderde, en zo lang mag één account door voordat een ander aan de beurt is. */
+/** Zo vaak kijken we of er iets veranderde (als de dienst niets anders zegt), en zo lang mag één account door voordat een ander aan de beurt is. */
 const ELKE = 10 * MIN, BEURT = 4 * MIN;
+export const elke = (b: Pick<Bron, "dienst" | "token">) => lezerVan(b).elke?.(b.token) ?? ELKE;
 
-registreerVertrek({ id: "gdrive", naam: "Google Drive en OneDrive bijhouden", eigen: true, tabellen: ["gdrive_ding", "gdrive_bron", "gdrive_bekeken"] });
+registreerVertrek({ id: "gdrive", naam: "Google Drive, OneDrive en andere opslag bijhouden", eigen: true, tabellen: ["gdrive_ding", "gdrive_bron", "gdrive_bekeken"] });
 registreerSoort({ id: "cloud.googledrive", onderdeel: "cloud", naam: "Google Drive bijhouden", uitleg: "Als alles voor het eerst binnen is, of als het niet verder kan." });
 registreerSoort({ id: "cloud.onedrive", onderdeel: "cloud", naam: "OneDrive bijhouden", uitleg: "Als alles voor het eerst binnen is, of als het niet verder kan." });
+registreerSoort({ id: "cloud.opslagdienst", onderdeel: "cloud", naam: "Andere opslag bijhouden", uitleg: "Als alles voor het eerst binnen is, of als het niet verder kan." });
 
 export interface Bron {
   koppeling_id: string; user_id: number; mapnaam: string; map_id: number | null; keuze: string; aan: number; wortel: string | null; fase: "lijst" | "bij";
-  /** De dienst van de koppeling: google-drive, google-drive-script of onedrive. */
+  /** De dienst van de koppeling: google-drive, google-drive-script, onedrive of een uit webdav.ts. */
   dienst: string;
   blad: string | null; token: string | null; pas: number; rekenen: number; gekeken: number | null; compleet: number | null; wacht: number; fout: string | null; gemaakt: number;
 }
@@ -69,7 +72,7 @@ const dingVan = (id: string, drive: string) => db.prepare("SELECT * FROM gdrive_
 /** Na het aanmelden: alvast kijken wat er is. Ophalen begint pas als iemand het aanzet. */
 bijAanmelden.klaar = (userId, id) => {
   const { dienst, naam } = db.prepare("SELECT dienst, naam FROM koppelingen WHERE id = ?").get(id) as { dienst: string; naam: string }; if (blocked(dienst)) return;
-  const map = lezerVan({ dienst }).naam, eerste = !db.prepare(`${BRON} WHERE b.user_id = ? AND b.koppeling_id <> ? AND k.dienst IN (SELECT value FROM json_each(?))`).get(userId, id, JSON.stringify(familie(dienst))), adres = naam.split(", ").slice(1).join(", ");
+  const { naam: heet, zin } = lezerVan({ dienst }), map = zin ? netteNaam(naam.split(", ")[0]) : heet, eerste = !db.prepare(`${BRON} WHERE b.user_id = ? AND b.koppeling_id <> ? AND k.dienst IN (SELECT value FROM json_each(?))`).get(userId, id, JSON.stringify(familie(dienst).filter((d) => lezer(d)!.naam === heet))), adres = naam.split(", ").slice(1).join(", ");
   db.prepare("INSERT INTO gdrive_bron (koppeling_id, user_id, mapnaam, gemaakt) VALUES (?,?,?,?) ON CONFLICT(koppeling_id) DO UPDATE SET wacht = 0, fout = NULL, gekeken = NULL")
     .run(id, userId, eerste || !adres ? map : netteNaam(`${map} ${adres}`), Date.now());
   gauw();
@@ -125,14 +128,15 @@ async function leesMap(b: Bron, k: Koppeling, id: string) {
     } while (blad);
   }
 }
-async function leesVeranderd(b: Bron, k: Koppeling) {
+async function leesVeranderd(b: Bron, k: Koppeling, tot: number) {
+  const l = lezerVan(b), alles = !b.gekeken;
   for (;;) {
-    const r = await lezerVan(b).veranderd(k, b.token!), nieuweMappen: string[] = [], weg: string[] = [], er: DriveDing[] = [];
+    const r = await l.veranderd(k, b.token!, { alles }), nieuweMappen: string[] = [], weg: string[] = [], er: DriveDing[] = [];
     if (!bron(b.koppeling_id)) return;
     for (const v of r.lijst) {
       if (!v.fileId) continue;
       if (v.removed || !v.file || v.file.trashed) { weg.push(v.fileId); continue; }
-      if (v.file.mimeType === MAP) { const was = dingVan(b.koppeling_id, v.fileId); if (!was || was.weg) nieuweMappen.push(v.fileId); }
+      if (v.file.mimeType === MAP && !l.mappenZelf) { const was = dingVan(b.koppeling_id, v.fileId); if (!was || was.weg) nieuweMappen.push(v.fileId); }
       er.push(v.file);
     }
     for (const m of nieuweMappen) await leesMap(b, k, m);
@@ -142,7 +146,7 @@ async function leesVeranderd(b: Bron, k: Koppeling) {
     db.transaction(() => { for (const id of weg) zetWeg.run(b.koppeling_id, id); zetBron(b.koppeling_id, { token, ...(r.lijst.length ? { rekenen: 1 } : {}) }); })();
     b.token = token; if (r.lijst.length) b.rekenen = 1;
     if (!r.verder) break;
-    await adem();
+    await adem(); if (Date.now() > tot) return; // de volgende beurt verder
   }
   zetBron(b.koppeling_id, { gekeken: Date.now() });
 }
@@ -277,15 +281,15 @@ async function haalOp(b: Bron, k: Koppeling, tot: number) {
 
 const importLoopt = (user: number) => !!db.prepare("SELECT 1 FROM import_jobs WHERE user_id = ? AND status IN ('queued','running')").get(user);
 /** Aan de beurt: er is nog iets te lezen of te halen, of het is tijd om te kijken. */
-const aanDeBeurt = (b: Bron, nu: number) => b.wacht <= nu && (b.fase === "lijst" || !!b.rekenen || (!!b.aan && (nu - (b.gekeken ?? 0) >= ELKE || teDoen(b.koppeling_id, nu))));
+const aanDeBeurt = (b: Bron, nu: number) => b.wacht <= nu && (b.fase === "lijst" || !!b.rekenen || (!!b.aan && (nu - (b.gekeken ?? 0) >= elke(b) || teDoen(b.koppeling_id, nu))));
 
 async function eenBron(b: Bron) {
   const tot = Date.now() + BEURT, id = b.koppeling_id, wie = lezerVan(b);
   try {
     const k = koppeling(b.user_id, id);
     if (b.fase === "lijst" && !await leesLijst(b, k, tot)) return;
-    if (b.aan && Date.now() - (b.gekeken ?? 0) >= ELKE) {
-      await leesVeranderd(b, k);
+    if (b.aan && Date.now() - (b.gekeken ?? 0) >= elke(b)) {
+      await leesVeranderd(b, k, tot);
       // Hier teruggehaald uit de prullenbak: dan houden we het weer bij.
       db.prepare(`UPDATE gdrive_ding SET hier = '' WHERE koppeling_id = ? AND hier = 'weg' AND (file_id IN (SELECT id FROM files WHERE deleted_at IS NULL)
         OR (file_id IS NULL AND ouder IN (SELECT m.drive_id FROM gdrive_ding m JOIN files f ON f.id = m.file_id WHERE m.koppeling_id = ? AND f.deleted_at IS NULL)))`).run(id, id);
@@ -296,7 +300,7 @@ async function eenBron(b: Bron) {
       if (!b.compleet && !bron(id)?.rekenen && !teDoen(id)) {
         zetBron(id, { compleet: Date.now() });
         const n = db.prepare("SELECT COUNT(*) FROM gdrive_ding WHERE koppeling_id = ? AND is_map = 0 AND gezet IS NOT NULL").pluck().get(id) as number;
-        if (n) meld(b.user_id, wie.soort, { titel: `Je ${wie.naam} is binnen`, tekst: "Wat je koos staat nu in Bestanden. Nieuwe en gewijzigde bestanden komen er vanzelf bij.", link: `instellingen/${wie.scherm}`, sleutel: `gdrive:${id}:compleet` });
+        if (n) meld(b.user_id, wie.soort, { titel: `Je ${wie.zin ?? wie.naam} is binnen`, tekst: "Wat je koos staat nu in Bestanden. Nieuwe en gewijzigde bestanden komen er vanzelf bij.", link: `instellingen/${wie.scherm}`, sleutel: `gdrive:${id}:compleet` });
       }
     }
     if (b.fout) zetBron(id, { fout: null });

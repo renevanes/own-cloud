@@ -11,7 +11,6 @@
  "Letten op gebruik en grootte": "Consider use and size",
  "Wat je vaak opent blijft langer snel. Grote bestanden gaan eerder weg, want die kosten het meest.": "What you open often stays fast for longer. Large files move sooner, because they cost the most.",
  "Oude bestanden meteen goedkoop": "Old files cheap right away",
- "Haal je veel binnen van Google Drive, OneDrive of een back-up van Google, dan telt de datum van daar. Wat je daar al lang niet opende, vult je server dan niet.": "When you bring in a lot from Google Drive, OneDrive or a Google backup, the date from there counts. What you hadn't opened there for a long time then doesn't fill your server.",
  "Inpakken op je server": "Compress on your server",
  "Mail en tekst die een week niet open waren, worden kleiner bewaard. Je merkt er niets van.": "Mail and text not opened for a week are stored smaller. You won't notice.",
  "Dubbele inhoud één keer bewaren": "Store duplicate content once",
@@ -62,5 +61,6 @@
  "Opgeslagen. Je cloud gaat er rustig mee aan de slag.": "Saved. Your cloud will get to work on it in its own time.",
  "en kost ongeveer {0} per 100 GB": "and costs about {0} per 100 GB",
  "en kost extra": "and costs extra",
- "Eruit halen duurt uren{0}": "Getting it out takes hours{0}"
+ "Eruit halen duurt uren{0}": "Getting it out takes hours{0}",
+ "Haal je veel binnen van Google Drive, OneDrive, andere opslag of een back-up van Google, dan telt de datum van daar. Wat je daar al lang niet opende, vult je server dan niet.": "If you bring in a lot from Google Drive, OneDrive, other storage or a Google backup, the date from there counts. What you haven't opened there for a long time then doesn't fill up your server."
 }

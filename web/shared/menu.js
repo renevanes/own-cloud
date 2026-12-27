@@ -72,6 +72,7 @@ export const MENU = {
     { sec: "bijhouden", naam: "Agenda en contacten bijhouden", sub: "Van Google, iCloud, Nextcloud en meer", icoon: "agenda" },
     { sec: "googledrive", naam: "Google Drive bijhouden", sub: "Nieuwe bestanden komen vanzelf mee", icoon: "herhaal" },
     { sec: "onedrive", naam: "OneDrive bijhouden", sub: "Van je werk of van jezelf", icoon: "wolk" },
+    { sec: "opslagdienst", naam: "Andere opslag bijhouden", sub: "Nextcloud, STACK, Koofr en meer", icoon: "server" },
     { sec: "mailstart", naam: "Mail starten of verhuizen", sub: "Nieuw adres, of je oude mail erbij", icoon: "verhuis" },
     { sec: "gmail", naam: "Gmail koppelen", icoon: "stekker", als: ["eigenaar"] },
     { sec: "mailkopie", naam: "Andere mail kopiëren", sub: "Microsoft, iCloud, KPN, Ziggo en meer", icoon: "kopieer", als: ["eigenaar"] },

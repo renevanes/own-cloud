@@ -28,7 +28,6 @@
  "Staat stil. {0} binnen.": "Paused. {0} in.",
  "{0} van {1} binnen.": "{0} of {1} in.",
  "Voor het laatst gekeken om {0}.": "Last checked at {0}.",
- "{0} binnen.{1}": "{0} in.{1}",
  "Naar Koppelingen": "Go to Connections",
  "Dit past niet in je vrije ruimte. Kies minder mappen, of een grens aan de grootte.": "This doesn't fit in your free space. Choose fewer folders, or a size limit.",
  "Filters": "Filters",
@@ -65,5 +64,13 @@
  "Dit scherm gaat vanzelf verder zodra het gelukt is.": "This screen continues by itself once it has worked.",
  "Kopiëren lukt hier niet. Open je cloud in een gewone browser op je computer.": "Copying does not work here. Open your cloud in a regular browser on your computer.",
  "Agenda's, contacten en taken": "Calendars, contacts and tasks",
- "Uit hetzelfde account": "From the same account"
+ "Uit hetzelfde account": "From the same account",
+ "We kijken elk uur.": "We check every hour.",
+ "We kijken elke {0} uur, want er zijn veel mappen.": "We check every {0} hours, because there are many folders.",
+ "We kijken elke dag, want er zijn veel mappen.": "We check every day, because there are many folders.",
+ "{0} binnen.{1}{2}": "{0} in.{1}{2}",
+ "Al gekoppeld voor je agenda en contacten": "Already connected for your calendar and contacts",
+ "Alles met WebDAV": "Anything with WebDAV",
+ "Formulieren, sites en snelkoppelingen bestaan alleen bij Google.": "Forms, sites and shortcuts only exist at Google.",
+ "Er komt 1 bestand mee, van ongeveer {0}. Je hebt {1} vrij.": "1 file will come along, about {0}. You have {1} free."
 }

@@ -14,6 +14,8 @@ export type Velden = Record<string, string>;
 export interface Veld { id: string; naam: string; uitleg?: string; voorbeeld?: string; geheim?: boolean; adres?: boolean; optioneel?: boolean }
 export interface Dienst {
   id: string; soort: Soort; naam: string; uitleg: string;
+  /** Zo heet hij in een zin, als dat anders is: "De server is nu niet bereikbaar". */
+  zin?: string;
   /** Waar iemand een sleutel maakt of een account opent. */
   site?: string;
   /** Wat iemand daar moet doen, stap voor stap. */

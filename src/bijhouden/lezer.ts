@@ -34,6 +34,3 @@ export const alleLezers = () => [...lezers.keys()];
 
 /** Voor een dienst die de toegang zelf brengt (gdrive/script.ts). Gezet door index.ts. */
 export const bijToegang = { /** Mag voor het eerst (of weer) gelezen worden. */ klaar: (_userId: number, _id: string): void => {}, /** Er is verse toegang. */ vers: (_id: string): void => {} };
-
-/** Bestaat daar niet (meer). */
-export class DaarWeg extends Error { statusCode = 404; constructor() { super("Dit staat daar niet meer."); } }

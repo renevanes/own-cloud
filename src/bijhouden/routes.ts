@@ -5,6 +5,7 @@ import { requireAuth, uid } from "../auth.js";
 import { opnieuw, standVanBron } from "../contacten/bijhouden.js";
 import { db } from "../db.js";
 import { pauze } from "../druk.js";
+import { lezer as bestanden } from "../gdrive/lezer.js";
 import { magVan } from "../gdrive/script.js";
 import { fout, veldenVan, type Rij } from "../koppelingen/basis.js";
 import { omgevingen } from "../omgevingen/index.js";
@@ -31,7 +32,7 @@ export function bijhoudenRoutes(app: FastifyInstance) {
   }
   function toon(req: FastifyRequest, b: Bron) {
     const r = db.prepare("SELECT * FROM koppelingen WHERE id = ?").get(b.koppeling_id) as Rij, script = b.dienst === "google-drive-script";
-    return { id: b.koppeling_id, naam: b.naam, dienst: lezer(b.dienst)?.naam ?? b.dienst, script, mag: script ? magVan(veldenVan(r)) : null, gekozen: !!b.gekozen, lezen: !b.gekeken && !b.fout && !b.kfout, stil: !!pauze("bijhouden"),
+    return { id: b.koppeling_id, naam: b.naam, dienst: lezer(b.dienst)?.naam ?? b.dienst, script, bestanden: !script && !!bestanden(b.dienst), mag: script ? magVan(veldenVan(r)) : null, gekozen: !!b.gekozen, lezen: !b.gekeken && !b.fout && !b.kfout, stil: !!pauze("bijhouden"),
       opnieuwAanmelden: !!b.kfout, fout: zeg(req, b.kfout ?? b.fout), wissen: !!b.wissen, omgeving: b.omgeving, plekken: plekkenVan(b.koppeling_id).map((p) => toonPlek(req, p)) };
   }
   const eigen = (req: FastifyRequest<{ Params: { id: string } }>) => { const b = bron(req.params.id); if (!b || b.user_id !== uid(req)) throw fout("Deze koppeling bestaat niet meer", 404); return b; };

@@ -38,7 +38,7 @@ function maak({ api, esc, section, metTerugknop, houdBij }, delen) {
     return `<h3>${esc(b.naam)}</h3><p role="status">${esc(stand(b))}</p>
       ${b.fout ? `<p class="note">${esc(b.fout)}${b.opnieuwAanmelden && !b.script ? ' <a href="#instellingen/koppelingen">Naar Koppelingen</a>' : ""}</p>${b.opnieuwAanmelden && b.script ? `<div class="row-actions"><button type="button" class="ghost" data-script="${b.id}">Script opnieuw maken</button></div>` : ""}` : ""}
       <ul class="meer-group">${b.gekozen ? rij(`data-kies="${b.id}"`, "vink", "Wat er meekomt", samen(aan(b)) || "Nog niets gekozen") : ""}${aan(b).length ? rij(`data-lijst="${b.id}"`, let_ ? "let-op" : "lijst", "Per agenda en lijst", zin, let_) : ""}
-        ${b.script ? rij(`data-mag="${b.id}"`, "sleutel", "Wat je cloud mag lezen", b.mag.map((w) => MAG[w]).join(", ")) : ""}${b.script && b.mag.includes("drive") ? link("instellingen/googledrive", "map", "Bestanden uit Drive", "Mappen en filters kiezen") : ""}</ul>
+        ${b.script ? rij(`data-mag="${b.id}"`, "sleutel", "Wat je cloud mag lezen", b.mag.map((w) => MAG[w]).join(", ")) : ""}${b.script && b.mag.includes("drive") ? link("instellingen/googledrive", "map", "Bestanden uit Drive", "Mappen en filters kiezen") : ""}${b.bestanden ? link("instellingen/opslagdienst", "map", "Bestanden van deze dienst", "Mappen en filters kiezen") : ""}</ul>
       <div class="row-actions">${b.gekozen ? `<button type="button" class="ghost" data-nu="${b.id}">Nu kijken</button>` : b.plekken.length ? `<button type="button" class="primary" data-kies="${b.id}" ${data.reden ? "disabled" : ""}>Kiezen wat er meekomt</button>` : ""}</div>`;
   }
   function teken() {

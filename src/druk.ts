@@ -31,7 +31,7 @@ export const TAKEN = {
   mailkopie: { titel: "Het kopiëren van je mail wacht even", kort: true },
   gmail: { titel: "Het ophalen van je Gmail wacht even", kort: true },
   bijhouden: { titel: "Het bijhouden van je agenda's, contacten en taken wacht even", kort: true },
-  gdrive: { titel: "Het bijhouden van Google Drive of OneDrive wacht even" },
+  gdrive: { titel: "Het bijhouden van Google Drive, OneDrive of andere opslag wacht even" },
   fototekst: { titel: "Tekst zoeken in foto's wacht even" },
   scans: { titel: "Het lezen van je scans wacht even" },
   documenten: { titel: "Het doorzoekbaar maken van documenten wacht even" },

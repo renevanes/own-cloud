@@ -34,5 +34,7 @@
  "Meestal je hele mailadres.": "Usually your full email address.",
  "Wachtwoord of app-wachtwoord": "Password or app password",
  "We vonden hier geen agenda's of contacten. Klopt het adres?": "We found no calendars or contacts here. Is the address correct?",
- "We vonden geen agenda's of contacten bij {0}.": "We found no calendars or contacts at {0}."
+ "We vonden geen agenda's of contacten bij {0}.": "We found no calendars or contacts at {0}.",
+ "De server": "The server",
+ "Je agenda's, contacten en taken komen vanzelf in je cloud, en als je wilt ook je bestanden. Bij de dienst verandert er niets.": "Your calendars, contacts and tasks come into your cloud by themselves, and your files too if you like. Nothing changes at the service."
 }

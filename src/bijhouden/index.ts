@@ -19,7 +19,7 @@ import { neemOver, rondAf, standVanBron } from "../contacten/bijhouden.js";
 import { db } from "../db.js";
 import { stopDelen } from "../delen/stoppen.js";
 import { adem, zwaarRonde } from "../druk.js";
-import { Later } from "../gdrive/lezer.js";
+import { DaarWeg, Later } from "../gdrive/lezer.js";
 import type { Koppeling } from "../koppelingen/basis.js";
 import { koppeling } from "../koppelingen/index.js";
 import { binnenIn } from "../omgevingen/binnen.js";
@@ -29,7 +29,7 @@ import { STANDAARD } from "../calendar/tijdzone.js";
 import type { TaskRow } from "../taken/basis.js";
 import { getUser } from "../users.js";
 import { registreerVertrek } from "../vertrek/index.js";
-import { alleLezers, bijToegang, DaarWeg, lezer, type Lezer, type Soort, type Stuk, type TaakDaar } from "./lezer.js";
+import { alleLezers, bijToegang, lezer, type Lezer, type Soort, type Stuk, type TaakDaar } from "./lezer.js";
 
 const MIN = 60_000, UUR = 60 * MIN, DAG = 24 * UUR;
 /** Zo vaak kijken we of er iets veranderde, en zo vaak of er een agenda of lijst bij kwam. */

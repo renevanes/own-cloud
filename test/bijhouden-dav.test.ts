@@ -13,7 +13,8 @@ const { setPassword, createToken } = await import("../src/auth.js");
 const { db } = await import("../src/db.js");
 const { lokaalVoorTests } = await import("../src/veiligophalen.js");
 const { bijhoudenRonde } = await import("../src/bijhouden/index.js");
-const { DAV, taakUit, tekst } = await import("../src/bijhouden/dav.js");
+const { DAV, taakUit } = await import("../src/bijhouden/dav.js");
+const { tekst } = await import("../src/davvraag.js");
 
 type Plek = { id: number; soort: string; naam: string; voorstel: boolean; aan: boolean; doel: number | null; aantal: number; fout: string | null; mis: number; weg: boolean };
 let app: Awaited<ReturnType<typeof buildApp>>, token = "", nc: Awaited<ReturnType<typeof nepDav>>, ic: Awaited<ReturnType<typeof nepDav>>;

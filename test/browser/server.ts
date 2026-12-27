@@ -92,8 +92,8 @@ app.post("/__test/google-account", async () => {
   a.taak("std", "t1", { title: "Melk halen" }); a.taak("klus", "t2", { title: "Schuur verven" }); a.mens("1a", { names: [{ displayName: "Anna de Vries" }], emailAddresses: [{ value: "anna@buiten.test" }] }); a.mens("2b", { names: [{ displayName: "Bram Bakker" }], phoneNumbers: [{ value: "0101234567" }] }); return { ok: true };
 });
 app.post("/__test/nextcloud", async () => {
-  const { nepDav, event, kaart } = await import("../helpers/nep-dav.js"), nc = await nepDav("nextcloud"), p = nc.map("personal", { naam: "Werk", soort: "calendar", kan: ["VEVENT"] }), c = nc.map("contacts", { naam: "Collega's", soort: "addressbook" });
-  nc.zet(p, "a.ics", event("a", "Vergadering", ":20260105T100000Z")); nc.zet(c, "k.vcf", kaart("k", "Karel Klein")); return { adres: nc.adres };
+  const { nepDav, event, kaart } = await import("../helpers/nep-dav.js"), { nepOpslag } = await import("../helpers/nep-opslag.js"), schijf = await nepOpslag("nextcloud", { basis: "/remote.php/dav/files/ik" }), nc = await nepDav("nextcloud", undefined, undefined, schijf.antwoord), p = nc.map("personal", { naam: "Werk", soort: "calendar", kan: ["VEVENT"] }), c = nc.map("contacts", { naam: "Collega's", soort: "addressbook" });
+  nc.zet(p, "a.ics", event("a", "Vergadering", ":20260105T100000Z")); nc.zet(c, "k.vcf", kaart("k", "Karel Klein")); const project = schijf.map("Project"); schijf.map("Tekeningen", project); schijf.zet("Plan.txt", "plan", project); schijf.zet("Brief.txt", "beste"); schijf.map("Kluis").slot = true; return { adres: nc.adres };
 });
 app.post<{ Body: { adres: string } }>("/__test/drive-ja", async (req) => ({ url: drive.log(req.body.adres) }));
 app.post<{ Body: { id: string; name: string; data: string } }>("/__test/drive-zet", async (req) => { drive.zet(req.body.id, req.body); return { ok: true }; });

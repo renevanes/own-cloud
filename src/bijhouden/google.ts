@@ -12,11 +12,11 @@ import type { EventRow } from "../calendar/recurrence.js";
 import { MAX_FOTO } from "../contacten/foto.js";
 import type { Details, Soort as Label } from "../contacten/kaart.js";
 import { GOOGLE } from "../gdrive/google.js";
-import { Later, netwerk, wachttijd } from "../gdrive/lezer.js";
+import { DaarWeg, Later, netwerk, wachttijd } from "../gdrive/lezer.js";
 import { fout, type Koppeling } from "../koppelingen/basis.js";
 import { platteTekst } from "../platteTekst.js";
 import { haalOp } from "../veiligophalen.js";
-import { DaarWeg, registreerLezer, type Lezer, type Plek, type Stand, type Stuk } from "./lezer.js";
+import { registreerLezer, type Lezer, type Plek, type Stand, type Stuk } from "./lezer.js";
 import { versieVan } from "./versie.js";
 
 const WIE = "Google", MB = 1024 ** 2;

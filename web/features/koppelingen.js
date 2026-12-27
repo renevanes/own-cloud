@@ -19,7 +19,7 @@ export function createKoppelingen({ api, esc, section }, delen) {
       ${data.koppelingen.length ? `<ul class="meer-group">${data.koppelingen.map((k) => rij(`data-open="${esc(k.id)}"`, k.fout ? "let-op" : SOORT[k.soort][1], k.naam, stand(k), k.fout ? ' class="error"' : "")).join("")}</ul>` : `<p class="muted">Je hebt nog niets gekoppeld.</p>`}
       <div class="row-actions"><button type="button" class="primary" data-nieuw ${data.reden ? "disabled" : ""}>Koppeling toevoegen</button></div>`;
   }
-  root.onclick = (e) => { const b = e.target.closest("button"); if (!b || !data) return; if ("nieuw" in b.dataset) kies(); else if (b.dataset.open) toon(data.koppelingen.find((k) => k.id === b.dataset.open)); };
+  root.onclick = (e) => { const b = e.target.closest("button"); if (!b || !data) return; na = null; if ("nieuw" in b.dataset) kies(); else if (b.dataset.open) toon(data.koppelingen.find((k) => k.id === b.dataset.open)); };
 
   const kop = (titel, terug) => `<div class="row">${terug ? `<button type="button" class="ghost icoonknop" data-act="terug" aria-label="Terug">${icoon("links")}</button>` : ""}<h3 class="grow">${esc(titel)}</h3><button type="button" class="ghost icoonknop" data-act="sluit" aria-label="Sluiten">${icoon("sluit")}</button></div>`;
   const open = (html) => { dialog.innerHTML = html; if (!dialog.open) dialog.showModal(); };
@@ -61,8 +61,8 @@ export function createKoppelingen({ api, esc, section }, delen) {
     $('[data-act="gegevens"]').onclick = () => formulier(d, k);
     $("form").onsubmit = (e) => { e.preventDefault(); doe(async () => { const r = await api(`/api/koppelingen/${k.id}/afronden`, { method: "POST", body: { code: e.target.elements.code.value } }); return r.fout ? () => formulier(d, r) : naarScherm(k); }, "Gekoppeld."); };
   }
-  /** Naar het scherm van deze dienst. Komt iemand daar vandaan, dan haalt dat scherm zich opnieuw op (`na`). */
-  const naarScherm = (k) => { const scherm = SCHERM[k.dienst] ?? (k.soort === "agenda" ? "instellingen/bijhouden" : ""); if (scherm) setTimeout(() => { location.hash = scherm; na?.(); }, 50); return null; };
+  /** Naar het scherm van deze dienst. Komt iemand van een ander scherm, dan gaat het daar verder (`na`). */
+  const naarScherm = (k) => { const daarna = na, scherm = SCHERM[k.dienst] ?? { agenda: "instellingen/bijhouden", bestanden: "instellingen/opslagdienst" }[k.soort]; if (daarna || scherm) setTimeout(() => { if (daarna) daarna(k); else location.hash = scherm; }, 50); return null; };
   function toon(k) {
     const d = dienst(k.dienst);
     if (k.vanMij && k.aanmelden) return void aanmelden(k).catch((err) => { formulier(d, k); $(".error").textContent = err.message; });

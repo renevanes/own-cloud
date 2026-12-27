@@ -6,7 +6,7 @@ export interface NepMap { naam: string; soort: "calendar" | "addressbook" | ""; 
 const D = 'xmlns:d="DAV:" xmlns:cal="urn:ietf:params:xml:ns:caldav" xmlns:card="urn:ietf:params:xml:ns:carddav" xmlns:cs="http://calendarserver.org/ns/" xmlns:x1="http://apple.com/ns/ical/"';
 const esc = (s: string) => s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
 
-export async function nepDav(stijl: "nextcloud" | "icloud", wie = "ik@voorbeeld.test", wachtwoord = "app-1234") {
+export async function nepDav(stijl: "nextcloud" | "icloud", wie = "ik@voorbeeld.test", wachtwoord = "app-1234", /** De bestanden van dezelfde Nextcloud (nep-opslag.ts). */ bestanden?: http.RequestListener) {
   const s = { mappen: new Map<string, NepMap>(), vragen: [] as string[], anders: 0, wachtwoord, status: 0, /** Na zoveel stuks per antwoord is het te veel gevraagd. */ grootste: 0 };
   let n = 0, tweede = "";
   const basis = stijl === "nextcloud" ? "/remote.php/dav" : "/123456", ik = stijl === "nextcloud" ? `${basis}/principals/users/ik/` : `${basis}/principal/`;
@@ -14,6 +14,7 @@ export async function nepDav(stijl: "nextcloud" | "icloud", wie = "ik@voorbeeld.
   const antwoord = (href: string, props: string, mis = "") => `<d:response><d:href>${esc(href)}</d:href>${props ? `<d:propstat><d:prop>${props}</d:prop><d:status>HTTP/1.1 200 OK</d:status></d:propstat>` : ""}${mis ? `<d:propstat><d:prop>${mis}</d:prop><d:status>HTTP/1.1 404 Not Found</d:status></d:propstat>` : ""}</d:response>`;
   const mapProps = (m: NepMap) => `<d:displayname>${esc(m.naam)}</d:displayname><d:resourcetype><d:collection/>${m.soort === "calendar" ? "<cal:calendar/>" : m.soort ? "<card:addressbook/>" : ""}</d:resourcetype>${m.kan ? `<cal:supported-calendar-component-set>${m.kan.map((c) => `<cal:comp name="${c}"/>`).join("")}</cal:supported-calendar-component-set>` : ""}${m.kleur ? `<x1:calendar-color>${m.kleur}</x1:calendar-color>` : ""}<cs:getctag>"ctag-${m.tel}"</cs:getctag>`;
   const afhandel = (poort: 1 | 2) => (req: http.IncomingMessage, res: http.ServerResponse) => {
+    if (bestanden && req.url!.startsWith("/remote.php/dav/files/")) return void bestanden(req, res as never);
     let body = ""; req.on("data", (d) => { body += d; }); req.on("end", () => {
       const pad = decodeURIComponent(new URL(req.url!, "http://x").pathname), geef = (l: string[]) => { res.writeHead(207, { "content-type": "application/xml; charset=utf-8" }).end(`<?xml version="1.0"?>\n<d:multistatus ${D}>${l.join("")}</d:multistatus>`); };
       if (s.status) return void res.writeHead(s.status, { "retry-after": "5" }).end();

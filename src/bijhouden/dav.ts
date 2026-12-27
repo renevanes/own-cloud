@@ -4,66 +4,18 @@
  *
  * We sturen alleen PROPFIND en REPORT: vragen wat er staat. Bij de dienst verandert dus niets.
  */
-import { XMLParser } from "fast-xml-parser";
 import ICAL from "ical.js";
 import { bekendeZone, STANDAARD, tijdstip } from "../calendar/tijdzone.js";
 import { utcToWall } from "../calendar/recurrence.js";
 import { fotoVan, MAX_FOTO } from "../contacten/foto.js";
 import { detailsVan, regelsVan } from "../contacten/kaart.js";
-import { Later, netwerk, wachttijd } from "../gdrive/lezer.js";
+import { DaarWeg } from "../gdrive/lezer.js";
+import { heeft, hrefIn, NS, onder, pad, tekst, vraag as stel, wil, xml, type Xml } from "../davvraag.js";
 import { fout, registreerKoppeling, type Koppeling, type Velden } from "../koppelingen/basis.js";
-import { DaarWeg, registreerLezer, type Plek, type Soort, type Stand, type Stuk, type TaakDaar } from "./lezer.js";
+import { registreerLezer, type Plek, type Soort, type Stand, type Stuk, type TaakDaar } from "./lezer.js";
 import { versieVan } from "./versie.js";
 
-const MB = 1024 ** 2;
-
-// ───────── Vragen en antwoorden ─────────
-
-const lijstjes = new Set(["response", "propstat", "comp", "href"]);
-const parser = new XMLParser({ ignoreAttributes: false, attributeNamePrefix: "@", removeNSPrefix: true, processEntities: false, parseTagValue: false, parseAttributeValue: false, trimValues: false, cdataPropName: "cdata", isArray: (naam) => lijstjes.has(naam) });
-const TEKENS: Record<string, string> = { lt: "<", gt: ">", amp: "&", quot: '"', apos: "'" };
-const ontsleutel = (s: string) => s.replace(/&(?:#x([0-9a-f]{1,6})|#(\d{1,7})|(lt|gt|amp|quot|apos));/gi, (heel, hex?: string, dec?: string, naam?: string) => { const n = hex ? parseInt(hex, 16) : Number(dec); return naam ? TEKENS[naam.toLowerCase()] : n < 0x110000 && !(n >= 0xd800 && n < 0xe000) ? String.fromCodePoint(n) : heel; });
-type Xml = { [naam: string]: Xml | Xml[] | string | undefined };
-/** De tekst in een veld; gewoon, of als CDATA (dan staan er geen codes in). */
-export function tekst(v: unknown): string {
-  if (typeof v === "string") return ontsleutel(v);
-  if (Array.isArray(v)) return tekst(v[0]);
-  if (!v || typeof v !== "object") return "";
-  const o = v as { "#text"?: string; cdata?: string | string[] };
-  return o.cdata !== undefined ? [o.cdata].flat().join("") : ontsleutel(o["#text"] ?? "");
-}
-const onder = (v: unknown, naam: string): Xml | undefined => { const o = Array.isArray(v) ? v[0] as Xml : v as Xml | undefined; return o && typeof o === "object" ? (Array.isArray(o[naam]) ? (o[naam] as Xml[])[0] : o[naam] as Xml | undefined) : undefined; };
-const heeft = (v: unknown, naam: string) => !!v && typeof v === "object" && naam in (Array.isArray(v) ? v[0] as object : v);
-interface Antwoord { href: string; /** Wat er gevonden is; leeg als dit adres er niet is. */ prop: Xml; status: number }
-
-const NS = 'xmlns:d="DAV:" xmlns:c="urn:ietf:params:xml:ns:caldav" xmlns:a="urn:ietf:params:xml:ns:carddav" xmlns:s="http://calendarserver.org/ns/" xmlns:i="http://apple.com/ns/ical/"';
-const xml = (s: string) => s.replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]!);
-const wil = (...namen: string[]) => `<?xml version="1.0" encoding="utf-8"?><d:propfind ${NS}><d:prop>${namen.map((n) => `<${n}/>`).join("")}</d:prop></d:propfind>`;
-const nummer = (status: string) => Number(/\s(\d{3})\b/.exec(status)?.[1] ?? 0);
-
-/** Eén vraag. Een doorverwijzing volgen we alleen naar een adres dat bij deze dienst hoort; koppelingen/index.ts bewaakt dat. */
-async function vraag(k: Koppeling, methode: "PROPFIND" | "REPORT", adres: string, inhoud: string, diep: 0 | 1): Promise<{ adres: string; antwoorden: Antwoord[] }> {
-  const wie = k.dienst.naam; let u = new URL(adres);
-  for (let keer = 0; ; keer++) {
-    let r; try { r = await k.haal(u.href, { methode, inhoud, kop: { Depth: String(diep), "Content-Type": "application/xml; charset=utf-8", Accept: "application/xml, text/xml;q=0.9, */*;q=0.1" }, max: 64 * MB, tijd: 90_000 }); } catch (e) { throw keer && !(e as { statusCode?: number }).statusCode ? fout("Dit adres stuurt door naar een andere server. Vul het adres van die server in.") : netwerk(e, wie); }
-    if (r.status >= 300 && r.status < 400 && r.kop.location && keer < 5) { u = new URL(r.kop.location, u); continue; }
-    if (r.status === 401) throw fout("Het adres of wachtwoord klopt niet. Gebruik je inloggen in twee stappen, maak dan een app-wachtwoord.", 401);
-    if (r.status === 429 || r.status >= 500) throw new Later(wachttijd(r.kop), wie);
-    if (r.status === 404 || r.status === 410) throw new DaarWeg();
-    if (r.status !== 207) throw Object.assign(fout(r.status === 403 ? `${wie} laat dit niet toe.` : "Hier staat geen agenda of adresboek dat we kunnen lezen."), { geenDav: true });
-    if (/<!DOCTYPE|<!ENTITY/i.test(r.tekst.slice(0, 2000))) throw fout(`${wie} gaf geen leesbaar antwoord`);
-    let bron: Xml; try { bron = parser.parse(r.tekst) as Xml; } catch { throw fout(`${wie} gaf geen leesbaar antwoord`); }
-    const l = onder(bron, "multistatus")?.response as Xml[] | undefined;
-    return { adres: u.href, antwoorden: (l ?? []).map((a) => {
-      const goed = ((a.propstat ?? []) as Xml[]).filter((p) => { const s = nummer(tekst(p.status)); return !s || s < 300; }), status = nummer(tekst(a.status));
-      return { href: tekst(a.href).trim(), prop: Object.assign({}, ...goed.map((p) => (typeof p.prop === "object" ? p.prop : {}))) as Xml, status: status || (a.propstat && !goed.length ? 404 : 200) };
-    }) };
-  }
-}
-
-/** Een adres als vast nummer: het pad, zonder verschil tussen %40 en @. iCloud kan een account naar een andere server verhuizen. */
-export const pad = (href: string, basis: string) => { const p = new URL(href, basis).pathname; try { return decodeURIComponent(p); } catch { return p; } };
-const hrefIn = (v: unknown) => tekst(onder(v, "href")).trim();
+const vraag = (k: Koppeling, methode: "PROPFIND" | "REPORT", adres: string, inhoud: string, diep: 0 | 1) => stel(k, methode, adres, inhoud, diep, "Hier staat geen agenda of adresboek dat we kunnen lezen.");
 
 // ───────── Zoeken waar alles staat ─────────
 
@@ -156,28 +108,28 @@ async function lees(k: Koppeling, p: { soort: Soort; extern: string; adres: stri
 
 // ───────── De diensten ─────────
 
-interface Dav { id: string; naam: string; uitleg?: string; site?: string; stappen: string[]; /** Iemand vult zelf een adres in. */ zelf?: { naam: string; voorbeeld: string; uitleg: string }; hosts?: string[]; agenda: (v: Velden) => string[]; contacten: (v: Velden) => string[]; /** Taken staan bij de agenda's. */ taken?: boolean; gebruiker?: string }
+interface Dav { id: string; naam: string; /** Zo heet het in een zin, als dat anders is. */ zin?: string; /** Kan ook met bestanden (gdrive/webdav.ts). */ bestanden?: boolean; uitleg?: string; site?: string; stappen: string[]; /** Iemand vult zelf een adres in. */ zelf?: { naam: string; voorbeeld: string; uitleg: string }; hosts?: string[]; agenda: (v: Velden) => string[]; contacten: (v: Velden) => string[]; /** Taken staan bij de agenda's. */ taken?: boolean; gebruiker?: string }
 const kaal = (v: Velden) => { try { return new URL(v.adres); } catch { return new URL("https://cloud.voorbeeld.nl/"); } };
 /** Eerst wat iemand invulde, dan de vaste plek waar een server zegt waar het staat, en dan waar Nextcloud en Eigen Cloud het hebben. */
-const zoek = (v: Velden, wat: string) => { const u = kaal(v); return [...new Set([u.pathname === "/" ? "" : u.href, new URL(`/.well-known/${wat}`, u).href, new URL("/remote.php/dav/", u).href, new URL("/dav/", u).href, u.href].filter(Boolean))]; };
+const zoek = (v: Velden, wat: string) => { const u = kaal(v); return [...new Set([u.pathname === "/" ? "" : u.href, new URL(`/.well-known/${wat}`, u).href, new URL(u.pathname.replace(/\/(?:index\.php|apps|login|settings|remote\.php)(?:\/.*)?$/, "/").replace(/\/?$/, "/remote.php/dav/"), u).href, new URL("/remote.php/dav/", u).href, new URL("/dav/", u).href, u.href].filter(Boolean))]; };
 const WACHTWOORD = "Kopieer het wachtwoord en plak het hieronder.";
 /** Alleen de test zet hier een nagebootste server neer. */
 export const DAV: Dav[] = [
   { id: "icloud", naam: "iCloud", site: "https://account.apple.com/", hosts: ["*.icloud.com"], agenda: () => ["https://caldav.icloud.com/"], contacten: () => ["https://contacts.icloud.com/"], gebruiker: "Je Apple-account, meestal je mailadres.",
     stappen: ["Log in op account.apple.com.", "Open Inloggen en beveiliging, en kies App-specifieke wachtwoorden.", "Maak er een met de naam Eigen Cloud.", WACHTWOORD] },
-  { id: "nextcloud", naam: "Nextcloud", taken: true, agenda: (v) => zoek(v, "caldav"), contacten: (v) => zoek(v, "carddav"), zelf: { naam: "Adres van je Nextcloud", voorbeeld: "https://cloud.voorbeeld.nl", uitleg: "Het adres dat je ook in je browser gebruikt." },
+  { id: "nextcloud", naam: "Nextcloud", taken: true, bestanden: true, agenda: (v) => zoek(v, "caldav"), contacten: (v) => zoek(v, "carddav"), zelf: { naam: "Adres van je Nextcloud", voorbeeld: "https://cloud.voorbeeld.nl", uitleg: "Het adres dat je ook in je browser gebruikt." },
     stappen: ["Open je Nextcloud in de browser en ga naar Persoonlijke instellingen, Beveiliging.", "Vul onderaan bij Apparaten en sessies de naam Eigen Cloud in en maak een app-wachtwoord.", WACHTWOORD] },
   { id: "fastmail", naam: "Fastmail", site: "https://app.fastmail.com/settings/security", hosts: ["*.fastmail.com"], agenda: () => ["https://caldav.fastmail.com/"], contacten: () => ["https://carddav.fastmail.com/"],
     stappen: ["Open bij Fastmail de instellingen, en dan Privacy en beveiliging.", "Maak bij App-wachtwoorden een nieuw wachtwoord met toegang tot agenda's en contacten.", WACHTWOORD] },
   { id: "gmx", naam: "GMX", hosts: ["*.gmx.net"], agenda: () => ["https://caldav.gmx.net/"], contacten: () => ["https://carddav.gmx.net/"],
     stappen: ["Gebruik je inloggen in twee stappen? Maak dan bij GMX een app-wachtwoord.", "Anders gebruik je je gewone wachtwoord."] },
-  { id: "mailbox-org", naam: "mailbox.org", taken: true, hosts: ["dav.mailbox.org"], agenda: () => ["https://dav.mailbox.org/caldav/", "https://dav.mailbox.org/"], contacten: () => ["https://dav.mailbox.org/carddav/", "https://dav.mailbox.org/"],
+  { id: "mailbox-org", naam: "mailbox.org", taken: true, bestanden: true, hosts: ["dav.mailbox.org"], agenda: () => ["https://dav.mailbox.org/caldav/", "https://dav.mailbox.org/"], contacten: () => ["https://dav.mailbox.org/carddav/", "https://dav.mailbox.org/"],
     stappen: ["Gebruik het mailadres en wachtwoord van je account.", "Heb je bij mailbox.org app-wachtwoorden aanstaan, maak er dan een voor Eigen Cloud."] },
   { id: "posteo", naam: "Posteo", taken: true, hosts: ["posteo.de"], agenda: () => ["https://posteo.de:8443/"], contacten: () => ["https://posteo.de:8443/"],
     stappen: ["Gebruik het mailadres en wachtwoord van je account."] },
   { id: "yahoo", naam: "Yahoo", site: "https://login.yahoo.com/account/security", hosts: ["*.yahoo.com"], uitleg: "De agenda's uit Yahoo komen vanzelf in je cloud. Contacten geeft Yahoo zo niet door; exporteer die daar als bestand en importeer dat hier.", agenda: () => ["https://caldav.calendar.yahoo.com/"], contacten: () => [],
     stappen: ["Open bij Yahoo de beveiliging van je account.", "Maak daar een app-wachtwoord met de naam Eigen Cloud.", WACHTWOORD] },
-  { id: "server", naam: "Andere dienst of eigen server", taken: true, agenda: (v) => zoek(v, "caldav"), contacten: (v) => zoek(v, "carddav"), zelf: { naam: "Adres van de server", voorbeeld: "https://dav.voorbeeld.nl", uitleg: "Zoek bij je aanbieder naar het adres voor CalDAV of CardDAV. Vaak is het adres van de site genoeg." },
+  { id: "server", naam: "Andere dienst of eigen server", zin: "De server", taken: true, agenda: (v) => zoek(v, "caldav"), contacten: (v) => zoek(v, "carddav"), zelf: { naam: "Adres van de server", voorbeeld: "https://dav.voorbeeld.nl", uitleg: "Zoek bij je aanbieder naar het adres voor CalDAV of CardDAV. Vaak is het adres van de site genoeg." },
     stappen: ["Werkt met alles wat CalDAV en CardDAV kent, zoals Synology, Zoho, SOGo, Baïkal en Radicale.", "Heeft de dienst app-wachtwoorden, maak er dan een voor Eigen Cloud."] },
 ];
 const davVan = (k: Koppeling) => DAV.find((d) => `dav-${d.id}` === k.dienst.id)!;
@@ -188,8 +140,8 @@ async function plekken(k: Koppeling): Promise<Plek[]> {
 
 for (const d of DAV) {
   registreerKoppeling({
-    id: `dav-${d.id}`, soort: "agenda", naam: d.naam, alleenJij: true, deels: true, site: d.site, stappen: d.stappen,
-    uitleg: d.uitleg ?? (d.taken ? "Je agenda's, contacten en taken komen vanzelf in je cloud. Bij de dienst verandert er niets." : "Je agenda's en contacten komen vanzelf in je cloud. Bij de dienst verandert er niets."),
+    id: `dav-${d.id}`, soort: "agenda", naam: d.naam, zin: d.zin, alleenJij: true, deels: true, site: d.site, stappen: d.stappen,
+    uitleg: d.uitleg ?? (d.bestanden ? "Je agenda's, contacten en taken komen vanzelf in je cloud, en als je wilt ook je bestanden. Bij de dienst verandert er niets." : d.taken ? "Je agenda's, contacten en taken komen vanzelf in je cloud. Bij de dienst verandert er niets." : "Je agenda's en contacten komen vanzelf in je cloud. Bij de dienst verandert er niets."),
     velden: [...(d.zelf ? [{ id: "adres", adres: true, ...d.zelf }] : []), { id: "gebruiker", naam: "Gebruikersnaam", uitleg: d.gebruiker ?? "Meestal je hele mailadres." }, { id: "wachtwoord", naam: "Wachtwoord of app-wachtwoord", geheim: true }],
     hosts: (v) => (d.zelf ? [kaal(v).hostname] : d.hosts!), kop: (v) => ({ Authorization: `Basic ${Buffer.from(`${v.gebruiker}:${v.wachtwoord}`).toString("base64")}` }),
     async test(k) {
