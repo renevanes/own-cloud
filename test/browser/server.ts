@@ -102,11 +102,16 @@ app.post("/__test/nextcloud", async () => {
 });
 app.post<{ Body: { adres: string } }>("/__test/drive-ja", async (req) => ({ url: drive.log(req.body.adres) }));
 app.post<{ Body: { id: string; name: string; data: string } }>("/__test/drive-zet", async (req) => { drive.zet(req.body.id, req.body); return { ok: true }; });
-// En een nagebootste OneDrive.
-const { nepOneDrive } = await import("../helpers/onedrive.js"), { MICROSOFT } = await import("../../src/gdrive/onedrive.js"), onedrive = await nepOneDrive();
+// En een nagebootst account van Microsoft: OneDrive en Outlook.
+const { nepOutlook } = await import("../helpers/outlook.js"), { MICROSOFT } = await import("../../src/gdrive/onedrive.js"), onedrive = await nepOutlook(50);
 Object.assign(MICROSOFT, { aanmelden: `${onedrive.basis}/auth`, token: `${onedrive.basis}/token`, basis: onedrive.basis });
 app.post("/__test/onedrive", async () => {
   onedrive.staat.items.clear(); onedrive.map("project", "Project"); onedrive.zet("plan", { name: "Plan.txt", data: "plan", in: "project" }); onedrive.zet("brief", { name: "Brief.txt", data: "beste" }); onedrive.zet("nota", { name: "Notitieblok", soort: "pakket" }); return { geheim: onedrive.staat.geheim };
+});
+app.post("/__test/outlook", async () => {
+  const o = onedrive.outlook; o.agendas.length = o.mappen.length = o.lijsten.length = 0; o.mensen.set("", []); const over = (dagen: number, uur: number) => new Date(new Date().setHours(uur, 0, 0, 0) + dagen * 864e5).toISOString(), agenda = onedrive.agenda("Agenda");
+  onedrive.agenda("Van Piet", { owner: { name: "Piet", address: "piet@outlook.test" }, canEdit: false }); onedrive.afspraak(agenda, "Tandarts", over(1, 10), over(1, 11)); onedrive.contact({ displayName: "Anna Bakker", emailAddresses: [{ address: "anna@voorbeeld.test" }] }); onedrive.taak(onedrive.lijst("Tasks"), "Melk halen");
+  return { geheim: onedrive.staat.geheim };
 });
 app.post<{ Body: { adres: string } }>("/__test/onedrive-ja", async (req) => ({ url: onedrive.log(req.body.adres) }));
 // En een nagebootste Dropbox.

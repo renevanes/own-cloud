@@ -29,6 +29,10 @@ export interface Dienst {
   oauth?: () => { aanmelden: string; token: string; /** Wat er verder in het adres van het aanmelden moet, zoals wat je wilt mogen. */ extra?: Record<string, string> };
   /** De dienst brengt de toegang zelf hierheen (gdrive/script.ts). Dit zet de nieuwste in de velden, of gooit een fout. Zo'n koppeling maak je op een eigen scherm. */
   gebracht?: (id: string, v: Velden) => void;
+  /** Diensten met dezelfde familie gebruiken dezelfde app: wie er al een koppelde, hoeft voor de volgende alleen nog toestemming te geven. */
+  familie?: string;
+  /** Koppelen kan pas als alle servers dit kennen (cluster/updates.ts). */
+  functie?: string;
   /** Alleen voor wie hem maakt: dan kan de eigenaar hem niet met iedereen in de cloud delen. */
   alleenJij?: boolean;
   /** 403 betekent hier dat je één ding niet mag zien; het wachtwoord is dan nog goed. */

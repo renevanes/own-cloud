@@ -14,7 +14,7 @@ test("agenda en contacten bijhouden: Google met een script, kiezen, overnemen en
   await page.goto("/#instellingen/bijhouden"); await page.locator("#password").fill("browser-test-password"); await page.locator("#loginForm button.primary").click();
   const scherm = page.locator('.settings-sec[data-sec="bijhouden"]'), dlg = page.locator("#bijhoudenDlg"), geplakt = () => page.evaluate(() => (window as unknown as { geplakt: string }).geplakt);
   const foto = async (n: string) => { if (process.env.KIJK) { await page.waitForTimeout(400); await page.screenshot({ path: `${process.env.KIJK}/bij-${n}.png` }); } };
-  await foto("leeg"); await scherm.locator("[data-koppel]").click(); await expect(dlg.locator("[data-dienst]")).toHaveCount(9); await foto("diensten");
+  await foto("leeg"); await scherm.locator("[data-koppel]").click(); await expect(dlg.locator("[data-dienst]")).toHaveCount(10); await foto("diensten");
   await dlg.locator("[data-dienst=google]").click(); await expect(dlg.locator("[name=wat]:checked")).toHaveCount(4); await foto("mag"); await dlg.locator("[value=drive]").uncheck(); await dlg.locator("button.primary").click();
   await expect(dlg.locator(".howto li")).toHaveCount(5); await foto("stappen"); await dlg.locator("[data-kopieer=instellingen]").click(); expect(await geplakt()).not.toContain("drive.readonly"); expect(await geplakt()).toContain("calendar.readonly");
   await dlg.locator("[data-kopieer=script]").click(); await expect(dlg.locator("[data-kopieer=script]")).toHaveText("Gekopieerd"); const tekst = await geplakt(), [, adres] = /CLOUD = "([^"]+)"/.exec(tekst)!, [, code] = /CODE = "([^"]+)"/.exec(tekst)!;

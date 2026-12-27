@@ -18,7 +18,7 @@ test("Waar kom je vandaan: Dropbox koppelen, en contacten uit een lijst van Outl
   await page.goto("/#instellingen/vandaan"); await expect(scherm.locator("[data-van=dropbox]")).toContainText("Gekoppeld: ");
 
   // Contacten: eerst kijken, dan pas overnemen. Daarna sta je bij Contacten.
-  await scherm.locator("[data-van=microsoft]").click(); await foto("microsoft"); await van.getByRole("button", { name: "Contacten" }).click(); await expect(lijst).toBeVisible(); await foto("lijst");
+  await scherm.locator("[data-van=microsoft]").click(); await foto("microsoft"); await van.getByRole("button", { name: "Contacten uit een bestand" }).click(); await expect(lijst).toBeVisible(); await foto("lijst");
   const bestand = (tekst: string) => lijst.locator("[name=lijst]").setInputFiles({ name: "contacts.csv", mimeType: "text/csv", buffer: Buffer.from(tekst) });
   await bestand("zomaar wat tekst"); await lijst.locator("button.primary").click(); await expect(lijst.locator(".error")).toContainText("vinden we geen contacten");
   await bestand("First Name,Last Name,E-mail Address,Mobile Phone\r\nAnna,Bakker,anna@voorbeeld.test,0612345678\r\nBram,Visser,bram@voorbeeld.test,\r\n"); await lijst.locator("button.primary").click();

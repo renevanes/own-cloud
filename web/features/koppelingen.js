@@ -34,9 +34,17 @@ export function createKoppelingen({ api, esc, section }, delen) {
     na = null;
     const soorten = Object.keys(SOORT).filter((s) => data.diensten.some((d) => d.soort === s && !d.elders));
     open(`${kop("Koppeling toevoegen")}${soorten.map((s) => `<h4>${SOORT[s][0]}</h4><ul class="files-acts">${data.diensten.filter((d) => d.soort === s && !d.elders).map((d) => rij(`data-dienst="${esc(d.id)}"`, SOORT[s][1], d.naam, "")).join("")}</ul>`).join("")}`);
-    dialog.querySelectorAll("[data-dienst]").forEach((b) => { b.onclick = () => formulier(dienst(b.dataset.dienst)); });
+    dialog.querySelectorAll("[data-dienst]").forEach((b) => { b.onclick = () => nieuw(dienst(b.dataset.dienst)); });
   }
   const invoer = (v, k) => `<label>${esc(v.naam)}<input name="${esc(v.id)}" ${v.geheim ? 'type="password"' : v.adres ? 'inputmode="url"' : ""} maxlength="4000" autocomplete="off" spellcheck="false" ${v.optioneel || (v.geheim && k) ? "" : "required"} placeholder="${esc(v.geheim && k ? "Ongewijzigd" : v.voorbeeld ?? "")}" value="${esc(k?.velden[v.id] ?? "")}">${v.uitleg ? `<small>${esc(v.uitleg)}</small>` : ""}</label>`;
+  /** Er is al een koppeling met dezelfde app, zoals OneDrive en Outlook: dan hoeft iemand alleen nog toestemming te geven. */
+  function zelfdeApp(d) {
+    open(`${kop(d.naam, true)}<p class="muted">${esc(d.uitleg)}</p><p>${esc(`Je hebt al een app voor ${d.zelfde}. Die gebruiken we hier ook. Je hoeft alleen nog toestemming te geven.`)}</p>
+      <form class="form"><p class="error" role="alert"></p><div class="row"><button type="button" class="ghost" data-act="anders">Andere app gebruiken</button><span class="grow"></span><button class="primary">Verder</button></div></form>`);
+    $('[data-act="anders"]').onclick = () => formulier(d);
+    $("form").onsubmit = (e) => { e.preventDefault(); doe(() => api("/api/koppelingen", { method: "POST", body: { dienst: d.id, velden: {}, zelfde: true } }).then((r) => () => aanmelden(r)), ""); };
+  }
+  const nieuw = (d) => (d.zelfde ? zelfdeApp(d) : formulier(d));
   function formulier(d, k) {
     open(`${kop(k ? k.naam : d.naam, !k)}<p class="muted">${esc(d.uitleg)}${d.site ? ` <a href="${esc(d.site)}" target="_blank" rel="noopener noreferrer">Naar de site</a>` : ""}</p>${d.stappen.length ? `<details ${k ? "" : "open"}><summary>Zo maak je die daar aan</summary><ol class="howto">${d.stappen.map((s) => `<li>${esc(s)}</li>`).join("")}</ol></details>` : ""}${k?.fout ? `<p class="note">${esc(k.fout)}</p>` : ""}
       <form class="form">${d.inloggen ? `<label>Adres voor de app (redirect URI)<span class="row"><input class="grow" name="_terug" readonly value="${esc(data.terug)}"><button type="button" class="ghost" data-act="kopieer">Kopiëren</button></span><small>Vul dit in bij de app die je daar maakt.</small></label>` : ""}${d.velden.map((v) => invoer(v, k)).join("")}${k ? `<label>Naam<input name="_naam" maxlength="80" required value="${esc(k.naam)}"></label>` : ""}
@@ -71,7 +79,7 @@ export function createKoppelingen({ api, esc, section }, delen) {
   }
 
   return { /** Vanaf een ander scherm: meteen het formulier van deze dienst, of het aanmelden als dat nog moet. */
-  async begin(id, daarna = null) { na = daarna; data = await api("/api/koppelingen"); if (data.reden) throw new Error(data.reden); const nog = data.koppelingen.find((k) => k.dienst === id && k.vanMij && k.aanmelden); if (nog) toon(nog); else formulier(dienst(id)); }, async show(naam) {
+  async begin(id, daarna = null) { na = daarna; data = await api("/api/koppelingen"); if (data.reden) throw new Error(data.reden); const nog = data.koppelingen.find((k) => k.dienst === id && k.vanMij && k.aanmelden); if (nog) toon(nog); else nieuw(dienst(id)); }, async show(naam) {
     if (naam !== "koppelingen") return;
     if (!data) root.innerHTML = '<h2>Koppelingen</h2><p class="muted">Laden…</p>';
     try { data = await api("/api/koppelingen"); teken(); } catch (err) { root.innerHTML = `<h2>Koppelingen</h2><p class="error">${esc(err.message)}</p>`; }

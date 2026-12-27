@@ -1,10 +1,7 @@
 {
  "Gmail, Drive, Agenda en Foto's": "Gmail, Drive, Calendar and Photos",
  "Foto's en notities": "Photos and notes",
- "Outlook, Hotmail en OneDrive": "Outlook, Hotmail and OneDrive",
  "OneDrive": "OneDrive",
- "Publiceer je agenda in Outlook. Kies daarna hier bij Agenda's voor Agenda volgen.": "Publish your calendar in Outlook. Then choose Follow calendar here under Calendars.",
- "Taken uit Microsoft To Do kunnen niet mee.": "Tasks from Microsoft To Do can't come along.",
  "Mail, agenda en contacten": "Mail, calendar and contacts",
  "Download ze op privacy.apple.com en zet ze bij Foto's.": "Download them at privacy.apple.com and add them under Photos.",
  "Herinneringen en notities geeft Apple niet door.": "Apple doesn't pass on reminders and notes.",
@@ -29,5 +26,6 @@
  "Waar kom je vandaan?": "Where are you coming from?",
  "Gekoppeld: {0}": "Connected: {0}",
  "Kies een dienst en zie wat er mee kan. Daar verandert er niets.": "Choose a service and see what can come along. Nothing changes there.",
- "Al gekoppeld: {0}": "Already connected: {0}"
+ "Al gekoppeld: {0}": "Already connected: {0}",
+ "Outlook, Hotmail, To Do en OneDrive": "Outlook, Hotmail, To Do and OneDrive"
 }
