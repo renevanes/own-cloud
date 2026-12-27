@@ -4,6 +4,7 @@
  */
 import { wallToUtc } from "../calendar/recurrence.js";
 import { plat } from "../plat.js";
+import { GEEN_BEELD } from "./beelden.js";
 
 const STUK = /(^|\s)([a-z]+):("[^"]*"|\S+)/gi;
 const dag = (w: string, erbij: number) => {
@@ -19,7 +20,7 @@ export function zoekfilter(q: string): { woorden: string; where: string[]; param
       case "van": case "from": return bij("instr(plat(concat_ws(' ', from_addr, from_name)), ?)", plat(w));
       case "aan": case "to": return bij("instr(plat(to_addrs), ?)", plat(w));
       case "onderwerp": case "subject": return bij("instr(plat(subject), ?)", plat(w));
-      case "heeft": case "has": return ["bijlage", "attachment"].includes(l) ? bij("EXISTS (SELECT 1 FROM attachments z WHERE z.message_id = messages.id)") : heel;
+      case "heeft": case "has": return ["bijlage", "attachment"].includes(l) ? bij(`EXISTS (SELECT 1 FROM attachments a WHERE a.message_id = messages.id AND ${GEEN_BEELD})`) : heel;
       case "is": return ["ongelezen", "unread"].includes(l) ? bij("is_read = 0") : ["gelezen", "read"].includes(l) ? bij("is_read = 1") : ["ster", "starred"].includes(l) ? bij("is_starred = 1") : heel;
       case "na": case "after": { const ms = dag(w, 0); return ms === null ? heel : bij("date >= ?", ms); }
       case "voor": case "before": { const ms = dag(w, 1); return ms === null ? heel : bij("date < ?", ms); }

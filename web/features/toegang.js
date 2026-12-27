@@ -13,7 +13,7 @@ export const ROL = {
   betaler: ["Betaler", "Ziet alle kosten en stelt het budget in."],
   controleur: ["Controleur", "Ziet wie waarbij kan en het logboek, en kan niets wijzigen."],
 };
-const WAT = { calendar: "een agenda", album: "een album", file: "een bestand of map", tasklist: "een takenlijst", note: "een notitie", addressbook: "een adresboek", ontvangen: "een map om iets in te zetten", boeken: "een boekingspagina", vragen: "een vragenlijst", meekijken: "de eigen cloud, om mee te kijken", nabestaande: "gegevens met een nabestaande", prullenbak: "alles in de prullenbak", sleutels: "een sleutel voor een programma", apps: "een app", koppelingen: "een koppeling met een dienst", keuken: "een keukenscherm" };
+const WAT = { calendar: "een agenda", album: "een album", file: "een bestand of map", tasklist: "een takenlijst", note: "een notitie", addressbook: "een adresboek", ontvangen: "een map om iets in te zetten", boeken: "een boekingspagina", vragen: "een vragenlijst", klantpagina: "een klantpagina", meekijken: "de eigen cloud, om mee te kijken", nabestaande: "gegevens met een nabestaande", prullenbak: "alles in de prullenbak", sleutels: "een sleutel voor een programma", apps: "een app", koppelingen: "een koppeling met een dienst", keuken: "een keukenscherm" };
 const NOOD = { rust: "aangewezen als noodhulp", wacht: "vraagt nu om noodhulp", open: "helpt nu met het beheer" };
 const ONDERHOUD = { keuze: "wijzigde wat je cloud zelf mag doen", "github-aan": "zette onderhoud vanuit GitHub aan", "github-uit": "zette onderhoud vanuit GitHub uit", ja: "zei ja op een vraag over onderhoud", nee: "zei nee op een vraag over onderhoud" };
 const NOOD_DOET = {

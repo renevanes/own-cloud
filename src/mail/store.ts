@@ -9,6 +9,7 @@ import { fsyncFile, reserveSpace } from "../work.js";
 import { OWNER_ID, getUser, removeUnreferencedFiles } from "../users.js";
 import { blobWritten, relData } from "../blobs.js";
 import { adressenUit, leesBericht } from "./lezen.js";
+import { onthoudBeeld } from "./beelden.js";
 
 export type Folder = "inbox" | "sent" | "archive" | "trash" | "spam" | "drafts";
 
@@ -141,8 +142,8 @@ export async function storeRawMessage(raw: Buffer, opts: StoreOptions = {}): Pro
     // De plus houdt SQLite bij de index op gesprek; anders loopt het bij elk nieuw bericht de hele mailbox langs.
     if (m.messageId && tk !== m.messageId) db.prepare("UPDATE messages SET thread_key = ? WHERE thread_key = ? AND +user_id = ?").run(tk, m.messageId, userId).changes && gesprekVerhuist(userId, m.messageId, tk);
     blobWritten(rawRel);
-    for (const a of atts) {
-      addAtt.run(id, a.filename, a.mime, a.size, a.rel);
+    for (const [i, a] of atts.entries()) {
+      onthoudBeeld(Number(addAtt.run(id, a.filename, a.mime, a.size, a.rel).lastInsertRowid), m.attachments[i], m.html);
       blobWritten(a.rel);
     }
     return id;

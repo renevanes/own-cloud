@@ -110,6 +110,7 @@ export const MENU = {
   inrichtcloud: { naam: "Inrichten", onder: "mijncloud", als: ["eigenaar"], regels: [
     { sec: "gebruik", naam: "Soort gebruik", sub: "Alleen, gezin, zelfstandige of bedrijf", icoon: "aanuit" },
     { sec: "huisstijl", naam: "Huisstijl", sub: "Eigen naam, logo en kleur", icoon: "palet" },
+    { sec: "ondertekening", naam: "Ondertekening", sub: "Onder ieders mail, in je huisstijl", icoon: "schrijf" },
     { sec: "bedrijfinrichten", naam: "Je bedrijf inrichten", sub: "Wat er nog te doen is, stap voor stap", icoon: "taken", als: ["bedrijf"] },
     { sec: "klaarzetten", naam: "Klaarzetten", sub: "Een begin voor je bedrijf of club", icoon: "pakket" },
   ] },
