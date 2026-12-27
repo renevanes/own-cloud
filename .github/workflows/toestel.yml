@@ -80,9 +80,9 @@ jobs:
           # Na het opstarten is Android nog een tijd druk met zichzelf. Begint de proef dan al, dan loopt het systeem soms helemaal vast.
           tot_rust() {
             local begin=$SECONDS goed=0
-            while [ $((SECONDS - begin)) -lt 120 ]; do
-              druk=$(drukte || true); vast=$(timeout 20 adb shell dumpsys window windows | grep -c "Application Not Responding" || true)
-              echo "proef: $((SECONDS - begin)) s, drukte ${druk:-?}%, vast ${vast:-?}, load $(timeout 20 adb shell cat /proc/loadavg /proc/uptime | tr '\n' ' ')"
+            while [ $((SECONDS - begin)) -lt 180 ]; do
+              druk=$(drukte || true); [ -n "$druk" ] || sleep 3   # even geen antwoord
+              vast=$(timeout 20 adb shell dumpsys window windows | grep -c "Application Not Responding" || true)
               if [ "${druk:-100}" -lt 50 ] && [ "${vast:-1}" = 0 ]; then goed=$((goed + 1)); else goed=0; fi
               [ "$goed" = 3 ] && { echo "Tot rust na $((SECONDS - begin)) s (drukte $druk%)"; return 0; }
             done
