@@ -77,6 +77,8 @@ test("op verzoek van GitHub: alleen als het nodig is, en volgens de keuze van de
   n.contact.fra = 1; n.zet({ stand: "alles" }); assert.deepEqual(await opVerzoek(n.svc, "reserve-herstarten"), { vraag: true }); assert.deepEqual(await opVerzoek(n.svc, "reserve-vervangen"), { vraag: true }); assert.deepEqual(n.herstart, []);
   n.zet({ stand: "regel" }); assert.deepEqual(await opVerzoek(n.svc, "reserve-herstarten"), { begonnen: true }); assert.deepEqual(n.herstart, ["s-fra"]);
   assert.deepEqual(await opVerzoek(n.svc, "reserve-vervangen"), { begonnen: true }); assert.equal(jobs()[0].bewaar, true); assert.match((await opVerzoek(n.svc, "reserve-vervangen")).niet!, /bezig/);
+  // Het verzoek voor de hoofdcloud komt nog eens aan bij de reserve die net de leiding kreeg: die krijgt niet ook een schone schijf.
+  assert.deepEqual(await opVerzoek(n.svc, "hoofd-schone-schijf"), { begonnen: true }); assert.equal(jobs().length, 1);
 });
 
 test("de aanbieders: server weg, schijf bewaard, en pas later weg", async (t) => {

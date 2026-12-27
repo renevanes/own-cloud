@@ -85,6 +85,8 @@ export const VANUIT_GITHUB = ["reserve-herstarten", "reserve-vervangen", "reserv
 /** Onderhoud vraagt vanuit GitHub om een ingreep. Je cloud kijkt zelf of het nodig en veilig is, en houdt zich aan de keuze van de eigenaar. */
 export async function opVerzoek(svc: ClusterService, wat: (typeof VANUIT_GITHUB)[number], nu = Date.now()): Promise<{ begonnen?: true; vraag?: true; niet?: string }> {
   if (wat === "hoofd-schone-schijf") {
+    // Het verzoek kan nog eens aankomen bij de reserve, die net de leiding kreeg omdat het al loopt: die is zelf niet aan de beurt.
+    if (loopt(svc, ["move"])) return { begonnen: true };
     const zelf = svc.nodes("status = 'ready' AND kind = 'data'").find((x) => x.id === svc.self.id);
     return zelf ? schoonmaken(svc, zelf, "Zo krijgt hij de nieuwste inrichting, met versleuteling waar dat kan.", undefined, nu) : { niet: "je cloud is nog aan het opstarten" };
   }
