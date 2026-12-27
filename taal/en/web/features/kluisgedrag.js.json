@@ -40,5 +40,6 @@
  "Welke map wordt een Kluismap?": "Which folder becomes a Vault folder?",
  "Deze map": "This folder",
  "Kies een map die in Bestanden staat": "Choose a folder that is in Files",
- "Je cloud kijkt naar de soort die je bij Papieren koos, en anders naar woorden in de naam. Voor elk bestand kun je altijd anders kiezen.": "Your cloud looks at the kind you chose in Papers, and otherwise at words in the name. You can always choose differently for any file."
+ "Je cloud kijkt naar de soort die je bij Papieren koos, en anders naar woorden in de naam. Voor elk bestand kun je altijd anders kiezen.": "Your cloud looks at the kind you chose in Papers, and otherwise at words in the name. You can always choose differently for any file.",
+ "Houd je een map gelijk met je computer? Wat op slot gaat, komt op die computer in de prullenbak. Die leeg je daar zelf.": "Do you keep a folder in sync with your computer? What gets locked goes to the bin on that computer. You empty that bin there yourself."
 }

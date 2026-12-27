@@ -143,6 +143,9 @@ test("wat gedeeld is gaat niet vanzelf op slot, en een Kluismap kun je niet dele
   // Ook niet langs een omweg: via de map op je computer, of bij verplaatsen naar een andere omgeving.
   const pas = await json("POST", "/api/security/credentials", { password: "een-lang-wachtwoord", label: "pc", scopes: ["bestanden"] }), schuif = await app.inject({ method: "MOVE" as "GET", url: "/dav/files/Boven/Geheim", headers: { host: "huis.test", destination: "/dav/files/Gezin/Geheim", authorization: `Basic ${Buffer.from(`${pas.username}:${pas.password}`).toString("base64")}` } }); assert.equal(schuif.statusCode, 409, schuif.body);
   await json("POST", "/api/omgevingen/begin"); const hier = (await json("GET", "/api/omgevingen")).lijst[0].id, { verplaatst } = await json("POST", `/api/omgevingen/${hier}/breng`, { keuze: [{ soort: "bestand", ids: [m] }], plek: { bestand: g } }); assert.match(verplaatst.over[0].reden, /die je deelt/); assert.deepEqual(db.prepare("SELECT parent_id FROM files WHERE id = ?").pluck().get(m), boven);
+  // Het programma op je computer (src/computers) evenmin.
+  const geheim = "g".repeat(43), start = await json("POST", "/api/security/computers", { naam: "pc", systeem: "linux", poort: 21747, uitdaging: crypto.createHash("sha256").update(geheim).digest("base64url"), staat: "s".repeat(20), password: "een-lang-wachtwoord" });
+  const pc = await json("POST", "/dav/computer/koppel", { code: new URL(start.url).searchParams.get("code"), geheim }); assert.match(ok(await roep("POST", "/dav/computer/verplaats", { id: m, map: g, naam: "Geheim" }, pc.sleutel), 409).json().error, /die je deelt/);
   // Weer een gewone map: dan kan het wel.
   await kluismap(m, false); ok(await deel(boven)); await leeg();
 });

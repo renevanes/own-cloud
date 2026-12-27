@@ -28,7 +28,7 @@ function createKluisgedrag({ api, esc, me, section }, delen) {
       <h3>Wat je in de Kluis maakt</h3><p class="muted">Bij het bewaren kies je altijd zelf waar het heen gaat. Dit staat dan klaar.</p><div class="form">
         ${kies("formulier", "Een ingevuld formulier", BEWAAR)}${kies("idkopie", "Een kopie van je ID-bewijs", BEWAAR)}</div>
       <h3>Je Kluis in Bestanden</h3><div class="form">${kies("erbij", "Kluis boven je bestanden tonen", JA_NEE, "Kluismappen blijven altijd op hun eigen plek staan.")}</div>
-      <h3>Goed om te weten</h3><ul class="muted"><li>De naam van een Kluismap blijft leesbaar voor je cloud. Wat erin zit niet.</li><li>Wat je met anderen deelt gaat nooit vanzelf op slot, en een Kluismap kun je niet delen.</li><li>Voor een polis of contract in de Kluis kan je cloud je niet meer aan de opzegdatum herinneren.</li><li>Groter dan 250 MB past niet in de Kluis.</li></ul>
+      <h3>Goed om te weten</h3><ul class="muted"><li>De naam van een Kluismap blijft leesbaar voor je cloud. Wat erin zit niet.</li><li>Wat je met anderen deelt gaat nooit vanzelf op slot, en een Kluismap kun je niet delen.</li><li>Voor een polis of contract in de Kluis kan je cloud je niet meer aan de opzegdatum herinneren.</li><li>Houd je een map gelijk met je computer? Wat op slot gaat, komt op die computer in de prullenbak. Die leeg je daar zelf.</li><li>Groter dan 250 MB past niet in de Kluis.</li></ul>
       <p data-nofold><button type="button" class="ghost" data-standaard>Terug naar standaard</button></p>`;
     foldSections(root, fold);
   }
