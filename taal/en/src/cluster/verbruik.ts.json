@@ -1,3 +1,5 @@
 {
- "Je cloud heeft geen sleutel van deze aanbieder waarmee hij je verbruik kan lezen.": "Your cloud has no key from this provider that lets it read your usage."
+ "Je cloud heeft geen sleutel van deze aanbieder waarmee hij je verbruik kan lezen.": "Your cloud has no key from this provider that lets it read your usage.",
+ "Verbruik lezen": "Read usage",
+ "Dat was nu niet na te kijken. Je cloud probeert het elk uur opnieuw.": "This couldn't be checked right now. Your cloud tries again every hour."
 }

@@ -12,8 +12,8 @@ test("mijn clouds op de telefoon: kort scherm, stappen en een sleutel invullen",
     zet("upcloud", { sleutel: true }); if (ingevuld) zet("hetzner", { sleutel: true });
     await r.fulfill({ json: { ...j, enabled: true } });
   });
-  await page.route("**/api/cluster/clouds/*/controle", (r) => r.fulfill({ json: { at: 1, controles: [{ wat: "servers", id: "login", label: "Inloggen lukt", ok: !r.request().url().includes("upcloud"), detail: "" }] } }));
-  await page.route("**/api/security/clouds/hetzner", (r) => { ingevuld = r.request().postDataJSON(); return r.fulfill({ json: { ok: true } }); });
+  await page.route("**/api/cluster/clouds/*/controle", (r) => r.fulfill({ json: { at: 1, controles: [{ wat: "servers", id: "login", label: "Inloggen lukt", ok: !r.request().url().includes("upcloud"), detail: "" }, ...(ingevuld && r.request().url().includes("hetzner") ? [{ wat: "servers", id: "verbruik-mag-niet", label: "Verbruik lezen", ok: null, detail: "Deze sleutel mag je verbruik niet lezen." }] : [])] } }));
+  await page.route("**/api/security/clouds/hetzner", (r) => { ingevuld = r.request().postDataJSON(); return r.fulfill({ json: { ok: true, magVerbruik: false } }); });
   await page.setViewportSize({ width: 390, height: 780 });
   await page.goto("/"); await page.locator("#password").fill("browser-test-password"); await page.locator("#loginForm button.primary").click(); await expect(page.locator("#app")).toBeVisible();
   await page.goto("/#instellingen/clouds");
@@ -27,6 +27,8 @@ test("mijn clouds op de telefoon: kort scherm, stappen en een sleutel invullen",
   await expect(dlg).toContainText("Read & Write"); await expect(dlg.locator("ol a").first()).toHaveAttribute("href", "https://console.hetzner.com"); await shot("hetzner");
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390);
   await dlg.locator("input[name=token]").fill("een-token"); await dlg.locator("input[name=wachtwoord]").fill("browser-test-password"); await dlg.locator("button.primary").click();
+  // Mag de sleutel je verbruik niet lezen, dan staat meteen in beeld wat je nog aanzet.
+  await expect(dlg.locator(".note")).toContainText("mag je verbruik niet lezen"); await expect(dlg.locator(".note")).toContainText("rekent je cloud het zelf uit"); await shot("verbruik-mag-niet"); await dlg.locator("[data-dicht]").click();
   await expect(dlg).toHaveCount(0); expect(ingevuld).toEqual({ velden: { token: "een-token" }, password: "browser-test-password", code: "" });
   await root.locator("summary", { hasText: "Klaar om te gebruiken" }).click(); await root.locator('[data-cloud="hetzner"]').click();
   await expect(dlg).toContainText("kost nog niets"); await shot("klaar"); await dlg.locator("[data-dicht]").click();
