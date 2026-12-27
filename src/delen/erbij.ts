@@ -6,15 +6,16 @@
 import { FEATURES } from "../cluster/updates.js";
 import { runtime } from "../cluster/runtime.js";
 import { db } from "../db.js";
-import { getFile, pathOf, treeIds } from "../bestanden/store.js";
+import { pathOf, treeIds } from "../bestanden/store.js";
 import { groep } from "../groepen/index.js";
 import { meld } from "../meldingen/index.js";
 import { registreerSoort } from "../meldingen/soorten.js";
-import { resourceOwner, type SharedKind } from "../sharing.js";
 import { vertaalBericht } from "../taal/berichten.js";
 import { taalVoor } from "../taal/gebruiker.js";
 import { getUser } from "../users.js";
 import { registreerVertrek } from "../vertrek/index.js";
+import { getFile } from "../bestanden/basis.js";
+import { resourceOwner, type SharedKind } from "./toegang.js";
 
 export const ERBIJ_FEATURE = "deel-erbij-v1";
 FEATURES.push(ERBIJ_FEATURE);

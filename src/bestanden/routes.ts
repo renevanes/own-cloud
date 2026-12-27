@@ -1,41 +1,29 @@
 import fs from "node:fs";
 import path from "node:path";
-import type { FastifyInstance, FastifyReply, FastifyRequest } from "fastify";
+import type { FastifyInstance, FastifyRequest } from "fastify";
 import { db } from "../db.js";
 import { requireAuth, uid } from "../auth.js";
 import { integer, object, string } from "../apiContract.js";
-import { ensureLocal } from "../blobs.js";
 import { getUser } from "../users.js";
 import { plekRoutes } from "../opslag/plek.js";
-import { sendFileRange } from "../bereik.js";
 import { spoolUpload } from "../work.js";
 import { access, isShared, sharedWith } from "./delen.js";
 import { uitGroep } from "../groepen/delen.js";
 import { deeltNamens } from "../groepen/index.js";
 import { bewaarDagen } from "../prullenbak.js";
-import { addFile, blocked, change, childByName, cleanName, cleanUploads, createFolder, destroy, fail, freeName, getFile, liveFolder, pathOf, restore, trash, uploadDir, viewType, type FileRow } from "./store.js";
+import { inEenKeer } from "../momentopname.js";
+import { addFile, change, childByName, cleanName, cleanUploads, createFolder, destroy, freeName, liveFolder, pathOf, restore, trash, uploadDir } from "./store.js";
 import { bestandErbij } from "../delen/erbij.js";
 import { stuurMap } from "./zip.js";
 import { inOmgevingSql, metOmgeving, openOmgeving, plaatsNieuw, plekVan } from "../omgevingen/index.js";
+import { view, sendContent } from "./stuur.js";
+import { blocked, fail, getFile, type FileRow } from "./basis.js";
 
 const SORT = { naam: "is_folder DESC, name COLLATE NOCASE, id", nieuw: "is_folder DESC, updated DESC, id DESC", groot: "is_folder DESC, size DESC, id" };
 type Sort = keyof typeof SORT;
 
-export const view = (f: FileRow) => ({ id: f.id, map: f.parent_id, isMap: !!f.is_folder, naam: f.name, grootte: f.size, gewijzigd: f.updated, weg: f.deleted_at, soort: f.is_folder ? null : viewType(f.name) });
-
-/** Een bestand sturen: tonen als dat veilig kan, anders altijd als download. */
 /** Het nummer van de bovenste map waar een rij van `files` in zit, of van de rij zelf. */
 const BOVENSTE = "(WITH RECURSIVE op(id, ouder) AS (SELECT files.id, files.parent_id UNION ALL SELECT f.id, f.parent_id FROM files f JOIN op ON f.id = op.ouder) SELECT id FROM op WHERE ouder IS NULL)";
-export async function sendContent(req: FastifyRequest, reply: FastifyReply, f: FileRow, download: boolean) {
-  const local = f.path ? await ensureLocal(f.path) : null;
-  if (!local) return reply.code(404).send({ error: "De inhoud van dit bestand is nu niet beschikbaar" });
-  const type = viewType(f.name);
-  // Ook een bestand dat we wel tonen, mag nooit iets uitvoeren of ophalen. De pdf-lezer van de browser werkt niet in een sandbox;
-  // een pdf kan daar niet bij je cloud.
-  reply.header("Content-Security-Policy", type === "application/pdf" ? "script-src 'none'; frame-ancestors 'self'" : "default-src 'none'; style-src 'unsafe-inline'; media-src 'self'; img-src 'self'; frame-ancestors 'self'; sandbox");
-  if (download || !type) reply.header("Content-Disposition", `attachment; filename*=UTF-8''${encodeURIComponent(f.name).replace(/['()*]/g, (c) => "%" + c.charCodeAt(0).toString(16).toUpperCase())}`);
-  return sendFileRange(req, reply, local, type === "text/plain" ? "text/plain; charset=utf-8" : type ?? "application/octet-stream");
-}
 
 export function bestandenRoutes(app: FastifyInstance) {
   cleanUploads();
@@ -86,13 +74,14 @@ export function bestandenRoutes(app: FastifyInstance) {
     if (parent === null || term) where.push(inOmgevingSql(uid(req), q.omgeving, "bestand", term || q.prullenbak ? BOVENSTE : "files.id", "files.user_id"));
     const sql = `FROM files WHERE ${where.join(" AND ")}`;
     const rows = db.prepare(`SELECT *${parent === null && !term ? metOmgeving(uid(req), "bestand", "files.id", "files.user_id") : ""} ${sql} ORDER BY ${q.prullenbak ? "deleted_at DESC, id DESC" : SORT[q.sorteer ?? "naam"]} LIMIT ? OFFSET ?`).all(...params, q.aantal ?? 100, q.vanaf ?? 0) as (FileRow & { omgeving?: number })[];
+    const paden = new Map<number | null, string>(), pad = (id: number | null) => { let p = paden.get(id); if (p === undefined) paden.set(id, (p = pathOf(db, id).map((x) => x.name).join(" / "))); return p; };
     const trail = term || q.prullenbak ? [] : pathOf(db, parent);
     return {
       pad: there?.root ? trail.slice(trail.findIndex((p) => p.id === there.root)) : trail,
       ...(there && !there.owner ? { van: { naam: getUser(me)!.name, schrijven: there.write, beheer: deeltNamens(me, uid(req)) } } : {}),
       gedeeld: sharedWith(uid(req), "accepted").length + sharedWith(uid(req), "invited").length,
       totaal: db.prepare(`SELECT COUNT(*) ${sql}`).pluck().get(...params) as number, bewaarDagen: bewaarDagen(me),
-      items: rows.map((f) => ({ ...show(req, f), ...(f.omgeving ? { omgeving: f.omgeving } : {}), ...(term ? { in: pathOf(db, f.parent_id).map((p) => p.name).join(" / ") } : {}) })),
+      items: inEenKeer(() => rows.map((f) => ({ ...show(req, f), ...(f.omgeving ? { omgeving: f.omgeving } : {}), ...(term ? { in: pad(f.parent_id) } : {}) }))),
     };
   });
 

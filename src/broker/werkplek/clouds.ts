@@ -2,32 +2,24 @@
  * Alle klantclouds op één scherm: per dag bijhouden hoe het ging, klantgroepen, notities, en per cloud waarom hij aandacht
  * vraagt. Alleen techniek en abonnement; van wat iemand in zijn cloud doet, weet de Dienst niets.
  */
-import { metRuimte } from "../ruimte/index.js";
 import crypto from "node:crypto";
 import { type OrderRow, getCustomer, getOrder } from "../db.js";
-import { type Ctx, bundleOf, todayNl } from "../context.js";
-import { UserError, unsettled } from "../billing.js";
+import { type Ctx, bundleOf } from "../context.js";
+import { unsettled } from "../billing.js";
 import { compareVersions } from "../../version.js";
 import { type HealthRow } from "../support.js";
 import { teLaat } from "../gereed.js";
 import { wisGroepRegels } from "../regels/kern.js";
-import { getStaff, type StaffRow } from "../staff.js";
-import { fromCents, toCents, vatSplit } from "../invoice.js";
+import { UserError } from "../fout.js";
+import { fromCents, toCents, vatSplit } from "../bedrag.js";
+import { getStaff, type StaffRow } from "../verslag.js";
+import { metRuimte } from "../ruimte/stand.js";
+import { DAG, dagVan } from "./dagen.js";
 
-const DAG = 86400_000, BEWAAR_DAGEN = 400;
-const dagVan = (ms: number) => todayNl(new Date(ms));
 /** Zo lang mag een cloud op een oude versie staan voordat hij opvalt: een week wachten plus ruim tijd om bij te werken. */
 const ACHTER_DAGEN = 21;
 
 // ───────── Per dag bijhouden ─────────
-
-export function telDag(ctx: Ctx, orderId: string, h: { healthy: boolean; version: string | null; storageUsedBytes: number | null }, now = Date.now()) {
-  ctx.db.prepare(`INSERT INTO gezondheid_dagen (order_id, dag, meldingen, gezond, versie, opslag) VALUES (?, ?, 1, ?, ?, ?)
-    ON CONFLICT(order_id, dag) DO UPDATE SET meldingen = meldingen + 1, gezond = gezond + excluded.gezond,
-      versie = COALESCE(excluded.versie, versie), opslag = COALESCE(excluded.opslag, opslag)`)
-    .run(orderId, dagVan(now), h.healthy ? 1 : 0, h.version, h.storageUsedBytes);
-  ctx.db.prepare("DELETE FROM gezondheid_dagen WHERE order_id = ? AND dag < ?").run(orderId, dagVan(now - BEWAAR_DAGEN * DAG));
-}
 
 interface DagRow { dag: string; meldingen: number; gezond: number; versie: string | null; opslag: number | null }
 export const dagen = (ctx: Ctx, orderId: string, aantal = 30, now = Date.now()) =>

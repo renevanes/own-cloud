@@ -1,11 +1,11 @@
 /** Opbouw van de prijs en de jaarlijkse herziening: de routes voor het beheer. Wat er gebeurt staat in kosten.ts en kern.ts. */
 import type { FastifyInstance } from "fastify";
 import type { Ctx } from "../context.js";
-import { UserError } from "../billing.js";
-import { type StaffRow, audit } from "../staff.js";
-import { type AdminHandler, inhoud } from "../werkplek/index.js";
 import { bevestig, herzieningen, trekIn, voorstel, voorwaarden, vroegste } from "./kern.js";
 import { estimateCost, toont, verdeling, zetTonen } from "./kosten.js";
+import { UserError } from "../fout.js";
+import { type StaffRow, audit } from "../verslag.js";
+import { type AdminHandler, inhoud } from "../werkplek/vraag.js";
 
 export function registerPrijs(app: FastifyInstance, ctx: Ctx, admin: AdminHandler) {
   const beeld = (s: StaffRow) => ({

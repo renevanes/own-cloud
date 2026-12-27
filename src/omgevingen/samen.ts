@@ -2,10 +2,10 @@
 import { db } from "../db.js";
 import { gast, groepenVan, ledenVan } from "../groepen/index.js";
 import { delingenVan } from "../groepen/delen.js";
-import type { SharedKind } from "../sharing.js";
 import { getUser } from "../users.js";
 import { DINGEN } from "./dingen.js";
 import { plekVan, type DingSoort } from "./index.js";
+import type { SharedKind } from "../delen/toegang.js";
 
 /** Wat je kunt delen, met hoe het bij delen heet. */
 const KINDS: [DingSoort, SharedKind][] = [["bestand", "file"], ["agenda", "calendar"], ["takenlijst", "tasklist"], ["album", "album"], ["adresboek", "addressbook"]];

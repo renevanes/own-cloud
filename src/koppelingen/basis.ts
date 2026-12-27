@@ -1,0 +1,71 @@
+/** Wat elke koppeling gemeen heeft: de soorten diensten, de gegevens en hoe die op slot gaan. */
+import crypto from "node:crypto";
+import { config } from "../config.js";
+import { sealJson, openJson } from "../cluster/crypto.js";
+import type { Reactie } from "../veiligophalen.js";
+import type { Readable } from "node:stream";
+import { db } from "../db.js";
+import { meld } from "../meldingen/index.js";
+
+export const SOORTEN = ["boekhouden", "betalen", "videobellen", "bestanden"] as const;
+export type Soort = (typeof SOORTEN)[number];
+export type Velden = Record<string, string>;
+/** Iets wat iemand invult. `geheim` komt nooit terug op het scherm; `adres` moet een https-adres zijn. */
+export interface Veld { id: string; naam: string; uitleg?: string; voorbeeld?: string; geheim?: boolean; adres?: boolean; optioneel?: boolean }
+export interface Dienst {
+  id: string; soort: Soort; naam: string; uitleg: string;
+  /** Waar iemand een sleutel maakt of een account opent. */
+  site?: string;
+  /** Wat iemand daar moet doen, stap voor stap. */
+  stappen?: string[];
+  velden: Veld[];
+  /** Waar `haal` naartoe mag: "moneybird.com", of "*.voorbeeld.nl" voor alles daaronder. Een functie als iemand zelf het adres invult. */
+  hosts?: string[] | ((v: Velden) => string[]);
+  /** Wat er in de kop van elk verzoek gaat, zoals de sleutel. */
+  kop?: (v: Velden) => Record<string, string>;
+  /** Iemand logt bij de dienst zelf in (aanmelden.ts). De velden heten dan `id` en `geheim`; in `kop` staat de toegang in `_toegang`. */
+  oauth?: () => { aanmelden: string; token: string; /** Wat er verder in het adres van het aanmelden moet, zoals wat je wilt mogen. */ extra?: Record<string, string> };
+  /** Alleen voor wie hem maakt: dan kan de eigenaar hem niet met iedereen in de cloud delen. */
+  alleenJij?: boolean;
+  /** Na het aanmelden, als alles klopt. */
+  klaar?: (userId: number, id: string) => void;
+  /** Klopt het wat er is ingevuld? Gooi een fout in gewone taal als het niet klopt. De tekst die terugkomt wordt de naam. */
+  test?: (k: Koppeling) => Promise<string | void>;
+  /** Videobellen: het adres voor een nieuwe vergadering. */
+  vergaderlink?: (v: Velden) => string;
+  /** Betalen: een link voor één factuur. */
+  betalen?: Betalen;
+}
+export interface Betalen {
+  /** `bedrag` in eurocenten. `eens` blijft gelijk zolang we geen antwoord kregen: zo maakt een herhaling geen tweede link. */
+  maak: (k: Koppeling, b: { bedrag: number; nummer: string; tekst: string; eens: string }) => Promise<{ extern: string | null; adres: string }>;
+  /** Wanneer en hoeveel er betaald is, of null. Zonder `stand` weten we het niet. */
+  stand?: (k: Koppeling, extern: string) => Promise<{ dag: string; bedrag: number } | null>;
+  /** Daarna kan er niet meer met deze link betaald worden. */
+  stop?: (k: Koppeling, extern: string) => Promise<void>;
+}
+export const diensten = new Map<string, Dienst>();
+export function registreerKoppeling(d: Dienst) {
+  if (!/^[a-z][a-z0-9-]{1,39}$/.test(d.id)) throw new Error(`Ongeldige dienst: ${d.id}`);
+  if (diensten.has(d.id)) throw new Error(`Dienst bestaat al: ${d.id}`);
+  diensten.set(d.id, d);
+}
+export const alleDiensten = () => [...diensten.values()];
+export const dienst = (id: string) => diensten.get(id);
+export const fout = (tekst: string, statusCode = 400) => Object.assign(new Error(tekst), { statusCode });
+export interface Rij { id: string; user_id: number; dienst: string; naam: string; velden: string; gedeeld: number; gemaakt: number; gelukt: number | null; fout: string | null }
+export const sleutel = () => crypto.createHash("sha256").update(`koppelingen:${config.sessionSecret}`).digest();
+export const dicht = (id: string, v: Velden) => sealJson(sleutel(), v, `koppeling:${id}`).toString("base64");
+export const veldenVan = (r: Pick<Rij, "id" | "velden">): Velden => openJson<Velden>(sleutel(), Buffer.from(r.velden, "base64"), `koppeling:${r.id}`);
+export interface Opties { methode?: "GET" | "POST" | "PUT" | "PATCH" | "DELETE"; json?: unknown; formulier?: Record<string, string>; inhoud?: string | Uint8Array; kop?: Record<string, string>; max?: number; tijd?: number }
+export interface Uitkomst extends Reactie { ok: boolean; tekst: string; json: <T = unknown>() => T }
+export interface Koppeling { id: string; dienst: Dienst; velden: Velden; haal: (url: string, o?: Opties) => Promise<Uitkomst>;
+  /** De inhoud van een groot bestand, als stroom. Lees hem uit of sluit hem af. */
+  stroom: (url: string) => Promise<{ status: number; kop: Record<string, string>; inhoud: Readable }> }
+const NIET_MEER = "De sleutel wordt niet meer aangenomen. Maak een nieuwe en vul die hier in.";
+export const OPNIEUW = "De aanmelding geldt niet meer. Meld je opnieuw aan.";
+/** De eerste keer dat het niet meer werkt, hoort de eigenaar ervan het. */
+export function afgewezen(r: Rij, d: Dienst) {
+  const nieuw = db.prepare("UPDATE koppelingen SET fout = ? WHERE id = ? AND fout IS NULL").run(d.oauth ? OPNIEUW : NIET_MEER, r.id).changes;
+  if (nieuw) meld(r.user_id, "cloud.koppeling", { titel: "Een koppeling werkt niet meer", tekst: r.naam, link: "instellingen/koppelingen", sleutel: `koppeling:${r.id}:${r.gelukt ?? r.gemaakt}` });
+}

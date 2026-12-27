@@ -4,9 +4,9 @@
  */
 import type { Ctx } from "../context.js";
 import { getOrder } from "../db.js";
-import { fromCents, toCents, vatSplit } from "../invoice.js";
 import { plekVan } from "../prijs/kern.js";
 import { kostenVan } from "../prijs/kosten.js";
+import { fromCents, toCents, vatSplit } from "../bedrag.js";
 
 /** In centen, excl. btw; onder nul als er geld bij moet. Null zolang de prijs van een server niet is ingevuld. */
 export function overVan(ctx: Ctx, paymentId: string): number | null {

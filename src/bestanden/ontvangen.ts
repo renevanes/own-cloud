@@ -21,10 +21,11 @@ import { streek, taalVan } from "../taal/index.js";
 import { getUser } from "../users.js";
 import { spoolUpload } from "../work.js";
 import { esc, html, linkPaginas, linksMag, linkStand, linkVraag, nieuweLink, sha, size, zegIn } from "./linkslot.js";
-import { addFile, blocked, childByName, cleanName, createFolder, fail, getFile, uploadDir, type FileRow } from "./store.js";
+import { addFile, childByName, cleanName, createFolder, uploadDir } from "./store.js";
 import { magDelen } from "../gezin/kinderen.js";
 import { publicBase } from "../adres.js";
 import { linksOn } from "./linksaan.js";
+import { blocked, fail, getFile, type FileRow } from "./basis.js";
 
 export const ONTVANG_FEATURE = "ontvangen-v1";
 const GB = 1e9, RUIMTE = [1, 5, 20], MAX_AANTAL = 1000;

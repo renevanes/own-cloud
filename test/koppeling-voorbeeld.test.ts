@@ -9,7 +9,7 @@ import type { AddressInfo } from "node:net";
 
 const tmp = fs.mkdtempSync(path.join(os.tmpdir(), "koppelvoorbeeld-")); process.env.DATA_DIR = tmp;
 const { VOORBEELD } = await import("../src/koppelingen/voorbeeld.js"); // in jouw kopie: je eigen bestand
-const { dienst, maak } = await import("../src/koppelingen/index.js");
+const { maak } = await import("../src/koppelingen/index.js"), { dienst } = await import("../src/koppelingen/basis.js");
 const { lokaalVoorTests } = await import("../src/veiligophalen.js");
 const { db } = await import("../src/db.js");
 

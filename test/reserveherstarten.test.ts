@@ -11,7 +11,7 @@ import { keysFor } from "../src/cluster/config.js";
 import { makeStore } from "../src/cluster/stores.js";
 
 process.env.DATA_DIR = fs.mkdtempSync(path.join(os.tmpdir(), "herstart-"));
-const { mijnCloud, extraConfig, verpakSleutel, SLEUTEL, EXTRA_BUCKET } = await import("../src/console/mijncloud.js");
+const { mijnCloud } = await import("../src/console/mijncloud.js"), { extraConfig, verpakSleutel, SLEUTEL, EXTRA_BUCKET } = await import("../src/console/mijncloud-basis.js");
 const snapshotSleutel = (ts: number) => `db/snapshots/${"9".padStart(12, "0")}-1-${ts}.snap`;
 const WW = "een-heel-lang-wachtwoord", HOOFD = "203.0.113.2", RESERVE = "203.0.113.1";
 

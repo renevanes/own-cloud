@@ -1,10 +1,10 @@
 #!/usr/bin/env bash
-# Controleert zonder Android-bouwgereedschap of de app-code compileert: javac tegen de API-stubs van Android 34
+# Controleert zonder Android-bouwgereedschap of de app-code compileert: javac tegen de API-stubs van Android 37
 # (android.jar uit het SDK-platform) en de Java 11-standaardbibliotheek.
 #   ANDROID_JAR=/pad/naar/android.jar android/compile-check.sh
 set -euo pipefail
 HERE="$(cd "$(dirname "$0")" && pwd)"
-JAR="${ANDROID_JAR:-${ANDROID_HOME:-$HOME/Android/Sdk}/platforms/android-34/android.jar}"
+JAR="${ANDROID_JAR:-${ANDROID_HOME:-$HOME/Android/Sdk}/platforms/android-37.0/android.jar}"
 # Zonder Android SDK (bijv. in de sandbox van een agent): overslaan met een waarschuwing; de CI bouwt de app altijd
 # echt (gradle lint + assemble). REQUIRE_ANDROID_JAR=1 maakt een ontbrekende SDK een fout.
 if [ ! -f "$JAR" ]; then
@@ -35,4 +35,4 @@ rc=$?
 set -e
 grep -v '^Picked up' "$OUT/javac.log" || true
 if [ $rc -ne 0 ]; then echo "FAIL compile-check"; exit 1; fi
-echo "PASS compile-check (app + kern tegen Android API 34)"
+echo "PASS compile-check (app + kern tegen Android API 37)"

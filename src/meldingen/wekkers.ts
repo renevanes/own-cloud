@@ -1,11 +1,11 @@
 import { db } from "../db.js";
 import { expand, utcToWall, wallToUtc, type EventRow } from "../calendar/recurrence.js";
-import { calendarAccessSql, takenAccessSql } from "../sharing.js";
 import { keuze, type Instellingen } from "./instellingen.js";
 import { soort } from "./soorten.js";
 import { vertaalBericht } from "../taal/berichten.js";
 import { taalVoor } from "../taal/gebruiker.js";
 import { streek } from "../taal/index.js";
+import { calendarAccessSql, takenAccessSql } from "../delen/toegang.js";
 
 /** Een herinnering met een vast moment. De telefoon zet hiervoor zelf de wekker, zodat hij ook zonder verbinding afgaat. */
 export interface Wekker {

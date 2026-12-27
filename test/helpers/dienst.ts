@@ -7,8 +7,8 @@ import path from "node:path";
 import { loadConfig } from "../../src/broker/config.js";
 import { createBroker } from "../../src/broker/app.js";
 import { sha256 } from "../../src/broker/db.js";
-import type { Role } from "../../src/broker/staff.js";
 import { freePort } from "./cluster.js";
+import type { Role } from "../../src/broker/verslag.js";
 
 export async function proefDienst(env: Record<string, string> = {}) {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), "dienst-proef-")), port = await freePort(), url = `http://127.0.0.1:${port}`;

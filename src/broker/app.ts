@@ -2,7 +2,7 @@
  * Eigen Cloud Dienst: de HTTP-API voor de app en de beheerconsole, de Mollie-webhook en de DNS-proxy.
  * De hoofdsleutel van een klant komt hier nooit; de dienst regelt alleen de accounts eromheen.
  */
-import { APART, apartInfo, bestelApart, isApart, koppeling } from "./apart/index.js";
+import { apartInfo, bestelApart, koppeling } from "./apart/index.js";
 import crypto from "node:crypto";
 import dnsp from "node:dns/promises";
 import fs from "node:fs";
@@ -11,11 +11,11 @@ import { fileURLToPath } from "node:url";
 import fastifyStatic from "@fastify/static";
 import Fastify, { type FastifyRequest, type FastifyReply } from "fastify";
 import { type BrokerConfig, NAMESERVERS } from "./config.js";
-import { makeApis, ApiError, type Apis } from "./apis.js";
+import { makeApis, type Apis } from "./apis.js";
 import { makeMailer, type Mailer } from "./mail.js";
 import { openDb, Secrets, sha256, type CustomerRow, type OrderRow, type DomainMode, getOrder, getCustomer, event } from "./db.js";
 import { type Ctx, DOMAIN, bundleOf, getSteps, initSteps, normDomain } from "./context.js";
-import { type Registrant, parsePhone, readKit, splitDomain, provisionDue, desecFor } from "./provision.js";
+import { parsePhone, readKit, splitDomain, provisionDue, desecFor } from "./provision.js";
 import { registerServerProxy } from "./servers.js";
 import { parseFreeName } from "../adressen/labels.js";
 import { handleWebhook, ensureSubscription } from "./payments.js";
@@ -24,7 +24,7 @@ import { nazorg } from "./nazorg.js";
 import { herroep, herroepingenBij } from "./herroepen.js";
 import { cancelOrder } from "./ops.js";
 import { runGuard } from "./guard.js";
-import { UserError, billingView, changeBundle, startMandateChange, startSettle, resumeSubscription, domainAuthCode, setExtraUsers } from "./billing.js";
+import { billingView, changeBundle, startMandateChange, startSettle, resumeSubscription, domainAuthCode, setExtraUsers } from "./billing.js";
 import { taalBerichten, vertaalOm, vertaalPagina } from "../taal/berichten.js";
 import { taalSchermen, taalVan } from "../taal/index.js";
 import { EIGEN_ROUTES, onthoudTaal, taalKlant } from "./taal.js";
@@ -34,7 +34,7 @@ import { koppelViaCode } from "./wederverkoop/kern.js";
 import { getBrand, loadOfferingFromDb, publicBundle } from "./brand.js";
 import { registerStaffAuth, ensureOwner, issueOwnerTicket } from "./staff.js";
 import { registerAdmin, dienstOverzicht, lijstView } from "./admin.js";
-import { registerCustomerSupport, checkHealth, useInvite, SupportError, getInvite, inviteState } from "./support.js";
+import { registerCustomerSupport, checkHealth, useInvite, getInvite, inviteState } from "./support.js";
 import { DienstBackup, beheerToken } from "./backup.js";
 import { discoverAdres } from "./adres.js";
 import { saveOverride } from "./instellingen.js";
@@ -45,6 +45,11 @@ import { samenDoen, samenView } from "./samen/index.js";
 import { startPrijs, voerDoor } from "./prijs/kern.js";
 import { getoond } from "./prijs/kosten.js";
 import { VERSION } from "../version.js";
+import { ApiError } from "./aanroep.js";
+import { UserError } from "./fout.js";
+import { APART, isApart } from "./apart/soort.js";
+import type { Registrant } from "./invoer.js";
+import { SupportError } from "./mededeling.js";
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 /** De beheerpagina's (web-dienst/) en de lettertypes (web/fonts/), vanuit src/broker of dist/broker. */

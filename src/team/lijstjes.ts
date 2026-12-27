@@ -7,9 +7,10 @@ import { db, getSetting, setSetting } from "../db.js";
 import { schrijf } from "../rollen/logboek.js";
 import { vertaalBericht } from "../taal/berichten.js";
 import { taalVoor } from "../taal/gebruiker.js";
-import { formatDay, parseDay, type TaskRow } from "../taken/store.js";
+import { formatDay, parseDay } from "../taken/store.js";
 import { zetTeam } from "../taken/team.js";
 import { collegas, fout, leidt } from "./mensen.js";
+import type { TaskRow } from "../taken/basis.js";
 
 const DAG = 864e5, SOORTEN = ["in", "uit"] as const, SLEUTEL = "team_lijstjes";
 type Soort = (typeof SOORTEN)[number];

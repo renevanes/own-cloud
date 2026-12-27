@@ -11,7 +11,6 @@ import { simpleParser } from "mailparser";
 import { tokenFrom, tokenUser } from "../auth.js";
 import { object, string } from "../apiContract.js";
 import { blobWritten, relData } from "../blobs.js";
-import { utcToWall } from "../calendar/recurrence.js";
 import { runtime } from "../cluster/runtime.js";
 import { config } from "../config.js";
 import { db } from "../db.js";
@@ -23,39 +22,20 @@ import { getUser, OWNER_ID, removeUnreferencedFiles } from "../users.js";
 import { registreerVertrek } from "../vertrek/index.js";
 import { fsyncFile } from "../work.js";
 import { dagVan, fout, gezinSetup, netjes, ouder, thuis, type Thuis } from "./basis.js";
+import { regelsVan, type Regels, oudersVan, type Niveau, NIVEAUS } from "./stil.js";
 
 export const KIND_FEATURE = "kinderen-v1";
 const DAG = 864e5, MAX_WACHT = 200, MAX_VRAGEN = 50, BEWAAR = 30 * DAG;
-export const NIVEAUS = {
-  jong: { mail: "goed", buiten: "vragen", stil_aan: 1, stil_van: "19:30", stil_tot: "07:00" },
-  opgroeiend: { mail: "iedereen", buiten: "vragen", stil_aan: 1, stil_van: "21:30", stil_tot: "07:00" },
-} as const;
-type Niveau = keyof typeof NIVEAUS;
-export interface Regels { user_id: number; niveau: Niveau; mail: "goed" | "iedereen"; buiten: "vragen" | "mag"; stil_aan: number; stil_van: string; stil_tot: string; geboren: string | null }
 interface Vraag { id: string; user_id: number; soort: "adres" | "delen" | "onderdeel"; wat: string; naam: string; stand: "open" | "goed" | "nee"; at: number }
 
 registreerVertrek({ id: "kinderen", naam: "Afspraken van een kind", tabellen: ["kinderen", "kind_vragen", "kind_onderdelen", "mail_wacht"], eigen: true });
 registreerSoort({ id: "gezin.vraag", onderdeel: "gezin", naam: "Een vraag van je kind", uitleg: "Je kind wil met iemand mailen, iets delen buiten de cloud of een onderdeel gebruiken." });
 registreerSoort({ id: "gezin.antwoord", onderdeel: "gezin", naam: "Antwoord van je ouders", uitleg: "Je ouders gaven antwoord op je vraag, of veranderden een afspraak." });
 
-/** De ouders van iemand: wie het gezin beheert waar die persoon gewoon lid van is. */
-export const oudersVan = (kind: number) => [...new Set(groepenVan(kind).filter((g) => g.soort === "gezin").flatMap((g) => { const l = ledenVan(g.id); return l.find((x) => x.id === kind)?.beheer ? [] : l.filter((x) => x.beheer && getUser(x.id)?.status === "active").map((x) => x.id); }))];
-/** De afspraken van dit kind, of null als iemand vrij is. Zonder ouders kan niemand iets goedkeuren, dus dan gelden ze ook niet. */
-export function regelsVan(id: number): Regels | null {
-  if (id === OWNER_ID) return null;
-  const r = db.prepare("SELECT * FROM kinderen WHERE user_id=?").get(id) as Regels | undefined;
-  return r && oudersVan(id).length ? r : null;
-}
 /** Onderdelen die een ouder uitzette. Gezin zelf blijft altijd: daar staan de afspraken. */
 const uitVoor = (id: number) => eenmaal(`kinddelen:${id}`, () => db.prepare("SELECT deel FROM kind_onderdelen WHERE user_id=?").pluck().all(id) as string[]);
 registreerGrens((deel, id) => deel !== "thuis" && uitVoor(id).includes(deel) && regelsVan(id) !== null);
 const delenVoor = (id: number) => { const uit = uitVoor(id); return alleOnderdelen().filter((o) => o.id !== "thuis" && onderdeelAan(o.id) && voorAnderen(o)).map((o) => ({ id: o.id, naam: o.naam, mag: !uit.includes(o.id) })); };
-/** Is het nu stil voor dit kind? Komt bovenop de stille uren die het zelf koos. */
-export function kindStil(id: number, at: number, tz = "Europe/Amsterdam"): boolean {
-  const r = regelsVan(id); if (!r?.stil_aan) return false;
-  const nu = new Date(utcToWall(at, tz)).toISOString().slice(11, 16);
-  return r.stil_van < r.stil_tot ? nu >= r.stil_van && nu < r.stil_tot : nu >= r.stil_van || nu < r.stil_tot;
-}
 
 // ───────── Vragen ─────────
 

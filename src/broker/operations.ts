@@ -1,8 +1,9 @@
 import type { Ctx } from "./context.js";
 import { bundleOf } from "./context.js";
 import type { OrderRow } from "./db.js";
-import { can, type Role } from "./staff.js";
+import { can } from "./staff.js";
 import { healthView, type HealthRow } from "./support.js";
+import type { Role } from "./verslag.js";
 
 /** A read-only operational view. Each section uses the existing staff permission for its source data. */
 export function operationsOverview(ctx: Ctx, role: Role, price: (o: OrderRow) => unknown) {

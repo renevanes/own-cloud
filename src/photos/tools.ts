@@ -3,7 +3,6 @@ import type { FastifyInstance } from "fastify";
 import { db } from "../db.js";
 import { hulpProgramma } from "../hulp.js";
 import { requireAuth, uid } from "../auth.js";
-import { accessiblePhoto } from "../sharing.js";
 import { getUser } from "../users.js";
 import { ensureLocal } from "../blobs.js";
 import { runtime } from "../cluster/runtime.js";
@@ -11,6 +10,7 @@ import { boundedWork } from "../work.js";
 import { object, string, list } from "../apiContract.js";
 import { taalVan } from "../taal/index.js";
 import { plekVan } from "./plaatsen.js";
+import { accessiblePhoto } from "../delen/toegang.js";
 
 const run = hulpProgramma("tekst zoeken in een foto");
 const active = new Set<string>();

@@ -15,7 +15,6 @@ import { db } from "../db.js";
 import { meld, registreerSoort } from "../meldingen/index.js";
 import { visitorKey } from "../net.js";
 import { checkRateLimit } from "../security/rateLimit.js";
-import { resourceAccess } from "../sharing.js";
 import { taalVoor } from "../taal/gebruiker.js";
 import { streek, taalVan } from "../taal/index.js";
 import { defaultCalendar, getUser } from "../users.js";
@@ -25,6 +24,7 @@ import { exportIcs } from "./ics.js";
 import { utcToWall, validateRecurrence, wallToUtc, type EventRow } from "./recurrence.js";
 import { magDelen } from "../gezin/kinderen.js";
 import { publicBase } from "../adres.js";
+import { resourceAccess } from "../delen/toegang.js";
 
 export const BOEKEN_FEATURE = "boeken-v1";
 registreerSoort({ id: "agenda.boeking", onderdeel: "agenda", naam: "Iemand kiest of zegt een afspraak af", uitleg: "Via je boekingspagina." });

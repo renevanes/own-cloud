@@ -32,6 +32,7 @@ import { rpc } from "../cluster/transport.js";
 import * as extras from "./extras.js";
 import { heeftHulp, hulpBestellen, hulpStand } from "./hulp.js";
 import * as aanbieder from "./aanbieder.js";
+import * as aanStand from "./aanbieder-stand.js";
 import * as overstap from "./overstap.js";
 import * as nodig from "./benodigdheden.js";
 import * as gratis from "./gratis.js";
@@ -743,7 +744,7 @@ export async function buildConsole() {
     s.post<{ Body: { cleanup?: boolean } }>("/api/setup/reset", async (req, reply) => {
       const c = cfg();
       if (c.console.done || c.console.firstLaunch) return reply.code(409).send({ error: "Je cloud is al gestart. Opnieuw beginnen kan dan niet meer vanuit de assistent." });
-      const dienst = (c.console as { aanbieder?: aanbieder.AanbiederState }).aanbieder;
+      const dienst = (c.console as { aanbieder?: aanStand.AanbiederState }).aanbieder;
       if (dienst?.server || dienst?.removed || dienst?.backup?.bucket) return reply.code(409).send({ error: "In deze kluis staat ook je Eigen Cloud Dienst. Wissen kan niet: dan ben je de sleutel van je Dienst kwijt." });
       const done: string[] = [], left: string[] = [];
       if (req.body?.cleanup) {

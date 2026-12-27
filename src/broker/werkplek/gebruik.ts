@@ -3,8 +3,8 @@
  * anders cijfers kan insturen, maar er wordt niet bewaard welke cloud wat stuurde: alles gaat meteen op één hoop.
  */
 import type { Ctx } from "../context.js";
-import { UserError } from "../billing.js";
 import { FUNCTIES, kent, maandVan } from "../../cijfers/lijst.js";
+import { UserError } from "../fout.js";
 
 /** Bij minder clouds zou een getal over één klant kunnen gaan. */
 export const MINSTENS = 5;

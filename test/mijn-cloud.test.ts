@@ -12,7 +12,7 @@ import { fakeS3 } from "./helpers/fake-s3.js";
 import { fakeServers } from "./helpers/fake-servers.js";
 
 process.env.DATA_DIR = fs.mkdtempSync(path.join(os.tmpdir(), "mijncloud-"));
-const { mijnCloud, openSleutel } = await import("../src/console/mijncloud.js");
+const { mijnCloud } = await import("../src/console/mijncloud.js"), { openSleutel } = await import("../src/console/mijncloud-basis.js");
 const WW = "een-heel-lang-wachtwoord";
 const BUCKET = "mijn-cloud-gegevens";
 

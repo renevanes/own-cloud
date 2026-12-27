@@ -1,6 +1,6 @@
 import crypto from "node:crypto";
 import { haalOp, veiligAdres } from "../veiligophalen.js";
-import { fout, registreerKoppeling } from "./index.js";
+import { fout, registreerKoppeling } from "./basis.js";
 
 registreerKoppeling({
   id: "vaste-link", soort: "videobellen", naam: "Je eigen vaste link", uitleg: "Je persoonlijke vergaderlink van Zoom, Teams, Meet of een andere dienst. Elke afspraak krijgt dezelfde link.",

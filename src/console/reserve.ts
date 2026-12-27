@@ -10,8 +10,8 @@ import type { Placement } from "../cluster/config.js";
 import type { ReserveOpdracht } from "../cluster/reserve.js";
 import { pickSize } from "./catalog.js";
 import { scw } from "./extras.js";
-import type { Antwoord } from "./mijncloud.js";
 import type { AdminConfig } from "./vault.js";
+import type { Antwoord } from "./mijncloud-basis.js";
 
 const APP = "eigen-cloud-servers", RECHTEN = ["InstancesFullAccess", "BlockStorageFullAccess"];
 /** Zo lang mag een server weg zijn voordat er een nieuwe voor komt. Ruim, want een nieuwe heeft een ander adres. */

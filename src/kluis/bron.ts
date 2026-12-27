@@ -11,9 +11,10 @@ import { uid } from "../auth.js";
 import { integer, object, string } from "../apiContract.js";
 import { magWeg } from "../bestanden/bewaard.js";
 import { isShared } from "../bestanden/delen.js";
-import { blocked, destroy, fail, getFile, liveFolder, trash, treeIds, type FileRow } from "../bestanden/store.js";
+import { destroy, liveFolder, trash, treeIds } from "../bestanden/store.js";
 import { ensureLocal } from "../blobs.js";
 import { db } from "../db.js";
+import { blocked, fail, getFile, type FileRow } from "../bestanden/basis.js";
 
 /** Zelfde maat als web/kluis/geheim.js (DEEL). */
 const DEEL = 2 * 1024 ** 2;

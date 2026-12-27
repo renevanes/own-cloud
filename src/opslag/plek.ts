@@ -2,7 +2,7 @@
 import type { FastifyInstance, FastifyRequest } from "fastify";
 import { object } from "../apiContract.js";
 import { uid } from "../auth.js";
-import { blocked, fail, getFile, pathOf, type FileRow } from "../bestanden/store.js";
+import { pathOf } from "../bestanden/store.js";
 import { clusterService } from "../cluster/routes.js";
 import { runtime } from "../cluster/runtime.js";
 import { SERVER_MIN, laagVan, wachtdagen, type Gebruik } from "../cluster/lagen.js";
@@ -14,6 +14,7 @@ import { absData } from "../blobs.js";
 import { OWNER_ID } from "../users.js";
 import { bewaarGebruik } from "./gebruik.js";
 import { FUNCTIE, opties } from "./opties.js";
+import { blocked, fail, getFile, type FileRow } from "../bestanden/basis.js";
 
 const keuzeVan = (id: number) => db.prepare("SELECT wijze FROM opslag_vast WHERE file_id = ?").pluck().get(id) as string | undefined;
 

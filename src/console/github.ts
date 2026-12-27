@@ -17,8 +17,9 @@
  * GET en POST /repos/{o}/{r}/pulls, GET /repos/{o}/{r}/pulls/{n}, PUT /repos/{o}/{r}/pulls/{n}/merge.
  */
 import type { AdminConfig } from "./vault.js";
-import { aanbiederNet, beheerToken, type AanbiederState } from "./aanbieder.js";
+import { aanbiederNet, beheerToken } from "./aanbieder.js";
 import { AANBIEDERS_URL } from "./extras.js";
+import type { AanbiederState } from "./aanbieder-stand.js";
 
 export const GITHUB_API = () => (process.env.EIGEN_GITHUB_API ?? "https://api.github.com").replace(/\/+$/, "");
 export const LIJST_REPO = "renevanes/own-cloud";

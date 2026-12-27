@@ -1,7 +1,7 @@
 /** Moneybird (developer.moneybird.com, versie 2 van hun API): je eigen facturen als externe verkoopfactuur, die van leveranciers als inkoopfactuur. */
-import { fout, registreerKoppeling, type Koppeling, type Uitkomst } from "../koppelingen/index.js";
 import { registreerPakket, Wachten, type Relatie, type Soort } from "./index.js";
 import { kiesTarief, type Tarief } from "./tarief.js";
+import { fout, registreerKoppeling, type Koppeling, type Uitkomst } from "../koppelingen/basis.js";
 
 /** Alleen de test zet hier een nagebootste Moneybird neer. */
 export const MONEYBIRD = { basis: "https://moneybird.com/api/v2" };

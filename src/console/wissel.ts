@@ -1,4 +1,3 @@
-import { listChain } from "../cluster/backup.js";
 /**
  * Twee aanbieders voor "Mijn cloud": UpCloud en Scaleway. Je gegevens staan altijd in de opslag van allebei; je cloud draait
  * op één server, bij één van de twee. 'naar-scaleway' en 'naar-upcloud' zetten hem over:
@@ -11,6 +10,7 @@ import { listChain } from "../cluster/backup.js";
  * uitgezet, dan gaat het niet door. Elke stap kan opnieuw; "naar X" terwijl je cloud al bij X draait, doet niets.
  * Alles komt uit de opslag bij Scaleway, dus het werkt ook als er bij UpCloud niets meer is.
  */
+import { listChain } from "../cluster/backup.js";
 import { overleg, verseBackup } from "./versebackup.js";
 import { vervangReserve } from "./reservevervangen.js";
 import { schoneSchijf } from "./reserveschijf.js";
@@ -40,7 +40,7 @@ import { kijkOpslagsoorten } from "./opslagsoorten.js";
 import { proefOvername } from "./overname.js";
 import { zetReserveAan } from "./reserve.js";
 import { scw, scwProject } from "./extras.js";
-import { inlogbewijs, EXTRA, SLEUTEL, TWEEDE, TWEEDE_BUCKET, metGeduld, openSleutel, slot, tweedeConfig, verpakSleutel, vraagServer, webserverKlaar, zoekExtra, type Actie, type Antwoord, type Opties } from "./mijncloud.js";
+import { inlogbewijs, EXTRA, SLEUTEL, TWEEDE, TWEEDE_BUCKET, metGeduld, openSleutel, slot, tweedeConfig, verpakSleutel, vraagServer, webserverKlaar, zoekExtra, type Actie, type Antwoord, type Opties } from "./mijncloud-basis.js";
 
 type Plek = "upcloud" | "scaleway";
 const NAAM = { upcloud: "UpCloud", scaleway: "Scaleway" };

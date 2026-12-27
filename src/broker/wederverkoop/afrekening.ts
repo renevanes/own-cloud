@@ -5,11 +5,11 @@
  * maand die al is afgerekend niet meer verandert.
  */
 import type { Ctx } from "../context.js";
-import { todayNl } from "../context.js";
-import { UserError } from "../billing.js";
-import { fromCents, toCents, vatSplit } from "../invoice.js";
 import { aandeelIn, type Wederverkoper } from "./kern.js";
 import { vergoedingVan } from "./vergoeding.js";
+import { UserError } from "../fout.js";
+import { todayNl } from "../dag.js";
+import { fromCents, toCents, vatSplit } from "../bedrag.js";
 
 const maandVan = (ms: number) => todayNl(new Date(ms)).slice(0, 7);
 export interface Regel { at: number; maand: string; orderId: string; domein: string; soort: "betaling" | "terugbetaald" | "teruggeboekt"; excl: string; vergoeding: string | null; onbekend: boolean; procent: number; deel: string }

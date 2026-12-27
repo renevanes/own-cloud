@@ -30,7 +30,7 @@ staat en maak geen eigen versie. Mist er iets, breid het hier uit.
   iemand ergens bij kan, dan deelt degene van wie het is dat zelf, of het is van een groep.
 - **Een groep is een rij in `users` zonder wachtwoord**, met een rij in `postvakken` (net als een extra postvak) en een in `groepen`.
   Een groep kan dus eigenaar zijn van een map, agenda, takenlijst en mail. Leden krijgen toegang via `resource_shares`
-  (meteen aangenomen, id `groep:…`; `werkBij` houdt ze gelijk, schrijf ze nooit zelf) en `postvak_leden`. Vraag toegang altijd via `resourceAccess` en de `…AccessSql` in `src/sharing.ts`.
+  (meteen aangenomen, id `groep:…`; `werkBij` houdt ze gelijk, schrijf ze nooit zelf) en `postvak_leden`. Vraag toegang altijd via `resourceAccess` en de `…AccessSql` in `src/delen/toegang.ts`.
 - **Een gast is een rij in `users` zonder adres in deze cloud**, met een rij in `gasten`. Een gast ziet alleen wat met hem gedeeld is.
 - **Het logboek noemt nooit een inhoud**: geen namen van bestanden, onderwerpen of bedragen, wel welke soort en wie.
 - **Uitzetten verbergt, het wist niets.** Een onderdeel weer aanzetten geeft alles terug.

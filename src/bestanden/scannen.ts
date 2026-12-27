@@ -24,9 +24,10 @@ import { registreerSoort } from "../meldingen/soorten.js";
 import { getUser } from "../users.js";
 import { boundedWork, reserveSpace, spoolUpload } from "../work.js";
 import { access } from "./delen.js";
-import { addFile, blocked, cleanName, fail, getFile, liveFolder, uploadDir } from "./store.js";
+import { addFile, cleanName, liveFolder, uploadDir } from "./store.js";
 import { bestandErbij } from "../delen/erbij.js";
 import { plaatsNieuw } from "../omgevingen/index.js";
+import { blocked, fail, getFile } from "./basis.js";
 
 export const SCAN_FEATURE = "scannen-v1";
 export const MAX_BLADEN = 40;

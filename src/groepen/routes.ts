@@ -2,18 +2,19 @@
 import type { FastifyInstance, FastifyRequest } from "fastify";
 import { requireAuth, requireOwner, uid } from "../auth.js";
 import { integer, list, object, string } from "../apiContract.js";
-import { createFolder, getFile, restore, viewType } from "../bestanden/store.js";
+import { createFolder, restore, viewType } from "../bestanden/store.js";
 import { runtime } from "../cluster/runtime.js";
 import { db, getSetting, setSetting } from "../db.js";
 import { gebruik } from "../gebruik/index.js";
 import { meld } from "../meldingen/index.js";
-import type { SharedKind } from "../sharing.js";
 import { vertaalBericht } from "../taal/berichten.js";
 import { taalVoor } from "../taal/gebruiker.js";
 import { OWNER_ID, adresFout, deleteUserData, getUser, listUsers, mailDomain, usersBlocked } from "../users.js";
 import { deelMetGroep, delingenVan, zetGroepsleden, zetPostvak } from "./delen.js";
 import { omgevingen, plaatsNieuw } from "../omgevingen/index.js";
 import { alleGroepen, beheertGroep, groep, groepenVan, isGroepslid, ledenVan, type Groep } from "./index.js";
+import { getFile } from "../bestanden/basis.js";
+import type { SharedKind } from "../delen/toegang.js";
 
 export const GROEPEN_FEATURE = "groepen-v1";
 const MAX_GROEPEN = 100, SOORTEN = ["groep", "gezin", "team"] as const, DELEN = ["file", "calendar", "tasklist", "album"] as const;

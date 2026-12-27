@@ -6,12 +6,13 @@
  * aanbieder komen als wij de zone weghalen (dns-vrijgeven). De nieuwe aanbieder wacht daarop (WaitError in de
  * stap dns-zone). Gaat het overstappen mis, dan zet dns-terug alles weer bij ons.
  */
-import { nietApart } from "./apart/index.js";
-import { ApiError } from "./apis.js";
 import { getOrder, orderState, patchState, event } from "./db.js";
 import { type Ctx, withLock } from "./context.js";
-import { UserError } from "./billing.js";
-import { ensureZone, isCentral, parseDnskey, saveKit, WaitError, writeAcmeCnames, writeMailRecords, writeSecrets } from "./provision.js";
+import { ensureZone, isCentral, parseDnskey, saveKit, WaitError, writeAcmeCnames, writeMailRecords } from "./provision.js";
+import { ApiError } from "./aanroep.js";
+import { UserError } from "./fout.js";
+import { nietApart } from "./apart/soort.js";
+import { writeSecrets } from "./invoer.js";
 
 const LIVE = ["ready", "payment_problem", "suspended"];
 

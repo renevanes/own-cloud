@@ -14,9 +14,9 @@ import os from "node:os";
 import path from "node:path";
 import { twoDiensten, REGISTRANT } from "./helpers/two-diensten.js";
 import { getOrder } from "../src/broker/db.js";
-import { readInput } from "../src/broker/provision.js";
 import { makeStore } from "../src/cluster/stores.js";
 import { fakeS3 } from "./helpers/fake-s3.js";
+import { readInput } from "../src/broker/invoer.js";
 
 const WAIT = "Wacht tot je vorige aanbieder je DNS vrijgeeft";
 const stepOf = (o: any, id: string) => o.steps.find((s: any) => s.id === id);

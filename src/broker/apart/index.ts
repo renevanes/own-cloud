@@ -5,35 +5,20 @@
  */
 import crypto from "node:crypto";
 import type { FastifyInstance } from "fastify";
-import type { Bundle } from "../config.js";
-import { type Ctx, DOMAIN, normDomain, setStep, todayNl } from "../context.js";
-import { type CustomerRow, type OrderRow, event, getCustomer, getSetting, setSetting, setStatus, sha256 } from "../db.js";
-import { UserError } from "../billing.js";
+import { type Ctx, DOMAIN, normDomain, setStep } from "../context.js";
+import { type CustomerRow, type OrderRow, event, getCustomer, setSetting, setStatus, sha256 } from "../db.js";
 import { bestelSlot } from "../gereed.js";
-import { fromCents, toCents } from "../invoice.js";
 import { mailKlant } from "../mail.js";
 import { zetBasis } from "../prijs/kern.js";
-import { readSecrets, writeSecrets } from "../provision.js";
-import { audit } from "../staff.js";
-import { type AdminHandler, inhoud } from "../werkplek/index.js";
+import { UserError } from "../fout.js";
+import { fromCents, toCents } from "../bedrag.js";
+import { audit } from "../verslag.js";
+import { APART, isApart, type Aanbod, aanbod, apartBundel } from "./soort.js";
+import { type AdminHandler, inhoud } from "../werkplek/vraag.js";
+import { readSecrets, writeSecrets } from "../invoer.js";
 
-/** Het "pakket" van zo'n bestelling. Staat niet in het aanbod: je bestelt het vanuit een cloud die je al hebt. */
-export const APART = "alleen-hulp";
-export const isApart = (o: Pick<OrderRow, "bundle">) => o.bundle === APART;
-
-/** `prijs`: per maand, met btw. Staat uit tot de aanbieder het aanzet. */
-export interface Aanbod { aan: boolean; prijs: string }
-export const aanbod = (ctx: Ctx): Aanbod => ({ aan: false, prijs: "7.50", ...getSetting<Partial<Aanbod>>(ctx.db, "alleen_hulp") });
-export const apartBundel = (ctx: Ctx): Bundle => ({
-  id: APART, title: "Alleen hulp", description: "", monthly: { currency: "EUR", value: aanbod(ctx).prijs }, extraUserMonthly: null, placement: [], storage: [],
-  includes: { dataServers: 0, witnesses: 0, storageGb: 0, mail: false, domain: false, users: 0 },
-});
 /** Voor de app: wat het kost, of niets als deze aanbieder het niet doet. */
 export const apartInfo = (ctx: Ctx) => (aanbod(ctx).aan ? { monthly: apartBundel(ctx).monthly } : null);
-/** De hulp is afgelopen: dan neemt de Dienst ook geen meldingen van die cloud meer aan. */
-export const apartVoorbij = (o: OrderRow) => isApart(o) && o.status === "cancelled" && (!o.ends_at || o.ends_at <= todayNl());
-/** Dingen die alleen kunnen als wij de servers regelen. */
-export function nietApart(o: OrderRow) { if (isApart(o)) throw new UserError(409, "Dit regel je zelf: de servers en het adres staan op jouw naam"); }
 
 export async function bestelApart(ctx: Ctx, klant: CustomerRow, b: Record<string, unknown>) {
   const slot = bestelSlot(ctx, klant.email);

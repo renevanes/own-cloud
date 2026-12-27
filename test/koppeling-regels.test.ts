@@ -7,7 +7,7 @@ import path from "node:path";
 
 const tmp = fs.mkdtempSync(path.join(os.tmpdir(), "koppelregels-")); process.env.DATA_DIR = tmp;
 await import("../src/koppelingen/diensten.js");
-const { alleDiensten, SOORTEN } = await import("../src/koppelingen/index.js");
+const { alleDiensten, SOORTEN } = await import("../src/koppelingen/basis.js");
 const { db } = await import("../src/db.js");
 after(() => { db.close(); fs.rmSync(tmp, { recursive: true, force: true }); });
 

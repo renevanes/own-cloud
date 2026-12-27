@@ -20,7 +20,7 @@ import { api, freePort, waitFor } from "./helpers/cluster.js";
 const root = path.resolve(import.meta.dirname, "..");
 const base = fs.mkdtempSync(path.join(os.tmpdir(), "extra-backup-"));
 process.env.DATA_DIR = path.join(base, "console");
-const { metGeduld, mijnCloud } = await import("../src/console/mijncloud.js");
+const { mijnCloud } = await import("../src/console/mijncloud.js"), { metGeduld } = await import("../src/console/mijncloud-basis.js");
 const WW = "een-heel-lang-wachtwoord";
 
 test("mijn cloud: extra back-up, hersteltest en terugkomen zonder UpCloud", { skip: process.env.SKIP_CLUSTER === "1", timeout: 240_000 }, async (t) => {

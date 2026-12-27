@@ -2,26 +2,22 @@
  * Zelf je abonnement regelen: overzicht (betalingen, facturen, machtiging), bundel wisselen, betaalmethode
  * wijzigen, achterstand betalen, opzegging terugdraaien en de verhuiscode van je domein opvragen.
  */
-import { APART, isApart, nietApart } from "./apart/index.js";
 import { nietErbij } from "./regels/kern.js";
-import { bedragVoor, metRuimte, ruimteView } from "./ruimte/index.js";
 import { geplandVoor, plekVan, zelfGekozen } from "./prijs/kern.js";
 import { getoond } from "./prijs/kosten.js";
 import { heeftSamen } from "./samen/index.js";
 import { type OrderRow, type PaymentRow, getOrder, getCustomer, orderState, patchState, event } from "./db.js";
-import { type Ctx, bundleOf, withLock, todayNl, paidThrough } from "./context.js";
-import type { Bundle } from "./config.js";
+import { type Ctx, bundleOf, withLock, paidThrough } from "./context.js";
 import { saveKit } from "./provision.js";
 import { mailKlant, trySend } from "./mail.js";
 import { openstaand } from "./payments.js";
 import { herroepView } from "./herroepen.js";
-import { toCents, fromCents, euro, dateNl } from "./invoice.js";
-
-/** Fout met een status en een Nederlandse melding voor de klant. */
-export class UserError extends Error { constructor(readonly status: number, message: string) { super(message); } }
-
-const short = (o: OrderRow) => o.id.slice(0, 8);
-export const subscriptionDescription = (title: string, o: OrderRow) => `Eigen Cloud ${title} — ${o.domain} (${short(o)})`;
+import { UserError } from "./fout.js";
+import { todayNl } from "./dag.js";
+import { toCents, fromCents, euro, dateNl } from "./bedrag.js";
+import { APART, isApart, nietApart } from "./apart/soort.js";
+import { short, subscriptionDescription, recordPayment } from "./abonnement.js";
+import { bedragVoor, metRuimte, ruimteView } from "./ruimte/stand.js";
 
 /** Middernacht (Nederlandse tijd) van een datum, in ms. */
 export function nlMidnight(date: string): number {
@@ -166,11 +162,6 @@ export async function changeBundle(ctx: Ctx, orderId: string, bundleId: string) 
 
 // ───────── Extra gebruikers ─────────
 
-/** Maandbedrag: bundelprijs + aantal extra gebruikers × prijs per extra gebruiker. */
-export function amountFor(b: Bundle, extraUsers: number) {
-  return fromCents(toCents(b.monthly.value) + extraUsers * toCents(b.extraUserMonthly?.value ?? "0"));
-}
-
 /**
  * Aantal extra gebruikers instellen (het totaal, niet erbij). Net als bundel wisselen: het Mollie-abonnement krijgt
  * het nieuwe bedrag vanaf de volgende betaling, het pakket (kit.users) wordt meteen bijgewerkt.
@@ -205,12 +196,6 @@ export async function setExtraUsers(ctx: Ctx, orderId: string, countRaw: unknown
 }
 
 // ───────── Betalen in de checkout van Mollie ─────────
-
-export function recordPayment(ctx: Ctx, o: OrderRow, p: any, kind: "mandate" | "settle" | "klus", covers?: string[]) {
-  ctx.db.prepare(`INSERT INTO payments (id, order_id, status, sequence_type, subscription_id, amount, updated_at, kind, description, created_at, covers)
-    VALUES (?, ?, ?, ?, NULL, ?, ?, ?, ?, ?, ?) ON CONFLICT(id) DO NOTHING`)
-    .run(p.id, o.id, p.status ?? "open", p.sequenceType ?? null, p.amount?.value ?? null, Date.now(), kind, p.description ?? null, Date.now(), covers ? JSON.stringify(covers) : null);
-}
 
 /** Nieuwe machtiging: een betaling van € 0,01 (die we na afloop terugstorten). */
 export async function startMandateChange(ctx: Ctx, orderId: string) {

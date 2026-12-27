@@ -5,10 +5,10 @@
 import crypto from "node:crypto";
 import { type Db, type OrderRow, getOrder } from "../db.js";
 import type { Ctx } from "../context.js";
-import { UserError } from "../billing.js";
-import { todayNl } from "../context.js";
 import { getBrand } from "../brand.js";
 import type { TicketRow } from "../support.js";
+import { UserError } from "../fout.js";
+import { todayNl } from "../dag.js";
 
 export interface Wederverkoper { id: string; naam: string; accent: string | null; email: string | null; telefoon: string | null; website: string | null; hulp: number; actief: number; created_at: number }
 

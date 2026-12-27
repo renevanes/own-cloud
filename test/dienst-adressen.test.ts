@@ -11,13 +11,13 @@ import os from "node:os";
 import path from "node:path";
 import { loadConfig } from "../src/broker/config.js";
 import { createBroker, type Broker } from "../src/broker/app.js";
-import { readSecrets } from "../src/broker/provision.js";
 import { getOrder } from "../src/broker/db.js";
 import { cancelOrder, cleanupOrder, releaseAdres } from "../src/broker/ops.js";
 import { loadAdresConfig } from "../src/adressen/config.js";
 import { createAdressen } from "../src/adressen/app.js";
 import { freePort } from "./helpers/cluster.js";
 import { smtpSink, fakeUpstream, fakeMandate } from "./helpers/broker-fakes.js";
+import { readSecrets } from "../src/broker/invoer.js";
 
 const ZONE = "eigencloud.test";
 const NAAM = `vanes.${ZONE}`;

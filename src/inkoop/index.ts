@@ -12,8 +12,7 @@ import type { FastifyInstance } from "fastify";
 import { uid } from "../auth.js";
 import { integer, object, string } from "../apiContract.js";
 import { bewaar, bewaarTot, INKOOP_FEATURE, JAREN, JAREN_PAND, laatVrij } from "../bestanden/bewaard.js";
-import { sendContent } from "../bestanden/routes.js";
-import { addFile, blocked as bestandenDicht, change, childByName, cleanName, createFolder, freeName, getFile, restore, trash, uploadDir, type FileRow } from "../bestanden/store.js";
+import { addFile, change, childByName, cleanName, createFolder, freeName, restore, trash, uploadDir } from "../bestanden/store.js";
 import { ensureLocal } from "../blobs.js";
 import { runtime } from "../cluster/runtime.js";
 import { config } from "../config.js";
@@ -34,6 +33,8 @@ import { csv, fail, werkSetup } from "../werk/basis.js";
 import { reserveSpace } from "../work.js";
 import { plat, zoekbron } from "../zoeken.js";
 import { afzenderNaam, beoordeel, domeinVan, GEDEELD, herken, labelVan, leerLabel, leerSoort, leesUbl, VELDEN, type Gelezen, type Leer, type Veld } from "./herkennen.js";
+import { sendContent } from "../bestanden/stuur.js";
+import { blocked as bestandenDicht, getFile, type FileRow } from "../bestanden/basis.js";
 
 export { INKOOP_FEATURE };
 registreerVertrek({ id: "inkoop", naam: "Inkomende facturen", tabellen: ["inkoop", "inkoop_gezien", "leveranciers", "bewaard"] });

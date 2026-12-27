@@ -16,11 +16,11 @@ import { werkBij } from "../groepen/delen.js";
 import { meld } from "../meldingen/index.js";
 import { maakPostvak, postvakkenBlocked } from "../postvakken/routes.js";
 import { schrijf } from "../rollen/logboek.js";
-import type { SharedKind } from "../sharing.js";
 import { vertaalBericht } from "../taal/berichten.js";
 import { taalVoor } from "../taal/gebruiker.js";
 import { OWNER_ID, deleteUserData, getUser, listUsers, storageLimit, storageUsage } from "../users.js";
 import { draagOver, overdraagbaar } from "./index.js";
+import type { SharedKind } from "../delen/toegang.js";
 
 export const VERTREK_FEATURE = "vertrek-v1", WACHT_MS = 7 * 864e5;
 const fail = (message: string, statusCode = 400) => Object.assign(new Error(message), { statusCode });

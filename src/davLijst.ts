@@ -44,11 +44,16 @@ export function agendaStukken(cal: number): Stuk[] {
     return { id, filename: b?.filename ?? `${digest(id)}.ics`, updated, events, data: () => (b && b.updated >= updated ? b.data : exportIcs(events)) };
   });
 }
-/** De kaarten in een adresboek, of met null je eigen contacten die in geen adresboek staan. Een kaart kan een foto bevatten: we lezen er één tegelijk. */
+/** De kaarten in een adresboek, of met null je eigen contacten die in geen adresboek staan. Een kaart kan een foto bevatten: we lezen er een handvol tegelijk. */
 export function contactStukken(user: number, boek: number | null): Stuk[] {
-  const kaart = db.prepare("SELECT vcard FROM contacts WHERE id=?").pluck();
-  return (db.prepare(`SELECT c.id,c.updated,r.filename FROM contacts c LEFT JOIN contact_resources r ON r.id=c.id LEFT JOIN contact_boek b ON b.contact_id=c.id WHERE ${boek === null ? "c.user_id=? AND b.boek_id IS NULL" : "b.boek_id=?"} ORDER BY c.id`).all(boek ?? user) as { id: string; updated: number; filename: string | null }[])
-    .map((c) => ({ id: c.id, filename: c.filename ?? `${c.id}.vcf`, updated: c.updated, events: [], data: () => kaart.get(c.id) as string | undefined }));
+  const kaarten = db.prepare("SELECT id, vcard FROM contacts WHERE id IN (SELECT value FROM json_each(?))"), klaar = new Map<string, string>();
+  const lijst = (db.prepare(`SELECT c.id,c.updated,r.filename FROM contacts c LEFT JOIN contact_resources r ON r.id=c.id LEFT JOIN contact_boek b ON b.contact_id=c.id WHERE ${boek === null ? "c.user_id=? AND b.boek_id IS NULL" : "b.boek_id=?"} ORDER BY c.id`).all(boek ?? user) as { id: string; updated: number; filename: string | null }[]);
+  const lees = (nr: number) => {
+    const { id } = lijst[nr];
+    if (!klaar.has(id)) { klaar.clear(); for (const k of kaarten.all(JSON.stringify(lijst.slice(nr, nr + 50).map((c) => c.id))) as { id: string; vcard: string }[]) klaar.set(k.id, k.vcard); }
+    const uit = klaar.get(id); klaar.delete(id); return uit; // één keer: wie later weer vraagt, krijgt wat er dan staat
+  };
+  return lijst.map((c, nr) => ({ id: c.id, filename: c.filename ?? `${c.id}.vcf`, updated: c.updated, events: [], data: () => lees(nr) }));
 }
 
 export function maakKlaar(s: Stuk): Klaar | undefined {

@@ -15,7 +15,7 @@ const { db } = await import("../src/db.js");
 const { lokaalVoorTests } = await import("../src/veiligophalen.js");
 const { GOOGLE } = await import("../src/gdrive/google.js");
 const { gdriveRonde } = await import("../src/gdrive/index.js");
-const { addFile, createFolder, childByName, trash, restore, change, getFile } = await import("../src/bestanden/store.js");
+const { addFile, createFolder, childByName, trash, restore, change } = await import("../src/bestanden/store.js"), { getFile } = await import("../src/bestanden/basis.js");
 const { config, paths } = await import("../src/config.js");
 
 const G = "application/vnd.google-apps.";
@@ -122,7 +122,7 @@ test("fouten: een bestand houdt de rest niet op, Google druk, en een verlopen pl
   g.staat.storing = "api"; await ronde(); assert.match((await stand()).fout, /Google Drive API staat nog niet aan/);
   g.staat.storing = "tokens"; g.staat.bestanden.delete("akte"); await ronde(); g.staat.storing = ""; await ronde(); s = await stand(); assert.deepEqual([s.fout, s.lijsten.mis], [null, 0]); assert.equal(boom("Google Drive")["Stuk.txt"], "heel"); assert.equal(boom("Google Drive")["Huis/Oud/Akte.txt"], "akte"); assert.equal(s.lijsten.weg, 2, "ook na een nieuwe lijst weten we wat er weg is");
   // De toegang loopt af: Google geeft geen nieuwe vernieuwcode, de oude blijft gelden.
-  const { dicht, veldenVan } = await import("../src/koppelingen/index.js"), r = db.prepare("SELECT id, velden FROM koppelingen WHERE id = ?").get(id) as { id: string; velden: string };
+  const { dicht, veldenVan } = await import("../src/koppelingen/basis.js"), r = db.prepare("SELECT id, velden FROM koppelingen WHERE id = ?").get(id) as { id: string; velden: string };
   for (let i = 0; i < 2; i++) { db.prepare("UPDATE koppelingen SET velden = ? WHERE id = ?").run(dicht(id, { ...veldenVan(db.prepare("SELECT id, velden FROM koppelingen WHERE id = ?").get(id) as typeof r), _tot: "1" }), id); await ronde(); assert.equal((await stand()).opnieuwAanmelden, false); }
   g.staat.vernieuw.clear(); db.prepare("UPDATE koppelingen SET velden = ? WHERE id = ?").run(dicht(id, { ...veldenVan(r), _tot: "1" }), id); await ronde(); assert.equal((await stand()).opnieuwAanmelden, true);
   assert.equal(g.staat.anders, 0); assert.ok(!fs.readdirSync(path.join(config.dataDir, "tmp")).some((x) => x.startsWith("bestand-")), "geen resten");

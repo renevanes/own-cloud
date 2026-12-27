@@ -12,12 +12,13 @@ import type { Readable } from "node:stream";
 import sharp from "sharp";
 import { binnenIn } from "../omgevingen/binnen.js";
 import { alOud } from "../opslag/gebruik.js";
-import { addFile, blocked, childByName, createFolder, type FileRow } from "../bestanden/store.js";
+import { addFile, childByName, createFolder } from "../bestanden/store.js";
 import { heeftFoto, metFoto } from "../contacten/foto.js";
 import { db } from "../db.js";
 import { bestandErbij } from "../delen/erbij.js";
 import { spoolUpload } from "../work.js";
 import { NOTITIE_BIJLAGE } from "./keep.js";
+import { blocked, type FileRow } from "../bestanden/basis.js";
 
 export interface BestandenStand { added: number; updated: number; skipped: number; failed: number }
 

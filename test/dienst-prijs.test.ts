@@ -3,11 +3,11 @@ import { test, before, after } from "node:test";
 import assert from "node:assert/strict";
 import { proefDienst } from "./helpers/dienst.js";
 import { type PaymentRow, getOrder, getSetting } from "../src/broker/db.js";
-import { todayNl } from "../src/broker/context.js";
 import { createInvoice, readInvoice, renderInvoiceHtml } from "../src/broker/invoice.js";
 import { voorbeeld } from "../src/broker/juridisch.js";
 import { plusDagen, startPrijs, voerDoor } from "../src/broker/prijs/kern.js";
 import { setExtraUsers } from "../src/broker/billing.js";
+import { todayNl } from "../src/broker/dag.js";
 
 let d: Awaited<ReturnType<typeof proefDienst>>, eigenaar: string, beheer: string;
 let anna: ReturnType<typeof d.klant>, bert: ReturnType<typeof d.klant>, cor: ReturnType<typeof d.klant>;

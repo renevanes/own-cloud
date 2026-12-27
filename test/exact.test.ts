@@ -14,7 +14,7 @@ const { db } = await import("../src/db.js");
 const { lokaalVoorTests } = await import("../src/veiligophalen.js");
 const { EXACT } = await import("../src/boekhouden/exact.js");
 const { drainBoekhouden } = await import("../src/boekhouden/index.js");
-const { dicht, koppeling, veldenVan } = await import("../src/koppelingen/index.js");
+const { koppeling } = await import("../src/koppelingen/index.js"), { dicht, veldenVan } = await import("../src/koppelingen/basis.js");
 const { houdAangemeld } = await import("../src/koppelingen/aanmelden.js");
 const { drainInkoop } = await import("../src/inkoop/index.js");
 

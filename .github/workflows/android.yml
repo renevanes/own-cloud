@@ -40,7 +40,7 @@ jobs:
       - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6
         with: { distribution: temurin, java-version: 17 }
       - uses: gradle/actions/setup-gradle@e8fca55a592a1b6a1217db26eec54c8faaf5aceb # v6
-        with: { gradle-version: "8.13" }
+        with: { gradle-version: "9.9.4" }
       - run: (npm ci || npm ci) && pipx install "moto[server]"
       - run: android/core/test.sh
       - name: "Basisframework (kern uit René Tools): kopie klopt en eigen tests"
@@ -51,6 +51,6 @@ jobs:
         env: { GH_TOKEN: "${{ github.token }}", VOORSTEL: "${{ github.event.pull_request.head.sha }}" }
         run: scripts/getest.sh onthoud core-java
       - name: Android SDK
-        run: yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platforms;android-34" "build-tools;34.0.0" "build-tools;35.0.0" > /dev/null
+        run: yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platforms;android-37.0" "build-tools;36.0.0" > /dev/null
       - run: gradle --no-daemon :app:lintDebug :app:assembleDebug
         working-directory: android

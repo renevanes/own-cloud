@@ -3,7 +3,7 @@ import type { FastifyInstance } from "fastify";
 import { object, string } from "../apiContract.js";
 import { db } from "../db.js";
 import { DAG_PATROON, dagVan, gezinSetup, thuis, thuisVan, gezinnenVan } from "./basis.js";
-import { kindRoutes, openVragen, regelsVan } from "./kinderen.js";
+import { kindRoutes, openVragen } from "./kinderen.js";
 import { boodschapRoutes, openstaand } from "./boodschappen.js";
 import { etenRoutes } from "./eten.js";
 import { klusjesOp, klusRoutes, saldoVan } from "./klusjes.js";
@@ -12,6 +12,7 @@ import { keukenPagina, keukenRoutes } from "./keuken.js";
 import { overzichtRoutes } from "./overzicht.js";
 import { briefjes, prikbordRoutes } from "./prikbord.js";
 import "./zoeken.js";
+import { regelsVan } from "./stil.js";
 
 export async function gezinRoutes(app: FastifyInstance) {
   await app.register(async (s) => {

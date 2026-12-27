@@ -13,7 +13,7 @@ const { db } = await import("../src/db.js");
 const { deleteUserData } = await import("../src/users.js");
 const { deliverInbound, withEnvelope } = await import("../src/mail/inbound.js");
 const { enqueueMail } = await import("../src/mail/outbox.js");
-const { kindRonde, kindStil, leeftijd, regelsVan } = await import("../src/gezin/kinderen.js");
+const { kindRonde, leeftijd } = await import("../src/gezin/kinderen.js"), { kindStil, regelsVan } = await import("../src/gezin/stil.js");
 
 const { registreerOnderdeel, vastgezet } = await import("../src/gebruik/index.js");
 
