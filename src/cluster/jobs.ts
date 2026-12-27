@@ -12,6 +12,7 @@ import { isNotLeader } from "./fence.js";
 import type { Placement } from "./config.js";
 import { place, role } from "./places.js";
 import { magVervangen } from "../onderhoud/ingreep.js";
+import { leesKeuzes, toegestaan } from "./aanbiederkeuze.js";
 import { wachtMs, zelfToegevoegd } from "./eigeneisen.js";
 import { klaar, vertel } from "../onderhoud/keuze.js";
 import { stilSinds } from "./stil.js";
@@ -100,7 +101,7 @@ function updateNode(svc: ClusterService, id: string, fields: Partial<NodeRow>) {
 // ───────── Plaatsing ─────────
 
 export function choosePlacement(svc: ClusterService, kind: "data" | "witness", avoid?: { provider: string; region: string | null }): Placement | null {
-  const options = svc.policy().placement.filter((p) => !p.kind || p.kind === kind);
+  const options = toegestaan(leesKeuzes(svc), svc.policy().placement.filter((p) => !p.kind || p.kind === kind), avoid?.provider);
   if (!options.length) return null;
   const active = svc.nodes("status IN ('provisioning','syncing','ready')");
   const usedProviders = new Set(active.map((n) => n.provider));

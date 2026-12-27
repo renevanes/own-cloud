@@ -5,6 +5,7 @@
  * Een profiel is niets anders dan een ingevulde set voorkeuren. Elke voorkeur heeft een paar treden:
  *   uitval     hard: zoveel servers, op zoveel verschillende plekken. Lukt dat niet, dan de hoogste trede die wel lukt.
  *   eigendom   hard: van welke aanbieders het mag zijn (het oordeel uit web/shared/soevereiniteit.js).
+ *              Een aanbieder die de eigenaar uitsloot heeft het oordeel UITGESLOTEN; dat mag bij geen enkele trede (aanbiederkeuze.ts).
  *   max        hard: hooguit zoveel euro per maand voor servers en opslag samen.
  *   prijs      hoeveel een betere plek extra mag kosten, in euro per maand (WAARDE).
  *   rust       hoeveel voordeel een verhuizing moet geven, in euro per maand per server (DREMPEL). Wat er al staat heeft die
@@ -15,6 +16,7 @@
  *   kopie      hoeveel back-ups buiten je servers je cloud bijhoudt (kiesOpslag). Er komt er nooit vanzelf een bij of af.
  *   opslag     hoe snel bestanden die je niet gebruikt goedkoper bewaard worden (lagen.ts); heeft geen invloed op de plek.
  */
+import { UITGESLOTEN } from "./aanbiederkeuze.js";
 import { euro, r2 } from "./costs.js";
 
 export interface Voorkeur { profiel: string; uitval: number; kopie: number; eigendom: number; prijs: number; rust: number; backup: number; opslag: number; kracht: number; ruimte: number; max: number | null; zelf: boolean }
@@ -55,7 +57,7 @@ export const BACKUP = [{ snapshotEveryHours: 24, drillEveryDays: 14 }, { snapsho
 const MAG: string[][] = [["eigen", "europees", "kanttekening", "deels", "niet", "onbekend"], ["eigen", "europees", "kanttekening", "deels"], ["eigen", "europees"]];
 /** Euro per maand die iets beters waard is, per trede van `prijs`: nog een ander bedrijf, nog een ander land, per trap soevereiniteit, en dichtbij. */
 const WAARDE = [{ bedrijf: 0.02, land: 0.01, oordeel: 0.01, dichtbij: 0.01 }, { bedrijf: 3, land: 1.5, oordeel: 1, dichtbij: 1 }, { bedrijf: 10, land: 5, oordeel: 4, dichtbij: 2 }];
-const TRAP: Record<string, number> = { eigen: 0, europees: 0, kanttekening: 1, deels: 2, onbekend: 3, niet: 3 };
+const TRAP: Record<string, number> = { eigen: 0, europees: 0, kanttekening: 1, deels: 2, onbekend: 3, niet: 3, [UITGESLOTEN]: 3 };
 const DREMPEL = [1, 4, 12];
 /** Dagen tussen twee verhuizingen die niet nodig maar alleen voordelig zijn. */
 export const RUSTDAGEN = [7, 30, 90];
@@ -93,7 +95,14 @@ export interface Opslagplek { naam: string; provider: string; bedrijf: string; p
 
 /** Welke back-ups weg kunnen bij deze keuze: wat het minst kost blijft, bij gelijke prijs liefst bij een ander bedrijf dan je server. */
 export function kiesOpslag(v: Pick<Voorkeur, "kopie" | "eigendom" | "prijs">, alle: Opslagplek[], serversBij: string[], kost: (namen: string[]) => number): { los: Opslagplek[]; letOp: string[] } {
-  const n = v.kopie + 1;
+  const r = kies(v, alle, serversBij, kost), blijft = alle.filter((x) => x.oordeel === UITGESLOTEN && !r.los.includes(x));
+  if (blijft.length) r.letOp.push(`Bij ${[...new Set(blijft.map((x) => x.bedrijf))].join(" en ")} staat nog een back-up, terwijl je die aanbieder niet wilt. Hij blijft in gebruik tot je genoeg andere back-ups hebt. Koppel er een bij in Beheer, of op een eigen machine bij Eigen servers.`);
+  return r;
+}
+function kies(v: Pick<Voorkeur, "kopie" | "eigendom" | "prijs">, alle: Opslagplek[], serversBij: string[], kost: (namen: string[]) => number): { los: Opslagplek[]; letOp: string[] } {
+  const n = v.kopie + 1, over = alle.filter((x) => x.oordeel !== UITGESLOTEN);
+  // Alle back-ups houden, behalve die bij een uitgesloten aanbieder. Er blijven er altijd minstens twee over, waarvan er een meteen helemaal te lezen is.
+  if (v.kopie >= 2 && over.length < alle.length && over.length >= 2 && over.some((x) => x.heel)) return { los: alle.filter((x) => !over.includes(x)), letOp: [] };
   if (v.kopie >= 2 || alle.length === n) return { los: [], letOp: [] };
   if (alle.length < n) return { los: [], letOp: [alle.length ? "Je hebt één back-up gekoppeld. Wil je er twee, koppel er dan een bij in Beheer, of op een eigen machine bij Eigen servers." : "Je hebt nog geen back-up gekoppeld. Doe dat in Beheer, of op een eigen machine bij Eigen servers."] };
   const w = WAARDE[v.prijs], score = (s: Opslagplek[]) => kost(s.map((x) => x.naam)) + 5 * s.filter((x) => !x.bekend).length
@@ -182,8 +191,9 @@ export function weeg(v: Voorkeur, kandidaten: Kandidaat[], staat: Staat[], opsla
   if (!erbij.length && !weg.length && !los.length) waarom.push("Alles staat al op de beste plek voor jouw keuzes.");
   else {
     if (nivStraks > nivNu) waarom.push(["", "Valt je hoofdcloud uit, dan neemt de reserve het over.", "Valt een hele stad uit, dan draait je cloud door.", "Valt het bedrijf van je hoofdcloud uit, dan staat je reserve bij een ander.", "Valt een heel bedrijf uit, dan draait je cloud door."][nivStraks]);
-    if (nivStraks < nivNu) waarom.push("Je krijgt minder servers. Dat is goedkoper, maar een storing merk je eerder.");
-    if (los.length) waarom.push(v.kopie ? "Je houdt twee back-ups." : "Je houdt één back-up. Dat is goedkoper, maar raakt die kwijt, dan staat alles alleen nog op je server.");
+    if (nivStraks < nivNu && straks.length >= staat.length) waarom.push("Je servers staan daarna minder verspreid. Valt een heel bedrijf of een hele stad uit, dan merk je dat eerder.");
+    else if (nivStraks < nivNu) waarom.push("Je krijgt minder servers. Dat is goedkoper, maar een storing merk je eerder.");
+    if (los.length) waarom.push(v.kopie >= 2 ? `Je gebruikt geen back-up meer bij ${[...new Set(los.map((s) => s.bedrijf))].join(" en ")}.` : v.kopie ? "Je houdt twee back-ups." : "Je houdt één back-up. Dat is goedkoper, maar raakt die kwijt, dan staat alles alleen nog op je server.");
     if (verkeerd.some((s) => !blijft.has(s.nodeId))) waarom.push("Er gaat een server weg bij een bedrijf dat niet bij je keuze past.");
     if (klein.some((s) => !blijft.has(s.nodeId))) waarom.push("Er komt een grotere server in de plaats van een die te klein is voor je keuze.");
     if (!onbekend && bedrag < nu - 0.005) waarom.push(`Het scheelt ${euro(r2(nu - bedrag))} per maand.`);
@@ -199,9 +209,11 @@ export function weeg(v: Voorkeur, kandidaten: Kandidaat[], staat: Staat[], opsla
   if (klein.some((s) => s.vast)) letOp.push("Eén server is kleiner dan je wilt, maar je cloud heeft geen sleutel om hem te vervangen.");
   if (onbekend) letOp.push("Van een server die er al staat is de prijs onbekend. Die telt niet mee.");
 
+  const gekozenWeg = verkeerd.some((s) => s.oordeel === UITGESLOTEN && !blijft.has(s.nodeId));
   // Zelf doen mag niet als het minder wordt dan er staat zonder dat je daarom vroeg, of als niet zeker is wat het kost.
   const vanzelf = nivStraks < nivNu && nivStraks < v.uitval ? "Hiermee krijg je minder zekerheid dan nu. Dat doet je cloud niet zonder dat jij het zegt."
     : los.length ? "Je krijgt minder back-ups. Dat doet je cloud niet zonder dat jij het zegt."
+    : gekozenWeg ? "Er gaat een server weg bij een aanbieder die jij uitsloot. Dat doet je cloud niet zonder dat jij het zegt."
     : onbekend && erbij.length ? "Niet van alle servers is de prijs bekend. Daarom beslis jij." : null;
   return { niveau: nivStraks, gehaald, servers: straks.map(kaal), erbij: erbij.map(kaal), weg: weg.map((s) => kaal(s)), bedrag, nu, onbekend, waarom, letOp, los,
     nodig: (nivNu < v.uitval && nivStraks > nivNu) || [...verkeerd, ...klein].some((s) => !blijft.has(s.nodeId)), vanzelf };

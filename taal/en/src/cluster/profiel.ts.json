@@ -54,5 +54,7 @@
  "Een losgekoppelde back-up wordt weer gebruikt": "A disconnected backup is in use again",
  "Een deel van je back-ups loskoppelen lukte niet op tijd. Wat nog gekoppeld is, blijft gewoon werken.": "Disconnecting some of your backups didn't finish in time. What is still connected simply keeps working.",
  "Eigen machine {0}": "Own machine {0}",
- "Je enige back-up staat op dezelfde plek als je server. Bij brand of diefstal ben je alles kwijt. Zet er een back-up ergens anders bij.": "Your only backup is in the same place as your server. In a fire or burglary you lose everything. Add a backup somewhere else."
+ "Je enige back-up staat op dezelfde plek als je server. Bij brand of diefstal ben je alles kwijt. Zet er een back-up ergens anders bij.": "Your only backup is in the same place as your server. In a fire or burglary you lose everything. Add a backup somewhere else.",
+ "Deze keuze kan niet bij deze aanbieder.": "This choice is not possible for this provider.",
+ "Je keuze van aanbieders is gewijzigd": "Your choice of providers has changed"
 }

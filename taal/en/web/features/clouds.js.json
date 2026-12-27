@@ -30,5 +30,9 @@
  "Vul hieronder de sleutel in. Je cloud bewaart hem en laat hem nooit meer zien.": "Enter the key below. Your cloud stores it and never shows it again.",
  "Je cloud kan met deze sleutel niet meer inloggen. Vul een nieuwe in.": "Your cloud can no longer sign in with this key. Enter a new one.",
  "<a>Waar draait je cloud</a> · <a>Profiel</a> ·": "<a>Where your cloud runs</a> · <a>Profile</a> ·",
- "Scheidsrechter in {0}": "Referee in {0}"
+ "Scheidsrechter in {0}": "Referee in {0}",
+ "Je koos bij Profiel om deze aanbieder niet te gebruiken.": "In Profile you chose not to use this provider.",
+ "Je koos bij Profiel om deze aanbieder alleen voor servers te gebruiken.": "In Profile you chose to use this provider for servers only.",
+ "Je koos bij Profiel om deze aanbieder alleen voor opslag te gebruiken.": "In Profile you chose to use this provider for storage only.",
+ "{0} <a>Aanpassen</a>": "{0} <a>Change</a>"
 }

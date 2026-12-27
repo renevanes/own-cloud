@@ -7,6 +7,8 @@ import { melding } from "./melding.js";
 const ROL = { hoofd: ["Hoofdcloud", "Hoofdcloud in {0}"], reserve: ["Reserve", "Reserve in {0}"], getuige: ["Scheidsrechter", "Scheidsrechter in {0}"], opslag: ["Opslag", "Opslag in {0}"], "back-up": ["Back-up", "Back-up in {0}"], adres: ["Adres (DNS)", "Adres (DNS)"] };
 const STAND = { gebruikt: ["In gebruik", "goed"], klaar: ["Klaar", "goed"], kapot: ["Sleutel werkt niet", "slecht"], niet: ["Niet ingesteld", "onbekend"] };
 const TEKEN = { true: ["ok", "✓"], false: ["fail", "✕"], null: ["warn", "?"] };
+/** De keuze bij Profiel, Aanbieders. */
+const GRENS = { niet: "Je koos bij Profiel om deze aanbieder niet te gebruiken.", servers: "Je koos bij Profiel om deze aanbieder alleen voor servers te gebruiken.", opslag: "Je koos bij Profiel om deze aanbieder alleen voor opslag te gebruiken." };
 const WAT = { servers: "Servers", opslag: "Opslag", adres: "Adres (DNS)" };
 
 /** Mijn clouds: welke aanbieders je gebruikt en waarvoor, en hoe je er een instelt. De sleutel zelf komt nooit terug van de server. */
@@ -54,12 +56,14 @@ export function createClouds({ api, esc, section, me }) {
       ${c.rollen.length ? `<p><b>Je gebruikt dit voor</b><br>${esc(c.rollen.map(rol).join(", "))}</p>` : ""}
       <p><b>Wat kan hier</b><br>${esc(kan(c).join(", "))}${c.servers.length ? `<br><small>${esc(c.servers.join(", "))}</small>` : ""}</p>
       ${uitleg ? `<p class="muted">${uitleg}</p>` : ""}
+      ${GRENS[c.keuze] ? `<p class="note">${GRENS[c.keuze]} <a href="#instellingen/profiel">Aanpassen</a></p>` : ""}
       <div data-controle></div>
       ${c.beheerd ? "" : `<details class="fold" ${c.sleutel || c.rollen.length ? "" : "open"}><summary>${c.sleutel ? "Nieuwe sleutel invullen" : "Zo stel je dit in"}</summary>
         <ol class="clouds-stappen">${stappen.map((s) => `<li>${esc(s.tekst)}${s.url ? `<br><a href="${esc(s.url)}" target="_blank" rel="noopener">${esc(s.naam)}</a>` : ""}</li>`).join("")}<li>${invullen ? "Vul hieronder de sleutel in. Je cloud bewaart hem en laat hem nooit meer zien." : c.velden.length ? "Vul de sleutel in bij Beheer, als je daar een cloud maakt." : "Koppel je adres bij Beheer."}</li></ol>
         ${invullen ? `<form class="form">${c.velden.map(veld).join("")}<label>Je wachtwoord van deze cloud<input name="wachtwoord" type="password" required autocomplete="current-password"></label><label>Tweede inlogcode, als je die gebruikt<input name="code" inputmode="numeric" autocomplete="one-time-code"></label><p class="error" role="alert"></p><button class="primary">Controleren en bewaren</button></form>` : ""}</details>`}
       <div class="row">${actief && c.sleutel && !c.rollen.length && !c.beheerd ? `<button type="button" class="ghost danger" data-weg>Sleutel weghalen</button>` : ""}<span class="grow"></span><button type="button" class="ghost" data-dicht>Sluiten</button></div>`;
     d.querySelector("[data-dicht]").onclick = () => d.close();
+    d.querySelectorAll("a[href^='#']").forEach((a) => { a.onclick = () => d.close(); });
 
     const doos = d.querySelector("[data-controle]");
     const toon = () => { doos.innerHTML = regels(c.id) ? `<details class="fold" ${mis(c) ? "open" : ""}><summary>Controle van je sleutels</summary><ul class="checks">${regels(c.id)}</ul><button type="button" class="ghost" data-opnieuw>${icoon("ververs")}Opnieuw controleren</button></details>` : ""; const b = doos.querySelector("[data-opnieuw]"); if (b) b.onclick = async () => { b.disabled = true; try { await kijk(c, true); } catch (e) { melding(e.message); } toon(); teken(); }; };

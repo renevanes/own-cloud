@@ -195,6 +195,16 @@ Middel vraagt 4 GB en 2 kernen, met Groot 8 GB en 4 kernen (`motor/modellen.json
 - **Dezelfde plek**: wat achter hetzelfde internetadres staat, telt bij Profiel en Waar alles staat als één plek.
 - **Nog niet geprobeerd op een echte machine.** Het aansluiten is getest met echte processen, het script op een nagebootste machine.
 
+## Aanbieders kiezen of uitsluiten
+
+Bij Profiel, **Aanbieders**, kiest de eigenaar per aanbieder: gebruiken, alleen voor servers, alleen voor opslag, of niet (`src/cluster/aanbiederkeuze.ts`,
+instelling `plaats_aanbieders`; zonder keuze mag alles). Het geldt voor het advies, voor zelfherstel en voor de extra server bij een update.
+
+- **Niets verhuist of verdwijnt vanzelf**, ook niet als "Vanzelf doorvoeren" aanstaat. Wat er al staat werkt door tot de eigenaar het advies doorvoert.
+- **Zelfherstel** vervangt een uitgevallen server bij een aanbieder die wel mag. Kan dat nergens, dan bij de aanbieder waar hij al stond: liever dat dan geen reserve.
+- **Back-ups** bij een uitgesloten aanbieder gaan pas los als er genoeg andere zijn (met "alle back-ups": minstens twee) en na een hersteltest.
+- Een server die de eigenaar zelf ergens laat maken, mag altijd. Een aanbieder voor alleen het adres (DNS) staat er niet bij.
+
 ## Bijwerken naar een nieuwe versie
 
 Elke build op `main` maakt nieuwe images met een versienummer (`<package.json-versie>.<bouwnummer>`). De leider kijkt

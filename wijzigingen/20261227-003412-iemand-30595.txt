@@ -1,0 +1,2 @@
+Bij Profiel kies je per aanbieder of je cloud hem mag gebruiken: helemaal, alleen voor servers, alleen voor opslag, of niet
+Sluit je een aanbieder uit die je nu gebruikt, dan zie je wat daar nog staat en wat verhuizen kost; er gebeurt pas iets als jij het doorvoert
