@@ -1,6 +1,6 @@
 /** Instellingen → Telefoon: wat alleen in de Android-app kan. */
 import { foldSections, phoneScreen } from "../features/fold.js";
-import { $, $$, api, esc, phone } from "./basis.js";
+import { $, api, esc, phone } from "./basis.js";
 import { phoneFold } from "./gezondheid.js";
 import { canOpenApp, linking, me } from "./inloggen.js";
 import { features } from "./onderdelen.js";
@@ -32,6 +32,8 @@ export function renderPhone() {
   const meldt = i.notify.all && i.notify.permitted !== false;
   const b = i.backup, sw = (flag, on, label, sub = "") =>
     `<label class="switch"><input type="checkbox" data-flag="${flag}" ${on ? "checked" : ""}><span><b>${label}</b>${sub ? `<small>${sub}</small>` : ""}</span></label>`;
+  // Wat op de telefoon zelf staat, los van je cloud, opent hier en nergens anders (OnPhoneActivity.java).
+  const hier = (adres, naam, wat) => (typeof phone.openOnPhone !== "function" ? "" : `<div class="phone-hier"><p class="muted"><small>${wat}</small></p><div class="row-actions"><button class="ghost" data-hier="${adres}">${naam}</button></div></div>`);
   // Alleen wat je moet weten: niet dat hij later verder gaat of net pas aan staat.
   const stuck = b.state === "verbinding weg" ? "Je cloud was even niet bereikbaar; de app probeert het straks weer" : /^(Log opnieuw|Je cloud heeft)/.test(b.state ?? "") ? b.stateText ?? b.state : "";
   const backupLine = !b.photos ? "" : b.blocker ? `<p class="phone-state warn">${esc(b.blocker)}${b.pending > 0 ? ` · nog ${b.pending} te gaan` : ""}</p>`
@@ -50,7 +52,8 @@ export function renderPhone() {
         ${sw("backupWifiOnly", b.wifiOnly, "Alleen via wifi")}
         ${sw("backupChargingOnly", b.chargingOnly, "Alleen tijdens opladen")}
         ${backupLine}
-        <div class="row-actions"><button class="ghost" id="phoneSync">Nu bijwerken</button>${b.mappen && typeof phone.openOnPhone === "function" ? '<button class="ghost" id="phoneMappen">Mappen en ruimte</button>' : ""}</div></div>` : ""}
+        <div class="row-actions"><button class="ghost" id="phoneSync">Nu bijwerken</button></div></div>` : ""}
+      ${hier("#fotos", "Foto's op deze telefoon", "Mappen kiezen, ruimte vrijmaken en foto's uit Google halen.")}
       <p class="muted"><small>Je kunt ook vanuit de galerij of een andere app <b>Delen → Eigen Cloud</b> kiezen. Met <b>Bestanden in Eigen Cloud</b> gaat elk soort bestand naar Bestanden.</small></p>
     </div>
     <div class="phone-block">
@@ -58,6 +61,7 @@ export function renderPhone() {
       ${features.telefoonagenda.blok(i.calendarIn, sw, when)}
       ${sw("calendar", i.calendar.on, "In de agenda-app van je telefoon", "In twee richtingen: wat je in de agenda-app maakt, wijzigt of verwijdert in de agenda Eigen Cloud, staat binnen een kwartier ook in je cloud. Een herhalende afspraak wijzig je hier.")}
       ${i.calendar.on ? `<p class="phone-state${i.calendar.error ? " warn" : ""}">${i.calendar.error ? esc(i.calendar.error) : `${i.calendar.count} afspraken · bijgewerkt ${when(i.calendar.last)}`}</p>` : ""}
+      ${hier("#agenda", "Agenda op deze telefoon", "Je Google-agenda los van je cloud, en een reservekopie ervan.")}
     </div>
     ${i.contacts ? `<div class="phone-block">
       <h3>Contacten</h3>
@@ -114,7 +118,7 @@ export function renderPhone() {
   });
   box.querySelectorAll("[data-scope]").forEach((el) => el.onclick = () => { phoneAskScope = false; phone.backupFrom(el.dataset.scope); phone.set("backupPhotos", true); });
   $("#phoneSync")?.addEventListener("click", (e) => { phone.syncNow(); e.target.textContent = "Bezig…"; e.target.disabled = true; setTimeout(renderPhone, 4000); });
-  $("#phoneMappen")?.addEventListener("click", () => phone.openOnPhone("fotos"));
+  box.querySelectorAll("[data-hier]").forEach((el) => el.onclick = () => phone.openOnPhone(el.dataset.hier));
   box.querySelectorAll("[data-widget]").forEach((el) => el.onclick = () => phone.widget(el.dataset.widget));
   $("#phoneCheck")?.addEventListener("click", (e) => { e.target.textContent = "Bezig…"; e.target.disabled = true; phoneUpdateMsg = ""; phone.checkUpdate(); });
   $("#phoneInstall")?.addEventListener("click", (e) => { e.target.textContent = "Bezig…"; e.target.disabled = true; phone.installUpdate(); });
@@ -125,13 +129,6 @@ export function renderPhone() {
 
 /** De knoppen op dit scherm; app.js roept dit één keer aan. */
 export function startTelefoon() {
-  // In de app: bij Agenda en Foto's kun je wisselen tussen je cloud en wat op deze telefoon staat (Google-agenda, galerij).
-  if (phone && typeof phone.openOnPhone === "function") {
-    $$(".where").forEach((w) => {
-      w.hidden = false;
-      w.querySelector("[data-onphone]").onclick = (e) => phone.openOnPhone(e.currentTarget.dataset.onphone);
-    });
-  }
   if (phone) {
     document.documentElement.classList.add("in-app");
     window.addEventListener("eigenphone", (e) => {

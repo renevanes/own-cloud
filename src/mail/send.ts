@@ -170,17 +170,17 @@ export async function isLocalRecipient(recipient: string): Promise<boolean> {
   return config.mailDomains.includes(domainName) && (!!wegwerpadres(local)?.aan || !!postvakOpAdres(name) || listUsers().some((u) => u.status !== "disabled" && u.localpart === name));
 }
 
-async function deliverLocal(raw: Buffer, recipient: string): Promise<boolean> {
+async function deliverLocal(raw: Buffer, recipient: string, door: number): Promise<boolean> {
   if (!(await isLocalRecipient(recipient))) return false;
   const { deliverInbound, withEnvelope } = await import("./inbound.js");
-  try { await deliverInbound(withEnvelope(raw, [recipient]), { local: true }); }
+  try { await deliverInbound(withEnvelope(raw, [recipient]), { local: true, door }); }
   // Niets is de deur uit en opslaan is herhaalbaar: gewoon later nog eens.
   catch (e) { throw Object.assign(e as Error, { responseCode: 451 }); }
   return true;
 }
 
 export async function deliverPrepared(raw: Buffer, recipient: string, from: string, userId: number) {
-  if (await deliverLocal(raw, recipient)) return;
+  if (await deliverLocal(raw, recipient, userId)) return;
   assertMailOut();
   const relay = senderFor(userId).relay;
   if (!relay) return deliverDirect(raw, [recipient], from);

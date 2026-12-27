@@ -980,11 +980,6 @@ button.small { padding: 4px 8px; font-size: 13px; }
 .sec-back { display: inline-flex; align-items: center; gap: 4px; margin: 0 0 8px -4px; color: var(--accent); text-decoration: none; font-weight: 600; padding: 6px 0; }
 @media (min-width: 901px) { .sec-back { justify-self: start; } .settings { gap: 12px; } .settings { grid-template-columns: minmax(0, 760px); justify-content: center; } }
 
-/* In de app: wisselen tussen je cloud en deze telefoon (Agenda, Foto's) */
-.where { display: grid; grid-template-columns: 1fr 1fr; background: var(--sunk); border-radius: 12px; padding: 4px; margin: 0 0 10px; max-width: 420px; }
-.where button { min-height: 38px; border: 0; border-radius: 9px; background: none; color: var(--muted); font: inherit; }
-.where button.on { background: var(--panel); box-shadow: var(--shadow); color: var(--text); font-weight: 600; }
-
 /* Telefoon: de knoppen onderin, met woorden, binnen bereik van je duim. Contacten en Waar draai ik staan dan onder Meer. */
 @media (max-width: 900px) {
   #app > .topbar { order: 10; padding: 6px 8px calc(6px + env(safe-area-inset-bottom)); background: var(--panel); border-top: 1px solid var(--line); }

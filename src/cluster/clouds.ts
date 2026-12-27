@@ -20,6 +20,7 @@ import { checkStorage, genericServersCheck } from "./adapters/check.js";
 import { storeOfferId } from "./costs.js";
 import type { ClusterService } from "./service.js";
 import type { StoreConfig } from "./stores.js";
+import { MAG_NIET, nieuweSleutel, verbruikCheck } from "./verbruik.js";
 
 /** Zo lang geldt een controle; het scherm vraagt er bij elk openen een. */
 const VERS_MS = 5 * 60_000;
@@ -56,8 +57,10 @@ async function controleer(svc: ClusterService, a: ProviderAdapter): Promise<Cont
       .map((d) => met("adres", a.dns!.check!({ ...d.fields, ...(d.token ? { token: d.token } : {}), ...(d.api ? { api: d.api } : {}) }, d.zone ?? svc.cfg.domain ?? ""))),
   ])).flat();
 }
-const sleutelCheck = (a: ProviderAdapter, fields: Record<string, string>, cluster: string) =>
-  a.servers!.check ? a.servers!.check(fields) : genericServersCheck(a, fields, cluster);
+async function sleutelCheck(a: ProviderAdapter, fields: Record<string, string>, cluster: string): Promise<KeyCheck[]> {
+  const l = await (a.servers!.check ? a.servers!.check(fields) : genericServersCheck(a, fields, cluster));
+  return l.some((x) => x.id === "login" && !x.ok) ? l : [...l, ...(await verbruikCheck(a, fields))];
+}
 
 export const fout = (statusCode: number, tekst: string) => Object.assign(new Error(tekst), { statusCode });
 
@@ -156,7 +159,8 @@ export function cloudRoutes(app: FastifyInstance, kern: () => ClusterService | n
     svc.event("config", nieuw ? `${a.name} is ingesteld` : `De sleutel van ${a.name} is vernieuwd`);
     noteer(uid(req), "cloud-bij", { ip: req.ip, ua: req.headers["user-agent"], detail: a.name });
     bewaard.set(a.id, { at: Date.now(), controles });
-    return { ok: true };
+    nieuweSleutel(svc, a.id);
+    return { ok: true, magVerbruik: !controles.some((x) => x.id === MAG_NIET) };
   });
 
   app.delete<{ Params: { id: string } }>("/api/security/clouds/:id", { preHandler: requireOwner }, async (req) => {

@@ -133,7 +133,7 @@ export function maakMeer({ api, esc, laadPdfjs }) {
 
   /** Kies de andere pdf en laat zien wat er anders is. De pdf die open staat is de nieuwe. */
   async function vergelijk(doc, id, open) {
-    venster("Vergelijken", `<p class="pb-uitleg muted">Kies de oude versie. Je ziet dan wat er in deze pdf anders is.</p><p><button type="button" class="ghost" data-toestel>${icoon("plus")}Van dit toestel</button><input type="file" accept="application/pdf,.pdf" hidden></p><h4>Uit je cloud</h4><ul class="file-list"><li class="files-empty">Laden…</li></ul><p class="error" role="alert"></p>`);
+    venster("Vergelijken", `<p class="pb-uitleg muted">Kies de oude versie. Je ziet dan wat er in deze pdf anders is.</p><p><button type="button" class="ghost" data-toestel>${icoon("plus")}Van dit apparaat</button><input type="file" accept="application/pdf,.pdf" hidden></p><h4>Uit je cloud</h4><ul class="file-list"><li class="files-empty">Laden…</li></ul><p class="error" role="alert"></p>`);
     const mijn = beurt, kiezer = $("input[type=file]"); $("[data-toestel]").onclick = () => kiezer.click();
     const start = async (haal) => { try { const bytes = await haal(); venster("Vergelijken", `<p class="pb-uitleg muted" role="status">Vergelijken…</p><div class="pb-anders"></div>`); const oud = await open(bytes); if (mijn !== beurt) { oud.loadingTask.destroy(); return; } los.push(oud); await toon(oud, doc, mijn); } catch (err) { if (mijn === beurt) { const p = $(".error") ?? $(".pb-uitleg"); p.textContent = err.message; } } };
     kiezer.onchange = () => { const [f] = kiezer.files; if (f) start(async () => new Uint8Array(await f.arrayBuffer())); };

@@ -91,6 +91,7 @@ export function createToegang({ api, esc, me, section }) {
       case "programma-bij": return `${a} liet het programma ${r.detail} toe om hier in te loggen`;
       case "programma-weg": return `${a} haalde het programma ${r.detail} weg`;
       case "groep-bij": return `${a} maakte de groep ${b}`;
+      case "groep-post": return r.detail === "iedereen" ? `${a} zette het mailadres van de groep ${b} open voor mail van buiten` : `${a} wijzigde de mail van de groep ${b}`;
       case "groep-leden": return `${a} wijzigde wie in de groep ${b} zit`;
       case "groep-weg": return `${a} verwijderde de groep ${r.detail || b}`;
       case "deelt": return `${a} deelt ${w} met ${b}`;

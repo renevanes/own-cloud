@@ -82,11 +82,11 @@ export function formulier({ metTaal = false } = {}) {
     <label class="check"><input type="checkbox" name="zwart" ${p.zwart ? "checked" : ""}> Zwart bij donker (AMOLED)<small>Een zwarte achtergrond: rustig en zuinig op een AMOLED-scherm.</small></label>
     <label>Tekstgrootte<select name="tekst">${opties("tekst", [["kleiner", "Kleiner"], ["normaal", "Normaal"], ["groot", "Groot"], ["groter", "Groter"], ["extra", "Extra groot"]], p.tekst)}</select></label>
     <h3>${metTaal ? "Taal en regio" : "Regio"}</h3>
-    ${metTaal ? `<label>Taal<select name="taal">${opties("taal", [["auto", "Taal van dit toestel"], ...TALEN], taal())}</select></label>` : ""}
+    ${metTaal ? `<label>Taal<select name="taal">${opties("taal", [["auto", "Taal van dit apparaat"], ...TALEN], taal())}</select></label>` : ""}
     <label>Tijd<select name="klok">${opties("klok", [["24", "24-uursklok (14:05)"], ["12", "12-uursklok (2:05 p.m.)"]], p.klok)}</select></label>
     <label>Eerste dag van de week<select name="week">${opties("week", [["ma", "Maandag"], ["zo", "Zondag"]], p.week)}</select></label>
     <label>Opslag tonen in<select name="opslag">${opties("opslag", [["gb", "GB (1000-tallen, zoals aanbieders)"], ["gib", "GiB (1024-tallen, zoals veel computers)"]], p.opslag)}</select></label>
-    <p class="muted"><small>Geldt voor dit toestel. <button type="button" class="link" data-standaard>Terug naar de standaard</button></small></p>
+    <p class="muted"><small>Geldt voor dit apparaat. <button type="button" class="link" data-standaard>Terug naar de standaard</button></small></p>
   </form>`;
 }
 

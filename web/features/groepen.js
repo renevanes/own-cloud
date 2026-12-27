@@ -5,6 +5,7 @@
 import { icoon } from "/shared/iconen.js";
 import { datumTijd } from "/shared/weergave.js";
 import { regelLijst } from "./afspraken.js";
+import { HOE, VAN, postFormulier, postGegevens, postUitleg } from "./groepspost.js";
 import { melding } from "./melding.js";
 
 const SOORT = { groep: "Groep", gezin: "Gezin", team: "Team" };
@@ -40,12 +41,12 @@ function maak({ api, esc, me, section, reloadShared }, delen) {
   function toon(id) {
     const g = data.groepen.find((x) => x.id === id); if (!g) return dialog.close();
     const heeft = g.lid ? Object.entries(DEEL).filter(([k]) => g.delen[k]) : [];
-    open(`${kop(g.naam)}<p>${g.leden.map((l) => `${esc(l.naam)}${l.beheer ? " (beheerder)" : ""}`).join(", ")}</p>${g.adres ? `<p class="muted">${esc(g.adres)}</p>` : ""}
-      <ul class="files-acts">${heeft.map(([k, [, beeld, naam, naar]]) => `<li><a class="meer-row" href="#${naar(g.delen[k])}" data-close>${icoon(beeld)}<span class="grow">${naam}</span>${icoon("rechts", "chev")}</a></li>`).join("")}
-      ${g.lid ? omg().regel("groep", g.id) : ""}${g.lid && g.delen.file ? actie("prullenbak", "herhaal", "Verwijderde bestanden terughalen") : ""}${g.lid && g.open && !g.beheer ? actie("erbij", "plus", "Iemand toevoegen") : ""}${g.beheer ? actie("wijzig", "schrijf", "Groep wijzigen") + actie("regels", "beveiligd", "Regels voor deze groep") : ""}${data.maken ? actie("weg", "prullenbak", "Groep verwijderen", "danger") : ""}</ul>${fout}`);
+    open(`${kop(g.naam)}<p>${g.leden.map((l) => `${esc(l.naam)}${l.beheer ? " (beheerder)" : ""}`).join(", ")}</p>${g.adres ? `<p class="muted">${esc(g.adres)}<br>${esc(HOE[g.post.hoe][2])} ${esc(VAN[g.post.van][2])}</p>` : ""}
+      <ul class="files-acts">${g.post?.mailen ? actie("schrijf", "mail", "Mail aan de groep schrijven") : ""}${heeft.map(([k, [, beeld, naam, naar]]) => `<li><a class="meer-row" href="#${naar(g.delen[k])}" data-close>${icoon(beeld)}<span class="grow">${naam}</span>${icoon("rechts", "chev")}</a></li>`).join("")}
+      ${g.lid ? omg().regel("groep", g.id) : ""}${g.lid && g.delen.file ? actie("prullenbak", "herhaal", "Verwijderde bestanden terughalen") : ""}${g.lid && g.open && !g.beheer ? actie("erbij", "plus", "Iemand toevoegen") : ""}${g.beheer ? actie("wijzig", "schrijf", "Groep wijzigen") + (g.adres || data.maken ? actie("post", "instellingen", g.adres ? "Mail van de groep regelen" : "Een mailadres geven") : "") + actie("regels", "beveiligd", "Regels voor deze groep") : ""}${data.maken ? actie("weg", "prullenbak", "Groep verwijderen", "danger") : ""}</ul>${fout}`);
     dialog.querySelector("ul").onclick = (e) => {
       const a = e.target.closest("[data-act]")?.dataset.act;
-      if (a === "omgeving") { dialog.close(); omg().kiesVoor("groep", g.id, g.naam); } else if (a === "wijzig") formulier(g); else if (a === "regels") regels(g).catch(mislukt); else if (a === "erbij") erbij(g); else if (a === "weg") verwijder(g); else if (a === "prullenbak") prullenbak(g).catch(mislukt);
+      if (a === "omgeving") { dialog.close(); omg().kiesVoor("groep", g.id, g.naam); } else if (a === "schrijf") { dialog.close(); delen.mail.open({ to: g.adres }); } else if (a === "post") post(g); else if (a === "wijzig") formulier(g); else if (a === "regels") regels(g).catch(mislukt); else if (a === "erbij") erbij(g); else if (a === "weg") verwijder(g); else if (a === "prullenbak") prullenbak(g).catch(mislukt);
     };
   }
 
@@ -58,7 +59,7 @@ function maak({ api, esc, me, section, reloadShared }, delen) {
       <fieldset class="postvak-leden"><legend>Wie erin zit</legend>${lijst.map((m) => { const nu = lid(m.id), aan = g ? !!nu : m.id === eigen; return `<div class="row"><label class="check grow"><input type="checkbox" name="lid" value="${m.id}" ${aan ? "checked" : ""}> ${esc(m.naam)}</label><label class="check" ${aan ? "" : "hidden"}><input type="checkbox" data-beheer="${m.id}" ${(g ? nu?.beheer : aan) ? "checked" : ""}> Beheerder</label></div>`; }).join("")}</fieldset>
       <fieldset class="postvak-leden"><legend>Wat de groep samen heeft</legend>${Object.entries(DEEL).map(([k, [naam]]) => `<label class="check"><input type="checkbox" name="deel" value="${k}" ${!g || g.delen[k] ? "checked" : ""} ${g?.delen[k] ? "disabled" : ""}> ${naam}</label>`).join("")}</fieldset>
       ${g ? `<label class="check"><input type="checkbox" name="open" ${g.open ? "checked" : ""}> Elk lid mag iemand toevoegen</label>` : ""}
-      ${data.maken && !g?.adres ? `<label>Mailadres (mag leeg blijven)<span class="postvak-adres"><input name="adres" maxlength="64" autocomplete="off" autocapitalize="none" spellcheck="false"><span>@${esc(data.domein)}</span></span></label>` : ""}
+      ${data.maken && !g?.adres ? `<label>Mailadres (mag leeg blijven)<span class="postvak-adres"><input name="adres" maxlength="64" autocomplete="off" autocapitalize="none" spellcheck="false"><span>@${esc(data.domein)}</span></span><small>Alleen mensen in deze cloud kunnen erheen mailen. Dat verander je later bij de groep.</small></label>` : ""}
       ${fout}<div class="row"><span class="grow"></span><button class="primary">${g ? "Opslaan" : "Maken"}</button></div></form>`);
     const form = dialog.querySelector("form"), f = form.elements;
     form.onchange = (e) => { if (e.target.name === "lid") form.querySelector(`[data-beheer="${e.target.value}"]`).parentElement.hidden = !e.target.checked; };
@@ -70,6 +71,16 @@ function maak({ api, esc, me, section, reloadShared }, delen) {
         neem(await api(g ? `/api/groepen/${g.id}` : "/api/groepen", { method: g ? "PATCH" : "POST", body: { naam: f.naam.value, soort: f.soort.value, leden, delen, ...(g ? { open: f.open.checked } : {}), ...(adres ? { adres } : {}) } }));
         await omg().laad(); void reloadShared(); dialog.close(); melding(g ? "Opgeslagen." : "De groep is klaar.");
       } catch (err) { knop.disabled = false; mislukt(err); }
+    };
+  }
+
+  /** Het adres, bij wie de mail komt en wie erheen mag mailen. */
+  function post(g) {
+    open(`${kop(`Mail aan ${g.naam}`)}<form>${postFormulier({ esc, groep: g, domein: data.domein, eigenaar: data.maken })}${fout}<div class="row"><span class="grow"></span><button class="primary">Opslaan</button></div></form>`);
+    const form = dialog.querySelector("form"); postUitleg(form);
+    form.onsubmit = async (e) => {
+      e.preventDefault(); const knop = form.querySelector("button.primary"); knop.disabled = true;
+      try { neem(await api(`/api/groepen/${g.id}`, { method: "PATCH", body: postGegevens(form) })); void delen.postvakken.load(); dialog.close(); melding("Opgeslagen."); } catch (err) { knop.disabled = false; mislukt(err); }
     };
   }
 
