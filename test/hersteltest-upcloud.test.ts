@@ -1,6 +1,6 @@
 /**
  * 'hersteltest-upcloud': je cloud terughalen uit alleen de kopie bij UpCloud, met alleen het token van UpCloud en de noodsleutel. De herstelproef
- * draait echt, als los proces zoals op de tijdelijke server; UpCloud en zijn opslag zijn nagebootst.
+ * draait echt, als los proces zoals op de tijdelijke server; UpCloud en zijn opslag zijn nagebootst. En 'terug-uit-upcloud': hetzelfde, maar dan echt.
  */
 import { after, test } from "node:test";
 import assert from "node:assert/strict";
@@ -9,16 +9,18 @@ import crypto from "node:crypto";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
+import Database from "better-sqlite3";
 import { fakeS3 } from "./helpers/fake-s3.js";
 import { fakeServers } from "./helpers/fake-servers.js";
+import { api, freePort } from "./helpers/cluster.js";
 
 const root = path.resolve(import.meta.dirname, ".."), base = fs.mkdtempSync(path.join(os.tmpdir(), "hersteltest-upcloud-"));
 process.env.DATA_DIR = path.join(base, "cloud"); process.env.DISABLE_IMAP = "1";
 const { db } = await import("../src/db.js");
 const { entriesAfter, installReplication, lastSeq, setLease, setTerm } = await import("../src/cluster/changelog.js");
 const { makeSnapshot, uploadSegment } = await import("../src/cluster/backup.js");
-const { saveAdminCopy } = await import("../src/cluster/admin.js");
-const { keysFor } = await import("../src/cluster/config.js");
+const { readManifest, recoverAdminConfig, saveAdminCopy } = await import("../src/cluster/admin.js"), { UpCloudProvider } = await import("../src/cluster/adapters/upcloud.js");
+const { DEFAULT_POLICY, keysFor } = await import("../src/cluster/config.js");
 const { encryptBuffer, sealJson } = await import("../src/cluster/crypto.js");
 const { openOpdracht } = await import("../src/cluster/herstelproef.js");
 const { makeStore } = await import("../src/cluster/stores.js");
@@ -32,7 +34,15 @@ const upc = fakeServers("up-tok", { bucket: (b) => s3.buckets.set(b, leeg()), bu
 process.env.EIGEN_UPCLOUD_API = `http://127.0.0.1:${await upc.listening}/upc`;
 delete process.env.EIGEN_SCW_API;
 
-/** Wat het opstartscript op een echte server doet: de herstelproef met de links uit de user-data. */
+/** Wat het opstartscript op een echte server doet: de herstelproef, of je cloud zelf, met de links uit de user-data. */
+const poorten = new Map<string, number>(), clouds: ChildProcess[] = [], adresVan = (s: any) => s.ip_addresses.ip_address[0].address as string;
+const startCloud = async (s: any) => {
+  const env = Object.fromEntries([...s.user_data.matchAll(/^(NODE_ID|BOOTSTRAP_URL|JOIN_TOKEN)=(.*)$/gm)].map((m: string[]) => [m[1], m[2]])), http = await freePort(), dir = path.join(base, s.uuid);
+  fs.mkdirSync(dir); poorten.set(adresVan(s), http);
+  const log = fs.openSync(path.join(dir, "log"), "a");
+  clouds.push(spawn(process.execPath, ["--import", "./scripts/ts.mjs", path.join(root, "src/main.ts")], { cwd: root, detached: true, stdio: ["ignore", log, log],
+    env: { ...process.env, ...env, DATA_DIR: dir, HTTP_PORT: String(http), SMTP_PORT: String(await freePort()), CLUSTER_PORT: String(await freePort()), CLUSTER_CONFIG: "", CLUSTER_FAST: "1" } }));
+};
 const proeven: { s: any; k: ChildProcess; opdracht: ReturnType<typeof openOpdracht> }[] = [];
 let bij: (s: any) => void = () => {};
 const wachter = setInterval(() => {
@@ -40,7 +50,7 @@ const wachter = setInterval(() => {
     if (s.gestart) continue;
     s.gestart = true; bij(s);
     const env = Object.fromEntries([...s.user_data.matchAll(/^(PROEF_URL|PROEF_TOKEN)=(.*)$/gm)].map((m: string[]) => [m[1], m[2]]));
-    if (!env.PROEF_URL) continue;
+    if (!env.PROEF_URL) { void startCloud(s); continue; }
     const dir = path.join(base, s.uuid), pad = decodeURIComponent(new URL(env.PROEF_URL).pathname).split("/").slice(2).join("/"); fs.mkdirSync(dir);
     const log = fs.openSync(path.join(dir, "log"), "a");
     proeven.push({ s, opdracht: openOpdracht(env.PROEF_TOKEN, s3.buckets.get(POST)!.objects.get(pad)!.at(-1)!.body!),
@@ -49,7 +59,7 @@ const wachter = setInterval(() => {
 }, 50);
 after(async () => {
   clearInterval(wachter); db.close();
-  for (const p of proeven) try { process.kill(-p.k.pid!, "SIGKILL"); } catch { /* al klaar */ }
+  for (const k of [...proeven.map((p) => p.k), ...clouds]) try { process.kill(-k.pid!, "SIGKILL"); } catch { /* al klaar */ }
   await s3.close(); await upc.close(); fs.rmSync(base, { recursive: true, force: true });
 });
 
@@ -99,6 +109,7 @@ test("je cloud komt terug uit alleen de kopie bij UpCloud", { timeout: 180_000 }
     const voor = inhoud(KOPIE); let lezer = "";
     bij = () => { lezer = upc.diensten.get("dienst-1").gebruikers.get("proef-lezen").keys[0].access_key_id; };
     const r = await mijnCloud("hersteltest-upcloud", o).catch((e) => { for (const p of proeven) console.error(fs.readFileSync(path.join(base, p.s.uuid, "log"), "utf8").slice(-3000)); console.error(e.details); throw e; });
+    bij = () => {};
     assert.equal(r.draait, true);
     assert.deepEqual(inhoud(KOPIE), voor); assert.deepEqual(inhoud("mijn-cloud-gegevens"), []);
     // De server kreeg een sleutel die alleen kan lezen, en geen andere opslag dan de kopie.
@@ -110,7 +121,7 @@ test("je cloud komt terug uit alleen de kopie bij UpCloud", { timeout: 180_000 }
     assert.ok(!s.labels.label.some((l: any) => l.value === "mijn-cloud"), "hoort niet bij je cloud");
     const tekst = r.gezondheid!.join("\n");
     assert.match(tekst, new RegExp(`stand ${lastSeq(db)},`)); assert.match(tekst, /bestanden 42, ontbreken 0, beschadigd 0/); assert.match(tekst, /^mail: 41$/m);
-    assert.ok(regels.some((x) => /Ook de laatste wijzigingen/.test(x)));
+    assert.ok(regels.some((x) => /Alles wat je echte cloud om .* had, zit erin/.test(x)));
     assert.ok(!regels.join("\n").replace(/\d+:\d+:\d+/g, "").match(/\b42\b|\b41\b|voorbeeld/), "geen aantallen en adressen in het openbare logboek");
     opgeruimd();
   });
@@ -130,5 +141,37 @@ test("je cloud komt terug uit alleen de kopie bij UpCloud", { timeout: 180_000 }
 
     await manifest({ lastSeq: lastSeq(db) + 5 });
     await assert.rejects(mijnCloud("hersteltest-upcloud", o), /laatste wijzigingen ontbreken/); opgeruimd();
+  });
+
+  await t.test("alles weg: je cloud komt met de noodsleutel terug uit de kopie, maar nooit naast een die nog leeft", async () => {
+    // Hoe het bij jou staat: hoofdcloud bij Scaleway, reserve bij UpCloud, en opslag bij Scaleway die niet meer antwoordt.
+    const nodes = [{ id: "n-1", kind: "data", provider: "scaleway", ipv4: "192.0.2.1", status: "ready" }, { id: "n-2", kind: "data", provider: "upcloud", ipv4: "192.0.2.2", status: "ready" }];
+    await manifest({ nodes, term: 7 });
+    const weg = { ...kopie, name: "scaleway-nl-ams-backup", endpoint: "http://127.0.0.1:1", bucket: "weg" };
+    await makeStore(kopie).put("admin-config.enc", sealJson(keys.manifest!, { cluster: "mijn-cloud", domain: "mijn.voorbeeld.nl", masterKey, clusterPort: 7946, stores: [weg, kopie], providers: { scaleway: { secretKey: "x" } }, dns: [], policy: DEFAULT_POLICY, appEnv: {}, console: {}, image: { ref: "ghcr.io/voorbeeld/cloud:latest" } }, "admin-config"));
+    const oud = await new UpCloudProvider({ token: "up-tok" }).create({ cluster: "mijn-cloud", nodeId: "n-2", kind: "data", region: "de-fra1", size: "1xCPU-2GB", userData: "" });
+    upc.upc.get(oud.serverId).gestart = true;
+    const stil = { ...o, stilMs: 0, webserver: async () => false, vraag: async (ip: string, _h: string, pad: string, body?: unknown) => { if (!poorten.has(ip)) throw new Error("geen antwoord"); return api(`http://127.0.0.1:${poorten.get(ip)}`, pad, { method: body ? "POST" : "GET", body }); } };
+
+    await assert.rejects(mijnCloud("terug-uit-upcloud", { ...stil, vraag: async (ip) => { if (ip !== "192.0.2.1") throw new Error("weg"); return { status: 200, json: {} }; } }), /antwoordt gewoon/);
+    await assert.rejects(mijnCloud("terug-uit-upcloud", { ...stil, stilMs: undefined }), /schreef om .* nog in de kopie/);
+    assert.deepEqual([...upc.upc.keys()], [oud.serverId], "de oude server staat er nog, en er kwam niets bij");
+
+    const r = await mijnCloud("terug-uit-upcloud", stil).catch((e) => { for (const s of upc.upc.values()) if (fs.existsSync(path.join(base, s.uuid, "log"))) console.error(fs.readFileSync(path.join(base, s.uuid, "log"), "utf8").slice(-3000)); throw e; });
+    assert.equal(r.draait, true, regels.slice(-6).join("\n"));
+    assert.ok(!upc.upc.has(oud.serverId), "de oude server kan nooit meer mee gaan leiden");
+    assert.ok([...upc.schijven.values()].some((s) => s.title === "mijn-cloud oude schijf"), "zijn schijf is bewaard");
+    // Alles is er weer: ook de mail van na de volledige back-up. De nieuwe cloud schrijft verder in de kopie.
+    const nieuw = path.join(base, [...upc.upc.keys()][0], "eigen-cloud.sqlite"), daar = new Database(nieuw, { readonly: true });
+    assert.equal(daar.prepare("SELECT COUNT(*) FROM messages").pluck().get(), 41); daar.close();
+    const m = (await readManifest({ masterKey, stores: [kopie] } as any))!;
+    assert.ok(m.term >= 27 && m.nodes.length === 1 && m.nodes[0].provider === "upcloud");
+    const c = await recoverAdminConfig(masterKey, kopie);
+    assert.deepEqual([c.stores.map((s) => s.name), Object.keys(c.providers)], [["upcloud-kopie"], ["upcloud"]]);
+
+    // De andere acties kijken nu naar deze stand, niet naar de oude opslag van vroeger.
+    await mijnCloud("status", { ...stil, domein: "mijn.voorbeeld.nl" }).then((x) => assert.equal(x.draait, true));
+    await assert.rejects(mijnCloud("terug-uit-upcloud", stil), /antwoordt gewoon/);
+    for (const d of upc.diensten.values()) assert.deepEqual(d.gebruikers.get("terughalen").keys, []);
   });
 });

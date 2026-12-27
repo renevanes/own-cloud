@@ -91,7 +91,7 @@ export class UpCloudOpslag {
 
   async sleutelsWeg(uuid: string, gebruiker: string) {
     const pad = `/${uuid}/users/${gebruiker}/access-keys`;
-    const { json } = await this.call("GET", pad);
-    for (const k of json as { access_key_id: string }[]) await this.call("DELETE", `${pad}/${encodeURIComponent(k.access_key_id)}`, undefined, [404]);
+    const { json, status } = await this.call("GET", pad, undefined, [404]);
+    if (status !== 404) for (const k of json as { access_key_id: string }[]) await this.call("DELETE", `${pad}/${encodeURIComponent(k.access_key_id)}`, undefined, [404]);
   }
 }
