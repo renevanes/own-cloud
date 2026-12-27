@@ -105,7 +105,7 @@ export async function bouw(doel: string) {
       // De inleiding is ook de omschrijving voor zoekmachines, dus daar staat geen opmaak in.
       const omschrijving = /<p class="inleiding">([^<]*)<\/p>/.exec(bron)![1].replaceAll('"', "&quot;");
       const waarden: Record<string, string> = {
-        inhoud: bron.replace(titel[0], ""), titel: titel[1], omschrijving, wortel, merk, repo: REPO, versie: v.nummer, bijgewerkt: v.datum.toLocaleDateString(streek(taal), { day: "numeric", month: "long", year: "numeric", timeZone: "Europe/Amsterdam" }), basis: ADRES, adres: url(taal, pagina), "pagina-js": "pagina.js",
+        inhoud: bron.replace(titel[0], ""), titel: titel[1], omschrijving, wortel, taalmap: plek(taal), merk, repo: REPO, versie: v.nummer, bijgewerkt: v.datum.toLocaleDateString(streek(taal), { day: "numeric", month: "long", year: "numeric", timeZone: "Europe/Amsterdam" }), basis: ADRES, adres: url(taal, pagina), "pagina-js": "pagina.js",
         talen: TALEN.map((t) => `<link rel="alternate" hreflang="${t}" href="${url(t, pagina)}">`).join("\n"),
         taalkeuze: TALEN.filter((t) => t !== taal).map((t) => `<a class="taal" lang="${t}" hreflang="${t}" href="${wortel}${plek(t)}${pagina}">${t === BASIS ? "Nederlands" : boek(t).naam}</a>`).join(" "),
         server: SERVER, kluis: KLUIS, oog: OOG, "video-kort": film("kort", taal, wortel, z), "video-lang": film("lang", taal, wortel, z), aanbieders: tabel, bundels: bundels(taal, z), verdeling: verdelingTabel(taal, z), "samen-totaal": geld(samen.toFixed(2), taal), "samen-per-persoon": geld((samen / SAMEN).toFixed(2), taal),

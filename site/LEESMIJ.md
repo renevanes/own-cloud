@@ -9,6 +9,7 @@ online na elke wijziging op `main`. Er komt geen nieuwe versie van de app door.
   (`versie()` in `scripts/site.ts`); er is niets op te hogen.
 - Prijzen komen uit `src/broker/config.ts`, het oordeel over aanbieders uit `web/shared/soevereiniteit.js`. Typ ze niet over.
 - De films en de beelden van de app zijn met verzonnen gegevens gemaakt.
+- Een beeld van de app met tekst erin staat er per taal: Nederlands in `site/beeld/`, Engels in `site/beeld/en/` (`%%wortel%%beeld/%%taalmap%%naam.webp`).
 - De stem in de films is een computerstem (Supertonic 3). De licentie (BigScience Open RAIL-M, bijlage A onder e) eist dat dat erbij staat.
   Het staat in de voet van elke pagina (`_schil.html`); haal het daar niet weg.
 
