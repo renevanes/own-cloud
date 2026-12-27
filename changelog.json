@@ -1,5 +1,12 @@
 [
   {
+    "version": "1.220",
+    "date": "2026-12-27",
+    "changes": [
+      "Mijn cloud en Mensen hebben kortere lijsten: Veiligheid en toegang, Inrichten, Domein en mail, en Onderhoud en back-ups staan nu elk bij elkaar"
+    ]
+  },
+  {
     "version": "1.219",
     "date": "2026-12-27",
     "changes": [
