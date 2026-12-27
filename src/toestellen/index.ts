@@ -46,7 +46,7 @@ const vanSessie = (id: string) => db.prepare("SELECT t.* FROM toestel_sessies s 
 
 /** "Samsung SM-S911B" of "Firefox op Windows". */
 export function watVoor(label: string): { soort: Rij["soort"]; model: string } {
-  const app = appNaam(label)?.slice("Eigen Cloud-app op ".length, 120) ?? (/; wv\)/.test(label) ? /Android [\d.]+; ([^;()]+?)(?: Build\/[^;()]*)?; wv\)/.exec(label)?.[1] ?? "Android" : undefined);
+  const app = appNaam(label)?.slice("Eigen Cloud-app op ".length, 120) ?? (/; wv\)/.test(label) ? /Android [\d.]+; ([^;()]+); wv\)/.exec(label)?.[1].split(" Build/")[0] || "Android" : undefined);
   return app ? { soort: "app", model: app[0].toUpperCase() + app.slice(1) } : { soort: "browser", model: apparaat(label) };
 }
 function maak(userId: number, label: string, eerst: number, gekoppeld: number): Rij {

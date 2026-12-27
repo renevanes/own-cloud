@@ -6,7 +6,12 @@ import type { FastifyReply, FastifyRequest } from "fastify";
 
 export const SESSION_DAYS = 30;
 /** "Eigen Cloud-app op samsung SM-S911B": zo noemt de app zich als hij zelf inlogt (CloudLogin.java). In een pagina van de app staat het achter de naam van de browser, tussen haakjes. */
-export const appNaam = (ua: string): string | undefined => /^Eigen Cloud-app op .+$/.exec(ua)?.[0] ?? /\((Eigen Cloud-app op .+)\)$/.exec(ua)?.[1];
+export function appNaam(ua: string): string | undefined {
+  const naam = "Eigen Cloud-app op ", van = ua.startsWith(naam) ? 0 : ua.endsWith(")") ? ua.indexOf(`(${naam}`) + 1 : 0; // zonder zoekpatroon: dit komt van buiten en kan lang zijn
+  if (!van && !ua.startsWith(naam)) return undefined;
+  const uit = van ? ua.slice(van, -1) : ua;
+  return uit.length > naam.length ? uit : undefined;
+}
 export interface Eisen {
   /** Hoeveel dagen iemand ingelogd blijft. */
   dagen(id: number): number;
