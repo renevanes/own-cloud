@@ -6,7 +6,7 @@ import { me } from "./inloggen.js";
 import { features } from "./onderdelen.js";
 
 let phoneUpdateMsg = "";
-let phoneAskScope = false, phoneWas = "";
+let phoneAskScope = false, phoneWas = "", meldenGeweigerd = false;
 
 const when = (ms) => {
   if (!ms) return "nog niet";
@@ -26,6 +26,8 @@ export function renderPhone() {
   let i;
   try { phoneWas = phone.info(); i = JSON.parse(phoneWas); } catch { return; }
   if (!i) return;
+  // Aan is pas aan als Android het ook toestaat; anders lijkt het of er meldingen komen.
+  const meldt = i.notify.all && i.notify.permitted !== false;
   const b = i.backup, sw = (flag, on, label, sub = "") =>
     `<label class="switch"><input type="checkbox" data-flag="${flag}" ${on ? "checked" : ""}><span><b>${label}</b>${sub ? `<small>${sub}</small>` : ""}</span></label>`;
   // Alleen wat je moet weten: niet dat hij later verder gaat of net pas aan staat.
@@ -68,9 +70,9 @@ export function renderPhone() {
       <h3>Meldingen</h3>
       ${i.notify.all === undefined ? `${sw("notifyMail", i.notify.mail, "Nieuwe mail")}
       ${i.notify.tasks === undefined ? "" : sw("notifyTasks", i.notify.tasks, "Herinneringen van taken")}
-      ${sw("notifyHealth", i.notify.health, "Als er iets mis is met je cloud")}` : `${sw("notify", i.notify.all, "Meldingen op deze telefoon")}
+      ${sw("notifyHealth", i.notify.health, "Als er iets mis is met je cloud")}` : `${sw("notify", meldt, "Meldingen op deze telefoon")}
       <div class="row-actions"><a class="btn ghost" href="#instellingen/meldingen">Kiezen waarvan en wanneer</a></div>`}
-      ${!i.notify.permitted && (i.notify.all || i.notify.mail || i.notify.health || i.notify.tasks) ? `<p class="phone-state warn">Meldingen staan uit voor deze app in de instellingen van je telefoon.</p>` : ""}
+      ${!i.notify.permitted && (i.notify.all === undefined ? i.notify.mail || i.notify.health || i.notify.tasks : meldenGeweigerd) ? `<p class="phone-state warn">Meldingen staan uit voor deze app in de instellingen van je telefoon.</p>` : ""}
       ${i.push ? `${sw("push", i.push.on, "Direct melden", i.push.available ? `Via ${esc(i.push.distributor)}: nieuwe mail en andere meldingen binnen een paar seconden in plaats van na een kwartier. Er gaat alleen een versleuteld seintje mee, geen inhoud.` : "Installeer eerst een app voor directe meldingen, zoals ntfy (via F-Droid). Kies daarin bij voorkeur een server in Europa.")}
       ${i.push.on ? `<p class="phone-state${i.push.state && !i.push.connected ? " warn" : ""}">${esc(i.push.connected ? "Verbonden: je cloud meldt alles direct." : i.push.state || "Bezig met aanmelden…")}</p>` : ""}` : ""}
       <p class="muted"><small>${i.push?.on && i.push.connected ? "Daarnaast kijkt de app elk kwartier zelf, voor het geval een seintje niet aankomt." : "Zonder Google-diensten kijkt de app zelf elk kwartier, en meteen als je hem opent. Een melding kan dus tot een kwartier later komen."}</small></p>
@@ -80,19 +82,21 @@ export function renderPhone() {
       <h3>App</h3>
       <p>Versie van de app: <b>${esc(i.version)}</b>${features.bijwerken.nu() ? `<br>Versie van je cloud: <b>${esc(features.bijwerken.nu())}</b>` : ""}</p>
       ${i.updates.status.available ? `<p><b>Versie ${esc(i.updates.status.available)} van de app is beschikbaar</b></p>` : ""}
-      ${sw("updates", i.updates.on, "Automatisch bijwerken", "Nieuwe versies komen van je eigen project op GitHub, niet uit de Play Store.")}
+      ${sw("updates", i.updates.on, "Automatisch bijwerken", "De app kijkt elk kwartier, en meteen als je hem opent. Meldingen hoeven hiervoor niet aan.")}
       ${i.updates.on ? `<div class="phone-sub">
-        ${sw("autoInstall", i.updates.status.auto, "Zelf installeren via wifi", "Zonder tik vanaf Android 12, na de eerste keer.")}
+        ${sw("autoInstall", i.updates.status.auto, "Zelf installeren via wifi", "Zonder tik vanaf Android 12, na de eerste keer. Gebruik je de app, dan wacht hij tot je klaar bent.")}
+        ${i.updates.status.auto && i.updates.status.mobiel !== undefined ? sw("update.mobiel", i.updates.status.mobiel, "Ook via mobiele data", "Ongeveer 10 MB per versie. In het buitenland alleen via wifi.") : ""}
         ${i.updates.status.auto && !i.updates.status.canInstall ? `<p class="phone-state warn">Android moet Eigen Cloud nog toestaan om updates te installeren.</p>
           <div class="row-actions"><button class="primary" id="phoneAllow">Toestaan</button></div>` : ""}
       </div>` : ""}
+      ${i.updates.status.checked ? `<p class="phone-state">Laatst gekeken: ${when(i.updates.status.checked)}</p>` : ""}
       <div class="row-actions">${i.updates.status.available ? `<button class="primary" id="phoneInstall">Nu bijwerken</button>` : ""}<button class="ghost" id="phoneCheck">Zoeken naar nieuwe versie</button>${typeof phone.whatsNew === "function" ? `<button class="ghost" id="phoneNews">Wat is er nieuw</button>` : ""}</div>
       ${phoneUpdateMsg || i.updates.status.error ? `<p class="phone-state${i.updates.status.error && !phoneUpdateMsg ? " warn" : ""}">${esc(phoneUpdateMsg || i.updates.status.error)}</p>` : ""}
       <p><button class="link danger" id="phoneForget">Deze telefoon loskoppelen</button>${typeof phone.resetApp === "function" ? ` · <a href="https://appassets.androidplatform.net/start.html#over">Over deze app en opnieuw instellen</a>` : ""}</p>
     </div>`;
   if (phoneScreen()) {
     // Elk onderdeel (foto's, agenda, contacten …) een uitklapblok, met rechts of het aan staat.
-    const stand = { "Foto's en video's": b.photos, Agenda: i.calendar.on, Contacten: i.contacts?.on, Meldingen: i.notify.all ?? (i.notify.mail || i.notify.health), "Slot op de app": i.slot?.on && i.slot.kan };
+    const stand = { "Foto's en video's": b.photos, Agenda: i.calendar.on, Contacten: i.contacts?.on, Meldingen: i.notify.all === undefined ? i.notify.mail || i.notify.health : meldt, "Slot op de app": i.slot?.on && i.slot.kan };
     box.querySelectorAll(".phone-block").forEach((bl) => {
       const h = bl.querySelector("h3");
       if (h.textContent in stand) h.dataset.state = stand[h.textContent] ? "Aan" : "Uit";
@@ -128,6 +132,7 @@ export function startTelefoon() {
     document.documentElement.classList.add("in-app");
     window.addEventListener("eigenphone", (e) => {
       if (e.detail?.type === "updateStand") return; // de strook onderin (features/bijwerken.js)
+      if (e.detail?.type === "changed" && e.detail.flag === "notify") meldenGeweigerd = !!e.detail.denied;
       if (e.detail?.type === "update") phoneUpdateMsg = e.detail.error ?? (e.detail.installing ? `Versie ${e.detail.installing} wordt opgehaald en geïnstalleerd…` : e.detail.available ? "" : "Je hebt de nieuwste versie.");
       if (!$("#phoneApp").closest(".settings-sec").hidden) renderPhone();
     });

@@ -52,18 +52,19 @@ veranderen. Via een pull request kan ook: na samenvoegen kent de CI het nummer t
 
 ## Automatische updates
 
-Elke versie op `main` wordt door GitHub Actions gebouwd en gepubliceerd. De app kijkt bij het openen (hooguit eens per
-half uur) en op de achtergrond (elke paar uur), ook als je cloud nog niet draait. Hij zoekt op drie plekken en neemt
-de hoogste versie:
+Elke versie op `main` wordt door GitHub Actions gebouwd en gepubliceerd. De app kijkt bij het openen, zolang hij
+open staat om de vijf minuten, en op de achtergrond elk kwartier, ook als je cloud nog niet draait (`UpdateRegel.java`). Elke
+keer leest hij alleen `update.json` van GitHub; eens per drie uur kijkt hij op drie plekken en neemt de hoogste versie:
 
 1. de nieuwste **release op GitHub** (`update.json` en `Eigen-Cloud-vX.Y.apk`), zonder inloggen (de repository is openbaar);
 2. het pakket `eigen-cloud-app` op **ghcr.io** (als dat op Public staat);
 3. **je eigen cloud** (`/app/update.json`, ingelogd; elk server-image bevat de app van dezelfde build).
 
 Hij controleert altijd de SHA-256 en of de nieuwe versie van dezelfde maker komt (dezelfde sleutel, of de
-aangewezen opvolger). Via wifi installeert hij
+aangewezen opvolger). Via wifi (en als je dat kiest ook via mobiele data) installeert hij
 zichzelf (vanaf Android 12 zonder tik, nadat je één keer *apps installeren* hebt toegestaan); anders zie je
-*Nieuwe versie* met een knop **Bijwerken**. Bij elke versie meldt GitHub Actions of de app en de
+*Nieuwe versie* met een knop **Bijwerken**. Gebruik je de app, dan installeert hij pas kort nadat je hem verlaat. Meldingen
+zijn hier niet voor nodig: staat *Meldingen op deze telefoon* uit, dan is bijwerken alleen in de app te zien. Bij elke versie meldt GitHub Actions of de app en de
 servers hun updates zonder inloggen kunnen ophalen. Over de handtekening: `android/signing/README.md`.
 
 ## Installeren

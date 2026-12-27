@@ -73,6 +73,7 @@ public final class KluisWekker extends BroadcastReceiver {
     }
 
     private static void meld(Context c) {
+        if (!Notify.zelf(c)) return;
         String tekst = Taal.t(c, "Een document in je kluis verloopt binnenkort. Open je kluis om te zien welk.");
         // De kluis hoort bij de cloud die open is; met meer clouds dus eerst de goede openen.
         PendingIntent open = Clouds.meer(c) ? Notify.openApp(c, null, ID) : PendingIntent.getActivity(c, ID, KluisActivity.intent(c, "stamgegevens").addFlags(Intent.FLAG_ACTIVITY_NEW_TASK), PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);

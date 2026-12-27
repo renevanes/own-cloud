@@ -423,7 +423,14 @@ const notes = () => sh("dumpsys notification --noredact").split("NotificationRec
 voor(2, 3);
 await step("Melding bij de eerste mail; oude mail die binnenkomt meldt niets", async () => {
   open(); await phoneSection("Meldingen");
-  if (!(await info()).notify.permitted) { await flag("notify").click({ force: true }); await sleep(500); await phoneSection("Meldingen"); await flag("notify").click({ force: true }); await tap(/^allow$/i); }
+  if (!(await info()).notify.permitted) {
+    // Bijwerken uit en weer aan: dat vraagt niets over meldingen, en zet ze ook niet aan.
+    await phoneSection("App"); await flag("updates").click({ force: true }); await until("bijwerken uit", async () => !(await info()).updates.on, 10_000);
+    await flag("updates").click({ force: true }); await until("bijwerken weer aan", async () => (await info()).updates.on, 10_000); await sleep(1000);
+    need(!ziet(/send you notifications/i) && !(await info()).notify.permitted, "bijwerken vroeg om meldingen");
+    await phoneSection("Meldingen"); need(!(await flag("notify").isChecked()), "de schakelaar staat aan terwijl Android geen meldingen toestaat");
+    await flag("notify").click({ force: true }); await tap(/^allow$/i);
+  }
   await sleep(3000); sh("input keyevent KEYCODE_HOME");
   await api("POST", "/__test/mail", { subject: "Heel oud bericht", date: Date.now() - 90 * 864e5 });
   sh(`cmd jobscheduler run -f ${PKG} 1`); await sleep(5000);

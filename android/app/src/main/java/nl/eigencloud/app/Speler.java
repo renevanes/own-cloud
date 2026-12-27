@@ -61,6 +61,9 @@ public final class Speler extends Service {
         catch (IllegalStateException e) { Foutlogboek.draad(c, e); } // niet in beeld: het geluid speelt, alleen zonder bediening
     }
 
+    /** Er wordt voorgelezen, of net gepauzeerd. */
+    static boolean bezig() { return nu != null; }
+
     static void stop(Context c) { stand = null; melder = null; c.stopService(new Intent(c, Speler.class)); }
 
     private static void doe(String wat) { stuur(Json.obj("type", "speler", "doe", wat)); }

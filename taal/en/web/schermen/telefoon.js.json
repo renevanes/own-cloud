@@ -51,9 +51,7 @@
  "Versie van je cloud:": "Version of your cloud:",
  "Versie {0} van de app is beschikbaar": "Version {0} of the app is available",
  "Automatisch bijwerken": "Update automatically",
- "Nieuwe versies komen van je eigen project op GitHub, niet uit de Play Store.": "New versions come from your own project on GitHub, not from the Play Store.",
  "Zelf installeren via wifi": "Install automatically on Wi-Fi",
- "Zonder tik vanaf Android 12, na de eerste keer.": "Without a tap from Android 12, after the first time.",
  "Android moet Eigen Cloud nog toestaan om updates te installeren.": "Android still has to allow Eigen Cloud to install updates.",
  "Toestaan": "Allow",
  "Wat is er nieuw": "What's new",
@@ -66,5 +64,10 @@
  "versie {0}": "version {0}",
  "Versie {0} wordt opgehaald en geïnstalleerd…": "Downloading and installing version {0}…",
  "Mappen en ruimte": "Folders and space",
- "Stopwatch erbij": "Add stopwatch"
+ "Stopwatch erbij": "Add stopwatch",
+ "De app kijkt elk kwartier, en meteen als je hem opent. Meldingen hoeven hiervoor niet aan.": "The app checks every fifteen minutes, and right away when you open it. Notifications don't have to be on for this.",
+ "Zonder tik vanaf Android 12, na de eerste keer. Gebruik je de app, dan wacht hij tot je klaar bent.": "Without a tap from Android 12, after the first time. If you're using the app, it waits until you're done.",
+ "Ook via mobiele data": "On mobile data too",
+ "Ongeveer 10 MB per versie. In het buitenland alleen via wifi.": "About 10 MB per version. Abroad only on Wi-Fi.",
+ "Laatst gekeken: {0}": "Last checked: {0}"
 }
