@@ -50,6 +50,9 @@ export const buurBij = (adres: string) => (adres ? db.prepare("SELECT * FROM ver
 
 /** Hier vertelt een cloud wat hij kan. Bij veel servers komt alleen een van de laatste adressen aan, omdat we geen doorverwijzing volgen. */
 const WEGEN = ["/.well-known/ocm", "/ocm-provider/", "/index.php/.well-known/ocm", "/index.php/ocm-provider/"], GEEN = "Op dit adres staat geen Nextcloud die met andere clouds deelt. Controleer het stuk na de laatste @.";
+/** Zonder schuine strepen aan het eind. Met opzet geen patroon: dat doet over een adres vol strepen vele seconden. */
+const zonderStreep = (s: string) => { let n = s.length; while (n && s[n - 1] === "/") n--; return s.slice(0, n); };
+const goedPad = (pad: string) => /^\/[\w./-]{1,150}\/$/.test(pad) && !pad.includes("..");
 async function ontdek(basis: string, pad: string): Promise<Pick<Buur, "eind" | "dav" | "tekent">> {
   let j: any = null;
   for (const w of WEGEN) {
@@ -60,10 +63,10 @@ async function ontdek(basis: string, pad: string): Promise<Pick<Buur, "eind" | "
   if (j.provider === "Eigen Cloud") throw fout(400, "Daar staat ook een Eigen Cloud. Nodig deze persoon uit met een link; dan kun je ook agenda's, takenlijsten en albums delen.");
   const file = Array.isArray(j.resourceTypes) ? j.resourceTypes.find((t: any) => t?.name === "file" && typeof t.protocols?.webdav === "string") : null;
   if (j.enabled !== true || !file || typeof j.endPoint !== "string") throw fout(400, "Deze Nextcloud staat delen met andere clouds niet toe. De beheerder daar kan het aanzetten.");
-  const eind = veiligAdres(j.endPoint), dav = new URL(file.protocols.webdav, eind); if (eind.origin !== new URL(basis).origin || dav.origin !== eind.origin) throw fout(400, GEEN);
+  const eind = veiligAdres(j.endPoint), dav = URL.canParse(file.protocols.webdav, eind.href) ? new URL(file.protocols.webdav, eind) : null; if (!dav || eind.origin !== new URL(basis).origin || dav.origin !== eind.origin || eind.href.length > 300) throw fout(400, GEEN);
   // Staat Nextcloud in een map, dan noemt hij die map hier niet.
-  const waar = `${pad && !`${dav.pathname}/`.startsWith(`${pad}/`) ? pad : ""}${dav.pathname}`.replace(/\/*$/, "/"); if (!/^\/[\w./-]{1,150}\/$/.test(waar) || waar.includes("..")) throw fout(400, GEEN);
-  return { eind: eind.href.replace(/\/+$/, ""), dav: waar, tekent: Array.isArray(j.criteria) && j.criteria.includes("must-use-http-sig") ? 1 : 0 };
+  const waar = `${zonderStreep(`${pad && !`${dav.pathname}/`.startsWith(`${pad}/`) ? pad : ""}${dav.pathname}`)}/`; if (!goedPad(waar)) throw fout(400, GEEN);
+  return { eind: zonderStreep(eind.href), dav: waar, tekent: Array.isArray(j.criteria) && j.criteria.includes("must-use-http-sig") ? 1 : 0 };
 }
 export async function voegToe(req: FastifyRequest, me: number, adres: string): Promise<{ id: string; naam: string }> {
   const d = nextcloudDicht(); if (d) throw fout(503, d);
@@ -180,7 +183,7 @@ export function nieuwVanBuur(b: Buur, x: Record<string, any>): { recipientDispla
   if (!klopt(eigenaar) || x.shareType !== "user" || x.resourceType !== "file" || (!oud && p.webdav?.requirements?.length)) throw nee(501, "Dit kan deze cloud nog niet ontvangen");
   if (!extern || typeof geheim !== "string" || !GEHEIM.test(geheim)) throw nee(400, "Dit verzoek klopt niet");
   let pad = b.dav; const uri = p.webdav?.uri;
-  if (!oud && typeof uri === "string" && uri) { let u: URL; try { u = new URL(uri, `${new URL(b.basis).origin}${b.dav}`); } catch { throw nee(400, "Dit verzoek klopt niet"); } if (u.origin !== new URL(b.basis).origin) throw nee(400, "Dit verzoek klopt niet"); pad = u.pathname.replace(/\/*$/, "/"); }
+  if (!oud && typeof uri === "string" && uri) { let u: URL; try { u = new URL(uri, `${new URL(b.basis).origin}${b.dav}`); } catch { throw nee(400, "Dit verzoek klopt niet"); } if (u.origin !== new URL(b.basis).origin) throw nee(400, "Dit verzoek klopt niet"); pad = `${zonderStreep(u.pathname)}/`; if (!goedPad(pad)) throw nee(400, "Dit verzoek klopt niet"); }
   const over = { naam: nette(typeof x.name === "string" ? x.name.replace(/^\/+/, "") : "", 120, "Zonder naam").replace(/[/\\]/g, "_"), rol: Array.isArray(p.webdav?.permissions) && p.webdav.permissions.includes("write") ? "write" : "read", tot: Number.isSafeInteger(x.expiration) && x.expiration > 0 ? x.expiration * 1000 : null };
   const er = bijExtern(m, extern), ik = { recipientDisplayName: getUser(m.user_id)?.name ?? "" };
   if (er) { if (er.stand === "open") { zetOver(er, m, { ...over, kleur: null }); zorgToegang(er, m, { pad, sleutel: geheim }, { _naam: oud ? "1" : "" }); } return ik; } // dezelfde nog eens; wat al is aangenomen verandert zo niet

@@ -42,6 +42,8 @@ test("adressen van Nextcloud lezen", () => {
 test("iemand met Nextcloud toevoegen geeft een eigen adres, en gaat alleen met een echte Nextcloud", async () => {
   for (const [a, tekst] of [["anna", /ziet eruit als een mailadres/], [`x@${new URL(adres).host}`, /je eigen cloud/], [`x@127.0.0.1:9`, /niet te bereiken/]] as const) assert.match((await doe("POST", "/api/verbonden/nextcloud", { adres: a }, 400)).error, tekst);
   anna.staat.aan = false; assert.match((await doe("POST", "/api/verbonden/nextcloud", { adres: anna.adres }, 400)).error, /staat delen met andere clouds niet toe/); anna.staat.aan = true;
+  // Een adres vol strepen houdt de cloud niet op.
+  const strepen = `${"/".repeat(100_000)}x`, begin = Date.now(); anna.staat.eind = strepen; await doe("POST", "/api/verbonden/nextcloud", { adres: anna.adres }, 400); anna.staat.eind = ""; assert.ok(Date.now() - begin < 1500, `${Date.now() - begin} ms`);
   assert.deepEqual((await doe("GET", "/api/verbonden")).mensen, []);
   assert.equal((await doe("POST", "/api/verbonden/nextcloud", { adres: anna.adres })).naam, "anna"); assert.equal((await doe("POST", "/api/verbonden/nextcloud", { adres: ben.adres })).naam, "ben");
   assert.match((await doe("POST", "/api/verbonden/nextcloud", { adres: anna.adres.toUpperCase() }, 409)).error, /staat al/);
@@ -106,6 +108,7 @@ test("een vreemde komt er niet tussen, en kan niets achterlaten", async () => {
   assert.equal(await kan(a.nextcloud, { sender: `piet@${anna.host}` }), 403); assert.equal(await kan(a.nextcloud, { sender: "anna@boef.example" }), 403); assert.equal(await kan(a.nextcloud, { owner: "anna@boef.example" }), 501);
   assert.equal(await kan(a.nextcloud, { resourceType: "calendar" }), 501); assert.equal(await kan(a.nextcloud, { protocol: { name: "webdav" } }), 400);
   assert.equal(await kan(a.nextcloud, { protocol: { name: "webdav", webdav: { uri: "https://boef.example/dav/", sharedSecret: "een-lang-geheim" } } }), 400);
+  const begin = Date.now(); assert.equal(await kan(a.nextcloud, { protocol: { name: "webdav", webdav: { uri: `/${"a/".repeat(10)}${"/".repeat(60_000)}x`, sharedSecret: "een-lang-geheim" } } }), 400); assert.ok(Date.now() - begin < 1000, `${Date.now() - begin} ms`);
   assert.deepEqual(await uitnodigingen(), []);
   // Een bericht zonder de goede sleutel doet niets.
   const map = await mapHier("Samen"), id = await deel(map, a), i = anna.staat.in.at(-1)!, meld = async (body: object) => (await fetch(`${adres}/ocm/notifications`, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body) })).status;
