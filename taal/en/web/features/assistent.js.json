@@ -87,5 +87,6 @@
   "Dit is erg lang. De samenvatting gaat over het eerste deel.": "This is very long. The summary covers the first part.",
   "Deel {0} van {1} lezen…": "Reading part {0} of {1}…",
   "Zal ik dit onthouden?": "Shall I remember this?",
-  "Wie moet mij nog betalen?": "Who still has to pay me?"
+  "Wie moet mij nog betalen?": "Who still has to pay me?",
+  "De processor van deze server kan geen taalmodel draaien. Op een Raspberry Pi heb je daar een model 5 voor nodig. Op je telefoon kan het wel, in de app.": "The processor of this server can't run a language model. On a Raspberry Pi you need a model 5 for that. It does work on your phone, in the app."
 }

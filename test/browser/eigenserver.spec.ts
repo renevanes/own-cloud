@@ -27,7 +27,8 @@ test("eigen servers op de telefoon: wat je nodig hebt, een opdracht maken en zie
   await expect(root.locator("[data-rol=hoofd]")).toContainText("Minstens 2 GB geheugen en 65 GB vrije schijf"); await expect(root.locator("[data-rol=getuige]")).toContainText("Minstens 1 GB geheugen en 10 GB vrije schijf");
   expect(await page.evaluate(() => document.querySelector("#tab-instellingen")!.scrollHeight / innerHeight)).toBeLessThan(1.3); await shot("lijst");
   await root.locator("summary", { hasText: "Hoe het werkt en wat je kunt kiezen" }).click(); await expect(root).toContainText("Nu gekozen: Wachten tot hij terug is"); await shot("keuzes");
-  await root.locator("summary", { hasText: "Wat elke machine nodig heeft" }).click(); await expect(root).toContainText("Raspberry Pi"); await shot("nodig");
+  await root.locator("summary", { hasText: "Wat elke machine nodig heeft" }).click(); await expect(root).toContainText("Intel, AMD of ARM"); await shot("nodig");
+  await root.locator("summary", { hasText: "Op een Raspberry Pi" }).click(); await expect(root).toContainText("een Raspberry Pi 4 of 5 met minstens 2 GB geheugen"); await shot("raspberry");
 
   await root.locator("[data-rol=reserve]").click();
   const tabel = dlg.locator("table"); await expect(tabel).toContainText("65 GB"); await expect(tabel).toContainText("140 GB, SSD"); await expect(tabel).toContainText("2 kernen"); await expect(tabel).toContainText("10 Mbit/s"); await shot("reserve");
@@ -42,8 +43,8 @@ test("eigen servers op de telefoon: wat je nodig hebt, een opdracht maken en zie
   await expect(root).toContainText("Wachten tot je de opdracht geeft");
   lopend = { ...lopend, fase: "dicht", tekst: "Je cloud kan deze server niet bereiken op 203.0.113.7. Zet in je router poort 7946 open naar deze machine. Het gaat daarna vanzelf verder." };
   await expect(root).toContainText("poort 7946 open", { timeout: 15_000 }); await shot("dicht");
-  lopend = null; servers = [{ id: "n-1", eigennaam: "Thuis", land: "NL", adres: "203.0.113.7", rol: "reserve", status: "ready" }];
-  await expect(root).toContainText("Doet mee", { timeout: 15_000 }); await expect(root.locator("[data-stop]")).toHaveCount(0); await shot("klaar");
+  lopend = null; servers = [{ id: "n-1", eigennaam: "Thuis", land: "NL", adres: "203.0.113.7", rol: "reserve", status: "ready", apparaat: "Raspberry Pi 5" }];
+  await expect(root).toContainText("Doet mee", { timeout: 15_000 }); await expect(root).toContainText("Reserve · Raspberry Pi 5 · 203.0.113.7"); await expect(root.locator("[data-stop]")).toHaveCount(0); await shot("klaar");
 
   // Een back-up op een eigen machine of NAS.
   await root.locator("[data-rol=opslag]").click(); await expect(tabel).toContainText("75 GB"); await expect(tabel).toContainText("140 GB"); await expect(dlg).toContainText("Kopie thuis"); await shot("opslag");

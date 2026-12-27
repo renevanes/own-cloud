@@ -10,6 +10,7 @@ import path from "node:path";
 import readline from "node:readline";
 import { geheugen, modelPad, motorDir, type Model } from "./modellen.js";
 import { hulp } from "../hulp.js";
+import { kanAi } from "../processor.js";
 
 export interface Bericht { role: "system" | "user" | "assistant"; content: string }
 export interface Uitkomst { tokens: number; ms: number; afgebroken: boolean }
@@ -17,6 +18,8 @@ const RUST = 4 * 60_000, CTX = 4096, MAX_WACHT = 4;
 const PROGRAMMA: Record<string, string> = { x64: "linux-x64/llm", arm64: "jni/arm64-v8a/libllm.so" };
 
 const programma = () => process.env.EIGEN_AI_MOTOR ?? path.join(motorDir, PROGRAMMA[process.arch] ?? "ontbreekt");
+/** Kan de motor op deze server draaien? Zo niet, dan bieden we ook geen model aan. */
+export const motorKan = () => !!process.env.EIGEN_AI_MOTOR || (fs.existsSync(programma()) && kanAi());
 export const fail = (statusCode: number, message: string) => Object.assign(new Error(message), { statusCode });
 
 type Regel = { ready?: boolean; error?: string; t?: string; done?: boolean; n?: number; ms?: number; cancelled?: boolean };
@@ -43,7 +46,7 @@ export async function geefRuimte(): Promise<boolean> {
 async function start(model: Model): Promise<Motor> {
   if (motor && !motor.dood && motor.model === model.id) return motor;
   stopMotor();
-  if (!fs.existsSync(programma())) throw fail(501, "De assistent werkt niet op dit soort server");
+  if (!motorKan()) throw fail(501, "De assistent werkt niet op dit soort server");
   // Een model dat niet past zou de hele server (en dus je mail) laten vastlopen: dan liever nu een duidelijke melding.
   const { vrij } = geheugen();
   if (vrij < model.geheugen) throw fail(503, "Je server heeft nu te weinig vrij geheugen voor de assistent. Probeer het straks opnieuw, kies een kleiner model of gebruik de assistent op je telefoon.");

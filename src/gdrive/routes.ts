@@ -12,8 +12,9 @@ import { vertaalBericht } from "../taal/berichten.js";
 import { taalVan } from "../taal/index.js";
 import { vrijeRuimte } from "../work.js";
 import { blocked, bron, gauw, gdriveRonde, HIER_WEG, lezerVan, teDoen, type Bron } from "./index.js";
+import { DIENST } from "./script.js";
 import { GROEPEN, leesKeuze, type Keuze } from "./keuze.js";
-import { alleLezers, type Lijst } from "./lezer.js";
+import { alleLezers, familie, type Lijst } from "./lezer.js";
 import { fout } from "../koppelingen/basis.js";
 import { getFile } from "../bestanden/basis.js";
 
@@ -39,7 +40,7 @@ function telling(id: string) {
 function toon(req: FastifyRequest, b: Bron & { naam: string; kfout: string | null }) {
   const id = b.koppeling_id, tel = telling(id);
   const { gelezen, aantal, bytes, binnen, nogBytes, ...lijsten } = tel, map = b.map_id === null ? undefined : getFile(b.map_id), er = b.map_id === null ? childByName(b.user_id, null, b.mapnaam) : undefined;
-  return { id, naam: b.naam, omgeving: map && !map.deleted_at ? plekVan(b.user_id, "bestand", map.id, b.user_id)?.id ?? null : null, aan: !!b.aan, stil: !!pauze("gdrive"), opnieuwAanmelden: !!b.kfout, fout: zeg(req, b.kfout ?? b.fout), lezen: b.fase === "lijst" || !!b.rekenen, bezig: !!b.aan && teDoen(id), gekeken: b.gekeken, keuze: leesKeuze(b.keuze),
+  return { id, naam: b.naam, omgeving: map && !map.deleted_at ? plekVan(b.user_id, "bestand", map.id, b.user_id)?.id ?? null : null, aan: !!b.aan, script: b.dienst === DIENST, stil: !!pauze("gdrive"), opnieuwAanmelden: !!b.kfout, fout: zeg(req, b.kfout ?? b.fout), lezen: b.fase === "lijst" || !!b.rekenen, bezig: !!b.aan && teDoen(id), gekeken: b.gekeken, keuze: leesKeuze(b.keuze),
     map: map && !map.deleted_at ? { id: map.id, naam: map.name } : null, mapWeg: b.map_id !== null && !(map && !map.deleted_at), mapnaam: b.mapnaam, mapBestaat: !!er?.is_folder, gelezen, aantal, bytes, binnen, nogBytes, lijsten };
 }
 
@@ -61,7 +62,7 @@ export function gdriveRoutes(app: FastifyInstance) {
 
   app.get<{ Querystring: { dienst?: string } }>("/api/gdrive", { schema: { querystring: object({ dienst: { enum: alleLezers() } }) } }, async (req) => ({
     reden: zeg(req, blocked(req.query.dienst)), vrij: vrijeRuimte(uid(req)), omgevingen: omgevingen(uid(req)).map(({ id, naam }) => ({ id, naam })),
-    bronnen: (db.prepare(`${EIGEN} AND k.dienst = ? ORDER BY b.gemaakt, b.koppeling_id`).all(uid(req), req.query.dienst ?? "google-drive") as Parameters<typeof toon>[1][]).map((b) => toon(req, b)),
+    bronnen: (db.prepare(`${EIGEN} AND k.dienst IN (SELECT value FROM json_each(?)) ORDER BY b.gemaakt, b.koppeling_id`).all(uid(req), JSON.stringify(familie(req.query.dienst ?? "google-drive"))) as Parameters<typeof toon>[1][]).map((b) => toon(req, b)),
   }));
 
   /** De mappen in een map van Drive, rechtstreeks van de dienst: zo kun je kiezen voordat alles gelezen is. */

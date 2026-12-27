@@ -30,7 +30,7 @@ import { registreerSoort } from "../meldingen/soorten.js";
 import { getUser } from "../users.js";
 import { registreerVertrek } from "../vertrek/index.js";
 import { spoolUpload, storageFull } from "../work.js";
-import { alleLezers, bijAanmelden, Later, lezer, Verlopen, type DriveDing, type Lezer, type Lijst } from "./lezer.js";
+import { alleLezers, bijAanmelden, familie, Later, lezer, Verlopen, type DriveDing, type Lezer, type Lijst } from "./lezer.js";
 import { alsBestand, kiezer, leesKeuze, MAP, type Ding as KeuzeDing } from "./keuze.js";
 import type { Koppeling } from "../koppelingen/basis.js";
 import { blocked as bestandenDicht, getFile, type FileRow } from "../bestanden/basis.js";
@@ -45,7 +45,7 @@ registreerSoort({ id: "cloud.onedrive", onderdeel: "cloud", naam: "OneDrive bijh
 
 export interface Bron {
   koppeling_id: string; user_id: number; mapnaam: string; map_id: number | null; keuze: string; aan: number; wortel: string | null; fase: "lijst" | "bij";
-  /** De dienst van de koppeling: google-drive of onedrive. */
+  /** De dienst van de koppeling: google-drive, google-drive-script of onedrive. */
   dienst: string;
   blad: string | null; token: string | null; pas: number; rekenen: number; gekeken: number | null; compleet: number | null; wacht: number; fout: string | null; gemaakt: number;
 }
@@ -69,7 +69,7 @@ const dingVan = (id: string, drive: string) => db.prepare("SELECT * FROM gdrive_
 /** Na het aanmelden: alvast kijken wat er is. Ophalen begint pas als iemand het aanzet. */
 bijAanmelden.klaar = (userId, id) => {
   const { dienst, naam } = db.prepare("SELECT dienst, naam FROM koppelingen WHERE id = ?").get(id) as { dienst: string; naam: string }; if (blocked(dienst)) return;
-  const map = lezerVan({ dienst }).naam, eerste = !db.prepare(`${BRON} WHERE b.user_id = ? AND b.koppeling_id <> ? AND k.dienst = ?`).get(userId, id, dienst), adres = naam.split(", ").slice(1).join(", ");
+  const map = lezerVan({ dienst }).naam, eerste = !db.prepare(`${BRON} WHERE b.user_id = ? AND b.koppeling_id <> ? AND k.dienst IN (SELECT value FROM json_each(?))`).get(userId, id, JSON.stringify(familie(dienst))), adres = naam.split(", ").slice(1).join(", ");
   db.prepare("INSERT INTO gdrive_bron (koppeling_id, user_id, mapnaam, gemaakt) VALUES (?,?,?,?) ON CONFLICT(koppeling_id) DO UPDATE SET wacht = 0, fout = NULL, gekeken = NULL")
     .run(id, userId, eerste || !adres ? map : netteNaam(`${map} ${adres}`), Date.now());
   gauw();

@@ -9,7 +9,7 @@
  */
 import crypto from "node:crypto";
 import { OPSLAG_POORT, type Eis } from "./eigeneisen.js";
-import { fout, GELDIG_MS, hash, leesAdres, q } from "./eigenserver.js";
+import { fout, GELDIG_MS, hash, kaartje, leesAdres, q, soortMachine } from "./eigenserver.js";
 import type { ClusterService } from "./service.js";
 import { makeStore, type StoreConfig } from "./stores.js";
 
@@ -169,7 +169,7 @@ PATH="$PATH:/usr/local/bin:/usr/bin:/bin:/usr/sbin:/sbin"
 mis() { echo; echo "✗ $1"; exit 1; }
 main() {
 [ "$(id -u)" = 0 ] || mis ${q(t("Voer de opdracht uit als beheerder, met sudo ervoor."))}
-[ "$(uname -s)" = Linux ] && [ "$(uname -m)" = x86_64 ] || mis ${q(t("Deze machine kan het niet: nodig is Linux op een 64-bits processor van Intel of AMD. Een Raspberry Pi of andere ARM-machine werkt nog niet."))}
+${soortMachine(t)}
 MAP=${q(o.map)}
 [ ! -d "$MAP" ] || [ -e "$MAP/.instelling.json" ] || [ -z "$(ls -A "$MAP")" ] || mis ${q(t("In deze map staat al iets. Kies in de app een nieuwe, lege map."))}
 [ ! -e "$MAP/db" ] || mis ${q(t("In deze map staat al een back-up. Kies in de app een nieuwe, lege map."))}
@@ -180,6 +180,7 @@ umask 077
 mkdir -p "$MAP" || mis ${q(t("Deze map kan niet gemaakt worden. Kies in de app een andere."))}
 VRIJ=$(df -Pk "$MAP" | awk 'NR==2 {print int($4/1000000)}')
 [ "$VRIJ" -ge ${Math.floor(m.schijf * 0.85)} ] || mis ${q(t(`Te weinig vrije schijfruimte: er is minstens ${m.schijf} GB nodig.`))}
+${kaartje(t, '"$MAP"')}
 if ! command -v docker >/dev/null; then
   command -v apt-get >/dev/null || mis ${q(t("Op deze machine staat nog geen Docker. Op een NAS installeer je dat uit de winkel van de NAS; het heet daar vaak Container Manager of Container Station. Geef de opdracht daarna opnieuw."))}
   ${zeg("Docker klaarzetten…")}

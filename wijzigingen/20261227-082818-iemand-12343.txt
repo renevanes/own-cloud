@@ -1,0 +1,1 @@
+Google Drive koppelen is makkelijker: je plakt een klein script bij Google in plaats van een eigen project bij Google Cloud te maken. Het script kan alleen lezen.
