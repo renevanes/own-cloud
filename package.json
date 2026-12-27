@@ -41,7 +41,7 @@
     "fastify": "^5.12.5",
     "htmlparser2": "^10.1.0",
     "ical.js": "^2.2.1",
-    "imapflow": "^2.15.0",
+    "imapflow": "^2.15.1",
     "mailauth": "^8.2.3",
     "mailparser": "^3.9.36",
     "nodemailer": "^10.6.11",
