@@ -560,7 +560,7 @@ async function wijzig(request, c) {
   poging.headers["idempotency-key"] = poging.key;
   let response;
   try { response = await verstuur(poging, w.soort === "post" || w.soort === "concept" ? 60_000 : GEDULD); } catch { /* geen verbinding of te lang stil */ }
-  if (response && !storing(response)) { await zetWeg(false); if (response.status === 401) { await clear(true); await notify(); } return response; }
+  if (response && !storing(response)) { await zetWeg(false); if (response.status === 401) await nietIn(response); return response; }
   if (!response || !vanCloud(response)) await zetWeg(true);
   // Bij de stopwatch telt het moment: opnieuw versturen zou later stoppen. Tik je nog eens, dan gaat het zonder verbinding verder.
   if (w.soort === "klok") return fout("Je cloud gaf geen antwoord. Probeer het nog eens.", 503);
@@ -592,7 +592,7 @@ async function stuurBestand(r) {
   const body = new FormData(); body.append("lastModified", String(r.gewijzigd)); body.append("file", await inhoudVan(r), r.naam);
   await bewaarRij({ ...r, bezig: true });
   let a; try { a = await fetch(r.url + (map !== null ? `?map=${map}` : r.album ? `?album=${r.album}` : ""), { method: "POST", headers: omgevingKop(r), body, credentials: "same-origin", signal: AbortSignal.timeout(30 * 60_000) }); } finally { await bewaarRij({ ...r, bezig: undefined }); }
-  if (a.status === 401) { await clear(true); throw new Error("Log opnieuw in."); }
+  if (a.status === 401) { await nietIn(a); throw new Error("Log opnieuw in."); }
   const uit = await a.json().catch(() => null), een = Array.isArray(uit) ? uit[0] : null;
   if (!uit?.uncertain && (storing(a) || a.status === 429 || !uit)) { await zetWeg(!vanCloud(a)); return "stop"; }
   if (uit.uncertain || a.ok && een?.id) {
@@ -605,7 +605,7 @@ async function stuurBestand(r) {
 // ───────── Bijwerken ─────────
 const haal = async (pad) => {
   const r = await fetch(pad, { cache: "no-store", credentials: "same-origin", signal: AbortSignal.timeout(20_000) });
-  if (r.status === 401) { await clear(true); throw new Error("Log opnieuw in."); }
+  if (r.status === 401) { await nietIn(r); throw new Error("Log opnieuw in."); }
   if (r.status === 404) return null; if (!r.ok) throw new Error("Je cloud is nog niet bereikbaar."); return r.json();
 };
 const inCloud = async (soort, id) => { const x = soort === "contacts" || soort in PLEK ? (await haal(PADEN[soort])).find((r) => String(r.id) === String(id)) ?? null : await haal(`${PADEN[soort]}/${id}`); return x?.weg ? null : x; };
@@ -702,7 +702,7 @@ async function werkRijBij(r) {
       if (!vast) return "klaar"; r = vast; if (r.verstuurd !== verstuurd && r.verstuurd?.key !== key) continue;
     }
     const a = await verstuur(r.verstuurd, r.soort === "post" || r.soort === "concept" ? 180_000 : 30_000);
-    if (a.status === 401) { await clear(true); throw new Error("Log opnieuw in."); }
+    if (a.status === 401) { await nietIn(a); throw new Error("Log opnieuw in."); }
     if (a.ok || a.status === 404 && r.verstuurd.wegMag) {
       const uit = a.ok ? await a.json().catch(() => ({})) : {};
       if (r.op === "maak" && r.soort !== "post") await onthoudNummer("id", `${r.soort}:${r.item}`, uit.id);

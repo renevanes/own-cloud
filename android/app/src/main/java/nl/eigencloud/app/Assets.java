@@ -35,7 +35,7 @@ final class Assets {
         s.setAllowFileAccess(false);
         s.setAllowContentAccess(false);
         s.setMediaPlaybackRequiresUserGesture(true);
-        s.setUserAgentString(s.getUserAgentString() + " EigenCloudApp/" + BuildConfig.VERSION_NAME);
+        s.setUserAgentString(s.getUserAgentString() + " EigenCloudApp/" + BuildConfig.VERSION_NAME + " (" + CloudLogin.label() + ")"); // zo herkent de cloud dezelfde telefoon
         return web;
     }
 

@@ -76,6 +76,7 @@ export function createToegang({ api, esc, me, section }) {
       case "persoon-aan": return `${a} zette ${b} weer aan`;
       case "persoon-weg": return `${a} verwijderde ${r.detail || b} met alle gegevens`;
       case "wachtwoord-nieuw": return `${a} gaf ${b} een nieuw wachtwoord of een nieuwe link`;
+      case "toestel-dicht": return `${a} sloot een toestel van ${b} af`;
       case "rol": return r.detail === "lid" ? `${a} haalde de rol van ${b} weg` : r.detail === "betaler" ? `${a} maakte ${b} betaler` : `${a} maakte ${b} controleur`;
       case "postvak-bij": return `${a} maakte postvak ${b}`;
       case "postvak-leden": return `${a} wijzigde wie in postvak ${b} mag`;

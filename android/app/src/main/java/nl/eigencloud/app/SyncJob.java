@@ -179,6 +179,8 @@ public final class SyncJob extends JobService {
         try {
             CloudApi api = CloudApi.fromApp(c);
             if (api != null) { Meldingen.sync(c, api); Herinneringen.sync(c, api); Widgets.sync(c, api); Stopwatch.sync(c, api); }
+        } catch (CloudApi.NotLoggedIn e) {
+            Toestel.afgesloten(c);
         } catch (IOException | RuntimeException e) {
             // de gewone ronde (elk kwartier) kijkt ook
         }
@@ -188,6 +190,7 @@ public final class SyncJob extends JobService {
     private boolean runAll(Context telefoon, boolean eager) {
         long eind = System.currentTimeMillis() + 8 * 60_000; // JobScheduler geeft ongeveer 10 minuten
         Updater.periodic(telefoon, () -> stopped);
+        Toestel.meld(telefoon);
         // Eerst wat snel klaar is, voor elke cloud; dan pas de foto's, want die kunnen lang duren.
         java.util.Map<Context, CloudApi> fotos = new java.util.LinkedHashMap<>();
         for (int nr : Clouds.alle(telefoon)) {
@@ -218,12 +221,12 @@ public final class SyncJob extends JobService {
         // Een sessie die je zelf introk telt niet als verlopen; dan moet je de app eerst openen.
         if (Clouds.nr(c) != Clouds.actief(c)) CloudLogin.ensure(c, Prefs.cloudUrl(c));
         CloudApi api = CloudApi.fromApp(c);
-        if (api == null) { Prefs.setStr(c, "sync.error", "Log in in de app om op de achtergrond bij te werken"); return null; }
+        if (api == null) { if (!Toestel.afgesloten(c)) Prefs.setStr(c, "sync.error", "Log in in de app om op de achtergrond bij te werken"); return null; }
         Prefs.setStr(c, "sync.error", null);
         try {
             Meldingen.sync(c, api);
         } catch (CloudApi.NotLoggedIn e) {
-            Prefs.setStr(c, "sync.error", "Log opnieuw in in de app");
+            if (!Toestel.afgesloten(c)) Prefs.setStr(c, "sync.error", "Log opnieuw in in de app");
             return null;
         } catch (IOException | RuntimeException e) {
             Prefs.setStr(c, "sync.error", "Je cloud was niet bereikbaar (" + e.getMessage() + ")");

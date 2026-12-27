@@ -13,7 +13,7 @@ import { hasMfa, secondFactor, revokeAll } from "../security/account.js";
 import { isOnderhoud, onderhoudSessie } from "../security/onderhoud.js";
 import { runtime } from "../cluster/runtime.js";
 import { checkRateLimit } from "../security/rateLimit.js";
-import { omDeBeurt, vertrouwd, passwordHashOf, klopt, vertrouw, createToken, setSessionCookie, sterker, tokenFrom, tokenUser, setUserPassword } from "../auth.js";
+import { omDeBeurt, vertrouwd, passwordHashOf, klopt, vertrouw, createToken, sessieVan, setSessionCookie, sterker, tokenFrom, tokenUser, setUserPassword } from "../auth.js";
 import type { FastifyRequest } from "fastify";
 import { bijwerkStand } from "../cluster/bijwerkstand.js";
 
@@ -79,6 +79,8 @@ export function authRoutes(app: FastifyInstance) {
     }
     attempts.delete(visitor);
     vertrouw(user.id, visitor);
+    const dicht = regels.toestellen.zelfInloggen(req, user.id);
+    if (dicht.afgesloten) return reply.code(401).send({ error: "Dit apparaat is afgesloten. Log opnieuw in met je wachtwoord.", ...dicht });
     const token = createToken(user, String(req.headers["user-agent"] ?? "Browser of app"));
     setSessionCookie(reply, token);
     // Onderhoud is geen teken dat jij er zelf was: ook de aanvraag van een nabestaande loopt dan gewoon door.
@@ -92,6 +94,7 @@ export function authRoutes(app: FastifyInstance) {
     const token = tokenFrom(req);
     if (tokenUser(token) !== null && token?.split(".").length === 4) db.prepare("UPDATE auth_sessions SET revoked = 1 WHERE id = ?").run(token.split(".")[2]);
     else if (!runtime.featuresBlocked()) { const id = tokenUser(token); if (id !== null) revokeAll(id); }
+    regels.toestellen.uitgelogd(sessieVan(token));
     reply.clearCookie("session", { path: "/" });
     return { ok: true };
   });

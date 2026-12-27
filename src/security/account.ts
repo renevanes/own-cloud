@@ -15,6 +15,7 @@ import { mailClientsAvailable } from "../mail/certificaat.js";
 import QRCode from "qrcode";
 import { appleProfileRoutes, profileTicket } from "./appleProfile.js";
 import { linksOn, setLinks } from "../bestanden/linksaan.js";
+import { dicht, sluit } from "../toestellen/index.js";
 
 type Mfa = { user_id: number; secret: string | null; pending: string | null; last_step: number; recovery: string; updated: number };
 const key = () => crypto.createHash("sha256").update(`mfa:${config.sessionSecret}`).digest();
@@ -101,10 +102,12 @@ export function accountSecurityRoutes(app: FastifyInstance) {
   /**
    * `sleutels`: ook passkeys en telefoons die inloggen goedkeuren. Anders kan wie er zelf een toevoegde gewoon terugkomen. Alleen als het
    * scherm dat vooraf heeft verteld, en nooit bij wie geen wachtwoord heeft: die zou er zelf niet meer in kunnen.
+   * `wissen`: sluit de andere toestellen ook af (src/toestellen). Zonder dat logt de app op een telefoon zichzelf gewoon weer in.
    */
-  app.post<{ Body?: { sleutels?: boolean } }>("/api/security/sessions/revoke-others", async (req, reply) => {
+  app.post<{ Body?: { sleutels?: boolean; wissen?: boolean } }>("/api/security/sessions/revoke-others", async (req, reply) => {
     const id = uid(req), ook = req.body?.sleutels === true && !!passwordHashOf(id);
     db.transaction(() => {
+      if (req.body?.wissen === true && !dicht()) sluit(id, id, undefined, req.sessionId);
       revokeAll(id);
       if (ook) for (const tabel of ["passkeys", "telefoon_sleutels"]) db.prepare(`DELETE FROM ${tabel} WHERE user_id = ?`).run(id);
     })();

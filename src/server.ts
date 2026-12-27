@@ -175,6 +175,7 @@ import { verbondenRoutes } from "./verbonden/routes.js";
 import { urenSamenRoutes } from "./werk/samenRoutes.js";
 import { authRoutes } from "./inloggen/routes.js";
 import { rewriteUrl } from "./weg.js";
+import { toestelRoutes } from "./toestellen/routes.js";
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 
@@ -229,7 +230,7 @@ export async function buildApp() {
   });
   app.addHook("onRequest", async (req, reply) => {
     if (ownerOnly(req.routeOptions.url ?? req.url.split("?")[0], req.method)) return requireOwner(req, reply);
-    if (["POST", "PUT", "PATCH", "DELETE"].includes(req.method) && req.url.startsWith("/api/") && req.routeOptions.url !== BACKUP_ROUTE && req.routeOptions.url !== GITHUB_ROUTE && !/^\/api\/(?:login|invite|v1)(?:\/|\?|$)/.test(req.url)) return requireAuth(req, reply);
+    if (["POST", "PUT", "PATCH", "DELETE"].includes(req.method) && req.url.startsWith("/api/") && req.routeOptions.url !== BACKUP_ROUTE && req.routeOptions.url !== GITHUB_ROUTE && !/^\/api\/(?:login|invite|toestel|v1)(?:\/|\?|$)/.test(req.url)) return requireAuth(req, reply);
   });
   // Na alles wat iemand kan tegenhouden: deze twee geven zelf al antwoord.
   webSchilRoutes(app, path.resolve(here, "../web")); taalSchermen(app, path.resolve(here, "../web"), "web");
@@ -314,7 +315,7 @@ export async function buildApp() {
   await app.register(async (s) => meldingRoutes(s));
   await app.register(async (s) => standRoutes(s));
   await app.register(async (s) => foutenRoutes(s));
-  await app.register(async (s) => veiligheidRoutes(s)); await app.register(async (s) => eisenRoutes(s)); await app.register(async (s) => gastenBeheer(s)); await app.register(async (s) => noodhulpRoutes(s)); await app.register(async (s) => onderhoudRoutes(s));
+  await app.register(async (s) => veiligheidRoutes(s)); await app.register(async (s) => eisenRoutes(s)); await app.register(async (s) => gastenBeheer(s)); await app.register(async (s) => noodhulpRoutes(s)); await app.register(async (s) => onderhoudRoutes(s)); await app.register(toestelRoutes);
   await app.register(async (s) => outboxRoutes(s));
   await app.register(async (s) => gemakRoutes(s));
   for (const g of GEDRAGEN) await app.register(async (s) => g.routes(s));

@@ -13,5 +13,7 @@
  "{0} nieuwe berichten": "{0} new messages",
  "Onbekende handeling": "Unknown action",
  "Je bent uitgelogd. Er is niets op dit apparaat bewaard.": "You are signed out. Nothing was kept on this device.",
- "Zoeken kan weer zodra er verbinding is. Zet bij Instellingen Offline op dit apparaat aan, dan kan het ook zonder.": "You can search again once there is a connection. Turn on Offline on this device in Settings to search without one too."
+ "Zoeken kan weer zodra er verbinding is. Zet bij Instellingen Offline op dit apparaat aan, dan kan het ook zonder.": "You can search again once there is a connection. Turn on Offline on this device in Settings to search without one too.",
+ "Dit apparaat is afgesloten": "This device has been removed",
+ "Wat hier van je cloud stond, is gewist.": "What was kept here from your cloud has been erased."
 }

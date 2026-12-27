@@ -39,7 +39,9 @@ test("na twaalf uur staat het overzicht er niet meer, tenzij je dat zo kiest; en
   const kies = async (naam: string, w: string) => { const klaar = page.waitForResponse((r) => r.url().endsWith("/api/settings/assistentgedrag")); await page.locator(`.settings-sec [name=${naam}]`).selectOption(w); expect((await klaar).ok()).toBe(true); };
   await kies("tot", "18"); await page.goto("/#vandaag"); await expect(blok.locator(".ochtend-tekst")).toContainText("Eén taak is te laat");
   await page.goto("/#instellingen/assistent"); await kies("ochtend", "nee"); await page.goto("/#vandaag"); await expect(blok).toBeHidden();
-  await page.goto("/#instellingen/assistent"); await page.locator("#aiStijl textarea").fill("Kort en vrolijk"); await page.locator("#aiStijl button").click(); await expect(page.locator("#melding")).toContainText("Opgeslagen");
+  // Het scherm tekent zich nog een keer als het antwoord van de cloud binnen is; wat je dan al typte blijft staan.
+  const laat = page.waitForResponse((r) => r.url().endsWith("/api/assistent")); await page.context().route("**/api/assistent", async (r) => { await new Promise((k) => setTimeout(k, 500)); await r.continue(); });
+  await page.goto("/#instellingen/assistent"); await page.locator("#aiStijl textarea").fill("Kort en vrolijk"); await laat; await page.waitForTimeout(100); await page.locator("#aiStijl button").click(); await expect(page.locator("#melding")).toContainText("Opgeslagen");
   expect((await page.evaluate(() => fetch("/api/assistent").then((r) => r.json()))).mijn.stijl).toBe("Kort en vrolijk");
 });
 

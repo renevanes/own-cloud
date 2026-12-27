@@ -24,8 +24,8 @@ import nl.eigencloud.core.Json;
  *     wachtwoord ook in de kluis: meteen als die open is, anders de volgende keer dat je Beheer opent.</li>
  * <li>Log je zelf uit, dan vergeet de app zijn kopie. Inloggen gaat dan weer met je wachtwoord of via Beheer.</li>
  * </ul>
- * Inloggen gaat zoals in de browser: {@code POST /api/login} (src/auth.ts) geeft een sessie die in "Apparaten en
- * sessies" staat als "Eigen Cloud-app op …"; het token komt in de cookie van de app.
+ * Inloggen gaat zoals in de browser: {@code POST /api/login} (src/auth.ts) geeft een sessie; het token komt in de cookie van de app.
+ * In Toestellen staat deze telefoon er met zijn merk en model. Is hij daar afgesloten, dan logt de app niet meer in maar wist hij alles ({@link Toestel}).
  */
 final class CloudLogin {
     private CloudLogin() {}
@@ -47,8 +47,8 @@ final class CloudLogin {
         }
     }
 
-    /** Naam van deze telefoon in Apparaten en sessies van je cloud. */
-    static String label() { return "Eigen Cloud-app op " + Build.MANUFACTURER + " " + Build.MODEL; }
+    /** Naam van deze telefoon in Toestellen van je cloud. */
+    static String label() { return ("Eigen Cloud-app op " + Build.MANUFACTURER + " " + Build.MODEL).replaceAll("[^ -~]", ""); }
 
     /** Inloggen bij {@code base}; bij succes staat de sessie in de cookie van de app. Blokkeert: niet op de UI-thread. */
     static void login(String base, String user, String password) throws IOException {
@@ -56,7 +56,7 @@ final class CloudLogin {
         if (user != null && !user.trim().isEmpty()) body.put("user", user.trim());
         Http.Response r;
         try {
-            r = Http.request("POST", base + "/api/login", Http.headers("content-type", "application/json", "accept", "application/json", "user-agent", label()),
+            r = Http.request("POST", base + "/api/login", Http.headers("content-type", "application/json", "accept", "application/json", "user-agent", label(), "x-toestel", Toestel.getal(base)),
                     Bytes.utf8(Json.stringify(body)), 20_000);
         } catch (IOException e) {
             throw new IOException("Geen verbinding met je cloud");
@@ -67,6 +67,7 @@ final class CloudLogin {
             String token = Json.str(j, "token");
             if (token == null || token.isEmpty()) throw new IOException("Inloggen lukte niet");
             setSession(base, token);
+            Toestel.onthoud(base, r.headers.get("x-toestel"));
             return;
         }
         boolean mfa = Json.truthy(Json.path(j, "mfaRequired"));
@@ -77,9 +78,13 @@ final class CloudLogin {
 
     /** Het sessie-token als cookie, zoals de cloud het zelf zet (30 dagen, alleen voor de cloud, niet voor scripts). */
     static void setSession(String base, String token) {
+        cookie(base, "session", token, SESSION_SECONDS);
+    }
+
+    static void cookie(String base, String naam, String waarde, long seconden) {
         CookieManager cm = CookieManager.getInstance();
         cm.setAcceptCookie(true);
-        cm.setCookie(base, "session=" + token + "; Path=/; Max-Age=" + SESSION_SECONDS + "; HttpOnly; SameSite=Strict" + (base.startsWith("https://") ? "; Secure" : ""));
+        cm.setCookie(base, naam + "=" + waarde + "; Path=/; Max-Age=" + seconden + "; HttpOnly; SameSite=Strict" + (base.startsWith("https://") ? "; Secure" : ""));
         cm.flush();
     }
 
@@ -122,6 +127,7 @@ final class CloudLogin {
         Map<String, Object> m = stored(c, base);
         if (m == null) return false;
         LAATST.put(base, System.currentTimeMillis());
+        if (Toestel.afgesloten(c)) return false;
         try {
             login(base, Json.str(m, "user"), Json.str(m, "password"));
             return true;

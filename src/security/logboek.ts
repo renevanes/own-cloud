@@ -5,6 +5,7 @@ import { db } from "../db.js";
 import { runtime } from "../cluster/runtime.js";
 import { visitorKey } from "../net.js";
 import { vertaalBericht } from "../taal/berichten.js";
+import { appNaam } from "../inlogregels.js";
 import { taalVoor } from "../taal/gebruiker.js";
 import { streek } from "../taal/index.js";
 
@@ -22,12 +23,13 @@ export const MAX_ROWS = 300, MAX_FAILED = 100;
 export const ONDERHOUD = "Mijn cloud (GitHub)";
 
 export type Soort = "login" | "nieuw" | "onderhoud" | "mislukt" | "geblokkeerd" | "wachtwoord" | "tweestap-aan" | "tweestap-uit" | "passkey-bij" | "passkey-weg" | "telefoon-bij" | "telefoon-weg" | "telefoon-nee"
-  | "app-bij" | "app-weg" | "sleutel-bij" | "sleutel-weg" | "uitgelogd" | "mail-open" | "mail-dicht" | "links-open" | "links-dicht" | "cloud-bij" | "cloud-weg" | "server-bij" | "bedrijf-bij" | "bedrijf-weg";
+  | "app-bij" | "app-weg" | "sleutel-bij" | "sleutel-weg" | "uitgelogd" | "toestel-dicht" | "mail-open" | "mail-dicht" | "links-open" | "links-dicht" | "cloud-bij" | "cloud-weg" | "server-bij" | "bedrijf-bij" | "bedrijf-weg";
 export interface Regel { id: string; at: number; soort: Soort; ip: string; apparaat: string; detail: string; aantal: number }
 
 /** "Chrome op Windows" in plaats van de lange naam die een browser over zichzelf opgeeft. */
 export function apparaat(ua: string | undefined): string {
-  const s = String(ua ?? "").replace(/^Passkey · /, "").trim();
+  const s = String(ua ?? "").replace(/^Passkey · /, "").trim(), eigen = appNaam(s);
+  if (eigen) return eigen.slice(0, 60);
   const os = /iPhone/.test(s) ? "iPhone" : /iPad/.test(s) ? "iPad" : /Android/.test(s) ? "Android" : /Windows/.test(s) ? "Windows" : /Mac OS X|Macintosh/.test(s) ? "Mac" : /CrOS/.test(s) ? "Chromebook" : /Linux/.test(s) ? "Linux" : "";
   const app = /Edg(e|A|iOS)?\//.test(s) ? "Edge" : /OPR\//.test(s) ? "Opera" : /SamsungBrowser/.test(s) ? "Samsung Internet" : /Firefox|FxiOS/.test(s) ? "Firefox" : /Chrome|CriOS/.test(s) ? "Chrome" : /Safari/.test(s) && os ? "Safari" : "";
   if (app) return os ? `${app} op ${os}` : app;

@@ -24,6 +24,7 @@ export const MENU = {
     { sec: "account", naam: "Account", sub: "Je naam en wachtwoord", icoon: "persoon" },
     { sec: "beveiliging", naam: "Beveiliging", sub: "Telefoon, passkeys, tweede stap", icoon: "slot" },
     { sec: "veiligheid", naam: "Veiligheidscheck", sub: "Wat goed staat en wat er gebeurde", icoon: "beveiligd" },
+    { sec: "toestellen", naam: "Toestellen", sub: "Waar je bent ingelogd, en er een afsluiten", icoon: "computer" },
     { sec: "versleuteling", naam: "Versleuteling", sub: "Wat op slot zit en wie de sleutel heeft", icoon: "sleutel" },
     { sec: "namens", naam: "Namens jou", sub: "Iemand je mail of agenda laten doen", icoon: "persoon-erbij" },
     { sec: "meekijken", naam: "Laten meekijken", sub: "Even hulp van iemand, zolang jij wilt", icoon: "oog" },
@@ -107,6 +108,7 @@ export const MENU = {
   beschermen: { naam: "Veiligheid en toegang", onder: "mijncloud", als: ["eigenaar"], regels: [
     { sec: "afspraken", naam: "Regels", sub: "Wat iedereen mag of moet", icoon: "regels" },
     { sec: "iedereen", naam: "Ieders veiligheid", sub: "Wie nog geen tweede inlogstap heeft", icoon: "vingerafdruk" },
+    { sec: "toestellen", naam: "Ieders toestellen", sub: "Een telefoon of computer afsluiten", icoon: "computer", ook: true },
     { sec: "toegang", naam: "Wie heeft toegang", sub: "Rollen, delen en links, en intrekken", icoon: "delen" },
     { sec: "inloggen", naam: "Inloggen", sub: "Bedrijfsaccount en andere programma's", icoon: "inloggen" },
     { sec: "logboek", naam: "Logboek van de cloud", sub: "Wat er gebeurde en door wie", icoon: "logboek" },
