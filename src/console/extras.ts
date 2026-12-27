@@ -132,7 +132,7 @@ async function dienst(path: string, opts: { method?: string; body?: unknown; tok
 export const dienstInfo = (base?: string) => dienst("/v1/info", { base });
 
 export async function dienstCheck(name: string, base?: string, token?: string) {
-  const d = name.trim().toLowerCase().replace(/^https?:\/\//, "").replace(/\/.*$/, "");
+  const d = name.trim().toLowerCase().replace(/^https?:\/\//, "").split("/")[0];
   // Zonder punt: een gratis adres van de dienst (naam.<zone>); de dienst controleert de naam zelf.
   if (!/^[a-z0-9-]+(\.[a-z0-9-]+)*$/.test(d)) throw new Error("Vul een domeinnaam in, zoals vanes.nl");
   // Met de inlog weet de dienst ook of het adres eerder van jou was.
