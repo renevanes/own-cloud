@@ -13,6 +13,8 @@ export const runtime = {
   apiServername: undefined as string | undefined,
   /** Wacht tot de laatste wijziging ook op een tweede data-node staat. */
   waitDurable: async (): Promise<boolean> => true,
+  /** Boven nul: er staan te veel nieuwe bestanden nog maar op één server. Een import houdt dan even in (druk.ts). */
+  achterstand: (): number => 0,
   /** Inkomende mail tijdelijk opslaan op een niet-leider (secundaire MX). */
   spool: async (_raw: Buffer): Promise<boolean> => { throw new Error("Geen cluster"); },
   /** Cluster slaapt: inkomende mail tijdelijk weigeren (afzenders proberen het later opnieuw). */

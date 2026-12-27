@@ -143,6 +143,14 @@ Zware acties mogen de cloud niet laten omvallen, en valt er toch een server om, 
 - **Zichzelf helpen** (`src/cluster/redding.ts`): start de cloud op een server vier keer in een uur, dan zoekt die server zelf een nieuwere versie en vraagt
   die aan, zonder de leider. Dat volgt de keuze voor bijwerken en de rustige lijn van klanten. Na het terughalen gaan halve kopieën weg, en opzij gezette
   databases die helemaal in de nieuwe zitten.
+- **Eerst het bestand, dan de regel** (`src/cluster/bestandeerst.ts`, `service/eerstekopie.ts`): elk nieuw bestand gaat meteen naar één tweede plek, een opslag of
+  als dat hapert een andere server, en daarna naar elke opslag. Pas dan gaat de wijziging in de database die ernaar verwijst naar de andere servers en de
+  opslag. Valt de leider ertussenin weg, dan weet de nieuwe leider niets van die mail en haalt de import hem opnieuw op, in plaats van dat er een mail
+  zonder bestand overblijft (zo raakten er op 26-12-2026 54 kwijt). Wat samen is opgeslagen gaat ook samen. Staat een bestand na een minuut nog nergens anders
+  terwijl er wel verbinding is, dan gaat de rest vast door. Een import houdt in zolang er meer dan honderd bestanden op een tweede plek wachten.
+  Vóór een geplande wissel en vóór een volledige back-up gaan de bestanden ook eerst.
+- **Elkaar vragen**: wat een server mist en ook niet in de opslag staat, vraagt hij aan elke andere dataserver. Een vorige leider brengt zijn eigen wachtrij nog weg. Een
+  server die antwoordt wordt pas weggehaald als er niets meer op staat wat nergens anders staat (`alleendaar.ts`); lukt dat een uur niet, dan blijft hij.
 - **Schijfruimte** (`src/schijfruimte.ts`, `src/cluster/plaats.ts`, `schijfwacht.ts`): grote acties blijven van de laatste 3% af (hooguit 1 GB). Gezondheid
   kijkt naar de schijf van elke server, ook de reserve en de getuige: onder 20% een waarschuwing, onder 10% een probleem. Onder 10% ruimt een dataserver zelf
   op wat zeker weg kan: kopieën van een afgebroken back-up, opzij gezette databases die in twee opslagplaatsen staan, en resten. Onder 5% gaan ook grote

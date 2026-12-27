@@ -11,8 +11,9 @@ type Bucket = { lock: boolean; versioning: boolean; retentionDays: number; objec
 export function fakeS3() {
   const buckets = new Map<string, Bucket>();
   let n = 0;
-  /** `hangt`: geen antwoord geven, zoals bij een storing. `ingetrokken`: toegangssleutels die niet meer werken. */
-  const st = { hangt: false, ingetrokken: new Set<string>() };
+  /** `hangt`: geen antwoord geven, zoals bij een storing. `ingetrokken`: toegangssleutels die niet meer werken.
+   *  `bestandMs`: zo lang duurt het voordat een bestand (mail, foto) is aangenomen. Wijzigingen in de database gaan gewoon door. */
+  const st = { hangt: false, bestandMs: 0, ingetrokken: new Set<string>() };
   const server = http.createServer((req, res) => {
     const chunks: Buffer[] = [];
     req.on("data", (d) => chunks.push(d));
@@ -71,7 +72,9 @@ export function fakeS3() {
         b.objects.set(key, b.versioning ? [...vs, v] : [v]);
         return send(200, "<CopyObjectResult/>");
       }
-      if (req.method === "PUT") {
+      if (req.method === "PUT" && st.bestandMs && /(^|\/)blobs\//.test(key)) return void setTimeout(zet, st.bestandMs);
+      if (req.method === "PUT") return zet();
+      function zet() {
         // Zoals het echte S3: een Content-MD5 moet kloppen, en is verplicht in een bucket met object-lock.
         const md5 = req.headers["content-md5"];
         if (md5 ? md5 !== crypto.createHash("md5").update(body).digest("base64") : b.lock) return err(400, "BadDigest");

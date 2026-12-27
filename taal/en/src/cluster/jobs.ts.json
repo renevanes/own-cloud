@@ -36,5 +36,7 @@
  "Server {0} sloot niet aan en weghalen lukte ook niet: {1}. Kijk bij je aanbieder of hij nog bestaat, want dan kost hij geld.": "Server {0} did not join and removing it failed too: {1}. Check with your provider whether it still exists, because then it costs money.",
  "Je eigen machine doet daarna niet meer mee; wat erop staat blijft staan.": "After that your own machine no longer takes part; what is on it stays there.",
  "Daarna gaat de oude weg. Zijn schijf blijft zo mogelijk bewaard.": "After that the old one is removed. Its disk is kept if possible.",
- "Hij gaf te lang geen antwoord. Er komt een nieuwe server in {0}. {1} Je cloud werkt gewoon door.": "It did not respond for too long. A new server is coming in {0}. {1} Your cloud keeps working."
+ "Hij gaf te lang geen antwoord. Er komt een nieuwe server in {0}. {1} Je cloud werkt gewoon door.": "It did not respond for too long. A new server is coming in {0}. {1} Your cloud keeps working.",
+ "Op {0} staan nog {1} bestanden die nergens anders staan. De server blijft daarom; probeer het later opnieuw.": "{0} still has {1} files that are nowhere else. That is why the server stays; try again later.",
+ "{0} gaat weg zodra {1} bestanden die alleen daar staan ook ergens anders staan": "{0} will be removed as soon as {1} files that are only there are also somewhere else"
 }

@@ -49,8 +49,6 @@
  "{0} opslagplaatsen in {1} landen, waarvan {2} onveranderbare back-up": "{0} storage locations in {1} countries, of which {2} immutable backup",
  "Aanbevolen: minstens 2 opslagplaatsen in 2 landen, waarvan één alleen voor back-ups": "Recommended: at least 2 storage locations in 2 countries, one of them only for backups",
  "Bestanden naar de opslag": "Files to the storage",
- "{0} bestanden wachten; oudste {1} minuten": "{0} files waiting; oldest {1} minutes",
- "Geen bestanden in de uploadwachtrij": "No files in the upload queue",
  "Herstel getest (brandoefening)": "Restore tested (fire drill)",
  "Geslaagd": "Passed",
  "{0} dagen geleden": "{0} days ago",
@@ -111,5 +109,8 @@
  "Op geen enkele server en in geen enkele back-up: {0}. Je cloud blijft zoeken. Gooi geen oude schijf of oude server weg voordat dit is opgelost.": "On none of your servers and in none of your backups: {0}. Your cloud keeps looking. Do not discard an old disk or old server until this is solved.",
  "Teruggaan naar versie {0} is gestopt, want de back-up vooraf lukte niet. Bij Servers kan het ook zonder.": "Going back to version {0} was stopped, because the backup beforehand failed. Under Servers you can also do it without one.",
  "Deze server draait los. Zet in Beheer opslag klaar, dan krijg je vanzelf back-ups en werkt de tijdmachine.": "This server runs on its own. Set up storage in Management; you then get automatic backups and the time machine works.",
- "Er is nog geen e-mailadres met een eigen domein ingesteld (Mijn cloud → Domein en mail).": "No email address with your own domain has been set up yet (My cloud → Domain and mail)."
+ "Er is nog geen e-mailadres met een eigen domein ingesteld (Mijn cloud → Domein en mail).": "No email address with your own domain has been set up yet (My cloud → Domain and mail).",
+ "Alles staat in je opslag. Elk nieuw bestand krijgt meteen een tweede plek, zodat het er nog is als een server uitvalt.": "Everything is in your storage. Every new file gets a second place right away, so it is still there if a server fails.",
+ "{0} bestanden wachten, de oudste {1} minuten. Daarvan staan er {2} nog maar op één server; die gaan voor.": "{0} files are waiting, the oldest for {1} minutes. Of those, {2} are still on one server only; they go first.",
+ "{0} bestanden wachten, de oudste {1} minuten. Ze staan al wel op een tweede plek.": "{0} files are waiting, the oldest for {1} minutes. They do already have a second place."
 }
