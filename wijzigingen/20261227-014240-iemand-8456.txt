@@ -1,4 +1,0 @@
-Zoeken vindt nu veel meer gewone vragen meteen, zoals back-up maken, niet storen, apparaat kwijt of tweestapsverificatie
-In het menu en boven elk scherm staat nu dezelfde naam. Waar draait je cloud heet Servers, en Mijn clouds heet Aanbieders
-Elke regel in een lijst heeft een eigen plaatje, en lange titels bovenaan vallen op je telefoon niet meer weg
-De uitleg bij Servers, Je gegevens meenemen, Regels en opslag per persoon is korter en in gewone taal
