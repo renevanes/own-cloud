@@ -102,6 +102,7 @@ public class OverstapTest {
             Overstap.sleepMs = 10_000;
             Overstap.newMs = 30_000;
             File dir = Files.createTempDirectory("overstap").toFile();
+            T.testS3 = moto;
             api = T.kern(new ConsoleApi(new File(dir, "kluis.json"), cat, null));
             api.dienstUrl = dienstA;
             try {

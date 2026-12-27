@@ -281,13 +281,6 @@ public final class Console {
         return new StoreSetup(ok, steps, name);
     }
 
-    /** DELETE /api/stores/:name. */
-    public static void removeStore(Map<String, Object> c, String name) {
-        List<Object> next = new ArrayList<>();
-        for (Map<String, Object> s : ClusterConfig.stores(c)) if (!name.equals(s.get("name"))) next.add(s);
-        c.put("stores", next);
-    }
-
     // ───────── Providers ─────────
 
     /** Per-region result of {@link #connectProvider}: sizes picked, or an error. */
@@ -349,14 +342,6 @@ public final class Console {
         if (all == null) { all = Json.obj(); con.put("catalog", all); }
         all.put(id, cat);
         return regions;
-    }
-
-    /** DELETE /api/providers/:id. */
-    public static void removeProvider(Map<String, Object> c, String id) {
-        Map<String, Object> p = Json.map(c, "providers");
-        if (p != null) p.remove(id);
-        Map<String, Object> cat = Json.map(c, "console", "catalog");
-        if (cat != null) cat.remove(id);
     }
 
     // ───────── Presets ─────────

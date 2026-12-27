@@ -62,8 +62,6 @@ public class CatalogApiTest {
                 List<Catalog.Preset> presets = Console.presets(c, cat);
                 T.eq(3, presets.size(), "three presets");
                 T.check(presets.get(0).missing != null, "nl preset needs Amsterdam");
-                Console.removeProvider(c, "hetzner");
-                T.check(Json.map(c, "providers", "hetzner") == null && Json.map(c, "console", "catalog", "hetzner") == null, "removeProvider");
             } finally {
                 Endpoints.reset();
             }

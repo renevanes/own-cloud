@@ -81,6 +81,9 @@ final class T {
         try (FileOutputStream o = new FileOutputStream(new File(dir, name))) { o.write(Bytes.utf8(Json.stringify(json, 1))); }
     }
 
+    /** Alle opslag in de gedeelde code naar deze nepserver; leeg = de echte adressen. */
+    static volatile String testS3 = "";
+
     /** De gedeelde console-code, zoals de app hem in een webweergave draait; hier in Node (scripts/android-kern.ts). */
     static ConsoleApi kern(ConsoleApi api) {
         String url = env("KERN_URL");
@@ -88,16 +91,21 @@ final class T {
         api.kern = new ConsoleApi.Kern() {
             private java.util.List<Object> routes;
 
-            @Override public synchronized boolean kent(String key) {
+            @Override public synchronized java.util.List<Object> routes() {
                 try {
                     if (routes == null) routes = Json.asList(Json.parse(Http.request("GET", url, null, null, 10_000).text()));
                 } catch (IOException e) { throw new IllegalStateException(e); }
-                return routes.contains(key);
+                return routes;
             }
 
-            @Override public Map<String, Object> vraag(String method, String path, Map<String, Object> body, Map<String, Object> config, Object launch) throws IOException {
-                byte[] v = Bytes.utf8(Json.stringify(Json.obj("method", method, "path", path, "body", body, "config", config, "launch", launch)));
-                return Json.parseObject(Http.request("POST", url, Http.headers("content-type", "application/json"), v, 60_000).text());
+            /** De nagebootste aanbieders van de test ({@link Endpoints}) gaan mee; in de app gelden de echte. */
+            @Override public Map<String, Object> vraag(Map<String, Object> v) throws IOException {
+                Map<String, Object> o = Json.map(v, "omgeving");
+                o.putAll(Json.obj("EIGEN_HETZNER_API", Endpoints.HETZNER, "EIGEN_SCW_API", Endpoints.SCALEWAY, "EIGEN_UPCLOUD_API", Endpoints.UPCLOUD, "EIGEN_DESEC_URL", Endpoints.DESEC,
+                        "EIGEN_EXO_API", Endpoints.EXOSCALE, "EIGEN_OVH_API", Endpoints.OVH, "EIGEN_AWS_API", Endpoints.AWS, "EIGEN_AZURE_LOGIN", Endpoints.AZURE_LOGIN, "EIGEN_AZURE_API", Endpoints.AZURE,
+                        "EIGEN_AZURE_PRICES", Endpoints.AZURE_PRICES, "EIGEN_GOOGLE_TOKEN", Endpoints.GOOGLE_TOKEN, "EIGEN_GOOGLE_API", Endpoints.GOOGLE, "EIGEN_OPENPROVIDER_URL", Endpoints.OPENPROVIDER,
+                        "EIGEN_AANBIEDERS_URL", Endpoints.AANBIEDERS, "EIGEN_DOH_URLS", String.join(",", Endpoints.DOH), "EIGEN_TEST_S3", testS3));
+                return Json.parseObject(Http.request("POST", url, Http.headers("content-type", "application/json"), Bytes.utf8(Json.stringify(v)), 60_000).text());
             }
         };
         return api;

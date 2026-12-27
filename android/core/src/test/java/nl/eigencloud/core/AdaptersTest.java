@@ -747,28 +747,6 @@ public class AdaptersTest {
             T.eq("Exoscale DNS", Json.str(Json.listAt(state, "offers", "dns").get(3), "name"), "DNS offer name");
 
             call(console, 200, "POST", "/api/setup/create", Json.obj("domain", "vanes.test", "mailbox", "rene", "appPassword", "mijn-cloud-wachtwoord", "alertEmail", "rene@elders.example", "passphrase", "vier losse woorden hier"));
-            Map<String, Object> r = call(console, 400, "POST", "/api/providers", Json.obj("id", "voorbeeld", "fields", Json.obj("token", "fout")));
-            T.check(Json.str(r, "error").contains("Inloggen bij Voorbeeld Cloud lukt niet"), "login failure");
-            r = call(console, 200, "POST", "/api/providers", Json.obj("id", "voorbeeld", "fields", Json.obj("token", "goed")));
-            List<String> regs = new ArrayList<>();
-            for (Object x : Json.listAt(r, "regions")) regs.add(Json.str(x, "region") + "=" + Json.str(x, "data", "size"));
-            T.eq("[ams-a=midden, ams-b=midden, ams-c=midden, fra=midden]", regs.toString(), "sizes per region");
-            T.eq("••••••••goed", Json.str(call(console, 200, "GET", "/api/config", null), "providers", "voorbeeld", "token"), "secret field masked");
-
-            Map<String, Object> presets = call(console, 200, "GET", "/api/presets", null);
-            Object nl = Json.listAt(presets, "presets").get(0);
-            List<String> pl = new ArrayList<>();
-            for (Object x : Json.listAt(nl, "placement")) pl.add(Json.str(x, "provider") + "/" + Json.str(x, "region") + "/" + Json.str(x, "kind"));
-            T.eq("[voorbeeld/ams-a/data, voorbeeld/ams-b/data, voorbeeld/ams-c/witness]", pl.toString(), "all in the Netherlands with this provider alone");
-            T.eq(15L, Json.path(nl, "monthly"), "monthly 6 + 6 + 3");
-
-            // DNS with the same key as under Servers: nothing to fill in.
-            r = call(console, 200, "POST", "/api/dns", Json.obj("mode", "voorbeeld"));
-            T.eq("[\"ns1.voorbeeld.example\",\"ns2.voorbeeld.example\"]", Json.stringify(r.get("ns")), "nameservers");
-            T.eq(false, r.get("delegated"), "not delegated yet");
-            Map<String, Object> conf = call(console, 200, "GET", "/api/config", null);
-            T.eq("voorbeeld", conf.get("dnsMode"), "dnsMode");
-            T.eq("{\"type\":\"voorbeeld\",\"name\":\"voorbeeld\",\"token\":\"••••••••goed\",\"zone\":\"vanes.test\"}", Json.stringify(Json.listAt(conf, "dns").get(0)), "dns link (token masked)");
             Adapters.makeDns(Json.obj("type", "voorbeeld", "name", "vb", "zone", "vanes.test", "token", "goed")).setRecords("cloud", "A", Arrays.asList("192.0.2.1"), 300);
             T.eq("[vanes.test cloud/A=192.0.2.1 (goed)]", dnsLog.toString(), "records via the own adapter");
 
@@ -779,9 +757,9 @@ public class AdaptersTest {
 
             // OVHcloud DNS with fields filled in; then again without: the stored keys are reused.
             OvhState ost = ovhFake(api);
-            r = call(console, 200, "POST", "/api/dns", Json.obj("mode", "ovh", "fields", Json.obj("appKey", " ak-123 ", "appSecret", "as-geheim", "consumerKey", "ck-456", "projectId", "genegeerd")));
+            Map<String, Object> r = call(console, 200, "POST", "/api/dns", Json.obj("mode", "ovh", "fields", Json.obj("appKey", " ak-123 ", "appSecret", "as-geheim", "consumerKey", "ck-456", "projectId", "genegeerd")));
             T.eq("[\"dns11.ovh.net\",\"ns11.ovh.net\"]", Json.stringify(r.get("ns")), "OVH nameservers");
-            conf = call(console, 200, "GET", "/api/config", null);
+            Map<String, Object> conf = call(console, 200, "GET", "/api/config", null);
             T.eq("{\"type\":\"ovh\",\"name\":\"ovh\",\"zone\":\"vanes.test\",\"fields\":{\"appKey\":\"ak-123\",\"appSecret\":\"••••••••heim\",\"consumerKey\":\"••••••••-456\"}}", Json.stringify(Json.listAt(conf, "dns").get(0)), "OVH link: fields stored, secrets masked, no token");
             r = call(console, 200, "POST", "/api/dns", Json.obj("mode", "ovh", "fields", Json.obj("appKey", "", "appSecret", "••••••••heim", "consumerKey", "")));
             T.check(ost.refreshes == 0, "connect only reads");

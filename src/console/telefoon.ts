@@ -5,12 +5,13 @@
  * Welke vragen hier uitkomen staat in routes/index.ts; de rest doet de Java-kern nog (android/core).
  */
 import * as catalog from "./catalog.js";
+import { opslagAanbod } from "./koppelen.js";
 import type { Antwoord, Kluis, Routes, Verzoek } from "./routes/basis.js";
 import { gedeeld } from "./routes/index.js";
 import type { AdminConfig } from "./vault.js";
 
-export interface Vraag { method: string; path: string; body: Record<string, unknown>; config: AdminConfig; launch: { done: boolean } | null }
-export interface Uitkomst { status: number; body: unknown; /** Alleen als er iets veranderde. */ config?: AdminConfig }
+export interface Vraag { method: string; path: string; body: Record<string, unknown>; config: AdminConfig; launch: { done: boolean } | null; /** Wat op de computer in process.env staat: het adres van de Dienst, en in tests nagebootste aanbieders. */ omgeving?: Record<string, string> }
+export interface Uitkomst { status: number; body: unknown; /** Alleen als er iets veranderde. */ config?: AdminConfig; /** Opnieuw beginnen: de app gooit de kluis weg. */ wis?: true }
 
 /** Wat Fastify op de computer doet, voor zover de schermen het nodig hebben. */
 function verdeler(k: Kluis) {
@@ -24,11 +25,15 @@ function verdeler(k: Kluis) {
 
 /** Elke vraag krijgt een eigen verdeler met zijn eigen configuratie: vragen die tegelijk lopen zitten elkaar dan niet in de weg. */
 export async function vraag(v: Vraag): Promise<Uitkomst> {
-  let veranderd = false, status = 200, verstuurd: { body: unknown } | undefined;
+  let veranderd = false, wis = false, status = 200, verstuurd: { body: unknown } | undefined;
   const c = v.config, [pad, zoek] = v.path.split("?");
-  const lijst = verdeler({ cfg: () => c, save: () => { veranderd = true; }, launch: () => v.launch, appUrl: () => (c.domain ? `https://cloud.${c.domain}` : null), storeOffers: () => catalog.storeOffers() });
+  if (v.omgeving) for (const [n, x] of Object.entries(v.omgeving)) process.env[n] = x;
+  const lijst = verdeler({
+    cfg: () => c, save: () => { veranderd = true; }, wis: () => { wis = true; }, launch: () => v.launch, appUrl: () => (c.domain ? `https://cloud.${c.domain}` : null),
+    storeOffers: () => opslagAanbod(), serverOffers: () => catalog.serverOffers(), dnsOffers: () => catalog.dnsOffers(),
+  });
   const reply: Antwoord = { code(n) { status = n; return reply; }, send(body) { verstuurd = { body }; return undefined; } };
-  const klaar = (body: unknown): Uitkomst => ({ status, body, ...(veranderd ? { config: c } : {}) });
+  const klaar = (body: unknown): Uitkomst => ({ status, body, ...(wis ? { wis: true as const } : veranderd ? { config: c } : {}) });
   for (const r of lijst) {
     const m = r.method === v.method ? r.past.exec(pad) : null;
     if (!m) continue;

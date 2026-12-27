@@ -17,6 +17,13 @@ export async function request(url: string | URL, o: Opties = {}) {
   };
   return { statusCode: r.status, headers: r.headers ?? {}, body };
 }
-export const fetch = () => { throw new Error("fetch kan niet op de telefoon"); };
+
+interface Vraag { method?: string; headers?: Record<string, string>; body?: Uint8Array | string | URLSearchParams | null; signal?: AbortSignal }
+/** `fetch` voor alle code in de bundel, op dezelfde manier. De app volgt geen doorverwijzingen, zodat een sleutel nooit naar een ander adres gaat. */
+export async function fetch(url: string | URL, o: Vraag = {}) {
+  const formulier = o.body instanceof URLSearchParams, headers = { ...(formulier ? { "content-type": "application/x-www-form-urlencoded;charset=UTF-8" } : {}), ...o.headers };
+  const r = await request(url, { ...o, headers, body: formulier ? String(o.body) : o.body as string }), kop = Object.fromEntries(Object.entries(r.headers).map(([n, x]) => [n.toLowerCase(), x]));
+  return { ok: r.statusCode >= 200 && r.statusCode < 300, status: r.statusCode, url: String(url), headers: { get: (n: string) => kop[n.toLowerCase()] ?? null }, text: r.body.text, json: r.body.json, arrayBuffer: r.body.arrayBuffer };
+}
 export class FormData {}
 export const maakAgent = () => { throw new Error("Een eigen verbinding kan niet op de telefoon"); };

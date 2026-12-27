@@ -1,6 +1,11 @@
 package nl.eigencloud.core;
 
+import java.io.IOException;
 import java.security.GeneralSecurityException;
+import java.security.KeyFactory;
+import java.security.Signature;
+import java.security.spec.PKCS8EncodedKeySpec;
+import java.util.Base64;
 import java.util.Map;
 
 import javax.crypto.Cipher;
@@ -23,6 +28,32 @@ public final class Rekenbrug {
         }
     }
 
+    /**
+     * Een mailserver proberen: {@code {"url":"smtp[s]://…","bericht":{from,to,subject,text}?}} → {@code {"ok":true}} of {@code {"fout":tekst}}.
+     * Zonder smtps altijd STARTTLS, zodat het wachtwoord nooit leesbaar over de lijn gaat.
+     */
+    public static Map<String, Object> mail(String json) {
+        try {
+            Map<String, Object> v = Json.parseObject(json), m = Json.map(v, "bericht");
+            SmtpCheck.Relay r = SmtpCheck.parseRelayUrl(Json.str(v, "url"));
+            if (r == null || r.host == null) return Json.obj("fout", "Ongeldig adres van de mailserver");
+            SmtpCheck.Message bericht = m == null ? null : new SmtpCheck.Message(Json.str(m, "from"), Json.str(m, "to"), Json.str(m, "subject"), Json.str(m, "text"));
+            SmtpCheck.verify(r.host, r.port, r.user, r.password, r.secure ? SmtpCheck.Security.IMPLICIT_TLS : SmtpCheck.Security.STARTTLS, 10_000, bericht);
+            return Json.obj("ok", true);
+        } catch (IOException | RuntimeException e) {
+            return Json.obj("fout", e.getMessage() == null ? "Geen verbinding" : e.getMessage());
+        }
+    }
+
+    /** SHA256withRSA met een privésleutel in PEM (PKCS#8). */
+    static byte[] rsa(String pem, byte[] data) throws GeneralSecurityException {
+        byte[] der = Base64.getMimeDecoder().decode(pem.replaceAll("-----[A-Z ]+-----", ""));
+        Signature s = Signature.getInstance("SHA256withRSA");
+        s.initSign(KeyFactory.getInstance("RSA").generatePrivate(new PKCS8EncodedKeySpec(der)));
+        s.update(data);
+        return s.sign();
+    }
+
     private static byte[] uit(String wat, Map<String, Object> a) throws GeneralSecurityException {
         switch (wat) {
             case "hash": {
@@ -37,6 +68,7 @@ public final class Rekenbrug {
             case "hkdf": return hkdf(b(a, "key"), b(a, "zout"), b(a, "doel"), Json.num(a, "len").intValue());
             case "seal": return gcm(Cipher.ENCRYPT_MODE, a);
             case "open": return gcm(Cipher.DECRYPT_MODE, a);
+            case "rsa": return rsa(Json.str(a, "pem"), b(a, "data"));
             default: throw new IllegalArgumentException(wat);
         }
     }

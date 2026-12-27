@@ -85,6 +85,7 @@ public class ConsoleExtrasTest {
             Catalog cat = new Catalog(Json.stringify(catJson));
 
             File dir = Files.createTempDirectory("console-extras").toFile();
+            T.testS3 = moto;
             api = T.kern(new ConsoleApi(new File(dir, "kluis.json"), cat, null));
             api.dienstUrl = Json.str(info, "url");
 

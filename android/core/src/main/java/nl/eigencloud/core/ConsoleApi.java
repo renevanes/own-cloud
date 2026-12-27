@@ -6,8 +6,6 @@ import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
-import java.util.regex.Matcher;
-import java.util.regex.Pattern;
 
 
 /**
@@ -30,10 +28,14 @@ public final class ConsoleApi {
 
     /** De gedeelde console-code van de computer. Wat die kent, doet Java niet meer zelf (JsKern in de app). */
     public interface Kern {
-        boolean kent(String key);
+        /** Welke vragen hij beantwoordt, zoals "GET /api/status" en "DELETE /api/stores/:name". */
+        List<Object> routes();
 
-        /** {@code {status, body, config?}}; {@code config} alleen als er iets in de kluis verandert. */
-        Map<String, Object> vraag(String method, String path, Map<String, Object> body, Map<String, Object> config, Object launch) throws IOException;
+        /**
+         * {@code {method, path, body, config, launch, omgeving}} → {@code {status, body, config?, wis?}}; {@code config} alleen als er iets in
+         * de kluis verandert, {@code wis} als de kluis weg moet (opnieuw beginnen).
+         */
+        Map<String, Object> vraag(Map<String, Object> vraag) throws IOException;
     }
 
     public volatile Kern kern;
@@ -214,15 +216,6 @@ public final class ConsoleApi {
 
     private static Reply err(int status, String msg) { return new Reply(status, Json.obj("error", msg)); }
 
-    /** 400 with the error and, when checking itself works, the list of "Sleutels controleren" (checksAfter in server.ts). */
-    private Reply checksAfter(Map<String, Object> c, String error, String kind, String id, Map<String, Object> fields) {
-        try {
-            return err(400, error, "checks", KeyCheck.forConsole(c, catalog, kind, id, fields));
-        } catch (IOException | RuntimeException e) {
-            return err(400, error);
-        }
-    }
-
     /** Error reply with extra fields (e.g. the steps done so far), like {@code reply.code(400).send({error, steps})}. */
     private static Reply err(int status, String msg, Object... extra) {
         Map<String, Object> j = Json.obj("error", msg);
@@ -306,7 +299,16 @@ public final class ConsoleApi {
         return v;
     }
 
-    private static final Pattern STORE = Pattern.compile("^/api/stores/(.+)$"), PROVIDER = Pattern.compile("^/api/providers/(.+)$");
+    /** Staat deze vraag in de lijst van de gedeelde code? Een stukje met ":" ervoor past op alles tot de volgende schuine streep. */
+    private static boolean kent(Kern k, String key) {
+        for (Object r : k.routes()) {
+            String[] wil = String.valueOf(r).split("/"), is = key.split("/");
+            boolean past = wil.length == is.length;
+            for (int i = 0; past && i < wil.length; i++) past = wil[i].startsWith(":") ? !is[i].isEmpty() : wil[i].equals(is[i]);
+            if (past) return true;
+        }
+        return false;
+    }
 
     private Reply route(String method, String path, Map<String, Object> b) throws IOException {
         String p = path.replaceFirst("\\?.*$", "");
@@ -418,10 +420,13 @@ public final class ConsoleApi {
 
         if (!unlocked()) return err(401, "De kluis is op slot");
         Kern gedeeld = kern;
-        if (gedeeld != null && gedeeld.kent(key)) {
+        if (gedeeld != null && kent(gedeeld, key)) {
             touch();
-            Map<String, Object> was = Json.copy(cfg()), r = gedeeld.vraag(method, path, b, was, launchJson()), nieuw = Json.map(r, "config");
-            if (nieuw != null) {
+            Map<String, Object> was = Json.copy(cfg());
+            Map<String, Object> r = gedeeld.vraag(Json.obj("method", method, "path", path, "body", b, "config", was, "launch", launchJson(), "omgeving", Json.obj("EIGEN_DIENST_URL", dienstUrl)));
+            Map<String, Object> nieuw = Json.map(r, "config");
+            if (Boolean.TRUE.equals(r.get("wis"))) vault.destroy();
+            else if (nieuw != null) {
                 synchronized (this) {
                     if (!vault.isUnlocked()) return err(401, "De kluis is op slot");
                     Verschil.neemOver(cfg(), was, nieuw);
@@ -433,174 +438,11 @@ public final class ConsoleApi {
         touch();
         Map<String, Object> c = cfg();
         String base = Extras.baseOf(c, dienstUrl);
-        Matcher m;
 
         switch (key) {
             case "POST /api/lock":
                 vault.lock();
                 return ok(Json.obj("ok", true));
-            case "POST /api/stores": {
-                Console.StoreSetup r = Console.addStore(c, catalog, Json.str(b, "offer"), Json.str(b, "region"), Json.str(b, "endpoint"), Json.str(b, "accessKey"),
-                        Json.str(b, "secretKey"), Json.str(b, "bucket"), "backup".equals(Json.str(b, "purpose")) ? "backup" : "replica");
-                if (r.ok) save();
-                List<Object> steps = new ArrayList<>();
-                for (Admin.StepResult s : r.steps) steps.add(s.toJson());
-                return ok(Json.obj("ok", r.ok, "steps", steps, "name", r.name));
-            }
-
-            case "POST /api/providers": {
-                Map<String, String> fields = new HashMap<>();
-                Map<String, Object> f = Json.map(b, "fields");
-                if (f != null) for (Map.Entry<String, Object> e : f.entrySet()) fields.put(e.getKey(), Json.jsString(e.getValue()));
-                List<Console.RegionSizes> regions;
-                try {
-                    regions = Console.connectProvider(c, catalog, Json.str(b, "id"), fields);
-                } catch (IOException e) {
-                    // Inloggen mislukt: de fout plus het lijstje van "Sleutels controleren" (alleen lezen).
-                    if (!String.valueOf(e.getMessage()).startsWith("Inloggen bij ")) throw e;
-                    return checksAfter(c, e.getMessage(), "servers", Json.str(b, "id"), f);
-                }
-                save();
-                List<Object> out = new ArrayList<>();
-                for (Console.RegionSizes r : regions) {
-                    Map<String, Object> x = Json.obj("region", r.region);
-                    if (r.data != null) x.put("data", r.data.toJson());
-                    if (r.witness != null) x.put("witness", r.witness.toJson());
-                    if (r.error != null) x.put("error", r.error);
-                    out.add(x);
-                }
-                return ok(Json.obj("ok", true, "regions", out));
-            }
-
-            case "GET /api/presets": {
-                List<Object> out = new ArrayList<>();
-                for (Catalog.Preset pr : Console.presets(c, catalog)) out.add(pr.toJson());
-                return ok(Json.obj("presets", out, "chosen", Json.path(c, "console", "preset")));
-            }
-            case "POST /api/presets/choose": {
-                String id = Json.str(b, "id");
-                Console.choosePreset(c, catalog, id);
-                save();
-                Object chosen = null;
-                for (Catalog.Preset pr : Console.presets(c, catalog)) if (pr.id.equals(id)) chosen = pr.toJson();
-                return ok(Json.obj("ok", true, "preset", chosen));
-            }
-
-            // ── Eén sleutel bij Scaleway: de console regelt opslag, servers en mail ──
-            case "POST /api/quick/scaleway":
-                return quickScaleway(c, b);
-            case "POST /api/quick/off":
-                // Terug naar "zelf per onderdeel": de één-sleutel-markering eraf (gekoppelde dingen blijven staan).
-                Json.map(c, "console").remove("quick");
-                save();
-                return ok(Json.obj("ok", true));
-
-            // ── Opnieuw beginnen (alleen vóór de start) ──
-            case "POST /api/setup/reset": {
-                Map<String, Object> con = Json.map(c, "console");
-                if (Json.truthy(Json.path(con, "done")) || Json.truthy(Json.path(con, "firstLaunch"))) return err(409, "Je cloud is al gestart. Opnieuw beginnen kan dan niet meer vanuit de assistent.");
-                Map<String, Object> dienst = Json.map(con, "aanbieder");
-                if (dienst != null && (dienst.get("server") != null || Json.truthy(dienst.get("removed")) || Json.truthy(Json.path(dienst, "backup", "bucket"))))
-                    return err(409, "In deze kluis staat ook je Eigen Cloud Dienst. Wissen kan niet: dan ben je de sleutel van je Dienst kwijt.");
-                List<Object> done = new ArrayList<>(), left = new ArrayList<>();
-                if (Json.truthy(b.get("cleanup"))) {
-                    for (Map<String, Object> st : ClusterConfig.stores(c)) {
-                        if (!"s3".equals(st.get("type"))) continue;
-                        String why;
-                        try { why = new S3Store(st).destroyBucket(); } catch (IOException | RuntimeException e) { why = e.getMessage(); }
-                        if (why != null) left.add(Json.jsString(st.get("bucket")) + ": " + why); else done.add("Bucket " + Json.jsString(st.get("bucket")) + " verwijderd");
-                    }
-                    try {
-                        String r = Extras.scwRevokeMail(c);
-                        if (r != null) done.add(r);
-                    } catch (IOException | RuntimeException e) {
-                        left.add("Maildomein: " + e.getMessage());
-                    }
-                }
-                vault.destroy();
-                return ok(Json.obj("ok", true, "done", done, "left", left));
-            }
-
-            case "POST /api/dns": {
-                Object tok = b.get("token");
-                DnsSetup.Result r;
-                try {
-                    r = DnsSetup.configure(c, catalog, Json.str(b, "mode"), tok instanceof String ? (String) tok : null, Json.map(b, "fields"));
-                } catch (IOException | IllegalArgumentException e) {
-                    Adapters.Adapter a = Json.str(b, "mode") == null ? null : Adapters.get(Json.str(b, "mode"));
-                    if (a == null || a.dns == null || String.valueOf(e.getMessage()).startsWith("Vul ")) throw e;
-                    Map<String, Object> given = Json.obj();
-                    if (Json.map(b, "fields") != null) given.putAll(Json.map(b, "fields"));
-                    if (tok instanceof String && !((String) tok).isEmpty()) given.put("token", tok);
-                    return checksAfter(c, e.getMessage(), "dns", Json.str(b, "mode"), given);
-                }
-                save();
-                return ok(r.toJson());
-            }
-            // ── Sleutels controleren (alleen lezen) ──
-            case "POST /api/check":
-                return ok(Json.obj("checks", KeyCheck.forConsole(c, catalog, Json.str(b, "kind"), Json.str(b, "id"), Json.map(b, "fields"))));
-
-            case "GET /api/dns/check": {
-                List<Object> ns = Json.listAt(c, "console", "nameservers");
-                List<String> nsl = new ArrayList<>();
-                for (Object x : ns) nsl.add(Json.jsString(x));
-                String d = Json.jsString(c.get("domain"));
-                return ok(Json.obj("ns", ns.isEmpty() ? null : ns, "delegated", ns.isEmpty() ? null : DnsSetup.delegated(d, nsl), "current", new ArrayList<Object>(DnsSetup.resolveNs(d))));
-            }
-
-            case "POST /api/mail": {
-                Map<String, Object> r = Json.map(b, "relay");
-                SmtpCheck.Relay relay = null;
-                if (r != null) {
-                    Number port = Json.num(r, "port");
-                    relay = new SmtpCheck.Relay(Json.str(r, "host"), port == null ? 587 : port.intValue(), Json.str(r, "user"), Json.str(r, "password"), Json.truthy(r.get("secure")));
-                }
-                boolean tested = SmtpCheck.configure(c, relay, Json.str(b, "spfExtra"), Json.truthy(b.get("sendTest")));
-                save();
-                return ok(Json.obj("ok", true, "tested", tested));
-            }
-
-            case "POST /api/setup/domain": {
-                if (Json.truthy(Json.path(c, "console", "done"))) return err(409, "Je cloud draait al; het domein wijzigen kan dan niet meer hier");
-                String mode = Json.str(b, "domainMode") == null ? "own" : Json.str(b, "domainMode");
-                Object before = c.get("domain");
-                Extras.changeDomain(c, Extras.normalizeDomain(Json.str(b, "domain"), mode), mode, Json.str(b, "mailbox"));
-                // Mail via Scaleway hoort bij het domein: bij een ander domein opnieuw aanmelden.
-                Map<String, Object> con = Json.map(c, "console");
-                String scwSecret = Json.str(c, "providers", "scaleway", "secretKey"), scwProject = Json.str(c, "providers", "scaleway", "projectId");
-                if (Json.truthy(con.get("quick")) && !c.get("domain").equals(before) && Json.truthy(scwSecret) && Json.truthy(scwProject)) {
-                    try { Extras.scwRevokeMail(c); } catch (IOException | RuntimeException ignored) { /* zoals .catch(() => null) */ }
-                    con.remove("temDomainId");
-                    try {
-                        Extras.scwMail(c, scwSecret, scwProject);
-                    } catch (IOException | RuntimeException e) {
-                        con.put("mailRelay", "");
-                        con.put("extraDns", Json.list());
-                    }
-                }
-                save();
-                return ok(Json.obj("ok", true, "domain", c.get("domain")));
-            }
-            case "POST /api/desec/captcha":
-                return ok(Extras.desecCaptcha());
-            case "POST /api/desec/register": {
-                Map<String, Object> r = Extras.desecRegister(c, Json.str(b, "captchaId"), Json.str(b, "solution"), Json.str(b, "email"));
-                save();
-                return ok(r);
-            }
-            case "POST /api/desec/finish": {
-                String token;
-                try {
-                    token = Extras.desecFinish(c);
-                } finally {
-                    save();
-                }
-                if (token == null) return ok(Json.obj("pending", true, "email", Json.str(c, "console", "desec", "email")));
-                DnsSetup.Result r = DnsSetup.configure(c, catalog, "desec", token);
-                save();
-                return ok(r.toJson());
-            }
             // ── Aanbieder kiezen, huisstijl, hulpvragen, berichten, gebruikers ──
             case "POST /api/dienst/select": {
                 String invite = Json.str(b, "invite");
@@ -942,8 +784,6 @@ public final class ConsoleApi {
                 return ok(Json.obj("ok", true, "step", step));
             }
 
-            case "GET /api/checklist":
-                return ok(Console.checklist(c));
 
             case "POST /api/launch": {
                 String blocker = Console.launchBlocker(c);
@@ -970,16 +810,6 @@ public final class ConsoleApi {
                 break;
         }
 
-        if ("DELETE".equals(method) && (m = STORE.matcher(p)).matches()) {
-            Console.removeStore(c, Bytes.decodeURIComponent(m.group(1)));
-            save();
-            return ok(Json.obj("ok", true));
-        }
-        if ("DELETE".equals(method) && (m = PROVIDER.matcher(p)).matches()) {
-            Console.removeProvider(c, Bytes.decodeURIComponent(m.group(1)));
-            save();
-            return ok(Json.obj("ok", true));
-        }
         return err(404, "Onbekend: " + key);
     }
 
@@ -1034,69 +864,9 @@ public final class ConsoleApi {
         return null;
     }
 
-    private static Map<String, Object> step(String label, boolean ok, String detail) {
-        Map<String, Object> s = Json.obj("label", label, "ok", ok);
-        if (detail != null) s.put("detail", detail);
-        return s;
-    }
-
     /** "ongeveer € 13,34": toFixed(2) met een komma. */
     static String euro(double v) {
         return new java.math.BigDecimal(v).setScale(2, java.math.RoundingMode.HALF_UP).toPlainString().replace(".", ",");
-    }
-
-    /** POST /api/quick/scaleway: met één sleutel opslag (Amsterdam + Parijs), servers en mail bij Scaleway klaarzetten. */
-    private Reply quickScaleway(Map<String, Object> c, Map<String, Object> b) throws IOException {
-        List<Object> steps = new ArrayList<>();
-        try {
-            String[] keys = Extras.scwKeys(Json.str(b, "accessKey"), Json.str(b, "secretKey"));
-            String accessKey = keys[0], secretKey = keys[1];
-            String projectId = Extras.scwProject(accessKey, secretKey, Json.str(b, "projectId"));
-            steps.add(step("Sleutel werkt", true, null));
-            Map<String, String> fields = new HashMap<>();
-            fields.put("secretKey", secretKey);
-            fields.put("projectId", projectId);
-            List<Console.RegionSizes> regions = Console.connectProvider(c, catalog, "scaleway", fields);
-            vault.save();
-            boolean priced = false;
-            String firstError = null;
-            for (Console.RegionSizes r : regions) {
-                if (r.data != null) priced = true;
-                if (firstError == null && r.error != null && !r.error.isEmpty()) firstError = r.error;
-            }
-            if (!priced) throw new IOException("Scaleway gaf geen serverprijzen: " + (firstError != null ? firstError : "onbekend"));
-            steps.add(step("Servers en prijzen opgehaald", true, null));
-            String[][] stores = {{"nl-ams", "replica", "Opslag in Amsterdam"}, {"fr-par", "backup", "Back-up in Parijs, 30 dagen niet te wissen"}};
-            for (String[] s : stores) {
-                Console.StoreSetup r = Console.addStore(c, catalog, "scaleway", s[0], null, accessKey, secretKey, null, s[1]);
-                if (!r.ok) {
-                    List<String> why = new ArrayList<>();
-                    for (Admin.StepResult x : r.steps) if (!x.ok) why.add(x.label + (x.detail != null && !x.detail.isEmpty() ? " (" + x.detail + ")" : ""));
-                    throw new IOException(s[2] + ": " + String.join(", ", why));
-                }
-                vault.save();
-                steps.add(step(s[2], true, null));
-            }
-            Console.choosePreset(c, catalog, "nl");
-            vault.save();
-            Catalog.Preset preset = null;
-            for (Catalog.Preset pr : Console.presets(c, catalog)) if (pr.id.equals("nl")) preset = pr;
-            steps.add(step("Servers: " + preset.title, true, preset.monthly != null ? "ongeveer € " + euro(preset.monthly) + " per maand bij Scaleway, plus een paar euro voor opslag" : null));
-            try {
-                Map<String, Object> m = Extras.scwMail(c, secretKey, projectId);
-                steps.add(step("Mail versturen via Scaleway", true, Json.str(m, "detail")));
-            } catch (IOException | RuntimeException e) {
-                steps.add(step("Mail versturen via Scaleway", false, e.getMessage() + ". Je kunt dit later bij Mail regelen; je cloud werkt ook zonder."));
-            }
-            Map<String, Object> con = Json.map(c, "console");
-            con.put("quick", "scaleway");
-            con.put("preset", preset.id);
-            save();
-            return ok(Json.obj("ok", true, "steps", steps, "monthly", preset.monthly));
-        } catch (IOException | RuntimeException e) {
-            save();
-            return err(400, e.getMessage(), "steps", steps);
-        }
     }
 
     /** The recovery sheet HTML (to print or save as PDF). */

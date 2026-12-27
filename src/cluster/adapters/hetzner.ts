@@ -69,7 +69,7 @@ export class HetznerProvider implements Provider {
 export class HetznerDns implements DnsProvider {
   constructor(readonly name: string, private cfg: { token: string; zone: string }) {}
   async setRecords(sub: string, type: string, values: string[], ttl: number) {
-    const base = `https://api.hetzner.cloud/v1/zones/${this.cfg.zone}/rrsets`;
+    const base = `${hzBase()}/zones/${this.cfg.zone}/rrsets`;
     const h = { authorization: `Bearer ${this.cfg.token}`, "content-type": "application/json" };
     const name = sub || "@";
     if (!values.length) {
@@ -96,7 +96,6 @@ const teBestellen = (t: { deprecation?: unknown; locations?: { name: string; dep
 
 // ───────── Sleutels controleren (alleen lezen) ─────────
 
-const HZ = "https://api.hetzner.cloud/v1";
 const HZ_KEY = "Hetzner herkent dit token niet. Maak een nieuw token: Hetzner Console → je project → Beveiliging → API-tokens.";
 /** Hetzner heeft geen API die laat zien of een token alleen mag lezen (docs.hetzner.com: Read = alleen GET). */
 const HZ_RIGHTS = "Kan de aanbieder niet laten zien; blijkt bij het starten. Kies bij het maken van het token 'Lezen en schrijven'.";
@@ -118,7 +117,7 @@ async function hetznerCheck(f: Record<string, string>): Promise<KeyCheck[]> {
 
 /** GET /zones?name=<zone> (Cloud API). */
 async function hetznerDnsCheck(f: Record<string, string>, zone: string): Promise<KeyCheck[]> {
-  const z = await look(`${HZ}/zones?${zone ? `name=${encodeURIComponent(zone)}` : "per_page=1"}`, { authorization: `Bearer ${f.token}` });
+  const z = await look(`${hzBase()}/zones?${zone ? `name=${encodeURIComponent(zone)}` : "per_page=1"}`, { authorization: `Bearer ${f.token}` });
   const label = zone ? L.zone : L.zones;
   const rest: [string, string][] = [["zone", label], ["rights", L.dnsRights]];
   if (z.status === 401) return loginFailed(HZ_KEY, rest);
@@ -173,7 +172,7 @@ export const hetzner: ProviderAdapter = {
     name: "Hetzner DNS",
     keyHelp: "Hetzner Console → je project → Beveiliging → API-tokens. Maak de DNS-zone eerst aan (Console → DNS).",
     async connect(fields, zone) {
-      const r = await fetch(`https://api.hetzner.cloud/v1/zones?name=${zone}`, { signal: grens(), headers: { authorization: `Bearer ${fields.token}` } });
+      const r = await fetch(`${hzBase()}/zones?name=${zone}`, { signal: grens(), headers: { authorization: `Bearer ${fields.token}` } });
       if (!r.ok) throw new Error("Hetzner accepteert dit token niet (of DNS staat nog in de oude DNS-console)");
       const j = (await r.json()) as { zones?: { authoritative_nameservers?: { assigned?: string[] } }[] };
       if (!j.zones?.length) throw new Error(`Maak eerst de zone ${zone} aan in de Hetzner Console → DNS`);

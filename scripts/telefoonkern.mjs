@@ -9,7 +9,7 @@ import vm from "node:vm";
 import { build } from "esbuild";
 
 const top = path.resolve(import.meta.dirname, ".."), hier = path.join(top, "src/console/telefoon");
-const EIGEN = { "node:crypto": "crypto.ts", "node:stream": "stroom.ts", "node:stream/promises": "stroom.ts" };
+const EIGEN = { "node:crypto": "crypto.ts", "node:dns/promises": "dns.ts", "node:stream": "stroom.ts", "node:stream/promises": "stroom.ts" };
 
 /** De bundel, met ernaast in kern-routes.json welke vragen hij beantwoordt. */
 export async function bundel(outfile) {
@@ -21,11 +21,13 @@ export async function bundel(outfile) {
 const maak = (outfile) => build({
   entryPoints: [path.join(hier, "begin.ts")], outfile, bundle: true, format: "iife", platform: "browser", target: "chrome100", charset: "utf8", metafile: true, logLevel: "warning",
   inject: [path.join(hier, "buffer.ts")],
-  define: { "process.env.EIGEN_CONSOLE_LOCAL": "undefined", "process.env.DATA_DIR": "undefined" },
+  define: { "process.env.EIGEN_CONSOLE_LOCAL": "undefined", "process.env.DATA_DIR": "undefined", "process.env": "globalThis.__kernOmgeving" },
+  banner: { js: "globalThis.__kernOmgeving = {};" },
   plugins: [{
     name: "telefoon",
     setup(b) {
       b.onResolve({ filter: /\/verkeer\.js$/ }, () => ({ path: path.join(hier, "verkeer.ts") }));
+      b.onResolve({ filter: /^nodemailer$/ }, () => ({ path: path.join(hier, "mail.ts") }));
       b.onResolve({ filter: /^node:/ }, (a) => (EIGEN[a.path] ? { path: path.join(hier, EIGEN[a.path]) } : { path: a.path, namespace: "leeg" }));
       // De nepaanbieder voor tests start echte processen; die hoort niet in de app.
       b.onResolve({ filter: /\/adapters\/local\.js$/ }, () => ({ path: "local", namespace: "zonder" }));

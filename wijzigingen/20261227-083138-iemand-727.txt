@@ -1,0 +1,1 @@
+Beheer in de app: opslag, servers, je domein en uitgaande mail koppelen gaat nu met precies dezelfde code als op de computer

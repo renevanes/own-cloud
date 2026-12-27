@@ -72,6 +72,7 @@ public class AanbiederHubTest {
                         }
                     }, null)));
             File dir = Files.createTempDirectory("aanbieder-hub").toFile();
+            T.testS3 = moto;
             api = T.kern(new ConsoleApi(new File(dir, "kluis.json"), cat, null));
 
             final List<Map<String, Object>> servers = new ArrayList<>();

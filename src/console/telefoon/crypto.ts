@@ -6,7 +6,7 @@ type Bytes = Uint8Array | string;
 const bytes = (d: Bytes) => (typeof d === "string" ? Buffer.from(d, "utf8") : Buffer.from(d));
 const SOORTEN = ["sha256", "md5", "sha1"];
 const soort = (s: string) => { if (!SOORTEN.includes(s)) throw new Error(`${s} kan niet op de telefoon`); return s; };
-const uit = (b: Buffer, vorm?: string) => (vorm === "base64url" ? b.toString("base64").replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "") : vorm ? b.toString(vorm as BufferEncoding) : b);
+const uit = (b: Buffer, vorm?: string) => (vorm ? b.toString(vorm as BufferEncoding) : b);
 
 class Som {
   private delen: Buffer[] = [];
@@ -44,5 +44,7 @@ export const randomInt = (van: number, tot: number) => { const n = tot - van, ma
 export const timingSafeEqual = (a: Uint8Array, b: Uint8Array) => { if (a.length !== b.length) throw new RangeError("Ongelijke lengte"); let v = 0; for (let i = 0; i < a.length; i++) v |= a[i] ^ b[i]; return v === 0; };
 export const createCipheriv = (a: string, key: Uint8Array, nonce: Uint8Array) => { alleenGcm(a); return new Gcm(true, key, nonce); };
 export const createDecipheriv = (a: string, key: Uint8Array, nonce: Uint8Array) => { alleenGcm(a); return new Gcm(false, key, nonce); };
-export const sign = nee("Ondertekenen"), generateKeyPairSync = nee("Een sleutelpaar maken"), scryptSync = nee("scrypt");
+/** Alleen voor het sleutelbestand van Google. */
+export const sign = (s: string, d: Bytes, pem: string) => { if (s !== "RSA-SHA256") throw new Error(`${s} kan niet op de telefoon`); return reken("rsa", { pem, data: b64(bytes(d)) }); };
+export const generateKeyPairSync = nee("Een sleutelpaar maken"), scryptSync = nee("scrypt");
 export default { createHash, createHmac, hkdfSync, randomBytes, randomInt, timingSafeEqual, createCipheriv, createDecipheriv, sign, generateKeyPairSync, scryptSync };

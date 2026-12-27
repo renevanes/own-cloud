@@ -1,54 +1,23 @@
 /** De console in de app draait dezelfde code als op de computer (src/console/telefoon.ts). Hier de echte bundel, zonder iets van Node, tegen de gewone code. */
 import assert from "node:assert/strict";
 import crypto from "node:crypto";
-import fs from "node:fs";
-import os from "node:os";
-import path from "node:path";
+import http from "node:http";
 import { after, before, test } from "node:test";
-import vm from "node:vm";
 import { storeOffers } from "../src/console/catalog.js";
+import { SMTPServer } from "smtp-server";
 import * as overzicht from "../src/console/overzicht.js";
 import { overzichtDecor } from "./helpers/overzicht-decor.js";
+import { telefoonkern } from "./helpers/telefoonkern.js";
 
-let decor: Awaited<ReturnType<typeof overzichtDecor>>, map: string, vraag: (method: string, pad: string, body?: unknown) => Promise<any>;
+let decor: Awaited<ReturnType<typeof overzichtDecor>>, kern: Awaited<ReturnType<typeof telefoonkern>>, vraag: (method: string, pad: string, body?: unknown) => Promise<any>;
 const kopie = <T>(x: T): T => JSON.parse(JSON.stringify(x)) as T;
-
-/** Wat JsKern.java doet, hier met Node. */
-function brug(klaar: (nr: number, r: any) => void, wereld: () => any) {
-  const u = (s: string) => Buffer.from(s, "base64");
-  const kan: Record<string, (a: any) => Buffer> = {
-    hash: (a) => crypto.createHash(a.soort).update(u(a.data)).digest(),
-    hmac: (a) => crypto.createHmac("sha256", u(a.key)).update(u(a.data)).digest(),
-    hkdf: (a) => Buffer.from(crypto.hkdfSync("sha256", u(a.key), u(a.zout), u(a.doel), a.len)),
-    seal: (a) => { const c = crypto.createCipheriv("aes-256-gcm", u(a.key), u(a.nonce)); c.setAAD(u(a.aad)); return Buffer.concat([c.update(u(a.data)), c.final(), c.getAuthTag()]); },
-    open: (a) => { const d = u(a.data), c = crypto.createDecipheriv("aes-256-gcm", u(a.key), u(a.nonce)); c.setAAD(u(a.aad)); c.setAuthTag(d.subarray(-16)); return Buffer.concat([c.update(d.subarray(0, -16)), c.final()]); },
-  };
-  return {
-    reken: (wat: string, json: string) => { try { return JSON.stringify({ uit: kan[wat](JSON.parse(json)).toString("base64") }); } catch (e) { return JSON.stringify({ fout: (e as Error).message }); } },
-    http: (nr: number, json: string) => {
-      const v = JSON.parse(json);
-      delete v.headers.host; delete v.headers["content-length"];
-      void fetch(v.url, { method: v.method, headers: v.headers, body: v.body ? u(v.body) : undefined })
-        .then(async (r) => ({ status: r.status, headers: Object.fromEntries(r.headers), body: Buffer.from(await r.arrayBuffer()).toString("base64") }), (e: Error) => ({ fout: e.message }))
-        .then((r) => wereld().__kernAntwoord(nr, r));
-    },
-    klaar: (nr: number, json: string) => klaar(nr, JSON.parse(json)),
-  };
-}
 
 before(async () => {
   decor = await overzichtDecor();
-  map = fs.mkdtempSync(path.join(os.tmpdir(), "telefoonkern-"));
-  const { bundel } = await import("../scripts/telefoonkern.mjs" as string);
-  await bundel(path.join(map, "kern.js"));
-  const wacht = new Map<number, (r: any) => void>();
-  // Alleen wat een webweergave ook heeft: geen require, process of Buffer.
-  const w: any = vm.createContext({ console, setTimeout, clearTimeout, URL, URLSearchParams, TextEncoder, TextDecoder, AbortSignal, AbortController, crypto: globalThis.crypto, EigenKern: brug((nr, r) => wacht.get(nr)!(r), () => w) });
-  vm.runInContext(fs.readFileSync(path.join(map, "kern.js"), "utf8"), w);
-  let nr = 0;
-  vraag = (method, pad, body = {}) => new Promise((r) => { wacht.set(++nr, r); w.__kernVraag(nr, { method, path: pad, body, config: kopie(decor.config), launch: null }); });
+  kern = await telefoonkern();
+  vraag = (method, pad, body = {}) => kern.vraag({ method, path: pad, body: body as Record<string, unknown>, config: kopie(decor.config), launch: null });
 });
-after(async () => { await decor.close(); fs.rmSync(map, { recursive: true, force: true }); });
+after(() => decor.close());
 
 const status = async () => kopie(await overzicht.status(kopie(decor.config), null, "https://cloud.proef.test"));
 
@@ -95,6 +64,64 @@ test("herstelsleutel en wachtwoorden: de app doet wat de computer doet, zonder g
   assert.ok(!tekst.includes("geheim-van-de-proef") && !tekst.includes(decor.config.masterKey!), tekst);
   const w = await vraag("POST", "/api/wachtwoorden", { naam: "UpCloud", gebruiker: "rene", wachtwoord: "Ab3de-fGh4j" });
   assert.deepEqual(w.config.console.wachtwoorden.map((x: any) => [x.id, x.wachtwoord]), [[w.body.id, "Ab3de-fGh4j"]]);
-  const routes = JSON.parse(fs.readFileSync(path.join(map, "kern-routes.json"), "utf8"));
-  assert.ok(routes.includes("GET /api/status") && routes.includes("PUT /api/policy"), routes.join());
+  assert.ok(kern.routes.includes("GET /api/status") && kern.routes.includes("PUT /api/policy"), kern.routes.join());
+});
+
+/** Een nagebootste aanbieder; `antwoord` krijgt "METHODE pad" en de inhoud. */
+async function nep(antwoord: (vraag: string, inhoud: string) => [number, unknown]) {
+  const s = http.createServer((req, res) => {
+    let t = "";
+    req.on("data", (d) => { t += d; }).on("end", () => { const [status, j] = antwoord(`${req.method} ${req.url}`, t); res.writeHead(status, { "content-type": "application/json" }).end(JSON.stringify(j)); });
+  });
+  await new Promise<void>((ok) => s.listen(0, "127.0.0.1", ok));
+  return { adres: `http://127.0.0.1:${(s.address() as { port: number }).port}`, sluit: () => { s.closeAllConnections(); s.close(); } };
+}
+
+test("Google: de app ondertekent zelf, met het sleutelbestand uit de kluis", async () => {
+  const { privateKey, publicKey } = crypto.generateKeyPairSync("rsa", { modulusLength: 2048, publicKeyEncoding: { type: "spki", format: "pem" }, privateKeyEncoding: { type: "pkcs8", format: "pem" } });
+  let klopt = false;
+  const g = await nep((v, t) => {
+    if (v !== "POST /token") return [200, { items: {} }];
+    const [kop, lijf, hand] = new URLSearchParams(t).get("assertion")!.split(".");
+    klopt = crypto.verify("RSA-SHA256", Buffer.from(`${kop}.${lijf}`), publicKey, Buffer.from(hand, "base64url"));
+    return [200, { access_token: "pasje", expires_in: 3600 }];
+  });
+  try {
+    const serviceAccount = JSON.stringify({ type: "service_account", project_id: "proef", client_email: "proef@voorbeeld.test", private_key: privateKey });
+    const r = await kern.vraag({ method: "POST", path: "/api/check", body: { kind: "servers", id: "google", fields: { serviceAccount } }, config: kopie(decor.config), launch: null, omgeving: { EIGEN_GOOGLE_TOKEN: `${g.adres}/token`, EIGEN_GOOGLE_API: g.adres } });
+    assert.ok(klopt, JSON.stringify(r));
+    assert.deepEqual([r.body.checks[0].id, r.body.checks[0].ok, r.config], ["login", true, undefined]);
+  } finally { g.sluit(); }
+});
+
+test("mail: de app probeert de mailserver zelf, en bewaart hem alleen als dat lukt", async () => {
+  const post: string[] = [], server = new SMTPServer({ authOptional: true, disabledCommands: ["STARTTLS"], onAuth: (a, _s, ok) => (a.password === "goed/é" ? ok(null, { user: a.username }) : ok(new Error("nee"))),
+    onData: (stroom, _s, ok) => { let t = ""; stroom.on("data", (d) => { t += d; }).on("end", () => { post.push(t); ok(); }); }, allowInsecureAuth: true });
+  await new Promise<void>((ok) => server.listen(0, "127.0.0.1", ok));
+  const port = (server.server.address() as { port: number }).port, relay = (password: string) => ({ host: "127.0.0.1", port, user: "ik@proef.test", password, secure: false });
+  const c = kopie(decor.config);
+  c.console.alertEmail = "ik@elders.test"; c.console.mailRelay = "";
+  const mail = (body: Record<string, unknown>) => kern.vraag({ method: "POST", path: "/api/mail", body, config: kopie(c), launch: null });
+  try {
+    const mis = await mail({ relay: relay("fout") });
+    assert.deepEqual([mis.status, mis.config], [400, undefined]);
+    assert.match(mis.body.error, /^Verbinden met 127\.0\.0\.1 lukt niet: /);
+    const goed = await mail({ relay: relay("goed/é"), sendTest: true, spfExtra: " include:x " });
+    assert.deepEqual([goed.status, goed.body], [200, { ok: true, tested: true }]);
+    assert.deepEqual([goed.config!.console.mailRelay, goed.config!.console.spfExtra], [`smtp://ik%40proef.test:goed%2F%C3%A9@127.0.0.1:${port}`, "include:x"]);
+    assert.match(post.join(), /To: ik@elders\.test/);
+    // Geen wachtwoord ingevuld: dat van de vorige keer.
+    c.console.mailRelay = goed.config!.console.mailRelay;
+    assert.equal((await mail({ relay: relay("") })).status, 200);
+  } finally { await new Promise<void>((ok) => server.close(() => ok())); }
+});
+
+test("opnieuw beginnen: de app krijgt de opdracht de kluis te wissen, maar niet als de cloud al draait", async () => {
+  const c = kopie(decor.config);
+  c.stores = [];
+  const reset = () => kern.vraag({ method: "POST", path: "/api/setup/reset", body: { cleanup: false }, config: kopie(c), launch: null });
+  c.console.done = true;
+  assert.deepEqual([(await reset()).status, (await reset()).wis], [409, undefined]);
+  c.console.done = false; delete c.console.firstLaunch;
+  assert.deepEqual(await reset(), { status: 200, body: { ok: true, done: [], left: [] }, wis: true });
 });

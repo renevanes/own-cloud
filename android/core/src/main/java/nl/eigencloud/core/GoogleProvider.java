@@ -2,10 +2,6 @@ package nl.eigencloud.core;
 
 import java.io.IOException;
 import java.security.GeneralSecurityException;
-import java.security.KeyFactory;
-import java.security.PrivateKey;
-import java.security.Signature;
-import java.security.spec.PKCS8EncodedKeySpec;
 import java.util.ArrayList;
 import java.util.Base64;
 import java.util.List;
@@ -77,12 +73,7 @@ public final class GoogleProvider implements Provider {
                 "aud", "https://oauth2.googleapis.com/token", "iat", iat, "exp", iat + 3600))));
         String signature;
         try {
-            byte[] der = Base64.getMimeDecoder().decode(a.key.replaceAll("-----[A-Z ]+-----", ""));
-            PrivateKey k = KeyFactory.getInstance("RSA").generatePrivate(new PKCS8EncodedKeySpec(der));
-            Signature s = Signature.getInstance("SHA256withRSA");
-            s.initSign(k);
-            s.update(Bytes.utf8(head));
-            signature = b64(s.sign());
+            signature = b64(Rekenbrug.rsa(a.key, Bytes.utf8(head)));
         } catch (GeneralSecurityException | IllegalArgumentException e) {
             throw new IOException(FILE_HELP);
         }

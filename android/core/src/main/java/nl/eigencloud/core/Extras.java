@@ -37,37 +37,6 @@ public final class Extras {
         return con;
     }
 
-    /** Domein wijzigen vóór de start (DNS-koppeling van het oude domein vervalt). */
-    public static void changeDomain(Map<String, Object> c, String domain, String mode) { changeDomain(c, domain, mode, null); }
-
-    public static void changeDomain(Map<String, Object> c, String domain, String mode, String nieuweMailbox) {
-        Map<String, Object> con = console(c);
-        String gevraagd = nieuweMailbox == null ? "" : nieuweMailbox.trim().toLowerCase(java.util.Locale.ROOT);
-        if (!gevraagd.isEmpty() && !gevraagd.matches("[a-z0-9._+-]+")) throw new IllegalArgumentException("Vul het deel vóór de @ in, zoals rene");
-        String alert = Json.str(con, "alertEmail");
-        if (alert != null && alert.endsWith("@" + domain)) throw new IllegalArgumentException("Je meldadres valt onder dit domein; kies eerst een ander meldadres");
-        String from = Json.str(c, "appEnv", "MAIL_FROM");
-        String mailbox = !gevraagd.isEmpty() ? gevraagd : from != null && from.contains("@") && from.indexOf('@') > 0 ? from.substring(0, from.indexOf('@')) : "post";
-        if (!domain.equals(c.get("domain"))) {
-            c.put("dns", Json.list());
-            con.remove("dnsMode");
-            con.remove("nameservers");
-        }
-        c.put("domain", domain);
-        Map<String, Object> env = Json.map(c, "appEnv");
-        if (env == null) { env = Json.obj(); c.put("appEnv", env); }
-        env.put("MAIL_DOMAINS", domain);
-        env.put("MAIL_FROM", mailbox + "@" + domain);
-        env.put("HOSTNAME_FQDN", "mail." + domain);
-        con.put("domainMode", mode);
-        // Het bewaarde inlogwachtwoord hoort bij het nieuwe adres.
-        List<Object> eigen = Json.listAt(c, "console", "wachtwoorden");
-        if (eigen != null) for (Object o : eigen) {
-            Map<String, Object> w = Json.asMap(o);
-            if (w != null && "Inloggen in je cloud".equals(w.get("naam"))) w.put("gebruiker", mailbox + "@" + domain);
-        }
-    }
-
     // ───────── deSEC ─────────
 
     private static Object call(String method, String url, Map<String, String> headers, Object body, int expectLow) throws IOException {
@@ -97,56 +66,6 @@ public final class Extras {
     }
 
     private static final Map<String, String> JSON = Http.headers("content-type", "application/json");
-
-    public static Map<String, Object> desecCaptcha() throws IOException {
-        Map<String, Object> j = Json.asMap(call("POST", Endpoints.DESEC + "/captcha/", JSON, Json.obj(), 200));
-        if (j == null || j.get("id") == null) throw new IOException("deSEC is niet bereikbaar");
-        return Json.obj("id", j.get("id"), "challenge", j.get("challenge"), "kind", j.get("kind") == null ? "image" : j.get("kind"));
-    }
-
-    public static Map<String, Object> desecRegister(Map<String, Object> c, String captchaId, String solution, String emailIn) throws IOException {
-        Map<String, Object> con = console(c);
-        String email = (emailIn != null && !emailIn.isEmpty() ? emailIn : Json.str(con, "alertEmail") == null ? "" : Json.str(con, "alertEmail")).trim();
-        if (!EMAIL.matcher(email).matches()) throw new IllegalArgumentException("Vul een e-mailadres in voor je deSEC-account");
-        String domain = Json.jsString(c.get("domain"));
-        if (email.endsWith("@" + domain)) throw new IllegalArgumentException("Gebruik een adres buiten je nieuwe domein; dat bestaat nog niet");
-        String password = Bytes.base64(Bytes.random(18)).replace('+', '-').replace('/', '_').replace("=", "");
-        Map<String, Object> body = Json.obj("email", email, "password", password, "captcha", Json.obj("id", captchaId, "solution", solution == null ? "" : solution.trim()), "outreach_preference", false);
-        if (domain.endsWith(".dedyn.io")) body.put("domain", domain);
-        try {
-            call("POST", Endpoints.DESEC + "/auth/", JSON, body, 200);
-        } catch (HttpException e) {
-            throw new IOException(e.getMessage(), e);
-        }
-        con.put("desec", Json.obj("email", email, "password", password, "at", System.currentTimeMillis()));
-        if (Json.str(con, "alertEmail") == null || Json.str(con, "alertEmail").isEmpty()) con.put("alertEmail", email); // nog geen meldadres: dit adres werkt
-        return Json.obj("ok", true, "email", email);
-    }
-
-    /** Na het bevestigen: inloggen en een blijvend token maken. null = nog niet bevestigd. */
-    public static String desecFinish(Map<String, Object> c) throws IOException {
-        Map<String, Object> acc = Json.map(c, "console", "desec");
-        if (acc == null) throw new IllegalArgumentException("Maak eerst het deSEC-account aan");
-        Http.Response login = Http.request("POST", Endpoints.DESEC + "/auth/login/", JSON,
-                Bytes.utf8(Json.stringify(Json.obj("email", acc.get("email"), "password", acc.get("password")))), 20_000);
-        if (login.status == 401 || login.status == 403) {
-            Number at = Json.num(acc, "at");
-            if (at != null && System.currentTimeMillis() - at.longValue() > 12 * 3_600_000L) throw new IOException("De bevestigingslink is verlopen. Maak het account opnieuw aan.");
-            return null;
-        }
-        String loginToken = login.ok() ? Json.str(Json.parse(login.text()), "token") : null;
-        if (loginToken == null) throw new IOException("Inloggen bij deSEC mislukt (" + login.status + ")");
-        Object t;
-        try {
-            t = call("POST", Endpoints.DESEC + "/auth/tokens/", Http.headers("authorization", "Token " + loginToken, "content-type", "application/json"),
-                    Json.obj("name", "eigen-cloud " + Json.jsString(c.get("domain")), "perm_manage_tokens", false), 200);
-        } catch (HttpException e) {
-            throw new IOException("Token maken bij deSEC mislukt: " + e.getMessage(), e);
-        }
-        String token = Json.str(t, "token");
-        if (token == null) throw new IOException("Token maken bij deSEC mislukt");
-        return token;
-    }
 
     // ───────── Eigen Cloud Dienst ─────────
 
@@ -556,15 +475,6 @@ public final class Extras {
         con.put("spfExtra", spfExtra.isEmpty() ? "include:_spf.tem.scaleway.com" : spfExtra);
         con.put("extraDns", dkim != null ? Json.list(Json.obj("sub", subnameOf((String) dkim.get("name"), d), "type", "TXT", "value", dkim.get("value"))) : Json.list());
         return Json.obj("ok", true, "detail", dkim != null ? "Je cloud zet de handtekening (DKIM) zelf in je DNS; Scaleway keurt het domein daarna goed" : "Maildomein aangemeld");
-    }
-
-    /** Bij opnieuw beginnen: het maildomein bij Scaleway intrekken. Null als er niets in te trekken is. */
-    public static String scwRevokeMail(Map<String, Object> c) throws IOException {
-        String secret = Json.str(c, "providers", "scaleway", "secretKey");
-        String id = Json.str(c, "console", "temDomainId");
-        if (id == null || id.isEmpty() || secret == null || secret.isEmpty()) return null;
-        scw("POST", TEM + "/" + id + "/revoke", secret, Json.obj());
-        return "Maildomein bij Scaleway ingetrokken";
     }
 
     // ───────── Aanbieders: kiezen, uitnodigingen, huisstijl ─────────

@@ -12,6 +12,7 @@
 import { execFileSync, spawn, type ChildProcess } from "node:child_process";
 import crypto from "node:crypto";
 import fs from "node:fs";
+import net from "node:net";
 import os from "node:os";
 import path from "node:path";
 import sharp from "sharp";
@@ -838,6 +839,21 @@ await step("Beheer: het overzicht met de code van de computer, ook als de cloud 
     need((await vraag("/api/key")).groups.join("") === decor.config.masterKey, "de herstelsleutel klopt niet");
     const { id } = await vraag("/api/wachtwoorden", { method: "POST", body: { naam: "Proef", gebruiker: "rene", wachtwoord: "Ab3de-fGh4j" } });
     need((await vraag("/api/wachtwoorden/toon", { method: "POST", body: { id } })).wachtwoord === "Ab3de-fGh4j", "het wachtwoord staat niet in de kluis");
+    // Opslag koppelen, controleren en weer loslaten, en een mailserver zonder versleuteling weigeren.
+    const s3 = (await import("../helpers/fake-s3.js")).fakeS3(), s3poort = await s3.listening;
+    const post = net.createServer((x) => { x.on("error", () => {}).on("data", (d) => x.write(/^EHLO/i.test(String(d)) ? "250 proef\r\n" : "221 dag\r\n")); x.write("220 proef\r\n"); }), postpoort = await new Promise<number>((ok) => post.listen(0, "127.0.0.1", () => ok((post.address() as net.AddressInfo).port)));
+    try {
+      for (const p of [s3poort, postpoort]) adb("reverse", `tcp:${p}`, `tcp:${p}`);
+      const op = await vraag("/api/stores", { method: "POST", body: { offer: "custom", region: "eigen", endpoint: `http://127.0.0.1:${s3poort}`, accessKey: "proef", secretKey: "geheim", purpose: "backup" } });
+      need(op.ok && s3.buckets.size === 1 && [...s3.buckets.values()][0].lock, `opslag koppelen: ${JSON.stringify(op)}`);
+      const { checks } = await vraag("/api/check", { method: "POST", body: { kind: "storage", id: op.name } });
+      need(checks.length === 3 && checks.every((x: any) => x.ok), `opslag controleren: ${JSON.stringify(checks)}`);
+      need((await vraag("/api/config")).stores.length === 2, "de opslag staat niet in de kluis");
+      await vraag(`/api/stores/${op.name}`, { method: "DELETE" });
+      need((await vraag("/api/config")).stores.length === 1, "de opslag gaat niet weg");
+      const mail = await vraag("/api/mail", { method: "POST", body: { relay: { host: "127.0.0.1", port: postpoort, user: "ik", password: "geheim", secure: false } } }).then(() => "gelukt", (e: Error) => e.message);
+      need(/STARTTLS/.test(mail), `mailserver zonder versleuteling: ${mail}`);
+    } finally { post.close(); await s3.close(); }
     // Een cloud die wegvalt mag de app niet kunnen omleiden: die onzichtbare webweergave heeft zelf geen internet.
     const kern = await until("de gedeelde code", async () => { for (const w of device.webViews()) for (const p of (await w.page()).context().pages()) if (p.url().endsWith("/kern.html")) return p; return null; });
     need(await kern.evaluate((u) => fetch(u).then(() => false, () => true), `http://127.0.0.1:${decor.poorten[0]}/`), "de gedeelde code kan zelf op internet");

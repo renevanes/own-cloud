@@ -22,6 +22,7 @@ import * as github from "../src/console/github.js";
 import { parseBudget } from "../src/cluster/costs.js";
 import { getAdapter } from "../src/cluster/adapters.js";
 import { buildPresets, pickSize, fetchSizes, SERVER_OFFERS, serverOffers, storeOffers, type SizeOption, type RegionInfo } from "../src/console/catalog.js";
+import { checklist } from "../src/console/koppelen.js";
 import { hashPassword } from "../src/auth.js";
 import { isSecretField } from "../src/cluster/adapters.js";
 import { parseMx, unquoteTxt } from "../src/cluster/adapters/http.js";
@@ -308,16 +309,16 @@ const secretFields = [["ovh", "appKey"], ["ovh", "appSecret"], ["ovh", "consumer
   .map(([adapter, key]) => ({ adapter, key, secret: isSecretField(adapter, key) }));
 globalThis.fetch = realFetch;
 
-// ───────── Console: herstelblad en checklist (niet geëxporteerd → uit de bron halen) ─────────
+// ───────── Console: checklist, en het herstelblad (niet geëxporteerd → uit de bron halen) ─────────
 const src = fs.readFileSync(path.join(root, "src/console/server.ts"), "utf8");
-const start = src.indexOf("function checklist(");
+const start = src.indexOf("function recoverySheet(");
 const end = src.indexOf("if (process.argv[1]");
-if (start < 0 || end < 0) throw new Error("checklist/recoverySheet niet gevonden in server.ts");
+if (start < 0 || end < 0) throw new Error("recoverySheet niet gevonden in server.ts");
 const js = transformSync(src.slice(start, end), { loader: "ts" }).code;
 const sheetTime = Date.UTC(2026, 9, 9, 10, 0, 0);
 class SheetDate extends RealDate { constructor(...a: unknown[]) { if (a.length) super(...(a as [number])); else super(sheetTime); } }
-const consoleFns = new Function("Date", `${js}\nreturn { checklist, recoverySheet };`)(SheetDate) as {
-  checklist: (c: unknown) => unknown; recoverySheet: (c: unknown, g: string[], check: string) => string;
+const consoleFns = new Function("Date", `${js}\nreturn { recoverySheet };`)(SheetDate) as {
+  recoverySheet: (c: unknown, g: string[], check: string) => string;
 };
 const groups = (c: { masterKey: string }) => c.masterKey.match(/.{8}/g)!;
 const check = (c: { masterKey: string }) => crypto.createHash("sha256").update(c.masterKey).digest("hex").slice(0, 6);
@@ -337,7 +338,7 @@ const checklistConfigs = [
   { ...sampleConfig, console: { ...sampleConfig.console, keyCheckLater: true } },
   { ...sampleConfig, stores: [{ name: "a", purpose: "backup" }, { name: "b", purpose: "backup" }] },
 ];
-const checklists = checklistConfigs.map((c) => ({ cfg: c, out: consoleFns.checklist(c) }));
+const checklists = checklistConfigs.map((c) => ({ cfg: c, out: checklist(c as never) }));
 
 // ───────── Kluis en wachtwoord ─────────
 const pbkdf2 = [

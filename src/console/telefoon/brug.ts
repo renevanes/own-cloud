@@ -6,6 +6,8 @@ interface Brug {
   reken(wat: string, json: string): string;
   /** Een verzoek naar buiten; het antwoord komt bij `antwoord` met hetzelfde nummer. */
   http(nr: number, json: string): void;
+  /** Een mailserver proberen, met of zonder bericht; het antwoord komt net zo. */
+  mail(nr: number, json: string): void;
   klaar(nr: number, json: string): void;
 }
 declare const EigenKern: Brug;
@@ -18,10 +20,12 @@ export function reken(wat: string, args: Record<string, unknown>): Buffer {
   return Buffer.from(r.uit, "base64");
 }
 
-interface Http { status?: number; headers?: Record<string, string>; body?: string; fout?: string }
+interface Http { ok?: boolean; status?: number; headers?: Record<string, string>; body?: string; fout?: string }
 const wacht = new Map<number, (h: Http) => void>();
 let nr = 0;
 
-export const http = (v: Record<string, unknown>) => new Promise<Http>((klaar) => { const n = ++nr; wacht.set(n, klaar); EigenKern.http(n, JSON.stringify(v)); });
+const stuur = (wat: "http" | "mail", v: Record<string, unknown>) => new Promise<Http>((klaar) => { const n = ++nr; wacht.set(n, klaar); EigenKern[wat](n, JSON.stringify(v)); });
+export const http = (v: Record<string, unknown>) => stuur("http", v);
+export async function mail(v: Record<string, unknown>) { const r = await stuur("mail", v); if (!r.ok) throw new Error(r.fout ?? "Geen verbinding"); }
 export function antwoord(n: number, h: Http) { const k = wacht.get(n); wacht.delete(n); k?.(h); }
 export const klaar = (n: number, r: unknown) => EigenKern.klaar(n, JSON.stringify(r));

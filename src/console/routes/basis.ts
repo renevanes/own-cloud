@@ -2,7 +2,7 @@
  * De vragen van de schermen, los van waar de console draait. Op de computer hangen ze aan Fastify (server.ts), in de app aan een kleine
  * verdeler (telefoon.ts). Een nieuw scherm schrijf je dus één keer: een functie `(s, k) => void` in deze map, in de lijst van index.ts.
  */
-import type { StoreOffer } from "../catalog.js";
+import type { DnsOffer, ServerOffer, StoreOffer } from "../catalog.js";
 import type { AdminConfig } from "../vault.js";
 
 export interface Antwoord { code(n: number): Antwoord; send(body: unknown): unknown }
@@ -21,4 +21,10 @@ export interface Kluis {
   launch(): { done: boolean } | null;
   appUrl(c: AdminConfig): string | null;
   storeOffers(): StoreOffer[];
+  serverOffers(): ServerOffer[];
+  dnsOffers(): DnsOffer[];
+  /** Alleen in tests met een cloud op deze computer: de map waar opslag en servers in komen. */
+  testmap?: string;
+  /** De kluis weggooien (opnieuw beginnen). */
+  wis(): void;
 }

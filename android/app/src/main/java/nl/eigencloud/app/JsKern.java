@@ -35,7 +35,8 @@ import nl.eigencloud.core.Rekenbrug;
  * Er komt niets van je cloud of van internet in te staan, dus het werkt ook als de cloud weg is.
  */
 final class JsKern implements ConsoleApi.Kern {
-    private static final int WACHT_S = 90;
+    /** Ruim: opslag maken of opruimen bij een aanbieder kan minuten duren. Stopt de webweergave, dan breekt de vraag meteen af. */
+    private static final int WACHT_S = 600;
     private final Context c;
     private final Handler main = new Handler(Looper.getMainLooper());
     private final ExecutorService draden = Executors.newCachedThreadPool();
@@ -47,19 +48,19 @@ final class JsKern implements ConsoleApi.Kern {
     JsKern(Context c) { this.c = c.getApplicationContext(); }
 
     /** Welke vragen de gedeelde code beantwoordt; het lijstje maakt scripts/telefoonkern.mjs bij het bouwen. */
-    @Override public synchronized boolean kent(String key) {
+    @Override public synchronized List<Object> routes() {
         if (routes == null) {
             try (java.io.InputStream in = c.getAssets().open("www/kern-routes.json")) { routes = Json.asList(Json.parse(Bytes.utf8(Bytes.readAll(in)))); }
             catch (IOException e) { throw new IllegalStateException(e); }
         }
-        return routes.contains(key);
+        return routes;
     }
 
-    @Override public Map<String, Object> vraag(String method, String path, Map<String, Object> body, Map<String, Object> config, Object launch) throws IOException {
+    @Override public Map<String, Object> vraag(Map<String, Object> v) throws IOException {
         int nr = teller.incrementAndGet();
         CompletableFuture<String> f = new CompletableFuture<>();
         wacht.put(nr, f);
-        String vraag = Json.stringify(Json.obj("method", method, "path", path, "body", body, "config", config, "launch", launch));
+        String vraag = Json.stringify(v);
         try {
             WebView w = start().get(20, TimeUnit.SECONDS);
             main.post(() -> w.evaluateJavascript("__kernVraag(" + nr + "," + vraag + ")", null));
@@ -149,9 +150,16 @@ final class JsKern implements ConsoleApi.Kern {
                 } catch (IOException | RuntimeException e) {
                     uit = Json.obj("fout", e.getMessage() == null ? "Geen verbinding" : e.getMessage());
                 }
-                String s = Json.stringify(uit);
-                main.post(() -> w.evaluateJavascript("__kernAntwoord(" + nr + "," + s + ")", null));
+                antwoord(nr, uit);
             });
+        }
+
+        @JavascriptInterface
+        public void mail(int nr, String json) { draden.execute(() -> antwoord(nr, Rekenbrug.mail(json))); }
+
+        private void antwoord(int nr, Map<String, Object> uit) {
+            String s = Json.stringify(uit);
+            main.post(() -> w.evaluateJavascript("__kernAntwoord(" + nr + "," + s + ")", null));
         }
     }
 }

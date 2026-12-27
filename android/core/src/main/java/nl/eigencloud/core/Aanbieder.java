@@ -1535,7 +1535,7 @@ public final class Aanbieder {
 
     // ───────── 6. Klaar: status, verwijderen ─────────
 
-    /** A-records via DNS-over-HTTPS ({@link Doh}, zoals DnsSetup.resolveNs). */
+    /** A-records via DNS-over-HTTPS ({@link Doh}). */
     static List<String> resolve4Doh(String host) {
         Doh.Answer a = Doh.lookup(host, "A");
         return a == null ? new ArrayList<>() : new ArrayList<>(a.values);

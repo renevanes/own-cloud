@@ -9,7 +9,7 @@ import java.util.Map;
 
 /**
  * Registry of providers — port of src/cluster/adapters.ts and the ONLY place in the Java core where providers are
- * listed. {@link Providers#make}, {@link #makeDns}, {@link Catalog#fetchSizes}, the DNS step ({@link DnsSetup}) and
+ * listed. {@link Providers#make}, {@link #makeDns}, {@link Catalog#fetchSizes}, the DNS step and
  * the Caddyfile ({@link CloudInit#caddyfile}) are derived from it.
  *
  * <p>The data part of an adapter (name, fields, regions, help texts) is not duplicated here: it comes from

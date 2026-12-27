@@ -6,35 +6,29 @@ import crypto from "node:crypto";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
-import dnsp from "node:dns/promises";
 import { fileURLToPath } from "node:url";
 import Fastify, { type FastifyReply, type FastifyRequest } from "fastify";
 import cookie from "@fastify/cookie";
 import fastifyStatic from "@fastify/static";
 import { taalBerichten, vertaalPagina } from "../taal/berichten.js";
 import { taalSchermen, taalVan } from "../taal/index.js";
-import nodemailer from "nodemailer";
 import { request } from "../verkeer.js";
 import { Vault, type AdminConfig } from "./vault.js";
 import * as catalog from "./catalog.js";
 import { gedeeld } from "./routes/index.js";
-import type { Routes } from "./routes/basis.js";
+import { checklist, koppelaar, normalizeDomain, opslagAanbod } from "./koppelen.js";
+import type { Kluis, Routes } from "./routes/basis.js";
 import { keyCheckCode, keyGroups } from "./routes/sleutel.js";
-import { fetchSizes, pickSize, buildPresets, type SizeOption, type ServerOffer, type StoreOffer, type DnsOffer } from "./catalog.js";
+import type { ServerOffer, StoreOffer, DnsOffer } from "./catalog.js";
 import { DEFAULT_POLICY, keysFor, type Placement } from "../cluster/config.js";
 import { randomKeyHex } from "../cluster/crypto.js";
 import { hashPassword } from "../auth.js";
-import { makeProvider } from "../cluster/providers.js";
-import { getAdapter, isSecretField } from "../cluster/adapters.js";
-import { checkStorage, genericServersCheck, row, type KeyCheck } from "../cluster/adapters/check.js";
-import { dnsFields } from "../cluster/dns.js";
-import { makeStore, S3Store, type StoreConfig } from "../cluster/stores.js";
+import { makeStore, type StoreConfig } from "../cluster/stores.js";
 import { restoreFromAny, restoreFromStore } from "../cluster/backup.js";
 import { rpc } from "../cluster/transport.js";
 import * as extras from "./extras.js";
-import { heeftHulp, hulpBestellen, hulpStand } from "./hulp.js";
+import { hulpBestellen, hulpStand } from "./hulp.js";
 import * as aanbieder from "./aanbieder.js";
-import * as aanStand from "./aanbieder-stand.js";
 import * as overstap from "./overstap.js";
 import * as nodig from "./benodigdheden.js";
 import * as gratis from "./gratis.js";
@@ -44,7 +38,7 @@ import { zonelimiet } from "./zonelimiet.js";
 import * as wachtwoorden from "./wachtwoorden.js";
 import { findAdminConfig } from "../cluster/admin.js";
 import { consoleSettings } from "../cluster/admin.js";
-import { clusterStatus, findLeader, prepareStore, probeCluster, provisionFirstNode, readManifest, saveAdminCopy, sendJob, adminProof, pushAdminConfig } from "../cluster/admin.js";
+import { clusterStatus, findLeader, probeCluster, provisionFirstNode, readManifest, saveAdminCopy, adminProof, pushAdminConfig } from "../cluster/admin.js";
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const LOCAL = process.env.EIGEN_CONSOLE_LOCAL === "1";
@@ -53,15 +47,9 @@ const vault = new Vault(process.env.EIGEN_VAULT ?? path.join(os.homedir(), ".eig
 // Alle aanbieders komen uit de registry (src/cluster/adapters.ts); de testaanbieder "local" alleen met EIGEN_CONSOLE_LOCAL=1.
 const serverOffers = (): ServerOffer[] => catalog.serverOffers(LOCAL);
 const dnsOffers = (): DnsOffer[] => catalog.dnsOffers(LOCAL);
-// Alleen voor tests: alle S3-opslag naar één nepserver (EIGEN_TEST_S3).
-const TEST_S3 = process.env.EIGEN_TEST_S3;
-const baseStores = () => {
-  const list = catalog.storeOffers(LOCAL);
-  return TEST_S3 ? list.map((o) => ({ ...o, regions: o.regions.map((r) => ({ ...r, endpoint: r.endpoint ? TEST_S3 : r.endpoint })) })) : list;
-};
 const storeOffers = (): StoreOffer[] => LOCAL
-  ? [...baseStores(), { id: "localfs", name: "Map op deze computer (test)", owner: "Jijzelf", regions: [{ id: "nl", label: "Lokaal", country: "NL", endpoint: "" }], help: "", signupUrl: "" }]
-  : baseStores();
+  ? [...opslagAanbod(true), { id: "localfs", name: "Map op deze computer (test)", owner: "Jijzelf", regions: [{ id: "nl", label: "Lokaal", country: "NL", endpoint: "" }], help: "", signupUrl: "" }]
+  : opslagAanbod();
 
 // ───────── Sessie ─────────
 
@@ -109,6 +97,14 @@ const save = () => {
     void aanbieder.saveDienstCopy(c).catch(() => {});
   }
 };
+
+/** De open kluis voor alles wat ook in de app draait (routes/). */
+const kluis: Kluis = {
+  cfg, save, launch: () => launch, appUrl, storeOffers, serverOffers, dnsOffers,
+  ...(LOCAL ? { testmap: path.dirname(vault.file) } : {}),
+  wis: () => { vault.destroy(); session = null; },
+};
+const { addStore, linkProvider, choosePreset } = koppelaar(kluis);
 
 // ───────── Hulpjes ─────────
 
@@ -172,95 +168,6 @@ function adminPolicy(placement: Placement[]) {
   return { ...DEFAULT_POLICY, placement };
 }
 
-// ───────── Gedeelde stappen (ook gebruikt door de dienst-koppeling) ─────────
-
-type StoreInput = { offer: string; region: string; endpoint?: string; accessKey?: string; secretKey?: string; bucket?: string; purpose: "replica" | "backup"; dir?: string };
-
-/**
- * Opslag koppelen: bucket aanmaken en instellen (versiebeheer, onveranderbaar), en bij succes bewaren.
- * Met een andere configuratie t (overstappen: de nieuwe plek) komt hij daarin en wordt de kluis niet bewaard.
- */
-async function addStore(b: StoreInput, t: AdminConfig = cfg()) {
-  const offer = storeOffers().find((o) => o.id === b.offer);
-  const region = offer?.regions.find((r) => r.id === b.region);
-  if (!offer || !region) throw new Error("Kies een aanbieder en locatie");
-  const name = `${offer.id}-${region.id}${b.purpose === "backup" ? "-backup" : ""}`;
-  const existing = t.stores.find((x) => x.name === name);
-  let store: StoreConfig;
-  if (offer.id === "localfs") {
-    store = { name, type: "fs", purpose: b.purpose, country: region.country, dir: b.dir || path.join(path.dirname(vault.file), "opslag", name) };
-  } else {
-    const endpoint = offer.customEndpoint ? b.endpoint : region.endpoint;
-    if (!endpoint || !/^https?:\/\//.test(endpoint)) throw new Error("Vul de endpoint-URL in (begint met https://)");
-    store = {
-      name, type: "s3", purpose: b.purpose, country: region.country, endpoint, region: region.id === "eigen" ? "us-east-1" : region.id,
-      // Zelfde plek opnieuw koppelen (bijv. de assistent nog eens doorlopen): dezelfde bucket houden.
-      bucket: b.bucket || (existing?.endpoint === endpoint ? existing?.bucket : undefined) || `${t.cluster}-${b.purpose === "backup" ? "backup" : "data"}-${crypto.randomBytes(3).toString("hex")}`,
-      accessKey: b.accessKey || existing?.accessKey, secretKey: b.secretKey || existing?.secretKey,
-    };
-    if (!store.accessKey || !store.secretKey) throw new Error("Vul de toegangssleutel en geheime sleutel in");
-  }
-  const steps = await prepareStore(store);
-  const ok = steps.every((x) => x.ok || /Versiebeheer|Onveranderbaar/.test(x.label));
-  if (ok) {
-    t.stores = [...t.stores.filter((x) => x.name !== name), store];
-    if (t === cfg()) save();
-  }
-  return { ok, steps, name };
-}
-
-/** Inloggegevens voor servers: wat bewaard is, met wat nu is ingevuld eroverheen (gemaskeerde "••…" tellen niet). */
-function providerFields(id: string, fieldsIn: Record<string, string>, t: AdminConfig = cfg()) {
-  const fields = { ...(t.providers[id] ?? {}) };
-  for (const [k, v] of Object.entries(fieldsIn ?? {})) if (typeof v === "string" && v && !v.startsWith("••")) fields[k] = v.trim();
-  if (id === "local" && !fields.baseDir) fields.baseDir = path.join(path.dirname(vault.file), "servers");
-  return fields;
-}
-
-/** Aanbieder van servers koppelen: inloggen controleren en de live formaten en prijzen per regio ophalen. */
-async function linkProvider(id: string, fieldsIn: Record<string, string>, t: AdminConfig = cfg()) {
-  const offer = serverOffers().find((o) => o.id === id);
-  if (!offer) throw new Error("Onbekende aanbieder");
-  const fields = providerFields(offer.id, fieldsIn, t);
-  try {
-    await makeProvider(offer.id, fields).list(t.cluster);
-  } catch (e) {
-    throw new Error(`Inloggen bij ${offer.name} lukt niet: ${(e as Error).message.replace(/https?:\/\/\S+/, "").slice(0, 160)}`);
-  }
-  const regions: { region: string; data?: SizeOption; witness?: SizeOption; error?: string }[] = [];
-  await Promise.all(offer.regions.map(async (r) => {
-    try {
-      const sizes = await fetchSizes(offer.id, fields, r.id);
-      regions.push({ region: r.id, data: pickSize(sizes, "data"), witness: pickSize(sizes, "witness") });
-    } catch (e) {
-      regions.push({ region: r.id, error: (e as Error).message });
-    }
-  }));
-  regions.sort((a, b) => offer.regions.findIndex((r) => r.id === a.region) - offer.regions.findIndex((r) => r.id === b.region));
-  t.providers[offer.id] = fields;
-  const cat = (t.console.catalog ??= {});
-  cat[offer.id] = Object.fromEntries(regions.filter((r) => r.data).map((r) => [r.region, { data: r.data, witness: r.witness }]));
-  if (t === cfg()) save();
-  return { ok: true, regions };
-}
-
-/** Verspreiding kiezen; extra plekken als reserve voor zelfherstel (lagere voorkeur). */
-function choosePreset(id: string, t: AdminConfig = cfg()) {
-  const cat = t.console.catalog ?? {};
-  const available = serverOffers().flatMap((o) => o.regions.filter((r) => cat[o.id]?.[r.id]).map((r) => ({ provider: o.id, region: r, ...cat[o.id][r.id] })));
-  const p = buildPresets(available).find((x) => x.id === id);
-  if (!p || !p.placement.length) throw new Error(p?.missing ?? "Onbekende keuze");
-  const reserve: Placement[] = available.flatMap((a) => [
-    ...(a.data ? [{ provider: a.provider, region: a.region.id, size: a.data.size, country: a.region.country, kind: "data" as const }] : []),
-    ...(a.witness ? [{ provider: a.provider, region: a.region.id, size: a.witness.size, country: a.region.country, kind: "witness" as const }] : []),
-  ]).filter((r) => id !== "nl" || r.country === "NL");
-  const seen = new Set<string>();
-  t.policy = { ...t.policy, placement: [...p.placement, ...reserve].filter((x) => { const k = `${x.kind}/${x.provider}/${x.region}`; if (seen.has(k)) return false; seen.add(k); return true; }) };
-  t.console.preset = p.id;
-  if (t === cfg()) save();
-  return p;
-}
-
 /**
  * Alleen voor tests (EIGEN_CONSOLE_LOCAL=1 en EIGEN_TEST_KIT_LOCAL=1): het pakket van een Dienst op deze computer
  * laten draaien (lokale "aanbieder" en opslag in een map per bestelling), zodat slapen, overstappen en wekken
@@ -279,101 +186,6 @@ function localKit(kit: extras.Kit, orderId: string): extras.Kit {
       { provider: "local", region: "hel", size: "local", country: "FI", kind: "witness" },
     ],
   };
-}
-
-/**
- * DNS koppelen bij een aanbieder met DNS uit de registry (deSEC, Hetzner, Scaleway, Exoscale, OVHcloud, …) of
- * handmatig. Inloggegevens: de sleutel van dezelfde aanbieder bij Servers, daarover wat eerder voor DNS gekoppeld
- * was, daarover wat de gebruiker nu invult (gemaskeerde waarden "••…" tellen niet).
- */
-async function configureDns(c: AdminConfig, mode: string, tokenIn?: string, fieldsIn?: Record<string, string>) {
-  const d = c.domain!;
-  if (mode === "manual") {
-    c.dns = [];
-    c.console.dnsMode = "manual";
-    save();
-    return { ok: true, ns: null, delegated: null };
-  }
-  const a = dnsAdapter(mode);
-  const want = a.dns!.fields ?? a.fields;
-  const fields = dnsFieldsFor(c, mode, { ...(fieldsIn ?? {}), ...(tokenIn ? { token: tokenIn } : {}) });
-  const missing = want.filter((f) => !f.optional && !fields[f.key]);
-  if (missing.length) throw new Error(missing.length === 1 && missing[0].key === "token" ? "Vul je API-token in" : `Vul in: ${missing.map((f) => f.label).join(", ")}`);
-  const { nameservers: ns } = await a.dns!.connect(fields, d);
-  const { token, ...rest } = fields;
-  c.dns = [{ type: mode, name: mode, ...(token ? { token } : {}), zone: d, ...(Object.keys(rest).length ? { fields: rest } : {}) }];
-  c.console.dnsMode = mode;
-  c.console.nameservers = ns;
-  save();
-  // dedyn.io-namen staan meteen goed: deSEC beheert dedyn.io zelf.
-  return { ok: true, ns, delegated: d.endsWith(".dedyn.io") ? true : await delegated(d, ns) };
-}
-
-function dnsAdapter(mode: string) {
-  const a = getAdapter(mode);
-  if (!a?.dns || (a.testOnly && !LOCAL)) throw new Error("Kies een DNS-aanbieder");
-  return a;
-}
-
-/** Inloggegevens voor DNS: sleutel van Servers, daarover de eerdere DNS-koppeling, daarover wat nu is ingevuld. */
-function dnsFieldsFor(c: AdminConfig, mode: string, given: Record<string, string>) {
-  const a = dnsAdapter(mode);
-  const want = a.dns!.fields ?? a.fields;
-  const prev = c.dns.find((x) => x.type === mode);
-  const fields: Record<string, string> = {};
-  const linked = c.providers[mode] ?? {};
-  for (const f of want) if (linked[f.key]) fields[f.key] = linked[f.key];
-  if (prev) Object.assign(fields, Object.fromEntries(Object.entries(dnsFields(prev)).filter(([k]) => k !== "api")));
-  for (const [k, v] of Object.entries(given)) if (typeof v === "string" && v.trim() && !v.startsWith("••") && want.some((f) => f.key === k)) fields[k] = v.trim();
-  return fields;
-}
-
-/**
- * "Sleutels controleren" (POST /api/check): alleen lezende verzoeken bij de aanbieder, nooit iets maken of wijzigen.
- * kind "servers" of "dns": id = aanbieder; "storage": id = naam van een gekoppelde opslag. Velden die niet worden
- * meegegeven komen uit de kluis. Bij Scaleway zoekt de console de toegangssleutel (SCW…) bij de opslag met dezelfde
- * geheime sleutel; daarmee zijn de rechten na te gaan.
- */
-async function keyChecks(c: AdminConfig, b: { kind?: string; id?: string; fields?: Record<string, string> }): Promise<KeyCheck[]> {
-  const given = b.fields ?? {};
-  const withAccessKey = (f: Record<string, string>) => {
-    const st = f.secretKey && !f.accessKey ? c.stores.find((x) => x.secretKey === f.secretKey && x.accessKey) : undefined;
-    return st ? { ...f, accessKey: st.accessKey! } : f;
-  };
-  if (b.kind === "servers") {
-    const a = getAdapter(b.id ?? "");
-    if (!a?.servers || !serverOffers().some((o) => o.id === a.id)) throw new Error("Onbekende aanbieder");
-    const f = withAccessKey(providerFields(a.id, given, c));
-    return a.servers.check ? a.servers.check(f) : genericServersCheck(a, f, c.cluster);
-  }
-  if (b.kind === "dns") {
-    const a = dnsAdapter(b.id ?? "");
-    const f = withAccessKey(dnsFieldsFor(c, a.id, given));
-    return a.dns!.check ? a.dns!.check(f, c.domain ?? "") : [row("login", "Inloggen lukt", null, "Deze aanbieder kan de console nog niet controleren")];
-  }
-  if (b.kind === "storage") {
-    const st = c.stores.find((x) => x.name === b.id);
-    if (!st) throw new Error("Onbekende opslag");
-    if (st.type !== "s3") throw new Error("Deze opslag is een map op deze computer; daar horen geen sleutels bij");
-    const keys = Object.fromEntries(["accessKey", "secretKey"].filter((k) => typeof given[k] === "string" && given[k].trim() && !given[k].startsWith("••")).map((k) => [k, given[k].trim()]));
-    return checkStorage({ ...st, ...keys });
-  }
-  throw new Error("Kies servers, dns of storage");
-}
-
-/** Na een mislukte koppeling: het lijstje erbij (als het controleren zelf lukt). */
-const checksAfter = (b: Parameters<typeof keyChecks>[1]) => keyChecks(cfg(), b).then((checks) => ({ checks }), () => ({}));
-
-/** "vanes.nl" (eigen of te kopen domein) of "rene" → "rene.dedyn.io" (gratis). */
-function normalizeDomain(input: string | undefined, mode: string) {
-  let d = (input ?? "").trim().toLowerCase().replace(/^https?:\/\//, "").replace(/\/.*$/, "");
-  if (mode === "free") {
-    d = d.replace(/\.dedyn\.io$/, "");
-    if (!/^[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?$/.test(d)) throw new Error("Kies een naam met letters, cijfers en streepjes, zoals vanes");
-    return `${d}.dedyn.io`;
-  }
-  if (!/^[a-z0-9-]+(\.[a-z0-9-]+)+$/.test(d)) throw new Error(mode === "sub" ? "Kies eerst een vrije naam" : "Vul een domeinnaam in, zoals vanes.nl");
-  return d;
 }
 
 /** `bewaarWachtwoord`: het scherm maakte het inlogwachtwoord zelf; de kluis bewaart het (later op te vragen bij Wachtwoorden). */
@@ -562,153 +374,12 @@ export async function buildConsole() {
   app.register(async (s) => {
     s.addHook("preHandler", requireUnlocked);
 
-    gedeeld(s as unknown as Routes, { cfg, save, launch: () => launch, appUrl, storeOffers });
+    gedeeld(s as unknown as Routes, kluis);
     s.post("/api/lock", async () => { vault.lock(); session = null; return { ok: true }; });
     s.get("/api/recovery-sheet", async (req, reply) => {
       const c = cfg();
       reply.header("content-type", "text/html; charset=utf-8");
       return vertaalPagina(taalVan(req), recoverySheet(c, keyGroups(c), keyCheckCode(c)));
-    });
-
-    // ── Opslag ──
-    s.post<{ Body: StoreInput }>("/api/stores", async (req, reply) => {
-      try { return await addStore(req.body ?? ({} as StoreInput)); } catch (e) { return reply.code(400).send({ error: (e as Error).message }); }
-    });
-    s.delete<{ Params: { name: string } }>("/api/stores/:name", async (req) => {
-      cfg().stores = cfg().stores.filter((x) => x.name !== req.params.name);
-      save();
-      return { ok: true };
-    });
-
-    // ── Servers ──
-    s.post<{ Body: { id: string; fields: Record<string, string> } }>("/api/providers", async (req, reply) => {
-      try { return await linkProvider(req.body.id, req.body.fields ?? {}); } catch (e) {
-        const extra = /^Inloggen bij /.test((e as Error).message) ? await checksAfter({ kind: "servers", id: req.body.id, fields: req.body.fields }) : {};
-        return reply.code(400).send({ error: (e as Error).message, ...extra });
-      }
-    });
-    s.delete<{ Params: { id: string } }>("/api/providers/:id", async (req) => {
-      delete cfg().providers[req.params.id];
-      delete cfg().console.catalog?.[req.params.id];
-      save();
-      return { ok: true };
-    });
-
-    s.get("/api/presets", async () => {
-      const cat = cfg().console.catalog ?? {};
-      const available = serverOffers().flatMap((o) => o.regions.filter((r) => cat[o.id]?.[r.id]).map((r) => ({ provider: o.id, region: r, ...cat[o.id][r.id] })));
-      return { presets: buildPresets(available), chosen: cfg().console.preset ?? null };
-    });
-    s.post<{ Body: { id: string } }>("/api/presets/choose", async (req, reply) => {
-      try { return { ok: true, preset: choosePreset(req.body.id) }; } catch (e) { return reply.code(400).send({ error: (e as Error).message }); }
-    });
-
-    // ── Eén sleutel bij Scaleway: de console regelt opslag, servers en mail ──
-    s.post<{ Body: { accessKey?: string; secretKey?: string; projectId?: string } }>("/api/quick/scaleway", async (req, reply) => {
-      const c = cfg();
-      const steps: { label: string; ok: boolean; detail?: string }[] = [];
-      try {
-        const { accessKey, secretKey } = extras.scwKeys(req.body ?? {});
-        const projectId = await extras.scwProject(accessKey, secretKey, req.body?.projectId);
-        steps.push({ label: "Sleutel werkt", ok: true });
-        const linked = await linkProvider("scaleway", { secretKey, projectId });
-        const priced = linked.regions.filter((r) => r.data);
-        if (!priced.length) throw new Error(`Scaleway gaf geen serverprijzen: ${linked.regions.map((r) => r.error).filter(Boolean)[0] ?? "onbekend"}`);
-        steps.push({ label: "Servers en prijzen opgehaald", ok: true });
-        for (const [region, purpose, label] of [["nl-ams", "replica", "Opslag in Amsterdam"], ["fr-par", "backup", "Back-up in Parijs, 30 dagen niet te wissen"]] as const) {
-          const r = await addStore({ offer: "scaleway", region, accessKey, secretKey, purpose });
-          if (!r.ok) throw new Error(`${label}: ${r.steps.filter((x) => !x.ok).map((x) => x.label + (x.detail ? ` (${x.detail})` : "")).join(", ")}`);
-          steps.push({ label, ok: true });
-        }
-        const preset = choosePreset("nl");
-        steps.push({ label: `Servers: ${preset.title}`, ok: true, detail: preset.monthly != null ? `ongeveer € ${preset.monthly.toFixed(2).replace(".", ",")} per maand bij Scaleway, plus een paar euro voor opslag` : undefined });
-        try {
-          const m = await extras.scwMail(c, secretKey, projectId);
-          steps.push({ label: "Mail versturen via Scaleway", ok: true, detail: m.detail });
-        } catch (e) {
-          steps.push({ label: "Mail versturen via Scaleway", ok: false, detail: `${(e as Error).message}. Je kunt dit later bij Mail regelen; je cloud werkt ook zonder.` });
-        }
-        c.console.quick = "scaleway";
-        c.console.preset = preset.id;
-        save();
-        return { ok: true, steps, monthly: preset.monthly };
-      } catch (e) {
-        save();
-        return reply.code(400).send({ error: (e as Error).message, steps });
-      }
-    });
-    /** Terug naar "zelf per onderdeel": de één-sleutel-markering eraf (gekoppelde dingen blijven staan). */
-    s.post("/api/quick/off", async () => { delete cfg().console.quick; save(); return { ok: true }; });
-
-    // ── Opnieuw beginnen (alleen vóór de start) ──
-    s.post<{ Body: { cleanup?: boolean } }>("/api/setup/reset", async (req, reply) => {
-      const c = cfg();
-      if (c.console.done || c.console.firstLaunch) return reply.code(409).send({ error: "Je cloud is al gestart. Opnieuw beginnen kan dan niet meer vanuit de assistent." });
-      const dienst = (c.console as { aanbieder?: aanStand.AanbiederState }).aanbieder;
-      if (dienst?.server || dienst?.removed || dienst?.backup?.bucket) return reply.code(409).send({ error: "In deze kluis staat ook je Eigen Cloud Dienst. Wissen kan niet: dan ben je de sleutel van je Dienst kwijt." });
-      const done: string[] = [], left: string[] = [];
-      if (req.body?.cleanup) {
-        for (const st of c.stores) {
-          if (st.type !== "s3") continue;
-          const why = await (makeStore(st) as S3Store).destroyBucket().catch((e: Error) => e.message);
-          if (why) left.push(`${st.bucket}: ${why}`); else done.push(`Bucket ${st.bucket} verwijderd`);
-        }
-        try { const r = await extras.scwRevokeMail(c); if (r) done.push(r); } catch (e) { left.push(`Maildomein: ${(e as Error).message}`); }
-      }
-      vault.destroy();
-      session = null;
-      return { ok: true, done, left };
-    });
-
-    // ── DNS ──
-    s.post<{ Body: { mode: string; token?: string; fields?: Record<string, string> } }>("/api/dns", async (req, reply) => {
-      try { return await configureDns(cfg(), req.body.mode, req.body.token, req.body.fields); } catch (e) {
-        const a = getAdapter(req.body.mode);
-        const extra = a?.dns && !/^Vul /.test((e as Error).message) ? await checksAfter({ kind: "dns", id: req.body.mode, fields: { ...(req.body.fields ?? {}), ...(req.body.token ? { token: req.body.token } : {}) } }) : {};
-        return reply.code(400).send({ error: (e as Error).message, ...extra });
-      }
-    });
-
-    // ── Sleutels controleren (alleen lezen) ──
-    s.post<{ Body: { kind?: string; id?: string; fields?: Record<string, string> } }>("/api/check", async (req, reply) => {
-      try { return { checks: await keyChecks(cfg(), req.body ?? {}) }; } catch (e) { return reply.code(400).send({ error: (e as Error).message }); }
-    });
-    s.get("/api/dns/check", async () => {
-      const c = cfg();
-      return { ns: c.console.nameservers ?? null, delegated: c.console.nameservers ? await delegated(c.domain!, c.console.nameservers) : null, current: await dnsp.resolveNs(c.domain!).catch(() => []) };
-    });
-
-    // ── Domein wijzigen (vóór de start) ──
-    s.post<{ Body: { domain: string; domainMode: "own" | "free" | "buy" | "sub"; mailbox?: string } }>("/api/setup/domain", async (req, reply) => {
-      const c = cfg();
-      if (c.console.done) return reply.code(409).send({ error: "Je cloud draait al; het domein wijzigen kan dan niet meer hier" });
-      const before = c.domain;
-      try { extras.changeDomain(c, normalizeDomain(req.body.domain, req.body.domainMode), req.body.domainMode, req.body.mailbox); } catch (e) { return reply.code(400).send({ error: (e as Error).message }); }
-      // Mail via Scaleway hoort bij het domein: bij een ander domein opnieuw aanmelden.
-      if (c.console.quick && c.domain !== before && c.providers.scaleway?.secretKey && c.providers.scaleway.projectId) {
-        await extras.scwRevokeMail(c).catch(() => null);
-        delete c.console.temDomainId;
-        await extras.scwMail(c, c.providers.scaleway.secretKey, c.providers.scaleway.projectId).catch(() => { c.console.mailRelay = ""; c.console.extraDns = []; });
-      }
-      save();
-      return { ok: true, domain: c.domain };
-    });
-
-    // ── Gratis DNS: deSEC-account vanuit de console ──
-    s.post("/api/desec/captcha", async (_req, reply) => {
-      try { return await extras.desecCaptcha(); } catch (e) { return reply.code(502).send({ error: (e as Error).message }); }
-    });
-    s.post<{ Body: { captchaId: string; solution: string; email?: string } }>("/api/desec/register", async (req, reply) => {
-      try { const r = await extras.desecRegister(cfg(), req.body); save(); return r; } catch (e) { return reply.code(400).send({ error: (e as Error).message }); }
-    });
-    s.post("/api/desec/finish", async (_req, reply) => {
-      const c = cfg();
-      try {
-        const token = await extras.desecFinish(c);
-        if (!token) return { pending: true, email: c.console.desec?.email };
-        save();
-        return await configureDns(c, "desec", token);
-      } catch (e) { save(); return reply.code(400).send({ error: (e as Error).message }); }
     });
 
     // ── Eigen Cloud Dienst ──
@@ -980,36 +651,7 @@ export async function buildConsole() {
       return { ok: true, step: c.console.step };
     });
 
-    // ── Mail ──
-    s.post<{ Body: { relay: { host: string; port: number; user?: string; password?: string; secure: boolean } | null; spfExtra?: string; sendTest?: boolean } }>("/api/mail", async (req, reply) => {
-      const c = cfg();
-      c.console.spfExtra = (req.body.spfExtra ?? "").trim();
-      if (!req.body.relay) {
-        c.console.mailRelay = "";
-        save();
-        return { ok: true, tested: false };
-      }
-      const r = req.body.relay;
-      let pass = r.password;
-      if (!pass && c.console.mailRelay) { try { pass = decodeURIComponent(new URL(c.console.mailRelay).password); } catch { /* */ } }
-      const url = `${r.secure ? "smtps" : "smtp"}://${r.user ? `${encodeURIComponent(r.user)}:${encodeURIComponent(pass ?? "")}@` : ""}${r.host}:${r.port}`;
-      try {
-        const t = nodemailer.createTransport(url, { connectionTimeout: 10_000 } as never);
-        await t.verify();
-        if (req.body.sendTest && c.console.alertEmail) {
-          await t.sendMail({ from: c.appEnv.MAIL_FROM, to: c.console.alertEmail, subject: "Test vanuit je Eigen Cloud-beheerconsole", text: "De verbinding met je mail-relay werkt." });
-        }
-      } catch (e) {
-        return reply.code(400).send({ error: `Verbinden met ${r.host} lukt niet: ${(e as Error).message}` });
-      }
-      c.console.mailRelay = url;
-      save();
-      return { ok: true, tested: !!req.body.sendTest };
-    });
-
     // ── Starten ──
-    s.get("/api/checklist", async () => checklist(cfg()));
-
     s.post("/api/launch", async (req, reply) => {
       const c = cfg();
       const missing = checklist(c).filter((x) => x.required && !x.ok);
@@ -1112,24 +754,6 @@ async function startLaunch(c: AdminConfig, first: { provider: string; region: st
     launch.done = true;
     throw e;
   }
-}
-
-async function delegated(domain: string, ns: string[]) {
-  const cur = (await dnsp.resolveNs(domain).catch(() => [] as string[])).map((x) => x.toLowerCase().replace(/\.$/, ""));
-  return ns.every((n) => cur.includes(n.toLowerCase()));
-}
-
-function checklist(c: AdminConfig) {
-  const countries = new Set(c.stores.map((s) => s.country));
-  return [
-    { id: "sleutel", label: "Herstelsleutel bewaard", ok: c.console.keyConfirmed, required: !c.console.keyCheckLater || !!c.console.keyConfirmed },
-    { id: "opslag", label: "Opslag gekoppeld", ok: c.stores.some((s) => s.purpose === "replica"), required: true },
-    { id: "opslag-spreiding", label: "Back-up op een tweede plek, in een ander land", ok: c.stores.length >= 2 && countries.size >= 2 && c.stores.some((s) => s.purpose === "backup"), required: false },
-    { id: "servers", label: "Serverplekken gekozen", ok: c.policy.placement.length > 0, required: true },
-    { id: "dns", label: "Domein gekoppeld", ok: !!c.console.dnsMode, required: false },
-    { id: "mail", label: "Uitgaande mail via een relay", ok: !!c.console.mailRelay, required: false },
-    { id: "meldingen", label: "Meldadres buiten je eigen domein", ok: !!c.console.alertEmail, required: false },
-  ];
 }
 
 function recoverySheet(c: AdminConfig, g: string[], check: string) {
