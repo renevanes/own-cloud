@@ -8,6 +8,8 @@ const buiten = (page: Page) => page.evaluate(`(async () => await ${meet})()`), L
 const foto = async (page: Page, n: string) => { if (process.env.KIJK) { await page.waitForTimeout(400); await page.screenshot({ path: `${process.env.KIJK}/bedrijf-${n}.png` }); } };
 const kort = async (page: Page) => { expect(await schermen(page)).toBeLessThanOrEqual(1.3); expect(await buiten(page)).toEqual([]); };
 const logIn = async (page: Page) => { await page.goto("/#instellingen/bedrijfover"); await page.locator("#password").fill("browser-test-password"); await page.locator("#loginForm button.primary").click(); await expect(page.locator("#app")).toBeVisible(); };
+/** Een venster dat dichtgaat doet een stap terug in de geschiedenis: wacht daarop voordat je zelf ergens heen gaat of opnieuw laadt. */
+const rust = (page: Page) => expect.poll(() => page.evaluate(() => history.state?.venster ?? null)).toBeNull();
 
 test("een heel bedrijf overzetten: akkoord van de beheerder, kiezen, ophalen en afronden", async ({ page, request }) => {
   const fouten: string[] = []; page.on("pageerror", (e) => fouten.push(e.message)); page.on("dialog", (d) => void d.accept());
@@ -36,8 +38,8 @@ test("een heel bedrijf overzetten: akkoord van de beheerder, kiezen, ophalen en 
   await verder("Alles is binnen"); await expect(scherm).toContainText("Hier staan nu 4 mails en 2 bestanden."); await foto(page, "binnen"); await kort(page);
   await scherm.locator("[data-open=mensen]").click(); await expect(lijst.filter({ hasText: "Jan" })).toContainText("2 mails"); await foto(page, "stand"); await dlg.locator("[data-sluit]").click();
 
-  // De eigenaar kwam zelf ook mee en ziet dat, net als ieder ander. Een venster dat dichtgaat doet een stap terug: eerst die afwachten.
-  await expect.poll(() => page.evaluate(() => history.state?.venster ?? null)).toBeNull();
+  // De eigenaar kwam zelf ook mee en ziet dat, net als ieder ander.
+  await rust(page);
   await page.goto("/#instellingen/overgezet"); const mijn = page.locator('.settings-sec[data-sec="overgezet"]'); await expect(mijn).toContainText("eva@bakkerij.test"); await expect(mijn).toContainText("1 mail"); await foto(page, "mijn"); await kort(page);
   await page.goto("/#instellingen/bedrijfover"); await klik("Afronden"); await verder("is overgezet: 3 mensen"); await foto(page, "klaar"); await kort(page); expect(fouten).toEqual([]);
 });
@@ -61,7 +63,7 @@ test("lange namen en alles wat mis kan gaan past, ook in het Engels", async ({ p
   await page.route("**/api/bedrijfover", (r) => r.fulfill({ json: { reden: null, via: { privacy: "https://aanbieder.test/privacy" }, rechten: ["User.Read.All", "GroupMember.Read.All", "Sites.Read.All"], domein: "basisscholengemeenschap.voorbeeld.test", stand: { naam: LANG, stand: "loopt", delen: { mail: true, agenda: true, contacten: true, taken: true, bestanden: true, vanaf: "2020-02-03" }, kan: { mail: true, agenda: true, contacten: false, taken: false, bestanden: true }, mist: ["contacten", "taken"], tot: Date.now() + 864e5, gelezen: 1, gemaakt: 1, gestart: 1, binnen: null, afronden: null, klaar: null, fout: "Microsoft weigert de toegang. Laat de beheerder nog een keer akkoord geven.", opnieuw: true, via: "dienst", mensen: { alle: 1234, mee: 1200, nieuw: 1, wacht: 12, bezig: 3, klaar: 1, mis: 12, mail: 1 }, schijven: { alle: 123, mee: 100, wacht: 1, bezig: 1, klaar: 0 }, mail: { hier: 1234567, nog: 7654321, mis: 123 }, bestanden: { hier: 1234567, nog: 7654321, mis: 0 } } } }));
   await logIn(page); const scherm = page.locator('.settings-sec[data-sec="bedrijfover"]'), dlg = page.locator("#bedrijfoverDlg"), past = () => dlg.evaluate((d) => d.scrollWidth <= d.clientWidth);
   for (const taal of ["nl", "en"]) {
-    await page.context().addCookies([{ name: "taal", value: taal, url: page.url() }]); await page.reload(); await expect(scherm.locator("[data-open=mensen]")).toBeVisible(); await foto(page, `mis-${taal}`); expect(await buiten(page)).toEqual([]);
+    await rust(page); await page.context().addCookies([{ name: "taal", value: taal, url: page.url() }]); await page.reload(); await expect(scherm.locator("[data-open=mensen]")).toBeVisible(); await foto(page, `mis-${taal}`); expect(await buiten(page)).toEqual([]);
     for (const wat of ["mensen", "schijven"]) { await scherm.locator(`[data-open=${wat}]`).click(); await expect(dlg.locator(".bedrijf-lijst > li").first()).toBeVisible(); await foto(page, `mis-${wat}-${taal}`); expect(await past()).toBe(true); await dlg.locator("[data-meer]").first().click(); await foto(page, `mis-${wat}-keuze-${taal}`); expect(await past()).toBe(true); await dlg.locator("[data-sluit]").click(); }
     await scherm.locator("[data-open=delen]").click(); await foto(page, `mis-delen-${taal}`); expect(await past()).toBe(true); await dlg.locator("[data-sluit]").click();
   }
