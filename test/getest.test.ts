@@ -1,0 +1,48 @@
+/** Een uitgave slaat een proef alleen over als precies dezelfde code hem bij het voorstel doorstond (scripts/getest.sh). */
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import fs from "node:fs";
+import os from "node:os";
+import path from "node:path";
+import { execFileSync } from "node:child_process";
+
+const SCRIPT = path.resolve("scripts/getest.sh");
+const map = fs.mkdtempSync(path.join(os.tmpdir(), "getest-"));
+const git = (...a: string[]) => execFileSync("git", ["-c", "user.name=t", "-c", "user.email=t@t", "-c", "commit.gpgsign=false", ...a], { cwd: map, encoding: "utf8" }).trim();
+const zet = (f: string, t: string) => { fs.mkdirSync(path.dirname(path.join(map, f)), { recursive: true }); fs.writeFileSync(path.join(map, f), t); git("add", "-A"); git("commit", "-qm", f); };
+const afdruk = () => execFileSync(SCRIPT, ["afdruk"], { cwd: map, encoding: "utf8" }).trim();
+/** Een nagemaakte gh: één samengevoegd voorstel, met deze vermeldingen erbij. */
+function nodig(vermeldingen: object[] | null) {
+  const bin = path.join(map, ".git", "bin"); fs.mkdirSync(bin, { recursive: true });
+  fs.writeFileSync(path.join(bin, "statussen.json"), JSON.stringify(vermeldingen));
+  fs.writeFileSync(path.join(bin, "gh"), `#!/usr/bin/env bash
+${vermeldingen ? "" : 'echo "{\\"message\\":\\"weg\\"}"; exit 1'}
+case "$2" in
+  */pulls) echo '[{"merged_at":"2026-12-27","head":{"sha":"${"a".repeat(40)}"}}]' | jq -r "$4" ;;
+  *) jq -r "$4" "${bin}/statussen.json" ;;
+esac
+`, { mode: 0o755 });
+  const uit = path.join(bin, "uit"); fs.rmSync(uit, { force: true });
+  execFileSync(SCRIPT, ["nodig"], { cwd: map, stdio: "pipe", env: { ...process.env, PATH: `${bin}:${process.env.PATH}`, GITHUB_REPOSITORY: "a/b", GITHUB_OUTPUT: uit } });
+  return Object.fromEntries(fs.readFileSync(uit, "utf8").trim().split("\n").map((r) => { const i = r.indexOf("="); return [r.slice(0, i), JSON.parse(r.slice(i + 1))]; }));
+}
+const goed = (proef: string, description: string, login = "github-actions[bot]", state = "success") => ({ context: `getest/${proef}`, description, state, creator: { login } });
+const ALLES = { node: ["lang", "kort"], browser: ["1", "2"], core: ["java"] };
+
+test("versienummer en beschreven wijzigingen tellen niet mee, al het andere wel", () => {
+  git("init", "-q"); zet("src/a.ts", "1"); zet("VERSION", "1"); zet("wijzigingen/x.txt", "x");
+  const eerst = afdruk();
+  zet("VERSION", "2"); zet("changelog.json", "[]"); fs.rmSync(path.join(map, "wijzigingen/x.txt")); git("add", "-A"); git("commit", "-qm", "Versie 2");
+  assert.equal(afdruk(), eerst);
+  zet("src/a.ts", "2");
+  assert.notEqual(afdruk(), eerst);
+});
+
+test("alleen wat met deze code slaagde wordt overgeslagen; bij twijfel alles", () => {
+  const nu = afdruk();
+  assert.deepEqual(nodig([goed("node-lang", nu), goed("browser-2", nu)]), { node: ["kort"], browser: ["1"], core: ["java"] });
+  assert.deepEqual(nodig(["node-lang", "node-kort", "browser-1", "browser-2", "core-java"].map((p) => goed(p, nu))), { node: [], browser: [], core: [] });
+  assert.deepEqual(nodig([goed("node-lang", "0".repeat(64)), goed("node-kort", nu, "iemand"), goed("core-java", nu, undefined, "failure")]), ALLES);
+  assert.deepEqual(nodig([]), ALLES);
+  assert.deepEqual(nodig(null), ALLES, "GitHub antwoordt niet");
+});

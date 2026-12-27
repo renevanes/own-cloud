@@ -33,6 +33,9 @@ jobs:
           fi
           python3 scripts/release.py check || true
   node:
+    permissions:
+      contents: read
+      statuses: write   # alleen om te onthouden dat deze code getest is
     # De tests die op echte servers wachten en al het andere, naast elkaar (scripts/testen.mjs).
     strategy:
       fail-fast: false
@@ -49,3 +52,8 @@ jobs:
       - run: npm run typecheck && npm run build
         if: matrix.groep == 'kort'
       - run: npm test -- ${{ matrix.groep }}
+      - name: Onthouden dat deze code de proef doorstond (scripts/getest.sh)
+        if: github.event.pull_request.head.repo.full_name == github.repository
+        continue-on-error: true   # lukt het niet, dan test de uitgave gewoon alles
+        env: { GH_TOKEN: "${{ github.token }}", VOORSTEL: "${{ github.event.pull_request.head.sha }}" }
+        run: scripts/getest.sh onthoud node-${{ matrix.groep }}

@@ -1,5 +1,5 @@
 # De webapp in een echte browser. Niet bij een voorstel dat er niets aan kan veranderen.
-# Bij twijfel draait hij wel: alleen wat hieronder staat telt niet mee. Voor elke uitgave draait alles (ci.yml).
+# Bij twijfel draait hij wel: alleen wat hieronder staat telt niet mee. Een uitgave test alles wat nog niet precies zo getest is (ci.yml).
 name: Webapp controleren
 on:
   pull_request:
@@ -23,6 +23,9 @@ concurrency:
   cancel-in-progress: true
 jobs:
   browser:
+    permissions:
+      contents: read
+      statuses: write   # alleen om te onthouden dat deze code getest is
     # Twee delen naast elkaar, en binnen elk deel twee proeven tegelijk met elk een eigen server (playwright.config.ts).
     strategy:
       fail-fast: false
@@ -38,6 +41,11 @@ jobs:
       - run: node scripts/face-models.mjs
       - run: npx playwright install --with-deps chromium
       - run: npm run test:browser -- --shard=${{ matrix.deel }}/2
+      - name: Onthouden dat deze code de proef doorstond (scripts/getest.sh)
+        if: github.event.pull_request.head.repo.full_name == github.repository
+        continue-on-error: true   # lukt het niet, dan test de uitgave gewoon alles
+        env: { GH_TOKEN: "${{ github.token }}", VOORSTEL: "${{ github.event.pull_request.head.sha }}" }
+        run: scripts/getest.sh onthoud browser-${{ matrix.deel }}
       # Wat er op het scherm stond toen een browsertest misging.
       - run: find test-results -name '*.md' -exec cat {} +
         if: failure()
