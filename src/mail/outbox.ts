@@ -18,6 +18,7 @@ import { formatAddress } from "./adressen.js";
 import { mailInput, object, string } from "../apiContract.js";
 import { checkRevision, revisionTag } from "../security/preconditions.js";
 import { magMailen } from "../gezin/kinderen.js";
+import { magGroepenMailen } from "../groepen/post.js";
 
 type Outbox = { id: string; user_id: number; mail: string; raw_path: string; status: string; created: number; updated: number; attempts: number; error: string | null; sent_id: number | null; next_attempt: number };
 type Delivery = { address: string; status: string; attempts: number; error: string | null };
@@ -44,7 +45,7 @@ export async function enqueuePrepared(raw: Buffer, summary: { from: string; to: 
   const recipients = [...new Set(rcpts.map(address))];
   if (!recipients.length || recipients.length > 100) throw Object.assign(new Error("Kies tussen 1 en 100 ontvangers"), { statusCode: 400 });
   if (raw.length > config.maxMessageBytes) throw Object.assign(new Error("Bericht is te groot"), { statusCode: 413 });
-  magMailen(summary.by ?? userId, recipients);
+  magMailen(summary.by ?? userId, recipients); magGroepenMailen(summary.by ?? userId, recipients);
   let outside = 0;
   for (const recipient of recipients) if (!(await isLocalRecipient(recipient))) outside++;
   if (outside) assertMailOut();

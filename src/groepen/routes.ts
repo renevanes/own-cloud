@@ -15,6 +15,7 @@ import { omgevingen, plaatsNieuw } from "../omgevingen/index.js";
 import { alleGroepen, beheertGroep, groep, groepenVan, isGroepslid, ledenVan, type Groep } from "./index.js";
 import { getFile } from "../bestanden/basis.js";
 import type { SharedKind } from "../delen/toegang.js";
+import { HOE, NIEUW, VAN, magNaarGroep, postDicht, postVan, zetPost, type Post } from "./post.js";
 
 export const GROEPEN_FEATURE = "groepen-v1";
 const MAX_GROEPEN = 100, SOORTEN = ["groep", "gezin", "team"] as const, DELEN = ["file", "calendar", "tasklist", "album"] as const;
@@ -68,6 +69,7 @@ export function groepRoutes(app: FastifyInstance) {
   const toon = (g: Groep, me: number) => ({
     id: g.id, naam: g.naam, soort: g.soort, adres: g.adres && `${g.adres}@${mailDomain()}`, lid: isGroepslid(g.id, me), beheer: beheertGroep(g.id, me), open: isOpen(g.id),
     leden: ledenVan(g.id).map((l) => ({ ...l, naam: getUser(l.id)?.name ?? "Onbekend" })), delen: eigenVan(g.id),
+    post: g.adres ? { ...postVan(g.id), mailen: magNaarGroep(g.id, me) } : null,
   });
   const stand = (me: number) => {
     const eigenaar = me === OWNER_ID, groepen = (eigenaar ? alleGroepen() : groepenVan(me)).map((g) => toon(g, me));
@@ -82,14 +84,15 @@ export function groepRoutes(app: FastifyInstance) {
     if (recht === "lid" ? !isGroepslid(id, me) : !beheertGroep(id, me)) throw fail(recht === "lid" ? "Alleen wie in de groep zit kan dit" : "Alleen een beheerder van de groep kan dit", 403);
     return g;
   };
+  const post = object({ hoe: { type: "string", enum: HOE }, van: { type: "string", enum: VAN } });
   const leden = { ...list(object({ id: integer(1), beheer: { type: "boolean" } }, ["id"]), 200) }, delen = list({ type: "string", enum: DELEN }, DELEN.length);
 
   app.get("/api/groepen", async (req) => stand(uid(req)));
 
-  app.post<{ Body: { naam: string; soort?: string; adres?: string; leden: Lid[]; delen?: Deel[] } }>("/api/groepen", {
-    preHandler: requireOwner, schema: { body: object({ naam: string(60), soort: { type: "string", enum: SOORTEN }, adres: string(320), leden, delen }, ["naam", "leden"]) },
+  app.post<{ Body: { naam: string; soort?: string; adres?: string; leden: Lid[]; delen?: Deel[]; post?: Partial<Post> } }>("/api/groepen", {
+    preHandler: requireOwner, schema: { body: object({ naam: string(60), soort: { type: "string", enum: SOORTEN }, adres: string(320), leden, delen, post }, ["naam", "leden"]) },
   }, async (req) => {
-    const b = req.body, dicht = groepenBlocked(), naam = geldigeNaam(b.naam), wie = geldigeLeden(b.leden), adres = b.adres?.trim() ? geldigAdres(b.adres) : null;
+    const b = req.body, dicht = groepenBlocked() ?? (b.adres?.trim() ? postDicht() : null), naam = geldigeNaam(b.naam), wie = geldigeLeden(b.leden), adres = b.adres?.trim() ? geldigAdres(b.adres) : null;
     if (dicht) throw fail(dicht, 409);
     if (alleGroepen().length >= MAX_GROEPEN) throw fail(`Je kunt hooguit ${MAX_GROEPEN} groepen maken`);
     const id = db.transaction(() => {
@@ -98,6 +101,7 @@ export function groepRoutes(app: FastifyInstance) {
       db.prepare("INSERT INTO postvakken (user_id, kind, created) VALUES (?,?,?)").run(nieuw, adres ? "adres" : "groep", nu);
       db.prepare("INSERT INTO groepen (user_id, soort, created) VALUES (?,?,?)").run(nieuw, b.soort ?? "groep", nu);
       zetGroepsleden(nieuw, wie);
+      if (adres) zetPost(nieuw, b.post ?? {}, NIEUW);
       zetDelen(nieuw, b.delen ?? []);
       return nieuw;
     })();
@@ -106,13 +110,16 @@ export function groepRoutes(app: FastifyInstance) {
     return { id, ...stand(uid(req)) };
   });
 
-  /** Alleen wat je meestuurt verandert. `delen` maakt iets erbij; weghalen kan alleen met de hele groep. Een adres geeft alleen de eigenaar. */
-  app.patch<{ Params: { id: string }; Body: { naam?: string; soort?: string; adres?: string; leden?: Lid[]; delen?: Deel[]; open?: boolean } }>("/api/groepen/:id", {
-    schema: { body: object({ open: { type: "boolean" }, naam: string(60), soort: { type: "string", enum: SOORTEN }, adres: string(320), leden, delen }) },
+  /** Alleen wat je meestuurt verandert. `delen` maakt iets erbij; weghalen kan alleen met de hele groep. Een adres geeft alleen de eigenaar, en alleen die zet het open voor mail van buiten. */
+  app.patch<{ Params: { id: string }; Body: { naam?: string; soort?: string; adres?: string; leden?: Lid[]; delen?: Deel[]; open?: boolean; post?: Partial<Post> } }>("/api/groepen/:id", {
+    schema: { body: object({ open: { type: "boolean" }, naam: string(60), soort: { type: "string", enum: SOORTEN }, adres: string(320), leden, delen, post }) },
   }, async (req) => {
     const g = zoek(req, "beheer"), b = req.body, me = uid(req), had = ledenVan(g.id).map((l) => l.id);
     if (b.adres !== undefined && me !== OWNER_ID) throw fail("Alleen de eigenaar van de cloud geeft een groep een adres", 403);
     if (b.adres !== undefined && g.adres) throw fail("Deze groep heeft al een adres");
+    if (b.post && !g.adres && b.adres === undefined) throw fail("Deze groep heeft nog geen adres");
+    if (b.post?.van === "iedereen" && me !== OWNER_ID && postVan(g.id).van !== "iedereen") throw fail("Alleen de eigenaar van de cloud zet een groep open voor mail van buiten", 403);
+    if (b.adres !== undefined || b.post) { const dicht = postDicht(); if (dicht) throw fail(dicht, 409); }
     if (b.adres !== undefined || b.delen?.length) { const dicht = groepenBlocked(); if (dicht) throw fail(dicht, 409); }
     db.transaction(() => {
       if (b.naam !== undefined) {
@@ -130,6 +137,7 @@ export function groepRoutes(app: FastifyInstance) {
         db.prepare("UPDATE postvakken SET kind='adres' WHERE user_id=?").run(g.id);
         zetPostvak(g.id);
       }
+      if (b.adres !== undefined || b.post) zetPost(g.id, b.post ?? {}, b.adres === undefined ? undefined : NIEUW);
       if (b.leden) zetGroepsleden(g.id, geldigeLeden(b.leden, had));
       if (b.delen) zetDelen(g.id, b.delen);
       if (b.open !== undefined) setSetting(openSleutel(g.id), b.open ? "1" : "");
