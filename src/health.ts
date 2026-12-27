@@ -66,7 +66,7 @@ export interface ClusterInfo {
   snapshotEveryH: number;
   stores: { name: string; country?: string | null; purpose: string; lag: number | null }[];
   lastDrill: { ts: number; ok: boolean; message: string } | null;
-  recovery?: { pendingBlobs: number; oldestPendingAt: number | null; verified: boolean; verifiedAt: number | null };
+  recovery?: { kwijt?: { aantal: number; wat: string } | null; pendingBlobs: number; oldestPendingAt: number | null; verified: boolean; verifiedAt: number | null };
   drillEveryDays: number;
   /** Koos de eigenaar in het profiel bewust voor één back-up? */
   eenBackup?: boolean;
@@ -325,6 +325,8 @@ export async function runChecks(cluster: ClusterInfo | null): Promise<Check[]> {
     const r = cluster.recovery, age = r.oldestPendingAt ? Date.now() - r.oldestPendingAt : 0;
     checks.push({ id: "backup.files", group: "Back-up", title: "Bestanden naar de opslag", status: age > 30 * 60_000 ? "warn" : "ok",
       detail: r.pendingBlobs ? `${r.pendingBlobs} bestanden wachten; oudste ${Math.floor(age / 60_000)} minuten` : "Geen bestanden in de uploadwachtrij" });
+    if (r.kwijt) checks.push({ id: "backup.kwijt", group: "Back-up", title: "Bestanden die je cloud niet meer kan vinden", status: "fail",
+      detail: `Op geen enkele server en in geen enkele back-up: ${r.kwijt.wat}. Je cloud blijft zoeken. Gooi geen oude schijf of oude server weg voordat dit is opgelost.` });
   }
   const thuis = thuisCheck(); if (thuis) checks.push(thuis);
   const drillOk = !!cluster.lastDrill?.ok && drillAge! < cluster.drillEveryDays * 2;

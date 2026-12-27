@@ -40,7 +40,7 @@ import type { ClusterService, NodeRow } from "./service.js";
 export interface Release { version: string; image: string; caddyImage?: string | null; /** Gevonden op de rustige lijn. */ rustig?: boolean; /** Tot welke versie een cloud terug mag (vorige.ts). */ terug?: string | null; /** Wie deze versie of een oudere draait, werkt zo snel mogelijk bij (bijwerktijd.ts). */ dringend?: string | null }
 /** Hoe groot een server is, zoals hij het zelf ziet: geheugen en schijf in GB. */
 export interface Maat { cpus: number; ram: number; schijf?: number }
-export interface NodeInfo { version: string; updater: boolean; result: UpdateResult | null; features?: string[]; /** Bestanden die deze server nog moet ophalen. */ mist?: number; maat?: Maat; /** Bytes op de schijf van deze server. */ ruimte?: Ruimte; /** Hoe dicht de server zelf zit (hostlevel.ts). */ dicht?: number | null; /** De gegevens staan in een map met ons eigen slot (cloudinit.ts). */ slot?: boolean }
+export interface NodeInfo { version: string; updater: boolean; result: UpdateResult | null; features?: string[]; /** Bestanden die deze server nog moet ophalen. */ mist?: number; /** Daarvan nergens te vinden (kwijt.ts). */ kwijt?: number; maat?: Maat; /** Bytes op de schijf van deze server. */ ruimte?: Ruimte; /** Hoe dicht de server zelf zit (hostlevel.ts). */ dicht?: number | null; /** De gegevens staan in een map met ons eigen slot (cloudinit.ts). */ slot?: boolean }
 
 /**
  * Wat deze versie kan, voor de andere servers. "users" = kent de tabel users en de kolom user_id (meerdere gebruikers).

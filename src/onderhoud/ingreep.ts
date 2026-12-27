@@ -58,7 +58,7 @@ export async function magVervangen(svc: ClusterService, n: NodeRow, naar: string
 }
 
 /** Een dataserver een schone schijf geven; is het de hoofdcloud, dan neemt de reserve het zolang over. Geeft wat er gebeurde: begonnen, gevraagd, of waarom het nu niet kan. */
-export async function schoonmaken(svc: ClusterService, n: NodeRow, reden: string, zoek: (h: string) => Promise<string[]> = resolve4, nu = Date.now(), vraagInfo: (s: ClusterService, n: NodeRow) => Promise<{ mist?: number }> = fetchNodeInfo): Promise<{ begonnen?: true; vraag?: true; niet?: string }> {
+export async function schoonmaken(svc: ClusterService, n: NodeRow, reden: string, zoek: (h: string) => Promise<string[]> = resolve4, nu = Date.now(), vraagInfo: (s: ClusterService, n: NodeRow) => Promise<{ mist?: number; kwijt?: number }> = fetchNodeInfo): Promise<{ begonnen?: true; vraag?: true; niet?: string }> {
   const prov = n.server_id ? svc.provider(n.provider) : null, hoofd = n.id === svc.self.id;
   // Wie al die tijd het werk doet: bezoekers moeten die kunnen vinden, en hij moet alles hebben.
   const blijft = svc.nodes("status = 'ready' AND kind = 'data'").find((x) => (hoofd ? x.id !== n.id : x.id === svc.self.id));
@@ -66,7 +66,7 @@ export async function schoonmaken(svc: ClusterService, n: NodeRow, reden: string
   if (hoofd && !blijft) return { niet: "er is geen reserve die het werk kan overnemen" };
   if (nu - (svc.raft.peers.get(hoofd ? blijft!.id : n.id)?.lastContact ?? 0) > MIN) return { niet: "de reserve antwoordt nu niet" };
   if (hoofd) {
-    const mist = (await vraagInfo(svc, blijft!).catch(() => null))?.mist;
+    const info = await vraagInfo(svc, blijft!).catch(() => null), mist = info?.mist === undefined ? undefined : info.mist - (info.kwijt ?? 0);
     if (mist === undefined || mist > MAG_MISSEN) return { niet: mist ? `de reserve haalt nog ${mist} bestanden op` : "de reserve antwoordt nu niet" };
   }
   if (!svc.cfg.domain || !blijft?.ipv4 || !(await zoek(`cloud.${svc.cfg.domain}`).catch(() => [] as string[])).includes(blijft.ipv4)) return { niet: hoofd ? "de DNS-regel van je domein wijst nog niet naar je reserve" : "de DNS-regel van je domein wijst nog niet naar je hoofdcloud" };
@@ -140,6 +140,7 @@ async function oudeSchijven(svc: ClusterService, nu: number) {
       if (!mag(svc, "wissen", { sleutel: `${naam}:${s}`, titel: `Oude schijf bij ${plek} weggooien?`, tekst: "Hij is van een server die is vervangen en kost geld zolang hij er staat. Na je ja is hij voorgoed weg." }, nu)) continue;
       const data = svc.nodes("status = 'ready' AND kind = 'data'"), last = lastSeq(svc.db!);
       const bij = data.filter((n) => n.id === svc.self.id || (nu - (svc.raft.peers.get(n.id)?.lastContact ?? 0) < MIN && (svc.raft.peers.get(n.id)?.ackSeq ?? 0) >= last - 100));
+      if (svc.kwijt().length) continue; // misschien staat het nog op deze schijf
       if (bij.length < 2 || await vangnet(svc, "", nu)) continue; // later opnieuw; het ja blijft staan
       await prov.deleteDisk(s);
       klaar(svc, `wissen:${naam}:${s}`);
