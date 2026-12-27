@@ -57,6 +57,7 @@ test("alle apps kunnen in de balk: een uitbreiding, een app van een ander, een s
     while (!(await scherm.locator(`[data-erbij="${nieuw}"]`).count())) await scherm.locator('[data-blad="1"]').click({ timeout: 2000 });
     await scherm.locator(`[data-erbij="${nieuw}"]`).click(); const klaar = bewaard(page); await page.locator(`#indelingDlg [data-ruil="${weg}"]`).click(); await klaar;
   };
+  await expect(scherm.locator("[data-erbij]").first()).toBeVisible(); // eerst het scherm: anders lijkt een app van het eerste blad er niet te zijn
   await foto(page, "indeling-alle-apps");
   await ruil("thuis-boodschappen", "vandaag"); await ruil("deel-vragenlijsten", "agenda"); await ruil(`app-${nr}`, "fotos"); await ruil("beheer", "bestanden");
   const nu = ["thuis-boodschappen", "mail", "deel-vragenlijsten", `app-${nr}`, "beheer", "meer"]; expect(await balk(page)).toEqual(nu); // op de plek van de oude
@@ -78,7 +79,7 @@ test("Vandaag: blokken erbij, eraf en in je eigen volgorde, en alles past nog op
   await expect(lijst.locator('[data-id="snel"] [data-doe="weg"]')).toHaveCount(0);
   for (const knop of ['[data-erbij="notities"]', '[data-erbij="fotos"]', '[data-id="taken"] [data-doe="weg"]', '[data-id="mail"] [data-doe="omhoog"]']) { const klaar = bewaard(page); await page.locator(`[data-deel="vandaag"] ${knop}`).click(); await klaar; }
   await foto(page, "indeling-vandaag");
-  await page.locator('.tabs [data-tab="vandaag"]').click(); expect(await blokken(page)).toEqual(["snel", "mail", "agenda", "notities", "fotos"]);
+  await page.locator('.tabs [data-tab="vandaag"]').click(); await expect.poll(() => blokken(page)).toEqual(["snel", "mail", "agenda", "notities", "fotos"]);
   await expect(page.locator("#dagNotities")).toContainText("Boodschappen <b>"); await expect(page.locator("#dagFotos img").first()).toBeVisible();
   expect(await page.locator("#tab-vandaag").evaluate((el) => el.scrollHeight - el.clientHeight)).toBeLessThanOrEqual(0);
   await foto(page, "vandaag-eigen");

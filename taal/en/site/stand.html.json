@@ -7,7 +7,6 @@
  "Ook thuis": "At home too",
  "Op elk toestel": "On every device",
  "Een eigen assistent": "Your own assistant",
- "Hij zoekt, vat samen en helpt met schrijven. Hij draait op je eigen server of telefoon, dus er gaat niets naar een AI-bedrijf.": "It searches, summarises and helps you write. It runs on your own server or phone, so nothing goes to an AI company.",
  "Werk en privé apart": "Work and private apart",
  "Eén keer inloggen, en dan wisselen tussen thuis, je bedrijf en elke samenwerking. Elk met eigen mail, foto's, bestanden en opslag.": "Log in once, then switch between home, your company and each collaboration. Each with its own mail, photos, files and storage.",
  "Ook zonder verbinding": "Without a connection too",
@@ -30,5 +29,6 @@
  "De app doet het in de trein en tijdens een storing. Je zoekt, leest en schrijft gewoon door, en alles gaat vanzelf mee zodra je weer verbinding hebt.": "The app works on the train and during an outage. You just keep searching, reading and writing, and everything comes along by itself once you are connected again.",
  "Wat reist en wat in de back-up staat is versleuteld. Je ziet per onderdeel wie de sleutel heeft, en van je Kluis ben jij dat alleen.": "What travels and what is in the backup is encrypted. For each part you see who has the key, and for your Vault that is you alone.",
  "Wat je lang niet opent, staat vanzelf op een goedkopere plek. Je kiest zelf hoe snel dat gaat.": "What you haven't opened for a long time is kept in a cheaper place by itself. You choose how fast that goes.",
- "Je cloud draait op je eigen server of een Raspberry Pi, helemaal of voor een deel. Of een kastje bij je thuis bewaart elke nacht een versleutelde kopie van alles.": "Your cloud runs on your own server or a Raspberry Pi, fully or in part. Or a small box at home keeps an encrypted copy of everything every night."
+ "Je cloud draait op je eigen server of een Raspberry Pi, helemaal of voor een deel. Of een kastje bij je thuis bewaart elke nacht een versleutelde kopie van alles.": "Your cloud runs on your own server or a Raspberry Pi, fully or in part. Or a small box at home keeps an encrypted copy of everything every night.",
+ "Hij vat je dag samen, laat zien wie er op je wacht en schrijft een voorstel voor je antwoord. Versturen doe je zelf. Hij draait op je eigen server of telefoon, dus er gaat niets naar een AI-bedrijf.": "It sums up your day, shows who is waiting for you and writes a suggested reply. You do the sending. It runs on your own server or phone, so nothing goes to an AI company."
 }

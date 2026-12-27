@@ -7,7 +7,7 @@
   :is(#dagWeergave, #thuisWeergave, #werkWeergave):not([hidden]) { display: inline-flex; } .dag-kop { align-items: center; margin-bottom: 8px; } .dag-kop > * { margin-block: 0; } #dagWeergave { margin-left: auto; } #dagDoen:not([hidden]) + #dagWeergave { margin-left: 0; } .dag-kop #dagDoen { margin-left: auto; }
   #tab-vandaag[data-aanzicht=naast] { display: grid; grid-template-columns: repeat(auto-fit, minmax(330px, 1fr)); align-content: start; align-items: start; grid-auto-rows: minmax(4px, auto); gap: 0 36px; } #tab-vandaag[data-aanzicht=naast][hidden] { display: none; }
   #tab-vandaag[data-aanzicht=naast] > * { min-width: 0; max-width: none; margin-inline: 0; } #tab-vandaag[data-aanzicht=naast] > [data-blok] { margin-block: 0; padding-bottom: 20px; }
-  #tab-vandaag[data-aanzicht=naast] > :is(.dag-kop, #dagInrichten, [data-blok=snel], [data-blok=herinnering], [data-blok=fotos]) { grid-column: 1 / -1; }
+  #tab-vandaag[data-aanzicht=naast] > :is(.dag-kop, #dagInrichten, [data-blok=snel], [data-blok=ochtend], [data-blok=herinnering], [data-blok=fotos]) { grid-column: 1 / -1; }
   /* Zeven dagen naast elkaar: per dag een kaart, met de tijd boven de afspraak. */
   :is(#tab-thuis, #tab-werk).met-dagen:has(> [data-aanzicht=naast]) > :is(#thuisVak, #werkVak, .files-head) { max-width: 1500px; }
   [data-aanzicht=naast] > .zeven { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 10px; } [data-aanzicht=naast] > .zeven > li { min-width: 0; min-height: 190px; padding: 12px; border: 1px solid var(--line); border-radius: var(--radius); }

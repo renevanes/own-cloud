@@ -256,7 +256,7 @@ export function createMailTools({ api, esc, reload, signature, bedrijf, labels, 
     await onder.kies(from, pre.draftId ? !!pre.ondertekening : !zonder);
     clearTimeout(timer); unsaved = false; form.reset(); draftId = pre.draftId ?? crypto.randomUUID(); revision = pre.updated; sendKey = crypto.randomUUID(); lastSaved = ""; savedAttachments = pre.attachments ?? [];
     for (const key of ["to", "cc", "bcc", "subject", "replyToId"]) if (pre[key] !== undefined) form.elements[key].value = Array.isArray(pre[key]) ? pre[key].join(", ") : pre[key];
-    editor.set(sign + (pre.text ?? ""), pre.html);
+    editor.set((pre.voor ?? "") + sign + (pre.text ?? ""), pre.html); // voor: een voorstel van de assistent (voorstel.js)
     signed = sign; form.elements.from.value = van ? `${from} ${van}` : String(from);
     showCopies(!!(form.elements.cc.value || form.elements.bcc.value));
     summary(); say(""); dialog.showModal(); form.scrollTop = 0;
@@ -264,6 +264,7 @@ export function createMailTools({ api, esc, reload, signature, bedrijf, labels, 
     if (!pre.draftId) form.elements.text.setSelectionRange(0, 0);
     if (split(form.elements.to.value).length) editor.focus(!pre.draftId); else form.elements.to.focus();
     ++opened; fetching = Promise.resolve(); if (pre.forward?.length) haalOp(pre.forward);
+    if (pre.voor) form.dispatchEvent(new Event("input")); // meteen een concept: dan ben je het niet kwijt
   }
   const controls = document.createElement("div"); controls.className = "side-tools"; controls.innerHTML = `<button class="ghost" data-kind="drafts">${icoon("schrijf")}Concepten</button><button class="ghost" data-kind="outbox">${icoon("verzonden")}Postvak uit</button><button class="ghost" data-kind="rules">${icoon("regels")}Mailregels</button><button class="ghost" data-kind="nieuws">${icoon("mail")}Nieuwsbrieven</button><button class="ghost" data-kind="wegwerp">${icoon("label")}Wegwerpadressen</button><small id="mailToolStatus" role="status"></small>`; $("#compose").after(controls);
   controls.onclick = (e) => { const kind = e.target.closest("[data-kind]")?.dataset.kind; if (kind === "nieuws") return nieuwsbrieven().open(); if (kind === "wegwerp") return wegwerp().open(); if (kind) render(kind); };
