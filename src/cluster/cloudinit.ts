@@ -48,9 +48,10 @@ ${kind === "data" ? caddyService : ""}`;
 }
 
 /**
- * Het opstartscript voor een nieuwe server. Bevat GEEN geheimen: alleen een tijdelijke download-URL
+ * Het opstartscript voor een nieuwe server. Bevat GEEN geheimen van je cloud: alleen een tijdelijke download-URL
  * (verloopt na 2 uur) en een eenmalige join-token. De echte configuratie staat versleuteld in de opslag
  * en wordt na het aansluiten verwijderd — dus ook als de aanbieder de user-data bewaart, lekt er niets bruikbaars.
+ * Bij Hetzner en OVHcloud zet de adapter er de sleutel van de schijf onder (schijfslot); zonder die schijf heb je daar niets aan.
  */
 export function userData(c: ClusterConfig, opts: { nodeId: string; kind: "data" | "witness"; bootstrapUrl: string; joinToken: string; imageUrl?: string; caddyUrl?: string; appImage?: string; caddyImage?: string }) {
   // Bij een update staat de doelversie vast (image@sha256:…), zodat nieuwe servers precies die versie krijgen.
@@ -153,25 +154,46 @@ else
 fi`;
 }
 
+/** Waar de server zijn sleutel vindt: Scaleway geeft hem apart, bij Hetzner en OVHcloud staat hij als laatste regel in het opstartscript (adapters/slot.ts). */
+const SLOT_BRONNEN = "http://169.254.42.42/user_data/eigen-slot http://169.254.169.254/hetzner/v1/userdata http://169.254.169.254/openstack/latest/user_data";
+
 /**
- * De map met alle gegevens versleutelen, bij een aanbieder die de schijf zelf niet versleutelt (nu: Scaleway). Dat gebeurt met fscrypt van
- * ext4, dus zonder vaste maat vooraf. De sleutel staat niet op de schijf, maar bij de aanbieder in de gegevens van de server: die geeft hij
- * alleen aan root op deze ene server. Zo start de server zonder hulp weer op, en is een losse schijf of een kopie ervan onleesbaar. Wie op de
+ * De map met alle gegevens versleutelen, bij een aanbieder die de schijf zelf niet versleutelt (Scaleway, Hetzner en OVHcloud). Dat gebeurt met
+ * fscrypt van ext4, dus zonder vaste maat vooraf. De sleutel staat niet op de schijf, maar bij de aanbieder in de gegevens van de server: die geeft
+ * hij alleen aan deze ene server. Zo start de server zonder hulp weer op, en is een losse schijf of een kopie ervan onleesbaar. Wie op de
  * draaiende server binnenkomt, en de aanbieder zelf, houdt dit niet tegen (TRUST.md).
  *
  * Geeft de aanbieder geen sleutel, of lukt het versleutelen niet, dan gaat het inrichten gewoon door; de server meldt dan dat het slot ontbreekt.
- * Na een herstart begint Docker pas als de map open is: anders zou de cloud met een lege map beginnen. Te testen met EIGEN_SLOT_MAP en _URL.
+ * Na een herstart begint Docker pas als de map open is: anders zou de cloud met een lege map beginnen.
+ *
+ * Stond de sleutel in het opstartscript, dan zette cloud-init daar bij de eerste start een kopie van op de schijf. Zodra cloud-init klaar is
+ * ruimt "eigen-slot opruimen" die op en gaat cloud-init uit: anders schrijft hij hem bij elke herstart opnieuw. Het netwerk staat dan al vast in
+ * /etc/netplan. Te testen met EIGEN_SLOT_MAP, _URL, _BRON en _CLOUDINIT.
  */
 export function schijfslot() {
   return `cat > /usr/local/sbin/eigen-slot <<'SLOT'
 #!/bin/bash
 # Eigen Cloud: maakt de versleutelde map open. "eigen-slot maak" zet het slot er één keer op.
 set -uo pipefail
-MAP="\${EIGEN_SLOT_MAP:-/opt/eigen}"; URL="\${EIGEN_SLOT_URL:-http://169.254.42.42/user_data/eigen-slot}"
+MAP="\${EIGEN_SLOT_MAP:-/opt/eigen}"; BRON="\${EIGEN_SLOT_BRON:-/etc/eigen-slot.url}"
+URLS="\${EIGEN_SLOT_URL:-${SLOT_BRONNEN}}"
+if [ "\${1:-}" = opruimen ]; then # de kopieën van cloud-init, met de sleutel erin
+  C="\${EIGEN_SLOT_CLOUDINIT:-}"
+  touch "$C/etc/cloud/cloud-init.disabled" || exit 1 # eerst uit: vindt cloud-init zijn map leeg terug, dan richt hij de server opnieuw in
+  find "$C/var/lib/cloud/instances/" -type f -exec shred -u {} +
+  rm -rf "$C/var/lib/cloud/instances" "$C/var/lib/cloud/instance" "$C"/run/cloud-init/instance-data*.json
+  sync; [ -n "$C" ] || fstrim / || true
+  exit 0
+fi
 K=$(mktemp /run/eigen-slot.XXXXXX) || exit 1; trap 'rm -f "$K"' EXIT
-sleutel() { # de aanbieder geeft hem alleen aan een poort onder 1024, dus alleen aan root
-  local h; h=$(curl -fsS --max-time 5 --local-port 700-1000 "$URL" 2>/dev/null) || return 1
-  [[ "$h" =~ ^[0-9a-f]{64}$ ]] && printf '%b' "$(sed 's/../\\\\x&/g' <<<"$h")" > "$K"
+haal() { # de aanbieder geeft hem alleen aan een poort onder 1024, dus alleen aan root
+  local h; h=$(curl -fsS --connect-timeout 3 --max-time 5 --local-port 700-1000 "$1" 2>/dev/null) || return 1
+  h=$(sed -nE 's/^(# eigen-slot )?([0-9a-f]{64})$/\\2/p' <<<"$h" | tail -n 1)
+  [ -n "$h" ] && printf '%b' "$(sed 's/../\\\\x&/g' <<<"$h")" > "$K"
+}
+sleutel() { # de eerste keer kijken wie hem heeft; daarna weten we het
+  local u; for u in $([ -s "$BRON" ] && cat "$BRON" || echo "$URLS"); do haal "$u" && { [ -s "$BRON" ] || echo "$u" > "$BRON"; return 0; }; done
+  return 1
 }
 # Niet met "| grep -q": stopt grep eerder, dan breekt pipefail een goed antwoord af.
 open() { [[ "$(fscrypt status "$MAP" 2>/dev/null)" == *"Unlocked: Yes"* ]]; }
@@ -209,6 +231,19 @@ EOF
   mkdir -p /etc/systemd/system/docker.service.d
   printf '[Unit]\\nRequires=eigen-slot.service\\nAfter=eigen-slot.service\\n' > /etc/systemd/system/docker.service.d/eigen-slot.conf
   systemctl daemon-reload && systemctl enable --now eigen-slot.service
+  if grep -q 'user.\\?data$' /etc/eigen-slot.url; then
+    cat > /etc/systemd/system/eigen-slot-opruimen.service <<'EOF'
+[Unit]
+Description=Eigen Cloud: sleutel uit de kopie van het opstartscript halen
+After=cloud-final.service
+[Service]
+Type=oneshot
+ExecStart=/usr/local/sbin/eigen-slot opruimen
+[Install]
+WantedBy=cloud-init.target
+EOF
+    systemctl daemon-reload && systemctl enable eigen-slot-opruimen.service && systemctl start --no-block eigen-slot-opruimen.service
+  fi
 fi`;
 }
 

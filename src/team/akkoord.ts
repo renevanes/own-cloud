@@ -13,8 +13,8 @@ import { schrijf } from "../rollen/logboek.js";
 import { parseDay } from "../taken/store.js";
 import { collegas, DEEL, fout, naam } from "./mensen.js";
 
-registreerSoort({ id: "team.akkoord", onderdeel: "team", deel: DEEL, naam: "Iemand vraagt je akkoord", uitleg: "Op een bestand, bijvoorbeeld een offerte of een beleidsstuk." });
-registreerSoort({ id: "team.antwoord", onderdeel: "team", deel: DEEL, naam: "Antwoord op je vraag om akkoord", uitleg: "Iemand is akkoord of juist niet." });
+registreerSoort({ id: "team.akkoord", onderdeel: "team", deel: DEEL, naam: "Iemand vraagt je akkoord", uitleg: "Op een bestand, bijvoorbeeld een offerte of een beleidsstuk.", direct: true });
+registreerSoort({ id: "team.antwoord", onderdeel: "team", deel: DEEL, naam: "Antwoord op je vraag om akkoord", uitleg: "Iemand is akkoord of juist niet.", direct: true });
 
 interface Rij { id: number; user_id: number; bestand: number; naam: string; vraag: string; tot: string | null; created: number }
 interface Wie { akkoord_id: number; user_id: number; goed: number | null; reden: string; versie: string | null; at: number | null }

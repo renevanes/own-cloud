@@ -131,7 +131,7 @@ async function step(name: string, fn: () => Promise<void>) {
     try { console.log("  scherm:", screen().map((x) => x.text).join(" | ").slice(0, 1500)); shot(`fout-${failed.length}`); } catch { /* scherm bezet */ }
     try { console.log("  logboek:", adb("logcat", "-d", "-t", "600", "*:W").split("\n").filter((l) => /eigencloud|FATAL|Process:|Exception/i.test(l) && !/app_process|ziparchive|hidden method|InputManager|FrameTracker|CPU variant/.test(l)).slice(-12).join("\n    ")); } catch { /* te druk */ }
     // Waarom loopt een taak op de achtergrond niet? Android noemt per taak waar hij nog op wacht.
-    try { console.log("  taken:", sh(`dumpsys jobscheduler ${PKG}`).split("\n").filter((l) => /^\s+JOB #|Unsatisfied|Ready:|bucket|Minimum latency|Network type|quota/i.test(l)).map((l) => l.trim()).slice(0, 60).join(" | ").slice(0, 3500)); } catch { /* te druk */ }
+    try { console.log("  taken:", sh(`dumpsys jobscheduler ${PKG} | grep -E '^ +JOB #|Unsatisfied constraints|Ready:|Minimum latency|Backoff'`).split("\n").map((l) => l.trim()).join(" | ").slice(0, 3500)); } catch { /* te druk */ }
     try { open(); console.log("  app:", JSON.stringify(await info()).slice(0, 1500)); } catch { /* geen app open */ }
   }
   try { shot(name.replace(/[^a-z0-9]+/gi, "-").slice(0, 40)); } catch { /* scherm bezet */ }
@@ -416,7 +416,8 @@ await step("Back-ups van andere apps: Eigen Cloud als map kiezen, bewaren, verst
   const doc = await until("sms.xml op de telefoon", () => /document_id=(b:\d+)/.exec(sh(`content query --uri ${AUT}/document/${kind}/children`))?.[1]);
   need(sh(`content read --uri ${AUT}/document/${encodeURIComponent(doc)}`) === "oud", "een andere app kreeg niet de inhoud uit de cloud");
   sh(`echo nieuwer | content write --uri ${AUT}/document/${encodeURIComponent(doc)}`);
-  await until("de nieuwe back-up in de cloud", async () => { const m = await api("GET", `/api/appbackups/map?in=${encodeURIComponent(`${telefoon}/SMS backup`)}`); return m.totaal === 1 && m.bestanden[0].grootte === 8; }, 120_000);
+  const taak = () => sh(`dumpsys jobscheduler ${PKG} | grep -A45 -E '^ +JOB #.*/7110:'`).split("\n").map((l) => l.trim()).join(" | ").slice(0, 3000), gepland = taak();
+  await until("de nieuwe back-up in de cloud", async () => { const m = await api("GET", `/api/appbackups/map?in=${encodeURIComponent(`${telefoon}/SMS backup`)}`); return m.totaal === 1 && m.bestanden[0].grootte === 8; }, 120_000).catch((e) => { console.log(`  taak bij het schrijven: ${gepland}\n  taak nu: ${taak()}`); throw e; });
   // En zo kiest iemand hem in een andere app.
   sh("am start -a android.intent.action.OPEN_DOCUMENT_TREE"); await tap(/^Show roots$/); await tap(/^Eigen Cloud$/); await tap(new RegExp(`^${telefoon.replace(/[^\w ]/g, ".")}$`));
   await until("deze map is te kiezen", () => screen().some((x) => /^use this folder$/i.test(x.text))); shot("bewaarplek-kiezen");
@@ -867,6 +868,24 @@ await step("Beheer: het overzicht met de code van de computer, ook als de cloud 
     // Een cloud die wegvalt mag de app niet kunnen omleiden: die onzichtbare webweergave heeft zelf geen internet.
     const kern = await until("de gedeelde code", async () => { for (const w of device.webViews()) for (const p of (await w.page()).context().pages()) if (p.url().endsWith("/kern.html")) return p; return null; });
     need(await kern.evaluate((u) => fetch(u).then(() => false, () => true), `http://127.0.0.1:${decor.poorten[0]}/`), "de gedeelde code kan zelf op internet");
+    // Een nieuwe telefoon, met de cloud nog steeds uit: een cloud beginnen, en je oude terughalen met alleen het herstelblad en de sleutel van de opslag.
+    const doe = (pad: string, body: unknown) => vraag(pad, { method: "POST", body }), inKluis = () => {
+      const b = JSON.parse(sh(`cat ${kluis}`)), k = crypto.pbkdf2Sync(zin, Buffer.from(b.salt, "base64"), b.iter, 32, "sha256");
+      return JSON.parse(ontsleutel(k, Buffer.from(b.data, "base64"), "vault").toString()) as typeof decor.config;
+    };
+    await doe("/api/vault/forget", { confirm: true }); need((await vraag("/api/state")).vault === false, "de kluis is niet gewist");
+    await doe("/api/setup/create", { domain: "nieuw.test", mailbox: "ik", appPassword: "mijn-cloud-wachtwoord", alertEmail: "ik@elders.test", passphrase: zin });
+    const { verifyPassword } = await import("../../src/auth.js"), nieuw = inKluis();
+    need(nieuw.domain === "nieuw.test" && verifyPassword("mijn-cloud-wachtwoord", nieuw.console.appPasswordHash!), "het inlogwachtwoord van een nieuwe cloud klopt niet");
+    need((await vraag("/api/herstelblad")).html.includes(nieuw.masterKey!.slice(0, 8)), "het herstelblad mist de sleutel");
+    await doe("/api/vault/forget", { confirm: true });
+    const { keysFor } = await import("../../src/cluster/config.js"), { sealJson } = await import("../../src/cluster/crypto.js"), oud = decor.config, plek = oud.stores[0];
+    decor.s3.buckets.get(plek.bucket!)!.objects.set("admin-config.enc", [{ id: "null", body: sealJson(keysFor(oud).manifest!, oud, "admin-config"), lockedUntil: 0 }]);
+    const terug = { passphrase: zin, store: { ...plek, bucket: undefined } }, blad = oud.masterKey!.toUpperCase().replace(/(.{8})/g, "$1 - ");
+    need(/past niet/.test(await doe("/api/setup/recover", { ...terug, masterKey: "b" + oud.masterKey!.slice(1) }).then(() => "gelukt", (e: Error) => e.message)), "een verkeerde herstelsleutel wordt niet geweigerd");
+    await doe("/api/setup/recover", { ...terug, masterKey: blad });
+    need((await vraag("/api/state")).domain === "proef.test" && inKluis().masterKey === oud.masterKey, "de oude cloud komt niet terug");
+    need((await vraag("/api/status")).manifest.lastSeq === 42, "na het terughalen ontbreken de gegevens uit de opslag");
   } finally { sh(`am force-stop ${PKG}; rm -rf ${path.posix.dirname(kluis)}`); await decor.close(); }
 });
 

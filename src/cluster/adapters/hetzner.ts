@@ -2,6 +2,7 @@ import type { CreateSpec, DnsProvider, Provider, ProviderAdapter, ServerInfo } f
 import { api, getJson } from "./http.js";
 import { L, failText, good, look, loginFailed, row, type KeyCheck } from "./check.js";
 import { grens } from "../../grens.js";
+import { metSleutel } from "./slot.js";
 
 // ───────── Hetzner Cloud (Duitsland, Finland) ─────────
 
@@ -24,7 +25,7 @@ export class HetznerProvider implements Provider {
       server_type: s.size,
       image: this.cfg.image ?? "ubuntu-24.04",
       location: s.region,
-      user_data: s.userData,
+      user_data: metSleutel(s.userData),
       labels: { cluster: s.cluster, node: s.nodeId, kind: s.kind },
       public_net: { enable_ipv4: true, enable_ipv6: true },
       ...(this.cfg.sshKey ? { ssh_keys: [this.cfg.sshKey] } : {}),

@@ -21,7 +21,7 @@ import { BTW_SOORTEN, dagErbij, EENHEDEN, telOp, type Btw, type Eenheid, type Re
 
 export const HERHALEN_FEATURE = "offertes-v1";
 registreerVertrek({ id: "facturen-herhalen", naam: "Facturen die zich herhalen", tabellen: ["factuur_herhalen", "producten", "inkoop_door"] });
-registreerSoort({ id: "werk.herhalen", onderdeel: "werk", naam: "Een vaste factuur staat klaar", uitleg: "Bij facturen die zich elke maand, elk kwartaal of elk jaar herhalen." });
+registreerSoort({ id: "werk.herhalen", onderdeel: "werk", naam: "Een vaste factuur staat klaar", uitleg: "Bij facturen die zich elke maand, elk kwartaal of elk jaar herhalen.", direct: true });
 
 const MAANDEN = { maand: 1, kwartaal: 3, jaar: 12 } as const;
 type Elke = keyof typeof MAANDEN;

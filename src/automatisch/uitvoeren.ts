@@ -25,8 +25,9 @@ import { actief, dicht, fout, regelMet, stukken, zet, type Als, type Dan, type R
 import { zonderGevolg } from "./gebeurd.js";
 import { getFile, type FileRow } from "../bestanden/basis.js";
 
-registreerSoort({ id: "automatisch.melding", onderdeel: "automatisch", naam: "Melding uit een regel", uitleg: "Een regel die je zelf maakte bij Automatisch geeft je een melding." });
-registreerSoort({ id: "automatisch.mislukt", onderdeel: "automatisch", naam: "Een regel lukt niet", uitleg: "Een regel bij Automatisch kon zijn werk niet doen, of is gestopt." });
+registreerSoort({ id: "automatisch.melding", onderdeel: "automatisch", naam: "Melding uit een regel", uitleg: "Een regel die je zelf maakte bij Automatisch geeft je een melding.", direct: true });
+registreerSoort({ id: "automatisch.mislukt", onderdeel: "automatisch", naam: "Een regel lukt niet", uitleg: "Een regel bij Automatisch kon zijn werk niet doen, of is gestopt.",
+  doen: ["Open de regel en kijk of alles waar hij iets mee doet nog bestaat, zoals een map of een lijst.", "Pas hem aan en zet hem weer aan als hij gestopt is."], knop: "Naar Automatisch" });
 
 const MIN = 60_000, UUR = 60 * MIN, DAG = 24 * UUR;
 /** Vaker per etmaal is bijna zeker een vergissing (of een grote import): dan stopt de regel en hoor je het. */

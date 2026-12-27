@@ -157,7 +157,7 @@ test("gezondheid: alleen als iets nieuw misgaat, en weg als het weer goed is", a
   const c = (status: string) => [{ id: "backup", group: "Back-up", title: "De back-up lukt niet", status, detail: "Al 2 dagen" }] as any;
   meldGezondheid({}, c("fail")); assert.equal((await tel()).nieuw.length, 0, "net begonnen");
   meldGezondheid({ backup: "ok" }, c("fail")); meldGezondheid({ backup: "fail" }, c("fail"));
-  assert.deepEqual((await tel()).nieuw.map((x: any) => x.titel), ["De back-up lukt niet"]);
+  assert.deepEqual((await tel()).nieuw.map((x: any) => `${x.titel}. ${x.tekst}`), ["Er is iets mis met je cloud. De back-up lukt niet: Al 2 dagen"]);
   assert.equal((await zij("GET", "/api/meldingen")).body.items[0].titel, "Er is iets mis met je cloud", "een ander ziet geen details");
   meldGezondheid({ backup: "fail" }, c("ok")); assert.deepEqual((await tel()).open, []);
 });
@@ -170,8 +170,8 @@ test("opslag bijna vol: één keer per maand", async () => {
 });
 
 test("een ander onderdeel meldt zijn eigen soort aan; alleen de eigenaar ziet beheer", async () => {
-  registreerSoort({ id: "proef.budget", onderdeel: "cloud", naam: "Budget bereikt", uitleg: "", eigenaar: true });
-  assert.throws(() => registreerSoort({ id: "proef.budget", onderdeel: "cloud", naam: "x", uitleg: "" }));
+  registreerSoort({ id: "proef.budget", onderdeel: "cloud", naam: "Budget bereikt", uitleg: "", eigenaar: true, direct: true });
+  assert.throws(() => registreerSoort({ id: "proef.budget", onderdeel: "cloud", naam: "x", uitleg: "", direct: true }));
   assert.equal(meld(1, "proef.budget", { titel: "Budget", sleutel: "x" }), true); assert.equal(meld(1, "proef.budget", { titel: "Budget", sleutel: "x" }), false);
   assert.equal(meld(annaId, "proef.budget", { titel: "Budget" }), false);
   assert.ok((await me("GET", "/api/meldingen/instellingen")).body.soorten.some((s: any) => s.id === "proef.budget"));

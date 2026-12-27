@@ -28,7 +28,7 @@ export type Schijf = "ja" | "eigen" | "nee" | "onbekend";
  * default-encryption, community.exoscale.com/product/compute/instances/reference/encryption-at-rest).
  */
 const ALTIJD = new Set(["aws", "azure", "google", "exoscale"]);
-/** Hier regelen wij het niet en legt de aanbieder het bij de klant (Scaleway), of belooft hij niets over de schijf van een cloudserver (Hetzner, OVHcloud). */
+/** Hier versleutelt de aanbieder de schijf van een cloudserver niet, of belooft hij er niets over. Een nieuwe dataserver zet er zelf een slot op ("eigen"). */
 const NIET = new Set(["scaleway", "hetzner", "ovh"]);
 
 /** `dicht`: het beveiligingsniveau van de server. Vanaf 2 vraagt UpCloud-code om een versleutelde schijf; daarvoor niet. */

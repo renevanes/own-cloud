@@ -1,6 +1,7 @@
 /** Instellingen: de schermen zelf en hoe je mail verstuurt. */
 import { formulier as weergaveFormulier, koppel as weergaveKoppel } from "/shared/weergave.js";
 import { foldFieldsets, foldSections, phoneScreen } from "../features/fold.js";
+import { puntKnoppen } from "../features/gezondheid.js";
 import { initAccount, loadAccount } from "./account.js";
 import { $, $$, api, msg, phone } from "./basis.js";
 import { initUsers, loadUsers } from "./gebruikers.js";
@@ -116,15 +117,7 @@ function initMailSettings() {
   };
 
   $("#healthRefresh").onclick = async () => { $("#healthRefresh").disabled = true; await refreshHealthBanner(true); $("#healthRefresh").disabled = false; };
-  $("#healthList").onclick = async (e) => {
-    const fix = e.target.closest("[data-fix]")?.dataset.fix;
-    const copy = e.target.closest("[data-copytext]");
-    if (copy) { navigator.clipboard?.writeText(copy.dataset.copytext); copy.textContent = "Gekopieerd"; return; }
-    if (!fix) return;
-    e.target.disabled = true; e.target.textContent = "Bezig…";
-    try { const r = await api("/api/health/fix", { method: "POST", body: { action: fix } }); e.target.textContent = "✓"; $("#healthSummary").textContent = r.message; setTimeout(() => refreshHealthBanner(true), 1500); }
-    catch (err) { e.target.textContent = "Opnieuw"; e.target.disabled = false; alert(err.message); }
-  };
+  puntKnoppen($("#healthList"), { api, klaar: (tekst) => { $("#healthSummary").textContent = tekst; setTimeout(() => refreshHealthBanner(true), 1500); } });
 }
 export const zetSettings = (v) => (settings = v);
 

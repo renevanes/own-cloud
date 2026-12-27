@@ -7,10 +7,8 @@
  "Kies het land waar de server staat.": "Choose the country where the server is.",
  "Dit is geen internetadres. Het bestaat uit vier getallen met punten, zoals 203.0.113.7.": "This is not an internet address. It consists of four numbers with dots, such as 203.0.113.7.",
  "echo {0}\nexit 1": "echo {0}\nexit 1",
- "curl -fsSL --retry 5 {0} | gunzip | docker load": "curl -fsSL --retry 5 {0} | gunzip | docker load",
  "docker pull -q {0}": "docker pull -q {0}",
  "Voer de opdracht uit als beheerder, met sudo ervoor.": "Run the command as administrator, with sudo in front.",
- "Deze machine kan het niet: nodig is Linux op een 64-bits processor van Intel of AMD. Een Raspberry Pi of andere ARM-machine werkt nog niet.": "This machine cannot do it: Linux on a 64-bit Intel or AMD processor is required. A Raspberry Pi or other ARM machine does not work yet.",
  "Dit systeem kennen we niet. Gebruik Ubuntu 22.04 of nieuwer, of Debian 12 of nieuwer.": "We do not know this system. Use Ubuntu 22.04 or newer, or Debian 12 or newer.",
  "Op deze machine staat al een server van Eigen Cloud. Gebruik een andere machine, of haal eerst de map /opt/eigen weg.": "This machine already has an Eigen Cloud server. Use another machine, or remove the folder /opt/eigen first.",
  "Deze machine nakijken…": "Checking this machine…",
@@ -34,5 +32,11 @@
  "De server is aangesloten en haalt je gegevens op": "The server is connected and is fetching your data",
  "Klaar. Deze server doet mee met je cloud.": "Done. This server is part of your cloud.",
  "Deze opdracht is verlopen. Maak in de app een nieuwe.": "This command has expired. Create a new one in the app.",
- "De server haalt je gegevens al op. Wacht tot hij meedoet en haal hem daarna weg bij Servers.": "The server is already fetching your data. Wait until it takes part, then remove it under Servers."
+ "De server haalt je gegevens al op. Wacht tot hij meedoet en haal hem daarna weg bij Servers.": "The server is already fetching your data. Wait until it takes part, then remove it under Servers.",
+ "Deze machine kan het niet: nodig is Linux op een 64-bits processor. Heb je een Raspberry Pi 3, 4 of 5, zet er dan de 64-bits versie van Raspberry Pi OS op.": "This machine cannot do it: Linux on a 64-bit processor is required. If you have a Raspberry Pi 3, 4 or 5, install the 64-bit version of Raspberry Pi OS on it.",
+ "Let op: alles komt op een geheugenkaartje. Dat is traag en kan na een tijd stukgaan. Een SSD is beter.": "Please note: everything goes on a memory card. That is slow and may fail after a while. An SSD is better.",
+ "case \"$(findmnt -no SOURCE -T {0} 2>/dev/null)\" in /dev/mmcblk*) echo {1};; esac": "case \"$(findmnt -no SOURCE -T {0} 2>/dev/null)\" in /dev/mmcblk*) echo {1};; esac",
+ "&& docker tag {0} {1}": "&& docker tag {0} {1}",
+ "docker pull -q {0}{1}": "docker pull -q {0}{1}",
+ "if [ \"$(uname -m)\" = aarch64 ]; then {0}; else curl -fsSL --retry 5 {1} | gunzip | docker load; fi": "if [ \"$(uname -m)\" = aarch64 ]; then {0}; else curl -fsSL --retry 5 {1} | gunzip | docker load; fi"
 }

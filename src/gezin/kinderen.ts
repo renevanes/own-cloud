@@ -29,8 +29,8 @@ const DAG = 864e5, MAX_WACHT = 200, MAX_VRAGEN = 50, BEWAAR = 30 * DAG;
 interface Vraag { id: string; user_id: number; soort: "adres" | "delen" | "onderdeel"; wat: string; naam: string; stand: "open" | "goed" | "nee"; at: number }
 
 registreerVertrek({ id: "kinderen", naam: "Afspraken van een kind", tabellen: ["kinderen", "kind_vragen", "kind_onderdelen", "mail_wacht"], eigen: true });
-registreerSoort({ id: "gezin.vraag", onderdeel: "gezin", naam: "Een vraag van je kind", uitleg: "Je kind wil met iemand mailen, iets delen buiten de cloud of een onderdeel gebruiken." });
-registreerSoort({ id: "gezin.antwoord", onderdeel: "gezin", naam: "Antwoord van je ouders", uitleg: "Je ouders gaven antwoord op je vraag, of veranderden een afspraak." });
+registreerSoort({ id: "gezin.vraag", onderdeel: "gezin", naam: "Een vraag van je kind", uitleg: "Je kind wil met iemand mailen, iets delen buiten de cloud of een onderdeel gebruiken.", direct: true });
+registreerSoort({ id: "gezin.antwoord", onderdeel: "gezin", naam: "Antwoord van je ouders", uitleg: "Je ouders gaven antwoord op je vraag, of veranderden een afspraak.", direct: true });
 
 /** Onderdelen die een ouder uitzette. Gezin zelf blijft altijd: daar staan de afspraken. */
 const uitVoor = (id: number) => eenmaal(`kinddelen:${id}`, () => db.prepare("SELECT deel FROM kind_onderdelen WHERE user_id=?").pluck().all(id) as string[]);

@@ -28,7 +28,7 @@ interface Verkoop { id: string; datum: string; nummer: string; soort: string; ex
 const inkoop = (me: number, van: string, tot: string) => db.prepare(`SELECT datum, leverancier, nummer, incl, btw, valuta, betaald, categorie, file_id, naam FROM inkoop WHERE user_id = ? AND status = 'goed' AND datum BETWEEN ? AND ?${hier(me, "inkoop", "inkoop.id")} ORDER BY datum, gemaakt`).all(me, van, tot) as Inkoop[];
 const verkoop = (me: number, van: string, tot: string) => db.prepare(`SELECT id, datum, nummer, soort, excl, btw, incl, kop, vervalt FROM facturen WHERE user_id = ? AND definitief IS NOT NULL AND datum BETWEEN ? AND ?${hier(me, "maker", "maker")} ORDER BY datum, definitief`).all(me, van, tot) as Verkoop[];
 
-registreerSoort({ id: "werk.aanleveren", onderdeel: "werk", naam: "Facturen voor je boekhouder", uitleg: "Vanaf de tiende na elk kwartaal of elke maand, als alles bij elkaar staat." });
+registreerSoort({ id: "werk.aanleveren", onderdeel: "werk", naam: "Facturen voor je boekhouder", uitleg: "Vanaf de tiende na elk kwartaal of elke maand, als alles bij elkaar staat.", direct: true });
 
 /** `per`: hoe vaak we het vanzelf klaarzetten. `mail`: het adres van je boekhouder. `gedaan`: de laatste periode die klaarstond. */
 interface Keuze { per: "kwartaal" | "maand" | "nooit"; mail: string; gedaan?: string }

@@ -1,1 +1,0 @@
-Beheer in de app: het overzicht, de kosten, je herstelsleutel en je wachtwoorden werken nu met precies dezelfde code als op de computer, ook als je cloud uit staat

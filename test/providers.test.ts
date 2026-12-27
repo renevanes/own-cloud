@@ -38,6 +38,9 @@ test("Hetzner: server met cloud-init, labels, IPv4+IPv6, prijs en PTR", async ()
   assert.equal(calls[0].headers.authorization, "Bearer tok");
   assert.equal(body.location, "fsn1");
   assert.equal(body.user_data, "#!/bin/bash");
+  // Een script dat er een slot mee maakt krijgt de sleutel van de schijf mee (adapters/slot.ts).
+  await p.create({ cluster: "eigen", nodeId: "n-1", kind: "data", region: "fsn1", size: "cx23", userData: "eigen-slot maak" });
+  assert.match((calls.at(-1)!.body as Record<string, string>).user_data, /^eigen-slot maak\n# eigen-slot [0-9a-f]{64}\n$/);
   assert.deepEqual(body.labels, { cluster: "eigen", node: "n-1", kind: "data" });
   await p.setPtr(info, "mail.jouwdomein.nl");
   assert.equal(calls.filter((c) => c.url.includes("change_dns_ptr")).length, 2);

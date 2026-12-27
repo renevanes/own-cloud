@@ -21,7 +21,8 @@ import { expand, utcToWall, validateRecurrence, wallToUtc, type EventRow } from 
 import { resourceAccess } from "../delen/toegang.js";
 
 export const SAMEN_FEATURE = "samen-plannen-v1";
-registreerSoort({ id: "agenda.vrijbezet", onderdeel: "agenda", naam: "Iemand wil een afspraak met je plannen", uitleg: "En vraagt of je laat zien wanneer je bezet bent." });
+registreerSoort({ id: "agenda.vrijbezet", onderdeel: "agenda", naam: "Iemand wil een afspraak met je plannen", uitleg: "En vraagt of je laat zien wanneer je bezet bent.",
+  doen: ["Kies of je laat zien wanneer je bezet bent. Waar je afspraken over gaan, blijft verborgen."], knop: "Kiezen" });
 registreerInstelling({ id: "vrij-bezet", naam: "Laten zien wanneer je bezet bent", uitleg: "Anderen in deze cloud zien dan de tijden, nooit wat er in je agenda staat.", soort: "aan", standaard: false });
 
 const MIN = 60_000, DAG = 864e5, MAX_RUIMTES = 200, PER_DAG = 3, HOOGUIT = 12, VOORUIT = 400 * DAG;
@@ -131,7 +132,7 @@ export async function samenRoutes(app: FastifyInstance) {
     eis(); const me = uid(req), wie = req.body.wie;
     if (wie === me || !listUsers().some((u) => u.id === wie && u.status === "active")) throw fout(404, "Niet gevonden");
     checkRateLimit(`vrijbezet:${me}`, 30);
-    if (!laatZien(wie)) meld(wie, "agenda.vrijbezet", { titel: `${getUser(me)?.name ?? "Iemand"} wil een afspraak met je plannen`, tekst: "Laat je zien wanneer je bezet bent? Wat er in je agenda staat, ziet niemand.", link: "/#instellingen/samenplannen", sleutel: `vrijbezet:${me}:${new Date().toISOString().slice(0, 10)}` });
+    if (!laatZien(wie)) meld(wie, "agenda.vrijbezet", { titel: `${getUser(me)?.name ?? "Iemand"} wil een afspraak met je plannen`, tekst: "Laat je zien wanneer je bezet bent? Wat er in je agenda staat, ziet niemand.", link: "instellingen/samenplannen", sleutel: `vrijbezet:${me}:${new Date().toISOString().slice(0, 10)}` });
     return { ok: true };
   });
 

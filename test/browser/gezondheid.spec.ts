@@ -44,3 +44,18 @@ test("Bericht als er iets misgaat: de knop brengt je naar het veld", async ({ pa
   await page.getByRole("button", { name: "Mailadres invullen" }).click();
   await expect(page.locator("#mailForm [name=alertEmail]")).toBeInViewport(); await expect(page.locator("#mailForm .aangewezen")).toContainText("Bericht als er iets misgaat");
 });
+
+test("is er iets mis met je cloud, dan staan de punten met hun knoppen in het venster zelf", async ({ page, request }) => {
+  await page.setViewportSize({ width: 390, height: 780 });
+  let klaar = false, gedaan = "";
+  await page.route("**/api/health*", (r) => r.fulfill({ json: samen(klaar ? [c("backup.drill", "Back-up", "ok")] : [c("backup.drill", "Back-up", "fail", { fix: { action: "drill:run", label: "Nu testen" } }), c("backup.store.hetzner", "Back-up", "fail"), c("tls", "Domein", "warn")]) }));
+  await page.route("**/api/health/fix", (r) => { gedaan = r.request().postDataJSON().action; klaar = true; return r.fulfill({ json: { ok: true, message: "De test loopt" } }); });
+  await request.post("/__test/melding", { data: { soort: "cloud.gezondheid", titel: "Er is iets mis met je cloud", tekst: "Titel backup.drill", link: "instellingen/gezondheid" } });
+  await page.goto("/#meldingen"); await page.locator("#meldingList .file-row").first().click();
+  const venster = page.locator("#meldingDetail"); await expect(venster.locator(".gezond-nu > li")).toHaveCount(2);
+  if (process.env.SCHERM) { await page.waitForTimeout(400); await page.screenshot({ path: `${process.env.SCHERM}/melding.png` }); }
+  await expect(venster).toContainText("of de sleutel nog geldt"); // raad voor elke opslagplaats
+  await venster.getByRole("button", { name: "Nu testen" }).click();
+  await expect(venster).toContainText("Je hoeft niets meer te doen", { timeout: 10_000 }); expect(gedaan).toBe("drill:run");
+  await venster.getByRole("button", { name: "Sluiten" }).click(); await expect(venster).toBeHidden();
+});

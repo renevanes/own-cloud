@@ -39,5 +39,5 @@ export async function overzichtDecor() {
   } as unknown as AdminConfig;
   let uit = false;
   const cloudUit = () => new Promise<void>((r) => { if (uit) return r(); uit = true; leider.closeAllConnections(); leider.close(() => r()); });
-  return { config, manifest, vragen, poorten: [s3poort, poort], cloudUit, close: async () => { await cloudUit(); await s3.close(); } };
+  return { config, manifest, vragen, s3, poorten: [s3poort, poort], cloudUit, close: async () => { await cloudUit(); await s3.close(); } };
 }

@@ -23,9 +23,9 @@ registreerVertrek({
   // Is het een persoon die weggaat, dan verdwijnt alleen wat over die persoon gaat. Zijn beurt bij klusjes vervalt vanzelf.
   wissen: (wie) => { for (const t of ["klus_gedaan", "zakgeld", "zakgeld_vast"]) db.prepare(`DELETE FROM ${t} WHERE wie=?`).run(wie); db.prepare("DELETE FROM settings WHERE key=?").run(`gezin:${wie}`); },
 });
-registreerSoort({ id: "gezin.prikbord", onderdeel: "gezin", naam: "Nieuw op het prikbord", uitleg: "Iemand in je gezin hing een briefje op." });
-registreerSoort({ id: "gezin.klus", onderdeel: "gezin", naam: "Klusje klaar", uitleg: "Een klusje met een beloning is klaar en wacht op je goedkeuring." });
-registreerSoort({ id: "gezin.zakgeld", onderdeel: "gezin", naam: "Zakgeld erbij", uitleg: "Je kreeg zakgeld of een beloning." });
+registreerSoort({ id: "gezin.prikbord", onderdeel: "gezin", naam: "Nieuw op het prikbord", uitleg: "Iemand in je gezin hing een briefje op.", direct: true });
+registreerSoort({ id: "gezin.klus", onderdeel: "gezin", naam: "Klusje klaar", uitleg: "Een klusje met een beloning is klaar en wacht op je goedkeuring.", direct: true });
+registreerSoort({ id: "gezin.zakgeld", onderdeel: "gezin", naam: "Zakgeld erbij", uitleg: "Je kreeg zakgeld of een beloning.", direct: true });
 
 export interface Lid { id: number; naam: string; ouder: boolean }
 export interface Thuis { id: number; naam: string; ik: number; ouder: boolean; leden: Lid[] }

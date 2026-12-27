@@ -25,7 +25,8 @@ import { dienst } from "../koppelingen/basis.js";
 
 export const BETAALLINK_FEATURE = "betaallink-v1";
 registreerVertrek({ id: "betaallinks", naam: "Betaallinks bij facturen", tabellen: ["betaallinks"] });
-registreerSoort({ id: "werk.betaald", onderdeel: "werk", naam: "Een klant heeft online betaald", uitleg: "Met de betaallink bij je factuur." });
+registreerSoort({ id: "werk.betaald", onderdeel: "werk", naam: "Een klant heeft online betaald", uitleg: "Met de betaallink bij je factuur.",
+  doen: ["Je hoeft de betaling niet zelf te noteren, dat is al gebeurd.", "Is er te veel betaald? Spreek dan met je klant af of je het terugbetaalt."], knop: "Naar de factuur" });
 
 interface Rij { id: string; user_id: number; factuur_id: string; koppeling: string; extern: string | null; adres: string; bedrag: number; status: "open" | "gestopt" | "betaald"; door_jou: number; gemaakt: number; gestopt: number | null; gekeken: number }
 const UUR = 36e5, DAG = 864e5, NOG = 2 * DAG;

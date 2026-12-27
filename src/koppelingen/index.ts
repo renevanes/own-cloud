@@ -23,7 +23,12 @@ import { type Soort, type Velden, type Dienst, dienst, fout, type Rij, veldenVan
 export const KOPPELINGEN_FEATURE = "koppelingen-v1";
 
 registreerVertrek({ id: "koppelingen", naam: "Koppelingen", tabellen: ["koppelingen"], eigen: true });
-registreerSoort({ id: "cloud.koppeling", onderdeel: "cloud", naam: "Een koppeling werkt niet meer", uitleg: "Bijvoorbeeld omdat een sleutel is ingetrokken of verlopen." });
+registreerSoort({ id: "cloud.koppeling", onderdeel: "cloud", naam: "Een koppeling werkt niet meer", uitleg: "Bijvoorbeeld omdat een sleutel is ingetrokken of verlopen.",
+  doen: ["Open de koppeling. Daar staat wat er mis is.", "Meld je opnieuw aan, of vul een nieuwe sleutel in."], knop: "Naar Koppelingen",
+  nu: ({ sleutel }) => {
+    const r = db.prepare("SELECT fout FROM koppelingen WHERE id = ?").get(sleutel?.split(":")[1] ?? "") as { fout: string | null } | undefined;
+    return r?.fout ? { klaar: false, tekst: r.fout } : { klaar: true, tekst: r ? "De koppeling werkt weer." : "Deze koppeling is er niet meer." };
+  } });
 
 export const blocked = () => runtime.featuresBlocked()
   ?? (runtime.featureMissing(KOPPELINGEN_FEATURE) ? "Je servers worden nog bijgewerkt. Koppelingen instellen kan zodra alle dataservers de nieuwste versie draaien." : null);
@@ -50,6 +55,7 @@ export function maak(id: string, d: Dienst, velden: Velden, na?: (status: number
     const u = veiligAdres(url), mag = typeof d.hosts === "function" ? d.hosts(velden) : d.hosts ?? [];
     if (!past(u.hostname, mag)) throw new Error(`Koppeling ${d.id} mag niet naar ${u.hostname}`);
     if (d.oauth) await zorgToegang(id, d, velden);
+    d.gebracht?.(id, velden);
     return u;
   };
   return { id, dienst: d, velden, async stroom(url) {
@@ -65,9 +71,9 @@ export function maak(id: string, d: Dienst, velden: Velden, na?: (status: number
   } };
 }
 
-/** Onthoudt of het nog lukt. Na zelf inloggen betekent 403 dat je daar iets niet mag; de aanmelding is dan nog goed. */
+/** Onthoudt of het nog lukt. Na zelf inloggen (of met een script) betekent 403 dat je daar iets niet mag; de aanmelding is dan nog goed. */
 function onthoud(r: Rij, d: Dienst, status: number) {
-  const mis = status === 401 || (status === 403 && !d.oauth);
+  const mis = status === 401 || (status === 403 && !d.oauth && !d.gebracht);
   if (!mis && (status >= 400 || (!r.fout && Date.now() - (r.gelukt ?? 0) < 36e5))) return;
   try {
     if (mis) afgewezen(r, d);
