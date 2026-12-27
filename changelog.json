@@ -1,5 +1,15 @@
 [
   {
+    "version": "1.251",
+    "date": "2026-12-27",
+    "changes": [
+      "TransIP en Leaseweb erbij: twee Nederlandse aanbieders waar je cloud servers en opslag kan nemen",
+      "Bij Aanbieders pas je per aanbieder de locaties, servertypes, prijzen en adressen aan, en zet je alles met één tik weer terug",
+      "Staat jouw aanbieder er niet bij? Voeg hem zelf toe als hij OpenStack of S3 gebruikt",
+      "Koppel opslag bij een andere aanbieder als extra back-up, gewoon in de app"
+    ]
+  },
+  {
     "version": "1.250",
     "date": "2026-12-27",
     "changes": [
