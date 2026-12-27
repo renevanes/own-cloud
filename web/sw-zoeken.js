@@ -19,7 +19,10 @@ const plat = (s) => String(s ?? "").replace(/[^\x00-\x7f]+/g, (d) => d.normalize
 const kaalNummer = (w) => (/^[\d+()./-]{5,}$/.test(w) ? w.replace(/[^\d+]/g, "") || w : w);
 /** Alle tekst in een kaartje, een regel per stukje; van een nummer ook de kale versie. */
 const regelsUit = (v) => (typeof v === "string" ? v.split("\n") : Array.isArray(v) ? v.flatMap(regelsUit) : v && typeof v === "object" ? (v.straat !== undefined || v.plaats !== undefined ? [Object.entries(v).filter(([k, x]) => k !== "soort" && typeof x === "string").map(([, x]) => x).join(" ")] : regelsUit(v.waarde ?? Object.values(v))) : []).filter(Boolean);
-const zonderOpmaak = (html) => html.replace(/<(style|script|head)\b[\s\S]*?<\/\1>/gi, " ").replace(/<[^>]*>/g, " ").replace(/&nbsp;/g, " ").replace(/&amp;/g, "&").replace(/&#39;|&apos;/g, "'").replace(/&quot;/g, "\"");
+const TEKENS = { nbsp: " ", amp: "&", apos: "'", quot: "\"", lt: "<", gt: ">" };
+/** Alleen de tekst van een opgemaakte mail. Elk teken (&amp;, &#39;) wordt één keer omgezet: `&amp;#39;` is de tekst `&#39;`. */
+const zonderOpmaak = (html) => html.replace(/<(style|script|head)\b[\s\S]*?<\/\1\b[^>]*>/gi, " ").replace(/<[^>]*>/g, " ")
+  .replace(/&(?:#(\d{1,6})|#x([\da-f]{1,5})|([a-z]+));/gi, (heel, nr, hex, naam) => (naam ? TEKENS[naam.toLowerCase()] ?? heel : String.fromCodePoint(nr ? Number(nr) : parseInt(hex, 16))));
 /** Een stukje tekst rond het gezochte woord, voor onder een resultaat. Het woord staat vooraan, want op een telefoon past er maar een halve regel. */
 function rondom(tekst, woord) {
   const heel = tekst.replace(/\s+/g, " ").trim(), i = plat(heel).indexOf(woord), van = i < 20 ? 0 : heel.lastIndexOf(" ", heel.lastIndexOf(" ", i) - 1) + 1;

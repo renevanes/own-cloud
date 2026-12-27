@@ -15,8 +15,8 @@ after(() => { db.close(); fs.rmSync(tmp, { recursive: true, force: true }); });
 const eigenaar = { eigenaar: true, kosten: true, app: false, taal: "nl" }, lid = { ...eigenaar, eigenaar: false, kosten: false }, engels = { ...eigenaar, taal: "en" };
 type Regel = { titel: string; sub: string; tekst: string; naar: string; plek?: string; woorden: string; alleen?: string };
 const toestel = vm.createContext({ console });
-vm.runInContext(`${fs.readFileSync("web/sw-zoeken.js", "utf8")}\nthis.zoek = (lijst, q) => zoekInApp({ ...lijst, items: lijst.items.map((x) => ({ ...x, p: [plat(x.titel), x.woorden, plat(x.sub), plat(x.tekst)] })) }, plat(q).split(/\\s+/)); this.rond = rondom;`, toestel);
-const { zoek, rond } = toestel as unknown as { zoek: (lijst: object, q: string) => { totaal: number; items: Regel[] }; rond: (tekst: string, woord: string) => string };
+vm.runInContext(`${fs.readFileSync("web/sw-zoeken.js", "utf8")}\nthis.zoek = (lijst, q) => zoekInApp({ ...lijst, items: lijst.items.map((x) => ({ ...x, p: [plat(x.titel), x.woorden, plat(x.sub), plat(x.tekst)] })) }, plat(q).split(/\\s+/)); this.rond = rondom; this.kaal = zonderOpmaak;`, toestel);
+const { zoek, rond, kaal } = toestel as unknown as { kaal: (html: string) => string; zoek: (lijst: object, q: string) => { totaal: number; items: Regel[] }; rond: (tekst: string, woord: string) => string };
 
 test("een gewone vraag wijst op het toestel naar dezelfde instelling als in je cloud, in elke taal", () => {
   for (const [k, vragen] of [[eigenaar, ["stille uren", "handtekening", "wachtwoord", "donker", "taal", "vakantie", "quiet hours", "waar zet ik mijn handtekening", "kosten", "back-up"]], [engels, ["quiet hours", "signature", "password", "dark mode", "where is my backup"]], [lid, ["wachtwoord", "meldingen", "handtekening"]]] as const) {
@@ -31,6 +31,10 @@ test("een gewone vraag wijst op het toestel naar dezelfde instelling als in je c
 
 test("wat alleen voor de eigenaar is, gaat niet mee naar het toestel van iemand anders", () => {
   const adressen = (k: typeof eigenaar) => new Set(wijzersMee(k).items.map((x) => x.naar)); assert.ok(adressen(eigenaar).has("#instellingen/gebruikers")); assert.ok(!adressen(lid).has("#instellingen/gebruikers"));
+});
+
+test("van een opgemaakte mail telt alleen de tekst, en elk teken wordt één keer omgezet", () => {
+  assert.equal(kaal("<head><title>nee</title></head ><style>p{}</style><p>Jan&#39;s &amp; Els&#x27; caf\u00e9&nbsp;&lt;3 &onzin; </p><script>nee()</script >").trim(), "Jan's & Els' caf\u00e9 <3 &onzin;"); assert.equal(kaal("&amp;#39; &amp;lt;b&amp;gt;"), "&#39; &lt;b&gt;");
 });
 
 test("onder een resultaat staat het stukje met het gezochte woord vooraan", () => {

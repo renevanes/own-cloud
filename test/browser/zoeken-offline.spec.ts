@@ -32,7 +32,7 @@ test("alles wat op je telefoon staat is te vinden en te openen, en met verbindin
   await begin(page); await context.setOffline(true); await zoek(page, "lissabon");
   for (const kop of ["Contacten", "Mail", "Agenda", "Taken", "Notities", "Bestanden", "Foto's"]) await expect(page.locator("#zoekLijst h3", { hasText: kop })).toBeVisible();
   const zonder = page.getByText("Zonder verbinding zoek je in wat op dit apparaat staat."); await expect(zonder).toBeVisible();
-  await expect(regel(page, "mail", "Reis plannen")).toContainText("We vertrekken naar Lissabon"); await expect(regel(page, "notities", "Inpakken")).toContainText("reisgids lissabon"); await expect(regel(page, "bestanden", "lissabon-tickets.txt")).toContainText("in Reizen / Portugal");
+  await expect(regel(page, "mail", "Reis plannen")).toContainText("…naar Lissabon"); await expect(regel(page, "notities", "Inpakken")).toContainText("reisgids lissabon"); await expect(regel(page, "bestanden", "lissabon-tickets.txt")).toContainText("in Reizen / Portugal");
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390);
   await expect.poll(() => page.locator(".zoek-foto img").first().evaluate((i: HTMLImageElement) => i.naturalWidth)).toBeGreaterThan(0);
   if (process.env.SHOTS) await page.screenshot({ path: `${process.env.SHOTS}/zoek-offline.png` });
