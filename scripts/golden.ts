@@ -348,7 +348,7 @@ const pbkdf2 = [
 const scryptSalt = "00112233445566778899aabbccddeeff";
 const realRandom = crypto.randomBytes;
 (crypto as { randomBytes: unknown }).randomBytes = (n: number) => (n === 16 ? Buffer.from(scryptSalt, "hex") : realRandom(n));
-const passwords = ["geheim-wachtwoord", "één 😀 ü", "x"].map((p) => ({ password: p, salt: scryptSalt, hash: hashPassword(p) }));
+const passwords = ["geheim-wachtwoord", "één 😀 ü", "x"].map((p) => ({ password: p, salt: scryptSalt, hash: hashPassword(p, "scrypt") }));
 (crypto as { randomBytes: unknown }).randomBytes = realRandom;
 
 // ───────── Ondertekening (voorbeeld van TS, Java moet hetzelfde geven bij gelijke ts) ─────────

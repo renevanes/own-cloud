@@ -9,6 +9,7 @@
  * back-up en het kopiëren naar andere servers vanzelf goed gaan.
  */
 import "./onderdelen.js";
+import { bronRoutes } from "./bron.js";
 import crypto from "node:crypto";
 import fs from "node:fs";
 import path from "node:path";
@@ -38,7 +39,10 @@ interface ItemRow { id: string; user_id: number; kop: string; versie: number; de
 const b64 = (maxLength: number, minLength = 1) => ({ type: "string", minLength, maxLength, pattern: "^[A-Za-z0-9_-]+$" });
 const uuid = { type: "string", pattern: "^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$" };
 // Precies deze velden: zo kan er nooit per ongeluk iets leesbaars, zoals een wachtwoord, worden bewaard.
-const keys = object({ v: { enum: [1] }, rondes: integer(600_000, 10_000_000), zout: b64(64, 20), wachtwoord: b64(200, 80), herstel: b64(200, 80) }, ["v", "rondes", "zout", "wachtwoord", "herstel"]);
+const keys = object({ v: { enum: [1] }, rondes: integer(600_000, 10_000_000), zout: b64(64, 20), wachtwoord: b64(200, 80), herstel: b64(200, 80),
+  // Fysieke sleutels of passkeys (web/kluis/geheim.js). alleen = met het wachtwoord gaat de kluis niet meer open.
+  fysiek: { type: "array", maxItems: 5, items: object({ id: b64(1400, 16), sinds: integer(0), dicht: b64(200, 80) }, ["id", "sinds", "dicht"]) }, alleen: { type: "boolean" },
+}, ["v", "rondes", "zout", "wachtwoord", "herstel"]);
 const params = object({ id: uuid }, ["id"]), partParams = object({ id: uuid, n: integer(0, MAX_PARTS - 1) }, ["id", "n"]);
 const sha = (s: string | Buffer) => crypto.createHash("sha256").update(s).digest("hex");
 
@@ -115,6 +119,8 @@ export function kluisRoutes(app: FastifyInstance) {
     db.prepare("DELETE FROM kluizen WHERE user_id = ?").run(me);
     return { ok: true };
   });
+
+  bronRoutes(app);
 
   // ───────── Wat erin zit ─────────
 

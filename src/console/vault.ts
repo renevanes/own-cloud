@@ -65,6 +65,10 @@ interface VaultFile { v: 1; salt: string; N: number; r: number; p: number; data:
 /** Een herstelsleutel zoals iemand hem overtypt (spaties, hoofdletters, o/i/l) → 64 tekens 0–9 en a–f. */
 export const normKey = (x: string) => x.replace(/\s|-/g, "").toLowerCase().replace(/o/g, "0").replace(/[il]/g, "1");
 
+/**
+ * Voor nieuwe kluizen. Elk bestand onthoudt zijn eigen waarden. Zwaarder (p=3) kan later: versies tot en met december 2026 schreven bij het
+ * bewaren altijd deze waarden terug en zouden een zwaardere kluis daarmee onbruikbaar maken.
+ */
 const PARAMS = { N: 1 << 15, r: 8, p: 1 };
 
 function derive(pass: string, salt: Buffer, N = PARAMS.N, r = PARAMS.r, p = PARAMS.p) {
@@ -74,6 +78,7 @@ function derive(pass: string, salt: Buffer, N = PARAMS.N, r = PARAMS.r, p = PARA
 export class Vault {
   private key: Buffer | null = null;
   private salt: Buffer | null = null;
+  private params = PARAMS;
   private keyLock = false;
   config: AdminConfig | null = null;
   constructor(readonly file: string) {}
@@ -91,6 +96,7 @@ export class Vault {
     if (pass.length < 12) throw new Error("Kies een wachtwoordzin van minstens 12 tekens");
     this.keyLock = keyLock;
     this.salt = crypto.randomBytes(16);
+    this.params = PARAMS;
     this.key = derive(pass, this.salt);
     this.config = cfg;
     this.save();
@@ -121,6 +127,7 @@ export class Vault {
     this.keyLock = keyLock;
     this.key = key;
     this.salt = salt;
+    this.params = { N: f.N, r: f.r, p: f.p };
   }
 
   lock() {
@@ -130,7 +137,7 @@ export class Vault {
 
   save() {
     if (!this.key || !this.salt || !this.config) throw new Error("Kluis is op slot");
-    const f: VaultFile = { v: 1, salt: this.salt.toString("base64"), ...PARAMS, data: seal(this.key, JSON.stringify(this.config), "vault").toString("base64"), ...(this.keyLock ? { lock: "herstelsleutel" as const } : {}) };
+    const f: VaultFile = { v: 1, salt: this.salt.toString("base64"), ...this.params, data: seal(this.key, JSON.stringify(this.config), "vault").toString("base64"), ...(this.keyLock ? { lock: "herstelsleutel" as const } : {}) };
     fs.mkdirSync(path.dirname(this.file), { recursive: true });
     const tmp = this.file + ".tmp";
     fs.writeFileSync(tmp, JSON.stringify(f), { mode: 0o600 });

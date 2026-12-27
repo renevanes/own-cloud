@@ -44,7 +44,7 @@ function machine(o: Partial<ScriptOpts> & { rol: ScriptOpts["rol"] }, nep: Recor
     compose: composeVan(cfg, kind, "ghcr.io/x/eigen-cloud@sha256:1", "ghcr.io/x/eigen-caddy@sha256:2"), prefix: "ghcr.io/x/", app: "ghcr.io/x/eigen-cloud@sha256:1", caddy: "ghcr.io/x/eigen-caddy@sha256:2", ...o });
   // Alleen de paden wijzen naar de nagebootste machine.
   const r = spawnSync("bash", { input: script.replaceAll("/opt/eigen", `${opt}/eigen`).replaceAll("/etc/systemd/system", sys), env: { ...process.env, PATH: `${bin}:${process.env.PATH}`, LOG: log }, encoding: "utf8", timeout: 20_000 });
-  const uit = { code: r.status, tekst: r.stdout, fout: r.stderr, log: fs.readFileSync(log, "utf8"), lees: (f: string) => { try { return fs.readFileSync(path.join(opt, "eigen", f), "utf8"); } catch { return null; } }, script };
+  const uit = { code: r.status, tekst: r.stdout, fout: r.stderr, log: fs.readFileSync(log, "utf8"), tmp: fs.statSync(path.join(opt, "eigen/tmp"), { throwIfNoEntry: false })?.mode, lees: (f: string) => { try { return fs.readFileSync(path.join(opt, "eigen", f), "utf8"); } catch { return null; } }, script };
   mappen.push(dir);
   return uit;
 }
@@ -53,7 +53,8 @@ test("het script zet de cloud klaar en laat de rest van de machine met rust", ()
   const r = machine({ rol: "reserve" });
   assert.equal(r.code, 0, r.tekst + r.fout); assert.equal(r.fout, ""); assert.match(r.tekst, /Klaar\./);
   assert.match(r.lees("docker-compose.yml")!, /# eigen-app\n[\s\S]*# eigen-caddy\n/); assert.match(r.lees("bootstrap.env")!, /^NODE_ID=n-abc123\nBOOTSTRAP_URL=file:\/\/\/data\/aansluiten\.enc\nJOIN_TOKEN=(ab){32}\n$/);
-  assert.match(r.lees("data/Caddyfile")!, /^:80 \{\n\trespond/); assert.equal(r.lees("data/updater.json"), '{"v":2}\n'); assert.equal(r.lees("data/aansluiten.enc"), null, "opgeruimd zodra hij meedoet");
+  assert.equal(r.tmp! & 0o7777, 0o1777, "de map die de containers als /tmp krijgen, bestaat en is voor iedereen schrijfbaar");
+  assert.match(r.lees("data/Caddyfile")!, /^:80 \{\n\trespond/); assert.equal(r.lees("data/updater.json"), '{"v":2,"slot":false}\n', "een eigen machine krijgt geen slot van ons, en zegt dat ook"); assert.equal(r.lees("data/aansluiten.enc"), null, "opgeruimd zodra hij meedoet");
   for (const p of [25, 80, 443, 465, 993, 7946]) assert.match(r.log, new RegExp(`ufw allow ${p}/tcp`));
   for (const x of [/ssh/i.test(r.script.replace("Laat SSH", "")), r.script.includes("daemon.json"), r.script.includes("ufw --force enable"), r.script.includes("usermod")]) assert.equal(x, false, "blijft van SSH, Docker en de firewall af");
 

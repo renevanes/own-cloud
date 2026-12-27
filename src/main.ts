@@ -125,6 +125,7 @@ async function main() {
     const { buildApp } = await import("./server.js");
     const { startSmtpServer } = await import("./mail/smtp.js");
     const app = await buildApp();
+    (await import("./db.js")).sluitInstellingen();
     await app.listen({ port: config.httpPort, host: "0.0.0.0" });
     console.log(`🌐 Web/API op http://localhost:${config.httpPort}`);
     if (process.env.DISABLE_SMTP !== "1") startSmtpServer();
