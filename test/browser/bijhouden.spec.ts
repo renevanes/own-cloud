@@ -1,5 +1,6 @@
 import { test, expect, type Page } from "@playwright/test";
 import { meet, volgLaden } from "../helpers/kaders.js";
+import { vensterDicht } from "../helpers/vensterdicht.js";
 
 test.use({ serviceWorkers: "block" }); // anders gaan de vragen buiten page.route om
 test.beforeEach(({ page }) => page.addInitScript(volgLaden));
@@ -30,7 +31,7 @@ test("agenda en contacten bijhouden: inloggen bij Google, kiezen, overnemen en o
   await scherm.locator("[data-lijst]").click(); await foto("lijst"); await dlg.locator("[data-plek]", { hasText: "Privé" }).click(); await expect(dlg).toContainText("3 afspraken"); await foto("plek"); await dlg.locator("[data-overnemen]").click(); await expect(dlg).toBeHidden({ timeout: 15_000 });
   await expect(page.locator("body")).toContainText("Dit is nu je eigen agenda"); await expect(scherm.locator("[data-kies]")).toContainText("1 adresboek, 2 takenlijsten");
   // Drive er later bij: de app bij Google is er al, dus alleen inloggen.
-  await page.goto("/#instellingen/googledrive"); const drive = page.locator('.settings-sec[data-sec="googledrive"]'); await drive.locator("[data-koppel]").click(); await page.locator("#gdriveDlg [data-app]").click(); await expect(kop.locator("a.google-knop")).toBeVisible(); await foto("inloggen"); await toestemming();
+  await vensterDicht(page); await page.goto("/#instellingen/googledrive"); const drive = page.locator('.settings-sec[data-sec="googledrive"]'); await drive.locator("[data-koppel]").click(); await page.locator("#gdriveDlg [data-app]").click(); await expect(kop.locator("a.google-knop")).toBeVisible(); await foto("inloggen"); await toestemming();
   await expect(drive).toContainText("Er komen 4 bestanden mee", { timeout: 15_000 }); expect(fouten).toEqual([]);
 });
 

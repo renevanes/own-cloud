@@ -1,4 +1,5 @@
 import { test, expect, type Page } from "@playwright/test";
+import { vensterDicht } from "../helpers/vensterdicht.js";
 const login = async (page: Page, wie: string, woord: string) => { await page.goto("/"); await page.locator("#loginUser").fill(wie); await page.locator("#password").fill(woord); await page.locator("#loginForm button.primary").click(); await expect(page.locator("#app")).toBeVisible(); };
 const foto = async (page: Page, naam: string) => { if (process.env.SCHERM) await page.screenshot({ path: `${process.env.SCHERM}/${naam}.png` }); };
 test.beforeEach(async ({ request }) => {
@@ -16,7 +17,7 @@ test("de eigenaar maakt een groep op de telefoon; een lid opent de map en deelt 
   await dlg.locator("button.primary").click(); await expect(dlg).toHaveCount(0); await expect(root).toContainText("Thuis <i>"); await expect(root).toContainText("2 mensen"); await foto(page, "groepen");
   await root.locator("[data-open]").click(); await expect(dlg).toContainText("Sanne <b>"); await expect(dlg).toContainText("thuis@"); await foto(page, "groep");
   await dlg.locator('[data-act="wijzig"]').click(); await expect(dlg.locator('[name="deel"][value="file"]')).toBeDisabled(); await dlg.locator("[data-close]").click();
-  await page.goto("/#instellingen/toegang"); await expect(page.locator('.settings-sec[data-sec="toegang"]')).toContainText("in groep Thuis <i>");
+  await vensterDicht(page); await page.goto("/#instellingen/toegang"); await expect(page.locator('.settings-sec[data-sec="toegang"]')).toContainText("in groep Thuis <i>");
 
   await context.clearCookies(); await login(page, "sanne", "sanne-password"); await page.goto("/#instellingen/ik");
   await page.locator('.settings-sec:not([hidden]) a[href="#instellingen/groepen"]').click(); await expect(root.locator("[data-nieuw]")).toHaveCount(0);

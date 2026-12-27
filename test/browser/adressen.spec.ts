@@ -1,4 +1,5 @@
 import { test, expect, type Page } from "@playwright/test";
+import { vensterDicht } from "../helpers/vensterdicht.js";
 const foto = async (page: Page, naam: string) => { if (process.env.SCHERM) { await page.waitForTimeout(300); await page.screenshot({ path: `${process.env.SCHERM}/${naam}.png` }); } };
 
 test("de eigenaar geeft iemand een extra adres en voegt een domein toe; het adres is te kiezen als afzender", async ({ page, request }) => {
@@ -17,7 +18,7 @@ test("de eigenaar geeft iemand een extra adres en voegt een domein toe; het adre
   await dlg.locator("[data-kijk]").click(); await expect(dlg.locator(".error")).toContainText("staat er nog niet", { timeout: 20_000 }); await dlg.locator("[data-close]").click();
   await expect(root).toContainText("Nog niet bewezen"); await foto(page, "adressen");
 
-  await page.goto("/#mail"); await page.reload(); await page.locator("#composeFab").click(); const van = page.locator("#composeForm [name=from]");
+  await vensterDicht(page); await page.goto("/#mail"); await page.reload(); await page.locator("#composeFab").click(); const van = page.locator("#composeForm [name=from]");
   await expect(van).toBeVisible(); await van.selectOption({ label: "winkel@browser.test" }); await foto(page, "adres-afzender");
   const verstuurd = page.waitForRequest((r) => /\/api\/mail\/(send|drafts)/.test(r.url()) && r.method() !== "GET");
   await page.locator("#composeForm [name=to]").fill("sanne@browser.test"); await page.locator("#composeForm [name=subject]").fill("Hoi");

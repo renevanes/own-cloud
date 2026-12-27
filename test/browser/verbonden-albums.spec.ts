@@ -1,6 +1,7 @@
 import { test, expect, type Page } from "@playwright/test";
 import sharp from "sharp";
 import { tweedeCloud, type Cloud } from "../helpers/tweede-cloud.js";
+import { vensterDicht } from "../helpers/vensterdicht.js";
 
 const past = (page: Page) => page.evaluate(() => document.documentElement.scrollWidth <= innerWidth && [...document.querySelectorAll("dialog[open]")].every((d) => d.scrollWidth <= d.clientWidth + 1));
 const doe = (page: Page, method: string, pad: string, body?: unknown) => page.evaluate(async ([m, p, b]) => { const r = await fetch(p as string, { method: m as string, headers: b ? { "content-type": "application/json" } : {}, body: b ? JSON.stringify(b) : undefined }); if (!r.ok) throw new Error(`${p}: ${await r.text()}`); return r.json(); }, [method, pad, body] as const);
@@ -36,7 +37,7 @@ test("een album uit een andere cloud: aannemen, bekijken, er een foto in zetten 
   await page.locator("#albumBar [data-album=meer]").click(); await foto(page, "meer"); await dlg.locator("[data-close]").click();
 
   // Vanaf Andere clouds open je het ook; niet meer delen haalt het hier weg.
-  await page.goto("/#instellingen/verbonden"); await page.reload(); await page.locator('.settings-sec[data-sec="verbonden"] [data-mens]').click(); await page.locator("#verbondenDlg").getByRole("link", { name: "Openen" }).click(); await expect(raster).toHaveCount(3); await expect(page.locator("#albumBar")).toContainText("Trouwen <b>Anna");
+  await vensterDicht(page); await page.goto("/#instellingen/verbonden"); await page.reload(); await page.locator('.settings-sec[data-sec="verbonden"] [data-mens]').click(); await page.locator("#verbondenDlg").getByRole("link", { name: "Openen" }).click(); await expect(raster).toHaveCount(3); await expect(page.locator("#albumBar")).toContainText("Trouwen <b>Anna");
   await page.locator("#albumBar [data-album=meer]").click(); await dlg.getByText("Niet meer met mij delen").click(); await expect(page.locator("#albumBar")).toBeHidden(); expect(await doe(page, "GET", "/api/verbonden/albums")).toEqual([]);
   expect(errors).toEqual([]);
 });
