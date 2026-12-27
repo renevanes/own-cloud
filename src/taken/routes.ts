@@ -14,11 +14,11 @@ import { mensenIn, metTeam, STANDEN, teamKlaar, teamRoutes, zetTeam, type Stand 
 import { notitieAccessSql, resourceAccess, takenAccessSql } from "../delen/toegang.js";
 import { stopDelen } from "../delen/stoppen.js";
 import { fail, type TaskRow, REPEATS, type Repeat } from "./basis.js";
+import { plat } from "../plat.js";
 
 const MAX_TASKS = 20_000, MAX_NOTES = 10_000, MAX_LISTS = 100, MAX_TIME = 7_258_118_400_000;
 const orNull = (schema: unknown) => ({ anyOf: [schema, { type: "null" }] });
 const boolean = { type: "boolean" }, day = { type: "string", pattern: "^\\d{4}-\\d{2}-\\d{2}$" };
-const like = (term: string) => `%${term.normalize("NFC").trim().replace(/[\\%_]/g, "\\$&")}%`;
 const page = { vanaf: integer(0), aantal: integer(1, 200) };
 const DAY = 864e5;
 
@@ -132,7 +132,7 @@ export function takenRoutes(app: FastifyInstance) {
     if (q.voor === "anderen") { where.push("EXISTS (SELECT 1 FROM taak_team k WHERE k.task_id = t.id AND k.wie <> ? AND (k.door = ? OR t.user_id = ?))"); params.push(uid(req), uid(req), uid(req)); }
     if (q.van) { where.push("due >= ?"); params.push(q.van); }
     if (q.tot) { where.push("due <= ?"); params.push(q.tot); }
-    if (q.q?.trim()) { where.push("(title LIKE ? ESCAPE '\\' OR note LIKE ? ESCAPE '\\')"); params.push(like(q.q), like(q.q)); }
+    if (q.q?.trim()) { where.push("instr(plat(concat_ws(' ', title, note)), ?)"); params.push(plat(q.q).trim()); }
     const sql = `FROM tasks t WHERE ${where.join(" AND ")}`;
     const rows = db.prepare(`SELECT * ${sql} ORDER BY ${q.klaar ? "done_at DESC, id DESC" : "due IS NULL, due, remind_at IS NULL, remind_at, id"} LIMIT ? OFFSET ?`).all(...params, q.aantal ?? 100, q.vanaf ?? 0) as TaskRow[];
     return { totaal: db.prepare(`SELECT COUNT(*) ${sql}`).pluck().get(...params) as number, items: metTeam(rows.map(taskView)) };
@@ -216,12 +216,12 @@ export function notitieRoutes(app: FastifyInstance) {
   }, async (req) => {
     const q = req.query, me = uid(req), where = [notitieAccessSql("n"), `deleted_at IS ${q.prullenbak ? "NOT " : ""}NULL`], params: unknown[] = [me, me];
     // Op de woorden zelf, en (als dat aan staat) ook op notities die er in andere woorden over gaan.
-    const over = q.q?.trim() && !q.prullenbak ? await notitiesOverBinnen(me, q.q, 2500) : [], RAAK = "(title LIKE ? ESCAPE '\\' OR body LIKE ? ESCAPE '\\')";
-    if (q.q?.trim()) { where.push(`(${RAAK} OR n.id IN (SELECT value FROM json_each(?)))`); params.push(like(q.q), like(q.q), JSON.stringify(over)); }
+    const over = q.q?.trim() && !q.prullenbak ? await notitiesOverBinnen(me, q.q, 2500) : [], z = plat(q.q).trim(), RAAK = "instr(plat(concat_ws(' ', title, body)), ?) > 0";
+    if (z) { where.push(`(${RAAK} OR n.id IN (SELECT value FROM json_each(?)))`); params.push(z, JSON.stringify(over)); }
     where.push(inOmgevingSql(me, q.omgeving, "notitie", "n.id", "n.user_id"));
     const sql = `FROM user_notes n WHERE ${where.join(" AND ")}`;
     const rows = db.prepare(`SELECT id, user_id, title, (pinned AND user_id = ?) AS pinned, updated, deleted_at, substr(body, 1, 300) AS body${metOmgeving(me, "notitie", "n.id", "n.user_id")} ${sql} ORDER BY ${over.length ? `${RAAK} DESC, ` : ""}${q.prullenbak ? "deleted_at DESC" : "pinned DESC, updated DESC"}, id DESC LIMIT ? OFFSET ?`)
-      .all(me, ...params, ...(over.length ? [like(q.q!), like(q.q!)] : []), q.aantal ?? 100, q.vanaf ?? 0) as (NoteRow & { omgeving?: number })[];
+      .all(me, ...params, ...(over.length ? [z] : []), q.aantal ?? 100, q.vanaf ?? 0) as (NoteRow & { omgeving?: number })[];
     const van = withSharing("note", rows.map((n) => ({ id: n.id, ownerId: n.user_id })), me);
     return { totaal: db.prepare(`SELECT COUNT(*) ${sql}`).pluck().get(...params) as number, bewaarDagen: bewaarDagen(me), items: rows.map((n, i) => ({ ...short(n), ...(n.omgeving ? { omgeving: n.omgeving } : {}), eigenaar: van[i].ownerName, gedeeld: van[i].shared, begin: n.body.replace(/\s+/g, " ").trim().slice(0, 160) })) };
   });

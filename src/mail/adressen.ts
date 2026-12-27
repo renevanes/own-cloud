@@ -10,12 +10,12 @@ import { contactAccessSql } from "../contacten/boeken.js";
 import { detailsVan } from "../contacten/kaart.js";
 import { senderFor } from "./send.js";
 import { ROBOT } from "./robot.js";
+import { plat } from "../plat.js";
 
 /** Aan wie een antwoord gaat, en welke adressen je tijdens het typen krijgt aangeboden. */
 interface Addr { name: string; address: string }
 const parse = (json: string | null): Addr[] => { try { return JSON.parse(json || "[]") as Addr[]; } catch { return []; } };
 const bare = (from: string) => (/<([^<>]+)>/.exec(from)?.[1] ?? from).trim().toLowerCase();
-const plat = (s: string) => s.normalize("NFD").replace(/\p{M}/gu, "").toLowerCase();
 
 /** Zoals het in het veld Aan komt: tekens die daar iets betekenen gaan uit de naam. */
 export function formatAddress(a: Addr): string {

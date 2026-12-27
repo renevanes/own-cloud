@@ -18,6 +18,7 @@ import { stuurMap } from "./zip.js";
 import { inOmgevingSql, metOmgeving, openOmgeving, plaatsNieuw, plekVan } from "../omgevingen/index.js";
 import { view, sendContent } from "./stuur.js";
 import { blocked, fail, getFile, type FileRow } from "./basis.js";
+import { plat } from "../plat.js";
 
 const SORT = { naam: "is_folder DESC, name COLLATE NOCASE, id", nieuw: "is_folder DESC, updated DESC, id DESC", groot: "is_folder DESC, size DESC, id" };
 type Sort = keyof typeof SORT;
@@ -61,12 +62,12 @@ export function bestandenRoutes(app: FastifyInstance) {
   app.get<{ Querystring: { map?: number; q?: string; prullenbak?: string; mappen?: string; sorteer?: Sort; vanaf?: number; aantal?: number; omgeving?: number } }>("/api/bestanden", {
     schema: { querystring: object({ map: integer(1), q: string(200), prullenbak: string(5), mappen: string(5), sorteer: { enum: Object.keys(SORT) }, vanaf: integer(0), aantal: integer(1, 200), omgeving: integer(0) }) },
   }, async (req) => {
-    const q = req.query, parent = q.map ?? null, there = parent !== null && !q.q && !q.prullenbak ? allowed(req, parent) : null, me = there?.file.user_id ?? uid(req), term = q.q?.normalize("NFC").trim();
+    const q = req.query, parent = q.map ?? null, there = parent !== null && !q.q && !q.prullenbak ? allowed(req, parent) : null, me = there?.file.user_id ?? uid(req), term = plat(q.q).trim();
     const where = ["user_id = ?"], params: unknown[] = [me];
     if (q.prullenbak) where.push("trash_root = id");
     else {
       where.push("deleted_at IS NULL");
-      if (term) { where.push("(name LIKE ? ESCAPE '\\' OR id IN (SELECT file_id FROM file_text t WHERE t.user_id = files.user_id AND t.sha256 = files.sha256 AND instr(plat(t.text), plat(?))))"); params.push(`%${term.replace(/[\\%_]/g, "\\$&")}%`, term); }
+      if (term) { where.push("(instr(plat(name), ?) OR id IN (SELECT file_id FROM file_text t WHERE t.user_id = files.user_id AND t.sha256 = files.sha256 AND instr(plat(t.text), ?)))"); params.push(term, term); }
       else { liveFolder(me, parent); where.push("COALESCE(parent_id, 0) = ?"); params.push(parent ?? 0); }
     }
     if (q.mappen) where.push("is_folder = 1");

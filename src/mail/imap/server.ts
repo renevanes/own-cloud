@@ -2,6 +2,7 @@ import fs from "node:fs";
 import net from "node:net";
 import tls from "node:tls";
 import { db } from "../../db.js";
+import { plat } from "../../plat.js";
 import { config } from "../../config.js";
 import { runtime } from "../../cluster/runtime.js";
 import { isNotLeader } from "../../cluster/fence.js";
@@ -654,7 +655,7 @@ class Session {
       }
     }
     const maxSeq = s.rows.length, maxUid = s.rows.length ? s.rows[s.rows.length - 1].uid : 0;
-    const has = (x: unknown, needle: string) => String(x ?? "").toLowerCase().includes(needle.toLowerCase());
+    const has = (x: unknown, needle: string) => plat(x).includes(plat(needle));
     const day = (ms: number) => { const d = new Date(ms); return Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate()); };
     const parse = (list: Token[], pos: { i: number }): ((r: Row, seq: number) => boolean) => {
       const t = list[pos.i++];

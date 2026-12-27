@@ -1,6 +1,7 @@
 import { icoon } from "./iconen.js";
 import { vergroten } from "./vergroten.js";
 import { voorlezer } from "./voorlezen.js";
+import { platOpPlek } from "./plat.js";
 
 /**
  * Een pdf lezen op een toestel dat dat zelf niet kan (de app en de meeste telefoons), met PDF.js: doorscrollen, vergroten, zoeken, tekst
@@ -9,7 +10,7 @@ import { voorlezer } from "./voorlezen.js";
  */
 const DONKER = "pdf-donker", MAX_AFDRUK = 60, MAX_RAAK = 1000, MAX_PUNTEN = 12e6;
 const kanKleuren = typeof Highlight === "function" && !!CSS.highlights;
-const plat = (s) => s.replace(/[A-Z\u00c0-\u024f]/g, (c) => { const l = c.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, ""); return l.length === 1 ? l : c; }).replace(/\s/g, " ");
+const plat = (s) => platOpPlek(s).replace(/\s/g, " ");
 
 /**
  * `bron` is { url } of { data }. `afdrukken(titel, html)` drukt af. Geeft { doc, dicht }; tot het document open is staat er "Laden…", of een vraag
