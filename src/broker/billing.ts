@@ -6,7 +6,7 @@ import { nietErbij } from "./regels/kern.js";
 import { geplandVoor, plekVan, zelfGekozen } from "./prijs/kern.js";
 import { getoond } from "./prijs/kosten.js";
 import { heeftSamen } from "./samen/index.js";
-import { type OrderRow, type PaymentRow, getOrder, getCustomer, orderState, patchState, event } from "./db.js";
+import { type OrderRow, type PaymentRow, getOrder, getCustomer, orderState, event } from "./db.js";
 import { type Ctx, bundleOf, withLock, paidThrough } from "./context.js";
 import { saveKit } from "./provision.js";
 import { mailKlant, trySend } from "./mail.js";
@@ -17,6 +17,7 @@ import { todayNl } from "./dag.js";
 import { toCents, fromCents, euro, dateNl } from "./bedrag.js";
 import { APART, isApart, nietApart } from "./apart/soort.js";
 import { short, subscriptionDescription, recordPayment } from "./abonnement.js";
+import { zoekEigenDomein } from "./eigendom.js";
 import { bedragVoor, metRuimte, ruimteView } from "./ruimte/stand.js";
 
 /** Middernacht (Nederlandse tijd) van een datum, in ms. */
@@ -53,7 +54,7 @@ export function pickMandate(mandates: any[], preferId?: string | null) {
   return [...usable].sort((a, b) => String(b.createdAt ?? "").localeCompare(String(a.createdAt ?? "")) || (a.status === "valid" ? -1 : 1))[0] ?? null;
 }
 
-const transferable = (o: OrderRow) => (o.domain_mode === "register" || o.domain_mode === "transfer") && (o.status === "ready" || o.status === "cancelled");
+const transferable = (o: OrderRow) => (o.domain_mode === "register" || o.domain_mode === "transfer") && (o.status === "ready" || (o.status === "cancelled" && !!o.paid_at));
 const canResume = (o: OrderRow) => o.status === "cancelled" && !!o.paid_at && !!o.ends_at && o.ends_at > todayNl() && (!!o.kit_enc || isApart(o)) && !orderState(o).cleanedAt;
 
 /** Mislukte incasso's die nog niet alsnog betaald zijn. */
@@ -282,13 +283,8 @@ export async function domainAuthCode(ctx: Ctx, orderId: string) {
   if (o.domain_mode === "own") throw new UserError(409, "Dit domein staat niet bij ons geregistreerd. Je beheert het zelf bij je eigen registrar.");
   if (o.domain_mode === "sub") throw new UserError(409, "Een gratis adres van de dienst kun je niet verhuizen. Wil je je eigen domein? Neem dan een domein en zet je mail daarnaartoe over.");
   if (!transferable(o)) throw new UserError(409, "Een verhuiscode kun je opvragen als je cloud klaar is of als je hebt opgezegd");
-  const st = orderState(o);
-  let id = st.opDomainId as number | undefined;
-  if (!id) {
-    id = (await ctx.apis.openprovider.findDomainId(o.domain)) ?? undefined;
-    if (!id) throw new UserError(409, "Je domein staat (nog) niet bij ons geregistreerd. Is de verhuizing al klaar?");
-    patchState(ctx.db, o.id, { opDomainId: id });
-  }
+  const id = await zoekEigenDomein(ctx, o);
+  if (!id) throw new UserError(409, "Je domein staat (nog) niet bij ons geregistreerd. Is de verhuizing al klaar?");
   const authCode = await ctx.apis.openprovider.authCode(id);
   event(ctx.db, o.id, "authcode-requested");
   return { domain: o.domain, authCode };

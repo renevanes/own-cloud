@@ -16,6 +16,8 @@ import { makeMailer, type Mailer } from "./mail.js";
 import { openDb, Secrets, sha256, type CustomerRow, type OrderRow, type DomainMode, getOrder, getCustomer, event } from "./db.js";
 import { type Ctx, DOMAIN, bundleOf, getSteps, initSteps, normDomain } from "./context.js";
 import { parsePhone, readKit, splitDomain, provisionDue, desecFor } from "./provision.js";
+import { dnsPad } from "./dnspad.js";
+import { BezetError, domeinBezet, zoneVanAnder } from "./eigendom.js";
 import { registerServerProxy } from "./servers.js";
 import { parseFreeName } from "../adressen/labels.js";
 import { handleWebhook, ensureSubscription } from "./payments.js";
@@ -385,6 +387,9 @@ export async function createBroker(cfg: BrokerConfig, deps: { apis?: Apis; mail?
     const inviteRaw = typeof b.invite === "string" ? b.invite.trim() : "";
     if (inviteRaw && !inviteState(getInvite(ctx, inviteRaw)).valid) return httpError(reply, 400, `${inviteState(getInvite(ctx, inviteRaw)).reason}. Bestel zonder code of vraag een nieuwe aan.`);
     if (!limits.ordersCustomer.ok(c.id)) return httpError(reply, 429, "Je hebt net al een paar bestellingen geplaatst. Probeer het later opnieuw.");
+    // Lukt het vragen nu niet, dan kijkt het klaarzetten nog een keer (eigendom.ts).
+    const bezet = mode === "sub" ? null : await domeinBezet(ctx, c.id, domain).catch(() => null);
+    if (bezet) return httpError(reply, 409, new BezetError(bezet).message);
     if (mode === "register") {
       try {
         const { name, extension } = splitDomain(domain);
@@ -549,13 +554,14 @@ export async function createBroker(cfg: BrokerConfig, deps: { apis?: Apis; mail?
     const m = /^Token ([0-9a-f]{64})$/i.exec(req.headers.authorization ?? "");
     if (!m) return httpError(reply, 403, "Geen geldige DNS-toegang");
     const o = db.prepare("SELECT * FROM orders WHERE dns_token_hash = ?").get(sha256(m[1].toLowerCase())) as OrderRow | undefined;
-    if (!o || isApart(o) || o.domain !== zone || o.status === "suspended") return httpError(reply, 403, "Deze DNS-toegang hoort niet bij dit domein");
-    if (!DOMAIN.test(zone) || sub.includes("..") || !(sub === "" ? req.method === "GET" : sub.startsWith("rrsets/"))) return httpError(reply, 403, "Dit deel van de DNS-zone is niet toegankelijk");
+    if (!o || isApart(o) || o.domain !== zone || o.status === "suspended" || zoneVanAnder(db, o)) return httpError(reply, 403, "Deze DNS-toegang hoort niet bij dit domein");
+    const pad = dnsPad(req.method, sub);
+    if (!DOMAIN.test(zone) || pad === null) return httpError(reply, 403, "Dit deel van de DNS-zone is niet toegankelijk");
     const q = req.url.indexOf("?");
     const query = q >= 0 ? req.url.slice(q) : "";
     const body = req.body === undefined || req.method === "GET" || req.method === "HEAD" ? undefined : JSON.stringify(req.body);
     try {
-      const r = await desecFor(ctx, o).forward(req.method, `/domains/${zone}/${sub}${query}`, body);
+      const r = await desecFor(ctx, o).forward(req.method, `/domains/${zone}/${pad}${query}`, body);
       const text = await r.text();
       reply.code(r.status);
       if (r.status === 204 || !text) return reply.send();
@@ -570,7 +576,7 @@ export async function createBroker(cfg: BrokerConfig, deps: { apis?: Apis; mail?
   app.post<{ Body: { subdomain?: string; txt?: string } }>("/v1/acme-dns/update", async (req, reply) => {
     const user = String(req.headers["x-api-user"] ?? ""), key = String(req.headers["x-api-key"] ?? "").toLowerCase();
     const o = /^[0-9a-f]{64}$/.test(key) ? (db.prepare("SELECT * FROM orders WHERE dns_token_hash = ?").get(sha256(key)) as OrderRow | undefined) : undefined;
-    if (!o || isApart(o) || o.id !== user || o.status === "suspended") return httpError(reply, 401, "Geen geldige toegang");
+    if (!o || isApart(o) || o.id !== user || o.status === "suspended" || zoneVanAnder(db, o)) return httpError(reply, 401, "Geen geldige toegang");
     const txt = String(req.body?.txt ?? "");
     if (req.body?.subdomain !== "_acme" || !/^[A-Za-z0-9_-]{43}$/.test(txt)) return httpError(reply, 400, "Ongeldig verzoek");
     try {

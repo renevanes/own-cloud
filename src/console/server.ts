@@ -17,6 +17,7 @@ import { keysFor } from "../cluster/config.js";
 import { makeStore } from "../cluster/stores.js";
 import * as catalog from "./catalog.js";
 import type { DnsOffer, ServerOffer, StoreOffer } from "./catalog.js";
+import { eigenPagina } from "./eigenpagina.js";
 import * as extras from "./extras.js";
 import { herstelblad } from "./herstelblad.js";
 import { werkBij } from "./herstelkopie.js";
@@ -99,6 +100,7 @@ function localKit(kit: extras.Kit, orderId: string): extras.Kit {
 
 export async function buildConsole() {
   const app = Fastify({ rewriteUrl, logger: false, bodyLimit: 2 * 1024 * 1024 });
+  eigenPagina(app);
   await app.register(cookie);
   taalSchermen(app, path.resolve(here, "../../web-console"), "web-console", [["/shared/", path.resolve(here, "../../web/shared"), "web/shared"]]);
   taalBerichten(app, /^\/api\//);

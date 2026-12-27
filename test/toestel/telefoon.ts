@@ -881,6 +881,21 @@ await step("Offline gegevens op slot: niets leesbaar op de telefoon, en wel te g
 });
 
 voor(2);
+await step("Een app van iemand anders kan niet bij de telefoon", async () => {
+  // Android zet de brug in elk venster op de pagina. Deze app zoekt hem in zijn eigen venster en in een nieuw venster daarin.
+  const html = `<!doctype html><script type="application/json" id="eigen-cloud">{"id":"nl.test.kijker","name":"Kijker","version":"1.0.0","description":"Zoekt de telefoon","author":"Test","rights":[]}</script><p id="uit"></p><script>
+const f = document.createElement("iframe"); document.body.append(f);
+document.getElementById("uit").textContent = "Klaar " + [window, f.contentWindow].map((w) => { try { return w.EigenPhone ? w.EigenPhone.info() + w.EigenPhone.clouds() : "geen"; } catch (e) { return "fout"; } }).join(" ");
+</script>`;
+  const u = await api("POST", "/api/apps/bekijk", { html }); await api("POST", "/api/apps", { pakket: u.pakket, rechten: [] });
+  await page.evaluate(() => { location.hash = "#instellingen/apps"; }); await page.reload(); await page.locator("[data-open]", { hasText: "Kijker" }).click();
+  const uit = page.frameLocator("#appVenster iframe").locator("#uit"); await uit.filter({ hasText: "Klaar" }).waitFor();
+  const vond = (await uit.textContent())!; console.log(`  vond: ${vond}`); need(/^Klaar (geen|null\[\]|fout) (geen|null\[\]|fout)$/.test(vond), `de app kon bij de telefoon: ${vond.slice(0, 200)}`);
+  need(await info() === null, "de brug staat nog open terwijl er een app van iemand anders open is");
+  await page.locator('#appVenster [data-act="sluit"]').click(); await until("de brug doet het weer", async () => !!(await info())?.version, 5_000);
+});
+
+voor(2);
 await step("Uitgelogd: niets van je cloud meer op het beginscherm", async () => {
   await page.evaluate(() => (document.querySelector("#logout") as any).click()); await thuis();
   // Android 17 blijft staan op de bladzijde waar je was, en de derde widget staat op een tweede. Dus alle bladzijden bekijken.

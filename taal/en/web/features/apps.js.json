@@ -32,5 +32,6 @@
  "De inhoud van cloud.fetch moet tekst zijn": "The body of cloud.fetch must be text",
  "Deze app probeerde naar een ander adres te gaan en is gesloten.": "This app tried to go to another address and was closed.",
  "Kleine apps die anderen maakten. Ze draaien in een afgesloten venster en kunnen alleen bij wat jij toestaat.": "Small apps made by others. They run in a sealed window and can only reach what you allow.",
- "Deze app verwijderen? Wat hij zelf bewaarde gaat ook weg.": "Remove this app? What it saved itself is removed too."
+ "Deze app verwijderen? Wat hij zelf bewaarde gaat ook weg.": "Remove this app? What it saved itself is removed too.",
+ "Werk eerst Eigen Cloud op je telefoon bij. Daarna opent deze app.": "Update Eigen Cloud on your phone first. After that this app will open."
 }

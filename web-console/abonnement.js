@@ -17,7 +17,7 @@ async function showInvoice(id) {
   if (NATIVE?.printHtml) return NATIVE.printHtml(`Factuur ${id}`, html);
   const dlg = document.createElement("dialog");
   dlg.className = "invoice";
-  dlg.innerHTML = `<iframe title="Factuur"></iframe><div class="row"><button class="btn primary" id="ip">Afdrukken of opslaan als pdf</button><button class="btn" id="ic">Sluiten</button></div>`;
+  dlg.innerHTML = `<iframe title="Factuur" sandbox="allow-same-origin allow-modals"></iframe><div class="row"><button class="btn primary" id="ip">Afdrukken of opslaan als pdf</button><button class="btn" id="ic">Sluiten</button></div>`;
   document.body.append(dlg);
   dlg.querySelector("iframe").srcdoc = html;
   dlg.querySelector("#ip").onclick = () => dlg.querySelector("iframe").contentWindow.print();

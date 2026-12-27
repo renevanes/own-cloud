@@ -40,6 +40,11 @@ public final class PayActivity extends Activity {
                     i.addCategory(Intent.CATEGORY_BROWSABLE);
                     i.setComponent(null);
                     i.setSelector(null);
+                    i.setClipData(null);
+                    // Een betaalpagina kiest welke app er opent, maar geeft die nooit een bestand van dit toestel mee.
+                    i.setFlags(0);
+                    String soort = i.getData() == null ? "" : String.valueOf(i.getData().getScheme()).toLowerCase(java.util.Locale.ROOT);
+                    if (soort.equals("content") || soort.equals("file")) return true;
                     startActivity(i);
                 } catch (URISyntaxException | ActivityNotFoundException e) {
                     String fallback = scheme.equals("intent") ? fallbackUrl(u.toString()) : null;

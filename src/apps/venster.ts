@@ -25,7 +25,7 @@ const BRUG = `(() => {
     close: () => vraag("close", {}),
   });
   vraag("klaar", {});
-  for (const n of ["RTCPeerConnection", "webkitRTCPeerConnection", "RTCDataChannel", "WebTransport"]) try { delete window[n]; Object.defineProperty(window, n, { value: undefined }); } catch {}
+  for (const n of ["EigenPhone", "RTCPeerConnection", "webkitRTCPeerConnection", "RTCDataChannel", "WebTransport"]) try { delete window[n]; Object.defineProperty(window, n, { value: undefined }); } catch {}
 })();`;
 const STIJL = `:root{--cloud-background:#fff;--cloud-text:#111;--cloud-muted:#666;--cloud-line:#ddd;--cloud-accent:#0a6b4b;--cloud-accent-text:#fff;--cloud-card:#fff}body{margin:0;padding:16px;font:16px/1.5 system-ui,sans-serif;background:var(--cloud-background);color:var(--cloud-text)}button,input,select,textarea{font:inherit;color:inherit}`;
 

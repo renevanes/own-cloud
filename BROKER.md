@@ -48,6 +48,8 @@ wanbetaling, de btw en je eigen tijd.
 - **DNS-proxy.** Het cluster krijgt geen deSEC-token van jouw account. Het krijgt een eigen token dat
   alleen werkt via `https://<dienst>/v1/desec/…` en alleen voor zijn eigen zone (alleen `rrsets`; de zone
   zelf weggooien kan niet). De dienst stuurt het verzoek met zijn eigen deSEC-token door.
+- **Eén domein, één klant.** Alle zones staan in hetzelfde deSEC-account en alle domeinen in hetzelfde tegoed bij Openprovider. Een
+  domeinnaam (of een deel ervan) die al bij een andere klant hoort, kan daarom niet nog eens besteld of overgenomen worden (`src/broker/eigendom.ts`).
 - **Certificaten.** Caddy op de servers kan het proxy-adres niet gebruiken (de deSEC-module heeft desec.io
   vast ingebouwd). Daarom spreekt de dienst ook het acme-dns-protocol: `POST /v1/acme-dns/update` met het
   ordernummer en het DNS-token. Dat kan alleen het TXT-record `_acme.<domein>` zetten (de laatste twee

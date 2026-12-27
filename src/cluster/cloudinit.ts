@@ -283,6 +283,17 @@ systemctl daemon-reload && systemctl enable --now eigen-update.path
 echo '{"v":${HOST_LEVEL},"slot":'"\${SLOT:-false}"'}' > /opt/eigen/data/updater.json`;
 }
 
+/**
+ * De scripts hieronder draaien als beheerder van de server, maar schrijven in de map van de app. Ze maken daar altijd een nieuw bestand en
+ * volgen nooit een verwijzing die er al stond: zo blijft de rest van de server buiten bereik van de app.
+ */
+const PY_NIEUW = `def nieuw(pad):
+    try:
+        os.unlink(pad)
+    except FileNotFoundError:
+        pass
+    return os.fdopen(os.open(pad, os.O_WRONLY | os.O_CREAT | os.O_EXCL | os.O_NOFOLLOW, 0o644), "w")`;
+
 /** Het updatescript op de server (bash + python3, dat bij cloud-init altijd aanwezig is). Te testen met EIGEN_ROOT. */
 export function updaterScript() {
   return `#!/bin/bash
@@ -301,13 +312,18 @@ result() { # result <ok> <rolledBack> <saved> <bericht>
 import json, sys, time, os
 f, i, v, ok, rb, saved, msg = sys.argv[1:8]
 tmp = f + ".tmp"
-json.dump({"id": i, "version": v, "ok": ok == "1", "rolledBack": rb == "1", "saved": saved == "1", "error": msg or None, "at": int(time.time() * 1000)}, open(tmp, "w"))
+${PY_NIEUW}
+with nieuw(tmp) as uit:
+    json.dump({"id": i, "version": v, "ok": ok == "1", "rolledBack": rb == "1", "saved": saved == "1", "error": msg or None, "at": int(time.time() * 1000)}, uit)
 os.replace(tmp, f)
 PY
 }
 ALLOWED=$(head -n1 "$ROOT/update-allowed" 2>/dev/null)
 valid() { [[ -n "$ALLOWED" && "$1" == "$ALLOWED"* && "$1" =~ ^[a-z0-9./:_-]+@sha256:[0-9a-f]{64}$ ]]; }
 valid "$APP" || { result 0 0 0 "app-image niet toegestaan: $APP"; exit 0; }
+url() { [[ "$1" =~ ^https?://[^[:space:]]+$ ]]; }
+url "$SAVE_APP" || SAVE_APP=""
+url "$SAVE_CADDY" || SAVE_CADDY=""
 HAS_CADDY=0; grep -q '# eigen-caddy$' "$COMPOSE" && HAS_CADDY=1
 if [ "$HAS_CADDY" = 1 ]; then valid "$CADDY" || { result 0 0 0 "caddy-image niet toegestaan: $CADDY"; exit 0; }; fi
 # Elke versie is een eigen image. Alles wat niet draait mag weg; zonder -a blijven ze staan en loopt de schijf vol.
@@ -567,7 +583,9 @@ try:
 except Exception:
     pass
 tmp = req + ".tmp"
-json.dump({"id": "auto-%s-%d" % (r["version"], int(time.time())), "app": r["app"], "caddy": r.get("caddy"), "version": r["version"]}, open(tmp, "w"))
+${PY_NIEUW}
+with nieuw(tmp) as uit:
+    json.dump({"id": "auto-%s-%d" % (r["version"], int(time.time())), "app": r["app"], "caddy": r.get("caddy"), "version": r["version"]}, uit)
 os.replace(tmp, req)
 PY`;
 }

@@ -88,6 +88,8 @@ export function createApps({ api, esc, section, me }) {
   // ───────── Openen ─────────
 
   function opent(u) {
+    // In de app van Android kan elk venster op de pagina bij de telefoon. Een app die dat nog niet dichthoudt (VreemdVenster.java), opent alleen wat bij Eigen Cloud hoort.
+    if (window.EigenPhone && !window.EigenPhone.appVenster && !u.vast) return teken("Werk eerst Eigen Cloud op je telefoon bij. Daarna opent deze app.");
     venster.innerHTML = `<div class="row"><h3 class="grow">${esc(u.naam)}</h3><button type="button" class="ghost icoonknop" data-act="sluit" aria-label="Sluiten">${icoon("sluit")}</button></div>`;
     const frame = document.createElement("iframe");
     // Zonder allow-same-origin: het venster heeft geen toegang tot dit scherm, cookies of opslag.
@@ -96,7 +98,7 @@ export function createApps({ api, esc, section, me }) {
     let geladen = false; frame.onload = () => { if (geladen) { venster.close(); teken("Deze app probeerde naar een ander adres te gaan en is gesloten."); } geladen = true; };
     venster.append(frame); bezig = { u, frame }; venster.showModal();
   }
-  venster.addEventListener("close", () => { bezig = null; venster.innerHTML = ""; });
+  venster.addEventListener("close", () => { bezig = null; venster.innerHTML = ""; window.EigenPhone?.appVenster?.(); });
 
   /** De kleuren van dit scherm, zodat een app erbij past, ook in het donker. */
   function kleuren() {

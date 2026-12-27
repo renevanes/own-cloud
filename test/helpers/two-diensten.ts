@@ -35,7 +35,7 @@ export async function twoDiensten() {
     const cfg = loadConfig({
       BROKER_DATA_DIR: dir, BROKER_PORT: String(port), BROKER_PUBLIC_URL: PUBLIC, BROKER_ADRES_URL: `${ADRES}/`,
       MOLLIE_API_KEY: "test_mollie", MOLLIE_API_URL: `${U}/mollie`,
-      OPENPROVIDER_USERNAME: "rene", OPENPROVIDER_PASSWORD: "op-geheim", OPENPROVIDER_URL: `${U}/op`,
+      OPENPROVIDER_USERNAME: naam === "a" ? "rene" : "andere-dienst", OPENPROVIDER_PASSWORD: "op-geheim", OPENPROVIDER_URL: `${U}/op`,
       DESEC_TOKEN: desecToken, DESEC_URL: `${U}/desec`,
       SCW_SECRET_KEY: "scw-org-geheim", SCW_ORGANIZATION_ID: "org-1", SCW_API_URL: `${U}/scw`,
       BROKER_SMTP_URL: `smtp://127.0.0.1:${smtp.port}`, BROKER_MAIL_FROM: `Dienst ${naam} <dienst@${naam}.test>`, BROKER_LOOP_MS: "20",

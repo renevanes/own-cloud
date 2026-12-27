@@ -44,7 +44,7 @@ export function fakeUpstream() {
   const st = {
     n: 0,
     mollie: { customers: [] as any[], payments: new Map<string, any>(), subscriptions: [] as any[], mandates: [] as any[], refunds: [] as any[], failRefund: false },
-    op: { token: "op-token-1", tokenValid: true, domains: [] as any[], customers: [] as any[], rejectNext: new Set<string>(), authcodeFailOnce: false },
+    op: { tokens: new Map<string, string>(), tokenValid: true, domains: [] as any[], customers: [] as any[], rejectNext: new Set<string>(), authcodeFailOnce: false },
     desec: {
       zones: new Map<string, DesecZone>(),
       /** Token → gegevens. "desec-dienst" is het hoofdtoken van account "dienst" (zones zonder account horen daarbij). */
@@ -105,16 +105,19 @@ export function fakeUpstream() {
     if (p.startsWith("/op/")) {
       const q = p.slice(3);
       if (q === "/auth/login") {
-        if (c.body.username !== "rene" || c.body.password !== "op-geheim") return [401, { code: 196, desc: "Authentication failed" }];
-        st.op.token = `op-token-${++st.n}`; st.op.tokenValid = true; return [200, { code: 0, data: { token: st.op.token, reseller_id: 1 } }];
+        if (!["rene", "andere-dienst"].includes(c.body.username) || c.body.password !== "op-geheim") return [401, { code: 196, desc: "Authentication failed" }];
+        const token = `op-token-${++st.n}`;
+        if (!st.op.tokenValid) st.op.tokens.clear();
+        st.op.tokens.set(token, c.body.username); st.op.tokenValid = true; return [200, { code: 0, data: { token, reseller_id: 1 } }];
       }
-      if (c.headers.authorization !== `Bearer ${st.op.token}` || !st.op.tokenValid) return [401, { code: 196, desc: "Authentication failed" }];
+      const reseller = st.op.tokens.get(String(c.headers.authorization ?? "").slice(7));
+      if (!reseller || !st.op.tokenValid) return [401, { code: 196, desc: "Authentication failed" }];
       if (q === "/domains/check") {
         const d = c.body.domains[0];
         const free = d.name !== "bezet";
         return [200, { code: 0, data: { results: [{ domain: `${d.name}.${d.extension}`, status: free ? "free" : "active", ...(free ? { price: { product: { price: 9.95, currency: "EUR" }, reseller: { price: 6.5, currency: "EUR" } } } : {}) }] } }];
       }
-      if (q === "/domains" && c.method === "GET") return [200, { code: 0, data: { results: st.op.domains.filter((d) => `${d.domain.name}.${d.domain.extension}` === c.query.get("full_name")), total: 0 } }];
+      if (q === "/domains" && c.method === "GET") return [200, { code: 0, data: { results: st.op.domains.filter((d) => (d.reseller ?? "rene") === reseller && `${d.domain.name}.${d.domain.extension}` === c.query.get("full_name")), total: 0 } }];
       if ((m = /^\/domains\/(\d+)\/authcode(\/reset)?$/.exec(q))) {
         const d = st.op.domains.find((x) => String(x.id) === m![1]);
         if (!d) return [404, { code: 320, desc: "Domain not found" }];
@@ -133,7 +136,7 @@ export function fakeUpstream() {
       if (q === "/customers" && c.method === "POST") { const h = `RV${String(++st.n).padStart(6, "0")}-NL`; st.op.customers.push({ handle: h, ...c.body }); return [200, { code: 0, data: { handle: h } }]; }
       if (q === "/domains" && c.method === "POST") {
         if (st.op.rejectNext.delete(c.body.domain.name)) return [400, { code: 346, desc: "Domain name is not valid", data: "" }];
-        const x = { id: 1000 + ++st.n, status: c.body.auth_code ? "REQ" : "ACT", ...c.body }; st.op.domains.push(x); return [200, { code: 0, data: { id: x.id, status: x.status } }];
+        const x = { id: 1000 + ++st.n, status: c.body.auth_code ? "REQ" : "ACT", reseller, ...c.body }; st.op.domains.push(x); return [200, { code: 0, data: { id: x.id, status: x.status } }];
       }
     }
     // deSEC
