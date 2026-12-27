@@ -1,0 +1,16 @@
+{
+ "Alleen voor servers": "Servers only",
+ "Alleen voor opslag": "Storage only",
+ "Niet gebruiken": "Do not use",
+ "1 opslagplek": "1 storage location",
+ "Niet in gebruik": "Not in use",
+ "Alles mag": "All allowed",
+ "Aanbieders kiezen": "Choose providers",
+ "Een aanbieder zonder sleutel stel je in bij <a>Mijn clouds</a>.": "Set up a provider without a key under <a>My clouds</a>.",
+ "<b>Advies: ongeveer {0} per maand</b>, nu {1}": "<b>Advice: about {0} per month</b>, now {1}",
+ "Wat er dan verhuist": "What would move",
+ "Met deze aanbieders past er geen enkele server bij je profiel.": "With these providers no server fits your profile.",
+ "Bij {0} staat nog iets van je cloud. Dat blijft gewoon werken tot je het advies doorvoert.": "Part of your cloud is still at {0}. It keeps working until you carry out the advice.",
+ "Kies bij welke aanbieders je cloud iets nieuws mag neerzetten.": "Choose which providers your cloud may use for anything new.",
+ "Dit geldt voor nieuwe servers en voor het advies. Er verhuist niets en er wordt niets gewist als je hier iets uitsluit. Valt een server uit die daar nog staat en kan hij nergens anders heen, dan komt de vervanger wel daar.": "This applies to new servers and to the advice. Nothing moves and nothing is erased when you exclude something here. If a server that is still there fails and cannot go anywhere else, its replacement does go there."
+}

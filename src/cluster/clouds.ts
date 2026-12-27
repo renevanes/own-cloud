@@ -12,6 +12,7 @@ import { passwordHashOf, requireOwner, uid, verifyPassword } from "../auth.js";
 import { secondFactor } from "../security/account.js";
 import { noteer } from "../security/logboek.js";
 import { checkRateLimit } from "../security/rateLimit.js";
+import { leesKeuzes } from "./aanbiederkeuze.js";
 import { adapters, type KeyCheck, type ProviderAdapter } from "./adapters.js";
 import { checkStorage, genericServersCheck } from "./adapters/check.js";
 import { storeOfferId } from "./costs.js";
@@ -81,7 +82,7 @@ export function cloudRoutes(app: FastifyInstance, kern: () => ClusterService | n
   const bewaard = new Map<string, { at: number; controles: Controle[] }>();
 
   app.get("/api/cluster/clouds", async () => {
-    const svc = kern(), actief = svc?.db ? svc : null;
+    const svc = kern(), actief = svc?.db ? svc : null, keuzes = actief ? leesKeuzes(actief) : {};
     return {
       enabled: !!actief,
       clouds: aanbieders().map((a) => ({
@@ -90,7 +91,7 @@ export function cloudRoutes(app: FastifyInstance, kern: () => ClusterService | n
         opslag: !!a.storage, adres: !!a.dns,
         rollen: actief ? rollen(actief, a) : [],
         sleutel: !!actief?.cfg.providers[a.id],
-        beheerd: !!actief?.cfg.providers[a.id]?.api,
+        beheerd: !!actief?.cfg.providers[a.id]?.api, keuze: keuzes[a.id] ?? "alles",
         velden: a.servers ? a.fields.map((f) => ({ key: f.key, label: f.label, help: f.help, geheim: !!f.secret, optioneel: !!f.optional, voorbeeld: f.placeholder })) : [],
       })),
     };

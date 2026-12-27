@@ -1,6 +1,7 @@
 import { icoon } from "/shared/iconen.js";
 import { foldSections } from "./fold.js";
 import { melding } from "./melding.js";
+import { createAanbieders } from "./profielaanbieders.js";
 import { createSchuiven, eur } from "./profielschuiven.js";
 
 const TREDEN = ["uitval", "kopie", "eigendom", "prijs", "rust", "backup", "opslag", "kracht", "ruimte"];
@@ -43,6 +44,9 @@ export function createProfiel({ api, esc, section, me, houdBij }) {
   const schuiven = createSchuiven({ esc, lijst, gevolgen, rekenen: (body) => api(`${pad}/voorbeeld`, { method: "POST", body }), venster });
   const bijstellen = (keuze) => schuiven({ keuze, treden: p.treden, profiel: p.profielen.find((x) => x.id === keuze.profiel), bewaar: (k) => bewaar(k) });
 
+  const wie = createAanbieders({ esc, lijst, venster, rekenen: (aanbieders) => api(`${pad}/voorbeeld`, { method: "POST", body: { max: p.max, zelf: false, ...p.voorkeur, aanbieders } }) });
+  const bewaarWie = async (aanbieders) => { await api(`${pad}/aanbieders`, { method: "PUT", body: { aanbieders } }); if (p.voorkeur) fold.open = "Advies"; await laad(); melding("Opgeslagen. Er verhuist pas iets als je het advies doorvoert."); };
+
   /** Met één back-up blijft alles op de server (verdelen.ts). */
   const oud = () => (p.voorkeur.kopie === 0 ? 0 : p.voorkeur.opslag);
   /** Waar de bestanden nu staan: van de server af, en per opslag in welke klasse. */
@@ -65,6 +69,7 @@ export function createProfiel({ api, esc, section, me, houdBij }) {
       ${p.gevolgen ? `<h3>Wat dit betekent</h3>${gevolgen(p.gevolgen)}` : ""}
       <h3 data-state="${v ? esc(g.naam) : ""}">Kies een profiel</h3>
       <ul class="sv-lijst">${p.profielen.map((x) => `<li><button type="button" data-profiel="${x.id}" ${bezig ? "disabled" : ""}><span class="sv-naam"><b>${esc(x.naam)}</b><small>${x.bedrag === null ? "Past niet binnen je grens" : x.gehaald ? `${eur(x.bedrag)} per maand` : `${eur(x.bedrag)} per maand, lukt nog niet helemaal`}</small>${x.kort ? `<small>${x.kort.map(esc).join(", ")}</small>` : ""}</span>${v?.profiel === x.id ? `<span class="sv-merk goed">Gekozen</span>` : x.aanrader && !v ? `<span class="sv-merk goed">Aanrader</span>` : ""}</button></li>`).join("")}</ul>
+      ${p.aanbieders?.length ? `<h3 data-state="${wie.stand(p.aanbieders)}">Aanbieders</h3>${wie.html(p.aanbieders, bezig)}` : ""}
       ${v ? `<h3 data-state="${oud() ? "Aan" : "Uit"}">Oude bestanden</h3>${bestanden()}` : ""}
       ${v ? `<h3 data-state="${v.zelf ? "Aan" : "Uit"}">Vanzelf doorvoeren</h3><form id="profielZelf" class="form narrow-form"><label>Hooguit per maand, in euro<input name="max" inputmode="decimal" autocomplete="off" placeholder="Bijvoorbeeld 30" value="${v.max == null ? "" : String(v.max).replace(".", ",")}"><small>Voor servers en opslag samen. Het advies blijft hier altijd onder.</small></label>
         <label class="check"><input type="checkbox" name="zelf" ${v.zelf ? "checked" : ""}> Mijn cloud mag het advies zelf uitvoeren</label>
@@ -83,6 +88,8 @@ export function createProfiel({ api, esc, section, me, houdBij }) {
     op("[data-stop]", async () => { if (confirm("Stoppen? De nieuwe servers gaan weer weg en alles blijft zoals het was.")) await stuur("stop", "Gestopt. Alles blijft zoals het was."); });
     op("[data-terug]", async () => { if (confirm("Terug naar de servers en back-ups van hiervoor? Vanzelf doorvoeren gaat dan uit.")) await stuur("terug", "Je cloud gaat terug naar hoe het was."); });
 
+    const kiezen = root.querySelector("[data-aanbieders]");
+    if (kiezen) kiezen.onclick = () => wie.open(p.aanbieders, !!v, bewaarWie);
     const zelf = root.querySelector("#profielZelf");
     root.querySelector("[data-bijstellen]").onclick = () => { const a = p.profielen.find((x) => x.aanrader); bijstellen(v ?? { profiel: a.id, ...a.v, max: p.max, zelf: false }); };
     if (zelf) zelf.onsubmit = async (e) => {

@@ -78,5 +78,9 @@
  "Je houdt één back-up. Dat is goedkoper, maar raakt die kwijt, dan staat alles alleen nog op je server.": "You keep one backup. That is cheaper, but if it is lost, everything is only on your server.",
  "Je krijgt minder back-ups. Dat doet je cloud niet zonder dat jij het zegt.": "You get fewer backups. Your cloud won't do that without your say.",
  "Je hebt één back-up gekoppeld. Wil je er twee, koppel er dan een bij in Beheer, of op een eigen machine bij Eigen servers.": "You have linked one backup. If you want two, link another one in Manage, or on your own machine under Own servers.",
- "Je hebt nog geen back-up gekoppeld. Doe dat in Beheer, of op een eigen machine bij Eigen servers.": "You haven't linked a backup yet. Do that in Manage, or on your own machine under Own servers."
+ "Je hebt nog geen back-up gekoppeld. Doe dat in Beheer, of op een eigen machine bij Eigen servers.": "You haven't linked a backup yet. Do that in Manage, or on your own machine under Own servers.",
+ "Bij {0} staat nog een back-up, terwijl je die aanbieder niet wilt. Hij blijft in gebruik tot je genoeg andere back-ups hebt. Koppel er een bij in Beheer, of op een eigen machine bij Eigen servers.": "There is still a backup at {0}, although you do not want that provider. It stays in use until you have enough other backups. Connect another one in Manage, or on your own machine under Own servers.",
+ "Je gebruikt geen back-up meer bij {0}.": "You no longer use a backup at {0}.",
+ "Er gaat een server weg bij een aanbieder die jij uitsloot. Dat doet je cloud niet zonder dat jij het zegt.": "A server is removed at a provider you excluded. Your cloud does not do that unless you say so.",
+ "Je servers staan daarna minder verspreid. Valt een heel bedrijf of een hele stad uit, dan merk je dat eerder.": "Your servers are then less spread out. If a whole company or city fails, you notice it sooner."
 }
