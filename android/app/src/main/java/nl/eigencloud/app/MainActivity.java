@@ -105,6 +105,7 @@ public final class MainActivity extends Scherm {
     @Override
     protected void onDestroy() {
         Speler.stop(this);
+        thuisnetwerk.sluit();
         if (voorlezer != null) voorlezer.dicht();
         super.onDestroy();
     }
@@ -184,12 +185,13 @@ public final class MainActivity extends Scherm {
         if (cloud == null) { web.loadUrl(Assets.ORIGIN + "/start.html"); return; }
         String hash = i != null ? i.getStringExtra(EXTRA_HASH) : null;
         String url = cloud + "/" + (hash != null && hash.startsWith("#") ? hash : "");
-        if (CloudApi.sessionToken(cloud) != null) { web.loadUrl(url); return; }
+        if (CloudApi.sessionToken(cloud) != null && Thuisnetwerk.mag(this)) { web.loadUrl(url); return; }
         Context hier = Clouds.vast(this);
         // Niet (meer) ingelogd: eerst zelf inloggen met het bewaarde wachtwoord, dan pas laden (geen inlogscherm).
         new Thread(() -> {
-            CloudLogin.ensure(hier, cloud);
-            main.post(() -> { if (cloud.equals(Prefs.cloudUrl(this))) web.loadUrl(url); }); // intussen gewisseld: dan niet meer
+            boolean mag = thuisnetwerk.vraag(cloud);
+            if (mag) CloudLogin.ensure(hier, cloud);
+            main.post(() -> { if (cloud.equals(Prefs.cloudUrl(this))) web.loadUrl(mag ? url : Assets.ORIGIN + "/start.html#offline"); }); // intussen gewisseld: dan niet meer
         }, "eigen-inloggen").start();
     }
 
@@ -254,6 +256,7 @@ public final class MainActivity extends Scherm {
 
     /** Controleren of er een Eigen Cloud draait, hem erbij zetten en openen. Blokkeert: niet op de UI-thread. */
     private void connectTo(String url) throws IOException {
+        if (!thuisnetwerk.vraag(url)) throw new IOException(Thuisnetwerk.GEEN_TOEGANG);
         CloudApi.probe(url);
         preset = null; // een ander adres gekozen
         main.post(() -> {
@@ -344,6 +347,7 @@ public final class MainActivity extends Scherm {
     }
 
     private final Toestemming toestemming = new Toestemming(this, this::isCloud);
+    private final Thuisnetwerk thuisnetwerk = new Thuisnetwerk(this);
 
     private final class Chrome extends WebChromeClient {
         @Override public void onPermissionRequest(PermissionRequest r) { main.post(() -> toestemming.vraag(r)); }
@@ -456,7 +460,7 @@ public final class MainActivity extends Scherm {
     @Override
     public void onRequestPermissionsResult(int req, String[] perms, int[] results) {
         super.onRequestPermissionsResult(req, perms, results);
-        if (toestemming.antwoord(req) || req != REQ_PERMS || pendingFlag == null) return;
+        if (toestemming.antwoord(req) || thuisnetwerk.antwoord(req) || req != REQ_PERMS || pendingFlag == null) return;
         String flag = pendingFlag;
         pendingFlag = null;
         boolean ok = granted(permissionsFor(flag));
@@ -825,6 +829,7 @@ public final class MainActivity extends Scherm {
             Prefs.setStr(MainActivity.this, Prefs.PRESET_OFF, null);
             new Thread(() -> {
                 try {
+                    if (!thuisnetwerk.vraag(url)) throw new IOException(Thuisnetwerk.GEEN_TOEGANG);
                     CloudApi.probe(url);
                     main.post(() -> {
                         // Intussen toch iets anders gekozen, of al een cloud gekoppeld: dan niet meer omschakelen.
@@ -913,7 +918,7 @@ public final class MainActivity extends Scherm {
         public void bereikbaar() {
             String cloud = Prefs.cloudUrl(MainActivity.this);
             if (!trusted() || cloud == null) return;
-            new Thread(() -> event(Json.obj("type", "bereikbaar", "ok", Bereikbaar.antwoordt(cloud), "internet", Bereikbaar.internet(MainActivity.this)))).start();
+            new Thread(() -> event(Json.obj("type", "bereikbaar", "ok", Bereikbaar.antwoordt(cloud), "internet", Bereikbaar.internet(MainActivity.this), "dicht", Thuisnetwerk.dicht(MainActivity.this, cloud) ? Thuisnetwerk.GEEN_TOEGANG : null))).start();
         }
 
         /**

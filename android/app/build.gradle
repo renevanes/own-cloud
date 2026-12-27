@@ -30,7 +30,7 @@ android {
     defaultConfig {
         applicationId = "nl.eigencloud.app"
         minSdk = 26
-        targetSdk = 36
+        targetSdk = 37
         versionCode = versionProps.getProperty("VERSION_CODE").toInteger()
         versionName = versionProps.getProperty("VERSION_NAME")
         buildConfigField "String", "UPDATE_REPO", "\"${System.getenv("EIGEN_UPDATE_REPO") ?: "renevanes/own-cloud"}\""
