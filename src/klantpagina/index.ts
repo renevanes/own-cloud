@@ -7,6 +7,7 @@ import { linkStand } from "../bestanden/linkslot.js";
 import { runtime } from "../cluster/runtime.js";
 import { db } from "../db.js";
 import { magDelen } from "../gezin/kinderen.js";
+import { magGedeeld } from "../kluis/plek.js";
 import { meld, registreerSoort } from "../meldingen/index.js";
 import { streek } from "../taal/index.js";
 import { vertaalBericht } from "../taal/berichten.js";
@@ -14,7 +15,7 @@ import { taalVoor } from "../taal/gebruiker.js";
 import { fail, werkSetup } from "../werk/basis.js";
 import { klantVan, type KlantRij } from "../werk/klanten.js";
 import { bestaan, keuze, kort, opPagina } from "./dingen.js";
-import { actief, dicht, haalAf, maakPagina, MAX_DINGEN, paginaVan, SOORTEN, tokenVan, trekIn, VANZELF, vanzelfVan, vragenVan, zetLink, zetOp, type Pagina, type Soort, type Vanzelf, type Vraag } from "./opslag.js";
+import { actief, dicht, gekozen, haalAf, maakPagina, MAX_DINGEN, paginaVan, SOORTEN, tokenVan, trekIn, VANZELF, vanzelfVan, vragenVan, zetLink, zetOp, type Pagina, type Soort, type Vanzelf, type Vraag } from "./opslag.js";
 
 const DAG = 864e5;
 registreerSoort({ id: "werk.klantpagina", onderdeel: "werk", naam: "Een klantpagina verloopt bijna", uitleg: "Een paar dagen voordat de link van een pagina die je klant gebruikt niet meer werkt.",
@@ -60,6 +61,7 @@ export function klantpaginaRoutes(app: FastifyInstance) {
       for (const s of SOORTEN) {
         const ids = (req.body.erop ?? []).filter((d) => d.soort === s).map((d) => d.id); if (!ids.length) continue;
         if (!bestaan(me, k, s, ids)) throw fail(404, s === "bestand" ? "Je kunt alleen je eigen bestanden op de pagina zetten" : "Dit bestaat niet meer, of het hoort niet bij deze klant");
+        if (s === "bestand") for (const id of ids) magGedeeld(me, Number(id));
         for (const id of ids) zetOp(p, s, id);
       }
       if ((db.prepare("SELECT COUNT(*) FROM klant_pagina_dingen WHERE pagina_id = ?").pluck().get(p.id) as number) > MAX_DINGEN) throw fail(400, `Er kunnen hooguit ${MAX_DINGEN} dingen op een klantpagina`);
@@ -69,7 +71,7 @@ export function klantpaginaRoutes(app: FastifyInstance) {
   /** De link maken, langer laten werken, een wachtwoord geven, of een nieuw adres nemen. */
   app.post<Id & { Body: { dagen?: number; wachtwoord?: string; nieuw?: boolean } }>("/api/klanten/:id/pagina/link", { schema: { body: object({ dagen: integer(1, 90), wachtwoord: string(200), nieuw: { type: "boolean" } }) } }, async (req) => {
     const me = uid(req), k = van(req), b = req.body; magDelen(me, `klantpagina:${k.id}`, k.naam);
-    db.transaction(() => zetLink(maakPagina(me, k.id), b))();
+    db.transaction(() => { const p = maakPagina(me, k.id); for (const id of gekozen(p).bestand) magGedeeld(me, Number(id)); zetLink(p, b); })();
     return toon(req, k);
   });
   app.delete<Id>("/api/klanten/:id/pagina/link", async (req) => { const k = van(req), p = paginaVan(uid(req), k.id); if (p) trekIn(p); return toon(req, k); });

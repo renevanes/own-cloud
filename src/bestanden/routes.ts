@@ -8,7 +8,7 @@ import { getUser } from "../users.js";
 import { plekRoutes } from "../opslag/plek.js";
 import { spoolUpload } from "../work.js";
 import { clouds } from "../verbonden/haak.js";
-import { access, isShared, sharedWith } from "./delen.js";
+import { access, isShared, kijktMee, sharedWith } from "./delen.js";
 import { uitGroep } from "../groepen/delen.js";
 import { deeltNamens } from "../groepen/index.js";
 import { bewaarDagen } from "../prullenbak.js";
@@ -20,6 +20,8 @@ import { inOmgevingSql, metOmgeving, openOmgeving, plaatsNieuw, plekVan } from "
 import { view, sendContent } from "./stuur.js";
 import { blocked, fail, getFile, type FileRow } from "./basis.js";
 import { plat } from "../plat.js";
+import { heeftKluis, isKluismap, kluismapVan, magDaarheen, wachtend } from "../kluis/plek.js";
+import { kluisgedrag } from "../kluis/gedrag.js";
 
 /** `soort` kijkt naar wat na de laatste punt in de naam staat; rtrim haalt alles weg tot daar. */
 const NAAM = "name COLLATE NOCASE, id";
@@ -53,7 +55,7 @@ export function bestandenRoutes(app: FastifyInstance) {
   /** In welke map komt iets, en van wie is het daarna? null = je eigen bovenste niveau. */
   const target = (req: FastifyRequest, map: number | null) => (map === null ? uid(req) : allowed(req, map, "write").file.user_id);
   /** Een ander ziet niet in welke map van de eigenaar iets staat. */
-  const show = (req: FastifyRequest, f: FileRow, root: number | null = null) => (f.user_id === uid(req) ? { ...view(f), gedeeld: isShared(f.id) } : { ...view(f), map: f.id === root ? null : f.parent_id });
+  const show = (req: FastifyRequest, f: FileRow, root: number | null = null) => (f.user_id === uid(req) ? { ...view(f), gedeeld: isShared(f.id), ...(f.is_folder && isKluismap(f.user_id, f.id) ? { kluis: true } : {}) } : { ...view(f), map: f.id === root ? null : f.parent_id });
 
   /** Wat anderen met je delen, en de uitnodigingen die nog openstaan (aannemen gaat via /api/sharing/:id/respond). */
   app.get<{ Querystring: { omgeving?: number } }>("/api/bestanden/gedeeld", { schema: { querystring: object({ omgeving: integer(0) }) } }, async (req) => ({
@@ -84,6 +86,8 @@ export function bestandenRoutes(app: FastifyInstance) {
     return {
       pad: there?.root ? trail.slice(trail.findIndex((p) => p.id === there.root)) : trail,
       ...(there && !there.owner ? { van: { naam: getUser(me)!.name, schrijven: there.write, beheer: deeltNamens(me, uid(req)) } } : {}),
+      ...(there?.owner && kluismapVan(me, parent) ? { kluismap: kluismapVan(me, parent) } : {}),
+      ...(parent === null && !q.prullenbak && !q.mappen && kluisgedrag.van(me).erbij === "ja" && heeftKluis(me) ? { kluis: { wacht: term ? 0 : wachtend(me, kijktMee) } } : {}),
       gedeeld: sharedWith(uid(req), "accepted").length + sharedWith(uid(req), "invited").length + clouds.mappen(uid(req)),
       totaal: db.prepare(`SELECT COUNT(*) ${sql}`).pluck().get(...params) as number, bewaarDagen: bewaarDagen(me),
       items: inEenKeer(() => rows.map((f) => ({ ...show(req, f), ...(f.omgeving ? { omgeving: f.omgeving } : {}), ...(term ? { in: pad(f.parent_id) } : {}) }))),
@@ -154,6 +158,7 @@ export function bestandenRoutes(app: FastifyInstance) {
     const a = allowed(req, req.params.id, "beheer"), to = req.body.map;
     // Een ander verplaatst alleen binnen wat met hem gedeeld is, van dezelfde eigenaar.
     if (to !== undefined && !a.owner && (to === null || target(req, to) !== a.file.user_id || access(to, uid(req))?.root !== a.root)) throw fail(403, "Verplaatsen kan alleen binnen de gedeelde map");
+    magDaarheen(a.file.user_id, a.file.id, to, kijktMee);
     const nu = change(a.file, { name: req.body.naam, parent: to });
     if (nu.parent_id !== a.file.parent_id) bestandErbij(nu.id, uid(req), a.file.parent_id);
     return show(req, nu, a.root);

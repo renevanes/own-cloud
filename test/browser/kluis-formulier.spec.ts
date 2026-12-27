@@ -13,7 +13,7 @@ async function persoon(page: Page, v: Record<string, string>, relatie = "") {
   for (const [n, w] of Object.entries(v)) await page.locator(`[name=${n}]`).evaluate((e: HTMLInputElement, x) => { e.value = x; }, w); await knop(page, "Opslaan").click(); await expect(page.locator("h1")).toContainText(v.roepnaam!);
 }
 const handtekening = async (page: Page) => { const c = (await page.locator(".tekenvak").boundingBox())!; await page.mouse.move(c.x + 30, c.y + 40); await page.mouse.down(); await page.mouse.move(c.x + 120, c.y + 80, { steps: 5 }); await page.mouse.move(c.x + 180, c.y + 30, { steps: 5 }); await page.mouse.up(); await page.locator("dialog").getByRole("button", { name: "Bewaren", exact: true }).click(); };
-const buiten = async (page: Page, naam: string) => { await knop(page, "Op dit apparaat bewaren").click(); await expect(page.locator("dialog .fout")).toContainText("Bewaard"); return Uint8Array.from(await page.evaluate((n) => (window as any).__bewaard[n], naam)); };
+const buiten = async (page: Page, naam: string) => { await page.locator("dialog").getByRole("radio", { name: /Deze telefoon/ }).check(); await knop(page, "Bewaren").click(); await expect(page.locator("dialog .fout")).toContainText("Bewaard"); return Uint8Array.from(await page.evaluate((n) => (window as any).__bewaard[n], naam)); };
 
 test("een pdf met velden: vanzelf invullen, nakijken en bewaren", async ({ page }) => {
   await kluisMaken(page, auth); await persoon(page, { roepnaam: "Sanne", voornamen: "Sanne Maria", naam: "de Vries", geslacht: "V", geboortedatum: "1985-03-15", bsn: "111222333", adres: "Dorpsstraat 1", postcode: "1234 AB", plaats: "Ons Dorp" }); await persoon(page, { roepnaam: "Jan", naam: "Jansen" }, "partner");
@@ -24,7 +24,7 @@ test("een pdf met velden: vanzelf invullen, nakijken en bewaren", async ({ page 
   await expect(page.locator("#opschrift")).toHaveText("Burgerservicenummer"); await page.locator("#tips button").first().click(); await knop(page, "Volgend veld").click(); await expect(page.locator("#opschrift")).toHaveText("Kenteken"); await page.locator("#waarde").fill("AB-12-Ł"); await page.locator('[aria-label="Ik ga akkoord met de voorwaarden"]').click(); await expect(page.locator("#waarde")).toBeChecked();
   await knop(page, "Klaar").click(); const v = await lees(await buiten(page, "Vergunning.pdf"));
   expect(v).toMatchObject({ veld1: "de Vries", veld2: "S.M.", veld3: "15031985", "adres.straat": "Dorpsstraat 1", veld5: "1234 AB", veld6: "Ons Dorp", veld7: "111222333", veld8: "Jan Jansen", veld9: "AB-12-Ł", geslacht: "b", land: "Nederland", akkoord: true });
-  await knop(page, "Bewaren in je kluis").click(); await expect(page.locator(".kijker canvas")).toBeVisible(); await page.locator("#ks").click(); await expect(page.locator(".lijst")).toContainText("Vergunning.pdf");
+  await page.locator("dialog").getByRole("radio", { name: /^Kluis/ }).check(); await knop(page, "Bewaren").click(); await expect(page.locator(".kijker canvas")).toBeVisible(); await page.locator("#ks").click(); await expect(page.locator(".lijst")).toContainText("Vergunning.pdf");
 });
 test("reistoestemming: uit de relaties, met je eigen handtekening, en de volgende keer staat alles klaar", async ({ page }) => {
   await kluisMaken(page, auth); await persoon(page, { roepnaam: "Sanne", voornamen: "Sanne", naam: "de Vries", plaats: "Ons Dorp" }); await persoon(page, { roepnaam: "Tim", voornamen: "Tim", naam: "Jansen", geboortedatum: "2016-05-01" }, "kind");

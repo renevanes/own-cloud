@@ -19,9 +19,9 @@ test("een map uit Bestanden op slot, bladeren, verplaatsen en weggooien", async 
   const m = await map("Medisch"), onder = await map("Uitslagen", m);
   for (const [naam, waar] of [["brief.txt", m], ["bloed.txt", onder]] as const) expect((await request.post(`/api/bestanden/upload?map=${waar}`, { headers: auth, multipart: { file: { name: naam, mimeType: "text/plain", buffer: Buffer.from(`inhoud van ${naam}`) } } })).ok()).toBeTruthy();
   // Vanuit Bestanden, met een kluis die er nog niet is.
-  await page.goto(`${BASIS}/#bestanden`); await page.getByLabel("Meer voor Medisch").click(); await page.getByRole("link", { name: "Op slot zetten in je Kluis" }).click(); await expect(page).toHaveURL(new RegExp(`/kluis/#opslot/${m}$`));
+  await page.goto(`${BASIS}/#bestanden`); await page.getByLabel("Meer voor Medisch").click(); await page.getByRole("link", { name: "Op slot zetten in je Kluis" }).click(); await expect(page).toHaveURL(new RegExp(`/kluis/\\?van=bestanden#opslot/${m}$`));
   await opzetten(page, `#opslot/${m}`);
-  await expect(page.locator("h1")).toHaveText("Medisch"); await expect(page.locator("#kluis")).toContainText("2 bestanden"); await shot(page, "map-opslot"); await page.locator("#zet").click();
+  await expect(page.locator("h1")).toHaveText("Medisch"); await expect(page.locator("#kluis")).toContainText("2 bestanden"); await shot(page, "map-opslot"); await page.locator("#blijf").uncheck(); await page.locator("#zet").click();
   await expect(page.locator("#bezig")).toHaveText("2 bestanden staan nu op slot. Het origineel ligt in de prullenbak van Bestanden."); await shot(page, "map-klaar");
   expect((await (await request.get("/api/bestanden", { headers: auth })).json()).items?.length ?? 0).toBe(0);
   await expect(page.locator(".regel b")).toHaveText(["Uitslagen", "brief.txt"]); await page.locator(".regel", { hasText: "Uitslagen" }).click();
@@ -37,9 +37,9 @@ test("een map uit Bestanden op slot, bladeren, verplaatsen en weggooien", async 
   await page.locator("#terug").click(); await page.locator("#mapbij").click(); await page.locator("dialog [name=n]").fill("Leeg"); await page.getByRole("button", { name: "Maken" }).click(); await expect(page.locator(".regel")).toHaveCount(2);
   // Terug naar Bestanden: eerst één bestand uit de map, dan de map met alles erin.
   await page.locator(".regel", { hasText: "Medisch" }).click(); await page.getByLabel("Meer voor brief.txt").click(); await page.locator("[data-doe=uit]").click(); await expect(page.locator("h1")).toHaveText("brief.txt"); await page.locator("#zet").click();
-  await expect(page.locator("#bezig")).toHaveText("brief.txt staat weer in Bestanden."); await expect(page.locator("h1")).toHaveText("Medisch"); await expect(page.locator(".regel")).toHaveCount(2); await page.locator("#terug").click();
+  await expect(page.locator("#bezig")).toHaveText("brief.txt staat nu in Bestanden."); await expect(page.locator("h1")).toHaveText("Medisch"); await expect(page.locator(".regel")).toHaveCount(2); await page.locator("#terug").click();
   await page.getByLabel("Meer voor Medisch").click(); await shot(page, "map-keuze"); await page.locator("[data-doe=uit]").click(); await expect(page.locator("#kluis")).toContainText("(1 bestand, 1 notitie)"); await shot(page, "map-terug");
-  await page.locator("#zet").click(); await expect(page.locator("#bezig")).toHaveText("De map Medisch staat weer in Bestanden."); await shot(page, "map-terug-klaar"); await expect(page.locator(".regel b")).toHaveText("Leeg");
+  await page.locator("#zet").click(); await expect(page.locator("#bezig")).toHaveText("De map Medisch staat nu in Bestanden."); await shot(page, "map-terug-klaar"); await expect(page.locator(".regel b")).toHaveText("Leeg");
   await page.goto(`${BASIS}/#bestanden`); await expect(page.getByLabel("Meer voor brief.txt")).toBeVisible(); await page.getByText("Medisch", { exact: true }).click(); await expect(page.getByText("bloed.txt")).toBeVisible(); await page.getByText("Uitslagen", { exact: true }).click(); await expect(page.getByText("Vraag voor de arts.txt")).toBeVisible(); await shot(page, "map-terug-bestanden");
   expect(fouten).toEqual([]);
 });

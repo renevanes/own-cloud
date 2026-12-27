@@ -8,7 +8,7 @@
  * Alles gaat in stukken, zodat de cloud intussen gewoon antwoordt; elk stuk staat er meteen helemaal of helemaal niet.
  */
 import crypto from "node:crypto";
-import { access } from "../bestanden/delen.js";
+import { access, kijktMee } from "../bestanden/delen.js";
 import { getFile } from "../bestanden/basis.js";
 import { change, childByName, copyTree, freeName, pathOf, trash, treeSize } from "../bestanden/store.js";
 import { verhuisDagen } from "../bewaren.js";
@@ -18,6 +18,7 @@ import { parseVCard } from "../dav.js";
 import { db } from "../db.js";
 import { bestandErbij, erbij } from "../delen/erbij.js";
 import { notitieAccessSql, resourceAccess, resourceOwner, takenAccessSql } from "../delen/toegang.js";
+import { magDaarheen } from "../kluis/plek.js";
 import { mijnPostvakken } from "../postvakken/toegang.js";
 import type { TaskRow } from "../taken/basis.js";
 import { zetTeam } from "../taken/team.js";
@@ -167,7 +168,7 @@ const SOORT: Record<Los, Soort> = {
       if (!map && f.parent_id === null) return opPlek("bestand")(w, f.id, me);
       if (map ? f.parent_id === map : plekVan(me, "bestand", pathOf(db, f.parent_id)[0].id, me)?.id === naar.id) return [];
       const was = plekNu(me, "bestand", f.id), uit = f.parent_id ?? 0;
-      try { change(f, { parent: map || null, name: freeName(me, map || null, f.name, !!f.is_folder) }); } catch (e) { if (!(e as { statusCode?: number }).statusCode) throw e; w.mis((e as Error).message); return []; }
+      try { magDaarheen(me, f.id, map, kijktMee); change(f, { parent: map || null, name: freeName(me, map || null, f.name, !!f.is_folder) }); } catch (e) { if (!(e as { statusCode?: number }).statusCode) throw e; w.mis((e as Error).message); return []; }
       if (map) bestandErbij(f.id, me, f.parent_id); else zetPlek(me, "bestand", f.id, naar.id);
       return [[f.id, was, map ? 0 : naar.id, uit, map, f.name]];
     }),

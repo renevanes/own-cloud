@@ -56,3 +56,11 @@
   #fileList[data-aanzicht=details] .grow small { display: none; }
 }
 @media (max-width: 380px) { #fileList[data-aanzicht=details] .tijd { display: none; } }
+
+/* Kluismappen bij Bestanden en Kluis (features/kluisgedrag.js) */
+.kluismappen { list-style: none; margin: 8px 0; padding: 0; }
+.kluismappen li { display: flex; align-items: center; gap: 8px; }
+.kluismappen .meer-row { flex: 1; min-width: 0; }
+.kluismappen .meer-row .grow { display: grid; min-width: 0; }
+.kluismappen b, .kluismappen small { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 500; }
+.kluismappen > li > .link { flex: none; }

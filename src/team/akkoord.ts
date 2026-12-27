@@ -8,6 +8,7 @@ import { uid } from "../auth.js";
 import { integer, list, object, string } from "../apiContract.js";
 import { access } from "../bestanden/delen.js";
 import { db } from "../db.js";
+import { magGedeeld } from "../kluis/plek.js";
 import { meld, registreerSoort } from "../meldingen/index.js";
 import { schrijf } from "../rollen/logboek.js";
 import { parseDay } from "../taken/store.js";
@@ -51,6 +52,7 @@ export function akkoordRoutes(app: FastifyInstance) {
     if ((db.prepare("SELECT COUNT(*) FROM akkoorden WHERE user_id = ?").pluck().get(ik) as number) >= MAX_OPEN) throw fout(400, "Je hebt te veel vragen om akkoord. Haal er eerst een paar weg.");
     const zonder = wie.filter((w) => !access(b.bestand, w));
     if (zonder.length && !mag.owner) throw fout(400, `${naam(zonder[0])} kan dit bestand niet openen. Vraag de eigenaar om het te delen.`);
+    if (zonder.length) magGedeeld(mag.file.user_id, b.bestand);
     const id = db.transaction(() => {
       for (const w of zonder) {
         db.prepare("INSERT INTO resource_shares VALUES (?,'file',?,?,?,'read','accepted',?) ON CONFLICT(kind,resource_id,member_id) DO UPDATE SET status='accepted'").run(crypto.randomUUID(), b.bestand, ik, w, Date.now());

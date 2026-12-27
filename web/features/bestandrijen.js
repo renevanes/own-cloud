@@ -7,9 +7,9 @@ const SOORTEN = [
   [/\.pdf$/i, "tekst", 6, "Pdf"], [/\.(docx?|odt|rtf|pages)$/i, "tekst", 215, "Document"], [/\.(xlsx?|xlsm|ods|csv|tsv|numbers)$/i, "rekenblad", 140, "Rekenblad"], [/\.(pptx?|odp|key)$/i, "presentatie", 28, "Presentatie"],
   [/\.(txt|md|log)$/i, "tekst", null, "Tekst"], [/\.(epub|mobi|azw3?)$/i, "boek", 45, "Boek"], [/\.(eml|msg)$/i, "mail", 190, "E-mail"], [/\.(zip|rar|7z|tar|t?gz)$/i, "archief", 60, "Zipbestand"],
 ];
-const MAP = ["map", null, "Map"], IETS = ["bestand", null, "Bestand"];
+const MAP = ["map", null, "Map"], KLUISMAP = ["slot", null, "Kluismap"], IETS = ["bestand", null, "Bestand"];
 export function soortVan(f) {
-  if (f.isMap) return MAP;
+  if (f.isMap) return f.kluis ? KLUISMAP : MAP;
   const s = SOORTEN.find(([naam]) => naam.test(f.naam)); if (s) return s.slice(1);
   return /^image/.test(f.soort) ? SOORTEN[0].slice(1) : /^video/.test(f.soort) ? SOORTEN[1].slice(1) : /^audio/.test(f.soort) ? SOORTEN[2].slice(1) : IETS;
 }
@@ -38,8 +38,8 @@ export function bestandRij(f, i, esc, { vorm, beeld, regel, weg, extra, stip }) 
   const meer = `<button type="button" class="ghost icoonknop" data-more="${i}" aria-label="Meer voor ${esc(f.naam)}">${icoon("puntjes")}</button>`, titel = `<b>${stip}${vorm === "tegels" ? esc(f.naam).replace(/\.[^.]{1,5}$/, "<wbr>$&") : esc(f.naam)}</b>`;
   const rij = (binnen) => `<li><button type="button" class="file-row" data-open="${i}"${vorm === "lijst" ? "" : ` title="${esc(f.naam)}"`}>${vak}${binnen}</button>${meer}</li>`;
   if (vorm === "details") return rij(`<span class="grow">${titel}${extra.length ? `<small>${extra.join(" · ")}</small>` : ""}</span><span class="kol soort">${dicht || soort}</span><span class="kol grootte">${grootte}</span><span class="kol datum">${weg ? wanneer : moment(f.gewijzigd)}</span>`);
-  const onder = [f.isMap && !weg ? (regel === "niets" ? "" : "Map") : "", dicht, regel === "beide" || regel === "grootte" ? grootte : "", weg || regel === "beide" || regel === "datum" ? wanneer : "", ...extra].filter(Boolean).join(" · ");
-  if (vorm === "compact") return rij(`<span class="grow">${titel}</span><small>${weg ? wanneer : extra[0] ?? (f.isMap ? "" : regel === "grootte" ? grootte : regel === "niets" ? "" : dag(f.gewijzigd))}</small>`);
+  const onder = [f.isMap && !weg ? (f.kluis ? "Kluismap" : regel === "niets" ? "" : "Map") : "", dicht, regel === "beide" || regel === "grootte" ? grootte : "", weg || regel === "beide" || regel === "datum" ? wanneer : "", ...extra].filter(Boolean).join(" · ");
+  if (vorm === "compact") return rij(`<span class="grow">${titel}</span><small>${weg ? wanneer : extra[0] ?? (f.isMap ? (f.kluis ? "Kluismap" : "") : regel === "grootte" ? grootte : regel === "niets" ? "" : dag(f.gewijzigd))}</small>`);
   return rij(`<span class="grow">${titel}${onder ? `<small>${onder}</small>` : ""}</span>`);
 }
 /** De koppen boven de kolommen van Details, waarmee je ook sorteert. Het pijltje wijst omhoog van A naar Z, van klein naar groot en van oud naar nieuw. */

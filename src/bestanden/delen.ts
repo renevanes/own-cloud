@@ -28,6 +28,7 @@ import { publicBase } from "../adres.js";
 import { linksOn } from "./linksaan.js";
 import { sendContent } from "./stuur.js";
 import { blocked, fail, getFile, type FileRow } from "./basis.js";
+import { magGedeeld } from "../kluis/plek.js";
 
 
 export const DELEN_FEATURE = "bestanden-delen-v1";
@@ -57,8 +58,10 @@ export const sharedWith = (user: number, status: "accepted" | "invited") => (db.
   .filter((f) => getUser(f.user_id)?.status === "active");
 
 const nu = () => (linksOn() ? Date.now() : Number.MAX_SAFE_INTEGER);
-/** Voor de eigenaar: staat hier een uitnodiging of een werkende link op? */
-export const isShared = (id: number) => !!db.prepare("SELECT 1 FROM resource_shares WHERE kind='file' AND resource_id=? AND status!='declined' UNION ALL SELECT 1 FROM file_links WHERE file_id=? AND expires>? UNION ALL SELECT 1 FROM ontvang_links WHERE file_id=? AND expires>? UNION ALL SELECT 1 FROM klant_pagina_dingen d JOIN klant_paginas p ON p.id=d.pagina_id WHERE d.soort='bestand' AND d.ding=? AND p.token_hash IS NOT NULL AND p.expires>?").get(id, id, nu(), id, nu(), String(id), nu());
+/** Kan een ander dit lezen (ook op een klantpagina), of is iemand daarvoor uitgenodigd? */
+export const kijktMee = (id: number) => !!db.prepare("SELECT 1 FROM resource_shares WHERE kind='file' AND resource_id=? AND status!='declined' UNION ALL SELECT 1 FROM file_links WHERE file_id=? AND expires>? UNION ALL SELECT 1 FROM klant_pagina_dingen d JOIN klant_paginas p ON p.id=d.pagina_id WHERE d.soort='bestand' AND d.ding=? AND p.token_hash IS NOT NULL AND p.expires>?").get(id, id, nu(), String(id), nu());
+/** Voor de eigenaar: staat hier een uitnodiging of een werkende link op? Met een ontvanglink kan iemand er alleen iets in zetten. */
+export const isShared = (id: number) => kijktMee(id) || !!db.prepare("SELECT 1 FROM ontvang_links WHERE file_id=? AND expires>?").get(id, nu());
 
 // ───────── Links ─────────
 
@@ -96,7 +99,7 @@ export function delenRoutes(app: FastifyInstance) {
   app.post<{ Params: { id: string }; Body: { dagen?: number; wachtwoord?: string } }>("/api/bestanden/:id/links", {
     schema: { body: linkVraag },
   }, async (req) => {
-    const f = mine(req); const l = nieuweLink(uid(req), req.body); magDelen(uid(req), `bestand:${f.id}`, f.name);
+    const f = mine(req); magGedeeld(f.user_id, f.id); const l = nieuweLink(uid(req), req.body); magDelen(uid(req), `bestand:${f.id}`, f.name);
     db.prepare("INSERT INTO file_links (id, user_id, file_id, token_hash, password_hash, created, expires) VALUES (?,?,?,?,?,?,?)").run(l.id, uid(req), f.id, l.hash, l.wachtwoord, l.created, l.expires);
     return { id: l.id, url: `${publicBase(req)}/d/${l.token}`, verloopt: l.expires };
   });

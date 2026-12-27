@@ -4,6 +4,7 @@
  */
 import { stam } from "../stam/scherm.js";
 import { naamVan } from "../stam/schema.js";
+import { naarWaarHetStaat, waarheen } from "../waarheen.js";
 import { daarna } from "./daarna.js";
 import { NAMEN, pasfoto, soortVan, vlak, voorstellen } from "./velden.js";
 
@@ -85,9 +86,12 @@ function maak(k) {
 
   async function klaar() {
     if (!werk?.merk) return naar(); const w = werk, { maakPdf, tekenKopie } = await import("./maken.js"), doeken = w.bladen.map((b) => tekenKopie(b.doek, b.vlakken, w.merk)), bestand = `ID-kopie ${w.voor}`.replace(/[\\/:*?"<>|]/g, " ");
-    main.innerHTML = `${kop("Zo ziet de kopie eruit")}<div class="vel kopie"></div><p class="fout" id="zeg" role="status"></p><div class="onder"><button type="button" id="buiten">${k.inApp ? "Op deze telefoon" : "Downloaden"}</button><button type="button" class="primary" id="bewaar">In je kluis</button></div>`; $(".kopie").append(...doeken); $("#terug").onclick = () => naar("voor");
-    $("#buiten").onclick = async () => { try { if (await k.bewaarBuiten(`${bestand}.pdf`, await maakPdf(doeken))) $("#zeg").textContent = "Bewaard. Je kunt hem nu versturen."; } catch (err) { $("#zeg").textContent = err.message; } };
-    $("#bewaar").onclick = async (e) => { e.currentTarget.disabled = true; try { const i = await k.bewaarBestand(await maakPdf(doeken), `${bestand}.pdf`); leeg(); k.naar(daarna.af(i)); } catch (err) { if ($("#zeg")) { $("#zeg").textContent = err.message; $("#bewaar").disabled = false; } } };
+    main.innerHTML = `${kop("Zo ziet de kopie eruit")}<div class="vel kopie"></div><p class="fout" id="zeg" role="status"></p><div class="onder"><button type="button" class="primary" id="bewaar">${daarna.nu() ? "In je kluis" : "Bewaren"}</button></div>`; $(".kopie").append(...doeken); $("#terug").onclick = () => naar("voor");
+    // Vraagt een ander onderdeel om deze kopie, dan heeft dat hem in de kluis nodig. Anders kies je zelf.
+    $("#bewaar").onclick = async (e) => {
+      const b = e.currentTarget; if (!daarna.nu()) { const r = await waarheen(k, { titel: "Kopie klaar", naam: bestand, soort: "idkopie", sluit: "Terug naar de kopie", maak: () => maakPdf(doeken) }); if (r) { leeg(); naarWaarHetStaat(k, r); } return; }
+      b.disabled = true; try { const i = await k.bewaarBestand(await maakPdf(doeken), `${bestand}.pdf`); leeg(); k.naar(daarna.af(i)); } catch (err) { if ($("#zeg")) { $("#zeg").textContent = err.message; b.disabled = false; } }
+    };
   }
   return { toon: ([a]) => (a === "blad" ? blad() : a === "voor" ? voor() : a === "klaar" ? klaar() : begin()), weg: () => { lezer?.klaar(); }, dicht() { daarna.af(); leeg(); } };
 }

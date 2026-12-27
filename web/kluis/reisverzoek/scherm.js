@@ -9,6 +9,7 @@ import { bewaard, teken } from "../formulier/handtekening.js";
 import { datumVoor } from "../formulier/velden.js";
 import { daarna } from "../idkopie/daarna.js";
 import { ik, stam } from "../stam/scherm.js";
+import { waarheen } from "../waarheen.js";
 import { naamVan } from "../stam/schema.js";
 import { lees, plekVoor, veldenVoor } from "./blad.js";
 
@@ -64,9 +65,11 @@ function maak(k) {
 
   async function nakijken() {
     if (!werk?.uit) return naar(); const w = werk, mijn = ++ronde;
-    main.innerHTML = `${kop("Klopt het zo?")}<div class="vel kopie" id="bladen"></div><p class="fout" id="zeg" role="alert"></p><div class="onder"><button type="button" id="bewaar">In je kluis</button><button type="button" class="primary" id="goed">Klopt, verder</button></div>`;
+    main.innerHTML = `${kop("Klopt het zo?")}<div class="vel kopie" id="bladen"></div><p class="fout" id="zeg" role="alert"></p><div class="onder"><button type="button" id="bewaar">Bewaren</button><button type="button" class="primary" id="goed">Klopt, verder</button></div>`;
     $("#terug").onclick = () => naar("invullen"); $("#goed").onclick = () => klaarzetten(w);
-    $("#bewaar").onclick = async (e) => { const b = e.currentTarget; b.disabled = true; try { await k.bewaarBestand(new Blob([w.uit], { type: "application/pdf" }), bestand(w)); if (mijn === ronde) b.textContent = "Bewaard"; } catch (err) { b.disabled = false; if (mijn === ronde) $("#zeg").textContent = err.message; } };
+    $("#bewaar").onclick = async (e) => {
+      const b = e.currentTarget, r = await waarheen(k, { titel: "Formulier bewaren", naam: bestand(w).slice(0, -4), soort: "formulier", sluit: "Terug", maak: async () => new Blob([w.uit], { type: "application/pdf" }) }); if (r && mijn === ronde) { b.disabled = true; b.textContent = r.waar === "kluis" ? "Staat in je Kluis" : "Staat in Bestanden"; }
+    };
     try {
       const doc = await openPdf(w.uit);
       for (let n = 1; n <= Math.min(doc.numPages, 4) && mijn === ronde; n++) { const p = await doc.getPage(n), een = p.getViewport({ scale: 1 }), vp = p.getViewport({ scale: 1400 / een.width }), c = document.createElement("canvas"); c.width = vp.width; c.height = vp.height; await p.render({ canvasContext: c.getContext("2d"), viewport: vp }).promise; if (mijn === ronde) $("#bladen").append(c); }

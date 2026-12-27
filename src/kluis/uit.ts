@@ -17,6 +17,7 @@ import { addFile, childByName, createFolder, freeName, liveFolder, pathOf } from
 import { config } from "../config.js";
 import { db } from "../db.js";
 import { netteNaam } from "../import/bestanden.js";
+import { kluismapVan, laatStaan } from "./plek.js";
 import { plaatsNieuw } from "../omgevingen/index.js";
 import { reserveSpace } from "../work.js";
 
@@ -34,10 +35,10 @@ function ruimOp() {
 async function som(file: string) {
   const hash = crypto.createHash("sha256"); for await (const stuk of fs.createReadStream(file)) hash.update(stuk as Buffer); return hash.digest("hex");
 }
-/** De map waar iets stond voordat het op slot ging. Niet als die er niet meer is, of als anderen daarin meekijken. */
+/** De map waar iets stond voordat het op slot ging. Niet als die er niet meer is, als anderen daarin meekijken, of als het een Kluismap is. */
 function vorigePlek(user: number, was?: number): number | null {
   const f = was ? getFile(was) : undefined, ouder = f?.user_id === user && f.parent_id ? getFile(f.parent_id) : undefined;
-  return ouder?.is_folder && !ouder.deleted_at && !pathOf(db, ouder.id).some((m) => isShared(m.id)) ? ouder.id : null;
+  return ouder?.is_folder && !ouder.deleted_at && !pathOf(db, ouder.id).some((m) => isShared(m.id)) && !kluismapVan(user, ouder.id) ? ouder.id : null;
 }
 
 export function uitRoutes(app: FastifyInstance) {
@@ -53,6 +54,11 @@ export function uitRoutes(app: FastifyInstance) {
     if (er?.is_folder && er.created > Date.now() - UUR / 6 && !db.prepare("SELECT 1 FROM files WHERE parent_id = ?").get(er.id)) return { id: er.id, naam: er.name };
     const map = createFolder(me, ouder, freeName(me, ouder, naam, true)); if (ouder === null) plaatsNieuw(req, me, "bestand", map.id);
     return { id: map.id, naam: map.name };
+  });
+
+  /** Waar stond bestand `id` voordat het op slot ging? 0 = bovenaan. */
+  app.get<{ Params: { id: number } }>("/api/kluis/uit/plek/:id", { schema: { params: object({ id: integer(1) }, ["id"]) } }, async (req) => {
+    const id = vorigePlek(uid(req), req.params.id); return { id: id ?? 0, naam: id ? getFile(id)!.name : "" };
   });
 
   /** Eén stuk van een bestand, meteen op zijn plek. */
@@ -77,11 +83,12 @@ export function uitRoutes(app: FastifyInstance) {
     schema: { params: object({ upload: nummer }, ["upload"]), body: object({ map: integer(0), naam: string(1000), grootte: integer(0, MAX_DELEN * DEEL), gewijzigd: integer(0) }, ["map", "naam", "grootte", "gewijzigd"]) },
   }, async (req) => {
     open(); const me = uid(req), k = sleutel(me, req.params.upload), { grootte, gewijzigd } = req.body, parent = req.body.map || null, naam = netteNaam(req.body.naam); liveFolder(me, parent);
+    if (kluismapVan(me, parent)) throw fail(409, "Dit is een Kluismap. Kies een gewone map in Bestanden.");
     const aantal = Math.ceil(grootte / DEEL), u = onderweg.get(k); onderweg.delete(k);
     if (aantal && !u) {
       // Al gedaan, of deze server heeft de stukken niet: de cloud is intussen herstart of van server gewisseld.
       const { name, ext } = path.parse(naam), er = db.prepare("SELECT id, name FROM files WHERE user_id = ? AND COALESCE(parent_id, 0) = ? AND is_folder = 0 AND deleted_at IS NULL AND size = ? AND updated = ?").all(me, parent ?? 0, grootte, gewijzigd) as { id: number; name: string }[];
-      const f = er.find((x) => x.name === naam || (x.name.startsWith(`${name} (`) && x.name.endsWith(`)${ext}`))); if (f) return { id: f.id, naam: f.name };
+      const f = er.find((x) => x.name === naam || (x.name.startsWith(`${name} (`) && x.name.endsWith(`)${ext}`))); if (f) { laatStaan(me, [f.id]); return { id: f.id, naam: f.name }; }
       throw fail(409, "De verbinding viel weg. Probeer het opnieuw; wat er al staat wordt overgeslagen.");
     }
     const file = u?.file ?? path.join(config.dataDir, "tmp", `bestand-uit-${crypto.randomBytes(8).toString("hex")}`);
@@ -94,6 +101,7 @@ export function uitRoutes(app: FastifyInstance) {
       try {
         const { file: f, duplicate } = addFile(file, { owner: me, parent, name: naam, size: grootte, sha256: await som(file), updated: gewijzigd });
         if (!duplicate && parent === null) plaatsNieuw(req, me, "bestand", f.id);
+        laatStaan(me, [f.id]); // hier koos iemand zelf voor Bestanden
         return { id: f.id, naam: f.name };
       } finally { release(); }
     } finally { fs.rmSync(file, { force: true }); }

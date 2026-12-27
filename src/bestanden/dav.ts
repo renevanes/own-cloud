@@ -18,9 +18,10 @@ import { appCredentialFor } from "../security/appCredentials.js";
 import { strafpunt } from "../security/blokkade.js";
 import { checkRateLimit } from "../security/rateLimit.js";
 import { reserveSpace, spoolUpload } from "../work.js";
-import { access, sharedWith } from "./delen.js";
+import { access, kijktMee, sharedWith } from "./delen.js";
 import { addFile, change, childByName, createFolder, overwrite, pathOf, copyTree, trash, treeIds, treeSize, uploadDir, viewType } from "./store.js";
 import { bestandErbij } from "../delen/erbij.js";
+import { magDaarheen } from "../kluis/plek.js";
 import { sendContent } from "./stuur.js";
 import { blocked, fail, getFile, rommel, type FileRow } from "./basis.js";
 
@@ -341,7 +342,7 @@ export async function davRoutes(app: FastifyInstance, urls: string[], wie: (req:
             if (replace && !replace.is_folder && !src.is_folder) overwrite(replace, src);
             else {
               if (replace) { need(dest.beheer); trash(replace); }
-              if (move && dest.owner === src.user_id) { change(src, { name: dest.name, parent: dest.parent }); return; }
+              if (move && dest.owner === src.user_id) { magDaarheen(src.user_id, src.id, dest.parent, kijktMee); change(src, { name: dest.name, parent: dest.parent }); return; }
               copyTree(src, dest.owner, dest.parent, dest.name, depth);
             }
             if (move) trash(src);

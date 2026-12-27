@@ -1,13 +1,15 @@
 /**
- * Formulieren invullen met je stamgegevens. Alles gebeurt op dit apparaat; het resultaat gaat versleuteld in de kluis of als bestand
- * naar je toestel. Adressen: #formulieren, …/wie (voor wie), …/reis (reistoestemming) en …/blad (invullen op de bladzijde).
+ * Formulieren invullen met je stamgegevens. Alles gebeurt op dit apparaat; waar het resultaat heen gaat kies je zelf (waarheen.js).
+ * Adressen: #formulieren, …/wie (voor wie), …/reis (reistoestemming), …/blad (invullen op de bladzijde) en …/12 (bestand 12 uit Bestanden).
  */
+import { leesBron } from "../mappen.js";
 import { ik, stam } from "../stam/scherm.js";
 import { naamVan, relatieTussen } from "../stam/schema.js";
 import { ingevuld, openPdf, veldenUit } from "./blad.js";
 import { bewaard, teken } from "./handtekening.js";
 import { BLAD, REIS_PDF, reisFout, reisVelden, reisVoorstel, ROLLEN, vulReis } from "./reis.js";
 import { herken, passend, voorstellen, waarden } from "./velden.js";
+import { kiesInBestanden, naarWaarHetStaat, waarheen } from "../waarheen.js";
 
 const vandaag = () => new Date().toLocaleDateString("sv-SE");
 const KINDEREN = ["kind", "zoon", "dochter", "stiefkind", "pleegkind"], OUDERS = ["ouder", "vader", "moeder"];
@@ -28,22 +30,29 @@ function maak(k) {
       ${werk?.velden ? `<li><button type="button" class="regel" id="verder"><span class="tegel">${icoon("schrijf")}</span><span><b>Verder met ${esc(werk.naam)}</b><small>Nog niet bewaard</small></span></button></li>` : ""}
       <li><button type="button" class="regel" id="reis"><span class="tegel">${icoon("wereld")}</span><span><b>Reistoestemming</b><small>Een kind dat zonder (een van) de ouders reist</small></span></button></li>
       <li><button type="button" class="regel" id="ander"><span class="tegel">${icoon("upload")}</span><span><b>Pdf van dit apparaat</b><small>Elk formulier met invulvelden</small></span></button></li>
+      <li><button type="button" class="regel" id="cloudpdf"><span class="tegel">${icoon("map")}</span><span><b>Pdf uit Bestanden</b></span></button></li>
       ${pdfs().length ? `<li><button type="button" class="regel" id="kluispdf"><span class="tegel">${icoon("slot")}</span><span><b>Pdf uit je kluis</b><small>${pdfs().length} ${pdfs().length === 1 ? "bestand" : "bestanden"}</small></span></button></li>` : ""}
       <li><button type="button" class="regel" id="teken"><span class="tegel">${icoon("cursief")}</span><span><b>Je handtekening</b><small>${bewaard(k) ? "Bewaard in je kluis" : "Nog niet getekend"}</small></span></button></li></ul>
       <p class="fout" id="zeg" role="status">${esc(fout)}</p>${ik(k) ? "" : `<p class="muted">Zet eerst jezelf bij <a href="#stamgegevens">Stamgegevens</a>. Dan wordt bijna alles vanzelf ingevuld.</p>`}`;
     $("#terug").onclick = () => k.naar(""); if ($("#verder")) $("#verder").onclick = () => naar("blad"); $("#reis").onclick = () => naar("reis"); $("#teken").onclick = async () => { await teken(k); if (location.hash === "#formulieren") begin(); };
     $("#ander").onclick = async () => { const [f] = await k.kiesBestand({ soorten: "application/pdf,.pdf" }); if (f) open(f, f.name); };
+    $("#cloudpdf").onclick = async () => { const f = await kiesInBestanden(k, { titel: "Welke pdf?", past: (x) => /\.pdf$/i.test(x.naam) }); if (f) uitBestanden(f); };
     if ($("#kluispdf")) $("#kluispdf").onclick = () => {
       k.venster(`<h2>Welke pdf?</h2><div class="keuzes">${pdfs().slice(0, 30).map((p) => `<button type="button" class="keuze" data-id="${p.id}">${icoon("tekst")}<span>${esc(p.naam)}</span></button>`).join("")}</div><div class="rij"><span class="grow"></span><button type="button" data-dicht>Sluiten</button></div>`);
       k.dialoog.querySelectorAll("[data-id]").forEach((b) => (b.onclick = async () => { const i = k.item(b.dataset.id); k.sluitVenster(); $("#zeg").textContent = "Openen…"; try { open(await k.haal(i), i.naam); } catch (err) { begin(err.message); } }));
     };
   }
-  async function open(blob, bestand) {
+  /** Een pdf uit Bestanden. Het ingevulde formulier kan straks naar dezelfde map. */
+  async function uitBestanden(f) {
+    begin(); $("#zeg").textContent = "Openen…";
+    try { if (!f.naam) f = await k.cloud("GET", `/api/kluis/naast/bestand/${f.id}`); await open(await leesBron({ api: k.cloud }, f), f.naam, f.map); } catch (err) { if ($("#zeg")) begin(err.message); }
+  }
+  async function open(blob, bestand, map) {
     if (blob.size > 40e6) return begin("Deze pdf is te groot om hier in te vullen (meer dan 40 MB)");
     $("#zeg").textContent = "Openen…";
     try {
       const bytes = new Uint8Array(await blob.arrayBuffer()), doc = await openPdf(bytes), velden = await veldenUit(doc); if (!velden.length) { doc.destroy?.(); return begin("Deze pdf heeft geen invulvelden. Met Pdf bewerken bij Bestanden kun je er wel tekst en een handtekening op zetten."); }
-      werk = { bytes, doc, velden, plat: false, naam: bestand.replace(/\.pdf$/i, ""), nu: 0, wie: "" }; naar("wie");
+      werk = { bytes, doc, velden, plat: false, naam: bestand.replace(/\.pdf$/i, ""), nu: 0, wie: "", map }; naar("wie");
     } catch (err) { begin(err.message); }
   }
 
@@ -135,16 +144,16 @@ function maak(k) {
     await ga();
   }
 
-  function klaar(w) {
+  async function klaar(w) {
     const leeg = invulbaar().filter((v) => v.verplicht && !v.waarde).length;
-    k.venster(`<form><h2>Formulier klaar</h2>${leeg ? `<p class="bezig let-op">${icoon("let-op")}${leeg === 1 ? "Eén verplicht veld is nog leeg." : `${leeg} verplichte velden zijn nog leeg.`}</p>` : ""}<label>Naam<input name="n" required maxlength="200" autocomplete="off" value="${esc(w.naam)}"></label>${w.plat ? `<p class="muted">Print het en laat wie toestemming geeft zelf tekenen. Neem ook een kopie van hun identiteitsbewijs mee.</p>` : ""}<p class="fout" role="status"></p>
-      <button class="primary">Bewaren in je kluis</button><button type="button" id="buiten">Op dit apparaat bewaren</button><button type="button" class="link" data-dicht>Verder invullen</button></form>`);
-    const f = $("form", k.dialoog), pdf = async () => new Blob([await ingevuld(w.bytes, w.doc, w.velden, w.plat)], { type: "application/pdf" }), bestand = () => `${f.elements.n.value.trim().replace(/[\\/:*?"<>|]/g, " ") || "Formulier"}.pdf`, af = () => { w.doc.destroy?.(); if (werk === w) werk = null; };
-    k.formulier(f, async () => { const i = await k.bewaarBestand(await pdf(), bestand()); af(); k.sluitVenster(); addEventListener("hashchange", () => setTimeout(() => k.isOpen() && k.bekijk(i), 50), { once: true }); k.naar(""); });
-    $("#buiten", k.dialoog).onclick = async (e) => { e.target.disabled = true; const zeg = $(".fout", k.dialoog); try { if (await k.bewaarBuiten(bestand(), await pdf())) zeg.textContent = "Bewaard. Deze kopie is niet versleuteld."; } catch (err) { zeg.textContent = err.message; } e.target.disabled = false; };
+    const r = await waarheen(k, { titel: "Formulier klaar", naam: w.naam, soort: "formulier", map: w.map, sluit: "Verder invullen", maak: async () => new Blob([await ingevuld(w.bytes, w.doc, w.velden, w.plat)], { type: "application/pdf" }),
+      extra: `${leeg ? `<p class="bezig let-op">${icoon("let-op")}${leeg === 1 ? "Eén verplicht veld is nog leeg." : `${leeg} verplichte velden zijn nog leeg.`}</p>` : ""}${w.plat ? `<p class="muted">Print het en laat wie toestemming geeft zelf tekenen. Neem ook een kopie van hun identiteitsbewijs mee.</p>` : ""}` });
+    if (!r) return; w.doc.destroy?.(); if (werk === w) werk = null; naarWaarHetStaat(k, r);
   }
 
+  /** Met de knop bij een pdf in Bestanden hierheen gekomen. */
+  const openNummer = (id) => { history.replaceState(null, "", "#formulieren"); return uitBestanden({ id }); };
   const stop = () => { vraagStop?.(); vraagStop = null; };
-  return { toon([a]) { stop(); return a === "reis" ? reis() : a === "wie" ? wie() : a === "blad" ? invullen() : begin(); }, weg: stop, dicht() { stop(); werk?.doc.destroy?.(); werk = null; } };
+  return { toon([a]) { stop(); return a === "reis" ? reis() : a === "wie" ? wie() : a === "blad" ? invullen() : /^\d{1,15}$/.test(a) ? openNummer(Number(a)) : begin(); }, weg: stop, dicht() { stop(); werk?.doc.destroy?.(); werk = null; } };
 }
 export const deel = { id: "formulieren", naam: "Formulieren", icoon: "tekst", onderdeel: "formulieren", maak };
