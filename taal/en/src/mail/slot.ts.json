@@ -1,6 +1,6 @@
 {
- "Mail naar buiten staat uit. De eigenaar zet dit aan bij Mijn cloud → Mailadres en verzenden.": "Mail to outside is off. The owner turns it on under My cloud → Email address and sending.",
  "Je hebt het maximale aantal ontvangers buiten je cloud bereikt. Probeer het {0} opnieuw.": "You have reached the maximum number of recipients outside your cloud. Try again {0}.",
  "over een uur": "in an hour",
- "morgen": "tomorrow"
+ "morgen": "tomorrow",
+ "Mail naar buiten staat uit. De eigenaar zet dit aan bij Mijn cloud → Domein en mail, Mailadres en verzenden.": "Outgoing mail is off. The owner turns this on under My cloud → Domain and mail, Email address and sending."
 }
