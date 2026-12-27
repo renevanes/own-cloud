@@ -3,6 +3,7 @@ import { beeldVak, chips, deelScherm, leeg, vink } from "/shared/deelscherm.js";
 import { artikelTekst, taalVan, zinnenVan } from "/shared/leesartikel.js";
 import { voorlezer } from "/shared/voorlezen.js";
 import { kan } from "/shared/bewaren.js";
+import { plat } from "/shared/plat.js";
 import * as mee from "./later-lezen/mee.js";
 
 export const onderdeel = { maak: createLaterLezen, stijl: true };
@@ -23,7 +24,7 @@ export function createLaterLezen(kit) {
   // ───────── Lijsten ─────────
   const regel = (s) => `<li><button type="button" class="file-row" data-pagina="${s.id}"><span class="grow"><b>${esc(s.titel)}</b><small>${[esc(s.site), s.map && st.sub !== "bladwijzers" ? esc(s.map) : "", s.stand === "wacht" ? "Wordt opgehaald" : s.minuten ? `${s.minuten} min lezen` : "", s.bladwijzer && st.sub !== "bladwijzers" ? icoon("bladwijzer") : ""].filter(Boolean).join(" · ")}</small></span>${s.beeld && !st.zonder ? beeldVak(s.beeld, "bladwijzer") : ""}</button></li>`;
   async function hier(lijst, n) {
-    const q = st.q.toLowerCase(), alle = (await mee.lijst()).filter((s) => (q ? `${s.titel} ${s.site} ${s.map}`.toLowerCase().includes(q) : lijst === "bladwijzers" ? s.bladwijzer && (!st.map || s.map === st.map) : lijst === "gelezen" ? s.gelezen && !s.bladwijzer : !s.gelezen));
+    const q = plat(st.q), alle = (await mee.lijst()).filter((s) => (q ? plat(`${s.titel} ${s.site} ${s.map}`).includes(q) : lijst === "bladwijzers" ? s.bladwijzer && (!st.map || s.map === st.map) : lijst === "gelezen" ? s.gelezen && !s.bladwijzer : !s.gelezen));
     return { totaal: alle.length, items: alle.slice(ds.blad * n, (ds.blad + 1) * n), mappen: [] };
   }
   async function overzicht() {

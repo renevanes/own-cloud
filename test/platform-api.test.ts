@@ -113,7 +113,7 @@ test("agenda, taken, notities en contacten: maken, wijzigen, ophalen en weggooie
   const c2 = await api("PATCH", `/contacts/${c.id}`, { phones: [{ value: "0612345678", type: "mobile" }], revision: c.revision }, 200);
   assert.equal(c2.name, "Anna de Vries"); assert.equal(c2.emails.length, 1); assert.equal(c2.phones[0].type, "mobile");
   await api("PATCH", `/contacts/${c.id}`, { name: "Botsing", revision: c.revision }, 409);
-  assert.equal((await api("GET", "/contacts?q=VOORBEELD", undefined, 200)).total, 1); assert.equal((await api("GET", "/contacts?q=niemand", undefined, 200)).total, 0);
+  assert.equal((await api("GET", "/contacts?q=VOORBEELD", undefined, 200)).total, 1); assert.equal((await api("GET", `/contacts?q=${encodeURIComponent("vóórbeeld")}`, undefined, 200)).total, 1); assert.equal((await api("GET", "/contacts?q=niemand", undefined, 200)).total, 0);
   await api("GET", `/contacts/${c.id}`, undefined, 200); await api("DELETE", `/contacts/${c.id}`, undefined, 204);
 });
 

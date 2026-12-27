@@ -2,6 +2,7 @@ import crypto from "node:crypto";
 import path from "node:path";
 import Database from "better-sqlite3";
 import { seal, open } from "../cluster/crypto.js";
+import { plat } from "../plat.js";
 import { werkplekTabellen } from "./werkplek/tabellen.js";
 import { samenTabellen } from "./samen/tabellen.js";
 import { wederverkoopTabellen } from "./wederverkoop/tabellen.js";
@@ -71,6 +72,7 @@ export function openDb(dataDir: string) {
   const db = new Database(path.join(dataDir, "dienst.sqlite"));
   db.pragma("journal_mode = WAL");
   db.pragma("foreign_keys = ON");
+  db.function("plat", { deterministic: true }, plat);
   db.exec(`
     CREATE TABLE IF NOT EXISTS customers (
       id TEXT PRIMARY KEY, email TEXT NOT NULL UNIQUE, mollie_customer_id TEXT, created_at INTEGER NOT NULL);

@@ -208,6 +208,7 @@ test("de wachtlijst van begin tot eind", { timeout: 120_000 }, async (t) => {
     assert.ok((await adm(beheer, "POST", `wachtlijst/${id}/bericht`, { zelf: true })).json.rij.berichtAt);
     assert.equal((await adm(beheer, "POST", "wachtlijst", { naam: "Dirk", email: "dirk@klant.test" })).status, 200);
     assert.equal((await adm(beheer, "POST", "wachtlijst", { naam: "Dirk", email: "dirk@klant.test" })).status, 409);
+    for (const [q, wie] of [["dïrk", ["Dirk"]], ["DIRK@klant", ["Dirk"]], ["%", []]] as const) assert.deepEqual((await adm(beheer, "GET", `wachtlijst?q=${encodeURIComponent(q)}`)).json.rijen.map((r: any) => r.naam), wie, q);
     assert.equal((await adm(beheer, "DELETE", `wachtlijst/${id}`)).status, 200);
     assert.equal((await adm(beheer, "DELETE", `wachtlijst/${id}`)).status, 404);
     assert.ok((db.prepare("SELECT COUNT(*) AS n FROM audit WHERE action LIKE 'wachtlijst-%'").get() as any).n >= 8);

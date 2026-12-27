@@ -3,6 +3,7 @@ import { createDubbel } from "./dubbel.js";
 import { createContactfoto, metFoto } from "./contactfoto.js";
 import { icoon } from "/shared/iconen.js";
 import { inBladen, lettersVan, opVolgorde } from "/shared/contactorde.js";
+import { plat } from "/shared/plat.js";
 import { schermHoogte } from "/shared/schermhoogte.js";
 import { maakLetters } from "./contactletters.js";
 import { belNummer, maakRijen, regelVan } from "./contactrijen.js";
@@ -37,7 +38,7 @@ export function createContacts({ api, esc, melding, post }, delen) {
   };
   document.querySelector("#contactBestand").onclick = () => delen.contactlijst.open(() => { form.reset(); edit(false); void load(); });
   const dubbel = createDubbel({ api, esc, melding, changed: () => load(), voor: bar });
-  bar.querySelector("input").oninput = (e) => { zoek = e.target.value.trim().toLowerCase(); vooraan(); };
+  bar.querySelector("input").oninput = (e) => { zoek = plat(e.target.value).trim(); vooraan(); };
   bar.querySelector("button").onclick = () => { form.reset(); edit(true); };
   pager.onclick = (e) => { const b = e.target.closest("[data-blad]"); if (b) { pagina += Number(b.dataset.blad); blad(); } };
   matchMedia("(max-width: 900px)").addEventListener("change", () => draw());
@@ -96,7 +97,7 @@ export function createContacts({ api, esc, melding, post }, delen) {
   }
 
   function edit(on) { tab.classList.toggle("bewerken", on); if (on && phoneScreen()) { status.textContent = ""; if (!form.elements.id.value) form.elements.name.focus(); } }
-  const tekst = (c) => [c.name, c.email, c.phone, ...(c.details ? [...c.details.emails, ...c.details.phones].map((w) => w.waarde) : []), ...(c.details?.adressen ?? []).flatMap((a) => [a.straat, a.plaats]), c.details?.bedrijf, c.details?.notitie].join(" ").toLowerCase();
+  const tekst = (c) => plat([c.name, c.email, c.phone, ...(c.details ? [...c.details.emails, ...c.details.phones].map((w) => w.waarde) : []), ...(c.details?.adressen ?? []).flatMap((a) => [a.straat, a.plaats]), c.details?.bedrijf, c.details?.notitie].join(" "));
   function draw() {
     const namen = new Map(rows.flatMap((c) => c.details?.groepen ?? []).map((g) => [g.toLowerCase(), g]));
     if (!namen.has(groep)) groep = "";

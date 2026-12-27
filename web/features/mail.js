@@ -2,6 +2,7 @@ import { renderRules } from "./regels.js";
 import { createEditor } from "./opmaak.js";
 import { createSjablonen } from "./sjablonen.js";
 import { icoon } from "/shared/iconen.js";
+import { plat } from "/shared/plat.js";
 import { phoneScreen } from "./fold.js";
 const $ = (selector) => document.querySelector(selector);
 const split = (s) => String(s ?? "").split(",").map((x) => x.trim()).filter(Boolean);
@@ -38,7 +39,7 @@ export function suggestAddresses(input, { api }) {
     timer = setTimeout(async () => {
       groepen ??= api("/api/mail/groepen").catch(() => []);
       const [los, groep] = await Promise.all([api(`/api/mail/addresses?q=${encodeURIComponent(q)}`).catch(() => []), groepen]);
-      const rows = [...groep.filter((g) => g.naam.toLowerCase().startsWith(q.toLowerCase())).slice(0, 2), ...los];
+      const rows = [...groep.filter((g) => plat(g.naam).startsWith(plat(q))).slice(0, 2), ...los];
       if (mine !== asked || document.activeElement !== input) return;
       // Een adres dat al af is, vervangt Enter of Tab nooit door een voorstel dat erop lijkt.
       items = rows; at = rows.length && !/^\S+@\S+\.\S{2,}$/.test(q) ? 0 : -1; draw();

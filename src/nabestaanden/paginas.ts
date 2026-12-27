@@ -26,6 +26,7 @@ import { getUser } from "../users.js";
 import { DAG, OPEN_DAGEN, delenVan, nabestaandenDicht, opCode, opId, stand, stop, vraagAan, type Deel, type Nabestaande } from "./index.js";
 import { sendContent } from "../bestanden/stuur.js";
 import { getFile, type FileRow } from "../bestanden/basis.js";
+import { plat } from "../plat.js";
 
 const PAD = "/d/nabestaanden", KOEKJE = "nabestaande", PROEF = "proef:", PER = 60;
 const fout = (code: number, tekst: string) => Object.assign(new Error(tekst), { statusCode: code });
@@ -215,8 +216,8 @@ export async function nabestaandenPaginas(app: FastifyInstance) {
   const POST = "FROM messages WHERE user_id=? AND folder IN ('inbox','sent','archive')";
   app.get<Q>(`${PAD}/mail`, stil, async (req, reply) => {
     const n = mag(req, "mail"), z = zegIn(reply), vanaf = start(req.query.vanaf), welke = (Object.hasOwn(MAPPEN, req.query.map ?? "") ? req.query.map : "inbox") as keyof typeof MAPPEN, q = String(req.query.q ?? "").trim().slice(0, 100);
-    const zoek = `%${q.replace(/[\\%_]/g, "\\$&")}%`, waar = q ? "AND (subject LIKE ? ESCAPE '\\' OR from_name LIKE ? ESCAPE '\\' OR from_addr LIKE ? ESCAPE '\\' OR to_addrs LIKE ? ESCAPE '\\')" : "AND folder=?";
-    const rijen = db.prepare(`SELECT id,from_name,from_addr,to_addrs,subject,date ${POST} ${waar} ORDER BY date DESC, id DESC LIMIT ? OFFSET ?`).all(n.user_id, ...(q ? [zoek, zoek, zoek, zoek] : [welke]), PER + 1, vanaf) as { id: number; from_name: string; from_addr: string; to_addrs: string; subject: string; date: number }[];
+    const zoek = plat(q), waar = q ? "AND instr(plat(concat_ws(' ', subject, from_name, from_addr, to_addrs)), ?)" : "AND folder=?";
+    const rijen = db.prepare(`SELECT id,from_name,from_addr,to_addrs,subject,date ${POST} ${waar} ORDER BY date DESC, id DESC LIMIT ? OFFSET ?`).all(n.user_id, q ? zoek : welke, PER + 1, vanaf) as { id: number; from_name: string; from_addr: string; to_addrs: string; subject: string; date: number }[];
     const jaren = db.prepare(`SELECT DISTINCT CAST(strftime('%Y', date/1000, 'unixepoch') AS INTEGER) ${POST} ORDER BY 1 DESC`).pluck().all(n.user_id) as number[];
     return html(reply, z("Mail"), `${terug(z)}<h1>${z("Mail")}</h1><form method="get" action="${PAD}/mail"><label>${z("Zoeken op naam of onderwerp")}<input name="q" maxlength="100" value="${esc(q)}"></label></form><p class="knoppen">${Object.entries(MAPPEN).map(([k, naam]) => knop(`${PAD}/mail?map=${k}`, z(naam), q !== "" || k !== welke)).join("")}</p><ul>${rijen.slice(0, PER).map((m) => `<li><a href="${PAD}/mail/${m.id}"><b>${esc(m.subject || z("Geen onderwerp"))}</b><small>${esc(welke === "sent" && !q ? adressen(m.to_addrs) : m.from_name || m.from_addr)} · ${datum(req, m.date)}</small></a></li>`).join("") || `<li>${z("Er is geen mail.")}</li>`}</ul>${bladeren(z, `${PAD}/mail`, vanaf, rijen.length > PER, q ? { q } : { map: welke })}${jaren.length ? `<p class="klein">${z("Alles van een jaar downloaden:")} ${jaren.map((j) => `<a href="${PAD}/mail/jaar/${j}">${j}</a>`).join(" · ")}</p>` : ""}`);
   });

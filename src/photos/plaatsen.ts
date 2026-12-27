@@ -8,7 +8,7 @@ import { requireAuth, uid } from "../auth.js";
 import { object } from "../apiContract.js";
 import { db } from "../db.js";
 import { BASIS, taalVan } from "../taal/index.js";
-import { plat } from "../wegwijzer/index.js";
+import { plat } from "../plat.js";
 import { fotosMet } from "./inhoud/index.js";
 import { inOmgevingSql } from "../omgevingen/index.js";
 
