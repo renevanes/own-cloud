@@ -1309,10 +1309,13 @@ Alles onder `/v1/orders/:id/…` en `/v1/invoices/:id` werkt alleen voor de eige
   nextPaymentDate: "JJJJ-MM-DD" | null,                   // uit het Mollie-abonnement (alleen als het loopt)
   endsAt: number | null,                                  // ms (middernacht NL-tijd); alleen na opzeggen
   mandate: { method, label, status } | null,              // bijv. "NL** **** **** 1234" of "Visa •••• 4242"
-  payments: [{ id, date, amount, status, description, invoiceId | null }],   // nieuwste eerst; zonder de € 0,01
+  payments: [{ id, date, amount, status, description, invoiceId | null, terug? }],   // nieuwste eerst; zonder de € 0,01; terug = terugbetaald
   outstanding: { currency, value } | null,                // wat nog betaald moet worden, ook na opschorten of opzeggen
   bundles: [{ id, title, monthly, current }],
   users: { included, extra, extraUserMonthly: { currency, value } | null },
   canResume: boolean,
+  doorTot?: number,                                       // ms; tot wanneer opzeggen terug te draaien is (alleen als canResume)
+  incassoStil?: true,                                     // er wordt niets meer afgeschreven tot de klant betaalt of een betaalmethode kiest
+  toegang?: number,                                       // ms; de cloud kreeg na opschorten een nieuwe sleutel: de console haalt het pakket opnieuw op
   domainTransferable: boolean }                           // geregistreerd/verhuisd én klaar of opgezegd
 ```
