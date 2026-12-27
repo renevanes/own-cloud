@@ -79,7 +79,7 @@ export function begin(svc: ClusterService, o: { rol: EigenRol; naam: string; lan
 export function stop(svc: ClusterService) {
   const l = lees(svc);
   if (!l) return;
-  if (rij(svc, l.nodeId)?.status === "syncing") throw fout(409, "De server haalt je gegevens al op. Wacht tot hij meedoet en haal hem daarna weg bij Waar draait je cloud.");
+  if (rij(svc, l.nodeId)?.status === "syncing") throw fout(409, "De server haalt je gegevens al op. Wacht tot hij meedoet en haal hem daarna weg bij Servers.");
   weg(svc, l.nodeId, "gestopt"); zet(svc, null);
 }
 

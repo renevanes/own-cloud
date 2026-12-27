@@ -11,9 +11,9 @@ const TEKEN = { true: ["ok", "✓"], false: ["fail", "✕"], null: ["warn", "?"]
 const GRENS = { niet: "Je koos bij Profiel om deze aanbieder niet te gebruiken.", servers: "Je koos bij Profiel om deze aanbieder alleen voor servers te gebruiken.", opslag: "Je koos bij Profiel om deze aanbieder alleen voor opslag te gebruiken." };
 const WAT = { servers: "Servers", opslag: "Opslag", adres: "Adres (DNS)" };
 
-/** Mijn clouds: welke aanbieders je gebruikt en waarvoor, en hoe je er een instelt. De sleutel zelf komt nooit terug van de server. */
+/** Aanbieders: welke aanbieders je gebruikt en waarvoor, en hoe je er een instelt. De sleutel zelf komt nooit terug van de server. */
 export function createClouds({ api, esc, section, me }) {
-  const root = section("clouds", "Mijn clouds"), fold = { open: "In gebruik" };
+  const root = section("clouds", "Aanbieders"), fold = { open: "In gebruik" };
   let clouds = [], actief = false, controles = {};
   koppelSoev(root);
 
@@ -27,13 +27,13 @@ export function createClouds({ api, esc, section, me }) {
   function teken() {
     const groep = (kop, lijst, leeg) => (lijst.length || leeg ? `<h3 data-state="${lijst.length}">${kop}</h3>${lijst.length ? `<ul class="sv-lijst">${lijst.map(rij).join("")}</ul>` : `<p class="muted">${leeg}</p>`}` : "");
     const gebruikt = clouds.filter((c) => c.rollen.length), klaar = clouds.filter((c) => !c.rollen.length && c.sleutel), rest = clouds.filter((c) => !c.rollen.length && !c.sleutel);
-    root.innerHTML = `<h2>Mijn clouds</h2>
+    root.innerHTML = `<h2>Aanbieders</h2>
       ${groep("In gebruik", gebruikt, "Deze cloud draait niet bij een aanbieder die we kennen.")}
       ${groep("Klaar om te gebruiken", klaar)}
       ${groep("Nog niet ingesteld", rest.filter((c) => c.servers.length))}
       ${groep("Alleen voor je adres", rest.filter((c) => !c.servers.length))}
       <p class="muted" data-nofold>Een sleutel die je ergens anders bewaart, zoals in GitHub, ziet je cloud niet.</p>
-      <p data-nofold>${actief ? `<a href="#nodes">Waar draait je cloud</a> · <a href="#instellingen/profiel">Profiel</a> · ` : ""}<a href="#instellingen/kosten">Kosten</a> · <a href="#instellingen/soevereiniteit">Soevereiniteit</a></p>`;
+      <p data-nofold>${actief ? `<a href="#nodes">Servers</a> · <a href="#instellingen/profiel">Profiel</a> · ` : ""}<a href="#instellingen/kosten">Kosten</a> · <a href="#instellingen/soevereiniteit">Soevereiniteit</a></p>`;
     foldSections(root, fold);
     root.querySelectorAll("[data-cloud]").forEach((b) => { b.onclick = () => open(clouds.find((c) => c.id === b.dataset.cloud)); });
   }
@@ -96,9 +96,9 @@ export function createClouds({ api, esc, section, me }) {
     await Promise.all(clouds.filter((c) => actief && (c.sleutel || c.rollen.length)).map((c) => kijk(c).then(teken, () => {})));
   }
   async function render() {
-    if (!me()?.owner) { root.innerHTML = `<h2>Mijn clouds</h2><p class="muted">Dit ziet alleen de eigenaar van deze cloud.</p>`; return; }
-    if (!clouds.length) root.innerHTML = `<h2>Mijn clouds</h2><p class="muted">Ophalen…</p>`;
-    try { await laad(); } catch (e) { root.innerHTML = `<h2>Mijn clouds</h2><p class="error">${esc(e.message)}</p>`; }
+    if (!me()?.owner) { root.innerHTML = `<h2>Aanbieders</h2><p class="muted">Dit ziet alleen de eigenaar van deze cloud.</p>`; return; }
+    if (!clouds.length) root.innerHTML = `<h2>Aanbieders</h2><p class="muted">Ophalen…</p>`;
+    try { await laad(); } catch (e) { root.innerHTML = `<h2>Aanbieders</h2><p class="error">${esc(e.message)}</p>`; }
   }
   return { show: (naam) => (naam === "clouds" ? render() : undefined) };
 }

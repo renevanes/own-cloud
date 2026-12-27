@@ -1,6 +1,6 @@
 # De slak — Eigen Cloud over meerdere aanbieders in Europa
 
-Eigen Cloud kan als **cluster** draaien: verspreid over meerdere aanbieders in Europa, met automatische failover, zelfherstel, versleutelde back-ups, en de mogelijkheid om te **verhuizen**, te **vermenigvuldigen** en te **slapen**. Je richt het in met de **beheerconsole** (`npm run beheer`, zie de README) en bestuurt het daarna vanuit de app (tab **🐌 Waar draai ik**) of de console. De CLI `eigen` blijft beschikbaar voor wie dat prettig vindt.
+Eigen Cloud kan als **cluster** draaien: verspreid over meerdere aanbieders in Europa, met automatische failover, zelfherstel, versleutelde back-ups, en de mogelijkheid om te **verhuizen**, te **vermenigvuldigen** en te **slapen**. Je richt het in met de **beheerconsole** (`npm run beheer`, zie de README) en bestuurt het daarna vanuit de app (tab **🐌 Servers**) of de console. De CLI `eigen` blijft beschikbaar voor wie dat prettig vindt.
 
 ```
             ┌──────────── DNS (deSEC + 2e aanbieder) ────────────┐
@@ -104,20 +104,20 @@ npm run eigen -- wake scaleway nl-ams-1 DEV1-S
 
 Of maak van je bestaande losse server de eerste node: draai op de server `npm run eigen -- first-node <publiek-ip>` en herstart de app.
 
-Binnen een paar minuten vult het cluster zich zelf aan tot het aantal in `policy` (standaard 2 data-nodes + 1 witness). Volg het in **🐌 Waar draai ik**.
+Binnen een paar minuten vult het cluster zich zelf aan tot het aantal in `policy` (standaard 2 data-nodes + 1 witness). Volg het in **🐌 Servers**.
 
 ### 4. Dagelijks gebruik
 
 | Wil je… | Doe |
 |---|---|
-| zien waar alles draait | tab **🐌 Waar draai ik** of `npm run eigen -- status` |
+| zien waar alles draait | tab **🐌 Servers** of `npm run eigen -- status` |
 | verhuizen (bijv. alles naar NL) | ↪ Verhuizen op een node-kaart. Nieuwe node erbij → bijwerken → leiderschap overdragen → oude weg |
 | extra kopie | + Data-node |
 | kosten naar bijna nul | 😴 Slapen. Alles wordt weggeschreven en gecontroleerd, daarna gaan alle servers weg |
 | wakker maken | `npm run eigen -- wake` (kiest standaard de plek uit het manifest) |
 | iets terughalen van gisteren | `npm run eigen -- restore herstel.sqlite --until 2026-10-08T14:00` |
 | back-ups testen | 🧯 Brandoefening, of `npm run eigen -- drill` vanaf je laptop |
-| nieuwe versie uitrollen | gaat vanzelf (zie hieronder), of **Nu bijwerken** onder 🐌 Waar draai ik → Software |
+| nieuwe versie uitrollen | gaat vanzelf (zie hieronder), of **Nu bijwerken** onder 🐌 Servers → Software |
 
 ## Storingen: voorkomen, doorsturen en herstellen
 
@@ -209,7 +209,7 @@ instelling `plaats_aanbieders`; zonder keuze mag alles). Het geldt voor het advi
 
 Elke build op `main` maakt nieuwe images met een versienummer (`<package.json-versie>.<bouwnummer>`). De leider kijkt
 elke 5 minuten in de registry (het pakket moet op openbaar staan) of er een nieuwere versie is, en doet dan wat jij
-hebt ingesteld onder **🐌 Waar draai ik → Software**:
+hebt ingesteld onder **🐌 Servers → Software**:
 
 | Stand | Wat er gebeurt |
 |---|---|

@@ -300,7 +300,7 @@ export async function runChecks(cluster: ClusterInfo | null): Promise<Check[]> {
   checks.push(...bewakingControles());
 
   if (!cluster) {
-    checks.push({ id: "backup", group: "Back-up", title: "Back-ups buiten deze server", status: "warn", detail: "Deze server draait los. Koppel opslag via de beheerconsole om automatische back-ups en de tijdmachine te krijgen." });
+    checks.push({ id: "backup", group: "Back-up", title: "Back-ups buiten deze server", status: "warn", detail: "Deze server draait los. Zet in Beheer opslag klaar, dan krijg je vanzelf back-ups en werkt de tijdmachine." });
     return checks;
   }
 
@@ -348,7 +348,7 @@ export async function runChecks(cluster: ClusterInfo | null): Promise<Check[]> {
   const u = cluster.update;
   if (u) {
     const base = { id: "software", group: "Servers" as const, title: "Software bijgewerkt" };
-    if (u.failed?.backup) checks.push({ ...base, status: "warn", detail: `Teruggaan naar versie ${u.failed.version} is gestopt, want de back-up vooraf lukte niet. Bij Waar draai ik kan het ook zonder.` });
+    if (u.failed?.backup) checks.push({ ...base, status: "warn", detail: `Teruggaan naar versie ${u.failed.version} is gestopt, want de back-up vooraf lukte niet. Bij Servers kan het ook zonder.` });
     else if (u.failed?.terug) checks.push({ ...base, status: "warn", detail: `Teruggaan naar versie ${u.failed.version} lukte niet op ${u.failed.node} (${u.failed.error}).`, ...(u.available ? { fix: { action: "update:run", label: "Nu bijwerken" } } : {}) });
     else if (u.failed?.proef) checks.push({ ...base, status: "warn", detail: `Het proefdraaien van versie ${u.failed.version} is gestopt: ${u.failed.error}. Je cloud draait gewoon door op de vorige versie.`, fix: { action: "update:run", label: "Opnieuw proberen" } });
     else if (u.failed) checks.push({ ...base, status: "warn", detail: `Bijwerken naar ${u.failed.version} lukte niet op ${u.failed.node} (${u.failed.error}); de vorige versie draait gewoon door.`, fix: { action: "update:run", label: "Opnieuw proberen" } });

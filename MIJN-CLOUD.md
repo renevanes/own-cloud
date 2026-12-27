@@ -113,7 +113,7 @@ bewaard en kan geld kosten, tot je **oude-server-weg** kiest of terugwisselt (da
   GitHub en komt niet op de server.
 - **Hapert de hoofdcloud**, dan neemt de reserve het over. Is de hoofdcloud weer stabiel en helemaal bij, dan krijgt hij de leiding vanzelf
   terug: na 10 minuten, de tweede keer binnen een etmaal na een uur, de derde keer na 6 uur, en daarna niet meer tot het rustig is. Uitzetten
-  kan bij Waar draai ik. De reden staat daar bij de gebeurtenissen. Code: `src/cluster/terug.ts`, test: `test/terug.test.ts`.
+  kan bij Servers. De reden staat daar bij de gebeurtenissen. Code: `src/cluster/terug.ts`, test: `test/terug.test.ts`.
 - Code: `src/console/wissel.ts`, test: `test/wisselen.test.ts`.
 
 ## Het adres
@@ -168,7 +168,7 @@ Code: `src/cluster/adresvolgt.ts` en `src/console/adresvolgt.ts`, test: `test/ad
 ## Goed om te weten
 
 - **Nieuwe versies** haalt de cloud zelf op: hij kijkt elke 5 minuten en werkt zich meteen bij, dag en nacht. Met één server is hij
-  dan even weg. Liever alleen 's nachts? Kies dat bij *Waar draait je cloud → Software*. Start een nieuwe versie niet goed, dan zet hij de vorige terug.
+  dan even weg. Liever alleen 's nachts? Kies dat bij *Servers → Software*. Start een nieuwe versie niet goed, dan zet hij de vorige terug.
 - **Mail**: UpCloud blokkeert poort 25 tot support die opent. Tot dan komt er geen mail binnen.
 - **Mail naar buiten** staat uit tot je hem zelf aanzet met je wachtwoord (*Instellingen → Mail*). Mail binnen de cloud werkt wel.
   Daarna gelden per gebruiker hooguit 100 ontvangers per uur en 300 per dag (`src/mail/slot.ts`).

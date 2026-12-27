@@ -1,9 +1,9 @@
 {
- "De tijdmachine werkt zodra je cloud back-ups naar opslag maakt (via de beheerconsole).": "The time machine works as soon as your cloud makes backups to storage (through the management console).",
  "Er is nog geen back-up gevonden. De eerste wordt binnen enkele minuten gemaakt.": "No backup found yet. The first one is made within a few minutes.",
  "Niet beschikbaar": "Not available",
  "Kies een moment in het verleden": "Choose a moment in the past",
  "Van dat moment is geen back-up. Kies een later tijdstip.": "There is no backup of that moment. Choose a later time.",
  "Dit voorbeeld is verlopen. Kies het tijdstip opnieuw.": "This preview has expired. Choose the time again.",
- "Teruggezet uit {0}: {1} mails, {2} afspraken, {3} foto's, {4} bestanden, {5} contacten, {6} notities, {7} taken": "Restored from {0}: {1} emails, {2} events, {3} photos, {4} files, {5} contacts, {6} notes, {7} tasks"
+ "Teruggezet uit {0}: {1} mails, {2} afspraken, {3} foto's, {4} bestanden, {5} contacten, {6} notities, {7} taken": "Restored from {0}: {1} emails, {2} events, {3} photos, {4} files, {5} contacts, {6} notes, {7} tasks",
+ "De tijdmachine werkt zodra je cloud back-ups buiten je server bewaart. De eigenaar regelt dat in Beheer.": "The time machine works once your cloud keeps backups outside your server. The owner arranges this in Management."
 }

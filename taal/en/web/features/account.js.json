@@ -71,9 +71,7 @@
  "Open Foto's, kies Albums, open het album en kies Delen": "Open Photos, choose Albums, open the album and choose Share",
  "Een bestand of map": "A file or folder",
  "Open Bestanden en kies de drie puntjes": "Open Files and choose the three dots",
- "{0} berichten · {1} afspraken · {2} foto's · {3} contacten · ongeveer {4} MB aan bestanden.": "{0} messages · {1} appointments · {2} photos · {3} contacts · about {4} MB of files.",
  "Alles downloaden": "Download everything",
- "Gedeelde gegevens blijven eigendom van de gebruiker die ze heeft gemaakt. Voor overstappen naar een andere aanbieder open je de beheerconsole of de Android-app.": "Shared data remains the property of the user who created it. To move to another provider, open the management console or the Android app.",
  "van {0}": "from {0}",
  "Inloggen met je telefoon": "Sign in with your phone",
  "Takenlijst": "Task list",
@@ -90,8 +88,10 @@
  "kopie thuis": "home copy",
  "In deze cloud is dit verplicht.": "This is required in this cloud.",
  "Ingeschakeld · {0} herstelcodes over.{1}": "Turned on · {0} recovery codes left.{1}",
- "Download alle eigen mail, agenda's, contacten, foto's (bewerkte foto's ook zoals jij ze maakte), albums, bestanden met hun oude versies, notities, taken, instellingen van je mail, concepten en postvak uit. Het zipbestand bevat originele bestanden en een SHA-256-controlelijst. Accountgeheimen en nog niet verwerkte importarchieven zitten er niet in.": "Download all your own mail, calendars, contacts, photos (edited photos also the way you made them), albums, files with their old versions, notes, tasks, mail settings, drafts and outbox. The zip file contains original files and a SHA-256 checklist. Account secrets and import archives not yet processed are not included.",
  "gedeeld met {0}{1}": "shared with {0}{1}",
  "gedeeld door {0}{1}": "shared by {0}{1}",
- "Beveiliging": "Security"
+ "Beveiliging": "Security",
+ "Je krijgt één zipbestand met je mail, agenda's, contacten, notities en taken, en al je foto's en bestanden zoals je ze erin zette. Bewerkte foto's en oude versies zitten er ook in. Wachtwoorden en sleutels niet.": "You get one zip file with your mail, calendars, contacts, notes and tasks, and all your photos and files as you put them in. Edited photos and old versions are included too. Passwords and keys are not.",
+ "Wat een ander met je deelt, zit er niet in. Je hele cloud verhuizen naar een andere aanbieder doet de eigenaar in de Android-app.": "What others share with you is not included. Moving your whole cloud to another provider is done by the owner in the Android app.",
+ "Mail: {0} · Afspraken: {1} · Foto's: {2} · Contacten: {3} · Bestanden: ongeveer {4} MB": "Mail: {0} · Events: {1} · Photos: {2} · Contacts: {3} · Files: about {4} MB"
 }
