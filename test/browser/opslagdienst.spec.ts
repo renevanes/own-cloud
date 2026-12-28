@@ -1,4 +1,5 @@
 import { test, expect } from "@playwright/test";
+import { vensterDicht } from "../helpers/vensterdicht.js";
 
 test("Andere opslag: Nextcloud koppelen, een map uitzetten en ophalen; daarna staat hij klaar voor de agenda, en andersom", async ({ page, request }) => {
   const fouten: string[] = []; page.on("pageerror", (e) => fouten.push(e.message)); await request.post("/__test/reset"); const { adres } = await (await request.post("/__test/nextcloud")).json(); await page.setViewportSize({ width: 390, height: 780 });
@@ -17,6 +18,6 @@ test("Andere opslag: Nextcloud koppelen, een map uitzetten en ophalen; daarna st
   await scherm.locator('a[href="#instellingen/bijhouden"]').click(); await expect(agenda).toContainText("Gevonden: 1 agenda, 1 adresboek.", { timeout: 15_000 }); await expect(agenda.locator('a[href="#instellingen/opslagdienst"]')).toBeVisible();
   // Een tweede Nextcloud, gekoppeld bij de agenda, staat hier klaar.
   const { adres: twee } = await (await request.post("/__test/nextcloud")).json(); await agenda.locator("[data-koppel]").click(); await page.locator("#bijhoudenDlg [data-dienst=dav-nextcloud]").click(); await kop.locator("[name=adres]").fill(twee); await kop.locator("summary", { hasText: "app-wachtwoord" }).click(); await kop.locator("[name=gebruiker]").fill("ik@voorbeeld.test"); await kop.locator("[name=wachtwoord]").fill("app-1234"); await kop.locator("button.primary").click(); await expect(kop).toBeHidden(); await expect(agenda.locator("h3")).toHaveCount(2, { timeout: 15_000 });
-  await page.goto("/#instellingen/opslagdienst"); await scherm.locator("[data-koppel]").click(); await foto("al-gekoppeld"); await dlg.locator("[data-erbij]").click(); await expect(scherm.locator("h3")).toHaveCount(2, { timeout: 15_000 });
+  await vensterDicht(page); await page.goto("/#instellingen/opslagdienst"); await scherm.locator("[data-koppel]").click(); await foto("al-gekoppeld"); await dlg.locator("[data-erbij]").click(); await expect(scherm.locator("h3")).toHaveCount(2, { timeout: 15_000 });
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true); expect(fouten).toEqual([]);
 });

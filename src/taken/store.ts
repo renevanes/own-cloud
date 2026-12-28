@@ -10,6 +10,7 @@ import { utcToWall, wallToUtc } from "../calendar/recurrence.js";
 import { meld } from "../meldingen/index.js";
 import { eersteGrens, verlopen } from "../prullenbak.js";
 import { wisTeam } from "./team.js";
+import { ruimVersies } from "./versies.js";
 import { vertaalBericht } from "../taal/berichten.js";
 import { taalVoor } from "../taal/gebruiker.js";
 import { lijstLeden } from "../delen/toegang.js";
@@ -89,4 +90,5 @@ export function purgeTaken(now = Date.now()) {
     const old = db.prepare(`SELECT id, user_id, deleted_at FROM ${table} WHERE deleted_at < ?`).all(eersteGrens(now)) as { id: number; user_id: number; deleted_at: number }[];
     for (const { id } of verlopen(old, now)) db.transaction(() => { if (table === "user_notes") stopDelen("note", id); else wisTeam([id]); db.prepare(`DELETE FROM ${table} WHERE id = ?`).run(id); })();
   }
+  ruimVersies(now);
 }

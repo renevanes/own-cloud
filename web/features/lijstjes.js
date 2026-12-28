@@ -27,28 +27,39 @@ const ELKE = { "": "Blijft afgevinkt", dag: "Elke dag weer open", werkdag: "Elke
 
 /**
  * Het lijstje onder de titel van een notitie. `lees` en `schrijf` gaan over de tekst van de notitie; hier staat dus niets dubbel.
- * `herhaal(elke)` bewaart wanneer het vanzelf weer opengaat; `herinner()` maakt er een taak van.
+ * `herhaal(elke)` bewaart wanneer het vanzelf weer opengaat; `herinner()` maakt er een taak van; `versies()` laat zien hoe hij eerder was.
  */
-export function createLijstje({ esc, tekstvak, schrijf, herhaal, herinner }) {
+export function createLijstje({ esc, tekstvak, schrijf, herhaal, herinner, versies }) {
   const vak = document.createElement("div"), balk = document.createElement("div"); vak.id = "noteLijst"; balk.id = "noteDoen"; tekstvak.after(vak, balk);
   vak.dataset.geenIcoon = ""; // je eigen woorden: "Oplader telefoon" is geen knop die een icoon nodig heeft (shared/knopiconen.js)
   let mag = false, alsTekst = false, begin = false, elke = null, bestaat = false, notitie = null;
   const lees = () => tekstvak.value, zet = (t) => { schrijf(t); teken(); };
 
+  /** Alleen de regels die anders zijn komen er opnieuw in: vinkt een ander iets af, dan blijft staan waar jij op tikt of in typt. */
+  function zetRegels(html, nummers) {
+    const t = document.createElement("template"); t.innerHTML = html; for (const b of vak.querySelectorAll("[data-nr]")) b.removeAttribute("data-nr");
+    const oud = [...vak.childNodes], nieuw = [...t.content.childNodes], gelijk = (x, y) => x.nodeName === y.nodeName && (x.nodeName === "FORM" || x.isEqualNode(y));
+    let voor = 0, na = 0; while (voor < oud.length && voor < nieuw.length && gelijk(oud[voor], nieuw[voor])) voor++;
+    while (na < oud.length - voor && na < nieuw.length - voor && gelijk(oud.at(-1 - na), nieuw.at(-1 - na))) na++;
+    const plek = oud[oud.length - na] ?? null; for (const x of oud.slice(voor, oud.length - na)) x.remove(); for (const x of nieuw.slice(voor, nieuw.length - na)) vak.insertBefore(x, plek);
+    vak.querySelectorAll(".punt").forEach((b, i) => { b.dataset.nr = nummers[i]; });
+  }
   function teken() {
-    const tekst = lees(), lijst = !alsTekst && (begin || isLijstje(tekst));
+    const tekst = lees(), lijst = !alsTekst && (begin || isLijstje(tekst)), nummers = [];
     tekstvak.hidden = lijst; vak.hidden = !lijst;
-    vak.innerHTML = !lijst ? "" : `${tekst.split("\n").map((r, i) => { const p = PUNT.exec(r), aan = p?.[2] === "☑"; return p
-      ? `<button type="button" class="punt" role="checkbox" aria-checked="${aan}" data-nr="${i}" ${mag ? "" : "disabled"}><span class="vak">${aan ? icoon("vink") : ""}</span><span>${esc(p[3]) || "&nbsp;"}</span></button>`
-      : r.trim() ? `<p>${esc(r)}</p>` : ""; }).join("")}${mag ? `<form><input type="text" aria-label="Iets toevoegen aan het lijstje" placeholder="Nog iets, of plak een hele lijst" autocomplete="off" enterkeyhint="done"><button class="ghost icoonknop" aria-label="Toevoegen">${icoon("plus")}</button></form>` : ""}`;
+    zetRegels(!lijst ? "" : `${tekst.split("\n").map((r, i) => { const p = PUNT.exec(r), aan = p?.[2] === "☑"; if (p) nummers.push(i); return p
+      ? `<button type="button" class="punt" role="checkbox" aria-checked="${aan}" ${mag ? "" : "disabled"}><span class="vak">${aan ? icoon("vink") : ""}</span><span>${esc(p[3]) || "&nbsp;"}</span></button>`
+      : r.trim() ? `<p>${esc(r)}</p>` : ""; }).join("")}${mag ? `<form><input type="text" aria-label="Iets toevoegen aan het lijstje" placeholder="Nog iets, of plak een hele lijst" autocomplete="off" enterkeyhint="done"><button class="ghost icoonknop" aria-label="Toevoegen">${icoon("plus")}</button></form>` : ""}`, nummers);
     tekenBalk();
   }
+  let balkNu = "";
   function tekenBalk() {
     const tekst = lees(), lijst = !vak.hidden, af = /^\s*☑/m.test(tekst); balk.hidden = !mag;
-    const herinnerKnop = bestaat ? `<button type="button" class="ghost" data-l="herinner">${icoon("bel")}Herinner me</button>` : "";
-    balk.innerHTML = lijst ? `${af ? `<button type="button" class="ghost" data-l="weg">${icoon("prullenbak")}Afgevinkt weg</button><button type="button" class="ghost" data-l="open">Alles weer open</button>` : ""}<button type="button" class="ghost" data-l="tekst">Tekst wijzigen</button>${herinnerKnop}
+    const herinnerKnop = bestaat ? `<button type="button" class="ghost" data-l="herinner">${icoon("bel")}Herinner me</button><button type="button" class="ghost" data-l="versies" aria-label="Eerdere versies">${icoon("klok")}Versies</button>` : "";
+    const html = lijst ? `${af ? `<button type="button" class="ghost" data-l="weg">${icoon("prullenbak")}Afgevinkt weg</button><button type="button" class="ghost" data-l="open">Alles weer open</button>` : ""}<button type="button" class="ghost" data-l="tekst">Tekst wijzigen</button>${herinnerKnop}
       ${elke !== null && bestaat ? `<select aria-label="Vanzelf weer open">${Object.entries(ELKE).map(([k, n]) => `<option value="${k}" ${k === elke ? "selected" : ""}>${n}</option>`).join("")}</select>` : ""}`
       : `<button type="button" class="ghost" data-l="lijst">${icoon("taken")}${isLijstje(tekst) ? "Lijstje bekijken" : "Afvinklijstje"}</button>${herinnerKnop}`;
+    if (html !== balkNu) balk.innerHTML = balkNu = html;
   }
   /** Eén tik haalt soms een halve lijst weg of haalt alle vinkjes eraf: dat moet terug te draaien zijn. */
   function metTerug(na, bericht) {
@@ -62,7 +73,7 @@ export function createLijstje({ esc, tekstvak, schrijf, herhaal, herinner }) {
     const b = e.target.closest("[data-nr]"); if (!b || !mag) return;
     const nr = b.dataset.nr; zet(zetVinkje(lees(), Number(nr), b.getAttribute("aria-checked") !== "true")); vak.querySelector(`[data-nr="${nr}"]`)?.focus();
   };
-  const voegToe = (t) => { const y = vak.scrollTop; zet(erbij(lees(), t)); vak.scrollTop = y; const i = vak.querySelector("input"); i?.focus(); i?.scrollIntoView({ block: "nearest" }); };
+  const voegToe = (t) => { const y = vak.scrollTop; zet(erbij(lees(), t)); vak.scrollTop = y; const i = vak.querySelector("input"); if (!i) return; i.value = ""; i.focus(); i.scrollIntoView({ block: "nearest" }); };
   vak.addEventListener("submit", (e) => { e.preventDefault(); const t = e.target.querySelector("input").value; if (t.trim()) voegToe(t); });
   vak.addEventListener("paste", (e) => { const t = e.clipboardData?.getData("text") ?? ""; if (!e.target.matches("input") || !t.trim().includes("\n")) return; e.preventDefault(); voegToe(t); });
   balk.onclick = (e) => {
@@ -72,15 +83,17 @@ export function createLijstje({ esc, tekstvak, schrijf, herhaal, herinner }) {
     if (l === "tekst") { alsTekst = true; begin = false; teken(); tekstvak.focus(); }
     if (l === "lijst") { alsTekst = false; begin = true; zet(maakLijstje(lees())); vak.querySelector("input")?.focus(); }
     if (l === "herinner") herinner();
+    if (l === "versies") versies();
   };
-  balk.onchange = async (e) => { if (!e.target.matches("select")) return; const was = elke; elke = e.target.value; if (!(await herhaal(elke))) { elke = was; teken(); } };
+  balk.onchange = async (e) => { if (!e.target.matches("select")) return; const was = elke; elke = e.target.value; if (!(await herhaal(elke))) { elke = was; balkNu = ""; teken(); } };
 
   return {
     /** Een andere notitie, of dezelfde na het bewaren. `opnieuw`: weer beginnen met het lijstje in beeld. */
     toon(n, schrijven, opnieuw) {
-      notitie = n; mag = schrijven; bestaat = !!n?.id; elke = n && !n.eigenaar && n.herhaal !== undefined ? n.herhaal : null; if (opnieuw) alsTekst = begin = false;
-      if (!opnieuw && vak.contains(document.activeElement)) return tekenBalk(); // je bent net iets aan het toevoegen
+      notitie = n; mag = schrijven; bestaat = !!n?.id; elke = n && !n.eigenaar && n.herhaal !== undefined ? n.herhaal : null; if (opnieuw) { alsTekst = begin = false; vak.replaceChildren(); }
       teken();
     },
+    /** De tekst veranderde terwijl hij open staat, bijvoorbeeld doordat iemand anders iets afvinkt. Waar jij mee bezig was blijft staan. */
+    bij() { const nr = vak.contains(document.activeElement) ? document.activeElement.dataset.nr : undefined; teken(); if (nr && !vak.contains(document.activeElement)) vak.querySelector(`[data-nr="${nr}"]`)?.focus({ preventScroll: true }); },
   };
 }

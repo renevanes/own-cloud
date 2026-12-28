@@ -6,6 +6,9 @@ import { getUser } from "../users.js";
 import { withSharing } from "../sharing.js";
 import { integer, object, string } from "../apiContract.js";
 import { inOmgevingSql, metOmgeving, plaatsNieuw, plekVan } from "../omgevingen/index.js";
+import { bewaarNu } from "../samen/index.js";
+import "./samen.js";
+import { onthoudVersie } from "./versies.js";
 import { herhaalt } from "./herhaal.js";
 import { lijstjesVan, NOTITIEVOLGORDE, type Notitievolgorde } from "./notitielijst.js";
 import { erbij } from "../delen/erbij.js";
@@ -242,18 +245,22 @@ export function notitieRoutes(app: FastifyInstance) {
   app.patch<{ Params: { id: string }; Body: { titel?: string; tekst?: string; vast?: boolean; basis?: number } }>("/api/notities/:id", {
     schema: { body: object({ titel: string(500), tekst: string(200_000), vast: boolean, basis: integer() }) },
   }, async (req) => {
-    const n = own(req, req.params.id, req.body.vast === undefined ? "schrijven" : "eigenaar"), b = req.body, text = b.titel !== undefined || b.tekst !== undefined;
+    const b = req.body, text = b.titel !== undefined || b.tekst !== undefined; if (text) bewaarNu("notitie", Number(req.params.id)); // typt er iemand in, dan is dit niet meer de nieuwste
+    const n = own(req, req.params.id, b.vast === undefined ? "schrijven" : "eigenaar");
     if (text && b.basis === undefined) throw fail(400, "Haal eerst de nieuwste versie op");
     if (text && b.basis !== n.updated) throw fail(409, "Deze notitie is intussen ergens anders gewijzigd");
     if (n.deleted_at) throw fail(409, "Deze notitie ligt in de prullenbak");
     // Vastzetten is geen wijziging van de tekst: wie de notitie elders open heeft, kan gewoon verder.
-    db.prepare("UPDATE user_notes SET title = ?, body = ?, pinned = ?, updated = ? WHERE id = ?")
-      .run(b.titel?.trim() ?? n.title, b.tekst ?? n.body, (b.vast ?? !!n.pinned) ? 1 : 0, text ? Math.max(Date.now(), n.updated + 1) : n.updated, n.id);
+    db.transaction(() => {
+      if (b.titel !== undefined && b.titel.trim() !== n.title || b.tekst !== undefined && b.tekst !== n.body) onthoudVersie(n, [uid(req)]);
+      db.prepare("UPDATE user_notes SET title = ?, body = ?, pinned = ?, updated = ? WHERE id = ?")
+        .run(b.titel?.trim() ?? n.title, b.tekst ?? n.body, (b.vast ?? !!n.pinned) ? 1 : 0, text ? Math.max(Date.now(), n.updated + 1) : n.updated, n.id);
+    })();
     return delen(req, own(req, n.id));
   });
   /** Naar de prullenbak; wat daar al ligt gaat definitief weg. */
   app.delete<{ Params: { id: string } }>("/api/notities/:id", async (req) => {
-    const n = own(req, req.params.id, "eigenaar");
+    bewaarNu("notitie", Number(req.params.id)); const n = own(req, req.params.id, "eigenaar");
     if (n.deleted_at) db.transaction(() => { stopDelen("note", n.id); db.prepare("DELETE FROM user_notes WHERE id = ?").run(n.id); })();
     else db.prepare("UPDATE user_notes SET deleted_at = ? WHERE id = ?").run(Date.now(), n.id);
     return { ok: true, prullenbak: !n.deleted_at };

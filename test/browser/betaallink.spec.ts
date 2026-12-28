@@ -1,4 +1,5 @@
 import { test, expect } from "@playwright/test";
+import { vensterDicht } from "../helpers/vensterdicht.js";
 
 test("betaallink bij een factuur: koppelen, vanzelf in de mail, tonen en stoppen", async ({ page, request }) => {
   const fouten: string[] = []; page.on("pageerror", (e) => fouten.push(e.message));
@@ -14,10 +15,10 @@ test("betaallink bij een factuur: koppelen, vanzelf in de mail, tonen en stoppen
   await knop.click(); await expect(dlg).toContainText("Koppel je betaaldienst"); await foto("koppel"); await dlg.locator("[data-koppel]").click(); await page.locator("[data-nieuw]").click(); await expect(page.locator("#koppelDlg")).toContainText("Mollie"); await foto("kiezen");
   await page.locator('[data-dienst="betaalpagina"]').click(); await page.locator("#koppelDlg [name=adres]").fill("https://paypal.me/studio/{bedrag}EUR"); await foto("invullen"); await page.locator("#koppelDlg button.primary").click(); await expect(page.locator("#koppelDlg")).toBeHidden();
 
-  await page.goto(`/#werk/factuur/${f.id}`); await page.locator('[data-fdoe="mail"]').click(); await expect(page.locator(".opstel-bijlagen")).toContainText(".pdf"); await expect(page.locator("#composeDlg textarea[name=text]")).toHaveValue(/Online betalen: https:\/\/paypal\.me\/studio\/121\.00EUR/); await foto("mail"); await page.keyboard.press("Escape"); await page.waitForTimeout(300);
+  await vensterDicht(page); await page.goto(`/#werk/factuur/${f.id}`); await page.locator('[data-fdoe="mail"]').click(); await expect(page.locator(".opstel-bijlagen")).toContainText(".pdf"); await expect(page.locator("#composeDlg textarea[name=text]")).toHaveValue(/Online betalen: https:\/\/paypal\.me\/studio\/121\.00EUR/); await foto("mail"); await page.keyboard.press("Escape"); await page.waitForTimeout(300);
   await knop.click(); await expect(dlg.locator("[name=adres]")).toHaveValue("https://paypal.me/studio/121.00EUR"); await expect(dlg).toContainText("Vink de factuur zelf af"); await foto("link");
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
   await dlg.locator("[data-stop]").click(); await expect(dlg).toBeHidden(); await knop.click(); await expect(dlg).toContainText("Betaallink maken"); await dlg.locator("button.primary").click(); await expect(dlg.locator("[name=adres]")).toBeVisible(); await page.keyboard.press("Escape");
 
-  await page.goto("/#instellingen/toegang"); const kop = page.locator("summary", { hasText: "Koppelingen met diensten" }); await kop.click(); await expect(page.locator("[data-soort=koppelingen]")).toBeVisible(); await foto("toegang"); expect(fouten).toEqual([]);
+  await vensterDicht(page); await page.goto("/#instellingen/toegang"); const kop = page.locator("summary", { hasText: "Koppelingen met diensten" }); await kop.click(); await expect(page.locator("[data-soort=koppelingen]")).toBeVisible(); await foto("toegang"); expect(fouten).toEqual([]);
 });

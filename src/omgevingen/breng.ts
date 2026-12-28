@@ -15,6 +15,7 @@ import { verhuisDagen } from "../bewaren.js";
 import { runtime } from "../cluster/runtime.js";
 import { contactWeg, boekVan, magWijzigen, zetInBoek } from "../contacten/boeken.js";
 import { parseVCard } from "../dav.js";
+import { bewaarNu } from "../samen/index.js";
 import { db } from "../db.js";
 import { bestandErbij, erbij } from "../delen/erbij.js";
 import { notitieAccessSql, resourceAccess, resourceOwner, takenAccessSql } from "../delen/toegang.js";
@@ -153,6 +154,7 @@ const SOORT: Record<Los, Soort> = {
   notitie: {
     breng: (w, ids) => ids.flatMap((id) => { const van = resourceOwner("note", id); if (van === null || !resourceAccess("note", id, w.me)) { w.mis(WEG); return []; } return opPlek("notitie")(w, id, van); }),
     kopie: (w, id) => {
+      bewaarNu("notitie", Number(id));
       if (!db.prepare(`SELECT 1 FROM user_notes n WHERE n.id = ? AND n.deleted_at IS NULL AND ${notitieAccessSql("n")}`).get(id, w.me, w.me)) { w.mis(WEG); return []; }
       const nu = Date.now(), nieuw = dubbel("user_notes", Number(id), { user_id: w.me, pinned: 0, created: nu, updated: nu }); zetPlek(w.me, "notitie", nieuw, w.naar.id); return [[nieuw, 0, w.naar.id, nu]];
     },

@@ -1,4 +1,5 @@
 import { test, expect, type Page } from "@playwright/test";
+import { vensterDicht } from "../helpers/vensterdicht.js";
 
 let owner: string;
 const kop = () => ({ authorization: `Bearer ${owner}` });
@@ -60,7 +61,7 @@ test("een adres delen, handtekening instellen en weer verwijderen, ook op een gr
   await dlg.locator("[name=name]").fill("Info"); await dlg.getByLabel("Sanne").check(); await foto(page, "delen"); await dlg.getByRole("button", { name: "Maken" }).click();
   const rij = page.locator('.settings-sec[data-sec="postvakken"] [data-open]'); await expect(rij).toContainText("gedeeld met Sanne");
   await rij.click(); await dlg.locator("[name=signature]").fill("Groeten van ons"); await foto(page, "beheer"); await dlg.getByRole("button", { name: "Opslaan" }).click(); await expect(dlg).toBeHidden();
-  await page.goto("/#mail"); await foto(page, "groot"); await page.locator("#compose").click(); const tekst = page.locator("#composeForm [name=text]"); await expect(tekst).toHaveValue("");
+  await vensterDicht(page); await page.goto("/#mail"); await foto(page, "groot"); await page.locator("#compose").click(); const tekst = page.locator("#composeForm [name=text]"); await expect(tekst).toHaveValue("");
   await page.locator("#composeForm [name=from]").selectOption({ label: "info@browser.test" }); await expect(tekst).toHaveValue(/Groeten van ons/);
   await page.locator("#composeForm [name=from]").selectOption({ label: "owner@browser.test" }); await expect(tekst).toHaveValue("");
   // Ook met opmaak gaat de handtekening mee met het adres.

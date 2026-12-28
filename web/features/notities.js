@@ -4,18 +4,26 @@ import { phoneScreen } from "./fold.js";
 import { createLijstje } from "./lijstjes.js";
 import { melding } from "./melding.js";
 import { notitieRij, WEERGAVEN } from "./notitierijen.js";
+import { createNotitieversies } from "./notitieversies.js";
+import { maakMeetypen, wieErZijn } from "/shared/meetypen.js";
 import { schermHoogte } from "/shared/schermhoogte.js";
+import { eenStuk, voegSamen } from "/shared/tekstverschil.js";
 import { maakWeergavekiezer } from "/shared/weergavekiezer.js";
 import { weergaveVan } from "/shared/weergavevan.js";
 
-/** Notities (src/taken). Wat je typt wordt vanzelf bewaard. De open notitie staat in het adres: #notities/12. */
-export function createNotities({ api, esc, gezin, vandaag, samenvatten, omgevingen, verplaatsen, gedrag }) {
+/**
+ * Notities (src/taken). Wat je typt wordt vanzelf bewaard. De open notitie staat in het adres: #notities/12. Heeft een ander hem ook open, dan zie je
+ * elkaar typen (samen.js); kan dat niet, dan bewaart dit scherm zelf de hele tekst.
+ */
+export function createNotities({ api, esc, gezin, vandaag, samenvatten, omgevingen, verplaatsen, gedrag, samen }) {
   const $ = (s, el = document) => el.querySelector(s), tab = $("#tab-notities"), list = $("#noteList"), pager = $("#notePager"), zoek = $("#noteSearch"), volgorde = $("#noteSort"), state = $("#noteState"), titel = $("#noteTitle"), tekst = $("#noteText");
   const st = { items: [], total: 0, page: 0, trash: false, days: 30, sort: "" };
   const beeld = weergaveVan({ id: "notities", weergaven: WEERGAVEN, standaard: "lijst", vast: () => gedrag().weergave() });
   const kiezer = maakWeergavekiezer({ knop: $("#noteWeergave"), id: "noteWeergaveDlg", weergaven: WEERGAVEN, meer: { href: "#instellingen/notitiegedrag", tekst: "Hoe Notities werkt" } });
   /** De open notitie. basis = het moment van de versie waar je op verder schrijft; id null = nog niet bewaard. */
   let cur = null, turn = 0, wait, busy = null;
+  /** Samen typen in de open notitie. Zolang dat loopt gaat elke wijziging vanzelf weg. */
+  let sessie = null; const actief = () => !!sessie?.actief();
 
   /** Op de telefoon zoveel als er op één scherm passen; een kaartje staat met zijn tweeën op een rij. */
   const perPage = () => {
@@ -57,7 +65,7 @@ export function createNotities({ api, esc, gezin, vandaag, samenvatten, omgeving
 
   /** Een notitie van een ander die je alleen mag bekijken. */
   const kijken = () => cur?.schrijven === false;
-  const dirty = () => !!cur && !cur.weg && !kijken() && (titel.value !== cur.titel || tekst.value !== cur.tekst);
+  const dirty = () => !!cur && !cur.weg && !kijken() && (actief() ? !sessie.klaar() : titel.value !== cur.titel || tekst.value !== cur.tekst);
   function paint(opnieuw = false) {
     tab.classList.toggle("reading", !!cur); $("#noteEditor").hidden = !cur; $("#noteNone").hidden = !!cur;
     if (!cur) return;
@@ -75,7 +83,8 @@ export function createNotities({ api, esc, gezin, vandaag, samenvatten, omgeving
   const say = (text) => { state.textContent = text; };
   const lijstje = createLijstje({
     esc, tekstvak: tekst,
-    schrijf(t) { if (t === tekst.value) return; tekst.value = t; typed(); },
+    schrijf(t) { if (t === tekst.value) return; tekst.value = t; typed("tekst", false); },
+    versies() { const n = cur; void act(() => versies(n.id, kijken() ? null : (v) => { if (cur !== n) return; titel.value = v.titel; tekst.value = v.tekst; typed("titel", false); typed("tekst", false); paint(true); say("De eerdere versie staat er weer."); }))(); },
     async herhaal(elke) {
       try { const r = await api(`/api/notities/${cur.id}/herhaal`, { method: "PUT", body: { elke, tz: Intl.DateTimeFormat().resolvedOptions().timeZone } }); cur.herhaal = r.herhaal; say(elke ? "Dit lijstje gaat vanzelf weer open." : "Het lijstje blijft zoals het is."); return true; }
       catch (err) { say(err.message); return false; }
@@ -83,12 +92,30 @@ export function createNotities({ api, esc, gezin, vandaag, samenvatten, omgeving
     async herinner() { await save(); vandaag().aanpassen({ soort: "taak", titel: (titel.value.trim() || tekst.value.trim().split("\n")[0].replace(/^[☐☑]\s*/, "") || "Notitie").slice(0, 200) }, () => say("De herinnering staat bij je taken.")); },
   });
 
+  const versies = createNotitieversies({ api, esc }), aan = maakMeetypen(tekst), mensen = $("#noteMensen");
+  /** Alleen wat er anders is in het veld zetten: je cursor blijft staan waar hij stond. */
+  const vul = (el, wil) => { if (el.value === wil) return; const s = eenStuk(el.value, wil); el.setRangeText(s.erin, s.van, s.tot, "preserve"); if (el.value !== wil) el.value = wil; };
+
+  /** Elders gewijzigd: beide wijzigingen erin. false = jullie wijzigden dezelfde woorden. */
+  async function voegErbij(n, mijn) {
+    for (let keer = 0; keer < 3; keer++) {
+      const hun = await api(`/api/notities/${n.id}`), t = voegSamen(n.titel, mijn.titel, hun.titel), b = voegSamen(n.tekst, mijn.tekst, hun.tekst); if (hun.weg || hun.schrijven === false || t === null || b === null) return false;
+      const nu = { titel: t, tekst: b };
+      try { return { r: t === hun.titel && b === hun.tekst ? hun : await api(`/api/notities/${n.id}`, { method: "PATCH", body: { ...nu, basis: hun.gewijzigd } }), nu }; }
+      catch (err) { if (err.status !== 409) throw err; }
+    }
+    return false;
+  }
+
   /** Bewaren wat er nu staat. Steeds één tegelijk; typte je intussen door, dan volgt er vanzelf nog een. */
   async function save() {
     clearTimeout(wait);
+    if (!dirty()) return busy ?? undefined;
+    await sessie?.rustig();
+    if (actief()) { if (!sessie.klaar()) say("Opslaan…"); if (await sessie.bewaar()) return; return save(); }
     if (busy) { await busy; return save(); }
     if (!dirty() || (!cur.id && !titel.value.trim() && !tekst.value.trim())) return;
-    const n = cur, now = { titel: titel.value, tekst: tekst.value }, first = !n.id;
+    const n = cur, stuur = { titel: titel.value, tekst: tekst.value }, first = !n.id; let now = { ...stuur };
     say("Opslaan…");
     busy = (async () => {
       let r, copy = false;
@@ -97,39 +124,73 @@ export function createNotities({ api, esc, gezin, vandaag, samenvatten, omgeving
         catch (err) {
           // Elders gewijzigd, weggegooid of niet meer met je gedeeld: jouw tekst nooit kwijtraken en de andere versie niet overschrijven.
           if (!n.id || ![403, 404, 409].includes(err.status) || err.uncertain) throw err;
-          now.titel = `${now.titel || "Notitie"} (kopie)`; r = await api("/api/notities", { method: "POST", body: now }); copy = true;
+          const erbij = err.status === 409 && await voegErbij(n, now);
+          if (erbij) ({ r, nu: now } = erbij);
+          else { now.titel = `${now.titel || "Notitie"} (kopie)`; r = await api("/api/notities", { method: "POST", body: now }); copy = true; }
         }
       } catch (err) {
         if (cur === n) { say(err.status ? err.message : "Nog niet opgeslagen: geen verbinding. Ik probeer het zo opnieuw."); if (!err.status || err.status >= 500) wait = setTimeout(save, 8000); }
         return;
       }
-      Object.assign(n, r, now);
+      if (cur === n) for (const [v, el] of [["titel", titel], ["tekst", tekst]]) {
+        const samen = voegSamen(stuur[v], el.value, now[v]); // typte je intussen door, dan komt dat erbovenop
+        if (samen !== null) vul(el, samen); else if (!copy) { wait = setTimeout(save, 1200); return; }
+      }
+      Object.assign(n, r, now, { queued: !!r.queued });
       if (cur !== n) return;
-      if (copy) titel.value = now.titel;
-      if (first || copy) history.replaceState(null, "", `#notities/${r.id}`);
+      if (first || copy) { history.replaceState(null, "", `#notities/${r.id}`); begin(); }
       say(copy ? "Deze notitie was ook ergens anders gewijzigd. Jouw versie is als kopie bewaard." : "Opgeslagen"); paint();
     })();
     try { await busy; } finally { busy = null; }
     load();
   }
-  const typed = () => { clearTimeout(wait); say(""); wait = setTimeout(save, 1200); };
-  titel.oninput = tekst.oninput = typed;
+  /** Je veranderde iets in een veld. `getypt` = op één plek, waar je cursor staat. */
+  const typed = (veld, getypt = true) => { clearTimeout(wait); say(""); if (!sessie?.lokaal(veld, getypt)) wait = setTimeout(save, 1200); };
+  titel.oninput = () => typed("titel"); tekst.oninput = () => typed("tekst");
+
+  /** Meedoen met wie deze notitie ook open heeft. Alleen als hij in je cloud staat en er niets van op dit toestel wacht. */
+  function begin() {
+    sessie?.dicht(); sessie = null; const n = cur; toonMensen([]); if (!(n?.id > 0) || n.weg || n.queued) return;
+    const s = sessie = samen().koppel({
+      ding: `notitie:${n.id}`, velden: { titel, tekst }, basis: () => ({ titel: n.titel, tekst: n.tekst }),
+      vooraf: async () => { while (busy) await busy; return !n.queued; },
+      bijTekst(veld) { if (veld === "tekst") lijstje.bij(); }, bijMensen: (lijst) => { if (cur === n) toonMensen(lijst); },
+      bijBewaard({ velden, gewijzigd, mijn }) { Object.assign(n, velden, { gewijzigd }); if (mijn) { say("Opgeslagen"); void load(); } },
+      bijSchrijven(mag) { if (mag === (n.schrijven !== false)) return; n.schrijven = mag; say(vanWie(n)); paint(); },
+      bijWeg(mijn) { if (sessie !== s) return; sessie = null; if (mijn) { n.schrijven = true; void save(); } else void open(n.id, true); },
+      bijLos: () => void save(),
+    });
+  }
+  function toonMensen(lijst) {
+    const wie = wieErZijn(lijst); if (mensen.textContent !== wie) mensen.textContent = wie; mensen.hidden = !wie;
+    aan.toon(lijst.filter((m) => m.plek?.veld === "tekst").map((m) => ({ naam: m.zelf ? "Jij" : m.naam, van: m.plek.van, tot: m.plek.tot, vers: m.typt })));
+  }
   titel.onblur = tekst.onblur = () => save();
   titel.onkeydown = (e) => { if (e.key === "Enter") { e.preventDefault(); tekst.focus(); } };
   document.addEventListener("visibilitychange", () => { if (tab.hidden) return; if (document.hidden) save(); });
 
-  function edit(n) { cur = n; titel.value = n?.titel ?? ""; tekst.value = n?.tekst ?? ""; say(!n?.id ? "" : n.weg ? "Deze notitie ligt in de prullenbak." : n.eigenaar ? (n.schrijven ? `Van ${n.eigenaar}` : `Van ${n.eigenaar}, alleen kijken`) : `Gewijzigd: ${phoneScreen() ? day(n.gewijzigd) : datumTijd(n.gewijzigd)}`); paint(true); }
+  const vanWie = (n) => (n.schrijven === false ? `Van ${n.eigenaar}, alleen kijken` : `Van ${n.eigenaar}`);
+  /** `zelfde` = de notitie die al open stond: je cursor en wat je in het lijstje typte blijven dan staan. */
+  function edit(n, zelfde = false) {
+    cur = n; if (zelfde) { vul(titel, n.titel); vul(tekst, n.tekst); } else { titel.value = n?.titel ?? ""; tekst.value = n?.tekst ?? ""; }
+    say(!n?.id ? "" : n.weg ? "Deze notitie ligt in de prullenbak." : n.eigenaar ? vanWie(n) : `Gewijzigd: ${phoneScreen() ? day(n.gewijzigd) : datumTijd(n.gewijzigd)}`);
+    paint(!zelfde); begin();
+  }
   async function open(id, again = false) {
     if (id === "nieuw") { edit({ id: null, titel: "", tekst: "" }); titel.focus(); return; }
+    const was = cur;
     try {
       const n = await api(`/api/notities/${id}`);
-      if (again && (dirty() || cur?.id !== n.id || (n.gewijzigd === cur.gewijzigd && n.schrijven === cur.schrijven))) return;
-      edit(n);
-    } catch (err) { if (again && !(err.status === 404 && cur?.eigenaar)) return; edit(null); if (err.status === 404) go(); else { list.innerHTML = `<li class="files-empty">${esc(err.message)}</li>`; } }
+      if (again && (cur !== was || actief() || dirty())) return;
+      // Zonder verbinding gemaakt en nu in je cloud: dan heeft hij een echt nummer.
+      if (again && was.id < 0 && n.id > 0) history.replaceState(null, "", `#notities/${n.id}`);
+      else if (again && n.gewijzigd === was.gewijzigd && n.schrijven === was.schrijven && n.weg === was.weg && !!n.queued === !!was.queued) return;
+      edit(n, again);
+    } catch (err) { if (again && (cur !== was || !(err.status === 404 && was?.eigenaar))) return; edit(null); if (err.status === 404) go(); else { list.innerHTML = `<li class="files-empty">${esc(err.message)}</li>`; } }
   }
 
   /** De lijst, en de open notitie als je er niet net in schrijft. */
-  async function ververs() { gezin().refresh(); await load(); if (cur?.id && !dirty()) await open(cur.id, true); }
+  async function ververs() { gezin().refresh(); await load(); if (cur?.id && !actief() && !dirty()) await open(cur.id, true); }
 
   const act = (fn) => async () => { try { await save(); await fn(); load(); } catch (err) { say(err.message); } };
   $("#notePin").onclick = act(async () => { const r = await api(`/api/notities/${cur.id}`, { method: "PATCH", body: { vast: !cur.vast } }); cur.vast = r.vast; say(r.vast ? "Staat nu bovenaan" : ""); paint(); });
@@ -162,9 +223,11 @@ export function createNotities({ api, esc, gezin, vandaag, samenvatten, omgeving
       st.sort ||= gedrag().alles().sorteer;
       await save(); // eerst bewaren waar je mee bezig was
       if (!sub) edit(null); else if (sub === "nieuw" ? cur?.id !== null || !cur : String(cur?.id) !== sub) await open(sub);
+      else if (cur.id) { if (!actief()) await open(cur.id, true); if (cur && !sessie) begin(); } // hij stond nog open van daarnet; intussen kan er iets aan veranderd zijn
       gezin().refresh(); await load();
     },
-    leave: () => save(),
+    /** Je gaat naar een ander scherm: dan lees je ook niet meer mee. */
+    async leave() { await save(); if (!tab.hidden) return; sessie?.dicht(); sessie = null; toonMensen([]); },
     /** Na een wijziging bij Hoe Notities werkt. */
     keuze(w) { if ("sorteer" in w) st.sort = w.sorteer ?? "gewijzigd"; if ("weergave" in w) beeld.opnieuw(); st.page = 0; },
     ververs,
@@ -172,4 +235,4 @@ export function createNotities({ api, esc, gezin, vandaag, samenvatten, omgeving
 }
 
 /** Hoe dit onderdeel in de app komt: zie index.js. */
-export const onderdeel = { maak: (c, delen) => createNotities({ ...c, gezin: () => delen.gezin, vandaag: () => delen.vandaag, samenvatten: () => delen.samenvatten, omgevingen: () => delen.omgevingen, verplaatsen: () => delen.verplaatsen, gedrag: () => delen.notitiegedrag }) };
+export const onderdeel = { maak: (c, delen) => createNotities({ ...c, gezin: () => delen.gezin, vandaag: () => delen.vandaag, samenvatten: () => delen.samenvatten, omgevingen: () => delen.omgevingen, verplaatsen: () => delen.verplaatsen, gedrag: () => delen.notitiegedrag, samen: () => delen.samen }) };

@@ -1,4 +1,5 @@
 import { test, expect } from "@playwright/test";
+import { vensterDicht } from "../helpers/vensterdicht.js";
 
 const dag = (n: number) => new Date(Date.now() + n * 864e5).toLocaleDateString("sv-SE"), kort = (d: string) => d.slice(2).replace(/-/g, "");
 
@@ -23,7 +24,7 @@ test("geld volgen op de telefoon: herinneren, betalen, bankafschrift en btw", as
   await page.locator('[data-gdoe="betalen"]').click(); await page.locator("[data-betaal]").click(); await expect(page.locator("#werkDlg")).toContainText("BE68 5390 0754 7034"); await foto("betalen"); await page.locator("#werkDlg [data-close]").first().click();
 
   // Herinneren opent een mail met de tekst en de factuur eraan.
-  await page.goto(`/#werk/factuur/${f}`); await page.locator('[data-fdoe="herinner"]').click(); await expect(page.locator("#werkDlg")).toContainText("ontgaan"); await foto("herinner"); await page.locator("#werkDlg [data-zelf]").click(); await expect(page.locator("#werkVak")).toContainText("Eén herinnering gestuurd");
+  await vensterDicht(page); await page.goto(`/#werk/factuur/${f}`); await page.locator('[data-fdoe="herinner"]').click(); await expect(page.locator("#werkDlg")).toContainText("ontgaan"); await foto("herinner"); await page.locator("#werkDlg [data-zelf]").click(); await expect(page.locator("#werkVak")).toContainText("Eén herinnering gestuurd");
 
   // Het bankafschrift: allebei gevonden, één tik en alles staat op betaald.
   await page.goto("/#werk/bank"); await foto("bankleeg");

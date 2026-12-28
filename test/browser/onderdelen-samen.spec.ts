@@ -1,7 +1,7 @@
 /** Onderdelen die elkaar raken: foto's, omgevingen, de huisstijl, importeren en werken zonder verbinding. */
 import { ADRES } from "./adres.js";
 import { test, expect, type Page } from "@playwright/test";
-import { staatEr } from "./toestel.js";
+import { klaargezet } from "./toestel.js";
 const naar = (page: Page, hash: string) => page.evaluate((h) => { location.hash = h; }, hash);
 const inloggen = async (page: Page) => { await page.context().addCookies([{ name: "taal", value: "nl", url: ADRES }]); await page.goto("/"); await page.locator("#password").fill("browser-test-password"); await page.locator("#loginForm button.primary").click(); await expect(page.locator("#app")).toBeVisible(); };
 const begin = async (request: any) => {
@@ -15,7 +15,8 @@ test("zonder verbinding komen je foto's terug na het wisselen van omgeving, en b
   await page.addInitScript(() => { (window as any).EigenPhone = { info: () => "null" }; }); await inloggen(page);
   const kleur = () => page.evaluate(() => getComputedStyle(document.documentElement).getPropertyValue("--accent").trim()), paars = await kleur();
   await naar(page, "fotos"); await expect(page.locator("#photoGrid .ph")).toHaveCount(3);
-  await expect.poll(() => staatEr(page, /\/api\/photos\?limit=150$/), { timeout: 20_000 }).toBe(true);
+  // Niet wachten op de vraag van dit scherm zelf: die was er soms al voordat het bewaren aan stond. Wat klaargezet wordt, beantwoordt hem ook.
+  await klaargezet(page);
   await context.setOffline(true); await page.reload(); await expect(page.locator("#photoGrid .ph")).toHaveCount(3); expect(await kleur()).toBe(paars);
   const kies = async (naam: string) => { await page.locator("[data-omgeving-knop]:visible").click(); await page.locator("dialog[open]").getByRole("button", { name: naam, exact: true }).click(); };
   await kies(werk.naam); await expect(page.locator("#photoGrid .ph")).toHaveCount(0); await kies(prive.naam); await expect(page.locator("#photoGrid .ph")).toHaveCount(3);
