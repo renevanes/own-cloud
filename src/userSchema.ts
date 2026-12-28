@@ -52,6 +52,9 @@ export function migrateUserSchema(db: DB) {
       CREATE INDEX IF NOT EXISTS messages_inpakken ON messages(size, raw_path) WHERE raw_path IS NOT NULL;
       -- Tellen per map, met de kleine kolommen erbij. In de tabel staan die achter de tekst van het bericht: zonder deze index leest tellen alle mail.
       CREATE INDEX IF NOT EXISTS messages_tellen ON messages(user_id, folder, date DESC, is_read, size);
+      -- Hoeveel er ongelezen is, vraagt elk open scherm steeds opnieuw (src/postvakken/routes.ts). Alleen de ongelezen berichten, met het gesprek erbij:
+      -- eerst las dat de hele map, en dat duurde tellen lang als de schijf het druk had.
+      CREATE INDEX IF NOT EXISTS messages_ongelezen ON messages(user_id, folder, thread_key) WHERE is_read = 0;
       CREATE INDEX IF NOT EXISTS messages_labels ON messages(user_id, date DESC, labels) WHERE labels <> '[]';
       -- Eén gesprek openen: zonder deze koos de database de index hierboven en las hij alle mail van je om er een paar te vinden.
       CREATE INDEX IF NOT EXISTS messages_gesprek ON messages(user_id, thread_key, date);

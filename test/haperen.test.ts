@@ -42,7 +42,10 @@ test("na een stilstand staat erbij waardoor: ook veel korte vragen achter elkaar
   const db = new Database(":memory:"); db.function("wacht2", (ms: number) => { const t0 = performance.now(); while (performance.now() - t0 < ms); return 1; });
   meetVragen(db); sindsVorige();
   for (let i = 0; i < 6; i++) db.prepare("SELECT wacht2(?) WHERE 'geheim' <> ?").get(i === 3 ? 60 : 20, "x");
-  const w = sindsVorige(); db.close();
+  const w = sindsVorige();
+  // Rij voor rij telt ook, als één vraag; ook als er halverwege wordt gestopt. Wat je zelf met een rij doet telt niet mee.
+  let n = 0; for (const r of db.prepare("SELECT wacht2(20) AS w FROM (SELECT 1 UNION ALL SELECT 1 UNION ALL SELECT 1 UNION ALL SELECT 1)").iterate() as Iterable<{ w: number }>) { const t0 = performance.now(); while (performance.now() - t0 < 50); if ((n += r.w) === 3) break; }
+  const { vragen } = sindsVorige(); assert.equal(vragen.aantal, 1); assert.ok(vragen.ms >= 55 && vragen.ms < 110, String(vragen.ms)); assert.equal(db.prepare("SELECT 1").pluck().get(), 1); db.close(); sindsVorige();
   assert.equal(w.vragen.aantal, 6); assert.ok(w.vragen.ms >= 155 && w.vragen.langste >= 55 && w.vragen.langste < w.vragen.ms);
   assert.match(waardoor(w), /^0\.\d s in 6 vragen aan de database \(langste 0\.\d s: SELECT wacht2\(\?\) WHERE '…' <> \?\); \d+\.\d s rekenen; \d+\.\d s wachten op de processor; \d+ keer geheugen terug van de schijf$/);
   assert.match(waardoor(sindsVorige()), /^geen vragen aan de database; /, "elke keer opnieuw geteld");

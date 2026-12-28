@@ -47,6 +47,7 @@ async function sluit() {
   // Op slot gaan mag niet op een trage verbinding wachten.
   try { if (n) await Promise.race([n.bewaar(), new Promise((_, nee) => setTimeout(() => nee(new Error("duurt te lang")), 3000))]); }
   catch { // Geen verbinding: de tekst versleuteld vasthouden en bij het openen alsnog als eigen notitie bewaren.
+    n.stop(); // anders lukt een volgende poging misschien net wel, en staat je tekst er twee keer
     const id = crypto.randomUUID(); nogSturen.push([id, { kop: await open.kop(id, 1, n.concept()), versie: 1, delen: 0 }]);
   }
   for (const d of gemaakt.values()) d.dicht?.(); gemaakt.clear(); deelNu = null;
@@ -286,9 +287,9 @@ const tegels = () => { const l = DELEN.filter(deelAan); return l.length ? `<nav 
 // ───────── Schrijven ─────────
 
 /** Een kop maken of wijzigen. Geeft het nieuwe item; een 409 betekent dat het elders is gewijzigd. */
-async function schrijf(oud, inhoud, id = oud?.id ?? crypto.randomUUID(), delen = oud?.delen ?? 0) {
+async function schrijf(oud, inhoud, id = oud?.id ?? crypto.randomUUID(), delen = oud?.delen ?? 0, signal) {
   const versie = (oud?.versie ?? 0) + 1;
-  await api("PUT", `/api/kluis/items/${id}`, { kop: await kluis.kop(id, versie, inhoud), versie, delen });
+  await api("PUT", `/api/kluis/items/${id}`, { kop: await kluis.kop(id, versie, inhoud), versie, delen }, signal);
   return { ...inhoud, id, versie, delen, weg: null };
 }
 const kopVan = ({ id, versie, delen, weg, ...inhoud }) => inhoud;
@@ -495,7 +496,8 @@ function schrijver(i) {
   const n = $("#n"), t = $("#t"), stand = $("#stand"); t.value = i?.tekst ?? "";
   if (i) stand.textContent = `Gewijzigd ${datumTijd(i.gewijzigd)}`;
   // Hoort bij deze ene keer openen: is de kluis intussen op slot geweest, dan doet dit scherm niets meer.
-  const mijn = kluis; let wacht, bezig = null;
+  const mijn = kluis, gestopt = new AbortController(); let wacht, bezig = null;
+  const zet = (oud, inhoud) => schrijf(oud, inhoud, undefined, undefined, gestopt.signal);
   const plek = i ? i.in : hier;
   const concept = () => ({ soort: "notitie", ...(plek ? { in: plek } : {}), naam: n.value, tekst: t.value, gewijzigd: Date.now() });
   const anders = () => n.value !== (i?.naam ?? "") || t.value !== (i?.tekst ?? "");
@@ -508,8 +510,8 @@ function schrijver(i) {
     bezig = (async () => {
       let kopie = false;
       try {
-        try { i = await schrijf(i, nu); }
-        catch (err) { if (!i || ![404, 409].includes(err.status)) throw err; nu.naam = `${nu.naam || "Notitie"} (kopie)`; i = await schrijf(null, nu); kopie = true; const alles = await laad(mijn); if (kluis === mijn) items = alles; }
+        try { i = await zet(i, nu); }
+        catch (err) { if (!i || ![404, 409].includes(err.status)) throw err; nu.naam = `${nu.naam || "Notitie"} (kopie)`; i = await zet(null, nu); kopie = true; const alles = await laad(mijn); if (kluis === mijn) items = alles; }
       } catch (err) { stand.textContent = `Nog niet opgeslagen. ${err.message}`; wacht = setTimeout(() => slaOp().catch(() => {}), 8000); throw err; }
       if (kluis !== mijn) return;
       items.set(i.id, i); if (kopie && n.isConnected) n.value = nu.naam;
@@ -519,7 +521,7 @@ function schrijver(i) {
     try { await bezig; } finally { bezig = null; }
     if (anders()) return slaOp();
   }
-  const zelf = notitie = { bewaar: slaOp, concept, adres: () => `#${i?.id ?? "nieuw"}` };
+  const zelf = notitie = { bewaar: slaOp, stop: () => gestopt.abort(), concept, adres: () => `#${i?.id ?? "nieuw"}` };
   n.oninput = t.oninput = () => { stand.textContent = ""; clearTimeout(wacht); wacht = setTimeout(() => slaOp().catch(() => {}), 1000); };
   $("#terug").onclick = () => naar(thuis());
   $("#weg").onclick = async () => {

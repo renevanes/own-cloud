@@ -34,4 +34,12 @@ export function meetVragen(db: Database.Database, teLang = TE_LANG) {
       try { return echt.apply(this, a); } finally { const ms = performance.now() - t; tel(this.source, ms); if (ms >= teLang) noteerTraag(this.source, ms); }
     }, { gemeten: true as const });
   }
+  // Rij voor rij: het lezen gebeurt pas bij elke volgende rij. Wat er met die rij wordt gedaan telt niet mee.
+  const rijen = soort.iterate;
+  if (!rijen.gemeten) soort.iterate = Object.assign(function* (this: { source: string }, ...a: unknown[]) {
+    let ms = 0; const meet = <T>(fn: () => T) => { const t = performance.now(); try { return fn(); } finally { ms += performance.now() - t; } };
+    const it = meet(() => rijen.apply(this, a)) as IterableIterator<unknown>;
+    try { for (let r = meet(() => it.next()); !r.done; r = meet(() => it.next())) yield r.value; }
+    finally { it.return?.(); tel(this.source, ms); if (ms >= teLang) noteerTraag(this.source, ms); }
+  }, { gemeten: true as const });
 }

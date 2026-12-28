@@ -73,6 +73,7 @@ test("elders gewijzigd en geen verbinding: tekst gaat nooit verloren; na vijf mi
   await page.locator("#terug").click(); await totdat(() => page.evaluate(() => location.hash.length)).toBeGreaterThan(30); await expect(page.locator("#t")).toHaveValue("zonder verbinding");
   await totdat(() => page.locator("#kwijt").count(), 10_000).toBe(1);
   await expect(page.locator("h1")).toHaveText("Je kluis is op slot"); await context.setOffline(false);
+  await page.clock.runFor(6000); // een poging van vóór het slot komt er nu niet alsnog door: dan stond de tekst er twee keer
   await openen(page); await expect(page.locator("#bezig")).toContainText("aparte notitie"); await expect(page.locator(".regel")).toHaveCount(3); await page.locator("#zoek").fill("zonder verbinding"); await expect(page.locator(".regel")).toHaveCount(1);
 });
 

@@ -94,8 +94,8 @@ async function pasToe(method, path, body) {
 }
 
 /** Zelfde als api in brug.js, maar in de app ook zonder verbinding. */
-export async function api(method, path, body) {
-  if (!inApp) return net(method, path, body);
+export async function api(method, path, body, signal) {
+  if (!inApp) return net(method, path, body, undefined, signal);
   if (method === "GET" && path === "/api/kluis") return slot();
   const m = ITEM.exec(path); if (!m) return net(method, path, body);
   const [, id, , n] = m;

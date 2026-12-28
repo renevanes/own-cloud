@@ -96,3 +96,15 @@ test("één inhoud onder twee namen telt één keer op de schijf", async () => {
   const tel = (s: Awaited<ReturnType<typeof schijf>>) => s.delen.filter((x) => ["bestanden", "tijdelijk"].includes(x.id)).reduce((n, x) => n + x.bytes, 0), eerst = tel(await schijf(true));
   fs.mkdirSync(data("tmp"), { recursive: true }); fs.linkSync(data(f), data("tmp", "zelfde")); assert.equal(tel(await schijf(true)), eerst); assert.ok(voor >= 0);
 });
+
+test("veel mail en foto's: de database wordt in stukjes gelezen, en wat nog gebruikt wordt is geen rest", async (t) => {
+  t.mock.timers.enable({ apis: ["Date"], now: Date.now() + 2 * 864e5 });
+  const resten = async () => (await schijf(true)).delen.find((d) => d.id === "resten")?.aantal ?? 0, films = async () => (await schijf(true)).delen.find((d) => d.id === "videos")?.aantal ?? 0, r0 = await resten(), f0 = await films();
+  const naam = (soort: string, i: number) => { const h = crypto.createHash("sha256").update(`${soort}${i}`).digest("hex"); return soort !== "film" ? `mail/raw/${h.slice(0, 2)}/${h}.eml` : `photos/originals/${h.slice(0, 2)}/${h}.mp4`; };
+  const mailtje = db.prepare("INSERT INTO messages (message_id, to_addrs, date, raw_path, size, user_id) VALUES (?, '[]', 1, ?, ?, 1)"), film = db.prepare("INSERT INTO photos (sha256, filename, mime, size, taken_at, path, is_video, added, user_id) VALUES (?, 'f.mp4', 'video/mp4', 1, 1, ?, 1, 1, 1)");
+  // Even grote mail, en oude mail zonder grootte: ook dan mag er op de rand van een stukje niets overgeslagen worden.
+  db.transaction(() => { for (let i = 0; i < 9000; i++) mailtje.run(`veel-${i}`, naam("mail", i), i < 4500 ? 5000 : null); for (let i = 0; i < 4100; i++) film.run(`veel-${i}`, naam("film", i)); })();
+  const op = (soort: string, n: number) => { for (let i = 0; i < n; i += 25) { const f = data(naam(soort, i)); fs.mkdirSync(path.dirname(f), { recursive: true }); fs.writeFileSync(f, "x"); } return Math.ceil(n / 25); };
+  op("mail", 9000); const nieuw = op("film", 4100), los = op("mail-weg", 50);
+  assert.equal(await resten(), r0 + los); assert.equal(await films(), f0 + nieuw);
+});

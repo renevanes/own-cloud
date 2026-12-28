@@ -25,18 +25,20 @@ export function zetGesprek(me: number, postvak: number, sleutel: string | null, 
   else zetPlek(me, "gesprek", ding, omgeving);
 }
 
-/** Wat er van één postvak in een omgeving te zien is. `thuis` = het postvak hoort daar; `los` = de berichten die daarvan afwijken, als een SELECT van nummers. */
-export interface Hier { postvak: number; thuis: boolean; los: string | null }
+/** Wat er van één postvak in een omgeving te zien is. `thuis` = het postvak hoort daar; `los` = de berichten die daarvan afwijken, als een SELECT van nummers; `gesprekken` = hetzelfde als een SELECT van `thread_key`. */
+export interface Hier { postvak: number; thuis: boolean; los: string | null; gesprekken?: string }
 /** null = van dit postvak is hier niets te zien. */
 export function mailHier(me: number, o: Omgeving, postvak: number): Hier | null {
   const box = Number(postvak), thuis = plekVan(me, "postvak", box, box)?.id === o.id;
   // De punt-komma komt in ASCII meteen na de dubbele punt: zo is dit een stuk uit de index.
   const welke = `SELECT substr(ding, ${String(box).length + 2}) FROM omgeving_plek WHERE user_id = ${Number(me)} AND soort = 'gesprek' AND ding >= '${box}:' AND ding < '${box};' AND omgeving_id ${thuis ? "<>" : "="} ${Number(o.id)}`;
   if (!db.prepare(`SELECT EXISTS (${welke})`).pluck().get()) return thuis ? { postvak: box, thuis, los: null } : null;
-  return { postvak: box, thuis, los: `SELECT id FROM messages INDEXED BY messages_gesprek WHERE user_id = ${box} AND thread_key IN (${welke})` };
+  return { postvak: box, thuis, los: `SELECT id FROM messages INDEXED BY messages_gesprek WHERE user_id = ${box} AND thread_key IN (${welke})`, gesprekken: welke };
 }
 /** In een WHERE op messages, naast `user_id`. `id` is de kolom, nooit invoer. */
 export const hierSql = (h: Hier, id = "id") => (h.los ? `${id} ${h.thuis ? "NOT " : ""}IN (${h.los})` : "1");
+/** Hetzelfde aan het gesprek te zien, voor een index waar `thread_key` in staat: dan hoeft niet elk bericht van die gesprekken te worden opgezocht. */
+export const hierGesprekSql = (h: Hier) => (h.gesprekken ? (h.thuis ? `(thread_key IS NULL OR thread_key NOT IN (${h.gesprekken}))` : `thread_key IN (${h.gesprekken})`) : "1");
 /** Al je postvakken bij elkaar; zonder omgeving gewoon alles. */
 export function mailHierSql(me: number, omgeving: number | undefined, postvakken: number[], id = "id", wie = "user_id"): string {
   const o = omgeving ? omgevingen(me).find((x) => x.id === omgeving) : undefined; if (!o) return "1";

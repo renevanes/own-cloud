@@ -14,27 +14,28 @@ const wacht = new Map(); let teller = 0;
 const vraag = (doe) => new Promise((klaar) => { const id = ++teller; wacht.set(id, klaar); doe(id); });
 window.__kluisAntwoord = (id, status, soort, data) => { wacht.get(id)?.({ status, soort, data: van64(data) }); wacht.delete(id); };
 
-async function stuur(method, path, soort, data) {
+async function stuur(method, path, soort, data, signal) {
   if (app) return vraag((id) => app.stuur(id, method, path, soort, data ? b64(data) : ""));
-  const r = await fetch(path, { method, headers: soort ? { "Content-Type": soort } : {}, body: data, cache: "no-store" });
+  const r = await fetch(path, { method, headers: soort ? { "Content-Type": soort } : {}, body: data, cache: "no-store", signal });
   return { status: r.status, soort: r.headers.get("content-type") ?? "", data: new Uint8Array(await r.arrayBuffer()) };
 }
 
 const pauze = (ms) => new Promise((r) => setTimeout(r, ms));
 /**
  * Een verzoek aan de cloud. `body` is een object (JSON) of bytes. Elk verzoek van de kluis mag herhaald worden: valt de
- * verbinding weg of is de tweede kopie nog niet bevestigd, dan proberen we het vanzelf een paar keer opnieuw.
+ * verbinding weg of is de tweede kopie nog niet bevestigd, dan proberen we het vanzelf een paar keer opnieuw, tot `signal` zegt
+ * dat het niet meer hoeft.
  */
-export async function api(method, path, body, pogingen = 5) {
+export async function api(method, path, body, pogingen = 5, signal) {
   const bytes = body instanceof Uint8Array, data = body === undefined ? (method === "GET" ? undefined : new TextEncoder().encode("{}")) : bytes ? body : new TextEncoder().encode(JSON.stringify(body));
   for (let poging = 1; ; poging++) {
     let r = null;
-    try { r = await stuur(method, path, data ? (bytes ? "application/octet-stream" : "application/json") : "", data); } catch { /* geen verbinding */ }
+    try { r = await stuur(method, path, data ? (bytes ? "application/octet-stream" : "application/json") : "", data, signal); } catch { /* geen verbinding */ }
     const status = r?.status ?? 0;
     let antwoord = null;
     if (r && /json/.test(r.soort)) try { antwoord = JSON.parse(new TextDecoder().decode(r.data)); } catch { /* geen geldig antwoord */ }
     if (status >= 200 && status < 300) return antwoord ?? r.data;
-    if ((status === 0 || status === 429 && bytes || status >= 502) && poging < pogingen) { await pauze(700 * poging); continue; }
+    if ((status === 0 || status === 429 && bytes || status >= 502) && poging < pogingen && !signal?.aborted) { await pauze(700 * poging); if (!signal?.aborted) continue; }
     throw Object.assign(new Error(antwoord?.error ?? (status === 401 ? "Niet ingelogd" : status ? "Dat lukte niet. Probeer het zo opnieuw." : "Geen verbinding met je cloud.")), { status });
   }
 }
