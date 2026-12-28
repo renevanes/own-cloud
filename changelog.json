@@ -1,5 +1,16 @@
 [
   {
+    "version": "1.281",
+    "date": "2026-12-28",
+    "changes": [
+      "Je cloud werkt nu met elke indeling: van één server met één back-up tot meer servers bij meer aanbieders, ook als dat tussendoor verandert",
+      "Heb je een reserve zonder scheidsrechter en valt de reserve weg, dan werkt je cloud nu gewoon door",
+      "Doet een van je back-ups het niet, dan houdt die niets meer op: een nieuwe server kan er gewoon bij, en je cloud blijft draaien",
+      "Gaat slapen niet lukken omdat een back-up niets aanneemt, dan begint je cloud er niet aan en zegt hij waarom",
+      "Bij Waar alles staat, Servers en Zo gaat het bij een storing lees je nu wat er bij jouw indeling gebeurt als er iets uitvalt"
+    ]
+  },
+  {
     "version": "1.280",
     "date": "2026-12-28",
     "changes": [
