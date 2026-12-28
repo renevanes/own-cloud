@@ -131,6 +131,8 @@ const KLANTBLOK = /(?<!\p{L})(?:klantgegevens|klantadres|klantnaam|klant ?:|t\. 
 const GEEN_NAAM = /(?<!\p{L})(?:factuur|facturen|invoice|totaal|subtotaal|btw|vat|kvk|iban|bic|datum|bedrag|klant|pagina|page|adres|telefoon|tel|e-?mail|website|betaal\p{L}*|rekening\p{L}*|vervaldatum|omschrijving|aantal|prijs|periode|referentie|kenmerk|ordernummer|postbus)(?!\p{L})/iu;
 const WEB = /(?<![a-z0-9@._-])(?:https?:\/\/)?www\.([a-z0-9.-]{3,80})(?![a-z0-9-])|(?<![a-z0-9._%+-])[a-z0-9._%+-]{1,64}@([a-z0-9.-]{3,80})(?![a-z0-9-])/gi;
 
+/** "Bouwmarkt Jansen B.V." heet gewoon Bouwmarkt Jansen. */
+export const zonderVorm = (s: string) => s.replace(/[ ,]+(?:B\. ?V\.?|BV|N\. ?V\.?|NV|V\. ?O\. ?F\.?|VOF|Ltd\.?|GmbH|LLC|Inc\.?)$/u, "").trim();
 /** Kortere stukken van een te lang gevonden rekeningnummer ("NL91ABNA0417164300 BIC") tellen op hun eigen lengte. */
 export function ibansIn(regel: string): string[] {
   return [...regel.matchAll(IBAN)].map((x) => { const k = kaal(x[0]), n = IBAN_LENGTE[k.slice(0, 2)]; return n ? k.slice(0, n) : ""; }).filter((x) => x.length > 14 && ibanGoed(x));

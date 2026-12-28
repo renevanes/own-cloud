@@ -1,0 +1,14 @@
+{
+ "Iedereen heeft het geld terug.": "Everyone has been paid back.",
+ "Staat weer open.": "Open again.",
+ "nog geen rekeningnummer": "no account number yet",
+ "Op betaald zetten": "Mark as paid",
+ "Op naam van": "Account name",
+ "Eerder uitbetaald": "Paid earlier",
+ "Toch niet betaald: {0}, {1}": "Not paid after all: {0}, {1}",
+ "{0} heeft nog geen rekeningnummer ingevuld. Dat kan bij Onkosten, achter het tandwiel.": "{0} has not entered an account number yet. That is done in Expenses, behind the gear.",
+ "Overgemaakt op": "Paid on",
+ "{0} op betaald gezet.": "{0} marked as paid.",
+ "Er staat niets meer open.": "Nothing is open any more.",
+ "Eén onkostenregel": "One expense"
+}

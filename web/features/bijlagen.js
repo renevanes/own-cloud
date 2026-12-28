@@ -38,12 +38,12 @@ export function createBijlagen({ api, esc, melding }, delen) {
   }
   function acties(f) {
     open(`${kop(f.naam)}<ul class="files-acts"><li><a class="meer-row" href="/api/mail/attachments/${f.id}" download="${esc(f.naam)}" data-close>${icoon("download")}<span class="grow">Downloaden</span></a></li>
-      <li><button type="button" class="meer-row" data-naar="bestanden">${icoon("map-in")}<span class="grow">Bewaren in Bestanden</span></button></li>${f.foto ? `<li><button type="button" class="meer-row" data-naar="fotos">${icoon("foto")}<span class="grow">Bij je foto's zetten</span></button></li>` : ""}${f.foto ? "" : delen.papieren.actie((_, ic, naam) => `<li><button type="button" class="meer-row" data-naar="papieren">${icoon(ic)}<span class="grow">${naam}</span></button></li>`)}</ul>${fout}`);
+      <li><button type="button" class="meer-row" data-naar="bestanden">${icoon("map-in")}<span class="grow">Bewaren in Bestanden</span></button></li>${f.foto ? `<li><button type="button" class="meer-row" data-naar="fotos">${icoon("foto")}<span class="grow">Bij je foto's zetten</span></button></li>` : ""}${f.foto ? "" : delen.papieren.actie((_, ic, naam) => `<li><button type="button" class="meer-row" data-naar="papieren">${icoon(ic)}<span class="grow">${naam}</span></button></li>`)}${delen.onkosten.actie((_, ic, naam) => `<li><button type="button" class="meer-row" data-naar="onkosten">${icoon(ic)}<span class="grow">${naam}</span></button></li>`, f.naam)}</ul>${fout}`);
     $("ul").onclick = async (e) => {
       const b = e.target.closest("[data-naar]"); if (!b) return;
       if (b.dataset.naar === "bestanden") return bewaar([f]);
       b.disabled = true;
-      try { if (b.dataset.naar === "papieren") { await delen.papieren.zetErin({ bijlage: f.id }); return dialog.close(); } const r = await api(`/api/mail/attachments/${f.id}/bewaar`, { method: "POST", body: { naar: "fotos" } }); dialog.close(); melding(r.dubbel ? "Deze stond al bij je foto's." : "Staat bij je foto's."); }
+      try { if (["papieren", "onkosten"].includes(b.dataset.naar)) { await delen[b.dataset.naar].zetErin({ bijlage: f.id }); return dialog.close(); } const r = await api(`/api/mail/attachments/${f.id}/bewaar`, { method: "POST", body: { naar: "fotos" } }); dialog.close(); melding(r.dubbel ? "Deze stond al bij je foto's." : "Staat bij je foto's."); }
       catch (err) { b.disabled = false; mis(err); }
     };
   }

@@ -1,0 +1,21 @@
+{
+ "Je maakt een foto van de bon. Je eigen server leest het bedrag en de datum. Je kijkt het na en dient het in.": "You take a photo of the receipt. Your own server reads the amount and date. You check it and submit it.",
+ "Bijv. 25": "E.g. 25",
+ "Bijvoorbeeld NL91 ABNA 0417 1643 00": "For example NL91 ABNA 0417 1643 00",
+ "Overzicht voor een spreadsheet": "Overview for a spreadsheet",
+ "Alleen wie beslist ziet je bon, en pas nadat je hem indient. Je cloud maakt zelf geen geld over. Dit is geen salarisadministratie.": "Only the person who decides sees your receipt, and only after you submit it. Your cloud does not transfer any money itself. This is not payroll.",
+ "In de administratie van": "In the records of",
+ "Van iedereen": "Everyone's",
+ "Vanzelf goed tot en met": "Auto-approve up to",
+ "Bon verplicht vanaf": "Receipt required from",
+ "In 2026 en 2027 is 25 cent per kilometer onbelast. Laat een bedrag leeg als je die regel niet wilt. Wil je dat een ander het geld overmaakt, geef die dan bij <a>Gebruikers</a> de rol Administratie.": "In the Netherlands, 25 cents per kilometre is tax-free in 2026 and 2027. Leave an amount empty if you don't want that rule. If someone else should pay the money, give them the Administration role under <a>Users</a>.",
+ "Zo werkt Onkosten": "How Expenses works",
+ "Je beslist zelf over je eigen onkosten. Over die van een ander beslist wie de groep beheert, en anders de eigenaar van de cloud.": "You decide on your own expenses. Someone else's are decided by whoever manages the group, or else by the owner of the cloud.",
+ "Is het goed, dan staat het bij wat je nog terugkrijgt. Wie het overmaakt, zet het daarna op betaald.": "Once approved, it is added to what you are owed. Whoever transfers the money then marks it as paid.",
+ "Op naam van": "Account name",
+ "De bon komt in de administratie van de zaak en telt daar mee bij de kosten en de btw.": "The receipt goes into the company's records and counts towards costs and VAT there.",
+ "Onkosten": "Expenses",
+ "Bijvoorbeeld 10": "For example 10",
+ "Bijvoorbeeld S. de Vries": "For example S. de Vries",
+ "{0} kijkt ernaar. Dat is dezelfde persoon die over je verlof beslist.": "{0} looks at it. That is the same person who decides on your leave."
+}

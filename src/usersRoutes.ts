@@ -19,7 +19,7 @@ import { publicBase } from "./adres.js";
 import { keur, maak } from "./gebruikererbij.js";
 
 interface VeelRegel { name: string; localpart: string; bedrijf?: string; groepen?: string; rol?: string; ruimte?: string }
-const ROLNAAM: Record<string, Rol> = { "": "lid", lid: "lid", member: "lid", betaler: "betaler", payer: "betaler", controleur: "controleur", auditor: "controleur" };
+const ROLNAAM: Record<string, Rol> = { "": "lid", lid: "lid", member: "lid", betaler: "betaler", payer: "betaler", controleur: "controleur", auditor: "controleur", administratie: "administratie", administration: "administratie" };
 /** De laatste kolommen van een regel, zoals iemand ze typt: groepen bij hun naam (met een komma ertussen), de rol, en de ruimte in GB. */
 function leesExtra(m: VeelRegel, alle: { id: number; naam: string }[]): { rol: Rol; groepen: number[]; ruimte: number | null; fout?: string } {
   const uit = { rol: "lid" as Rol, groepen: [] as number[], ruimte: null as number | null }, gelijk = (a: string, b: string) => a.localeCompare(b, "nl", { sensitivity: "base" }) === 0;
@@ -30,7 +30,7 @@ function leesExtra(m: VeelRegel, alle: { id: number; naam: string }[]): { rol: R
     if (!uit.groepen.includes(zo[0].id)) uit.groepen.push(zo[0].id);
   }
   const rol = m.rol?.trim().toLowerCase() ?? "";
-  if (!Object.hasOwn(ROLNAAM, rol)) return { ...uit, fout: "Kies als rol lid, betaler of controleur" };
+  if (!Object.hasOwn(ROLNAAM, rol)) return { ...uit, fout: "Kies als rol lid, betaler, controleur of administratie" };
   const gb = m.ruimte?.trim().replace(/gb$/i, "").trim().replace(",", ".") ?? "";
   if (gb && !(/^\d+(\.\d+)?$/.test(gb) && Number(gb) >= 1 && Number(gb) <= 100_000)) return { ...uit, fout: "Vul de ruimte in als een aantal GB, zoals 50" };
   return { ...uit, rol: ROLNAAM[rol], ruimte: gb ? Math.round(Number(gb) * 1e9) : null };

@@ -42,8 +42,8 @@ function top(me: number, o: Omgeving | undefined, maak = false): FileRow | undef
 export const nieuweMap = (me: number, omgeving?: number) => top(me, omgeving ? omgevingen(me).find((o) => o.id === omgeving) : omgevingen(me).length ? metVaste(me) : undefined, true).id;
 /** Ligt dit al ergens in Papieren? */
 export const inPapieren = (me: number, map: number | null) => { const mijn = mapNummers(me); return mijn.length > 0 && pathOf(db, map).some((m) => mijn.includes(m.id)); };
-/** Facturen voor je administratie hebben hun eigen scherm (src/inkoop). */
-export const inAdministratie = (map: number | null) => /^Administratie\b/.test(pathOf(db, map)[0]?.name ?? "");
+/** Facturen voor je administratie en bonnetjes van onkosten hebben hun eigen scherm (src/inkoop, src/onkosten). */
+export const inAdministratie = (map: number | null) => /^(Administratie|Onkosten)\b/.test(pathOf(db, map)[0]?.name ?? "");
 
 const schoon = (s: string) => bestandsnaam([s], "").slice(0, 60).replace(/^\.+|[. ]+$/g, "");
 function delen(r: Rij, k: Keuzes): string[] {

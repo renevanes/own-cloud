@@ -1,0 +1,3 @@
+Je krijgt een app Onkosten. Je maakt een foto van een bon en je cloud leest zelf het bedrag en de datum, of je vult een rit in en ziet meteen wat je krijgt.
+Wie over het verlof beslist, keurt ook de onkosten goed. Per persoon zie je wat er nog terugbetaald moet worden, met een code voor je bankapp. Goedgekeurde bonnetjes staan vanzelf bij de kosten van de zaak.
+Er is een rol Administratie, voor wie de onkosten overmaakt zonder verder iets te beheren.
