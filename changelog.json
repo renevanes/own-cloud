@@ -1,5 +1,16 @@
 [
   {
+    "version": "1.303",
+    "date": "2026-12-28",
+    "changes": [
+      "Onder de schermen van Instellingen staat nu \"Hangt samen met\". Je ziet welke andere instellingen meebepalen wat daar gebeurt, wat er mee verandert als jij iets kiest, en hoe het daar nu staat. Met één tik ben je er",
+      "Waar alles staat en Profiel horen nu bij elkaar. Bij Waar alles staat zie je welk profiel je koos en of er een advies ligt, en bij Profiel zie je op een tekening hoe alles straks staat voordat je iets verandert",
+      "Waar alles staat vind je nu ook bij Servers en aanbieders",
+      "Begin je bij Beveiliging al te typen terwijl het scherm nog laadt, dan blijft staan wat je typte",
+      "Voeg je een server toe, dan werkt daarna meteen alles. Eerst kon er nog even staan dat je servers werden bijgewerkt"
+    ]
+  },
+  {
     "version": "1.302",
     "date": "2026-12-28",
     "changes": [
