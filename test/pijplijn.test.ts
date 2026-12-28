@@ -26,3 +26,12 @@ test("rechten staan standaard op alleen lezen, en code uit een voorstel krijgt n
 test("tekst van buiten komt nooit rechtstreeks in een opdracht", () => {
   for (const [f, tekst] of bestanden) assert.doesNotMatch(tekst, /\$\{\{[^}]*(?:head_ref|\.title|\.body|\.message|head\.ref)[^}]*\}\}/, f);
 });
+
+test("staat het ophalen van de code bij GitHub stil, dan begint het opnieuw; een push van een versie wordt nooit afgebroken", () => {
+  for (const f of ["ci", "checks", "webapp", "toestel", "android", "beveiliging"]) {
+    assert.match(fs.readFileSync(`${MAP}/${f}.yml`, "utf8"), /^env: \{ GIT_HTTP_LOW_SPEED_LIMIT: 250000, GIT_HTTP_LOW_SPEED_TIME: 20 \}/m, f);
+  }
+  for (const [f, tekst] of bestanden) for (const stap of tekst.split(/^ {6}- /m)) {
+    if (/git push/.test(stap) && /^env: .*GIT_HTTP_LOW_SPEED_TIME/m.test(tekst)) assert.match(stap, /^ {8}env: .*GIT_HTTP_LOW_SPEED_TIME: 0\b/m, f);
+  }
+});
