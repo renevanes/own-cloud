@@ -23,6 +23,7 @@ import { getSetting, setSetting } from "./db.js";
 import type { Check } from "./health.js";
 import { hulpjes, inGebruik } from "./hulp.js";
 import { schijfVol } from "./schijfruimte.js";
+import { sindsVorige, waardoor } from "./stilstand.js";
 
 const SEC = 1000, MIN = 60 * SEC, UUR = 60 * MIN;
 
@@ -307,10 +308,12 @@ export function startDruk(): () => void {
   let vorige = performance.now();
   const timer = setInterval(() => {
     // Kwam deze tik te laat, dan stond alles zolang stil. Zwaar werk rust dan even uit, zodat de server weer bij komt.
-    const nu = performance.now(), stil = nu - vorige - 500; vorige = nu;
-    if (stil > 700 && bezig.size) {
-      rustTot = Date.now() + meter.rust(stil);
-      if (stil > 3 * SEC) console.warn(`druk: de cloud stond ${Math.round(stil / SEC)} seconden stil tijdens ${[...new Set([...bezig.keys()].map((b) => b.taak))].join(", ")}`);
+    const nu = performance.now(), stil = nu - vorige - 500, hier = sindsVorige(); vorige = nu;
+    if (stil > 700 && bezig.size) rustTot = Date.now() + meter.rust(stil);
+    // Ook als er niets zwaars liep: dan ligt het aan iets anders, en dat willen we juist weten.
+    if (stil > 3 * SEC) {
+      const taken = [...new Set([...bezig.keys()].map((b) => b.taak))].join(", ");
+      console.warn(`druk: de cloud stond ${Math.round(stil / SEC)} seconden stil${taken && ` tijdens ${taken}`}. ${waardoor(hier)}`);
     }
     try { drukRonde(); } catch (e) { console.error("druk:", (e as Error).message); }
   }, 500);

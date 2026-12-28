@@ -169,6 +169,7 @@ Zware acties mogen de cloud niet laten omvallen, en valt er toch een server om, 
   vóór de schijf vol is. Past het niet, dan wacht de server, krijgt de eigenaar bericht en gaat hij verder zodra er ruimte is.
 - **Haperen opsporen** (`src/tragevragen.ts`): duurt een vraag aan de database langer dan een seconde, dan staat hij met naam in het logboek (zonder de
   waarden), en bij een overname ook bij de gebeurtenis. Een hele database lezen gebeurt in een eigen draad (`src/cluster/keuren.ts`).
+  Staat een server langer dan drie tellen stil, dan staat erbij waar de tijd bleef: vragen aan de database, rekenen of wachten (`src/stilstand.ts`).
 - **Centraal logboek** (`src/centraallog`, scherm Centraal logboek): elke server, ook de getuige, houdt zijn regels bij in een eigen bestandje naast de database
   (`logboek.sqlite`), dus ook als de database of de leider hapert. Alles wat via `console.warn` en `console.error` gaat en elke `service.event` komt er vanzelf in, zonder
   wachtwoorden en mailadressen; dezelfde fout is één regel met een aantal. Elke dataserver haalt elke minuut op wat hij van de andere nog niet heeft. Valt er een uit, dan
