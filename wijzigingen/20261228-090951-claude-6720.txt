@@ -1,5 +1,0 @@
-Voor aanbieders: je Dienst kan honderden klanten tegelijk aan. Zit een hostingaanbieder even vol, dan wacht een betaalde bestelling en gaat hij vanzelf verder, en jij krijgt één mail met wat je moet aanvragen.
-Voor aanbieders: valt er iets uit bij veel klanten tegelijk, dan krijg je één mail in plaats van honderden. Was je Dienst zelf even weg, dan krijgen klanten geen onterecht bericht dat hun cloud stil is.
-Een mail van de Dienst die niet meteen lukt, komt later alsnog aan.
-Clouds van klanten werken zich verspreid over een dag bij in plaats van allemaal tegelijk. Kies je zelf een tijd, dan geldt die.
-Je cloud stuurt alleen nog naar je DNS wat echt verandert.
