@@ -17,7 +17,10 @@ import { pickMandate } from "./machtiging.js";
 import { refundLeft, refundPayment } from "./terugbetalen.js";
 import { resumeOrder } from "./ops.js";
 
-/** Maakt het maandabonnement aan (één keer; ook na een onderbroken poging). */
+/**
+ * Maakt het maandabonnement aan (één keer; ook na een onderbroken poging). Alleen binnen het slot van de bestelling (`withLock`): het bericht van
+ * Mollie en de achtergrondlus komen soms op hetzelfde moment, en dan zou de klant twee abonnementen krijgen. Of er net een na het opzeggen.
+ */
 export async function ensureSubscription(ctx: Ctx, orderId: string) {
   const o = getOrder(ctx.db, orderId);
   if (!o || o.mollie_subscription_id || !o.paid_at || ["cancelled", "awaiting_payment"].includes(o.status)) return;
@@ -64,15 +67,19 @@ function kindOf(p: any, o: OrderRow): PaymentKind {
 
 const ms = (s: unknown) => { const t = typeof s === "string" ? Date.parse(s) : NaN; return Number.isFinite(t) ? t : null; };
 
-export async function handleWebhook(ctx: Ctx, paymentId: string) {
-  if (!/^tr_[A-Za-z0-9]+$/.test(paymentId)) return;
+export async function handleWebhook(ctx: Ctx, paymentId: string) { await (await leesBetaling(ctx, paymentId))(); }
+
+const NIETS = async () => {};
+/** Kijkt hoe het met een betaling staat en verwerkt dat. Geeft terug wat daarna nog moet gebeuren (klaarzetten, weer aanzetten): dat duurt langer. */
+export async function leesBetaling(ctx: Ctx, paymentId: string): Promise<() => Promise<void>> {
+  if (!/^tr_[A-Za-z0-9]+$/.test(paymentId)) return NIETS;
   const p = await ctx.apis.mollie.getPayment(paymentId);
   const order = findOrder(ctx, p);
-  if (!order) { event(ctx.db, null, "webhook-unknown", { id: paymentId }); return; }
+  if (!order) { event(ctx.db, null, "webhook-unknown", { id: paymentId }); return NIETS; }
   // Een teruggeboekte betaling (storno) houdt bij Mollie de status "paid"; alleen amountChargedBack verraadt het.
   if (p.status === "paid" && Number(p.amountChargedBack?.value) > 0) p.status = "charged_back";
   const cust = getCustomer(ctx.db, order.customer_id)!;
-  if (p.customerId && cust.mollie_customer_id && p.customerId !== cust.mollie_customer_id) { event(ctx.db, order.id, "webhook-mismatch", { id: paymentId }); return; }
+  if (p.customerId && cust.mollie_customer_id && p.customerId !== cust.mollie_customer_id) { event(ctx.db, order.id, "webhook-mismatch", { id: paymentId }); return NIETS; }
 
   const kind = kindOf(p, order);
   const createdAt = ms(p.createdAt) ?? Date.now();
@@ -126,12 +133,14 @@ export async function handleWebhook(ctx: Ctx, paymentId: string) {
       await kijkNa(ctx, o.id).catch((e) => event(ctx.db, o.id, "incasso-error", (e as Error).message));
     }
   });
-  if (startProvisioning) await provisionOrder(ctx, order.id);
-  // Opgeschort omdat er niet betaald was, en nu wel: dan gaat alles weer aan (voorwaarden, punt 4).
-  if (weerAan) await resumeOrder(ctx, order.id).catch(async (e) => {
-    event(ctx.db, order.id, "resume-error", (e as Error).message);
-    await trySend(ctx.mail, ctx.cfg.adminEmail, `Weer aanzetten lukt niet: ${order.domain}`, `De klant van bestelling ${order.id} heeft betaald, maar de cloud weer aanzetten ging mis. Kies in het beheer bij deze klant Hervatten.`);
-  });
+  return async () => {
+    if (startProvisioning) await provisionOrder(ctx, order.id);
+    // Opgeschort omdat er niet betaald was, en nu wel: dan gaat alles weer aan (voorwaarden, punt 4).
+    if (weerAan) await resumeOrder(ctx, order.id).catch(async (e) => {
+      event(ctx.db, order.id, "resume-error", (e as Error).message);
+      await trySend(ctx.mail, ctx.cfg.adminEmail, `Weer aanzetten lukt niet: ${order.domain}`, `De klant van bestelling ${order.id} heeft betaald, maar de cloud weer aanzetten ging mis. Kies in het beheer bij deze klant Hervatten.`);
+    });
+  };
 }
 
 /**

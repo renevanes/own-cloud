@@ -6,7 +6,7 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import Database from "better-sqlite3";
-import { LEEG, isDringend, onthoud, past, plan, rijp, wanneer, wijzig, type Gezien } from "../src/cluster/bijwerktijd.js";
+import { LEEG, beurt, isDringend, onthoud, past, plan, rijp, wanneer, wijzig, type Gezien } from "../src/cluster/bijwerktijd.js";
 import { maybeStartUpdate, updateSummary } from "../src/cluster/updates.js";
 import type { ClusterService } from "../src/cluster/service.js";
 
@@ -30,6 +30,14 @@ test("pauze, aankijken, een eigen moment en haast", () => {
   assert.equal(wanneer({ ...LEEG, pauze: ma + 7 * DAG }, [3, 5], 0, true, ma), ma); assert.equal(wanneer({ ...LEEG, pauze: ma + 7 * DAG, dringend: false }, [0, 24], 0, true, ma), ma + 7 * DAG);
   assert.ok(isDringend({ dringend: "1.200" }, ["1.200"])); assert.ok(!isDringend({ dringend: "1.200" }, ["1.201"])); assert.ok(!isDringend({}, ["1.1"]));
   assert.ok(isDringend({ terug: "1.140 1.182-1.184" }, ["1.190", "1.183"])); assert.ok(!isDringend({ terug: "1.140 1.182-1.184" }, ["1.100"]), "alleen oud is geen haast");
+});
+
+test("clouds van klanten beginnen verspreid over een dag; wie zelf een tijd koos, houdt die", () => {
+  const om = (i: number, v = "1.200") => beurt(LEEG, [0, 24], `cloud-${i}`, v, ma) - ma, uren = Array(24).fill(0);
+  for (let i = 0; i < 500; i++) { assert.ok(om(i) >= 0 && om(i) < DAG); uren[Math.floor(om(i) / UUR)]++; }
+  assert.ok(Math.max(...uren) < 45, `hooguit ${Math.max(...uren)} van de 500 in één uur`); assert.ok(Math.min(...uren) > 5);
+  assert.equal(om(1), om(1), "elke keer hetzelfde moment"); assert.notEqual(om(1), om(1, "1.201"), "niet steeds dezelfde cloud voorop");
+  assert.equal(beurt(LEEG, [3, 5], "c", "1.200", ma), 0); assert.equal(beurt({ ...LEEG, dagen: [6] }, [0, 24], "c", "1.200", ma), 0); assert.equal(beurt({ ...LEEG, wacht: 3 }, [0, 24], "c", "1.200", ma), 0);
 });
 
 test("aankijken komt ook aan de beurt als er elke dag een nieuwe versie is", () => {

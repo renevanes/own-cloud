@@ -7,7 +7,7 @@ import { type OrderRow, getCustomer, getOrder } from "../db.js";
 import { type Ctx, bundleOf } from "../context.js";
 import { incassoStil, openstaand } from "../incasso.js";
 import { compareVersions } from "../../version.js";
-import { type HealthRow } from "../support.js";
+import type { HealthRow } from "../gezondrij.js";
 import { teLaat } from "../gereed.js";
 import { wisGroepRegels } from "../regels/kern.js";
 import { UserError } from "../fout.js";

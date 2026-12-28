@@ -6,7 +6,9 @@
  */
 import crypto from "node:crypto";
 import fs from "node:fs";
+import fsp from "node:fs/promises";
 import path from "node:path";
+import { promisify } from "node:util";
 import zlib from "node:zlib";
 import type Database from "better-sqlite3";
 import { decryptBuffer, deriveKey, encryptBuffer } from "../cluster/crypto.js";
@@ -48,7 +50,8 @@ export async function makeBackup(db: Database.Database, dataDir: string, store: 
   const tmpA = `${tmp}.adressen`;
   try {
     await db.backup(tmp);
-    const files: Record<string, string> = { "dienst.sqlite": fs.readFileSync(tmp).toString("base64") };
+    // Lezen en inpakken naast het gewone werk: bij honderden klanten staat de Dienst anders elk uur een tel stil.
+    const files: Record<string, string> = { "dienst.sqlite": (await fsp.readFile(tmp)).toString("base64") };
     for (const f of EXTRA_FILES) {
       const p = path.join(dataDir, f);
       if (fs.existsSync(p)) files[f] = fs.readFileSync(p).toString("base64");
@@ -57,9 +60,9 @@ export async function makeBackup(db: Database.Database, dataDir: string, store: 
       const { default: Sqlite } = await import("better-sqlite3");
       const adb = new Sqlite(adressenDb, { fileMustExist: true });
       try { await adb.backup(tmpA); } finally { adb.close(); }
-      files["adressen.sqlite"] = fs.readFileSync(tmpA).toString("base64");
+      files["adressen.sqlite"] = (await fsp.readFile(tmpA)).toString("base64");
     }
-    const packed = zlib.gzipSync(Buffer.from(JSON.stringify({ v: 1, at: now, files })));
+    const packed = await promisify(zlib.gzip)(Buffer.from(JSON.stringify({ v: 1, at: now, files })));
     const name = `${PREFIX}${stamp(now)}-${crypto.randomBytes(2).toString("hex")}.enc`;
     await store.put(name, await encryptBuffer(key, packed));
     return { name, at: now };

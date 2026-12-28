@@ -1,4 +1,4 @@
-import type { DnsProvider, ProviderAdapter } from "./types.js";
+import type { DnsProvider, DnsRecordType, DnsRegel, ProviderAdapter } from "./types.js";
 import { L, RIGHTS_HIDDEN, failText, good, look, loginFailed, row, type KeyCheck } from "./check.js";
 import { grens } from "../../grens.js";
 
@@ -8,15 +8,20 @@ export const desecApi = () => (process.env.EIGEN_DESEC_URL ?? "https://desec.io/
 export class DesecDns implements DnsProvider {
   /** `api`: andere basis-URL, bijv. de DNS-proxy van de Eigen Cloud Dienst. */
   constructor(readonly name: string, private cfg: { token: string; zone: string; api?: string }) {}
-  async setRecords(sub: string, type: string, values: string[], ttl: number) {
+  setRecords(sub: string, type: DnsRecordType, values: string[], ttl: number) { return this.setAll([{ sub, type, values, ttl }]); }
+  /** deSEC telt vragen, geen records: hooguit 15 per minuut en 300 per dag voor één domein. */
+  async setAll(regels: DnsRegel[], vers = false) {
     // deSEC hanteert standaard een minimale TTL van 3600 s; dat is prima omdat failover niet van DNS afhangt.
     const api = (this.cfg.api || desecApi()).replace(/\/+$/, "");
     const r = await fetch(`${api}/domains/${this.cfg.zone}/rrsets/`, { signal: grens(),
       method: "PUT",
-      headers: { authorization: `Token ${this.cfg.token}`, "content-type": "application/json" },
-      body: JSON.stringify([{ subname: sub, type, ttl: Math.max(ttl, 3600), records: values }]),
+      headers: { authorization: `Token ${this.cfg.token}`, "content-type": "application/json", ...(vers && this.cfg.api ? { "x-eigen-vers": "1" } : {}) },
+      body: JSON.stringify(regels.map((x) => ({ subname: x.sub, type: x.type, ttl: Math.max(x.ttl, 3600), records: x.values }))),
     });
-    if (!r.ok) throw new Error(`deSEC ${sub}/${type}: ${r.status} ${(await r.text()).slice(0, 200)}`);
+    if (!r.ok) {
+      const wat = regels.length === 1 ? ` ${regels[0].sub}/${regels[0].type}` : "";
+      throw Object.assign(new Error(`deSEC${wat}: ${r.status} ${(await r.text()).slice(0, 200)}`), { status: r.status, wachtMs: r.status === 429 ? (Number(r.headers.get("retry-after")) || 60) * 1000 : 0 });
+    }
   }
 }
 

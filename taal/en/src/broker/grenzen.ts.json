@@ -1,0 +1,17 @@
+{
+ "Mail support@desec.io vanaf het adres van je account en vraag om meer domeinen. In de app staat die mail klaar bij Je dienst.": "Email support@desec.io from the address of your account and ask for more domains. The app has that email ready under Your service.",
+ "te veel vragen op een dag": "too many requests in one day",
+ "het aantal domeinen in je account": "the number of domains in your account",
+ "Over ongeveer {0} uur mag het weer. Je hoeft niets te doen, maar gebeurt dit vaker, vraag dan om een hogere grens.": "It is allowed again in about {0} hours. You don't have to do anything, but if this happens more often, ask for a higher limit.",
+ "Je Dienst zit bij {0} aan een grens: {1}.\n\n{2}\n\n{3}": "Your Service has reached a limit at {0}: {1}.\n\n{2}\n\n{3}",
+ "Betaalde bestellingen die hierop wachten: {0}. Ze gaan vanzelf verder zodra het kan.": "Paid orders waiting for this: {0}. They continue by themselves as soon as possible.",
+ "Er wacht nu geen betaalde bestelling op.": "No paid order is waiting for this now.",
+ "Vraag bij Hetzner een hogere grens aan (console.hetzner.com, bij Limits van je project).": "Ask Hetzner for a higher limit (console.hetzner.com, at Limits of your project).",
+ "het aantal servers in je project": "the number of servers in your project",
+ "Vraag de aanbieder om een hogere grens.": "Ask the provider for a higher limit.",
+ "het aantal onderdelen in je organisatie": "the number of resources in your organisation",
+ "Vraag bij UpCloud een hogere grens aan (hub.upcloud.com, bij je account).": "Ask UpCloud for a higher limit (hub.upcloud.com, at your account).",
+ "Grens bereikt bij {0}": "Limit reached at {0}",
+ "wat je account aan servers mag hebben": "the servers your account may have",
+ "Vraag bij Scaleway een hogere grens aan (console.scaleway.com, onder je organisatie bij Quotas).": "Ask Scaleway for a higher limit (console.scaleway.com, under your organisation at Quotas)."
+}

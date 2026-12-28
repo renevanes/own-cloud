@@ -27,7 +27,7 @@ import { parseRef, RUSTIG, rustigeLijn } from "./rustig.js";
 export { parseRef, rustigeLijn };
 import { lastSeq } from "./changelog.js";
 import { herkomst } from "../onderhoud/herkomst.js";
-import { PAST_BIJ, isDringend, onthoud, plan as tijden, rijp, wanneer, type Gezien } from "./bijwerktijd.js";
+import { PAST_BIJ, beurt, isDringend, onthoud, plan as tijden, rijp, wanneer, type Gezien } from "./bijwerktijd.js";
 import { vraagStand } from "./opstart.js";
 import { place } from "./places.js";
 import { opVolgorde } from "./startopslag.js";
@@ -284,7 +284,9 @@ export function vanzelfKomt(svc: ClusterService, nu = Date.now()): { rel: Releas
   const nieuwste = updateAvailable(svc);
   if (!nieuwste) return null;
   const p = tijden(svc), win = updateWindow(svc), nuDraait = draait(svc), dringend = isDringend(nieuwste, nuDraait), lijst = gezien(svc);
-  if (!p.wacht || p.keer || (dringend && p.dringend)) return { rel: nieuwste, om: wanneer(p, win, 0, dringend, nu), dringend };
+  // Een klantcloud begint niet samen met alle andere (beurt).
+  const sinds = (lijst.find((g) => g.version === nieuwste.version) ?? lijst.at(-1))?.at, vroegst = nieuwste.rustig && sinds && !p.keer ? beurt(p, win, svc.cfg.cluster, nieuwste.version, sinds) : 0;
+  if (!p.wacht || p.keer || (dringend && p.dringend)) return { rel: nieuwste, om: wanneer(p, win, 0, dringend, dringend && p.dringend ? nu : Math.max(nu, vroegst)), dringend };
   const nieuwer = (v: string) => nuDraait.some((d) => compareVersions(d, v) === -1), klaar = rijp(lijst, nieuwste, p.wacht, nu);
   if (klaar && nieuwer(klaar.version)) return { rel: klaar, om: wanneer(p, win, 0, false, nu), dringend };
   const eerste = lijst.find((g) => nieuwer(g.version));

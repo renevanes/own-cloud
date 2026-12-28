@@ -5,7 +5,7 @@ import crypto from "node:crypto";
 import { announcementsFor } from "../src/broker/mededeling.js";
 import { getOrder, orderState, patchState, sha256 } from "../src/broker/db.js";
 import { voorbeeld } from "../src/broker/juridisch.js";
-import { checkHealth } from "../src/broker/support.js";
+import { checkHealth } from "../src/broker/bewaking.js";
 import { cloudsView } from "../src/broker/werkplek/clouds.js";
 import { proefDienst } from "./helpers/dienst.js";
 import { twoDiensten } from "./helpers/two-diensten.js";

@@ -67,6 +67,7 @@ import * as bestanden from "./service/bestanden.js";
 import { EersteKopie } from "./service/eerstekopie.js";
 import * as opslag from "./service/opslag.js"; import { waaromNiet, type OpslagFout } from "./opslagfout.js";
 import * as dns from "./service/dns.js"; import { mailnamen } from "../mailprogramma/namen.js";
+import { DnsGezet } from "./dnsgezet.js";
 import * as spool from "./service/spool.js";
 
 export interface NodeRow {
@@ -97,6 +98,7 @@ export class ClusterService {
   /** De adressen die het laatst naar de DNS gingen, en vanaf wanneer het na een fout weer mag. */
   dnsStand = "";
   dnsNa = 0;
+  readonly dnsGezet = new DnsGezet();
   manifestDirty = true;
   leaderInit = false;
   timers: Record<string, number> = {};
@@ -462,7 +464,8 @@ export class ClusterService {
     if (this.due("verbruik", 3600e3)) void verbruikRonde(this).catch((e) => { if (!isNotLeader(e)) console.error("verbruik:", (e as Error).message); });
     if (this.due("profiel", 5_000)) await stap("profiel", "Je profiel uitvoeren", () => profielRonde(this)).catch((e) => { if (isNotLeader(e)) throw e; console.error("profiel:", (e as Error).message); });
     // Valt er een server uit of komt er een terug, dan meteen; lukte het bij een aanbieder niet, dan na een minuut opnieuw.
-    if (this.cfg.dns.length && JSON.stringify(this.dnsAdressen()) !== this.dnsStand) this.dnsDirty = true;
+    // Andere adressen wachten niet tot een aanbieder die net weigerde weer aan de beurt is: de tweede DNS moet het meteen weten.
+    if (this.cfg.dns.length && JSON.stringify(this.dnsAdressen()) !== this.dnsStand) { this.dnsDirty = true; this.dnsNa = 0; }
     if (this.dnsDirty ? Date.now() > this.dnsNa : this.due("dns", 10 * 60_000)) await stap("dns", "De adressen van je cloud bijwerken", () => this.syncDns());
     if (this.manifestDirty || this.due("manifest", 60_000)) await stap("manifest", "De stand van je cloud opslaan", () => this.writeManifest());
     if (this.due("prune", 6 * 3600e3)) await Promise.all(this.stores.map((s) => stap(`prune:${s.name}`, `Oude back-ups in opslag ${s.name} opruimen`, () => prune(s, pol.retentionDays).catch((e) => console.error(`oude back-ups opruimen (${s.name}):`, (e as Error).message)))));
@@ -847,7 +850,7 @@ export class ClusterService {
   dnsAdressen() { return dns.dnsAdressen(this); }
 
   /** Publiceert alle verwachte records (A/AAAA, MX, SPF, DKIM, DMARC) bij elke DNS-aanbieder. */
-  syncDns() { return dns.syncDns(this); }
+  syncDns(alles = false) { return dns.syncDns(this, alles); }
 
   // ───────── Gezondheid ─────────
 
@@ -865,7 +868,7 @@ export class ClusterService {
   /** Wat er in een afgelopen maand echt verbruikt is, bij alle aanbieders die dat laten zien. */
   kostenVerbruik(maand: string): Promise<number | null> { return kosten.kostenVerbruik(this, maand); }
 
-  healthFix(action: string) { return gezondheid.healthFix(this, action); }
+  healthFix(action: string, vanzelf = false) { return gezondheid.healthFix(this, action, vanzelf); }
 
   /** Elk kwartier op de leider: controleren, veilige dingen zelf repareren, melden bij veranderingen. */
   healthRound() { return gezondheid.healthRound(this); }

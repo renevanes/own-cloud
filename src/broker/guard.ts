@@ -6,7 +6,7 @@
 import { type OrderRow, orderState, event, getCustomer } from "./db.js";
 import { type Ctx, bundleOf } from "./context.js";
 import { mailKlant, trySend } from "./mail.js";
-import { projectServers, powerOffServer } from "./ops.js";
+import { type ProjectServer, alleServers, projectServers, powerOffServer } from "./ops.js";
 import { todayNl } from "./dag.js";
 
 export interface GuardFinding { orderId: string; domain: string; running: number; allowed: number; poweredOff: string[] }
@@ -14,14 +14,20 @@ export interface GuardFinding { orderId: string; domain: string; running: number
 export async function runGuard(ctx: Ctx): Promise<GuardFinding[]> {
   const orders = ctx.db.prepare("SELECT * FROM orders WHERE status IN ('ready','payment_problem','provisioning')").all() as OrderRow[];
   const findings: GuardFinding[] = [];
+  if (!orders.length) return findings;
+  const draait = (s: ProjectServer) => s.state === "running" || s.state === "starting";
+  const { per, fouten } = await alleServers(ctx);
+  for (const fout of fouten) event(ctx.db, null, "guard-error", fout);
   for (const o of orders) {
     const st = orderState(o);
     const b = bundleOf(ctx, o.bundle);
     if ((!st.projectId && !st.serverTokenHash) || !b) continue;
+    // Alle aanbieders samen (Scaleway-project, en UpCloud/Hetzner via het label van de bestelling).
+    const allowed = b.includes.dataServers + b.includes.witnesses + 1;
+    if ([...(per.get(st.projectId) ?? []), ...(per.get(o.id) ?? [])].filter(draait).length <= allowed) continue;
     try {
-      // Alle aanbieders samen (Scaleway-project, en UpCloud/Hetzner via het label van de bestelling).
-      const running = (await projectServers(ctx, o)).filter((s) => s.state === "running" || s.state === "starting").map((s) => ({ ...s, created: s.created ?? "" }));
-      const allowed = b.includes.dataServers + b.includes.witnesses + 1;
+      // Te veel: bij deze klant nog eens precies kijken, want het totaal kan net veranderd zijn.
+      const running = (await projectServers(ctx, o)).filter(draait).map((s) => ({ ...s, created: s.created ?? "" }));
       if (running.length <= allowed) continue;
       const f: GuardFinding = { orderId: o.id, domain: o.domain, running: running.length, allowed, poweredOff: [] };
       if (ctx.cfg.enforce) {

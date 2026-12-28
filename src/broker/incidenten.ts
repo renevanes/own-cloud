@@ -12,7 +12,7 @@ import type { FastifyInstance, FastifyReply, FastifyRequest } from "fastify";
 import type { Ctx } from "./context.js";
 import { type CustomerRow, getOrder } from "./db.js";
 import { getBrand } from "./brand.js";
-import { mailKlant } from "./mail.js";
+import { stuurPost, voorKlant } from "./post.js";
 import { UserError } from "./fout.js";
 import { type StaffRow, audit, getStaff } from "./verslag.js";
 import { createAnnouncement } from "./mededeling.js";
@@ -65,18 +65,19 @@ const need = (ctx: Ctx, id: string) => {
   return i;
 };
 
-/** Bericht in de app en een mail aan iedereen die het raakt. Geeft hoeveel mails zijn verstuurd. */
-async function lichtKlantenIn(ctx: Ctx, s: StaffRow, i: IncidentRow, bericht: string) {
+/** Bericht in de app en een mail aan iedereen die het raakt. Geeft hoeveel mails er gaan. */
+function lichtKlantenIn(ctx: Ctx, s: StaffRow, i: IncidentRow, bericht: string) {
   const ids = i.order_ids ? (JSON.parse(i.order_ids) as string[]) : null;
   createAnnouncement(ctx, s, { title: i.titel, body: bericht, severity: "storing", ...(ids ? { orderIds: ids } : {}) });
   const klanten = ctx.db.prepare(`SELECT DISTINCT c.* FROM customers c JOIN orders o ON o.customer_id = c.id WHERE o.paid_at IS NOT NULL ${ids ? `AND o.id IN (${ids.map(() => "?").join(",")})` : ""}`).all(...(ids ?? [])) as CustomerRow[];
   const brand = getBrand(ctx), contact = brand.contact.email ?? ctx.cfg.adminEmail;
-  let n = 0;
+  // Ze gaan allemaal in de rij: met honderden klanten hoeft de medewerker hier niet op te wachten, en er raakt er geen een kwijt.
   for (const k of klanten) {
-    if (await mailKlant(ctx.mail, k, (vast) => `Belangrijk bericht over je gegevens: ${vast(i.titel)}`,
-      (vast) => `Hallo,\n\n${vast(bericht)}\n\nHeb je vragen? Stel ze in de Eigen Cloud-app onder Hulp${contact ? `, of mail ${vast(contact)}` : ""}.\n\nGroet,\n${vast(brand.name)}`)) n++;
+    voorKlant(ctx, k, (vast) => `Belangrijk bericht over je gegevens: ${vast(i.titel)}`,
+      (vast) => `Hallo,\n\n${vast(bericht)}\n\nHeb je vragen? Stel ze in de Eigen Cloud-app onder Hulp${contact ? `, of mail ${vast(contact)}` : ""}.\n\nGroet,\n${vast(brand.name)}`);
   }
-  return { klanten: klanten.length, verstuurd: n };
+  ctx.track(stuurPost(ctx));
+  return { klanten: klanten.length, verstuurd: klanten.length };
 }
 
 type AdminHandler = <R extends { Params?: any; Body?: any; Querystring?: any }>(perm: "announcements", fn: (s: StaffRow, req: FastifyRequest<R>, reply: FastifyReply) => Promise<unknown>) =>
@@ -103,7 +104,7 @@ export function registerIncidenten(app: FastifyInstance, ctx: Ctx, admin: AdminH
     // Eerst vastleggen, dan pas versturen: twee keer tikken stuurt dan geen twee mails.
     m[soort] = { at: Date.now(), by: s.email, note, nodig };
     ctx.db.prepare("UPDATE incidenten SET meldingen = ? WHERE id = ?").run(JSON.stringify(m), i.id);
-    const verstuurd = soort === "klanten" && nodig && !i.oefening ? await lichtKlantenIn(ctx, s, i, note) : null;
+    const verstuurd = soort === "klanten" && nodig && !i.oefening ? lichtKlantenIn(ctx, s, i, note) : null;
     audit(ctx, s, `incident-${soort}`, i.id, { nodig, ...verstuurd });
     return { ...view(ctx, need(ctx, i.id)), verstuurd };
   }));

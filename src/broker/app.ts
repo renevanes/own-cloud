@@ -13,14 +13,16 @@ import Fastify, { type FastifyRequest, type FastifyReply } from "fastify";
 import { type BrokerConfig, NAMESERVERS } from "./config.js";
 import { makeApis, type Apis } from "./apis.js";
 import { makeMailer, type Mailer } from "./mail.js";
+import { metRij, stuurPost } from "./post.js";
 import { openDb, Secrets, sha256, type CustomerRow, type OrderRow, type DomainMode, getOrder, getCustomer, orderState, event } from "./db.js";
-import { type Ctx, DOMAIN, bundleOf, getSteps, initSteps, normDomain } from "./context.js";
+import { type Ctx, DOMAIN, bundleOf, getSteps, initSteps, normDomain, withLock } from "./context.js";
 import { parsePhone, readKit, splitDomain, provisionDue, desecFor } from "./provision.js";
-import { dnsPad } from "./dnspad.js";
+import { registerDnsDoor } from "./dnsdoor.js";
 import { BezetError, domeinBezet, zoneVanAnder } from "./eigendom.js";
 import { registerServerProxy } from "./servers.js";
 import { parseFreeName } from "../adressen/labels.js";
-import { handleWebhook, ensureSubscription } from "./payments.js";
+import { handleWebhook, ensureSubscription, leesBetaling } from "./payments.js";
+import { losseRonden, maxTegelijk } from "./tegelijk.js";
 import { bestellenOpen, bestelSlot } from "./gereed.js";
 import { nazorg } from "./nazorg.js";
 import { registerWachtlijstApp, wachtlijstBij } from "./wachtlijst/index.js";
@@ -41,7 +43,8 @@ import { koppelViaCode } from "./wederverkoop/kern.js";
 import { getBrand, loadOfferingFromDb, publicBundle } from "./brand.js";
 import { registerStaffAuth, ensureOwner, issueOwnerTicket } from "./staff.js";
 import { registerAdmin, dienstOverzicht, lijstView } from "./admin.js";
-import { registerCustomerSupport, checkHealth, useInvite, getInvite, inviteState } from "./support.js";
+import { checkHealth } from "./bewaking.js";
+import { registerCustomerSupport, useInvite, getInvite, inviteState } from "./support.js";
 import { DienstBackup, beheerToken } from "./backup.js";
 import { discoverAdres } from "./adres.js";
 import { saveOverride } from "./instellingen.js";
@@ -104,7 +107,7 @@ export async function createBroker(cfg: BrokerConfig, deps: { apis?: Apis; mail?
   const db = openDb(cfg.dataDir);
   const pending = new Set<Promise<unknown>>();
   const ctx: Ctx = {
-    cfg, db, secrets: new Secrets(cfg.secret), apis: deps.apis ?? makeApis(cfg), mail: deps.mail ?? makeMailer(cfg), zonderSlot: deps.zonderSlot,
+    cfg, db, secrets: new Secrets(cfg.secret), apis: deps.apis ?? makeApis(cfg), mail: metRij(deps.mail ?? makeMailer(cfg), () => ctx), zonderSlot: deps.zonderSlot,
     track(p) { pending.add(p); void p.catch((e) => console.error(`[dienst] ${(e as Error).message}`)).finally(() => pending.delete(p)); },
   };
   // Aanbod uit het beheer gaat voor bundles.json; de eerste eigenaar uit BROKER_OWNER_EMAIL.
@@ -246,7 +249,7 @@ export async function createBroker(cfg: BrokerConfig, deps: { apis?: Apis; mail?
   const freeAvailable = async (domain: string, label: string) => {
     if (db.prepare("SELECT 1 FROM orders WHERE domain = ? AND status NOT IN ('awaiting_payment','failed')").get(domain)) return false;
     if (ctx.apis.adres) return (await ctx.apis.adres.check(label)).vrij;
-    return !(await ctx.apis.desec.getZone(domain));
+    return !(await ctx.apis.desec.bestaat(domain));
   };
   /** Met de adressendienst maar zonder zone (dienst onbereikbaar) en een naam zonder punt: dan liever eerlijk melden. */
   const adresDown = (raw: unknown, z: string | null) => !!ctx.apis.adres && !z && !normDomain(raw).includes(".");
@@ -542,58 +545,18 @@ export async function createBroker(cfg: BrokerConfig, deps: { apis?: Apis; mail?
     return reply.type("text/html; charset=utf-8").header("cache-control", "private, no-store").send(renderInvoiceHtml(readInvoice(ctx, row), taalKlant(req)));
   });
 
-  // ── Mollie ──
+  // ── Mollie: na een storing komen er soms honderden berichten tegelijk. Betalingen gaan voor; klaarzetten (na) heeft zijn eigen rij. ──
+  const betalingen = maxTegelijk(10);
   app.post<{ Body: { id?: string } }>("/v1/mollie/webhook", async (req, reply) => {
     const id = String((req.body as any)?.id ?? "");
-    if (id) ctx.track(handleWebhook(ctx, id));
+    if (id) ctx.track(betalingen(() => leesBetaling(ctx, id)).then((na) => na()));
     return reply.code(200).send("");
   });
 
   betaaldRoute(app, ctx, new RateLimit(60, 60_000));
 
-  // ── DNS-proxy: het cluster praat "deSEC" met zijn eigen token, wij met het echte (of dat van het gratis adres) ──
-  const proxy = async (req: FastifyRequest<{ Params: { zone: string; "*"?: string } }>, reply: FastifyReply) => {
-    const zone = req.params.zone.toLowerCase();
-    const sub = req.params["*"] ?? "";
-    const m = /^Token ([0-9a-f]{64})$/i.exec(req.headers.authorization ?? "");
-    if (!m) return httpError(reply, 403, "Geen geldige DNS-toegang");
-    const o = db.prepare("SELECT * FROM orders WHERE dns_token_hash = ?").get(sha256(m[1].toLowerCase())) as OrderRow | undefined;
-    if (!o || isApart(o) || o.domain !== zone || o.status === "suspended" || zoneVanAnder(db, o)) return httpError(reply, 403, "Deze DNS-toegang hoort niet bij dit domein");
-    const pad = dnsPad(req.method, sub);
-    if (!DOMAIN.test(zone) || pad === null) return httpError(reply, 403, "Dit deel van de DNS-zone is niet toegankelijk");
-    const q = req.url.indexOf("?");
-    const query = q >= 0 ? req.url.slice(q) : "";
-    const body = req.body === undefined || req.method === "GET" || req.method === "HEAD" ? undefined : JSON.stringify(req.body);
-    try {
-      const r = await desecFor(ctx, o).forward(req.method, `/domains/${zone}/${pad}${query}`, body);
-      const text = await r.text();
-      reply.code(r.status);
-      if (r.status === 204 || !text) return reply.send();
-      return reply.type(r.headers.get("content-type") ?? "application/json").send(text);
-    } catch (e) {
-      return httpError(reply, 502, `DNS-dienst niet bereikbaar: ${(e as Error).message}`);
-    }
-  };
-  app.route({ method: ["GET", "PUT", "PATCH", "POST", "DELETE"], url: "/v1/desec/domains/:zone/*", handler: proxy });
-
-  // ── acme-dns (voor Caddy's certificaten): alleen het TXT-record _acme.<domein>, de laatste twee waarden ──
-  app.post<{ Body: { subdomain?: string; txt?: string } }>("/v1/acme-dns/update", async (req, reply) => {
-    const user = String(req.headers["x-api-user"] ?? ""), key = String(req.headers["x-api-key"] ?? "").toLowerCase();
-    const o = /^[0-9a-f]{64}$/.test(key) ? (db.prepare("SELECT * FROM orders WHERE dns_token_hash = ?").get(sha256(key)) as OrderRow | undefined) : undefined;
-    if (!o || isApart(o) || o.id !== user || o.status === "suspended" || zoneVanAnder(db, o)) return httpError(reply, 401, "Geen geldige toegang");
-    const txt = String(req.body?.txt ?? "");
-    if (req.body?.subdomain !== "_acme" || !/^[A-Za-z0-9_-]{43}$/.test(txt)) return httpError(reply, 400, "Ongeldig verzoek");
-    try {
-      const desec = desecFor(ctx, o);
-      const cur = (await desec.getRrset(o.domain, "_acme", "TXT")) as { records?: string[] } | null;
-      const keep = (cur?.records ?? []).filter((r) => r !== `"${txt}"`).slice(-1);
-      await desec.putRrsets(o.domain, [{ subname: "_acme", type: "TXT", ttl: 3600, records: [...keep, `"${txt}"`] }]);
-      return { txt };
-    } catch (e) {
-      return httpError(reply, 502, `DNS-dienst niet bereikbaar: ${(e as Error).message}`);
-    }
-  });
-  app.get("/v1/desec/domains/:zone/", proxy);
+  // ── DNS van klanten, via het account van de Dienst bij deSEC ──
+  registerDnsDoor(app, ctx, httpError);
 
   // ── Serverproxy: servers bij UpCloud en Hetzner op het account van de Dienst, per klant afgeschermd (servers.ts) ──
   registerServerProxy(app, ctx);
@@ -621,13 +584,10 @@ export async function createBroker(cfg: BrokerConfig, deps: { apis?: Apis; mail?
     if (fs.existsSync(WEB_FONTS)) await app.register(fastifyStatic, { root: WEB_FONTS, prefix: "/beheer/fonts/", decorateReply: false });
   }
 
-  // ── Achtergrond ──
+  // ── Achtergrond: los van elkaar, zodat een aanbieder die niet antwoordt alleen zijn eigen deel ophoudt ──
   const timers: NodeJS.Timeout[] = [];
-  let looping = false;
-  const loop = async () => {
-    if (looping) return;
-    looping = true;
-    try {
+  const loop = losseRonden({
+    async betalingen() {
       // Gemiste webhook (bijv. Mollie kon ons even niet bereiken)? Open eerste betalingen af en toe zelf nakijken.
       const now = Date.now();
       const open = db.prepare("SELECT id, mollie_payment_id FROM orders WHERE status = 'awaiting_payment' AND mollie_payment_id IS NOT NULL AND created_at BETWEEN ? AND ? AND next_attempt_at <= ?")
@@ -637,16 +597,18 @@ export async function createBroker(cfg: BrokerConfig, deps: { apis?: Apis; mail?
         await handleWebhook(ctx, o.mollie_payment_id).catch((e) => event(db, o.id, "payment-poll-error", (e as Error).message));
       }
       const noSub = db.prepare("SELECT id FROM orders WHERE paid_at IS NOT NULL AND mollie_subscription_id IS NULL AND status NOT IN ('cancelled','awaiting_payment')").all() as { id: string }[];
-      for (const { id } of noSub) await ensureSubscription(ctx, id).catch((e) => event(db, id, "subscription-error", (e as Error).message));
-      await herroepingenBij(ctx).catch((e) => console.error(`[dienst] herroepingen: ${(e as Error).message}`));
-      await nazorg(ctx).catch((e) => console.error(`[dienst] nazorg: ${(e as Error).message}`));
-      await wachtlijstBij(ctx).catch((e) => console.error(`[dienst] wachtlijst: ${(e as Error).message}`));
-      if (cfg.mollie.apiKey) await bewaakIncasso(ctx).catch((e) => console.error(`[dienst] incasso: ${(e as Error).message}`));
-      await voerDoor(ctx).catch((e) => console.error(`[dienst] prijs: ${(e as Error).message}`));
-      await provisionDue(ctx);
-      await checkHealth(ctx).catch((e) => console.error(`[dienst] gezondheid: ${(e as Error).message}`));
-    } finally { looping = false; }
-  };
+      for (const { id } of noSub) await withLock(id, () => ensureSubscription(ctx, id)).catch((e) => event(db, id, "subscription-error", (e as Error).message));
+    },
+    herroepingen: () => herroepingenBij(ctx),
+    nazorg: () => nazorg(ctx),
+    post: () => stuurPost(ctx),
+    wachtlijst: () => wachtlijstBij(ctx),
+    async incasso() { if (cfg.mollie.apiKey) await bewaakIncasso(ctx); },
+    prijs: () => voerDoor(ctx),
+    klaarzetten: () => provisionDue(ctx),
+    gezondheid: () => checkHealth(ctx),
+  });
+  const bewaker = losseRonden({ bewaker: () => runGuard(ctx) });
 
   return {
     app, ctx, backup,
@@ -658,7 +620,7 @@ export async function createBroker(cfg: BrokerConfig, deps: { apis?: Apis; mail?
       lijst();
       timers.push(setInterval(lijst, 3_600_000));
       timers.push(setInterval(() => ctx.track(loop()), cfg.loopMs));
-      timers.push(setInterval(() => ctx.track(runGuard(ctx)), cfg.guardMs));
+      timers.push(setInterval(() => ctx.track(bewaker()), cfg.guardMs));
       ctx.track(loop());
       backup?.start();
     },
