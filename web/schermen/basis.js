@@ -26,6 +26,7 @@ export async function api(path, opts = {}) {
   if (method !== "GET") headers.set("X-Omgeving", features.omgevingen.open()?.id ?? 0); // iets nieuws hoort in wat er open staat, ook als het pas later aankomt
   const res = await fetch(features.omgevingen.pad(features.postvakken.pad(path), method), { ...opts, headers, body }).catch((e) => { if (e.name !== "AbortError") misluktVerzoek(method, path, e); throw e; });
   if (res.status === 401 && !path.startsWith("/api/login")) { pendingRequests.clear(); if (!(await isAfgesloten(res))) showLogin(); throw Object.assign(new Error("Niet ingelogd"), { status: 401 }); }
+  if (res.headers.has("X-Eigen-Bewaard")) features.verversen.bewaard();
   const data = res.headers.get("content-type")?.includes("json") ? await res.json() : await res.text();
   if (fingerprint && (res.ok || res.status < 500 && !data?.uncertain)) pendingRequests.delete(fingerprint);
   if (data?.tweedeStap && res.status === 403 && booted) location.reload(); // het uitstel is voorbij terwijl de app openstond

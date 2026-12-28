@@ -200,7 +200,8 @@ async function ophalen(request, event, c) {
     if (zoekt) { const uit = await zoekHier(request, c).catch((e) => console.error("zoeken op dit toestel:", e)); if (uit) event.waitUntil(zetWeg(true)); return uit; }
     const mappen = path === "/api/bestanden" && allowed(path, c) ? await uitVoorraad(request, c) : null; // de map zelf gaat voor de lijst met wat je offline bewaarde
     const oud = mappen ?? await keptResponse(request, c) ?? (allowed(path, c) ? await uitVoorraad(request, c) : null);
-    if (oud) event.waitUntil(zetWeg(true)); return oud && gelezen(request, oud, c);
+    if (!oud) return null; event.waitUntil(zetWeg(true)); const r = await gelezen(request, oud, c); if (!vanCloud(r)) return r;
+    const headers = new Headers(r.headers); headers.set("X-Eigen-Bewaard", "1"); return new Response(r.body, { status: r.status, headers }); // de app haalt het straks nog eens op (verversen.js)
   };
   try {
     if (!allowed(path, c) && !zoekt) {

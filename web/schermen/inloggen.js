@@ -74,7 +74,7 @@ export async function boot() {
   $$("[data-owner]").forEach((el) => (el.hidden = !isOwner()));
   $("#logout").title = `Uitloggen (${me.address})`;
   if (booted) { location.reload(); return; } // andere gebruiker: alles opnieuw laden
-  booted = true;
+  booted = true; features.verversen.begin();
   await Promise.all([features.postvakken.load(), features.omgevingen.laad()]); features.postvakken.teken();
   if (isOwner()) api("/api/cluster/status").then((c) => { if (c.enabled) $('[data-tab="nodes"]').hidden = false; }).catch(() => {});
   switchTab(location.hash.slice(1) || (linking && canOpenApp ? "instellingen/telefoon" : features.indeling.start()));
