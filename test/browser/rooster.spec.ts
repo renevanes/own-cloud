@@ -47,7 +47,7 @@ test("rooster: plannen op de computer, delen, en op de telefoon zien en laten ov
 
   // Tim neemt de dienst van Sanne; de eigenaar keurt het goed.
   const t = await telefoon("tim"); await t.goto("/#deel/rooster"); await t.reload(); const zijn = t.locator("[data-deel=rooster]"); await expect(zijn.locator("[data-neem]")).toHaveCount(2); await zijn.locator("[data-neem]").first().click(); await expect(zijn.locator("[data-tochniet]")).toHaveCount(1);
-  await page.bringToFront(); await expect(vak.locator(".ro-nu")).toBeVisible({ timeout: 15_000 }); /* net zelf getikt: dan ververst het scherm pas bij de volgende ronde */ await vak.locator(".ro-nu").click(); await expect(dlg).toContainText("Tim wil de dienst van Sanne <b> overnemen"); await beeld(page, "aandacht"); await dlg.locator("[data-ja]").click(); await expect(dlg).toBeHidden(); await expect(vak.locator(".ro-nu")).toHaveCount(0); await expect(raster.locator("tbody tr", { hasText: "Tim" }).locator(".ro-dienst")).toHaveCount(3);
+  await page.bringToFront(); await expect(vak.locator(".ro-nu")).toBeVisible({ timeout: 15_000 }); await vak.locator(".ro-nu").click(); await expect(dlg).toContainText("Tim wil de dienst van Sanne <b> overnemen"); await beeld(page, "aandacht"); await dlg.locator("[data-ja]").click(); await expect(dlg).toBeHidden(); await expect(vak.locator(".ro-nu")).toHaveCount(0); await expect(raster.locator("tbody tr", { hasText: "Tim" }).locator(".ro-dienst")).toHaveCount(3);
   await t.bringToFront(); await expect(zijn.locator("[data-mijn]")).toHaveCount(3);
 
   // De volgende week in één keer, de uren van de maand, en de regels.
