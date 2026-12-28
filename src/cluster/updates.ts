@@ -33,7 +33,7 @@ import { place } from "./places.js";
 import { eigenSlot, hostLevel } from "./hostlevel.js";
 import { bereikbaar, gemaakt, kostPerKeer, plekVoor, vraagExtra, type Extra } from "./extraserver.js";
 import { besluit, loopt, type Keuze, type Proef } from "./proef.js";
-import { bijhalen, noteer, type Achter, type Fase } from "./voortgang.js";
+import { bijhalen, noteer, type Achter, type Fase } from "./updateverloop.js";
 import { rpc } from "./transport.js";
 import { sluitAlles, SLOTEN_FEATURE } from "../sloten.js";
 import { erbij, gedraaid, keuzes, magVersie, slotOveral, DRINGEND_LABEL, TERUG_LABEL, terugWacht, WACHT_MS } from "./vorige.js";
@@ -544,7 +544,7 @@ async function proefMislukt(svc: ClusterService, p: S, s: S, proef: Proef, job?:
   return { state: { ...s, proef: { ...proef, klaar: Date.now() } }, fail: `proefdraaien gestopt: ${waarom}` };
 }
 
-/** Eén stap van de update. Begint er iets nieuws, dan komt dat in de stand te staan (voortgang.ts). */
+/** Eén stap van de update. Begint er iets nieuws, dan komt dat in de stand te staan (updateverloop.ts). */
 export async function updateStep(svc: ClusterService, p: S, s: S, job?: { id: string }): Promise<{ state?: S; done?: boolean; fail?: string } | void> {
   const r = await stap(svc, p, s, job);
   return r?.state ? { ...r, state: noteer(s.verloop && !r.state.verloop ? { ...r.state, verloop: s.verloop } : r.state) } : r;
