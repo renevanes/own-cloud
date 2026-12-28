@@ -1,0 +1,5 @@
+Je back-up wordt nu op vier manieren getest: is alles er, is alles nog heel, krijg je je cloud terug, en kan dat ook zonder je eigen servers. Bij Back-uptests zie je per vraag wanneer dat voor het laatst bewezen is, en kies je zelf hoe vaak
+Je cloud kijkt nu elke dag na of alles op elke opslagplaats staat, en haalt elke dag een deel op om te zien of het nog heel is. Mist er iets of is er iets stuk, dan zet hij het meteen opnieuw neer
+De volledige proef gaat elke maand om de beurt langs je opslagplaatsen. Een nieuwe opslagplaats komt meteen aan de beurt
+Een opslagplaats weghalen kan pas als je cloud bewezen terug te halen is uit een die blijft
+Een update hoeft nooit te wachten op een back-uptest

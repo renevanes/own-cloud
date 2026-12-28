@@ -9,13 +9,14 @@ const tmp = fs.mkdtempSync(path.join(os.tmpdir(), "eigen-backuptests-"));
 Object.assign(process.env, { DATA_DIR: path.join(tmp, "data"), MAIL_DOMAINS: "tests.test", MAIL_FROM: "owner@tests.test" });
 const { buildApp } = await import("../src/server.js"), { setPassword, createToken } = await import("../src/auth.js"), { db } = await import("../src/db.js");
 const { bewaarBuitentest } = await import("../src/cluster/buitentest.js"), { laatstGelukt } = await import("../src/cluster/testuitslag.js"), { setSetting } = await import("../src/db.js");
-const { setClusterService } = await import("../src/cluster/routes.js"), { testNodig, volgendeTest } = await import("../src/cluster/proefritme.js");
+const { kenmerk } = await import("../src/cluster/stores.js"), { setClusterService } = await import("../src/cluster/routes.js"), { beurt } = await import("../src/cluster/backupdoelen.js");
 const DAG = 864e5, NU = Date.now();
 const winkel = (name: string, region: string, country: string) => ({ name, type: "s3", purpose: "backup", region, country });
 const svc: any = {
-  db, self: { id: "n-1" }, stores: [], storeProgress: new Map(), nodes: () => [], policy: () => ({ drillEveryDays: 7 }), raft: { isLeader: () => true, status: () => ({ leaderId: "n-1" }), peers: new Map() }, getSetting: () => undefined,
+  db, self: { id: "n-1" }, stores: [], timers: {}, storeProgress: new Map(), nodes: () => [], policy: () => ({ drillEveryDays: 7 }), raft: { isLeader: () => true, status: () => ({ leaderId: "n-1" }), peers: new Map() }, getSetting: () => undefined,
   cfg: { dns: [], providers: {}, stores: [winkel("scaleway-nl-ams", "nl-ams", "NL"), winkel("scaleway-fr-par", "fr-par", "FR")] },
 };
+svc.stores = svc.cfg.stores.map((config: any) => ({ name: config.name, config }));
 let app: Awaited<ReturnType<typeof buildApp>>, owner = "", sanne = "";
 const haal = async (url = "/api/backuptests", token = owner) => { const r = await app.inject({ url, headers: { authorization: `Bearer ${token}` } }); return { code: r.statusCode, json: r.json() }; };
 const blobs = (o = {}) => ({ total: 120, checked: 120, bytes: 5e9, missing: 0, damaged: 0, archief: 0, failures: [], ...o });
@@ -42,11 +43,11 @@ test("de laatste test: per plek met een gewone naam, ook uit een uitslag van een
   const { json } = await haal(), [a, b] = json.tests[0].plekken;
   assert.deepEqual([a.naam, a.land, a.ok, a.goed, a.totaal, a.duur, a.reden], ["Amsterdam · Scaleway", "NL", true, 120, 120, 60_000, null]);
   assert.deepEqual(a.inhoud, { mails: 76, afspraken: 5, fotos: 40, bestanden: 3 });
-  assert.deepEqual([b.naam, b.land, b.weg, b.archief, b.inhoud.bestanden], ["weg-ermee", null, true, 2, 4], "een opslag die er niet meer is houdt zijn oude naam"); assert.deepEqual(json.laatste, json.tests[0]);
-  assert.deepEqual([json.elkeDagen, json.aantal, json.mislukt, json.bezig, json.volgende], [7, 1, 0, null, NU + 5 * DAG]);
+  assert.deepEqual([b.naam, b.land, b.weg, b.archief, b.inhoud.bestanden], ["weg-ermee", null, true, 2, 4], "een opslag die er niet meer is houdt zijn oude naam");
+  assert.deepEqual([json.aantal, json.mislukt, json.bezig], [1, 0, null]);
 });
 
-test("mislukt: de reden in een vast woord, en na een uur opnieuw", async () => {
+test("mislukt: de reden in een vast woord", async () => {
   zet(NU - 9 * DAG, true, null);
   zet(NU - DAG, false, [
     { store: "scaleway-nl-ams", ok: false, detail: "seq 9, …", durationMs: 5, blobs: blobs({ checked: 117, missing: 2, damaged: 1 }) },
@@ -56,11 +57,11 @@ test("mislukt: de reden in een vast woord, en na een uur opnieuw", async () => {
   const { json } = await haal(), t = json.tests[0];
   assert.deepEqual(t.plekken.map((p: any) => p.reden), ["bestanden", "achter", "leeg", "anders"]); assert.deepEqual([t.plekken[0].mist, t.plekken[0].stuk], [2, 1]);
   assert.deepEqual(t.plekken.map((p: any) => p.melding), [null, null, null, "socket hang up"]);
-  assert.deepEqual([json.aantal, json.mislukt, json.volgende], [2, 1, NU - DAG + 3600e3]); assert.deepEqual(json.tests[1], { id: json.tests[1].id, at: NU - 9 * DAG, uit: "goed", buiten: false, verslag: null, plekken: [] });
+  assert.deepEqual([json.aantal, json.mislukt], [2, 1]); assert.deepEqual(json.tests[1], { id: json.tests[1].id, at: NU - 9 * DAG, uit: "goed", buiten: false, verslag: null, toen: null, plekken: [] });
 });
 
 test("nog nooit getest, en een test die nu loopt", async () => {
-  assert.deepEqual((await haal()).json, { cluster: true, elkeDagen: 7, aantal: 0, mislukt: 0, leeg: 0, bezig: null, laatste: null, volgende: null, gevuld: false, tests: [] });
+  const { doelen, ...leeg } = (await haal()).json; assert.deepEqual(leeg, { cluster: true, aantal: 0, mislukt: 0, leeg: 0, bezig: null, gevuld: false, tests: [] }); assert.deepEqual(doelen.map((d: any) => [d.id, d.stand]), [["compleet", "nooit"], ["heel", "nooit"], ["terug", "nooit"], ["ramp", "nooit"]]);
   db.prepare("INSERT INTO cluster_jobs (id, type, status, created, updated) VALUES ('d', 'drill', 'pending', ?, ?)").run(NU, NU);
   const plek = [{ naam: "Amsterdam · Scaleway", land: "NL" }, { naam: "Parijs · Scaleway", land: "FR" }], bezig = async () => (await haal()).json.bezig;
   assert.deepEqual(await bezig(), { sinds: NU, wacht: null, plekken: plek.map((p) => ({ ...p, stand: "straks" })) });
@@ -72,34 +73,34 @@ test("nog nooit getest, en een test die nu loopt", async () => {
   setSetting("druk_pauze", JSON.stringify({ backuptest: { van: NU, tot: 0 } })); assert.deepEqual((await bezig()).wacht, { om: "stil", tot: 0 }); setSetting("druk_rem", "{}"); setSetting("druk_pauze", "{}");
 });
 
-test("een lege test telt niet als gelukt, ook niet uit een oudere versie; hij komt terug zodra er iets in je cloud staat", async () => {
+test("een lege test telt niet als gelukt, ook niet uit een oudere versie", async () => {
   const oud = (detail: string, o = {}) => [{ store: "upcloud-europe-2", ok: true, seq: 1, lastTs: NU, durationMs: 9, blobs: blobs({ total: 0, checked: 0 }), detail, ...o }];
   zet(NU - 6 * DAG, true, oud("seq 1, 0 mails, 0 afspraken, 0 foto's, 0/0 bestanden gecontroleerd; 0 ontbreken, 0 beschadigd"));
-  const { json } = await haal(), [p] = json.laatste.plekken;
-  assert.deepEqual([json.laatste.uit, json.leeg, json.mislukt, json.volgende, json.gevuld], ["leeg", 1, 0, NU - 5 * DAG, false]);
+  const { json } = await haal(), [p] = json.tests[0].plekken;
+  assert.deepEqual([json.tests[0].uit, json.leeg, json.mislukt, json.gevuld], ["leeg", 1, 0, false]);
   assert.deepEqual([p.naam, p.land, p.weg, p.leeg, p.ok, p.reden], ["Frankfurt · UpCloud", "DE", true, true, true, null], "uit de oude naam is te halen waar hij stond");
-  assert.equal(laatstGelukt(db), null); assert.equal(testNodig(db, 7), false, "er is nog steeds niets te testen");
-  const taak = db.prepare("INSERT INTO user_notes (user_id, title, body, created, updated) VALUES (1, 'x', '', 1, 1)").run().lastInsertRowid; assert.equal(testNodig(db, 7), true); assert.equal((await haal()).json.gevuld, true);
+  assert.equal(laatstGelukt(db), null); assert.equal(beurt(svc), null, "er is nog steeds niets te testen");
+  const taak = db.prepare("INSERT INTO user_notes (user_id, title, body, created, updated) VALUES (1, 'x', '', 1, 1)").run().lastInsertRowid; assert.equal((await haal()).json.gevuld, true);
   db.prepare("DELETE FROM user_notes WHERE id = ?").run(taak);
   // Wel iets erin, of iets van daarna.
-  for (const d of ["seq 1, 0 mails, 0 afspraken, 0 foto's, 3 in Bestanden, 0/0", "seq 1, 10 mails, 0 afspraken, 0 foto's, 0 in Bestanden, 0/0"]) { zet(NU - 5 * DAG, true, oud(d)); assert.equal((await haal()).json.laatste.uit, "goed", d); }
-  zet(NU - 4 * DAG, "leeg", oud("", { leeg: true })); assert.equal((await haal()).json.laatste.uit, "leeg");
+  for (const d of ["seq 1, 0 mails, 0 afspraken, 0 foto's, 3 in Bestanden, 0/0", "seq 1, 10 mails, 0 afspraken, 0 foto's, 0 in Bestanden, 0/0"]) { zet(NU - 5 * DAG, true, oud(d)); assert.equal((await haal()).json.tests[0].uit, "goed", d); }
+  zet(NU - 4 * DAG, "leeg", oud("", { leeg: true })); assert.equal((await haal()).json.tests[0].uit, "leeg");
   zet(NU - 3 * DAG, false, [{ store: "scaleway-nl-ams", ok: false, detail: "leeg, terwijl er wel gegevens in je cloud staan", durationMs: 5 }]);
-  const na = (await haal()).json; assert.deepEqual([na.laatste.uit, na.laatste.plekken[0].reden, na.aantal, na.leeg, na.mislukt], ["mis", "niets", 5, 2, 1]);
+  const na = (await haal()).json; assert.deepEqual([na.tests[0].uit, na.tests[0].plekken[0].reden, na.aantal, na.leeg, na.mislukt], ["mis", "niets", 5, 2, 1]);
 });
 
 test("een test van buiten je cloud staat op zijn eigen tijd in de lijst, één keer, en telt niet voor het ritme", async () => {
   const u = { run: 77, opslag: "scaleway-fr-par", ok: true, stap: "klaar" as const, begin: NU - 3 * DAG - 6e5, eind: NU - 3 * DAG, tot: NU - 3 * DAG - 9e5, totaal: 120, mist: 0, stuk: 0, bytes: 5e9 };
   for (let i = 25; i > 0; i--) zet(NU - i * DAG + 1000, true, null);
-  const was = volgendeTest(db, 7); for (let i = 0; i < 2; i++) assert.equal(bewaarBuitentest(svc, u, "iemand/cloud"), null);
+  for (let i = 0; i < 2; i++) assert.equal(bewaarBuitentest(svc, u, "iemand/cloud"), null);
   const een = (await haal()).json, t = een.tests.find((x: any) => x.buiten);
-  assert.equal(een.aantal, 26); assert.equal(een.laatste.buiten, false); assert.equal(volgendeTest(db, 7), was); assert.equal(laatstGelukt(db), NU - DAG + 1000);
+  assert.equal(een.aantal, 26); assert.equal(laatstGelukt(db), NU - DAG + 1000);
   assert.deepEqual([t.at, t.uit, t.verslag, t.plekken[0].naam, t.plekken[0].goed, t.plekken[0].inhoud, t.plekken[0].duur], [NU - 3 * DAG, "goed", "https://github.com/iemand/cloud/actions/runs/77", "Parijs · Scaleway", 120, null, 6e5]);
   const alle = [...een.tests, ...(await haal(`/api/backuptests?voor=${een.tests.at(-1).id}`)).json.tests].map((x: any) => x.at);
   assert.equal(alle.length, 26); assert.deepEqual(alle, [...alle].sort((a, b) => b - a), "zonder gat of dubbele, op tijd");
   // Wat niet kan kloppen, komt er niet in. Mislukt en achter wel.
   assert.match(bewaarBuitentest(svc, { ...u, run: 78, mist: 1 }, "a/b")!, /spreekt zichzelf tegen/); assert.match(bewaarBuitentest(svc, { ...u, run: 78, eind: Date.now() + DAG }, "a/b")!, /tijden/);
-  assert.equal(bewaarBuitentest(svc, { ...u, run: 79, ok: false, stap: "achter", eind: NU }, "a/b"), null); const mis = (await haal()).json; assert.deepEqual([mis.tests[0].uit, mis.tests[0].plekken[0].reden, mis.mislukt, mis.laatste.uit], ["mis", "achter", 1, "goed"]);
+  assert.equal(bewaarBuitentest(svc, { ...u, run: 79, ok: false, stap: "achter", eind: NU }, "a/b"), null); const mis = (await haal()).json; assert.deepEqual([mis.tests[0].uit, mis.tests[0].plekken[0].reden, mis.mislukt], ["mis", "achter", 1]);
 });
 
 test("een lange geschiedenis komt in stukken, zonder gat of dubbele", async () => {
@@ -109,18 +110,29 @@ test("een lange geschiedenis komt in stukken, zonder gat of dubbele", async () =
   assert.deepEqual(alle, Array.from({ length: 45 }, (_, i) => NU - (i + 1) * DAG)); assert.equal((await haal(voor.replace(/^/, "/api/backuptests"))).json.tests.length, 0);
 });
 
-test("na elke mislukte test op rij wacht je cloud langer, tot het gewone ritme", async () => {
-  const UUR = 3600e3; let at = NU - 60 * DAG; zet(at, true, null); assert.equal(volgendeTest(db, 7), at + 7 * DAG);
-  // Hij begint precies als hij aan de beurt is, en niet eerder; zo spelen we de vaste ronde na.
-  const wacht = (dagen: number) => { const v = volgendeTest(db, dagen)!; assert.deepEqual([testNodig(db, dagen, v - 1), testNodig(db, dagen, v)], [false, true]); return (v - at) / UUR; };
-  const rij: number[] = []; for (let i = 0; i < 6; i++) { at = volgendeTest(db, 7)!; zet(at, false, null); rij.push(wacht(7)); }
-  assert.deepEqual(rij, [1, 6, 24, 72, 168, 168]);
-  assert.equal(wacht(3), 72, "nooit langer dan tussen gewone tests"); assert.equal(wacht(14), 336); assert.equal((await haal()).json.volgende, at + 7 * DAG);
-  // Lukt hij weer, dan begint het opnieuw.
-  at += DAG; zet(at, true, null); assert.equal(wacht(7), 168); at += DAG; zet(at, false, null); assert.equal(wacht(7), 1); assert.equal(wacht(1), 1);
-});
-
-test("nog nooit getest: meteen, maar nooit twee tegelijk", () => {
-  assert.equal(testNodig(db, 7), true); db.prepare("INSERT INTO cluster_jobs (id, type, status, created, updated) VALUES ('d', 'drill', 'running', ?, ?)").run(NU, NU); assert.equal(testNodig(db, 7), false);
-  db.prepare("UPDATE cluster_jobs SET status = 'failed'").run(); zet(Date.now(), false, null); assert.equal(testNodig(db, 7), false, "net mislukt: eerst een uur wachten");
+test("de vier doelen: stand per plek, zelf kiezen hoe vaak, en de eerdere keren in stukken", async () => {
+  const vraag = async (method: "GET" | "PATCH" | "POST", url: string, payload?: object, token = owner) => { const r = await app.inject({ method, url, payload, headers: { authorization: `Bearer ${token}` } }); return { code: r.statusCode, json: r.json() }; };
+  const inst = new Map<string, string>(); svc.getSetting = (k: string) => inst.get(k); svc.setSettingRaw = (k: string, v: string) => inst.set(k, v); svc.toCheck = new Set(); svc.event = () => {};
+  const licht = (kind: string, at: number, rijen: object[]) => db.prepare("INSERT INTO cluster_events (ts, level, kind, message, data) VALUES (?, ?, ?, 'x', ?)").run(at, rijen.every((r: any) => r.stand === "goed") ? "info" : rijen.some((r: any) => r.stand === "mis") ? "error" : "warn", kind, JSON.stringify(rijen));
+  const toen = { versie: "1.280", servers: 2, opslag: 2 }, rij = (i: number, o = {}) => ({ store: svc.stores[i].name, kenmerk: kenmerk(svc.stores[i].config), ok: true, stand: "goed", durationMs: 900, totaal: 120, mist: 0, stuk: 0, toen, ...o });
+  const doel = async (id: string) => (await haal()).json.doelen.find((d: any) => d.id === id);
+  for (let i = 12; i > 0; i--) licht("proef.compleet", NU - i * DAG, [rij(0), rij(1)]);
+  licht("proef.compleet", NU, [rij(0), rij(1, { ok: false, stand: "mis", mist: 3 })]);
+  let c = await doel("compleet"); assert.deepEqual([c.stand, c.gelukt, c.dagen, c.eigen, c.volgende], ["mis", NU - DAG, 1, false, NU + 3600e3]);
+  assert.deepEqual(c.plekken.map((p: any) => [p.naam, p.land, p.stand, p.mist]), [["Amsterdam · Scaleway", "NL", "goed", 0], ["Parijs · Scaleway", "FR", "mis", 3]]);
+  // Hoe vaak: alleen wat te kiezen is, en leeg is weer volgens het profiel.
+  assert.equal((await vraag("PATCH", "/api/backuptests/compleet", { dagen: 5 })).code, 400); assert.equal((await vraag("PATCH", "/api/backuptests/compleet", { dagen: 7 }, sanne)).code, 403);
+  assert.equal((await vraag("PATCH", "/api/backuptests/compleet", { dagen: 7 })).code, 200); c = await doel("compleet"); assert.deepEqual([c.dagen, c.standaard, c.eigen], [7, 1, true]);
+  await vraag("PATCH", "/api/backuptests/compleet", { dagen: null }); assert.equal((await doel("compleet")).eigen, false);
+  // Eerdere keren, tien per keer.
+  const een = (await vraag("GET", "/api/backuptests/compleet")).json; assert.deepEqual([een.aantal, een.tests.length, een.tests[0].stand, een.tests[0].toen], [13, 10, "mis", toen]);
+  const twee = (await vraag("GET", `/api/backuptests/compleet?voor=${een.tests.at(-1).id}`)).json; assert.equal(twee.tests.length, 3); assert.equal(twee.tests.at(-1).at, NU - 12 * DAG);
+  assert.equal((await vraag("GET", "/api/backuptests/compleet", undefined, sanne)).code, 403); assert.equal((await vraag("GET", "/api/backuptests/terug")).code, 400);
+  // Een volledige proef: om de beurt, en "Nu testen" neemt wie er aan de beurt is. De oefening buiten je cloud start je hier niet.
+  const zetJan = () => db.prepare("INSERT OR IGNORE INTO contacts (id, user_id, name, vcard, revision, updated) VALUES ('doel', 1, 'Jan', 'BEGIN:VCARD', 1, 1)").run(); zetJan();
+  licht("proef.compleet", NU + 1, [rij(0), rij(1)]); zet(NU - 3 * DAG, true, [{ ...rij(0), blobs: blobs() }]);
+  let t = await doel("terug"); assert.deepEqual([t.stand, t.plek, t.volgende], ["deels", "Parijs · Scaleway", 0]); assert.deepEqual(t.plekken.map((p: any) => p.stand), ["goed", null]);
+  assert.equal((await vraag("POST", "/api/backuptests/terug/nu")).code, 200); assert.deepEqual(db.prepare("SELECT params FROM cluster_jobs WHERE type = 'drill'").pluck().all().map((p) => JSON.parse(p as string)), [{ stores: ["scaleway-fr-par"] }]);
+  t = await doel("terug"); assert.ok(t.bezig); assert.equal((await vraag("POST", "/api/backuptests/terug/nu")).code, 200); assert.equal((await vraag("POST", "/api/backuptests/ramp/nu")).code, 400);
+  db.exec("DELETE FROM cluster_jobs; DELETE FROM contacts WHERE id = 'doel'");
 });

@@ -1,0 +1,6 @@
+{
+ "Er is nog geen back-up gekoppeld.": "No backup is connected yet.",
+ "Kies een van de mogelijkheden.": "Choose one of the options.",
+ "Je cloud is al met een back-uptest of een update bezig. Probeer het straks nog eens.": "Your cloud is already busy with a restore test or an update. Try again later.",
+ "Deze cloud draait op één losse server. Daar zijn geen back-uptests.": "This cloud runs on a single server. There are no restore tests there."
+}
