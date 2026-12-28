@@ -277,7 +277,7 @@ function hubOf(c: AdminConfig, a: AanbiederState) {
 /** Voorstel voor de gedeelde zone: een stukje van het domein van je Dienst, zodat je niets hoeft te kopen (dienst.x.nl → eigen.x.nl). */
 function defaultAdressenZone(a: AanbiederState) {
   const zone = defaultZone(hostOf(a.url));
-  return zone && !zone.endsWith("dedyn.io") ? `eigen.${zone}` : null;
+  return zone && !zone.endsWith(".dedyn.io") ? `eigen.${zone}` : null;
 }
 /** Standaardhost van de adressendienst: dienst.x.nl → adressen.x.nl, anders adressen.<domein van je cloud>. */
 export function defaultAdressenHost(c: AdminConfig, a: AanbiederState) {
