@@ -23,7 +23,7 @@ test("een thema kiezen: meteen te zien, na opnieuw openen, op een ander toestel 
   await expect(page.locator("[data-kies]")).toHaveCount(9); await expect(page.locator("[data-kies=standaard]")).toHaveAttribute("aria-pressed", "true"); expect(await waarde(page, "--accent")).toBe(GROEN);
   await foto(page, "thema-begin"); await kies(page, "zee"); expect(await waarde(page, "--accent")).toBe(ZEE); await foto(page, "thema-zee");
   // Bij het openen staat de kleur er al voordat de app geladen is: het inlogscherm en de kleur van de balk doen ook mee.
-  await page.route("**/app.js", (r) => r.abort()); await page.reload(); expect(await waarde(page, "--accent")).toBe(ZEE); await expect(page.locator("meta[name=theme-color]")).toHaveAttribute("content", await waarde(page, "--bg")); await page.unroute("**/app.js");
+  await page.context().route("**/app.js", (r) => r.abort()); await page.reload(); expect(await waarde(page, "--accent")).toBe(ZEE); await expect(page.locator("meta[name=theme-color]")).toHaveAttribute("content", await waarde(page, "--bg")); await page.context().unroute("**/app.js");
   await page.goto("/kluis/"); expect(await waarde(page, "--accent")).toBe(ZEE);
   const ander = await browser.newContext({ baseURL, viewport: { width: 1280, height: 800 }, colorScheme: "light" }), pc = await ander.newPage();
   await openOp(pc, "instellingen/thema"); await expect(pc.locator("[data-kies=zee]")).toHaveAttribute("aria-pressed", "true"); expect(await waarde(pc, "--accent")).toBe(ZEE); await foto(pc, "thema-computer"); await ander.close();
@@ -55,7 +55,7 @@ test("zelf aanpassen, alleen op dit apparaat, en terug naar standaard", async ({
 
 test("lukt bewaren niet, dan staat het oude thema er weer", async ({ page }) => {
   await openOp(page, "instellingen/thema"); await kies(page, "bes"); const oud = await waarde(page, "--accent");
-  await page.route("**/api/settings/thema", (r) => r.fulfill({ status: 500, json: { error: "Het lukt nu niet" } }));
+  await page.context().route("**/api/settings/thema", (r) => r.fulfill({ status: 500, json: { error: "Het lukt nu niet" } }));
   await page.locator("[data-kies=inkt]").click(); await expect(page.getByText("Het lukt nu niet")).toBeVisible(); await expect(page.locator("[data-kies=bes]")).toHaveAttribute("aria-pressed", "true"); expect(await waarde(page, "--accent")).toBe(oud);
 });
 

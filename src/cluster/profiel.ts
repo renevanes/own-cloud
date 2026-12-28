@@ -14,7 +14,7 @@
  * Opslag en back-ups verhuizen nooit. Wat wel meteen met het profiel meegaat, is hoe snel bestanden die je niet opent goedkoper
  * bewaard worden (lagen.ts en verdelen.ts).
  *
- * Instellingen: plaats_voorkeur, plaats_aanbieders (aanbiederkeuze.ts), plaats_werk (lopend of laatste), plaats_vooraf (aangekondigd), plaats_gemeld, plaats_niet,
+ * Instellingen: plaats_voorkeur, plaats_aanbieders (aanbiederkeuze.ts), plaats_toets en aanbieders_oordeel (toets/), plaats_werk (lopend of laatste), plaats_vooraf (aangekondigd), plaats_gemeld, plaats_niet,
  * plaats_los (losgekoppelde back-ups, om ze terug te kunnen zetten), plaats_basis (geheugen van vóór een keuze voor een snellere server).
  */
 import fs from "node:fs";
@@ -28,7 +28,6 @@ import { totaalBudget } from "../kosten.js";
 import { meld } from "../meldingen/index.js";
 import { registreerSoort } from "../meldingen/soorten.js";
 import { OWNER_ID } from "../users.js";
-import { isZelf } from "./aanbiedereigen.js";
 import { AANBIEDERS_INST, KEUZES, leesKeuzes, magOpslag, magServers, UITGESLOTEN, type Keuze, type Keuzes } from "./aanbiederkeuze.js";
 import { adapters, getAdapter, opslagIds } from "./adapters.js";
 import { adresDomein, adresStand, adresVanzelf, inDns, type AdresStand } from "./adreshand.js";
@@ -45,6 +44,10 @@ import { aanbieder } from "./lagen.js";
 import { TOON, lijst, prijsBij, prijsStand, serverPrijs } from "./prijzen.js";
 import type { ClusterService } from "./service.js";
 import { makeStore, type StoreConfig } from "./stores.js";
+import { achterstand, eisenVan, gemist, KIESBAAR, namen, schoon, standaardEisen, WEGINGEN } from "./toets/eisen.js";
+import { CRITERIUM } from "./toets/criteria.js";
+import { ooitZwakker } from "./toets/log.js";
+import { klasseVoor, toetsKeuze, uitkomsten } from "./toets/score.js";
 import { fetchNodeInfo, maat, nodeInfos, type Maat } from "./updates.js";
 
 registreerSoort({ id: "cloud.plaats", onderdeel: "cloud", naam: "Advies over waar je cloud draait", uitleg: "Er is een betere plek voor je servers, of je cloud gaat verhuizen of is verhuisd.", eigenaar: true,
@@ -95,16 +98,11 @@ const fout = (statusCode: number, tekst: string) => Object.assign(new Error(teks
  * niet meer bestaat (Behoudend) heet voortaan zoals de aanrader; de treden blijven wat ze waren, dus er verandert niets aan je cloud.
  */
 const bestaand = (id: string) => (PROFIELEN.find((p) => p.id === id) ?? PROFIELEN.find((p) => p.aanrader)!).id;
-export const voorkeur = (svc: ClusterService) => { const v = lees<Voorkeur>(svc, "plaats_voorkeur"); return v && { ...v, profiel: bestaand(v.profiel), kopie: v.kopie ?? 2, opslag: v.opslag ?? 0, kracht: v.kracht ?? 0, ruimte: v.ruimte ?? 0, kleiner: v.kleiner ?? 0 }; };
+export const voorkeur = (svc: ClusterService) => { const v = lees<Voorkeur>(svc, "plaats_voorkeur"); return v && { ...v, profiel: bestaand(v.profiel), kopie: v.kopie ?? 2, opslag: v.opslag ?? 0, kracht: v.kracht ?? 0, ruimte: v.ruimte ?? 0, kleiner: v.kleiner ?? 0, eisen: v.eisen ?? {} }; };
 export const werk = (svc: ClusterService) => lees<Werk>(svc, "plaats_werk");
 const bezig = (svc: ClusterService) => { const w = werk(svc); return w && BEZIG.includes(w.fase) ? w : null; };
 
 // ───────── Wat er te kiezen is ─────────
-
-/** Het oordeel over een aanbieder staat in het gedeelde bestand van de schermen; dat draait ook hier. */
-let oordelen: Promise<(id: string) => string> | null = null;
-const oordeel = () => (oordelen ??= import(new URL("../../web/shared/soevereiniteit.js", import.meta.url).href)
-  .then((m) => (id: string) => (getAdapter(id)?.testOnly ? "europees" : m.AANBIEDERS[id] ? m.klasse(m.AANBIEDERS[id]) as string : isZelf(id) && getAdapter(id) ? m.klasse(m.zelfOordeel(getAdapter(id)!.name, getAdapter(id)!.home)) as string : "onbekend")));
 
 /** Geheugen dat een server minstens nodig heeft. Een server van 2 GB meldt er zelf iets minder. */
 const ramNu = () => Math.max(2, Math.round((os.totalmem() / 2 ** 30) * 1.05 * 2) / 2 - 0.5);
@@ -132,7 +130,7 @@ export function schijfBij(s: ServersCapability["schijf"], velden: Record<string,
 
 /** Alle plekken waar je cloud met zijn eigen sleutels een server kan maken, met prijs. */
 async function kandidaten(svc: ClusterService, maxOud: number, mag: Keuzes) {
-  const klasse = await oordeel(), uit: Kandidaat[] = [], stil: string[] = [];
+  const klasse = klasseVoor(svc), uit: Kandidaat[] = [], stil: string[] = [];
   // Niet kleiner dan de server die er nu staat: daar past alles in. Behalve als hij groter werd door een keuze voor snelheid. Kleiner staat er
   // apart bij (`minder`), voor wie dat goed vindt.
   const nodig = snel() ? 0.5 : Math.min(ramNu(), Number(svc.getSetting("plaats_basis")) || Infinity), vol = snel() ? 0 : schijfNu(), klein = Math.min(nodig, ramKlein());
@@ -164,9 +162,9 @@ async function kandidaten(svc: ClusterService, maxOud: number, mag: Keuzes) {
   return { lijst: uit.sort((a, b) => a.bedrag - b.bedrag || `${a.provider}/${a.region}`.localeCompare(`${b.provider}/${b.region}`)), stil };
 }
 
-async function staat(svc: ClusterService, mag: Keuzes): Promise<Staat[]> {
+function staat(svc: ClusterService, mag: Keuzes): Staat[] {
   const infos = nodeInfos(svc);
-  const klasse = await oordeel();
+  const klasse = klasseVoor(svc);
   const alle = svc.nodes(LEVEND);
   return alle.map((n) => {
     const a = getAdapter(n.provider), r = a?.servers?.regions.find((x) => x.id === n.region);
@@ -184,14 +182,14 @@ interface Beeld { lijst: Kandidaat[]; stil: string[]; staat: Staat[]; opslag: nu
 async function beeld(svc: ClusterService, maxOud: number, mag = leesKeuzes(svc)): Promise<Beeld> {
   const { lijst, stil } = await kandidaten(svc, maxOud, mag);
   const kosten = await svc.kostenStand(false).catch(() => null), losse = losNu(svc).filter((x) => Date.now() - (x.mis ?? 0) > DAG);
-  return { lijst, stil, staat: await staat(svc, mag), opslag: (kosten?.providers ?? []).reduce((a, p) => a + (p.storage ?? 0), 0), opslagBekend: !!kosten && kosten.providers.every((p) => p.storage !== null), opslagen: await opslagen(svc, mag, svc.cfg.stores),
-    losse: (await opslagen(svc, mag, losse.map((x) => x.store))).map((s, i) => ({ ...s, kost: losse[i].kost ?? 0 })) };
+  return { lijst, stil, staat: staat(svc, mag), opslag: (kosten?.providers ?? []).reduce((a, p) => a + (p.storage ?? 0), 0), opslagBekend: !!kosten && kosten.providers.every((p) => p.storage !== null), opslagen: opslagen(svc, mag, svc.cfg.stores),
+    losse: opslagen(svc, mag, losse.map((x) => x.store)).map((s, i) => ({ ...s, kost: losse[i].kost ?? 0 })) };
 }
 
 const opslagBij = (s: StoreConfig) => aanbieder(s) ?? storeOfferId(s.name, opslagIds());
 /** Deze back-ups, met wat de laatste meting van de kosten ervan weet. */
-async function opslagen(svc: ClusterService, mag: Keuzes, stores: StoreConfig[]): Promise<Opslagplek[]> {
-  const klasse = await oordeel();
+function opslagen(svc: ClusterService, mag: Keuzes, stores: StoreConfig[]): Opslagplek[] {
+  const klasse = klasseVoor(svc);
   return stores.map((s) => {
     const id = opslagBij(s), a = id ? getAdapter(id) : undefined, m = svc.opslagMaten?.find((x) => x.name === s.name);
     return { naam: s.name, provider: id ?? s.name, bedrijf: a?.name ?? (s.eigen ? `Eigen machine ${s.eigen}` : s.name), plek: a?.storage?.regions.find((r) => r.id === s.region)?.label ?? "", oordeel: !id ? "eigen" : magOpslag(mag, id) ? klasse(id) : UITGESLOTEN,
@@ -206,8 +204,16 @@ function zelfdePlek(svc: ClusterService, naam: string, servers: PlanServer[]) {
   const c = svc.cfg.stores.find((s) => s.name === naam), ip = c?.eigen ? new URL(c.endpoint!).hostname : null, data = servers.filter((s) => s.kind === "data");
   return !!ip && data.length > 0 && data.every((s) => svc.nodes(LEVEND).find((n) => n.id === s.nodeId)?.ipv4 === ip);
 }
-/** De afweging voor servers en back-ups samen. */
-function weegAlles(svc: ClusterService, v: Voorkeur, b: Beeld): Plan | null {
+/** Bij elke plek erbij of de aanbieder een harde eis van deze keuze mist, en hoeveel trappen hij achterloopt (toets/eisen.ts). */
+function metEisen(svc: ClusterService, v: Voorkeur, b: Beeld): Beeld {
+  const eisen = eisenVan(v), al = new Map<string, { mist: boolean; achter: number }>();
+  const van = (id: string) => { if (!al.has(id)) { const u = uitkomsten(svc, id); al.set(id, { mist: gemist(eisen, u).some((c) => c !== "soevereiniteit"), achter: achterstand(eisen, u) }); } return al.get(id)!; };
+  const erbij = <T extends { provider: string }>(x: T): T => (x.provider === "manual" ? x : { ...x, ...van(x.provider) });
+  return { ...b, lijst: b.lijst.map(erbij), staat: b.staat.map(erbij) };
+}
+/** De afweging voor servers en back-ups samen. `eisen` uit: zoals het zou zijn zonder de criteria voor aanbieders. */
+function weegAlles(svc: ClusterService, v: Voorkeur, alles: Beeld, eisen = true): Plan | null {
+  const b = eisen ? metEisen(svc, v, alles) : alles;
   const weer = kiesWeer(v, b.opslagen, b.losse);
   const k = kiesOpslag(v, [...b.opslagen, ...weer], b.staat.filter((s) => s.kind === "data").map((s) => s.provider), (namen) => opslagKost(svc, namen));
   const straks = (k.los.length ? Math.min(b.opslag, opslagKost(svc, b.opslagen.filter((s) => !k.los.includes(s)).map((s) => s.naam))) : b.opslag) + weer.reduce((a, s) => a + s.kost, 0);
@@ -233,13 +239,30 @@ export const HAND_ZELF = "Hierbij pas je zelf je DNS aan. Daarom begint je cloud
 const GEEN_DOMEIN = "Je cloud heeft nog geen eigen domein. Gaat deze server weg, dan is je cloud niet te vinden. Stel eerst een domein in.";
 const raaktAdres = (p: Pick<Plan, "weg">) => p.weg.some((s) => s.kind === "data");
 
+/** Een advies dat door de beoordeling van een aanbieder komt, voert je cloud niet uit zichzelf uit, behalve als de eigenaar dat wil (toets/score.ts, SLECHTER). */
+const DOOR_OORDEEL = "Dit advies komt door de beoordeling van een aanbieder. Daarom beslis jij.";
+function doorOordeel(svc: ClusterService, v: Voorkeur, b: Beeld, p: Plan) {
+  const kaal = weegAlles(svc, v, b, false);
+  return (!!kaal && kenmerk(kaal) !== kenmerk(p)) || p.weg.some((s) => ooitZwakker(svc, s.provider, "soevereiniteit"));
+}
+/** Wat er in gebruik is en een eis mist terwijl het advies er niets aan doet: opslag verhuist nooit, en een server die vaststaat ook niet. */
+function blijftMissen(svc: ClusterService, v: Voorkeur, p: Plan, opslag: string[]): string[] {
+  const eisen = eisenVan(v), mist = (id: string) => gemist(eisen, uitkomsten(svc, id)).filter((c) => c !== "soevereiniteit"), naam = (id: string) => getAdapter(id)?.name ?? id;
+  return [
+    ...[...new Set(p.servers.filter((s) => s.nodeId && s.provider !== "manual").map((s) => s.provider))].filter((id) => mist(id).length).map((id) => `${naam(id)} voldoet niet aan je eis voor: ${namen(mist(id))}. De server daar blijft werken.`),
+    ...[...new Set(opslag)].filter((id) => mist(id).length).map((id) => `De opslag bij ${naam(id)} voldoet niet aan je eis voor: ${namen(mist(id))}. Opslag verplaatst je cloud nooit zelf. Dat doe je in Beheer.`),
+  ];
+}
+
 async function maakPlan(svc: ClusterService, v: Voorkeur, b: Beeld): Promise<Plan | null> {
   const p = weegAlles(svc, v, b);
   if (!p) return null;
-  const klasse = await oordeel(), weg = new Set(p.los.map((s) => s.naam));
+  const klasse = klasseVoor(svc), weg = new Set(p.los.map((s) => s.naam));
   const bij = svc.cfg.stores.filter((s) => !weg.has(s.name)).map((s) => storeOfferId(s.name, opslagIds()));
   if (v.uitval >= 3 && bij.length && new Set(bij).size < 2) p.letOp.push("Al je opslag staat bij één bedrijf. Zet er in Beheer een kopie bij een ander bedrijf bij.");
   if (v.eigendom && bij.some((id) => id && ["niet", ...(v.eigendom === 2 ? ["kanttekening", "deels"] : [])].includes(klasse(id)))) p.letOp.push("Je opslag staat bij een bedrijf dat niet bij je keuze past. Opslag verplaatst je cloud nooit zelf. Dat doe je in Beheer.");
+  p.letOp.push(...blijftMissen(svc, v, p, bij.filter((id): id is string => !!id)));
+  if (toetsKeuze(svc).slechter < 2 && kenmerk(p) && doorOordeel(svc, v, b, p)) p.vanzelf ??= DOOR_OORDEEL;
   if (v.max !== null && !b.opslagBekend) p.letOp.push("De kosten van je opslag zijn nog niet bekend. Die tellen niet mee.");
   if (b.stil.length) p.letOp.push(`Van ${b.stil.join(" en ")} zijn de prijzen nu niet bekend.`);
   if (!adresVanzelf(svc)) {
@@ -251,10 +274,10 @@ async function maakPlan(svc: ClusterService, v: Voorkeur, b: Beeld): Promise<Pla
 
 /** Uit welke aanbieders je kunt kiezen, waarvoor, en wat er nu staat. Een testaanbieder alleen als hij in gebruik is. */
 function aanbieders(svc: ClusterService) {
-  const k = leesKeuzes(svc), servers = svc.nodes(LEVEND).map((n) => n.provider), opslag = svc.cfg.stores.map(opslagBij);
+  const k = leesKeuzes(svc), servers = svc.nodes(LEVEND).map((n) => n.provider), opslag = svc.cfg.stores.map(opslagBij), v = voorkeur(svc), eisen = v && eisenVan(v);
   const tel = (l: (string | null)[], id: string) => l.filter((x) => x === id).length;
   return adapters().filter((a) => a.id !== "custom" && (a.servers || a.storage) && (!a.testOnly || svc.cfg.providers[a.id]))
-    .map((a) => ({ id: a.id, naam: a.name, keuze: k[a.id] ?? "alles" as Keuze, kanServers: !!a.servers, kanOpslag: !!a.storage, land: a.home, sleutel: !!svc.cfg.providers[a.id], servers: tel(servers, a.id), opslag: tel(opslag, a.id) }))
+    .map((a) => ({ id: a.id, naam: a.name, keuze: k[a.id] ?? "alles" as Keuze, kanServers: !!a.servers, kanOpslag: !!a.storage, land: a.home, sleutel: !!svc.cfg.providers[a.id], servers: tel(servers, a.id), opslag: tel(opslag, a.id), mist: eisen ? gemist(eisen, uitkomsten(svc, a.id)) : [] }))
     .sort((a, b) => Number(b.servers + b.opslag > 0) - Number(a.servers + a.opslag > 0) || Number(b.sleutel) - Number(a.sleutel) || a.naam.localeCompare(b.naam));
 }
 
@@ -536,8 +559,10 @@ export const opnieuwAfwegen = () => { bekeken = 0; };
 // ───────── Routes ─────────
 
 const trap = (id: (typeof TREDEN)[number]["id"]) => integer(0, TREDEN.find((t) => t.id === id)!.opties.length - 1);
+/** Per criterium hoe zwaar het telt (toets/eisen.ts). */
+export const EISEN = { type: "object", additionalProperties: { type: "integer", minimum: 0, maximum: WEGINGEN.length - 1 }, propertyNames: { pattern: "^[a-z0-9-]{1,40}$" }, maxProperties: 50 };
 const KEUZE = object({ profiel: { type: "string", enum: PROFIELEN.map((p) => p.id) }, uitval: trap("uitval"), kopie: trap("kopie"), eigendom: trap("eigendom"), prijs: trap("prijs"), rust: trap("rust"), backup: trap("backup"), opslag: trap("opslag"), kracht: trap("kracht"), ruimte: trap("ruimte"), kleiner: trap("kleiner"),
-  max: { type: ["number", "null"], minimum: 1, maximum: 100_000 }, zelf: { type: "boolean" } }, ["profiel", "uitval", "eigendom", "prijs", "rust", "backup", "max", "zelf"]);
+  max: { type: ["number", "null"], minimum: 1, maximum: 100_000 }, zelf: { type: "boolean" }, eisen: EISEN }, ["profiel", "uitval", "eigendom", "prijs", "rust", "backup", "max", "zelf"]);
 const WELKE = { type: "object", additionalProperties: { type: "string", enum: KEUZES }, propertyNames: { pattern: "^[a-z0-9-]{1,40}$" }, maxProperties: 50 };
 const VERS = 10 * 60_000;
 
@@ -550,7 +575,7 @@ export function profielRoutes(app: FastifyInstance, kern: () => ClusterService |
     return svc;
   };
   const pad = "/api/cluster/profiel";
-  const ingevuld = (svc: ClusterService, p: (typeof PROFIELEN)[number]): Voorkeur => { const nu = voorkeur(svc); return { profiel: p.id, ...p.v, max: nu ? nu.max : totaalBudget(), zelf: nu?.zelf ?? false }; };
+  const ingevuld = (svc: ClusterService, p: (typeof PROFIELEN)[number]): Voorkeur => { const nu = voorkeur(svc); return { profiel: p.id, ...p.v, eisen: {}, max: nu ? nu.max : totaalBudget(), zelf: nu?.zelf ?? false }; };
 
   app.get(pad, async () => {
     const svc = kern();
@@ -559,8 +584,8 @@ export function profielRoutes(app: FastifyInstance, kern: () => ClusterService |
     const b = await beeld(svc, TOON), v = voorkeur(svc), w = werk(svc), vooraf = lees<{ wat: string; op: number }>(svc, "plaats_vooraf");
     const plan = v ? await maakPlan(svc, v, b) : null, thuis = await kopieThuis();
     return {
-      enabled: true, voorkeur: v, treden: TREDEN, max: v ? v.max : totaalBudget(),
-      profielen: PROFIELEN.map((p) => { const x = weegAlles(svc, ingevuld(svc, p), b); return { id: p.id, naam: p.naam, uitleg: p.uitleg, aanrader: !!p.aanrader, v: p.v, bedrag: x?.bedrag ?? null, gehaald: !!x?.gehaald, kort: x ? inHetKort(x.servers, aantalKopieen(svc, x)) : null }; }),
+      enabled: true, voorkeur: v, treden: TREDEN, wegingen: WEGINGEN, criteria: KIESBAAR.map((id) => ({ id, naam: CRITERIUM[id].naam, waarom: CRITERIUM[id].waarom })), eisen: v ? eisenVan(v) : null, max: v ? v.max : totaalBudget(),
+      profielen: PROFIELEN.map((p) => { const x = weegAlles(svc, ingevuld(svc, p), b); return { id: p.id, naam: p.naam, uitleg: p.uitleg, aanrader: !!p.aanrader, v: p.v, eisen: standaardEisen(p.id, p.v.eigendom), bedrag: x?.bedrag ?? null, gehaald: !!x?.gehaald, kort: x ? inHetKort(x.servers, aantalKopieen(svc, x)) : null }; }),
       plan: plan && { ...plan, wat: kenmerk(plan) }, gevolgen: v && plan ? gevolgen(v, plan.servers, regels(svc, v, plan, thuis), { servers: b.staat, regels: regels(svc, null, undefined, thuis) }) : null,
       vooraf: vooraf && plan && vooraf.wat === kenmerk(plan) ? vooraf.op : null,
       werk: w && { fase: w.fase, sinds: w.sinds, begonnen: w.begonnen, vanzelf: w.vanzelf, fout: w.fout ?? null, wacht: w.fase === "kijk" ? await wachtOp(svc, w) : w.fase === "los" ? wachtOpLos(svc, w) : null },
@@ -574,13 +599,13 @@ export function profielRoutes(app: FastifyInstance, kern: () => ClusterService |
   /** Wat een keuze zou betekenen, zonder iets te bewaren. */
   app.post<{ Body: Voorkeur & { aanbieders?: Keuzes } }>(`${pad}/voorbeeld`, { schema: { body: { ...KEUZE, properties: { ...KEUZE.properties, aanbieders: WELKE } } } }, async (req) => {
     const svc = nodig(), { aanbieders: mag, ...keuze } = req.body;
-    const v = { ...keuze, kopie: req.body.kopie ?? 2, opslag: req.body.opslag ?? 0, kracht: req.body.kracht ?? 0, ruimte: req.body.ruimte ?? 0, kleiner: req.body.kleiner ?? 0 }, b = await beeld(svc, TOON, mag), plan = await maakPlan(svc, v, b);
+    const v = schoon({ ...keuze, kopie: req.body.kopie ?? 2, opslag: req.body.opslag ?? 0, kracht: req.body.kracht ?? 0, ruimte: req.body.ruimte ?? 0, kleiner: req.body.kleiner ?? 0 }), b = await beeld(svc, TOON, mag), plan = await maakPlan(svc, v, b);
     const thuis = await kopieThuis();
     return { plan, kort: plan && inHetKort(plan.servers, aantalKopieen(svc, plan)), gevolgen: plan && gevolgen(v, plan.servers, regels(svc, v, plan, thuis), { servers: b.staat, regels: regels(svc, null, undefined, thuis) }) };
   });
 
   app.put<{ Body: Voorkeur }>(pad, { schema: { body: KEUZE } }, async (req) => {
-    const svc = nodig(), v = { ...req.body, kopie: req.body.kopie ?? voorkeur(svc)?.kopie ?? 2, opslag: req.body.opslag ?? voorkeur(svc)?.opslag ?? 0, kracht: req.body.kracht ?? voorkeur(svc)?.kracht ?? 0, ruimte: req.body.ruimte ?? voorkeur(svc)?.ruimte ?? 0, kleiner: req.body.kleiner ?? voorkeur(svc)?.kleiner ?? 0 };
+    const svc = nodig(), oud = voorkeur(svc), v = schoon({ ...req.body, eisen: req.body.eisen ?? (oud?.profiel === req.body.profiel ? oud.eisen : {}), kopie: req.body.kopie ?? oud?.kopie ?? 2, opslag: req.body.opslag ?? oud?.opslag ?? 0, kracht: req.body.kracht ?? oud?.kracht ?? 0, ruimte: req.body.ruimte ?? oud?.ruimte ?? 0, kleiner: req.body.kleiner ?? oud?.kleiner ?? 0 });
     if (v.zelf && v.max === null) throw fout(400, "Vul eerst in wat je cloud hooguit mag kosten. Zonder grens doet hij niets vanzelf.");
     if (bezig(svc)) throw fout(409, "Je cloud is al aan het verhuizen.");
     svc.db!.transaction(() => {

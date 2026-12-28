@@ -2,6 +2,7 @@
  "afhankelijke job mislukt": "a job it depends on failed",
  "Je servers bijwerken": "Updating your servers",
  "De back-uptest": "The backup test",
+ "Er ontbreekt een {0}, maar bij geen van je aanbieders mag er een bij. Kijk bij Profiel naar je eisen en naar de aanbieders die je koos.": "A {0} is missing, but none of your providers may get a new one. Check your requirements and the providers you chose under Profile.",
  "Nieuwe {0} wordt aangemaakt bij {1}": "New {0} is being created at {1}",
  "node verdwenen uit register": "node disappeared from the register",
  "PTR instellen mislukt: {0}": "Setting PTR failed: {0}",

@@ -64,7 +64,12 @@ test("een contract voor een klant maken op de telefoon, van voorbeeldtekst tot p
   test.setTimeout(120_000); const fouten: string[] = []; page.on("pageerror", (e) => fouten.push(e.message)); await page.addInitScript(volgLaden);
   const { token } = await (await request.post("/__test/reset")).json(), k = await bedrijf(request, token), deel = page.locator("[data-deel=tekenen]"), dlg = page.locator("#tekenenDlg");
   await page.setViewportSize({ width: 360, height: 740 }); await page.goto("/"); await page.locator("#password").fill("browser-test-password"); await page.locator("#loginForm button.primary").click(); await expect(page.locator("#app")).toBeVisible();
-  await page.goto(`/#werk/klant/${k.id}/contracten`); await kiek(page, "bij-klant"); await page.locator('[data-doe="laattekenen"]').click(); await dlg.locator('[data-bij="contract"]').click(); await expect(deel.locator("[name=klant_id]")).toHaveValue(k.id); await deel.locator("[name=soort]").selectOption("onderhoud"); await deel.locator("[name=opdracht]").fill("De website bijhouden en elke week een back-up maken."); await deel.locator("[name=bedrag]").fill("€ 50 per maand"); await kiek(page, "contract");
+  await page.goto(`/#werk/klant/${k.id}/contracten`); await kiek(page, "bij-klant"); await page.locator('[data-doe="laattekenen"]').click(); await dlg.locator('[data-bij="contract"]').click(); await expect(deel.locator("[name=klant_id]")).toHaveValue(k.id);
+  // Typ je door terwijl de andere tekst nog onderweg is, dan blijft staan wat je schreef, en ook de plek waar je was.
+  let los = () => {}; const wacht = new Promise<void>((r) => { los = r; }); await page.context().route("**/api/tekenen/contract/begin?*", async (r) => { await wacht; await r.continue(); });
+  const opdracht = deel.locator("[name=opdracht]"), nieuw = page.waitForResponse("**/api/tekenen/contract/begin?*"); await deel.locator("[name=soort]").selectOption("onderhoud"); await opdracht.fill("De website bijhouden en elke week een back-up maken."); los(); await (await nieuw).finished();
+  await expect(deel.locator(".te-contract")).toContainText("Wat doe je steeds?"); await expect(opdracht).toHaveValue("De website bijhouden en elke week een back-up maken."); await expect(opdracht).toBeFocused(); await page.context().unroute("**/api/tekenen/contract/begin?*");
+  await deel.locator("[name=bedrag]").fill("€ 50 per maand"); await kiek(page, "contract");
   await deel.locator('[data-c="tekst"]').click(); await kiek(page, "tekst"); await dlg.locator("[data-close]").click(); await deel.locator(".te-contract button.primary").click(); await expect(deel.locator(".te-stuk h2")).toContainText("Onderhoud", { timeout: 20_000 }); await kiek(page, "contract-klaar");
   expect(fouten).toEqual([]);
 });

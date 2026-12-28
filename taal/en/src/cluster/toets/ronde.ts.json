@@ -1,0 +1,14 @@
+{
+ "Naar de beoordeling": "Go to the rating",
+ "Je servers blijven staan. Bij Profiel zie je of je cloud iets anders adviseert.": "Your servers stay where they are. Under Profile you see whether your cloud advises something else.",
+ "Wat er staat blijft gewoon werken.": "What is already there keeps working.",
+ "Er veranderde iets bij een aanbieder die je gebruikt, zoals een datalek, een grote storing of een nieuwe eigenaar.": "Something changed at a provider you use, such as a data breach, a major outage or a new owner.",
+ "Zwak": "Weak",
+ "Redelijk": "Fair",
+ "Goed": "Good",
+ "{0} was ‘{1}’ en is nu ‘{2}’.": "{0} was ‘{1}’ and is now ‘{2}’.",
+ "Deze aanbieder voldoet niet aan je eis voor: {0}.": "This provider does not meet your requirement for: {0}.",
+ "Bekijk wat er veranderde, met de bron erbij.": "See what changed, with the source.",
+ "{0} wordt anders beoordeeld": "{0} has a different rating",
+ "Een aanbieder wordt anders beoordeeld": "A provider has a different rating"
+}

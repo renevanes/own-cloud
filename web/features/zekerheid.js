@@ -175,7 +175,7 @@ export function createZekerheid({ api, esc, section, me, houdBij }) {
       ${link("backuptests", "Alle back-uptests bekijken")}${thuis ? "" : link("thuiskopie", "Een kopie thuis instellen")}
       ${kop("Van wie hangt het af?", vrij)}
       <ul class="sv-lijst">${alleClouds.map((id, i) => rij(esc(AANBIEDERS[id]?.naam ?? id), AANBIEDERS[id] ? esc(KLASSEN[klassen[i]].uitleg) : "Deze aanbieder is nog niet beoordeeld", AANBIEDERS[id] ? merkKnop(id) : "")).join("")}</ul>
-      ${link("soevereiniteit", "Wie heeft er macht over je cloud?")}
+      ${link("beoordeling", "Hoe goed zijn je aanbieders?")}
       <h3 data-state="${deelt.length}">Wat delen de plekken nog?</h3>
       <p class="muted">Helemaal los van elkaar bestaat niet. Dit hebben ze nog gemeen.</p>
       <ul class="sv-lijst">${deelt.map(([a, b]) => rij(a, b)).join("")}</ul>

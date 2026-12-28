@@ -80,6 +80,18 @@ test("resten: alleen wat nergens meer bij hoort, ouder dan een dag, met een naam
   ok(await call("POST", "/api/opslag/opruimen", { wat: "resten" }, sanne), 403); ok(await call("POST", "/api/opslag/opruimen", { wat: "oud" }, sanne), 403);
 });
 
+test("resten: ook een bestand dat half is blijven liggen, maar niet wat nog bezig is of van iets anders is", async () => {
+  const sha = crypto.createHash("sha256").update("half").digest("hex"), kop = sha.slice(0, 2), later = Date.now() + 2 * 864e5;
+  const zet = (rel: string) => { fs.mkdirSync(path.dirname(data(rel)), { recursive: true }); fs.writeFileSync(data(rel), "x".repeat(5000)); return rel; };
+  // Zo heten ze bij het ophalen en uitpakken, bij het inpakken en bij het samenvoegen van dubbele inhoud (service/bestanden.ts en ingepakt.ts).
+  const half = [`mail/raw/${kop}/${sha}.eml.0a1b2c3d.part`, `photos/originals/${kop}/${sha}.jpg.0a1b2c3d.part`, `files/${kop}/${sha}.0a1b2c3d.part`, `mail/raw/${kop}/${sha}.eml.gz.part`, `files/${kop}/${sha}.koppel.part`].map(zet);
+  const blijft = ["import/1/een-lading.part", `files/${kop}/iets-anders.part`].map(zet);
+  assert.equal(await wisResten(), 0, "nog geen dag oud: misschien wordt er nog aan gewerkt"); for (const f of half) assert.ok(fs.existsSync(data(f)), f);
+  assert.ok(await wisResten(later) >= half.length * 5000);
+  for (const f of half) assert.equal(fs.existsSync(data(f)), false, f);
+  for (const f of blijft) { assert.ok(fs.existsSync(data(f)), f); fs.rmSync(data(f)); }
+});
+
 test("dubbele bestanden: het gedeelde of oudste exemplaar blijft, de rest ligt in de prullenbak", async () => {
   const map = ok(await call("POST", "/api/bestanden/map", { naam: "Kopie" })).id, een = await upload("plan.txt", "P".repeat(3000)), twee = await upload("plan-2.txt", "P".repeat(3000), map), drie = await upload("plan-3.txt", "P".repeat(3000));
   await upload("plan.txt", "P".repeat(3000), undefined, sanne);

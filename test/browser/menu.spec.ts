@@ -30,7 +30,7 @@ test("de eigenaar: Instellingen is kort, en Mijn cloud staat een laag dieper met
   await expect(page.locator("#schermTitel")).toHaveText("Gebruikers");
   for (const titel of ["Mensen", "Mijn cloud", "Instellingen"]) { await page.locator("#kopTerug").click(); await expect(page.locator("#schermTitel")).toHaveText(titel); }
   // Rechtstreeks via een oude link: terug gaat naar de lijst waar het scherm bij hoort.
-  await page.goto("/#instellingen/soevereiniteit"); await page.reload(); await expect(page.locator("#kopTerug")).toHaveAttribute("href", "#instellingen/plekken");
+  await page.goto("/#instellingen/beoordeling"); await page.reload(); await expect(page.locator("#kopTerug")).toHaveAttribute("href", "#instellingen/plekken");
 });
 
 test("een gezinslid ziet niets van het beheer, ook niet via een oude link", async ({ page, browser }) => {
@@ -94,7 +94,7 @@ test("telefoon: Overstappen is een korte lijst; wat je bijhoudt staat op één s
     await expect(scherm(page).locator(`[data-blok="${sec}"] [data-koppel]`)).toBeVisible();
   }
   // Hoelang de cloud ook over zijn antwoord doet: de tegels staan er, dus de regels eronder springen niet weg onder je vinger.
-  let door = () => {}; const wacht = new Promise<void>((r) => { door = r; }); await page.route("**/api/mail-start", async (r) => { await wacht; await r.continue(); });
+  let door = () => {}; const wacht = new Promise<void>((r) => { door = r; }); await page.context().route("**/api/mail-start", async (r) => { await wacht; await r.continue(); });
   await naar(page, "instellingen/mailover"); await expect(scherm(page).locator(".start-tegel")).toHaveCount(6); await expect(scherm(page).locator("a.meer-row", { hasText: "Gmail koppelen" })).toBeVisible();
   door(); await scherm(page).locator("[data-doel=meer]").click(); await expect(page.locator("#mailstartDlg")).toBeVisible();
 });
@@ -112,7 +112,7 @@ test("wat moet er nog: één regel op Vandaag, één lijst, en wat je niet wilt 
 });
 
 test("een klant van een aanbieder: abonnement en hulp openen op de goede plek in Beheer", async ({ page }) => {
-  await alsApp(page, { console: true }); await page.route("**/api/me", async (r) => { const x = await r.fetch(), j = await x.json(); if (j.user) j.user.klant = true; await r.fulfill({ status: x.status(), json: j }); });
+  await alsApp(page, { console: true }); await page.context().route("**/api/me", async (r) => { const x = await r.fetch(), j = await x.json(); if (j.user) j.user.klant = true; await r.fulfill({ status: x.status(), json: j }); });
   await inloggen(page); await naar(page, "instellingen/mijncloud"); await scherm(page).getByRole("button", { name: "Abonnement" }).click();
   await naar(page, "instellingen/hulp"); await scherm(page).getByRole("button", { name: "Vraag je aanbieder" }).click();
   expect(await page.evaluate(() => (window as any).geopend)).toEqual([["openConsoleAt", "#abonnement"], ["openConsoleAt", "#hulpvraag"]]);

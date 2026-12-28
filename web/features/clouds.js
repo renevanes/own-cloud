@@ -38,7 +38,7 @@ export function createClouds({ api, esc, section, me }) {
       ${groep("Alleen voor je adres", rest.filter((c) => !c.kanServers && !c.opslag))}
       ${wijzigen ? `<p data-nofold><button type="button" class="ghost" data-toevoegen>${icoon("plus")}Aanbieder toevoegen</button></p>` : ""}
       <p class="muted" data-nofold>Een sleutel die je ergens anders bewaart, zoals in GitHub, ziet je cloud niet.</p>
-      <p data-nofold>${actief ? `<a href="#nodes">Servers</a> · <a href="#instellingen/profiel">Profiel</a> · ` : ""}<a href="#instellingen/kosten">Kosten</a> · <a href="#instellingen/soevereiniteit">Soevereiniteit</a></p>`;
+      <p data-nofold>${actief ? `<a href="#nodes">Servers</a> · <a href="#instellingen/profiel">Profiel</a> · ` : ""}<a href="#instellingen/kosten">Kosten</a> · <a href="#instellingen/beoordeling">Beoordeling</a></p>`;
     // Bijna alles staat bij wat je nog niet gebruikt; de andere groepen blijven kort.
     root.querySelectorAll("ul[data-groep]").forEach((l) => zoekLijst(l, { onthoud: (zoek[l.dataset.groep] ??= {}) }));
     foldSections(root, fold);

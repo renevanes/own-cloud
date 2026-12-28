@@ -124,7 +124,8 @@ Lijsten waar iedereen iets aan toevoegt, ontstaan uit de bestanden zelf. Werk er
   uit `test/helpers/cluster.ts` of poort 0, nooit een vaste poort. Duurt een bestand langer dan 30 seconden, zet het dan in `LANG`
   (`scripts/testen.mjs`). In de browser draaien er twee tegelijk met elk een eigen server: gebruik `ADRES` uit `test/browser/adres.ts`.
   Ga na het sluiten van een venster pas naar een ander scherm of ververs pas na `vensterDicht(page)` (`test/helpers/vensterdicht.ts`), en haal de verbinding pas weg na `klaargezet(page)`
-  (`test/browser/toestel.ts`); anders gaat het op een drukke machine soms mis en komt er geen uitgave.
+  (`test/browser/toestel.ts`); anders gaat het op een drukke machine soms mis en komt er geen uitgave. Een antwoord van de cloud nabootsen of ophouden doe je met
+  `page.context().route(…)`: `page.route` ziet niets meer zodra de service worker de pagina overneemt, en dat is de ene keer eerder dan de andere.
 
 ## Basisframework (kern/ uit René Tools)
 
@@ -184,6 +185,8 @@ en `kern/OVERSTAPPEN.md`.
   Eigen Cloud een certificaat heeft of aan een norm "voldoet", en zet open zwakke plekken nooit in deze openbare repository.
 - **Rollende updates.** Servers met verschillende versies draaien tegelijk: nieuwe instellingen moeten oude servers
   kunnen negeren, nieuwe tabellen volgen de migratieregels (RELEASE-1.17.md).
+- **Aanbieders beoordelen** (`src/cluster/toets`): criteria en feiten staan in gewone lijsten, elk feit met datum en bron; een score volgt uit een vaste regel en vult niemand in. Een criterium of voorval
+  erbij: AANBIEDERS-TOETSEN.md.
 - **Externe API's** (aanbieders, Mollie, deSEC, …): volg de officiële documentatie en test tegen een nagebootste API
   in `test/helpers/`. Nooit tegen echte accounts in tests.
 - **Assistent** (`src/assistent`, `web/features/assistent.js`, `Assistent.java`, `motor/`): alleen eigen modellen, nooit een AI-dienst van

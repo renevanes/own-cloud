@@ -3,6 +3,7 @@
  * iets uitvalt. Zuivere functies; profiel.ts geeft de servers en de regels mee. Verandert een regel met de keuze, dan staat erbij hoe het nu is.
  */
 import { TREDEN, trede, type PlanServer, type Trede, type Voorkeur } from "./afweging.js";
+import { eisenVan, namen } from "./toets/eisen.js";
 
 export interface Regels { snapshotEveryHours: number; /** Elke hoeveel dagen een volledige proef (backupdoelen.ts). */ proefDagen: number; retentionDays: number; /** Trede van oude bestanden. */ opslag: number; /** Per opslagplaats het bedrijf. */ kopieen: string[]; /** Haalt een NAS ook zelf een kopie op (thuiskopie.ts)? */ thuis?: boolean }
 export interface Gevolg { naam: string; waarde: string; /** Hoe het nu is, als dat anders is. */ nu?: string }
@@ -48,7 +49,8 @@ function regel(s: PlanServer[], r: Regels): [string, string][] {
 }
 
 export function gevolgen(v: Voorkeur, servers: PlanServer[], regels: Regels, nu: { servers: PlanServer[]; regels: Regels }): Gevolg[] {
-  const oud = new Map(regel(nu.servers, nu.regels));
+  const oud = new Map(regel(nu.servers, nu.regels)), eisen = Object.entries(eisenVan(v)), hard = eisen.filter(([, n]) => n >= 3).map(([id]) => id), licht = eisen.filter(([, n]) => n === 1 || n === 2).map(([id]) => id);
   return [...regel(servers, regels).map(([naam, waarde]) => (oud.get(naam) === waarde ? { naam, waarde } : { naam, waarde, nu: oud.get(naam) })),
-    { naam: "Wie de baas mag zijn", waarde: optie("eigendom", v.eigendom) }, { naam: "Verhuizen", waarde: optie("rust", v.rust) }];
+    { naam: "Wie de baas mag zijn", waarde: optie("eigendom", v.eigendom) }, { naam: "Verhuizen", waarde: optie("rust", v.rust) },
+    { naam: "Harde eisen", waarde: hard.length ? `Aanbieders moeten in orde zijn op: ${namen(hard)}` : "Geen" }, { naam: "Telt ook mee", waarde: licht.length ? `Bij het kiezen van een aanbieder: ${namen(licht)}` : "Alleen de prijs" }];
 }

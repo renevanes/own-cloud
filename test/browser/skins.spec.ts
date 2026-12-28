@@ -39,12 +39,12 @@ test("een stijl kiezen op de plank in Meer: los van het thema, ook in de Kluis, 
 
 test("in de Android-app zet de app zelf de stijl op de Kluis en Beheer, en die blijft staan", async ({ page }) => {
   // Zoals ThemaRegel.pagina: deze pagina's zitten in de app en weten niets van wat de webapp op het toestel bewaart.
-  await page.route("**/kluis/", async (r) => { const antwoord = await r.fetch(); await r.fulfill({ response: antwoord, body: (await antwoord.text()).replace("<html", '<html data-skin="glas"') }); });
+  await page.context().route("**/kluis/", async (r) => { const antwoord = await r.fetch(); await r.fulfill({ response: antwoord, body: (await antwoord.text()).replace("<html", '<html data-skin="glas"') }); });
   await page.goto("/kluis/"); expect(await skin(page)).toBe("glas"); await page.emulateMedia({ colorScheme: "dark" }); await page.waitForTimeout(100); expect(await skin(page)).toBe("glas");
 });
 
 test("snel achter elkaar kiezen: je nieuwste keuze springt niet terug als het antwoord op de vorige later komt", async ({ page }) => {
-  await openOp(page, "instellingen/thema"); await page.route("**/api/settings/thema", async (r) => { await new Promise((ok) => setTimeout(ok, 300)); await r.continue(); });
+  await openOp(page, "instellingen/thema"); await page.context().route("**/api/settings/thema", async (r) => { await new Promise((ok) => setTimeout(ok, 300)); await r.continue(); });
   await page.evaluate(() => { const w = window as any; w.gezien = []; new MutationObserver(() => w.gezien.push(document.documentElement.dataset.skin ?? "strak")).observe(document.documentElement, { attributeFilter: ["data-skin"] }); });
   await page.locator("[data-kies=zee]").click(); await naar(page, "#meer/stijl-strip"); await page.locator("[data-gebruik]").click(); await naar(page, "#meer/stijl-glas"); await page.locator("[data-gebruik]").click();
   await expect.poll(() => vanCloud(page)).toEqual({ thema: "zee", skin: "glas" }); await expect(page.locator("#melding")).toContainText("Glas staat aan");

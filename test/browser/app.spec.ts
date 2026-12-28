@@ -250,7 +250,7 @@ test("een nieuwe afspraak laat op de avond komt op de gekozen dag", async ({ pag
 
 test("Afspraak maken werkt ook als je tikt voordat de agenda's binnen zijn", async ({ page }) => {
   let door = () => {}; const wacht = new Promise<void>((r) => (door = r));
-  await page.route("**/api/calendars", async (route) => { await wacht; await route.continue(); });
+  await page.context().route("**/api/calendars", async (route) => { await wacht; await route.continue(); });
   await page.locator('[data-tab="agenda"]').click(); await page.locator("#newEvent").click(); door();
   await expect(page.locator("#eventForm input[name=title]")).toBeVisible(); await expect(page.locator("#calSelect option")).not.toHaveCount(0);
 });

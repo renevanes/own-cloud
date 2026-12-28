@@ -15,7 +15,7 @@ const LIJST = {
   mijncloud: "cloud", nieuw: "cloud", mensen: "mensen", beschermen: "regels", inrichtcloud: "inrichten", maildomein: "domein", plekken: "servers", onderhoud: "onderhoud", hulp: "problemen",
 };
 const SCHERM = {
-  meldingen: "meldingen", telefoon: "telefoon", inrichten: "beginnen", delen: "delen", verbonden: "delen", zekerheid: "zekerheid", soevereiniteit: "zekerheid", assistent: "assistent",
+  meldingen: "meldingen", telefoon: "telefoon", inrichten: "beginnen", delen: "delen", verbonden: "delen", zekerheid: "zekerheid", beoordeling: "zekerheid", assistent: "assistent",
   veilig: "beveiliging", beveiliging: "beveiliging", veiligheid: "beveiliging", toestellen: "beveiliging", versleuteling: "beveiliging", omgevingen: "omgevingen", meekijken: "problemen",
   kosten: "kosten", prijzen: "kosten", gezondheid: "onderhoud", contactgedrag: "contacten",
 };

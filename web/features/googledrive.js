@@ -178,8 +178,9 @@ export function createBijhouden(D, { api, esc, section, metTerugknop, houdBij },
       <p class="muted">Je cloud ziet alleen wat je zo deelt. Stop je met delen, dan blijft staan wat al binnen is.</p>`);
     kopieer(deelAdres);
   }
-  /** Uit een lijst van diensten. Wie voor zijn agenda al is aangemeld, hoeft dat niet nog eens te doen. */
-  function kiesDienst() {
+  /** Uit een lijst van diensten. Wie voor zijn agenda al is aangemeld, hoeft dat niet nog eens te doen. Kom je net van dat scherm, dan weet dit scherm dat nog niet. */
+  async function kiesDienst() {
+    await laad();
     const { gekoppeld, diensten } = data, erbij = async (k) => { try { await api("/api/gdrive", { method: "POST", body: { koppeling: k } }); vorige = ""; await laad(); kijkMee(); } catch (e) { melding(e.message); } };
     open(`${kop(D.koppel)}${gekoppeld.length ? `<ul class="meer-group">${gekoppeld.map((k) => rij(`data-erbij="${esc(k.id)}"`, "vink", k.naam, "Al gekoppeld voor je agenda en contacten")).join("")}</ul>` : ""}
       <ul class="meer-group">${diensten.map((d) => rij(`data-dienst="${esc(d.id)}"`, d.id === D.dienst ? "server" : "wolk", d.naam, d.id === D.dienst ? "Alles met WebDAV" : "")).join("")}</ul>`);
@@ -208,7 +209,7 @@ export function createBijhouden(D, { api, esc, section, metTerugknop, houdBij },
     if (d.wijze) kiesWijze(d.wijze); else if (d.mappen) kiesMappen(d.mappen); else if (d.filters) kiesFilters(d.filters); else if (d.doel) kiesDoel(d.doel); else if (d.omgeving) kiesOmgeving(d.omgeving); else if (d.letop) letOp(d.letop);
     else {
       b.disabled = true;
-      try { if (d.delen) toonAdres(d.delen); else if ("koppel" in d && D.delen) maakAdres(); else if ("koppel" in d && D.kies) kiesDienst(); else if ("koppel" in d) await delen.koppelingen.begin(D.dienst); else if (d.aan) await zet(d.aan, begin(d.aan)); else if (d.uit) await zet(d.uit, { aan: false }); else if (d.nu) await zet(d.nu, undefined, "/nu", "POST"); } catch (err) { melding(err.message); }
+      try { if (d.delen) toonAdres(d.delen); else if ("koppel" in d && D.delen) maakAdres(); else if ("koppel" in d && D.kies) await kiesDienst(); else if ("koppel" in d) await delen.koppelingen.begin(D.dienst); else if (d.aan) await zet(d.aan, begin(d.aan)); else if (d.uit) await zet(d.uit, { aan: false }); else if (d.nu) await zet(d.nu, undefined, "/nu", "POST"); } catch (err) { melding(err.message); }
       b.disabled = false;
     }
   };
