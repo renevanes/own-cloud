@@ -26,7 +26,7 @@ const provider = {
 };
 const svc: any = {
   db, keys: { master, db: deriveKey(master, "db"), blobs: deriveKey(master, "blobs") }, stores: [winkel, tweede], storeProgress: new Map([["parijs", 100], ["helsinki", 100]]), timers: {} as Record<string, number>, raft: { isLeader: () => leidt }, self: { id: "n-1" }, verdeling: null,
-  policy: () => ({ drillEveryDays: 7, placement: plekken }), nodes: () => [{ id: "n-1", kind: "data", provider: "hier", region: "x", size: "s" }], getSetting, setSettingRaw: setSetting, provider: () => provider,
+  policy: () => ({ drillEveryDays: 7, placement: plekken }), nodes: () => [{ id: "n-1", kind: "data", provider: "hier", region: "x", size: "s" }], getSetting, setSettingRaw: setSetting, opslagStil: () => false, provider: () => provider,
   cfg: { cluster: "slak", clusterPort: 7946, image: { ref: "ghcr.io/iemand/eigen-cloud:latest" }, providers: { wolk: {}, hier: {} }, get stores() { return svc.stores.map((s: any) => s.config); } },
   bootstrapKey: (token: string) => deriveKey(Buffer.from(token, "hex"), "bootstrap"), due: (n: string, ms: number) => { if ((svc.timers[n] ?? 0) + ms > Date.now()) return false; svc.timers[n] = Date.now(); return true; },
   event: (kind: string, message: string, level = "info", data?: unknown) => db.prepare("INSERT INTO cluster_events (ts, level, kind, message, data) VALUES (?, ?, ?, ?, ?)").run(Date.now(), level, kind, message, data ? JSON.stringify(data) : null),
@@ -40,7 +40,7 @@ const proef = (store: string, ok = true) => svc.event("drill", "x", ok ? "info" 
 const later = (ms: number) => mock.timers.setTime(Date.now() + ms);
 beforeEach(() => {
   mock.timers.setTime(BEGIN); leidt = true; wegFout = false; prijs = 10; bestel = () => {}; servers = new Map(); svc.timers = {}; plekken = [{ provider: "wolk", region: "fra", size: "s", country: "DE" }];
-  db.exec("DELETE FROM cluster_events; DELETE FROM cluster_jobs"); for (const k of ["oefening", "oefening_grens", "oefening_later", "oefening_ooit", "backup_ritme"]) setSetting(k, "");
+  db.exec("DELETE FROM cluster_events; DELETE FROM cluster_jobs"); for (const k of ["oefening", "oefening_grens", "oefening_later", "oefening_ooit", "oefening_rest", "backup_ritme"]) setSetting(k, "");
   setSetting("cost_servers", JSON.stringify({ "wolk/fra/s": prijs, "wolk/s": prijs })); fs.rmSync(kast, { recursive: true, force: true }); fs.mkdirSync(kast);
   proef("parijs"); proef("helsinki", false);
 });
@@ -116,6 +116,29 @@ test("de leiding wisselt, de eigenaar stopt hem, en opruimen houdt vol", async (
   assert.match(db.prepare("SELECT message FROM cluster_events WHERE kind = 'oefening' AND level = 'error'").pluck().get() as string, /losgekoppeld/); svc.cfg.providers = { wolk: {}, hier: {} }; servers.clear();
   // Blijft er toch iets staan, dan vindt een latere ronde het.
   servers.set("vergeten", { cluster: "oefening-slak", nodeId: "n-9", userData: "" }); later(7 * UUR); await ronde(); assert.equal(servers.size, 0);
+});
+
+test("ook met alleen back-ups op slot: hij oefent, en ruimt alles op zodra het slot eraf is", async (t) => {
+  const { fakeS3 } = await import("./helpers/fake-s3.js"), s3 = fakeS3(), poort = await s3.listening, gewoon = svc.stores;
+  t.after(async () => { svc.stores = gewoon; s3.st.hangt = false; await s3.close(); });
+  const emmer = (naam: string, slot: boolean) => { s3.buckets.set(naam, { lock: slot, versioning: slot, retentionDays: slot ? 30 : 0, objects: new Map() }); return makeStore({ name: naam, type: "s3", purpose: "backup", endpoint: `http://127.0.0.1:${poort}`, bucket: naam, accessKey: "a", secretKey: "b" }); };
+  const dicht = emmer("dicht", true), los = emmer("los", false), inhoud = (b: string) => [...s3.buckets.get(b)!.objects].filter(([, v]) => v.length).map(([k]) => k), heel = () => resten().length;
+  const resten = () => JSON.parse(getSetting("oefening_rest") || "[]") as { via: string; na: number }[], begin = () => beginOefening(svc, false);
+  await dicht.put("blobs/files/x", Buffer.from("van de echte cloud")); svc.stores = [dicht]; proef("dicht"); s3.st.versiesPerBlad = 3;
+
+  assert.equal(await begin(), null); await ronde(); await ronde(); const { id } = oefening(svc)!; assert.ok(inhoud("dicht").some((k) => k.startsWith(`oefening/${id}/start/`)), "de instellingen staan klaar in de back-up");
+  const map = makeStore({ ...dicht.config, prefix: `oefening/${id}` }); for (let i = 0; i < 8; i++) await map.put(`db/${i}`, Buffer.from("x"));
+  assert.ok(stopOefening(svc)); for (let i = 0; i < 4 && oefening(svc); i++) await ronde();
+  assert.equal(oefening(svc), null); assert.equal(servers.size, 0); assert.deepEqual((await dicht.list("oefening/")), [], "voor je cloud is de map leeg");
+  await ronde(); assert.ok(inhoud("dicht").length > 8, "op slot: nog niet echt weg"); assert.equal(heel(), 1); assert.ok(resten()[0].na >= Date.now() + 7 * DAG);
+  later(31 * DAG); await ronde(); assert.deepEqual(inhoud("dicht"), ["blobs/files/x"], "alleen de tijdelijke map gaat weg, ook de oude versies"); assert.equal(heel(), 0);
+
+  // Is er ook een back-up die geen oude versies bewaart, dan gaat hij daarheen. Doet die het niet, dan toch de andere; en doet niets het, dan komt er geen server.
+  svc.stores = [dicht, los]; assert.equal(await begin(), null); assert.equal(oefening(svc)!.via, "los"); await ronde(); stopOefening(svc); for (let i = 0; i < 4 && oefening(svc); i++) await ronde(); await ronde(); assert.deepEqual([inhoud("los"), heel()], [[], 0]);
+  s3.st.ingetrokken.add("a"); assert.equal(await begin(), "opslag"); assert.equal(oefening(svc), null); assert.equal(servers.size, 0); s3.st.ingetrokken.clear();
+  s3.buckets.delete("los"); assert.equal(await begin(), null); assert.equal(oefening(svc)!.via, "dicht"); setSetting("oefening", "");
+  // Een eigen machine telt niet mee: daar kan je cloud niets weghalen.
+  svc.stores = [makeStore({ ...dicht.config, name: "nas", eigen: "NAS" })]; assert.deepEqual(await kan(svc), { waarom: "opslag" });
 });
 
 test("een gewone server krijgt hetzelfde opstartscript als altijd", () => {

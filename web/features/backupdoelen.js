@@ -24,7 +24,7 @@ const STAPPEN = [[["eerste"], "Een lege server huren"], [["terug"], "Je cloud te
 const DEEL = { database: "Haalt de database terug", bestanden: "Haalt de bestanden terug", starten: "Opent alle onderdelen", aansluiten: "De reserve haalt alles op", bij: "De reserve heeft alles" };
 const WAAROM = {
   aanbieder: "Je cloud kan nu nergens zelf een server huren. Koppel een aanbieder bij Mijn clouds, dan kan het wel.",
-  opslag: "Je hebt geen opslagplaats waar je cloud tijdelijk iets mag neerzetten.",
+  opslag: "Hiervoor is een opslagplaats bij een aanbieder nodig. Koppel er een bij Mijn clouds, dan kan het wel.",
   leeg: "Je cloud is nog leeg, dus er valt nog niets te oefenen.",
   bewijs: "Dit begint zodra een volledige proef is gelukt. Die hoort bij de vraag hierboven: krijg ik mijn cloud terug?",
   prijs: "De prijs van een server is nu niet bekend. Zonder prijs begint je cloud er niet aan.",

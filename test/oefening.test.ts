@@ -1,19 +1,23 @@
 /**
  * De oefening zonder je servers, met echte processen: een cloud met gegevens huurt een lege server, haalt zich daar terug uit één back-up, zet er een
- * reserve naast, laat de eerste uitvallen, en ruimt daarna alles op. Aan de echte cloud verandert niets.
+ * reserve naast, laat de eerste uitvallen, en ruimt daarna alles op. Aan de echte cloud verandert niets. De enige opslag is een back-up op slot, de
+ * strengste indeling: daar bewaart de aanbieder alles wat je wist nog dertig dagen.
  */
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
+import { fakeS3 } from "./helpers/fake-s3.js";
 import { api, killAll, servers, startFirstNode, waitFor, zetWachtwoord } from "./helpers/cluster.js";
 
 const base = fs.mkdtempSync(path.join(os.tmpdir(), "eigen-oefening-")), PW = "slakkenhuis-geheim";
 
 test("je cloud komt terug op lege servers, en de reserve neemt het over", { skip: process.env.SKIP_CLUSTER === "1", timeout: 400_000 }, async (t) => {
-  const h = await startFirstNode(base, { autoReplaceAfterMin: 10, minDataNodes: 1, witnesses: 0, placement: [{ provider: "local", region: "fra", size: "s", country: "DE" }] });
-  t.after(() => killAll(h));
+  const s3 = fakeS3(), endpoint = `http://127.0.0.1:${await s3.listening}`, emmer = { lock: true, versioning: true, retentionDays: 30, objects: new Map() }; s3.buckets.set("back-up", emmer);
+  const h = await startFirstNode(base, { autoReplaceAfterMin: 10, minDataNodes: 1, witnesses: 0, placement: [{ provider: "local", region: "fra", size: "s", country: "DE" }] },
+    [{ name: "backup-fi", type: "s3", purpose: "backup", country: "FI", endpoint, bucket: "back-up", accessKey: "a", secretKey: "b" }]);
+  t.after(async () => { killAll(h); await s3.close(); });
   const url = `http://127.0.0.1:${h.first.http}`;
   await waitFor("server klaar", async () => (await api(url, "/healthz")).status === 200, 60_000);
   await zetWachtwoord(h, PW);
@@ -43,5 +47,5 @@ test("je cloud komt terug op lege servers, en de reserve neemt het over", { skip
   assert.ok(uit.oefening.stil > 0 && uit.oefening.terug > 0 && uit.oefening.reserve > 0, JSON.stringify(uit.oefening)); assert.equal(uit.plekken[0].inhoud.afspraken, 5);
   assert.equal((await ga(`/api/events?from=${Date.UTC(2027, 0, 1)}&to=${Date.UTC(2027, 5, 1)}`)).json.filter((e: any) => /^Afspraak \d$/.test(e.title)).length, 5);
   const nodes = (await ga("/api/cluster/status")).json.nodes; assert.equal(nodes.length, 1, JSON.stringify(nodes));
-  const over = fs.readdirSync(base, { recursive: true, withFileTypes: true }).filter((f) => f.isFile() && f.parentPath.includes("/oefening/")).map((f) => f.name); assert.deepEqual(over, [], "ook de tijdelijke map is leeg");
+  const over = [...emmer.objects].filter(([k, v]) => k.startsWith("oefening/") && v.at(-1)?.body).map(([k]) => k); assert.deepEqual(over, [], "ook de tijdelijke map is leeg");
 });

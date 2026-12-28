@@ -89,7 +89,7 @@ test("de routes: losser vraagt het wachtwoord, en het pasje opent niets anders",
   const na = await zet({ stand: "regel", github: REPO, password: "wachtwoord-van-de-eigenaar" }); assert.equal(na.statusCode, 200, na.body); assert.equal(na.json().stand, "regel"); assert.equal(na.json().github.repo, REPO.repo);
   assert.equal((await gh("status")).statusCode, 403); assert.equal((await gh("status", token)).statusCode, 403); assert.equal((await gh("herstarten", pas())).statusCode, 400);
   // De nagebootste cloud heeft geen servers; dat kijken lukt is hier genoeg.
-  const s = await gh("status", pas()); assert.equal(s.statusCode, 200, s.body); assert.ok(Array.isArray(s.json().gezondheid.checks)); assert.ok(!s.body.includes("binnen."));
+  const s = await gh("status", pas()); assert.equal(s.statusCode, 200, s.body); assert.ok(Array.isArray(s.json().gezondheid.checks)); assert.ok("ramp" in s.json().backuptests); assert.ok(!s.body.includes("binnen."));
   for (const url of ["/api/mail-start", "/api/contacts", "/api/bestanden", "/api/onderhoud", "/api/cluster/status", "/api/bewaking"]) for (const h of [{ "x-eigen-pasje": pas() }, { authorization: `Bearer ${pas()}` }]) assert.equal((await app.inject({ url, headers: h as Record<string, string> })).statusCode, 401, url);
   assert.equal((await app.inject({ method: "POST", url: "/api/onderhoud", headers: { "x-eigen-pasje": pas() }, payload: { stand: "alles" } })).statusCode, 401);
   assert.deepEqual(db.prepare("SELECT detail FROM cloud_log WHERE soort = 'onderhoud' ORDER BY at").pluck().all(), ["keuze", "keuze", "github-aan"]);

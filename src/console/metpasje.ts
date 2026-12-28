@@ -67,7 +67,7 @@ export async function metPasje(actie: string, o: PasOpties): Promise<{ draait: b
     if (u?.echt?.onecht) o.log(`○ Versie ${u.echt.onecht.version} is tegengehouden: ${u.echt.onecht.waarom}`);
     const mis = (begin.gezondheid?.checks ?? []).filter((c: { status: string }) => c.status === "fail" || c.status === "warn").length;
     o.log(mis ? `○ ${mis} ${mis === 1 ? "punt vraagt" : "punten vragen"} aandacht bij Gezondheid` : "✓ Bij Gezondheid is alles in orde");
-    return { draait: true, ...(o.lees ? { gezondheid: regelsVanStand(begin.cluster, begin.gezondheid, begin.bewaking, begin.opslag, begin.logboek) } : {}) };
+    return { draait: true, ...(o.lees ? { gezondheid: regelsVanStand(begin.cluster, begin.gezondheid, begin.bewaking, begin.opslag, begin.logboek, begin.backuptests) } : {}) };
   }
   if (INGREEP.includes(actie)) {
     const r = await stuur(actie);

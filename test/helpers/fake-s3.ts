@@ -14,7 +14,7 @@ export function fakeS3() {
   /** `hangt`: geen antwoord geven, zoals bij een storing. `ingetrokken`: toegangssleutels die niet meer werken.
    *  `bestandMs`: zo lang duurt het voordat een bestand (mail, foto) is aangenomen. Wijzigingen in de database gaan gewoon door.
    *  `traag`: waar hij met dit verzoek op wacht. */
-  const st = { hangt: false, bestandMs: 0, ingetrokken: new Set<string>(), traag: (_methode: string, _bucket: string, _key: string): Promise<void> | null => null };
+  const st = { hangt: false, /** Zoveel oude versies per antwoord op ListObjectVersions. */ versiesPerBlad: 1000, bestandMs: 0, ingetrokken: new Set<string>(), traag: (_methode: string, _bucket: string, _key: string): Promise<void> | null => null };
   const server = http.createServer((req, res) => {
     const chunks: Buffer[] = [];
     req.on("data", (d) => chunks.push(d));
@@ -55,8 +55,10 @@ export function fakeS3() {
         }
         if (req.method === "GET" && u.searchParams.has("versioning")) return send(200, `<VersioningConfiguration>${b.versioning ? "<Status>Enabled</Status>" : ""}</VersioningConfiguration>`);
         if (req.method === "GET" && u.searchParams.has("versions")) {
-          const items = [...b.objects].flatMap(([k, vs]) => vs.map((v) => v.body ? `<Version><Key>${k}</Key><VersionId>${v.id}</VersionId></Version>` : `<DeleteMarker><Key>${k}</Key><VersionId>${v.id}</VersionId></DeleteMarker>`));
-          return send(200, `<ListVersionsResult>${items.join("")}</ListVersionsResult>`);
+          const vanaf = u.searchParams.get("key-marker"), na = u.searchParams.get("version-id-marker"), alle = [...b.objects].filter(([k]) => k.startsWith(u.searchParams.get("prefix") ?? "")).sort(([x], [y]) => (x < y ? -1 : 1)).flatMap(([k, vs]) => vs.map((v) => ({ k, v })));
+          const begin = vanaf ? alle.findIndex((x) => x.k > vanaf || (x.k === vanaf && x.v.id === na)) : 0, van = begin < 0 ? alle.length : begin + Number(alle[begin]?.k === vanaf), blad = alle.slice(van, van + st.versiesPerBlad), meer = van + blad.length < alle.length;
+          const items = blad.map(({ k, v }) => (v.body ? `<Version><Key>${k}</Key><VersionId>${v.id}</VersionId></Version>` : `<DeleteMarker><Key>${k}</Key><VersionId>${v.id}</VersionId></DeleteMarker>`));
+          return send(200, `<ListVersionsResult><IsTruncated>${meer}</IsTruncated>${meer ? `<NextKeyMarker>${blad.at(-1)!.k}</NextKeyMarker><NextVersionIdMarker>${blad.at(-1)!.v.id}</NextVersionIdMarker>` : ""}${items.join("")}</ListVersionsResult>`);
         }
         if (req.method === "DELETE") {
           if ([...b.objects.values()].some((vs) => vs.length)) return err(409, "BucketNotEmpty");

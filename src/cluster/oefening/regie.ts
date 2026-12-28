@@ -29,12 +29,13 @@ import { lijst, prijsBij, serverPrijs } from "../prijzen.js";
 import { schijfBij, schijfNu } from "../profiel.js";
 import type { ServerInfo } from "../providers.js";
 import type { ClusterService } from "../service.js";
+import { opVolgorde } from "../startopslag.js";
 import { kenmerk, makeStore, type ObjectStore } from "../stores.js";
 import { heeftInhoud } from "../testuitslag.js";
 import { pakUit, VAK, verpak, type Lid, type Melding, type Oefening } from "./soort.js";
 import { magNieuw } from "../toets/eisen.js";
 
-const INST = "oefening", GRENS = "oefening_grens", LATER = "oefening_later", OOIT = "oefening_ooit";
+const INST = "oefening", GRENS = "oefening_grens", LATER = "oefening_later", OOIT = "oefening_ooit", REST = "oefening_rest";
 const MIN = 60_000, UUR = 60 * MIN, DAG = 24 * UUR;
 /** Euro per keer. */
 export const GRENZEN = [0.5, 1, 2, 5, 10], GRENS_GEWOON = 1;
@@ -66,8 +67,8 @@ export const zetGrens = (svc: Pick<ClusterService, "setSettingRaw">, euro: numbe
 
 // ───────── Kan het, waar, en wat kost het? ─────────
 
-export type Waarom = /** Geen aanbieder waar je cloud zelf servers kan huren. */ "aanbieder" | /** Geen opslagplaats waar iets tijdelijks mag staan. */ "opslag" | "leeg" | /** Eerst moet een volledige proef gelukt zijn. */ "bewijs" | "prijs" | "grens" | "bezig";
-export interface Kan { plek: Placement; uurprijs: number; uren: number; prijs: number; bron: ObjectStore; via: ObjectStore }
+export type Waarom = /** Geen aanbieder waar je cloud zelf servers kan huren. */ "aanbieder" | /** Geen opslagplaats bij een aanbieder die nu iets aanneemt. */ "opslag" | "leeg" | /** Eerst moet een volledige proef gelukt zijn. */ "bewijs" | "prijs" | "grens" | "bezig";
+export interface Kan { plek: Placement; uurprijs: number; uren: number; prijs: number; bron: ObjectStore; /** Waar de tijdelijke map kan komen, de beste eerst. */ via: ObjectStore[] }
 
 const bezigMet = (svc: ClusterService) => !!svc.db!.prepare("SELECT 1 FROM cluster_jobs WHERE status IN ('pending','running') AND type IN ('update', 'spawn', 'move', 'remove', 'sleep')").get();
 
@@ -98,8 +99,8 @@ const uren = (gb: number) => Math.max(2, Math.ceil(1 + gb / 150));
 /** Kan er nu geoefend worden, en wat kost dat ongeveer? */
 export async function kan(svc: ClusterService): Promise<Kan | { waarom: Waarom; prijs?: number }> {
   if (!heeftInhoud(svc.db!)) return { waarom: "leeg" };
-  const via = svc.stores.find((s) => s.purpose === "replica" && !s.config.eigen);
-  if (!via) return { waarom: "opslag" };
+  const via = opVolgorde(svc.stores.filter((s) => !s.config.eigen), svc.opslagStil); // ook een back-up: soms is er niets anders
+  if (!via.length) return { waarom: "opslag" };
   const waar = await kiesPlek(svc);
   if (!waar) return { waarom: "aanbieder" };
   const bron = kiesBron(svc);
@@ -115,16 +116,30 @@ export async function kan(svc: ClusterService): Promise<Kan | { waarom: Waarom; 
 
 export const oefening = (svc: ClusterService) => lees(svc);
 
+/**
+ * In welke opslag de tijdelijke map komt: de eerste die nu echt iets aanneemt, vóórdat er een server besteld is. Van twee back-ups liefst die geen
+ * oude versies bewaart, want daar is de map na afloop meteen helemaal weg.
+ */
+async function kiesMap(svc: ClusterService, opslag: ObjectStore[], id: string): Promise<ObjectStore | null> {
+  const punten = new Map(await Promise.all(opslag.map(async (s) => [s, svc.opslagStil(s.name) ? 2 : s.purpose === "backup" && ((await s.versiebeheer?.().catch(() => true)) ?? false) ? 1 : 0] as const)));
+  for (const s of [...opslag].sort((a, b) => punten.get(a)! - punten.get(b)!)) {
+    try { const map = makeStore(tijdelijk(s, { id })); await map.put("proef", Buffer.from("eigen-cloud")); await map.delete("proef"); return s; } catch (e) { console.error(`oefening, opslag ${s.name}:`, (e as Error).message); }
+  }
+  return null;
+}
+
 /** Zet een oefening klaar; de eerstvolgende ronde bestelt de server. Geeft terug waarom het niet kan. */
 export async function beginOefening(svc: ClusterService, vanzelf: boolean, nu = Date.now()): Promise<Waarom | null> {
   if (lees(svc)) return "bezig";
   const k = await kan(svc);
   if ("waarom" in k) return k.waarom;
+  const id = crypto.randomBytes(5).toString("hex"), via = await kiesMap(svc, k.via, id);
+  if (!via) return "opslag";
   if (lees(svc) || !svc.raft.isLeader()) return "bezig"; // intussen al begonnen
   const nummer = () => `n-${crypto.randomBytes(3).toString("hex")}`;
   // De grens telt altijd, ook als alles langer duurt dan gedacht: dan stopt hij.
   const hooguit = Math.max(k.uren, Math.min(LANGST, k.uurprijs ? Math.floor(grens(svc) / (2 * k.uurprijs)) : LANGST));
-  const s: Stand = { id: crypto.randomBytes(5).toString("hex"), begin: nu, tot: nu + hooguit * UUR, uren: hooguit, fase: "eerste", sinds: nu, vanzelf, bron: k.bron.name, via: k.via.name, plek: k.plek, uurprijs: k.uurprijs, seq: svc.storeProgress.get(k.bron.name) ?? 0,
+  const s: Stand = { id, begin: nu, tot: nu + hooguit * UUR, uren: hooguit, fase: "eerste", sinds: nu, vanzelf, bron: k.bron.name, via: via.name, plek: k.plek, uurprijs: k.uurprijs, seq: svc.storeProgress.get(k.bron.name) ?? 0,
     eerste: { id: nummer() }, tweede: { id: nummer() }, getuige: nummer(), tijden: {} };
   svc.setSettingRaw(INST, JSON.stringify(s)); svc.setSettingRaw(OOIT, k.plek.provider);
   svc.event("oefening", `De oefening begint: je cloud komt terug op een tijdelijke server in ${place(k.plek)}, uit alleen ${k.bron.name}`);
@@ -152,8 +167,21 @@ export async function oefenRonde(svc: ClusterService, nu = Date.now()) {
   try {
     const s = lees(svc);
     if (s) await stap(svc, s, nu);
+    else if (resten(svc).some((r) => r.na <= nu)) await wisResten(svc, nu);
     else if (svc.cfg.providers[svc.getSetting(OOIT) ?? ""] && svc.due("oefenresten", 6 * UUR)) await wis(svc, svc.getSetting(OOIT)!); // blijft er na een storing toch iets staan, dan verdwijnt het hier
   } finally { bezig.delete(svc); }
+}
+
+interface Rest { via: string; id: string; na: number }
+const resten = (svc: ClusterService): Rest[] => { try { return JSON.parse(svc.getSetting(REST) || "[]") as Rest[]; } catch { return []; } };
+/** Een opslag die oude versies bewaart, houdt de tijdelijke map na het wissen nog vast, en een back-up doet dat op slot. Elke week kijken we of het weg mag. */
+async function wisResten(svc: ClusterService, nu: number) {
+  const klaar = new Set<string>(), nog = resten(svc).filter((r) => r.na <= nu);
+  for (const r of nog) {
+    const s = svc.stores.find((x) => x.name === r.via);
+    if (!s?.wisVersies || await s.wisVersies(`oefening/${r.id}/`).catch((e) => { console.error("oefening, oude versies:", (e as Error).message); return false; })) klaar.add(r.id);
+  }
+  svc.setSettingRaw(REST, JSON.stringify(resten(svc).filter((r) => !klaar.has(r.id)).map((r) => (nog.some((n) => n.id === r.id) ? { ...r, na: nu + 7 * DAG } : r))));
 }
 
 /** Haalt alle tijdelijke servers weg. true = de aanbieder zegt dat er geen een meer is. */
@@ -183,7 +211,8 @@ async function stap(svc: ClusterService, s: Stand, nu: number) {
   }
 }
 
-const tijdelijk = (via: ObjectStore, s: Stand) => ({ ...via.config, name: "oefening", purpose: "replica" as const, ...(via.config.type === "fs" ? { dir: `${via.config.dir}/oefening/${s.id}` } : { prefix: `${via.config.prefix ? `${via.config.prefix.replace(/\/$/, "")}/` : ""}oefening/${s.id}` }) });
+/** Een eigen map in een van je opslagplaatsen, met dezelfde regels als die opslag. */
+const tijdelijk = (via: ObjectStore, s: Pick<Stand, "id">) => ({ ...via.config, name: "oefening", ...(via.config.type === "fs" ? { dir: `${via.config.dir}/oefening/${s.id}` } : { prefix: `${via.config.prefix ? `${via.config.prefix.replace(/\/$/, "")}/` : ""}oefening/${s.id}` }) });
 interface Werk { map: ObjectStore; via: ObjectStore; bron: ObjectStore; bewaar: (w?: Partial<Stand>) => void; naar: (fase: Fase, w?: Partial<Stand>) => void }
 
 /** Bestelt een server. Werd dat de vorige keer onderbroken, dan weten we niet of hij er is; opruimen vindt hem op naam. */
@@ -286,6 +315,7 @@ async function ruimOp(svc: ClusterService, s: Stand, nu: number) {
     const via = svc.stores.find((x) => x.name === s.via);
     if (via) { const map = makeStore(tijdelijk(via, s)); for (const o of await map.list("")) await map.delete(o.key); }
     svc.setSettingRaw(INST, "");
+    if (via?.wisVersies) svc.setSettingRaw(REST, JSON.stringify([...resten(svc), { via: via.name, id: s.id, na: 0 }]));
     if (los) svc.event("oefening", `De aanbieder in ${place(s.plek)} is losgekoppeld terwijl er een oefening liep. Kijk daar of er nog een tijdelijke server staat, want dan kost hij geld`, "error");
     else svc.event("oefening", "De tijdelijke servers van de oefening zijn weg");
   } catch (e) {
