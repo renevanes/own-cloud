@@ -27,8 +27,8 @@ export const pad = (n: number) => String(n).padStart(12, "0");
  *   manifest.enc                                   waar draait wat
  */
 
-export interface SnapshotRef { key: string; seq: number; term: number; ts: number }
-export interface SegmentRef { key: string; start: number; end: number; termMin: number; termMax: number }
+export interface SnapshotRef { key: string; seq: number; term: number; ts: number; size: number }
+export interface SegmentRef { key: string; start: number; end: number; termMin: number; termMax: number; size: number }
 
 export async function uploadSegment(stores: ObjectStore[], dbKey: Buffer, entries: Entry[]): Promise<Map<string, Error | null>> {
   const start = entries[0].seq, end = entries[entries.length - 1].seq;
@@ -72,10 +72,10 @@ export const snapshotNodig = (oudMs: number, wijzigingen: number, elkeUren: numb
 
 const SNAP = /^db\/snapshots\/(\d+)-(\d+)-(\d+)\.snap$/, SEG = /^db\/segments\/(\d+)-(\d+)-(\d+)-(\d+)\.seg$/;
 /** De nieuwste eerst. */
-function snapshotsIn(lijst: { key: string }[]): SnapshotRef[] {
-  return lijst.flatMap((o) => { const m = SNAP.exec(o.key); return m ? [{ key: o.key, seq: +m[1], term: +m[2], ts: +m[3] }] : []; }).sort((a, b) => b.seq - a.seq || b.ts - a.ts);
+function snapshotsIn(lijst: { key: string; size: number }[]): SnapshotRef[] {
+  return lijst.flatMap((o) => { const m = SNAP.exec(o.key); return m ? [{ key: o.key, seq: +m[1], term: +m[2], ts: +m[3], size: o.size }] : []; }).sort((a, b) => b.seq - a.seq || b.ts - a.ts);
 }
-/** Alleen de volledige back-ups. Losse wijzigingen worden in een back-up nooit opgeruimd: dat zijn er na een tijd honderdduizenden, en 1000 per vraag. */
+/** Alleen de volledige back-ups. Van de losse wijzigingen zijn er in een back-up na een tijd honderdduizenden, en je krijgt er 1000 per vraag. */
 export const listSnapshots = async (store: ObjectStore) => snapshotsIn(await store.list("db/snapshots/"));
 
 /** `vanaf` (uit `pad`): alleen wat bij die wijziging of later begint. Een back-up van jaren hoeft dan niet helemaal doorzocht te worden. */
@@ -85,7 +85,7 @@ export async function listChain(store: ObjectStore, vanaf?: string) {
   const segments: SegmentRef[] = [];
   for (const o of lijst) {
     const m = SEG.exec(o.key);
-    if (m) segments.push({ key: o.key, start: +m[1], end: +m[2], termMin: +m[3], termMax: +m[4] });
+    if (m) segments.push({ key: o.key, start: +m[1], end: +m[2], termMin: +m[3], termMax: +m[4], size: o.size });
   }
   segments.sort((a, b) => a.start - b.start);
   return { snapshots: snapshotsIn(lijst), segments };
@@ -108,10 +108,21 @@ export const storedUpTo = async (store: ObjectStore) => aaneenTot(await listChai
 /** Nooit `Math.max(...lijst)`: boven ongeveer 125.000 delen past die lijst niet in één aanroep, en dat haalt een back-up. */
 const hoogste = (lijst: number[]) => lijst.reduce((a, b) => Math.max(a, b), 0);
 
-export async function chainHealth(store: ObjectStore) {
-  const keten = await listChain(store), { snapshots, segments } = keten, recoverable = aaneenTot(keten);
+export function ketenStand(keten: Keten) {
+  const { snapshots, segments } = keten, recoverable = aaneenTot(keten);
   const advertised = Math.max(hoogste(snapshots.map((s) => s.seq)), hoogste(segments.map((s) => s.end)));
   return { recoverable, advertised, gap: advertised > recoverable, lastSnapshotAt: hoogste(snapshots.map((s) => s.ts)), snapshots: snapshots.length, segments: segments.length };
+}
+export const chainHealth = async (store: ObjectStore) => ketenStand(await listChain(store));
+
+/**
+ * De wijzigingen die na `seq` aansluiten. Na een gat valt er niets meer toe te passen, en in een uitgedunde back-up (uitdunnen.ts) is dat gat maanden groot.
+ * `tot`: een volledige back-up van ruim na het gekozen moment. Alles wat daarna kwam is te nieuw, en dat kunnen er honderdduizenden zijn.
+ */
+function aansluitend(segments: SegmentRef[], seq: number, tot = Infinity) {
+  const uit: SegmentRef[] = []; let t = seq;
+  for (const s of segments) { if (s.start > t + 1 || s.start > tot) break; if (s.end > seq) { uit.push(s); t = Math.max(t, s.end); } }
+  return uit;
 }
 
 export async function readSegment(store: ObjectStore, dbKey: Buffer, ref: SegmentRef): Promise<Entry[]> {
@@ -137,6 +148,8 @@ export async function restoreFromStore(store: ObjectStore, dbKey: Buffer, dest: 
   const { snapshots, segments } = await listChain(store);
   const candidates = snapshots.filter((s) => s.ts <= until);
   if (!candidates.length) return null;
+  // De tijd in de naam is van na het inpakken, vandaar een dag erbij.
+  const later = [...snapshots].reverse().find((s) => s.ts > until + 864e5 && !segments.some((x) => x.end <= s.seq && x.termMax > s.term))?.seq;
 
   // Na een import zijn het honderdduizenden wijzigingen met hele mails erin; samen passen die niet in het geheugen van een kleine
   // server. De inhoud gaat daarom naar de schijf, en in het geheugen blijft per wijziging alleen het volgnummer, de term en de tijd.
@@ -168,28 +181,24 @@ export async function restoreFromStore(store: ObjectStore, dbKey: Buffer, dest: 
     try {
     // Prefix-maximum van termen tot en met snap.seq
     let baseMax = 0;
-    const later: Kort[] = [];
-    await loadAll(segments.filter((seg) => seg.end > snap.seq));
-    for (const seg of segments) {
-      if (seg.end <= snap.seq) baseMax = Math.max(baseMax, seg.termMax);
-      else {
-        for (const e of (await load(seg)).kort) {
-          if (e.seq <= snap.seq) baseMax = Math.max(baseMax, e.term);
-          else later.push(e);
-        }
-      }
+    const erna: Kort[] = [], delen = aansluitend(segments, snap.seq, later);
+    for (const seg of segments) if (seg.end <= snap.seq) baseMax = Math.max(baseMax, seg.termMax);
+    await loadAll(delen);
+    for (const seg of delen) for (const e of (await load(seg)).kort) {
+      if (e.seq <= snap.seq) baseMax = Math.max(baseMax, e.term);
+      else erna.push(e);
     }
     if (baseMax > snap.term) continue; // snapshot bevat staat van een afgezette leider
 
     // Geldige keten na de snapshot
-    later.sort((a, b) => a.seq - b.seq || b.term - a.term);
+    erna.sort((a, b) => a.seq - b.seq || b.term - a.term);
     const valid: Kort[] = [];
     let prefixMax = Math.max(baseMax, snap.term);
     // eerst prefix-max per seq bepalen over álle entries (ook ongeldige), dan filteren
     const maxAt = new Map<number, number>();
-    for (const e of later) { prefixMax = Math.max(prefixMax, e.term); maxAt.set(e.seq, prefixMax); }
+    for (const e of erna) { prefixMax = Math.max(prefixMax, e.term); maxAt.set(e.seq, prefixMax); }
     let expect = snap.seq + 1;
-    for (const e of later) {
+    for (const e of erna) {
       if (e.seq < expect) continue; // duplicaat (bijv. overlappende segmenten)
       if (e.seq > expect) break; // gat
       if (e.term !== maxAt.get(e.seq)) continue; // verouderde entry; een andere met dezelfde seq volgt mogelijk
@@ -220,7 +229,7 @@ export async function restoreFromStore(store: ObjectStore, dbKey: Buffer, dest: 
         // Deel voor deel van de schijf. Delen kunnen elkaar overlappen: wat nog niet aansluit, wacht even.
         const termVan = new Map(valid.map((e) => [e.seq, e.term])), wacht = new Map<number, Entry>();
         let term = snap.term;
-        for (const seg of segments) {
+        for (const seg of delen) {
           if (seg.end <= seq || seg.start > valid.at(-1)!.seq) continue;
           for (const e of JSON.parse(await fs.promises.readFile((await load(seg)).file, "utf8")) as Entry[]) if (e.seq > seq && termVan.get(e.seq) === e.term && !wacht.has(e.seq)) wacht.set(e.seq, e);
           const rij: Entry[] = [];
@@ -296,7 +305,7 @@ export async function restoreFromAny(stores: ObjectStore[], dbKey: Buffer, dest:
   }
 }
 
-/** Opruimen in replica-opslag: oude snapshots en segmenten; back-upopslag wordt nooit opgeruimd. */
+/** Opruimen in replica-opslag: oude snapshots en segmenten. Voor een back-up is er uitdunnen.ts, en alleen als de eigenaar dat kiest. */
 export async function prune(store: ObjectStore, retentionDays: number) {
   if (store.purpose !== "replica") return { deleted: 0 };
   const { snapshots, segments } = await listChain(store);

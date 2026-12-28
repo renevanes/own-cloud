@@ -24,6 +24,7 @@ export interface Manifest {
   nodes: { id: string; kind: string; provider: string; region: string | null; country: string | null; ipv4: string | null; clusterUrl?: string | null; status: string }[];
   topology: { kind: string; provider: string; region: string; size: string }[];
   lastDrill?: { ts: number; message: string } | null;
+  /** Zoveel dagen blijft elke back-up; 0 = altijd (bewaren.ts). Een oudere versie zegt er niets over. */ backupDagen?: number;
   _store?: string;
 }
 
@@ -213,7 +214,7 @@ export async function prepareStore(cfg: StoreConfig): Promise<StepResult[]> {
       const v = await s.putBucketConfig("versioning", `<VersioningConfiguration xmlns="http://s3.amazonaws.com/doc/2006-03-01/"><Status>Enabled</Status></VersioningConfiguration>`).catch(() => false);
       steps.push({ label: "Versiebeheer aan (overschrijven bewaart de oude versie)", ok: v, detail: v ? undefined : "Niet ondersteund — zet het zo mogelijk zelf aan in de console van de aanbieder" });
       const l = await s.putBucketConfig("object-lock", `<ObjectLockConfiguration xmlns="http://s3.amazonaws.com/doc/2006-03-01/"><ObjectLockEnabled>Enabled</ObjectLockEnabled><Rule><DefaultRetention><Mode>GOVERNANCE</Mode><Days>30</Days></DefaultRetention></Rule></ObjectLockConfiguration>`).catch(() => false);
-      steps.push({ label: "Onveranderbaar: 30 dagen niet te wissen (object-lock)", ok: l, detail: l ? undefined : "Niet ondersteund door deze opslag; back-ups worden alsnog nooit door Eigen Cloud verwijderd" });
+      steps.push({ label: "Onveranderbaar: 30 dagen niet te wissen (object-lock)", ok: l, detail: l ? undefined : "Niet ondersteund door deze opslag; Eigen Cloud verwijdert hier toch nooit vanzelf een back-up" });
     }
   }
   try {

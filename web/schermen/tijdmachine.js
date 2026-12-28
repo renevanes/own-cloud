@@ -32,11 +32,12 @@ export async function loadTimeMachine() {
 }
 
 function renderTm() {
-  const { items, counts, at, id } = tmPreview;
+  const { items, counts, at, id, restoredTo } = tmPreview, eerder = restoredTo && at - restoredTo > 864e5 ? restoredTo : null, toen = eerder ?? at;
   const total = Object.values(counts).reduce((a, b) => a + b, 0);
   const out = $("#tmResult");
-  if (!total) { out.innerHTML = `<p class="empty-note">Op ${fmtFull(at)} was alles hetzelfde als nu. Er is niets terug te halen.</p>`; return; }
-  out.innerHTML = `<p>Op <b>${fmtFull(at)}</b> was er dit dat nu ontbreekt of anders is. Kies wat je terug wilt.</p>
+  if (!total) { out.innerHTML = `<p class="empty-note">Op ${fmtFull(toen)} was alles hetzelfde als nu. Er is niets terug te halen.</p>`; return; }
+  // Oude back-ups kunnen uitgedund zijn tot één per maand (src/cluster/uitdunnen.ts).
+  out.innerHTML = `${eerder ? `<p>De laatste back-up van vóór dat moment is van ${fmtFull(eerder)}.</p>` : ""}<p>Op <b>${fmtFull(toen)}</b> was er dit dat nu ontbreekt of anders is. Kies wat je terug wilt.</p>
     ${items.messages.length ? `<div class="tm-group"><h3>Mails <button type="button" class="ghost" data-all="m">alles</button></h3><ul class="tm-items">${items.messages.map((m) => `<li><label><input type="checkbox" data-m="${m.id}"><span><b>${esc(m.subject)}</b><br><small class="muted">${esc(m.from_name || m.from_addr)} · ${fmtDate(m.date)}</small></span><span class="why">${features.tijdmachine.waarom(m.reason)}</span></label></li>`).join("")}</ul></div>` : ""}
     ${items.events.length ? `<div class="tm-group"><h3>Afspraken <button type="button" class="ghost" data-all="e">alles</button></h3><ul class="tm-items">${items.events.map((e) => `<li><label><input type="checkbox" data-e="${esc(e.uid)}"><span><b>${esc(e.title)}</b><br><small class="muted">${e.all_day ? new Date(e.start).toLocaleDateString("nl-NL", { dateStyle: "medium" }) : fmtFull(e.start)}</small></span><span class="why">${features.tijdmachine.waarom(e.reason)}</span></label></li>`).join("")}</ul></div>` : ""}
     ${items.photos.length ? `<div class="tm-group"><h3>Foto's <button type="button" class="ghost" data-all="p">alles</button></h3><div class="tm-photos">${items.photos.map((p) => `<label title="${esc(p.filename)} · ${features.tijdmachine.waarom(p.reason)}"><input type="checkbox" data-p="${p.id}">${p.has_thumb ? `<img loading="lazy" src="/api/timemachine/${id}/photos/${p.id}/thumb" alt="">` : `<small>${esc(p.filename)}</small>`}</label>`).join("")}</div></div>` : ""}

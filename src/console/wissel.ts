@@ -38,6 +38,7 @@ import { pickSize } from "./catalog.js";
 import { sleutelWerkt } from "./extraopslag.js";
 import { KOPIE, koppelKopie } from "./kopie.js";
 import { laatAdresVolgen, vergelijkDns } from "./adresvolgt.js";
+import { dunBackupsUit } from "./backupsuitdunnen.js";
 import { kijkOpslagsoorten } from "./opslagsoorten.js";
 import { proefOvername } from "./overname.js";
 import { laatVerbruikLezen } from "./rekeninglezen.js";
@@ -50,7 +51,7 @@ const NAAM = { upcloud: "UpCloud", scaleway: "Scaleway" };
 const CLUSTER = "mijn-cloud", ZONE = "nl-ams-1";
 const stad = (region: string | null) => ["scaleway", "hetzner", "upcloud"].flatMap((a) => getAdapter(a)!.servers!.regions).find((r) => r.id === region)?.city ?? "Amsterdam";
 /** Alles wat met een reserve ernaast nog kan. */
-const MET_RESERVE: Actie[] = ["status", "reserve-herstarten", "reserve-herstellen", "reserve-vervangen", "reserve-schone-schijf", "oude-schijf-weg", "hoofd-bijwerken", "servers-bijwerken", "reserve", "reserve-upcloud", "tweede-opslag", "kopie-upcloud", "overname-proef", "adres-volgt", "dns-vergelijken", "opslagsoorten", "verbruik-lezen", "pasje-aan", "noodsleutel-aan"];
+const MET_RESERVE: Actie[] = ["status", "reserve-herstarten", "reserve-herstellen", "reserve-vervangen", "reserve-schone-schijf", "oude-schijf-weg", "hoofd-bijwerken", "servers-bijwerken", "reserve", "reserve-upcloud", "tweede-opslag", "kopie-upcloud", "overname-proef", "adres-volgt", "dns-vergelijken", "opslagsoorten", "verbruik-lezen", "back-ups-uitdunnen", "pasje-aan", "noodsleutel-aan"];
 type Uitkomst = { domein: string | null; draait: boolean; wachtOpDns?: boolean; ip?: string; reserveIp?: string; gezondheid?: string[] };
 
 /** Staat er in de kopie bij Scaleway meer dan één server? Dan kan de hoofdcloud ook bij UpCloud staan. */
@@ -311,6 +312,7 @@ export async function wissel(actie: Actie, o: Opties): Promise<Uitkomst | null> 
       return { domein, draait: ok };
     }
     if (actie === "opslagsoorten") return { domein, draait: await kijkOpslagsoorten(c.stores, o.log) };
+    if (actie === "back-ups-uitdunnen") return { domein, draait: await dunBackupsUit({ stores: c.stores, eigenaar: sleutel, dagen: manifest.backupDagen ?? 0, log: o.log }) };
     if (actie === "overname-proef") {
       const data = actief.filter((n) => n.kind === "data" && n.ipv4 && n.status === "ready"), thuis = data.find((n) => n.provider === "scaleway"), ander = data.find((n) => n !== thuis);
       const [server] = await bijScaleway();

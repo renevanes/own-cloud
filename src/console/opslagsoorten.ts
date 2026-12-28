@@ -1,7 +1,7 @@
 /**
  * 'opslagsoorten': kijkt bij de aanbieder zelf of bewaren in een goedkopere soort echt werkt (src/cluster/lagen.ts), met een klein
  * testbestand en met de sleutels die je cloud zelf gebruikt. Aan je eigen bestanden verandert niets. In een back-up blijft het
- * testbestand staan: daar wist Eigen Cloud nooit iets.
+ * testbestand staan: daar wist Eigen Cloud niets, behalve oude back-ups als de eigenaar daar bij Regels voor kiest.
  *
  * Het logboek van deze actie is openbaar: geen aantallen, geen grootte, geen namen van bestanden.
  */

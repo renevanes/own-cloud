@@ -12,6 +12,7 @@ import { keysFor, writeClusterConfig, type ClusterConfig, type Keys, type Member
 import { BestandEerst } from "./bestandeerst.js";
 import { haalIn } from "./inhalen.js";
 import { Zoektocht, telling } from "./kwijt.js";
+import { backupDagen } from "../bewaren.js";
 import { snapshotNodig, listSnapshots, prune, storedUpTo } from "./backup.js";
 import { hoeVer } from "./hoever.js";
 import { makeStore, type ObjectStore, type StoreConfig } from "./stores.js";
@@ -892,7 +893,7 @@ export class ClusterService {
       cluster: this.cfg.cluster, state, term: this.raft.term, lastSeq: lastSeq(this.db!), updated: Date.now(), leader: this.self.id,
       nodes: active.map((n) => ({ id: n.id, kind: n.kind, provider: n.provider, region: n.region, country: n.country, ipv4: n.ipv4, clusterUrl: n.cluster_url, status: n.status })),
       topology: topology ?? active.filter((n) => n.provider !== "manual").map((n) => ({ kind: n.kind, provider: n.provider, region: n.region, size: n.size })),
-      lastDrill,
+      lastDrill, backupDagen: backupDagen(),
     };
   }
 

@@ -141,6 +141,24 @@ test("de oefening zonder je servers: wat hij kost, hoe ver hij is, stoppen, en w
   stand.oefening = { ...KAN, waarom: "grens", plek: null, prijs: 3.4 }; await ramp.click(); await expect(dlg).toContainText(/ongeveer €\s3,40\. Dat is meer dan je grens\./); await expect(dlg.getByRole("button", { name: "Nu oefenen" })).toBeDisabled();
 });
 
+test("hoe lang back-ups blijven: eerst zien wat er weg zou gaan, kiezen doe je bij Regels", async ({ page }) => {
+  const niets = { volledig: 0, los: 0, bytes: 0 }, weg = (volledig: number, bytes: number) => ({ volledig, los: volledig * 1000, bytes });
+  const plekken = [
+    { naam: "Amsterdam · Scaleway", land: "NL", dicht: true, bytes: 41e9, volledig: 140, sinds: NU - 140 * DAG, weg: { 92: weg(46, 12.5e9), 183: niets, 365: niets } },
+    { naam: "Frankfurt · UpCloud", land: "DE", dicht: false, bytes: 1.2e9, volledig: 1, sinds: NU - 5 * DAG, weg: { 92: niets, 183: niets, 365: niets } },
+  ];
+  const bewaren = { dagen: 0, plekken }, { root } = await open(page, geschiedenis(2), { bewaren }), kop = root.locator("summary", { hasText: "Hoe lang back-ups blijven" }), rij = root.locator("[data-bewaren] li"), dag = (d: number) => new Date(d).toLocaleDateString("nl-NL", { day: "numeric", month: "long" });
+  await expect(kop).toContainText("Altijd"); await kop.click(); await expect(root).toContainText("Je cloud bewaart nu elke back-up voor altijd.");
+  await expect(rij.nth(0)).toContainText("140 volledige back-ups sinds"); await expect(rij.nth(0)).toContainText("Er gaat dan 12,5 GB weg, waaronder 46 volledige back-ups."); await expect(rij.nth(0)).toContainText("Je cloud mag hier zelf niets wissen.");
+  await expect(rij.nth(1)).toContainText("1 volledige back-up sinds"); await expect(rij.nth(1)).toContainText(`Er gaat nu nog niets weg. Dat begint rond ${dag(NU + 87 * DAG)}`); await expect(rij.nth(1)).not.toContainText("niets wissen");
+  expect(await past(page, '.settings-sec[data-sec="backuptests"]')).toEqual([]); await shot(page, "bewaren");
+  const kies = root.getByLabel("Kijk wat er weg zou gaan bij"); await kies.selectOption({ label: "Een half jaar" }); await expect(kies).toBeFocused(); await expect(rij.nth(0)).toContainText(`Er gaat nu nog niets weg. Dat begint rond ${dag(NU + 43 * DAG)}`);
+  await expect(kop).toContainText("Altijd"); expect(await schermen(page)).toBeLessThan(1.8);
+  bewaren.dagen = 92; await page.reload(); await expect(kop).toContainText("Drie maanden"); await kop.click(); await expect(root).toContainText("Je kunt drie maanden lang naar elk moment terug.");
+  await root.getByRole("link", { name: "Kiezen doe je bij Regels" }).click(); await expect(page).toHaveURL(/#instellingen\/afspraken/);
+  await expect(page.locator('.settings-sec[data-sec="afspraken"]')).toContainText("Hoe lang elke back-up blijft");
+});
+
 test("nog nooit getest, een losse server, en de weg erheen", async ({ page }) => {
   const { root, stand } = await open(page, []); stand.doelen = (["compleet", "heel", "terug", "ramp"] as const).map((id) => doel(id, 30, { stand: "nooit", gelukt: null, volgende: id === "terug" ? null : 0, plekken: [] })); await vensterDicht(page); await page.reload();
   await expect(root.locator(".meer-status.warn")).toContainText("Nog niet alles is bewezen"); await expect(root.locator('[data-doel="compleet"]')).toContainText("Begint binnen een kwartier"); await expect(root.locator("summary")).toHaveCount(1);

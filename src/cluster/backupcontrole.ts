@@ -4,7 +4,7 @@
  *
  * Wat ontbreekt, zet je cloud er meteen opnieuw neer (reconcileBlobs). De volgende controle zegt of dat lukte.
  */
-import { chainHealth } from "./backup.js";
+import { ketenStand, listChain } from "./backup.js";
 import type { DoelRij } from "./backupdoelen.js";
 import { GeenAntwoord, haalEnVergelijk } from "./bestandproef.js";
 import { lastSeq } from "./changelog.js";
@@ -13,6 +13,7 @@ import type { ClusterService } from "./service.js";
 import { isReferenced } from "./service/bestanden.js";
 import { InArchief, kenmerk, type ObjectStore } from "./stores.js";
 import { heeftInhoud } from "./testuitslag.js";
+import { dun } from "./uitdunnen.js";
 import { kennis } from "./verdelen.js";
 import { verwijzingen, type Verwijzing } from "./verwijzingen.js";
 
@@ -66,7 +67,8 @@ async function bekijk(svc: ClusterService, s: ObjectStore, rij: DoelRij, { refs,
   });
   // De database zelf: alles wat er bij het begin al was, moet terug te halen zijn.
   for (const t = Date.now(); (svc.storeProgress.get(s.name) ?? 0) < wil && Date.now() - t < BIJ_MS; await even(250)) await tussendoor();
-  const gezegd = Math.min(wil, svc.storeProgress.get(s.name) ?? 0), keten = await chainHealth(s);
+  const gezegd = Math.min(wil, svc.storeProgress.get(s.name) ?? 0), lijst = await listChain(s), keten = ketenStand(lijst);
+  if (s.purpose === "backup" && !s.config.eigen && keten.snapshots) rij.dun = dun(lijst); // een eigen machine ruimt zelf op (opslag/main.ts)
   if (keten.recoverable < wil) rij.achter = wil - keten.recoverable;
   ver(s.name, refs.size, refs.size);
   // Een nieuwe of net teruggekomen opslag wordt nog gevuld: dat is geen fout, maar ook nog geen bewijs.

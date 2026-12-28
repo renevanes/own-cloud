@@ -14,9 +14,9 @@
  "Versiebeheer aan (overschrijven bewaart de oude versie)": "Versioning on (overwriting keeps the old version)",
  "Niet ondersteund — zet het zo mogelijk zelf aan in de console van de aanbieder": "Not supported — if possible, turn it on yourself in the provider's console",
  "Onveranderbaar: 30 dagen niet te wissen (object-lock)": "Immutable: cannot be erased for 30 days (object lock)",
- "Niet ondersteund door deze opslag; back-ups worden alsnog nooit door Eigen Cloud verwijderd": "Not supported by this storage; even so, Eigen Cloud never deletes backups",
  "teruglezen gaf iets anders": "reading it back gave something else",
  "Schrijven en teruglezen": "Write and read back",
  "Geen opslag ingesteld": "No storage set up",
+ "Niet ondersteund door deze opslag; Eigen Cloud verwijdert hier toch nooit vanzelf een back-up": "Not supported by this storage; even so, Eigen Cloud never removes a backup here by itself",
  "Geen van je opslagplaatsen is te gebruiken. {0}": "None of your storage locations can be used. {0}"
 }
