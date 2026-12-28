@@ -309,7 +309,8 @@ public final class ConsoleActivity extends Scherm {
         }
     }
 
-    private volatile String currentUrl = "";
+    /** Meteen al onze eigen pagina: die kan de brug aanroepen voordat onPageStarted langs is, en dan bleef het scherm op "Laden…" staan. */
+    private volatile String currentUrl = Assets.ORIGIN + "/index.html";
 
     /** De pagina kan alleen van de app komen (andere adressen gaan naar de browser), maar controleer toch. */
     private boolean onOurPage() { return currentUrl.startsWith(Assets.ORIGIN + "/"); }

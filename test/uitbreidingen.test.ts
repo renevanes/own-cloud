@@ -76,10 +76,10 @@ test("bij een klant van een aanbieder is er geen privé, en proef pas na een eig
   setSetting("onderdelen_dienst", ""); setSetting("dienst_report", "");
 });
 
-test("de bestanden van een uitbreiding staan apart en niet in wat iedereen laadt", () => {
+test("de bestanden van een uitbreiding staan apart en niet in wat iedereen laadt", async () => {
   const root = path.join(tmp, "web"); fs.cpSync("web", root, { recursive: true });
-  const eerst = webSchil(root).schil; fs.mkdirSync(path.join(root, "uitbreidingen/iets"), { recursive: true });
+  const eerst = (await webSchil(root)).schil; fs.mkdirSync(path.join(root, "uitbreidingen/iets"), { recursive: true });
   fs.writeFileSync(path.join(root, "uitbreidingen/iets.js"), "export const onderdeel = {};\n"); fs.writeFileSync(path.join(root, "uitbreidingen/iets/deel.js"), "");
-  const { schil } = webSchil(root);
+  const { schil } = await webSchil(root);
   assert.deepEqual(schil.uitbreidingen.iets, ["/uitbreidingen/iets.js", "/uitbreidingen/iets/deel.js"]); assert.ok(!schil.bestanden.some((f) => f.startsWith("/uitbreidingen/"))); assert.notEqual(schil.naam, eerst.naam);
 });

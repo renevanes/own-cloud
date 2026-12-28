@@ -4,6 +4,7 @@ import { renderCreate } from "./beginnen.js";
 import { renderDash } from "./dashboard.js";
 import { renderRecover, renderRecoverDienst } from "./herstel.js";
 import { renderHub } from "./hub.js";
+import { alsKlant, neemUitnodiging, renderKlant, renderKlantStart, uitnodiging } from "./klant.js";
 import { renderAanbiederCreate, renderLock, renderStart } from "./kluis.js";
 import { aanbiederTimer, config, dienstTimer, LATER_STEPS, overstapTimer, state, STEPS, stepsFor, timer, zetConfig, zetState, zetSTEPS } from "./stand.js";
 import { renderStep, stepKey } from "./stappen.js";
@@ -31,6 +32,7 @@ export async function render() {
     $("#dienstLink").hidden = true;
     // Ook vóór de kluis heeft elk scherm een eigen adres: dan werken terug en vooruit (en de terugknop van Android).
     if (isDienstHash(hash)) return renderAanbiederCreate();
+    if (hash === "klant" || (!hash && uitnodiging())) return renderKlantStart();
     if (hash === "jij") return renderCreate();
     if (hash === "herstellen") return renderRecover();
     if (hash === "herstellen-dienst") return renderRecoverDienst();
@@ -38,11 +40,13 @@ export async function render() {
   }
   if (!state.unlocked) { $("#dienstLink").hidden = true; return renderLock(); }
   zetConfig(await api("/api/config"));
+  await neemUitnodiging();
   zetSTEPS(stepsFor(config));
   void updateDienstLink();
   if (hash === "wachtwoorden") return renderWachtwoorden();
   // De herstelsleutel bekijken of controleren (ook vanaf de herinnering op het overzicht).
   if (hash === "sleutelcontrole" || hash === "herstelsleutel") return stepKey(!!config.alleenDienst, hash === "sleutelcontrole" ? "check" : "show");
+  if (alsKlant()) return renderKlant();
   if (config.alleenDienst) {
     // Kluis alleen voor een Dienst: eerst de herstelsleutel, daarna "Je dienst". "#jij": toch een eigen cloud erbij.
     if (state.step === "sleutel") return stepKey(true);

@@ -120,7 +120,7 @@ export const DEFAULT_BUNDLES: Bundle[] = [
   {
     id: "compleet",
     title: "Compleet",
-    description: "Twee servers met al je gegevens en een kleine witness, 100 GB opslag, je eigen domein, DNS en verzending van mail.",
+    description: "Voor twee mensen, met 100 GB opslag. Valt er een server uit, dan neemt een andere het over.",
     monthly: { currency: "EUR", value: "34.95" },
     includes: { dataServers: 2, witnesses: 1, storageGb: 100, mail: true, domain: true, users: 2 },
     extraUserMonthly: { currency: "EUR", value: "2.50" },
@@ -134,7 +134,7 @@ export const DEFAULT_BUNDLES: Bundle[] = [
   {
     id: "ruim",
     title: "Ruim",
-    description: "Drie servers met al je gegevens verspreid over twee landen, een witness in een derde land en 500 GB opslag. Plus domein, DNS en mail.",
+    description: "Voor vijf mensen, met 500 GB opslag. Je gegevens staan op drie servers in twee landen.",
     monthly: { currency: "EUR", value: "69.95" },
     includes: { dataServers: 3, witnesses: 1, storageGb: 500, mail: true, domain: true, users: 5 },
     extraUserMonthly: { currency: "EUR", value: "2.00" },
@@ -190,7 +190,7 @@ export const HETZNER_BUNDLES: Bundle[] = [
   {
     id: "klein",
     title: "Klein",
-    description: "Eén server en 100 GB opslag, met je eigen domein, DNS en verzending van mail. Bij een storing van die server is je cloud weg tot hij hersteld is; je gegevens staan ook in de opslag en in een back-up.",
+    description: "Voor twee mensen, met 100 GB opslag op één server. Valt die uit, dan is je cloud weg tot hij hersteld is. Je gegevens blijven bewaard.",
     monthly: { currency: "EUR", value: "17.95" },
     includes: { dataServers: 1, witnesses: 0, storageGb: 100, mail: true, domain: true, users: 2 },
     extraUserMonthly: { currency: "EUR", value: "2.50" },

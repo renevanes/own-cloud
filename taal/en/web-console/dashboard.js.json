@@ -1,4 +1,6 @@
 {
+ "Je cloud laten slapen?\n\nAlles wordt versleuteld weggeschreven en gecontroleerd. Daarna gaan de servers uit. Je abonnement loopt door. Mail en je cloud zijn niet bereikbaar tot je hem wakker maakt.": "Put your cloud to sleep?\n\nEverything is written away encrypted and checked. The servers then switch off. Your subscription continues. Mail and your cloud can't be reached until you wake it up.",
  "Cloudversie": "Cloud version",
+ "{0}{1} {2} {3} <a>Wachtwoorden</a> {4} <a>Instellingen</a>": "{0}{1} {2} {3} <a>Passwords</a> {4} <a>Settings</a>",
  "Een mailadres buiten je cloud. Je stelt het in je cloud in, bij Instellingen, Mijn cloud, Domein en mail.": "An email address outside your cloud. You set it in your cloud, under Settings, My cloud, Domain and mail."
 }

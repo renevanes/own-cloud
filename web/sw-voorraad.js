@@ -53,7 +53,7 @@ function vul(mail = {}) {
       deel("notities", ["notities", "omgevingen"], (haal) => haal(notities)),
       deel("map", ["bestanden", "omgevingen"], (haal) => haal(map())),
       deel("werk", ["werk", "agenda", "omgevingen"], async (haal) => {
-        if (c.work && (await session()).onderdelen?.includes("werk")) await alles(haal, ["/api/klanten", "/api/uren/klok", `/api/uren/inzicht?jaar=${nu.getFullYear()}`, `/api/uren?van=${dag(-60)}&tot=${dag(30)}&aantal=500`, `/api/uren/voorstellen?van=${dag(-60)}&tot=${dag(30)}&tz=${encodeURIComponent(Intl.DateTimeFormat().resolvedOptions().timeZone)}`, `/api/facturen?wat=open&aantal=1&vandaag=${dag(0)}`, "/api/inkoop?aantal=1"]);
+        if (c.work && (await session()).onderdelen?.includes("werk")) await alles(haal, ["/api/klanten", "/api/uren/klok", `/api/uren/inzicht?jaar=${nu.getFullYear()}`, `/api/uren?van=${dag(-60)}&tot=${dag(30)}&aantal=500`, `/api/uren/voorstellen?van=${dag(-60)}&tot=${dag(30)}&tz=${encodeURIComponent(Intl.DateTimeFormat().resolvedOptions().timeZone)}`, `/api/facturen?wat=open&aantal=1&vandaag=${dag(0)}`, "/api/inkoop?aantal=1", "/api/bestellingen?wat=doen&aantal=1"]);
       }),
     ], (doe) => doe());
     await deel("fotos", ["fotos", "omgevingen"], (haal) => haal(fotos))();

@@ -2,7 +2,7 @@
 import { bedenktijdRegel, renderAbo } from "./abonnement.js";
 import { $, api, busy, day, DEVICE, esc, eurStr, mbStr, NATIVE, openCheckout } from "./basis.js";
 import { launchView, renderDash } from "./dashboard.js";
-import { aanbiederBrands, aanbiederChoice, brandLine } from "./regelen.js";
+import { aanbiederBrands, aanbiederChoice, brandLine } from "./aanbieders.js";
 import { config, overstapTimer, state, zetConfig, zetOverstapTimer } from "./stand.js";
 
 /** Kiezen waar je cloud heen gaat: een andere aanbieder van de lijst, of zelf beheren. */

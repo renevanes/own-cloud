@@ -6,7 +6,8 @@ const PRIVATE = "eigen-private-", MAX_ENTRIES = 1500, MAX_BYTES = 300 * 1024 ** 
 // Bestanden die je zelf offline bewaart: leesbaar tot 30 dagen na het laatste contact met je cloud (dat is de leeftijd van /api/me).
 const KEEP_BYTES = 1024 ** 3, KEEP_AGE = 30 * 24 * 3600_000, PDF = ["/pdf/aanvulling.js", "/pdf/worker.js", "/pdf/pdf.min.mjs", "/pdf/pdf.worker.min.mjs"];
 // Hoe lang we op je cloud wachten als er iets op dit toestel staat: daarna laten we dat zien. Weten we al dat hij weg is, dan korter.
-const GEDULD = 8000, KORT = 2000, SCHERM = 4000, wacht = (ms) => new Promise((r) => setTimeout(r, ms));
+// De app zelf wacht maar heel even (VLOT) als hij hier heel staat: op een trage verbinding opent hij dan toch meteen.
+const GEDULD = 8000, KORT = 2000, SCHERM = 4000, VLOT = 1000, wacht = (ms) => new Promise((r) => setTimeout(r, ms));
 /** 502, 503, 504 en verder: de cloud zelf is er niet (de webserver ervoor antwoordt), of kan er nu niet bij. */
 const storing = (r) => r.status >= 502, vanCloud = (r) => !!r.headers.get("content-type")?.includes("json");
 let cacheWork = Promise.resolve(), cloudWeg = false, schermTot = 0, vullen, bewaardTeller = 0;
@@ -318,15 +319,17 @@ async function scherm(request) {
   const oud = async () => (await caches.open(PUBLIC)).match(request, { ignoreVary: true, ignoreSearch: request.mode === "navigate" });
   // Net bleek je cloud weg: dan ook de rest van de app van dit toestel, zodat alles bij elkaar hoort en het openen niet telkens wacht.
   if (Date.now() < schermTot || zelfdeSchil && request.mode !== "navigate") { const r = await oud(); if (r) return r; }
-  const echt = fetch(request); let mis;
+  const pagina = request.mode === "navigate", echt = fetch(request), heel = pagina && !!await (await caches.open(PUBLIC)).match(KLOPT); let mis;
   try {
-    const r = request.mode === "navigate" ? await Promise.race([echt, wacht(SCHERM)]) : await echt;
-    if (r && r.status < 500) { if (request.mode === "navigate") zelfdeSchil = r.ok && r.headers.get("X-Eigen-Schil") === PUBLIC && !!await (await caches.open(PUBLIC)).match(KLOPT); return r; }
+    const r = pagina ? await Promise.race([echt, wacht(heel ? VLOT : SCHERM)]) : await echt;
+    if (r && r.status < 500) { if (pagina) zelfdeSchil = r.ok && r.headers.get("X-Eigen-Schil") === PUBLIC && heel; return r; }
     mis = r;
   } catch { mis = Response.error(); }
   const r = await oud(); if (!r) return mis ?? echt;
   echt.catch(() => {}); schermTot = Date.now() + 15_000; return r;
 }
+/** Wat hier staat is in één taal. Kiest iemand een andere, dan wachten we bij het openen weer gewoon op de cloud, tot die taal er ook staat. */
+async function andereTaal(request) { await (await caches.open(PUBLIC)).delete(KLOPT); return fetch(request); }
 /** De kaart bij je foto's: na de eerste keer staat hij op dit toestel, tot er een nieuwe versie van de app is. */
 async function kaart(request, event) {
   const c = await caches.open(PUBLIC), al = await c.match(request); if (al) return al;
@@ -407,6 +410,7 @@ self.addEventListener("fetch", (event) => {
   else if (url.pathname.endsWith("/upload")) return; // grote bestanden rechtstreeks: hier zou het hele bestand in het geheugen komen
   else if (request.method !== "GET" && url.pathname.startsWith("/api/")) event.respondWith(write(request));
   else if (request.method === "GET" && url.pathname.startsWith("/kaart/")) event.respondWith(kaart(request, event));
+  else if (request.method === "GET" && url.pathname.startsWith("/taal/kies/")) event.respondWith(andereTaal(request));
   else if (request.method === "GET" && /^\/huisstijl(\.css|\.json|\/logo)$/.test(url.pathname)) event.respondWith(huisstijl(request, event));
   else if (request.method === "GET" && (SHELL.includes(url.pathname) || /^\/(fonts|uitbreidingen)\//.test(url.pathname) || PDF.includes(url.pathname) || url.pathname === "/pdf/pdf-lib.min.mjs")) event.respondWith(scherm(request));
 });

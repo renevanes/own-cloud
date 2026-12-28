@@ -4,6 +4,7 @@
  *
  *   betaler      ziet alle kosten en stelt het budget en de vaste kosten in
  *   controleur   ziet wie waarbij kan en wat er gebeurde, en wijzigt niets
+ *   administratie  ziet goedgekeurde onkosten en houdt bij wat er is uitbetaald (src/onkosten)
  *
  * Een nieuw recht: zet het bij RECHTEN en bescherm de route met requireRecht("…").
  */
@@ -15,8 +16,8 @@ import { helptNu } from "../noodhulp/stand.js";
 import { OWNER_ID, getUser } from "../users.js";
 
 export const ROLLEN_FEATURE = "rollen-v1";
-export type Recht = "kosten" | "logboek";
-const RECHTEN = { lid: [], betaler: ["kosten"], controleur: ["logboek"] } as const satisfies Record<string, readonly Recht[]>;
+export type Recht = "kosten" | "logboek" | "onkosten";
+const RECHTEN = { lid: [], betaler: ["kosten"], controleur: ["logboek"], administratie: ["onkosten"] } as const satisfies Record<string, readonly Recht[]>;
 export type Rol = keyof typeof RECHTEN;
 export const ROLLEN = Object.keys(RECHTEN) as Rol[];
 

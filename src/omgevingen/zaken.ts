@@ -120,7 +120,7 @@ export function zaakBlijft(me: number, omgeving: number): string | null {
 /** Een bedrijf zonder eigen administratie verdwijnt: klanten en concepten gaan naar `naar`, of anders naar je eerste bedrijf. */
 export function ruimZaakOp(me: number, omgeving: number, naar?: number) {
   const l = meerZaken(me), z = l.find((x) => x.id === omgeving), doel = l.find((x) => x.id === naar) ?? l[0]; if (!z || z === doel) return;
-  for (const t of ["facturen", "offertes"]) db.prepare(`UPDATE ${t} SET maker = ? WHERE maker = ?`).run(doel.maker, z.maker);
+  for (const t of ["facturen", "offertes", "bestelformulieren", "bestellingen"]) db.prepare(`UPDATE ${t} SET maker = ? WHERE maker = ?`).run(doel.maker, z.maker);
   db.prepare(`UPDATE omgeving_plek SET omgeving_id = ? WHERE user_id = ? AND omgeving_id = ? AND soort IN ('klant','uur','rit','inkoop','inkoopsite','bank','koppeling')`).run(doel.id, me, z.id);
   db.prepare("DELETE FROM factuur_zaken WHERE maker = ?").run(z.maker);
   for (const f of naVerhuizen) f(me, doel.maker);

@@ -24,7 +24,7 @@ import { LEEST } from "../documentlezer.js";
 import { documentTekst } from "../documenttekst.js";
 import { adem } from "../druk.js";
 import { onderdeelAan, registreerOnderdeel, requireOnderdeel } from "../gebruik/index.js";
-import { afzenderNaam, beoordeel, domeinVan, herken } from "../inkoop/herkennen.js";
+import { afzenderNaam, beoordeel, domeinVan, herken, zonderVorm } from "../inkoop/herkennen.js";
 import { eigenVan, postvakkenAlleen, sleutels, type Afzender } from "../inkoop/index.js";
 import { bijlageNaam } from "../mail/bijlagen.js";
 import { meld, registreerSoort } from "../meldingen/index.js";
@@ -72,7 +72,6 @@ function leerVan(me: number, s: string[]): Leer & { naam?: string } {
 }
 /** Instanties die hun naam nooit met "B.V." schrijven. */
 const INSTANTIE = /(?<!\p{L})(Belastingdienst|Dienst Toeslagen|UWV|RDW|DUO|CJIB|CAK|SVB|Sociale Verzekeringsbank|Kadaster|Kamer van Koophandel|(?:Gemeente|Provincie|Waterschap|Hoogheemraadschap) (?:'s-)?\p{Lu}[\p{L}-]{2,30})(?!\p{L})/u;
-const zonderVorm = (s: string) => s.replace(/[ ,]+(?:B\. ?V\.?|BV|N\. ?V\.?|NV|V\. ?O\. ?F\.?|VOF|Ltd\.?|GmbH|LLC|Inc\.?)$/u, "").trim();
 /** Alles wat we over dit papier kunnen zeggen, ook van wie het komt. */
 function voorstel(me: number, b: Bron, eigen: Set<string>, vandaag = dagHier()) {
   const van = b.bericht?.van ?? null, g = herken(b.tekst.slice(0, 60_000), {}, eigen), instantie = INSTANTIE.exec(b.tekst.slice(0, 3000))?.[1] ?? "";
@@ -92,6 +91,13 @@ function zet(me: number, b: Bron, v: Velden | null): string {
   if (v && er === id) vul(id, v); return er;
 }
 const vul = (id: string, v: Velden) => db.prepare(`UPDATE papieren SET status='nieuw', gewijzigd=?, ${VELD.map((k) => `${k}=?`).join(", ")} WHERE id=?`).run(Date.now(), ...VELD.map((k) => v[k]), id);
+
+/** Een papier waarvan je cloud alles al weet, zoals een contract dat je zelf maakte en liet ondertekenen (src/tekenen). Ook dit kijk je eerst na. */
+export function zetBekend(me: number, file: number, v: { afzender: string; titel: string; soort: Soort; datum: string; begin: string | null; eind: string | null; opzeg: string }): string | null {
+  const f = getFile(file); if (!f || f.user_id !== me || dicht() || !onderdeelAan(DEEL, me)) return null;
+  const gelezen: Gelezen = { sleutels: [], waar: {}, velden: {} };
+  return zet(me, { bron: "bestand", ding: f.id, naam: f.name, tekst: "", op: f.created }, { ...v, verlengt: "", bedrag: null, per: "", valuta: "EUR", kenmerk: "", gelezen: JSON.stringify(gelezen) } as Velden);
+}
 
 /** De tekst van een bestand, als die er al is. null = wordt nog gelezen. */
 function tekstVan(file: number): string | null {

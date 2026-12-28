@@ -1,8 +1,6 @@
 import { icoon } from "/shared/iconen.js";
+import { eenVraag as v, keuzeRegels, keuzeVeld, schuifKnoppen, SOORT, vraagBij, vraagVelden } from "/shared/vraagvelden.js";
 
-/** De soorten vragen, zoals ze heten op het scherm (src/vragenlijsten/vragen.ts). */
-const SOORT = { keuze: "Eén antwoord kiezen", meer: "Meer antwoorden kiezen", cijfer: "Een cijfer geven", tekst: "Kort antwoord", lang: "Lang antwoord", getal: "Een getal", datum: "Een datum" };
-const v = (soort, tekst, verplicht = true, meer = {}) => ({ soort, tekst, verplicht, ...meer });
 /** Waar je mee begint. Alles is daarna te wijzigen. */
 const BEGIN = {
   peiling: { naam: "Peiling", uitleg: "Eén vraag met een paar keuzes.", icoon: "vink", samen: true },
@@ -13,8 +11,6 @@ const BEGIN = {
 
 /** Vragen opstellen. Er is geen knop Opslaan: elk venster bewaart meteen. */
 export function maakBouwen({ api, esc, venster, probeer, dialog, ga, opnieuw, deel }) {
-  const keuzes = (o = []) => `<label>Keuzes <small class="muted">Elke keuze op een eigen regel</small><textarea name="opties" rows="4" maxlength="6000" required>${esc(o.join("\n"))}</textarea></label>`;
-  const regels = (veld) => veld.value.split("\n").map((s) => s.trim()).filter(Boolean);
   /** Alleen wat je wijzigt; de rest gaat mee zoals het was. */
   const bewaar = (l, nieuw) => { const { titel, uitleg, vragen, anoniem, samen, tot } = { ...l, ...nieuw }; return api(`/api/vragenlijsten/${l.id}`, { method: "PUT", body: { titel, uitleg, vragen, anoniem, samen, tot } }); };
 
@@ -24,9 +20,9 @@ export function maakBouwen({ api, esc, venster, probeer, dialog, ga, opnieuw, de
   }
   function begin(id) {
     const b = BEGIN[id], peiling = id === "peiling";
-    venster(b.naam, `<label>${peiling ? "Je vraag" : "Naam"} <input name="titel" maxlength="200" required></label>${peiling ? `${keuzes()}<label class="check"><input type="checkbox" name="meer"><span>Meer dan één keuze mag</span></label>` : ""}`, "Verder", async (form) => {
+    venster(b.naam, `<label>${peiling ? "Je vraag" : "Naam"} <input name="titel" maxlength="200" required></label>${peiling ? `${keuzeVeld(esc)}<label class="check"><input type="checkbox" name="meer"><span>Meer dan één keuze mag</span></label>` : ""}`, "Verder", async (form) => {
       const f = form.elements, titel = f.titel.value;
-      const l = await api("/api/vragenlijsten", { method: "POST", body: { titel, anoniem: !!b.anoniem, samen: !!b.samen, vragen: peiling ? [v(f.meer.checked ? "meer" : "keuze", titel, true, { opties: regels(f.opties) })] : b.vragen() } });
+      const l = await api("/api/vragenlijsten", { method: "POST", body: { titel, anoniem: !!b.anoniem, samen: !!b.samen, vragen: peiling ? [v(f.meer.checked ? "meer" : "keuze", titel, true, { opties: keuzeRegels(f.opties) })] : b.vragen() } });
       ga(`${l.id}/vragen`);
       if (peiling) { await deel(l.id); return true; } // een peiling is meteen klaar om te delen
     }).elements.titel.focus();
@@ -46,17 +42,9 @@ export function maakBouwen({ api, esc, venster, probeer, dialog, ga, opnieuw, de
 
   function vraag(l, i) {
     const oud = l.vragen[i], q = oud ?? v("keuze", ""), laatste = l.vragen.length - 1;
-    const form = venster(oud ? `Vraag ${i + 1}` : "Nieuwe vraag", `<label>Vraag <input name="tekst" maxlength="500" required value="${esc(q.tekst)}"></label>
-      <label>Soort antwoord <select name="soort">${Object.entries(SOORT).map(([id, naam]) => `<option value="${id}" ${id === q.soort ? "selected" : ""}>${naam}</option>`).join("")}</select></label>
-      <div data-bij="keuzes">${keuzes(q.opties)}</div>
-      <label data-bij="cijfer">Van 1 tot en met <select name="tot"><option ${q.tot === 10 ? "" : "selected"}>5</option><option ${q.tot === 10 ? "selected" : ""}>10</option></select></label>
-      <label class="check"><input type="checkbox" name="verplicht" ${q.verplicht ? "checked" : ""}><span>Moet ingevuld worden</span></label>
-      ${oud ? `<div class="row vl-schuif"><button type="button" class="ghost" data-schuif="-1" ${i ? "" : "hidden"}>Omhoog</button><button type="button" class="ghost" data-schuif="1" ${i < laatste ? "" : "hidden"}>Omlaag</button><span class="grow"></span><button type="button" class="ghost danger" data-weg ${laatste ? "" : "hidden"}>Verwijderen</button></div>` : ""}`, "Bewaren", async () => { await zet(lees()); });
-    const f = form.elements;
-    const pas = () => { const s = f.soort.value, k = s === "keuze" || s === "meer"; form.querySelector('[data-bij="keuzes"]').hidden = f.opties.disabled = !k; form.querySelector('[data-bij="cijfer"]').hidden = s !== "cijfer"; };
-    const lees = () => { const s = f.soort.value; return v(s, f.tekst.value, f.verplicht.checked, s === "keuze" || s === "meer" ? { opties: regels(f.opties) } : s === "cijfer" ? { tot: Number(f.tot.value) } : {}); };
-    const zet = async (nu, plek = i) => { const vragen = l.vragen.filter((_, n) => n !== i); if (nu) vragen.splice(plek, 0, nu); await bewaar(l, { vragen }); await opnieuw(); };
-    f.soort.onchange = pas; pas(); if (!oud) f.tekst.focus();
+    const form = venster(oud ? `Vraag ${i + 1}` : "Nieuwe vraag", `${vraagVelden(esc, q)}${oud ? schuifKnoppen(i, laatste, !!laatste) : ""}`, "Bewaren", async () => { await zet(lees()); });
+    const lees = vraagBij(form), zet = async (nu, plek = i) => { const vragen = l.vragen.filter((_, n) => n !== i); if (nu) vragen.splice(plek, 0, nu); await bewaar(l, { vragen }); await opnieuw(); };
+    if (!oud) form.elements.tekst.focus();
     form.onclick = (e) => {
       const s = e.target.closest("[data-schuif]");
       if (s) { if (form.reportValidity()) void probeer(form, () => zet(lees(), i + Number(s.dataset.schuif))); }

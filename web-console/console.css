@@ -34,20 +34,27 @@ label small { color: var(--muted); }
 .check { display: flex; gap: 8px; align-items: center; }
 .radios { display: flex; flex-wrap: wrap; gap: 8px 22px; border: 0; padding: 0; margin: 0; }
 .radios > * { flex: 0 1 auto; min-width: 0; }
+.radios.onder { display: grid; grid-template-columns: minmax(0, 1fr); }
+.radios.onder > .check { flex-wrap: nowrap; gap: 12px; min-height: 44px; padding: 10px 14px; border: 1px solid var(--line); border-radius: var(--hoek-knop, 10px); background: var(--panel); cursor: pointer; }
+.radios.onder > .check:has(:checked) { border-color: var(--accent); box-shadow: inset 0 0 0 1px var(--accent); }
+.radios.onder > .pakket { align-items: flex-start; }
+.pakket input { margin: 4px 0 0; }
+.pakket small { display: block; margin: 2px 0 0 !important; }
 .check > span { flex: 1; min-width: 0; }
 .check input { width: auto; accent-color: var(--accent); }
 .fields { display: grid; gap: 14px; }
 .row { display: flex; gap: 12px; flex-wrap: wrap; }
 .row > * { flex: 1 1 180px; }
 .suffix { display: flex; align-items: center; border: 1px solid var(--line); border-radius: var(--radius-s); background: var(--panel); }
-.suffix input { border: 0; box-shadow: none !important; }
-.suffix span { padding: 0 12px; color: var(--muted); white-space: nowrap; }
+.suffix input { border: 0; box-shadow: none !important; flex: 1 1 9em; min-width: 6em; }
+.suffix span { padding: 0 12px; color: var(--muted); min-width: 0; overflow-wrap: anywhere; text-align: right; }
 .msg { min-height: 1.3em; margin: 0; font-size: 14px; }
 .msg.err { color: var(--danger); }
 .msg.ok { color: var(--accent); }
 
 /* ── Startscherm / slot ── */
 .center { max-width: 520px; margin: 6vh auto 0; padding: 0 20px; }
+.center > .blogo { display: block; max-width: 160px; max-height: 56px; object-fit: contain; margin: 0 0 14px; }
 .center h1 { font-size: var(--fs-3); line-height: 1.12; margin: 0 0 12px; letter-spacing: -.028em; }
 .center p.lead { font-size: var(--fs-1); color: var(--muted); margin: 0 0 28px; max-width: 34ch; }
 .choices { display: grid; gap: 12px; }
@@ -141,6 +148,9 @@ label small { color: var(--muted); }
 
 /* Dashboard */
 .dash { display: grid; grid-template-columns: minmax(260px, 420px) 1fr; gap: 40px; padding: 10px 28px 60px; max-width: 1160px; margin: 0 auto; align-items: start; }
+.dash.huur { grid-template-columns: minmax(0, 640px); justify-content: center; }
+.dash.huur.start :is(#abo, .fold) { display: none; }
+.dash.huur #domein .panel { margin: 0 0 14px; }
 .dash .mapwrap { position: sticky; top: 16px; }
 .dash h1 { font-size: var(--fs-3); line-height: 1.12; margin: 4px 0 8px; letter-spacing: -.028em; }
 .dash .cloudversie { display: inline-block; margin: 0 0 10px; padding: 4px 12px; border-radius: 999px; background: var(--accent-soft); color: var(--accent); }
@@ -207,9 +217,6 @@ dialog.confirm p { margin: 0; }
 dialog.confirm .row { margin-top: 10px; }
 dialog.confirm .row > * { flex: 0 1 auto; }
 dialog::backdrop { background: rgb(0 0 0 / .35); }
-.dienst { border: 1px solid var(--accent); border-radius: var(--radius-l); background: var(--panel); padding: 18px 20px 20px; margin: 4px 0 26px; }
-.dienst h2 { margin: 0 0 8px; }
-.dienst + .quick { border-color: var(--line); }
 
 /* ── Aanbieders ── */
 .byline { display: flex; align-items: center; gap: 10px; margin: 0 0 12px; font-size: 14px; color: var(--muted); }
@@ -316,8 +323,6 @@ form.weergave label.check small { flex-basis: 100%; color: var(--muted); }
 .todo-list { list-style: none; margin: 12px 0 0; padding: 0; display: grid; gap: 8px; }
 .todo-list a, .todo-list div { display: grid; gap: 2px; padding: 12px 14px; border: 1px solid var(--line); border-radius: 12px; color: var(--text); text-decoration: none; background: var(--panel); }
 .todo-list a:hover { border-color: var(--accent); }
-.quick-more { margin-top: 14px; }
-.quick-more > summary { min-height: 44px; display: flex; align-items: center; cursor: pointer; color: var(--accent); font-weight: 600; }
 .geld table { width: 100%; max-width: 34rem; border-collapse: collapse; font-variant-numeric: tabular-nums; }
 .geld :is(td, th) { padding: 6px 0 6px 10px; text-align: right; border-bottom: 1px solid var(--line); font-weight: 500; }
 .geld td { white-space: nowrap; }
@@ -357,7 +362,7 @@ details.kort > summary { min-height: 44px; display: flex; align-items: center; g
   .verdict { margin: 8px 0; }
   .guide { gap: 8px; margin-bottom: 12px; }
   .guide li > div { margin-top: 4px; }
-  .quick, .dienst { padding: 12px 14px; margin-bottom: 12px; }
+  .quick { padding: 12px 14px; margin-bottom: 12px; }
   .key { gap: 6px; }
   .key div { padding: 7px 4px; }
   .items li { padding: 8px 2px; }

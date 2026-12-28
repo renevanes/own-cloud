@@ -62,11 +62,7 @@
   <link rel="stylesheet" href="shared/verbonden.css">
   <link rel="stylesheet" href="shared/googleknop.css">
   <link rel="stylesheet" href="shared/omgevingen.css">
-  <link rel="stylesheet" href="shared/icoonkleur.css">
-  <link rel="stylesheet" href="shared/held.css">
-  <link rel="stylesheet" href="shared/dagtegels.css">
   <link rel="stylesheet" href="shared/skins.css">
-  <link rel="stylesheet" href="shared/mozaiek.css">
   <link rel="stylesheet" href="shared/kaders.css">
 </head>
 <body>
@@ -105,7 +101,7 @@
   </section>
 
   <div id="app" hidden>
-    <div class="bovenbalk"><a href="#instellingen" id="kopTerug" aria-label="Terug" hidden><i data-icoon="links"></i></a><h1 id="schermTitel"></h1><button type="button" class="omg-knop" data-omgeving-knop data-geen-icoon aria-label="Omgeving kiezen" hidden></button><span class="kop-knoppen"><a href="#assistent" class="zoek-knop" id="assistentKnop" aria-label="Assistent"><i data-icoon="assistent"></i></a><button type="button" class="zoek-knop" data-ververs title="Verversen" aria-label="Verversen"><i data-icoon="ververs"></i></button><a href="#instellingen" class="zoek-knop tandwiel" id="kopTandwiel" aria-label="Instellingen" hidden><i data-icoon="instellingen"></i><i class="health-dot" hidden></i></a><a href="#zoeken" class="zoek-knop" id="zoekKnop" aria-label="Zoeken"><i data-icoon="zoek"></i></a><a href="#meldingen" class="zoek-knop bel-knop" id="belKnop" aria-label="Meldingen"><i data-icoon="bel"></i><span class="bel-aantal" data-meldingen hidden></span></a></span></div>
+    <div class="bovenbalk"><a href="#instellingen" id="kopTerug" aria-label="Terug" hidden><i data-icoon="links"></i></a><h1 id="schermTitel"></h1><button type="button" class="omg-knop" data-omgeving-knop data-geen-icoon aria-label="Omgeving kiezen" hidden></button><a href="#assistent" class="zoek-knop" id="assistentKnop" aria-label="Assistent"><i data-icoon="assistent"></i></a><button type="button" class="zoek-knop" data-ververs title="Verversen" aria-label="Verversen"><i data-icoon="ververs"></i></button><a href="#instellingen" class="zoek-knop tandwiel" id="kopTandwiel" aria-label="Instellingen" hidden><i data-icoon="instellingen"></i><i class="health-dot" hidden></i></a><a href="#zoeken" class="zoek-knop" id="zoekKnop" aria-label="Zoeken"><i data-icoon="zoek"></i></a><a href="#meldingen" class="zoek-knop bel-knop" id="belKnop" aria-label="Meldingen"><i data-icoon="bel"></i><span class="bel-aantal" data-meldingen hidden></span></a></div>
     <header class="topbar">
       <i data-merk></i>
       <button type="button" class="omg-knop" data-omgeving-knop data-geen-icoon aria-label="Omgeving kiezen" hidden></button>
@@ -173,14 +169,14 @@
       <div id="snelUitleg" class="files-busy" hidden></div>
       </section>
       <section data-blok="ochtend" aria-label="Ochtendoverzicht" hidden><div id="dagOchtend" class="ochtend"></div></section>
-      <section data-blok="agenda" class="dag-tegel"><a class="dag-kopje" href="#agenda" data-meer="agenda" data-geen-icoon><i data-icoon="agenda"></i><h3>Agenda</h3><b class="tel"></b></a><ul id="dagAgenda" class="file-list"></ul></section>
-      <section data-blok="taken" class="dag-tegel"><a class="dag-kopje" href="#taken" data-meer="taken" data-geen-icoon><i data-icoon="taken"></i><h3>Te doen</h3><b class="tel"></b></a><ul id="dagTaken" class="file-list taken"></ul></section>
-      <section data-blok="mail" class="dag-tegel"><a class="dag-kopje" href="#mail" data-meer="mail" data-geen-icoon><i data-icoon="mail"></i><h3>Mail</h3><b class="tel"></b></a><div class="stapel" aria-hidden="true"></div><ul id="dagMail" class="file-list"></ul></section>
-      <section data-blok="thuis" class="dag-tegel" hidden><a class="dag-kopje" href="#thuis" data-meer="thuis" data-geen-icoon><i data-icoon="huis"></i><h3>Thuis</h3><b class="tel"></b></a><ul id="dagThuis" class="file-list taken"></ul></section>
-      <section data-blok="papieren" class="dag-tegel" hidden><a class="dag-kopje" href="#deel/papieren" data-meer="papieren" data-geen-icoon><i data-icoon="archief"></i><h3>Papieren</h3><b class="tel"></b></a><ul id="dagPapieren" class="file-list"></ul></section>
-      <section data-blok="herinnering" class="dag-tegel beeld" hidden><ul id="dagHerinnering" class="file-list"></ul></section>
-      <section data-blok="notities" class="dag-tegel" hidden><a class="dag-kopje" href="#notities" data-meer="notities" data-geen-icoon><i data-icoon="notitie"></i><h3>Notities</h3><b class="tel"></b></a><ul id="dagNotities" class="file-list"></ul></section>
-      <section data-blok="fotos" class="dag-tegel beeld" hidden><a class="dag-kopje" href="#fotos" data-meer="fotos" data-geen-icoon><i data-icoon="foto"></i><h3>Foto's</h3><b class="tel"></b></a><ul id="dagFotos"></ul></section>
+      <section data-blok="agenda"><div class="zoek-kop"><h3>Agenda</h3><a href="#agenda" data-meer="agenda">Alles</a></div><ul id="dagAgenda" class="file-list"></ul></section>
+      <section data-blok="taken"><div class="zoek-kop"><h3>Te doen</h3><a href="#taken" data-meer="taken">Alles</a></div><ul id="dagTaken" class="file-list taken"></ul></section>
+      <section data-blok="mail"><div class="zoek-kop"><h3>Nieuwe mail</h3><a href="#mail" data-meer="mail">Alles</a></div><ul id="dagMail" class="file-list"></ul></section>
+      <section data-blok="thuis" hidden><div class="zoek-kop"><h3>Thuis</h3><a href="#thuis" data-meer="thuis">Alles</a></div><ul id="dagThuis" class="file-list taken"></ul></section>
+      <section data-blok="papieren" hidden><div class="zoek-kop"><h3>Papieren</h3><a href="#deel/papieren" data-meer="papieren">Alles</a></div><ul id="dagPapieren" class="file-list"></ul></section>
+      <section data-blok="herinnering" hidden><ul id="dagHerinnering" class="file-list"></ul></section>
+      <section data-blok="notities" hidden><div class="zoek-kop"><h3>Notities</h3><a href="#notities" data-meer="notities">Alles</a></div><ul id="dagNotities" class="file-list"></ul></section>
+      <section data-blok="fotos" hidden><div class="zoek-kop"><h3>Nieuwste foto's</h3><a href="#fotos" data-meer="fotos">Alles</a></div><ul id="dagFotos"></ul></section>
     </main>
 
     <!-- MAIL -->

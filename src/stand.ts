@@ -19,9 +19,10 @@ const DELEN = "(SELECT CASE {rij}.kind WHEN 'calendar' THEN 'agenda' WHEN 'album
 const ALBUMS = "a.user_id FROM album_photos ap JOIN albums a ON a.id = ap.album_id WHERE ap.photo_id = {rij}.id"; // ook wie hem in een album ziet
 const TAAK = "user_id FROM tasks WHERE id = {rij}.task_id"; // wie de lijst deelt, telt de eigenaar mee
 const PRAAT = "user_id FROM chat_leden WHERE gesprek_id = {rij}.{gesprek}"; // iedereen in het gesprek
+const BEHEER = "b.user_id FROM groep_leden l JOIN groep_leden b ON b.groep_id = l.groep_id AND b.beheer = 1 WHERE l.user_id = {rij}.user_id"; // wie over deze persoon beslist
 /** Tabel, onderdeel, en bij wie er iets verandert (soms meer mensen). Het onderdeel staat tussen aanhalingstekens of is een uitdrukking. */
 const TABELLEN: [tabel: string, onderdeel: string, ...wie: string[]][] = [
-  ["ereader_boeken", "'ereader'", EIGENAAR], ["ereader_merken", "'ereader'", EIGENAAR], ["later_lezen", "'later-lezen'", EIGENAAR], ["papieren", "'papieren'", EIGENAAR], ["spotify_koppeling", "'spotify'", EIGENAAR],
+  ["ereader_boeken", "'ereader'", EIGENAAR], ["ereader_merken", "'ereader'", EIGENAAR], ["later_lezen", "'later-lezen'", EIGENAAR], ["papieren", "'papieren'", EIGENAAR], ["teken_stukken", "'tekenen'", EIGENAAR], ["teken_mensen", "'tekenen'", EIGENAAR], ["spotify_koppeling", "'spotify'", EIGENAAR],
   ["messages", "'mail'", EIGENAAR], ["mail_labels", "'mail'", EIGENAAR], ["mail_snooze", "'mail'", EIGENAAR], ["mail_afzender", "'mail'", EIGENAAR], ["wegwerpadressen", "'mail'", EIGENAAR],
   ["postvak_leden", "'mail'", EIGENAAR], ["groep_post", "'mail'", EIGENAAR], ["machtigingen", "'mail'", EIGENAAR, "{rij}.wie"], ["gesprek_team", "'mail'", "{rij}.postvak_id"], ["gesprek_notities", "'mail'", "{rij}.postvak_id"],
   ["calendars", "'agenda'", EIGENAAR], ["events", "'agenda'", EIGENAAR], ["event_guests", "'agenda'", EIGENAAR], ["event_ruimtes", "'agenda'", "user_id FROM events WHERE id = {rij}.event_id"], ["agenda_volgen", "'agenda'", EIGENAAR],
@@ -32,6 +33,8 @@ const TABELLEN: [tabel: string, onderdeel: string, ...wie: string[]][] = [
   ["files", "'bestanden'", EIGENAAR], ["gdrive_elders", "'bestanden'", EIGENAAR],
   ["tasks", "'taken'", EIGENAAR], ["taak_team", "'taken'", TAAK], ["taak_reacties", "'taken'", TAAK], ["task_lists", "'taken'", EIGENAAR],
   ["klanten", "'werk'", EIGENAAR], ["klant_projecten", "'werk'", EIGENAAR], ["klant_contact", "'werk'", EIGENAAR], ["klant_koppelingen", "'werk'", EIGENAAR], ["uren", "'werk'", EIGENAAR], ["uren_klok", "'werk'", EIGENAAR], ["ritten", "'werk'", EIGENAAR], ["project_team", "'werk'", EIGENAAR], ["uren_samen", "'werk'", EIGENAAR, "user_id FROM klant_projecten WHERE id = {rij}.project_id"], ["facturen", "'werk'", EIGENAAR], ["factuur_betalingen", "'werk'", EIGENAAR], ["inkoop", "'werk'", EIGENAAR], ["inkoop_websites", "'werk'", EIGENAAR], ["inkoop_overzet", "'werk'", EIGENAAR], ["boekhoud_over", "'werk'", EIGENAAR], ["bank_regels", "'werk'", EIGENAAR], ["offertes", "'werk'", EIGENAAR], ["factuur_herhalen", "'werk'", EIGENAAR], ["klant_afspraken", "'werk'", EIGENAAR], ["urenbriefjes", "'werk'", EIGENAAR], ["klant_paginas", "'werk'", EIGENAAR], ["klant_pagina_dingen", "'werk'", EIGENAAR], ["klant_vragen", "'werk'", EIGENAAR],
+  ["bestellingen", "'werk'", EIGENAAR], ["bestelformulieren", "'werk'", EIGENAAR],
+  ["onkosten", "'onkosten'", EIGENAAR, "1", BEHEER, "user_id FROM rollen WHERE rol = 'administratie'"], ["onkosten_rekening", "'onkosten'", EIGENAAR, "1", "user_id FROM rollen WHERE rol = 'administratie'"],
   ["chat_leden", "'chat'", EIGENAAR], ["chat_gesprekken", "'chat'", PRAAT.replace("{gesprek}", "id")], ["chat_berichten", "'chat'", PRAAT.replace("{gesprek}", "gesprek_id")],
   ["user_notes", "'notities'", EIGENAAR], ["contacts", "'contacten'", EIGENAAR], ["adresboeken", "'contacten'", EIGENAAR], ["contact_boek", "'contacten'", "user_id FROM adresboeken WHERE id = {rij}.boek_id"], ["meldingen", "'meldingen'", EIGENAAR],
   ["persoonlijk", "'persoonlijk'", EIGENAAR], ["omgevingen", "'omgevingen'", EIGENAAR], ["omgeving_plek", "'omgevingen'", EIGENAAR],
@@ -42,7 +45,7 @@ const TABELLEN: [tabel: string, onderdeel: string, ...wie: string[]][] = [
   ["verbonden_delingen", "(SELECT CASE {rij}.soort WHEN 'calendar' THEN 'agenda' WHEN 'file' THEN 'bestanden' WHEN 'album' THEN 'fotos' ELSE 'taken' END)", EIGENAAR], // een uitnodiging uit een andere cloud
   ["resource_shares", DELEN, "{rij}.owner_id", "{rij}.member_id"],
 ];
-const ONDERDELEN = ["ereader", "spotify", "later-lezen", "papieren", "mail", "agenda", "fotos", "bestanden", "taken", "notities", "contacten", "meldingen", "persoonlijk", "chat", "vragenlijsten", "thuis", "werk", "omgevingen"] as const;
+const ONDERDELEN = ["ereader", "spotify", "later-lezen", "papieren", "tekenen", "mail", "agenda", "fotos", "bestanden", "taken", "notities", "contacten", "meldingen", "persoonlijk", "chat", "onkosten", "vragenlijsten", "thuis", "werk", "omgevingen"] as const;
 type Onderdeel = (typeof ONDERDELEN)[number];
 const GEDEELD: Partial<Record<Onderdeel, string>> = { agenda: "calendar", fotos: "album", bestanden: "file", taken: "tasklist", notities: "note", contacten: "addressbook" };
 

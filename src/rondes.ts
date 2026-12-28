@@ -25,6 +25,8 @@ import { startDruk, zwaarRonde } from "./druk.js";
 import { elke, MIN, SEC, UUR } from "./elke.js";
 import { herhaalRonde } from "./facturen/herhalen.js";
 import { klantpaginaRonde } from "./klantpagina/index.js";
+import { bestelRonde } from "./bestellen/opslag.js";
+import { tekenRonde } from "./tekenen/klaar.js";
 import { startGdrive } from "./gdrive/routes.js";
 import { aanleverRonde } from "./geld/aanleveren.js";
 import { betaalRonde } from "./geld/betaallink.js";
@@ -83,6 +85,7 @@ export function vasteRondes(app: FastifyInstance) {
   elke(app, 15 * SEC, "papieren", () => drainPapieren());
   elke(app, 30 * SEC, "bedrijf overzetten", () => bedrijfRonde());
   elke(app, 30 * SEC, "bijhouden", () => bijhoudenRonde());
+  elke(app, MIN, "ondertekende pdf's", () => tekenRonde());
   elke(app, MIN, "agenda volgen", () => volgRonde());
   elke(app, 5 * MIN, "boekhouden", () => drainBoekhouden());
   elke(app, 5 * MIN, "centraal logboek", () => werkRonde());
@@ -102,6 +105,7 @@ export function vasteRondes(app: FastifyInstance) {
   elke(app, UUR, "geld", () => geldRonde());
   elke(app, UUR, "betaallinks", () => betaalRonde());
   elke(app, UUR, "klantpagina's", () => klantpaginaRonde());
+  elke(app, UUR, "bestellingen", () => bestelRonde());
   elke(app, UUR, "aanleveren", () => aanleverRonde());
   elke(app, UUR, "mijn week", () => weekRonde());
   elke(app, UUR, "facturen herhalen", () => herhaalRonde());

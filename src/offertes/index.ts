@@ -10,9 +10,9 @@ import { uid } from "../auth.js";
 import { integer, list, object, string } from "../apiContract.js";
 import { runtime } from "../cluster/runtime.js";
 import { db } from "../db.js";
-import { aanVan, bedrijfVan, controle, klantKeuzes, maakConcept, pdfMet, regelSchema, makerBij } from "../facturen/index.js";
+import { aanVan, bedrijfVan, controle, klantKeuzes, maakConcept, pdfMet, regelSchema, regelsKlaar, makerBij } from "../facturen/index.js";
 import { mailVan } from "../facturen/opmaak.js";
-import { dagErbij, HEEL, nummerVan, telOp, type Aan, type Bedrijf, type Regel, type Stuk } from "../facturen/rekenen.js";
+import { dagErbij, HEEL, nummerVan, regelBedragen, telOp, type Aan, type Bedrijf, type Regel, type Stuk } from "../facturen/rekenen.js";
 import { onderdeelAan } from "../gebruik/index.js";
 import { meld, registreerSoort } from "../meldingen/index.js";
 import { vertaalBericht } from "../taal/berichten.js";
@@ -57,6 +57,11 @@ function mist(s: Stuk) {
   for (const f of controle(s).fouten) if (f.waar === "factuur" && !f.tekst.startsWith("Het totaal")) uit.push({ waar: "offerte", tekst: s.regels.length ? f.tekst : "Zet minstens één regel op de offerte." });
   return uit;
 }
+/** Een concept, zo nodig al ingevuld (src/bestellen). */
+export function maakOfferte(me: number, klant: string, o: { regels?: Regel[]; kenmerk?: string; tekst?: string } = {}): string {
+  const k = klantVan(me, klant), x = klantKeuzes(k), maker = makerBij(me, k.id), regels = regelsKlaar(o.regels ?? []), t = telOp(regels, bedrijfVan(me, maker).kor), id = crypto.randomUUID(), nu = Date.now();
+  db.prepare("INSERT INTO offertes (id,user_id,maker,klant_id,kenmerk,tekst,taal,regels,excl,btw,incl,gemaakt,gewijzigd) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?)").run(id, me, maker, k.id, o.kenmerk || x.kenmerk, o.tekst ?? "", x.taal, JSON.stringify(regels), t.excl, t.btw, t.incl, nu, nu); return id;
+}
 const linkVan = (req: FastifyRequest, r: Rij) => (r.token && linksOn() ? `${publicBase(req)}/d/offerte/${r.token}` : null);
 /** Een weggegooid concept telt niet meer: dan mag je er opnieuw een maken. */
 const factuurBij = (r: Rij) => (r.factuur_id && db.prepare("SELECT 1 FROM facturen WHERE id = ? AND user_id = ?").get(r.factuur_id, r.user_id) ? r.factuur_id : null);
@@ -64,7 +69,7 @@ const bedrijfBij = (r: Rij) => { const l = meerZaken(r.user_id); return l.length
 const kort = (r: Rij) => ({ ...bedrijfBij(r), id: r.id, klant: r.klant_id, nummer: r.nummer, datum: r.datum, geldigTot: r.geldig_tot, status: r.status, excl: r.excl, incl: r.incl, factuur: factuurBij(r), gewijzigd: r.gewijzigd });
 function lang(req: FastifyRequest, id: string) {
   const r = rijVan(uid(req), id), s = stukVan(r), t = telOp(s.regels, s.bedrijf.kor), link = linkVan(req, r);
-  return { ...kort(r), soort: "offerte", geldig: r.geldig, kenmerk: r.kenmerk, tekst: r.tekst, taal: r.taal, regels: s.regels, aan: s.aan, kor: s.bedrijf.kor, btw: t.btw, mist: r.status === "concept" ? mist(s) : [], door: r.door, bericht: r.bericht, antwoord: r.antwoord, link, linksAan: linksOn(), mail: r.status === "concept" ? null : mailVan(s, link ?? "") };
+  return { ...kort(r), soort: "offerte", geldig: r.geldig, kenmerk: r.kenmerk, tekst: r.tekst, taal: r.taal, regels: s.regels, bedragen: regelBedragen(s.regels, s.bedrijf.kor), aan: s.aan, kor: s.bedrijf.kor, btw: t.btw, mist: r.status === "concept" ? mist(s) : [], door: r.door, bericht: r.bericht, antwoord: r.antwoord, link, linksAan: linksOn(), mail: r.status === "concept" ? null : mailVan(s, link ?? "") };
 }
 
 const dag = { type: "string", pattern: "^\\d{4}-\\d{2}-\\d{2}$" }, uuid = { type: "string", pattern: "^[0-9a-f-]{36}$" };
@@ -82,13 +87,10 @@ function beheer(app: FastifyInstance) {
     return { items: (db.prepare(`SELECT * FROM offertes WHERE ${waar} ORDER BY status = 'concept' DESC, status = 'open' DESC, COALESCE(datum, '9999') DESC, gemaakt DESC LIMIT ? OFFSET ?`).all(...p, q.aantal ?? 50, q.vanaf ?? 0) as Rij[]).map(kort),
       stand: db.prepare(`SELECT COUNT(*) AS alles, COALESCE(SUM(status = 'open'),0) AS open, COALESCE(SUM(CASE WHEN status = 'open' THEN incl END),0) AS bedrag, COALESCE(SUM(status = 'akkoord' AND NOT EXISTS (SELECT 1 FROM facturen f WHERE f.id = factuur_id)),0) AS akkoord FROM offertes WHERE ${waar}`).get(...p) };
   });
-  app.post<{ Body: { klant: string } }>("/api/offertes", { schema: { body: object({ klant: uuid }, ["klant"]) } }, async (req) => {
-    const me = uid(req), k = klantVan(me, req.body.klant), x = klantKeuzes(k), id = crypto.randomUUID(), nu = Date.now();
-    db.prepare("INSERT INTO offertes (id,user_id,maker,klant_id,kenmerk,taal,gemaakt,gewijzigd) VALUES (?,?,?,?,?,?,?,?)").run(id, me, makerBij(me, k.id), k.id, x.kenmerk, x.taal, nu, nu); return lang(req, id);
-  });
+  app.post<{ Body: { klant: string } }>("/api/offertes", { schema: { body: object({ klant: uuid }, ["klant"]) } }, async (req) => lang(req, maakOfferte(uid(req), req.body.klant)));
   app.get<Id>("/api/offertes/:id", async (req) => lang(req, req.params.id));
   app.patch<Id & { Body: { geldig?: number; kenmerk?: string; tekst?: string; taal?: "nl" | "en"; regels?: Regel[] } }>("/api/offertes/:id", { schema: { body: object({ geldig: integer(1, 365), kenmerk: string(200), tekst: string(4000), taal: { enum: ["nl", "en"] }, regels: list(regelSchema, 500) }) } }, async (req) => {
-    const me = uid(req), r = conceptVan(me, req.params.id), b = req.body, regels = b.regels ? b.regels.map(({ bron: _, ...x }) => ({ ...x, tekst: x.tekst.trim() })) : JSON.parse(r.regels) as Regel[], t = telOp(regels, bedrijfVan(me, r.maker).kor);
+    const me = uid(req), r = conceptVan(me, req.params.id), b = req.body, regels = b.regels ? regelsKlaar(b.regels).map(({ bron: _, ...x }) => ({ ...x, tekst: x.tekst.trim() })) : JSON.parse(r.regels) as Regel[], t = telOp(regels, bedrijfVan(me, r.maker).kor);
     if (Math.abs(t.incl) > 1e11) throw fail(400, "Dit bedrag is te hoog voor één offerte");
     db.prepare("UPDATE offertes SET geldig=?, kenmerk=?, tekst=?, taal=?, regels=?, excl=?, btw=?, incl=?, gewijzigd=? WHERE id=?").run(b.geldig ?? r.geldig, b.kenmerk?.trim() ?? r.kenmerk, b.tekst?.trim() ?? r.tekst, b.taal ?? r.taal, JSON.stringify(regels), t.excl, t.btw, t.incl, Date.now(), r.id);
     return lang(req, r.id);

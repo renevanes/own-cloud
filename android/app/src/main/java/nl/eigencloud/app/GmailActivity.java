@@ -56,7 +56,8 @@ public final class GmailActivity extends Scherm {
     private GmailBackend backend;
     private final ExecutorService pool = Executors.newCachedThreadPool();
     private final Handler main = new Handler(Looper.getMainLooper());
-    private volatile String currentUrl = "";
+    /** Meteen al onze eigen pagina: die kan de brug aanroepen voordat onPageStarted langs is, en dan bleef het scherm op "Laden…" staan. */
+    private volatile String currentUrl = Assets.ORIGIN + "/gmail.html";
     private byte[] pendingSave;
 
     static void open(Context c) {

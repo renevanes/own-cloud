@@ -1,0 +1,19 @@
+{
+ "Kies eerst wat je wilt bestellen": "First choose what you want to order",
+ "de naam van je bedrijf": "your company name",
+ "je naam": "your name",
+ "je adres": "your address",
+ "Vul je telefoonnummer in": "Enter your phone number",
+ "Geef elke manier van leveren een naam": "Give every delivery option a name",
+ "Vul bij {0} een heel getal in": "Enter a whole number for {0}",
+ "Een product staat er twee keer in": "A product is in the list twice",
+ "Vul je hele adres in: straat, postcode en plaats": "Enter your full address: street, postcode and town",
+ "Kies iets uit de lijst, of schrijf bij Opmerking wat je zoekt": "Choose something from the list, or write what you are looking for under Comment",
+ "{0} is er even niet. Haal het uit je lijst.": "{0} is not available right now. Remove it from your list.",
+ "Van {0} kun je er hooguit {1} kiezen": "You can choose at most {1} of {0}",
+ "Zet geen link in {0}": "Do not put a link in {0}",
+ "Kies hoe je het wilt krijgen": "Choose how you want to receive it",
+ "Dit telefoonnummer klopt niet": "This phone number is not right",
+ "Van {0} kun je er één kiezen": "You can choose one of {0}",
+ "Geef elk product of elke dienst een naam": "Give every product or service a name"
+}

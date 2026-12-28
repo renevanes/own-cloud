@@ -8,7 +8,7 @@ import { db } from "./db.js";
 import { requireAuth, uid } from "./auth.js";
 import { linksVan } from "./bestanden/linkslot.js";
 
-export interface Deellink { soort: "bestand" | "album" | "ontvangen" | "boeken" | "offerte" | "uren" | "vragen" | "klant"; naam: string; tot: number | null; aantal: number; slot: boolean; weg: string }
+export interface Deellink { soort: "bestand" | "album" | "ontvangen" | "boeken" | "offerte" | "uren" | "vragen" | "klant" | "bestellen" | "tekenen"; naam: string; tot: number | null; aantal: number; slot: boolean; weg: string }
 
 export function mijnDeellinks(me: number, nu = Date.now()): Deellink[] {
   type Rij = { id: string; van: number; naam: string; tot: number; aantal: number; slot: number };
@@ -22,6 +22,8 @@ export function mijnDeellinks(me: number, nu = Date.now()): Deellink[] {
       (r) => `/api/bestanden/${r.van}/ontvangen/${r.id}`),
     ...(db.prepare("SELECT p.id, p.titel, (SELECT COUNT(*) FROM boekingen b WHERE b.pagina_id=p.id AND b.afgezegd IS NULL AND b.eind>?) AS aantal FROM boekingspaginas p WHERE p.user_id=? AND p.aan=1 ORDER BY p.gemaakt").all(nu, me) as { id: string; titel: string; aantal: number }[])
       .map((p) => ({ soort: "boeken" as const, naam: p.titel, tot: null, aantal: p.aantal, slot: false, weg: `/api/boeken/${p.id}` })),
+    ...(db.prepare("SELECT f.id, f.titel, (SELECT COUNT(*) FROM bestellingen b WHERE b.formulier_id=f.id AND b.status!='verdacht') AS aantal FROM bestelformulieren f WHERE f.user_id=? AND f.aan=1 ORDER BY f.gemaakt").all(me) as { id: string; titel: string; aantal: number }[])
+      .map((f) => ({ soort: "bestellen" as const, naam: f.titel, tot: null, aantal: f.aantal, slot: false, weg: `/api/bestelformulieren/${f.id}` })),
     ...(db.prepare("SELECT id, nummer, geldig_tot FROM offertes WHERE user_id=? AND status='open' AND token IS NOT NULL AND geldig_tot>=? ORDER BY geldig_tot").all(me, dagHier(nu)) as { id: string; nummer: string; geldig_tot: string }[])
       .map((o) => ({ soort: "offerte" as const, naam: o.nummer, tot: Date.parse(`${o.geldig_tot}T23:59:59Z`), aantal: 0, slot: false, weg: `/api/offertes/${o.id}/link` })),
     ...(db.prepare("SELECT u.id, u.gemaakt, k.naam FROM urenbriefjes u JOIN klanten k ON k.id = u.klant_id WHERE u.user_id=? AND u.status='open' AND u.token IS NOT NULL AND u.gemaakt>? ORDER BY u.gemaakt DESC").all(me, nu - 60 * 864e5) as { id: string; naam: string; gemaakt: number }[])
@@ -30,6 +32,8 @@ export function mijnDeellinks(me: number, nu = Date.now()): Deellink[] {
       .map((l) => ({ soort: "vragen" as const, naam: l.titel, tot: l.link_tot, aantal: l.aantal, slot: false, weg: `/api/vragenlijsten/${l.id}/link` })),
     ...links("klant", "SELECT p.klant_id AS id, 0 AS van, k.naam, p.expires AS tot, p.opened AS aantal, p.password_hash IS NOT NULL AS slot FROM klant_paginas p JOIN klanten k ON k.id=p.klant_id WHERE p.user_id=? AND p.token_hash IS NOT NULL AND p.expires>? ORDER BY p.expires",
       (r) => `/api/klanten/${r.id}/pagina/link`),
+    ...links("tekenen", "SELECT m.id, s.id AS van, s.titel || ' · ' || m.naam AS naam, m.expires AS tot, m.opened AS aantal, m.password_hash IS NOT NULL AS slot FROM teken_mensen m JOIN teken_stukken s ON s.id=m.stuk_id WHERE m.user_id=? AND m.token_hash IS NOT NULL AND m.expires>? ORDER BY m.expires",
+      (r) => `/api/tekenen/${r.van}/mensen/${r.id}/link`),
   ];
 }
 

@@ -3,16 +3,16 @@ import { icoon } from "/shared/iconen.js";
 import { $, api, busy, day, esc, eurStr, NATIVE, openCheckout, PAY_STATUS } from "./basis.js";
 import { beheerPaneel, beheerRegel } from "./beheer.js";
 import { foldPhone, renderHulp } from "./dashboard.js";
-import { dienstProgress } from "./dienst.js";
 import { inlogVak } from "./inloggen.js";
+import { volg } from "./klant.js";
 import { opslagPaneel } from "./opslag.js";
 import { helpPanel, overstapKiezen, renderOverstap } from "./overstap.js";
 import { geldHtml } from "./prijs.js";
-import { applyBrand, brandLine } from "./regelen.js";
+import { applyBrand, brandLine } from "./aanbieders.js";
 import { samenPaneel } from "./samen.js";
 import { config, zetConfig } from "./stand.js";
 
-window.__eigenPaid = () => { if (config?.dienst?.orderId) (config.dienst.alleenHulp && !document.querySelector("#abo .abo") ? renderHulp() : document.querySelector("#abo") ? renderAbo() : dienstProgress()); };
+window.__eigenPaid = () => { if (config?.dienst?.orderId) (config.dienst.alleenHulp && !document.querySelector("#abo .abo") ? renderHulp() : document.querySelector("#abo") ? renderAbo() : volg()); };
 
 async function showInvoice(id) {
   const { html } = await api(`/api/dienst/invoice?id=${encodeURIComponent(id)}`);

@@ -14,7 +14,7 @@ import { getSetting, setSetting } from "./db.js";
 /** Dezelfde als THEMAS in web/shared/stijl.js (test/thema.test.ts). */
 export const THEMAS = [["standaard", "Standaard"], ["zee", "Zee"], ["bos", "Bos"], ["zand", "Zand"], ["bes", "Bes"], ["lavendel", "Lavendel"], ["inkt", "Inkt"], ["boek", "Boek"], ["contrast", "Hoog contrast"]] as const;
 /** Dezelfde als SKINS in web/shared/stijl.js. */
-export const SKINS = [["mozaiek", "Mozaïek"], ["strak", "Strak"], ["vlak", "Vlak"], ["glas", "Glas"], ["relief", "Reliëf"], ["strip", "Strip"], ["klassiek", "Klassiek"]] as const;
+export const SKINS = [["strak", "Strak"], ["vlak", "Vlak"], ["glas", "Glas"], ["relief", "Reliëf"], ["strip", "Strip"], ["klassiek", "Klassiek"]] as const;
 registreerInstelling({ id: "thema", naam: "Thema", uitleg: "Kleuren, hoeken en letters van de app. Licht of donker kiest iedereen altijd zelf.", soort: "keuze", standaard: "standaard", keuzes: THEMAS, elders: true });
 registreerInstelling({ id: "skin", naam: "Skin", uitleg: "De vorm van knoppen, kaarten en balken. Elke skin past bij elk thema.", soort: "keuze", standaard: "strak", keuzes: SKINS, elders: true });
 

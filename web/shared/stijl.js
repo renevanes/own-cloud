@@ -21,7 +21,7 @@ export const THEMAS = {
   boek: { h: 88, c: 2, kleur: "#7b3426", letter: "schreef" },
   contrast: { h: 0, c: 0, kleur: "#0a3f9e", letter: "leesbaar", eis: 7 },
 };
-export const SKINS = { mozaiek: { hoeken: "rond" }, strak: {}, vlak: { hoeken: "rond" }, glas: { hoeken: "rond" }, relief: { hoeken: "rond" }, strip: {}, klassiek: { hoeken: "recht" } };
+export const SKINS = { strak: {}, vlak: { hoeken: "rond" }, glas: { hoeken: "rond" }, relief: { hoeken: "rond" }, strip: {}, klassiek: { hoeken: "recht" } };
 export const TINTEN = ["thema", "neutraal", "zacht", "vol"], HOEKEN = ["thema", "recht", "gewoon", "rond"], LETTERS = ["thema", "geist", "leesbaar", "schreef", "apparaat"];
 export const GROEN = "#0c6b4e";
 

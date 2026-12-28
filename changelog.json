@@ -1,5 +1,43 @@
 [
   {
+    "version": "1.288",
+    "date": "2026-12-28",
+    "changes": [
+      "Klanten kunnen via je website bestellen of een offerte aanvragen. Je maakt het formulier bij Werk, Facturen, Bestellingen, en zet alleen de link op je website.",
+      "Wat er binnenkomt staat meteen in Eigen Cloud. Met één tik staat je klant bij je klanten en maak je de factuur of offerte. Je klant volgt het op een eigen pagina; er gaat geen mail uit.",
+      "Op een factuur of offerte kun je nu ook een prijs met btw invullen."
+    ]
+  },
+  {
+    "version": "1.287",
+    "date": "2026-12-28",
+    "changes": [
+      "Een cloud die voor je geregeld wordt gaat nu in vier korte stappen: je e-mailadres, je adres, je pakket en betalen. Na het bewaren van je herstelsleutel start de cloud vanzelf.",
+      "Wie een cloud bij een aanbieder heeft, ziet een rustig overzicht: openen, abonnement en hulp. Servers en back-ups staan bij elkaar onder Techniek.",
+      "Beheer je een Dienst? Dan nodig je iemand uit in één stap en krijg je meteen het bericht dat je kunt sturen. De pagina achter de uitnodiging legt uit hoe je begint.",
+      "De app biedt alleen nog adressen aan die de aanbieder echt kan leveren. Bij een eigen domeinnaam staat er precies wat je moet instellen.",
+      "Zet je delen met andere clouds uit, dan is wat er gedeeld was meteen weg, ook als er op dat moment net iets werd opgehaald."
+    ]
+  },
+  {
+    "version": "1.286",
+    "date": "2026-12-28",
+    "changes": [
+      "Nieuw bij Meer: Ondertekenen. Laat een pdf ondertekenen door iemand zonder account. Je geeft de link zelf door, en de ander leest en tekent op zijn eigen telefoon of computer.",
+      "Een contract maken voor een klant kan nu ook. De gegevens van jou en je klant staan er al in, en de tekst kun je helemaal aanpassen. Je vindt het bij Ondertekenen en bij Werk, onder Contracten bij de klant.",
+      "Je volgt wie er heeft getekend. Is iedereen klaar, dan staat de getekende pdf in Bestanden, met een bewijspagina erachter. In de app lees je eerlijk wat zo'n handtekening waard is, en waarvoor je hem niet moet gebruiken."
+    ]
+  },
+  {
+    "version": "1.285",
+    "date": "2026-12-28",
+    "changes": [
+      "Je krijgt een app Onkosten. Je maakt een foto van een bon en je cloud leest zelf het bedrag en de datum, of je vult een rit in en ziet meteen wat je krijgt.",
+      "Wie over het verlof beslist, keurt ook de onkosten goed. Per persoon zie je wat er nog terugbetaald moet worden, met een code voor je bankapp. Goedgekeurde bonnetjes staan vanzelf bij de kosten van de zaak.",
+      "Er is een rol Administratie, voor wie de onkosten overmaakt zonder verder iets te beheren."
+    ]
+  },
+  {
     "version": "1.284",
     "date": "2026-12-28",
     "changes": [

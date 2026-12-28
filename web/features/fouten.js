@@ -9,6 +9,15 @@ import { melding } from "./melding.js";
 const SOORT = { CRASH: "App liep vast", HANGT: "App reageerde niet", DRAAD: "Fout op de achtergrond", SCHERM: "Fout in een scherm" };
 const PER_PAGINA = 5, GEEN_NET = /failed to fetch|networkerror|load failed/i;
 
+/** De app is op je toestel één groot bestand. Je cloud weet bij welk los bestand en welke regel een plek hoort (src/webbundel.ts); antwoordt hij niet, dan blijft het zoals het was. */
+async function echtePlek(stapel) {
+  const waar = [...new Set([...stapel.matchAll(/\/app\.js:(\d+:\d+)/g)].map((m) => m[1]))].slice(0, 15), app = document.querySelector("meta[name=app]")?.content; if (!waar.length || !app) return stapel;
+  try {
+    const r = await fetch(`/api/probleem/plek?app=${app}&waar=${waar.join(",")}`, { signal: AbortSignal.timeout(3000) }), { plekken } = r.ok ? await r.json() : { plekken: [] };
+    return stapel.replace(/\/app\.js:(\d+:\d+)/g, (heel, plek) => plekken[waar.indexOf(plek)] ?? heel);
+  } catch { return stapel; }
+}
+
 /** Fouten in de code van een scherm naar het foutlogboek van de app. Geen verbinding of een geweigerd wachtwoord is geen fout in de code. */
 export function vangSchermfouten() {
   // Net uitgelogd terwijl er nog iets werd opgehaald: het inlogscherm staat er al, er valt niets te melden.
@@ -19,12 +28,13 @@ export function vangSchermfouten() {
     if (e?.status) melding(e.message); else if (e instanceof TypeError && GEEN_NET.test(e.message)) melding(inWoorden(gebeurd[0], "Geen verbinding met je cloud. Probeer het zo nog eens."));
   });
   const phone = window.EigenPhone, gehad = new Set();
-  const meld = (e) => {
+  const meld = async (e) => {
     if (!(e instanceof TypeError || e instanceof ReferenceError || e instanceof RangeError || e instanceof SyntaxError)) return;
     if (GEEN_NET.test(e.message) || /dynamically imported/i.test(e.message)) return;
     const p = schermFout(e);
     // Je tikte ergens op en er gebeurde niets: zeg dat het misging, met de knop om het door te geven.
     if (navigator.userActivation?.isActive) melding(inWoorden(p, "Er ging iets mis in dit scherm. Probeer het nog eens."));
+    if (p) p.code = await echtePlek(p.code);
     if (typeof phone?.fout !== "function") return;
     const scherm = (location.hash.match(/^#[a-z]+(?:\/[a-z]+)?/) ?? [""])[0];
     // V8 zet naam en bericht al boven de stapel; "at" ingesprongen, zoals in Java.
@@ -32,7 +42,7 @@ export function vangSchermfouten() {
     const tekst = `${e.name}: ${e.message}${scherm ? `\nScherm: ${scherm}` : ""}\n${stapel}`;
     if (gehad.has(tekst)) return;
     gehad.add(tekst);
-    phone.fout(tekst);
+    phone.fout(await echtePlek(tekst));
   };
   window.addEventListener("error", (ev) => meld(ev.error));
   window.addEventListener("unhandledrejection", (ev) => meld(ev.reason));

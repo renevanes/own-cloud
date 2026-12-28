@@ -67,3 +67,7 @@ export async function zoekEigenDomein(ctx: Ctx, o: OrderRow): Promise<number | s
   patchState(ctx.db, o.id, { opDomainId: id });
   return id;
 }
+
+/** Kan deze Dienst domeinnamen registreren en verhuizen? Zonder Openprovider niet: dan neemt een klant een adres van de Dienst of zijn eigen domeinnaam. */
+export const domeinenKan = (ctx: Ctx) => !!ctx.cfg.openprovider.username;
+export const GEEN_DOMEINEN = "Deze aanbieder registreert geen domeinnamen. Kies een adres van de aanbieder, of een domeinnaam die je al hebt.";

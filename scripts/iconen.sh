@@ -51,7 +51,7 @@ const TEKENING = {
 };
 
 /** Een icoon als SVG-tekst. Het is versiering: de tekst of het aria-label van de knop vertelt wat hij doet. */
-export const icoon = (naam, klas = "") => `<svg class="ic i-${naam}${klas ? ` ${klas}` : ""}" viewBox="0 0 24 24" aria-hidden="true">${TEKENING[naam] ?? ""}</svg>`;
+export const icoon = (naam, klas = "") => `<svg class="ic${klas ? ` ${klas}` : ""}" viewBox="0 0 24 24" aria-hidden="true">${TEKENING[naam] ?? ""}</svg>`;
 
 /** Het beeldmerk: een wolk met een slakkenhuis erin. */
 export const MERK = '<svg class="merk" viewBox="0 0 48 48" aria-hidden="true"><rect width="48" height="48" rx="13"/><path class="wolk" d="M33.5 34.8H20.5a10.8 10.8 0 1 1 10.3-13.9h2.7a6.95 6.95 0 1 1 0 13.9Z"/><path class="huis" d="M20.5 29.2a5.2 5.2 0 1 1 5.2-5.2c0 1.5-1.2 2.6-2.6 2.6s-2.6-1.1-2.6-2.6"/></svg>';

@@ -16,7 +16,7 @@ import { getUser } from "../users.js";
 import { registreerVertrek } from "../vertrek/index.js";
 import { fail, werkSetup } from "../werk/basis.js";
 import { klantVan } from "../werk/klanten.js";
-import { klantKeuzes, maakConcept, regelSchema } from "./index.js";
+import { klantKeuzes, maakConcept, regelSchema, regelsKlaar } from "./index.js";
 import { BTW_SOORTEN, dagErbij, EENHEDEN, telOp, type Btw, type Eenheid, type Regel } from "./rekenen.js";
 
 export const HERHALEN_FEATURE = "offertes-v1";
@@ -58,7 +58,7 @@ export function herhaalRonde(nu = Date.now()) {
 type Nieuw = { klant: string; regels: Regel[]; elke: Elke; volgende: string; kenmerk?: string; tekst?: string; uren?: boolean };
 export function herhaal(me: number, b: Nieuw): string {
   const id = crypto.randomUUID(), nu = Date.now(); klantVan(me, b.klant); parseDay(b.volgende); if (!b.regels.length && !b.uren) throw fail(400, "Er staat nog niets op deze factuur");
-  db.prepare("INSERT INTO factuur_herhalen (id,user_id,klant_id,regels,kenmerk,tekst,elke,dag,volgende,uren,aan,gemaakt,gewijzigd) VALUES (?,?,?,?,?,?,?,?,?,?,1,?,?)").run(id, me, b.klant, JSON.stringify(b.regels.map(({ bron: _, ...r }) => r)), b.kenmerk ?? "", b.tekst ?? "", b.elke, Number(b.volgende.slice(8)), b.volgende, b.uren ? 1 : 0, nu, nu); return id;
+  db.prepare("INSERT INTO factuur_herhalen (id,user_id,klant_id,regels,kenmerk,tekst,elke,dag,volgende,uren,aan,gemaakt,gewijzigd) VALUES (?,?,?,?,?,?,?,?,?,?,1,?,?)").run(id, me, b.klant, JSON.stringify(regelsKlaar(b.regels).map(({ bron: _, ...r }) => r)), b.kenmerk ?? "", b.tekst ?? "", b.elke, Number(b.volgende.slice(8)), b.volgende, b.uren ? 1 : 0, nu, nu); return id;
 }
 
 const dagSchema = { type: "string", pattern: "^\\d{4}-\\d{2}-\\d{2}$" }, uuid = { type: "string", pattern: "^[0-9a-f-]{36}$" }, ja = { type: "boolean" }, geld = integer(0, 1e9);
@@ -77,7 +77,7 @@ export function herhaalRoutes(app: FastifyInstance) {
   });
   app.patch<Id & { Body: Partial<Herhaal> }>("/api/facturen-herhalen/:id", { schema: { body: object(velden) } }, async (req) => {
     const me = uid(req), r = mijn(me, req.params.id), b = req.body; if (b.volgende) parseDay(b.volgende);
-    db.prepare("UPDATE factuur_herhalen SET regels=?, kenmerk=?, tekst=?, elke=?, dag=?, volgende=?, uren=?, aan=?, gewijzigd=? WHERE id=?").run(b.regels ? JSON.stringify(b.regels.map(({ bron: _, ...x }) => x)) : r.regels, b.kenmerk ?? r.kenmerk, b.tekst ?? r.tekst, b.elke ?? r.elke, b.volgende && b.volgende !== r.volgende ? Number(b.volgende.slice(8)) : r.dag, b.volgende ?? r.volgende, Number(b.uren ?? !!r.uren), Number(b.aan ?? !!r.aan), Date.now(), r.id); return toon(mijn(me, r.id));
+    db.prepare("UPDATE factuur_herhalen SET regels=?, kenmerk=?, tekst=?, elke=?, dag=?, volgende=?, uren=?, aan=?, gewijzigd=? WHERE id=?").run(b.regels ? JSON.stringify(regelsKlaar(b.regels).map(({ bron: _, ...x }) => x)) : r.regels, b.kenmerk ?? r.kenmerk, b.tekst ?? r.tekst, b.elke ?? r.elke, b.volgende && b.volgende !== r.volgende ? Number(b.volgende.slice(8)) : r.dag, b.volgende ?? r.volgende, Number(b.uren ?? !!r.uren), Number(b.aan ?? !!r.aan), Date.now(), r.id); return toon(mijn(me, r.id));
   });
   app.delete<Id>("/api/facturen-herhalen/:id", async (req) => { db.prepare("DELETE FROM factuur_herhalen WHERE id = ?").run(mijn(uid(req), req.params.id).id); return { ok: true }; });
 
