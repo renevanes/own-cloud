@@ -1,5 +1,13 @@
 [
   {
+    "version": "1.305",
+    "date": "2026-12-28",
+    "changes": [
+      "De dagelijkse controle van je back-ups blijft werken als er na maanden heel veel kleine wijzigingen in staan. Eerder liep die controle dan vast en leek een goede back-up onbereikbaar",
+      "Neemt een andere server het over, dan kijkt je cloud sneller na wat er al in je back-ups staat"
+    ]
+  },
+  {
     "version": "1.304",
     "date": "2026-12-28",
     "changes": [
