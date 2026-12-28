@@ -15,7 +15,7 @@ export function vaultFields(title) {
   const pass = (req) => `<div class="row"><label>Wachtwoordzin<input type="password" name="pass" minlength="12" autocomplete="new-password" ${req}></label>
       <label>Nog een keer<input type="password" name="pass2" minlength="12" autocomplete="new-password" ${req}></label></div>`;
   if (!fingerVault()) return `<h2 style="margin:0">${title}</h2>
-      <p class="muted" style="margin:0">De console bewaart je sleutels en API-tokens versleuteld op ${DEVICE}. Kies een wachtwoordzin die je nergens anders gebruikt, bijvoorbeeld vier losse woorden.</p>
+      <p class="muted" style="margin:0">Alles wordt versleuteld bewaard op ${DEVICE}. Kies een wachtwoordzin die je nergens anders gebruikt, bijvoorbeeld vier losse woorden.</p>
       ${pass("required")}`;
   return `<p class="muted" style="margin:0"><b>Beveiligd met je vingerafdruk.</b> Lukt dat een keer niet, dan gebruik je je herstelsleutel. Die krijg je zo meteen.</p>
       <details class="passopt kort"><summary>Liever een wachtwoordzin</summary><div class="fields" style="margin-top:10px">${pass("")}</div></details>`;
@@ -35,15 +35,27 @@ export async function enrollAfterCreate(body) {
   if (body.useKey) await api("/api/biometric/enroll", { method: "POST" }).catch(() => {});
 }
 
-export function renderStart() {
+/** De allereerste keer is de lijst met aanbieders nog onderweg: even wachten, zodat de keuzes niet verspringen terwijl je tikt. */
+async function kijkAanbieders() {
+  const lijst = api("/api/aanbieders").then((r) => { state.dienst = r.aanbieders.some((a) => a.bereikbaar); }).catch(() => {});
+  await Promise.race([lijst, new Promise((klaar) => setTimeout(klaar, 2000))]);
+  if (!state.dienst) void lijst.then(() => { if (state.dienst && $("#new")) teken(); });
+}
+export async function renderStart() {
+  const hier = location.hash;
+  if (!state.dienst) await kijkAanbieders();
+  if (location.hash === hier && !state.vault) teken();
+}
+function teken() {
   root.innerHTML = `<section class="center">
     <h1>Je eigen cloud, op jouw plek in Europa.</h1>
-    <p class="lead">Mail, agenda en foto's op servers die jij kiest. Kies wat je wilt doen; de app helpt je stap voor stap. Wat niet meteen nodig is, kun je later regelen.</p>
+    <p class="lead">Mail, agenda en foto's op servers die jij kiest. Hoe wil je beginnen?</p>
     <div class="choices">
-      <button class="choice" id="new"><span class="tegel">${icoon("wolk")}</span><b>Een eigen cloud voor mij of mijn gezin</b><span class="muted">Het snelst bij een aanbieder: geen accounts of sleutels, betalen met iDEAL. Zelf hosten kan ook, met één sleutel bij Scaleway. Dat kies je na de eerste stap.</span></button>
-      <button class="choice" id="provider"><span class="tegel">${icoon("bedrijf")}</span><b>Aanbieder worden</b><span class="muted">Bied zelf clouds aan, met je eigen naam en prijzen. Snel beginnen: een naam, een adres en een server. Betalingen en de rest koppel je later. Een eigen cloud is niet nodig.</span></button>
+      ${state.dienst ? `<button class="choice" id="klant"><span class="tegel">${icoon("wolk")}</span><b>Een cloud die voor je geregeld wordt</b><span class="muted">Bij een aanbieder, voor een vast bedrag per maand. Je hoeft niets van techniek te weten.</span></button>` : ""}
+      <button class="choice" id="new"><span class="tegel">${icoon("server")}</span><b>Ik regel het zelf</b><span class="muted">Met je eigen account bij een hostingbedrijf. De app helpt je stap voor stap.</span></button>
       <button class="choice" id="recover"><span class="tegel">${icoon("sleutel")}</span><b>Ik heb al een Eigen Cloud</b><span class="muted">Op een nieuwe ${NATIVE ? "telefoon" : "computer"}, of na een storing: herstellen met je herstelsleutel. Ook voor het beheer van je Dienst.</span></button>
-    </div></section>`;
+    </div><p style="margin-top:18px"><button class="link" id="provider">Aanbieder worden</button></p></section>`;
+  $("#klant")?.addEventListener("click", () => goHash("klant"));
   $("#new").onclick = () => goHash("jij");
   $("#recover").onclick = () => goHash("herstellen");
   $("#provider").onclick = () => goHash("aanbieder");

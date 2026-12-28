@@ -1,8 +1,9 @@
-import { test, expect, type Page } from "@playwright/test";
+import { test, expect } from "@playwright/test";
 import { Vault } from "../../src/console/vault.js";
 import { suspendOrder } from "../../src/broker/ops.js";
 import { meet, volgLaden } from "../helpers/kaders.js";
 import { klantConsole, mollie, ZIN } from "../helpers/klantreis.js";
+import { alleenDeze, klantscherm } from "../helpers/klantscherm.js";
 import { twoDiensten } from "../helpers/two-diensten.js";
 // Wat een klant ziet van bestellen tot opzeggen, op een smalle telefoon: de echte console en Dienst, nagebootste betalingen. Wat er per maand gebeurt
 // staat in test/klantreis.test.ts.
@@ -13,9 +14,7 @@ for (const [taal, locale] of [["nl", "nl-NL"], ["en", "en-GB"]] as const) test.d
   test.use({ locale });
   test(`de klantreis op het scherm (${taal})`, async ({ page }) => {
     test.setTimeout(120_000);
-    // Nooit naar buiten: elke dienst die Beheer kent staat hier op een poort waar niets luistert.
-    Object.assign(process.env, Object.fromEntries(["EIGEN_DESEC_URL", "EIGEN_DIENST_URL", "EIGEN_AANBIEDERS_URL", "EIGEN_GITHUB_API", "EIGEN_DOH_URLS"].map((k) => [k, "http://127.0.0.1:9"])));
-    const w = await twoDiensten(), { A } = w, m = mollie(w), c = await klantConsole(), fout: string[] = [];
+    const w = await twoDiensten(), { A } = w, sluit = await alleenDeze(A), m = mollie(w), c = await klantConsole(), fout: string[] = [];
     try {
       await c.app.listen({ port: 0, host: "127.0.0.1" });
       const url = `http://127.0.0.1:${(c.app.server.address() as { port: number }).port}`;
@@ -26,39 +25,37 @@ for (const [taal, locale] of [["nl", "nl-NL"], ["en", "en-GB"]] as const) test.d
       await page.addInitScript(() => { window.open = (u) => { (window as unknown as { geopend: (u: string) => void }).geopend(String(u)); return null; }; });
       const doe = (pad: string, data: object = {}) => page.evaluate(async ([pad, data]) => { const r = await fetch(pad as string, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(data) }); if (!r.ok) throw new Error(await r.text()); }, [pad, data] as const);
       const kijk = async (naam: string) => { for (const x of await page.evaluate(meet) as string[]) fout.push(`${naam}: ${x}`); };
-      const bestelling = async (p: Page) => (await (await p.request.get(`${url}/api/config`)).json()).dienst.orderId as string;
-      const bestel = async () => {
-        await page.locator("[name=dmode][value=own]").check(); await page.locator("[name=terms]").check();
-        await page.locator(".next button.primary").click(); await expect(page.locator("#betaal")).toBeVisible();
-        return bestelling(page);
-      };
+      const k = klantscherm(page, url, w), kop = (nl: string, en: string) => expect(page.locator("h1")).toHaveText(taal === "nl" ? nl : en), staat = async (pad: string) => (await page.request.get(url + pad)).json();
 
-      await page.goto(url);
-      await doe("/api/setup/create", { domain: "vanes.test", domainMode: "own", mailbox: "rene", appPassword: "mijn-cloud-wachtwoord", alertEmail: KLANT, passphrase: ZIN });
-      await doe("/api/key/later"); await doe("/api/dienst/select", { url: A.PUBLIC });
-      await page.goto("about:blank"); await page.goto(`${url}/#regelen`);
-      await page.locator("[data-bundle=compleet]").click(); await kijk("inloggen");
-      await page.locator("[data-inlog=adres] button").click(); await page.locator("[name=code]").fill(await w.code(A, KLANT)); await page.locator("[data-inlog=code] button.primary").click();
-      await expect(page.locator("[name=terms]")).toBeVisible(); await kijk("bestellen");
+      // Van het eerste scherm tot bestellen: je e-mailadres, je adres (met een vrije naam vast ingevuld) en je pakket.
+      await k.begin(kijk); await kijk("inloggen"); await k.inloggen(KLANT);
+      await expect(page.locator("[name=naam]")).toHaveValue("klant"); await expect(page.locator("#vrij")).toHaveClass(/ok/); await kijk("adres");
+      await page.locator("[name=soort][value=buy]").check(); await page.locator("[name=domein]").fill("vanes.test"); await kijk("nieuw domein"); await page.locator(".next button.primary").click();
+      await kop("Op wiens naam?", "In whose name?"); await kijk("houder"); await page.locator("[data-back]").click();
+      await k.eigenDomein("vanes.test"); await kijk("bestellen"); expect((await staat("/api/config")).alertEmail).toBe(KLANT);
+      await page.reload(); await expect(page.locator("[name=terms]")).toBeVisible(); // onderbroken: je gaat verder waar je was
 
       // Afgebroken bij de bank: het scherm zegt het en je kunt verder.
-      const eerste = await bestel(); await kijk("wachten op de betaling");
+      const eerste = await k.bestel(); await kijk("wachten op de betaling");
       await m.rondAf(eerste, "canceled");
       await expect(page.locator("h1")).toHaveText(taal === "nl" ? "De betaling is niet afgerond" : "The payment was not completed"); await kijk("afgebroken");
       const paginas = betaalpaginas.length; await page.locator("#betaal").click();
       await expect.poll(() => betaalpaginas.length, { message: "een nieuwe betaalpagina" }).toBe(paginas + 1);
-      await page.locator("#anders").click(); await expect(page.locator("[data-bundle=compleet]")).toBeVisible();
-      await page.locator("[data-bundle=compleet]").click();
-      const id = await bestel(); expect(id).not.toBe(eerste);
-      await m.rondAf(id); await expect(page.locator("#nx")).toBeVisible(); await kijk("klaar");
+      await page.locator("#anders").click(); await expect(page.locator("[name=terms]")).toBeVisible();
+      const id = await k.bestel(); expect(id).not.toBe(eerste);
+
+      // Na het betalen bewaar je je herstelsleutel. Daarna start de cloud zonder dat je nog iets doet.
+      let gestart = 0; await page.route("**/api/launch", (r) => { gestart++; return r.fulfill({ json: { ok: true } }); });
+      await m.rondAf(id); await kop("Bewaar je herstelsleutel", "Save your recovery key"); await kijk("herstelsleutel"); expect(gestart).toBe(0);
+      await page.locator("#kNext").click(); await expect.poll(() => gestart, { message: "de cloud start vanzelf" }).toBe(1);
 
       // Doen alsof de cloud draait; met een echte staat het in test/klantreis-cloud.test.ts.
-      await page.goto("about:blank"); await page.goto(url); await doe("/api/lock");
+      await page.goto("about:blank"); await page.goto(`${url}/#wachtwoorden`); await doe("/api/lock");
       const kluis = new Vault(process.env.EIGEN_VAULT!); kluis.unlock(ZIN); Object.assign(kluis.config!.console, { done: true, step: "klaar" }); kluis.save();
       await doe("/api/unlock", { passphrase: ZIN });
       const abo = page.locator("#abo"), knop = (a: string) => abo.locator(`[data-a=${a}]`);
       const open = async (naam: string, zelfOpen = false) => {
-        await page.goto("about:blank"); await page.goto(url);
+        await page.goto("about:blank"); await page.goto(url); await expect(page.locator(".dash.huur h1")).toBeVisible();
         const vak = abo.locator("details.fold").first(); await expect(vak).toBeAttached();
         if (!zelfOpen) await vak.locator("summary").first().click();
         await expect(abo.locator(".panel").first()).toBeVisible(); await kijk(naam);
@@ -85,6 +82,6 @@ for (const [taal, locale] of [["nl", "nl-NL"], ["en", "en-GB"]] as const) test.d
       await abo.locator("[data-inlog=adres] button").click(); await abo.locator("[name=code]").fill(await w.code(A, KLANT)); await abo.locator("[data-inlog=code] button.primary").click();
       await knop("resume").click(); await expect(knop("cancel")).toBeVisible();
       expect([...new Set(fout)]).toEqual([]);
-    } finally { await c.stop(); await w.close(); }
+    } finally { sluit(); await c.stop(); await w.close(); }
   });
 });

@@ -18,7 +18,7 @@ import { openDb, Secrets, sha256, type CustomerRow, type OrderRow, type DomainMo
 import { type Ctx, DOMAIN, bundleOf, getSteps, initSteps, normDomain, withLock } from "./context.js";
 import { parsePhone, readKit, splitDomain, provisionDue, desecFor } from "./provision.js";
 import { registerDnsDoor } from "./dnsdoor.js";
-import { BezetError, domeinBezet, zoneVanAnder } from "./eigendom.js";
+import { BezetError, domeinBezet, domeinenKan, GEEN_DOMEINEN, zoneVanAnder } from "./eigendom.js";
 import { registerServerProxy } from "./servers.js";
 import { parseFreeName } from "../adressen/labels.js";
 import { handleWebhook, ensureSubscription, leesBetaling } from "./payments.js";
@@ -281,7 +281,7 @@ export async function createBroker(cfg: BrokerConfig, deps: { apis?: Apis; mail?
       bundles: cfg.bundles.map((b) => ({ ...publicBundle(b), nietErbij: nietErbij(ctx, b.id), verdeling: getoond(ctx, b.monthly.value, b) })),
       termsUrl: brand.termsUrl,
       privacyUrl: brand.privacyUrl,
-      freeZone: await freeZone(),
+      freeZone: await freeZone(), domeinen: domeinenKan(ctx),
       bestellen: bestellenOpen(ctx), wie: wieMagBestellen(ctx), wachtlijst: wachtlijstUrl(ctx),
       alleenHulp: apartInfo(ctx), beheer: beheerAan(ctx),
       brand,
@@ -336,6 +336,7 @@ export async function createBroker(cfg: BrokerConfig, deps: { apis?: Apis; mail?
     }
     const domain = normDomain(req.query.name);
     if (!DOMAIN.test(domain)) return httpError(reply, 400, "Dat is geen geldige domeinnaam (bijvoorbeeld: jouwnaam.nl)");
+    if (!domeinenKan(ctx)) return httpError(reply, 409, GEEN_DOMEINEN);
     if (!limits.checkIp.ok(req.ip)) return httpError(reply, 429, "Even rustig aan: probeer het over een minuut opnieuw.");
     try {
       const { name, extension } = splitDomain(domain);
@@ -358,6 +359,7 @@ export async function createBroker(cfg: BrokerConfig, deps: { apis?: Apis; mail?
     if (b.acceptTerms !== true) return httpError(reply, 400, "Ga akkoord met de voorwaarden om te bestellen");
     const mode = b.domain?.mode as DomainMode;
     if (!["register", "transfer", "own", "sub"].includes(mode)) return httpError(reply, 400, "Kies of je een nieuwe domeinnaam wilt, er een verhuist of je eigen domeinnaam houdt");
+    if ((mode === "register" || mode === "transfer") && !domeinenKan(ctx)) return httpError(reply, 409, GEEN_DOMEINEN);
     let domain: string;
     const z = await freeZone();
     // Overstappen met een gratis adres: de overdrachtscode van de klant (uit het pakket bij de vorige aanbieder).

@@ -86,7 +86,11 @@ export function changeDomain(c: AdminConfig, domain: string, mode: "own" | "free
   const gevraagd = String(nieuweMailbox ?? "").trim().toLowerCase();
   if (gevraagd && !/^[a-z0-9._+-]+$/.test(gevraagd)) throw new Error("Vul het deel vóór de @ in, zoals rene");
   const mailbox = gevraagd || (c.appEnv.MAIL_FROM ?? "").split("@")[0] || "post";
-  if (c.console.alertEmail?.endsWith("@" + domain)) throw new Error("Je meldadres valt onder dit domein; kies eerst een ander meldadres");
+  if (c.console.alertEmail?.endsWith("@" + domain)) {
+    // Het adres waarmee je bij je aanbieder inlogt vulden we zelf in; dat valt dan gewoon weer weg.
+    if (c.console.alertEmail !== c.console.dienst?.email) throw new Error("Je meldadres valt onder dit domein; kies eerst een ander meldadres");
+    c.console.alertEmail = "";
+  }
   if (domain !== c.domain) {
     c.dns = [];
     delete c.console.dnsMode;
@@ -147,11 +151,16 @@ export async function dienstLogin(c: AdminConfig, email: string) {
   return { ok: true, email: e };
 }
 
+/** Een mailadres onder het eigen domein: daar komt een melding niet aan als je mail stuk is. */
+const onderEigen = (c: AdminConfig, email: string) => !!c.domain && email.toLowerCase().endsWith(`@${c.domain}`);
+
 export async function dienstVerify(c: AdminConfig, code: string) {
   const email = c.console.dienst?.email;
   if (!email) throw new Error("Vul eerst je e-mailadres in");
   const r = await dienst("/v1/auth/verify", { body: { email, code: (code ?? "").replace(/\s/g, "") }, base: baseOf(c) });
   c.console.dienst = { ...(c.console.dienst ?? {}), token: r.token };
+  // Dit adres werkt bewezen: meteen ook het meldadres, zolang er nog geen is en het niet onder je eigen domein valt.
+  if (!c.console.done && !c.console.alertEmail && !onderEigen(c, email)) c.console.alertEmail = email;
   return { ok: true, email };
 }
 
@@ -176,7 +185,7 @@ export async function dienstOrder(c: AdminConfig, b: OrderInput) {
     token, base: baseOf(c),
     body: { bundle: b.bundle, domain: { mode, name: c.domain, authCode: b.authCode || undefined }, registrant: mode === "register" || mode === "transfer" ? b.registrant : undefined, acceptTerms: true, ...(typeof b.beheerd === "boolean" ? { beheerd: b.beheerd } : {}), ...(c.console.dienst?.invite ? { invite: c.console.dienst.invite } : {}) },
   });
-  c.console.dienst = { ...(c.console.dienst ?? {}), orderId: r.orderId, bundle: b.bundle, applied: false };
+  c.console.dienst = { ...(c.console.dienst ?? {}), orderId: r.orderId, bundle: b.bundle, mode, applied: false };
   return { ok: true, orderId: r.orderId, checkoutUrl: r.checkoutUrl };
 }
 
@@ -540,7 +549,7 @@ export async function dienstBrand(base: string) {
       if (r.ok && /^image\/(png|svg\+xml|jpeg|webp)/.test(type) && buf.length <= 200 * 1024) logo = `data:${type.split(";")[0]};base64,${buf.toString("base64")}`;
     } catch { /* zonder logo */ }
   }
-  return { url: base, name: brand.name ?? info?.name ?? "Eigen Cloud Dienst", accentColor: brand.accentColor ?? null, contact: brand.contact ?? {}, termsUrl: brand.termsUrl ?? info?.termsUrl ?? null, privacyUrl: brand.privacyUrl ?? info?.privacyUrl ?? null, logo, bundles: info?.bundles ?? [], freeZone: info?.freeZone ?? null, bestellen: info?.bestellen ?? null, wie: info?.wie ?? null, wachtlijst: /^https?:\/\//.test(info?.wachtlijst ?? "") ? info.wachtlijst : null, alleenHulp: info?.alleenHulp ?? null, beheer: info?.beheer === true };
+  return { url: base, name: brand.name ?? info?.name ?? "Eigen Cloud Dienst", accentColor: brand.accentColor ?? null, contact: brand.contact ?? {}, termsUrl: brand.termsUrl ?? info?.termsUrl ?? null, privacyUrl: brand.privacyUrl ?? info?.privacyUrl ?? null, logo, bundles: info?.bundles ?? [], freeZone: info?.freeZone ?? null, domeinen: info?.domeinen !== false, bestellen: info?.bestellen ?? null, wie: info?.wie ?? null, wachtlijst: /^https?:\/\//.test(info?.wachtlijst ?? "") ? info.wachtlijst : null, alleenHulp: info?.alleenHulp ?? null, beheer: info?.beheer === true };
 }
 
 export async function dienstInvite(base: string, code: string) {

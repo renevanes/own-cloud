@@ -39,7 +39,7 @@ async function followLaunch(c: AdminConfig, clusterUrl: string, apiUrl: string |
     await wait(2000);
   }
   set("start", "done", "");
-  set("grow", "busy", "Tweede server en witness worden aangemaakt");
+  set("grow", "busy", "De andere servers worden aangemaakt");
   while (alive()) {
     const leader = await findLeader(c, [clusterUrl]);
     const sum = leader ? await rpc<any>(keys.cluster, leader.url, { type: "clusterSummary" }, 5000).catch(() => null) : null;
@@ -74,17 +74,20 @@ export const opWakker = (f: (url: string) => void) => { wakker = f; };
 export async function startLaunch(k: Kluis, c: AdminConfig, first: { provider: string; region: string; size: string; country?: string }, term: number, adminOverride?: { settings: Record<string, string> }) {
   const offer = k.serverOffers().find((o) => o.id === first.provider);
   const region = offer?.regions.find((r) => r.id === first.region);
-  const gen = ++launchGen;
+  const gen = ++launchGen, want = c.policy.minDataNodes + c.policy.witnesses;
   launch = {
     startedAt: Date.now(), done: false, appUrl: null,
     steps: [
       { id: "server", label: `Server aanmaken bij ${offer?.name ?? first.provider}${region ? ` in ${region.city}` : ""}`, state: "busy" },
       { id: "boot", label: "Opstarten", state: "wait" },
       { id: "start", label: term ? "Gegevens terugzetten" : "Je cloud inrichten", state: "wait" },
-      { id: "grow", label: "Tweede server en witness erbij", state: "wait" },
+      ...(want > 1 ? [{ id: "grow", label: "De andere servers erbij", state: "wait" as const }] : []),
       { id: "https", label: `Bereikbaar maken op cloud.${c.domain}`, state: "wait" },
     ],
   };
+  // Wordt de app nu gesloten, dan weet hij straks dat er misschien al een server is (POST /api/launch).
+  c.console.startPoging = Date.now();
+  k.bewaar();
   try {
     const initialSettings: Record<string, string> = { mail_from: c.appEnv.MAIL_FROM };
     if (c.console.appPasswordHash) initialSettings.password_hash = c.console.appPasswordHash;
@@ -100,14 +103,16 @@ export async function startLaunch(k: Kluis, c: AdminConfig, first: { provider: s
     c.console.firstLaunch = { at: Date.now(), nodeId: r.nodeId, provider: first.provider, region: first.region, clusterUrl: r.clusterUrl, apiUrl: r.info.apiUrl };
     c.console.done = true;
     c.console.step = "klaar";
+    delete c.console.startPoging;
     k.bewaar();
     launch.appUrl = k.appUrl(c);
-    const want = c.policy.minDataNodes + c.policy.witnesses;
     void followLaunch(c, r.clusterUrl, r.info.apiUrl ?? null, want, gen).catch((e) => { if (gen === launchGen) setStep("grow", "fail", (e as Error).message); });
     return { ok: true, nodeId: r.nodeId };
   } catch (e) {
     setStep("server", "fail", (e as Error).message);
     launch.done = true;
+    delete c.console.startPoging;
+    k.bewaar();
     throw e;
   }
 }

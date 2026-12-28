@@ -37,6 +37,12 @@ export function cloudConfig(b: CloudInput): AdminConfig {
   };
 }
 
+/** Een kluis voor wie een cloud bij een aanbieder neemt: het adres komt later (POST /api/setup/cloud), dus tot die tijd is het er een zonder cloud. */
+export function klantConfig(): AdminConfig {
+  const c = dienstConfig();
+  return { ...c, console: { ...c.console, step: "klant" } };
+}
+
 /** Een kluis alleen voor de Eigen Cloud Dienst (aanbieder worden zonder eigen cloud). */
 export function dienstConfig(): AdminConfig {
   return {

@@ -239,7 +239,7 @@ beschikbaar* bij en wordt nooit vanzelf gekozen (zie CONTRIBUTING.md).
 ### 5. De app laten weten waar de dienst staat
 
 De regel met `"standaard": true` in `aanbieders.json` (door de beheerders gezet; nu ESAPE, `https://dienst.esape.nl`) is
-de eerste keuze in de app en de console ("Wij regelen alles"), **zodra die Dienst antwoordt**. Daarvoor is geen nieuwe
+de eerste keuze in de app en de console ("Een cloud die voor je geregeld wordt"), **zodra die Dienst antwoordt**. Daarvoor is geen nieuwe
 versie van de app nodig: de app leest de lijst van GitHub (met de lijst uit de app als reserve). Antwoordt hij niet, dan
 zien nieuwe gebruikers de andere aanbieders en de routes om het zelf te regelen.
 
@@ -657,7 +657,7 @@ servers weg); een klant vraagt dat via *Hulp vragen*. Formaat van het bestand:
   {
     "id": "compleet",
     "title": "Compleet",
-    "description": "Twee servers, een witness, 100 GB opslag, domein, DNS en mail.",
+    "description": "Voor twee mensen, met 100 GB opslag. Valt er een server uit, dan neemt een andere het over.",
     "monthly": { "currency": "EUR", "value": "34.95" },
     "includes": { "dataServers": 2, "witnesses": 1, "storageGb": 100, "mail": true, "domain": true },
     "placement": [
@@ -740,6 +740,24 @@ In het beheer onder **Prijs en herziening** (`src/broker/prijs`, `web-dienst/pri
   ingangsdatum valt. Wisselt een klant voor die tijd zelf van bundel of gebruikers, dan vervalt de wijziging voor hem.
 - De voorbeeldvoorwaarden (paragraaf 3) beschrijven dit. Zonder die afspraak in de gepubliceerde tekst kan een herziening niet. Laat
   een jurist de tekst nakijken; zolang mail dicht is, is een bericht in de app misschien niet genoeg.
+
+## De weg van een klant in de app
+
+Wie zijn cloud laat regelen, ziet niets van sleutels, servers of DNS (`web-console/klant.js`). Vier stappen:
+
+1. **Je e-mailadres.** Eerst komt er een kluis op de telefoon (`POST /api/setup/klant`), dan logt de klant in met een code. Dat adres is meteen ook
+   zijn meldadres, tenzij het onder zijn eigen domein valt.
+2. **Je adres.** Een naam onder jouw zone voor gratis adressen (de app stelt een vrije naam voor), een nieuwe domeinnaam, of een die hij al heeft. De app
+   laat alleen zien wat jij kunt leveren: zonder gratis adressen en zonder Openprovider (`domeinen: false` in `GET /v1/info`) blijft alleen de eigen
+   domeinnaam over, en die moet de klant zelf instellen. Bij *Klaar voor klanten* staat dan een waarschuwing.
+3. **Je pakket**, met wat hij op de wachtlijst koos al ingevuld, en betalen met iDEAL.
+4. **Je cloud.** Na het betalen bewaart hij zijn herstelsleutel, en daarna start de cloud zonder dat hij nog iets doet. Gaat de app onderweg dicht, dan
+   gaat hij verder waar hij was. Sluit hij hem tijdens het starten, dan komt er geen tweede server (`console.startPoging`).
+
+Wie zo'n cloud huurt, krijgt een eenvoudig overzicht (`web-console/huur.js`): openen, abonnement, hulp en inloggen op de computer. Servers en back-ups
+staan bij elkaar onder *Techniek*. Wijst een eigen domeinnaam nog niet naar de Dienst, dan staan daar de twee nameservers met uitleg.
+
+De link in een uitnodiging (`/uitnodiging/<code>`) opent een pagina die zegt hoe je de app installeert en daarna bij deze aanbieder begint.
 
 ## Wat er gebeurt na betaling
 
@@ -1075,7 +1093,7 @@ als Mollie of Scaleway een fout gaf).
 | `PUT /v1/admin/brand/logo` `{dataUrl}` of `{type, data(base64)}` · `DELETE …/logo` | brand | PNG of SVG, hooguit 200 KB; SVG zonder scripts of externe verwijzingen |
 | `GET /v1/admin/invites` · `POST /v1/admin/invites {label?, bundle?, maxUses?, expiresAt?}` · `DELETE /v1/admin/invites/:code` | invites | Uitnodigingscodes (8 tekens, getoond als `ABCD-EFGH`) |
 | `GET /v1/admin/wachtlijst?stand=wacht\|toegelaten\|afgewezen&q=` · `GET …/:id` | invites | De wachtlijst met aantallen en instellingen; één inschrijving met het bericht dat erbij hoort |
-| `POST /v1/admin/wachtlijst {naam, email, hoe?, taal?}` · `POST …/toelaten {ids}` of `{eerste: n}` · `POST …/:id/afwijzen` · `…/terug` · `POST …/:id/bericht {zelf?}` · `DELETE …/:id` | invites | Toevoegen, toelaten, afwijzen, terugzetten, bericht mailen (of met `zelf` noteren dat je het zelf stuurde), wissen |
+| `POST /v1/admin/wachtlijst {naam, email, hoe?, taal?, toelaten?}` · `POST …/toelaten {ids}` of `{eerste: n}` · `POST …/:id/afwijzen` · `…/terug` · `POST …/:id/bericht {zelf?}` · `DELETE …/:id` | invites | Toevoegen (met `toelaten` meteen aan de beurt), toelaten, afwijzen, terugzetten, bericht mailen (of met `zelf` noteren dat je het zelf stuurde), wissen |
 | `PUT /v1/admin/wachtlijst/instelling {open?, mail?, maanden?}` | staff | Inschrijven openzetten, zelf mailen, bewaartijd |
 | `GET /v1/admin/tickets?status=active\|open\|answered\|closed\|all&q=` · `GET /v1/admin/tickets/:id` | tickets | Hulpvragen |
 | `POST /v1/admin/tickets/:id/messages {message, close?}` · `…/close` · `…/reopen` | tickets | Antwoorden (klant krijgt een mail), sluiten, heropenen |
@@ -1338,8 +1356,8 @@ zich erop aan. Klaarzetten doet de klant altijd zelf in de app: alleen hij heeft
 1. **Inschrijven openzetten** (Wachtlijst, *Instellingen van de wachtlijst*, alleen de eigenaar). Dat kan pas als je bedrijfsnaam, een
    e-mailadres voor vragen en een gepubliceerde privacyverklaring er staan. Gebruik je de tekst van de Dienst, dan moet de wachtlijst erin
    staan; het voorbeeld heeft die alinea. Inschrijven kan al terwijl bestellen dicht is.
-2. **Toelaten**: één persoon, of *De eersten toelaten* voor wie het langst wacht. Afwijzen, terugzetten, wissen en iemand met de hand
-   toevoegen kan ook.
+2. **Toelaten**: één persoon, of *De eersten toelaten* voor wie het langst wacht. Afwijzen, terugzetten en wissen kan ook. Ken je iemand zelf, kies dan
+   *Iemand uitnodigen*: hij komt op de lijst, is meteen aan de beurt en je krijgt het bericht dat je kunt sturen.
 3. **Bestellen openen voor de wachtlijst** bij [Klaar voor klanten](#klaar-voor-klanten-het-slot-op-bestellen). Wie eerder is toegelaten, ziet
    in de app dat hij aan de beurt is en kan verder zodra dit open staat.
 4. **Bericht**: staat *De Dienst mailt zelf* aan, dan krijgt iedereen die is toegelaten vanzelf een mail zodra bestellen kan. Staat het uit
@@ -1431,7 +1449,7 @@ JSON; fouten als `{ "error": "…" }`. Inloggen met `Authorization: Bearer <toke
 |---|---|
 | `GET /v1/status` | `{version, uptime, lastBackupAt, backup, closing}`; zie *Back-up van de Dienst* |
 | `POST /v1/status/instellingen` | `{at, env}` met `Authorization: Beheer …`; zie *Instellingen wijzigen zonder nieuwe server* |
-| `GET /v1/info` | Naam, bundels (met `includes.users` en `extraUserMonthly`), links naar voorwaarden en privacy, `brand`, `freeZone` (zone voor gratis adressen: van de adressendienst of `BROKER_FREE_ZONE`; `null` = uit), `bestellen` en `wie` (zie *Klaar voor klanten*), `wachtlijst` (de link als inschrijven open is, anders `null`) |
+| `GET /v1/info` | Naam, bundels (met `includes.users` en `extraUserMonthly`), links naar voorwaarden en privacy, `brand`, `freeZone` (zone voor gratis adressen: van de adressendienst of `BROKER_FREE_ZONE`; `null` = uit), `domeinen` (kan deze Dienst domeinnamen registreren), `bestellen` en `wie` (zie *Klaar voor klanten*), `wachtlijst` (de link als inschrijven open is, anders `null`) |
 | `GET /wachtlijst` · `GET /wachtlijst/mijn?i=&s=` | De openbare pagina om je in te schrijven, en je eigen inschrijving met de link uit de mail (zie *Wachtlijst*) |
 | `GET /v1/bestellen` | Ingelogd → `{mag, reden, wachtlijst: {open, stand}, hoe}`: mag deze klant bestellen, en zo niet, staat hij op de wachtlijst; `hoe` is wat hij daar koos (`beheerd`, `zelf` of `null`) |
 | `POST /v1/wachtlijst` `{naam?, hoe?, voor?, bundel?, tekst?}` | Ingelogd: zet jezelf op de wachtlijst → hetzelfde als `/v1/bestellen`. 409: inschrijven is dicht |

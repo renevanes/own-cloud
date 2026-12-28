@@ -1,0 +1,21 @@
+{
+ "Vaak gaat dit vanzelf over. Duurt het langer dan een kwartier, vraag dan je aanbieder om hulp.": "This often clears up by itself. If it takes longer than fifteen minutes, ask your provider for help.",
+ "Ga op je computer naar <b>cloud.{0}</b> en vul je mailadres in: {1}. {2}Je wachtwoord staat bij <a>Wachtwoorden</a>.": "On your computer, go to <b>cloud.{0}</b> and enter your email address: {1}. {2}Your password is under <a>Passwords</a>.",
+ "Zoek bij je domeinnaam naar <b>nameservers</b>.": "Look for <b>nameservers</b> at your domain name.",
+ "Alles wordt bewaard. Daarna gaan de servers uit.": "Everything is being saved. The servers then switch off.",
+ "Log in bij het bedrijf waar je domeinnaam staat.": "Sign in at the company where your domain name is registered.",
+ "Je moet alleen je domeinnaam nog instellen.": "You only need to set up your domain name.",
+ "Vervang wat er staat door deze twee:": "Replace what is there with these two:",
+ "Al je gegevens zijn bewaard. Maak je cloud wakker om hem weer te gebruiken.": "All your data is saved. Wake up your cloud to use it again.",
+ "Back-up en versie": "Backup and version",
+ "{0} is goed ingesteld.": "{0} is set up correctly.",
+ "Dit duurt meestal 5 tot 10 minuten. Je mag de app intussen sluiten.": "This usually takes 5 to 10 minutes. You can close the app in the meantime.",
+ "Kopiëren lukt hier niet. Typ de twee namen over.": "Copying doesn't work here. Type the two names instead.",
+ "Nog één ding: stel {0} in": "One more thing: set up {0}",
+ "Tot dat gebeurd is, kun je je cloud niet openen en komt er geen mail aan.": "Until that is done, you can't open your cloud and no mail arrives.",
+ "Nog niet te zien. Dat kan een paar uur duren. Kijk later nog eens.": "Not visible yet. This can take a few hours. Check again later.",
+ "Dit houdt je aanbieder in de gaten. Je hoeft er niets mee.": "Your provider keeps an eye on this. You don't have to do anything with it.",
+ "Ik heb het gedaan": "I've done it",
+ "Kies voor inloggen met je telefoon, dan keur je het hier goed.": "Choose to sign in with your phone, and approve it here.",
+ "Je mail, agenda en foto's staan klaar.": "Your mail, calendar and photos are ready."
+}

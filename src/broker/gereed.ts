@@ -11,6 +11,7 @@ import { currentDoc, SOORTEN } from "./juridisch.js";
 import { getBrand } from "./brand.js";
 import { issueCode } from "./codes.js";
 import { vrijeDag } from "./bedenktijd.js";
+import { domeinenKan } from "./eigendom.js";
 import { geoefend } from "./incidenten.js";
 import type { DienstBackup } from "./backup.js";
 import { UserError } from "./fout.js";
@@ -65,6 +66,7 @@ const PROEF = "o.customer_id IN (SELECT c.id FROM customers c JOIN staff s ON s.
 export const PUNTEN: Punt[] = [
   { id: "klantweg", titel: "De hele weg van een klant", uitleg: "Bestel zelf een cloud met het adres waarmee je in het beheer inlogt. Betaal, wacht tot hij klaar is, zeg op en betaal terug. Doe dit eerst met proefbetalingen en daarna één keer met echt geld.",
     feiten: (ctx) => [
+      ...(ctx.cfg.adresUrl || ctx.cfg.freeZone || domeinenKan(ctx) ? [] : [{ ok: true, tekst: "Let op: je geeft nog geen adressen uit. Een klant heeft dan een eigen domeinnaam nodig en moet die zelf instellen" }]),
       { ok: echtGeld(ctx), tekst: "Mollie staat op echte betalingen" },
       { ok: telt(ctx, `SELECT COUNT(*) AS n FROM orders o JOIN steps t ON t.order_id = o.id AND t.id = 'ready' AND t.state = 'done' WHERE o.paid_at IS NOT NULL AND ${PROEF}`), tekst: "Een proefbestelling is betaald en de cloud was klaar" },
       { ok: telt(ctx, `SELECT COUNT(*) AS n FROM orders o WHERE o.paid_at IS NOT NULL AND o.status = 'cancelled' AND ${PROEF}`), tekst: "Een proefbestelling is opgezegd" },

@@ -2,7 +2,8 @@ import { test, expect, type Page } from "@playwright/test";
 import { setSetting, sha256 } from "../../src/broker/db.js";
 import { PUNTEN } from "../../src/broker/gereed.js";
 import { meet, volgLaden } from "../helpers/kaders.js";
-import { klantConsole, mollie, ZIN } from "../helpers/klantreis.js";
+import { klantConsole, mollie } from "../helpers/klantreis.js";
+import { alleenDeze, klantscherm } from "../helpers/klantscherm.js";
 import { twoDiensten } from "../helpers/two-diensten.js";
 // Van inschrijven op de site tot bestellen en betalen, op een smalle telefoon: de openbare pagina, het beheer van de aanbieder en de app van de klant.
 // Wat er achter de schermen gebeurt staat in test/wachtlijst.test.ts.
@@ -13,8 +14,7 @@ for (const [taal, locale] of [["nl", "nl-NL"], ["en", "en-GB"]] as const) test.d
   test.use({ locale });
   test(`van wachtlijst naar klant (${taal})`, async ({ page, browser }) => {
     test.setTimeout(120_000);
-    Object.assign(process.env, Object.fromEntries(["EIGEN_DESEC_URL", "EIGEN_DIENST_URL", "EIGEN_AANBIEDERS_URL", "EIGEN_GITHUB_API", "EIGEN_DOH_URLS"].map((k) => [k, "http://127.0.0.1:9"])));
-    const nl = taal === "nl", w = await twoDiensten(), { A } = w, { ctx } = A.broker, c = await klantConsole(), fout: string[] = [], echt = PUNTEN.map((p) => p.feiten);
+    const nl = taal === "nl", w = await twoDiensten(), { A } = w, { ctx } = A.broker, c = await klantConsole(), sluit = await alleenDeze(A), fout: string[] = [], echt = PUNTEN.map((p) => p.feiten);
     const kijk = async (p: Page, naam: string, lengte = 1.3) => {
       // Eerst zoals iemand het scherm ziet: meet klapt daarna alles uit.
       const hoog = await p.evaluate(() => document.documentElement.scrollHeight / innerHeight);
@@ -51,56 +51,50 @@ for (const [taal, locale] of [["nl", "nl-NL"], ["en", "en-GB"]] as const) test.d
       const url = `http://127.0.0.1:${(c.app.server.address() as { port: number }).port}`, betaal: string[] = [];
       await page.exposeFunction("geopend", (u: string) => { betaal.push(u); });
       await page.addInitScript(() => { window.open = (u) => { (window as unknown as { geopend: (u: string) => void }).geopend(String(u)); return null; }; });
-      const doe = (pad: string, data: object = {}) => page.evaluate(async ([pad, data]) => { const r = await fetch(pad as string, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(data) }); if (!r.ok) throw new Error(await r.text()); }, [pad, data] as const);
-      await page.goto(url);
-      await doe("/api/setup/create", { domain: "vanes.test", domainMode: "own", mailbox: "rene", appPassword: "mijn-cloud-wachtwoord", alertEmail: ADRES, passphrase: ZIN });
-      await doe("/api/key/later"); await doe("/api/dienst/select", { url: A.PUBLIC });
-      await page.goto("about:blank"); await page.goto(`${url}/#regelen`);
-      await expect(page.locator(".note.warn a")).toHaveAttribute("href", `${A.PUBLIC}/wachtlijst`); await kijk(page, "app-kiezen", 9);
-      const inloggen = async (adres: string) => { await page.locator("[data-inlog=adres] [name=email]").fill(adres); await page.locator("[data-inlog=adres] button").click(); await page.locator("[name=code]").fill(await w.code(A, adres)); await page.locator("[data-inlog=code] button.primary").click(); };
-      await page.locator("[data-bundle=compleet]").click(); await inloggen(ADRES);
+      const k = klantscherm(page, url, w);
+      await k.begin(async (naam) => { if (naam === "welkom") await expect(page.locator(".note.warn a")).toHaveAttribute("href", `${A.PUBLIC}/wachtlijst`); await kijk(page, `app-${naam}`, 1.4); });
+      await k.inloggen(ADRES);
       await expect(page.locator("h1")).toHaveText(nl ? "Je staat op de wachtlijst" : "You are on the waiting list"); await expect(page.locator("[name=terms]")).toHaveCount(0); await kijk(page, "app-wacht");
 
       await naar("wachtlijst"); await expect(beheer.locator(".list")).toContainText(NAAM); await kijk(beheer, "beheer-lijst");
       await beheer.locator(".list a").first().click(); await expect(beheer.locator("h1")).toHaveText(NAAM); await kijk(beheer, "beheer-persoon");
-      await beheer.locator("[data-doe=toelaten]").click(); await expect(beheer.locator("#tekst")).toHaveValue(nl ? /Je bent aan de beurt/ : /It is your turn/); await kijk(beheer, "beheer-toegelaten");
+      await beheer.locator("[data-doe=toelaten]").click(); await expect(beheer.locator("#tekst")).toHaveValue(nl ? /je bent aan de beurt/ : /it is your turn/); await kijk(beheer, "beheer-toegelaten");
       await page.locator("#wdoe").click(); await expect(page.locator("h1")).toHaveText(nl ? "Je bent aan de beurt" : "It is your turn"); await kijk(page, "app-bijna");
       await naar("gereed"); await beheer.locator("#wie select").selectOption("wachtlijst"); await kijk(beheer, "beheer-openen"); await beheer.locator("#wie button").click(); await beheer.locator("#confirmYes").click();
       await expect(beheer.locator("p.lead")).toContainText(nl ? "Wie je toelaat van de wachtlijst, kan bestellen" : "Anyone you let in from the waiting list can order");
       await naar("overzicht"); await kijk(beheer, "beheer-overzicht", 9);
 
       // Nu wel: bestellen en betalen als elke andere klant.
-      await page.locator("#wdoe").click(); await expect(page.locator("[name=terms]")).toBeVisible();
-      await page.locator("[name=dmode][value=own]").check(); await page.locator("[name=terms]").check(); await page.locator(".next button.primary").click();
-      await expect(page.locator("#betaal")).toBeVisible(); await expect.poll(() => betaal.length).toBe(1);
-      const id = (await (await page.request.get(`${url}/api/config`)).json()).dienst.orderId as string;
-      await mollie(w).rondAf(id); await expect(page.locator("#nx")).toBeVisible();
+      await page.locator("#wdoe").click(); await expect(page.locator("[name=mailbox]")).toBeVisible(); await kijk(page, "app-adres"); await k.eigenDomein("vanes.test");
+      await expect(page.locator("[name=bundel][value=compleet]")).toBeChecked(); await expect(page.locator("[name=beheerd]")).not.toBeChecked(); await kijk(page, "app-pakket");
+      const id = await k.bestel(); await expect.poll(() => betaal.length).toBe(1);
+      await mollie(w).rondAf(id); await expect(page.locator("#kNext")).toBeVisible();
       await naar("wachtlijst?stand=toegelaten"); await expect(beheer.locator(".list")).toContainText(nl ? "Klant" : "Customer"); await kijk(beheer, "beheer-klant");
+
+      // Iemand die je zelf kent: in één stap uitnodigen, en je krijgt meteen het bericht. De link daarin zegt hoe je begint.
+      await naar("wachtlijst"); await beheer.locator("#nodig").click(); await kijk(beheer, "beheer-uitnodigen"); await beheer.locator("#formDlg [name=naam]").fill("Sanne de Vries"); await beheer.locator("#formDlg [name=email]").fill("sanne@elders.test");
+      await beheer.locator("#formDlgYes").click(); await expect(beheer.locator("h1")).toHaveText("Sanne de Vries"); const bericht = await beheer.locator("#tekst").inputValue(); expect(bericht).toContain("nodigt je uit"); await kijk(beheer, "beheer-uitgenodigd");
+      await beheer.goto(bericht.match(/http\S+\/uitnodiging\/\S+/)![0]); await expect(beheer.locator("h1")).toHaveText(nl ? "Je bent uitgenodigd door Aanbieder A" : "You have been invited by Aanbieder A"); await kijk(beheer, "uitnodiging", 1.4);
       expect([...new Set(fout)]).toEqual([]);
-    } finally { PUNTEN.forEach((p, i) => { p.feiten = echt[i]; }); await c.stop(); await w.close(); }
+    } finally { PUNTEN.forEach((p, i) => { p.feiten = echt[i]; }); sluit(); await c.stop(); await w.close(); }
   });
 
   test(`in de app met één tik op de wachtlijst (${taal})`, async ({ page }) => {
     test.setTimeout(90_000);
-    Object.assign(process.env, Object.fromEntries(["EIGEN_DESEC_URL", "EIGEN_DIENST_URL", "EIGEN_AANBIEDERS_URL", "EIGEN_GITHUB_API", "EIGEN_DOH_URLS"].map((k) => [k, "http://127.0.0.1:9"])));
-    const nl = taal === "nl", w = await twoDiensten(), { A } = w, { ctx } = A.broker, c = await klantConsole(), fout: string[] = [];
+    const nl = taal === "nl", w = await twoDiensten(), { A } = w, { ctx } = A.broker, c = await klantConsole(), sluit = await alleenDeze(A), fout: string[] = [];
     try {
       Object.assign(ctx, { zonderSlot: false }); A.cfg.mollie.apiKey = "live_mollie"; A.cfg.company.name = "Testbedrijf B.V.";
       setSetting(ctx.db, "brand", { contact: { email: "hallo@dienst.test" }, privacyUrl: "https://dienst.test/privacy" }); setSetting(ctx.db, "wachtlijst", { open: true });
       await c.app.listen({ port: 0, host: "127.0.0.1" });
       const url = `http://127.0.0.1:${(c.app.server.address() as { port: number }).port}`;
-      const doe = (pad: string, data: object = {}) => page.evaluate(async ([pad, data]) => { const r = await fetch(pad as string, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(data) }); if (!r.ok) throw new Error(await r.text()); }, [pad, data] as const);
-      await page.addInitScript(volgLaden); await page.goto(url);
-      await doe("/api/setup/create", { domain: "vanes.test", domainMode: "own", mailbox: "rene", appPassword: "mijn-cloud-wachtwoord", alertEmail: ADRES, passphrase: ZIN });
-      await doe("/api/key/later"); await doe("/api/dienst/select", { url: A.PUBLIC });
-      await page.goto("about:blank"); await page.goto(`${url}/#regelen`); await page.locator("[data-bundle=compleet]").click();
-      await page.locator("[data-inlog=adres] button").click(); await page.locator("[name=code]").fill(await w.code(A, ADRES)); await page.locator("[data-inlog=code] button.primary").click();
+      const k = klantscherm(page, url, w);
+      await page.addInitScript(volgLaden); await k.begin(); await k.inloggen(ADRES);
       await expect(page.locator("#wdoe")).toHaveText(nl ? "Zet me op de wachtlijst" : "Put me on the waiting list");
       for (const x of await page.evaluate(meet) as string[]) fout.push(x);
       await expect(page.locator("[name=beheerd]")).toBeChecked(); await page.locator("#wdoe").click(); await expect(page.locator("h1")).toHaveText(nl ? "Je staat op de wachtlijst" : "You are on the waiting list");
       expect(A.broker.ctx.db.prepare("SELECT hoe FROM wachtlijst").pluck().all()).toEqual(["beheerd"]);
-      expect(ctx.db.prepare("SELECT email, via, bundel, taal FROM wachtlijst").get()).toEqual({ email: ADRES, via: "app", bundel: "compleet", taal });
+      expect(ctx.db.prepare("SELECT email, via, bundel, taal FROM wachtlijst").get()).toEqual({ email: ADRES, via: "app", bundel: null, taal });
       expect([...new Set(fout)]).toEqual([]);
-    } finally { await c.stop(); await w.close(); }
+    } finally { sluit(); await c.stop(); await w.close(); }
   });
 });
