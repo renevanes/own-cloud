@@ -102,6 +102,8 @@ test("mail vegen: archiveren en verwijderen, telkens terug te halen op dezelfde 
 test("taken en mail vegen op Vandaag en bij Taken", async ({ page, request }) => {
   await taak(request, { titel: "Planten", datum: dag(0), herhaal: "week" }); await taak(request, { titel: "Vuilnis", datum: dag(0) });
   await page.locator('[data-tab="mail"]').click(); await page.locator('[data-tab="vandaag"]').click(); const melding = page.locator("#melding"), rij = (l: string, s: string) => page.locator(`${l} li`, { hasText: s });
+  // Nu er taken zijn komt bovenaan ook het ochtendoverzicht, soms een tel later, en dat schuift de taken omlaag.
+  await expect(page.locator('[data-blok="ochtend"]')).toBeVisible();
   await veeg(page, rij("#dagTaken", "Vuilnis"), 170); await expect(melding).toContainText("Afgevinkt."); await expect(rij("#dagTaken", "Vuilnis")).toHaveCount(0);
   await melding.getByRole("button").click(); await expect(rij("#dagTaken", "Vuilnis")).toBeVisible();
   await veeg(page, rij("#dagTaken", "Planten"), 170); await expect(melding).toContainText("Volgende keer"); await expect(rij("#dagTaken", "Planten")).toHaveCount(0);
