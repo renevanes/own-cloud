@@ -5,7 +5,7 @@ test("Andere opslag: Nextcloud koppelen, een map uitzetten en ophalen; daarna st
   const fouten: string[] = []; page.on("pageerror", (e) => fouten.push(e.message)); await request.post("/__test/reset"); const { adres } = await (await request.post("/__test/nextcloud")).json(); await page.setViewportSize({ width: 390, height: 780 });
   const foto = async (n: string) => { if (process.env.KIJK) { await page.waitForTimeout(300); await page.screenshot({ path: `${process.env.KIJK}/op-${n}.png` }); } };
   await page.goto("/#instellingen/opslagdienst"); await page.locator("#password").fill("browser-test-password"); await page.locator("#loginForm button.primary").click();
-  const scherm = page.locator('.settings-sec[data-sec="opslagdienst"]'), dlg = page.locator("#opslagdienstDlg"), kop = page.locator("#koppelDlg"), agenda = page.locator('.settings-sec[data-sec="bijhouden"]');
+  const scherm = page.locator('[data-blok="opslagdienst"]'), dlg = page.locator("#opslagdienstDlg"), kop = page.locator("#koppelDlg"), agenda = page.locator('[data-blok="bijhouden"]');
   await foto("leeg"); await scherm.locator("[data-koppel]").click(); await expect(dlg.locator("[data-dienst]")).toHaveCount(9); await expect(dlg.locator("[data-erbij]")).toHaveCount(0); await foto("diensten");
   await dlg.locator('[data-dienst="opslag-stack"]').click(); await expect(kop.locator("[name=adres]")).toHaveAttribute("placeholder", /stackstorage/); await foto("stack"); await page.keyboard.press("Escape");
   await scherm.locator("[data-koppel]").click(); await dlg.locator('[data-dienst="dav-nextcloud"]').click();

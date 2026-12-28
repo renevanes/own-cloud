@@ -156,7 +156,7 @@ export async function initPhotos() {
 
 /** De knoppen op dit scherm; app.js roept dit één keer aan. */
 export function startFotos() {
-  kiezer = maakWeergavekiezer({ knop: $("#fotoWeergave"), id: "fotoWeergaveDlg", weergaven: WEERGAVEN, meer: { href: "#instellingen/fotogedrag", tekst: "Hoe Foto's werkt" } }); kiezer.toon("maanden");
+  kiezer = maakWeergavekiezer({ knop: $("#fotoWeergave"), id: "fotoWeergaveDlg", weergaven: WEERGAVEN, meer: { href: "#instellingen/fotogedrag", tekst: "Instellingen van Foto's" } }); kiezer.toon("maanden");
   // De knoppen van het fotovenster: ook nodig als je een foto opent vanuit zoeken.
   $("#pvPrev").onclick = () => showPhoto(ph.index - 1);
   $("#pvNext").onclick = () => showPhoto(ph.index + 1);

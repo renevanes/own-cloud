@@ -59,13 +59,44 @@ test("in de app: een cloud starten en aanbieden staan achteraan, en Mijn dienst 
 
 for (const [naam, maat, knop] of [["telefoon", { width: 360, height: 740 }, "#kopTandwiel"], ["computer", { width: 1280, height: 800 }, "a.btn.tandwiel"]] as const) test(`${naam}: het tandwiel bij Mail, Agenda en Foto's`, async ({ page }) => {
   await page.setViewportSize(maat); await inloggen(page);
-  for (const [tab, titel, rij] of [["mail", "Instellingen van Mail", "Mailregels"], ["agenda", "Instellingen van Agenda", "Agenda's"], ["fotos", "Instellingen van Foto's", "Foto's zoeken op inhoud"]] as const) {
-    await naar(page, tab); await page.locator(`${knop}:visible`).click(); await expect(scherm(page).locator("h2")).toHaveText(titel); expect(await rijen(page)).toContain(rij);
+  for (const [tab, titel, rij] of [["mail", "Instellingen van Mail", "Mailregels"], ["agenda", "Instellingen van Agenda", "Agenda's"], ["fotos", "Instellingen van Foto's", "Personen"]] as const) {
+    await naar(page, tab); await page.locator(`${knop}:visible`).click(); await expect(scherm(page).locator("h2").first()).toHaveText(titel); expect(await rijen(page)).toContain(rij);
     await page.locator(naam === "telefoon" ? "#kopTerug" : "#secBack").click(); await expect(page.locator(`#tab-${tab}`)).toBeVisible();
   }
   await naar(page, "instellingen/mailkeuzes"); await scherm(page).locator("a", { hasText: "Mailregels" }).click();
   await expect(page.locator("#tab-mail")).toBeVisible(); await expect(page.locator("dialog[open]")).toBeVisible();
   await page.keyboard.press("Escape"); await naar(page, "vandaag"); if (naam === "telefoon") await expect(page.locator("#kopTandwiel")).toHaveAttribute("href", "#instellingen"); // zonder eigen instellingen: alle instellingen
+});
+
+test("telefoon: de keuzes van een app staan meteen achter het tandwiel, en hun oude adres werkt nog", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 780 }); await inloggen(page); await naar(page, "fotos"); await page.locator("#kopTandwiel").click();
+  const blok = (n: string) => scherm(page).locator("summary", { hasText: n }), personen = scherm(page).locator("a", { hasText: "Personen" });
+  await expect(blok("Weergave")).toBeVisible(); await expect(blok("Tijd van foto's")).toBeVisible(); await expect(page.locator("details.fold[open]:visible")).toHaveCount(0); await expect(personen).toBeVisible();
+  // Eén blok tegelijk, ook als ze van verschillende onderdelen zijn. Zolang er een open staat, zie je alleen de blokken.
+  await blok("Op de foto").click(); await expect(scherm(page).locator("[name=rand]")).toBeVisible(); await expect(personen).toBeHidden();
+  await blok("Foto's zoeken op inhoud").click(); await expect(scherm(page).locator("[name=rand]")).toBeHidden(); await expect(scherm(page).getByRole("button", { name: "Aanzetten" })).toBeVisible();
+  await blok("Foto's zoeken op inhoud").click(); await expect(personen).toBeVisible();
+  // "Terug naar standaard" staat er pas als er iets anders staat.
+  const standaard = scherm(page).locator("[data-standaard]"); await expect(standaard).toBeHidden(); await blok("Op de foto").click(); await scherm(page).locator("[name=rand]").selectOption("strak"); await expect(standaard).toBeVisible();
+  await standaard.click(); await expect(scherm(page).locator("[name=rand]")).toHaveValue("rond"); await expect(standaard).toBeHidden();
+  // Een oude link of een melding: hetzelfde scherm, met dat blok open. Terug gaat naar de app, niet nog eens naar dit scherm.
+  await naar(page, "instellingen/fototijd"); await expect(page.locator("#schermTitel")).toHaveText("Instellingen van Foto's"); await expect(scherm(page).locator('[data-blok="fototijd"]')).toHaveAttribute("open", "");
+  await page.locator("#kopTerug").click(); await expect(page.locator("#tab-fotos")).toBeVisible();
+});
+
+test("telefoon: Overstappen is een korte lijst; wat je bijhoudt staat op één scherm en de tegels voor mail staan er meteen", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 780 }); await inloggen(page); await naar(page, "instellingen/overstap"); const rijen = scherm(page).locator("a.meer-row");
+  await expect(rijen.first()).toBeVisible(); expect(await rijen.count()).toBeLessThanOrEqual(7);
+  await rijen.filter({ hasText: "Andere diensten bijhouden" }).click(); const blokken = scherm(page).locator("details[data-blok]"); await expect(blokken).toHaveCount(4); await expect(page.locator("details.fold[open]:visible")).toHaveCount(0);
+  // Oude adressen, ook als je er al bent: steeds alleen dat blok open.
+  for (const sec of ["opslagdienst", "googledrive", "bijhouden", "onedrive"]) {
+    await naar(page, `instellingen/${sec}`); await expect(scherm(page).locator(`[data-blok="${sec}"]`)).toHaveAttribute("open", ""); await expect(page.locator("details.fold[open]:visible")).toHaveCount(1);
+    await expect(scherm(page).locator(`[data-blok="${sec}"] [data-koppel]`)).toBeVisible();
+  }
+  // Hoelang de cloud ook over zijn antwoord doet: de tegels staan er, dus de regels eronder springen niet weg onder je vinger.
+  let door = () => {}; const wacht = new Promise<void>((r) => { door = r; }); await page.route("**/api/mail-start", async (r) => { await wacht; await r.continue(); });
+  await naar(page, "instellingen/mailover"); await expect(scherm(page).locator(".start-tegel")).toHaveCount(6); await expect(scherm(page).locator("a.meer-row", { hasText: "Gmail koppelen" })).toBeVisible();
+  door(); await scherm(page).locator("[data-doel=meer]").click(); await expect(page.locator("#mailstartDlg")).toBeVisible();
 });
 
 test("wat moet er nog: één regel op Vandaag, één lijst, en wat je niet wilt haal je eraf", async ({ page }) => {

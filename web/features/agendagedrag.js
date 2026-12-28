@@ -8,7 +8,7 @@ const STANDAARD = { duur: "60", herinnering: "geen", weergave: "laatst", begin: 
 
 /** Hoe Agenda werkt: wat er in een nieuwe afspraak staat en wat je in de agenda ziet, door iedereen zelf te kiezen. */
 function createAgendagedrag({ api, esc, me, section, agenda }) {
-  const root = section("agendagedrag", "Hoe Agenda werkt"), fold = { open: "Nieuwe afspraak" };
+  const root = section("agendagedrag", "Hoe Agenda werkt"), fold = {};
   const start = () => zetDuur(Number(alles().duur));
   function teken(tekst) {
     root.innerHTML = `<header class="sec-head"><h2>Hoe Agenda werkt</h2><p class="muted">Zo werkt Agenda voor jou, op al je apparaten.</p></header><p class="form-msg ok" role="status" data-nofold>${esc(tekst)}</p>

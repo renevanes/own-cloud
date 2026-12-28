@@ -25,11 +25,11 @@ test("bestanden: lijst, compact, tegels en details, elk soort herkenbaar", async
   const tint = (n: string) => rij(n).locator(".tegel").evaluate((el) => getComputedStyle(el).backgroundColor); expect(new Set([await tint("Jaarverslag"), await tint("begroting"), await tint("Zomer")]).size).toBe(3);
   await past(page, "lijst");
   for (const [naam, vorm] of [["Compact", "compact"], ["Tegels", "tegels"], ["Details", "details"]] as const) { await kies(page, "#filesWeergave", naam); await expect(lijst).toHaveAttribute("data-aanzicht", vorm); await expect(page.locator("#filesWeergave")).toHaveAttribute("aria-label", new RegExp(naam)); await past(page, vorm); }
-  // Dit toestel onthoudt het; een vaste keuze bij Hoe Bestanden werkt gaat voor en geldt meteen.
+  // Dit toestel onthoudt het; een vaste keuze achter het tandwiel gaat voor en geldt meteen.
   await page.reload(); await expect(lijst).toHaveAttribute("data-aanzicht", "details"); expect((await namen())[0]).toBe("Zomer");
-  await page.locator("#kopTandwiel").click(); await page.locator(".settings-sec:not([hidden]) a[href='#instellingen/bestandengedrag']").click();
+  await page.locator("#kopTandwiel").click(); await page.locator("[data-sec=bestandengedrag] summary", { hasText: "Weergave" }).click();
   const veld = (n: string) => page.locator(`[data-sec=bestandengedrag] [name=${n}]`), klaar = page.locator("[data-sec=bestandengedrag] [role=status]"); await veld("weergave").selectOption("tegels"); await expect(klaar).toHaveText("Opgeslagen.");
-  await page.locator("[data-sec=bestandengedrag] summary", { hasText: "Volgorde" }).click(); await veld("mappen").selectOption("tussen"); await expect(klaar).toHaveText("Opgeslagen."); await past(page, "Hoe Bestanden werkt");
+  await page.locator("[data-sec=bestandengedrag] summary", { hasText: "Volgorde" }).click(); await veld("mappen").selectOption("tussen"); await expect(klaar).toHaveText("Opgeslagen."); await past(page, "Instellingen van Bestanden");
   await naar(page, "bestanden"); await expect(lijst).toHaveAttribute("data-aanzicht", "tegels"); await expect.poll(async () => (await namen()).at(-1)).toBe("Zomer");
   // Op een groot scherm sorteer je bij Details met de koppen.
   await page.setViewportSize({ width: 1200, height: 800 }); await page.reload(); await kies(page, "#filesWeergave", "Details"); const kop = (n: string) => lijst.locator(".kolom-kop").getByRole("button", { name: n });
@@ -69,5 +69,5 @@ test("foto's: van groot tot jaren en hele foto's, met koppen die blijven staan",
   await page.request.put("/api/settings/fotogedrag", { headers: auth, data: { weergave: "groot", opfoto: "datum", kopjes: "geen", rand: "strak" } }); await page.reload(); await expect(stukken.first().locator(".ph-tekst")).toHaveText("12 jun 2026"); expect(await koppen()).toEqual([]); await expect(raster).toHaveAttribute("data-aanzicht", "groot"); await past(page, "met datum");
   // Een gekozen filter staat vooraan, anders zie je op de telefoon niet waarom er zo weinig staat.
   await page.locator("#photoFilter").selectOption("favorites"); await expect(raster).toContainText("Nog geen foto's"); await expect(page.locator("#photoFilter")).toBeInViewport({ ratio: 1 });
-  await naar(page, "instellingen/fotogedrag"); await expect(page.locator("[data-sec=fotogedrag] [name=opfoto]")).toHaveValue("datum"); await past(page, "Hoe Foto's werkt");
+  await naar(page, "instellingen/fotogedrag"); await expect(page.locator("[data-sec=fotogedrag] [name=opfoto]")).toHaveValue("datum"); await past(page, "Instellingen van Foto's");
 });

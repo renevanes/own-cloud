@@ -31,7 +31,7 @@ export function createTaken({ api, esc, me, changed, gezin, omgevingen, verplaat
   const beeld = weergaveVan({ id: () => `taken-${kies.value || "alles"}`, weergaven: WEERGAVEN, standaard: "datum", vast: () => gedrag().weergave() });
   /** Afgevinkt is altijd een lijst, en binnen één lijst valt er niets per lijst te verdelen. */
   const vorm = () => (kies.value === "klaar" ? "datum" : beeld.nu() === "lijst" && inList() !== null ? "datum" : beeld.nu());
-  const kiezer = maakWeergavekiezer({ knop: $("#taskWeergave"), id: "taskWeergaveDlg", weergaven: WEERGAVEN, meer: { href: "#instellingen/takengedrag", tekst: "Hoe Taken werkt" } });
+  const kiezer = maakWeergavekiezer({ knop: $("#taskWeergave"), id: "taskWeergaveDlg", weergaven: WEERGAVEN, meer: { href: "#instellingen/takengedrag", tekst: "Instellingen van Taken" } });
   const bord = createBord({ esc, vak: $("#taskBord"), open: (t) => edit(t) }), borden = maakBorden({ api, esc, melding, check: (t) => check(t), klaar: () => after(), herlaad: () => load(), stip: (t) => (inList() === null ? omgevingen().stip("takenlijst", t.lijst) : ""), lijstNaam: (t) => (inList() === null ? naamVan(t) : "") });
   /** Met wie je deze lijst deelt en wie dus een taak kan doen; alleen jij = niets te verdelen. */
   const mensen = (id) => { const m = st.lists.find((l) => l.id === (id ?? null))?.mensen ?? []; return m.length > 1 ? m : []; };

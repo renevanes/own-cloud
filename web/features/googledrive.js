@@ -1,3 +1,4 @@
+import { blokStand } from "/shared/binnen.js";
 import { icoon } from "/shared/iconen.js";
 import { bytes, tijd } from "/shared/weergave.js";
 import { melding } from "./melding.js";
@@ -76,6 +77,7 @@ export function createBijhouden(D, { api, esc, section, metTerugknop, houdBij },
     root.innerHTML = `<header class="sec-head"><h2>${esc(D.titel)}</h2><p class="muted">${esc(D.uitleg)}</p></header>
       ${data.reden ? `<p class="note">${esc(data.reden)}</p>` : ""}${data.bronnen.map(kaart).join("")}
       <div class="row-actions"><button type="button" class="${data.bronnen.length ? "ghost" : "primary"}" data-koppel ${data.reden ? "disabled" : ""}>${data.bronnen.length ? "Nog een account koppelen" : D.koppel}</button></div>`;
+    blokStand(root, data.bronnen.length ? "Gekoppeld" : "");
   }
   async function laad() {
     data = await api(`/api/gdrive?dienst=${D.dienst}`); const nu = JSON.stringify({ ...data, vrij: Math.round(data.vrij / 1e8) });

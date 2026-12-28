@@ -11,6 +11,8 @@
  *   kaart hier begint een nieuw blokje regels
  *   deel  welk uitklapblok bij Telefoon open gaat. Achter elk tandwiel heet die regel "Op je telefoon" (test/cloudoftelefoon.test.ts)
  *   ook   dit scherm heeft zijn vaste plek ergens anders; dit is een tweede weg erheen
+ *   binnen  geen regel maar meteen op dit scherm zelf, bovenaan: "koppen" = elk kopje van dat scherm is een blok, "blok" = het hele scherm is één blok met deze naam, "heel" = het staat er gewoon.
+ *         Zijn eigen adres blijft werken (shared/binnen.js). Neem dit voor een scherm met een paar keuzes of één knop
  */
 export const MENU = {
   begin: { naam: "Instellingen", regels: [
@@ -89,14 +91,20 @@ export const MENU = {
     { sec: "overgezet", naam: "Wat is overgezet", sub: "Je mail en bestanden van je oude werkplek", icoon: "goed", als: ["overgezet"] },
     { sec: "bedrijfover", naam: "Een bedrijf overzetten", sub: "Iedereen in één keer uit Microsoft 365", icoon: "bedrijf", als: ["eigenaar"] },
     { sec: "importeren", naam: "Importeren", sub: "Alles van Google, of je foto's uit iCloud", icoon: "ophalen" },
-    { sec: "bijhouden", naam: "Agenda en contacten bijhouden", sub: "Van Google, iCloud, Nextcloud en meer", icoon: "agenda" },
-    { sec: "googledrive", naam: "Google Drive bijhouden", sub: "Nieuwe bestanden komen vanzelf mee", icoon: "herhaal" },
-    { sec: "onedrive", naam: "OneDrive bijhouden", sub: "Van je werk of van jezelf", icoon: "wolk" },
-    { sec: "opslagdienst", naam: "Andere opslag bijhouden", sub: "Dropbox, Nextcloud, STACK en meer", icoon: "server" },
-    { sec: "mailstart", naam: "Mail starten of verhuizen", sub: "Nieuw adres, of je oude mail erbij", icoon: "verhuis" },
-    { sec: "gmail", naam: "Gmail koppelen", icoon: "stekker", als: ["eigenaar"] },
-    { sec: "mailkopie", naam: "Andere mail kopiëren", sub: "Microsoft, iCloud, KPN, Ziggo en meer", icoon: "kopieer", als: ["eigenaar"] },
+    { sec: "blijftbij", naam: "Andere diensten bijhouden", sub: "Google Drive, OneDrive, agenda's en meer", icoon: "herhaal" },
+    { sec: "mailover", naam: "Mail starten of verhuizen", sub: "Nieuw adres, of je oude mail erbij", icoon: "verhuis" },
     { doe: "google", naam: "Google Foto's vanaf je telefoon", sub: "Uit een export van Google", icoon: "foto", als: ["app"] },
+  ] },
+  blijftbij: { naam: "Andere diensten bijhouden", onder: "overstap", uitleg: "Wat daar verandert, komt vanzelf hierheen.", regels: [
+    { sec: "bijhouden", naam: "Agenda, contacten en taken", sub: "Van Google, iCloud, Nextcloud en meer", icoon: "agenda", binnen: "blok" },
+    { sec: "googledrive", naam: "Google Drive", sub: "Nieuwe bestanden komen vanzelf mee", icoon: "herhaal", binnen: "blok" },
+    { sec: "onedrive", naam: "OneDrive", sub: "Van je werk of van jezelf", icoon: "wolk", binnen: "blok" },
+    { sec: "opslagdienst", naam: "Andere opslag", sub: "Dropbox, Nextcloud, STACK en meer", icoon: "server", binnen: "blok" },
+  ] },
+  mailover: { naam: "Mail starten of verhuizen", onder: "overstap", regels: [
+    { sec: "mailstart", naam: "Mail starten of verhuizen", sub: "Nieuw adres, of je oude mail erbij", icoon: "verhuis", binnen: "heel" },
+    { sec: "gmail", naam: "Gmail koppelen", sub: "Ook je Google-agenda", icoon: "stekker", als: ["eigenaar"] },
+    { sec: "mailkopie", naam: "Andere mail kopiëren", sub: "Microsoft, iCloud, KPN, Ziggo en meer", icoon: "kopieer", als: ["eigenaar"] },
   ] },
   mijncloud: { naam: "Mijn cloud", onder: "begin", als: ["eigenaar"], stand: true, voet: { sec: "nieuw", naam: "Nog een cloud, of zelf aanbieder worden" }, regels: [
     { sec: "kosten", naam: "Kosten", sub: "Wat je cloud kost, met een budget", icoon: "kosten" },
@@ -177,19 +185,17 @@ export const MENU = {
     { sec: "nieuw", naam: "Zelf een cloud starten", sub: "Los van deze cloud", icoon: "wolk", als: ["lid"], ook: true },
   ] },
   mailkeuzes: { naam: "Instellingen van Mail", tab: "mail", regels: [
-    { sec: "mailgedrag", naam: "Hoe Mail werkt", sub: "Openen, vegen, beantwoorden en versturen", icoon: "instellingen" },
+    { sec: "mailgedrag", naam: "Hoe Mail werkt", sub: "Openen, vegen, beantwoorden en versturen", icoon: "instellingen", binnen: "koppen" },
     { sec: "mailgemak", naam: "Handtekening en afwezigheid", icoon: "schrijf" },
-    { sec: "postvakken", naam: "Postvakken", sub: "Extra adressen, ook samen te gebruiken", icoon: "mail" },
+    { sec: "postvakken", naam: "Postvakken", sub: "Extra adressen, en oude mail erbij", icoon: "mail" },
     { sec: "mailprogramma", naam: "Mailprogramma's", sub: "Outlook, Thunderbird en Apple Mail", icoon: "computer" },
-    { sec: "namens", naam: "Namens een ander mailen", sub: "Iemand je mail laten doen, of andersom", icoon: "persoon-erbij", ook: true },
     { naar: "mail", klik: "[data-kind=rules]", naam: "Mailregels", sub: "Nieuwe mail vanzelf sorteren", icoon: "regels" },
     { naar: "mail", klik: "[data-kind=nieuws]", naam: "Nieuwsbrieven", sub: "Afmelden en afzenders blokkeren", icoon: "verboden" },
     { naar: "mail", klik: "[data-kind=wegwerp]", naam: "Wegwerpadressen", sub: "Een eigen adres per winkel of site", icoon: "label" },
-    { sec: "mailstart", naam: "Oude mail ophalen", sub: "Van je vorige mailadres", icoon: "ophalen", ook: true },
     { doe: "gmail", naam: "Gmail op deze telefoon", sub: "Los van je cloud, ook zonder internet", icoon: "telefoon", als: ["app"] },
   ] },
   agendakeuzes: { naam: "Instellingen van Agenda", tab: "agenda", regels: [
-    { sec: "agendagedrag", naam: "Hoe Agenda werkt", sub: "Duur, herinnering en wat je ziet", icoon: "instellingen" },
+    { sec: "agendagedrag", naam: "Hoe Agenda werkt", sub: "Duur, herinnering en wat je ziet", icoon: "instellingen", binnen: "koppen" },
     { sec: "telefoon", deel: "Agenda", naam: "Op je telefoon", sub: "Ophalen, en in je agenda-app", icoon: "telefoon", ook: true },
     { naar: "agenda", klik: "#calList", naam: "Agenda's", sub: "Delen, volgen en je boekingspagina", icoon: "agenda" },
     { sec: "namens", naam: "Iemand je agenda laten bijhouden", icoon: "persoon-erbij", ook: true },
@@ -197,32 +203,32 @@ export const MENU = {
     { sec: "weergave", naam: "Klok en eerste dag van de week", icoon: "klok", ook: true },
   ] },
   contactkeuzes: { naam: "Instellingen van Contacten", tab: "contacten", regels: [
-    { sec: "contactgedrag", naam: "Hoe Contacten werkt", sub: "Volgorde, letters en wat je ziet", icoon: "instellingen" },
+    { sec: "contactgedrag", naam: "Hoe Contacten werkt", sub: "Volgorde, letters en wat je ziet", icoon: "instellingen", binnen: "koppen" },
     { sec: "telefoon", deel: "Contacten", naam: "Op je telefoon", sub: "Ophalen, en in je contacten-app", icoon: "telefoon", ook: true },
     { sec: "bijhouden", naam: "Contacten van Google en andere diensten", sub: "Nieuwe komen vanzelf mee", icoon: "ververs", ook: true },
   ] },
   fotokeuzes: { naam: "Instellingen van Foto's", tab: "fotos", regels: [
-    { sec: "fotogedrag", naam: "Hoe Foto's werkt", sub: "Weergave, kopjes en wat erop staat", icoon: "instellingen" },
+    { sec: "fotogedrag", naam: "Hoe Foto's werkt", sub: "Weergave, kopjes en wat erop staat", icoon: "instellingen", binnen: "koppen" },
     { sec: "telefoon", deel: "Foto's en video's", naam: "Op je telefoon", sub: "Vanzelf in je cloud, en ruimte vrijmaken", icoon: "telefoon", ook: true },
-    { sec: "fotozoeken", naam: "Foto's zoeken op inhoud", sub: "Zoeken op wat je op een foto ziet", icoon: "zoek" },
-    { sec: "fototijd", naam: "Tijd van foto's", sub: "Hoe je cloud weet hoe laat het was", icoon: "klok" },
+    { sec: "fotozoeken", naam: "Foto's zoeken op inhoud", sub: "Zoeken op wat je op een foto ziet", icoon: "zoek", binnen: "blok" },
+    { sec: "fototijd", naam: "Tijd van foto's", sub: "Hoe je cloud weet hoe laat het was", icoon: "klok", binnen: "blok" },
     { naar: "fotos", klik: "#facesButton", naam: "Personen", sub: "Gezichten herkennen", icoon: "personen" },
   ] },
   bestandkeuzes: { naam: "Instellingen van Bestanden", tab: "bestanden", regels: [
-    { sec: "bestandengedrag", naam: "Hoe Bestanden werkt", sub: "Weergave, volgorde en voorbeelden", icoon: "instellingen" },
+    { sec: "bestandengedrag", naam: "Hoe Bestanden werkt", sub: "Weergave, volgorde en voorbeelden", icoon: "instellingen", binnen: "koppen" },
     { sec: "kluisgedrag", naam: "Bestanden en Kluis", sub: "Wat op slot hoort en wat niet", icoon: "slot" },
     { sec: "opslaggebruik", naam: "Opslag", sub: "Waar de ruimte aan opgaat, en opruimen", icoon: "opslag", ook: true },
     { sec: "overstap", naam: "Bestanden van een ander", sub: "Google Drive, OneDrive, Dropbox en meer", icoon: "verhuis", ook: true },
     { sec: "offline", naam: "Offline op dit apparaat", sub: "Ook zonder internet lezen", icoon: "offline", ook: true },
   ] },
   takenkeuzes: { naam: "Instellingen van Taken", tab: "taken", regels: [
-    { sec: "takengedrag", naam: "Hoe Taken werkt", sub: "Weergave, waar je begint en wat je ziet", icoon: "instellingen" },
+    { sec: "takengedrag", naam: "Hoe Taken werkt", sub: "Weergave, waar je begint en wat je ziet", icoon: "instellingen", binnen: "koppen" },
     { sec: "doen", naam: "Wat moet er nog", sub: "Alles wat openstaat in één lijst", icoon: "taken", ook: true },
     { sec: "meldingen", naam: "Meldingen", sub: "Wanneer je iets hoort", icoon: "bel", ook: true },
   ] },
   notitiekeuzes: { naam: "Instellingen van Notities", tab: "notities", regels: [
-    { sec: "notitiegedrag", naam: "Hoe Notities werkt", sub: "Weergave, volgorde en wat je ziet", icoon: "instellingen" },
-    { sec: "betekenis", naam: "Notities zoeken op betekenis", sub: "Ook als je andere woorden gebruikt", icoon: "zoek" },
+    { sec: "notitiegedrag", naam: "Hoe Notities werkt", sub: "Weergave, volgorde en wat je ziet", icoon: "instellingen", binnen: "koppen" },
+    { sec: "betekenis", naam: "Notities zoeken op betekenis", sub: "Ook als je andere woorden gebruikt", icoon: "zoek", binnen: "blok" },
     { sec: "assistent", naam: "Assistent", sub: "Welke gegevens hij mag gebruiken", icoon: "assistent", ook: true },
   ] },
 };

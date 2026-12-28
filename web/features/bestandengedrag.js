@@ -7,7 +7,7 @@ const STANDAARD = { weergave: "laatst", sorteer: "naam", mappen: "boven", voorbe
 
 /** Hoe Bestanden werkt: de weergave, de volgorde en wat je van een bestand ziet, door iedereen zelf te kiezen. */
 function createBestandengedrag({ api, esc, me, section }, delen) {
-  const root = section("bestandengedrag", "Hoe Bestanden werkt"), fold = { open: "Weergave" };
+  const root = section("bestandengedrag", "Hoe Bestanden werkt"), fold = {};
   function teken(tekst) {
     root.innerHTML = `<header class="sec-head"><h2>Hoe Bestanden werkt</h2><p class="muted">Zo zie je je bestanden, op al je apparaten.</p></header><p class="form-msg ok" role="status" data-nofold>${esc(tekst)}</p>
       <h3>Weergave</h3><div class="form">

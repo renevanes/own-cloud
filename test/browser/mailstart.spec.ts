@@ -50,7 +50,7 @@ test("naast je oude mail: adres intypen, inloggen, kiezen, en de mail verschijnt
 });
 
 test("overstappen geeft een verhuisplan dat je later weer opent", async ({ page }) => {
-  await page.goto("/#instellingen/mailstart"); const dlg = page.locator("#mailstartDlg"), sec = page.locator('.settings-sec[data-sec="mailstart"]');
+  await page.goto("/#instellingen/mailstart"); const dlg = page.locator("#mailstartDlg"), sec = page.locator('[data-blok="mailstart"]');
   await sec.locator('[data-doel="over"]').click(); await dlg.locator("[name=address]").fill("rene@kpnmail.nl"); await dlg.getByRole("button", { name: "Verder" }).click();
   await dlg.locator("[name=password]").fill("postvak-wachtwoord"); await dlg.getByRole("button", { name: "Verbinden" }).click();
   await expect(dlg.locator("[name=days][value='0']")).toBeChecked(); await dlg.getByRole("button", { name: "Begin met ophalen" }).click();

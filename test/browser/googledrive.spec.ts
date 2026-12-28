@@ -5,7 +5,7 @@ test("Google Drive bijhouden: koppelen, mappen en filters kiezen, en zien wat er
   await request.post("/__test/reset"); const { geheim } = await (await request.post("/__test/drive")).json(); await page.setViewportSize({ width: 390, height: 780 });
   const foto = async (n: string) => { if (process.env.KIJK) { await page.waitForTimeout(300); await page.screenshot({ path: `${process.env.KIJK}/gd-${n}.png` }); } };
   await page.goto("/#instellingen/googledrive"); await page.locator("#password").fill("browser-test-password"); await page.locator("#loginForm button.primary").click();
-  const scherm = page.locator('.settings-sec[data-sec="googledrive"]'), dlg = page.locator("#gdriveDlg"), kop = page.locator("#koppelDlg");
+  const scherm = page.locator('[data-blok="googledrive"]'), dlg = page.locator("#gdriveDlg"), kop = page.locator("#koppelDlg");
   await foto("leeg"); await scherm.locator("[data-koppel]").click(); await dlg.locator("[data-app]").click(); await expect(kop.locator(".howto li")).toHaveCount(5); await expect(kop.locator("[name=_gedeeld]")).toHaveCount(0); await foto("stappen");
   await kop.locator("[name=id]").fill("client-1"); await kop.locator("[name=geheim]").fill(geheim); await kop.locator("button.primary").click();
   const { url } = await (await request.post("/__test/drive-ja", { data: { adres: await kop.locator("a.google-knop").getAttribute("href") } })).json(), code = /<h2>([\d ]+)<\/h2>/.exec(await (await request.get(url)).text())![1];
@@ -28,7 +28,7 @@ test("Google Drive koppelen door mappen te delen met het leesadres, op de telefo
   await request.post("/__test/reset"); await request.post("/__test/drive"); await page.setViewportSize({ width: 390, height: 780 });
   await page.addInitScript(() => { Object.defineProperty(navigator, "clipboard", { value: { writeText: async (t: string) => { (window as unknown as { geplakt: string }).geplakt = t; } } }); });
   await page.goto("/#instellingen/googledrive"); await page.locator("#password").fill("browser-test-password"); await page.locator("#loginForm button.primary").click();
-  const scherm = page.locator('.settings-sec[data-sec="googledrive"]'), dlg = page.locator("#gdriveDlg"), foto = async (n: string) => { if (process.env.KIJK) { await page.waitForTimeout(300); await page.screenshot({ path: `${process.env.KIJK}/gs-${n}.png` }); } };
+  const scherm = page.locator('[data-blok="googledrive"]'), dlg = page.locator("#gdriveDlg"), foto = async (n: string) => { if (process.env.KIJK) { await page.waitForTimeout(300); await page.screenshot({ path: `${process.env.KIJK}/gs-${n}.png` }); } };
   await scherm.locator("[data-koppel]").click(); await expect(dlg.locator(".howto li")).toHaveCount(4); await foto("maken"); await dlg.locator("[name=wie]").fill("ik@voorbeeld.test");
   await dlg.locator("[name=bestand]").setInputFiles({ name: "iets.json", mimeType: "application/json", buffer: Buffer.from("geen json") }); await dlg.locator("button.primary").click(); await expect(dlg.locator(".error")).toContainText("geen sleutelbestand");
   const { sleutel } = await (await request.post("/__test/drive-deel", { data: { id: "brief" } })).json();

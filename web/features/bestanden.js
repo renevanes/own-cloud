@@ -304,7 +304,7 @@ export function createBestanden({ api, esc, me, offline, mailen, akkoord, bijlag
 
   // ───────── Knoppen ─────────
 
-  const kiezer = maakWeergavekiezer({ knop: $("#filesWeergave"), id: "filesWeergaveDlg", weergaven: WEERGAVEN, meer: { href: "#instellingen/bestandengedrag", tekst: "Hoe Bestanden werkt" } });
+  const kiezer = maakWeergavekiezer({ knop: $("#filesWeergave"), id: "filesWeergaveDlg", weergaven: WEERGAVEN, meer: { href: "#instellingen/bestandengedrag", tekst: "Instellingen van Bestanden" } });
   $("#filesWeergave").onclick = () => kiezer.kies(beeld.nu(), (w) => { beeld.kies(w); st.page = 0; load(); });
   /** Je volgorde van Hoe Bestanden werkt, tot je op het scherm zelf iets anders kiest. */
   let volgorde = null; const zetVolgorde = () => { const s = gedrag().alles().sorteer; if (s !== volgorde) $("#filesSort").value = volgorde = s; };

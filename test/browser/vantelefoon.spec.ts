@@ -45,7 +45,7 @@ test("in de app: geen knoppen cloud of telefoon meer, één regel wijst de weg e
 test("in de app: achter elk tandwiel staat je telefoon op dezelfde plek, en vandaar kom je bij de telefoon zelf", async ({ page }) => {
   await alsApp(page); await inloggen(page); const scherm = page.locator(".settings-sec:not([hidden])");
   for (const [tab, blok, adres] of [["agenda", "Agenda", "#agenda"], ["fotos", "Foto's en video's", "#fotos"], ["contacten", "Contacten", ""]] as const) {
-    await naar(page, tab); await page.locator("#kopTandwiel").click(); await expect(scherm.locator(".meer-group > li").nth(1)).toContainText("Op je telefoon"); await scherm.locator("a", { hasText: "Op je telefoon" }).click();
+    await naar(page, tab); await page.locator("#kopTandwiel").click(); await expect(scherm.locator(".meer-group > li").first()).toContainText("Op je telefoon"); await scherm.locator("a", { hasText: "Op je telefoon" }).click();
     const open = page.locator("#phoneApp details[open]"); await expect(open.locator("summary")).toContainText(blok); await beeld(page, `blok-${tab}`);
     if (adres) { await open.locator("[data-hier]").click(); expect(await page.evaluate(() => (window as any).geopend.at(-1))).toBe(adres); }
   }
