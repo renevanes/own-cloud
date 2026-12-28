@@ -16,6 +16,7 @@ import path from "node:path";
 import type Database from "better-sqlite3";
 import { noteer } from "../centraallog/vang.js";
 import { adem, zwaar } from "../druk.js";
+import { rustigWeg } from "../schijfbeurten.js";
 import { testApart, type Gelezen, type Voortgang } from "./backuptestdraad.js";
 import { ruimTussenstand, tussenstandVan } from "./backuptesttussenstand.js";
 import { lastSeq } from "./changelog.js";
@@ -135,5 +136,5 @@ async function testOpslag(svc: ClusterService, st: ObjectStore, opdracht: string
   } catch (e) {
     if (e instanceof Afgebroken || stop()) throw new Afgebroken();
     return { store: st.name, ok: false, detail: (e as Error).message, durationMs: Date.now() - t0 };
-  } finally { fs.rmSync(tmp, { recursive: true, force: true }); }
+  } finally { await rustigWeg(tmp); }
 }
