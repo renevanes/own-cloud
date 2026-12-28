@@ -67,7 +67,7 @@ function maak({ api, esc, section, houdBij }, delen) {
       : s.om === null ? "Je cloud wacht tot jij hem installeert." : s.om - Date.now() > 10 * MINUUT ? `Komt vanzelf, ${esc(moment(s.om))}.` : "Komt vanzelf, binnen een paar minuten.";
     return status("warn", `Versie ${esc(s.komt ?? s.klaar)} staat klaar`, `${wanneer} Nu draait versie ${esc(d.versie)}.`);
   }
-  const knoppen = () => `<div class="row vg-knoppen">${d.straks.klaar || d.straks.mislukt ? `<button type="button" class="primary" data-nu ${bezig ? "disabled" : ""}>${d.straks.mislukt ? "Opnieuw proberen" : "Nu bijwerken"}</button>` : `<button type="button" class="ghost" data-kijk ${bezig ? "disabled" : ""}>Zoeken naar nieuwe versie</button>`}<button type="button" class="ghost" data-wanneer>Wanneer bijwerken</button></div>`;
+  const knoppen = () => `<div class="row vg-knoppen">${d.straks.klaar || d.straks.mislukt ? `<button type="button" class="primary" data-nu ${bezig ? "disabled" : ""}>${d.straks.mislukt ? "Opnieuw proberen" : "Nu bijwerken"}</button>` : `<button type="button" class="ghost" data-kijk ${bezig ? "disabled" : ""}>Zoeken naar nieuwe versie</button>`}<button type="button" class="ghost" data-wanneer>Wanneer bijwerken</button>${d.straks.mislukt ? `<button type="button" class="ghost" data-probleem>Probleem kopiëren</button>` : ""}</div>`;
 
   // ───────── Eerdere updates ─────────
   const chip = (ok) => (ok ? `<span class="sv-merk goed">Gelukt</span>` : `<span class="sv-merk slecht">Gestopt</span>`);

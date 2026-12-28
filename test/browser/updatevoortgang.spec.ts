@@ -67,7 +67,7 @@ test("er staat een versie klaar, of het lukte niet: een knop, en daarna zie je h
   await expect(root.locator(".meer-status.warn")).toContainText("Versie 1.264 staat klaar"); await expect(root).toContainText("Komt vanzelf, binnen een paar minuten. Nu draait versie 1.263."); await shot(page, "staat-klaar");
   await root.getByRole("button", { name: "Nu bijwerken" }).click(); await expect(root.locator(".vg-kop")).toBeVisible(); expect(gevraagd).toEqual({ now: true });
   stand.loopt = null; stand.straks = { ...RUST, klaar: "1.264", mislukt: { versie: "1.264", fout: "duurde te lang" } }; await page.reload();
-  await expect(root.locator(".meer-status.fail")).toContainText("Je cloud werkt gewoon door op versie 1.263. Melding: duurde te lang"); await expect(root.getByRole("button", { name: "Opnieuw proberen" })).toBeVisible();
+  await expect(root.locator(".meer-status.fail")).toContainText("Je cloud werkt gewoon door op versie 1.263. Melding: duurde te lang"); await expect(root.getByRole("button", { name: "Opnieuw proberen" })).toBeVisible(); await expect(root.getByRole("button", { name: "Probleem kopiëren" })).toBeVisible(); expect(await schermen(page)).toBeLessThanOrEqual(1.3);
   await page.unroute("**/api/cluster/voortgang*"); await page.reload(); await expect(root).toContainText("Deze cloud draait op één losse server.");
 });
 
