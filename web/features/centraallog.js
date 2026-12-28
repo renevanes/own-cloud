@@ -58,7 +58,7 @@ function maak({ api, esc, section, houdBij }) {
       <li>Techniek is voor wie het precies wil weten. In de lijst met alles staan daarvan alleen de waarschuwingen en fouten.</li>
       <li>Wie wat deed, staat in het <a href="#instellingen/logboek">logboek van de cloud</a>.</li></ul>`;
   }
-  const mis = (err) => { if (!d) vak.stand.innerHTML = ""; vak.lijst.innerHTML = `<p class="error">${esc(err.message)}</p>`; };
+  const mis = (err) => { if (!d) vak.stand.innerHTML = ""; vak.lijst.innerHTML = `<p class="error" role="alert">${esc(err.message)}</p>`; };
 
   /** Het begin van de lijst; wat je al verder terug had opgevraagd blijft staan. `anders`: een andere keuze, dus opnieuw beginnen. */
   async function haal(anders) {

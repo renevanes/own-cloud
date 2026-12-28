@@ -1,4 +1,5 @@
 /* Eigen Cloud Dienst — beheer voor de aanbieder. Zelfde beeldtaal als de beheerconsole (web-console/console.css). */
+:where(a[href], button, summary) { min-height: 24px; } /* minstens zo hoog, anders raak je hem met je vinger niet */
 [hidden] { display: none !important; }
 body { min-height: 100vh; }
 a { color: var(--accent); }
@@ -92,6 +93,11 @@ a.card:hover { border-color: var(--accent); }
 .list .title { font-weight: 600; overflow-wrap: anywhere; }
 .list .sub { color: var(--muted); font-size: 14px; grid-column: 1; overflow-wrap: anywhere; }
 .list .end { grid-column: 2; grid-row: 1 / span 2; text-align: right; display: grid; gap: 4px; justify-items: end; }
+/* Een keuze en knoppen naast een naam: op een smal scherm eronder, anders blijft er niets over voor de naam. */
+@media (max-width: 640px) {
+  .list > li > .item:has(> .end :is(select, .btn + .btn)) { grid-template-columns: minmax(0, 1fr); }
+  .list > li > .item > .end:has(select, .btn + .btn) { grid-column: 1; grid-row: auto; justify-items: start; margin-top: 4px; text-align: left; }
+}
 .empty { color: var(--muted); padding: 18px 4px; }
 .chip { display: inline-block; padding: 1px 10px; border-radius: 999px; font-size: 13px; font-weight: 600; background: var(--sunk); color: var(--text); white-space: nowrap; }
 .chip.ok { background: var(--accent-soft); }

@@ -31,7 +31,7 @@ function createMensenveel({ api, esc }) {
   }
   function nakijken({ rijen, fout }) {
     const mis = rijen.filter((r) => r.fout), goed = !mis.length && !fout, eerst = [...mis, ...rijen.filter((r) => !r.fout)];
-    dialog.innerHTML = `${kop}<p>${goed ? (rijen.length === 1 ? "1 persoon staat klaar." : `${rijen.length} mensen staan klaar.`) : mis.length ? (mis.length === 1 ? "1 regel klopt nog niet." : `${mis.length} regels kloppen nog niet.`) : ""}</p>${fout ? `<p class="error">${esc(fout)}</p>` : ""}
+    dialog.innerHTML = `${kop}<p>${goed ? (rijen.length === 1 ? "1 persoon staat klaar." : `${rijen.length} mensen staan klaar.`) : mis.length ? (mis.length === 1 ? "1 regel klopt nog niet." : `${mis.length} regels kloppen nog niet.`) : ""}</p>${fout ? `<p class="error" role="alert">${esc(fout)}</p>` : ""}
       <ul class="feature-list veel-lijst">${eerst.map((r) => `<li><span class="grow">${esc(r.name || "Zonder naam")}<small>${esc([r.localpart, r.bedrijf, r.groepen, r.rol, r.ruimte && `${r.ruimte.replace(/\s*gb$/i, "")} GB`].filter(Boolean).join(" · "))}</small>${r.fout ? `<small class="error">${esc(r.fout)}</small>` : ""}</span></li>`).join("")}</ul>
       <p class="error" role="alert"></p><div class="row"><button type="button" class="ghost" data-terug>Lijst wijzigen</button><span class="grow"></span>${goed ? '<button type="button" class="primary" data-doe>Toevoegen</button>' : ""}</div>`;
     $("[data-terug]").onclick = () => begin();

@@ -41,7 +41,7 @@ function maak({ api, esc, section }, delen) {
     root.innerHTML = `<h2>Onderhoud</h2>${d.vragen.map(vraag).join("")}
       <form class="vanzelf-standen">${Object.entries(STAND).map(([k, [naam, uitleg]]) => `<label class="check"><input type="radio" name="stand" value="${k}" ${k === d.stand ? "checked" : ""}><span><b>${naam}</b><small class="muted" style="display:block">${uitleg}</small></span></label>`).join("")}</form>
       <details class="fold"><summary>Zelf kiezen per handeling</summary><ul class="meer-group">${d.acties.map((a) => `<li><button type="button" class="meer-row" data-actie="${a.id}"><span class="grow">${ACTIE[a.id][0]}<small>${zegt(a)}</small></span>${icoon("rechts", "chev")}</button></li>`).join("")}</ul></details>
-      ${d.grenzen ? `<details class="fold"><summary>Zo gaat het bij een storing</summary>${bijStoring(d.grenzen, d.acties, d.reserve)}</details>
+      ${d.grenzen ? `<details class="fold"><summary>Zo gaat het bij een storing</summary>${bijStoring(d.grenzen, d.acties, d.reserve, d.overname)}</details>
       <details class="fold"><summary>Wie koos wat</summary>${lijst(esc, d.herkomst, nu(), standaard())}<button type="button" class="ghost" data-standaard>Alles naar standaard</button></details>` : ""}
       <details class="fold"><summary>Wat altijd vast staat</summary><p>Back-ups maken en testen gaat altijd vanzelf.</p><p>De laatste goede kopie van je gegevens wordt nooit gewist.</p><p>Voorgoed wissen, extra kosten en de firewall openzetten doet je cloud nooit uit zichzelf.</p><p>Wat er gebeurde, lees je bij <a href="#instellingen/bewaking">Bewaking</a>.</p></details>
       ${d.github ? `<details class="fold"><summary>Onderhoud vanuit GitHub</summary><p>${esc(d.github.repo)} mag kijken hoe je cloud ervoor staat en om onderhoud vragen. Dat gaat met een pasje dat een paar minuten geldig is. Bij je mail, foto's en bestanden kan het niet.</p>
@@ -91,7 +91,7 @@ function maak({ api, esc, section }, delen) {
     } catch (err) { melding(err.message); await laad(); }
   });
   async function laad() {
-    try { d = await api("/api/onderhoud"); teken(); } catch (err) { root.innerHTML = `<h2>Onderhoud</h2><p class="error">${esc(err.message)}</p>`; }
+    try { d = await api("/api/onderhoud"); teken(); } catch (err) { root.innerHTML = `<h2>Onderhoud</h2><p class="error" role="alert">${esc(err.message)}</p>`; }
   }
   return { show: laad };
 }

@@ -1,4 +1,5 @@
 import { icoon } from "/shared/iconen.js";
+import { alsWeg, neemtOver } from "/shared/serverindeling.js";
 import { CITIES } from "/shared/europe.js";
 import { AANBIEDERS, inEu, klasse, KLASSEN, koppelSoev, merkKnop, SOEV_CSS, venster, vlag, zetZelf, zwakste } from "/shared/soevereiniteit.js";
 import { cloudKaart, opKaart } from "./cloudkaart.js";
@@ -24,11 +25,11 @@ const UITLEG = {
   getuige: "Deze kleine server beslist mee als er iets uitvalt. Je gegevens staan er niet op.", kopie: "Hier staat een versleutelde kopie van alles. Wie hem bewaart, kan er niets van lezen.",
   thuis: "Een apparaat bij jou thuis haalt zelf een versleutelde kopie op. Die hangt van geen enkele cloud af.",
 };
-/** Een tik op een badge: wat doet hij, staan mijn gegevens erop, en wat als hij uitvalt? */
+/** Een tik op een badge: wat doet hij, staan mijn gegevens erop, en wat als hij uitvalt? Bij een server volgt dat laatste uit de indeling (serverindeling.js). */
 const OVER = {
-  hoofd: ["Hij doet het werk. Je telefoon en je computer praten met deze server.", "Ja, alles.", "Dan neemt de reserve het na een korte pauze over. Vanzelf gaat dat alleen als er een scheidsrechter is."],
-  reserve: ["Hij houdt elke wijziging bij en staat klaar om het werk over te nemen.", "Ja, alles.", "Je cloud werkt gewoon door. Tot hij terug is, kan niemand het van de hoofdserver overnemen."],
-  getuige: ["Hij beslist mee wie het werk doet als er iets uitvalt. Zo gaan er nooit twee servers tegelijk aan de slag.", "Nee.", "Je cloud werkt gewoon door. Tot hij terug is, neemt de reserve het niet vanzelf over."],
+  hoofd: ["Hij doet het werk. Je telefoon en je computer praten met deze server.", "Ja, alles."],
+  reserve: ["Hij houdt elke wijziging bij en staat klaar om het werk over te nemen.", "Ja, alles."],
+  getuige: ["Hij beslist mee wie het werk doet als er iets uitvalt. Zo gaan er nooit twee servers tegelijk aan de slag.", "Nee."],
   kopie: ["Hier staat een kopie van alles, ook van eerdere dagen. Daarmee kun je terug in de tijd.", "Ja, maar op slot. Het bedrijf dat hem bewaart, kan er niets van lezen.", "Je cloud werkt gewoon door. Je hebt dan wel een kopie minder."],
   thuis: ["Een apparaat bij jou thuis, zoals een NAS, haalt zelf een kopie van alles op.", "Ja, maar op slot. Hij gaat open met je herstelsleutel.", "Je cloud werkt gewoon door. Je hebt dan wel een kopie minder."],
 };
@@ -74,21 +75,24 @@ export function createZekerheid({ api, esc, section, me, houdBij }) {
     root.querySelector(".zk-stand").hidden = w === "lijst";
   }
 
-  /** Twee servers zijn het zonder derde niet eens te krijgen over wie de leiding heeft. */
-  const vanzelf = () => nu.plekken.filter((p) => ["hoofd", "reserve", "getuige"].includes(p.soort)).length > 2;
+  /** Hoeveel servers met je gegevens, en hoeveel scheidsrechters. */
+  const aantallen = () => [nu.plekken.filter((p) => p.soort === "hoofd" || p.soort === "reserve").length, nu.plekken.filter((p) => p.soort === "getuige").length], vanzelf = () => neemtOver(...aantallen());
+  /** Wat een plek doet, zoals je cloud nu is ingedeeld. */
+  const uitleg = (soort) => (soort === "reserve" && !vanzelf() ? "Deze server houdt alles bij. Zonder scheidsrechter neemt hij het niet vanzelf over."
+    : soort === "getuige" && aantallen()[0] < 2 ? "Deze kleine server beslist mee als er iets uitvalt. Er is nu geen reserve, dus hij doet nog niets." : UITLEG[soort]);
   /** Uitleg bij een of meer plekken. */
   function vertel(html) { const d = venster(html); koppelSoev(d); d.addEventListener("click", rolTik); for (const a of d.querySelectorAll("a")) a.addEventListener("click", () => d.close()); }
   /** De uitleg van een rol, met de andere rollen eronder om door te tikken. */
   function toonRol(soort) {
     document.querySelector("dialog.sv-dlg[open]")?.close();
-    const [wat, data, uit] = OVER[soort], d = venster(`<div class="zk-over">${rolBeeld(soort)}<h2>${rolNaam({ soort })}</h2></div><dl><dt>Wat doet hij?</dt><dd>${wat}</dd><dt>Staan mijn gegevens erop?</dt><dd>${data}</dd><dt>En als hij uitvalt?</dt><dd>${uit}</dd></dl>
+    const [wat, data, uit = alsWeg(soort, ...aantallen())] = OVER[soort], d = venster(`<div class="zk-over">${rolBeeld(soort)}<h2>${rolNaam({ soort })}</h2></div><dl><dt>Wat doet hij?</dt><dd>${wat}</dd><dt>Staan mijn gegevens erop?</dt><dd>${data}</dd><dt>En als hij uitvalt?</dt><dd>${uit}</dd></dl>
       <p class="muted">De andere rollen</p><div class="zk-rollen">${ROLLEN.filter((r) => r !== soort).map(rolBadge).join("")}</div>`);
     d.addEventListener("click", rolTik);
   }
   function rolTik(e) { const b = e.target.closest("[data-rol]"); if (b) toonRol(b.dataset.rol); return !!b; }
   function toonPlek(p, kop) {
     const bedrijf = AANBIEDERS[p.cloud], [plaats, naam] = p.soort === "thuis" ? ["", ""] : waar(p), [t1, t2] = [`${esc(rolNaam(p))}`, [plaats, naam].filter(Boolean).map(esc).join(" · ")];
-    return `<div class="zk-plek"><${kop}>${t1}</${kop}>${t2 ? `<p class="muted">${vlag(p.land)} ${t2}</p>` : ""}${p.werkt ? "" : `<p>${chip(p.soort === "thuis" ? ["Nog niet bij", "matig"] : ["Reageert niet", "slecht"])}</p>`}<p>${p.soort === "reserve" && !vanzelf() ? "Deze server houdt alles bij. Zonder scheidsrechter neemt hij het niet vanzelf over." : UITLEG[p.soort]} <button type="button" class="zk-link" data-rol="${p.soort}">Meer over deze rol</button></p>
+    return `<div class="zk-plek"><${kop}>${t1}</${kop}>${t2 ? `<p class="muted">${vlag(p.land)} ${t2}</p>` : ""}${p.werkt ? "" : `<p>${chip(p.soort === "thuis" ? ["Nog niet bij", "matig"] : ["Reageert niet", "slecht"])}</p>`}<p>${uitleg(p.soort)} <button type="button" class="zk-link" data-rol="${p.soort}">Meer over deze rol</button></p>
       ${bedrijf?.bedrijf ? `<p>${esc(bedrijf.naam)} is een bedrijf uit ${esc(land(bedrijf.bedrijf.land))}. ${merkKnop(p.cloud)}</p>` : ""}</div>`;
   }
   function tik(el) {
@@ -146,7 +150,7 @@ export function createZekerheid({ api, esc, section, me, houdBij }) {
     nu = z;
     const stuk = z.plekken.filter((p) => !p.werkt && p.soort !== "thuis"), servers = z.plekken.filter((p) => p.soort === "hoofd" || p.soort === "reserve").length, kopieen = data.length - servers;
     const wissel = z.wissel ? `${esc(z.wissel.nu)} doet nu het werk in plaats van ${esc(z.wissel.anders)}. Alles werkt gewoon. Het gaat later vanzelf terug.` : "";
-    const weg = stuk.length ? `${esc(uniek(stuk.map(plek)).join(", "))} reageert nu niet. De andere plekken vangen het op.` : "";
+    const weg = stuk.length ? `${esc(uniek(stuk.map(plek)).join(", "))} reageert nu niet. ${data.some((p) => p.werkt && p.soort !== "hoofd") ? "De andere plekken vangen het op." : "Je cloud werkt door, maar er is nu geen tweede kopie die bijblijft."}` : "";
     const kaart = opKaart(z.plekken), buiten = uniek(z.plekken.filter((p) => !CITIES[p.kaart]).map((p) => (p.soort === "thuis" ? "je kopie thuis" : waar(p).filter(Boolean).join(" · "))));
     const aantal = [servers === 1 ? "1 server" : `${servers} servers`, kopieen === 0 ? "" : kopieen === 1 ? "1 back-up" : `${kopieen} back-ups`].filter(Boolean);
     root.innerHTML = `<h2>Waar alles staat</h2>
@@ -193,7 +197,7 @@ export function createZekerheid({ api, esc, section, me, houdBij }) {
       const z = await api("/api/zekerheid"), tekst = JSON.stringify(z); gehaald = Date.now();
       if (stil && tekst === laatst) return;
       laatst = tekst; zetZelf(z.zelf); if (z.cluster) teken(z); else los();
-    } catch (e) { if (stil) return; laatst = ""; root.innerHTML = `<h2>Waar alles staat</h2><p class="error">${esc(e.message)}</p>`; }
+    } catch (e) { if (stil) return; laatst = ""; root.innerHTML = `<h2>Waar alles staat</h2><p class="error" role="alert">${esc(e.message)}</p>`; }
   }
   // Valt er iets uit terwijl je kijkt, dan zie je dat vanzelf. Alleen als er iets veranderde wordt er opnieuw getekend.
   houdBij("zekerheid", async (knop) => { if (knop) await render(); else if (Date.now() - gehaald > EVEN) await render(true); return false; });

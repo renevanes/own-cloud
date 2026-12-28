@@ -1,3 +1,4 @@
+:where(a[href], button, summary) { min-height: 24px; } /* minstens zo hoog, anders raak je hem met je vinger niet */
 [hidden] { display: none !important; }
 body { min-height: 100vh; }
 a { color: var(--accent); }

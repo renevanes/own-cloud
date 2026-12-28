@@ -25,7 +25,7 @@ export function createFotozoeken({ api, esc, section }) {
     const klaar = !s || (s.stand === "klaar" && !bezig()), kan = s?.eigenaar && s.past;
     regel.hidden = klaar || !veld.value.trim() || (s.stand === "uit" && !kan);
     if (regel.hidden) return;
-    regel.innerHTML = s.stand === "uit" ? `Je kunt ook zoeken op wat er op je foto's staat, zoals strand of taart. <button type="button" class="link">Aanzetten</button> <span class="error"></span>` : esc(ver());
+    regel.innerHTML = s.stand === "uit" ? `Je kunt ook zoeken op wat er op je foto's staat, zoals strand of taart. <button type="button" class="link">Aanzetten</button> <span class="error" role="alert"></span>` : esc(ver());
     const knop = regel.querySelector("button"); if (knop) knop.onclick = () => zet(true, knop, regel.querySelector(".error"));
   }
   function tekenScherm() {

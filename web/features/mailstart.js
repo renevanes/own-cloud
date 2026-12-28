@@ -142,7 +142,7 @@ export function createMailstart({ api, esc, section, metTerugknop, reloadMail, p
     const staat = scherm("Samen een postvak", '<p class="muted">Even kijken…</p>'), d = await api("/api/postvakken").catch((e) => ({ fout: e.message }));
     if (!staat()) return;
     const alleen = d.people?.length < 2;
-    scherm("Samen een postvak", d.fout ? `<p class="error">${esc(d.fout)}</p>` : `<p>Eén adres dat jullie allemaal lezen en beantwoorden, zoals familie@${esc(d.domain)}. Ieder houdt daarnaast zijn eigen mail.</p>
+    scherm("Samen een postvak", d.fout ? `<p class="error" role="alert">${esc(d.fout)}</p>` : `<p>Eén adres dat jullie allemaal lezen en beantwoorden, zoals familie@${esc(d.domain)}. Ieder houdt daarnaast zijn eigen mail.</p>
       ${alleen ? `<p class="note">Je bent nu de enige in deze cloud. Nodig eerst iemand uit.</p>${gaNaar("instellingen/gebruikers", "Iemand uitnodigen")}` : '<div class="row-actions"><button type="button" class="primary" data-maak>Postvak maken</button></div>'}`);
     const b = dlg.querySelector("[data-maak]"); if (b) b.onclick = nieuwPostvak;
   }

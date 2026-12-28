@@ -99,7 +99,7 @@ function createInloggen({ api, esc, me, section }) {
   async function show() {
     if (!me().owner) return;
     try { [bedrijf, prog, mensen] = await Promise.all([api("/api/inloggen/bedrijf"), api("/api/inloggen/programmas"), api("/api/users").then((r) => r.users)]); teken(); }
-    catch (err) { root.innerHTML = `<h2>Inloggen</h2><p class="error">${esc(err.message)}</p>`; }
+    catch (err) { root.innerHTML = `<h2>Inloggen</h2><p class="error" role="alert">${esc(err.message)}</p>`; }
   }
   const rij = (naam, sub, soort, i) => `<li><button type="button" class="link grow" data-${soort}="${i}"><b>${esc(naam)}</b><small>${sub}</small></button></li>`;
   function teken() {

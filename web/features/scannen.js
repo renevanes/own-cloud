@@ -10,7 +10,7 @@ const SOORTEN = { helder: "Helder", grijs: "Zwart-wit", foto: "Zoals de foto" };
  * map waar je bent. `map` geeft die map, `klaar` krijgt { id, naam } als de pdf er staat.
  */
 export function createScannen({ esc, map, klaar }) {
-  const dialog = document.createElement("dialog"); dialog.className = "viewer scan"; dialog.id = "scanDlg"; document.body.append(dialog);
+  const dialog = document.createElement("dialog"); dialog.className = "viewer scan"; dialog.id = "scanDlg"; dialog.setAttribute("aria-label", "Papier scannen"); document.body.append(dialog);
   const $ = (s) => dialog.querySelector(s);
   // Foto maken gaat naar de camera van de telefoon; kiezen naar je foto's (op de computer: een bestand).
   const kies = (camera) => {

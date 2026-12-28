@@ -137,7 +137,7 @@ export function createBewaking({ api, esc, section, houdBij }) {
       const [x, g] = await Promise.all([api("/api/bewaking"), api(`/api/health${vers ? "?fresh=1" : ""}`)]);
       if (beurt !== wacht) return;
       b = x; gezond = g; teken(melding);
-    } catch (e) { if (beurt === wacht) root.innerHTML = `<h2>Bewaking</h2><p class="error">${esc(e.message)}</p>`; }
+    } catch (e) { if (beurt === wacht) root.innerHTML = `<h2>Bewaking</h2><p class="error" role="alert">${esc(e.message)}</p>`; }
   }
   // Een back-up of test die loopt: het scherm ziet zelf dat hij klaar is.
   houdBij("bewaking", async (knop) => {

@@ -1,5 +1,6 @@
 /** Foto's: het raster, albums en een foto bekijken. */
 import { icoon } from "/shared/iconen.js";
+import { metToetsen } from "/shared/lijsttoetsen.js";
 import { maakWeergavekiezer } from "/shared/weergavekiezer.js";
 import { weergaveVan } from "/shared/weergavevan.js";
 import { phoneScreen } from "../features/fold.js";
@@ -143,7 +144,7 @@ export async function initPhotos() {
     if (b === "terug") showAlbum(null); else if (b === "erbij") features.gezin.pick(ph.album); else if (b === "delen") features.gezin.shareAlbum(ph.album); else features.gezin.album(ph.album);
   };
   $("#uploadInput").onchange = (e) => uploadFiles(e.target.files);
-  volgVorm($("#photoGrid")); knijpen($("#photoGrid"), (stap) => andersBekijken(ernaast(beeld.nu(), stap)));
+  volgVorm($("#photoGrid")); metToetsen($("#photoGrid"), ".ph"); knijpen($("#photoGrid"), (stap) => andersBekijken(ernaast(beeld.nu(), stap)));
   $("#fotoWeergave").onclick = () => kiezer.kies(beeld.nu(), andersBekijken);
   $("#photoGrid").onclick = (e) => { const t = e.target.closest(".ph"); if (features.fotoselectie.tik(e)) return; if (t) { ph.lijst = ph.items; showPhoto(Number(t.dataset.i)); } };
   new IntersectionObserver((en) => { if (en[0].isIntersecting) loadPhotos(); }, { root: $("#tab-fotos"), rootMargin: "800px" }).observe($("#photoSentinel"));

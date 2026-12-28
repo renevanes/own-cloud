@@ -66,8 +66,7 @@ test("in de app gaat het via Android, met wat de telefoon ervan weet", async ({ 
   await page.addInitScript(() => { const w = window as any; w.gaf = []; w.EigenPhone = { info: () => JSON.stringify({ version: "1.300", device: "Fairphone 5", android: "16", sync: { error: "HTTP 502" } }), foutlog: () => "CRASH NullPointerException", kopieer: (t: string) => { w.gaf.push(t); return true; }, deel: (t: string) => w.gaf.push(`deel ${t}`) }; });
   await openOp(page, "instellingen/probleem"); const root = page.locator('.settings-sec[data-sec="probleem"]');
   await root.getByRole("button", { name: "Kopiëren", exact: true }).click(); await root.getByRole("button", { name: "Delen" }).click();
-  const [kopie, deel] = await page.evaluate(() => (window as any).gaf); const zonderTijd = (t: string) => t.replace(/^Gemaakt: .*$/m, ""); // elke knop maakt een nieuw rapport, soms net een seconde later
-  expect(zonderTijd(deel)).toBe(zonderTijd(`deel ${kopie}`));
+  const [kopie, deel] = await page.evaluate(() => (window as any).gaf), zonderTijd = (t: string) => t.replace(/Gemaakt: .*/, "Gemaakt:"); expect(zonderTijd(deel)).toBe(zonderTijd(`deel ${kopie}`)); // tussen de twee tikken kan een seconde verspringen
   for (const x of ["App: versie 1.300, Fairphone 5, Android 16", "- Ophalen: HTTP 502", "- Foutlogboek: CRASH NullPointerException"]) expect(kopie).toContain(x);
 });
 

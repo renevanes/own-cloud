@@ -107,7 +107,7 @@ export function createVersleuteling({ api, esc, section }, delen) {
       <h3>Zelf kiezen</h3><p class="muted">Wij kiezen de standaard; hier kun je ervan afwijken.${v.streng?.wijzigen ? "" : " Alleen de eigenaar van de cloud kan dit wijzigen."}</p>
         <label class="switch"><input type="checkbox" data-streng ${v.streng?.mail ? "checked" : ""} ${v.streng?.wijzigen ? "" : "disabled"}><span><b>Mail alleen versleuteld versturen</b><small>Kan de ander geen veilige verbinding maken, dan gaat je bericht niet weg. ${v.streng?.op ? `Zelf gekozen op ${dag(v.streng.op)}.` : "Dit is de standaard: uit."}</small></span></label>
         ${v.slot ? (v.streng?.slotOp ? `<p class="vs-keuze"><b>Wachtwoorden van postvakken op slot</b><small>Sinds ${dag(v.streng.slotOp)} aan, door jou gekozen.</small></p>` : "") : `<p class="vs-keuze"><b>Wachtwoorden van postvakken op slot</b><small>Standaard wacht je cloud tot je alleen nog terug kunt naar versies die dit slot kennen. Zet je het nu aan, dan kun je niet meer terug naar de versies van daarvoor.</small>${v.streng?.wijzigen ? `<button type="button" class="ghost" data-slotnu>Nu op slot zetten</button>` : ""}</p>`}
-        <p class="error" data-streng-fout hidden></p>
+        <p class="error" role="alert" data-streng-fout hidden></p>
         ${lijst(["kluisSleutel", "kluisMap"])}
       <h3>Bestand tegen quantumcomputers?</h3><p class="muted">Een computer die dit kan, is er nog niet. Wel kan iemand nu gegevens opnemen om ze later te kraken.</p>${lijst(["pqApp", "pqOpslag", "pqVast", "pqMail", "pqCert"])}`;
     foldSections(root, fold);
@@ -117,7 +117,7 @@ export function createVersleuteling({ api, esc, section }, delen) {
     try {
       const [v, hier] = await Promise.all([api("/api/versleuteling"), navigator.serviceWorker?.controller ? delen.offline.message("status").catch(() => null) : null]), slot = hier?.slot;
       offline = !slot?.app ? "offlineBrowser" : slot.soort === "app" ? "offline" : "offlineOud"; teken(v);
-    } catch (e) { root.innerHTML = `<h2>Versleuteling</h2><p class="error">${esc(e.message)}</p>`; }
+    } catch (e) { root.innerHTML = `<h2>Versleuteling</h2><p class="error" role="alert">${esc(e.message)}</p>`; }
   }
   return { show: (naam) => (naam === "versleuteling" ? render() : undefined) };
 }

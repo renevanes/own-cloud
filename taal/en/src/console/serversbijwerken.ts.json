@@ -9,6 +9,5 @@
  "De reserve": "The standby",
  "{0} kan zichzelf niet bijwerken; hij blijft zoals hij is": "{0} cannot update itself; it stays as it is",
  "Daar is niets veranderd.": "Nothing has changed there.",
- "Een server draait na het bijwerken nog de oude versie. Kies 'status'.": "A server is still running the old version after updating. Choose 'status'.",
- "Er is geen reserve; kies 'hoofd-bijwerken'. Er is niets veranderd": "There is no standby; choose 'hoofd-bijwerken'. Nothing has changed"
+ "Een server draait na het bijwerken nog de oude versie. Kies 'status'.": "A server is still running the old version after updating. Choose 'status'."
 }

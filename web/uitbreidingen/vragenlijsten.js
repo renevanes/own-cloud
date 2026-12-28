@@ -73,7 +73,7 @@ function maak(kit) {
   async function teken() {
     const mijn = ++beurt, nog = () => mijn === beurt, [a = "", b = "", c = ""] = pad.split("/");
     try { if (a === "invullen") await invullen.teken(b, nog); else if (a === "" || a === "mij") await lijst(a === "mij", nog); else await een(a, b, c, nog); }
-    catch (err) { if (nog()) vak.innerHTML = `<p class="error">${esc(navigator.onLine ? err.message : "Geen verbinding. Probeer het straks opnieuw.")}</p><p><a href="${HIER}">Alle vragenlijsten</a></p>`; }
+    catch (err) { if (nog()) vak.innerHTML = `<p class="error" role="alert">${esc(navigator.onLine ? err.message : "Geen verbinding. Probeer het straks opnieuw.")}</p><p><a href="${HIER}">Alle vragenlijsten</a></p>`; }
   }
   return {
     async show(sub = "") { pad = sub; alles = false; if (dialog.open) dialog.close(); await teken(); },

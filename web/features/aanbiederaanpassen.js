@@ -78,7 +78,7 @@ export function createAanpassen({ api, esc, klaar }) {
       const el = doos.querySelector("[data-types]"); if (!el) return;
       if (!c.sleutel) { el.innerHTML = `<p class="muted">Vul eerst een sleutel in. Dan haalt je cloud de types en prijzen bij de aanbieder op.</p>`; return; }
       el.innerHTML = `<p class="muted">Ophalen…</p>`;
-      try { st.types = (await api(`${basis}/types?plek=${encodeURIComponent(st.plek)}`)).types; types(); } catch (e) { el.innerHTML = `<p class="error">${esc(e.message)}</p>`; }
+      try { st.types = (await api(`${basis}/types?plek=${encodeURIComponent(st.plek)}`)).types; types(); } catch (e) { el.innerHTML = `<p class="error" role="alert">${esc(e.message)}</p>`; }
     }
     function types() {
       const el = doos.querySelector("[data-types]"), l = st.types, bladen = Math.max(1, Math.ceil(l.length / BLAD)); st.blad = Math.min(st.blad, bladen - 1);

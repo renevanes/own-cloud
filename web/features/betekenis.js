@@ -22,7 +22,7 @@ export function createBetekenis({ api, esc, section }) {
   function tekenRegel() {
     regel.hidden = !s || !veld.value.trim() || (s.stand === "uit" ? !s.eigenaar || !s.past : !bezig() && s.stand !== "fout");
     if (regel.hidden) return;
-    regel.innerHTML = s.stand === "uit" ? `Je kunt notities ook vinden als je andere woorden gebruikt. <button type="button" class="link">Aanzetten</button> <span class="error"></span>` : esc(ver());
+    regel.innerHTML = s.stand === "uit" ? `Je kunt notities ook vinden als je andere woorden gebruikt. <button type="button" class="link">Aanzetten</button> <span class="error" role="alert"></span>` : esc(ver());
     const knop = regel.querySelector("button"); if (knop) knop.onclick = () => zet(true, knop, regel.querySelector(".error"));
   }
   function tekenScherm() {

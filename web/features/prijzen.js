@@ -78,7 +78,7 @@ function maak({ api, esc, section, me, houdBij }) {
   async function render() {
     if (!me()?.owner) { root.innerHTML = `<h2>Prijzen</h2><p class="muted">Dit ziet alleen de eigenaar van deze cloud.</p>`; return; }
     if (!d) root.innerHTML = `<h2>Prijzen</h2><p class="muted">Bezig met laden…</p>`;
-    try { await laad(); } catch (e) { root.innerHTML = `<h2>Prijzen</h2><p class="error">${esc(e.message)}</p>`; }
+    try { await laad(); } catch (e) { root.innerHTML = `<h2>Prijzen</h2><p class="error" role="alert">${esc(e.message)}</p>`; }
   }
   // De allereerste keer haalt de cloud de lijst op de achtergrond op: dan vult het scherm zich vanzelf.
   houdBij("prijzen", async (knop) => {

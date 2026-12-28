@@ -8,7 +8,9 @@
 import crypto from "node:crypto";
 import { sealJson } from "./crypto.js";
 import { userData } from "./cloudinit.js";
+import { opvolger } from "./opvolger.js";
 import { place } from "./places.js";
+import { startOpslag } from "./startopslag.js";
 import type { ClusterService, NodeRow } from "./service.js";
 import { fetchNodeInfo } from "./updates.js";
 
@@ -40,7 +42,7 @@ export async function zelfdeServer(svc: ClusterService, p: Stand, s: Stand, jobI
   if (!s.step) {
     if (oud.status !== "ready" || oud.kind !== "data") return { fail: "alleen een server die meedoet kan een schone schijf krijgen" };
     // Wie overblijft moet alles hebben; de hoofdcloud geeft eerst de leiding door en de nieuwe leider gaat verder met deze taak.
-    const ander = oud.id === svc.self.id ? svc.nodes("status = 'ready' AND kind = 'data'").find((n) => n.id !== oud.id) : null;
+    const ander = oud.id === svc.self.id ? opvolger(svc) : null;
     if (ander === undefined) return { fail: "er is geen reserve die het werk kan overnemen" };
     if (ander) {
       const info = await fetchNodeInfo(svc, ander).catch(() => null), mist = (info?.mist ?? Infinity) - (info?.kwijt ?? 0), keer = (s.keer ?? 0) + 1;
@@ -67,7 +69,7 @@ export async function zelfdeServer(svc: ClusterService, p: Stand, s: Stand, jobI
     if (!w) {
       const zit = await prov.schijf(server).catch(() => null);
       if (zit === s.schijf) {
-        const store = svc.stores.find((x) => x.purpose === "replica") ?? svc.stores[0], sleutel = `bootstrap/${nieuw.id}.enc`;
+        const store = await startOpslag(svc.stores, nieuw.id, svc.opslagStil), sleutel = `bootstrap/${nieuw.id}.enc`;
         const conf = svc.nodeConfig({ id: nieuw.id, kind: "data", provider: oud.provider, clusterUrl: oud.cluster_url!, apiUrl: oud.api_url ?? undefined, ipv4: oud.ipv4 ?? undefined, ipv6: oud.ipv6 ?? undefined }, s.token);
         (conf as { selfInfo?: unknown }).selfInfo = { provider: oud.provider, region: oud.region, size: oud.size, serverId: server, country: oud.country };
         await store.put(sleutel, sealJson(svc.bootstrapKey(s.token), conf, "bootstrap"));

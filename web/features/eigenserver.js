@@ -121,7 +121,7 @@ export function createEigenserver({ api, esc, section, me, houdBij }) {
   async function laad() { nu = await api("/api/cluster/eigen"); teken(); }
   async function render() {
     if (!me()?.owner) { root.innerHTML = `<h2>Eigen servers</h2><p class="muted">Dit ziet alleen de eigenaar van deze cloud.</p>`; return; }
-    try { await laad(); } catch (e) { root.innerHTML = `<h2>Eigen servers</h2><p class="error">${esc(e.message)}</p>`; }
+    try { await laad(); } catch (e) { root.innerHTML = `<h2>Eigen servers</h2><p class="error" role="alert">${esc(e.message)}</p>`; }
   }
   const kijk = houdBij("eigenserver", async (knop) => { if (!me()?.owner) return false; const voor = JSON.stringify(nu); nu = await api("/api/cluster/eigen"); if (knop || JSON.stringify({ ...nu, gebruikt: 0 }) !== JSON.stringify({ ...JSON.parse(voor ?? "{}"), gebruikt: 0 })) teken(); return loopt(); });
   const bij = document.querySelector("#addEigen"); if (bij) bij.onclick = () => { location.hash = "instellingen/eigenserver"; };

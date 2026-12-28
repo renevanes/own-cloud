@@ -15,7 +15,7 @@ const groot = (b) => (b < 1e9 ? `${Math.max(1, Math.round(b / 1e6))} MB` : `${(b
 export function createThuiskopie({ api, esc, section, houdBij }) {
   const root = section("thuiskopie", "Kopie thuis"), fold = {};
 
-  const stand = (s) => (!s.aan ? "" : s.verlopen ? `<p class="error">Je NAS kan er niet meer bij. Maak hieronder een nieuw wachtwoord en vul dat in op je NAS.</p>`
+  const stand = (s) => (!s.aan ? "" : s.verlopen ? `<p class="error" role="alert">Je NAS kan er niet meer bij. Maak hieronder een nieuw wachtwoord en vul dat in op je NAS.</p>`
     : `<ul class="sv-lijst"><li><div><span class="sv-naam"><b>${s.heel ? `Compleet tot ${dag(s.heel)}` : s.gezien ? "De eerste keer ophalen loopt nog" : "Klaar voor je NAS"}</b><small>${s.gezien ? `Je NAS was hier voor het laatst op ${dag(s.gezien)}.` : "Je NAS is hier nog niet geweest."}</small></span></div></li>
       ${s.bestanden ? `<li><div><span class="sv-naam"><b>${groot(s.bytes ?? 0)} opgehaald</b><small>In je back-up staan nu ${(s.totaal ?? 0).toLocaleString("nl-NL")} bestanden.</small></span></div></li>` : ""}</ul>`);
 
@@ -61,7 +61,7 @@ export function createThuiskopie({ api, esc, section, houdBij }) {
   }
 
   async function render() {
-    try { teken(await api("/api/thuiskopie")); } catch (e) { root.innerHTML = `<h2>Kopie thuis</h2><p class="error">${esc(e.message)}</p>`; }
+    try { teken(await api("/api/thuiskopie")); } catch (e) { root.innerHTML = `<h2>Kopie thuis</h2><p class="error" role="alert">${esc(e.message)}</p>`; }
   }
   houdBij("thuiskopie", (knop) => (knop ? render() : false));
   return { show: (naam) => (naam === "thuiskopie" ? render() : undefined) };

@@ -18,6 +18,7 @@
 .thuis-briefjes { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 10px; margin-bottom: 12px; }
 .thuis-brief { display: grid; gap: 6px; align-content: space-between; justify-items: start; justify-content: stretch; padding: 10px 12px; border: 0; border-radius: var(--radius-s); background: color-mix(in srgb, #f2c94c 24%, var(--panel)); text-align: left; font-weight: 400; }
 .thuis-brief span { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; white-space: pre-line; overflow-wrap: anywhere; } .groot .thuis-brief span { -webkit-line-clamp: 5; } .thuis-brief small { color: var(--muted); }
+.file-list .file-row[data-leeg] { min-height: 44px; padding-block: 0; }
 .thuis-lijst { list-style: none; margin: 0; padding: 0; } .thuis-lijst .taak-kop { padding: 12px 4px 2px; font-size: 13px; font-weight: 600; color: var(--muted); }
 .thuis-boodschap { display: flex; align-items: center; gap: 10px; min-height: 48px; border-bottom: 1px solid var(--line); } .thuis-boodschap .grow { min-width: 0; min-height: 44px; padding: 4px 0; border: 0; background: none; text-align: left; font-weight: 400; display: grid; align-content: center; justify-content: start; justify-items: start; overflow-wrap: anywhere; } .thuis-boodschap small { color: var(--muted); }
 .thuis-boodschap.af .grow { color: var(--muted); text-decoration: line-through; } .thuis-boodschap.af small { display: inline-block; text-decoration: none; }

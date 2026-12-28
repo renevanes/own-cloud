@@ -99,8 +99,8 @@ export function createDelen({ api, esc, me, dialog, open, changed }) {
 
   /** Links staan nog uit. `verder` = waar je was, als het daarna aanstaat. */
   function switchOn(f, verder = links, titel = "Delen met een link", regel = false) {
-    if (regel) return open(`${head(f, titel)}<p>Een regel van je cloud of je groep staat dit niet toe.</p><p class="error"></p>`);
-    if (!me().owner) return open(`${head(f, titel)}<p>Dit staat uit. De eigenaar van de cloud kan het aanzetten.</p><p class="error"></p>`);
+    if (regel) return open(`${head(f, titel)}<p>Een regel van je cloud of je groep staat dit niet toe.</p><p class="error" role="alert"></p>`);
+    if (!me().owner) return open(`${head(f, titel)}<p>Dit staat uit. De eigenaar van de cloud kan het aanzetten.</p><p class="error" role="alert"></p>`);
     open(`${head(f, titel)}<p>Dit staat nog uit, zodat er nooit per ongeluk iets openbaar wordt. Zet het één keer aan met je wachtwoord.</p>
       <form><label>Je wachtwoord<input name="password" type="password" required maxlength="1024" autocomplete="current-password"></label><label>Tweede inlogcode (als je die gebruikt)<input name="code" maxlength="100" autocomplete="one-time-code"></label><p class="error" role="alert"></p><div class="row"><span class="grow"></span><button class="primary">Aanzetten</button></div></form>`);
     $("form").onsubmit = async (e) => { e.preventDefault(); const el = e.target.elements; try { await api("/api/security/file-links", { method: "POST", body: { open: true, password: el.password.value, code: el.code.value } }); await verder(f); } catch (err) { error(err); } };

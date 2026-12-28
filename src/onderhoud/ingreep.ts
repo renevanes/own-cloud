@@ -5,6 +5,7 @@
 import { resolve4 } from "node:dns/promises";
 import { lastSeq } from "../cluster/changelog.js";
 import { zelfToegevoegd } from "../cluster/eigeneisen.js";
+import { opvolger } from "../cluster/opvolger.js";
 import { place } from "../cluster/places.js";
 import type { ClusterService, NodeRow } from "../cluster/service.js";
 import { fetchNodeInfo, localNodeInfo, nodeInfos } from "../cluster/updates.js";
@@ -61,7 +62,7 @@ export async function magVervangen(svc: ClusterService, n: NodeRow, naar: string
 export async function schoonmaken(svc: ClusterService, n: NodeRow, reden: string, zoek: (h: string) => Promise<string[]> = resolve4, nu = Date.now(), vraagInfo: (s: ClusterService, n: NodeRow) => Promise<{ mist?: number; kwijt?: number }> = fetchNodeInfo): Promise<{ begonnen?: true; vraag?: true; niet?: string }> {
   const prov = n.server_id ? svc.provider(n.provider) : null, hoofd = n.id === svc.self.id;
   // Wie al die tijd het werk doet: bezoekers moeten die kunnen vinden, en hij moet alles hebben.
-  const blijft = svc.nodes("status = 'ready' AND kind = 'data'").find((x) => (hoofd ? x.id !== n.id : x.id === svc.self.id));
+  const blijft = hoofd ? opvolger(svc, { nu }) : svc.nodes("status = 'ready' AND kind = 'data'").find((x) => x.id === svc.self.id);
   if (n.kind !== "data" || n.status !== "ready" || !prov?.rebuild || !prov.looseDisks) return { niet: "deze server kan geen schone schijf krijgen" };
   if (hoofd && !blijft) return { niet: "er is geen reserve die het werk kan overnemen" };
   if (nu - (svc.raft.peers.get(hoofd ? blijft!.id : n.id)?.lastContact ?? 0) > MIN) return { niet: "de reserve antwoordt nu niet" };
@@ -90,7 +91,9 @@ export async function opVerzoek(svc: ClusterService, wat: (typeof VANUIT_GITHUB)
     const zelf = svc.nodes("status = 'ready' AND kind = 'data'").find((x) => x.id === svc.self.id);
     return zelf ? schoonmaken(svc, zelf, "Zo krijgt hij de nieuwste inrichting, met versleuteling waar dat kan.", undefined, nu) : { niet: "je cloud is nog aan het opstarten" };
   }
-  const n = svc.nodes("status = 'ready' AND kind = 'data'").find((x) => x.id !== svc.self.id);
+  // Met meer dan één reserve gaat het om die het nodig heeft: de volste, of die het langst niets liet horen.
+  const infos = nodeInfos(svc), vrij = (x: NodeRow) => { const r = infos[x.id]?.ruimte; return r ? r.vrij / r.totaal : 1; }, contact = (x: NodeRow) => svc.raft.peers.get(x.id)?.lastContact ?? 0;
+  const n = svc.nodes("status = 'ready' AND kind = 'data'").filter((x) => x.id !== svc.self.id).sort((a, b) => (wat === "reserve-schone-schijf" ? vrij(a) - vrij(b) : 0) || contact(a) - contact(b))[0];
   if (!n?.server_id) return { niet: "er is geen reserve" };
   if (wat === "reserve-schone-schijf") return schoonmaken(svc, n, "Zijn schijf zit vol met iets waar je cloud zelf niet bij kan.", undefined, nu);
   if (nu - Math.max(svc.raft.peers.get(n.id)?.lastContact ?? 0, svc.raft.status().leaderSince ?? nu) < grenzen(svc).herstart * MIN) return { niet: "de reserve liet kort geleden nog van zich horen; dit is niet nodig" };
@@ -143,7 +146,7 @@ async function kwamTerug(svc: ClusterService, n: NodeRow, info: Info, nu: number
   if (sinds && info.aan > sinds) return "ja";
   if (nu - sinds < 24 * UUR) return "nee";
   if (n.id === svc.self.id) {
-    const ander = svc.nodes("status = 'ready' AND kind = 'data'").find((x) => x.id !== n.id);
+    const ander = opvolger(svc, { nu });
     if (!ander || nu - (wanneer[`leiding:${n.id}`] ?? 0) <= UUR) return "nee";
     onthoud(`leiding:${n.id}`);
     svc.event("transfer", `Leiding naar ${place(ander)}, zodat ${place(n)} één keer opnieuw kan starten`);

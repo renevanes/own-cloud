@@ -11,7 +11,7 @@ export async function geld(tab) {
   if (tab === "betalingen") {
     const r = await api("/v1/admin/payments?limit=300");
     html += `<p class="lead">Eerste betalingen, maandelijkse incasso's en betaalde achterstanden (zonder de controlebetalingen van € 0,01).</p>
-      <div class="table-wrap"><table class="data"><thead><tr><th>Datum</th><th>Klant</th><th>Soort</th><th>Status</th><th class="num">Bedrag</th><th class="num">Terug</th><th></th></tr></thead><tbody>
+      <div class="table-wrap"><table class="data"><thead><tr><th>Datum</th><th>Klant</th><th>Soort</th><th>Status</th><th class="num">Bedrag</th><th class="num">Terug</th><th><span class="sr">Doen</span></th></tr></thead><tbody>
       ${r.payments.map((p) => `<tr><td>${dt(p.paidAt ?? p.createdAt)}</td><td><a class="link" href="#/klant/${esc(p.orderId)}">${esc(p.domain)}</a><br><small class="muted">${esc(p.email)}</small></td>
         <td>${esc(KIND[p.kind] ?? p.kind ?? "")}</td><td>${esc(PAY_STATUS[p.status] ?? p.status)}${p.settledBy ? "<br><small class=muted>alsnog betaald</small>" : ""}</td>
         <td class="num">${euro(p.amount)}</td><td class="num">${Number(p.refunded) ? euro(p.refunded) : ""}</td>
@@ -51,7 +51,7 @@ export async function kosten() {
     <h2>Prijzen die we aannemen</h2><p class="hint">Wat je zelf betaalt, excl. btw, per maand. Vergelijk ze met je eigen factuur; de marge rekent hiermee.</p>
     ${can("offering") ? `<form class="panel fields" id="cf">
       <div class="table-wrap"><table class="data"><thead><tr><th>Serverformaat</th><th class="num">€ per maand</th></tr></thead><tbody>
-      ${Object.entries(r.table.servers).map(([k, v]) => `<tr><td class="mono">${esc(k)}</td><td class="num"><input name="s:${esc(k)}" value="${esc(v)}" inputmode="decimal" style="max-width:8em"></td></tr>`).join("")}
+      ${Object.entries(r.table.servers).map(([k, v]) => `<tr><td class="mono">${esc(k)}</td><td class="num"><input name="s:${esc(k)}" aria-label="${esc(k)}, € per maand" value="${esc(v)}" inputmode="decimal" style="max-width:8em"></td></tr>`).join("")}
       <tr><td><input name="newSize" placeholder="Ander formaat, bijv. PRO2-XXS" style="max-width:14em"></td><td class="num"><input name="newPrice" inputmode="decimal" style="max-width:8em"></td></tr>
       </tbody></table></div>
       <label>Opslag (€ per GB per maand, per kopie)<input name="gb" value="${esc(r.table.storageGbMonthly)}" inputmode="decimal" style="max-width:8em"></label>

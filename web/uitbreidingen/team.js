@@ -81,7 +81,7 @@ function maak(kit) {
   async function opnieuw() {
     const mijn = ++beurt;
     try { const [, p] = await Promise.all([haal(), tab ? null : api("/api/postvakken/stand").catch(() => null)]); post = p?.vakken ?? post; if (mijn !== beurt) return; tekenTabs(); await tabs[tab].teken(vak, sub, () => mijn === beurt); }
-    catch (err) { if (mijn === beurt) vak.innerHTML = `<p class="error">${esc(navigator.onLine ? err.message : "Geen verbinding. Probeer het straks opnieuw.")}</p>`; }
+    catch (err) { if (mijn === beurt) vak.innerHTML = `<p class="error" role="alert">${esc(navigator.onLine ? err.message : "Geen verbinding. Probeer het straks opnieuw.")}</p>`; }
   }
   return {
     async show(pad = "") {

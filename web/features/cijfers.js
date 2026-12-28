@@ -19,7 +19,7 @@ function maak({ api, esc, me, section }) {
     try { gemeld.clear(); teken(await api("/api/gebruikscijfers", { method: "PUT", body: { aan: v.checked } })); } catch (err) { v.disabled = false; v.checked = !v.checked; root.querySelector(".error").textContent = err.message; }
   });
   return {
-    async show(naam) { if (naam === "cijfers") try { teken(await api("/api/gebruikscijfers")); } catch (err) { root.innerHTML = `<h2>Meehelpen</h2><p class="error">${esc(err.message)}</p>`; } },
+    async show(naam) { if (naam === "cijfers") try { teken(await api("/api/gebruikscijfers")); } catch (err) { root.innerHTML = `<h2>Meehelpen</h2><p class="error" role="alert">${esc(err.message)}</p>`; } },
     /** Aangeroepen bij elke wissel van scherm (schermen/tabs.js). Doet niets als je dit niet aanzette. */
     open(tab, sub) {
       if (!me()?.cijfers) return;

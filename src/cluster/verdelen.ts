@@ -183,8 +183,9 @@ export async function verdeelRonde(svc: ClusterService, nu = Date.now()): Promis
     if (r && r.vrij - bytes > r.totaal * KRAP * 1.5) svc.haalOp(svc.elders.eraf(hier));
   }
   const l = await lijsten(svc), leider = svc.raft.isLeader();
-  if (l.size !== svc.stores.length) return null; // een opslag geeft geen antwoord: dan niets weghalen of overzetten
   const aan = !eenKopie(svc) && (per.some(Boolean) || [...zelf.values()].includes("goedkoop")), weet = kennis(svc);
+  // Een opslag geeft geen antwoord: dan niets overzetten. Ruimte maken op de server gaat door, met alleen de kopieën die er nu echt zijn.
+  if (l.size !== svc.stores.length) { if (aan && l.size) await vanServer(svc, t, l, nu, weet); return null; }
   if (aan) await vanServer(svc, t, l, nu, weet);
   const refs = new Set(await svc.referencedBlobs());
   if (leider) ruimKennis(svc, weet, refs);

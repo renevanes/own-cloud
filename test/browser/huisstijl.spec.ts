@@ -32,7 +32,7 @@ test.describe("op de telefoon", () => {
     await page.goto("/#vandaag"); await expect(page.locator(".kop-logo")).toBeVisible(); await expect(page.locator("#schermTitel")).toHaveText("Vandaag");
     expect(await page.locator(".bovenbalk").evaluate((b) => b.getBoundingClientRect().height)).toBeLessThan(54);
     expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(360);
-    await expect(page).toHaveTitle("Van der Heijden Bouwadvies"); await foto(page, "huisstijl-telefoon");
+    await expect(page).toHaveTitle(/(^| · )Van der Heijden Bouwadvies$/); await foto(page, "huisstijl-telefoon");
     await page.goto("/#instellingen"); const link = page.locator("[data-sec=begin] .werkt-op"); await expect(link).toHaveAttribute("href", /own-cloud/); await foto(page, "huisstijl-meer");
     // Ook met de knop voor omgevingen ernaast past alles in de kop.
     await request.post("/api/omgevingen/begin", { headers: kop }); await page.goto("/#vandaag"); await page.reload(); await expect(page.locator(".bovenbalk [data-omgeving-knop]")).toBeVisible();

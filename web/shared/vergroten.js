@@ -10,7 +10,7 @@ export function vergroten(om, { inhoud, zet, begin, max = 6, kan = () => true, w
   let k = 1, greep = null;
   const balk = document.createElement("div"); balk.className = "vergroot"; balk.dataset.geenIcoon = ""; balk.setAttribute("role", "group"); balk.setAttribute("aria-label", "Vergroten");
   balk.innerHTML = `<button type="button" data-keer="min" aria-label="Kleiner">−</button><button type="button" data-keer="passend" aria-label="Weer passend maken">100%</button><button type="button" data-keer="plus" aria-label="Groter">+</button>`;
-  const stand = () => { const p = balk.querySelector("[data-keer=passend]"); p.disabled = k === 1; p.textContent = `${Math.round(k * 100)}%`; balk.querySelector("[data-keer=min]").disabled = k <= 1; balk.querySelector("[data-keer=plus]").disabled = k >= max; om.dataset.vergroot = k > 1 ? "1" : ""; };
+  const stand = () => { const p = balk.querySelector("[data-keer=passend]"); p.disabled = k === 1; p.textContent = `${Math.round(k * 100)}%`; p.setAttribute("aria-label", `${p.textContent}, weer passend maken`); balk.querySelector("[data-keer=min]").disabled = k <= 1; balk.querySelector("[data-keer=plus]").disabled = k >= max; om.dataset.vergroot = k > 1 ? "1" : ""; };
 
   /** Bij grotere letters (weergave.js) is de hele pagina vergroot: de muis en getBoundingClientRect tellen dan anders dan scrollLeft. */
   const schaal = () => om.getBoundingClientRect().width / om.offsetWidth || 1;

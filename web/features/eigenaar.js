@@ -30,7 +30,7 @@ function maak({ api, esc, section }) {
       root.querySelector("[data-stop]").onclick = () => doe(stop);
     } else root.innerHTML = `${KOP}<p>Er is niets gevraagd.</p>`;
   }
-  return { show: async () => { try { teken(await api("/api/eigenaar")); } catch (err) { root.innerHTML = `${KOP}<p class="error">${esc(err.message)}</p>`; } } };
+  return { show: async () => { try { teken(await api("/api/eigenaar")); } catch (err) { root.innerHTML = `${KOP}<p class="error" role="alert">${esc(err.message)}</p>`; } } };
 }
 
 /** Hoe dit onderdeel in de app komt: zie index.js. */

@@ -83,7 +83,7 @@ function maak({ api, esc, section, houdBij }) {
     else {
       const nu = id === "backup" ? !d.werk.opdrachten.some((o) => o.type === "snapshot" && o.status !== "failed") && t.stand !== "bezig" : !["bezig", "beurt"].includes(t.stand);
       dialog.innerHTML = `<h3>${T.naam}</h3><p>${T.uitleg}</p><p><b>${esc(zin(t))}</b></p>
-        ${t.fout ? `<p class="error">${esc(t.fout)}</p>` : ""}
+        ${t.fout ? `<p class="error" role="alert">${esc(t.fout)}</p>` : ""}
         ${t.sinds && Date.now() - t.sinds > 60_000 ? `<p class="muted">Bezig sinds ${esc(moment(t.sinds))}.</p>` : ""}
         ${t.laatst ? `<p class="muted">${t.laatst.fout ? "De vorige keer ging het mis" : "De vorige keer"}: ${esc(moment(t.laatst.tot))}, duurde ${duur(t.laatst.duur)}.</p>` : ""}
         ${t.stand === "rem" ? `<p class="muted">Meteen doen kan. Stopt je cloud dan weer, dan wacht deze taak daarna langer.</p>` : ""}
@@ -117,7 +117,7 @@ function maak({ api, esc, section, houdBij }) {
   });
 
   async function laad() {
-    try { d = await api("/api/achtergrond"); teken(); } catch (err) { if (!d) root.innerHTML = `<h2>Op de achtergrond</h2><p class="error">${esc(err.message)}</p>`; }
+    try { d = await api("/api/achtergrond"); teken(); } catch (err) { if (!d) root.innerHTML = `<h2>Op de achtergrond</h2><p class="error" role="alert">${esc(err.message)}</p>`; }
   }
   const kijkMee = houdBij("achtergrond", async () => {
     // Niet onder iemands toetsenbord vandaan tekenen als er niets veranderde.

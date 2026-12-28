@@ -91,7 +91,7 @@ function maak({ api, esc, me, section, melding }, delen) {
     e.preventDefault(); const knop = e.target.querySelector("button"); knop.disabled = true;
     try { d = await post("vraag", { reden: e.target.elements.reden.value }); teken(); } catch (err) { knop.disabled = false; root.querySelector(".error").textContent = err.message; }
   });
-  return { async show() { root.innerHTML = "<h2>Noodhulp</h2><p>Bezig met laden…</p>"; try { d = await api("/api/noodhulp"); teken(); } catch (err) { root.innerHTML = `<h2>Noodhulp</h2><p class="error">${esc(err.message)}</p>`; } } };
+  return { async show() { root.innerHTML = "<h2>Noodhulp</h2><p>Bezig met laden…</p>"; try { d = await api("/api/noodhulp"); teken(); } catch (err) { root.innerHTML = `<h2>Noodhulp</h2><p class="error" role="alert">${esc(err.message)}</p>`; } } };
 }
 
 /** Hoe dit onderdeel in de app komt: zie index.js. */

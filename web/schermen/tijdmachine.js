@@ -27,7 +27,7 @@ export async function loadTimeMachine() {
     try {
       tmPreview = await api("/api/timemachine/preview", { method: "POST", body: { at: new Date(f.elements.at.value).getTime() } });
       renderTm();
-    } catch (err) { out.innerHTML = `<p class="form-msg err">${esc(err.message)}</p>`; }
+    } catch (err) { out.innerHTML = `<p class="form-msg err" role="alert">${esc(err.message)}</p>`; }
   };
 }
 

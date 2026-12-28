@@ -1,5 +1,10 @@
 /* De kop bovenaan elk scherm (features/bovenbalk.js), en de versie en het bijwerken onderaan (features/bijwerken.js). */
 .bovenbalk { display: none; }
+/* Op de computer alleen voor een schermlezer: hoe dit scherm heet, als dat er niet al staat. */
+@media (min-width: 901px) {
+  .bovenbalk.alleen { display: block; position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+  .bovenbalk > :not(.kop-naam), .bovenbalk .kop-naam small { display: none; }
+}
 .versie { min-height: 0; padding: 4px 2px; border: 0; background: none; color: var(--muted); font: inherit; font-size: 12px; font-weight: 400; line-height: 1.35; }
 .versie b { font-weight: 500; font-variant-numeric: tabular-nums; }
 .versie span + span::before { content: "· "; }

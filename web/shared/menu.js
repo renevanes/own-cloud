@@ -55,6 +55,7 @@ export const MENU = {
     { sec: "thema", naam: "Thema en skin", sub: "Kleuren, vorm en letters", icoon: "palet" },
     { sec: "weergave", naam: "Weergave en regio", sub: "Taal, licht of donker en tijden", icoon: "weergave" },
     { sec: "indeling", naam: "Indeling", sub: "Knoppen, Vandaag en beginscherm", icoon: "overzicht" },
+    { sec: "sneltoetsen", naam: "Sneltoetsen", sub: "Werken met het toetsenbord", icoon: "toetsen", als: ["browser"] },
   ] },
   perapp: { naam: "Per app", onder: "begin", regels: [
     { sec: "mailkeuzes", naam: "Mail", sub: "Werking, handtekening en postvakken", icoon: "mail" },
@@ -64,6 +65,7 @@ export const MENU = {
     { sec: "takenkeuzes", naam: "Taken", sub: "Weergave en waar je begint", icoon: "taken" },
     { sec: "notitiekeuzes", naam: "Notities", sub: "Weergave en zoeken op betekenis", icoon: "notitie" },
     { sec: "contactkeuzes", naam: "Contacten", sub: "Volgorde, en bijhouden", icoon: "contacten" },
+    { sec: "assistent", naam: "Assistent", sub: "Wat hij mag gebruiken, en waar hij draait", icoon: "assistent" },
   ] },
   verbinden: { naam: "Koppelen en automatiseren", onder: "begin", regels: [
     { sec: "automatisch", naam: "Automatisch", sub: "Als dit gebeurt, doe dan dat", icoon: "herhaal" },

@@ -83,7 +83,7 @@ const SCHERP = {
   licht: { panel: "#ffffff", bg: "#ffffff", sunk: "#eeeeee", line: "#757575", text: "#000000", muted: "#404040" },
   donker: { panel: "#000000", bg: "#000000", sunk: "#1c1c1c", line: "#8f8f8f", text: "#ffffff", muted: "#d0d0d0" },
 };
-const SEIN = { licht: { warn: "#a86400", danger: "#c0342a" }, donker: { warn: "#e9ae4b", danger: "#f28479" } };
+const SEIN = { licht: { warn: "#9a5b00", danger: "#c0342a" }, donker: { warn: "#e9ae4b", danger: "#f28479" } };
 
 function kleuren(soort, { h, c, eis = 4.5 }, knop) {
   // In het donker valt een tint veel sterker op, een warme vooral.

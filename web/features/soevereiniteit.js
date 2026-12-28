@@ -10,7 +10,7 @@ export function createSoevereiniteit({ api, esc, section }) {
   async function render() {
     root.innerHTML = `<h2>Soevereiniteit</h2><p class="muted">Ophalen…</p>`;
     let nu;
-    try { const c = await api("/api/cluster/status"); nu = nuHtml(inGebruik(c.enabled ? c : {})); } catch (e) { nu = `<p class="error">${esc(e.message)}</p>`; }
+    try { const c = await api("/api/cluster/status"); nu = nuHtml(inGebruik(c.enabled ? c : {})); } catch (e) { nu = `<p class="error" role="alert">${esc(e.message)}</p>`; }
     root.innerHTML = `<h2>Soevereiniteit</h2>${nu}
       <h3>Vergelijk aanbieders</h3>${vergelijkHtml()}
       <h3>Ook van afhankelijk</h3><p class="muted">Dit gebruikt elke Eigen Cloud, welke aanbieder je ook kiest.</p>${afhankelijkHtml()}

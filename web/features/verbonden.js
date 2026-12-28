@@ -137,7 +137,7 @@ function createVerbonden({ api, esc, me, section, houdBij, reloadShared, melding
 
   /** Staat het venster van iemand open, dan gaat dat mee. */
   async function laad() {
-    try { d = await api("/api/verbonden"); teken(); if (wie && dialog.open) { const m = d.mensen.find((x) => x.id === wie); if (m) persoon(m); else dialog.close(); } } catch (err) { root.innerHTML = `<h2>Andere clouds</h2><p class="error">${esc(err.message)}</p>`; }
+    try { d = await api("/api/verbonden"); teken(); if (wie && dialog.open) { const m = d.mensen.find((x) => x.id === wie); if (m) persoon(m); else dialog.close(); } } catch (err) { root.innerHTML = `<h2>Andere clouds</h2><p class="error" role="alert">${esc(err.message)}</p>`; }
   }
   houdBij("verbonden", async () => { const was = JSON.stringify(d), n = await api("/api/verbonden"); if (JSON.stringify(n) !== was && !dialog.open) { d = n; teken(); } });
   return { show: (naam) => { if (naam === "verbonden") return laad(); } };

@@ -62,7 +62,7 @@ export function createAssistent({ api, esc, section, vandaag, openers, gedrag })
     const knoppen = loopt.length ? "" : [m ? `<button type="button" class="primary" data-haal="telefoon">Op deze telefoon zetten (${bytes(m.grootte)})</button>` : "", s ? `<button type="button" class="${m ? "ghost" : "primary"}" data-haal="cloud">In je cloud zetten (${bytes(s.grootte)})</button>` : ""].join("");
     return `<div class="ai-begin">${icoon("assistent")}<h3>Je eigen assistent</h3>
       <p class="muted">Stel vragen over je mail, agenda, bestanden en foto's, of over hoe de app werkt. Het taalmodel draait op je eigen server of telefoon. Je vragen gaan naar geen enkele AI-dienst.</p>
-      ${loopt.join("")}${mis.map((x) => `<p class="error">${esc(x)}</p>`).join("")}${knoppen ? `<div class="row-actions">${knoppen}</div>` : loopt.length ? "" : c && !mis.length ? `<p>${c.eigenaar && c.cloud.kan === false ? KAN_NIET : c.eigenaar ? "Deze server heeft te weinig geheugen voor een taalmodel. Op je telefoon kan het wel, in de app." : "De eigenaar van deze cloud kan de assistent aanzetten."}</p>` : ""}</div>`;
+      ${loopt.join("")}${mis.map((x) => `<p class="error" role="alert">${esc(x)}</p>`).join("")}${knoppen ? `<div class="row-actions">${knoppen}</div>` : loopt.length ? "" : c && !mis.length ? `<p>${c.eigenaar && c.cloud.kan === false ? KAN_NIET : c.eigenaar ? "Deze server heeft te weinig geheugen voor een taalmodel. Op je telefoon kan het wel, in de app." : "De eigenaar van deze cloud kan de assistent aanzetten."}</p>` : ""}</div>`;
   }
 
   /** Vet en opsommingen, verder gewone tekst: geen links of plaatjes, ook niet als die in een mail stonden. */
@@ -71,7 +71,7 @@ export function createAssistent({ api, esc, section, vandaag, openers, gedrag })
     if (b.kaart) return `<div class="ai-ik">${esc(b.vraag)}</div>${kaart(b, i)}`;
     const wacht = b === st.bezig && (!b.antwoord || tussen(b)) ? `<span class="muted">${b.stap ?? "Even zoeken…"}</span>` : "";
     const bron = b !== st.bezig && b.bronnen?.length ? `<div class="ai-bronnen">${b.bronnen.map((r, n) => `<button type="button" data-bron="${i}:${n}">${icoon(ICOON(r.soort))}<span>${esc(r.titel)}</span></button>`).join("")}</div>` : "";
-    return `<div class="ai-ik">${esc(b.vraag)}</div><div class="ai-hij"><div class="tekst">${wacht}${b === st.bezig && tussen(b) ? "" : opmaak(b.antwoord ?? "")}</div>${b.fout ? `<p class="error">${esc(b.fout)}</p>` : ""}${b.let ? `<small>${esc(b.let)}</small>` : ""}${b !== st.bezig && b.antwoord ? acties(b, i) : ""}${bron}${b !== st.bezig ? voorstel(b, i) : ""}</div>`;
+    return `<div class="ai-ik">${esc(b.vraag)}</div><div class="ai-hij"><div class="tekst">${wacht}${b === st.bezig && tussen(b) ? "" : opmaak(b.antwoord ?? "")}</div>${b.fout ? `<p class="error" role="alert">${esc(b.fout)}</p>` : ""}${b.let ? `<small>${esc(b.let)}</small>` : ""}${b !== st.bezig && b.antwoord ? acties(b, i) : ""}${bron}${b !== st.bezig ? voorstel(b, i) : ""}</div>`;
   }
   const acties = (b, i) => `<div class="ai-acties">${praten.kanLezen() ? `<button type="button" class="ghost icoonknop" data-lees="${i}" aria-label="${praten.leest(b) ? "Stoppen met voorlezen" : "Voorlezen"}">${icoon(praten.leest(b) ? "stop" : "voorlezen")}</button>` : ""}<button type="button" class="ghost icoonknop" data-kopie="${i}" aria-label="Antwoord kopiëren">${icoon("kopieer")}</button><button type="button" class="ghost icoonknop" data-bewaar="${i}" aria-label="Bewaren als notitie">${icoon("notitie")}</button></div>`;
   /** Vertelde je iets blijvends over jezelf? Hij bewaart het pas na een tik op Onthouden. */
@@ -245,7 +245,7 @@ export function createAssistent({ api, esc, section, vandaag, openers, gedrag })
     const doen = loopt ? `<button type="button" class="ghost" data-weg="${waar}:${m.id}">Stoppen</button>` : m.tijdelijk ? `<button type="button" class="ghost" data-kies="${waar}:${m.id}">Toch dit model houden</button>` : actief ? `${gekozen ? "" : `<button type="button" class="primary" data-kies="${waar}:${m.id}">Gebruiken</button>`}<button type="button" class="ghost danger" data-weg="${waar}:${m.id}">Verwijderen</button>`
       : m.past ? `<button type="button" class="ghost" data-kies="${waar}:${m.id}">${m.stand === "fout" ? "Opnieuw proberen" : `Ophalen (${bytes(m.grootte)})`}</button>` : "";
     return `<div class="ai-model"><p><b>${esc(m.naam)}</b> <span class="muted">${esc(m.versie)}${m.tijdelijk ? ", in gebruik tot het nieuwe klaarstaat" : gekozen && actief ? ", in gebruik" : m.aanrader ? ", past het best" : ""}</span><br><small class="muted">${esc(!m.past && !actief ? "Te groot voor het geheugen." : m.uitleg)}</small></p>
-      ${loopt ? `<div class="ai-balk"><i style="width:${Math.round((m.deel || 0) * 100)}%"></i></div><small class="muted">${esc(waar === "telefoon" ? telTekst(m) : cloudTekst(m))}</small>` : ""}${m.fout ? `<p class="error">${esc(m.fout)}</p>` : ""}${doen ? `<div class="row-actions">${doen}</div>` : ""}</div>`;
+      ${loopt ? `<div class="ai-balk"><i style="width:${Math.round((m.deel || 0) * 100)}%"></i></div><small class="muted">${esc(waar === "telefoon" ? telTekst(m) : cloudTekst(m))}</small>` : ""}${m.fout ? `<p class="error" role="alert">${esc(m.fout)}</p>` : ""}${doen ? `<div class="row-actions">${doen}</div>` : ""}</div>`;
   }
   function pratenBlok() {
     const m = praten.modellen(), rij = (waar) => ([x, gekozen]) => modelRegel(x, waar, gekozen); if (!m.telefoon.length && !m.cloud.length && !praten.kan()) return "";
@@ -257,7 +257,7 @@ export function createAssistent({ api, esc, section, vandaag, openers, gedrag })
   }
   function tekenInstellingen() {
     const c = st.cloud, t = telefoon();
-    if (!c) { root.innerHTML = `<h2>Assistent</h2><p class="error">${esc(st.fout)}</p>`; return; }
+    if (!c) { root.innerHTML = `<h2>Assistent</h2><p class="error" role="alert">${esc(st.fout)}</p>`; return; }
     const over = root.querySelector("textarea[name=over]")?.value ?? c.mijn.over, stijl = root.querySelector("textarea[name=stijl]")?.value ?? c.mijn.stijl ?? "", aan = (s) => c.mijn.soorten.includes(s), soorten = Object.entries(SOORT).filter(([s]) => s !== "werk" || c.werk);
     root.innerHTML = `<h2>Assistent</h2><p class="muted">Je eigen AI. Vragen en antwoorden gaan naar geen enkele AI-dienst en worden niet bewaard.</p>
       ${t ? `<h3 data-state="${telModel(t) ? "Aan" : "Uit"}">Op deze telefoon</h3>${t.kan ? `<div>${teKiezen(t.modellen, t.gekozen).map((m) => modelRegel({ ...m, aanrader: m.id === t.aanrader }, "telefoon", m.id === t.gekozen)).join("")}

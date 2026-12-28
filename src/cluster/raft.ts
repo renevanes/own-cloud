@@ -3,10 +3,12 @@ import fs from "node:fs";
 import { rpc } from "./transport.js";
 import { ConflictError, type Entry } from "./changelog.js";
 import { timings, type Member } from "./config.js";
+import { bevestigdOp, meerderheid, stemmers, voorbij, type EerdereGroep } from "./stemmers.js";
 
 /**
  * Leiderverkiezing en replicatie, gebaseerd op Raft:
- * - Eén leider per term; stemmen vereist een meerderheid van de stemgerechtigde leden.
+ * - Eén leider per term; stemmen vereist een meerderheid van de stemgerechtigde leden. Wie dat zijn hangt af van de indeling (stemmers.ts).
+ *   Verandert die groep, dan telt de vorige mee tot genoeg daarvan de nieuwe kennen: zo kiest een afgesneden deel nooit een tweede leider.
  * - Een kandidaat krijgt alleen stemmen als zijn log minstens zo actueel is (witness: ≥ wat hij als duurzaam kent).
  * - Leider-lease: de leider mag schrijven tot (verzendtijd van de laatste heartbeat die een meerderheid bevestigde) + LEASE.
  *   Leden weigeren te stemmen zolang ze binnen STICKY van een leider hebben gehoord (STICKY > LEASE),
@@ -49,7 +51,7 @@ export interface RaftHooks {
 
 interface PeerState { nextSeq: number; ackSeq: number; lastAckSentAt: number; lastContact: number; inflight: boolean; needsRestoreSent: number }
 
-interface Persisted { term: number; votedFor: string | null; members: Member[]; knownDurable: number }
+interface Persisted { term: number; votedFor: string | null; members: Member[]; knownDurable: number; eerder?: EerdereGroep[] }
 
 export type Role = "leader" | "follower" | "candidate";
 
@@ -59,6 +61,10 @@ export class RaftNode {
   votedFor: string | null = null;
   leaderId: string | null = null;
   members: Member[] = [];
+  /** Groepen stemmers van vóór een wisseling van de indeling, zolang die nog tellen. */
+  private eerder: EerdereGroep[] = [];
+  /** Deze server krijgt zo de leiding. */
+  private doel: string | null = null;
   knownDurable = 0;
   durableSeq = 0;
   lastHeard = Date.now();
@@ -94,6 +100,7 @@ export class RaftNode {
     this.term = st?.term ?? 0;
     this.votedFor = st?.votedFor ?? null;
     this.members = st?.members?.length ? st.members : opts.seeds;
+    this.eerder = st?.eerder ?? [];
     this.knownDurable = st?.knownDurable ?? 0;
     if (!this.members.some((m) => m.id === this.self.id)) this.members = [...this.members.filter((m) => m.id !== this.self.id), this.self];
     this.resetElectionTimeout();
@@ -101,6 +108,7 @@ export class RaftNode {
       this.term = Math.max(this.term, opts.bootstrapTerm ?? 0) + 1;
       this.votedFor = this.self.id;
       this.members = [{ ...this.self, voter: true }];
+      this.eerder = [];
       this.persist();
       this.becomeLeader();
     }
@@ -124,8 +132,12 @@ export class RaftNode {
     return this.members.filter((m) => m.voter);
   }
 
-  private majority() {
-    return Math.floor(this.voters().length / 2) + 1;
+  /** Is de groep stemmers net veranderd en weten nog niet genoeg servers dat? Haal dan nog geen server weg. */
+  get wisselt() { return this.eerder.length > 0; }
+
+  /** Alle groepen die het eens moeten zijn: de stemmers van nu en die van vóór een wisseling die nog telt. */
+  private groepen() {
+    return [this.voters(), ...this.eerder.map((g) => g.leden)];
   }
 
   // ───────── Persistentie ─────────
@@ -135,7 +147,7 @@ export class RaftNode {
   }
   private persist() {
     const tmp = this.stateFile + ".tmp";
-    fs.writeFileSync(tmp, JSON.stringify({ term: this.term, votedFor: this.votedFor, members: this.members, knownDurable: this.knownDurable } satisfies Persisted));
+    fs.writeFileSync(tmp, JSON.stringify({ term: this.term, votedFor: this.votedFor, members: this.members, knownDurable: this.knownDurable, ...(this.eerder.length ? { eerder: this.eerder } : {}) } satisfies Persisted));
     fs.renameSync(tmp, this.stateFile);
   }
 
@@ -211,23 +223,24 @@ export class RaftNode {
 
   private leaderTick(now: number) {
     if (this.hooks.leaderMembers) {
-      const next = this.hooks.leaderMembers();
+      const next = stemmers(this.hooks.leaderMembers(), this.self.id, this.doel);
       if (!next.some((m) => m.id === this.self.id)) {
         // Wij zijn uit het cluster gehaald.
         this.members = next;
+        this.eerder = [];
         this.persist();
         this.stepDown();
         return;
       }
       if (JSON.stringify(next) !== JSON.stringify(this.members)) {
+        const was = this.voters(), ids = (l: Member[]) => l.map((m) => m.id).sort().join();
         this.members = next;
+        if (ids(was) !== ids(this.voters())) this.eerder.push({ leden: was, sinds: now });
         this.persist();
       }
     }
-    for (const m of this.members) {
-      if (m.id === this.self.id) continue;
-      void this.sendAppend(m);
-    }
+    // Ook wie net uit de groep ging: die hoort het zo nog.
+    for (const m of new Map([...this.eerder.flatMap((g) => g.leden), ...this.members].map((m) => [m.id, m])).values()) if (m.id !== this.self.id) void this.sendAppend(m);
     this.updateLease(now);
     if (now - this.lastMajority > this.t.electionMax) this.stepDown();
   }
@@ -288,8 +301,9 @@ export class RaftNode {
   private updateLease(now: number) {
     const voters = this.voters();
     if (!voters.some((v) => v.id === this.self.id)) { this.leaseUntil = 0; return; }
-    const times = voters.map((v) => (v.id === this.self.id ? now : this.peers.get(v.id)?.lastAckSentAt ?? 0)).sort((a, b) => b - a);
-    const base = times[this.majority() - 1] ?? 0;
+    const laatst = (id: string) => (id === this.self.id ? now : this.peers.get(id)?.lastAckSentAt ?? 0), eerder = this.eerder.filter((g) => !voorbij(g, voters, laatst));
+    if (eerder.length !== this.eerder.length) { this.eerder = eerder; this.persist(); }
+    const base = Math.min(...this.groepen().map((g) => bevestigdOp(g, laatst)));
     const until = base + this.t.lease;
     if (until > now) this.lastMajority = Math.max(this.lastMajority, base);
     if (Math.abs(until - this.leaseUntil) > 25) {
@@ -322,10 +336,31 @@ export class RaftNode {
   /** Geeft het leiderschap over aan een (bijgewerkte) volger, bijv. bij verhuizen. */
   async transferTo(targetId: string, timeoutMs = 15000): Promise<boolean> {
     if (this.role !== "leader") return false;
-    const target = this.members.find((m) => m.id === targetId && m.voter && m.kind === "data");
+    const target = (this.hooks.leaderMembers?.() ?? this.members).find((m) => m.id === targetId && m.voter && m.kind === "data");
     if (!target) throw new Error("Doel is geen stemgerechtigde data-node");
     await this.hooks.voorOverdracht?.();
     if (this.role !== "leader") return false;
+    try {
+      return await this.stemtMee(targetId, timeoutMs) && await this.draagOver(target, timeoutMs);
+    } finally { this.doel = null; }
+  }
+
+  /** Stemt het doel bij deze indeling niet mee, dan eerst wel: anders kan het de leiding niet krijgen. Is het nu niet te bereiken, dan niets doen. */
+  private async stemtMee(id: string, timeoutMs: number): Promise<boolean> {
+    if (this.isVoter(id)) return true;
+    if (Date.now() - (this.peers.get(id)?.lastContact ?? 0) > this.t.lease) return false;
+    const begin = Date.now();
+    this.doel = id;
+    // Bij de volgende hartslag stemt het doel mee; pas als het dat zelf weet, gaat het verder.
+    while (this.role === "leader" && Date.now() - begin < timeoutMs) {
+      await new Promise((r) => setTimeout(r, 50));
+      if (this.isVoter(id) && !this.eerder.length && (this.peers.get(id)?.lastAckSentAt ?? 0) > begin) return true;
+    }
+    return false;
+  }
+
+  private async draagOver(target: Member, timeoutMs: number): Promise<boolean> {
+    const targetId = target.id;
     // Stop met schrijven en wacht tot het doel alles heeft.
     this.transferring = true;
     this.log?.setLease(0);
@@ -358,18 +393,18 @@ export class RaftNode {
     this.resetElectionTimeout();
     const term = this.term;
     const last = this.log?.last() ?? { seq: 0, term: 0 };
-    let votes = 1;
-    const need = this.majority();
-    console.log(`🗳️  ${this.self.id} vraagt stemmen (term ${term}, seq ${last.seq}, nodig ${need})`);
-    if (votes >= need) return this.becomeLeader();
-    await Promise.all(this.voters().filter((v) => v.id !== this.self.id).map(async (v) => {
+    const stemmen = new Set([this.self.id]), groepen = this.groepen();
+    const gekozen = () => groepen.every((g) => meerderheid(g, (id) => stemmen.has(id)));
+    console.log(`🗳️  ${this.self.id} vraagt stemmen (term ${term}, seq ${last.seq}, stemmers ${this.voters().length})`);
+    if (gekozen()) return this.becomeLeader();
+    await Promise.all([...new Map(groepen.flat().map((v) => [v.id, v])).values()].filter((v) => v.id !== this.self.id).map(async (v) => {
       try {
         const r = await rpc<{ term: number; granted: boolean }>(this.key, v.clusterUrl,
           { type: "vote", term, candidateId: this.self.id, lastSeq: last.seq, lastTerm: last.term, transfer }, this.t.rpcTimeout);
         if (r.term > this.term) return this.stepDown(r.term);
         if (r.granted && this.role === "candidate" && this.term === term) {
-          votes++;
-          if (votes >= need) this.becomeLeader();
+          stemmen.add(v.id);
+          if (gekozen()) this.becomeLeader();
         }
       } catch { /* geen antwoord */ }
     }));
@@ -401,7 +436,7 @@ export class RaftNode {
     this.stilte = null;
     this.lastHeard = Date.now();
     let dirty = false;
-    if (JSON.stringify(req.members) !== JSON.stringify(this.members)) { this.members = req.members; dirty = true; }
+    if (JSON.stringify(req.members) !== JSON.stringify(this.members) || this.eerder.length) { this.members = req.members; this.eerder = []; dirty = true; }
     if (req.durableSeq > this.knownDurable) { this.knownDurable = req.durableSeq; dirty = true; }
     if (dirty) this.persist();
 

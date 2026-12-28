@@ -33,6 +33,7 @@ import { herkomst } from "../onderhoud/herkomst.js";
 import { PAST_BIJ, beurt, isDringend, onthoud, plan as tijden, rijp, wanneer, type Gezien } from "./bijwerktijd.js";
 import { vraagStand } from "./opstart.js";
 import { place } from "./places.js";
+import { opVolgorde } from "./startopslag.js";
 import { eigenSlot, hostLevel } from "./hostlevel.js";
 import { bereikbaar, gemaakt, kostPerKeer, plekVoor, vraagExtra, type Extra } from "./extraserver.js";
 import { besluit, loopt, type Keuze, type Proef } from "./proef.js";
@@ -747,7 +748,7 @@ async function stap(svc: ClusterService, p: S, s: S, job?: { id: string }): Prom
       const reqId = `${p.version}-${n.id}-${Date.now().toString(36)}`;
       // Eén dataserver bewaart de nieuwe images ook in je eigen opslag, zodat je niet van de registry afhangt. Een ARM-machine niet: hij heeft
       // alleen het image voor zijn eigen soort processor, en daar start een server bij een aanbieder niet mee.
-      const store = svc.stores.find((x) => x.purpose === "replica") ?? svc.stores[0];
+      const store = opVolgorde(svc.stores, svc.opslagStil)[0];
       const save = n.kind === "data" && info.soort !== "arm64" && !s.saved && store?.presignPut && store.config.type !== "fs" && !store.config.eigen;
       if (save) setSetting(svc, "image_tar", "");
       await rpc(svc.keys.cluster, n.cluster_url!, {

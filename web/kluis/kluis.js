@@ -536,7 +536,7 @@ function schrijver(i) {
 
 /** Iets uit de kluis, of met `lees` een bestand dat nog in Bestanden staat; dan zet de knop ernaast het op slot. */
 async function bekijk(i, { lees = (per) => haal(i, per), slot: erin = null } = {}) {
-  kijker.innerHTML = `<div class="balk"><span class="grow">${esc(i.naam)}</span><button type="button" class="icoonknop" id="km" aria-label="${erin ? "Op slot zetten" : "Meer"}">${icoon(erin ? "slot" : "puntjes")}</button><button type="button" class="icoonknop" id="ks" aria-label="Sluiten">${icoon("sluit")}</button></div><div class="beeld"><p>Openen…</p></div>`;
+  kijker.innerHTML = `<div class="balk"><span class="grow" data-titel>${esc(i.naam)}</span><button type="button" class="icoonknop" id="km" aria-label="${erin ? "Op slot zetten" : "Meer"}">${icoon(erin ? "slot" : "puntjes")}</button><button type="button" class="icoonknop" id="ks" aria-label="Sluiten">${icoon("sluit")}</button></div><div class="beeld"><p>Openen…</p></div>`;
   kijker.showModal(); $("#ks", kijker).onclick = () => kijker.close(); $("#km", kijker).onclick = () => { if (!erin) return acties(i); kijker.close(); erin(); };
   const beeld = $(".beeld", kijker), hier = () => beeld.isConnected && kijker.open, s = soort(i.naam), zeg = (t) => { if (hier()) beeld.innerHTML = `<p style="padding:24px;text-align:center">${esc(t)}</p>`; };
   if (!s) return zeg(erin ? "Dit soort bestand kun je hier niet bekijken. Open het bij Bestanden." : "Dit soort bestand kun je hier niet bekijken. Kies bij Meer voor buiten de kluis bewaren.");

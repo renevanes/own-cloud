@@ -82,7 +82,7 @@ test("het scherm vertelt waar alles staat, zonder adressen, en dat een andere se
   const r = await vraag("GET", "/api/zekerheid");
   assert.equal(r.code, 200); assert.deepEqual(r.json.plekken.map((p: Plek) => [p.soort, p.stad, p.werkt]), [["reserve", "Amsterdam", true], ["hoofd", "Frankfurt", true], ["kopie", "Amsterdam", true]]);
   assert.deepEqual(r.json.wissel, { nu: "Frankfurt", anders: "Amsterdam" }); assert.doesNotMatch(r.tekst, /192\.0\.2|n-1|bucket|accessKey/);
-  assert.equal(r.json.gevolgen.stad[0].uitslag, "stil", "twee servers zonder derde: geen meerderheid");
+  assert.equal(r.json.gevolgen.stad[0].uitslag, "stil", "twee servers zonder derde: valt de hoofdserver weg, dan neemt niemand het over");
   assert.equal((await app.inject({ url: "/api/zekerheid" })).statusCode, 401);
 });
 
