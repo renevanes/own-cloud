@@ -457,7 +457,8 @@ export class ClusterService {
     if (this.due("verbruik", 3600e3)) void verbruikRonde(this).catch((e) => { if (!isNotLeader(e)) console.error("verbruik:", (e as Error).message); });
     if (this.due("profiel", 5_000)) await stap("profiel", "Je profiel uitvoeren", () => profielRonde(this)).catch((e) => { if (isNotLeader(e)) throw e; console.error("profiel:", (e as Error).message); });
     // Valt er een server uit of komt er een terug, dan meteen; lukte het bij een aanbieder niet, dan na een minuut opnieuw.
-    if (this.cfg.dns.length && JSON.stringify(this.dnsAdressen()) !== this.dnsStand) this.dnsDirty = true;
+    // Andere adressen wachten niet tot een aanbieder die net weigerde weer aan de beurt is: de tweede DNS moet het meteen weten.
+    if (this.cfg.dns.length && JSON.stringify(this.dnsAdressen()) !== this.dnsStand) { this.dnsDirty = true; this.dnsNa = 0; }
     if (this.dnsDirty ? Date.now() > this.dnsNa : this.due("dns", 10 * 60_000)) await stap("dns", "De adressen van je cloud bijwerken", () => this.syncDns());
     if (this.manifestDirty || this.due("manifest", 60_000)) await stap("manifest", "De stand van je cloud opslaan", () => this.writeManifest());
     if (this.due("prune", 6 * 3600e3)) await stap("prune", "Oude back-ups opruimen", async () => { for (const s of this.stores) await prune(s, pol.retentionDays).catch((e) => console.error(`oude back-ups opruimen (${s.name}):`, (e as Error).message)); });

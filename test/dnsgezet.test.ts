@@ -1,8 +1,14 @@
 /** De cloud stuurt alleen wat er in de DNS verandert, en geeft het niet op als er iets misgaat (src/cluster/dnsgezet.ts). */
 import { test } from "node:test";
 import assert from "node:assert/strict";
+import fs from "node:fs";
+import os from "node:os";
+import path from "node:path";
+import { config } from "../src/config.js";
 import type { DnsProvider, DnsRegel } from "../src/cluster/adapters/types.js";
 import { DnsGezet } from "../src/cluster/dnsgezet.js";
+import { syncDns } from "../src/cluster/service/dns.js";
+import type { ClusterService } from "../src/cluster/service.js";
 
 const DAG = 86400_000, r = (sub: string, waarde: string): DnsRegel => ({ sub, type: "A", values: [waarde], ttl: 60 });
 function nep() {
@@ -37,4 +43,16 @@ test("gaat het mis, dan gaat het de volgende keer weer mee; één verkeerde rege
 test("na een fout steeds iets langer wachten, en zo lang als de aanbieder vraagt", () => {
   const g = new DnsGezet(), w = (mis: number, e?: unknown) => { g.mis = mis; return g.wacht(e) / 60_000; };
   assert.deepEqual([w(1), w(2), w(3), w(20)], [1, 2, 4, 32]); assert.equal(w(1, { wachtMs: 3600_000 }), 60); assert.equal(w(1, { wachtMs: 9 * DAG }), 360);
+});
+
+test("weigert de ene DNS-aanbieder, dan krijgt de andere een nieuw adres toch meteen", async (t) => {
+  const map = fs.mkdtempSync(path.join(os.tmpdir(), "dnsgezet-")), goed = path.join(map, "goed.json"), was = config.mailFrom;
+  config.mailFrom = "ik@vanes.test"; t.after(() => { config.mailFrom = was; fs.rmSync(map, { recursive: true, force: true }); });
+  const st = { ips4: ["192.0.2.1"], regels: [] as string[] }, gezien = new Set<string>();
+  const cluster = { cfg: { dns: [{ name: "stuk", type: "file", file: path.join(map, "weg", "x.json"), alleenAdressen: true }, { name: "goed", type: "file", file: goed, alleenAdressen: true }] }, dnsAdressen: () => ({ ips4: st.ips4, ips6: [] }), dnsGezet: new DnsGezet(), dnsDirty: true, dnsNa: 0, dnsStand: "",
+    raft: { status: () => ({ leaderSince: 1 }) }, due: (k: string) => !gezien.has(k) && !!gezien.add(k), event: (_s: string, m: string) => { st.regels.push(m); } } as unknown as ClusterService;
+  const adres = () => JSON.parse(fs.readFileSync(goed, "utf8"))["cloud/A"].values;
+  await syncDns(cluster); assert.deepEqual(adres(), ["192.0.2.1"]); assert.ok(cluster.dnsDirty && cluster.dnsNa > Date.now());
+  st.ips4 = ["192.0.2.2"]; await syncDns(cluster); assert.deepEqual(adres(), ["192.0.2.2"]);
+  assert.equal(st.regels.length, 1, "niet bij elke poging een regel in het logboek");
 });
