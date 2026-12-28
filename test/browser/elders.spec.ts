@@ -8,7 +8,7 @@ test("Bestanden bij Google Drive laten staan en hier openen, zoeken en kopiëren
   const foto = async (n: string) => { if (process.env.KIJK) { await page.waitForTimeout(300); await page.screenshot({ path: `${process.env.KIJK}/el-${n}.png` }); } };
   const past = async () => expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
   await page.goto("/#instellingen/googledrive"); await page.locator("#password").fill("browser-test-password"); await page.locator("#loginForm button.primary").click();
-  const scherm = page.locator('.settings-sec[data-sec="googledrive"]'), dlg = page.locator("#gdriveDlg"), lijst = page.locator("#fileList"), kijker = page.locator("#fileViewer"), menu = page.locator(".files-dlg"), rij = (naam: string) => lijst.locator("li", { hasText: naam });
+  const scherm = page.locator('[data-blok="googledrive"]'), dlg = page.locator("#gdriveDlg"), lijst = page.locator("#fileList"), kijker = page.locator("#fileViewer"), menu = page.locator(".files-dlg"), rij = (naam: string) => lijst.locator("li", { hasText: naam });
   await request.post("/__test/drive-deel", { data: { id: "huis" } }); await request.post("/__test/drive-deel", { data: { id: "form" } }); const { sleutel } = await (await request.post("/__test/drive-deel", { data: { id: "brief" } })).json();
   await scherm.locator("[data-koppel]").click(); await dlg.locator("[name=wie]").fill("ik@voorbeeld.test"); await dlg.locator("[name=bestand]").setInputFiles({ name: "sleutel.json", mimeType: "application/json", buffer: Buffer.from(sleutel) }); await dlg.locator("button.primary").click();
   await expect(dlg).toContainText("lezer@proef"); await dlg.locator('[data-act="sluit"]').click(); await expect(scherm).toContainText("Er komen 3 bestanden mee", { timeout: 15_000 }); await foto("begin");
@@ -53,8 +53,11 @@ test("bestanden elders: kort en binnen de kaders op een smalle telefoon, ook in 
   for (const locale of ["nl-NL", "en-GB"]) {
     const c = await browser.newContext({ locale, viewport: { width: 360, height: 780 }, serviceWorkers: "block", extraHTTPHeaders: auth }), page = await c.newPage(), fout: string[] = []; await page.addInitScript(volgLaden); await page.goto("/"); await expect(page.locator("#app")).toBeVisible();
     for (const [scherm, vensters] of [["bestanden", []], ["bestanden/elders", []], [`bestanden/elders/${id}`, ["[data-more='0']", "[data-more='1']", "[data-more='2']", "[data-more='1'] >> dialog:modal [data-act=kopie]", "[data-open='1']"]], ["instellingen/googledrive", ["[data-wijze]", "[data-letop]"]]] as [string, string[]][]) {
-      await page.evaluate((h) => { location.hash = h; }, scherm); for (const x of await page.evaluate(meet) as string[]) fout.push(`#${scherm}: ${x}`);
+      await page.evaluate((h) => { location.hash = h; }, scherm); await page.evaluate("window.stil()");
+      // Eerst de lengte zoals je het scherm ziet: een blok in een lijst staat open en de rest dicht. `meet` zet daarna alles open.
+      if (scherm.startsWith("instellingen/")) await expect(page.locator("details.fold[open]:visible")).toHaveCount(1);
       const hoog = await schermen(page); if (hoog > 1.3) fout.push(`#${scherm} is ${hoog} schermen lang`);
+      for (const x of await page.evaluate(meet) as string[]) fout.push(`#${scherm}: ${x}`);
       if (scherm.startsWith("bestanden/")) await expect(page.locator("#filesTitle")).toHaveText(scherm.endsWith(id) ? "Google Drive" : locale === "nl-NL" ? "Bestanden elders" : "Files elsewhere");
       if (process.env.KIJK) await page.screenshot({ path: `${process.env.KIJK}/kader-${locale}-${scherm.split("/").slice(0, 2).join("-")}-${scherm.split("/").length}.png` });
       for (const v of vensters) for (const x of await meetVenster(page, v)) fout.push(`#${scherm}, ${x}`);

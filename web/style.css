@@ -491,7 +491,7 @@ div.files-empty { display: grid; justify-items: center; gap: 12px; padding: 40px
 .start-tegel b { font-weight: 600; font-size: 15px; line-height: 1.25; }
 .start-tegel small { color: var(--muted); font-size: 13px; line-height: 1.35; }
 .start-meer { width: 100%; margin-top: 8px; background: var(--sunk); }
-.settings-sec[data-sec="mailstart"] > .meer-group, .settings-sec[data-sec="mailstart"] > h2 { margin-bottom: 12px; }
+[data-sec="mailstart"] > .meer-group { margin-bottom: 12px; }
 @media (min-width: 901px) { :is([data-sec="mailstart"], [data-sec="mailprogramma"]) .start-tegels { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
 .mailstart-dlg > p, .mailstart-dlg .howto { margin: 0 0 12px; }
 .mailstart-dlg .howto a, .mailstart-dlg .start-plan a, .mailstart-dlg form a { color: var(--accent); }
@@ -969,7 +969,7 @@ button.small { padding: 4px 8px; font-size: 13px; }
 .meer-row, .meer-me, .meer-status { display: flex; align-items: center; justify-content: flex-start; gap: 14px; min-height: 52px; padding: 7px 12px; width: 100%; color: var(--text); text-decoration: none; background: none; border: 0; border-radius: var(--hoek-knop, 12px); font: inherit; text-align: left; cursor: pointer; }
 .meer-row:hover, .meer-me:hover { background: var(--sunk); }
 .meer-status:not(a, button) { cursor: default; }
-.meer-row .grow, .meer-me .grow, .meer-status .grow { flex: 1; display: grid; gap: 1px; line-height: 1.35; }
+.meer-row .grow, .meer-me .grow, .meer-status .grow { flex: 1; min-width: 0; overflow-wrap: anywhere; display: grid; gap: 1px; line-height: 1.35; }
 .meer-row small, .meer-me small, .meer-status small { color: var(--muted); font-size: 13px; }
 .meer-row .val { color: var(--muted); font-size: 14px; }
 .chev { width: 18px; height: 18px; color: var(--muted); opacity: .7; }

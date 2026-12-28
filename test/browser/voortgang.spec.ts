@@ -46,7 +46,7 @@ test("mail starten en de lege inbox: de stand per postvak loopt mee", async ({ p
   });
   await page.goto("/#mail"); const lijst = page.locator("#messages .mailstart");
   await expect(lijst).toContainText("5 mails opgehaald"); n = 60; await expect(lijst).toContainText("60 mails opgehaald", snel);
-  await page.goto("/#instellingen/mailstart"); const sec = page.locator('.settings-sec[data-sec="mailstart"]');
+  await page.goto("/#instellingen/mailstart"); const sec = page.locator('[data-blok="mailstart"]');
   await expect(sec).toContainText("60 mails opgehaald"); n = 90; await expect(sec).toContainText("90 mails opgehaald", snel); await foto(page, "mailstart");
 });
 

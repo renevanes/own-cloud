@@ -4,7 +4,7 @@ test("Outlook bijhouden: aanmelden, kiezen wat er meekomt, en daarna OneDrive me
   const fouten: string[] = []; page.on("pageerror", (e) => fouten.push(e.message)); await request.post("/__test/reset"); await request.post("/__test/onedrive"); await request.post("/__test/outlook"); await page.setViewportSize({ width: 390, height: 780 });
   const foto = async (n: string) => { if (process.env.KIJK) { await page.waitForTimeout(300); await page.screenshot({ path: `${process.env.KIJK}/ol-${n}.png` }); } };
   await page.goto("/#instellingen/bijhouden"); await page.locator("#password").fill("browser-test-password"); await page.locator("#loginForm button.primary").click();
-  const scherm = page.locator('.settings-sec[data-sec="bijhouden"]'), dlg = page.locator("#bijhoudenDlg"), kop = page.locator("#koppelDlg"), drive = page.locator('.settings-sec[data-sec="onedrive"]');
+  const scherm = page.locator('[data-blok="bijhouden"]'), dlg = page.locator("#bijhoudenDlg"), kop = page.locator("#koppelDlg"), drive = page.locator('[data-blok="onedrive"]');
   const toestemming = async () => {
     await expect(kop.locator("#koppelCode")).toHaveValue("BCDF2345"); await expect(kop.locator("a.btn")).toHaveAttribute("href", /inloggen$/); await foto("code"); await request.post("/__test/onedrive-ja"); await expect(kop).toBeHidden({ timeout: 15_000 });
   };

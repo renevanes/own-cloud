@@ -38,7 +38,7 @@ function maak({ esc, me, section, gezond, logUit, klapTelefoon }, delen) {
           const smal = phoneScreen(), kop = document.createElement(smal ? "summary" : "h3"); vak = document.createElement(smal ? "details" : "div"); kop.textContent = r.naam; vak.append(kop, root);
           if (smal) { vak.className = "fold"; oneOpen([vak]); }
         }
-        vak.dataset.blok = r.sec; blokken[id].append(vak); blokken[id].hidden = false;
+        vak.dataset.blok = r.sec; blokken[id].append(vak); blokken[id].hidden = false; blokken[id].classList.toggle("heel", r.binnen === "heel");
       }
       root.hidden = false; root.closest("[data-blok]").hidden = !mag(r);
     }
@@ -115,6 +115,8 @@ function maak({ esc, me, section, gezond, logUit, klapTelefoon }, delen) {
 
   $("#tab-instellingen").addEventListener("click", (e) => {
     if (e.target.closest("[data-wissel]")) return delen.wissel.open();
+    // Een link naar een ander blok op dit scherm, terwijl dat al het adres is: dan verandert het adres niet en doen we het hier.
+    const link = e.target.closest('a[href^="#instellingen/"]'), blok = link?.hash === location.hash ? link.hash.split("/")[1] : ""; if (BINNEN.has(blok)) return menu.openBlok(blok);
     const el = e.target.closest("[data-regel]"); if (!el) return;
     const [id, i] = el.dataset.regel.split("."), r = MENU[id].regels[i];
     if (r.doe) return DOE[r.doe]();
@@ -134,11 +136,11 @@ function maak({ esc, me, section, gezond, logUit, klapTelefoon }, delen) {
   /** De lijst waar een scherm in staat, als adres. */
   const boven = (sec) => { const id = voorMij(sec)?.id ?? "begin"; return MENU[sec]?.tab ?? (id === "begin" ? "instellingen" : `instellingen/${id}`); };
 
-  return {
+  const menu = {
     teken, bij, boven, zetBlokken,
     /** Het adres van een blok: dat blok open, of het eerste kopje ervan. */
     openBlok(sec) {
-      const vak = $(`[data-blok="${sec}"]`); if (!vak) return;
+      const vak = $(`[data-blok="${sec}"]`); if (!vak || BINNEN.get(sec).r.binnen === "heel") return;
       const d = vak.matches("details") ? vak : vak.querySelector("details[open]") ?? vak.querySelector("details");
       // Eerst de rest dicht: anders sluit het blok dat nog open stond straks dit blok (zijn seintje komt later).
       for (const o of vak.closest(".settings-sec").querySelectorAll("details.fold[open]")) if (o !== d && !o.contains(d)) o.open = false;
@@ -159,6 +161,7 @@ function maak({ esc, me, section, gezond, logUit, klapTelefoon }, delen) {
     /** Hoeveel nieuwe fouten er in het foutlogboek staan. */
     async tel() { const n = await delen.fouten.count().catch(() => fouten); if (n !== fouten) { fouten = n; bij(); } },
   };
+  return menu;
 }
 
 /** Hoe dit onderdeel in de app komt: zie index.js. */

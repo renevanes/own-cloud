@@ -11,7 +11,7 @@
  *   kaart hier begint een nieuw blokje regels
  *   deel  welk uitklapblok bij Telefoon open gaat. Achter elk tandwiel heet die regel "Op je telefoon" (test/cloudoftelefoon.test.ts)
  *   ook   dit scherm heeft zijn vaste plek ergens anders; dit is een tweede weg erheen
- *   binnen  geen regel maar meteen op dit scherm zelf, bovenaan: "koppen" = elk kopje van dat scherm is een blok, "blok" = het hele scherm is één blok met deze naam.
+ *   binnen  geen regel maar meteen op dit scherm zelf, bovenaan: "koppen" = elk kopje van dat scherm is een blok, "blok" = het hele scherm is één blok met deze naam, "heel" = het staat er gewoon.
  *         Zijn eigen adres blijft werken (shared/binnen.js). Neem dit voor een scherm met een paar keuzes of één knop
  */
 export const MENU = {
@@ -91,14 +91,20 @@ export const MENU = {
     { sec: "overgezet", naam: "Wat is overgezet", sub: "Je mail en bestanden van je oude werkplek", icoon: "goed", als: ["overgezet"] },
     { sec: "bedrijfover", naam: "Een bedrijf overzetten", sub: "Iedereen in één keer uit Microsoft 365", icoon: "bedrijf", als: ["eigenaar"] },
     { sec: "importeren", naam: "Importeren", sub: "Alles van Google, of je foto's uit iCloud", icoon: "ophalen" },
-    { sec: "bijhouden", naam: "Agenda en contacten bijhouden", sub: "Van Google, iCloud, Nextcloud en meer", icoon: "agenda" },
-    { sec: "googledrive", naam: "Google Drive bijhouden", sub: "Nieuwe bestanden komen vanzelf mee", icoon: "herhaal" },
-    { sec: "onedrive", naam: "OneDrive bijhouden", sub: "Van je werk of van jezelf", icoon: "wolk" },
-    { sec: "opslagdienst", naam: "Andere opslag bijhouden", sub: "Dropbox, Nextcloud, STACK en meer", icoon: "server" },
-    { sec: "mailstart", naam: "Mail starten of verhuizen", sub: "Nieuw adres, of je oude mail erbij", icoon: "verhuis" },
-    { sec: "gmail", naam: "Gmail koppelen", icoon: "stekker", als: ["eigenaar"] },
-    { sec: "mailkopie", naam: "Andere mail kopiëren", sub: "Microsoft, iCloud, KPN, Ziggo en meer", icoon: "kopieer", als: ["eigenaar"] },
+    { sec: "blijftbij", naam: "Andere diensten bijhouden", sub: "Google Drive, OneDrive, agenda's en meer", icoon: "herhaal" },
+    { sec: "mailover", naam: "Mail starten of verhuizen", sub: "Nieuw adres, of je oude mail erbij", icoon: "verhuis" },
     { doe: "google", naam: "Google Foto's vanaf je telefoon", sub: "Uit een export van Google", icoon: "foto", als: ["app"] },
+  ] },
+  blijftbij: { naam: "Andere diensten bijhouden", onder: "overstap", uitleg: "Wat daar verandert, komt vanzelf hierheen.", regels: [
+    { sec: "bijhouden", naam: "Agenda, contacten en taken", sub: "Van Google, iCloud, Nextcloud en meer", icoon: "agenda", binnen: "blok" },
+    { sec: "googledrive", naam: "Google Drive", sub: "Nieuwe bestanden komen vanzelf mee", icoon: "herhaal", binnen: "blok" },
+    { sec: "onedrive", naam: "OneDrive", sub: "Van je werk of van jezelf", icoon: "wolk", binnen: "blok" },
+    { sec: "opslagdienst", naam: "Andere opslag", sub: "Dropbox, Nextcloud, STACK en meer", icoon: "server", binnen: "blok" },
+  ] },
+  mailover: { naam: "Mail starten of verhuizen", onder: "overstap", regels: [
+    { sec: "mailstart", naam: "Mail starten of verhuizen", sub: "Nieuw adres, of je oude mail erbij", icoon: "verhuis", binnen: "heel" },
+    { sec: "gmail", naam: "Gmail koppelen", sub: "Ook je Google-agenda", icoon: "stekker", als: ["eigenaar"] },
+    { sec: "mailkopie", naam: "Andere mail kopiëren", sub: "Microsoft, iCloud, KPN, Ziggo en meer", icoon: "kopieer", als: ["eigenaar"] },
   ] },
   mijncloud: { naam: "Mijn cloud", onder: "begin", als: ["eigenaar"], stand: true, voet: { sec: "nieuw", naam: "Nog een cloud, of zelf aanbieder worden" }, regels: [
     { sec: "kosten", naam: "Kosten", sub: "Wat je cloud kost, met een budget", icoon: "kosten" },

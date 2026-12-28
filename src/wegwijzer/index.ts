@@ -46,7 +46,7 @@ const woordenVan = (...s: string[]) => new Set([...splits(s.join(" ")), ...split
 
 interface Taalversie { rauw: Ruw[]; tabs: Map<string, string>; nav: Map<string, string>; navEigenaar: Set<string>; menu: Menu }
 /** De indeling van het menu: web/shared/menu.js. */
-interface Regel { sec?: string; naar?: string; doe?: string; plek?: string; klik?: string; naam: string; sub?: string; als?: string[]; ook?: boolean; binnen?: "koppen" | "blok" }
+interface Regel { sec?: string; naar?: string; doe?: string; plek?: string; klik?: string; naam: string; sub?: string; als?: string[]; ook?: boolean; binnen?: "koppen" | "blok" | "heel" }
 type Menu = Record<string, { naam: string; onder?: string; tab?: string; als?: string[]; regels: Regel[] }>;
 /** De pagina's onder Meer (web/features/meer.js) gaan over één app: die komen uit src/gebruik, en Apps van anderen staat in hulp.ts. */
 const APPS = ["meerApp", "meerAnderen"];
@@ -94,7 +94,7 @@ function* maak(): Generator<void, Alles> {
   };
   const lijstAls = (id: string): Als[] => { const m = nl.menu[id]; return [...eigen(m.als), ...(m.onder && id !== "nieuw" ? lijstAls(m.onder) : [])]; };
   /** Een scherm waarvan de kopjes op de lijst zelf staan (`binnen` in menu.js): dat heeft geen eigen naam meer in de app. */
-  const losseKoppen = (sec: string) => { const p = rij.get(sec); return !!p && nl.menu[p[0]].regels[p[1]].binnen === "koppen"; };
+  const losseKoppen = (sec: string) => { const p = rij.get(sec); return !!p && ["koppen", "heel"].includes(nl.menu[p[0]].regels[p[1]].binnen ?? ""); };
   const schermPad = (v: Taalversie, scherm: string): string[] => {
     const sec = /^instellingen\/(\w+)$/.exec(scherm)?.[1];
     if (!sec) return [v.tabs.get(scherm) ?? scherm];
@@ -129,7 +129,7 @@ function* maak(): Generator<void, Alles> {
     const sec = scherm.replace("instellingen/", ""), p = scherm !== sec ? rij.get(sec) : undefined, koppen = nl.rauw.flatMap((r, i) => (r.scherm === scherm && r.soort === "scherm" ? [i] : []));
     zet((_t, v) => {
       const pad = schermPad(v, scherm);
-      return { titel: pad.at(-1)!, pad: pad.slice(0, -1), plek: p && nl.menu[p[0]].regels[p[1]].binnen ? [v.menu[p[0]].regels[p[1]].naam] : [], anders: [v.nav.get(sec) ?? "", ...(v.menu[sec]?.regels.filter((r) => r.binnen === "koppen").map((r) => r.naam) ?? []), ...koppen.map((i) => v.rauw[i].titel).filter(heel)], uitleg: [...new Set([p ? v.menu[p[0]].regels[p[1]].sub ?? "" : "", ...koppen.map((i) => v.rauw[i].uitleg)].map(zonderGat).filter(Boolean).map((z) => z.replace(/[^.?!]$/, "$&.")))].join(" ") };
+      return { titel: pad.at(-1)!, pad: pad.slice(0, -1), plek: p && nl.menu[p[0]].regels[p[1]].binnen ? [v.menu[p[0]].regels[p[1]].naam] : [], anders: [v.nav.get(sec) ?? "", ...(v.menu[sec]?.regels.filter((r) => r.binnen && losseKoppen(r.sec!)).map((r) => r.naam) ?? []), ...koppen.map((i) => v.rauw[i].titel).filter(heel)], uitleg: [...new Set([p ? v.menu[p[0]].regels[p[1]].sub ?? "" : "", ...koppen.map((i) => v.rauw[i].uitleg)].map(zonderGat).filter(Boolean).map((z) => z.replace(/[^.?!]$/, "$&.")))].join(" ") };
     }, { soort: "scherm", naar: `#${scherm}`, als: schermAls(scherm) });
   }
 

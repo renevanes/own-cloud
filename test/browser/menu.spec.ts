@@ -84,6 +84,21 @@ test("telefoon: de keuzes van een app staan meteen achter het tandwiel, en hun o
   await page.locator("#kopTerug").click(); await expect(page.locator("#tab-fotos")).toBeVisible();
 });
 
+test("telefoon: Overstappen is een korte lijst; wat je bijhoudt staat op één scherm en de tegels voor mail staan er meteen", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 780 }); await inloggen(page); await naar(page, "instellingen/overstap"); const rijen = scherm(page).locator("a.meer-row");
+  await expect(rijen.first()).toBeVisible(); expect(await rijen.count()).toBeLessThanOrEqual(7);
+  await rijen.filter({ hasText: "Andere diensten bijhouden" }).click(); const blokken = scherm(page).locator("details[data-blok]"); await expect(blokken).toHaveCount(4); await expect(page.locator("details.fold[open]:visible")).toHaveCount(0);
+  // Oude adressen, ook als je er al bent: steeds alleen dat blok open.
+  for (const sec of ["opslagdienst", "googledrive", "bijhouden", "onedrive"]) {
+    await naar(page, `instellingen/${sec}`); await expect(scherm(page).locator(`[data-blok="${sec}"]`)).toHaveAttribute("open", ""); await expect(page.locator("details.fold[open]:visible")).toHaveCount(1);
+    await expect(scherm(page).locator(`[data-blok="${sec}"] [data-koppel]`)).toBeVisible();
+  }
+  // Hoelang de cloud ook over zijn antwoord doet: de tegels staan er, dus de regels eronder springen niet weg onder je vinger.
+  let door = () => {}; const wacht = new Promise<void>((r) => { door = r; }); await page.route("**/api/mail-start", async (r) => { await wacht; await r.continue(); });
+  await naar(page, "instellingen/mailover"); await expect(scherm(page).locator(".start-tegel")).toHaveCount(6); await expect(scherm(page).locator("a.meer-row", { hasText: "Gmail koppelen" })).toBeVisible();
+  door(); await scherm(page).locator("[data-doel=meer]").click(); await expect(page.locator("#mailstartDlg")).toBeVisible();
+});
+
 test("wat moet er nog: één regel op Vandaag, één lijst, en wat je niet wilt haal je eraf", async ({ page }) => {
   await inloggen(page); await naar(page, "vandaag"); const regel = page.locator("#dagDoen"); await expect(regel).toBeVisible();
   expect(await page.locator("#tab-vandaag").evaluate((el) => el.scrollHeight - el.clientHeight)).toBeLessThanOrEqual(0);
