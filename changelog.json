@@ -1,5 +1,13 @@
 [
   {
+    "version": "1.275",
+    "date": "2026-12-28",
+    "changes": [
+      "De korte melding onderin was bij de skin Glas een leeg donker vlak, bijvoorbeeld na het kiezen van een profiel. Je leest de tekst nu weer, ook in de Wachtwoordkluis en bij Gmail op je telefoon.",
+      "Bij de skin Glas scheen een lijst soms door de knoppen heen die eroverheen liggen, zoals bij Papieren. Dat is opgelost."
+    ]
+  },
+  {
     "version": "1.274",
     "date": "2026-12-28",
     "changes": [
