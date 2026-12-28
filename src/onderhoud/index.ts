@@ -8,6 +8,7 @@
 import type { FastifyInstance } from "fastify";
 import { object, string } from "../apiContract.js";
 import { passwordHashOf, requireOwner, uid, verifyPassword } from "../auth.js";
+import { magMeelezen } from "../centraallog/routes.js";
 import { clusterService } from "../cluster/routes.js";
 import type { ClusterService } from "../cluster/service.js";
 import { startNu } from "../cluster/updates.js";
@@ -112,8 +113,8 @@ export function onderhoudRoutes(app: FastifyInstance) {
     // Deze vaste schermen van de eigenaar, en niets anders.
     const b = openBinnen(OWNER_ID), lees = async (url: string) => { const r = await app.inject({ method: "GET", url, headers: { authorization: `Bearer ${b.token}` } }); return r.statusCode === 200 ? r.json() : null; };
     try {
-      const [cluster, gezondheid, bewaking, opslag] = [await lees("/api/cluster/status"), await lees("/api/health?fresh=1"), await lees("/api/bewaking"), await lees("/api/opslag")];
-      return { cluster, gezondheid, bewaking, opslag: opslag && { delen: opslag.delen, schijf: opslag.schijf } };
+      const [cluster, gezondheid, bewaking, opslag, logboek] = [await lees("/api/cluster/status"), await lees("/api/health?fresh=1"), await lees("/api/bewaking"), await lees("/api/opslag"), magMeelezen() ? await lees("/api/centraallog?aantal=150") : null];
+      return { cluster, gezondheid, bewaking, logboek, opslag: opslag && { delen: opslag.delen, schijf: opslag.schijf } };
     } finally { b.dicht(); }
   });
 }

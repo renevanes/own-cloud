@@ -17,6 +17,8 @@ registreerInstelling({ id: "chat-bewaren", naam: "Hoe lang berichten in Chat bli
   soort: "getal", vak: "bewaren", standaard: 0, alleenCloud: true, keuzes: [[0, "Altijd"], [1825, "Vijf jaar"], [730, "Twee jaar"], [365, "Een jaar"], [90, "90 dagen"], [30, "30 dagen"]] });
 registreerInstelling({ id: "cloudlogboek", naam: "Hoe lang het logboek van de cloud blijft", uitleg: "Wie wat wijzigde aan de cloud. Voor een bedrijf kan langer nodig zijn.",
   soort: "getal", vak: "bewaren", standaard: 365, alleenCloud: true, keuzes: [[365, "Een jaar"], [730, "Twee jaar"], [1095, "Drie jaar"], [1825, "Vijf jaar"]] });
+registreerInstelling({ id: "centraallog", naam: "Hoe lang het centrale logboek blijft", uitleg: "Wat er met je servers, de achtergrondtaken en de app gebeurde. Uitslagen van back-uptests blijven altijd.",
+  soort: "getal", vak: "bewaren", standaard: 90, alleenCloud: true, keuzes: [[30, "30 dagen"], [90, "90 dagen"], [180, "Een half jaar"], [365, "Een jaar"]] });
 registreerInstelling({ id: "verplaatst-terug", naam: "Hoe lang verplaatsen naar een andere omgeving terug kan", uitleg: "Zo lang staat bij Verplaatsen wat je van werk naar privé bracht, of andersom, met een knop om het terug te zetten.",
   soort: "getal", vak: "bewaren", standaard: 30, strengst: langst, keuzes: [[30, "30 dagen"], [90, "90 dagen"], [180, "Een half jaar"], [365, "Een jaar"]] });
 registreerInstelling({ id: "prijzen-bewaren", naam: "Hoe lang je ziet welke prijzen veranderden", uitleg: "Je cloud onthoudt wanneer een aanbieder een prijs wijzigde. Je ziet het bij Prijzen.",
@@ -39,5 +41,6 @@ export const linkDuur = (userId: number) => geldt("link-duur", userId).waarde as
 /** 0 = altijd. */
 export const chatDagen = () => cloudGeldt("chat-bewaren") as number;
 export const logboekDagen = () => cloudGeldt("cloudlogboek") as number;
+export const centraallogDagen = () => cloudGeldt("centraallog") as number;
 export const prijzenDagen = () => cloudGeldt("prijzen-bewaren") as number;
 export const mailGrens = () => ({ uur: cloudGeldt("mail-per-uur") as number, dag: cloudGeldt("mail-per-dag") as number });

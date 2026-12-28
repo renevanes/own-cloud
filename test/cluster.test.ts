@@ -202,6 +202,15 @@ test("de slak: vermenigvuldigen, repliceren, failover, zelfherstel, fencing, bac
     assert.deepEqual(events.json.map((e: { title: string }) => e.title).sort(), ["Na failover", "Tandarts"]);
   });
 
+  await t.test("6b. centraal logboek: de laatste regels van de weggevallen server staan bij de andere, en ook die van de meekijker", async () => {
+    const log = async (vraag: string) => (await api(newLeader.api_url, `/api/centraallog?${vraag}`, { token })).json;
+    const weg = await log("server=n-first&aantal=200");
+    assert.ok(weg.regels.some((r: { tekst: string }) => /^Deze server is gestart/.test(r.tekst)), JSON.stringify(weg.regels.slice(0, 5)));
+    const meekijker = rows.find((r) => r.kind === "witness")!.id;
+    await waitFor("regels van de meekijker", async () => (await log(`server=${meekijker}`)).regels.length > 0, 20_000);
+    assert.ok((await log("welke=cloud&aantal=200")).regels.length > 0);
+  });
+
   await t.test("7. zelfherstel: vervangt de weggevallen node automatisch", async () => {
     await waitFor("vervanger klaar en oude node verwijderd", () => {
       const r = registry(h, newLeader.id);

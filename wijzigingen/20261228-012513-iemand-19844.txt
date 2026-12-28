@@ -1,0 +1,4 @@
+Nieuw: het centrale logboek, bij Mijn cloud, Onderhoud en back-ups. Daar staat op volgorde van tijd wat al je servers, de taken op de achtergrond en de app op je telefoon melden.
+Valt een server uit, dan lees je bij de andere nog wat hij het laatst liet weten.
+Wacht een taak, zoals een back-uptest, dan staat in het logboek waarop en hoelang. Je kunt filteren, zoeken en kopiëren.
+Je kiest bij Regels hoelang het logboek blijft en of Claude het versleuteld kan meelezen als je om hulp vraagt. Vanzelf gaat er niets naar buiten.
