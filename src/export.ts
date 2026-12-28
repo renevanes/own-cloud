@@ -68,6 +68,8 @@ const selections = {
   papers: "SELECT id,status,bron,file_id,naam,afzender,soort,titel,datum,begin,eind,opzeg,verlengt,bedrag,per,valuta,kenmerk,notitie,vooraf,opgezegd,vervangen,gemaakt FROM papieren WHERE user_id=? ORDER BY gemaakt",
   expenses: "SELECT id,soort,stand,file_id,naam,winkel,datum,bedrag,btw,meters,tarief,van,naar,retour,categorie,omschrijving,project,met,gevraagd,besluit,reden,betaald,gemaakt FROM onkosten WHERE user_id=? ORDER BY gemaakt",
   expenseAccount: "SELECT iban,naam FROM onkosten_rekening WHERE user_id=?",
+  shifts: "SELECT id,dag,begin,eind,pauze,taak,notitie FROM diensten WHERE user_id=? ORDER BY dag,begin",
+  unavailable: "SELECT weekdag,dag,begin,eind FROM rooster_niet WHERE user_id=?",
   questionnaires: "SELECT id,titel,uitleg,vragen,status,tot,anoniem,samen,gemaakt FROM vragenlijsten WHERE user_id=? ORDER BY gemaakt",
   // Van een anonieme lijst pas vanaf drie antwoorden, net als op het scherm (src/vragenlijsten).
   questionnaireAnswers: "SELECT a.lijst_id,a.naam,a.antwoorden,a.gemaakt FROM vragenlijst_antwoorden a JOIN vragenlijsten l ON l.id=a.lijst_id WHERE l.user_id=? AND (l.anoniem=0 OR (SELECT COUNT(*) FROM vragenlijst_antwoorden x WHERE x.lijst_id=l.id)>=3)",

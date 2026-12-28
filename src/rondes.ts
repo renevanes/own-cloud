@@ -17,6 +17,7 @@ import { bijhoudenRonde } from "./bijhouden/index.js";
 import { ruimGebeurtenissen, werkRonde } from "./centraallog/werk.js";
 import { drainBoekhouden } from "./boekhouden/index.js";
 import { volgRonde } from "./calendar/volgen.js";
+import { roosterRonde } from "./rooster/index.js";
 import { machtigRonde } from "./machtigen/index.js";
 import { eindeRonde } from "./delen/einde.js";
 import { erbijRonde } from "./delen/erbij.js";
@@ -88,6 +89,7 @@ export function vasteRondes(app: FastifyInstance) {
   elke(app, 5 * MIN, "centraal logboek", () => werkRonde());
   elke(app, UUR, "aanmeldingen", () => houdAangemeld());
   elke(app, UUR, "prullenbak", () => purgeTrash());
+  elke(app, UUR, "oude roosters", () => roosterRonde());
   elke(app, UUR, "oude versies", () => purgeVersies());
   elke(app, UUR, "deellinks", () => purgeLinks());
   elke(app, UUR, "oude gebeurtenissen", () => ruimGebeurtenissen());

@@ -24,6 +24,7 @@ const VENSTERS: Record<string, string[]> = {
   "instellingen/samenplannen": ["[data-nieuw]"], "instellingen/seintjes": ["[data-nieuw]"], "instellingen/sleutels": ["[data-nieuw]"], "instellingen/soevereiniteit": ["[data-soev]"], "instellingen/versleuteling": ["[data-over=kluis]", "[data-over=mail]"],
   "deel/chat": ["[data-nieuw]", "[data-nieuw] >> #chatDlg [data-samen]", ".chat-rij >> .chat-kop .icoonknop[data-menu]", "[data-bericht]", "[data-erbij]"],
   "deel/onkosten": [".ok-erbij", ".ds-tandwiel", ".ds-tandwiel >> #onkostenDlg [data-hoe]"],
+  "deel/rooster": [".ds-tandwiel", ".ds-tandwiel >> #roosterDlg [data-hoe]", "[data-doe=niet]", "[data-mijn]"],
   "deel/papieren": ["[data-doe=erbij]", "[data-doe=hoe]", ".ds-tandwiel"],
   "instellingen/verbonden": ["[data-link]", "[data-heb]", "[data-nextcloud]"],
   "deel/vragenlijsten": ["[data-nieuw]", "[data-nieuw] >> #vragenVenster [data-begin=mening]"], "deel/later-lezen": [".ds-tandwiel"], "deel/muziek": ["[data-doe=sleutel]"], "deel/pakketten": ["[data-doe=instellen]", "[data-doe=nieuw]"], "deel/signalen": ["[data-doe=nieuw]"], "deel/uitschrijven": ["[data-doe=instellen]"], "deel/pdf": ["[data-doe=plak]"],
@@ -47,6 +48,7 @@ async function vul(page: Page) {
     await doe("PUT", "/api/ondertekening", { naam: LANG, adres: `${LANG} 123, Bovenkarspel`, telefoon: "012 3456789", site: "basisscholengemeenschap.voorbeeld.test/oudercommissie", regel: "", voet: ADRES, logo: "geen", wie: "voor" });
     await doe("POST", "/api/users", { name: "Kim", localpart: "kim", password: "lang-wachtwoord-1" }); await doe("PUT", `/api/namens/${user.id}`, { mail: "lezen", zichtbaar: true, agendas: [], tot: Date.now() + 200 * 864e5 });
     for (const [wie, naam] of [[{ mens: user.id }, ""], [{ mensen: [user.id], naam: LANG }, LANG]] as [object, string][]) { const { id } = await doe("POST", "/api/chat/gesprekken", wie); for (const tekst of [`Kom je ook, ${naam || LANG}?`, `https://${ADRES.split("@")[1]}/${"lang".repeat(20)}`]) await doe("POST", `/api/chat/${id}/berichten`, { tekst, sleutel: crypto.randomUUID() }); }
+    const morgen = new Date(Date.now() + 864e5).toLocaleDateString("sv-SE"); await doe("POST", "/api/rooster/plan", { rooster: 0, wie: 1, dagen: [morgen], begin: 480, eind: 1020, pauze: 30, taak: LANG, notitie: LANG }); await doe("POST", "/api/rooster/plan", { rooster: 0, wie: null, dagen: [morgen], begin: 1080, eind: 1320, taak: LANG }); await doe("POST", "/api/rooster/delen", { rooster: 0, week: morgen });
     for (const [soort, velden] of [["zonder", { bedrag: 123456, winkel: LANG }], ["km", { van: LANG, naar: LANG, meters: 1234500, retour: true }]] as [string, object][]) { const { id } = await doe("POST", "/api/onkosten", { soort }); await doe("PATCH", `/api/onkosten/${id}`, { ...velden, omschrijving: `Overleg met ${LANG}`, project: LANG }); }
     await doe("POST", "/api/groepen", { naam: LANG, soort: "gezin", adres: "algemene-ledenvergadering-oudercommissie", leden: [{ id: 1, beheer: true }, { id: user.id }], delen: ["calendar"] });
   }, { LANG, ADRES });
