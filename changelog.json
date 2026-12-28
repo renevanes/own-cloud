@@ -1,5 +1,12 @@
 [
   {
+    "version": "1.299",
+    "date": "2026-12-28",
+    "changes": [
+      "De oefening zonder je servers begint nu ook als al je opslagplaatsen back-ups zijn. Eerst wilde hij alleen in een gewone opslagplaats iets neerzetten, en dan begon hij nooit"
+    ]
+  },
+  {
     "version": "1.298",
     "date": "2026-12-28",
     "changes": [
