@@ -8,7 +8,7 @@ import path from "node:path";
 const tmp = fs.mkdtempSync(path.join(os.tmpdir(), "eigen-centraallog-"));
 Object.assign(process.env, { DATA_DIR: path.join(tmp, "data"), MAIL_DOMAINS: "tests.test", MAIL_FROM: "owner@tests.test" });
 const { buildApp } = await import("../src/server.js"), { setPassword, createToken } = await import("../src/auth.js"), { db } = await import("../src/db.js");
-const { Logdoos, PER_MINUUT, PER_PAKKET } = await import("../src/centraallog/opslag.js"), { haalOp, antwoord } = await import("../src/centraallog/delen.js");
+const { Logdoos, GEWOON_PER_MINUUT, MAX_GEWOON, PER_MINUUT, PER_PAKKET } = await import("../src/centraallog/opslag.js"), { haalOp, antwoord } = await import("../src/centraallog/delen.js");
 const { alleenHier, noteer, startLogboek, stopLogboek, zetLogdoos } = await import("../src/centraallog/vang.js"), { ruimGebeurtenissen, verschil, WACHT_MS } = await import("../src/centraallog/werk.js");
 const { logGezondheid } = await import("../src/centraallog/gezondheid.js"), { rondAlles } = await import("../src/afronden.js"), { bewaarProbleem } = await import("../src/problemen.js"), { regelsVanStand } = await import("../src/console/standeigenaar.js");
 const DAG = 864e5, MIN = 60_000, NU = Date.now();
@@ -40,7 +40,14 @@ test("te veel tegelijk: het logboek loopt niet vol, en zegt wat er ontbreekt", (
   const d = new Logdoos(map(), "n-1");
   for (let i = 0; i < PER_MINUUT + 50; i++) d.noteer("info", "cloud", `regel ${String.fromCharCode(97 + (i % 26))}${i}`, NU);
   assert.equal(teksten(d).length, PER_MINUUT); d.noteer("info", "cloud", "later", NU + 2 * MIN);
-  assert.ok(teksten(d).includes("Er kwam zoveel tegelijk dat 50 regels niet zijn opgeschreven.")); d.sluit();
+  assert.ok(teksten(d).includes("Er kwam zoveel tegelijk dat 50 regels niet zijn opgeschreven."));
+  // Wat het programma gewoon vertelt verdringt een fout nooit: niet in dezelfde minuut, en niet als het vol raakt.
+  const druk = new Logdoos(map(), "n-1"), regel = (i: number) => `gewoon ${i.toString(26).replace(/\d/g, (c) => "qrstuvwxyz"[+c])}`; druk.noteer("error", "techniek", "de oudste fout", NU - MIN);
+  for (let i = 0; i < 100; i++) druk.noteer("info", "techniek", regel(i), NU); druk.noteer("error", "techniek", "toch nog", NU);
+  assert.equal(teksten(druk).length, GEWOON_PER_MINUUT + 2); assert.ok(teksten(druk).includes("toch nog"));
+  const bron = "x", vol = Array.from({ length: MAX_GEWOON + 40 }, (_, i) => ({ id: `x-${i + 2}`, bron, nr: i + 2, at: NU + i, tot: NU + i, niveau: "info", soort: "techniek", tekst: regel(i), keer: 1 }) as const);
+  druk.neem({ regels: [{ ...vol[0], id: "x-1", nr: 1, niveau: "error", tekst: "lang geleden" }, ...vol], bronnen: { x: "n-9" }, meer: false }); druk.ruimOp(NU - DAG);
+  const over = druk.lees({ ...ALLES, aantal: 9999, server: "n-9" }); assert.equal(over.length, MAX_GEWOON + 1); assert.equal(over.filter((r) => r.tekst === "lang geleden").length, 1); druk.sluit(); d.sluit();
 });
 
 test("doorgeven: alleen wat nieuw is, ook van een server die weg is, en nooit iets over jezelf", () => {

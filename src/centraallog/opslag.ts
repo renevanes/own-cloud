@@ -25,8 +25,8 @@ export interface Pakket { regels: Regel[]; /** Welke server bij welke bron hoort
 const MIN = 60_000;
 /** Dezelfde fout binnen tien minuten is dezelfde regel, maar hooguit een uur lang: dan is te zien of het de hele nacht duurde. */
 const SAMEN_MS = 10 * MIN, HOOGUIT_MS = 60 * MIN;
-/** Zoveel keer per minuut schrijven we hooguit iets op, en zoveel regels houden we per bron. */
-export const PER_MINUUT = 120, MAX_PER_BRON = 20_000, PER_PAKKET = 300, MAX_TEKST = 4000;
+/** Zoveel keer per minuut schrijven we hooguit iets op, en zoveel regels houden we per bron. Wat het programma gewoon vertelt mag een deel daarvan zijn, zodat dat een fout nooit verdringt. */
+export const PER_MINUUT = 120, GEWOON_PER_MINUUT = 60, MAX_PER_BRON = 20_000, MAX_GEWOON = 5000, PER_PAKKET = 300, MAX_TEKST = 4000;
 
 export class Logdoos {
   private db: Database.Database;
@@ -57,7 +57,7 @@ export class Logdoos {
       const over = this.over; this.minuut = nu; this.geschreven = 0; this.over = 0;
       if (over) this.zet("warn", "techniek", `Er kwam zoveel tegelijk dat ${over} regels niet zijn opgeschreven.`, nu);
     }
-    if (this.geschreven >= PER_MINUUT) { this.over++; return; }
+    if (this.geschreven >= (soort === "techniek" && niveau === "info" ? GEWOON_PER_MINUUT : PER_MINUUT)) { this.over++; return; }
     this.geschreven++;
     // Wat er gebeurde is elke keer een eigen regel. Een fout die zich herhaalt telt op.
     const sleutel = soort === "techniek" || niveau !== "info" ? `${niveau}|${soort}|${kort.split("\n", 1)[0].replace(/\d+/g, "#")}` : "";
@@ -126,8 +126,8 @@ export class Logdoos {
   }
   ruimOp(voor: number) {
     this.db.prepare("DELETE FROM regels WHERE tot < ?").run(voor);
-    for (const { bron } of this.db.prepare("SELECT bron FROM bronnen").all() as { bron: string }[])
-      this.db.prepare("DELETE FROM regels WHERE bron = ? AND nr <= (SELECT nr FROM regels WHERE bron = ? ORDER BY nr DESC LIMIT 1 OFFSET ?)").run(bron, bron, MAX_PER_BRON);
+    for (const { bron } of this.db.prepare("SELECT bron FROM bronnen").all() as { bron: string }[]) for (const [welke, max] of [["soort IN ('techniek') AND niveau IN ('info')", MAX_GEWOON], ["1 = 1", MAX_PER_BRON]] as const)
+      this.db.prepare(`DELETE FROM regels WHERE bron = ? AND ${welke} AND nr <= (SELECT nr FROM regels WHERE bron = ? AND ${welke} ORDER BY nr DESC LIMIT 1 OFFSET ?)`).run(bron, bron, max);
   }
 
   /** Loopt het programma nog, of stopte het netjes? Geeft terug hoe het de vorige keer eindigde; null is de eerste keer. */
