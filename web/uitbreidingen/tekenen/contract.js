@@ -39,12 +39,17 @@ export async function contractScherm(ctx, { klant, stuk }) {
     b.velden = { opdracht: w("opdracht", ""), bedrag: basis(soort) === "geheim" ? "" : w("bedrag", b.velden.bedrag), begin: f.begin.value || null, eind: f.eind.value || null, opzeg: basis(soort) === "geheim" ? "" : w("opzeg", b.velden.opzeg), betalen: Number(w("betalen", b.velden.betalen)) || 30 };
     if (titelZelf) b.titel = f.titel.value;
   }
-  const houd = () => { const open = el.querySelector("details").open; teken(); el.querySelector("details").open = open; };
+  /** Opnieuw tekenen, en verder waar je was: het uitklapblok, het veld en de plek in de tekst. */
+  const houd = () => {
+    const open = el.querySelector("details").open, hier = el.contains(document.activeElement) ? document.activeElement : null, van = hier?.selectionStart, tot = hier?.selectionEnd;
+    teken(); el.querySelector("details").open = open; const veld = hier?.name && el.elements[hier.name]; if (!veld) return; veld.focus(); if (Number.isInteger(van)) veld.setSelectionRange(van, tot);
+  };
   el.oninput = (e) => { if (e.target.name === "titel") titelZelf = true; if (e.target.name === "knaam" && !titelZelf) { b.klant.naam = e.target.value; el.elements.titel.value = titel(); } };
   el.onchange = (e) => probeer(async () => {
     const n = e.target.name; if (!["klant_id", "soort", "taal"].includes(n)) return; lees(); const w = e.target.value;
     if (n !== "klant_id" && zelf && !confirm("Je paste de tekst zelf aan. Met een andere soort of taal begint de tekst opnieuw. Doorgaan?")) return houd();
     const r = await begin({ klant: n === "klant_id" ? w : stuk ? "" : b.klant_id, soort: n === "soort" ? w : soort, taal: n === "klant_id" ? "" : n === "taal" ? w : taal });
+    lees(); // wat je intussen typte
     if (n === "klant_id") { b.klant_id = r.klant_id; b.klant = r.klant; b.ik = r.ik; b.velden.betalen = r.velden.betalen; if (zelf || r.taal === taal) return houd(); }
     ({ tekst, soort, taal } = r); eigen = r.eigen; zelf = false; houd();
   });
