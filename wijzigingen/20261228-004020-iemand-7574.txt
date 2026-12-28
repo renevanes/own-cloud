@@ -1,0 +1,1 @@
+Mislukt een back-uptest, dan wacht je cloud steeds langer voor hij opnieuw alles ophaalt: 1 uur, 6 uur, 1 dag, 3 dagen en daarna het gewone ritme. Bij Back-uptests zie je wanneer de volgende poging komt

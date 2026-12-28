@@ -5,11 +5,12 @@
 import type { FastifyInstance } from "fastify";
 import { integer, object } from "../apiContract.js";
 import { requireOwner } from "../auth.js";
+import { volgendeTest } from "../cluster/proefritme.js";
 import { clusterService } from "../cluster/routes.js";
 import type { ClusterService } from "../cluster/service.js";
 import { opslagPlek } from "./routes.js";
 
-const DAG = 864e5, PER_KEER = 20;
+const PER_KEER = 20;
 
 /** Wat er in een back-up zat: zoveel is er terug te halen. */
 export interface Inhoud { mails: number; afspraken: number; fotos: number; bestanden: number }
@@ -69,8 +70,8 @@ export function backuptestRoutes(app: FastifyInstance) {
     const elkeDagen = svc.policy().drillEveryDays, plek = plekNaam(svc);
     return {
       cluster: true, elkeDagen, ...telling, bezig: loopt ?? null,
-      /** Net als in de vaste ronde (cluster/service.ts): zoveel dagen na de laatste die lukte. Is dat voorbij, dan binnen een uur. */
-      volgende: telling.gelukt === null ? null : telling.gelukt + elkeDagen * DAG,
+      /** Is dat al voorbij, dan begint hij bij de volgende ronde (cluster/service.ts), binnen tien minuten. */
+      volgende: volgendeTest(db, elkeDagen),
       tests: rijen.map((r) => leesUitslag(r, plek)),
     };
   });
