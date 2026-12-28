@@ -1,0 +1,1 @@
+Een server staat vlak na een update of herstart niet meer een paar seconden stil
