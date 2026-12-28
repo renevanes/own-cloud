@@ -94,7 +94,7 @@ test("telefoon: Overstappen is een korte lijst; wat je bijhoudt staat op één s
     await expect(scherm(page).locator(`[data-blok="${sec}"] [data-koppel]`)).toBeVisible();
   }
   // Hoelang de cloud ook over zijn antwoord doet: de tegels staan er, dus de regels eronder springen niet weg onder je vinger.
-  let door = () => {}; const wacht = new Promise<void>((r) => { door = r; }); await page.route("**/api/mail-start", async (r) => { await wacht; await r.continue(); });
+  let door = () => {}; const wacht = new Promise<void>((r) => { door = r; }); await page.context().route("**/api/mail-start", async (r) => { await wacht; await r.continue(); });
   await naar(page, "instellingen/mailover"); await expect(scherm(page).locator(".start-tegel")).toHaveCount(6); await expect(scherm(page).locator("a.meer-row", { hasText: "Gmail koppelen" })).toBeVisible();
   door(); await scherm(page).locator("[data-doel=meer]").click(); await expect(page.locator("#mailstartDlg")).toBeVisible();
 });
