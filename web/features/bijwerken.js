@@ -8,6 +8,7 @@
 import { icoon } from "/shared/iconen.js";
 import { tijd } from "/shared/weergave.js";
 import { melding } from "./melding.js";
+import { duurt } from "./voortgang.js";
 
 const MINUUT = 60_000, NOG_EENS = 10 * MINUUT;
 /** Zo lang mag een server wegblijven voordat we zeggen dat het te lang duurt, en daarna kijken we minder vaak. */
@@ -58,9 +59,9 @@ function maak({ esc }) {
     if (!i?.versie) return "Je cloud wordt bijgewerkt. Je kunt hem gewoon gebruiken.";
     if (traag()) return `Versie ${v} installeren duurt langer dan normaal. Je cloud werkt wel.`;
     if (!i.reserve) return `Je cloud installeert versie ${v}. Hij kan zo een paar minuten weg zijn.`;
+    if (i.nog && !i.terug) return `Je cloud installeert versie ${v}, nog ongeveer ${duurt(i.nog)}. Je kunt gewoon doorwerken.`;
     return i.terug ? `Je cloud gaat terug naar versie ${v}. Je kunt gewoon doorwerken.` : `Je cloud installeert versie ${v}. Je kunt gewoon doorwerken.`;
   }
-  const SERVER = { klaar: "Klaar", bezig: "Bezig", wacht: "Nog niet begonnen", stil: "Antwoordt niet, volgt later" };
   /** De details: is hij bereikbaar, hoe ver is hij, hoe lang nog, en wat moet je doen. */
   function cloudDetails() {
     const i = cloud.info, weg = cloud.stand === "weg", duur = Date.now() - cloud.sinds, rij = (naam, wat) => `<dt>${naam}</dt><dd>${wat}</dd>`;
@@ -69,17 +70,20 @@ function maak({ esc }) {
     return `<dl id="bijwerkDetails">${rij("Bereikbaar", weg ? `Nu niet, laatste antwoord om ${tijd(cloud.gezien)}` : `Ja, gekeken om ${tijd(cloud.gezien)}`)}
       ${i ? rij("Begonnen", `Om ${tijd(cloud.sinds)}, ${minuten(duur)} bezig`) : ""}
       ${i ? rij("Duurt meestal", i.meestal ? minuten(i.meestal) : "5 tot 10 minuten") : ""}
-      ${weg ? "" : i?.servers ? i.servers.map((s) => rij(esc(s.naam), SERVER[s.stand])).join("") : i?.totaal > 1 ? rij("Servers", `${i.klaar} van ${i.totaal} klaar`) : ""}
-      ${rij("Wat moet je doen?", doen)}</dl>${i?.servers && !weg ? `<a href="#instellingen/bewaking">Bewaking</a>` : ""}`;
+      ${weg ? "" : i?.totaal > 1 ? rij("Servers", `${i.klaar} van ${i.totaal} klaar`) : ""}
+      ${rij("Wat moet je doen?", doen)}</dl>`;
   }
   /** Weggetikt blijft weg, tot er iets anders aan de hand is. */
   const cloudSoort = () => `${cloud.stand}:${cloud.info?.versie ?? ""}:${cloud.stand === "weg" ? wegLang() : traag()}`;
+  /** De eigenaar heeft een eigen scherm met elke stap (voortgang.js). Staat dat open, dan is de strook dubbel. */
+  const opScherm = () => location.hash === "#instellingen/voortgang" && !!cloud.info?.nu;
   function cloudDeel() {
-    if (!cloud.stand || verborgen === cloudSoort()) return "";
+    if (!cloud.stand || verborgen === cloudSoort() || opScherm()) return "";
     const i = cloud.info, sluit = `<button type="button" class="ghost icoonknop" data-verberg aria-label="Verbergen">${icoon("sluit")}</button>`;
-    if (cloud.stand === "gestopt") return `<div><span role="status">${cloudZin()}</span><a href="#instellingen/gezondheid">Waarom?</a>${sluit}</div>`;
-    return `<div><span role="status">${cloudZin()}</span><button type="button" class="ghost" data-details aria-expanded="${open}">${open ? "Minder" : "Details"}</button>${sluit}
-      ${i?.totaal > 1 ? `<progress max="${i.totaal}" value="${i.klaar}" aria-label="Servers die klaar zijn"></progress>` : ""}${open ? cloudDetails() : ""}</div>`;
+    if (cloud.stand === "gestopt") return `<div><span role="status">${cloudZin()}</span><a href="#instellingen/voortgang">Waarom?</a>${sluit}</div>`;
+    const scherm = cloud.stand === "bezig" && i?.nu, balk = i?.procent ?? (i?.totaal > 1 ? Math.round((100 * i.klaar) / i.totaal) : null);
+    return `<div><span role="status">${cloudZin()}</span>${scherm ? `<a href="#instellingen/voortgang">Voortgang</a>` : `<button type="button" class="ghost" data-details aria-expanded="${open}">${open ? "Minder" : "Details"}</button>`}${sluit}
+      ${balk === null ? "" : `<progress max="100" value="${balk}" aria-label="Voortgang van het bijwerken"></progress>`}${open && !scherm ? cloudDetails() : ""}</div>`;
   }
 
   function leesApp() {
@@ -139,6 +143,7 @@ function maak({ esc }) {
     teken();
   });
 
+  addEventListener("hashchange", teken);
   leesApp(); teken();
 
   return {

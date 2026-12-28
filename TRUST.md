@@ -113,6 +113,11 @@ kluis ook zonder deze software openen.
   gelezen, met tesseract dat bij de app zit; daarvoor mag de kluispagina WebAssembly uitvoeren, maar niets van buiten laden. Een
   afgeschermde kopie bevat alleen een nieuw plaatje: wat zwart is, zit er niet meer in. Het voorstel voor wat zwart wordt kan iets
   missen, dus kijk elke bladzijde na.
+- **Wachtwoorden en inlogcodes** (`web/kluis/wachtwoord`) staan net zo in de kluis. De codes, de controle op zwakke en dubbele wachtwoorden en het
+  openen van een bestand uit een ander programma gebeuren op je eigen toestel. We vragen nergens na of een wachtwoord is uitgelekt: daarvoor zou er iets
+  naar buiten moeten. Uit een back-up van René Tools die in je cloud staat haalt je toestel zelf wat het nodig heeft; het wachtwoord daarvan ziet de server niet.
+  Wat je kopieert gaat na 45 seconden van het klembord (instelbaar). In een browser kan dat pas als die pagina weer voor je staat.
+  Bewaar je hier de inlogcode van je eigen cloud, houd de herstelcodes daarvan dan ook op papier: anders heb je de code nodig om bij de code te komen.
 - **Seintje dat een document verloopt:** de app bewaart daarvoor buiten de kluis alleen tijdstippen, zonder te zeggen welk document
   of van wie. De server krijgt ze niet.
 - Zoeken in alles, delen en het per item terugzetten met de tijdmachine werken niet voor de kluis. Een bestand dat eerder in

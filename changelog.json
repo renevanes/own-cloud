@@ -1,5 +1,41 @@
 [
   {
+    "version": "1.271",
+    "date": "2026-12-28",
+    "changes": [
+      "Nieuw bij Meer: de Wachtwoordkluis. Al je wachtwoorden, notities en herstelcodes versleuteld in je kluis, met een wachtwoordmaker, mappen, eerdere versies en een controle op zwakke en dubbele wachtwoorden",
+      "Nieuw bij Meer: de Authenticator. De codes die je bij het inloggen moet invullen, op al je apparaten; toevoegen gaat met een foto of schermafbeelding van de QR-code",
+      "Je haalt alles binnen uit je back-up van René Tools, KeePass, Bitwarden, 1Password, je browser of een andere authenticator. Nog een keer binnenhalen geeft niets dubbel",
+      "Wat je in de app uit je Wachtwoordkluis of Authenticator kopieert, gaat na 45 seconden vanzelf van het klembord",
+      "Wat je bewaart in de eerste tellen na het inloggen op een nieuw toestel, kan daarna niet meer onleesbaar worden"
+    ]
+  },
+  {
+    "version": "1.270",
+    "date": "2026-12-28",
+    "changes": [
+      "Nieuw: het scherm Voortgang van updates (Mijn cloud, Onderhoud en back-ups). Je ziet welke server nu wordt bijgewerkt, wat hij doet, hoeveel procent klaar is en hoelang het ongeveer nog duurt",
+      "Duurt een stap langer dan normaal, of mist een server nog wijzigingen, dan staat dat erbij",
+      "Van elke update blijft bewaard hoelang elke stap duurde, zodat je ziet waar de tijd in zit",
+      "De balk onderin zegt tijdens een update hoelang het nog duurt en brengt je met één tik naar dat scherm"
+    ]
+  },
+  {
+    "version": "1.269",
+    "date": "2026-12-28",
+    "changes": [
+      "Een server die al verder is, wordt bij het bijwerken nooit meer teruggezet naar een oudere versie",
+      "Mail opent sneller als je gesprekken naar een andere omgeving bracht: het tellen van labels houdt je cloud niet meer op"
+    ]
+  },
+  {
+    "version": "1.268",
+    "date": "2026-12-28",
+    "changes": [
+      "Bij een notitie staat \"Opgeslagen\" er pas als alles wat je typte ook echt bewaard is"
+    ]
+  },
+  {
     "version": "1.267",
     "date": "2026-12-28",
     "changes": [

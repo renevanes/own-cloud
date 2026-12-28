@@ -11,8 +11,13 @@ export function cleanLabel(name: string): string {
   if (!clean) throw Object.assign(new Error("Geef het label een naam"), { statusCode: 400 });
   return clean;
 }
-export function labelsOf(userId: number): string[] {
-  const names = db.prepare("SELECT DISTINCT j.value AS n FROM (SELECT DISTINCT labels FROM messages INDEXED BY messages_labels WHERE user_id = ? AND labels <> '[]') l, json_each(l.labels) j UNION SELECT name FROM mail_labels WHERE user_id = ?").pluck().all(userId, userId) as string[];
+/**
+ * `alleen`: een SELECT van nummers, voor een deel van het postvak; zelfgemaakte labels zonder mail horen daar niet bij. Altijd uit de index met
+ * labels: per bericht opzoeken leest de hele rij, en dat hield een cloud met een koude schijf een halve minuut op.
+ */
+export function labelsOf(userId: number, alleen?: string): string[] {
+  const gebruikt = `SELECT DISTINCT j.value AS n FROM (SELECT DISTINCT labels FROM messages INDEXED BY messages_labels WHERE user_id = ? AND labels <> '[]'${alleen ? ` AND id IN (${alleen})` : ""}) l, json_each(l.labels) j`;
+  const names = (alleen ? db.prepare(gebruikt).pluck().all(userId) : db.prepare(`${gebruikt} UNION SELECT name FROM mail_labels WHERE user_id = ?`).pluck().all(userId, userId)) as string[];
   return names.sort((a, b) => a.localeCompare(b, "nl", { sensitivity: "base" }));
 }
 /** Dezelfde naam met andere hoofdletters is hetzelfde label. */

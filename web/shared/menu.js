@@ -149,6 +149,7 @@ export const MENU = {
     { sec: "backuptests", naam: "Back-uptests", sub: "Wanneer getest, en of terughalen lukte", icoon: "goed", als: ["cluster"] },
     { naar: "nodes", plek: "#runDrill", naam: "Back-up maken of testen", icoon: "herhaal", als: ["cluster"] },
     { sec: "thuiskopie", naam: "Kopie thuis", sub: "Je NAS haalt zelf alles op", icoon: "huis" },
+    { sec: "voortgang", naam: "Voortgang van updates", sub: "Hoe ver hij is, en hoelang het nog duurt", icoon: "klok", als: ["cluster"] },
     { naar: "nodes", plek: "#software", naam: "Je cloud bijwerken", sub: "Vanzelf, of wanneer jij het wilt", icoon: "download", als: ["cluster"] },
     { doe: "beheer", naam: "Beheer: servers en back-ups", sub: "Starten, laten slapen en wakker maken", icoon: "server", als: ["app"] },
     { sec: "telefoon", naam: "Beheer staat in de app", sub: "Starten, slapen en sleutels", icoon: "telefoon", als: ["browser"], ook: true },

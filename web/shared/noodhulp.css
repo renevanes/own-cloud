@@ -1,5 +1,5 @@
 /* Noodhulp (features/noodhulp.js). */
-.noodhulp-vak { margin: 0 0 18px; padding: 16px; border: 1px solid var(--border); border-radius: var(--radius); background: var(--panel); }
+.noodhulp-vak { margin: 0 0 18px; padding: 16px; border: 1px solid var(--line); border-radius: var(--radius); background: var(--panel); }
 .noodhulp-vak h3 { margin: 0 0 8px; overflow-wrap: anywhere; }
 .noodhulp-vak p { margin: 0 0 12px; overflow-wrap: anywhere; }
 .noodhulp-vak .row { flex-wrap: wrap; }
@@ -18,8 +18,8 @@
 /* Hoe het verloopt en wie wat koos (features/verloop.js, features/herkomst.js). */
 .verloop { list-style: none; counter-reset: stap; margin: 0 0 12px; padding: 0; }
 .verloop li { counter-increment: stap; position: relative; padding: 0 0 14px 36px; }
-.verloop li::before { content: counter(stap); position: absolute; left: 0; top: 0; width: 24px; height: 24px; border-radius: 50%; display: grid; place-items: center; font-size: 13px; font-weight: 600; background: var(--panel); border: 1px solid var(--border); }
-.verloop li:not(:last-child)::after { content: ""; position: absolute; left: 12px; top: 28px; bottom: 2px; width: 1px; background: var(--border); }
+.verloop li::before { content: counter(stap); position: absolute; left: 0; top: 0; width: 24px; height: 24px; border-radius: 50%; display: grid; place-items: center; font-size: 13px; font-weight: 600; background: var(--panel); border: 1px solid var(--line); }
+.verloop li:not(:last-child)::after { content: ""; position: absolute; left: 12px; top: 28px; bottom: 2px; width: 1px; background: var(--line); }
 .verloop b, .verloop small, .keuze-lijst b, .keuze-lijst small { display: block; overflow-wrap: anywhere; }
 .verloop small, .keuze-lijst small { color: var(--muted); }
 .keuze-lijst { list-style: none; margin: 0 0 12px; padding: 0; }

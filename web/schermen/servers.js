@@ -81,14 +81,14 @@ async function loadCluster() {
 function renderUpdate(u) {
   if (!u) return;
   const versions = [...new Set(Object.values(u.nodes).map((n) => n.version).filter(Boolean))];
-  const line = features.vorigeversie.regel(u) ?? features.bijwerktijd.proef(u) ?? (u.running ? `Bezig met bijwerken naar <b>${esc(u.running.version ?? u.latest?.version ?? "")}</b>${u.running.current ? ` — nu ${esc(u.running.current)}` : ""}`
+  const line = features.vorigeversie.regel(u) ?? features.bijwerktijd.proef(u) ?? (u.running ? `Je cloud wordt bijgewerkt naar versie <b>${esc(u.running.version ?? u.latest?.version ?? "")}</b>.`
     : u.failed ? `<span class="error">Versie ${esc(u.failed.version)} kwam op ${esc(u.failed.node)} niet goed op (${esc(u.failed.error)}).</span> De update is gestopt; je servers draaien gewoon door op de vorige versie.`
     : u.available && u.volgt ? `De servers die meedoen hebben de nieuwste versie. ${u.volgt.map(esc).join(" en ")} antwoordt nu niet en krijgt versie <b>${esc(u.available)}</b> zodra hij weer meedoet.`
     : u.available && u.wacht && u.mode === "auto" ? `${u.wacht.op.length ? `Versie <b>${esc(u.available)}</b> is beschikbaar, maar ${u.wacht.op.map(esc).join(" en ")} antwoordt nu niet.` : `Versie <b>${esc(u.available)}</b> is beschikbaar, maar er is nu geen reserve.`} ${u.wacht.vanzelf > Date.now() ? `Je cloud wacht tot ${fmtDate(u.wacht.vanzelf)} en gaat dan vanzelf verder.` : "Je cloud gaat zo vanzelf verder."} Met <b>Nu bijwerken</b> kan het meteen. Hij is dan een paar minuten weg.`
     : u.available ? `Versie <b>${esc(u.available)}</b> is beschikbaar. ${esc(features.bijwerktijd.komt(u))}`
     : u.rustig ? "Een nieuwe versie komt vanzelf zodra die een week goed draait." : "Dat is de nieuwste versie.");
   const legacy = Object.entries(u.nodes).filter(([, n]) => n.updater === false).map(([id]) => id);
-  $("#updateBox").innerHTML = `<p class="versie-groot">Versie ${versions.map(esc).join(" en ") || esc(u.current)}</p><p>${line}</p>${u.checkError && u.mode !== "uit" ? `<p class="muted"><small>Laatste controle mislukt: ${esc(u.checkError)}</small></p>` : ""}
+  $("#updateBox").innerHTML = `<p class="versie-groot">Versie ${versions.map(esc).join(" en ") || esc(u.current)}</p><p>${line}</p><p><a href="#instellingen/voortgang">${u.running ? "Voortgang bekijken" : "Eerdere updates bekijken"}</a></p>${u.checkError && u.mode !== "uit" ? `<p class="muted"><small>Laatste controle mislukt: ${esc(u.checkError)}</small></p>` : ""}
     ${legacy.length ? `<p class="muted"><small>${legacy.map(esc).join(", ")} ${legacy.length === 1 ? "is" : "zijn"} van vóór het bijwerken op de plek zelf; ${legacy.length === 1 ? "die wordt" : "die worden"} bij een update vervangen door een nieuwe server.</small></p>` : ""}`;
   const f = $("#updateForm");
   if (document.activeElement?.form !== f) {

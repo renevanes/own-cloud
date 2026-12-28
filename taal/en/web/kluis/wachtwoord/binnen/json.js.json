@@ -1,0 +1,14 @@
+{
+ "Proton Pass": "Proton Pass",
+ "E-mail: {0}": "Email: {0}",
+ "Bitwarden": "Bitwarden",
+ "otpauth://totp/?secret={0}&digits={1}&period={2}&algorithm={3}": "otpauth://totp/?secret={0}&digits={1}&period={2}&algorithm={3}",
+ "Authenticator": "Authenticator",
+ "Deze export van Proton Pass is versleuteld. Kies in Proton Pass voor een export zonder versleuteling.": "This Proton Pass export is encrypted. Choose an export without encryption in Proton Pass.",
+ "Deze export van Bitwarden gaat alleen open met je Bitwarden-account. Maak in Bitwarden een nieuwe export en kies daar voor json, of voor json met een eigen wachtwoord.": "This Bitwarden export can only be opened with your Bitwarden account. Make a new export in Bitwarden and choose json, or json with its own password.",
+ "Dit bestand van Bitwarden is beschadigd": "This Bitwarden file is damaged",
+ "Deze back-up van 2FAS heeft een wachtwoord. Maak in 2FAS een back-up zonder wachtwoord en kies die hier.": "This 2FAS backup has a password. Make a backup without a password in 2FAS and choose that here.",
+ "Dit bestand gebruikt een beveiliging die hier niet te openen is": "This file uses a protection that can't be opened here",
+ "Aegis": "Aegis",
+ "2FA: {0}": "2FA: {0}"
+}

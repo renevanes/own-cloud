@@ -49,5 +49,7 @@ test("proefdraaien: de reserve leidt met de nieuwe versie terwijl de hoofdserver
     await naarProef(); assert.equal((await stuur("/api/cluster/proef", { keuze: "door" })).status, 200);
     const na = await waitFor("alles op de nieuwe versie", async () => { const x = await stand(); return x && !x.update.running && overal(x, "1.0.0.2") && x; }, 180_000, 1000);
     assert.equal(na.leader, "n-first"); assert.equal(na.update.failed, null);
+    const eerder = (await api(eerste, "/api/cluster/voortgang", { token })).json.eerder, soorten = eerder[0].stappen.map((x: any) => x.soort).join(" ");
+    assert.match(soorten, /wissel proef server.* terug/, "het proefdraaien is een eigen stap"); assert.ok(eerder[0].ok && eerder.some((u: any) => !u.ok && u.fout));
   });
 });
