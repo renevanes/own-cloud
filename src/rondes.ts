@@ -117,6 +117,6 @@ export function vasteRondes(app: FastifyInstance) {
   elke(app, UUR, "kinderen", () => kindRonde());
 
   // De lijst met schermen en instellingen maken kost even, en in de winkel met stijlen kijken ook: niet pas bij de eerste zoekvraag of op de plank.
-  const wijzer = setTimeout(() => { void stijlRonde(); void zetKlaar().catch((e) => console.error("wegwijzer:", (e as Error).message)); }, 20 * SEC);
+  const wijzer = setTimeout(() => { void stijlRonde().catch((e) => console.error("stijlen:", (e as Error).message)); void zetKlaar().catch((e) => console.error("wegwijzer:", (e as Error).message)); }, 20 * SEC);
   wijzer.unref(); app.addHook("onClose", async () => { clearTimeout(wijzer); });
 }
