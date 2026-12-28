@@ -60,7 +60,7 @@ test("Zo gratis mogelijk beginnen: adres, proefserver, waarschuwingen en verhuiz
   assert.equal(c.console.aanbiederModus, "gratis");
   l = await nodig.benodigdheden(c, true);
   assert.equal(l.modus, "gratis");
-  assert.deepEqual(l.items.map((x: any) => [x.id, x.route]), [["domein", "Gratis adres bij deSEC"], ["dns", "Gratis bij deSEC"], ["server", "Gratis proberen met starttegoed"], ["scaleway", "Gratis account"], ["mollie", "Gratis account"],
+  assert.deepEqual(l.items.map((x: any) => [x.id, x.route]), [["domein", "Gratis adres bij deSEC"], ["dns", "Gratis bij deSEC"], ["server", "Gratis proberen met starttegoed"], ["scaleway", "Gratis account"], ["klantservers", "Gratis account"], ["mollie", "Gratis account"],
     ["mail", "Gratis via Scaleway"], ["desec", "Gratis"], ["openprovider", "Niet nodig om te beginnen"], ["adressendienst", "Niet nodig"], ["voorwaarden", "Gratis"], ["lijst", "Gratis"]]);
   assert.deepEqual([rij(l, "domein").kosten, rij(l, "domein").detail], ["gratis", "Nog geen naam gekozen"]);
   assert.deepEqual([rij(l, "server").status, rij(l, "server").kosten, rij(l, "server").detail, rij(l, "server").actie], ["open", "gratis met starttegoed, daarna vanaf ongeveer € 6,00 per maand", "Kies UpCloud of Exoscale om gratis te proberen", { label: "Regelen", soort: "paneel", doel: "server" }]);
@@ -70,7 +70,7 @@ test("Zo gratis mogelijk beginnen: adres, proefserver, waarschuwingen en verhuiz
   assert.equal(l.kosten.tekst, "€ 0 per maand tot je starttegoed op is; daarna vanaf ongeveer € 6,00 per maand voor de server (zonder btw)");
   assert.deepEqual(l.kosten.na, { bedrag: 6, vanaf: true, provider: null, naam: null });
   assert.deepEqual(l.proefAanbieders.map((x: any) => [x.id, x.fields.map((y: any) => y.key)]), [["upcloud", ["token"]], ["exoscale", ["apiKey", "apiSecret"]]]);
-  assert.deepEqual([l.klaar, l.totaal, l.klanten], [0, 3, { klaar: 0, totaal: 5 }], "zelfde onderdelen tellen mee");
+  assert.deepEqual([l.klaar, l.totaal, l.klanten], [0, 3, { klaar: 0, totaal: 6 }], "zelfde onderdelen tellen mee");
 
   // ── Gratis adres bij deSEC ──
   aan.saveBedrijf(c, { name: "ESAPE", email: "rene@esape.nl" });

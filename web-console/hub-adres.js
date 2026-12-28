@@ -15,7 +15,7 @@ export function hubAdressen(pane, a) {
     ${x?.link ? `<div><button class="btn" id="hAdrOpen">Uitgegeven adressen bekijken ${icoon("extern", "klein ext")}</button></div>` : ""}
     <form class="fields panel" id="hf" data-titel="Aan, uit en instellingen">
       <label class="check"><input type="checkbox" name="adrAan" ${a.adressen ? "checked" : ""}> De gratis-adressendienst draait op de server van mijn Dienst</label>
-      <div class="row"><label>Gedeelde zone<input name="adrZone" value="${esc(a.adressen?.zone ?? "")}" placeholder="Bijv. eigencloud.nl" autocapitalize="off" spellcheck="false"></label>
+      <div class="row"><label>Gedeelde zone<input name="adrZone" value="${esc(a.adressen?.zone ?? a.defaultAdressenZone ?? "")}" placeholder="Bijv. eigencloud.nl" autocapitalize="off" spellcheck="false"></label>
         <label>deSEC-token voor die zone<input name="adrToken" value="${esc(a.adressen?.desecToken ?? "")}" autocomplete="off" autocapitalize="off" spellcheck="false"></label></div>
       <label>Adres van de adressendienst<input name="adrHost" value="${esc(a.adressen?.host ?? a.defaultAdressenHost ?? "")}" autocapitalize="off" spellcheck="false"></label>
       <p class="note warn" style="margin:0">Aan- of uitzetten, of een ander adres, gaat in na <b>Opnieuw opzetten</b> (Server en back-ups).</p>

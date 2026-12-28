@@ -38,8 +38,9 @@ Geen extra server, geen terminal.
 
 1. **deSEC** (eenmalig, in de browser bij deSEC en je registrar):
    1. Een eigen deSEC-account voor de adressendienst (niet dat van je Dienst).
-   2. Maak daar de gedeelde zone aan (bijv. `eigencloud.nl`) en zet bij de registrar de nameservers op
-      `ns1.desec.io` en `ns2.desec.org`, met de DS-records van deSEC.
+   2. Kies de gedeelde zone. Een los domein (bijv. `eigencloud.nl`): zet bij de registrar de nameservers op
+      `ns1.desec.io` en `ns2.desec.org`, met de DS-records van deSEC. Of een stukje van een domein dat je al hebt
+      (zie hieronder). De app maakt de zone zelf aan bij deSEC als die er nog niet is.
    3. Maak een token dat **tokens mag beheren** (*Manage tokens*, `perm_manage_tokens`) en zones mag maken en
       verwijderen. Behandel het als de sleutel tot alle gratis adressen.
    4. **Vraag deSEC om een hogere zonelimiet**: elk gratis adres is een zone in dit account.
@@ -60,6 +61,22 @@ Geen extra server, geen terminal.
 4. **Op de lijst**: in het beheer van je Dienst, **Op de lijst**, staat je regel met `"adressen": "https://adressen…"`.
    Als beheerder van het project zet je die op de standaardregel (zie CONTRIBUTING.md); daarmee vinden alle andere
    Diensten de adressendienst vanzelf.
+
+### Onder een stukje van je eigen domein
+
+De gedeelde zone mag ook `eigen.jouwbedrijf.nl` zijn; dat vult de app standaard in, met het domein van je Dienst. Je website en je mail
+blijven dan staan waar ze staan: alleen dat ene stukje gaat naar deSEC. Zet daarvoor in de DNS van `jouwbedrijf.nl` twee NS-regels met naam
+`eigen` (`ns1.desec.io.` en `ns2.desec.org.`) en, als je DNS-aanbieder dat kan, de DS-regels. Alleen als `jouwbedrijf.nl` zelf DNSSEC heeft, doen
+de DS-regels iets. De app laat ze zien bij *Wat je nodig hebt* → **Gratis-adressendienst** en kijkt of ze er staan.
+
+Let op:
+
+- Niet elke DNS-aanbieder laat je NS-regels voor een stukje van je domein zetten. Kan het niet, dan heb je een los domein nodig.
+- Een andere zone kiezen als er al klanten zijn, betekent een nieuw adres voor hen.
+- Let's Encrypt geeft hooguit 50 nieuwe certificaten per domein per week, en alles onder `jouwbedrijf.nl` telt samen.
+- Voor een browser horen alle clouds onder één domein bij dezelfde site, dus `SameSite` houdt ze niet uit elkaar. Daarom telt het
+  inlogkoekje van een cloud alleen bij een vraag van zijn eigen pagina's (`Sec-Fetch-Site`, `vanEigenPagina` in `src/auth.ts`). Bouw geen
+  vraag die op het koekje van een andere cloud rekent.
 
 **Je eigen Dienst wordt altijd vertrouwd.** De adressendienst kent de Dienst op dezelfde server (`ADRES_LOKAAL_DIENST`)
 en leest diens publieke sleutel uit diens eigen `aanbieder.key` (`ADRES_LOKAAL_SLEUTEL`, alleen lezen). Je klanten kunnen

@@ -10,7 +10,7 @@ const PER_POSTVAK = /^\/api\/mail\/(messages|folders|labels|bulk|rules|outbox)(?
  * anderen deelt. Hier staat welk postvak je bekijkt, en het scherm om ze te beheren. Zonder extra postvakken ziet Mail
  * er precies zo uit als altijd.
  */
-export function createPostvakken({ api, esc, me, section, reloadMail, gekozen, omgevingen }) {
+export function createPostvakken({ api, esc, me, section, reloadMail, gekozen, omgevingen, verplaatsen }) {
   const root = section("postvakken", "Postvakken"), dialog = document.createElement("dialog");
   dialog.className = "dlg"; dialog.id = "postvakDlg"; document.body.append(dialog);
   let data = null, keuze = "alle", gevraagd = 0;
@@ -131,10 +131,10 @@ export function createPostvakken({ api, esc, me, section, reloadMail, gekozen, o
       <ul class="meer-group">${data.boxes.map((b) => `<li><button type="button" class="meer-row" data-open="${b.id}">${icoon(b.members.length > 1 ? "personen" : "mail")}<span class="grow">${esc(b.name)}<small>${esc(uitleg(b))}</small></span>${icoon("rechts", "chev")}</button></li>`).join("") || '<li class="muted postvak-leeg">Je hebt alleen je eigen postvak.</li>'}</ul>
       ${samen().map((s) => `<p class="muted">Mail van ${esc(s.address)} staat tussen je eigen mail.</p>`).join("")}${samen().length ? '<div class="row-actions"><button type="button" class="ghost" data-apart>Apart zetten</button></div>' : ""}
       ${data.manage ? `${data.reason ? `<p class="muted">${esc(data.reason)}</p>` : ""}<div class="row-actions"><button type="button" class="primary" data-nieuw ${data.reason ? "disabled" : ""}>Nieuw postvak</button></div>` : ""}
-      <ul class="meer-group">${[["mailstart", "ophalen", "Oude mail ophalen", "Van je vorige mailadres"], ["namens", "persoon-erbij", "Namens een ander mailen", "Iemand je mail laten doen, of andersom"]].map(([sec, i, naam, sub]) => `<li><a class="meer-row" href="#instellingen/${sec}">${icoon(i)}<span class="grow">${naam}<small>${sub}</small></span>${icoon("rechts", "chev")}</a></li>`).join("")}</ul>`;
+      <ul class="meer-group">${[["mailstart", "ophalen", "Oude mail ophalen", "Van je vorige mailadres"], ["namens", "persoon-erbij", "Namens een ander mailen", "Iemand je mail laten doen, of andersom"]].map(([sec, i, naam, sub]) => `<li><a class="meer-row" href="#instellingen/${sec}">${icoon(i)}<span class="grow">${naam}<small>${sub}</small></span>${icoon("rechts", "chev")}</a></li>`).join("")}${omgevingen().meer() ? `<li><button type="button" class="meer-row" data-omgeving>${icoon("wissel")}<span class="grow">Hele postvak naar een andere omgeving<small>Bijvoorbeeld van privé naar zakelijk</small></span>${icoon("rechts", "chev")}</button></li>` : ""}</ul>`;
     root.onclick = (e) => {
       const b = e.target.closest("button"); if (!b) return;
-      if ("nieuw" in b.dataset) nieuw(); else if ("apart" in b.dataset) zetApart(b).then(() => render()); else if (b.dataset.open) toon(data.boxes.find((x) => x.id === Number(b.dataset.open)));
+      if ("nieuw" in b.dataset) nieuw(); else if ("omgeving" in b.dataset) { if (data.boxes.some((x) => x.member)) verplaatsen().open(); else void verplaatsen().postvak(); } else if ("apart" in b.dataset) zetApart(b).then(() => render()); else if (b.dataset.open) toon(data.boxes.find((x) => x.id === Number(b.dataset.open)));
     };
   }
   /** Bewaart, werkt Mail bij en laat het overzicht weer zien. */
@@ -166,6 +166,7 @@ export function createPostvakken({ api, esc, me, section, reloadMail, gekozen, o
       ${b.member ? `<label class="check"><input type="checkbox" name="notify" ${b.notify ? "checked" : ""}> Meldingen bij nieuwe mail</label>` : ""}
       ${verstuurt ? `<label>Handtekening<textarea name="signature" rows="2" maxlength="2000">${esc(teken)}</textarea></label>
         <details><summary>In een mailprogramma</summary><p class="muted">Lees dit postvak ook in Outlook of Thunderbird. Je krijgt de stappen en een eigen wachtwoord bij <a href="#instellingen/mailprogramma">Mailprogramma's</a>; kies daar ${esc(b.address)}.</p></details>` : ""}
+      ${b.member ? verplaatsen().knop(true) : ""}
       ${b.kind === "kopie" ? '<p class="muted">Dit is een kopie. Antwoorden gaan vanuit je eigen adres.</p>' : ""}
       <p class="error" role="alert"></p><div class="row">${beheer ? '<button type="button" class="ghost danger" data-weg>Verwijderen</button>' : ""}<span class="grow"></span><button class="primary">Opslaan</button></div></form>`;
     const form = dialog.querySelector("form"), f = form.elements;
@@ -177,6 +178,7 @@ export function createPostvakken({ api, esc, me, section, reloadMail, gekozen, o
       if (beheer) d = await api(`/api/postvakken/${b.id}`, { method: "PATCH", body: { name: f.name.value, ...(leden(form) ? { members: leden(form) } : {}) } });
       return d;
     }, "Opgeslagen."); };
+    const naar = dialog.querySelector("[data-naar]"); if (naar) naar.onclick = () => { dialog.close(); void verplaatsen().postvak(b.id); };
     const weg = dialog.querySelector("[data-weg]"); if (weg) weg.onclick = () => verwijder(b);
     dialog.showModal();
   }
@@ -202,4 +204,4 @@ export function createPostvakken({ api, esc, me, section, reloadMail, gekozen, o
 }
 
 /** Hoe dit onderdeel in de app komt: zie index.js. */
-export const onderdeel = { maak: (c, delen) => createPostvakken({ ...c, gekozen: c.postvakGekozen, omgevingen: () => delen.omgevingen }), instellingen: (d, naam) => d.show(naam) };
+export const onderdeel = { maak: (c, delen) => createPostvakken({ ...c, gekozen: c.postvakGekozen, omgevingen: () => delen.omgevingen, verplaatsen: () => delen.verplaatsen }), instellingen: (d, naam) => d.show(naam) };

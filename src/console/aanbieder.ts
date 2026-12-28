@@ -184,7 +184,7 @@ export function view(c: AdminConfig, o: Offers) {
     retired: (a.retired ?? []).length,
     beheerUrl: a.url ? `${a.url}/beheer` : null,
     adressen: a.adressen ? { zone: a.adressen.zone, desecToken: mask(a.adressen.desecToken), host: a.adressen.host, url: `https://${a.adressen.host}` } : null,
-    defaultAdressenHost: defaultAdressenHost(c, a),
+    defaultAdressenHost: defaultAdressenHost(c, a), defaultAdressenZone: defaultAdressenZone(a),
     wijzigingen: wijzigingen(c, a),
     /** Zonder eigen cloud opgezet (kluis alleen voor de Dienst), en of je cloud records kan publiceren. */
     alleenDienst: !!c.console.alleenDienst,
@@ -274,6 +274,11 @@ function hubOf(c: AdminConfig, a: AanbiederState) {
   }));
 }
 
+/** Voorstel voor de gedeelde zone: een stukje van het domein van je Dienst, zodat je niets hoeft te kopen (dienst.x.nl → eigen.x.nl). */
+function defaultAdressenZone(a: AanbiederState) {
+  const zone = defaultZone(hostOf(a.url));
+  return zone && !zone.endsWith(".dedyn.io") ? `eigen.${zone}` : null;
+}
 /** Standaardhost van de adressendienst: dienst.x.nl → adressen.x.nl, anders adressen.<domein van je cloud>. */
 export function defaultAdressenHost(c: AdminConfig, a: AanbiederState) {
   const host = hostOf(a.url);
@@ -359,11 +364,14 @@ async function checkServerToken(id: "upcloud" | "hetzner", token: string): Promi
   try {
     const r = id === "upcloud"
       ? await http(`${upcBase({})}/account`, { headers: { authorization: `Bearer ${token}` } })
-      : await http(`${hzBase()}/servers?per_page=1`, { headers: { authorization: `Bearer ${token}` } });
+      : await http(`${hzBase()}/servers?per_page=50`, { headers: { authorization: `Bearer ${token}` } });
     if (r.status === 401) return { ...c, ok: false, detail: `${c.label} herkent dit token niet` };
     if (r.status === 403) return { ...c, ok: false, detail: id === "upcloud" ? "Zet bij UpCloud Hub → Account → Permissions 'API-toegang' aan" : "Dit token mag niets; maak een token met lezen en schrijven" };
     if (!r.ok) return { ...c, ok: false, detail: `${c.label} antwoordt ${r.status}` };
-    return { ...c, ok: true, detail: "Token werkt: je kunt servers bij deze aanbieder in je bundels kiezen" };
+    // Een server van iets anders in hetzelfde project: dat kan, maar dan staat je eigen werk naast dat van je klanten.
+    if (id === "hetzner" && ((r.json?.servers ?? []) as { labels?: Record<string, string> }[]).some((s) => !s.labels?.["eigen-order"]))
+      return { ...c, ok: true, detail: "De sleutel werkt. In dit project staan ook andere servers van jou: maak liever een apart project voor je klanten" };
+    return { ...c, ok: true, detail: `De sleutel werkt: servers van klanten kunnen bij ${c.label}` };
   } catch { return { ...c, ok: false, detail: `${c.label} is niet bereikbaar` }; }
 }
 
@@ -542,12 +550,13 @@ export async function saveAdressen(c: AdminConfig, b: { aan?: boolean; zone?: st
   const checks: Check[] = [];
   const h = { authorization: `Token ${token}` };
   try {
-    const z = await http(`${DESEC_URL()}/domains/${encodeURIComponent(zone)}/`, { headers: h });
-    checks.push(z.ok ? { id: "zone", label: "Gedeelde zone", ok: true, detail: `${zone} staat in dit deSEC-account` }
+    const z = await http(`${DESEC_URL()}/domains/${encodeURIComponent(zone)}/`, { headers: h }), t = await http(`${DESEC_URL()}/auth/tokens/`, { headers: h });
+    // Bestaat de zone nog niet, dan maakt de app hem, zolang het token verder klopt: dit deSEC-account is er alleen voor de adressen.
+    const mis = z.status !== 404 || !t.ok ? undefined : await getAdapter("desec")!.dns!.connect({ token }, zone).then(() => null, (e: Error) => e.message);
+    checks.push(z.ok || mis === null ? { id: "zone", label: "Gedeelde zone", ok: true, detail: `${zone} staat in dit deSEC-account` }
       : z.status === 401 ? { id: "zone", label: "Gedeelde zone", ok: false, detail: "deSEC accepteert dit token niet" }
-      : z.status === 404 ? { id: "zone", label: "Gedeelde zone", ok: false, detail: `${zone} staat niet in het deSEC-account van dit token. Maak de zone daar eerst aan.` }
+      : z.status === 404 ? { id: "zone", label: "Gedeelde zone", ok: false, detail: `${zone} staat niet in het deSEC-account van dit token${mis ? `. ${mis}` : ""}` }
       : { id: "zone", label: "Gedeelde zone", ok: false, detail: `deSEC antwoordt ${z.status}` });
-    const t = await http(`${DESEC_URL()}/auth/tokens/`, { headers: h });
     checks.push(t.ok ? { id: "tokens", label: "Token mag tokens beheren", ok: true, detail: "Nodig om per adres een token te maken dat alleen in die zone mag schrijven" }
       : t.status === 403 ? { id: "tokens", label: "Token mag tokens beheren", ok: false, detail: "Dit token mag geen tokens beheren. Maak bij deSEC een token met 'Manage tokens' (perm_manage_tokens)." }
       : { id: "tokens", label: "Token mag tokens beheren", ok: false, detail: `deSEC antwoordt ${t.status}` });

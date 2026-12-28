@@ -107,6 +107,10 @@ export function createVerversen({ api, ververs }, delen) {
      * formulier heen waar iemand in typt. Start iemand zelf iets, roep dan de functie aan die je terugkrijgt: dan kijken we meteen weer mee.
      */
     houdBij,
+    /** De app gaat open. Is de stand er al voordat het eerste scherm zijn gegevens haalt, dan hoeft dat scherm niet meteen daarna alles nog eens op te halen. */
+    begin() { void haalStand().catch(() => {}); },
+    /** Een scherm kreeg wat er op dit toestel bewaard was, want je cloud antwoordde niet op tijd: de volgende ronde haalt het opnieuw op. */
+    bewaard() { if (!bezig) gezien[tab] = null; },
     /** Er is een andere omgeving gekozen: elk scherm haalt alles opnieuw op, dat wat je nu ziet meteen. */
     alles() { for (const k of Object.keys(gezien)) gezien[k] = null; aangeraakt = 0; vinger = false; return Promise.resolve(bezig).then(() => (stand || !SCHERMEN[tab] ? kijk(!stand) : doe(tab))); }, // zonder verbinding is er geen stand
     /** Je opent een scherm bij Instellingen. Een blok in een lijst loopt vanzelf mee, zonder knop erbij. */

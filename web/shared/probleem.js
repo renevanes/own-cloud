@@ -33,10 +33,10 @@ function noteer(p) {
   gebeurd.unshift(nieuw); gebeurd.length = Math.min(gebeurd.length, MAX);
   return nieuw;
 }
-/** Een vraag aan de cloud die niet lukte. `altijd`: ook een gewone weigering krijgt meteen de knop (Beheer). */
-export function misluktVerzoek(methode, pad, { message, status = 0, kenmerk, stappen }, altijd = false) {
+/** Een vraag aan de cloud die niet lukte. `naast`: bij welke zin de knop hoort, als dat niet `message` is. `altijd`: ook een gewone weigering krijgt meteen de knop (Beheer). */
+export function misluktVerzoek(methode, pad, { message, naast, status = 0, kenmerk, stappen }, altijd = false) {
   if (status === 401 || !message || plek(pad) === "/api/probleem") return;
-  const p = noteer({ wat: `${methode} ${plek(pad)}`, status, tekst: String(message), kenmerk, stappen });
+  const p = noteer({ wat: `${methode} ${plek(pad)}`, status, tekst: String(message), naast: naast || undefined, kenmerk, stappen });
   if (navigator.onLine !== false && (altijd || status >= 500 || !status || p.keer > 1)) wijs(p);
 }
 /** Een fout in de code van een scherm. */
@@ -69,7 +69,7 @@ function wijs(p) {
 function kijk() {
   straks = 0;
   const p = zoekt; if (!p) return;
-  const loop = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT, { acceptNode: (t) => (t.data.includes(p.tekst) ? NodeFilter.FILTER_ACCEPT : NodeFilter.FILTER_SKIP) });
+  const loop = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT, { acceptNode: (t) => (t.data.includes(p.naast ?? p.tekst) ? NodeFilter.FILTER_ACCEPT : NodeFilter.FILTER_SKIP) });
   for (let t; (t = loop.nextNode());) {
     const el = t.parentElement;
     if (el.closest("script, style, textarea, pre, button, select, #melding") || !el.checkVisibility()) continue;
@@ -80,7 +80,7 @@ function kijk() {
 function zetNaast(el, p, na) {
   if (na.nextElementSibling?.classList.contains("probleem-knop")) na.nextElementSibling.remove();
   const b = maakKnop(p); na.matches("li") ? na.append(b) : na.after(b); // tussen twee regels van een lijst hoort geen knop
-  const weg = new MutationObserver(() => { if (el.isConnected && el.textContent.includes(p.tekst)) return; b.remove(); weg.disconnect(); });
+  const weg = new MutationObserver(() => { if (el.isConnected && el.textContent.includes(p.naast ?? p.tekst)) return; b.remove(); weg.disconnect(); });
   weg.observe(na, { childList: true, characterData: true, subtree: true }); weg.observe(na.parentElement, { childList: true });
 }
 

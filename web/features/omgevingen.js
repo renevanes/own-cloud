@@ -88,11 +88,7 @@ function maak({ api, esc, me, section, reloadShared, reloadMail, lijst: mailLijs
   const stuur = async (method, pad, body) => neem(await api(`/api/omgevingen${pad}`, { method, body }));
 
   /** Eén ding (of een lijst met nummers) in een andere omgeving zetten, vanuit zijn eigen scherm. */
-  function kiesVoor(soort, id, naam, nu, klaar = () => dialog.close(), uitleg) {
-    if (delen.verplaatsen.kan(soort)) return delen.verplaatsen.kies(soort, id, { naam, nu: nu || null, klaar, uitleg });
-    venster(`${kop(naam)}<p class="muted">In welke omgeving hoort dit?</p>${keuzes(nu ?? van(soort, id)?.id, false)}<p class="error" role="alert"></p>`);
-    $("ul").onclick = (e) => { const b = e.target.closest("[data-omg]"); if (b) void probeer(async () => { await stuur("PUT", `/${b.dataset.omg}/dingen`, { soort, ids: [id].flat().map(Number) }); await klaar(); }); };
-  }
+  const kiesVoor = (soort, id, naam, nu, klaar, uitleg) => delen.verplaatsen.kies(soort, id, { naam, nu: nu || null, klaar, uitleg });
 
   /** Bij een import: in welke omgeving alles komt. Eerst staat er wat er open staat. */
   function importKeuze(vak) {
