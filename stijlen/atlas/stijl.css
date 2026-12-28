@@ -36,7 +36,7 @@
     & .tabs button.active .ic { background: none; } & .tabs button.active { font-weight: 700; } & .tabs button .ic { stroke-width: 1.6; }
     /* Vandaag */
     & .dag-kop { --text: #fff; --muted: var(--held-zacht); --accent: #fff; align-items: center; background: url("lijnen.svg") 50% -54px / max(100%, 390px) auto no-repeat var(--held); color: var(--held-zacht); } & .dag-kop .btn { min-height: 36px; margin-block: 0; background: none; } & #dagTitel { margin: 0; font-size: 15px; font-weight: 450; letter-spacing: 0; }
-    & .dag-kop:has(+ #dagHeld[hidden]) { margin: 0 -14px 12px; padding: 4px 18px 10px; } & #tab-vandaag { padding-top: 0; } & #tab-vandaag > .dag-kop:has(+ #dagHeld:not([hidden])) { padding-bottom: 0; } & #dagHeld { background-position-y: -90px; } & #dagHeld .held-beeld { margin-top: -14px; } & .held-rest { margin-top: 4px; } & .cijfer { padding-block: 9px; }
+    & .dag-kop:has(+ #dagHeld[hidden]) { margin: 0 -14px 12px; padding: 4px 18px 10px; } & #tab-vandaag { padding-top: 0; } & #tab-vandaag > .dag-kop:has(+ #dagHeld:not([hidden])) { padding-bottom: 0; } & #dagHeld { background-position-y: -90px; } & #dagHeld .held-beeld { margin-top: -6px; } & .held-rest { margin-top: 4px; } & .cijfer { padding-block: 9px; }
     /* Mail */
     & #postHeld { padding: 8px 18px 12px; } & #postHeld .bs { margin-left: auto; }
     /* Meer: de zoekbalk hoort bij het vlak, de apps staan op een raster. */
