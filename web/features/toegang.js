@@ -13,6 +13,7 @@ export const ROL = {
   lid: ["Lid", "Gebruikt alleen de eigen mail, agenda, foto's en bestanden."],
   betaler: ["Betaler", "Ziet alle kosten en stelt het budget in."],
   controleur: ["Controleur", "Ziet wie waarbij kan en het logboek, en kan niets wijzigen."],
+  administratie: ["Administratie", "Ziet goedgekeurde onkosten en houdt bij wat er is uitbetaald."],
 };
 const WAT = { calendar: "een agenda", album: "een album", file: "een bestand of map", tasklist: "een takenlijst", note: "een notitie", addressbook: "een adresboek", ontvangen: "een map om iets in te zetten", boeken: "een boekingspagina", vragen: "een vragenlijst", klantpagina: "een klantpagina", bestellen: "een bestelformulier", meekijken: "de eigen cloud, om mee te kijken", nabestaande: "gegevens met een nabestaande", prullenbak: "alles in de prullenbak", sleutels: "een sleutel voor een programma", apps: "een app", koppelingen: "een koppeling met een dienst", keuken: "een keukenscherm" };
 const NOOD = { rust: "aangewezen als noodhulp", wacht: "vraagt nu om noodhulp", open: "helpt nu met het beheer" };
@@ -77,7 +78,7 @@ export function createToegang({ api, esc, me, section }) {
       case "persoon-weg": return `${a} verwijderde ${r.detail || b} met alle gegevens`;
       case "wachtwoord-nieuw": return `${a} gaf ${b} een nieuw wachtwoord of een nieuwe link`;
       case "toestel-dicht": return `${a} sloot een toestel van ${b} af`;
-      case "rol": return r.detail === "lid" ? `${a} haalde de rol van ${b} weg` : r.detail === "betaler" ? `${a} maakte ${b} betaler` : `${a} maakte ${b} controleur`;
+      case "rol": return r.detail === "lid" ? `${a} haalde de rol van ${b} weg` : r.detail === "betaler" ? `${a} maakte ${b} betaler` : r.detail === "administratie" ? `${a} gaf ${b} de rol Administratie` : `${a} maakte ${b} controleur`;
       case "postvak-bij": return `${a} maakte postvak ${b}`;
       case "postvak-leden": return `${a} wijzigde wie in postvak ${b} mag`;
       case "postvak-weg": return `${a} verwijderde postvak ${r.detail || b}`;
