@@ -146,7 +146,10 @@
   $("#autoUpd").addEventListener("change", function (e) { phone.set("updates", e.target.checked); });
   var repo = "https://github.com/" + (info.repo || "renevanes/own-cloud");
   $("#source").addEventListener("click", function (e) { e.preventDefault(); location.href = repo + "/releases"; });
-  $("#manual").addEventListener("click", function (e) { e.preventDefault(); location.href = repo + "#readme"; });
+  // De uitleg op de openbare site, in de taal van de app (web/shared/hulplink.js doet hetzelfde voor de cloud).
+  var site = "https://renevanes.github.io/own-cloud/" + (document.documentElement.lang === "en" ? "en/" : "");
+  $("#manual").addEventListener("click", function (e) { e.preventDefault(); location.href = site + "hulp.html"; });
+  $("#helpLink").addEventListener("click", function (e) { e.preventDefault(); location.href = site + "hulp-beginnen.html"; });
   $("#resetConsole").addEventListener("click", function () {
     if (confirm("Beheerkluis van deze telefoon wissen?\n\nDe sleutels voor het beheer van je cloud verdwijnen van deze telefoon. Je cloud blijft draaien. Met je herstelsleutel (op je herstelblad) zet je het beheer later weer terug.")) phone.resetApp("console");
   });

@@ -3,7 +3,7 @@
  *   npm run site              → build/site
  *   npm run site -- <map>     → een andere map
  * De teksten staan in site/*.html, de vertalingen in taal/<taal>/site/. Prijzen en het oordeel over aanbieders komen uit de code
- * zelf, zodat de site niets anders zegt dan de app. Uitleg: site/LEESMIJ.md.
+ * zelf, zodat de site niets anders zegt dan de app. De hulp komt uit scripts/hulp.ts. Uitleg: site/LEESMIJ.md.
  */
 import { execFileSync } from "node:child_process";
 import fs from "node:fs";
@@ -11,6 +11,7 @@ import path from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { type Bundle, DEFAULT_COSTS, HETZNER_BUNDLES } from "../src/broker/config.js";
 import { BASIS, boek, streek, TALEN, vertaalBestand, vertaling } from "../src/taal/index.js";
+import { gegevens, hulp, nietGevonden } from "./hulp.js";
 
 const TOP = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 export const ADRES = "https://renevanes.github.io/own-cloud/", REPO = "https://github.com/renevanes/own-cloud";
@@ -25,6 +26,7 @@ const KLUIS = '<svg viewBox="-50 -50 100 104" aria-hidden="true"><path d="M-36 4
 const OOG = '<svg viewBox="-46 -40 92 80" aria-hidden="true"><rect x="-40" y="-33" width="80" height="66" rx="13" fill="#f4fbf8"/><path d="M-26 0Q0-26 26 0 0 26-26 0Z" fill="#0f5a44"/><circle r="8" fill="#ffd45e"/></svg>';
 
 /** Wat er op de site te zien is. Elke wijziging hieraan is een nieuwe versie van de site. */
+const HULPBRON = ["src/wegwijzer/hulp.ts", "web/shared/menu.js", "web/shared/basisapps.js", "scripts/hulp.ts"];
 const INHOUD = ["site", "aanbieders.json", ":(glob)taal/*/site/**", "scripts/site.ts", "src/broker/config.ts", "web/shared/soevereiniteit.js", "web/shared/aanbiederfeiten.js"];
 /**
  * Versie en datum van de site komen uit de geschiedenis: het aantal wijzigingen en de dag van de laatste. Niemand houdt dus iets bij, en
@@ -35,16 +37,17 @@ export function versie() {
   // Een controle op GitHub haalt alleen de laatste stand op. Daar klopt het nummer niet, en dat is niet erg: die site komt nergens te staan.
   if (git("rev-parse", "--is-shallow-repository") === "true") return { nummer: "0", datum: new Date() };
   // Versie 1 is de dag dat de site er kwam; oudere wijzigingen aan de prijzen tellen niet mee.
-  const eerste = git("log", "--first-parent", "--diff-merges=first-parent", "--diff-filter=A", "-s", "--format=%H", "HEAD", "--", "site/index.html").split("\n").pop();
-  return { nummer: String(1 + Number(git("rev-list", "--count", "--first-parent", `${eerste}..HEAD`, "--", ...INHOUD))), datum: new Date(git("log", "-1", "--first-parent", "--format=%cI", "HEAD", "--", ...INHOUD)) };
+  const sinds = (f: string) => git("log", "--first-parent", "--diff-merges=first-parent", "--diff-filter=A", "-s", "--format=%H", "HEAD", "--", f).split("\n").pop();
+  const wijzigingen = (vanaf: string, paden: string[]) => git("rev-list", "--first-parent", `${vanaf}..HEAD`, "--", ...paden).split("\n").filter(Boolean);
+  // De bronnen van de hulp tellen mee vanaf de dag dat de hulp erbij kwam.
+  const eerste = sinds("site/index.html")!, hulpErbij = sinds("site/hulp.js"), bronnen = hulpErbij ? [...INHOUD, ...HULPBRON] : INHOUD;
+  const alle = new Set([...wijzigingen(eerste, INHOUD), ...(hulpErbij ? wijzigingen(hulpErbij, HULPBRON) : [])]);
+  return { nummer: String(1 + alle.size), datum: new Date(git("log", "-1", "--first-parent", "--format=%cI", "HEAD", "--", ...bronnen)) };
 }
 
 /** Losse zinnen die dit bestand zelf maakt; ze staan in site/zinnen.js, zodat ze net zo vertaald worden als de rest. */
 type Zinnen = Record<string, string>;
-async function zinnen(taal: string): Promise<Zinnen> {
-  const js = vertaalBestand(taal, "site/zinnen.js", lees("site/zinnen.js"));
-  return (await import(`data:text/javascript;charset=utf-8,${encodeURIComponent(js)}`)).default;
-}
+const zinnen = async (taal: string): Promise<Zinnen> => (await gegevens(taal, "site/zinnen.js")).default;
 
 function film(naam: "kort" | "lang", taal: string, wortel: string, z: Zinnen) {
   const een = (vorm: "breed" | "telefoon", maat: string) => `<video class="${vorm === "breed" ? "liggend" : "staand"}" controls playsinline preload="none" ${maat} poster="${wortel}beeld/${naam}-${vorm}.jpg" aria-label="${esc(z[naam])}"><source src="${wortel}video/${naam}-${vorm}.mp4" type="video/mp4"></video>`;
@@ -94,7 +97,8 @@ function interesse(taal: string, z: Zinnen, lijst: Aanbieder[]) {
   return `<p><a class="knop" href="${naar}">${open ? z.wachtlijst : z.interesse}</a></p>\n<p class="klein">${open ? z.wachtlijst_uitleg : z.interesse_uitleg}</p>`;
 }
 
-export async function bouw(doel: string, lijst: Aanbieder[] = JSON.parse(lees("aanbieders.json"))) {
+/** Bouwt de site en geeft de pagina's terug die er in elke taal zijn. */
+export async function bouw(doel: string, lijst: Aanbieder[] = JSON.parse(lees("aanbieders.json"))): Promise<string[]> {
   fs.rmSync(doel, { recursive: true, force: true }); fs.mkdirSync(doel, { recursive: true });
   for (const m of ["video", "beeld"]) fs.cpSync(path.join(TOP, "site", m), path.join(doel, m), { recursive: true });
   fs.copyFileSync(path.join(TOP, "web/icon.svg"), path.join(doel, "icon.svg"));
@@ -106,13 +110,16 @@ export async function bouw(doel: string, lijst: Aanbieder[] = JSON.parse(lees("a
   const v = versie();
   const plek = (taal: string) => (taal === BASIS ? "" : `${taal}/`);
   const url = (taal: string, pagina: string) => ADRES + plek(taal) + (pagina === "index.html" ? "" : pagina);
+  let alle: string[] = [];
   for (const taal of TALEN) {
     const map = path.join(doel, plek(taal)), wortel = taal === BASIS ? "" : "../", z = await zinnen(taal);
     fs.mkdirSync(map, { recursive: true });
     fs.writeFileSync(path.join(map, "pagina.js"), vertaalBestand(taal, "site/pagina.js", lees("site/pagina.js")));
     const schil = vertaalBestand(taal, "site/_schil.html", lees("site/_schil.html")), tabel = await aanbieders(taal, z);
-    for (const pagina of PAGINAS) {
-      const bron = vertaalBestand(taal, `site/${pagina}`, lees(`site/${pagina}`)), titel = /<title>(.*?)<\/title>\s*/.exec(bron)!;
+    const uitleg = await hulp(taal), bronnen = [...PAGINAS.map((p) => ({ bestand: p, bron: vertaalBestand(taal, `site/${p}`, lees(`site/${p}`)) })), ...uitleg.paginas];
+    fs.writeFileSync(path.join(map, "zoek.json"), uitleg.zoek); alle = bronnen.map((b) => b.bestand);
+    for (const { bestand: pagina, bron } of bronnen) {
+      const titel = /<title>(.*?)<\/title>\s*/.exec(bron)!;
       // De inleiding is ook de omschrijving voor zoekmachines, dus daar staat geen opmaak in.
       const omschrijving = /<p class="inleiding">([^<]*)<\/p>/.exec(bron)![1].replaceAll('"', "&quot;");
       const waarden: Record<string, string> = {
@@ -123,12 +130,16 @@ export async function bouw(doel: string, lijst: Aanbieder[] = JSON.parse(lees("a
         "prijs-klein": geld(HETZNER_BUNDLES[0].monthly.value, taal), nagekeken: new Date(`${NAGEKEKEN}T12:00:00Z`).toLocaleDateString(streek(taal), { day: "numeric", month: "long", year: "numeric" }),
       };
       const vulIn = (s: string): string => s.replace(/%%([\w-]+)%%/g, (_h, k) => { if (waarden[k] === undefined) throw new Error(`${pagina}: %%${k}%% bestaat niet`); return vulIn(waarden[k]); });
-      const klaar = vulIn(schil).replace(`<a href="${pagina}">`, `<a href="${pagina}" aria-current="page">`);
+      const klaar = vulIn(schil).replace(`<a href="${pagina}">`, `<a href="${pagina}" aria-current="page">`).replace(pagina.startsWith("hulp-") ? '<a href="hulp.html">' : /$^/, '<a href="hulp.html" aria-current="true">');
       fs.writeFileSync(path.join(map, pagina), labels(klaar).replace(/€ (?=\d)/g, "€&nbsp;"));
     }
   }
-  fs.writeFileSync(path.join(doel, "sitemap.xml"), `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">${TALEN.flatMap((t) => PAGINAS.map((p) => `<url><loc>${url(t, p)}</loc></url>`)).join("")}</urlset>\n`);
+  fs.writeFileSync(path.join(doel, "sitemap.xml"), `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">${TALEN.flatMap((t) => alle.map((p) => `<url><loc>${url(t, p)}</loc></url>`)).join("")}</urlset>\n`);
   fs.writeFileSync(path.join(doel, ".nojekyll"), "");
+  // Een oud of verkeerd adres, ook in een submap: daarom met het hele adres erin, en in elke taal.
+  const weg = await Promise.all(TALEN.map((t) => nietGevonden(t, ADRES + plek(t))));
+  fs.writeFileSync(path.join(doel, "404.html"), `<!doctype html>\n<html lang="${BASIS}"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex"><title>${weg[0].titel}</title><link rel="icon" href="${ADRES}icon.svg" type="image/svg+xml"><link rel="stylesheet" href="${ADRES}stijl.css"></head><body><main class="lees vak">${weg.map((w) => `<section>${w.html}</section>`).join("")}</main></body></html>\n`);
+  return alle;
 }
 
 /** Op een telefoon staat een tabel onder elkaar; dan hoort bij elk vakje de kop van zijn kolom. */
