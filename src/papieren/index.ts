@@ -93,6 +93,13 @@ function zet(me: number, b: Bron, v: Velden | null): string {
 }
 const vul = (id: string, v: Velden) => db.prepare(`UPDATE papieren SET status='nieuw', gewijzigd=?, ${VELD.map((k) => `${k}=?`).join(", ")} WHERE id=?`).run(Date.now(), ...VELD.map((k) => v[k]), id);
 
+/** Een papier waarvan je cloud alles al weet, zoals een contract dat je zelf maakte en liet ondertekenen (src/tekenen). Ook dit kijk je eerst na. */
+export function zetBekend(me: number, file: number, v: { afzender: string; titel: string; soort: Soort; datum: string; begin: string | null; eind: string | null; opzeg: string }): string | null {
+  const f = getFile(file); if (!f || f.user_id !== me || dicht() || !onderdeelAan(DEEL, me)) return null;
+  const gelezen: Gelezen = { sleutels: [], waar: {}, velden: {} };
+  return zet(me, { bron: "bestand", ding: f.id, naam: f.name, tekst: "", op: f.created }, { ...v, verlengt: "", bedrag: null, per: "", valuta: "EUR", kenmerk: "", gelezen: JSON.stringify(gelezen) } as Velden);
+}
+
 /** De tekst van een bestand, als die er al is. null = wordt nog gelezen. */
 function tekstVan(file: number): string | null {
   const t = db.prepare("SELECT t.status, t.text FROM file_text t JOIN files f ON f.id = t.file_id AND f.sha256 = t.sha256 WHERE t.file_id = ?").get(file) as { status: string; text: string | null } | undefined;

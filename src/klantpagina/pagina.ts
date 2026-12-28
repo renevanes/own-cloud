@@ -39,7 +39,7 @@ import { dicht, gekozen, vragenVan, type Pagina, type Soort } from "./opslag.js"
 registreerSoort({ id: "werk.klantvraag", onderdeel: "werk", naam: "Vraag van een klant", uitleg: "Als je klant op zijn klantpagina een vraag stelt.", direct: true });
 
 const PAD = "/d/klant", OPEN_VRAGEN = 50, WACHT = 5, IN_BLOK = 10, PER_BLAD = 20, WEG = "Deze link werkt niet (meer). Vraag een nieuwe aan degene die hem stuurde.", MIS = "Dit staat niet (meer) op deze pagina.";
-const LIJSTEN = { offerte: ["Offertes", "Alle offertes"], factuur: ["Facturen", "Alle facturen"], uren: ["Gewerkte uren", "Alle gewerkte uren"], bestand: ["Bestanden", "Alle bestanden"] } as const;
+const LIJSTEN = { offerte: ["Offertes", "Alle offertes"], tekenen: ["Ondertekenen", "Alles om te ondertekenen"], factuur: ["Facturen", "Alle facturen"], uren: ["Gewerkte uren", "Alle gewerkte uren"], bestand: ["Bestanden", "Alle bestanden"] } as const;
 type Lijst = keyof typeof LIJSTEN;
 const schoon = (s: unknown, max: number) => String(s ?? "").replace(/[\0-\x09\x0b-\x1f\x7f]/g, " ").trim().slice(0, max);
 
@@ -85,6 +85,7 @@ export async function klantpaginaPaginas(app: FastifyInstance) {
   function regel(d: Ding, pad: string, reply: FastifyReply, wacht = false) {
     const z = zegIn(reply), f = opmaak(reply), rij = (href: string, naam: string, sub: string[], knop = "") => `<li>${href ? `<a href="${esc(href)}">` : '<span class="grow">'}<b>${naam}</b><small>${sub.filter(Boolean).join(" · ")}</small>${href ? "</a>" : "</span>"}${knop}</li>`, doe = (href: string, tekst: string, licht = "") => `<a class="knop${licht}" href="${esc(href)}">${z(tekst)}</a>`;
     if (d.soort === "offerte") return rij(`${pad}/offerte/${d.id}`, `${z("Offerte")} ${esc(d.naam)}`, [f.geld(d.bedrag!), d.status === "open" ? z(`Geldig tot en met ${f.op(d.tot!)}`) : z(({ akkoord: "Akkoord", nee: "Afgewezen", verlopen: "Verlopen" } as Record<string, string>)[d.status!])], wacht ? doe(`${pad}/offerte/${d.id}`, "Reageren") : "");
+    if (d.soort === "tekenen") return rij(d.adres ?? "", esc(d.naam), [z(({ open: d.adres ? "Nog te ondertekenen" : "Iedereen die tekent, heeft een eigen link gekregen", akkoord: "Door jou ondertekend", klaar: "Door iedereen ondertekend", nee: "Niet ondertekend", verlopen: "Verlopen" } as Record<string, string>)[d.status!])], wacht && d.adres ? doe(d.adres, "Ondertekenen") : "");
     if (d.soort === "factuur") return rij(d.pdf ? `${pad}/factuur/${d.id}/factuur.pdf` : "", `${z(d.status === "credit" ? "Creditfactuur" : "Factuur")} ${esc(d.naam)}`, [f.geld(d.status === "open" ? d.open! : d.bedrag!), d.status === "open" ? (d.tot ? z(`Betalen tot en met ${f.op(d.tot)}`) : z("Nog te betalen")) : d.status === "credit" ? f.op(d.dag!) : z(d.status === "betaald" ? "Betaald" : "Vervallen")], !wacht ? "" : d.adres ? doe(d.adres, "Betalen") : d.pdf ? doe(`${pad}/factuur/${d.id}/factuur.pdf`, "Bekijken", " licht") : "");
     if (d.soort === "uren") return rij(`${pad}/uren/${d.id}`, z(`${duur(d.minuten!)} uur gewerkt`), [`${f.op(d.dag!)} ${z("tot en met")} ${f.op(d.tot!)}`, d.status === "open" ? "" : z(({ akkoord: "Akkoord", nee: "Niet akkoord", verlopen: "Verlopen" } as Record<string, string>)[d.status!])], wacht ? doe(`${pad}/uren/${d.id}`, "Reageren") : "");
     if (d.soort === "bestand") { const naar = `${pad}/bestand/${d.id}`; return d.map ? rij(naar, esc(d.naam), [z("Map")]) : rij(viewType(d.naam) ? inhoudAdres(naar, d.bestand!) : `${inhoudAdres(naar, d.bestand!)}?download=1`, esc(d.naam), [size(d.grootte!)], `<a class="licht" href="${esc(inhoudAdres(naar, d.bestand!))}?download=1">${z("Downloaden")}</a>`); }
@@ -99,7 +100,7 @@ export async function klantpaginaPaginas(app: FastifyInstance) {
       const nu = Date.now(); db.prepare("UPDATE klant_paginas SET opened=opened+1, last_opened=? WHERE id=?").run(nu, p.id);
       meld(p.user_id, "delen.link", { vertaald: true, titel: vertaalBericht(taalVoor(p.user_id), "Je klantpagina is geopend", { los: true }), tekst: k.naam, link: `werk/klant/${k.id}/pagina`, sleutel: `link:${p.id}:${dagHier(nu)}` });
     }
-    const op = opPagina(p, k), wacht = [...op.offerte, ...op.uren, ...op.factuur].filter((d) => d.status === "open").sort((a, b) => (a.tot ?? "").localeCompare(b.tot ?? "")), alles = (Object.keys(LIJSTEN) as Lijst[]).reduce((n, s) => n + op[s].length, 0);
+    const op = opPagina(p, k), wacht = [...op.offerte, ...op.tekenen.filter((d) => d.adres), ...op.uren, ...op.factuur].filter((d) => d.status === "open").sort((a, b) => (a.tot ?? "").localeCompare(b.tot ?? "")), alles = (Object.keys(LIJSTEN) as Lijst[]).reduce((n, s) => n + op[s].length, 0);
     // Wat al bij "Wacht op jou" staat, staat er niet nog een keer onder.
     const boven = new Set(wacht.slice(0, WACHT)), rest = (Object.keys(LIJSTEN) as Lijst[]).map((s) => [s, op[s].filter((d) => !boven.has(d))] as const).filter(([, l]) => l.length);
     const blok = (kop: string, inhoud: string) => (inhoud ? `<section><h2>${z(kop)}</h2>${inhoud}</section>` : ""), lijst = (l: Ding[], w = false) => (l.length ? `<ul>${l.map((d) => regel(d, pad, reply, w)).join("")}</ul>` : "");

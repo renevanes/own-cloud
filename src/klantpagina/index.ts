@@ -44,7 +44,7 @@ export function klantpaginaRoutes(app: FastifyInstance) {
   /** Alles van deze klant wat je erop kunt zetten. */
   app.get<Id>("/api/klanten/:id/pagina/keuze", async (req) => { const me = uid(req), k = van(req); return { items: keuze(me, k, paginaVan(me, k.id)).map(({ erop, ...d }) => ({ ...kort(d), erop })) }; });
   app.put<Id & { Body: { tekst?: string; vragen?: boolean; boeken?: string | null; vanzelf?: Vanzelf[] } }>("/api/klanten/:id/pagina", {
-    schema: { body: object({ tekst: string(2000), vragen: { type: "boolean" }, boeken: { type: ["string", "null"], maxLength: 60 }, vanzelf: list({ enum: VANZELF }, 3) }) },
+    schema: { body: object({ tekst: string(2000), vragen: { type: "boolean" }, boeken: { type: ["string", "null"], maxLength: 60 }, vanzelf: list({ enum: VANZELF }, VANZELF.length) }) },
   }, async (req) => {
     const me = uid(req), k = van(req), b = req.body;
     if (b.boeken && !db.prepare("SELECT 1 FROM boekingspaginas WHERE id = ? AND user_id = ?").get(b.boeken, me)) throw fail(400, "Deze boekingspagina bestaat niet meer");
@@ -88,7 +88,7 @@ export function klantpaginaRoutes(app: FastifyInstance) {
 export function klantpaginaRonde(nu = Date.now()) {
   if (!runtime.isLeader() || dicht()) return;
   // Wat voorgoed weg is, hoeft niet meer op een lijst te staan.
-  for (const [soort, waar] of [["bestand", "files t WHERE t.id"], ["offerte", "offertes t WHERE t.id"], ["factuur", "facturen t WHERE t.id"], ["uren", "urenbriefjes t WHERE t.id"], ["vragen", "vragenlijsten t WHERE t.id"], ["afspraak", "events t WHERE t.uid"]])
+  for (const [soort, waar] of [["bestand", "files t WHERE t.id"], ["offerte", "offertes t WHERE t.id"], ["tekenen", "teken_stukken t WHERE t.id"], ["factuur", "facturen t WHERE t.id"], ["uren", "urenbriefjes t WHERE t.id"], ["vragen", "vragenlijsten t WHERE t.id"], ["afspraak", "events t WHERE t.uid"]])
     db.prepare(`DELETE FROM klant_pagina_dingen WHERE soort = ? AND NOT EXISTS (SELECT 1 FROM ${waar} = ding)`).run(soort);
   for (const p of db.prepare("SELECT p.*, k.naam FROM klant_paginas p JOIN klanten k ON k.id = p.klant_id WHERE p.token_hash IS NOT NULL AND p.expires BETWEEN ? AND ? AND p.last_opened > ?").all(nu, nu + 3 * DAG, nu - 30 * DAG) as (Pagina & { naam: string })[]) {
     const taal = taalVoor(p.user_id), dag = new Date(p.expires).toLocaleDateString(streek(taal), { weekday: "long", day: "numeric", month: "long", timeZone: "Europe/Amsterdam" });

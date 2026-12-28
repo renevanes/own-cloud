@@ -1,0 +1,15 @@
+{
+ "Ondertekenen: de pdf maken lukte niet ({0}).": "Signing: making the pdf failed ({0}).",
+ "De pdf is nu niet op te halen uit je opslag.": "The pdf can't be fetched from your storage right now.",
+ "{0} heeft ondertekend": "{0} has signed",
+ "De pdf is niet meer dezelfde als toen er getekend werd.": "The pdf is no longer the same as when it was signed.",
+ "{0} heeft \"{1}\" ondertekend.": "{0} has signed \"{1}\".",
+ "{0} wilde \"{1}\" niet ondertekenen.": "{0} did not want to sign \"{1}\".",
+ "Als iemand een stuk ondertekent dat jij klaarzette, of zegt dat het niet doorgaat.": "When someone signs a document you made ready, or says it won't go ahead.",
+ "{0} ondertekent niet": "{0} is not signing",
+ "Dit is al afgehandeld. Open de pagina opnieuw.": "This has already been dealt with. Open the page again.",
+ "De getekende pdf maken lukte nog niet. We proberen het vanzelf opnieuw.": "Making the signed pdf didn't work yet. We'll try again automatically.",
+ "Je opslag is vol. Maak ruimte, dan gaat het vanzelf verder.": "Your storage is full. Make some room, then it continues by itself.",
+ "Iedereen heeft ondertekend": "Everyone has signed",
+ "Iemand ondertekende": "Someone signed"
+}

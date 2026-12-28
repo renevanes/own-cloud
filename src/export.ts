@@ -66,6 +66,10 @@ const selections = {
   disposableAddresses: "SELECT localpart,doel,aan,gemaakt FROM wegwerpadressen WHERE user_id=?",
   senders: "SELECT adres,naam,geblokkeerd,afgemeld FROM mail_afzender WHERE user_id=?",
   papers: "SELECT id,status,bron,file_id,naam,afzender,soort,titel,datum,begin,eind,opzeg,verlengt,bedrag,per,valuta,kenmerk,notitie,vooraf,opgezegd,vervangen,gemaakt FROM papieren WHERE user_id=? ORDER BY gemaakt",
+  signing: "SELECT id,titel,bericht,status,taal,file_id,sha256,klaar_id,klaar_sha,klaar_op,contract,gemaakt FROM teken_stukken WHERE user_id=? ORDER BY gemaakt",
+  signers: "SELECT id,stuk_id,naam,mail,ik,status,op,tekende,reden,ip,toestel,code FROM teken_mensen WHERE user_id=? ORDER BY stuk_id,nr",
+  signingLog: "SELECT stuk_id,op,wat,wie FROM teken_log WHERE user_id=? ORDER BY op",
+  contractTexts: "SELECT naam,soort,taal,tekst,gemaakt FROM teken_teksten WHERE user_id=? ORDER BY gemaakt",
   questionnaires: "SELECT id,titel,uitleg,vragen,status,tot,anoniem,samen,gemaakt FROM vragenlijsten WHERE user_id=? ORDER BY gemaakt",
   // Van een anonieme lijst pas vanaf drie antwoorden, net als op het scherm (src/vragenlijsten).
   questionnaireAnswers: "SELECT a.lijst_id,a.naam,a.antwoorden,a.gemaakt FROM vragenlijst_antwoorden a JOIN vragenlijsten l ON l.id=a.lijst_id WHERE l.user_id=? AND (l.anoniem=0 OR (SELECT COUNT(*) FROM vragenlijst_antwoorden x WHERE x.lijst_id=l.id)>=3)",
