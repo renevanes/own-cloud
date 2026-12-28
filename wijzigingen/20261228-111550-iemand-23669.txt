@@ -1,0 +1,2 @@
+De app opent ongeveer twee keer zo snel, ook de eerste keer na een update. Op een trage verbinding staat hij er al na een seconde.
+De Kluis, Gmail en Beheer in de app bleven soms op "Laden…" staan. Dat gebeurt niet meer.

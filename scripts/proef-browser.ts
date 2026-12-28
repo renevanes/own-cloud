@@ -57,6 +57,9 @@ if (process.argv[2] === "cloud") {
     await context.addInitScript("window.__name = (f) => f"); // tsx zet dit om functies heen; in de pagina bestaat het niet
     await context.addInitScript(() => {
       const w = window as unknown as { taken: { op: number; ms: number }[] }; w.taken = [];
+      // Wanneer je dag er voor het eerst staat, per beeldje bekeken: van buitenaf kijkt de proef hooguit elke halve seconde.
+      const kijk = () => { if ([...document.querySelectorAll("#dagMail li, #dagAgenda li")].some((e) => e.checkVisibility())) (w as unknown as { dag: number }).dag = performance.timeOrigin + performance.now(); else requestAnimationFrame(kijk); };
+      document.addEventListener("DOMContentLoaded", kijk);
       new PerformanceObserver((l) => { for (const e of l.getEntries()) w.taken.push({ op: e.startTime, ms: e.duration }); }).observe({ type: "longtask", buffered: true });
     });
     const page = await context.newPage(), cdp = await context.newCDPSession(page); await cdp.send("Emulation.setCPUThrottlingRate", { rate: TRAAG }); await cdp.send("Network.enable");
@@ -79,7 +82,7 @@ if (process.argv[2] === "cloud") {
     const klaarVandaag = "#dagMail li, #dagAgenda li";
     /** De app openen, vanaf leeg tot je je dag ziet. */
     async function open(wat: string, doe: () => Promise<unknown>) {
-      await rustig(); vragen = kb = 0; const t = Date.now(); await doe(); await page.waitForSelector(klaarVandaag, { state: "visible" }); const ms = Date.now() - t; await page.waitForTimeout(300); await rustig();
+      await rustig(); vragen = kb = 0; const t = Date.now(); await doe(); await page.waitForSelector(klaarVandaag, { state: "visible" }); const ms = Math.round(await page.evaluate(() => (window as unknown as { dag: number }).dag) - t); await page.waitForTimeout(300); await rustig();
       const na = await page.evaluate(() => ({ vast: Math.max(0, ...(window as unknown as { taken: { ms: number }[] }).taken.map((t) => t.ms)), elementen: document.querySelectorAll("*").length })); uit.push({ wat, ms, vast: Math.round(na.vast), vragen, kb: Math.round(kb), elementen: na.elementen });
     }
     const thuis = `https://localhost:${poort}/`;

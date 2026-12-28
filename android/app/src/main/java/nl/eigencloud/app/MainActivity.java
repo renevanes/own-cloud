@@ -54,7 +54,8 @@ public final class MainActivity extends Scherm {
     private ValueCallback<Uri[]> fileCallback;
     /** Waar de camera de foto neerzet, zolang hij open is. */
     private Uri cameraFoto;
-    private volatile String currentUrl = "";
+    /** Meteen al onze eigen pagina: die kan de brug aanroepen voordat onPageStarted langs is, en dan bleef het scherm op "Laden…" staan. */
+    private volatile String currentUrl = Assets.ORIGIN + "/start.html";
     private String pendingFlag;
     /** Zolang de app in beeld is: vraagt er iemand om inloggen goed te keuren? */
     private final Runnable vragen = new Runnable() {

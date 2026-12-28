@@ -46,7 +46,8 @@ public final class KluisActivity extends Scherm {
     /** Eén tegelijk: de delen van een bestand komen zo in de goede volgorde op de telefoon. */
     private final ExecutorService files = Executors.newSingleThreadExecutor();
     private final ExecutorService pool = Executors.newCachedThreadPool();
-    private volatile String currentUrl = "";
+    /** Meteen al onze eigen pagina: die kan de brug aanroepen voordat onPageStarted langs is, en dan bleef het scherm op "Laden…" staan. */
+    private volatile String currentUrl = PAGE;
     private ValueCallback<Uri[]> fileCallback;
     private Uri cameraFoto;
     private int saveId;
@@ -175,7 +176,7 @@ public final class KluisActivity extends Scherm {
     final class Bridge {
         @JavascriptInterface
         public void stuur(int id, String method, String path, String type, String body) {
-            if (!onOurPage()) return;
+            if (!onOurPage()) { android.util.Log.w(App.TAG, "eigencloud: een vraag van de Kluis kwam niet van onze eigen pagina"); return; }
             pool.execute(() -> {
                 try {
                     if (!method.matches("GET|POST|PUT|DELETE") || !path.matches("/api/kluis(/[a-z0-9/-]*)?(\\?na=[a-f0-9-]+)?")) { reply(id, 400, ""); return; }
