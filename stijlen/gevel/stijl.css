@@ -1,0 +1,41 @@
+/* Gevel: een skyline in de schemering. Hoge smalle cijfers, leisteen en paars, en licht achter de ramen waar iets te doen is. */
+@font-face { font-family: "Sofia Sans"; font-weight: 400 900; font-display: swap; src: url("letter.woff2") format("woff2"); }
+@font-face { font-family: "Sofia Sans Extra Condensed"; font-weight: 400 900; font-display: swap; src: url("kop.woff2") format("woff2"); }
+:root[data-skin=gevel] {
+  --smal: "Sofia Sans Extra Condensed", "Arial Narrow", sans-serif; --licht: var(--tweede, var(--accent)); --diep: color-mix(in srgb, var(--held), #000 38%); --avond: color-mix(in srgb, var(--held), color-mix(in srgb, var(--licht), #c86a9a 45%) 22%);
+  & body {
+    --blad: var(--vol-panel); --kaart: var(--vol-panel); --kaart-rand: 1px solid var(--vol-line); --kaart-schaduw: none; --veld: var(--vol-panel); --veld-rand: 1px solid var(--vol-line); --kop-vlak: var(--held); --kop-rand: 0; --balk-vlak: var(--vol-panel); --balk-rand: 1px solid var(--vol-line);
+  }
+  & :is(h1, h2) { font-family: var(--smal); font-size: 1.5em; font-weight: 700; line-height: 1.05; letter-spacing: 0; } & h3 { font-weight: 700; letter-spacing: 0; }
+  & .fab { border-radius: 6px; background: var(--licht); color: #2b1a02; } & #aiZweef { border: 1px solid var(--vol-line); border-radius: 6px; background: var(--vol-panel); }
+
+  /* Een app is een raam in een donkere gevel. */
+  & .menu-apps .tegel, & .winkel-app .tegel, & .meer-row .tegel, & .app-kop .tegel { border-radius: 5px; background: var(--held); color: var(--held-inkt); } & .tegel .v { fill: var(--licht); } & .menu-apps .tegel { width: 48px; height: 58px; }
+  /* Ongelezen? Dan brandt er licht. */
+  & .ava { border-radius: 4px; background: color-mix(in srgb, var(--accent) 16%, var(--vol-panel)); color: var(--text); font: 700 22px/1 var(--smal); } & .messages li.unread .ava { background: var(--licht); color: #2b1a02; } & .messages li.gekozen .ava.ava { background: var(--accent); color: var(--accent-ink); } & .messages li.unread::before { display: none; }
+
+  & .held { background: linear-gradient(var(--held), var(--avond)); } & .held-eerst b { margin: 0 0 2px -3px; font: 600 104px/.8 var(--smal); letter-spacing: -.025em; } & .held-eerst span { font-size: 20px; font-weight: 700; }
+  & .held { --gevel: color-mix(in srgb, var(--held), #000 26%); } & .bs .bs-gevel.bs-stil { fill: color-mix(in srgb, var(--held), #000 12%); } & .bs .bs-gevel:is(.bs-later, .bs-eerst) { fill: var(--diep); } & .held .bs-raam.bs-later { fill: var(--licht); fill-opacity: .42; } & .held .bs-raam.bs-eerst { fill: var(--licht); } & .held .bs-raam.bs-leeg { fill: var(--held-inkt); fill-opacity: .07; } & .held .bs-as { stroke: var(--diep); stroke-opacity: 1; stroke-width: 3; } & .held path.bs-nu { stroke: none; } & .held circle.bs-nu { fill: #fff; }
+
+  /* Je cijfers: ramen waar het licht brandt. */
+  & .cijfers { background: var(--diep); --inkt-op: var(--held-inkt); --zacht-op: var(--held-zacht); } & .cijfer { padding: 11px 12px 12px 16px; color: var(--held-inkt); } & .cijfer + .cijfer { border-left: 1px solid color-mix(in srgb, var(--held-inkt) 14%, transparent); } & .cijfer small { color: var(--held-zacht); } & .cijfer > .ic { display: none; } & .cijfer b { font: 600 50px/.86 var(--smal); letter-spacing: -.01em; } & .cijfer span { margin-top: 3px; font-weight: 700; }
+  & .cijfer .bs-raam.bs-later { fill: var(--licht); fill-opacity: .5; } & .cijfer .bs-raam.bs-eerst { fill: var(--licht); fill-opacity: 1; } & .cijfer rect.bs-raam.bs-leeg { fill: var(--held-inkt); fill-opacity: .1; opacity: 1; }
+
+  & #postHeld b { font: 600 82px/.82 var(--smal); letter-spacing: -.02em; }
+  & .node-map { background: linear-gradient(var(--held), var(--avond)); border: 0; } & .eu-land { fill: var(--diep); stroke: var(--held); } & .eu-trail { stroke: var(--licht); stroke-width: 1.4; stroke-dasharray: none; } & .eu-node circle { fill: var(--held-inkt); stroke: var(--held); } & .eu-node.leader circle:last-child { fill: var(--licht); } & .eu-home rect { fill: var(--held-zacht); }
+
+  @media (max-width: 900px) {
+    & .bovenbalk { --text: #fff; --muted: var(--held-zacht); --accent: #fff; color: #fff; } & #schermTitel:not(.lang) { font: 700 35px/1 var(--smal); }
+    & .dag-kop { --text: #fff; --muted: var(--held-zacht); --accent: #fff; align-items: center; background: var(--held); color: var(--held-zacht); } & .dag-kop .btn { min-height: 36px; margin-block: 0; background: none; } & #dagTitel { margin: 0; font: 500 16px/1.3 var(--font); }
+    & .dag-kop:has(+ #dagHeld[hidden]) { margin: 0 -14px 12px; padding: 4px 18px 10px; } & #tab-vandaag { padding-top: 0; } & #dagHeld { padding: 10px 0 0; } & #dagHeld .held-beeld { margin-top: -14px; padding-bottom: 3px; }
+    & #postHeld { flex-wrap: wrap; gap: 8px 14px; padding: 8px 18px 8px; } & #postHeld .bs { width: 100%; max-width: none; }
+    & #tab-meer { padding-top: 0; } & #meerThuis > form { max-width: none; margin: 0 -14px 14px; padding: 2px 14px 14px; background: var(--held); } & #meerZoek { border: 0; }
+    & .cal-head { --text: #fff; --muted: var(--held-zacht); --accent: #fff; position: relative; padding-bottom: 10px; background: var(--held); color: #fff; isolation: isolate; } & .cal-head::before { content: ""; position: absolute; z-index: -1; inset: -60px -40px 0; background: var(--held); } & .cal-head h2 { font-size: 26px; } & .cal-head .ghost { background: none; color: #fff; } & #newEvent { background: var(--licht); color: #2b1a02; }
+    & .tabs button.active { color: var(--text); font-weight: 700; } & .tabs button.active .ic { background: var(--licht); color: #2b1a02; border-radius: 4px; width: 40px; } & .tabs .active .v { fill: #fff; fill-opacity: .7; }
+  }
+  @media (min-width: 901px) {
+    & #app { background: var(--held); } & #app > .topbar { --text: #fff; --muted: var(--held-zacht); --accent: #fff; --bg: var(--held); --sunk: rgb(255 255 255 / .1); --accent-soft: rgb(255 255 255 / .14); --panel: transparent; color: #fff; } & .topbar .merk rect { fill: rgb(255 255 255 / .16); } & .health-banner { box-shadow: none; }
+    & .tabs button { border-radius: 6px; } & .tabs button.active { background: var(--licht); color: #2b1a02; font-weight: 700; } & .tabs .active .v { fill: #fff; fill-opacity: .7; }
+    & #dagHeld { padding: 22px 0 0 26px; margin-bottom: 0; border-radius: var(--hoek-vak, 16px) var(--hoek-vak, 16px) 0 0; } & .cijfers { border-radius: 0 0 var(--hoek-vak, 16px) var(--hoek-vak, 16px); overflow: hidden; } & .cijfer { padding: 14px 18px; } & #postHeld { flex-wrap: wrap; padding: 12px 16px 10px; } & #postHeld .bs { width: 100%; max-width: none; }
+  }
+}

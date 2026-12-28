@@ -1,0 +1,43 @@
+/* Lijnennet: de helderheid van een vervoerskaart. Dikke lijnen met bochten van 45 graden, witte haltes en borden met een wit teken. */
+@font-face { font-family: "Overpass"; font-weight: 400 900; font-display: swap; src: url("letter.woff2") format("woff2"); }
+:root[data-skin=lijnennet] {
+  --lijn1: var(--tweede, var(--accent)); --lijn2: var(--accent); --lijn3: color-mix(in srgb, var(--text) 82%, var(--vol-panel)); --shadow: none;
+  & body {
+    --behang: var(--vol-bg); --blad: var(--vol-panel); --kaart: var(--vol-panel); --kaart-rand: 1.5px solid var(--vol-line); --kaart-schaduw: none; --veld: var(--vol-panel); --veld-rand: 1.5px solid var(--vol-line);
+    --kop-vlak: var(--vol-panel); --kop-rand: 0; --balk-vlak: var(--vol-panel); --balk-rand: 0;
+  }
+  & :is(h1, h2, h3) { font-weight: 800; letter-spacing: -.02em; }
+  & .primary:not(.fab) { border-radius: 99px; font-weight: 700; } & .fab { border-radius: 50%; background: var(--lijn1); color: #fff; } & #aiZweef { border-radius: 50%; border: 3px solid var(--text); background: var(--vol-panel); }
+
+  /* Een app is een bord: vol vlak, wit teken. */
+  & .menu-apps .tegel, & .winkel-app .tegel, & .meer-row .tegel, & .app-kop .tegel { border-radius: 10px; background: var(--accent); color: var(--accent-ink); } & .tegel .v { fill: var(--accent-ink); fill-opacity: .4; } & .menu-apps .tegel .ic { width: 28px; height: 28px; stroke-width: 2; }
+  /* Een afzender is een halte; wat je nog niet las is een overstap. */
+  & .ava { box-sizing: border-box; border: 3.5px solid var(--lijn2); border-radius: 50%; background: var(--vol-panel); color: var(--text); font-weight: 800; } & .messages li.unread .ava { border-color: var(--text); background: var(--text); color: var(--vol-panel); } & .messages li.gekozen .ava.ava { background: var(--accent); color: var(--accent-ink); }
+  & .messages li[data-id] { border-radius: 0; } & .messages li[data-id]::before { content: ""; display: block; position: absolute; left: 28px; top: 0; bottom: 0; width: 6px; height: auto; margin: 0; border-radius: 0; background: var(--lijn2); } & .messages .ava { position: relative; z-index: 1; }
+
+  /* Je dag is een lijn met haltes. */
+  & .held { background: var(--vol-panel); --op: var(--vol-panel); --spring: var(--lijn1); } & .held-eerst { grid-template-columns: auto minmax(0, 1fr); column-gap: 14px; align-items: center; } & .held-eerst b { grid-row: 1 / span 2; padding: 9px 16px 6px; border: 4px solid var(--text); border-radius: 99px; font-size: 30px; font-weight: 800; line-height: 1; letter-spacing: -.03em; } & .held-eerst span { align-self: end; font-size: 21px; font-weight: 800; line-height: 1.2; letter-spacing: -.02em; } & .held-eerst small { align-self: start; }
+  & .held .held-rest .num { font-weight: 800; } & .bs text { font-weight: 600; } & .bs .bs-naam { font-weight: 900; } & .held path.bs-spoor { stroke-width: 7; } & .held path.bs-spoor.bs-geweest { stroke: color-mix(in srgb, var(--lijn3) 35%, var(--vol-panel)); } & .bs-halte { stroke-width: 3; } & .held circle.bs-nu { fill: var(--vol-panel); stroke: var(--lijn1); stroke-width: 3; }
+  & .bs-zone { fill: var(--vol-sunk); }
+
+  /* Je cijfers: drie lijnen, elk met een eigen kleur. */
+  & .cijfers { background: var(--vol-panel); } & .cijfer { --lijn: var(--lijn2); padding: 8px 10px 10px 16px; } & .cijfer:nth-child(2) { --lijn: var(--lijn3); } & .cijfer:nth-child(3) { --lijn: var(--lijn1); } & .cijfer b { font-size: 30px; font-weight: 800; letter-spacing: -.03em; } & .cijfer span { font-weight: 700; }
+  & .cijfer > .ic { position: absolute; right: 10px; top: 10px; box-sizing: border-box; width: 26px; height: 26px; padding: 4px; border-radius: 6px; background: var(--lijn); color: var(--vol-panel); stroke-width: 2; } & .cijfer > .ic .v { fill: none; } & .cijfer path.bs-spoor { stroke: var(--lijn); } & .cijfer .bs { overflow: visible; } & .cijfer .bs-halte { stroke: var(--text); }
+
+  & #postHeld b { font-size: 50px; font-weight: 800; letter-spacing: -.05em; } & #postHeld span { font-weight: 700; } & #postHeld { --spring: var(--lijn2); }
+  & .node-map { border: 1.5px solid var(--vol-line); background: var(--vol-panel); } & .eu-land { fill: var(--vol-sunk); stroke: var(--vol-panel); } & .eu-trail { stroke: var(--lijn1); stroke-width: 3; stroke-dasharray: none; } & .eu-node circle { fill: var(--vol-panel); stroke: var(--text); stroke-width: 2; } & .eu-node.leader circle:last-child { fill: var(--text); }
+
+  @media (max-width: 900px) {
+    & #schermTitel:not(.lang) { font-size: 29px; font-weight: 900; letter-spacing: -.035em; } & .dag-kop { align-items: center; background: var(--vol-panel); } & #dagTitel { margin: 0; color: var(--muted); font-size: 16px; font-weight: 600; letter-spacing: 0; } & .dag-kop .btn { min-height: 36px; margin-block: 0; } & #tab-vandaag { padding-top: 0; } & .dag-kop:has(+ #dagHeld[hidden]) { margin: 0 -14px 12px; padding: 4px 18px 10px; } & #dagHeld { padding: 6px 0 0; } & .held-rest { margin-top: 4px; }
+    & #postHeld { flex-wrap: wrap; gap: 0 14px; padding: 2px 18px 2px; } & #postHeld .bs { width: 100%; max-width: none; }
+    & #tab-meer { padding-top: 0; } & #meerThuis > form { max-width: none; margin: 0 -14px 14px; padding: 2px 14px 14px; background: var(--vol-panel); } & #newEvent { background: var(--lijn1); color: #fff; }
+    /* De balk is ook een lijn: elk scherm een halte, en waar je bent een overstap. */
+    & #app > .topbar { padding-top: 0; } & .tabs { position: relative; } & .tabs::before { content: ""; position: absolute; top: 5px; inset-inline: -12px; height: 6px; background: var(--lijn2); } & .tabs button { min-height: 62px; padding-top: 17px; gap: 0; } & .tabs button::after { content: ""; position: absolute; top: 3px; left: 50%; box-sizing: border-box; width: 10px; height: 10px; margin-left: -5px; border: 2.5px solid var(--text); border-radius: 50%; background: var(--vol-panel); }
+    & .tabs button.active::after { top: 0; width: 30px; height: 16px; margin-left: -15px; border-width: 3.5px; border-radius: 99px; } & .tabs button.active .ic { background: none; } & .tabs button.active { color: var(--text); font-weight: 800; } & .tabs .active .v { fill: var(--lijn2); fill-opacity: .4; }
+  }
+  @media (min-width: 901px) {
+    & #app { background: var(--vol-panel); } & #app > .topbar { --bg: var(--vol-panel); border-right: 1.5px solid var(--vol-line); } & .tab:not(#x) { border: 0; border-radius: 0; margin: 0; } & .tabs button { border-radius: 10px; } & .tabs button.active { background: var(--accent); color: var(--accent-ink); font-weight: 800; } & .tabs .active .v { fill: var(--accent-ink); fill-opacity: .4; }
+    & #dagHeld { border: 1.5px solid var(--vol-line); margin-bottom: 14px; } & .held-eerst { grid-template-columns: minmax(0, 1fr); row-gap: 6px; } & .held-eerst b { grid-row: auto; justify-self: start; } & .cijfers { border: 1.5px solid var(--vol-line); border-radius: var(--hoek-vak, 16px); } & .cijfer { padding: 14px 18px; } & .cijfer + .cijfer { border-left: 1.5px solid var(--vol-line); } & .cijfer > .ic { display: none; }
+    & #postHeld { flex-wrap: wrap; gap: 0 14px; padding: 12px 16px 4px; } & #postHeld .bs { width: 100%; max-width: none; }
+  }
+}

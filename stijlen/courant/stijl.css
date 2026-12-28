@@ -1,0 +1,48 @@
+/* Courant: zalmkleurig papier, dunne en dubbele lijnen in plaats van vakken, koppen in een krantenletter en grafieken met een raster. */
+@font-face { font-family: "Libre Franklin"; font-weight: 400 800; font-display: swap; src: url("letter.woff2") format("woff2"); }
+@font-face { font-family: "Newsreader"; font-weight: 400 700; font-display: swap; src: url("kop.woff2") format("woff2"); }
+:root[data-skin=courant] {
+  --kopletter: "Newsreader", Georgia, serif; --haar: 1px solid color-mix(in srgb, var(--text) 28%, transparent); --dik: 1px solid var(--text); --dubbel: 4px double var(--text); --klaret: light-dark(color-mix(in srgb, var(--tweede, var(--accent)), #000 16%), color-mix(in srgb, var(--tweede, var(--accent)), #fff 45%)); --shadow: none; --shadow-l: 0 0 0 1px var(--text), 0 18px 40px -18px rgb(0 0 0 / .45);
+  & body {
+    --blad: var(--vol-bg); --vel: var(--vol-bg); --kaart: color-mix(in srgb, var(--vol-panel) 60%, var(--vol-bg)); --kaart-rand: var(--haar); --kaart-schaduw: none; --venster-schaduw: var(--shadow-l);
+    --veld: var(--vol-panel); --veld-rand: 1px solid var(--vol-line); --kop-vlak: var(--vol-bg); --kop-rand: 0; --balk-vlak: var(--vol-bg); --balk-rand: var(--dik);
+  }
+  & :is(h1, h2, h3) { font-family: var(--kopletter); font-weight: 600; letter-spacing: -.015em; } & :is(h2, h3) { font-size: 1.24em; line-height: 1.15; }
+  & .fab { border-radius: 0; background: var(--klaret); color: var(--vol-bg); } & #aiZweef { border: var(--dik); border-radius: 0; background: var(--vol-panel); }
+  & :is(.file-list > li, .messages li[data-id], .contact-rijen li) { border-radius: 0; }
+
+  /* Iconen staan los op het papier, zonder vlak. */
+  & .tegel { border-radius: 0; background: none; color: var(--text); } & .tegel .v { fill: var(--klaret); fill-opacity: .3; } & .tegel .ic { width: 30px; height: 30px; stroke-width: 1.3; } & .app-kop .tegel .ic { width: 58px; height: 58px; stroke-width: 1; }
+  & .menu-apps { gap: 0; border-block: var(--dik); } & .menu-apps > * { border-radius: 0; border-bottom: var(--haar); padding: 10px 0 9px; }
+  & .ava { border-radius: 0; background: none; border: var(--dik); color: var(--text); font: 600 19px/1 var(--kopletter); }
+  & .messages li[data-id] { border-bottom: var(--haar); } & .messages li.unread .ava { background: var(--text); color: var(--vol-bg); } & .messages li.gekozen .ava.ava { background: var(--accent); color: var(--accent-ink); } & .messages li.unread::before { display: none; } & .messages li.unread .date { color: var(--klaret); }
+  & #mailSearch { background: var(--vol-bg); } & .messages .from { font-family: var(--kopletter); font-size: 1.12em; line-height: 1.2; }
+
+  /* De opening: de tijd klein erboven, en wat er zo komt als kop. */
+  & .held { background: none; --spring: var(--klaret); }
+  & .held-eerst b { color: var(--klaret); font-size: 15px; font-weight: 700; line-height: 1.3; letter-spacing: 0; } & .held-eerst span { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; margin: 2px 0 5px; font: 600 35px/1.04 var(--kopletter); letter-spacing: -.02em; white-space: normal; text-wrap: balance; }
+  & .held-rest { gap: 0 14px; } & .held .held-rest button + button { padding-left: 14px; border-left: var(--haar); } & .held .held-rest .num { color: var(--klaret); }
+  & .held :is(path.bs-komt) { stroke: var(--accent); stroke-width: 2.4; } & .bs-vlak { fill: var(--accent); fill-opacity: .1; } & .bs-stip.bs-later { fill: var(--accent); } & .held circle.bs-nu { fill: var(--vol-bg); stroke: var(--text); stroke-width: 2; } & .bs-raster { stroke-dasharray: 1.5 3.5; }
+
+  /* Je cijfers als de tabel met koersen: per regel een naam, een getal en een lijntje. */
+  & .cijfers { grid-auto-flow: row; border-block: var(--dik); } & .cijfer { grid-template-columns: minmax(0, 1fr) auto 96px; column-gap: 14px; align-items: center; padding: 6px 18px; } & .cijfer + .cijfer { border-top: var(--haar); }
+  & .cijfer > .ic { display: none; } & .cijfer > span { grid-area: 1 / 1; font-size: 15px; font-weight: 600; line-height: 1.25; } & .cijfer > small { grid-area: 2 / 1; line-height: 1.25; } & .cijfer > b { grid-area: 1 / 2 / span 2; font: 600 30px/1 var(--kopletter); letter-spacing: -.02em; font-feature-settings: "lnum"; } & .cijfer > .bs { grid-area: 1 / 3 / span 2; margin: 0; }
+  & .cijfer path.bs-komt { stroke: var(--accent); stroke-width: 1.8; } & .cijfer :is(circle, rect).bs-eerst { fill: var(--klaret); }
+
+  & #postHeld b { font: 600 54px/1 var(--kopletter); letter-spacing: -.03em; font-feature-settings: "lnum"; } & #postHeld span { font-weight: 600; }
+
+  & .node-map { border: 0; border-block: var(--dik); border-radius: 0; background: none; } & .eu-land { fill: color-mix(in srgb, var(--accent) 16%, var(--vol-bg)); stroke: var(--vol-bg); } & .eu-trail { stroke: var(--text); stroke-width: 1.3; stroke-dasharray: 2 3; } & .eu-node circle { fill: var(--accent); stroke: var(--vol-bg); } & .eu-node.leader circle:last-child { fill: var(--klaret); }
+
+  @media (max-width: 900px) {
+    & #schermTitel:not(.lang) { font-size: 31px; font-weight: 700; letter-spacing: -.025em; } & .bovenbalk { border-bottom: var(--dubbel); }
+    & .dag-kop { align-items: center; } & #tab-vandaag > .dag-kop:has(+ #dagHeld:not([hidden])) { padding: 2px 18px; border-bottom: var(--dik); } & .dag-kop .btn { min-height: 34px; margin-block: 0; background: none; } & #dagTitel { margin: 0; font: 500 14px/1.3 var(--font); letter-spacing: 0; } & #dagHeld { padding: 10px 0 0; } & .held-rest { margin-top: 2px; }
+    & #tab-mail { background: none; } & #tab-mail:not([hidden]) > #postHeld { flex-wrap: wrap; gap: 2px 14px; padding: 8px 18px 2px; border-bottom: var(--dik); } & #postHeld .bs { width: 100%; max-width: none; } & #postHeld .bs { margin-inline: -18px; width: calc(100% + 36px); }
+    & .cal-head h2 { font-size: 24px; } & #newEvent { background: var(--klaret); color: var(--vol-bg); }
+    & .tabs button { border-radius: 0; } & .tabs button.active { color: var(--text); font-weight: 700; box-shadow: inset 0 3px var(--klaret); } & .tabs button.active .ic { background: none; } & .tabs .active .v { fill: var(--klaret); fill-opacity: .3; } & #app > .topbar { padding-top: 0; }
+  }
+  @media (min-width: 901px) {
+    & #app > .topbar { border-right: var(--dik); } & .tabs button { border-radius: 0; } & .tabs button.active { background: none; color: var(--text); font-weight: 700; box-shadow: inset 3px 0 var(--klaret); } & .tabs .active .v { fill: var(--klaret); fill-opacity: .3; } & .tab:not(#x) { margin: 0; border: 0; border-radius: 0; } & .dag-kop h2 { font-size: 30px; }
+    & #dagHeld { padding: 18px 4px; border-top: var(--dubbel); border-radius: 0; margin-bottom: 0; } & .held-eerst span { font-size: 44px; -webkit-line-clamp: 3; } & .cijfers { grid-auto-flow: column; } & .cijfer { padding: 12px 18px; } & .cijfer + .cijfer { border-top: 0; border-left: var(--haar); }
+    & #postHeld { flex-wrap: wrap; gap: 2px 14px; padding: 12px 16px 4px; } & #postHeld .bs { width: 100%; max-width: none; }
+  }
+}

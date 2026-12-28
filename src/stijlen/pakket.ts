@@ -10,8 +10,12 @@ import fs from "node:fs";
 import path from "node:path";
 
 /** Welke vormen de app kan tekenen (web/shared/bouwstenen.js). Een hoger getal = er kwam een bouwsteen bij die een stijl nodig kan hebben. */
-export const BOUWSTENEN = 1;
-export const VORMEN = { dag: ["rug", "balken", "wijzerplaat"], cijfers: ["staafjes", "getallen", "klokjes"], post: ["staafjes", "balken", "wijzerplaat"] } as const;
+export const BOUWSTENEN = 2;
+export const VORMEN = {
+  dag: ["rug", "balken", "wijzerplaat", "koers", "halten", "plan", "guilloche", "ramen"],
+  cijfers: ["staafjes", "getallen", "klokjes", "lijntjes", "halten", "maten", "rozetten", "ramen"],
+  post: ["staafjes", "balken", "wijzerplaat", "koers", "halten", "maten", "guilloche", "ramen"],
+} as const;
 const HOEKEN = ["recht", "gewoon", "rond"];
 
 export interface Stijl {

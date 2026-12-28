@@ -1,0 +1,23 @@
+{
+  "id": "lijnennet",
+  "naam": "Lijnennet",
+  "versie": 1,
+  "bouwstenen": 2,
+  "over": {
+    "nl": "Helder als een vervoerskaart: je dag is een lijn en elke afspraak een halte.",
+    "en": "As clear as a transit map: your day is a line and every appointment a stop."
+  },
+  "kleur": {
+    "h": 190,
+    "c": 0.4,
+    "kleur": "#00685f",
+    "tweede": "#d8372a"
+  },
+  "hoeken": "rond",
+  "letter": "Overpass",
+  "vormen": {
+    "dag": "halten",
+    "cijfers": "halten",
+    "post": "halten"
+  }
+}

@@ -1,0 +1,28 @@
+{
+  "id": "zegel",
+  "naam": "Zegel",
+  "versie": 1,
+  "bouwstenen": 2,
+  "over": {
+    "nl": "Fijn gegraveerde lijnen zoals op een waardepapier, in brons en ivoor. Waar je iets hebt, zet het lint uit.",
+    "en": "Finely engraved lines as on a share certificate, in bronze and ivory. The ribbon swells where you are busy."
+  },
+  "kleur": {
+    "h": 75,
+    "c": 1.1,
+    "kleur": "#6b4a1f",
+    "tweede": "#d9a441"
+  },
+  "held": {
+    "l": 0.285,
+    "c": 0.034
+  },
+  "boven": true,
+  "hoeken": "gewoon",
+  "letter": "Albert Sans",
+  "vormen": {
+    "dag": "guilloche",
+    "cijfers": "rozetten",
+    "post": "guilloche"
+  }
+}

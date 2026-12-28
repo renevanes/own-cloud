@@ -1,0 +1,28 @@
+{
+  "id": "gevel",
+  "naam": "Gevel",
+  "versie": 1,
+  "bouwstenen": 2,
+  "over": {
+    "nl": "Kantoortorens in de schemering: elke afspraak is een gebouw en de volgende heeft het licht aan.",
+    "en": "Office towers at dusk: every appointment is a building, and the next one has its lights on."
+  },
+  "kleur": {
+    "h": 285,
+    "c": 0.8,
+    "kleur": "#4b4a7d",
+    "tweede": "#ffb454"
+  },
+  "held": {
+    "l": 0.27,
+    "c": 0.05
+  },
+  "boven": true,
+  "hoeken": "gewoon",
+  "letter": "Sofia Sans",
+  "vormen": {
+    "dag": "ramen",
+    "cijfers": "ramen",
+    "post": "ramen"
+  }
+}

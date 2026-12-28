@@ -24,7 +24,7 @@ het na en bewaart het in de database. Een nieuwe versie van een stijl die iemand
 | --- | --- |
 | `stijl.json` | naam, versie, kleuren en welke tekeningen (hieronder) |
 | `stijl.css` | de opmaak, helemaal binnen `:root[data-skin=<id>] { … }`; genest schrijven mag |
-| `letter.woff2`, `letter.txt` | het lettertype en zijn licentie (SIL Open Font License); alleen de tekens die we gebruiken |
+| `letter.woff2`, `letter.txt` | het lettertype en zijn licentie (SIL Open Font License); alleen de tekens die we gebruiken. Een tweede letter, bijvoorbeeld voor koppen, mag ernaast (`kop.woff2`) |
 | `*.svg` | wat de opmaak verder nodig heeft, zoals een lijnenpatroon |
 | `vandaag.webp`, `mail.webp`, `agenda.webp` | de plaatjes op de plank; `node scripts/stijlbeelden.mjs <id>` maakt ze |
 
@@ -51,8 +51,13 @@ Samen hooguit 400 kB. De opmaak haalt alleen bestanden uit de eigen map. `src/st
   Kiest iemand een thema, dan krijgt de stijl die kleuren. Schrijf daarom in de opmaak nooit een kleur die bij het thema hoort, maar gebruik de tokens.
 - `held`: het vlak bovenaan een scherm. `"kleur"` is de volle kleur van de knoppen, `l` en `c` geven een donkere tint. Weglaten kan ook. De opmaak heeft dan `--held`,
   `--held-inkt` (letters erop) en `--held-zacht`. `boven: true` als de bovenbalk op de telefoon ook dat vlak is.
-- `vormen`: welke tekening je krijgt voor je `dag` (`rug`, `balken`, `wijzerplaat`), je `cijfers` (`staafjes`, `getallen`, `klokjes`) en je `post` (`staafjes`, `balken`,
-  `wijzerplaat`). Laat je er een weg, dan staat die tekening er niet. Ze staan in `web/shared/bouwstenen.js`, met klassen die met `bs-` beginnen.
+- `vormen`: welke tekening je krijgt voor je `dag`, je `cijfers` en je `post`. Laat je er een weg, dan staat die tekening er niet. Ze zijn code en geen onderdeel van een stijl, met klassen die
+  met `bs-` beginnen. Wat er is:
+
+  | `bouwstenen` | `dag` | `cijfers` | `post` | In |
+  | --- | --- | --- | --- | --- |
+  | 1 | `rug`, `balken`, `wijzerplaat` | `staafjes`, `getallen`, `klokjes` | `staafjes`, `balken`, `wijzerplaat` | `web/shared/bouwstenen.js` |
+  | 2 | `koers`, `halten`, `plan`, `guilloche`, `ramen` | `lijntjes`, `halten`, `maten`, `rozetten`, `ramen` | `koers`, `halten`, `maten`, `guilloche`, `ramen` | `web/shared/bouwstenen-zakelijk.js` |
 
 ## Een stijl maken
 
@@ -62,4 +67,5 @@ Samen hooguit 400 kB. De opmaak haalt alleen bestanden uit de eigen map. `src/st
 4. `npm test -- test/stijlen.test.ts` en `npx playwright test skins` meten of alles leesbaar is en binnen zijn kader past. Een nieuwe map doet vanzelf mee.
 5. Maak de plaatjes en zet `versie` hoger.
 
-Een nieuwe tekening is wel code: een functie in `web/shared/bouwstenen.js` en zijn naam in `VORMEN` (`pakket.ts`). Heeft een stijl hem nodig, verhoog dan `BOUWSTENEN`.
+Een nieuwe tekening is wel code: een functie in een bestand naast `web/shared/bouwstenen.js` (hulpjes staan in `tekenen.js`), aangesloten in `DAG`, `CIJFERS` of `POST`, met zijn naam in `VORMEN` (`pakket.ts`).
+Heeft een stijl hem nodig, verhoog dan `BOUWSTENEN` en zet dat getal bij `bouwstenen` in de stijl.
