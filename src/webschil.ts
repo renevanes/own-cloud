@@ -13,7 +13,7 @@ import type { FastifyInstance, FastifyReply } from "fastify";
 import { alsBlok } from "./alsblok.js";
 import { BASIS, taalVan, vertaalBestand } from "./taal/index.js";
 
-const VAST = ["/index.html", "/style.css", "/app.js", "/icon.svg"];
+const VAST = ["/index.html", "/style.css", "/app.js", "/icon.svg", "/yjs/yjs.mjs"];
 const LIJST = "/features/lijst.js", UIT = "/uitbreidingen/";
 
 export function webSchil(root: string, taal = BASIS) {
@@ -38,8 +38,8 @@ export function webSchil(root: string, taal = BASIS) {
   // Waaraan een toestel ziet dat zijn verzameling heel is: tijdens een update kan een andere server er een ouder bestand tussen hebben gestopt.
   const heel = crypto.createHash("sha256"); for (const data of inhoud.values()) heel.update(data);
   const schil = { naam: `eigen-shell-${hash.digest("hex").slice(0, 16)}`, bestanden: ["/", ...inhoud.keys()], heel: heel.digest("hex"), uitbreidingen };
-  const werker = ["/sw.js", "/sw-voorraad.js", "/sw-wachtrij.js", "/sw-zoeken.js"].map(lees).join("\n"), slot = `${alsBlok(lees("/shared/slotvak.js").toString())}\n${lees("/sw-slot.js")}`;
-  return { lijst, schil, begin: String(inhoud.get("/index.html")), sw: `self.EIGEN_SCHIL = ${JSON.stringify(schil)};\n${werker}\n${slot}` };
+  const werker = ["/sw.js", "/sw-voorraad.js", "/sw-wachtrij.js", "/sw-zoeken.js"].map(lees).join("\n"), blok = (...f: string[]) => alsBlok(f.map((naam) => lees(`/shared/${naam}.js`)).join("\n"));
+  return { lijst, schil, begin: String(inhoud.get("/index.html")), sw: `self.EIGEN_SCHIL = ${JSON.stringify(schil)};\n${werker}\n${blok("verschil", "tekstverschil")}\n${blok("slotvak")}\n${lees("/sw-slot.js")}` };
 }
 
 /** Alles wat app.js nodig heeft, direct of via een ander bestand; wat het dichtst bij staat eerst. */

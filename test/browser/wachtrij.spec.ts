@@ -66,6 +66,17 @@ test("een nieuwe notitie blijft gewoon open en één notitie als de verbinding t
   await expect.poll(async () => (await haal(request, "/api/notities")).items.map((n: any) => n.begin).sort()).toEqual(["begin en eind", "melk"]);
 });
 
+test("schreef er intussen iemand anders in dezelfde notitie, dan komen beide teksten erin; alleen bij dezelfde woorden kies je", async ({ page, request }) => {
+  const id = (await haal(request, "/api/notities")).items[0].id, elders = async (tekst: string) => { const { gewijzigd } = await haal(request, `/api/notities/${id}`); expect((await request.patch(`/api/notities/${id}`, { headers: auth, data: { tekst, basis: gewijzigd } })).ok()).toBeTruthy(); };
+  const schrijf = async (tekst: string) => { await naar(page, `notities/${id}`); await page.locator("#noteText").fill(tekst); await expect(page.locator("#noteState")).toHaveText("Opgeslagen"); };
+  await elders("melk\nbrood\nkaas"); await naar(page, `notities/${id}`); await expect(page.locator("#noteText")).toHaveValue("melk\nbrood\nkaas"); await klaargezet(page);
+  await page.context().setOffline(true); await schrijf("melk halfvol\nbrood\nkaas"); await elders("melk\nbrood\nkaas\neieren"); await page.context().setOffline(false); await weer(page); await bijgewerkt(page);
+  await expect.poll(async () => (await haal(request, `/api/notities/${id}`)).tekst).toBe("melk halfvol\nbrood\nkaas\neieren");
+  await naar(page, `notities/${id}`); await expect(page.locator("#noteText")).toHaveValue("melk halfvol\nbrood\nkaas\neieren"); await klaargezet(page);
+  await page.context().setOffline(true); await schrijf("melk vol\nbrood\nkaas\neieren"); await elders("melk mager\nbrood\nkaas\neieren"); await page.context().setOffline(false); await weer(page);
+  await expect(page.locator("#offlineWacht")).toContainText("Lijst"); await expect(page.locator("#offlineWacht")).toContainText("melk mager"); expect((await haal(request, `/api/notities/${id}`)).tekst).toBe("melk mager\nbrood\nkaas\neieren");
+});
+
 test("andere velden gaan vanzelf samen, hetzelfde veld vraagt om je keuze", async ({ page, request }) => {
   const [taak] = (await haal(request, "/api/taken")).items, wijzig = async (titel: string, notitie: string) => {
     await naar(page, "taken"); await page.locator("#taskList [data-open]").first().click(); await page.locator("#taskDlg [name=titel]").fill(titel); if (notitie) await page.locator("#taskDlg [name=notitie]").fill(notitie); await page.locator("#taskDlg button.primary").click(); await expect(page.locator("#taskList")).toContainText(titel);

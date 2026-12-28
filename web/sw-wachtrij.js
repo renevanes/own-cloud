@@ -334,7 +334,7 @@ async function bovenop(request, response, c) {
     for (const s of st) data = data.filter((x) => String(x.id) !== s.id).concat(s.weg ? [] : [s.nu]);
     data.sort((a, b) => a.name.localeCompare(b.name, "nl"));
   } else if (p === PADEN[soort]) data = overLijst(soort, url, data, st, (t, erin) => (soort === "taken" ? hier("takenlijst", t.lijst) : erin || hier("notitie", t.id, t)));
-  else { const s = st.find((x) => p === `${PADEN[soort]}/${x.id}`); if (!s || s.alleenKeren) return response; data = { ...data, ...s.nu, id: data.id }; }
+  else { const s = st.find((x) => p === `${PADEN[soort]}/${x.id}`); if (!s || s.alleenKeren) return response; data = { ...data, ...s.nu, id: data.id, ...(soort === "notities" ? { queued: true } : {}) }; }
   const headers = new Headers(response.headers); headers.delete("content-length"); headers.delete("content-encoding"); return new Response(JSON.stringify(data), { status: response.status, headers });
 }
 /** Iets wat je zonder verbinding maakte en nog niet in je cloud staat; of het echte nummer als het er intussen wel staat. */
@@ -657,6 +657,8 @@ async function verzoek(r, id) {
     return anders.length && ["events", "contacts"].includes(r.soort) ? { botsing: { soort: "gewijzigd", velden: anders }, nu } : { method: "DELETE", url: pad + zoek, headers: slot, wegMag: true };
   }
   if (!nu) return { botsing: { soort: "weg", velden: Object.keys(r.velden) }, nu: null };
+  // Schreef er intussen iemand anders in dezelfde notitie, dan komt de tekst van jullie allebei erin (shared/tekstverschil.js). Alleen dezelfde woorden vragen we na.
+  if (r.soort === "notities") for (const k of ["titel", "tekst"]) if (k in r.velden && !gelijk(r.basis[k], nu[k])) { const samen = voegSamen(r.basis[k] ?? "", r.velden[k], nu[k]); if (samen !== null) r = { ...r, velden: { ...r.velden, [k]: samen }, basis: { ...r.basis, [k]: nu[k] } }; }
   const over = Object.keys(r.velden).filter((k) => k === "foto" || !gelijk(r.velden[k], lees(nu, k))), dubbel = over.filter((k) => k !== "foto" && !gelijk(lees(r.basis, k), lees(nu, k)));
   if (dubbel.length) return { botsing: { soort: "velden", velden: dubbel }, nu };
   if (!over.length) return { niets: true, nu };

@@ -20,10 +20,16 @@ export async function rondAf<T>(werk: Promise<T>): Promise<T> {
 }
 
 const luisteraars = new Set<FastifyInstance>();
+/** Een lijn die open blijft (src/lijn) is nooit klaar: daar wachten we niet op. */
+const OPEN = /^\/api\/lijn(?:\?|$)/;
+/** Wat er nog moet gebeuren zodra we gaan stoppen, zoals bewaren wat mensen net typten. */
+const eerst: (() => unknown)[] = [];
+export const bijStoppen = (f: () => unknown) => void eerst.push(f);
 /** Telt elk verzoek mee tot het antwoord weg is, of de bezoeker. */
 export function installAfronden(app: FastifyInstance) {
   luisteraars.add(app); app.addHook("onClose", async () => { luisteraars.delete(app); });
-  app.addHook("onRequest", async (_req, reply) => {
+  app.addHook("onRequest", async (req, reply) => {
+    if (OPEN.test(req.url)) return;
     const k = {}; bezig.add(k);
     reply.raw.once("close", () => bezig.delete(k));
   });
@@ -37,6 +43,7 @@ export async function rondAlles(ms = AFRONDEN_MS): Promise<number> {
   stopt = true;
   for (const a of luisteraars) { a.server.close(); a.server.closeIdleConnections(); }
   const eind = Date.now() + ms;
+  for (const f of eerst) try { const r = f(); if (r instanceof Promise) void rondAf(r).catch(() => { /* dan zonder */ }); } catch (e) { console.error("stoppen:", (e as Error).message); }
   while (bezig.size && Date.now() < eind) await new Promise((r) => setTimeout(r, 25));
   return bezig.size;
 }
