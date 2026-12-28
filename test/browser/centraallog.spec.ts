@@ -62,5 +62,5 @@ test("een rustig logboek op één server, en de weg erheen", async ({ page }) =>
   const { root } = await open(page, [], { servers: SERVERS.slice(0, 1), cluster: false, meelezen: false }); await expect(root.locator(".meer-status.ok")).toContainText("Er ging niets mis"); await expect(root.getByLabel("Welke server")).toBeHidden(); await expect(root.getByRole("button", { name: "Kopiëren" })).toHaveCount(0);
   await root.locator("summary", { hasText: "Hoe dit werkt" }).click(); await expect(root).toContainText("Claude kan niet meelezen."); await expect(root).not.toContainText("aan elkaar door");
   // En met de echte server erachter.
-  await page.unroute("**/api/centraallog*"); await page.goto("/#instellingen/onderhoud"); await page.getByRole("link", { name: /Centraal logboek/ }).or(page.getByRole("button", { name: /Centraal logboek/ })).first().click(); await expect(root.locator("[data-stand] .meer-status")).toBeVisible();
+  await page.unroute("**/api/centraallog*"); await page.goto("/#instellingen/onderhoud"); await page.getByRole("link", { name: /Centraal logboek/ }).or(page.getByRole("button", { name: /Centraal logboek/ })).first().click(); await expect(root.locator('[data-logvak="stand"] .meer-status')).toBeVisible();
 });

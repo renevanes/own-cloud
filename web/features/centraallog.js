@@ -21,12 +21,12 @@ function maak({ api, esc, section, houdBij }) {
   const vraag = (extra) => `/api/centraallog?${new URLSearchParams(Object.entries({ ...keuze, ...extra }).filter(([, v]) => v !== "" && v !== undefined))}`;
 
   // Het zoekveld en de keuzes blijven staan terwijl de lijst ververst; daarom wordt dit maar één keer getekend.
-  root.innerHTML = `<h2>Centraal logboek</h2><div data-stand><p class="muted">Bezig met laden…</p></div>
-    <div class="log-keuze"><select data-welke aria-label="Wat je ziet">${Object.entries(WELKE).map(([k, v]) => `<option value="${k}">${v}</option>`).join("")}</select>
-      <select data-server aria-label="Welke server" hidden></select><input type="search" data-zoek maxlength="100" placeholder="Bijv. back-up" aria-label="Zoeken in het logboek"></div>
-    <div data-lijst></div>
-    <h3>Hoe dit werkt</h3><div data-uitleg></div>`;
-  const vak = { stand: $("[data-stand]"), lijst: $("[data-lijst]"), uitleg: $("[data-uitleg]"), server: $("[data-server]") };
+  root.innerHTML = `<h2>Centraal logboek</h2><div data-logvak="stand"><p class="muted">Bezig met laden…</p></div>
+    <div class="log-keuze"><select data-logvak="welke" aria-label="Wat je ziet">${Object.entries(WELKE).map(([k, v]) => `<option value="${k}">${v}</option>`).join("")}</select>
+      <select data-logvak="server" aria-label="Welke server" hidden></select><input type="search" data-logvak="zoek" maxlength="100" placeholder="Bijv. back-up" aria-label="Zoeken in het logboek"></div>
+    <div data-logvak="lijst"></div>
+    <h3>Hoe dit werkt</h3><div data-logvak="uitleg"></div>`;
+  const vak = { stand: $('[data-logvak="stand"]'), lijst: $('[data-logvak="lijst"]'), uitleg: $('[data-logvak="uitleg"]'), server: $('[data-logvak="server"]') };
   foldSections(root);
 
   const rij = (r) => `<li><button type="button" class="meer-row log-rij ${r.niveau}" data-logregel="${esc(r.id)}"><i ${r.niveau === "info" ? `aria-hidden="true"` : `role="img" aria-label="${NIVEAU[r.niveau]}"`}></i><span class="grow"><span class="log-tekst">${esc(r.tekst)}</span><small>${esc(moment(r.tot))} · ${esc(plek(r))}${r.keer > 1 ? ` · ${nf(r.keer)} keer` : ""}</small></span></button></li>`;
@@ -93,12 +93,12 @@ function maak({ api, esc, section, houdBij }) {
   root.addEventListener("click", async (e) => {
     const b = e.target.closest("button"); if (!b) return;
     if (b.dataset.logregel) return open(b.dataset.logregel);
-    if ("mis" in b.dataset) { keuze.welke = $("[data-welke]").value = "mis"; keuze.zoek = $("[data-zoek]").value = ""; keuze.server = ""; return kies(); }
+    if ("mis" in b.dataset) { keuze.welke = $('[data-logvak="welke"]').value = "mis"; keuze.zoek = $('[data-logvak="zoek"]').value = ""; keuze.server = ""; return kies(); }
     if ("meer" in b.dataset) { b.disabled = true; try { await meer(); } catch (err) { mis(err); } }
     if ("kopie" in b.dataset) { b.disabled = true; try { await kopie((await api(vraag({ aantal: KOPIE }))).regels); } catch (err) { melding(err.message); } finally { b.disabled = false; } }
   });
-  root.addEventListener("change", (e) => { for (const w of ["welke", "server"]) if (e.target.matches(`[data-${w}]`)) { keuze[w] = e.target.value; void kies(); } });
-  $("[data-zoek]").addEventListener("input", (e) => { clearTimeout(straks); straks = setTimeout(() => { keuze.zoek = e.target.value.trim(); void kies(); }, 300); });
+  root.addEventListener("change", (e) => { for (const w of ["welke", "server"]) if (e.target.dataset.logvak === w) { keuze[w] = e.target.value; void kies(); } });
+  $('[data-logvak="zoek"]').addEventListener("input", (e) => { clearTimeout(straks); straks = setTimeout(() => { keuze.zoek = e.target.value.trim(); void kies(); }, 300); });
 
   houdBij("centraallog", async (knop) => { const was = JSON.stringify([d, regels]); if (await haal() && (knop || JSON.stringify([d, regels]) !== was)) teken(); return false; });
   return { show: kies };
