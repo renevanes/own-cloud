@@ -3,9 +3,12 @@
  * komt eruit. Het scherm (web/features/zekerheid.js) maakt er gewone woorden van.
  *
  * De regel is met opzet streng. Doorwerken kan alleen als er een server met alle gegevens overblijft én meer dan de helft van de
- * servers elkaar nog bereikt (raft.ts); anders zou een afgesneden server op eigen houtje verder kunnen gaan. Twee servers in
- * hetzelfde land lijken dus veilig, maar als dat land wegvalt staat de cloud stil.
+ * servers die meebeslissen elkaar nog bereikt (raft.ts); anders zou een afgesneden server op eigen houtje verder kunnen gaan. Twee
+ * servers in hetzelfde land lijken dus veilig, maar als dat land wegvalt staat de cloud stil. Zijn er te weinig servers om het over te
+ * nemen, dan beslist alleen de hoofdserver (stemmers.ts): valt een ander weg, dan werkt hij gewoon door.
  */
+import { neemtOver } from "../cluster/stemmers.js";
+
 export type Soort = "hoofd" | "reserve" | "getuige" | "kopie" | "thuis";
 export interface Plek {
   soort: Soort;
@@ -29,9 +32,10 @@ export const metGegevens = (p: Plek[]) => p.filter((x) => x.soort !== "getuige")
 
 /** Wat er over is als alles waarvoor `weg` geldt tegelijk wegvalt. Wat het nu al niet doet, telt nergens mee. */
 export function uitval(plekken: Plek[], weg: (p: Plek) => boolean): Uitslag {
-  const stemmen = plekken.filter((p) => STEMT.has(p.soort)), over = plekken.filter((p) => p.werkt && !weg(p));
+  const alle = plekken.filter((p) => STEMT.has(p.soort)), over = plekken.filter((p) => p.werkt && !weg(p));
   const servers = over.filter((p) => STEMT.has(p.soort)), data = servers.some((p) => p.soort !== "getuige");
-  if (data) return servers.length > stemmen.length / 2 ? "door" : "stil";
+  if (data && !neemtOver(alle.map((p) => ({ kind: p.soort === "getuige" ? "witness" : "data" })))) return servers.some((p) => p.soort === "hoofd") ? "door" : "stil";
+  if (data) return servers.length > alle.length / 2 ? "door" : "stil";
   if (over.some((p) => p.soort === "kopie")) return "terug";
   return over.some((p) => p.soort === "thuis") ? "thuis" : "weg";
 }

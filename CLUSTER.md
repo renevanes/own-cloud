@@ -30,7 +30,7 @@ Eigen Cloud kan als **cluster** draaien: verspreid over meerdere aanbieders in E
 | **Op gebruik** | `bestand_gebruik` onthoudt wanneer en op hoeveel dagen een mens iets opende (`src/opslag/gebruik.ts`). Leest de cloud zelf, geef dan `{ stil: true }` mee aan `ensureLocal` of `leesLokaal`. Groot gaat twee keer zo vroeg, vaak gebruikt blijft twee of vier keer zo lang (`wachtdagen`). Een import neemt de datum van elders over (`alOud`). |
 | **Inpakken en ontdubbelen** | Zelfde inhoud staat in Bestanden, Mail en Foto's maar één keer op de schijf, en oude tekst is ingepakt (`src/opslag/inpakken.ts`). In de opslag kan inpakken ook (`klein.ts`, staat standaard uit): eerst gzip, dan versleutelen, als "EC2" in plaats van "EC1". Oudere versies lezen dat niet. In stukken knippen en die ontdubbelen doen we niet: dan hangt een bestand aan veel losse stukken en is herstellen kwetsbaar. |
 | **Ingepakt op de schijf** | Mail en tekstachtige bestanden die een week niet open waren pakt elke server op zijn eigen schijf in (`src/ingepakt.ts`, `src/opslag/inpakken.ts`), en dezelfde inhoud op twee plekken staat er één keer. Het origineel gaat pas weg als het ingepakte bestand weer precies dezelfde SHA-256 geeft. In de database, tussen servers en in de opslag verandert er niets. |
-| **Eén schrijver** | Leiderverkiezing volgens Raft. Met 2 data-nodes + 1 witness is er altijd een meerderheid zolang er 2 van de 3 bereikbaar zijn. |
+| **Eén schrijver** | Leiderverkiezing volgens Raft. Met 2 data-nodes + 1 witness is er altijd een meerderheid zolang er 2 van de 3 bereikbaar zijn. Wie er meestemt volgt uit de indeling, zie [Elke indeling](#elke-indeling). |
 | **Fencing in de database zelf** | Schrijven mag alleen tot `lease_until`, en dat wordt in SQLite-triggers gecontroleerd met de klok. Een leider die vastloopt of bevriest kan na het verlopen van zijn lease niets meer schrijven, ook niet via een ander proces (import, set-password). Andere nodes stemmen pas na `STICKY > LEASE`, dus twee schrijvers tegelijk kan niet. |
 | **Replicatie** | Elke wijziging wordt via triggers vastgelegd in `_changelog` en semi-synchroon naar de stand-by gestuurd: een schrijfactie (of binnenkomende mail) wordt pas bevestigd als hij op 2 data-nodes staat, of op 1 data-node en in één opslag. |
 | **Nieuwe leider** | Kijkt vóór zijn eerste schrijfactie in elke opslag of daar bevestigde wijzigingen staan die hij mist, en neemt die over (`src/cluster/inhalen.ts`). Geeft een opslag geen antwoord, dan wacht hij daar hooguit 10 s op. |
@@ -45,6 +45,30 @@ Eigen Cloud kan als **cluster** draaien: verspreid over meerdere aanbieders in E
 | **Eén trage stap** | De leider doet zijn werk in een lus: wijzigingen naar de opslag, jobs, herstellen, bijwerken. Hij wacht hooguit een minuut op één stap; duurt die langer, dan loopt hij ernaast verder en gaat de rest door (`src/cluster/doorloop.ts`). Elke opslag is een eigen stap. Nieuwe stap in `leaderLoop` die iets van buiten nodig heeft? Zet hem in `stap(…)`. |
 | **Zelfherstel** | Is een node langer dan *X* min (standaard 15) onbereikbaar, dan zet de leider een vervanger bij een andere aanbieder of in een ander land, en verwijdert de oude. Zijn er te weinig nodes, dan vult hij aan. |
 | **Kosten bewaken** | Elk half uur zoekt de leider bij elke aanbieder naar servers met het cluster-label die niet (meer) in het register staan, en ruimt die op. |
+
+## Elke indeling
+
+Een cloud kan één server en één opslag hebben, of zes servers bij vier aanbieders, en dat kan onderweg veranderen (een ander profiel, een server erbij, een opslag die
+stopt). Code, schermen en taken nemen dus nooit een vaste indeling aan.
+
+| Indeling | Valt de hoofdserver weg | Valt een andere weg |
+|---|---|---|
+| 1 dataserver, met of zonder scheidsrechters | Stil tot hij terug is, of `wake` uit de opslag | Werkt door |
+| 2 dataservers zonder scheidsrechter | Stil tot hij terug is; de reserve heeft alles | Werkt door |
+| 2 of meer dataservers, samen 3 of meer servers | Een ander neemt het over | Werkt door zolang meer dan de helft er is |
+
+- **Wie meestemt** (`src/cluster/stemmers.ts`): kan geen ander het vanzelf overnemen (minder dan drie servers, of maar één met gegevens), dan stemt alleen de
+  leider. Anders zou de cloud juist stilvallen als de reserve of de scheidsrechter wegvalt. Verandert de indeling, dan telt de vorige groep mee tot genoeg
+  servers de nieuwe kennen, ook na een herstart, zodat er nooit twee leiders zijn. Een geplande wissel (bijwerken, verhuizen, Hoofdcloud maken) kan ook met twee
+  servers: het doel stemt dan alvast mee.
+- **Wie het overneemt** (`opvolger.ts`): de dataserver die antwoordt en het meest bij is, niet de eerste in de lijst.
+- **Een opslag die het niet doet** houdt niets tegen: een nieuwe server start via een andere (`startopslag.ts`), een nieuwe leider wacht er hooguit 15 seconden op
+  (`hoever.ts`), schijfruimte vrijmaken en back-ups gaan door met de rest, en oude wijzigingen blijven er niet eindeloos voor staan (`snoeien.ts`): na 100.000 krijgt
+  hij straks een volledige back-up. Alleen slapen begint dan niet (`slapen.ts`), want daarna is de opslag alles wat er is. Schiet het wegschrijven een kwartier
+  niet op, dan stopt het slapen en werkt de cloud verder.
+- **Wat het scherm zegt** volgt uit de indeling: `web/shared/serverindeling.js` in de webapp, `uitval` in `src/zekerheid/plekken.ts` op de server.
+- **Tests**: `test/indeling-regels.test.ts` (alle combinaties, zonder servers), `test/stemmers.test.ts` (echte verkiezingen met toeval) en
+  `test/indelingen.test.ts` (vier indelingen met echte servers: alle schermen, de taken, opslaan, en wat er onderweg wegvalt).
 
 ## Afhankelijkheden: wat kan wegvallen?
 

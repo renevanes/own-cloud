@@ -13,6 +13,7 @@ import { BestandEerst } from "./bestandeerst.js";
 import { haalIn } from "./inhalen.js";
 import { Zoektocht, telling } from "./kwijt.js";
 import { snapshotNodig, listChain, prune, storedUpTo } from "./backup.js";
+import { hoeVer } from "./hoever.js";
 import { makeStore, type ObjectStore, type StoreConfig } from "./stores.js";
 import { RaftNode, type DataLog } from "./raft.js";
 import { openMsg, rpc, sealMsg, verifyGet } from "./transport.js";
@@ -57,6 +58,8 @@ import { verbruikRonde } from "./verbruik.js";
 import { aanbieder, opslagPrijs } from "./lagen.js";
 import { Elders, type VerdeelStand } from "./verdelen.js";
 import { door } from "../stroom.js";
+import { wisStart } from "./startopslag.js";
+import { totWaar } from "./snoeien.js";
 import * as kosten from "./service/kosten.js";
 import * as gezondheid from "./service/gezondheid.js";
 import * as bestanden from "./service/bestanden.js";
@@ -201,7 +204,7 @@ export class ClusterService {
     const n = this.nodes("status = 'ready' AND kind = 'data'").find((x) => x.id === nodeId);
     if (!n) throw new Error("Deze server kan nu niet de hoofdcloud worden");
     if (n.id === this.self.id) { this.setSettingRaw(updates.HOOFD, n.id); return { ok: true }; }
-    if (this.db!.prepare("SELECT 1 FROM cluster_jobs WHERE status IN ('pending','running') AND type != 'drill'").get()) throw new Error("Je servers zijn nog ergens mee bezig. Probeer het over een paar minuten opnieuw.");
+    if (this.db!.prepare("SELECT 1 FROM cluster_jobs WHERE status IN ('pending','running') AND type NOT IN ('drill','snapshot')").get()) throw new Error("Je servers zijn nog ergens mee bezig. Probeer het over een paar minuten opnieuw.");
     this.setSettingRaw(updates.HOOFD, n.id); // ook na een update gaat de leiding hierheen terug
     this.event("transfer", `${place(n)} wordt de hoofdcloud`);
     // Pas na het antwoord: tijdens de overdracht mag deze server niets meer opslaan, ook niet dat het verzoek gelukt is.
@@ -458,7 +461,7 @@ export class ClusterService {
     if (this.cfg.dns.length && JSON.stringify(this.dnsAdressen()) !== this.dnsStand) this.dnsDirty = true;
     if (this.dnsDirty ? Date.now() > this.dnsNa : this.due("dns", 10 * 60_000)) await stap("dns", "De adressen van je cloud bijwerken", () => this.syncDns());
     if (this.manifestDirty || this.due("manifest", 60_000)) await stap("manifest", "De stand van je cloud opslaan", () => this.writeManifest());
-    if (this.due("prune", 6 * 3600e3)) await stap("prune", "Oude back-ups opruimen", async () => { for (const s of this.stores) await prune(s, pol.retentionDays).catch((e) => console.error(`oude back-ups opruimen (${s.name}):`, (e as Error).message)); });
+    if (this.due("prune", 6 * 3600e3)) await Promise.all(this.stores.map((s) => stap(`prune:${s.name}`, `Oude back-ups in opslag ${s.name} opruimen`, () => prune(s, pol.retentionDays).catch((e) => console.error(`oude back-ups opruimen (${s.name}):`, (e as Error).message)))));
     if (this.due("reconcile", 12 * 3600e3)) await stap("reconcile", "Je bestanden in de opslag nakijken", () => bestanden.reconcileBlobs(this));
     if (this.due("purge", 3600e3)) bestanden.purgeTrash(this);
     if (this.due("zombies", 30 * 60_000)) await stap("zombies", "Vergeten servers opruimen", () => this.cleanupZombies());
@@ -567,24 +570,8 @@ export class ClusterService {
     if (this.ingehaald?.aantal) this.event("leader", `${this.ingehaald.aantal} wijzigingen stonden alleen nog in de opslag en zijn overgenomen`);
     if (this.ingehaald?.gemist.length) this.event("leader", `Bij het overnemen gaf ${this.ingehaald.gemist.join(" en ")} geen antwoord; de laatste wijzigingen daar zijn niet nagekeken`, "warn");
     this.ingehaald = null;
-    // Hervat uploads vanaf wat de opslag al heeft (nooit voorbij onze eigen log: hogere seq's zijn van een afgezette leider).
-    const mySeq = lastSeq(db);
-    let anySnapshot = false;
-    for (const s of this.stores) {
-      try {
-        const chain = await listChain(s);
-        if (chain.snapshots.length) {
-          anySnapshot = true;
-          this.lastSnapshotAt = Math.max(this.lastSnapshotAt, ...chain.snapshots.map((x) => x.ts));
-          this.lastSnapshotSeq = Math.max(this.lastSnapshotSeq, ...chain.snapshots.map((x) => x.seq));
-        }
-        this.storeProgress.set(s.name, Math.min(await storedUpTo(s), mySeq));
-      } catch (e) {
-        this.storeProgress.set(s.name, 0);
-        this.event("store", `Opslag ${s.name} onbereikbaar: ${(e as Error).message}`, "warn");
-      }
-    }
-    if (!anySnapshot) await this.snapshot();
+    // Hervat uploads vanaf wat de opslag al heeft.
+    if (await hoeVer(this, lastSeq(db))) await this.snapshot();
     this.toCheck = new Set(this.stores.map((s) => s.name));
     this.dnsDirty = true;
     this.manifestDirty = true;
@@ -601,6 +588,8 @@ export class ClusterService {
   /** Waarom een opslag nu niets aanneemt, voor Gezondheid. Weg zodra het weer lukt. */
   storeFout = new Map<string, OpslagFout>();
   paused(name: string) { return (this.storePause.get(name) ?? 0) > Date.now(); }
+  /** Nam deze opslag de laatste keer niets aan? */
+  opslagStil = (name: string) => this.storeFout.has(name) || this.paused(name);
 
   /** `upTo`: stop zodra één opslag tot en met deze wijziging bij is (voor het bevestigen van een schrijfactie). */
   uploadSegments(upTo?: number) { return opslag.uploadSegments(this, upTo); }
@@ -682,7 +671,9 @@ export class ClusterService {
   private trimLog() {
     const db = this.db!;
     const acks = this.raft.members.filter((m) => m.kind === "data" && m.id !== this.self.id).map((m) => this.raft.peers.get(m.id)?.ackSeq ?? 0);
-    const floor = Math.min(this.uploadedSeq, ...acks) - 1000;
+    // Een server die ver achterloopt haalt alles uit een opslag; dan moet er wel een zijn die bij is.
+    const last = lastSeq(db), bijst = Math.max(0, ...this.stores.map((s) => this.storeProgress.get(s.name) ?? 0));
+    const floor = Math.min(this.uploadedSeq, bijst < last - 1000 ? Math.min(...acks) : totWaar(acks, last)) - 1000;
     if (floor > 0 && trim(db, floor)) this.timers.trim = Date.now() - 58_000; // er ligt nog meer: zo weer een stukje
   }
 
@@ -697,7 +688,7 @@ export class ClusterService {
       this.event("node", `Nieuwe ${role(n.kind)} in ${place(n)} is klaar`);
       this.dnsDirty = true;
       this.manifestDirty = true;
-      for (const s of this.stores.filter((x) => x.purpose === "replica")) void s.delete(`bootstrap/${n.id}.enc`).catch((e) => console.error(`startgegevens weghalen (${s.name}):`, (e as Error).message));
+      void wisStart(this.stores, n.id);
     }
   }
 

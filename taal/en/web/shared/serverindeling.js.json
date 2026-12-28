@@ -1,0 +1,9 @@
+{
+ "Je cloud werkt gewoon door. Ook daarna kan een andere server het nog overnemen.": "Your cloud simply keeps working. Even then another server can still take over.",
+ "Dan ligt je cloud stil tot hij terug is, of tot er een nieuwe server is gemaakt uit je back-up.": "Then your cloud is down until it is back, or until a new server has been made from your backup.",
+ "Dan ligt je cloud stil tot hij terug is. De reserve heeft alles, maar neemt het zonder scheidsrechter niet vanzelf over.": "Then your cloud is down until it is back. The standby has everything, but without a referee it doesn't take over by itself.",
+ "Reserve · houdt alles bij, neemt het zonder scheidsrechter niet vanzelf over": "Standby · keeps everything up to date, doesn't take over by itself without a referee",
+ "Je cloud werkt gewoon door. Zonder reserve heeft hij niets te beslissen.": "Your cloud simply keeps working. Without a standby it has nothing to decide.",
+ "Dan neemt een reserve het na een korte pauze over.": "Then a standby takes over after a short pause.",
+ "Scheidsrechter · doet pas iets als er een reserve is": "Referee · only does something once there is a standby"
+}

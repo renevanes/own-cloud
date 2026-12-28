@@ -6,12 +6,13 @@ import crypto from "node:crypto";
 import { deriveKey, openJson, sealJson } from "./crypto.js";
 import { keysFor, type ClusterConfig, type Member } from "./config.js";
 import { makeProvider } from "./providers.js";
-import { makeStore, S3Store, type ObjectStore, type StoreConfig } from "./stores.js";
+import { makeStore, S3Store, type StoreConfig } from "./stores.js";
 import { imageUrls, userData } from "./cloudinit.js";
 import { rustigeImages } from "./rustig.js";
 import { rpc } from "./transport.js";
 import type { ServerInfo } from "./adapters/types.js";
 import { parseBudget, serverPrices } from "./costs.js";
+import { startOpslag } from "./startopslag.js";
 
 /** Extra back-up koppelen via het gewone webadres (zie routes.ts); buiten /api/cluster, want daar moet je ingelogd zijn. */
 export const BACKUP_ROUTE = "/api/beheer/extra-backup";
@@ -98,25 +99,11 @@ export async function sendJob(c: ClusterConfig, leaderUrl: string, type: string,
   return rpc<{ ok: boolean; id?: string; error?: string }>(keysFor(c).cluster, leaderUrl, { type: "adminJob", job: payload, proof: adminProof(c.masterKey!, payload) }, 5000);
 }
 
-/**
- * Waar de nieuwe server zijn instellingen ophaalt: de eerste opslag die nu echt iets aanneemt, de gewone vóór de reserve. Is de aanbieder
- * van de gewone opslag weg, dan kan het dus nog. Dit gaat vooraf aan het bestellen, zodat er nooit een server draait die nergens bij kan.
- */
-async function startOpslag(c: ClusterConfig, nodeId: string): Promise<ObjectStore> {
-  if (!c.stores.length) throw new Error("Geen opslag ingesteld");
-  const fouten: string[] = [];
-  for (const s of c.stores.map(makeStore).sort((a, b) => Number(b.purpose === "replica") - Number(a.purpose === "replica"))) {
-    const key = `bootstrap/${nodeId}.test`;
-    try { await s.put(key, Buffer.from("eigen-cloud")); if (s.purpose === "replica") await s.delete(key).catch(() => {}); return s; } catch (e) { fouten.push((e as Error).message); }
-  }
-  throw new Error(`Geen van je opslagplaatsen is te gebruiken. ${fouten.join("; ")}`);
-}
-
 /** Start de eerste node van een (nieuw of slapend) cluster. */
 export async function provisionFirstNode(c: ClusterConfig, opts: { vernieuw?: (nodeId: string, script: string) => Promise<ServerInfo>; provider: string; region: string; size: string; country?: string; term?: number; initialSettings?: Record<string, string>; adminOverride?: { settings: Record<string, string> } }) {
   const nodeId = `n-${crypto.randomBytes(3).toString("hex")}`;
   const token = crypto.randomBytes(32).toString("hex");
-  const store = await startOpslag(c, nodeId);
+  const store = await startOpslag(c.stores.map(makeStore), nodeId);
   const key = `bootstrap/${nodeId}.enc`;
   const prov = makeProvider(opts.provider, c.providers[opts.provider] ?? {}); // met `vernieuw` hoeft de sleutel niet in de configuratie
   const script = userData(c, { nodeId, kind: "data", bootstrapUrl: store.presignGet(key, 7200), joinToken: token, ...rustigeImages(c.image, opts.initialSettings), ...(await imageUrls(store)) });

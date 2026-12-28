@@ -13,6 +13,7 @@ import { magMeelezen } from "../centraallog/routes.js";
 import { bewaarBuitentest, UITSLAG, type Buitenuitslag } from "../cluster/buitentest.js";
 import { clusterService } from "../cluster/routes.js";
 import type { ClusterService } from "../cluster/service.js";
+import { neemtOver } from "../cluster/stemmers.js";
 import { startNu } from "../cluster/updates.js";
 import { visitorKey } from "../net.js";
 import { openBinnen } from "../platform/binnen.js";
@@ -49,9 +50,9 @@ function standaardKeuzes(svc: ClusterService): Record<string, unknown> {
 }
 
 function toon(svc: ClusterService) {
-  const r = repo(svc), data = svc.nodes("status = 'ready' AND kind = 'data'").length;
+  const r = repo(svc), servers = svc.nodes("status = 'ready'"), data = servers.filter((n) => n.kind === "data").length;
   return {
-    cluster: true, stand: stand(svc), gekozen: !!gekozen(svc), uitProfiel: uitProfiel(svc), standaard: standaardKeuzes(svc), herkomst: herkomst(svc), grenzen: alleGrenzen(svc), reserve: data > 1,
+    cluster: true, stand: stand(svc), gekozen: !!gekozen(svc), uitProfiel: uitProfiel(svc), standaard: standaardKeuzes(svc), herkomst: herkomst(svc), grenzen: alleGrenzen(svc), reserve: data > 1, overname: neemtOver(servers),
     acties: (Object.keys(ACTIES) as ActieId[]).map((id) => ({ id, ...keuze(svc, id) })),
     vragen: vragen(svc).filter((v) => !v.antwoord).map((v) => ({ id: v.id, titel: v.titel, tekst: v.tekst, sinds: v.sinds, ...(wachttijd(svc, v) ? { vanzelf: v.sinds + wachttijd(svc, v) * 3600_000 } : {}) })),
     github: r && { repo: r.repo, laatst: json<{ at: number; actie: string }>(svc.getSetting(LAATST)) },

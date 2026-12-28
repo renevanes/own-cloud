@@ -8,6 +8,7 @@ import { lijsten } from "../verdelen.js";
 import { laagVan } from "../lagen.js";
 import { SEGMENT_MAX } from "../inhalen.js";
 import { makeSnapshot, uploadSegment } from "../backup.js";
+import { totWaar } from "../snoeien.js";
 import { eisPlaatsVoorBackup } from "../schijfwacht.js";
 import type { ClusterService } from "../service.js";
 
@@ -26,7 +27,8 @@ export async function linkBackup(cluster: ClusterService, store: StoreConfig) {
     cluster.event("config", cur ? "Extra back-up bijgewerkt" : "Extra back-up gekoppeld");
   }
   const lag = Math.max(0, lastSeq(cluster.db) - (cluster.storeProgress.get(store.name) ?? 0));
-  const files = cluster.blobQueueLength();
+  // Wacht een bestand alleen nog op een andere opslag, dan is deze back-up wel compleet.
+  const files = cluster.blobQueueLength() && !(await blobsIn(cluster, cluster.stores.filter((s) => s.name === store.name))) ? cluster.blobQueueLength() : 0;
   return { ok: true, lag, files, complete: lag === 0 && files === 0 && !cluster.fetchQueue.size && !cluster.toCheck.has(store.name) };
 }
 
@@ -51,12 +53,13 @@ export async function unlinkStore(cluster: ClusterService, name: string, over: 1
 }
 
 /** Staan de wachtende bestanden in alle opslag behalve `name`? Dan wachten ze alleen nog op die ene. */
-export async function blobsElders(cluster: ClusterService, name: string) {
+export const blobsElders = (cluster: ClusterService, name: string) => blobsIn(cluster, cluster.stores.filter((s) => s.name !== name));
+async function blobsIn(cluster: ClusterService, stores: ClusterService["stores"]) {
   const rels = (cluster.db!.prepare("SELECT rel FROM blob_queue LIMIT 5001").all() as { rel: string }[]).map((r) => r.rel);
   // Staat een eigen machine al dagen uit, dan wachten er veel. Daarom twintig tegelijk.
   if (rels.length > 5000) return false;
   try {
-    for (const s of cluster.stores) if (s.name !== name) for (let i = 0; i < rels.length; i += 20) if (!(await Promise.all(rels.slice(i, i + 20).map((rel) => s.head(`blobs/${rel}`)))).every(Boolean)) return false;
+    for (const s of stores) for (let i = 0; i < rels.length; i += 20) if (!(await Promise.all(rels.slice(i, i + 20).map((rel) => s.head(`blobs/${rel}`)))).every(Boolean)) return false;
     return true;
   } catch { return false; }
 }
@@ -86,7 +89,7 @@ export async function uploadSegments(cluster: ClusterService, upTo?: number, sto
       if (cluster.due(`storeErr:${s.name}`, 10 * 60_000)) cluster.event("store", `Upload naar ${s.name} mislukt: ${err.message}`, "warn");
     } else { cluster.storeProgress.set(s.name, entries[entries.length - 1].seq); cluster.storeFout.delete(s.name); }
   }
-  cluster.uploadedSeq = Math.min(...cluster.stores.map((s) => cluster.storeProgress.get(s.name) ?? 0));
+  cluster.uploadedSeq = totWaar(cluster.stores.map((s) => cluster.storeProgress.get(s.name) ?? 0), lastSeq(cluster.db!));
 }
 
 /** Geen ruimte voor een volledige back-up: zeggen, en verder met de rest. Losse wijzigingen gaan gewoon naar de opslag. */
@@ -111,7 +114,8 @@ async function maakSnapshot(cluster: ClusterService, stores: ClusterService["sto
   // Een server die hiervan terugkomt moet alle bestanden kunnen vinden: eerst die, dan de back-up. Lukt dat niet, dan liever deze dan geen.
   if (!(await cluster.kopie.alles(60_000))) console.warn("back-up: nog niet elk bestand staat op een tweede plek");
   let ok = 0;
-  for (const s of stores) {
+  // Wat het nu doet eerst: hangt er een, dan staat de back-up intussen al op de andere plekken.
+  for (const s of [...stores].sort((a, b) => Number(cluster.storeFout.has(a.name)) - Number(cluster.storeFout.has(b.name)))) {
     try {
       await s.put(snap.key, snap.open(), snap.size);
       cluster.storeProgress.set(s.name, Math.max(cluster.storeProgress.get(s.name) ?? 0, snap.seq));
@@ -129,6 +133,6 @@ async function maakSnapshot(cluster: ClusterService, stores: ClusterService["sto
     cluster.event("snapshot", `Volledige back-up gemaakt (${mb < 1 ? Math.max(1, Math.round(snap.plainSize / 1024)) + " kB" : mb.toFixed(1).replace(".", ",") + " MB"}) in ${ok === 1 ? "1 opslagplaats" : `${ok} opslagplaatsen`}`, "info", { seq: snap.seq, size: snap.size });
   }
   snap.cleanup();
-  cluster.uploadedSeq = Math.min(...cluster.stores.map((s) => cluster.storeProgress.get(s.name) ?? 0));
+  cluster.uploadedSeq = totWaar(cluster.stores.map((s) => cluster.storeProgress.get(s.name) ?? 0), lastSeq(cluster.db!));
   return snap;
 }

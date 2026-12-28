@@ -106,6 +106,9 @@ Lijsten waar iedereen iets aan toevoegt, ontstaan uit de bestanden zelf. Werk er
 - **Geen lange schermen**: `test/browser/schermlengte.spec.ts` meet elk scherm op de telefoon (hooguit 1,3 scherm). Te lang? Kopjes worden uitklapblokken met `foldSections`
   (`web/features/fold.js`), een lange lijst gaat per blad. Meet met `schermen()` uit `test/helpers/hoogte.ts`: de app schuift in `main`, niet in de pagina.
   Reken met `schermHoogte()` uit `web/shared/schermhoogte.js`, niet met `innerHeight`: dat wordt korter zodra het toetsenbord opent, en dan slaat de volgende bladzijde regels over.
+- **Geen vaste indeling**: een cloud heeft één of zes servers, met of zonder scheidsrechter, en één of vijf opslagplaatsen, en dat verandert onderweg. Neem dus nooit
+  aan dat er een reserve of een tweede opslag is, pak nooit "de eerste andere server" (`opvolger`) of "de eerste opslag" (`opVolgorde`), en laat een taak niet op één
+  server of opslag wachten. Een zin over uitval komt uit `web/shared/serverindeling.js`. Een nieuw soort taak zet je in `test/indelingen.test.ts` (CLUSTER.md, "Elke indeling").
 - **Geen nieuwe kringen**: haal niets uit een bestand dat jouw bestand zelf ook nodig heeft; zet dat stukje in een eigen klein bestand (zoals `src/adres.ts`).
   `test/kringen.test.ts` bewaakt dit, `node scripts/kringen.mjs <bestand>` laat zien waar het zit.
 - **Tests**: een eigen bestand per onderdeel. Er draaien er vier tegelijk, dus gebruik een eigen tijdelijke map en `freePort()`

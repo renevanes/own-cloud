@@ -20,6 +20,7 @@ import { uitvalNaam } from "./eigenregels.js";
 import { imageSource } from "./jobs.js";
 import type { ClusterService } from "./service.js";
 import { HOOFD, localNodeInfo, nodeInfos } from "./updates.js";
+import { opVolgorde } from "./startopslag.js";
 
 /** Wat alles op een server met gegevens nu inneemt. */
 const gebruikt = () => { const r = schijfmeter.ruimte(config.dataDir); return r ? r.totaal - r.vrij : 0; };
@@ -103,7 +104,7 @@ export function eigenServerRoutes(app: FastifyInstance, kern: () => ClusterServi
       if (!leesAdres(ip)) return nee(t("Je cloud ziet het internetadres van deze machine niet. Maak in de app een nieuwe opdracht en vul het adres daar in."));
       try { vulAdres(svc, x.n.id, ip); } catch (e) { return nee(t((e as Error).message)); }
     }
-    const store = svc.stores.find((s) => s.purpose === "replica") ?? svc.stores[0];
+    const store = opVolgorde(svc.stores, svc.opslagStil)[0];
     const im: Partial<Awaited<ReturnType<typeof imageSource>>> = store ? await imageSource(svc, store) : {};
     const vast = svc.cfg.image as { url?: string; ref?: string; caddyUrl?: string; caddyRef?: string }, kind = soortVan(x.l.rol);
     const appImage = im.appImage ?? vast.ref ?? "eigen-cloud:latest", caddyImage = im.caddyImage ?? vast.caddyRef ?? "eigen-caddy:latest";
@@ -135,7 +136,7 @@ export function eigenServerRoutes(app: FastifyInstance, kern: () => ClusterServi
     if (!l || !b || l.gekoppeld) return nee(t("Deze opdracht is verlopen of al gebruikt. Maak in de app een nieuwe."));
     const adres = l.adres ?? req.ip.replace(/^::ffff:/, ""), a = leesAdres(adres);
     if (!a) return nee(t("Je cloud ziet het internetadres van deze machine niet. Maak in de app een nieuwe opdracht en vul het adres daar in."));
-    const vast = svc.cfg.image as { ref?: string }, store = svc.stores.find((s) => s.purpose === "replica") ?? svc.stores[0];
+    const vast = svc.cfg.image as { ref?: string }, store = opVolgorde(svc.stores, svc.opslagStil)[0];
     const app = (store && updatePrefix(vast.ref) ? (await imageSource(svc, store)).appImage : undefined) ?? "", ref = vast.ref ?? "eigen-cloud:latest";
     zetOpslag(svc, { ...l, adres, gestart: Date.now(), dicht: false, mis: undefined });
     // De versie die uit de eigen opslag komt heeft geen adres in de registry; daar halen we dan de gewone.

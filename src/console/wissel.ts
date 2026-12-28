@@ -95,6 +95,8 @@ export async function wissel(actie: Actie, o: Opties): Promise<Uitkomst | null> 
   if (metReserve && !MET_RESERVE.includes(actie)) throw new Error("Je cloud heeft een reserve. Wisselen doe je dan in de app, bij je servers, met 'Hoofdcloud maken'. Er is niets veranderd.");
   if (!(hoofd.provider in kant)) throw new Error("Wisselen kan alleen als je cloud bij UpCloud of bij Scaleway draait");
   const van = hoofd.provider as Plek, oudIp = hoofd.ipv4, domein = c.domain!, host = `cloud.${domein}`;
+  /** Er kunnen er meer zijn, bij verschillende aanbieders. */
+  const reserves = (bij: Plek) => actief.filter((n) => n !== hoofd && n.kind === "data" && n.provider === bij);
   const leeft = async (ip: string | null) => !!ip && (await vraag(ip, host, "/healthz").catch(() => null))?.status === 200;
   const dnsKlopt = async (ip: string) => (await (o.zoekAdres ?? resolve4)(host).catch(() => [] as string[])).includes(ip);
   const dnsUitleg = () => {
@@ -185,7 +187,7 @@ export async function wissel(actie: Actie, o: Opties): Promise<Uitkomst | null> 
       return { domein, draait: await leeft(oudIp), ip: oudIp! };
     }
     if (actie === "servers-bijwerken") {
-      await serversBijwerken({ c, met, zoek: o.nieuwste, log: o.log, wachtMs: wacht, maxWachtMs: o.maxWachtMs ?? 15 * 60_000, rustMs: o.wachtMs === undefined ? undefined : 0 });
+      await serversBijwerken({ c, met, stores: c.stores.map((st) => makeStore(st)), zoek: o.nieuwste, log: o.log, wachtMs: wacht, maxWachtMs: o.maxWachtMs ?? 15 * 60_000, rustMs: o.wachtMs === undefined ? undefined : 0 });
       return { domein, draait: await leeft(oudIp), ip: oudIp! };
     }
     if (actie === "oude-schijf-weg") {
@@ -196,8 +198,8 @@ export async function wissel(actie: Actie, o: Opties): Promise<Uitkomst | null> 
       return { domein, draait: true, ip: oudIp! };
     }
     if (actie === "reserve-schone-schijf") {
-      const reserve = actief.find((n) => n !== hoofd && n.kind === "data");
-      if (!reserve || reserve.provider !== "upcloud") throw new Error("Er is geen reserve bij UpCloud; er is niets veranderd. Leidt die nu zelf, kies dan eerst in de app bij je servers 'Hoofdcloud maken' voor de andere.");
+      const reserve = reserves("upcloud")[0];
+      if (!reserve) throw new Error("Er is geen reserve bij UpCloud; er is niets veranderd. Leidt die nu zelf, kies dan eerst in de app bij je servers 'Hoofdcloud maken' voor de andere.");
       if (!ok) throw new Error("Je hoofdcloud antwoordt nu niet; er is niets veranderd. Kies 'status'.");
       await schoneSchijf({
         c, met, stores: c.stores.map((st) => makeStore(st)), nodeId: reserve.id, info: async (url) => (await rpc(keysFor(c).cluster, url, { type: "nodeInfo" }, 5000)) as NodeInfo,
@@ -207,8 +209,9 @@ export async function wissel(actie: Actie, o: Opties): Promise<Uitkomst | null> 
     }
     if (actie === "reserve-herstarten" || actie === "reserve-herstellen" || actie === "reserve-vervangen") {
       // Uit en weer aan met dezelfde schijf. Alleen de reserve, en alleen als die niet antwoordt terwijl de hoofdcloud het werk doet.
-      const reserve = actief.find((n) => n !== hoofd && n.kind === "data");
-      if (!reserve?.ipv4 || reserve.provider !== "scaleway") throw new Error("Er is geen reserve bij Scaleway; er is niets veranderd");
+      const daar = reserves("scaleway").filter((n) => n.ipv4), stil = (await Promise.all(daar.map(async (n) => ((await leeft(n.ipv4)) ? null : n)))).find((n) => n);
+      const reserve = stil ?? daar[0];
+      if (!reserve?.ipv4) throw new Error("Er is geen reserve bij Scaleway; er is niets veranderd");
       if (!ok) throw new Error("Je hoofdcloud antwoordt nu niet; er is niets veranderd. Kies 'status'.");
       if (await leeft(reserve.ipv4)) throw new Error("De reserve antwoordt gewoon; herstarten is niet nodig");
       const alle = (await scw("GET", `/instance/v1/zones/${ZONE}/servers?tags=${encodeURIComponent(`cluster=${CLUSTER}`)}&per_page=100`, sleutel.secretKey))?.servers ?? [];

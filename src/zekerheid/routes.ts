@@ -32,7 +32,7 @@ function opslagBij(s: StoreConfig): string | null {
 
 /** Waar een opslag staat, in woorden voor mensen. */
 export function opslagPlek(svc: ClusterService, s: StoreConfig, nodes = svc.nodes("status = 'ready'"), alle = adapters()): Plek {
-  const werkt = svc.storeProgress.has(s.name);
+  const werkt = svc.storeProgress.has(s.name) && !svc.storeFout?.has(s.name);
   if (s.eigen) {
     // Staat hij achter hetzelfde internetadres als een eigen server, dan is het dezelfde plek.
     const ip = (() => { try { return new URL(s.endpoint ?? "").hostname; } catch { return ""; } })(), buur = nodes.find((n) => n.ipv4 === ip && eigenPlek(n, nodes));

@@ -4,6 +4,7 @@ import os from "node:os";
 import path from "node:path";
 import { Readable } from "node:stream";
 import { pipeline } from "node:stream/promises";
+import { metBron } from "../stroom.js";
 import { request } from "../verkeer.js";
 
 export interface StoreConfig {
@@ -70,19 +71,22 @@ export class FsStore implements ObjectStore {
     this.name = config.name;
     this.purpose = config.purpose;
     this.dir = path.resolve(config.dir!);
-    fs.mkdirSync(this.dir, { recursive: true });
   }
+  /** Pas bij gebruik, niet bij het maken: doet één opslag het niet, dan start de server gewoon op en werken de andere door. */
+  private map() { fs.mkdirSync(this.dir, { recursive: true }); return this.dir; }
   private p(key: string) {
-    const full = path.resolve(this.dir, key);
+    const full = path.resolve(this.map(), key);
     if (!full.startsWith(this.dir + path.sep)) throw new Error("Ongeldige sleutel");
     return full;
   }
   async put(key: string, body: Buffer | Readable) {
-    const f = this.p(key);
-    fs.mkdirSync(path.dirname(f), { recursive: true });
-    const tmp = `${f}.${crypto.randomBytes(4).toString("hex")}.tmp`;
-    if (Buffer.isBuffer(body)) fs.writeFileSync(tmp, body);
-    else await pipeline(body, fs.createWriteStream(tmp));
+    const { f, tmp } = await metBron(body, async () => {
+      const f = this.p(key), tmp = `${f}.${crypto.randomBytes(4).toString("hex")}.tmp`;
+      fs.mkdirSync(path.dirname(f), { recursive: true });
+      if (Buffer.isBuffer(body)) fs.writeFileSync(tmp, body);
+      else await pipeline(body, fs.createWriteStream(tmp));
+      return { f, tmp };
+    });
     const fd = fs.openSync(tmp, "r");
     try { fs.fsyncSync(fd); } finally { fs.closeSync(fd); }
     fs.renameSync(tmp, f);
@@ -101,7 +105,7 @@ export class FsStore implements ObjectStore {
     return fs.existsSync(this.p(key));
   }
   async list(prefix: string, na?: string) {
-    const base = path.join(this.dir, prefix);
+    const base = path.join(this.map(), prefix);
     const start = fs.existsSync(base) && fs.statSync(base).isDirectory() ? base : path.dirname(base);
     const out: { key: string; size: number; at?: number }[] = [];
     const walk = (d: string) => {
@@ -184,7 +188,8 @@ export class S3Store implements ObjectStore {
     return request(url, { method, headers, body, headersTimeout: 60_000, bodyTimeout: 300_000 });
   }
 
-  async put(key: string, body: Buffer | Readable, size?: number, klasse?: string) {
+  put(key: string, body: Buffer | Readable, size?: number, klasse?: string) { return metBron(body, () => this.breng(key, body, size, klasse)); }
+  private async breng(key: string, body: Buffer | Readable, size?: number, klasse?: string) {
     // Buckets met object-lock (back-upopslag) eisen Content-MD5; daarvoor moet de inhoud in het geheugen.
     // Grote bestanden (video's) gaan daarvoor eerst naar de schijf, anders raakt het geheugen van een kleine server vol.
     let tmp: string | null = null, md5: string | null = null;
@@ -199,9 +204,11 @@ export class S3Store implements ObjectStore {
         body = fs.createReadStream(tmp);
       } else if (!Buffer.isBuffer(body) && (size === undefined || this.purpose === "backup")) body = await toBuffer(body);
       if (Buffer.isBuffer(body)) md5 = crypto.createHash("md5").update(body).digest("base64");
-      const r = await this.req("PUT", key, {}, body, size, { ...(md5 ? { "content-md5": md5 } : {}), ...(klasse ? { "x-amz-storage-class": klasse } : {}) });
-      const text = await r.body.text();
-      if (r.statusCode >= 300) throw new Error(`${this.name}: PUT ${key} → ${r.statusCode} ${text.slice(0, 200)}`);
+      await metBron(body, async () => {
+        const r = await this.req("PUT", key, {}, body, size, { ...(md5 ? { "content-md5": md5 } : {}), ...(klasse ? { "x-amz-storage-class": klasse } : {}) });
+        const text = await r.body.text();
+        if (r.statusCode >= 300) throw new Error(`${this.name}: PUT ${key} → ${r.statusCode} ${text.slice(0, 200)}`);
+      });
     } finally { if (tmp) fs.rmSync(tmp, { force: true }); }
   }
   async get(key: string) {

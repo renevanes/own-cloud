@@ -35,7 +35,8 @@ export async function syncDns(cluster: ClusterService) {
       }
     } catch (e) {
       ok = false;
-      cluster.event("dns", `DNS bij ${d.name} bijwerken mislukt: ${(e as Error).message}`, "warn");
+      // Elke minuut een nieuwe poging, maar niet elke minuut een regel erbij.
+      if (cluster.due(`dnsFout:${d.name}`, 3600e3)) cluster.event("dns", `DNS bij ${d.name} bijwerken mislukt: ${(e as Error).message}`, "warn");
     }
   }
   await zetMailnamen(cluster.cfg.dns.filter((c) => !c.alleenAdressen).map(makeDns), domain()!, ips).catch((e) => console.error("DNS voor mailprogramma's:", (e as Error).message));

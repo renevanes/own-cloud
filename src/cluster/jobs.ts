@@ -1,12 +1,15 @@
 import crypto from "node:crypto";
 import { alleenDaar, WACHT } from "./alleendaar.js";
 import { sealJson } from "./crypto.js";
+import { kanNietSlapen, wakker, wegschrijven } from "./slapen.js";
+import { startOpslag, wisStart } from "./startopslag.js";
 import { lastSeq } from "./changelog.js";
 import { storedUpTo } from "./backup.js";
 import { backuptestStap, lopendeTest } from "./backuptest.js";
 import { imageUrls, userData } from "./cloudinit.js";
 import { isNotLeader } from "./fence.js";
 import type { Placement } from "./config.js";
+import { opvolger } from "./opvolger.js";
 import { place, role } from "./places.js";
 import { magVervangen } from "../onderhoud/ingreep.js";
 import { leesKeuzes, toegestaan } from "./aanbiederkeuze.js";
@@ -102,6 +105,7 @@ function finish(svc: ClusterService, job: Job, status: "done" | "failed", error:
   svc.db!.prepare("UPDATE cluster_jobs SET status = ?, error = ?, state = COALESCE(?, state), updated = ? WHERE id = ?").run(status, error, state ?? null, Date.now(), job.id);
   const duur = minuten(Date.now() - job.created), klaar = duur >= 2 ? `${TITEL[job.type]}: klaar, na ${duur} minuten` : `${TITEL[job.type]}: klaar`;
   svc.event("job", status === "done" ? klaar : `${TITEL[job.type]}: mislukt. ${error}`, status === "done" ? "info" : "error", { id: job.id });
+  if (job.type === "sleep" && status === "failed" && svc.getSetting("cluster_mode") === "sleeping") void wakker(svc).catch((e) => { if (!isNotLeader(e)) console.error("wakker worden:", (e as Error).message); });
 }
 
 function node(svc: ClusterService, id: string) {
@@ -170,7 +174,7 @@ const STEPS: Record<JobType, Step> = {
     if (!n) return { fail: "node verdwenen uit register" };
 
     if (s.step === "create") {
-      const store = svc.stores.find((x) => x.purpose === "replica") ?? svc.stores[0];
+      const store = await startOpslag(svc.stores, n.id, svc.opslagStil);
       const key = `bootstrap/${n.id}.enc`;
       const prov = svc.provider(p.provider);
       const info = await prov.create({
@@ -187,7 +191,13 @@ const STEPS: Record<JobType, Step> = {
     }
 
     if (s.step === "bootstrap") {
-      const store = svc.stores.find((x) => x.name === s.storeName)!;
+      const store = svc.stores.find((x) => x.name === s.storeName);
+      if (!store) {
+        // De opslag is intussen losgekoppeld: deze server kan nergens zijn instellingen ophalen.
+        if (n.server_id) await svc.provider(n.provider).destroy(n.server_id);
+        updateNode(svc, n.id, { status: "failed", last_error: "opslag losgekoppeld" });
+        return { fail: "de opslag waar hij van zou starten is intussen losgekoppeld" };
+      }
       const conf = svc.nodeConfig({ id: n.id, kind: n.kind, provider: n.provider, clusterUrl: n.cluster_url!, apiUrl: n.api_url ?? undefined, ipv4: n.ipv4 ?? undefined, ipv6: n.ipv6 ?? undefined }, s.token);
       (conf as { selfInfo?: unknown }).selfInfo = { provider: n.provider, region: n.region, size: n.size, serverId: n.server_id, country: n.country };
       await store.put(`bootstrap/${n.id}.enc`, sealJson(svc.bootstrapKey(s.token), conf, "bootstrap"));
@@ -214,11 +224,13 @@ const STEPS: Record<JobType, Step> = {
     if (!n || n.status === "removed") return { done: true };
     if (!s.step) {
       if (n.id === svc.self.id) {
-        const target = svc.nodes("status = 'ready' AND kind = 'data'").find((x) => x.id !== svc.self.id);
+        const target = opvolger(svc), keer = (s.keer ?? 0) + 1;
         if (!target) return { fail: "kan de enige data-node niet verwijderen" };
+        if (keer > 5) return { fail: `${place(target)} nam de leiding niet over; er is niets veranderd` };
         svc.event("transfer", `Leiderschap naar ${target.id} (voor verwijderen van ${n.id})`);
-        await svc.raft.transferTo(target.id);
-        return; // nieuwe leider gaat verder met deze job
+        // Gelukt: de nieuwe leider gaat verder met deze job. Niet gelukt: later opnieuw, maar niet eindeloos.
+        if (await svc.raft.transferTo(target.id) || !svc.raft.isLeader()) return;
+        return { state: { ...s, keer } };
       }
       if (s.wacht && !svc.due(`alleendaar:${n.id}`, process.env.CLUSTER_FAST === "1" ? 1000 : 15_000)) return;
       const nog = await alleenDaar(svc, n);
@@ -230,13 +242,14 @@ const STEPS: Record<JobType, Step> = {
       return { state: { step: "destroy" } };
     }
     if (s.step === "destroy") {
+      if (svc.raft.wisselt) return; // eerst weten genoeg servers dat hij niet meer meebeslist
       if (n.server_id && n.provider !== "manual") {
         // Een stille server kan nog iets hebben wat nergens anders staat: zijn schijf blijft bewaard (onderhoud/ingreep.ts).
         const prov = svc.provider(n.provider);
         if (p.bewaar && prov.destroyKeepDisk) await prov.destroyKeepDisk(n.server_id, oudeSchijf(svc.cfg.cluster)); else await prov.destroy(n.server_id);
       }
       updateNode(svc, n.id, { status: "removed" });
-      for (const st of svc.stores.filter((x) => x.purpose === "replica")) await st.delete(`bootstrap/${n.id}.enc`).catch((e) => console.error(`startgegevens weghalen (${st.name}):`, (e as Error).message));
+      await wisStart(svc.stores, n.id);
       svc.event("node", `Server ${place(n)} is opgeheven`);
       svc.manifestDirty = true;
       return { done: true };
@@ -275,6 +288,8 @@ const STEPS: Record<JobType, Step> = {
   async sleep(svc, _p, s, job) {
     const db = svc.db!;
     if (!s.step) {
+      const niet = kanNietSlapen(svc);
+      if (niet) return { fail: niet };
       db.prepare("INSERT INTO settings (key, value) VALUES ('cluster_mode', 'sleeping') ON CONFLICT(key) DO UPDATE SET value = 'sleeping'").run();
       svc.event("sleep", "Je cloud gaat slapen: alles wordt weggeschreven en gecontroleerd");
       return { state: { step: "flush" } };
@@ -286,11 +301,11 @@ const STEPS: Record<JobType, Step> = {
       }
       await svc.uploadSegments();
       await svc.uploadBlobs(100);
-      const seq = lastSeq(db);
-      const behind = svc.stores.filter((x) => (svc.storeProgress.get(x.name) ?? 0) < seq);
-      if (behind.length || svc.blobQueueLength()) return;
-      for (const n of svc.nodes("status = 'ready' AND kind = 'data'")) if (n.id !== svc.self.id && await alleenDaar(svc, n)) return;
-      return { state: { ...s, step: "verify" } };
+      let elders = 0;
+      for (const n of svc.nodes("status = 'ready' AND kind = 'data'")) if (n.id !== svc.self.id) elders += await alleenDaar(svc, n);
+      const r = wegschrijven(svc, s, elders);
+      if ("klaar" in r) return { state: { ...s, step: "verify" } };
+      return "fail" in r ? r : { state: { ...s, ...r.state } };
     }
     if (s.step === "verify") {
       const seq = lastSeq(db);
@@ -306,6 +321,7 @@ const STEPS: Record<JobType, Step> = {
         db.prepare("UPDATE nodes SET status = 'removing', updated = ? WHERE id != ? AND status IN ('provisioning','syncing','ready')").run(Date.now(), svc.self.id);
         return { state: { ...s, marked: true, others: others.map((o) => o.id) } };
       }
+      if (svc.raft.wisselt) return;
       for (const id of s.others as string[]) {
         const n = node(svc, id);
         if (!n || n.status === "removed") continue;
