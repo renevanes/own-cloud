@@ -17,6 +17,7 @@ import { request } from "../../verkeer.js";
 import { signGet } from "../transport.js";
 import { pipeline } from "node:stream/promises";
 import { eersteGrens, verlopen } from "../../prullenbak.js";
+import { plekkenIn } from "../verwijzingen.js";
 import type { ClusterService } from "../service.js";
 
 const SHA_IN_NAME = /(?:^|\/)([0-9a-f]{64})(?:\.[a-z0-9]+)?$/;
@@ -114,11 +115,7 @@ export function verdeel(cluster: ClusterService) {
 }
 
 /** Waar bestanden genoemd worden: tabel en kolom. */
-export function blobPlekken(cluster: ClusterService): [string, string][] {
-  const wacht = cluster.db!.prepare("SELECT 1 FROM sqlite_master WHERE type='table' AND name='mail_wacht'").get(); // een oudere leider of back-up heeft die nog niet
-  return [["messages", "raw_path"], ["attachments", "path"], ["photos", "path"], ["photos", "thumb_path"], ["mail_outbox", "raw_path"], ...(wacht ? [["mail_wacht", "raw_path"] as [string, string]] : []),
-    ["import_chunks", "path"], ["kluis_delen", "path"], ["appbackup_delen", "path"], ["file_versions", "path"], ["files", "path"]];
-}
+export const blobPlekken = (cluster: ClusterService) => plekkenIn(cluster.db!).map((p): [string, string] => [p.tabel, p.kolom]);
 
 /** Alle bestanden waar de database naar verwijst. In stukken: alles in één vraag zette een cloud met veel mail seconden stil. */
 export async function referencedBlobs(cluster: ClusterService): Promise<string[]> {

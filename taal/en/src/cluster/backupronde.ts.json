@@ -1,0 +1,10 @@
+{
+ "Een deel van je back-up nakijken lukte nog niet bij": "Checking a part of your backup did not work yet at",
+ ". Opnieuw neergezet omdat ze stuk of weg waren: {0} bestanden": ". Stored again because they were damaged or missing: {0} files",
+ "Een deel van je back-up nagekeken: er is iets stuk of weg bij": "Part of your backup checked: something is damaged or missing at",
+ "Back-up vergeleken: je cloud is nog leeg, dus er viel niets te testen": "Backup compared: your cloud is still empty, so there was nothing to test",
+ "Back-up vergeleken, maar nog niet compleet bij": "Backup compared, but not complete yet at",
+ "Een deel van je back-up nagekeken: alles is heel": "Part of your backup checked: everything is intact",
+ "Back-up vergeleken: er klopt iets niet bij": "Backup compared: something is wrong at",
+ "Back-up vergeleken: alles staat op elke opslagplaats": "Backup compared: everything is in every storage location"
+}

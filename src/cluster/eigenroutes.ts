@@ -11,6 +11,7 @@ import { checkRateLimit } from "../security/rateLimit.js";
 import { vertaalBericht } from "../taal/berichten.js";
 import { taalVoor } from "../taal/gebruiker.js";
 import { OWNER_ID } from "../users.js";
+import { ritme } from "./backupdoelen.js";
 import { composeVan, updatePrefix } from "./cloudinit.js";
 import { sealJson } from "./crypto.js";
 import { eigenOpslag, haalWeg, MAP, beginOpslag, leesOpslag, OPSLAG_STAND, opslagBijCode, opslagFase, opslagScript, standVan, stopOpslag, zetOpslag } from "./eigenopslag.js";
@@ -45,7 +46,7 @@ export function eigenServerRoutes(app: FastifyInstance, kern: () => ClusterServi
     const hoofd = svc.getSetting(HOOFD) ?? svc.raft.status().leaderId, vol = gebruikt(), o = leesOpslag(svc), of = o && opslagFase(o, Date.now());
     const opslag = await Promise.all(eigenOpslag(svc).map(async (c) => ({ c, r: await standVan(svc, c) })));
     return {
-      enabled: !!svc.cfg.masterKey, regels: { tekst: uitvalNaam(), backupUren: svc.policy().snapshotEveryHours, proefDagen: svc.policy().drillEveryDays }, eisen: eisen(vol, svc.cfg.clusterPort), gebruikt: vol, adresVanzelf: svc.cfg.dns.length > 0,
+      enabled: !!svc.cfg.masterKey, regels: { tekst: uitvalNaam(), backupUren: svc.policy().snapshotEveryHours, proefDagen: ritme(svc, "terug") }, eisen: eisen(vol, svc.cfg.clusterPort), gebruikt: vol, adresVanzelf: svc.cfg.dns.length > 0,
       servers: svc.nodes("status IN ('syncing','ready')").filter((x) => x.provider === "manual").map((x) => ({ id: x.id, eigennaam: x.region ?? "", land: x.country, adres: x.ipv4, rol: x.kind === "witness" ? "getuige" : x.id === hoofd ? "hoofd" : "reserve", status: x.status, apparaat: apparaatVan(svc, x.id) })),
       opslagEis: opslagEis(inBackup(svc)), opslagMap: MAP,
       opslag: opslag.map(({ c, r }) => ({ id: c.name, eigennaam: c.eigen, land: c.country ?? null, werkt: !!r, vrij: r?.vrij ?? null, versie: r?.versie ?? null, dagen: r?.dagen ?? null })),

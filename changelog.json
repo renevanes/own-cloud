@@ -1,5 +1,24 @@
 [
   {
+    "version": "1.278",
+    "date": "2026-12-28",
+    "changes": [
+      "Je back-up wordt nu op vier manieren getest: is alles er, is alles nog heel, krijg je je cloud terug, en kan dat ook zonder je eigen servers. Bij Back-uptests zie je per vraag wanneer dat voor het laatst bewezen is, en kies je zelf hoe vaak",
+      "Je cloud kijkt nu elke dag na of alles op elke opslagplaats staat, en haalt elke dag een deel op om te zien of het nog heel is. Mist er iets of is er iets stuk, dan zet hij het meteen opnieuw neer",
+      "De volledige proef gaat elke maand om de beurt langs je opslagplaatsen. Een nieuwe opslagplaats komt meteen aan de beurt",
+      "Een opslagplaats weghalen kan pas als je cloud bewezen terug te halen is uit een die blijft",
+      "Een update hoeft nooit te wachten op een back-uptest",
+      "Je cloud reageert beter terwijl hij een volledige back-up maakt of test: een groot bestand houdt de schijf niet meer tellen lang bezet."
+    ]
+  },
+  {
+    "version": "1.277",
+    "date": "2026-12-28",
+    "changes": [
+      "Reageert je cloud een paar tellen niet, dan staat voortaan in het logboek waardoor dat kwam."
+    ]
+  },
+  {
     "version": "1.276",
     "date": "2026-12-28",
     "changes": [

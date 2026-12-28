@@ -6,10 +6,9 @@
  * de database wordt wel opnieuw teruggehaald, en wat er intussen bij kwam wordt gewoon nagekeken. Neemt een andere server het over, dan
  * begint die zelf: hij heeft dit bestand niet.
  */
-import crypto from "node:crypto";
 import fs from "node:fs";
 import path from "node:path";
-import type { StoreConfig } from "./stores.js";
+import { kenmerk, type StoreConfig } from "./stores.js";
 
 /** Ouder dan een etmaal telt niet meer mee: in die tijd kan er in de opslag iets misgegaan zijn. */
 const GELDIG_MS = 24 * 3600_000;
@@ -17,9 +16,7 @@ const GELDIG_MS = 24 * 3600_000;
 const PER_KEER = 200;
 
 const map = (dataDir: string) => path.join(dataDir, "backuptest");
-/** Een andere plek met dezelfde naam is een andere opslag. */
-const plek = ({ name, endpoint, bucket, prefix, dir }: StoreConfig) => crypto.createHash("sha256").update(JSON.stringify([name, endpoint, bucket, prefix, dir])).digest("hex").slice(0, 16);
-export const tussenstandVan = (dataDir: string, opdracht: string, opslag: StoreConfig) => path.join(map(dataDir), `${opdracht}-${plek(opslag)}.txt`);
+export const tussenstandVan = (dataDir: string, opdracht: string, opslag: StoreConfig) => path.join(map(dataDir), `${opdracht}-${kenmerk(opslag)}.txt`);
 /** Weg met wat van een andere opdracht is, of zonder `opdracht` met alles. */
 export function ruimTussenstand(dataDir: string, opdracht?: string) {
   let namen: string[] = []; try { namen = fs.readdirSync(map(dataDir)); } catch { /* nog nooit getest */ }

@@ -88,7 +88,9 @@ export async function haalWeg(svc: ClusterService, naam: string) {
   if (!s) throw fout(404, "Deze back-up is er niet meer.");
   if (svc.cfg.stores.length < 2) throw fout(409, "Dit is je enige back-up. Koppel eerst een andere.");
   const over = eenBackup(svc) || svc.cfg.stores.length === 2 ? 1 : 2;
-  if (!(await svc.unlinkStore(naam, over)).ok) throw fout(409, "Dit kan nog niet: niet alles staat al in je andere back-ups. Probeer het later opnieuw.");
+  const los = await svc.unlinkStore(naam, over);
+  if (los.test) throw fout(409, "Je cloud test eerst of alles terug te halen is uit een back-up die blijft. Kijk bij Back-uptests hoe ver hij is, en probeer het daarna opnieuw.");
+  if (!los.ok) throw fout(409, "Dit kan nog niet: niet alles staat al in je andere back-ups. Probeer het later opnieuw.");
   const l = leesOpslag(svc);
   if (l?.gekoppeld && l.adres && configVan(l).name === naam) zetOpslag(svc, null);
 }

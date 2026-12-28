@@ -20,7 +20,7 @@ const winkel = (name: string) => new S3Store({ name, type: "s3", purpose: "backu
 const een = winkel("een"), twee = winkel("twee"); for (const s of [een, twee]) await s.createBucket(false);
 let leidt = true;
 const svc: any = {
-  db, keys, dataDir: path.join(tmp, "server"), stores: [een, twee], storeProgress: new Map(), raft: { isLeader: () => leidt },
+  db, keys, dataDir: path.join(tmp, "server"), stores: [een, twee], storeProgress: new Map(), raft: { isLeader: () => leidt }, nodes: () => [], getSetting: () => undefined,
   event: (kind: string, message: string, level: string, data: unknown) => db.prepare("INSERT INTO cluster_events (ts, level, kind, message, data) VALUES (?, ?, ?, ?, ?)").run(Date.now(), level, kind, message, JSON.stringify(data)),
 };
 after(async () => { clearInterval(sturen); db.close(); await s3.close(); fs.rmSync(tmp, { recursive: true, force: true }); });
@@ -76,7 +76,7 @@ test("onderweg: welke opslag, hoe ver, en na een herstart verder", async () => {
     const dicht = await encryptBuffer(keys.blobs, raw); for (const s of svc.stores) await s.put(`blobs/${rel}`, dicht);
   }
   await back(); const id = vraag(); let klaar = 0;
-  assert.deepEqual(testStand(svc), { sinds: testStand(svc)!.sinds, klaar: [], nu: null });
+  assert.deepEqual(testStand(svc), { stores: ["een", "twee"], sinds: testStand(svc)!.sinds, klaar: [], nu: null });
   s3.st.traag = (m, _b, key) => (m === "GET" && key.startsWith("blobs/") ? new Promise((r) => { klaar++; setTimeout(r, 100); }) : null);
   const nu = () => testStand(svc)?.nu;
   ronde(id); await waitFor("hij telt mee", () => (nu()?.gedaan ?? 0) > 210, 20_000, 20); // elke 200 bestanden bewaart hij wat al goed is

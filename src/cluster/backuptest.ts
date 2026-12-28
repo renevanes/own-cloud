@@ -16,16 +16,19 @@ import path from "node:path";
 import type Database from "better-sqlite3";
 import { noteer } from "../centraallog/vang.js";
 import { adem, zwaar } from "../druk.js";
+import { rustigWeg } from "../schijfbeurten.js";
 import { testApart, type Gelezen, type Voortgang } from "./backuptestdraad.js";
 import { ruimTussenstand, tussenstandVan } from "./backuptesttussenstand.js";
 import { lastSeq } from "./changelog.js";
 import { isNotLeader } from "./fence.js";
+import { toen, type Toen } from "./backupdoelen.js";
 import type { BlobProof } from "./recovery.js";
 import type { ClusterService } from "./service.js";
-import type { ObjectStore } from "./stores.js";
+import { kenmerk, type ObjectStore } from "./stores.js";
 import { heeftInhoud, NIVEAU, plekLeeg, type Inhoud, type Oordeel } from "./testuitslag.js";
 
-export interface PlekProef { store: string; ok: boolean; /** Er kwam niets terug, en er was ook niets. */ leeg?: boolean; detail: string; seq?: number; lastTs?: number | null; durationMs: number; blobs?: BlobProof; inhoud?: Inhoud }
+export interface PlekProef { store: string; ok: boolean; /** Er kwam niets terug, en er was ook niets. */ leeg?: boolean; detail: string; seq?: number; lastTs?: number | null; durationMs: number; blobs?: BlobProof; inhoud?: Inhoud;
+  /** Waar deze opslag echt is, en hoe je cloud eruitzag toen deze test klaar was: na een update hoort de uitslag bij de nieuwe versie. */ kenmerk?: string; toen?: Toen }
 /** De opslag die nu aan de beurt is. `keer`: zo vaak begon hij eraan; na een herstart gaat hij verder of begint hij opnieuw (`eerder`). Zonder `van` haalt hij de database nog terug. */
 export interface Bezig extends Partial<Voortgang> { store: string; begin: number; keer: number }
 interface Stand { results?: PlekProef[]; nu?: Bezig }
@@ -35,7 +38,7 @@ type Uitkomst = { state?: Record<string, unknown>; done?: boolean; fail?: string
 const BEWAAR_MS = 60_000;
 /** Zo lang wacht de test hooguit tot wat er al in je cloud staat ook in deze opslag staat. */
 const BIJ_MS = 60_000;
-/** De leiding is weg: geen uitslag, de volgende leider test deze opslag opnieuw. */
+/** De leiding is weg of er begint een update: geen uitslag, daarna gaat deze opslag verder. */
 class Afgebroken extends Error {}
 
 /** Er loopt hier een test van één opslag; null als hij nog moet wachten (druk.ts). */
@@ -45,29 +48,41 @@ const lees = (tekst: string | null | undefined): Stand => { try { return (JSON.p
 
 /** De back-uptest die loopt of wacht. */
 export const lopendeTest = (db: Database.Database) => db.prepare("SELECT id FROM cluster_jobs WHERE type = 'drill' AND status IN ('pending','running') ORDER BY created LIMIT 1").pluck().get() as string | undefined;
+/** Een test die al loopt of wacht en al deze opslagplaatsen nakijkt; zonder `stores` moet hij ze allemaal doen. */
+export const zelfdeTest = (db: Database.Database, stores?: string[]) => (db.prepare("SELECT id, params FROM cluster_jobs WHERE type = 'drill' AND status IN ('pending','running') ORDER BY created").all() as { id: string; params: string | null }[])
+  .find((j) => { const van = JSON.parse(j.params ?? "{}").stores as string[] | undefined; return !van || !!stores?.every((s) => van.includes(s)); })?.id;
 /** Hoe ver de back-uptest is die nu loopt of wacht; null als er geen is. */
-export function testStand(svc: ClusterService): { sinds: number; klaar: PlekProef[]; nu: Bezig | null } | null {
-  const job = svc.db!.prepare("SELECT created, state FROM cluster_jobs WHERE type = 'drill' AND status IN ('pending','running') ORDER BY created LIMIT 1").get() as { created: number; state: string | null } | undefined;
+export function testStand(svc: ClusterService): { sinds: number; klaar: PlekProef[]; nu: Bezig | null; /** Welke opslagplaatsen deze test nakijkt. */ stores: string[] } | null {
+  const job = svc.db!.prepare("SELECT created, state, params FROM cluster_jobs WHERE type = 'drill' AND status IN ('pending','running') ORDER BY created LIMIT 1").get() as { created: number; state: string | null; params: string | null } | undefined;
   if (!job) return null;
-  const s = lees(job.state);
-  return { sinds: job.created, klaar: s.results ?? [], nu: bezig.get(svc) ?? s.nu ?? null };
+  const s = lees(job.state), { stores } = (lees(job.params) as { stores?: string[] });
+  return { stores: svc.stores.map((x) => x.name).filter((n) => !stores || stores.includes(n)), sinds: job.created, klaar: s.results ?? [], nu: bezig.get(svc) ?? s.nu ?? null };
 }
 
-/** `vers` in de opdracht: deze test moet na de aanvraag begonnen zijn, de uitslag van een andere telt niet (profiel.ts haalt daarna iets weg). */
-export function backuptestStap(svc: ClusterService, params: { vers?: boolean }, job: { id: string; created: number }): Uitkomst {
+/** Een update gaat voor. De test wacht erop, en de update nooit op de test. */
+const update = (db: Database.Database) => !!db.prepare("SELECT 1 FROM cluster_jobs WHERE type = 'update' AND status IN ('pending','running')").get();
+
+/**
+ * `vers` in de opdracht: deze test moet na de aanvraag begonnen zijn, de uitslag van een andere telt niet (profiel.ts haalt daarna iets weg).
+ * `stores`: alleen deze opslagplaatsen; anders allemaal. De vaste ronde (backupronde.ts) neemt er één per keer.
+ */
+export function backuptestStap(svc: ClusterService, params: { vers?: boolean; stores?: string[] }, job: { id: string; created: number }): Uitkomst {
   if (bezig.has(svc)) return;
-  const db = svc.db!;
+  const db = svc.db!, wil = svc.stores.filter((s) => !params.stores || params.stores.includes(s.name));
+  if (params.stores && !wil.length) return { done: true }; // intussen losgekoppeld
   if (!params.vers) {
     // Is er na deze aanvraag al een test afgerond, dan is dit dezelfde vraag nog een keer.
     const al = db.prepare("SELECT level, data FROM cluster_events WHERE kind = 'drill' AND ts >= ? ORDER BY id DESC LIMIT 1").get(job.created) as { level: string; data: string | null } | undefined;
-    if (al) return rond(al.level !== "error", (JSON.parse(al.data ?? "[]") as PlekProef[]) ?? []);
+    const had = (JSON.parse(al?.data ?? "[]") as PlekProef[]) ?? [];
+    if (al && wil.every((s) => had.some((r) => r.store === s.name))) return rond(al.level !== "error", had);
   }
+  if (update(db)) return;
   // Eén test tegelijk, helemaal tot het eind: anders beginnen er twee om en om bij dezelfde opslag.
   const eerst = db.prepare("SELECT id FROM cluster_jobs WHERE type = 'drill' AND status = 'running' ORDER BY created, id LIMIT 1").pluck().get();
   if (eerst && eerst !== job.id) return;
   // Rechtstreeks uit de database: de opdracht die we kregen kan ouder zijn dan de laatste uitslag.
   const { results: alle = [], nu: vorige } = lees(db.prepare("SELECT state FROM cluster_jobs WHERE id = ?").pluck().get(job.id) as string | undefined);
-  const results = alle.filter((r) => svc.stores.some((s) => s.name === r.store)), st = svc.stores.find((s) => !results.some((r) => r.store === s.name));
+  const results = alle.filter((r) => wil.some((s) => s.name === r.store)), st = wil.find((s) => !results.some((r) => r.store === s.name));
   if (st) {
     bezig.set(svc, null);
     const bewaar = (s: Stand) => db.prepare("UPDATE cluster_jobs SET state = ?, updated = ? WHERE id = ? AND status IN ('pending','running')").run(JSON.stringify(s), Date.now(), job.id);
@@ -83,7 +98,7 @@ export function backuptestStap(svc: ClusterService, params: { vers?: boolean }, 
         try { bewaar({ results, nu }); } catch (e) { if (!isNotLeader(e)) console.error("back-uptest:", (e as Error).message); } // de test zelf merkt het bij het volgende bestand
       });
     })
-      .then((r) => { if (r) bewaar({ results: [...results, r] }); })
+      .then((r) => { if (r) bewaar({ results: [...results, { ...r, kenmerk: kenmerk(st.config), toen: toen(svc) }] }); })
       .catch((e) => { if (!(e instanceof Afgebroken) && !isNotLeader(e)) console.error("back-uptest:", (e as Error).message); })
       .finally(() => bezig.delete(svc));
     return { state: { results, ...(vorige ? { nu: vorige } : {}) } };
@@ -104,7 +119,7 @@ const verslag = (naam: string, { blobs, eerder, duur }: Gelezen) => `Back-uptest
   + `${blobs.total} bestanden nakijken (${(blobs.bytes / 1e9).toFixed(1)} GB): ${duurde(duur.bestanden)}, waarvan ${duurde(duur.gewacht)} wachten op ander werk. Al nagekeken vóór een herstart: ${eerder}`;
 
 async function testOpslag(svc: ClusterService, st: ObjectStore, opdracht: string, ver: (v: Voortgang) => void): Promise<PlekProef> {
-  const stop = () => !svc.raft.isLeader(), t0 = Date.now(), gevuld = heeftInhoud(svc.db!), stand = lastSeq(svc.db!);
+  const stop = () => !svc.raft.isLeader() || update(svc.db!), t0 = Date.now(), gevuld = heeftInhoud(svc.db!), stand = lastSeq(svc.db!);
   // Wat er nu staat, hoort er straks uit te komen. Is dat net opgeslagen, dan is het nog onderweg.
   while (gevuld && !stop() && (svc.storeProgress.get(st.name) ?? 0) < stand && Date.now() - t0 < BIJ_MS) await new Promise((r) => setTimeout(r, 250));
   // Vooraf: intussen gaan er gewoon nieuwe wijzigingen naar deze opslag.
@@ -121,5 +136,5 @@ async function testOpslag(svc: ClusterService, st: ObjectStore, opdracht: string
   } catch (e) {
     if (e instanceof Afgebroken || stop()) throw new Afgebroken();
     return { store: st.name, ok: false, detail: (e as Error).message, durationMs: Date.now() - t0 };
-  } finally { fs.rmSync(tmp, { recursive: true, force: true }); }
+  } finally { await rustigWeg(tmp); }
 }
