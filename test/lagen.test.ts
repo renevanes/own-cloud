@@ -102,9 +102,10 @@ test("op een echte server: van de schijf, goedkoper bewaard, en weer terug bij o
   const tweede = crypto.randomBytes(2 * MB), b = await stuur("nieuw.bin", tweede), klein = await stuur("klein.bin", crypto.randomBytes(200 * 1024));
   await waitFor("nieuw in het archief", () => obj("kopie", b.rel)?.klasse === "GLACIER" && obj("werk", b.rel));
   const oud = nu - 40 * DAG;
-  for (const rel of [a.rel, klein.rel]) { fs.utimesSync(path.join(data, rel), oud / 1000, oud / 1000); await waitFor("er", () => obj("werk", rel)); obj("werk", rel)!.at = oud; }
-  await waitFor("van de server", () => !fs.existsSync(path.join(data, a.rel)));
-  await waitFor("goedkoper", () => obj("werk", a.rel)!.klasse === "ONEZONE_IA" && obj("werk", klein.rel)!.klasse === "ONEZONE_IA");
+  // Telkens opnieuw oud maken: leest de server het bestand nog voor de tweede opslag, dan telt het anders als net gebruikt en gebeurt er niets.
+  const maakOud = () => { for (const rel of [a.rel, klein.rel]) { const abs = path.join(data, rel), o = obj("werk", rel); if (fs.existsSync(abs)) fs.utimesSync(abs, oud / 1000, oud / 1000); if (o && !o.klasse) o.at = oud; } return true; };
+  await waitFor("van de server", () => maakOud() && !fs.existsSync(path.join(data, a.rel)));
+  await waitFor("goedkoper", () => maakOud() && obj("werk", a.rel)!.klasse === "ONEZONE_IA" && obj("werk", klein.rel)!.klasse === "ONEZONE_IA");
   assert.ok(fs.existsSync(path.join(data, klein.rel)), "kleine bestanden blijven op de server");
   assert.ok(fs.existsSync(path.join(data, b.rel)), "nieuwe ook");
   assert.equal(obj("werk", b.rel)!.klasse, undefined);
