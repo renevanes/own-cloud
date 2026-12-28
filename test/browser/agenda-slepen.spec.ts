@@ -63,13 +63,17 @@ for (const width of [390, 1280]) test(`de agenda afdrukken (${width})`, async ({
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true); expect(errors).toEqual([]);
 });
 
-test("de regel over problemen schuift de agenda niet weg terwijl je sleept", async ({ page, request }) => {
-  let fail = 0; await page.route("**/api/health", async (route) => { const r = await route.fetch(), j = await r.json(); await route.fulfill({ response: r, json: { ...j, summary: { ...j.summary, fail } } }); });
-  await klaar(page, request, 1280, [{ title: "Tandarts", start: dag(1, 10), end: dag(1, 11) }], false);
-  const balk = page.locator("#healthBanner"), ev = page.locator(".week-ev", { hasText: "Tandarts" }), b = (await ev.boundingBox())!, k = (await page.locator(".week-kolom").first().boundingBox())!, x = b.x + 20, y = b.y + 10;
-  await page.mouse.move(x, y); await page.mouse.down(); await page.mouse.move(x + 8, y + 2, { steps: 3 }); await expect(page.locator(".schim")).toHaveCount(1);
-  fail = 1; const gekeken = page.waitForResponse("**/api/health"); await page.clock.runFor(5 * 60_000); await gekeken; await expect(balk).toBeHidden();
-  await page.mouse.move(x + 2 * k.width, y + 90 / 1440 * k.height, { steps: 6 }); await expect(balk).toBeHidden(); await page.mouse.up();
-  await expect(page.locator("#melding")).toContainText("Tandarts staat nu op donderdag 4 maart om 11:30");
-  await expect(async () => { await page.clock.runFor(1000); await expect(balk).toBeVisible({ timeout: 200 }); }).toPass(); expect(errors).toEqual([]);
+test.describe("met nagebootste gezondheid", () => {
+  test.use({ serviceWorkers: "block" }); // die haalt de gezondheid soms zelf op, en slaat dan het nagebootste antwoord over
+  test("de regel over problemen schuift de agenda niet weg terwijl je sleept", async ({ page, request }) => {
+    let fail = 0; await page.route("**/api/health", async (route) => { const r = await route.fetch(), j = await r.json(); await route.fulfill({ response: r, json: { ...j, summary: { ...j.summary, fail } } }); });
+    const eerste = page.waitForResponse("**/api/health"); await klaar(page, request, 1280, [{ title: "Tandarts", start: dag(1, 10), end: dag(1, 11) }], false);
+    await eerste; // anders loopt die vraag op een drukke machine nog als de volgende begint, en is hij soms onderweg als de proef al klaar is
+    const balk = page.locator("#healthBanner"), ev = page.locator(".week-ev", { hasText: "Tandarts" }), b = (await ev.boundingBox())!, k = (await page.locator(".week-kolom").first().boundingBox())!, x = b.x + 20, y = b.y + 10;
+    await page.mouse.move(x, y); await page.mouse.down(); await page.mouse.move(x + 8, y + 2, { steps: 3 }); await expect(page.locator(".schim")).toHaveCount(1);
+    fail = 1; const gekeken = page.waitForResponse("**/api/health"); await page.clock.runFor(5 * 60_000); await gekeken; await expect(balk).toBeHidden();
+    await page.mouse.move(x + 2 * k.width, y + 90 / 1440 * k.height, { steps: 6 }); await expect(balk).toBeHidden(); await page.mouse.up();
+    await expect(page.locator("#melding")).toContainText("Tandarts staat nu op donderdag 4 maart om 11:30");
+    await expect(async () => { await page.clock.runFor(1000); await expect(balk).toBeVisible({ timeout: 200 }); }).toPass(); expect(errors).toEqual([]);
+  });
 });
