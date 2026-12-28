@@ -111,6 +111,11 @@ async function phoneSection(part: string | RegExp) {
   if (!(await fold.evaluate((d: any) => d.open))) await fold.locator("summary").first().click();
 }
 const flag = (name: string) => page.locator(`#phoneApp [data-flag=${name}]`);
+/** Een schakelaar omzetten tot de app het weet. Het scherm tekent zich opnieuw als er op de telefoon iets veranderde; valt dat net onder de tik, dan telt die niet. */
+const schakel = (name: string, aan: boolean) => until(`${name} ${aan ? "aan" : "uit"}`, async () => {
+  if ((await info())[name].on === aan) return true;
+  if (await flag(name).isChecked() !== aan) await flag(name).click({ force: true });
+}, 30_000);
 /** Een belofte die nooit klaar komt (een webweergave op de achtergrond antwoordt niet) houdt de proef niet op. */
 const within = <T>(p: Promise<T>, ms: number, what: string) => { let t: NodeJS.Timeout; return Promise.race([p, new Promise<never>((_, no) => { t = setTimeout(() => no(new Error(`${what}: geen antwoord binnen ${ms / 1000} s`)), ms); })]).finally(() => clearTimeout(t)); };
 const info = () => within(page.evaluate(() => JSON.parse((window as any).EigenPhone.info())), 15_000, "app");
@@ -790,8 +795,8 @@ await step("Twee clouds: allebei bijgewerkt, elk met zijn eigen gegevens, wissel
 voor(1);
 await step("Koppeling uit: agenda en contacten weg van de telefoon, niet uit de cloud", async () => {
   const before = (await events()).length;
-  await phoneSection("Agenda"); await flag("calendar").click({ force: true });
-  await phoneSection("Contacten"); await flag("contacts").click({ force: true });
+  await phoneSection("Agenda"); await schakel("calendar", false);
+  await phoneSection("Contacten"); await schakel("contacts", false);
   await until("agenda weg", () => !rows("content://com.android.calendar/calendars", "_id:account_name", "account_name='Eigen Cloud'").length);
   await until("contacten weg", () => !rows("content://com.android.contacts/raw_contacts", "_id", "account_type='nl.eigencloud.app' AND deleted=0").length);
   need((await events()).length === before, "er verdween iets uit de cloud");

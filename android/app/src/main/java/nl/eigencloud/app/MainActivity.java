@@ -841,6 +841,18 @@ public final class MainActivity extends Scherm {
             main.post(() -> Foutlogboek.toon(MainActivity.this));
         }
 
+        /** De laatste meldingen uit het foutlogboek van deze telefoon, al opgeschoond, voor "Probleem kopiëren" (web/shared/probleem.js). */
+        @JavascriptInterface
+        public String foutlog() { return trusted() ? Foutlogboek.laatste(MainActivity.this, 2) : ""; }
+
+        /** Een rapport op het klembord. Geeft terug of de app het aanneemt; anders probeert de pagina het zelf. */
+        @JavascriptInterface
+        public boolean kopieer(String tekst) { return trusted() && Klembord.zet(MainActivity.this, tekst); }
+
+        /** Het deelmenu van Android, met een rapport als gewone tekst: naar Claude, een mail of een bericht. */
+        @JavascriptInterface
+        public void deel(String tekst) { if (trusted()) Klembord.deel(MainActivity.this, tekst); }
+
         @JavascriptInterface
         public void checkUpdate() {
             if (!trusted()) return;
@@ -987,12 +999,12 @@ public final class MainActivity extends Scherm {
             main.post(() -> open(null));
         }
 
-        /** Storingsscherm: antwoordt de cloud weer? Antwoord komt als event {type:"bereikbaar", ok, internet}. */
+        /** Storingsscherm: antwoordt de cloud weer? Antwoord komt als event {type:"bereikbaar", ok, internet, waarom, sinds}. */
         @JavascriptInterface
         public void bereikbaar() {
             String cloud = Prefs.cloudUrl(MainActivity.this);
             if (!trusted() || cloud == null) return;
-            new Thread(() -> event(Json.obj("type", "bereikbaar", "ok", Bereikbaar.antwoordt(cloud), "internet", Bereikbaar.internet(MainActivity.this), "dicht", Thuisnetwerk.dicht(MainActivity.this, cloud) ? Thuisnetwerk.GEEN_TOEGANG : null))).start();
+            new Thread(() -> { String waarom = Bereikbaar.waarom(cloud); event(Json.obj("type", "bereikbaar", "ok", waarom == null, "waarom", waarom, "sinds", Bereikbaar.sinds(MainActivity.this), "internet", Bereikbaar.internet(MainActivity.this), "dicht", Thuisnetwerk.dicht(MainActivity.this, cloud) ? Thuisnetwerk.GEEN_TOEGANG : null)); }).start();
         }
 
         /**

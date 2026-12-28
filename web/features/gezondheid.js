@@ -5,6 +5,7 @@
 import { icoon } from "/shared/iconen.js";
 import { tijd } from "/shared/weergave.js";
 import { oneOpen, phoneScreen } from "./fold.js";
+import { melding } from "./melding.js";
 import { wijsAan } from "./wijzen.js";
 
 const GLYPH = { ok: icoon("vink", "klein"), warn: "!", fail: icoon("sluit", "klein"), skip: "–" };
@@ -67,13 +68,14 @@ export function puntKnoppen(lijst, { api, weg = () => {}, klaar }) {
     if (b.dataset.heen) { const i = b.dataset.heen.lastIndexOf("/"); e.stopPropagation(); weg(); wijsAan(bij(HEEN, b.dataset.heen.slice(0, i))[b.dataset.heen.slice(i + 1)]); return; }
     b.disabled = true; b.textContent = "Bezig…";
     try { const r = await api("/api/health/fix", { method: "POST", body: { action: b.dataset.fix } }); b.textContent = "✓"; klaar(r.message); }
-    catch (err) { b.textContent = "Opnieuw"; b.disabled = false; alert(err.message); }
+    catch (err) { b.textContent = "Opnieuw"; b.disabled = false; melding(err.message); }
   };
 }
 
 export function tekenGezondheid({ checks, summary, checkedAt }, { lijst, kop, esc }) {
   const klein = phoneScreen(), mis = checks.filter((c) => c.status === "fail" || c.status === "warn").sort((a, b) => ORDE[a.status] - ORDE[b.status]);
   const wanneer = `gecontroleerd om ${tijd(checkedAt)}`;
+  document.querySelector("#healthKopie").hidden = !mis.length; // om door te geven: probleem.js
   kop.textContent = mis.length ? `${watErIs(summary)} · ${wanneer}` : `Alles in orde · ${wanneer}`;
   const open = (c) => punt(c, esc);
   // Op de telefoon hooguit een paar tegelijk; de rest zit achter één regel die zegt hoeveel het er zijn.

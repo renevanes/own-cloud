@@ -2,11 +2,12 @@
  * Foutlogboek: wanneer de app op je telefoon vastliep, en waar. De app stuurt het zelf (Foutlogboek.java); dezelfde fout
  * staat er één keer, met hoe vaak hij voorkwam. Korte schermen: steeds een paar regels, de technische tekst zit dichtgeklapt.
  */
+import { gebeurd, inWoorden, schermFout } from "/shared/probleem.js";
 import { datumTijd } from "/shared/weergave.js";
 import { melding } from "./melding.js";
 
 const SOORT = { CRASH: "App liep vast", HANGT: "App reageerde niet", DRAAD: "Fout op de achtergrond", SCHERM: "Fout in een scherm" };
-const PER_PAGINA = 5;
+const PER_PAGINA = 5, GEEN_NET = /failed to fetch|networkerror|load failed/i;
 
 /** Fouten in de code van een scherm naar het foutlogboek van de app. Geen verbinding of een geweigerd wachtwoord is geen fout in de code. */
 export function vangSchermfouten() {
@@ -15,14 +16,16 @@ export function vangSchermfouten() {
     const e = ev.reason; if (e?.status === 401) return ev.preventDefault();
     // Je tikte net ergens op en je cloud kon het niet doen: zeg dat, anders lijkt het of de tik niet telde. Wat vanzelf op de achtergrond misgaat komt later weer.
     if (!navigator.userActivation?.isActive) return;
-    if (e?.status) melding(e.message); else if (e instanceof TypeError && /failed to fetch|networkerror|load failed/i.test(e.message)) melding("Geen verbinding met je cloud. Probeer het zo nog eens.");
+    if (e?.status) melding(e.message); else if (e instanceof TypeError && GEEN_NET.test(e.message)) melding(inWoorden(gebeurd[0], "Geen verbinding met je cloud. Probeer het zo nog eens."));
   });
-  const phone = window.EigenPhone;
-  if (typeof phone?.fout !== "function") return;
-  const gehad = new Set();
+  const phone = window.EigenPhone, gehad = new Set();
   const meld = (e) => {
     if (!(e instanceof TypeError || e instanceof ReferenceError || e instanceof RangeError || e instanceof SyntaxError)) return;
-    if (/failed to fetch|networkerror|load failed|dynamically imported/i.test(e.message)) return;
+    if (GEEN_NET.test(e.message) || /dynamically imported/i.test(e.message)) return;
+    const p = schermFout(e);
+    // Je tikte ergens op en er gebeurde niets: zeg dat het misging, met de knop om het door te geven.
+    if (navigator.userActivation?.isActive) melding(inWoorden(p, "Er ging iets mis in dit scherm. Probeer het nog eens."));
+    if (typeof phone?.fout !== "function") return;
     const scherm = (location.hash.match(/^#[a-z]+(?:\/[a-z]+)?/) ?? [""])[0];
     // V8 zet naam en bericht al boven de stapel; "at" ingesprongen, zoals in Java.
     const stapel = String(e.stack ?? "").split("\n").filter((r) => /^\s*at /.test(r)).slice(0, 15).map((r) => `\t${r.trim()}`).join("\n");
@@ -35,12 +38,13 @@ export function vangSchermfouten() {
   window.addEventListener("unhandledrejection", (ev) => meld(ev.reason));
 }
 
-export function createFouten({ api, esc, section }) {
+export function createFouten({ api, esc, section }, delen) {
   const root = section("fouten", "Foutlogboek");
   let data = null, tonen = PER_PAGINA;
 
   const info = () => { try { return JSON.parse(window.EigenPhone?.info?.() ?? "null")?.fouten ?? null; } catch { return null; } };
-  const kopie = (f) => `${SOORT[f.soort] ?? f.soort}, ${f.aantal}×, laatst ${new Date(f.laatst).toISOString()}\nVersie ${f.versie}, ${f.toestel}, Android ${f.android}\n\n${f.tekst}`;
+  /** Zoals probleem.js het wil: de eerste regel zegt wat er was, de rest is de plek in de code. */
+  const probleem = (f) => ({ at: f.laatst, keer: f.aantal, tekst: `${SOORT[f.soort] ?? f.soort}: ${f.titel}`, code: f.tekst, toestel: `versie ${f.versie}, ${f.toestel}, Android ${f.android}` });
 
   function teken(melding = "") {
     const app = info(), fouten = data?.fouten ?? [];
@@ -66,7 +70,7 @@ export function createFouten({ api, esc, section }) {
     if (b.id === "foutenMeer") { tonen += PER_PAGINA; teken(); }
     else if (b.id === "foutenLeeg") { if (confirm("Alle fouten weghalen uit je foutlogboek?")) await doe(() => api("/api/fouten", { method: "DELETE" })); }
     else if (f && "weg" in b.dataset) await doe(() => api(`/api/fouten/${f.id}`, { method: "DELETE" }));
-    else if (f && "kopie" in b.dataset) { try { await navigator.clipboard.writeText(kopie(f)); b.textContent = "Gekopieerd"; } catch { b.textContent = "Kopiëren lukt niet"; } }
+    else if (f && "kopie" in b.dataset) await delen.probleem.kopieer(probleem(f), b);
   });
 
   return {

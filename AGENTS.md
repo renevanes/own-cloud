@@ -158,6 +158,10 @@ en `kern/OVERSTAPPEN.md`.
   telefoon, computer, stille uren en pauze werken dan vanzelf. Stuur zelf geen push en geen mail om iets te melden. Gaat de melding over één ding
   (een mail, een factuur), zet er dan `direct: true` bij: een tik opent dat. Anders opent een tik een venster met uitleg; geef dan `doen` (hooguit drie
   korte stappen) en `knop`, en `nu` als je kunt nagaan of het nog speelt.
+- **Foutmeldingen en "Probleem kopiëren"** (`web/shared/probleem.js`): gaat een vraag aan de cloud mis langs `api()`, dan komt de knop vanzelf naast de zin die je laat zien. Toon dus
+  `err.message` zelf (in een `.form-msg` of met `melding()`), niet in een `alert`. Op een scherm dat een storing toont zonder foutmelding: een knop met `data-probleem`. Wat nieuw is en geheim of
+  privé kan zijn, haal je eruit in `web/shared/schoon.js`. **Krijg je zo'n rapport geplakt**, begin dan bij "Wat er in de cloud misging": daar staat de fout met de plek in de code
+  (`src/problemen.ts`). Het kenmerk (EC-…) staat ook in het logboek van de server; buiten die cloud is er niets mee op te zoeken.
 - **Meer mensen in een cloud**: rollen, groepen, gasten, logboek en soort gebruik staan vast in FUNDAMENT.md. Gebruik die, maak geen eigen versie.
 - **Rollende updates.** Servers met verschillende versies draaien tegelijk: nieuwe instellingen moeten oude servers
   kunnen negeren, nieuwe tabellen volgen de migratieregels (RELEASE-1.17.md).

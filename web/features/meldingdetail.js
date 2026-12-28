@@ -25,6 +25,7 @@ export function createMeldingDetail({ api, esc, wanneer, icoonVan, naar, stelIn 
       ${d.tekst && !punten.length ? `<p class="md-tekst">${esc(d.tekst)}</p>` : ""}
       ${nu ? `<p class="md-nu ${klaar ? "klaar" : ""}">${icoon(klaar ? "vink" : "let-op", "klein")}<span>${esc(nu.tekst)}</span></p>` : ""}
       ${punten.length ? `<ul class="gezond-nu">${punten.map((c) => punt(c, esc)).join("")}</ul>` : ""}
+      ${punten.length ? `<div class="row-actions"><button type="button" class="ghost" data-probleem>Problemen kopiëren</button></div>` : ""}
       ${punten.length ? "" : `<h4>Wat kun je doen?</h4>${doen.length > 1 ? `<ol class="md-doen">${doen.map((x) => `<li>${esc(x)}</li>`).join("")}</ol>` : `<p>${esc(doen[0] ?? "") || (klaar ? "Je hoeft niets meer te doen." : "Je hoeft niets te doen.")}</p>`}`}
       <h4>Waar komt dit vandaan?</h4><p><b>${esc(d.naam)}</b><br>${esc(d.uitleg)}</p>
       ${d.eerder ? `<p class="muted">${d.eerder.aantal === 1 ? `Je kreeg dit al eens eerder: ${wanneer(d.eerder.laatst)}` : `Je kreeg dit al ${d.eerder.aantal} keer eerder, het laatst: ${wanneer(d.eerder.laatst)}`}</p>` : ""}
