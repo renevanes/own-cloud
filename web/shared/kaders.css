@@ -1,4 +1,5 @@
 /* Tekst en knoppen blijven binnen hun kader, ook met een lange naam, een groot getal of in een andere taal (test/browser/kaders.spec.ts). */
+:where(main, dialog) :where(a[href], button, summary) { min-height: 24px; } /* minstens zo hoog, anders raak je hem met je vinger niet */
 .node { grid-template-columns: minmax(0, 1fr); overflow-wrap: anywhere; }
 .node .acts { flex-wrap: wrap; }
 .settings-sec h3 { overflow-wrap: anywhere; } /* de naam van een account is vaak een mailadres */

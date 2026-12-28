@@ -24,7 +24,7 @@ function maakUitschrijven({ root, api, esc, melding, delen }) {
   function model() {
     if (!st.kan) return `<section class="ps-kaart"><p>Uitschrijven werkt niet op dit soort server.</p></section>`;
     if (st.stand === "ophalen") return `<section class="ps-kaart"><p role="status">Je cloud haalt het spraakmodel op, ${Math.floor((st.deel ?? 0) * 100)}%.</p></section>`;
-    if (st.stand === "fout") return `<section class="ps-kaart"><p class="error">${esc(st.fout)}</p></section>`;
+    if (st.stand === "fout") return `<section class="ps-kaart"><p class="error" role="alert">${esc(st.fout)}</p></section>`;
     const m = st.modellen.find((x) => x.id === st.aanrader);
     return `<section class="ps-kaart"><p>${st.eigenaar ? m ? `Je cloud haalt eerst één keer een spraakmodel op (${bytes(m.grootte)}). Daarna gaat er geen geluid of tekst naar buiten.` : "Deze server heeft hier te weinig geheugen voor." : "De eigenaar van deze cloud kan dit aanzetten."}</p>${st.eigenaar && m ? `<div class="row-actions">${b.knop({ doe: "zetaan", icoon: "ophalen", tekst: "Spraakmodel ophalen", vol: true })}</div>` : ""}</section>`;
   }

@@ -91,7 +91,7 @@ function maak({ api, esc, section }, delen) {
     } catch (err) { melding(err.message); await laad(); }
   });
   async function laad() {
-    try { d = await api("/api/onderhoud"); teken(); } catch (err) { root.innerHTML = `<h2>Onderhoud</h2><p class="error">${esc(err.message)}</p>`; }
+    try { d = await api("/api/onderhoud"); teken(); } catch (err) { root.innerHTML = `<h2>Onderhoud</h2><p class="error" role="alert">${esc(err.message)}</p>`; }
   }
   return { show: laad };
 }

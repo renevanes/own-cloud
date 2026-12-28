@@ -61,7 +61,7 @@ export function createVeiligheid({ api, esc, section }) {
       const [c, l] = await Promise.all([api("/api/security/check"), api("/api/security/log")]);
       if (deze !== laatste) return;
       check = c; regels = l.regels; teken(melding);
-    } catch (e) { if (deze === laatste) root.innerHTML = `<h2>Veiligheidscheck</h2><p class="error">${esc(e.message)}</p>`; }
+    } catch (e) { if (deze === laatste) root.innerHTML = `<h2>Veiligheidscheck</h2><p class="error" role="alert">${esc(e.message)}</p>`; }
   }
   return { show: (name) => { if (name === "veiligheid") { tonen = PER_PAGINA; if (!check) root.innerHTML = "<h2>Veiligheidscheck</h2><p>Bezig met laden…</p>"; laad(); } } };
 }

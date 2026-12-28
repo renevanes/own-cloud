@@ -78,7 +78,7 @@ export function createOverzetten({ api, esc, section, metTerugknop, houdBij }, {
     const past = t && t.bytes * 1.2 < info.vrij, kan = t && mist(s) > 0 && !bezig(s) && !s.finished;
     dlg.innerHTML = `<div class="row"><h2 class="grow">${esc(s.address)}</h2><button type="button" class="ghost" data-dicht>Sluiten</button></div>
       <p role="status">${esc(stand(s))}.</p>
-      ${t ? `<ul class="over-jaren">${eerste.map((j) => jaarRij(String(j.jaar), j.hier, j.totaal)).join("")}${rest.length ? jaarRij(`Tot en met ${rest[0].jaar}`, som("hier"), som("totaal")) : ""}</ul>` : s.telFout ? `<p class="error">${esc(s.telFout)}</p>` : ""}
+      ${t ? `<ul class="over-jaren">${eerste.map((j) => jaarRij(String(j.jaar), j.hier, j.totaal)).join("")}${rest.length ? jaarRij(`Tot en met ${rest[0].jaar}`, som("hier"), som("totaal")) : ""}</ul>` : s.telFout ? `<p class="error" role="alert">${esc(s.telFout)}</p>` : ""}
       ${kan ? `<p class="${past ? "muted" : "note"}">Alles ophalen kost ongeveer ${bytes(Math.max(t.bytes, 1000))}. Je hebt ${bytes(info.vrij)} vrij.${past ? "" : " Dat past niet."}</p>` : ""}
       ${bezig(s) ? '<p class="muted">Je kunt dit sluiten. Het gaat vanzelf door.</p>' : ""}
       ${s.failed ? `<p class="muted">${s.failed === 1 ? "1 mail was niet te lezen en is overgeslagen." : `${nf(s.failed)} mails waren niet te lezen en zijn overgeslagen.`}</p>` : ""}
@@ -130,7 +130,7 @@ export function createOverzetten({ api, esc, section, metTerugknop, houdBij }, {
   return { show: async (naam) => {
     if (naam !== "overzetten") return;
     vorige = ""; if (!info) root.innerHTML = '<h2>Wat mist er nog?</h2><p class="muted">Ophalen…</p>';
-    try { await laad(); } catch (e) { root.innerHTML = `<h2>Wat mist er nog?</h2><p class="error">${esc(e.message)}</p>`; }
+    try { await laad(); } catch (e) { root.innerHTML = `<h2>Wat mist er nog?</h2><p class="error" role="alert">${esc(e.message)}</p>`; }
   } };
 }
 

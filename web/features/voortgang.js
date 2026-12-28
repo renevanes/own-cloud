@@ -77,7 +77,7 @@ function maak({ api, esc, section, houdBij }, delen) {
     const stap = (s) => `<li data-stand="klaar"><i>${icoon("vink")}</i><span class="grow"><b>${stapNaam(s)}</b>${s.soort === "server" ? s.delen.filter((x) => x.duur >= 1000).map((x) => `<small>${FASE[x.fase]}: ${kort(x.duur)}</small>`).join("") : ""}</span><span class="vg-tijd">${kort(s.duur)}</span></li>`;
     dialog.innerHTML = `<h3>${u.terug ? `Terug naar versie ${esc(u.versie ?? "?")}` : `Versie ${esc(u.versie ?? "?")}`}</h3>
       <p class="muted">${u.van && u.van !== u.versie ? `Vanaf versie ${esc(u.van)}. ` : ""}Begonnen: ${esc(moment(u.begon))}. Duurde ${duurt(u.duur)}.</p>
-      ${u.fout ? `<p class="error">Gestopt. Melding: ${esc(u.fout)}</p>` : ""}
+      ${u.fout ? `<p class="error" role="alert">Gestopt. Melding: ${esc(u.fout)}</p>` : ""}
       ${u.stappen.length ? `<ol class="vg-stappen">${u.stappen.map(stap).join("")}</ol>` : `<p>Van deze update is niet bijgehouden hoelang elke stap duurde. Vanaf nu gebeurt dat wel.</p>`}
       <div class="row"><span class="grow"></span><button type="button" class="ghost" data-close>Sluiten</button></div>`;
     dialog.showModal();
@@ -127,7 +127,7 @@ function maak({ api, esc, section, houdBij }, delen) {
 
   async function laad() {
     toon = PER_PAGINA; if (!d) root.innerHTML = `<h2>Voortgang van updates</h2><p class="muted">Bezig met laden…</p>`;
-    try { const klaar = await haal(); teken(klaar); } catch (err) { if (!d) root.innerHTML = `<h2>Voortgang van updates</h2><p class="error">${esc(err.message)}</p>`; }
+    try { const klaar = await haal(); teken(klaar); } catch (err) { if (!d) root.innerHTML = `<h2>Voortgang van updates</h2><p class="error" role="alert">${esc(err.message)}</p>`; }
   }
   return { show: laad };
 }

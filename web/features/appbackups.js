@@ -53,7 +53,7 @@ export function createAppbackups({ api, esc, section, melding }) {
   }
   async function laad() {
     const mijn = ++beurt; clearInterval(klok);
-    let html; try { html = await (st.pad ? map() : telefoons()); } catch (err) { html = `<h2>Back-ups van andere apps</h2><p class="error">${esc(err.message)}</p>${st.pad ? `<button type="button" class="ghost" data-op>Terug</button>` : ""}`; }
+    let html; try { html = await (st.pad ? map() : telefoons()); } catch (err) { html = `<h2>Back-ups van andere apps</h2><p class="error" role="alert">${esc(err.message)}</p>${st.pad ? `<button type="button" class="ghost" data-op>Terug</button>` : ""}`; }
     if (mijn !== beurt) return;
     root.innerHTML = html;
     if (!st.pad && app()?.aan) { // zolang je kijkt loopt de stand mee

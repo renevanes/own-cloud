@@ -68,7 +68,7 @@ export function createThuis({ api, esc, agenda, me }) {
   function dagRegel(d) {
     const items = d.items.filter((i) => !st.wie || !i.wie.length || i.wie.includes(st.wie)), open = d.dag === (st.open ?? st.g.dagen[0].dag) || !phoneScreen(), kop = hoofdletter(dagTekst(d.dag));
     const kort = [items.length === 1 ? esc(items[0].titel) : items.length ? `${items.length} afspraken` : "", esc(d.eten)].filter(Boolean).join(" · ");
-    if (!open) return rij(`data-dag="${d.dag}"`, kop, kort || "Niets gepland", bollen([...new Set(items.flatMap((i) => i.wie))].slice(0, 4)));
+    if (!open) return rij(`data-dag="${d.dag}"${kort ? "" : " data-leeg"}`, kop, kort, kort ? bollen([...new Set(items.flatMap((i) => i.wie))].slice(0, 4)) : `<small>Niets gepland</small>`);
     return `<li class="thuis-dag"><h3>${kop}</h3>${items.map((i) => `<button type="button" class="thuis-punt" data-afspraak="${i.id}@${i.begin}"><span class="thuis-tijd">${i.heleDag ? "Hele dag" : tijd(i.begin)}</span><span class="grow">${esc(i.titel)}${i.plek ? `<small>${esc(i.plek)}</small>` : ""}</span>${bollen(i.wie)}</button>`).join("")}
       ${d.eten ? `<button type="button" class="thuis-punt" data-eetdag="${d.dag}"><span class="thuis-tijd">Eten</span><span class="grow">${esc(d.eten)}</span></button>` : ""}${items.length || d.eten ? "" : '<p class="muted">Niets gepland</p>'}</li>`;
   }
@@ -316,7 +316,7 @@ export function createThuis({ api, esc, agenda, me }) {
         const wat = { naam: f.naam.value.trim(), adres: f.adres.value.trim(), woord: f.woord.value, niveau: f.niveau.value };
         const { user } = await api("/api/users", { method: "POST", body: { name: wat.naam, localpart: wat.adres, password: wat.woord, groepen: [st.g.gezin.id] } });
         let mis = ""; if (wat.niveau !== "vrij") try { await stuur(`/api/gezin/leden/${user.id}/afspraken`, "PUT", { niveau: wat.niveau }); } catch (err) { mis = err.message; }
-        return () => venster(`<h3>${esc(user.name)} hoort erbij</h3><p>Hiermee logt ${esc(user.name)} in:</p><p><b>${esc(user.address)}</b><br><b>${esc(wat.woord)}</b></p><p class="muted">Schrijf het wachtwoord over. Later is het niet meer te zien.</p>${mis ? `<p class="error">De afspraken zijn nog niet gemaakt: ${esc(mis)} Tik op de naam om het nog eens te doen.</p>` : ""}`);
+        return () => venster(`<h3>${esc(user.name)} hoort erbij</h3><p>Hiermee logt ${esc(user.name)} in:</p><p><b>${esc(user.address)}</b><br><b>${esc(wat.woord)}</b></p><p class="muted">Schrijf het wachtwoord over. Later is het niet meer te zien.</p>${mis ? `<p class="error" role="alert">De afspraken zijn nog niet gemaakt: ${esc(mis)} Tik op de naam om het nog eens te doen.</p>` : ""}`);
       },
     }), f = form.elements; let zelf = false;
     f.adres.oninput = () => { zelf = true; }; f.naam.oninput = () => { if (!zelf) f.adres.value = maakAdres(f.naam.value); };

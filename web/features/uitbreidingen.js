@@ -47,7 +47,7 @@ function maak(kit, delen) {
       bericht.innerHTML = ""; deel.vak.hidden = false; open = deel;
       await deel.show?.(rest.join("/"));
     } catch (err) {
-      if (mijn === beurt) bericht.innerHTML = `<h2>${esc(van(id)?.naam ?? "Meer")}</h2><p class="error">${esc(navigator.onLine ? err.message : "Geen verbinding. Open dit onderdeel een keer met internet, dan werkt het daarna ook zonder.")}</p><p><a class="btn" href="#meer/${esc(id)}">Bekijken bij Meer</a></p>`;
+      if (mijn === beurt) bericht.innerHTML = `<h2>${esc(van(id)?.naam ?? "Meer")}</h2><p class="error" role="alert">${esc(navigator.onLine ? err.message : "Geen verbinding. Open dit onderdeel een keer met internet, dan werkt het daarna ook zonder.")}</p><p><a class="btn" href="#meer/${esc(id)}">Bekijken bij Meer</a></p>`;
     }
   }
 

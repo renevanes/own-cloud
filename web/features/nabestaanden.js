@@ -55,7 +55,7 @@ function maak({ api, esc, me, section, melding }, delen) {
     b.disabled = true;
     try { await api(`/api/nabestaanden/${b.dataset.stop}/stop`, { method: "POST" }); await laad(); melding("De aanvraag is gestopt."); void delen.doen.bij(); } catch (err) { b.disabled = false; root.querySelector(".error").textContent = err.message; }
   });
-  return { async show() { root.innerHTML = "<h2>Nabestaanden</h2><p>Bezig met laden…</p>"; try { await laad(); } catch (e) { root.innerHTML = `<h2>Nabestaanden</h2><p class="error">${esc(e.message)}</p>`; } } };
+  return { async show() { root.innerHTML = "<h2>Nabestaanden</h2><p>Bezig met laden…</p>"; try { await laad(); } catch (e) { root.innerHTML = `<h2>Nabestaanden</h2><p class="error" role="alert">${esc(e.message)}</p>`; } } };
 }
 
 /** Hoe dit onderdeel in de app komt: zie index.js. */

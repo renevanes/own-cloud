@@ -123,7 +123,7 @@ export function createClouds({ api, esc, section, me }) {
   async function render() {
     if (!me()?.owner) { root.innerHTML = `<h2>Aanbieders</h2><p class="muted">Dit ziet alleen de eigenaar van deze cloud.</p>`; return; }
     if (!clouds.length) root.innerHTML = `<h2>Aanbieders</h2><p class="muted">Ophalen…</p>`;
-    try { await laad(); } catch (e) { root.innerHTML = `<h2>Aanbieders</h2><p class="error">${esc(e.message)}</p>`; }
+    try { await laad(); } catch (e) { root.innerHTML = `<h2>Aanbieders</h2><p class="error" role="alert">${esc(e.message)}</p>`; }
   }
   return { show: (naam) => (naam === "clouds" ? render() : undefined) };
 }

@@ -62,7 +62,7 @@ export function createToegang({ api, esc, me, section }) {
     };
   }
   async function toegang(tekst) {
-    try { teken(await api("/api/toegang"), tekst); } catch (err) { wie.innerHTML = `<h2>Wie heeft toegang</h2><p class="error">${esc(err.message)}</p>`; }
+    try { teken(await api("/api/toegang"), tekst); } catch (err) { wie.innerHTML = `<h2>Wie heeft toegang</h2><p class="error" role="alert">${esc(err.message)}</p>`; }
   }
 
   // ───────── Logboek ─────────
@@ -164,7 +164,7 @@ export function createToegang({ api, esc, me, section }) {
         <p><a class="link" href="/api/logboek.csv" download="logboek.csv">Opslaan als lijst</a></p>`;
       log.querySelector("#logGroep").onchange = (e) => { groep = e.target.value; aantal = PER_PAGINA; logboek(); };
       const meer = log.querySelector("#logMeer"); if (meer) meer.onclick = () => { meer.disabled = true; aantal = Math.min(1000, aantal + 25); logboek(); };
-    } catch (err) { if (deze === laatste) log.innerHTML = `<h2>Logboek van de cloud</h2><p class="error">${esc(err.message)}</p>`; }
+    } catch (err) { if (deze === laatste) log.innerHTML = `<h2>Logboek van de cloud</h2><p class="error" role="alert">${esc(err.message)}</p>`; }
   }
 
   /** Alleen regels over jou, voor wie het hele logboek niet mag lezen. */
@@ -174,7 +174,7 @@ export function createToegang({ api, esc, me, section }) {
       mij.innerHTML = `<h2>Voor jou geregeld</h2><p class="muted">Je rol, je groepen, en wat er met je gedeeld of ingetrokken is.</p>
         ${d.regels.length ? `<ul class="feature-list">${d.regels.map((r) => rij(zin(r), datumTijd(r.at))).join("")}</ul>` : "<p>Er is nog niets gebeurd.</p>"}${d.meer ? '<button type="button" class="ghost">Meer laten zien</button>' : ""}`;
       const meer = mij.querySelector("button"); if (meer) meer.onclick = () => { meer.disabled = true; mijnlog(Math.min(1000, n + 25)); };
-    } catch (err) { mij.innerHTML = `<h2>Voor jou geregeld</h2><p class="error">${esc(err.message)}</p>`; }
+    } catch (err) { mij.innerHTML = `<h2>Voor jou geregeld</h2><p class="error" role="alert">${esc(err.message)}</p>`; }
   }
 
   // ───────── Een rol geven (bij Gebruikers) ─────────

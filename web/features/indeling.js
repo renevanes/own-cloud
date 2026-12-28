@@ -1,4 +1,5 @@
 import { icoon } from "/shared/iconen.js";
+import { knip } from "/shared/knip.js";
 import { foldSections, phoneScreen } from "./fold.js";
 import { melding } from "./melding.js";
 
@@ -107,10 +108,10 @@ export function createIndeling({ api, esc, me, section }, vandaag, apps, chat) {
     if (!over.length) return "";
     if (deel === "vandaag") return `<p class="muted">Tik om toe te voegen:</p>
       <div class="indeling-erbij" data-deel="${deel}">${over.map((x) => `<button type="button" data-erbij="${x.id}">${icoon(x.icoon)}${esc(x.naam)}</button>`).join("")}</div>`;
-    const tegels = over.map((x) => `<button type="button" data-erbij="${esc(x.id)}"><span class="tegel">${icoon(x.icoon)}</span>${esc(x.naam)}</button>`);
+    const tegels = over.map((x) => `<button type="button" data-erbij="${esc(x.id)}"><span class="tegel">${icoon(x.icoon)}</span>${esc(knip(x.naam))}</button>`);
     if (me()?.uitbreidbaar) tegels.push(`<a href="#meer"><span class="tegel">${icoon("plus")}</span>Meer apps</a>`);
     const bladen = deel === "telefoon" ? Math.ceil(tegels.length / PER_BLAD) : 1; blad = Math.max(0, Math.min(blad, bladen - 1));
-    return `<p class="muted">Tik op een app om hem in de balk te zetten.</p>
+    return `<p class="muted">Tik op een app om hem in de balk te zetten. Telefoon en computer hebben elk een eigen balk.</p>
       <div class="menu-apps indeling-apps" data-deel="${deel}">${(bladen > 1 ? tegels.slice(blad * PER_BLAD, (blad + 1) * PER_BLAD) : tegels).join("")}</div>
       ${bladen > 1 ? `<div class="files-pager"><button type="button" class="ghost" data-blad="-1" ${blad ? "" : "disabled"}>Vorige</button><span class="muted">${blad + 1} van ${bladen}</span><button type="button" class="ghost" data-blad="1" ${blad < bladen - 1 ? "" : "disabled"}>Volgende</button></div>` : ""}`;
   }
@@ -134,7 +135,6 @@ export function createIndeling({ api, esc, me, section }, vandaag, apps, chat) {
     const deel = welke(), namen = START.map((id) => KNOPPEN.find((k) => k.id === id)).filter(kan);
     root.innerHTML = `<header class="sec-head"><h2>Indeling</h2></header>
       <h3>Knoppen in de balk</h3>
-      <p class="muted">Telefoon en computer hebben elk een eigen balk.</p>
       ${regels(deel)}${erbij(deel)}
       <h3>Blokken op Vandaag</h3>${regels("vandaag")}${erbij("vandaag")}
       <h3>Openen met</h3>

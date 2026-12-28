@@ -4,9 +4,11 @@ import { metFoto } from "./contactfoto.js";
 
 const ZONDER = { groep: "Zonder groep", bedrijf: "Zonder bedrijf" };
 const dag = (v) => (v ? new Date(2000, Number(v.slice(-5, -3)) - 1, Number(v.slice(-2))).toLocaleDateString("nl-NL", { day: "numeric", month: "long" }) : "");
+/** Een nummer breekt niet halverwege af. */
+const heel = (nummer) => nummer?.replace(/\s+/g, "\u00a0");
 /** Wat er onder de naam staat. */
 const REGEL = {
-  beide: (c) => [c.email, c.phone].filter(Boolean).join(" · ") || c.details?.bedrijf, mail: (c) => c.email, nummer: (c) => c.phone, bedrijf: (c) => c.details?.bedrijf,
+  beide: (c) => [c.email, heel(c.phone)].filter(Boolean).join(" · ") || c.details?.bedrijf, mail: (c) => c.email, nummer: (c) => heel(c.phone), bedrijf: (c) => c.details?.bedrijf,
   plaats: (c) => c.details?.adressen?.find((a) => a.plaats)?.plaats, verjaardag: (c) => dag(c.details?.verjaardag), niets: () => "",
 };
 export const regelVan = (c, g) => REGEL[g.regel](c) ?? "";

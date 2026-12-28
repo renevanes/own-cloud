@@ -1,4 +1,5 @@
 {
+ "Alle {0} laten zien": "Show all {0}",
  "Toestellen": "Devices",
  "Jouw toestellen": "Your devices",
  "Afgesloten door {0} op {1}": "Removed by {0} on {1}",
@@ -44,6 +45,7 @@
  "Het toestel is meteen uitgelogd. Staat het aan, dan wist het zich binnen een kwartier; anders zodra het weer verbinding heeft.": "The device is signed out right away. If it is on, it erases itself within fifteen minutes; otherwise as soon as it is connected again.",
  "Wat nog niet naar je cloud was gestuurd, gaat verloren. In je cloud zelf blijft alles staan.": "Anything not yet sent to your cloud is lost. In your cloud itself everything stays.",
  "Zonder verbinding is er na 7 dagen niets meer te openen, behalve bestanden die iemand zelf offline bewaarde.": "Without a connection nothing can be opened after 7 days, except files someone kept offline themselves.",
+ "gisteren om {0}": "yesterday at {0}",
  "Wie het wachtwoord weet, kan opnieuw inloggen. Is een toestel gestolen, kies dan ook een nieuw wachtwoord.": "Anyone who knows the password can sign in again. If a device was stolen, choose a new password too.",
  "Een ander ziet alleen welk toestel het is en op welke dag het is gebruikt. Niet wat je doet of waar je bent. Sluit een ander iets af, dan lees je in je postvak wie het deed.": "Someone else only sees which device it is and on which day it was used. Not what you do or where you are. If someone else removes something, your mailbox tells you who did it.",
  "Alle andere toestellen zijn afgesloten.": "All other devices have been removed.",

@@ -42,7 +42,7 @@
   .vol > form > .error { grid-row: 2; }
   .vol > form > .error:empty { display: none; }
   /* In een klein venster paste Opslaan er niet meer naast: Verwijderen is daar alleen het icoon. */
-  .dlg:not(.vol) .row:has(> .primary) > .ghost.danger { font-size: 0; gap: 0; }
+  .dlg:not(.vol) .row:has(> .primary) > .ghost.danger { min-width: 32px; font-size: 0; gap: 0; }
 
   /* Agenda: titel en knoppen op één regel, de week loopt door tot onderaan. */
   .cal-head { gap: 2px; flex-wrap: nowrap; }

@@ -81,7 +81,7 @@ function maak({ api, esc, me, section }) {
       if (eigen) { mijn(root.querySelector("[data-mij]"), eigen); oneOpen([...root.querySelectorAll(":scope > details")]); }
       // Een regel voor iedereen kan ook jouw eigen keuze veranderen.
       regelLijst(root.querySelector("[data-lijst]"), { api, esc }, "/api/beleid", "cloud", d, eigen && (async () => mijn(root.querySelector("[data-mij]"), await api("/api/beleid/mij"))));
-    } catch (err) { root.innerHTML = `<h2>Regels</h2><p class="error">${esc(err.message)}</p>`; }
+    } catch (err) { root.innerHTML = `<h2>Regels</h2><p class="error" role="alert">${esc(err.message)}</p>`; }
   } };
 }
 

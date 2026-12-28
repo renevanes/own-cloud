@@ -14,6 +14,8 @@ export const loaded = {};
 const TABS = ["vandaag", "meldingen", "mail", "agenda", "fotos", "bestanden", "taken", "notities", "contacten", "thuis", "werk", "nodes", "meer", "instellingen", "zoeken", "assistent", "deel"];
 /** Adressen van voor 28 december 2026, toen Instellingen nog onder Meer hing: in oude meldingen, links en de app. */
 const VERHUISD = { "instellingen/meer": "instellingen", "instellingen/voorkeuren": "instellingen", "instellingen/uitbreidingen": "meer", "instellingen/apps": "meer/anderen" };
+/** De knop van het scherm waar je bent, ook voor een schermlezer. */
+function wijs(knop, hier) { knop.classList.toggle("active", hier); if (hier) knop.setAttribute("aria-current", "page"); else knop.removeAttribute("aria-current"); }
 export function switchTab(target) {
   target = VERHUISD[target] ?? target;
   let [tab, sub] = String(target).split("/");
@@ -29,7 +31,7 @@ export function switchTab(target) {
   if (tab !== "notities" && loaded.notities) features.notities.leave(); // wat je net typte nog bewaren
   // Staat een stuk van een scherm zelf in de balk (Boodschappen, Facturen), dan licht die knop op en niet die van het hele scherm.
   const stuk = `${tab}-${String(sub ?? "").split("/")[0]}`, eigen = tab === "deel" || $$(".tabs button:not(.uit-balk)").some((b) => b.dataset.tab === stuk);
-  $$(".tabs button").forEach((b) => b.classList.toggle("active", b.dataset.tab === (eigen ? stuk : tab)));
+  $$(".tabs button").forEach((b) => wijs(b, b.dataset.tab === (eigen ? stuk : tab)));
   $$(".tab").forEach((t) => (t.hidden = t.id !== "tab-" + tab));
   const adres = "#" + tab + (sub ? "/" + sub : ""); if (location.hash !== adres || history.state) history.replaceState(null, "", adres);
   features.terug.open(location.hash);
@@ -43,9 +45,9 @@ export function switchTab(target) {
   features.verversen.open(tab); features.cijfers.open(tab, sub);
   if (tab === "instellingen") showSettings(sub || "begin");
   features.bovenbalk.open(tab); features.menu.tandwiel(tab); features.vantelefoon.open(tab);
-  $("#zoekKnop").classList.toggle("active", tab === "zoeken");
-  $("#belKnop").classList.toggle("active", tab === "meldingen");
-  $("#assistentKnop").classList.toggle("active", tab === "assistent");
+  wijs($("#zoekKnop"), tab === "zoeken");
+  wijs($("#belKnop"), tab === "meldingen");
+  wijs($("#assistentKnop"), tab === "assistent");
   if (tab === "zoeken") features.zoeken.show();
   if (tab === "deel") return features.uitbreidingen.show(sub);
   if (mail.vanZoeken) { mail.vanZoeken = false; $("#tab-mail").classList.remove("reading"); }

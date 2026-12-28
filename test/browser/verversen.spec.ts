@@ -37,6 +37,7 @@ test("nieuwe foto's, taken en afspraken verschijnen vanzelf, zonder te verversen
 });
 
 test("de knop haalt meteen alles op, en je blijft staan waar je was", async ({ page, request }) => {
+  test.setTimeout(120_000); // negen foto's die elk vanzelf binnenkomen duren al bijna drie kwart minuut
   await page.setViewportSize({ width: 360, height: 700 });
   for (let i = 1; i <= 40; i++) await foto(request, i);
   await page.locator('[data-tab="fotos"]').click(); await expect(page.locator("#photoGrid .ph")).toHaveCount(40);

@@ -1,4 +1,5 @@
 import { expect, type Page } from "@playwright/test";
+import { onhoorbaar } from "./voorlezen.js";
 /**
  * Zoekt tekst, knoppen en plaatjes die buiten hun kader vallen: over de rand van een kaart, knop of venster, afgeknipt zonder puntjes,
  * of buiten het scherm. Draait in de pagina (page.evaluate(buitenKader)) en gebruikt daarom niets van buiten de functie.
@@ -94,8 +95,8 @@ export const volgLaden = () => {
 };
 /** Zet lopende animaties op hun eind: een venster dat nog invloeit is doorzichtig en telt anders niet mee. */
 const klaarMetBewegen = `for (const a of document.getAnimations()) try { a.finish(); } catch { /* draait eindeloos */ }`;
-/** In de pagina: alles open, meten, en nog eens met langere tekst. Vraagt om `volgLaden` als beginscript. */
-export const meet = `(async () => { await window.stil(); await window.allesOpen(); ${klaarMetBewegen} const kijk = ${buitenKader}, terug = (${langereTekst}); const gewoon = kijk(), klaar = terug(), langer = kijk(); klaar(); return [...gewoon, ...langer.map((x) => "met langere tekst: " + x)]; })()`;
+/** In de pagina: alles open, meten, en nog eens met langere tekst. Kijkt meteen of het ook zonder muis en met een schermlezer gaat (voorlezen.ts). Vraagt om `volgLaden` als beginscript. */
+export const meet = `(async () => { await window.stil(); await window.allesOpen(); ${klaarMetBewegen} const kijk = ${buitenKader}, terug = (${langereTekst}); const gewoon = kijk(), klaar = terug(), langer = kijk(); klaar(); return [...(${onhoorbaar})(), ...gewoon, ...langer.map((x) => "met langere tekst: " + x)]; })()`;
 /** Opent een venster met deze knoppen, na elkaar gescheiden met ">>", meet het en doet het weer dicht. */
 export async function meetVenster(page: Page, knoppen: string): Promise<string[]> {
   for (const k of knoppen.split(" >> ")) { await page.evaluate("window.stil()"); await page.locator(k).locator("visible=true").first().evaluate((e) => (e as HTMLElement).click(), null, { timeout: 10_000 }); }

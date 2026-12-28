@@ -1,5 +1,6 @@
 import { BASISAPPS } from "/shared/basisapps.js";
 import { icoon } from "/shared/iconen.js";
+import { knip } from "/shared/knip.js";
 import { MENU } from "/shared/menu.js";
 import { plat } from "/shared/plat.js";
 import { phoneScreen } from "./fold.js";
@@ -38,7 +39,7 @@ function maak({ api, esc, me }, delen) {
 
   // ───────── Je apps en de winkel ─────────
 
-  const tegel = (k) => { const in_ = `<span class="tegel">${icoon(k.icoon)}</span>${esc(k.naam)}`, wie = `data-tegel="${esc(k.id)}"`; return k.app ? `<button type="button" data-app="${esc(k.id)}" ${wie}>${in_}</button>` : `<a href="${esc(k.adres ?? `#${k.id}`)}" ${wie}>${in_}</a>`; };
+  const tegel = (k) => { const in_ = `<span class="tegel">${icoon(k.icoon)}</span>${esc(knip(k.naam))}`, wie = `data-tegel="${esc(k.id)}"`; return k.app ? `<button type="button" data-app="${esc(k.id)}" ${wie}>${in_}</button>` : `<a href="${esc(k.adres ?? `#${k.id}`)}" ${wie}>${in_}</a>`; };
   const pil = (a) => (LABEL[a.label] ? ` <span class="pill" title="${LABEL[a.label][1]}">${LABEL[a.label][0]}</span>` : "");
   const knopVan = (a) => (!a.aan ? (a.vast ? "" : `<button type="button" class="btn" data-erbij="${esc(a.id)}" data-geen-icoon aria-label="${esc(a.naam)} toevoegen">Toevoegen</button>`)
     : a.knop ? `<a class="btn ghost" href="${esc(a.knop.adres ?? `#${a.knop.id}`)}" data-geen-icoon aria-label="${esc(a.naam)} openen">Openen</a>` : `<span class="muted">Staat aan</span>`);
@@ -68,7 +69,7 @@ function maak({ api, esc, me }, delen) {
     const mijn = knoppen(), eerst = (k) => (k.id === "deel-chat" && !k.inBalk && delen.chat.nieuw() ? 0 : k.inBalk ? 2 : 1), rij = phoneScreen() ? mijn.toSorted((a, b) => eerst(a) - eerst(b)) : mijn, kort = phoneScreen() && !alles && rij.length > RIJEN;
     $("#meerList").innerHTML = vraag ? gevonden() : `<div class="meer-kop"><h3>Jouw apps</h3>${kort ? `<button type="button" class="ghost" data-alles data-geen-icoon>${esc(`Alle ${rij.length}`)}</button>` : ""}<a href="#instellingen/indeling">Balk aanpassen</a></div>
       <nav class="menu-apps" aria-label="Apps">${(kort ? rij.slice(0, RIJEN) : rij).map(tegel).join("")}</nav>
-      ${stand?.pakketten.length ? winkel() : `${KOP}${fout ? `<p class="error">${esc(fout)}</p>` : ""}`}`;
+      ${stand?.pakketten.length ? winkel() : `${KOP}${fout ? `<p class="error" role="alert">${esc(fout)}</p>` : ""}`}`;
     delen.chat.toon(); // hoeveel berichten er nieuw zijn
     // De gekozen soort in beeld, ook als de rij breder is dan het scherm.
     const gekozen = $("#meerList .winkel-soorten [aria-selected=true]"), rijtje = gekozen?.parentElement;

@@ -5,8 +5,9 @@ import { contactgedrag } from "./contacten/gedrag.js";
 import { kluisgedrag } from "./kluis/gedrag.js";
 import { mailgedrag } from "./mail/gedrag.js";
 import { fotogedrag } from "./photos/gedrag.js";
+import { sneltoetsen } from "./sneltoetsen.js";
 import { notitiegedrag, takengedrag } from "./taken/gedrag.js";
 import { thema } from "./thema.js";
 
 /** Elk onderdeel met een scherm "Hoe … werkt" (src/gedrag.ts). Een nieuw soort hoeft alleen hier bij, en met zijn sleutel in src/users.ts. Ook het thema gaat zo mee. */
-export const GEDRAGEN = [mailgedrag, agendagedrag, contactgedrag, fotogedrag, bestandengedrag, takengedrag, notitiegedrag, kluisgedrag, assistentgedrag, thema];
+export const GEDRAGEN = [mailgedrag, agendagedrag, contactgedrag, fotogedrag, bestandengedrag, takengedrag, notitiegedrag, kluisgedrag, assistentgedrag, sneltoetsen, thema];

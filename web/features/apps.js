@@ -154,7 +154,7 @@ export function createApps({ api, esc, me }, indeling) {
 
   return { start, async show() {
     if (!data) root.innerHTML = '<h2>Apps van anderen</h2><p class="muted">Laden…</p>';
-    try { data = await api("/api/apps"); teken(); } catch (err) { root.innerHTML = `<h2>Apps van anderen</h2><p class="error">${esc(err.message)}</p>`; }
+    try { data = await api("/api/apps"); teken(); } catch (err) { root.innerHTML = `<h2>Apps van anderen</h2><p class="error" role="alert">${esc(err.message)}</p>`; }
   } };
 }
 

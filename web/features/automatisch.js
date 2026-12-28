@@ -178,7 +178,7 @@ export function createAutomatisch({ api, esc, section, melding, omgevingen }) {
   return { async show(naam) {
     if (naam !== "automatisch") return;
     if (!data) root.innerHTML = '<h2>Automatisch</h2><p class="muted">Laden…</p>';
-    try { await ververs(); } catch (err) { root.innerHTML = `<h2>Automatisch</h2><p class="error">${esc(err.message)}</p>`; }
+    try { await ververs(); } catch (err) { root.innerHTML = `<h2>Automatisch</h2><p class="error" role="alert">${esc(err.message)}</p>`; }
   } };
 }
 

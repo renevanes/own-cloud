@@ -3,6 +3,7 @@
  "Week": "Week",
  "Vorige": "Previous",
  "Volgende": "Next",
+ "{0}, {1} afspraken": "{0}, {1} events",
  "· {0} van {1}": "· {0} of {1}",
  "Hele dag": "All day",
  "Geen afspraken": "No appointments",
@@ -16,6 +17,7 @@
  "niet uitgenodigd": "not invited",
  "De afspraak wacht op verbinding. Open hem daarna om gasten uit te nodigen.": "The appointment is waiting for a connection. Open it afterwards to invite guests.",
  "1 gast": "1 guest",
+ "{0}, 1 afspraak": "{0}, 1 event",
  "Bericht verstuurd naar {0}.": "Message sent to {0}.",
  "Niet verstuurd naar {0}, want mail naar buiten staat uit.": "Not sent to {0}, because outgoing mail is turned off.",
  "Niet gelukt voor {0}.": "Failed for {0}.",
@@ -26,6 +28,7 @@
  "komt": "is coming",
  "{0} gasten": "{0} guests",
  "De afspraak is verwijderd.": "The event has been deleted.",
+ "{0}, geen afspraken": "{0}, no events",
  "Week {0}": "Week {0}",
  "Weeknummer": "Week number",
  "Week {0} openen": "Open week {0}"

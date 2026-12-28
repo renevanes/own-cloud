@@ -1,6 +1,7 @@
 /** Agenda: de weergaven (dag, week, maand, jaar, lijst …) en het venster van een afspraak. */
 import { PER_UUR, WEERGAVEN, periodeVan, titelVan, verder, weekBegin, wissel } from "/shared/agendaweergave.js";
 import { icoon } from "/shared/iconen.js";
+import { metToetsen } from "/shared/lijsttoetsen.js";
 import { dagNamen, weekStart } from "/shared/weergave.js";
 import { dagenMetIets, jaarHtml } from "../features/agendajaar.js";
 import { lijstHtml, weekVan } from "../features/agendalijst.js";
@@ -19,6 +20,11 @@ import { afspraakGewijzigd } from "./openen.js";
 export const cal = { month: new Date(new Date().getFullYear(), new Date().getMonth(), 1), selected: new Date(), events: [], calendars: [], tasks: [], weergave: (() => { try { const w = localStorage.getItem("agenda-weergave"); return Object.hasOwn(WEERGAVEN, w ?? "") ? w : "maand"; } catch { return "maand"; } })() };
 const dayKey = (d) => `${d.getFullYear()}-${d.getMonth()}-${d.getDate()}`;
 
+/** Wat een schermlezer bij een dag van de maand zegt; welke afspraken het zijn staat eronder zodra je de dag kiest. */
+function dagNaam(d, aantal) {
+  const dag = d.toLocaleDateString("nl-NL", { weekday: "long", day: "numeric", month: "long" });
+  return aantal === 0 ? `${dag}, geen afspraken` : aantal === 1 ? `${dag}, 1 afspraak` : `${dag}, ${aantal} afspraken`;
+}
 let calBeurt = 0;
 /** Een heel jaar per kwartaal: dat scheelt wachten op één groot antwoord, en zo kan het ook zonder verbinding (web/sw-voorraad.js). */
 const haalAfspraken = async (start, end) => {
@@ -55,7 +61,7 @@ export async function loadCalendar() {
     const ds = d.getTime(), de = new Date(d).setDate(d.getDate() + 1);
     const evs = cal.events.filter((e) => dagGrens(e)[0] < de && dagGrens(e)[1] > ds);
     if (weeknummers && i % 7 === 0) { const nr = weekVan(d, weekStart()); html += `<button type="button" class="weeknr${dayKey(d) === dezeWeek ? " nu" : ""}" data-geen-icoon data-week="${ds}" aria-label="Week ${nr} openen">${nr}</button>`; }
-    html += `<div class="day ${d.getMonth() !== cal.month.getMonth() ? "other" : ""} ${dayKey(d) === today ? "today" : ""} ${dayKey(d) === dayKey(cal.selected) ? "sel" : ""}" data-ms="${ds}">
+    html += `<div class="day ${d.getMonth() !== cal.month.getMonth() ? "other" : ""} ${dayKey(d) === today ? "today" : ""} ${dayKey(d) === dayKey(cal.selected) ? "sel" : ""}" data-ms="${ds}" role="button" aria-label="${dagNaam(d, evs.length)}" ${dayKey(d) === today ? 'aria-current="date"' : ""} aria-pressed="${dayKey(d) === dayKey(cal.selected)}">
       <span class="num">${d.getDate()}</span>
       ${evs.slice(0, passen).map((e) => `<div class="ev" style="background:${color(e.calendar_id)}">${e.all_day ? "" : `<span class="om">${fmtTime(e.occurrence_start)}</span> `}${esc(e.title)}</div>`).join("")}
       ${cal.tasks.some((t) => t.datum === dagVan(d)) ? `<div class="ev taak">${icoon("taken", "klein")}${cal.tasks.filter((t) => t.datum === dagVan(d)).length}</div>` : ""}
@@ -177,6 +183,8 @@ async function eventAction(action) {
   } catch (err) { $("#eventError").textContent = err.message; }
 }
 
+/** De agenda als dag, week, maand, jaar of lijst tonen (met een sneltoets). */
+export let toonAls = () => {};
 export async function initAgenda() {
   cal.weergave = features.agendagedrag.weergave() ?? cal.weergave;
   // De knoppen werken meteen, ook als de agenda's bij een trage verbinding nog onderweg zijn.
@@ -187,8 +195,10 @@ export async function initAgenda() {
     try { await loadCalendar(); } catch (err) { if (cal.weergave === soort) Object.assign(cal, { month, selected, weergave }); throw err; } // lukt het niet, dan blijft wat je zag
     try { localStorage.setItem("agenda-weergave", soort); } catch { /* zonder opslag onthouden we het niet */ }
   };
+  toonAls = (soort) => naar(soort);
   const dagUit = (el) => new Date(Number(el.dataset.dag ?? el.dataset.week ?? el.dataset.maand));
-  $("#calGrid").onclick = (e) => { const w = e.target.closest("[data-week]"); if (w) return naar("week", dagUit(w)); const d = e.target.closest(".day"); if (!d) return; cal.selected = new Date(Number(d.dataset.ms)); $$(".day").forEach((x) => x.classList.toggle("sel", x === d)); renderDayList(); };
+  $("#calGrid").onclick = (e) => { const w = e.target.closest("[data-week]"); if (w) return naar("week", dagUit(w)); const d = e.target.closest(".day"); if (!d) return; cal.selected = new Date(Number(d.dataset.ms)); $$(".day").forEach((x) => { x.classList.toggle("sel", x === d); x.setAttribute("aria-pressed", String(x === d)); }); renderDayList(); };
+  metToetsen($("#calGrid"), ".day", { sleutel: (el) => el.dataset.ms }); metToetsen($("#dayList"), ".item[data-i]");
   $("#calGrid").ondblclick = (e) => { if (e.target.closest(".day")) openEvent(); };
   $("#calMode").onclick = () => features.agendakiezer.kies(cal.weergave, naar);
   // Met de muis open je ook een dag; op de telefoon zijn die te klein om te raken.

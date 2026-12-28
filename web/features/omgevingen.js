@@ -61,7 +61,7 @@ function maak({ api, esc, me, section, reloadShared, reloadMail, lijst: mailLijs
     // De server leest dit als er iets nieuws komt dat geen eigen plek heeft: een bestand, een notitie of een foto.
     document.cookie = `omgeving=${open()?.id ?? ""}; path=/; SameSite=Lax; max-age=${open() ? 31536000 : 0}`;
     const o = open(), html = o ? `${rondje(o)}<span>${esc(o.naam)}</span>` : `<i class="omg-stip alles"></i><span>Alles</span>`;
-    for (const k of knoppen) { k.hidden = !meer(); if (k.dataset.html !== html) k.innerHTML = k.dataset.html = html; }
+    for (const k of knoppen) { k.hidden = !meer(); if (k.dataset.html !== html) k.innerHTML = k.dataset.html = html; k.setAttribute("aria-label", `${o?.naam ?? "Alles"}, omgeving kiezen`); }
   }
   for (const k of knoppen) k.onclick = () => wissel();
   const kop = (titel) => `<div class="row"><h3 class="grow">${esc(titel)}</h3><button type="button" class="ghost icoonknop" data-close aria-label="Sluiten">${icoon("sluit")}</button></div>`;

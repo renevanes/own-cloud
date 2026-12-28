@@ -72,7 +72,7 @@ function maak({ api, esc, section }) {
     const b = e.target.closest("button"); if (!b) return;
     if (b.dataset.nieuw === "adres") nieuwAdres(); else if (b.dataset.nieuw) nieuwDomein(); else if (b.dataset.domein) openDomein(b.dataset.domein); else if (b.dataset.adres) openAdres(b.dataset.adres);
   };
-  return { show: async () => { try { d = await api("/api/domeinen"); teken(); } catch (err) { root.innerHTML = `<h2>Domeinen en adressen</h2><p class="error">${esc(err.message)}</p>`; } } };
+  return { show: async () => { try { d = await api("/api/domeinen"); teken(); } catch (err) { root.innerHTML = `<h2>Domeinen en adressen</h2><p class="error" role="alert">${esc(err.message)}</p>`; } } };
 }
 
 /** Hoe dit onderdeel in de app komt: zie index.js. */

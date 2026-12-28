@@ -67,7 +67,7 @@ function maak({ api, esc, section }, delen) {
   });
   return { async show() {
     if (!stappen) root.innerHTML = "<h2>Werkomgeving</h2><p>Bezig met laden…</p>";
-    try { stappen = (await api(pad)).stappen; teken(); } catch (err) { root.innerHTML = `<h2>Werkomgeving</h2><p class="error">${esc(err.message)}</p>`; }
+    try { stappen = (await api(pad)).stappen; teken(); } catch (err) { root.innerHTML = `<h2>Werkomgeving</h2><p class="error" role="alert">${esc(err.message)}</p>`; }
   } };
 }
 

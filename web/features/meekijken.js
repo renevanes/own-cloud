@@ -70,7 +70,7 @@ export function createMeekijken({ api, esc, section }) {
     if (b.dataset.act === "kopie") navigator.clipboard.writeText(bericht).then(() => teken("Gekopieerd. Plak het in een bericht aan de ander."), () => teken("Kopiëren lukt hier niet. Lees de code voor.", true));
   });
   async function show() {
-    try { d = await api("/api/meekijken"); teken(); } catch (err) { root.innerHTML = `<h2>Laten meekijken</h2><p class="error">${esc(err.message)}</p>`; }
+    try { d = await api("/api/meekijken"); teken(); } catch (err) { root.innerHTML = `<h2>Laten meekijken</h2><p class="error" role="alert">${esc(err.message)}</p>`; }
   }
   return { show };
 }

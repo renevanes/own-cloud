@@ -1,0 +1,11 @@
+/* Het overzicht van de sneltoetsen (features/sneltoetsen.js), in het venster en bij Instellingen. */
+#sneltoetsenDlg { width: min(1100px, calc(100vw - 24px)); max-width: none; }
+.toetsen { columns: 300px; column-gap: 28px; margin-top: 14px; }
+.toetsen section { break-inside: avoid; padding-bottom: 14px; }
+.toetsen h4 { margin: 0 0 4px; font-size: 14px; }
+.toetsen dl { margin: 0; }
+.toetsen dl > div { display: flex; align-items: baseline; gap: 10px; padding: 3px 0; font-size: 14px; }
+.toetsen dt { flex: none; min-width: 98px; }
+.toetsen dd { margin: 0; min-width: 0; color: var(--muted); }
+kbd { display: inline-block; min-width: 22px; padding: 1px 6px; border: 1px solid var(--line); border-radius: 6px; background: var(--sunk); color: var(--text); font: inherit; font-size: 12.5px; line-height: 18px; text-align: center; }
+#sneltoetsenDlg h3 { min-width: 0; overflow-wrap: anywhere; }

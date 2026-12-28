@@ -35,7 +35,7 @@ function maak({ api, esc, me, section, reloadShared }, delen) {
     const b = e.target.closest("button"); if (!b) return;
     if ("nieuw" in b.dataset) formulier(); else if (b.dataset.open) toon(Number(b.dataset.open));
   };
-  async function laad() { try { neem(await api("/api/groepen")); } catch (err) { root.innerHTML = `<h2>Groepen</h2><p class="error">${esc(err.message)}</p>`; } }
+  async function laad() { try { neem(await api("/api/groepen")); } catch (err) { root.innerHTML = `<h2>Groepen</h2><p class="error" role="alert">${esc(err.message)}</p>`; } }
 
   /** Eén groep: wie erin zit, en wat de groep samen heeft. */
   function toon(id) {

@@ -77,7 +77,7 @@ function renderGmailStatus() {
     </div>
     ${init ? `<div class="initial"><span>Eerste keer ophalen: ${nf(init.done)} van ${nf(init.total)} berichten</span><span class="bar"><i style="width:${Math.floor((init.done / init.total) * 100)}%"></i></span><small class="muted">De nieuwste mail komt eerst. Dit gaat door, ook als je deze pagina sluit.</small></div>` : ""}
     ${gmail.mode === "naast" ? '<a href="#instellingen/overzetten">Wat mist er nog?</a>' : ""}
-    ${s.error ? `<p class="form-msg err">${esc(s.error)}</p>` : ""}`;
+    ${s.error ? `<p class="form-msg err" role="alert">${esc(s.error)}</p>` : ""}`;
 }
 
 export async function loadGmail() {

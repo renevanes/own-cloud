@@ -47,8 +47,8 @@ for (const naam of ["all", "get", "run"]) {
 // ───────── Elk scherm ─────────
 
 const VAST: Record<string, string> = { q: "factuur", dag: dag(0), van: dag(-30), tot: dag(30), from: String(nu - 30 * DAG), to: String(nu + 30 * DAG), jaar: String(new Date().getFullYear()), kwartaal: "3", vandaag: dag(0), tz: "Europe/Amsterdam", duur: "60", gebied: "4,50,6,53", lat: "52", lon: "5", adres: "afzender1@elders1.test", in: "Map 1" };
-/** Hoort niet bij een scherm: haalt alles op in één bestand, gaat naar buiten, of is openbaar. */
-const OVERSLAAN = /^\/(?!api\/|ical)|\/export\/download|\/terug$|\/start$|openapi|\.apk$|qr/;
+/** Hoort niet bij een scherm: haalt alles op in één bestand, gaat naar buiten, is openbaar, of blijft open staan (de open lijn). */
+const OVERSLAAN = /^\/(?!api\/|ical)|^\/api\/lijn$|\/export\/download|\/terug$|\/start$|openapi|\.apk$|qr/;
 type Vraag = { url: string; method?: string; headers?: Record<string, string>; payload?: string };
 const xml = { depth: "1", "content-type": "application/xml" }, haal = (soort: string, namen: string[]) => `<x:${soort}-multiget xmlns:D="DAV:" xmlns:x="urn:ietf:params:xml:ns:${soort === "calendar" ? "caldav" : "carddav"}"><D:prop><D:getetag/></D:prop>${namen.map((n) => `<D:href>${n}</D:href>`).join("")}</x:${soort}-multiget>`;
 const EXTRA: Vraag[] = [

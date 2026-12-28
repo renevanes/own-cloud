@@ -13,7 +13,7 @@ export function maakAkkoord({ api, esc, delen, vraag, kiesMensen, gekozen, dag, 
   async function teken(vak, sub, nog) {
     door = sub === "door"; knop("");
     const r = await api(`/api/team/akkoord?voor=${door ? "door" : "mij"}`); if (!nog()) return; items = r.items;
-    vak.innerHTML = `<div class="chips"><a href="#deel/team/akkoord" class="${door ? "" : "active"}">Aan mij gevraagd</a><a href="#deel/team/akkoord/door" class="${door ? "active" : ""}">Door mij gevraagd</a></div>
+    vak.innerHTML = `<div class="chips"><a href="#deel/team/akkoord" ${door ? "" : 'class="active" aria-current="page"'}>Aan mij gevraagd</a><a href="#deel/team/akkoord/door" ${door ? 'class="active" aria-current="page"' : ""}>Door mij gevraagd</a></div>
       ${items.length ? `<ul class="team-lijst">${items.map(rij).join("")}</ul>${r.meer ? `<p class="muted">Je ziet de nieuwste ${items.length}.</p>` : ""}` : `<p class="muted">${door ? "Je hebt nog niemand om akkoord gevraagd." : "Er wacht niets op jouw akkoord."}</p>`}
       <p class="muted">Zelf iets vragen? Kies bij <a href="#bestanden">Bestanden</a> de drie puntjes achter een bestand en dan Akkoord vragen.</p>`;
     vak.querySelector("ul")?.addEventListener("click", (e) => { const b = e.target.closest("[data-open]"); if (b) open(items[b.dataset.open]); });

@@ -68,6 +68,12 @@ export function zaakVan(me: number, soort: ZaakDing, ding: string): Zaak | undef
   const id = db.prepare("SELECT omgeving_id FROM omgeving_plek WHERE user_id = ? AND soort = ? AND ding = ?").pluck().get(me, soort, ding) as number | undefined;
   return l.find((z) => z.id === id) ?? l[0];
 }
+/** Hetzelfde voor een hele lijst, met één vraag aan de database. */
+export function zakenPer(me: number, soort: ZaakDing): (ding: string) => Zaak | undefined {
+  const l = meerZaken(me); if (!l.length) return () => undefined;
+  const plek = new Map(db.prepare("SELECT ding, omgeving_id FROM omgeving_plek WHERE user_id = ? AND soort = ?").raw().all(me, soort) as [string, number][]);
+  return (ding) => { const id = plek.get(ding); return l.find((z) => z.id === id) ?? l[0]; };
+}
 /** Zet iets nieuws bij een bedrijf: `id` als iemand het koos, anders wat er open staat. Bij je eerste bedrijf hoort het vanzelf. */
 export function zetZaak(me: number, soort: ZaakDing, ding: string, id = openZaak(me)?.id) {
   if (id === undefined) return;

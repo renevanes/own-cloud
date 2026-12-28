@@ -96,7 +96,7 @@ function createSamenplannen({ api, esc, me, section }) {
         const begin = Math.max(Date.now(), new Date(`${v("vanaf").value || lokaal(Date.now()).slice(0, 10)}T00:00`).getTime());
         const r = await api(`/api/agenda/samen/momenten?${basis()}&van=${begin}&tot=${begin + 28 * DAG}&duur=${v("duur").value}&begin=${minuten(v("begin").value || "09:00")}&eind=${minuten(v("eind").value || "17:00")}&weekend=${v("weekend").checked}`);
         if (mijn === keer) { st.momenten = r.momenten; st.onbekend = r.onbekend; st.tonen = EVEN; tekenMomenten(); }
-      } catch (err) { if (mijn === keer) uit.innerHTML = `<p class="error">${esc(err.message)}</p>`; }
+      } catch (err) { if (mijn === keer) uit.innerHTML = `<p class="error" role="alert">${esc(err.message)}</p>`; }
     }
     function neem(m) {
       f.all_day.checked = false; f.all_day.onchange({ target: f.all_day }); f.start.value = lokaal(m.start); f.end.value = lokaal(m.eind);
@@ -136,7 +136,7 @@ function createSamenplannen({ api, esc, me, section }) {
         <p class="muted">Ze zien alleen de tijden, nooit wat er in je agenda staat.${keuze.stand === "verplicht" ? " Wie je cloud beheert, heeft dit vastgezet." : ""}</p><p class="error" role="status"></p><h3>Ruimtes en spullen</h3>
         ${ruimtes.length ? `<ul class="feature-list" id="ruimteLijst">${ruimtes.map((x, i) => `<li><button type="button" class="link grow" data-i="${i}"><b>${esc(x.naam)}</b><small>${[x.plekken ? (x.plekken === 1 ? "1 plek" : `${x.plekken} plekken`) : "", stand(x)].filter(Boolean).join(" · ")}</small></button></li>`).join("")}</ul>` : `<p class="muted">${me().owner ? "Zet hier een vergaderruimte, een auto of een beamer neer. Iedereen reserveert die daarna bij een afspraak." : "Er is nog niets om te reserveren. De eigenaar van de cloud kan het hier neerzetten."}</p>`}
         ${me().owner ? `<button type="button" class="ghost" data-nieuw>${icoon("plus")}Ruimte of iets anders erbij</button>` : ""}`;
-    } catch (err) { root.innerHTML = `<h2>Samen plannen</h2><p class="error">${esc(err.message)}</p>`; }
+    } catch (err) { root.innerHTML = `<h2>Samen plannen</h2><p class="error" role="alert">${esc(err.message)}</p>`; }
   }
   root.addEventListener("change", async (e) => {
     if (e.target.id !== "samenZien") return;

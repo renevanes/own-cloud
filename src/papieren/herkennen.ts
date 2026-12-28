@@ -127,6 +127,8 @@ const WOORDEN: [Soort, number, string][] = [
   ["wonen", 6, "huur(?:overeenkomst|contract)|lease agreement|tenancy agreement|koopovereenkomst (?:woning|appartement)"], ["wonen", 3, "huurder|verhuurder|tenant|landlord|vereniging van eigenaars|vve|hypotheek\\p{L}*|mortgage"], ["wonen", 1, "huurprijs|servicekosten|waarborgsom|woonruimte|woning|appartement"],
   ["abonnement", 4, "\\p{L}*abonnement(?:en)?|lidmaatschap|subscription|membership|energie(?:contract|overeenkomst)|leveringsovereenkomst"], ["abonnement", 2, "sim[ -]?only|internet|elektriciteit|stroom|gas|sportschool|fitness|glasvezel|donateur"],
   ["garantie", 6, "garantie(?:bewijs|certificaat|kaart)|warranty (?:certificate|card)"], ["garantie", 3, "garantie(?:periode|termijn|voorwaarden)?|warranty"], ["garantie", 1, "serienummer|serial number|aankoopbewijs|aankoopdatum|reparatie"],
+  // Een bon met de garantie erop bewaar je om die garantie, ook al staat er Factuur boven.
+  ["garantie", 2, `garantie(?!\\p{L})[^\\d.]{0,20}?${DUUR}|${DUUR} (?:volledige |fabrieks|limited )?(?:garantie|warranty)`],
   ["rekening", 4, "factuur|invoice|rekening courant|nota|aanmaning|betalingsherinnering|acceptgiro"], ["rekening", 2, "te betalen|betalingskenmerk|factuurnummer|amount due|vervaldatum factuur"],
   ["belasting", 6, "aanslag(?:biljet|nummer)?|belastingdienst|woz(?:-?(?:waarde|beschikking))?|\\p{L}+belasting(?:en)?"], ["belasting", 3, "belasting(?:en)?|toeslag(?:en)?|btw-?aangifte|aangifte|waterschap|tax (?:return|assessment)"],
   ["auto", 5, "kenteken(?:bewijs|card)?|apk(?:-?\\p{L}+)?|rdw|private lease|leaseauto|vehicle registration"], ["auto", 2, "voertuig|rijbewijs|kilometerstand|merk en type|vehicle"],
@@ -201,7 +203,7 @@ export function lees(tekst: string, o: { naam?: string; onderwerp?: string; leer
     const v = zoek(zinnen, ZONDER_JAAR, (m) => { const na = start && start > dagenErbij(o.vandaag, -400) ? start : o.vandaag, j = Number(na.slice(0, 4)); return [j, j + 1].map((x) => leesDatum(`${m[1]} ${m[2]} ${x}`)).find((d) => d && d > na) ?? null; });
     eind = neem("eind", v);
   }
-  if (!eind && start) eind = neem("eind", zoek(zinnen, LOOPTIJD.map((p) => ({ p, niet: /proeftijd|probation|betalingstermijn|binnen \d+ dagen/i })), (m) => { const [g, w] = m.slice(-2), t = termijn(g, w); return t && !/d$/.test(t) ? dagenErbij(schuif(start, t), -1) : null; }));
+  if (!eind && start) eind = neem("eind", zoek(zinnen, LOOPTIJD.map((p) => ({ p, niet: s.soort === "rekening" ? /proeftijd|probation|betalingstermijn|binnen \d+ dagen|garantie|warranty/i : /proeftijd|probation|betalingstermijn|binnen \d+ dagen/i })), (m) => { const [g, w] = m.slice(-2), t = termijn(g, w); return t && !/d$/.test(t) ? dagenErbij(schuif(start, t), -1) : null; }));
   let opzeg = neem("opzeg", zoek(zinnen, OPZEG, (m) => { const [g, w] = m.slice(1, 3), t = termijn(g, w); return t && Number(t.slice(0, -1)) * (t.endsWith("m") ? 30 : t.endsWith("w") ? 7 : 1) <= 400 ? t : null; })) ?? "";
   let verlengt = "";
   const nee = zoek(zinnen, [NIET_DOOR], (m) => m[0]), door = nee ? null : zoek(zinnen, DOOR, (m) => termijn(m[1], m[2]) || null);

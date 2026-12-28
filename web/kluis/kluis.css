@@ -1,6 +1,8 @@
+:where(a[href], button, summary) { min-height: 24px; } /* minstens zo hoog, anders raak je hem met je vinger niet */
 html, body { height: 100%; }
 body { display: grid; grid-template-columns: minmax(0, 1fr); justify-items: center; }
 #kluis { width: min(760px, 100%); min-height: 100%; display: flex; flex-direction: column; padding: max(14px, env(safe-area-inset-top)) 16px max(12px, env(safe-area-inset-bottom)); }
+:where(a) { color: var(--accent); }
 [hidden] { display: none !important; }
 input, textarea { width: 100%; min-height: 46px; padding: 9px 12px; border: 1px solid var(--line); border-radius: var(--hoek-knop, 10px); background: var(--panel); }
 input:focus, textarea:focus { outline: none; border-color: var(--accent); box-shadow: 0 0 0 3px var(--accent-soft); }

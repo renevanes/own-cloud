@@ -22,7 +22,7 @@ function maak({ api, esc, me, section }) {
     Object.assign(me(), { gebruik: d.soort, onderdelen: d.onderdelen });
   }
   async function laad() {
-    try { teken(await api("/api/gebruik")); } catch (err) { root.innerHTML = `<h2>Soort gebruik</h2><p class="error">${esc(err.message)}</p>`; }
+    try { teken(await api("/api/gebruik")); } catch (err) { root.innerHTML = `<h2>Soort gebruik</h2><p class="error" role="alert">${esc(err.message)}</p>`; }
   }
   root.addEventListener("change", async (e) => {
     if (bezig) return;

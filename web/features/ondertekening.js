@@ -80,7 +80,7 @@ function maak({ api, esc, section }) {
     if (!e.target.closest("[data-weg]") || !confirm("Iedereen gebruikt dan weer zijn eigen handtekening. Doorgaan?")) return;
     try { d = await api("/api/ondertekening", { method: "DELETE" }); teken("De ondertekening staat uit."); } catch (err) { zeg(err); }
   });
-  return { async show() { try { d = await api("/api/ondertekening"); teken(); } catch (err) { root.innerHTML = `<h2>Ondertekening</h2><p class="error">${esc(err.message)}</p>`; } } };
+  return { async show() { try { d = await api("/api/ondertekening"); teken(); } catch (err) { root.innerHTML = `<h2>Ondertekening</h2><p class="error" role="alert">${esc(err.message)}</p>`; } } };
 }
 
 /** Hoe dit onderdeel in de app komt: zie index.js. */

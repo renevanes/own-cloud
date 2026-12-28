@@ -35,10 +35,12 @@ export function createFotoselectie({ api, esc, me, fotolijst }, delen) {
     raster.classList.toggle("kiest", actief);
     const merk = (el, aan, naam) => {
       el.classList.toggle("gekozen", aan);
-      if (actief) { el.setAttribute("role", "checkbox"); el.setAttribute("aria-checked", String(aan)); el.setAttribute("aria-label", naam); el.tabIndex = 0; }
-      else for (const a of ["role", "aria-checked", "aria-label", "tabindex"]) el.removeAttribute(a);
+      if (actief) { el.setAttribute("role", "checkbox"); el.setAttribute("aria-checked", String(aan)); if (naam) { el.setAttribute("aria-label", naam); el.tabIndex = 0; } }
+      else if (naam) for (const a of ["role", "aria-checked", "aria-label", "tabindex"]) el.removeAttribute(a);
+      else { el.setAttribute("role", "button"); el.removeAttribute("aria-checked"); }
     };
-    for (const el of raster.querySelectorAll(".ph")) { const f = fotoVan(el); if (f) merk(el, gekozen.has(f.id), f.filename); }
+    // Een foto is altijd al een knop met een naam (fotoraster.js); alleen de kop van een maand wordt er een zolang je kiest.
+    for (const el of raster.querySelectorAll(".ph")) { const f = fotoVan(el); if (f) merk(el, gekozen.has(f.id)); }
     for (const kop of raster.querySelectorAll("h3")) merk(kop, actief && vanMaand(kop).every((el) => el.classList.contains("gekozen")), kop.textContent);
   }
   function tekenBalk() {
@@ -91,7 +93,7 @@ export function createFotoselectie({ api, esc, me, fotolijst }, delen) {
   raster.addEventListener("pointermove", (e) => { if (wacht && Math.hypot(e.clientX - van[0], e.clientY - van[1]) > 10) los(); });
   for (const s of ["pointerup", "pointercancel"]) raster.addEventListener(s, los);
   raster.addEventListener("contextmenu", (e) => { if (wacht || ingedrukt) e.preventDefault(); });
-  raster.addEventListener("keydown", (e) => { if (actief && [" ", "Enter"].includes(e.key) && e.target.role === "checkbox") { e.preventDefault(); e.target.click(); } });
+  raster.addEventListener("keydown", (e) => { if (actief && [" ", "Enter"].includes(e.key) && e.target.matches("h3[role=checkbox]")) { e.preventDefault(); e.target.click(); } });
   document.addEventListener("keydown", (e) => { if (e.key === "Escape" && actief && !scherm.hidden && !document.querySelector("dialog[open]")) stop(); });
   start.onclick = () => { if (actief) return stop(); begin(); teken(); };
 

@@ -2,6 +2,7 @@ import { test, expect, type Page } from "@playwright/test";
 import { formaten, prijzenStand } from "./prijzenstand.js";
 import { meet, meetVenster, volgLaden } from "../helpers/kaders.js";
 // Niets valt buiten zijn kader: elk scherm op een smalle telefoon, met elk uitklapblok open, in beide talen en met langere teksten.
+// Meteen erbij: is het ook te gebruiken met een schermlezer en zonder muis (test/helpers/voorlezen.ts)?
 // De schermen komen uit de app zelf, dus een nieuw scherm of onderdeel doet vanzelf mee.
 test.use({ serviceWorkers: "block", viewport: { width: 360, height: 780 } });
 const LANG = "Burgemeester van der Heijden-Oosterhuis en kinderen", ADRES = "penningmeester.oudercommissie@basisscholengemeenschap.voorbeeld.test";
@@ -10,7 +11,7 @@ const wijstNaar = () => [...document.querySelectorAll<HTMLElement>('main:not([hi
   .map((e) => (e.dataset.deel ? `${location.hash.slice(1).split("/").slice(0, location.hash.startsWith("#deel/") ? 2 : 1).join("/")}/${e.dataset.deel}` : e.getAttribute("href")!.slice(1)).replace(/\/$/, "")).filter((h) => /^(deel|werk|thuis|instellingen)\//.test(h));
 /** Per scherm de knoppen die een venster openen; na ">>" een knop in dat venster. Een nieuw venster hoort hierbij, zonder woorden uit één taal. */
 const VENSTERS: Record<string, string[]> = {
-  "instellingen/toestellen": ["[data-toestel]"],
+  "instellingen/toestellen": ["[data-toestel]"], "instellingen/sneltoetsen": ["[data-toon]"],
   vandaag: ["[data-omgeving-knop]", "[data-wacht]", "[data-wacht] >> #wachtDlg [data-voorstel]"], mail: ["#composeFab", "#composeFab >> #composeDlg .onderteken-rij button", "#composeFab >> #composeDlg button:text-matches('Vaste antwoorden|Saved replies')", "#composeFab >> #composeDlg button:text-matches('Uit je cloud|From your cloud')", "#mailFilter", "#mailWeergave"],
   agenda: ["#calMode", "#dayList [data-agendas]", "#newEvent", "#newEvent >> #eventDlg [data-moment]", "#dayList .item"], taken: ["#taskWeergave", "#taskListNew", "#taskMore", "#taskList [data-open]"], notities: ["#noteWeergave"], contacten: [".contact-dubbel button", ".contact-bar button >> #contactBestand"],
   fotos: ["#fotoWeergave", "#facesButton", "#albumButton", "#albumButton >> #gezinDlg [data-nieuw]", "#photoMapButton", "#photoGrid .ph", "#fotoKies >> #photoGrid .ph >> #fotoBalk [data-doe=meer]", "#fotoBalk [data-doe=album]", "#fotoBalk [data-doe=meer] >> dialog:modal [data-act=tag]", "#fotoBalk [data-doe=meer] >> dialog:modal [data-act=datum] >> #fotoDatumDlg [name=hoe], #fotoDatumDlg [name=op]"],

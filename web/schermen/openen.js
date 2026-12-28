@@ -6,6 +6,7 @@ import { mail, openMessage } from "./mail.js";
 import { features } from "./onderdelen.js";
 import { loaded, switchTab } from "./tabs.js";
 
+/** Elk resultaat opent in zijn eigen onderdeel, als een nieuwe stap: de terugknop brengt je terug bij je zoekresultaten. */
 const vanZoeken = (hash) => { history.pushState(null, "", "#" + hash); return switchTab(hash); };
 let onderweg = null;
 function stapTerug() {
@@ -49,11 +50,3 @@ export async function zoekBestand(r) {
 /** Wat bij een andere dienst blijft staan: de map openen waar het in staat, en dan het bestand. */
 export async function zoekElders(r) { await vanZoeken("bestanden/" + (r.isMap ? r.id : r.in)); if (!r.isMap) features.bestanden.view(r); }
 export function zoekFoto(r, items) { ph.lijst = items; showPhoto(items.indexOf(r)); metTerugknop($("#photoDlg")); }
-
-/** De knoppen op dit scherm; app.js roept dit één keer aan. */
-export function startOpenen() {
-  // Elk resultaat opent in zijn eigen onderdeel, als een nieuwe stap: de terugknop brengt je terug bij je zoekresultaten.
-  document.addEventListener("keydown", (e) => {
-    if ((e.ctrlKey || e.metaKey) && !e.shiftKey && !e.altKey && e.key.toLowerCase() === "k" && !$("#app").hidden && !$("dialog[open]")) { e.preventDefault(); if ($("#tab-zoeken").hidden) location.hash = "zoeken"; $("#zoekQ").select(); }
-  });
-}

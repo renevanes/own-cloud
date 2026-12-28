@@ -7,7 +7,7 @@ const KLEUREN = [["#0c6b4e", "Groen"], ["#1f5fbf", "Blauw"], ["#0b7285", "Petrol
  * De huisstijl van de cloud (src/huisstijl): de eigen naam en het logo in de kop, op het inlogscherm en in het tabblad, met klein
  * erbij dat het op Eigen Cloud werkt. En het scherm waar de eigenaar ze kiest; elke keuze is meteen te zien en bewaard.
  */
-function maak({ api, esc, section }) {
+function maak({ api, esc, section }, delen) {
   const $ = (s, el = document) => el.querySelector(s), root = section("huisstijl", "Huisstijl"), basis = document.title, inlogkop = $("#loginForm h1"), inlogtekst = $("#loginForm h1 + p");
   const inlogNaam = inlogkop.textContent;
   let nu = { naam: null, logo: null }, d = null;
@@ -23,7 +23,7 @@ function maak({ api, esc, section }) {
   function toon(h) {
     nu = h; const eigen = !!(h.naam || h.logo), naam = h.naam ?? inlogNaam;
     document.documentElement.toggleAttribute("data-huisstijl", eigen);
-    document.title = h.naam ?? basis; $("link[rel=icon]").href = h.logo ?? "/icon.svg";
+    delen.bovenbalk.cloud(h.naam ?? basis); $("link[rel=icon]").href = h.logo ?? "/icon.svg";
     for (const m of document.querySelectorAll("#login .merk, #invite .merk, .topbar .merk")) m.outerHTML = h.logo ? `<img class="merk" src="${esc(h.logo)}" alt="">` : MERK;
     inlogkop.textContent = naam; onder.hidden = voet.hidden = !eigen; inlogtekst.hidden = !!h.naam;
     if (h.logo) kopLogo.src = h.logo;
@@ -76,7 +76,7 @@ function maak({ api, esc, section }) {
     if ("facturen" in b.dataset) doe(() => api("/api/huisstijl/facturen", { method: "POST" }), "Bewaard.");
     if ("terugzetten" in b.dataset && confirm("Je naam, logo en kleur gaan weg. Doorgaan?")) doe(() => api("/api/huisstijl", { method: "DELETE" }), "Alles staat weer zoals het was.");
   });
-  return { haal, nu: () => nu, async show() { try { d = await api("/api/huisstijl"); teken(); } catch (err) { root.innerHTML = `<h2>Huisstijl</h2><p class="error">${esc(err.message)}</p>`; } } };
+  return { haal, nu: () => nu, async show() { try { d = await api("/api/huisstijl"); teken(); } catch (err) { root.innerHTML = `<h2>Huisstijl</h2><p class="error" role="alert">${esc(err.message)}</p>`; } } };
 }
 
 /** Hoe dit onderdeel in de app komt: zie index.js. */

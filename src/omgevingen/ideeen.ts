@@ -10,7 +10,7 @@ import { GEDEELD } from "../inkoop/herkennen.js";
 import { adressenVan, alleKlanten, mailDruk, VOOR_IEDEREEN } from "../werk/klanten.js";
 import { omgevingen, plekVan } from "./index.js";
 import { telLos } from "./kiezen.js";
-import { zaakVan } from "./zaken.js";
+import { zakenPer } from "./zaken.js";
 
 export interface Idee { zoek: string; naam: string; van: number; naar: number; aantal: number }
 const HOOGUIT = 5, KIJK = 12, sleutel = (me: number) => `omgeving-niet:${me}`, even = () => new Promise<void>((r) => setImmediate(r));
@@ -24,7 +24,8 @@ function bekend(me: number): Bekend {
   const alle = omgevingen(me), uit: Bekend = new Map();
   const zet = (wie: string, naar: number, naam: string) => { const er = uit.get(wie); uit.set(wie, er === undefined ? { naar, naam } : er?.naar === naar ? er : null); };
   const breed = (adres: string) => { const d = adres.slice(adres.lastIndexOf("@") + 1); return d && !VOOR_IEDEREEN.has(d) && !GEDEELD.has(d) ? `@${d}` : null; };
-  if (onderdeelAan("werk", me)) for (const k of alleKlanten(me, true)) { const o = zaakVan(me, "klant", k.id)?.id ?? alle.find((x) => x.soort === "bedrijf")?.id; if (o) for (const a of adressenVan(k)) zet(a, o, k.naam); }
+  const zaak = zakenPer(me, "klant"), bedrijf = alle.find((x) => x.soort === "bedrijf")?.id;
+  if (onderdeelAan("werk", me)) for (const k of alleKlanten(me, true)) { const o = zaak(k.id)?.id ?? bedrijf; if (o) for (const a of adressenVan(k)) zet(a, o, k.naam); }
   const plek = new Map<number, ReturnType<typeof plekVan>>();
   for (const c of db.prepare(`SELECT c.name, c.email, c.vcard, c.user_id AS van, COALESCE(b.boek_id, 0) AS boek FROM contacts c LEFT JOIN contact_boek b ON b.contact_id = c.id WHERE ${contactAccessSql("c")} AND (c.email LIKE '%@%' OR b.boek_id IS NOT NULL) LIMIT 20000`).iterate(me, me) as Iterable<{ name: string; email: string | null; vcard: string; van: number; boek: number }>) {
     if (!plek.has(c.boek)) plek.set(c.boek, plekVan(me, "adresboek", c.boek, c.van)); const o = plek.get(c.boek); if (!o) continue;

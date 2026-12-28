@@ -128,7 +128,7 @@ export function createKoppelingen({ api, esc, section }, delen) {
   async begin(id, daarna = null) { na = daarna; data = await api("/api/koppelingen"); if (data.reden) throw new Error(data.reden); const nog = data.koppelingen.find((k) => k.dienst === id && k.vanMij && k.aanmelden); if (nog) toon(nog); else nieuw(dienst(id)); }, async show(naam) {
     if (naam !== "koppelingen") return;
     if (!data) root.innerHTML = '<h2>Koppelingen</h2><p class="muted">Laden…</p>';
-    try { data = await api("/api/koppelingen"); teken(); } catch (err) { root.innerHTML = `<h2>Koppelingen</h2><p class="error">${esc(err.message)}</p>`; }
+    try { data = await api("/api/koppelingen"); teken(); } catch (err) { root.innerHTML = `<h2>Koppelingen</h2><p class="error" role="alert">${esc(err.message)}</p>`; }
   } };
 }
 
