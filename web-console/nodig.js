@@ -219,7 +219,7 @@ function act(box, ctx, x, l, opts) {
 }
 
 /** Titel van een onderdeel in een venster (regelVenster). */
-const TITELS = { scaleway: "Scaleway met één sleutel", desec: "Gratis deSEC-account", mollie: "Mollie nagaan", mail: "Mail van je Dienst", openprovider: "Openprovider koppelen", domein: "Domein", dns: "DNS voor je domein", adressendienst: "Gratis-adressendienst", server: "Server op starttegoed" };
+const TITELS = { scaleway: "Scaleway met één sleutel", desec: "Gratis deSEC-account", mollie: "Mollie nagaan", mail: "Mail van je Dienst", openprovider: "Openprovider koppelen", domein: "Domein", dns: "DNS voor je domein", adressendienst: "Gratis-adressendienst", server: "Server op starttegoed", klantservers: "Servers voor klanten" };
 
 /**
  * Eén onderdeel regelen in een venster, zonder de lijst eromheen: hetzelfde paneel als in "Wat je nodig hebt". Voor de
@@ -265,20 +265,25 @@ const eur = (bedrag) => `€ ${String(bedrag).replace(".", ",")}`;
 /** Het resultaat van POST /api/aanbieder/domein: waar de DNS staat, wat er moet, en (vrij) kopen bij Openprovider. */
 function domeinResult(el, ctx, r, again) {
   const { esc } = ctx;
-  const dsBlock = r.ds?.length && (r.goed === false || r.dnssec === false) ? `<div><small class="muted">DS-gegevens (DNSSEC):</small>${r.ds.map((x) => `<div>${copyLine(ctx, x)}</div>`).join("")}</div>` : "";
+  // Een stukje van een domein: de regels om over te nemen, elk met een eigen knop.
+  const regels = r.deel && r.geregistreerd !== false && r.goed === false ? r.deel.regels : r.deel && r.goed && r.dnssec === false ? r.deel.regels.filter((x) => x.type === "DS") : [];
+  const dsBlock = r.deel ? (regels.length ? `<ul class="results nregels">${regels.map((x) => `<li class="meh"><b>${esc(x.type)}</b> met naam <b>${esc(x.naam)}</b>${copyLine(ctx, x.waarde)}</li>`).join("")}</ul>` : "") : r.ds?.length && (r.goed === false || r.dnssec === false) ? `<div><small class="muted">DS-gegevens (DNSSEC):</small>${r.ds.map((x) => `<div>${copyLine(ctx, x)}</div>`).join("")}</div>` : "";
   const lines = [];
-  if (r.geregistreerd === false) { if (!r.uitleg) lines.push(`<li class="meh">${esc(r.zone)} lijkt nog niet geregistreerd</li>`); }
+  if (r.deel) {
+    if (r.geregistreerd) lines.push(`<li>${esc(r.deel.van)} bestaat${r.deel.bij ? `; de DNS staat bij ${esc(r.deel.bij)}` : ""}</li>`, r.goed ? `<li>${esc(r.zone)} werkt</li>` : `<li class="meh">De regels voor ${esc(r.zone)} staan er nog niet</li>`);
+    else if (r.geregistreerd === null) lines.push(`<li class="unknown">Kon niet nagaan waar ${esc(r.deel.van)} staat</li>`);
+  } else if (r.geregistreerd === false) { if (!r.uitleg) lines.push(`<li class="meh">${esc(r.zone)} lijkt nog niet geregistreerd</li>`); }
   else if (r.geregistreerd === null) lines.push(`<li class="unknown">Kon niet nagaan of ${esc(r.zone)} bestaat</li>`);
   else lines.push(`<li>${esc(r.zone)} is geregistreerd${r.bij ? `; de DNS staat bij ${esc(r.bij)}` : ""}<small>${esc(r.nameservers.join(", "))}</small></li>`);
-  if (r.doel && r.geregistreerd) lines.push(r.goed ? `<li>De nameservers wijzen naar ${esc(r.doel.naam)}</li>` : `<li class="meh">De nameservers moeten naar ${esc(r.doel.naam)}<small>${esc(r.doel.nameservers.join(", "))}</small></li>`);
+  if (r.doel && r.geregistreerd && !r.deel) lines.push(r.goed ? `<li>De nameservers wijzen naar ${esc(r.doel.naam)}</li>` : `<li class="meh">De nameservers moeten naar ${esc(r.doel.naam)}<small>${esc(r.doel.nameservers.join(", "))}</small></li>`);
   if (r.dnssec === true) lines.push(`<li>DNSSEC staat aan</li>`);
-  if (r.dnssec === false && r.goed) lines.push(`<li class="meh">DNSSEC staat nog niet aan</li>`);
+  if (r.dnssec === false && r.goed && !r.deel) lines.push(`<li class="meh">DNSSEC staat nog niet aan</li>`);
   if (r.openprovider?.fout) lines.push(`<li class="unknown">Openprovider: ${esc(r.openprovider.fout)}</li>`);
   const buy = r.geregistreerd === false && r.openprovider?.vrij && r.openprovider.prijs;
   el.innerHTML = `${lines.length ? `<ul class="results">${lines.join("")}</ul>` : ""}
     ${r.uitleg ? `<p style="margin:0">${esc(r.uitleg)}</p>` : ""}${dsBlock}
     ${r.kanDelegeren ? `<div><button type="button" class="btn primary" id="nDel">Zet het voor me goed via Openprovider</button></div>` : ""}
-    ${r.geregistreerd === false && !r.openprovider?.gekoppeld ? `<p class="muted" style="margin:0"><small>Koppel Openprovider (hieronder bij Optioneel) om het domein hier te kopen.</small></p>` : ""}
+    ${r.geregistreerd === false && !r.deel && !r.openprovider?.gekoppeld ? `<p class="muted" style="margin:0"><small>Koppel Openprovider (hieronder bij Optioneel) om het domein hier te kopen.</small></p>` : ""}
     ${buy ? `<form class="fields panel" id="nBuy"><b>${esc(r.zone)} kopen bij Openprovider</b>
       <p style="margin:0">${esc(eur(r.openprovider.prijs.bedrag))} per jaar (zonder btw), van je Openprovider-tegoed. Het verlengt elk jaar vanzelf; opzeggen doe je bij Openprovider.</p>
       <small class="muted">Houder van het domein (komt in het register). Leeg laten als je bij Openprovider al een houder met je e-mailadres hebt.</small>
@@ -623,13 +628,40 @@ function pOpenprovider(body, ctx, again) {
   };
 }
 
+/** Waar de servers van klanten komen: een sleutel van Hetzner, in een project dat alleen voor klanten is. */
+function pKlantservers(body, ctx, again) {
+  const { esc, a } = ctx, nu = a.accounts?.hetznerToken;
+  body.innerHTML = `<ol class="guide">
+      <li><b>Een account bij Hetzner.</b> Heb je er al een, log dan alleen in.
+        <div>${linkBtn(ctx, ctx.links.hetzner, "Hetzner openen")}</div></li>
+      <li><b>Een nieuw project</b>, bijvoorbeeld <i>Klanten</i>. Zet daar niets anders in: zo staan de clouds van je klanten apart van je eigen servers.</li>
+      <li><b>Een sleutel.</b> Open het project en kies Beveiliging, dan API-tokens. Maak een token met <i>lezen en schrijven</i> en plak hem hier.</li>
+    </ol>
+    <form class="fields" id="nf"><label>Sleutel van Hetzner<div class="paste"><input name="token" value="${esc(nu ?? "")}" autocomplete="off" autocapitalize="off" spellcheck="false" required><button type="button" class="btn" data-paste>Plakken</button></div>
+      <small>Bewaren kost niets. Er komt pas een server bij de eerste bestelling.</small></label>
+      <p class="msg"></p><div class="actions" style="margin:0"><button class="btn primary">Bewaren en controleren</button>${nu ? `<button type="button" class="btn" id="nWeg">Sleutel weghalen</button>` : ""}</div></form>`;
+  wireLinks(body, ctx);
+  const f = body.querySelector("#nf");
+  f.querySelector("[data-paste]").onclick = async () => { const t = await ctx.readClipboard(); if (t) f.token.value = t.trim(); else ctx.formMsg(f, "Het klembord is leeg. Plak met lang drukken in het veld."); };
+  const bewaar = async (knop, token) => {
+    try {
+      const r = await ctx.busy(knop, () => ctx.api("/api/aanbieder/accounts", { method: "POST", body: { hetznerToken: token } })), c = r.checks.find((x) => x.id === "hetzner");
+      ctx.a = await ctx.api("/api/aanbieder");
+      if (c && !c.ok) { ctx.formMsg(f, c.detail); return again.rows(); }
+      again(`<p class="msg ok" style="margin:0">${esc(c?.detail ?? "De sleutel is weg.")}${a.server ? " Het gaat in met Wijzigingen toepassen bij Je dienst." : ""}</p>`);
+    } catch (err) { ctx.formMsg(f, err.message); }
+  };
+  f.onsubmit = (e) => { e.preventDefault(); bewaar(f.querySelector("button.primary"), f.token.value); };
+  body.querySelector("#nWeg")?.addEventListener("click", (e) => bewaar(e.target, ""));
+}
+
 /** Per onderdeel het paneel onder "Regelen". */
-const PANELS = { domein: pDomein, dns: pDns, scaleway: pScaleway, mollie: pMollie, mail: pMail, desec: pDesec, openprovider: pOpenprovider, adressendienst: pAdressen, server: pServer };
+const PANELS = { domein: pDomein, dns: pDns, scaleway: pScaleway, mollie: pMollie, mail: pMail, desec: pDesec, openprovider: pOpenprovider, adressendienst: pAdressen, server: pServer, klantservers: pKlantservers };
 
 function pAdressen(body, ctx, again) {
   const { esc, a } = ctx;
-  body.innerHTML = `<p style="margin:0"><small class="muted">De gratis-adressendienst draait mee op de server van je Dienst en heeft een eigen domein nodig (de gedeelde zone, bijvoorbeeld eigencloud.nl), bij deSEC, met een token dat tokens mag beheren (bij deSEC hierboven: "Ook een token voor de gratis-adressendienst").</small></p>
-    <form class="fields" id="nf"><label>Gedeelde zone<input name="zone" value="${esc(a.adressen?.zone ?? "")}" placeholder="Bijvoorbeeld eigencloud.nl" autocapitalize="off" spellcheck="false" required></label>
+  body.innerHTML = `<p style="margin:0"><small class="muted">Elke klant krijgt een adres onder jouw domein. Dat kan onder een stukje van een domein dat je al hebt: je website en mail blijven dan zoals ze zijn. Zet eerst bij deSEC het vinkje "Ook een token voor de gratis-adressendienst" aan.</small></p>
+    <form class="fields" id="nf"><label>Adressen onder<input name="zone" value="${esc(a.adressen?.zone ?? a.defaultAdressenZone ?? "")}" placeholder="Bijvoorbeeld eigencloud.nl" autocapitalize="off" spellcheck="false" required><small>Een klant heet dan bijvoorbeeld vanes.${esc(a.adressen?.zone ?? a.defaultAdressenZone ?? "eigencloud.nl")}. Kies dit goed: later wijzigen betekent een nieuw adres voor je klanten.</small></label>
       <p class="msg"></p><div class="actions" style="margin:0"><button class="btn primary">Nagaan</button>${a.hub ? `<a class="btn" href="#aanbieder/adressendienst">Aan- of uitzetten</a>` : ""}</div></form>
     <div id="nRes" class="fields"></div>`;
   const f = body.querySelector("#nf"), res = body.querySelector("#nRes");

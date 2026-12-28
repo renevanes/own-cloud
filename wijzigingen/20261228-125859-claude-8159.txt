@@ -1,0 +1,5 @@
+Aanbieder worden: bij Wat je nodig hebt staat nu Servers voor klanten. De app leidt je in drie stappen naar een sleutel van Hetzner, zodat een klant minder kost dan hij opbrengt. Bewaren bestelt niets.
+Klaar voor klanten waarschuwt als een pakket je meer kost dan het opbrengt.
+Klanten kunnen een adres krijgen onder een stukje van een domein dat je al hebt. De app laat zien welke regels je daarvoor toevoegt; je website en mail blijven zoals ze zijn.
+Veiliger: een andere cloud onder hetzelfde domein kan niets doen met jouw aanmelding.
+De knop Probleem kopiëren staat in Beheer nu naast de juiste zin.

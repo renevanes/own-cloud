@@ -294,6 +294,8 @@ test("console: gratis-adressendienst aanzetten (live gecontroleerd) en het opsta
   assert.equal(r.ok, false);
   assert.match(r.checks[0].detail, /accepteert dit token niet/);
   r = await aanbieder.saveAdressen(c, { zone: "anders.nl", desecToken: "desec-centraal" });
+  assert.equal(r.ok, true, "een zone die er nog niet is maakt de app zelf"); assert.equal(up.st.desec.zones.get("anders.nl")?.account, "centraal"); delete c.console.aanbieder.adressen;
+  up.desecAccount("desec-ander", "ander"); r = await aanbieder.saveAdressen(c, { zone: "eigencloud.nl", desecToken: "desec-ander" });
   assert.match(r.checks[0].detail, /staat niet in het deSEC-account/);
   r = await aanbieder.saveAdressen(c, { zone: "eigencloud.nl", desecToken: "zonder-recht" });
   assert.equal(r.ok, false);
