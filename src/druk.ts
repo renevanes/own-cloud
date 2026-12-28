@@ -24,6 +24,7 @@ import type { Check } from "./health.js";
 import { hulpjes, inGebruik } from "./hulp.js";
 import { schijfVol } from "./schijfruimte.js";
 import { sindsVorige, waardoor } from "./stilstand.js";
+import { letOpStilstand } from "./stilstandplek.js";
 
 const SEC = 1000, MIN = 60 * SEC, UUR = 60 * MIN;
 
@@ -306,7 +307,9 @@ export function startDruk(): () => void {
   verdacht = lees<string[]>((() => { try { return fs.readFileSync(spoor(), "utf8"); } catch { return undefined; } })(), []);
   gestart = Date.now(); opgeschreven = JSON.stringify(verdacht);
   let vorige = performance.now();
+  const plek = letOpStilstand((pad) => console.warn(`druk: tijdens die stilstand was de cloud bezig met: ${pad}`));
   const timer = setInterval(() => {
+    plek.tik();
     // Kwam deze tik te laat, dan stond alles zolang stil. Zwaar werk rust dan even uit, zodat de server weer bij komt.
     const nu = performance.now(), stil = nu - vorige - 500, hier = sindsVorige(); vorige = nu;
     if (stil > 700 && bezig.size) rustTot = Date.now() + meter.rust(stil);
@@ -321,7 +324,7 @@ export function startDruk(): () => void {
   // Netjes gestopt (bijwerken, herstarten): dan was er niets mis met wat er liep.
   const netjes = (code: number) => { if (code === 0 || code === 75) fs.rmSync(spoor(), { force: true }); };
   process.on("exit", netjes);
-  return () => { clearInterval(timer); process.off("exit", netjes); fs.rmSync(spoor(), { force: true }); };
+  return () => { clearInterval(timer); plek.stop(); process.off("exit", netjes); fs.rmSync(spoor(), { force: true }); };
 }
 
 /** Voor Gezondheid: alleen als er iets wacht. */

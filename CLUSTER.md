@@ -202,6 +202,8 @@ Zware acties mogen de cloud niet laten omvallen, en valt er toch een server om, 
   apart (`orphans/<tijd>/rest.json`); in het centrale logboek staat hoeveel het er zijn. Daarna gaat de grote database weg, tenzij de eigenaar dat bij Regels uitzet (keuze van Rene, 28-12-2026).
 - **Haperen opsporen** (`src/tragevragen.ts`): duurt een vraag aan de database langer dan een seconde, dan staat hij met naam in het logboek (zonder de
   waarden), en bij een overname ook bij de gebeurtenis. Een hele database lezen gebeurt in een eigen draad (`src/cluster/keuren.ts`).
+- **Rekent de cloud te lang**, dan zegt het logboek welk stuk van het programma dat was (`src/stilstandplek.ts`): een draad ernaast kijkt mee zodra de cloud anderhalve
+  tel zwijgt. Er staan alleen namen van functies en bestanden in.
   Staat een server langer dan drie tellen stil, dan staat erbij waar de tijd bleef: vragen aan de database, rekenen of wachten (`src/stilstand.ts`).
 - **Zwaar lezen naast de cloud** (`src/leesdraad.ts`): vlak na een herstart staat er niets in het geheugen en komt elke vraag van de schijf. Eén zware vraag
   hield dan iedereen op, tot de reserve het overnam (28-12-2026: 23 seconden). Zulke vragen lopen nu in een eigen draad die alleen kan lezen, twee tegelijk
