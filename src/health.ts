@@ -331,9 +331,10 @@ export async function runChecks(cluster: ClusterInfo | null): Promise<Check[]> {
       detail: `Op geen enkele server en in geen enkele back-up: ${r.kwijt.wat}. Je cloud blijft zoeken. Gooi geen oude schijf of oude server weg voordat dit is opgelost.` });
   }
   const thuis = thuisCheck(); if (thuis) checks.push(thuis);
+  const drillToen = Math.round(drillAge! * 24) < 24 ? "vandaag" : `${Math.round(drillAge!)} dagen geleden`;
   const drillOk = !!cluster.lastDrill?.ok && drillAge! < cluster.drillEveryDays * 2;
   checks.push({ id: "backup.drill", group: "Back-up", title: "Herstel getest (brandoefening)", status: cluster.lastDrill && !cluster.lastDrill.ok ? "fail" : drillOk ? "ok" : "warn",
-    detail: cluster.lastDrill ? `${cluster.lastDrill.ok ? "Geslaagd" : "Mislukt"} — ${Math.round(drillAge! * 24) < 24 ? "vandaag" : Math.round(drillAge!) + " dagen geleden"}` : "Nog nooit getest",
+    detail: cluster.lastDrill ? cluster.lastDrill.ok ? `Geslaagd — ${drillToen}` : `Mislukt — ${drillToen}. Wat er misging, staat bij Back-uptests.` : "Nog nooit getest",
     fix: drillOk ? undefined : { action: "drill:run", label: "Nu testen" } });
 
   // Servers

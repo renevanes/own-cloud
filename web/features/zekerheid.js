@@ -168,7 +168,7 @@ export function createZekerheid({ api, esc, section, me, houdBij }) {
         ${rij("Terughalen getest", z.getest ? `Voor het laatst gelukt op ${new Date(z.getest).toLocaleDateString("nl-NL", { day: "numeric", month: "long" })}.` : "Nog niet gelukt. Tot die tijd is een back-up een belofte.", chip(z.getest ? ["Gelukt", "goed"] : ["Nog niet", "matig"]))}
         ${rij("Iets weggegooid of gehackt", `Je cloud kan tot ${z.terugDagen} dagen terug in de tijd.`)}
         ${rij("Kopie thuis", thuis ? "Ook als alle clouds wegvallen, heb jij alles nog." : "De enige kopie die van geen enkele cloud afhangt.", thuis ? "" : chip(["Nog niet", "matig"]))}</ul>
-      ${thuis ? "" : link("thuiskopie", "Een kopie thuis instellen")}
+      ${link("backuptests", "Alle back-uptests bekijken")}${thuis ? "" : link("thuiskopie", "Een kopie thuis instellen")}
       ${kop("Van wie hangt het af?", vrij)}
       <ul class="sv-lijst">${alleClouds.map((id, i) => rij(esc(AANBIEDERS[id]?.naam ?? id), AANBIEDERS[id] ? esc(KLASSEN[klassen[i]].uitleg) : "Deze aanbieder is nog niet beoordeeld", AANBIEDERS[id] ? merkKnop(id) : "")).join("")}</ul>
       ${link("soevereiniteit", "Wie heeft er macht over je cloud?")}

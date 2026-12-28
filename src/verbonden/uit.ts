@@ -36,6 +36,11 @@ export function overDeel(m: Mens, d: Deel) {
   return r && { naam: r.naam, kleur: r.kleur, rol: d.role === "write" && !volgt ? "write" : "read", tot };
 }
 
+/** Meteen, en niet pas bij de volgende ronde: verandert iemand hier vlak daarna de rechten, dan telt dit ja nog (werk in nextcloud.ts). */
+function onthoudJa(m: Mens, d: Deel) {
+  const er = db.prepare("SELECT verteld FROM verbonden_uit WHERE share_id = ?").pluck().get(d.id) as string | undefined;
+  if (er) zetVerteld(m, d.id, d.kind, JSON.stringify([(JSON.parse(er) as unknown[])[0], "aan"]));
+}
 /** De andere kant zei ja of nee tegen een uitnodiging, of doet niet meer mee. */
 export function antwoordDaar(m: Mens, id: unknown, ja: boolean): boolean {
   const d = deelVan(m, id); if (!d) return false;
@@ -44,6 +49,7 @@ export function antwoordDaar(m: Mens, id: unknown, ja: boolean): boolean {
   db.transaction(() => {
     db.prepare("UPDATE resource_shares SET status = ? WHERE id = ?").run(ja ? "accepted" : "declined", d.id);
     if (d.kind === "tasklist") uitTeam(d.resource_id, m.schaduw);
+    if (ja) onthoudJa(m, d);
     if (!ja) { zetEinde(d.id, null); db.prepare("DELETE FROM verbonden_dingen WHERE deling_id = ?").run(d.id); }
   })();
   const taal = taalVoor(m.user_id), naam = getUser(m.schaduw)?.name ?? m.naam;

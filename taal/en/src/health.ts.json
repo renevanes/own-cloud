@@ -1,6 +1,7 @@
 {
  "Geen MX-record gevonden": "No MX record found",
  "Geen SPF-record: ontvangers zien je mail sneller als spam": "No SPF record: recipients are more likely to see your mail as spam",
+ "Geslaagd — {0}": "Passed — {0}",
  "DNS-records bijwerken": "Update DNS records",
  "Domein": "Domain",
  "Eigen domein": "Own domain",
@@ -50,7 +51,6 @@
  "Aanbevolen: minstens 2 opslagplaatsen in 2 landen, waarvan één alleen voor back-ups": "Recommended: at least 2 storage locations in 2 countries, one of them only for backups",
  "Bestanden naar de opslag": "Files to the storage",
  "Herstel getest (brandoefening)": "Restore tested (fire drill)",
- "Geslaagd": "Passed",
  "{0} dagen geleden": "{0} days ago",
  "Nog nooit getest": "Never tested",
  "Genoeg servers actief": "Enough servers active",
@@ -87,6 +87,7 @@
  "Uitgaande mail": "Outgoing mail",
  "Meldingen": "Notifications",
  "Servers": "Servers",
+ "Mislukt — {0}. Wat er misging, staat bij Back-uptests.": "Failed — {0}. What went wrong is under Restore tests.",
  "Back-up": "Backup",
  "Nu maken": "Make now",
  "Mislukt": "Failed",

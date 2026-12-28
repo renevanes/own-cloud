@@ -17,6 +17,7 @@
  "Aan sinds {0}, versie {1}": "Up since {0}, version {1}",
  "Het verloop verschijnt hier na ongeveer tien minuten.": "The history appears here after about ten minutes.",
  "Het verloop per dag verschijnt hier vanaf morgen.": "The history per day appears here from tomorrow.",
+ "{0} <a>Alle tests bekijken</a>": "{0} <a>View all tests</a>",
  "verzoeken per 5 minuten": "requests per 5 minutes",
  "verzoeken per dag": "requests per day",
  "Tijd": "Time",
