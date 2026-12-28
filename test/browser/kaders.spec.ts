@@ -23,6 +23,7 @@ const VENSTERS: Record<string, string[]> = {
   "instellingen/mailprogramma": ["[data-programma=outlook]", "[data-programma=mac]"], "instellingen/meldingen": ["[data-soort]"], "instellingen/nabestaanden": ["[data-nieuw]"], "instellingen/namens": ["[data-nieuw]", "[data-wie]"], "instellingen/noodhulp": ["[data-kies]"], "instellingen/omgevingen": ["[data-nieuw]", "[data-verplaats]", "[data-verplaats] >> #verplaatsDlg [data-bekijk]", "[data-verplaats] >> #verplaatsDlg [data-heel]", "[data-open]", ...["inhoud", "uren", "wijzig", "weg"].map((a) => `[data-open] >> dialog:modal [data-act=${a}]`)],
   "instellingen/samenplannen": ["[data-nieuw]"], "instellingen/seintjes": ["[data-nieuw]"], "instellingen/sleutels": ["[data-nieuw]"], "instellingen/soevereiniteit": ["[data-soev]"], "instellingen/versleuteling": ["[data-over=kluis]", "[data-over=mail]"],
   "deel/chat": ["[data-nieuw]", "[data-nieuw] >> #chatDlg [data-samen]", ".chat-rij >> .chat-kop .icoonknop[data-menu]", "[data-bericht]", "[data-erbij]"],
+  "deel/tekenen": ["[data-doe=nieuw]", "[data-doe=waard]", ".ds-tandwiel"],
   "deel/onkosten": [".ok-erbij", ".ds-tandwiel", ".ds-tandwiel >> #onkostenDlg [data-hoe]"],
   "deel/papieren": ["[data-doe=erbij]", "[data-doe=hoe]", ".ds-tandwiel"],
   "instellingen/verbonden": ["[data-link]", "[data-heb]", "[data-nextcloud]"],

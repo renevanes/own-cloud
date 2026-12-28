@@ -10,13 +10,14 @@ import { db } from "../db.js";
 import { calendarAccessSql } from "../delen/toegang.js";
 import { betaalAdres } from "../facturen/betaaladres.js";
 import { facturenVan } from "../facturen/index.js";
+import { geheimVan, mensenVan, type Stuk } from "../tekenen/opslag.js";
 import { linkWerkt, type Lijst } from "../vragenlijsten/lijsten.js";
 import { BRIEFJE_DAGEN } from "../werk/briefje.js";
 import { klantAfspraken, type KlantRij } from "../werk/klanten.js";
 import { gekozen, SOORTEN, type Pagina, type Soort } from "./opslag.js";
 
 const DAG = 864e5, VOORUIT = 365 * DAG;
-export type Status = "open" | "akkoord" | "nee" | "verlopen" | "betaald" | "vervallen" | "credit" | "dicht";
+export type Status = "open" | "akkoord" | "nee" | "verlopen" | "betaald" | "vervallen" | "credit" | "dicht" | "klaar";
 /** Eén ding, zoals jij en je klant het allebei zien. Bedragen in centen, dagen als 2026-12-31, tijdstippen in milliseconden. */
 export interface Ding {
   soort: Soort; id: string; naam: string; status?: Status; dag?: string; tot?: string | null; bedrag?: number; open?: number; minuten?: number;
@@ -33,6 +34,11 @@ type Me = [me: number, k: KlantRij];
 const KAN: Record<Exclude<Soort, "bestand" | "afspraak">, (...a: Me) => Ding[]> = {
   offerte: (me, k) => (db.prepare("SELECT id, nummer, datum, geldig_tot, incl, status FROM offertes WHERE user_id = ? AND klant_id = ? AND status != 'concept' ORDER BY datum DESC, nummer DESC LIMIT 1000").all(me, k.id) as { id: string; nummer: string; datum: string; geldig_tot: string; incl: number; status: string }[])
     .map((o) => ({ soort: "offerte", id: o.id, naam: o.nummer, dag: o.datum, tot: o.geldig_tot, bedrag: o.incl, status: antwoordStatus(o.status, o.geldig_tot < dagHier()) })),
+  // Tekent er één ander, dan staat zijn eigen link op de pagina. Zijn het er meer, dan heeft ieder een eigen link en staat hier alleen hoe het ervoor staat.
+  tekenen: (me, k) => (db.prepare("SELECT * FROM teken_stukken WHERE user_id = ? AND klant_id = ? AND status IN ('open','maken','klaar','nee') ORDER BY gemaakt DESC LIMIT 1000").all(me, k.id) as Stuk[]).map((s) => {
+    const anderen = mensenVan(s.id).filter((m) => !m.ik), m = anderen[0], g = anderen.length === 1 && m.token_hash && m.expires > Date.now() ? geheimVan(m) : null;
+    return { soort: "tekenen", id: s.id, naam: s.titel, dag: dagHier(s.klaar_op ?? s.gemaakt), tot: g ? dagHier(m.expires) : null, adres: g ? `/d/tekenen/${g.token}` : undefined, status: s.status === "nee" ? "nee" : s.status !== "open" ? "klaar" : anderen.every((x) => x.status === "getekend") ? "akkoord" : anderen.length === 1 && !g ? "verlopen" : "open" };
+  }),
   factuur: (me, k) => facturenVan(me, k.id).map((f) => ({ soort: "factuur", id: f.id, naam: f.nummer, dag: f.datum, tot: f.vervalt, bedrag: f.incl, open: Math.max(0, f.open), pdf: f.pdf, adres: betaalAdres(f.id, f.open), status: f.soort === "credit" ? "credit" : f.open > 0 ? "open" : f.betaald <= 0 && f.gecrediteerd > 0 ? "vervallen" : "betaald" })),
   uren: (me, k) => (db.prepare("SELECT id, van, tot, minuten, status, gemaakt FROM urenbriefjes WHERE user_id = ? AND klant_id = ? ORDER BY gemaakt DESC LIMIT 1000").all(me, k.id) as { id: string; van: string; tot: string; minuten: number; status: string; gemaakt: number }[])
     .map((u) => ({ soort: "uren", id: u.id, naam: "", dag: u.van, tot: u.tot, minuten: u.minuten, status: antwoordStatus(u.status, u.gemaakt < Date.now() - BRIEFJE_DAGEN * DAG) })),
@@ -61,7 +67,7 @@ export function opPagina(p: Pagina, k: KlantRij, alleen: readonly Soort[] = SOOR
 export function keuze(me: number, k: KlantRij, p: Pagina | undefined, nu = Date.now()): (Ding & { erop: boolean })[] {
   const g = p && gekozen(p), uids = db.prepare("SELECT * FROM events WHERE id = ?"), gezien = new Set<string>();
   const straks = klantAfspraken(me, [k], nu, nu + 180 * DAG).flatMap((a) => { const e = uids.get(a.id) as EventRow; if (gezien.has(e.uid)) return []; gezien.add(e.uid); return [keerVan(e, a.begin)]; });
-  return [...KAN.offerte(me, k), ...KAN.factuur(me, k), ...KAN.uren(me, k), ...straks, ...(linksVan(me) ? KAN.vragen(me, k) : [])].map((d) => ({ ...d, erop: !!g?.[d.soort].has(d.id) }));
+  return [...KAN.offerte(me, k), ...KAN.tekenen(me, k), ...KAN.factuur(me, k), ...KAN.uren(me, k), ...straks, ...(linksVan(me) ? KAN.vragen(me, k) : [])].map((d) => ({ ...d, erop: !!g?.[d.soort].has(d.id) }));
 }
 /** Zijn deze dingen allemaal van jou en van deze klant? Zo komt er nooit iets op een pagina wat er niet hoort. */
 export function bestaan(me: number, k: KlantRij, soort: Soort, ids: string[]): boolean {
