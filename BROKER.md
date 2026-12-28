@@ -364,7 +364,7 @@ zodat *Opnieuw opzetten* alles terugzet.
 **Bijwerken**: dezelfde updater als op een cloud (`/srv/dienst/eigen-update.sh`, gezondheid via `GET /v1/status`, bij
 een probleem de vorige versie terug). Elke nacht (systemd-timer `dienst-check.timer`) kijkt `dienst-check.sh` met de code
 uit het draaiende image (`resolveImage` uit `updates.ts`) welke versie `ghcr.io/renevanes/eigen-cloud:latest` heeft; is
-die nieuwer, dan volgt een update naar die vaste versie (`image@sha256:…`). Een versie die al eens mislukte, wordt niet
+die nieuwer én echt van ons (TRUST.md, "Is een versie echt?"), dan volgt een update naar die vaste versie (`image@sha256:…`). Een versie die al eens mislukte, wordt niet
 opnieuw geprobeerd.
 
 Routes van de console (ook in de app, zelfde JSON): `GET /api/aanbieder` (met `wijzigingen`: `geen`, `toepassen`,

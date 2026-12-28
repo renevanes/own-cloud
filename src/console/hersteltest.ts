@@ -14,6 +14,7 @@ import { keysFor } from "../cluster/config.js";
 import { openUitkomst, type ProefUitkomst, proefUserData, verpakOpdracht } from "../cluster/herstelproef.js";
 import { makeProvider } from "../cluster/providers.js";
 import { makeStore, type ObjectStore, type StoreConfig } from "../cluster/stores.js";
+import { vasteImages } from "../cluster/uitgave.js";
 import { pickSize } from "./catalog.js";
 import { openKopie, tot } from "./kopie.js";
 import type { Opties } from "./mijncloud-basis.js";
@@ -55,11 +56,13 @@ export async function oefen(x: {
   const maat = pickSize(await getAdapter("upcloud")!.servers!.fetchSizes(x.velden, x.regio), "data");
   if (!maat) throw new Error("UpCloud heeft geen geschikt formaat voor de server");
   const id = crypto.randomBytes(6).toString("hex"), token = crypto.randomBytes(32).toString("hex");
+  // Deze server krijgt je hele cloud te zien, dus alleen met software die echt van ons is.
+  const ref = x.image ?? "ghcr.io/renevanes/eigen-cloud:latest", image = (await vasteImages({ ref })).appImage ?? ref;
   const opdracht = `proef/${id}.enc`, uitkomst = `proef/${id}-uit.enc`, logboek = `proef/${id}-log.txt`;
   try {
     await post.put(opdracht, verpakOpdracht(token, { store: x.bron, dbKey: keys.db!.toString("hex"), blobKey: keys.blobs!.toString("hex"), uitkomstUrl: post.presignPut!(uitkomst, 7200)! }));
     await servers.create({ cluster: PROEF, nodeId: `p-${id}`, kind: "data", region: x.regio, size: maat.size, disk: x.schijfGb,
-      userData: proefUserData({ image: x.image ?? "ghcr.io/renevanes/eigen-cloud:latest", opdrachtUrl: post.presignGet(opdracht, 7200), token, verslagUrl: post.presignPut!(logboek, 7200)! }) });
+      userData: proefUserData({ image, opdrachtUrl: post.presignGet(opdracht, 7200), token, verslagUrl: post.presignPut!(logboek, 7200)! }) });
     stap("Tijdelijke server gemaakt");
     o.log("  Je cloud daar terughalen en elk bestand nakijken");
     const eind = Date.now() + (o.maxWachtMs ?? x.maxMs ?? 50 * 60_000);

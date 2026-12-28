@@ -25,6 +25,7 @@ const GEZOND: Record<string, [goed: string, fout: string]> = {
   tls: ["De verbinding is versleuteld", "Er is iets met het certificaat van je cloud"],
   firewall: ["De firewall staat aan", "De firewall bij je aanbieder klopt niet"],
   software: ["Je cloud heeft de nieuwste versie", "Je cloud loopt achter met bijwerken"],
+  echtheid: ["Je servers draaien een echte versie", "Je cloud hield een versie tegen die niet echt was"],
   backup: ["Er is een recente back-up", "De back-up vraagt aandacht"],
 };
 

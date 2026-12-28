@@ -1,9 +1,15 @@
 {
+ "onze sleutel": "our key",
+ ", echtheid nog niet nagekeken": ", authenticity not checked yet",
+ ", toegelaten zonder echtheidskenmerk": ", allowed without an authenticity mark",
  "Hoofdcloud": "Main cloud",
+ ", zelf nagekeken": ", checked by itself",
  "doet mee": "taking part",
  "punt vraagt": "item needs",
  "punten vragen": "items need",
+ ", echt ({0}{1})": ", genuine ({0}{1})",
  "Bijwerken lukte niet: {0}": "Updating failed: {0}",
+ "verklaring van GitHub": "statement by GitHub",
  "Versie {0} startte niet goed; je cloud draait versie {1}": "Version {0} did not start properly; your cloud is running version {1}",
  "Het bijwerken duurt te lang. Kies over een kwartier 'status'.": "Updating is taking too long. Choose 'status' in fifteen minutes."
 }

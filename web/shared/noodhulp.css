@@ -15,6 +15,15 @@
 #serverVersies li[data-stand="goed"] svg { color: var(--accent); }
 #serverVersies li[data-stand="stil"] svg { color: var(--danger); }
 #serverVersies .versie-nr { font-variant-numeric: tabular-nums; }
+/* Is de versie echt (features/echt.js). */
+#echtheid { margin-bottom: 16px; } #echtheid .noodhulp-vak { margin-top: 16px; } #echtheid .form-msg:empty { display: none; }
+.echt-lijst { list-style: none; margin: 0 0 12px; padding: 0; }
+.echt-lijst li { display: grid; grid-template-columns: 22px minmax(0, 1fr) auto; gap: 10px; align-items: center; padding: 8px 0; border-top: 1px solid var(--line); }
+.echt-lijst b, .echt-lijst small { display: block; overflow-wrap: anywhere; }
+.echt-lijst small { color: var(--muted); }
+.echt-lijst svg { color: var(--accent); } .echt-lijst [data-echt="toch"] svg { color: var(--danger); } .echt-lijst [data-echt="nee"] svg { color: var(--muted); }
+.echt-feiten { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 6px 14px; margin: 0; }
+.echt-feiten dt { color: var(--muted); } .echt-feiten dd { margin: 0; overflow-wrap: anywhere; }
 /* Hoe het verloopt en wie wat koos (features/verloop.js, features/herkomst.js). */
 .verloop { list-style: none; counter-reset: stap; margin: 0 0 12px; padding: 0; }
 .verloop li { counter-increment: stap; position: relative; padding: 0 0 14px 36px; }

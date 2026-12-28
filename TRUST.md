@@ -134,6 +134,38 @@ Server-side mailbezorging, zoeken, spamcontrole, EXIF-verwerking en thumbnails v
 dat de actieve server de inhoud kan lezen. Een ander model met end-to-end versleuteling
 vereist een aparte productkeuze voor deze functies; alleen de kluis werkt zo.
 
+## Is een versie echt?
+
+Je servers halen elke nieuwe versie van ghcr.io. Een server installeert hem alleen als vaststaat dat hij van ons komt (`src/cluster/uitgave.ts`).
+
+**Het kenmerk.** Bij elke uitgave maakt de CI een korte tekst: het versienummer, de commit, en de vingerafdruk (digest) van de server en de
+webserver. Die staat op ghcr.io naast de versie, als `eigen-cloud:echt-<versie>`. Eronder staan twee bewijzen, en één daarvan is genoeg:
+
+1. **Onze handtekening**, met dezelfde sleutel als de Android-app (secret `ANDROID_SLEUTEL`; de openbare helft staat in `SLEUTELS`).
+2. **De verklaring van GitHub**: GitHub bevestigt met zijn eigen sleutel dat precies deze tekst op `main` van deze repository gemaakt is, door
+   `ci.yml`. Daar komt geen sleutel van ons aan te pas.
+
+**Wie kijkt.** De leider bij het zoeken, en daarna elke server zelf voordat hij iets ophaalt. Ook een nieuwe server, de tijdelijke server van een
+hersteltest en de server van de Dienst beginnen alleen met een versie die is nagekeken. In de app staat het bij *Servers → Software → Deze versie
+is echt*: per server wanneer hij het naging, en waarmee. Ook Gezondheid en de Veiligheidscheck letten erop.
+
+**Klopt het niet**, dan blijft je cloud op de versie die hij heeft en staat in de app waarom. Een storing (ghcr.io antwoordt niet) is iets anders: dan
+probeert hij het later opnieuw. De eigenaar kan één tegengehouden versie zelf toelaten (*Toch installeren*); dat geldt alleen voor precies die inhoud.
+Teruggaan naar een versie van vóór de kenmerken kan als die inhoud hier al eens goed draaide.
+
+**Zo komt geen server vast te zitten:**
+
+- Een server met een versie van vóór de kenmerken werkt gewoon bij, zoals altijd. Hij kijkt daarna zelf na wat hij kreeg.
+- Raakt de sleutel kwijt of wordt hij vervangen, dan nemen servers de volgende versie aan op de verklaring van GitHub. Daarin zit de nieuwe sleutel
+  al. Wat je dan doet staat in [android/signing/README.md](android/signing/README.md).
+- Lukt een van de bewijzen niet bij het uitgeven, dan zegt de CI dat en gaat het met de andere door. Zonder een van beide stopt de uitgave.
+- Voordat een versie de nieuwste wordt, kijkt de versie die op dat moment uit is of hij hem zou installeren (`scripts/echt-nagaan.sh`). Zegt die nee,
+  dan komt de uitgave er niet. In nood: start de CI met de hand met `zonder_echtheid`; elke eigenaar moet hem dan zelf toelaten.
+
+**Wat het niet doet.** Het bewijst waar een versie vandaan komt, niet dat er geen fout in zit. Wie code op `main` kan zetten, kan een echte versie maken.
+Wie een server al helemaal in handen heeft, kan de controle daar uitzetten. De kopie van een versie in je eigen opslag, waarmee nieuwe servers sneller
+starten, wordt niet nog eens nagekeken. En maak je de software zelf (een andere registry), dan ondertekenen wij niets en zegt de app dat.
+
 ## Wie er inlogt en wie er aanklopt
 
 Elke gebruiker heeft een eigen beveiligingslogboek (*Instellingen → Veiligheidscheck*, `src/security/logboek.ts`): inloggen, mislukte

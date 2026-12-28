@@ -178,6 +178,7 @@ async function main() {
     const { ClusterService } = await import("./cluster/service.js");
     const svc = new ClusterService(cfg, cfgFile, DATA_DIR);
     await svc.start();
+    (await import("./cluster/updates.js")).houdBewijsBij();
     console.log(`👁️  Witness ${cfg.nodeId} actief op poort ${process.env.CLUSTER_PORT ?? cfg.clusterPort}`);
     return;
   }
@@ -190,6 +191,7 @@ async function main() {
   const svc = new ClusterService(cfg, cfgFile, DATA_DIR);
   await svc.start();
   onthoudGezond(svc, DATA_DIR);
+  (await import("./cluster/updates.js")).houdBewijsBij();
   const { setClusterService } = await import("./cluster/routes.js");
   setClusterService(svc);
   const { blobFetcher } = await import("./blobs.js");

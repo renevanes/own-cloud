@@ -80,6 +80,7 @@ export async function telefoonkern(bij: (b: Bewaard, tijdens: boolean) => AdminC
     // Alleen wat een webweergave ook heeft: geen require, process of Buffer.
     const w: any = vm.createContext({ console, setTimeout: later, clearTimeout, URL, URLSearchParams, TextEncoder, TextDecoder, AbortSignal, AbortController, atob, crypto: globalThis.crypto, EigenKern });
     vm.runInContext(fs.readFileSync(path.join(map, "kern.js"), "utf8"), w);
+    w.__kernOmgeving.EIGEN_ECHTHEID = process.env.EIGEN_ECHTHEID; // zonder nagebootste registry: niet nakijken (test/echtheid.test.ts)
     let nr = 0;
     return {
       stand,

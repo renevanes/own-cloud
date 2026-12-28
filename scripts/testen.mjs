@@ -21,6 +21,7 @@ const files = !keuze.length ? [...LANG, ...kort] : keuze.flatMap((k) => (k === "
 
 const mislukt = [], start = Date.now();
 await zetKlaar(["src", "test", "scripts"]);
+process.env.EIGEN_ECHTHEID ??= "uit"; // de nagebootste registry's ondertekenen niets; test/echtheid.test.ts zet het weer aan
 process.env.NODE_COMPILE_CACHE ??= path.resolve("node_modules/.cache/node");
 const stroom = run({ files: files.map((f) => path.resolve(f)), concurrency: 4, execArgv: ["--import", path.resolve("scripts/ts.mjs")] });
 stroom.on("test:fail", (t) => {

@@ -158,7 +158,7 @@ export function clusterRoutes(app: FastifyInstance) {
   });
 
   /** Updates: instelling wijzigen (automatisch/melden/uit, venster), nu kijken, of nu bijwerken. */
-  app.post<{ Body: { mode?: string; window?: string; plan?: Record<string, unknown>; reden?: string; check?: boolean; now?: boolean } }>("/api/cluster/update", async (req, reply) => {
+  app.post<{ Body: { mode?: string; window?: string; plan?: Record<string, unknown>; reden?: string; check?: boolean; now?: boolean; /** Een versie zonder geldig echtheidskenmerk toch toelaten (uitgave.ts). */ toch?: string } }>("/api/cluster/update", async (req, reply) => {
     if (!svc?.db) return reply.code(400).send({ error: "Geen cluster" });
     const b = req.body ?? {}, keuzes = () => { const k = keuze(svc!, "bijwerken"); return { ...alsKeuzes(tijden(svc!), updates.updateWindow(svc!)), "onderhoud.bijwerken": `${k.wijze} ${k.na}` }; }, was = keuzes();
     const set = (k: string, v: string) => svc!.db!.prepare("INSERT INTO settings (key, value) VALUES (?, ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value").run(k, v);
@@ -176,8 +176,8 @@ export function clusterRoutes(app: FastifyInstance) {
       set("update_plan", JSON.stringify(p));
     }
     onthoudKeuzes(svc, was, keuzes(), (() => { const k = standaard(stand(svc!), "bijwerken"); return { ...STANDAARD_KEUZES, "onderhoud.bijwerken": `${k.wijze} ${k.na}` }; })(), { door: wieVraagt(req.sessionId), reden: typeof b.reden === "string" ? b.reden : undefined });
-    if (b.now) {
-      await updates.startNu(svc);
+    if (b.now || b.toch) {
+      await (b.toch ? updates.laatToch(svc, String(b.toch)) : updates.startNu(svc));
       klaar(svc, "bijwerken:");
     } else if (b.check) await updates.checkForUpdates(svc, { force: true });
     return { ok: true, update: updates.updateSummary(svc) };
