@@ -11,7 +11,7 @@ const inloggen = async (page: Page, user: string, password: string) => {
 const ander = async (browser: Browser, opties = {}) => { const page = await (await browser.newContext({ baseURL: ADRES, locale: "nl-NL", timezoneId: "Europe/Amsterdam", ...opties })).newPage(); await page.addInitScript(volgLaden); return page; };
 /** De proefserver begint met een inlog die van geen browser is; die telt hier niet mee. Hij gaat weg vóór er iemand inlogt: anders vraagt een pagina die nog laadt net iets met de inlog van daarvoor. */
 const begin = async (request: APIRequestContext) => { const { token } = await (await request.post("/__test/reset")).json(); expect((await request.post("/api/logout", { headers: { authorization: `Bearer ${token}` } })).ok()).toBeTruthy(); };
-const sec = (page: Page) => page.locator('.settings-sec[data-sec="toestellen"]');
+const sec = (page: Page) => page.locator('[data-blok="toestellen"]'), ieders = (page: Page) => page.locator('.settings-sec[data-sec="ieders"]');
 /** Een uitklapblok openen, ook als de lijst net opnieuw wordt getekend. */
 const blok = (page: Page, naam: string) => expect(async () => { const d = sec(page).locator(`details[data-fold="${naam}"]`); if (!(await d.evaluate((e) => (e as HTMLDetailsElement).open, undefined, { timeout: 1000 }))) await d.locator("summary").click({ timeout: 1000 }); await page.waitForTimeout(150); expect(await d.evaluate((e) => (e as HTMLDetailsElement).open, undefined, { timeout: 1000 })).toBe(true); }).toPass({ timeout: 15_000 });
 
@@ -37,7 +37,7 @@ test("een ander toestel afsluiten: het wist zich en zegt wie het deed", async ({
   await expect(sec(page)).toContainText("· gewist"); // de lijst loopt vanzelf mee
   // Opnieuw inloggen kan gewoon, en daarna is het bericht weg.
   await inloggen(laptop, "owner", "browser-test-password"); await laptop.context().clearCookies(); await laptop.reload(); await expect(laptop.locator("#loginForm")).toBeVisible(); await expect(laptop.locator("#loginDicht")).toBeHidden();
-  await naar(page, "#instellingen/beveiliging"); await expect(page.locator('.settings-sec[data-sec="beveiliging"] a[href="#instellingen/toestellen"]')).toHaveCount(1);
+  await naar(page, "#instellingen/beveiliging"); await expect(page.locator("#mfaForm")).toBeVisible(); await expect(rij.first()).toBeHidden(); // de tweede stap open, en Toestellen op hetzelfde scherm dicht
   expect([...errors, ...fouten]).toEqual([]); await laptop.context().close();
 });
 
@@ -47,11 +47,11 @@ test("de eigenaar en een ander: pas te zien als die ander het goed vindt", async
   await page.evaluate(async (l) => { for (const [i, name] of l.entries()) await fetch("/api/users", { method: "POST", headers: { "content-type": "application/json", "idempotency-key": crypto.randomUUID() }, body: JSON.stringify({ name, localpart: `lid${i}`, password: "wachtwoord-van-lid-1" }) }); }, namen);
   const jose = await ander(browser, { viewport: { width: 390, height: 780 } }); await inloggen(jose, "lid0", "wachtwoord-van-lid-1");
 
-  await naar(page, "#instellingen/toestellen"); await blok(page, "Andere mensen"); await expect(sec(page).locator("#toestelMensen li")).toHaveCount(10); await sec(page).locator("[data-meer]").click(); await expect(sec(page).locator("#toestelMensen li")).toHaveCount(12);
-  await sec(page).locator("#toestelZoek").fill("jose"); await expect(sec(page).locator("#toestelMensen li")).toHaveText(/José\s*Beheert de eigen toestellen zelf/); await expect(sec(page).locator("[data-mens]")).toHaveCount(0); await past(page, "Andere mensen");
+  await naar(page, "#instellingen/ieders"); await expect(ieders(page).locator("#toestelMensen li")).toHaveCount(10); await ieders(page).locator("[data-meer]").click(); await expect(ieders(page).locator("#toestelMensen li")).toHaveCount(12);
+  await ieders(page).locator("#toestelZoek").fill("jose"); await expect(ieders(page).locator("#toestelMensen li")).toHaveText(/José\s*Beheert de eigen toestellen zelf/); await expect(ieders(page).locator("[data-mens]")).toHaveCount(0); await past(page, "Ieders toestellen");
   await naar(jose, "#instellingen/toestellen"); await blok(jose, "Wie dit mag zien"); await sec(jose).locator("#toestelKeuze").check(); await expect(sec(jose)).toContainText("Bewaard."); await past(jose, "Toestellen van een lid");
 
-  await naar(page, "#instellingen"); await naar(page, "#instellingen/toestellen"); await blok(page, "Andere mensen"); await sec(page).locator("#toestelZoek").fill("jose"); await expect(sec(page).locator("[data-mens]")).toContainText("1 toestel"); await sec(page).locator("[data-mens]").click();
+  await naar(page, "#instellingen"); await naar(page, "#instellingen/ieders"); await ieders(page).locator("#toestelZoek").fill("jose"); await expect(ieders(page).locator("[data-mens]")).toContainText("1 toestel"); await ieders(page).locator("[data-mens]").click();
   const mens = page.locator("#toestelMensDlg"); await expect(mens.locator("[data-toestel]")).toHaveCount(1); await expect(mens).toContainText("laatst gebruikt op"); await past(page, "Toestellen van José"); await mens.locator("[data-toestel]").click();
   await expect(page.locator("#toestelDlg [name=naam]")).toHaveCount(0); await page.locator("#toestelDlg [data-afsluiten]").click(); await expect(mens).toContainText("is afgesloten."); await expect(mens).toContainText("Nergens ingelogd."); await mens.locator("[data-dicht]").click();
   await naar(jose, "#agenda"); await expect(jose.locator("#loginDicht")).toContainText("afgesloten door"); await jose.context().close();

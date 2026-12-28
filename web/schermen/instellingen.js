@@ -56,8 +56,8 @@ export function showSettings(sec) {
   if (sec === "gebruikers") { foldFieldsets($("#userForm")); loadUsers(); }
   if (sec === "account") loadAccount();
   if (sec === "weergave") { const box = $("#weergaveBox"); box.innerHTML = weergaveFormulier({ metTaal: true }); weergaveKoppel(box); }
-  features.settings(sec, [...BINNEN].filter(([, b]) => b.lijst === sec).map(([id]) => id));
-  if (blok) features.menu.openBlok(blok);
+  const klaar = features.settings(sec, [...BINNEN].filter(([, b]) => b.lijst === sec).map(([id]) => id));
+  if (blok) void features.menu.naarBlok(blok, klaar);
 }
 
 export function initSettings() {

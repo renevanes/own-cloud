@@ -30,6 +30,7 @@
  "Zo installeer je het profiel": "How to install the profile",
  "Tik op <b>Sta toe</b> als Safari vraagt of je het profiel wilt downloaden.": "Tap <b>Allow</b> when Safari asks whether you want to download the profile.",
  "Open <b>Instellingen</b>. Bovenaan staat <b>Profiel gedownload</b>; tik erop.": "Open <b>Settings</b>. At the top it says <b>Profile Downloaded</b>; tap it.",
+ "Aan": "On",
  "Tik op <b>Installeer</b> en vul de toegangscode van je iPhone in. Apple meldt dat het profiel niet ondertekend is; dat klopt, het komt van je eigen cloud.": "Tap <b>Install</b> and enter your iPhone passcode. Apple says the profile is not signed; that is correct, it comes from your own cloud.",
  "Andere apps: agenda, contacten en mail": "Other apps: calendar, contacts and mail",
  "Gebruik je mailadres als gebruikersnaam en maak hieronder een apart wachtwoord.": "Use your email address as the username and create a separate password below.",
@@ -89,6 +90,5 @@
  "Wat een ander met je deelt, zit er niet in. Je hele cloud verhuizen naar een andere aanbieder doet de eigenaar in de Android-app.": "What others share with you is not included. Moving your whole cloud to another provider is done by the owner in the Android app.",
  "Mail: {0} · Afspraken: {1} · Foto's: {2} · Contacten: {3} · Bestanden: ongeveer {4} MB": "Mail: {0} · Events: {1} · Photos: {2} · Contacts: {3} · Files: about {4} MB",
  "Voor Outlook, Thunderbird en Apple Mail staan de stappen bij <a>Mailprogramma's</a>. In elk ander programma: inkomende mail (IMAP) <code>{0}</code> poort {1}, uitgaande mail (SMTP) <code>{2}</code> poort {3}, allebei met SSL/TLS en een normaal wachtwoord.{4}": "For Outlook, Thunderbird and Apple Mail, the steps are under <a>Mail programs</a>. In any other program: incoming mail (IMAP) <code>{0}</code> port {1}, outgoing mail (SMTP) <code>{2}</code> port {3}, both with SSL/TLS and a normal password.{4}",
- "Toestellen": "Devices",
- "Op welke telefoons en computers je bent ingelogd, en er een afsluiten: dat staat bij <a>Toestellen</a>.": "Which phones and computers you are signed in on, and removing one: you find that under <a>Devices</a>."
+ "Toestellen": "Devices"
 }

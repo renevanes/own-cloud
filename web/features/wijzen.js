@@ -39,6 +39,9 @@ function toon(el) {
   setTimeout(() => vak.classList.remove("aangewezen"), 2600);
 }
 
+/** Zit het in een blok dat dicht is? Ging er vlak ervoor een ander blok open, dan sluit dat dit alsnog: er staat er één tegelijk open. */
+const inDicht = (el) => { for (let d = el.closest("details"); d; d = d.parentElement?.closest("details")) if (!d.open) return true; return false; };
+
 let beurt = 0;
 export async function wijsAan({ naar, plek = [], alleen }) {
   const mijn = ++beurt;
@@ -52,7 +55,7 @@ export async function wijsAan({ naar, plek = [], alleen }) {
   await new Promise((r) => { setTimeout(r, 60); });
   for (const s of ["pointerdown", "wheel", "keydown"]) window.addEventListener(s, stop, { once: true, passive: true });
   for (const eind = Date.now() + 8000; Date.now() < eind && !los && mijn === beurt && location.hash === naar;) {
-    if (!nu?.isConnected) { nu = vind(plek); if (nu) { toon(nu); sinds = Date.now(); } } else if (Date.now() - sinds > 1500) break;
+    if (!nu?.isConnected || inDicht(nu)) { nu = vind(plek); if (nu) { toon(nu); sinds = Date.now(); } } else if (Date.now() - sinds > 1500) break;
     await new Promise((r) => { setTimeout(r, 100); });
   }
   for (const s of ["pointerdown", "wheel", "keydown"]) window.removeEventListener(s, stop);

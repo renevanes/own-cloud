@@ -45,7 +45,7 @@ export function initUsers() {
         await api(`/api/users/${u.id}/reset`, { method: "POST", body: { password: pw } });
         alert(`Het wachtwoord van ${u.name} is gewijzigd. Geef het persoonlijk door.`);
       } else if (b.dataset.act === "disable") {
-        if (!confirm(`${u.name} uitschakelen?\n\n${u.name} kan niet meer inloggen en mail naar ${u.address} wordt geweigerd. Alle gegevens blijven bewaard; je kunt dit later weer aanzetten. Wat er nog op een telefoon of computer staat, wis je bij Toestellen.`)) return;
+        if (!confirm(`${u.name} uitschakelen?\n\n${u.name} kan niet meer inloggen en mail naar ${u.address} wordt geweigerd. Alle gegevens blijven bewaard; je kunt dit later weer aanzetten. Wat er nog op een telefoon of computer staat, wis je bij Ieders toestellen.`)) return;
         await api(`/api/users/${u.id}`, { method: "PATCH", body: { disabled: true } });
       } else if (b.dataset.act === "enable") {
         await api(`/api/users/${u.id}`, { method: "PATCH", body: { disabled: false } });

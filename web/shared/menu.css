@@ -14,6 +14,8 @@
 .menu-binnen p:has(> [data-standaard]) { order: 1; margin: 8px 0 0; }
 .menu-binnen [data-blok]:not(.binnen) .sec-head:has(~ .meer-group) { display: none; } /* gekoppeld: dan is de uitleg niet meer nodig */
 .menu-binnen h3 > .fold-state { margin-left: 10px; }
+.menu-binnen .checks .act:has(button + button) { display: flex; flex-wrap: wrap; gap: 8px; grid-row: auto; grid-column: 2 / -1; margin-top: 8px; } /* twee knoppen: onder de tekst */
+.feature-list.toestellen { margin: 4px 0; } .feature-list.toestellen > li:has(> .meer-row) { padding: 0; } .feature-list.toestellen .meer-row { padding-inline: 0; } /* de hele regel is de knop */
 .menu-binnen details.fold > summary { font-size: inherit; font-weight: 500; }
 @media (min-width: 901px) { .menu:has(> .menu-binnen:not([hidden])) { display: flex; flex-direction: column; } .menu > .menu-binnen:not(.heel) { order: 1; } } /* op de computer staat alles open: dan eerst de regels, anders vind je ze niet */
 @media (max-width: 900px) {
