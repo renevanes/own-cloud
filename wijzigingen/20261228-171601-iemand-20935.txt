@@ -1,1 +1,0 @@
-In Chat blijft de cursor in het zoekveld staan als je daar al typt terwijl het gesprek nog laadt; eerst sprong hij naar het berichtveld en kwam je zoekwoord daar terecht

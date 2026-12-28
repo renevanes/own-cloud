@@ -1,5 +1,16 @@
 [
   {
+    "version": "1.302",
+    "date": "2026-12-28",
+    "changes": [
+      "Geeft een opslagplaats bij een back-uptest even geen antwoord, dan probeert je cloud dat bestand later nog eens. Eerst heette het dan al snel beschadigd",
+      "Komt een bestand bij een back-uptest niet goed terug, dan bekijkt je cloud het meteen zelf en zet het zo nodig opnieuw neer. Bij de uitslag staat wat eruit kwam",
+      "De oefening zonder je servers gaat door als er een enkel bestand niet goed is, zodat je ook weet of de reserve het overneemt",
+      "Mag je cloud in geen enkele opslagplaats iets wissen, dan kan hij toch oefenen. Tijdens een oefening zie je wat die hooguit kost",
+      "In Chat blijft de cursor in het zoekveld staan als je daar al typt terwijl het gesprek nog laadt; eerst sprong hij naar het berichtveld en kwam je zoekwoord daar terecht"
+    ]
+  },
+  {
     "version": "1.301",
     "date": "2026-12-28",
     "changes": [
