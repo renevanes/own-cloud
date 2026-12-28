@@ -30,7 +30,7 @@ export async function pakUit(b, soort = "gzip", max = 100e6) {
 
 /** Argon2 kost veel geheugen en een paar seconden: in een werker blijft het scherm gewoon reageren. */
 export async function argon(vraag) {
-  const kapot = () => new Error("Dit toestel heeft te weinig geheugen om dit bestand te openen. Probeer het op een computer.");
+  const kapot = () => new Error("Dit apparaat heeft te weinig geheugen om dit bestand te openen. Probeer het op een computer.");
   if (typeof Worker === "undefined") return (await import("../../hulp/argon.mjs"))[vraag.soort]({ ...vraag, hashLength: 32, outputType: "binary" });
   const w = new Worker(new URL("./werker.js", import.meta.url), { type: "module" });
   try { return await new Promise((ja, nee) => { w.onmessage = ({ data }) => (data.uit ? ja(data.uit) : nee(kapot())); w.onerror = () => nee(kapot()); w.postMessage(vraag); }); } finally { w.terminate(); }

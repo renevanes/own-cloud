@@ -16,7 +16,7 @@ registreerOnderdeel({ id: "id-kopie", naam: "Veilige ID-kopie", icoon: "kaartje"
   gegevens: "De kopie wordt op je eigen toestel gemaakt.",
 });
 registreerOnderdeel({ id: "wachtwoorden", naam: "Wachtwoordkluis", icoon: "sleutel", uitleg: "Al je wachtwoorden, notities en herstelcodes, versleuteld in je kluis. Met een wachtwoordmaker, mappen en eerdere versies.", ...vast,
-  kan: ["Haalt je wachtwoorden over uit René Tools, je browser, Bitwarden, KeePass en andere", "Maakt sterke wachtwoorden en wijst zwakke en dubbele aan", "Bewaart hoe het was als je iets wijzigt"],
+  kan: ["Haalt je wachtwoorden over uit René Tools, je browser, Bitwarden en KeePass", "Maakt sterke wachtwoorden en wijst zwakke en dubbele aan", "Bewaart hoe het was als je iets wijzigt"],
   gegevens: "Staat versleuteld in je Kluis. Alleen jij kunt het lezen.",
 });
 registreerOnderdeel({ id: "authenticator", naam: "Authenticator", icoon: "klok", uitleg: "De codes die je bij het inloggen moet invullen, op al je apparaten. Ze horen bij de logins in je Wachtwoordkluis.", ...vast,

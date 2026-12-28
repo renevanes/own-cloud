@@ -3,7 +3,10 @@ import { expect, type BrowserContext, type Page } from "@playwright/test";
 export const KLUIS = "paarse-olifant-fietst-42";
 type Kop = Record<string, string>;
 
-/** Zelfde vorm als KluisActivity.Bridge. localStorage "test-geen-net" doet alsof er geen verbinding is; bewaarde bestanden komen in window.__bewaard. */
+/**
+ * Zelfde vorm als KluisActivity.Bridge. localStorage "test-geen-net" doet alsof er geen verbinding is; bewaarde bestanden komen in window.__bewaard, het
+ * klembord in __klembord ([tekst, seconden]) en een geopende website in __site.
+ */
 export async function nepApp(context: BrowserContext, auth: Kop) {
   await context.setExtraHTTPHeaders(auth);
   await context.addInitScript(() => {
@@ -15,7 +18,7 @@ export async function nepApp(context: BrowserContext, auth: Kop) {
         if (localStorage.getItem("test-geen-net")) return antwoord(id, 0);
         try { const r = await fetch(path, { method, headers: soort ? { "Content-Type": soort } : {}, body: soort ? van64(data) : undefined }); antwoord(id, r.status, r.headers.get("content-type") ?? "", new Uint8Array(await r.arrayBuffer())); } catch { antwoord(id, 0); }
       },
-      vinger: () => JSON.stringify({ kan: false, aan: false }), vingerUit() {}, kopieer() {}, sluit() {}, wekkers(json: string) { w.__wekkers = JSON.parse(json); },
+      vinger: () => JSON.stringify({ kan: false, aan: false }), vingerUit() {}, kopieer(t: string) { w.__klembord = [t, 0]; }, kopieerKort(t: string, na: number) { w.__klembord = [t, na]; }, openSite(adres: string) { w.__site = adres; }, sluit() {}, wekkers(json: string) { w.__wekkers = JSON.parse(json); },
       bewaarBegin(id: number, n: string) { naam = n; delen = []; antwoord(id, 200); }, bewaarDeel(id: number, d: string) { delen.push(van64(d)); antwoord(id, 200); },
       async bewaarKlaar(id: number) { w.__bewaard[naam] = Array.from(new Uint8Array(await new Blob(delen as BlobPart[]).arrayBuffer())); antwoord(id, 200); },
     };

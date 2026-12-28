@@ -4,18 +4,18 @@ import { logins } from "./gedeeld.js";
 import { score, STERKTE } from "./sterkte.js";
 import { toonQr } from "./qr.js";
 
-const NAMEN = { naam: "naam", gebruiker: "gebruikersnaam", wachtwoord: "wachtwoord", sites: "websites", notitie: "notitie", totp: "inlogcode", codes: "herstelcodes" }, DICHT = "••••••••••";
+const NAMEN = { naam: "Naam", gebruiker: "Gebruikersnaam", wachtwoord: "Wachtwoord", sites: "Websites", notitie: "Notitie", totp: "Inlogcode", codes: "Herstelcodes" }, DICHT = "••••••••••";
 /** Wat er anders was dan daarna. */
 const anders = (oud, later) => { const a = inhoudVan(oud), b = inhoudVan(later); return VELDEN.filter((v) => JSON.stringify(a[v]) !== JSON.stringify(b[v])); };
 
 export function maakItem(k, s) {
-  const { main, $, esc, knop, icoon } = k, { naar, kop, zeg } = s; let tab = "login", van = null, dichtNa = 0;
+  const { main, $, esc, knop, icoon } = k, { naar, kop, zeg } = s; let tab = "login", dichtNa = 0;
   const kaal = ({ id, versie, delen, weg, ...inhoud }) => inhoud, max = () => Number(s.keus().versies);
   const probeer = async (f) => { try { return await f(); } catch (err) { zeg(err.message); } };
   const zet = (i, inhoud, klaar = "") => probeer(async () => { const nu = await k.schrijf(i, inhoud); if (location.hash === `#wachtwoorden/${i.id}`) { toon(nu); if (klaar) zeg(klaar); } });
 
   function toon(i) {
-    clearTimeout(dichtNa); if (van !== i.id) { van = i.id; tab = "login"; }
+    clearTimeout(dichtNa);
     const codes = codesVan(i), over = codes.filter((c) => !c.op).length, eerder = i.versies ?? [], tabs = [["login", isNotitie(i) ? "Notitie" : "Login"], ...(codes.length ? [["codes", `Herstelcodes ${over}`]] : []), ["over", eerder.length ? `Eerder ${eerder.length}` : "Over"]]; if (!tabs.some(([t]) => t === tab)) tab = "login";
     main.innerHTML = `${kop(i.naam, knop("bewerk", "schrijf", "Bewerken") + knop("meer", "puntjes", "Meer"))}${s.chips(tabs, tab, "Onderdeel")}<ul class="lijst feiten"></ul><div class="ww-onder"></div>`;
     ({ login, codes: herstel, over: overig })[tab](i);
@@ -60,7 +60,7 @@ export function maakItem(k, s) {
   }
   const watAnders = (v, later) => { const a = anders(v, later).map((x) => NAMEN[x]); return [a.length ? `Toen anders: ${a.join(", ")}` : "Niets anders", v.door ? `uit ${v.door}` : ""].filter(Boolean).join(" · "); };
   function versie(i, v) {
-    k.venster(`<h2>Tot ${k.dag(v.tot)}</h2><ul class="lijst feiten ww-schuif">${VELDEN.filter((x) => (x === "sites" ? v.sites?.length : v[x])).map((x) => `<li><button type="button" class="feit grow" data-was="${x}"><small>${esc(NAMEN[x][0].toUpperCase() + NAMEN[x].slice(1))}</small><span>${x === "wachtwoord" ? `<span class="ww-geheim" id="was">${DICHT}</span>` : x === "totp" ? "Ingesteld" : esc(x === "sites" ? v.sites.map(siteNaam).join(", ") : v[x])}</span></button>${x === "wachtwoord" ? knop("waszien", "oog", "Wachtwoord laten zien") : ""}</li>`).join("")}</ul>
+    k.venster(`<h2>Tot ${k.dag(v.tot)}</h2><ul class="lijst feiten ww-schuif">${VELDEN.filter((x) => (x === "sites" ? v.sites?.length : v[x])).map((x) => `<li><button type="button" class="feit grow" data-was="${x}"><small>${NAMEN[x]}</small><span>${x === "wachtwoord" ? `<span class="ww-geheim" id="was">${DICHT}</span>` : x === "totp" ? "Ingesteld" : esc(x === "sites" ? v.sites.map(siteNaam).join(", ") : v[x])}</span></button>${x === "wachtwoord" ? knop("waszien", "oog", "Wachtwoord laten zien") : ""}</li>`).join("")}</ul>
       <p class="muted" id="wzeg" role="status">Tik op een regel om hem te kopiëren.</p><div class="rij"><button type="button" class="grow" data-dicht>Sluiten</button><button type="button" class="primary grow" id="terugzet">Terugzetten</button></div>`);
     const d = k.dialoog, zeg = (t) => { $("#wzeg", d).textContent = t; };
     d.querySelectorAll("[data-was]").forEach((b) => (b.onclick = async () => { const x = b.dataset.was; if (x === "totp") return; try { await k.kopieer(x === "sites" ? v.sites.join("\n") : v[x], Number(s.keus().klembord)); zeg("Gekopieerd"); } catch { zeg("Kopiëren lukte niet"); } }));
@@ -80,5 +80,5 @@ export function maakItem(k, s) {
       } catch (err) { b.disabled = false; $(".fout", k.dialoog).textContent = err.message; }
     }));
   }
-  return { toon, weg: () => clearTimeout(dichtNa) };
+  return { toon(i) { tab = "login"; toon(i); }, weg: () => clearTimeout(dichtNa) };
 }
