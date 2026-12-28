@@ -1,4 +1,0 @@
-Nieuw: het scherm Voortgang van updates (Mijn cloud, Onderhoud en back-ups). Je ziet welke server nu wordt bijgewerkt, wat hij doet, hoeveel procent klaar is en hoelang het ongeveer nog duurt
-Duurt een stap langer dan normaal, of mist een server nog wijzigingen, dan staat dat erbij
-Van elke update blijft bewaard hoelang elke stap duurde, zodat je ziet waar de tijd in zit
-De balk onderin zegt tijdens een update hoelang het nog duurt en brengt je met één tik naar dat scherm
