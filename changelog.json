@@ -1,5 +1,14 @@
 [
   {
+    "version": "1.280",
+    "date": "2026-12-28",
+    "changes": [
+      "De back-uptest draait voortaan op je reserve als je er een hebt. De server die jij gebruikt, heeft er dan geen last meer van.",
+      "Je servers installeren een nieuwe versie alleen nog als vaststaat dat hij echt van Eigen Cloud komt. Elke versie krijgt daarvoor een handtekening, en elke server kijkt dat zelf na.",
+      "Bij Servers, Software zie je of je versie echt is, welke server dat wanneer naging en hoe dat werkt. Klopt een versie niet, dan blijft je cloud gewoon draaien op de versie die hij heeft en lees je daar waarom."
+    ]
+  },
+  {
     "version": "1.279",
     "date": "2026-12-28",
     "changes": [

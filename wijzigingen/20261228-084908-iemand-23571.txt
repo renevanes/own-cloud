@@ -1,1 +1,0 @@
-De back-uptest draait voortaan op je reserve als je er een hebt. De server die jij gebruikt, heeft er dan geen last meer van.
