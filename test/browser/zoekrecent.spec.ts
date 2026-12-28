@@ -34,7 +34,7 @@ for (const [naam, maat] of [["telefoon", { width: 390, height: 780 }], ["compute
   await open(page, "fotos"); await expect(page.locator("#photoDlg")).toBeVisible(); await page.locator("#pvClose").click(); await expect(page.locator("#tab-zoeken")).toBeVisible();
   await open(page, "instellingen", "stille uren"); await expect(page).toHaveURL(/#instellingen\/meldingen$/);
   // Ook na opnieuw laden, het laatste bovenaan, en elk woord één keer.
-  await onthouden(page); await page.reload(); await expect(page.locator("#app")).toBeVisible(); await leeg(page);
+  await expect.poll(async () => JSON.stringify(await onthouden(page))).toContain("tille uren"); await onthouden(page); await page.reload(); await expect(page.locator("#app")).toBeVisible(); await leeg(page);
   await expect(vragen(page)).toHaveText(["stille uren", "lissabon"]); await expect(geopend(page)).toHaveCount(4); await expect(geopend(page).first()).toContainText("Stille uren"); await expect(page.locator("#zoekUitleg")).toBeHidden();
   if (process.env.SHOTS) await page.screenshot({ path: `${process.env.SHOTS}/recent-${naam}.png` });
   expect(await page.locator("#tab-zoeken").evaluate((el) => el.scrollHeight / el.clientHeight)).toBeLessThanOrEqual(1.05);
@@ -79,4 +79,7 @@ test("iets dat je bewaart terwijl de vorige stand nog wordt opgehaald raakt niet
     return [nu, await lade.haal("proef")];
   });
   expect(meteen).toEqual(["a", "b"]); expect(later).toEqual(["a", "b", "c"]);
+  // Ook als er intussen iets anders bewaard wordt: wat er al stond is dan niet ineens leeg.
+  await page.reload(); await expect(page.locator("#app")).toBeVisible();
+  expect(await page.evaluate(async () => { const lade = await import("/shared/lade.js" as string), halen = lade.haal("proef"); lade.zet("proef-anders", 1); return halen; })).toEqual(["a", "b", "c"]);
 });

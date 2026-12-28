@@ -5,7 +5,7 @@ import { bewaard, klaargezet, naar, past } from "./toestel.js";
 import { volgLaden } from "../helpers/kaders.js";
 
 const inloggen = async (page: Page, user: string, password: string) => {
-  await page.goto("/"); if (await page.locator("#loginUser").isVisible()) await page.locator("#loginUser").fill(user);
+  await page.goto("/"); const wie = page.locator("#loginUser"); if (user !== "owner") await expect(wie).toBeVisible(); if (await wie.isVisible()) await wie.fill(user); // het veld komt pas als de cloud zei dat er meer mensen zijn
   await page.locator("#password").fill(password); await page.locator("#loginForm button.primary").click(); await expect(page.locator("#app")).toBeVisible();
 };
 const ander = async (browser: Browser, opties = {}) => { const page = await (await browser.newContext({ baseURL: ADRES, locale: "nl-NL", timezoneId: "Europe/Amsterdam", ...opties })).newPage(); await page.addInitScript(volgLaden); return page; };

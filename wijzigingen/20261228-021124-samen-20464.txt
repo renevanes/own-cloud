@@ -1,2 +1,4 @@
 Chat: wat je meteen na het openen van een gesprek typt, verdwijnt niet meer op een trage telefoon
 Chat: een bericht dat net binnenkomt terwijl je een gesprek opent of je verbinding hapert, zie je nu altijd, ook als gast
+Wat je telefoon zelf onthoudt, zoals een half getypt bericht of een boodschappenlijst, kan bij het openen niet meer zoekraken
+Vandaag verspringt niet meer net als je een taak of mail opzij wilt vegen

@@ -47,10 +47,14 @@ export function createVandaag({ api, esc, taken, agenda, post, metTerugknop, pos
     if (tab.hidden || $("#app").hidden) return;
     const mijn = ++beurt, nu = new Date(), begin = new Date(nu.getFullYear(), nu.getMonth(), nu.getDate()), overmorgen = new Date(begin); overmorgen.setDate(begin.getDate() + 2);
     const als = (blok, haal, leeg = { items: [] }) => (indeling().blokken().includes(blok) ? haal() : leeg);
-    void als("ochtend", () => ochtend().haal().then(teken, () => {}), null); // de rest van de dag wacht niet op het overzicht
+    const overzicht = Promise.resolve(als("ochtend", () => ochtend().haal(), null)).catch(() => {});
     const [ev, ag, ta, ma, no, fo, th, he] = await Promise.allSettled([als("agenda", () => api(`/api/events?from=${begin.getTime()}&to=${overmorgen.getTime()}`), []), als("agenda", () => api("/api/calendars"), []), als("taken", () => api(`/api/taken?tot=${dagVan(nu)}&aantal=20`)), als("mail", () => api(`/api/mail/messages?folder=inbox&limit=50${postvakken.meer() ? "&postvak=alle" : ""}`), []),
       als("notities", () => api("/api/notities?aantal=6")), als("fotos", () => api("/api/photos?limit=6"), []), als("thuis", () => api("/api/gezin/vandaag")), als("herinnering", () => herinneringen().haal()), als("papieren", () => papieren().haal())]);
-    if (mijn !== beurt || lijst.taken.querySelector(".veegt") || lijst.mail.querySelector(".veegt")) return; // niet onder je vinger vandaan
+    const veegt = () => lijst.taken.querySelector(".veegt") || lijst.mail.querySelector(".veegt"); // niet onder je vinger vandaan
+    // Stond Vandaag er al, dan komt het overzicht erboven liefst in dezelfde keer mee: anders verspringt alles eronder net als je iets wilt aanraken. Lang wachten we er niet op.
+    let mee = false; const er = overzicht.then(() => { mee = true; }); if (st.geladen) await Promise.race([er, new Promise((r) => setTimeout(r, 300))]);
+    if (!mee) void er.then(() => { if (mijn === beurt && !veegt()) teken(); });
+    if (mijn !== beurt || veegt()) return;
     const deel = (r, maak) => (r.status === "fulfilled" ? maak(r.value) : { items: [], fout: r.reason.message });
     if (ag.status === "fulfilled") { st.kleur = new Map(ag.value.map((c) => [c.id, c.color])); st.agendas = ag.value; }
     st.agenda = deel(ev, (rijen) => ({ items: rijen.filter((e) => !agenda.verborgen(e.calendar_id) && dagGrens(e)[1] > Date.now() && dagGrens(e)[0] < overmorgen).sort((a, b) => dagGrens(a)[0] - dagGrens(b)[0]) }));

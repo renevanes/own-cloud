@@ -102,8 +102,10 @@ test("mail vegen: archiveren en verwijderen, telkens terug te halen op dezelfde 
 test("taken en mail vegen op Vandaag en bij Taken", async ({ page, request }) => {
   await taak(request, { titel: "Planten", datum: dag(0), herhaal: "week" }); await taak(request, { titel: "Vuilnis", datum: dag(0) });
   await page.locator('[data-tab="mail"]').click(); await page.locator('[data-tab="vandaag"]').click(); const melding = page.locator("#melding"), rij = (l: string, s: string) => page.locator(`${l} li`, { hasText: s });
+  await expect(page.locator("#dagOchtend")).toContainText("2 taken"); // het overzicht erboven kan iets later zijn dan de lijst, en schuift hem dan omlaag
   await veeg(page, rij("#dagTaken", "Vuilnis"), 170); await expect(melding).toContainText("Afgevinkt."); await expect(rij("#dagTaken", "Vuilnis")).toHaveCount(0);
   await melding.getByRole("button").click(); await expect(rij("#dagTaken", "Vuilnis")).toBeVisible();
+  await expect(page.locator("#dagOchtend")).toContainText("2 taken");
   await veeg(page, rij("#dagTaken", "Planten"), 170); await expect(melding).toContainText("Volgende keer"); await expect(rij("#dagTaken", "Planten")).toHaveCount(0);
   await veeg(page, rij("#dagMail", "Header safety"), 170); await expect(melding).toContainText("Gearchiveerd."); await expect(page.locator("#dagMail")).toContainText("Geen nieuwe mail");
   await melding.getByRole("button").click(); await expect(page.locator("#dagMail")).toContainText("Header safety");
