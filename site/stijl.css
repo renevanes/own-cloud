@@ -79,7 +79,7 @@ video.staand { display: none; max-width: 420px; margin-inline: auto; }
 .punt h3 { font-size: 1.45rem; letter-spacing: -.02em; }
 .punt h3 small { display: block; margin-top: 7px; font-size: 1rem; font-weight: 400; letter-spacing: 0; color: var(--muted); }
 .punt p { max-width: 64ch; }
-.meer { margin-top: 18px; }
+.meer { margin-top: 18px; } .meer a { margin-right: 22px; }
 .voorwie { padding-top: 0; }
 
 .wegen { padding-bottom: clamp(56px, 8vw, 104px); }
@@ -134,7 +134,7 @@ thead th { border-top: 0; font-size: 14px; color: var(--muted); font-weight: 500
 .onderwerpen { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 230px), 1fr)); gap: 40px 36px; margin-top: 44px; } .onderwerpen[hidden] { display: none; }
 .hulp .onderwerpen section { margin: 0; gap: 6px; align-content: start; } .hulp .onderwerpen h2 { font-size: 1.2rem; letter-spacing: -.01em; }
 .onderwerpen ul { list-style: none; padding: 0; gap: 0; margin-top: 6px; } .onderwerpen li a { display: block; padding: 7px 0; text-decoration: none; } .onderwerpen li a:hover { text-decoration: underline; }
-.filmpjes ul { list-style: none; padding: 0; grid-template-columns: repeat(auto-fill, minmax(min(46%, 190px), 1fr)); gap: 24px 18px; } .filmpjes a { display: grid; gap: 10px; text-decoration: none; font-weight: 600; line-height: 1.35; } .filmpjes img { width: 100%; height: auto; border-radius: 16px; background: var(--nacht); }
+.vak.filmpjes { padding-block: 0 clamp(64px, 9vw, 110px); max-width: calc(4 * 215px + 40px); margin-inline: max(20px, (100% - var(--breed)) / 2) auto; } .filmpjes ul { display: grid; list-style: none; margin: 22px 0 0; padding: 0; grid-template-columns: repeat(auto-fill, minmax(min(46%, 190px), 1fr)); gap: 24px 18px; } .filmpjes a { display: grid; gap: 10px; text-decoration: none; font-weight: 600; line-height: 1.35; } .filmpjes img { width: 100%; height: auto; border-radius: 16px; background: var(--nacht); }
 .filmpje { display: grid; grid-template-columns: minmax(0, 300px) minmax(0, 1fr); gap: clamp(24px, 4vw, 44px); align-items: center; margin-top: 40px; } .filmpje video { max-width: 300px; }
 .stappen { counter-reset: stap; list-style: none; padding: 0 !important; margin-top: 16px !important; gap: 4px !important; } .stappen li { counter-increment: stap; }
 .stappen button { display: grid; grid-template-columns: 26px minmax(0, 1fr); gap: 10px; width: 100%; font: inherit; font-size: 16px; line-height: 1.45; text-align: left; color: inherit; background: none; border: 0; border-radius: 10px; padding: 9px 10px; cursor: pointer; } .stappen button::before { content: counter(stap); font-weight: 600; color: var(--accent); }

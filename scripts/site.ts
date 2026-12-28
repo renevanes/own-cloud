@@ -11,7 +11,7 @@ import path from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { type Bundle, DEFAULT_COSTS, HETZNER_BUNDLES } from "../src/broker/config.js";
 import { BASIS, boek, streek, TALEN, vertaalBestand, vertaling } from "../src/taal/index.js";
-import { gegevens, hulp, nietGevonden } from "./hulp.js";
+import { filmsKort, gegevens, hulp, nietGevonden } from "./hulp.js";
 
 const TOP = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 export const ADRES = "https://renevanes.github.io/own-cloud/", REPO = "https://github.com/renevanes/own-cloud";
@@ -126,7 +126,7 @@ export async function bouw(doel: string, lijst: Aanbieder[] = JSON.parse(lees("a
         inhoud: bron.replace(titel[0], ""), titel: titel[1], omschrijving, wortel, taalmap: plek(taal), merk, repo: REPO, versie: v.nummer, bijgewerkt: v.datum.toLocaleDateString(streek(taal), { day: "numeric", month: "long", year: "numeric", timeZone: "Europe/Amsterdam" }), basis: ADRES, adres: url(taal, pagina), "pagina-js": "pagina.js",
         talen: TALEN.map((t) => `<link rel="alternate" hreflang="${t}" href="${url(t, pagina)}">`).join("\n"),
         taalkeuze: TALEN.filter((t) => t !== taal).map((t) => `<a class="taal" lang="${t}" hreflang="${t}" href="${wortel}${plek(t)}${pagina}">${t === BASIS ? "Nederlands" : boek(t).naam}</a>`).join(" "),
-        server: SERVER, kluis: KLUIS, oog: OOG, "video-kort": film("kort", taal, wortel, z), "video-lang": film("lang", taal, wortel, z), aanbieders: tabel, bundels: bundels(taal, z), interesse: interesse(taal, z, lijst), verdeling: verdelingTabel(taal, z), "samen-totaal": geld(samen.toFixed(2), taal), "samen-per-persoon": geld((samen / SAMEN).toFixed(2), taal),
+        server: SERVER, kluis: KLUIS, oog: OOG, "video-kort": film("kort", taal, wortel, z), "video-lang": film("lang", taal, wortel, z), filmpjes: filmsKort(taal, ["rondleiding", "mail", "agenda", "toestel"], z.filmpjes, z.filmpjes_alle), aanbieders: tabel, bundels: bundels(taal, z), interesse: interesse(taal, z, lijst), verdeling: verdelingTabel(taal, z), "samen-totaal": geld(samen.toFixed(2), taal), "samen-per-persoon": geld((samen / SAMEN).toFixed(2), taal),
         "prijs-klein": geld(HETZNER_BUNDLES[0].monthly.value, taal), nagekeken: new Date(`${NAGEKEKEN}T12:00:00Z`).toLocaleDateString(streek(taal), { day: "numeric", month: "long", year: "numeric" }),
       };
       const vulIn = (s: string): string => s.replace(/%%([\w-]+)%%/g, (_h, k) => { if (waarden[k] === undefined) throw new Error(`${pagina}: %%${k}%% bestaat niet`); return vulIn(waarden[k]); });

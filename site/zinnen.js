@@ -2,6 +2,7 @@
 export default {
   kort: "Film: hoe Eigen Cloud werkt, korte versie",
   lang: "Film: hoe Eigen Cloud werkt, lange versie",
+  filmpjes: "Kijk hoe het gaat", filmpjes_alle: "Alle filmpjes, en hulp bij elk onderdeel",
   filmtaal: "De tekst en de stem in deze film zijn Nederlands.",
   aanbieder: "Aanbieder", eigenaar: "Eigenaar", oordeel: "Oordeel",
   naam_klein: "Klein", naam_compleet: "Compleet", naam_ruim: "Ruim",

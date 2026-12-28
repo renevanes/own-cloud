@@ -32,7 +32,7 @@
 .app-kop .tegel .ic { width: 34px; height: 34px; }
 .app-kop h2 { margin: 0; font-size: var(--fs-2); line-height: 1.2; overflow-wrap: anywhere; }
 .app-kop p { margin: 4px 0 0; }
-.app-doe:empty { display: none; }
+.app-doe { display: flex; flex-wrap: wrap; gap: 10px; }
 .app-doe .primary { min-width: 160px; justify-content: center; }
 .app-kan { display: grid; gap: 8px; padding: 0; list-style: none; }
 :is(.app-kan li, .app-gegevens) { display: flex; gap: 10px; }
@@ -46,5 +46,5 @@
   .winkel { gap: 0; grid-template-columns: minmax(0, 1fr); border: 1px solid var(--line); border-radius: var(--hoek-vak, 16px); background: var(--panel); }
   .winkel li { padding: 8px 10px; border: 0; border-radius: 0; background: none; } .winkel li + li { border-top: 1px solid var(--line); }
   .winkel-app .tegel { width: 42px; height: 42px; border-radius: var(--hoek-knop, 13px); }
-  .app-doe .primary { width: 100%; }
+  .app-doe .primary { flex: 1; }
 }

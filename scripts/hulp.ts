@@ -53,6 +53,14 @@ export const anker = (h: Hulp) => plat(h.nl[0]).replace(/['’]/g, "").replace(/
 const vul = (s: string, ...w: string[]) => s.replace(/\{(\d)\}/g, (_h, i) => w[Number(i)]);
 export const films = (taal: string): Film[] => (er(`site/video/hulp/${taal}.json`) ? JSON.parse(lees(`site/video/hulp/${taal}.json`)) : []);
 
+/** De filmpjes als plaatjes; een tik brengt je naar het filmpje op zijn hulppagina. */
+const filmtegels = (lijst: Film[], taal: string) => `<ul>${lijst.map((f) => `<li><a href="${hulpBestand(f.pagina)}#film-${f.naam}"><img src="%%wortel%%video/hulp/${f.naam}-${taal}.webp" width="720" height="1480" alt="" loading="lazy"><span>${esc(f.titel)}</span></a></li>`).join("")}</ul>`;
+/** Een paar filmpjes voor de beginpagina; niets als ze er niet zijn. */
+export function filmsKort(taal: string, namen: string[], kop: string, alles: string): string {
+  const lijst = namen.flatMap((n) => films(taal).filter((f) => f.naam === n));
+  return lijst.length ? `<section class="vak filmpjes"><h2>${kop}</h2>${filmtegels(lijst, taal)}<p class="meer"><a href="hulp.html#filmpjes">${alles}</a></p></section>` : "";
+}
+
 export async function hulp(taal: string): Promise<{ paginas: HulpPagina[]; zoek: string }> {
   const { groepen, kopjes, zin: z } = (await gegevens(taal, "site/hulp.js")).default as { groepen: Groep[]; kopjes: Record<string, [string, string[]][]>; zin: Record<string, string> };
   const menu = (await gegevens(taal, "web/shared/menu.js")).MENU as Menu, basis = (await gegevens(taal, "web/shared/basisapps.js")).BASISAPPS as Record<string, Omit<App, "id" | "naam" | "prive">>;
@@ -78,7 +86,7 @@ export async function hulp(taal: string): Promise<{ paginas: HulpPagina[]; zoek:
   const zoek: { p: string; t: string; u: string; w?: string; b?: string }[] = [], paginas: HulpPagina[] = [];
   const label = (s: string) => (s ? ` <small class="label">${esc(s)}</small>` : "");
   const vraag = (h: Hulp, beheer: boolean) => { const [t, u] = inTaal(h); return `<details id="${anker(h)}"><summary>${esc(t)}${label(h.als?.includes("eigenaar") && !beheer ? z.beheer : h.als?.includes("app") ? z.app : "")}</summary><p>${esc(u)}</p></details>`; };
-  const film = (f: Film) => `<div class="filmpje"><video controls playsinline preload="none" width="720" height="1480" poster="%%wortel%%video/hulp/${f.naam}-${taal}.webp" aria-label="${esc(f.titel)}"><source src="%%wortel%%video/hulp/${f.naam}-${taal}.mp4" type="video/mp4"></video><div><h3>${esc(f.titel)}</h3><ol class="stappen">${f.stappen.map(([t, s]) => `<li><button type="button" data-naar="${t}">${esc(s)}</button></li>`).join("")}</ol></div></div>`;
+  const film = (f: Film) => `<div class="filmpje" id="film-${f.naam}"><video controls playsinline preload="none" width="720" height="1480" poster="%%wortel%%video/hulp/${f.naam}-${taal}.webp" aria-label="${esc(f.titel)}"><source src="%%wortel%%video/hulp/${f.naam}-${taal}.mp4" type="video/mp4"></video><div><h3>${esc(f.titel)}</h3><ol class="stappen">${f.stappen.map(([t, s]) => `<li><button type="button" data-naar="${t}">${esc(s)}</button></li>`).join("")}</ol></div></div>`;
 
   for (const g of groepen) for (const p of g.paginas) {
     const lijst = vragen.get(p.id) ?? [], app = basis[p.id] ?? erbij.get(p.id), bestand = hulpBestand(p.id), erin = instellen.get(p.id) ?? [], eigen = alleFilms.filter((f) => f.pagina === p.id), delen: string[] = [];
@@ -104,7 +112,7 @@ export async function hulp(taal: string): Promise<{ paginas: HulpPagina[]; zoek:
   if (vragen.size || instellen.size) throw new Error(`Geen pagina in de hulp voor: ${[...new Set([...vragen.keys(), ...instellen.keys()])].join(", ")}`);
 
   const tegels = groepen.filter((g) => g.paginas.length).map((g) => `<section><h2>${esc(g.naam)}</h2><p class="klein">${esc(g.over)}</p><ul>${g.paginas.map((p) => `<li><a href="${hulpBestand(p.id)}">${esc(naam(p))}</a></li>`).join("")}</ul></section>`).join("");
-  const filmpjes = alleFilms.length ? `<section class="filmpjes" id="filmpjes"><h2>${z.filmpjes}</h2><p class="klein">${z.filmpjes_uitleg}</p><ul>${alleFilms.map((f) => `<li><a href="${hulpBestand(f.pagina)}"><img src="%%wortel%%video/hulp/${f.naam}-${taal}.webp" width="720" height="1480" alt="" loading="lazy"><span>${esc(f.titel)}</span></a></li>`).join("")}</ul></section>` : "";
+  const filmpjes = alleFilms.length ? `<section class="filmpjes" id="filmpjes"><h2>${z.filmpjes}</h2><p class="klein">${z.filmpjes_uitleg}</p>${filmtegels(alleFilms, taal)}</section>` : "";
   paginas.unshift({ bestand: "hulp.html", bron: `<title>${z.titel}</title>\n<article class="lees hulp begin vak">\n<h1>${z.hulp}</h1>\n<p class="inleiding">${z.inleiding}</p>\n<form class="zoek" id="zoek" role="search" hidden><label for="zoekveld">${z.zoek}</label><input id="zoekveld" type="search" autocomplete="off" placeholder="${z.voorbeeld}"></form>\n<div id="gevonden" aria-live="polite" data-niets="${z.niets}" hidden></div>\n<div class="onderwerpen">${tegels}</div>\n${filmpjes}\n</article>\n` });
   return { paginas, zoek: JSON.stringify({ zelfde: ZELFDE, regels: zoek }) };
 }

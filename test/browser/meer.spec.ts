@@ -24,7 +24,7 @@ test("een app opzoeken, toevoegen, openen, en weer weghalen zonder iets kwijt te
   await expect(tegels(page).locator('a[href="#deel/later-lezen"]')).toHaveCount(0);
   await page.locator("#meerZoek").fill("later lezen"); await winkel(page, "later-lezen").locator("a").first().click();
   const app = page.locator("#meerApp"); await expect(page).toHaveURL(/#meer\/later-lezen$/); await expect(app.locator("h2")).toHaveText("Later lezen"); await expect(app.locator(".app-kan li").first()).toBeVisible();
-  await app.getByRole("button", { name: "Toevoegen" }).click(); await expect(app.locator(".app-doe a")).toBeFocused(); await app.locator(".app-doe a").click(); await expect(page.locator('#tab-deel [data-deel="later-lezen"]')).toBeVisible();
+  await app.getByRole("button", { name: "Toevoegen" }).click(); await expect(app.locator(".app-doe a.primary")).toBeFocused(); await app.locator(".app-doe a.primary").click(); await expect(page.locator('#tab-deel [data-deel="later-lezen"]')).toBeVisible();
   // Lang indrukken op een app opent zijn pagina; weghalen kan meteen terug.
   await naar(page, "meer"); await page.locator("#meerZoek").fill(""); await tegels(page).locator('a[href="#deel/later-lezen"]').dispatchEvent("contextmenu");
   await app.locator("[data-weg]").click(); await expect(app.locator("[data-erbij]")).toBeVisible(); await expect(page.locator("#melding")).toContainText("Later lezen is weggehaald");

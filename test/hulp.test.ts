@@ -4,7 +4,8 @@ import assert from "node:assert/strict";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
-import { anker } from "../scripts/hulp.js";
+import type { Film as Opgeschreven } from "../scripts/films/film.js";
+import { anker, films } from "../scripts/hulp.js";
 import { bouw } from "../scripts/site.js";
 import { BASIS, TALEN } from "../src/taal/index.js";
 import { HULP } from "../src/wegwijzer/hulp.js";
@@ -58,4 +59,21 @@ test("het adres van de uitleg volgt de taal en zegt niets over wie het vraagt", 
   assert.equal(hulpAdres("#instellingen/toestellen", "en"), `${SITE}en/hulp-beveiliging.html`);
   assert.equal(hulpAdres("#bestanden/12", "nl"), `${SITE}hulp-bestanden.html`, "geen nummer van een map");
   assert.equal(hulpAdres("#instellingen/onbekend"), `${SITE}hulp.html`);
+});
+
+test("elk filmpje is er in elke taal, zegt wat er opgeschreven staat en hoort bij een pagina", async () => {
+  const map = "scripts/films/film", namen = fs.readdirSync(map).map((f) => f.replace(/\.ts$/, "")); assert.ok(namen.length >= 8);
+  for (const taal of TALEN) {
+    const lijst = films(taal), voor = taal === BASIS ? "" : `${taal}/`; assert.deepEqual(lijst.map((f) => f.naam).sort(), [...namen].sort(), `opnieuw maken met: npm run films -- <naam> --taal=${taal}`);
+    for (const f of lijst) {
+      const { default: bron } = (await import(path.resolve(map, `${f.naam}.ts`))) as { default: Opgeschreven }, t = taal as "nl" | "en";
+      // Een zin veranderd? Dan klopt de stem niet meer, en moet het filmpje opnieuw.
+      assert.deepEqual([f.titel, f.pagina, ...f.stappen.map(([, zin]) => zin)], [bron.titel[t], bron.pagina, ...bron.stappen.map((x) => x[t])], `${f.naam} (${taal}) is ouder dan zijn tekst: npm run films -- ${f.naam}`);
+      assert.ok(f.duur > 8 && f.duur < 45, `${f.naam} (${taal}) duurt ${f.duur} seconden`);
+      for (const soort of ["mp4", "webp"]) assert.ok(er(`video/hulp/${f.naam}-${taal}.${soort}`), `${f.naam}-${taal}.${soort}`);
+      assert.ok(fs.statSync(path.join(doel, `video/hulp/${f.naam}-${taal}.mp4`)).size < 1.2e6, `${f.naam} (${taal}) is te groot`);
+      assert.match(lees(voor + hulpBestand(f.pagina)), new RegExp(`id="film-${f.naam}"`)); assert.match(lees(`${voor}hulp.html`), new RegExp(`${hulpBestand(f.pagina)}#film-${f.naam}"`));
+    }
+  }
+  assert.equal(fs.readdirSync("site/video/hulp").length, namen.length * TALEN.length * 2 + TALEN.length, "er staat een filmpje dat nergens bij hoort");
 });
