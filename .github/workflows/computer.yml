@@ -52,8 +52,11 @@ jobs:
           npm ci --ignore-scripts || npm ci --ignore-scripts
           npm install -g node-gyp@latest
           cd node_modules/better-sqlite3 && node-gyp rebuild
-      - name: Go (op de Mac staat het er niet; de precieze versie staat in go.mod)
-        run: command -v go || HOMEBREW_NO_INSTALL_CLEANUP=1 brew install --quiet go
+      # Op de Mac staat Go er niet. Homebrew bouwt het daar eerst zelf: dat duurde 7 tot 9 van de 16 minuten.
+      - name: Go voor de Mac (de versie staat in go.mod)
+        if: runner.os == 'macOS'
+        uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with: { go-version-file: computer/go.mod, cache-dependency-path: computer/go.sum }
       - name: De kern
         run: |
           npx tsx scripts/computer-scherm.ts
