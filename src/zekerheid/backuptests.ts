@@ -20,17 +20,21 @@ const PER_KEER = 20;
 
 /**
  * leeg = er stond nog geen back-up; niets = er zat niets in, terwijl je cloud wel gegevens heeft; achter = hij miste de laatste wijzigingen; bestanden = er
- * ontbrak iets of er was iets beschadigd; database of starten = daar ging een test buiten je cloud mis; anders = zie `melding`.
+ * ontbrak iets of er was iets beschadigd; database of starten = daar ging een test buiten je cloud mis; server, reserve,
+ * overname of tijd = zover kwam een oefening (cluster/oefening/regie.ts); anders = zie `melding`.
  */
-export type Reden = "leeg" | "niets" | "achter" | "bestanden" | "database" | "starten" | "anders";
+export type Reden = "leeg" | "niets" | "achter" | "bestanden" | "database" | "starten" | "server" | "reserve" | "overname" | "tijd" | "anders";
+const OEFEN: Reden[] = ["database", "bestanden", "starten", "achter", "server", "reserve", "overname", "tijd"];
 export interface PlekUitslag {
   naam: string; land: string | null; weg?: boolean; ok: boolean; /** Er kwam niets terug, en er was ook niets. */ leeg: boolean; reden: Reden | null; melding: string | null;
   /** Tijd van de laatste wijziging in deze back-up. */
   tot: number | null;
   duur: number | null; totaal: number | null; goed: number | null; mist: number | null; stuk: number | null; archief: number; bytes: number | null; inhoud: Inhoud | null;
 }
+/** Van een oefening zonder je servers: waar, hoe lang elk deel duurde en hoe lang er niets kon worden opgeslagen toen de eerste server uitviel (ms), en wat het ongeveer kostte. */
+export interface OefenUitslag { plek: string | null; server: number | null; terug: number | null; reserve: number | null; stil: number | null; kosten: number | null }
 /** `buiten`: deze test liep niet in je cloud maar op een tijdelijke server; `verslag` is de pagina op GitHub. */
-export interface Uitslag { id: number; at: number; uit: Oordeel; buiten: boolean; verslag: string | null; /** Hoe je cloud er toen uitzag; bij oudere tests niet bewaard. */ toen: Toen | null; plekken: PlekUitslag[] }
+export interface Uitslag { id: number; at: number; uit: Oordeel; buiten: boolean; verslag: string | null; /** Hoe je cloud er toen uitzag; bij oudere tests niet bewaard. */ toen: Toen | null; oefening: OefenUitslag | null; plekken: PlekUitslag[] }
 /** De test die nu loopt, per opslag. Zonder `van` haalt hij daar de database nog terug. */
 export interface Loopt {
   sinds: number; plekken: { naam: string; land: string | null; stand: "goed" | "leeg" | "mis" | "nu" | "straks"; begin?: number; keer?: number; gedaan?: number; van?: number; eerder?: number }[];
@@ -48,18 +52,19 @@ function inhoudVan(r: any): Inhoud | null {
   return m && { mails: +m[1], afspraken: +m[2], fotos: +m[3], bestanden: +(m[4] ?? 0) };
 }
 
+const oefenUitslag = ({ plek, kosten, tijden: t = {} }: any): OefenUitslag => ({ plek: typeof plek === "string" ? plek : null, server: getal(t.server), terug: getal(t.terug), reserve: getal(t.reserve), stil: getal(t.stil), kosten: getal(kosten) });
 export function leesUitslag(rij: Rij, plek: PlekNaam): Uitslag {
   let lijst: any[] = [];
   try { const l = JSON.parse(rij.data ?? "[]"); if (Array.isArray(l)) lijst = l; } catch { /* dan weten we alleen of hij lukte */ }
   const buiten = rij.kind === BUITEN, { run, repo } = lijst[0] ?? {};
   return {
-    id: rij.id, at: rij.ts, uit: oordeel(rij.level, rij.data), buiten, verslag: buiten && run && repo ? `https://github.com/${repo}/actions/runs/${run}` : null, toen: lijst[0]?.toen ?? null,
+    id: rij.id, at: rij.ts, uit: oordeel(rij.level, rij.data), buiten, verslag: buiten && run && repo ? `https://github.com/${repo}/actions/runs/${run}` : null, toen: lijst[0]?.toen ?? null, oefening: lijst[0]?.oefening ? oefenUitslag(lijst[0]) : null,
     plekken: lijst.map((r) => {
       const b = r.blobs, detail = String(r.detail ?? "");
       const reden: Reden | null = r.ok ? null : b?.missing || b?.damaged ? "bestanden" : /^geen bruikbare snapshot/.test(detail) ? "leeg" : /^leeg, terwijl/.test(detail) ? "niets"
-        : /^hersteld tot seq/.test(detail) || r.stap === "achter" ? "achter" : r.stap === "database" || r.stap === "starten" ? r.stap : "anders";
+        : /^hersteld tot seq/.test(detail) || r.stap === "achter" ? "achter" : OEFEN.includes(r.stap) ? r.stap : "anders";
       return {
-        ...plek(String(r.store ?? "")), ok: !!r.ok, leeg: plekLeeg(r), reden, melding: reden === "anders" ? detail.slice(0, 300) || null : null,
+        ...plek(String(r.store ?? "")), ok: !!r.ok, leeg: plekLeeg(r), reden, melding: reden && ["anders", "server", "reserve", "overname"].includes(reden) ? detail.slice(0, 300) || null : null,
         tot: getal(r.lastTs), duur: getal(r.durationMs), totaal: getal(b?.total), goed: getal(b?.checked), mist: getal(b?.missing), stuk: getal(b?.damaged), archief: getal(b?.archief) ?? 0, bytes: getal(b?.bytes),
         inhoud: inhoudVan(r),
       };

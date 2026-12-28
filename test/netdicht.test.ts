@@ -38,3 +38,13 @@ test("na sluitNetwerk komt niets meer naar buiten, behalve naar het ene adres da
   await assert.rejects(fetch("http://uitkomst.invalid/"), (e) => { assert.match(reden(e), /ENOTFOUND|EAI_AGAIN/); return true; });
   await assert.rejects(fetch("http://ander.invalid/"), (e) => { assert.match(reden(e), DICHT); return true; });
 });
+
+test("in een oefening mag de andere server er later bij, en het eigen adres gaat binnenlangs", async (t) => {
+  const server = http.createServer((_q, r) => r.end("hoi")); await new Promise<void>((k) => server.listen(0, "127.0.0.1", k));
+  const poort = (server.address() as net.AddressInfo).port, ook = new Set<string>();
+  t.after(() => { openNetwerk(); server.close(); });
+  sluitNetwerk([], ook, "192.0.2.7");
+  assert.equal(await (await fetch(`http://192.0.2.7:${poort}/`)).text(), "hoi");
+  await assert.rejects(fetch("http://ander.invalid/"), (e) => { assert.match(reden(e), DICHT); return true; });
+  ook.add("ander.invalid"); await assert.rejects(fetch("http://ander.invalid/"), (e) => { assert.match(reden(e), /ENOTFOUND|EAI_AGAIN/); return true; });
+});

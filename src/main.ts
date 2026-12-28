@@ -171,6 +171,8 @@ async function main() {
     process.env.ICAL_TOKEN ||= deriveKey(keys.master, "ical").toString("hex").slice(0, 32);
   }
   for (const [k, v] of Object.entries(cfg.appEnv)) process.env[k] ??= v;
+  // Een tijdelijke server van een oefening haalt hier eerst je cloud terug en doet daarna het netwerk dicht.
+  const oefening = cfg.oefening ? await (await import("./cluster/oefening/server.js")).begin(cfg, cfgFile, DATA_DIR) : null;
 
   if (cfg.kind === "witness") {
     // Een getuige kent de hoofdsleutel niet en heeft geen sessies, maar config.ts weigert in productie te starten zonder dit geheim.
@@ -221,6 +223,7 @@ async function main() {
   await app.listen({ port: config.httpPort, host: "0.0.0.0" });
   if (process.env.DISABLE_SMTP !== "1") startSmtpServer();
   if (process.env.DISABLE_IMAP !== "1") await startMailClients();
+  oefening?.(svc, config.httpPort);
   console.log(`🐌 Data-node ${cfg.nodeId}: web ${config.httpPort}, mail ${config.smtpPort}, cluster ${process.env.CLUSTER_PORT ?? cfg.clusterPort}`);
 }
 

@@ -53,7 +53,8 @@ ${kind === "data" ? caddyService : ""}`;
  * en wordt na het aansluiten verwijderd — dus ook als de aanbieder de user-data bewaart, lekt er niets bruikbaars.
  * Bij Hetzner, OVHcloud, DigitalOcean, cloudscale.ch en alles met OpenStack zet de adapter er de sleutel van de schijf onder (schijfslot); zonder die schijf heb je daar niets aan.
  */
-export function userData(c: ClusterConfig, opts: { nodeId: string; kind: "data" | "witness"; bootstrapUrl: string; joinToken: string; imageUrl?: string; caddyUrl?: string; appImage?: string; caddyImage?: string }) {
+export function userData(c: ClusterConfig, opts: { nodeId: string; kind: "data" | "witness"; bootstrapUrl: string; joinToken: string; imageUrl?: string; caddyUrl?: string; appImage?: string; caddyImage?: string; /** Een tijdelijke server (oefening/regie.ts): van buiten alleen bereikbaar voor de andere, en na zoveel uur uit. */ oefening?: { uren: number } }) {
+  const publiek = opts.kind === "data" && !opts.oefening;
   // Bij een update staat de doelversie vast (image@sha256:…), zodat nieuwe servers precies die versie krijgen.
   const appImage = opts.appImage ?? c.image.ref ?? "eigen-cloud:latest";
   const caddyImage = opts.caddyImage ?? (c.image as { caddyRef?: string }).caddyRef ?? "eigen-caddy:latest";
@@ -65,14 +66,14 @@ export function userData(c: ClusterConfig, opts: { nodeId: string; kind: "data" 
   return `#!/bin/bash
 # Eigen Cloud — ${opts.kind}-node ${opts.nodeId} (cluster ${c.cluster})
 set -euo pipefail
-export DEBIAN_FRONTEND=noninteractive
+${opts.oefening ? `shutdown -P +${Math.ceil(opts.oefening.uren * 60)} # mislukt het weghalen, dan staat hij in elk geval uit\n` : ""}export DEBIAN_FRONTEND=noninteractive
 ${ROOT_WACHTWOORD}
 apt-get update -y && apt-get install -y ca-certificates curl ufw chrony unattended-upgrades
 systemctl enable --now chrony
 ${hostLock()}
-command -v docker >/dev/null || curl -fsSL https://get.docker.com | sh; systemctl restart docker
+${opts.oefening ? "rm -f /etc/apt/apt.conf.d/52eigen # niet halverwege opnieuw opstarten\n" : ""}command -v docker >/dev/null || curl -fsSL https://get.docker.com | sh; systemctl restart docker
 ufw allow ${c.clusterPort}/tcp
-${opts.kind === "data" ? "ufw allow 25/tcp; ufw allow 80/tcp; ufw allow 443/tcp; ufw allow 465/tcp; ufw allow 993/tcp" : ""}
+${publiek ? "ufw allow 25/tcp; ufw allow 80/tcp; ufw allow 443/tcp; ufw allow 465/tcp; ufw allow 993/tcp" : ""}
 ufw --force enable
 ${opts.kind === "data" ? schijfslot() : ""}
 mkdir -p /opt/eigen/data /opt/eigen/caddy /opt/eigen/tmp && chmod 1777 /opt/eigen/tmp
@@ -83,13 +84,13 @@ BOOTSTRAP_URL=${opts.bootstrapUrl}
 JOIN_TOKEN=${opts.joinToken}
 EOF
 ${loadImage(opts.imageUrl ?? c.image.url, appImage)}
-${opts.kind === "data" ? loadImage(opts.caddyUrl ?? (c.image as { caddyUrl?: string }).caddyUrl, caddyImage) : ""}
-${opts.kind === "data" ? `echo ':80 {\n\trespond "eigen-cloud start op" 503\n}' > /opt/eigen/data/Caddyfile` : ""}
+${publiek ? loadImage(opts.caddyUrl ?? (c.image as { caddyUrl?: string }).caddyUrl, caddyImage) : ""}
+${publiek ? `echo ':80 {\n\trespond "eigen-cloud start op" 503\n}' > /opt/eigen/data/Caddyfile` : ""}
 cat > /opt/eigen/docker-compose.yml <<'EOF'
-${composeVan(c, opts.kind, appImage, caddyImage)}
+${composeVan(c, publiek ? "data" : "witness", appImage, caddyImage)}
 EOF
 cd /opt/eigen && docker compose up -d
-${allowedPrefix ? updaterInstall(allowedPrefix, c.clusterPort) : "# geen updates op afstand: image zonder registry-pad"}
+${allowedPrefix && !opts.oefening ? updaterInstall(allowedPrefix, c.clusterPort) : "# geen updates op afstand: image zonder registry-pad"}
 `;
 }
 

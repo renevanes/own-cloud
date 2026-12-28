@@ -3,7 +3,8 @@
  *  - compleet: is alles er? De lijst van je cloud naast wat er in elke opslagplaats staat; er wordt niets opgehaald (backupcontrole.ts).
  *  - heel: is alles nog heel? Elke dag een deel echt ophalen en nakijken, zodat binnen de gekozen tijd alles aan de beurt komt (backupheel.ts).
  *  - terug: krijg ik mijn cloud terug? Alles terughalen uit één opslagplaats, om de beurt (backuptest.ts, de opdracht `drill`).
- *  - ramp: kan het ook als al mijn servers weg zijn? Op een tijdelijke server, buiten je cloud (buitentest.ts).
+ *  - ramp: kan het ook als al mijn servers weg zijn? Een oefening op tijdelijke servers (oefening/). Tests die iemand vanaf GitHub start (buitentest.ts) staan
+ *    erbij, maar tellen niet mee voor het ritme.
  *
  * Het ritme volgt het profiel, en de eigenaar kan het per doel anders zetten. Er wordt steeds gekeken naar de opslagplaatsen van dat moment: komt er een
  * bij, dan is die meteen aan de beurt, en pas na een volledige proef telt hij als bewezen. Elke uitslag zegt hoe je cloud er toen uitzag.
@@ -67,7 +68,7 @@ export function toen(svc: Pick<ClusterService, "nodes" | "stores" | "getSetting"
   return { versie: VERSION(), servers: svc.nodes("status = 'ready' AND kind = 'data'").length, opslag: svc.stores.length, ...(profiel ? { profiel } : {}) };
 }
 
-interface Rij { store?: string; kenmerk?: string; ok?: unknown; stand?: Uit; durationMs?: number; leeg?: unknown; detail?: unknown; blobs?: { total?: number } | null }
+interface Rij { oefening?: unknown; store?: string; kenmerk?: string; ok?: unknown; stand?: Uit; durationMs?: number; leeg?: unknown; detail?: unknown; blobs?: { total?: number } | null }
 interface Gebeurd { ts: number; level: string; rijen: Rij[] }
 /** De laatste uitslagen van een doel, de nieuwste eerst. */
 function gebeurd(db: Database.Database, doel: Doel, hooguit = 200): Gebeurd[] {
@@ -123,6 +124,16 @@ export function beurt(svc: Bron & Parameters<typeof perPlek>[0]): { store: strin
   });
   const [eerst] = kan.sort((a, b) => a.at - b.at || a.rang - b.rang);
   return eerst ? { store: eerst.store, at: eerst.at } : null;
+}
+/**
+ * Wanneer je cloud weer oefent op tijdelijke servers (oefening/regie.ts); 0 = nu, null = nooit vanzelf. Alleen oefeningen van je cloud zelf tellen, geen test
+ * van buiten. Ging het mis, dan een dag en drie dagen later opnieuw: elke keer kost geld. `gestopt`: toen zette de eigenaar er een stop op.
+ */
+export function volgendeOefening(svc: Bron & Pick<ClusterService, "db">, gestopt = 0): number | null {
+  const dagen = ritme(svc, "ramp"), l = gebeurd(svc.db!, "ramp").filter((g) => g.rijen[0]?.oefening), goed = l.findIndex((g) => g.level === "info");
+  if (!dagen) return null;
+  const na = goed === 0 ? dagen * DAG : Math.min([DAG, 3 * DAG][(goed < 0 ? l.length : goed) - 1] ?? Infinity, dagen * DAG);
+  return Math.max(l.length ? l[0].ts + na : 0, gestopt && gestopt + dagen * DAG);
 }
 /** De plek voor "Nu testen": wie aan de beurt is, en anders gewoon de eerste. */
 export const nuAanDeBeurt = (svc: Parameters<typeof beurt>[0]) => beurt(svc)?.store ?? svc.stores[0]?.name;

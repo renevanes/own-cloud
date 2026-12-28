@@ -275,6 +275,9 @@ const STEPS: Record<JobType, Step> = {
   async sleep(svc, _p, s, job) {
     const db = svc.db!;
     if (!s.step) {
+      // Eerst de tijdelijke servers van een oefening weg: slaapt je cloud, dan ruimt niemand ze op.
+      const { oefening, stopOefening } = await import("./oefening/regie.js");
+      if (oefening(svc)) { stopOefening(svc); return; }
       db.prepare("INSERT INTO settings (key, value) VALUES ('cluster_mode', 'sleeping') ON CONFLICT(key) DO UPDATE SET value = 'sleeping'").run();
       svc.event("sleep", "Je cloud gaat slapen: alles wordt weggeschreven en gecontroleerd");
       return { state: { step: "flush" } };
