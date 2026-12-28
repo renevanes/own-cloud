@@ -7,6 +7,7 @@ eigen.json
 build
 app-dist/*.apk
 app-dist/update.json
+app-dist/softwarelijst.cdx.json
 android/signing/*.jks
 android/signing/*.keystore
 android/signing/*.p12

@@ -1,0 +1,45 @@
+/* Chronometer: witte wijzerplaten met een metalen rand op een zilveren ondergrond, zwarte wijzers en één oranje. */
+@font-face { font-family: "Jost"; font-weight: 100 900; font-display: swap; src: url("letter.woff2") format("woff2"); }
+:root[data-skin=chronometer] {
+  --schim: light-dark(rgb(58 68 77 / .28), rgb(0 0 0 / .6)); --metaal: linear-gradient(135deg, light-dark(#fff, #6d757c), light-dark(#c3c9ce, #2c3135) 42%, light-dark(#f4f6f7, #596066) 58%, light-dark(#8d959c, #171a1c)); --rand: light-dark(#a7afb6, #4a5157);
+  --glans: linear-gradient(160deg, light-dark(#fff, #353b40), light-dark(#e4e9ec, #1e2225)); --koperen: radial-gradient(circle at 40% 30%, color-mix(in srgb, var(--tweede, var(--accent)), #fff 16%), color-mix(in srgb, var(--tweede, var(--accent)), #000 6%));
+  & body {
+    --grond: light-dark(color-mix(in srgb, var(--vol-bg), #000 4%), var(--vol-bg)); --behang: linear-gradient(165deg, light-dark(color-mix(in srgb, var(--vol-bg), #fff 40%), color-mix(in srgb, var(--vol-bg), #fff 7%)), var(--grond) 55%, light-dark(color-mix(in srgb, var(--vol-bg), #000 6%), color-mix(in srgb, var(--vol-bg), #000 30%)));
+    --blad: none; --vel: color-mix(in srgb, var(--vol-panel) 62%, transparent); --vel-schaduw: none; --kaart: var(--vol-panel); --kaart-rand: 1px solid transparent; --kaart-schaduw: 0 0 0 1px color-mix(in srgb, var(--rand) 34%, transparent), 0 8px 16px -8px var(--schim);
+    --knop-rand: 0; --knop-schaduw: 0 0 0 1px color-mix(in srgb, var(--rand) 60%, transparent), 0 4px 8px -2px var(--schim); --knop-in: inset 0 2px 5px var(--schim); --veld: var(--vol-panel); --veld-rand: 1px solid var(--vol-line); --veld-schaduw: inset 0 2px 4px -2px var(--schim);
+    --kop-vlak: none; --kop-rand: 0; --balk-vlak: none; --balk-rand: 0;
+  }
+  & :is(h1, h2) { font-weight: 450; letter-spacing: -.01em; } & h3 { font-weight: 550; letter-spacing: 0; }
+  & .primary:not(.fab) { background: var(--text); color: var(--vol-panel); } & :is(.fab, #newEvent) { background: var(--koperen); color: #fff; } & :is(.fab, #aiZweef, .icoonknop) { border-radius: 50%; } & #aiZweef { background: var(--glans); }
+  & .menu-apps .tegel, & .winkel-app .tegel, & .meer-row .tegel, & .app-kop .tegel { border-radius: 50%; background: var(--glans); color: var(--text); box-shadow: 0 0 0 1px color-mix(in srgb, var(--rand) 55%, transparent), 0 4px 8px -2px var(--schim); }
+  & .tegel .v, & .tabs .active .v { fill: var(--tweede, var(--accent)); } & .menu-apps .tegel { width: 56px; height: 56px; } & .menu-apps .tegel .ic { width: 27px; height: 27px; stroke-width: 1.5; }
+  & .ava { border-radius: 50%; border: 1.5px solid var(--rand); background: var(--vol-panel); color: var(--text); font-weight: 500; } & .messages li.unread .ava { border: 3px solid var(--tweede, var(--accent)); } & .messages li.unread::before { display: none; }
+
+  /* De klok met je dag; wat er zo komt staat in het hart. */
+  & .held { background: none; } & #dagHeld { grid-template: "x" / minmax(0, 1fr); display: grid; justify-items: center; align-items: center; } & #dagHeld[hidden] { display: none; } & #dagHeld > * { grid-area: x; } & #dagHeld .held-tekst { display: contents; }
+  & .held-eerst { grid-area: x; z-index: 1; width: 132px; justify-items: center; text-align: center; } & .held-eerst b { font-size: 44px; font-weight: 300; line-height: 1.05; letter-spacing: -.02em; } & .held-eerst span { font-size: 15px; font-weight: 550; line-height: 1.25; } & .held-eerst small { font-size: 13px; }
+  & .held-eerst :is(span, small) { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; white-space: normal; } & .held-rest { display: none; }
+  & .dag-wijzerplaat, & .klokje { border-radius: 50%; background: var(--metaal); box-shadow: 0 10px 20px -4px var(--schim); } & :is(.dag-wijzerplaat, .klokje) .bs-rand { fill: none; } & .bs-rand { fill: var(--rand); } & .bs-plaat { fill: var(--vol-panel); }
+  & .bs-hart { fill: var(--vol-panel); stroke: var(--rand); stroke-width: 1; } & .bs-gravure { stroke: var(--rand); opacity: .4; } & .bs text { fill: var(--text); font-size: 17px; } & .held path.bs-nu, & .held .bs-nu { stroke: var(--tweede, var(--accent)); stroke-width: 3.5; } & .held circle.bs-nu { fill: var(--tweede, var(--accent)); stroke: none; }
+  & #dagHeld .held-beeld { width: min(100%, 306px); margin: 0; }
+  & .cijfer { justify-items: center; text-align: center; } & .cijfer .klokje { order: -1; grid-area: auto; width: 84px; margin: 0 0 6px; } & .cijfer > .ic { display: none; } & .cijfer b { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); } & .cijfer span { font-size: 15px; font-weight: 550; line-height: 1.2; }
+  & .klokje text { font-size: attr(font-size px, 30px); }
+  & #postHeld { position: relative; justify-content: center; } & #postHeld .held-tekst { position: absolute; z-index: 1; bottom: 2px; display: grid; grid-template-columns: auto; justify-items: center; gap: 0; text-align: center; } & #postHeld b { font-size: 44px; font-weight: 300; } & #postHeld span { font-size: 13px; line-height: 1.15; }  & #postHeld .bs { width: min(100%, 330px); max-width: none; flex: none; }
+
+  & .node-map { border-radius: 50%; aspect-ratio: 1; display: grid; place-items: center; overflow: hidden; padding: 0; border: 9px solid transparent; background: linear-gradient(var(--vol-panel), var(--vol-panel)) padding-box, var(--metaal) border-box; box-shadow: 0 10px 20px -4px var(--schim); } & .eu-map { width: 74%; } & .eu-land { fill: color-mix(in srgb, var(--rand) 55%, var(--vol-panel)); stroke: var(--rand); } & .eu-trail { stroke: var(--text); stroke-width: 1.4; stroke-dasharray: none; } & .eu-node circle { fill: var(--text); } & .eu-node.leader circle { fill: var(--tweede, var(--accent)); } & .eu-node .eu-halo { fill-opacity: .25; stroke: none; opacity: 1; }
+
+  @media (max-width: 900px) {
+    & #schermTitel:not(.lang) { font-size: 28px; font-weight: 400; letter-spacing: -.01em; }
+    & .dag-kop { align-items: center; } & #dagTitel { margin: -4px 0 0; color: var(--muted); font-size: 16px; font-weight: 450; } & #dagHeld { padding: 4px 18px 14px; } & .cijfers { padding: 0 6px; }
+    & #tab-mail { background: none; } & .list-pane, & .map-strook { background: var(--vol-panel); } & #tab-mail:not([hidden]) > #postHeld { border-bottom: 1px solid var(--rand); }
+    /* De balk is het onderste stuk van een grote wijzerplaat. */
+    & #app > .topbar { position: relative; isolation: isolate; overflow-x: clip; } & #app > .topbar::before { content: ""; position: absolute; z-index: -1; inset: -12px -30% 0; border-radius: 50% 50% 0 0 / 34px 34px 0 0; background: var(--vol-panel); box-shadow: 0 0 0 1px var(--rand), 0 -6px 14px -4px var(--schim); }
+    & .tabs button.active .ic { background: none; }
+  }
+  @media (min-width: 901px) {
+    & #newEvent { background: var(--accent); color: var(--accent-ink); }
+    & #dagHeld { padding: 0; margin-bottom: 18px; overflow: visible; } & .cijfers { padding: 6px 0; } & .cijfer .klokje { width: 108px; }
+    & #tab-vandaag[data-aanzicht=naast] > #dagHeld { grid-column: 1; } & #tab-vandaag[data-aanzicht=naast] > .cijfers { grid-column: 2 / -1; align-self: center; }
+    & .tabs button.active { background: var(--glans); color: var(--accent); box-shadow: 0 0 0 1px color-mix(in srgb, var(--rand) 55%, transparent), 0 4px 8px -2px var(--schim); }
+  }
+}

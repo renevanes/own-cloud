@@ -329,7 +329,12 @@ async function start(fout) {
   try {
     if (!config.dienst.applied) { await api("/api/dienst/apply", { method: "POST" }); await vernieuw(); }
     await api("/api/launch", { method: "POST" });
-  } catch (err) { fout(err); if ($("#dmsg")) zetDienstTimer(setTimeout(volg, 15_000)); return; }
+  } catch (err) {
+    // Even geen servers over (503): rustig aan opnieuw, en zeggen dat wachten genoeg is.
+    fout(err.status === 503 ? new Error(`${err.message}. Dat gaat vanzelf voorbij. We proberen het om de paar minuten opnieuw; sluit je de app, dan gaan we verder als je hem weer opent.`) : err);
+    if ($("#dmsg")) zetDienstTimer(setTimeout(volg, err.status === 503 ? 150_000 : 15_000));
+    return;
+  }
   state.done = true; keuze = {};
   if (location.hash.slice(1)) location.hash = ""; else renderDash();
 }

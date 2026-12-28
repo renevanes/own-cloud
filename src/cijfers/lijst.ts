@@ -6,7 +6,7 @@ export const FUNCTIES: Record<string, string> = {
   vandaag: "Vandaag", meldingen: "Meldingen", mail: "Mail", agenda: "Agenda", fotos: "Foto's", bestanden: "Bestanden", taken: "Taken", notities: "Notities",
   contacten: "Contacten", zoeken: "Zoeken", assistent: "Assistent", nodes: "Servers", meer: "Meer", verbonden: "Andere clouds", delen: "Samen", uitbreidingen: "Uitbreidingen", koppelingen: "Koppelingen",
   apps: "Apps van anderen", sleutels: "Sleutels", seintjes: "Seintjes", automatisch: "Automatisch", tijdmachine: "Tijdmachine", opslaggebruik: "Opslag", offline: "Offline op dit apparaat",
-  gegevens: "Je gegevens meenemen", overzetten: "Wat mist er nog?", importeren: "Importeren", indeling: "Indeling", weergave: "Weergave en regio", thema: "Thema en skin",
+  gegevens: "Je gegevens meenemen", overzetten: "Wat mist er nog?", importeren: "Importeren", indeling: "Indeling", weergave: "Weergave en regio", thema: "Thema en stijl",
   werk: "Werk", telefoon: "Telefoon", bewaking: "Bewaking", achtergrond: "Op de achtergrond", kosten: "Kosten", mailgemak: "Handtekening en afwezigheid", mailgedrag: "Hoe Mail werkt", agendagedrag: "Hoe Agenda werkt", contactgedrag: "Hoe Contacten werkt", fotogedrag: "Hoe Foto's werkt", bestandengedrag: "Hoe Bestanden werkt", kluisgedrag: "Bestanden en Kluis", takengedrag: "Hoe Taken werkt", notitiegedrag: "Hoe Notities werkt", sneltoetsen: "Sneltoetsen", postvakken: "Postvakken",
   gasten: "Gasten", iedereen: "Ieders veiligheid", inloggen: "Inloggen", klaarzetten: "Klaarzetten", inrichten: "Werkomgeving", bedrijfinrichten: "Je bedrijf inrichten",
 };

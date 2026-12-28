@@ -1,5 +1,5 @@
 /** De echte cloud (zoals test/browser/server.ts) voor de proef op een Android-toestel: zie telefoon.ts. DATA_DIR blijft staan, zodat hij kan herstarten. */
-process.env.NODE_ENV = "test";
+process.env.NODE_ENV = "test"; process.env.EIGEN_STIJLEN = "uit"; // alleen de stijlen die bij de cloud zitten, niets uit de echte winkel
 process.env.MAIL_FROM = "rene@toestel.test"; process.env.MAIL_DOMAINS = "toestel.test"; process.env.HOSTNAME_FQDN = "cloud.toestel.test";
 const { buildApp } = await import("../../src/server.js");
 const { setPassword, passwordHashOf } = await import("../../src/auth.js");

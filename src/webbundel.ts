@@ -23,13 +23,13 @@ export interface Bundel { bestanden: Bestanden; uitbreidingen: Bestanden; kaart:
 /** Waar een uitbreiding iets uit de app zelf haalt. */
 const HAALT = /\b(from\s*|import\s*\(\s*|import\s*)"(\/(?!pdf\/|yjs\/|uitbreidingen\/)[^"]+\.js)"/g;
 const OPMAAK = /(?:\s*<link rel="stylesheet" href="[^"]+">)+/g;
-const DOELEN = ["chrome100", "firefox104", "safari15.6"];
+export const DOELEN = ["chrome100", "firefox104", "safari15.6"];
 /** De naam waaronder app.js iets doorgeeft. Blijft gelijk zolang bestand en naam dat doen: een uitbreiding van een nieuwere versie past dan nog. */
 const doorgeef = (bestand: string, naam: string) => `${bestand.slice(1, -3).replace(/\W/g, "_")}$${naam}`;
 
 let esbuild: typeof Esbuild | undefined, bezig = 0, rust: NodeJS.Timeout | undefined;
 /** esbuild draait als eigen programma ernaast; na een paar seconden rust mag dat weer weg. */
-async function metEsbuild<T>(werk: (e: typeof Esbuild) => Promise<T>): Promise<T> {
+export async function metEsbuild<T>(werk: (e: typeof Esbuild) => Promise<T>): Promise<T> {
   clearTimeout(rust); bezig++;
   try { return await werk((esbuild ??= await import("esbuild"))); }
   finally { if (!--bezig) rust = setTimeout(() => void esbuild?.stop(), 5000).unref(); }

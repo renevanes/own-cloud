@@ -47,7 +47,7 @@ de ondertekening raakt.
 
 ## Dezelfde sleutel voor de servers en het computerprogramma
 
-Met deze sleutel ondertekent de CI ook elke serverversie (TRUST.md, "Is een versie echt?") en het programma op je computer (`computer/pak`). Een andere
+Met deze sleutel ondertekent de CI ook elke serverversie (TRUST.md, "Is een versie echt?"), het programma op je computer (`computer/pak`) en de lijst met stijlen (`stijlen/`). Een andere
 sleutel betekent voor de servers:
 
 1. Zet het nieuwe secret `ANDROID_SLEUTEL` en het nieuwe `eigen/certificaat.pem` erin, en zet de openbare helft bovenaan in `SLEUTELS` in
@@ -55,6 +55,7 @@ sleutel betekent voor de servers:
    Laat de oude staan, behalve als die is uitgelekt.
 2. Doe dat in één voorstel. Servers kennen de nieuwe sleutel dan nog niet, maar nemen deze ene versie aan op de verklaring van GitHub. Daarna kennen
    ze hem. Het computerprogramma heeft die tweede weg niet: dat moet iemand dan één keer opnieuw installeren.
+   Een cloud die de nieuwe sleutel nog niet kent, houdt tot die versie de stijlen die hij heeft.
 3. Bij het uitgeven staat er één keer een waarschuwing dat de vorige versie onze handtekening niet herkent. Dat hoort zo; daarna is hij weg.
 
 De sleutel van vóór versie 1.17 is ooit openbaar geworden en die van 1.17 is nooit gebruikt. Gebruik geen van beide.

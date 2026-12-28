@@ -1,6 +1,6 @@
 /* Het scherm Thema (features/thema.js). Elk voorbeeld heeft zijn eigen kleuren in style; de rest van de app krijgt ze van begin.js. */
 .thema-licht { margin: 0 0 14px; }
-.thema-uitleg { margin: 0 0 10px; }
+.thema-stijl { max-width: 720px; margin: 0 0 14px; }
 .thema-lijst { display: grid; grid-template-columns: repeat(auto-fill, minmax(98px, 1fr)); gap: 10px; max-width: 720px; margin-bottom: 14px; }
 .thema-tegel { display: grid; grid-template-columns: minmax(0, 1fr); justify-content: stretch; gap: 6px; min-width: 0; padding: 6px; border-radius: var(--hoek-vak, 14px); font-size: 13px; justify-items: stretch; }
 .thema-tegel > span:last-child { text-align: center; }

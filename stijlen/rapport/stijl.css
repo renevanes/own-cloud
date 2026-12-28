@@ -1,0 +1,45 @@
+/* Rapport: wit papier, één blauw, zwarte lijnen en grote cijfers. Niets heeft een schaduw. */
+@font-face { font-family: "Archivo"; font-weight: 100 900; font-display: swap; src: url("letter.woff2") format("woff2"); }
+:root[data-skin=rapport] {
+  --streep: 1.5px solid var(--text); --half: color-mix(in srgb, var(--accent) 36%, var(--panel)); --shadow: none; --shadow-l: 0 0 0 1.5px var(--text);
+  & body {
+    --behang: var(--vol-panel); --blad: var(--vol-panel); --kaart: var(--vol-panel); --kaart-rand: var(--streep); --kaart-schaduw: none; --venster-schaduw: none;
+    --veld: var(--vol-panel); --veld-rand: 1px solid var(--text); --kop-vlak: var(--vol-panel); --kop-rand: 0; --balk-vlak: var(--vol-panel); --balk-rand: var(--streep);
+  }
+  & :is(h1, h2, h3) { font-weight: 600; letter-spacing: -.025em; }
+  & .tegel { background: none; color: var(--text); } & .tegel .v { fill: var(--accent); } & .tegel .ic { width: 30px; height: 30px; stroke-width: 1.4; stroke-linecap: square; stroke-linejoin: miter; }
+  & .app-kop .tegel .ic { width: 60px; height: 60px; stroke-width: 1.1; }
+  & .fab { background: var(--text); color: var(--vol-panel); border-radius: 0; } & #aiZweef { border: var(--streep); border-radius: 0; background: var(--vol-panel); }
+  & :is(.file-list > li, .messages li[data-id], .contact-rijen li) { border-radius: 0; }
+
+  & .held-eerst b { margin: 0 0 6px -5px; font-size: 80px; font-weight: 500; line-height: .86; letter-spacing: -.07em; } & .held-eerst span { font-size: 20px; letter-spacing: -.02em; }
+  & .held { --spring: #fff; } & .held rect.bs-later { opacity: .72; } & .held .bs-as { stroke-opacity: .5; }
+  & .cijfers { border-block: var(--streep); } & .cijfer { padding: 7px 14px 7px 18px; }
+  & .cijfer b { order: -1; margin-left: -2px; font-size: 42px; font-weight: 500; line-height: .95; letter-spacing: -.06em; } & .cijfer > .ic { display: none; } & .cijfer span { font-weight: 600; } & .cijfer small { margin-top: -1px; }
+  & .cijfer rect.bs-later { fill: var(--half); } & .cijfer rect.bs-eerst { fill: var(--accent); } & .cijfer .bs-naam { fill: var(--accent); }
+
+  /* Afzenders als een vlak met een letter, in vier tinten van hetzelfde blauw. */
+  & .ava { border-radius: 0; background: var(--accent-soft); color: var(--accent); }
+  & .messages li[data-id]:nth-child(4n+1) .ava { background: var(--merk); color: #fff; } & .messages li[data-id]:nth-child(4n+2) .ava { background: var(--text); color: var(--vol-panel); } & .messages li[data-id]:nth-child(4n+3) .ava { background: var(--half); color: var(--text); }
+  & .messages li[data-id] { border-bottom: 1px solid var(--text); } & .messages li.gekozen .ava.ava { background: var(--accent); color: var(--accent-ink); }
+
+  & .menu-apps { gap: 0; border-top: var(--streep); border-left: var(--streep); } & .menu-apps > * { border-right: var(--streep); border-bottom: var(--streep); border-radius: 0; padding: 12px 0 10px; }
+
+  & .eu-land { fill: var(--accent-soft); stroke: var(--vol-panel); } & .eu-trail { stroke: var(--text); stroke-width: 1.5; stroke-dasharray: none; } & .eu-node circle { fill: var(--text); stroke: none; } & .eu-node.leader circle:last-child { fill: var(--accent); } & .eu-node.witness circle { fill: var(--vol-panel); stroke: var(--text); }
+
+  @media (max-width: 900px) {
+    & #schermTitel:not(.lang) { font-size: 28px; font-weight: 600; letter-spacing: -.045em; }
+    & .bovenbalk { border-bottom: var(--streep); } & .bovenbalk:has(~ #tab-vandaag:not([hidden])) { border: 0; }
+    & .dag-kop { align-items: center; border-bottom: var(--streep); } & #dagTitel { margin: 0 0 4px; color: var(--accent); font-size: 23px; font-weight: 600; letter-spacing: -.04em; }
+    & #tab-vandaag > .dag-kop:has(+ #dagHeld:not([hidden])) { padding-left: 16px; } & #dagHeld { padding: 12px 0 0; } & .held-rest { margin: 2px 0 6px; }
+    & .cijfers { grid-auto-flow: row; grid-template-columns: 1fr 1.25fr; } & .cijfer:nth-child(3) { grid-column: 2; grid-row: 1 / span 2; border-left: var(--streep); } & .cijfer:nth-child(2) { border-top: var(--streep); } & .cijfer:last-child:nth-child(2) { border: 0; border-left: var(--streep); }
+    & .cijfer:nth-child(3) { align-content: space-between; } & .cijfer .groot { margin-top: 4px; }
+    & #postHeld { flex-wrap: wrap; gap: 6px 14px; padding: 10px 18px 6px; } & #postHeld b { font-size: 46px; font-weight: 500; letter-spacing: -.06em; } & #postHeld .bs { width: 100%; max-width: none; }
+    & .tabs button.active { color: var(--accent); box-shadow: inset 0 4px var(--accent); border-radius: 0; } & .tabs button.active .ic { background: none; } & .tabs .active .v { fill: var(--accent-soft); } & #app > .topbar { padding-top: 0; }
+  }
+  @media (min-width: 901px) {
+    & #app > .topbar { border-right: var(--streep); } & .tabs button { border-radius: 0; } & .tabs button.active { background: none; box-shadow: inset 4px 0 var(--accent); } & .tabs .active .v { fill: var(--accent-soft); }
+    & .tab:not(#x) { border: 0; border-radius: 0; margin: 0; } & #dagHeld { border-radius: 0; } & .cijfer + .cijfer { border-left: var(--streep); } & .cijfer:has(> .bs) { align-items: end; }
+    & #postHeld { padding: 12px 16px 8px; flex-wrap: wrap; } & #postHeld b { font-size: 46px; font-weight: 500; } & #postHeld .bs { width: 100%; max-width: none; }
+  }
+}

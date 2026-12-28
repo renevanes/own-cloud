@@ -63,6 +63,7 @@ test("een volle grens herkennen we, een gewone fout niet", () => {
   assert.ok(s.vol); assert.match(s.wat, /projects.*25/);
   assert.ok(e("deSEC", 403, "deSEC 403: Domain limit exceeded.")!.vol);
   assert.ok(e("Hetzner", 403, "x", { error: { code: "resource_limit_exceeded" } })!.vol);
+  assert.ok(!e("Hetzner", 403, "x", { error: { code: "resource_limit_exceeded" } })!.op); assert.ok(e("Hetzner", 503, "x", { error: { code: "resource_unavailable" } })!.op, "Hetzner heeft zelf even niets over");
   assert.equal(e("deSEC", 403, "deSEC 403: Verboden"), null); assert.equal(e("Scaleway", 400, "naam klopt niet", { type: "invalid_arguments" }), null); assert.equal(grensVan(new Error("x")), null);
 });
 
