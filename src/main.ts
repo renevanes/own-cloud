@@ -209,6 +209,7 @@ async function main() {
   if (process.env.NODE_ENV === "production" && fs.existsSync("/.dockerenv")) {
     const { bewakingBron } = await import("./bewaking.js");
     bewakingBron.herstart = () => { svc.event("herstart", "Je cloud is opnieuw gestart op verzoek"); void stopNetjes(); };
+    (await import("./cluster/vastwacht.js")).vastBron.herstart = () => void stopNetjes();
   }
   const { timeMachine } = await import("./cluster/timemachine.js");
   timeMachine.svc = svc;

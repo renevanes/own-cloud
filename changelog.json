@@ -1,5 +1,24 @@
 [
   {
+    "version": "1.266",
+    "date": "2026-12-28",
+    "changes": [
+      "Gaat er iets mis, dan staat er een knop Probleem kopiëren naast de foutmelding. Je krijgt een leesbaar verslag op je klembord, met wat er misging en waar, om te plakken in je gesprek met Claude of te sturen aan wie je helpt.",
+      "De knop staat ook bij Gezondheid, bij meldingen, in Beheer en op het scherm dat je cloud niet bereikbaar is. Bij Instellingen, Hulp, Probleem doorgeven kun je er zelf iets bij schrijven en eerst bekijken wat erin staat.",
+      "Wachtwoorden, sleutels, mailadressen en namen van bestanden gaan niet mee, en er wordt niets vanzelf verstuurd.",
+      "Er is een app Chat. Je praat met iemand in je cloud, met meer mensen, met een groep, of over een bestand, klant of project. Zet hem aan bij Meer.",
+      "In Chat stuur je foto's en bestanden mee, zoek je alles terug en maak je van een bericht een taak of afspraak.",
+      "Een gast praat alleen mee als je die zelf bij een gesprek zet. In de app opent alleen wie in een gesprek zit het, ook de eigenaar van de cloud niet.",
+      "Meldingen voor Chat staan uit tot je ze zelf aanzet. Op de knop zie je wel hoeveel er nieuw is.",
+      "Zonder verbinding lees en zoek je je gesprekken gewoon door. Wat je dan schrijft, gaat later vanzelf weg.",
+      "Bij Regels kies je hoe lang berichten blijven. Vooraf blijven ze staan.",
+      "Foto's blijven staan waar je kijkt, ook als er veel nieuwe na elkaar binnenkomen",
+      "Je cloud merkt nu zelf dat een taak echt vastzit en lost dat op: je reserve neemt het over en de server start opnieuw. Er wordt niets gewist, en je hoort het alleen als het niet hielp",
+      "Loopt een back-up achter, dan staat er nu bij waarom, en of je er zelf iets aan moet doen",
+      "Tijdens een back-uptest blijft je cloud vlot"
+    ]
+  },
+  {
     "version": "1.265",
     "date": "2026-12-28",
     "changes": [
