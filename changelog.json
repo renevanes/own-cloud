@@ -1,5 +1,14 @@
 [
   {
+    "version": "1.276",
+    "date": "2026-12-28",
+    "changes": [
+      "Bij Back-uptests zie je nu per opslagplaats hoe ver een test is die loopt: hoeveel bestanden al zijn nagekeken, welke plek nog komt, en waarom hij even wacht",
+      "Een back-uptest waarbij je cloud nog leeg was telt niet meer als gelukt. Er staat nu Leeg bij, ook bij oude tests. Is een back-up leeg terwijl er wel iets in je cloud staat, dan is de test mislukt",
+      "Tests waarbij je cloud op een tijdelijke server is teruggehaald staan nu ook in je lijst met back-uptests, met een link naar het verslag"
+    ]
+  },
+  {
     "version": "1.275",
     "date": "2026-12-28",
     "changes": [
