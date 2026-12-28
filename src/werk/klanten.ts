@@ -62,6 +62,21 @@ export const klantVan = (me: number, id: unknown): KlantRij => {
   if (!k) throw fail(404, "Deze klant bestaat niet meer");
   return k;
 };
+/** De map van deze klant in Bestanden: Klanten / naam. Bestaat hij al, dan gebruiken we die. */
+export function mapVanKlant(me: number, k: KlantRij): number {
+  const er = k.map_id === null ? undefined : getFile(k.map_id); if (er && !er.deleted_at && er.user_id === me) return er.id;
+  const naam = k.naam.replace(/[/\\]/g, "-"), taal = taalVoor(me), top = vertaalBericht(taal, "Klanten", { los: true });
+  return db.transaction(() => {
+    const map = (ouder: number | null, n: string) => { const f = childByName(me, ouder, n); if (f && !f.is_folder) throw fail(409, "Er staat hier al iets met deze naam"); return f ?? createFolder(me, ouder, n); };
+    // Elk bedrijf een eigen map, in zijn eigen omgeving.
+    const eerste = zaken(me)[0], z = zaakVan(me, "klant", k.id) ?? eerste, kop = z && z.id !== eerste.id ? `${top} ${z.naam.replace(/[/\\]/g, "-")}` : top, er = childByName(me, null, kop), klanten = map(null, kop);
+    if (!er && z) zetPlek(me, "bestand", klanten.id, z.id);
+    const f = map(klanten.id, naam);
+    db.prepare("UPDATE klanten SET map_id = ?, gewijzigd = ? WHERE id = ?").run(f.id, Date.now(), k.id);
+    return f.id;
+  })();
+}
+
 export const projectVan = (me: number, id: unknown): ProjectRij => {
   const p = db.prepare("SELECT * FROM klant_projecten WHERE id = ? AND user_id = ?").get(String(id), me) as ProjectRij | undefined;
   if (!p) throw fail(404, "Dit project bestaat niet meer");
@@ -324,22 +339,7 @@ export function klantRoutes(app: FastifyInstance) {
   });
   app.get<Id & { Querystring: { voor: number; aantal?: number } }>("/api/klanten/:id/tijdlijn", { schema: { querystring: object({ voor: integer(0), aantal: integer(1, 100) }, ["voor"]) } }, async (req) => ({ items: tijdlijn(uid(req), van(req), req.query.voor, req.query.aantal ?? 20) }));
 
-  /** De map van deze klant in Bestanden: Klanten / naam. Bestaat hij al, dan gebruiken we die. */
-  app.post<Id>("/api/klanten/:id/map", async (req) => {
-    const me = uid(req), k = van(req), er = k.map_id === null ? undefined : getFile(k.map_id);
-    if (er && !er.deleted_at && er.user_id === me) return { id: er.id };
-    const naam = k.naam.replace(/[/\\]/g, "-"), taal = taalVoor(me), top = vertaalBericht(taal, "Klanten", { los: true });
-    const id = db.transaction(() => {
-      const map = (ouder: number | null, n: string) => { const f = childByName(me, ouder, n); if (f && !f.is_folder) throw fail(409, "Er staat hier al iets met deze naam"); return f ?? createFolder(me, ouder, n); };
-      // Elk bedrijf een eigen map, in zijn eigen omgeving.
-      const eerste = zaken(me)[0], z = zaakVan(me, "klant", k.id) ?? eerste, kop = z && z.id !== eerste.id ? `${top} ${z.naam.replace(/[/\\]/g, "-")}` : top, er = childByName(me, null, kop), klanten = map(null, kop);
-      if (!er && z) zetPlek(me, "bestand", klanten.id, z.id);
-      const f = map(klanten.id, naam);
-      db.prepare("UPDATE klanten SET map_id = ?, gewijzigd = ? WHERE id = ?").run(f.id, Date.now(), k.id);
-      return f.id;
-    })();
-    return { id };
-  });
+  app.post<Id>("/api/klanten/:id/map", async (req) => ({ id: mapVanKlant(uid(req), van(req)) }));
 
   app.post<Id & { Body: { soort: (typeof CONTACT)[number]; moment?: number; tekst?: string } }>("/api/klanten/:id/contact", { schema: { body: object({ soort: { enum: CONTACT }, moment: integer(0, 7_258_118_400_000), tekst: tekst(20_000) }, ["soort"]) } }, async (req) => {
     const k = van(req), id = crypto.randomUUID(), nu = Date.now();

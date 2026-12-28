@@ -1,0 +1,19 @@
+/* Ondertekenen (uitbreidingen/tekenen.js). Het tekenvlak en de bladzijden staan in shared/tekenen.css. */
+@import url("/shared/tekenen.css");
+[data-deel=tekenen] .ds-kop h2 { flex: 1; } [data-deel=tekenen] .ds-tandwiel { margin-left: 0; } .te-erbij { margin-left: auto; }
+.te-nu { color: var(--accent); font-weight: 500; }
+.te-stuk, .te-contract, .te-plek { max-width: 680px; display: grid; grid-template-columns: minmax(0, 1fr); gap: 10px; }
+.te-stuk > h2 { margin: 0; font-size: 20px; line-height: 1.3; overflow-wrap: anywhere; } .te-stuk > h2 + .muted { margin: -6px 0 0; } .te-stuk h3 { margin: 6px 0 -4px; font-size: 14px; color: var(--muted); font-weight: 600; }
+.te-mensen { margin: 0; } .te-mensen small { overflow-wrap: anywhere; white-space: normal; } .te-mensen div.file-row { display: flex; align-items: center; cursor: default; }
+.te-knoppen { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; min-width: 0; } .te-klein { margin: 0; font-size: 14px; }
+.te-opties { justify-content: flex-start; text-align: left; background: var(--sunk); } .te-opties .grow { min-width: 0; white-space: normal; overflow-wrap: anywhere; }
+.te-let, .te-stand { display: flex; gap: 10px; margin: 0; padding: 12px; border-radius: var(--hoek-knop, 10px); background: var(--sunk); overflow-wrap: anywhere; } :is(.te-let, .te-stand) > .ic { flex: none; color: var(--accent); } .te-let > span { min-width: 0; } .te-stand span { min-width: 0; display: grid; gap: 2px; } .te-stand small { color: var(--muted); } .te-stand.goed { background: var(--accent-soft); font-weight: 500; } .te-stand.goed small { font-weight: 400; }
+.te-log { margin: 0; display: grid; gap: 2px; overflow-wrap: anywhere; } .te-log dt { color: var(--muted); font-size: 13px; } .te-log dd { margin: 0 0 8px; font-size: 14.5px; }
+.te-twee { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 10px; align-items: end; }
+:is(.te-contract, #tekenenDlg) label:not(.check, .sr) { display: grid; gap: 4px; min-width: 0; } :is(.te-contract, #tekenenDlg) :is(input:not([type=checkbox]), select, textarea) { width: 100%; min-width: 0; } .te-contract details > * + * { margin-top: 10px; }
+#tekenenDlg form { display: grid; grid-template-columns: minmax(0, 1fr); gap: 10px; } #tekenenDlg [hidden], .te-plek [hidden] { display: none; } #tekenenDlg p { margin: 0; } #tekenenDlg label small { color: var(--muted); font-weight: 400; } #tekenenDlg .link { justify-self: start; }
+.te-bericht { font-size: 14.5px; line-height: 1.45; }
+.te-code { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 4px 12px; padding: 12px; border-radius: var(--hoek-knop, 10px); background: var(--accent-soft); } .te-code span { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 10px; } .te-code b { white-space: nowrap; font-size: 22px; letter-spacing: .06em; font-variant-numeric: tabular-nums; } .te-code small { grid-column: 1 / -1; }
+.te-wie { flex-wrap: wrap; } .te-plek .pd-blad { cursor: crosshair; } .te-plek .pd-plek { cursor: move; touch-action: none; } .te-plek .pd-plek.nu { border-style: solid; background: #1f5fbf40; } .te-plek .pd-plek:not(.nu) { opacity: .75; }
+#app:has(.te-plek, .te-contract) #aiZweef { display: none; } /* anders ligt de knop van de assistent op Klaar */
+@media (max-width: 900px) { .ai-zweef .te-stuk::after { content: ""; height: 62px; } } /* zodat je de laatste knop onder het icoon vandaan kunt schuiven */

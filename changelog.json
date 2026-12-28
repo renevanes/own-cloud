@@ -1,5 +1,14 @@
 [
   {
+    "version": "1.286",
+    "date": "2026-12-28",
+    "changes": [
+      "Nieuw bij Meer: Ondertekenen. Laat een pdf ondertekenen door iemand zonder account. Je geeft de link zelf door, en de ander leest en tekent op zijn eigen telefoon of computer.",
+      "Een contract maken voor een klant kan nu ook. De gegevens van jou en je klant staan er al in, en de tekst kun je helemaal aanpassen. Je vindt het bij Ondertekenen en bij Werk, onder Contracten bij de klant.",
+      "Je volgt wie er heeft getekend. Is iedereen klaar, dan staat de getekende pdf in Bestanden, met een bewijspagina erachter. In de app lees je eerlijk wat zo'n handtekening waard is, en waarvoor je hem niet moet gebruiken."
+    ]
+  },
+  {
     "version": "1.285",
     "date": "2026-12-28",
     "changes": [
