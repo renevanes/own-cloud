@@ -33,8 +33,12 @@ async function haalSlot() {
   }
   return slotMac(basis, s.zout);
 }
-/** Het geheim, of null als er (nog) geen slot is. Een fout: er is een slot, maar de sleutel is er nu niet. */
-const slotGeheim = () => (slotNu ??= haalSlot().catch((e) => { slotNu = undefined; throw e; }));
+/**
+ * Het geheim, of null als er (nog) geen slot is. Een fout: er is een slot, maar de sleutel is er nu niet.
+ * Steeds één tegelijk: vroegen twee er op een nieuw toestel tegelijk om, dan maakte elk een eigen sleutel, en ging wat met de verliezer op slot kwam nooit meer open.
+ */
+let slotRij = Promise.resolve();
+const slotGeheim = () => (slotNu ??= (slotRij = slotRij.then(haalSlot, haalSlot)).catch((e) => { slotNu = undefined; throw e; }));
 function slotVergeten() { slotBeurt++; slotNu = slotRijen = kastNu = undefined; }
 async function slotWeg() { await table("meta", "put", null, "slot"); slotVergeten(); }
 /** Het geheim voor één vak: een pagina die zelf iets bewaart krijgt alleen dat van haar eigen vak. */

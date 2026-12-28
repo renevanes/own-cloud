@@ -1,0 +1,52 @@
+/* Wachtwoordkluis en Authenticator in de kluis. */
+.ww-letter { background: hsl(var(--tint) 60% 93%); color: hsl(var(--tint) 55% 32%); font-weight: 600; }
+:root[data-thema=donker] .ww-letter { background: hsl(var(--tint) 28% 19%); color: hsl(var(--tint) 55% 76%); }
+@media (prefers-color-scheme: dark) { :root:not([data-thema=licht]) .ww-letter { background: hsl(var(--tint) 28% 19%); color: hsl(var(--tint) 55% 76%); } }
+.ww-ster { display: grid; color: var(--warn); } .ww-ster .ic { width: 16px; height: 16px; }
+.ww-stip { position: relative; } .ww-stip::after { content: ""; position: absolute; top: 9px; right: 9px; width: 8px; height: 8px; border-radius: 50%; background: var(--warn); }
+#wzoek, #czoek { margin-bottom: 4px; }
+#map { max-width: 60%; } #map span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } #map[aria-pressed=true] { background: var(--accent); color: var(--accent-ink); }
+.ww-laag { min-height: 46px; } .ww-laag > span:first-child { flex: 1; min-width: 0; } .ww-laag > .ic { flex: none; color: var(--muted); }
+.ww-schuif { max-height: 50vh; overflow-y: auto; }
+.ww-voet { margin-top: auto; padding-top: 12px; font-size: 13px; }
+.telling + .muted, dialog .muted + .rij { margin-top: 12px; }
+.ww-naam { overflow-wrap: anywhere; }
+
+/* Op een computer is de lijst langer dan het scherm; de knoppen blijven in beeld. */
+@media (min-width: 901px) { .ww-plakt { position: sticky; bottom: 0; padding-bottom: 12px; background: var(--bg); } }
+
+/* Eén login */
+.feiten .feit { min-height: 52px; min-width: 0; align-content: center; }
+.feiten li > .feit.grow { width: auto; }
+.ww-geheim { font-family: ui-monospace, monospace; letter-spacing: .02em; overflow-wrap: anywhere; }
+.ww-notitie { max-height: 32vh; overflow-y: auto; user-select: text; -webkit-user-select: text; }
+.ww-zwak { flex: none; padding: 2px 8px; border-radius: 10px; background: var(--danger-soft); color: var(--danger); font-size: 12px; }
+.ww-op .ww-geheim { text-decoration: line-through; color: var(--muted); }
+.ww-onder { display: grid; gap: 8px; padding-top: 10px; }
+.ww-straks:not(:has(b:not([hidden]))) { visibility: hidden; }
+
+/* Codes: het rondje loopt leeg tot de volgende code */
+.ww-code { display: inline-flex; align-items: center; gap: 8px; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.ww-code b { font-size: 20px; font-weight: 600; letter-spacing: .02em; overflow: visible; } .ww-code.groot b { font-size: 26px; }
+.ww-klok { flex: none; width: 18px; height: 18px; border-radius: 50%; background: conic-gradient(var(--accent) var(--over, 0%), var(--line) 0); mask: radial-gradient(circle, transparent 5px, #000 6px); -webkit-mask: radial-gradient(circle, transparent 5px, #000 6px); }
+.ww-code.bijna b { color: var(--danger); } .ww-code.bijna .ww-klok { background: conic-gradient(var(--danger) var(--over, 0%), var(--line) 0); }
+.regel.ww-coderij > span:nth-child(2) { flex: 1; min-width: 0; display: grid; line-height: 1.35; }
+.regel.ww-coderij > .ww-rechts { flex: none; display: grid; justify-items: end; line-height: 1.2; } .ww-rechts small { padding-right: 26px; font-variant-numeric: tabular-nums; }
+
+/* Wijzigen, en een wachtwoord maken */
+.ww-sterk { display: flex; align-items: center; gap: 10px; min-height: 22px; } .ww-sterk small { color: var(--muted); font-size: 13px; }
+.ww-meter { flex: 1; height: 5px; border-radius: 3px; background: linear-gradient(var(--vul, transparent), var(--vul, transparent)) 0 / var(--deel, 0%) 100% no-repeat var(--sunk); }
+.ww-meter.s0 { --deel: 12%; --vul: var(--danger); } .ww-meter.s1 { --deel: 30%; --vul: var(--danger); } .ww-meter.s2 { --deel: 55%; --vul: var(--warn); } .ww-meter.s3 { --deel: 80%; --vul: var(--accent); } .ww-meter.s4 { --deel: 100%; --vul: var(--accent); }
+.ww-nieuw { margin: 0; min-height: 3.9em; font-size: 17px; }
+input[type=range] { min-height: 40px; margin: 0; padding: 0; border: 0; background: none; accent-color: var(--accent); } input[type=range]:focus { box-shadow: none; }
+input[type=range]:focus-visible { outline: 2px solid var(--accent); }
+.invul section > div > label { display: block; }
+.icoonknop[aria-pressed=true] { background: var(--accent-soft); color: var(--accent); }
+
+/* Codes toevoegen */
+.ww-twee { display: flex; gap: 8px; margin: 10px 0 14px; } .ww-twee > button { flex: 1; }
+.ww-plan { display: grid; gap: 10px; } .ww-doel { display: grid; gap: 6px; padding: 12px; border: 1px solid var(--line); border-radius: var(--hoek-vak, 14px); background: var(--panel); color: var(--text); font-size: 15px; overflow-wrap: anywhere; }
+.ww-qr { display: block; width: min(280px, 100%); margin: 0 auto 12px; border-radius: var(--hoek-knop, 10px); }
+
+/* Kort bericht onderin beeld */
+.ww-zeg { position: fixed; z-index: 5; left: 50%; bottom: calc(76px + env(safe-area-inset-bottom)); width: max-content; max-width: min(92vw, 520px); margin: 0; transform: translateX(-50%); padding: 10px 16px; border-radius: var(--hoek-knop, 12px); background: var(--text); color: var(--bg); font-size: 14px; box-shadow: var(--shadow-l); }

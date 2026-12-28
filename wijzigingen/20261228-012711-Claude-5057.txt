@@ -1,0 +1,4 @@
+Nieuw bij Meer: de Wachtwoordkluis. Al je wachtwoorden, notities en herstelcodes versleuteld in je kluis, met een wachtwoordmaker, mappen, eerdere versies en een controle op zwakke en dubbele wachtwoorden
+Nieuw bij Meer: de Authenticator. De codes die je bij het inloggen moet invullen, op al je apparaten; toevoegen gaat met een foto of schermafbeelding van de QR-code
+Je haalt alles binnen uit je back-up van René Tools, KeePass, Bitwarden, 1Password, je browser of een andere authenticator. Nog een keer binnenhalen geeft niets dubbel
+Wat je in de app uit je Wachtwoordkluis of Authenticator kopieert, gaat na 45 seconden vanzelf van het klembord

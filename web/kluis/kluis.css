@@ -113,7 +113,7 @@ dialog.kijker { width: calc(100vw / var(--zoom, 1)); height: calc(100dvh / var(-
 
 /* Stamgegevens en formulieren */
 select { width: 100%; min-height: 46px; padding: 9px 12px; border: 1px solid var(--line); border-radius: var(--hoek-knop, 10px); background: var(--panel); color: var(--text); font: inherit; }
-.chips { display: flex; gap: 6px; overflow-x: auto; scrollbar-width: none; padding: 2px 0 6px; }
+.chips { flex: none; display: flex; gap: 6px; overflow-x: auto; scrollbar-width: none; padding: 2px 0 6px; }
 .chips button { flex: none; min-height: 40px; padding: 4px 13px; border-radius: 20px; font-size: 14px; }
 .chips [aria-selected=true] { background: var(--accent); color: var(--accent-ink); }
 .let-op { display: flex; width: 100%; align-items: center; justify-content: flex-start; gap: 10px; text-align: left; margin: 0 0 8px; font-weight: 500; }

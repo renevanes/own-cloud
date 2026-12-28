@@ -118,6 +118,32 @@ export async function api(method, path, body) {
   return r;
 }
 
+/** Hooguit zoveel items en tekens per keer; de server neemt er 200 en 4 MB aan (src/kluis/routes.ts). */
+const PER_KEER = 100, MAX_KEER = 2_500_000;
+/**
+ * Veel koppen tegelijk schrijven of weggooien. `items` = [{ id, kop, versie, delen }], of met weg = true [{ id }]. Geeft per item { id, fout? }. Is er geen
+ * verbinding, of kent de server het nog niet, dan gaat het één voor één (en dus in de rij). `voortgang(klaar)` na elke stap.
+ */
+export async function apiVeel(items, { weg = false, voortgang = () => {}, doorgaan = () => true } = {}) {
+  const uit = []; let samen = true;
+  for (let n = 0; n < items.length && doorgaan();) {
+    const stuk = []; for (let maat = 0; n + stuk.length < items.length && stuk.length < PER_KEER; ) { const i = items[n + stuk.length]; maat += i.kop?.length ?? 0; if (stuk.length && maat > MAX_KEER) break; stuk.push(i); }
+    if (samen && !(inApp && (stand.aantal || stand.los || bezig))) try {
+      const r = weg ? await vraagVeel("POST", "/api/kluis/items/weg", { ids: stuk.map((i) => i.id) }) : await vraagVeel("PUT", "/api/kluis/items", { items: stuk });
+      const af = weg ? stuk.map(({ id }) => ({ id })) : r.items; if (inApp) for (const [x, i] of stuk.entries()) if (!af[x].fout) await pasToe(weg ? "DELETE" : "PUT", `/api/kluis/items/${i.id}`, i);
+      uit.push(...af); n += stuk.length; voortgang(n); continue;
+    } catch (err) { if (err.status === 404) samen = false; else if (!(inApp && geenNet(err))) throw err; }
+    for (const i of stuk) {
+      if (!doorgaan()) break;
+      try { await api(weg ? "DELETE" : "PUT", `/api/kluis/items/${i.id}`, weg ? undefined : { kop: i.kop, versie: i.versie, delen: i.delen }); uit.push({ id: i.id }); } catch (err) { if (![404, 409].includes(err.status)) throw err; uit.push({ id: i.id, fout: err.status, error: err.message }); }
+      voortgang(uit.length);
+    }
+    n += stuk.length;
+  }
+  return uit;
+}
+const vraagVeel = (method, path, body) => (inApp ? vraag(method, path, body, 60_000, 2) : net(method, path, body));
+
 /** De rij versturen. Stopt zodra de verbinding wegvalt; wat verstuurd is, is uit de rij. Geeft true als alles weg is. */
 export function verstuur(lossen = null) {
   if (!inApp) return Promise.resolve(true);
