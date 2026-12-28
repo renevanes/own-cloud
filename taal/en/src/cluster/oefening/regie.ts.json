@@ -1,5 +1,6 @@
 {
  "de oefening duurde langer dan {0} uur": "the exercise took longer than {0} hours",
+ "De oefening zonder je servers mislukte: {0}. De rest lukte wel: alles opende, en de reserve nam het over": "The exercise without your servers failed: {0}. The rest did work: everything opened, and the standby took over",
  "De oefening zonder je servers is gelukt: alles kwam terug uit {0}, en de reserve nam het na {1} seconden over": "The exercise without your servers passed: everything was restored from {0}, and the standby took over after {1} seconds",
  "het bestellen van een server werd onderbroken": "ordering a server was interrupted",
  "De aanbieder in {0} is losgekoppeld terwijl er een oefening liep. Kijk daar of er nog een tijdelijke server staat, want dan kost hij geld": "The provider in {0} was disconnected while an exercise was running. Check there whether a temporary server is still running, because then it costs money",

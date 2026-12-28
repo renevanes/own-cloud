@@ -29,13 +29,15 @@ function maak({ api, esc, section, houdBij }) {
     if (p.reden === "leeg") return "Hier stond nog geen volledige back-up.";
     if (p.reden === "achter") return "Deze back-up miste de laatste wijzigingen.";
     if (p.reden === "anders") return "Het terughalen lukte niet.";
-    if (p.reden === "bestanden") return `${nf(p.totaal)} bestanden nagekeken. Ontbreekt: ${nf(p.mist)}. Beschadigd: ${nf(p.stuk)}.`;
+    if (p.reden === "bestanden") return `${nf(p.totaal)} bestanden nagekeken. Ontbreekt: ${nf(p.mist)}. Beschadigd: ${nf(p.stuk)}.${p.stil ? ` Geen antwoord: ${nf(p.stil)}.` : ""}`;
     return p.goed === null ? "Terughalen lukte." : `${nf(p.goed)} bestanden nagekeken, alles klopt.`;
   }
   const naam = (p) => `${vlag(p.land)} ${esc(p.naam)}`;
   /** Het hele verslag van één plek, in het venster. */
   function verslag(p) {
-    const i = p.inhoud, regels = [
+    const i = p.inhoud, n = p.nagekeken, regels = [
+      n && (n.mis || n.stil ? `Je cloud keek ze daarna zelf nog eens na. Nog niet goed: ${nf(n.mis + n.stil)}.` : "Je cloud keek ze daarna zelf nog eens na. Nu staat alles goed in deze back-up."),
+      n?.hersteld && `Opnieuw neergezet: ${nf(n.hersteld)}.`,
       p.weg && "Je cloud gebruikt deze opslagplaats niet meer.",
       i && !p.leeg && `Terug te halen: ${nf(i.mails)} mails, ${nf(i.afspraken)} afspraken, ${nf(i.fotos)} foto's en ${nf(i.bestanden)} bestanden.`,
       p.archief && `Niet nagekeken: ${nf(p.archief)} bestanden in het archief van de aanbieder. Die zijn er wel, maar nu niet te lezen.`,

@@ -1,1 +1,4 @@
-Mag je cloud in geen enkele opslagplaats iets wissen, dan kan hij toch oefenen zonder je servers. Tijdens een oefening zie je nu ook wat die hooguit kost
+Geeft een opslagplaats bij een back-uptest even geen antwoord, dan probeert je cloud dat bestand later nog eens. Eerst heette het dan al snel beschadigd
+Komt een bestand bij een back-uptest niet goed terug, dan bekijkt je cloud het meteen zelf en zet het zo nodig opnieuw neer. Bij de uitslag staat wat eruit kwam
+De oefening zonder je servers gaat door als er een enkel bestand niet goed is, zodat je ook weet of de reserve het overneemt
+Mag je cloud in geen enkele opslagplaats iets wissen, dan kan hij toch oefenen. Tijdens een oefening zie je wat die hooguit kost

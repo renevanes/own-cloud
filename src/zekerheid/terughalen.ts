@@ -16,7 +16,7 @@ import { restoreFromStore } from "../cluster/backup.js";
 import { keysFor } from "../cluster/config.js";
 import { maakStil } from "../cluster/herstelproef.js";
 import { sluitNetwerk } from "../cluster/netdicht.js";
-import { verifyRestoredBlobs } from "../cluster/recovery.js";
+import { misZin, verifyRestoredBlobs } from "../cluster/recovery.js";
 import { FsStore } from "../cluster/stores.js";
 
 /** Zoals iemand hem overtypt van papier: spaties, hoofdletters, een O voor een 0. */
@@ -52,7 +52,7 @@ async function main() {
     console.log("Bezig met terughalen en controleren. Dit kan lang duren.");
     const { tot, bestanden: b } = await terughalen(kopie, naar, sleutel);
     console.log(`Teruggehaald tot en met ${tot ? new Date(tot).toLocaleString("nl-NL", { timeZone: "Europe/Amsterdam" }) : "onbekend"}. ${b.checked} van ${b.total} bestanden gecontroleerd.`);
-    if (b.missing || b.damaged) console.log(`Let op: ${b.missing} bestanden ontbreken en ${b.damaged} zijn beschadigd. De rest is wel te openen.`);
+    if (b.missing || b.damaged) console.log(`Let op: ${misZin(b)}. De rest is wel te openen.`);
   }
   if (process.env.ALLEEN_TERUGHALEN) return;
   // Thuis is er geen certificaat; met NODE_ENV=production zou inloggen over http niet lukken.

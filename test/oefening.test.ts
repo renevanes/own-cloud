@@ -1,7 +1,8 @@
 /**
  * De oefening zonder je servers, met echte processen: een cloud met gegevens huurt een lege server, haalt zich daar terug uit één back-up, zet er een
  * reserve naast, laat de eerste uitvallen, en ruimt daarna alles op. Aan de echte cloud verandert niets. De enige opslag is een back-up op slot, de
- * strengste indeling: daar bewaart de aanbieder alles wat je wist nog dertig dagen.
+ * strengste indeling: daar bewaart de aanbieder alles wat je wist nog dertig dagen. Eén bestand in die back-up is stuk: de oefening loopt gewoon af, zegt
+ * dat, en je cloud zet het bestand zelf weer goed neer.
  */
 import { test } from "node:test";
 import assert from "node:assert/strict";
@@ -25,11 +26,14 @@ test("je cloud komt terug op lege servers, en de reserve neemt het over", { skip
   const ga = async (pad: string, opties: { method?: string; body?: unknown } = {}) => (await api(url, pad, { token, ...opties }));
   for (let i = 0; i < 5; i++) assert.equal((await ga("/api/events", { method: "POST", body: { title: `Afspraak ${i}`, start: Date.UTC(2027, 1, 1 + i, 9), end: Date.UTC(2027, 1, 1 + i, 10) } })).status, 200);
 
+  for (const naam of ["een", "twee"]) { const fd = new FormData(); fd.append("file", new Blob([`inhoud van ${naam}`]), `${naam}.txt`); assert.equal((await fetch(`${url}/api/bestanden/upload`, { method: "POST", headers: { authorization: `Bearer ${token}` }, body: fd })).status, 200); }
+
   // Zonder bewijs dat terughalen lukt, begint hij er niet aan.
   assert.equal((await ga("/api/backuptests/oefening")).json.waarom, "bewijs");
   assert.equal((await ga("/api/backuptests/ramp/nu", { method: "POST" })).status, 409);
   await waitFor("alles staat in de opslag", async () => { const d = (await ga("/api/backuptests")).json.doelen; return d.find((x: any) => x.id === "compleet").stand === "goed" || ((await ga("/api/backuptests/compleet/nu", { method: "POST" })) && false); }, 60_000, 1500);
   await waitFor("volledige proef", async () => { const d = (await ga("/api/backuptests")).json.doelen; return d.find((x: any) => x.id === "terug").gelukt || ((await ga("/api/backuptests/terug/nu", { method: "POST" })) && false); }, 60_000, 1500);
+  const [stuk, versies] = [...emmer.objects].find(([k]) => k.startsWith("blobs/")) as [string, { body: Buffer }[]], heel = versies.at(-1)!.body; versies.at(-1)!.body = Buffer.from("rommel");
   const voor = (await ga("/api/backuptests/oefening")).json;
   assert.equal(voor.waarom === null || voor.waarom === "bezig", true, JSON.stringify(voor));
 
@@ -39,7 +43,8 @@ test("je cloud komt terug op lege servers, en de reserve neemt het over", { skip
     const o = (await ga("/api/backuptests/oefening")).json; if (o.bezig) fases.add(o.bezig.fase); meeste = Math.max(meeste, Object.keys(servers(base)).length);
     return (await ga("/api/backuptests")).json.tests.find((x: any) => x.buiten);
   }, 240_000, 250);
-  assert.equal(uit.uit, "goed", JSON.stringify(uit));
+  assert.equal(uit.uit, "mis", JSON.stringify(uit)); const [p] = uit.plekken; assert.deepEqual([p.reden, p.totaal, p.mist, p.stuk, p.nagekeken], ["bestanden", 2, 0, 1, { goed: 0, hersteld: 1, mis: 0, stil: 0 }], JSON.stringify(p));
+  const nu = (emmer.objects.get(stuk) as unknown as { body: Buffer }[]).at(-1)!.body; assert.equal(nu.length, heel.length, "het staat weer goed in de back-up");
   await waitFor("alles opgeruimd", async () => !(await ga("/api/backuptests/oefening")).json.bezig, 60_000, 500);
   assert.deepEqual(Object.keys(servers(base)), [], "geen tijdelijke server blijft staan");
   assert.equal(meeste, 2); assert.ok(["terug", "bij", "uitval"].every((f) => fases.has(f)), [...fases].join(" "));

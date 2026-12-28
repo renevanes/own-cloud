@@ -92,6 +92,11 @@ test("wat er misgaat komt in de uitslag, en de servers gaan altijd weg", async (
   // Er is iets stuk in de back-up; dat zegt de server zelf.
   await beginOefening(svc, true); await ronde(); zeg("eerste", { ...terug, stap: "mis", bij: "bestanden", fout: "1 bestanden ontbreken en 0 zijn beschadigd", blobs: { ...terug.blobs, checked: 3, missing: 1 } }); await ronde();
   const l = leesUitslag(uitslagen()[3], () => ({ naam: "Parijs", land: "FR" })); assert.deepEqual([l.uit, l.plekken[0].reden, l.plekken[0].mist], ["mis", "bestanden", 1]); await opgeruimd();
+  // Eén bestand niet goed: de rest van de oefening gaat door, je cloud kijkt dat bestand zelf na, en de uitslag blijft eerlijk.
+  const een = { ...terug, blobs: { ...terug.blobs, checked: 3, damaged: 1, mis: [{ p: "files/x", uit: "stuk" as const, fout: "Inhoud of grootte klopt niet" }] } };
+  await beginOefening(svc, true); await ronde(); await ronde(); zeg("eerste", een); await ronde(); assert.equal(oefening(svc)!.fase, "tweede"); await ronde(); await ronde(); zeg("eerste", { ...een, tel: 40 }); zeg("reserve", { stap: "bij" }); await ronde(); await ronde(); zeg("reserve", { stap: "overgenomen", tel: 40, stil: 5000 }); await ronde();
+  const e = leesUitslag(uitslagen()[4], () => ({ naam: "Parijs", land: "FR" })); assert.match(uitslagen()[4].message, /1 bestand is beschadigd\. De rest lukte wel/); assert.deepEqual([e.uit, e.plekken[0].reden, e.plekken[0].stuk, e.oefening!.stil, e.plekken[0].nagekeken?.mis, e.plekken[0].fouten], ["mis", "bestanden", 1, 5000, 1, ["Inhoud of grootte klopt niet"]]); await opgeruimd();
+  db.prepare("DELETE FROM cluster_events WHERE id = ?").run(uitslagen()[4].id);
   // De laatste wijzigingen ontbreken.
   await beginOefening(svc, true); await ronde(); zeg("eerste", { ...terug, seq: 99 }); await ronde(); assert.equal(JSON.parse(uitslagen()[4].data)[0].stap, "achter"); await opgeruimd();
   // De reserve heeft niet alles wat bevestigd was, of neemt het niet over.

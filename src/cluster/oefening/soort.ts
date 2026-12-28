@@ -8,6 +8,7 @@
  *  - soort.ts: wat ze elkaar vertellen. Alleen versleuteld, via een tijdelijke map in een opslagplaats van je cloud; ze praten nooit rechtstreeks.
  */
 import { deriveKey, openJson, parseKey, sealJson } from "../crypto.js";
+import type { Gemist } from "../recovery.js";
 import type { StoreConfig } from "../stores.js";
 import type { Inhoud } from "../testuitslag.js";
 
@@ -25,7 +26,7 @@ export type Stap = "database" | "bestanden" | "starten" | "klaar" | "aansluiten"
 export interface Melding {
   at: number; stap: Stap; /** Bij `mis`: waar het misging. */ bij?: Stap; fout?: string; gedaan?: number; van?: number;
   /** Van de eerste: wat er terugkwam, en hoe lang elk deel duurde (ms). */
-  seq?: number; lastTs?: number | null; blobs?: { total: number; checked: number; missing: number; damaged: number; archief: number; bytes: number }; inhoud?: Inhoud;
+  seq?: number; lastTs?: number | null; blobs?: { total: number; checked: number; missing: number; damaged: number; stil?: number; mis?: Gemist[]; archief: number; bytes: number }; inhoud?: Inhoud;
   duur?: { database?: number; bestanden?: number; starten?: number };
   /** De eerste telt steeds door en slaat dat op; dit getal was bevestigd. De reserve zegt na het overnemen welk getal hij had. */
   tel?: number;

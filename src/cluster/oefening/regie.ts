@@ -19,12 +19,14 @@ import { toegestaan } from "../aanbiederkeuze.js";
 import { plekkenAan } from "../aanbiedereigen.js";
 import { getAdapter } from "../adapters.js";
 import { SOORT, perPlek, toen, volgendeOefening } from "../backupdoelen.js";
+import { kijkNa, type Nagekeken } from "../backupheel.js";
 import { userData } from "../cloudinit.js";
 import { DEFAULT_POLICY, type ClusterConfig, type Placement } from "../config.js";
 import { deriveKey, sealJson } from "../crypto.js";
 import { isNotLeader } from "../fence.js";
 import { imageSource } from "../jobs.js";
 import { place } from "../places.js";
+import { misZin } from "../recovery.js";
 import { lijst, prijsBij, serverPrijs } from "../prijzen.js";
 import { schijfBij, schijfNu } from "../profiel.js";
 import type { ServerInfo } from "../providers.js";
@@ -52,7 +54,7 @@ export type Waar = "server" | "database" | "bestanden" | "starten" | "achter" | 
 export interface Stand {
   id: string; begin: number; /** Uiterlijk dan stopt hij, zodat hij nooit meer kost dan de grens. */ tot: number; uren: number; fase: Fase; sinds: number; vanzelf: boolean;
   bron: string; via: string; /** In die opslag mag je cloud niets wissen: de tijdelijke map blijft staan. */ blijft?: boolean; plek: Placement; /** Per server per uur. */ uurprijs: number; /** Zover was die back-up toen de oefening begon. */ seq: number;
-  eerste: Server; tweede: Server; getuige: string; gedaan?: number; van?: number; stap?: Melding["stap"]; terug?: Melding; tel?: number;
+  eerste: Server; tweede: Server; getuige: string; gedaan?: number; van?: number; stap?: Melding["stap"]; terug?: Melding; /** Wat je cloud zelf vond bij de bestanden die niet goed terugkwamen. */ na?: Nagekeken; tel?: number;
   tijden: Partial<Record<"server" | "terug" | "reserve", number>>; gemeld?: number;
 }
 
@@ -278,7 +280,8 @@ const STAPPEN: Record<Exclude<Fase, "opruimen">, (svc: ClusterService, s: Stand,
     const m = await hoor(svc, s, "eerste", w);
     if (m?.stap !== "klaar") return;
     if ((m.seq ?? 0) < s.seq) { s.terug = m; throw new Mis("achter", "de laatste wijzigingen ontbraken in deze back-up"); }
-    w.naar("tweede", { terug: m, tijden: { ...s.tijden, server: s.eerste.leeft! - s.eerste.besteld!, terug: Date.now() - s.begin } });
+    const na = m.blobs?.mis?.length ? await kijkNa(svc, w.bron, m.blobs.mis) : undefined;
+    w.naar("tweede", { terug: m, na, tijden: { ...s.tijden, server: s.eerste.leeft! - s.eerste.besteld!, terug: Date.now() - s.begin } });
   },
   async tweede(svc, s, w) { await bestel(svc, s, "tweede", w); w.naar("bij"); },
   async bij(svc, s, w) {
@@ -297,17 +300,18 @@ const STAPPEN: Record<Exclude<Fase, "opruimen">, (svc: ClusterService, s: Stand,
     const m = await hoor(svc, s, "tweede", w);
     if (m?.stap !== "overgenomen") { if (Date.now() - s.eerste.weg > (snel() ? 2 : 15) * MIN) throw new Mis("overname", "de reserve nam het niet over"); return; }
     if ((m.tel ?? 0) < s.tel!) throw new Mis("overname", `de reserve miste ${s.tel! - (m.tel ?? 0)} bevestigde wijzigingen`);
-    uitslag(svc, s, null, m);
+    const b = s.terug?.blobs;
+    uitslag(svc, s, b && b.missing + b.damaged ? new Mis("bestanden", misZin(b)) : null, m);
   },
 };
 /** Schrijft op wat eruit kwam, en begint in dezelfde wijziging met opruimen: zo komt er nooit een uitslag twee keer in, en blijft er nooit een server staan. */
 function uitslag(svc: ClusterService, s: Stand, fout: Mis | null, eind?: Melding, nu = Date.now()) {
   const t = s.terug, bron = svc.stores.find((x) => x.name === s.bron);
   const rij = { store: s.bron, ...(bron ? { kenmerk: kenmerk(bron.config) } : {}), ok: !fout, stand: fout ? "mis" : "goed", oefening: true, ...(fout ? { stap: fout.waar } : {}), detail: fout?.message ?? "", durationMs: nu - s.begin, seq: t?.seq, lastTs: t?.lastTs ?? null,
-    ...(t?.blobs ? { blobs: t.blobs } : {}), ...(t?.inhoud ? { inhoud: t.inhoud } : {}), toen: toen(svc), plek: place(s.plek), kosten: kosten(Math.ceil((nu - s.begin) / UUR), s.uurprijs),
+    ...(t?.blobs ? { blobs: t.blobs } : {}), ...(s.na ? { nagekeken: s.na } : {}), ...(t?.inhoud ? { inhoud: t.inhoud } : {}), toen: toen(svc), plek: place(s.plek), kosten: kosten(Math.ceil((nu - s.begin) / UUR), s.uurprijs),
     tijden: { ...s.tijden, ...(t?.duur ?? {}), ...(eind?.stil ? { stil: eind.stil } : {}) } };
   svc.db!.transaction(() => {
-    svc.event(SOORT.ramp, fout ? `De oefening zonder je servers mislukte: ${fout.message}` : `De oefening zonder je servers is gelukt: alles kwam terug uit ${s.bron}, en de reserve nam het na ${Math.round((eind?.stil ?? 0) / 1000)} seconden over`, fout ? "error" : "info", [rij]);
+    svc.event(SOORT.ramp, fout ? eind ? `De oefening zonder je servers mislukte: ${fout.message}. De rest lukte wel: alles opende, en de reserve nam het over` : `De oefening zonder je servers mislukte: ${fout.message}` : `De oefening zonder je servers is gelukt: alles kwam terug uit ${s.bron}, en de reserve nam het na ${Math.round((eind?.stil ?? 0) / 1000)} seconden over`, fout ? "error" : "info", [rij]);
     svc.setSettingRaw(INST, JSON.stringify({ ...s, fase: "opruimen", sinds: nu }));
   })();
 }

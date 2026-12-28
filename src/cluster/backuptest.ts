@@ -23,13 +23,14 @@ import { ruimTussenstand, tussenstandVan } from "./backuptesttussenstand.js";
 import { lastSeq } from "./changelog.js";
 import { isNotLeader } from "./fence.js";
 import { toen, type Toen } from "./backupdoelen.js";
-import type { BlobProof } from "./recovery.js";
+import { kijkNa, type Nagekeken } from "./backupheel.js";
+import { misZin, type BlobProof } from "./recovery.js";
 import { place } from "./places.js";
 import type { ClusterService, NodeRow } from "./service.js";
 import { kenmerk, type ObjectStore } from "./stores.js";
 import { heeftInhoud, NIVEAU, plekLeeg, type Inhoud, type Oordeel } from "./testuitslag.js";
 
-export interface PlekProef { store: string; ok: boolean; /** Er kwam niets terug, en er was ook niets. */ leeg?: boolean; detail: string; seq?: number; lastTs?: number | null; durationMs: number; blobs?: BlobProof; inhoud?: Inhoud;
+export interface PlekProef { store: string; ok: boolean; /** Er kwam niets terug, en er was ook niets. */ leeg?: boolean; detail: string; seq?: number; lastTs?: number | null; durationMs: number; blobs?: BlobProof; /** Wat je cloud zelf vond bij de bestanden die niet goed terugkwamen. */ nagekeken?: Nagekeken; inhoud?: Inhoud;
   /** Waar deze opslag echt is, en hoe je cloud eruitzag toen deze test klaar was: na een update hoort de uitslag bij de nieuwe versie. */ kenmerk?: string; toen?: Toen }
 /** De opslag die nu aan de beurt is. `keer`: zo vaak begon hij eraan; na een herstart gaat hij verder of begint hij opnieuw (`eerder`). Zonder `van` haalt hij de database nog terug. */
 export interface Bezig extends Partial<Voortgang> { store: string; begin: number; keer: number }
@@ -108,6 +109,8 @@ export function backuptestStap(svc: ClusterService, params: { vers?: boolean; st
       .then(async (r) => {
         if (!r) return;
         while (!svc.raft.isLeader() && !leidingWeg(svc)) await new Promise((k) => setTimeout(k, 250));
+        // Een paar bestanden mis: meteen zelf bekijken en zo nodig opnieuw neerzetten. De uitslag van deze test blijft zoals hij was.
+        if (r.blobs?.mis?.length) r.nagekeken = await kijkNa(svc, st, r.blobs.mis).catch(() => undefined);
         bewaar({ results: [...results, { ...r, kenmerk: kenmerk(st.config), toen: toen(svc) }] });
       })
       .catch((e) => { if (!(e instanceof Afgebroken) && !isNotLeader(e)) console.error("back-uptest:", (e as Error).message); })
@@ -141,7 +144,7 @@ async function testOpslag(svc: ClusterService, st: ObjectStore, opdracht: string
     const durationMs = Date.now() - t0 + duur.eerder;
     if (leeg && gevuld) return { store: st.name, ok: false, seq: r.seq, lastTs: r.lastTs, durationMs, detail: "leeg, terwijl er wel gegevens in je cloud staan" };
     return { store: st.name, ok: blobs.missing === 0 && blobs.damaged === 0, seq: r.seq, lastTs: r.lastTs, durationMs, blobs, inhoud, leeg,
-      detail: `seq ${r.seq}, ${inhoud.mails} mails, ${inhoud.afspraken} afspraken, ${inhoud.fotos} foto's, ${inhoud.bestanden} in Bestanden, ${blobs.checked}/${blobs.total} bestanden gecontroleerd${blobs.archief ? `, ${blobs.archief} in het archief` : ""}; ${blobs.missing} ontbreken, ${blobs.damaged} beschadigd` };
+      detail: `seq ${r.seq}, ${inhoud.mails} mails, ${inhoud.afspraken} afspraken, ${inhoud.fotos} foto's, ${inhoud.bestanden} in Bestanden, ${blobs.checked}/${blobs.total} bestanden gecontroleerd${blobs.archief ? `, ${blobs.archief} in het archief` : ""}${blobs.missing || blobs.damaged ? `; ${misZin(blobs)}` : ""}` };
   } catch (e) {
     if (daar && e instanceof KanNiet) { kanDaarNiet.set(svc, `${opdracht} ${st.name}`); noteer("info", "taak", `De back-uptest kan niet op ${place(daar)}: ${e.message}. De hoofdcloud doet het zelf`); }
     if (e instanceof Afgebroken || e instanceof KanNiet || e instanceof ReserveWeg || stop()) throw new Afgebroken();
