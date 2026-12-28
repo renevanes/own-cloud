@@ -4,7 +4,8 @@
  * botsen er niet op. De naam van de offline verzameling volgt uit de inhoud: wijzigt er iets, dan halen browsers vanzelf de nieuwe app op.
  *
  * Snel openen: in de kop `X-Eigen-Schil` staat de naam van de verzameling. Heeft een toestel precies die al, dan haalt sw.js de rest niet nog eens op.
- * Wie al is ingelogd krijgt in de pagina ook alvast te horen wat de app als eerste gaat vragen (VOORUIT), zodat dat tegelijk met de app binnenkomt.
+ * Wie al is ingelogd krijgt in de pagina ook alvast te horen wat de app als eerste gaat vragen (VOORUIT), zodat dat tegelijk met de app binnenkomt. Een gast niet: die krijgt
+ * een eigen scherm en mag die dingen niet zien.
  */
 import crypto from "node:crypto";
 import fs from "node:fs";
@@ -12,6 +13,7 @@ import path from "node:path";
 import type { FastifyInstance, FastifyReply } from "fastify";
 import { alsBlok } from "./alsblok.js";
 import { tokenFrom, tokenUser } from "./auth.js";
+import { regels } from "./inlogregels.js";
 import { BASIS, taalVan, vertaalBestand } from "./taal/index.js";
 import { bundel, type Bestanden, type Bundel } from "./webbundel.js";
 
@@ -75,7 +77,7 @@ export function webSchilRoutes(app: FastifyInstance, root: string) {
     const pad = req.url.split("?")[0], pagina = pad === "/" || pad === "/index.html";
     if (!["GET", "HEAD"].includes(req.method) || !pagina && !/^\/(app\.js|style\.css|bundel\/.+|uitbreidingen\/.+\.js)$/.test(pad)) return;
     const taal = taalVan(req), { begin, gemaakt, schil: { naam } } = await schilVan(taal, root), stuk = pagina ? begin : gemaakt.get(pad); if (stuk === undefined) return;
-    const vooruit = pad === "/" && tokenUser(tokenFrom(req)) !== null, etag = `"${taal}-${naam}${vooruit ? "-in" : ""}"`;
+    const wie = pad === "/" ? tokenUser(tokenFrom(req)) : null, vooruit = wie !== null && !regels.gasten.is(wie), etag = `"${taal}-${naam}${vooruit ? "-in" : ""}"`;
     kop(reply).header("ETag", etag); if (pagina) reply.header("X-Eigen-Schil", naam);
     if (req.headers["if-none-match"] === etag) return reply.code(304).send();
     return reply.type(`${SOORT[path.extname(pad) || ".html"]}; charset=utf-8`).send(vooruit ? begin.replace("</head>", `${VOORUIT}</head>`) : stuk);
