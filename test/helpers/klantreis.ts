@@ -8,22 +8,11 @@ import path from "node:path";
 import { addMonths } from "../../src/broker/context.js";
 import { todayNl } from "../../src/broker/dag.js";
 import { fakeMandate } from "./broker-fakes.js";
+import { klok } from "./klok.js";
 import { kluisplek } from "./kluisplek.js";
 import { twoDiensten } from "./two-diensten.js";
 
-/** De klok van dit proces verzetten. Hij loopt gewoon door, zodat wachttijden blijven werken. */
-const Echt = globalThis.Date;
-let schuif = 0;
-class Klok extends Echt {
-  constructor(...a: unknown[]) { if (a.length) super(...(a as [number])); else super(Echt.now() + schuif); }
-  static override now() { return Echt.now() + schuif; }
-}
-export const klok = {
-  aan() { globalThis.Date = Klok as DateConstructor; },
-  uit() { globalThis.Date = Echt; schuif = 0; },
-  /** Naar 12 uur 's middags op deze dag (JJJJ-MM-DD). */
-  naar(dag: string) { schuif = Echt.parse(`${dag}T11:00:00Z`) - Echt.now(); },
-};
+export { klok };
 
 export type Wereld = Awaited<ReturnType<typeof twoDiensten>>;
 type Dienst = Wereld["A"];

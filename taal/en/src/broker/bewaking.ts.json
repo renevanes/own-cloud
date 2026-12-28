@@ -1,0 +1,5 @@
+{
+ "{0} van de {1} clouds melden zich niet": "{0} of the {1} clouds are not reporting",
+ "Van {0} van de {1} clouds horen we niets meer. Dat ligt meestal aan je Dienst zelf: kijk of {2} vanaf je telefoon opent. Klanten krijgen hier geen bericht over. Is er een storing bij een aanbieder, zet dan zelf een bericht klaar in het beheer, bij Berichten.": "We no longer hear from {0} of the {1} clouds. This is usually caused by your Service itself: check whether {2} opens on your phone. Customers do not get a message about this. If a provider has an outage, prepare a message yourself in the management screens, under Messages.",
+ "Bijna geen enkele cloud meldt zich": "Almost no cloud is reporting"
+}

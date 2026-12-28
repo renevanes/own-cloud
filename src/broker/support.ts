@@ -12,7 +12,8 @@ import { RateLimit } from "./codes.js";
 import { vertaalOm } from "../taal/berichten.js";
 import { taalVan } from "../taal/index.js";
 import { publicBundle } from "./brand.js";
-import { isBeheerd } from "./beheerd/kern.js";
+import { checkHealth } from "./bewaking.js";
+import { type HealthRow, when } from "./gezondrij.js";
 import { bewaarKent, voorCloud } from "./regels/kern.js";
 import { telGebruik } from "./werkplek/gebruik.js";
 import { oordeelLink } from "./werkplek/hulp.js";
@@ -23,11 +24,9 @@ import { vanCloud } from "./vancloud.js";
 import { googleVoor } from "./google.js";
 import { microsoftVoor } from "./microsoft.js";
 import { getAfspraken } from "./afspraken.js";
-import { SupportError, createAnnouncement, endAnnouncement, announcementView, announcementsFor } from "./mededeling.js";
+import { SupportError, announcementView, announcementsFor } from "./mededeling.js";
 import { kijkRuimte } from "./ruimte/stand.js";
 import { telDag } from "./werkplek/dagen.js";
-
-const when = (ms: number) => new Date(ms).toLocaleString("nl-NL", { timeZone: "Europe/Amsterdam", day: "numeric", month: "long", hour: "2-digit", minute: "2-digit" });
 
 // ───────── Uitnodigingscodes ─────────
 
@@ -188,11 +187,6 @@ export async function staffReply(ctx: Ctx, s: StaffRow, t: TicketRow, body: any)
 
 // ───────── Gezondheid van clouds ─────────
 
-export interface HealthRow {
-  order_id: string; reported_at: number; version: string | null; healthy: number; problems: string; storage_used_bytes: number | null;
-  users: number | null; nodes: string; unhealthy_since: number | null; flagged_at: number | null; flag_reason: string | null; announcement_id: string | null;
-  recovery?: string;
-}
 
 /** Alleen deze technische velden worden bewaard; al het andere in de melding wordt genegeerd. */
 export function sanitizeHealth(b: any) {
@@ -233,46 +227,6 @@ export function healthView(r: HealthRow | undefined) {
     unhealthySince: r.unhealthy_since, flagged: !!r.flagged_at, flaggedAt: r.flagged_at, flagReason: r.flag_reason,
     recovery: JSON.parse(r.recovery ?? "{}") as { verified?: boolean; pendingBlobs?: number; oldestPendingAt?: number; verifiedAt?: number; results?: any[]; stores?: any[] },
   };
-}
-
-/**
- * Automatische berichten: ongezond langer dan cfg.health.unhealthyMs, of (na minstens één melding) langer dan
- * cfg.health.silentMs niets gehoord terwijl de cloud klaar is → bericht aan die klant en een vlag in het beheer.
- * Weer gezond (of niet meer actief) → bericht beëindigen.
- */
-export async function checkHealth(ctx: Ctx, onlyOrder?: string) {
-  const now = Date.now();
-  const rows = (onlyOrder
-    ? ctx.db.prepare("SELECT h.*, o.status AS order_status, o.domain AS domain FROM health h JOIN orders o ON o.id = h.order_id WHERE h.order_id = ?").all(onlyOrder)
-    : ctx.db.prepare("SELECT h.*, o.status AS order_status, o.domain AS domain FROM health h JOIN orders o ON o.id = h.order_id").all()) as (HealthRow & { order_status: string; domain: string })[];
-  const { unhealthyMs, silentMs } = ctx.cfg.health;
-  for (const r of rows) {
-    const active = ["ready", "payment_problem"].includes(r.order_status);
-    let reason: "unhealthy" | "silent" | null = null;
-    if (active && !r.healthy && r.unhealthy_since && now - r.unhealthy_since >= unhealthyMs) reason = "unhealthy";
-    else if (r.order_status === "ready" && now - r.reported_at >= silentMs) reason = "silent";
-    if (reason && !r.flagged_at) {
-      const a = reason === "unhealthy"
-        ? createAnnouncement(ctx, null, {
-          title: "Je cloud heeft een probleem", severity: "storing", orderIds: [r.order_id],
-          body: `Sinds ${when(r.unhealthy_since!)} werkt je cloud (${r.domain}) niet helemaal zoals het hoort. We zijn op de hoogte en kijken ernaar. Je gegevens zijn veilig.${JSON.parse(r.problems).length ? `\n\nWat we zien: ${(JSON.parse(r.problems) as string[]).join("; ")}` : ""}`,
-        }, true)
-        : createAnnouncement(ctx, null, {
-          title: "We horen niets van je cloud", severity: "storing", orderIds: [r.order_id],
-          body: isBeheerd(getOrder(ctx.db, r.order_id)!)
-            ? `Je cloud (${r.domain}) heeft zich sinds ${when(r.reported_at)} niet meer gemeld. Wij beheren hem voor je en zoeken uit wat er is. Je hoeft nu niets te doen.`
-            : `Je cloud (${r.domain}) heeft zich sinds ${when(r.reported_at)} niet meer gemeld. Misschien staan je servers uit of is er een storing. Open de app om te kijken; we kijken ook mee.`,
-        }, true);
-      ctx.db.prepare("UPDATE health SET flagged_at = ?, flag_reason = ?, announcement_id = ? WHERE order_id = ?").run(now, reason, a.id, r.order_id);
-      event(ctx.db, r.order_id, "health-flagged", { reason, announcement: a.id });
-      await trySend(ctx.mail, ctx.cfg.adminEmail, `${reason === "unhealthy" ? "Ongezonde cloud" : "Cloud meldt zich niet"}: ${r.domain}`,
-        `Bestelling ${r.order_id} (${r.domain}): ${reason === "unhealthy" ? `ongezond sinds ${when(r.unhealthy_since!)}` : `laatste melding ${when(r.reported_at)}`}. De klant ziet een automatisch bericht. Zie ${ctx.cfg.publicUrl}/beheer/#/klant/${r.order_id}`);
-    } else if (!reason && r.flagged_at) {
-      if (r.announcement_id) endAnnouncement(ctx, r.announcement_id);
-      ctx.db.prepare("UPDATE health SET flagged_at = NULL, flag_reason = NULL, announcement_id = NULL WHERE order_id = ?").run(r.order_id);
-      event(ctx.db, r.order_id, "health-unflagged", { was: r.flag_reason });
-    }
-  }
 }
 
 // ───────── Routes voor klanten en clouds ─────────

@@ -48,7 +48,7 @@ export function healthInfo(cluster: ClusterService): health.ClusterInfo {
   };
 }
 
-export async function healthFix(cluster: ClusterService, action: string) {
+export async function healthFix(cluster: ClusterService, action: string, vanzelf = false) {
   switch (action) {
     case "dkim:generate":
       health.generateDkim();
@@ -57,7 +57,7 @@ export async function healthFix(cluster: ClusterService, action: string) {
       return "DKIM-sleutel gemaakt en gepubliceerd";
     case "dns:publish":
       cluster.dnsDirty = true;
-      await cluster.syncDns();
+      await cluster.syncDns(!vanzelf || cluster.dnsGezet.magAllesWeer());
       return cluster.dnsDirty ? "Niet alle records konden worden bijgewerkt" : "DNS-records bijgewerkt";
     case "ptr:set": {
       let n = 0;
@@ -92,7 +92,7 @@ export async function healthRound(cluster: ClusterService) {
   }
   if (checks.some((c) => c.fix?.action === "ptr:set")) auto.push("ptr:set");
   for (const a of auto) {
-    try { cluster.event("health", `Automatisch hersteld: ${await cluster.healthFix(a)}`); } catch (e) { cluster.event("health", `Automatisch herstel ${a} mislukt: ${(e as Error).message}`, "warn"); }
+    try { cluster.event("health", `Automatisch hersteld: ${await cluster.healthFix(a, true)}`); } catch (e) { cluster.event("health", `Automatisch herstel ${a} mislukt: ${(e as Error).message}`, "warn"); }
   }
   if (auto.length) checks = await health.runChecks(cluster.healthInfo());
   const prev = health.previousHealth();

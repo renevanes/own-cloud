@@ -3,8 +3,8 @@ import { type OrderRow, getOrder, getCustomer, orderState, patchState, setStatus
 import { type Ctx, bundleOf, setStep, getSteps, withLock, paidThrough } from "./context.js";
 import { newApiKey, saveKit, provisionOrder, isCentral } from "./provision.js";
 import { mailKlant, trySend } from "./mail.js";
-import type { ServerProviderId } from "./config.js";
-import { isProxied, proxiedServers, revokeServerToken, serverApi, providerName } from "./servers.js";
+import type { Bundle, ServerProviderId } from "./config.js";
+import { type OrderServer, PROXIED, hasProvider, isProxied, proxiedServers, revokeServerToken, serverApi, providerName } from "./servers.js";
 import { ApiError } from "./aanroep.js";
 import { todayNl } from "./dag.js";
 import { isApart, nietApart } from "./apart/soort.js";
@@ -51,12 +51,28 @@ export async function projectServers(ctx: Ctx, o: OrderRow): Promise<ProjectServ
   const st = orderState(o);
   const b = bundleOf(ctx, o.bundle);
   const out: ProjectServer[] = [];
-  if (st.projectId) {
-    const zones = [...new Set([...(b?.placement.filter((p) => p.provider === "scaleway").map((p) => p.region) ?? []), "nl-ams-1", "nl-ams-2", "nl-ams-3", "fr-par-1", "fr-par-2", "pl-waw-1"])];
-    for (const zone of zones) for (const s of await ctx.apis.scaleway.servers(zone, st.projectId)) out.push({ provider: "scaleway", zone, id: s.id, state: s.state, name: s.name, type: s.commercial_type ?? null, created: s.creation_date ?? null });
-  }
-  for (const s of await proxiedServers(ctx, o)) out.push({ provider: s.provider, zone: s.region, id: s.id, state: s.running ? "running" : s.state, name: s.name, type: s.size || null, created: s.created || null });
+  if (st.projectId) for (const zone of zones(b ? [b] : [])) for (const s of await ctx.apis.scaleway.servers(zone, st.projectId)) out.push(vanScaleway(zone, s));
+  for (const s of await proxiedServers(ctx, o)) out.push(vanProxy(s));
   return out;
+}
+const vanScaleway = (zone: string, s: { id: string; name: string; state: string; creation_date: string; commercial_type?: string }): ProjectServer => ({ provider: "scaleway", zone, id: s.id, state: s.state, name: s.name, type: s.commercial_type ?? null, created: s.creation_date ?? null });
+const vanProxy = (s: OrderServer): ProjectServer => ({ provider: s.provider, zone: s.region, id: s.id, state: s.running ? "running" : s.state, name: s.name, type: s.size || null, created: s.created || null });
+/** Waar servers bij Scaleway kunnen staan: de plekken uit deze bundels en de gewone. */
+const zones = (bundels: Bundle[]) => [...new Set([...bundels.flatMap((b) => b.placement.filter((p) => p.provider === "scaleway").map((p) => p.region)), "nl-ams-1", "nl-ams-2", "nl-ams-3", "fr-par-1", "fr-par-2", "pl-waw-1"])];
+
+/**
+ * De servers van alle klanten in één keer, per Scaleway-project of per bestelling (`eigen-order`). Bij honderden klanten scheelt dat duizenden
+ * vragen per uur. Een aanbieder die niet antwoordt staat in `fouten`; van de andere klopt de telling dan nog.
+ */
+export async function alleServers(ctx: Ctx) {
+  const per = new Map<string, ProjectServer[]>(), fouten: string[] = [];
+  const bij = (sleutel: string, s: ProjectServer) => { const l = per.get(sleutel); if (l) l.push(s); else per.set(sleutel, [s]); };
+  const probeer = async (wat: string, doe: () => Promise<void>) => { try { await doe(); } catch (e) { fouten.push(`${wat}: ${(e as Error).message}`); } };
+  await Promise.all([
+    probeer("Scaleway", async () => { for (const zone of zones(ctx.cfg.bundles)) for (const s of await ctx.apis.scaleway.alleServers(zone)) bij(s.project, vanScaleway(zone, s)); }),
+    ...PROXIED.filter((p) => hasProvider(ctx, p)).map((p) => probeer(providerName(p), async () => { for (const s of await serverApi(ctx, p).orderServers()) bij(s.order, vanProxy(s.info)); })),
+  ]);
+  return { per, fouten };
 }
 
 /** Een server van een bestelling uitzetten, bij welke aanbieder hij ook staat. */

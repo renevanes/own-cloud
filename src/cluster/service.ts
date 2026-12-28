@@ -63,6 +63,7 @@ import * as bestanden from "./service/bestanden.js";
 import { EersteKopie } from "./service/eerstekopie.js";
 import * as opslag from "./service/opslag.js"; import { waaromNiet, type OpslagFout } from "./opslagfout.js";
 import * as dns from "./service/dns.js"; import { mailnamen } from "../mailprogramma/namen.js";
+import { DnsGezet } from "./dnsgezet.js";
 import * as spool from "./service/spool.js";
 
 export interface NodeRow {
@@ -93,6 +94,7 @@ export class ClusterService {
   /** De adressen die het laatst naar de DNS gingen, en vanaf wanneer het na een fout weer mag. */
   dnsStand = "";
   dnsNa = 0;
+  readonly dnsGezet = new DnsGezet();
   manifestDirty = true;
   leaderInit = false;
   timers: Record<string, number> = {};
@@ -851,7 +853,7 @@ export class ClusterService {
   dnsAdressen() { return dns.dnsAdressen(this); }
 
   /** Publiceert alle verwachte records (A/AAAA, MX, SPF, DKIM, DMARC) bij elke DNS-aanbieder. */
-  syncDns() { return dns.syncDns(this); }
+  syncDns(alles = false) { return dns.syncDns(this, alles); }
 
   // ───────── Gezondheid ─────────
 
@@ -869,7 +871,7 @@ export class ClusterService {
   /** Wat er in een afgelopen maand echt verbruikt is, bij alle aanbieders die dat laten zien. */
   kostenVerbruik(maand: string): Promise<number | null> { return kosten.kostenVerbruik(this, maand); }
 
-  healthFix(action: string) { return gezondheid.healthFix(this, action); }
+  healthFix(action: string, vanzelf = false) { return gezondheid.healthFix(this, action, vanzelf); }
 
   /** Elk kwartier op de leider: controleren, veilige dingen zelf repareren, melden bij veranderingen. */
   healthRound() { return gezondheid.healthRound(this); }

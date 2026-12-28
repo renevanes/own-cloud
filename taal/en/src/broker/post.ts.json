@@ -1,0 +1,11 @@
+{
+ "{0} clouds hebben een probleem": "{0} clouds have a problem",
+ "Kijk in het beheer bij de klant wat er is.": "Check the customer in the management screens to see what is wrong.",
+ "{0} bestellingen lopen vast": "{0} orders are stuck",
+ "De klanten zien een automatisch bericht.": "The customers see an automatic message.",
+ "{0} clouds om op te ruimen": "{0} clouds to clean up",
+ "De bewaartijd is voorbij. Ruim ze op in het beheer. Zolang de servers draaien, betaal jij ervoor.": "The retention period is over. Clean them up in the management screens. As long as the servers run, you pay for them.",
+ "mail vervalt": "email dropped",
+ "mail versturen mislukt, straks nog eens": "sending email failed, trying again shortly",
+ "{0} meldingen over je Dienst": "{0} notices about your Service"
+}

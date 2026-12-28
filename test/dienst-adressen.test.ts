@@ -139,7 +139,7 @@ test("Eigen Cloud Dienst + adressendienst: gratis adres meenemen naar een andere
 
     // Alles in de zone van de klant ging met het token van alleen die zone (DKIM, acme-CNAME's).
     const zoneCalls = up.calls.filter((c) => c.path.startsWith(`/desec/domains/${NAAM}/`) && c.method !== "GET");
-    assert.ok(zoneCalls.length >= 2);
+    assert.ok(zoneCalls.length >= 1);
     assert.ok(zoneCalls.every((c) => c.headers.authorization === `Token ${secrets.zoneToken}`), "alleen het zone-token");
     assert.ok([...zone()!.rrsets.keys()].some((k) => /\._domainkey\/TXT$/.test(k)), "DKIM staat in de zone");
     assert.ok(zone()!.rrsets.has("_acme-challenge.cloud/CNAME"));

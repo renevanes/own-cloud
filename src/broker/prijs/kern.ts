@@ -10,7 +10,7 @@ import { type Ctx, bundleOf, withLock } from "../context.js";
 import { type OrderRow, event, getCustomer, getOrder, getSetting } from "../db.js";
 import { getBrand, hostedDoc } from "../brand.js";
 import { currentDoc } from "../juridisch.js";
-import { mailKlant } from "../mail.js";
+import { naVerzenden, stuurPost, uitDeRij, voorKlant } from "../post.js";
 import { type Plek, kostenVan, zetTonen } from "./kosten.js";
 import { UserError } from "../fout.js";
 import { todayNl } from "../dag.js";
@@ -109,6 +109,10 @@ const bericht = (ingang: string, r: Regel) => ({
 });
 const ingetrokken = (oud: string) => ({ title: "Je prijs verandert toch niet", body: `De aangekondigde prijswijziging gaat niet door. Je blijft ${euro(oud)} per maand betalen.` });
 
+const mail = (ctx: Ctx, orderId: string, t: { title: string; body: string }, kenmerk?: string) =>
+  voorKlant(ctx, getCustomer(ctx.db, getOrder(ctx.db, orderId)!.customer_id)!, t.title, `Hallo,\n\n${t.body}\n\nGroet,\nEigen Cloud Dienst`, kenmerk);
+naVerzenden.prijs = (ctx, [herziening, order]) => { ctx.db.prepare("UPDATE prijs_wijzigingen SET gemaild = 1 WHERE herziening_id = ? AND order_id = ?").run(herziening, order); };
+
 export async function bevestig(ctx: Ctx, door: StaffRow, body: { ingang?: unknown; kenmerk?: unknown; akkoord?: unknown }) {
   const ingang = String(body.ingang ?? "");
   if (!/^\d{4}-\d{2}-\d{2}$/.test(ingang) || Number.isNaN(Date.parse(ingang)) || plusDagen(ingang, 0) !== ingang) throw new UserError(400, "Kies een ingangsdatum");
@@ -127,17 +131,12 @@ export async function bevestig(ctx: Ctx, door: StaffRow, body: { ingang?: unknow
       const a = createAnnouncement(ctx, door, { ...bericht(ingang, r), severity: "info", orderIds: [r.orderId], endsAt: Date.parse(plusDagen(ingang, 31)) }, true);
       ctx.db.prepare("INSERT INTO prijs_wijzigingen (herziening_id, order_id, oud, nieuw, kosten_oud, kosten_nieuw, stand, bericht_id) VALUES (?, ?, ?, ?, ?, ?, 'gepland', ?)")
         .run(id, r.orderId, r.oud, r.nieuw, toCents(r.kostenOud), toCents(r.kostenNieuw), a.id);
+      mail(ctx, r.orderId, bericht(ingang, r), `prijs:${id}:${r.orderId}`);
       event(ctx.db, r.orderId, "price-announced", { from: r.oud, to: r.nieuw, date: ingang });
     }
   })();
   // De app is al bijgewerkt; mail gaat erachteraan, zodat een trage mailserver niets tegenhoudt.
-  ctx.track((async () => {
-    for (const r of v.regels) {
-      const t = bericht(ingang, r);
-      if (await mailKlant(ctx.mail, getCustomer(ctx.db, getOrder(ctx.db, r.orderId)!.customer_id)!, t.title, `Hallo,\n\n${t.body}\n\nGroet,\nEigen Cloud Dienst`))
-        ctx.db.prepare("UPDATE prijs_wijzigingen SET gemaild = 1 WHERE herziening_id = ? AND order_id = ?").run(id, r.orderId);
-    }
-  })());
+  ctx.track(stuurPost(ctx));
   return { id, klanten: v.regels.length };
 }
 
@@ -156,12 +155,12 @@ export function trekIn(ctx: Ctx, door: StaffRow, id: string) {
     for (const w of rijen) {
       if (w.bericht_id) endAnnouncement(ctx, w.bericht_id);
       createAnnouncement(ctx, door, { ...ingetrokken(w.oud), severity: "info", orderIds: [w.order_id], endsAt: Date.now() + 30 * 864e5 }, true);
+      // Was de mail over de nieuwe prijs nog niet weg, dan hoeft er ook geen mail dat het niet doorgaat.
+      if (!uitDeRij(ctx, `prijs:${id}:${w.order_id}`)) mail(ctx, w.order_id, ingetrokken(w.oud));
       event(ctx.db, w.order_id, "price-withdrawn", { date: h.ingang });
     }
   })();
-  ctx.track((async () => {
-    for (const w of rijen) { const t = ingetrokken(w.oud); await mailKlant(ctx.mail, getCustomer(ctx.db, getOrder(ctx.db, w.order_id)!.customer_id)!, t.title, `Hallo,\n\n${t.body}\n\nGroet,\nEigen Cloud Dienst`); }
-  })());
+  ctx.track(stuurPost(ctx));
 }
 
 /** De klant koos zelf een ander bedrag (andere bundel, gebruikers erbij of eraf): dat gaat voor, en vanaf hier tellen we opnieuw. */

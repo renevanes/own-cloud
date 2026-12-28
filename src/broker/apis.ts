@@ -4,7 +4,7 @@
  */
 import type { BrokerConfig } from "./config.js";
 import { AdresClient } from "./adres.js";
-import { ApiError, call } from "./aanroep.js";
+import { ApiError, call, vraagAan } from "./aanroep.js";
 
 // ───────── Mollie ─────────
 
@@ -105,7 +105,11 @@ export class Openprovider {
 
 // ───────── deSEC (met het eigen token van de dienst, of het token van één gratis adres) ─────────
 
+/** Zo lang onthouden we dat een zone er niet was: tussen bestellen, betalen en klaarzetten vragen we het dan niet steeds opnieuw. */
+const NIET_ER_MS = 3600_000;
+
 export class Desec {
+  private nietEr = new Map<string, number>();
   constructor(private c: BrokerConfig["desec"]) {}
   /** Zelfde deSEC, ander token (bijv. het token dat alleen in de zone van één gratis adres mag schrijven). */
   withToken(token: string) { return new Desec({ ...this.c, token }); }
@@ -114,7 +118,15 @@ export class Desec {
     try { return (await call("deSEC", `${this.c.url}/domains/${encodeURIComponent(name)}/`, { headers: this.h() })).json; }
     catch (e) { if (e instanceof ApiError && e.status === 404) return null; throw e; }
   }
-  async createZone(name: string) { return (await call("deSEC", `${this.c.url}/domains/`, { method: "POST", headers: this.h(), body: { name } })).json; }
+  /** Staat deze zone in ons account? Aanmaken doet alleen de Dienst zelf, dus "nee" blijft een uur waar (zie `ensureZone` voor als dat toch niet zo was). */
+  async bestaat(name: string) {
+    if ((this.nietEr.get(name) ?? 0) > Date.now()) return false;
+    if (await this.getZone(name)) return true;
+    if (this.nietEr.size > 5000) this.nietEr.clear();
+    this.nietEr.set(name, Date.now() + NIET_ER_MS);
+    return false;
+  }
+  async createZone(name: string) { this.nietEr.delete(name); return (await call("deSEC", `${this.c.url}/domains/`, { method: "POST", headers: this.h(), body: { name } })).json; }
   /** Zone weghalen (met alle records). true = weggehaald, false = bestond niet (meer) in dit account. */
   async deleteZone(name: string) {
     try { await call("deSEC", `${this.c.url}/domains/${encodeURIComponent(name)}/`, { method: "DELETE", headers: this.h() }); return true; }
@@ -127,11 +139,11 @@ export class Desec {
   async putRrsets(zone: string, rrsets: { subname: string; type: string; ttl: number; records: string[] }[]) {
     return (await call("deSEC", `${this.c.url}/domains/${encodeURIComponent(zone)}/rrsets/`, { method: "PUT", headers: this.h(), body: rrsets })).json;
   }
-  /** Stuurt een verzoek van een klant ongewijzigd door (DNS-proxy). */
+  /** Stuurt een verzoek van een klant ongewijzigd door (DNS-proxy, dnsdoor.ts). */
   async forward(method: string, pathAndQuery: string, body: string | undefined) {
     const headers: Record<string, string> = { ...this.h(), accept: "application/json" };
     if (body !== undefined) headers["content-type"] = "application/json";
-    return fetch(`${this.c.url}${pathAndQuery}`, { method, headers, body, signal: AbortSignal.timeout(30_000) });
+    return vraagAan("deSEC", `${this.c.url}${pathAndQuery}`, { method, headers, body });
   }
 }
 
@@ -151,6 +163,16 @@ export class Scaleway {
   async servers(zone: string, projectId: string): Promise<{ id: string; name: string; state: string; creation_date: string; commercial_type?: string }[]> {
     const j = await this.req("GET", `/instance/v1/zones/${encodeURIComponent(zone)}/servers?project=${encodeURIComponent(projectId)}&per_page=100`);
     return (j?.servers ?? []) as never;
+  }
+  /** Alle servers in één zone, van alle projecten samen (veel minder vragen dan per klant). */
+  async alleServers(zone: string) {
+    const out: { id: string; name: string; state: string; creation_date: string; commercial_type?: string; project: string }[] = [];
+    for (let page = 1; page < 200; page++) {
+      const l = ((await this.req("GET", `/instance/v1/zones/${encodeURIComponent(zone)}/servers?organization=${encodeURIComponent(this.c.organizationId)}&per_page=100&page=${page}`))?.servers ?? []) as typeof out;
+      out.push(...l);
+      if (l.length < 100) break;
+    }
+    return out;
   }
   serverAction(zone: string, id: string, action: "poweroff" | "poweron" | "reboot" | "terminate") {
     return this.req("POST", `/instance/v1/zones/${encodeURIComponent(zone)}/servers/${encodeURIComponent(id)}/action`, { action });

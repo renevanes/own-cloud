@@ -269,7 +269,11 @@ export function fakeUpstream() {
         "DEV1-M": { ncpus: 3, ram: 4 * 1024 ** 3, arch: "x86_64", monthly_price: 11.5 },
         "PLAY2-MICRO": { ncpus: 4, ram: 8 * 1024 ** 3, arch: "x86_64", monthly_price: 39.42 },
       } }];
-      if ((m = /^\/instance\/v1\/zones\/([^/]+)\/servers$/.exec(q)) && c.method === "GET") return [200, { servers: st.scw.servers.filter((s) => s.zone === m![1] && (!c.query.get("project") || s.project === c.query.get("project")) && (!c.query.get("tags") || s.tags?.includes(c.query.get("tags")))) }];
+      if ((m = /^\/instance\/v1\/zones\/([^/]+)\/servers$/.exec(q)) && c.method === "GET") {
+        const l = st.scw.servers.filter((s) => s.zone === m![1] && (!c.query.get("project") || s.project === c.query.get("project")) && (!c.query.get("tags") || s.tags?.includes(c.query.get("tags"))));
+        const per = Math.min(Number(c.query.get("per_page")) || 50, 100), page = Number(c.query.get("page")) || 1;
+        return [200, { servers: l.slice((page - 1) * per, page * per) }];
+      }
       if ((m = /^\/instance\/v1\/zones\/([^/]+)\/servers$/.exec(q)) && c.method === "POST") {
         const x = { id: `srv-${++st.n}`, zone: m[1], state: "stopped", ...c.body, public_ips: (c.body.public_ips ?? []).map((i: string) => ({ id: i })) }; st.scw.servers.push(x); return [201, { server: x }];
       }
