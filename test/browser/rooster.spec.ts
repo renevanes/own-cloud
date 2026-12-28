@@ -1,6 +1,7 @@
 import { test, expect, type Page } from "@playwright/test";
 import { meet, volgLaden } from "../helpers/kaders.js";
 import { ADRES } from "./adres.js";
+import { inTaal } from "./toestel.js";
 
 const fouten: string[] = [];
 async function login(page: Page, user?: string) {
@@ -61,11 +62,12 @@ test("rooster: plannen op een smalle telefoon, met lange namen en in het Engels"
   const [een, twee] = await begin(page, [[LANG, "een"], ["Tim", "twee"]]), { id: groep } = await stuur(page, "POST", "/api/groepen", { naam: LANG, soort: "team", leden: [{ id: een, beheer: true }, { id: twee }, { id: 1 }] });
   for (const [wie, dagen] of [[een, [WEEK, plus(WEEK, 1)]], [null, [WEEK]], [1, [WEEK, plus(WEEK, 1), plus(WEEK, 2)]]] as [number | null, string[]][]) await stuur(page, "POST", "/api/rooster/plan", { rooster: groep, wie, dagen, begin: 480, eind: 1260, pauze: 0, taak: `Balie bij ${LANG}`, notitie: LANG });
   await stuur(page, "POST", "/api/rooster/delen", { rooster: groep, week: WEEK }); await stuur(page, "POST", "/api/rooster/plan", { rooster: groep, wie: twee, dagen: [WEEK], begin: 1320, eind: 1800, pauze: 30 });
-  const vak = page.locator("[data-deel=rooster]"), dlg = page.locator("#roosterDlg"), meetNu = async (wat: string) => { await beeld(page, `smal-${wat}`); for (const f of await page.evaluate(meet) as string[]) fout.push(`${wat}: ${f}`); };
   for (const taal of ["nl", "en"]) {
-    if (taal === "en") await page.context().addCookies([{ name: "taal", value: "en", url: ADRES }]);
-    for (const deel of ["", `team/${WEEK}`, `plan/${WEEK}`, "uren"]) { await page.goto(`/#deel/rooster/${deel}`); await page.reload(); await expect(vak.locator(".file-list").first()).toBeVisible(); await meetNu(`${taal}-${deel.split("/")[0] || "mijn"}`); if (deel.startsWith("plan") && taal === "nl") await expect(vak.locator(".file-list li")).toHaveCount(3); }
-    await page.goto(`/#deel/rooster/plan/${WEEK}`); await vak.locator("select[name=rooster]").selectOption(String(groep)); for (const knop of [".ro-erbij", "[data-dienst]", ".ro-deel button", "[data-doe=kopie]"]) { await vak.locator(knop).first().click(); await expect(dlg).toBeVisible(); if (/dienst|erbij/.test(knop)) await expect(dlg.locator(".ro-lijstlet li").first()).toBeVisible(); await meetNu(`${taal}-venster${knop.replace(/\W/g, "")}`); await dlg.locator("[data-close]").click(); await expect(dlg).toBeHidden(); }
+    const p = taal === "nl" ? page : await inTaal(page, taal); if (p !== page) p.on("pageerror", (e) => fouten.push(e.message));
+    const vak = p.locator("[data-deel=rooster]"), dlg = p.locator("#roosterDlg"), meetNu = async (wat: string) => { await beeld(p, `smal-${wat}`); for (const f of await p.evaluate(meet) as string[]) fout.push(`${wat}: ${f}`); };
+    for (const deel of ["", `team/${WEEK}`, `plan/${WEEK}`, "uren"]) { await p.goto(`/#deel/rooster/${deel}`); await p.reload(); await expect(vak.locator(".file-list").first()).toBeVisible(); await meetNu(`${taal}-${deel.split("/")[0] || "mijn"}`); if (deel.startsWith("plan") && taal === "nl") await expect(vak.locator(".file-list li")).toHaveCount(3); }
+    await p.goto(`/#deel/rooster/plan/${WEEK}`); await vak.locator("select[name=rooster]").selectOption(String(groep)); for (const knop of [".ro-erbij", "[data-dienst]", ".ro-deel button", "[data-doe=kopie]"]) { await vak.locator(knop).first().click(); await expect(dlg).toBeVisible(); if (/dienst|erbij/.test(knop)) await expect(dlg.locator(".ro-lijstlet li").first()).toBeVisible(); await meetNu(`${taal}-venster${knop.replace(/\W/g, "")}`); await dlg.locator("[data-close]").click(); await expect(dlg).toBeHidden(); }
+    if (p !== page) await p.context().close();
   }
   expect(fout).toEqual([]); expect(fouten).toEqual([]);
 });

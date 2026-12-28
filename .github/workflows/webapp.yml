@@ -24,6 +24,7 @@ on:
       - .github/workflows/pages.yml
 permissions:
   contents: read
+env: { GIT_HTTP_LOW_SPEED_LIMIT: 250000, GIT_HTTP_LOW_SPEED_TIME: 20 }   # hapert het ophalen van de code, dan opnieuw (uitleg in ci.yml)
 concurrency:
   group: webapp-${{ github.event.pull_request.number }}
   cancel-in-progress: true

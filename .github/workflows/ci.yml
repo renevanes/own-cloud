@@ -41,6 +41,9 @@ on:
         default: false
 permissions:
   contents: read
+# Hapert het ophalen van de code bij GitHub, dan breekt git af en probeert checkout het zelf opnieuw. Normaal duurt het 4 seconden, maar op 27 en
+# 28-12-2026 stond het 13 keer 2 tot 11 minuten stil, twee keer midden in een uitgave. Langzamer dan 250 kB per seconde, 20 seconden lang, telt als haperen.
+env: { GIT_HTTP_LOW_SPEED_LIMIT: 250000, GIT_HTTP_LOW_SPEED_TIME: 20 }
 concurrency:
   group: release-publication
   cancel-in-progress: false
@@ -72,7 +75,7 @@ jobs:
       # .github/workflows op main kwam: een bestand daarin mag dit pasje alleen gebruiken als het ook op een tak staat (1.264, 28-12-2026).
       - id: toekennen
         name: Versie toekennen aan beschreven wijzigingen
-        env: { GH_TOKEN: "${{ github.token }}" }
+        env: { GH_TOKEN: "${{ github.token }}", GIT_HTTP_LOW_SPEED_TIME: 0 }   # pushen mag wel even stilstaan: afbreken terwijl GitHub hem al aannam laat de uitgave liggen
         run: |
           wijs_aan() { git push -qf origin HEAD:refs/heads/uitgave || echo "::warning::De tak uitgave is niet bijgewerkt. Verandert er nu iets aan .github/workflows op main, dan kan de laatste stap mislukken."; }
           if ! ls wijzigingen/*.txt >/dev/null 2>&1; then wijs_aan; echo "skip=false" >> "$GITHUB_OUTPUT"; exit 0; fi
