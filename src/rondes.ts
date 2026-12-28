@@ -14,6 +14,7 @@ import { drainScans } from "./bestanden/scannen.js";
 import { purgeTrash } from "./bestanden/store.js";
 import { purgeVersies } from "./bestanden/versies.js";
 import { bijhoudenRonde } from "./bijhouden/index.js";
+import { verloopRonde } from "./compliance/stand.js";
 import { ruimGebeurtenissen, werkRonde } from "./centraallog/werk.js";
 import { drainBoekhouden } from "./boekhouden/index.js";
 import { volgRonde } from "./calendar/volgen.js";
@@ -95,7 +96,7 @@ export function vasteRondes(app: FastifyInstance) {
   elke(app, UUR, "oude roosters", () => roosterRonde());
   elke(app, UUR, "oude versies", () => purgeVersies());
   elke(app, UUR, "deellinks", () => purgeLinks());
-  elke(app, UUR, "oude gebeurtenissen", () => ruimGebeurtenissen());
+  elke(app, UUR, "oude gebeurtenissen", () => ruimGebeurtenissen()); elke(app, UUR, "compliance", () => verloopRonde());
   elke(app, UUR, "taken opruimen", () => purgeTaken());
   elke(app, UUR, "kluis opruimen", () => purgeKluis());
   elke(app, UUR, "chat opruimen", () => ruimChat());

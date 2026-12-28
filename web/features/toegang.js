@@ -134,6 +134,7 @@ export function createToegang({ api, esc, me, section }) {
       case "eigenaar-vraag": return `${a} vroeg ${b} om de cloud over te nemen`;
       case "eigenaar": return `${a} droeg de cloud over aan ${b}`;
       case "logboek-mee": return `${a} sloeg het logboek op als lijst`;
+      case "compliance-dossier": return `${a} maakte een dossier voor een controle`;
       case "weg": return `${a} verwijderde ${w}`;
       case "veilig-nieuw": return `${a} logde in op een nieuw apparaat of een nieuwe plek`;
       case "veilig-mislukt": return `Inloggen als ${a} mislukte`;

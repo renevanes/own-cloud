@@ -62,6 +62,7 @@ import { beheerAan, bijBestellen, klantKiestBeheer } from "./beheerd/kern.js";
 import { readSecrets, type Registrant } from "./invoer.js";
 import { SupportError } from "./mededeling.js";
 import { rewriteUrl } from "../weg.js";
+import { meldadresRoute } from "../meldadres.js";
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 /** De beheerpagina's (web-dienst/) en de lettertypes (web/fonts/), vanuit src/broker of dist/broker. */
@@ -128,7 +129,7 @@ export async function createBroker(cfg: BrokerConfig, deps: { apis?: Apis; mail?
     reply.code(status).send({ error: status < 500 ? "Dit verzoek klopt niet" : "Er ging iets mis aan onze kant. Probeer het later opnieuw." });
   });
   taalBerichten(app, EIGEN_ROUTES);
-  app.setNotFoundHandler((_req, reply) => httpError(reply, 404, "Niet gevonden"));
+  app.setNotFoundHandler((_req, reply) => httpError(reply, 404, "Niet gevonden")); meldadresRoute(app);
 
   // ── Status en overdragen (voor de console van de aanbieder die deze Dienst opzette) ──
   const backup = cfg.backup ? new DienstBackup(cfg.backup, cfg.secret, db, cfg.dataDir, cfg.backupEveryMs, cfg.adressenDb) : null;

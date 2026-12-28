@@ -45,6 +45,7 @@ export const MENU = {
     { sec: "gasten", naam: "Gasten", sub: "Iemand van buiten laten meewerken", icoon: "contacten", als: ["lid", "gasten"], ook: true },
     { sec: "toegang", naam: "Wie heeft toegang", sub: "Rollen, delen en links in deze cloud", icoon: "delen", als: ["lid", "logboek"], ook: true },
     { sec: "logboek", naam: "Logboek van de cloud", sub: "Wat er gebeurde en door wie", icoon: "logboek", als: ["lid", "logboek"], ook: true },
+    { sec: "compliance", naam: "Compliance", sub: "Klaar voor een controle, zoals ISO 27001", icoon: "beveiligd", als: ["lid", "logboek"], ook: true },
     { sec: "mijnlog", naam: "Voor jou geregeld", sub: "Je rol, groepen en wat met je gedeeld is", icoon: "lijst", als: ["lid"] },
     { sec: "afspraken", naam: "Regels voor jou", sub: "Wat je cloud of groep voor je regelt", icoon: "regels", als: ["lid", "regels"], ook: true },
     { sec: "vertrek", naam: "Je account overdragen", sub: "Wat er naar een ander gaat als je weggaat", icoon: "verhuis", als: ["lid", "vertrek"] },
@@ -132,6 +133,7 @@ export const MENU = {
     { sec: "toegang", naam: "Wie heeft toegang", sub: "Rollen, delen en links, en intrekken", icoon: "delen" },
     { sec: "inloggen", naam: "Inloggen", sub: "Bedrijfsaccount en andere programma's", icoon: "inloggen" },
     { sec: "logboek", naam: "Logboek van de cloud", sub: "Wat er gebeurde en door wie", icoon: "logboek" },
+    { sec: "compliance", naam: "Compliance", sub: "Klaar voor een controle, zoals ISO 27001", icoon: "beveiligd" },
   ] },
   inrichtcloud: { naam: "Inrichten", onder: "mijncloud", als: ["eigenaar"], regels: [
     { sec: "gebruik", naam: "Soort gebruik", sub: "Alleen, gezin, zelfstandige of bedrijf", icoon: "aanuit" },

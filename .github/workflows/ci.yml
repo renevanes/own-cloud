@@ -301,6 +301,8 @@ jobs:
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
         with: { name: app, path: art }
       - run: cp art/out/eigen-cloud.apk art/out/update.json app-dist/
+      - name: Lijst van onderdelen van anderen (SBOM), voor het dossier bij Compliance
+        run: node scripts/softwarelijst.mjs app-dist/softwarelijst.cdx.json "${{ needs.versie.outputs.name }}"
       - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4
       - id: inloggen
         continue-on-error: true   # geeft ghcr.io geen antwoord, dan nog één keer hieronder
@@ -440,6 +442,7 @@ jobs:
           cp art/out/eigen-cloud.apk "Eigen-Cloud-v$V.apk"
           cp art/out/eigen-cloud.apk Eigen-Cloud.apk
           cp art/out/update.json update.json
+          node scripts/softwarelijst.mjs softwarelijst.cdx.json "$V"
           if gh release view "v$V" >/dev/null 2>&1; then
             mkdir prior-release
             gh release download "v$V" --pattern update.json --dir prior-release
@@ -450,7 +453,7 @@ jobs:
           assert all(before.get(k) == current.get(k) for k in ("version", "versionCode", "commit", "sha256", "size")), "Deze versie is al gepubliceerd met andere bestanden. Verhoog het versienummer."
           CHECK
           else
-            gh release create "v$V" "Eigen-Cloud-v$V.apk" Eigen-Cloud.apk update.json --target "$GITHUB_SHA" --title "Eigen Cloud $V" --notes-file art/out/notes.md --latest=false
+            gh release create "v$V" "Eigen-Cloud-v$V.apk" Eigen-Cloud.apk update.json softwarelijst.cdx.json --target "$GITHUB_SHA" --title "Eigen Cloud $V" --notes-file art/out/notes.md --latest=false
           fi
           # Pas als de uitgave er staat: lukt die niet, dan gaan servers en telefoons allebei nog niet naar deze versie.
           if [ "$LATEST" = true ]; then
