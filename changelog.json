@@ -1,5 +1,14 @@
 [
   {
+    "version": "1.296",
+    "date": "2026-12-28",
+    "changes": [
+      "Andere opslag: koppelde je net een account voor je agenda, dan staat dat meteen klaar in de lijst, ook als je snel doortikt.",
+      "Ondertekenen: typ je door terwijl een nieuw contract van soort wisselt, dan blijft staan wat je schreef.",
+      "Het vraagteken op het scherm Beoordeling opent nu de uitleg die daarbij hoort."
+    ]
+  },
+  {
     "version": "1.295",
     "date": "2026-12-28",
     "changes": [
