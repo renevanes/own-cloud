@@ -1,1 +1,0 @@
-Je cloud reageert beter terwijl hij een volledige back-up maakt of test: een groot bestand houdt de schijf niet meer tellen lang bezet.
