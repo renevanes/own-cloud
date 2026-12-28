@@ -1,5 +1,12 @@
 [
   {
+    "version": "1.273",
+    "date": "2026-12-28",
+    "changes": [
+      "Je cloud hapert minder als je veel mailgesprekken naar een andere omgeving bracht: het opruimen gaat nu in kleine stukjes"
+    ]
+  },
+  {
     "version": "1.272",
     "date": "2026-12-28",
     "changes": [
