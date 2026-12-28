@@ -14,6 +14,7 @@ const { applyEntries, installReplication, lastSeqTerm, setLease, setTerm } = awa
 const { uploadSegment } = await import("../src/cluster/backup.js");
 const { bekijkOude, watMist, zoekRest } = await import("../src/cluster/oudedatabase.js");
 const { makeStore } = await import("../src/cluster/stores.js");
+const { Logdoos } = await import("../src/centraallog/opslag.js"); const { zetLogdoos } = await import("../src/centraallog/vang.js");
 const { instellingen } = await import("../src/beleid/lijst.js");
 const key = crypto.randomBytes(32), winkel = (naam: string) => makeStore({ name: naam, type: "fs", purpose: "replica", dir: path.join(tmp, naam) } as never);
 after(() => { eigen.close(); fs.rmSync(tmp, { recursive: true, force: true }); });
@@ -49,6 +50,8 @@ test("pas wissen als de eigenaar het wil, en dan blijft het uittreksel", async (
   const { s, leider } = await splits("b", (d) => zet(d, 3, "nooit aangekomen"), (d) => zet(d, 9, "nieuw")), svc = { dataDir: map, stores: [s], keys: { db: key }, db: leider }, keuze = instellingen.get("oude-databases")!;
   await bekijkOude(svc); const rest = JSON.parse(fs.readFileSync(path.join(opzij("b"), "rest.json"), "utf8"));
   assert.deepEqual([rest.alles, rest.mist.length, JSON.parse(rest.mist[0].data).tekst], [1, 1, "nooit aangekomen"]); assert.ok(fs.existsSync(oudBestand("b")), "standaard blijft hij staan");
+  const boek = new Logdoos(tmp); zetLogdoos(boek); await bekijkOude(svc); zetLogdoos(null); // ook als hij al bekeken is, staat elke dag in het logboek wat er nog is
+  assert.match(boek.lees({ aantal: 9, soorten: ["taak"] }).map((r) => r.tekst).join(), /die er nog staan: 1, samen [\d,]+ GB\. Wijzigingen daaruit die nergens anders staan: 1 \(notities 1\), apart bewaard\./); boek.sluit();
   const was = keuze.standaard; keuze.standaard = true;
   try {
     await bekijkOude(svc); assert.deepEqual(fs.readdirSync(opzij("b")), ["rest.json"]);
