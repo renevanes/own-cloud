@@ -39,7 +39,7 @@ function schrijf() {
 
 /** Zonder letters en cijfers die op elkaar lijken, zodat je het ook kunt voorlezen. */
 const TEKENS = "23456789ABCDEFGHJKMNPQRSTUVWXYZ";
-const nieuwKenmerk = () => `EC-${[...crypto.randomBytes(6)].map((b) => TEKENS[b % TEKENS.length]).join("")}`;
+const nieuwKenmerk = () => `EC-${Array.from({ length: 6 }, () => TEKENS[crypto.randomInt(TEKENS.length)]).join("")}`;
 
 /** De fout met zijn oorzaak, elk met de eerste regels van de plek in de code. */
 function uitleg(e: unknown): string {
