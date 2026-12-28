@@ -1,0 +1,3 @@
+Bewaking, Onderhoud, Voortgang van updates en Op de achtergrond staan nu op één scherm: Bewaking en onderhoud, bij Onderhoud en back-ups
+Vraagt je cloud of iets mag, dan staat dat bovenaan dat scherm
+Opende je de app net terwijl je cloud zich bijwerkte, dan kwamen Servers en de updates er niet bij; nu wel

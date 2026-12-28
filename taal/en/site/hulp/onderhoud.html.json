@@ -3,7 +3,7 @@
  "Testen": "Testing",
  "Server voor server, op de tijden die jij kiest. Gaat het mis, dan neemt de vorige versie het weer over.": "Server by server, at the times you choose. If something goes wrong, the previous version takes over again.",
  "Je cloud kijkt of alles in de back-up zit, of het nog heel is en of terughalen lukt.": "Your cloud checks whether everything is in the backup, whether it is intact and whether it can be restored.",
- "Valt een server weg, dan maakt je cloud een nieuwe. Wat hij eerst aan jou vraagt, kies je bij Onderhoud.": "If a server drops out, your cloud makes a new one. Under Maintenance you choose what it asks you first.",
  "Bewaar zelf één ding goed: je herstelsleutel, op papier en op twee plekken. Zonder die sleutel kan niemand je back-up openen. Meer over back-ups staat bij <a>Hoe het werkt</a>.": "Keep one thing safe yourself: your recovery key, on paper and in two places. Without that key nobody can open your backup. More about backups under <a>How it works</a>.",
+ "Valt een server weg, dan maakt je cloud een nieuwe. Wat hij eerst aan jou vraagt, kies je bij Bewaking en onderhoud, onder Wat je cloud zelf doet.": "If a server drops out, your cloud creates a new one. You choose what it asks you first in Monitoring and upkeep, under What your cloud does itself.",
  "Wat gebeurt vanzelf?": "What happens by itself?"
 }

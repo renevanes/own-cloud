@@ -1,5 +1,5 @@
 /**
- * Hoe ver een update is: per server en per stap, en hoelang het nog duurt. Voor het scherm Voortgang van updates
+ * Hoe ver een update is: per server en per stap, en hoelang het nog duurt. Voor het blok Updates
  * (web/features/voortgang.js) en de strook onderin (bijwerkstand.ts).
  *
  * De update-taak (updates.ts) houdt in zijn stand bij wanneer elk onderdeel begon (`verloop`, updateverloop.ts). Dat gaat mee als de leiding wisselt en blijft na

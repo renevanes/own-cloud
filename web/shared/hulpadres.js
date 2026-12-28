@@ -12,7 +12,7 @@ import { MENU } from "./menu.js";
 /** De lijsten van Instellingen. Staat een lijst achter het tandwiel van een app, dan hoort hij vanzelf bij die app. Leeg = het begin van de hulp. */
 const LIJST = {
   begin: "", perapp: "", ik: "account", uiterlijk: "weergave", verbinden: "koppelen", bewaren: "opslag", overstap: "overstappen", blijftbij: "overstappen", mailover: "overstappen",
-  mijncloud: "cloud", nieuw: "cloud", mensen: "mensen", beschermen: "regels", inrichtcloud: "inrichten", maildomein: "domein", plekken: "servers", onderhoud: "onderhoud", hulp: "problemen",
+  mijncloud: "cloud", nieuw: "cloud", mensen: "mensen", beschermen: "regels", inrichtcloud: "inrichten", maildomein: "domein", plekken: "servers", onderhoud: "onderhoud", loopt: "onderhoud", hulp: "problemen",
 };
 const SCHERM = {
   meldingen: "meldingen", telefoon: "telefoon", inrichten: "beginnen", delen: "delen", verbonden: "delen", zekerheid: "zekerheid", beoordeling: "zekerheid", assistent: "assistent",

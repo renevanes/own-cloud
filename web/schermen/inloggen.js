@@ -57,6 +57,10 @@ function cloudWeg() {
   clearTimeout(straksWeer); straksWeer = setTimeout(() => { phoneSignInTried = false; $("#loginError").textContent = ""; boot(); }, 10_000);
 }
 export let booted = false;
+/** Klaar zodra bekend is of deze cloud op meer servers kan draaien: pas dan staat vast welke schermen erbij horen. */
+export let serversBekend = Promise.resolve();
+/** Is je cloud net even weg (hij werkt zichzelf bij), dan vragen we het straks nog eens. */
+const zoekServers = () => api("/api/cluster/status").then((c) => { if (c.enabled) { $('[data-tab="nodes"]').hidden = false; features.menu.bij(); } }).catch(() => { setTimeout(zoekServers, 10_000); });
 export async function boot() {
   if (maaktAf()) return;
   clearTimeout(straksWeer); // logde je intussen zelf in, dan zou de app straks onder je handen opnieuw laden
@@ -76,7 +80,7 @@ export async function boot() {
   if (booted) { location.reload(); return; } // andere gebruiker: alles opnieuw laden
   booted = true; features.verversen.begin();
   await Promise.all([features.postvakken.load(), features.omgevingen.laad()]); features.postvakken.teken();
-  if (isOwner()) api("/api/cluster/status").then((c) => { if (c.enabled) $('[data-tab="nodes"]').hidden = false; }).catch(() => {});
+  if (isOwner()) serversBekend = zoekServers();
   switchTab(location.hash.slice(1) || (linking && canOpenApp ? "instellingen/telefoon" : features.indeling.start()));
   features.inloggen.ingelogd(); features.computer.ingelogd();
   if (isOwner()) {

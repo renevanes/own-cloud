@@ -1,4 +1,4 @@
-/** Het scherm Voortgang van updates (web/features/voortgang.js) met een nagebootste cloud: bezig, traag, even weg, klaar, en de updates van hiervoor. */
+/** Het blok Updates op het scherm Bewaking en onderhoud (web/features/voortgang.js) met een nagebootste cloud: bezig, traag, even weg, klaar, en de updates van hiervoor. */
 import { test, expect, type Page } from "@playwright/test";
 import { schermen } from "../helpers/hoogte.js";
 // De nagebootste stand komt via page.route; een service worker zou die overslaan.
@@ -17,8 +17,8 @@ const shot = async (page: Page, naam: string) => { if (process.env.SCHERM) await
 const past = (page: Page, waar: string) => page.locator(waar).evaluate((el) => [...el.querySelectorAll("*")].filter((e) => e.getBoundingClientRect().right > innerWidth + 1).map((e) => e.outerHTML.slice(0, 80)));
 
 async function open(page: Page, begin: { loopt?: object | null; straks?: object; eerder?: ReturnType<typeof eerdere> }) {
-  const stand = { loopt: null as object | null, straks: RUST as object, eerder: eerdere(8), weg: false, versie: "1.263", ...begin };
-  await page.request.post("/__test/reset");
+  const stand = { loopt: null as object | null, straks: RUST as object, eerder: eerdere(8), weg: false, cluster: true, versie: "1.263", ...begin };
+  await page.request.post("/__test/reset"); await page.route("**/api/cluster/status", (r) => r.fulfill({ json: { enabled: stand.cluster } }));
   await page.route("**/api/cluster/voortgang*", (r) => {
     if (stand.weg) return r.fulfill({ status: 502, body: "weg" });
     const voor = Number(new URL(r.request().url()).searchParams.get("voor") ?? Infinity), l = stand.eerder.filter((u) => u.begon < voor).slice(0, 6);
@@ -26,7 +26,7 @@ async function open(page: Page, begin: { loopt?: object | null; straks?: object;
   });
   await page.goto("/"); await page.locator("#password").fill("browser-test-password"); await page.locator("#loginForm button.primary").click(); await expect(page.locator("#app")).toBeVisible();
   await page.goto("/#instellingen/voortgang");
-  return { root: page.locator('.settings-sec[data-sec="voortgang"]'), stand };
+  return { root: page.locator('[data-blok="voortgang"]'), stand };
 }
 
 test("een update die loopt: welke server, wat hij doet, hoelang nog, en daarna klaar", async ({ page }) => {
@@ -35,7 +35,7 @@ test("een update die loopt: welke server, wat hij doet, hoelang nog, en daarna k
   await expect(root.locator(".vg-kop")).toContainText("Van versie 1.263 naar 1.264"); await expect(root.locator(".vg-kop")).toContainText("46%"); await expect(root.locator("progress")).toHaveAttribute("value", "46");
   await expect(root).toContainText("Al 5 minuten bezig. Nog ongeveer 6 minuten."); await expect(stappen).toHaveCount(6); await expect(nu).toContainText("Scaleway Amsterdam"); await expect(nu).toContainText("Nieuwe versie ophalen"); await expect(nu).toContainText("40 s");
   await expect(stappen.nth(1)).toContainText("Scheidsrechter"); await expect(stappen.nth(3)).toContainText("Scaleway Amsterdam neemt het over"); await expect(root.locator(".meer-status")).toHaveCount(0);
-  expect(await schermen(page)).toBeLessThanOrEqual(1.3); expect(await past(page, '.settings-sec[data-sec="voortgang"]')).toEqual([]); await shot(page, "bezig");
+  expect(await schermen(page)).toBeLessThanOrEqual(1.3); expect(await past(page, '[data-blok="voortgang"]')).toEqual([]); await shot(page, "bezig");
 
   // Een stap duurt lang: dan staat dat er, en dat je niets hoeft te doen.
   stand.loopt = { ...LOOPT, procent: 47, bezig: 80 * MIN, traag: true };
@@ -52,8 +52,8 @@ test("een update die loopt: welke server, wat hij doet, hoelang nog, en daarna k
 
 test("eerdere updates, en waar de tijd in ging", async ({ page }) => {
   const { root } = await open(page, {}), dlg = page.locator("#voortgangDlg"), rijen = root.locator("[data-update]");
-  await expect(root.locator(".meer-status.ok")).toContainText("Versie 1.263, sinds"); await root.locator("summary", { hasText: "Eerdere updates" }).click(); await expect(rijen).toHaveCount(5);
-  await expect(root.locator("details.fold[open]")).toHaveCount(1); await expect(rijen.nth(2)).toContainText("Gestopt"); expect(await schermen(page)).toBeLessThanOrEqual(1.3); await shot(page, "eerder");
+  await expect(root.locator(".meer-status.ok")).toContainText("Versie 1.263, sinds"); await root.locator("summary", { hasText: "Eerdere updates" }).click(); await expect(rijen).toHaveCount(4);
+  await expect(root.locator("details.fold[open]")).toHaveCount(1); await expect(root.locator(".meer-status")).toBeHidden(); await expect(rijen.nth(2)).toContainText("Gestopt"); expect(await schermen(page)).toBeLessThanOrEqual(1.3); await shot(page, "eerder");
   await rijen.first().click(); for (const t of ["Vanaf versie 1.262.", "Duurde 9 minuten.", "Hetzner Helsinki", "Nieuwe versie ophalen: 50 s", "Even kijken of alles goed blijft gaan: 1 min"]) await expect(dlg).toContainText(t);
   expect(await past(page, "#voortgangDlg")).toEqual([]); await shot(page, "eerder-open"); await dlg.getByRole("button", { name: "Sluiten" }).click();
   await rijen.nth(2).click(); await expect(dlg).toContainText("Melding: nieuwe versie kwam niet gezond op"); await dlg.getByRole("button", { name: "Sluiten" }).click();
@@ -68,7 +68,8 @@ test("er staat een versie klaar, of het lukte niet: een knop, en daarna zie je h
   await root.getByRole("button", { name: "Nu bijwerken" }).click(); await expect(root.locator(".vg-kop")).toBeVisible(); expect(gevraagd).toEqual({ now: true });
   stand.loopt = null; stand.straks = { ...RUST, klaar: "1.264", mislukt: { versie: "1.264", fout: "duurde te lang" } }; await page.reload();
   await expect(root.locator(".meer-status.fail")).toContainText("Je cloud werkt gewoon door op versie 1.263. Melding: duurde te lang"); await expect(root.getByRole("button", { name: "Opnieuw proberen" })).toBeVisible(); await expect(root.getByRole("button", { name: "Probleem kopiëren" })).toBeVisible(); expect(await schermen(page)).toBeLessThanOrEqual(1.3);
-  await page.unroute("**/api/cluster/voortgang*"); await page.reload(); await expect(root).toContainText("Deze cloud draait op één losse server.");
+  // Eén losse server: dan is er niets om bij te werken vanuit de app, en begint het scherm gewoon bij het overzicht.
+  stand.cluster = false; await page.unroute("**/api/cluster/voortgang*"); await page.reload(); await expect(page.locator('[data-blok="achtergrond"]')).toBeVisible(); await expect(root).toBeHidden(); await expect(page.locator(".bewaak-meters")).toBeVisible();
 });
 
 test("op de computer", async ({ page }) => {

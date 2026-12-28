@@ -72,13 +72,13 @@ export async function metPasje(actie: string, o: PasOpties): Promise<{ draait: b
   if (INGREEP.includes(actie)) {
     const r = await stuur(actie);
     if (r?.status !== 200) return null; // een oudere versie van je cloud kent dit nog niet
-    o.log(r.json.begonnen ? "✓ Je cloud is begonnen en doet de rest zelf. Kies later 'status'" : r.json.vraag ? "○ Je cloud vraagt het eerst: zeg ja in de app bij Onderhoud" : `○ Er is niets veranderd: ${r.json.niet}`);
+    o.log(r.json.begonnen ? "✓ Je cloud is begonnen en doet de rest zelf. Kies later 'status'" : r.json.vraag ? "○ Je cloud vraagt het eerst: zeg ja in de app bij Bewaking en onderhoud" : `○ Er is niets veranderd: ${r.json.niet}`);
     return { draait: true };
   }
   o.log(`  Je cloud draait versie ${u.current}`);
   const r = await stuur("bijwerken");
   if (r?.status === 400 && /al de nieuwste/.test(r.json?.error ?? "")) { o.log("✓ Dat is de nieuwste versie"); return { draait: true }; }
-  if (r?.status === 200 && r.json?.vraag) { o.log(`○ Versie ${r.json.versie} staat klaar. Je cloud vraagt het eerst: zeg ja in de app bij Onderhoud`); return { draait: true }; }
+  if (r?.status === 200 && r.json?.vraag) { o.log(`○ Versie ${r.json.versie} staat klaar. Je cloud vraagt het eerst: zeg ja in de app bij Bewaking en onderhoud`); return { draait: true }; }
   if (r?.status !== 200 && r?.status !== 409) throw new Error(`Bijwerken lukte niet: ${r?.json?.error ?? r?.status ?? "geen antwoord"}`);
   o.log("  Bijwerken gestart; je cloud is zo even weg");
   for (const eind = Date.now() + (o.maxWachtMs ?? 30 * 60_000); Date.now() < eind;) {

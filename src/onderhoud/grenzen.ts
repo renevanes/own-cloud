@@ -1,6 +1,6 @@
 /**
  * Hoe lang je cloud wacht als een server niet meer antwoordt: tot je bericht krijgt, tot hij de server opnieuw start en hoe vaak dat op een
- * dag mag (cluster/stil.ts), en tot er een nieuwe server komt (`autoReplaceAfterMin` in het beleid). Te kiezen per handeling bij Onderhoud.
+ * dag mag (cluster/stil.ts), en tot er een nieuwe server komt (`autoReplaceAfterMin` in het beleid). Te kiezen per handeling bij Wat je cloud zelf doet.
  */
 type Bron = { getSetting(k: string): string | undefined; setSettingRaw(k: string, v: string): void };
 const INST = "onderhoud_grenzen", BELEID = "cluster_policy";

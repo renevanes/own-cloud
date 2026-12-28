@@ -1,6 +1,6 @@
 /**
  * Wie elke keuze over bijwerken en onderhoud maakte, wanneer en waarom (src/onderhoud/herkomst.ts). Staat een keuze op de standaard, dan
- * staat er waarom dat de standaard is. Gebruikt door Wanneer bijwerken (bijwerktijd.js) en Onderhoud (vanzelf.js).
+ * staat er waarom dat de standaard is. Gebruikt door Wanneer bijwerken (bijwerktijd.js) en Wat je cloud zelf doet (vanzelf.js).
  */
 const DAGEN = ["ma", "di", "wo", "do", "vr", "za", "zo"];
 const moment = (t) => new Date(t).toLocaleString("nl-NL", { day: "numeric", month: "long", hour: "2-digit", minute: "2-digit" });
