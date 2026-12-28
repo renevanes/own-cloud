@@ -1,7 +1,7 @@
 [data-deel=vragenlijsten] .chips { margin: 0 0 12px; }
 [data-deel=vragenlijsten] .chips a { display: inline-flex; align-items: center; gap: 6px; min-height: 40px; border: 1px solid var(--line); border-radius: 999px; padding: 0 14px; color: var(--text); background: var(--panel); font-size: 14px; text-decoration: none; }
 [data-deel=vragenlijsten] .chips .active { background: var(--accent-soft); color: var(--accent); border-color: transparent; font-weight: 600; }
-[data-deel=vragenlijsten] .chips b { min-width: 20px; padding: 1px 6px; border-radius: 999px; background: var(--accent); color: var(--panel); font-size: 12px; text-align: center; }
+[data-deel=vragenlijsten] .chips b { min-width: 20px; padding: 1px 6px; border-radius: 999px; background: var(--accent); color: var(--vol-panel); font-size: 12px; text-align: center; }
 .vl-vak { max-width: 680px; }
 .vl-lijst { list-style: none; margin: 0 0 12px; padding: 0; }
 .vl-lijst > li + li { border-top: 1px solid var(--line); }

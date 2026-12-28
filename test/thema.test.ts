@@ -39,6 +39,16 @@ test("elk thema is leesbaar in licht, donker en zwart, ook met een eigen kleur e
     leesbaar(stijl.voorbeeld({ thema, kleur, tint }, soort, null), thema === "contrast" ? 7 : 4.5, `${thema} ${kleur ?? ""} ${tint ?? ""} ${soort}`);
 });
 
+test("tekst heeft nooit een kleur die een skin doorzichtig kan maken", () => {
+  // Bij Glas is --bg doorzichtig: de korte melding onderin was toen een leeg donker vlak (28-12-2026). Gebruik var(--vol-bg) of var(--vol-panel).
+  const fout: string[] = [], mappen = ["web", "web-console", "android/app/src/main/www"];
+  for (const map of mappen) for (const f of fs.readdirSync(map, { recursive: true, encoding: "utf8" })) {
+    if (!/\.(css|js|html)$/.test(f)) continue;
+    for (const m of fs.readFileSync(path.join(map, f), "utf8").matchAll(/[^\w-]color: *var\(--(bg|panel|sunk|line)\)/g)) fout.push(`${map}/${f}: ${m[0].trim()}`);
+  }
+  assert.deepEqual(fout, []);
+});
+
 test("standaard laat alles zoals het was, en de huisstijl blijft gelden", () => {
   for (const k of [{}, null, { thema: "standaard" }, { thema: "bestaatniet" }, { kleur: "rood", tint: "thema" }]) assert.equal(stijl.maakStijl(k, "#1f5fbf"), null);
   // Alleen andere hoeken: dan komen er geen kleuren mee, en blijft die van de cloud staan.

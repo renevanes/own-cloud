@@ -1,7 +1,7 @@
 /* Je werkomgeving instellen (features/inrichten.js), en de kaart daarvan op Vandaag. */
 [data-sec="inrichten"] { max-width: 640px; width: 100%; }
 [data-sec="inrichten"] h3 { margin: 16px 4px 8px; font-size: 14px; }
-[data-sec="inrichten"] .tegel.klaar { background: var(--accent); color: var(--panel); }
+[data-sec="inrichten"] .tegel.klaar { background: var(--accent); color: var(--vol-panel); }
 [data-sec="inrichten"] div.meer-row:hover { background: none; }
 .stel-stand { display: flex; align-items: center; gap: 12px; margin: 0 4px; font-size: 13.5px; color: var(--muted); }
 .stel-stand progress { flex: 1; height: 8px; accent-color: var(--accent); }

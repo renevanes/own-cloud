@@ -77,6 +77,24 @@ test("alles blijft leesbaar, in elke skin met elk thema, licht en donker", async
   expect(slecht).toEqual([]);
 });
 
+/** De melding onderin ligt over het scherm heen: een dicht vlak met tekst die je ziet, bij elke skin en elk thema. */
+const meldingLeesbaar = (page: Page, sel: string) => page.evaluate(async (sel) => {
+  const { contrast, maakStijl, SKINS, THEMAS } = await import("/shared/stijl.js" as string), el = document.querySelector<HTMLElement>(sel)!, uit: string[] = [];
+  const lees = (tekst: string) => { const [r, g, b, a = 1] = tekst.match(/[\d.]+/g)!.map(Number); return { hex: `#${[r, g, b].map((n) => Math.round(n).toString(16).padStart(2, "0")).join("")}`, dicht: a }; };
+  for (const skin of Object.keys(SKINS)) for (const thema of Object.keys(THEMAS)) for (const [licht, weergave] of Object.entries({ licht: { thema: "licht" }, donker: { thema: "donker" }, zwart: { thema: "donker", zwart: true } })) {
+    (window as any).eigenBegin(weergave, maakStijl({ skin, thema }) ?? {}); const vlak = lees(getComputedStyle(el).backgroundColor);
+    for (const t of [el, ...el.querySelectorAll("*")]) { const inkt = lees(getComputedStyle(t).color), c = contrast(inkt.hex, vlak.hex); if (vlak.dicht < 1 || inkt.dicht < 1 || c < 4.5) uit.push(`${skin} ${thema} ${licht}: ${t.tagName} ${c.toFixed(2)}, vlak ${vlak.dicht}, tekst ${inkt.dicht}`); }
+  }
+  (window as any).eigenBegin(); return uit;
+}, sel);
+test("de korte melding onderin is te lezen, in elke skin met elk thema, ook in de Kluis", async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: "reduce" }); await openOp(page, "instellingen/profiel"); // zonder overgangen: de kleur van een knop is er meteen
+  await page.evaluate(async () => { const { melding } = await import("/features/melding.js" as string); melding("Profiel gekozen. Je servers veranderen pas als je het advies doorvoert.", async () => {}, 60_000); });
+  await expect(page.locator("#melding button")).toBeVisible(); expect(await meldingLeesbaar(page, "#melding")).toEqual([]);
+  await page.goto("/kluis/"); await page.evaluate(() => { const p = document.createElement("p"); p.className = "ww-zeg"; p.textContent = "Gekopieerd"; document.body.append(p); });
+  expect(await meldingLeesbaar(page, ".ww-zeg")).toEqual([]);
+});
+
 for (const naam of Object.keys(SKINS).filter((s) => s !== "strak")) test(`niets valt buiten zijn kader: ${naam}`, async ({ page, request }) => {
   await page.addInitScript(volgLaden); const lang = "Burgemeester van der Heijden-Oosterhuis en kinderen", morgen = new Date().setHours(34, 0, 0, 0);
   for (const [pad, data] of [["events", { title: lang, start: morgen, end: morgen + 36e5 }], ["taken", { titel: lang }], ["bestanden/map", { naam: lang }], ["contacts", { name: lang, email: "penningmeester.oudercommissie@basisscholengemeenschap.voorbeeld.test" }]] as const) expect((await request.post(`/api/${pad}`, { headers: kop, data })).ok(), pad).toBe(true);
