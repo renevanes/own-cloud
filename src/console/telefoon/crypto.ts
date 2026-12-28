@@ -46,7 +46,21 @@ export const createCipheriv = (a: string, key: Uint8Array, nonce: Uint8Array) =>
 export const createDecipheriv = (a: string, key: Uint8Array, nonce: Uint8Array) => { alleenGcm(a); return new Gcm(false, key, nonce); };
 /** Alleen voor het sleutelbestand van Google. */
 export const sign = (s: string, d: Bytes, pem: string) => { if (s !== "RSA-SHA256") throw new Error(`${s} kan niet op de telefoon`); return reken("rsa", { pem, data: b64(bytes(d)) }); };
+/** Nakijken of een uitgave echt is (src/cluster/uitgave.ts): RSA met SHA-256, zoals in RFC 8017, 8.2.2. Alleen openbare getallen, dus dit kan hier. */
+type Jwk = { kty: string; n: string; e: string };
+export const createPublicKey = (o: { key: Jwk; format: "jwk" }) => { if (o.format !== "jwk" || o.key.kty !== "RSA") throw new Error("Deze sleutel kan niet op de telefoon"); return o.key; };
+const getal = (b: Uint8Array) => BigInt(`0x${Buffer.from(b).toString("hex") || "0"}`);
+const SHA256_KOP = "3031300d060960864801650304020105000420";
+export function verify(s: string, d: Bytes, k: Jwk, teken: Uint8Array) {
+  if (s !== "sha256" && s !== "RSA-SHA256") throw new Error(`${s} kan niet op de telefoon`);
+  const nb = Buffer.from(k.n, "base64url"), n = getal(nb), lang = nb.length, t = getal(teken);
+  if (lang < 256 || teken.length !== lang || t >= n) return false;
+  let uitkomst = 1n, macht = t % n;
+  for (let e = getal(Buffer.from(k.e, "base64url")); e > 0n; e >>= 1n) { if (e & 1n) uitkomst = (uitkomst * macht) % n; macht = (macht * macht) % n; }
+  const einde = SHA256_KOP + (createHash("sha256").update(d).digest("hex") as string);
+  return uitkomst.toString(16).padStart(lang * 2, "0") === `0001${"ff".repeat(lang - 3 - einde.length / 2)}00${einde}`;
+}
 /** Voor het inlogwachtwoord van een nieuwe cloud. */
 export const scryptSync = (w: Bytes, zout: Uint8Array, len: number, o: { N: number; r: number; p: number }) => reken("scrypt", { w: b64(bytes(w)), zout: b64(zout), len, n: o.N, r: o.r, p: o.p });
 export const generateKeyPairSync = nee("Een sleutelpaar maken");
-export default { createHash, createHmac, hkdfSync, randomBytes, randomInt, timingSafeEqual, createCipheriv, createDecipheriv, sign, generateKeyPairSync, scryptSync };
+export default { createHash, createHmac, hkdfSync, randomBytes, randomInt, timingSafeEqual, createCipheriv, createDecipheriv, sign, createPublicKey, verify, generateKeyPairSync, scryptSync };

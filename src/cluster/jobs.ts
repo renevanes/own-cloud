@@ -18,6 +18,7 @@ import { oudeSchijf, zelfdeServer } from "./zelfdeserver.js";
 import type { ClusterService, NodeRow } from "./service.js";
 import { compareVersions, VERSION } from "../version.js";
 import { latestKnown, updateStep, updateTarget, imageTar, type Release } from "./updates.js";
+import { vasteImages } from "./uitgave.js";
 
 /** Zoals de eigenaar het leest als een opdracht lang duurt. */
 const TITEL: Record<JobType, string> = { spawn: "Een nieuwe server maken", remove: "Een server weghalen", move: "Een server vervangen", sleep: "Gaan slapen", drill: "De back-uptest", snapshot: "Een volledige back-up maken", update: "Je servers bijwerken" };
@@ -135,13 +136,13 @@ export function startVersie(doel: Release | null, nieuwste: Release | null, hier
 
 /**
  * Welke versie een nieuwe server krijgt. Na een update: precies die versie — uit je eigen opslag als daar een kopie
- * van staat, anders vast (image@sha256) uit de registry. Daarvoor: wat er in je opslag staat, anders :latest.
+ * van staat, anders vast (image@sha256) uit de registry. Daarvoor: de nieuwste, nagekeken (uitgave.ts), of bij een eigen bouw wat er in je opslag staat.
  */
 export async function imageSource(svc: ClusterService, store: import("./stores.js").ObjectStore): Promise<{ imageUrl?: string; caddyUrl?: string; appImage?: string; caddyImage?: string; /** Dezelfde versie in de registry: de kopie in je opslag is er alleen voor Intel en AMD. */ register?: { app: string; caddy?: string } }> {
   const target = startVersie(updateTarget(svc), latestKnown(svc), VERSION());
   // Een programma halen we nooit van een eigen machine: die lijn is http, dus onderweg te veranderen.
-  if (store.config.eigen) return target ? { appImage: target.image, caddyImage: target.caddyImage ?? undefined } : {};
-  if (!target) return imageUrls(store);
+  if (store.config.eigen) return target ? { appImage: target.image, caddyImage: target.caddyImage ?? undefined } : vasteImages(svc.cfg.image);
+  if (!target) { const vast = await vasteImages(svc.cfg.image); return vast.appImage ? vast : imageUrls(store); }
   const tar = imageTar(svc);
   if (tar?.version === target.version) {
     const urls = await imageUrls(store);

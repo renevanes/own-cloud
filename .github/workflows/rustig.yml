@@ -43,5 +43,7 @@ jobs:
           # Een versie van vóór de rustige lijn zou meteen doorgaan naar de nieuwste.
           if ! gh api "repos/${{ github.repository }}/contents/rustig.json?ref=v$V" >/dev/null 2>&1; then echo "::notice::Versie $V kent de rustige lijn nog niet."; exit 0; fi
           for P in eigen-caddy eigen-cloud; do [ "$(oras manifest fetch "$NAAM/$P:v$V" | versie)" = "$V" ]; done
+          # Installeren de clouds van klanten deze versie ook? Dat kijkt de versie na die zij nu draaien (TRUST.md, "Is een versie echt?").
+          [ -z "$HUIDIG" ] || scripts/echt-nagaan.sh "$NAAM" "$V" - rustig
           for P in eigen-caddy eigen-cloud; do oras tag "$NAAM/$P:v$V" rustig; done
           echo "::notice::Klanten krijgen nu versie $V (was ${HUIDIG:-leeg})."

@@ -1,0 +1,2 @@
+Je servers installeren een nieuwe versie alleen nog als vaststaat dat hij echt van Eigen Cloud komt. Elke versie krijgt daarvoor een handtekening, en elke server kijkt dat zelf na.
+Bij Servers, Software zie je of je versie echt is, welke server dat wanneer naging en hoe dat werkt. Klopt een versie niet, dan blijft je cloud gewoon draaien op de versie die hij heeft en lees je daar waarom.

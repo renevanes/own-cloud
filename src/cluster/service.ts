@@ -772,7 +772,8 @@ export class ClusterService {
         return { lijst: this.kwijt() };
       case "applyUpdate": {
         // Van de leider (berichten zijn versleuteld en ondertekend met de clustersleutel).
-        updates.writeUpdateRequest({ id: String(m.id), app: String(m.app), caddy: (m.caddy as string) ?? null, version: String(m.version), saveApp: (m.saveApp as string) ?? null, saveCaddy: (m.saveCaddy as string) ?? null });
+        // Of de versie echt is gaat deze server zelf na; de uitslag komt in update-result.json. Een oudere leider kent `zonder` niet.
+        void updates.neemVerzoek({ id: String(m.id), app: String(m.app), caddy: (m.caddy as string) ?? null, version: String(m.version), saveApp: (m.saveApp as string) ?? null, saveCaddy: (m.saveCaddy as string) ?? null }, m.zonder === true || updates.zonderKenmerk(this, String(m.app)));
         return { ok: true };
       }
       case "adminJob": {
@@ -785,7 +786,8 @@ export class ClusterService {
           if (job.params.terug) {
             try { return { ok: true, id: await updates.gaTerug(this, String(job.params.terug), job.params.zonderBackup === true) }; } catch (e) { return { ok: false, error: (e as Error).message }; }
           }
-          const rel = (await updates.checkForUpdates(this, { force: true })) ?? updates.latestKnown(this);
+          const rel = (await updates.checkForUpdates(this, { force: true })) ?? updates.latestKnown(this), vals = updates.onecht(this);
+          if (vals) return { ok: false, error: `versie ${vals.version} is niet geïnstalleerd. ${vals.waarom}` };
           if (!rel) return { ok: false, error: this.getSetting("release_error") || "geen nieuwe versie gevonden" };
           if (!updates.updateAvailable(this)) return { ok: false, error: `alle servers draaien al versie ${rel.version}` };
           if (updates.openUpdateJob(this)) return { ok: true, id: updates.openUpdateJob(this)!.id };

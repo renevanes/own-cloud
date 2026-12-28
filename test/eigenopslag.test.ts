@@ -85,7 +85,7 @@ test("eisen, plekken, en wat de beheerconsole en nieuwe servers ermee doen", asy
   assert.deepEqual([thuis, zolder, kantoor, { provider: "scaleway", region: "x" }].map((n) => eigenPlek(n, [thuis, zolder, kantoor])), ["Thuis", "Thuis", "Kantoor", ""], "achter één internetlijn is één plek");
   const a = { name: "scw" } as StoreConfig, e = { name: "eigen-thuis", eigen: "Thuis" } as StoreConfig;
   assert.deepEqual(metEigen([a, e], [a]), [a, e]); assert.deepEqual(metEigen([a, e], [e]), [e]); assert.equal(metEigen([a], undefined), undefined);
-  assert.deepEqual(await imageSource({ getSetting: () => null, db: null } as never, { config: e, head: () => { throw new Error("niet kijken"); } } as never), {}, "nooit een programma over een gewone lijn");
+  assert.deepEqual(await imageSource({ getSetting: () => null, db: null, cfg: { image: {} } } as never, { config: e, head: () => { throw new Error("niet kijken"); } } as never), {}, "nooit een programma over een gewone lijn");
 });
 
 function machine(o: Partial<OpslagScript> = {}, nep: Record<string, string> = {}, vooraf?: (map: string) => void) {

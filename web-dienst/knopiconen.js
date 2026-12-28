@@ -60,7 +60,7 @@ const REGELS = [
   ["ververs", /^(bezig|even |even…|in postvak uit zetten|opnieuw|ververs|vernieuw|hervat|heropen|\d+%)|opnieuw proberen|^nieuwe (link|herstelcode)/],
   ["vink", /^(gekopieerd|verstuurd|klaar|ja\b|ik heb|aannemen|bevestig|toestaan|ontvangst bevestigd|goed\b|gelukt|toelaten|(nu )?doorvoeren|uitvoeren|vastleggen|afronden|volgen$|boodschappen gedaan)/],
   ["verboden", /^(afwijzen|niet meer versturen|weiger|blokkeer|opschort|intrekken|alle links uit|niet uitvoeren|niet nodig|tegenhouden)|^afzender blokkeren/],
-  ["let-op", /^(zeker weten|toch (doorgaan|versturen))/],
+  ["let-op", /^(zeker weten|toch (doorgaan|versturen|installeren))/],
   ["terugdraai", /^(ongedaan|terugzetten|herstel uit|herstellen|alles terug|terug naar (de )?standaard|nu terug)/],
   ["sluit", /^(annuleer|annuleren|sluit|nee\b|niet nu|stop|deze keer niet|opzeggen|be[eë]indig|opheffen|overslaan|import stoppen|aanpassen of niet)|weghalen uit de lijst|^uit (de lijst|mijn agenda)/],
   ["terug", /^terug\b|^vorige stap/],

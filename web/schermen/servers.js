@@ -71,7 +71,7 @@ async function loadCluster() {
     f.elements.terugNaarHoofd.checked = c.policy.terugNaarHoofd !== false;
     for (const k of ["minDataNodes", "witnesses", "autoReplaceAfterMin"]) f.elements[k].value = c.policy[k];
   }
-  renderUpdate(c.update); features.serverversies.teken(c);
+  renderUpdate(c.update); features.serverversies.teken(c); features.echt.teken(c, loadCluster);
   const JOB = { update: "Bijwerken", spawn: "Server aanmaken", move: "Verhuizen", remove: "Server opheffen", sleep: "Laten slapen", drill: "Back-up testen", snapshot: "Back-up maken" };
   const JST = { pending: "wacht", running: "bezig", done: "klaar", failed: "mislukt" };
   $("#jobList").innerHTML = c.jobs.map((j) => `<li class="${j.status === "failed" ? "error" : ""}"><time>${fmtDate(j.created)}</time><b>${JOB[j.type] ?? esc(j.type)}</b> · ${JST[j.status] ?? esc(j.status)}${j.error && j.status !== "done" ? " — " + esc(j.error) : ""}</li>`).join("") || `<li class="muted">Niets bezig</li>`;
@@ -86,7 +86,7 @@ function renderUpdate(u) {
     : u.available && u.volgt ? `De servers die meedoen hebben de nieuwste versie. ${u.volgt.map(esc).join(" en ")} antwoordt nu niet en krijgt versie <b>${esc(u.available)}</b> zodra hij weer meedoet.`
     : u.available && u.wacht && u.mode === "auto" ? `${u.wacht.op.length ? `Versie <b>${esc(u.available)}</b> is beschikbaar, maar ${u.wacht.op.map(esc).join(" en ")} antwoordt nu niet.` : `Versie <b>${esc(u.available)}</b> is beschikbaar, maar er is nu geen reserve.`} ${u.wacht.vanzelf > Date.now() ? `Je cloud wacht tot ${fmtDate(u.wacht.vanzelf)} en gaat dan vanzelf verder.` : "Je cloud gaat zo vanzelf verder."} Met <b>Nu bijwerken</b> kan het meteen. Hij is dan een paar minuten weg.`
     : u.available ? `Versie <b>${esc(u.available)}</b> is beschikbaar. ${esc(features.bijwerktijd.komt(u))}`
-    : u.rustig ? "Een nieuwe versie komt vanzelf zodra die een week goed draait." : "Dat is de nieuwste versie.");
+    : u.rustig ? "Een nieuwe versie komt vanzelf zodra die een week goed draait." : u.echt?.onecht ? "" : "Dat is de nieuwste versie.");
   const legacy = Object.entries(u.nodes).filter(([, n]) => n.updater === false).map(([id]) => id);
   $("#updateBox").innerHTML = `<p class="versie-groot">Versie ${versions.map(esc).join(" en ") || esc(u.current)}</p><p>${line}</p><p><a href="#instellingen/voortgang">${u.running ? "Voortgang bekijken" : "Eerdere updates bekijken"}</a></p>${u.checkError && u.mode !== "uit" ? `<p class="muted"><small>Laatste controle mislukt: ${esc(u.checkError)}</small></p>` : ""}
     ${legacy.length ? `<p class="muted"><small>${legacy.map(esc).join(", ")} ${legacy.length === 1 ? "is" : "zijn"} van vóór het bijwerken op de plek zelf; ${legacy.length === 1 ? "die wordt" : "die worden"} bij een update vervangen door een nieuwe server.</small></p>` : ""}`;
@@ -154,7 +154,7 @@ export async function initNodes() {
   };
   $("#updateCheck").onclick = async (e) => {
     e.target.disabled = true;
-    try { const r = await api("/api/cluster/update", { method: "POST", body: { check: true } }); umsg(r.update.available ? `Versie ${r.update.available} is beschikbaar.` : r.update.checkError ? `Kijken mislukt: ${r.update.checkError}` : r.update.rustig ? "Er is nog geen nieuwere versie die een week goed draait." : "Je hebt de nieuwste versie.", !r.update.checkError); loadCluster(); }
+    try { const r = await api("/api/cluster/update", { method: "POST", body: { check: true } }); const nee = features.echt.gekeken(r.update); umsg(nee ? nee : r.update.available ? `Versie ${r.update.available} is beschikbaar.` : r.update.checkError ? `Kijken mislukt: ${r.update.checkError}` : r.update.rustig ? "Er is nog geen nieuwere versie die een week goed draait." : "Je hebt de nieuwste versie.", !nee && !r.update.checkError); loadCluster(); }
     catch (err) { umsg(err.message, false); } finally { e.target.disabled = false; }
   };
   $("#updateNow").onclick = async (e) => {
