@@ -97,7 +97,7 @@ html, body, .tab, .list-pane { overscroll-behavior-y: contain; }
 .side-tools .ic, .navlist .ic { width: 18px; height: 18px; color: var(--muted); }
 .navlist { list-style: none; padding: 0; margin: 8px 0; }
 .navlist li { padding: 8px 12px; border-radius: var(--hoek-knop, 10px); cursor: pointer; display: flex; align-items: center; gap: 12px; }
-.navlist li:hover { background: var(--sunk); }
+.navlist li:not(.muted):hover { background: var(--sunk); } .navlist li.muted { cursor: default; }
 .navlist li.active { background: var(--accent-soft); color: var(--accent); font-weight: 600; }
 .navlist li.active .ic { color: inherit; }
 .navlist .count { margin-left: auto; font-size: 12px; font-weight: 600; color: var(--muted); font-variant-numeric: tabular-nums; }

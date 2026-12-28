@@ -129,7 +129,7 @@ function maak({ api, esc, section, houdBij }) {
   const venster = maakDoelvenster({ api, esc, kijkMee, haal: async () => { await haal(); teken(); return d.doelen; } });
   async function laad() {
     toon = PER_PAGINA; if (!d) root.innerHTML = `<h2>Back-uptests</h2><p class="muted">Bezig met laden…</p>`;
-    try { await haal(); teken(); } catch (err) { if (!d) root.innerHTML = `<h2>Back-uptests</h2><p class="error">${esc(err.message)}</p>`; }
+    try { await haal(); teken(); } catch (err) { if (!d) root.innerHTML = `<h2>Back-uptests</h2><p class="error" role="alert">${esc(err.message)}</p>`; }
   }
   return { show: laad };
 }
