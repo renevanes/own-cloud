@@ -25,7 +25,7 @@ test("de reden: opnieuw opgestart, stilgestaan of niet bereikbaar", () => {
 test("de rem: steeds langer wachten, na drie keer stoppen, en na een etmaal weer gewoon", async () => {
   const db = new Database(":memory:");
   db.exec(`CREATE TABLE nodes (id TEXT, kind TEXT, provider TEXT, region TEXT, status TEXT, cluster_url TEXT);
-    CREATE TABLE cluster_jobs (id TEXT, status TEXT); CREATE TABLE changelog (seq INTEGER PRIMARY KEY AUTOINCREMENT, term INTEGER);
+    CREATE TABLE cluster_jobs (id TEXT, type TEXT, status TEXT); CREATE TABLE changelog (seq INTEGER PRIMARY KEY AUTOINCREMENT, term INTEGER);
     CREATE TABLE cluster_events (ts INTEGER, level TEXT, kind TEXT, message TEXT);
     INSERT INTO nodes VALUES ('ams','data','scaleway','nl-ams-1','ready','x'), ('fra','data','upcloud','de-fra1','ready','x')`);
   let nu = Date.UTC(2026, 0, 1), beurten = 0, contact = true;
@@ -43,8 +43,8 @@ test("de rem: steeds langer wachten, na drie keer stoppen, en na een etmaal weer
   contact = false; await loop(MIN); contact = true;
   await loop(9 * MIN); assert.equal(beurten, 0, "een hapering ertussen begint opnieuw");
   beleid.terugNaarHoofd = false; await loop(UUR); assert.equal(beurten, 0, "uitgezet"); delete beleid.terugNaarHoofd;
-  db.exec("INSERT INTO cluster_jobs VALUES ('u','running')"); await loop(20 * MIN); assert.equal(beurten, 0, "niet tijdens een update"); db.exec("DELETE FROM cluster_jobs");
-  await loop(MIN); assert.equal(beurten, 1);
+  db.exec("INSERT INTO cluster_jobs VALUES ('u','update','running')"); await loop(20 * MIN); assert.equal(beurten, 0, "niet tijdens een update"); db.exec("DELETE FROM cluster_jobs");
+  db.exec("INSERT INTO cluster_jobs VALUES ('d','drill','running')"); await loop(MIN); assert.equal(beurten, 1, "wel tijdens een back-uptest"); db.exec("DELETE FROM cluster_jobs");
   opnieuw(); await loop(55 * MIN); assert.equal(beurten, 1); await loop(10 * MIN); assert.equal(beurten, 2, "tweede keer na een uur");
   opnieuw(); await loop(5.5 * UUR); assert.equal(beurten, 2); await loop(UUR); assert.equal(beurten, 3, "derde keer na zes uur");
   opnieuw(); await loop(12 * UUR); assert.equal(beurten, 3, "daarna niet meer vanzelf");
