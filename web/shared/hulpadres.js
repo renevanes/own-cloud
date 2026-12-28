@@ -21,6 +21,8 @@ const SCHERM = {
 };
 /** Schermen buiten Instellingen die anders heten dan hun pagina. */
 const TAB = { nodes: "servers", meer: "apps", inloggen: "inloggen" };
+/** Schermen onder Meer die geen app zijn; de rest van "#meer/…" is de pagina van een app. */
+const MEER = { anderen: "apps", stijlen: "weergave" };
 /** De delen van de Kluis die ook een eigen app zijn. */
 const IN_KLUIS = ["wachtwoorden", "authenticator", "stamgegevens", "formulieren", "id-kopie", "reisverzoek"];
 
@@ -33,7 +35,8 @@ export function hulpPagina(adres) {
   const kluis = /^\/kluis\/(?:#([\w-]+))?/.exec(adres); if (kluis) return IN_KLUIS.includes(kluis[1]) ? kluis[1] : "kluis";
   const [tab, sub] = String(adres).replace(/^#/, "").split("/");
   if (tab === "instellingen") return SCHERM[sub] ?? (MENU[sub ?? "begin"] ? vanLijst(sub ?? "begin") : vanLijst(lijstVan.get(sub) ?? "begin"));
-  if (tab === "deel" || tab === "meer" && sub && sub !== "anderen") return sub ?? "";
+  if (tab === "meer" && sub) return MEER[sub.replace(/^stijl-.*/, "stijlen")] ?? sub;
+  if (tab === "deel") return sub ?? "";
   return TAB[tab] ?? tab;
 }
 /** Het hele adres van de uitleg bij een scherm. */

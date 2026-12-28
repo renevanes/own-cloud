@@ -109,7 +109,7 @@ export async function hulp(taal: string): Promise<{ paginas: HulpPagina[]; zoek:
     for (const r of erin) zoek.push({ p: `${bestand}#instellen`, t: r.naam, u: `${r.sub ? `${r.sub}. ` : ""}${r.weg}.`, b: naam(p) });
   }
   // Iets zonder pagina zou niemand vinden. Zet de lijst dan in web/shared/hulpadres.js, of een nieuwe pagina in site/hulp.js.
-  if (vragen.size || instellen.size) throw new Error(`Geen pagina in de hulp voor: ${[...new Set([...vragen.keys(), ...instellen.keys()])].join(", ")}`);
+  if (vragen.size || instellen.size) throw new Error(`Geen pagina in de hulp voor: ${[...new Set([...vragen.keys(), ...instellen.keys()])].join(", ")}. Zet in web/shared/hulpadres.js bij welke pagina dat hoort.`);
 
   const tegels = groepen.filter((g) => g.paginas.length).map((g) => `<section><h2>${esc(g.naam)}</h2><p class="klein">${esc(g.over)}</p><ul>${g.paginas.map((p) => `<li><a href="${hulpBestand(p.id)}">${esc(naam(p))}</a></li>`).join("")}</ul></section>`).join("");
   const filmpjes = alleFilms.length ? `<section class="filmpjes" id="filmpjes"><h2>${z.filmpjes}</h2><p class="klein">${z.filmpjes_uitleg}</p>${filmtegels(alleFilms, taal)}</section>` : "";

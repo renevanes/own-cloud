@@ -22,7 +22,7 @@ test("bij elk scherm van de app hoort een pagina die bestaat, in elke taal", () 
   const schermen = Object.entries(MENU as Record<string, { regels: { sec?: string }[] }>).flatMap(([id, m]) => [id, ...m.regels.flatMap((r) => r.sec ?? [])]).map((s) => `#instellingen/${s}`);
   const kluis = ["", "#bestanden", "#wachtwoorden", "#authenticator", "#stamgegevens", "#formulieren", "#id-kopie", "#reisverzoek", "#instellingen"].map((k) => `/kluis/${k}`);
   assert.ok(tabs.length > 8 && schermen.length > 80);
-  for (const s of [...tabs, ...schermen, ...kluis, "#nodes", "#meer", "#meer/anderen", "#instellingen", "#inloggen"]) for (const taal of TALEN) assert.ok(er((taal === BASIS ? "" : `${taal}/`) + hulpBestand(hulpPagina(s))), `${s} wijst naar ${hulpBestand(hulpPagina(s))}`);
+  for (const s of [...tabs, ...schermen, ...kluis, "#nodes", "#meer", "#meer/anderen", "#meer/stijlen", "#meer/stijl-atlas", "#instellingen", "#inloggen"]) for (const taal of TALEN) assert.ok(er((taal === BASIS ? "" : `${taal}/`) + hulpBestand(hulpPagina(s))), `${s} wijst naar ${hulpBestand(hulpPagina(s))}`);
 });
 
 test("een app die zich op de server aanmeldt krijgt vanzelf een pagina", () => {
