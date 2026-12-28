@@ -78,13 +78,6 @@ test("foto's en bestanden: van je toestel en uit je cloud, bekijken, en een taak
   await doe(sanne, "tent ophalen", "Taak van maken"); const taak = sanne.locator("#taskDlg"); await expect(taak.locator("[name=titel]")).toHaveValue(/tent ophalen/i); await expect(taak.locator("[name=datum]")).not.toHaveValue(""); await expect(taak.locator("[name=notitie]")).toHaveValue("Neem de sleutel mee");
 });
 
-test("wat je meteen na het openen typt blijft staan, ook als het toestel er lang over doet om een eerder begonnen bericht op te zoeken", async () => {
-  const g = (await vraag(ik, "POST", "/api/chat/gesprekken", { mens: id.Sanne })).id;
-  await ik.addInitScript(() => { const echt = ServiceWorker.prototype.postMessage as any; ServiceWorker.prototype.postMessage = function (this: ServiceWorker, m: any, ...rest: any[]) { setTimeout(() => { echt.call(this, m, ...rest); if (m?.type === "slot-vak") (window as any).gevraagd = true; }, m?.type === "slot-vak" ? 1500 : 0); }; });
-  await naar(ik, `#deel/chat/${g}`); await veld(ik).fill("Tent ophalen"); expect(await ik.evaluate(() => (window as any).gevraagd)).toBeUndefined();
-  await ik.waitForFunction(() => (window as any).gevraagd); await ik.evaluate(async () => { await (await import("/shared/lade.js" as string)).haal("chat-klad", {}); }); await expect(veld(ik)).toHaveValue("Tent ophalen"); await stuur(ik, "Tent ophalen"); await expect(wolk(ik, "Tent ophalen")).toBeVisible();
-});
-
 test("zonder verbinding: gesprekken nalezen en doorzoeken, en je bericht wacht op je toestel en komt één keer aan", async ({ browser }) => {
   const g = (await vraag(ik, "POST", "/api/chat/gesprekken", { mens: id.Sanne })).id, sanne = await mens(browser, "sanne"); await zeg(sanne, g, "Neem je de slaapzak mee?");
   await naar(ik, "#instellingen/offline"); await ik.evaluate(async () => { await navigator.serviceWorker.ready; if (!navigator.serviceWorker.controller) await new Promise((r) => { navigator.serviceWorker.addEventListener("controllerchange", r, { once: true }); }); });

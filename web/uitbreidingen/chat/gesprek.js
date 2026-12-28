@@ -142,9 +142,7 @@ export function maakGesprek(kit, vak, op) {
       const doel = rond || (!eind && (r.later || r.gesprek.nieuw > 5) ? st.grens : 0); st.onder = !doel;
       tekenKop(); teken();
       if (doel) naarNr(doel, !!rond); meetOnder(); void gelezen();
-      klad ??= await haal(KLAD, {}); if (mijn !== beurt) return;
-      if (veld().value) bewaarKlad(); else veld().value = klad[id] ?? ""; // op een nieuw toestel duurt het ophalen soms even: begon je al te typen, dan blijft dat staan
-      groei(); if (!matchMedia("(max-width: 900px)").matches) veld().focus({ preventScroll: true });
+      klad ??= await haal(KLAD, {}); if (mijn === beurt) { $("textarea").value = klad[id] ?? ""; groei(); if (!matchMedia("(max-width: 900px)").matches) $("textarea").focus({ preventScroll: true }); }
     } catch (err) {
       if (mijn !== beurt) return; st.fout = true; st.laadt = false;
       $(".chat-naam").innerHTML = "<b>Chat</b>"; $(".chat-invoer").hidden = true; $(".chat-leeg").hidden = false;
