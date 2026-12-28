@@ -9,7 +9,7 @@ import { onderdeelAan } from "../gebruik/index.js";
 import { formatDay, parseDay } from "../taken/store.js";
 import { mijnPostvakken } from "../postvakken/toegang.js";
 import { herkendeTekst } from "../bestanden/scannen.js";
-import { kijker, zoekWijzer } from "../wegwijzer/index.js";
+import { kijker, zetKlaar, zoekWijzer } from "../wegwijzer/index.js";
 import { inOmgevingSql, omgevingen } from "../omgevingen/index.js";
 import { mailHierSql } from "../omgevingen/gesprek.js";
 import { inZaak } from "../omgevingen/zaken.js";
@@ -206,6 +206,7 @@ export async function verzamel(me: number, vraag: string, o: { tz: string; ruimt
   }
 
   // ───────── De weg in de app ─────────
+  await zetKlaar(); // net gestart: in stappen, dan staat de rest niet stil
   const k = kijker(me, o), wegen = OVER_APP.test(v) || !regels.length ? zoekWijzer(gevraagd, k, false) : [];
   wegen.filter((x) => x.punten >= 2 && x.punten >= wegen[0].punten * 0.8).slice(0, 3).forEach(({ w, punten }, i) => erbij("app", `${w.naar}|${w.plek.join("|")}|${w.titel}`, () => ({
     tekst: `${w.titel}: ${zeg("ga naar")} ${[...w.pad, w.titel].filter((x, n, alle) => alle.indexOf(x) === n).slice(0, w.soort === "hulp" ? -1 : undefined).join(`, ${zeg("dan")} `)}${w.als.includes("app") && !k.app ? ` (${zeg("alleen in de app op je telefoon")})` : ""}.${w.uitleg ? ` ${stuk(w.uitleg, [], 200)}` : ""}`,
