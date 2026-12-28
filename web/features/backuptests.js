@@ -1,7 +1,7 @@
 import { icoon } from "/shared/iconen.js";
 import { vlag } from "/shared/soevereiniteit.js";
 import { bytes } from "/shared/weergave.js";
-import { begin, doelRijen, maakDoelvenster, moment, nf, samen, toenZin } from "./backupdoelen.js";
+import { begin, doelRijen, geld, hoelang, maakDoelvenster, moment, nf, samen, toenZin } from "./backupdoelen.js";
 import { foldSections } from "./fold.js";
 
 /** Back-uptests (src/zekerheid/backuptests.ts): de vier vragen (backupdoelen.js), de proef die nu loopt, en alle volledige proeven tot nu toe. */
@@ -22,6 +22,10 @@ function maak({ api, esc, section, houdBij }) {
     if (p.reden === "niets") return "Deze back-up was leeg, terwijl er wel gegevens in je cloud staan.";
     if (p.reden === "database") return "De gegevens in deze back-up waren niet te lezen.";
     if (p.reden === "starten") return "Alles kwam terug, maar je cloud startte er niet goed mee.";
+    if (p.reden === "server") return "De tijdelijke server werkte niet goed. Je back-up is deze keer niet getest.";
+    if (p.reden === "reserve") return "Alles kwam terug, maar een reserve erbij zetten lukte niet.";
+    if (p.reden === "overname") return "Alles kwam terug, maar de reserve nam het niet goed over.";
+    if (p.reden === "tijd") return "De oefening duurde te lang en is gestopt.";
     if (p.reden === "leeg") return "Hier stond nog geen volledige back-up.";
     if (p.reden === "achter") return "Deze back-up miste de laatste wijzigingen.";
     if (p.reden === "anders") return "Het terughalen lukte niet.";
@@ -41,11 +45,17 @@ function maak({ api, esc, section, houdBij }) {
     ].filter(Boolean);
     return `<li><span class="grow"><b>${naam(p)}</b><small>${zin(p)}</small>${regels.map((r) => `<small>${r}</small>`).join("")}</span>${CHIP[uitkomst(p)]}</li>`;
   }
+  /** Bij een oefening zonder je servers: hoe lang elk deel duurde. */
+  function oefening({ plek, server, terug, reserve, stil, kosten }) {
+    const regels = [server && `De eerste server was er na ${hoelang(server)}.`, terug && `Je cloud was terug na ${hoelang(terug)}, vanaf het begin.`, reserve && `De reserve had alles na ${hoelang(reserve)}.`,
+      stil && `De eerste server viel uit. Na ${hoelang(stil)} kon je cloud weer alles opslaan, op de reserve.`, kosten !== null && `Het kostte ongeveer ${geld(kosten)}.`].filter(Boolean);
+    return `<p>Een oefening zonder je eigen servers${plek ? `, in ${esc(plek)}` : ""}.</p>${regels.length ? `<ul>${regels.map((r) => `<li>${r}</li>`).join("")}</ul>` : ""}`;
+  }
   function open(id) {
     const t = tests.find((x) => x.id === id); if (!t) return;
     dialog.innerHTML = `<h3>${{ goed: "Proef gelukt", leeg: "Lege proef", mis: "Proef mislukt" }[t.uit]}</h3><p class="muted">${esc(begin(moment(t.at)))}${t.toen ? `. ${esc(toenZin(t.toen))}` : ""}</p>
       ${t.uit === "leeg" ? `<p>Er stond toen nog niets in je cloud. Deze test bewijst dus niet dat terughalen lukt.</p>` : ""}
-      ${t.buiten ? `<p>${t.uit === "goed" ? "Deze proef liep buiten je cloud, op een tijdelijke server. Daar kwam je cloud terug uit alleen deze opslagplaats, en hij startte gewoon." : "Deze proef liep buiten je cloud, op een tijdelijke server."}${t.verslag ? ` <a href="${esc(t.verslag)}" target="_blank" rel="noopener">Verslag op GitHub</a>` : ""}</p>` : ""}
+      ${t.oefening ? oefening(t.oefening) : t.buiten ? `<p>${t.uit === "goed" ? "Deze proef liep buiten je cloud, op een tijdelijke server. Daar kwam je cloud terug uit alleen deze opslagplaats, en hij startte gewoon." : "Deze proef liep buiten je cloud, op een tijdelijke server."}${t.verslag ? ` <a href="${esc(t.verslag)}" target="_blank" rel="noopener">Verslag op GitHub</a>` : ""}</p>` : ""}
       ${t.plekken.length ? `<ul class="feature-list">${t.plekken.map(verslag).join("")}</ul>` : `<p>Van deze test is alleen bewaard of hij lukte.</p>`}
       <div class="row"><span class="grow"></span><button type="button" class="ghost" data-close>Sluiten</button></div>`;
     dialog.showModal();
@@ -72,7 +82,7 @@ function maak({ api, esc, section, houdBij }) {
   }
   const testRij = (t) => {
     const mis = t.plekken.filter((p) => !p.ok), aantal = t.plekken.length;
-    const sub = t.buiten ? `Buiten je cloud: ${t.plekken.map((p) => esc(p.naam)).join(", ")}` : mis.length ? mis.map((p) => esc(p.naam)).join(", ") : aantal === 1 ? "1 opslagplaats" : aantal ? `${aantal} opslagplaatsen` : "";
+    const sub = t.oefening ? `Oefening zonder je servers: ${t.plekken.map((p) => esc(p.naam)).join(", ")}` : t.buiten ? `Buiten je cloud: ${t.plekken.map((p) => esc(p.naam)).join(", ")}` : mis.length ? mis.map((p) => esc(p.naam)).join(", ") : aantal === 1 ? "1 opslagplaats" : aantal ? `${aantal} opslagplaatsen` : "";
     return `<li><button type="button" class="meer-row" data-test="${t.id}"><span class="grow">${esc(begin(moment(t.at)))}<small>${sub}</small></span>${CHIP[t.uit]}${icoon("rechts", "chev")}</button></li>`;
   };
   function telling() {
@@ -123,7 +133,9 @@ function maak({ api, esc, section, houdBij }) {
   }
   const kijkMee = houdBij("backuptests", async (knop) => {
     const was = JSON.stringify(d); await haal();
-    if (knop || JSON.stringify(d) !== was) { teken(); if (d.cluster) venster.bij(d.doelen); }
+    const anders = knop || JSON.stringify(d) !== was;
+    if (anders) teken();
+    if (d.cluster && (anders || d.doelen.some((x) => x.id === "ramp" && x.bezig))) venster.bij(d.doelen); // de stappen van een oefening staan alleen in het venster
     return !!d.bezig || !!d.doelen?.some((x) => x.bezig);
   });
   const venster = maakDoelvenster({ api, esc, kijkMee, haal: async () => { await haal(); teken(); return d.doelen; } });

@@ -34,6 +34,7 @@ import { antwoord as logboekVoor, startDelen } from "../centraallog/delen.js"; i
 import { vastRonde } from "./vastwacht.js";
 import { runJobs, autoHeal, createJob, choosePlacement, type JobType } from "./jobs.js";
 import { backupRonde } from "./backupronde.js";
+import { oefenRonde } from "./oefening/regie.js";
 import { laatsteTest, laatsteTestKort, laatstGelukt } from "./testuitslag.js";
 import { verifyAdminProof } from "./admin.js";
 import { isNotLeader } from "./fence.js";
@@ -258,6 +259,7 @@ export class ClusterService {
       reply.header("content-type", "application/octet-stream");
       return reply.send(door(fs.createReadStream(abs), new EncryptStream(this.keys.blobs)));
     });
+    if (this.cfg.oefening?.rol === "reserve") (await import("./oefening/server.js")).getuigeLijn(app);
     app.get("/cluster/health", async () => ({ ok: true, id: this.self.id, role: this.raft?.role, version: VERSION() }));
     await app.listen({ port: Number(process.env.CLUSTER_PORT ?? this.cfg.clusterPort), host: "0.0.0.0" });
     this.rpcServer = app;
@@ -370,7 +372,7 @@ export class ClusterService {
       if (this.db) {
         if (this.due("adminCfg", 5000)) await this.doorloop.stap("config", "Instellingen overnemen", () => this.applyAdminConfig()).catch((e) => console.error("config:", e.message));
         if (this.due("caddy", 10_000)) this.schrijfCaddy();
-        bestanden.verdeel(this);
+        if (!this.cfg.oefening) bestanden.verdeel(this);
         if (this.due("schijf", process.env.CLUSTER_FAST === "1" ? 3000 : 5 * 60_000)) void schijfRonde(this).catch((e) => console.error("schijf:", (e as Error).message));
         await this.doorloop.stap("spool", "Binnengekomen mail doorgeven", () => spool.flushSpool(this)).catch((e) => console.error("spool:", e.message));
         if (this.raft.isLeader()) await this.leaderLoop();
@@ -409,7 +411,7 @@ export class ClusterService {
   async applyAdminConfig() {
     if (pasToe(this.getSetting(EIGEN_INST))) this.providerCache.clear();
     // Wakker worden na overstappen: tot de leider de nieuwe configuratie heeft vastgelegd, geldt die uit het opstarten.
-    if (this.cfg.adminOverride) return;
+    if (this.cfg.adminOverride || this.cfg.oefening) return;
     const raw = this.getSetting("admin_config");
     if (!raw) return;
     const a = JSON.parse(raw) as { v: number; stores?: ClusterConfig["stores"]; providers?: ClusterConfig["providers"]; dns?: ClusterConfig["dns"] };
@@ -446,6 +448,8 @@ export class ClusterService {
     await stap("ophalen", "Ontbrekende bestanden ophalen", () => bestanden.fetchSome(this)); // na terughalen: ook de leider haalt ontbrekende bestanden op, zodat elke opslag weer compleet wordt
     this.promoteSyncing();
     if (this.due("trim", 60_000)) this.trimLog();
+    // Een oefening (oefening/server.ts) doet alleen wat hierboven staat: je gegevens hebben en doorgeven. De rest gaat over je echte servers.
+    if (this.cfg.oefening) return;
     await runJobs(this);
     if (this.due("heal", 5_000)) await stap("herstel", "Kapotte servers vervangen", () => autoHeal(this));
     if (this.due("terug", 5_000)) await stap("terug", "De leiding teruggeven", () => terugRonde(this));
@@ -490,6 +494,7 @@ export class ClusterService {
     if (this.due("release", Number(process.env.EIGEN_RELEASE_CHECK_MS ?? updates.RELEASE_CHECK_MS))) void updates.checkForUpdates(this).catch((e) => console.error("updates:", e.message));
     else if (this.due("updateWindow", 10 * 60_000)) await stap("bijwerken", "Kijken of er een nieuwe versie is", () => updates.maybeStartUpdate(this)).catch((e) => { if (!isNotLeader(e)) console.error("bijwerken:", (e as Error).message); });
     if (this.due("drillCheck", 10 * 60_000)) backupRonde(this);
+    if (this.due("oefening", fast ? 1000 : 10_000)) void oefenRonde(this).catch((e) => { if (!isNotLeader(e)) console.error("oefening:", (e as Error).message); });
   }
 
   /** Wat het inhalen opleverde; komt in de gebeurtenissen zodra deze leider mag schrijven. */
