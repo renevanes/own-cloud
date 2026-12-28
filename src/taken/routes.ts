@@ -1,6 +1,7 @@
 import { notitiesOverBinnen } from "../betekenis/index.js";
 import type { FastifyInstance, FastifyRequest } from "fastify";
 import { db } from "../db.js";
+import { ernaast } from "../leesdraad.js";
 import { requireAuth, uid } from "../auth.js";
 import { getUser } from "../users.js";
 import { withSharing } from "../sharing.js";
@@ -226,10 +227,12 @@ export function notitieRoutes(app: FastifyInstance) {
     if (z) { where.push(`(${RAAK} OR n.id IN (SELECT value FROM json_each(?)))`); params.push(z, JSON.stringify(over)); }
     where.push(inOmgevingSql(me, q.omgeving, "notitie", "n.id", "n.user_id"));
     const sql = `FROM user_notes n WHERE ${where.join(" AND ")}`;
-    const rows = db.prepare(`SELECT id, user_id, title, (pinned AND user_id = ?) AS pinned, created, updated, deleted_at, substr(body, 1, 400) AS body${metOmgeving(me, "notitie", "n.id", "n.user_id")} ${sql} ORDER BY ${over.length ? `${RAAK} DESC, ` : ""}${q.prullenbak ? "deleted_at DESC" : `pinned DESC, ${NOTITIEVOLGORDE[q.sorteer ?? "gewijzigd"]}`}, id DESC LIMIT ? OFFSET ?`)
+    // Zoeken leest de tekst van elke notitie: dat gaat naast de cloud.
+    const lees = (sql: string) => (z ? ernaast(sql) : db.prepare(sql));
+    const rows = await lees(`SELECT id, user_id, title, (pinned AND user_id = ?) AS pinned, created, updated, deleted_at, substr(body, 1, 400) AS body${metOmgeving(me, "notitie", "n.id", "n.user_id")} ${sql} ORDER BY ${over.length ? `${RAAK} DESC, ` : ""}${q.prullenbak ? "deleted_at DESC" : `pinned DESC, ${NOTITIEVOLGORDE[q.sorteer ?? "gewijzigd"]}`}, id DESC LIMIT ? OFFSET ?`)
       .all(me, ...params, ...(over.length ? [z] : []), q.aantal ?? 100, q.vanaf ?? 0) as (NoteRow & { omgeving?: number })[];
     const lijstjes = lijstjesVan(rows.map((n) => n.id)), van = withSharing("note", rows.map((n) => ({ id: n.id, ownerId: n.user_id })), me);
-    return { totaal: db.prepare(`SELECT COUNT(*) ${sql}`).pluck().get(...params) as number, bewaarDagen: bewaarDagen(me), items: rows.map((n, i) => ({ ...short(n), ...(n.omgeving ? { omgeving: n.omgeving } : {}), eigenaar: van[i].ownerName, gedeeld: van[i].shared, begin: n.body.replace(/\s+/g, " ").trim().slice(0, 160), kaart: n.body.trim(), ...(lijstjes.has(n.id) ? { lijstje: lijstjes.get(n.id) } : {}) })) };
+    return { totaal: await lees(`SELECT COUNT(*) ${sql}`).pluck().get(...params) as number, bewaarDagen: bewaarDagen(me), items: rows.map((n, i) => ({ ...short(n), ...(n.omgeving ? { omgeving: n.omgeving } : {}), eigenaar: van[i].ownerName, gedeeld: van[i].shared, begin: n.body.replace(/\s+/g, " ").trim().slice(0, 160), kaart: n.body.trim(), ...(lijstjes.has(n.id) ? { lijstje: lijstjes.get(n.id) } : {}) })) };
   });
   app.get<{ Params: { id: string } }>("/api/notities/:id", async (req) => { const n = own(req, req.params.id); return { ...delen(req, n), tekst: n.body }; });
 

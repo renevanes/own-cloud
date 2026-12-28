@@ -27,6 +27,8 @@ registreerInstelling({ id: "prijzen-bewaren", naam: "Hoe lang je ziet wat er bij
   soort: "getal", vak: "bewaren", standaard: 730, alleenCloud: true, keuzes: [[365, "Een jaar"], [730, "Twee jaar"], [1825, "Vijf jaar"]] });
 registreerInstelling({ id: "elders-kopie", naam: "Hoe lang een tijdelijke kopie van elders blijft", uitleg: "Open je iets wat bij Google Drive, OneDrive of andere opslag blijft staan, dan opent het daarna sneller. Het telt niet mee in je ruimte.",
   soort: "getal", vak: "bewaren", standaard: 1, alleenCloud: true, keuzes: [[1, "Een uur"], [24, "Een dag"], [168, "Een week"]] });
+registreerInstelling({ id: "oude-databases", naam: "Oude databases zelf opruimen", uitleg: "Neemt een andere server het over, dan blijft de database van daarvoor staan. Je cloud bewaart dan alleen wat er nog niet in de nieuwe staat, en wist de rest.",
+  soort: "aan", vak: "bewaren", standaard: false, alleenCloud: true });
 registreerInstelling({ id: "link-duur", naam: "Hoe lang een nieuwe link werkt", uitleg: "Dit staat klaar als je iets met een link deelt. Per link kun je iets anders kiezen.",
   soort: "getal", vak: "delen", standaard: 7, strengst: kortst, keuzes: [[1, "1 dag"], [7, "7 dagen"], [30, "30 dagen"], [90, "90 dagen"]] });
 registreerInstelling({ id: "mail-per-uur", naam: "Mail naar buiten per uur", uitleg: "Zoveel ontvangers buiten je cloud mag iemand hooguit per uur mailen. Lager beperkt de schade als een account gestolen wordt.",
@@ -45,5 +47,6 @@ export const chatDagen = () => cloudGeldt("chat-bewaren") as number;
 export const roosterDagen = () => cloudGeldt("rooster-bewaren") as number;
 export const logboekDagen = () => cloudGeldt("cloudlogboek") as number;
 export const centraallogDagen = () => cloudGeldt("centraallog") as number;
+export const oudeDatabasesWeg = () => cloudGeldt("oude-databases") as boolean;
 export const prijzenDagen = () => cloudGeldt("prijzen-bewaren") as number;
 export const mailGrens = () => ({ uur: cloudGeldt("mail-per-uur") as number, dag: cloudGeldt("mail-per-dag") as number });

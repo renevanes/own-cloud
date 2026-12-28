@@ -11,6 +11,7 @@ import { list, object, string } from "../apiContract.js";
 import { uid } from "../auth.js";
 import { ensureLocal } from "../blobs.js";
 import { db } from "../db.js";
+import { ernaast } from "../leesdraad.js";
 import { registreerOnderdeel } from "../gebruik/index.js";
 import { bijlageNaam } from "../mail/bijlagen.js";
 import { reserveSpace } from "../work.js";
@@ -38,8 +39,8 @@ export function reisverzoekRoutes(app: FastifyInstance) {
 
   app.get("/api/kluis/reisverzoek", async (req) => {
     const ik = uid(req), raak = WOORDEN.map(() => "instr(plat(m.subject || ' ' || replace(replace(a.filename, '-', ' '), '_', ' ') || ' ' || substr(COALESCE(m.body_text, ''), 1, 4000)), ?)").join(" OR ");
-    const rijen = db.prepare(`SELECT m.id, m.from_addr, m.from_name, m.subject, m.date, a.id AS pdf, a.filename, a.size FROM messages m JOIN attachments a ON a.message_id = m.id
-      WHERE m.user_id = ? AND m.folder IN ('inbox', 'archive') AND m.date > ? AND ${IS_PDF} AND a.size <= ? AND (${raak}) ORDER BY m.date DESC, a.id LIMIT 40`).all(ik, Date.now() - DAGEN * DAG, MAX_PDF, ...WOORDEN) as (Mail & { pdf: number; filename: string | null; size: number })[];
+    const rijen = await ernaast<Mail & { pdf: number; filename: string | null; size: number }>(`SELECT m.id, m.from_addr, m.from_name, m.subject, m.date, a.id AS pdf, a.filename, a.size FROM messages m JOIN attachments a ON a.message_id = m.id
+      WHERE m.user_id = ? AND m.folder IN ('inbox', 'archive') AND m.date > ? AND ${IS_PDF} AND a.size <= ? AND (${raak}) ORDER BY m.date DESC, a.id LIMIT 40`).all(ik, Date.now() - DAGEN * DAG, MAX_PDF, ...WOORDEN);
     const klaar = db.prepare("SELECT 1 FROM mail_drafts WHERE id = ? AND user_id = ?").pluck();
     return { items: rijen.map((r) => ({ mail: r.id, pdf: r.pdf, van: r.from_name || r.from_addr || "", adres: r.from_addr ?? "", onderwerp: r.subject ?? "", op: r.date, naam: bijlageNaam(r.filename), grootte: r.size, concept: !!klaar.get(conceptId(ik, r.id), ik) })) };
   });

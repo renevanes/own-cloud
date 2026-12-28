@@ -5,6 +5,7 @@
 import fs from "node:fs";
 import path from "node:path";
 import { SchijfVol, houdVrij, schijfmeter } from "../schijfruimte.js";
+import { bekijkOude } from "./oudedatabase.js";
 import { maakPlaats, ruimOpzijGezet } from "./plaats.js";
 import type { ClusterService } from "./service.js";
 
@@ -20,7 +21,7 @@ export async function schijfRonde(svc: ClusterService, nu = Date.now()) {
   // Een opzij gezette database die helemaal in de opslag staat is nergens goed voor, ook als er ruimte is. Elke dag, voor het eerst na tien minuten.
   if (!s.bezig && nu - s.opzij >= DAG) {
     s.bezig = true; s.opzij = nu;
-    try { await ruimOpzijGezet(svc.dataDir, svc.stores, svc.keys.db!); } finally { s.bezig = false; }
+    try { await ruimOpzijGezet(svc.dataDir, svc.stores, svc.keys.db!); await bekijkOude(svc); } finally { s.bezig = false; }
     return;
   }
   if (!r || r.vrij >= r.totaal * KRAP || s.bezig || nu - s.laatst < (r.vrij < r.totaal * NOOD ? UUR / 6 : 6 * UUR)) return;

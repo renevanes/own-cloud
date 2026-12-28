@@ -118,12 +118,12 @@ export function omgevingRoutes(app: FastifyInstance) {
   /** Per soort hoeveel er past. Lukt één soort niet, dan staat die er niet bij. */
   app.get<{ Params: { id: string }; Querystring: Filter }>("/api/omgevingen/:id/los/telling", { schema: { querystring: object(filterVelden) } }, async (req) => {
     const me = uid(req), o = zoek(req, req.params.id), uit: Record<string, number> = {};
-    for (const soort of LOS) { try { uit[soort] = telLos(me, o.id, soort, req.query); } catch (e) { console.error(`tellen van ${soort}:`, (e as Error).message); } await new Promise<void>((r) => setImmediate(r)); }
+    for (const soort of LOS) { try { uit[soort] = await telLos(me, o.id, soort, req.query); } catch (e) { console.error(`tellen van ${soort}:`, (e as Error).message); } }
     return uit;
   });
   app.get<{ Params: { id: string }; Querystring: Filter & { soort: Los; aantal?: number; vanaf?: number } }>("/api/omgevingen/:id/los", {
     schema: { querystring: object({ ...filterVelden, soort: los, aantal: integer(1, 100), vanaf: integer(0) }, ["soort"]) },
-  }, async (req) => { const { soort, aantal = 20, vanaf = 0, ...f } = req.query; return { items: lijstLos(uid(req), zoek(req, req.params.id).id, soort, f, aantal, vanaf) }; });
+  }, async (req) => { const { soort, aantal = 20, vanaf = 0, ...f } = req.query; return { items: await lijstLos(uid(req), zoek(req, req.params.id).id, soort, f, aantal, vanaf) }; });
   /** Hoeveel mailgesprekken je zelf apart ergens neerzette, per omgeving. Die verhuizen niet vanzelf mee met hun postvak. */
   app.get<{ Querystring: { postvakken: string } }>("/api/omgevingen/apart", { schema: { querystring: object({ postvakken: { ...string(1000), pattern: "^\\d+(,\\d+)*$" } }, ["postvakken"]) } }, async (req) => {
     const me = uid(req), van = new Set(mijnPostvakken(me)); return telApart(me, [...new Set(req.query.postvakken.split(",").map(Number))].filter((p) => van.has(p)));

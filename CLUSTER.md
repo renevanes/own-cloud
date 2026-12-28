@@ -196,9 +196,17 @@ Zware acties mogen de cloud niet laten omvallen, en valt er toch een server om, 
   op wat zeker weg kan: kopieën van een afgebroken back-up, opzij gezette databases die in twee opslagplaatsen staan, en resten. Onder 5% gaan ook grote
   bestanden die op twee andere plekken staan van de schijf; wie er een opent krijgt hem uit de opslag. Terughalen begint pas als het past en stopt
   vóór de schijf vol is. Past het niet, dan wacht de server, krijgt de eigenaar bericht en gaat hij verder zodra er ruimte is.
+- **Oude databases na een overname** (`src/cluster/oudedatabase.ts`): de vorige leider haalt alles opnieuw op en zet zijn eigen database opzij, want daar kan iets in staan
+  wat niemand anders kreeg. Staat alles ook in de opslag, dan gaat hij vanzelf weg. Anders zoekt de cloud uit welke wijzigingen nergens anders staan en legt die
+  apart (`orphans/<tijd>/rest.json`); in het centrale logboek staat hoeveel het er zijn. De grote database gaat alleen weg als de eigenaar dat bij Regels kiest.
 - **Haperen opsporen** (`src/tragevragen.ts`): duurt een vraag aan de database langer dan een seconde, dan staat hij met naam in het logboek (zonder de
   waarden), en bij een overname ook bij de gebeurtenis. Een hele database lezen gebeurt in een eigen draad (`src/cluster/keuren.ts`).
   Staat een server langer dan drie tellen stil, dan staat erbij waar de tijd bleef: vragen aan de database, rekenen of wachten (`src/stilstand.ts`).
+- **Zwaar lezen naast de cloud** (`src/leesdraad.ts`): vlak na een herstart staat er niets in het geheugen en komt elke vraag van de schijf. Eén zware vraag
+  hield dan iedereen op, tot de reserve het overnam (28-12-2026: 23 seconden). Zulke vragen lopen nu in een eigen draad die alleen kan lezen, twee tegelijk
+  voor mensen en één voor de achtergrond; na twee minuten stopt een vraag met een melding. `test/hoofddraad.test.ts` meet elk scherm.
+- **Eerst warm, dan leiden** (`src/warm.ts`): elke dataserver leest na een start, en daarna elke paar minuten, alle indexen en kleine tabellen een keer door. Bij het
+  bijwerken en bij het teruggeven van de leiding wacht de cloud tot die eerste ronde klaar is, hooguit tien minuten. Valt de leider uit, dan wacht niemand daarop.
 - **Grote bestanden in beurten** (`src/schijfbeurten.ts`): een database terughalen, een volledige back-up maken en ze weer weghalen gaat per 32 MB echt naar de schijf.
   Anders staat er gigabytes klaar in het geheugen, en wacht elke kleine wijziging tot die allemaal weg zijn.
 - **Centraal logboek** (`src/centraallog`, scherm Centraal logboek): elke server, ook de getuige, houdt zijn regels bij in een eigen bestandje naast de database

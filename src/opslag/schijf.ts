@@ -7,6 +7,7 @@ import path from "node:path";
 import { config } from "../config.js";
 import { db } from "../db.js";
 import { staatHier } from "../ingepakt.js";
+import { ernaast } from "../leesdraad.js";
 import { removeUnreferencedFiles } from "../users.js";
 
 export const ONDERDELEN = ["mail", "fotos", "videos", "bestanden", "kluis", "appbackups", "database", "app", "assistent", "import", "tijdelijk", "resten", "oud", "systeem"] as const;
@@ -34,26 +35,26 @@ const opSchijf = (st: fs.Stats) => (st.blocks ?? 0) * 512;
 
 const PER = 2000, adem = () => new Promise<void>((r) => setImmediate(r));
 /**
- * Alles waar de database nog naar verwijst, plus wat nog naar de back-up moet. Met de grootte, voor wat ingepakt kan zijn. In stukjes: in een grote
- * cloud zijn het er honderdduizenden, en als de schijf het druk heeft stond je cloud daar tellen lang van stil.
+ * Alles waar de database nog naar verwijst, plus wat nog naar de back-up moet. Met de grootte, voor wat ingepakt kan zijn. Naast de cloud (leesdraad.ts)
+ * en in stukjes: in een grote cloud zijn het er honderdduizenden, en als de schijf het druk heeft stond je cloud daar tellen lang van stil.
  */
 async function inGebruik() {
   const uit = new Map<string, number>(), video = new Set<string>(), kluis = new Set<string>(), apps = new Set<string>();
   const bij = (p: string | null, n: number | null) => { if (p && (n || !uit.has(p))) uit.set(p, Math.max(uit.get(p) ?? 0, n ?? 0)); };
   // Mail uit de index waar de plek en de grootte in staan: de tabel met berichten zelf lezen (met alle teksten) zou een grote cloud lang stilzetten.
-  const mail = (waar: string) => db.prepare(`SELECT size, raw_path, id FROM messages INDEXED BY messages_inpakken WHERE raw_path IS NOT NULL AND ${waar} LIMIT ${PER}`).raw();
+  const mail = (waar: string) => ernaast(`SELECT size, raw_path, id FROM messages INDEXED BY messages_inpakken WHERE raw_path IS NOT NULL AND ${waar} LIMIT ${PER}`).raw<[number | null, string, number]>();
   const zonder = mail("size IS NULL AND (raw_path, id) > (?, ?) ORDER BY raw_path, id"), met = mail("(size, raw_path, id) > (?, ?, ?) ORDER BY size, raw_path, id");
   for (const [q, begin] of [[zonder, ["", 0]], [met, [-1, "", 0]]] as const) for (let na: readonly unknown[] | null = begin; na;) {
-    const l = q.all(...na) as [number | null, string, number][], laatste = l.at(-1);
+    const l: [number | null, string, number][] = await q.all(...na), laatste = l.at(-1);
     for (const [n, p] of l) bij(p, n);
-    na = laatste && l.length === PER ? laatste.slice(-begin.length) : null; await adem();
+    na = laatste && l.length === PER ? laatste.slice(-begin.length) : null;
   }
   const langs = async (tabel: string, kolommen: string[], zie: (p: string | null, n: number | null) => void) => {
-    const q = db.prepare(`SELECT rowid, ${kolommen.join(", ")} FROM ${tabel} WHERE rowid > ? ORDER BY rowid LIMIT ${PER}`).raw();
+    const q = ernaast(`SELECT rowid, ${kolommen.join(", ")} FROM ${tabel} WHERE rowid > ? ORDER BY rowid LIMIT ${PER}`).raw<[number, string | null, number | null]>();
     for (let na: number | null = 0; na !== null;) {
-      const l = q.all(na) as [number, string | null, number | null][];
+      const l: [number, string | null, number | null][] = await q.all(na);
       for (const [, p, n] of l) zie(p, n);
-      na = l.length === PER ? l.at(-1)![0] : null; await adem();
+      na = l.length === PER ? l.at(-1)![0] : null;
     }
   };
   for (const t of ["attachments", "files", "file_versions"]) await langs(t, ["path", "size"], bij);
@@ -148,7 +149,7 @@ export function oudeDatabases(now = Date.now()): { map: string; bytes: number }[
   let namen: string[]; try { namen = fs.readdirSync(base); } catch { return []; }
   return namen.flatMap((n) => {
     const map = path.join(base, n), st = fs.lstatSync(map);
-    if (!st.isDirectory() || st.mtimeMs > now - OUD_NA) return [];
+    if (!st.isDirectory() || st.mtimeMs > now - OUD_NA || !fs.existsSync(path.join(map, "eigen-cloud.sqlite"))) return []; // zonder database staat er alleen nog een klein uittreksel (cluster/oudedatabase.ts)
     return [{ map, bytes: fs.readdirSync(map).reduce((s, f) => s + opSchijf(fs.lstatSync(path.join(map, f))), 0) }];
   });
 }

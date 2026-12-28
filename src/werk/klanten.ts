@@ -17,6 +17,7 @@ import { mijnPostvakken } from "../postvakken/toegang.js";
 import { childByName, createFolder } from "../bestanden/store.js";
 import { onderdeelAan } from "../gebruik/index.js";
 import { registreerSoort, meld } from "../meldingen/index.js";
+import { ernaast } from "../leesdraad.js";
 import { inEenKeer } from "../momentopname.js";
 import { standVan } from "../stand.js";
 import { hier, meerZaken, openZaak, verhuisKlant, zaakVan, zaken, zetZaak } from "../omgevingen/zaken.js";
@@ -132,31 +133,36 @@ export function mailSql(me: number, adressen: string[]): { sql: string; params: 
 
 /** Per mailadres: hoe vaak en wanneer het laatst, in en uit. Zo lang er geen mail bij komt, rekenen we dit één keer uit. */
 interface Druk { naam: string; in: number; uit: number; laatst: number }
-const geheugen = new Map<number, { stand: string; druk: Map<string, Druk> }>();
+const geheugen = new Map<number, { stand: string; druk: Promise<Map<string, Druk>> }>();
 /** Aan wie een verzonden bericht ging. Dat verandert niet meer, dus elk bericht lezen we hooguit één keer. */
 const verzonden = new Map<number, Map<string, { address: string; name?: string }[]>>();
-export function mailDruk(me: number): Map<string, Druk> {
+export function mailDruk(me: number): Promise<Map<string, Druk>> {
   const stand = standVan(me).mail, g = geheugen.get(me);
   if (g?.stand === stand) return g.druk;
   if (geheugen.size > 200) { geheugen.clear(); verzonden.clear(); }
+  const druk = rekenDruk(me); geheugen.set(me, { stand, druk });
+  druk.catch(() => { if (geheugen.get(me)?.druk === druk) geheugen.delete(me); });
+  return druk;
+}
+/** Naast de cloud (leesdraad.ts): dit gaat over alle mail, en van elk verzonden bericht leest het de rij zelf. */
+async function rekenDruk(me: number): Promise<Map<string, Druk>> {
   const druk = new Map<string, Druk>(), vak = mijnPostvakken(me).join(","), van = Date.now() - 3 * 365 * DAG;
   const geef = (a: string) => { let d = druk.get(a); if (!d) druk.set(a, (d = { naam: "", in: 0, uit: 0, laatst: 0 })); return d; };
-  // Alleen uit de indexen: de berichten zelf lezen zou een grote cloud lang stilzetten. De naam zoekt `naamBij` op als die nodig is.
-  // Tellen doen we zelf: met GROUP BY leest SQLite er toch de berichten bij.
-  for (const [adres, op] of db.prepare(`SELECT lower(from_addr), date FROM messages INDEXED BY messages_van WHERE user_id IN (${vak})
-      AND id NOT IN (SELECT id FROM messages INDEXED BY messages_tellen WHERE user_id IN (${vak}) AND folder IN ('sent','trash','spam','drafts'))`).raw().iterate() as Iterable<[string | null, number]>) {
-    if (adres === null) continue;
-    const d = geef(adres); d.in++; if (op > d.laatst) d.laatst = op;
-  }
-  const was = verzonden.get(me), nu = new Map<string, { address: string; name?: string }[]>(), lees = db.prepare("SELECT to_addrs, cc_addrs FROM messages WHERE id = ?");
-  for (const { id, date } of db.prepare(`SELECT id, date FROM messages INDEXED BY messages_tellen WHERE user_id IN (${vak}) AND folder = 'sent' AND date > ?`).all(van) as { id: number; date: number }[]) {
-    const sleutel = `${id}:${date}`; let aan = was?.get(sleutel);
-    if (!aan) { const r = lees.get(id) as { to_addrs: string | null; cc_addrs: string | null }; aan = [...adressenIn(r.to_addrs), ...adressenIn(r.cc_addrs)].map(({ address, name }) => ({ address, name })); }
+  // Alleen uit de indexen; de naam zoekt `naamBij` op als die nodig is. MATERIALIZED: anders leest SQLite voor het tellen toch elk bericht zelf.
+  for (const [adres, n, laatst] of await ernaast(`WITH x AS MATERIALIZED (SELECT lower(from_addr) AS adres, date FROM messages INDEXED BY messages_van WHERE user_id IN (${vak})
+      AND id NOT IN (SELECT id FROM messages INDEXED BY messages_tellen WHERE user_id IN (${vak}) AND folder IN ('sent','trash','spam','drafts')))
+    SELECT adres, COUNT(*), MAX(date) FROM x WHERE adres IS NOT NULL GROUP BY adres`).raw<[string, number, number]>().all()) Object.assign(geef(adres), { in: n, laatst });
+  const was = verzonden.get(me), nu = new Map<string, { address: string; name?: string }[]>();
+  const lijst = await ernaast(`SELECT id, date FROM messages INDEXED BY messages_tellen WHERE user_id IN (${vak}) AND folder = 'sent' AND date > ?`).raw<[number, number]>().all(van);
+  const nieuw = lijst.filter(([id, op]) => !was?.has(`${id}:${op}`)).map(([id]) => id);
+  const gelezen = new Map(nieuw.length ? (await ernaast("SELECT id, to_addrs, cc_addrs FROM messages WHERE id IN (SELECT value FROM json_each(?))").raw<[number, string | null, string | null]>().all(JSON.stringify(nieuw)))
+    .map(([id, aan, cc]) => [id, [...adressenIn(aan), ...adressenIn(cc)].map(({ address, name }) => ({ address, name }))] as const) : []);
+  for (const [id, op] of lijst) {
+    const sleutel = `${id}:${op}`, aan = was?.get(sleutel) ?? gelezen.get(id); if (!aan) continue; // net weggegooid
     nu.set(sleutel, aan);
-    for (const a of aan) { const d = geef(a.address.toLowerCase()); d.naam ||= a.name ?? ""; d.uit++; d.laatst = Math.max(d.laatst, date); }
+    for (const a of aan) { const d = geef(a.address.toLowerCase()); d.naam ||= a.name ?? ""; d.uit++; d.laatst = Math.max(d.laatst, op); }
   }
   verzonden.set(me, nu);
-  geheugen.set(me, { stand, druk });
   return druk;
 }
 /** Zoals iemand zichzelf noemde in zijn laatste berichten. */
@@ -188,12 +194,12 @@ export function klantAfspraken(me: number, klanten: KlantRij[], van: number, tot
 // ───────── Laatste contact ─────────
 
 /** Wanneer sprak je elke klant voor het laatst: mail, een afspraak die geweest is, of een contactmoment. */
-export function laatsteContact(me: number, klanten: KlantRij[], nu = Date.now()): Map<string, number> {
+export async function laatsteContact(me: number, klanten: KlantRij[], nu = Date.now()): Promise<Map<string, number>> {
   const uit = new Map<string, number>(), zet = (id: string, op: number) => { if (op <= nu && op > (uit.get(id) ?? 0)) uit.set(id, op); };
   for (const r of db.prepare("SELECT klant_id, MAX(moment) AS op FROM klant_contact WHERE user_id = ? AND moment <= ? GROUP BY klant_id").all(me, nu) as { klant_id: string; op: number }[]) zet(r.klant_id, r.op);
   const heel = new Map<string, string[]>(), domein = new Map<string, string[]>();
   for (const k of klanten) for (const a of adressenVan(k)) { const m = a.startsWith("@") ? domein : heel, s = a.replace(/^@/, ""); m.set(s, [...(m.get(s) ?? []), k.id]); }
-  if (heel.size || domein.size) for (const [adres, d] of mailDruk(me)) for (const id of [...(heel.get(adres) ?? []), ...(domein.get(domeinVan(adres)) ?? [])]) zet(id, d.laatst);
+  if (heel.size || domein.size) for (const [adres, d] of await mailDruk(me)) for (const id of [...(heel.get(adres) ?? []), ...(domein.get(domeinVan(adres)) ?? [])]) zet(id, d.laatst);
   for (const a of klantAfspraken(me, klanten, nu - 400 * DAG, nu)) zet(a.klant!, a.begin);
   return uit;
 }
@@ -202,13 +208,13 @@ registreerSoort({ id: "werk.contact", onderdeel: "werk", naam: "Lang geen contac
   doen: ["Bel of mail je klant en schrijf het op bij de klant. Dan begint het tellen opnieuw.", "Komt dit te vaak? Kies bij de klant een langere tijd."], knop: "Naar de klant" });
 /** Eén keer per dag per persoon; dezelfde stilte geeft nooit een tweede melding. */
 const gekeken = new Map<number, number>();
-export function contactRonde(nu = Date.now()) {
+export async function contactRonde(nu = Date.now()) {
   if (!runtime.isLeader() || blocked() || !onderdeelAan("werk")) return;
   for (const { id: me } of listUsers().filter((u) => u.status === "active")) {
     if ((gekeken.get(me) ?? 0) > nu - 6 * 36e5) continue;
     gekeken.set(me, nu); if (!onderdeelAan("werk", me)) continue;
     const klanten = alleKlanten(me).filter((k) => k.contact_dagen && k.status !== "archief"); if (!klanten.length) continue;
-    const laatst = laatsteContact(me, klanten, nu), taal = taalVoor(me);
+    const laatst = await laatsteContact(me, klanten, nu), taal = taalVoor(me); if (!runtime.isLeader()) return;
     for (const k of klanten) {
       const op = laatst.get(k.id) ?? k.gemaakt, dagen = Math.floor((nu - op) / DAG);
       if (dagen >= k.contact_dagen!) meld(me, "werk.contact", { titel: k.naam, tekst: vertaalBericht(taal, `Al ${dagen} dagen geen contact.`, { los: true }), vertaald: true, link: `werk/klant/${k.id}`, sleutel: `contact:${k.id}:${op}` }, nu);
@@ -230,9 +236,9 @@ export const projectView = (p: ProjectRij) => ({ team: db.prepare("SELECT COUNT(
 
 interface Moment { soort: "mail" | "agenda" | "contact" | "taak" | "notitie"; id: number | string; op: number; titel: string; tekst?: string; uit?: boolean; hoe?: string; heleDag?: boolean }
 /** Alles van één klant op volgorde, het nieuwste eerst. `voor` = verder terug dan dit moment. */
-function tijdlijn(me: number, k: KlantRij, voor: number, aantal: number): Moment[] {
+async function tijdlijn(me: number, k: KlantRij, voor: number, aantal: number): Promise<Moment[]> {
   const m = mailSql(me, adressenVan(k)), uit: Moment[] = [];
-  if (m) for (const r of db.prepare(`SELECT id, subject, snippet, date, folder FROM messages WHERE id IN (SELECT id FROM messages INDEXED BY messages_tellen WHERE ${m.sql} AND date < ? ORDER BY date DESC LIMIT ?) ORDER BY date DESC`).all(...m.params, voor, aantal) as any[])
+  if (m) for (const r of await ernaast(`SELECT id, subject, snippet, date, folder FROM messages WHERE id IN (SELECT id FROM messages INDEXED BY messages_tellen WHERE ${m.sql} AND date < ? ORDER BY date DESC LIMIT ?) ORDER BY date DESC`).all(...m.params, voor, aantal) as any[])
     uit.push({ soort: "mail", id: r.id, op: r.date, titel: r.subject || "", tekst: r.snippet ?? "", uit: r.folder === "sent" });
   for (const r of db.prepare("SELECT * FROM klant_contact WHERE klant_id = ? AND moment < ? ORDER BY moment DESC LIMIT ?").all(k.id, voor, aantal) as any[]) uit.push({ soort: "contact", id: r.id, op: r.moment, titel: "", hoe: r.soort, tekst: r.tekst });
   // Verder dan twee jaar terug kijken we alleen in mail en contactmomenten; een lange reeks afspraken uitrekenen kost tijd.
@@ -244,17 +250,18 @@ function tijdlijn(me: number, k: KlantRij, voor: number, aantal: number): Moment
 }
 
 /** Mensen met wie je heen en weer mailt en die nog geen klant zijn; die van een bedrijf samen onder hun domein. */
-export function voorstellen(me: number, aantal = 12) {
+export async function voorstellen(me: number, aantal = 12) {
   const klanten = alleKlanten(me), eigen = new Set(listUsers().map((u) => domeinVan(u.address))), sinds = Date.now() - 365 * DAG;
   const kaarten = new Map((db.prepare("SELECT vcard FROM contacts WHERE user_id = ?").pluck().all(me) as string[]).flatMap((v) => { const d = detailsVan(v); return d.emails.map((e): [string, string] => [e.waarde.toLowerCase(), d.bedrijf]); }));
   const groep = new Map<string, { naam: string; adressen: string[]; bericht: number; laatst: number }>();
-  for (const [adres, d] of mailDruk(me)) {
+  const druk = await mailDruk(me);
+  for (const [adres, d] of druk) {
     if (!d.in || !d.uit || d.laatst < sinds || !adres.includes("@") || eigen.has(domeinVan(adres)) || /^(no-?reply|noreply|info-noreply|mailer-daemon|notifications?)@/.test(adres) || klantBij(klanten, adres)) continue;
     const dom = domeinVan(adres), samen = !VOOR_IEDEREEN.has(dom), sleutel = samen ? `@${dom}` : adres, g = groep.get(sleutel);
     const naam = kaarten.get(adres) || (samen ? dom.split(".").at(-2)!.replace(/^./, (c) => c.toUpperCase()) : "");
     if (g) { g.bericht += d.in + d.uit; g.laatst = Math.max(g.laatst, d.laatst); } else groep.set(sleutel, { naam, adressen: [sleutel], bericht: d.in + d.uit, laatst: d.laatst });
   }
-  return [...groep.values()].sort((a, b) => b.bericht - a.bericht).slice(0, aantal).map((g) => ({ ...g, naam: g.naam || naamBij(me, g.adressen[0]) || mailDruk(me).get(g.adressen[0])?.naam || g.adressen[0] }));
+  return [...groep.values()].sort((a, b) => b.bericht - a.bericht).slice(0, aantal).map((g) => ({ ...g, naam: g.naam || naamBij(me, g.adressen[0]) || druk.get(g.adressen[0])?.naam || g.adressen[0] }));
 }
 
 const orNull = (type: string, rest: object) => ({ type: [type, "null"], ...rest });
@@ -277,17 +284,17 @@ export function klantRoutes(app: FastifyInstance) {
   const van = (req: FastifyRequest) => klantVan(uid(req), (req.params as { id: string }).id);
 
   app.get("/api/klanten", async (req) => {
-    const me = uid(req), rijen = alleKlanten(me), laatst = laatsteContact(me, rijen), open = openMinuten(me);
+    const me = uid(req), rijen = alleKlanten(me), laatst = await laatsteContact(me, rijen), open = openMinuten(me);
     const l = meerZaken(me), mijn = new Set(rijen.map((k) => k.id));
     return { ...(l.length ? { bedrijven: l.map(({ id, naam, kleur }) => ({ id, naam, kleur })), bedrijf: openZaak(me)?.id ?? null } : {}), items: inEenKeer(() => rijen.map((k) => ({ ...klantView(k), laatst: laatst.get(k.id) ?? null, openMinuten: open.get(k.id) ?? 0 }))),
       projecten: (db.prepare("SELECT * FROM klant_projecten WHERE user_id = ? AND klaar IS NULL ORDER BY naam COLLATE NOCASE").all(me) as ProjectRij[]).filter((p) => mijn.has(p.klant_id)).map((p) => ({ id: p.id, klant: p.klant_id, naam: p.naam })) };
   });
-  app.get("/api/klant-voorstellen", async (req) => ({ items: voorstellen(uid(req)) }));
+  app.get("/api/klant-voorstellen", async (req) => ({ items: await voorstellen(uid(req)) }));
   /** Welke klant hoort er bij dit mailadres? Voor de knop bij een bericht. */
   app.get<{ Querystring: { adres: string } }>("/api/klant-bij", { schema: { querystring: object({ adres: tekst(320) }, ["adres"]) } }, async (req) => {
     const me = uid(req), adres = req.query.adres.trim().toLowerCase(), k = klantBij(alleKlanten(me), adres); if (k) return { klant: { id: k.id, naam: k.naam }, nieuw: null };
     // Alleen iemand met wie je heen en weer mailt, is misschien een klant.
-    const v = voorstellen(me, 500).find((x) => x.adressen.some((a) => (a.startsWith("@") ? adres.endsWith(a) : a === adres))); return { klant: null, nieuw: v ? { naam: v.naam, adressen: v.adressen } : null };
+    const v = (await voorstellen(me, 500)).find((x) => x.adressen.some((a) => (a.startsWith("@") ? adres.endsWith(a) : a === adres))); return { klant: null, nieuw: v ? { naam: v.naam, adressen: v.adressen } : null };
   });
 
   const bewaar = (me: number, b: KlantBody, oud?: KlantRij) => {
@@ -332,12 +339,12 @@ export function klantRoutes(app: FastifyInstance) {
     const map = k.map_id === null ? undefined : getFile(k.map_id), uren = db.prepare("SELECT COALESCE(SUM(minuten),0) FROM uren WHERE klant_id = ? AND dag LIKE ?").pluck();
     return {
       ...klantView(k), map: map && !map.deleted_at && map.user_id === me ? { id: map.id, bestanden: db.prepare("SELECT COUNT(*) FROM files WHERE parent_id = ? AND deleted_at IS NULL").pluck().get(map.id) } : null,
-      laatst: laatsteContact(me, [k], nu).get(k.id) ?? null, mails: m ? db.prepare(`SELECT COUNT(*) FROM messages INDEXED BY messages_tellen WHERE ${m.sql}`).pluck().get(...m.params) : 0,
+      laatst: (await laatsteContact(me, [k], nu)).get(k.id) ?? null, mails: m ? await ernaast(`SELECT COUNT(*) FROM messages INDEXED BY messages_tellen WHERE ${m.sql}`).pluck<number>().get(...m.params) : 0,
       straks: klantAfspraken(me, [k], nu, nu + 90 * DAG).slice(0, 5), taken, projecten: (db.prepare("SELECT * FROM klant_projecten WHERE klant_id = ? ORDER BY klaar IS NOT NULL, naam COLLATE NOCASE").all(k.id) as ProjectRij[]).map(projectView),
-      uren: { maand: uren.get(k.id, `${maand}%`), jaar: uren.get(k.id, `${maand.slice(0, 4)}%`), open: openMinuten(me).get(k.id) ?? 0 }, tijdlijn: tijdlijn(me, k, Number.MAX_SAFE_INTEGER, 20),
+      uren: { maand: uren.get(k.id, `${maand}%`), jaar: uren.get(k.id, `${maand.slice(0, 4)}%`), open: openMinuten(me).get(k.id) ?? 0 }, tijdlijn: await tijdlijn(me, k, Number.MAX_SAFE_INTEGER, 20),
     };
   });
-  app.get<Id & { Querystring: { voor: number; aantal?: number } }>("/api/klanten/:id/tijdlijn", { schema: { querystring: object({ voor: integer(0), aantal: integer(1, 100) }, ["voor"]) } }, async (req) => ({ items: tijdlijn(uid(req), van(req), req.query.voor, req.query.aantal ?? 20) }));
+  app.get<Id & { Querystring: { voor: number; aantal?: number } }>("/api/klanten/:id/tijdlijn", { schema: { querystring: object({ voor: integer(0), aantal: integer(1, 100) }, ["voor"]) } }, async (req) => ({ items: await tijdlijn(uid(req), van(req), req.query.voor, req.query.aantal ?? 20) }));
 
   app.post<Id>("/api/klanten/:id/map", async (req) => ({ id: mapVanKlant(uid(req), van(req)) }));
 

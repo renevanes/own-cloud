@@ -71,12 +71,12 @@ test("weeknummers rond de jaarwisseling", async () => {
 });
 
 test("de assistent onthoudt wat je vraagt, alleen voor jou, en geen wachtwoorden", async () => {
-  const zet = (onthoud: string[], token = lid) => call("PUT", "/api/assistent/mijn", { onthoud }, token), systeem = (wie: number) => opstellen(wie, { vraag: "Wat eten we?" }, 3600).berichten[0].content;
+  const zet = (onthoud: string[], token = lid) => call("PUT", "/api/assistent/mijn", { onthoud }, token), systeem = async (wie: number) => (await opstellen(wie, { vraag: "Wat eten we?" }, 3600)).berichten[0].content;
   assert.deepEqual(ok(await zet(["Ik eet  geen vlees ", "Ik eet geen vlees", ""])).onthoud, ["Ik eet geen vlees"]);
-  assert.match(systeem(lidId), /- Ik eet geen vlees/); assert.doesNotMatch(systeem(1), /vlees/);
-  ok(await call("PUT", "/api/assistent/mijn", { lengte: "kort" }, lid)); assert.match(systeem(lidId), /vlees/, "een andere keuze laat het staan");
+  assert.match(await systeem(lidId), /- Ik eet geen vlees/); assert.doesNotMatch(await systeem(1), /vlees/);
+  ok(await call("PUT", "/api/assistent/mijn", { lengte: "kort" }, lid)); assert.match(await systeem(lidId), /vlees/, "een andere keuze laat het staan");
   for (const x of ["Mijn wachtwoord is hond", "Mijn pincode is 1234", "Mijn rekening is NL91 ABNA 0417 1643 00"]) assert.match(ok(await zet([x]), 400).error, /Kluis/);
   ok(await zet(Array.from({ length: 40 }, (_, i) => `${i} ${"x".repeat(150)}`)));
-  assert.match(systeem(lidId), /- 39 x/); assert.doesNotMatch(systeem(lidId), /- 0 x/, "het nieuwste gaat voor");
-  ok(await zet([])); assert.doesNotMatch(systeem(lidId), /vlees/); deleteUserData(lidId);
+  assert.match(await systeem(lidId), /- 39 x/); assert.doesNotMatch(await systeem(lidId), /- 0 x/, "het nieuwste gaat voor");
+  ok(await zet([])); assert.doesNotMatch(await systeem(lidId), /vlees/); deleteUserData(lidId);
 });

@@ -12,7 +12,7 @@ import { place } from "./places.js";
 import type { RaftStatus } from "./raft.js";
 import type { ClusterService, NodeRow } from "./service.js";
 import { rpc } from "./transport.js";
-import { HOOFD, nodeInfos } from "./updates.js";
+import { HOOFD, nodeInfos, nogKoud } from "./updates.js";
 import { VERSION } from "../version.js";
 
 const MIN = 60_000, ETMAAL = 24 * 60 * MIN;
@@ -88,6 +88,7 @@ export async function terugRonde(svc: ClusterService, nu = Date.now()) {
   if (nu - stand.sinds < wacht * factor) return;
   // Niet midden in een update of verhuizing. Een back-uptest duurt uren en gaat bij de nieuwe leider verder waar hij was.
   if (svc.db!.prepare("SELECT 1 FROM cluster_jobs WHERE status IN ('pending','running') AND type NOT IN ('drill','snapshot')").get()) return;
+  if (await nogKoud(svc, thuis) || !svc.raft.isLeader()) return;
   stand.sinds = null; // mislukt het, dan begint het wachten opnieuw
   svc.event(KIND, `${place(thuis)} is weer stabiel en neemt de leiding terug`);
   if (!(await svc.raft.transferTo(thuis.id).catch(() => false)) && svc.raft.isLeader()) svc.event("leader", `${place(thuis)} kon de leiding niet overnemen; later opnieuw`, "warn");

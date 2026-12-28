@@ -35,7 +35,7 @@ export function replicatedTables(db: DB): TableInfo[] {
   return names.map((name) => tableInfo(db, name));
 }
 
-function tableInfo(db: DB, name: string): TableInfo {
+export function tableInfo(db: DB, name: string): TableInfo {
   let cache = infoCache.get(db);
   if (!cache) infoCache.set(db, (cache = new Map()));
   let t = cache.get(name);

@@ -60,7 +60,7 @@ test("zoeken bij Notities, in de zoekbalk en voor de assistent", async () => {
   const g = (await ok("GET", "/api/zoeken?q=cadeau%20kopen")).groepen.find((x: { soort: string }) => x.soort === "notities");
   assert.equal(g.totaal, 2); assert.deepEqual(ids(g), [beide, feest]);
   const blad = await ok("GET", "/api/zoeken?q=cadeau%20kopen&soort=notities&aantal=1&vanaf=1"); assert.deepEqual(ids(blad.groepen[0]), [feest]);
-  const v = verzamel(1, "Wat kan ik cadeau geven?", { tz: "Europe/Amsterdam", ruimte: 4000, soorten: ["notities"], nu: Date.now(), over: await notitiesOver(1, "Wat kan ik cadeau geven?") } as never);
+  const v = await verzamel(1, "Wat kan ik cadeau geven?", { tz: "Europe/Amsterdam", ruimte: 4000, soorten: ["notities"], nu: Date.now(), over: await notitiesOver(1, "Wat kan ik cadeau geven?") } as never);
   assert.match(v.tekst, /boek over schepen/);
   assert.deepEqual(ids(await ok("GET", "/api/notities?q=ruimtevaart")), [], "niets lijkt erop");
 });

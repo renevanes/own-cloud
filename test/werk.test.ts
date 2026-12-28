@@ -139,8 +139,8 @@ test("een klantmap in Bestanden, en zoeken vindt de klant", async () => {
 test("lang geen contact geeft één stille melding", async () => {
   const k = await klant({ contactDagen: 30 }), nu = Date.now(); await mail("jan@jansen.test", "Oud", nu - 45 * DAG); db.prepare("UPDATE messages SET date = ?").run(nu - 45 * DAG);
   const n = () => db.prepare("SELECT COUNT(*) FROM meldingen WHERE soort = 'werk.contact'").pluck().get();
-  vergeetRonde(); contactRonde(nu); assert.equal(n(), 1); vergeetRonde(); contactRonde(nu + DAG); assert.equal(n(), 1);
-  await doe("POST", `/api/klanten/${k.id}/contact`, { soort: "bellen" }); vergeetRonde(); contactRonde(nu + 2 * DAG); assert.equal(n(), 1);
+  vergeetRonde(); await contactRonde(nu); assert.equal(n(), 1); vergeetRonde(); await contactRonde(nu + DAG); assert.equal(n(), 1);
+  await doe("POST", `/api/klanten/${k.id}/contact`, { soort: "bellen" }); vergeetRonde(); await contactRonde(nu + 2 * DAG); assert.equal(n(), 1);
 });
 
 test("staat het onderdeel uit, dan is er niets van te zien en blijft alles bewaard", async () => {
@@ -148,7 +148,7 @@ test("staat het onderdeel uit, dan is er niets van te zien en blijft alles bewaa
   await doe("PUT", "/api/gebruik", { onderdelen: { werk: false } });
   assert.equal((await call("GET", "/api/klanten")).statusCode, 404); assert.equal((await call("GET", "/api/uren")).statusCode, 404);
   assert.doesNotMatch(JSON.stringify(await doe("GET", "/api/zoeken?q=bakkerij")), /werk\/klant/); assert.doesNotMatch(JSON.stringify(await doe("GET", "/api/zoeken?q=urenregistratie")), /#werk/);
-  vergeetRonde(); contactRonde(Date.now() + 9 * DAG); assert.equal(db.prepare("SELECT COUNT(*) FROM meldingen").pluck().get(), 0);
+  vergeetRonde(); await contactRonde(Date.now() + 9 * DAG); assert.equal(db.prepare("SELECT COUNT(*) FROM meldingen").pluck().get(), 0);
   await doe("PUT", "/api/gebruik", { onderdelen: { werk: true } });
   assert.equal((await doe("GET", "/api/klanten")).items[0].id, k.id); assert.match(JSON.stringify(await doe("GET", "/api/zoeken?q=urenregistratie")), /#werk/);
 });

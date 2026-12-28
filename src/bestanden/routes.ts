@@ -2,6 +2,7 @@ import fs from "node:fs";
 import path from "node:path";
 import type { FastifyInstance, FastifyRequest } from "fastify";
 import { db } from "../db.js";
+import { ernaast } from "../leesdraad.js";
 import { requireAuth, uid } from "../auth.js";
 import { integer, object, string } from "../apiContract.js";
 import { getUser } from "../users.js";
@@ -79,8 +80,8 @@ export function bestandenRoutes(app: FastifyInstance) {
     if (q.mappen) where.push("is_folder = 1");
     // Wat in een map zit, hoort waar de map hoort.
     if (parent === null || term) where.push(inOmgevingSql(uid(req), q.omgeving, "bestand", term || q.prullenbak ? BOVENSTE : "files.id", "files.user_id"));
-    const sql = `FROM files WHERE ${where.join(" AND ")}`;
-    const rows = db.prepare(`SELECT *${parent === null && !term ? metOmgeving(uid(req), "bestand", "files.id", "files.user_id") : ""} ${sql} ORDER BY ${q.prullenbak ? "deleted_at DESC, id DESC" : `${q.tussen ? "" : "is_folder DESC, "}${SORT[q.sorteer ?? "naam"]}`} LIMIT ? OFFSET ?`).all(...params, q.aantal ?? 100, q.vanaf ?? 0) as (FileRow & { omgeving?: number })[];
+    const sql = `FROM files WHERE ${where.join(" AND ")}`, lees = (s: string) => (term ? ernaast(s) : db.prepare(s)); // zoeken leest ook de tekst van scans: naast de cloud
+    const rows = await lees(`SELECT *${parent === null && !term ? metOmgeving(uid(req), "bestand", "files.id", "files.user_id") : ""} ${sql} ORDER BY ${q.prullenbak ? "deleted_at DESC, id DESC" : `${q.tussen ? "" : "is_folder DESC, "}${SORT[q.sorteer ?? "naam"]}`} LIMIT ? OFFSET ?`).all(...params, q.aantal ?? 100, q.vanaf ?? 0) as (FileRow & { omgeving?: number })[];
     const paden = new Map<number | null, string>(), pad = (id: number | null) => { let p = paden.get(id); if (p === undefined) paden.set(id, (p = pathOf(db, id).map((x) => x.name).join(" / "))); return p; };
     const trail = term || q.prullenbak ? [] : pathOf(db, parent);
     return {
@@ -89,7 +90,7 @@ export function bestandenRoutes(app: FastifyInstance) {
       ...(there?.owner && kluismapVan(me, parent) ? { kluismap: kluismapVan(me, parent) } : {}),
       ...(parent === null && !q.prullenbak && !q.mappen && kluisgedrag.van(me).erbij === "ja" && heeftKluis(me) ? { kluis: { wacht: term ? 0 : wachtend(me, kijktMee) } } : {}),
       gedeeld: sharedWith(uid(req), "accepted").length + sharedWith(uid(req), "invited").length + clouds.mappen(uid(req)),
-      totaal: db.prepare(`SELECT COUNT(*) ${sql}`).pluck().get(...params) as number, bewaarDagen: bewaarDagen(me),
+      totaal: await lees(`SELECT COUNT(*) ${sql}`).pluck().get(...params) as number, bewaarDagen: bewaarDagen(me),
       items: inEenKeer(() => rows.map((f) => ({ ...show(req, f), ...(f.omgeving ? { omgeving: f.omgeving } : {}), ...(term ? { in: pad(f.parent_id) } : {}) }))),
     };
   });
