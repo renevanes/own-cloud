@@ -161,6 +161,7 @@ en `kern/OVERSTAPPEN.md`.
   omvallen (CLUSTER.md, "Storingen").
 - **Grote clouds.** Eén trage vraag houdt iedereen op. Nieuw scherm of vaste ronde: `npx tsx scripts/proef-schermen.ts` opent alles met 60.000 mails en
   noemt wat te lang duurt. Hoe snel het op een telefoon voelt (openen, tikken, bladeren): `npx tsx scripts/proef-browser.ts`. Lange lijsten in stukjes (`langs` in `src/davLijst.ts`), nooit een vraag per rij. Ook een vraag die uit een index leest duurt tellen als de schijf het druk heeft: tel dus nooit een hele map om er een paar te vinden, maar maak een index met alleen die paar (`messages_ongelezen`).
+  Leest een vraag meer dan een index of een kleine tabel (zoeken in tekst, tellen over mail, alles van een klant), dan gaat hij via `ernaast(…)` (`src/leesdraad.ts`): dan loopt de cloud door, ook met een koude schijf. `test/hoofddraad.test.ts` opent elk scherm en faalt als er één te veel leest.
 - **De Dienst met honderden klanten**: vraag niets per klant aan een aanbieder in een vaste ronde, en laat vast werk los lopen (`losseRonden`). Mail van de Dienst zelf gaat via `src/broker/post.ts`. Nameten: `scripts/proef-klanten.ts`
   (BROKER.md, "Grenzen bij aanbieders").
 - **Storingen klein houden.** Een bestand door een bewerking heen: `door(a, b)` (`src/stroom.ts`), nooit `a.pipe(b)`. Een bestand van honderden MB's schrijven: `inBeurten(file)` in de `pipeline`, en weghalen met `rustigWeg` (`src/schijfbeurten.ts`). Een vraag aan iets van buiten heeft altijd een

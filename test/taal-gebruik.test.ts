@@ -41,8 +41,8 @@ test("dagoverzicht en proefmelding: onze woorden vertaald, eigen titels niet", a
   assert.equal(m.titel, "Test: New mail"); assert.equal(m.naam, "New mail");
 });
 
-test("de assistent: een Engelse vraag vindt de goede dag, en alles eromheen is Engels", () => {
-  const v = opstellen(1, { vraag: "What is on my calendar tomorrow?", tz }, 3600, NU, "en"), laatste = v.berichten.at(-1)!.content;
+test("de assistent: een Engelse vraag vindt de goede dag, en alles eromheen is Engels", async () => {
+  const v = await opstellen(1, { vraag: "What is on my calendar tomorrow?", tz }, 3600, NU, "en"), laatste = v.berichten.at(-1)!.content;
   assert.match(laatste, /Tandarts/); assert.match(laatste, /tomorrow, Thursday,? 24 December/); assert.match(laatste, /Question: What is on my calendar tomorrow\?$/);
   assert.match(v.berichten[0].content, /You answer in English/i);
   assert.doesNotMatch(v.berichten.map((b) => b.content).join("\n"), /\b(vandaag|afspraak|Gegevens|Je bent)\b/);

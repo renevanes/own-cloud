@@ -20,6 +20,7 @@ import { isContact, mailgedrag, naAntwoord } from "./gedrag.js";
 import { wegwerpVan } from "./wegwerp.js";
 import { hasOthers } from "./adressen.js";
 import { labelsOf } from "./labels.js";
+import { ernaast } from "../leesdraad.js";
 import { IN_BIJLAGE } from "../documenttekst.js";
 import { zoekfilter } from "./zoekfilter.js";
 import { GEEN_BEELD, metBeelden } from "./beelden.js";
@@ -57,7 +58,7 @@ function tellingOf(me: number, alleen?: string) {
 interface ListQuery { folder?: string; q?: string; label?: string; starred?: string; before?: string; beforeId?: string; limit?: string; postvak?: string; team?: Keuze }
 interface ListRow { id: number; date: number; returned: number; snoozed_until: number }
 /** Eén bladzijde uit één postvak; `top` is teruggekomen mail, die altijd bovenaan de inbox staat. */
-function messagesOf(vak: Hier, query: ListQuery, limit: number, ik: number): { top: ListRow[]; rest: ListRow[] } {
+async function messagesOf(vak: Hier, query: ListQuery, limit: number, ik: number): Promise<{ top: ListRow[]; rest: ListRow[] }> {
   const { folder, q, label, starred, before } = query, me = vak.postvak, hier = hierSql(vak);
   if (folder === "snoozed" && !q) return { top: [], rest: db.prepare(`SELECT ${LIST_COLS} FROM messages WHERE user_id = ? AND folder = 'archive' AND ${SNOOZED_SQL} AND ${hier} ORDER BY snoozed_until, id LIMIT ?`).all(me, limit) as ListRow[] };
   const where: string[] = ["user_id = ?", ...(vak.los ? [hier] : [])];
@@ -83,6 +84,8 @@ function messagesOf(vak: Hier, query: ListQuery, limit: number, ik: number): { t
   if (before) { where.push("(date < ? OR (date = ? AND id < ?))"); params.push(Number(before), Number(before), Number(query.beforeId ?? 0)); }
   // Eerst alleen kiezen welke berichten: dat kan uit een index. Anders leest sorteren op datum van elk bericht de hele rij.
   const sql = `SELECT ${LIST_COLS} FROM messages WHERE id IN (SELECT id FROM messages WHERE ${where.join(" AND ")} ORDER BY date DESC, id DESC LIMIT ?) ORDER BY date DESC, id DESC`;
+  // Zoeken kan alle mail langsgaan (van:jan, onderwerp:factuur); dat gebeurt naast de cloud. Een map openen leest alleen deze bladzijde.
+  if (q || !(folder || label || starred)) return { top: [], rest: await ernaast<ListRow>(sql).all(...params, limit) };
   if (!top.length || before) return { top: [], rest: db.prepare(sql).all(...params, limit) as ListRow[] };
   const first = db.prepare(`SELECT ${LIST_COLS} FROM messages WHERE id IN (${top.join(",")}) ORDER BY returned DESC, id DESC`).all() as ListRow[];
   return { top: first, rest: db.prepare(sql).all(...params, limit - top.length) as ListRow[] };
@@ -116,7 +119,7 @@ export function mailRoutes(app: FastifyInstance) {
     noteerLezen(uid(req), persoon(req));
     const boxes = boxesOf(req), limit = Math.min(Number(req.query.limit ?? 50), 200), later = req.query.folder === "snoozed" && !req.query.q;
     // Per postvak apart vragen (dat gaat via de index) en dan samenvoegen: snel genoeg, ook met grote archieven.
-    const found = boxes.map((box) => messagesOf(box, req.query, limit, persoon(req)));
+    const found = await Promise.all(boxes.map((box) => messagesOf(box, req.query, limit, persoon(req))));
     const uit = (rijen: ListRow[]) => metPlek(metTeam(rijen as (ListRow & { postvak: number; thread_key: string })[], persoon(req)), persoon(req));
     if (boxes.length === 1) return uit([...found[0].top, ...found[0].rest]);
     const top = found.flatMap((f) => f.top).sort((a, b) => b.returned - a.returned || b.id - a.id);

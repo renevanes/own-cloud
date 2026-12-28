@@ -9,6 +9,7 @@ import type { FastifyInstance } from "fastify";
 import { list, object, string } from "../apiContract.js";
 import { requireAuth, uid } from "../auth.js";
 import { db, getSetting, setSetting } from "../db.js";
+import { ernaast } from "../leesdraad.js";
 import { rulesOf, type Condition, type Rule } from "./regels.js";
 
 type Zin = Pick<Rule, "conditions" | "folder" | "label" | "read" | "star">;
@@ -40,10 +41,10 @@ const DAGEN = 60, GENOEG = 5, sleutel = (me: number) => `regelvoorstel:${me}`;
 const geweigerd = (me: number) => { try { return JSON.parse(getSetting(sleutel(me)) ?? "[]") as string[]; } catch { return []; } };
 export interface Voorstel { adres: string; naam: string; aantal: number; folder: "archive" | "trash" | null; label: string | null }
 /** Hooguit drie. Wie je zelf wel eens mailt telt niet mee voor de prullenbak, en wat een regel al regelt ook niet. */
-export function voorstellen(me: number, nu = Date.now()): Voorstel[] {
+export async function voorstellen(me: number, nu = Date.now()): Promise<Voorstel[]> {
   const nee = new Set(geweigerd(me)), regels = rulesOf(me).flatMap((r) => r.conditions.filter((c) => c.field === "from").map((c) => c.pattern.toLowerCase())), uit: Voorstel[] = [];
   const per = new Map<string, { naam: string; rijen: { folder: string; labels: string[] }[] }>();
-  for (const m of db.prepare("SELECT LOWER(from_addr) AS adres, from_name AS naam, folder, labels FROM messages WHERE user_id = ? AND date > ? AND folder IN ('inbox','archive','trash') AND from_addr IS NOT NULL ORDER BY date DESC LIMIT 5000").iterate(me, nu - DAGEN * 864e5) as IterableIterator<{ adres: string; naam: string | null; folder: string; labels: string }>) {
+  for (const m of await ernaast<{ adres: string; naam: string | null; folder: string; labels: string }>("SELECT LOWER(from_addr) AS adres, from_name AS naam, folder, labels FROM messages WHERE user_id = ? AND date > ? AND folder IN ('inbox','archive','trash') AND from_addr IS NOT NULL ORDER BY date DESC LIMIT 5000").all(me, nu - DAGEN * 864e5)) {
     const p = per.get(m.adres) ?? { naam: m.naam || m.adres, rijen: [] }; p.rijen.push({ folder: m.folder, labels: JSON.parse(m.labels || "[]") as string[] }); per.set(m.adres, p);
   }
   for (const [adres, { naam, rijen }] of [...per].sort((a, b) => b[1].rijen.length - a[1].rijen.length)) {

@@ -7,20 +7,15 @@
  * Vraagt vanzelf elk adres op dat geen nummer nodig heeft, dus een nieuw scherm doet mee zonder iets te doen. Eindigt met een fout als iets
  * over de grens gaat. Wat er in staat: test/helpers/grote-cloud.ts. Hoe snel het voelt in de browser: scripts/proef-browser.ts.
  */
-import dc from "node:diagnostics_channel";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import perf from "node:perf_hooks";
 
-const [mails = 60_000, grens = 250, achtergrond = 30] = process.argv.slice(2, 5).map(Number), alleen = process.argv[5] ?? "", DAG = 864e5, nu = Date.now();
+const [mails = 60_000, grens = 250, achtergrond = 30] = process.argv.slice(2, 5).map(Number), alleen = process.argv[5] ?? "", nu = Date.now();
 const tmp = fs.mkdtempSync(path.join(os.tmpdir(), "proef-schermen-"));
 Object.assign(process.env, { DATA_DIR: path.join(tmp, "data"), MAIL_DOMAINS: "groot.test", MAIL_FROM: "rene@groot.test" });
-type Adres = { url: string; vraag: Record<string, unknown> };
-const adressen: Adres[] = [];
-dc.subscribe("fastify.initialization", (m) => (m as { fastify: { addHook: Function } }).fastify.addHook("onRoute", (r: { method: string | string[]; url: string; schema?: { querystring?: { properties?: object } } }) => {
-  if ([r.method].flat().includes("GET") && !/[:*]/.test(r.url)) adressen.push({ url: r.url, vraag: { ...r.schema?.querystring?.properties } });
-}));
+const { luister, alleVragen, leesmeter } = await import("../test/helpers/schermen.js"), adressen = luister();
 const { buildApp } = await import("../src/server.js");
 const { setPassword, createToken } = await import("../src/auth.js");
 const { db, setSetting } = await import("../src/db.js");
@@ -31,7 +26,7 @@ const { ALLE, maakSleutel } = await import("../src/platform/sleutels.js");
 
 const app = await buildApp(); setPassword("proef-wachtwoord"); setSetting("soort_gebruik", "bedrijf"); setSetting("onderdelen", JSON.stringify(Object.fromEntries(alleOnderdelen().map((o) => [o.id, true]))));
 
-const t0 = Date.now(), agenda = defaultCalendar(1), dag = (n: number) => new Date(nu + n * DAG).toISOString().slice(0, 10);
+const t0 = Date.now(), agenda = defaultCalendar(1);
 await vulGroot({ db, agenda, mails, nu });
 console.log(`Gevuld in ${Math.round((Date.now() - t0) / 1000)} s: ${mails} mails, database ${Math.round(fs.statSync(path.join(tmp, "data", "eigen-cloud.sqlite")).size / 1e6)} MB`);
 
@@ -46,39 +41,26 @@ for (const naam of ["all", "get", "run"]) {
 
 // ───────── Elk scherm ─────────
 
-const VAST: Record<string, string> = { q: "factuur", dag: dag(0), van: dag(-30), tot: dag(30), from: String(nu - 30 * DAG), to: String(nu + 30 * DAG), jaar: String(new Date().getFullYear()), kwartaal: "3", vandaag: dag(0), tz: "Europe/Amsterdam", duur: "60", gebied: "4,50,6,53", lat: "52", lon: "5", adres: "afzender1@elders1.test", in: "Map 1" };
-/** Hoort niet bij een scherm: haalt alles op in één bestand, gaat naar buiten, is openbaar, of blijft open staan (de open lijn). */
-const OVERSLAAN = /^\/(?!api\/|ical)|^\/api\/lijn$|\/export\/download|\/terug$|\/start$|openapi|\.apk$|qr/;
-type Vraag = { url: string; method?: string; headers?: Record<string, string>; payload?: string };
-const xml = { depth: "1", "content-type": "application/xml" }, haal = (soort: string, namen: string[]) => `<x:${soort}-multiget xmlns:D="DAV:" xmlns:x="urn:ietf:params:xml:ns:${soort === "calendar" ? "caldav" : "carddav"}"><D:prop><D:getetag/></D:prop>${namen.map((n) => `<D:href>${n}</D:href>`).join("")}</x:${soort}-multiget>`;
-const EXTRA: Vraag[] = [
-  ...["/api/mail/messages?folder=inbox&limit=50", `/api/mail/messages?folder=archive&limit=50&before=${nu - 300 * DAG}`, "/api/mail/messages?q=factuur", "/api/mail/messages?q=onderwerp:ideeen", "/api/mail/messages?q=van:bestaatniet", `/api/events?from=${nu - 180 * DAG}&to=${nu + 180 * DAG}&q=ideeen`, "/api/photos?q=ideeen", "/api/bestanden?q=ideeen", "/api/notities?q=ideeen", "/api/taken?q=ideeen", "/api/mail/messages?q=factuur%20vergadering&folder=inbox", "/api/mail/messages?label=Werk", "/api/mail/messages/500", "/api/photos?limit=200", "/api/photos?q=IMG_44",
-    "/api/bestanden?map=3", "/api/taken?klaar=1", "/api/klanten/k3", "/api/klanten/k3/tijdlijn?tz=Europe%2FAmsterdam", "/api/facturen/open?klant=k3", `/api/events?from=${nu - 15 * DAG}&to=${nu + 15 * DAG}`, `/api/agenda/samen?mensen=1&van=${nu}&tot=${nu + 7 * DAG}`, `/api/agenda/samen/momenten?mensen=1&van=${nu}&tot=${nu + 7 * DAG}&duur=60`].map((url) => ({ url })),
-  // Wat een telefoon of computer elk kwartier vraagt om agenda en contacten bij te houden.
-  { url: "/dav/calendars/1/", method: "PROPFIND", headers: xml }, { url: `/dav/calendars/1/${agenda}/`, method: "PROPFIND", headers: xml },
-  { url: "/dav/addressbooks/1/", method: "PROPFIND", headers: xml }, { url: "/dav/addressbooks/1/contacts/", method: "PROPFIND", headers: xml },
-  { url: `/dav/calendars/1/${agenda}/`, method: "REPORT", headers: xml, payload: haal("calendar", Array.from({ length: 50 }, (_, i) => `/dav/calendars/1/${agenda}/e${i}.ics`)) },
-  { url: "/dav/addressbooks/1/contacts/", method: "REPORT", headers: xml, payload: haal("addressbook", Array.from({ length: 50 }, (_, i) => `/dav/addressbooks/1/contacts/c${i}.vcf`)) },
-  { url: `/dav/calendars/1/${agenda}/nieuw.ics`, method: "PUT", headers: { "content-type": "text/calendar" }, payload: "BEGIN:VCALENDAR\r\nVERSION:2.0\r\nBEGIN:VEVENT\r\nUID:nieuw\r\nDTSTART:20270101T100000Z\r\nDTEND:20270101T110000Z\r\nSUMMARY:Nieuw\r\nEND:VEVENT\r\nEND:VCALENDAR\r\n" },
-];
 const sleutel = maakSleutel(1, "proef", ALLE, null).token, token = createToken();
-const vast = perf.monitorEventLoopDelay({ resolution: 5 }), uit: { url: string; ms: number; stil: number; kb: number; code: number; vragen: number; q: typeof traagst }[] = [];
+const vast = perf.monitorEventLoopDelay({ resolution: 5 }), uit: { url: string; ms: number; stil: number; kb: number; code: number; vragen: number; schijf: number; q: typeof traagst }[] = [];
 await app.ready(); vast.enable();
-const vragen: Vraag[] = [...adressen.filter((a) => !OVERSLAAN.test(a.url)).map(({ url, vraag }) => { const p = new URLSearchParams(Object.keys(vraag).filter((k) => k in VAST).map((k) => [k, VAST[k]])); return { url: p.size ? `${url}?${p}` : url }; }), ...EXTRA].filter((v) => v.url.includes(alleen));
+const vragen = alleVragen(adressen, { nu, agenda }).filter((v) => v.url.includes(alleen)), meter = leesmeter(db);
 for (const v of vragen) {
   const headers = { ...v.headers, authorization: `Bearer ${v.url.startsWith("/api/v1") ? sleutel : token}` };
   // De eerste keer kost laden en onthouden; wat telt is hoe lang het dan nog duurt. Beide keren mag niets de rest ophouden.
-  let ms = 0, r!: Awaited<ReturnType<typeof app.inject>>; traagst = { ms: 0, q: "" };
+  let ms = 0, schijf = 0, r!: Awaited<ReturnType<typeof app.inject>>; traagst = { ms: 0, q: "" };
   vast.reset(); await new Promise((r) => setTimeout(r, 15));
-  for (let i = 0; i < (v.method === "PUT" ? 1 : 2); i++) { aantal = 0; const t = performance.now(); r = await app.inject({ ...v, method: (v.method ?? "GET") as "GET", headers }); ms = performance.now() - t; }
+  for (let i = 0; i < (v.method === "PUT" ? 1 : 2); i++) { aantal = 0; const t = performance.now(), m = await meter.meet(() => app.inject({ ...v, method: (v.method ?? "GET") as "GET", headers })); r = m.uit; ms = performance.now() - t; schijf = Math.max(schijf, m.mb); }
   await new Promise((r) => setTimeout(r, 12));
-  uit.push({ url: `${v.method ? `${v.method} ` : ""}${v.url}`, ms, stil: vast.max / 1e6, kb: r.rawPayload.length / 1024, code: r.statusCode, vragen: aantal, q: traagst });
+  uit.push({ url: `${v.method ? `${v.method} ` : ""}${v.url}`, ms, stil: vast.max / 1e6, kb: r.rawPayload.length / 1024, code: r.statusCode, vragen: aantal, schijf, q: traagst });
 }
 vast.disable();
 uit.sort((a, b) => Math.max(b.ms, b.stil) - Math.max(a.ms, a.stil));
 const over = uit.filter((r) => Math.max(r.ms, r.stil) > grens), leeg = uit.filter((r) => r.code >= 400);
 console.log(`\n${uit.length} adressen, ${over.length} over de grens van ${grens} ms\n    duur  houdt op   groot  vragen`);
 for (const r of uit.slice(0, Math.max(over.length, 15))) console.log(`${r.ms.toFixed(0).padStart(5)} ms ${r.stil.toFixed(0).padStart(6)} ms ${r.kb.toFixed(0).padStart(5)} kB ${String(r.vragen).padStart(6)}  ${r.url.slice(0, 110)}\n${" ".repeat(18)}traagste vraag ${r.q.ms.toFixed(0)} ms: ${r.q.q}`);
+console.log("\nLeest veel van de schijf (MB, in de hoofddraad, met een koud geheugen):");
+for (const r of uit.filter((r) => r.schijf > 0.5).sort((a, b) => b.schijf - a.schijf)) console.log(`${r.schijf.toFixed(1).padStart(7)}  ${r.url.slice(0, 130)}`);
 console.log("\nVeel vragen aan de database of een groot antwoord:");
 for (const r of uit.filter((r) => r.vragen > 300 || r.kb > 1500)) console.log(`  ${r.vragen}x ${r.kb.toFixed(0)} kB ${r.url.slice(0, 110)}`);
 if (leeg.length) console.log("\nGaven geen gegevens, dus niet gemeten:", leeg.map((r) => `${r.code} ${r.url.slice(0, 60)}`).join(", "));

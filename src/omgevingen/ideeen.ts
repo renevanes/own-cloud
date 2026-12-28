@@ -13,7 +13,7 @@ import { telLos } from "./kiezen.js";
 import { zakenPer } from "./zaken.js";
 
 export interface Idee { zoek: string; naam: string; van: number; naar: number; aantal: number }
-const HOOGUIT = 5, KIJK = 12, sleutel = (me: number) => `omgeving-niet:${me}`, even = () => new Promise<void>((r) => setImmediate(r));
+const HOOGUIT = 5, KIJK = 12, sleutel = (me: number) => `omgeving-niet:${me}`;
 const niet = (me: number): string[] => { try { return JSON.parse(getSetting(sleutel(me)) ?? "[]") as string[]; } catch { return []; } };
 /** Dit voorstel niet meer laten zien. */
 export const laatMaar = (me: number, zoek: string, naar: number) => setSetting(sleutel(me), JSON.stringify([...new Set([...niet(me), `${zoek.toLowerCase()} ${naar}`])].slice(-1000)));
@@ -43,7 +43,7 @@ function bekend(me: number): Bekend {
 export async function ideeen(me: number): Promise<Idee[]> {
   const alle = omgevingen(me); if (alle.length < 2) return [];
   const ken = bekend(me), weg = new Set(niet(me)), per = new Map<string, { naar: number; naam: string; n: number }>();
-  for (const [adres, d] of mailDruk(me)) {
+  for (const [adres, d] of await mailDruk(me)) {
     const heel = ken.get(adres), domein = `@${adres.slice(adres.lastIndexOf("@") + 1)}`, wie = heel === undefined ? domein : adres, k = heel === undefined ? ken.get(domein) : heel; if (!k || !alle.some((o) => o.id === k.naar)) continue;
     // Kennen we het hele bedrijf daar ook, dan is dat één voorstel in plaats van een per persoon.
     const zoek = ken.get(domein)?.naar === k.naar ? domein : wie, er = per.get(zoek); if (weg.has(`${zoek} ${k.naar}`)) continue;
@@ -52,7 +52,7 @@ export async function ideeen(me: number): Promise<Idee[]> {
   const uit: Idee[] = [];
   for (const [zoek, k] of [...per].sort((a, b) => b[1].n - a[1].n).slice(0, KIJK)) for (const van of alle) {
     if (van.id === k.naar || uit.length >= HOOGUIT) continue;
-    const aantal = telLos(me, van.id, "bericht", { q: zoek }); if (aantal) uit.push({ zoek, naam: k.naam, van: van.id, naar: k.naar, aantal }); await even();
+    const aantal = await telLos(me, van.id, "bericht", { q: zoek }); if (aantal) uit.push({ zoek, naam: k.naam, van: van.id, naar: k.naar, aantal });
   }
   return uit;
 }

@@ -3,6 +3,7 @@ import path from "node:path";
 import os from "node:os";
 import type { FastifyInstance, FastifyRequest } from "fastify";
 import { db } from "../db.js";
+import { ernaast } from "../leesdraad.js";
 import { requireAuth, uid } from "../auth.js";
 import { addPhotoFromFile, isMediaFile, LIST_COLS } from "./store.js";
 import { ensureLocal } from "../blobs.js";
@@ -50,13 +51,14 @@ export function photoRoutes(app: FastifyInstance) {
     if (q.person) { where.push("id IN (SELECT photo_id FROM faces WHERE person_id=? AND user_id=?)"); params.push(Number(q.person), uid(req)); }
     if (q.gebied) { const g = gebiedVan(q.gebied); where.push("lat >= ? AND lat <= ? AND lon >= ? AND lon <= ?"); params.push(g.zuid, g.noord, g.west, g.oost); }
     if (q.tag) { where.push("id IN (SELECT photo_id FROM photo_tags WHERE tag=?)"); params.push(q.tag); }
-    if (q.ids) return db.prepare(`SELECT id FROM photos WHERE ${where.join(" AND ")} ORDER BY taken_at DESC, id DESC LIMIT 50000`).pluck().all(...params); // alleen de nummers, voor "alles kiezen"
-    return db.prepare(`SELECT ${LIST_COLS}${q.album ? "" : metOmgeving(uid(req), "foto", "photos.id")} FROM photos WHERE ${where.join(" AND ")} ORDER BY taken_at DESC, id DESC LIMIT ?`).all(...params, limit);
+    // Zoeken en "alles kiezen" gaan langs al je foto's: naast de cloud. Een bladzijde komt uit de index.
+    if (q.ids) return ernaast(`SELECT id FROM photos WHERE ${where.join(" AND ")} ORDER BY taken_at DESC, id DESC LIMIT 50000`).pluck().all(...params); // alleen de nummers, voor "alles kiezen"
+    return (q.q ? ernaast : (sql: string) => db.prepare(sql))(`SELECT ${LIST_COLS}${q.album ? "" : metOmgeving(uid(req), "foto", "photos.id")} FROM photos WHERE ${where.join(" AND ")} ORDER BY taken_at DESC, id DESC LIMIT ?`).all(...params, limit);
   });
 
   /** Aantallen per maand, voor een scrubber/jaaroverzicht. */
   app.get<{ Querystring: { omgeving?: string } }>("/api/photos/summary", async (req) =>
-    db.prepare(`SELECT strftime('%Y-%m', taken_at / 1000, 'unixepoch') AS month, COUNT(*) AS count FROM photos WHERE deleted_at IS NULL AND user_id = ? AND ${inOmgevingSql(uid(req), Number(req.query.omgeving) || undefined, "foto", "photos.id")} GROUP BY month ORDER BY month DESC`).all(uid(req)));
+    ernaast(`SELECT strftime('%Y-%m', taken_at / 1000, 'unixepoch') AS month, COUNT(*) AS count FROM photos WHERE deleted_at IS NULL AND user_id = ? AND ${inOmgevingSql(uid(req), Number(req.query.omgeving) || undefined, "foto", "photos.id")} GROUP BY month ORDER BY month DESC`).all(uid(req)));
 
   app.get<{ Params: { id: string } }>("/api/photos/:id", async (req, reply) => {
     const p = accessiblePhoto(req.params.id, uid(req)) ? db.prepare(`SELECT ${LIST_COLS}, size FROM photos WHERE id = ?`).get(req.params.id) : null;

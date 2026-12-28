@@ -22,24 +22,24 @@ before(async () => {
 });
 after(async () => { await app.close(); fs.rmSync(tmp, { recursive: true, force: true }); });
 
-test("wie moet er nog betalen, met het totaal al uitgerekend", () => {
-  const a = vraag("Wie moet mij nog betalen?"); assert.match(a.tekst, /samen € 1\.331,00, 2 facturen, waarvan te laat € 1\.210,00 \(1\)/); assert.match(a.tekst, /Jansen Bouw BV, factuur 2026-1: nog € 1\.210,00, te laat, moest betaald zijn op donderdag 15 oktober/); assert.match(a.tekst, /Bakkerij Smit, factuur 2026-2: nog € 121,00, uiterlijk/); assert.doesNotMatch(a.tekst, /2026-3/);
+test("wie moet er nog betalen, met het totaal al uitgerekend", async () => {
+  const a = await vraag("Wie moet mij nog betalen?"); assert.match(a.tekst, /samen € 1\.331,00, 2 facturen, waarvan te laat € 1\.210,00 \(1\)/); assert.match(a.tekst, /Jansen Bouw BV, factuur 2026-1: nog € 1\.210,00, te laat, moest betaald zijn op donderdag 15 oktober/); assert.match(a.tekst, /Bakkerij Smit, factuur 2026-2: nog € 121,00, uiterlijk/); assert.doesNotMatch(a.tekst, /2026-3/);
   assert.ok(a.bronnen.some((b) => b.soort === "werk" && b.naar === "#werk/facturen"));
-  const j = vraag("Heeft Jansen de factuur al betaald?").tekst; assert.match(j, /2026-1:/); assert.doesNotMatch(j, /2026-2:/);
-  assert.match(vraag("Wat moet ik zelf nog betalen?").tekst, /geen facturen van leveranciers open/); assert.doesNotMatch(vraag("Wat moet ik zelf nog betalen?").tekst, /2026-1:/);
+  const j = (await vraag("Heeft Jansen de factuur al betaald?")).tekst; assert.match(j, /2026-1:/); assert.doesNotMatch(j, /2026-2:/);
+  assert.match((await vraag("Wat moet ik zelf nog betalen?")).tekst, /geen facturen van leveranciers open/); assert.doesNotMatch((await vraag("Wat moet ik zelf nog betalen?")).tekst, /2026-1:/);
 });
-test("uren per week, per dag en per klant", () => {
-  assert.match(vraag("Hoeveel uur heb ik deze maand gewerkt?").tekst, /deze week 3:30, deze maand 4:30, dit jaar 5:00\. Nog op een factuur te zetten: 5:00/);
-  assert.match(vraag("Hoeveel uren gisteren voor jansen?").tekst, /voor Jansen Bouw BV: gisteren, dinsdag 22 december 1:30/);
+test("uren per week, per dag en per klant", async () => {
+  assert.match((await vraag("Hoeveel uur heb ik deze maand gewerkt?")).tekst, /deze week 3:30, deze maand 4:30, dit jaar 5:00\. Nog op een factuur te zetten: 5:00/);
+  assert.match((await vraag("Hoeveel uren gisteren voor jansen?")).tekst, /voor Jansen Bouw BV: gisteren, dinsdag 22 december 1:30/);
 });
-test("klant, omzet, btw en een vraag in het Engels", () => {
-  const k = vraag("Wat is het telefoonnummer van Jansen?").tekst; assert.match(k, /Klant Jansen Bouw BV, telefoon 030-1234567/); assert.doesNotMatch(k, /Nog te ontvangen|1\.210/);
-  assert.match(vraag("Wat is mijn omzet dit jaar?").tekst, /omzet € 1\.600,00, kosten € 0,00/);
-  assert.match(vraag("Hoeveel btw moet ik afdragen?").tekst, /Btw over kwartaal 4 2026 tot nu toe: je moet betalen € 336/);
-  const e = vraag("Who still has to pay me?", { taal: "en" }).tekst; assert.match(e, /€ 1\.331,00/); assert.doesNotMatch(e, /Klanten moeten|te laat/);
+test("klant, omzet, btw en een vraag in het Engels", async () => {
+  const k = (await vraag("Wat is het telefoonnummer van Jansen?")).tekst; assert.match(k, /Klant Jansen Bouw BV, telefoon 030-1234567/); assert.doesNotMatch(k, /Nog te ontvangen|1\.210/);
+  assert.match((await vraag("Wat is mijn omzet dit jaar?")).tekst, /omzet € 1\.600,00, kosten € 0,00/);
+  assert.match((await vraag("Hoeveel btw moet ik afdragen?")).tekst, /Btw over kwartaal 4 2026 tot nu toe: je moet betalen € 336/);
+  const e = (await vraag("Who still has to pay me?", { taal: "en" })).tekst; assert.match(e, /€ 1\.331,00/); assert.doesNotMatch(e, /Klanten moeten|te laat/);
 });
 test("niet als je hem uitzet, en nooit van een ander", async () => {
-  assert.doesNotMatch(vraag("Wie moet mij nog betalen?", { soorten: ["agenda"] }).tekst, /Jansen/);
-  const lid = (await doe("POST", "/api/users", { name: "Lid", localpart: "lid", password: "lid-wachtwoord-1", invite: false })).user.id; assert.doesNotMatch(vraag("Wie moet mij nog betalen, Jansen?", { me: lid }).tekst, /Jansen Bouw|1\.210/);
-  assert.equal((await doe("GET", "/api/assistent")).werk, true); await doe("PUT", "/api/gebruik", { soort: "alleen" }); assert.equal((await doe("GET", "/api/assistent")).werk, false); assert.doesNotMatch(vraag("Wie moet mij nog betalen?").tekst, /1\.210/);
+  assert.doesNotMatch((await vraag("Wie moet mij nog betalen?", { soorten: ["agenda"] })).tekst, /Jansen/);
+  const lid = (await doe("POST", "/api/users", { name: "Lid", localpart: "lid", password: "lid-wachtwoord-1", invite: false })).user.id; assert.doesNotMatch((await vraag("Wie moet mij nog betalen, Jansen?", { me: lid })).tekst, /Jansen Bouw|1\.210/);
+  assert.equal((await doe("GET", "/api/assistent")).werk, true); await doe("PUT", "/api/gebruik", { soort: "alleen" }); assert.equal((await doe("GET", "/api/assistent")).werk, false); assert.doesNotMatch((await vraag("Wie moet mij nog betalen?")).tekst, /1\.210/);
 });

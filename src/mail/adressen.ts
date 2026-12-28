@@ -4,6 +4,7 @@ import { db, getSetting } from "../db.js";
 import { persoon, requireAuth, uid } from "../auth.js";
 import { object, string } from "../apiContract.js";
 import { leesLokaal } from "../blobs.js";
+import { ernaast } from "../leesdraad.js";
 import { OWNER_ID, getUser, recipientUser, wegwerpadres } from "../users.js";
 import { postvak } from "../postvakken/toegang.js";
 import { contactAccessSql } from "../contacten/boeken.js";
@@ -63,21 +64,22 @@ async function replyToOf(rawPath: string | null): Promise<Addr[]> {
 }
 
 /** Contacten eerst, dan mensen aan wie je schreef (vaakst eerst), dan mensen die jou schreven. */
-export function suggest(userId: number, q: string, limit = 6, person = userId): string[] {
+export async function suggest(userId: number, q: string, limit = 6, person = userId): Promise<string[]> {
   const words = plat(q).split(/\s+/).filter(Boolean);
   if (!words.length) return [];
   const mine = isMine(userId);
   const matches = (a: Addr) => { const hay = plat(`${a.name} ${a.address}`); return words.every((w) => hay.startsWith(w) || hay.includes(" " + w) || a.address.toLowerCase().includes(w)); };
   const contacts = (db.prepare(`SELECT name, email AS address FROM contacts c WHERE ${contactAccessSql("c")} AND email != '' ORDER BY name COLLATE NOCASE`).all(person, person) as Addr[]).filter(matches);
   const written = new Map<string, Addr & { n: number }>();
-  for (const r of db.prepare("SELECT to_addrs, cc_addrs FROM messages WHERE user_id=? AND folder='sent' ORDER BY date DESC LIMIT 1000").all(userId) as Row[])
+  // Naast de cloud: bij elke letter die je typt gaat dit langs je laatste drieduizend berichten.
+  for (const r of await ernaast<Row>("SELECT to_addrs, cc_addrs FROM messages WHERE user_id=? AND folder='sent' ORDER BY date DESC LIMIT 1000").all(userId))
     for (const a of [...parse(r.to_addrs), ...parse(r.cc_addrs)]) {
       const known = written.get(a.address);
       if (known) { known.n++; known.name ||= a.name; } else written.set(a.address, { ...a, n: 1 });
     }
   const sent = [...written.values()].filter(matches).sort((a, b) => b.n - a.n);
-  const received = (db.prepare(`SELECT from_name AS name, from_addr AS address FROM (SELECT from_name, from_addr FROM messages WHERE user_id=? AND folder='inbox' ORDER BY date DESC LIMIT 2000)
-    WHERE from_addr IS NOT NULL GROUP BY from_addr ORDER BY COUNT(*) DESC`).all(userId) as Addr[]).filter((a) => matches(a) && !ROBOT.test(a.address.split("@")[0]));
+  const received = (await ernaast<Addr>(`SELECT from_name AS name, from_addr AS address FROM (SELECT from_name, from_addr FROM messages WHERE user_id=? AND folder='inbox' ORDER BY date DESC LIMIT 2000)
+    WHERE from_addr IS NOT NULL GROUP BY from_addr ORDER BY COUNT(*) DESC`).all(userId)).filter((a) => matches(a) && !ROBOT.test(a.address.split("@")[0]));
   // Stoppen zodra er genoeg zijn: of een adres van jezelf is, kost per adres een paar vragen aan de database.
   const uit: string[] = [], eigen = new Set(contacts);
   for (const a of unique([...contacts, ...sent, ...received])) { if (uit.length >= limit) break; if (eigen.has(a) || !mine(a.address)) uit.push(formatAddress(a)); }

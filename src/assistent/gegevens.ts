@@ -85,7 +85,7 @@ export function stuk(tekst: string, woorden: string[], lengte: number): string {
 /** Vraagt iemand hoe of waar iets in de app moet? "Hoe laat" en "waar is de tandarts" gaan over je gegevens. */
 const OVER_APP = /\b(hoe (kan|kun|zet|stel|maak|deel|pas|verander|wijzig|werkt|krijg|haal|verwijder|voeg|stuur|verstuur|koppel|scan|zoek|log|moet)|waar (zet|stel|vind|kan|kun|zit|pas|verander|wijzig|staat|staan|regel)|kan ik|kun je|instell\w*|(aan|uit) ?(te )?zetten|zet ik|in de app|welke? (scherm|knop)|how (do|can|to)|where (do|can|is|are)|can i|settings?|turn (on|off))\b/;
 
-export function verzamel(me: number, vraag: string, o: { tz: string; ruimte: number; soorten: Soort[]; nu?: number; taal?: string; app?: boolean; /** Alleen wat in deze omgeving hoort. */ omgeving?: number; /** Notities die er in andere woorden over gaan, de beste eerst (src/betekenis). */ over?: number[] }): { tekst: string; bronnen: Bron[] } {
+export async function verzamel(me: number, vraag: string, o: { tz: string; ruimte: number; soorten: Soort[]; nu?: number; taal?: string; app?: boolean; /** Alleen wat in deze omgeving hoort. */ omgeving?: number; /** Notities die er in andere woorden over gaan, de beste eerst (src/betekenis). */ over?: number[] }): Promise<{ tekst: string; bronnen: Bron[] }> {
   const gevraagd = vraag, taal = o.taal ?? "nl", zeg = (s: string) => vertaalBericht(taal, s, { los: true });
   if (taal === "en") vraag = metNederlands(vraag);
   const nu = o.nu ?? Date.now(), wand = utcToWall(nu, o.tz), dag0 = Math.floor(wand / DAG) * DAG, weekdag = new Date(wand).getUTCDay();
@@ -168,7 +168,7 @@ export function verzamel(me: number, vraag: string, o: { tz: string; ruimte: num
   // ───────── Klanten, uren en facturen ─────────
   if (mag.has("werk") && onderdeelAan("werk", me) && !omgevingen(me).some((x) => x.id === o.omgeving && x.soort !== "bedrijf")) {
     const vandaag = formatDay(dag0), maandag = formatDay(dag0 - ((weekdag + 6) % 7) * DAG);
-    for (const r of inZaak(me, o.omgeving, () => werkRegels(me, v, woorden, { zeg, dag: kalender, vandaag, maandag, vak: vak && [formatDay(dag0 + vak[0] * DAG), formatDay(dag0 + (vak[1] - 1) * DAG)], nu }))) erbij("werk", r.id, () => ({ tekst: r.tekst, gewicht: r.gewicht, volgorde: -r.gewicht, bron: { soort: "werk", id: r.id, titel: r.titel, naar: r.naar } }));
+    for (const r of await inZaak(me, o.omgeving, () => werkRegels(me, v, woorden, { zeg, dag: kalender, vandaag, maandag, vak: vak && [formatDay(dag0 + vak[0] * DAG), formatDay(dag0 + (vak[1] - 1) * DAG)], nu }))) erbij("werk", r.id, () => ({ tekst: r.tekst, gewicht: r.gewicht, volgorde: -r.gewicht, bron: { soort: "werk", id: r.id, titel: r.titel, naar: r.naar } }));
   }
 
   // ───────── Op woorden, in alles wat aan staat ─────────
@@ -176,7 +176,7 @@ export function verzamel(me: number, vraag: string, o: { tz: string; ruimte: num
   for (const w of woorden) for (const soort of SOORTEN) {
     if (soort === "werk" || !mag.has(soort)) continue;
     // Meervoud vindt ook het enkelvoud: "facturen" zoekt ook op "factu".
-    const stam = w.length > 6 ? w.replace(/(en|s)$/, "") : w, r = zoekIn(soort, me, [stam], 12, o.omgeving);
+    const stam = w.length > 6 ? w.replace(/(en|s)$/, "") : w, r = await zoekIn(soort, me, [stam], 12, o.omgeving);
     // Een woord dat bijna overal in staat zegt weinig; een zeldzaam woord juist veel.
     r.items.forEach((item, i) => {
       const k = `${soort}:${item.id}`, oud = raak.get(k), punten = 2 / (1 + Math.log10(r.totaal)) + (plat(item.titel).includes(stam) ? 0.6 : 0) - i / 100;

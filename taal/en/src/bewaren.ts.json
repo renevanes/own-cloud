@@ -1,5 +1,7 @@
 {
  "Meer dan dit, dan gaat de oudste weg.": "With more than this, the oldest goes.",
+ "Oude databases zelf opruimen": "Clean up old databases automatically",
+ "Neemt een andere server het over, dan blijft de database van daarvoor staan. Je cloud bewaart dan alleen wat er nog niet in de nieuwe staat, en wist de rest.": "When another server takes over, the previous database is kept. Your cloud then only saves what isn't in the new one yet, and deletes the rest.",
  "50 versies": "50 versions",
  "100 versies": "100 versions",
  "Zo haal je terug wat er eerst in een bestand of notitie stond. Is je ruimte bijna op, dan gaan de oudste eerder weg.": "This lets you bring back what was in a file or note before. When you are almost out of space, the oldest go sooner.",

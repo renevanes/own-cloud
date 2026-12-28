@@ -20,7 +20,7 @@ const euro = (c: number) => `€ ${(Math.abs(c) / 100).toFixed(2).replace(".", "
 const erbij = (dag: string, n: number) => new Date(Date.parse(`${dag}T00:00:00Z`) + n * 864e5).toISOString().slice(0, 10);
 
 /** `v` is de vraag in kleine letters zonder accenten; `woorden` zijn de woorden die ergens over gaan. */
-export function werkRegels(me: number, v: string, woorden: string[], h: Hulp): WerkRegel[] {
+export async function werkRegels(me: number, v: string, woorden: string[], h: Hulp): Promise<WerkRegel[]> {
   const { zeg, dag } = h, uit: WerkRegel[] = [], heeft = (r: RegExp) => r.test(v), erin = (id: string, titel: string, tekst: string, gewicht: number, naar: string) => uit.push({ id, titel, tekst, gewicht, naar });
   const klanten = alleKlanten(me), delen = (s: string) => plat(s).split(/[^\p{L}\p{N}]+/u).filter((w) => w.length > 2 && !/^(?:b\.?v|bv|nv|vof|het|van|der|den|and|the)$/.test(w));
   // Een klant telt mee als een woord uit zijn naam in de vraag staat; staan er meer woorden, dan wint de naam die het best past.
@@ -66,7 +66,7 @@ export function werkRegels(me: number, v: string, woorden: string[], h: Hulp): W
     l.forEach((o, i) => erin(`offerte:${o.id}`, `${o.naam} ${o.nummer}`, `${zeg("Offerte")} ${o.nummer}, ${o.naam}: ${euro(o.incl)}, ${zeg("wacht op antwoord, geldig tot en met")} ${dag(o.geldig_tot)}`, 6 - i / 10, `#werk/offerte/${o.id}`));
   }
   if (gekozen.length) {
-    const contact = laatsteContact(me, gekozen, h.nu);
+    const contact = await laatsteContact(me, gekozen, h.nu);
     for (const k of gekozen) erin(`klant:${k.id}`, k.naam, [`${zeg("Klant")} ${k.naam}`, k.telefoon && `${zeg("telefoon")} ${k.telefoon}`, k.plaats, contact.has(k.id) ? `${zeg("laatste contact")} ${dag(new Date(contact.get(k.id)!).toISOString().slice(0, 10))}` : zeg("nog geen contact")].filter(Boolean).join(", "), 3.5, `#werk/klant/${k.id}`);
   }
   return uit;

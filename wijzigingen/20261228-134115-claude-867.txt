@@ -1,1 +1,0 @@
-Heeft een aanbieder even geen servers over, dan begint een nieuwe cloud op een andere plek uit het pakket. Kan dat niet, dan leest de klant dat wachten genoeg is en probeert de app het vanzelf opnieuw. Jij krijgt er één mail over.

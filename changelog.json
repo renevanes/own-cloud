@@ -1,5 +1,23 @@
 [
   {
+    "version": "1.293",
+    "date": "2026-12-28",
+    "changes": [
+      "Kies zelf hoe de app eruitziet: bij Meer staat nu een plank met stijlen, met van elke stijl een plaatje van Vandaag, Mail en Agenda.",
+      "Er zijn drie heel nieuwe stijlen: Atlas (diep groen, je dag als bergrug), Rapport (wit en blauw, met grote cijfers en grafieken) en Chronometer (je dag op een klok). Ze beginnen Vandaag met wat er zo komt en laten boven je mail zien hoeveel er vandaag kwam.",
+      "Wat eerst Skin heette, heet nu Stijl. Er verandert niets tot je zelf een andere kiest.",
+      "Stijlen worden voortaan los uitgegeven, net als apps: een nieuwe of betere stijl staat vanzelf op de plank, ook zonder nieuwe versie van je cloud. Je cloud haalt hem op zodra je hem kiest, en houdt hem bij. Dat bijhouden kun je bij Regels uitzetten.",
+      "Nieuw bij Mijn cloud, Veiligheid en toegang: Compliance. Daar zie je per onderwerp hoe je cloud ervoor staat bij een controle voor de AVG, ISO 27001, NEN 7510 en andere normen, en wat je zelf nog moet vastleggen",
+      "Je houdt er ook je risico's, verwerkingen van persoonsgegevens, voorvallen en leveranciers bij. Veel staat al klaar, en bij een datalek telt je cloud de 72 uur voor je mee",
+      "Voor een auditor of een klant maak je met één knop een dossier: een zipbestand met een slot erop. Iemand met de rol controleur kan dat ook",
+      "Wie een lek in Eigen Cloud vindt, ziet op elke cloud waar die dat kan melden. En bij elke versie zit een lijst van alle onderdelen van anderen",
+      "Je cloud blijft antwoorden terwijl hij iets zwaars uitzoekt, zoals zoeken in al je mail of het scherm Omgevingen, ook vlak na een update",
+      "Een server die net is bijgewerkt, neemt de leiding pas over als hij weer op snelheid is",
+      "Heeft een aanbieder even geen servers over, dan begint een nieuwe cloud op een andere plek uit het pakket. Kan dat niet, dan leest de klant dat wachten genoeg is en probeert de app het vanzelf opnieuw. Jij krijgt er één mail over.",
+      "Nam een andere server het over, dan zoekt je cloud nu zelf uit wat er alleen in de oude database staat. Bij Regels kies je of hij de rest daarna wist"
+    ]
+  },
+  {
     "version": "1.292",
     "date": "2026-12-28",
     "changes": [

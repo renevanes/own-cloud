@@ -7,6 +7,7 @@ import type { FastifyInstance } from "fastify";
 import { requireAuth, uid } from "../auth.js";
 import { object } from "../apiContract.js";
 import { db } from "../db.js";
+import { ernaast } from "../leesdraad.js";
 import { BASIS, taalVan } from "../taal/index.js";
 import { plat } from "../plat.js";
 import { fotosMet } from "./inhoud/index.js";
@@ -83,7 +84,7 @@ export const gebiedVan = (s: string) => { const [west, zuid, oost, noord] = s.sp
 export function plaatsRoutes(app: FastifyInstance) {
   app.addHook("preHandler", requireAuth);
   /** Alle eigen foto's met een plaats, voor de kaart (web/features/fotokaart.js). */
-  app.get<{ Querystring: { omgeving?: string } }>("/api/photos/map", async (req) => db.prepare(`SELECT id, ROUND(lat, 6) AS lat, ROUND(lon, 6) AS lon, taken_at FROM photos WHERE user_id = ? AND deleted_at IS NULL AND lat BETWEEN -90 AND 90 AND lon BETWEEN -180 AND 180 AND (lat <> 0 OR lon <> 0) AND ${inOmgevingSql(uid(req), Number(req.query.omgeving) || undefined, "foto", "photos.id")} ORDER BY taken_at DESC LIMIT 50000`).all(uid(req)));
+  app.get<{ Querystring: { omgeving?: string } }>("/api/photos/map", async (req) => ernaast(`SELECT id, ROUND(lat, 6) AS lat, ROUND(lon, 6) AS lon, taken_at FROM photos WHERE user_id = ? AND deleted_at IS NULL AND lat BETWEEN -90 AND 90 AND lon BETWEEN -180 AND 180 AND (lat <> 0 OR lon <> 0) AND ${inOmgevingSql(uid(req), Number(req.query.omgeving) || undefined, "foto", "photos.id")} ORDER BY taken_at DESC LIMIT 50000`).all(uid(req)));
   /** De grootste plaatsen in beeld, voor de namen op de kaart. */
   app.get<{ Querystring: { gebied: string } }>("/api/kaart/plaatsen", { schema: { querystring: object({ gebied: GEBIED }, ["gebied"]) } }, async (req) => {
     const g = gebiedVan(req.query.gebied), l = plaatsen(), taal = taalVan(req), uit: { naam: string; lat: number; lon: number }[] = [];

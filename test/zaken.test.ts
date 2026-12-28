@@ -61,7 +61,7 @@ test("btw, je jaar en de bank gaan altijd over één bedrijf", async () => {
   const alles = await doe(0, "GET", "/api/geld?vandaag=2026-06-01"); assert.equal(alles.btw, null); assert.equal(alles.ontvangen.aantal, 2); assert.equal((await doe(b, "GET", "/api/geld?vandaag=2026-06-01")).ontvangen.aantal, 1);
   await doe(b, "PUT", "/api/geld/btw", { jaar: 2026, kwartaal: 2, gedaan: true, vandaag: "2026-07-01" }); assert.ok((await doe(b, "GET", "/api/geld/btw?jaar=2026&kwartaal=2")).gedaan); assert.equal((await doe(a, "GET", "/api/geld/btw?jaar=2026&kwartaal=2")).gedaan, null);
   const jaar = await doe(b, "GET", "/api/geld/jaar?jaar=2026&vandaag=2026-08-01"); assert.deepEqual([jaar.omzet, jaar.klanten.length, jaar.let.gaten], [500_00, 1, 0]);
-  const h = { zeg: (s: string) => s, dag: (d: string) => d, vandaag: "2026-06-01", maandag: "2026-06-01", vak: null, nu: Date.parse("2026-06-01") }, regels = werkRegels(1, "hoeveel btw moet ik betalen", ["btw"], h).filter((r) => r.titel === "Btw");
+  const h = { zeg: (s: string) => s, dag: (d: string) => d, vandaag: "2026-06-01", maandag: "2026-06-01", vak: null, nu: Date.parse("2026-06-01") }, regels = (await werkRegels(1, "hoeveel btw moet ik betalen", ["btw"], h)).filter((r) => r.titel === "Btw");
   assert.deepEqual(regels.map((r) => r.tekst.slice(0, 7)), ["Werk. B", "Zaak B."]);
 });
 
