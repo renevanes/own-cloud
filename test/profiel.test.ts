@@ -146,12 +146,12 @@ test("gevolgen in het Engels, ook de korte", () => {
 
 test("gevolgen: aantallen, plekken en regels in woorden, met hoe het nu is", () => {
   const nu = [server("n1", "data", "scaleway", "Amsterdam", { cpus: 1, ram: 2, schijf: 25 })], p = weeg(keuze("altijd"), aanbod(alles), nu, 0)!;
-  const r = { snapshotEveryHours: 24, drillEveryDays: 7, retentionDays: 30, opslag: 0, kopieen: ["Scaleway", "UpCloud"] };
-  const g = gevolgen(keuze("altijd"), p.servers, { ...r, snapshotEveryHours: 12, drillEveryDays: 3 }, { servers: nu, regels: r }), van = (n: string) => g.find((x) => x.naam === n)!;
+  const r = { snapshotEveryHours: 24, proefDagen: 30, retentionDays: 30, opslag: 0, kopieen: ["Scaleway", "UpCloud"] };
+  const g = gevolgen(keuze("altijd"), p.servers, { ...r, snapshotEveryHours: 12, proefDagen: 14 }, { servers: nu, regels: r }), van = (n: string) => g.find((x) => x.naam === n)!;
   assert.deepEqual(van("Servers"), { naam: "Servers", waarde: "2 met al je gegevens, en een scheidsrechter", nu: "1 server" });
   assert.match(van("Plekken").waarde, /^3 steden: /); assert.match(van("Clouds").waarde, /^3: /); assert.match(van("Als er iets uitvalt").waarde, /hele cloud/);
   assert.equal(van("Back-ups").waarde, "2 kopieën buiten je servers, bij Scaleway, UpCloud"); assert.equal(van("Back-ups").nu, undefined);
-  assert.deepEqual([van("Back-up getest").waarde, van("Back-up getest").nu, van("Terug in de tijd").waarde], ["Elke 3 dagen", "Elke week", "Tot 30 dagen"]);
+  assert.deepEqual([van("Back-up getest").waarde, van("Back-up getest").nu, van("Terug in de tijd").waarde], ["Elke dag een deel, en elke twee weken helemaal", "Elke dag een deel, en elke maand helemaal", "Tot 30 dagen"]);
   assert.deepEqual(inHetKort(p.servers), ["3 servers", "3 steden", "3 clouds"]);
 });
 

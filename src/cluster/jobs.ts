@@ -3,7 +3,7 @@ import { alleenDaar, WACHT } from "./alleendaar.js";
 import { sealJson } from "./crypto.js";
 import { lastSeq } from "./changelog.js";
 import { storedUpTo } from "./backup.js";
-import { backuptestStap, lopendeTest } from "./backuptest.js";
+import { backuptestStap, zelfdeTest } from "./backuptest.js";
 import { imageUrls, userData } from "./cloudinit.js";
 import { isNotLeader } from "./fence.js";
 import type { Placement } from "./config.js";
@@ -39,7 +39,7 @@ type Step = (svc: ClusterService, params: Record<string, any>, state: Record<str
 
 export function createJob(svc: ClusterService, type: JobType, params: Record<string, unknown>, after?: string) {
   // Loopt of wacht er al een back-uptest, dan is dat meteen het antwoord: drie keer op de knop is niet drie tests na elkaar.
-  const al = type === "drill" && !params.vers && !after ? lopendeTest(svc.db!) : undefined;
+  const al = type === "drill" && !params.vers && !after ? zelfdeTest(svc.db!, params.stores as string[] | undefined) : undefined;
   if (al) return al;
   const id = `${type}-${crypto.randomBytes(4).toString("hex")}`;
   const now = Date.now();

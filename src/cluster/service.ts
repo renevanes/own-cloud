@@ -32,7 +32,7 @@ import { Doorloop } from "./doorloop.js";
 import { antwoord as logboekVoor, startDelen } from "../centraallog/delen.js"; import { TAAKSOORTEN } from "../centraallog/soorten.js"; import { alleenHier, noteer } from "../centraallog/vang.js";
 import { vastRonde } from "./vastwacht.js";
 import { runJobs, autoHeal, createJob, choosePlacement, type JobType } from "./jobs.js";
-import { testNodig } from "./proefritme.js";
+import { backupRonde } from "./backupronde.js";
 import { laatsteTest, laatsteTestKort, laatstGelukt } from "./testuitslag.js";
 import { verifyAdminProof } from "./admin.js";
 import { isNotLeader } from "./fence.js";
@@ -486,7 +486,7 @@ export class ClusterService {
     if (!this.timers.release) this.timers.release = Date.now() - updates.RELEASE_CHECK_MS + (fast ? 5000 : 2 * 60_000); // eerste keer kort na de start
     if (this.due("release", Number(process.env.EIGEN_RELEASE_CHECK_MS ?? updates.RELEASE_CHECK_MS))) void updates.checkForUpdates(this).catch((e) => console.error("updates:", e.message));
     else if (this.due("updateWindow", 10 * 60_000)) await stap("bijwerken", "Kijken of er een nieuwe versie is", () => updates.maybeStartUpdate(this)).catch((e) => { if (!isNotLeader(e)) console.error("bijwerken:", (e as Error).message); });
-    if (this.due("drillCheck", 10 * 60_000) && testNodig(db, pol.drillEveryDays)) createJob(this, "drill", {});
+    if (this.due("drillCheck", 10 * 60_000)) backupRonde(this);
   }
 
   /** Wat het inhalen opleverde; komt in de gebeurtenissen zodra deze leider mag schrijven. */

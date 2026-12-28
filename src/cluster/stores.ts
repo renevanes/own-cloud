@@ -28,6 +28,9 @@ export interface StoreConfig {
   dir?: string;
 }
 
+/** Waar een opslag echt is. Een andere bucket met dezelfde naam is een andere opslag: wat over de oude bekend was, geldt daar niet. */
+export const kenmerk = ({ name, endpoint, bucket, prefix, dir }: Pick<StoreConfig, "name" | "endpoint" | "bucket" | "prefix" | "dir">) => crypto.createHash("sha256").update(JSON.stringify([name, endpoint, bucket, prefix, dir])).digest("hex").slice(0, 16);
+
 /** Het object bestaat, maar staat in het archief en is nu niet te lezen. */
 export class InArchief extends Error {}
 

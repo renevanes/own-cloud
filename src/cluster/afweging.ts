@@ -31,7 +31,7 @@ export const TREDEN: { id: Trede; naam: string; opties: string[] }[] = [
   { id: "eigendom", naam: "Wie de baas is over je servers", opties: ["Elke aanbieder mag", "Geen eigenaar uit de VS of China", "Alleen helemaal Europees"] },
   { id: "prijs", naam: "Kosten", opties: ["Zo goedkoop mogelijk", "Een betere plek mag iets kosten", "De beste plek gaat voor"] },
   { id: "rust", naam: "Verhuizen", opties: ["Ook voor een klein voordeel", "Alleen als het echt scheelt", "Zo min mogelijk"] },
-  { id: "backup", naam: "Back-up testen", opties: ["Elke twee weken", "Elke week", "Elke drie dagen, en vaker een volledige back-up"] },
+  { id: "backup", naam: "Back-up testen", opties: ["Rustig: elke twee maanden helemaal", "Elke maand helemaal", "Elke twee weken helemaal, en vaker een volledige back-up"] },
   { id: "opslag", naam: "Bestanden die je lang niet opent", opties: ["Alles direct bij de hand", "Na een jaar goedkoper bewaren", "Na drie maanden goedkoper bewaren", "Na een maand, en één back-up in het archief"] },
   { id: "kracht", naam: "Snelheid", opties: ["Gewoon", "Vlot: minstens 2 processors en 4 GB geheugen", "Snel: minstens 4 processors en 8 GB geheugen", "Heel snel: minstens 8 processors en 16 GB geheugen"] },
   { id: "ruimte", naam: "Ruimte op je servers", opties: ["Wat er standaard bij zit", "Minstens 80 GB", "Minstens 160 GB", "Minstens 320 GB"] },

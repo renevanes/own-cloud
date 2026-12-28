@@ -51,7 +51,6 @@ test("echt: tijdens een lange back-uptest gaan wijzigingen, back-ups en andere o
   const bij = (...namen: string[]) => waitFor(`${namen.join(" en ")} bij`, async () => { const a = await achter(); return namen.every((n) => a[n] === 0); }, 30_000);
   for (let i = 0; i < 3; i++) await stuur("/api/contacts", { name: `Klant ${i}` });
   await bij("werk", "kopie", "derde");
-  await waitFor("de eerste test, die vanzelf begint", () => readDb(data, (db) => db.prepare("SELECT 1 FROM cluster_events WHERE kind = 'drill'").get()), 30_000);
 
   // Uit 'kopie' komt niets terug tot `laat()`: de test van die opslag blijft bezig.
   houdVast((m, bucket, key) => m === "GET" && bucket === "kopie" && key.startsWith("db/snapshots/"));

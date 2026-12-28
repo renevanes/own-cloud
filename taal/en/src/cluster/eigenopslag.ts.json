@@ -1,5 +1,6 @@
 {
  "De machine wordt klaargezet": "The machine is being set up",
+ "Je cloud test eerst of alles terug te halen is uit een back-up die blijft. Kijk bij Back-uptests hoe ver hij is, en probeer het daarna opnieuw.": "Your cloud first tests whether everything can be restored from a backup that stays. See Restore tests for its progress, and try again after that.",
  "Je cloud kan deze machine niet bereiken op {0}. Zet in je router poort {1} open naar deze machine. Het gaat daarna vanzelf verder.": "Your cloud can't reach this machine at {0}. Open port {1} to this machine in your router. It then continues by itself.",
  "Je cloud bereikt de machine, maar kan er niets bewaren. Kijk of de schijf niet vol is en of de klok goed staat.": "Your cloud can reach the machine but can't store anything on it. Check that the disk isn't full and that the clock is right.",
  "Aangesloten. Je back-up wordt er nu naartoe gekopieerd. Dat kan bij veel foto's dagen duren.": "Connected. Your backup is now being copied to it. With many photos this can take days.",
