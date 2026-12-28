@@ -337,6 +337,8 @@ function gratisItem(x: Item, g: GCtx): Item {
     }
     case "scaleway":
       return opnieuw(x, { kosten: "gratis account; je betaalt alleen wat je klanten gebruiken (zit in je prijs)", ...(x.status === "open" ? { detail: "Nog geen sleutel. Een account is gratis; Scaleway vraagt wel een betaalmethode" } : {}) }, "Gratis account");
+    case "klantservers":
+      return opnieuw(x, {}, "Gratis account");
     case "mollie":
       return opnieuw(x, { kosten: "gratis account; geen vaste kosten, per betaling een klein bedrag (zit in je prijs)" }, "Gratis account");
     case "mail":
