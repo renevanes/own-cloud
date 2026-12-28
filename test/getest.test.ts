@@ -52,3 +52,9 @@ test("een voorstel en een uitgave verdelen de browserproeven in evenveel delen, 
   assert.ok(voorstel.includes(`matrix: { deel: [${ALLES.browser.join(", ")}] }`), "elk deel draait bij een voorstel");
   for (const w of [voorstel, lees(".github/workflows/ci.yml")]) assert.deepEqual([...w.matchAll(/--shard=\$\{\{ matrix\.deel \}\}\/(\d+)/g)].map((m) => Number(m[1])), [n]);
 });
+
+test("wat een concept overslaat, breekt de proef van een voorstel dat klaar is nooit af", () => {
+  const map = ".github/workflows", concept = fs.readdirSync(map).map((f) => [f, fs.readFileSync(path.join(map, f), "utf8")]).filter(([, t]) => t.includes("!github.event.pull_request.draft"));
+  assert.ok(concept.length >= 2, "webapp.yml en toestel.yml");
+  for (const [f, t] of concept) assert.match(t, /^  group: .*github\.event\.pull_request\.draft && '-concept' \|\| ''/m, f);
+});
