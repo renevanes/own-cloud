@@ -73,9 +73,12 @@ export async function runJobs(svc: ClusterService) {
   }
 }
 
+const minuten = (ms: number) => Math.round(ms / 60_000);
+
 /** Eén stap van één opdracht, en opslaan hoe ver hij is. */
 async function voer(svc: ClusterService, job: Job) {
-  const db = svc.db!, state = JSON.parse(job.state);
+  const db = svc.db!, state = JSON.parse(job.state), gewacht = minuten(Date.now() - job.created);
+  if (job.status === "pending" && gewacht >= 5) svc.event("job", `${TITEL[job.type]}: begint nu, na ${gewacht} minuten wachten`, "info", { id: job.id });
   try {
     const r = (await STEPS[job.type](svc, JSON.parse(job.params), state, job)) ?? {};
     const newState = JSON.stringify(r.state ?? state);
@@ -88,13 +91,17 @@ async function voer(svc: ClusterService, job: Job) {
     const attempts = job.attempts + 1;
     const msg = (e as Error).message;
     if (attempts >= 30) finish(svc, job, "failed", msg);
-    else db.prepare("UPDATE cluster_jobs SET status = 'running', error = ?, attempts = ?, updated = ? WHERE id = ?").run(msg, attempts, Date.now(), job.id);
+    else {
+      db.prepare("UPDATE cluster_jobs SET status = 'running', error = ?, attempts = ?, updated = ? WHERE id = ?").run(msg, attempts, Date.now(), job.id);
+      if (!job.error) svc.event("job", `${TITEL[job.type]}: lukt nog niet, je cloud probeert het opnieuw. ${msg}`, "warn", { id: job.id });
+    }
   }
 }
 
 function finish(svc: ClusterService, job: Job, status: "done" | "failed", error: string | null, state?: string) {
   svc.db!.prepare("UPDATE cluster_jobs SET status = ?, error = ?, state = COALESCE(?, state), updated = ? WHERE id = ?").run(status, error, state ?? null, Date.now(), job.id);
-  svc.event("job", status === "done" ? `${TITEL[job.type]}: klaar` : `${TITEL[job.type]}: mislukt. ${error}`, status === "done" ? "info" : "error", { id: job.id });
+  const duur = minuten(Date.now() - job.created), klaar = duur >= 2 ? `${TITEL[job.type]}: klaar, na ${duur} minuten` : `${TITEL[job.type]}: klaar`;
+  svc.event("job", status === "done" ? klaar : `${TITEL[job.type]}: mislukt. ${error}`, status === "done" ? "info" : "error", { id: job.id });
 }
 
 function node(svc: ClusterService, id: string) {

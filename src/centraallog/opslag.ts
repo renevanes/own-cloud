@@ -115,7 +115,7 @@ export class Logdoos {
   /** Het nieuwste eerst. `voor`: alleen wat daarvoor voor het laatst gebeurde. */
   lees(o: { voor?: number; aantal: number; soorten: Soort[]; mis?: boolean; /** Ook wat het programma opschreef zonder dat er iets mis was. */ alles?: boolean; server?: string; zoek?: string }): (Regel & { server: string })[] {
     const waar = ["r.tot < ?", `r.soort IN (${o.soorten.map(() => "?").join(",")})`], p: (string | number)[] = [o.voor ?? Number.MAX_SAFE_INTEGER, ...o.soorten];
-    if (o.mis) waar.push("r.niveau != 'info'"); else if (!o.alles) waar.push("(r.niveau != 'info' OR r.soort != 'techniek')");
+    if (o.mis) waar.push("r.niveau IN ('warn', 'error')"); else if (!o.alles) waar.push("(r.niveau IN ('warn', 'error') OR r.soort IN ('cloud', 'taak'))");
     if (o.server) { waar.push("b.server = ?"); p.push(o.server); }
     if (o.zoek) { waar.push("instr(plat(r.tekst), ?)"); p.push(plat(o.zoek)); }
     return this.db.prepare(`SELECT r.*, b.server FROM regels r JOIN bronnen b ON b.bron = r.bron WHERE ${waar.join(" AND ")} ORDER BY r.tot DESC, r.id DESC LIMIT ?`).all(...p, o.aantal) as (Regel & { server: string })[];

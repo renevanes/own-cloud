@@ -49,7 +49,7 @@ export function regels(v: Vraag, me: number, nu = Date.now()): { regels: LogRege
   }
   if (!server && welke !== "app" && welke !== "techniek") {
     const taak = [...TAAKSOORTEN], waar = ["ts < ?", "ts >= ?"], p: (string | number)[] = [voor, vanaf];
-    if (mis) waar.push("level != 'info'");
+    if (mis) waar.push("level IN ('warn', 'error')");
     if (welke === "taak" || welke === "cloud") { waar.push(`kind ${welke === "cloud" ? "NOT " : ""}IN (${taak.map(() => "?").join(",")})`); p.push(...taak); }
     if (zoek) { waar.push("instr(plat(message), ?)"); p.push(plat(zoek)); }
     for (const e of db.prepare(`SELECT id, ts, level, kind, message FROM cluster_events WHERE ${waar.join(" AND ")} ORDER BY id DESC LIMIT ?`).all(...p, n) as { id: number; ts: number; level: Niveau; kind: string; message: string }[])
@@ -79,7 +79,7 @@ export function centraallogRoutes(app: FastifyInstance) {
       ...regels({ welke, voor, aantal, server, zoek: zoek?.trim() || undefined }, uid(req), nu),
       /** Hoeveel verschillende dingen er de laatste 24 uur misgingen. */
       mis: vandaag && { fout: vandaag.filter((r) => r.niveau === "error").length, let: vandaag.filter((r) => r.niveau === "warn").length },
-      servers: servers.map((s) => ({ id: s.server, naam: namen.get(s.server), laatst: s.laatst, gehoord: s.server === runtime.server ? nu : gehoord.get(s.server) ?? null })),
+      servers: servers.map((s) => ({ id: s.server, naam: namen.get(s.server), laatst: s.laatst, /** Net gestart en nog niet rondgevraagd: dan is er niets te zeggen over een ander. */ gehoord: s.server === runtime.server || !gehoord.has(s.server) && process.uptime() < 300 ? nu : gehoord.get(s.server) ?? null })),
       bewaarDagen: centraallogDagen(), meelezen: magMeelezen(), cluster: runtime.enabled,
     };
   });
