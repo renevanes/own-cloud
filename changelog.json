@@ -1,5 +1,14 @@
 [
   {
+    "version": "1.307",
+    "date": "2026-12-28",
+    "changes": [
+      "Back-uptests: zie hoe lang je back-ups blijven, hoeveel ruimte ze innemen en wat er weg zou gaan als je oude back-ups uitdunt. Er gaat niets weg zolang je dat niet zelf kiest.",
+      "Bij Regels kies je hoe lang elke back-up blijft: altijd (zoals nu), een jaar, een half jaar of drie maanden. Van daarvoor blijft er één back-up per maand.",
+      "Tijdmachine: ligt de dichtstbijzijnde back-up dagen eerder dan het moment dat je kiest, dan staat dat erbij."
+    ]
+  },
+  {
     "version": "1.306",
     "date": "2026-12-28",
     "changes": [
