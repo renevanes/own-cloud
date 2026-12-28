@@ -1,2 +1,0 @@
-Een server die al verder is, wordt bij het bijwerken nooit meer teruggezet naar een oudere versie
-Mail opent sneller als je gesprekken naar een andere omgeving bracht: het tellen van labels houdt je cloud niet meer op
