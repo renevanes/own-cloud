@@ -37,6 +37,7 @@ jobs:
   versie:
     if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-24.04
+    timeout-minutes: 15
     permissions:
       contents: write   # alleen om een versiecommit te maken voor een samengevoegd voorstel (zie hieronder)
       actions: write    # en daarna deze pijplijn opnieuw te starten voor die commit
@@ -117,7 +118,8 @@ jobs:
   browser:
     needs: versie
     if: needs.versie.outputs.skip != 'true' && needs.versie.outputs.browser != '[]'
-    # Twee delen naast elkaar, en binnen elk deel twee proeven tegelijk met elk een eigen server (playwright.config.ts).
+    # Drie delen naast elkaar, en binnen elk deel twee proeven tegelijk met elk een eigen server (playwright.config.ts).
+    # Hetzelfde aantal staat in webapp.yml, ci.yml en scripts/getest.sh; anders blijft er een deel ongetest (test/getest.test.ts let daarop).
     strategy:
       fail-fast: false
       matrix: { deel: "${{ fromJSON(needs.versie.outputs.browser) }}" }
@@ -130,7 +132,7 @@ jobs:
       - run: scripts/ci-pakketten.sh ffmpeg libheif-examples libheif-plugin-libde265 poppler-utils tesseract-ocr tesseract-ocr-eng
       - run: npm ci || npm ci   # één keer opnieuw als het netwerk hapert
       - run: node scripts/face-models.mjs
-      - run: npx playwright install --with-deps chromium && npm run test:browser -- --shard=${{ matrix.deel }}/2
+      - run: npx playwright install --with-deps chromium && npm run test:browser -- --shard=${{ matrix.deel }}/3
 
   core:
     needs: versie
@@ -236,6 +238,7 @@ jobs:
     # Een overgeslagen proef was al goed bij het voorstel; een mislukte of afgebroken proef houdt de uitgave tegen.
     if: ${{ !cancelled() && !failure() && github.ref == 'refs/heads/main' && needs.versie.result == 'success' && needs.apk.result == 'success' && needs.images.result == 'success' }}
     runs-on: ubuntu-24.04
+    timeout-minutes: 15
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
@@ -360,6 +363,7 @@ jobs:
     needs: [versie, publish-app, images]
     if: ${{ !cancelled() && !failure() && github.ref == 'refs/heads/main' && needs.publish-app.result == 'success' && needs.images.result == 'success' }}
     runs-on: ubuntu-24.04
+    timeout-minutes: 15
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8

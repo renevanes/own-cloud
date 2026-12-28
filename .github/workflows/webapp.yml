@@ -28,10 +28,11 @@ jobs:
     permissions:
       contents: read
       statuses: write   # alleen om te onthouden dat deze code getest is
-    # Twee delen naast elkaar, en binnen elk deel twee proeven tegelijk met elk een eigen server (playwright.config.ts).
+    # Drie delen naast elkaar, en binnen elk deel twee proeven tegelijk met elk een eigen server (playwright.config.ts).
+    # Hetzelfde aantal staat in webapp.yml, ci.yml en scripts/getest.sh; anders blijft er een deel ongetest (test/getest.test.ts let daarop).
     strategy:
       fail-fast: false
-      matrix: { deel: [1, 2] }
+      matrix: { deel: [1, 2, 3] }
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     steps:
@@ -42,7 +43,7 @@ jobs:
       - run: npm ci || npm ci   # één keer opnieuw als het netwerk hapert
       - run: node scripts/face-models.mjs
       - run: npx playwright install --with-deps chromium
-      - run: npm run test:browser -- --shard=${{ matrix.deel }}/2
+      - run: npm run test:browser -- --shard=${{ matrix.deel }}/3
       - name: Onthouden dat deze code de proef doorstond (scripts/getest.sh)
         if: github.event.pull_request.head.repo.full_name == github.repository
         continue-on-error: true   # lukt het niet, dan test de uitgave gewoon alles
