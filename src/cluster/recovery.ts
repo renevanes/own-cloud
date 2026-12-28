@@ -11,9 +11,9 @@ export interface BlobProof { total: number; checked: number; bytes: number; miss
 
 /**
  * Verify every reference from the restored database, including staging and queued outgoing mail. `into`: also keep the files there (a real restore).
- * `tegelijk`: hoeveel bestanden tegelijk; op een server die ook iets anders doet blijft dat één.
+ * `tegelijk`: hoeveel bestanden tegelijk. `tussendoor`: vóór elk bestand, om ruimte te geven aan ander werk; gooit die een fout, dan stopt het nakijken.
  */
-export async function verifyRestoredBlobs(db: Database.Database, store: ObjectStore, key: Buffer, into?: string, tegelijk = 1): Promise<BlobProof> {
+export async function verifyRestoredBlobs(db: Database.Database, store: ObjectStore, key: Buffer, into?: string, tegelijk = 1, tussendoor?: () => Promise<void>): Promise<BlobProof> {
   const proof: BlobProof = { total: 0, checked: 0, bytes: 0, missing: 0, damaged: 0, archief: 0, failures: [] };
   const seen = new Set<string>();
   const wacht = db.prepare("SELECT 1 FROM sqlite_master WHERE type='table' AND name='mail_wacht'").get() ? "UNION ALL SELECT raw_path, size, NULL, 0 FROM mail_wacht" : ""; // staat niet in een oudere back-up
@@ -52,12 +52,17 @@ export async function verifyRestoredBlobs(db: Database.Database, store: ObjectSt
       proof.damaged++; if (proof.failures.length < 20) proof.failures.push(`Beschadigd: ${r.p}`);
     }
   };
-  await Promise.all(Array.from({ length: tegelijk }, async () => {
-    for (let n = rows.next(); !n.done; n = rows.next()) {
-      if (seen.has(n.value.p)) continue;
-      seen.add(n.value.p); proof.total++;
-      await een(n.value);
-    }
-  }));
+  try {
+    await Promise.all(Array.from({ length: tegelijk }, async () => {
+      for (;;) {
+        await tussendoor?.();
+        let n = rows.next();
+        while (!n.done && seen.has(n.value.p)) n = rows.next();
+        if (n.done) return;
+        seen.add(n.value.p); proof.total++;
+        await een(n.value);
+      }
+    }));
+  } finally { rows.return?.(); } // halverwege gestopt: anders is de database niet te sluiten
   return proof;
 }

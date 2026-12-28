@@ -215,7 +215,8 @@ export function bewakingControles(): Check[] {
 export function herstart(reply: FastifyReply) {
   const nee = (statusCode: number, message: string) => Object.assign(new Error(message), { statusCode });
   if (!bewakingBron.herstart) throw nee(400, "Deze cloud kan zichzelf niet herstarten. Doe het op de computer waar hij draait.");
-  if (db.prepare("SELECT 1 FROM cluster_jobs WHERE status IN ('pending','running')").get()) throw nee(409, "Je cloud is nog ergens mee bezig, bijvoorbeeld een back-up of een update. Probeer het zo nog eens.");
+  // Een back-uptest mag: die gaat na het herstarten verder (cluster/backuptest.ts).
+  if (db.prepare("SELECT 1 FROM cluster_jobs WHERE status IN ('pending','running') AND type != 'drill'").get()) throw nee(409, "Je cloud is nog ergens mee bezig, bijvoorbeeld een back-up of een update. Probeer het zo nog eens.");
   if (Date.now() - Number(getSetting("bewaking_herstart") ?? 0) < 2 * MIN) throw nee(409, "Je cloud is net herstart. Wacht een paar minuten.");
   setSetting("bewaking_herstart", String(Date.now()));
   // Pas stoppen als het antwoord weg is, en alleen als het bewaren veilig bevestigd werd.

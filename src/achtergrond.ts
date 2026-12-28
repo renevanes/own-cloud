@@ -54,6 +54,7 @@ const NOG: Record<Taak, () => number | null | undefined> = {
   uitschrijven: opnamesInRij,
   inpakken: () => undefined,
   backup: () => (runtime.enabled ? undefined : null),
+  backuptest: () => (runtime.enabled ? tel("SELECT COUNT(*) FROM cluster_jobs WHERE type = 'drill' AND status IN ('pending','running')") : null),
 };
 /** Wat er misging, in de woorden van het onderdeel zelf. */
 const FOUT: Partial<Record<Taak, () => string | null>> = {
