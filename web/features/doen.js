@@ -17,7 +17,7 @@ function maak({ api, esc, section }) {
     const n = info.items.filter((d) => !["cloud:fout", "mij:inrichten"].includes(d.id)).length, stel = info.items.find((d) => d.id === "mij:inrichten");
     kaart.hidden = !stel; kaart.innerHTML = stel ? `<span class="tegel">${icoon("instellingen")}</span><a class="grow" href="#instellingen/inrichten"><b>${esc(stel.titel)}</b><small>${esc(stel.uitleg)}</small></a><button type="button" class="ghost icoonknop" title="Niet meer tonen" aria-label="Niet meer tonen">${icoon("sluit")}</button>` : "";
     regel.hidden = !n; regel.innerHTML = n ? `${icoon("taken")}<b>${n}</b><span>te doen</span>` : "";
-    regel.title = n === 1 ? "Er is nog één ding te doen" : `Er zijn nog ${n} dingen te doen`; regel.setAttribute("aria-label", regel.title);
+    regel.title = n === 1 ? "Er is nog één ding te doen" : `Er zijn nog ${n} dingen te doen`; regel.setAttribute("aria-label", `${n} te doen`);
     root.innerHTML = `<h2>Wat moet er nog</h2>${info.items.length ? `<ul class="meer-group doen-lijst">${info.items.map(punt).join("")}</ul>` : `<p>Je bent helemaal bij.</p>`}
       ${info.eraf ? `<button type="button" class="linkknop" data-geen-icoon data-terug>Toon weer wat je van de lijst haalde</button>` : ""}`;
   }
@@ -35,7 +35,7 @@ function maak({ api, esc, section }) {
   return {
     /** Het knopje en de kaart op Vandaag. Lukt het niet (oude server, geen verbinding), dan staat hij er gewoon niet. */
     bij: () => laad().catch(() => { regel.hidden = kaart.hidden = true; }),
-    async show() { if (!info) root.innerHTML = "<h2>Wat moet er nog</h2><p>Bezig met laden…</p>"; try { await laad(); } catch (e) { root.innerHTML = `<h2>Wat moet er nog</h2><p class="error">${esc(e.message)}</p>`; } },
+    async show() { if (!info) root.innerHTML = "<h2>Wat moet er nog</h2><p>Bezig met laden…</p>"; try { await laad(); } catch (e) { root.innerHTML = `<h2>Wat moet er nog</h2><p class="error" role="alert">${esc(e.message)}</p>`; } },
   };
 }
 

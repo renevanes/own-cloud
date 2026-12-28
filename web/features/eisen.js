@@ -45,7 +45,7 @@ function createEisen({ api, esc, me, section }) {
       <p class="error" role="alert"></p><div class="row">${uit}<span class="grow"></span><button class="primary">${icoon("rechts")} Verder</button></div></form>`, async (el) => code(await api("/api/security/mfa/enrol", { method: "POST", body: { password: el.password.value } })));
     dialog.showModal();
   }
-  return { eerst, show: async (naam) => { if (naam !== "iedereen") return; try { teken(await api("/api/security/iedereen")); } catch (err) { root.innerHTML = `<h2>Ieders veiligheid</h2><p class="error">${esc(err.message)}</p>`; } } };
+  return { eerst, show: async (naam) => { if (naam !== "iedereen") return; try { teken(await api("/api/security/iedereen")); } catch (err) { root.innerHTML = `<h2>Ieders veiligheid</h2><p class="error" role="alert">${esc(err.message)}</p>`; } } };
 }
 
 /** Hoe dit onderdeel in de app komt: zie index.js. */

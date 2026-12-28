@@ -59,7 +59,7 @@ function maak({ api, esc, section }) {
     root.querySelector("form").onsubmit = (e) => { e.preventDefault(); antwoord({ akkoord: true, delen: gekozen(e.target) }); };
     root.querySelector("[data-nee]").onclick = () => antwoord({ akkoord: false });
   }
-  return { vraag, show: async () => { try { teken(await api("/api/vertrek")); } catch (err) { root.innerHTML = `<h2>Je account overdragen</h2><p class="error">${esc(err.message)}</p>`; } } };
+  return { vraag, show: async () => { try { teken(await api("/api/vertrek")); } catch (err) { root.innerHTML = `<h2>Je account overdragen</h2><p class="error" role="alert">${esc(err.message)}</p>`; } } };
 }
 
 /** Hoe dit onderdeel in de app komt: zie index.js. */

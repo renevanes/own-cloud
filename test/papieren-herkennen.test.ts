@@ -144,3 +144,7 @@ test("Wanneer het tijd is om er iets mee te doen", () => {
   assert.equal(aandacht({ ...p, gehad: "2027-02-28" }, "2027-02-10", 30), null); assert.equal(aandacht({ ...p, gehad: "2027-02-28" }, "2028-02-10", 30), "2028-02-29"); assert.equal(aandacht({ ...p, opgezegd: "2027-02-01" }, "2027-02-10", 30), null);
   const g = { ...p, opzeg: "", verlengt: "" }; assert.equal(aandacht(g, "2027-04-10", 30), "2027-03-31"); assert.equal(aandacht(g, "2027-04-15", 30), null);
 });
+test("Een bon met de garantie erop is een garantie, een gewone factuur blijft een rekening", () => {
+  const bon = lees("Witgoed Wonder\nFactuur 12-11-2025\nWasmachine € 649,00\nGarantie 5 jaar", { naam: "Garantie wasmachine.pdf", vandaag: "2025-12-01" }); assert.equal(bon.soort, "garantie"); assert.equal(bon.eind, "2030-11-11");
+  const rekening = lees("Witgoed Wonder\nFactuur 12-11-2025\nFactuurnummer 20251\nWasmachine met 2 jaar garantie\nTe betalen € 649,00", { naam: "Factuur 20251.pdf", vandaag: "2025-12-01" }); assert.equal(rekening.soort, "rekening"); assert.notEqual(rekening.eind, "2027-11-11", "de garantie is geen betaaldatum");
+});

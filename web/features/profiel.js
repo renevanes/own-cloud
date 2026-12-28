@@ -153,7 +153,7 @@ export function createProfiel({ api, esc, section, me, houdBij }) {
   async function render() {
     if (!me()?.owner) { root.innerHTML = `<h2>Profiel</h2><p class="muted">Dit ziet alleen de eigenaar van deze cloud.</p>`; return; }
     if (!p) root.innerHTML = `<h2>Profiel</h2><p class="muted">Bezig met laden…</p>`;
-    try { await laad(); } catch (e) { root.innerHTML = `<h2>Profiel</h2><p class="error">${esc(e.message)}</p>`; }
+    try { await laad(); } catch (e) { root.innerHTML = `<h2>Profiel</h2><p class="error" role="alert">${esc(e.message)}</p>`; }
   }
   // Terwijl je cloud servers maakt of weghaalt, zie je elke stap vanzelf. Anders alleen met de knop: prijzen veranderen niet elke minuut.
   houdBij("profiel", async (knop) => {

@@ -1,5 +1,6 @@
 /** Mail: mappen, de lijst en een bericht lezen. */
 import { icoon } from "/shared/iconen.js";
+import { metToetsen } from "/shared/lijsttoetsen.js";
 import { phoneScreen } from "../features/fold.js";
 import { melding } from "../features/melding.js";
 import { veegbaar } from "../features/vegen.js";
@@ -18,7 +19,9 @@ export const mail = { folder: "inbox", label: null, q: "", items: [], current: n
 
 export async function loadFolders() {
   const postvak = features.postvakken.huidig(), vraag = api("/api/mail/folders"); features.postvakken.ververs(); // ook als je er niet meer bij mag
-  const { folders, labels, snoozed = 0 } = await vraag;
+  const { folders: mappen, labels, snoozed = 0 } = await vraag;
+  // Wat je hier zelf schrijft staat achter de knop Concepten bovenaan. Deze map is voor concepten uit een mailprogramma: zonder die staat er maar één Concepten.
+  const folders = mappen.filter((f) => f.folder !== "drafts" || f.total || mail.folder === "drafts");
   if (postvak !== features.postvakken.huidig()) return; // intussen een ander postvak gekozen
   $("#folders").innerHTML = folders.map((f) =>
     `<li data-folder="${f.folder}" class="${!mail.label && !mail.q && mail.folder === f.folder ? "active" : ""}">${folderName(f.folder)}<span class="count">${f.unread || ""}</span></li>`).join("") +
@@ -32,13 +35,14 @@ export async function loadFolders() {
     return `<button type="button" class="ghost" ${map === "starred" ? 'data-starred="1"' : `data-folder="${esc(map)}"`} ${aan ? 'aria-current="true"' : ""} title="${esc(naam)}" aria-label="${esc(naam)}${aantal ? `, ${Number(aantal)}` : ""}">${icoon(teken)}${aantal ? "<i></i>" : ""}</button>`;
   }).join("");
   $("#labels").innerHTML = labels.map((l) => `<li data-label="${esc(l)}" class="${mail.label === l ? "active" : ""}">${icoon("label")}${esc(l)}</li>`).join("") || `<li class="muted">Geen</li>`;
+  wijsMap();
 }
 
 /** Wijst de map aan waar je in zit, meteen bij de tik; de aantallen komen daarna. */
 function wijsMap() {
   for (const el of $$("#folders li, #labels li, #mapStrook button")) {
     const { label, starred, folder } = el.dataset, hier = !mail.q && (label ? label === mail.label : !mail.label && mail.folder === (starred ? "starred" : folder));
-    if (el.matches("li")) el.classList.toggle("active", hier); else if (hier) el.setAttribute("aria-current", "true"); else el.removeAttribute("aria-current");
+    if (el.matches("li")) el.classList.toggle("active", hier); if (hier) el.setAttribute("aria-current", "true"); else el.removeAttribute("aria-current");
   }
 }
 /** De filters van de lijst die je nu ziet, als adres. */
@@ -85,7 +89,7 @@ export function drawMessages(vanaf = 0) {
   const nieuw = mail.items.slice(vanaf), koppen = features.mailgedrag.koppen(mail, nieuw, mail.items[vanaf - 1]);
   const html = nieuw.map((m, i) => `
     <li data-id="${m.id}"${koppen[i] ? ` data-kop="${esc(koppen[i])}"` : ""} class="${m.is_read ? "" : "unread"} ${mail.current === m.id ? "active" : ""} ${features.selectie.has(m.id) ? "gekozen" : ""}">
-      ${features.selectie.has(m.id) ? `<span class="ava" aria-hidden="true">${icoon("vink")}</span>` : avatar(who(m))}<span class="from">${esc(who(m))}</span>
+      ${features.selectie.has(m.id) ? `<span class="ava" aria-hidden="true">${icoon("vink")}</span>` : avatar(who(m))}${features.selectie.has(m.id) ? `<span class="sr">Gekozen, </span>` : ""}${m.is_read ? "" : `<span class="sr">Ongelezen, </span>`}<span class="from">${esc(who(m))}</span>
       <span class="date">${m.is_starred ? icoon("ster", "klein vol ster") : ""}${m.attachment_count ? icoon("bijlage", "klein") : ""}${m.snoozed_until ? `${icoon("klok", "klein")}${features.gemak.comesBack(m.snoozed_until)}` : m.returned ? `${icoon("klok", "klein")}Terug` : fmtDate(m.date)}</span>
       <span class="subj">${m.omgeving ? features.omgevingen.stipVan(m.omgeving) : features.omgevingen.stip("postvak", m.postvak)}${features.postvakken.merk(m)}${features.postteam.merk(m)}${esc(m.subject)}</span><span class="snip">${esc(m.snippet)}</span>
     </li>`).join("");
@@ -123,7 +127,27 @@ export function veegMail(m) {
     rechts: features.mailgedrag.veeg("rechts", m, veeg), links: features.mailgedrag.veeg("links", m, veeg),
   };
 }
-let leesBeurt = 0;
+/** Opende je het bericht met een toets, dan gaat een schermlezer meteen verder bij het onderwerp. Met Escape sta je weer in de lijst. */
+function metToets(e) { if (e.detail === 0) naarOnderwerp(); }
+function naarOnderwerp() { const kop = $("#reader > h2"); if (!kop) return; kop.tabIndex = -1; kop.focus({ preventScroll: true }); }
+/** Het bericht waar je met een toets iets mee doet: waar je in de lijst op staat, en anders wat er open is. */
+const bijToets = () => Number(document.activeElement?.closest?.("#messages li[data-id]")?.dataset.id) || mail.current;
+/** Het volgende (1) of vorige (-1) bericht openen. */
+export async function stapBericht(n) {
+  const i = mail.items.findIndex((m) => m.id === bijToets()), m = mail.items[i < 0 ? 0 : i + n]; if (!m) return;
+  const lezend = $("#reader").contains(document.activeElement); if ($("#messages").contains(document.activeElement)) berichten.naar(m.id);
+  $(`#messages li[data-id="${m.id}"]`)?.scrollIntoView({ block: "nearest" }); await openMessage(m.id); if (lezend) naarOnderwerp();
+}
+/** Wat de knop `act` boven een bericht doet. Koos je er een paar, dan gaat het om die. */
+export async function doeMetToets(act) {
+  const gekozen = $(`#selectieBalk:not([hidden]) [data-doe="${act === "delete" ? "trash" : act}"]:not(:disabled)`); if (gekozen) return gekozen.click();
+  const id = bijToets(), m = mail.items.find((x) => x.id === id); if (!id) return;
+  if (id !== mail.current) { if (m && act === "archive") return veeg(m, "archive"); if (m && act === "delete" && m.folder !== "trash") return veeg(m, "trash"); await openMessage(id); }
+  $(`#reader [data-act="${act}"]`)?.click();
+}
+export const kiesMetToets = () => { const id = bijToets(); if (id) features.selectie.toggle(id); };
+export function naarLijst() { if (mail.current) $("#reader [data-act=back]")?.click(); berichten?.naar(mail.current ?? mail.items[0]?.id); }
+let leesBeurt = 0, berichten = null;
 export function sluitBericht() {
   mail.current = null; leesBeurt++;
   const r = $("#reader"); r.className = "reader empty"; r.innerHTML = `<p class="muted">${icoon("mail")}Selecteer een bericht</p>`;
@@ -131,7 +155,7 @@ export function sluitBericht() {
 }
 
 export async function openMessage(id, opmaak = false) {
-  const beurt = ++leesBeurt, vorige = mail.current, wijsAan = () => $$("#messages li").forEach((li) => li.classList.toggle("active", Number(li.dataset.id) === mail.current));
+  const beurt = ++leesBeurt, vorige = mail.current, wijsAan = () => $$("#messages li").forEach((li) => { const hier = Number(li.dataset.id) === mail.current; li.classList.toggle("active", hier); if (hier) li.setAttribute("aria-current", "true"); else li.removeAttribute("aria-current"); });
   mail.current = id; wijsAan(); // meteen: bij een trage verbinding zie je dat je tik aankwam
   let m; try { m = Object.assign(await api("/api/mail/messages/" + id), { opmaak }); } catch (err) { if (beurt === leesBeurt) { mail.current = vorige; wijsAan(); } throw err; }
   if (beurt !== leesBeurt) return; // intussen op een ander bericht getikt
@@ -162,7 +186,7 @@ export async function openMessage(id, opmaak = false) {
     <div class="chips labels">${JSON.parse(m.labels || "[]").map((l) => `<button type="button" data-weg="${esc(l)}" aria-label="Label ${esc(l)} weghalen">${icoon("label", "klein")} ${esc(l)} ×</button>`).join("")}<button type="button" data-act="label">+ Label</button>${features.verplaatsen.chip(m)}${features.voorstel.knop(m)}${features.samenvatten.knop()}</div>
     ${features.lezen.kort(m, avatar(m.from_name || m.from_addr), fmtDate(m.date), features.voorstel.klein(m))}
     <div class="meta">${avatar(m.from_name || m.from_addr)}<div><b>${esc(m.from_name || "")}</b> &lt;${esc(m.from_addr)}&gt;<br>Aan: ${to}<br>${fmtFull(m.date)}${features.postvakken.meer() && m.postvak !== features.postvakken.eigen() ? ` in ${esc(features.postvakken.naam(m.postvak))}` : ""}${features.wegwerp.regel(m)}${features.nieuwsbrieven.knop(m)}${features.afdrukken.knop()}</div></div>
-    ${m.thread.length > 1 ? `<div class="thread">${m.thread.map((t) => `<div data-id="${t.id}" class="${t.id === m.id ? "cur" : ""}">${fmtDate(t.date)} · ${esc(t.from_name || t.from_addr)}${t.sent_by ? ` (verstuurd door ${esc(t.sent_by)})` : ""}</div>`).join("")}</div>` : ""}
+    ${m.thread.length > 1 ? `<div class="thread">${m.thread.map((t) => `<div data-id="${t.id}" ${t.id === m.id ? 'class="cur" aria-current="true"' : ""}>${fmtDate(t.date)} · ${esc(t.from_name || t.from_addr)}${t.sent_by ? ` (verstuurd door ${esc(t.sent_by)})` : ""}</div>`).join("")}</div>` : ""}
     ${features.bijlagen.rij(m)}
     <div id="inviteCard">${features.gemak.card(m.invite)}</div>
     ${features.mailgedrag.alsTekst(m) ? `<p class="muted"><small><a href="#" id="metOpmaak">Met opmaak tonen</a></small></p>` : ""}
@@ -183,7 +207,8 @@ export async function openMessage(id, opmaak = false) {
     else if ($("#loadImgs")) $("#loadImgs").onclick = (e) => { e.preventDefault(); render(true); $("#imgNote").remove(); };
   }
 
-  $$(".thread div", r).forEach((d) => (d.onclick = () => openMessage(Number(d.dataset.id))));
+  if ($(".thread", r)) metToetsen($(".thread", r), "div");
+  $$(".thread div", r).forEach((d) => (d.onclick = (e) => openMessage(Number(d.dataset.id)).then(() => metToets(e))));
   $("#inviteCard").onclick = async (e) => {
     const b = e.target.closest("[data-invite]"); if (!b) return;
     const box = $("#inviteCard"); $$("button", box).forEach((x) => (x.disabled = true));
@@ -256,7 +281,8 @@ export function initMail() {
     loadFolders(); loadMessages();
   };
   // Tik op het rondje om te kiezen; is er iets gekozen, dan kiest een tik op de rest van de regel ook.
-  $("#messages").onclick = (e) => { const li = e.target.closest("li[data-id]"); if (!li) return; const id = Number(li.dataset.id); if (features.selectie.on() || e.target.closest(".ava")) features.selectie.toggle(id); else openMessage(id); };
+  $("#messages").onclick = (e) => { const li = e.target.closest("li[data-id]"); if (!li) return; const id = Number(li.dataset.id); if (features.selectie.on() || e.target.closest(".ava")) features.selectie.toggle(id); else openMessage(id).then(() => metToets(e)); };
+  berichten = metToetsen($("#messages"), "li[data-id]"); for (const l of ["#folders", "#labels"]) metToetsen($(l), "li:not(.muted)", { sleutel: (el) => el.dataset.label ?? el.dataset.folder ?? "ster" });
   $("#kiesMail").onclick = () => features.selectie.start();
   $("#labelsBeheer").onclick = () => features.labels.manage();
   veegbaar($("#messages"), "li[data-id]", (li) => { const m = mail.items.find((x) => x.id === Number(li.dataset.id)); return m && veegMail(m); });

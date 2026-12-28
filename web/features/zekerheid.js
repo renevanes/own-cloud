@@ -193,7 +193,7 @@ export function createZekerheid({ api, esc, section, me, houdBij }) {
       const z = await api("/api/zekerheid"), tekst = JSON.stringify(z); gehaald = Date.now();
       if (stil && tekst === laatst) return;
       laatst = tekst; zetZelf(z.zelf); if (z.cluster) teken(z); else los();
-    } catch (e) { if (stil) return; laatst = ""; root.innerHTML = `<h2>Waar alles staat</h2><p class="error">${esc(e.message)}</p>`; }
+    } catch (e) { if (stil) return; laatst = ""; root.innerHTML = `<h2>Waar alles staat</h2><p class="error" role="alert">${esc(e.message)}</p>`; }
   }
   // Valt er iets uit terwijl je kijkt, dan zie je dat vanzelf. Alleen als er iets veranderde wordt er opnieuw getekend.
   houdBij("zekerheid", async (knop) => { if (knop) await render(); else if (Date.now() - gehaald > EVEN) await render(true); return false; });

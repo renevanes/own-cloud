@@ -273,7 +273,7 @@
         <div class="when">${when(m.date)}</div>
         <div class="subj">${esc(m.subject || "(geen onderwerp)")}${m.attach ? ` ${CLIP}` : ""}${tags}</div>
         <div class="snip">${esc(m.snippet || "")}</div>
-        <button class="star${m.flagged ? " on" : ""}" data-star="${esc(m.id)}" aria-label="${m.flagged ? "Ster weghalen" : "Ster geven"}">${ster(m.flagged)}</button>
+        <button class="star${m.flagged ? " on" : ""}" data-star="${esc(m.id)}" aria-label="Ster" aria-pressed="${!!m.flagged}">${ster(m.flagged)}</button>
       </li>`;
     }).join("");
     $("#more").hidden = !more;
@@ -361,7 +361,7 @@
         <button class="btn" data-act="replyAll">Allen beantwoorden</button>
         <button class="btn" data-act="forward">Doorsturen</button>
       </div>
-      ${m.thread && m.thread.length > 1 ? `<h3 class="small muted">Dit gesprek (${m.thread.length})</h3><ul class="thread">${m.thread.map((t) => `<li class="${t.current ? "cur" : ""}" data-thread="${esc(t.id)}">${when(t.date)} · ${esc(t.fromName || t.fromAddr)} <span class="muted">${esc(t.snippet || "")}</span></li>`).join("")}</ul>` : ""}`;
+      ${m.thread && m.thread.length > 1 ? `<h3 class="small muted">Dit gesprek (${m.thread.length})</h3><ul class="thread">${m.thread.map((t) => `<li><button data-thread="${esc(t.id)}" ${t.current ? 'aria-current="true"' : ""}>${when(t.date)} · ${esc(t.fromName || t.fromAddr)} <span class="muted">${esc(t.snippet || "")}</span></button></li>`).join("")}</ul>` : ""}`;
     sizeFrame();
     if ($("#showImgs")) $("#showImgs").onclick = () => { $("#frame").src = m.contentUrl + "?img=1"; $("#imgNote").remove(); };
     if ($("#refetch")) $("#refetch").onclick = () => openMessage(id);
@@ -383,7 +383,7 @@
 
   $("#message").addEventListener("click", (e) => {
     const t = e.target.closest("[data-thread]");
-    if (t && !t.classList.contains("cur")) { location.hash = "#msg/" + t.dataset.thread; return; }
+    if (t && !t.hasAttribute("aria-current")) { location.hash = "#msg/" + t.dataset.thread; return; }
     const o = e.target.closest("[data-open]"), s = e.target.closest("[data-save]");
     if (o || s) {
       const b = o || s;

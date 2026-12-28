@@ -111,7 +111,7 @@ function maak({ api, esc, section, me, houdBij }) {
   async function render() {
     if (!me()?.owner) { root.innerHTML = `<h2>Soorten opslag</h2><p class="muted">Dit ziet alleen de eigenaar van deze cloud.</p>`; return; }
     if (!d) root.innerHTML = `<h2>Soorten opslag</h2><p class="muted">Bezig met laden…</p>`;
-    try { await laad(); } catch (e) { root.innerHTML = `<h2>Soorten opslag</h2><p class="error">${esc(e.message)}</p>`; }
+    try { await laad(); } catch (e) { root.innerHTML = `<h2>Soorten opslag</h2><p class="error" role="alert">${esc(e.message)}</p>`; }
   }
   houdBij("opslagsoorten", async (knop) => { if (knop && me()?.owner) await laad(); return false; });
   return { show: (naam) => (naam === "opslagsoorten" ? render() : undefined) };

@@ -113,7 +113,7 @@ export function createOpslaggebruik({ api, esc, section, openers, melding, reloa
       o = nieuw; teken();
       const [g, d] = await Promise.all([api("/api/opslag/groot"), o.dubbel.aantal ? api("/api/opslag/dubbel") : { groepen: [] }]); if (mijn !== beurt) return;
       groot = g.items; dubbel = d.groepen; teken();
-    } catch (err) { if (mijn === beurt) root.innerHTML = `<h2>Opslag</h2><p class="error">${esc(err.message)}</p>`; }
+    } catch (err) { if (mijn === beurt) root.innerHTML = `<h2>Opslag</h2><p class="error" role="alert">${esc(err.message)}</p>`; }
   }
   houdBij("opslaggebruik", (knop) => (knop ? laad(true) : false)); // meten kost werk: alleen als je erom vraagt
   return { show: (naam) => { if (naam !== "opslaggebruik") return; toon = PER_KEER; if (!o) root.innerHTML = `<h2>Opslag</h2><p class="muted">Bezig met meten…</p>`; laad(); } };

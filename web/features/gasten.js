@@ -61,7 +61,7 @@ function createGasten(kit, delen) {
     $("[data-weg]").onclick = () => { if (confirm(`${g.naam} kan er dan meteen niet meer in. Wat je gast in jullie mappen en lijsten zette, blijft staan. Doorgaan?`)) doe(async () => { const r = await stuur(`/api/gasten/${g.id}`, "DELETE"); dialog.close(); teken(r.gasten, "Weggehaald."); }); };
   }
   async function laad() {
-    try { teken((await api("/api/gasten")).gasten); } catch (err) { root.innerHTML = `<h2>Gasten</h2><p class="error">${esc(err.message)}</p>`; }
+    try { teken((await api("/api/gasten")).gasten); } catch (err) { root.innerHTML = `<h2>Gasten</h2><p class="error" role="alert">${esc(err.message)}</p>`; }
   }
 
   // ───────── Het scherm van de gast ─────────

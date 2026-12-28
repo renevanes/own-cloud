@@ -26,7 +26,7 @@ export function tekenRaster(raster, fotos, { esc, leeg, stip = () => "", vanaf =
       neem(`kop ${vorige = m}`, () => { const h = document.createElement("h3"); h.textContent = m; h.insertAdjacentHTML("beforeend", VINK); return h; });
     }
     neem([f.id, f.has_thumb, f.is_video, f.is_favorite, f.bewerkt, stip(f.omgeving), opfoto === "niets", tekst(f)].join(), () => {
-      const el = document.createElement("div"), onder = tekst(f); el.className = "ph"; el.style.setProperty("--vorm", Math.min(3, Math.max(0.4, f.width && f.height ? f.width / f.height : 1)).toFixed(3));
+      const el = document.createElement("div"), onder = tekst(f); el.className = "ph"; el.setAttribute("role", "button"); el.setAttribute("aria-label", [f.is_video ? "Film" : "Foto", dag(f.taken_at), f.description].filter(Boolean).join(", ")); el.style.setProperty("--vorm", Math.min(3, Math.max(0.4, f.width && f.height ? f.width / f.height : 1)).toFixed(3));
       el.innerHTML = `${f.has_thumb ? `<img loading="lazy" src="${fotoAdres(f.id, "thumb", f.bewerkt)}" alt="">` : `<div class="muted" style="padding:8px;font-size:12px">${esc(f.filename)}</div>`}
       ${onder ? `<span class="ph-tekst">${esc(onder)}</span>` : ""}<span class="badge">${opfoto === "niets" ? "" : `${stip(f.omgeving)}${f.is_video ? icoon("speel", "klein vol") : ""}${f.is_favorite ? icoon("ster", "klein vol") : ""}`}</span>${VINK}`;
       return el;

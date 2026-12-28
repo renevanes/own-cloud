@@ -111,7 +111,7 @@ function maak({ api, esc, section, metTerugknop, houdBij }) {
       <p class="muted">Apple zegt dat het profiel niet ondertekend is. Dat klopt: het komt van je eigen cloud. In het bestand staat een wachtwoord, dus gooi het daarna weg.</p><div class="row-actions"><button type="button" class="primary" data-sluit>Klaar</button></div>`);
   }
 
-  return { show: async () => { try { await haalOp(); render(); kijkWeer(); } catch (e) { root.innerHTML = `<h2>Mailprogramma's</h2><p class="error">${esc(e.message)}</p>`; } } };
+  return { show: async () => { try { await haalOp(); render(); kijkWeer(); } catch (e) { root.innerHTML = `<h2>Mailprogramma's</h2><p class="error" role="alert">${esc(e.message)}</p>`; } } };
 }
 
 /** Hoe dit onderdeel in de app komt: zie index.js. */

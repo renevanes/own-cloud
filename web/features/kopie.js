@@ -47,7 +47,7 @@ export function createKopie({ api, esc, section, postvakken, houdBij }) {
     const t = s.status, p = t.progress;
     const line = !s.on ? (t.finished ? `Klaar. ${mails(t.imported)} opgehaald, daarna gestopt. Je wachtwoord is gewist.` : t.imported ? `Gestopt. ${mails(t.imported)} gekopieerd.` : "Kies hieronder wat je wilt kopiëren en zet het aan.")
       : `${mails(t.imported)} gekopieerd${t.failed ? `, ${nf(t.failed)} niet leesbaar` : ""}. ${!p ? "De eerste ronde begint zo." : p.done < p.total ? `${p.done} van ${p.total} mappen klaar.` : t.lastOk ? `Bijgewerkt om ${when(t.lastOk)}.` : ""}`;
-    return `<p>${esc(line)}</p>${t.error ? `<p class="form-msg err">${esc(t.error)}</p>` : ""}`;
+    return `<p>${esc(line)}</p>${t.error ? `<p class="form-msg err" role="alert">${esc(t.error)}</p>` : ""}`;
   }
   const card = (s) => `<h3 data-state="${esc(word(s))}">${esc(s.address)}</h3>
     <form class="form narrow-form" data-source="${s.id}">

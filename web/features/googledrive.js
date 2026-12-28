@@ -215,7 +215,7 @@ export function createBijhouden(D, { api, esc, section, metTerugknop, houdBij },
   return { async show(naam) {
     if (naam !== D.sec) return;
     vorige = ""; if (!data) root.innerHTML = `<h2>${esc(D.titel)}</h2><p class="muted">Laden…</p>`;
-    try { await laad(); } catch (e) { root.innerHTML = `<h2>${esc(D.titel)}</h2><p class="error">${esc(e.message)}</p>`; }
+    try { await laad(); } catch (e) { root.innerHTML = `<h2>${esc(D.titel)}</h2><p class="error" role="alert">${esc(e.message)}</p>`; }
   } };
 }
 

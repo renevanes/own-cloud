@@ -119,7 +119,7 @@ function maak({ api, esc, section, metTerugknop, houdBij }, delen) {
   return { kies: async (id, na) => { await laad(); kies(id, na); }, async show(naam) {
     if (naam !== "bijhouden") return;
     vorige = ""; if (!data) root.innerHTML = `<h2>${esc(TITEL)}</h2><p class="muted">Laden…</p>`;
-    try { await laad(); } catch (e) { root.innerHTML = `<h2>${esc(TITEL)}</h2><p class="error">${esc(e.message)}</p>`; }
+    try { await laad(); } catch (e) { root.innerHTML = `<h2>${esc(TITEL)}</h2><p class="error" role="alert">${esc(e.message)}</p>`; }
   } };
 }
 

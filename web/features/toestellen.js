@@ -1,7 +1,7 @@
 import { icoon } from "/shared/iconen.js";
 import { plat } from "/shared/plat.js";
-import { datumTijd } from "/shared/weergave.js";
-import { foldSections } from "./fold.js";
+import { tijd } from "/shared/weergave.js";
+import { foldSections, phoneScreen } from "./fold.js";
 import { overalUit } from "./veiligheid.js";
 
 /**
@@ -16,14 +16,21 @@ function createToestellen({ api, esc, me, section, houdBij }) {
   const dlg = venster("toestelDlg"), mensDlg = venster("toestelMensDlg"), kop = (t) => `<div class="row"><h3 class="grow">${esc(t)}</h3><button type="button" class="ghost icoonknop" data-dicht aria-label="Sluiten">${icoon("sluit")}</button></div>`;
   const open = (d, html) => { d.innerHTML = html; if (!d.open) d.showModal(); };
   const dag = (ms) => new Date(ms).toLocaleDateString("nl-NL", { day: "numeric", month: "long" });
-  let d = null, mens = null, zoek = "", tonen = PER_PAGINA, tonenDicht = PER_PAGINA;
+  let d = null, mens = null, zoek = "", tonen = PER_PAGINA, tonenDicht = PER_PAGINA, tonenEigen = 0;
+  /** Zoveel eigen toestellen tegelijk: op de telefoon blijft het scherm kort. */
+  const eigenPer = () => (phoneScreen() ? 4 : PER_PAGINA);
 
+  /** Vandaag en gisteren met de tijd, daarvoor de dag. */
+  function sinds(ms) {
+    const dagen = Math.round((new Date().setHours(0, 0, 0, 0) - new Date(ms).setHours(0, 0, 0, 0)) / 864e5);
+    return dagen <= 0 ? `vandaag om ${tijd(ms)}` : dagen === 1 ? `gisteren om ${tijd(ms)}` : `op ${dag(ms)}`;
+  }
   const icoonVan = (t) => icoon(t.wat ? "sleutel" : t.soort === "app" || /iPhone|iPad|Android/.test(t.model) ? "telefoon" : "computer");
   /** Van jezelf met de tijd erbij, van een ander alleen de dag. */
   function stand(t, eigen) {
     if (t.wat) return t.wat.map((w) => WAT[w] ?? w).join(", ");
     if (t.dicht) return `${t.dicht.door ? `Afgesloten door ${t.dicht.door} op ${dag(t.dicht.op)}` : `Afgesloten op ${dag(t.dicht.op)}`} · ${t.dicht.gewist ? "gewist" : "wordt gewist zodra het weer verbinding heeft"}`;
-    return [t.dit && "Dit apparaat", t.soort === "app" && "met de app", !t.ingelogd && "nu niet ingelogd", !t.dit && t.laatst && (eigen ? `laatst gebruikt ${datumTijd(t.laatst)}` : `laatst gebruikt op ${dag(t.laatst)}`)].filter(Boolean).join(" · ");
+    return [t.dit && "Dit apparaat", t.soort === "app" && "met de app", !t.ingelogd && "nu niet ingelogd", !t.dit && t.laatst && (eigen ? `laatst gebruikt ${sinds(t.laatst)}` : `laatst gebruikt op ${dag(t.laatst)}`)].filter(Boolean).join(" · ");
   }
   const rij = (t, eigen) => (t.dicht ? `<li>${icoonVan(t)}<span class="grow">${esc(t.naam)}<small>${esc(stand(t, eigen))}</small></span></li>`
     : `<li><button type="button" class="meer-row" data-toestel="${esc(t.id)}">${icoonVan(t)}<span class="grow">${esc(t.naam)}<small>${esc(stand(t, eigen))}</small></span>${icoon("rechts", "chev")}</button></li>`);
@@ -83,7 +90,7 @@ function createToestellen({ api, esc, me, section, houdBij }) {
       : `<label class="check"><input type="checkbox" id="toestelKeuze" ${d.keuze.aan ? "checked" : ""}> De eigenaar van je cloud mag mijn toestellen zien en afsluiten</label><p class="muted">Handig als je een toestel kwijt bent en zelf nergens bij kunt.</p>`)
       : !baas && d.beheerders.length ? `<p>${esc(d.beheerders.length === 1 ? `${d.beheerders[0]} ziet op welke toestellen je bent ingelogd, en kan er een afsluiten.` : `${d.beheerders.join(" en ")} zien op welke toestellen je bent ingelogd, en kunnen er een afsluiten.`)}</p>` : "";
     root.innerHTML = `<h2>Toestellen</h2><p>Hier ben je ingelogd. Sluit je een toestel af, dan wist het wat het bewaarde.</p>${d.blocked ? `<p class="muted">${esc(d.blocked)}</p>` : ""}<p class="form-msg ok" role="status">${esc(tekst)}</p>
-      <h3 data-state="${l.length}">Jouw toestellen</h3>${lijst(l, true)}${l.length > 1 ? '<button type="button" class="ghost" id="toestelRest">Overal uitloggen, behalve hier</button>' : ""}
+      <h3 data-state="${l.length}">Jouw toestellen</h3>${lijst(l.slice(0, tonenEigen), true)}${l.length > tonenEigen ? `<button type="button" class="ghost" data-meer-eigen>${esc(`Alle ${l.length} laten zien`)}</button>` : ""}${l.length > 1 ? '<button type="button" class="ghost" id="toestelRest">Overal uitloggen, behalve hier</button>' : ""}
       ${d.programmas.length ? `<h3 data-state="${d.programmas.length}">Met een app-wachtwoord</h3><p class="muted">Een programma dat je agenda, contacten, mail of bestanden ophaalt, bijvoorbeeld op een iPhone.</p>${lijst(d.programmas, true)}` : ""}
       ${d.mensen.length ? `<h3 data-state="${d.mensen.length}">Andere mensen</h3>${d.mensen.length > PER_PAGINA ? `<input type="search" id="toestelZoek" value="${esc(zoek)}" placeholder="Zoek een naam" aria-label="Zoek een naam">` : ""}<div id="toestelMensen"></div>${baas ? '<p class="muted">Ieder kiest zelf of jij de toestellen mag zien. Voor iedereen vastleggen kan bij <a href="#instellingen/afspraken">Regels</a>.</p>' : ""}` : ""}
       ${weg.length ? `<h3 data-state="${weg.length}">Afgesloten</h3>${lijst(weg.slice(0, tonenDicht), true)}${weg.length > tonenDicht ? '<button type="button" class="ghost" data-meer-dicht>Meer laten zien</button>' : ""}` : ""}
@@ -103,16 +110,17 @@ function createToestellen({ api, esc, me, section, houdBij }) {
       if (b.dataset.toestel) een(vind(d, b.dataset.toestel));
       else if (b.dataset.mens) await toonMens(Number(b.dataset.mens));
       else if ("meer" in b.dataset) { tonen += PER_PAGINA; mensen(); }
+      else if ("meerEigen" in b.dataset) { tonenEigen = Infinity; teken(); }
       else if ("meerDicht" in b.dataset) { tonenDicht += PER_PAGINA; teken(); }
       else if (b.id === "toestelRest" && await overalUit(api)) await laad("Alle andere toestellen zijn afgesloten.");
     } catch (err) { melden(err); }
   });
   async function laad(tekst) {
-    try { d = await api("/api/toestellen"); teken(tekst); } catch (err) { root.innerHTML = `<h2>Toestellen</h2><p class="error">${esc(err.message)}</p>`; }
+    try { d = await api("/api/toestellen"); teken(tekst); } catch (err) { root.innerHTML = `<h2>Toestellen</h2><p class="error" role="alert">${esc(err.message)}</p>`; }
   }
   /** Zolang een toestel zich nog moet wissen, loopt de lijst vanzelf mee. */
   houdBij("toestellen", async () => { if (zoek || document.querySelector("dialog:modal")) return true; const voor = JSON.stringify(d); d = await api("/api/toestellen"); if (JSON.stringify(d) !== voor) teken(); return dicht(d).some((t) => !t.dicht.gewist); });
-  return { show: (naam) => { if (naam === "toestellen") { zoek = ""; tonen = tonenDicht = PER_PAGINA; if (!d) root.innerHTML = "<h2>Toestellen</h2><p>Bezig met laden…</p>"; laad(); } } };
+  return { show: (naam) => { if (naam === "toestellen") { zoek = ""; tonen = tonenDicht = PER_PAGINA; tonenEigen = eigenPer(); if (!d) root.innerHTML = "<h2>Toestellen</h2><p>Bezig met laden…</p>"; laad(); } } };
 }
 
 /** Hoe dit onderdeel in de app komt: zie index.js. */

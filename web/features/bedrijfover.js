@@ -147,7 +147,7 @@ function maak({ api, esc, section, metTerugknop, houdBij }, delen) {
   const kijkMijn = houdBij("overgezet", async () => { const r = await api("/api/bedrijfover/mij"); tekenMijn(r); return r.van.some((v) => v.mail.nog || v.bestanden?.nog); });
   return { async show(naam) {
     const waar = naam === "bedrijfover" ? root : naam === "overgezet" ? mijn : null; if (!waar) return;
-    try { if (waar === mijn) { tekenMijn(await api("/api/bedrijfover/mij")); kijkMijn(); } else { vorige = ""; await laad(); kijkMee(); } } catch (e) { waar.innerHTML = `<h2>${waar === mijn ? "Wat is overgezet" : TITEL}</h2><p class="error">${esc(e.message)}</p>`; }
+    try { if (waar === mijn) { tekenMijn(await api("/api/bedrijfover/mij")); kijkMijn(); } else { vorige = ""; await laad(); kijkMee(); } } catch (e) { waar.innerHTML = `<h2>${waar === mijn ? "Wat is overgezet" : TITEL}</h2><p class="error" role="alert">${esc(e.message)}</p>`; }
   } };
 }
 

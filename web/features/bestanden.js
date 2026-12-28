@@ -180,7 +180,7 @@ export function createBestanden({ api, esc, me, offline, mailen, akkoord, bijlag
   // ───────── Bekijken ─────────
 
   const viewer = document.createElement("dialog"); viewer.className = "viewer"; viewer.id = "fileViewer";
-  viewer.innerHTML = `<div class="viewer-bar"><span class="grow files-name"></span><button type="button" class="ghost" data-bewerk hidden></button><a class="ghost btn icoonknop" data-download aria-label="Downloaden">${icoon("download")}</a><button type="button" class="ghost icoonknop" data-more aria-label="Meer">${icoon("puntjes")}</button><button type="button" class="ghost icoonknop" data-shut aria-label="Sluiten">${icoon("sluit")}</button></div><div class="viewer-media"></div>`;
+  viewer.innerHTML = `<div class="viewer-bar"><span class="grow files-name" data-titel></span><button type="button" class="ghost" data-bewerk hidden></button><a class="ghost btn icoonknop" data-download aria-label="Downloaden">${icoon("download")}</a><button type="button" class="ghost icoonknop" data-more aria-label="Meer">${icoon("puntjes")}</button><button type="button" class="ghost icoonknop" data-shut aria-label="Sluiten">${icoon("sluit")}</button></div><div class="viewer-media"></div>`;
   document.body.append(viewer);
   let shown = null, pdf = null, balk = null;
   // De terugknop van de telefoon sluit eerst het bestand, daarna pas de map.

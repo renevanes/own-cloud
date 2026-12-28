@@ -53,6 +53,7 @@
   <link rel="stylesheet" href="shared/vantelefoon.css">
   <link rel="stylesheet" href="shared/huisstijl.css">
   <link rel="stylesheet" href="shared/thema.css">
+  <link rel="stylesheet" href="shared/sneltoetsen.css">
   <link rel="stylesheet" href="/huisstijl.css">
   <link rel="stylesheet" href="shared/noodhulp.css">
   <link rel="stylesheet" href="shared/voortgang.css">
@@ -78,7 +79,7 @@
       <button class="primary">Inloggen</button>
       <button type="button" class="ghost" id="telefoonLogin" hidden><i data-icoon="telefoon"></i>Inloggen met je telefoon</button>
       <button type="button" class="ghost" id="passkeyLogin" hidden>Inloggen met een passkey</button>
-      <p id="loginError" class="error"></p>
+      <p id="loginError" class="error" role="alert"></p>
       <div id="telefoonVraag" class="telefoon-vraag" hidden></div>
       <p id="loginKeuzes" hidden><a href="https://appassets.androidplatform.net/start.html#keuzes">Andere cloud, of een nieuwe maken</a></p>
       <p class="versie versie-login" data-versies hidden></p>
@@ -95,7 +96,7 @@
       <input type="password" name="again" placeholder="Nog een keer" autocomplete="new-password" minlength="10" required>
       <small class="muted">Minstens 10 tekens.</small>
       <button class="primary">Wachtwoord instellen</button>
-      <p id="inviteError" class="error"></p>
+      <p id="inviteError" class="error" role="alert"></p>
     </form>
   </section>
 
@@ -104,7 +105,7 @@
     <header class="topbar">
       <i data-merk></i>
       <button type="button" class="omg-knop" data-omgeving-knop data-geen-icoon aria-label="Omgeving kiezen" hidden></button>
-      <nav class="tabs">
+      <nav class="tabs" aria-label="Onderdelen">
         <button data-tab="zoeken" class="wide-only" title="Zoeken in alles (Ctrl+K)"><i data-icoon="zoek"></i><span>Zoeken</span></button>
         <button data-tab="meldingen" class="wide-only"><i data-icoon="bel"></i><span>Meldingen</span><i class="bel-aantal" data-meldingen hidden></i></button>
         <button data-tab="vandaag" class="active"><i data-icoon="zon"></i><span>Vandaag</span></button>
@@ -129,7 +130,7 @@
     <div id="healthBanner" class="health-banner" hidden></div>
     <p id="offlineBanner" class="health-banner" role="status" hidden></p>
     <main id="tab-contacten" class="tab contacts" hidden>
-      <h2>Contacten</h2><p class="muted">Je eigen adresboek. Gebruik CardDAV bij Beveiliging om het met je telefoon of computer te synchroniseren.</p>
+      <h2>Contacten</h2><p class="muted">Je eigen adresboek, op al je apparaten hetzelfde.</p>
       <div id="contactInvites"></div>
       <form id="contactForm" class="form narrow-form"><input name="id" type="hidden"><input name="revision" type="hidden">
         <label>Naam<input name="name" required maxlength="1000"></label><label>E-mailadres<input name="email" type="email" maxlength="320"></label><label>Telefoon<input name="phone" type="tel" maxlength="100"></label>
@@ -193,7 +194,7 @@
       </div>
       <section class="list-pane">
         <button type="button" id="composeFab" class="primary fab" aria-label="Nieuw bericht"><i data-icoon="schrijf"></i></button>
-        <form id="mailSearch" class="search"><input type="search" id="mailQ" placeholder="Zoeken in mail"><button type="button" class="ghost weergave-knop" id="mailWeergave"></button><button type="button" class="ghost icoonknop" id="kiesMail" title="Berichten kiezen" aria-label="Berichten kiezen"><i data-icoon="taken"></i></button></form>
+        <form id="mailSearch" class="search"><input type="search" id="mailQ" placeholder="Zoeken in mail" aria-label="Zoeken in mail"><button type="button" class="ghost weergave-knop" id="mailWeergave"></button><button type="button" class="ghost icoonknop" id="kiesMail" title="Berichten kiezen" aria-label="Berichten kiezen"><i data-icoon="taken"></i></button></form>
         <div id="postvakBalk" class="postvak-balk" role="group" aria-label="Postvak" hidden></div>
         <p id="awayBanner" class="away-banner" hidden></p>
         <div id="selectieBalk" class="selectie-balk" role="toolbar" aria-label="Gekozen berichten" hidden></div>
@@ -673,7 +674,7 @@
       <p class="note">Hiermee verdwijnen <b>alle mail, agenda's, foto's en bestanden</b> van <b id="removeWho"></b>. Dat kan niet ongedaan worden gemaakt. Mail naar dit adres komt daarna bij jou binnen. Toestellen die hier nog zijn ingelogd, wissen wat ze van deze cloud bewaarden.</p>
       <p class="muted">Wil je alleen dat iemand niet meer kan inloggen? Kies dan <b>Uitschakelen</b>; dan blijft alles bewaard. Moet een ander verder met de gegevens? Kies <b>Overdragen en sluiten</b>.</p>
       <label>Typ ter bevestiging het adres <b id="removeAddr"></b><input name="confirm" autocomplete="off" autocapitalize="none" spellcheck="false" required></label>
-      <p class="error" id="removeError"></p>
+      <p class="error" id="removeError" role="alert"></p>
       <div class="row"><span class="grow"></span><button type="button" value="cancel" class="ghost">Annuleren</button><button value="ok" class="primary danger-bg">Definitief verwijderen</button></div>
     </form>
   </dialog>
@@ -695,12 +696,12 @@
       <div class="aan-rij"><input name="to" placeholder="Aan" aria-label="Aan, met komma's tussen adressen" autocomplete="off" required><button type="button" class="ghost" id="ccOpen"><i data-icoon="personen"></i>Cc en Bcc</button></div>
       <input name="cc" placeholder="Cc" aria-label="Cc" autocomplete="off" hidden>
       <input name="bcc" placeholder="Bcc: de anderen zien dit adres niet" aria-label="Bcc" autocomplete="off" hidden>
-      <input name="subject" placeholder="Onderwerp">
+      <input name="subject" placeholder="Onderwerp" aria-label="Onderwerp">
       <div class="opmaak-balk" id="composeTools"></div>
-      <textarea name="text" rows="12" placeholder="Bericht"></textarea>
+      <textarea name="text" rows="12" placeholder="Bericht" aria-label="Bericht"></textarea>
       <input type="file" name="files" multiple hidden>
       <input type="hidden" name="replyToId">
-      <p class="error" id="composeError"></p>
+      <p class="error" id="composeError" role="alert"></p>
       <div class="row"><button type="button" value="cancel" class="ghost" title="Sluiten"><i data-icoon="sluit"></i><span>Sluiten</span></button><b class="opstel-kop" aria-hidden="true">Nieuw bericht</b><button type="button" id="saveDraft" class="ghost" title="Bewaren"><i data-icoon="bewaar"></i><span>Bewaren</span></button><button type="button" id="sendLater" class="ghost icoonknop" title="Later versturen" aria-label="Later versturen"><i data-icoon="klok"></i></button><button id="sendBtn" class="primary" value="send"><i data-icoon="verzonden"></i><span>Versturen</span></button></div>
     </form>
   </dialog>
@@ -708,11 +709,11 @@
   <dialog id="eventDlg" class="dlg vol">
     <form id="eventForm" method="dialog">
       <h3 id="eventDlgTitle">Afspraak</h3>
-      <input name="title" placeholder="Titel" required>
+      <input name="title" placeholder="Titel" aria-label="Titel" required>
       <label class="check"><input type="checkbox" name="all_day"> Hele dag</label>
       <div class="row"><label>Start<input type="datetime-local" name="start" required></label><label>Eind<input type="datetime-local" name="end" required></label></div>
-      <input name="location" placeholder="Locatie">
-      <textarea name="description" rows="3" placeholder="Beschrijving"></textarea>
+      <input name="location" placeholder="Locatie" aria-label="Locatie">
+      <textarea name="description" rows="3" placeholder="Beschrijving" aria-label="Beschrijving"></textarea>
       <div class="row">
         <label>Herhalen<select name="rrule">
           <option value="">Niet</option><option value="FREQ=DAILY">Dagelijks</option><option value="FREQ=WEEKLY">Wekelijks</option>
@@ -733,7 +734,7 @@
     </form>
   </dialog>
 
-  <dialog id="photoDlg" class="viewer">
+  <dialog id="photoDlg" class="viewer" aria-label="Foto bekijken">
     <div class="viewer-bar">
       <button id="pvPrev" class="ghost icoonknop" aria-label="Vorige foto"><i data-icoon="links"></i></button><span id="pvInfo" class="grow"></span>
       <button id="pvFav" class="ghost icoonknop" aria-label="Favoriet"><i data-icoon="ster"></i></button><button type="button" id="pvBewerk" class="ghost icoonknop" aria-label="Foto bewerken"><i data-icoon="weergave"></i></button><button id="pvAlbum" class="ghost icoonknop" aria-label="In een album zetten"><i data-icoon="map-in"></i></button><a id="pvDownload" class="ghost btn icoonknop" aria-label="Downloaden"><i data-icoon="download"></i></a><button id="pvDelete" class="ghost danger icoonknop" aria-label="Verwijderen"><i data-icoon="prullenbak"></i></button>

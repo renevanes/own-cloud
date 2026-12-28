@@ -12,7 +12,7 @@ function maak({ api, esc, section }) {
       ${klaar.length ? `<details class="fold"><summary>Klaar<span class="fold-state">${klaar.length}</span></summary><ul class="meer-group">${klaar.map(rij).join("")}</ul></details>` : ""}
       ${over.length ? `<details class="fold"><summary>Overgeslagen<span class="fold-state">${over.length}</span></summary><ul class="feature-list">${over.map((s) => `<li><span class="grow">${esc(s.naam)}</span><button type="button" class="ghost" data-toch="${esc(s.id)}">Toch doen</button></li>`).join("")}</ul></details>` : ""}`;
   }
-  const fout = (err) => { root.innerHTML = `<h2>Je bedrijf inrichten</h2><p class="error">${esc(err.message)}</p>`; };
+  const fout = (err) => { root.innerHTML = `<h2>Je bedrijf inrichten</h2><p class="error" role="alert">${esc(err.message)}</p>`; };
   root.addEventListener("click", async (e) => {
     const b = e.target.closest("[data-over], [data-toch]"); if (!b) return; b.disabled = true;
     try { teken(await api("/api/bedrijf-inrichten", { method: "PUT", body: { id: b.dataset.over ?? b.dataset.toch, over: !!b.dataset.over } })); } catch (err) { fout(err); }

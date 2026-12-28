@@ -15,7 +15,7 @@ function maak({ api, esc, section }) {
       : `<p class="muted"><b>${esc(s.naam)}</b>. Haal een vinkje weg bij wat je niet nodig hebt.</p><form>${s.delen.map((d) => { const nieuw = d.dingen.filter((x) => !x.er); return `<label class="check"><input type="checkbox" name="deel" value="${d.id}" ${nieuw.length ? "checked" : "disabled"}><span><b>${DEEL[d.id]}</b><small class="muted" style="display:block">${nieuw.length ? esc(nieuw.map((x) => x.naam).join(", ")) : "Staat er al"}</small></span></label>`; }).join("")}
         <p class="error" role="alert"></p><div class="row"><button type="button" class="ghost" data-terug>Terug</button><span class="grow"></span><button class="primary">Klaarzetten</button></div></form>`}`;
   }
-  async function show() { open = null; klaar = null; try { ({ sets, groepen } = await api(`/api/sets${groep ? `?groep=${groep}` : ""}`)); teken(); } catch (err) { root.innerHTML = `<h2>Klaarzetten</h2><p class="error">${esc(err.message)}</p>`; groep = 0; } }
+  async function show() { open = null; klaar = null; try { ({ sets, groepen } = await api(`/api/sets${groep ? `?groep=${groep}` : ""}`)); teken(); } catch (err) { root.innerHTML = `<h2>Klaarzetten</h2><p class="error" role="alert">${esc(err.message)}</p>`; groep = 0; } }
   root.addEventListener("click", (e) => { const b = e.target.closest("[data-set]"); if (b) { open = b.dataset.set; teken(); } else if (e.target.closest("[data-terug]")) show(); });
   root.addEventListener("change", (e) => { if (e.target.name === "groep") { groep = Number(e.target.value); show(); } });
   root.addEventListener("submit", async (e) => {

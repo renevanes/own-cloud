@@ -94,7 +94,7 @@ export function createKosten({ api, esc, section, houdBij }) {
 
   async function render(melding = "") {
     if (!stand) root.innerHTML = `<h2>Kosten</h2><p class="muted">Kosten ophalen…</p>`;
-    try { stand = await api("/api/kosten"); } catch (e) { root.innerHTML = `<h2>Kosten</h2><p class="error">${esc(e.message)}</p>`; return; }
+    try { stand = await api("/api/kosten"); } catch (e) { root.innerHTML = `<h2>Kosten</h2><p class="error" role="alert">${esc(e.message)}</p>`; return; }
     if (stand.eigenaar) return eigenaar(stand, melding);
     root.innerHTML = `<h2>Kosten</h2>${stand.zichtbaar ? `${kop(stand, "je budget")}<p class="muted">Dit is jouw deel van de cloud: ${eur(stand.vast)} voor servers en vaste kosten, ${eur(stand.opslag)} voor de ${bytes(stand.bytes)} die je bewaart.</p></div><h3>Eerdere maanden</h3>${maanden(stand)}` : `<p class="muted">De eigenaar van deze cloud laat de kosten niet zien.</p>`}`;
     foldSections(root, fold);

@@ -127,7 +127,7 @@ export function maakGesprek(kit, vak, op) {
     dicht(); const mijn = ++beurt; st = { id, berichten: new Map(), namen: new Map(), onder: true, laadt: true, eerder: false, later: false, grens: 0, bijlagen: [], gemist: [] };
     vak.innerHTML = `<div class="chat-kop"><button type="button" class="ghost icoonknop chat-terug" data-terug aria-label="Terug">${icoon("links")}</button><button type="button" class="chat-naam" data-menu></button>
         <button type="button" class="ghost icoonknop" data-video aria-label="Videogesprek" hidden>${icoon("camera")}</button><button type="button" class="ghost icoonknop" data-menu aria-label="Over dit gesprek">${icoon("puntjes")}</button></div>
-      <div class="chat-rol" tabindex="0" aria-label="Berichten"><button type="button" class="ghost" data-eerder hidden>Eerdere berichten</button><ol class="chat-log" role="log"></ol><div class="files-empty chat-leeg" hidden></div></div>
+      <div class="chat-rol" tabindex="0" aria-label="Berichten"><button type="button" class="ghost" data-eerder hidden>Eerdere berichten</button><div class="chat-verloop" role="log"><ol class="chat-log"></ol></div><div class="files-empty chat-leeg" hidden></div></div>
       <button type="button" class="chat-nieuwste" data-nieuwste data-geen-icoon hidden>${icoon("download")}<span></span></button>
       <div class="chat-dicht muted" hidden>Diegene gebruikt Chat hier niet meer. Je kunt alles nog wel nalezen.</div>
       <form class="chat-invoer"><div class="chat-bij" hidden></div><ul class="chat-mee" hidden></ul>

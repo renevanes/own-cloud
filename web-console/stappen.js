@@ -21,7 +21,7 @@ export function wizardShell(current, inner) {
   const pct = Math.round(((idx < 0 ? MAIN_STEPS.length - 1 : idx) + 1) * 100 / MAIN_STEPS.length);
   return `<div class="wizard solo"><section class="pane">
     <div class="stepbar"><p class="steptitle">Stap ${idx + 1} van ${MAIN_STEPS.length} · ${esc(MAIN_STEPS[idx]?.[1] ?? "")}</p>
-      <div class="stepline" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${pct}"><i style="width:${pct}%"></i></div></div>
+      <div class="stepline" role="progressbar" aria-label="Hoe ver je bent" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${pct}"><i style="width:${pct}%"></i></div></div>
     ${inner}
     ${state?.vault && !config?.alleenDienst ? `<nav class="wiz-nav">${prevOf(current) ? `<button type="button" class="link" data-wiz="prev">Vorige stap</button>` : "<span></span>"}<button type="button" class="link quiet" data-wiz="reset">Opnieuw beginnen</button></nav>` : ""}
   </section></div>`;

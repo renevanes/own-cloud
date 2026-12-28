@@ -11,7 +11,6 @@ import { startImporteren } from "./schermen/importeren.js";
 import { boot, showInvite, startInloggen } from "./schermen/inloggen.js";
 import { startInstellingen } from "./schermen/instellingen.js";
 import { maakOnderdelen } from "./schermen/onderdelen.js";
-import { startOpenen } from "./schermen/openen.js";
 import { startTabs } from "./schermen/tabs.js";
 import { startTelefoon } from "./schermen/telefoon.js";
 
@@ -24,7 +23,7 @@ vangSchermfouten(); // vóór al het andere: ook een fout bij het starten komt i
 $$('dialog button[value="cancel"]').forEach((b) => (b.onclick = () => b.closest("dialog").close("cancel")));
 
 maakOnderdelen();
-for (const start of [startInloggen, startTabs, startOpenen, startAgenda, startFotos, startInstellingen, startGmail, startImporteren, startTelefoon]) start();
+for (const start of [startInloggen, startTabs, startAgenda, startFotos, startInstellingen, startGmail, startImporteren, startTelefoon]) start();
 
 const inviteCode = new URLSearchParams(location.search).get("uitnodiging");
 if (inviteCode) showInvite(inviteCode); else boot();

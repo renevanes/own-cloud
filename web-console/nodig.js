@@ -131,7 +131,7 @@ export async function renderNodig(box, ctx, opts = {}) {
     </fieldset>
     ${gratis && l.kosten ? `<div class="ngratis"><b>${esc(l.kosten.tekst)}</b><ul>${l.kosten.regels.map((r) => `<li>${esc(r)}</li>`).join("")}</ul><small class="muted">${esc(l.kosten.buiten)}</small></div>` : ""}
     <div class="sum"><b>${l.klaar === l.totaal ? "Klaar om te beginnen" : `Om te beginnen: ${l.klaar} van ${l.totaal} geregeld`}</b>
-      <div class="bar2" role="progressbar" aria-valuemin="0" aria-valuemax="${l.totaal}" aria-valuenow="${l.klaar}"><i style="width:${pct}%"></i></div>
+      <div class="bar2" role="progressbar" aria-label="Wat er geregeld is" aria-valuemin="0" aria-valuemax="${l.totaal}" aria-valuenow="${l.klaar}"><i style="width:${pct}%"></i></div>
       <small class="muted alleen-pc">Wat via een koppeling kan, regelt de app. Een account openen (met je naam, betaalgegevens of een ID-controle) doe je zelf; de app opent de juiste pagina en ziet daarna zelf dat het gelukt is.</small>
       ${opts.start ? `<div class="alleen-pc"><button type="button" class="btn primary" data-start>Beginnen</button></div>` : ""}</div>
     <h3 class="opt">Nodig om te beginnen <small class="muted alleen-tel">${l.klaar} van ${l.totaal}</small></h3>

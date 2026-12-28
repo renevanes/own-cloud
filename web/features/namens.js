@@ -89,7 +89,7 @@ function maak({ api, esc, me, section, reloadShared }, delen) {
     const b = e.target.closest("button"); if (!b) return;
     if ("nieuw" in b.dataset) formulier(); else if (b.dataset.wie) formulier(data.mijn.find((m) => m.id === Number(b.dataset.wie))); else if (b.dataset.voor) voor(data.voor.find((m) => m.id === Number(b.dataset.voor)));
   };
-  return { async show() { try { neem(await api("/api/namens")); } catch (err) { root.innerHTML = `<h2>Namens jou</h2><p class="error">${esc(err.message)}</p>`; } } };
+  return { async show() { try { neem(await api("/api/namens")); } catch (err) { root.innerHTML = `<h2>Namens jou</h2><p class="error" role="alert">${esc(err.message)}</p>`; } } };
 }
 
 /** Hoe dit onderdeel in de app komt: zie index.js. */
