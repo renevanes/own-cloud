@@ -37,6 +37,8 @@ function vanJaar(jaar: number): Map<number, string> {
 }
 /** Is het bedrijf deze dag (middernacht UTC) dicht? */
 export const vrijeDag = (dag: number) => vanJaar(new Date(dag).getUTCFullYear()).has(dag);
+/** Waarom, bijvoorbeeld "Tweede kerstdag". */
+export const vrijeNaam = (dag: number) => vanJaar(new Date(dag).getUTCFullYear()).get(dag) ?? null;
 
 export function vrijeDagenRoutes(app: FastifyInstance) {
   const jaar = integer(2000, 2200);

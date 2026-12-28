@@ -90,6 +90,7 @@ import { boekenRoutes } from "./calendar/boeken.js";
 import { samenRoutes } from "./calendar/samen.js";
 import { teamRoutes } from "./team/index.js";
 import { onkostenRoutes } from "./onkosten/index.js";
+import { roosterRoutes } from "./rooster/index.js";
 import { vragenlijstRoutes } from "./vragenlijsten/index.js";
 import { papierRoutes } from "./papieren/index.js";
 import { setsRoutes } from "./sets/index.js";
@@ -340,7 +341,7 @@ export async function buildApp() {
   await app.register(async (s) => volgenRoutes(s));
   await app.register(async (s) => reeksRoutes(s));
   await app.register(async (s) => boekenRoutes(s)); await app.register(async (s) => meekijkRoutes(s));
-  await app.register(async (s) => samenRoutes(s)); await app.register(teamRoutes); await app.register(onkostenRoutes); await app.register(vragenlijstRoutes); await app.register(async (s) => papierRoutes(s)); await app.register(setsRoutes); await app.register(bedrijfInrichtRoutes);
+  await app.register(async (s) => samenRoutes(s)); await app.register(teamRoutes); await app.register(onkostenRoutes); await app.register(roosterRoutes); await app.register(vragenlijstRoutes); await app.register(async (s) => papierRoutes(s)); await app.register(setsRoutes); await app.register(bedrijfInrichtRoutes);
   await app.register(async (s) => snoozeRoutes(s));
   await app.register(async (s) => inviteRoutes(s));
   await app.register(async (s) => sharingRoutes(s)); await app.register(async (s) => verbondenRoutes(s)); await app.register(ocmRoutes); await app.register(mappenDav); await app.register(fotosUit); await app.register(kennisPaginas);

@@ -1,6 +1,6 @@
 /** Agenda's die zichzelf vullen (src/calendar/volgen.ts): kiezen wat je volgt, en zien of het nog lukt. */
 const REGIOS = { noord: "Regio noord", midden: "Regio midden", zuid: "Regio zuid" };
-const UITLEG = { adres: "Volgt een agenda op internet", vakanties: "Schoolvakanties van de Rijksoverheid", feestdagen: "Officiële feestdagen in Nederland", verjaardagen: "Verjaardagen uit je contacten" };
+const UITLEG = { adres: "Volgt een agenda op internet", vakanties: "Schoolvakanties van de Rijksoverheid", feestdagen: "Officiële feestdagen in Nederland", verjaardagen: "Verjaardagen uit je contacten", rooster: "Je diensten uit het rooster van je werk" };
 const BIJHOUDEN = "#instellingen/bijhouden";
 
 export function createVolgen({ api, esc, open, head, act, fault, attempt, klaar, $ }) {

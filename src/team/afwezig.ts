@@ -13,7 +13,7 @@ import { db } from "../db.js";
 import { meld, registreerSoort } from "../meldingen/index.js";
 import { formatDay, parseDay } from "../taken/store.js";
 import { OWNER_ID } from "../users.js";
-import { beslissers, collegas, DEEL, fout, leidt, magBeslissen, mensen, naam, teamAan } from "./mensen.js";
+import { beslissers, collegas, DEEL, fout, leidt, magBeslissen, mensen, naam, rooster, teamAan } from "./mensen.js";
 import { vrijeDag } from "./vrijedagen.js";
 
 registreerSoort({ id: "team.verlofvraag", onderdeel: "team", deel: DEEL, naam: "Iemand vraagt verlof aan of is ziek", uitleg: "Als jij daarover beslist.", direct: true });
@@ -53,7 +53,7 @@ export function afwezigRoutes(app: FastifyInstance) {
   app.get<{ Querystring: { jaar: number } }>("/api/team/verlof", { schema: { querystring: object({ jaar }, ["jaar"]) } }, async (req) => {
     const ik = uid(req), j = req.query.jaar;
     return { mijn: (db.prepare("SELECT * FROM afwezig WHERE user_id = ? AND van <= ? AND tot >= ? ORDER BY van DESC, id DESC LIMIT 200").all(ik, `${j}-12-31`, `${j}-01-01`) as Afwezig[]).map((a) => toon(a, ik)), tegoed: tegoed(ik, j),
-      beslissen: teBeslissen(ik).map((a) => ({ ...toon(a, ik), ook: [...new Set(afwezigTussen(a.van, a.tot).filter((x) => x.user_id !== a.user_id).map((x) => naam(x.user_id)))] })) };
+      beslissen: teBeslissen(ik).map((a) => ({ ...toon(a, ik), ook: [...new Set(afwezigTussen(a.van, a.tot).filter((x) => x.user_id !== a.user_id).map((x) => naam(x.user_id)))], diensten: rooster.tel(a.user_id, a.van, a.tot) })) };
   });
   app.post<{ Body: { soort: Afwezig["soort"]; van: string; tot: string; half?: boolean; notitie?: string } }>("/api/team/verlof", {
     schema: { body: object({ soort: { enum: SOORTEN }, van: string(10), tot: string(10), half: { type: "boolean" }, notitie: string(500) }, ["soort", "van", "tot"]) },
