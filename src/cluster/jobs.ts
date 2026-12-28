@@ -12,7 +12,7 @@ import type { Placement } from "./config.js";
 import { opvolger } from "./opvolger.js";
 import { place, role } from "./places.js";
 import { magVervangen } from "../onderhoud/ingreep.js";
-import { leesKeuzes, toegestaan } from "./aanbiederkeuze.js";
+import { toegestaan } from "./aanbiederkeuze.js";
 import { plekkenAan } from "./aanbiedereigen.js";
 import { wachtMs, zelfToegevoegd } from "./eigeneisen.js";
 import { klaar, vertel } from "../onderhoud/keuze.js";
@@ -22,6 +22,7 @@ import type { ClusterService, NodeRow } from "./service.js";
 import { compareVersions, VERSION } from "../version.js";
 import { latestKnown, updateStep, updateTarget, imageTar, type Release } from "./updates.js";
 import { vasteImages } from "./uitgave.js";
+import { magNieuw } from "./toets/eisen.js";
 
 /** Zoals de eigenaar het leest als een opdracht lang duurt. */
 const TITEL: Record<JobType, string> = { spawn: "Een nieuwe server maken", remove: "Een server weghalen", move: "Een server vervangen", sleep: "Gaan slapen", drill: "De back-uptest", snapshot: "Een volledige back-up maken", update: "Je servers bijwerken" };
@@ -121,7 +122,7 @@ function updateNode(svc: ClusterService, id: string, fields: Partial<NodeRow>) {
 // ───────── Plaatsing ─────────
 
 export function choosePlacement(svc: ClusterService, kind: "data" | "witness", avoid?: { provider: string; region: string | null }): Placement | null {
-  const options = plekkenAan(toegestaan(leesKeuzes(svc), svc.policy().placement.filter((p) => !p.kind || p.kind === kind), avoid?.provider));
+  const options = plekkenAan(toegestaan(magNieuw(svc), svc.policy().placement.filter((p) => !p.kind || p.kind === kind), avoid?.provider));
   if (!options.length) return null;
   const active = svc.nodes("status IN ('provisioning','syncing','ready')");
   const usedProviders = new Set(active.map((n) => n.provider));
@@ -130,6 +131,14 @@ export function choosePlacement(svc: ClusterService, kind: "data" | "witness", a
     (usedProviders.has(p.provider) ? 0 : 4) + (usedCountries.has(p.country ?? "") ? 0 : 2) +
     (avoid && p.provider === avoid.provider && p.region === avoid.region ? -10 : 0);
   return [...options].sort((a, b) => score(b) - score(a))[0];
+}
+
+let geenPlekOp = 0;
+/** Er moet een server bij, maar er is geen aanbieder waar dat mag. Dat staat hooguit eens per dag in het logboek. */
+function geenPlek(svc: ClusterService, kind: "data" | "witness", nu = Date.now()) {
+  if (nu - geenPlekOp < 86400_000 || !svc.policy().placement.some((p) => !p.kind || p.kind === kind)) return;
+  geenPlekOp = nu;
+  svc.event("heal", `Er ontbreekt een ${role(kind)}, maar bij geen van je aanbieders mag er een bij. Kijk bij Profiel naar je eisen en naar de aanbieders die je koos.`, "warn");
 }
 
 /** Is de leider los bijgewerkt (hoofd-bijwerken), dan is het doel van de laatste update ouder dan wat hier draait. Een nieuwe server begint daar niet mee. */
@@ -415,7 +424,7 @@ export async function autoHeal(svc: ClusterService) {
     const pendingSpawns = Math.max(moves, spawns);
     if (have + pendingSpawns < want) {
       const to = choosePlacement(svc, kind);
-      if (!to) continue;
+      if (!to) { geenPlek(svc, kind); continue; }
       svc.event("heal", `Er ${want - have === 1 ? "ontbreekt een" : "ontbreken"} ${role(kind)}${want - have === 1 ? "" : "s"}; nieuwe in ${place(to)}`);
       createJob(svc, "spawn", { kind, provider: to.provider, region: to.region, size: to.size, country: to.country, disk: to.disk });
     }

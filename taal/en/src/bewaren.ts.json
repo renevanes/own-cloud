@@ -1,5 +1,6 @@
 {
  "Meer dan dit, dan gaat de oudste weg.": "With more than this, the oldest goes.",
+ "Je cloud onthoudt wanneer een aanbieder een prijs wijzigde of anders beoordeeld werd. Je ziet het bij Prijzen en bij Beoordeling.": "Your cloud remembers when a provider changed a price or got a different rating. You see it under Prices and under Ratings.",
  "50 versies": "50 versions",
  "100 versies": "100 versions",
  "Zo haal je terug wat er eerst in een bestand of notitie stond. Is je ruimte bijna op, dan gaan de oudste eerder weg.": "This lets you bring back what was in a file or note before. When you are almost out of space, the oldest go sooner.",
@@ -18,6 +19,7 @@
  "Daarna gaan ze vanzelf weg, bij iedereen. Iedereen ziet in het gesprek hoe lang dat is.": "After that they go away by themselves, for everyone. Everyone can see in the conversation how long that is.",
  "Zoveel ontvangers buiten je cloud mag iemand hooguit per uur mailen. Lager beperkt de schade als een account gestolen wordt.": "The most recipients outside your cloud that one person may email per hour. A lower limit reduces the damage if an account is stolen.",
  "Hoe lang het centrale logboek blijft": "How long the central log is kept",
+ "Hoe lang je ziet wat er bij aanbieders veranderde": "How long you see what changed at providers",
  "10 ontvangers": "10 recipients",
  "Wat er met je servers, de achtergrondtaken en de app gebeurde. Uitslagen van back-uptests blijven altijd.": "What happened with your servers, the background tasks and the app. Results of restore tests are always kept.",
  "25 ontvangers": "25 recipients",
@@ -38,7 +40,5 @@
  "Een dag": "One day",
  "Een week": "A week",
  "Hoe lang verplaatsen naar een andere omgeving terug kan": "How long a move to another space can be undone",
- "Zo lang staat bij Verplaatsen wat je van werk naar privé bracht, of andersom, met een knop om het terug te zetten.": "For this long, Move shows what you brought from work to private, or the other way round, with a button to put it back.",
- "Hoe lang je ziet welke prijzen veranderden": "How long you see which prices changed",
- "Je cloud onthoudt wanneer een aanbieder een prijs wijzigde. Je ziet het bij Prijzen.": "Your cloud remembers when a provider changed a price. You see it under Prices."
+ "Zo lang staat bij Verplaatsen wat je van werk naar privé bracht, of andersom, met een knop om het terug te zetten.": "For this long, Move shows what you brought from work to private, or the other way round, with a button to put it back."
 }

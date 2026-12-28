@@ -56,6 +56,7 @@ import { adapters, getAdapter } from "./adapters.js";
 import { EIGEN_INST, pasToe } from "./aanbiedereigen.js";
 import { prijsRonde } from "./prijzen.js";
 import { profielRonde } from "./profiel.js";
+import { toetsRonde } from "./toets/ronde.js";
 import { verbruikRonde } from "./verbruik.js";
 import { aanbieder, opslagPrijs } from "./lagen.js";
 import { Elders, type VerdeelStand } from "./verdelen.js";
@@ -463,6 +464,7 @@ export class ClusterService {
     if (this.due("ingreep", 5 * 60_000)) void ingreepRonde(this).catch((e) => { if (!isNotLeader(e)) console.error("onderhoud:", (e as Error).message); });
     if (this.due("prijzen", 60_000)) void prijsRonde(this).catch((e) => { if (!isNotLeader(e)) console.error("prijzen:", (e as Error).message); });
     if (this.due("verbruik", 3600e3)) void verbruikRonde(this).catch((e) => { if (!isNotLeader(e)) console.error("verbruik:", (e as Error).message); });
+    if (this.due("toets", 3600e3)) try { toetsRonde(this); } catch (e) { if (isNotLeader(e)) throw e; console.error("beoordeling van aanbieders:", (e as Error).message); }
     if (this.due("profiel", 5_000)) await stap("profiel", "Je profiel uitvoeren", () => profielRonde(this)).catch((e) => { if (isNotLeader(e)) throw e; console.error("profiel:", (e as Error).message); });
     // Valt er een server uit of komt er een terug, dan meteen; lukte het bij een aanbieder niet, dan na een minuut opnieuw.
     // Andere adressen wachten niet tot een aanbieder die net weigerde weer aan de beurt is: de tweede DNS moet het meteen weten.

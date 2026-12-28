@@ -2,6 +2,7 @@ import { icoon } from "/shared/iconen.js";
 import { foldSections } from "./fold.js";
 import { kopieer } from "/shared/persoonlijk.js";
 import { melding } from "./melding.js";
+import { createEisen } from "./aanbiedereisen.js";
 import { createAanbieders } from "./profielaanbieders.js";
 import { adresHtml } from "./profieladres.js";
 import { createSchuiven, eur } from "./profielschuiven.js";
@@ -20,7 +21,9 @@ export function createProfiel({ api, esc, section, me, houdBij }) {
   let p = null;
 
   const gekozen = () => p.profielen.find((x) => x.id === p.voorkeur?.profiel);
-  const aangepast = () => TREDEN.some((t) => gekozen().v[t] !== p.voorkeur[t]);
+  // Tijdens het bijwerken kan een server van een vorige versie antwoorden; die kent nog geen eisen.
+  const eigenEisen = () => !!p.eisen && Object.keys(p.eisen).some((c) => p.eisen[c] !== gekozen().eisen[c]);
+  const aangepast = () => TREDEN.some((t) => gekozen().v[t] !== p.voorkeur[t]) || eigenEisen();
   const servernaam = (s) => (s.kind === "data" ? "Server met je gegevens" : "Scheidsrechter");
   const serverRij = (s, soort) => `<li><div><span class="sv-naam"><b>${esc(s.stad ? `${s.naam}, ${s.stad}` : s.naam)}</b><small>${servernaam(s)}${s.bedrag ? `, ${eur(s.bedrag)}` : ""}</small></span><span class="sv-merk ${soort === "erbij" ? "goed" : soort === "weg" ? "slecht" : "onbekend"}">${soort === "erbij" ? "Erbij" : soort === "weg" ? "Weg" : "Blijft"}</span></div></li>`;
   const backupRij = (s, weer) => `<li><div><span class="sv-naam"><b>${esc(s.plek ? `${s.bedrijf}, ${s.plek}` : s.bedrijf)}</b><small>Back-up</small></span><span class="sv-merk ${weer ? "goed" : "slecht"}">${weer ? "Weer mee" : "Los"}</span></div></li>`;
@@ -54,6 +57,9 @@ export function createProfiel({ api, esc, section, me, houdBij }) {
   const wie = createAanbieders({ esc, lijst, venster, rekenen: (aanbieders) => api(`${pad}/voorbeeld`, { method: "POST", body: { max: p.max, zelf: false, ...p.voorkeur, aanbieders } }) });
   const bewaarWie = async (aanbieders) => { await api(`${pad}/aanbieders`, { method: "PUT", body: { aanbieders } }); if (p.voorkeur) fold.open = "Advies"; await laad(); melding("Opgeslagen. Er verhuist pas iets als je het advies doorvoert."); };
 
+  const eisen = createEisen({ api, esc, venster });
+  const pasEisenAan = () => eisen.open({ criteria: p.criteria, wegingen: p.wegingen, eisen: p.eisen, profiel: gekozen(), voorkeur: { max: p.max, zelf: false, ...p.voorkeur }, bewaar: (k) => bewaar(k) });
+
   /** Met één back-up blijft alles op de server (verdelen.ts). */
   const oud = () => (p.voorkeur.kopie === 0 ? 0 : p.voorkeur.opslag);
   /** Waar de bestanden nu staan: van de server af, en per opslag in welke klasse. */
@@ -76,6 +82,7 @@ export function createProfiel({ api, esc, section, me, houdBij }) {
       ${p.gevolgen ? `<h3>Wat dit betekent</h3>${gevolgen(p.gevolgen)}` : ""}
       <h3 data-state="${v ? esc(g.naam) : ""}">Kies een profiel</h3>
       <ul class="sv-lijst">${p.profielen.map((x) => `<li><button type="button" data-profiel="${x.id}" ${bezig ? "disabled" : ""}><span class="sv-naam"><b>${esc(x.naam)}</b><small>${x.bedrag === null ? "Past niet binnen je grens" : x.gehaald ? `${eur(x.bedrag)} per maand` : `${eur(x.bedrag)} per maand, lukt nog niet helemaal`}</small>${x.kort ? `<small>${x.kort.map(esc).join(", ")}</small>` : ""}</span>${v?.profiel === x.id ? `<span class="sv-merk goed">Gekozen</span>` : x.aanrader && !v ? `<span class="sv-merk goed">Aanrader</span>` : ""}</button></li>`).join("")}</ul>
+      ${v && p.eisen ? `<h3 data-state="${eigenEisen() ? "Door jou bijgesteld" : esc(g.naam)}">Eisen aan aanbieders</h3>${eisen.html(p)}<div class="row wrap"><button type="button" class="ghost" data-eisen ${bezig ? "disabled" : ""}>Eisen aanpassen</button><a href="#instellingen/beoordeling">Alle beoordelingen</a></div>` : ""}
       ${p.aanbieders?.length ? `<h3 data-state="${wie.stand(p.aanbieders)}">Aanbieders</h3>${wie.html(p.aanbieders, bezig)}` : ""}
       ${v ? `<h3 data-state="${oud() ? "Aan" : "Uit"}">Oude bestanden</h3>${bestanden()}` : ""}
       ${v ? `<h3 data-state="${v.zelf ? "Aan" : "Uit"}">Vanzelf doorvoeren</h3><form id="profielZelf" class="form narrow-form"><label>Hooguit per maand, in euro<input name="max" inputmode="decimal" autocomplete="off" placeholder="Bijvoorbeeld 30" value="${v.max == null ? "" : String(v.max).replace(".", ",")}"><small>Voor servers en opslag samen. Het advies blijft hier altijd onder.</small></label>
@@ -102,6 +109,7 @@ export function createProfiel({ api, esc, section, me, houdBij }) {
 
     const kiezen = root.querySelector("[data-aanbieders]");
     if (kiezen) kiezen.onclick = () => wie.open(p.aanbieders, !!v, bewaarWie);
+    const eis = root.querySelector("[data-eisen]"); if (eis) eis.onclick = pasEisenAan;
     const zelf = root.querySelector("#profielZelf");
     root.querySelector("[data-bijstellen]").onclick = () => { const a = p.profielen.find((x) => x.aanrader); bijstellen(v ?? { profiel: a.id, ...a.v, max: p.max, zelf: false }); };
     if (zelf) zelf.onsubmit = async (e) => {
@@ -124,7 +132,7 @@ export function createProfiel({ api, esc, section, me, houdBij }) {
 
   /** Eerst zien wat een profiel zou veranderen, dan pas kiezen. Kiezen zelf verandert nog niets aan je servers; oude bestanden volgen wel meteen. */
   async function bekijk(x) {
-    const keuze = { max: p.max, zelf: false, ...p.voorkeur, profiel: x.id, ...x.v };
+    const keuze = { max: p.max, zelf: false, ...p.voorkeur, profiel: x.id, ...x.v, eisen: {} };
     const d = venster(`<h3>${esc(x.naam)}</h3><p>${esc(x.uitleg)}</p><div data-plan><p class="muted">Bezig met uitrekenen…</p></div><p class="error" role="alert"></p>
       <div class="row wrap"><button type="button" class="ghost" data-schuif>Bijstellen</button><span class="grow"></span><button type="button" class="ghost" data-dicht>Annuleren</button><button type="button" class="primary" data-kies>Kiezen</button></div>`);
     const err = d.querySelector(".error"), kies = d.querySelector("[data-kies]");
@@ -148,7 +156,7 @@ export function createProfiel({ api, esc, section, me, houdBij }) {
   }
   function toonAlles() {
     if (p.enabled) return teken();
-    root.innerHTML = `<h2>Profiel</h2><p class="muted">${p.beheerd ? "Je aanbieder regelt waar je cloud draait." : "Deze cloud draait op een eigen server. Daar valt niets te kiezen."}</p>`;
+    root.innerHTML = `<h2>Profiel</h2><p class="muted">${p.beheerd ? "Je aanbieder regelt waar je cloud draait." : "Deze cloud draait op een eigen server. Daar valt niets te kiezen."}</p>${p.beheerd ? `<p><a href="#instellingen/beoordeling">Kies wat je van je aanbieder eist</a></p>` : ""}`;
   }
   async function render() {
     if (!me()?.owner) { root.innerHTML = `<h2>Profiel</h2><p class="muted">Dit ziet alleen de eigenaar van deze cloud.</p>`; return; }

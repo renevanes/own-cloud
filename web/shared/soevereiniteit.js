@@ -5,6 +5,7 @@
  * Feiten en oordeel staan los van elkaar:
  *   - een FEIT heeft altijd een tekst, een peildatum en een bron. `zelf: true` = de aanbieder zegt het zelf, `via` = we lazen
  *     het in een overzicht van een ander en niet in het stuk van de instantie zelf. Weten we iets niet, dan staat dat er.
+ *     Een keurmerk in `keuren` heeft ook `stand` (ja, deels of nee): daar rekent de score voor beveiliging mee (src/cluster/toets).
  *   - het OORDEEL (`klasse`) rekent een vaste regel uit op `eigenaar.land`, `bedrijf.land` en `buiten`; niemand vult het in.
  *
  * De sleutel is de id van de adapter (src/cluster/adapters.ts). test/soevereiniteit.test.ts faalt als er een aanbieder bij
@@ -14,7 +15,7 @@
 import { MEER } from "./aanbiederfeiten.js";
 
 /** Wanneer we voor het laatst bronnen hebben nagelopen; bij elk feit staat zijn eigen datum. */
-export const NAGEKEKEN = "2026-12-27";
+export const NAGEKEKEN = "2026-12-28";
 
 // EU, EER en Zwitserland (de EU erkent de Zwitserse privacywet als gelijkwaardig). Het Verenigd Koninkrijk telt niet mee.
 const EUROPA = new Set("AT BE BG CY CZ DE DK EE ES FI FR GR HR HU IE IT LT LU LV MT NL PL PT RO SE SI SK IS LI NO CH".split(" "));
@@ -67,8 +68,8 @@ export const AANBIEDERS = {
       centra: { tekst: "Frankrijk, Nederland, Polen en Italië.", datum: "2026-10-30", bron: "https://eu-alt.eu/company/scaleway", via: "overzicht van eu-alt" },
     },
     keuren: [seal(3, "Niveau 3 van 4 voor de cloud die Scaleway aan de EU-instellingen levert."),
-      { keur: "SecNumCloud", tekst: "Nog niet. De aanvraag loopt.", ...ANSSI },
-      { keur: "ISO 27001", tekst: "Ja, voor informatiebeveiliging.", datum: "2026-12-23", bron: "https://www.scaleway.com/en/security-and-compliance/", zelf: true }],
+      { keur: "SecNumCloud", stand: "nee", tekst: "Nog niet. De aanvraag loopt.", ...ANSSI },
+      { keur: "ISO 27001", stand: "ja", tekst: "Ja, voor informatiebeveiliging.", datum: "2026-12-23", bron: "https://www.scaleway.com/en/security-and-compliance/", zelf: true }],
   },
   hetzner: {
     naam: "Hetzner", bedrijf: { naam: "Hetzner Online GmbH", land: "DE" }, eigenaar: { wie: "Martin Hetzner en familie", land: "DE", soort: "Familie", onzeker: true }, europa: ["DE", "FI"], buiten: ["US", "SG"],
@@ -78,8 +79,8 @@ export const AANBIEDERS = {
       centra: { tekst: "Duitsland en Finland. Ook in de VS en Singapore.", datum: "2026-12-14", bron: "https://en.wikipedia.org/wiki/Hetzner", via: "Wikipedia" },
     },
     keuren: [geenSeal,
-      { keur: "C5", tekst: "Ja, type 2, voor de Duitse en Finse locaties.", datum: "2025-11-17", bron: "https://docs.hetzner.com/de/general/company-and-policy/information-security-at-hetzner/", zelf: true },
-      { keur: "ISO 27001", tekst: "Ja, voor Duitsland en Finland.", datum: "2026-12-23", bron: "https://www.hetzner.com/de/unternehmen/zertifizierung?country=nl", zelf: true }],
+      { keur: "C5", stand: "ja", tekst: "Ja, type 2, voor de Duitse en Finse locaties.", datum: "2025-11-17", bron: "https://docs.hetzner.com/de/general/company-and-policy/information-security-at-hetzner/", zelf: true },
+      { keur: "ISO 27001", stand: "ja", tekst: "Ja, voor Duitsland en Finland.", datum: "2026-12-23", bron: "https://www.hetzner.com/de/unternehmen/zertifizierung?country=nl", zelf: true }],
   },
   upcloud: {
     naam: "UpCloud", bedrijf: { naam: "UpCloud Oy", land: "FI" }, eigenaar: { wie: "Oprichters en investeerders", land: "FI", soort: "Investeerders", onzeker: true }, europa: ["FI", "DK", "NO", "SE", "NL", "DE", "ES", "PL"], buiten: ["GB", "US", "SG", "AU"],
@@ -89,8 +90,8 @@ export const AANBIEDERS = {
       centra: { tekst: "Acht Europese landen, waaronder Nederland en Finland. Ook in het VK, de VS, Singapore en Australië. De gebouwen in Amsterdam en Frankfurt zijn van het Amerikaanse Digital Realty.", datum: "2026-09-22", bron: "https://c9group.dev/en/articles/upcloud-european-cloud-review", via: "onderzoek van c9group" },
     },
     keuren: [geenSeal,
-      { keur: "C5", tekst: "Nee, niet gevonden.", datum: "2026-10-16", bron: "https://c9group.dev/en/articles/upcloud-european-cloud-review", via: "onderzoek van c9group" },
-      { keur: "ISO 27001", tekst: "Het certificaat dat wij vonden liep tot 20 oktober 2026. Een nieuw vonden we niet.", datum: "2026-10-20", bron: "https://upcloud.com/media/UpCloud_ISO27k.pdf" }],
+      { keur: "C5", stand: "nee", tekst: "Nee, niet gevonden.", datum: "2026-10-16", bron: "https://c9group.dev/en/articles/upcloud-european-cloud-review", via: "onderzoek van c9group" },
+      { keur: "ISO 27001", stand: "deels", tekst: "Het certificaat dat wij vonden liep tot 20 oktober 2026. Een nieuw vonden we niet.", datum: "2026-10-20", bron: "https://upcloud.com/media/UpCloud_ISO27k.pdf" }],
   },
   exoscale: {
     naam: "Exoscale", bedrijf: { naam: "Exoscale, deel van A1 Digital", land: "CH" }, eigenaar: { wie: "América Móvil, via A1", land: "MX", soort: "Beursgenoteerd" }, europa: ["CH", "AT", "DE", "BG", "ES", "HR"], buiten: [],
@@ -100,8 +101,8 @@ export const AANBIEDERS = {
       centra: { tekst: "Zwitserland, Oostenrijk, Duitsland, Bulgarije, Spanje en Kroatië.", datum: "2026-12-23", bron: "https://exoscale.com/compliance", zelf: true },
     },
     keuren: [geenSeal,
-      { keur: "C5", tekst: "Ja, voor alle locaties. Het type staat er niet bij.", datum: "2024-10-29", bron: "https://changelog.exoscale.com/exoscale-obtains-bsi-c5-attestation/", zelf: true },
-      { keur: "ISO 27001", tekst: "Ja.", datum: "2026-12-23", bron: "https://exoscale.com/compliance", zelf: true }],
+      { keur: "C5", stand: "ja", tekst: "Ja, voor alle locaties. Het type staat er niet bij.", datum: "2024-10-29", bron: "https://changelog.exoscale.com/exoscale-obtains-bsi-c5-attestation/", zelf: true },
+      { keur: "ISO 27001", stand: "ja", tekst: "Ja.", datum: "2026-12-23", bron: "https://exoscale.com/compliance", zelf: true }],
   },
   ovh: {
     naam: "OVHcloud", bedrijf: { naam: "OVH Groupe SA", land: "FR" }, eigenaar: { wie: "Familie Klaba", land: "FR", soort: "Familie en beurs" }, europa: ["FR", "DE", "PL"], buiten: ["GB", "US", "CA", "AU"],
@@ -111,8 +112,9 @@ export const AANBIEDERS = {
       centra: { tekst: "Onder meer Frankrijk, Duitsland en Polen. Ook buiten de EU, zoals in het VK, Canada en Australië.", datum: "2025-11", bron: "https://www.heise.de/en/news/Canadian-Court-OVHcloud-from-France-must-hand-over-user-data-11092029.html", via: "artikel van Heise en de regiolijst van OVHcloud" },
     },
     keuren: [seal(3, "Niveau 3 van 4, als partner van Post Telecom in Luxemburg. Niet voor alles wat OVHcloud verkoopt."),
-      { keur: "SecNumCloud", tekst: "Ja, voor drie diensten. Niet voor de gewone Public Cloud die Eigen Cloud gebruikt.", ...ANSSI },
-      { keur: "ISO 27001", tekst: "Ja, tot 3 februari 2027.", datum: "2026-12-23", bron: "https://c9group.dev/en/articles/ovhcloud-european-cloud-review", via: "onderzoek van c9group" }],
+      { keur: "SecNumCloud", stand: "deels", tekst: "Ja, voor drie diensten. Niet voor de gewone Public Cloud die Eigen Cloud gebruikt.", ...ANSSI },
+      { keur: "C5", stand: "ja", tekst: "Ja, en ook SOC 2. Voor welke diensten staat er niet bij.", datum: "2026-10-16", bron: "https://c9group.dev/en/articles/ovhcloud-european-cloud-review", via: "onderzoek van c9group" },
+      { keur: "ISO 27001", stand: "ja", tekst: "Ja, tot 3 februari 2027.", datum: "2026-12-23", bron: "https://c9group.dev/en/articles/ovhcloud-european-cloud-review", via: "onderzoek van c9group" }],
   },
   transip: {
     naam: "TransIP", bedrijf: { naam: "TransIP B.V.", land: "NL" }, eigenaar: { wie: "Investeerder Hg, via team.blue", land: "GB", soort: "Investeerders", onzeker: true }, europa: ["NL"], buiten: [],
@@ -122,7 +124,7 @@ export const AANBIEDERS = {
       centra: { tekst: "Drie datacenters in Amsterdam. Bestanden in de opslag staan in alle drie.", datum: "2026-12-27", bron: "https://www.transip.eu/knowledgebase/ams-vs-ams2", zelf: true },
     },
     keuren: [geenSeal,
-      { keur: "ISO 27001", tekst: "Ja. Ook NEN 7510, voor gegevens uit de zorg.", datum: "2026-12-27", bron: "https://press.team.blue/178126-transip-is-now-iso-27001-and-nen-7510-certified", zelf: true }],
+      { keur: "ISO 27001", stand: "ja", tekst: "Ja. Ook NEN 7510, voor gegevens uit de zorg.", datum: "2026-12-27", bron: "https://press.team.blue/178126-transip-is-now-iso-27001-and-nen-7510-certified", zelf: true }],
   },
   leaseweb: {
     naam: "Leaseweb", bedrijf: { naam: "Leaseweb Netherlands B.V.", land: "NL" }, eigenaar: { wie: "Ocom B.V. in Amsterdam", land: "NL", soort: "Eigen bedrijf", onzeker: true }, europa: ["NL", "DE"], buiten: ["GB", "US", "CA", "SG", "JP", "AU"],
@@ -132,8 +134,8 @@ export const AANBIEDERS = {
       centra: { tekst: "Nederland en Duitsland. Ook in het VK, de VS, Canada, Singapore, Japan en Australië. Je cloud gebruikt alleen Amsterdam en Duitsland.", datum: "2026-10-16", bron: "https://c9group.dev/en/articles/leaseweb-european-cloud-review", via: "onderzoek van c9group" },
     },
     keuren: [geenSeal,
-      { keur: "C5", tekst: "Nee, niet gevonden.", datum: "2026-10-16", bron: "https://c9group.dev/en/articles/leaseweb-european-cloud-review", via: "onderzoek van c9group" },
-      { keur: "ISO 27001", tekst: "Ja, maar volgens dit onderzoek niet voor de cloudservers en de opslag die Eigen Cloud gebruikt.", datum: "2026-10-16", bron: "https://c9group.dev/en/articles/leaseweb-european-cloud-review", via: "onderzoek van c9group" }],
+      { keur: "C5", stand: "nee", tekst: "Nee, niet gevonden.", datum: "2026-10-16", bron: "https://c9group.dev/en/articles/leaseweb-european-cloud-review", via: "onderzoek van c9group" },
+      { keur: "ISO 27001", stand: "deels", tekst: "Ja, maar volgens dit onderzoek niet voor de cloudservers en de opslag die Eigen Cloud gebruikt.", datum: "2026-10-16", bron: "https://c9group.dev/en/articles/leaseweb-european-cloud-review", via: "onderzoek van c9group" }],
   },
   aws: {
     naam: "Amazon Web Services", bedrijf: { naam: "Amazon Web Services", land: "US" }, eigenaar: { wie: "Amazon", land: "US", soort: "Beursgenoteerd" }, europa: ["DE", "IE", "FR", "SE", "IT", "ES", "CH"], buiten: ["US", "GB", "CA", "SG", "AU"],
@@ -142,7 +144,8 @@ export const AANBIEDERS = {
       recht: { tekst: "Valt onder Amerikaans recht. Amazon heeft ook een aparte Europese cloud (European Sovereign Cloud) met een Duits bedrijf, maar ook dat is van Amazon.", datum: "2026-12-23", bron: "https://www.aboutamazon.eu/news/aws/built-operated-controlled-and-secured-in-europe-aws-unveils-new-sovereign-controls-and-governance-structure-for-the-aws-european-sovereign-cloud", zelf: true },
       centra: { tekst: "Zeven Europese landen, waaronder Duitsland, Ierland en Frankrijk; niet Nederland. Daarbuiten over de hele wereld.", datum: "2026-12-22", bron: "https://docs.aws.amazon.com/global-infrastructure/latest/regions/aws-regions.html", zelf: true },
     },
-    keuren: [geenSeal, { keur: "C5", tekst: "Ja, type 2, tot en met september 2026.", datum: "2026-12-21", bron: "https://aws.amazon.com/blogs/security/aws-achieves-2026-c5-type-2-attestation-report-with-186-services-in-scope/", zelf: true }],
+    keuren: [geenSeal, { keur: "C5", stand: "ja", tekst: "Ja, type 2, tot en met september 2026.", datum: "2026-12-21", bron: "https://aws.amazon.com/blogs/security/aws-achieves-2026-c5-type-2-attestation-report-with-186-services-in-scope/", zelf: true },
+      { keur: "ISO 27001", stand: "ja", tekst: "Ja.", datum: "2026-10-25", bron: "https://docs.aws.amazon.com/whitepapers/latest/gxp-systems-on-aws/aws-certifications-and-attestations.html", zelf: true }],
   },
   azure: {
     naam: "Microsoft Azure", bedrijf: { naam: "Microsoft", land: "US" }, eigenaar: { wie: "Microsoft", land: "US", soort: "Beursgenoteerd" }, europa: ["NL", "IE", "DE", "FR", "AT", "BE", "DK", "IT", "NO", "PL", "ES", "SE", "CH"], buiten: ["US", "GB"],
@@ -151,7 +154,8 @@ export const AANBIEDERS = {
       recht: { tekst: "Valt onder Amerikaans recht. Microsoft zei in 2025 in de Franse Senaat dat het niet kan garanderen dat Europese gegevens buiten bereik van de VS blijven.", datum: "2025-07-28", bron: "https://www.techzine.eu/news/privacy-compliance/133348/as-expected-microsoft-cannot-guarantee-data-sovereignty-in-the-eu" },
       centra: { tekst: "Dertien Europese landen, waaronder Nederland. Daarbuiten over de hele wereld.", datum: "2026-12-21", bron: "https://learn.microsoft.com/azure/reliability/regions-list", zelf: true },
     },
-    keuren: [geenSeal, { keur: "C5", tekst: "Ja. De datum van het laatste rapport staat er niet bij.", datum: "2025-03-21", bron: "https://learn.microsoft.com/compliance/regulatory/offering-c5-germany", zelf: true }],
+    keuren: [geenSeal, { keur: "C5", stand: "ja", tekst: "Ja. De datum van het laatste rapport staat er niet bij.", datum: "2025-03-21", bron: "https://learn.microsoft.com/compliance/regulatory/offering-c5-germany", zelf: true },
+      { keur: "ISO 27001", stand: "ja", tekst: "Ja.", datum: "2023-05-26", bron: "https://learn.microsoft.com/en-us/azure/compliance/offerings/offering-iso-27001", zelf: true }],
   },
   google: {
     naam: "Google Cloud", bedrijf: { naam: "Google", land: "US" }, eigenaar: { wie: "Alphabet", land: "US", soort: "Beursgenoteerd" }, europa: ["BE", "NL", "DE", "FI", "SE", "FR", "IT", "ES", "PL", "CH"], buiten: ["US", "GB"],
@@ -161,7 +165,8 @@ export const AANBIEDERS = {
       centra: { tekst: "Tien Europese landen, waaronder Nederland en België. Daarbuiten over de hele wereld.", datum: "2026-12-15", bron: "https://docs.cloud.google.com/workstations/docs/locations", zelf: true },
     },
     keuren: [{ ...geenSeal, tekst: "Niet voor Google Cloud zelf. Een Europese variant op techniek van Google (S3NS, van Thales) kreeg niveau 2 van 4." },
-      { keur: "C5", tekst: "Ja. De datum van het rapport staat er niet bij.", datum: "2026-12-23", bron: "https://cloud.google.com/security/compliance/bsi-c5?hl=en", zelf: true }],
+      { keur: "C5", stand: "ja", tekst: "Ja. De datum van het rapport staat er niet bij.", datum: "2026-12-23", bron: "https://cloud.google.com/security/compliance/bsi-c5?hl=en", zelf: true },
+      { keur: "ISO 27001", stand: "ja", tekst: "Ja.", datum: "2026-10-26", bron: "https://cloud.google.com/security/compliance/iso-27001", zelf: true }],
   },
   // Wat er later bij kwam staat in een eigen bestand (aanbiederfeiten.js).
   ...MEER,
@@ -181,7 +186,7 @@ export const AANBIEDERS = {
       recht: { tekst: "Nederlands bedrijf. We weten niet of er dochterbedrijven buiten Europa zijn.", datum: "2025-06-06", bron: "https://www.openprovider.com/blog/openprovider-achieves-iso-iec-270012022-certification", zelf: true },
       centra: { tekst: "Onbekend: niet gevonden waar de servers staan.", datum: "2026-12-23", bron: "https://webhosting.today/market-insights/company/openprovider/" },
     },
-    keuren: [{ keur: "ISO 27001", tekst: "Ja.", datum: "2025-06-06", bron: "https://www.openprovider.com/blog/openprovider-achieves-iso-iec-270012022-certification", zelf: true }],
+    keuren: [{ keur: "ISO 27001", stand: "ja", tekst: "Ja.", datum: "2025-06-06", bron: "https://www.openprovider.com/blog/openprovider-achieves-iso-iec-270012022-certification", zelf: true }],
   },
   custom: { naam: "Eigen opslag", eigen: true, bedrijf: { naam: "Jijzelf", land: null }, eigenaar: { wie: "Jijzelf", land: null, soort: "Eigen" }, europa: [], buiten: [], feiten: {}, keuren: [] },
 };
@@ -209,7 +214,7 @@ export const AFHANKELIJK = [
 export const MAATSTAVEN = [
   { naam: "EU-toets (SEAL 0 tot 4)", tekst: "Het kader van de Europese Commissie voor soevereine cloud. Acht onderdelen, van eigenaar tot techniek. Het zwakste onderdeel bepaalt het niveau. Dit is de beste maatstaf, maar alleen de vier winnaars van één aanbesteding hebben een uitslag.", datum: "2026-06-01", bron: "https://commission.europa.eu/document/download/2ad80a48-166f-4c77-a513-80c53ca2a128_en" },
   { naam: "SecNumCloud", tekst: "Het zwaarste Franse keurmerk, van de overheidsdienst ANSSI. Het eist ook bescherming tegen wetten van buiten de EU. Geldt per dienst.", datum: "2026-12-23", bron: "https://www.cloud-temple.com/en/secnumcloud-3-2-strengthening-security-and-legal-sovereignty-in-the-cloud/" },
-  { naam: "C5 en ISO 27001", tekst: "Deze gaan over goede beveiliging, niet over wie de baas is. Ook Amerikaanse aanbieders hebben ze.", datum: "2026-12-23", bron: "https://cloud.google.com/security/compliance/bsi-c5?hl=en" },
+  { naam: "C5, SOC 2 en ISO 27001", tekst: "Deze gaan over goede beveiliging, niet over wie de baas is. Ook Amerikaanse aanbieders hebben ze.", datum: "2026-12-23", bron: "https://cloud.google.com/security/compliance/bsi-c5?hl=en" },
   { naam: "EUCS", tekst: "Het Europese keurmerk voor cloud. Nog niet klaar, dus niemand heeft het.", datum: "2026-11-23", bron: "https://eurokommerz.at/blog/eu-sovereign-cloud-explained/" },
   { naam: "Europese cloudwet (CADA)", tekst: "Voorstel van juni 2026 met vier niveaus. Vanaf niveau 3 moet de eigenaar Europees zijn. Nog niet aangenomen.", datum: "2026-11-19", bron: "https://www.globalpolicywatch.com/2026/06/the-eu-cloud-and-ai-development-act-in-depth/" },
 ];
@@ -237,7 +242,6 @@ button.sv-merk { border: 0; cursor: pointer; min-height: 28px; }
 .sv-lijst .sv-naam { flex: 1; min-width: 0; }
 .sv-lijst b, .sv-lijst small { display: block; }
 .sv-lijst small { color: var(--muted); font-size: 13px; }
-@media (max-width: 900px) { .sv-breed { display: none; } }
 .zoeklijst { width: 100%; box-sizing: border-box; margin: 0 0 8px; }
 .zoekbladen { display: flex; align-items: center; justify-content: center; gap: 14px; padding: 8px 0; }
 .zoekbladen[hidden], .sv-lijst li[hidden], .items li[hidden], .pa-lijst label[hidden] { display: none; }
@@ -257,20 +261,14 @@ export const merk = (k) => `<span class="sv-merk ${KLASSEN[k].toon}">${KLASSEN[k
 /** Label bij een aanbieder; een tik opent de uitleg (zet `koppelSoev` op een ouder). Onbekende aanbieder: niets. */
 export const merkKnop = (id) => (AANBIEDERS[id] ? `<button type="button" class="sv-merk ${KLASSEN[klasse(AANBIEDERS[id])].toon}" data-soev="${esc(id)}" aria-label="Soevereiniteit van ${esc(AANBIEDERS[id].naam)}: ${KLASSEN[klasse(AANBIEDERS[id])].naam}">${KLASSEN[klasse(AANBIEDERS[id])].naam}</button>` : "");
 
-const bronRegel = (f) => `<span class="sv-bron">${f.zelf ? "Volgens de aanbieder zelf" : f.via ? `Via: ${esc(f.via)}` : "Bron"}, ${dag(f.datum)}: <a href="${esc(f.bron)}" target="_blank" rel="noopener">${esc(new URL(f.bron).hostname.replace(/^www\./, ""))}</a></span>`;
+export const bronRegel = (f) => `<span class="sv-bron">${f.zelf ? "Volgens de aanbieder zelf" : f.via ? `Via: ${esc(f.via)}` : "Bron"}, ${dag(f.datum)}: <a href="${esc(f.bron)}" target="_blank" rel="noopener">${esc(new URL(f.bron).hostname.replace(/^www\./, ""))}</a></span>`;
 const feit = (kop, f) => (f ? `<dt>${esc(kop)}</dt><dd>${esc(f.tekst)}${bronRegel(f)}</dd>` : "");
-
-/** Op een breed scherm staat naast de eigenaar ook waar de datacenters zijn en het niveau van de EU-toets. */
-const breed = (a) => { const n = a.keuren.find((k) => k.niveau)?.niveau; return `<span class="sv-breed"> · datacenters ${a.buiten === null ? "niet bekend" : a.buiten.length ? "ook buiten de EU" : "alleen in Europa"}${n ? ` · EU-toets ${n} van 4` : ""}</span>`; };
 
 /** Waarop je een aanbieder ook kunt vinden: het land van het bedrijf en van de eigenaar, waar hij datacenters heeft, en het oordeel (zoeklijst.js). */
 export const zoekWoorden = (id) => { const a = AANBIEDERS[id]; return !a || a.eigen ? "" : [a.bedrijf.naam, a.eigenaar.wie, KLASSEN[klasse(a)].naam, ...new Set([a.bedrijf.land, a.eigenaar.land, ...a.europa].filter(Boolean).map(landNaam))].join(" "); };
 
 /** Een regel in een lijst: naam, een korte tweede regel en het oordeel. */
-export function rij(id, sub) {
-  const a = AANBIEDERS[id], wie = a.eigen ? "Jij bent de baas" : `${vlag(a.eigenaar.land)} ${a.eigenaar.wie}`;
-  return `<li data-zoek="${esc(zoekWoorden(id))}"><button type="button" data-soev="${esc(id)}"><span class="sv-naam"><b>${esc(a.naam)}</b><small>${esc(sub ?? wie)}${sub || a.eigen ? "" : breed(a)}</small></span>${merk(klasse(a))}</button></li>`;
-}
+export const rij = (id, sub) => `<li><button type="button" data-soev="${esc(id)}"><span class="sv-naam"><b>${esc(AANBIEDERS[id].naam)}</b><small>${esc(sub)}</small></span>${merk(klasse(AANBIEDERS[id]))}</button></li>`;
 
 export function venster(html) {
   const d = document.createElement("dialog"); d.className = "sv-dlg";
@@ -279,13 +277,16 @@ export function venster(html) {
   document.body.append(d); d.showModal(); d.scrollTop = 0; return d;
 }
 
-/** Alles over één aanbieder: eerst ons oordeel, daarna de feiten met bron. */
-export function toonAanbieder(id) {
-  const a = AANBIEDERS[id]; if (!a) return;
-  const k = klasse(a), wet = WETTEN[a.eigenaar.land];
-  venster(`<h2>${esc(a.naam)}</h2><div>${merk(k)}</div><p>${esc(KLASSEN[k].uitleg)}</p>
+/** De feiten over de eigenaar, het recht en de datacenters, met bron. `keur`: ook de keurmerken; het scherm Beoordeling heeft die bij beveiliging. */
+export function feitenHtml(id, keur = true) {
+  const a = AANBIEDERS[id], wet = WETTEN[a.eigenaar.land];
+  return `<p>${esc(KLASSEN[klasse(a)].uitleg)}</p>
     ${a.zelf ? `<p class="muted">Je voegde deze aanbieder zelf toe. We gaan uit van het land dat je invulde (${esc(landNaam(a.eigenaar.land))}) en hebben verder niets nagekeken.</p>` : a.eigen ? "" : `<dl>${feit(`Eigenaar: ${landNaam(a.eigenaar.land)}, ${a.eigenaar.soort.toLowerCase()}`, a.feiten.eigenaar)}${feit("Recht", a.feiten.recht)}${wet ? feit(wet.naam, wet) : ""}${feit("Datacenters", a.feiten.centra)}
-    ${a.keuren.map((f) => feit(f.keur, f)).join("")}</dl>`}`);
+    ${a.keuren.filter((f) => keur || !f.stand).map((f) => feit(f.keur, f)).join("")}</dl>`}`;
+}
+/** Alles over één aanbieder: eerst ons oordeel, daarna de feiten. */
+export function toonAanbieder(id) {
+  if (AANBIEDERS[id]) venster(`<h2>${esc(AANBIEDERS[id].naam)}</h2><div>${merk(klasse(AANBIEDERS[id]))}</div>${feitenHtml(id)}`);
 }
 export function toonAfhankelijk(i) {
   const a = AFHANKELIJK[i], k = klasse(a);
@@ -323,10 +324,6 @@ export function nuHtml(gebruik) {
   return `<div class="sv-stand">${merk(k)}<p>${esc(KLASSEN[k].uitleg)}${ids.size + vreemd.length > 1 ? " De zwakste schakel telt." : ""}</p></div>
     <ul class="sv-lijst">${[...ids].map(([id, rollen]) => rij(id, rollen.join(", "))).join("")}${vreemd.map((n) => `<li><div><span class="sv-naam"><b>${esc(n)}</b><small>Deze aanbieder is nog niet beoordeeld</small></span>${merk("onbekend")}</div></li>`).join("")}</ul>`;
 }
-export const vergelijkHtml = () => {
-  const ids = Object.keys(AANBIEDERS).filter((id) => !AANBIEDERS[id].eigen).sort((x, y) => VOLGORDE.indexOf(klasse(AANBIEDERS[x])) - VOLGORDE.indexOf(klasse(AANBIEDERS[y])));
-  return `<ul class="sv-lijst" data-vergelijk>${ids.map((id) => rij(id)).join("")}</ul>`;
-};
 export const afhankelijkHtml = () => `<ul class="sv-lijst">${AFHANKELIJK.map((a, i) => `<li><button type="button" data-afh="${i}"><span class="sv-naam"><b>${esc(a.naam)}</b><small>${vlag(a.eigenaar.land)} ${esc(a.doet)}</small></span>${merk(klasse(a))}</button></li>`).join("")}</ul>`;
 /** Hoe we meten: ons oordeel, los van de onafhankelijke maatstaven. */
 export const metenHtml = () => `<p>Ons oordeel volgt een vaste regel. We kijken wie de eigenaar is, onder welk recht die valt, en of het bedrijf ook buiten Europa zit. Een Amerikaanse of Chinese eigenaar is altijd "Buiten de EU". Europa is hier de EU, Noorwegen, IJsland, Liechtenstein en Zwitserland.</p>

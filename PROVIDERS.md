@@ -249,7 +249,8 @@ dan is het één blok in `opslagaanbieders.ts`.
    verwachte lijstjes in `test/fixtures/key-checks.json` (voor `test/key-check.test.ts`).
    Probeer het daarna met een echt account (zie "Testen met een echt account").
 6. **Soevereiniteit.** Zet je aanbieder in `web/shared/soevereiniteit.js`: eigenaar, recht, datacenters en keurmerken, elk met
-   datum en bron. Een test faalt zolang dat ontbreekt. Zie SOEVEREINITEIT.md.
+   datum en bron. Een test faalt zolang dat ontbreekt. Zie SOEVEREINITEIT.md. Zet er ook bij wat hij belooft, hoe het met privacy en vertrek
+   zit, en of er lekken of storingen waren (`src/cluster/toets`, zie AANBIEDERS-TOETSEN.md).
 7. **Hier documenteren.** Voeg je aanbieder toe aan de tabel bovenaan en schrijf een stukje zoals hieronder: welke
    sleutel en rechten, beperkingen, en wat je níet tegen een echt account hebt kunnen testen.
 8. **Pull request** zoals in CONTRIBUTING.md: `npm run typecheck`, `npm test`.
