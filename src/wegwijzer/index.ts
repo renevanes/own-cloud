@@ -9,6 +9,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { getSetting } from "../db.js";
+import { GROEPEN, ONDERWERPEN } from "../compliance/onderwerpen.js";
 import { ONDERDELEN, soorten } from "../meldingen/soorten.js";
 import { vertaalBericht } from "../taal/berichten.js";
 import { BASIS, TALEN, vertaalBestand } from "../taal/index.js";
@@ -106,7 +107,7 @@ function* maak(): Generator<void, Alles> {
   const schermAls = (scherm: string): Als[] => {
     const sec = /^instellingen\/(\w+)$/.exec(scherm)?.[1], p = sec ? rij.get(sec) : undefined;
     if (sec === "kosten") return ["kosten"]; // een gezinslid vindt zijn deel bij zijn account
-    if (sec === "toegang" || sec === "logboek") return ["logboek"]; // een controleur ook
+    if (sec === "toegang" || sec === "logboek" || sec === "compliance") return ["logboek"]; // een controleur ook
     if (sec === "groepen") return []; // iedereen ziet zijn eigen groepen
     return scherm === "nodes" || (sec && nl.navEigenaar.has(sec)) ? ["eigenaar"] : sec && nl.menu[sec] ? lijstAls(sec) : p ? [...lijstAls(p[0]), ...eigen(nl.menu[p[0]].regels[p[1]].als)] : [];
   };
@@ -166,6 +167,12 @@ function* maak(): Generator<void, Alles> {
   }
 
   for (const s of soorten()) zet((t, v) => { const [titel, uitleg, deel] = [s.naam, s.uitleg, ONDERDELEN[s.onderdeel]].map((x) => vertaalBericht(t, x, { los: true })); return { titel, uitleg, pad: [...schermPad(v, "instellingen/meldingen"), deel], plek: [deel, titel] }; }, { soort: "keuze", naar: "#instellingen/meldingen", als: s.eigenaar ? ["eigenaar"] : [], ...(s.deel ? { deel: s.deel } : {}) }, "notification");
+  // De onderwerpen van Compliance staan ook op de server (src/compliance): de groep is een kop op het scherm, het onderwerp een regel eronder.
+  for (const [id, naam] of GROEPEN) {
+    const plek = { soort: "kop", naar: "#instellingen/compliance", als: schermAls("instellingen/compliance") } as const, taal = (t: string, x: string) => vertaalBericht(t, x, { los: true });
+    zet((t, v) => ({ titel: taal(t, naam), uitleg: "", pad: schermPad(v, "instellingen/compliance"), plek: [taal(t, naam)] }), plek);
+    for (const o of ONDERWERPEN.filter((x) => x.groep === id)) zet((t, v) => ({ titel: taal(t, o.naam), uitleg: taal(t, o.wat), pad: [...schermPad(v, "instellingen/compliance"), taal(t, naam)], plek: [naam, o.naam].map((x) => taal(t, x)) }), plek, "audit");
+  }
   for (const h of HULP) zet((t, v) => { const [titel, uitleg] = t === "en" ? h.en : h.nl, tab = v.tabs.get(/^#(\w+)/.exec(h.naar)?.[1] ?? ""), eigen = alleOnderdelen().find((o) => o.id === h.deel); return { titel, uitleg, pad: [eigen ? vertaalBericht(t, eigen.naam, { los: true }) : tab || (v.tabs.get("instellingen") ?? "Meer")], plek: [] }; }, { soort: "hulp", naar: h.naar, als: h.als ?? [], ...(h.deel ? { deel: h.deel } : {}) }, h.woorden);
   return { lijst, woorden };
 }
