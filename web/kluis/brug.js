@@ -56,7 +56,23 @@ export async function bewaar(naam, blob) {
   setTimeout(() => URL.revokeObjectURL(a.href), 60_000);
   return true;
 }
-export async function kopieer(tekst) { if (app) app.kopieer(tekst); else await navigator.clipboard.writeText(tekst); }
+let kopie = 0;
+/**
+ * `na` = na zoveel seconden het klembord weer leegmaken (0 = niet). In de app doet de telefoon dat, ook als je al ergens anders bent. Een browser mag het
+ * klembord alleen aanraken als deze pagina voor je staat; anders gebeurt het zodra je terugkomt.
+ */
+export async function kopieer(tekst, na = 0) {
+  const deze = ++kopie; if (app) { if (na && app.kopieerKort) app.kopieerKort(tekst, na); else app.kopieer(tekst); return; }
+  await navigator.clipboard.writeText(tekst); if (!na) return;
+  const leeg = () => { if (deze !== kopie) return; if (document.hasFocus()) navigator.clipboard.writeText("").catch(() => {}); else addEventListener("focus", leeg, { once: true }); };
+  setTimeout(leeg, na * 1000);
+}
+/** Een website openen in je browser. Geeft false als dat niet kan: een oudere app kent het nog niet. */
+export function openSite(adres) {
+  if (!/^https?:\/\//i.test(adres)) return false;
+  if (!app) { window.open(adres, "_blank", "noopener,noreferrer"); return true; }
+  if (!app.openSite) return false; app.openSite(adres); return true;
+}
 
 /** Openen met je vingerafdruk: alleen in de app. `kluis` = het nummer van de kluis waar de sleutel bij hoort. */
 export const vinger = {

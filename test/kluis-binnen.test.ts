@@ -106,6 +106,16 @@ test("inlogcodes uit een authenticator komen bij de login die er al is; notities
   let p = await maakPlan(auth, kluis); assert.deepEqual(tel(p), [1, 1, 0, 0]); const na = zet(kluis, p); assert.equal(na.length, 2); assert.ok(na[0].totp && na[0].wachtwoord === "x"); assert.deepEqual(tel(await maakPlan(auth, na)), [0, 0, 2, 0]);
   p = await maakPlan({ bron: "csv", naam: "x", items: [{ naam: "Code", notitie: "een" }, { naam: "Code", notitie: "twee" }, { naam: "Code", notitie: "een" }, {}] }, []); assert.deepEqual([...tel(p), p.stuk], [2, 0, 1, 0, 1]);
 });
+test("dezelfde inlogcode bij twee accounts: het tweede wachtwoord raakt niet kwijt", async () => {
+  const csv = "name,url,username,password,totp\nWinkel,https://winkel.test,sanne,een,JBSWY3DPEHPK3PXP\nWinkel zakelijk,https://zaak.test,sanne,twee,JBSWY3DPEHPK3PXP", er = zet([], await maakPlan(await open(csv), []));
+  assert.deepEqual(er.map((i) => i.wachtwoord).sort(), ["een", "twee"]); assert.deepEqual(tel(await maakPlan(await open(csv), er)), [0, 0, 2, 0]);
+});
+test("buiten de kluis bewaren en weer binnenhalen: alles is er nog, ook rare tekens in een wachtwoord", async () => {
+  const { alsCsv } = await laad("wachtwoord/bewaren.js"), { alsAdressen } = await laad("wachtwoord/binnen/json.js"), { inhoudVan } = await laad("wachtwoord/login.js");
+  const items = [{ naam: 'De "Winkel", hoek', gebruiker: "sanne", wachtwoord: '=1+1,"; \\n é', sites: ["https://winkel.test/a?b=1,2", "https://www.winkel.test"], notitie: "regel 1\nregel 2", totp: "otpauth://totp/?secret=JBSWY3DPEHPK3PXP&digits=8&period=60&algorithm=SHA256", codes: "", map: "Thuis/Winkels", favoriet: true }, { naam: "Wifi", gebruiker: "", wachtwoord: "", sites: [], notitie: "sleutel onder de mat", totp: "", codes: "" }];
+  const terug = (await open(alsCsv(items))).items; assert.deepEqual(terug.map(inhoudVan), items.map(inhoudVan)); assert.deepEqual([terug[0].map, terug[0].favoriet], ["Thuis/Winkels", true]);
+  assert.match(alsCsv([{ ...items[1], codes: "✓ aaa\nbbb" }]), /\(gebruikt\) aaa\nbbb/); assert.equal((await open(alsAdressen(items))).items[0].totp, items[0].totp);
+});
 test("duizenden logins: het plan is er binnen een paar tellen", async () => {
   const items = Array.from({ length: 4000 }, (_, n) => ({ naam: `Site ${n}`, gebruiker: n % 3 ? "sanne@voorbeeld.test" : `g${n}`, wachtwoord: `w${n}`, sites: [`https://site${n}.test`], notitie: "", totp: "", codes: "", id: `k${n}` })), t = Date.now(), p = await maakPlan({ bron: "keepass", naam: "KeePass", items }, []); assert.equal(p.nieuw, 4000); assert.deepEqual(tel(await maakPlan({ bron: "keepass", naam: "KeePass", items }, zet([], p))), [0, 0, 4000, 0]); assert.ok(Date.now() - t < 25_000, `${Date.now() - t} ms`); console.log(`4000 logins: ${Date.now() - t} ms`);
 });

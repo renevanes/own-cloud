@@ -8,7 +8,7 @@ import { icoon } from "/shared/iconen.js";
 import { volgKnoppen } from "/shared/knopiconen.js";
 import { vergrootFoto } from "/shared/vergroten.js";
 import { bytes, datumTijd } from "/shared/weergave.js";
-import { api as netApi, bewaar, inApp, kopieer, oudeApp, vinger, weg, wekkers } from "./brug.js";
+import { api as netApi, bewaar, inApp, kopieer, openSite, oudeApp, vinger, weg, wekkers } from "./brug.js";
 import * as delen from "./delen.js";
 import { aantalDelen, alleenFysiek, bestandSleutel, DEEL, fysiekErbij, fysiekWeg, hoofdsleutel, inhoud, maakKluis, maakWachtwoord, metFysiek, nieuwWachtwoord, nieuweCode, openKluis, teZwak } from "./geheim.js";
 import { alles, api, apiVeel, stand as voorraad, vanCloud, verstuur, vulAan } from "./voorraad.js";
@@ -263,7 +263,7 @@ const k = {
   }),
   /** Seintjes van de telefoon op een paar tijdstippen; er gaat geen enkel gegeven mee. */
   wekkers: (tijden) => wekkers(tijden),
-  kopieer: (tekst) => kopieer(tekst),
+  kopieer: (tekst, na) => kopieer(tekst, na), open: (adres) => openSite(adres),
   // Voor Bestanden en Kluis naast elkaar (naast.js, waarheen.js). `cloud` gaat altijd rechtstreeks, `pak` mag ook uit de kopie op de telefoon komen.
   cloud: netApi, pak: (pad) => api("GET", pad), alles: () => items, hier: () => (thuis() ? hier : ""), plaatje: (i) => plaatje(i), perBlad: () => perBlad(), bewaarDagen: () => bewaarDagen, kanUit: (i) => kanUit(i), kopVan: (i) => kopVan(i),
   begint: (vanzelf) => begint(vanzelf), zetErin: (...a) => zetErin(...a), async zetKop(oud, inhoud) { const i = await schrijf(oud, inhoud); items.set(i.id, i); return i; }, kijk: (naam, lees, slot) => bekijk({ naam }, { lees, slot }),

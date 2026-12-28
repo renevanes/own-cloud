@@ -12,6 +12,8 @@ import { zelfdeSleutel } from "../totp.js";
 const klein = (s) => String(s ?? "").trim().toLowerCase(), leeg = (w) => (Array.isArray(w) ? !w.length : !w);
 /** Twee notities met dezelfde naam zijn pas hetzelfde als de tekst dat ook is. */
 const zelfdeLogin = (a, b) => (a.gebruiker || a.wachtwoord || b.wachtwoord || a.notitie === (b.notitie ?? "")) && klein(a.gebruiker) === klein(b.gebruiker) && (a.wachtwoord === b.wachtwoord || !a.wachtwoord || !b.wachtwoord) && (klein(a.naam) === klein(b.naam) || a.sites.some((x) => (b.sites ?? []).some((y) => siteNaam(x) === siteNaam(y)))) && (!a.totp || !b.totp || zelfdeSleutel(a.totp, b.totp));
+/** Dezelfde inlogcode is pas dezelfde login als er niets botst: anders raakte je een tweede naam of wachtwoord ongemerkt kwijt. */
+const botstNiet = (a, b) => ["gebruiker", "wachtwoord"].every((x) => !a[x] || !b[x] || (x === "gebruiker" ? klein(a[x]) === klein(b[x]) : a[x] === b[x]));
 /** Herstelcodes die er nog niet stonden erachter. */
 const codesErbij = (nu, erbij) => { const er = new Set(codesVan({ codes: nu }).map((c) => c.code)); return [nu, ...codesVan({ codes: erbij }).filter((c) => !er.has(c.code)).map((c) => (c.op ? `✓ ${c.code}` : c.code))].filter(Boolean).join("\n").slice(0, MAX.codes); };
 /** Wat hier leeg is krijgt wat het bestand heeft. Een notitie die verschilt komt erachter. */
@@ -49,7 +51,7 @@ export async function maakPlan(gelezen, items, { versies = 10, nu = Date.now() }
     }
     if (bronnen.some((b) => weg.has(nummer(b)))) { uit.weg++; continue; }
     const kandidaten = [...(opGebruiker.get(klein(v.gebruiker)) ?? [])].map((k) => er.get(k)), alleenCode = v.totp && !v.wachtwoord;
-    let bij = (v.totp && [...er.values()].find((i) => i.totp && zelfdeSleutel(i.totp, v.totp))) || (alleenCode ? null : kandidaten.find((i) => klein(i.gebruiker) === klein(v.gebruiker) && zelfdeLogin(v, { ...i, sites: i.sites ?? [] }) && !(i.bron?.some((b) => bronnen.some((z) => z.s === b.s)))));
+    let bij = (v.totp && [...er.values()].find((i) => i.totp && zelfdeSleutel(i.totp, v.totp) && botstNiet(i, v))) || (alleenCode ? null : kandidaten.find((i) => klein(i.gebruiker) === klein(v.gebruiker) && zelfdeLogin(v, { ...i, sites: i.sites ?? [] }) && !(i.bron?.some((b) => bronnen.some((z) => z.s === b.s)))));
     if (!bij && alleenCode) { const p = passend([...er.values()], v, true); if (p.length === 1) bij = p[0]; }
     if (bij) {
       const erbij = vulAan(bij, v), was = wijzigt.has(bij.id) ? wijzigt.get(bij.id).oud : bij; if (!Object.keys(erbij).length) { uit.stond++; if (merk.length) zet(bij.id, was, { ...kaal(bij), bron: [...(bij.bron ?? []), ...merk] }); continue; }

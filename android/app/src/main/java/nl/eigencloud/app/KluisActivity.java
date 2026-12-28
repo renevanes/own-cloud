@@ -1,7 +1,6 @@
 package nl.eigencloud.app;
 
 import android.content.ClipData;
-import android.content.ClipboardManager;
 import android.content.Context;
 import android.content.Intent;
 import android.net.Uri;
@@ -17,6 +16,7 @@ import android.webkit.WebResourceRequest;
 import android.webkit.WebResourceResponse;
 import android.webkit.WebView;
 import android.webkit.WebViewClient;
+import android.widget.Toast;
 
 import java.io.IOException;
 import java.io.OutputStream;
@@ -267,15 +267,24 @@ public final class KluisActivity extends Scherm {
 
         /** Naar het klembord, gemarkeerd als gevoelig (Android 13+ toont het dan niet in beeld). */
         @JavascriptInterface
-        public void kopieer(String text) {
-            if (!onOurPage()) return;
+        public void kopieer(String text) { kopieerKort(text, 0); }
+
+        /** Hetzelfde, en na zoveel seconden weer weg. Ook als je dan al in een andere app bent. */
+        @JavascriptInterface
+        public void kopieerKort(String text, int seconden) {
+            if (onOurPage()) main.post(() -> KluisKlembord.gevoelig(KluisActivity.this, text, Math.min(Math.max(seconden, 0), 600)));
+        }
+
+        /** Een website van een login openen, in de browser van de telefoon. */
+        @JavascriptInterface
+        public void openSite(String adres) {
+            if (!onOurPage() || !adres.matches("(?i)https?://[^\\s]{1,2000}")) return;
             main.post(() -> {
-                ClipData clip = ClipData.newPlainText("Kluis", text);
-                android.os.PersistableBundle extras = new android.os.PersistableBundle();
-                extras.putBoolean("android.content.extra.IS_SENSITIVE", true);
-                clip.getDescription().setExtras(extras);
-                ClipboardManager cm = getSystemService(ClipboardManager.class);
-                if (cm != null) cm.setPrimaryClip(clip);
+                try {
+                    startActivity(new Intent(Intent.ACTION_VIEW, Uri.parse(adres)).addCategory(Intent.CATEGORY_BROWSABLE));
+                } catch (RuntimeException e) {
+                    Toast.makeText(KluisActivity.this, Taal.t(KluisActivity.this, "Er is geen browser om deze website te openen"), Toast.LENGTH_LONG).show();
+                }
             });
         }
 
