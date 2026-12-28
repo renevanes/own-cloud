@@ -36,7 +36,8 @@ test("in de app: geen knoppen cloud of telefoon meer, één regel wijst de weg e
   await naar(page, "agenda"); const agenda = page.locator("#tab-agenda > .van-telefoon"); await expect(agenda).toBeVisible();
   await page.evaluate(() => { (window as any).stand.agenda = true; dispatchEvent(new CustomEvent("eigenphone", { detail: { type: "changed", flag: "calendar" } })); }); await expect(agenda).toBeHidden();
   await naar(page, "fotos"); await page.locator("#tab-fotos > .van-telefoon button").click(); await expect(page.locator("#tab-fotos > .van-telefoon")).toBeHidden();
-  await page.waitForTimeout(300); await page.reload(); await naar(page, "contacten"); await expect(page.locator("#tab-contacten > .van-telefoon")).toBeVisible();
+  await page.evaluate(async () => { await (await import("/shared/lade.js" as string)).haal("van-telefoon-weg"); }); // wacht tot het op het toestel staat
+  await page.reload(); await naar(page, "contacten"); await expect(page.locator("#tab-contacten > .van-telefoon")).toBeVisible();
   await naar(page, "fotos"); await expect(page.locator("#tab-fotos")).toBeVisible(); await page.waitForTimeout(300); await expect(page.locator("#tab-fotos > .van-telefoon")).toHaveCount(0);
 });
 

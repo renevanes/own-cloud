@@ -63,8 +63,11 @@ test("notities bewaren vanzelf, en een wijziging op een ander toestel gaat nooit
   const errors: string[] = []; page.on("pageerror", (e) => errors.push(e.message));
   // Zonder open lijn (vanaf het herladen): dan bewaart dit scherm zelf de hele tekst. Met lijn: samen-typen.spec.ts.
   await page.context().route("**/api/lijn*", (r) => r.abort());
+  // De eerste keer bewaren duurt even: wat je intussen typt is er dan nog niet, en dan mag er ook niet "Opgeslagen" staan.
+  let eerste = true; await page.context().route("**/api/notities", async (r) => { if (eerste && r.request().method() === "POST") { eerste = false; await new Promise((k) => setTimeout(k, 400)); } await r.continue(); });
   await page.goto("/#notities"); await page.locator("#notesNew").click(); await page.locator("#noteTitle").fill("Vakantie"); await page.keyboard.press("Enter"); await page.keyboard.type("Paspoort mee");
   await expect(page.locator("#noteState")).toHaveText("Opgeslagen"); await expect(page).toHaveURL(/#notities\/\d+$/);
+  expect((await (await request.get("/api/notities", { headers: auth })).json()).items[0].begin).toBe("Paspoort mee");
   await page.reload(); await expect(page.locator("#noteText")).toHaveValue("Paspoort mee");
   // Doortypen en meteen weg: ook dat is bewaard.
   await page.locator("#noteText").fill("Paspoort en tickets mee"); await page.locator('[data-tab="mail"]').click(); await page.locator('[data-tab="notities"]').click();
