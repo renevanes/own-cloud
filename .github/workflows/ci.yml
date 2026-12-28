@@ -57,16 +57,20 @@ jobs:
       # met beschreven wijzigingen (wijzigingen/*.txt) maar zonder versie krijgt hier zijn versie: één commit
       # "Versie X.Y" bovenop main, daarna start deze pijplijn opnieuw voor die commit en stopt deze run.
       # Publiceerde iemand anders intussen, dan lukt het pushen niet; zijn run neemt deze wijzigingen dan mee.
+      # De tak "uitgave" wijst de commit van deze uitgave aan. Zonder die tak weigert GitHub aan het eind de tag zodra er intussen een andere
+      # .github/workflows op main kwam: een bestand daarin mag dit pasje alleen gebruiken als het ook op een tak staat (1.264, 28-12-2026).
       - id: toekennen
         name: Versie toekennen aan beschreven wijzigingen
         env: { GH_TOKEN: "${{ github.token }}" }
         run: |
-          if ! ls wijzigingen/*.txt >/dev/null 2>&1; then echo "skip=false" >> "$GITHUB_OUTPUT"; exit 0; fi
+          wijs_aan() { git push -qf origin HEAD:refs/heads/uitgave || echo "::warning::De tak uitgave is niet bijgewerkt. Verandert er nu iets aan .github/workflows op main, dan kan de laatste stap mislukken."; }
+          if ! ls wijzigingen/*.txt >/dev/null 2>&1; then wijs_aan; echo "skip=false" >> "$GITHUB_OUTPUT"; exit 0; fi
           git config user.name "github-actions[bot]"
           git config user.email "41898283+github-actions[bot]@users.noreply.github.com"
           RES=$(python3 scripts/release.py apply --message-file "$RUNNER_TEMP/msg")
           git add -A && git commit -q -F "$RUNNER_TEMP/msg"
           if git push -q origin HEAD:main; then
+            wijs_aan
             gh workflow run ci.yml --ref main
             echo "::notice::Versie ${RES% *} toegekend; de pijplijn start opnieuw voor die commit."
           else
@@ -385,9 +389,6 @@ jobs:
           SERVERS=$(scripts/nogeens.sh oras manifest fetch "ghcr.io/${{ github.repository_owner }}/eigen-cloud:latest" | python3 -c 'import sys,json;print(json.load(sys.stdin)["annotations"]["org.opencontainers.image.version"])')
           TELEFOONS=$(gh api "repos/${{ github.repository }}/releases/latest" --jq .tag_name)
           LATEST=$(python3 scripts/is-nieuwste.py "$V" "$SERVERS" "$TELEFOONS")
-          if [ "$LATEST" = true ]; then
-            for P in eigen-caddy eigen-cloud eigen-cloud-app; do scripts/nogeens.sh oras tag "ghcr.io/${{ github.repository_owner }}/$P:v$V" latest; done
-          fi
           cp art/out/eigen-cloud.apk "Eigen-Cloud-v$V.apk"
           cp art/out/eigen-cloud.apk Eigen-Cloud.apk
           cp art/out/update.json update.json
@@ -400,7 +401,11 @@ jobs:
           current = json.load(open("update.json"))
           assert all(before.get(k) == current.get(k) for k in ("version", "versionCode", "commit", "sha256", "size")), "Deze versie is al gepubliceerd met andere bestanden. Verhoog het versienummer."
           CHECK
-            if [ "$LATEST" = true ]; then gh release edit "v$V" --latest; fi
           else
-            gh release create "v$V" "Eigen-Cloud-v$V.apk" Eigen-Cloud.apk update.json --target "$GITHUB_SHA" --title "Eigen Cloud $V" --notes-file art/out/notes.md --latest="$LATEST"
+            gh release create "v$V" "Eigen-Cloud-v$V.apk" Eigen-Cloud.apk update.json --target "$GITHUB_SHA" --title "Eigen Cloud $V" --notes-file art/out/notes.md --latest=false
+          fi
+          # Pas als de uitgave er staat: lukt die niet, dan gaan servers en telefoons allebei nog niet naar deze versie.
+          if [ "$LATEST" = true ]; then
+            for P in eigen-caddy eigen-cloud eigen-cloud-app; do scripts/nogeens.sh oras tag "ghcr.io/${{ github.repository_owner }}/$P:v$V" latest; done
+            scripts/nogeens.sh gh release edit "v$V" --latest
           fi
