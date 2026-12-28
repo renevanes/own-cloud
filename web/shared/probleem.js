@@ -79,7 +79,7 @@ function kijk() {
 /** Na de zin (of na de lijst waar hij in staat) en niet erin: een schermlezer leest de melding dan voor zonder de knop, en het scherm kan de zin gewoon vervangen. */
 function zetNaast(el, p, na) {
   if (na.nextElementSibling?.classList.contains("probleem-knop")) na.nextElementSibling.remove();
-  const b = maakKnop(p); na.after(b);
+  const b = maakKnop(p); na.matches("li") ? na.append(b) : na.after(b); // tussen twee regels van een lijst hoort geen knop
   const weg = new MutationObserver(() => { if (el.isConnected && el.textContent.includes(p.tekst)) return; b.remove(); weg.disconnect(); });
   weg.observe(na, { childList: true, characterData: true, subtree: true }); weg.observe(na.parentElement, { childList: true });
 }
