@@ -11,6 +11,7 @@ import { thuisCheck } from "./zekerheid/thuiskopie.js";
 import { bereikCheck } from "./meldingen/bereik.js";
 import { mailSettings, ownAddress } from "./mail/instellingen.js";
 import { domain } from "./adres.js";
+import type { OpslagFout } from "./cluster/opslagfout.js";
 
 /** Gmail-koppeling: "naast" = proefperiode, mail komt nog bij Google binnen. */
 export function gmailMode(): "uit" | "naast" | "vangnet" {
@@ -38,6 +39,13 @@ export interface Check {
 
 export interface DnsRecord { sub: string; type: "A" | "AAAA" | "MX" | "TXT"; values: string[]; ttl: number }
 
+/** Waarom een opslag achterloopt. Alleen bij de eerste twee helpt het om bij de aanbieder te kijken. */
+const WAAROM: Record<OpslagFout, string> = {
+  sleutel: "De aanbieder weigert de sleutel.",
+  tegoed: "De aanbieder neemt niets meer aan. Vaak is het tegoed op.",
+  stil: "De aanbieder antwoordt nu niet. Je cloud blijft het proberen.",
+  anders: "Opslaan lukt daar nu niet. Je cloud blijft het proberen.",
+};
 /** Te vervangen in tests. */
 export const net = {
   resolver: new dnsp.Resolver({ timeout: 4000, tries: 2 }) as Pick<dnsp.Resolver, "resolveMx" | "resolveTxt" | "resolve4" | "reverse">,
@@ -64,7 +72,9 @@ export interface ClusterInfo {
   ptrAutomatic: boolean;
   snapshotAgeH: number | null;
   snapshotEveryH: number;
-  stores: { name: string; country?: string | null; purpose: string; lag: number | null }[];
+  stores: { name: string; country?: string | null; purpose: string; lag: number | null; /** Waarom hij nu niets aanneemt. */ fout?: OpslagFout | null; /** Hij doet er lang over. */ traag?: boolean }[];
+  /** Taken die al langer dan een half uur lopen (cluster/doorloop.ts). */
+  lang?: { titel: string; sinds: number }[];
   lastDrill: { ts: number; ok: boolean; message: string } | null;
   recovery?: { kwijt?: { aantal: number; wat: string } | null; pendingBlobs: number; /** Daarvan nog maar op één server. */ alleenHier?: number; oldestPendingAt: number | null; verified: boolean; verifiedAt: number | null };
   drillEveryDays: number;
@@ -312,7 +322,7 @@ export async function runChecks(cluster: ClusterInfo | null): Promise<Check[]> {
   for (const s of cluster.stores) {
     const ok = s.lag !== null && s.lag < 200;
     checks.push({ id: `backup.store.${s.name}`, group: "Back-up", title: `Opslag ${s.name}${s.purpose === "backup" ? " (back-up)" : ""}`, status: s.lag === null ? "fail" : ok ? "ok" : "warn",
-      detail: s.lag === null ? "Onbereikbaar of nog niet gecontroleerd" : s.lag === 0 ? "Helemaal bij" : `${s.lag} wijzigingen achter` });
+      detail: s.lag === null ? "Onbereikbaar of nog niet gecontroleerd" : s.lag === 0 ? "Helemaal bij" : ok ? `${s.lag} wijzigingen achter` : `${s.lag.toLocaleString("nl-NL")} wijzigingen achter. ${s.fout ? WAAROM[s.fout] : s.traag ? "Deze opslag is nu traag. Je andere back-ups hebben daar geen last van." : "Je cloud haalt dit nu in."}` });
   }
   const countries = new Set(cluster.stores.map((s) => s.country).filter(Boolean));
   const hasBackup = cluster.stores.some((s) => s.purpose === "backup");
@@ -341,6 +351,9 @@ export async function runChecks(cluster: ClusterInfo | null): Promise<Check[]> {
   const nodesOk = cluster.dataReady >= cluster.wantData && cluster.witnessReady >= cluster.wantWitness && !cluster.unreachable.length;
   checks.push({ id: "cluster.nodes", group: "Servers", title: "Genoeg servers actief", status: nodesOk ? "ok" : cluster.dataReady >= 1 ? "warn" : "fail",
     detail: `${cluster.dataReady}/${cluster.wantData} data, ${cluster.witnessReady}/${cluster.wantWitness} witness${cluster.unreachable.length ? ` — onbereikbaar: ${cluster.unreachable.join(", ")}` : ""}${!nodesOk && cluster.autoHeal ? " · wordt automatisch hersteld" : ""}` });
+  const lang = cluster.lang?.[0];
+  if (lang) { const min = Math.round((Date.now() - lang.sinds) / 60_000), duur = min < 120 ? `${min} minuten` : `${Math.round(min / 60)} uur`;
+    checks.push({ id: "cluster.lang", group: "Servers", title: "Een taak duurt lang", status: "warn", detail: `${lang.titel}: al ${duur} bezig. De rest van je cloud gaat gewoon door.` }); }
   const fw = (cluster.firewall ?? []).filter((x) => x !== null);
   if (fw.length) {
     const open = fw.includes("open"), fout = fw.includes("fout");

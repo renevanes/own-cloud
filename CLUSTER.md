@@ -139,6 +139,12 @@ Zware acties mogen de cloud niet laten omvallen, en valt er toch een server om, 
 - **Tijdens het terughalen** antwoordt een server met `src/cluster/opstart.ts` dat hij bezig is, zodat niemand hem voor stil aanziet.
 - **Stille server** (`src/cluster/stil.ts`): na 5 minuten een melding, na 10 minuten een herstart bij de aanbieder. Hooguit eens per half uur en
   drie keer per dag, en er wordt niets gewist. Dit kan bij Hetzner, Scaleway en UpCloud, ook via de Dienst; bij andere aanbieders blijft het bij de melding.
+- **Vastzitten** (`src/cluster/doorloop.ts`, `vastwacht.ts`): een lange stap houdt de rest niet op. Loopt een stap veel langer dan hij ooit nodig heeft
+  (een uur, een volledige back-up vier uur), of staat de hoofdlus zelf een half uur stil, dan geeft de leider de leiding aan een reserve die bij is en start
+  hij opnieuw; jobs gaan verder waar ze waren. Verandert er aan een job zes uur niets, dan stopt die en mag een nieuwe beginnen. Met minstens twee uur
+  ertussen en hooguit zo vaak per etmaal als bij Onderhoud gekozen is; helpt het niet, dan hoort de eigenaar het. Loopt een opslag achter, dan zegt
+  Gezondheid waarom: de aanbieder weigert, antwoordt niet, is traag, of je cloud haalt het in.
+- **Back-uptest apart** (`src/cluster/backuptestdraad.ts`): terughalen en ontsleutelen gebeurt in een eigen draad, die vóór elk bestand ruimte vraagt.
 - **Bijwerken** gaat pas door naar de volgende server als de vorige weer gezond en helemaal bij is.
 - **Geen patstelling** (`wieDoetMee` in `src/cluster/updates.ts`): een update wacht een half uur op een server die niet antwoordt. Daarna maakt de cloud
   een volledige back-up en werken de andere servers zich bij, ook als er geen reserve is; de cloud is dan een paar minuten weg. Vanzelf hooguit eens per

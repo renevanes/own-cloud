@@ -1,0 +1,20 @@
+{
+ "Je cloud start opnieuw": "Your cloud is restarting",
+ "Het vaste werk van je cloud": "Your cloud's regular work",
+ "{0} zat al {1} uur vast. {2}": "{0} had been stuck for {1} hours. {2}",
+ "Opnieuw starten hielp niet.": "Restarting did not help.",
+ "Deze cloud kan zichzelf niet opnieuw starten.": "This cloud cannot restart itself.",
+ "Je cloud opnieuw starten?": "Restart your cloud?",
+ "{0} neemt het over en deze server start opnieuw": "{0} takes over and this server restarts",
+ "{0} zit al {1} uur vast": "{0} has been stuck for {1} hours",
+ "Blijft het zo? Geef het probleem door bij Hulp.": "Does it stay like this? Report the problem under Help.",
+ "Een taak zit al {0} uur vast: {1}. Er wordt niets gewist.": "A task has been stuck for {0} hours: {1}. Nothing will be erased.",
+ "Je cloud is opnieuw gestart": "Your cloud has restarted",
+ "Een taak zat vast: {0}. Er is niets gewist en je hoeft niets te doen.": "A task was stuck: {0}. Nothing was erased and you don't need to do anything.",
+ "Kijk bij Bewaking of het werkgeheugen of de schijf bijna vol zit.": "Check in Monitoring whether the memory or the disk is almost full.",
+ "Kijk bij de aanbieder van je opslag of daar een storing is.": "Check with your storage provider whether there is an outage.",
+ "Opdracht {0} kwam uren niet verder en is gestopt. Is hij nog nodig, dan begint je cloud vanzelf opnieuw": "Job {0} made no progress for hours and was stopped. If it is still needed, your cloud starts again by itself",
+ "Je cloud lost dit eerst zelf op. Je hoort het alleen als dat een paar keer niet hielp.": "Your cloud first tries to solve this itself. You only hear about it if that did not help a few times.",
+ "Het gaat om: {0}. {1} De rest van je cloud werkt gewoon.": "This is about: {0}. {1} The rest of your cloud works as normal.",
+ "Een taak van je cloud blijft vastzitten": "A task in your cloud keeps getting stuck"
+}

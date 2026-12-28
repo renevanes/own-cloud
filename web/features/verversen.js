@@ -5,7 +5,7 @@ const ELKE = 10_000, EVEN = 2_000, SNEL = 3_000, MET_LIJN = 60_000, NET = 5_000;
 const SCHERMEN = {
   vandaag: ["mail", "agenda", "taken", "notities", "fotos", "thuis", "papieren"], mail: ["mail"], agenda: ["agenda", "taken"], fotos: ["fotos"], bestanden: ["bestanden"],
   taken: ["taken"], notities: ["notities"], contacten: ["contacten"], meldingen: ["meldingen"], thuis: ["thuis", "agenda", "contacten"], werk: ["werk", "agenda", "taken", "mail"],
-  deel: ["ereader", "spotify", "later-lezen", "papieren", "vragenlijsten"], // de uitbreiding die open staat
+  deel: ["ereader", "spotify", "later-lezen", "papieren", "vragenlijsten", "chat"], // de uitbreiding die open staat
 };
 const DEEL = { contacten: "contacts", deel: "uitbreidingen" }; // het onderdeel heet anders dan het scherm
 
@@ -34,6 +34,7 @@ export function createVerversen({ api, ververs }, delen) {
   async function neem(nieuw) {
     const vorige = stand; stand = nieuw;
     if (vorige && vorige.meldingen !== stand.meldingen) delen.meldingen.aantal();
+    if (vorige && vorige.chat !== stand.chat) delen.chat.tel();
     // Op een ander toestel anders ingedeeld: opnieuw tekenen met de nieuwe indeling.
     if (vorige && vorige.omgevingen !== stand.omgevingen) { await delen.omgevingen.laad(); delen.postvakken.teken(); for (const k of Object.keys(gezien)) gezien[k] = null; }
   }
@@ -51,7 +52,7 @@ export function createVerversen({ api, ververs }, delen) {
   }
 
   /** Er veranderde iets. Deed je net zelf iets, dan staat dat er al: dan pas bij de volgende ronde kijken. */
-  delen.lijn.bij("stand", async (nieuw) => { try { await bezig; await neem(nieuw); gevraagd = Date.now(); if (Date.now() - aangeraakt > NET) kijk(false); } catch { /* straks weer */ } });
+  delen.lijn.bij("stand", async (nieuw) => { try { await bezig; const eerste = !stand; await neem(nieuw); gevraagd = Date.now(); if (!eerste && Date.now() - aangeraakt > NET) kijk(false); } catch { /* straks weer */ } });
 
   // ───────── Werk dat loopt (houdBij) ─────────
   /** Elk scherm of venster met iets wat even duurt: `waar` zegt of je het ziet, `haal` haalt de stand op. */
@@ -91,7 +92,8 @@ export function createVerversen({ api, ververs }, delen) {
   }
   knoppen.forEach((k) => (k.onclick = zelf));
 
-  setInterval(() => kijk(!delen.lijn.id() || Date.now() - gevraagd >= MET_LIJN), ELKE); setInterval(volgRonde, SNEL);
+  setInterval(() => kijk(!delen.lijn.id() || delen.offline.mist() || Date.now() - gevraagd >= MET_LIJN), ELKE); // de lijn kan openstaan terwijl je cloud verder even niets doet
+  setInterval(volgRonde, SNEL);
   document.addEventListener("visibilitychange", () => { kijk(); volgRonde(true); });
   addEventListener("online", () => { kijk(); volgRonde(true); });
   navigator.serviceWorker?.addEventListener("message", (e) => { if (["melding", "bijgewerkt"].includes(e.data?.type)) kijk(); });
@@ -117,6 +119,7 @@ export function createVerversen({ api, ververs }, delen) {
       aangeraakt = 0; vinger = false; // de tik op de knop van dit scherm telt niet als bezig zijn
       // Haalt het scherm zichzelf op, dan niet meteen nog eens tekenen: de volgende ronde ziet of er intussen iets bij kwam.
       if (!SCHERMEN[naam] || !zelfLaden) Promise.resolve(bezig).then(() => kijk());
+      else if (!document.querySelector("#app").hidden) delen.lijn.start(); // niet pas bij de volgende ronde: in Chat wil je meteen horen wat er binnenkomt
     },
   };
 }

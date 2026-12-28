@@ -76,6 +76,12 @@ function vul(mail = {}) {
         await remember(new Request(adres(`/api/mail/messages/${id}`)), bericht, c);
       });
     })();
+    // Elk gesprek waar iets in veranderde, zoals het scherm het vraagt (web/uitbreidingen/chat/gesprek.js).
+    await deel("chat", ["chat"], async (haal) => {
+      if (!c.chat || !(await session()).onderdelen?.includes("chat")) return; const oud = new Map((await bewaard("/api/chat"))?.items.map((g) => [g.id, g]));
+      const lijst = (await haal("/api/chat"))?.items ?? [];
+      await samen(lijst.slice(0, 30).map((g) => [g, `/api/chat/${g.id}?aantal=40`]), async ([g, pad]) => { if (!staat(pad) || !gelijk(g, oud.get(g.id))) await haal(pad); });
+    })();
     // Laag voor laag, eerst de bovenste mappen.
     await deel("mappen", ["bestanden", "omgevingen"], async (haal) => {
       if (!c.files) return; const inMap = (l) => (l?.items ?? []).filter((x) => x.isMap).map((x) => x.id);

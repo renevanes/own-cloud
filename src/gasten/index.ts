@@ -45,6 +45,8 @@ const MAG: Regel[] = [
   // Taken: in een lijst van een ander. Een taak eruit halen zou hem van de gast maken.
   ["GET", pad("taken/lijsten")], ["GET", pad("taken"), (r) => /^\d+$/.test(String(vraag(r).lijst))], ["GET", bij("taken", "(/reacties)?")],
   ["POST", pad("taken"), (r) => r.body === undefined || typeof inhoud(r).lijst === "number"], ["PATCH", pad(`taken/${n}`), (r) => !("lijst" in inhoud(r))], ["POST", pad(`taken/${n}/(klaar|reacties)`)], ["DELETE", pad(`taken/${n}/reacties/${n}`)],
+  // Chat: alleen gesprekken waar iemand je bij zette (src/chat). Zelf een gesprek beginnen of er iemand bij halen kan niet.
+  ["GET", pad("(lijn|chat|chat/aantal)")], ["GET", bij("chat", "")], ["GET", pad(`chat/bijlage/${n}/(klein|beeld|inhoud)`)], ["POST", pad(`chat/${n}/(berichten|gelezen|typt|leeg)`)], ["PATCH", pad(`chat/${n}/berichten/${n}`)], ["DELETE", pad(`chat/${n}/berichten/${n}`)],
   ["GET", pad("photos"), (r) => /^\d+$/.test(String(vraag(r).album)) && !vraag(r).trash && !vraag(r).person], ["GET", pad(`photos/${n}/(thumb|beeld|original|download)`)],
 ];
 export function gastMag(req: FastifyRequest): boolean {
@@ -74,8 +76,9 @@ export function gastenBeheer(app: FastifyInstance) {
   });
   /** Wie je uitnodigde. De eigenaar ziet alle gasten. */
   const lijst = (me: number) => (db.prepare(`SELECT g.user_id AS id, u.name AS naam, g.email, g.tot, g.door, u.status, (SELECT COUNT(*) FROM resource_shares s WHERE s.member_id = g.user_id AND s.status = 'accepted') AS gedeeld,
+    (SELECT COUNT(*) FROM chat_leden c WHERE c.user_id = g.user_id) AS gesprekken,
     (SELECT MAX(last_used) FROM auth_sessions a WHERE a.user_id = g.user_id) AS laatst FROM gasten g JOIN users u ON u.id = g.user_id AND u.status != 'removed' WHERE (? = ${OWNER_ID} OR g.door = ?) AND g.${ECHTE_GAST} ORDER BY u.name COLLATE NOCASE, g.user_id`)
-    .all(me, me) as { id: number; naam: string; email: string; tot: number | null; door: number; status: string; gedeeld: number; laatst: number | null }[])
+    .all(me, me) as { id: number; naam: string; email: string; tot: number | null; door: number; status: string; gedeeld: number; gesprekken: number; laatst: number | null }[])
     .map(({ door, ...g }) => ({ ...g, door: door === me ? null : getUser(door)?.name ?? "", verlopen: !!g.tot && g.tot <= Date.now() }));
   const eigen = (req: FastifyRequest) => {
     const id = Number((req.params as { id: string }).id), g = gast(id), me = uid(req), r = userRow(id);

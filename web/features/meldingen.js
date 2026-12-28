@@ -6,7 +6,7 @@ import { melding } from "./melding.js";
 import { createMeldingDetail } from "./meldingdetail.js";
 import { schermHoogte } from "/shared/schermhoogte.js";
 
-const ICOON = { mail: "mail", agenda: "agenda", taken: "taken", werk: "bedrijf", gezin: "huis", fotos: "foto", delen: "delen", luisteren: "geluid", persoonlijk: "persoon", cloud: "server" };
+const ICOON = { mail: "mail", agenda: "agenda", taken: "taken", werk: "bedrijf", gezin: "huis", fotos: "foto", delen: "delen", luisteren: "geluid", persoonlijk: "persoon", chat: "gesprek", cloud: "server" };
 /** Op de telefoon staan deze meteen in beeld; de andere onderdelen zitten samen achter één regel. */
 const VAAK = ["mail", "agenda", "taken", "fotos", "cloud"];
 const BELANG = { stil: "Stil: zonder geluid", gewoon: "Gewoon", dringend: "Dringend: valt extra op" };

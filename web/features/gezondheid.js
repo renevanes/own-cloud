@@ -5,6 +5,7 @@
 import { icoon } from "/shared/iconen.js";
 import { tijd } from "/shared/weergave.js";
 import { oneOpen, phoneScreen } from "./fold.js";
+import { melding } from "./melding.js";
 import { wijsAan } from "./wijzen.js";
 
 const GLYPH = { ok: icoon("vink", "klein"), warn: "!", fail: icoon("sluit", "klein"), skip: "–" };
@@ -15,7 +16,7 @@ const RAAD = {
   alerts: "Zet in de app op je telefoon meldingen aan. Of vul een mailadres in dat niet van deze cloud afhangt; daarvoor moet mail naar buiten aan staan.",
   disk: "Gooi weg wat je niet meer nodig hebt en leeg de prullenbak. Helpt dat niet, geef je server dan een nieuwe of grotere schijf.",
   "backup.spread": "Je back-up werkt, maar staat op één plek. Zet er bij Beheer een tweede opslagplaats bij, het liefst in een ander land.",
-  "backup.store": "Je cloud blijft het zelf proberen. Duurt het langer dan een dag? Kijk bij de aanbieder of er genoeg tegoed is en of de sleutel nog geldt.",
+  "backup.store": "Je cloud gaat hier zelf mee verder. Alleen als hierboven staat dat de aanbieder niets aanneemt, kijk je daar of er genoeg tegoed is en of de sleutel nog geldt.",
   "backup.files": "Je cloud gaat vanzelf verder. Blijft dit staan, kijk dan hierboven of er iets mis is met de opslag of de schijf.",
   "backup.kwijt": "Staat er nog een oude server uit? Zet hem weer aan, dan zoekt je cloud daar ook.",
   tls: "Je cloud vernieuwt dit zelf. Blijft het langer dan een dag, kijk dan of je domein nog naar je servers wijst.",
@@ -23,6 +24,7 @@ const RAAD = {
   costs: "Kijk waar het geld naartoe gaat. Ruim op wat je niet nodig hebt, of zet het budget hoger als dit bedrag goed is.",
   gmail: "Vaak lost dit zichzelf op. Blijft het zo, koppel Gmail dan opnieuw met een nieuw app-wachtwoord.",
   mailkopie: "Meld je bij dat postvak opnieuw aan. Daarna gaat het kopiëren vanzelf verder.",
+  "cluster.lang": "Je hoeft niets te doen. Zit een taak echt vast, dan merkt je cloud dat en start hij zichzelf opnieuw. Er wordt niets gewist.",
   "cluster.nodes": "Kijk bij Servers welke er niet meedoet. Staat hij uit, zet hem dan aan bij de aanbieder.",
   "disk.growth": "Ruim op wat je niet nodig hebt, of neem op tijd een grotere schijf.",
   "dns.ptr": "Dit stel je in bij de aanbieder van je server. Het is alleen nodig om zelf mail naar buiten te sturen.",
@@ -68,13 +70,14 @@ export function puntKnoppen(lijst, { api, weg = () => {}, klaar }) {
     if (b.dataset.heen) { const i = b.dataset.heen.lastIndexOf("/"); e.stopPropagation(); weg(); wijsAan(bij(HEEN, b.dataset.heen.slice(0, i))[b.dataset.heen.slice(i + 1)]); return; }
     b.disabled = true; b.textContent = "Bezig…";
     try { const r = await api("/api/health/fix", { method: "POST", body: { action: b.dataset.fix } }); b.textContent = "✓"; klaar(r.message); }
-    catch (err) { b.textContent = "Opnieuw"; b.disabled = false; alert(err.message); }
+    catch (err) { b.textContent = "Opnieuw"; b.disabled = false; melding(err.message); }
   };
 }
 
 export function tekenGezondheid({ checks, summary, checkedAt }, { lijst, kop, esc }) {
   const klein = phoneScreen(), mis = checks.filter((c) => c.status === "fail" || c.status === "warn").sort((a, b) => ORDE[a.status] - ORDE[b.status]);
   const wanneer = `gecontroleerd om ${tijd(checkedAt)}`;
+  document.querySelector("#healthKopie").hidden = !mis.length; // om door te geven: probleem.js
   kop.textContent = mis.length ? `${watErIs(summary)} · ${wanneer}` : `Alles in orde · ${wanneer}`;
   const open = (c) => punt(c, esc);
   // Op de telefoon hooguit een paar tegelijk; de rest zit achter één regel die zegt hoeveel het er zijn.

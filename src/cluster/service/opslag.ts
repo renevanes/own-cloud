@@ -73,7 +73,7 @@ export async function uploadSegments(cluster: ClusterService, upTo?: number, sto
     if (!eerste && (from > 0 || !lastSeq(db))) continue;
     if (!from || eerste.seq !== from + 1) {
       // Lege opslag, of onze log begint later dan wat deze opslag mist: maak een snapshot, dat vult het gat.
-      await cluster.snapshot([s]).catch((e) => { backupMislukt(cluster, e); cluster.pauseStore(s.name); });
+      await cluster.snapshot([s]).catch((e) => { backupMislukt(cluster, e); cluster.pauseStore(s.name, e); });
       continue;
     }
     // Wat naar een bestand verwijst dat nog alleen hier staat, wacht daarop (bestandeerst.ts).
@@ -82,9 +82,9 @@ export async function uploadSegments(cluster: ClusterService, upTo?: number, sto
     const res = await uploadSegment([s], cluster.keys.db!, entries);
     const err = res.get(s.name);
     if (err) {
-      cluster.pauseStore(s.name);
+      cluster.pauseStore(s.name, err);
       if (cluster.due(`storeErr:${s.name}`, 10 * 60_000)) cluster.event("store", `Upload naar ${s.name} mislukt: ${err.message}`, "warn");
-    } else cluster.storeProgress.set(s.name, entries[entries.length - 1].seq);
+    } else { cluster.storeProgress.set(s.name, entries[entries.length - 1].seq); cluster.storeFout.delete(s.name); }
   }
   cluster.uploadedSeq = Math.min(...cluster.stores.map((s) => cluster.storeProgress.get(s.name) ?? 0));
 }
@@ -115,10 +115,10 @@ async function maakSnapshot(cluster: ClusterService, stores: ClusterService["sto
     try {
       await s.put(snap.key, snap.open(), snap.size);
       cluster.storeProgress.set(s.name, Math.max(cluster.storeProgress.get(s.name) ?? 0, snap.seq));
-      cluster.metSnapshot.add(s.name);
+      cluster.metSnapshot.add(s.name); cluster.storeFout.delete(s.name);
       ok++;
     } catch (e) {
-      cluster.pauseStore(s.name);
+      cluster.pauseStore(s.name, e as Error);
       cluster.event("snapshot", `Snapshot naar ${s.name} mislukt: ${(e as Error).message}`, "warn");
     }
   }

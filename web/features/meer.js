@@ -64,11 +64,12 @@ function maak({ api, esc, me }, delen) {
     return `${los.length ? `<nav class="menu-apps" aria-label="Apps">${los.map(tegel).join("")}</nav>` : ""}<ul class="winkel">${lijst.slice(0, phoneScreen() ? 8 : 40).map(regel).join("")}</ul>`;
   }
   function vul() {
-    // Op de telefoon eerst wat je onderin nog niet ziet staan.
-    const mijn = knoppen(), rij = phoneScreen() ? [...mijn.filter((k) => !k.inBalk), ...mijn.filter((k) => k.inBalk)] : mijn, kort = phoneScreen() && !alles && rij.length > RIJEN;
+    // Op de telefoon eerst Chat als daar iets nieuws is (dat staat dan ook op de knop Meer), en daarna wat je onderin nog niet ziet staan.
+    const mijn = knoppen(), eerst = (k) => (k.id === "deel-chat" && !k.inBalk && delen.chat.nieuw() ? 0 : k.inBalk ? 2 : 1), rij = phoneScreen() ? mijn.toSorted((a, b) => eerst(a) - eerst(b)) : mijn, kort = phoneScreen() && !alles && rij.length > RIJEN;
     $("#meerList").innerHTML = vraag ? gevonden() : `<div class="meer-kop"><h3>Jouw apps</h3>${kort ? `<button type="button" class="ghost" data-alles data-geen-icoon>${esc(`Alle ${rij.length}`)}</button>` : ""}<a href="#instellingen/indeling">Balk aanpassen</a></div>
       <nav class="menu-apps" aria-label="Apps">${(kort ? rij.slice(0, RIJEN) : rij).map(tegel).join("")}</nav>
       ${stand?.pakketten.length ? winkel() : `${KOP}${fout ? `<p class="error">${esc(fout)}</p>` : ""}`}`;
+    delen.chat.toon(); // hoeveel berichten er nieuw zijn
     // De gekozen soort in beeld, ook als de rij breder is dan het scherm.
     const gekozen = $("#meerList .winkel-soorten [aria-selected=true]"), rijtje = gekozen?.parentElement;
     if (rijtje) rijtje.scrollLeft = gekozen.offsetLeft - rijtje.offsetLeft - (rijtje.clientWidth - gekozen.offsetWidth) / 2;

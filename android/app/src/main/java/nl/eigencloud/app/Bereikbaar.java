@@ -57,9 +57,18 @@ final class Bereikbaar {
     }
 
     /** Geeft de cloud zelf antwoord, en niet alleen de webserver ervoor? */
-    static boolean antwoordt(String base) {
-        try { return !Storing.weg(Http.request("GET", base + "/healthz", null, null, 15_000).status); } catch (IOException | RuntimeException e) { return false; }
+    static boolean antwoordt(String base) { return waarom(base) == null; }
+
+    /** Waarom er geen antwoord is ("HTTP 502", "UnknownHostException"), of null als de cloud het doet. */
+    static String waarom(String base) {
+        try {
+            int status = Http.request("GET", base + "/healthz", null, null, 15_000).status;
+            return Storing.weg(status) ? "HTTP " + status : null;
+        } catch (IOException | RuntimeException e) { return e.getClass().getSimpleName(); }
     }
+
+    /** Sinds wanneer de vaste ronde geen antwoord meer krijgt, of 0. */
+    static long sinds(Context c) { return Prefs.num(c, SINDS); }
 
     /** Echt internet: niet alleen verbonden met een wifi zonder verbinding naar buiten. */
     static boolean internet(Context c) {
