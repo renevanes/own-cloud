@@ -163,8 +163,10 @@ test("een volledige proef van één plek laat de andere met rust", async () => {
 });
 
 test("een opslagplaats gaat pas weg als je cloud bewezen terugkomt uit een die blijft; een test van buiten telt niet", async () => {
-  const los: string[] = []; svc.zetBeheer = async ({ stores }: any) => { los.push(...stores.map((s: any) => s.name)); }; for (const s of [een, twee]) svc.storeProgress.set(s.name, 1e9);
-  zet("drill-buiten", Date.now(), { twee: "goed" }); zet("drill", Date.now() - DAG, { een: "goed" });
+  const los: string[] = []; svc.zetBeheer = async ({ stores }: any) => { los.push(...stores.map((s: any) => s.name)); };
+  // Elke uitslag hieronder is zelf ook een wijziging: eerst staat die overal, anders is een opslag terecht nog niet bij.
+  const bij = () => waitFor("alles staat er", () => [een, twee].every((s) => svc.storeProgress.get(s.name) >= lastSeq(db)), 10_000, 10);
+  zet("drill-buiten", Date.now(), { twee: "goed" }); zet("drill", Date.now() - DAG, { een: "goed" }); await bij();
   assert.deepEqual(await unlinkStore(svc, "een", 1), { ok: false, test: true }); assert.deepEqual(drills(), [["twee"]]); assert.deepEqual(los, []);
-  zet("drill", Date.now(), { twee: "goed" }); assert.deepEqual(await unlinkStore(svc, "een", 1), { ok: true }); assert.deepEqual(los, ["twee"]);
+  zet("drill", Date.now(), { twee: "goed" }); await bij(); assert.deepEqual(await unlinkStore(svc, "een", 1), { ok: true }); assert.deepEqual(los, ["twee"]);
 });

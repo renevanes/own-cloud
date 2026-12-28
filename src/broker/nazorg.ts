@@ -8,7 +8,8 @@
 import type { Ctx } from "./context.js";
 import { type OrderRow, event, getCustomer, orderState, patchState } from "./db.js";
 import { getBrand } from "./brand.js";
-import { mailKlant, trySend } from "./mail.js";
+import { trySend } from "./mail.js";
+import { stuurPost, voorBeheer, voorKlant } from "./post.js";
 import { todayNl } from "./dag.js";
 import { dateNl, euro } from "./bedrag.js";
 import { isApart } from "./apart/soort.js";
@@ -33,16 +34,17 @@ export async function opruimBerichten(ctx: Ctx, vandaag = todayNl()) {
     if (vandaag >= plus(tot, -VOORAF) && vandaag <= tot && st.wisBericht !== tot) {
       patchState(ctx.db, o.id, { wisBericht: tot });
       const brand = getBrand(ctx).name;
-      await mailKlant(ctx.mail, getCustomer(ctx.db, o.customer_id)!, `Je cloud ${o.domain} wordt binnenkort gewist`,
+      voorKlant(ctx, getCustomer(ctx.db, o.customer_id)!, `Je cloud ${o.domain} wordt binnenkort gewist`,
         (vast) => `Hallo,\n\nJe abonnement voor ${vast(o.domain)} is afgelopen. We bewaren je gegevens nog tot en met ${dateNl(tot)}. Daarna wissen we je cloud en kan niemand hem nog terughalen.\n\nWil je iets houden, download het dan voor die tijd uit je cloud. Wil je toch doorgaan, of overstappen naar een andere aanbieder? Kies dan voor die tijd in de app, onder Abonnement, Toch doorgaan.\n\nGroet,\n${vast(brand)}`);
       event(ctx.db, o.id, "wis-bericht", { tot });
     }
     if (vandaag > tot && st.opruimBericht !== tot) {
       patchState(ctx.db, o.id, { opruimBericht: tot });
-      await trySend(ctx.mail, ctx.cfg.adminEmail, `Op te ruimen: ${o.domain}`,
-        `De bewaartijd van bestelling ${o.id} (${o.domain}) is voorbij. Ruim hem op in het beheer: ${ctx.cfg.publicUrl}/beheer/#/klant/${o.id}. Zolang de servers draaien, betaal jij ervoor.`);
+      voorBeheer(ctx, "opruimen", `Op te ruimen: ${o.domain}`,
+        `De bewaartijd van bestelling ${o.id} (${o.domain}) is voorbij. Ruim hem op in het beheer: ${ctx.cfg.publicUrl}/beheer/#/klant/${o.id}. Zolang de servers draaien, betaal jij ervoor.`, `${o.domain}, bewaard tot en met ${dateNl(tot)}`);
     }
   }
+  await stuurPost(ctx);
 }
 
 // ───────── Terugbetalingen volgen ─────────

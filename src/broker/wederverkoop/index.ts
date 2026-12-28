@@ -5,7 +5,8 @@
 import type { FastifyInstance, FastifyReply, FastifyRequest } from "fastify";
 import type { Ctx } from "../context.js";
 import { addStaff, can, mailInvite, removeStaff, resetSecondFactor, staffView } from "../staff.js";
-import { type InviteRow, type TicketRow, createInvite, healthView, type HealthRow, inviteView, normCode, staffReply, ticketView } from "../support.js";
+import { type InviteRow, type TicketRow, createInvite, healthView, inviteView, normCode, staffReply, ticketView } from "../support.js";
+import type { HealthRow } from "../gezondrij.js";
 import { cloudsView, dagen } from "../werkplek/clouds.js";
 import { type HttpError } from "../werkplek/index.js";
 import { teLaat } from "../gereed.js";

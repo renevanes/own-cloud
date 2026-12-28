@@ -60,3 +60,15 @@ test("lukt het maken van de uitgave niet, dan krijgt niemand die versie; lukt he
     assert.deepEqual(log.slice(1), lukt ? [...["eigen-caddy", "eigen-cloud", "eigen-cloud-app"].map((x) => `oras tag ghcr.io/wie/${x}:v1.2 latest`), "gh release edit v1.2 --latest"] : []);
   }
 });
+
+test("keurt de versie die nu uit is het kenmerk niet goed, dan stopt de uitgave; alleen op verzoek gaat hij door", () => {
+  // Welk image nee zegt, of er een verzoek is, en of de stap goed afloopt.
+  for (const [nee, zonder, goed] of [["", "", true], ["latest", "", false], ["latest", "false", false], ["v1.2", "", false], ["latest", "true", true]] as const) {
+    const p = proefmap({ oras: "", docker: `case "$*" in pull*) ;; *${nee || "niets"}*) echo "Error: klopt niet" >&2; exit 1 ;; *) echo "keurt versie 1.2 goed" ;; esac` });
+    for (const d of ["scripts", "echt"]) fs.mkdirSync(path.join(p.map, d)); fs.writeFileSync(path.join(p.map, "echt/annotaties.json"), "{}");
+    for (const f of ["echt-nagaan.sh", "echt-nagaan.mjs"]) fs.copyFileSync(`scripts/${f}`, path.join(p.map, "scripts", f)); fs.writeFileSync(path.join(p.map, "scripts/nogeens.sh"), '#!/usr/bin/env bash\n"$@"\n', { mode: 0o755 });
+    const r = p.doe(`export GITHUB_REPOSITORY_OWNER=wie ZONDER=${zonder}\n${stap("name: Het echtheidskenmerk erbij")}`, p.map), log = p.log(); p.weg();
+    assert.equal(r.status === 0, goed, `${nee} ${zonder}: ${r.stdout}${r.stderr}`); assert.match(log, /oras push ghcr\.io\/wie\/eigen-cloud:echt-1\.2 --artifact-type \S+ --annotation-file annotaties\.json kenmerk\.txt:text\/plain/);
+    if (nee) assert.match(r.stdout, /::error::Eigen Cloud \S+ keurt versie 1\.2 niet goed/); else assert.match(r.stdout, /Eigen Cloud v1\.2 keurt versie 1\.2 goed\nEigen Cloud latest keurt versie 1\.2 goed/);
+  }
+});

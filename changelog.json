@@ -1,5 +1,28 @@
 [
   {
+    "version": "1.280",
+    "date": "2026-12-28",
+    "changes": [
+      "De back-uptest draait voortaan op je reserve als je er een hebt. De server die jij gebruikt, heeft er dan geen last meer van.",
+      "Je servers installeren een nieuwe versie alleen nog als vaststaat dat hij echt van Eigen Cloud komt. Elke versie krijgt daarvoor een handtekening, en elke server kijkt dat zelf na.",
+      "Bij Servers, Software zie je of je versie echt is, welke server dat wanneer naging en hoe dat werkt. Klopt een versie niet, dan blijft je cloud gewoon draaien op de versie die hij heeft en lees je daar waarom."
+    ]
+  },
+  {
+    "version": "1.279",
+    "date": "2026-12-28",
+    "changes": [
+      "Back-uptests: je cloud kan nu elk kwartaal zelf oefenen alsof al je servers weg zijn. Hij huurt dan even een lege server, komt daar terug uit alleen een opslagplaats, zet er een reserve naast, laat de eerste uitvallen en meet hoe snel de reserve het overneemt. Daarna gaat alles weer weg",
+      "Je ziet vooraf wat zo'n oefening kost en kiest zelf hoe vaak hij gebeurt en wat hij hooguit mag kosten; standaard is dat 1 euro per keer. Je kunt hem ook nu starten of stoppen",
+      "Je eigen servers en je adres doen niet mee aan een oefening, en er gaat niets naar buiten",
+      "Voor aanbieders: je Dienst kan honderden klanten tegelijk aan. Zit een hostingaanbieder even vol, dan wacht een betaalde bestelling en gaat hij vanzelf verder, en jij krijgt één mail met wat je moet aanvragen.",
+      "Voor aanbieders: valt er iets uit bij veel klanten tegelijk, dan krijg je één mail in plaats van honderden. Was je Dienst zelf even weg, dan krijgen klanten geen onterecht bericht dat hun cloud stil is.",
+      "Een mail van de Dienst die niet meteen lukt, komt later alsnog aan.",
+      "Clouds van klanten werken zich verspreid over een dag bij in plaats van allemaal tegelijk. Kies je zelf een tijd, dan geldt die.",
+      "Je cloud stuurt alleen nog naar je DNS wat echt verandert."
+    ]
+  },
+  {
     "version": "1.278",
     "date": "2026-12-28",
     "changes": [

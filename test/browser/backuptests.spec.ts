@@ -21,6 +21,7 @@ const NAMEN = [["Amsterdam · Scaleway", "NL"], ["Parijs · Scaleway", "FR"], ["
 const plek = (i: number, o = {}) => ({ naam: NAMEN[i][0], land: NAMEN[i][1], stand: "goed", gelukt: NU - 3600e3, at: NU - 3600e3, totaal: 78415, mist: 0, stuk: 0, ...o });
 const KEUZES = { compleet: [1, 3, 7, 14], heel: [14, 30, 60, 90, 180], terug: [14, 30, 60, 90, 180], ramp: [30, 90, 180, 365, 0] };
 const doel = (id: keyof typeof KEUZES, dagen: number, o = {}) => ({ id, stand: "goed", gelukt: NU - 3600e3, dagen, standaard: dagen, eigen: false, keuzes: KEUZES[id], volgende: NU + 20 * 3600e3, plek: null, bezig: null, plekken: [0, 1, 2].map((i) => plek(i)), ...o });
+const KAN = { bezig: null, waarom: null, plek: "Frankfurt · UpCloud", prijs: 0.13, grens: 1, grenzen: [0.5, 1, 2, 5, 10] };
 /** Alles in orde, op een paar gewone dagen na. */
 const doelen = (o: Partial<Record<keyof typeof KEUZES, object>> = {}) => [
   doel("compleet", 1, o.compleet), doel("heel", 30, { plekken: [plek(0, { deel: 1 }), plek(1, { deel: 0.734, hersteld: 1 }), plek(2, { deel: 1 })], ...o.heel }),
@@ -28,8 +29,9 @@ const doelen = (o: Partial<Record<keyof typeof KEUZES, object>> = {}) => [
 ];
 
 async function open(page: Page, tests: object[], o: object = {}, bezig: object | null = null) {
-  const stand = { bezig, tests, doelen: doelen() as Record<string, any>[] };
+  const stand = { bezig, tests, doelen: doelen() as Record<string, any>[], oefening: KAN as object };
   await page.request.post("/__test/reset");
+  await page.route("**/api/backuptests/oefening", (r) => r.fulfill({ json: stand.oefening }));
   await page.route("**/api/backuptests*", (r) => {
     const voor = Number(new URL(r.request().url()).searchParams.get("voor") ?? Infinity), l = stand.tests as { id: number; uit: string }[], tel = (uit: string) => l.filter((t) => t.uit === uit).length;
     const na = voor === Infinity ? l : l.slice(l.findIndex((t) => t.id === voor) + 1);
@@ -49,7 +51,7 @@ test("de vier vragen, met per vraag de uitslag van elke opslagplaats", async ({ 
   await rij.nth(0).click(); await expect(dlg.locator("li")).toHaveCount(3); await expect(dlg.locator("li").first()).toContainText("Alle 78.415 bestanden staan er, en de database is bij."); await expect(dlg).toContainText("De volgende keer is"); expect(await past(page, "#backupdoelDlg")).toEqual([]); await shot(page, "doel-compleet"); await dicht();
   await rij.nth(1).click(); await expect(dlg.locator("li").nth(1)).toContainText("Opnieuw neergezet omdat ze stuk of weg waren: 1. Nu 73% van alles nagekeken."); await expect(dlg.locator("li").first()).toContainText("Alles is een keer nagekeken."); await shot(page, "doel-heel"); await dicht();
   await rij.nth(2).click(); await expect(dlg).toContainText("Parijs · Scaleway is de volgende, rond"); await expect(dlg.getByRole("button", { name: "Geschiedenis" })).toHaveCount(0); await shot(page, "doel-terug"); await dicht();
-  await rij.nth(3).click(); await expect(dlg).toContainText("Deze oefening is nog niet gedaan."); await dicht();
+  await rij.nth(3).click(); await expect(dlg).toContainText(/Een oefening kost nu ongeveer €\s0,13, in Frankfurt · UpCloud\./); await expect(dlg.getByRole("button", { name: "Nu oefenen" })).toBeEnabled(); expect(await past(page, "#backupdoelDlg")).toEqual([]); await shot(page, "doel-oefening"); await dicht();
   expect(errors).toEqual([]);
 });
 
@@ -118,6 +120,25 @@ test("een proef die loopt: per opslagplaats hoe ver, en waarom hij wacht", async
   zet({}, { om: "stil", tot: 0 }); await expect(root).toContainText("Je hebt hem stilgezet. Verder laten gaan kan bij Op de achtergrond.", later); await expect(root.getByRole("link", { name: "Op de achtergrond" })).toHaveAttribute("href", "#instellingen/achtergrond");
   // Klaar: de proef staat bovenaan in de lijst.
   stand.bezig = null; stand.tests = [{ id: 1001, at: Date.now(), uit: "goed", buiten: false, verslag: null, plekken: PLEKKEN }, ...stand.tests]; await expect(root.locator("summary", { hasText: "De proef die nu loopt" })).toHaveCount(0, later); await expect(root.locator("summary", { hasText: "Volledige proeven" })).toContainText("4");
+});
+
+test("de oefening zonder je servers: wat hij kost, hoe ver hij is, stoppen, en wat eruit kwam", async ({ page }) => {
+  const { root, stand } = await open(page, geschiedenis(1)), dlg = page.locator("#backupdoelDlg"), gestuurd: unknown[] = [], ramp = root.locator('[data-doel="ramp"]'), later = { timeout: 15_000 };
+  const loopt = (fase: string, o = {}) => { stand.oefening = { ...KAN, waarom: "bezig", plek: null, prijs: null, bezig: { fase, stap: null, begin: NU - 60_000, tot: NU + 6 * 3600e3, bron: "Parijs · Scaleway", plek: "Frankfurt · UpCloud", gedaan: null, van: null, ...o } }; stand.doelen = doelen({ ramp: { bezig: { sinds: NU - 60_000, naam: "Parijs · Scaleway", gedaan: null, van: null } } }); };
+  await page.route(/api\/backuptests\/ramp/, (r) => { const q = r.request(); gestuurd.push([q.method(), q.url().split("/backuptests/")[1], q.postDataJSON()]); if (q.method() === "PATCH") stand.oefening = { ...KAN, ...q.postDataJSON() }; else if (q.url().endsWith("/nu")) loopt("eerste"); else loopt("opruimen"); return r.fulfill({ json: { ok: true } }); });
+  await ramp.click(); await expect(dlg.getByLabel("Hooguit per keer").locator("option")).toHaveText(["€ 0,50", "€ 1,00", "€ 2,00", "€ 5,00", "€ 10,00"].map((t) => new RegExp(t.replace(" ", "\\s")))); await dlg.getByLabel("Hooguit per keer").selectOption("2"); await expect(dlg.locator('[role="status"]')).toHaveText("Opgeslagen."); await expect(dlg.getByLabel("Hooguit per keer")).toHaveValue("2"); expect(gestuurd).toEqual([["PATCH", "ramp", { grens: 2 }]]);
+  await dlg.getByRole("button", { name: "Nu oefenen" }).click(); await expect(dlg.locator('[role="status"]')).toContainText("De oefening begint zo."); const stap = dlg.locator("[data-stappen] li"); await expect(stap).toHaveCount(5); await expect(stap.nth(0)).toContainText("Bezig"); await expect(dlg.getByLabel("Hoe vaak")).toHaveCount(0);
+  loopt("terug", { stap: "bestanden", gedaan: 12345, van: 78415 }); await expect(stap.nth(1)).toContainText("Haalt de bestanden terug: 12.345 van 78.415", later); await expect(stap.nth(0)).toContainText("Klaar"); expect(await past(page, "#backupdoelDlg")).toEqual([]); await shot(page, "oefening-bezig");
+  await dlg.getByRole("button", { name: "Stoppen" }).click(); await expect(dlg.locator('[role="status"]')).toContainText("De oefening stopt."); await expect(stap.nth(4)).toContainText("Bezig"); await expect(dlg.getByRole("button", { name: "Stoppen" })).toHaveCount(0); expect(gestuurd.at(-1)).toEqual(["POST", "ramp/stop", null]);
+  // Klaar: de uitslag staat bij de vraag en in de geschiedenis, met hoe lang alles duurde.
+  stand.oefening = KAN; stand.doelen = doelen({ ramp: { stand: "goed", gelukt: NU, volgende: NU + 90 * DAG, plekken: [plek(1, { stil: 9200 })] } });
+  stand.tests = [{ id: 1200, at: NU, uit: "goed", buiten: true, verslag: null, toen: TOEN, oefening: { plek: "Frankfurt · UpCloud", server: 150_000, terug: 25 * 60_000, reserve: 11 * 60_000, stil: 9200, kosten: 0.13 }, plekken: [PLEKKEN[1]] }, { id: 1199, at: NU - DAG, uit: "mis", buiten: true, verslag: null, toen: TOEN, oefening: { plek: "Frankfurt · UpCloud", server: null, terug: null, reserve: null, stil: null, kosten: 0.05 }, plekken: [goed("Parijs · Scaleway", "FR", { ok: false, reden: "server", melding: "de aanbieder maakte geen server: quota", totaal: null, goed: null, inhoud: null, bytes: null, tot: null, duur: 60_000 })] }, ...stand.tests];
+  await expect(dlg).toContainText("De reserve nam het na 9 seconden over.", later); await expect(dlg).toContainText("De volgende oefening is rond"); await dlg.getByRole("button", { name: "Sluiten" }).click(); await vensterDicht(page); await expect(ramp).toContainText("Goed");
+  const uit = page.locator("#backuptestDlg"), rijen = root.locator(".meer-group [data-test]"); await root.locator("summary", { hasText: "Volledige proeven" }).click(); await expect(rijen.first()).toContainText("Oefening zonder je servers: Parijs · Scaleway"); await rijen.first().click();
+  await expect(uit).toContainText("De eerste server was er na 3 minuten."); await expect(uit).toContainText("Na 9 seconden kon je cloud weer alles opslaan, op de reserve."); await expect(uit).toContainText(/Het kostte ongeveer €\s0,13\./); expect(await past(page, "#backuptestDlg")).toEqual([]); await shot(page, "oefening-uitslag"); await uit.getByRole("button", { name: "Sluiten" }).click();
+  await rijen.nth(1).click(); await expect(uit).toContainText("Je back-up is deze keer niet getest."); await expect(uit).toContainText("Melding: de aanbieder maakte geen server: quota"); await uit.getByRole("button", { name: "Sluiten" }).click(); await vensterDicht(page);
+  // Kan het nu niet, dan staat erbij waarom.
+  stand.oefening = { ...KAN, waarom: "grens", plek: null, prijs: 3.4 }; await ramp.click(); await expect(dlg).toContainText(/ongeveer €\s3,40\. Dat is meer dan je grens\./); await expect(dlg.getByRole("button", { name: "Nu oefenen" })).toBeDisabled();
 });
 
 test("nog nooit getest, een losse server, en de weg erheen", async ({ page }) => {

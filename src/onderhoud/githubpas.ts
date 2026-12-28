@@ -34,27 +34,52 @@ export const vergeetSleutels = () => { sleutels = []; gehaald = 0; gezien.clear(
 const gezien = new Map<string, number>();
 const deel = (s: string) => { const j: unknown = JSON.parse(Buffer.from(s, "base64url").toString("utf8")); return (j && typeof j === "object" ? j : {}) as Record<string, unknown>; };
 
-/** Geeft null als het pasje klopt, en anders waarom niet (voor het eigen logboek, niet voor de vrager). */
-export async function keurPasje(token: unknown, o: { mag: Repo; domein: string }, ms = Date.now()): Promise<string | null> {
+/** Wat er in een pasje staat, nog zonder te weten of het echt is; of een zin die zegt wat er mis is. */
+function open(token: unknown): { d: string[]; kid: string; c: Record<string, unknown> } | string {
   if (typeof token !== "string" || token.length > 8192) return "geen pasje";
   const d = token.split(".");
   if (d.length !== 3) return "geen pasje";
   let kop: Record<string, unknown>, c: Record<string, unknown>;
   try { kop = deel(d[0]); c = deel(d[1]); } catch { return "geen pasje"; }
   if (kop.alg !== "RS256" || typeof kop.kid !== "string") return "andere ondertekening";
+  return c.iss !== uitgever() ? "andere uitgever" : { d, kid: kop.kid, c };
+}
+async function getekend(d: string[], kid: string, ms: number) {
+  const k = await sleutel(kid, ms);
+  return !!k && crypto.verify("sha256", Buffer.from(`${d[0]}.${d[1]}`), crypto.createPublicKey({ key: k as object, format: "jwk" }), Buffer.from(d[2], "base64url"));
+}
+
+/** Geeft null als het pasje klopt, en anders waarom niet (voor het eigen logboek, niet voor de vrager). */
+export async function keurPasje(token: unknown, o: { mag: Repo; domein: string }, ms = Date.now()): Promise<string | null> {
+  const p = open(token);
+  if (typeof p === "string") return p;
   // Eerst wat zonder netwerk kan: een willekeurige bezoeker laat ons dan nooit iets ophalen.
-  const nu = ms / 1000;
-  if (c.iss !== uitgever()) return "andere uitgever";
+  const { d, kid, c } = p, nu = ms / 1000;
   if (c.aud !== publiek(o.domein)) return "voor een andere cloud";
   if (typeof c.exp !== "number" || typeof c.iat !== "number" || c.exp <= nu || c.iat > nu + SPELING || nu - c.iat > 3600 || (typeof c.nbf === "number" && c.nbf > nu + SPELING)) return "verlopen";
   if (c.repository !== o.mag.repo || String(c.repository_id) !== o.mag.id) return "andere repository";
   if (c.ref !== TAK || c.workflow_ref !== `${o.mag.repo}/${BESTAND}@${TAK}` || c.job_workflow_ref !== c.workflow_ref) return "ander bestand of andere branch";
   if (c.event_name !== "workflow_dispatch") return "niet met de hand gestart";
   if (typeof c.jti !== "string" || !c.jti) return "zonder nummer";
-  const k = await sleutel(kop.kid, ms);
-  if (!k || !crypto.verify("sha256", Buffer.from(`${d[0]}.${d[1]}`), crypto.createPublicKey({ key: k as object, format: "jwk" }), Buffer.from(d[2], "base64url"))) return "handtekening klopt niet";
+  if (!(await getekend(d, kid, ms))) return "handtekening klopt niet";
   for (const [j, tot] of gezien) if (tot < ms) gezien.delete(j);
   if (gezien.has(c.jti)) return "al gebruikt";
   gezien.set(c.jti, (c.exp + SPELING) * 1000);
   return null;
+}
+
+/**
+ * Het pasje bij een uitgave van Eigen Cloud (src/cluster/uitgave.ts): gemaakt door de bouwstraat op main, voor precies deze ene tekst (`doel`).
+ * Het is openbaar en blijft staan. Daarom telt niet of het nu nog geldig is, maar of het hoort bij het moment waarop de uitgave gemaakt is.
+ */
+export async function keurUitgavePas(token: unknown, o: { mag: Repo; bestand: string; doel: string; gemaakt: number }, ms = Date.now()): Promise<string | null> {
+  const p = open(token);
+  if (typeof p === "string") return p;
+  const { d, kid, c } = p, bestand = `${o.mag.repo}/${o.bestand}@${TAK}`;
+  if (c.aud !== o.doel) return "voor een andere uitgave";
+  if (typeof c.iat !== "number" || Math.abs(c.iat - o.gemaakt / 1000) > 3600) return "van een ander moment";
+  if (c.repository !== o.mag.repo || String(c.repository_id) !== o.mag.id) return "andere repository";
+  if (c.ref !== TAK || c.workflow_ref !== bestand || c.job_workflow_ref !== bestand) return "ander bestand of andere branch";
+  if (c.event_name !== "push" && c.event_name !== "workflow_dispatch") return "anders gestart";
+  return (await getekend(d, kid, ms)) ? null : "handtekening klopt niet";
 }

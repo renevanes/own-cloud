@@ -11,7 +11,7 @@ import { tap } from "node:test/reporters";
 import { zetKlaar } from "./ts.mjs";
 
 /** Tests die een hele cloud met echte servers opzetten en daar vooral op wachten (30 seconden of meer), de langste eerst. */
-const LANG = ["wisselen", "update", "patstelling", "proefdraaien", "extraserver", "cluster", "overstappen", "klantreis-cloud", "profiel", "eenbackup", "profieladres", "herstel", "terug", "mijn-cloud", "bevestigd", "bestandsverlies", "extra-backup", "eigenserver", "eigenopslag", "console", "reserve"].map((n) => `test/${n}.test.ts`);
+const LANG = ["wisselen", "update", "patstelling", "proefdraaien", "extraserver", "cluster", "overstappen", "klantreis-cloud", "profiel", "eenbackup", "profieladres", "herstel", "terug", "mijn-cloud", "bevestigd", "bestandsverlies", "extra-backup", "eigenserver", "eigenopslag", "console", "reserve", "indelingen", "oefening"].map((n) => `test/${n}.test.ts`);
 
 const keuze = process.argv.slice(2), alle = fs.readdirSync("test").filter((f) => f.endsWith(".test.ts")).sort().map((f) => `test/${f}`);
 const weg = [...LANG, ...keuze.filter((k) => !["lang", "kort"].includes(k))].filter((f) => !fs.existsSync(f));
@@ -21,6 +21,7 @@ const files = !keuze.length ? [...LANG, ...kort] : keuze.flatMap((k) => (k === "
 
 const mislukt = [], start = Date.now();
 await zetKlaar(["src", "test", "scripts"]);
+process.env.EIGEN_ECHTHEID ??= "uit"; // de nagebootste registry's ondertekenen niets; test/echtheid.test.ts zet het weer aan
 process.env.NODE_COMPILE_CACHE ??= path.resolve("node_modules/.cache/node");
 const stroom = run({ files: files.map((f) => path.resolve(f)), concurrency: 4, execArgv: ["--import", path.resolve("scripts/ts.mjs")] });
 stroom.on("test:fail", (t) => {

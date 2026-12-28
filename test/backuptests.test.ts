@@ -57,7 +57,7 @@ test("mislukt: de reden in een vast woord", async () => {
   const { json } = await haal(), t = json.tests[0];
   assert.deepEqual(t.plekken.map((p: any) => p.reden), ["bestanden", "achter", "leeg", "anders"]); assert.deepEqual([t.plekken[0].mist, t.plekken[0].stuk], [2, 1]);
   assert.deepEqual(t.plekken.map((p: any) => p.melding), [null, null, null, "socket hang up"]);
-  assert.deepEqual([json.aantal, json.mislukt], [2, 1]); assert.deepEqual(json.tests[1], { id: json.tests[1].id, at: NU - 9 * DAG, uit: "goed", buiten: false, verslag: null, toen: null, plekken: [] });
+  assert.deepEqual([json.aantal, json.mislukt], [2, 1]); assert.deepEqual(json.tests[1], { id: json.tests[1].id, at: NU - 9 * DAG, uit: "goed", buiten: false, verslag: null, toen: null, oefening: null, plekken: [] });
 });
 
 test("nog nooit getest, en een test die nu loopt", async () => {
@@ -128,11 +128,17 @@ test("de vier doelen: stand per plek, zelf kiezen hoe vaak, en de eerdere keren 
   const een = (await vraag("GET", "/api/backuptests/compleet")).json; assert.deepEqual([een.aantal, een.tests.length, een.tests[0].stand, een.tests[0].toen], [13, 10, "mis", toen]);
   const twee = (await vraag("GET", `/api/backuptests/compleet?voor=${een.tests.at(-1).id}`)).json; assert.equal(twee.tests.length, 3); assert.equal(twee.tests.at(-1).at, NU - 12 * DAG);
   assert.equal((await vraag("GET", "/api/backuptests/compleet", undefined, sanne)).code, 403); assert.equal((await vraag("GET", "/api/backuptests/terug")).code, 400);
-  // Een volledige proef: om de beurt, en "Nu testen" neemt wie er aan de beurt is. De oefening buiten je cloud start je hier niet.
+  // Een volledige proef: om de beurt, en "Nu testen" neemt wie er aan de beurt is. 
   const zetJan = () => db.prepare("INSERT OR IGNORE INTO contacts (id, user_id, name, vcard, revision, updated) VALUES ('doel', 1, 'Jan', 'BEGIN:VCARD', 1, 1)").run(); zetJan();
   licht("proef.compleet", NU + 1, [rij(0), rij(1)]); zet(NU - 3 * DAG, true, [{ ...rij(0), blobs: blobs() }]);
   let t = await doel("terug"); assert.deepEqual([t.stand, t.plek, t.volgende], ["deels", "Parijs · Scaleway", 0]); assert.deepEqual(t.plekken.map((p: any) => p.stand), ["goed", null]);
   assert.equal((await vraag("POST", "/api/backuptests/terug/nu")).code, 200); assert.deepEqual(db.prepare("SELECT params FROM cluster_jobs WHERE type = 'drill'").pluck().all().map((p) => JSON.parse(p as string)), [{ stores: ["scaleway-fr-par"] }]);
-  t = await doel("terug"); assert.ok(t.bezig); assert.equal((await vraag("POST", "/api/backuptests/terug/nu")).code, 200); assert.equal((await vraag("POST", "/api/backuptests/ramp/nu")).code, 400);
+  t = await doel("terug"); assert.ok(t.bezig); assert.equal((await vraag("POST", "/api/backuptests/terug/nu")).code, 200);
+  // De oefening zonder je servers: wat er nog voor nodig is, en wat hij hooguit mag kosten. Alleen voor de eigenaar.
+  const oef = (await vraag("GET", "/api/backuptests/oefening")).json; assert.deepEqual([oef.waarom, oef.grens, oef.bezig], ["opslag", 1, null]); assert.ok(oef.grenzen.includes(2));
+  assert.equal((await vraag("POST", "/api/backuptests/ramp/nu")).code, 409); assert.equal((await vraag("POST", "/api/backuptests/ramp/stop")).code, 409);
+  assert.equal((await vraag("PATCH", "/api/backuptests/ramp", { grens: 2 })).code, 200); assert.equal((await vraag("GET", "/api/backuptests/oefening")).json.grens, 2);
+  assert.equal((await vraag("PATCH", "/api/backuptests/ramp", { grens: 500 })).code, 400); assert.equal((await vraag("PATCH", "/api/backuptests/heel", { grens: 2 })).code, 400);
+  for (const [m, u] of [["GET", "oefening"], ["POST", "ramp/nu"], ["POST", "ramp/stop"]] as const) assert.equal((await vraag(m, `/api/backuptests/${u}`, undefined, sanne)).code, 403, u);
   db.exec("DELETE FROM cluster_jobs; DELETE FROM contacts WHERE id = 'doel'");
 });

@@ -364,7 +364,7 @@ zodat *Opnieuw opzetten* alles terugzet.
 **Bijwerken**: dezelfde updater als op een cloud (`/srv/dienst/eigen-update.sh`, gezondheid via `GET /v1/status`, bij
 een probleem de vorige versie terug). Elke nacht (systemd-timer `dienst-check.timer`) kijkt `dienst-check.sh` met de code
 uit het draaiende image (`resolveImage` uit `updates.ts`) welke versie `ghcr.io/renevanes/eigen-cloud:latest` heeft; is
-die nieuwer, dan volgt een update naar die vaste versie (`image@sha256:…`). Een versie die al eens mislukte, wordt niet
+die nieuwer én echt van ons (TRUST.md, "Is een versie echt?"), dan volgt een update naar die vaste versie (`image@sha256:…`). Een versie die al eens mislukte, wordt niet
 opnieuw geprobeerd.
 
 Routes van de console (ook in de app, zelfde JSON): `GET /api/aanbieder` (met `wijzigingen`: `geen`, `toepassen`,
@@ -396,6 +396,9 @@ abonnement bij een Dienst, volgen een eigen lijn: ze krijgen een versie pas als 
 - Een cloud ziet aan zijn instelling `dienst_report` dat hij van een klant is en volgt dan `rustig` in plaats van `latest`
   (`rustigeLijn` in `src/cluster/updates.ts`). Ook de eerste server van een nieuwe klant begint daarop. Een bestaande cloud die
   wakker wordt of overstapt niet: die kan al nieuwere gegevens hebben.
+- **Verspreid over een dag**: krijgt een versie de naam `rustig`, dan begint niet elke klant tegelijk. Elke cloud heeft bij elke versie een
+  eigen plek in de eerste 24 uur (`beurt` in `src/cluster/bijwerktijd.ts`); het scherm Updates noemt het moment. Wie zelf dagen, uren of
+  een wachttijd koos, houdt die. Nu bijwerken en een dringende versie wachten nergens op.
 - "Een week uit" zegt niet dat iemand elke fout zag. **Vind je een ernstige fout in een versie die al uit is, zet hem dan in
   `rustig.json`**: `"tegenhouden": [{"van": "1.140", "tot": "1.143", "reden": "…"}]`. Kan de herstelversie geen week wachten
   (bijvoorbeeld een lek), zet die dan bij `"meteen": "1.144"`. Alleen dat bestand wijzigen maakt geen nieuwe versie; de keuze
@@ -437,6 +440,39 @@ Zo zet een aanbieder zich op de lijst zonder kopiëren en plakken (`src/console/
    staat meteen online (de app leest hem van GitHub); een gewone versie met andere bestanden bouwt alles zoals altijd.
 
 GitHub-API: versie `2022-11-28`, basisadres `EIGEN_GITHUB_API` (standaard `https://api.github.com`). Getest tegen een nep-GitHub (`test/helpers/fake-github.ts`), niet tegen de echte.
+
+### Grenzen bij aanbieders
+
+Aanbieders staan een beperkt aantal vragen toe, en een beperkt aantal projecten, domeinen en servers. Alle klanten van een Dienst delen die.
+Nagekeken op 28-12-2026; kijk ze na voordat je groeit.
+
+| Aanbieder | Vragen | Wat je mag hebben | Vraag vóór 500 klanten aan |
+|---|---|---|---|
+| deSEC ([uitleg](https://desec.readthedocs.io/en/latest/rate-limits.html)) | 2000 per dag per account; schrijven per domein 15 per minuut, 100 per uur, 300 per dag | 15 domeinen in een nieuw account | een hogere zonelimiet (hieronder) |
+| Scaleway ([uitleg](https://www.scaleway.com/en/docs/organizations-and-projects/additional-content/organization-quotas/)) | niet gevonden | per organisatie: 25 projecten, 100 IAM-toepassingen, 50 policies, 50 API-sleutels, 2 tot 5 domeinen voor mail, 100 buckets, 10 tot 20 servers per soort | alles wat hier staat: elke klant krijgt een eigen project |
+| Hetzner | 3600 per uur per project (uit ons hoofd, niet nagekeken) | een klein aantal servers per project | meer servers |
+| Mollie ([uitleg](https://docs.mollie.com/reference/rate-limiting)) | ongeveer 60 in één keer, lezen en schrijven apart | niet van toepassing | niets |
+| Let's Encrypt | 50 certificaten per week per domein | niet van toepassing | niets met eigen domeinen; bij gratis adressen telt de gedeelde zone |
+
+Zo gaat de Dienst ermee om:
+
+- **Te veel gevraagd** (429): `src/broker/aanroep.ts` wacht zo lang als de aanbieder zegt, samen voor iedereen. Duurt dat langer dan tien seconden, dan
+  gaat de bestelling later vanzelf verder. Antwoordt een aanbieder drie keer niet, dan krijgt hij een minuut rust.
+- **Een volle grens** (`src/broker/grenzen.ts`): een betaalde bestelling mislukt niet, maar wacht. De klant leest dat we ruimte maken, en jij krijgt één mail per
+  dag met wat je moet aanvragen.
+- **DNS**: een cloud stuurt alleen wat verandert (`src/cluster/dnsgezet.ts`), en de Dienst stuurt niet door wat er al zo staat (`dnsdoor.ts`,
+  `dnsgezien.ts`). Eén cloud kan hooguit 100 keer per dag lezen en 100 keer schrijven, zodat hij de vragen van de rest niet opmaakt.
+- **De bewaker** vraagt de servers en projecten van alle klanten in één lijst op, niet per klant.
+- **Vast werk loopt los van elkaar** (`losseRonden` in `tegelijk.ts`): een aanbieder die hangt, houdt berichten, incasso's en mail niet op.
+
+**De proef met honderden klanten** meet dit na, met nagebootste aanbieders die de grenzen uit de tabel hebben. Er gaat niets naar buiten:
+
+```
+node --import ./scripts/ts.mjs scripts/proef-klanten.ts [klanten=500] [bestellen,verkeer,bijwerken,beheer,bewaker,haperen,storing,weggeweest,opzeggen]
+```
+
+Zonder onderdelen loopt alles, in een paar minuten. Hij eindigt met een fout als iets over zijn grens gaat. Met twaalf klanten draait hij bij elk voorstel mee
+(`test/veel-klanten.test.ts`). Verander je een grens bij een aanbieder, pas dan ook `grenzen` in `test/helpers/veel-klanten.ts` aan.
 
 ### Hogere zonelimiet bij deSEC
 
@@ -1157,6 +1193,20 @@ Automatische berichten: is een cloud langer dan `BROKER_HEALTH_UNHEALTHY_MS` ong
 al eens meldde langer dan `BROKER_HEALTH_SILENT_MS` niets laten horen, dan krijgt die klant automatisch een bericht
 (soort *storing*), komt de cloud in het overzicht onder *Clouds met een probleem* en krijgt `BROKER_ADMIN_EMAIL` een mail.
 Meldt de cloud zich weer gezond, dan wordt het bericht beëindigd. Gecontroleerd bij elke melding en in de achtergrondlus.
+
+Stilte telt pas vanaf dat de Dienst zelf zonder onderbreking luisterde: was hij een nacht weg, dan krijgt niemand een onterecht bericht. Zwijgt meer dan
+de helft van alle clouds (en minstens vijf), dan ligt het bijna altijd aan de Dienst. Jij krijgt dan één mail, de klanten geen bericht (`src/broker/bewaking.ts`).
+
+### Mail die de Dienst zelf stuurt
+
+`src/broker/post.ts` houdt een rij bij in de database, met de inhoud versleuteld. Lukt een mail niet, dan gaat hij later alsnog, tot drie dagen lang en ook na een
+herstart. Weigert de mailserver een adres voorgoed, dan vervalt de mail en staat dat in het logboek. Nieuwe mail:
+
+- `voorBeheer(ctx, soort, …)` voor jou: het eerste bericht gaat meteen, meer van dezelfde soort komen samen in één mail.
+- `voorKlant(ctx, klant, …)` voor een klant, in zijn eigen taal. `naVerzenden` hoort het als hij echt weg is.
+- `trySend` en `mailKlant` proberen het meteen en zetten het anders in de rij. Moet je weten of een mail echt weg is, zoals bij de bevestiging van een
+  ontbinding, gebruik dan `zonderRij(ctx.mail)` en houd het zelf bij.
+- Inlogcodes gaan nooit in de rij.
 
 ## Nog niet getest met echte accounts
 

@@ -120,7 +120,8 @@ function maak({ api, esc, section, houdBij }, delen) {
       }
       bezig = true; const nu = "nu" in b.dataset;
       const r = await api("/api/cluster/update", { method: "POST", body: nu ? { now: true } : { check: true } }).finally(() => { bezig = false; });
-      await haal(); teken(nu ? "" : d.straks?.klaar ? "" : r.update?.checkError ? `Kijken lukte niet: ${r.update.checkError}` : "Er is geen nieuwere versie.", !!r.update?.checkError); kijkMee();
+      const nee = delen.echt.gekeken(r.update ?? {});
+      await haal(); teken(nu ? "" : nee ? nee : d.straks?.klaar ? "" : r.update?.checkError ? `Kijken lukte niet: ${r.update.checkError}` : "Er is geen nieuwere versie.", !!nee || !!r.update?.checkError); kijkMee();
     } catch (err) { bezig = false; teken(err.message, true); }
   });
 

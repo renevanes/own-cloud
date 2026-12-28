@@ -115,7 +115,7 @@ const ramNu = () => Math.max(2, Math.round((os.totalmem() / 2 ** 30) * 1.05 * 2)
 const ramKlein = () => Math.max(2, (geheugenInGebruik() / 1024) * 1.33, (assistentModel()?.totaal ?? 0) / 1024);
 /** Ruimte (GB) die alles op deze server nodig heeft, met een kwart over. Past het in de standaardschijf, dan telt het niet. */
 const STANDAARD = 25;
-function schijfNu(erbij = 0) {
+export function schijfNu(erbij = 0) {
   try { const s = fs.statfsSync(config.dataDir), gb = Math.ceil((((s.blocks - s.bfree) * s.bsize + erbij) * 1.25) / 1e9); return gb > STANDAARD ? gb : 0; } catch { return 0; }
 }
 /** De schijf die dit formaat krijgt en wat hij extra kost. undefined = onbekend; null = zo groot kan hier niet. */

@@ -12,6 +12,7 @@ import { bereikCheck } from "./meldingen/bereik.js";
 import { mailSettings, ownAddress } from "./mail/instellingen.js";
 import { domain } from "./adres.js";
 import type { OpslagFout } from "./cluster/opslagfout.js";
+import { neemtOver } from "./cluster/stemmers.js";
 
 /** Gmail-koppeling: "naast" = proefperiode, mail komt nog bij Google binnen. */
 export function gmailMode(): "uit" | "naast" | "vangnet" {
@@ -88,7 +89,7 @@ export interface ClusterInfo {
   unreachable: string[];
   /** De schijven van de andere servers; de eigen meten we hier zelf. */
   schijven?: { id: string; naam: string; totaal: number; vrij: number }[];
-  update?: { current?: string; window?: [number, number]; komt?: { version: string; om: number } | null; available: string | null; mode: string; rustig?: boolean; failed: { version: string; node: string; error: string; terug?: boolean; backup?: boolean; proef?: boolean } | null; running: boolean; proef?: { tot: number; op: string; van: string } | null; naar?: string | null; terug?: boolean; teruggegaan?: { van: string; tot: number } | null; checkError: string | null };
+  update?: { current?: string; window?: [number, number]; komt?: { version: string; om: number } | null; available: string | null; mode: string; rustig?: boolean; failed: { version: string; node: string; error: string; terug?: boolean; backup?: boolean; proef?: boolean } | null; running: boolean; proef?: { tot: number; op: string; van: string } | null; naar?: string | null; terug?: boolean; teruggegaan?: { van: string; tot: number } | null; checkError: string | null; /** Zijn de versies echt (cluster/uitgave.ts)? `na`: zoveel servers weten het zeker, van de `van`. */ echt?: { onecht: { version: string; waarom: string } | null; na: number; van: number } | null };
   /** Firewall van de aanbieder per server die er een heeft; null = nog niet geprobeerd. */
   firewall?: ("dicht" | "open" | "proef" | "fout" | null)[];
   /** Controles op budget en tegoed (src/kosten.ts). */
@@ -350,7 +351,7 @@ export async function runChecks(cluster: ClusterInfo | null): Promise<Check[]> {
   // Servers
   const nodesOk = cluster.dataReady >= cluster.wantData && cluster.witnessReady >= cluster.wantWitness && !cluster.unreachable.length;
   checks.push({ id: "cluster.nodes", group: "Servers", title: "Genoeg servers actief", status: nodesOk ? "ok" : cluster.dataReady >= 1 ? "warn" : "fail",
-    detail: `${cluster.dataReady}/${cluster.wantData} data, ${cluster.witnessReady}/${cluster.wantWitness} witness${cluster.unreachable.length ? ` — onbereikbaar: ${cluster.unreachable.join(", ")}` : ""}${!nodesOk && cluster.autoHeal ? " · wordt automatisch hersteld" : ""}` });
+    detail: serversZin(cluster, nodesOk) });
   const lang = cluster.lang?.[0];
   if (lang) { const min = Math.round((Date.now() - lang.sinds) / 60_000), duur = min < 120 ? `${min} minuten` : `${Math.round(min / 60)} uur`;
     checks.push({ id: "cluster.lang", group: "Servers", title: "Een taak duurt lang", status: "warn", detail: `${lang.titel}: al ${duur} bezig. De rest van je cloud gaat gewoon door.` }); }
@@ -374,7 +375,11 @@ export async function runChecks(cluster: ClusterInfo | null): Promise<Check[]> {
     else if (u.teruggegaan) checks.push({ ...base, status: "ok", detail: `Je ging terug naar versie ${u.current}. Automatisch bijwerken wacht nog.`, ...(u.available ? { fix: { action: "update:run", label: "Nu bijwerken" } } : {}) });
     else if (u.available) checks.push({ ...base, status: u.mode === "auto" ? "ok" : "warn", detail: `Versie ${u.available} is beschikbaar${u.mode === "auto" ? `; ${u.komt && u.komt.om - Date.now() > 10 * 60_000 ? `versie ${u.komt.version} komt vanzelf ${new Date(u.komt.om).toLocaleString("nl-NL", { weekday: "long", day: "numeric", month: "long", hour: "2-digit", minute: "2-digit", timeZone: "Europe/Amsterdam" })}` : "wordt vanzelf geïnstalleerd, binnen een paar minuten"}` : ""}`, fix: { action: "update:run", label: "Nu bijwerken" } });
     else if (u.checkError && u.mode !== "uit") checks.push({ ...base, status: "warn", detail: `Kon niet kijken of er een nieuwe versie is: ${u.checkError}` });
+    else if (u.echt?.onecht && u.mode !== "uit") checks.push({ ...base, status: "ok", detail: `Je cloud draait versie ${u.current}. Versie ${u.echt.onecht.version} is tegengehouden.` });
     else checks.push({ ...base, status: "ok", detail: u.mode === "uit" ? `Automatisch bijwerken staat uit${u.current ? `. Je cloud draait versie ${u.current}` : ""}` : u.rustig ? `Je cloud draait versie ${u.current}. Een nieuwe versie komt vanzelf zodra die een week goed draait.` : `Je cloud draait de nieuwste versie${u.current ? `, ${u.current}` : ""}` });
+    const e = u.echt, echt = { id: "echtheid", group: "Servers" as const, title: "Alleen echte versies" };
+    if (e?.onecht) checks.push({ ...echt, status: "warn", detail: `Versie ${e.onecht.version} is niet geïnstalleerd. ${e.onecht.waarom}. Je cloud draait gewoon door. Bij Software staat wat je kunt doen.` });
+    else if (e && e.van > 0 && e.na === e.van) checks.push({ ...echt, status: "ok", detail: e.van === 1 ? "Je server draait een versie die echt van Eigen Cloud is" : "Al je servers draaien een versie die echt van Eigen Cloud is" });
   }
   checks.push(...(cluster.costs ?? []));
   return checks;
@@ -447,3 +452,13 @@ export function previousHealth(): Record<string, Status> {
   try { return JSON.parse(getSetting("health_last") ?? "{}"); } catch { return {}; }
 }
 
+/** Hoeveel servers er meedoen, wat er nog bij hoort te komen en of een ander het kan overnemen: bij elke indeling klopt de zin. */
+function serversZin(c: ClusterInfo, ok: boolean): string {
+  const zin = [c.dataReady < c.wantData ? `${c.dataReady} van de ${c.wantData} servers met je gegevens` : c.dataReady === 1 ? "1 server met je gegevens" : `${c.dataReady} servers met je gegevens`];
+  if (c.witnessReady < c.wantWitness) zin.push(c.witnessReady ? `${c.witnessReady} van de ${c.wantWitness} scheidsrechters` : "nog geen scheidsrechter");
+  else if (c.witnessReady) zin.push(c.witnessReady === 1 ? "1 scheidsrechter erbij" : `${c.witnessReady} scheidsrechters erbij`);
+  if (c.unreachable.length) zin.push(`${c.unreachable.join(", ")} antwoordt nu niet`);
+  if (!ok) { if (c.autoHeal) zin.push("Je cloud herstelt dit zelf"); }
+  else if (c.dataReady > 1 && !neemtOver([...Array(c.dataReady).fill({ kind: "data" }), ...Array(c.witnessReady).fill({ kind: "witness" })])) zin.push("Zonder scheidsrechter neemt je reserve het niet vanzelf over");
+  return zin.join(" · ");
+}

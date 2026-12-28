@@ -1,0 +1,7 @@
+{
+ "opslag {0} neemt niets meer aan": "storage {0} no longer accepts anything",
+ "er wachten nog {0} bestanden die niet in al je opslag komen": "{0} files are still waiting because they can't get into all your storage",
+ "Slapen ging niet door. Je cloud werkt gewoon verder": "Going to sleep was called off. Your cloud simply keeps working",
+ "opslag {0} neemt nu niets aan. Probeer het later nog eens, of koppel die opslag los": "storage {0} isn't accepting anything right now. Try again later, or disconnect that storage",
+ "er is geen opslag om je gegevens in te bewaren": "there is no storage to keep your data in"
+}

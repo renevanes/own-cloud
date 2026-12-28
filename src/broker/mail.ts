@@ -3,7 +3,11 @@ import type { BrokerConfig } from "./config.js";
 import { vertaalOm } from "../taal/berichten.js";
 import { BASIS } from "../taal/index.js";
 
-export interface Mailer { send(to: string, subject: string, text: string): Promise<void> }
+export interface Mailer {
+  send(to: string, subject: string, text: string): Promise<void>;
+  /** Bewaart een mail die nu niet lukte voor later (post.ts); false als dat geen zin heeft. */
+  later?(e: unknown, to: string, subject: string, text: string): boolean;
+}
 
 /**
  * Mail via de HTTPS-koppeling van Scaleway Transactional Email in plaats van SMTP: `scwtem://<project-id>:<sleutel>@<regio>`.
@@ -44,21 +48,23 @@ export function makeMailer(c: BrokerConfig): Mailer {
         return;
       }
       if (c.smtpUrl.startsWith(`${TEM_SCHEME}//`)) return temSend(c.smtpUrl, c.scaleway.url, c.mailFrom, to, subject, text);
-      t ??= nodemailer.createTransport(c.smtpUrl);
+      // Zonder deze grenzen wacht nodemailer tot tien minuten op een mailserver die niets meer zegt.
+      t ??= nodemailer.createTransport({ url: c.smtpUrl, connectionTimeout: 15_000, greetingTimeout: 15_000, socketTimeout: 60_000 });
       await t.sendMail({ from: c.mailFrom, to, subject, text });
     },
   };
 }
 
-/** Mail versturen zonder dat een mislukte mail de rest stopt; zegt of het gelukt is. */
+/** Mail versturen zonder dat een mislukte mail de rest stopt; zegt of het gelukt is, of dat de mail klaarstaat voor later. */
 export async function trySend(m: Mailer, to: string | null | undefined, subject: string, text: string) {
   if (!to) return false;
-  try { await m.send(to, subject, text); return true; } catch (e) { console.error(`[dienst] mail aan ${to} mislukt: ${(e as Error).message}`); return false; }
+  try { await m.send(to, subject, text); return true; } catch (e) { console.error(`[dienst] mail aan ${to} mislukt: ${(e as Error).message}`); return m.later?.(e, to, subject, text) ?? false; }
 }
 
 /** Onderwerp of tekst van een mail; `vast` om alles wat van een mens komt (een naam, een onderwerp, een antwoord). */
-type Tekst = string | ((vast: (s: string) => string) => string);
+export type Tekst = string | ((vast: (s: string) => string) => string);
 const maak = (t: Tekst) => (typeof t === "string" ? () => t : t);
+export const inTaal = (taal: string | null | undefined, t: Tekst) => vertaalOm(taal ?? BASIS, maak(t));
 /** Een mail aan een klant, in zijn eigen taal. */
 export const mailKlant = (m: Mailer, klant: { email: string; taal?: string | null }, onderwerp: Tekst, tekst: Tekst) =>
-  trySend(m, klant.email, vertaalOm(klant.taal ?? BASIS, maak(onderwerp)), vertaalOm(klant.taal ?? BASIS, maak(tekst)));
+  trySend(m, klant.email, inTaal(klant.taal, onderwerp), inTaal(klant.taal, tekst));

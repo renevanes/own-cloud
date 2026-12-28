@@ -43,15 +43,15 @@ export function healthInfo(cluster: ClusterService): health.ClusterInfo {
     wantData: pol.minDataNodes,
     wantWitness: pol.witnesses,
     autoHeal: pol.autoHeal,
-    update: (() => { const u = updates.updateSummary(cluster); return { current: u.current, window: u.window, komt: u.komt, available: u.available, mode: u.mode, rustig: u.rustig, failed: u.failed?.version ? u.failed : null, running: !!u.running, proef: u.running?.proef ?? null, naar: u.running?.version ?? null, terug: !!u.running?.terug, teruggegaan: u.teruggegaan, checkError: u.checkError }; })(),
-    unreachable: ready.filter((n) => n.id !== cluster.self.id && Date.now() - (peers.get(n.id)?.lastContact ?? 0) > 30_000 && Date.now() - (cluster.raft.status().leaderSince ?? 0) > 30_000).map((n) => n.id),
+    update: (() => { const u = updates.updateSummary(cluster); return { current: u.current, window: u.window, komt: u.komt, available: u.available, mode: u.mode, rustig: u.rustig, failed: u.failed?.version ? u.failed : null, running: !!u.running, proef: u.running?.proef ?? null, naar: u.running?.version ?? null, terug: !!u.running?.terug, teruggegaan: u.teruggegaan, checkError: u.checkError, echt: u.echt.eigen ? null : { onecht: u.echt.onecht, na: Object.values(u.nodes).filter((n) => n.echt && n.echt.door !== "toch").length, van: Object.keys(u.nodes).length } }; })(),
+    unreachable: ready.filter((n) => n.id !== cluster.self.id && Date.now() - (peers.get(n.id)?.lastContact ?? 0) > 30_000 && Date.now() - (cluster.raft.status().leaderSince ?? 0) > 30_000).map((n) => place(n)),
     schijven: ready.filter((n) => n.id !== cluster.self.id).flatMap((n) => { const r = updates.nodeInfos(cluster)[n.id]?.ruimte; return r ? [{ id: n.id, naam: place(n), ...r }] : []; }),
     costs: cluster.costs ? kostenControles(overzicht(cluster.costs)) : [],
     firewall: (() => { const f = firewalls(cluster); return protectable(cluster).map((n) => f[n.id]?.state ?? null); })(),
   };
 }
 
-export async function healthFix(cluster: ClusterService, action: string) {
+export async function healthFix(cluster: ClusterService, action: string, vanzelf = false) {
   switch (action) {
     case "dkim:generate":
       health.generateDkim();
@@ -60,7 +60,7 @@ export async function healthFix(cluster: ClusterService, action: string) {
       return "DKIM-sleutel gemaakt en gepubliceerd";
     case "dns:publish":
       cluster.dnsDirty = true;
-      await cluster.syncDns();
+      await cluster.syncDns(!vanzelf || cluster.dnsGezet.magAllesWeer());
       return cluster.dnsDirty ? "Niet alle records konden worden bijgewerkt" : "DNS-records bijgewerkt";
     case "ptr:set": {
       let n = 0;
@@ -95,7 +95,7 @@ export async function healthRound(cluster: ClusterService) {
   }
   if (checks.some((c) => c.fix?.action === "ptr:set")) auto.push("ptr:set");
   for (const a of auto) {
-    try { cluster.event("health", `Automatisch hersteld: ${await cluster.healthFix(a)}`); } catch (e) { cluster.event("health", `Automatisch herstel ${a} mislukt: ${(e as Error).message}`, "warn"); }
+    try { cluster.event("health", `Automatisch hersteld: ${await cluster.healthFix(a, true)}`); } catch (e) { cluster.event("health", `Automatisch herstel ${a} mislukt: ${(e as Error).message}`, "warn"); }
   }
   if (auto.length) checks = await health.runChecks(cluster.healthInfo());
   const prev = health.previousHealth();
