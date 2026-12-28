@@ -45,9 +45,12 @@ for (const [taal, locale] of [["nl", "nl-NL"], ["en", "en-GB"]] as const) test.d
       const id = await k.bestel(); expect(id).not.toBe(eerste);
 
       // Na het betalen bewaar je je herstelsleutel. Daarna start de cloud zonder dat je nog iets doet.
-      let gestart = 0; await page.route("**/api/launch", (r) => { gestart++; return r.fulfill({ json: { ok: true } }); });
+      let gestart = 0; await page.route("**/api/launch", (r) => { gestart++; return gestart === 1 ? r.fulfill({ status: 503, json: { error: taal === "nl" ? "Bij Hetzner Falkenstein zijn nu geen servers van dit formaat over" : "Hetzner Falkenstein has no servers of this size left right now" } }) : r.fulfill({ json: { ok: true } }); });
       await m.rondAf(id); await kop("Bewaar je herstelsleutel", "Save your recovery key"); await kijk("herstelsleutel"); expect(gestart).toBe(0);
       await page.locator("#kNext").click(); await expect.poll(() => gestart, { message: "de cloud start vanzelf" }).toBe(1);
+      // Even geen servers over: de klant leest dat wachten genoeg is, en gaat verder als hij de app weer opent.
+      await expect(page.locator("#dmsg")).toContainText(taal === "nl" ? "van dit formaat over. Dat gaat vanzelf voorbij" : "left right now. This passes by itself"); await kijk("geen-voorraad");
+      await page.reload(); await expect.poll(() => gestart, { message: "bij het openen meteen opnieuw" }).toBe(2);
 
       // Doen alsof de cloud draait; met een echte staat het in test/klantreis-cloud.test.ts.
       await page.goto("about:blank"); await page.goto(`${url}/#wachtwoorden`); await doe("/api/lock");
