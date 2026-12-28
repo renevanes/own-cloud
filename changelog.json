@@ -1,5 +1,15 @@
 [
   {
+    "version": "1.262",
+    "date": "2026-12-28",
+    "changes": [
+      "Samen tegelijk typen in een notitie: heeft iemand met wie je een notitie deelt hem ook open, dan zie je wie er meeleest en waar de ander typt. Alles wordt vanzelf bewaard, en samen afvinken gaat net zo.",
+      "Eerdere versies van een notitie: open de notitie, tik op Versies, kijk wat er toen in stond en zet het terug.",
+      "Schrijf je zonder verbinding verder in een notitie waar een ander ook in schreef, dan komen beide teksten er later vanzelf in. Alleen als jullie dezelfde woorden wijzigden kies je zelf.",
+      "Schermen verversen meteen als er iets verandert, in plaats van na hooguit tien seconden."
+    ]
+  },
+  {
     "version": "1.261",
     "date": "2026-12-28",
     "changes": [
