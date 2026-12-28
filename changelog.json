@@ -1,5 +1,14 @@
 [
   {
+    "version": "1.283",
+    "date": "2026-12-28",
+    "changes": [
+      "Je cloud reageert beter als de schijf het druk heeft: tellen hoeveel mail ongelezen is en het scherm Opslag houden niemand meer op.",
+      "Was je cloud even weg en logde je daarna zelf in, dan laadt de app niet na een paar tellen nog een keer opnieuw.",
+      "Ging je kluis op slot terwijl er even geen verbinding was, dan kon je notitie daarna twee keer in je kluis staan. Dat gebeurt niet meer."
+    ]
+  },
+  {
     "version": "1.282",
     "date": "2026-12-28",
     "changes": [
