@@ -8,7 +8,7 @@ import { beurt, DOELEN, eigenRitme, perPlek, ritme, RITME, SOORT, standaard, vol
 import { dekking } from "../cluster/backupheel.js";
 import { lopend, testNu } from "../cluster/backupronde.js";
 import { lopendeTest, testStand } from "../cluster/backuptest.js";
-import { beginOefening, grens, GRENZEN, kan, oefening, stopOefening, volgendeKeer, zetGrens, type Fase, type Waarom } from "../cluster/oefening/regie.js";
+import { beginOefening, grens, GRENZEN, kan, kosten, oefening, stopOefening, volgendeKeer, zetGrens, type Fase, type Waarom } from "../cluster/oefening/regie.js";
 import { place } from "../cluster/places.js";
 import { clusterService } from "../cluster/routes.js";
 import type { ClusterService } from "../cluster/service.js";
@@ -77,11 +77,11 @@ function eerder(r: Rij, noem: PlekNaam): Eerder {
 /** De oefening die nu loopt, en of je er nu een kunt beginnen. */
 export interface OefeningNu {
   bezig: { fase: Fase; stap: string | null; begin: number; tot: number; bron: string; plek: string; gedaan: number | null; van: number | null } | null;
-  /** Waarom het nu niet kan; null = het kan. */ waarom: Waarom | null; plek: string | null; /** Wat het ongeveer kost, in euro. */ prijs: number | null; grens: number; grenzen: number[];
+  /** Waarom het nu niet kan; null = het kan. */ waarom: Waarom | null; plek: string | null; /** Wat het ongeveer kost, in euro. Loopt hij, dan wat hij hooguit kost. */ prijs: number | null; grens: number; grenzen: number[];
 }
 export async function oefeningNu(svc: ClusterService): Promise<OefeningNu> {
   const s = oefening(svc), vast = { grens: grens(svc), grenzen: GRENZEN };
-  if (s) return { ...vast, waarom: "bezig", plek: null, prijs: null, bezig: { fase: s.fase, stap: s.stap ?? null, begin: s.begin, tot: s.tot, bron: plekNaam(svc)(s.bron).naam, plek: place(s.plek), gedaan: s.gedaan ?? null, van: s.van ?? null } };
+  if (s) return { ...vast, waarom: "bezig", plek: null, prijs: kosten(s.uren, s.uurprijs), bezig: { fase: s.fase, stap: s.stap ?? null, begin: s.begin, tot: s.tot, bron: plekNaam(svc)(s.bron).naam, plek: place(s.plek), gedaan: s.gedaan ?? null, van: s.van ?? null } };
   const k = await kan(svc);
   return { ...vast, bezig: null, ...("waarom" in k ? { waarom: k.waarom, plek: null, prijs: k.prijs ?? null } : { waarom: null, plek: place(k.plek), prijs: k.prijs }) };
 }

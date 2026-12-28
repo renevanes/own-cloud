@@ -126,6 +126,7 @@ test("ook met alleen back-ups op slot: hij oefent, en ruimt alles op zodra het s
   const resten = () => JSON.parse(getSetting("oefening_rest") || "[]") as { via: string; na: number }[], begin = () => beginOefening(svc, false);
   await dicht.put("blobs/files/x", Buffer.from("van de echte cloud")); svc.stores = [dicht]; proef("dicht"); s3.st.versiesPerBlad = 3;
 
+  const zeg3 = (naam: string, m: object) => s3.buckets.get(naam)!.objects.set(`oefening/${oefening(svc)!.id}/${VAK.eerste}`, [{ id: "m", body: Buffer.from(verpak(hoofd(), "eerste", { at: tik++, stap: "database", ...m } as Melding)), lockedUntil: 0 }]);
   assert.equal(await begin(), null); await ronde(); await ronde(); const { id } = oefening(svc)!; assert.ok(inhoud("dicht").some((k) => k.startsWith(`oefening/${id}/start/`)), "de instellingen staan klaar in de back-up");
   const map = makeStore({ ...dicht.config, prefix: `oefening/${id}` }); for (let i = 0; i < 8; i++) await map.put(`db/${i}`, Buffer.from("x"));
   assert.ok(stopOefening(svc)); for (let i = 0; i < 4 && oefening(svc); i++) await ronde();
@@ -137,6 +138,10 @@ test("ook met alleen back-ups op slot: hij oefent, en ruimt alles op zodra het s
   svc.stores = [dicht, los]; assert.equal(await begin(), null); assert.equal(oefening(svc)!.via, "los"); await ronde(); stopOefening(svc); for (let i = 0; i < 4 && oefening(svc); i++) await ronde(); await ronde(); assert.deepEqual([inhoud("los"), heel()], [[], 0]);
   s3.st.ingetrokken.add("a"); assert.equal(await begin(), "opslag"); assert.equal(oefening(svc), null); assert.equal(servers.size, 0); s3.st.ingetrokken.clear();
   s3.buckets.delete("los"); assert.equal(await begin(), null); assert.equal(oefening(svc)!.via, "dicht"); setSetting("oefening", "");
+  // Mag de sleutel niets wissen, dan liever een andere opslag. Is die er niet, dan blijft de map staan en eindigt de oefening gewoon.
+  emmer("los", false); s3.st.nietWissen.add("dicht"); assert.equal(await begin(), null); assert.equal(oefening(svc)!.via, "los"); setSetting("oefening", "");
+  svc.stores = [dicht]; assert.equal(await begin(), null); assert.equal(oefening(svc)!.blijft, true); await ronde(); await ronde(); assert.equal(servers.size, 1); zeg3("dicht", terug); await ronde(); assert.equal(oefening(svc)!.fase, "tweede", "ook als zijn instellingen niet weg mogen");
+  stopOefening(svc); for (let i = 0; i < 4 && oefening(svc); i++) await ronde(); assert.deepEqual([oefening(svc), servers.size, heel()], [null, 0, 0]); assert.match(db.prepare("SELECT message FROM cluster_events WHERE kind = 'oefening' ORDER BY id DESC").pluck().get() as string, /blijven in dicht staan/);
   // Een eigen machine telt niet mee: daar kan je cloud niets weghalen.
   svc.stores = [makeStore({ ...dicht.config, name: "nas", eigen: "NAS" })]; assert.deepEqual(await kan(svc), { waarom: "opslag" });
 });
