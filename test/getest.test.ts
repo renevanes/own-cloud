@@ -53,8 +53,9 @@ test("een voorstel en een uitgave verdelen de browserproeven in evenveel delen, 
   for (const w of [voorstel, lees(".github/workflows/ci.yml")]) assert.deepEqual([...w.matchAll(/--shard=\$\{\{ matrix\.deel \}\}\/(\d+)/g)].map((m) => Number(m[1])), [n]);
 });
 
-test("wat een concept overslaat, breekt de proef van een voorstel dat klaar is nooit af", () => {
-  const map = ".github/workflows", concept = fs.readdirSync(map).map((f) => [f, fs.readFileSync(path.join(map, f), "utf8")]).filter(([, t]) => t.includes("!github.event.pull_request.draft"));
-  assert.ok(concept.length >= 2, "webapp.yml en toestel.yml");
-  for (const [f, t] of concept) assert.match(t, /^  group: .*github\.event\.pull_request\.draft && '-concept' \|\| ''/m, f);
+test("wie een concept overslaat, kijkt even later zelf of het nog een concept is", () => {
+  const map = ".github/workflows", concept = fs.readdirSync(map).map((f) => [f, fs.readFileSync(path.join(map, f), "utf8")]).filter(([, t]) => t.includes("pull_request.draft"));
+  assert.deepEqual(concept.map(([f]) => f), ["toestel.yml", "webapp.yml"]);
+  const deel = (t: string) => t.match(/^  concept:\n(?: {4}.*\n)+/m)?.[0], [een, ander] = concept.map(([, t]) => deel(t)); assert.ok(een?.includes("--jq .draft")); assert.equal(een, ander);
+  for (const [f, t] of concept) assert.ok(t.includes("    needs: concept\n    if: ${{ !cancelled() && (!github.event.pull_request.draft || needs.concept.outputs.nog != 'true') }}"), f);
 });

@@ -20,12 +20,23 @@ on:
 permissions:
   contents: read
 concurrency:
-  # Een concept telt apart: een push vlak voor "klaar" slaat zichzelf over, en brak anders de echte proef van daarna af.
-  group: webapp-${{ github.event.pull_request.number }}${{ github.event.pull_request.draft && '-concept' || '' }}
+  group: webapp-${{ github.event.pull_request.number }}
   cancel-in-progress: true
 jobs:
+  # Een concept slaat de proef over; samenvoegen kan pas als het geen concept meer is (AGENTS.md). Komt "klaar" vlak na een push, dan ziet de run van
+  # die push nog een concept en start GitHub voor "klaar" soms niets, of breekt de ene run de andere af. Daarom kijkt een concept het even later zelf na.
+  concept:
+    if: ${{ github.event.pull_request.draft }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    outputs: { nog: "${{ steps.kijk.outputs.nog }}" }
+    steps:
+      - id: kijk
+        env: { GH_TOKEN: "${{ github.token }}", VOORSTEL: "repos/${{ github.repository }}/pulls/${{ github.event.pull_request.number }}" }
+        run: sleep 20; echo "nog=$(gh api "$VOORSTEL" --jq .draft || echo onbekend)" | tee -a "$GITHUB_OUTPUT"
   browser:
-    if: ${{ !github.event.pull_request.draft }}   # een concept slaat deze over; samenvoegen kan pas als het geen concept meer is (AGENTS.md)
+    needs: concept
+    if: ${{ !cancelled() && (!github.event.pull_request.draft || needs.concept.outputs.nog != 'true') }}   # bij twijfel draait hij wel
     permissions:
       contents: read
       statuses: write   # alleen om te onthouden dat deze code getest is
