@@ -83,8 +83,8 @@ export function createBestellingen(kit, delen) {
     hoort: (a, id) => a === "bestellingen" || a === "bestelformulieren" || ((a === "bestelling" || a === "bestelformulier") && !!id),
     scherm: (waar) => { const [a, id] = waar.split("/"); return { bestellingen: lijst, bestelling: () => scherm(id), bestelformulieren: formulier.lijst, bestelformulier: () => formulier.scherm(id) }[a](); },
     terug: (waar) => ({ bestelling: "bestellingen", bestelformulier: "bestelformulieren", bestelformulieren: "bestellingen" })[waar.split("/")[0]] ?? "facturen",
-    /** De regel op het overzicht: alleen als er iets op je wacht. */
-    regel: async () => { const n = (await api("/api/bestellingen?wat=doen&aantal=1")).stand.doen; return n ? rij('data-bdoe="lijst"', "Bestellingen", n === 1 ? "Er wacht er één op je" : `Er wachten er ${n} op je`, "", "koop") : ""; },
+    /** De regel op het overzicht: alleen als er iets op je wacht. Kan dit niet worden opgehaald (geen verbinding, of een server die nog wordt bijgewerkt), dan staat de rest er wel. */
+    regel: async () => { const n = (await api("/api/bestellingen?wat=doen&aantal=1").catch(() => null))?.stand.doen; return n ? rij('data-bdoe="lijst"', "Bestellingen", n === 1 ? "Er wacht er één op je" : `Er wachten er ${n} op je`, "", "koop") : ""; },
     tik(d) { if (DOE[d.bdoe]) void probeer(() => DOE[d.bdoe]()); else if (d.bestelling) ga(`bestelling/${d.bestelling}`); else if (d.bwat) { mijn.wat = d.bwat; mijn.blad = 0; void teken(); } else if (d.bblad) { mijn.blad += Number(d.bblad); void teken(); } else return formulier.tik(d); return true; },
   };
 }
