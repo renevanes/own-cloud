@@ -67,7 +67,7 @@ test("aanbieder aanpassen, zelf toevoegen en opslag koppelen op de telefoon", as
 
   // Zelf toevoegen: daarna staat het venster met de volgende stap open.
   await root.locator("[data-toevoegen]").click(); await dlg.locator("[name=naam]").fill("Mijn Wolk"); await dlg.locator("[name=land]").selectOption("BE"); await past(); await shot("toevoegen"); await dlg.locator("button.primary").click();
-  expect(gestuurd.at(-1)).toEqual(["POST", "", { naam: "Mijn Wolk", land: "BE", url: "", inloggen: "wachtwoord", opslag: true }]);
+  await expect.poll(() => gestuurd.at(-1)).toEqual(["POST", "", { naam: "Mijn Wolk", land: "BE", url: "", inloggen: "wachtwoord", opslag: true }]);
   await expect(dlg).toContainText("OS_AUTH_URL"); await expect(dlg.locator("[data-soev]")).toContainText("let op"); await shot("eigen");
   await dlg.locator("[data-soev]").click(); await expect(dlg).toContainText("Je voegde deze aanbieder zelf toe"); await dlg.locator("[data-dicht]").click();
   expect(errors).toEqual([]);

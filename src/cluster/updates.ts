@@ -261,9 +261,18 @@ export async function pollNodeInfo(svc: ClusterService) {
     const info = n.id === svc.self.id ? localNodeInfo() : await fetchNodeInfo(svc, n).catch(() => null);
     next[n.id] = info ? { ...info, at: Date.now() } : cur[n.id] ?? { version: "?", updater: false, result: null, at: 0 };
   }
+  // Leerden we tijdens het vragen een nieuwe server kennen (leerKennen), dan houden we wat we van hem weten.
+  const net = nodeInfos(svc);
+  for (const n of svc.nodes("status IN ('syncing','ready')")) if (!next[n.id]?.at && net[n.id]?.at) next[n.id] = net[n.id]!;
   const strip = (o: Record<string, { version: string; updater: boolean; result: unknown; features?: string[]; maat?: Maat; ruimte?: Ruimte; dicht?: number | null; slot?: boolean; soort?: string; echt?: Bewijs }>) => JSON.stringify(Object.fromEntries(Object.entries(o).map(([k, v]) => [k, [v.version, v.updater, v.result, v.features ?? [], v.maat ?? null, v.ruimte ? Math.round((100 * v.ruimte.vrij) / v.ruimte.totaal) : null, v.dicht ?? null, v.slot ?? null, v.soort ?? null, v.echt ? `${v.echt.versie} ${v.echt.door}` : null]])));
-  if (strip(next) !== strip(cur)) setSetting(svc, "node_info", next);
+  if (strip(next) !== strip(net)) setSetting(svc, "node_info", next);
   return next;
+}
+
+/** Een server die net meedoet meteen vragen wat hij kan: zolang we dat niet weten, blijven nieuwe mogelijkheden dicht. Lukt het niet, dan vraagt pollNodeInfo het straks. */
+export async function leerKennen(svc: ClusterService, n: NodeRow) {
+  const info = await fetchNodeInfo(svc, n).catch(() => null);
+  if (info) setSetting(svc, "node_info", { ...nodeInfos(svc), [n.id]: { ...info, at: Date.now() } });
 }
 
 export async function fetchNodeInfo(svc: ClusterService, n: NodeRow): Promise<NodeInfo> {

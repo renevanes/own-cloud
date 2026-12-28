@@ -102,7 +102,7 @@ describe("elke indeling", { concurrency: 2 }, () => {
     await waitFor("je ziet welke opslag het niet doet", async () => (await c.vraag("/api/zekerheid")).json.plekken.filter((p: { soort: string; werkt: boolean }) => p.soort === "kopie" && !p.werkt).length === 1, 30_000);
     assert.equal((await c.taak("snapshot")).status, "done", "naar de opslag die het wel doet");
     const erbij = await c.taak("spawn", { kind: "data", provider: "local", region: "ams", size: "s", country: "NL" }); assert.equal(erbij.status, "done", erbij.error ?? "");
-    await c.schermen();
+    assert.equal((await c.vraag("/api/photos/tijd")).status, 200, "is hij erbij, dan kan meteen alles weer"); await c.schermen();
     const slaap = await c.taak("sleep"); assert.equal(slaap.status, "failed"); assert.match(slaap.error!, /opslag-0 neemt nu niets aan/);
     await c.bewaart("na het slapen dat niet doorging"); assert.equal((await c.servers()).length, 4);
   });

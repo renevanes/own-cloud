@@ -23,7 +23,9 @@ test("Beveiliging op de telefoon: één kort scherm met wat beter kan, wat er ge
   expect(vragen.join()).toMatch(/passkeys en goedgekeurde telefoons vervallen[\s\S]*met je wachtwoord/);
   // Het punt bovenaan brengt je meteen bij de tweede inlogstap. Een fout staat bij het formulier waar je bezig bent.
   await blok("Wat beter kan").locator("summary").click(); await expect(blok("Toestellen")).not.toHaveAttribute("open");
-  await s.locator(".act a").first().click(); await expect(page.locator("#mfaForm")).toBeVisible();
+  // Ook als de cloud traag antwoordt: wat je dan al typte, blijft staan.
+  await page.context().route("**/api/security", async (r) => { await new Promise((k) => setTimeout(k, 700)); await r.continue().catch(() => {}); });
+  const klaar = page.waitForResponse("**/api/security"); await s.locator(".act a").first().click(); await expect(page.locator("#mfaForm")).toBeVisible(); await page.locator("#mfaForm [name=password]").fill("fout"); await klaar; await page.waitForTimeout(150); await expect(page.locator("#mfaForm [name=password]")).toHaveValue("fout");
   await page.locator("#mfaForm [name=password]").fill("fout"); await page.locator("#mfaForm button").click(); await expect(page.locator("#mfaForm + [role=status]")).toContainText("wachtwoord");
   expect(errors).toEqual([]);
 });

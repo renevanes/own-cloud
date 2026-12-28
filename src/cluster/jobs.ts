@@ -21,7 +21,7 @@ import { stilSinds } from "./stil.js";
 import { oudeSchijf, zelfdeServer } from "./zelfdeserver.js";
 import type { ClusterService, NodeRow } from "./service.js";
 import { compareVersions, VERSION } from "../version.js";
-import { latestKnown, updateStep, updateTarget, imageTar, type Release } from "./updates.js";
+import { latestKnown, leerKennen, updateStep, updateTarget, imageTar, type Release } from "./updates.js";
 import { vasteImages } from "./uitgave.js";
 import { magNieuw } from "./toets/eisen.js";
 
@@ -215,6 +215,7 @@ const STEPS: Record<JobType, Step> = {
 
     if (s.step === "wait") {
       if (n.status === "ready") {
+        if (p.kind === "data") await leerKennen(svc, n); // klaar is hij pas als alles op elk scherm weer kan
         svc.dnsDirty = true;
         svc.manifestDirty = true;
         return { done: true, state: { ...s, token: undefined } };

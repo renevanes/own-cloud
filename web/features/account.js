@@ -14,9 +14,12 @@ export function createAccountTools({ api, esc, me, section, reloadShared }, dele
   /** Er veranderde iets aan je beveiliging: de andere blokken op dit scherm kijken dan ook opnieuw. */
   const anders = async (extra) => { await renderSecurity(extra); dispatchEvent(new CustomEvent("beveiliging", { detail: "account" })); };
   const securityFold = {}, sharingFold = { open: "Wat er gedeeld is" };
-  async function renderSecurity(extra = "") {
+  const ingevuld = () => [...security.querySelectorAll("input")].map((i) => i.value).join("\n");
+  async function renderSecurity(extra = "", opent = false) {
+    const eerst = ingevuld();
     try {
       const [s, pk, bedrijf] = await Promise.all([api("/api/security"), api("/api/security/passkeys").catch(() => null), delen.inloggen.beveiliging()]);
+      if (opent && ingevuld() !== eerst) return; // het scherm stond er al en je begon intussen te typen: dat blijft staan
       const passkeys = pk ? `<h3${pk.passkeys.length ? ` data-state="${pk.passkeys.length}"` : ""}>Passkeys</h3><p>Log in met de vingerafdruk, het gezicht of de pincode van je telefoon of computer, zonder wachtwoord en zonder code uit een app.${passkeySupported() ? "" : " Deze browser of app ondersteunt geen passkeys; voeg er een toe vanuit een gewone browser."}</p>
         <ul class="feature-list">${pk.passkeys.map((p) => `<li><span class="grow">${esc(p.label)}<small>Toegevoegd ${new Date(p.created).toLocaleDateString("nl-NL")}${p.lastUsed ? ` · laatst gebruikt ${new Date(p.lastUsed).toLocaleString("nl-NL")}` : ""}</small></span><button class="ghost danger" data-passkey="${esc(p.id)}">Verwijderen</button></li>`).join("")}</ul>
         ${pk.blocked ? `<p class="muted">${esc(pk.blocked)}</p>` : passkeySupported() ? `<form id="passkeyForm" class="form narrow-form">${field("label", "Naam (bijv. Mijn telefoon)", "text", 'maxlength="80"')}${password}${s.mfa ? code : ""}<button class="primary">Passkey toevoegen</button></form>` : ""}` : "";
@@ -89,7 +92,7 @@ export function createAccountTools({ api, esc, me, section, reloadShared }, dele
   }
   // Je bent dan in een ander blok bezig, dus hier hoeft niets open te staan.
   addEventListener("beveiliging", (e) => { if (e.detail !== "account" && security.childElementCount) { securityFold.open = null; void renderSecurity(); } });
-  return { show: (name) => { if (name === "beveiliging") return renderSecurity(); if (name === "delen") return renderSharing(); } };
+  return { show: (name) => { if (name === "beveiliging") return renderSecurity("", true); if (name === "delen") return renderSharing(); } };
 }
 
 /** Hoe dit onderdeel in de app komt: zie index.js. */

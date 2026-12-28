@@ -1,0 +1,16 @@
+/* "Hangt samen met": onder een scherm van Instellingen de schermen die ermee te maken hebben (features/verband.js). */
+.verband { width: 100%; min-width: 0; }
+.verband > h3 { font-size: var(--fs-1); margin: 8px 0 0; }
+.verband h4 { margin: 14px 4px 6px; font-size: 13.5px; font-weight: 500; color: var(--muted); }
+.verband-naam { display: flex; flex-wrap: wrap; justify-content: space-between; column-gap: 10px; } .verband-naam > span { min-width: 0; overflow-wrap: anywhere; }
+.verband .meer-row .val { font-size: 13px; }
+.verband [data-alles] { margin-top: 10px; }
+.verband > .fold > summary { gap: 12px; white-space: nowrap; }
+.verband > .fold .fold-state { min-width: 0; flex: 0 1 auto; overflow: hidden; text-overflow: ellipsis; }
+.verband > .fold[open] .fold-state { visibility: hidden; }
+.verband > .fold h4:first-child { margin-top: 2px; }
+#tab-nodes > .verband { max-width: 760px; }
+/* Dicht staat de regel op de telefoon in de ruimte die er onderaan toch al is voor het zwevende icoon (zwevend.css), links ervan: zo wordt geen enkel scherm langer. */
+@media (max-width: 900px) { .ai-zweef .tab > .verband:has(> .fold:not([open])) { position: relative; margin-bottom: -56px; padding-right: 60px; } }
+/* De tekening van straks bij Profiel. */
+.pf-straks { margin: 6px 0 12px; } .pf-straks > summary { min-height: 44px; display: flex; align-items: center; gap: 8px; color: var(--accent); font-weight: 600; cursor: pointer; } .pf-straks .ct-toneel { max-width: 440px; }
