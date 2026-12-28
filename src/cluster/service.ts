@@ -29,6 +29,7 @@ import { ruimExtraOp } from "./extraserver.js";
 import { terugRonde } from "./terug.js";
 import { ingreepRonde } from "../onderhoud/ingreep.js";
 import { Doorloop } from "./doorloop.js";
+import { vastRonde } from "./vastwacht.js";
 import { runJobs, autoHeal, createJob, choosePlacement, type JobType } from "./jobs.js";
 import { testNodig } from "./proefritme.js";
 import { verifyAdminProof } from "./admin.js";
@@ -58,7 +59,7 @@ import * as kosten from "./service/kosten.js";
 import * as gezondheid from "./service/gezondheid.js";
 import * as bestanden from "./service/bestanden.js";
 import { EersteKopie } from "./service/eerstekopie.js";
-import * as opslag from "./service/opslag.js";
+import * as opslag from "./service/opslag.js"; import { waaromNiet, type OpslagFout } from "./opslagfout.js";
 import * as dns from "./service/dns.js"; import { mailnamen } from "../mailprogramma/namen.js";
 import * as spool from "./service/spool.js";
 
@@ -94,6 +95,8 @@ export class ClusterService {
   leaderInit = false;
   timers: Record<string, number> = {};
   private looping = false;
+  /** Sinds wanneer de hoofdlus aan deze ronde bezig is; 0 als hij rust. */
+  lusSinds = 0;
   /** Een stap die lang duurt of blijft hangen, houdt de rest niet op (doorloop.ts). */
   readonly doorloop = new Doorloop((s, wat) => {
     if (wat === "los") this.event("doorloop", `${s.titel} duurt langer dan normaal. De rest van je cloud gaat gewoon door`);
@@ -172,6 +175,7 @@ export class ClusterService {
     this.wireRuntime();
     setInterval(() => void this.loop(), 1000);
     if (this.db) setInterval(() => this.brengWeg(), 1000);
+    if (this.db) setInterval(() => void vastRonde(this), 30_000);
     if (this.cfg.joinToken) void this.joinLoop();
     if (this.db) setTimeout(() => void bestanden.scanMissingBlobs(this).catch((e) => console.error("bestanden:", (e as Error).message)).finally(() => { this.gezien = true; }), 2000);
   }
@@ -353,7 +357,7 @@ export class ClusterService {
 
   private async loop() {
     if (this.looping) return;
-    this.looping = true;
+    this.looping = true; this.lusSinds = Date.now();
     try {
       if (this.db) {
         if (this.due("adminCfg", 5000)) await this.doorloop.stap("config", "Instellingen overnemen", () => this.applyAdminConfig()).catch((e) => console.error("config:", e.message));
@@ -367,7 +371,7 @@ export class ClusterService {
     } catch (e) {
       if (!isNotLeader(e)) console.error("Clusterlus:", e);
     } finally {
-      this.looping = false;
+      this.looping = false; this.lusSinds = 0;
     }
   }
 
@@ -588,7 +592,9 @@ export class ClusterService {
   /** Opslag die net een fout gaf, slaan we op de achtergrond even over: zo houdt een storing daar de andere opslag niet op. */
   private storePause = new Map<string, number>();
   retryAt() { return Date.now() + (process.env.CLUSTER_FAST === "1" ? 1000 : 60_000); }
-  pauseStore(name: string) { this.storePause.set(name, this.retryAt()); }
+  pauseStore(name: string, fout?: Error) { this.storePause.set(name, this.retryAt()); if (fout) this.storeFout.set(name, waaromNiet(fout.message)); }
+  /** Waarom een opslag nu niets aanneemt, voor Gezondheid. Weg zodra het weer lukt. */
+  storeFout = new Map<string, OpslagFout>();
   paused(name: string) { return (this.storePause.get(name) ?? 0) > Date.now(); }
 
   /** `upTo`: stop zodra één opslag tot en met deze wijziging bij is (voor het bevestigen van een schrijfactie). */
