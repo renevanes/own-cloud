@@ -56,7 +56,7 @@ export const MENU = {
     { sec: "veiligheid", naam: "Veiligheidscheck", sub: "Wat goed staat en wat er gebeurde", icoon: "beveiligd", binnen: "koppen" },
     { sec: "toestellen", naam: "Toestellen", sub: "Waar je bent ingelogd, en er een afsluiten", icoon: "computer", binnen: "blok" },
     { sec: "beveiliging", naam: "Inloggen", sub: "Tweede stap, passkeys, telefoon en andere apps", icoon: "slot", binnen: "koppen" },
-    { sec: "ieders", naam: "Toestellen van je kinderen", sub: "Een telefoon of computer afsluiten", icoon: "computer", als: ["lid", "kinderen"], ook: true },
+    { sec: "ieders", naam: "Toestellen van je kinderen", sub: "Een telefoon of computer afsluiten", icoon: "personen", als: ["lid", "kinderen"], ook: true },
   ] },
   uiterlijk: { naam: "Weergave en indeling", onder: "begin", regels: [
     { sec: "thema", naam: "Thema en stijl", sub: "Kleuren, vorm en letters", icoon: "palet" },
