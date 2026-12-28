@@ -4,7 +4,7 @@
  * afspraken van Peppol BIS Billing 3.0). De pdf zit erin. Wijzig je iets, laat dan voorbeelden maken
  * (EFACTUREN=<map> bij test/facturen.test.ts) en keur ze met de officiële regels: github.com/ConnectingEurope/eInvoicing-EN16931.
  */
-import { BTW, EENHEDEN, HEEL, regelBedrag, telOp, type Aan, type Bedrijf, type Stuk } from "./rekenen.js";
+import { BTW, EENHEDEN, HEEL, regelBedragen, stukprijs, telOp, type Aan, type Bedrijf, type Stuk } from "./rekenen.js";
 import { redenVan } from "./opmaak.js";
 
 const xml = (s: string) => s.replace(/[\u0000-\u0008\u000b\u000c\u000e-\u001f\ufffe\uffff]/g, "").replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]!);
@@ -23,7 +23,7 @@ const partij = (x: Bedrijf | Aan, tav: string, vanMij: boolean) => c("Party", ad
   c("Contact", b("Name", tav), "telefoon" in x && b("Telephone", x.telefoon), b("ElectronicMail", x.mail)));
 
 export function maakUbl(s: Stuk, pdf?: Buffer): string {
-  const credit = s.soort === "credit", w = credit ? "CreditNote" : "Invoice", t = telOp(s.regels, s.bedrijf.kor), dag = s.tot ?? s.datum;
+  const credit = s.soort === "credit", w = credit ? "CreditNote" : "Invoice", t = telOp(s.regels, s.bedrijf.kor), bedragen = regelBedragen(s.regels, s.bedrijf.kor), dag = s.tot ?? s.datum;
   const soort = (r: { btw: keyof typeof BTW }) => (s.bedrijf.kor ? "vrij" : r.btw), belasting = (x: keyof typeof BTW, naam: string, ...meer: Kind[]) => c(naam, b("ID", BTW[x].cat), b("Percent", BTW[x].pct), ...meer, c("TaxScheme", b("ID", "VAT")));
   const inhoud = [
     b("CustomizationID", "urn:cen.eu:en16931:2017#compliant#urn:fdc:peppol.eu:2017:poacc:billing:3.0"), b("ProfileID", "urn:fdc:peppol.eu:2017:poacc:billing:01:1.0"),
@@ -36,8 +36,8 @@ export function maakUbl(s: Stuk, pdf?: Buffer): string {
     c("PaymentMeans", b("PaymentMeansCode", 30), b("PaymentID", s.nummer), s.bedrijf.iban && c("PayeeFinancialAccount", b("ID", s.bedrijf.iban), b("Name", s.bedrijf.tenaamstelling || s.bedrijf.naam))),
     c("TaxTotal", geld("TaxAmount", t.btw), ...t.per.map((p) => c("TaxSubtotal", geld("TaxableAmount", p.grondslag), geld("TaxAmount", p.btw), belasting(p.soort, "TaxCategory", b("TaxExemptionReasonCode", CODE[BTW[p.soort].cat]), b("TaxExemptionReason", redenVan(s, p.soort)))))),
     c("LegalMonetaryTotal", geld("LineExtensionAmount", t.excl), geld("TaxExclusiveAmount", t.excl), geld("TaxInclusiveAmount", t.incl), geld("PayableAmount", t.incl)),
-    ...s.regels.map((r, i) => c(`${w}Line`, b("ID", i + 1), b(credit ? "CreditedQuantity" : "InvoicedQuantity", r.aantal / HEEL, ` unitCode="${EENHEDEN[r.eenheid]}"`), geld("LineExtensionAmount", regelBedrag(r)),
-      c("Item", b("Name", r.tekst.replace(/\s+/g, " ").trim().slice(0, 200)), belasting(soort(r), "ClassifiedTaxCategory")), c("Price", geld("PriceAmount", r.prijs)))),
+    ...s.regels.map((r, i) => c(`${w}Line`, b("ID", i + 1), b(credit ? "CreditedQuantity" : "InvoicedQuantity", r.aantal / HEEL, ` unitCode="${EENHEDEN[r.eenheid]}"`), geld("LineExtensionAmount", bedragen[i]),
+      c("Item", b("Name", r.tekst.replace(/\s+/g, " ").trim().slice(0, 200)), belasting(soort(r), "ClassifiedTaxCategory")), c("Price", r.met === undefined ? geld("PriceAmount", r.prijs) : b("PriceAmount", Number((stukprijs(r, s.bedrijf.kor) / 100).toFixed(8)), ' currencyID="EUR"')))),
   ].filter(Boolean).join("\n");
   return `<?xml version="1.0" encoding="UTF-8"?>\n<${w} xmlns="urn:oasis:names:specification:ubl:schema:xsd:${w}-2" xmlns:cac="urn:oasis:names:specification:ubl:schema:xsd:CommonAggregateComponents-2" xmlns:cbc="urn:oasis:names:specification:ubl:schema:xsd:CommonBasicComponents-2">\n${inhoud}\n</${w}>\n`;
 }

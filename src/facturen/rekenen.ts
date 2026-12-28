@@ -12,7 +12,7 @@ export const EENHEDEN = { uur: "HUR", km: "KMT", dag: "DAY", maand: "MON", stuk:
 export type Eenheid = keyof typeof EENHEDEN;
 export const HEEL = 10_000;
 
-export interface Regel { tekst: string; aantal: number; eenheid: Eenheid; prijs: number; btw: Btw; /** uur:<id> of rit:<id> waar deze regel uit komt */ bron?: string[] }
+export interface Regel { tekst: string; aantal: number; eenheid: Eenheid; prijs: number; btw: Btw; /** Een afgesproken prijs met btw, zoals bij een consument. `prijs` is dan dezelfde prijs zonder btw, op hele centen afgerond. */ met?: number; /** uur:<id> of rit:<id> waar deze regel uit komt */ bron?: string[] }
 export interface Bedrijf {
   naam: string; straat: string; postcode: string; plaats: string; land: string; kvk: string; btw: string; iban: string; tenaamstelling: string; mail: string; telefoon: string; site: string;
   /** Kleineondernemersregeling: geen btw op de factuur. */ kor: boolean;
@@ -23,19 +23,37 @@ export interface Aan { naam: string; tav: string; straat: string; postcode: stri
 export interface KlantKeuzes { tav: string; straat: string; postcode: string; plaats: string; land: string; mail: string; dagen: number | null; btwSoort: Btw | null; taal: "nl" | "en"; ritten: boolean; kenmerk: string }
 /** Alles wat een pdf of e-factuur nodig heeft. */
 export interface Stuk {
-  soort: "factuur" | "credit" | "offerte"; nummer: string | null; datum: string; vervalt: string; van: string | null; tot: string | null; kenmerk: string; tekst: string; taal: "nl" | "en";
+  soort: "factuur" | "credit" | "offerte" | "bestelling"; nummer: string | null; datum: string; vervalt: string; van: string | null; tot: string | null; kenmerk: string; tekst: string; taal: "nl" | "en";
   regels: Regel[]; bedrijf: Bedrijf; aan: Aan; creditVan: { nummer: string; datum: string } | null; definitief: number | null;
 }
 
 /** Halve centen altijd van nul af, zodat een correctie precies het spiegelbeeld is. */
 const rond = (n: number) => Math.sign(n) * Math.round(Math.abs(n) + 1e-9);
 export const regelBedrag = (r: Pick<Regel, "aantal" | "prijs">) => rond((r.aantal * r.prijs) / HEEL);
+/** Uit een bedrag met btw. */
+export const zonderBtw = (incl: number, soort: Btw) => rond((incl * 100) / (100 + BTW[soort].pct));
+/** Laat `prijs` bij een afgesproken prijs met btw altijd meelopen met het tarief. */
+export const metPrijs = (r: Regel): Regel => (r.met === undefined ? r : { ...r, prijs: zonderBtw(r.met, r.btw) });
+/** De prijs zonder btw van één stuk, in centen. Bij een prijs met btw komt dat meestal niet op een hele cent uit. */
+export const stukprijs = (r: Pick<Regel, "prijs" | "met" | "btw">, kor = false) => (r.met === undefined ? r.prijs : kor ? r.met : (r.met * 100) / (100 + BTW[r.btw].pct));
+/** Per regel het bedrag zonder btw. Bij prijzen met btw verdelen we de afronding zo dat je klant precies het afgesproken bedrag betaalt. */
+export function regelBedragen(regels: Regel[], kor = false): number[] {
+  const tot = new Map<Btw, number>();
+  return regels.map((r) => {
+    if (r.met === undefined) return regelBedrag(r);
+    const incl = regelBedrag({ aantal: r.aantal, prijs: r.met }); if (kor) return incl;
+    const eerder = tot.get(r.btw) ?? 0; tot.set(r.btw, eerder + incl); return zonderBtw(eerder + incl, r.btw) - zonderBtw(eerder, r.btw);
+  });
+}
 export interface Totaal { excl: number; btw: number; incl: number; per: { soort: Btw; pct: number; grondslag: number; btw: number }[] }
 /** Btw per tarief over het totaal van dat tarief, zoals een e-factuur het voorschrijft. */
 export function telOp(regels: Regel[], kor = false): Totaal {
+  const bedragen = regelBedragen(regels, kor);
   const per = BTW_SOORTEN.map((soort) => {
-    const mee = regels.filter((r) => (kor ? "vrij" : r.btw) === soort), grondslag = mee.reduce((n, r) => n + regelBedrag(r), 0);
-    return { soort, aantal: mee.length, pct: BTW[soort].pct, grondslag, btw: rond((grondslag * BTW[soort].pct) / 100) };
+    const mee = regels.map((r, i) => ({ r, excl: bedragen[i] })).filter(({ r }) => (kor ? "vrij" : r.btw) === soort), los = mee.filter(({ r }) => r.met === undefined).reduce((n, x) => n + x.excl, 0);
+    // Wat met btw is afgesproken: de btw is wat er overblijft, zodat het totaal niet verandert.
+    const samen = mee.filter(({ r }) => r.met !== undefined), rest = samen.reduce((n, { r, excl }) => n + regelBedrag({ aantal: r.aantal, prijs: r.met! }) - excl, 0);
+    return { soort, aantal: mee.length, pct: BTW[soort].pct, grondslag: mee.reduce((n, x) => n + x.excl, 0), btw: rond((los * BTW[soort].pct) / 100) + rest };
   }).filter((p) => p.aantal).map(({ aantal: _, ...p }) => p);
   const excl = per.reduce((n, p) => n + p.grondslag, 0), btw = per.reduce((n, p) => n + p.btw, 0);
   return { excl, btw, incl: excl + btw, per };

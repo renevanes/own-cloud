@@ -1,0 +1,3 @@
+Klanten kunnen via je website bestellen of een offerte aanvragen. Je maakt het formulier bij Werk, Facturen, Bestellingen, en zet alleen de link op je website.
+Wat er binnenkomt staat meteen in Eigen Cloud. Met één tik staat je klant bij je klanten en maak je de factuur of offerte. Je klant volgt het op een eigen pagina; er gaat geen mail uit.
+Op een factuur of offerte kun je nu ook een prijs met btw invullen.
