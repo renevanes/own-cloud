@@ -19,7 +19,7 @@ type Bericht = { vraag: true } | { klaar: Gelezen } | { fout: string };
 /** `ruimte`: vóór elk bestand. Gooit die een fout, dan stopt de draad meteen. */
 export function testApart(werk: Werk, ruimte: () => Promise<void>): Promise<Gelezen> {
   return new Promise((goed, mis) => {
-    const w = new Worker(new URL(import.meta.url), { workerData: { merk: MERK, werk }, resourceLimits: { maxOldGenerationSizeMb: 768 } });
+    const w = new Worker(new URL(import.meta.url), { workerData: { merk: MERK, werk }, resourceLimits: { maxOldGenerationSizeMb: 512 } });
     let uitslag: (() => void) | null = null;
     w.on("message", (b: Bericht) => {
       if ("vraag" in b) return void ruimte().then(() => w.postMessage("door"), (e: Error) => { uitslag = () => mis(e); void w.terminate(); });
