@@ -7,7 +7,7 @@ import { melding } from "./melding.js";
 
 /** Hoe elk thema en elke skin heet; dezelfde namen als in src/thema.ts. */
 export const NAMEN = { standaard: "Standaard", zee: "Zee", bos: "Bos", zand: "Zand", bes: "Bes", lavendel: "Lavendel", inkt: "Inkt", boek: "Boek", contrast: "Hoog contrast" };
-export const SKINNAMEN = { strak: "Strak", vlak: "Vlak", glas: "Glas", relief: "Reliëf", strip: "Strip", klassiek: "Klassiek" };
+export const SKINNAMEN = { mozaiek: "Mozaïek", strak: "Strak", vlak: "Vlak", glas: "Glas", relief: "Reliëf", strip: "Strip", klassiek: "Klassiek" };
 const KLEUREN = [["#0c6b4e", "Groen"], ["#0b7285", "Petrol"], ["#1f5fbf", "Blauw"], ["#6741d9", "Paars"], ["#b02a6b", "Roze"], ["#c0342a", "Rood"], ["#b45309", "Oranje"], ["#37424a", "Grijs"]];
 const ZOALS = "Vanzelf passend", TINT = [ZOALS, "Neutraal grijs", "Zacht, in je eigen kleur", "Vol, in je eigen kleur"], HOEK = [ZOALS, "Recht", "Gewoon", "Rond"], LETTER = [ZOALS, "Geist (standaard)", "Atkinson, extra leesbaar", "Source Serif, met schreef", "Van dit apparaat"];
 const LICHT = [["auto", "Automatisch"], ["licht", "Licht"], ["donker", "Donker"]];

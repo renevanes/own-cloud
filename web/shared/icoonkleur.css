@@ -1,0 +1,24 @@
+/**
+ * De kleur van een icoon op een tegel hoort bij het onderwerp: mail is altijd blauw, agenda altijd rood. Zo vind je iets terug zonder te lezen. De kleur
+ * komt van het icoon zelf (`icoon()` zet er `i-<naam>` op), dus een nieuw scherm hoeft niets te doen. `--ik` is de plek op de kleurencirkel, `--ic` hoe
+ * sterk; de helderheid ligt vast, zodat wit erop altijd genoeg afsteekt (test/icoonkleur.test.ts). Een nieuw icoon zet je in één van de rijen hieronder.
+ */
+.tegel { --ik: 165; --ic: .115; --il: .53; }
+.tegel:has(> :is(.i-mail, .i-inbox, .i-verzonden, .i-antwoord, .i-allen, .i-doorsturen, .i-ongelezen, .i-wolk, .i-wereld, .i-link, .i-extern, .i-offline, .i-ophalen, .i-download, .i-upload)) { --ik: 259; --ic: .19; }
+.tegel:has(> :is(.i-agenda, .i-klok, .i-wekker, .i-verboden, .i-spam, .i-prullenbak, .i-mis, .i-fout, .i-stop)) { --ik: 24; --ic: .19; }
+.tegel:has(> :is(.i-map, .i-map-erbij, .i-map-in, .i-bestand, .i-archief, .i-pakket, .i-opslag, .i-zon, .i-ster, .i-let-op, .i-bel)) { --ik: 66; --ic: .145; --il: .62; }
+.tegel:has(> :is(.i-notitie, .i-schrijf, .i-opmaak, .i-boek, .i-bladwijzer, .i-nieuws, .i-voorlezen)) { --ik: 48; --ic: .15; --il: .58; }
+.tegel:has(> :is(.i-foto, .i-camera, .i-film, .i-geluid, .i-muzieklijst, .i-palet, .i-radio)) { --ik: 335; --ic: .18; }
+.tegel:has(> :is(.i-assistent, .i-samenvatten, .i-weergave, .i-overzicht, .i-herhaal, .i-microfoon, .i-stekker, .i-tegels, .i-kolommen)) { --ik: 292; --ic: .2; }
+.tegel:has(> :is(.i-contacten, .i-persoon, .i-personen, .i-persoon-erbij, .i-delen, .i-kaart, .i-plek, .i-telefoon, .i-computer)) { --ik: 222; --ic: .11; --il: .56; }
+.tegel:has(> :is(.i-huis, .i-koop, .i-hulp, .i-vraag, .i-bericht, .i-gesprek)) { --ik: 5; --ic: .18; }
+.tegel:has(> :is(.i-bedrijf, .i-server, .i-tabel, .i-bord, .i-verhuis, .i-wissel, .i-regels, .i-recht)) { --ik: 275; --ic: .16; }
+.tegel:has(> :is(.i-slot, .i-sleutel, .i-beveiligd, .i-vingerafdruk, .i-inloggen, .i-uit, .i-oog, .i-instellingen, .i-info, .i-logboek, .i-toetsen, .i-maan, .i-aanuit, .i-puntjes, .i-los)) { --ik: 220; --ic: .025; }
+.tegel:not(.map, .grijs, .tint, .beeld, .album) { background: oklch(var(--il) var(--ic) var(--ik)); color: #fff; }
+
+/* Het icoon voor een regel die je openklapt (kopiconen.js). */
+.kop-ic { width: 32px; height: 32px; margin-right: 12px; border-radius: var(--hoek-knop, 10px); }
+.kop-ic .ic { width: 18px; height: 18px; }
+.regel .kop-ic { display: none; } /* binnen een blok staan de regels al bij elkaar */
+/* Hoog contrast en Inkt houden één kleur. */
+:root:is([data-kleuren=een]) .tegel:not(.map, .grijs, .tint, .beeld, .album) { background: var(--accent); color: var(--accent-ink); }

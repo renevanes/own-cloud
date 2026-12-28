@@ -1,0 +1,47 @@
+/**
+ * De skin Mozaïek: ronde vlakken zonder lijnen op een zachte ondergrond, en onderin een donkere balk die los staat. De waarden van de skin staan net als
+ * bij de andere bovenaan; daaronder wat hij anders indeelt. Regels die bij elkaar horen vormen samen één vlak: een lijst, de dagen in Mail en de regels
+ * die je openklapt. Dat gaat op de vorm van de pagina, dus een nieuw scherm krijgt het vanzelf.
+ */
+[data-skin=mozaiek] body, [data-voorbeeld=mozaiek] {
+  --behang: light-dark(color-mix(in srgb, var(--vol-bg), var(--vol-line) 55%), var(--vol-bg)); --blad: none; --kaart: var(--vol-panel); --kaart-rand: 0; --kaart-schaduw: none; --venster-schaduw: var(--shadow-l);
+  --knop-rand: 0; --knop-schaduw: none; --veld: var(--vol-panel); --veld-rand: 1px solid transparent; --veld-schaduw: none; --vel: none; --vel-schaduw: none;
+  --kop-vlak: none; --kop-rand: 0; --balk-vlak: none; --balk-rand: 0; --bg: transparent; --line: color-mix(in srgb, var(--vol-line) 60%, transparent);
+  --moz: 24px;
+}
+[data-skin=mozaiek] :is(dialog, .tab dialog) :is(input, select, textarea) { background-color: var(--vol-sunk); }
+
+/* ───────── Vlakken in plaats van lijnen ───────── */
+[data-skin=mozaiek] .file-list:has(> li):not([data-aanzicht=tegels], .kaal) { padding: 5px 8px; border-radius: var(--moz); background: var(--vol-panel); }
+[data-skin=mozaiek] .file-list:not([data-aanzicht=details]) > li { border-bottom: 0; }
+[data-skin=mozaiek] .file-row, [data-skin=mozaiek] .meer-row { border-radius: 18px; }
+[data-skin=mozaiek] details.fold { border: 0; background: var(--vol-panel); padding-inline: 12px 8px; }
+[data-skin=mozaiek] details.fold details.fold { padding-inline: 0; }
+[data-skin=mozaiek] :not(details.fold) + details.fold, [data-skin=mozaiek] details.fold:first-child { border-radius: var(--moz) var(--moz) 0 0; padding-top: 5px; }
+[data-skin=mozaiek] details.fold:not(:has(+ details.fold)) { border-radius: 0 0 var(--moz) var(--moz); padding-bottom: 5px; }
+[data-skin=mozaiek] :not(details.fold) + details.fold:not(:has(+ details.fold)), [data-skin=mozaiek] details.fold:only-of-type { border-radius: var(--moz); }
+[data-skin=mozaiek] details.fold > summary { min-height: 50px; }
+[data-skin=mozaiek] details.fold + :not(details.fold) { margin-top: 14px; }
+
+/* Mail: elke dag een eigen vlak. */
+[data-skin=mozaiek] .messages li { background: var(--vol-panel); border-radius: 0; padding-inline: 14px; }
+[data-skin=mozaiek] .messages li:is(:first-child, [data-kop]) { border-radius: var(--moz) var(--moz) 0 0; padding-top: 14px; }
+[data-skin=mozaiek] .messages li:is(:last-child, :has(+ li[data-kop])) { border-radius: 0 0 var(--moz) var(--moz); padding-bottom: 14px; }
+[data-skin=mozaiek] .messages li:is(:first-child, [data-kop]):is(:last-child, :has(+ li[data-kop])) { border-radius: var(--moz); }
+[data-skin=mozaiek] .messages li.active { background: var(--accent-soft); }
+[data-skin=mozaiek] :is(.ava, .contact-foto) { border-radius: 36%; }
+
+@media (max-width: 900px) {
+  /* Een grote titel met ronde knoppen ernaast. */
+  [data-skin=mozaiek] .bovenbalk { padding: calc(6px + env(safe-area-inset-top)) 12px 6px 20px; gap: 6px; }
+  [data-skin=mozaiek] #schermTitel:not(.lang) { font-size: 27px; font-weight: 680; letter-spacing: -.035em; line-height: 1.2; }
+  [data-skin=mozaiek] :is(.bovenbalk .zoek-knop, #kopTerug) { width: 42px; min-height: 42px; height: 42px; margin: 0; padding: 0; border-radius: 50%; background: var(--vol-panel); color: var(--inkt); }
+  [data-skin=mozaiek] #kopTerug { margin: 0 4px 0 -8px; }
+  [data-skin=mozaiek] .bel-knop .bel-aantal { top: -2px; right: -2px; }
+  /* De balk staat los onderin: iconen, en alleen bij waar je bent de naam erbij. */
+  [data-skin=mozaiek] #app > .topbar { margin: 4px 12px calc(10px + env(safe-area-inset-bottom)); padding: 6px; border-radius: 30px; background: light-dark(var(--inkt), var(--vol-sunk)); }
+  [data-skin=mozaiek] .topbar .tabs { gap: 0; justify-content: space-between; }
+  [data-skin=mozaiek] .topbar .tabs button { flex: 0 1 46px; flex-direction: row; min-width: 0; min-height: 46px; padding: 0; border-radius: 23px; background: none; color: light-dark(color-mix(in srgb, var(--vol-panel) 74%, transparent), var(--muted)); font-size: 0; gap: 0; }
+  [data-skin=mozaiek] .topbar .tabs button.active { flex: 0 1 auto; gap: 7px; padding: 0 15px 0 12px; background: var(--vol-panel); color: var(--inkt); font-size: 14px; }
+  [data-skin=mozaiek] .topbar .tabs button.active .ic { width: 22px; height: 22px; padding: 0; background: none; border-radius: 0; color: var(--accent); }
+}
