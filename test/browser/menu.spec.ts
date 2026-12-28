@@ -30,7 +30,7 @@ test("de eigenaar: Instellingen is kort, en Mijn cloud staat een laag dieper met
   await expect(page.locator("#schermTitel")).toHaveText("Gebruikers");
   for (const titel of ["Mensen", "Mijn cloud", "Instellingen"]) { await page.locator("#kopTerug").click(); await expect(page.locator("#schermTitel")).toHaveText(titel); }
   // Rechtstreeks via een oude link: terug gaat naar de lijst waar het scherm bij hoort.
-  await page.goto("/#instellingen/soevereiniteit"); await page.reload(); await expect(page.locator("#kopTerug")).toHaveAttribute("href", "#instellingen/plekken");
+  await page.goto("/#instellingen/beoordeling"); await page.reload(); await expect(page.locator("#kopTerug")).toHaveAttribute("href", "#instellingen/plekken");
 });
 
 test("een gezinslid ziet niets van het beheer, ook niet via een oude link", async ({ page, browser }) => {

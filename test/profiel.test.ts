@@ -136,7 +136,7 @@ test("wie het verdwenen profiel Behoudend koos, houdt dezelfde voorkeuren", asyn
   const { voorkeur } = await import("../src/cluster/profiel.js");
   const oud = { uitval: 2, eigendom: 1, prijs: 1, rust: 2, backup: 1, opslag: 1, max: 30, zelf: true };
   const v = voorkeur({ getSetting: () => JSON.stringify({ profiel: "behoudend", ...oud }) } as never);
-  assert.deepEqual(v, { profiel: "gewoon", ...oud, kopie: 2, kracht: 0, ruimte: 0, kleiner: 0 });
+  assert.deepEqual(v, { profiel: "gewoon", ...oud, kopie: 2, kracht: 0, ruimte: 0, kleiner: 0, eisen: {} });
 });
 
 test("gevolgen in het Engels, ook de korte", () => {
@@ -169,6 +169,7 @@ test("vanzelf: eerst aankondigen, een dag wachten, tegenhouden kan, en zonder au
     create: () => { throw new Error("niet echt"); }, fetchSizes: async (_f, r) => [{ size: "s", label: "", ramGb: 512, cpus: 1, monthly: r === "a" ? prijs : 20 }] } }));
   const db = new Database(":memory:"), vergeetPrijzen = () => db.exec("UPDATE prijslijsten SET nagekeken = 1");
   db.exec((await import("../src/migraties/202612271633-prijzen.js")).default.sql);
+  db.exec((await import("../src/migraties/202612281314-aanbiederoordeel.js")).default.sql);
   db.exec("CREATE TABLE cluster_jobs (id TEXT, type TEXT, params TEXT, state TEXT, status TEXT, after TEXT, error TEXT, attempts INTEGER DEFAULT 0, created INTEGER, updated INTEGER)");
   const inst = new Map<string, string>(), events: string[] = [];
   const nodes = [{ id: "n1", kind: "data", provider: "proef", region: "b", size: "s", country: "DE", server_id: "1", status: "ready", monthly_cost: 20 }];

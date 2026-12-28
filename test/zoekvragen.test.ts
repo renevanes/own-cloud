@@ -33,7 +33,7 @@ const NL: [string, string][] = [
   ["app wachtwoord", "telefoon|beveiliging|sleutels"], ["logo aanpassen", "huisstijl"], ["kleur veranderen", "thema|huisstijl"], ["thema kiezen", "thema"], ["andere stijl", "stijlen|thema"], ["ander lettertype", "thema"], ["skin", "stijlen|thema"],
   ["knoppen onderaan aanpassen", "indeling"], ["startscherm", "indeling"], ["widget", "telefoon|vandaag"], ["offline lezen", "offline"],
   ["alles downloaden", "gegevens"], ["account verwijderen", "account|gebruikers|vertrek"], ["overlijden", "nabestaanden"],
-  ["wie kan bij mijn gegevens", "versleuteling|toegang|zekerheid|soevereiniteit|delen"], ["waar staan mijn gegevens", "zekerheid|nodes"],
+  ["wie kan bij mijn gegevens", "versleuteling|toegang|zekerheid|beoordeling|delen"], ["waar staan mijn gegevens", "zekerheid|nodes"],
   ["versleuteling", "versleuteling"], ["herstelsleutel", "nodes|telefoon|zekerheid|onderhoud"], ["storing", "bewaking|zekerheid"],
   ["trage cloud", "bewaking"], ["webhook", "seintjes"], ["api", "sleutels"], ["document scannen", "bestanden"],
   ["pdf samenvoegen", "pdf|bestanden|uitbreidingen"], ["herinnering", "taken|agenda|agendagedrag|meldingen"], ["boodschappenlijst", "taken|notities"],

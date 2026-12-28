@@ -1,12 +1,14 @@
 # Soevereiniteit van aanbieders
 
-De app (Instellingen, *Soevereiniteit*) en de beheerconsole laten per aanbieder zien wie er macht heeft over je gegevens. Alles
-staat in één bestand: `web/shared/soevereiniteit.js`. De cloud, de console en de Android-app laden datzelfde bestand.
+De app (Instellingen, *Beoordeling*) en de beheerconsole laten per aanbieder zien wie er macht heeft over je gegevens. Alles
+staat in één bestand: `web/shared/soevereiniteit.js`. De cloud, de console en de Android-app laden datzelfde bestand. Soevereiniteit is één van de criteria waarop aanbieders beoordeeld worden; hoe de rest werkt staat in
+AANBIEDERS-TOETSEN.md.
 
 ## Feiten en oordeel zijn gescheiden
 
 - **Een feit** heeft een tekst, een peildatum en een bron. `zelf: true` betekent dat de aanbieder het zelf zegt. `via`
-  betekent dat we het in een overzicht van een ander lazen. Weten we iets niet, dan staat dat er.
+  betekent dat we het in een overzicht van een ander lazen. Weten we iets niet, dan staat dat er. Een keurmerk heeft ook een `stand`
+  (ja, deels of nee): die telt mee voor het criterium beveiliging.
 - **Het oordeel** vult niemand in. `klasse()` rekent het uit:
 
 | Oordeel | Regel |
@@ -31,8 +33,8 @@ in het kader van de Europese Commissie.
 
 ## Bijwerken
 
-1. Loop de bronnen na, pas tekst en `datum` aan en zet `NAGEKEKEN` op vandaag. Doe dit minstens elk half jaar, en als een
-   aanbieder van eigenaar verandert.
+1. Loop de bronnen na, pas tekst en `datum` aan en zet `NAGEKEKEN` op vandaag. Dit hoort bij de vaste rondes in
+   AANBIEDERS-TOETSEN.md.
 2. Een nieuwe aanbieder krijgt een blok met de id van zijn adapter. `test/soevereiniteit.test.ts` faalt zolang dat ontbreekt,
    of als hij een datacenter heeft in een land dat niet in het blok staat.
 3. `AFHANKELIJK` is de lijst van wat elke Eigen Cloud nodig heeft, welke aanbieder je ook kiest. Komt er zo'n dienst bij of

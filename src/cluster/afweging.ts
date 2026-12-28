@@ -17,11 +17,13 @@
  *   kopie      hoeveel back-ups buiten je servers je cloud bijhoudt (kiesOpslag). Er komt er nooit vanzelf een bij of af; wat je eerder
  *              loskoppelde doet weer mee als je er meer wilt (kiesWeer).
  *   opslag     hoe snel bestanden die je niet gebruikt goedkoper bewaard worden (lagen.ts); heeft geen invloed op de plek.
+ *   eisen      hoe zwaar de andere criteria voor aanbieders tellen, zoals beveiliging en privacy (toets/eisen.ts). Hier komt daar alleen de
+ *              uitkomst van binnen: `mist` (hard: mist een harde eis) en `achter` (hoeveel trappen slechter, WAARDE maakt er euro's van).
  */
 import { UITGESLOTEN } from "./aanbiederkeuze.js";
 import { euro, r2 } from "./costs.js";
 
-export interface Voorkeur { profiel: string; uitval: number; kopie: number; eigendom: number; prijs: number; rust: number; backup: number; opslag: number; kracht: number; ruimte: number; kleiner: number; max: number | null; zelf: boolean }
+export interface Voorkeur { profiel: string; uitval: number; kopie: number; eigendom: number; prijs: number; rust: number; backup: number; opslag: number; kracht: number; ruimte: number; kleiner: number; max: number | null; zelf: boolean; /** Alleen wat anders is dan het profiel. */ eisen?: Record<string, number> }
 export type Trede = "uitval" | "kopie" | "eigendom" | "prijs" | "rust" | "backup" | "opslag" | "kracht" | "ruimte" | "kleiner";
 
 export const TREDEN: { id: Trede; naam: string; opties: string[] }[] = [
@@ -67,7 +69,7 @@ export const RUSTDAGEN = [7, 30, 90];
 
 export type Soort = "data" | "witness";
 /** Een plek waar een server kan komen. Alleen met een bekende prijs. */
-export interface Kandidaat { kind: Soort; provider: string; naam: string; region: string; stad: string; country: string; size: string; bedrag: number; oordeel: string; cpus?: number; ram?: number; schijf?: number; /** Minder geheugen dan de server van nu; alleen bij de keuze `kleiner`. */ minder?: boolean }
+export interface Kandidaat { kind: Soort; provider: string; naam: string; region: string; stad: string; country: string; size: string; bedrag: number; oordeel: string; cpus?: number; ram?: number; schijf?: number; /** Minder geheugen dan de server van nu; alleen bij de keuze `kleiner`. */ minder?: boolean; mist?: boolean; achter?: number }
 /** Een server die er al staat. `vast`: je cloud kan hem niet weghalen (geen sleutel, of met de hand gemaakt). */
 export interface Staat extends Omit<Kandidaat, "bedrag"> { nodeId: string; bedrag: number | null; vast: boolean }
 
@@ -91,7 +93,7 @@ export interface Plan {
   vanzelf: string | null;
 }
 
-type Plek = PlanServer & { oordeel: string; vast: boolean };
+type Plek = PlanServer & { oordeel: string; vast: boolean; achter?: number };
 const plekken = (s: Plek[]) => new Set(s.map((x) => x.stad || x.nodeId || x.region)).size;
 const bedrijven = (s: Plek[]) => new Set(s.map((x) => x.provider)).size;
 
@@ -153,15 +155,15 @@ function krimpt(erbij: Plek[], weg: { kind: Soort; ram?: number }[]) {
 
 export function weeg(v: Voorkeur, kandidaten: Kandidaat[], staat: Staat[], opslag: number, back: { los: Opslagplek[]; weer?: Opslagplek[]; opslagNu: number } = { los: [], opslagNu: opslag }): Plan | null {
   const { los, weer = [] } = back;
-  const mag = (o: string) => MAG[v.eigendom].includes(o), w = WAARDE[v.prijs];
+  const mag = (x: { oordeel: string; mist?: boolean }) => !x.mist && MAG[v.eigendom].includes(x.oordeel), w = WAARDE[v.prijs];
   // Per bedrijf en stad is de goedkoopste genoeg: de rest kan nooit winnen, en zo blijft het rekenen kort.
   const beste = new Map<string, Kandidaat>();
   for (const k of kandidaten) {
     const id = `${k.kind}/${k.provider}/${k.stad}`, b = beste.get(id);
-    if (mag(k.oordeel) && groot(v, k, false) && (v.kleiner || !k.minder) && (!b || k.bedrag < b.bedrag)) beste.set(id, k);
+    if (mag(k) && groot(v, k, false) && (v.kleiner || !k.minder) && (!b || k.bedrag < b.bedrag)) beste.set(id, k);
   }
   const lijst = (kind: Soort): Plek[] => [
-    ...staat.filter((s) => s.kind === kind && (s.vast || (mag(s.oordeel) && groot(v, s, true)))),
+    ...staat.filter((s) => s.kind === kind && (s.vast || (mag(s) && groot(v, s, true)))),
     ...[...beste.values()].filter((k) => k.kind === kind).map((k) => ({ ...k, nodeId: null, vast: false })),
   ];
   const data = lijst("data"), getuigen = lijst("witness");
@@ -173,7 +175,7 @@ export function weeg(v: Voorkeur, kandidaten: Kandidaat[], staat: Staat[], opsla
     return som(s) + DREMPEL[v.rust] * s.filter((x) => !x.nodeId).length
       + 1000 * vast.filter((x) => !s.some((y) => y.nodeId === x.nodeId)).length
       - w.bedrijf * (bedrijven(s) - 1) - w.land * (new Set(s.map((x) => x.country)).size - 1)
-      + w.oordeel * s.reduce((a, x) => a + TRAP[x.oordeel], 0) + (d.some((x) => x.country === "NL") ? 0 : w.dichtbij);
+      + w.oordeel * s.reduce((a, x) => a + TRAP[x.oordeel] + (x.achter ?? 0), 0) + (d.some((x) => x.country === "NL") ? 0 : w.dichtbij);
   };
   function zoek(niveau: number, max: number | null): Plek[] | null {
     let best: Plek[] | null = null, laagst = Infinity;
@@ -201,7 +203,7 @@ export function weeg(v: Voorkeur, kandidaten: Kandidaat[], staat: Staat[], opsla
   const erbij = straks.filter((s) => !s.nodeId), weg = staat.filter((s) => !blijft.has(s.nodeId));
   const bedrag = r2(som(straks) + opslag), nu = r2(som(staat) + back.opslagNu);
   const gehaald = trede(straks) >= v.uitval, onbekend = staat.some((s) => s.bedrag === null);
-  const verkeerd = staat.filter((s) => !mag(s.oordeel)), klein = staat.filter((s) => !groot(v, s, true));
+  const verkeerd = staat.filter((s) => !mag(s)), klein = staat.filter((s) => !groot(v, s, true));
 
   const waarom: string[] = [], letOp: string[] = [];
   const nivNu = trede(staat), nivStraks = trede(straks);

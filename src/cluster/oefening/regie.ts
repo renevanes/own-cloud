@@ -15,7 +15,7 @@
  * Een update wacht niet op een oefening: die gaat op eigen servers gewoon door. Andersom begint er geen oefening zolang er een update loopt.
  */
 import crypto from "node:crypto";
-import { leesKeuzes, toegestaan } from "../aanbiederkeuze.js";
+import { toegestaan } from "../aanbiederkeuze.js";
 import { plekkenAan } from "../aanbiedereigen.js";
 import { getAdapter } from "../adapters.js";
 import { SOORT, perPlek, toen, volgendeOefening } from "../backupdoelen.js";
@@ -32,6 +32,7 @@ import type { ClusterService } from "../service.js";
 import { kenmerk, makeStore, type ObjectStore } from "../stores.js";
 import { heeftInhoud } from "../testuitslag.js";
 import { pakUit, VAK, verpak, type Lid, type Melding, type Oefening } from "./soort.js";
+import { magNieuw } from "../toets/eisen.js";
 
 const INST = "oefening", GRENS = "oefening_grens", LATER = "oefening_later", OOIT = "oefening_ooit";
 const MIN = 60_000, UUR = 60 * MIN, DAG = 24 * UUR;
@@ -79,7 +80,7 @@ function kiesBron(svc: ClusterService): ObjectStore | null {
 /** Waar de servers komen: het liefst bij een andere aanbieder dan je hoofdserver, en daarbinnen de goedkoopste waar alles op past. */
 async function kiesPlek(svc: ClusterService): Promise<{ plek: Placement; uurprijs: number | null } | null> {
   const hier = svc.nodes("status = 'ready'").find((n) => n.id === svc.self.id)?.provider, er = svc.nodes("status = 'ready' AND kind = 'data'").filter((n) => n.region && n.size).map((n): Placement => ({ provider: n.provider, region: n.region!, size: n.size!, country: n.country ?? undefined }));
-  const plekken = plekkenAan(toegestaan(leesKeuzes(svc), [...svc.policy().placement, ...er])).filter((p) => (!p.kind || p.kind === "data") && svc.cfg.providers[p.provider]);
+  const plekken = plekkenAan(toegestaan(magNieuw(svc), [...svc.policy().placement, ...er])).filter((p) => (!p.kind || p.kind === "data") && svc.cfg.providers[p.provider]);
   // Op je server staan grote oude bestanden soms niet meer; hier komt alles terug.
   const nodig = schijfNu(Math.max(0, ...(svc.verdeling?.opslag ?? []).map((o) => Object.values(o.bytes).reduce((a, b) => a + b, 0) - svc.verdeling!.server.bytes)));
   const uit = (await Promise.all(plekken.map(async (p) => {

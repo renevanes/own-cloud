@@ -153,7 +153,7 @@ export const MENU = {
     { sec: "profiel", naam: "Profiel", sub: "Zuinig, snel of extra veilig", icoon: "weergave" },
     { sec: "prijzen", naam: "Prijzen", sub: "Wat alles kost bij je aanbieders", icoon: "euro" },
     { sec: "opslagsoorten", naam: "Soorten opslag", sub: "Snel, goedkoop of archief, met prijzen", icoon: "archief" },
-    { sec: "soevereiniteit", naam: "Soevereiniteit", sub: "Wie macht heeft over je cloud", icoon: "wereld" },
+    { sec: "beoordeling", naam: "Beoordeling", sub: "Hoe goed aanbieders zijn, en wat jij eist", icoon: "wereld" },
   ] },
   onderhoud: { naam: "Onderhoud en back-ups", onder: "mijncloud", als: ["eigenaar"], regels: [
     { sec: "bewaking", naam: "Bewaking", sub: "Drukte, onderbrekingen en onderhoud", icoon: "gezond" },

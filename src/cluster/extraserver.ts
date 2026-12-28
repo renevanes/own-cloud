@@ -10,12 +10,13 @@
  *  - Hooguit eens per week (`extraElke`: ook een maand of drie dagen): elke nieuwe server vraagt een eigen certificaat, en daarvan geeft Let's Encrypt er vijf per week voor dezelfde naam.
  */
 import { maakAgent, request } from "../verkeer.js";
-import { leesKeuzes, toegestaan } from "./aanbiederkeuze.js";
+import { toegestaan } from "./aanbiederkeuze.js";
 import { plekkenAan } from "./aanbiedereigen.js";
 import { lastSeq } from "./changelog.js";
 import type { Placement } from "./config.js";
 import { place } from "./places.js";
 import type { ClusterService, NodeRow } from "./service.js";
+import { magNieuw } from "./toets/eisen.js";
 
 export type ExtraKeuze = "" | "zelfde" | "ander";
 export const EXTRA_KEUZES: ExtraKeuze[] = ["", "zelfde", "ander"];
@@ -31,7 +32,7 @@ export function plekVoor(svc: ClusterService, keuze: ExtraKeuze, hoofd: NodeRow 
   const heeft = (id: string) => id !== "manual" && !!svc.cfg.providers[id];
   if (keuze === "zelfde") return heeft(hoofd.provider) && hoofd.region && hoofd.size ? { provider: hoofd.provider, region: hoofd.region, size: hoofd.size, country: hoofd.country ?? undefined } as Placement : null;
   const bezet = new Set(svc.nodes("status = 'ready' AND kind = 'data'").map((n) => n.provider));
-  return plekkenAan(toegestaan(leesKeuzes(svc), svc.policy().placement)).filter((p) => (!p.kind || p.kind === "data") && p.provider !== hoofd.provider && heeft(p.provider))
+  return plekkenAan(toegestaan(magNieuw(svc), svc.policy().placement)).filter((p) => (!p.kind || p.kind === "data") && p.provider !== hoofd.provider && heeft(p.provider))
     .sort((a, b) => Number(bezet.has(a.provider)) - Number(bezet.has(b.provider)))[0] ?? null;
 }
 

@@ -184,6 +184,8 @@ en `kern/OVERSTAPPEN.md`.
   Eigen Cloud een certificaat heeft of aan een norm "voldoet", en zet open zwakke plekken nooit in deze openbare repository.
 - **Rollende updates.** Servers met verschillende versies draaien tegelijk: nieuwe instellingen moeten oude servers
   kunnen negeren, nieuwe tabellen volgen de migratieregels (RELEASE-1.17.md).
+- **Aanbieders beoordelen** (`src/cluster/toets`): criteria en feiten staan in gewone lijsten, elk feit met datum en bron; een score volgt uit een vaste regel en vult niemand in. Een criterium of voorval
+  erbij: AANBIEDERS-TOETSEN.md.
 - **Externe API's** (aanbieders, Mollie, deSEC, …): volg de officiële documentatie en test tegen een nagebootste API
   in `test/helpers/`. Nooit tegen echte accounts in tests.
 - **Assistent** (`src/assistent`, `web/features/assistent.js`, `Assistent.java`, `motor/`): alleen eigen modellen, nooit een AI-dienst van

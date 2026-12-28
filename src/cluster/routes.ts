@@ -24,6 +24,7 @@ import { zelfLijst } from "./aanbiedereigen.js";
 import { profielRoutes } from "./profiel.js";
 import { soortenRoutes } from "./soortenroutes.js";
 import { prijzenRoutes } from "./prijzen.js";
+import { toetsRoutes } from "./toets/routes.js";
 
 let svc: ClusterService | null = null;
 export function setClusterService(s: ClusterService) {
@@ -63,6 +64,7 @@ export function clusterRoutes(app: FastifyInstance) {
   profielRoutes(app, () => svc);
   soortenRoutes(app, () => svc);
   prijzenRoutes(app, () => svc);
+  toetsRoutes(app, () => svc);
   eigenServerRoutes(app, () => svc);
 
   /** Status van déze node (wordt niet doorgestuurd naar de leider). */
@@ -129,7 +131,7 @@ export function clusterRoutes(app: FastifyInstance) {
       const kind = params.kind === "witness" ? "witness" : "data";
       if (!params.provider) {
         const p = choosePlacement(svc, kind);
-        if (!p) return reply.code(400).send({ error: "Geen plaatsingsopties in het beleid" });
+        if (!p) return reply.code(400).send({ error: "Bij geen van je aanbieders mag een server bij. Kijk bij Profiel, of kies zelf een plek." });
         Object.assign(params, { provider: p.provider, region: p.region, size: p.size, country: p.country, disk: p.disk });
       }
       if (!(params.region && params.size)) return reply.code(400).send({ error: "region en size zijn verplicht" });

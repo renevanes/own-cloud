@@ -150,6 +150,18 @@ export async function lijst(svc: ClusterService, id: string, regio: string, maxO
   return n && { at: nu, ...n };
 }
 
+/** Alle prijslijsten voor servers die je cloud van deze aanbieder heeft, zonder iets op te halen. */
+export const lijstenVan = (svc: ClusterService, id: string): Lijst[] => (svc.db ? alle(svc) : []).filter((r) => r.aanbieder === id && r.soort === "servers" && r.nagekeken).map(uit);
+/** Wat 100 GB gewone opslag hier per maand kost, op de goedkoopste plek. null = onbekend. */
+export function opslagPer100(svc: ClusterService | null, id: string): number | null {
+  const s = getAdapter(id)?.storage;
+  if (!s) return null;
+  if (s.priceStep) return r2(Math.ceil(100 / s.priceStep.gb) * s.priceStep.price);
+  const eigen = (svc?.db ? alle(svc) : []).filter((r) => r.aanbieder === id && r.soort === "opslag" && r.nagekeken).flatMap((r) => (JSON.parse(r.inhoud) as OpslagPrijzen).gewoon ?? []);
+  const per = eigen.length ? Math.min(...eigen) : s.pricePerGbMonth;
+  return per ? r2(per * 100) : null;
+}
+
 /** Een lijst van een aanbieder of plek die er niet meer is gaat weg, en de cloud rekent alleen nog met opslagprijzen die er nu staan. */
 function ruimOp(svc: ClusterService, van: Bron[], er: Rij[]) {
   const geldt = new Set(van.map((b) => `${b.id}/${b.regio}/${b.soort}`)), blijft = er.filter((r) => geldt.has(`${r.aanbieder}/${r.regio}/${r.soort}`));

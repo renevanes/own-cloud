@@ -15,7 +15,8 @@ export const MEER = {
       recht: { tekst: "Nederlands bedrijf. Geen vestiging buiten Nederland gevonden.", datum: "2026-12-27", bron: "https://european.cloud/cyso-cloud", via: "overzicht van european.cloud" },
       centra: { tekst: "Nederland. Je cloud gebruikt Amsterdam.", datum: "2026-12-27", bron: "https://european.cloud/cyso-cloud", via: "overzicht van european.cloud" },
     },
-    keuren: [geenSeal, { keur: "ISO 27001", tekst: "Ja. Ook NEN 7510, voor gegevens uit de zorg.", datum: "2026-12-27", bron: "https://european.cloud/cyso-cloud", via: "overzicht van european.cloud" }],
+    keuren: [geenSeal, { keur: "ISO 27001", stand: "ja", tekst: "Ja. Ook NEN 7510, voor gegevens uit de zorg.", datum: "2026-12-27", bron: "https://european.cloud/cyso-cloud", via: "overzicht van european.cloud" },
+      { keur: "SOC 2", stand: "ja", tekst: "Ja, type 2. Het rapport is alleen op aanvraag te lezen.", datum: "2026-10-16", bron: "https://c9group.dev/en/articles/cyso-cloud-european-cloud-review", via: "onderzoek van c9group" }],
   },
   leafcloud: {
     naam: "Leafcloud", bedrijf: { naam: "Leafcloud B.V.", land: "NL" }, eigenaar: { wie: "Oprichters en The Sharing Group", land: "NL", soort: "Oprichters", onzeker: true }, europa: ["NL"], buiten: [],
@@ -24,7 +25,8 @@ export const MEER = {
       recht: { tekst: "Nederlands bedrijf. Er is geen Amerikaans moederbedrijf en er zijn geen Amerikaanse investeerders.", datum: "2026-12-26", bron: "https://leaf.cloud/faq", zelf: true },
       centra: { tekst: "Amsterdam.", datum: "2026-12-26", bron: "https://leaf.cloud/faq", zelf: true },
     },
-    keuren: [geenSeal, { keur: "ISO 27001", tekst: "Ja.", datum: "2026-12-26", bron: "https://leaf.cloud/faq", zelf: true }],
+    keuren: [geenSeal, { keur: "ISO 27001", stand: "ja", tekst: "Ja.", datum: "2026-12-26", bron: "https://leaf.cloud/faq", zelf: true },
+      { keur: "SOC 2", stand: "ja", tekst: "Ja, type 2. Het rapport is alleen op aanvraag te lezen.", datum: "2024", bron: "https://www.leaf.cloud/compliance", zelf: true }],
   },
   ionos: {
     naam: "IONOS Cloud", bedrijf: { naam: "IONOS SE", land: "DE" }, eigenaar: { wie: "United Internet", land: "DE", soort: "Beursgenoteerd" }, europa: ["DE", "FR", "ES"], buiten: ["GB", "US", "CA", "MX"],
@@ -33,7 +35,9 @@ export const MEER = {
       recht: { tekst: "Duits bedrijf, ook actief in de VS, Canada, Mexico en het VK. Of een rechter daar iets kan eisen, hangt van de zaak af.", datum: "2025-12-31", bron: "https://report.united-internet.de/annual-report/2025/management-report/group-and-company-profile/business-model.html", zelf: true },
       centra: { tekst: "Duitsland, Frankrijk en Spanje. Ook in het VK en de VS.", datum: "2026-12-27", bron: "https://cloud.ionos.com/data-centers", zelf: true },
     },
-    keuren: [geenSeal],
+    keuren: [geenSeal,
+      { keur: "C5", stand: "deels", tekst: "Type 1: de opzet is gekeurd, nog niet of het in de praktijk ook zo gaat.", datum: "2026-05-28", bron: "https://c9group.dev/en/articles/ionos-european-cloud-review", via: "onderzoek van c9group" },
+      { keur: "ISO 27001", stand: "ja", tekst: "Ja, tot 13 september 2028.", datum: "2026-10-16", bron: "https://c9group.dev/en/articles/ionos-european-cloud-review", via: "onderzoek van c9group" }],
   },
   syseleven: {
     naam: "SysEleven (secunet)", bedrijf: { naam: "SysEleven GmbH", land: "DE" }, eigenaar: { wie: "Giesecke+Devrient, via secunet", land: "DE", soort: "Beursgenoteerd" }, europa: ["DE"], buiten: [],
@@ -42,7 +46,9 @@ export const MEER = {
       recht: { tekst: "Duits bedrijf. Geen vestiging buiten Duitsland gevonden.", datum: "2026-12-27", bron: "https://en.wikipedia.org/wiki/Secunet_Security_Networks", via: "Wikipedia" },
       centra: { tekst: "Duitsland: Hamburg en Düsseldorf.", datum: "2026-12-27", bron: "https://documentation.syseleven.de/en/discover/apis-and-regions/openstack/", zelf: true },
     },
-    keuren: [geenSeal],
+    keuren: [geenSeal,
+      { keur: "C5", stand: "ja", tekst: "Ja, voor alle clouddiensten.", datum: "2025", bron: "https://www.secunet.com/en/about-us/press/article/compliance-fuer-souveraene-cloud-dienste-syseleven-und-secunet-jetzt-mit-it-grundschutz-iso-27001-und-c5", zelf: true },
+      { keur: "ISO 27001", stand: "ja", tekst: "Ja.", datum: "2025", bron: "https://www.secunet.com/en/about-us/press/article/compliance-fuer-souveraene-cloud-dienste-syseleven-und-secunet-jetzt-mit-it-grundschutz-iso-27001-und-c5", zelf: true }],
   },
   infomaniak: {
     naam: "Infomaniak", bedrijf: { naam: "Infomaniak Network SA", land: "CH" }, eigenaar: { wie: "Stichting en medewerkers", land: "CH", soort: "Stichting" }, europa: ["CH"], buiten: [],
@@ -51,7 +57,9 @@ export const MEER = {
       recht: { tekst: "Zwitsers bedrijf. De EU erkent de Zwitserse privacywet als gelijkwaardig.", datum: "2026-05-13", bron: "https://news.infomaniak.com/en/infomaniak-foundation-sovereign-cloud/", zelf: true },
       centra: { tekst: "Alleen Zwitserland, in eigen datacenters.", datum: "2026-05-13", bron: "https://news.infomaniak.com/en/infomaniak-foundation-sovereign-cloud/", zelf: true },
     },
-    keuren: [geenSeal],
+    keuren: [geenSeal,
+      { keur: "C5", stand: "nee", tekst: "Nee, niet gevonden.", datum: "2026-10-16", bron: "https://c9group.dev/en/articles/infomaniak-european-cloud-review", via: "onderzoek van c9group" },
+      { keur: "ISO 27001", stand: "ja", tekst: "Ja, tot 29 maart 2027.", datum: "2026-10-16", bron: "https://c9group.dev/en/articles/infomaniak-european-cloud-review", via: "onderzoek van c9group" }],
   },
   cloudscale: {
     naam: "cloudscale.ch", bedrijf: { naam: "cloudscale.ch AG", land: "CH" }, eigenaar: { wie: "Niet openbaar", land: null, soort: "Onbekend", onzeker: true }, europa: ["CH"], buiten: [],
@@ -60,7 +68,7 @@ export const MEER = {
       recht: { tekst: "Zwitsers bedrijf, met alles in Zwitserland.", datum: "2026-12-27", bron: "https://cloudscale.ch/en/about", zelf: true },
       centra: { tekst: "Zwitserland: Rümlang bij Zürich, en Lupfig.", datum: "2026-12-27", bron: "https://europeanpurpose.com/tool/cloudscale", via: "overzicht van europeanpurpose.com" },
     },
-    keuren: [geenSeal, { keur: "ISO 27001", tekst: "Ja.", datum: "2026-12-27", bron: "https://europeanpurpose.com/tool/cloudscale", via: "overzicht van europeanpurpose.com" }],
+    keuren: [geenSeal, { keur: "ISO 27001", stand: "ja", tekst: "Ja.", datum: "2026-12-27", bron: "https://europeanpurpose.com/tool/cloudscale", via: "overzicht van europeanpurpose.com" }],
   },
   safespring: {
     naam: "Safespring", bedrijf: { naam: "Safespring AB", land: "SE" }, eigenaar: { wie: "Netteam Sweden AB", land: "SE", soort: "Eigen bedrijf" }, europa: ["SE", "NO"], buiten: [],
@@ -69,7 +77,7 @@ export const MEER = {
       recht: { tekst: "Zweeds bedrijf. Geen vestiging buiten Europa gevonden.", datum: "2026-12-27", bron: "https://europeanpurpose.com/tool/safespring", via: "overzicht van europeanpurpose.com" },
       centra: { tekst: "Zweden. Voor opslag ook Noorwegen.", datum: "2026-12-27", bron: "https://www.safespring.com/en/services/storage/", zelf: true },
     },
-    keuren: [geenSeal, { keur: "ISO 27001", tekst: "Ja.", datum: "2026-12-27", bron: "https://europeanpurpose.com/tool/safespring", via: "overzicht van europeanpurpose.com" }],
+    keuren: [geenSeal, { keur: "ISO 27001", stand: "ja", tekst: "Ja.", datum: "2026-12-27", bron: "https://europeanpurpose.com/tool/safespring", via: "overzicht van europeanpurpose.com" }],
   },
   elastx: {
     naam: "Elastx", bedrijf: { naam: "Elastx AB", land: "SE" }, eigenaar: { wie: "Zweedse eigenaren", land: "SE", soort: "Eigen bedrijf", onzeker: true }, europa: ["SE"], buiten: [],
@@ -78,7 +86,8 @@ export const MEER = {
       recht: { tekst: "Zweeds bedrijf. Geen vestiging buiten Zweden gevonden.", datum: "2026-12-27", bron: "https://elastx.se/en/about-elastx", zelf: true },
       centra: { tekst: "Drie datacenters bij Stockholm.", datum: "2026-12-27", bron: "https://elastx.se/en/about-elastx", zelf: true },
     },
-    keuren: [geenSeal, { keur: "ISO 27001", tekst: "Ja.", datum: "2026-12-27", bron: "https://elastx.se/en/about-elastx", zelf: true }],
+    keuren: [geenSeal, { keur: "ISO 27001", stand: "ja", tekst: "Ja.", datum: "2026-12-27", bron: "https://elastx.se/en/about-elastx", zelf: true },
+      { keur: "C5", stand: "nee", tekst: "Nee, niet gevonden.", datum: "2026-10-16", bron: "https://c9group.dev/en/articles/elastx-european-cloud-review", via: "onderzoek van c9group" }],
   },
   binero: {
     naam: "Binero", bedrijf: { naam: "Binero Group AB", land: "SE" }, eigenaar: { wie: "TiliaFlore AB", land: "SE", soort: "Beursgenoteerd" }, europa: ["SE"], buiten: [],
@@ -96,7 +105,7 @@ export const MEER = {
       recht: { tekst: "Duits bedrijf. Geen datacenter buiten de EU gevonden.", datum: "2026-12-26", bron: "https://stackit.com/en/facts", zelf: true },
       centra: { tekst: "Duitsland en Oostenrijk.", datum: "2026-12-26", bron: "https://stackit.com/en/facts", zelf: true },
     },
-    keuren: [geenSeal, { keur: "C5", tekst: "Ja, type 2.", datum: "2026-12-26", bron: "https://stackit.com/en/facts", zelf: true }, { keur: "ISO 27001", tekst: "Ja.", datum: "2026-12-26", bron: "https://stackit.com/en/facts", zelf: true }],
+    keuren: [geenSeal, { keur: "C5", stand: "ja", tekst: "Ja, type 2.", datum: "2026-12-26", bron: "https://stackit.com/en/facts", zelf: true }, { keur: "ISO 27001", stand: "ja", tekst: "Ja.", datum: "2026-12-26", bron: "https://stackit.com/en/facts", zelf: true }],
   },
   tcloud: {
     naam: "T Cloud Public (Telekom)", bedrijf: { naam: "T-Systems International GmbH", land: "DE" }, eigenaar: { wie: "Deutsche Telekom", land: "DE", soort: "Beursgenoteerd" }, europa: ["DE", "NL"], buiten: ["US"],
@@ -105,7 +114,9 @@ export const MEER = {
       recht: { tekst: "Duits bedrijf. Het moederbedrijf heeft ook de meerderheid van T-Mobile in de VS. Of een rechter daar iets kan eisen, hangt van de zaak af.", datum: "2026-12-21", bron: "https://en.wikipedia.org/wiki/Deutsche_Telekom", via: "Wikipedia" },
       centra: { tekst: "Duitsland en Nederland.", datum: "2026-12-27", bron: "https://europeanpurpose.com/tool/t-cloud-public", via: "overzicht van europeanpurpose.com" },
     },
-    keuren: [geenSeal],
+    keuren: [geenSeal,
+      { keur: "C5", stand: "ja", tekst: "Ja, type 2. Het rapport is alleen op aanvraag te lezen.", datum: "2026-10-16", bron: "https://c9group.dev/en/articles/t-cloud-public-european-cloud-review", via: "onderzoek van c9group" },
+      { keur: "ISO 27001", stand: "ja", tekst: "Ja, tot 3 december 2027.", datum: "2026-10-16", bron: "https://c9group.dev/en/articles/t-cloud-public-european-cloud-review", via: "onderzoek van c9group" }],
   },
   impossible: {
     naam: "Impossible Cloud", bedrijf: { naam: "Impossible Cloud GmbH", land: "DE" }, eigenaar: { wie: "Oprichters en investeerders", land: "DE", soort: "Investeerders", onzeker: true }, europa: ["DE", "NL", "FR", "DK"], buiten: ["GB"],
@@ -114,7 +125,7 @@ export const MEER = {
       recht: { tekst: "Duits bedrijf uit Hamburg. Je kunt er ook opslag buiten Europa kiezen. Of een rechter daar iets kan eisen, hangt van de zaak af.", datum: "2026-12-27", bron: "https://www.impossiblecloud.com/about-us", zelf: true },
       centra: { tekst: "Duitsland, Nederland, Frankrijk en Denemarken. Ook in het VK en verder buiten Europa.", datum: "2026-12-27", bron: "https://www.impossiblecloud.com/about-us", zelf: true },
     },
-    keuren: [geenSeal, { keur: "ISO 27001", tekst: "Ja.", datum: "2026-12-27", bron: "https://www.impossiblecloud.com/about-us", zelf: true }],
+    keuren: [geenSeal, { keur: "ISO 27001", stand: "ja", tekst: "Ja.", datum: "2026-12-27", bron: "https://www.impossiblecloud.com/about-us", zelf: true }],
   },
   intercolo: {
     naam: "Intercolo", bedrijf: { naam: "intercolo GmbH", land: "DE" }, eigenaar: { wie: "Duits bedrijf uit Frankfurt", land: "DE", soort: "Eigen bedrijf", onzeker: true }, europa: ["DE"], buiten: [],
@@ -150,7 +161,9 @@ export const MEER = {
       recht: { tekst: "Frans bedrijf, met ook servers in de VS en Japan. Of een rechter daar iets kan eisen, hangt van de zaak af.", datum: "2021-12-20", bron: "https://en.outscale.com/press-releases/archives/3ds-outscale-french-leader-guaranteeing-fully-trusted-cloud-around-the-world/", zelf: true },
       centra: { tekst: "Bij Parijs, met een apart deel voor de overheid. Ook in de VS en Japan.", datum: "2021-12-20", bron: "https://en.outscale.com/press-releases/archives/3ds-outscale-french-leader-guaranteeing-fully-trusted-cloud-around-the-world/", zelf: true },
     },
-    keuren: [geenSeal, { keur: "SecNumCloud", tekst: "Ja, voor de plek die voor de overheid is.", datum: "2023-12", bron: "https://www.3ds.com/newsroom/press-releases/outscale-first-cloud-qualified-secnumcloud-32", zelf: true }],
+    keuren: [geenSeal, { keur: "SecNumCloud", stand: "deels", tekst: "Ja, voor de plek die voor de overheid is.", datum: "2023-12", bron: "https://www.3ds.com/newsroom/press-releases/outscale-first-cloud-qualified-secnumcloud-32", zelf: true },
+      { keur: "SOC 2", stand: "ja", tekst: "Ja, type 2.", datum: "2026-08-26", bron: "https://en.outscale.com/our-certifications/", zelf: true },
+      { keur: "ISO 27001", stand: "ja", tekst: "Ja.", datum: "2026-08-26", bron: "https://en.outscale.com/our-certifications/", zelf: true }],
   },
   clevercloud: {
     naam: "Clever Cloud", bedrijf: { naam: "Clever Cloud SAS", land: "FR" }, eigenaar: { wie: "Niet openbaar", land: null, soort: "Onbekend", onzeker: true }, europa: ["FR"], buiten: null,
@@ -159,7 +172,9 @@ export const MEER = {
       recht: { tekst: "Frans bedrijf, met kantoren in vijf Franse steden.", datum: "2026-12-27", bron: "https://www.clever.cloud/about/", zelf: true },
       centra: { tekst: "De opslag staat in Frankrijk.", datum: "2026-12-27", bron: "https://clever.cloud/product/cellar-object-storage/", zelf: true },
     },
-    keuren: [geenSeal],
+    keuren: [geenSeal,
+      { keur: "SecNumCloud", stand: "nee", tekst: "Nog niet. De aanvraag loopt.", datum: "2026-10-16", bron: "https://c9group.dev/en/articles/clever-cloud-european-cloud-review", via: "onderzoek van c9group" },
+      { keur: "ISO 27001", stand: "ja", tekst: "Ja, tot 14 maart 2027.", datum: "2026-10-16", bron: "https://c9group.dev/en/articles/clever-cloud-european-cloud-review", via: "onderzoek van c9group" }],
   },
   contabo: {
     naam: "Contabo", bedrijf: { naam: "Contabo GmbH", land: "DE" }, eigenaar: { wie: "Investeerder KKR", land: "US", soort: "Investeerders" }, europa: ["DE"], buiten: ["US"],
@@ -176,7 +191,8 @@ export const MEER = {
       eigenaar: { tekst: "Een Amerikaans beursbedrijf.", datum: "2026-12-21", bron: "https://en.wikipedia.org/wiki/DigitalOcean", via: "Wikipedia" }, recht: CLOUD_ACT,
       centra: { tekst: "Amsterdam en Frankfurt. Ook in het VK, de VS, Canada, Singapore en India.", datum: "2026-12-21", bron: "https://en.wikipedia.org/wiki/DigitalOcean", via: "Wikipedia" },
     },
-    keuren: [geenSeal],
+    keuren: [geenSeal,
+      { keur: "SOC 2", stand: "ja", tekst: "Ja.", datum: "2026-12-28", bron: "https://www.digitalocean.com/trust/controls", zelf: true }],
   },
   vultr: {
     naam: "Vultr", bedrijf: { naam: "The Constant Company, LLC", land: "US" }, eigenaar: { wie: "Een besloten Amerikaans bedrijf", land: "US", soort: "Besloten" }, europa: ["NL", "DE", "FR", "SE", "PL", "ES"], buiten: ["US", "GB"],
@@ -184,7 +200,9 @@ export const MEER = {
       eigenaar: { tekst: "Een besloten bedrijf uit de Amerikaanse staat Florida.", datum: "2026-12-27", bron: "https://en.wikipedia.org/wiki/Vultr", via: "Wikipedia" }, recht: CLOUD_ACT,
       centra: { tekst: "Zes landen in de EU, waaronder Nederland. Ook in het VK, de VS en verder over de hele wereld.", datum: "2026-12-27", bron: "https://www.vultr.com/features/datacenter-locations/", zelf: true },
     },
-    keuren: [geenSeal],
+    keuren: [geenSeal,
+      { keur: "SOC 2", stand: "ja", tekst: "Ja, type 2.", datum: "2026-12-28", bron: "https://www.vultr.com/trust-center/", zelf: true },
+      { keur: "ISO 27001", stand: "ja", tekst: "Ja.", datum: "2026-12-28", bron: "https://www.vultr.com/trust-center/", zelf: true }],
   },
   akamai: {
     naam: "Akamai (Linode)", bedrijf: { naam: "Akamai Technologies, Inc.", land: "US" }, eigenaar: { wie: "Akamai", land: "US", soort: "Beursgenoteerd" }, europa: ["NL", "DE", "FR", "SE", "IT", "ES"], buiten: ["US", "GB"],
@@ -208,6 +226,7 @@ export const MEER = {
       eigenaar: { tekst: "Een besloten bedrijf uit Boston, van de oprichters en investeerders.", datum: "2026-12-14", bron: "https://en.wikipedia.org/wiki/Wasabi_Technologies", via: "Wikipedia" }, recht: CLOUD_ACT,
       centra: { tekst: "Nederland, Duitsland, Frankrijk en Italië. Ook in het VK, de VS en verder over de hele wereld.", datum: "2026-12-27", bron: "https://docs.wasabi.com/docs/may-2026-wasabi-pricing.md", zelf: true },
     },
-    keuren: [geenSeal],
+    keuren: [geenSeal,
+      { keur: "ISO 27001", stand: "ja", tekst: "Ja, tot 9 juni 2028.", datum: "2026-12-28", bron: "https://docs.wasabi.com/docs/what-third-party-compliances-have-been-attained-by-wasabi", zelf: true }],
   },
 };

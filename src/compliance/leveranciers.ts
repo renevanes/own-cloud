@@ -14,7 +14,7 @@ let feiten: Feiten | null = null;
 /** Hetzelfde bestand als de schermen gebruiken; het draait ook hier. */
 export const laadFeiten = async () => { feiten ??= await import(new URL("../../web/shared/soevereiniteit.js", import.meta.url).href) as Feiten; };
 
-/** Een keurmerk dat over beveiliging gaat; hoe Europees een bedrijf is, staat bij Soevereiniteit. */
+/** Een keurmerk dat over beveiliging gaat; hoe Europees een bedrijf is, staat bij Beoordeling. */
 const OVER_BEVEILIGING = /^(?:ISO|C5|SOC|NEN|SecNumCloud|HDS|TISAX)/;
 const DOET: Record<string, string> = { server: "Servers", opslag: "Opslag en back-ups", dns: "Het adres van je cloud (DNS)" };
 
