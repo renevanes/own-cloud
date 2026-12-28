@@ -1,1 +1,0 @@
-Nieuw scherm Back-uptests: je ziet wanneer je back-up getest is, of het terughalen lukte, wat er per opslagplaats uitkwam, wanneer de volgende test is en alle eerdere tests. Je vindt het bij Mijn cloud, Onderhoud en back-ups

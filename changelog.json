@@ -1,5 +1,13 @@
 [
   {
+    "version": "1.263",
+    "date": "2026-12-28",
+    "changes": [
+      "Nieuw scherm Back-uptests: je ziet wanneer je back-up getest is, of het terughalen lukte, wat er per opslagplaats uitkwam, wanneer de volgende test is en alle eerdere tests. Je vindt het bij Mijn cloud, Onderhoud en back-ups",
+      "Geef je iemand met Nextcloud andere rechten vlak nadat die ja zei, dan blijft het delen gewoon staan en hoeft er niet opnieuw ja gezegd te worden"
+    ]
+  },
+  {
     "version": "1.262",
     "date": "2026-12-28",
     "changes": [

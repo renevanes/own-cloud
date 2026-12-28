@@ -48,9 +48,11 @@ function maak({ api, esc, section, houdBij }) {
   dialog.addEventListener("click", (e) => { if (e.target === dialog || e.target.closest("[data-close]")) dialog.close(); });
 
   function volgende() {
+    const mislukt = tests[0] && !tests[0].ok, straks = d.volgende > Date.now();
     const hoeVaak = d.elkeDagen === 1 ? "Je cloud test elke dag." : `Je cloud test elke ${nf(d.elkeDagen)} dagen.`;
     if (d.bezig) return `Er loopt nu een test, sinds ${esc(moment(d.bezig))}. De uitslag komt hier vanzelf te staan.`;
-    const wanneer = d.volgende > Date.now() ? `De volgende test is rond ${esc(dag(d.volgende))}.` : tests[0] && !tests[0].ok ? "De laatste lukte niet, dus hij probeert het elk uur opnieuw." : "De volgende test begint binnen een uur.";
+    if (mislukt) return `${straks ? `De volgende poging is ${esc(moment(d.volgende))}.` : "De volgende poging begint binnen een kwartier."} Mislukt die ook, dan wacht je cloud steeds langer. Nu testen kan altijd.`;
+    const wanneer = straks ? `De volgende test is rond ${esc(dag(d.volgende))}.` : "De volgende test begint binnen een kwartier.";
     return `${hoeVaak} ${wanneer} Hoe vaak dat gebeurt, kies je bij <a href="#instellingen/profiel">Profiel</a>.`;
   }
   function stand() {
@@ -77,7 +79,8 @@ function maak({ api, esc, section, houdBij }) {
         <p class="muted">${d.mislukt ? `${nf(d.aantal)} keer getest, waarvan ${nf(d.mislukt)} keer mislukt.` : `${nf(d.aantal)} keer getest, nooit mislukt.`}</p>
         <ul class="meer-group">${tests.slice(0, toon).map(testRij).join("")}</ul>${d.aantal > toon ? `<button type="button" class="ghost" data-meer>Meer laten zien</button>` : ""}` : ""}
       <h3>Wat er getest wordt</h3>
-      <p>Je cloud haalt alles terug uit elke opslagplaats apart, op een tijdelijke plek. Hij opent de database en kijkt elk bestand na: is het er, en is het precies hetzelfde als toen het werd opgeslagen? Daarna gooit hij die kopie weg. Aan je echte gegevens verandert niets.</p>`;
+      <p>Je cloud haalt alles terug uit elke opslagplaats apart, op een tijdelijke plek. Hij opent de database en kijkt elk bestand na: is het er, en is het precies hetzelfde als toen het werd opgeslagen? Daarna gooit hij die kopie weg. Aan je echte gegevens verandert niets.</p>
+      <p>Mislukt een test, dan probeert je cloud het na 1 uur opnieuw. Mislukt hij weer, dan wacht hij 6 uur, daarna 1 dag, dan 3 dagen, en vanaf dan net zo lang als tussen gewone tests. Elke test haalt alles op, en dat kan verkeer kosten.</p>`;
     foldSections(root, fold);
   }
 

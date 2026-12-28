@@ -8,7 +8,7 @@ import path from "node:path";
 const tmp = fs.mkdtempSync(path.join(os.tmpdir(), "eigen-backuptests-"));
 Object.assign(process.env, { DATA_DIR: path.join(tmp, "data"), MAIL_DOMAINS: "tests.test", MAIL_FROM: "owner@tests.test" });
 const { buildApp } = await import("../src/server.js"), { setPassword, createToken } = await import("../src/auth.js"), { db } = await import("../src/db.js");
-const { setClusterService } = await import("../src/cluster/routes.js");
+const { setClusterService } = await import("../src/cluster/routes.js"), { testNodig, volgendeTest } = await import("../src/cluster/proefritme.js");
 const DAG = 864e5, NU = Date.now();
 const winkel = (name: string, region: string, country: string) => ({ name, type: "s3", purpose: "backup", region, country });
 const svc: any = {
@@ -45,7 +45,7 @@ test("de laatste test: per plek met een gewone naam, ook uit een uitslag van een
   assert.deepEqual([json.elkeDagen, json.aantal, json.mislukt, json.bezig, json.volgende], [7, 1, 0, null, NU + 5 * DAG]);
 });
 
-test("mislukt: de reden in een vast woord, en de volgende keer telt vanaf de laatste die lukte", async () => {
+test("mislukt: de reden in een vast woord, en na een uur opnieuw", async () => {
   zet(NU - 9 * DAG, true, null);
   zet(NU - DAG, false, [
     { store: "scaleway-nl-ams", ok: false, detail: "seq 9, …", durationMs: 5, blobs: blobs({ checked: 117, missing: 2, damaged: 1 }) },
@@ -55,7 +55,7 @@ test("mislukt: de reden in een vast woord, en de volgende keer telt vanaf de laa
   const { json } = await haal(), t = json.tests[0];
   assert.deepEqual(t.plekken.map((p: any) => p.reden), ["bestanden", "achter", "leeg", "anders"]); assert.deepEqual([t.plekken[0].mist, t.plekken[0].stuk], [2, 1]);
   assert.deepEqual(t.plekken.map((p: any) => p.melding), [null, null, null, "socket hang up"]);
-  assert.deepEqual([json.aantal, json.mislukt, json.volgende], [2, 1, NU - 2 * DAG]); assert.deepEqual(json.tests[1], { id: json.tests[1].id, at: NU - 9 * DAG, ok: true, plekken: [] });
+  assert.deepEqual([json.aantal, json.mislukt, json.volgende], [2, 1, NU - DAG + 3600e3]); assert.deepEqual(json.tests[1], { id: json.tests[1].id, at: NU - 9 * DAG, ok: true, plekken: [] });
 });
 
 test("nog nooit getest, en een test die nu loopt", async () => {
@@ -69,4 +69,20 @@ test("een lange geschiedenis komt in stukken, zonder gat of dubbele", async () =
   const alle: number[] = []; let voor = "";
   for (let n = 0; n < 3; n++) { const { json } = await haal(`/api/backuptests${voor}`); assert.equal(json.aantal, 45); alle.push(...json.tests.map((t: any) => t.at)); voor = `?voor=${json.tests.at(-1).id}`; }
   assert.deepEqual(alle, Array.from({ length: 45 }, (_, i) => NU - (i + 1) * DAG)); assert.equal((await haal(voor.replace(/^/, "/api/backuptests"))).json.tests.length, 0);
+});
+
+test("na elke mislukte test op rij wacht je cloud langer, tot het gewone ritme", async () => {
+  const UUR = 3600e3; let at = NU - 60 * DAG; zet(at, true, null); assert.equal(volgendeTest(db, 7), at + 7 * DAG);
+  // Hij begint precies als hij aan de beurt is, en niet eerder; zo spelen we de vaste ronde na.
+  const wacht = (dagen: number) => { const v = volgendeTest(db, dagen)!; assert.deepEqual([testNodig(db, dagen, v - 1), testNodig(db, dagen, v)], [false, true]); return (v - at) / UUR; };
+  const rij: number[] = []; for (let i = 0; i < 6; i++) { at = volgendeTest(db, 7)!; zet(at, false, null); rij.push(wacht(7)); }
+  assert.deepEqual(rij, [1, 6, 24, 72, 168, 168]);
+  assert.equal(wacht(3), 72, "nooit langer dan tussen gewone tests"); assert.equal(wacht(14), 336); assert.equal((await haal()).json.volgende, at + 7 * DAG);
+  // Lukt hij weer, dan begint het opnieuw.
+  at += DAG; zet(at, true, null); assert.equal(wacht(7), 168); at += DAG; zet(at, false, null); assert.equal(wacht(7), 1); assert.equal(wacht(1), 1);
+});
+
+test("nog nooit getest: meteen, maar nooit twee tegelijk", () => {
+  assert.equal(testNodig(db, 7), true); db.prepare("INSERT INTO cluster_jobs (id, type, status, created, updated) VALUES ('d', 'drill', 'running', ?, ?)").run(NU, NU); assert.equal(testNodig(db, 7), false);
+  db.prepare("UPDATE cluster_jobs SET status = 'failed'").run(); zet(Date.now(), false, null); assert.equal(testNodig(db, 7), false, "net mislukt: eerst een uur wachten");
 });

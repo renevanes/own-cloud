@@ -15,6 +15,7 @@ concurrency:
 jobs:
   code:
     runs-on: ubuntu-24.04
+    timeout-minutes: 20   # hooguit 4 minuten; op 28-12-2026 bleef hij hangen bij het ophalen van CodeQL en hield hij een half uur alles op
     permissions:
       contents: read
       pull-requests: read      # welke bestanden een voorstel raakt
@@ -45,6 +46,7 @@ jobs:
         uses: github/codeql-action/analyze@536ab0cf61cdc964bbc218ac93b5274e7c297b2c # v4
   bouwstenen:
     runs-on: ubuntu-24.04
+    timeout-minutes: 10
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with: { persist-credentials: false }

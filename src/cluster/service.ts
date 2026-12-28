@@ -30,6 +30,7 @@ import { terugRonde } from "./terug.js";
 import { ingreepRonde } from "../onderhoud/ingreep.js";
 import { Doorloop } from "./doorloop.js";
 import { runJobs, autoHeal, createJob, choosePlacement, type JobType } from "./jobs.js";
+import { testNodig } from "./proefritme.js";
 import { verifyAdminProof } from "./admin.js";
 import { isNotLeader } from "./fence.js";
 import * as health from "../health.js";
@@ -476,11 +477,7 @@ export class ClusterService {
     if (!this.timers.release) this.timers.release = Date.now() - updates.RELEASE_CHECK_MS + (fast ? 5000 : 2 * 60_000); // eerste keer kort na de start
     if (this.due("release", Number(process.env.EIGEN_RELEASE_CHECK_MS ?? updates.RELEASE_CHECK_MS))) void updates.checkForUpdates(this).catch((e) => console.error("updates:", e.message));
     else if (this.due("updateWindow", 10 * 60_000)) await stap("bijwerken", "Kijken of er een nieuwe versie is", () => updates.maybeStartUpdate(this)).catch((e) => { if (!isNotLeader(e)) console.error("bijwerken:", (e as Error).message); });
-    if (this.due("drillCheck", 3600e3)) {
-      const last = db.prepare("SELECT MAX(ts) AS ts FROM cluster_events WHERE kind = 'drill' AND level = 'info'").get() as { ts: number | null };
-      const pending = db.prepare("SELECT 1 FROM cluster_jobs WHERE type = 'drill' AND status IN ('pending','running')").get();
-      if (!pending && Date.now() - (last.ts ?? 0) > pol.drillEveryDays * 864e5) createJob(this, "drill", {});
-    }
+    if (this.due("drillCheck", 10 * 60_000) && testNodig(db, pol.drillEveryDays)) createJob(this, "drill", {});
   }
 
   /** Wat het inhalen opleverde; komt in de gebeurtenissen zodra deze leider mag schrijven. */
