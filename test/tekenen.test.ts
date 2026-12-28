@@ -139,3 +139,14 @@ test("lukt de pdf niet meteen, dan komt hij later vanzelf en blijven de handteke
   let n = await stuk(s); assert.equal(n.status, "maken"); assert.ok(n.fout); assert.match((await bezoek(url)).body, /wordt nu gemaakt/); fs.renameSync(`${lokaal}.weg`, lokaal);
   await tekenRonde(); assert.equal((await stuk(s)).status, "maken", "niet elke minuut opnieuw"); await tekenRonde(Date.now() + 11 * 60_000); n = await stuk(s); assert.equal(n.status, "klaar"); assert.equal(n.fout, "");
 });
+
+test("handtekeningen staan nooit alleen op een bladzijde van een contract", async () => {
+  const { contractPdf } = await import("../src/tekenen/contract.js"), { PDFDocument } = await pdfLib();
+  // Bij elke lengte van de tekst: de handtekeningen passen op het blad, en als het blad vol is gaat het laatste stukje tekst mee.
+  for (let n = 1; n < 75; n++) {
+    const tekst = `# Afspraak\n\n${"Een regel tekst.\n".repeat(n)}\n## Tot slot\nDe laatste afspraak.`, { pdf, velden } = contractPdf({ titel: "Afspraak", maker: "Proef", taal: "nl", tekst, namen: ["Jan", "Piet"] }), bladen = (await PDFDocument.load(pdf)).getPageCount();
+    assert.ok(velden.every((v) => v.blad === bladen - 1 && v.y + v.h < 0.93), `${n} regels`); assert.equal(velden[0]!.y, velden[1]!.y);
+    if (bladen > 1 && n < 45) assert.ok(velden[0]!.y > 0.16, `${n} regels: er staat tekst boven`);
+  }
+  assert.equal(contractPdf({ titel: "A", maker: "P", taal: "nl", tekst: "Alleen dit.", namen: ["Jan"] }).velden[0]!.blad, 0);
+});

@@ -180,26 +180,34 @@ export function vul(tekst: string, w: Record<Woord, string>): { tekst: string; m
 }
 
 const RAND = 62, BREED = A4.b - 2 * RAND, ONDER = 66, GRIJS = "#5b6470";
+/** Zo hoog is een handtekening op de bladzijde, met de naam erboven. */
+const VAK = 10 + STEMPEL.h;
+interface Uit { pdf: Buffer; velden: Veld[] }
+interface In { titel: string; maker: string; taal: string; tekst: string; namen: string[] }
 /** De pdf zelf. `velden`: de plek van elke handtekening, in de volgorde van `namen`. */
-export function contractPdf(o: { titel: string; maker: string; taal: string; tekst: string; namen: string[] }): { pdf: Buffer; velden: Veld[] } {
-  const p = new Pdf({ titel: o.titel, maker: o.maker, taal: o.taal }); let y = 0;
+export function contractPdf(o: In): Uit {
+  // Handtekeningen staan liever niet alleen op een bladzijde: past het niet, dan gaat het laatste stuk tekst mee.
+  const eerst = zetNeer(o, false), samen = eerst.los ? zetNeer(o, true) : eerst; return samen.los ? eerst : samen;
+}
+function zetNeer(o: In, samen: boolean): Uit & { los: boolean } {
+  const p = new Pdf({ titel: o.titel, maker: o.maker, taal: o.taal }), regels = o.tekst.split(/\r?\n/), laatste = samen ? regels.map((r) => r.startsWith("## ")).lastIndexOf(true) : -1; let y = 0;
   const nieuw = () => { p.blad(); y = 78; }, past = (h: number) => { if (y + h > A4.h - ONDER) nieuw(); };
   nieuw();
-  for (const ruw of o.tekst.split(/\r?\n/)) {
-    const r = ruw.trimEnd();
+  for (const [nr, ruw] of regels.entries()) {
+    const r = ruw.trimEnd(); if (nr === laatste && y > 78) nieuw();
     if (!r.trim()) { y += 7; continue; }
     if (r.startsWith("# ")) { for (const x of p.regels(r.slice(2).trim(), BREED, 20, "vet")) { past(28); p.tekst(x, RAND, y, { maat: 20, dikte: "vet" }); y += 26; } y += 6; continue; }
     // Een kopje blijft bij de eerste regels die erbij horen.
     if (r.startsWith("## ")) { past(48); y += 6; for (const x of p.regels(r.slice(3).trim(), BREED, 11.5, "vet")) { p.tekst(x, RAND, y, { maat: 11.5, dikte: "vet" }); y += 16.5; } continue; }
     for (const x of p.regels(r, BREED, 10)) { past(15); p.tekst(x, RAND, y, { maat: 10 }); y += 15; }
   }
-  const velden: Veld[] = [], naast = (BREED - 2 * STEMPEL.b) >= 20, rijHoog = STEMPEL.h + 34; y += 18; past(rijHoog + 24);
+  const velden: Veld[] = [], naast = (BREED - 2 * STEMPEL.b) >= 20, rijHoog = VAK + 24, tekstTot = p.aantal; y += 18; past(20 + VAK); const los = p.aantal > tekstTot;
   p.tekst(o.taal === "en" ? "Signatures" : "Ondertekening", RAND, y, { maat: 11.5, dikte: "vet" }); y += 20;
   o.namen.forEach((naam, i) => {
-    const kolom = naast ? i % 2 : 0; if (i && !kolom) { y += rijHoog; past(rijHoog); }
+    const kolom = naast ? i % 2 : 0; if (i && !kolom) { y += rijHoog; past(VAK); }
     const x = kolom ? A4.b - RAND - STEMPEL.b : RAND, [kort] = p.regels(naam, STEMPEL.b, 9); p.tekst(kort, x, y, { maat: 9, kleur: GRIJS });
     velden.push({ blad: p.aantal - 1, x: x / A4.b, y: (y + 10) / A4.h, b: STEMPEL.b / A4.b, h: STEMPEL.h / A4.h });
   });
   const n = p.aantal; if (n > 1) for (let i = 1; i <= n; i++) p.tekst(o.taal === "en" ? `${i} of ${n}` : `${i} van ${n}`, A4.b - RAND, A4.h - 34, { maat: 8, kleur: GRIJS, rechts: true, blad: i });
-  return { pdf: p.klaar(), velden };
+  return { pdf: p.klaar(), velden, los };
 }
