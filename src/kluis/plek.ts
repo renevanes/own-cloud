@@ -75,7 +75,7 @@ export function wachtrij(user: number, gedeeld: (id: number) => boolean): { item
       if (kan(f)) items.set(f.id, { f, map: map.id, soort: null }); else kanNiet.push(f.name);
     }
   const hoort = hoortInKluis(user), soorten = Object.entries(kluisgedrag.van(user)).some(([, v]) => v === "kluis");
-  if (soorten) for (const r of db.prepare("SELECT id, name FROM files WHERE user_id = ? AND is_folder = 0 AND deleted_at IS NULL").iterate(user) as Iterable<{ id: number; name: string }>) {
+  if (soorten) for (const r of db.prepare("SELECT id, name FROM files WHERE user_id = ? AND is_folder = 0 AND deleted_at IS NULL ORDER BY id").iterate(user) as Iterable<{ id: number; name: string }>) {
     if (items.has(r.id)) continue;
     const soort = hoort({ id: r.id, naam: r.name }); if (soort) items.set(r.id, { f: { id: r.id } as FileRow, map: null, soort });
   }
