@@ -1,0 +1,50 @@
+/* Affiche: een zwart vlak met brede witte cijfers, en daaronder volle vlakken in rood, geel en roze met zwarte letters. */
+@font-face { font-family: "Archivo"; font-weight: 400 900; font-stretch: 100% 125%; font-display: swap; src: url("letter.woff2") format("woff2"); }
+:root[data-skin=affiche] {
+  --rood: #ff5f42; --geel: #ffc21a; --roze: #ffb3ca; --groen: #45c08a; --lucht: #a9cbff; --drukinkt: #111; --streep: 2px solid var(--text); --shadow: none; --shadow-l: 0 0 0 2px var(--text);
+  & body {
+    --behang: var(--vol-panel); --blad: var(--vol-panel); --kaart: var(--vol-panel); --kaart-rand: var(--streep); --kaart-schaduw: none; --venster-schaduw: none;
+    --veld: var(--vol-panel); --veld-rand: var(--streep); --kop-vlak: var(--held); --kop-rand: 0; --balk-vlak: var(--held); --balk-rand: 0;
+  }
+  & :is(h1, h2, h3) { font-weight: 750; font-stretch: 116%; letter-spacing: -.03em; }
+  & .primary { font-weight: 700; } & .fab { border-radius: 0; background: var(--geel); color: var(--drukinkt); } & #aiZweef { border: var(--streep); border-radius: 0; background: var(--vol-panel); }
+  & :is(.file-list > li, .messages li[data-id], .contact-rijen li) { border-radius: 0; }
+
+  /* Iconen staan op een vol vlak, elk in een eigen kleur. */
+  & .tegel { border-radius: 0; background: var(--geel); color: var(--drukinkt); } & .tegel .v { fill: #fff; } & :is(li, a):nth-child(4n+2) .tegel { background: var(--roze); } & :is(li, a):nth-child(4n+3) .tegel { background: var(--groen); } & :is(li, a):nth-child(4n) .tegel { background: var(--rood); }
+  & :is(.winkel-soorten button, .winkel .btn, .chips button, .seg label, .thuis-delen, .thuis-delen button, .werk-delen, .werk-delen button) { border-radius: 0; }
+  & .ava { border-radius: 0; background: var(--geel); color: var(--drukinkt); font-weight: 800; font-stretch: 120%; }
+  & .messages li[data-id]:nth-child(5n+2) .ava { background: var(--roze); } & .messages li[data-id]:nth-child(5n+3) .ava { background: var(--groen); } & .messages li[data-id]:nth-child(5n+4) .ava { background: var(--rood); } & .messages li[data-id]:nth-child(5n) .ava { background: var(--lucht); }
+  & .messages li[data-id] { border-bottom: 1px solid var(--text); } & .messages li.gekozen .ava.ava { background: var(--accent); color: var(--accent-ink); }
+
+  /* Je dag. */
+  & .held-eerst b { margin: 0 0 8px -5px; font-size: 78px; font-weight: 800; font-stretch: 118%; line-height: .84; letter-spacing: -.075em; } & .held-eerst span { font-size: 21px; font-weight: 700; font-stretch: 112%; letter-spacing: -.025em; }
+  & .held rect.bs-later { fill: var(--roze); } & .held rect.bs-eerst { fill: var(--rood); } & .held .bs-as { stroke-opacity: .55; } & .held path.bs-nu { stroke: var(--geel); stroke-width: 3; } & .held circle.bs-nu { fill: var(--geel); }
+
+  /* Je cijfers: drie vlakken. */
+  & .cijfer { padding: 10px 14px 9px 18px; background: var(--rood); color: var(--drukinkt); } & .cijfer:nth-child(2) { background: var(--geel); } & .cijfer:nth-child(3) { background: var(--roze); } & .cijfer small { color: inherit; }
+  & .cijfer b { order: -1; margin-left: -2px; font-size: 44px; font-weight: 800; font-stretch: 118%; line-height: .95; letter-spacing: -.06em; } & .cijfer > .ic { display: none; } & .cijfer span { font-weight: 700; }
+  & .cijfer :is(rect.bs-later, rect.bs-eerst) { fill: var(--drukinkt); } & .cijfer rect.bs-later { fill-opacity: .42; } & .cijfer rect.bs-leeg { fill: var(--drukinkt); opacity: .3; } & .cijfer .bs text { fill: var(--drukinkt); }
+
+  & .menu-apps { gap: 0; border-top: var(--streep); border-left: var(--streep); } & .menu-apps > * { border-right: var(--streep); border-bottom: var(--streep); border-radius: 0; padding: 12px 0 10px; }
+
+  /* De kaart van je servers. */
+  & .node-map { border: 0; border-radius: 0; background: var(--held); } & .eu-land { fill: var(--tek-land); stroke: var(--tek-lijn); } & .eu-trail { stroke: #fff; stroke-width: 1.6; stroke-dasharray: none; } & .eu-node circle { fill: var(--roze); stroke: none; } & .eu-node.leader circle:last-child { fill: var(--rood); } & .eu-home rect { fill: var(--geel); }
+
+  @media (max-width: 900px) {
+    & .bovenbalk { --text: #fff; --muted: var(--held-zacht); --accent: #fff; color: #fff; } & #schermTitel:not(.lang) { font-size: 27px; font-weight: 800; font-stretch: 116%; letter-spacing: -.045em; }
+    & .dag-kop { --text: #fff; --muted: var(--held-zacht); --accent: #fff; align-items: center; background: var(--held); color: #fff; } & .dag-kop .btn { min-height: 36px; margin-block: 0; background: none; } & #dagTitel { margin: 0; font-size: 17px; font-weight: 600; letter-spacing: -.02em; }
+    & .dag-kop:has(+ #dagHeld[hidden]) { margin: 0 -14px 12px; padding: 4px 18px 10px; } & #tab-vandaag { padding-top: 0; } & #dagHeld { padding: 8px 0 0; } & .held-rest { margin: 2px 0 6px; }
+    & .cijfers { grid-auto-flow: row; grid-template-columns: 1fr 1.25fr; } & .cijfer:nth-child(3) { grid-column: 2; grid-row: 1 / span 2; align-content: space-between; } & .cijfer .groot { margin-top: 4px; }
+    & #postHeld { flex-wrap: wrap; gap: 6px 14px; padding: 8px 18px 6px; } & #postHeld b { font-size: 48px; font-weight: 800; font-stretch: 118%; letter-spacing: -.07em; } & #postHeld .bs { width: 100%; max-width: none; }
+    & #tab-meer { padding-top: 0; } & #meerThuis > form { max-width: none; margin: 0 -14px 14px; padding: 2px 14px 14px; background: var(--held); } & #meerZoek { border: 0; }
+    & .cal-head { --text: #fff; --muted: var(--held-zacht); --accent: #fff; position: relative; padding-bottom: 10px; background: var(--held); color: #fff; isolation: isolate; } & .cal-head::before { content: ""; position: absolute; z-index: -1; inset: -60px -40px 0; background: var(--held); }
+    & .cal-head h2 { font-size: 19px; } & .cal-head .ghost { background: none; color: #fff; } & #newEvent { background: var(--geel); color: var(--drukinkt); }
+    & #app > .topbar { --text: #fff; --muted: var(--held-zacht); --accent: #fff; padding-top: 0; color: #fff; } & .tabs button { border-radius: 0; } & .tabs button.active { background: #fff; color: var(--drukinkt); font-weight: 750; } & .tabs button.active .ic { background: none; } & .tabs .active .v { fill: var(--rood); }
+  }
+  @media (min-width: 901px) {
+    & #app { background: var(--held); } & #app > .topbar { --text: #fff; --muted: var(--held-zacht); --accent: #fff; --bg: var(--held); --sunk: rgb(255 255 255 / .12); --panel: transparent; color: #fff; } & .tabs button { border-radius: 0; } & .tabs button.active { background: #fff; color: var(--drukinkt); font-weight: 700; } & .tabs .active .v { fill: var(--rood); } & .topbar .merk rect { fill: rgb(255 255 255 / .16); }
+    & .tab:not(#x) { border-radius: 0; } & #dagHeld { margin-bottom: 0; border-radius: 0; } & .cijfer { padding: 14px 20px; } & .cijfer:has(> .bs) { align-items: end; }
+    & #postHeld { padding: 12px 16px 8px; flex-wrap: wrap; } & #postHeld b { font-size: 46px; font-weight: 800; font-stretch: 118%; } & #postHeld .bs { width: 100%; max-width: none; }
+  }
+}

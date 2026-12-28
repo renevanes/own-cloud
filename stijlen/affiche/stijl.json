@@ -1,0 +1,28 @@
+{
+  "id": "affiche",
+  "naam": "Affiche",
+  "versie": 1,
+  "bouwstenen": 1,
+  "over": {
+    "nl": "Zwart met vlakken in rood, geel en roze, en brede cijfers die je van een afstand leest.",
+    "en": "Black with blocks of red, yellow and pink, and wide figures you can read from a distance."
+  },
+  "kleur": {
+    "h": 90,
+    "c": 0.12,
+    "kleur": "#1d3fd6",
+    "tweede": "#ffc21a"
+  },
+  "held": {
+    "l": 0.18,
+    "c": 0.004
+  },
+  "boven": true,
+  "hoeken": "recht",
+  "letter": "Archivo",
+  "vormen": {
+    "dag": "balken",
+    "cijfers": "getallen",
+    "post": "balken"
+  }
+}
