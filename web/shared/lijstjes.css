@@ -11,6 +11,8 @@
 #noteLijst[hidden], #noteText[hidden], #noteDoen[hidden] { display: none; }
 #noteDoen { display: flex; flex-wrap: wrap; gap: 4px; padding-top: 8px; }
 #noteDoen .ghost { padding: 6px 8px; font-size: 14px; }
+/* Op de telefoon staan ze zo op één regel: de versies alleen als icoon, en alles dicht naast elkaar. */
+@media (max-width: 900px) { #noteDoen { gap: 0; } #noteDoen .ghost { padding: 6px; } #noteDoen [data-l=versies] { gap: 0; font-size: 0; } }
 #noteDoen select { width: auto; max-width: 220px; font-size: 14px; }
 .day-list.lijst .dag { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin: 16px 0 6px; font-size: 14px; }
 .day-list.lijst .dag > span::first-letter { text-transform: uppercase; }

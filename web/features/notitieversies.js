@@ -14,7 +14,7 @@ function wie(namen) {
 
 /** Het venster "Eerdere versies" bij een notitie (src/taken/versies.ts). Terugzetten is een gewone wijziging: wat er nu staat wordt dan zelf een eerdere versie. */
 export function createNotitieversies({ api, esc }) {
-  const dialog = document.createElement("dialog"); dialog.className = "dlg files-dlg"; dialog.id = "noteVersies"; dialog.setAttribute("aria-label", "Eerdere versies"); document.body.append(dialog);
+  const dialog = document.createElement("dialog"); dialog.className = "dlg groep-dlg"; dialog.id = "noteVersies"; dialog.setAttribute("aria-label", "Eerdere versies"); document.body.append(dialog);
   const kop = (titel, terug) => `<div class="row">${terug ? `<button type="button" class="ghost icoonknop" data-lijst aria-label="Terug">${icoon("links")}</button>` : ""}<h3 class="grow">${titel}</h3><button type="button" class="ghost icoonknop" data-dicht aria-label="Sluiten">${icoon("sluit")}</button></div>`;
   let nu = null;
 
