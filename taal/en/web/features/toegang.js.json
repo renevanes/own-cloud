@@ -1,5 +1,6 @@
 {
  "Lid": "Member",
+ "praat mee in 1 gesprek": "takes part in 1 conversation",
  "Gebruikt alleen de eigen mail, agenda, foto's en bestanden.": "Only uses their own mail, calendar, photos and files.",
  "Betaler": "Payer",
  "Ziet alle kosten en stelt het budget in.": "Sees all costs and sets the budget.",
@@ -33,6 +34,7 @@
  "{0} schakelde {1} uit": "{0} disabled {1}",
  "{0} zette {1} weer aan": "{0} enabled {1} again",
  "{0} verwijderde {1} met alle gegevens": "{0} deleted {1} with all data",
+ "praat mee in {0} gesprekken": "takes part in {0} conversations",
  "{0} gaf {1} een nieuw wachtwoord of een nieuwe link": "{0} gave {1} a new password or a new link",
  "{0} haalde de rol van {1} weg": "{0} removed the role of {1}",
  "{0} maakte {1} betaler": "{0} made {1} a payer",

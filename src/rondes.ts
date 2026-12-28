@@ -36,6 +36,7 @@ import { abonnementRonde } from "./inkoop/abonnementen.js";
 import { drainInkoop } from "./inkoop/index.js";
 import { drainPapieren } from "./papieren/index.js";
 import { purgeKluis } from "./kluis/routes.js";
+import { ruimChat } from "./chat/index.js";
 import { houdAangemeld } from "./koppelingen/aanmelden.js";
 import { leesNieuwsbrieven } from "./mail/nieuwsbrieven.js";
 import { drainOutbox } from "./mail/outbox.js";
@@ -92,6 +93,7 @@ export function vasteRondes(app: FastifyInstance) {
   elke(app, UUR, "oude gebeurtenissen", () => ruimGebeurtenissen());
   elke(app, UUR, "taken opruimen", () => purgeTaken());
   elke(app, UUR, "kluis opruimen", () => purgeKluis());
+  elke(app, UUR, "chat opruimen", () => ruimChat());
   elke(app, UUR, "verplaatst", () => ruimVerplaatst());
   elke(app, UUR, "back-ups van apps", () => purgeAppbackups());
   elke(app, UUR, "nabestaanden", () => nabestaandenRonde());

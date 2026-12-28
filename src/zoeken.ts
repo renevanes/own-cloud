@@ -85,7 +85,7 @@ export const IN_BOEK = "COALESCE((SELECT boek_id FROM contact_boek WHERE contact
 export const fotoHier = (me: number, omgeving?: number) => (inOmgevingSql(me, omgeving, "foto", "p.id") === "1" ? "1"
   : `CASE WHEN p.user_id = ${Number(me)} THEN ${inOmgevingSql(me, omgeving, "foto", "p.id")} ELSE EXISTS (SELECT 1 FROM album_photos ap JOIN albums a ON a.id = ap.album_id WHERE ap.photo_id = p.id AND ${inOmgevingSql(me, omgeving, "album", "a.id", "a.user_id")}) END`);
 const plek = (r: { omgeving?: number }) => (r.omgeving ? { omgeving: r.omgeving } : {});
-const bladzijde = (kolommen: string, van: string, params: unknown[], volgorde: string, aantal: number, vanaf: number) => ({
+export const bladzijde = (kolommen: string, van: string, params: unknown[], volgorde: string, aantal: number, vanaf: number) => ({
   totaal: db.prepare(`SELECT COUNT(*) ${van}`).pluck().get(...params) as number,
   rijen: db.prepare(`SELECT ${kolommen} ${van} ORDER BY ${volgorde} LIMIT ? OFFSET ?`).all(...params, aantal, vanaf) as any[],
 });

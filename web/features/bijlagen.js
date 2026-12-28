@@ -86,8 +86,8 @@ export function createBijlagen({ api, esc, melding }, delen) {
   // ───────── Meesturen met een mail ─────────
 
   /** Met een eigen adres staat het bij een andere dienst (elders.js). */
-  const bestand = (f) => ({ url: f.adres ? `${f.adres}&download=1` : `/api/bestanden/${f.id}/inhoud/${encodeURIComponent(f.naam)}?download=1`, filename: f.naam, size: f.grootte, mime: f.soort });
-  const foto = (p) => ({ url: `/api/photos/${p.id}/download`, filename: p.filename, size: 0, mime: p.mime });
+  const bestand = (f) => ({ ding: f.adres ? null : { soort: "bestand", id: f.id }, url: f.adres ? `${f.adres}&download=1` : `/api/bestanden/${f.id}/inhoud/${encodeURIComponent(f.naam)}?download=1`, filename: f.naam, size: f.grootte, mime: f.soort });
+  const foto = (p) => ({ ding: { soort: "foto", id: p.id }, url: `/api/photos/${p.id}/download`, filename: p.filename, size: 0, mime: p.mime });
   /** Kies bestanden of foto's; `klaar` krijgt ze zoals een bijlage. */
   function kies(klaar) {
     const start = () => {

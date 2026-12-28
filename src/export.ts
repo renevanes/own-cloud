@@ -51,6 +51,9 @@ const selections = {
   invitations: "SELECT * FROM mail_invites WHERE user_id=?",
   notes: "SELECT id,title,body,pinned,created,updated,deleted_at FROM user_notes WHERE user_id=? ORDER BY id",
   taskLists: "SELECT id,name,created FROM task_lists WHERE user_id=? ORDER BY id",
+  // Gesprekken waar je in zit, met wat je daar nu ziet: dus ook wat anderen aan je schreven.
+  chatMessages: `SELECT g.id AS gesprek,g.soort,g.naam,b.nr,b.user_id AS van_id,COALESCE((SELECT COALESCE(NULLIF(name,''),localpart) FROM users u WHERE u.id=b.user_id),(SELECT value FROM settings WHERE key='owner_name' AND b.user_id=COALESCE((SELECT value+0 FROM settings WHERE key='owner_id'),1))) AS van,b.user_id=l.user_id AS ik,b.tekst,b.antwoord_op,b.gemaakt,b.gewijzigd,(SELECT group_concat(naam,', ') FROM chat_bijlagen WHERE bericht_id=b.id) AS bijlagen
+    FROM chat_leden l JOIN chat_gesprekken g ON g.id=l.gesprek_id JOIN chat_berichten b ON b.gesprek_id=g.id AND b.nr>l.vanaf WHERE l.user_id=? AND b.weg=0 AND b.wat IS NULL ORDER BY g.id,b.nr`,
   tasks: "SELECT id,list_id,title,note,due,remind_at,repeat,tz,done_at,created,updated,deleted_at FROM tasks WHERE user_id=? ORDER BY id",
   taskComments: "SELECT r.id,r.task_id,r.user_id,r.tekst AS text,r.created FROM taak_reacties r JOIN tasks t ON t.id=r.task_id WHERE t.user_id=? ORDER BY r.id",
   fileVersions: "SELECT id,file_id,size,sha256,updated,vervangen FROM file_versions WHERE user_id=? ORDER BY id",

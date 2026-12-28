@@ -118,7 +118,8 @@ jobs:
   browser:
     needs: versie
     if: needs.versie.outputs.skip != 'true' && needs.versie.outputs.browser != '[]'
-    # Twee delen naast elkaar, en binnen elk deel twee proeven tegelijk met elk een eigen server (playwright.config.ts).
+    # Drie delen naast elkaar, en binnen elk deel twee proeven tegelijk met elk een eigen server (playwright.config.ts).
+    # Hetzelfde aantal staat in webapp.yml, ci.yml en scripts/getest.sh; anders blijft er een deel ongetest (test/getest.test.ts let daarop).
     strategy:
       fail-fast: false
       matrix: { deel: "${{ fromJSON(needs.versie.outputs.browser) }}" }
@@ -131,7 +132,7 @@ jobs:
       - run: scripts/ci-pakketten.sh ffmpeg libheif-examples libheif-plugin-libde265 poppler-utils tesseract-ocr tesseract-ocr-eng
       - run: npm ci || npm ci   # één keer opnieuw als het netwerk hapert
       - run: node scripts/face-models.mjs
-      - run: npx playwright install --with-deps chromium && npm run test:browser -- --shard=${{ matrix.deel }}/2
+      - run: npx playwright install --with-deps chromium && npm run test:browser -- --shard=${{ matrix.deel }}/3
 
   core:
     needs: versie

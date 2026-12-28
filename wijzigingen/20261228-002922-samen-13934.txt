@@ -1,0 +1,6 @@
+Er is een app Chat. Je praat met iemand in je cloud, met meer mensen, met een groep, of over een bestand, klant of project. Zet hem aan bij Meer.
+In Chat stuur je foto's en bestanden mee, zoek je alles terug en maak je van een bericht een taak of afspraak.
+Een gast praat alleen mee als je die zelf bij een gesprek zet. In de app opent alleen wie in een gesprek zit het, ook de eigenaar van de cloud niet.
+Meldingen voor Chat staan uit tot je ze zelf aanzet. Op de knop zie je wel hoeveel er nieuw is.
+Zonder verbinding lees en zoek je je gesprekken gewoon door. Wat je dan schrijft, gaat later vanzelf weg.
+Bij Regels kies je hoe lang berichten blijven. Vooraf blijven ze staan.

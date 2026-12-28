@@ -39,7 +39,7 @@ const STANDAARD = {
  * (src/indeling.ts); telefoon en computer hebben elk een eigen balk. Meer staat altijd achteraan in de balk en kan niet weg: daar
  * staan al je apps (features/meer.js), ook wat je uit de balk haalt. Zo raakt niemand iets kwijt.
  */
-export function createIndeling({ api, esc, me, section }, vandaag, apps) {
+export function createIndeling({ api, esc, me, section }, vandaag, apps, chat) {
   const root = section("indeling", "Indeling"), balk = document.querySelector(".tabs"), fold = { open: "Knoppen in de balk" }, dialog = document.createElement("dialog");
   dialog.className = "dlg"; dialog.id = "indelingDlg"; document.body.append(dialog); let blad = 0;
   const knop = (id) => balk.querySelector(`[data-tab="${id}"]`), welke = () => (phoneScreen() ? "telefoon" : "computer");
@@ -79,6 +79,7 @@ export function createIndeling({ api, esc, me, section }, vandaag, apps) {
     }
     for (const k of KNOPPEN) if (k.deel || k.doe) knop(k.id).hidden = !kan(k);
     for (const id of aan) balk.append(knop(id));
+    chat().toon(); // het aantal nieuwe berichten op de knop
   }
   function zet(nieuw) { bewaard = nieuw ?? {}; balkBij(); }
 
@@ -202,4 +203,4 @@ export function createIndeling({ api, esc, me, section }, vandaag, apps) {
 }
 
 /** Hoe dit onderdeel in de app komt: zie index.js. */
-export const onderdeel = { maak: (c, delen) => createIndeling(c, () => delen.vandaag, () => delen.apps), instellingen: (i, naam) => { if (naam === "indeling") i.toon(); } };
+export const onderdeel = { maak: (c, delen) => createIndeling(c, () => delen.vandaag, () => delen.apps, () => delen.chat), instellingen: (i, naam) => { if (naam === "indeling") i.toon(); } };

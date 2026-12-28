@@ -61,6 +61,8 @@ test("een nieuwe taak die op een later blad komt, zegt waar hij staat; een wegge
 
 test("notities bewaren vanzelf, en een wijziging op een ander toestel gaat nooit verloren", async ({ page, request }) => {
   const errors: string[] = []; page.on("pageerror", (e) => errors.push(e.message));
+  // Zonder open lijn (vanaf het herladen): dan bewaart dit scherm zelf de hele tekst. Met lijn: samen-typen.spec.ts.
+  await page.context().route("**/api/lijn*", (r) => r.abort());
   await page.goto("/#notities"); await page.locator("#notesNew").click(); await page.locator("#noteTitle").fill("Vakantie"); await page.keyboard.press("Enter"); await page.keyboard.type("Paspoort mee");
   await expect(page.locator("#noteState")).toHaveText("Opgeslagen"); await expect(page).toHaveURL(/#notities\/\d+$/);
   await page.reload(); await expect(page.locator("#noteText")).toHaveValue("Paspoort mee");
@@ -68,8 +70,13 @@ test("notities bewaren vanzelf, en een wijziging op een ander toestel gaat nooit
   await page.locator("#noteText").fill("Paspoort en tickets mee"); await page.locator('[data-tab="mail"]').click(); await page.locator('[data-tab="notities"]').click();
   await expect(page.locator("#noteList")).toContainText("Paspoort en tickets mee"); await page.locator("#noteList [data-id]").click(); await expect(page.locator("#noteText")).toHaveValue("Paspoort en tickets mee");
   const n = (await (await request.get("/api/notities", { headers: auth })).json()).items[0];
-  expect((await request.patch(`/api/notities/${n.id}`, { headers: auth, data: { tekst: "Van de telefoon", basis: n.gewijzigd } })).ok()).toBeTruthy();
-  await page.locator("#noteText").fill("Van de computer"); await expect(page.locator("#noteState")).toContainText("als kopie bewaard");
+  // De telefoon is de computer net voor.
+  let telefoon: boolean | undefined;
+  await page.context().route(`**/api/notities/${n.id}`, async (r) => {
+    if (r.request().method() === "PATCH") telefoon ??= (await request.patch(`/api/notities/${n.id}`, { headers: auth, data: { tekst: "Van de telefoon", basis: n.gewijzigd } })).ok();
+    await r.continue();
+  });
+  await page.locator("#noteText").fill("Van de computer"); await expect(page.locator("#noteState")).toContainText("als kopie bewaard"); expect(telefoon).toBe(true);
   const all = (await (await request.get("/api/notities", { headers: auth })).json()).items; expect(all.map((x: any) => `${x.titel}: ${x.begin}`).sort()).toEqual(["Vakantie (kopie): Van de computer", "Vakantie: Van de telefoon"]);
   // Weggooien en terugzetten.
   await page.locator("#noteDelete").click(); await expect(page.locator("#noteEditor")).toBeHidden(); await expect(page.locator("#noteList [data-id]")).toHaveCount(1);
