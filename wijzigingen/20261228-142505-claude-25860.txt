@@ -1,1 +1,0 @@
-Opslag laat nu ook bestanden zien die half zijn blijven liggen, bijvoorbeeld na een herstart tijdens het ophalen. Ze staan bij Resten en je kunt ze daar opruimen.
