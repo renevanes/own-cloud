@@ -75,6 +75,8 @@ test("een los bestand naar Nextcloud is daar zelf het begin, en een zoekgeraakt 
   const b = await mens("ben"), nr = await zetHier("Verslag.txt", "eerste versie"), id = await deel(nr, b, "write"), i = ben.staat.in[0]; assert.equal(i.aan, ben.adres);
   const buiten = await fetch(`${adres}/ocm/dav/`, { method: "PROPFIND", headers: { depth: "0" } }); assert.equal(buiten.status, 401);
   await ben.antwoord(i, true, true); assert.equal(stand(id), "invited"); assert.equal(await (await ben.open(i, "GET")).text(), "eerste versie"); assert.equal(stand(id), "accepted");
+  // Andere rechten vlak na dat ja, nog voordat er een ronde liep: het ja blijft staan.
+  for (const rol of ["read", "write"]) { await deel(nr, b, rol); assert.deepEqual([ben.staat.in.length, stand(id)], [1, "accepted"], rol); }
   assert.equal((await ben.open(i, "PUT", "", {}, "tweede versie")).status, 204); assert.equal(await doe("GET", `/api/bestanden/${nr}/inhoud/x`), "tweede versie");
   // Nee, of er later mee stoppen.
   assert.equal(await ben.antwoord(i, false), 201); assert.equal(stand(id), "declined"); assert.equal((await ben.open(i, "GET")).status, 403);
