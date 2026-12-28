@@ -1,0 +1,1 @@
+Na een overname blijft er geen grote oude database meer op je servers staan. Je cloud bewaart eerst wat nergens anders staat en wist daarna de rest. Wil je dat niet, zet het dan uit bij Regels.

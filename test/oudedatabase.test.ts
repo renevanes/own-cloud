@@ -45,19 +45,20 @@ test("alleen wat na de splitsing kwam en nu nergens staat; ook wat de vorige lei
   leider.close();
 });
 
-test("pas wissen als de eigenaar het wil, en dan blijft het uittreksel", async () => {
+test("wissen kan uit; staat het aan, dan blijft het uittreksel", async () => {
   fs.rmSync(path.join(map, "orphans"), { recursive: true, force: true });
   const { s, leider } = await splits("b", (d) => zet(d, 3, "nooit aangekomen"), (d) => zet(d, 9, "nieuw")), svc = { dataDir: map, stores: [s], keys: { db: key }, db: leider }, keuze = instellingen.get("oude-databases")!;
+  assert.equal(keuze.standaard, true); keuze.standaard = false; // uitgezet bij Regels
   await bekijkOude(svc); const rest = JSON.parse(fs.readFileSync(path.join(opzij("b"), "rest.json"), "utf8"));
-  assert.deepEqual([rest.alles, rest.mist.length, JSON.parse(rest.mist[0].data).tekst], [1, 1, "nooit aangekomen"]); assert.ok(fs.existsSync(oudBestand("b")), "standaard blijft hij staan");
+  assert.deepEqual([rest.alles, rest.mist.length, JSON.parse(rest.mist[0].data).tekst], [1, 1, "nooit aangekomen"]); assert.ok(fs.existsSync(oudBestand("b")), "dan blijft hij staan");
   const boek = new Logdoos(tmp); zetLogdoos(boek); await bekijkOude(svc); zetLogdoos(null); // ook als hij al bekeken is, staat elke dag in het logboek wat er nog is
   assert.match(boek.lees({ aantal: 9, soorten: ["taak"] }).map((r) => r.tekst).join(), /die er nog staan: 1, samen [\d,]+ GB\. Wijzigingen daaruit die nergens anders staan: 1 \(notities 1\), apart bewaard\./); boek.sluit();
-  const was = keuze.standaard; keuze.standaard = true;
+  keuze.standaard = true;
   try {
     await bekijkOude(svc); assert.deepEqual(fs.readdirSync(opzij("b")), ["rest.json"]);
     await bekijkOude(svc); assert.ok(fs.existsSync(opzij("b"))); await bekijkOude(svc, Date.now() + 366 * 864e5); assert.ok(!fs.existsSync(opzij("b")), "na een jaar is ook het uittreksel weg");
     const c = await splits("c", (d) => zet(d, 9, "zelfde"), (d) => zet(d, 9, "zelfde")); await bekijkOude({ ...svc, stores: [c.s], db: c.leider }); assert.ok(!fs.existsSync(opzij("c")), "er mist niets"); c.leider.close();
-  } finally { keuze.standaard = was; leider.close(); }
+  } finally { leider.close(); }
 });
 
 test("bij twijfel gebeurt er niets", async () => {

@@ -5,7 +5,7 @@
  * Neemt een andere server de leiding over, dan kan de vorige leider nog wijzigingen hebben die niemand kreeg. Hij haalt daarna alles opnieuw op, en
  * zijn oude database gaat opzij. Zit die helemaal in de opslag, dan gaat hij weg (plaats.ts). Zo niet, dan zoekt dit uit vanaf welke wijziging de nieuwe
  * leider iets anders schreef. Alles daarvóór staat overal; alles daarna komt in een klein uittreksel naast de oude database (rest.json). De eigenaar
- * ziet in het centrale logboek hoeveel het er waren en in welk soort gegevens. Wil hij dat bij Regels, dan gaat daarna de oude database zelf weg.
+ * ziet in het centrale logboek hoeveel het er waren en in welk soort gegevens. Daarna gaat de oude database zelf weg, tenzij hij dat bij Regels uitzet.
  *
  * Bij twijfel gebeurt er niets: een antwoord dat nog niet kan, komt een dag later.
  */
@@ -74,6 +74,6 @@ export async function bekijkOude(svc: { dataDir: string; stores: ObjectStore[]; 
     if (mist.length) for (const e of ["", "-wal", "-shm"]) fs.rmSync(db + e, { force: true }); else fs.rmSync(map, { recursive: true });
     noteer("info", "taak", mist.length ? `Oude database opgeruimd. De ${mist.length} wijzigingen die nergens anders staan zijn bewaard.` : "Oude database opgeruimd: alles erin staat ook in de nieuwe.");
   } catch { /* niet te lezen: laten staan */ }
-  if (staat.aantal) noteer("info", "taak", `Oude databases die er nog staan: ${staat.aantal}, samen ${(staat.bytes / 1e9).toFixed(1).replace(".", ",")} GB. Wijzigingen daaruit die nergens anders staan: ${staat.mist.length}${staat.mist.length ? ` (${perTabel(staat.mist)}), apart bewaard` : ""}.${staat.onbekend ? ` Nog niet te vergelijken: ${staat.onbekend}.` : ""} Opruimen kan je cloud zelf, als je dat bij Regels aanzet.`);
+  if (staat.aantal) noteer("info", "taak", `Oude databases die er nog staan: ${staat.aantal}, samen ${(staat.bytes / 1e9).toFixed(1).replace(".", ",")} GB. Wijzigingen daaruit die nergens anders staan: ${staat.mist.length}${staat.mist.length ? ` (${perTabel(staat.mist)}), apart bewaard` : ""}.${staat.onbekend ? ` Nog niet te vergelijken: ${staat.onbekend}.` : ""}${oudeDatabasesWeg() ? "" : " Opruimen kan je cloud zelf, als je dat bij Regels aanzet."}`);
 }
 const perTabel = (l: Entry[]) => { const per: Record<string, number> = {}; for (const e of l) per[e.tbl] = (per[e.tbl] ?? 0) + 1; return Object.entries(per).map(([t, n]) => `${t} ${n}`).join(", "); };
