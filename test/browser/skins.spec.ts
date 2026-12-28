@@ -24,7 +24,7 @@ test("een skin kiezen: los van het thema, ook in de Kluis, en in de Android-app"
   const naarApp = JSON.parse(await page.evaluate(() => (window as any).gekregen.at(-1))); expect(naarApp.skin).toBe("glas"); expect(naarApp.licht["--accent"]).toBe("#0c6b4e");
   // Een ander thema laat de skin staan, en andersom.
   await klapUit(page, "Thema"); await page.locator("[data-kies=zee]").click(); await expect.poll(() => vanCloud(page)).toEqual({ thema: "zee", skin: "glas" }); expect(await skin(page)).toBe("glas");
-  await page.route("**/app.js", (r) => r.abort()); await page.reload(); expect(await skin(page)).toBe("glas"); await page.unroute("**/app.js");
+  await page.context().route("**/app.js", (r) => r.abort()); await page.reload(); expect(await skin(page)).toBe("glas"); await page.context().unroute("**/app.js");
   await page.goto("/kluis/"); expect(await skin(page)).toBe("glas");
   await page.goto("/#instellingen/thema"); await page.locator("[data-standaard]").click(); await expect.poll(() => skin(page)).toBe("strak"); await expect.poll(() => vanCloud(page)).toBeUndefined();
   await page.getByRole("button", { name: "Ongedaan maken" }).click(); await expect.poll(() => vanCloud(page)).toEqual({ thema: "zee", skin: "glas" });
@@ -32,12 +32,12 @@ test("een skin kiezen: los van het thema, ook in de Kluis, en in de Android-app"
 
 test("in de Android-app zet de app zelf de skin op de Kluis en Beheer, en die blijft staan", async ({ page }) => {
   // Zoals ThemaRegel.pagina: deze pagina's zitten in de app en weten niets van wat de webapp op het toestel bewaart.
-  await page.route("**/kluis/", async (r) => { const antwoord = await r.fetch(); await r.fulfill({ response: antwoord, body: (await antwoord.text()).replace("<html", '<html data-skin="glas"') }); });
+  await page.context().route("**/kluis/", async (r) => { const antwoord = await r.fetch(); await r.fulfill({ response: antwoord, body: (await antwoord.text()).replace("<html", '<html data-skin="glas"') }); });
   await page.goto("/kluis/"); expect(await skin(page)).toBe("glas"); await page.emulateMedia({ colorScheme: "dark" }); await page.waitForTimeout(100); expect(await skin(page)).toBe("glas");
 });
 
 test("snel achter elkaar kiezen: je nieuwste keuze springt niet terug als het antwoord op de vorige later komt", async ({ page }) => {
-  await openOp(page, "instellingen/thema"); await page.route("**/api/settings/thema", async (r) => { await new Promise((ok) => setTimeout(ok, 300)); await r.continue(); });
+  await openOp(page, "instellingen/thema"); await page.context().route("**/api/settings/thema", async (r) => { await new Promise((ok) => setTimeout(ok, 300)); await r.continue(); });
   await page.evaluate(() => { const w = window as any; w.gezien = []; new MutationObserver(() => w.gezien.push(document.documentElement.dataset.skin ?? "strak")).observe(document.documentElement, { attributeFilter: ["data-skin"] }); });
   await page.locator("[data-kies=zee]").click(); await klapUit(page, "Skin"); await page.locator("[data-skinkeuze=strip]").click(); await page.locator("[data-skinkeuze=glas]").click();
   await expect.poll(() => vanCloud(page)).toEqual({ thema: "zee", skin: "glas" }); await expect(page.locator(".form-msg:visible", { hasText: "Opgeslagen." })).toBeVisible();

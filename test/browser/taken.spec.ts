@@ -88,7 +88,7 @@ for (const lijn of [true, false]) test(`"Opgeslagen" staat er pas als ook bewaar
   if (!lijn) { await page.context().route("**/api/lijn*", (r) => r.abort()); await page.reload(); await expect(page.locator("#app")).toBeVisible(); }
   // De eerste keer bewaren duurt tot je klaar bent met typen.
   let verder!: () => void; const getypt = new Promise<void>((r) => { verder = r; });
-  await page.route("**/api/notities", async (r) => { if (r.request().method() !== "POST") return r.continue(); const antwoord = await r.fetch(); await getypt; await r.fulfill({ response: antwoord }); });
+  await page.context().route("**/api/notities", async (r) => { if (r.request().method() !== "POST") return r.continue(); const antwoord = await r.fetch(); await getypt; await r.fulfill({ response: antwoord }); });
   await page.goto("/#notities"); await page.locator("#notesNew").click(); await page.locator("#noteTitle").fill("Vakantie"); await page.keyboard.press("Enter"); await page.keyboard.type("Paspoort mee"); verder();
   await expect(page.locator("#noteState")).toHaveText("Opgeslagen"); const items = (await (await request.get("/api/notities", { headers: auth })).json()).items;
   expect(items.map((x: any) => `${x.titel}: ${x.begin}`)).toEqual(["Vakantie: Paspoort mee"]); await page.reload(); await expect(page.locator("#noteText")).toHaveValue("Paspoort mee");

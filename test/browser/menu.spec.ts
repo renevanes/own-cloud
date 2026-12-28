@@ -81,7 +81,7 @@ test("wat moet er nog: één regel op Vandaag, één lijst, en wat je niet wilt 
 });
 
 test("een klant van een aanbieder: abonnement en hulp openen op de goede plek in Beheer", async ({ page }) => {
-  await alsApp(page, { console: true }); await page.route("**/api/me", async (r) => { const x = await r.fetch(), j = await x.json(); if (j.user) j.user.klant = true; await r.fulfill({ status: x.status(), json: j }); });
+  await alsApp(page, { console: true }); await page.context().route("**/api/me", async (r) => { const x = await r.fetch(), j = await x.json(); if (j.user) j.user.klant = true; await r.fulfill({ status: x.status(), json: j }); });
   await inloggen(page); await naar(page, "instellingen/mijncloud"); await scherm(page).getByRole("button", { name: "Abonnement" }).click();
   await naar(page, "instellingen/hulp"); await scherm(page).getByRole("button", { name: "Vraag je aanbieder" }).click();
   expect(await page.evaluate(() => (window as any).geopend)).toEqual([["openConsoleAt", "#abonnement"], ["openConsoleAt", "#hulpvraag"]]);

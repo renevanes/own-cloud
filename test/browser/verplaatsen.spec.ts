@@ -68,7 +68,7 @@ test("zoeken terwijl het tellen nog loopt: aanvinken kan pas als de lijst bij he
   const { doe } = await begin(request), adres = (await doe("get", "/api/mail/messages?folder=inbox"))[0].from_addr; await page.clock.install();
   await page.setViewportSize({ width: 390, height: 780 }); await binnen(page, "instellingen/omgevingen"); const sec = page.locator('.settings-sec[data-sec="omgevingen"]'), d = page.locator("dialog:modal"), lijst = d.locator(".omg-soorten"), mail = lijst.locator("[data-soort=bericht]");
   // De eerste telling komt pas binnen als je al typt, en de klok staat even stil: het zoeken begint dus nog niet.
-  let los = () => {}; const wacht = new Promise<void>((r) => { los = r; }); await page.route(/\/los\/telling$/, async (r) => { await wacht; await r.continue(); });
+  let los = () => {}; const wacht = new Promise<void>((r) => { los = r; }); await page.context().route(/\/los\/telling$/, async (r) => { await wacht; await r.continue(); });
   await sec.getByRole("button", { name: "Verplaatsen", exact: true }).click(); await expect(lijst).toContainText("Tellen"); await page.clock.pauseAt(Date.now() + 5000); await d.getByLabel("Zoeken op woord").fill(adres); los();
   await expect(mail).toBeAttached(); await expect(lijst).toHaveAttribute("inert"); await page.clock.resume();
   await expect(lijst).not.toHaveAttribute("inert"); await mail.check(); await expect(d.getByRole("button", { name: "Verder" })).toBeEnabled();
