@@ -25,7 +25,7 @@ function onderdelen() {
     if (er) { const p = er.properties[0]; if (!p.value.split(", ").includes(deel)) p.value += `, ${deel}`; return; }
     uit.set(purl, { type: "library", "bom-ref": purl, ...o, purl, properties: [{ name: "eigencloud:deel", value: deel }] });
   };
-  const npm = (naam, versie) => `pkg:npm/${naam.replace("@", "%40")}@${versie}`;
+  const npm = (naam, versie) => `pkg:npm/${naam.split("/").map(encodeURIComponent).join("/")}@${versie}`;
   for (const [plek, p] of Object.entries(JSON.parse(lees("package-lock.json")).packages)) {
     if (!plek || p.dev || p.link) continue;
     const naam = plek.slice(plek.lastIndexOf("node_modules/") + 13), som = /^(sha\d+)-(.+)$/.exec(p.integrity ?? "");
