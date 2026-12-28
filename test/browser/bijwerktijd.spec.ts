@@ -7,7 +7,7 @@ test("bijwerken op eigen tijden: dagen, uren, aankijken, pauze en een eigen mome
   await page.route("**/api/cluster/status", (r) => r.fulfill({ json: { enabled: true, update } }));
   await page.route("**/api/cluster/update", (r) => { const b = r.request().postDataJSON(); gestuurd.push(b); update.window = b.window.split("-").map(Number); Object.assign(update.plan, b.plan); return r.fulfill({ json: { ok: true, update } }); });
   await page.goto("/"); await page.locator("#password").fill("browser-test-password"); await page.locator("#loginForm button.primary").click(); await expect(page.locator("#app")).toBeVisible();
-  await page.goto("/#instellingen/vanzelf"); const root = page.locator('.settings-sec[data-sec="vanzelf"]'), dlg = page.locator("#bijwerktijdDlg");
+  await page.goto("/#instellingen/vanzelf"); const root = page.locator('[data-blok="vanzelf"]'), dlg = page.locator("#bijwerktijdDlg");
   const open = async () => { if (!(await root.locator("[data-actie=bijwerken]").isVisible())) await root.locator("summary", { hasText: "Zelf kiezen" }).click(); await root.locator("[data-actie=bijwerken]").click(); await page.locator("#vanzelfDlg").getByRole("button", { name: "Wanneer bijwerken" }).click(); await expect(dlg).toBeVisible(); };
   await open(); await expect(dlg.locator("[data-tijd]")).toBeHidden();
   await dlg.locator("[name=hoe]").selectOption("tijd"); for (const d of ["Maandag", "Dinsdag", "Woensdag", "Donderdag", "Vrijdag"]) await dlg.getByRole("checkbox", { name: d }).uncheck();
@@ -54,7 +54,7 @@ test("zo gaat een update bij jou: loopt mee met je keuzes, en wie wat koos", asy
   await page.route("**/api/cluster/status", (r) => r.fulfill({ json: { enabled: true, nodes: [n("ams", "Amsterdam", "data"), n("fra", "Frankfurt", "data"), n("hel", "Helsinki", "witness")], update } }));
   await page.route("**/api/cluster/update", (r) => { gestuurd.push(r.request().postDataJSON()); return r.fulfill({ json: { ok: true, update } }); });
   await page.goto("/"); await page.locator("#password").fill("browser-test-password"); await page.locator("#loginForm button.primary").click(); await expect(page.locator("#app")).toBeVisible();
-  await page.goto("/#instellingen/vanzelf"); const root = page.locator('.settings-sec[data-sec="vanzelf"]'), dlg = page.locator("#bijwerktijdDlg");
+  await page.goto("/#instellingen/vanzelf"); const root = page.locator('[data-blok="vanzelf"]'), dlg = page.locator("#bijwerktijdDlg");
   await root.locator("summary", { hasText: "Zelf kiezen" }).click(); await root.locator("[data-actie=bijwerken]").click(); await page.locator("#vanzelfDlg").getByRole("button", { name: "Wanneer bijwerken" }).click();
   await dlg.locator("summary", { hasText: "Zo gaat een update" }).click(); const koppen = dlg.locator(".verloop li b");
   await expect(koppen).toHaveText(["Helsinki wordt bijgewerkt", "Frankfurt wordt bijgewerkt", "Frankfurt neemt het over", "Amsterdam wordt bijgewerkt", "Amsterdam neemt de leiding weer over"]);

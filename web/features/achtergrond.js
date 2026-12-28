@@ -1,9 +1,10 @@
+import { blokStand } from "/shared/binnen.js";
 import { icoon } from "/shared/iconen.js";
 import { tijd } from "/shared/weergave.js";
 import { foldSections } from "./fold.js";
 import { melding } from "./melding.js";
 
-/** Op de achtergrond (src/achtergrond.ts): wat je cloud vanzelf doet, hoeveel er nog ligt en waarom iets wacht. Alleen voor de eigenaar. */
+/** Op de achtergrond (src/achtergrond.ts), een blok op het scherm Bewaking en onderhoud: wat je cloud vanzelf doet, hoeveel er nog ligt en waarom iets wacht. Alleen voor de eigenaar. */
 const TAAK = {
   import: { naam: "Gegevens importeren", uitleg: "Wat je bij Importeren hebt geüpload, komt in je cloud.", icoon: "ophalen", naar: ["importeren", "Importeren"] },
   mailkopie: { naam: "Andere mail kopiëren", uitleg: "Mail van je andere adressen komt hierheen. Zet je dit stil, dan komt nieuwe mail van die adressen later binnen.", icoon: "mail", naar: ["mailkopie", "Andere mail kopiëren"] },
@@ -21,7 +22,7 @@ const TAAK = {
   notities: { naam: "Notities doorzoekbaar maken", uitleg: "Zo vind je een notitie ook als je andere woorden gebruikt.", icoon: "notitie" },
   uitschrijven: { naam: "Opnames uitschrijven", uitleg: "Maakt van een gesprek tekst, op je eigen server.", icoon: "microfoon" },
   inpakken: { naam: "Opslag opruimen", uitleg: "Slaat bestanden zuiniger op. Er gaat niets weg.", icoon: "opslag", naar: ["opslaggebruik", "Opslag"] },
-  backup: { naam: "Volledige back-up", uitleg: "Dit gaat altijd door. Zo raak je bij pech niets kwijt.", icoon: "beveiligd", naar: ["bewaking", "Bewaking"] },
+  backup: { naam: "Volledige back-up", uitleg: "Dit gaat altijd door. Zo raak je bij pech niets kwijt.", icoon: "beveiligd" },
   backuptest: { naam: "Back-uptest", uitleg: "Haalt je gegevens op een aparte plek terug uit elke back-up en kijkt elk bestand na. Met veel foto's duurt dat uren.", icoon: "beveiligd", naar: ["backuptests", "Back-uptests"] },
 };
 /** Loopt er nog geen, dan begint "Nu doen" een nieuwe. */
@@ -64,14 +65,15 @@ function maak({ api, esc, section, houdBij }) {
     if (!d) return;
     const rustig = d.taken.filter((t) => t.stand === "klaar" && !t.fout), actief = d.taken.filter((t) => !rustig.includes(t));
     const plek = (t) => ["bezig", "tweede", "beurt", "straks", "nacht", "rem", "vol", "klaar", "stil"].indexOf(t.stand); actief.sort((a, b) => plek(a) - plek(b));
+    blokStand(root, String(actief.length + d.werk.opdrachten.length + (d.werk.mail ? 1 : 0) + (d.werk.mailFout ? 1 : 0) || "Niets"));
     const stil = d.taken.some((t) => t.stand === "stil"), kan = d.taken.some((t) => t.magStil && t.stand !== "stil");
     root.innerHTML = `<h2>Op de achtergrond</h2>
-      <p class="muted">${actief.length ? "Dit doet je cloud vanzelf. Je mail en de rest gaan altijd voor. Tik op een taak om hem stil te zetten of meteen te laten doen." : "Er loopt nu niets. Nieuwe taken beginnen vanzelf."}</p>
+      <p class="muted">${actief.length ? "Je mail en de rest gaan altijd voor. Tik op een taak om hem stil te zetten of meteen te laten doen." : "Er loopt nu niets. Nieuwe taken beginnen vanzelf."}</p>
       ${actief.length ? lijst(actief) : ""}
-      <div class="row" style="margin-top:12px">${kan ? `<button type="button" class="ghost" data-alles="stil">Alles stilzetten</button>` : ""}${stil ? `<button type="button" class="primary" data-alles="verder">Alles verder laten gaan</button>` : ""}</div>
+      <div class="row" style="margin:12px 0">${kan ? `<button type="button" class="ghost" data-alles="stil">Alles stilzetten</button>` : ""}${stil ? `<button type="button" class="primary" data-alles="verder">Alles verder laten gaan</button>` : ""}</div>
       ${verder()}
       ${rustig.length ? `<details class="fold" data-nofold data-klaar ${open ? "open" : ""}><summary>Klaar<span class="fold-state">${rustig.length}</span></summary>${lijst(rustig)}</details>` : ""}
-      <p class="muted" data-nofold>Een kleine server? Bij <a href="#instellingen/afspraken">Regels</a> kun je zwaar werk alleen 's nachts laten doen.${d.cluster ? ` Wat je cloud zelf mag bijwerken en herstarten, kies je bij <a href="#instellingen/vanzelf">Onderhoud</a>.` : ""}</p>`;
+      <p class="muted" data-nofold>Zwaar werk alleen 's nachts? Dat kies je bij <a href="#instellingen/afspraken">Regels</a>.</p>`;
     foldSections(root, fold);
     root.querySelector("[data-klaar]")?.addEventListener("toggle", (e) => { open = e.target.open; });
   }
@@ -128,4 +130,4 @@ function maak({ api, esc, section, houdBij }) {
 }
 
 /** Hoe dit onderdeel in de app komt: zie index.js. */
-export const onderdeel = { maak, instellingen: (d, naam) => { if (naam === "achtergrond") d.show(); } };
+export const onderdeel = { maak, instellingen: (d, naam) => { if (naam === "achtergrond") return d.show(); } };

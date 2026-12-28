@@ -1,12 +1,13 @@
+import { blokStand } from "/shared/binnen.js";
 import { icoon } from "/shared/iconen.js";
 import { tijd } from "/shared/weergave.js";
 import { foldSections } from "./fold.js";
 
 /**
- * Voortgang van updates (src/cluster/voortgang.ts): hoe ver je cloud is met een nieuwe versie, per server en per stap, en hoelang het nog
+ * Updates (src/cluster/voortgang.ts), een blok op het scherm Bewaking en onderhoud: hoe ver je cloud is met een nieuwe versie, per server en per stap, en hoelang het nog
  * duurt. Loopt er niets, dan zie je welke versie er draait en wat er straks komt. Daaronder de updates van hiervoor, met waar de tijd in ging.
  */
-const PER_PAGINA = 5, MINUUT = 60_000;
+const PER_PAGINA = 4, MINUUT = 60_000;
 const nf = (n) => Number(n).toLocaleString("nl-NL");
 const dag = (ms) => new Date(ms).toLocaleDateString("nl-NL", { day: "numeric", month: "long", ...(new Date(ms).getFullYear() === new Date().getFullYear() ? {} : { year: "numeric" }) });
 const moment = (ms) => (new Date(ms).toDateString() === new Date().toDateString() ? `vandaag om ${tijd(ms)}` : `${dag(ms)} om ${tijd(ms)}`);
@@ -28,13 +29,13 @@ const FASE = {
 };
 
 function maak({ api, esc, section, houdBij }, delen) {
-  const root = section("voortgang", "Voortgang van updates"), fold = {};
+  const root = section("voortgang", "Updates"), fold = {};
   const dialog = document.createElement("dialog"); dialog.className = "dlg"; dialog.id = "voortgangDlg"; document.body.append(dialog);
   dialog.addEventListener("click", (e) => { if (e.target === dialog || e.target.closest("[data-close]")) dialog.close(); });
   /** weg: sinds wanneer de cloud niet antwoordt terwijl hij zich bijwerkt. */
   let d = null, toon = PER_PAGINA, eerder = [], weg = 0, bezig = false;
 
-  const stapNaam = (s) => ({ begin: "Voorbereiden", extra: "Extra server klaarzetten", wissel: `${esc(s.naam ?? "")} neemt het over`, proef: `${esc(s.naam ?? "")} draait proef`, terug: `${esc(s.naam ?? "")} neemt de leiding weer over` })[s.soort] ?? esc(s.naam ?? "");
+  const stapNaam = (s) => ({ begin: "Voorbereiden", extra: "Extra server klaarzetten", wissel: `${esc(s.naam ?? "")} neemt het over`, proef: `${esc(s.naam ?? "")} draait proef`, terug: `${esc(s.naam ?? "")} neemt het weer over` })[s.soort] ?? esc(s.naam ?? "");
 
   // ───────── De update die loopt ─────────
   function stapRij(s, v) {
@@ -53,7 +54,7 @@ function maak({ api, esc, section, houdBij }, delen) {
       <p class="vg-tijden">${v.bezig < MINUUT ? `Net begonnen. ${nog}` : `Al ${duurt(v.bezig)} bezig. ${nog}`}</p>
       ${let_ ? `<div class="meer-status warn" role="status"><i></i><span class="grow"><b>${let_[0]}</b><small>${let_[1]}</small></span></div>` : ""}
       <ol class="vg-stappen">${v.stappen.map((s) => stapRij(s, v)).join("")}</ol>
-      <p class="muted">${v.reserve ? "Je kunt gewoon doorwerken. Je servers gaan één voor één, zodat er altijd een blijft werken." : "Je hebt geen reserve. Je cloud is daarom een paar minuten weg als hij opnieuw start."}</p>`;
+      <p class="muted">${v.reserve ? "Je kunt gewoon doorwerken." : "Je hebt geen reserve. Je cloud is daarom een paar minuten weg als hij opnieuw start."}</p>`;
   }
 
   // ───────── Er loopt niets ─────────
@@ -84,8 +85,9 @@ function maak({ api, esc, section, houdBij }, delen) {
   }
 
   function teken(melding = "", fout = false) {
-    if (!d.cluster) { root.innerHTML = `<h2>Voortgang van updates</h2><p>Deze cloud draait op één losse server. Bijwerken doe je daar zelf.</p>`; return; }
-    root.innerHTML = `<h2>Voortgang van updates</h2>
+    if (!d.cluster) { root.innerHTML = ""; return; } // één losse server: dan is dit blok er niet (menu.js)
+    blokStand(root, d.loopt ? `${d.loopt.procent}%` : d.straks.mislukt ? "Niet gelukt" : d.straks.klaar ? "Staat klaar" : d.versie);
+    root.innerHTML = `<h2>Updates</h2>
       ${d.loopt ? loopt(d.loopt) : `${rust()}${knoppen()}`}
       <p class="form-msg ${fout ? "error" : "ok"}" role="status">${esc(melding)}</p>
       ${eerder.length ? `<h3 data-state="${nf(d.aantal)}">Eerdere updates</h3><ul class="meer-group">${eerder.slice(0, toon).map(rij).join("")}</ul>${d.aantal > toon ? `<button type="button" class="ghost" data-meer>Meer laten zien</button>` : ""}` : ""}
@@ -126,11 +128,11 @@ function maak({ api, esc, section, houdBij }, delen) {
   });
 
   async function laad() {
-    toon = PER_PAGINA; if (!d) root.innerHTML = `<h2>Voortgang van updates</h2><p class="muted">Bezig met laden…</p>`;
-    try { const klaar = await haal(); teken(klaar); } catch (err) { if (!d) root.innerHTML = `<h2>Voortgang van updates</h2><p class="error" role="alert">${esc(err.message)}</p>`; }
+    toon = PER_PAGINA; if (!d) root.innerHTML = `<h2>Updates</h2><p class="muted">Bezig met laden…</p>`;
+    try { const klaar = await haal(); teken(klaar); } catch (err) { if (!d) root.innerHTML = `<h2>Updates</h2><p class="error" role="alert">${esc(err.message)}</p>`; }
   }
   return { show: laad };
 }
 
 /** Hoe dit onderdeel in de app komt: zie index.js. */
-export const onderdeel = { maak, instellingen: (d, naam) => { if (naam === "voortgang") d.show(); } };
+export const onderdeel = { maak, instellingen: (d, naam) => { if (naam === "voortgang") return d.show(); } };

@@ -39,7 +39,7 @@ function maak({ esc, me, section, gezond, logUit, klapTelefoon }, delen) {
           const smal = phoneScreen(), kop = document.createElement(smal ? "summary" : "h3"); vak = document.createElement(smal ? "details" : "div"); kop.textContent = r.naam; vak.append(kop, root);
           if (smal) { vak.className = "fold"; oneOpen([vak]); }
         }
-        vak.dataset.blok = r.sec; blokken[id].append(vak); blokken[id].hidden = false; blokken[id].classList.toggle("heel", r.binnen === "heel");
+        vak.dataset.blok = r.sec; blokken[id].append(vak); blokken[id].hidden = false; blokken[id].classList.toggle("heel", MENU[id].regels.every((x) => !x.binnen || x.binnen === "heel"));
       }
       root.hidden = false; root.closest("[data-blok]").hidden = !mag(r);
     }

@@ -1,6 +1,7 @@
 /**
- * Bewaking: hoe druk je cloud het heeft, wanneer hij weg was, en het gewone onderhoud. Wat er mis is staat bij
- * Gezondheid; hier zie je het verloop. Kort scherm: de stand bovenaan, de rest zit op de telefoon dichtgeklapt.
+ * Bewaking: hoe druk je cloud het heeft, wanneer hij weg was, wat er gebeurde, en wat je hem nu kunt laten doen. Wat er mis is staat bij
+ * Gezondheid; hier zie je het verloop. Dit is het begin van het scherm Bewaking en onderhoud: de blokken Updates (voortgang.js), Op de
+ * achtergrond (achtergrond.js) en Wat je cloud zelf doet (vanzelf.js) staan eronder.
  */
 import { bytes, tijd } from "/shared/weergave.js";
 import { foldSections } from "./fold.js";
@@ -14,7 +15,7 @@ const duur = (ms) => { const m = Math.max(1, Math.round(ms / 60_000)), u = Math.
 const dagNaam = (d) => new Date(`${d}T12:00`).toLocaleDateString("nl-NL", { day: "numeric", month: "short" });
 const kort = (ms) => `${new Date(ms).toLocaleDateString("nl-NL", { day: "numeric", month: "short" })}, ${tijd(ms)}`;
 
-export function createBewaking({ api, esc, section, houdBij }) {
+export function createBewaking({ api, esc, section, houdBij }, delen) {
   const root = section("bewaking", "Bewaking"), fold = {}, toon = { storing: PER_PAGINA, log: PER_PAGINA }, grafiek = { maat: "cpu", periode: "dag" };
   let b = null, gezond = null, wacht = 0;
   const $ = (s) => root.querySelector(s);
@@ -27,6 +28,13 @@ export function createBewaking({ api, esc, section, houdBij }) {
     const tekst = s.fail ? (s.fail === 1 ? "Er is één probleem" : `Er zijn ${s.fail} problemen`) : s.warn ? watErIs(s) : "Alles werkt goed";
     return `<a class="meer-status ${s.fail ? "fail" : s.warn ? "warn" : "ok"}" href="#instellingen/gezondheid"><i></i><span class="grow"><b>${tekst}</b><small>Aan sinds ${esc(kort(b.gestart))}, versie ${esc(b.versie)}</small></span></a>`;
   }
+
+  /** Vraagt je cloud iets (vanzelf.js), dan staat dat bovenaan en niet alleen achter een dicht blok. */
+  function vraag() {
+    const l = delen.vanzelf.vragen(), el = $("#bewaakVraag"); if (!el) return;
+    el.innerHTML = l.length ? `<a class="meer-status warn" href="#instellingen/vanzelf"><i></i><span class="grow"><b>${l.length === 1 ? "Je cloud vraagt of iets mag" : `Je cloud vraagt of ${l.length} dingen mogen`}</b><small>${esc(l[0].titel)}</small></span></a>` : "";
+  }
+  addEventListener("onderhoud", vraag);
 
   // ───────── Grafiek: steeds één maat, dus één kleur en geen legenda ─────────
   function reeks() {
@@ -71,54 +79,46 @@ export function createBewaking({ api, esc, section, houdBij }) {
   const lijst = (alle, n, naam, regel, leeg) => (alle.length ? `<ul class="feature-list">${alle.slice(0, n).map(regel).join("")}</ul>${alle.length > n ? `<button type="button" class="ghost" data-meer="${naam}">Meer laten zien</button>` : ""}` : `<p class="muted">${leeg}</p>`);
   const check = (id) => gezond?.checks.find((c) => c.id === id);
 
-  function onderhoud() {
-    const bezig = (t) => b.werk.opdrachten.some((o) => o.type === t && o.status !== "failed"), software = check("software");
+  function laten() {
+    const bezig = (t) => b.werk.opdrachten.some((o) => o.type === t && o.status !== "failed");
     const knop = (doe, label, uit) => `<button type="button" class="ghost" data-doe="${doe}" ${uit ? "disabled" : ""}>${uit ? "Bezig" : label}</button>`;
     const rij = (naam, c, k) => li(naam, esc(c?.detail ?? ""), k);
     return `<ul class="feature-list">
-      ${b.cluster ? rij("Volledige back-up", check("backup.snapshot"), knop("backup", "Nu maken", bezig("snapshot"))) + li("Back-uptest", `${esc(check("backup.drill")?.detail ?? "")} <a href="#instellingen/backuptests">Alle tests bekijken</a>`, knop("test", "Nu testen", bezig("drill"))) + li("Versie van je cloud", `${esc(software?.detail ?? "")} <a href="#instellingen/voortgang">Voortgang bekijken</a>`, knop("bijwerken", "Bijwerken", bezig("update"))) : ""}
+      ${b.cluster ? rij("Volledige back-up", check("backup.snapshot"), knop("backup", "Nu maken", bezig("snapshot"))) + li("Back-uptest", `${esc(check("backup.drill")?.detail ?? "")} <a href="#instellingen/backuptests">Alle tests bekijken</a>`, knop("test", "Nu testen", bezig("drill"))) : ""}
       ${li("Alles controleren", gezond ? `Laatst om ${esc(tijd(gezond.checkedAt))}` : "", knop("controle", "Nu controleren"))}
       ${b.herstart ? li("Opnieuw starten", "Helpt als je cloud traag is of vastloopt. Hij is dan ongeveer een minuut weg.", knop("herstart", "Herstarten")) : ""}</ul>
       ${b.cluster ? "" : `<p class="muted">Deze cloud draait op één losse server. Back-ups en bijwerken regel je daar zelf.</p>`}`;
   }
-  /** Wat er loopt en hoe je dat stilzet staat op een eigen scherm (achtergrond.js); hier alleen of er iets is. */
-  const werk = () => `<ul class="feature-list bewaak-links"><li><a href="#instellingen/achtergrond">Bekijk wat er loopt, en zet het stil of laat het meteen doen</a></li></ul>`;
 
   function teken(melding = "", fout = false) {
     const n = b.nu, h = b.bereikbaar, fouten = b.punten.reduce((a, p) => a + p.f, 0), verzoeken = b.punten.reduce((a, p) => a + p.n, 0), ms = verzoeken ? b.punten.reduce((a, p) => a + p.ms * p.n, 0) / verzoeken : 0;
     const sinds = new Date(h.sinds).toLocaleDateString("nl-NL", { day: "numeric", month: "long" }), storingen = b.storingen.filter((s) => s.tot > h.sinds && s.reden !== "slapen").length;
     root.innerHTML = `<h2>Bewaking</h2><p class="form-msg ${fout ? "error" : "ok"}" role="status">${esc(melding)}</p>
-      ${status()}
+      <div id="bewaakVraag"></div>${status()}
       <div class="bewaak-meters">${meter("Processor", n.cpu, `${n.kernen} ${n.kernen === 1 ? "kern" : "kernen"}`, 90, 101)}${meter("Werkgeheugen", n.mem, `van ${bytes(n.memTotaal)}`, 90, 97)}${meter("Schijf", n.schijf, n.schijfVrij == null ? "" : `${bytes(n.schijfVrij)} vrij`)}</div>
       ${b.servers > 1 ? `<p class="muted">Dit is de server die nu het werk doet. De andere zie je bij <a href="#nodes">Servers</a>.</p>` : ""}
       <h3>Verloop</h3>
       <div class="bewaak-keuze"><select id="bewaakPeriode" aria-label="Periode"><option value="dag">24 uur</option><option value="maand">30 dagen</option></select><select id="bewaakMaat" aria-label="Wat je ziet">${Object.entries(MATEN).map(([k, v]) => `<option value="${k}">${v}</option>`).join("")}</select></div><div id="bewaakGrafiek"></div>
+      <p class="muted">Laatste 24 uur: ${b.gebruikers.actief} van ${b.gebruikers.totaal} gebruikers actief en ${getal(verzoeken)} verzoeken, waarvan ${getal(fouten)} misgingen.${verzoeken ? ` Een verzoek duurde gemiddeld ${getal(Math.round(ms))} milliseconden.` : ""}</p>
       <h3 data-state="${getal(h.procent)}%">Bereikbaar</h3>
       <p>Je cloud werkte ${getal(h.procent)}% van de tijd sinds ${sinds}${storingen ? `, en was ${storingen} keer weg` : ""}.</p>
       ${lijst(b.storingen, toon.storing, "storing", (s) => li(REDEN[s.reden] ?? "Storing", esc(kort(s.van)), `<b class="kosten-bedrag">${duur(s.tot - s.van)}</b>`), "Nog geen onderbrekingen gezien.")}
       <p class="muted">Dit is gemeten door je cloud zelf. Een storing in de verbinding ernaartoe ziet hij niet; daar let je telefoon op.</p>
-      <h3>Onderhoud</h3>${onderhoud()}
-      <h3 data-state="${b.werk.opdrachten.length + b.werk.mail + b.werk.mailFout + b.werk.overstappen + b.werk.overstappenFout || "Niets"}">Op de achtergrond</h3>${werk()}
-      <h3>Gebruik</h3><ul class="feature-list">${li("Gebruikers", "Actief in de laatste 24 uur", `<b class="kosten-bedrag">${b.gebruikers.actief} van ${b.gebruikers.totaal}</b>`)}${li("Verzoeken", `Laatste 24 uur${verzoeken ? `, gemiddeld ${getal(Math.round(ms))} milliseconden` : ""}`, `<b class="kosten-bedrag">${getal(verzoeken)}</b>`)}${li("Verzoeken die misgingen", "Laatste 24 uur", `<b class="kosten-bedrag">${getal(fouten)}</b>`)}</ul>
-      ${b.logboek.length ? `<h3>Wat er gebeurde</h3>${lijst(b.logboek, toon.log, "log", (r) => li(r.level === "info" ? esc(r.message) : `<b>${esc(r.message)}</b>`, esc(kort(r.ts))), "")}<ul class="feature-list bewaak-links"><li><a href="#instellingen/centraallog">Alles zien in het centrale logboek</a></li></ul>` : ""}
-      <h3>Meer beheer</h3><ul class="feature-list bewaak-links">${[["gezondheid", "Gezondheid"], ["kosten", "Kosten"], ["veilig", "Beveiliging"], ["gebruikers", "Gebruikers"], ["opslaggebruik", "Opslag"], ["opslag", "Limieten en spamcontrole"], ["fouten", "Foutlogboek van de app"], ["probleem", "Probleem doorgeven"], ["meldingen", "Meldingen instellen"]].map(([id, naam]) => `<li><a href="#instellingen/${id}">${naam}</a></li>`).join("")}</ul>`;
-    foldSections(root, fold);
+      <h3>Nu laten doen</h3>${laten()}
+      ${b.logboek.length ? `<h3>Wat er gebeurde</h3>${lijst(b.logboek, toon.log, "log", (r) => li(r.level === "info" ? esc(r.message) : `<b>${esc(r.message)}</b>`, esc(kort(r.ts))), "")}<ul class="feature-list bewaak-links"><li><a href="#instellingen/centraallog">Alles zien in het centrale logboek</a></li></ul>` : ""}`;
+    foldSections(root, fold); vraag();
     for (const [id, k] of [["#bewaakPeriode", "periode"], ["#bewaakMaat", "maat"]]) { const s = $(id); s.value = grafiek[k]; s.onchange = () => { grafiek[k] = s.value; tekenGrafiek(); }; }
     tekenGrafiek();
     root.querySelectorAll("[data-meer]").forEach((k) => { k.onclick = () => { toon[k.dataset.meer] += 20; teken(); }; });
     root.querySelectorAll("[data-doe]").forEach((k) => { k.onclick = async () => { k.disabled = true; try { await doe(k.dataset.doe); } catch (e) { teken(e.message, true); } }; });
   }
 
-  // ───────── Onderhoud ─────────
+  // ───────── Nu laten doen ─────────
   async function doe(wat) {
     const fix = (action) => api("/api/health/fix", { method: "POST", body: { action } });
     if (wat === "backup") { await fix("snapshot:run"); return laad("De back-up is gestart. Dat duurt meestal een paar minuten."); }
     if (wat === "test") { await fix("drill:run"); return laad("De test is gestart: je cloud zet zijn back-up terug op een aparte plek en kijkt alles na."); }
     if (wat === "controle") return laad("Alles is opnieuw gecontroleerd.", true);
-    if (wat === "bijwerken") {
-      if (!confirm("Je cloud kijkt of er een nieuwe versie is en zet die er meteen op. Hij is dan ongeveer een minuut weg. Doorgaan?")) return teken();
-      await api("/api/cluster/update", { method: "POST", body: { now: true } }); return laad("Je cloud wordt bijgewerkt.");
-    }
     if (!confirm("Je cloud is ongeveer een minuut weg voor iedereen die hem gebruikt. Er gaat niets verloren. Nu opnieuw starten?")) return teken();
     const oud = b.gestart; await api("/api/bewaking/herstart", { method: "POST", body: {} });
     teken("Je cloud start opnieuw. Dit scherm werkt zichzelf bij."); root.querySelectorAll("[data-doe]").forEach((k) => { k.disabled = true; });
@@ -147,7 +147,12 @@ export function createBewaking({ api, esc, section, houdBij }) {
     if (JSON.stringify(nu) !== JSON.stringify(b.werk)) await laad();
     return nu.opdrachten.some((o) => o.status !== "failed");
   });
-  return { show: (name) => { if (name !== "bewaking") return; toon.storing = toon.log = PER_PAGINA; if (!b) root.innerHTML = `<h2>Bewaking</h2><p class="muted">Bezig met laden…</p>`; laad(); } };
+  /** Kom je hier langs het menu of een melding over de drukte, dan begin je bij het overzicht en niet bij het blok dat vorige keer open stond. */
+  function overzicht() {
+    if (!/\/(loopt|bewaking)$/.test(location.hash)) return;
+    fold.open = null; for (const d of root.parentElement.querySelectorAll("details.fold[open]")) d.open = false;
+  }
+  return { show: (name) => { if (name !== "bewaking") return; overzicht(); toon.storing = toon.log = PER_PAGINA; if (!b) root.innerHTML = `<h2>Bewaking</h2><p class="muted">Bezig met laden…</p>`; return laad(); } };
 }
 
 /** Hoe dit onderdeel in de app komt: zie index.js. */

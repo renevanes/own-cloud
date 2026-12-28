@@ -54,8 +54,8 @@ test("bewaking: een back-up die loopt, ziet zelf dat hij klaar is", async ({ pag
   let bezig = true;
   await page.route("**/api/bewaking", async (route) => {
     const echt = await (await route.fetch()).json();
-    await route.fulfill({ json: { ...echt, werk: { ...echt.werk, opdrachten: bezig ? [{ type: "snapshot", status: "running", updated: 1 }] : [] } } });
+    await route.fulfill({ json: { ...echt, cluster: true, werk: { ...echt.werk, opdrachten: bezig ? [{ type: "snapshot", status: "running", updated: 1 }] : [] } } });
   });
-  await page.goto("/#instellingen/bewaking"); const kop = page.locator('.settings-sec[data-sec="bewaking"] summary', { hasText: "Op de achtergrond" });
-  await expect(kop).toContainText("1"); bezig = false; await expect(kop).toContainText("Niets", snel);
+  await page.goto("/#instellingen/bewaking"); const blok = page.locator('[data-blok="bewaking"]'); await blok.locator("summary", { hasText: "Nu laten doen" }).click();
+  await expect(blok.getByRole("button", { name: "Bezig" })).toBeDisabled(); bezig = false; await expect(blok.getByRole("button", { name: "Nu maken" })).toBeEnabled(snel);
 });

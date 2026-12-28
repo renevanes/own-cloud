@@ -13,6 +13,7 @@
  *   ook   dit scherm heeft zijn vaste plek ergens anders; dit is een tweede weg erheen
  *   binnen  geen regel maar meteen op dit scherm zelf, bovenaan: "koppen" = elk kopje van dat scherm is een blok, "blok" = het hele scherm is één blok met deze naam, "heel" = het staat er gewoon.
  *         Zijn eigen adres blijft werken (shared/binnen.js). Neem dit voor een scherm met een paar keuzes of één knop
+ *   ververs  (bij de lijst zelf) ook met de knop om te verversen, voor blokken waar je iets ziet lopen
  */
 export const MENU = {
   begin: { naam: "Instellingen", regels: [
@@ -161,17 +162,20 @@ export const MENU = {
     { sec: "beoordeling", naam: "Beoordeling", sub: "Hoe goed aanbieders zijn, en wat jij eist", icoon: "wereld" },
   ] },
   onderhoud: { naam: "Onderhoud en back-ups", onder: "mijncloud", als: ["eigenaar"], regels: [
-    { sec: "bewaking", naam: "Bewaking", sub: "Drukte, onderbrekingen en onderhoud", icoon: "gezond" },
-    { sec: "vanzelf", naam: "Onderhoud", sub: "Wat je cloud zelf doet en wat hij eerst vraagt", icoon: "instellingen", als: ["cluster"] },
+    { sec: "loopt", naam: "Bewaking en onderhoud", sub: "Drukte, updates en wat er nu loopt", icoon: "gezond" },
     { sec: "backuptests", naam: "Back-uptests", sub: "Wanneer getest, en of terughalen lukte", icoon: "goed", als: ["cluster"] },
     { naar: "nodes", plek: "#runDrill", naam: "Back-up maken of testen", icoon: "herhaal", als: ["cluster"] },
     { sec: "thuiskopie", naam: "Kopie thuis", sub: "Je NAS haalt zelf alles op", icoon: "huis" },
-    { sec: "voortgang", naam: "Voortgang van updates", sub: "Hoe ver hij is, en hoelang het nog duurt", icoon: "klok", als: ["cluster"] },
     { naar: "nodes", plek: "#software", naam: "Je cloud bijwerken", sub: "Vanzelf, of wanneer jij het wilt", icoon: "download", als: ["cluster"] },
     { doe: "beheer", naam: "Beheer: servers en back-ups", sub: "Starten, laten slapen en wakker maken", icoon: "server", als: ["app"] },
     { sec: "telefoon", naam: "Beheer staat in de app", sub: "Starten, slapen en sleutels", icoon: "telefoon", als: ["browser"], ook: true },
-    { sec: "achtergrond", naam: "Op de achtergrond", sub: "Wat er loopt, stilzetten of meteen doen", icoon: "ververs" },
     { sec: "centraallog", naam: "Centraal logboek", sub: "Wat servers, taken en de app melden", icoon: "logboek" },
+  ] },
+  loopt: { naam: "Bewaking en onderhoud", onder: "onderhoud", als: ["eigenaar"], ververs: true, regels: [
+    { sec: "bewaking", naam: "Bewaking", sub: "Drukte, onderbrekingen en wat er gebeurde", icoon: "gezond", binnen: "heel" },
+    { sec: "voortgang", naam: "Updates", sub: "Hoe ver hij is, en hoelang het nog duurt", icoon: "klok", als: ["cluster"], binnen: "blok" },
+    { sec: "achtergrond", naam: "Op de achtergrond", sub: "Wat er loopt, stilzetten of meteen doen", icoon: "ververs", binnen: "blok" },
+    { sec: "vanzelf", naam: "Wat je cloud zelf doet", sub: "En wat hij eerst vraagt", icoon: "instellingen", als: ["cluster"], binnen: "blok" },
   ] },
   nieuw: { naam: "Nog een cloud", onder: "mijncloud", uitleg: "Dit heb je maar zelden nodig. Je cloud van nu blijft gewoon werken.", regels: [
     { doe: "andere", naam: "Een andere cloud openen", sub: "Erbij in deze app, met een adres of een uitnodiging", icoon: "wissel", als: ["app"] },
