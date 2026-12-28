@@ -1,5 +1,12 @@
 [
   {
+    "version": "1.300",
+    "date": "2026-12-28",
+    "changes": [
+      "Staan er nog oude databases op een server, dan zegt het centrale logboek nu elke dag hoeveel ruimte ze innemen en of er iets in staat dat nergens anders is."
+    ]
+  },
+  {
     "version": "1.299",
     "date": "2026-12-28",
     "changes": [

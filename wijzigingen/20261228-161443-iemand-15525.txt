@@ -1,1 +1,0 @@
-Staan er nog oude databases op een server, dan zegt het centrale logboek nu elke dag hoeveel ruimte ze innemen en of er iets in staat dat nergens anders is.
