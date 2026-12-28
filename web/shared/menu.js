@@ -82,7 +82,7 @@ export const MENU = {
     { sec: "opslaggebruik", naam: "Opslag", sub: "Waar de ruimte aan opgaat, en opruimen", icoon: "opslag" },
     { sec: "opslagsoorten", naam: "Soorten opslag", sub: "Snel, goedkoop of archief, met prijzen", icoon: "archief", als: ["eigenaar"], ook: true },
     { sec: "tijdmachine", naam: "Tijdmachine", sub: "Terughalen wat je kwijt bent", icoon: "terugdraai" },
-    { sec: "appbackups", naam: "Back-ups van andere apps", sub: "Zoals sms en oproepen uit René Tools", icoon: "telefoon" },
+    { sec: "appbackups", naam: "Back-ups van andere apps", sub: "Zoals sms en oproepen van je telefoon", icoon: "telefoon" },
     { sec: "offline", naam: "Offline op dit apparaat", sub: "Ook zonder internet lezen", icoon: "offline" },
     { sec: "gegevens", naam: "Je gegevens meenemen", sub: "Alles downloaden in één bestand", icoon: "download" },
   ] },
@@ -175,7 +175,8 @@ export const MENU = {
     { sec: "telefoon", naam: "Dit doe je in de app", sub: "Zet de app op je telefoon om te beginnen", icoon: "telefoon", als: ["browser"], ook: true },
   ] },
   hulp: { naam: "Hulp", onder: "begin", regels: [
-    { sec: "probleem", naam: "Probleem doorgeven", sub: "Klaar om te plakken bij Claude of wie je helpt", icoon: "kopieer" },
+    { doe: "uitleg", naam: "Uitleg en filmpjes", sub: "Per app en per onderwerp", icoon: "hulp" },
+    { sec: "probleem", naam: "Probleem doorgeven", sub: "Klaar om te plakken bij wie je helpt", icoon: "kopieer" },
     { sec: "doen", naam: "Wat moet er nog", sub: "Alles wat openstaat in één lijst", icoon: "taken" },
     { naar: "zoeken", naam: "Hoe doe ik dat?", sub: "Zoek op wat je wilt doen", icoon: "zoek" },
     { naar: "assistent", naam: "Vraag het de assistent", sub: "Die kent de weg in de app", icoon: "assistent" },

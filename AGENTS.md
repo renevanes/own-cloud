@@ -64,6 +64,8 @@ Lijsten waar iedereen iets aan toevoegt, ontstaan uit de bestanden zelf. Werk er
 
 - **De openbare site** (`site/`, uitleg in `site/LEESMIJ.md`): beschrijft Eigen Cloud zoals het is als alles er staat (keuze van Rene,
   26-12-2026), in de tegenwoordige tijd en zonder kanttekeningen. Alleen bij de knop voor een pakket staat dat bestellen nog niet open is.
+- **Hulp online**: elk scherm heeft een pagina op de openbare site, gemaakt uit de teksten van de app zelf (`scripts/hulp.ts`). Schrijf uitleg dus één keer, in `src/wegwijzer/hulp.ts`; een nieuwe app of een
+  nieuw scherm komt er vanzelf bij. Verandert een scherm dat in een filmpje zit (`scripts/films/film/`), maak dat filmpje dan opnieuw: `npm run films -- <naam>`.
 - **Onderdeel van de webapp**: één bestand in `web/features/` met onderaan `export const onderdeel = { maak, instellingen }`
   (uitleg in `web/features/index.js`). Het staat dan vanzelf in de app als `features.<bestandsnaam>`; `index.js` hoeft niet mee.
 - **Vanzelf verversen**: laat een scherm gegevens uit een tabel zien, zet die tabel dan in `src/stand.ts` en het scherm in

@@ -1,4 +1,5 @@
 import { BASISAPPS } from "/shared/basisapps.js";
+import { hulpAdres } from "/shared/hulpadres.js";
 import { icoon } from "/shared/iconen.js";
 import { knip } from "/shared/knip.js";
 import { MENU } from "/shared/menu.js";
@@ -88,7 +89,7 @@ function maak({ api, esc, me }, delen) {
       a.extra && stand.samen ? schakel("anderen", a.anderen, "Ook voor de anderen", "Iedereen in je cloud kan hem dan gebruiken") : "",
       eigen ? `<li><a class="meer-row" href="#instellingen/${eigen[0]}"><span class="grow">${esc(eigen[1].naam)}</span>${icoon("rechts", "chev")}</a></li>` : ""].filter(Boolean);
     een.innerHTML = `<header class="app-kop"><span class="tegel">${icoon(a.icoon)}</span><div><h2>${esc(a.naam)}</h2><p class="muted">${esc(a.soortnaam)}${label ? ` <span class="pill">${label}</span>` : ""}</p></div></header>
-      <p class="app-doe">${!a.aan ? (a.vast ? "" : `<button type="button" class="primary" data-erbij="${esc(a.id)}">Toevoegen</button>`) : a.knop ? `<a class="btn primary" href="${esc(a.knop.adres ?? `#${a.knop.id}`)}">Openen</a>` : ""}</p>
+      <p class="app-doe">${!a.aan ? (a.vast ? "" : `<button type="button" class="primary" data-erbij="${esc(a.id)}">Toevoegen</button>`) : a.knop ? `<a class="btn primary" href="${esc(a.knop.adres ?? `#${a.knop.id}`)}">Openen</a>` : ""} <a class="btn" href="${hulpAdres(`#meer/${a.id}`)}" target="_blank" rel="noopener noreferrer">Uitleg</a></p>
       <p>${esc(a.uitleg)}</p>${label ? `<p class="muted">${esc(zegt)}</p>` : ""}
       ${a.kan.length ? `<ul class="app-kan">${a.kan.map((k) => `<li>${icoon("vink")}<span>${esc(k)}</span></li>`).join("")}</ul>` : ""}
       ${a.gegevens ? `<p class="app-gegevens">${icoon("slot")}<span>${esc(a.gegevens)}</span></p>` : ""}

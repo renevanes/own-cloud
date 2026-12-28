@@ -32,7 +32,7 @@ kopieer=copy plak=clipboard-paste print=printer oog=eye pauze=pause inloggen=log
 stekker=plug los=unplug aanuit=power persoon-erbij=user-plus terugdraai=undo-2 hulp=life-buoy terug=arrow-left verder=arrow-right
 verboden=ban koop=shopping-cart betaal=credit-card beveiligd=shield-check wekker=alarm-clock vergroot=maximize
 bewaar=save opmaak=type vet=bold cursief=italic opsomming=list
-info=info bord=square-kanban deur=door-open tabel=table
+vraagteken=circle-question-mark info=info bord=square-kanban deur=door-open tabel=table
 microfoon=mic rekenblad=file-spreadsheet presentatie=presentation tegels=layout-grid compact=align-justify kolommen=columns-3 groot=grid-2x2 heel=gallery-vertical-end gesprek=messages-square toetsen=keyboard""".split()
 # Getekend voor Eigen Cloud: dit staat niet in Lucide.
 EIGEN = {"samenvatten": '<path d="M4 5h16"/><path d="M4 10h16"/><path d="M4 15h9"/><path d="m17 15 1 2.5 2.5 1-2.5 1-1 2.5-1-2.5-2.5-1 2.5-1z"/>'}

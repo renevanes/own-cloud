@@ -1,6 +1,7 @@
+import { SITE } from "/shared/hulplink.js";
 import { icoon, MERK } from "/shared/iconen.js";
 
-const SITE = "https://renevanes.github.io/own-cloud/", BEWAARD = "eigen-huisstijl";
+const BEWAARD = "eigen-huisstijl";
 const KLEUREN = [["#0c6b4e", "Groen"], ["#1f5fbf", "Blauw"], ["#0b7285", "Petrol"], ["#6741d9", "Paars"], ["#b02a6b", "Roze"], ["#c0342a", "Rood"], ["#b45309", "Oranje"], ["#37424a", "Grijs"]];
 
 /**

@@ -23,6 +23,7 @@
     "app": "tsx scripts/app.ts",
     "taal": "tsx scripts/taal.ts",
     "site": "tsx scripts/site.ts",
+    "films": "tsx scripts/films.ts",
     "test:browser": "playwright test"
   },
   "keywords": [],

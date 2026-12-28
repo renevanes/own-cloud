@@ -55,5 +55,6 @@
  "agenda": "calendar",
  "contacten": "contacts",
  "mail": "mail",
- "bestanden": "files"
+ "bestanden": "files",
+ "sinds {0}": "since {0}"
 }

@@ -1,5 +1,6 @@
 import { icoon } from "/shared/iconen.js";
 import { BINNEN } from "/shared/binnen.js";
+import { hulpAdres } from "/shared/hulpadres.js";
 import { MENU } from "/shared/menu.js";
 import { oneOpen, phoneScreen } from "./fold.js";
 import { watErIs } from "./gezondheid.js";
@@ -89,6 +90,7 @@ function maak({ esc, me, section, gezond, logUit, klapTelefoon }, delen) {
     const waarde = uitnodigingen ? `${uitnodigingen} nieuw` : nieuw ? `${nieuw} nieuw` : "", sub = r.sec === "mijncloud" ? stand().tekst : r.sub;
     const in_ = `<span class="tegel">${icoon(r.icoon)}</span><span class="grow">${esc(r.naam)}${sub ? `<small>${esc(sub)}</small>` : ""}</span>${waarde ? `<span class="val${nieuw ? " nieuw" : ""}">${esc(waarde)}</span>` : ""}${icoon("rechts", "chev")}`;
     const plaats = `data-regel="${id}.${i}"`;
+    if (r.doe === "uitleg") return `<li><a class="meer-row" href="${hulpAdres("")}" target="_blank" rel="noopener noreferrer">${in_}</a></li>`; // de openbare site, buiten de app
     return `<li>${r.doe ? `<button type="button" class="meer-row" ${plaats}>${in_}</button>` : `<a class="meer-row" href="#${r.sec ? `instellingen/${r.sec}` : r.naar}" ${plaats}>${in_}</a>`}</li>`;
   }
   /** Eén blokje met regels, of een paar onder elkaar als een regel met `kaart` een nieuw begint. */

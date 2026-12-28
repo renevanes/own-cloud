@@ -12,6 +12,8 @@ volgKnoppen();
 
 for (const start of [startInloggen, startNavigatie]) start();
 
+// De hulp op de openbare site, in de taal van deze pagina.
+if (document.documentElement.lang !== "nl") document.querySelector("[data-uitleg]").href = `https://renevanes.github.io/own-cloud/${document.documentElement.lang}/hulp.html`;
 fetch("/v1/brand").then((r) => r.json()).then(applyBrand).catch(() => {});
 // Geopend vanuit de app of console van de eigenaar met een eenmalig inlogbewijs (#/overzicht?ticket=…): meteen
 // inloggen, zonder mailcode. Het bewijs gaat daarna uit het adres.

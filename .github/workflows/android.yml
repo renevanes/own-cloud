@@ -20,6 +20,10 @@ on:
       - "site/**"
       - "taal/*/site/**"
       - scripts/site.ts
+      - scripts/films.ts
+      - "scripts/films/**"
+      - scripts/hulp.ts
+      - scripts/hulpgegevens.ts
       - playwright.config.ts
       - .github/workflows/pages.yml
 permissions:
