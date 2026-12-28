@@ -27,7 +27,8 @@ test("koppelen, zien hoe het gaat en loskoppelen", async ({ page, request }) => 
     for (const [soort, wat] of [["Windows", "windows"], ["Mac", "mac"], ["Linux", "linux-deb"]]) { await dlg.getByRole("button", { name: soort, exact: true }).click(); await expect(dlg.locator("a.btn").first()).toHaveAttribute("href", `/api/security/computers/programma?soort=${wat}`); }
     await expect(dlg.getByText("Deze computer koppelen")).toHaveAttribute("href", /^http:\/\/127\.0\.0\.1:21747\/koppel\?cloud=http/);
     await dlg.getByText("Zo werkt het").click(); await expect(dlg).toContainText("Dan blijven beide versies staan");
-    await rij.getByRole("button", { name: /loskoppelen/ }).click(); await dlg.getByRole("button", { name: "Loskoppelen", exact: true }).click(); await expect(rij).toHaveCount(0);
+    await rij.getByRole("button", { name: /loskoppelen/ }).click(); await dlg.getByRole("button", { name: "Loskoppelen", exact: true }).click();
+    await expect(dlg.locator("#computerLijst")).toHaveCount(1); await expect(rij).toHaveCount(0); // de lijst komt pas terug als het loskoppelen klaar is
     expect((await request.get("/dav/computer/mappen", { headers: { authorization: `Bearer ${sleutel}` } })).status()).toBe(401);
   } finally { programma.close(); }
   expect(errors).toEqual([]);

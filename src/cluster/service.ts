@@ -31,6 +31,7 @@ import { ingreepRonde } from "../onderhoud/ingreep.js";
 import { Doorloop } from "./doorloop.js";
 import { antwoord as logboekVoor, startDelen } from "../centraallog/delen.js"; import { TAAKSOORTEN } from "../centraallog/soorten.js"; import { alleenHier, noteer } from "../centraallog/vang.js";
 import { vastRonde } from "./vastwacht.js";
+import { testHier } from "./backuptestreserve.js";
 import { runJobs, autoHeal, createJob, choosePlacement, type JobType } from "./jobs.js";
 import { backupRonde } from "./backupronde.js";
 import { oefenRonde } from "./oefening/regie.js";
@@ -768,6 +769,8 @@ export class ClusterService {
         return { ...updates.localNodeInfo(), mist: this.ontbreekt(), kwijt: this.kwijt().length, alleenHier: this.db ? this.kopie.aantal() : 0 };
       case "logboek":
         return logboekVoor(m.heeft);
+      case "backuptest":
+        return testHier(this, { opdracht: String(m.opdracht), store: String(m.store), verwacht: Number(m.verwacht) || 0, stop: m.stop === true });
       case "kwijt":
         return { lijst: this.kwijt() };
       case "applyUpdate": {

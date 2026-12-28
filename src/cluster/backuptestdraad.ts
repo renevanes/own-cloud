@@ -44,7 +44,7 @@ export function testApart(werk: Werk, ruimte: () => Promise<void>, ver?: (v: Voo
       w.postMessage("door");
     };
     w.on("message", (b: Bericht) => {
-      if ("vraag" in b) { const sinds = Date.now(); return void ruimte().then(() => door(sinds), (e: Error) => { uitslag = () => mis(e); void w.terminate(); }); }
+      if ("vraag" in b) { const sinds = Date.now(); return void ruimte().then(() => door(sinds), (e: Error) => { if (!uitslag) void w.terminate(); uitslag ??= () => mis(e); }); }
       if ("voortgang" in b) return ver?.(b.voortgang);
       uitslag = "klaar" in b ? () => goed({ ...b.klaar, duur: { ...b.klaar.duur, gewacht } }) : () => mis(new Error(b.fout));
     });

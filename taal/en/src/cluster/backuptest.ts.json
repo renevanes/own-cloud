@@ -1,6 +1,8 @@
 {
+ "de hoofdcloud": "the main cloud",
+ "Back-uptest van {0} klaar na {1}. Database terughalen: {2}. {3} bestanden nakijken ({4} GB): {5}, waarvan {6} wachten op ander werk. Al nagekeken vóór een herstart: {7}. Getest op: {8}": "Backup test of {0} finished after {1}. Getting the database back: {2}. Checking {3} files ({4} GB): {5}, of which {6} waiting for other work. Already checked before a restart: {7}. Tested on: {8}",
  "1 seconde": "1 second",
+ "De back-uptest kan niet op {0}: {1}. De hoofdcloud doet het zelf": "The backup test can't run on {0}: {1}. The main cloud does it itself",
  "Back-uptest: je cloud was nog leeg, dus er viel niets terug te halen": "Restore test: your cloud was still empty, so there was nothing to restore",
- "leeg, terwijl er wel gegevens in je cloud staan": "empty, although there is data in your cloud",
- "Back-uptest van {0} klaar na {1}. Database terughalen: {2}. {3} bestanden nakijken ({4} GB): {5}, waarvan {6} wachten op ander werk. Al nagekeken vóór een herstart: {7}": "Backup test of {0} finished after {1}. Getting the database back: {2}. Checking {3} files ({4} GB): {5}, of which {6} waiting for other work. Already checked before a restart: {7}"
+ "leeg, terwijl er wel gegevens in je cloud staan": "empty, although there is data in your cloud"
 }

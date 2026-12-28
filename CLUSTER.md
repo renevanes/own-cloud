@@ -149,6 +149,8 @@ Zware acties mogen de cloud niet laten omvallen, en valt er toch een server om, 
   Gezondheid waarom: de aanbieder weigert, antwoordt niet, is traag, of je cloud haalt het in.
 - **Back-uptest apart** (`src/cluster/backuptestdraad.ts`): terughalen en ontsleutelen gebeurt in een eigen draad met lagere voorrang, die vóór elk bestand ruimte vraagt. Hij haalt twaalf bestanden
   tegelijk op, want bij kleine bestanden is het vooral wachten op de opslag. In het centrale logboek staat per opslag waar de tijd in ging zitten.
+  Is er een reserve die bij is, dezelfde versie draait en genoeg ruimte heeft, dan doet die het zware deel (`src/cluster/backuptestreserve.ts`); de
+  leider houdt de opdracht en de uitslag, en vraagt elke paar tellen hoe het gaat. Zonder zo'n reserve doet de leider het zelf.
 - **Bijwerken** gaat pas door naar de volgende server als de vorige weer gezond en helemaal bij is.
 - **Geen patstelling** (`wieDoetMee` in `src/cluster/updates.ts`): een update wacht een half uur op een server die niet antwoordt. Daarna maakt de cloud
   een volledige back-up en werken de andere servers zich bij, ook als er geen reserve is; de cloud is dan een paar minuten weg. Vanzelf hooguit eens per
