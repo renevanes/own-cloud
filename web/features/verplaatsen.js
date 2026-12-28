@@ -92,7 +92,7 @@ function maak({ api, esc, me, lijst: mailLijst }, delen) {
         ${tekst ? `<p class="muted">${tekst}</p>` : ""}${kan && !vast ? '<label class="check"><input type="checkbox" name="kopie"><span class="grow">Kopie maken, dit blijft ook staan</span></label>' : ""}${meeVak(apart)}
         ${adressen.length ? `<label>Nieuwe mail<select name="voortaan"><option value="">Alleen dit verplaatsen</option>${adressen.map((a) => `<option value="${esc(a)}">${esc(a.startsWith("@") ? `Voortaan alles van iedereen bij ${a.slice(1)}` : `Voortaan alles van ${a}`)}</option>`).join("")}</select></label>` : ""}
         <p class="error" role="alert"></p>${PLEK[soort] && omg().lijst().some((o) => plekken(o, soort).length > (soort === "bestand" ? 0 : 1)) ? '<div class="row"><button type="button" class="ghost" data-geen-icoon data-plek>Zelf een plek kiezen</button></div>' : ""}${vak ? '<div class="row"><button type="button" class="ghost" data-geen-icoon data-vak>Het hele postvak verplaatsen</button></div>' : ""}`, terug);
-      $("ul").onclick = (e) => { const b = e.target.closest("[data-omg]"); if (!b) return; const o = omg().vind(b.dataset.omg); if (o.id === nu && !kopie() && !voortaan()) dialog.close(); else void stuur(o); };
+      $("ul").onclick = (e) => { const b = e.target.closest("[data-omg]"); if (!b) return; const o = omg().vind(b.dataset.omg); if (o.id === nu && !kopie() && !voortaan() && !$("[name=mee]")?.checked) dialog.close(); else void stuur(o); };
       const p = $("[data-plek]"); if (p) p.onclick = () => plaats(kopie()); const v = $("[data-vak]"); if (v) v.onclick = () => doe(() => postvak(vak, { klaar, terug: eerste }));
     };
     /** Een bepaalde agenda, lijst, map of een bepaald adresboek, uit alle omgevingen. */

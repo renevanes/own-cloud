@@ -244,7 +244,8 @@ export async function breng(me: number, o: Opdracht): Promise<Uitkomst> {
   // Eerst wat achterblijft, dan het postvak zelf: zo staat er nooit even iets op de verkeerde plek. En het postvak gaat als laatste terug.
   if (blijft.size) await stuk("gesprek", () => houd(me, [...blijft].filter((g) => vakken.some((p) => g.startsWith(`${p}:`))), van!));
   for (const { soort, ids } of heel) await stuk(soort, (w) => ids.flatMap((x) => brengHeel(me, soort, x, naar.id) ?? (w.mis(WEG), [])));
-  for (const [p, was] of uit) if (plekVan(me, "postvak", p, p)?.id === naar.id) for (const rijen of apart(me, p)) await stuk("gesprek", () => ruimApart(me, rijen, naar.id, was, mee, blijft));
+  // Hoorde het postvak hier al, dan komen alleen de gesprekken terug die ergens anders stonden. Die tellen dan wel.
+  for (const [p, was] of uit) if (plekVan(me, "postvak", p, p)?.id === naar.id) for (const rijen of apart(me, p)) await stuk(was === naar.id ? "bericht" : "gesprek", () => ruimApart(me, rijen, naar.id, was, mee, blijft));
   if (van) for (const p of mijnPostvakken(me)) if (!uit.has(p)) for (const rijen of apart(me, p)) await stuk("bericht", () => brengApart(me, rijen, van, naar, blijft));
   for (const { soort, ids } of werk) {
     const alle = new Set(soort === "bestand" ? ids.map(String) : []);

@@ -54,6 +54,8 @@ test("wat je zelf ergens anders zette gaat alleen mee als je dat kiest", async (
   const was = plekken(), uit = await breng(werk, [{ soort: "postvak", ids: [1] }], { mee: true }); assert.deepEqual(uit.aantal, { postvak: 1 });
   assert.deepEqual(await inbox(club), []); assert.ok((await inbox(werk)).includes("Kantine")); assert.equal(apart(), 0);
   await terug(uit.id); assert.deepEqual(plekken(), was); assert.deepEqual(await inbox(club), ["Kantine"]);
+  // Het postvak blijft waar het is, en wat ergens anders stond komt er weer bij.
+  const thuis = await breng(prive, [{ soort: "postvak", ids: [1] }], { mee: true }); assert.deepEqual(thuis.aantal, { bericht: 2 }); assert.deepEqual([await inbox(werk), await inbox(club)], [[], []]); await terug(thuis.id); assert.deepEqual(plekken(), was);
 });
 
 test("alle mail aanvinken is hetzelfde als het hele postvak; wat je uitvinkt blijft achter, ook met een nieuw antwoord", async () => {
