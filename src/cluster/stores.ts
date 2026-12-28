@@ -155,15 +155,18 @@ export class S3Store implements ObjectStore {
   readonly name: string;
   readonly purpose: "replica" | "backup";
   private endpoint: URL;
+  /** Het voorvoegsel in de bucket waar alles van deze opslag onder staat, met een streep erachter, of niets. */
+  private voor: string;
   constructor(readonly config: StoreConfig) {
     this.name = config.name;
     this.purpose = config.purpose;
+    this.voor = config.prefix ? config.prefix.replace(/\/$/, "") + "/" : "";
     this.endpoint = new URL(config.endpoint!);
   }
 
   private url(key: string, query: Record<string, string> = {}) {
     // Lege sleutel = bucket-niveau (list, bucket aanmaken/instellen): daar hoort het voorvoegsel niet in het pad.
-    const k = key && this.config.prefix ? this.config.prefix.replace(/\/$/, "") + "/" + key : key;
+    const k = key && this.voor + key;
     const pathStyle = this.config.pathStyle !== false;
     const host = pathStyle ? this.endpoint.host : `${this.config.bucket}.${this.endpoint.host}`;
     const p = (pathStyle ? `/${this.config.bucket}` : "") + (k ? "/" + encKey(k) : pathStyle ? "" : "/");
@@ -244,11 +247,10 @@ export class S3Store implements ObjectStore {
   }
   async list(prefix: string, na?: string) {
     const out: { key: string; size: number; klasse?: string; at?: number }[] = [];
-    const pfx = (this.config.prefix ? this.config.prefix.replace(/\/$/, "") + "/" : "") + prefix;
     let token: string | undefined;
     do {
-      const q: Record<string, string> = { "list-type": "2", prefix: pfx };
-      if (na) q["start-after"] = pfx.slice(0, pfx.length - prefix.length) + na;
+      const q: Record<string, string> = { "list-type": "2", prefix: this.voor + prefix };
+      if (na) q["start-after"] = this.voor + na;
       if (token) q["continuation-token"] = token;
       const r = await this.req("GET", "", q);
       const xml = await r.body.text();
@@ -256,8 +258,7 @@ export class S3Store implements ObjectStore {
       for (const m of xml.matchAll(/<Contents>([\s\S]*?)<\/Contents>/g)) {
         const k = /<Key>([\s\S]*?)<\/Key>/.exec(m[1])?.[1] ?? "";
         const size = Number(/<Size>(\d+)<\/Size>/.exec(m[1])?.[1] ?? 0);
-        const key = k.replace(/&amp;/g, "&").replace(/&lt;/g, "<").replace(/&gt;/g, ">").replace(/&quot;/g, '"').replace(/&apos;/g, "'");
-        out.push({ key: this.config.prefix ? key.slice(this.config.prefix.replace(/\/$/, "").length + 1) : key, size,
+        out.push({ key: ontsnap(k).slice(this.voor.length), size,
           klasse: /<StorageClass>([^<]+)<\/StorageClass>/.exec(m[1])?.[1], at: Date.parse(/<LastModified>([^<]+)<\/LastModified>/.exec(m[1])?.[1] ?? "") || undefined });
       }
       token = /<IsTruncated>true<\/IsTruncated>/.test(xml) ? /<NextContinuationToken>([\s\S]*?)<\/NextContinuationToken>/.exec(xml)?.[1] : undefined;
@@ -272,7 +273,7 @@ export class S3Store implements ObjectStore {
 
   /** Bij de aanbieder zelf overzetten, zonder de inhoud op te halen: een kopie over zichzelf heen in de nieuwe klasse. */
   async zetKlasse(key: string, klasse: string) {
-    const bron = `/${this.config.bucket}/${encKey((this.config.prefix ? this.config.prefix.replace(/\/$/, "") + "/" : "") + key)}`;
+    const bron = `/${this.config.bucket}/${encKey(this.voor + key)}`;
     const r = await this.req("PUT", key, {}, Buffer.alloc(0), undefined, { "x-amz-copy-source": bron, "x-amz-storage-class": klasse, "x-amz-metadata-directive": "COPY" });
     const text = await r.body.text();
     // S3 kan halverwege een kopie nog een fout geven, met status 200.
@@ -286,7 +287,7 @@ export class S3Store implements ObjectStore {
   }
   async wisVersies(prefix: string): Promise<boolean> {
     if (!/^[^/]+\/./.test(prefix)) throw new Error("Kies een map");
-    const voor = this.config.prefix ? this.config.prefix.replace(/\/$/, "") + "/" : "", heel = voor + prefix, per = new Map<string, Versie[]>();
+    const voor = this.voor, heel = voor + prefix, per = new Map<string, Versie[]>();
     for (let q: Record<string, string> | null = { versions: "", prefix: heel }; q;) {
       const r = await this.req("GET", "", q), xml = await r.body.text(), deel = (naam: string) => ontsnap(new RegExp(`<${naam}>([\\s\\S]*?)</${naam}>`).exec(xml)?.[1] ?? "");
       if (r.statusCode >= 300) throw new Error(`${this.name}: versies opvragen → ${r.statusCode}`);
@@ -366,10 +367,9 @@ export class S3Store implements ObjectStore {
       if (r.statusCode >= 300) return `Inhoud opvragen mislukt (${r.statusCode})`;
       const items = versiesIn(xml);
       if (!items.length) break;
-      const pfx = this.config.prefix ? this.config.prefix.replace(/\/$/, "") + "/" : "";
       for (const it of items) {
         // req() zet het voorvoegsel er zelf voor; de lijst geeft volledige sleutels.
-        const k = pfx && it.key.startsWith(pfx) ? it.key.slice(pfx.length) : it.key;
+        const k = it.key.startsWith(this.voor) ? it.key.slice(this.voor.length) : it.key;
         const d = await this.req("DELETE", k, it.id && it.id !== "null" ? { versionId: it.id } : {}, undefined, undefined, { "x-amz-bypass-governance-retention": "true" });
         const t = await d.body.text();
         if (d.statusCode >= 300 && d.statusCode !== 404) return `Bestand ${it.key} kan (nog) niet weg: ${/<Code>([^<]+)/.exec(t)?.[1] ?? d.statusCode}`;

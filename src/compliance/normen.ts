@@ -61,7 +61,6 @@ export const NORMEN: Norm[] = [
     toets: "Met een onderzoek door iemand die de app met hulpmiddelen gebruikt.",
     bron: "https://www.deque.com/blog/en-301-549-v4-1-1-is-final-what-changed-what-it-means-and-what-you-should-do/" },
 ];
-export const normVan = (id: string) => NORMEN.find((n) => n.id === id);
 export const KIESBAAR = NORMEN.filter((n) => n.kies).map((n) => n.id);
 /** Waar je mee begint: de wet die bijna altijd geldt, en de norm waar klanten het vaakst om vragen. */
 export const STANDAARD: NormId[] = ["avg", "iso27001"];
