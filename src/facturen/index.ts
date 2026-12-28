@@ -14,6 +14,7 @@ import { uid } from "../auth.js";
 import { integer, list, object, string } from "../apiContract.js";
 import { ensureLocal } from "../blobs.js";
 import { runtime } from "../cluster/runtime.js";
+import { FEATURES } from "../cluster/updates.js";
 import { db } from "../db.js";
 import { onderdeelAan } from "../gebruik/index.js";
 import { hier, maakt, makerVoor, meerZaken, moetZaak, naVerhuizen, zaakVan } from "../omgevingen/zaken.js";
@@ -27,12 +28,19 @@ import { fail, werkSetup, OPEN_UREN } from "../werk/basis.js";
 import { adressenVan, klantVan, type KlantRij } from "../werk/klanten.js";
 import { betaalAdres } from "./betaaladres.js";
 import { herinneringVan, LEEG, maakPdf, mailVan, PROEF, WERK } from "./opmaak.js";
-import { btwGoed, btwSchoon, BTW_SOORTEN, dagErbij, EENHEDEN, HEEL, ibanGoed, ibanSchoon, leesNummer, nummerVan, reeksVan, telOp, type Aan, type Bedrijf, type KlantKeuzes, type Regel, type Stuk } from "./rekenen.js";
+import { btwGoed, btwSchoon, BTW_SOORTEN, dagErbij, EENHEDEN, HEEL, ibanGoed, ibanSchoon, leesNummer, metPrijs, nummerVan, reeksVan, regelBedragen, telOp, type Aan, type Bedrijf, type KlantKeuzes, type Regel, type Stuk } from "./rekenen.js";
 import { maakUbl } from "./ubl.js";
 import { getFile } from "../bestanden/basis.js";
 import { vanzelfErop } from "../klantpagina/opslag.js";
 
 export const FACTUREN_FEATURE = "facturen-v1";
+const MET_FEATURE = "prijs-met-btw-v1";
+FEATURES.push(MET_FEATURE);
+/** Een server met een oudere versie rekent alleen zonder btw; die mag zo'n regel niet krijgen. */
+export function regelsKlaar(regels: Regel[]): Regel[] {
+  if (regels.some((r) => r.met !== undefined) && runtime.featureMissing(MET_FEATURE)) throw fail(503, "Je servers worden nog bijgewerkt. Een prijs met btw kan zodra alle dataservers de nieuwste versie draaien.");
+  return regels.map(metPrijs);
+}
 registreerVertrek({ id: "facturen", naam: "Facturen", tabellen: ["facturen", "factuur_bron", "factuur_betalingen", "factuur_logos", "klant_factuur"] });
 registreerVertrek({ id: "facturen-eigen", naam: "Bedrijfsgegevens voor facturen", eigen: true, tabellen: ["factuur_bedrijf"] });
 
@@ -142,7 +150,7 @@ function lang(me: number, id: string) {
   factuurVan(me, id); const r = db.prepare(`${LIJST} WHERE f.id = ?`).get(id) as LijstRij, s = stukVan(r);
   const herinnerd = db.prepare("SELECT dag FROM factuur_herinneringen WHERE factuur_id = ? ORDER BY dag, gemaakt").pluck().all(id) as string[];
   const oud = oudVan(id);
-  return { ...kort(r), oud: oud ? { pdf: !!oud.file_id } : null, herinnerd, dagen: r.dagen, van: r.van, tot: r.tot, kenmerk: r.kenmerk, tekst: r.tekst, taal: r.taal, regels: s.regels, aan: s.aan, kor: s.bedrijf.kor, per: telOp(s.regels, s.bedrijf.kor).per, creditVan: r.credit_van && s.creditVan ? { id: r.credit_van, ...s.creditVan } : null, heropen: !!r.heropen,
+  return { ...kort(r), oud: oud ? { pdf: !!oud.file_id } : null, herinnerd, dagen: r.dagen, van: r.van, tot: r.tot, kenmerk: r.kenmerk, tekst: r.tekst, taal: r.taal, regels: s.regels, bedragen: regelBedragen(s.regels, s.bedrijf.kor), aan: s.aan, kor: s.bedrijf.kor, per: telOp(s.regels, s.bedrijf.kor).per, creditVan: r.credit_van && s.creditVan ? { id: r.credit_van, ...s.creditVan } : null, heropen: !!r.heropen,
     ...(r.definitief ? { controle: null, wordt: null, mail: mailVan(s, betaalAdres(id, r.open)), herinnering: r.open > 0 ? herinneringVan(s, r.open, herinnerd.length, betaalAdres(id, r.open)) : null } : { controle: controle(s), wordt: volgende(me, s.datum.slice(0, 4), s.bedrijf, makerVoor(me, r.maker)).nummer }), naam: `${r.nummer ?? "concept"}.pdf`, betaallink: betaalAdres(id, r.open) || null,
     betalingen: db.prepare("SELECT id, dag, bedrag FROM factuur_betalingen WHERE factuur_id = ? ORDER BY dag, gemaakt").all(id), credits: db.prepare("SELECT id, nummer, incl FROM facturen WHERE credit_van = ? ORDER BY gemaakt").all(id) };
 }
@@ -203,13 +211,13 @@ export function maakConcept(me: number, klant: string, o: { regels: Regel[]; ken
   const k = klantVan(me, klant), x = klantKeuzes(k), id = crypto.randomUUID(), nu = Date.now(), maker = makerBij(me, k.id), b = bedrijfVan(me, maker);
   db.transaction(() => {
     db.prepare("INSERT INTO facturen (id,user_id,maker,klant_id,dagen,kenmerk,tekst,taal,van,tot,gemaakt,gewijzigd) VALUES (?,?,?,?,?,?,?,?,?,?,?,?)").run(id, me, maker, k.id, x.dagen ?? b.dagen, o.kenmerk || x.kenmerk, o.tekst ?? "", x.taal, o.van ?? null, o.tot ?? null, nu, nu);
-    bewaarRegels({ id }, o.regels.map(({ bron: _, ...r }) => r), b.kor); if (o.uren) neemOver(me, factuurVan(me, id), o.uren, x.ritten);
+    bewaarRegels({ id }, regelsKlaar(o.regels).map(({ bron: _, ...r }) => r), b.kor); if (o.uren) neemOver(me, factuurVan(me, id), o.uren, x.ritten);
   })();
   return id;
 }
 
 const dag = { type: "string", pattern: "^\\d{4}-\\d{2}-\\d{2}$" }, dagLeeg = { ...dag, type: ["string", "null"] }, uuid = { type: "string", pattern: "^[0-9a-f-]{36}$" }, ja = { type: "boolean" }, land = { type: "string", pattern: "^[A-Z]{2}$" };
-export const regelSchema = object({ tekst: string(2000), aantal: integer(-1e10, 1e10), eenheid: { enum: Object.keys(EENHEDEN) }, prijs: integer(0, 1e9), btw: { enum: BTW_SOORTEN }, bron: list({ type: "string", pattern: "^(uur|rit|bon):[0-9a-f-]{36}$" }, 5000) }, ["tekst", "aantal", "eenheid", "prijs", "btw"]);
+export const regelSchema = object({ tekst: string(2000), aantal: integer(-1e10, 1e10), eenheid: { enum: Object.keys(EENHEDEN) }, prijs: integer(0, 1e9), met: integer(0, 1e9), btw: { enum: BTW_SOORTEN }, bron: list({ type: "string", pattern: "^(uur|rit|bon):[0-9a-f-]{36}$" }, 5000) }, ["tekst", "aantal", "eenheid", "prijs", "btw"]);
 type Wijzig = { datum?: string | null; dagen?: number; van?: string | null; tot?: string | null; kenmerk?: string; tekst?: string; taal?: "nl" | "en"; regels?: Regel[]; heropen?: boolean };
 const netjes = <T extends Record<string, unknown>>(b: T): T => Object.fromEntries(Object.entries(b).map(([k, v]) => [k, typeof v === "string" ? v.trim() : v])) as T;
 
@@ -309,7 +317,7 @@ export function factuurRoutes(app: FastifyInstance) {
       if (b.regels) {
         const heeft = new Set((db.prepare("SELECT soort || ':' || ding FROM factuur_bron WHERE factuur_id = ?").pluck().all(r.id)) as string[]), houd = new Set<string>();
         // Alleen uren die al op deze factuur stonden, en elk maar bij één regel.
-        const regels = b.regels.map(({ bron, ...x }) => { const mijn = [...new Set(bron)].filter((s) => heeft.has(s) && !houd.has(s)); mijn.forEach((s) => houd.add(s)); return { ...x, tekst: x.tekst.trim(), ...(mijn.length ? { bron: mijn } : {}) }; });
+        const regels = regelsKlaar(b.regels).map(({ bron, ...x }) => { const mijn = [...new Set(bron)].filter((s) => heeft.has(s) && !houd.has(s)); mijn.forEach((s) => houd.add(s)); return { ...x, tekst: x.tekst.trim(), ...(mijn.length ? { bron: mijn } : {}) }; });
         laatLos(r, houd); bewaarRegels(r, regels, bedrijfVan(me, r.maker).kor);
       }
       db.prepare("UPDATE facturen SET datum=?, dagen=?, van=?, tot=?, kenmerk=?, tekst=?, taal=?, heropen=?, gewijzigd=? WHERE id=?").run(b.datum === undefined ? r.datum : b.datum, b.dagen ?? r.dagen, van, tot, b.kenmerk?.trim() ?? r.kenmerk, b.tekst?.trim() ?? r.tekst, b.taal ?? r.taal, (b.heropen ?? !!r.heropen) ? 1 : 0, Date.now(), r.id);

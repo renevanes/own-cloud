@@ -24,6 +24,18 @@ export function uitFormulier(vragen: Vraag[], b: Velden): unknown[] {
   });
 }
 
+/** Eén vraag als veld op een pagina zonder scripts. Ook op een bestelformulier (src/bestellen). */
+export function veld(v: Vraag, i: number, b: Velden, z: (s: string) => string) {
+  const naam = `v${i}`, nu = b[naam] ?? "", moet = v.verplicht ? " required" : "", kop = `${esc(v.tekst)}${v.verplicht ? "" : ` <small>${z("(mag leeg blijven)")}</small>`}`;
+  const knoppen = (rij: [string, string][]) => rij.map(([waarde, tekst]) => `<label class="kies"><input type="radio" name="${naam}" value="${waarde}"${nu === waarde ? " checked" : ""}${moet}><span>${esc(tekst)}</span></label>`).join("");
+  if (v.soort === "keuze") return `<fieldset><legend>${kop}</legend>${knoppen(v.opties!.map((o, n) => [String(n), o]))}</fieldset>`;
+  if (v.soort === "cijfer") return `<fieldset><legend>${kop}</legend><div class="cijfers">${knoppen(Array.from({ length: v.tot! }, (_, n) => [String(n + 1), String(n + 1)]))}</div></fieldset>`;
+  if (v.soort === "meer") return `<fieldset><legend>${kop} <small>${z("Meer dan één mag")}</small></legend>${v.opties!.map((o, n) => `<label class="kies"><input type="checkbox" name="${naam}_${n}" value="1"${b[`${naam}_${n}`] ? " checked" : ""}><span>${esc(o)}</span></label>`).join("")}</fieldset>`;
+  if (v.soort === "lang") return `<label class="vraag"><span>${kop}</span><textarea name="${naam}" rows="4" maxlength="${MAX_LANG}"${moet}>${esc(nu)}</textarea></label>`;
+  const soort = v.soort === "datum" ? 'type="date"' : v.soort === "getal" ? 'inputmode="decimal" maxlength="20"' : `maxlength="${MAX_KORT}"`;
+  return `<label class="vraag"><span>${kop}</span><input name="${naam}" ${soort} value="${esc(nu)}"${moet}></label>`;
+}
+
 export function vragenPaginas(app: FastifyInstance) {
   linkPaginas(app);
   const vind = (req: FastifyRequest<Verzoek>) => {
@@ -34,16 +46,6 @@ export function vragenPaginas(app: FastifyInstance) {
   };
   const koekje = (l: Lijst) => `vl_${l.id.slice(0, 8)}`;
 
-  function veld(v: Vraag, i: number, b: Velden, z: (s: string) => string) {
-    const naam = `v${i}`, nu = b[naam] ?? "", moet = v.verplicht ? " required" : "", kop = `${esc(v.tekst)}${v.verplicht ? "" : ` <small>${z("(mag leeg blijven)")}</small>`}`;
-    const knoppen = (rij: [string, string][]) => rij.map(([waarde, tekst]) => `<label class="kies"><input type="radio" name="${naam}" value="${waarde}"${nu === waarde ? " checked" : ""}${moet}><span>${esc(tekst)}</span></label>`).join("");
-    if (v.soort === "keuze") return `<fieldset><legend>${kop}</legend>${knoppen(v.opties!.map((o, n) => [String(n), o]))}</fieldset>`;
-    if (v.soort === "cijfer") return `<fieldset><legend>${kop}</legend><div class="cijfers">${knoppen(Array.from({ length: v.tot! }, (_, n) => [String(n + 1), String(n + 1)]))}</div></fieldset>`;
-    if (v.soort === "meer") return `<fieldset><legend>${kop} <small>${z("Meer dan één mag")}</small></legend>${v.opties!.map((o, n) => `<label class="kies"><input type="checkbox" name="${naam}_${n}" value="1"${b[`${naam}_${n}`] ? " checked" : ""}><span>${esc(o)}</span></label>`).join("")}</fieldset>`;
-    if (v.soort === "lang") return `<label class="vraag"><span>${kop}</span><textarea name="${naam}" rows="4" maxlength="${MAX_LANG}"${moet}>${esc(nu)}</textarea></label>`;
-    const soort = v.soort === "datum" ? 'type="date"' : v.soort === "getal" ? 'inputmode="decimal" maxlength="20"' : `maxlength="${MAX_KORT}"`;
-    return `<label class="vraag"><span>${kop}</span><input name="${naam}" ${soort} value="${esc(nu)}"${moet}></label>`;
-  }
   const kop = (l: Lijst, z: (s: string) => string) => `<h1>${esc(l.titel)}</h1><p>${z("Van")} ${esc(getUser(l.user_id)?.name ?? "")}</p>`;
   function formulier(req: FastifyRequest<Verzoek>, reply: FastifyReply, l: Lijst, b: Velden = {}, mis = "") {
     const z = zegIn(reply);

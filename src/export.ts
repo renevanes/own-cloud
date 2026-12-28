@@ -104,6 +104,8 @@ const selections = {
   clientPages: "SELECT klant_id,tekst,vragen,vanzelf,expires FROM klant_paginas WHERE user_id=?",
   clientPageItems: "SELECT p.klant_id,d.soort,d.ding FROM klant_pagina_dingen d JOIN klant_paginas p ON p.id=d.pagina_id WHERE d.user_id=?",
   clientQuestions: "SELECT klant_id,naam,tekst,gemaakt,antwoord,beantwoord FROM klant_vragen WHERE user_id=? ORDER BY gemaakt",
+  orderForms: "SELECT id,titel,aan,inhoud,gemaakt FROM bestelformulieren WHERE user_id=?",
+  orders: "SELECT id,formulier_id,titel,soort,nummer,status,naam,mail,inhoud,excl,btw,incl,klant_id,offerte_id,factuur_id,bericht,klaar_op,herroepen,herroep_tekst,gemaakt FROM bestellingen WHERE user_id=? ORDER BY gemaakt",
   products: "SELECT naam,eenheid,prijs,btw FROM producten WHERE user_id=? ORDER BY naam",
   invoicesFromElsewhere: "SELECT factuur_id,file_id FROM factuur_oud WHERE user_id=?",
   invoiceReminders: "SELECT factuur_id,dag FROM factuur_herinneringen WHERE user_id=? ORDER BY dag",

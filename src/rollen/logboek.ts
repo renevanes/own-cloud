@@ -69,6 +69,7 @@ const HANDELINGEN: Record<string, Regel> = {
     voor: (req) => db.prepare("SELECT token IS NOT NULL FROM vragenlijsten WHERE id = ? AND user_id = ?").pluck().get((req.params as { id: string }).id, persoon(req)),
     doe: (req, _a, had) => (!!had === (body(req).dagen !== null) ? null : { soort: had ? "link-weg" : "link-bij", detail: "vragen" }),
   },
+  "PATCH /api/bestelformulieren/:id": { doe: (req) => (body(req).aan === undefined ? null : { soort: body(req).aan ? "link-bij" : "link-weg", detail: "bestellen" }) }, "DELETE /api/bestelformulieren/:id": vast("link-weg", "bestellen"),
   "DELETE /api/vragenlijsten/:id/link": vast("link-weg", "vragen"),
   "POST /api/klanten/:id/pagina/link": vast("link-bij", "klantpagina"), "DELETE /api/klanten/:id/pagina/link": vast("link-weg", "klantpagina"),
   "POST /api/tekenen/:id/klaar": vast("link-bij", "tekenen"), "POST /api/tekenen/:id/mensen/:mens/link": vast("link-bij", "tekenen"), "DELETE /api/tekenen/:id/mensen/:mens/link": vast("link-weg", "tekenen"), "POST /api/tekenen/:id/intrekken": vast("link-weg", "tekenen"),

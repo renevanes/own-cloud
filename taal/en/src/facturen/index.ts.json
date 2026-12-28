@@ -33,6 +33,7 @@
   "Deze factuur is nog niet definitief": "This invoice is not final yet",
   "Deze factuur is al betaald": "This invoice has already been paid",
   "Deze betaling bestaat niet meer": "This payment no longer exists",
+  "Je servers worden nog bijgewerkt. Een prijs met btw kan zodra alle dataservers de nieuwste versie draaien.": "Your servers are still being updated. Prices including VAT are possible once all data servers run the newest version.",
   "Een e-factuur is er zodra de factuur definitief is": "An e-invoice is available once the invoice is final",
   "Van deze factuur is hier geen pdf. Lees hem in bij Facturen instellen.": "There is no PDF of this invoice here. Import it under Invoice settings.",
   "Van een factuur uit een ander programma maken we geen e-factuur": "We don't make an e-invoice for an invoice from another program"
