@@ -1,2 +1,2 @@
-Bij elke app en bij elk instelscherm staat nu een vraagteken: het opent de uitleg over dat scherm, op de openbare site van Eigen Cloud. Ook bij Hulp, bij een app in Meer, in Beheer en op het inlogscherm.
+Een vraagteken brengt je nu naar de uitleg over het scherm waar je bent. Op je computer staat het links onderin, op je telefoon bovenaan in de instellingen van elke app. Ook bij een app in Meer en bij het inloggen staat een link naar hulp.
 Op de openbare site staat een hulpdeel met zoeken, in het Nederlands en Engels: ruim zestig onderwerpen, een woordenlijst en acht korte filmpjes, van je inbox opruimen tot een kwijtgeraakt toestel afsluiten.
