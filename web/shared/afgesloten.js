@@ -5,6 +5,8 @@
  */
 const BRIEFJE = "eigen.afgesloten", even = (belofte, ms = 5000) => Promise.race([Promise.resolve(belofte).catch(() => {}), new Promise((r) => setTimeout(r, ms))]);
 const gewist = () => even(fetch("/api/toestel/gewist", { method: "POST", credentials: "same-origin" }));
+/** Staat er zolang het wissen loopt, en gaat als laatste weg: ververst of sluit iemand halverwege, dan maakt de volgende pagina het af. */
+const HALF = "eigen.wissen";
 let bezig = false;
 
 async function wis() {
@@ -15,18 +17,27 @@ async function wis() {
   for (const { name } of await indexedDB.databases?.() ?? []) if (name && name !== "eigen-offline-v1") indexedDB.deleteDatabase(name);
 }
 
+async function sluitAf(dicht) {
+  bezig = true; document.body.style.visibility = "hidden"; // meteen niets meer te zien
+  try { localStorage.setItem(HALF, JSON.stringify(dicht)); } catch { /* geen opslag */ }
+  await even(wis()); try { localStorage.clear(); sessionStorage.clear(); sessionStorage.setItem(BRIEFJE, JSON.stringify(dicht)); } catch { /* geen opslag */ }
+  const app = window.EigenPhone;
+  if (app?.afgesloten) return app.afgesloten(JSON.stringify(dicht)); // de telefoon wist de rest en meldt het zelf
+  await gewist(); if (app?.forget) return app.forget(); // een app van voor deze versie: loskoppelen haalt ook alles weg
+  history.replaceState(null, "", "/"); location.reload();
+}
+
 /** Waar als dit antwoord zegt dat dit toestel is afgesloten; dan is het wissen begonnen en laadt de pagina straks opnieuw. */
 export async function isAfgesloten(res) {
-  const dicht = (await res.clone().json().catch(() => null))?.afgesloten; if (!dicht || bezig) return !!dicht;
-  bezig = true; document.body.style.visibility = "hidden"; // meteen niets meer te zien
-  void (async () => {
-    await even(wis()); try { localStorage.clear(); sessionStorage.clear(); sessionStorage.setItem(BRIEFJE, JSON.stringify(dicht)); } catch { /* geen opslag */ }
-    const app = window.EigenPhone;
-    if (app?.afgesloten) return app.afgesloten(JSON.stringify(dicht)); // de telefoon wist de rest en meldt het zelf
-    await gewist(); if (app?.forget) return app.forget(); // een app van voor deze versie: loskoppelen haalt ook alles weg
-    history.replaceState(null, "", "/"); location.reload();
-  })();
-  return true;
+  const dicht = (await res.clone().json().catch(() => null))?.afgesloten; if (dicht && !bezig) void sluitAf(dicht);
+  return !!dicht;
+}
+
+/** Bij het openen: was het wissen nog niet klaar, dan eerst dat. Waar als deze pagina straks opnieuw laadt. */
+export function maaktAf() {
+  let dicht; try { dicht = JSON.parse(localStorage.getItem(HALF)); } catch { /* geen opslag */ }
+  if (dicht && !bezig) void sluitAf(dicht);
+  return !!dicht;
 }
 
 /** Er is weer ingelogd: het bericht kan weg. */

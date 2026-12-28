@@ -96,7 +96,7 @@ export function createVandaag({ api, esc, taken, agenda, post, metTerugknop, pos
     if (!st.geladen) return;
     tab.querySelector('[data-blok="thuis"]').hidden = !st.thuis.items.length || !indeling().blokken().includes("thuis"); // niets thuis te doen: geen leeg blok
     tab.querySelector('[data-blok="herinnering"]').hidden = !indeling().blokken().includes("herinnering") || !herinneringen().regel($("#dagHerinnering"), st.herinnering);
-    ochtendBlok.hidden = !indeling().blokken().includes("ochtend") || !ochtend().teken();
+    ochtendBlok.style.removeProperty("--regels"); ochtendBlok.hidden = !indeling().blokken().includes("ochtend") || !ochtend().teken();
     tab.querySelector('[data-blok="papieren"]').hidden = !indeling().blokken().includes("papieren") || !papieren().regels($("#dagPapieren"));
     const { agenda: na, taken: nt, mail: nm, thuis: nh, notities: nn } = verdeel(), morgen = new Date(); morgen.setHours(24, 0, 0, 0);
     const leeg = (d, tekst) => `<li class="dag-leeg">${esc(d.fout ?? tekst)}</li>`;
@@ -112,6 +112,7 @@ export function createVandaag({ api, esc, taken, agenda, post, metTerugknop, pos
     lijst.notities.innerHTML = st.notities.items.slice(0, nn).map((n, i) => `<li><button type="button" class="file-row" data-notitie="${i}"><span class="grow"><b>${esc(n.titel || n.begin || "Notitie")}</b>${n.titel && n.begin ? `<small>${esc(n.begin)}</small>` : ""}</span></button></li>`).join("") || leeg(st.notities, "Nog geen notities.");
     lijst.fotos.innerHTML = st.fotos.items.slice(0, phoneScreen() ? 4 : 6).map((p, i) => `<li><button type="button" data-foto="${i}" aria-label="Foto openen"><img src="/api/photos/${Number(p.id)}/thumb" alt="" loading="lazy"></button></li>`).join("") || leeg(st.fotos, "Nog geen foto's.");
     meer("agenda", vandaag - na); meer("taken", (st.taken.totaal ?? 0) - nt); meer("mail", st.mail.items.length - nm); meer("thuis", st.thuis.items.length - nh);
+    if (phoneScreen()) for (let n = 5; n > 1 && !ochtendBlok.hidden && tab.scrollHeight > tab.clientHeight + 1; n--) ochtendBlok.style.setProperty("--regels", n); // past het nog niet, dan minder regels van het overzicht
   }
 
   lijst.agenda.onclick = async (e) => {

@@ -64,3 +64,15 @@ test("de app wist alles terwijl de pagina op de achtergrond nog leeft: daarna ge
   await page.goto("about:blank"); const cdp = await page.context().newCDPSession(page); await cdp.send("Storage.clearDataForOrigin", { origin: ADRES, storageTypes: "indexeddb,local_storage" }); await cdp.detach(); await page.context().clearCookies();
   await inloggen(page, "owner", "browser-test-password"); await klaargezet(page); expect((await bewaard(page)).length).toBeGreaterThan(0);
 });
+
+test("ververst iemand terwijl het toestel zich wist, dan gaat het wissen verder en staat er wie het afsloot", async ({ page, browser, request }) => {
+  await begin(request); await page.addInitScript(volgLaden); await inloggen(page, "owner", "browser-test-password");
+  const laptop = await ander(browser); await inloggen(laptop, "owner", "browser-test-password");
+  await expect.poll(async () => { await laptop.evaluate(() => navigator.serviceWorker.ready); return laptop.evaluate(() => !!navigator.serviceWorker.controller); }).toBe(true);
+  await laptop.evaluate(async () => { localStorage.setItem("iets-van-mij", "1"); await new Promise((r) => { const d = indexedDB.open("kluis", 1); d.onsuccess = () => { d.result.close(); r(null); }; }); });
+  await laptop.evaluate(() => { caches.keys = () => new Promise(() => {}); }); // het wissen blijft halverwege steken
+  await naar(page, "#instellingen/toestellen"); await sec(page).locator("[data-toestel]").filter({ hasNotText: "Dit apparaat" }).click(); await page.locator("#toestelDlg [data-afsluiten]").click(); await expect(sec(page)).toContainText("is afgesloten.");
+  await laptop.evaluate(() => { location.hash = "#mail"; }); await expect.poll(() => laptop.evaluate(() => document.body.style.visibility)).toBe("hidden"); await laptop.waitForTimeout(1000);
+  await laptop.reload(); await expect(laptop.locator("#loginDicht")).toContainText("afgesloten door");
+  expect(await laptop.evaluate(async () => [localStorage.getItem("iets-van-mij"), (await indexedDB.databases()).some((d) => d.name === "kluis")])).toEqual([null, false]); await laptop.context().close();
+});

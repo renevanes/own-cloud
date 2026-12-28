@@ -28,6 +28,13 @@ test("op de telefoon: kopjes, en ruim, compact of op één regel", async ({ page
   const binnen = page.waitForResponse((r) => r.request().method() === "PUT" && r.url().endsWith("/api/settings/mailgedrag")); await scherm.locator("[name=rondje]").selectOption("nee"); expect((await binnen).ok()).toBe(true); await page.reload(); await naar(page, "mail"); await expect(rij(page, "Sleutel")).toBeVisible(); expect(await koppen(page)).toEqual([]); await expect(page.locator("#messages .ava").first()).toBeHidden(); await past(page, "zonder rondje");
 });
 
+test("ga je al naar Mail voor de app weet wie je bent, dan telt je eigen keuze toch", async ({ page }) => {
+  expect((await page.request.put("/api/settings/mailgedrag", { headers: auth, data: { rondje: "nee", kopjes: "geen" } })).ok()).toBe(true);
+  let door = () => {}; const wacht = new Promise<void>((r) => (door = r)); await page.context().route("**/api/me", async (r) => { await wacht; await r.continue(); });
+  await page.context().addCookies([{ name: "session", value: auth.authorization.slice(7), url: ADRES }]); const vraag = page.waitForRequest("**/api/me"); await page.goto("/"); await vraag; await page.evaluate(() => { location.hash = "#mail"; }); await page.waitForTimeout(300); door();
+  await expect(rij(page, "Sleutel")).toBeVisible(); expect(await koppen(page)).toEqual([]); await expect(page.locator("#messages .ava").first()).toBeHidden();
+});
+
 test("op de computer: naast de lijst, eronder, of over de hele breedte met Terug", async ({ page }) => {
   await page.setViewportSize({ width: 1366, height: 800 }); await open(page, "mail"); await kies(page, "#mailWeergave", "Eén regel"); const lijst = page.locator(".list-pane"), lezer = page.locator("#reader"), vak = async (l: ReturnType<Page["locator"]>) => (await l.boundingBox())!;
   const venster = async (leesvenster: string) => { expect((await page.request.put("/api/settings/mailgedrag", { headers: auth, data: { leesvenster } })).ok()).toBe(true); await page.reload(); await expect(page.locator("#tab-mail")).toHaveAttribute("data-venster", leesvenster); };
