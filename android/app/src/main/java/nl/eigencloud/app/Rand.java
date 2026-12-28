@@ -1,5 +1,6 @@
 package nl.eigencloud.app;
 
+import android.annotation.TargetApi;
 import android.app.Activity;
 import android.app.Application;
 import android.content.res.Configuration;
@@ -63,6 +64,7 @@ final class Rand implements Application.ActivityLifecycleCallbacks {
     }
 
     /** De achtergrond van het venster met achter de statusbalk een andere kleur. */
+    @TargetApi(30) // kleur() maakt hem alleen daar
     private static final class Tweekleurig extends ColorDrawable {
         private final Paint boven = new Paint();
         private final View venster;
