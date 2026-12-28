@@ -1,4 +1,4 @@
-/* Voortgang van updates (features/voortgang.js). */
+/* Bewaking en onderhoud: het blok Updates (features/voortgang.js), en op de telefoon steeds één ding open. */
 [data-sec="voortgang"] :is(.error, .form-msg):empty { display: none; }
 [data-sec="voortgang"] > .meer-status { margin: 12px 0; }
 .vg-kop { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; margin-top: 12px; }
@@ -26,3 +26,14 @@
 .vg-stappen [data-stand="stil"] > i { border-color: var(--danger); color: var(--danger); }
 @keyframes vg-klop { 50% { opacity: .35; } }
 @media (prefers-reduced-motion: reduce) { .vg-stappen [data-stand="bezig"] > i::after { animation: none; } }
+@media (max-width: 900px) {
+  /* Steeds één ding: met een kopje van Bewaking open gaan de meters even weg, met een ander blok open heel Bewaking, en binnen Updates en Wat je cloud zelf doet
+     gaat wat boven een open kopje staat weg. Anders wordt het scherm te lang. */
+  .menu-binnen > [data-sec="bewaking"]:has(> details.fold[open]) > :is(#bewaakVraag, .meer-status, .bewaak-meters, .bewaak-meters + p),
+  .menu-binnen:has(> details.fold[open]:not([hidden])) > [data-sec="bewaking"],
+  .menu-binnen > [data-blok] > :is([data-sec="voortgang"], [data-sec="vanzelf"]):has(> details.fold[open]) > :not(details, .form-msg) { display: none; }
+  .menu-binnen > [data-blok]:has(> :is([data-sec="voortgang"], [data-sec="vanzelf"], [data-sec="achtergrond"]))[open] { padding-bottom: 0; }
+  .menu-binnen:has(> details.fold[open]:not([hidden])) > [data-sec="bewaking"] + .fold, .menu-binnen:has(> details.fold[open]:not([hidden])) > [data-sec="bewaking"] + .fold[hidden] + .fold { border-top: 0; }
+  .vg-kop { margin-top: 4px; }
+  [data-blok="vanzelf"] .fold-state { white-space: nowrap; }
+}

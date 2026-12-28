@@ -100,7 +100,7 @@ test("een melding over iets dat mis is opent een venster: wat er is, waar het va
   await expect(page.locator("#belKnop .bel-aantal")).toHaveText("1"); await expect(page.locator("#meldingList li.nieuw")).toHaveCount(1);
   // De knop brengt je naar het goede scherm, ook bij een oude melding met een link die nergens uitkwam.
   await venster.getByRole("button", { name: "Naar Bewaking" }).click();
-  await expect(venster).toBeHidden(); await expect(page.locator('.settings-sec[data-sec="bewaking"]')).toBeVisible();
+  await expect(venster).toBeHidden(); await expect(page.locator('[data-blok="bewaking"]')).toBeVisible();
   // Vanaf de telefoon of computer: hetzelfde venster, met de lijst eronder.
   await melding(request, { soort: "kosten.budget", titel: "Je cloud komt boven je budget", tekst: "Je cloud kost deze maand ongeveer € 31,49. Je budget is € 25,00.", link: "instellingen/kosten" });
   const { items } = await (await request.get("/api/meldingen", { headers: auth })).json();

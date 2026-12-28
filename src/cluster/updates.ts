@@ -442,7 +442,7 @@ function allesBij(svc: ClusterService, stil: string[] = []) {
 const ergensTerughalen = async (svc: ClusterService) => (await Promise.all(svc.nodes("status = 'ready'").filter((n) => n.id !== svc.self.id).map(vraagStand))).includes("terughalen");
 
 /**
- * De eigenaar (of het onderhoud) vraagt om nu bij te werken. `akkoord`: mag het van de keuze bij Onderhoud? Zo niet, dan staat de vraag klaar.
+ * De eigenaar (of het onderhoud) vraagt om nu bij te werken. `akkoord`: mag het van de keuze bij Wat je cloud zelf doet? Zo niet, dan staat de vraag klaar.
  * Er wordt altijd eerst gekeken wat de nieuwste versie is.
  */
 export async function startNu(svc: ClusterService, akkoord: (versie: string) => boolean = () => true): Promise<{ versie: string; vraag?: true }> {
@@ -470,7 +470,7 @@ export async function maybeStartUpdate(svc: ClusterService) {
   const mode = updateMode(svc), p = tijden(svc);
   const failed = j<{ version: string }>(svc.getSetting("update_failed"));
   if (failed?.version === rel.version) return; // lukte niet; staat bij Gezondheid, met een knop om het opnieuw te proberen
-  // Staat het op vragen, dan staat de vraag klaar bij Onderhoud. Na een ja, of als er na de gekozen tijd geen antwoord kwam, gaat het door.
+  // Staat het op vragen, dan staat de vraag klaar bij Bewaking en onderhoud. Na een ja, of als er na de gekozen tijd geen antwoord kwam, gaat het door.
   const { mag, vertel, klaar } = await import("../onderhoud/keuze.js"), { vraagBijwerken } = await import("../onderhoud/vraag.js");
   // Wie zelf een moment koos, heeft al ja gezegd. Wie eerst wil aankijken, krijgt de vraag pas als de versie lang genoeg uit is.
   const magNu = mode === "auto" || !!p.keer || (mode === "melden" && (!p.wacht || komt.om <= nu) && mag(svc, "bijwerken", vraagBijwerken(rel.version)));

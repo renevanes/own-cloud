@@ -67,7 +67,7 @@ test("de cloud die zichzelf bijwerkt: hoe ver, hoe lang nog, bereikbaar of niet,
   // De eigenaar gaat naar het scherm met elke stap; staat dat open, dan is de strook weg.
   const eigenaar = { servers: [{ naam: "UpCloud Frankfurt", stand: "bezig" }], nu: { fase: "ophalen", naam: "UpCloud Frankfurt", sinds: 1 } };
   antwoord = stap(2 * M, eigenaar); await page.clock.runFor(6000); await expect(balk).toContainText("nog ongeveer 4 minuten. Je kunt gewoon doorwerken."); await expect(knop).toHaveCount(0); await beeld("cloud-eigenaar");
-  await balk.getByRole("link", { name: "Voortgang" }).click(); await expect(page.locator('.settings-sec[data-sec="voortgang"]')).toBeVisible(); await expect(balk).toBeHidden();
+  await balk.getByRole("link", { name: "Voortgang" }).click(); await expect(page.locator('[data-blok="bewaking"]')).toBeVisible(); await expect(balk).toBeHidden();
   await page.evaluate(() => { location.hash = "vandaag"; }); await expect(balk).toContainText("Je cloud installeert versie 1.1");
   // Verbergen geldt tot er iets anders is.
   antwoord = stap(2 * M); await page.clock.runFor(6000); await expect(balk).toContainText("Je kunt gewoon doorwerken");
