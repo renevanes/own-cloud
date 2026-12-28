@@ -13,7 +13,7 @@ const { kenmerk } = await import("../src/cluster/stores.js"), { setClusterServic
 const DAG = 864e5, NU = Date.now();
 const winkel = (name: string, region: string, country: string) => ({ name, type: "s3", purpose: "backup", region, country });
 const svc: any = {
-  db, self: { id: "n-1" }, stores: [], timers: {}, storeProgress: new Map(), nodes: () => [], policy: () => ({ drillEveryDays: 7 }), raft: { isLeader: () => true, status: () => ({ leaderId: "n-1" }), peers: new Map() }, getSetting: () => undefined,
+  db, self: { id: "n-1" }, stores: [], timers: {}, storeProgress: new Map(), nodes: () => [], policy: () => ({ drillEveryDays: 7, placement: [] }), opslagStil: () => false, raft: { isLeader: () => true, status: () => ({ leaderId: "n-1" }), peers: new Map() }, getSetting: () => undefined,
   cfg: { dns: [], providers: {}, stores: [winkel("scaleway-nl-ams", "nl-ams", "NL"), winkel("scaleway-fr-par", "fr-par", "FR")] },
 };
 svc.stores = svc.cfg.stores.map((config: any) => ({ name: config.name, config }));
@@ -135,7 +135,7 @@ test("de vier doelen: stand per plek, zelf kiezen hoe vaak, en de eerdere keren 
   assert.equal((await vraag("POST", "/api/backuptests/terug/nu")).code, 200); assert.deepEqual(db.prepare("SELECT params FROM cluster_jobs WHERE type = 'drill'").pluck().all().map((p) => JSON.parse(p as string)), [{ stores: ["scaleway-fr-par"] }]);
   t = await doel("terug"); assert.ok(t.bezig); assert.equal((await vraag("POST", "/api/backuptests/terug/nu")).code, 200);
   // De oefening zonder je servers: wat er nog voor nodig is, en wat hij hooguit mag kosten. Alleen voor de eigenaar.
-  const oef = (await vraag("GET", "/api/backuptests/oefening")).json; assert.deepEqual([oef.waarom, oef.grens, oef.bezig], ["opslag", 1, null]); assert.ok(oef.grenzen.includes(2));
+  const oef = (await vraag("GET", "/api/backuptests/oefening")).json; assert.deepEqual([oef.waarom, oef.grens, oef.bezig], ["aanbieder", 1, null]); assert.ok(oef.grenzen.includes(2));
   assert.equal((await vraag("POST", "/api/backuptests/ramp/nu")).code, 409); assert.equal((await vraag("POST", "/api/backuptests/ramp/stop")).code, 409);
   assert.equal((await vraag("PATCH", "/api/backuptests/ramp", { grens: 2 })).code, 200); assert.equal((await vraag("GET", "/api/backuptests/oefening")).json.grens, 2);
   assert.equal((await vraag("PATCH", "/api/backuptests/ramp", { grens: 500 })).code, 400); assert.equal((await vraag("PATCH", "/api/backuptests/heel", { grens: 2 })).code, 400);

@@ -50,6 +50,8 @@ export interface ObjectStore {
   /** Een object dat er al staat in een andere klasse zetten. Niet in een opslag met versiebeheer: daar blijft de oude versie staan. */
   zetKlasse?(key: string, klasse: string): Promise<void>;
   versiebeheer?(): Promise<boolean>;
+  /** Alles in een tijdelijke map echt weg, ook de oude versies. Wat op slot staat blijft tot het slot eraf is; false = dat kan nu nog niet. */
+  wisVersies?(prefix: string): Promise<boolean>;
   /** Een object uit het archief laten halen; het is na een paar uur weer te lezen. */
   uitArchief?(key: string, dagen: number): Promise<void>;
   /** Tijdelijke download-URL zonder inloggegevens (voor het opstarten van nieuwe nodes). */
@@ -143,6 +145,11 @@ const enc = (s: string) => encodeURIComponent(s).replace(/[!'()*]/g, (c) => "%" 
 const encKey = (k: string) => k.split("/").map(enc).join("/");
 const sha256hex = (d: string | Buffer) => crypto.createHash("sha256").update(d).digest("hex");
 const hmac = (k: Buffer | string, d: string) => crypto.createHmac("sha256", k).update(d).digest();
+
+interface Versie { key: string; id: string; /** Een merkteken dat het bestand gewist is, zonder inhoud. */ weg: boolean }
+const ontsnap = (s: string) => s.replace(/&lt;/g, "<").replace(/&gt;/g, ">").replace(/&quot;/g, '"').replace(/&apos;/g, "'").replace(/&amp;/g, "&");
+/** Het antwoord op ListObjectVersions, met de volledige sleutels. */
+const versiesIn = (xml: string): Versie[] => [...xml.matchAll(/<(Version|DeleteMarker)>([\s\S]*?)<\/\1>/g)].map((m) => ({ key: ontsnap(/<Key>([\s\S]*?)<\/Key>/.exec(m[2])?.[1] ?? ""), id: /<VersionId>([\s\S]*?)<\/VersionId>/.exec(m[2])?.[1] ?? "", weg: m[1] === "DeleteMarker" }));
 
 export class S3Store implements ObjectStore {
   readonly name: string;
@@ -277,6 +284,28 @@ export class S3Store implements ObjectStore {
     const text = await r.body.text();
     return r.statusCode >= 300 || /<Status>/.test(text);
   }
+  async wisVersies(prefix: string): Promise<boolean> {
+    if (!/^[^/]+\/./.test(prefix)) throw new Error("Kies een map");
+    const voor = this.config.prefix ? this.config.prefix.replace(/\/$/, "") + "/" : "", heel = voor + prefix, per = new Map<string, Versie[]>();
+    for (let q: Record<string, string> | null = { versions: "", prefix: heel }; q;) {
+      const r = await this.req("GET", "", q), xml = await r.body.text(), deel = (naam: string) => ontsnap(new RegExp(`<${naam}>([\\s\\S]*?)</${naam}>`).exec(xml)?.[1] ?? "");
+      if (r.statusCode >= 300) throw new Error(`${this.name}: versies opvragen → ${r.statusCode}`);
+      for (const v of versiesIn(xml)) if (v.key.startsWith(heel) && v.id) per.set(v.key, [...(per.get(v.key) ?? []), v]);
+      const sleutel = deel("IsTruncated") === "true" && deel("NextKeyMarker"), versie = deel("NextVersionIdMarker");
+      q = sleutel ? { versions: "", prefix: heel, "key-marker": sleutel, ...(versie ? { "version-id-marker": versie } : {}) } : null;
+    }
+    let dicht = false;
+    // Zonder het slot te omzeilen. Staat er één op slot, dan de rest ook: ze zijn van dezelfde dag.
+    const wis = async (v: Versie) => {
+      if (dicht) return;
+      const r = await this.req("DELETE", v.key.slice(voor.length), { versionId: v.id }); await r.body.dump();
+      if (r.statusCode >= 300 && r.statusCode !== 404) dicht = true;
+    };
+    const rij = [...per.values()];
+    // Het merkteken "gewist" gaat als laatste, anders is het bestand ineens terug.
+    await Promise.all(Array.from({ length: 8 }, async () => { for (let l; !dicht && (l = rij.pop());) for (const v of [...l.filter((x) => !x.weg), ...l.filter((x) => x.weg)]) await wis(v); }));
+    return !dicht;
+  }
   async uitArchief(key: string, dagen: number) {
     const body = Buffer.from(`<RestoreRequest xmlns="http://s3.amazonaws.com/doc/2006-03-01/"><Days>${dagen}</Days><GlacierJobParameters><Tier>Standard</Tier></GlacierJobParameters></RestoreRequest>`);
     const r = await this.req("POST", key, { restore: "" }, body, undefined, { "content-type": "application/xml", "content-md5": crypto.createHash("md5").update(body).digest("base64") });
@@ -335,16 +364,13 @@ export class S3Store implements ObjectStore {
       const xml = await r.body.text();
       if (r.statusCode === 404) return null;
       if (r.statusCode >= 300) return `Inhoud opvragen mislukt (${r.statusCode})`;
-      const items = [...xml.matchAll(/<(?:Version|DeleteMarker)>([\s\S]*?)<\/(?:Version|DeleteMarker)>/g)].map((m) => ({
-        key: (/<Key>([\s\S]*?)<\/Key>/.exec(m[1])?.[1] ?? "").replace(/&amp;/g, "&").replace(/&lt;/g, "<").replace(/&gt;/g, ">"),
-        version: /<VersionId>([\s\S]*?)<\/VersionId>/.exec(m[1])?.[1] ?? "",
-      }));
+      const items = versiesIn(xml);
       if (!items.length) break;
       const pfx = this.config.prefix ? this.config.prefix.replace(/\/$/, "") + "/" : "";
       for (const it of items) {
         // req() zet het voorvoegsel er zelf voor; de lijst geeft volledige sleutels.
         const k = pfx && it.key.startsWith(pfx) ? it.key.slice(pfx.length) : it.key;
-        const d = await this.req("DELETE", k, it.version && it.version !== "null" ? { versionId: it.version } : {}, undefined, undefined, { "x-amz-bypass-governance-retention": "true" });
+        const d = await this.req("DELETE", k, it.id && it.id !== "null" ? { versionId: it.id } : {}, undefined, undefined, { "x-amz-bypass-governance-retention": "true" });
         const t = await d.body.text();
         if (d.statusCode >= 300 && d.statusCode !== 404) return `Bestand ${it.key} kan (nog) niet weg: ${/<Code>([^<]+)/.exec(t)?.[1] ?? d.statusCode}`;
       }

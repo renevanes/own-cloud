@@ -106,7 +106,8 @@ export function doelRoutes(app: FastifyInstance) {
   });
   app.get("/api/backuptests/oefening", async () => oefeningNu(klaar()));
   app.post("/api/backuptests/ramp/nu", async () => {
-    if (await beginOefening(klaar(), false)) throw nee(409, "De oefening kan nu niet beginnen. Bij de vraag zelf staat waarom.");
+    const waarom = await beginOefening(klaar(), false);
+    if (waarom) throw nee(409, waarom === "opslag" ? "Geen van je opslagplaatsen neemt nu iets aan. Probeer het later nog eens." : "De oefening kan nu niet beginnen. Bij de vraag zelf staat waarom.");
     return { ok: true };
   });
   app.post("/api/backuptests/ramp/stop", async () => { if (!stopOefening(klaar())) throw nee(409, "Er loopt nu geen oefening."); return { ok: true }; });

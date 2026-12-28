@@ -150,5 +150,8 @@ test("gezondheid en problemen komen erin; een kenmerk van een andere server is t
   // Meelezen bij onderhoud: de regels gaan mee in het versleutelde verslag, tenzij de eigenaar dat uitzet.
   const l = (await haal()).json; assert.ok(regelsVanStand(null, null, null, null, l).some((r) => r.includes("elders (EC-ABCDEF) | at y")));
   assert.ok(regelsVanStand({ events: [{ ts: NU, level: "warn", message: "zelf gemeld" }] }, null, null, null).some((r) => /warn zelf gemeld$/.test(r)));
+  // Ook hoe de back-uptests ervoor staan, en waarom een oefening nog niet begint.
+  const tests = { doelen: [{ id: "compleet", stand: "goed", gelukt: NU, volgende: 0, plekken: [{ naam: "Parijs", stand: "goed" }] }], tests: [], ramp: { bezig: null, waarom: "prijs", plek: null, prijs: null, grens: 1 } };
+  const t = regelsVanStand(null, null, null, null, null, tests); assert.ok(t.some((r) => /^back-uptest compleet: goed, .*volgende zo meteen \(Parijs goed\)$/.test(r)), t.join("\n")); assert.ok(t.includes("oefening: kan nu niet: prijs, prijs ?, grens 1 euro"));
   zetLogdoos(null); d.sluit();
 });

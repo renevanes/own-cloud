@@ -2,6 +2,7 @@
  "Er is nog geen back-up gekoppeld.": "No backup is connected yet.",
  "Kies een van de mogelijkheden.": "Choose one of the options.",
  "De oefening kan nu niet beginnen. Bij de vraag zelf staat waarom.": "The exercise can't start now. The question itself shows why.",
+ "Geen van je opslagplaatsen neemt nu iets aan. Probeer het later nog eens.": "None of your storage places accepts anything right now. Try again later.",
  "Je cloud is al met een back-uptest of een update bezig. Probeer het straks nog eens.": "Your cloud is already busy with a restore test or an update. Try again later.",
  "Er loopt nu geen oefening.": "No exercise is running now.",
  "Deze cloud draait op één losse server. Daar zijn geen back-uptests.": "This cloud runs on a single server. There are no restore tests there."
