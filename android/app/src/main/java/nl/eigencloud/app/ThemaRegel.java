@@ -42,8 +42,13 @@ final class ThemaRegel {
     }
 
     /** De kleur achter de balken van de telefoon, of null zonder thema. */
-    static Integer achtergrond(String json, boolean nacht) {
-        String kleur = Json.str(lees(json), donker(json, nacht) ? "donker" : "licht", "--bg");
+    static Integer achtergrond(String json, boolean nacht) { return kleur(json, nacht, "--bg"); }
+
+    /** De kleur achter de statusbalk als je stijl een donkere bovenbalk heeft (met witte letters), of null: dan is hij zoals de achtergrond. */
+    static Integer boven(String json, boolean nacht) { return kleur(json, nacht, "--rand"); }
+
+    private static Integer kleur(String json, boolean nacht, String naam) {
+        String kleur = Json.str(lees(json), donker(json, nacht) ? "donker" : "licht", naam);
         if (kleur == null || !KLEUR.matcher(kleur).matches()) return null;
         String k = kleur.substring(1);
         if (k.length() == 3) k = "" + k.charAt(0) + k.charAt(0) + k.charAt(1) + k.charAt(1) + k.charAt(2) + k.charAt(2);

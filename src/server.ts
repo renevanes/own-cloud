@@ -127,6 +127,7 @@ import { taalSchermen } from "./taal/index.js";
 import { taalBerichten } from "./taal/berichten.js";
 import { webSchilRoutes } from "./webschil.js";
 import { huisstijlOpenbaar, huisstijlRoutes } from "./huisstijl/index.js";
+import { stijlRoutes } from "./stijlen/index.js";
 import { ondertekeningRoutes } from "./ondertekening/index.js";
 import { machtigRoutes } from "./machtigen/index.js";
 import { zoekRoutes } from "./zoeken.js";
@@ -205,7 +206,7 @@ export async function buildApp() {
   installCloudlog(app);
   taalBerichten(app); await installProblemen(app);
   await app.register(fastifyStatic, { root: path.resolve(here, "../web"), prefix: "/" });
-  huisstijlOpenbaar(app, path.resolve(here, "../web"));
+  huisstijlOpenbaar(app, path.resolve(here, "../web")); stijlRoutes(app);
   // iPhone en iPad zoeken dit icoon als je de webapp op het beginscherm zet (SVG kennen ze daar niet).
   app.get("/apple-touch-icon.png", async (_req, reply) => {
     const png = await touchIcon();

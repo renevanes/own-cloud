@@ -1,0 +1,23 @@
+{
+  "id": "rapport",
+  "naam": "Rapport",
+  "versie": 1,
+  "bouwstenen": 1,
+  "over": {
+    "nl": "Zwitsers strak: wit, één diep blauw, zwarte lijnen en grote cijfers met een grafiek erbij.",
+    "en": "Swiss and strict: white, one deep blue, black lines and big figures with a chart beside them."
+  },
+  "kleur": {
+    "h": 275,
+    "c": 0.35,
+    "kleur": "#1f35c9"
+  },
+  "held": "kleur",
+  "hoeken": "recht",
+  "letter": "Archivo",
+  "vormen": {
+    "dag": "balken",
+    "cijfers": "getallen",
+    "post": "balken"
+  }
+}

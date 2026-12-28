@@ -36,11 +36,24 @@ info=info bord=square-kanban deur=door-open tabel=table
 microfoon=mic rekenblad=file-spreadsheet presentatie=presentation tegels=layout-grid compact=align-justify kolommen=columns-3 groot=grid-2x2 heel=gallery-vertical-end gesprek=messages-square toetsen=keyboard""".split()
 # Getekend voor Eigen Cloud: dit staat niet in Lucide.
 EIGEN = {"samenvatten": '<path d="M4 5h16"/><path d="M4 10h16"/><path d="M4 15h9"/><path d="m17 15 1 2.5 2.5 1-2.5 1-1 2.5-1-2.5-2.5-1 2.5-1z"/>'}
+# Een vlak achter de lijnen (klasse v), dat alleen te zien is bij een stijl die het kleurt: de hoeveelste vorm van de tekening zelf, of een eigen vorm.
+VLAK = {"mail": "M2 7l8.99 5.73a2 2 0 0 0 2.02 0L22 7v11a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2z", "agenda": "M3 9h18v10a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z", "foto": "m21 15-3.086-3.086a2 2 0 0 0-2.828 0L6 21h13a2 2 0 0 0 2-2z",
+  "tegels": "M14 4a1 1 0 0 1 1-1h5a1 1 0 0 1 1 1v5a1 1 0 0 1-1 1h-5a1 1 0 0 1-1-1zM3 15a1 1 0 0 1 1-1h5a1 1 0 0 1 1 1v5a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1z", "taken": "M2 3h8.5v8H2z", "klok": "M12 12V3a9 9 0 0 1 9 9z", "wekker": "M12 13V5a8 8 0 0 1 8 8z",
+  "tabel": "M3 9V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2v4z", "pakket": "M3.29 7 12 12v10a2 2 0 0 1-1-.27l-7-4A2 2 0 0 1 3 16V8a2 2 0 0 1 .29-1z", "opslag": "M2 12h20v6a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2z", "kosten": "M3 6.5h17a1 1 0 0 1 1 1V20a1 1 0 0 1-1 1H5a2 2 0 0 1-2-2z",
+  "telefoon": "M6 14h12v6a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2z", "verhuis": "M2 6a2 2 0 0 1 2-2h8a2 2 0 0 1 2 2v12H3a1 1 0 0 1-1-1z", "kaart": "M9 3.24 15 5.76v15l-6-2.53z", "overzicht": "M3 4a1 1 0 0 1 1-1h5a1 1 0 0 1 1 1v7a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1zM14 13a1 1 0 0 1 1-1h5a1 1 0 0 1 1 1v7a1 1 0 0 1-1 1h-5a1 1 0 0 1-1-1z",
+  "inbox": "M2 12h6l2 3h4l2-3h6v6a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2z", "bord": "M3 5a2 2 0 0 1 2-2h5v18H5a2 2 0 0 1-2-2z",
+  "persoon": 0, "personen": 1, "contacten": 1, "server": 1, "notitie": 0, "assistent": 0, "huis": 0, "bedrijf": 4, "instellingen": 1, "gesprek": 0, "zon": 0, "bon": 2, "boek": 1, "bladwijzer": 0, "bestand": 0, "tekst": 0, "bel": 1, "delen": 1, "stekker": 2, "palet": 0,
+  "computer": 0, "camera": 1, "speel": 0, "lijst": 0, "bericht": 0, "map": 0, "slot": 0, "wolk": 0, "beveiligd": 0, "film": 2, "nieuws": 3, "deur": 3, "archief": 0, "verzonden": 0, "prullenbak": 2, "spam": 0, "koop": 1}
+def met_vlak(naam, vormen):
+    v = VLAK.get(naam)
+    if isinstance(v, str): return [f'<path class="v" stroke="none" d="{v}"/>'] + vormen
+    if v is None: return vormen
+    return [re.sub(r"^<(\w+)", r'<\1 class="v"', vormen[v])] + vormen[:v] + vormen[v + 1:]  # vooraan, anders valt een lijn eronder weg
 regels = [f'  "{naam}": \'{binnen}\',' for naam, binnen in EIGEN.items()]
 for paar in NAMEN:
     naam, lucide = paar.split("=")
     svg = (bron / f"{lucide}.svg").read_text()
-    binnen = "".join(re.sub(r"\s+", " ", x).replace(" />", "/>") for x in re.findall(r"<(?:path|circle|rect|line|polyline|polygon|ellipse)\b[^>]*/>", svg))
+    binnen = "".join(met_vlak(naam, [re.sub(r"\s+", " ", x).replace(" />", "/>") for x in re.findall(r"<(?:path|circle|rect|line|polyline|polygon|ellipse)\b[^>]*/>", svg)]))
     regels.append(f"  {naam!r}: '{binnen}',".replace(f"{naam!r}", f'"{naam}"'))
 doel.write_text('''/**
  * Alle iconen van Eigen Cloud: één set, één lijndikte. Gemaakt door scripts/iconen.sh; niet met de hand wijzigen.

@@ -49,8 +49,8 @@ interface Taalversie { rauw: Ruw[]; tabs: Map<string, string>; nav: Map<string, 
 /** De indeling van het menu: web/shared/menu.js. */
 interface Regel { sec?: string; naar?: string; doe?: string; plek?: string; klik?: string; naam: string; sub?: string; als?: string[]; ook?: boolean; binnen?: "koppen" | "blok" | "heel" }
 type Menu = Record<string, { naam: string; onder?: string; tab?: string; als?: string[]; regels: Regel[] }>;
-/** De pagina's onder Meer (web/features/meer.js) gaan over één app: die komen uit src/gebruik, en Apps van anderen staat in hulp.ts. */
-const APPS = ["meerApp", "meerAnderen"];
+/** De pagina's onder Meer (web/features/meer.js) gaan over één app: die komen uit src/gebruik. Apps van anderen en Stijlen staan in hulp.ts. */
+const APPS = ["meerApp", "meerAnderen", "meerStijlen"];
 /** In stappen, zodat het klaarzetten op de achtergrond de cloud niet ophoudt (`zetKlaar`). */
 function* lees(taal: string): Generator<void, Taalversie> {
   const bestand = (f: string) => { const p = path.join(WEB, f); return fs.existsSync(p) ? vertaalBestand(taal, `web/${f}`, fs.readFileSync(p, "utf8")) : null; };

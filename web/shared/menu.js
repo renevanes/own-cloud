@@ -55,7 +55,7 @@ export const MENU = {
     { doe: "uit", naam: "Uitloggen", icoon: "uit" },
   ] },
   uiterlijk: { naam: "Weergave en indeling", onder: "begin", regels: [
-    { sec: "thema", naam: "Thema en skin", sub: "Kleuren, vorm en letters", icoon: "palet" },
+    { sec: "thema", naam: "Thema en stijl", sub: "Kleuren, vorm en letters", icoon: "palet" },
     { sec: "weergave", naam: "Weergave en regio", sub: "Taal, licht of donker en tijden", icoon: "weergave" },
     { sec: "indeling", naam: "Indeling", sub: "Knoppen, Vandaag en beginscherm", icoon: "overzicht" },
     { sec: "sneltoetsen", naam: "Sneltoetsen", sub: "Werken met het toetsenbord", icoon: "toetsen", als: ["browser"] },

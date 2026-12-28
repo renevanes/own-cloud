@@ -22,6 +22,6 @@ export function naastElkaar({ id, knop, vak, meer, klaar }) {
  * komt meteen onder het kortste. De volgorde blijft die van iemands eigen indeling. Telt alleen waar overzicht.css er een raster van maakt.
  */
 export function metsel(blokken) {
-  const meet = new ResizeObserver((alle) => { for (const { target: b } of alle) b.style.gridRowEnd = b.offsetHeight ? `span ${Math.ceil(b.offsetHeight / 4)}` : ""; });
+  const meet = new ResizeObserver((alle) => { for (const { target: b } of alle) { const { marginTop: boven, marginBottom: onder } = getComputedStyle(b); b.style.gridRowEnd = b.offsetHeight ? `span ${Math.ceil((b.offsetHeight + parseFloat(boven) + parseFloat(onder)) / 4)}` : ""; } });
   for (const b of blokken) meet.observe(b);
 }

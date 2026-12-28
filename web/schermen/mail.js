@@ -95,7 +95,7 @@ export function drawMessages(vanaf = 0) {
     </li>`).join("");
   if (vanaf) $("#messages").insertAdjacentHTML("beforeend", html); else $("#messages").innerHTML = html || `<li class="muted">Geen berichten</li>`;
   if (!mail.items.length) features.mailstart.leeg($("#messages"), mail);
-  features.selectie.bar();
+  features.selectie.bar(); features.bouwstenen.berichten({ inbox: mail.folder === "inbox" && !mail.q && !mail.label, items: mail.items });
 }
 
 const VERPLAATST = { archive: "Gearchiveerd.", trash: "Naar de prullenbak.", inbox: "Terug in je inbox." };
