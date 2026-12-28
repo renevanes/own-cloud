@@ -1,5 +1,12 @@
 [
   {
+    "version": "1.277",
+    "date": "2026-12-28",
+    "changes": [
+      "Reageert je cloud een paar tellen niet, dan staat voortaan in het logboek waardoor dat kwam."
+    ]
+  },
+  {
     "version": "1.276",
     "date": "2026-12-28",
     "changes": [
