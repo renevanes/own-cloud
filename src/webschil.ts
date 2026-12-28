@@ -20,7 +20,7 @@ import { bundel, type Bestanden, type Bundel } from "./webbundel.js";
 const VAST = ["/index.html", "/style.css", "/app.js", "/icon.svg", "/yjs/yjs.mjs"];
 const LIJST = "/features/lijst.js", UIT = "/uitbreidingen/";
 /** Wat de app bij het openen altijd vraagt (boot in web/schermen/inloggen.js). Alleen op "/": /index.html moet voor iedereen gelijk zijn (`heel`). */
-const VOORUIT = ["/api/me", "/api/postvakken", "/api/omgevingen"].map((u) => `<link rel="preload" href="${u}" as="fetch" crossorigin>`).join("");
+const VOORUIT = ["/api/me", "/api/postvakken", "/api/omgevingen", "/api/stand"].map((u) => `<link rel="preload" href="${u}" as="fetch" crossorigin>`).join("");
 
 export async function webSchil(root: string, taal = BASIS) {
   const map = (naam: string, soort: RegExp) => fs.readdirSync(path.join(root, naam)).filter((f) => soort.test(f)).sort().map((f) => `/${naam}/${f}`);

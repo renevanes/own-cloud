@@ -1,5 +1,7 @@
 import { icoon } from "/shared/iconen.js";
+import { BINNEN } from "/shared/binnen.js";
 import { MENU } from "/shared/menu.js";
+import { oneOpen, phoneScreen } from "./fold.js";
 import { watErIs } from "./gezondheid.js";
 
 /** Alle plekken waar een scherm of lijst in het menu staat, de vaste plek vooraan. */
@@ -15,14 +17,31 @@ const TANDWIEL = Object.fromEntries(Object.entries(MENU).filter(([, m]) => m.tab
  * app gebruikt. Een lijst waar voor jou niets in staat, zie je niet. Je apps staan bij Meer (meer.js).
  */
 function maak({ esc, me, section, gezond, logUit, klapTelefoon }, delen) {
-  const $ = (s) => document.querySelector(s), phone = window.EigenPhone ?? null, vakken = {};
+  const $ = (s) => document.querySelector(s), phone = window.EigenPhone ?? null, vakken = {}, koppen = {}, blokken = {};
   let fouten = 0, info = {};
 
   vakken.begin = $("#beginList");
   for (const [id, m] of Object.entries(MENU)) {
     if (id === "begin") continue;
     const root = section(id, m.naam); root.classList.add("menu");
-    root.innerHTML = `<h2></h2><div></div>`; root.firstChild.textContent = m.naam; vakken[id] = root.lastChild;
+    root.innerHTML = `<h2></h2><div></div><div class="menu-binnen" hidden></div><div></div>`; root.firstChild.textContent = m.naam; [, koppen[id], blokken[id], vakken[id]] = root.children;
+  }
+  /** De schermen die een blok in deze lijst zijn, op hun plek zetten. Dat kan pas als alle onderdelen er zijn; daarna staan ze er. */
+  function zetBlokken(id) {
+    if (!blokken[id]) return;
+    for (const r of MENU[id].regels) {
+      if (!r.binnen) continue;
+      const root = $(`[data-sec="${r.sec}"]:is(.settings-sec, .binnen)`); if (!root) continue;
+      if (root.classList.contains("settings-sec")) {
+        root.classList.replace("settings-sec", "binnen"); let vak = root;
+        if (r.binnen === "blok") {
+          const smal = phoneScreen(), kop = document.createElement(smal ? "summary" : "h3"); vak = document.createElement(smal ? "details" : "div"); kop.textContent = r.naam; vak.append(kop, root);
+          if (smal) { vak.className = "fold"; oneOpen([vak]); }
+        }
+        vak.dataset.blok = r.sec; blokken[id].append(vak); blokken[id].hidden = false; blokken[id].classList.toggle("heel", r.binnen === "heel");
+      }
+      root.hidden = false; root.closest("[data-blok]").hidden = !mag(r);
+    }
   }
 
   const DOE = {
@@ -49,7 +68,7 @@ function maak({ esc, me, section, gezond, logUit, klapTelefoon }, delen) {
   /** "deel-klanten": alleen als dat onderdeel aan staat in deze cloud (src/gebruik). */
   const geldt = (a) => (a.startsWith("deel-") ? !!me()?.onderdelen?.includes(a.slice(5)) : ALS[a]());
   const mag = (r) => (r.als ?? []).every(geldt) && (!NODIG[r.doe] || typeof phone?.[NODIG[r.doe]] === "function")
-    && (!r.sec || (MENU[r.sec] ? magLijst(r.sec) : !!$(`.settings-sec[data-sec="${r.sec}"]`)));
+    && (!r.sec || (MENU[r.sec] ? magLijst(r.sec) : !!$(`[data-sec="${r.sec}"]:is(.settings-sec, .binnen)`)));
   const magLijst = (id) => (MENU[id].als ?? []).every(geldt) && MENU[id].regels.some(mag);
 
   /** De eerste plek waar jij langs kunt komen: een gezinslid niet langs iets van de eigenaar. */
@@ -60,9 +79,10 @@ function maak({ esc, me, section, gezond, logUit, klapTelefoon }, delen) {
     const sm = gezond()?.summary;
     return { cls: !sm ? "" : sm.fail ? "fail" : sm.warn ? "warn" : "ok", tekst: !sm ? "Bezig met controleren…" : sm.fail ? (sm.fail === 1 ? "Er is één probleem" : `Er zijn ${sm.fail} problemen`) : sm.warn ? watErIs(sm) : "Alles werkt goed" };
   };
-  function status() {
+  /** In de instellingen van een app staat dit onderaan en kort: daar kom je voor iets anders. */
+  function status(kort) {
     const { cls, tekst } = stand(), mis = (gezond()?.checks ?? []).filter((c) => c.status === "fail" || c.status === "warn").map((c) => c.title);
-    return `<a class="meer-status ${cls}" href="#instellingen/gezondheid"><i></i><span class="grow"><b>${esc(tekst)}</b><small>${esc(mis.length && mis.length < 3 ? mis.join(", ") : "Mail, agenda, foto's, bestanden, back-ups en servers")}</small></span>${icoon("rechts", "chev")}</a>`;
+    return `<a class="meer-status ${cls}" href="#instellingen/gezondheid"><i></i><span class="grow"><b>${esc(tekst)}</b>${kort ? "" : `<small>${esc(mis.length && mis.length < 3 ? mis.join(", ") : "Mail, agenda, foto's, bestanden, back-ups en servers")}</small>`}</span>${icoon("rechts", "chev")}</a>`;
   }
   function rij(r, id, i) {
     const uitnodigingen = r.sec === "delen" ? delen.gezin.invites() : 0, nieuw = r.sec === "fouten" || r.sec === "hulp" ? fouten : 0;
@@ -73,26 +93,30 @@ function maak({ esc, me, section, gezond, logUit, klapTelefoon }, delen) {
   }
   /** Eén blokje met regels, of een paar onder elkaar als een regel met `kaart` een nieuw begint. */
   function lijst(id) {
-    const blokken = [""]; MENU[id].regels.forEach((r, i) => { if (r.kaart) blokken.push(""); if (mag(r)) blokken[blokken.length - 1] += rij(r, id, i); });
-    return blokken.filter(Boolean).map((b) => `<ul class="meer-group">${b}</ul>`).join("");
+    const kaarten = [""]; MENU[id].regels.forEach((r, i) => { if (r.kaart) kaarten.push(""); if (!r.binnen && mag(r)) kaarten[kaarten.length - 1] += rij(r, id, i); });
+    return kaarten.filter(Boolean).map((b) => `<ul class="meer-group">${b}</ul>`).join("");
   }
 
   function teken(id) {
     if (!vakken[id]) return;
     try { info = JSON.parse(phone?.info?.() ?? "null") ?? {}; } catch { info = {}; }
     const m = MENU[id], naam = me()?.name || me()?.address || "", mis = (id === "begin" || m.tab) && me()?.owner && ["fail", "warn"].includes(stand().cls);
-    vakken[id].innerHTML = `${id === "begin" ? `${delen.wissel.kan() ? `<button type="button" class="meer-me" data-wissel>` : `<a class="meer-me" href="#instellingen/ik">`}<span class="avatar">${esc((naam || "?").slice(0, 1).toUpperCase())}</span><span class="grow"><b>${esc(naam)}</b><small>${esc(delen.wissel.onder())}</small></span>${icoon("rechts", "chev")}${delen.wissel.kan() ? "</button>" : "</a>"}` : ""}
-      ${mis || m.stand ? status() : ""}
-      ${m.uitleg ? `<p class="muted menu-uitleg">${esc(m.uitleg)}</p>` : ""}
-      ${lijst(id)}
+    const kop = `${id === "begin" ? `${delen.wissel.kan() ? `<button type="button" class="meer-me" data-wissel>` : `<a class="meer-me" href="#instellingen/ik">`}<span class="avatar">${esc((naam || "?").slice(0, 1).toUpperCase())}</span><span class="grow"><b>${esc(naam)}</b><small>${esc(delen.wissel.onder())}</small></span>${icoon("rechts", "chev")}${delen.wissel.kan() ? "</button>" : "</a>"}` : ""}
+      ${(mis && !m.tab) || m.stand ? status() : ""}
+      ${m.uitleg ? `<p class="muted menu-uitleg">${esc(m.uitleg)}</p>` : ""}`;
+    const onder = `${lijst(id)}
       ${m.voet ? `<a class="menu-voet" href="#instellingen/${m.voet.sec}">${esc(m.voet.naam)}</a>` : ""}
+      ${mis && m.tab ? status(true) : ""}
       ${m.tab ? `<a class="menu-voet" href="#instellingen">Alle instellingen</a>` : ""}`;
+    if (!koppen[id]) vakken[id].innerHTML = kop + onder; else { koppen[id].innerHTML = kop.trim(); vakken[id].innerHTML = onder; zetBlokken(id); }
   }
   /** Opnieuw tekenen als er iets verandert terwijl je ernaar kijkt. */
   const bij = () => { const id = $(".settings-sec:not([hidden])")?.dataset.sec; if (!$("#tab-instellingen").hidden && vakken[id]) teken(id); };
 
   $("#tab-instellingen").addEventListener("click", (e) => {
     if (e.target.closest("[data-wissel]")) return delen.wissel.open();
+    // Een link naar een ander blok op dit scherm, terwijl dat al het adres is: dan verandert het adres niet en doen we het hier.
+    const link = e.target.closest('a[href^="#instellingen/"]'), blok = link?.hash === location.hash ? link.hash.split("/")[1] : ""; if (BINNEN.has(blok)) return menu.openBlok(blok);
     const el = e.target.closest("[data-regel]"); if (!el) return;
     const [id, i] = el.dataset.regel.split("."), r = MENU[id].regels[i];
     if (r.doe) return DOE[r.doe]();
@@ -112,8 +136,17 @@ function maak({ esc, me, section, gezond, logUit, klapTelefoon }, delen) {
   /** De lijst waar een scherm in staat, als adres. */
   const boven = (sec) => { const id = voorMij(sec)?.id ?? "begin"; return MENU[sec]?.tab ?? (id === "begin" ? "instellingen" : `instellingen/${id}`); };
 
-  return {
-    teken, bij, boven,
+  const menu = {
+    teken, bij, boven, zetBlokken,
+    /** Het adres van een blok: dat blok open, of het eerste kopje ervan. */
+    openBlok(sec) {
+      const vak = $(`[data-blok="${sec}"]`); if (!vak || BINNEN.get(sec).r.binnen === "heel") return;
+      const d = vak.matches("details") ? vak : vak.querySelector("details[open]") ?? vak.querySelector("details");
+      // Eerst de rest dicht: anders sluit het blok dat nog open stond straks dit blok (zijn seintje komt later).
+      for (const o of vak.closest(".settings-sec").querySelectorAll("details.fold[open]")) if (o !== d && !o.contains(d)) o.open = false;
+      if (d) d.open = true;
+      (d ?? vak.querySelector("h3") ?? vak).scrollIntoView({ block: d ? "nearest" : "start" });
+    },
     /** Een scherm dat niet voor jou is (via een oude link of het adres) opent niet. */
     mag: (sec) => !plekken.has(sec) || !!voorMij(sec),
     /** De hele weg erheen, van buiten naar binnen: ["instellingen", "instellingen/mijncloud", "instellingen/mensen"]. */
@@ -128,6 +161,7 @@ function maak({ esc, me, section, gezond, logUit, klapTelefoon }, delen) {
     /** Hoeveel nieuwe fouten er in het foutlogboek staan. */
     async tel() { const n = await delen.fouten.count().catch(() => fouten); if (n !== fouten) { fouten = n; bij(); } },
   };
+  return menu;
 }
 
 /** Hoe dit onderdeel in de app komt: zie index.js. */

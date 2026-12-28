@@ -1,3 +1,4 @@
+import { schermVan } from "/shared/binnen.js";
 import { melding } from "./melding.js";
 
 const ELKE = 10_000, EVEN = 2_000, SNEL = 3_000, MET_LIJN = 60_000, NET = 5_000;
@@ -5,7 +6,7 @@ const ELKE = 10_000, EVEN = 2_000, SNEL = 3_000, MET_LIJN = 60_000, NET = 5_000;
 const SCHERMEN = {
   vandaag: ["mail", "agenda", "taken", "notities", "fotos", "thuis", "papieren"], mail: ["mail"], agenda: ["agenda", "taken"], fotos: ["fotos"], bestanden: ["bestanden"],
   taken: ["taken"], notities: ["notities"], contacten: ["contacten"], meldingen: ["meldingen"], thuis: ["thuis", "agenda", "contacten"], werk: ["werk", "agenda", "taken", "mail", "tekenen"],
-  deel: ["ereader", "spotify", "later-lezen", "papieren", "tekenen", "vragenlijsten", "chat", "onkosten"], // de uitbreiding die open staat
+  deel: ["ereader", "spotify", "later-lezen", "papieren", "tekenen", "vragenlijsten", "chat", "onkosten", "rooster"], // de uitbreiding die open staat
 };
 const DEEL = { contacten: "contacts", deel: "uitbreidingen" }; // het onderdeel heet anders dan het scherm
 
@@ -60,7 +61,7 @@ export function createVerversen({ api, ververs }, delen) {
   let sectie = null;
   function houdBij(waar, haal) {
     const v = { waar, haal, gezien: false, vanaf: 0, loopt: false };
-    if (typeof waar === "string") { plekken[waar] = v; v.waar = () => tab === "instellingen" && sectie === waar; }
+    if (typeof waar === "string") { const scherm = schermVan(waar); (plekken[scherm] ??= []).push(v); v.blok = scherm !== waar; v.waar = () => tab === "instellingen" && sectie === scherm; }
     volgers.push(v);
     return () => { v.vanaf = 0; };
   }
@@ -82,7 +83,7 @@ export function createVerversen({ api, ververs }, delen) {
     knoppen.forEach((k) => k.classList.add("draait"));
     const naam = tab, klaar = new Promise((r) => setTimeout(r, 600)); // zo zie je dat er iets gebeurt
     try {
-      if (tab === "instellingen") { await plekken[sectie]?.haal(true); await klaar; return melding("Alles is bijgewerkt.", null, 2000); }
+      if (tab === "instellingen") { await Promise.all((plekken[sectie] ?? []).map((v) => v.haal(true))); await klaar; return melding("Alles is bijgewerkt.", null, 2000); }
       await bezig; await haalStand();
       const wil = SCHERMEN[naam] && nu(naam);
       if (naam === "zoeken") await delen.zoeken.show(); else if (await doe(naam) !== false || await doe(naam) !== false) gezien[naam] = wil;
@@ -106,10 +107,14 @@ export function createVerversen({ api, ververs }, delen) {
      * formulier heen waar iemand in typt. Start iemand zelf iets, roep dan de functie aan die je terugkrijgt: dan kijken we meteen weer mee.
      */
     houdBij,
+    /** De app gaat open. Is de stand er al voordat het eerste scherm zijn gegevens haalt, dan hoeft dat scherm niet meteen daarna alles nog eens op te halen. */
+    begin() { void haalStand().catch(() => {}); },
+    /** Een scherm kreeg wat er op dit toestel bewaard was, want je cloud antwoordde niet op tijd: de volgende ronde haalt het opnieuw op. */
+    bewaard() { if (!bezig) gezien[tab] = null; },
     /** Er is een andere omgeving gekozen: elk scherm haalt alles opnieuw op, dat wat je nu ziet meteen. */
     alles() { for (const k of Object.keys(gezien)) gezien[k] = null; aangeraakt = 0; vinger = false; return Promise.resolve(bezig).then(() => (stand || !SCHERMEN[tab] ? kijk(!stand) : doe(tab))); }, // zonder verbinding is er geen stand
-    /** Je opent een scherm bij Instellingen. */
-    sectie(naam) { sectie = naam; knoppen.forEach((k) => k.classList.toggle("weg", !plekken[naam])); },
+    /** Je opent een scherm bij Instellingen. Een blok in een lijst loopt vanzelf mee, zonder knop erbij. */
+    sectie(naam) { sectie = naam; knoppen.forEach((k) => k.classList.toggle("weg", !plekken[naam]?.some((v) => !v.blok))); },
     /** Je opent een scherm. Haalt het zijn gegevens nu zelf op, dan is dat genoeg; anders kijken we meteen of er iets nieuws is. */
     open(naam) {
       const zelfLaden = !(naam in gezien) || !ververs[naam] && naam !== "contacten";

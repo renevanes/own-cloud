@@ -1,7 +1,7 @@
 import { test, expect, type Page } from "@playwright/test";
 import { schermen } from "../helpers/hoogte.js";
 
-/** Contacten zoals jij ze wilt zien: letters, volgorde, kopjes en tegels (Hoe Contacten werkt). */
+/** Contacten zoals jij ze wilt zien: letters, volgorde, kopjes en tegels (achter het tandwiel, en bij Weergave). */
 let kop: Record<string, string>; const errors: string[] = [];
 const MENSEN = ["Anna Bakker", "Bram Bos", "Cato Smit", "Daan de Vries", "Eva van den Heuvel", "Fatima El Amrani", "Gijs Mulder", "Hanna Visser", "Ivo Peters", "Jan van der Berg", "Karim Yilmaz", "Lotte Dekker", "Mama", "Noor Kok", "Olaf Prins", "Pien Vos", "Rosa Willems", "Sanne Blom", "Tim Schouten", "Vera Meijer", "Zoë Dijkstra", "112"];
 const zet = (page: Page, data: object) => page.request.put("/api/settings/contactgedrag", { headers: kop, data });
@@ -38,8 +38,8 @@ test("op de telefoon: een letter brengt je naar de goede bladzijde, en bladeren 
 });
 
 test("zelf kiezen: op achternaam, naam omgedraaid, per groep, tegels en een andere knop", async ({ page }) => {
-  await open(page, 390); await page.locator(".contact-bar a[href='#instellingen/contactgedrag']").click(); const sec = page.locator("[data-sec=contactgedrag].settings-sec"), voorbeeld = sec.locator(".contact-voorbeeld"), klap = (n: string) => sec.locator(`[data-fold="${n}"] > summary`).click();
-  await expect(voorbeeld.locator("h3")).toHaveText(["A", "J"]); expect(await schermen(page)).toBe(1); await klap("Volgorde");
+  await open(page, 390); await page.locator(".contact-bar a[href='#instellingen/contactgedrag']").click(); const sec = page.locator("[data-sec=contactgedrag]"), voorbeeld = sec.locator(".contact-voorbeeld"), klap = (n: string) => sec.locator(`[data-fold="${n}"] > summary`).click();
+  await expect(voorbeeld.locator("h3")).toHaveText(["A", "J"]); expect(await schermen(page)).toBeLessThanOrEqual(1.3); await expect(veld(page, "sorteer")).toBeVisible();
   await veld(page, "sorteer").selectOption("achternaam"); await expect(sec.locator("[role=status]")).toHaveText("Opgeslagen."); await expect(voorbeeld.locator("h3")).toHaveText(["B"]);
   await veld(page, "naam").selectOption("achter"); await expect(voorbeeld.locator("b")).toHaveText(["Bakker, Anna", "Berg, Jan van der"]); expect(await schermen(page)).toBeLessThanOrEqual(1.3);
   await klap("Wat je van iemand ziet"); await veld(page, "rondje").selectOption("initialen"); await expect(voorbeeld.locator(".ava")).toHaveText(["AB", "JB"]); await veld(page, "knop").selectOption("bellen"); await expect(voorbeeld.locator("a[href='tel:0612345678']")).toHaveCount(1);

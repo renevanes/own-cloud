@@ -1,4 +1,5 @@
 import { icoon } from "/shared/iconen.js";
+import { blokStand } from "/shared/binnen.js";
 import { bytes } from "/shared/weergave.js";
 
 /**
@@ -31,7 +32,7 @@ export function createFotozoeken({ api, esc, section }) {
   function tekenScherm() {
     if (!scherm) return;
     if (!s) { root.innerHTML = "<h3>Foto's zoeken op inhoud</h3><p>Je servers worden nog bijgewerkt. Dit kan daarna.</p>"; return; }
-    const uit = s.stand === "uit";
+    const uit = s.stand === "uit"; blokStand(root, uit ? "Uit" : "Aan");
     root.innerHTML = `<h3>Foto's zoeken op inhoud</h3>
       <p>Zoek bij Foto's op wat je ziet, zoals strand, taart of rode fiets. Je cloud bekijkt je foto's zelf; ze gaan nergens anders heen. Personen herkennen is iets anders: dat zet je aan bij Foto's, Personen.</p>
       ${uit ? "" : `<p role="status">${esc(ver())}</p>`}

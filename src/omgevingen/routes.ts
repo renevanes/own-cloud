@@ -12,6 +12,7 @@ import { samen } from "./samen.js";
 import { andereAfzender } from "./afzender.js";
 import { DINGEN } from "./dingen.js";
 import { breng, verplaatst, zetVerplaatstTerug, type Plek } from "./breng.js";
+import { HEEL, isHeel, telApart, type Heel } from "./geheel.js";
 import { losDicht } from "./gesprek.js";
 import { ideeen, laatMaar } from "./ideeen.js";
 import { lijstLos, LOS, telLos, type Filter, type Los } from "./kiezen.js";
@@ -111,6 +112,9 @@ export function omgevingRoutes(app: FastifyInstance) {
   // ───────── Losse dingen (kiezen.ts en breng.ts) ─────────
 
   const filterVelden = { q: string(200), van: moment, tot: moment }, los = { enum: LOS };
+  const zeg = (req: FastifyRequest, s: string) => vertaalBericht(taalVan(req), s, { los: true });
+  /** "Mijn postvak" en "Mijn taken" noemen we zelf zo; de rest is een naam van iemand. */
+  const heet = (req: FastifyRequest, v: { naam: string; aantal: Record<string, number> }) => (Object.keys(v.aantal).some(isHeel) ? zeg(req, v.naam) : v.naam);
   /** Per soort hoeveel er past. Lukt één soort niet, dan staat die er niet bij. */
   app.get<{ Params: { id: string }; Querystring: Filter }>("/api/omgevingen/:id/los/telling", { schema: { querystring: object(filterVelden) } }, async (req) => {
     const me = uid(req), o = zoek(req, req.params.id), uit: Record<string, number> = {};
@@ -120,24 +124,31 @@ export function omgevingRoutes(app: FastifyInstance) {
   app.get<{ Params: { id: string }; Querystring: Filter & { soort: Los; aantal?: number; vanaf?: number } }>("/api/omgevingen/:id/los", {
     schema: { querystring: object({ ...filterVelden, soort: los, aantal: integer(1, 100), vanaf: integer(0) }, ["soort"]) },
   }, async (req) => { const { soort, aantal = 20, vanaf = 0, ...f } = req.query; return { items: lijstLos(uid(req), zoek(req, req.params.id).id, soort, f, aantal, vanaf) }; });
-  /** Naar deze omgeving brengen, of er een kopie van maken. `voortaan` is een adres of @bedrijf.nl: nieuwe mail daarvan hoort dan ook hier. */
-  app.post<{ Params: { id: string }; Body: { van?: number; keuze: { soort: Los; ids?: (number | string)[]; alles?: boolean; niet?: (number | string)[] }[]; filter?: Filter; plek?: Plek; kopie?: boolean; voortaan?: string } }>("/api/omgevingen/:id/breng", {
+  /** Hoeveel mailgesprekken je zelf apart ergens neerzette, per omgeving. Die verhuizen niet vanzelf mee met hun postvak. */
+  app.get<{ Querystring: { postvakken: string } }>("/api/omgevingen/apart", { schema: { querystring: object({ postvakken: { ...string(1000), pattern: "^\\d+(,\\d+)*$" } }, ["postvakken"]) } }, async (req) => {
+    const me = uid(req), van = new Set(mijnPostvakken(me)); return telApart(me, [...new Set(req.query.postvakken.split(",").map(Number))].filter((p) => van.has(p)));
+  });
+  /**
+   * Naar deze omgeving brengen, of er een kopie van maken. `voortaan` is een adres of @bedrijf.nl: nieuwe mail daarvan hoort dan ook hier. `mee`:
+   * bij een heel postvak ook de gesprekken die je zelf ergens anders zette.
+   */
+  app.post<{ Params: { id: string }; Body: { van?: number; mee?: boolean; keuze: { soort: Los | Heel; ids?: (number | string)[]; alles?: boolean; niet?: (number | string)[] }[]; filter?: Filter; plek?: Plek; kopie?: boolean; voortaan?: string } }>("/api/omgevingen/:id/breng", {
     schema: { body: object({
-      van: integer(1), filter: object(filterVelden), kopie: { type: "boolean" }, voortaan: { ...string(320), pattern: "^[^\\s@]*@[^\\s@]+\\.[^\\s@]+$" },
+      van: integer(1), filter: object(filterVelden), kopie: { type: "boolean" }, mee: { type: "boolean" }, voortaan: { ...string(320), pattern: "^[^\\s@]*@[^\\s@]+\\.[^\\s@]+$" },
       plek: object({ afspraak: integer(1), taak: integer(0), contact: integer(0), bestand: integer(1) }),
-      keuze: { ...list(object({ soort: los, ids: nummers, alles: { type: "boolean" }, niet: nummers }, ["soort"]), LOS.length), minItems: 1 },
+      keuze: { ...list(object({ soort: { enum: [...LOS, ...HEEL] }, ids: nummers, alles: { type: "boolean" }, niet: nummers }, ["soort"]), LOS.length + HEEL.length), minItems: 1 },
     }, ["keuze"]) },
   }, async (req) => {
     const me = uid(req), why = losDicht(); if (why) throw fail(503, why);
     checkRateLimit(`breng:${me}`, 120);
     const naar = zoek(req, req.params.id), { keuze, voortaan, ...rest } = req.body;
-    const uit = await breng(me, { ...rest, naar, keuze: keuze.map((k) => (k.alles ? { soort: k.soort, alles: true, niet: k.niet } : { soort: k.soort, ids: k.ids ?? [] })) });
+    const uit = await breng(me, { ...rest, naar, keuze: keuze.map((k) => (k.alles ? { soort: k.soort as Los, alles: true, niet: k.niet } : { soort: k.soort, ids: k.ids ?? [] })) });
     // Wat verplaatst is blijft verplaatst, ook als de regel er niet meer bij kan.
-    const zeg = (s: string) => vertaalBericht(taalVan(req), s, { los: true }); let mis: string | undefined; if (voortaan) try { mailVoortaan(me, voortaan, naar); } catch (e) { if (!(e as { statusCode?: number }).statusCode) throw e; mis = zeg((e as Error).message); }
-    return { ...stand(me), verplaatst: { ...uit, over: uit.over.map((x) => ({ ...x, reden: zeg(x.reden) })), ...(mis ? { mis } : {}) } };
+    let mis: string | undefined; if (voortaan) try { mailVoortaan(me, voortaan, naar); } catch (e) { if (!(e as { statusCode?: number }).statusCode) throw e; mis = zeg(req, (e as Error).message); }
+    return { ...stand(me), verplaatst: { ...uit, naam: heet(req, uit), over: uit.over.map((x) => ({ ...x, reden: zeg(req, x.reden) })), ...(mis ? { mis } : {}) } };
   });
   /** Wat je verplaatste en nog terug kan. */
-  app.get("/api/omgevingen/verplaatst", async (req) => verplaatst(uid(req)));
+  app.get("/api/omgevingen/verplaatst", async (req) => verplaatst(uid(req)).map((v) => ({ ...v, naam: heet(req, v) })));
   app.post<{ Params: { verhuis: string } }>("/api/omgevingen/verplaatst/:verhuis/terug", async (req) => { const me = uid(req), uit = await zetVerplaatstTerug(me, req.params.verhuis); return { ...stand(me), verplaatst: uit }; });
   /** Mail die waarschijnlijk in een andere omgeving hoort. */
   app.get("/api/omgevingen/ideeen", async (req) => ideeen(uid(req)));

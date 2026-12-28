@@ -13,6 +13,9 @@ export const fout = (code: number, tekst: string) => Object.assign(new Error(tek
 export const teamDicht = () => runtime.featuresBlocked() ?? (runtime.featureMissing(TEAM_FEATURE) ? "Je servers worden nog bijgewerkt. Dit kan zodra alle dataservers de nieuwste versie draaien." : null);
 export const teamAan = () => !runtime.featureMissing(TEAM_FEATURE) && onderdeelAan(DEEL);
 
+/** Wat Rooster (src/rooster) hier invult als het aan staat: hoeveel diensten iemand in deze dagen heeft, en wie er op een dag werkt. */
+export const rooster = { tel: (_wie: number, _van: string, _tot: string): number => 0, dag: (_dag: string): Map<number, { begin: number; eind: number }> => new Map() };
+
 /** Iedereen die nu kan inloggen. Gasten horen er niet bij. */
 export const mensen = () => listUsers().filter((u) => u.status === "active").map((u) => ({ id: u.id, naam: u.name || u.address }));
 export const naam = (id: number) => getUser(id)?.name || "Iemand";

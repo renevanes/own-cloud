@@ -1,3 +1,4 @@
+import { blokStand } from "/shared/binnen.js";
 import { icoon } from "/shared/iconen.js";
 import { tijd } from "/shared/weergave.js";
 import { melding } from "./melding.js";
@@ -44,6 +45,7 @@ function maak({ api, esc, section, metTerugknop, houdBij }, delen) {
     root.innerHTML = `<header class="sec-head"><h2>${esc(TITEL)}</h2><p class="muted">Gebruik Google, Microsoft, iCloud, Nextcloud of een andere dienst en je cloud naast elkaar. Wat daar verandert, komt vanzelf hierheen. Daar verandert er niets.</p></header>
       ${data.reden ? `<p class="note">${esc(data.reden)}</p>` : ""}${data.bronnen.map(kaart).join("")}
       <div class="row-actions"><button type="button" class="${data.bronnen.length ? "ghost" : "primary"}" data-koppel ${data.reden ? "disabled" : ""}>${data.bronnen.length ? "Nog een account koppelen" : "Account koppelen"}</button></div>`;
+    blokStand(root, data.bronnen.length ? "Gekoppeld" : "");
   }
   function neem(d) { data = d; const nu = JSON.stringify(d); if (nu !== vorige) { vorige = nu; teken(); } }
   const laad = async () => neem(await api("/api/bijhouden"));

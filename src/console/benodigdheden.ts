@@ -28,6 +28,7 @@ import { temRecords, txtRecord } from "../tem.js";
 import { getAdapter } from "../cluster/adapters.js";
 import { OpenproviderApi, splitDomain } from "../cluster/adapters/openprovider.js";
 import { dohLookup, nsMatch, nsProvider } from "./doh.js";
+import { deelInfo, deelVan } from "./deeldomein.js";
 import { parsePhone, parseDnskey } from "../broker/houder.js";
 import * as voorwaarden from "./voorwaarden.js";
 import * as github from "./github.js";
@@ -111,7 +112,7 @@ export interface Item {
 }
 
 /** Wat pas nodig is als je klanten wilt aannemen: je Dienst kan zonder deze onderdelen al draaien. */
-const LATER = new Set(["scaleway", "mollie", "mail", "desec", "voorwaarden"]);
+const LATER = new Set(["scaleway", "klantservers", "mollie", "mail", "desec", "voorwaarden"]);
 
 const item = (id: string, label: string, status: Status, uitleg: string, kosten: string | null, detail: string, optioneel: boolean, soort: Item["actie"]["soort"], doel: string): Item =>
   ({ id, label, status, uitleg, kosten, detail, optioneel, actie: { label: soort === "hub" ? "Bekijken" : status === "ok" ? "Wijzigen" : "Regelen", soort, doel } });
@@ -149,7 +150,7 @@ export async function benodigdheden(c: AdminConfig, fresh = false, deps: { save:
   {
     const uitleg = "Het adres van je Dienst, bijvoorbeeld dienst.jouwbedrijf.nl. Je klanten en de app vinden je daar.";
     if (!host || !zone) items.push(item("domein", "Domein", "open", uitleg, "ongeveer € 10 per jaar", "Nog geen adres gekozen", false, "paneel", "domein"));
-    else if (ns && ns.rcode === 3) items.push(item("domein", "Domein", "bijna", uitleg, "ongeveer € 10 per jaar", `${zone} lijkt nog niet geregistreerd`, false, "paneel", "domein"));
+    else if (ns && ns.rcode === 3 && !deelVan(zone)) items.push(item("domein", "Domein", "bijna", uitleg, "ongeveer € 10 per jaar", `${zone} lijkt nog niet geregistreerd`, false, "paneel", "domein"));
     else if (ns && ns.values.length) items.push(item("domein", "Domein", "ok", uitleg, "ongeveer € 10 per jaar", `${host}, ${zone} is geregistreerd`, false, "paneel", "domein"));
     else items.push(item("domein", "Domein", "bijna", uitleg, "ongeveer € 10 per jaar", `${host}; kon niet nagaan of ${zone} bestaat`, false, "paneel", "domein"));
   }
@@ -190,6 +191,15 @@ export async function benodigdheden(c: AdminConfig, fresh = false, deps: { save:
     if (!acc.scalewaySecretKey) items.push(item("scaleway", "Scaleway voor klantclouds", "open", uitleg, kosten, "Nog geen sleutel", false, "paneel", "scaleway"));
     else if (ch.scaleway !== true) items.push(item("scaleway", "Scaleway voor klantclouds", "bijna", uitleg, kosten, "De sleutel werkt nog niet", false, "paneel", "scaleway"));
     else items.push(item("scaleway", "Scaleway voor klantclouds", "ok", uitleg, kosten, a.scw?.applicationId ? "Eigen sleutel voor je Dienst (eigen-cloud-dienst)" : "Sleutel werkt", false, "paneel", "scaleway"));
+  }
+  // Servers van klanten: bij Hetzner of UpCloud; zonder sleutel staan ze bij Scaleway
+  {
+    const uitleg = "Bij Hetzner zijn de servers van je klanten het goedkoopst. Opslag en mail blijven bij Scaleway.";
+    const kosten = "wat je klanten gebruiken (zit in je prijs)", label = "Servers voor klanten", R = (status: Status, detail: string) => items.push(item("klantservers", label, status, uitleg, kosten, detail, false, "paneel", "klantservers"));
+    const naam = acc.hetznerToken ? "Hetzner" : "UpCloud";
+    if (!acc.hetznerToken && !acc.upcloudToken) R("open", "Nu alleen bij Scaleway. Met de standaardprijzen kost een klant dan meer dan hij opbrengt");
+    else if (ch[acc.hetznerToken ? "hetzner" : "upcloud"] !== true) R("bijna", `${naam} accepteert de sleutel niet`);
+    else R("ok", acc.hetznerToken ? "Bij Hetzner" : "UpCloud is gekoppeld. Kies bij Aanbod per pakket waar de servers staan");
   }
   // Mollie
   {
@@ -235,10 +245,10 @@ export async function benodigdheden(c: AdminConfig, fresh = false, deps: { save:
   // Gratis-adressendienst (optioneel, alleen voor de beheerders van het project)
   {
     const uitleg = "Alleen voor de beheerders van het project: gratis adressen (naam.eigencloud.nl) voor klanten van alle aanbieders.";
-    const kosten = "ongeveer € 10 per jaar voor het domein";
+    const deel = a.adressen ? deelVan(a.adressen.zone) : null, kosten = deel ? `gratis, onder ${deel.van}` : "gratis onder je eigen domein, of ongeveer € 10 per jaar voor een los domein";
     if (!a.adressen) items.push(item("adressendienst", "Gratis-adressendienst", "open", uitleg, kosten, "Draait niet (optioneel)", true, "paneel", "adressendienst"));
     else if (adrNs && nsMatch(adrNs.values, DESEC_NS)) items.push(item("adressendienst", "Gratis-adressendienst", "ok", uitleg, kosten, `${a.adressen.zone} staat bij deSEC`, true, "paneel", "adressendienst"));
-    else items.push(item("adressendienst", "Gratis-adressendienst", "bijna", uitleg, kosten, adrNs?.rcode === 3 ? `${a.adressen.zone} lijkt nog niet geregistreerd` : `Zet de nameservers van ${a.adressen.zone} op deSEC`, true, "paneel", "adressendienst"));
+    else items.push(item("adressendienst", "Gratis-adressendienst", "bijna", uitleg, kosten, deel ? `Zet de regels voor ${a.adressen.zone} bij ${deel.van}` : adrNs?.rcode === 3 ? `${a.adressen.zone} lijkt nog niet geregistreerd` : `Zet de nameservers van ${a.adressen.zone} op deSEC`, true, "paneel", "adressendienst"));
   }
   // Voorwaarden en privacy (alleen status, zoals GET /api/aanbieder/juridisch)
   {
@@ -327,6 +337,8 @@ function gratisItem(x: Item, g: GCtx): Item {
     }
     case "scaleway":
       return opnieuw(x, { kosten: "gratis account; je betaalt alleen wat je klanten gebruiken (zit in je prijs)", ...(x.status === "open" ? { detail: "Nog geen sleutel. Een account is gratis; Scaleway vraagt wel een betaalmethode" } : {}) }, "Gratis account");
+    case "klantservers":
+      return opnieuw(x, {}, "Gratis account");
     case "mollie":
       return opnieuw(x, { kosten: "gratis account; geen vaste kosten, per betaling een klein bedrag (zit in je prijs)" }, "Gratis account");
     case "mail":
@@ -648,15 +660,16 @@ export async function domein(c: AdminConfig, b: { voor?: string; zone?: string }
   const a = (aan.intern.existing(c) ?? { step: "bedrijf" }) as A;
   const { voor, zone, target, token } = doel(c, a, b);
   const ns = await dohLookup(zone, "NS");
-  const registered = ns === null ? null : ns.values.length > 0 ? true : ns.rcode === 3 ? false : null;
-  const bij = ns ? nsProvider(ns.values) : null;
   const goed = target && ns ? (target.nameservers.length ? nsMatch(ns.values, target.nameservers) : null) : null;
   const keys = target?.id === "desec" ? await desecKeys(zone, token) : { dnskeys: [], ds: [] };
   const dsNu = keys.ds.length ? await dohLookup(zone, "DS") : null;
+  const deel = target ? await deelInfo(zone, target.nameservers, keys.ds) : null;
+  const registered = ns === null ? null : ns.values.length > 0 ? true : deel ? deel.bestaat : ns.rcode === 3 ? false : null;
+  const bij = ns ? nsProvider(ns.values) ?? (deel && !ns.values.length ? deel.bij : null) : null;
   const dnssec = keys.ds.length ? !!dsNu && dsNu.values.some((v) => keys.ds.map((x) => x.toLowerCase()).includes(v)) : null;
   const op = opOf(a);
   let opInfo: { gekoppeld: boolean; domeinId: number | null; vrij: boolean | null; premium: boolean; prijs: { valuta: string; bedrag: string } | null; fout: string | null } = { gekoppeld: !!op, domeinId: null, vrij: null, premium: false, prijs: null, fout: null };
-  if (op) {
+  if (op && !deel) {
     try {
       const d = await opDomain(op, zone);
       opInfo = { ...opInfo, domeinId: d?.id ?? null };
@@ -665,7 +678,12 @@ export async function domein(c: AdminConfig, b: { voor?: string; zone?: string }
   }
   const kanDelegeren = !!(op && opInfo.domeinId && target && target.nameservers.length && (goed === false || (dnssec === false)));
   let uitleg: string | null = null;
-  if (registered === false) {
+  if (deel) {
+    const waar = deel.bij ? `Log in bij ${deel.bij} en open de DNS van ${deel.van}.` : `Open de DNS van ${deel.van} bij de partij waar je dat domein hebt.`;
+    if (registered === false) uitleg = `${deel.van} lijkt nog niet geregistreerd. Koop dat domein eerst, of kies een stukje van een domein dat je al hebt.`;
+    else if (goed === false) uitleg = `${waar} ${"Zet deze regels erbij en laat de rest staan: je website en mail blijven dan gewoon werken. Kent je DNS-aanbieder geen DS-regels, dan zijn de NS-regels genoeg."}`;
+    else if (dnssec === false) uitleg = `Het werkt. Wil je het nog beter beveiligen, zet dan bij ${deel.van} ook de DS-regels hieronder. Dat hoeft niet.`;
+  } else if (registered === false) {
     uitleg = opInfo.vrij && opInfo.premium ? `${zone} is nog vrij, maar het is een premium-domein met een hogere prijs. Koop het als je wilt in het controlepaneel van Openprovider.`
       : opInfo.vrij && opInfo.prijs ? `${zone} is nog vrij. Je kunt het hieronder kopen bij Openprovider.`
       : `${zone} lijkt nog niet geregistreerd. Koop het bij een registrar naar keuze, bijvoorbeeld Openprovider.`;
@@ -675,7 +693,7 @@ export async function domein(c: AdminConfig, b: { voor?: string; zone?: string }
       + (keys.ds.length ? " Zet daar ook DNSSEC aan met de DS-gegevens hieronder." : "") + " Het kan een paar uur duren voordat iedereen het ziet.";
   } else if (dnssec === false) uitleg = `De nameservers kloppen. Zet bij de partij waar je ${zone} hebt gekocht nog DNSSEC aan met de DS-gegevens hieronder.`;
   return {
-    zone, voor, geregistreerd: registered, nameservers: ns?.values ?? [], bij, doel: target, goed, ds: keys.ds, dnssec,
+    zone, voor, geregistreerd: registered, nameservers: ns?.values ?? [], bij, doel: target, goed, ds: keys.ds, dnssec, deel,
     openprovider: opInfo, kanDelegeren, uitleg,
   };
 }
@@ -960,4 +978,4 @@ export async function openproviderCheck(c: AdminConfig, deps: Pick<NodigDeps, "s
 }
 
 /** Links voor de begeleide stappen (aanmelden en sleutels), voor de console. */
-export const LINKS = { scaleway: { aanmelden: SCW_SIGNUP_URL, sleutels: SCW_KEYS_URL }, mollie: MOLLIE_LINKS, openprovider: OP_PANEL_URL, desec: "https://desec.io" };
+export const LINKS = { scaleway: { aanmelden: SCW_SIGNUP_URL, sleutels: SCW_KEYS_URL }, mollie: MOLLIE_LINKS, openprovider: OP_PANEL_URL, desec: "https://desec.io", hetzner: "https://console.hetzner.com" };

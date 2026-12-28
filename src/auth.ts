@@ -141,10 +141,20 @@ export function sessieVan(token: string | undefined): Sessie | null {
   return m && crypto.timingSafeEqual(Buffer.from(m[4]), Buffer.from(sign(m[1]))) ? { id: m[3], user: Number(m[2]) } : null;
 }
 
+/**
+ * De sessie uit het koekje telt alleen bij een verzoek van onze eigen pagina's. Voor de browser zijn alle clouds onder één domein (vanes.eigen.voorbeeld.nl
+ * en jansen.eigen.voorbeeld.nl) dezelfde site, dus `sameSite` houdt een verzoek van de een bij de ander niet tegen. Een gewone link openen mag wel.
+ * Een browser die niet zegt waar het vandaan komt (van vóór 2023), en een programma, houden wat ze hadden.
+ */
+function vanEigenPagina(req: FastifyRequest): boolean {
+  const van = req.headers["sec-fetch-site"];
+  return !van || van === "same-origin" || van === "none" || (req.headers["sec-fetch-mode"] === "navigate" && (req.method === "GET" || req.method === "HEAD"));
+}
+
 export function tokenFrom(req: FastifyRequest): string | undefined {
   const h = req.headers.authorization;
   if (h?.startsWith("Bearer ")) return h.slice(7);
-  return req.cookies?.session;
+  return vanEigenPagina(req) ? req.cookies?.session : undefined;
 }
 
 export async function requireAuth(req: FastifyRequest, reply: FastifyReply) {

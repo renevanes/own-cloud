@@ -15,6 +15,8 @@ import { domeinenKan } from "./eigendom.js";
 import { geoefend } from "./incidenten.js";
 import type { DienstBackup } from "./backup.js";
 import { UserError } from "./fout.js";
+import { kostenVan } from "./prijs/kosten.js";
+import { toCents, vatSplit } from "./bedrag.js";
 import { todayNl } from "./dag.js";
 import { type StaffRow, audit } from "./verslag.js";
 import { type Afspraken, getAfspraken } from "./afspraken.js";
@@ -60,12 +62,15 @@ interface Akkoord { by: string; at: number; bewijs: string }
 interface Punt { id: string; titel: string; uitleg: string; feiten?: (ctx: Ctx, backup: DienstBackup | null) => Feit[] }
 
 const telt = (ctx: Ctx, sql: string) => (ctx.db.prepare(sql).get() as { n: number }).n > 0;
+/** Pakketten waar geld bij moet: de geschatte kosten zijn hoger dan de prijs zonder btw. */
+const metVerlies = (ctx: Ctx) => ctx.cfg.bundles.filter((b) => (kostenVan(ctx, b) ?? 0) > vatSplit(toCents(b.monthly.value), ctx.cfg.vatPercent).excl).map((b) => b.title);
 /** Proefbestellingen: besteld door een medewerker van de Dienst zelf. */
 const PROEF = "o.customer_id IN (SELECT c.id FROM customers c JOIN staff s ON s.email = c.email)";
 
 export const PUNTEN: Punt[] = [
   { id: "klantweg", titel: "De hele weg van een klant", uitleg: "Bestel zelf een cloud met het adres waarmee je in het beheer inlogt. Betaal, wacht tot hij klaar is, zeg op en betaal terug. Doe dit eerst met proefbetalingen en daarna één keer met echt geld.",
     feiten: (ctx) => [
+      ...metVerlies(ctx).map((titel) => ({ ok: true, tekst: `Let op: het pakket ${titel} kost je meer dan het opbrengt. Kijk bij Aanbod naar de prijs, of zet de servers bij een goedkopere aanbieder` })),
       ...(ctx.cfg.adresUrl || ctx.cfg.freeZone || domeinenKan(ctx) ? [] : [{ ok: true, tekst: "Let op: je geeft nog geen adressen uit. Een klant heeft dan een eigen domeinnaam nodig en moet die zelf instellen" }]),
       { ok: echtGeld(ctx), tekst: "Mollie staat op echte betalingen" },
       { ok: telt(ctx, `SELECT COUNT(*) AS n FROM orders o JOIN steps t ON t.order_id = o.id AND t.id = 'ready' AND t.state = 'done' WHERE o.paid_at IS NOT NULL AND ${PROEF}`), tekst: "Een proefbestelling is betaald en de cloud was klaar" },

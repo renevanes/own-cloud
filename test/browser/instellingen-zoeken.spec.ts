@@ -1,5 +1,6 @@
 /** Instellingen zoeken: het resultaat brengt je naar de goede plek, open geklapt en aangewezen; en de lijst klopt met de schermen. */
 import { test, expect, type Page } from "@playwright/test";
+import { schermVan } from "../../web/shared/binnen.js";
 
 let hoofd: Record<string, string>;
 test.beforeEach(async ({ request, page }) => {
@@ -29,10 +30,10 @@ test("elke kop onder Instellingen staat in de lijst", async ({ page, request }) 
   const mis: string[] = [];
   for (const s of secties.filter((x) => x !== "gezondheid")) {
     await page.evaluate((h) => { location.hash = `#instellingen/${h}`; }, s); await page.waitForTimeout(400);
-    const koppen = await page.locator("#tab-instellingen .settings-sec:not([hidden]) :is(h3, legend)").evaluateAll((els) => els.filter((e) => (e as HTMLElement).offsetParent && !e.closest("[hidden]")).map((e) => e.textContent!.replace(/\s+/g, " ").trim()).filter((t) => /\p{L}{3}/u.test(t)));
+    const koppen = await page.locator("#tab-instellingen .settings-sec:not([hidden]) :is(h3, legend)").evaluateAll((els) => els.filter((e) => (e as HTMLElement).offsetParent && !e.closest("[hidden]")).map((e) => [...e.childNodes].filter((n) => (n as HTMLElement).className !== "fold-state").map((n) => n.textContent).join("").replace(/\s+/g, " ").trim()).filter((t) => /\p{L}{3}/u.test(t)));
     for (const k of new Set(koppen)) {
       const r = (await (await request.get(`/api/zoeken?q=${encodeURIComponent(k.slice(0, 80))}&soort=instellingen&aantal=60`, { headers: hoofd })).json()).groepen[0]?.items ?? [];
-      if (!r.some((i: any) => i.naar === `#instellingen/${s}`)) mis.push(`${s}: ${k}`);
+      if (!r.some((i: any) => schermVan(i.naar.replace("#instellingen/", "")) === schermVan(s))) mis.push(`${s}: ${k}`);
     }
   }
   expect(mis).toEqual([]);

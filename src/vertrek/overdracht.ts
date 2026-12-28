@@ -60,6 +60,7 @@ function vrijeNaam(tabel: string, gebruiker: number, naam: string, van: string) 
 
 const DOE: Record<string, (van: number, naar: number, naam: string) => void> = {
   agenda(van, naar, naam) {
+    db.prepare("DELETE FROM calendars WHERE id IN (SELECT calendar_id FROM agenda_volgen WHERE user_id=? AND soort='rooster')").run(van); // iemands diensten zijn niet over te nemen
     // Staat dezelfde uitnodiging bij allebei, dan krijgt deze een eigen kenmerk; anders zou er een verdwijnen.
     db.prepare("UPDATE events SET uid = uid || '-van-' || id WHERE user_id=? AND uid IN (SELECT uid FROM events WHERE user_id=?)").run(van, naar);
     const wijzig = db.prepare("UPDATE calendars SET name=? WHERE id=?");

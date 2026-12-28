@@ -35,7 +35,7 @@ const DOORSTUREN = {
  * Beginnen met mail: de keuzes in een lege inbox en bij Instellingen, elk met een korte wizard, en het verhuisplan voor wie
  * helemaal overstapt. Het werk zelf doen de gewone onderdelen (mail kopiëren, Gmail, postvakken, importeren).
  */
-export function createMailstart({ api, esc, section, metTerugknop, reloadMail, postvakken, houdBij }) {
+export function createMailstart({ api, me, esc, section, metTerugknop, reloadMail, postvakken, houdBij }) {
   const root = section("mailstart", "Mail starten of verhuizen"), dlg = document.createElement("dialog");
   dlg.className = "dlg mailstart-dlg"; dlg.id = "mailstartDlg"; document.body.append(dlg);
   let info = null, lijst = null, tekenLeeg = null, getekend = "", timer = null, beurt = 0; // beurt: elk nieuw scherm in de wizard maakt lopend werk van het vorige ongeldig
@@ -52,7 +52,7 @@ export function createMailstart({ api, esc, section, metTerugknop, reloadMail, p
   const bronnen = () => (info.sources.length ? `<ul class="meer-group">${info.sources.map(rij).join("")}</ul>` : "");
   function klik(e) {
     const b = e.target.closest("[data-doel], [data-bron]"); if (!b) return;
-    if (b.dataset.doel) return begin(b.dataset.doel);
+    if (b.dataset.doel) return info ? begin(b.dataset.doel) : void eerst(() => begin(b.dataset.doel)).catch((x) => { root.textContent = x.message; });
     const s = info.sources.find((x) => x.id === b.dataset.bron);
     if (s.plan) open(() => plan(s.id)); else location.hash = s.id === "gmail" ? "instellingen/gmail" : "instellingen/mailkopie";
   }
@@ -274,6 +274,7 @@ export function createMailstart({ api, esc, section, metTerugknop, reloadMail, p
   const eerst = (daarna) => haalOp().then(daarna);
   return { leeg, erbij: () => eerst(() => begin("alles")), verhuisplan: (id) => eerst(() => open(() => plan(id))), show: async (naam) => {
     if (naam !== "mailstart") return;
+    if (!info) { info = { owner: !!me()?.owner, sources: [] }; render(); info = null; } // de tegels meteen: anders springt wat eronder staat straks omlaag
     try { await haalOp(); render(); } catch (e) { root.textContent = e.message; }
   } };
 }

@@ -102,7 +102,8 @@ Lijsten waar iedereen iets aan toevoegt, ontstaan uit de bestanden zelf. Werk er
   tandwiel, bij "Op je telefoon" (`web/shared/menu.js`), en hoort in het blok van dat onderdeel in `web/schermen/telefoon.js`. Komt het nog niet vanzelf in de cloud, dan zegt
   `web/features/vantelefoon.js` dat met één regel. In teksten: "in je cloud", "op deze telefoon" (alleen in de app) en "op dit apparaat" (overal). `test/cloudoftelefoon.test.ts` bewaakt dit.
 - **Een weergave kiezen** die je vaak wisselt (dag of week, lijst of tegels): `maakWeergavekiezer` (`web/shared/weergavekiezer.js`, voorbeeld `web/features/agendakiezer.js`).
-  Vaste keuzes horen op een scherm als Hoe Agenda werkt (`web/shared/gedrag.js`).
+  Vaste keuzes (`web/shared/gedrag.js`) staan meteen achter het tandwiel van die app: een regel met `binnen` in `web/shared/menu.js`. Neem dat ook
+  voor een scherm met één knop of een paar keuzes, in plaats van een eigen scherm.
 - **Niets buiten zijn kader**: `test/browser/kaders*.spec.ts` meet elk scherm op een smalle telefoon, ook met lange namen en in het Engels. Een nieuw
   scherm doet vanzelf mee; de knop naar een nieuw venster zet je in `VENSTERS` in `kaders.spec.ts`. Herstellen kan vaak in `web/shared/kaders.css`.
 - **Ook zonder muis en met een schermlezer**: dezelfde proef kijkt met `test/helpers/voorlezen.ts` of elk venster, veld en elke knop een naam heeft, groot genoeg is en niet alleen met de muis werkt. Een venster heet vanzelf naar

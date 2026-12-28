@@ -11,7 +11,7 @@ const STANDAARD = { weergave: "laatst", begin: "alles", regels: "ruim", notitie:
 
 /** Hoe Taken werkt: de weergave, waar je mee begint en hoeveel je van een taak ziet, door iedereen zelf te kiezen. */
 function createTakengedrag({ api, esc, me, section }, delen) {
-  const root = section("takengedrag", "Hoe Taken werkt"), fold = { open: "Weergave" };
+  const root = section("takengedrag", "Hoe Taken werkt"), fold = {};
   function teken(tekst) {
     root.innerHTML = `<header class="sec-head"><h2>Hoe Taken werkt</h2><p class="muted">Zo zie je je taken, op al je apparaten.</p></header><p class="form-msg ok" role="status" data-nofold>${esc(tekst)}</p>
       <h3>Weergave</h3><div class="form">

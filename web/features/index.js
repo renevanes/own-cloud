@@ -11,18 +11,20 @@ export function createFeatures(context) {
     const root = document.createElement("section"); root.className = "settings-sec"; root.dataset.sec = id; root.hidden = true; document.querySelector("#tab-instellingen").append(root);
     const link = document.createElement("a"); link.href = `#instellingen/${id}`; link.dataset.sec = id; link.textContent = label; document.querySelector("#settingsNav").append(link); return root;
   }
+  /** Welke schermen elk onderdeel maakte: een scherm dat een blok in een lijst is (shared/binnen.js), krijgt zijn eigen naam te horen als die lijst opent. */
+  const van = new Map();
   const namen = Object.keys(gevonden), klaar = new Map(), bezig = new Set(), delen = {};
   const geef = (naam) => {
     if (klaar.has(naam)) return klaar.get(naam);
     if (bezig.has(naam)) throw new Error(`Onderdelen hebben elkaar over en weer nodig: ${[...bezig, naam].join(", ")}`);
-    bezig.add(naam);
-    const deel = gevonden[naam].maak({ ...context, section, houdBij: (...a) => delen.verversen.houdBij(...a) }, delen);
+    bezig.add(naam); van.set(naam, new Set());
+    const deel = gevonden[naam].maak({ ...context, section: (id, label) => { van.get(naam).add(id); return section(id, label); }, houdBij: (...a) => delen.verversen.houdBij(...a) }, delen);
     bezig.delete(naam); klaar.set(naam, deel); return deel;
   };
   for (const naam of namen) Object.defineProperty(delen, naam, { enumerable: true, get: () => geef(naam) });
   namen.forEach(geef);
   return Object.assign(Object.create(delen), {
     boot: () => { delen.meldingen.aantal(); void delen.chat.begin(); delen.uitbreidingen.bewaar(); delen.telefoonbestand.kijk(); return delen.offline.start().catch(() => {}); }, clearOffline: delen.offline.clear,
-    settings: (naam) => { for (const n of namen) gevonden[n].instellingen?.(delen[n], naam); },
+    settings: (naam, blokken = []) => { for (const n of namen) gevonden[n].instellingen?.(delen[n], blokken.find((b) => van.get(n).has(b)) ?? naam); },
   });
 }

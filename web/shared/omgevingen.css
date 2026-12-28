@@ -31,7 +31,11 @@
 .omg-breng { display: grid; gap: 10px; padding-top: 8px; }
 .omg-breng > .row > :is(label, input[type=search], select) { flex: 1 1 0; min-width: 0; }
 .omg-breng > .row > input[type=search] { flex-grow: 1.6; }
+.omg-wat { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
+.omg-wat button { min-height: 40px; padding: 0 8px; }
+.omg-wat [aria-pressed=true] { border-color: var(--accent); background: var(--accent-soft); color: var(--accent); font-weight: 600; }
 .omg-soorten, .omg-som { list-style: none; margin: 0; padding: 0; }
+.omg-soorten { max-height: 46vh; overflow: auto; }
 .omg-soorten li, .omg-som li { display: flex; align-items: center; gap: 8px; min-height: 48px; border-bottom: 1px solid var(--line); }
 .omg-soorten li:last-child, .omg-som li:last-child { border-bottom: 0; }
 .omg-soorten .check { flex: 1; min-width: 0; min-height: 48px; gap: 12px; }

@@ -1,6 +1,7 @@
 /** Als je sneller tikt dan je cloud antwoordt, of als hij even hapert: je ziet nooit iets verkeerds, en een tik gaat niet stil verloren. */
 import { test, expect, type Page } from "@playwright/test";
 import { ADRES } from "./adres.js";
+import { volgLaden } from "../helpers/kaders.js";
 import { klaargezet } from "./toestel.js";
 
 const naar = (page: Page, hash: string) => page.evaluate((h) => { location.hash = h; }, hash), melding = (page: Page) => page.locator("#melding");
@@ -58,18 +59,36 @@ test.describe("zonder opslag op het toestel", () => {
 });
 
 test("klaarzetten voor onderweg: na één nieuwe taak alleen de taken opnieuw, en de app opent van dit toestel", async ({ page, request, context }) => {
-  const { headers, open } = await begin(page, request); await page.addInitScript(() => { (window as any).EigenPhone = { info: () => "null" }; });
-  // Wat het scherm zelf vraagt loopt ook langs de service worker: Vandaag haalt kort na het openen alles nog eens op, op een drukke machine midden in de proef. Dat telt niet mee.
-  const vragen: string[] = [], scherm = new Set<string>(); context.on("request", (r) => { const u = new URL(r.url()), pad = u.pathname + u.search; if (r.serviceWorker()) vragen.push(pad); else scherm.add(pad); });
-  const klaargezette = () => vragen.filter((v) => v !== "/api/stand" && !scherm.has(v));
-  await open(); await klaargezet(page);
-  const vul = async () => { vragen.length = 0; await page.evaluate(() => navigator.serviceWorker.controller!.postMessage({ type: "voorraad", mail: {} })); await expect.poll(() => vragen.includes("/api/stand")).toBe(true); await page.waitForTimeout(300); await klaargezet(page); };
-  await vul(); await expect.poll(klaargezette).toEqual([]);
-  await request.post("/api/taken", { headers, data: { titel: "Band plakken" } }); await vul(); const na = klaargezette();
+  const { headers, open } = await begin(page, request); await page.addInitScript(volgLaden); await page.addInitScript(() => { (window as any).EigenPhone = { info: () => "null" }; }); await open(); await klaargezet(page);
+  const vragen: string[] = []; context.on("request", (r) => { if (r.serviceWorker()) vragen.push(new URL(r.url()).pathname + new URL(r.url()).search); });
+  // Een scherm dat zelf niets ververst: Vandaag haalt na het inloggen nog een keer op, en op een drukke machine viel dat midden in het tellen.
+  await naar(page, "instellingen/hulp"); await page.evaluate("window.stil()");
+  const vul = async () => { vragen.length = 0; await page.evaluate(() => navigator.serviceWorker.controller!.postMessage({ type: "voorraad", mail: {} })); await expect.poll(() => vragen.includes("/api/stand")).toBe(true); await page.waitForTimeout(300); await klaargezet(page); return vragen.filter((v) => v !== "/api/stand"); };
+  expect(await vul()).toEqual([]);
+  await request.post("/api/taken", { headers, data: { titel: "Band plakken" } }); const na = await vul();
   expect(na).toContain("/api/taken?aantal=200"); expect(na.filter((v) => /events|photos|contacts|bestanden|mail\/messages|notities|wijzer/.test(v))).toEqual([]);
   // Dezelfde versie: alleen de pagina zelf komt van de cloud, de rest van de app staat hier al.
   const schil: string[] = []; page.on("response", (r) => { const pad = new URL(r.url()).pathname; if (/\.(js|css)$/.test(pad) && !r.fromServiceWorker()) schil.push(pad); }); vragen.length = 0;
   await page.reload(); await expect(page.locator("#app")).toBeVisible(); expect(schil).toEqual([]); expect(vragen.filter((v) => /^\/(schermen|features|shared)\//.test(v))).toEqual([]);
   // Op het scherm staat of alles klaar is.
   await naar(page, "instellingen/offline"); await expect(page.locator("[data-klaar]")).toContainText("Staat klaar");
+});
+
+test("de app opnieuw openen: Vandaag haalt alles één keer op, en pas weer als er iets veranderde", async ({ page, request }) => {
+  const { headers, open } = await begin(page, request); await page.addInitScript(volgLaden); await page.addInitScript(() => { (window as any).EigenPhone = { info: () => "null" }; }); await open(); await klaargezet(page);
+  let keer = 0; page.on("request", (r) => { if (r.url().includes("/api/photos/herinneringen")) keer++; });
+  await page.reload(); await expect(page.locator("#app")).toBeVisible(); await expect.poll(() => keer).toBe(1); await page.evaluate("window.stil()");
+  // Weer verbinding: de app vraagt of er iets nieuws is, en dat is er niet.
+  const terug = async () => { const stand = page.waitForResponse((r) => r.url().endsWith("/api/stand")); await page.evaluate(() => dispatchEvent(new Event("online"))); await stand; await page.evaluate("window.stil()"); };
+  await terug(); expect(keer).toBe(1);
+  await request.post("/api/taken", { headers, data: { titel: "Band plakken", datum: new Date().toLocaleDateString("sv-SE") } }); await expect.poll(() => keer).toBe(2);
+});
+
+test("een scherm uit wat op het toestel staat, omdat je cloud even haperde, wordt daarna vanzelf bijgewerkt", async ({ page, request, context }) => {
+  const { headers, open } = await begin(page, request); await page.addInitScript(volgLaden); await page.addInitScript(() => { (window as any).EigenPhone = { info: () => "null" }; });
+  await request.post("/api/taken", { headers, data: { titel: "Al bewaard" } }); await open(); await klaargezet(page); await page.evaluate("window.stil()");
+  let hapert = true, gemist = 0; await context.route("**/api/taken?*", (r) => { if (!hapert) return r.continue(); gemist++; return r.abort(); });
+  await request.post("/api/taken", { headers, data: { titel: "Net erbij" } }); await page.reload(); await expect(page.locator("#app")).toBeVisible();
+  await naar(page, "taken"); const tab = page.locator("#tab-taken"); await expect(tab).toContainText("Al bewaard"); expect(gemist).toBeGreaterThan(0); await page.evaluate("window.stil()"); await expect(tab).not.toContainText("Net erbij");
+  hapert = false; await page.evaluate(() => dispatchEvent(new Event("online"))); await expect(tab).toContainText("Net erbij");
 });

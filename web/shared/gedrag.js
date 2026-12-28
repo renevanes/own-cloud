@@ -11,14 +11,16 @@ export const JA_NEE = [["ja", "Ja"], ["nee", "Nee"]];
 export function maakKeuzes({ api, me, root, id, standaard, teken, na }) {
   let eigen = null;
   const alles = () => ({ ...standaard, ...(eigen ?? me()?.[id]) });
+  /** "Terug naar standaard" staat er alleen als er iets anders staat dan standaard. */
+  const metStandaard = () => { const knop = root.querySelector("[data-standaard]"), nu = alles(); if (knop) (knop.closest("[data-nofold]") ?? knop).hidden = Object.keys(standaard).every((k) => nu[k] === standaard[k]); };
   function toon(tekst = "") {
     if (root.hidden) return;
-    teken(tekst); const nu = alles(); for (const el of root.querySelectorAll("[name]")) el.value = nu[el.name];
+    teken(tekst); const nu = alles(); for (const el of root.querySelectorAll("[name]")) el.value = nu[el.name]; metStandaard();
   }
   /** Lukt het niet, dan staat er weer wat er stond. */
   async function bewaar(wijziging, klaar) {
     const staat = root.querySelector("[role=status]"); if (staat) staat.textContent = ""; // "Opgeslagen." van de vorige keuze telt niet voor deze
-    try { eigen = (await api(`/api/settings/${id}`, { method: "PUT", body: wijziging }))[id]; void api("/api/me").catch(() => {}); /* zo kent de app je keuze ook zonder verbinding */ na(wijziging); if (klaar) { toon(); klaar(); } else root.querySelector("[role=status]").textContent = "Opgeslagen."; }
+    try { eigen = (await api(`/api/settings/${id}`, { method: "PUT", body: wijziging }))[id]; void api("/api/me").catch(() => {}); /* zo kent de app je keuze ook zonder verbinding */ na(wijziging); if (klaar) { toon(); klaar(); } else { root.querySelector("[role=status]").textContent = "Opgeslagen."; metStandaard(); } }
     catch (err) { toon(); melding(err.message); }
   }
   root.addEventListener("change", (e) => { if (e.target.name && e.target.value) bewaar({ [e.target.name]: e.target.value }); });

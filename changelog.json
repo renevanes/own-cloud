@@ -1,5 +1,37 @@
 [
   {
+    "version": "1.291",
+    "date": "2026-12-28",
+    "changes": [
+      "Aanbieder worden: bij Wat je nodig hebt staat nu Servers voor klanten. De app leidt je in drie stappen naar een sleutel van Hetzner, zodat een klant minder kost dan hij opbrengt. Bewaren bestelt niets.",
+      "Klaar voor klanten waarschuwt als een pakket je meer kost dan het opbrengt.",
+      "Klanten kunnen een adres krijgen onder een stukje van een domein dat je al hebt. De app laat zien welke regels je daarvoor toevoegt; je website en mail blijven zoals ze zijn.",
+      "Veiliger: een andere cloud onder hetzelfde domein kan niets doen met jouw aanmelding.",
+      "De knop Probleem kopiëren staat in Beheer nu naast de juiste zin."
+    ]
+  },
+  {
+    "version": "1.290",
+    "date": "2026-12-28",
+    "changes": [
+      "Tik je op het tandwiel bij Mail, Agenda, Foto's, Bestanden, Taken, Notities of Contacten, dan staan de keuzes er meteen. Dat scheelt een tik en tien schermen; alles wat er was is er nog.",
+      "Zoeken op inhoud en Tijd van foto's staan nu bij de instellingen van Foto's zelf, en zoeken op betekenis bij die van Notities. Terug naar standaard zie je alleen als je iets hebt veranderd.",
+      "Overstappen is een korte lijst van 6 regels in plaats van 13. Agenda's, Google Drive, OneDrive en andere opslag bijhouden staat nu bij elkaar op één scherm, met erachter wat al gekoppeld is."
+    ]
+  },
+  {
+    "version": "1.289",
+    "date": "2026-12-28",
+    "changes": [
+      "De app opent ongeveer twee keer zo snel, ook de eerste keer na een update. Op een trage verbinding staat hij er al na een seconde.",
+      "De Kluis, Gmail en Beheer in de app bleven soms op \"Laden…\" staan. Dat gebeurt niet meer.",
+      "Nieuw: Rooster. Zet per week wie er wanneer werkt, of neem een eerdere week over. Je ziet meteen wie verlof heeft, wie niet kan en wie te weinig rust krijgt. Pas als je op Delen tikt ziet het team het.",
+      "Je diensten staan in Rooster en vanzelf in je agenda. Kun je een keer niet, dan vraag je daar of een collega de dienst overneemt.",
+      "Per maand zie je in Rooster hoeveel uur iedereen werkte, met verlof en ziekte erbij, en je kunt dat downloaden voor wie de salarissen doet.",
+      "Vraagt iemand verlof aan, dan zie je bij Team of diegene dan al ingeroosterd staat."
+    ]
+  },
+  {
     "version": "1.288",
     "date": "2026-12-28",
     "changes": [

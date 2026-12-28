@@ -75,7 +75,7 @@ test("de beginpagina zegt welke verzameling erbij hoort, in elke taal", async ()
 
 test("wie is ingelogd krijgt de eerste vragen alvast in de pagina, een ander niet", async () => {
   const vooruit = (h: string) => [...h.matchAll(/<link rel="preload" href="(\/api\/[^"]+)" as="fetch" crossorigin>/g)].map((m) => m[1]);
-  assert.deepEqual(vooruit((await haal("/", { cookie: `session=${createToken()}` })).body), ["/api/me", "/api/postvakken", "/api/omgevingen"]);
+  assert.deepEqual(vooruit((await haal("/", { cookie: `session=${createToken()}` })).body), ["/api/me", "/api/postvakken", "/api/omgevingen", "/api/stand"]);
   for (const headers of [{}, { cookie: "session=verlopen" }]) assert.deepEqual(vooruit((await haal("/", headers)).body), []);
 });
 

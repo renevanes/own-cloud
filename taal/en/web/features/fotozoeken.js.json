@@ -8,6 +8,7 @@
  "De eigenaar van deze cloud kan dit aanzetten.": "The owner of this cloud can turn this on.",
  "Deze server heeft hier te weinig geheugen voor.": "This server does not have enough memory for this.",
  "Je cloud haalt eerst een zoekmodel op ({0}). Daarna bekijkt hij op de achtergrond al je foto's.": "Your cloud first downloads a search model ({0}). After that it looks at all your photos in the background.",
+ "Aan": "On",
  "Zet je het uit, dan wissen we het zoekmodel en wat het van je foto's onthield. Je foto's blijven staan.": "If you turn it off, we delete the search model and what it remembered about your photos. Your photos stay.",
  "Zoek bij Foto's op wat je ziet, zoals strand, taart of rode fiets. Je cloud bekijkt je foto's zelf; ze gaan nergens anders heen. Personen herkennen is iets anders: dat zet je aan bij Foto's, Personen.": "In Photos, search for what you see, such as beach, cake or red bicycle. Your cloud looks at your photos itself; they go nowhere else. Recognising people is something else: turn that on under Photos, People."
 }
