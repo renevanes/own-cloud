@@ -6,14 +6,16 @@ import { pipeline } from "node:stream/promises";
 import type Database from "better-sqlite3";
 import { DecryptStream } from "./crypto.js";
 import { InArchief, type ObjectStore } from "./stores.js";
+import type { Tussenstand } from "./backuptesttussenstand.js";
 
 export interface BlobProof { total: number; checked: number; bytes: number; missing: number; damaged: number; /** Staat in het archief van de aanbieder: het is er, maar nu niet te lezen. */ archief: number; failures: string[] }
 
 /**
  * Verify every reference from the restored database, including staging and queued outgoing mail. `into`: also keep the files there (a real restore).
  * `tegelijk`: hoeveel bestanden tegelijk. `tussendoor`: vóór elk bestand, om ruimte te geven aan ander werk; gooit die een fout, dan stopt het nakijken.
+ * `stand`: wat vóór een herstart al goed was; dat telt mee en wordt niet nog eens opgehaald.
  */
-export async function verifyRestoredBlobs(db: Database.Database, store: ObjectStore, key: Buffer, into?: string, tegelijk = 1, tussendoor?: () => Promise<void>): Promise<BlobProof> {
+export async function verifyRestoredBlobs(db: Database.Database, store: ObjectStore, key: Buffer, into?: string, tegelijk = 1, tussendoor?: () => Promise<void>, stand?: Tussenstand): Promise<BlobProof> {
   const proof: BlobProof = { total: 0, checked: 0, bytes: 0, missing: 0, damaged: 0, archief: 0, failures: [] };
   const seen = new Set<string>();
   const wacht = db.prepare("SELECT 1 FROM sqlite_master WHERE type='table' AND name='mail_wacht'").get() ? "UNION ALL SELECT raw_path, size, NULL, 0 FROM mail_wacht" : ""; // staat niet in een oudere back-up
@@ -44,7 +46,7 @@ export async function verifyRestoredBlobs(db: Database.Database, store: ObjectSt
       } else await pipeline(stream, new DecryptStream(key), new Writable({ write(chunk: Buffer, _enc, cb) { count(chunk); cb(); } }));
       const expected = r.hash ?? (!r.thumbnail ? /([0-9a-f]{64})(?:\.[a-z0-9]+)?$/.exec(r.p)?.[1] : null);
       if ((r.size !== null && bytes !== r.size) || (expected && hash.digest("hex") !== expected)) throw new Error("Inhoud of grootte klopt niet");
-      proof.checked++; proof.bytes += bytes;
+      proof.checked++; proof.bytes += bytes; stand?.goed(r.p, bytes);
     } catch (e) {
       if (e instanceof InArchief) { proof.archief++; return; }
       // Eén haperende verbinding op tienduizenden bestanden is geen kapotte back-up; wat echt beschadigd is, blijft dat.
@@ -57,12 +59,16 @@ export async function verifyRestoredBlobs(db: Database.Database, store: ObjectSt
       for (;;) {
         await tussendoor?.();
         let n = rows.next();
-        while (!n.done && seen.has(n.value.p)) n = rows.next();
+        for (; !n.done; n = rows.next()) {
+          if (seen.has(n.value.p)) continue;
+          const had = stand?.had(n.value.p); if (had === undefined) break;
+          seen.add(n.value.p); proof.total++; proof.checked++; proof.bytes += had;
+        }
         if (n.done) return;
         seen.add(n.value.p); proof.total++;
         await een(n.value);
       }
     }));
-  } finally { rows.return?.(); } // halverwege gestopt: anders is de database niet te sluiten
+  } finally { rows.return?.(); stand?.schrijf(); } // halverwege gestopt: anders is de database niet te sluiten
   return proof;
 }
