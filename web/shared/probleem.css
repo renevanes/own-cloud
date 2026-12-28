@@ -1,5 +1,6 @@
 /* "Probleem kopiëren" naast een foutmelding (probleem.js), in de webapp, Beheer en het startscherm van de app. */
 .probleem-knop { display: inline-flex; align-items: center; gap: 6px; justify-self: start; align-self: start; width: max-content; max-width: 100%; min-height: 40px; margin: 4px 0 8px; padding: 6px 12px; border: 1px solid var(--line); border-radius: var(--hoek-knop, 10px); background: var(--panel); color: var(--text); font: inherit; font-size: 14px; font-weight: 500; text-align: left; cursor: pointer; }
+li.muted > .probleem-knop { display: flex; margin: 12px auto 0; }
 .probleem-knop:disabled { opacity: .7; }
 .sec-head > .row-actions:has(#healthKopie) { align-self: center; margin: 0; grid-column: 2; grid-row: 1 / span 2; }
 @media (max-width: 900px) { .sec-head > .row-actions:has(#healthKopie) { grid-column: 1; grid-row: auto; } }
