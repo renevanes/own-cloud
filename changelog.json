@@ -1,5 +1,14 @@
 [
   {
+    "version": "1.297",
+    "date": "2026-12-28",
+    "changes": [
+      "Beveiliging, Veiligheidscheck en Toestellen zijn nu samen één scherm: Beveiliging. Bovenaan staat wat er beter kan, daaronder je toestellen en hoe je inlogt.",
+      "Ieders toestellen heeft een eigen scherm bij Mijn cloud, Veiligheid en toegang. Je ziet meteen alle mensen.",
+      "Een server die net herstart is of je hoofdserver even niet hoort, neemt de leiding niet meer onnodig over. Eerder kon je cloud daardoor kort haperen en haalde een server alles opnieuw op."
+    ]
+  },
+  {
     "version": "1.296",
     "date": "2026-12-28",
     "changes": [
