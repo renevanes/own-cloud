@@ -3,7 +3,7 @@ import { KLEUREN } from "./gezin.js";
 import { icoon } from "/shared/iconen.js";
 import { datumTijd } from "/shared/weergave.js";
 import { openVak } from "/shared/slotvak.js";
-const KEUZES = [["mail", "Mail die je opent"], ["calendar", "Agenda's die je opent"], ["contacts", "Contacten"], ["notes", "Taken en notities die je opent"], ["photos", "Fotolijsten en kleine voorbeelden"], ["files", "Mappen in Bestanden die je opent"], ["work", "Klanten en uren"], ["queue", "Wijzigingen bewaren en later bijwerken"]];
+const KEUZES = [["mail", "Mail die je opent"], ["calendar", "Agenda's die je opent"], ["contacts", "Contacten"], ["notes", "Taken en notities die je opent"], ["photos", "Fotolijsten en kleine voorbeelden"], ["files", "Mappen in Bestanden die je opent"], ["chat", "Gesprekken in Chat"], ["work", "Klanten en uren"], ["queue", "Wijzigingen bewaren en later bijwerken"]];
 const SOORT = { lijsten: ["Takenlijst", "taken"], agendas: ["Agenda", "agenda"], boeken: ["Adresboek", "contacten"], taken: ["Taak", "taken"], notities: ["Notitie", "notitie"], events: ["Afspraak", "agenda"], contacts: ["Contact", "contacten"], mail: ["Bericht", "mail"], uren: ["Uren", "klok"], klok: ["Stopwatch", "klok"], bestanden: ["Bestand", "map"], photos: ["Foto", "foto"], upload: ["Toevoegen", "upload"], post: ["Te versturen", "verzonden"], concept: ["Concept", "schrijf"] };
 const VELD = { naam: "Naam", color: "Kleur", titel: "Titel", title: "Titel", name: "Naam", notitie: "Notitie", tekst: "Tekst", description: "Omschrijving", location: "Plek", start: "Begin", end: "Einde", all_day: "Hele dag", rrule: "Herhalen", herhaal: "Herhalen", calendar_id: "Agenda", reminder_min: "Herinnering", datum: "Datum", herinnering: "Herinnering", lijst: "Lijst", voor: "Voor", stand: "Hoe ver", email: "E-mail", phone: "Telefoon", map: "Map", is_favorite: "Favoriet", taken_at: "Datum", klant: "Klant", project: "Project", dag: "Datum", minuten: "Minuten", declarabel: "Op een factuur", soort: "Soort uren", vast: "Bovenaan", boek: "Adresboek",
   "details.emails": "Mailadressen", "details.phones": "Nummers", "details.adressen": "Adressen", "details.verjaardag": "Verjaardag", "details.bedrijf": "Bedrijf", "details.notitie": "Notitie", "details.groepen": "Groepen" };
@@ -24,7 +24,7 @@ const slotTekst = (s) => (!s?.app ? "Alles wat hier staat zit op slot, maar de s
 const klaarTekst = ({ config, voorraad }) => (!config?.enabled ? "" : voorraad?.bezig ? "Wordt nu klaargezet. Laat de app nog even open." : voorraad?.klaar ? `Staat klaar. Voor het laatst bijgewerkt: ${datumTijd(voorraad.klaar)}.` : "");
 export function createOffline({ api, esc, section }, delen) {
   const root = section("offline", "Offline op dit apparaat"), banner = document.querySelector("#offlineBanner");
-  let registration, starting;
+  let registration, starting, mist = false;
   async function start() {
     if (!navigator.serviceWorker) return;
     if (!starting) starting = navigator.serviceWorker.register("/sw.js").then(async (r) => { registration = r; await navigator.serviceWorker.ready;
@@ -93,7 +93,7 @@ export function createOffline({ api, esc, section }, delen) {
     if (!navigator.serviceWorker?.controller) return;
     if (updating) { nogEens = true; return; } // er veranderde weer iets terwijl we keken: anders blijft bijvoorbeeld "niet bereikbaar" staan
     updating = true;
-    try { const s = await message("status"); const count = s.wacht.filter((r) => r.status === "pending").length, vraag = s.wacht.length - count;
+    try { const s = await message("status"); const count = s.wacht.filter((r) => r.status === "pending").length, vraag = s.wacht.length - count; mist = s.weg || count > 0;
       const klaar = root.querySelector("[data-klaar]"); if (klaar) klaar.textContent = klaarTekst(s);
       banner.hidden = navigator.onLine && !s.weg && !s.wacht.length;
       banner.textContent = `${!navigator.onLine ? "Offline — je ziet eerder bewaarde gegevens. " : s.weg ? "Je cloud is nu niet bereikbaar. Je ziet wat op dit apparaat is bewaard. " : ""}${count === 1 ? "1 wijziging wacht op verbinding. " : count ? `${count} wijzigingen wachten op verbinding. ` : ""}`;
@@ -136,6 +136,8 @@ export function createOffline({ api, esc, section }, delen) {
   return { start, files, message, show: (name) => name === "offline" ? render() : undefined, clear: () => message("clear").catch(() => {}),
     /** Mag een wijziging of bestand hier wachten tot er verbinding is? */
     wachtAan: async () => !!navigator.serviceWorker?.controller && !!(await message("status").catch(() => ({}))).config?.queue,
+    /** Is je cloud nu niet te bereiken, of wacht er nog iets? Dan is het goed om vaker te kijken of hij er weer is (verversen.js). */
+    mist: () => mist,
     /** Hoeveel wijzigingen nog niet in je cloud staan: uitloggen gooit ze weg. */
     wacht: async () => { try { return (await message("status")).wacht.length; } catch { return 0; } } };
 }

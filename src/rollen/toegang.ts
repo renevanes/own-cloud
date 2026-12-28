@@ -50,7 +50,7 @@ export function overzicht(nu = Date.now()) {
   ];
   return {
     // Gasten van buiten (src/gasten); weghalen staat bij Gasten.
-    gasten: (db.prepare("SELECT g.user_id AS id, u.name AS naam, g.email, g.tot, g.door FROM gasten g JOIN users u ON u.id = g.user_id AND u.status != 'removed' WHERE g.user_id NOT IN (SELECT schaduw FROM verbonden_mensen) ORDER BY u.name COLLATE NOCASE").all() as { id: number; naam: string; email: string; tot: number | null; door: number }[])
+    gasten: (db.prepare("SELECT g.user_id AS id, u.name AS naam, g.email, g.tot, g.door, (SELECT COUNT(*) FROM chat_leden c WHERE c.user_id = g.user_id) AS gesprekken FROM gasten g JOIN users u ON u.id = g.user_id AND u.status != 'removed' WHERE g.user_id NOT IN (SELECT schaduw FROM verbonden_mensen) ORDER BY u.name COLLATE NOCASE").all() as { id: number; naam: string; email: string; tot: number | null; door: number; gesprekken: number }[])
       .map(({ door, ...g }) => ({ ...g, door: naam(door), verlopen: !!g.tot && g.tot <= nu })),
     // Mensen in andere clouds die iemand hier kent (src/verbonden). Wat ze delen staat gewoon bij `delen`.
     clouds: (db.prepare("SELECT id, user_id, naam, host, gestopt FROM verbonden_mensen ORDER BY naam COLLATE NOCASE, id").all() as { id: string; user_id: number; naam: string; host: string; gestopt: number }[]).map((m) => ({ id: m.id, naam: m.naam, host: m.host, van: naam(m.user_id), gestopt: !!m.gestopt })),

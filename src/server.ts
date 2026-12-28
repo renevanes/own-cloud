@@ -169,6 +169,7 @@ import { verversEigenaar } from "./users.js";
 import { notitieHerhaalRoutes } from "./taken/herhaal.js";
 import { notitieVersieRoutes } from "./taken/versies.js";
 import { samenTypenRoutes } from "./samen/index.js";
+import { chatRoutes } from "./chat/index.js";
 import { versieRoutes } from "./bestanden/versieRoutes.js";
 import { kennisPaginas, ocmRoutes } from "./verbonden/buiten.js";
 import { fotosUit } from "./verbonden/fotos.js";
@@ -184,8 +185,8 @@ const here = path.dirname(fileURLToPath(import.meta.url));
 
 /** Zelfde regel als in de app (android/app Assets.java, KLUIS_CSP). */
 const KLUIS_CSP = "default-src 'none'; script-src 'self' 'wasm-unsafe-eval'; worker-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; media-src blob:; font-src 'self' data:; connect-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'";
-/** Een vraag aan de assistent, of van Outlook naar de instellingen, wijzigt niets: er valt dus niets te bevestigen of op te slaan. Samen typen zegt zelf wanneer iets veilig staat. */
-const ALLEEN_LEZEN = /^\/(?:api\/(?:assistent\/(?:vraag|antwoord|spraak)|samen\/[^?]*)|autodiscover\/autodiscover\.xml)(?:\?|$)/i;
+/** Een vraag aan de assistent, of van Outlook naar de instellingen, wijzigt niets: er valt dus niets te bevestigen of op te slaan. Samen typen zegt zelf wanneer iets veilig staat, en van dat je in Chat typt wordt niets bewaard. */
+const ALLEEN_LEZEN = /^\/(?:api\/(?:assistent\/(?:vraag|antwoord|spraak)|samen\/[^?]*|chat\/\d+\/typt)|autodiscover\/autodiscover\.xml)(?:\?|$)/i;
 
 export async function buildApp() {
   const app = Fastify({ rewriteUrl, logger: process.env.NODE_ENV === "production", bodyLimit: 60 * 1024 * 1024, trustProxy: ["loopback", "linklocal", "uniquelocal"],
@@ -360,7 +361,7 @@ export async function buildApp() {
   await app.register(async (s) => nabestaandenRoutes(s)); await app.register(nabestaandenPaginas);
   await app.register(async (s) => ontvangRoutes(s)); await app.register(ontvangPaginas);
   await app.register(async (s) => takenRoutes(s));
-  await app.register(async (s) => notitieRoutes(s)); await app.register(async (s) => notitieHerhaalRoutes(s)); await app.register(async (s) => notitieVersieRoutes(s)); await app.register(async (s) => samenTypenRoutes(s));
+  await app.register(async (s) => notitieRoutes(s)); await app.register(async (s) => notitieHerhaalRoutes(s)); await app.register(async (s) => notitieVersieRoutes(s)); await app.register(async (s) => samenTypenRoutes(s)); await app.register(async (s) => chatRoutes(s));
   await app.register(async (s) => klantRoutes(s)); await app.register(async (s) => inleesRoutes(s)); await app.register(async (s) => urenRoutes(s)); await app.register(async (s) => urenSamenRoutes(s)); await app.register(async (s) => factuurRoutes(s)); await app.register(async (s) => oudRoutes(s)); await app.register(async (s) => betaallinkRoutes(s)); await app.register(async (s) => inkoopRoutes(s)); await app.register(async (s) => websiteRoutes(s)); await app.register(async (s) => overzetRoutes(s)); await app.register(async (s) => boekhoudRoutes(s)); await app.register(async (s) => weekRoutes(s)); await app.register(async (s) => omgevingRoutes(s)); await app.register(async (s) => jaarRoutes(s)); await app.register(async (s) => geldRoutes(s)); await app.register(async (s) => herhaalRoutes(s)); await app.register(async (s) => offerteRoutes(s)); await app.register(async (s) => afsprakenRoutes(s)); await app.register(async (s) => briefjeRoutes(s)); await app.register(async (s) => klantpaginaRoutes(s)); await app.register(klantpaginaPaginas); await app.register(async (s) => abonnementRoutes(s)); await app.register(async (s) => aanleverRoutes(s));
   await app.register(gezinRoutes);
   await app.register(async (s) => kluisRoutes(s)); await app.register(async (s) => appbackupRoutes(s));
