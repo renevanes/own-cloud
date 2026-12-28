@@ -1,3 +1,4 @@
+// taal: niet vertalen, want hier staan alleen stukjes code en meldingen voor het logboek; de teksten van de app zijn al vertaald als ze hier komen
 /**
  * De webapp in een paar bestanden in plaats van honderden losse. De code blijft in losse bestanden staan (web/); de server plakt ze zelf aan elkaar als
  * iemand ze voor het eerst nodig heeft, dus er is geen aparte stap om te bouwen. Een telefoon heeft de app zo veel sneller open, en haalt na een update
