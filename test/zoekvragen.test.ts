@@ -21,7 +21,7 @@ const NL: [string, string][] = [
   ["gezinslid toevoegen", "gebruikers|groepen"], ["map delen", "bestanden|delen"], ["agenda delen", "agenda|delen"],
   ["foto's automatisch opslaan", "telefoon"], ["foto back-up", "telefoon"], ["back-up maken", "nodes|onderhoud"],
   ["back-up terugzetten", "tijdmachine|nodes"], ["verwijderde mail terughalen", "tijdmachine|mail"],
-  ["prullenbak", "bestanden|fotos|mail|tijdmachine"], ["updates", "nodes|onderhoud|telefoon"], ["versie", "telefoon|nodes"],
+  ["prullenbak", "bestanden|fotos|mail|tijdmachine"], ["updates", "voortgang|nodes|onderhoud|telefoon"], ["versie", "telefoon|nodes"],
   ["hoeveel ruimte heb ik nog", "opslaggebruik"], ["opslag vol", "opslaggebruik"], ["wat kost mijn cloud", "kosten"],
   ["server toevoegen", "plekken|nodes|clouds"], ["domein koppelen", "adressen|mail"], ["nieuw mailadres", "adressen|postvakken|mailstart"],
   ["alias", "adressen|mail|wegwerp"], ["spam", "mail|opslag"], ["afzender blokkeren", "mail"], ["meldingen uit", "meldingen"],

@@ -1,6 +1,6 @@
 import { test, expect, type Browser, type Page } from "@playwright/test";
 import { ADRES } from "./adres.js";
-import { klaargezet, past, staatEr } from "./toestel.js";
+import { antwoord, klaargezet, past, staatEr } from "./toestel.js";
 import { volgLaden } from "../helpers/kaders.js";
 
 /** Chat: met zijn tweeën en in een groep, op de computer en op de telefoon, met foto's, zonder verbinding en met een gast. */
@@ -104,6 +104,20 @@ test("een lang gesprek: beginnen bij wat nieuw is, terugbladeren, en een oud ber
   await zeg(sanne, g, "Net binnen"); await expect(ik.locator("[data-nieuwste]")).toBeVisible(); await expect(wolk(ik, "code van het hek")).toBeInViewport(); await ik.locator("[data-nieuwste]").click(); await expect(wolk(ik, "Net binnen")).toBeInViewport();
 });
 
+/** Op een trage telefoon duurt het even voor een half getypt bericht van de vorige keer uit de opslag komt. */
+const traag = (page: Page) => page.addInitScript(() => { const o = CacheStorage.prototype.open; CacheStorage.prototype.open = async function (naam: string) { if (naam.includes("lade")) await new Promise((r) => setTimeout(r, 1500)); return o.call(this, naam); }; });
+test("wat je meteen na het openen typt blijft staan, en wat er tijdens het laden binnenkomt mis je niet", async ({ browser }) => {
+  const g = (await vraag(ik, "POST", "/api/chat/gesprekken", { mens: id.Sanne })).id, sanne = await mens(browser, "sanne", true); await zeg(sanne, g, "Ben je er?"); await traag(ik);
+  await naar(ik, `#deel/chat/${g}`); await expect(wolk(ik, "Ben je er?")).toBeVisible(); await veld(ik).fill("Ja, ik kom"); await expect.poll(() => antwoord(ik, "/lade/chat-klad")).toEqual({ [g]: "Ja, ik kom" }); await expect(veld(ik)).toHaveValue("Ja, ik kom");
+  await ik.reload(); await expect(wolk(ik, "Ben je er?")).toBeVisible(); await expect(veld(ik)).toHaveValue("Ja, ik kom"); await ik.getByRole("button", { name: "Versturen" }).click(); await expect(wolk(ik, "Ja, ik kom")).toBeVisible(); await expect(veld(ik)).toHaveValue("");
+  // Het blad is al opgehaald, en dan pas komt er een bericht: het antwoord van de server is nog onderweg.
+  await expect.poll(() => vraag(ik, "GET", `/api/chat/${g}`).then((r) => r.berichten.length)).toBe(2); await naar(ik, "#deel/chat");
+  await ik.context().route(`**/api/chat/${g}?aantal=40`, async (r) => { const a = await r.fetch(); await zeg(sanne, g, "Neem brood mee"); await new Promise((k) => setTimeout(k, 800)); await r.fulfill({ response: a }); }, { times: 1 });
+  await ik.locator(".chat-rij", { hasText: "Sanne" }).click(); await expect(wolk(ik, "Ja, ik kom")).toBeVisible(); await expect(wolk(ik, "Neem brood mee")).toBeVisible({ timeout: 3000 });
+  // Mislukt het ophalen van dat ene bericht, dan probeert het gesprek het zelf nog eens.
+  await ik.context().route(`**/api/chat/${g}?na=*`, (r) => r.abort(), { times: 1 }); await zeg(sanne, g, "En kaas"); await expect(wolk(ik, "En kaas")).toBeVisible({ timeout: 4000 });
+});
+
 test("een gast ziet alleen het gesprek waar je hem bij zet, en schrijft daar mee", async ({ browser }) => {
   const link = (await vraag(ik, "POST", "/api/gasten", { naam: "Karel van buiten", email: "karel@elders.test", dagen: 30 })).inviteUrl as string, buiten = await browser.newContext({ locale: "nl-NL", baseURL: ADRES, viewport: { width: 390, height: 780 }, hasTouch: true, isMobile: true });
   const gast = await buiten.newPage(); open.push(gast); gast.on("pageerror", (e) => errors.push(e.message)); await gast.addInitScript(volgLaden);
@@ -111,4 +125,7 @@ test("een gast ziet alleen het gesprek waar je hem bij zet, en schrijft daar mee
   await naar(ik, "#deel/chat"); await ik.locator("[data-nieuw]").first().click(); await ik.locator("#chatDlg").getByRole("button", { name: "Karel van buiten" }).click(); await expect(ik.locator(".chat-naam")).toContainText("Gast van buiten je cloud"); await stuur(ik, "Welkom Karel");
   await gast.reload(); await gast.locator("#gast .meer-row", { hasText: "1 nieuw bericht" }).click(); await expect(wolk(gast, "Welkom Karel")).toBeVisible(); await past(gast, "het gesprek van een gast"); await expect(gast.getByRole("button", { name: "Foto of bestand meesturen" })).toHaveCount(0);
   await stuur(gast, "Dank je"); await expect(wolk(ik, "Dank je")).toBeVisible(); await stuur(ik, "Tot zo"); await expect(wolk(gast, "Tot zo")).toBeVisible(); await gast.locator(".chat-terug").click(); await expect(gast.locator("#gast .meer-row")).toHaveCount(1);
+  // Viel de lijn even weg, dan haalt de gast daarna zelf op wat hij miste: in de lijst, en in een open gesprek.
+  await gast.locator("#gast .meer-row").click(); await expect(wolk(gast, "Tot zo")).toBeVisible(); await buiten.setOffline(true); await stuur(ik, "Neem je pas mee"); await expect(wolk(ik, "Neem je pas mee")).not.toHaveClass(/wacht/); await expect(wolk(gast, "Neem je pas mee")).toHaveCount(0);
+  await buiten.setOffline(false); await expect(wolk(gast, "Neem je pas mee")).toBeVisible();
 });

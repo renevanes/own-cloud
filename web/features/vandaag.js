@@ -47,10 +47,14 @@ export function createVandaag({ api, esc, taken, agenda, post, metTerugknop, pos
     if (tab.hidden || $("#app").hidden) return;
     const mijn = ++beurt, nu = new Date(), begin = new Date(nu.getFullYear(), nu.getMonth(), nu.getDate()), overmorgen = new Date(begin); overmorgen.setDate(begin.getDate() + 2);
     const als = (blok, haal, leeg = { items: [] }) => (indeling().blokken().includes(blok) ? haal() : leeg);
-    void als("ochtend", () => ochtend().haal().then(teken, () => {}), null); // de rest van de dag wacht niet op het overzicht
+    const overzicht = Promise.resolve(als("ochtend", () => ochtend().haal(), null)).catch(() => {});
     const [ev, ag, ta, ma, no, fo, th, he] = await Promise.allSettled([als("agenda", () => api(`/api/events?from=${begin.getTime()}&to=${overmorgen.getTime()}`), []), als("agenda", () => api("/api/calendars"), []), als("taken", () => api(`/api/taken?tot=${dagVan(nu)}&aantal=20`)), als("mail", () => api(`/api/mail/messages?folder=inbox&limit=50${postvakken.meer() ? "&postvak=alle" : ""}`), []),
       als("notities", () => api("/api/notities?aantal=6")), als("fotos", () => api("/api/photos?limit=6"), []), als("thuis", () => api("/api/gezin/vandaag")), als("herinnering", () => herinneringen().haal()), als("papieren", () => papieren().haal())]);
-    if (mijn !== beurt || lijst.taken.querySelector(".veegt") || lijst.mail.querySelector(".veegt")) return; // niet onder je vinger vandaan
+    const veegt = () => lijst.taken.querySelector(".veegt") || lijst.mail.querySelector(".veegt"); // niet onder je vinger vandaan
+    // Stond Vandaag er al, dan komt het overzicht erboven liefst in dezelfde keer mee: anders verspringt alles eronder net als je iets wilt aanraken. Lang wachten we er niet op.
+    let mee = false; const er = overzicht.then(() => { mee = true; }); if (st.geladen) await Promise.race([er, new Promise((r) => setTimeout(r, 300))]);
+    if (!mee) void er.then(() => { if (mijn === beurt && !veegt()) teken(); });
+    if (mijn !== beurt || veegt()) return;
     const deel = (r, maak) => (r.status === "fulfilled" ? maak(r.value) : { items: [], fout: r.reason.message });
     if (ag.status === "fulfilled") { st.kleur = new Map(ag.value.map((c) => [c.id, c.color])); st.agendas = ag.value; }
     st.agenda = deel(ev, (rijen) => ({ items: rijen.filter((e) => !agenda.verborgen(e.calendar_id) && dagGrens(e)[1] > Date.now() && dagGrens(e)[0] < overmorgen).sort((a, b) => dagGrens(a)[0] - dagGrens(b)[0]) }));
@@ -92,7 +96,7 @@ export function createVandaag({ api, esc, taken, agenda, post, metTerugknop, pos
     if (!st.geladen) return;
     tab.querySelector('[data-blok="thuis"]').hidden = !st.thuis.items.length || !indeling().blokken().includes("thuis"); // niets thuis te doen: geen leeg blok
     tab.querySelector('[data-blok="herinnering"]').hidden = !indeling().blokken().includes("herinnering") || !herinneringen().regel($("#dagHerinnering"), st.herinnering);
-    ochtendBlok.hidden = !indeling().blokken().includes("ochtend") || !ochtend().teken();
+    ochtendBlok.style.removeProperty("--regels"); ochtendBlok.hidden = !indeling().blokken().includes("ochtend") || !ochtend().teken();
     tab.querySelector('[data-blok="papieren"]').hidden = !indeling().blokken().includes("papieren") || !papieren().regels($("#dagPapieren"));
     const { agenda: na, taken: nt, mail: nm, thuis: nh, notities: nn } = verdeel(), morgen = new Date(); morgen.setHours(24, 0, 0, 0);
     const leeg = (d, tekst) => `<li class="dag-leeg">${esc(d.fout ?? tekst)}</li>`;
@@ -108,6 +112,7 @@ export function createVandaag({ api, esc, taken, agenda, post, metTerugknop, pos
     lijst.notities.innerHTML = st.notities.items.slice(0, nn).map((n, i) => `<li><button type="button" class="file-row" data-notitie="${i}"><span class="grow"><b>${esc(n.titel || n.begin || "Notitie")}</b>${n.titel && n.begin ? `<small>${esc(n.begin)}</small>` : ""}</span></button></li>`).join("") || leeg(st.notities, "Nog geen notities.");
     lijst.fotos.innerHTML = st.fotos.items.slice(0, phoneScreen() ? 4 : 6).map((p, i) => `<li><button type="button" data-foto="${i}" aria-label="Foto openen"><img src="/api/photos/${Number(p.id)}/thumb" alt="" loading="lazy"></button></li>`).join("") || leeg(st.fotos, "Nog geen foto's.");
     meer("agenda", vandaag - na); meer("taken", (st.taken.totaal ?? 0) - nt); meer("mail", st.mail.items.length - nm); meer("thuis", st.thuis.items.length - nh);
+    if (phoneScreen()) for (let n = 5; n > 1 && !ochtendBlok.hidden && tab.scrollHeight > tab.clientHeight + 1; n--) ochtendBlok.style.setProperty("--regels", n); // past het nog niet, dan minder regels van het overzicht
   }
 
   lijst.agenda.onclick = async (e) => {

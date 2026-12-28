@@ -72,8 +72,9 @@ function maak(kit) {
     if (k.dataset.blad) { blad += Number(k.dataset.blad); teken(); } else vensters.nieuw();
   });
   delen.lijn.bij("chat", (o) => { gesprek.hoor(o); if (!o.typt && open) zo(); });
-  addEventListener("online", () => { if (open) void ververs(); }); addEventListener("resize", () => { if (open && !gast && document.activeElement?.closest?.(".chat-links, .chat-invoer") === null) teken(); });
-  const ververs = () => Promise.all([gesprek.ververs().catch(() => {}), haal()]);
+  addEventListener("online", () => { if (open) ververs().catch(() => {}); }); addEventListener("resize", () => { if (open && !gast && document.activeElement?.closest?.(".chat-links, .chat-invoer") === null) teken(); });
+  /** Lukt het niet, dan hoort wie erom vroeg dat (features/verversen.js en gasten.js): die probeert het later nog eens. */
+  const ververs = () => Promise.all([gesprek.ververs(), haal()]);
 
   return {
     async show(sub = "") {

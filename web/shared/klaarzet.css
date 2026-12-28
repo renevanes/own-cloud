@@ -2,7 +2,7 @@
 .ochtend { display: grid; grid-template-columns: minmax(0, 1fr) auto; padding: 10px 14px; border-radius: var(--radius); background: var(--accent-soft); }
 .ochtend:not(:has(.ochtend-tekst)) { padding: 0; background: none; }
 .ochtend-tekst { margin: 0; line-height: 1.45; overflow-wrap: anywhere; }
-.ochtend .icoonknop { width: 40px; min-height: 40px; margin: -8px -10px -8px 4px; border: 0; background: none; }
+.ochtend .icoonknop { width: 40px; min-height: 40px; margin: -8px -7px -8px 4px; border: 0; background: none; }
 .ochtend [data-wacht] { grid-column: 1 / -1; justify-self: start; margin: 0 0 -6px -8px; padding: 6px 8px; border: 0; background: none; color: var(--accent); font-weight: 600; text-align: left; white-space: normal; }
 
 .wacht-lijst > li { display: block; }
@@ -23,5 +23,6 @@
 .voorstel-doen .row { justify-content: flex-end; } .voorstel-doen p { margin: 0 0 6px; }
 @media (max-width: 900px) {
   /* Een lang overzicht mag de rest van de dag niet van het scherm duwen. */
-  .ochtend-tekst { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 6; overflow: hidden; }
+  .ochtend-tekst { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: var(--regels, 6); overflow: hidden; }
+  .ochtend.alles .ochtend-tekst { display: block; } /* een tik op de tekst (features/ochtend.js) */
 }

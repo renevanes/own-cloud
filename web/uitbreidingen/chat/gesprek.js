@@ -124,7 +124,7 @@ export function maakGesprek(kit, vak, op) {
   /** `rond`: bij dat bericht. `eind`: meteen onderaan, ook als er veel nieuw is. */
   async function open(id, rond = 0, eind = false) {
     if (st?.id === id && !st.laadt && !st.fout && !rond) { $("textarea")?.focus({ preventScroll: true }); return ververs(); }
-    dicht(); const mijn = ++beurt; st = { id, berichten: new Map(), namen: new Map(), onder: true, laadt: true, eerder: false, later: false, grens: 0, bijlagen: [] };
+    dicht(); const mijn = ++beurt; st = { id, berichten: new Map(), namen: new Map(), onder: true, laadt: true, eerder: false, later: false, grens: 0, bijlagen: [], gemist: [] };
     vak.innerHTML = `<div class="chat-kop"><button type="button" class="ghost icoonknop chat-terug" data-terug aria-label="Terug">${icoon("links")}</button><button type="button" class="chat-naam" data-menu></button>
         <button type="button" class="ghost icoonknop" data-video aria-label="Videogesprek" hidden>${icoon("camera")}</button><button type="button" class="ghost icoonknop" data-menu aria-label="Over dit gesprek">${icoon("puntjes")}</button></div>
       <div class="chat-rol" tabindex="0" aria-label="Berichten"><button type="button" class="ghost" data-eerder hidden>Eerdere berichten</button><ol class="chat-log" role="log"></ol><div class="files-empty chat-leeg" hidden></div></div>
@@ -141,8 +141,9 @@ export function maakGesprek(kit, vak, op) {
       if (r.gesprek.nieuw && !eind) st.grens = volgorde().find((b) => b.nr > r.gelezen && b.van !== ik() && !b.wat && !b.weg)?.nr ?? 0;
       const doel = rond || (!eind && (r.later || r.gesprek.nieuw > 5) ? st.grens : 0); st.onder = !doel;
       tekenKop(); teken();
-      if (doel) naarNr(doel, !!rond); meetOnder(); void gelezen();
-      klad ??= await haal(KLAD, {}); if (mijn === beurt) { $("textarea").value = klad[id] ?? ""; groei(); if (!matchMedia("(max-width: 900px)").matches) $("textarea").focus({ preventScroll: true }); }
+      if (doel) naarNr(doel, !!rond); meetOnder(); void gelezen(); for (const o of st.gemist.splice(0)) hoor(o);
+      // Op een trage telefoon duurt het klad even. Typte je intussen al, dan blijft dat staan.
+      klad ??= await haal(KLAD, {}); if (mijn === beurt) { const t = veld(); if (t.value || st.wijzigt) bewaarKlad(); else t.value = klad[id] ?? ""; groei(); if (!matchMedia("(max-width: 900px)").matches) $("textarea").focus({ preventScroll: true }); }
     } catch (err) {
       if (mijn !== beurt) return; st.fout = true; st.laadt = false;
       $(".chat-naam").innerHTML = "<b>Chat</b>"; $(".chat-invoer").hidden = true; $(".chat-leeg").hidden = false;
@@ -243,14 +244,19 @@ export function maakGesprek(kit, vak, op) {
 
   // Een bericht van jezelf ging weg, of er wacht er een.
   delen.chat.bij((id, bericht) => { if (st?.id !== id || st.laadt || st.fout) return; if (bericht && !st.later) { st.berichten.set(bericht.nr, bericht); st.gelezen = Math.max(st.gelezen, bericht.nr); } teken(); if (bericht) op.veranderd(); });
-  /** Over de open lijn (src/lijn). */
+  /** Lukt het ophalen even niet, dan een paar keer opnieuw: er komt misschien geen volgend bericht dat het goedmaakt. */
+  function haalOp(nr, keer = 0) {
+    const mijn = beurt;
+    bij(nr).catch((e) => { if (mijn === beurt && keer < 4 && !(e.status >= 400 && e.status < 500 && e.status !== 429)) setTimeout(() => { if (mijn === beurt) haalOp(nr, keer + 1); }, 1_000 * 2 ** keer); });
+  }
+  /** Over de open lijn (src/lijn). Komt er iets terwijl het gesprek nog laadt, dan kan het net niet op dat blad staan: daarna alsnog ophalen. */
   function hoor(o) {
-    if (st?.id !== o.id || st.laadt || st.fout) return;
+    if (st?.id !== o.id || st.fout) return; if (st.laadt) { if (!o.typt) st.gemist.push(o); return; }
     if (o.typt) {
       if (o.typt.id === ik()) return; clearTimeout(typers.get(o.typt.id)?.klok);
       typers.set(o.typt.id, { naam: o.typt.naam, klok: setTimeout(() => { typers.delete(o.typt.id); if (st) toonTypers(); }, TYPT) }); return toonTypers();
     }
-    typers.clear(); toonTypers(); bij(o.anders ? o.nr : 0).catch(() => {});
+    typers.clear(); toonTypers(); haalOp(o.anders ? o.nr : 0);
   }
   return { open, dicht, ververs, hoor, antwoord, wijzig, bij: () => bij(), id: () => st?.id ?? null, gelezen, gesprek: () => st?.gesprek,
     weg(b) { if (st) { st.berichten.set(b.nr, { nr: b.nr, van: b.van, op: b.op, weg: true }); teken(); } } };
