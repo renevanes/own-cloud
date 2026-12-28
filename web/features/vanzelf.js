@@ -1,9 +1,11 @@
+import { blokStand } from "/shared/binnen.js";
 import { icoon } from "/shared/iconen.js";
+import { oneOpen } from "./fold.js";
 import { duur, lijst, wie } from "./herkomst.js";
 import { melding } from "./melding.js";
 import { bijStoring } from "./verloop.js";
 
-/** Onderhoud (src/onderhoud): wat je cloud zelf doet en wat hij eerst vraagt. Losser zetten vraagt je wachtwoord. Alleen voor de eigenaar. */
+/** Wat je cloud zelf doet en wat hij eerst vraagt (src/onderhoud), een blok op het scherm Bewaking en onderhoud. Losser zetten vraagt je wachtwoord. Alleen voor de eigenaar. */
 const STAND = {
   regel: ["Regel het voor mij", "Alles wat veilig kan gaat vanzelf. Bij een ingreep krijg je bericht."],
   ingrepen: ["Vraag bij ingrepen", "Klein onderhoud gaat vanzelf. Een server vervangen of leegmaken vraagt je cloud eerst."],
@@ -24,7 +26,7 @@ const VERVANG = 1440;
 const NA = { 0: "Wachten op mijn antwoord", 4: "Na 4 uur toch doen", 24: "Na 1 dag toch doen", 72: "Na 3 dagen toch doen" };
 
 function maak({ api, esc, section }, delen) {
-  const root = section("vanzelf", "Onderhoud");
+  const root = section("vanzelf", "Wat je cloud zelf doet"), fold = {};
   const dialog = document.createElement("dialog"); dialog.className = "dlg"; dialog.id = "vanzelfDlg"; document.body.append(dialog);
   dialog.addEventListener("click", (e) => { if (e.target === dialog || e.target.closest("[data-close]")) dialog.close(); });
   const moment = (ms) => new Date(ms).toLocaleString("nl-NL", { weekday: "long", hour: "2-digit", minute: "2-digit" });
@@ -37,15 +39,17 @@ function maak({ api, esc, section }, delen) {
   const standaard = () => ({ ...d.standaard, "grens.vervang": VERVANG });
   const zegt = (a) => (a.wijze === "vraag" && a.na ? `${WIJZE.vraag}. ${NA[a.na]}` : WIJZE[a.wijze]);
   function teken() {
-    if (!d.cluster) { root.innerHTML = `<h2>Onderhoud</h2><p>Deze cloud draait op één losse server. Onderhoud regel je daar zelf.</p>`; return; }
-    root.innerHTML = `<h2>Onderhoud</h2>${d.vragen.map(vraag).join("")}
+    if (!d.cluster) { root.innerHTML = ""; return; } // één losse server: dan is dit blok er niet (menu.js)
+    blokStand(root, d.vragen.length ? (d.vragen.length === 1 ? "1 vraag" : `${d.vragen.length} vragen`) : ""); dispatchEvent(new Event("onderhoud"));
+    root.innerHTML = `<h2>Wat je cloud zelf doet</h2>${d.vragen.map(vraag).join("")}
       <form class="vanzelf-standen">${Object.entries(STAND).map(([k, [naam, uitleg]]) => `<label class="check"><input type="radio" name="stand" value="${k}" ${k === d.stand ? "checked" : ""}><span><b>${naam}</b><small class="muted" style="display:block">${uitleg}</small></span></label>`).join("")}</form>
       <details class="fold"><summary>Zelf kiezen per handeling</summary><ul class="meer-group">${d.acties.map((a) => `<li><button type="button" class="meer-row" data-actie="${a.id}"><span class="grow">${ACTIE[a.id][0]}<small>${zegt(a)}</small></span>${icoon("rechts", "chev")}</button></li>`).join("")}</ul></details>
       ${d.grenzen ? `<details class="fold"><summary>Zo gaat het bij een storing</summary>${bijStoring(d.grenzen, d.acties, d.reserve, d.overname)}</details>
       <details class="fold"><summary>Wie koos wat</summary>${lijst(esc, d.herkomst, nu(), standaard())}<button type="button" class="ghost" data-standaard>Alles naar standaard</button></details>` : ""}
-      <details class="fold"><summary>Wat altijd vast staat</summary><p>Back-ups maken en testen gaat altijd vanzelf.</p><p>De laatste goede kopie van je gegevens wordt nooit gewist.</p><p>Voorgoed wissen, extra kosten en de firewall openzetten doet je cloud nooit uit zichzelf.</p><p>Wat er gebeurde, lees je bij <a href="#instellingen/bewaking">Bewaking</a>.</p></details>
+      <details class="fold"><summary>Wat altijd vast staat</summary><p>Back-ups maken en testen gaat altijd vanzelf.</p><p>De laatste goede kopie van je gegevens wordt nooit gewist.</p><p>Voorgoed wissen, extra kosten en de firewall openzetten doet je cloud nooit uit zichzelf.</p><p>Wat hij deed, staat bij Wat er gebeurde.</p></details>
       ${d.github ? `<details class="fold"><summary>Onderhoud vanuit GitHub</summary><p>${esc(d.github.repo)} mag kijken hoe je cloud ervoor staat en om onderhoud vragen. Dat gaat met een pasje dat een paar minuten geldig is. Bij je mail, foto's en bestanden kan het niet.</p>
         <p class="muted">${d.github.laatst ? `Laatst gebruikt: ${esc(moment(d.github.laatst.at))}` : "Nog niet gebruikt"}</p><button type="button" class="ghost danger" data-github>Uitzetten</button></details>` : ""}`;
+    oneOpen([...root.querySelectorAll(":scope > details.fold")], fold);
   }
 
   /** Eerst zonder wachtwoord: strenger mag zo. Vraagt je cloud erom, dan komt het venster. */
@@ -81,7 +85,7 @@ function maak({ api, esc, section }, delen) {
     const b = e.target.closest("[data-antwoord], [data-actie], [data-github], [data-standaard]"); if (!b) return;
     if (b.dataset.actie) return kies(d.acties.find((a) => a.id === b.dataset.actie));
     if ("github" in b.dataset && !confirm("GitHub kan je cloud dan niet meer bekijken en niet meer om onderhoud vragen. Doorgaan?")) return;
-    if ("standaard" in b.dataset && !confirm("Alles bij Onderhoud terug naar de standaard?")) return;
+    if ("standaard" in b.dataset && !confirm("Alles bij Wat je cloud zelf doet terug naar de standaard?")) return;
     b.disabled = true;
     try {
       if ("standaard" in b.dataset) { await stuur({ stand: d.uitProfiel, grenzen: { meld: 5, herstart: 10, keren: 3, vervang: VERVANG } }); b.disabled = false; return; }
@@ -91,10 +95,10 @@ function maak({ api, esc, section }, delen) {
     } catch (err) { melding(err.message); await laad(); }
   });
   async function laad() {
-    try { d = await api("/api/onderhoud"); teken(); } catch (err) { root.innerHTML = `<h2>Onderhoud</h2><p class="error" role="alert">${esc(err.message)}</p>`; }
+    try { d = await api("/api/onderhoud"); teken(); } catch (err) { root.innerHTML = `<h2>Wat je cloud zelf doet</h2><p class="error" role="alert">${esc(err.message)}</p>`; }
   }
-  return { show: laad };
+  return { show: laad, vragen: () => d?.vragen ?? [] };
 }
 
 /** Hoe dit onderdeel in de app komt: zie index.js. */
-export const onderdeel = { maak, instellingen: (d, naam) => { if (naam === "vanzelf") d.show(); } };
+export const onderdeel = { maak, instellingen: (d, naam) => { if (naam === "vanzelf") return d.show(); } };

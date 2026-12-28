@@ -169,7 +169,7 @@ Zware acties mogen de cloud niet laten omvallen, en valt er toch een server om, 
 - **Vastzitten** (`src/cluster/doorloop.ts`, `vastwacht.ts`): een lange stap houdt de rest niet op. Loopt een stap veel langer dan hij ooit nodig heeft
   (een uur, een volledige back-up vier uur), of staat de hoofdlus zelf een half uur stil, dan geeft de leider de leiding aan een reserve die bij is en start
   hij opnieuw; jobs gaan verder waar ze waren. Verandert er aan een job zes uur niets, dan stopt die en mag een nieuwe beginnen. Met minstens twee uur
-  ertussen en hooguit zo vaak per etmaal als bij Onderhoud gekozen is; helpt het niet, dan hoort de eigenaar het. Loopt een opslag achter, dan zegt
+  ertussen en hooguit zo vaak per etmaal als bij Wat je cloud zelf doet gekozen is; helpt het niet, dan hoort de eigenaar het. Loopt een opslag achter, dan zegt
   Gezondheid waarom: de aanbieder weigert, antwoordt niet, is traag, of je cloud haalt het in.
 - **Back-uptest apart** (`src/cluster/backuptestdraad.ts`): terughalen en ontsleutelen gebeurt in een eigen draad met lagere voorrang, die vóór elk bestand ruimte vraagt. Hij haalt twaalf bestanden
   tegelijk op, want bij kleine bestanden is het vooral wachten op de opslag. In het centrale logboek staat per opslag waar de tijd in ging zitten.

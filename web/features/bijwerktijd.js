@@ -5,7 +5,7 @@ import { bijUpdate } from "./verloop.js";
 /**
  * Wanneer je cloud zich bijwerkt (src/cluster/bijwerktijd.ts): dagen en uren, eerst even aankijken, een pauze, of één keer een eigen moment.
  * Ook: hoe lang de reserve met de nieuwe versie proefdraait voordat de hoofdserver aan de beurt is (src/cluster/proef.ts).
- * Een venster dat opent vanaf Onderhoud en vanaf Waar draai ik. Of je cloud het eerst vraagt, kies je bij Onderhoud.
+ * Een venster dat opent vanaf Bewaking en onderhoud en vanaf Waar draai ik. Of je cloud het eerst vraagt, kies je bij Wat je cloud zelf doet.
  */
 const DAGEN = ["ma", "di", "wo", "do", "vr", "za", "zo"], VOLUIT = ["Maandag", "Dinsdag", "Woensdag", "Donderdag", "Vrijdag", "Zaterdag", "Zondag"];
 const WACHT = { 0: "Niet, meteen als hij er is", 1: "1 dag", 3: "3 dagen", 7: "1 week", 14: "2 weken" };

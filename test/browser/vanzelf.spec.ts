@@ -6,6 +6,7 @@ test("onderhoud: een vraag beantwoorden, strenger zetten zonder en losser zetten
   const d = { cluster: true, stand: "regel", acties: [{ id: "bijwerken", wijze: "stil", na: 0 }, { id: "herstarten", wijze: "stil", na: 0 }, { id: "vervangen", wijze: "bericht", na: 0 }],
     vragen: [{ id: "herstarten:x", titel: "UpCloud Frankfurt opnieuw starten?", tekst: "Hij geeft al langer dan tien minuten geen antwoord. Er wordt niets gewist.", sinds: Date.now() }], github: { repo: "iemand/cloud", laatst: null } };
   const gestuurd: any[] = [];
+  await page.route("**/api/cluster/status", (r) => r.fulfill({ json: { enabled: true } }));
   await page.route("**/api/onderhoud", async (r) => {
     if (r.request().method() === "GET") return r.fulfill({ json: d });
     const b = r.request().postDataJSON(); gestuurd.push(b);
@@ -15,7 +16,7 @@ test("onderhoud: een vraag beantwoorden, strenger zetten zonder en losser zetten
   });
   await page.route("**/api/onderhoud/antwoord", (r) => { gestuurd.push(r.request().postDataJSON()); d.vragen = []; return r.fulfill({ json: d }); });
   await page.goto("/"); await page.locator("#password").fill("browser-test-password"); await page.locator("#loginForm button.primary").click(); await expect(page.locator("#app")).toBeVisible();
-  await page.goto("/#instellingen/vanzelf"); const root = page.locator('.settings-sec[data-sec="vanzelf"]');
+  await page.goto("/#instellingen/vanzelf"); const root = page.locator('[data-blok="vanzelf"]');
   await expect(root).toContainText("Frankfurt opnieuw starten?");
   if (process.env.SCHERM) await page.screenshot({ path: `${process.env.SCHERM}/onderhoud.png` });
   await root.getByRole("button", { name: "Ja" }).click(); await expect(root).not.toContainText("Frankfurt"); expect(gestuurd.pop()).toEqual({ id: "herstarten:x", ja: true });
@@ -37,9 +38,10 @@ test("onderhoud: hoe het bij een storing gaat, wachttijden zelf kiezen, en wie w
   const at = Date.now() - 36e5, std = { "onderhoud.stand": "regel", "onderhoud.herstarten": "stil 0", "onderhoud.vervangen": "bericht 0", "grens.meld": 5, "grens.herstart": 10, "grens.keren": 3, "grens.vervang": 1440 }, gestuurd: any[] = [];
   const d: any = { cluster: true, stand: "regel", uitProfiel: "regel", standaard: std, reserve: true, vragen: [], github: null, acties: [{ id: "herstarten", wijze: "stil", na: 0 }, { id: "vervangen", wijze: "vraag", na: 24 }],
     grenzen: { meld: 5, herstart: 30, keren: 3, vervang: 1440 }, herkomst: { wie: { "grens.herstart": { door: "claude", at, reden: "Je reserve start langzaam." } }, laatst: [{ wat: "grens.herstart", was: "10", nu: "30", door: "claude", at, reden: "Je reserve start langzaam." }] } };
+  await page.route("**/api/cluster/status", (r) => r.fulfill({ json: { enabled: true } }));
   await page.route("**/api/onderhoud", (r) => { if (r.request().method() === "POST") { const b = r.request().postDataJSON(); gestuurd.push(b); Object.assign(d.grenzen, b.grenzen); } return r.fulfill({ json: d }); });
   await page.goto("/"); await page.locator("#password").fill("browser-test-password"); await page.locator("#loginForm button.primary").click(); await expect(page.locator("#app")).toBeVisible();
-  await page.goto("/#instellingen/vanzelf"); const root = page.locator('.settings-sec[data-sec="vanzelf"]'), dlg = page.locator("#vanzelfDlg");
+  await page.goto("/#instellingen/vanzelf"); const root = page.locator('[data-blok="vanzelf"]'), dlg = page.locator("#vanzelfDlg");
   await root.locator("summary", { hasText: "Zo gaat het bij een storing" }).click(); await expect(root.locator(".verloop li")).toHaveCount(5); await expect(root.locator(".verloop")).toContainText("Na 30 minuten"); await expect(root.locator(".verloop")).toContainText("vraagt of er een nieuwe server");
   if (process.env.SCHERM) await page.screenshot({ path: `${process.env.SCHERM}/storing.png` });
   await root.locator("summary", { hasText: "Wie koos wat" }).click(); const rij = root.locator('[data-keuze="grens.herstart"]'); await expect(rij).toContainText("Door Claude ingesteld"); await expect(rij).toContainText("Je reserve start langzaam.");

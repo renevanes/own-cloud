@@ -9,7 +9,7 @@ import { initUsers, loadUsers } from "./gebruikers.js";
 import { healthData, refreshHealthBanner, renderHealth } from "./gezondheid.js";
 import { loadGmail } from "./gmail.js";
 import { initImport, loadUploads } from "./importeren.js";
-import { canOpenApp, isOwner } from "./inloggen.js";
+import { canOpenApp, isOwner, serversBekend } from "./inloggen.js";
 import { features } from "./onderdelen.js";
 import { renderPhone } from "./telefoon.js";
 import { loadTimeMachine } from "./tijdmachine.js";
@@ -57,7 +57,7 @@ export function showSettings(sec) {
   if (sec === "account") loadAccount();
   if (sec === "weergave") { const box = $("#weergaveBox"); box.innerHTML = weergaveFormulier({ metTaal: true }); weergaveKoppel(box); }
   const klaar = features.settings(sec, [...BINNEN].filter(([, b]) => b.lijst === sec).map(([id]) => id));
-  if (blok) void features.menu.naarBlok(blok, klaar);
+  if (blok) void features.menu.naarBlok(blok, Promise.all([klaar, serversBekend]));
 }
 
 export function initSettings() {

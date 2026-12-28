@@ -1,4 +1,5 @@
 import { schermVan } from "/shared/binnen.js";
+import { MENU } from "/shared/menu.js";
 import { melding } from "./melding.js";
 
 const ELKE = 10_000, EVEN = 2_000, SNEL = 3_000, MET_LIJN = 60_000, NET = 5_000;
@@ -113,8 +114,8 @@ export function createVerversen({ api, ververs }, delen) {
     bewaard() { if (!bezig) gezien[tab] = null; },
     /** Er is een andere omgeving gekozen: elk scherm haalt alles opnieuw op, dat wat je nu ziet meteen. */
     alles() { for (const k of Object.keys(gezien)) gezien[k] = null; aangeraakt = 0; vinger = false; return Promise.resolve(bezig).then(() => (stand || !SCHERMEN[tab] ? kijk(!stand) : doe(tab))); }, // zonder verbinding is er geen stand
-    /** Je opent een scherm bij Instellingen. Een blok in een lijst loopt vanzelf mee, zonder knop erbij. */
-    sectie(naam) { sectie = naam; knoppen.forEach((k) => k.classList.toggle("weg", !plekken[naam]?.some((v) => !v.blok))); },
+    /** Je opent een scherm bij Instellingen. Een blok in een lijst loopt vanzelf mee, zonder knop erbij; met `ververs` in menu.js komt die er wel. */
+    sectie(naam) { sectie = naam; knoppen.forEach((k) => k.classList.toggle("weg", !plekken[naam]?.some((v) => !v.blok || MENU[naam]?.ververs))); },
     /** Je opent een scherm. Haalt het zijn gegevens nu zelf op, dan is dat genoeg; anders kijken we meteen of er iets nieuws is. */
     open(naam) {
       const zelfLaden = !(naam in gezien) || !ververs[naam] && naam !== "contacten";

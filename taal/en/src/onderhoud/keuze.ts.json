@@ -1,16 +1,16 @@
 {
  "Je cloud vraagt of iets mag": "Your cloud asks permission",
- "Alleen voor onderhoud waarvan je bij Onderhoud koos dat je cloud het eerst vraagt.": "Only for maintenance you set to ask first under Maintenance.",
  "Je cloud deed zelf onderhoud": "Your cloud did maintenance by itself",
- "Alleen voor onderhoud waarvan je bij Onderhoud koos dat je er bericht van wilt.": "Only for maintenance you chose to be told about under Maintenance.",
  "Je antwoord is niet meer nodig.": "Your answer is no longer needed.",
  "Je cloud wacht op je antwoord.": "Your cloud is waiting for your answer.",
+ "Alleen voor onderhoud waarvan je koos dat je cloud het eerst vraagt.": "Only for maintenance you chose to have your cloud ask about first.",
+ "Wil je dat je cloud dit eerst vraagt, of er niets over zegt? Dat kies je bij Wat je cloud zelf doet.": "Do you want your cloud to ask first, or to say nothing about it? You choose that under What your cloud does itself.",
  "Je zei al ja.": "You already said yes.",
+ "Alleen voor onderhoud waarvan je koos dat je er bericht van wilt.": "Only for maintenance you chose to be told about.",
  "Je zei al nee.": "You already said no.",
  "Lees wat je cloud wil doen.": "Read what your cloud wants to do.",
  "Zeg ja of nee. Bij de vraag staat of hij ook zonder antwoord verdergaat.": "Say yes or no. The question says whether it also continues without an answer.",
  "Antwoord geven": "Give an answer",
  "Je hoeft niets te doen, het is al gebeurd.": "You don't have to do anything, it has already been done.",
- "Wil je dat je cloud dit eerst vraagt, of er niets over zegt? Dat kies je bij Onderhoud.": "Want your cloud to ask first, or to say nothing about it? You choose that under Maintenance.",
  "Naar Bewaking": "Go to Monitoring"
 }

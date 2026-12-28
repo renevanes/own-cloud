@@ -1,5 +1,5 @@
 /**
- * Wat je cloud zelf doet, en wat hij eerst vraagt (scherm Onderhoud, web/features/vanzelf.js).
+ * Wat je cloud zelf doet, en wat hij eerst vraagt (blok Wat je cloud zelf doet, web/features/vanzelf.js).
  *
  * Eén keuze voor alles (de stand), en per handeling mag de eigenaar daarvan afwijken. Wie iets gaat doen roept `mag` aan; moet het eerst
  * gevraagd worden, dan komt er een vraag op het scherm en een melding, en geeft `mag` pas ja na een ja of als de afgesproken tijd om is.
@@ -17,10 +17,10 @@ const vraagNu = ({ sleutel }: Rij) => {
   const id = sleutel?.replace(/^vraag:/, "").replace(/:\d+$/, ""), q = vragen({ getSetting, setSettingRaw: () => {} }).find((x) => x.id === id);
   return !q ? { klaar: true, tekst: "Je antwoord is niet meer nodig." } : !q.antwoord ? { klaar: false, tekst: "Je cloud wacht op je antwoord." } : { klaar: true, tekst: q.antwoord === "ja" ? "Je zei al ja." : "Je zei al nee." };
 };
-registreerSoort({ id: "cloud.vraag", onderdeel: "cloud", naam: "Je cloud vraagt of iets mag", uitleg: "Alleen voor onderhoud waarvan je bij Onderhoud koos dat je cloud het eerst vraagt.", eigenaar: true,
+registreerSoort({ id: "cloud.vraag", onderdeel: "cloud", naam: "Je cloud vraagt of iets mag", uitleg: "Alleen voor onderhoud waarvan je koos dat je cloud het eerst vraagt.", eigenaar: true,
   doen: ["Lees wat je cloud wil doen.", "Zeg ja of nee. Bij de vraag staat of hij ook zonder antwoord verdergaat."], knop: "Antwoord geven", nu: vraagNu });
-registreerSoort({ id: "cloud.onderhoud", onderdeel: "cloud", naam: "Je cloud deed zelf onderhoud", uitleg: "Alleen voor onderhoud waarvan je bij Onderhoud koos dat je er bericht van wilt.", eigenaar: true, standaard: { belang: "stil" },
-  doen: ["Je hoeft niets te doen, het is al gebeurd.", "Wil je dat je cloud dit eerst vraagt, of er niets over zegt? Dat kies je bij Onderhoud."], knop: "Naar Bewaking" });
+registreerSoort({ id: "cloud.onderhoud", onderdeel: "cloud", naam: "Je cloud deed zelf onderhoud", uitleg: "Alleen voor onderhoud waarvan je koos dat je er bericht van wilt.", eigenaar: true, standaard: { belang: "stil" },
+  doen: ["Je hoeft niets te doen, het is al gebeurd.", "Wil je dat je cloud dit eerst vraagt, of er niets over zegt? Dat kies je bij Wat je cloud zelf doet."], knop: "Naar Bewaking" });
 
 export type Stand = "regel" | "ingrepen" | "alles";
 export type Wijze = "stil" | "bericht" | "vraag";
