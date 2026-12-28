@@ -4,6 +4,7 @@ name: Stijlen
 on:
   workflow_dispatch: {}
   pull_request:
+    types: [opened, synchronize, reopened, ready_for_review]   # ook als een concept "klaar" wordt zonder nieuwe push
     paths: ["stijlen/**", "scripts/stijlen*", "src/stijlen/pakket.ts", .github/workflows/stijlen.yml]
   push:
     branches: [main]
@@ -31,8 +32,12 @@ jobs:
           git diff --name-only "$BASIS"...HEAD | grep -qv '^stijlen/' || echo "ALLEEN=ja" >> "$GITHUB_ENV"
       - run: npm ci || npm ci   # één keer opnieuw als het netwerk hapert
       - run: npm test -- test/stijlen.test.ts test/stijlwinkel.test.ts
+      - name: Is het nog een concept?   # nu gevraagd: "klaar" kan vlak na de push zijn gekomen
+        if: env.ALLEEN == 'ja'
+        env: { GH_TOKEN: "${{ github.token }}", VOORSTEL: "repos/${{ github.repository }}/pulls/${{ github.event.pull_request.number }}" }
+        run: echo "CONCEPT=$(gh api "$VOORSTEL" --jq .draft || echo onbekend)" | tee -a "$GITHUB_ENV"
       - name: Leesbaar en binnen de kaders op elk scherm, in elke stijl
-        if: env.ALLEEN == 'ja' && !github.event.pull_request.draft
+        if: env.ALLEEN == 'ja' && env.CONCEPT != 'true'
         run: npx playwright install --with-deps chromium && npm run test:browser -- skins bouwstenen stijlwinkel
   # Hier is de sleutel van Eigen Cloud. Daarom draait er niets anders dan ons eigen script: geen npm.
   uitgeven:
