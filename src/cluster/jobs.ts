@@ -1,13 +1,9 @@
 import crypto from "node:crypto";
-import fs from "node:fs";
-import os from "node:os";
-import path from "node:path";
-import Database from "better-sqlite3";
 import { alleenDaar, WACHT } from "./alleendaar.js";
 import { sealJson } from "./crypto.js";
-import { verifyRestoredBlobs, type BlobProof } from "./recovery.js";
 import { lastSeq } from "./changelog.js";
-import { restoreFromStore, storedUpTo } from "./backup.js";
+import { storedUpTo } from "./backup.js";
+import { backuptestStap, lopendeTest } from "./backuptest.js";
 import { imageUrls, userData } from "./cloudinit.js";
 import { isNotLeader } from "./fence.js";
 import type { Placement } from "./config.js";
@@ -22,6 +18,9 @@ import { oudeSchijf, zelfdeServer } from "./zelfdeserver.js";
 import type { ClusterService, NodeRow } from "./service.js";
 import { compareVersions, VERSION } from "../version.js";
 import { latestKnown, updateStep, updateTarget, imageTar, type Release } from "./updates.js";
+
+/** Zoals de eigenaar het leest als een opdracht lang duurt. */
+const TITEL: Record<JobType, string> = { spawn: "Een nieuwe server maken", remove: "Een server weghalen", move: "Een server vervangen", sleep: "Gaan slapen", drill: "De back-uptest", snapshot: "Een volledige back-up maken", update: "Je servers bijwerken" };
 
 /**
  * Duurzame jobs: staan in de (gerepliceerde) database, dus als de leider wegvalt of verhuist,
@@ -39,6 +38,9 @@ type StepResult = { state?: Record<string, unknown>; done?: boolean; fail?: stri
 type Step = (svc: ClusterService, params: Record<string, any>, state: Record<string, any>, job: Job) => Promise<StepResult>;
 
 export function createJob(svc: ClusterService, type: JobType, params: Record<string, unknown>, after?: string) {
+  // Loopt of wacht er al een back-uptest, dan is dat meteen het antwoord: drie keer op de knop is niet drie tests na elkaar.
+  const al = type === "drill" && !params.vers && !after ? lopendeTest(svc.db!) : undefined;
+  if (al) return al;
   const id = `${type}-${crypto.randomBytes(4).toString("hex")}`;
   const now = Date.now();
   svc.db!.prepare("INSERT INTO cluster_jobs (id, type, params, state, status, after, created, updated) VALUES (?, ?, ?, '{}', 'pending', ?, ?, ?)")
@@ -63,26 +65,30 @@ export async function runJobs(svc: ClusterService) {
       }
       // Terugvallen na fouten: wacht 5 s × aantal pogingen.
       if (job.error && Date.now() - job.updated < Math.min(60_000, 5000 * job.attempts)) continue;
-      const step = STEPS[job.type];
-      const params = JSON.parse(job.params);
-      const state = JSON.parse(job.state);
-      try {
-        const r = (await step(svc, params, state, job)) ?? {};
-        const newState = JSON.stringify(r.state ?? state);
-        if (r.fail) finish(svc, job, "failed", r.fail, newState);
-        else if (r.done) finish(svc, job, "done", null, newState);
-        else if (newState !== job.state || job.status !== "running" || job.error)
-          db.prepare("UPDATE cluster_jobs SET status = 'running', state = ?, error = NULL, updated = ? WHERE id = ?").run(newState, Date.now(), job.id);
-      } catch (e) {
-        if (isNotLeader(e)) return;
-        const attempts = job.attempts + 1;
-        const msg = (e as Error).message;
-        if (attempts >= 30) finish(svc, job, "failed", msg);
-        else db.prepare("UPDATE cluster_jobs SET status = 'running', error = ?, attempts = ?, updated = ? WHERE id = ?").run(msg, attempts, Date.now(), job.id);
-      }
+      // Duurt een stap lang, dan gaan de andere opdrachten en de rest van de hoofdlus door. Alleen gaan slapen niet: dan moet alles stil liggen.
+      if (job.type === "sleep") await voer(svc, job); else await svc.doorloop.stap(`opdracht:${job.id}`, TITEL[job.type], () => voer(svc, job));
     }
   } finally {
     running = false;
+  }
+}
+
+/** Eén stap van één opdracht, en opslaan hoe ver hij is. */
+async function voer(svc: ClusterService, job: Job) {
+  const db = svc.db!, state = JSON.parse(job.state);
+  try {
+    const r = (await STEPS[job.type](svc, JSON.parse(job.params), state, job)) ?? {};
+    const newState = JSON.stringify(r.state ?? state);
+    if (r.fail) finish(svc, job, "failed", r.fail, newState);
+    else if (r.done) finish(svc, job, "done", null, newState);
+    else if (newState !== job.state || job.status !== "running" || job.error)
+      db.prepare("UPDATE cluster_jobs SET status = 'running', state = ?, error = NULL, updated = ? WHERE id = ?").run(newState, Date.now(), job.id);
+  } catch (e) {
+    if (isNotLeader(e)) return;
+    const attempts = job.attempts + 1;
+    const msg = (e as Error).message;
+    if (attempts >= 30) finish(svc, job, "failed", msg);
+    else db.prepare("UPDATE cluster_jobs SET status = 'running', error = ?, attempts = ?, updated = ? WHERE id = ?").run(msg, attempts, Date.now(), job.id);
   }
 }
 
@@ -320,39 +326,8 @@ const STEPS: Record<JobType, Step> = {
     }
   },
 
-  /** Brandoefening: herstel uit elke opslag apart en controleer alle bestanden gestreamd. */
-  async drill(svc) {
-    const results: { store: string; ok: boolean; detail: string; seq?: number; lastTs?: number | null; durationMs: number; blobs?: BlobProof; inhoud?: Record<string, number> }[] = [];
-    for (const st of svc.stores) {
-      const t0 = Date.now();
-      const tmp = fs.mkdtempSync(path.join(os.tmpdir(), "drill-"));
-      const file = path.join(tmp, "drill.sqlite");
-      try {
-        const r = await restoreFromStore(st, svc.keys.db!, file);
-        if (!r) throw new Error("geen bruikbare snapshot");
-        const expected = svc.storeProgress.get(st.name) ?? 0;
-        if (r.seq < expected) throw new Error(`hersteld tot seq ${r.seq}, verwacht minstens ${expected}`);
-        const rdb = new Database(file, { readonly: true });
-        const counts = Object.fromEntries(["messages", "events", "photos", "files"].map((t) => [t, (rdb.prepare(`SELECT COUNT(*) AS n FROM ${t}`).get() as { n: number }).n]));
-        let blobs: BlobProof;
-        try { blobs = await verifyRestoredBlobs(rdb, st, svc.keys.blobs!); } finally { rdb.close(); }
-        const ok = blobs.missing === 0 && blobs.damaged === 0;
-        results.push({ store: st.name, ok, seq: r.seq, lastTs: r.lastTs, durationMs: Date.now() - t0, blobs, inhoud: { mails: counts.messages, afspraken: counts.events, fotos: counts.photos, bestanden: counts.files },
-          detail: `seq ${r.seq}, ${counts.messages} mails, ${counts.events} afspraken, ${counts.photos} foto's, ${counts.files} in Bestanden, ${blobs.checked}/${blobs.total} bestanden gecontroleerd${blobs.archief ? `, ${blobs.archief} in het archief` : ""}; ${blobs.missing} ontbreken, ${blobs.damaged} beschadigd` });
-      } catch (e) {
-        results.push({ store: st.name, ok: false, detail: (e as Error).message, durationMs: Date.now() - t0 });
-      } finally {
-        fs.rmSync(tmp, { recursive: true, force: true });
-      }
-    }
-    const allOk = results.length > 0 && results.every((r) => r.ok);
-    const failed = results.filter((r) => !r.ok);
-    svc.event("drill", allOk
-      ? `Back-uptest geslaagd: herstellen uit ${results.length === 1 ? "de opslag" : `alle ${results.length} opslagplaatsen`} werkt`
-      : `Back-uptest mislukt voor ${failed.map((r) => `${r.store} (${r.detail})`).join(", ")}`, allOk ? "info" : "error", results);
-    svc.manifestDirty = true;
-    return allOk ? { done: true, state: { results } } : { fail: "herstel uit een of meer opslagplaatsen mislukt", state: { results } };
-  },
+  /** Brandoefening: loopt naast de hoofdlus (backuptest.ts); hier alleen beginnen, kijken en afronden. */
+  drill: async (svc, p, _s, job) => backuptestStap(svc, p, job),
 
   async snapshot(svc) {
     await svc.snapshot();

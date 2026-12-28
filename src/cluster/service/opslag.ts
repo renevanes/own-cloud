@@ -61,10 +61,10 @@ export async function blobsElders(cluster: ClusterService, name: string) {
   } catch { return false; }
 }
 
-/** `upTo`: stop zodra één opslag tot en met deze wijziging bij is (voor het bevestigen van een schrijfactie). */
-export async function uploadSegments(cluster: ClusterService, upTo?: number) {
+/** `upTo`: stop zodra één opslag tot en met deze wijziging bij is (voor het bevestigen van een schrijfactie). `stores`: alleen deze. */
+export async function uploadSegments(cluster: ClusterService, upTo?: number, stores = cluster.stores) {
   const db = cluster.db!;
-  const order = [...cluster.stores].sort((a, b) => Number(a.purpose === "backup") - Number(b.purpose === "backup"));
+  const order = [...stores].sort((a, b) => Number(a.purpose === "backup") - Number(b.purpose === "backup"));
   for (const s of order) {
     if (upTo !== undefined && order.some((x) => (cluster.storeProgress.get(x.name) ?? 0) >= upTo)) break;
     if (upTo === undefined && cluster.paused(s.name)) continue;
@@ -95,7 +95,15 @@ export function backupMislukt(cluster: ClusterService, e: Error & { code?: strin
   if (cluster.due("backupVol", 3600e3)) cluster.event("snapshot", "Een volledige back-up maken lukt niet: de schijf van de server is te vol", "warn");
 }
 
+/** Eén tegelijk: elke volledige back-up zet eerst een kopie van de hele database op de schijf. */
+const bezig = new WeakMap<ClusterService, Promise<unknown>>();
 export async function snapshot(cluster: ClusterService, stores = cluster.stores) {
+  const vorige = bezig.get(cluster) ?? Promise.resolve(), deze = vorige.catch(() => {}).then(() => maakSnapshot(cluster, stores));
+  bezig.set(cluster, deze);
+  return deze;
+}
+
+async function maakSnapshot(cluster: ClusterService, stores: ClusterService["stores"]) {
   await eisPlaatsVoorBackup(cluster);
   const tmpDir = path.join(cluster.dataDir, "tmp");
   fs.mkdirSync(tmpDir, { recursive: true });

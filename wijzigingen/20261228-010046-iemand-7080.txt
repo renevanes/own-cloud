@@ -1,0 +1,3 @@
+Je back-ups en updates staan niet meer stil als een taak lang duurt. Je cloud wacht hooguit een minuut op één taak en gaat dan door met de rest
+Een back-uptest loopt nu op de achtergrond. Je ziet hem bij Op de achtergrond en kunt hem daar stilzetten. Vraag je er twee keer om, dan loopt hij toch maar één keer
+Is één opslagplaats traag of niet bereikbaar, dan blijven je andere back-ups gewoon bij
