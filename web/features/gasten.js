@@ -78,6 +78,7 @@ function createGasten(kit, delen) {
 
     async function begin() {
       const [bestanden, gedeeld, chat] = await Promise.all([api("/api/bestanden/gedeeld"), api("/api/sharing"), delen.chat.kan() ? api("/api/chat") : { items: [] }]), mee = gedeeld.filter((d) => d.status === "accepted" && d.member_id === me().id), van = (soort) => mee.filter((d) => d.kind === soort);
+      if (nu !== begin) return; // intussen iets geopend
       const agendas = van("calendar"), dingen = [...chat.items.map((g) => ({ doe: () => praten(g.id), icoon: "gesprek", naam: g.naam || g.mensen.map((m) => m.naam).join(", ") || "Gesprek", onder: g.nieuw ? (g.nieuw === 1 ? "1 nieuw bericht" : `${g.nieuw} nieuwe berichten`) : "Gesprek" })), ...bestanden.items.map((f) => ({ doe: () => (f.isMap ? map(f.id) : bekijk(f)), icoon: f.isMap ? "map" : "bestand", naam: f.naam, van: f.eigenaar })), ...van("tasklist").map((d) => ({ doe: () => taken(d), icoon: "taken", naam: d.name, van: d.owner })),
         ...(agendas.length ? [{ doe: () => agenda(), icoon: "agenda", naam: agendas.map((d) => d.name).join(", "), van: agendas[0].owner }] : []), ...van("album").map((d) => ({ doe: () => album(d), icoon: "foto", naam: d.name, van: d.owner }))];
       toon("", dingen.length ? `<ul class="files-acts">${dingen.map((d, i) => rij(`data-i="${i}"`, d.icoon, d.naam, d.onder ?? `van ${d.van}`)).join("")}</ul>` : "<p>Er is nu niets met je gedeeld.</p>");
@@ -90,9 +91,15 @@ function createGasten(kit, delen) {
         const onderdeel = await delen.uitbreidingen.code("chat"), root = document.createElement("section"); root.dataset.deel = "chat"; main.append(root);
         chat = { root, ...onderdeel.maak({ ...kit, delen, root, gast: true, terug: () => { chat.leave(); root.hidden = true; naar(begin); } }) };
       }
-      nu = () => chat.ververs(); chat.root.hidden = false; await chat.show(String(id));
+      nu = bijPraten; chat.root.hidden = false; await chat.show(String(id));
     }
-    if (delen.chat.kan()) { let zo; void delen.chat.begin(); delen.lijn.start(); delen.lijn.bij("chat", (o) => { if (!o.typt && nu === begin) { clearTimeout(zo); zo = setTimeout(() => nu === begin && !document.hidden && probeer(begin), 500); } }); }
+    // Een gast hoort over de open lijn dat er iets is. Ook een nieuwe stand telt, want die komt zodra de lijn (weer) opengaat; en zonder lijn kijken we zelf.
+    const bijPraten = () => chat.ververs();
+    if (delen.chat.kan()) {
+      let zo, stand, laatst = Date.now(); const stil = () => { clearTimeout(zo); zo = setTimeout(() => { if (document.hidden || nu !== begin && nu !== bijPraten) return; laatst = Date.now(); nu().catch(() => {}); }, 500); };
+      void delen.chat.begin(); delen.lijn.start(); delen.lijn.bij("chat", (o) => { if (!o.typt && nu === begin) stil(); }); delen.lijn.bij("stand", (s) => { if (s.chat !== stand) stil(); stand = s.chat; });
+      delen.verversen.houdBij(() => nu === begin || nu === bijPraten, () => { if (!delen.lijn.id() || Date.now() - laatst > 60_000) stil(); });
+    }
     const adres = (f, download) => `/api/bestanden/${f.id}/inhoud/${encodeURIComponent(f.naam)}${download ? "?download=1" : ""}`;
     /** Kan de browser het niet laten zien, dan wordt het vanzelf een download. */
     function bekijk(f) { nu = begin; window.open(adres(f), "_blank", "noopener"); }

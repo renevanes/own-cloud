@@ -22,7 +22,7 @@ export function createVerversen({ api, ververs }, delen) {
 
   const doe = (naam) => (ververs[naam] ?? delen[DEEL[naam] ?? naam].ververs)();
   const nu = (naam) => stand && SCHERMEN[naam].map((o) => stand[o]).join();
-  const zichtbaar = () => !document.hidden && !document.querySelector("#app").hidden;
+  const zichtbaar = () => !document.hidden && !document.querySelector("#app").hidden, gast = () => !document.hidden && !!document.querySelector("#gast"); // een gast heeft een eigen scherm (gasten.js)
   /** Niet onder je handen vandaan verversen: een venster open, je vinger op het scherm, of net getikt of getypt. */
   const druk = () => vinger || Date.now() - aangeraakt < EVEN - 500 || !!document.querySelector("dialog:modal");
 
@@ -69,7 +69,7 @@ export function createVerversen({ api, ververs }, delen) {
     try { v.vanaf = await v.haal(false) ? 0 : Date.now() + ELKE; } catch { /* straks weer */ } finally { v.loopt = false; }
   }
   function volgRonde(meteen = false) {
-    if (!zichtbaar()) return;
+    if (!zichtbaar() && !gast()) return;
     for (const v of volgers) {
       if (!v.waar()) { v.gezien = false; continue; }
       if (!v.gezien && !meteen) { v.gezien = true; v.vanaf = 0; continue; } // net geopend: het scherm haalde zichzelf al op
