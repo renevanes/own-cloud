@@ -53,6 +53,19 @@ export class Pdf {
     this.op(o.blad, `BT ${kleur(o.kleur ?? "#1c1f23")} rg /${dikte === "vet" ? "V" : "G"} ${maat} Tf ${n2(o.rechts ? x - this.breedte(s, maat, dikte) : x)} ${n2(A4.h - y)} Td <${t.map(([g]) => g.toString(16).padStart(4, "0")).join("")}> Tj ET`);
   }
   vlak(x: number, y: number, b: number, h: number, k: string) { this.op(undefined, `${kleur(k)} rg ${n2(x)} ${n2(A4.h - y - h)} ${n2(b)} ${n2(h)} re f`); }
+  /** Getekende lijnen, zoals een handtekening: per lijn [x, y, x, y, …], vloeiend door de punten. x en y zijn de linkerbovenhoek, `k` de schaal. */
+  lijnen(l: number[][], x: number, y: number, k: number, dik = 1.3, inkt = "#14213d") {
+    const p = (a: number, b: number) => `${n2(x + a * k)} ${n2(A4.h - y - b * k)}`;
+    this.op(undefined, `q ${kleur(inkt)} RG ${n2(dik)} w 1 J 1 j ${l.map((s) => {
+      let uit = `${p(s[0], s[1])} m `, nu = [s[0], s[1]];
+      for (let i = 2; i < s.length; i += 2) {
+        // Een bocht door de punten heen: van midden naar midden, met het punt zelf als trekker.
+        const [a, b] = [s[i], s[i + 1]], eind = i + 2 >= s.length ? [a, b] : [(a + s[i + 2]) / 2, (b + s[i + 3]) / 2], c1 = [nu[0] + (a - nu[0]) * 2 / 3, nu[1] + (b - nu[1]) * 2 / 3], c2 = [eind[0] + (a - eind[0]) * 2 / 3, eind[1] + (b - eind[1]) * 2 / 3];
+        uit += `${p(c1[0], c1[1])} ${p(c2[0], c2[1])} ${p(eind[0], eind[1])} c `; nu = eind;
+      }
+      return s.length < 4 ? `${uit}${p(s[0], s[1])} l S` : `${uit}S`;
+    }).join(" ")} Q`);
+  }
   /** Zwarte blokjes van een QR-code, in één keer getekend zodat er geen naden tussen zitten. */
   blokjes(x: number, y: number, maat: number, n: number, aan: (rij: number, kolom: number) => boolean) {
     const s = maat / n, uit: string[] = [];

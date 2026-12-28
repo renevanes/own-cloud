@@ -8,7 +8,7 @@ import { db } from "./db.js";
 import { requireAuth, uid } from "./auth.js";
 import { linksVan } from "./bestanden/linkslot.js";
 
-export interface Deellink { soort: "bestand" | "album" | "ontvangen" | "boeken" | "offerte" | "uren" | "vragen" | "klant" | "bestellen"; naam: string; tot: number | null; aantal: number; slot: boolean; weg: string }
+export interface Deellink { soort: "bestand" | "album" | "ontvangen" | "boeken" | "offerte" | "uren" | "vragen" | "klant" | "bestellen" | "tekenen"; naam: string; tot: number | null; aantal: number; slot: boolean; weg: string }
 
 export function mijnDeellinks(me: number, nu = Date.now()): Deellink[] {
   type Rij = { id: string; van: number; naam: string; tot: number; aantal: number; slot: number };
@@ -32,6 +32,8 @@ export function mijnDeellinks(me: number, nu = Date.now()): Deellink[] {
       .map((l) => ({ soort: "vragen" as const, naam: l.titel, tot: l.link_tot, aantal: l.aantal, slot: false, weg: `/api/vragenlijsten/${l.id}/link` })),
     ...links("klant", "SELECT p.klant_id AS id, 0 AS van, k.naam, p.expires AS tot, p.opened AS aantal, p.password_hash IS NOT NULL AS slot FROM klant_paginas p JOIN klanten k ON k.id=p.klant_id WHERE p.user_id=? AND p.token_hash IS NOT NULL AND p.expires>? ORDER BY p.expires",
       (r) => `/api/klanten/${r.id}/pagina/link`),
+    ...links("tekenen", "SELECT m.id, s.id AS van, s.titel || ' · ' || m.naam AS naam, m.expires AS tot, m.opened AS aantal, m.password_hash IS NOT NULL AS slot FROM teken_mensen m JOIN teken_stukken s ON s.id=m.stuk_id WHERE m.user_id=? AND m.token_hash IS NOT NULL AND m.expires>? ORDER BY m.expires",
+      (r) => `/api/tekenen/${r.van}/mensen/${r.id}/link`),
   ];
 }
 

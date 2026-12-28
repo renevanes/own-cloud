@@ -1,6 +1,6 @@
 import { icoon } from "/shared/iconen.js";
 
-const SOORT = { bestand: "Bestand of map", album: "Album", ontvangen: "Map om iets in te zetten", boeken: "Boekingspagina", offerte: "Offerte", uren: "Urenbriefje", vragen: "Vragenlijst", klant: "Klantpagina", bestellen: "Bestelformulier" };
+const SOORT = { bestand: "Bestand of map", album: "Album", ontvangen: "Map om iets in te zetten", boeken: "Boekingspagina", offerte: "Offerte", uren: "Urenbriefje", vragen: "Vragenlijst", klant: "Klantpagina", bestellen: "Bestelformulier", tekenen: "Om te ondertekenen" };
 /** Deze gaan alleen uit: dezelfde link kan later weer werken. */
 const ALLEEN_UIT = ["boeken", "bestellen"];
 

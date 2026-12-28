@@ -16,10 +16,10 @@ import { registreerVertrek } from "../vertrek/index.js";
 export const KLANTPAGINA_FEATURE = "klantpagina-v1";
 registreerVertrek({ id: "klantpagina", naam: "Klantpagina's", tabellen: ["klant_paginas", "klant_pagina_dingen", "klant_vragen"] });
 
-export const SOORTEN = ["offerte", "factuur", "uren", "vragen", "afspraak", "bestand"] as const;
+export const SOORTEN = ["offerte", "tekenen", "factuur", "uren", "vragen", "afspraak", "bestand"] as const;
 export type Soort = (typeof SOORTEN)[number];
 /** Wat vanzelf op de pagina kan komen op het moment dat het klaar is. */
-export const VANZELF = ["offerte", "factuur", "uren"] as const;
+export const VANZELF = ["offerte", "tekenen", "factuur", "uren"] as const;
 export type Vanzelf = (typeof VANZELF)[number];
 export const MAX_DINGEN = 2000;
 

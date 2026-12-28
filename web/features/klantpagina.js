@@ -5,10 +5,10 @@ import { zonderToetsenbord } from "./ruimte.js";
 import { dagTekst, dagVan } from "./taken.js";
 
 const DUUR = [[7, "7 dagen"], [30, "30 dagen"], [90, "90 dagen"]];
-const TEKEN = { offerte: "tekst", factuur: "bon", uren: "klok", vragen: "vraag", afspraak: "agenda", bestand: "bestand" };
-const GROEP = { offerte: "Offertes", factuur: "Facturen", uren: "Urenbriefjes", afspraak: "Afspraken", vragen: "Vragenlijsten met een link" };
-const VANZELF = { offerte: "Nieuwe offertes", factuur: "Nieuwe facturen", uren: "Nieuwe urenbriefjes" };
-const STAND = { offerte: { open: "Wacht op antwoord", akkoord: "Akkoord", nee: "Afgewezen", verlopen: "Verlopen" }, uren: { open: "Wacht op antwoord", akkoord: "Goedgekeurd", nee: "Afgewezen", verlopen: "Verlopen" }, factuur: { open: "Nog te betalen", betaald: "Betaald", vervallen: "Vervallen", credit: "Creditfactuur" }, vragen: { open: "Vragenlijst", dicht: "Deze vragenlijst is gesloten" } };
+const TEKEN = { offerte: "tekst", tekenen: "schrijf", factuur: "bon", uren: "klok", vragen: "vraag", afspraak: "agenda", bestand: "bestand" };
+const GROEP = { offerte: "Offertes", tekenen: "Om te ondertekenen", factuur: "Facturen", uren: "Urenbriefjes", afspraak: "Afspraken", vragen: "Vragenlijsten met een link" };
+const VANZELF = { offerte: "Nieuwe offertes", tekenen: "Wat je klaarzet om te ondertekenen", factuur: "Nieuwe facturen", uren: "Nieuwe urenbriefjes" };
+const STAND = { offerte: { open: "Wacht op antwoord", akkoord: "Akkoord", nee: "Afgewezen", verlopen: "Verlopen" }, uren: { open: "Wacht op antwoord", akkoord: "Goedgekeurd", nee: "Afgewezen", verlopen: "Verlopen" }, tekenen: { open: "Nog te ondertekenen", akkoord: "Door je klant ondertekend", klaar: "Door iedereen ondertekend", nee: "Niet ondertekend", verlopen: "De link is verlopen" }, factuur: { open: "Nog te betalen", betaald: "Betaald", vervallen: "Vervallen", credit: "Creditfactuur" }, vragen: { open: "Vragenlijst", dicht: "Deze vragenlijst is gesloten" } };
 const dag = (ms) => dagTekst(dagVan(new Date(ms)));
 
 /** De klantpagina (src/klantpagina), een deel van het dossier van een klant: wat erop staat, de link, en vragen van je klant beantwoorden. */
@@ -91,7 +91,7 @@ export function createKlantpagina({ api, esc, me, st, zeg, leeg, rij, venster, d
       else delen.bijlagen.kiesMap({ titel: "Welke map?", knop: "Deze map", klaar: async (map) => { if (!Number(map)) throw new Error("Open eerst een map"); await dingen([{ soort: "bestand", id: String(map) }], [], klant); zeg("Staat op de klantpagina."); await teken(); } });
     };
   }
-  const NAAR = { offerte: (d) => ga(`offerte/${d.id}`), factuur: (d) => ga(`factuur/${d.id}`), vragen: (d) => { location.hash = `deel/vragenlijsten/${d.id}`; }, bestand: (d) => { if (d.map) location.hash = `bestanden/${d.id}`; else return openers.bestanden({ id: Number(d.id) }); } };
+  const NAAR = { offerte: (d) => ga(`offerte/${d.id}`), factuur: (d) => ga(`factuur/${d.id}`), vragen: (d) => { location.hash = `deel/vragenlijsten/${d.id}`; }, tekenen: (d) => { location.hash = `deel/tekenen/${d.id}`; }, bestand: (d) => { if (d.map) location.hash = `bestanden/${d.id}`; else return openers.bestanden({ id: Number(d.id) }); } };
   function ding(d) {
     venster(`<h3>${naamVan(d)}</h3><p class="muted">${onder(d)}</p>${NAAR[d.soort] ? '<div class="row-actions"><button type="button" class="ghost" data-open>Openen</button></div>' : ""}`, {
       wegTekst: "Van de pagina halen", weg: async () => { await dingen([], [kaal(d)]); return () => zeg("Staat niet meer op de klantpagina.", () => dingen([kaal(d)])); },
