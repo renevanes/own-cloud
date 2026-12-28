@@ -1,0 +1,3 @@
+Back-uptests: je cloud kan nu elk kwartaal zelf oefenen alsof al je servers weg zijn. Hij huurt dan even een lege server, komt daar terug uit alleen een opslagplaats, zet er een reserve naast, laat de eerste uitvallen en meet hoe snel de reserve het overneemt. Daarna gaat alles weer weg
+Je ziet vooraf wat zo'n oefening kost en kiest zelf hoe vaak hij gebeurt en wat hij hooguit mag kosten; standaard is dat 1 euro per keer. Je kunt hem ook nu starten of stoppen
+Je eigen servers en je adres doen niet mee aan een oefening, en er gaat niets naar buiten

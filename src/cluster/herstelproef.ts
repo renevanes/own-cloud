@@ -84,22 +84,8 @@ export async function herstelproef(o: ProefOpdracht, dataDir: string): Promise<P
     const { buildApp } = await import("../server.js");
     const app = await buildApp();
     try {
-      // Als eigenaar elk onderdeel opvragen, en de oudste en nieuwste mail en de nieuwste foto echt openen.
-      const { createToken } = await import("../auth.js");
-      const teruggehaald = (await import("../db.js")).db, nieuwste = (sql: string) => (teruggehaald.prepare(sql).get() as { id: number } | undefined)?.id;
-      const { OWNER_ID: eigenaar } = await import("../users.js");
-      const headers = { authorization: `Bearer ${createToken(undefined, "Hersteltest")}` };
-      const mails = ["DESC", "ASC"].map((volgorde) => nieuwste(`SELECT id FROM messages WHERE user_id = ${eigenaar} ORDER BY id ${volgorde} LIMIT 1`)).filter((id) => id !== undefined);
-      // De nieuwste foto die terug is: in een back-up in het archief staan de grote bestanden er wel, maar zijn ze nu niet te lezen.
-      const foto = (teruggehaald.prepare("SELECT id, path FROM photos WHERE user_id = ? AND deleted_at IS NULL ORDER BY id DESC").all(eigenaar) as { id: number; path: string }[]).find((f) => fs.existsSync(path.join(dataDir, f.path)))?.id;
-      const halfJaar = 180 * 864e5;
-      for (const pad of ["/healthz", "/", "/api/me", "/api/mail/messages?folder=inbox", "/api/calendars", `/api/events?from=${Date.now() - halfJaar}&to=${Date.now() + halfJaar}`, "/api/photos", "/api/contacts", "/api/bestanden", "/api/taken", "/api/notities", "/api/kluis",
-        ...mails.map((id) => `/api/mail/messages/${id}`), ...(foto ? [`/api/photos/${foto}/original`] : [])]) {
-        const a = await app.inject({ url: pad, headers });
-        if (a.statusCode !== 200) throw new Error(`${pad.split("?")[0]} geeft ${a.statusCode}`);
-      }
-      const opslag = await app.inject({ url: "/api/opslag?vers=1", headers });
-      uit.delen = ((opslag.json() as { schijf?: { delen: { id: string; aantal: number }[] } }).schijf?.delen ?? []).map(({ id, aantal }) => ({ id, aantal }));
+      const { openAlles } = await import("./openproef.js");
+      uit.delen = await openAlles(async (url, headers) => { const a = await app.inject({ url, headers }); return { status: a.statusCode, json: () => a.json() }; }, dataDir, "Hersteltest");
     } finally { await app.close(); }
     return { ok: true, stap: "klaar", ...uit };
   } catch (e) {

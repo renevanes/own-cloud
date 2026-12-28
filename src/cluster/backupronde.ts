@@ -12,6 +12,7 @@ import { kijkDeelNa } from "./backupheel.js";
 import { lopendeTest } from "./backuptest.js";
 import { isNotLeader } from "./fence.js";
 import { createJob } from "./jobs.js";
+import { beginOefening, volgendeKeer } from "./oefening/regie.js";
 import type { ClusterService } from "./service.js";
 
 export type LichtDoel = "compleet" | "heel";
@@ -35,7 +36,9 @@ export function backupRonde(svc: ClusterService, nu = Date.now()) {
   if (!svc.db || bezig.has(svc) || svc.getSetting("cluster_mode") === "sleeping" || !svc.stores.length || lopendeTest(svc.db) || update(svc)) return;
   for (const doel of ["compleet", "heel"] as const) if (volgende(svc, doel) <= nu) return void doe(svc, doel, true);
   const b = beurt(svc);
-  if (b && b.at <= nu) createJob(svc, "drill", { stores: [b.store] });
+  if (b && b.at <= nu) return void createJob(svc, "drill", { stores: [b.store] });
+  const o = volgendeKeer(svc);
+  if (o !== null && o <= nu) void beginOefening(svc, true).catch((e) => { if (!isNotLeader(e)) console.error("oefening:", (e as Error).message); });
 }
 
 /** De knop "Nu testen". Geeft terug of er iets begon; loopt er al een lichte test, dan niet. */

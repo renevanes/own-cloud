@@ -1,5 +1,6 @@
 import fs from "node:fs";
 import { deriveKey, parseKey } from "./crypto.js";
+import type { Oefening } from "./oefening/soort.js";
 import type { StoreConfig } from "./stores.js";
 
 export interface Member {
@@ -93,6 +94,8 @@ export interface ClusterConfig {
    * Wordt bij het opstarten als leider toegepast en daarna weggehaald.
    */
   adminOverride?: { settings: Record<string, string> };
+  /** Alleen op een tijdelijke server: dit is niet je cloud maar een oefening (oefening/soort.ts). */
+  oefening?: Oefening;
   /** Extra omgevingsvariabelen voor de app (MAIL_DOMAINS, MAIL_FROM, SMTP_RELAY, …). */
   appEnv: Record<string, string>;
   policy: Policy;

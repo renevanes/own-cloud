@@ -1,0 +1,18 @@
+{
+ "de oefening duurde langer dan {0} uur": "the exercise took longer than {0} hours",
+ "De oefening zonder je servers is gelukt: alles kwam terug uit {0}, en de reserve nam het na {1} seconden over": "The exercise without your servers passed: everything was restored from {0}, and the standby took over after {1} seconds",
+ "het bestellen van een server werd onderbroken": "ordering a server was interrupted",
+ "De aanbieder in {0} is losgekoppeld terwijl er een oefening liep. Kijk daar of er nog een tijdelijke server staat, want dan kost hij geld": "The provider in {0} was disconnected while an exercise was running. Check there whether a temporary server is still running, because then it costs money",
+ "de laatste wijzigingen ontbraken in deze back-up": "the latest changes were missing from this backup",
+ "de opslagplaats is intussen losgekoppeld": "the storage location was disconnected in the meantime",
+ "De oefening is gestopt. De tijdelijke servers gaan weg": "The exercise was stopped. The temporary servers are being removed",
+ "de reserve miste {0} bevestigde wijzigingen": "the standby was missing {0} confirmed changes",
+ "de tijdelijke server kwam niet op gang": "the temporary server did not get going",
+ "de reserve nam het niet over": "the standby did not take over",
+ "De oefening zonder je servers mislukte: {0}": "The exercise without your servers failed: {0}",
+ "de tijdelijke server liet niets meer horen": "the temporary server went silent",
+ "de aanbieder maakte geen server: {0}": "the provider did not create a server: {0}",
+ "De tijdelijke servers van de oefening zijn weg": "The temporary servers of the exercise are gone",
+ "Een tijdelijke server van de oefening in {0} is nog niet weg. Je cloud blijft het proberen. Kijk bij je aanbieder of hij er nog staat, want dan kost hij geld": "A temporary server of the exercise in {0} is not gone yet. Your cloud keeps trying. Check with your provider whether it is still there, because then it costs money",
+ "De oefening begint: je cloud komt terug op een tijdelijke server in {0}, uit alleen {1}": "The exercise starts: your cloud is being restored on a temporary server in {0}, from {1} alone"
+}
