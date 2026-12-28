@@ -1,0 +1,59 @@
+/**
+ * Hoe het nu staat op de schermen waar een ander scherm naar verwijst ("Hangt samen met", web/shared/verband.js): je profiel, hoeveel servers er zijn, of je
+ * tweede stap aanstaat. Kort, want het staat rechts in een regel. Niet elk scherm heeft zo'n waarde; dan staat er alleen waarom ze samenhangen.
+ * Een waarde erbij: een regel in `nuVan`. Wat van de cloud zelf is, ziet alleen de eigenaar.
+ */
+import type { FastifyInstance } from "fastify";
+import { requireAuth, uid } from "./auth.js";
+import { beleidVan } from "./beleid/index.js";
+import { PROFIELEN } from "./cluster/afweging.js";
+import { voorkeur } from "./cluster/profiel.js";
+import { runtime } from "./cluster/runtime.js";
+import { clusterService } from "./cluster/routes.js";
+import { laatstGelukt } from "./cluster/testuitslag.js";
+import { db } from "./db.js";
+import { gast } from "./groepen/index.js";
+import { keuzesNu } from "./inrichten/index.js";
+import { heeftTweedeStap } from "./security/eisen.js";
+import { countUsers, OWNER_ID } from "./users.js";
+import { plekkenVan } from "./zekerheid/routes.js";
+import { thuisStand } from "./zekerheid/thuiskopie.js";
+
+const DAG = 864e5;
+const tel = (sql: string) => db.prepare(sql).pluck().get() as number;
+
+function plekken(svc: NonNullable<ReturnType<typeof clusterService>>) {
+  const p = plekkenVan(svc), servers = p.filter((x) => x.soort !== "kopie").length, kopieen = p.length - servers;
+  const s = servers === 1 ? "1 server" : `${servers} servers`;
+  const alles = !kopieen ? s : servers === 1 ? (kopieen === 1 ? "1 server, 1 back-up" : `1 server, ${kopieen} back-ups`) : kopieen === 1 ? `${servers} servers, 1 back-up` : `${servers} servers, ${kopieen} back-ups`;
+  return { servers: s, alles, clouds: new Set(p.map((x) => x.cloud).filter(Boolean)).size };
+}
+function getest(op: number | null, nu = Date.now()) {
+  const dagen = op === null ? null : Math.floor((nu - op) / DAG);
+  return dagen === null ? "Nog niet gelukt" : dagen < 1 ? "Gelukt, vandaag nog" : dagen === 1 ? "Gelukt, gisteren" : `Gelukt, ${dagen} dagen geleden`;
+}
+
+export function nuVan(me: number): Record<string, string> {
+  const uit: Record<string, string> = { beveiliging: heeftTweedeStap(me) ? "Tweede stap aan" : "Tweede stap uit" };
+  // Wat ook bij Werkomgeving staat komt daarvandaan, dan zeggen ze altijd hetzelfde.
+  for (const k of keuzesNu(me)) if (["thema", "gebruik"].includes(k.id) && k.nu) uit[k.id] = k.nu;
+  if (me !== OWNER_ID) return uit;
+  const regels = Object.keys(beleidVan("cloud")).length, mensen = countUsers(), gasten = tel("SELECT COUNT(*) FROM gasten"), svc = clusterService();
+  uit.afspraken = regels === 0 ? "Nog geen regels" : regels === 1 ? "1 regel" : `${regels} regels`;
+  uit.gebruikers = mensen === 1 ? "Alleen jij" : `${mensen} mensen`;
+  if (gasten) uit.gasten = gasten === 1 ? "1 gast" : `${gasten} gasten`;
+  if (!svc?.db || !runtime.enabled) return uit;
+  const v = voorkeur(svc);
+  uit.profiel = Object.values(svc.cfg.providers).some((x) => x.api) ? "Via je aanbieder" : PROFIELEN.find((x) => x.id === v?.profiel)?.naam ?? "Nog niet gekozen";
+  const p = plekken(svc), thuis = thuisStand();
+  uit.zekerheid = p.alles; uit.nodes = p.servers; uit.thuiskopie = thuis.aan && !thuis.verlopen ? "Staat aan" : "Staat uit"; uit.backuptests = getest(laatstGelukt(svc.db));
+  if (p.clouds) uit.clouds = p.clouds === 1 ? "1 in gebruik" : `${p.clouds} in gebruik`;
+  return uit;
+}
+
+export function verbandRoutes(app: FastifyInstance) {
+  app.get("/api/verband", { preHandler: requireAuth }, async (req, reply) => {
+    if (gast(uid(req))) return reply.code(403).send({ error: "Dit is voor de mensen van deze cloud" });
+    return { schermen: Object.entries(nuVan(uid(req))).map(([sec, nu]) => ({ sec, nu })) };
+  });
+}

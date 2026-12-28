@@ -3,7 +3,7 @@ import { alsWeg, neemtOver } from "/shared/serverindeling.js";
 import { CITIES } from "/shared/europe.js";
 import { AANBIEDERS, inEu, klasse, KLASSEN, koppelSoev, merkKnop, SOEV_CSS, venster, vlag, zetZelf, zwakste } from "/shared/soevereiniteit.js";
 import { cloudKaart, opKaart } from "./cloudkaart.js";
-import { mistNaam, rolBadge, rolBeeld, ROLLEN, rolNaam, tekening, TEKENING_CSS } from "./cloudtekening.js";
+import { mistNaam, plaatsVan as plek, rolBadge, rolBeeld, ROLLEN, rolNaam, tekening, TEKENING_CSS, waarStaat as waar } from "./cloudtekening.js";
 import { foldSections } from "./fold.js";
 
 const ROL = {
@@ -42,6 +42,7 @@ const CSS = `[data-sec="zekerheid"] p a { color: var(--accent); } .zk-samen { ma
 .zk-link { padding: 0; border: 0; background: none; color: var(--accent); font: inherit; text-decoration: underline; cursor: pointer; }
 .zk-rechts { display: flex; flex-direction: column; align-items: flex-end; gap: 4px; }
 .zk-nu { margin: 0 0 10px; padding: 10px 12px; border-radius: 12px; background: var(--accent-soft); }
+.zk-profiel { margin: 0 0 10px; border: 1px solid var(--line); border-radius: var(--hoek-vak, 16px); }
 .zk-nu b, .zk-nu small { display: block; } .zk-nu small { color: var(--muted); font-size: 13px; } .zk-nu.let { background: var(--warn-soft); }
 @media (max-width: 900px) { .zk-stand { padding-right: 62px; } } .sv-dlg .zk-verder a { color: var(--accent); }
 .zk-keuze { display: flex; gap: 2px; margin: 10px 0; padding: 4px; border-radius: 12px; background: var(--sunk); } .zk-keuze button { flex: 1; min-width: 0; padding: 6px; border-radius: 9px; color: var(--muted); }
@@ -64,9 +65,6 @@ export function createZekerheid({ api, esc, section, me, houdBij }) {
 
   /** Welke weergave je het laatst koos, op dit apparaat. */
   let gekozen = WEERGAVEN.some(([w]) => w === localStorage.getItem(KEUZE)) ? localStorage.getItem(KEUZE) : "tekening", nu = null, gehaald = 0;
-  const plek = (p) => p.stad ?? (p.land ? land(p.land) : p.naam);
-  /** Voor onder de tekening: plaats en bedrijf. */
-  const waar = (p) => [plek(p), (p.cloud || p.stad || p.land) && p.naam !== plek(p) ? p.naam : ""];
 
   function kies(w, opslaan = true) {
     if (!root.querySelector(`#zk-${w}`)) return;
@@ -158,6 +156,7 @@ export function createZekerheid({ api, esc, section, me, houdBij }) {
       <div id="zk-tekening" role="tabpanel" aria-labelledby="zk-knop-tekening"><div class="ct-toneel">${tekening(z.plekken, { waar, esc })}</div></div>
       <div id="zk-kaart" role="tabpanel" aria-labelledby="zk-knop-kaart" hidden>${kaart ? `<div data-kaart></div>` : `<p>Van geen enkele plek weten we waar hij op de kaart ligt.</p>`}${kaart && buiten.length ? `<p class="muted">Niet op de kaart: ${esc(buiten.join(", "))}.</p>` : ""}</div>
       <p class="zk-nu zk-stand${stuk.length ? " let" : ""}">${weg || wissel || `<b>Alles werkt</b><small>${aantal.length > 1 ? `Al je gegevens op ${aantal[0]} en in ${aantal[1]}.` : `Al je gegevens op ${aantal[0]}.`}</small>`}</p>
+      ${me()?.owner ? `<a class="meer-row zk-profiel" href="#instellingen/profiel"><span class="tegel">${icoon("weergave")}</span><span class="grow">Profiel<small>Hoe je cloud het liefst draait</small></span>${icoon("rechts", "chev")}</a>` : ""}
       <div id="zk-lijst" role="tabpanel" aria-labelledby="zk-knop-lijst" hidden>
       <p class="zk-samen">${n === 1 ? "Al je gegevens staan op één plek. Er is nog geen tweede kopie." : `Al je gegevens staan op ${n} plekken, in ${landenData.length === 1 ? "1 land" : `${landenData.length} landen`}, bij ${clouds.length === 1 ? "1 cloudbedrijf" : `${clouds.length} cloudbedrijven`}.`}${thuis ? " En er is een kopie thuis." : ""}</p>
       ${wissel ? `<p class="zk-nu">${wissel}</p>` : ""}
@@ -188,6 +187,18 @@ export function createZekerheid({ api, esc, section, me, houdBij }) {
     foldSections(root.querySelector("#zk-lijst"), fold); kies(gekozen, false);
     if (kaart) cloudKaart(root.querySelector("[data-kaart]"), z.plekken, { api, waar, esc, land, stand: standen.kaart, groot: openGroot });
     if (groot.open) vulGroot();
+    if (me()?.owner) void toonProfiel();
+  }
+
+  /** Welk profiel je koos en of je cloud daar al naar staat: dat bepaalt wat je hierboven ziet. De tekening van straks staat bij Profiel zelf. */
+  async function toonProfiel() {
+    const p = await api("/api/cluster/profiel").catch(() => null), a = root.querySelector(".zk-profiel"); if (!a || !p) return;
+    if (!p.enabled && !p.beheerd) return a.remove();
+    const gekozen = p.profielen?.find((x) => x.id === p.voorkeur?.profiel)?.naam, iets = p.plan && [p.plan.erbij, p.plan.weg, p.plan.los, p.plan.weer].some((l) => l.length), dan = p.straks?.blijft;
+    const zin = p.beheerd ? "Je aanbieder regelt waar je cloud draait." : !gekozen ? "Nog niet gekozen. Zeg wat je belangrijk vindt, dan geeft je cloud advies."
+      : ["bij", "kijk", "weg", "los"].includes(p.werk?.fase) ? "Je cloud is aan het verhuizen naar dit profiel." : !p.plan ? "Er past nu geen server bij. Bekijk je keuzes."
+        : !iets ? "Alles staat zoals dit profiel het wil." : dan && dan !== nu.blijft ? `Met het advies gaat "Blijft het werken?" van ${OORDEEL[nu.blijft][0]} naar ${OORDEEL[dan][0]}.` : "Er ligt een advies klaar. Bekijk wat er verandert.";
+    a.querySelector(".grow").innerHTML = `${gekozen ? `Profiel: ${esc(gekozen)}` : "Profiel"}<small>${esc(zin)}</small>`;
   }
 
   let laatst = "";

@@ -36,8 +36,14 @@ export function verdeel(plekken) {
   return { boven: servers.length === 1 ? [...top, { mist: "reserve" }] : top, getuige: getuigen.find((g) => !g.werkt) ?? getuigen[0] ?? (servers.length === 2 ? { mist: "getuige" } : null), getuigen: getuigen.length, onder };
 }
 
-/** De hele tekening. `waar(p)` geeft [plaats, bedrijf] als gewone tekst; `esc` maakt die veilig. */
-export function tekening(plekken, { waar, esc }) {
+const land = (cc) => new Intl.DisplayNames("nl-NL", { type: "region" }).of(cc);
+/** De plaats van een plek, en [plaats, bedrijf] voor onder de tekening. */
+export const plaatsVan = (p) => p.stad ?? (p.land ? land(p.land) : p.naam);
+export const waarStaat = (p) => [plaatsVan(p), (p.cloud || p.stad || p.land) && p.naam !== plaatsVan(p) ? p.naam : ""];
+
+/** De hele tekening. `waar(p)` geeft [plaats, bedrijf] als gewone tekst; `esc` maakt die veilig. `vast`: alleen om te bekijken, je kunt niets aantikken; een schermlezer hoort dan in één keer wat erop staat. */
+export function tekening(plekken, { waar, esc, vast = false }) {
+  const knop = vast ? "" : 'role="button" tabindex="0" ';
   const v = verdeel(plekken), kolommen = (n) => (n === 1 ? [179] : n === 2 ? [84, 274] : [62, 179, 296]);
   const xb = kolommen(v.boven.length), xo = kolommen(v.onder.length), Y = 190, O = 368, midden = v.boven.length === 2, G = v.getuige && (midden ? [179, 154] : [300, 42]);
   const leeft = (p) => p.nr !== undefined && p.werkt, hoofd = v.boven.findIndex((p) => p.soort === "hoofd");
@@ -59,12 +65,13 @@ export function tekening(plekken, { waar, esc }) {
     const [kop, onderschrift] = p.mist === "getuige" ? ["Nog geen", ["scheidsrechter"]] : [titel, plek]; // de hele naam past niet tussen de servers
     const teken = p.mist ? "" : !p.werkt ? kruis : soort === "hoofd" ? kroon : "", [hx, hy] = HOEK[soort];
     const zeg = [p.mist ? "" : ROL[soort], ...plek, p.mist ? MIST[p.mist] : p.werkt ? "" : titel].filter(Boolean).join(", ");
-    return `<g role="button" tabindex="0" class="ct-ding${p.mist || p.werkt ? "" : " ct-stuk"}" ${p.mist ? `data-mist="${p.mist}"` : `data-plek="${p.nr}"`} aria-label="${esc(zeg)}"><rect x="${x - breed / 2}" y="${y - 50 * s}" width="${breed}" height="${onder - y + 50 * s + 24}" rx="12" class="ct-raak"/>
+    return `<g ${knop}class="ct-ding${p.mist || p.werkt ? "" : " ct-stuk"}" ${p.mist ? `data-mist="${p.mist}"` : `data-plek="${p.nr}"`} aria-label="${esc(zeg)}"><rect x="${x - breed / 2}" y="${y - 50 * s}" width="${breed}" height="${onder - y + 50 * s + 24}" rx="12" class="ct-raak"/>
       <g transform="translate(${x} ${y}) scale(${s})"><g class="ct-beeld">${p.mist ? leeg[p.mist] : VORM[soort]}</g>${teken ? `<g transform="translate(${hx} ${hy})">${teken}</g>` : ""}</g>${bij(x, onder, kop, onderschrift, breed)}</g>`;
   };
   const smalB = v.boven.length > 2, smalO = v.onder.length > 2, stand = (n, breed) => (n > 2 ? breed : 164);
-  const meer = (o, x) => { const n = o.meer.length, stuk = o.meer.some((p) => !p.werkt); return `<g role="button" tabindex="0" class="ct-ding" data-meer="${o.meer.map((p) => p.nr).join()}" aria-label="${n === 1 ? "Nog één back-up" : `Nog ${n} back-ups`}"><circle cx="${x}" cy="${O}" r="25" class="ct-knop${stuk ? " ct-mis" : ""}"/><text x="${x}" y="${O + 6}" class="ct-plus">+${n}</text></g>`; };
-  return `<svg class="ct" viewBox="0 0 ${B} ${H}" role="group" aria-label="Tekening van je cloud">${lijnen}
+  const meer = (o, x) => { const n = o.meer.length, stuk = o.meer.some((p) => !p.werkt); return `<g ${knop}class="ct-ding" data-meer="${o.meer.map((p) => p.nr).join()}" aria-label="${n === 1 ? "Nog één back-up" : `Nog ${n} back-ups`}"><circle cx="${x}" cy="${O}" r="25" class="ct-knop${stuk ? " ct-mis" : ""}"/><text x="${x}" y="${O + 6}" class="ct-plus">+${n}</text></g>`; };
+  const alles = plekken.map((p) => [ROL[p.soort], ...(p.soort === "thuis" ? [] : waar(p))].filter(Boolean).join(", ")).join("; ");
+  return `<svg class="ct${vast ? " ct-vast" : ""}" viewBox="0 0 ${B} ${H}" ${vast ? `role="img" aria-label="${esc(alles)}"` : `role="group" aria-label="Tekening van je cloud"`}>${lijnen}
     <g transform="translate(179 52) scale(.7)">${telefoon}</g><text x="212" y="48" class="ct-naam ct-links">Jij</text>
     ${v.boven.map((p, i) => ding(p, xb[i], Y, Y + 64, stand(v.boven.length, 114), smalB)).join("")}
     ${G ? ding(v.getuige, G[0], G[1], G[1] + 38, midden ? 114 : 110, false, v.getuigen > 1 ? `${v.getuigen} scheidsrechters` : null) : ""}
@@ -97,7 +104,7 @@ ${Object.entries(KLEUR).map(([r, [vlak, inkt]]) => `.ct-badge.ct-r-${r} { backgr
 .ck .kaart-bron, [data-sec="zekerheid"] .ck .kaart-bron a { color: #f4fbf8; } .ck .kaart-zoom { right: 8px; bottom: 8px; gap: 6px; } .ck .kaart-zoom button { width: 40px; height: 40px; min-height: 0; padding: 0; display: grid; place-items: center; background: #f4fbf8; color: var(--tek, #0a4a37); } .ck .kaart-zoom [hidden] { display: none; }
 .ck-om { flex: 1; min-height: 0; display: flex; } .ck-om .ck { flex: 1; } .kaart-dlg .ck { height: auto; max-height: none; margin: 0; border-radius: 0; }
 @media (max-width: 900px) { [data-sec="zekerheid"] .ck { margin-inline: -8px; } }
-.ct-ding { cursor: pointer; } .ct-ding:focus { outline: none; } .ct-ding:focus-visible > :is(.ct-raak, .ct-knop, .ct-label) { stroke: #ffd45e; stroke-width: 3; }
+.ct-ding { cursor: pointer; } .ct-vast .ct-ding { cursor: default; } .ct-ding:focus { outline: none; } .ct-ding:focus-visible > :is(.ct-raak, .ct-knop, .ct-label) { stroke: #ffd45e; stroke-width: 3; }
 .ct-stuk .ct-beeld { opacity: .4; } .ct-stuk .ct-naam { fill: #ffb3a6; } .ct-stuk .ct-label { fill: #ffe3dd; }
 @media (prefers-reduced-motion: no-preference) { .ct-nu { animation: ct-loop 1.2s linear infinite; } @keyframes ct-loop { to { stroke-dashoffset: -10; } } }
 `;

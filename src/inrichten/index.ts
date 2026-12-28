@@ -80,6 +80,8 @@ function stappen(me: number): Stap[] {
   for (const g of groepenVan(me).filter((x) => beheertGroep(x.id, me)).slice(0, 5)) erbij({ id: `groep-${g.id}`, waar: "groep", titel: "Regels van je groep", groep: g.naam, uitleg: "Wat er voor iedereen in deze groep geldt.", icoon: "personen", naar: "groepen" });
   return uit;
 }
+/** Dezelfde keuzes voor een ander scherm dat laat zien hoe het nu staat (src/verband.ts). */
+export const keuzesNu = (userId: number): Pick<Stap, "id" | "nu">[] => stappen(userId);
 export const nogOpen = (userId: number) => stappen(userId).filter((s) => s.stand === "open").length;
 
 export function inrichtenRoutes(app: FastifyInstance) {

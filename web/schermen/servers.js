@@ -23,7 +23,8 @@ function foldNodes() {
   part("Stand en kosten", $("#clusterSummary"));
   part("Acties", $(".nodes-head .row-actions"));
   $$(".nodes-cols > section").forEach((s) => box.append(...s.childNodes));
-  tab.replaceChildren(...tab.querySelectorAll(":scope > #menuPad"), box); // het pad erboven blijft staan (features/terug.js)
+  // Het pad erboven (features/terug.js) en wat ermee samenhangt eronder (features/verband.js) blijven staan.
+  tab.replaceChildren(...tab.querySelectorAll(":scope > #menuPad"), box, ...tab.querySelectorAll(":scope > .verband"));
   foldSections(box, { open: "Servers" });
 }
 

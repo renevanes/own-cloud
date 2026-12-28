@@ -3,6 +3,7 @@ import { foldSections } from "./fold.js";
 import { kopieer } from "/shared/persoonlijk.js";
 import { melding } from "./melding.js";
 import { createEisen } from "./aanbiedereisen.js";
+import { tekening, waarStaat } from "./cloudtekening.js";
 import { createAanbieders } from "./profielaanbieders.js";
 import { adresHtml } from "./profieladres.js";
 import { createSchuiven, eur } from "./profielschuiven.js";
@@ -33,6 +34,9 @@ export function createProfiel({ api, esc, section, me, houdBij }) {
       <p>${plan.waarom.map(esc).join(" ")}</p>${plan.letOp.map((t) => `<p class="note">${esc(t)}</p>`).join("")}`
     : `<p class="note">Met deze keuzes past er geen enkele server. Verhoog je grens, of kies ruimer.</p>`);
 
+  /** Waar alles staat als je dit advies doorvoert, op dezelfde tekening als bij Waar alles staat. Een server van een vorige versie stuurt dit nog niet mee. */
+  const straks = (s) => (s?.plekken.length ? `<details class="pf-straks"><summary>${icoon("kaart")}Zo staat alles straks</summary><div class="ct-toneel">${tekening(s.plekken, { waar: waarStaat, esc, vast: true })}</div><p class="muted">Hoe het nu is, zie je bij <a href="#instellingen/zekerheid">Waar alles staat</a>.</p></details>` : "");
+
   const FASE = { bij: "De nieuwe servers worden gemaakt.", kijk: "De servers die blijven staan klaar. Je cloud controleert of alles over is.", weg: "De oude servers worden weggehaald.", los: "Je cloud gaat minder back-ups gebruiken." };
   function advies() {
     const w = p.werk;
@@ -42,7 +46,7 @@ export function createProfiel({ api, esc, section, me, houdBij }) {
       return `<p><b>${FASE[w.fase]}</b></p>${w.wacht ? `<p class="muted">${esc(w.wacht)}</p>` : ""}${adresHtml(p.adres, { esc, moment })}<p class="muted">Je cloud blijft gewoon werken. Je krijgt een melding als het klaar is.</p>${stop}`;
     }
     const iets = ietsTeDoen(p.plan);
-    return `${w?.fase === "mislukt" ? `<p class="note">${esc(w.fout)}</p>` : ""}${adresHtml(p.adres, { esc, moment })}${planHtml(p.plan)}
+    return `${w?.fase === "mislukt" ? `<p class="note">${esc(w.fout)}</p>` : ""}${adresHtml(p.adres, { esc, moment })}${planHtml(p.plan)}${iets ? straks(p.straks) : ""}
       ${p.losgekoppeld.map((x) => `<p class="note">De back-up ${esc(x.naam)} bij ${esc(x.bedrijf)} wordt niet meer gebruikt, maar kost nog geld. Gooi hem daar weg als je zeker weet dat je hem niet meer nodig hebt. Is hij beveiligd tegen wissen, dan kan dat pas na 30 dagen.${x.url ? ` <a href="${esc(x.url)}" target="_blank" rel="noopener">Naar ${esc(x.bedrijf)}</a>` : ""}</p>`).join("")}
       ${p.vooraf ? `<p class="note">Je cloud doet dit vanzelf na ${esc(moment(p.vooraf))}.</p>` : ""}
       <div class="row wrap">${iets ? `<button type="button" class="primary" data-doen>Nu doorvoeren</button>` : ""}${p.vooraf ? `<button type="button" class="ghost" data-tegen>Tegenhouden</button>` : ""}${p.terug ? `<button type="button" class="ghost" data-terug>${icoon("terugdraai")}Laatste aanpassing terugdraaien</button>` : ""}</div>`;
@@ -127,7 +131,9 @@ export function createProfiel({ api, esc, section, me, houdBij }) {
 
   function venster(html) {
     const d = document.createElement("dialog"); d.className = "dlg files-dlg clouds-dlg"; document.body.append(d); d.onclose = () => d.remove();
-    d.innerHTML = html; d.querySelector("[data-dicht]").onclick = () => d.close(); d.showModal(); return d;
+    d.innerHTML = html; d.querySelector("[data-dicht]").onclick = () => d.close(); d.showModal();
+    d.addEventListener("click", (e) => { if (e.target.closest('a[href^="#"]')) d.close(); }); // naar een ander scherm: dan is dit venster klaar
+    return d;
   }
 
   /** Eerst zien wat een profiel zou veranderen, dan pas kiezen. Kiezen zelf verandert nog niets aan je servers; oude bestanden volgen wel meteen. */
@@ -139,8 +145,8 @@ export function createProfiel({ api, esc, section, me, houdBij }) {
     d.querySelector("[data-schuif]").onclick = () => { d.close(); bijstellen(keuze); };
     kies.onclick = async () => { kies.disabled = true; try { await bewaar(keuze, p.voorkeur?.zelf ? "Profiel gekozen. Wat je cloud vanzelf gaat doen, hoor je een dag van tevoren." : "Profiel gekozen. Je servers en back-ups veranderen pas als je het advies doorvoert."); d.close(); } catch (e) { err.textContent = e.message; kies.disabled = false; } };
     try {
-      const { plan, gevolgen: wat } = await api(`${pad}/voorbeeld`, { method: "POST", body: keuze });
-      d.querySelector("[data-plan]").innerHTML = `${plan ? `<p><b>Ongeveer ${eur(plan.bedrag)} per maand</b>, nu ${eur(plan.nu)}</p>${plan.los.length || !p.adresVanzelf && plan.weg.some((s) => s.kind === "data") ? plan.letOp.map((t) => `<p class="note">${esc(t)}</p>`).join("") : ""}${gevolgen(wat)}<p class="muted">Oude bestanden en het testen van de back-up gaan meteen in. Je servers en je aantal back-ups veranderen pas als je het advies doorvoert.</p>` : ""}${plan ? `<details><summary>Welke servers</summary>${planHtml(plan)}</details>` : planHtml(plan)}`;
+      const { plan, gevolgen: wat, straks: dan } = await api(`${pad}/voorbeeld`, { method: "POST", body: keuze });
+      d.querySelector("[data-plan]").innerHTML = `${plan ? `<p><b>Ongeveer ${eur(plan.bedrag)} per maand</b>, nu ${eur(plan.nu)}</p>${plan.los.length || !p.adresVanzelf && plan.weg.some((s) => s.kind === "data") ? plan.letOp.map((t) => `<p class="note">${esc(t)}</p>`).join("") : ""}${gevolgen(wat)}<p class="muted">Oude bestanden en het testen van de back-up gaan meteen in. Je servers en je aantal back-ups veranderen pas als je het advies doorvoert.</p>` : ""}${straks(dan)}${plan ? `<details><summary>Welke servers</summary>${planHtml(plan)}</details>` : planHtml(plan)}`;
     } catch (e) { d.querySelector("[data-plan]").innerHTML = ""; err.textContent = e.message; }
   }
 

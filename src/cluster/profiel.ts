@@ -49,6 +49,7 @@ import { CRITERIUM } from "./toets/criteria.js";
 import { ooitZwakker } from "./toets/log.js";
 import { klasseVoor, toetsKeuze, uitkomsten } from "./toets/score.js";
 import { fetchNodeInfo, maat, nodeInfos, type Maat } from "./updates.js";
+import { plekkenStraks } from "../zekerheid/straks.js";
 
 registreerSoort({ id: "cloud.plaats", onderdeel: "cloud", naam: "Advies over waar je cloud draait", uitleg: "Er is een betere plek voor je servers, of je cloud gaat verhuizen of is verhuisd.", eigenaar: true,
   doen: (m) => (m.sleutel?.startsWith("plaats:advies") ? ["Bekijk het voorstel bij Profiel. Daar staat wat er verandert en wat het kost.", "Voer het door, of laat het zoals het is. Er verandert niets zonder jou."]
@@ -297,6 +298,8 @@ const aantalKopieen = (svc: ClusterService, p: Plan) => svc.cfg.stores.length - 
 
 /** Losgekoppelde back-ups die niet intussen weer gekoppeld zijn. */
 const losNu = (svc: ClusterService) => (lees<Los[]>(svc, "plaats_los") ?? []).filter((x) => !svc.cfg.stores.some((s) => s.name === x.store.name));
+/** Waar alles staat als dit plan is doorgevoerd, voor de tekening. */
+const straks = (svc: ClusterService, plan: Plan | null, thuis: boolean) => plan && plekkenStraks(svc, plan, losNu(svc).map((x) => x.store), thuis);
 
 /**
  * Losgekoppelde back-ups weer gebruiken; je cloud vult zelf aan wat ze intussen misten. Geeft er een geen antwoord, dan laat het advies hem
@@ -586,7 +589,7 @@ export function profielRoutes(app: FastifyInstance, kern: () => ClusterService |
     return {
       enabled: true, voorkeur: v, treden: TREDEN, wegingen: WEGINGEN, criteria: KIESBAAR.map((id) => ({ id, naam: CRITERIUM[id].naam, waarom: CRITERIUM[id].waarom })), eisen: v ? eisenVan(v) : null, max: v ? v.max : totaalBudget(),
       profielen: PROFIELEN.map((p) => { const x = weegAlles(svc, ingevuld(svc, p), b); return { id: p.id, naam: p.naam, uitleg: p.uitleg, aanrader: !!p.aanrader, v: p.v, eisen: standaardEisen(p.id, p.v.eigendom), bedrag: x?.bedrag ?? null, gehaald: !!x?.gehaald, kort: x ? inHetKort(x.servers, aantalKopieen(svc, x)) : null }; }),
-      plan: plan && { ...plan, wat: kenmerk(plan) }, gevolgen: v && plan ? gevolgen(v, plan.servers, regels(svc, v, plan, thuis), { servers: b.staat, regels: regels(svc, null, undefined, thuis) }) : null,
+      plan: plan && { ...plan, wat: kenmerk(plan) }, straks: straks(svc, plan, thuis), gevolgen: v && plan ? gevolgen(v, plan.servers, regels(svc, v, plan, thuis), { servers: b.staat, regels: regels(svc, null, undefined, thuis) }) : null,
       vooraf: vooraf && plan && vooraf.wat === kenmerk(plan) ? vooraf.op : null,
       werk: w && { fase: w.fase, sinds: w.sinds, begonnen: w.begonnen, vanzelf: w.vanzelf, fout: w.fout ?? null, wacht: w.fase === "kijk" ? await wachtOp(svc, w) : w.fase === "los" ? wachtOpLos(svc, w) : null },
       terug: !!w && w.fase === "klaar" && Date.now() - w.sinds < TERUG_DAGEN * DAG && w.vorige.length > 0,
@@ -601,7 +604,7 @@ export function profielRoutes(app: FastifyInstance, kern: () => ClusterService |
     const svc = nodig(), { aanbieders: mag, ...keuze } = req.body;
     const v = schoon({ ...keuze, kopie: req.body.kopie ?? 2, opslag: req.body.opslag ?? 0, kracht: req.body.kracht ?? 0, ruimte: req.body.ruimte ?? 0, kleiner: req.body.kleiner ?? 0 }), b = await beeld(svc, TOON, mag), plan = await maakPlan(svc, v, b);
     const thuis = await kopieThuis();
-    return { plan, kort: plan && inHetKort(plan.servers, aantalKopieen(svc, plan)), gevolgen: plan && gevolgen(v, plan.servers, regels(svc, v, plan, thuis), { servers: b.staat, regels: regels(svc, null, undefined, thuis) }) };
+    return { plan, straks: straks(svc, plan, thuis), kort: plan && inHetKort(plan.servers, aantalKopieen(svc, plan)), gevolgen: plan && gevolgen(v, plan.servers, regels(svc, v, plan, thuis), { servers: b.staat, regels: regels(svc, null, undefined, thuis) }) };
   });
 
   app.put<{ Body: Voorkeur }>(pad, { schema: { body: KEUZE } }, async (req) => {

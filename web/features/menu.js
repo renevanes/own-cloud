@@ -161,6 +161,12 @@ function maak({ esc, me, section, gezond, logUit, klapTelefoon }, delen) {
     mag: (sec) => !plekken.has(sec) || !!voorMij(sec),
     /** De hele weg erheen, van buiten naar binnen: ["instellingen", "instellingen/mijncloud", "instellingen/mensen"]. */
     weg(sec) { const uit = [boven(sec)]; while (uit[0].includes("/")) uit.unshift(boven(uit[0].split("/")[1])); return uit; },
+    /** Een ander scherm om naar te verwijzen (verband.js), zoals het bij jou in het menu heet. null: daar kun jij nu niet bij. Een blok zonder eigen naam heet naar zijn lijst. */
+    doel(sec) {
+      if (sec === "meer") return { naam: "Meer", icoon: "tegels", href: "#meer" };
+      const p = plekken.get(sec)?.find(({ id, r }) => r.icoon && mag(r) && magLijst(id)); if (!p) return null;
+      return { naam: p.r.binnen && p.r.binnen !== "blok" ? MENU[p.id].naam : p.r.naam, icoon: p.r.icoon, href: `#${p.r.sec ? `instellingen/${p.r.sec}` : p.r.naar}` };
+    },
     isLijst: (sec) => !!MENU[sec],
     naam: (sec) => MENU[sec]?.naam ?? $(`#settingsNav a[data-sec="${sec}"]`)?.textContent ?? "",
     /** Het tandwiel in de kop op de telefoon: bij een app met eigen instellingen die, en anders alle instellingen. */
