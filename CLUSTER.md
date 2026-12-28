@@ -205,6 +205,8 @@ Zware acties mogen de cloud niet laten omvallen, en valt er toch een server om, 
 - **Rekent de cloud te lang**, dan zegt het logboek welk stuk van het programma dat was (`src/stilstandplek.ts`): een draad ernaast kijkt mee zodra de cloud anderhalve
   tel zwijgt. Er staan alleen namen van functies en bestanden in.
   Staat een server langer dan drie tellen stil, dan staat erbij waar de tijd bleef: vragen aan de database, rekenen of wachten (`src/stilstand.ts`).
+- **Niet alles bij het starten** (`src/schemas.ts`): de controles op wat een app opstuurt, bijna duizend, ontstaan pas bij het eerste gebruik. In één keer bij het
+  starten stond een kleine server er 3 tot 4 seconden van stil. `test/schemas.test.ts` maakt ze wel allemaal, dus een schrijffout blijkt daar.
 - **Zwaar lezen naast de cloud** (`src/leesdraad.ts`): vlak na een herstart staat er niets in het geheugen en komt elke vraag van de schijf. Eén zware vraag
   hield dan iedereen op, tot de reserve het overnam (28-12-2026: 23 seconden). Zulke vragen lopen nu in een eigen draad die alleen kan lezen, twee tegelijk
   voor mensen en één voor de achtergrond; na twee minuten stopt een vraag met een melding. `test/hoofddraad.test.ts` meet elk scherm.

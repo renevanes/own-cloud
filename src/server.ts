@@ -185,6 +185,7 @@ import { verbondenRoutes } from "./verbonden/routes.js";
 import { urenSamenRoutes } from "./werk/samenRoutes.js";
 import { authRoutes } from "./inloggen/routes.js";
 import { rewriteUrl } from "./weg.js";
+import { luieSchemas } from "./schemas.js";
 import { toestelRoutes } from "./toestellen/routes.js";
 
 const here = path.dirname(fileURLToPath(import.meta.url));
@@ -196,7 +197,7 @@ const ALLEEN_LEZEN = /^\/(?:api\/(?:assistent\/(?:vraag|antwoord|spraak)|samen\/
 
 export async function buildApp() {
   const app = Fastify({ rewriteUrl, logger: process.env.NODE_ENV === "production", bodyLimit: 60 * 1024 * 1024, trustProxy: ["loopback", "linklocal", "uniquelocal"],
-    ajv: { customOptions: { removeAdditional: false } } });
+    schemaController: luieSchemas(process.env.SCHEMAS_METEEN === "1"), ajv: { customOptions: { removeAdditional: false } } });
   installApiSchemas(app); installAfronden(app);
   for (const method of ["PROPFIND", "PROPPATCH", "REPORT", "MKCALENDAR", "MKCOL", "LOCK", "UNLOCK", "COPY", "MOVE"]) app.addHttpMethod(method, { hasBody: true });
   await app.register(cookie);
