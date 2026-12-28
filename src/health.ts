@@ -75,7 +75,7 @@ export interface ClusterInfo {
   stores: { name: string; country?: string | null; purpose: string; lag: number | null; /** Waarom hij nu niets aanneemt. */ fout?: OpslagFout | null; /** Hij doet er lang over. */ traag?: boolean }[];
   /** Taken die al langer dan een half uur lopen (cluster/doorloop.ts). */
   lang?: { titel: string; sinds: number }[];
-  lastDrill: { ts: number; ok: boolean; message: string } | null;
+  lastDrill: { ts: number; ok: boolean; /** Er viel niets terug te halen: geen fout, maar ook geen bewijs. */ leeg?: boolean; message: string } | null;
   recovery?: { kwijt?: { aantal: number; wat: string } | null; pendingBlobs: number; /** Daarvan nog maar op één server. */ alleenHier?: number; oldestPendingAt: number | null; verified: boolean; verifiedAt: number | null };
   drillEveryDays: number;
   /** Koos de eigenaar in het profiel bewust voor één back-up? */
@@ -343,8 +343,8 @@ export async function runChecks(cluster: ClusterInfo | null): Promise<Check[]> {
   const thuis = thuisCheck(); if (thuis) checks.push(thuis);
   const drillToen = Math.round(drillAge! * 24) < 24 ? "vandaag" : `${Math.round(drillAge!)} dagen geleden`;
   const drillOk = !!cluster.lastDrill?.ok && drillAge! < cluster.drillEveryDays * 2;
-  checks.push({ id: "backup.drill", group: "Back-up", title: "Herstel getest (brandoefening)", status: cluster.lastDrill && !cluster.lastDrill.ok ? "fail" : drillOk ? "ok" : "warn",
-    detail: cluster.lastDrill ? cluster.lastDrill.ok ? `Geslaagd — ${drillToen}` : `Mislukt — ${drillToen}. Wat er misging, staat bij Back-uptests.` : "Nog nooit getest",
+  checks.push({ id: "backup.drill", group: "Back-up", title: "Herstel getest (brandoefening)", status: cluster.lastDrill && !cluster.lastDrill.ok && !cluster.lastDrill.leeg ? "fail" : drillOk ? "ok" : "warn",
+    detail: cluster.lastDrill ? cluster.lastDrill.ok ? `Geslaagd — ${drillToen}` : cluster.lastDrill.leeg ? "Je cloud was bij de laatste test nog leeg. Er viel niets terug te halen, dus dat bewijst nog niets." : `Mislukt — ${drillToen}. Wat er misging, staat bij Back-uptests.` : "Nog nooit getest",
     fix: drillOk ? undefined : { action: "drill:run", label: "Nu testen" } });
 
   // Servers

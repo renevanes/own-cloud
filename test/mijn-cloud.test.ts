@@ -241,7 +241,7 @@ test("na vernieuwen telt de levende node, zodat de cloud zijn eigen server nooit
 
 test("de workflow: alleen wat je cloud zelf doet, gaat zonder goedkeuring en dus zonder sleutels", async () => {
   const yml = fs.readFileSync(path.resolve(import.meta.dirname, "../.github/workflows/mijn-cloud.yml"), "utf8"), lijsten = [...yml.matchAll(/fromJSON\('(\[[^']+\])'\)/g)].map((m) => JSON.parse(m[1]));
-  const { MET_PASJE } = await import("../src/console/metpasje.js");
-  assert.deepEqual(lijsten, [MET_PASJE, MET_PASJE]);
+  const { ZONDER_SLEUTELS } = await import("../src/console/metpasje.js");
+  assert.deepEqual(lijsten, [ZONDER_SLEUTELS, ZONDER_SLEUTELS]);
   assert.match(yml, /environment: .*'noodgeval'/);
 });

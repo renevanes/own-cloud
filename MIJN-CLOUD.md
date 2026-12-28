@@ -57,6 +57,7 @@ Kies daarna *Actions → Mijn cloud → Run workflow*:
 - **naar-scaleway** en **naar-upcloud**: zet je cloud over naar de andere aanbieder, zie [Wisselen](#wisselen-tussen-upcloud-en-scaleway).
 - **hersteltest**: haalt je cloud op een tijdelijke server terug uit alleen die extra back-up, en haalt de server daarna weer weg.
 - **hersteltest-upcloud**: hetzelfde met de kopie bij UpCloud (**kopie-upcloud**). Mag altijd, ook met een reserve ernaast.
+- **uitslag-melden**: zet de uitslag van een hersteltest van eerder in je app, zie [Uitslag in je app](#uitslag-in-je-app).
 - **terug-uit-upcloud**: alleen als al je servers weg zijn en ook Scaleway niets meer heeft, zie [Alles weg](#alles-weg).
 
 ## Noodsleutel
@@ -74,7 +75,7 @@ omgeving `noodgeval`: GitHub geeft ze pas aan een taak als jij die goedkeurt.
    dus liefst nieuwe sleutels, en trek de oude in. Je cloud heeft zijn eigen sleutels en merkt er niets van als je alleen die van GitHub vervangt;
    gebruikt hij dezelfde, laat de oude dan staan tot de nieuwe in de app is ingevuld.
 
-Zonder vinkje bij *noodgeval* gaan **status**, **bijwerken** en de drie ingrepen aan de reserve via het pasje, zonder sleutels. Antwoordt je cloud
+Zonder vinkje bij *noodgeval* gaan **status**, **bijwerken**, **uitslag-melden** en de ingrepen aan de reserve via het pasje, zonder sleutels. Antwoordt je cloud
 helemaal niet meer, kies dan dezelfde actie met het vinkje aan.
 
 ## Extra back-up en hersteltest
@@ -102,6 +103,19 @@ meestal een kwartier en kost een paar cent. Zelf controleert je cloud elke week 
 of de laatste wijzigingen van je echte cloud erin zitten. Vul je `lees_sleutel` in, dan staan de aantallen en eventuele fouten versleuteld in het
 logboek. Zodra de teruggehaalde cloud start gaat zijn netwerk dicht (`src/cluster/netdicht.ts`): in een back-up staan ook je koppelingen met andere
 diensten, en een oefening mag daar niets veranderen. Code: `src/console/hersteltest.ts`, test: `test/hersteltest-upcloud.test.ts`.
+
+### Uitslag in je app
+
+Na een hersteltest meldt de workflow zelf aan je cloud wat eruit kwam, ook als hij mislukte. Dat gaat met het pasje van GitHub, dus **pasje-aan** moet een keer
+gekozen zijn. De test staat dan in de app bij Mijn cloud, Onderhoud en back-ups, Back-uptests, als test van buiten je cloud en met een link naar het verslag.
+Je cloud neemt alleen getallen en vaste woorden aan, en de uitslag is er alleen om te laten zien: hij telt niet mee voor wanneer de volgende test komt.
+Kon je cloud de uitslag niet aannemen, dan verandert dat niets aan de test; dan staat hij alleen op GitHub.
+
+Zo'n test alsnog in je app zetten gaat met **uitslag-melden**. Vul bij `uitslag` in wat eruit kwam, met de tijden in milliseconden sinds 1970:
+`{"run":123,"opslag":"upcloud-kopie","ok":true,"stap":"klaar","begin":…,"eind":…,"tot":…,"totaal":10,"mist":0,"stuk":0,"bytes":1000}`.
+`run` is het nummer van de taak op GitHub, `opslag` de naam van de opslagplaats en `tot` tot wanneer de kopie bij was. `stap` zegt tot waar hij kwam: `database`,
+`bestanden`, `starten`, `klaar`, of `achter` als alles terugkwam maar de laatste wijzigingen ontbraken. Dezelfde test komt er maar één keer in.
+Code: `src/cluster/buitentest.ts` en `src/console/metpasje.ts`.
 
 Is er bij UpCloud niets meer, dan haalt **opzetten** je cloud terug uit de extra back-up. Daarvoor zijn dezelfde secrets nodig, en een
 `UPCLOUD_TOKEN` van een (nieuw) account.
