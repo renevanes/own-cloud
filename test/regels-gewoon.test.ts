@@ -46,6 +46,6 @@ test("voorstellen uit wat je steeds doet, en een nee blijft een nee", async () =
   zet.run("sent", "[]", "rene@huis.test", "Rene", JSON.stringify([{ name: "", address: "maat@x.test" }]), nu);
   assert.deepEqual((await doe("GET", "/api/mail/rules/voorstellen")).map((v: any) => [v.adres, v.aantal, v.folder, v.label]), [["nieuws@winkel.test", 8, "trash", null], ["bank@bank.test", 6, "archive", "Geld"]]);
   await doe("POST", "/api/mail/rules/voorstellen/nee", { adressen: ["nieuws@winkel.test"] }); await doe("POST", "/api/mail/rules", { conditions: [{ field: "from", pattern: "bank@bank.test" }], folder: "archive", label: "Geld" });
-  assert.deepEqual(voorstellen(1), []);
+  assert.deepEqual(await voorstellen(1), []);
   await doe("POST", "/api/mail/rules/lezen", { tekst: "doe iets" }, 400); assert.equal((await doe("POST", "/api/mail/rules/lezen", { tekst: "mail van KPN naar archief" })).folder, "archive");
 });

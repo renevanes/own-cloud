@@ -59,15 +59,15 @@ const vraagBody = object({ vraag: { ...string(4000), minLength: 1 }, tz: string(
   over: object({ soort: { enum: STUKKEN }, id: string(60), deel: integer(0, MAX_DELEN), punten: list(string(2000), MAX_DELEN) }, ["soort", "id"]), klaar: klaarBody }, ["vraag"]);
 
 /** Alles wat het model te lezen krijgt. Hoe minder, hoe sneller: een kleine server leest maar een paar woorden per seconde. */
-export function opstellen(me: number, b: Vraag, ruimte: number, nu?: number, taal = "nl", app = false, over: number[] = [], omgeving?: number) {
+export async function opstellen(me: number, b: Vraag, ruimte: number, nu?: number, taal = "nl", app = false, over: number[] = [], omgeving?: number) {
   const m = mijn(me), naam = getUser(me)?.name, vraag = b.vraag.trim();
   if (!vraag) throw fail(400, "Stel eerst een vraag");
   const eerder = (b.gesprek ?? []).slice(-6);
   // "En morgen?" gaat over de vorige vraag: zoek dan ook op die woorden.
   const vorige = vraag.length < 40 ? eerder.filter((g) => g.rol === "ik").at(-1)?.tekst ?? "" : "";
   const tz = checkZone(b.tz || "Europe/Amsterdam");
-  let g = verzamel(me, vraag, { tz, ruimte, soorten: m.soorten, nu, taal, app, over, omgeving });
-  if (!g.bronnen.length && vorige) g = verzamel(me, `${vraag} ${vorige}`, { tz, ruimte, soorten: m.soorten, nu, taal, app, omgeving });
+  let g = await verzamel(me, vraag, { tz, ruimte, soorten: m.soorten, nu, taal, app, over, omgeving });
+  if (!g.bronnen.length && vorige) g = await verzamel(me, `${vraag} ${vorige}`, { tz, ruimte, soorten: m.soorten, nu, taal, app, omgeving });
   const zeg = (s: string) => vertaalBericht(taal, s, { los: true });
   const systeem = zeg(`Je bent de assistent van Eigen Cloud, de privécloud van ${naam || zeg("de gebruiker")}. Je antwoordt in het Nederlands, tenzij om een andere taal wordt gevraagd. ${zeg(m.lengte === "kort" ? "Antwoord in één of twee zinnen." : m.lengte === "uitgebreid" ? "Antwoord uitgebreid, met uitleg." : "Antwoord kort en duidelijk.")}
 Gebruik voor vragen over de gebruiker alleen de gegevens die bij de vraag staan. Staat het antwoord er niet in, zeg dan dat je het niet kunt vinden. Verzin niets.

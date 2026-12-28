@@ -8,6 +8,7 @@ import { contactAccessSql } from "../contacten/boeken.js";
 import { pathOf } from "../bestanden/store.js";
 import { NAAM_OF_TEKST } from "../bestanden/scannen.js";
 import { IN_BIJLAGE } from "../documenttekst.js";
+import { ernaast } from "../leesdraad.js";
 import { ftsQuery } from "../mail/routes.js";
 import { zoekfilter } from "../mail/zoekfilter.js";
 import { fotosBij } from "../photos/plaatsen.js";
@@ -55,7 +56,6 @@ const WAT: Record<Los, (z: Zoek) => Vraag> = {
       params: [me, me, ...w.params], volg: "klaar, op DESC, id DESC" };
   },
   contact({ me, omgeving, woorden, adres }) {
-    if (woorden.length) leesKaarten(me);
     const w = perWoord("instr(kaarttekst(c.id), ?) OR instr(kaarttekst(c.id), kaalnummer(?))", adres ? [adres] : woorden);
     return { sql: `SELECT c.id, NULL AS op, c.name FROM contacts c WHERE ${contactAccessSql("c")} AND ${inOmgevingSql(me, omgeving, "adresboek", IN_BOEK, "c.user_id")} AND ${w.sql}`, params: [me, me, ...w.params], volg: "name COLLATE NOCASE, id" };
   },
@@ -94,12 +94,17 @@ function vraag(me: number, omgeving: number, soort: Los, f: Filter): Vraag {
   // Een contact en een album hebben geen datum: die vallen buiten elke periode.
   return tijd.length ? { ...v, sql: `SELECT * FROM (${v.sql}) WHERE ${tijd.join(" AND ")}`, params: [...v.params, ...params] } : v;
 }
-export const telLos = (me: number, omgeving: number, soort: Los, f: Filter) => { const v = vraag(me, omgeving, soort, f); return db.prepare(`SELECT COUNT(*) FROM (${v.sql})`).pluck().get(...v.params) as number; };
+/** Naast de cloud (leesdraad.ts): op naam of bedrijf zoeken leest alle mail. Behalve contacten: daar zoekt een eigen functie in, in kaarten die al gelezen zijn. */
+async function lees<T>(soort: Los, me: number, sql: string, params: unknown[]): Promise<T[]> {
+  if (soort !== "contact") return ernaast(sql).pluck<T>().all(...params);
+  await leesKaarten(me); return db.prepare(sql).pluck().all(...params) as T[];
+}
+export const telLos = async (me: number, omgeving: number, soort: Los, f: Filter) => { const v = vraag(me, omgeving, soort, f); return (await lees<number>(soort, me, `SELECT COUNT(*) FROM (${v.sql})`, v.params))[0]; };
 /** De nummers van alles wat past, ook als dat er heel veel zijn. */
-export const alleLos = (me: number, omgeving: number, soort: Los, f: Filter) => { const v = vraag(me, omgeving, soort, f); return db.prepare(`SELECT id FROM (${v.sql}) ORDER BY ${v.volg}`).pluck().all(...v.params) as (number | string)[]; };
-export function lijstLos(me: number, omgeving: number, soort: Los, f: Filter, aantal: number, vanaf: number): Keuze[] {
+export const alleLos = (me: number, omgeving: number, soort: Los, f: Filter) => { const v = vraag(me, omgeving, soort, f); return lees<number | string>(soort, me, `SELECT id FROM (${v.sql}) ORDER BY ${v.volg}`, v.params); };
+export async function lijstLos(me: number, omgeving: number, soort: Los, f: Filter, aantal: number, vanaf: number): Promise<Keuze[]> {
   const v = vraag(me, omgeving, soort, f);
-  return toonLos(me, soort, db.prepare(`SELECT id FROM (${v.sql}) ORDER BY ${v.volg} LIMIT ? OFFSET ?`).pluck().all(...v.params, aantal, vanaf) as (number | string)[]);
+  return toonLos(me, soort, await lees<number | string>(soort, me, `SELECT id FROM (${v.sql}) ORDER BY ${v.volg} LIMIT ? OFFSET ?`, [...v.params, aantal, vanaf]));
 }
 
 const mensen = (json: string | null) => { try { return (JSON.parse(json || "[]") as { name?: string; address: string }[]).map((a) => a.name || a.address).join(", "); } catch { return ""; } };

@@ -130,6 +130,7 @@ async function main() {
     const app = await buildApp();
     (await import("./db.js")).sluitInstellingen();
     await app.listen({ port: config.httpPort, host: "0.0.0.0" });
+    (await import("./warm.js")).houdWarm();
     console.log(`🌐 Web/API op http://localhost:${config.httpPort}`);
     if (process.env.DISABLE_SMTP !== "1") startSmtpServer();
     if (process.env.DISABLE_IMAP !== "1") await startMailClients();
@@ -190,6 +191,7 @@ async function main() {
   await redJezelf(cfg, DATA_DIR);
   // Eerst herstellen, pas daarna modules laden die de database openen.
   await restoreIfNeeded(cfg);
+  (await import("./warm.js")).houdWarm();
   const { ClusterService } = await import("./cluster/service.js");
   const svc = new ClusterService(cfg, cfgFile, DATA_DIR);
   await svc.start();
