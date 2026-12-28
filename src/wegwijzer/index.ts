@@ -167,11 +167,12 @@ function* maak(): Generator<void, Alles> {
   }
 
   for (const s of soorten()) zet((t, v) => { const [titel, uitleg, deel] = [s.naam, s.uitleg, ONDERDELEN[s.onderdeel]].map((x) => vertaalBericht(t, x, { los: true })); return { titel, uitleg, pad: [...schermPad(v, "instellingen/meldingen"), deel], plek: [deel, titel] }; }, { soort: "keuze", naar: "#instellingen/meldingen", als: s.eigenaar ? ["eigenaar"] : [], ...(s.deel ? { deel: s.deel } : {}) }, "notification");
-  // De onderwerpen van Compliance staan ook op de server (src/compliance): de groep is een kop op het scherm, het onderwerp een regel eronder.
+  // De onderwerpen van Compliance staan ook op de server (src/compliance): de groep is een kop op het scherm, het onderwerp een
+  // knop eronder. Als knop komt "Back-ups" van Compliance na het scherm waar je echt een back-up maakt.
   for (const [id, naam] of GROEPEN) {
     const plek = { soort: "kop", naar: "#instellingen/compliance", als: schermAls("instellingen/compliance") } as const, taal = (t: string, x: string) => vertaalBericht(t, x, { los: true });
     zet((t, v) => ({ titel: taal(t, naam), uitleg: "", pad: schermPad(v, "instellingen/compliance"), plek: [taal(t, naam)] }), plek);
-    for (const o of ONDERWERPEN.filter((x) => x.groep === id)) zet((t, v) => ({ titel: taal(t, o.naam), uitleg: taal(t, o.wat), pad: [...schermPad(v, "instellingen/compliance"), taal(t, naam)], plek: [naam, o.naam].map((x) => taal(t, x)) }), plek, "audit");
+    for (const o of ONDERWERPEN.filter((x) => x.groep === id)) zet((t, v) => ({ titel: taal(t, o.naam), uitleg: taal(t, o.wat), pad: [...schermPad(v, "instellingen/compliance"), taal(t, naam)], plek: [naam, o.naam].map((x) => taal(t, x)) }), { ...plek, soort: "knop" }, "audit");
   }
   for (const h of HULP) zet((t, v) => { const [titel, uitleg] = t === "en" ? h.en : h.nl, tab = v.tabs.get(/^#(\w+)/.exec(h.naar)?.[1] ?? ""), eigen = alleOnderdelen().find((o) => o.id === h.deel); return { titel, uitleg, pad: [eigen ? vertaalBericht(t, eigen.naam, { los: true }) : tab || (v.tabs.get("instellingen") ?? "Meer")], plek: [] }; }, { soort: "hulp", naar: h.naar, als: h.als ?? [], ...(h.deel ? { deel: h.deel } : {}) }, h.woorden);
   return { lijst, woorden };
