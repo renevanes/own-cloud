@@ -193,6 +193,9 @@ bewaart dat op de telefoon en stuurt het naar je eigen cloud, nergens anders hee
 bestandsnamen gaan er al op de telefoon uit. Iedereen ziet alleen zijn eigen telefoons; na 90 dagen verdwijnt een melding.
 Nog geen cloud? Dan staat het logboek onder **Over Eigen Cloud**.
 
+**Centraal logboek.** Bij **Mijn cloud → Onderhoud en back-ups → Centraal logboek** staat op volgorde van tijd wat al je servers, de taken op de achtergrond
+en de app melden. Ook van een server die uitviel lees je wat hij het laatst liet weten. Alles blijft in je eigen cloud.
+
 ### 6. Back-ups
 
 Alles staat in `data/`. Simpelste aanpak: Hetzner **Storage Box** + dagelijkse `restic`- of `borg`-back-up van `data/`. Maak voor de database een consistente kopie:

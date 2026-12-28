@@ -1,0 +1,11 @@
+/* Centraal logboek (web/features/centraallog.js): de keuzes erboven, en per regel een bolletje dat zegt of het misging. */
+.log-keuze { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 8px; margin: 12px 0; max-width: 720px; }
+.log-keuze > * { width: 100%; min-width: 0; margin: 0; }
+@media (max-width: 900px) { .log-keuze [type="search"] { grid-column: 1 / -1; } }
+[data-sec="centraallog"] .meer-group { max-width: 900px; }
+.log-rij { align-items: flex-start; }
+.log-rij i { width: 9px; height: 9px; margin-top: 7px; border-radius: 50%; background: var(--line); flex: none; }
+.log-rij.warn i { background: var(--warn); }
+.log-rij.error i { background: var(--danger); }
+.log-tekst { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; overflow-wrap: anywhere; }
+.log-heel { overflow-wrap: anywhere; }

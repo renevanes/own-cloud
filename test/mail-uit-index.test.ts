@@ -31,6 +31,14 @@ test("mappen, lijsten, opslag en nieuwsbrieven lezen niet alle mail", async () =
   assert.equal((await ids(""))[0], "Bericht 0"); assert.equal((await ids("&folder=inbox")).length, 10); assert.equal((await ids("&label=Werk")).length, 8); assert.deepEqual(await ids("&starred=1"), ["Bericht 7"]);
   assert.equal((await haal(`/api/mail/messages/${db.prepare("SELECT id FROM messages WHERE message_id='m0'").pluck().get()}`)).subject, "Bericht 0");
   assert.equal((await haal("/api/opslag")).delen.find((d: { id: string }) => d.id === "mail").bytes, 4000);
+  // Hoort een gesprek in een andere omgeving, dan telt en leest elke omgeving apart: ook dat mag alleen uit indexen.
+  const doe = async (method: "POST", url: string, payload?: object) => { const r = await app.inject({ method, url, payload, headers: { authorization: `Bearer ${token}` } }); assert.equal(r.statusCode, 200, url + r.body); return r.json(); };
+  db.exec("UPDATE messages SET thread_key = message_id"); await doe("POST", "/api/omgevingen/begin");
+  const omg = (await haal("/api/omgevingen")).lijst as { id: number; naam: string }[], werk = omg.find((o) => o.naam === "Werk")!.id, thuis = omg[0].id;
+  await doe("POST", `/api/omgevingen/${werk}/breng`, { keuze: [{ soort: "bericht", ids: db.prepare("SELECT id FROM messages WHERE message_id IN ('m0', 'm1')").pluck().all() }] });
+  assert.deepEqual((await haal(`/api/mail/folders?omgeving=${werk}`)).labels, ["Werk"]); assert.equal((await haal(`/api/mail/folders?omgeving=${thuis}`)).folders.find((f: { folder: string }) => f.folder === "inbox").total, 9);
+  for (const o of [werk, thuis]) for (const v of ["", "&folder=inbox", "&label=Werk", "&starred=1"]) await ids(`${v}&omgeving=${o}`);
+  await haal("/api/postvakken");
   while (await leesNieuwsbrieven()); // eerst dit jaar, dan is hij klaar en onthoudt dat
   assert.deepEqual(JSON.parse(getSetting("nieuwsbrieven_gelezen")!), { hoog: 40, laag: 0 });
   await inpakRonde();
@@ -41,6 +49,8 @@ test("mappen, lijsten, opslag en nieuwsbrieven lezen niet alle mail", async () =
     const plan = (echt.call(db, `EXPLAIN QUERY PLAN ${q}`).all(...Array((q.match(/\?/g) ?? []).length).fill(1)) as { detail: string }[]).map((r) => r.detail);
     // In deze tabellen staan de teksten zelf: wat elke tien seconden kijkt wat al gelezen is, mag alleen de kleine index lezen.
     for (const regel of plan) assert.doesNotMatch(regel, /^(SCAN|SEARCH) (t|bijlage_tekst|file_text)( |$)(?!.*COVERING INDEX)/, `${q}\n${plan.join("\n")}`);
+    // Labels van een deel van je mail: per bericht opzoeken leest de hele rij, met alle tekst.
+    if (/json_each\((l\.)?labels\)/.test(q)) for (const regel of plan) assert.doesNotMatch(regel, /^SEARCH messages (?!.*COVERING INDEX)/, `${q}\n${plan.join("\n")}`);
     for (const regel of plan) assert.doesNotMatch(regel, /^SEARCH messages (?!.*COVERING).*\(user_id=\?\)$/, q), assert.doesNotMatch(regel, /^SCAN (messages|m)( |$)(?!.*COVERING INDEX)/, `${q}\n${plan.join("\n")}`);
   }
 });
