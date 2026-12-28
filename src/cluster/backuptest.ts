@@ -18,12 +18,14 @@ import { noteer } from "../centraallog/vang.js";
 import { adem, zwaar } from "../druk.js";
 import { rustigWeg } from "../schijfbeurten.js";
 import { testApart, type Gelezen, type Voortgang } from "./backuptestdraad.js";
+import { elders, KanNiet, kiesReserve, ReserveWeg, stilgezet, stopHier, testDaar } from "./backuptestreserve.js";
 import { ruimTussenstand, tussenstandVan } from "./backuptesttussenstand.js";
 import { lastSeq } from "./changelog.js";
 import { isNotLeader } from "./fence.js";
 import { toen, type Toen } from "./backupdoelen.js";
 import type { BlobProof } from "./recovery.js";
-import type { ClusterService } from "./service.js";
+import { place } from "./places.js";
+import type { ClusterService, NodeRow } from "./service.js";
 import { kenmerk, type ObjectStore } from "./stores.js";
 import { heeftInhoud, NIVEAU, plekLeeg, type Inhoud, type Oordeel } from "./testuitslag.js";
 
@@ -43,6 +45,10 @@ class Afgebroken extends Error {}
 
 /** Er loopt hier een test van één opslag; null als hij nog moet wachten (druk.ts). */
 const bezig = new WeakMap<ClusterService, Bezig | null>();
+/** Bij deze opdracht en opslag zei de reserve dat hij het niet kan. */
+const kanDaarNiet = new WeakMap<ClusterService, string>();
+/** Is de leiding echt weg? Na even haperen kan een leider een paar tellen niet schrijven; daarvoor hoeft de test niet opnieuw. */
+const leidingWeg = (svc: ClusterService) => !svc.raft.isLeader() && svc.raft.leaderId !== svc.self.id;
 
 const lees = (tekst: string | null | undefined): Stand => { try { return (JSON.parse(tekst ?? "{}") as Stand) ?? {}; } catch { return {}; } };
 
@@ -87,18 +93,23 @@ export function backuptestStap(svc: ClusterService, params: { vers?: boolean; st
     bezig.set(svc, null);
     const bewaar = (s: Stand) => db.prepare("UPDATE cluster_jobs SET state = ?, updated = ? WHERE id = ? AND status IN ('pending','running')").run(JSON.stringify(s), Date.now(), job.id);
     ruimTussenstand(svc.dataDir, job.id);
+    const daar = kanDaarNiet.get(svc) === `${job.id} ${st.name}` ? null : kiesReserve(svc);
     // Pas als hij echt aan de beurt is: wachten op de rem of op een andere taak telt niet als opnieuw beginnen.
-    void zwaar("backuptest", () => {
+    void (daar ? elders : (fn: () => Promise<PlekProef>) => zwaar("backuptest", fn))(() => {
       const nu: Bezig = { store: st.name, begin: Date.now(), keer: vorige?.store === st.name ? vorige.keer + 1 : 1 };
       let bewaard = Date.now(); bezig.set(svc, nu); bewaar({ results, nu });
-      return testOpslag(svc, st, job.id, (v) => {
+      return testOpslag(svc, st, job.id, daar, (v) => {
         Object.assign(nu, v);
         if (Date.now() - bewaard < BEWAAR_MS) return;
         bewaard = Date.now();
         try { bewaar({ results, nu }); } catch (e) { if (!isNotLeader(e)) console.error("back-uptest:", (e as Error).message); } // de test zelf merkt het bij het volgende bestand
       });
     })
-      .then((r) => { if (r) bewaar({ results: [...results, { ...r, kenmerk: kenmerk(st.config), toen: toen(svc) }] }); })
+      .then(async (r) => {
+        if (!r) return;
+        while (!svc.raft.isLeader() && !leidingWeg(svc)) await new Promise((k) => setTimeout(k, 250));
+        bewaar({ results: [...results, { ...r, kenmerk: kenmerk(st.config), toen: toen(svc) }] });
+      })
       .catch((e) => { if (!(e instanceof Afgebroken) && !isNotLeader(e)) console.error("back-uptest:", (e as Error).message); })
       .finally(() => bezig.delete(svc));
     return { state: { results, ...(vorige ? { nu: vorige } : {}) } };
@@ -115,26 +126,35 @@ const rond = (ok: boolean, results: PlekProef[]) => (ok ? { done: true, state: {
 
 const duurde = (ms: number) => { const sec = Math.round(ms / 1000); return sec === 1 ? "1 seconde" : sec < 90 ? `${sec} seconden` : `${Math.round(sec / 60)} minuten`; };
 /** Eén regel in het logboek: waar de tijd in ging zitten. */
-const verslag = (naam: string, { blobs, eerder, duur }: Gelezen) => `Back-uptest van ${naam} klaar na ${duurde(duur.eerder + duur.database + duur.bestanden)}. Database terughalen: ${duurde(duur.database)}. `
-  + `${blobs.total} bestanden nakijken (${(blobs.bytes / 1e9).toFixed(1)} GB): ${duurde(duur.bestanden)}, waarvan ${duurde(duur.gewacht)} wachten op ander werk. Al nagekeken vóór een herstart: ${eerder}`;
+const verslag = (naam: string, waar: string, { blobs, eerder, duur }: Gelezen) => `Back-uptest van ${naam} klaar na ${duurde(duur.eerder + duur.database + duur.bestanden)}. Database terughalen: ${duurde(duur.database)}. `
+  + `${blobs.total} bestanden nakijken (${(blobs.bytes / 1e9).toFixed(1)} GB): ${duurde(duur.bestanden)}, waarvan ${duurde(duur.gewacht)} wachten op ander werk. Al nagekeken vóór een herstart: ${eerder}. Getest op: ${waar}`;
 
-async function testOpslag(svc: ClusterService, st: ObjectStore, opdracht: string, ver: (v: Voortgang) => void): Promise<PlekProef> {
-  const stop = () => !svc.raft.isLeader() || update(svc.db!), t0 = Date.now(), gevuld = heeftInhoud(svc.db!), stand = lastSeq(svc.db!);
+async function testOpslag(svc: ClusterService, st: ObjectStore, opdracht: string, daar: NodeRow | null, ver: (v: Voortgang) => void): Promise<PlekProef> {
+  const stop = () => leidingWeg(svc) || update(svc.db!), t0 = Date.now(), gevuld = heeftInhoud(svc.db!), stand = lastSeq(svc.db!);
   // Wat er nu staat, hoort er straks uit te komen. Is dat net opgeslagen, dan is het nog onderweg.
   while (gevuld && !stop() && (svc.storeProgress.get(st.name) ?? 0) < stand && Date.now() - t0 < BIJ_MS) await new Promise((r) => setTimeout(r, 250));
   // Vooraf: intussen gaan er gewoon nieuwe wijzigingen naar deze opslag.
-  const verwacht = svc.storeProgress.get(st.name) ?? 0, tmp = fs.mkdtempSync(path.join(os.tmpdir(), "drill-"));
-  let even: Promise<void> | null = null;
-  const tussendoor = async () => { await (even ??= adem(stop).finally(() => { even = null; })); if (stop()) throw new Afgebroken(); };
+  const verwacht = svc.storeProgress.get(st.name) ?? 0;
   try {
-    const r = await testApart({ store: st.config, db: svc.keys.db!, blobs: svc.keys.blobs!, map: tmp, verwacht, tussenstand: tussenstandVan(svc.dataDir, opdracht, st.config) }, tussendoor, ver), { blobs, inhoud, leeg, duur } = r;
-    noteer("info", "taak", verslag(st.name, r));
+    const r = await (daar ? testDaar(svc, daar, { opdracht, store: st.name, verwacht }, () => { if (stop() || stilgezet()) throw new Afgebroken(); }, ver) : zelf(svc, st, opdracht, verwacht, stop, ver)), { blobs, inhoud, leeg, duur } = r;
+    noteer("info", "taak", verslag(st.name, daar ? place(daar) : "de hoofdcloud", r));
     const durationMs = Date.now() - t0 + duur.eerder;
     if (leeg && gevuld) return { store: st.name, ok: false, seq: r.seq, lastTs: r.lastTs, durationMs, detail: "leeg, terwijl er wel gegevens in je cloud staan" };
     return { store: st.name, ok: blobs.missing === 0 && blobs.damaged === 0, seq: r.seq, lastTs: r.lastTs, durationMs, blobs, inhoud, leeg,
       detail: `seq ${r.seq}, ${inhoud.mails} mails, ${inhoud.afspraken} afspraken, ${inhoud.fotos} foto's, ${inhoud.bestanden} in Bestanden, ${blobs.checked}/${blobs.total} bestanden gecontroleerd${blobs.archief ? `, ${blobs.archief} in het archief` : ""}; ${blobs.missing} ontbreken, ${blobs.damaged} beschadigd` };
   } catch (e) {
-    if (e instanceof Afgebroken || stop()) throw new Afgebroken();
+    if (daar && e instanceof KanNiet) { kanDaarNiet.set(svc, `${opdracht} ${st.name}`); noteer("info", "taak", `De back-uptest kan niet op ${place(daar)}: ${e.message}. De hoofdcloud doet het zelf`); }
+    if (e instanceof Afgebroken || e instanceof KanNiet || e instanceof ReserveWeg || stop()) throw new Afgebroken();
     return { store: st.name, ok: false, detail: (e as Error).message, durationMs: Date.now() - t0 };
-  } finally { await rustigWeg(tmp); }
+  }
+}
+
+/** Op deze server zelf. */
+async function zelf(svc: ClusterService, st: ObjectStore, opdracht: string, verwacht: number, stop: () => boolean, ver: (v: Voortgang) => void): Promise<Gelezen> {
+  await stopHier(svc);
+  const map = fs.mkdtempSync(path.join(os.tmpdir(), "drill-"));
+  let even: Promise<void> | null = null;
+  const tussendoor = async () => { await (even ??= adem(stop).finally(() => { even = null; })); if (stop()) throw new Afgebroken(); };
+  try { return await testApart({ store: st.config, db: svc.keys.db!, blobs: svc.keys.blobs!, map, verwacht, tussenstand: tussenstandVan(svc.dataDir, opdracht, st.config) }, tussendoor, ver); }
+  finally { await rustigWeg(map); }
 }
