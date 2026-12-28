@@ -1,5 +1,17 @@
 [
   {
+    "version": "1.289",
+    "date": "2026-12-28",
+    "changes": [
+      "De app opent ongeveer twee keer zo snel, ook de eerste keer na een update. Op een trage verbinding staat hij er al na een seconde.",
+      "De Kluis, Gmail en Beheer in de app bleven soms op \"Laden…\" staan. Dat gebeurt niet meer.",
+      "Nieuw: Rooster. Zet per week wie er wanneer werkt, of neem een eerdere week over. Je ziet meteen wie verlof heeft, wie niet kan en wie te weinig rust krijgt. Pas als je op Delen tikt ziet het team het.",
+      "Je diensten staan in Rooster en vanzelf in je agenda. Kun je een keer niet, dan vraag je daar of een collega de dienst overneemt.",
+      "Per maand zie je in Rooster hoeveel uur iedereen werkte, met verlof en ziekte erbij, en je kunt dat downloaden voor wie de salarissen doet.",
+      "Vraagt iemand verlof aan, dan zie je bij Team of diegene dan al ingeroosterd staat."
+    ]
+  },
+  {
     "version": "1.288",
     "date": "2026-12-28",
     "changes": [
