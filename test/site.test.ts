@@ -4,7 +4,7 @@ import assert from "node:assert/strict";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
-import { bouw, PAGINAS, REPO, verdeling } from "../scripts/site.js";
+import { bouw, REPO, verdeling } from "../scripts/site.js";
 import { HETZNER_BUNDLES } from "../src/broker/config.js";
 import { BASIS, TALEN } from "../src/taal/index.js";
 
@@ -12,8 +12,8 @@ const doel = path.join(fs.mkdtempSync(path.join(os.tmpdir(), "site-")), "uit");
 /** Alleen de knop naar de wachtlijst van de standaardaanbieder mag naar buiten; die is hier al nagekeken en telt verder niet mee. */
 const LIJST = /<a class="knop" href="https:\/\/[a-z0-9.-]+\/wachtlijst(?:\?taal=[a-z]+)?">/g;
 const lees = (f: string) => fs.readFileSync(path.join(doel, f), "utf8").replace(LIJST, '<a class="knop">');
-const alle = TALEN.flatMap((t) => PAGINAS.map((p) => (t === BASIS ? p : `${t}/${p}`)));
-before(() => bouw(doel));
+let alle: string[] = [];
+before(async () => { const paginas = await bouw(doel); alle = TALEN.flatMap((t) => paginas.map((p) => (t === BASIS ? p : `${t}/${p}`))); });
 after(() => fs.rmSync(path.dirname(doel), { recursive: true, force: true }));
 
 test("elke pagina is er in elke taal, zonder lege plekken", () => {

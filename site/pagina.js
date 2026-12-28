@@ -31,3 +31,43 @@ if (proef) {
   wolken.forEach((w, i) => { w.querySelector("button").onclick = () => { aan[i] = !aan[i]; teken(); }; });
   teken();
 }
+
+// De hulp: zoeken in alle uitleg, op dit apparaat. Wat je typt gaat nergens heen.
+const zoek = document.getElementById("zoek");
+if (zoek) {
+  const veld = document.getElementById("zoekveld"), vak = document.getElementById("gevonden"), onderwerpen = document.querySelector(".onderwerpen"), MEEST = 12;
+  const plat = (s) => s.normalize("NFD").replace(/\p{M}/gu, "").toLowerCase(), woorden = (s) => plat(s).replace(/['’]s\b/g, "").split(/[^\p{L}\p{N}]+/u).filter((w) => w.length > 1);
+  const LOS = new Set("hoe_doe_ik_dat_een_het_de_mijn_je_me_kan_wat_waar_is_in_op_van_naar_en_of_met_voor_bij_aan_te_wil_how_do_can_my_the_to_of_in_on_for_with_and_or_is_what_where_want".split("_"));
+  let lijst, zelfde;
+  const haal = () => (lijst ??= fetch("zoek.json").then((r) => r.json()).then((d) => { zelfde = d.zelfde; return d.regels.map((r) => ({ ...r, titel: woorden(r.t), extra: woorden(`${r.w ?? ""} ${r.b ?? ""}`), uitleg: woorden(r.u) })); }));
+  const raak = (l, w) => l.some((x) => x.startsWith(w) || (w.length > 4 && x.length > 3 && w.startsWith(x))), midden = (l, w) => w.length > 3 && l.some((x) => x.includes(w));
+  // Elk woord moet ergens staan, of een woord dat hetzelfde betekent. In de titel telt het zwaarst.
+  const punten = (r, w) => { const ook = zelfde.filter((g) => g.includes(w)).flat(); return raak(r.titel, w) ? 8 : raak(r.extra, w) ? 5 : ook.some((o) => r.titel.includes(o)) ? 4 : midden(r.titel, w) ? 3 : raak(r.uitleg, w) ? 2 : ook.some((o) => r.extra.includes(o) || r.uitleg.includes(o)) ? 1 : 0; };
+  const toon = async () => {
+    const vraag = veld.value, alle = woorden(vraag), nuttig = alle.filter((w) => !LOS.has(w)), w = nuttig.length ? nuttig : alle;
+    vak.hidden = !w.length; onderwerpen.hidden = !!w.length; if (!w.length) return;
+    const regels = await haal(); if (veld.value !== vraag) return;
+    const tel = (genoeg) => regels.map((r) => { const p = w.map((x) => punten(r, x)); return { r, som: p.filter(Boolean).length >= genoeg ? p.reduce((a, b) => a + b, 0) + (r.p.includes("#") ? 0 : 1) : 0 }; }).filter((x) => x.som).sort((a, b) => b.som - a.som).slice(0, MEEST);
+    const gevonden = tel(w.length), beste = gevonden.length || w.length < 2 ? gevonden : tel(w.length - 1);
+    vak.replaceChildren(...(beste.length ? beste.map(({ r }) => {
+      const a = document.createElement("a"), t = document.createElement("b"), u = document.createElement("span"); a.href = r.p; t.textContent = r.t; u.textContent = r.u; a.append(t, u);
+      if (r.b) { const s = document.createElement("small"); s.textContent = r.b; t.append(" ", s); } return a;
+    }) : [Object.assign(document.createElement("p"), { textContent: vak.dataset.niets })]));
+    history.replaceState(null, "", `?zoek=${encodeURIComponent(vraag)}`);
+  };
+  zoek.hidden = false; veld.oninput = toon; veld.onfocus = haal; zoek.onsubmit = (e) => { e.preventDefault(); vak.querySelector("a")?.focus(); };
+  veld.value = new URLSearchParams(location.search).get("zoek") ?? ""; if (veld.value) toon();
+}
+
+// Een link naar één vraag klapt die open.
+const open = () => { const d = document.getElementById(decodeURIComponent(location.hash.slice(1))); if (d?.matches("details")) { d.open = true; d.scrollIntoView({ block: "center" }); } };
+addEventListener("hashchange", open); open();
+// Een geopende vraag krijgt zijn eigen adres, om door te sturen.
+for (const d of document.querySelectorAll(".vragen details")) d.addEventListener("toggle", () => { if (d.open) history.replaceState(null, "", `#${d.id}`); });
+
+// Een filmpje: de stap die je hoort is aangewezen, en een tik op een stap springt erheen.
+for (const f of document.querySelectorAll(".filmpje")) {
+  const film = f.querySelector("video"), stappen = [...f.querySelectorAll("[data-naar]")];
+  film.ontimeupdate = () => { const nu = film.paused && !film.currentTime ? -1 : stappen.findLastIndex((s) => Number(s.dataset.naar) <= film.currentTime + 0.1); stappen.forEach((s, i) => (i === nu ? s.setAttribute("aria-current", "step") : s.removeAttribute("aria-current"))); };
+  for (const s of stappen) s.onclick = () => { film.currentTime = Number(s.dataset.naar); film.play(); };
+}

@@ -1,0 +1,206 @@
+[
+ {
+  "naam": "rondleiding",
+  "pagina": "beginnen",
+  "titel": "The app in half a minute",
+  "duur": 27,
+  "stappen": [
+   [
+    0,
+    "Today brings your appointments, tasks and new mail together."
+   ],
+   [
+    4.2,
+    "The apps you use most are at the bottom, one tap away."
+   ],
+   [
+    8.1,
+    "More holds all your other apps, and lets you add new ones."
+   ],
+   [
+    12.3,
+    "Looking for something? The magnifying glass searches your mail, your files and the settings too."
+   ],
+   [
+    19,
+    "The gear takes you to the settings of the app you are in."
+   ],
+   [
+    22.6,
+    "And the question mark brings you to this help, right at the topic you need."
+   ]
+  ]
+ },
+ {
+  "naam": "mail",
+  "pagina": "mail",
+  "titel": "Clearing your inbox",
+  "duur": 22,
+  "stappen": [
+   [
+    0,
+    "You can clear your inbox with your thumb."
+   ],
+   [
+    2.7,
+    "Swipe a mail to the right when you are done with it. It goes to your archive."
+   ],
+   [
+    7.9,
+    "Swipe left to throw it away. A mistake? Undo puts it back."
+   ],
+   [
+    12.7,
+    "Not a good moment for a mail? Open it and tap the clock."
+   ],
+   [
+    17.1,
+    "Choose when it comes back. Until then it stays out of your inbox."
+   ]
+  ]
+ },
+ {
+  "naam": "agenda",
+  "pagina": "agenda",
+  "titel": "An appointment in one sentence",
+  "duur": 17,
+  "stappen": [
+   [
+    0,
+    "You add an appointment in one sentence, at the top of Today."
+   ],
+   [
+    4,
+    "Type what, which day and what time. The app reads along and shows what it will be."
+   ],
+   [
+    9.8,
+    "One tap, and it is in your calendar."
+   ],
+   [
+    12.6,
+    "Your calendar has it on the right day. Tap the day to see everything."
+   ]
+  ]
+ },
+ {
+  "naam": "link",
+  "pagina": "bestanden",
+  "titel": "Sharing a folder with a link",
+  "duur": 17,
+  "stappen": [
+   [
+    0,
+    "You want to share this folder with someone without an account. Tap the dots."
+   ],
+   [
+    5.3,
+    "Choose Share, and then with a link."
+   ],
+   [
+    9,
+    "You decide how long the link works, and whether it needs a password."
+   ],
+   [
+    13.6,
+    "The link is ready. Copy it, or send it right away."
+   ]
+  ]
+ },
+ {
+  "naam": "kluis",
+  "pagina": "kluis",
+  "titel": "Locking something in your Vault",
+  "duur": 17,
+  "stappen": [
+   [
+    0,
+    "Papers no one else should see go in the Vault."
+   ],
+   [
+    3.3,
+    "You open it with a password of its own, that only you know."
+   ],
+   [
+    7.2,
+    "Write a note, or add a file. It is locked on your own device before it leaves."
+   ],
+   [
+    13,
+    "Done? The padlock closes everything right away."
+   ]
+  ]
+ },
+ {
+  "naam": "factuur",
+  "pagina": "werk",
+  "titel": "From your hours to an invoice",
+  "duur": 20,
+  "stappen": [
+   [
+    0,
+    "Work keeps track of your hours, per customer."
+   ],
+   [
+    3.1,
+    "Choose Invoices, and make a new one for your customer. Your open hours are already in it."
+   ],
+   [
+    9.4,
+    "All correct? Make it final. It gets the next number by itself."
+   ],
+   [
+    15.8,
+    "You send it from your own mail, with the PDF already attached."
+   ]
+  ]
+ },
+ {
+  "naam": "terughalen",
+  "pagina": "opslag",
+  "titel": "Getting a deleted file back",
+  "duur": 15,
+  "stappen": [
+   [
+    0,
+    "Oops, this folder should not have been deleted."
+   ],
+   [
+    3.7,
+    "What you delete stays in the trash for another thirty days."
+   ],
+   [
+    7.6,
+    "Tap the dots, and then Restore."
+   ],
+   [
+    11.2,
+    "The folder is back in its place, with everything in it."
+   ]
+  ]
+ },
+ {
+  "naam": "toestel",
+  "pagina": "beveiliging",
+  "titel": "Lost a device? Remove it",
+  "duur": 17,
+  "stappen": [
+   [
+    0,
+    "Lost a laptop or phone? Devices shows where you are logged in."
+   ],
+   [
+    4.6,
+    "Tap the device you lost, and say that it is lost."
+   ],
+   [
+    8.2,
+    "Tap Remove. It is logged out at once."
+   ],
+   [
+    11.5,
+    "As soon as it is online again, it erases everything it kept from your cloud."
+   ]
+  ]
+ }
+]

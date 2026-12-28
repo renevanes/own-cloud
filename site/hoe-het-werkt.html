@@ -2,7 +2,7 @@
 <div class="vak lees">
 <h1>Hoe het werkt</h1>
 <p class="inleiding">"De cloud" is gewoon de computer van een ander. Eigen Cloud is software die daar een laag overheen legt: jij kiest de computers, en de software zorgt dat ze samen één cloud zijn.</p>
-<nav class="opblad" aria-label="Op deze pagina"><a href="#plekken">Waar je gegevens staan</a> <a href="#eigen-server">Eigen server</a> <a href="#opslag">Slimme opslag</a> <a href="#wat-als">Als er iets wegvalt</a> <a href="#bijwerken">Nieuwe versies</a> <a href="#lezen">Wat er op slot zit</a> <a href="#soeverein">Aanbieders</a></nav>
+<nav class="opblad" aria-label="Op deze pagina"><a href="#plekken">Waar je gegevens staan</a> <a href="#eigen-server">Eigen server</a> <a href="#opslag">Slimme opslag</a> <a href="#wat-als">Als er iets wegvalt</a> <a href="#testen">Back-ups testen</a> <a href="#bijwerken">Nieuwe versies</a> <a href="#lezen">Wat er op slot zit</a> <a href="#soeverein">Aanbieders</a></nav>
 
 <section id="film"><h2>De hele uitleg in nog geen drie minuten</h2>
 %%video-lang%%
@@ -16,7 +16,9 @@
   <div><dt>Scheidsrechter</dt><dd>Een kleine server zonder jouw gegevens. Hij stemt mee, zodat er nooit twee servers tegelijk denken dat zij de baas zijn.</dd></div>
   <div><dt>Twee back-ups</dt><dd>Elke paar seconden gaat wat er veranderde op slot naar twee opslagplekken. Wie die plek beheert, kan het niet lezen.</dd></div>
 </dl>
-<p>In de app zie je dit als tekening en op een kaart. Tik op een plek en je leest wat die doet.</p></section>
+<p>Het mag ook kleiner of groter: van één server met één back-up tot meer servers bij meer aanbieders. Je verandert het wanneer je wilt.</p>
+<p>In de app zie je dit als tekening en op een kaart. Tik op een plek en je leest wat die doet, en wat er bij jouw indeling gebeurt als er iets uitvalt.</p>
+<p class="meer"><a href="hulp-woorden.html">Alle woorden uitgelegd</a></p></section>
 
 <section id="eigen-server"><h2>Op je eigen server of een Raspberry Pi</h2>
 <p>Elke rol kan op een machine thuis of op kantoor draaien, ook samen met gehuurde servers. In de app kies je een rol en krijg je één opdracht om op die machine te plakken.</p>
@@ -60,7 +62,17 @@
 <tr><th scope="row">Alle servers</th><td>Je cloud is weg</td><td>Met je herstelsleutel komt alles terug uit de back-up. Dat duurt uren, geen dagen.</td></tr>
 <tr><th scope="row">Je herstelsleutel én al je servers</th><td>Je gegevens zijn weg</td><td>Niemand kan ze terughalen, ook wij niet. Bewaar de sleutel op papier, op twee plekken.</td></tr>
 </tbody></table></div>
-<p>Je bepaalt wat je cloud zelf herstelt en wat hij eerst aan jou vraagt. In de app zie je altijd wat hij op de achtergrond doet.</p></section>
+<p>Je bepaalt wat je cloud zelf herstelt en wat hij eerst aan jou vraagt. In de app zie je altijd wat hij op de achtergrond doet, en in het logboek wat al je servers melden.</p></section>
+
+<section id="testen"><h2>Een back-up telt pas als hij getest is</h2>
+<p>Je cloud test zijn back-ups zelf en stelt daarbij drie vragen. In de app zie je per vraag wanneer dat voor het laatst bewezen is, en hoe het bij elke opslagplek ging.</p>
+<dl class="rij">
+  <div><dt>Is alles er?</dt><dd>Elke dag kijkt je cloud of elk bestand op elke opslagplek staat. Mist er iets, dan zet hij het meteen opnieuw neer.</dd></div>
+  <div><dt>Is alles nog heel?</dt><dd>Elke dag haalt hij een deel op en vergelijkt het. Binnen een maand is alles een keer nagekeken.</dd></div>
+  <div><dt>Krijg ik mijn cloud terug?</dt><dd>Elke maand haalt hij alles echt terug uit een back-up, elke keer uit een andere opslagplek. Een nieuwe opslagplek komt meteen aan de beurt.</dd></div>
+</dl>
+<p>Hoe vaak dat gebeurt volgt je profiel, en je kunt het zelf aanpassen. Een opslagplek weghalen kan pas als bewezen is dat je cloud terug te halen is uit een plek die blijft.</p>
+<p class="meer"><a href="hulp-onderhoud.html">Back-ups en onderhoud in de app</a></p></section>
 
 <section id="bijwerken"><h2>Nieuwe versies</h2>
 <p>Je cloud werkt zichzelf bij, server voor server. Eerst is de reserve aan de beurt. Gaat dat goed, dan neemt die het werk over en volgt de hoofdserver.</p>
@@ -68,6 +80,8 @@
   <li><b>Wanneer jij wilt.</b> Je kiest de dagen en tijden, kijkt een versie eerst een paar dagen aan of zet bijwerken even stil. Een dringende herstelversie komt meteen, tenzij je dat uitzet.</li>
   <li><b>Eerst proefdraaien.</b> De nieuwe versie draait een uur of een dag op de reserve, terwijl je hoofdserver met de vorige klaarstaat. Gaat het mis, dan neemt die het weer over.</li>
   <li><b>Met een extra server.</b> Heb je er maar één, dan neemt een tijdelijke server het over tijdens het bijwerken.</li>
+  <li><b>Echt van Eigen Cloud.</b> Elke versie heeft een handtekening, en elke server kijkt die zelf na. Klopt hij niet, dan blijft je cloud op de versie die hij heeft.</li>
+  <li><b>Je kijkt mee.</b> Je ziet welke server aan de beurt is en hoelang het nog duurt.</li>
   <li><b>Terug kan ook.</b> Bevalt een versie niet, dan ga je terug naar een vorige.</li>
 </ul></section>
 

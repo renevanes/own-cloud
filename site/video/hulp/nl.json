@@ -1,0 +1,206 @@
+[
+ {
+  "naam": "rondleiding",
+  "pagina": "beginnen",
+  "titel": "De app in een halve minuut",
+  "duur": 32,
+  "stappen": [
+   [
+    0,
+    "Bij Vandaag staan je afspraken, je taken en je nieuwe mail bij elkaar."
+   ],
+   [
+    5.2,
+    "Onderin zitten de apps die je het meest gebruikt. Met één tik ben je er."
+   ],
+   [
+    10.6,
+    "Bij Meer staan al je andere apps, en voeg je er nieuwe aan toe."
+   ],
+   [
+    15.3,
+    "Iets kwijt? Het vergrootglas zoekt in je mail, je bestanden en ook in de instellingen."
+   ],
+   [
+    21.4,
+    "Het tandwiel brengt je naar de instellingen van de app waar je bent."
+   ],
+   [
+    26.2,
+    "En het vraagteken brengt je naar deze hulp, precies bij het goede onderwerp."
+   ]
+  ]
+ },
+ {
+  "naam": "mail",
+  "pagina": "mail",
+  "titel": "Je inbox opruimen",
+  "duur": 23,
+  "stappen": [
+   [
+    0,
+    "Je inbox opruimen gaat met je duim."
+   ],
+   [
+    2.8,
+    "Veeg een mail naar rechts als hij klaar is. Dan gaat hij naar je archief."
+   ],
+   [
+    8.2,
+    "Naar links vegen gooit hem weg. Vergist? Met Ongedaan maken staat hij er weer."
+   ],
+   [
+    14.4,
+    "Komt een mail nu niet uit? Open hem, en tik op het klokje."
+   ],
+   [
+    18.8,
+    "Kies wanneer hij terugkomt. Tot dan is hij uit je inbox."
+   ]
+  ]
+ },
+ {
+  "naam": "agenda",
+  "pagina": "agenda",
+  "titel": "Een afspraak in één zin",
+  "duur": 18,
+  "stappen": [
+   [
+    0,
+    "Een afspraak maken doe je in één zin, boven aan Vandaag."
+   ],
+   [
+    4.4,
+    "Typ wat, welke dag en hoe laat. De app leest mee en laat zien wat het wordt."
+   ],
+   [
+    10,
+    "Eén tik, en hij staat in je agenda."
+   ],
+   [
+    12.7,
+    "In je agenda staat hij op de goede dag. Tik op de dag om alles te zien."
+   ]
+  ]
+ },
+ {
+  "naam": "link",
+  "pagina": "bestanden",
+  "titel": "Een map delen met een link",
+  "duur": 18,
+  "stappen": [
+   [
+    0,
+    "Deze map wil je delen met iemand die geen account heeft. Tik op de puntjes."
+   ],
+   [
+    5.3,
+    "Kies Delen, en dan met een link."
+   ],
+   [
+    9,
+    "Je bepaalt zelf hoe lang de link werkt, en of er een wachtwoord op zit."
+   ],
+   [
+    14,
+    "De link is klaar. Kopieer hem, of stuur hem meteen door."
+   ]
+  ]
+ },
+ {
+  "naam": "kluis",
+  "pagina": "kluis",
+  "titel": "Iets op slot in je Kluis",
+  "duur": 19,
+  "stappen": [
+   [
+    0,
+    "Papieren die niemand anders mag zien, zet je in de Kluis."
+   ],
+   [
+    4.2,
+    "Je opent hem met een eigen wachtwoord, dat alleen jij kent."
+   ],
+   [
+    8.3,
+    "Maak een notitie, of zet er een bestand in. Het gaat op je eigen toestel al op slot."
+   ],
+   [
+    14.6,
+    "Klaar? Met het slotje gaat alles meteen weer dicht."
+   ]
+  ]
+ },
+ {
+  "naam": "factuur",
+  "pagina": "werk",
+  "titel": "Van je uren naar een factuur",
+  "duur": 20,
+  "stappen": [
+   [
+    0,
+    "Bij Werk hou je je uren bij, per klant."
+   ],
+   [
+    3,
+    "Kies Facturen, en maak een nieuwe voor je klant. Je open uren staan er al in."
+   ],
+   [
+    8.9,
+    "Klopt het? Maak hem definitief. Hij krijgt vanzelf het volgende nummer."
+   ],
+   [
+    15.2,
+    "Je verstuurt hem vanuit je eigen mail, met de pdf er al bij."
+   ]
+  ]
+ },
+ {
+  "naam": "terughalen",
+  "pagina": "opslag",
+  "titel": "Een weggegooid bestand terughalen",
+  "duur": 15,
+  "stappen": [
+   [
+    0,
+    "Oeps, deze map had niet weg gemoeten."
+   ],
+   [
+    3.7,
+    "Wat je weggooit, blijft nog dertig dagen in de prullenbak."
+   ],
+   [
+    7.6,
+    "Tik op de puntjes, en dan op Terugzetten."
+   ],
+   [
+    11.3,
+    "De map staat weer op zijn plek, met alles erin."
+   ]
+  ]
+ },
+ {
+  "naam": "toestel",
+  "pagina": "beveiliging",
+  "titel": "Een toestel kwijt? Sluit het af",
+  "duur": 19,
+  "stappen": [
+   [
+    0,
+    "Laptop of telefoon kwijt? Bij Toestellen zie je waar je bent ingelogd."
+   ],
+   [
+    5.4,
+    "Tik op het toestel dat je kwijt bent, en zet aan dat het kwijt is."
+   ],
+   [
+    10,
+    "Tik op Afsluiten. Het is dan meteen uitgelogd."
+   ],
+   [
+    13.6,
+    "Zodra het weer verbinding heeft, wist het alles wat het van je cloud bewaarde."
+   ]
+  ]
+ }
+]

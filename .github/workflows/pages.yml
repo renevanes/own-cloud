@@ -4,10 +4,12 @@ name: Openbare site
 on:
   push:
     branches: [main]
-    paths: &paden ["site/**", "taal/*/site/**", "scripts/site.ts", "aanbieders.json", "src/broker/config.ts", "web/shared/soevereiniteit.js", "taal/*/web/shared/soevereiniteit.js.json", "web/shared/aanbiederfeiten.js", "taal/*/web/shared/aanbiederfeiten.js.json", "web/shared/tokens.css", ".github/workflows/pages.yml", test/site.test.ts]
+    paths: &paden ["site/**", "taal/*/site/**", "scripts/site.ts", "scripts/hulp*.ts", "scripts/films/**", "aanbieders.json", "src/broker/config.ts", "web/shared/soevereiniteit.js", "taal/*/web/shared/soevereiniteit.js.json", "web/shared/aanbiederfeiten.js", "taal/*/web/shared/aanbiederfeiten.js.json", "web/shared/tokens.css", ".github/workflows/pages.yml", test/site.test.ts, test/hulp.test.ts]
   # Een voorstel voor alleen de site heeft hier zijn hele controle; de andere controles slaan het over.
   pull_request:
     paths: *paden
+  # De hulp op de site komt uit de teksten van de app zelf (scripts/hulp.ts). Die wijzigen met een gewone versie; elke nacht gaat de site daar vanzelf in mee.
+  schedule: [{ cron: "23 2 * * *" }]
   workflow_dispatch: {}
 permissions:
   contents: read
@@ -29,7 +31,7 @@ jobs:
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
         with: { node-version: 26, cache: npm }
       - run: npm ci || npm ci   # één keer opnieuw als het netwerk hapert
-      - run: npm test -- test/site.test.ts test/taal.test.ts
+      - run: npm test -- test/site.test.ts test/hulp.test.ts test/taal.test.ts
       - run: npm run site
       - id: pages
         name: Staat Pages aan?

@@ -79,7 +79,7 @@ video.staand { display: none; max-width: 420px; margin-inline: auto; }
 .punt h3 { font-size: 1.45rem; letter-spacing: -.02em; }
 .punt h3 small { display: block; margin-top: 7px; font-size: 1rem; font-weight: 400; letter-spacing: 0; color: var(--muted); }
 .punt p { max-width: 64ch; }
-.meer { margin-top: 18px; }
+.meer { margin-top: 18px; } .meer a { margin-right: 22px; }
 .voorwie { padding-top: 0; }
 
 .wegen { padding-bottom: clamp(56px, 8vw, 104px); }
@@ -113,6 +113,34 @@ thead th { border-top: 0; font-size: 14px; color: var(--muted); font-weight: 500
 .bundels ul { list-style: none; padding: 0; font-size: 15.5px; gap: 7px; }
 .bundels .klein { margin-top: 14px; }
 
+/* De hulp (scripts/hulp.ts). */
+.hulp { max-width: 860px; } .hulp.begin { max-width: var(--breed); }
+.kruimel { font-size: 15.5px; color: var(--muted); margin-bottom: 14px; }
+.label { display: inline-block; font-size: 13.5px; font-weight: 500; color: var(--accent); background: var(--bg); border-radius: 7px; padding: 1px 8px; margin-left: 4px; }
+.kunnen { margin-top: 22px !important; color: var(--text); }
+.hulp section h2, .ook h2 { font-size: 1.5rem; }
+.vragen { border-top: 1px solid var(--line); }
+.hulp .vragen details { border: 0; border-bottom: 1px solid var(--line); border-radius: 0; padding: 0; } .hulp .vragen details[open] { padding-bottom: 18px; }
+.hulp .vragen summary { position: relative; padding: 11px 0 11px 24px; font-weight: 500; list-style: none; } .hulp .vragen summary::-webkit-details-marker { display: none; }
+.hulp .vragen summary::before { content: ""; position: absolute; left: 2px; top: 20px; width: 8px; height: 8px; border: solid var(--accent); border-width: 0 2px 2px 0; transform: rotate(-45deg); transition: transform .15s; } .hulp .vragen details[open] > summary::before { transform: rotate(45deg); }
+.hulp .vragen summary:hover { color: var(--accent); }
+.hulp .vragen p { padding-left: 24px; max-width: 66ch; }
+.hulp ol { margin: 0; padding-left: 24px; display: grid; gap: 10px; }
+.weg { color: var(--muted); margin-bottom: -8px; } .rij + .weg { margin-top: 14px; } .rij dt { font-weight: 600; } .hulp .rij div { grid-template-columns: minmax(0, 1fr) minmax(0, 1.6fr); }
+.ook { margin-top: 56px; padding-top: 24px; border-top: 1px solid var(--line); } .ook .opblad { margin-top: 16px; }
+.zoek { margin-top: 28px; display: grid; gap: 8px; max-width: 640px; } .zoek[hidden] { display: none; } .zoek label { font-weight: 600; }
+.zoek input { font: inherit; font-size: 18px; width: 100%; box-sizing: border-box; padding: 14px 16px; border: 2px solid var(--accent); border-radius: 14px; background: var(--panel); color: var(--text); } .zoek input::placeholder { color: var(--muted); font-style: italic; opacity: 1; }
+#gevonden { max-width: 760px; margin-top: 20px; } #gevonden a { display: grid; gap: 3px; padding: 14px 0; border-top: 1px solid var(--line); color: inherit; text-decoration: none; } #gevonden b { color: var(--accent); font-weight: 600; } #gevonden small { font-weight: 400; color: var(--muted); font-size: 14px; } #gevonden span { font-size: 16px; } #gevonden a:hover b { text-decoration: underline; }
+.onderwerpen { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 230px), 1fr)); gap: 40px 36px; margin-top: 44px; } .onderwerpen[hidden] { display: none; }
+.hulp .onderwerpen section { margin: 0; gap: 6px; align-content: start; } .hulp .onderwerpen h2 { font-size: 1.2rem; letter-spacing: -.01em; }
+.onderwerpen ul { list-style: none; padding: 0; gap: 0; margin-top: 6px; } .onderwerpen li a { display: block; padding: 7px 0; text-decoration: none; } .onderwerpen li a:hover { text-decoration: underline; }
+.vak.filmpjes { padding-block: 0 clamp(64px, 9vw, 110px); max-width: calc(4 * 215px + 40px); margin-inline: max(20px, (100% - var(--breed)) / 2) auto; } .filmpjes ul { display: grid; list-style: none; margin: 22px 0 0; padding: 0; grid-template-columns: repeat(auto-fill, minmax(min(46%, 190px), 1fr)); gap: 24px 18px; } .filmpjes a { display: grid; gap: 10px; text-decoration: none; font-weight: 600; line-height: 1.35; } .filmpjes img { width: 100%; height: auto; border-radius: 16px; background: var(--nacht); }
+.filmpje { display: grid; grid-template-columns: minmax(0, 300px) minmax(0, 1fr); gap: clamp(24px, 4vw, 44px); align-items: center; margin-top: 40px; } .filmpje video { max-width: 300px; }
+.stappen { counter-reset: stap; list-style: none; padding: 0 !important; margin-top: 16px !important; gap: 4px !important; } .stappen li { counter-increment: stap; }
+.stappen button { display: grid; grid-template-columns: 26px minmax(0, 1fr); gap: 10px; width: 100%; font: inherit; font-size: 16px; line-height: 1.45; text-align: left; color: inherit; background: none; border: 0; border-radius: 10px; padding: 9px 10px; cursor: pointer; } .stappen button::before { content: counter(stap); font-weight: 600; color: var(--accent); }
+.stappen button:hover, .stappen button[aria-current] { background: var(--bg); }
+.tabel.kort th[scope=row] { font-weight: 600; width: 34%; }
+
 .voet { background: var(--nacht); color: var(--mist); padding: 36px 0; font-size: 15px; }
 .voet .vak { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 24px 48px; }
 .voet p { max-width: 58ch; } .voet .versie { margin-top: 12px; } .voet ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; } .voet a { color: #fff; }
@@ -131,7 +159,10 @@ thead th { border-top: 0; font-size: 14px; color: var(--muted); font-weight: 500
 @media (max-width: 620px) {
   .punt, .twee, .bundels { grid-template-columns: minmax(0, 1fr); }
   .twee > div + div, .bundels > div + div { border-left: 0; border-top: 1px solid var(--line); }
-  .kan div, .rij div { grid-template-columns: minmax(0, 1fr); gap: 2px; }
+  .kan div, .rij div, .hulp .rij div { grid-template-columns: minmax(0, 1fr); gap: 2px; }
+  .onderwerpen { gap: 30px; } .onderwerpen ul { grid-template-columns: 1fr 1fr; gap: 0 14px; } .onderwerpen li a { line-height: 1.35; padding: 9px 0; }
+  .filmpje { grid-template-columns: minmax(0, 1fr); } .filmpje video { margin-inline: auto; }
+  .tabel.kort th[scope=row] { width: auto; } .tabel.kort td:nth-child(2):last-child::before { content: none; }
   video.liggend { display: none; } video.staand { display: block; }
   /* De proef: de clouds onder elkaar, met de namen naast de tekening. Naast elkaar worden de letters te klein. */
   .proef { padding: 20px 14px; } .proef h2 { font-size: 1.3rem; } .app { font-size: 17px; }
