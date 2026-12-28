@@ -44,6 +44,9 @@ Kies daarna *Actions → Mijn cloud → Run workflow*:
 - **noodsleutel-aan**: laat `NOODSLEUTEL` je back-ups openen in plaats van `CLOUD_WACHTWOORD`, zie [Noodsleutel](#noodsleutel).
 - **hoofd-bijwerken**: zet de nieuwste versie op alleen je hoofdcloud. Voor als de reserve stil ligt en je cloud daarom wacht met bijwerken.
   Er komt eerst een verse volledige back-up. Je cloud is een paar minuten weg; komt de nieuwe versie niet gezond op, dan gaat de vorige terug.
+- **servers-bijwerken**: zet de nieuwste versie rechtstreeks op je servers, één voor één: eerst de reserve, als laatste de server die leidt.
+  Voor als je cloud zijn eigen bijwerken niet afmaakt. Dit gaat alleen door als elke server met je gegevens helemaal bij is, zodat er altijd een
+  tweede is die alles heeft. Je cloud is een paar tellen weg als de leiding wisselt.
 - **firewall-dicht**: zet de firewall van UpCloud voor je server; alleen de poorten van je cloud blijven open. De cloud doet dit
   ook zelf, elke 6 uur. **firewall-open** is de noodknop: alles weer open, tot je *firewall-dicht* kiest.
 - **vernieuwen**: geeft je server een nieuwe, versleutelde schijf met de nieuwste beveiliging, op hetzelfde adres. Je cloud is

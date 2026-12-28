@@ -1,0 +1,14 @@
+{
+ "; een andere neemt het over": "; another one takes over",
+ "Bijwerken lukte niet: {0}. {1} De rest blijft op zijn versie.": "Updating failed: {0}. {1} The rest stay on their version.",
+ "De server die nu leidt": "The server now in the lead",
+ "De vorige versie draait daar weer.": "The previous version is running there again.",
+ "De server meldde zich niet op tijd terug. De rest blijft op zijn versie. Kies 'status'.": "The server did not report back in time. The rest stay on their version. Choose 'status'.",
+ "Niet alle dataservers hebben nu alles; er is niets veranderd": "Not all data servers have everything right now; nothing has changed",
+ "Na het bijwerken deden niet alle servers weer helemaal mee. De rest blijft op zijn versie. Kies 'status'.": "After updating, not all servers were fully taking part again. The rest stay on their version. Choose 'status'.",
+ "De reserve": "The standby",
+ "{0} kan zichzelf niet bijwerken; hij blijft zoals hij is": "{0} cannot update itself; it stays as it is",
+ "Daar is niets veranderd.": "Nothing has changed there.",
+ "Een server draait na het bijwerken nog de oude versie. Kies 'status'.": "A server is still running the old version after updating. Choose 'status'.",
+ "Er is geen reserve; kies 'hoofd-bijwerken'. Er is niets veranderd": "There is no standby; choose 'hoofd-bijwerken'. Nothing has changed"
+}

@@ -657,7 +657,9 @@ async function stap(svc: ClusterService, p: S, s: S, job?: { id: string }): Prom
     while (queue.length) {
       const n = node(queue[0]);
       if (!n || n.status !== "ready") { queue.shift(); continue; }
-      if (versionOf(svc, n) === p.version) { queue.shift(); continue; }
+      const heeft = versionOf(svc, n);
+      // Ook wie al verder is (rechtstreeks bijgewerkt, `servers-bijwerken`) slaat hij over: een gewone update zet nooit een oudere versie terug.
+      if (heeft === p.version || (!p.terug && compareVersions(heeft ?? "?", p.version) === 1)) { queue.shift(); continue; }
       break;
     }
     if (!queue.length) {

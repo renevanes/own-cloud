@@ -12,12 +12,15 @@ export function fakeS3() {
   const buckets = new Map<string, Bucket>();
   let n = 0;
   /** `hangt`: geen antwoord geven, zoals bij een storing. `ingetrokken`: toegangssleutels die niet meer werken.
-   *  `bestandMs`: zo lang duurt het voordat een bestand (mail, foto) is aangenomen. Wijzigingen in de database gaan gewoon door. */
-  const st = { hangt: false, bestandMs: 0, ingetrokken: new Set<string>() };
+   *  `bestandMs`: zo lang duurt het voordat een bestand (mail, foto) is aangenomen. Wijzigingen in de database gaan gewoon door.
+   *  `traag`: waar hij met dit verzoek op wacht. */
+  const st = { hangt: false, bestandMs: 0, ingetrokken: new Set<string>(), traag: (_methode: string, _bucket: string, _key: string): Promise<void> | null => null };
   const server = http.createServer((req, res) => {
     const chunks: Buffer[] = [];
     req.on("data", (d) => chunks.push(d));
-    req.on("end", () => {
+    req.on("end", async () => {
+      const [, naam = "", ...pad] = decodeURIComponent(new URL(req.url!, "http://x").pathname).split("/"), wacht = st.traag(req.method!, naam, pad.join("/"));
+      if (wacht) await wacht;
       if (st.hangt) return void setTimeout(() => req.destroy(), 8000);
       const u = new URL(req.url!, "http://x");
       const [, bucketName, ...rest] = decodeURIComponent(u.pathname).split("/");
