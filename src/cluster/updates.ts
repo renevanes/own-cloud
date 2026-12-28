@@ -36,6 +36,7 @@ import { place } from "./places.js";
 import { opVolgorde } from "./startopslag.js";
 import { eigenSlot, hostLevel } from "./hostlevel.js";
 import { bereikbaar, gemaakt, kostPerKeer, plekVoor, vraagExtra, type Extra } from "./extraserver.js";
+import { isWarm } from "../warm.js";
 import { besluit, loopt, type Keuze, type Proef } from "./proef.js";
 import { bijhalen, noteer, type Achter, type Fase } from "./updateverloop.js";
 import { rpc } from "./transport.js";
@@ -46,7 +47,7 @@ import type { ClusterService, NodeRow } from "./service.js";
 export interface Release { version: string; image: string; caddyImage?: string | null; /** Gevonden op de rustige lijn. */ rustig?: boolean; /** Tot welke versie een cloud terug mag (vorige.ts). */ terug?: string | null; /** Wie deze versie of een oudere draait, werkt zo snel mogelijk bij (bijwerktijd.ts). */ dringend?: string | null; /** Nagekeken (uitgave.ts); null bij een eigen bouw. */ echt?: Echt | null }
 /** Hoe groot een server is, zoals hij het zelf ziet: geheugen en schijf in GB. */
 export interface Maat { cpus: number; ram: number; schijf?: number }
-export interface NodeInfo { version: string; updater: boolean; result: UpdateResult | null; features?: string[]; /** Bestanden die deze server nog moet ophalen. */ mist?: number; /** Daarvan nergens te vinden (kwijt.ts). */ kwijt?: number; /** Bestanden die nog alleen op deze server staan (service/eerstekopie.ts). */ alleenHier?: number; maat?: Maat; /** Bytes op de schijf van deze server. */ ruimte?: Ruimte; /** Hoe dicht de server zelf zit (hostlevel.ts). */ dicht?: number | null; /** De gegevens staan in een map met ons eigen slot (cloudinit.ts). */ slot?: boolean; /** "x64" of "arm64". */ soort?: string; /** Bijvoorbeeld "Raspberry Pi 5". */ apparaat?: string; /** Sinds wanneer de machine zelf aan staat (ms). */ aan?: number; /** Wat deze server zelf naging over de versie die hij draait (bewijs.ts). */ echt?: Bewijs }
+export interface NodeInfo { version: string; updater: boolean; result: UpdateResult | null; features?: string[]; /** Bestanden die deze server nog moet ophalen. */ mist?: number; /** Daarvan nergens te vinden (kwijt.ts). */ kwijt?: number; /** Bestanden die nog alleen op deze server staan (service/eerstekopie.ts). */ alleenHier?: number; maat?: Maat; /** Bytes op de schijf van deze server. */ ruimte?: Ruimte; /** Hoe dicht de server zelf zit (hostlevel.ts). */ dicht?: number | null; /** De gegevens staan in een map met ons eigen slot (cloudinit.ts). */ slot?: boolean; /** "x64" of "arm64". */ soort?: string; /** Bijvoorbeeld "Raspberry Pi 5". */ apparaat?: string; /** Sinds wanneer de machine zelf aan staat (ms). */ aan?: number; /** Wat deze server zelf naging over de versie die hij draait (bewijs.ts). */ echt?: Bewijs; /** false: net gestart, en de database moet nog van de schijf komen (warm.ts). */ warm?: boolean }
 
 /**
  * Wat deze versie kan, voor de andere servers. "users" = kent de tabel users en de kolom user_id (meerdere gebruikers).
@@ -66,7 +67,7 @@ const file = (name: string) => path.join(config.dataDir, name);
 export function localNodeInfo(): NodeInfo {
   let result: UpdateResult | null = null;
   try { result = JSON.parse(fs.readFileSync(file("update-result.json"), "utf8")); } catch { /* nog geen update gehad */ }
-  return { version: VERSION(), updater: fs.existsSync(file("updater.json")), result, features: FEATURES, maat: maat(), ruimte: schijfmeter.ruimte(config.dataDir) ?? undefined, dicht: hostLevel(), slot: eigenSlot(), soort: process.arch, apparaat: apparaat(), aan: Math.round(Date.now() - os.uptime() * 1000), echt: bewijs(config.dataDir, VERSION()) };
+  return { version: VERSION(), updater: fs.existsSync(file("updater.json")), result, features: FEATURES, maat: maat(), ruimte: schijfmeter.ruimte(config.dataDir) ?? undefined, dicht: hostLevel(), slot: eigenSlot(), soort: process.arch, apparaat: apparaat(), aan: Math.round(Date.now() - os.uptime() * 1000), echt: bewijs(config.dataDir, VERSION()), warm: isWarm() };
 }
 
 export function maat(): Maat {
@@ -269,6 +270,9 @@ export async function fetchNodeInfo(svc: ClusterService, n: NodeRow): Promise<No
   if (!n.cluster_url) throw new Error("geen adres");
   return rpc<NodeInfo>(svc.keys.cluster, n.cluster_url, { type: "nodeInfo" }, 3000);
 }
+
+/** Net gestart en nog niet klaar om te leiden (warm.ts)? Een server die niet antwoordt of een oudere versie heeft, houdt niets op. */
+export const nogKoud = async (svc: ClusterService, n: NodeRow | undefined) => !!n && n.id !== svc.self.id && (await fetchNodeInfo(svc, n).catch(() => null))?.warm === false;
 
 /** Elke 5 minuten (leider): nieuwste versie opzoeken en zo nodig een update starten of melden (niet met alleenKijken). */
 export async function checkForUpdates(svc: ClusterService, opts: { force?: boolean; alleenKijken?: boolean } = {}) {
@@ -676,6 +680,8 @@ async function stap(svc: ClusterService, p: S, s: S, job?: { id: string }): Prom
       }
       if (!s.bij) return { state: { ...s, bij: Date.now() } };
       if (Date.now() - s.bij < stabiel(svc)) return;
+      // De volgende stap geeft hem misschien de leiding. Vlak na een herstart staat er niets in zijn geheugen, en dan zou je cloud stilstaan.
+      if (await nogKoud(svc, node(s.vorige ?? ""))) return;
       return { state: { ...s, klaar: null, bij: null } };
     }
     const queue: string[] = [...s.queue];

@@ -39,10 +39,10 @@ registreerSoort({ id: "chat.bericht", onderdeel: "chat", deel: DEEL, naam: "Nieu
   standaard: { telefoon: false, computer: false, lijst: false }, direct: true });
 registreerVertrek({ id: "chat", naam: "Gesprekken in Chat", eigen: true, wissen: vertrek });
 
-zoekbron({ soort: DEEL, titel: "Chat", icoon: "gesprek", zoek(me, woorden, aantal, vanaf) {
+zoekbron({ soort: DEEL, titel: "Chat", icoon: "gesprek", async zoek(me, woorden, aantal, vanaf) {
   if (!onderdeelAan(DEEL, me)) return { totaal: 0, items: [] };
   const er = new Map(mijne(me).map((x) => [x.g.id, x])), w = perWoord("instr(plat(concat_ws(' ', b.tekst, (SELECT group_concat(naam, ' ') FROM chat_bijlagen WHERE bericht_id = b.id))), ?)", woorden);
-  const r = bladzijde("b.gesprek_id, b.nr, b.user_id, b.gemaakt, substr(b.tekst, 1, 4000) AS tekst, (SELECT group_concat(naam, ', ') FROM chat_bijlagen WHERE bericht_id = b.id) AS mee",
+  const r = await bladzijde("b.gesprek_id, b.nr, b.user_id, b.gemaakt, substr(b.tekst, 1, 4000) AS tekst, (SELECT group_concat(naam, ', ') FROM chat_bijlagen WHERE bericht_id = b.id) AS mee",
     `FROM chat_berichten b JOIN chat_leden l ON l.gesprek_id = b.gesprek_id AND l.user_id = ? WHERE b.nr > l.vanaf AND b.weg = 0 AND b.wat IS NULL AND b.gesprek_id IN (SELECT value FROM json_each(?)) AND ${w.sql}`, [me, JSON.stringify([...er.keys()]), ...w.params], "b.gemaakt DESC, b.id DESC", aantal, vanaf);
   return { totaal: r.totaal, items: (r.rijen as { gesprek_id: number; nr: number; user_id: number; gemaakt: number; tekst: string; mee: string | null }[]).map((b) => {
     const x = er.get(b.gesprek_id)!, tekst = b.tekst.replace(/\s+/g, " ").trim() || b.mee || "", at = Math.max(0, plat(tekst).indexOf(woorden[0] ?? "") - 40);

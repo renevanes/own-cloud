@@ -65,26 +65,26 @@ test("welke woorden en welke dagen", () => {
   assert.equal(stuk("a ".repeat(500) + "naald in de hooiberg", ["naald"], 60).includes("naald"), true);
 });
 
-test("de vraag krijgt de gegevens die erbij passen", () => {
-  const vandaag = vind("Wat staat er vandaag op het programma?").tekst;
+test("de vraag krijgt de gegevens die erbij passen", async () => {
+  const vandaag = (await vind("Wat staat er vandaag op het programma?")).tekst;
   assert.match(vandaag, /^Nu: woensdag 23 december 2026, 12:40\./);
   assert.match(vandaag, /vandaag, woensdag 23 december 15:00 tot 15:30: Tandarts \(Kerkstraat 12\)/);
   assert.match(vandaag, /Vuilnis buiten zetten \(vandaag/); assert.match(vandaag, /Belasting nakijken \(te laat, zondag 20 december\)/);
   assert.doesNotMatch(vandaag, /oma|kerstdag|Sporten/);
-  assert.match(vind("Heb ik zaterdag plannen?").tekst, /zaterdag 26 december, hele dag: Tweede kerstdag/);
-  assert.match(vind("wat doe ik volgende week").tekst, /dinsdag 29 december 18:00 tot 19:00: Sporten/, "een herhaling wordt uitgerekend");
-  const ketel = vind("Wanneer komt de monteur voor de cv-ketel?");
+  assert.match((await vind("Heb ik zaterdag plannen?")).tekst, /zaterdag 26 december, hele dag: Tweede kerstdag/);
+  assert.match((await vind("wat doe ik volgende week")).tekst, /dinsdag 29 december 18:00 tot 19:00: Sporten/, "een herhaling wordt uitgerekend");
+  const ketel = await vind("Wanneer komt de monteur voor de cv-ketel?");
   assert.match(ketel.tekst, /van Installatiebedrijf Jansen.*tussen 8 en 10 uur.*129 euro/); assert.doesNotMatch(ketel.tekst, /https?:/, "links blijven eruit");
   assert.equal(ketel.bronnen[0].soort, "mail");
-  assert.match(vind("wat is de wificode van het vakantiehuis").tekst, /zeester42/);
-  assert.match(vind("hoe laat vertrekt de trein naar Parijs").tekst, /^Nu: /);
-  assert.ok(vind("wat staat er vandaag, morgen en dit weekend", 1, 300).tekst.length < 420, "past in de ruimte");
+  assert.match((await vind("wat is de wificode van het vakantiehuis")).tekst, /zeester42/);
+  assert.match((await vind("hoe laat vertrekt de trein naar Parijs")).tekst, /^Nu: /);
+  assert.ok((await vind("wat staat er vandaag, morgen en dit weekend", 1, 300)).tekst.length < 420, "past in de ruimte");
 });
 
-test("nooit iets van een ander", () => {
-  assert.doesNotMatch(vind("wat is de kluiscode").tekst, /9911/);
-  assert.match(vind("wat is de kluiscode", lidId).tekst, /9911/);
-  assert.doesNotMatch(vind("wat staat er vandaag in mijn agenda, taken en mail", lidId).tekst, /Tandarts|Vuilnis|Jansen/);
+test("nooit iets van een ander", async () => {
+  assert.doesNotMatch((await vind("wat is de kluiscode")).tekst, /9911/);
+  assert.match((await vind("wat is de kluiscode", lidId)).tekst, /9911/);
+  assert.doesNotMatch((await vind("wat staat er vandaag in mijn agenda, taken en mail", lidId)).tekst, /Tandarts|Vuilnis|Jansen/);
 });
 
 test("je kiest zelf wat hij mag lezen, en hoe hij antwoordt", async () => {
@@ -96,8 +96,8 @@ test("je kiest zelf wat hij mag lezen, en hoe hij antwoordt", async () => {
   ok(await call("PUT", "/api/assistent/mijn", { soorten: [...SOORTEN], over: "", lengte: "normaal" }));
 });
 
-test("een vervolgvraag zoekt ook op de vraag ervoor", () => {
-  const v = opstellen(1, { vraag: "En wat kost dat?", tz, gesprek: [{ rol: "ik", tekst: "Wanneer komt de monteur voor de cv-ketel?" }, { rol: "assistent", tekst: "Dinsdag 5 januari." }] }, 3600, NU);
+test("een vervolgvraag zoekt ook op de vraag ervoor", async () => {
+  const v = await opstellen(1, { vraag: "En wat kost dat?", tz, gesprek: [{ rol: "ik", tekst: "Wanneer komt de monteur voor de cv-ketel?" }, { rol: "assistent", tekst: "Dinsdag 5 januari." }] }, 3600, NU);
   assert.match(v.berichten.at(-1)!.content, /129 euro/); assert.equal(v.berichten.length, 4);
 });
 

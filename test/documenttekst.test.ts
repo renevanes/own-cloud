@@ -18,7 +18,7 @@ let app: Awaited<ReturnType<typeof buildApp>>, owner = "", lid = "", lidId = 0;
 const call = (method: string, url: string, payload?: unknown, token = owner) => app.inject({ method: method as "GET", url, payload: payload as never, headers: { authorization: `Bearer ${token}` } });
 const ok = (r: any, code = 200) => { assert.equal(r.statusCode, code, r.body); return r.json(); };
 const vind = async (q: string, soort: string, token = owner) => ok(await call("GET", `/api/zoeken?q=${encodeURIComponent(q)}&soort=${soort}`, undefined, token)).groepen[0].items as any[];
-const vraag = (q: string, me = 1, soorten = [...SOORTEN]) => verzamel(me, q, { tz: "Europe/Amsterdam", ruimte: 3600, soorten }).tekst;
+const vraag = async (q: string, me = 1, soorten = [...SOORTEN]) => (await verzamel(me, q, { tz: "Europe/Amsterdam", ruimte: 3600, soorten })).tekst;
 const upload = async (naam: string, inhoud: Buffer) => {
   const kop = `--b\r\nContent-Disposition: form-data; name="file"; filename="${naam}"\r\nContent-Type: application/octet-stream\r\n\r\n`;
   return ok(await app.inject({ method: "POST", url: "/api/bestanden/upload", headers: { authorization: `Bearer ${owner}`, "content-type": "multipart/form-data; boundary=b" }, payload: Buffer.concat([Buffer.from(kop), inhoud, Buffer.from("\r\n--b--\r\n")]) }));
@@ -66,22 +66,22 @@ test("wat in een bestand of bijlage staat is te vinden, ook door de assistent, m
   await lees(); assert.equal(await drainDocumenten(), 0, "ook een kapot bestand komt niet steeds terug");
   assert.deepEqual((await vind("polisnummer", "bestanden")).map((x) => x.titel), ["polis.pdf"]);
   const [m] = await vind("aquadrome", "mail"); assert.equal(m.titel, "Het rooster"); assert.match(m.tekst, /rooster\.txt: Maandag zwemles/);
-  assert.match(vraag("Wat is het eigen risico van mijn polis?"), /polis\.pdf.*385 euro/); assert.match(vraag("wanneer is het zwemles"), /bijlage rooster\.txt: Maandag zwemles in het Aquadrome/);
-  assert.doesNotMatch(vraag("Wat is het eigen risico van mijn polis?", 1, ["agenda"]), /385/, "de schakelaars gelden ook voor de inhoud");
+  assert.match(await vraag("Wat is het eigen risico van mijn polis?"), /polis\.pdf.*385 euro/); assert.match(await vraag("wanneer is het zwemles"), /bijlage rooster\.txt: Maandag zwemles in het Aquadrome/);
+  assert.doesNotMatch(await vraag("Wat is het eigen risico van mijn polis?", 1, ["agenda"]), /385/, "de schakelaars gelden ook voor de inhoud");
   for (const [q, s] of [["polisnummer", "bestanden"], ["aquadrome", "mail"]]) assert.deepEqual(await vind(q, s, lid), []);
-  assert.doesNotMatch(vraag("polisnummer en zwemles", lidId), /778812|Aquadrome/);
+  assert.doesNotMatch(await vraag("polisnummer en zwemles", lidId), /778812|Aquadrome/);
   db.prepare("DELETE FROM messages WHERE id = ?").run(bericht); assert.equal(db.prepare("SELECT COUNT(*) FROM bijlage_tekst").pluck().get(), 0, "bericht weg, tekst weg");
 });
 
-test("de assistent wijst de weg in de app en kent je foto's", () => {
-  const weg = vraag("Waar zet ik meldingen uit?", 1, []); assert.match(weg, /Waar je dit in de app vindt[\s\S]*ga naar .*Meldingen/);
-  assert.doesNotMatch(vraag("Wat eten we morgen?"), /in de app vindt/);
-  assert.match(verzamel(1, "Where do I turn off notifications?", { tz: "Europe/Amsterdam", ruimte: 3600, soorten: [], taal: "en" }).tekst, /Where to find this in the app\]\n- Notifications: go to Settings, then Notifications/);
+test("de assistent wijst de weg in de app en kent je foto's", async () => {
+  const weg = await vraag("Waar zet ik meldingen uit?", 1, []); assert.match(weg, /Waar je dit in de app vindt[\s\S]*ga naar .*Meldingen/);
+  assert.doesNotMatch(await vraag("Wat eten we morgen?"), /in de app vindt/);
+  assert.match((await verzamel(1, "Where do I turn off notifications?", { tz: "Europe/Amsterdam", ruimte: 3600, soorten: [], taal: "en" })).tekst, /Where to find this in the app\]\n- Notifications: go to Settings, then Notifications/);
   const nu = Date.now(), foto = Number(db.prepare("INSERT INTO photos (sha256, path, filename, mime, taken_at, added, size, user_id, description) VALUES ('x','x','IMG_7.jpg','image/jpeg',?,1,1,1,'Strand Zandvoort')").run(nu).lastInsertRowid);
   db.prepare("INSERT INTO photo_tags (photo_id, tag) VALUES (?,'vlieger')").run(foto);
-  assert.match(vraag("Heb ik foto's van Zandvoort?"), /Foto's[\s\S]*foto Strand Zandvoort, gemaakt .*vlieger/);
-  assert.match(vraag("welke foto's heb ik vandaag gemaakt"), /Strand Zandvoort/);
-  assert.doesNotMatch(vraag("Heb ik foto's van Zandvoort?", lidId), /vlieger|Strand/); assert.doesNotMatch(vraag("Heb ik foto's van Zandvoort?", 1, ["mail"]), /Strand/);
+  assert.match(await vraag("Heb ik foto's van Zandvoort?"), /Foto's[\s\S]*foto Strand Zandvoort, gemaakt .*vlieger/);
+  assert.match(await vraag("welke foto's heb ik vandaag gemaakt"), /Strand Zandvoort/);
+  assert.doesNotMatch(await vraag("Heb ik foto's van Zandvoort?", lidId), /vlieger|Strand/); assert.doesNotMatch(await vraag("Heb ik foto's van Zandvoort?", 1, ["mail"]), /Strand/);
 });
 
 test("een oude keuze blijft gelden: stond alles aan dan staat foto's ook aan, anders niet", async () => {

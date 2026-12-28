@@ -16,6 +16,7 @@ import { destroy, pathOf, trash } from "../bestanden/store.js";
 import { wisVersies } from "../bestanden/versies.js";
 import { runtime } from "../cluster/runtime.js";
 import { db, setSetting } from "../db.js";
+import { ernaast } from "../leesdraad.js";
 import { wisBerichten } from "../mail/store.js";
 import { alleGroepen } from "../groepen/index.js";
 import { allePostvakken, mijnPostvakken } from "../postvakken/toegang.js";
@@ -30,43 +31,46 @@ const BERICHT = "(COALESCE(m.size, 0) + COALESCE((SELECT SUM(a.size) FROM attach
 /** Kleiner dan dit weggooien levert niets op. */
 const KLEIN = 100_000;
 interface Som { bytes: number; aantal: number }
-const som = (sql: string, ...p: unknown[]) => { const r = db.prepare(sql).get(...p) as { bytes: number | null; aantal: number }; return { bytes: r.bytes ?? 0, aantal: r.aantal }; };
+/** Naast de cloud (leesdraad.ts): optellen gaat over alles wat iemand heeft. */
+const som = async (sql: string, ...p: unknown[]): Promise<Som> => { const r = (await ernaast<{ bytes: number | null; aantal: number }>(sql).get(...p))!; return { bytes: r.bytes ?? 0, aantal: r.aantal }; };
 
 /** Alles wat iemand bewaart, elk ding één keer. Extra postvakken staan apart: die tellen niet mee voor je eigen limiet. */
-export function vanPersoon(me: number) {
+export async function vanPersoon(me: number) {
   const extra = mijnPostvakken(me).filter((id) => id !== me);
-  const mail = (ids: number[], map?: "trash" | "spam"): Som => (ids.length ? som(`SELECT SUM(${BERICHT}) AS bytes, COUNT(*) AS aantal FROM messages m WHERE m.user_id IN (${vraag(ids.length)}) AND ${map ? "m.folder = ?" : "m.folder NOT IN ('trash','spam')"}`, ...ids, ...(map ? [map] : [])) : { bytes: 0, aantal: 0 });
+  const mail = (ids: number[], map?: "trash" | "spam"): Promise<Som> => (ids.length ? som(`SELECT SUM(${BERICHT}) AS bytes, COUNT(*) AS aantal FROM messages m WHERE m.user_id IN (${vraag(ids.length)}) AND ${map ? "m.folder = ?" : "m.folder NOT IN ('trash','spam')"}`, ...ids, ...(map ? [map] : [])) : Promise.resolve({ bytes: 0, aantal: 0 }));
   const foto = (waar: string) => som(`SELECT SUM(size) AS bytes, COUNT(*) AS aantal FROM photos WHERE user_id = ? AND ${waar}`, me);
-  const los = som("SELECT SUM(n) AS bytes, COUNT(*) AS aantal FROM (SELECT length(CAST(mail AS BLOB)) AS n FROM mail_drafts WHERE user_id = ? UNION ALL SELECT size FROM mail_outbox WHERE user_id = ?)", me, me);
-  const post = mail([me]), mailWeg = mail([me], "trash"), spam = mail([me], "spam");
-  const fotoWeg = foto("deleted_at IS NOT NULL"), bestandWeg = som("SELECT SUM(size) AS bytes, SUM(trash_root = id) AS aantal FROM files WHERE user_id = ? AND deleted_at IS NOT NULL", me);
+  const los = await som("SELECT SUM(n) AS bytes, COUNT(*) AS aantal FROM (SELECT length(CAST(mail AS BLOB)) AS n FROM mail_drafts WHERE user_id = ? UNION ALL SELECT size FROM mail_outbox WHERE user_id = ?)", me, me);
+  const post = await mail([me]), mailWeg = await mail([me], "trash"), spam = await mail([me], "spam");
+  const fotoWeg = await foto("deleted_at IS NOT NULL"), bestandWeg = await som("SELECT SUM(size) AS bytes, SUM(trash_root = id) AS aantal FROM files WHERE user_id = ? AND deleted_at IS NOT NULL", me);
   bestandWeg.aantal ??= 0;
-  const kluis = som("SELECT SUM(n) AS bytes, (SELECT COUNT(*) FROM kluis_items WHERE user_id = ?) AS aantal FROM (SELECT size AS n FROM kluis_delen WHERE user_id = ? UNION ALL SELECT length(kop) FROM kluis_items WHERE user_id = ?)", me, me, me);
+  const kluis = await som("SELECT SUM(n) AS bytes, (SELECT COUNT(*) FROM kluis_items WHERE user_id = ?) AS aantal FROM (SELECT size AS n FROM kluis_delen WHERE user_id = ? UNION ALL SELECT length(kop) FROM kluis_items WHERE user_id = ?)", me, me, me);
   const delen = [
     { id: "mail", bytes: post.bytes + los.bytes, aantal: post.aantal },
-    { id: "postvakken", ...mail(extra) },
-    { id: "fotos", ...foto("deleted_at IS NULL AND is_video = 0") }, { id: "videos", ...foto("deleted_at IS NULL AND is_video = 1") },
-    { id: "bestanden", ...som("SELECT SUM(size) AS bytes, COUNT(*) AS aantal FROM files WHERE user_id = ? AND deleted_at IS NULL AND is_folder = 0", me) },
+    { id: "postvakken", ...await mail(extra) },
+    { id: "fotos", ...await foto("deleted_at IS NULL AND is_video = 0") }, { id: "videos", ...await foto("deleted_at IS NULL AND is_video = 1") },
+    { id: "bestanden", ...await som("SELECT SUM(size) AS bytes, COUNT(*) AS aantal FROM files WHERE user_id = ? AND deleted_at IS NULL AND is_folder = 0", me) },
     { id: "kluis", ...kluis },
-    { id: "appbackups", ...som("SELECT (SELECT SUM(size) FROM appbackup_delen WHERE user_id = ?) AS bytes, COUNT(*) AS aantal FROM appbackups WHERE user_id = ?", me, me) },
-    { id: "import", ...som("SELECT SUM(received) AS bytes, COUNT(*) AS aantal FROM import_uploads WHERE user_id = ?", me) },
+    { id: "appbackups", ...await som("SELECT (SELECT SUM(size) FROM appbackup_delen WHERE user_id = ?) AS bytes, COUNT(*) AS aantal FROM appbackups WHERE user_id = ?", me, me) },
+    { id: "import", ...await som("SELECT SUM(received) AS bytes, COUNT(*) AS aantal FROM import_uploads WHERE user_id = ?", me) },
   ];
-  const extraWeg = mail(extra, "trash"), extraSpam = mail(extra, "spam");
+  const extraWeg = await mail(extra, "trash"), extraSpam = await mail(extra, "spam");
   const plus = (a: Som, b: Som) => ({ bytes: a.bytes + b.bytes, aantal: a.aantal + b.aantal });
   const opruimen = [
     { id: "mailprullenbak", ...plus(mailWeg, extraWeg) }, { id: "spam", ...plus(spam, extraSpam) }, { id: "fotoprullenbak", ...fotoWeg }, { id: "bestandenprullenbak", ...bestandWeg },
   ];
-  const versies = som("SELECT SUM(size) AS bytes, COUNT(*) AS aantal FROM file_versions WHERE user_id = ?", me);
+  const versies = await som("SELECT SUM(size) AS bytes, COUNT(*) AS aantal FROM file_versions WHERE user_id = ?", me);
   delen.push({ id: "versies", ...versies }, { id: "weg", bytes: opruimen.reduce((n, o) => n + o.bytes, 0), aantal: opruimen.reduce((n, o) => n + o.aantal, 0) });
   opruimen.push({ id: "bestandsversies", ...versies });
   return { delen, opruimen };
 }
 
 /** Bestanden met precies dezelfde inhoud. Het exemplaar dat gedeeld is, of anders het oudste, blijft staan. */
-export function dubbel(me: number) {
-  const rijen = db.prepare(`SELECT id, name, size, sha256, parent_id FROM files WHERE user_id = ? AND deleted_at IS NULL AND is_folder = 0 AND size > 0
-    AND sha256 IN (SELECT sha256 FROM files WHERE user_id = ? AND deleted_at IS NULL AND is_folder = 0 GROUP BY sha256 HAVING COUNT(*) > 1) ORDER BY size DESC, sha256, created, id`).all(me, me) as { id: number; name: string; size: number; sha256: string; parent_id: number | null }[];
-  const groepen = new Map<string, typeof rijen>();
+const DUBBEL = `SELECT id, name, size, sha256, parent_id FROM files WHERE user_id = ? AND deleted_at IS NULL AND is_folder = 0 AND size > 0
+    AND sha256 IN (SELECT sha256 FROM files WHERE user_id = ? AND deleted_at IS NULL AND is_folder = 0 GROUP BY sha256 HAVING COUNT(*) > 1) ORDER BY size DESC, sha256, created, id`;
+interface DubbelRij { id: number; name: string; size: number; sha256: string; parent_id: number | null }
+const dubbel = async (me: number) => groepeer(await ernaast<DubbelRij>(DUBBEL).all(me, me));
+function groepeer(rijen: DubbelRij[]) {
+  const groepen = new Map<string, DubbelRij[]>();
   for (const r of rijen) { const g = groepen.get(r.sha256); if (g) g.push(r); else groepen.set(r.sha256, [r]); }
   return [...groepen.values()].map((g) => {
     const gedeeld = new Set(g.filter((r) => isShared(r.id)).map((r) => r.id)), houd = g.find((r) => gedeeld.has(r.id)) ?? g[0]; // wat vastligt in de bewaarmap (bestanden/bewaard.ts) blijft altijd staan
@@ -83,7 +87,7 @@ export function opslagRoutes(app: FastifyInstance) {
   const eigenaar = (req: FastifyRequest) => uid(req) === OWNER_ID;
 
   app.get<{ Querystring: { vers?: string } }>("/api/opslag", { schema: { querystring: object({ vers: string(5) }) } }, async (req) => {
-    const me = uid(req), { delen, opruimen } = vanPersoon(me), d = dubbel(me), gebruik = storageUsage();
+    const me = uid(req), { delen, opruimen } = await vanPersoon(me), d = await dubbel(me), gebruik = storageUsage();
     const uit = { delen: delen.filter((x) => x.bytes > 0), opruimen, limiet: storageLimit(me), telt: gebruik.get(me)?.total ?? 0, dubbel: { bytes: d.reduce((n, g) => n + g.size * g.weg.length, 0), aantal: d.reduce((n, g) => n + g.weg.length, 0) } };
     if (!eigenaar(req)) return uit;
     const s = await schijf(!!req.query.vers), oud = oudeDatabases();
@@ -95,8 +99,8 @@ export function opslagRoutes(app: FastifyInstance) {
   /** De grootste dingen, van alle soorten door elkaar. Openen gaat zoals bij zoeken, weggooien via het onderdeel zelf. */
   app.get("/api/opslag/groot", async (req) => {
     const me = uid(req), ids = mijnPostvakken(me), top = 30;
-    const mail = db.prepare(`SELECT m.id, COALESCE(m.subject, '') AS naam, m.date AS datum, m.folder, COALESCE(m.from_name, m.from_addr, '') AS van, g.bytes
-      FROM (SELECT m.id, ${BERICHT} AS bytes FROM messages m INDEXED BY messages_tellen WHERE m.user_id IN (${vraag(ids.length)}) AND m.folder NOT IN ('trash','spam') ORDER BY bytes DESC LIMIT ${top}) g JOIN messages m ON m.id = g.id ORDER BY g.bytes DESC`).all(...ids) as { bytes: number }[];
+    const mail = await ernaast<{ bytes: number }>(`SELECT m.id, COALESCE(m.subject, '') AS naam, m.date AS datum, m.folder, COALESCE(m.from_name, m.from_addr, '') AS van, g.bytes
+      FROM (SELECT m.id, ${BERICHT} AS bytes FROM messages m INDEXED BY messages_tellen WHERE m.user_id IN (${vraag(ids.length)}) AND m.folder NOT IN ('trash','spam') ORDER BY bytes DESC LIMIT ${top}) g JOIN messages m ON m.id = g.id ORDER BY g.bytes DESC`).all(...ids);
     const fotos = db.prepare(`SELECT id, filename AS naam, filename, mime, taken_at AS datum, taken_at, camera, description, is_video, is_favorite, (thumb_path IS NOT NULL) AS has_thumb, COALESCE(size, 0) AS bytes FROM photos WHERE user_id = ? AND deleted_at IS NULL ORDER BY size DESC LIMIT ${top}`).all(me) as { bytes: number }[];
     const bestanden = (db.prepare(`SELECT id, name AS naam, updated AS datum, parent_id AS map, size AS bytes FROM files WHERE user_id = ? AND deleted_at IS NULL AND is_folder = 0 ORDER BY size DESC LIMIT ${top}`).all(me) as { bytes: number; map: number | null }[])
       .map((f) => ({ ...f, in: pathOf(db, f.map).map((p) => p.name).join(" / ") }));
@@ -104,13 +108,13 @@ export function opslagRoutes(app: FastifyInstance) {
   });
 
   app.get("/api/opslag/dubbel", async (req) => {
-    const plek = (map: number | null) => pathOf(db, map).map((p) => p.name).join(" / "), alle = dubbel(uid(req));
+    const plek = (map: number | null) => pathOf(db, map).map((p) => p.name).join(" / "), alle = await dubbel(uid(req));
     return { groepen: alle.slice(0, 50).map((g) => ({ sha256: g.sha256, bytes: g.size * g.weg.length, houd: { naam: g.houd.name, in: plek(g.houd.parent_id) }, weg: g.weg.slice(0, 20).map((w) => ({ naam: w.name, in: plek(w.parent_id) })), aantal: g.weg.length })) };
   });
   /** Overtollige exemplaren naar de prullenbak: van één groep, of van allemaal. */
   app.post<{ Body: { sha256?: string } }>("/api/opslag/dubbel", { schema: { body: object({ sha256: { type: "string", pattern: "^[0-9a-f]{64}$" } }) } }, async (req) => {
     let aantal = 0, bytes = 0;
-    db.transaction(() => { for (const g of dubbel(uid(req))) if (!req.body.sha256 || g.sha256 === req.body.sha256) for (const w of g.weg) { trash(getFile(w.id)!); aantal++; bytes += g.size; } })();
+    db.transaction(() => { for (const g of groepeer(db.prepare(DUBBEL).all(uid(req), uid(req)) as DubbelRij[])) if (!req.body.sha256 || g.sha256 === req.body.sha256) for (const w of g.weg) { trash(getFile(w.id)!); aantal++; bytes += g.size; } })();
     return { ok: true, aantal, bytes };
   });
 
@@ -123,7 +127,7 @@ export function opslagRoutes(app: FastifyInstance) {
     if (ALLEEN_EIGENAAR.includes(wat) && !eigenaar(req)) throw fail(403, "Dit kan alleen de eigenaar");
     if (wat === "resten") { const bytes = await wisResten(); setSetting(VEEG, String(Date.now())); return { ok: true, bytes }; } // de andere servers vegen daarna hun eigen schijf
     if (wat === "oud") { const l = oudeDatabases(); for (const o of l) fs.rmSync(o.map, { recursive: true, force: true }); vergeet(); return { ok: true, bytes: l.reduce((n, o) => n + o.bytes, 0) }; }
-    const bytes = vanPersoon(me).opruimen.find((o) => o.id === wat)!.bytes;
+    const bytes = (await vanPersoon(me)).opruimen.find((o) => o.id === wat)!.bytes;
     if (wat === "bestandenprullenbak") destroy(db.prepare("SELECT id FROM files WHERE user_id = ? AND trash_root = id").pluck().all(me) as number[]);
     else if (wat === "bestandsversies") wisVersies(me);
     else if (wat === "fotoprullenbak") wisFotos(db.prepare("SELECT id FROM photos WHERE user_id = ? AND deleted_at IS NOT NULL").pluck().all(me) as number[]);

@@ -102,8 +102,8 @@ test("zoeken en de assistent kijken in de open omgeving", async () => {
   const alles = await zoek(), alleenWerk = await zoek(werk.id);
   for (const soort of ["agenda", "taken", "notities", "bestanden", "contacten"]) { assert.equal(alles[soort].length, 2, soort); assert.equal(alleenWerk[soort].length, 1, soort); assert.match(alleenWerk[soort][0], /Werk$/); }
   await doe("POST", "/api/klanten", { naam: "Zandbak BV" }); assert.equal((await zoek(werk.id)).klanten.length, 1); assert.equal((await zoek(prive.id)).klanten, undefined);
-  const leest = (o?: number) => JSON.stringify(opstellen(1, { vraag: "Welke afspraken en taken heb ik morgen over de zandbak?" } as never, 4000, undefined, "nl", false, [], o));
-  assert.match(leest(), /Zandbak Privé/); assert.doesNotMatch(leest(werk.id), /Privé/); assert.match(leest(werk.id), /Zandbak taak Werk/); assert.doesNotMatch(leest(prive.id), /Zandbak (BV|taak Werk)/);
+  const leest = async (o?: number) => JSON.stringify(await opstellen(1, { vraag: "Welke afspraken en taken heb ik morgen over de zandbak?" } as never, 4000, undefined, "nl", false, [], o));
+  assert.match(await leest(), /Zandbak Privé/); assert.doesNotMatch(await leest(werk.id), /Privé/); assert.match(await leest(werk.id), /Zandbak taak Werk/); assert.doesNotMatch(await leest(prive.id), /Zandbak (BV|taak Werk)/);
 });
 
 test("de afzender: een zakelijk contact vanuit je privépostvak", async () => {
@@ -140,9 +140,9 @@ test("mail van een klant wacht op antwoord tot je terugschrijft of archiveert", 
   const { wachtOpAntwoord } = await import("../src/werk/week.js"), nu = Date.now(), dag = 864e5;
   await doe("POST", "/api/klanten", { naam: "Els", adressen: ["els@els.test"] });
   const mail = (folder: string, van: string, naar: string, date: number) => Number(db.prepare("INSERT INTO messages (user_id, message_id, thread_key, folder, from_addr, to_addrs, subject, date) VALUES (1,?,?,?,?,?,'Vraag',?)").run(`${van}${date}`, "t", folder, van, JSON.stringify([{ address: naar }]), date).lastInsertRowid);
-  const wie = () => wachtOpAntwoord(1, nu).map((x) => x.klant);
-  mail("inbox", "nieuws@winkel.test", "rene@huis.test", nu - 2 * dag); mail("inbox", "els@els.test", "rene@huis.test", nu - 36e5); assert.deepEqual(wie(), []);
-  const id = mail("inbox", "Els@els.test", "rene@huis.test", nu - 2 * dag); assert.deepEqual(wie(), ["Els"]);
-  mail("sent", "rene@huis.test", "els@els.test", nu - 3 * dag); assert.deepEqual(wie(), ["Els"]); const terug = mail("sent", "rene@huis.test", "ELS@els.test", nu - dag); assert.deepEqual(wie(), []);
-  db.prepare("DELETE FROM messages WHERE id = ?").run(terug); db.prepare("UPDATE messages SET folder = 'archive' WHERE id = ?").run(id); assert.deepEqual(wie(), []);
+  const wie = async () => (await wachtOpAntwoord(1, nu)).map((x) => x.klant);
+  mail("inbox", "nieuws@winkel.test", "rene@huis.test", nu - 2 * dag); mail("inbox", "els@els.test", "rene@huis.test", nu - 36e5); assert.deepEqual(await wie(), []);
+  const id = mail("inbox", "Els@els.test", "rene@huis.test", nu - 2 * dag); assert.deepEqual(await wie(), ["Els"]);
+  mail("sent", "rene@huis.test", "els@els.test", nu - 3 * dag); assert.deepEqual(await wie(), ["Els"]); const terug = mail("sent", "rene@huis.test", "ELS@els.test", nu - dag); assert.deepEqual(await wie(), []);
+  db.prepare("DELETE FROM messages WHERE id = ?").run(terug); db.prepare("UPDATE messages SET folder = 'archive' WHERE id = ?").run(id); assert.deepEqual(await wie(), []);
 });

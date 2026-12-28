@@ -29,11 +29,10 @@ test("een agenda met meer dan tienduizend afspraken komt compleet aan, en houdt 
   assert.ok(vragen.length < 60, `${vragen.length} vragen`); assert.ok(beurten > 3, "tussendoor komt er ander werk aan de beurt");
 });
 
-test("de klantenlijst telt mail uit de index en leest geen berichten", async () => {
+test("de klantenlijst telt alle mail naast de cloud", async () => {
   const mail = db.prepare("INSERT INTO messages (message_id,folder,labels,from_addr,to_addrs,subject,body_text,date,size,user_id) VALUES (?,?,'[]',?,'[]','x','tekst',?,9,1)");
   for (let i = 0; i < 30; i++) mail.run(`m${i}`, i % 3 ? "inbox" : "trash", "Piet@Klant.test", nu - i * 1000);
   const { mailDruk } = await import("../src/werk/klanten.js"); vragen = [];
-  assert.equal(mailDruk(1).get("piet@klant.test")?.in, 20);
-  for (const q of vragen.filter((x) => /FROM messages/.test(x) && !/WHERE id = \?/.test(x)))
-    for (const { detail } of db.prepare(`EXPLAIN QUERY PLAN ${q}`).all(...Array((q.match(/\?/g) ?? []).length).fill(1)) as { detail: string }[]) if (/messages/.test(detail)) assert.match(detail, /COVERING INDEX/, `${detail}\n${q}`);
+  assert.equal((await mailDruk(1)).get("piet@klant.test")?.in, 20);
+  assert.deepEqual(vragen.filter((x) => /FROM messages/.test(x) && /from_addr/.test(x)), [], "niets daarvan in de hoofddraad");
 });

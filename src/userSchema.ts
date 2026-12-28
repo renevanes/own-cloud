@@ -117,7 +117,9 @@ export function migrateUserSchema(db: DB) {
       indexes: `CREATE INDEX IF NOT EXISTS photos_taken ON photos(taken_at DESC);
         CREATE INDEX IF NOT EXISTS photos_user_taken ON photos(user_id, taken_at DESC);
         CREATE INDEX IF NOT EXISTS photos_path ON photos(path);
-        CREATE INDEX IF NOT EXISTS photos_thumb_path ON photos(thumb_path);`,
+        CREATE INDEX IF NOT EXISTS photos_thumb_path ON photos(thumb_path);
+        CREATE INDEX IF NOT EXISTS photos_ruimte ON photos(user_id, size, deleted_at, is_video);
+        CREATE INDEX IF NOT EXISTS photos_plek ON photos(user_id, lat, lon, deleted_at) WHERE lat IS NOT NULL;`,
     },
     {
       table: "albums",
