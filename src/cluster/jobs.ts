@@ -45,7 +45,7 @@ export function createJob(svc: ClusterService, type: JobType, params: Record<str
   const now = Date.now();
   svc.db!.prepare("INSERT INTO cluster_jobs (id, type, params, state, status, after, created, updated) VALUES (?, ?, ?, '{}', 'pending', ?, ?, ?)")
     .run(id, type, JSON.stringify(params), after ?? null, now, now);
-  svc.event("job", `Job ${id} aangemaakt`, "info", params);
+  svc.event("job", `${TITEL[type]}: staat klaar om te beginnen`, "info", { id, ...params });
   return id;
 }
 
@@ -94,7 +94,7 @@ async function voer(svc: ClusterService, job: Job) {
 
 function finish(svc: ClusterService, job: Job, status: "done" | "failed", error: string | null, state?: string) {
   svc.db!.prepare("UPDATE cluster_jobs SET status = ?, error = ?, state = COALESCE(?, state), updated = ? WHERE id = ?").run(status, error, state ?? null, Date.now(), job.id);
-  svc.event("job", `Job ${job.id} ${status === "done" ? "klaar" : "mislukt: " + error}`, status === "done" ? "info" : "error");
+  svc.event("job", status === "done" ? `${TITEL[job.type]}: klaar` : `${TITEL[job.type]}: mislukt. ${error}`, status === "done" ? "info" : "error", { id: job.id });
 }
 
 function node(svc: ClusterService, id: string) {

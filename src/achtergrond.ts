@@ -57,7 +57,7 @@ const NOG: Record<Taak, () => number | null | undefined> = {
   backuptest: () => (runtime.enabled ? tel("SELECT COUNT(*) FROM cluster_jobs WHERE type = 'drill' AND status IN ('pending','running')") : null),
 };
 /** Wat er misging, in de woorden van het onderdeel zelf. */
-const FOUT: Partial<Record<Taak, () => string | null>> = {
+export const FOUT: Partial<Record<Taak, () => string | null>> = {
   import: () => (db.prepare("SELECT error FROM import_jobs WHERE status = 'paused' ORDER BY updated DESC LIMIT 1").pluck().get() as string | undefined) ?? null,
   mailkopie: () => koppelt().map((b) => stand(b.id).error).find(Boolean) ?? null,
   gmail: () => readStatus().error,
