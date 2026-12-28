@@ -1,5 +1,5 @@
 import { test, expect } from "@playwright/test";
-import { antwoord } from "./toestel.js";
+import { antwoord, openOp } from "./toestel.js";
 test("uitloggen terwijl de leeslijst wordt bijgewerkt laat niets achter op dit toestel", async ({ page, request }) => {
   const headers = { authorization: `Bearer ${(await (await request.post("/__test/reset")).json()).token}` }, { basis } = await (await request.post("/__test/luisteren")).json();
   await request.put("/api/uitbreidingen/later-lezen", { headers, data: { aan: true } }); for (const n of [1, 2, 3]) await request.post("/api/later-lezen", { headers, data: { url: `${basis}/lang/${n}` } });
@@ -21,4 +21,19 @@ test("de leeslijst komt vanzelf op het toestel, ook zonder Later lezen te openen
   await request.put("/api/uitbreidingen/later-lezen", { headers, data: { aan: true } }); await request.post("/api/later-lezen", { headers, data: { url: `${basis}/lang/1` } });
   await page.goto("/"); await page.evaluate(() => localStorage.setItem("later-lezen-mee", "1")); await page.locator("#password").fill("browser-test-password"); await page.locator("#loginForm button.primary").click(); await expect(page.locator("#app")).toBeVisible();
   await expect.poll(async () => (await antwoord(page, "/later-lezen-bewaard/lijst"))?.length, { timeout: 20_000 }).toBe(1);
+});
+
+test("duurt uitloggen even, dan komt het inlogscherm pas als dat klaar is", async ({ page, request }) => {
+  await request.post("/__test/reset"); await openOp(page, "taken");
+  // Een trage cloud: het antwoord op uitloggen blijft uit, en intussen hoort een vraag op de achtergrond al dat je niet meer bent ingelogd.
+  await page.evaluate(() => {
+    const echt = window.fetch; Object.assign(window, { oud: true });
+    window.fetch = async (u, o) => { const r = await echt(u, o); if (String(u).endsWith("/api/logout")) await new Promise((klaar) => { addEventListener("verder", klaar, { once: true }); dispatchEvent(new Event("uitgelogd")); }); if (r.status === 401) document.documentElement.dataset.nee = "1"; return r; };
+    addEventListener("uitgelogd", () => dispatchEvent(new Event("online"))); document.querySelector<HTMLButtonElement>("#logout")!.click();
+  });
+  await expect(page.locator("html[data-nee]")).toBeAttached(); await page.waitForTimeout(300);
+  await expect(page.locator("#loginForm")).toBeHidden(); await expect(page.locator("#app")).toBeHidden();
+  await page.evaluate(() => dispatchEvent(new Event("verder"))); await expect(page.locator("#loginForm")).toBeVisible();
+  expect(await page.evaluate(() => (window as any).oud)).toBeUndefined();
+  await page.locator("#password").fill("browser-test-password"); await page.locator("#loginForm button.primary").click(); await expect(page.locator("#app")).toBeVisible();
 });

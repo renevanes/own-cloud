@@ -26,7 +26,10 @@ const kijkVersie = async () => {
   if (features.bijwerken.cloud(i)) snelKijken = setTimeout(kijkVersie, 5000);
 };
 
+/** Uitloggen is bezig, en daarna ververst de bladzijde. Hoort een vraag op de achtergrond intussen al "niet ingelogd", dan komt het inlogscherm nog niet: wat je daar typt zou zo weer weg zijn. */
+let vertrekt = false;
 export async function showLogin() {
+  if (vertrekt) { $("#app").hidden = true; return; }
   $("#loginApp").hidden = !(linking && canOpenApp);
   $("#loginKeuzes").hidden = !window.EigenPhone; // in de app: terug naar de keuzes van het startscherm
   $("#app").hidden = true; $("#invite").hidden = true; $("#login").hidden = false;
@@ -147,6 +150,12 @@ export function startInloggen() {
     finally { knop.disabled = false; }
   };
   $("#logout").onclick = async () => {
+    if (vertrekt) return;
     if (navigator.serviceWorker?.controller && await features.offline.wacht() && !confirm("Er staan nog wijzigingen op dit apparaat die niet in je cloud staan. Als je uitlogt zijn ze weg. Toch uitloggen?")) return;
-    await telefoonWeg(api); window.EigenPhone?.loggedOut?.(); await features.zoeken.vergeet(); await features.clearOffline(); await api("/api/logout", { method: "POST" }); if (booted) location.reload(); else showLogin(); };
+    vertrekt = true;
+    try { await telefoonWeg(api); window.EigenPhone?.loggedOut?.(); await features.zoeken.vergeet(); await features.clearOffline(); await api("/api/logout", { method: "POST" }); }
+    catch (err) { vertrekt = false; if ($("#app").hidden) showLogin(); throw err; }
+    if (booted) return location.reload();
+    vertrekt = false; showLogin();
+  };
 }
