@@ -335,6 +335,17 @@ async function kaart(request, event) {
   const c = await caches.open(PUBLIC), al = await c.match(request); if (al) return al;
   const r = await fetch(request); if (r.ok) event.waitUntil(c.put(request, r.clone()).catch(() => {})); return r;
 }
+/**
+ * De gekozen stijl (features/stijlen.js): eenmaal binnen blijft hij op dit toestel, ook na een nieuwe versie van de app. Het adres verandert mee met de
+ * inhoud, dus wat er staat klopt altijd. Alleen de stijl die je gebruikt; de plaatjes van de andere niet.
+ */
+async function stijl(request, event) {
+  const c = await caches.open("eigen-stijl"), pad = new URL(request.url).pathname, al = await c.match(pad); if (al) return al;
+  const r = await fetch(request); if (!r.ok || !/immutable/.test(r.headers.get("Cache-Control") ?? "")) return r;
+  const kopie = r.clone(), map = pad.slice(0, pad.lastIndexOf("/") + 1);
+  event.waitUntil((async () => { if (pad.endsWith("/stijl.css")) for (const k of await c.keys()) if (!new URL(k.url).pathname.startsWith(map)) await c.delete(k); await c.put(pad, kopie); })().catch(() => {}));
+  return r;
+}
 const json = (value, status = 200) => new Response(JSON.stringify(value), { status, headers: { "content-type": "application/json" } });
 async function write(request) {
   const path = new URL(request.url).pathname;
@@ -410,6 +421,7 @@ self.addEventListener("fetch", (event) => {
   else if (url.pathname.endsWith("/upload")) return; // grote bestanden rechtstreeks: hier zou het hele bestand in het geheugen komen
   else if (request.method !== "GET" && url.pathname.startsWith("/api/")) event.respondWith(write(request));
   else if (request.method === "GET" && url.pathname.startsWith("/kaart/")) event.respondWith(kaart(request, event));
+  else if (request.method === "GET" && /^\/stijlen\/.+\.(css|woff2|svg)$/.test(url.pathname)) event.respondWith(stijl(request, event));
   else if (request.method === "GET" && url.pathname.startsWith("/taal/kies/")) event.respondWith(andereTaal(request));
   else if (request.method === "GET" && /^\/huisstijl(\.css|\.json|\/logo)$/.test(url.pathname)) event.respondWith(huisstijl(request, event));
   else if (request.method === "GET" && (SHELL.includes(url.pathname) || /^\/(fonts|uitbreidingen)\//.test(url.pathname) || PDF.includes(url.pathname) || url.pathname === "/pdf/pdf-lib.min.mjs")) event.respondWith(scherm(request));

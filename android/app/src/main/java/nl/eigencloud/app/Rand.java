@@ -3,7 +3,9 @@ package nl.eigencloud.app;
 import android.app.Activity;
 import android.app.Application;
 import android.content.res.Configuration;
+import android.graphics.Canvas;
 import android.graphics.Insets;
+import android.graphics.Paint;
 import android.graphics.drawable.ColorDrawable;
 import android.os.Build;
 import android.os.Bundle;
@@ -48,14 +50,31 @@ final class Rand implements Application.ActivityLifecycleCallbacks {
         boolean nacht = (a.getResources().getConfiguration().uiMode & Configuration.UI_MODE_NIGHT_MASK) == Configuration.UI_MODE_NIGHT_YES; // kan intussen gewisseld zijn
         Integer eigen = ThemaRegel.achtergrond(thema, nacht);
         int kleur = eigen == null ? a.getColor(R.color.bg) : eigen;
-        a.getWindow().setBackgroundDrawable(new ColorDrawable(kleur));
+        // Je stijl geldt in de webapp helemaal, ook de kleur van de bovenbalk. De andere schermen zitten in de app zelf en hebben daar de achtergrond.
+        Integer boven = a instanceof MainActivity ? ThemaRegel.boven(thema, nacht) : null;
+        a.getWindow().setBackgroundDrawable(boven == null ? new ColorDrawable(kleur) : new Tweekleurig(kleur, boven, a.getWindow().getDecorView()));
         if (Build.VERSION.SDK_INT < 35) {
-            a.getWindow().setStatusBarColor(kleur);
+            a.getWindow().setStatusBarColor(boven == null ? kleur : boven);
             a.getWindow().setNavigationBarColor(kleur);
         }
         WindowInsetsController w = a.getWindow().getInsetsController();
-        int licht = WindowInsetsController.APPEARANCE_LIGHT_NAVIGATION_BARS | WindowInsetsController.APPEARANCE_LIGHT_STATUS_BARS;
-        if (w != null) w.setSystemBarsAppearance(ThemaRegel.donker(thema, nacht) ? 0 : licht, licht);
+        int onder = WindowInsetsController.APPEARANCE_LIGHT_NAVIGATION_BARS, alle = onder | WindowInsetsController.APPEARANCE_LIGHT_STATUS_BARS;
+        if (w != null) w.setSystemBarsAppearance(ThemaRegel.donker(thema, nacht) ? 0 : boven == null ? alle : onder, alle);
+    }
+
+    /** De achtergrond van het venster met achter de statusbalk een andere kleur. */
+    private static final class Tweekleurig extends ColorDrawable {
+        private final Paint boven = new Paint();
+        private final View venster;
+
+        Tweekleurig(int kleur, int boven, View venster) { super(kleur); this.boven.setColor(boven); this.venster = venster; }
+
+        @Override
+        public void draw(Canvas doek) {
+            super.draw(doek);
+            WindowInsets in = venster.getRootWindowInsets();
+            if (in != null) doek.drawRect(0, 0, getBounds().right, in.getInsets(WindowInsets.Type.statusBars() | WindowInsets.Type.displayCutout()).top, boven);
+        }
     }
 
     @Override public void onActivityCreated(Activity a, Bundle b) { }

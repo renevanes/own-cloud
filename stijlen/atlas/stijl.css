@@ -1,0 +1,56 @@
+/* Atlas: een diepgroen vlak met hoogtelijnen boven een wit blad, en koper voor wat eruit springt. */
+@font-face { font-family: "Hanken Grotesk"; font-weight: 100 900; font-display: swap; src: url("letter.woff2") format("woff2"); }
+:root[data-skin=atlas] {
+  --koper: var(--tweede, var(--accent)); --koper-tekst: light-dark(color-mix(in srgb, var(--tweede, var(--accent)), #000 32%), color-mix(in srgb, var(--tweede, var(--accent)), #fff 25%));
+  & body {
+    --blad: var(--vol-panel); --kaart: var(--vol-panel); --kaart-rand: 1px solid var(--vol-line); --kaart-schaduw: none;
+    --veld: var(--vol-panel); --veld-rand: 1px solid var(--vol-line); --kop-vlak: url("lijnen.svg") 50% -6px / max(100%, 390px) auto no-repeat var(--held); --kop-rand: 0; --balk-vlak: var(--vol-panel); --balk-rand: 1px solid var(--vol-line);
+  }
+  & :is(h1, h2, h3) { letter-spacing: -.015em; }
+
+  /* Iconen: een lijn met een koperen vlak erachter, en geen gekleurd blokje eromheen. */
+  & .tegel { background: none; color: var(--accent); } & .tegel .v, & .tabs .active .v { fill: var(--koper); } & .tegel .ic { width: 28px; height: 28px; stroke-width: 1.5; }
+  & .app-kop .tegel .ic { width: 56px; height: 56px; stroke-width: 1.2; }
+  & .fab { background: var(--koper); color: #fff; border-radius: 17px; } & #aiZweef { border: 1px solid var(--line); background: var(--vol-panel); }
+
+  /* Het vlak op Vandaag en Mail loopt door onder de kop. */
+  & .held { background: url("lijnen.svg") 50% -54px / max(100%, 390px) auto no-repeat var(--held); }
+  & .held .bs-dek { fill: var(--held); }
+  & .held-eerst b { margin-left: -3px; font-size: 58px; font-weight: 300; }
+  & #postHeld b { font-weight: 300; font-size: 58px; }
+  & .cijfers { border-bottom: 1px solid var(--line); background: var(--vol-panel); }
+  & .cijfer { padding: 12px 10px 12px 16px; } & .cijfer + .cijfer { border-left: 1px solid var(--line); }
+  & .cijfer > .ic { position: absolute; right: 10px; top: 13px; width: 19px; height: 19px; color: var(--accent); } & .cijfer > .ic .v { fill: var(--koper); }
+  & .cijfer b { font-weight: 500; font-size: 30px; }
+
+  /* Mail: een vierkant met ronde hoeken per afzender. */
+  & .ava { border-radius: 12px; }
+  & .messages li.unread .date { color: var(--koper-tekst); } & .messages li.unread::before { background: var(--koper); }
+
+  /* De kaart van je servers. */
+  & .node-map { background: var(--held); border: 0; } & .eu-land { fill: var(--tek-land); fill-opacity: .55; stroke: var(--tek-lijn); } & .eu-trail { stroke: #fff; stroke-width: 1.6; stroke-dasharray: none; } & .eu-node circle { fill: #fff; stroke: var(--held); } & .eu-node.leader circle:last-child { fill: var(--koper); } & .eu-node .eu-halo { fill: var(--koper); fill-opacity: .3; stroke: none; opacity: 1; } & .eu-home rect { fill: var(--held-zacht); }
+
+  @media (max-width: 900px) {
+    & .bovenbalk { --text: #fff; --muted: var(--held-zacht); --accent: #fff; color: #fff; }
+    & #schermTitel:not(.lang) { font-size: 25px; font-weight: 600; }
+    & .tabs button.active .ic { background: none; } & .tabs button.active { font-weight: 700; } & .tabs button .ic { stroke-width: 1.6; }
+    /* Vandaag */
+    & .dag-kop { --text: #fff; --muted: var(--held-zacht); --accent: #fff; align-items: center; background: url("lijnen.svg") 50% -54px / max(100%, 390px) auto no-repeat var(--held); color: var(--held-zacht); } & .dag-kop .btn { min-height: 36px; margin-block: 0; background: none; } & #dagTitel { margin: 0; font-size: 15px; font-weight: 450; letter-spacing: 0; }
+    & .dag-kop:has(+ #dagHeld[hidden]) { margin: 0 -14px 12px; padding: 4px 18px 10px; } & #tab-vandaag { padding-top: 0; } & #tab-vandaag > .dag-kop:has(+ #dagHeld:not([hidden])) { padding-bottom: 0; } & #dagHeld { background-position-y: -90px; } & #dagHeld .held-beeld { margin-top: -14px; } & .held-rest { margin-top: 4px; } & .cijfer { padding-block: 9px; }
+    /* Mail */
+    & #postHeld { padding: 8px 18px 12px; } & #postHeld .bs { margin-left: auto; }
+    /* Meer: de zoekbalk hoort bij het vlak, de apps staan op een raster. */
+    & #tab-meer { padding-top: 0; } & #meerThuis > form { max-width: none; margin: 0 -14px 14px; padding: 2px 14px 14px; background: url("lijnen.svg") 50% -54px / max(100%, 390px) auto no-repeat var(--held); } & #meerZoek { border: 0; }
+    /* Agenda: de maand staat op het vlak. */
+    & .cal-head { --text: #fff; --muted: var(--held-zacht); --accent: #fff; position: relative; padding-bottom: 10px; background: var(--held); color: #fff; isolation: isolate; } & .cal-head::before { content: ""; position: absolute; z-index: -1; inset: -60px -40px 0; background: url("lijnen.svg") 50% 6px / max(100%, 390px) auto no-repeat var(--held); }
+    & .cal-head h2 { font-size: 19px; } & .cal-head .ghost { background: none; color: #fff; } & #newEvent { background: var(--koper); color: #fff; }
+  }
+
+  @media (min-width: 901px) {
+    /* De balk links en het vak met de dag zijn één kleur. */
+    & #app { background: url("lijnen.svg") 0 0 / 520px auto repeat-y var(--held); } & #app > .topbar { --text: #fff; --muted: var(--held-zacht); --accent: #fff; --bg: var(--held); --sunk: rgb(255 255 255 / .1); --accent-soft: rgb(255 255 255 / .14); --panel: transparent; color: #fff; }
+    & .topbar .merk rect { fill: rgb(255 255 255 / .16); } & .health-banner { box-shadow: none; }
+    & #dagHeld { background-size: 900px auto; background-position: 60% 40%; } & #dagHeld .held-beeld { margin: 0 -26px -22px 0; } & .cijfers { border: 1px solid var(--line); border-radius: var(--hoek-vak, 16px); } & .cijfer { padding: 14px 18px; } & .cijfer > .ic { display: none; }
+    & #postHeld { padding: 12px 16px; }
+  }
+}

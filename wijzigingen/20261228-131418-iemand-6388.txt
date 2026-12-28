@@ -1,0 +1,3 @@
+Kies zelf hoe de app eruitziet: bij Meer staat nu een plank met stijlen, met van elke stijl een plaatje van Vandaag, Mail en Agenda.
+Er zijn drie heel nieuwe stijlen: Atlas (diep groen, je dag als bergrug), Rapport (wit en blauw, met grote cijfers en grafieken) en Chronometer (je dag op een klok). Ze beginnen Vandaag met wat er zo komt en laten boven je mail zien hoeveel er vandaag kwam.
+Wat eerst Skin heette, heet nu Stijl. Er verandert niets tot je zelf een andere kiest.
