@@ -355,6 +355,8 @@ Je abonnement loopt per maand en is elke maand opzegbaar. Je zegt op in de app. 
 
 Na die datum bewaren we je cloud nog 30 dagen, zodat je alles kunt meenemen. Zolang we hem bewaren, kun je de opzegging in de app terugdraaien; dan betaal je ook weer per maand. Daarna verwijderen we de toegang, de servers en de opslag. Back-ups staan 30 dagen vast en verdwijnen daarna.
 
+Wil je overstappen naar een andere aanbieder of naar eigen servers, dan rekenen we daar niets voor. Je mail, agenda, contacten, foto's en bestanden neem je mee in gewone bestanden, die je in de app downloadt. Tijdens het overstappen blijft je cloud werken, tot het einde van de maand waarvoor je betaald hebt. Kom je er niet uit, dan helpen we je op ${g.email}.
+
 Je domeinnaam blijft van jou: in de app vraag je een verhuiscode aan om hem naar een andere partij te verhuizen.${g.gratis ? " Een gratis adres neem je met je overdrachtscode mee naar een andere aanbieder." : ""}
 
 ## 6. Bedenktijd
