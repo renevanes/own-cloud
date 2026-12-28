@@ -1,5 +1,14 @@
 [
   {
+    "version": "1.301",
+    "date": "2026-12-28",
+    "changes": [
+      "Bewaking, Onderhoud, Voortgang van updates en Op de achtergrond staan nu op één scherm: Bewaking en onderhoud, bij Onderhoud en back-ups",
+      "Vraagt je cloud of iets mag, dan staat dat bovenaan dat scherm",
+      "Opende je de app net terwijl je cloud zich bijwerkte, dan kwamen Servers en de updates er niet bij; nu wel"
+    ]
+  },
+  {
     "version": "1.300",
     "date": "2026-12-28",
     "changes": [
