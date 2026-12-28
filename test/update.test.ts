@@ -96,8 +96,10 @@ test("servers bijwerken: rollend, leider als laatste, en terugzetten bij een kap
     assert.equal((await anyApi("/api/cluster/hoofd", { method: "POST", body: { nodeId: oldLeader } })).status, 200);
     const begin = Date.now(), r = await anyApi("/api/cluster/update", { method: "POST", body: { now: true } });
     assert.equal(r.status, 200, r.text);
+    const gezien: any[] = []; // wat het scherm Voortgang van updates onderweg laat zien
     const st = await waitFor("alles op 1.0.0.2", async () => {
-      const s = await status().catch(() => null);
+      const s = await status().catch(() => null), v = (await anyApi("/api/cluster/voortgang").catch(() => null))?.json?.loopt;
+      if (v) gezien.push(v);
       return s && Object.values(s.update.nodes).length === 3 && Object.values(s.update.nodes).every((n: any) => n.version === "1.0.0.2") && s.jobs.find((j: any) => j.type === "update")?.status === "done" && s;
     }, 240_000, 2000);
     // De leiding ging weg van de oude leider en kwam terug. Op een drukke machine wisselt hij soms vanzelf, vlak voor de update dat zelf doet.
@@ -113,6 +115,13 @@ test("servers bijwerken: rollend, leider als laatste, en terugzetten bij een kap
     const evs = (await anyApi(`/api/events?from=${Date.UTC(2026, 10, 1)}&to=${Date.UTC(2026, 10, 30)}`)).json;
     assert.deepEqual(evs.map((e: any) => e.title), ["Vóór de update"], "gegevens intact");
     assert.equal(st.update.available, null);
+    // De voortgang gaat mee als de leiding wisselt, en blijft na afloop staan.
+    assert.ok(gezien.length && gezien.every((v) => v.versie === "1.0.0.2" && v.procent > 0 && v.procent < 100 && v.stappen.filter((x: any) => x.soort === "server").length === 3), JSON.stringify(gezien.at(-1)));
+    assert.ok(new Set(gezien.map((v) => v.stappen.findIndex((x: any) => x.stand === "bezig"))).size > 1, "onderweg zie je hem verder komen");
+    const voortgang = (await anyApi("/api/cluster/voortgang")).json, klaar = voortgang.eerder[0], stappen = klaar.stappen.map((x: any) => x.soort);
+    assert.deepEqual([voortgang.loopt, voortgang.versie, klaar.versie, klaar.van, klaar.ok], [null, "1.0.0.2", "1.0.0.2", "1.0.0.1", true]);
+    assert.deepEqual([stappen[0], stappen.filter((x: string) => x === "server").length], ["begin", 3], JSON.stringify(klaar.stappen));
+    assert.ok(stappen.indexOf("wissel") > 0 && stappen.lastIndexOf("terug") > stappen.indexOf("wissel"), stappen.join(", "));
   });
 
   await t.test("terug naar de vorige versie: eerst een back-up, dan één voor één, gegevens blijven", async () => {

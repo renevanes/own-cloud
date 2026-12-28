@@ -291,6 +291,9 @@ Zo gaat een update:
    (`web/features/verloop.js`; verander je de volgorde, pas die dan ook aan) en wie elke keuze maakte, wanneer en waarom
    (`src/onderhoud/herkomst.ts`). Wie een instelling voor de eigenaar wijzigt, geeft `reden` mee. Ook de wachttijden zijn een keuze: na
    elke server en op een stille server (`bijwerktijd.ts`), en tot bericht, opnieuw starten en vervangen (`src/onderhoud/grenzen.ts`).
+   **Voortgang** (`src/cluster/voortgang.ts`, *Voortgang van updates*, `web/features/voortgang.js`): de update-taak onthoudt in zijn stand wanneer
+   elk onderdeel begon (`verloop`), per server: ophalen, opnieuw starten, bijhalen, kijken. Dat gaat mee als de leiding wisselt en blijft na afloop
+   staan. Hoelang het nog duurt komt uit de laatste vijf updates. Komt er een stap bij in `updateStep`, geef hem dan een `Fase` en een zin in `FASE`.
 4. Servers van vóór deze functie (zonder updater) worden **vervangen** door een nieuwe server met de nieuwe versie.
 5. De eerste dataserver bewaart de nieuwe images ook in je eigen opslag (`images/…`), zodat nieuwe servers ook
    zonder de registry kunnen starten.

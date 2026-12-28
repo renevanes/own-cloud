@@ -36,6 +36,7 @@ const HEEN = {
   disk: [{ naam: "Naar Bestanden", naar: "#bestanden" }],
   "cluster.nodes": [{ naam: "Servers bekijken", naar: "#nodes" }],
   "backup.store": [{ naam: "Opslag bekijken", naar: "#nodes" }],
+  software: [{ naam: "Voortgang bekijken", naar: "#instellingen/voortgang" }],
   credit: [{ naam: "Naar Kosten", naar: "#instellingen/kosten" }],
   costs: [{ naam: "Naar Kosten", naar: "#instellingen/kosten" }],
   gmail: [{ naam: "Gmail koppelen", naar: "#instellingen/gmail" }],

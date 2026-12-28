@@ -5,6 +5,8 @@ import { choosePlacement, createJob, type JobType } from "./jobs.js";
 import type { ClusterService } from "./service.js";
 import { place } from "./places.js";
 import * as updates from "./updates.js";
+import { eerdere, voortgang } from "./voortgang.js";
+import { VERSION } from "../version.js";
 import { BACKUP_ROUTE, verifyAdminProof } from "./admin.js";
 import { zetDns } from "./adresvolgt.js";
 import { hoofdStand, stelReserveIn, type ReserveOpdracht } from "./reserve.js";
@@ -104,6 +106,18 @@ export function clusterRoutes(app: FastifyInstance) {
       jobs: db.prepare("SELECT id, type, params, status, error, created, updated FROM cluster_jobs ORDER BY created DESC LIMIT 20").all(),
       update: updates.updateSummary(svc),
       events: db.prepare("SELECT ts, level, kind, message, CASE WHEN kind = 'leader' THEN json_extract(data, '$.traag') END AS traag FROM cluster_events WHERE kind != 'job' ORDER BY id DESC LIMIT 60").all(),
+    };
+  });
+
+  /** Voortgang van updates (voortgang.ts): hoe ver de lopende is, of anders wat er straks komt, en de eerdere. Met `voor` alleen de updates van daarvoor. */
+  app.get<{ Querystring: { voor?: string } }>("/api/cluster/voortgang", async (req) => {
+    if (!svc?.db) return { cluster: false };
+    const voor = Number(req.query.voor) || undefined;
+    if (voor) return { cluster: true, eerder: eerdere(voor) };
+    const loopt = voortgang(), u = loopt ? null : updates.updateSummary(svc);
+    return {
+      cluster: true, versie: VERSION(), loopt, eerder: eerdere(), aantal: svc.db.prepare("SELECT COUNT(*) FROM cluster_jobs WHERE type = 'update' AND status IN ('done','failed')").pluck().get(),
+      straks: u && { klaar: u.available, om: u.komt?.om ?? null, komt: u.komt?.version ?? null, wijze: u.mode, wacht: u.wacht, volgt: u.volgt, mislukt: u.failed && { versie: u.failed.version, fout: u.failed.error }, kijken: u.mode === "uit" ? null : u.checkError },
     };
   });
 

@@ -1,0 +1,28 @@
+/* Voortgang van updates (features/voortgang.js). */
+[data-sec="voortgang"] :is(.error, .form-msg):empty { display: none; }
+[data-sec="voortgang"] > .meer-status { margin: 12px 0; }
+.vg-kop { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; margin-top: 12px; }
+.vg-kop b { overflow-wrap: anywhere; min-width: 0; }
+.vg-kop span { font-size: 22px; font-weight: 600; font-variant-numeric: tabular-nums; }
+.vg-balk { display: block; width: 100%; height: 8px; margin: 6px 0; accent-color: var(--accent); }
+.vg-tijden { margin: 0 0 12px; color: var(--muted); }
+.vg-knoppen { flex-wrap: wrap; margin-bottom: 12px; }
+.vg-stappen { list-style: none; margin: 14px 0; padding: 0; }
+.vg-stappen li { position: relative; display: flex; gap: 12px; padding-bottom: 12px; }
+.vg-stappen li > i { flex: none; display: grid; place-items: center; width: 22px; height: 22px; border-radius: 50%; border: 2px solid var(--line); background: var(--panel); }
+.vg-stappen li > i svg { width: 14px; height: 14px; }
+.vg-stappen li:not(:last-child)::before { content: ""; position: absolute; left: 10px; top: 24px; bottom: 2px; width: 2px; background: var(--line); }
+.vg-stappen .grow { flex: 1; min-width: 0; line-height: 1.35; }
+.vg-stappen b, .vg-stappen small { display: block; overflow-wrap: anywhere; }
+.vg-stappen b { font-weight: 500; }
+.vg-stappen small, .vg-tijd { color: var(--muted); font-size: 13px; }
+.vg-tijd { flex: none; font-variant-numeric: tabular-nums; }
+.vg-stappen [data-stand="klaar"] > i { border-color: var(--accent); color: var(--accent); }
+.vg-stappen [data-stand="klaar"]:not(:last-child)::before { background: var(--accent); }
+.vg-stappen [data-stand="bezig"] > i { border-color: var(--accent); }
+.vg-stappen [data-stand="bezig"] > i::after { content: ""; width: 10px; height: 10px; border-radius: 50%; background: var(--accent); animation: vg-klop 1.6s ease-in-out infinite; }
+.vg-stappen [data-stand="bezig"] b { font-weight: 600; }
+.vg-stappen [data-stand="wacht"] b { color: var(--muted); }
+.vg-stappen [data-stand="stil"] > i { border-color: var(--danger); color: var(--danger); }
+@keyframes vg-klop { 50% { opacity: .35; } }
+@media (prefers-reduced-motion: reduce) { .vg-stappen [data-stand="bezig"] > i::after { animation: none; } }

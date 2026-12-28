@@ -33,6 +33,7 @@ import { place } from "./places.js";
 import { eigenSlot, hostLevel } from "./hostlevel.js";
 import { bereikbaar, gemaakt, kostPerKeer, plekVoor, vraagExtra, type Extra } from "./extraserver.js";
 import { besluit, loopt, type Keuze, type Proef } from "./proef.js";
+import { bijhalen, noteer, type Achter, type Fase } from "./voortgang.js";
 import { rpc } from "./transport.js";
 import { sluitAlles, SLOTEN_FEATURE } from "../sloten.js";
 import { erbij, gedraaid, keuzes, magVersie, slotOveral, DRINGEND_LABEL, TERUG_LABEL, terugWacht, WACHT_MS } from "./vorige.js";
@@ -405,10 +406,12 @@ const stabiel = (svc: ClusterService) => (process.env.CLUSTER_FAST === "1" ? 200
 /** Doet elke server mee, en hebben de dataservers (bijna) alles? Wie bij het begin al stil was, telt niet mee. */
 function allesBij(svc: ClusterService, stil: string[] = []) {
   const last = lastSeq(svc.db!);
-  return svc.nodes("status = 'ready'").filter((n) => !stil.includes(n.id)).every((n) => {
+  bijhalen.achter = svc.nodes("status = 'ready'").filter((n) => n.id !== svc.self.id && !stil.includes(n.id)).flatMap((n): Achter[] => {
     const peer = svc.raft.peers.get(n.id);
-    return n.id === svc.self.id || (!!peer && Date.now() - peer.lastContact <= 30_000 && (n.kind !== "data" || peer.ackSeq >= last - 100));
+    if (!peer || Date.now() - peer.lastContact > 30_000) return [{ id: n.id, aantal: null }];
+    return n.kind !== "data" || peer.ackSeq >= last - 100 ? [] : [{ id: n.id, aantal: last - peer.ackSeq }];
   });
+  return !bijhalen.achter.length;
 }
 const ergensTerughalen = async (svc: ClusterService) => (await Promise.all(svc.nodes("status = 'ready'").filter((n) => n.id !== svc.self.id).map(vraagStand))).includes("terughalen");
 
@@ -541,7 +544,22 @@ async function proefMislukt(svc: ClusterService, p: S, s: S, proef: Proef, job?:
   return { state: { ...s, proef: { ...proef, klaar: Date.now() } }, fail: `proefdraaien gestopt: ${waarom}` };
 }
 
+/** Eén stap van de update. Begint er iets nieuws, dan komt dat in de stand te staan (voortgang.ts). */
 export async function updateStep(svc: ClusterService, p: S, s: S, job?: { id: string }): Promise<{ state?: S; done?: boolean; fail?: string } | void> {
+  const r = await stap(svc, p, s, job);
+  return r?.state ? { ...r, state: noteer(s.verloop && !r.state.verloop ? { ...r.state, verloop: s.verloop } : r.state) } : r;
+}
+
+/** Wat een server doet die wordt bijgewerkt. Zijn updater vertelt alleen de uitslag, dus we zien het aan zijn antwoorden. */
+async function faseNu(svc: ClusterService, n: NodeRow, info: NodeInfo | null, versie: string, s: S): Promise<Fase> {
+  if (info) return info.version === versie ? "kopie" : "ophalen";
+  if (Date.now() - (svc.raft.peers.get(n.id)?.lastContact ?? 0) < 4000) return s.fase ?? "ophalen"; // één gemist antwoord zegt niets
+  // Pas als het opnieuw starten langer duurt vragen we waarom: een server die uit staat, antwoordt pas na seconden niet.
+  const lang = s.fase === "terughalen" || (s.fase === "herstart" && Date.now() - (s.verloop?.at(-1)?.om ?? 0) > 20_000);
+  return lang && await vraagStand(n) === "terughalen" ? "terughalen" : "herstart";
+}
+
+async function stap(svc: ClusterService, p: S, s: S, job?: { id: string }): Promise<{ state?: S; done?: boolean; fail?: string } | void> {
   const db = svc.db!;
   const node = (id: string) => db.prepare("SELECT * FROM nodes WHERE id = ?").get(id) as NodeRow | undefined;
   const timeout = Number(process.env.EIGEN_UPDATE_TIMEOUT_MS ?? 20 * 60_000);
@@ -591,7 +609,7 @@ export async function updateStep(svc: ClusterService, p: S, s: S, job?: { id: st
           : "Er doet een server niet mee. Je cloud wacht daar niet langer op en haalt de nieuwste versie op. Hij is een paar minuten weg. Er wordt niets gewist." });
     }
     const extra = p.terug || !mee.gezond || haast(svc) ? null : await vraagExtra(svc, tijden(svc).extra, tijden(svc).extraElke, job?.id ?? "");
-    return { state: { step: extra ? "extra" : "next", queue: plan(svc, stil), stil, done: [], ...(extra ? { extra } : {}) } };
+    return { state: { step: extra ? "extra" : "next", queue: plan(svc, stil), stil, done: [], leidde: svc.self.id, vanVersie: VERSION(), ...(extra ? { extra } : {}) } };
   }
 
   if (s.step === "extra") {
@@ -647,9 +665,10 @@ export async function updateStep(svc: ClusterService, p: S, s: S, job?: { id: st
       const thuis = vasteHoofd(svc) ?? (s.extra?.id === svc.self.id ? node(s.extra.van) : undefined), keer = Number(s.terug ?? 0);
       if (thuis && thuis.id !== svc.self.id && keer < 3) {
         svc.event("update", "Je hoofdcloud neemt de leiding weer over");
-        bewaarStand(svc, { ...s, queue, terug: keer + 1 });
+        const na = noteer({ ...s, queue, terug: keer + 1 }, { f: "terug", n: thuis.id });
+        bewaarStand(svc, na);
         await svc.raft.transferTo(thuis.id);
-        return { state: { ...s, queue, terug: keer + 1 } };
+        return { state: na };
       }
       if (thuis && thuis.id !== svc.self.id) svc.event("update", "Je hoofdcloud kon de leiding na het bijwerken niet terugnemen; de reserve doet het werk nog", "warn");
       setSetting(svc, "update_announced", "");
@@ -669,10 +688,9 @@ export async function updateStep(svc: ClusterService, p: S, s: S, job?: { id: st
       if (target) {
         svc.event("update", `Leiding naar ${target.id}, zodat ook deze server bijgewerkt kan worden`);
         const minuten = p.terug || infos[target.id]?.version !== p.version || haast(svc) ? 0 : tijden(svc).proef;
-        if (minuten || proef) {
-          s = { ...s, queue, proef: proef?.klaar ? proef : minuten ? { van: n.id, naar: target.id, minuten, keer: (proef?.keer ?? 0) + 1 } : undefined };
-          bewaarStand(svc, s); // vóór het overdragen: daarna mag deze server niet meer schrijven
-        }
+        if (minuten || proef) s = { ...s, proef: proef?.klaar ? proef : minuten ? { van: n.id, naar: target.id, minuten, keer: (proef?.keer ?? 0) + 1 } : undefined };
+        s = noteer({ ...s, queue }, { f: "wissel", n: target.id });
+        bewaarStand(svc, s); // vóór het overdragen: daarna mag deze server niet meer schrijven
         await svc.raft.transferTo(target.id);
         return { state: { ...s, queue } }; // de nieuwe leider gaat verder met deze job
       }
@@ -705,7 +723,7 @@ export async function updateStep(svc: ClusterService, p: S, s: S, job?: { id: st
         saveCaddy: save ? store!.presignPut!("images/eigen-caddy.tar.gz", 3600) : null,
       }, 5000);
       svc.event("update", `${n.id} wordt bijgewerkt (op de plek zelf)`);
-      return { state: { ...s, queue, geenAntwoord: null, step: "waiting", current: n.id, reqId, saving: !!save, started: Date.now() } };
+      return { state: { ...s, queue, geenAntwoord: null, step: "waiting", fase: "ophalen", current: n.id, reqId, saving: !!save, started: Date.now() } };
     }
     // Oudere server zonder updater: vervangen door een nieuwe met de nieuwe versie.
     const { createJob } = await import("./jobs.js");
@@ -738,7 +756,8 @@ export async function updateStep(svc: ClusterService, p: S, s: S, job?: { id: st
       mislukt({ version: p.version, ...(p.terug ? { terug: true } : {}), node: n.id, error: "duurde te lang", at: Date.now() });
       return { fail: `${n.id} kwam niet binnen ${Math.round(timeout / 60_000)} minuten terug met versie ${p.version}` };
     }
-    return;
+    const fase = await faseNu(svc, n, info, p.version, s);
+    return fase === s.fase ? undefined : { state: { ...s, fase } };
   }
 
   if (s.step === "moving") {
