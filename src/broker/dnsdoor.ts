@@ -59,13 +59,14 @@ export function registerDnsDoor(app: FastifyInstance, ctx: Ctx, httpError: HttpE
         const lijst = req.method === "PUT" && pad === "rrsets/" ? rrsets(req.body) : null;
         if (!lijst) { vergeetDns(db, o.id); return door(await stuur(req.body)); }
         const alles = req.headers[VERS] === "1" && versPerDag.ok(o.id), nieuw = alles ? lijst : nieuweRrsets(db, o.id, lijst);
-        if (!nieuw.length) return reply.send(lijst);
+        // Zonder inhoud: wat een cloud stuurt, gaat nooit terug in een antwoord.
+        if (!nieuw.length) return reply.code(204).send();
         // Komt er geen antwoord, dan weten we niet of het gelukt is: dus eerst vergeten.
         vergeetDns(db, o.id, nieuw);
         const r = await stuur(nieuw);
         if (!r.ok) return door(r);
         onthoudDns(db, o.id, nieuw);
-        return nieuw.length === lijst.length ? door(r) : reply.send(lijst);
+        return nieuw.length === lijst.length ? door(r) : reply.code(204).send();
       });
     } catch (e) { return mislukt(reply, e); }
   };

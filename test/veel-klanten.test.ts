@@ -41,7 +41,7 @@ test("veel klanten tegelijk bij één Dienst", { timeout: 120_000 }, async (t) =
     await samen(oud, N, (c) => c.ronde(nu)); await samen(nieuw, N, (c) => c.ronde(nu)); // ook een cloud die net is bijgewerkt en alles opnieuw stuurt
     assert.equal(a.st.geteld.desec ?? 0, 0); assert.equal([...oud, ...nieuw].reduce((n, c) => n + c.st.fouten, 0), 0);
     const [k] = klanten, zet = (records: string[], vers = false) => p.vraag("PUT", `/v1/desec/domains/${k.domein}/rrsets/`, [{ subname: "cloud", type: "A", ttl: 300, records }], { authorization: k.sleutel, ...(vers ? { "x-eigen-vers": "1" } : {}) });
-    assert.equal((await zet(["192.0.2.99"])).status, 200); assert.equal((await zet(["192.0.2.99"])).status, 200); assert.equal(a.st.geteld.desec, 1);
+    assert.equal((await zet(["192.0.2.99"])).status, 200); assert.equal((await zet(["192.0.2.99"])).status, 204, "staat er al"); assert.equal(a.st.geteld.desec, 1);
     assert.deepEqual(a.up.st.desec.zones.get(k.domein)!.rrsets.get("cloud/A")!.records, ["192.0.2.99"]);
     await zet(["192.0.2.99"], true); assert.equal(a.st.geteld.desec, 2, "de knop zet het echt opnieuw");
     for (let i = 0; i < 130; i++) await zet([`192.0.2.${i}`]);
