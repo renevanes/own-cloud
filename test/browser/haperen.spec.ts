@@ -58,11 +58,14 @@ test.describe("zonder opslag op het toestel", () => {
 });
 
 test("klaarzetten voor onderweg: na één nieuwe taak alleen de taken opnieuw, en de app opent van dit toestel", async ({ page, request, context }) => {
-  const { headers, open } = await begin(page, request); await page.addInitScript(() => { (window as any).EigenPhone = { info: () => "null" }; }); await open(); await klaargezet(page);
-  const vragen: string[] = []; context.on("request", (r) => { if (r.serviceWorker()) vragen.push(new URL(r.url()).pathname + new URL(r.url()).search); });
-  const vul = async () => { vragen.length = 0; await page.evaluate(() => navigator.serviceWorker.controller!.postMessage({ type: "voorraad", mail: {} })); await expect.poll(() => vragen.includes("/api/stand")).toBe(true); await page.waitForTimeout(300); await klaargezet(page); return vragen.filter((v) => v !== "/api/stand"); };
-  expect(await vul()).toEqual([]);
-  await request.post("/api/taken", { headers, data: { titel: "Band plakken" } }); const na = await vul();
+  const { headers, open } = await begin(page, request); await page.addInitScript(() => { (window as any).EigenPhone = { info: () => "null" }; });
+  // Wat het scherm zelf vraagt loopt ook langs de service worker: Vandaag haalt kort na het openen alles nog eens op, op een drukke machine midden in de proef. Dat telt niet mee.
+  const vragen: string[] = [], scherm = new Set<string>(); context.on("request", (r) => { const u = new URL(r.url()), pad = u.pathname + u.search; if (r.serviceWorker()) vragen.push(pad); else scherm.add(pad); });
+  const klaargezette = () => vragen.filter((v) => v !== "/api/stand" && !scherm.has(v));
+  await open(); await klaargezet(page);
+  const vul = async () => { vragen.length = 0; await page.evaluate(() => navigator.serviceWorker.controller!.postMessage({ type: "voorraad", mail: {} })); await expect.poll(() => vragen.includes("/api/stand")).toBe(true); await page.waitForTimeout(300); await klaargezet(page); };
+  await vul(); await expect.poll(klaargezette).toEqual([]);
+  await request.post("/api/taken", { headers, data: { titel: "Band plakken" } }); await vul(); const na = klaargezette();
   expect(na).toContain("/api/taken?aantal=200"); expect(na.filter((v) => /events|photos|contacts|bestanden|mail\/messages|notities|wijzer/.test(v))).toEqual([]);
   // Dezelfde versie: alleen de pagina zelf komt van de cloud, de rest van de app staat hier al.
   const schil: string[] = []; page.on("response", (r) => { const pad = new URL(r.url()).pathname; if (/\.(js|css)$/.test(pad) && !r.fromServiceWorker()) schil.push(pad); }); vragen.length = 0;
