@@ -4,7 +4,9 @@
  "het aantal domeinen in je account": "the number of domains in your account",
  "Over ongeveer {0} uur mag het weer. Je hoeft niets te doen, maar gebeurt dit vaker, vraag dan om een hogere grens.": "It is allowed again in about {0} hours. You don't have to do anything, but if this happens more often, ask for a higher limit.",
  "Je Dienst zit bij {0} aan een grens: {1}.\n\n{2}\n\n{3}": "Your Service has reached a limit at {0}: {1}.\n\n{2}\n\n{3}",
+ "geen servers over": "no servers left",
  "Betaalde bestellingen die hierop wachten: {0}. Ze gaan vanzelf verder zodra het kan.": "Paid orders waiting for this: {0}. They continue by themselves as soon as possible.",
+ "{0} heeft nu geen server over van het formaat en op de plek die een klant nodig heeft.\n\nJe hoeft niets te doen: de cloud van je klant probeert het vanzelf opnieuw, zo nodig op een andere plek uit zijn pakket. Duurt het langer dan een dag, kies dan in het beheer bij Aanbod een andere plek of een ander formaat.": "{0} currently has no server left of the size and in the place that a customer needs.\n\nYou don't need to do anything: your customer's cloud tries again by itself, if necessary in another place from their plan. If it takes longer than a day, choose another place or size under Plans.",
  "Er wacht nu geen betaalde bestelling op.": "No paid order is waiting for this now.",
  "Vraag bij Hetzner een hogere grens aan (console.hetzner.com, bij Limits van je project).": "Ask Hetzner for a higher limit (console.hetzner.com, at Limits of your project).",
  "het aantal servers in je project": "the number of servers in your project",
@@ -12,6 +14,7 @@
  "het aantal onderdelen in je organisatie": "the number of resources in your organisation",
  "Vraag bij UpCloud een hogere grens aan (hub.upcloud.com, bij je account).": "Ask UpCloud for a higher limit (hub.upcloud.com, at your account).",
  "Grens bereikt bij {0}": "Limit reached at {0}",
+ "Even geen servers over bij {0}": "No servers left at {0} for now",
  "wat je account aan servers mag hebben": "the servers your account may have",
  "Vraag bij Scaleway een hogere grens aan (console.scaleway.com, onder je organisatie bij Quotas).": "Ask Scaleway for a higher limit (console.scaleway.com, under your organisation at Quotas)."
 }

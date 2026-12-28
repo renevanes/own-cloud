@@ -21,6 +21,7 @@ import { freePort } from "./helpers/cluster.js";
 import { fakeUpstream } from "./helpers/broker-fakes.js";
 import { fakeServers } from "./helpers/fake-servers.js";
 import { writeSecrets } from "../src/broker/invoer.js";
+import { maakServer } from "../src/cluster/voorraad.js";
 
 test("Dienst: servers bij UpCloud en Hetzner via de serverproxy, per klant afgeschermd", { timeout: 60_000 }, async (t) => {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), "dienst-servers-"));
@@ -116,6 +117,10 @@ test("Dienst: servers bij UpCloud en Hetzner via de serverproxy, per klant afges
   await hz.create({ ...spec, nodeId: "n2", region: "fsn1", size: "cx23" });
   await hz.create({ ...spec, nodeId: "n3", region: "fsn1", size: "cx23" });
   await assert.rejects(hz.create({ ...spec, nodeId: "n4", region: "fsn1", size: "cx23" }), /je bundel staat er 1 toe \(plus 2 tijdens verhuizen\)/);
+  // Heeft Hetzner er even geen over, dan hoort de cloud van de klant dat ook als Hetzner het met een 5xx zegt.
+  await hz.destroy((await hz.list("vanes")).find((x) => x.nodeId === "n3")!.serverId);
+  for (const status of [412, 503]) { fake.op.set("fsn1", status); await assert.rejects(maakServer({ provider: "hetzner", region: "fsn1" }, () => hz.create({ ...spec, nodeId: "n3", region: "fsn1", size: "cx23" })), /geen servers van dit formaat over/); }
+  fake.op.clear();
   // Velden die de klant niet hoort te sturen, gaan niet door.
   const raw = await fetch(`${PUBLIC}/v1/servers/hetzner/servers`, { method: "POST", headers: { authorization: `Bearer ${token}`, "content-type": "application/json" },
     body: JSON.stringify({ name: "x", server_type: "cx23", location: "fsn1", image: "mijn-snapshot", user_data: "" }) });
