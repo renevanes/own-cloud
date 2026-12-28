@@ -1,5 +1,14 @@
 [
   {
+    "version": "1.298",
+    "date": "2026-12-28",
+    "changes": [
+      "Vijf nieuwe zakelijke stijlen op de plank Stijlen: Courant (een financiële krant), Blauwdruk (een bouwtekening), Zegel (een waardepapier), Lijnennet (een vervoerskaart) en Gevel (kantoortorens bij avond).",
+      "Elk van die stijlen tekent je dag, je cijfers en je mail op een eigen manier: als koersgrafiek, plattegrond, gegraveerd lint, lijn met haltes of als gebouwen met licht aan.",
+      "De stijl Atlas laat de hoogtelijnen nu doorlopen tot bovenaan het scherm."
+    ]
+  },
+  {
     "version": "1.297",
     "date": "2026-12-28",
     "changes": [
