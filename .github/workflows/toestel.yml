@@ -31,7 +31,8 @@ on:
 permissions:
   contents: read
 concurrency:
-  group: toestel-${{ github.ref }}
+  # Een concept telt apart: een push vlak voor "klaar" slaat zichzelf over, en brak anders de echte proef van daarna af.
+  group: toestel-${{ github.ref }}${{ github.event.pull_request.draft && '-concept' || '' }}
   cancel-in-progress: true
 jobs:
   toestel:
