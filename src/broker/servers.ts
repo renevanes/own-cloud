@@ -21,6 +21,7 @@ import type { Bundle, ServerProviderId } from "./config.js";
 import { type OrderRow, getOrder, orderState, patchState, sha256 } from "./db.js";
 import { type Ctx, bundleOf } from "./context.js";
 import { ApiError, call } from "./aanroep.js";
+import { grensVan, meldGrens } from "./grenzen.js";
 
 export type ProxiedProvider = "upcloud" | "hetzner";
 export const PROXIED: ProxiedProvider[] = ["upcloud", "hetzner"];
@@ -72,23 +73,32 @@ export class ServerApi {
     return call(this.service, this.c.url + p, { method, headers: { authorization: `Bearer ${this.c.token}` }, body });
   }
 
-  /** Alle servers van een bestelling (ook uitgezette). Zelf nog eens op het label gefilterd. */
-  async orderServers(orderId: string): Promise<{ raw: any; info: OrderServer }[]> {
-    const out: { raw: any; info: OrderServer }[] = [];
+  /**
+   * Alle servers van een bestelling (ook uitgezette), of zonder bestelling die van alle klanten. Zelf nog eens op het label gefilterd.
+   * Per bladzijde: Hetzner geeft er hooguit 50, UpCloud 100.
+   */
+  async orderServers(orderId?: string): Promise<{ raw: any; order: string; info: OrderServer }[]> {
+    const out: { raw: any; order: string; info: OrderServer }[] = [], label = encodeURIComponent(orderId ? `${ORDER_LABEL}=${orderId}` : ORDER_LABEL);
+    const mijn = (order: string | undefined): order is string => !!order && (!orderId || order === orderId);
     if (this.provider === "hetzner") {
-      for (let page = 1; page < 50; page++) {
-        const { json } = await this.req("GET", `/servers?label_selector=${encodeURIComponent(`${ORDER_LABEL}=${orderId}`)}&per_page=50&page=${page}`);
+      for (let page = 1; page < 200; page++) {
+        const { json } = await this.req("GET", `/servers?label_selector=${label}&per_page=50&page=${page}`);
         for (const s of json?.servers ?? []) {
-          if (s?.labels?.[ORDER_LABEL] !== orderId) continue;
-          out.push({ raw: s, info: { provider: "hetzner", id: String(s.id), name: String(s.name ?? ""), state: String(s.status ?? ""), running: s.status === "running" || s.status === "starting" || s.status === "initializing", region: String(s.datacenter?.location?.name ?? ""), size: String(s.server_type?.name ?? ""), created: String(s.created ?? "") } });
+          const order = s?.labels?.[ORDER_LABEL];
+          if (!mijn(order)) continue;
+          out.push({ raw: s, order, info: { provider: "hetzner", id: String(s.id), name: String(s.name ?? ""), state: String(s.status ?? ""), running: s.status === "running" || s.status === "starting" || s.status === "initializing", region: String(s.datacenter?.location?.name ?? ""), size: String(s.server_type?.name ?? ""), created: String(s.created ?? "") } });
         }
         if (!json?.meta?.pagination?.next_page) break;
       }
     } else {
-      const { json } = await this.req("GET", `/server?label=${encodeURIComponent(`${ORDER_LABEL}=${orderId}`)}`);
-      for (const s of json?.servers?.server ?? []) {
-        if (upcLabels(s)[ORDER_LABEL] !== orderId) continue;
-        out.push({ raw: s, info: { provider: "upcloud", id: String(s.uuid), name: String(s.title ?? s.hostname ?? ""), state: String(s.state ?? ""), running: s.state === "started" || s.state === "maintenance", region: String(s.zone ?? ""), size: String(s.plan ?? ""), created: String(s.created ?? "") } });
+      for (let offset = 0; offset < 10_000; offset += 100) {
+        const l = ((await this.req("GET", `/server?label=${label}&limit=100&offset=${offset}`)).json?.servers?.server ?? []) as any[];
+        for (const s of l) {
+          const order = upcLabels(s)[ORDER_LABEL];
+          if (!mijn(order)) continue;
+          out.push({ raw: s, order, info: { provider: "upcloud", id: String(s.uuid), name: String(s.title ?? s.hostname ?? ""), state: String(s.state ?? ""), running: s.state === "started" || s.state === "maintenance", region: String(s.zone ?? ""), size: String(s.plan ?? ""), created: String(s.created ?? "") } });
+        }
+        if (l.length < 100) break;
       }
     }
     return out;
@@ -196,11 +206,13 @@ function cleanLabels(raw: unknown, orderId: string): Record<string, string> {
   return out;
 }
 
-async function relay(reply: Reply, fn: () => Promise<{ status: number; json: any }>, p: ProxiedProvider) {
+async function relay(ctx: Ctx, reply: Reply, fn: () => Promise<{ status: number; json: any }>, p: ProxiedProvider) {
   try {
     const r = await fn();
     return r.status === 204 || r.json == null ? reply.code(r.status).send() : reply.code(r.status).send(r.json);
   } catch (e) {
+    const grens = grensVan(e);
+    if (grens) ctx.track(meldGrens(ctx, grens));
     if (e instanceof ApiError && e.status >= 400 && e.status < 500) return reply.code(e.status).send(e.body ?? { error: { message: e.message } });
     return fail(reply, p, 502, `${providerName(p)} niet bereikbaar: ${(e as Error).message}`);
   }
@@ -248,14 +260,14 @@ function hetznerRoutes(app: FastifyInstance, ctx: Ctx) {
       labels: cleanLabels(b.labels, o.id),
       public_net: { enable_ipv4: b.public_net?.enable_ipv4 !== false, enable_ipv6: b.public_net?.enable_ipv6 !== false },
     };
-    return relay(reply, () => api().req("POST", "/servers", body), P);
+    return relay(ctx, reply, () => api().req("POST", "/servers", body), P);
   });
 
   app.delete(`${base}/servers/:id`, async (req: Req, reply) => {
     const o = auth(req, reply); if (!o) return;
     const s = await api().ownServer(o.id, req.params.id).catch(() => null);
     if (!s) return reply.code(404).send({ error: { code: "not_found", message: "Server niet gevonden" } });
-    return relay(reply, () => api().req("DELETE", `/servers/${encodeURIComponent(s.id)}`), P);
+    return relay(ctx, reply, () => api().req("DELETE", `/servers/${encodeURIComponent(s.id)}`), P);
   });
 
   app.post(`${base}/servers/:id/actions/:action`, async (req: Req, reply) => {
@@ -270,13 +282,13 @@ function hetznerRoutes(app: FastifyInstance, ctx: Ctx) {
       if (ptr !== o.domain && !ptr.endsWith(`.${o.domain}`)) return fail(reply, P, 403, `Reverse DNS alleen onder ${o.domain}`);
       body = { ip: String((req.body as any)?.ip ?? ""), dns_ptr: ptr };
     }
-    return relay(reply, () => api().req("POST", `/servers/${encodeURIComponent(s.id)}/actions/${encodeURIComponent(action)}`, body), P);
+    return relay(ctx, reply, () => api().req("POST", `/servers/${encodeURIComponent(s.id)}/actions/${encodeURIComponent(action)}`, body), P);
   });
 
   // Formaten en prijzen: openbaar, niets van de Dienst zelf.
   app.get(`${base}/server_types`, async (req: Req, reply) => {
     if (!auth(req, reply)) return;
-    return relay(reply, () => api().req("GET", "/server_types?per_page=50"), P);
+    return relay(ctx, reply, () => api().req("GET", "/server_types?per_page=50"), P);
   });
 }
 
@@ -300,7 +312,7 @@ function upcloudRoutes(app: FastifyInstance, ctx: Ctx) {
 
   app.get(`${base}/plan`, async (req: Req, reply) => {
     if (!auth(req, reply)) return;
-    return relay(reply, () => api().req("GET", "/plan"), P);
+    return relay(ctx, reply, () => api().req("GET", "/plan"), P);
   });
 
   // Alleen openbare templates (geen eigen schijven of images van de Dienst).
@@ -355,14 +367,14 @@ function upcloudRoutes(app: FastifyInstance, ctx: Ctx) {
         login_user: { username: "root", create_password: "no" },
       },
     };
-    return relay(reply, () => api().req("POST", "/server", body), P);
+    return relay(ctx, reply, () => api().req("POST", "/server", body), P);
   });
 
   app.post(`${base}/server/:id/stop`, async (req: Req, reply) => {
     const o = auth(req, reply); if (!o) return;
     const s = await api().ownServer(o.id, req.params.id).catch(() => null);
     if (!s) return notFound(reply);
-    return relay(reply, () => api().req("POST", `/server/${encodeURIComponent(s.uuid)}/stop`, { stop_server: { stop_type: (req.body as any)?.stop_server?.stop_type === "soft" ? "soft" : "hard", timeout: "60" } }), P);
+    return relay(ctx, reply, () => api().req("POST", `/server/${encodeURIComponent(s.uuid)}/stop`, { stop_server: { stop_type: (req.body as any)?.stop_server?.stop_type === "soft" ? "soft" : "hard", timeout: "60" } }), P);
   });
 
   // Een server die niet meer antwoordt opnieuw starten; er wordt niets gewist.
@@ -370,7 +382,7 @@ function upcloudRoutes(app: FastifyInstance, ctx: Ctx) {
     const o = auth(req, reply); if (!o) return;
     const s = await api().ownServer(o.id, req.params.id).catch(() => null);
     if (!s) return notFound(reply);
-    return relay(reply, () => api().req("POST", `/server/${encodeURIComponent(s.uuid)}/restart`, { restart_server: { stop_type: "soft", timeout: "120", timeout_action: "destroy" } }), P);
+    return relay(ctx, reply, () => api().req("POST", `/server/${encodeURIComponent(s.uuid)}/restart`, { restart_server: { stop_type: "soft", timeout: "120", timeout_action: "destroy" } }), P);
   });
 
   app.delete(`${base}/server/:id`, async (req: Req, reply) => {
@@ -378,7 +390,7 @@ function upcloudRoutes(app: FastifyInstance, ctx: Ctx) {
     const s = await api().ownServer(o.id, req.params.id).catch(() => null);
     if (!s) return notFound(reply);
     // Altijd met schijven en back-ups: anders blijven die bij de Dienst staan (en kosten geld).
-    return relay(reply, () => api().req("DELETE", `/server/${encodeURIComponent(s.uuid)}?storages=1&backups=delete`), P);
+    return relay(ctx, reply, () => api().req("DELETE", `/server/${encodeURIComponent(s.uuid)}?storages=1&backups=delete`), P);
   });
 }
 

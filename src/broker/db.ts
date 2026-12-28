@@ -11,6 +11,8 @@ import { wachtlijstTabellen } from "./wachtlijst/tabel.js";
 import { meekijkTabellen } from "./meekijktabel.js";
 import { regelTabellen } from "./regels/tabel.js";
 import { prijsTabellen } from "./prijs/tabel.js";
+import { dnsTabel } from "./dnsgezien.js";
+import { postTabel } from "./posttabel.js";
 
 export type OrderStatus = "awaiting_payment" | "paid" | "provisioning" | "ready" | "failed" | "payment_problem" | "cancelled" | "suspended";
 /** sub = gratis adres onder de zone van de dienst (naam.<BROKER_FREE_ZONE>). */
@@ -187,7 +189,24 @@ export function openDb(dataDir: string) {
       created_by TEXT, created_at INTEGER NOT NULL, closed_at INTEGER);
   `);
   werkplekTabellen(db);
-  wederverkoopTabellen(db); meekijkTabellen(db); regelTabellen(db); prijsTabellen(db); samenTabellen(db); ruimteTabellen(db); wachtlijstTabellen(db);
+  wederverkoopTabellen(db); meekijkTabellen(db); regelTabellen(db); prijsTabellen(db); samenTabellen(db); ruimteTabellen(db); wachtlijstTabellen(db); dnsTabel(db); postTabel(db);
+  // Waarop het vaakst gezocht wordt; zonder deze leest elk scherm van het beheer alle betalingen en gebeurtenissen van alle klanten.
+  db.exec(`
+    CREATE INDEX IF NOT EXISTS payments_order ON payments(order_id, kind, status);
+    CREATE INDEX IF NOT EXISTS payments_paid ON payments(paid_at);
+    CREATE INDEX IF NOT EXISTS events_order ON events(order_id, kind);
+    CREATE INDEX IF NOT EXISTS tickets_order ON tickets(order_id);
+    CREATE INDEX IF NOT EXISTS ticket_messages_ticket ON ticket_messages(ticket_id);
+    CREATE INDEX IF NOT EXISTS orders_status ON orders(status, next_attempt_at);
+    CREATE INDEX IF NOT EXISTS orders_customer ON orders(customer_id);
+    CREATE INDEX IF NOT EXISTS orders_domain ON orders(domain);
+    CREATE INDEX IF NOT EXISTS orders_dns ON orders(dns_token_hash);
+    CREATE INDEX IF NOT EXISTS orders_server ON orders(json_extract(state, '$.serverTokenHash'));
+    CREATE INDEX IF NOT EXISTS orders_abonnement ON orders(mollie_subscription_id);
+    CREATE INDEX IF NOT EXISTS orders_betaling ON orders(mollie_payment_id);
+    CREATE INDEX IF NOT EXISTS refunds_order ON refunds(order_id);
+    CREATE INDEX IF NOT EXISTS announcements_open ON announcements(ended_at);
+  `);
   return db;
 }
 

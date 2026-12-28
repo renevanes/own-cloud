@@ -3,6 +3,7 @@
  "{0} bestaat (nog) niet bij deSEC. Maak het account opnieuw aan met een andere naam.": "{0} does not exist at deSEC (yet). Create the account again with another name.",
  "{0} staat er nog niet; de console voegt het toe bij het koppelen.": "{0} is not there yet; the console adds it when you connect.",
  "deSEC e.V. (Duitsland, non-profit)": "deSEC e.V. (Germany, non-profit)",
+ "deSEC{0}: {1} {2}": "deSEC{0}: {1} {2}",
  "Al een account op desec.io? Maak een token onder \"Token Management\" en plak het hier.": "Already have an account on desec.io? Create a token under \"Token Management\" and paste it here.",
  "deSEC accepteert dit token niet": "deSEC does not accept this token",
  "Domein toevoegen bij deSEC mislukt: {0}": "Adding the domain at deSEC failed: {0}",

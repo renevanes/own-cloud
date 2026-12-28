@@ -73,9 +73,10 @@ export function fakeServers(token = "dienst-token", extra: { bucket?: (naam: str
     ] }];
     if (p === "/hz/servers" && c.method === "GET") {
       const sel = url.searchParams.get("label_selector");
-      const want = sel ? Object.fromEntries(sel.split(",").map((x) => x.split("="))) : {};
-      const list = [...hz.values()].filter((s) => Object.entries(want).every(([k, v]) => s.labels[k] === v));
-      return [200, { servers: list, meta: { pagination: { page: 1, next_page: null } } }];
+      const want = sel ? sel.split(",").map((x) => x.split("=")) : [];
+      const list = [...hz.values()].filter((s) => want.every(([k, v]) => (v === undefined ? k in s.labels : s.labels[k] === v)));
+      const per = Math.min(Number(url.searchParams.get("per_page")) || 25, 50), page = Number(url.searchParams.get("page")) || 1;
+      return [200, { servers: list.slice((page - 1) * per, page * per), meta: { pagination: { page, per_page: per, next_page: page * per < list.length ? page + 1 : null, total_entries: list.length } } }];
     }
     if (p === "/hz/servers" && c.method === "POST") {
       const id = String(++n);
@@ -118,8 +119,9 @@ export function fakeServers(token = "dienst-token", extra: { bucket?: (naam: str
       return t ? [200, { storage: t }] : [404, { error: { error_code: "STORAGE_NOT_FOUND", error_message: "not found" } }];
     }
     if (p === "/upc/server" && c.method === "GET") {
-      const want = Object.fromEntries(url.searchParams.getAll("label").map((x) => { const i = x.indexOf("="); return [x.slice(0, i), x.slice(i + 1)]; }));
-      return [200, { servers: { server: [...upc.values()].filter((s) => Object.entries(want).every(([k, v]) => upcLabels(s)[k] === v)) } }];
+      const want = url.searchParams.getAll("label").map((x) => { const i = x.indexOf("="); return i < 0 ? [x] : [x.slice(0, i), x.slice(i + 1)]; });
+      const list = [...upc.values()].filter((s) => want.every(([k, v]) => (v === undefined ? k in upcLabels(s) : upcLabels(s)[k] === v))), van = Number(url.searchParams.get("offset")) || 0;
+      return [200, { servers: { server: list.slice(van, van + (Number(url.searchParams.get("limit")) || 100)) } }];
     }
     if (p === "/upc/server" && c.method === "POST") {
       const s = { ...structuredClone(c.body.server), uuid: uuid(), state: "started", created: Date.now(), ip_addresses: { ip_address: [{ access: "public", family: "IPv4", address: `198.51.100.${n % 250}` }] } };

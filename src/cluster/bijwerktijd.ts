@@ -7,11 +7,13 @@
  *  - hoe lang de bijgewerkte reserve proefdraait als hoofdserver voordat de oude hoofdserver aan de beurt is (proef.ts);
  *  - of er tijdens het bijwerken een tijdelijke extra server bij komt, en hoe vaak hooguit (extraserver.ts);
  *  - hoe lang het na elke server goed moet gaan, en hoe lang een update wacht op een server die niet antwoordt.
+ * Koos de eigenaar van een klantcloud geen eigen tijd, dan is die cloud ergens in de eerste dag aan de beurt (`beurt`).
  * Een dringende herstelversie wacht nergens op, tenzij de eigenaar dat uitzette: "dringendTot" en "tegenhouden" in rustig.json zeggen welke
  * versies zo snel mogelijk weg moeten. "Nu bijwerken" kan altijd. Tijden zijn in Nederlandse tijd.
  *
  * Eén instelling (`update_plan`) die een oudere server overslaat: die kent alleen de uren.
  */
+import { createHash } from "node:crypto";
 import { compareVersions } from "../version.js";
 import type { Release } from "./updates.js";
 import { magVersie } from "./vorige.js";
@@ -97,6 +99,15 @@ export function wanneer(p: Plan, win: [number, number], sinds: number, dringend:
   // Naar het begin van het volgende uur, tot het past; na een week is alles langs geweest.
   for (let i = 0; i < 8 * 24; i++) { t = (Math.floor(t / UUR) + 1) * UUR; if (past(p, win, t)) return t; }
   return t;
+}
+
+/**
+ * Clouds van klanten krijgen een versie op hetzelfde moment aangeboden. Begonnen ze dan ook allemaal tegelijk, dan raakt een fout meteen iedereen.
+ * Daarom heeft elke cloud bij elke versie een eigen plek in de eerste dag. Wie zelf een tijd koos, houdt die.
+ */
+export function beurt(p: Plan, win: [number, number], cloud: string, versie: string, sinds: number): number {
+  const eigenTijd = p.dagen.length < 7 || p.wacht > 0 || win[0] % 24 !== win[1] % 24;
+  return eigenTijd ? 0 : sinds + Math.floor((createHash("sha256").update(`${cloud} ${versie}`).digest().readUInt32BE(0) / 2 ** 32) * DAG);
 }
 
 /** De keuzes zoals het scherm ze noemt, voor wie wat koos (onderhoud/herkomst.ts). Een pauze en een eigen moment gaan vanzelf voorbij. */

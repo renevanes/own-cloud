@@ -19,29 +19,30 @@ export function ips(cluster: ClusterService, ready = cluster.nodes("status = 're
   };
 }
 
-/** Publiceert alle verwachte records (A/AAAA, MX, SPF, DKIM, DMARC) bij elke DNS-aanbieder. */
-export async function syncDns(cluster: ClusterService) {
+/** Zet alle verwachte records (A/AAAA, MX, SPF, DKIM, DMARC) bij elke DNS-aanbieder. `alles`: ook wat er al goed hoort te staan. */
+export async function syncDns(cluster: ClusterService, alles = false) {
   if (!cluster.cfg.dns.length || !domain()) { cluster.dnsDirty = false; return; }
-  const ips = cluster.dnsAdressen();
+  const ips = cluster.dnsAdressen(), gezet = cluster.dnsGezet;
   if (!ips.ips4.length) return;
   cluster.dnsStand = JSON.stringify(ips);
-  let ok = true;
-  for (const conf of cluster.cfg.dns) {
-    const d = makeDns(conf);
+  gezet.leiderSinds(cluster.raft.status().leaderSince ?? null);
+  let fout: unknown = null;
+  const bij = cluster.cfg.dns.map((conf) => ({ conf, d: gezet.bijAanbieder(makeDns(conf), JSON.stringify([domain(), conf]), alles) }));
+  for (const { conf, d } of bij) {
     try {
-      for (const rec of conf.alleenAdressen ? adresRegels(ips, conf.naam) : health.expectedRecords(ips)) {
-        const r = await health.mergeApexTxt(rec);
-        await d.setRecords(r.sub, r.type, r.values, r.ttl);
-      }
+      const regels = conf.alleenAdressen ? adresRegels(ips, conf.naam) : health.expectedRecords(ips);
+      await d.setAll(await Promise.all(regels.map(async (rec) => { const r = await health.mergeApexTxt(rec); return { sub: r.sub, type: r.type, values: r.values, ttl: r.ttl }; })));
     } catch (e) {
-      ok = false;
-      cluster.event("dns", `DNS bij ${d.name} bijwerken mislukt: ${(e as Error).message}`, "warn");
+      fout = e;
+      // Er komt vanzelf een nieuwe poging, maar niet elke keer een regel erbij.
+      if (cluster.due(`dnsFout:${d.name}`, 3600e3)) cluster.event("dns", `DNS bij ${d.name} bijwerken mislukt: ${(e as Error).message}`, "warn");
     }
   }
-  await zetMailnamen(cluster.cfg.dns.filter((c) => !c.alleenAdressen).map(makeDns), domain()!, ips).catch((e) => console.error("DNS voor mailprogramma's:", (e as Error).message));
-  if (ok) {
+  await zetMailnamen(bij.filter((x) => !x.conf.alleenAdressen).map((x) => x.d), domain()!, ips).catch((e) => console.error("DNS voor mailprogramma's:", (e as Error).message));
+  gezet.mis = fout ? gezet.mis + 1 : 0;
+  if (!fout) {
     if (cluster.dnsDirty) cluster.event("dns", `DNS bijgewerkt: ${ips.ips4.join(", ")}`);
     cluster.dnsDirty = false;
   }
-  cluster.dnsNa = ok ? 0 : Date.now() + 60_000;
+  cluster.dnsNa = fout ? Date.now() + gezet.wacht(fout) : 0;
 }

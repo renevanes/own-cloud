@@ -3,7 +3,7 @@
  * Wijst zo'n naam al ergens anders heen (bijvoorbeeld naar Microsoft), dan blijven we eraf. Volgt de cloud alleen zijn eigen adressen, of
  * zet je de DNS met de hand, dan verandert er niets.
  */
-import type { DnsProvider } from "../cluster/adapters/types.js";
+import type { DnsProvider, DnsRegel } from "../cluster/adapters/types.js";
 import { getSetting, setSetting } from "../db.js";
 import { gmailMode, net } from "../health.js";
 import { mailClientsAvailable } from "../mail/certificaat.js";
@@ -32,11 +32,12 @@ export async function zetMailnamen(aanbieders: DnsProvider[], domein: string, ip
   if (!aanbieders.length) return;
   const { erin, eruit } = await kiesNamen(domein, ips.ips4);
   let goed = true;
-  for (const d of aanbieders) for (const [sub, aan] of [...erin.map((s) => [s, true] as const), ...eruit.map((s) => [s, false] as const)]) {
-    try {
-      await d.setRecords(sub, "A", aan ? ips.ips4 : [], 300);
-      await d.setRecords(sub, "AAAA", aan ? ips.ips6 : [], 300);
-    } catch (e) { goed = false; console.error(`DNS voor mailprogramma's bij ${d.name}:`, (e as Error).message); }
+  const regels: DnsRegel[] = [...erin.map((s) => [s, true] as const), ...eruit.map((s) => [s, false] as const)].flatMap(([sub, aan]) => [
+    { sub, type: "A", values: aan ? ips.ips4 : [], ttl: 300 }, { sub, type: "AAAA", values: aan ? ips.ips6 : [], ttl: 300 },
+  ]);
+  if (regels.length) for (const d of aanbieders) {
+    try { if (d.setAll) await d.setAll(regels); else for (const r of regels) await d.setRecords(r.sub, r.type, r.values, r.ttl); }
+    catch (e) { goed = false; console.error(`DNS voor mailprogramma's bij ${d.name}:`, (e as Error).message); }
   }
   // Weghalen dat mislukte, proberen we de volgende keer opnieuw.
   const nu = goed ? erin : [...new Set([...erin, ...eruit])];

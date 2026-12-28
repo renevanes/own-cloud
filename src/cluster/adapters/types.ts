@@ -111,7 +111,10 @@ export interface DnsProvider {
    * Een lege lijst haalt de records weg.
    */
   setRecords(sub: string, type: DnsRecordType, values: string[], ttl: number): Promise<void>;
+  /** Alles in één vraag, als de aanbieder dat kan. `vers`: ook wat er volgens een tussenstation (de Dienst) al zo staat. */
+  setAll?(regels: DnsRegel[], vers?: boolean): Promise<void>;
 }
+export interface DnsRegel { sub: string; type: DnsRecordType; values: string[]; ttl: number }
 
 // ───────── Adapter ─────────
 

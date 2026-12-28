@@ -16,6 +16,7 @@ import { bedenktijdTot } from "./bedenktijd.js";
 import { cancelOrder } from "./ops.js";
 import { refundLeft, refundPayment } from "./terugbetalen.js";
 import { mailKlant, trySend } from "./mail.js";
+import { zonderRij } from "./post.js";
 import { getBrand } from "./brand.js";
 import { EMAIL, RateLimit } from "./codes.js";
 import { UserError } from "./fout.js";
@@ -89,7 +90,8 @@ async function bevestig(ctx: Ctx, id: string) {
   const vervolg = r.via === "app"
     ? isApart(o) ? "We stoppen je abonnement en betalen alles terug wat je hebt betaald. Je cloud blijft draaien. Daarvan krijg je nog een mail." : "We stoppen je abonnement en je cloud, en betalen alles terug wat je hebt betaald. Daarvan krijg je nog een mail."
     : "We verwerken dit zo snel mogelijk. Je krijgt dan nog een mail. Was je op tijd, dan heb je je geld uiterlijk 14 dagen na vandaag terug.";
-  const ok = await mailKlant(ctx.mail, cust, "Je hebt de overeenkomst ontbonden: ontvangstbevestiging",
+  // Dit is het bewijs voor de klant: pas bevestigd als de mail echt weg is, dus niet via de rij. Lukt het niet, dan komt deze vanzelf nog eens.
+  const ok = await mailKlant(zonderRij(ctx.mail), cust, "Je hebt de overeenkomst ontbonden: ontvangstbevestiging",
     (vast) => `Hallo,\n\nWe hebben je verklaring ontvangen dat je de overeenkomst voor je Eigen Cloud ontbindt (herroept).\n\nOntvangen op: ${dateNl(todayNl(new Date(r.received_at)))} om ${tijdNl(r.received_at)} uur (Nederlandse tijd)\nNaam: ${vast(r.naam)}\nAdres van je cloud: ${vast(o.domain)}\nBestelling: ${vast(o.id)}\nKenmerk: ${vast(kenmerk(r))}\n\n${vervolg}\n\n${isApart(o) ? "" : "Wil je iets uit je cloud bewaren? Haal het er dan nu uit.\n\n"}Heb je dit niet zelf gedaan? Laat het ons dan meteen weten${contact ? ` via ${contact}` : ""}.\n\nBewaar deze mail als bewijs.\n\nGroet,\n${vast(b.name)}`);
   if (ok) ctx.db.prepare("UPDATE herroepingen SET ack_at = ? WHERE id = ?").run(Date.now(), id);
 }

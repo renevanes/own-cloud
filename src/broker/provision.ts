@@ -71,7 +71,11 @@ import { ApiError, isPermanent } from "./aanroep.js";
 import { isApart } from "./apart/soort.js";
 import { readInput, readSecrets, writeSecrets } from "./invoer.js";
 import { metRuimte } from "./ruimte/stand.js";
-import { BezetError, claimZone, eigenDomein } from "./eigendom.js";
+import { BezetError, claimZone, eigenDomein, kentZone } from "./eigendom.js";
+import { grensVan, meldGrens } from "./grenzen.js";
+import { stuurPost, voorBeheer } from "./post.js";
+import { type Rrset, vergeetDns } from "./dnsgezien.js";
+import { maxTegelijk } from "./tegelijk.js";
 
 // ───────── Zone en records (ook gebruikt bij overstappen: dns-vrijgeven en dns-terug) ─────────
 
@@ -87,13 +91,17 @@ export const WAIT_RELEASE = "Wacht tot je vorige aanbieder je DNS vrijgeeft";
 
 /** Zone in ons deSEC-account: de eigen ophalen, anders aanmaken. Staat hij in een ander account, dan WaitError; is hij van een ander, dan BezetError. */
 export const ensureZone = (ctx: Ctx, o: OrderRow) => withLock(`zone:${o.domain}`, async () => {
+  const bekend = kentZone(ctx.db, o);
   await claimZone(ctx, o);
-  let z = await ctx.apis.desec.getZone(o.domain);
+  vergeetDns(ctx.db, o.id);
+  let z = bekend ? await ctx.apis.desec.getZone(o.domain) : null;
   if (z) return z;
-  try { z = await ctx.apis.desec.createZone(o.domain); }
+  try { z = await ctx.apis.desec.createZone(o.domain); patchState(ctx.db, o.id, { zoneNieuw: true }); }
   catch (e) {
     // Bestaat al (bijv. na een onderbroken poging)? Dan alsnog ophalen.
     if (e instanceof ApiError && (e.status === 409 || e.status === 400)) z = await ctx.apis.desec.getZone(o.domain);
+    // Hij stond toch al in ons account, en niet door deze klant.
+    if (z && !bekend) { patchState(ctx.db, o.id, { zoneBegonnen: false }); throw new BezetError(o.domain); }
     if (!z && isPermanent(e)) patchState(ctx.db, o.id, { zoneBegonnen: false });
     // Niet in ons account maar wel bezet: bij een andere aanbieder (overstappen) of iemand anders.
     if (!z && e instanceof ApiError && (e.status === 409 || (e.status === 400 && /conflict|exist|unavailable|already|bezet/i.test(e.message)))) throw new WaitError(WAIT_RELEASE);
@@ -102,18 +110,19 @@ export const ensureZone = (ctx: Ctx, o: OrderRow) => withLock(`zone:${o.domain}`
   return z;
 });
 
-/** DKIM (en DMARC als die er nog niet is) van het maildomein bij Scaleway in de zone van de klant. */
-export async function writeMailRecords(ctx: Ctx, o: OrderRow, dom: unknown, projectId: string) {
+/** DKIM (en DMARC als die er nog niet is) van het maildomein bij Scaleway in de zone van de klant. `mee`: wat er in dezelfde keer bij kan. */
+export async function writeMailRecords(ctx: Ctx, o: OrderRow, dom: unknown, projectId: string, mee: Rrset[] = []) {
   const rec = temRecords(dom as never, projectId);
   const desec = desecFor(ctx, o);
-  const rrsets: { subname: string; type: string; ttl: number; records: string[] }[] = [];
+  const rrsets: Rrset[] = [...mee];
   if (rec.dkim) rrsets.push({ subname: subnameOf(rec.dkim.name, o.domain), type: "TXT", ttl: 3600, records: [txtRecord(rec.dkim.value)] });
   if (rec.dmarc) {
     const sub = subnameOf(rec.dmarc.name || "_dmarc", o.domain);
-    if (!(await desec.getRrset(o.domain, sub, "TXT"))) rrsets.push({ subname: sub, type: "TXT", ttl: 3600, records: [txtRecord(rec.dmarc.value)] });
+    // In een zone die we net zelf maakten staat nog niets.
+    if ((orderState(o).zoneNieuw && !o.kit_enc) || !(await desec.getRrset(o.domain, sub, "TXT"))) rrsets.push({ subname: sub, type: "TXT", ttl: 3600, records: [txtRecord(rec.dmarc.value)] });
   }
   // Geen SPF hier: het cluster beheert het apex-TXT-record zelf en voegt spfExtra toe.
-  if (rrsets.length) await desec.putRrsets(o.domain, rrsets);
+  if (rrsets.length) { await desec.putRrsets(o.domain, rrsets); vergeetDns(ctx.db, o.id); }
   return rec;
 }
 
@@ -121,8 +130,10 @@ export async function writeMailRecords(ctx: Ctx, o: OrderRow, dom: unknown, proj
  * Certificaten (Let's Encrypt, DNS-01) gaan via ons acme-dns-adres: de uitdagingen voor cloud. en mail.
  * wijzen naar _acme.<domein>; alleen dat ene TXT-record kan de server via ons bijwerken.
  */
+const acmeCnames = (o: OrderRow): Rrset[] => ["cloud", "mail"].map((h) => ({ subname: `_acme-challenge.${h}`, type: "CNAME", ttl: 3600, records: [`_acme.${o.domain}.`] }));
 export async function writeAcmeCnames(ctx: Ctx, o: OrderRow) {
-  await desecFor(ctx, o).putRrsets(o.domain, ["cloud", "mail"].map((h) => ({ subname: `_acme-challenge.${h}`, type: "CNAME", ttl: 3600, records: [`_acme.${o.domain}.`] })));
+  await desecFor(ctx, o).putRrsets(o.domain, acmeCnames(o));
+  vergeetDns(ctx.db, o.id);
 }
 
 // ───────── De stappen ─────────
@@ -267,15 +278,16 @@ const STEPS: [string, StepFn][] = [
     if (!dom?.id) throw new ApiError("Scaleway", 502, "Scaleway gaf geen maildomein-id terug");
     st = patchState(ctx.db, o.id, { temDomainId: dom.id });
 
-    const rec = await writeMailRecords(ctx, o, dom, st.projectId);
-    patchState(ctx.db, o.id, { spfExtra: rec.spfExtra });
+    // De verwijzingen voor het certificaat gaan in dezelfde keer mee: deSEC staat per dag een beperkt aantal vragen toe.
+    const rec = await writeMailRecords(ctx, getOrder(ctx.db, o.id)!, dom, st.projectId, acmeCnames(o));
+    patchState(ctx.db, o.id, { spfExtra: rec.spfExtra, acmeGezet: true });
     // Laat Scaleway de records controleren; dat gebeurt op de achtergrond en houdt "klaar" niet op.
     await scw.req("POST", `${base}/${dom.id}/check`, {}).catch((e) => event(ctx.db, o.id, "tem-check", (e as Error).message));
     return rec.dkim ? "Handtekening (DKIM) staat in je DNS" : "Maildomein aangemeld";
   }],
 
   ["dns-token", async (ctx, o) => {
-    await writeAcmeCnames(ctx, o);
+    if (!orderState(o).acmeGezet) await writeAcmeCnames(ctx, o);
     const s = readSecrets(ctx, o);
     if (s.dnsToken && o.dns_token_hash === sha256(s.dnsToken)) return undefined;
     const token = crypto.randomBytes(32).toString("hex");
@@ -357,9 +369,14 @@ const LABEL_FAIL: Record<string, string> = {
   ready: "Het pakket kon niet worden samengesteld",
 };
 
+/** Zoveel bestellingen tegelijk: snel genoeg voor een drukke dag, en de aanbieders krijgen niet alles in één keer. */
+const plek = maxTegelijk(8);
+/** Wachten op een andere aanbieder: eerst elke ronde kijken, na een paar uur elk kwartier. Elke keer kijken kost vragen bij deSEC. */
+const wachtRonde = (sinds: number, loopMs: number) => Math.max(loopMs, Math.min((Date.now() - sinds) / 20, 15 * 60_000));
+
 /** Eén ronde klaarzetten. Geeft de nieuwe status terug. */
 export function provisionOrder(ctx: Ctx, orderId: string) {
-  return withLock(orderId, async () => {
+  return withLock(orderId, () => plek(async () => {
     let o = getOrder(ctx.db, orderId);
     if (!o || !["paid", "provisioning"].includes(o.status)) return o?.status;
     if (isApart(o)) return apartKlaar(ctx, o);
@@ -387,23 +404,35 @@ export function provisionOrder(ctx: Ctx, orderId: string) {
             await trySend(ctx.mail, ctx.cfg.adminEmail, `Wacht al een dag op DNS: ${o.domain}`, `Bestelling ${o.id} (${o.domain}) wacht al een dag tot de DNS-zone bij deSEC vrijkomt. Die staat in een ander deSEC-account: bij de vorige aanbieder van de klant, of bij iemand anders.`);
           }
           setStep(ctx.db, o.id, id, "busy", e.detail);
-          ctx.db.prepare("UPDATE orders SET next_attempt_at = ? WHERE id = ?").run(Date.now() + ctx.cfg.loopMs, o.id);
+          ctx.db.prepare("UPDATE orders SET next_attempt_at = ? WHERE id = ?").run(Date.now() + wachtRonde(ws.waitingSince ?? Date.now(), ctx.cfg.loopMs), o.id);
           waiting = e.detail;
           continue;
         }
         event(ctx.db, o.id, `step-${id}-error`, msg);
+        const grens = grensVan(e);
+        if (grens) {
+          // Betaald is betaald: de bestelling wacht tot er weer ruimte is, en telt niet als mislukte poging.
+          ctx.db.prepare("UPDATE orders SET next_attempt_at = ? WHERE id = ?").run(Date.now() + grens.wachtMs, o.id);
+          setStep(ctx.db, o.id, id, "busy", grens.vol ? "We maken eerst ruimte voor je cloud. Dat kan een dag duren; je hoeft niets te doen" : "Het is druk bij een van onze aanbieders. We gaan vanzelf verder");
+          await meldGrens(ctx, grens);
+          return "provisioning";
+        }
         if (isPermanent(e)) {
           const text = `${LABEL_FAIL[id] ?? "Er ging iets mis"}: ${msg}`;
           setStep(ctx.db, o.id, id, "fail", text);
           setStatus(ctx.db, o.id, "failed", text);
-          await trySend(ctx.mail, ctx.cfg.adminEmail, `Klaarzetten mislukt: ${o.domain}`, `Bestelling ${o.id} (${o.domain}) bleef steken bij stap '${id}':\n\n${msg}\n\nNa het oplossen: npm run dienst:cli -- opnieuw ${o.id}`);
+          voorBeheer(ctx, "klaarzetten", `Klaarzetten mislukt: ${o.domain}`, `Bestelling ${o.id} (${o.domain}) bleef steken bij stap '${id}':\n\n${msg}\n\nNa het oplossen: npm run dienst:cli -- opnieuw ${o.id}`, `${o.domain}: ${msg}`);
+          ctx.track(stuurPost(ctx));
           return "failed";
         }
         const attempts = o.attempts + 1;
         const wait = Math.min(ctx.cfg.loopMs * 2 ** Math.min(attempts - 1, 6), 3600_000);
         ctx.db.prepare("UPDATE orders SET attempts = ?, next_attempt_at = ? WHERE id = ?").run(attempts, Date.now() + wait, o.id);
         setStep(ctx.db, o.id, id, "busy", "Lukte nog niet; we proberen het zo opnieuw");
-        if (attempts === 10) await trySend(ctx.mail, ctx.cfg.adminEmail, `Klaarzetten loopt vast: ${o.domain}`, `Bestelling ${o.id} lukt al 10 keer niet bij stap '${id}':\n\n${msg}`);
+        if (attempts === 10) {
+          voorBeheer(ctx, "klaarzetten", `Klaarzetten loopt vast: ${o.domain}`, `Bestelling ${o.id} lukt al 10 keer niet bij stap '${id}':\n\n${msg}`, `${o.domain}: ${msg}`);
+          ctx.track(stuurPost(ctx));
+        }
         return "provisioning";
       }
     }
@@ -416,11 +445,11 @@ export function provisionOrder(ctx: Ctx, orderId: string) {
     await mailKlant(ctx.mail, cust, "Je cloud staat klaar om te starten",
       `Hallo,\n\nAlles voor ${o.domain} is geregeld: servers, opslag, DNS en mail.\n\nOpen de Eigen Cloud-app of je beheerconsole en kies "Starten". Je cloud wordt dan in een paar minuten gebouwd. Je hoofdsleutel maak je zelf aan; die komt nooit bij ons.\n\nGroet,\nEigen Cloud Dienst`);
     return "ready";
-  });
+  }));
 }
 
 /** Alle bestellingen die (weer) aan de beurt zijn. */
 export async function provisionDue(ctx: Ctx) {
   const due = ctx.db.prepare("SELECT id FROM orders WHERE status IN ('paid','provisioning') AND next_attempt_at <= ?").all(Date.now()) as { id: string }[];
-  for (const { id } of due) await provisionOrder(ctx, id).catch((e) => console.error(`[dienst] klaarzetten ${id}: ${(e as Error).message}`));
+  await Promise.all(due.map(({ id }) => provisionOrder(ctx, id).catch((e) => console.error(`[dienst] klaarzetten ${id}: ${(e as Error).message}`))));
 }

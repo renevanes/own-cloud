@@ -78,6 +78,14 @@ test("een klantcloud volgt de rustige lijn, een eigen cloud de nieuwste versie",
   assert.equal((await checkForUpdates(svc))?.version, "1.101");
   assert.equal(updateSummary(svc).available, "1.101");
 
+  const komt = updateSummary(svc).komt, nu = Date.now();
+  zet("update_mode", "auto");
+  const om = updateSummary(svc).komt!.om; assert.equal(komt, null, "op melden komt er niets vanzelf"); assert.ok(om >= nu && om < nu + 864e5, "ergens in de eerste dag");
+  assert.equal(updateSummary(svc).komt!.om, om, "en dat moment schuift niet mee");
+  zet("update_window", "0-24"); zet("update_plan", JSON.stringify({ keer: nu + 5000 })); assert.equal(updateSummary(svc).komt!.om, nu + 5000, "een eigen moment gaat voor");
+  zet("update_plan", ""); fs.writeFileSync(f, JSON.stringify({ ...img("1.103"), rustig: { ...img("1.102"), dringend: "1.100" } })); zet("update_mode", "melden"); await checkForUpdates(svc); zet("update_mode", "auto");
+  assert.ok(updateSummary(svc).komt!.om - Date.now() < 1000, "een ernstige fout wacht niet"); zet("update_mode", "melden");
+
   zet("dienst_report", "");
   assert.equal((await checkForUpdates(svc))?.version, "1.103", "weer zelf beheerd: de nieuwste");
 });

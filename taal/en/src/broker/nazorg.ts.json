@@ -1,6 +1,7 @@
 {
  "Je cloud {0} wordt binnenkort gewist": "Your cloud {0} will soon be erased",
  "Op te ruimen: {0}": "To clean up: {0}",
+ "{0}, bewaard tot en met {1}": "{0}, kept up to and including {1}",
  "Terugbetaling niet gelukt: {0}": "Refund failed: {0}",
  "wacht op genoeg saldo bij Mollie. Vul je saldo aan, dan gaat hij vanzelf door": "is waiting for enough balance at Mollie. Top up your balance and it will go through by itself",
  "is mislukt. Maak het bedrag zelf over aan de klant": "failed. Transfer the amount to the customer yourself",

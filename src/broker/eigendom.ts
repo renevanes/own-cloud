@@ -32,10 +32,13 @@ export const zoneVanAnder = (db: Db, o: OrderRow) =>
 export async function domeinBezet(ctx: Ctx, klant: string, domein: string, namen = metBoven(domein)): Promise<string | null> {
   for (const naam of namen) {
     const eigen = andere(ctx.db, naam, null).some((x) => x.customer_id === klant && maakteZone(x));
-    if (!eigen && await ctx.apis.desec.getZone(naam)) return naam;
+    if (!eigen && await ctx.apis.desec.bestaat(naam)) return naam;
   }
   return null;
 }
+
+/** Kan er al een zone van deze klant zijn: van deze bestelling, of van een eerdere voor hetzelfde domein? */
+export const kentZone = (db: Db, o: OrderRow) => maakteZone(getOrder(db, o.id)!) || andere(db, o.domain, o.id).some((x) => x.customer_id === o.customer_id && maakteZone(x));
 
 /** Vlak voor het ophalen of aanmaken van de zone: gooit als hij van iemand anders is, en legt anders vast dat wij hem gaan maken. */
 export async function claimZone(ctx: Ctx, o: OrderRow) {
