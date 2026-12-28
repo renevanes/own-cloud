@@ -14,8 +14,10 @@ export function dagGrens(e) {
   const lokaal = (ms) => { const d = new Date(ms); return new Date(d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate()).getTime(); };
   return [lokaal(e.occurrence_start), lokaal(e.occurrence_end)];
 }
-/** De blokken met regels; samen krijgen ze de hoogte van één scherm. */
-const LIJSTJES = ["agenda", "taken", "mail", "thuis", "notities"];
+/** De blokken met regels; past het niet op één scherm, dan worden die korter. */
+const LIJSTJES = ["agenda", "taken", "mail", "thuis", "papieren", "notities"];
+/** Zoveel regels per blok: op de telefoon staan twee tegels naast elkaar, op de computer is er meer plek. */
+const REGELS = { telefoon: { agenda: 4, taken: 3, mail: 2, thuis: 3, notities: 2 }, onder: 6, naast: 8 };
 const RRULE = { "": null, dag: "FREQ=DAILY", werkdag: "FREQ=WEEKLY;BYDAY=MO,TU,WE,TH,FR", week: "FREQ=WEEKLY", maand: "FREQ=MONTHLY", jaar: "FREQ=YEARLY" };
 
 /** In gewone woorden wanneer iets is dat uit een zin is gelezen (snel.js). */
@@ -23,20 +25,22 @@ export const wanneer = (p) => {
   const uren = p.soort === "afspraak" ? (p.start !== null ? `${tijd(p.start)} tot ${tijd(p.eind)}` : "hele dag") : p.herinnering ? `herinnering om ${tijd(p.herinnering)}` : "";
   return [p.datum ? dagTekst(p.datum) : "", uren, p.herhaal ? HERHAAL[p.herhaal].toLowerCase() : ""].filter(Boolean).join(", ");
 };
+/** "over 20 minuten", "over 2 uur". */
+const overHoelang = (ms) => { const min = Math.max(1, Math.round(ms / 6e4)); return new Intl.RelativeTimeFormat("nl-NL").format(...(min < 60 ? [min, "minute"] : [Math.round(min / 60), "hour"])); };
 const alsTaak = (p) => ({ titel: p.titel, datum: p.datum, herhaal: p.herhaal, herinnering: p.herinnering, ...(p.notitie ? { notitie: p.notitie } : {}) });
 function alsAfspraak(p) {
   const [j, m, d] = p.datum.split("-").map(Number), hele = p.start === null, dag = Date.UTC(j, m - 1, d);
   return { title: p.titel, start: hele ? dag : p.start, end: hele ? dag + 864e5 : p.eind, all_day: hele, rrule: RRULE[p.herhaal], ...(p.notitie ? { description: p.notitie } : {}) };
 }
 /**
- * Vandaag, het beginscherm: wat er nog komt, wat je moet doen en je nieuwe mail, samen op één telefoonscherm.
+ * Vandaag, het beginscherm: tegels met wat er nog komt, wat je moet doen en je nieuwe mail, samen op één telefoonscherm (shared/dagtegels.css).
  * Welke blokken er staan en in welke volgorde, kiest iedereen zelf (indeling.js).
  * Bovenaan een regel om snel iets toe te voegen (snel.js). Alles komt uit de gewone onderdelen; er is geen eigen opslag.
  */
 export function createVandaag({ api, esc, taken, agenda, post, metTerugknop, postvakken, openers, indeling, openstaand, herinneringen, ochtend, papieren, omgevingen, gedrag }) {
   const $ = (s, el = document) => el.querySelector(s), tab = $("#tab-vandaag"), form = $("#snelForm"), veld = form.elements.zin, uitleg = $("#snelUitleg");
   const st = { agenda: { items: [] }, taken: { items: [], totaal: 0 }, mail: { items: [] }, thuis: { items: [] }, notities: { items: [] }, fotos: { items: [] }, kleur: new Map(), geladen: false };
-  const lijst = { agenda: $("#dagAgenda"), taken: $("#dagTaken"), mail: $("#dagMail"), thuis: $("#dagThuis"), notities: $("#dagNotities"), fotos: $("#dagFotos") };
+  const lijst = { agenda: $("#dagAgenda"), taken: $("#dagTaken"), mail: $("#dagMail"), thuis: $("#dagThuis"), notities: $("#dagNotities"), papieren: $("#dagPapieren"), fotos: $("#dagFotos") };
   const beeld = naastElkaar({ id: "dag", knop: $("#dagWeergave"), vak: tab, meer: { href: "#instellingen/indeling", tekst: "Indeling" }, klaar: () => teken() });
   metsel(tab.querySelectorAll("[data-blok]"));
   const ochtendBlok = tab.querySelector('[data-blok="ochtend"]'); ochtendBlok.onclick = (e) => ochtend().tik(e);
@@ -70,16 +74,16 @@ export function createVandaag({ api, esc, taken, agenda, post, metTerugknop, pos
   const thuisRegels = (g) => [...(g.vragen ? [{ naar: "leden", icoon: "vraag", tekst: g.vragen === 1 ? "Een vraag van je kind" : `${g.vragen} vragen van je kinderen` }] : []), ...(g.wacht ? [{ naar: "klusjes", icoon: "vink", tekst: g.wacht === 1 ? "Eén klusje goedkeuren" : `${g.wacht} klusjes goedkeuren` }] : []),
     ...(g.eten ? [{ naar: "eten", icoon: "huis", tekst: g.eten, sub: "Op het menu" }] : []), ...g.klusjes.map((k) => ({ klus: k.id, tekst: k.naam }))];
 
-  /** Hoeveel regels elk lijstje krijgt: samen één scherm, eerlijk verdeeld. */
-  function verdeel() {
-    const blokken = indeling().blokken(), namen = LIJSTJES.filter((n) => blokken.includes(n) && (n !== "thuis" || st.thuis.items.length)), tellen = namen.map((n) => st[n].items.length);
-    const geef = (aantal) => Object.fromEntries(LIJSTJES.map((n) => [n, aantal[namen.indexOf(n)] ?? 0]));
-    if (!phoneScreen()) return geef(tellen.map((n) => Math.min(n, beeld.staat() ? 8 : 6)));
-    const uit = tellen.map(() => 0), zoom = Number(getComputedStyle(document.body).zoom) || 1;
-    let over = Math.max(namen.length, Math.floor((schermHoogte() / zoom - 266 - 42 * namen.length - ($("#dagInrichten").hidden ? 0 : $("#dagInrichten").offsetHeight / zoom + 8) - (blokken.includes("fotos") ? 130 : 0) - (st.herinnering?.items.length ? 76 : 0) - (blokken.includes("papieren") ? papieren().hoogte() : 0) - (ochtendBlok.hidden ? 0 : ochtendBlok.offsetHeight / zoom + 12)) / 58));
-    for (const n of tellen) if (!n) over--; // "Geen …" neemt ook een regel
-    for (let gaf = true; gaf && over > 0;) { gaf = false; for (let i = 0; i < namen.length && over > 0; i++) if (uit[i] < tellen[i]) { uit[i]++; over--; gaf = true; } }
-    return geef(uit.map((n, i) => Math.max(n, Math.min(1, tellen[i]))));
+  /**
+   * Op de telefoon past Vandaag op één scherm: te veel regels gaan er weer af, telkens bij het langste lijstje, en daarna wordt het overzicht korter.
+   * Dat meten we, zodat het ook klopt met een blok erbij, een grotere letter of een balk bovenaan. Een open toetsenbord telt niet mee.
+   */
+  function pas() {
+    if (!phoneScreen()) return;
+    const toetsenbord = () => Math.max(0, schermHoogte() - innerHeight), over = () => tab.scrollHeight - tab.clientHeight - toetsenbord() > 1;
+    const lijsten = LIJSTJES.map((n) => lijst[n]).filter((l) => !l.parentElement.hidden);
+    while (over()) { const langste = lijsten.filter((l) => l.children.length > 1).sort((a, b) => b.offsetHeight - a.offsetHeight)[0]; if (!langste) break; langste.lastElementChild.remove(); }
+    for (let n = 5; n > 1 && !ochtendBlok.hidden && over(); n--) ochtendBlok.style.setProperty("--regels", n);
   }
 
   /** De blokken in je eigen volgorde. Alleen als er iets anders is: verplaatsen haalt je anders uit het veld waar je typt. */
@@ -94,25 +98,38 @@ export function createVandaag({ api, esc, taken, agenda, post, metTerugknop, pos
     schik();
     $("#dagTitel").textContent = new Date().toLocaleDateString("nl-NL", { weekday: "long", day: "numeric", month: "long" });
     if (!st.geladen) return;
-    tab.querySelector('[data-blok="thuis"]').hidden = !st.thuis.items.length || !indeling().blokken().includes("thuis"); // niets thuis te doen: geen leeg blok
-    tab.querySelector('[data-blok="herinnering"]').hidden = !indeling().blokken().includes("herinnering") || !herinneringen().regel($("#dagHerinnering"), st.herinnering);
-    ochtendBlok.style.removeProperty("--regels"); ochtendBlok.hidden = !indeling().blokken().includes("ochtend") || !ochtend().teken();
-    tab.querySelector('[data-blok="papieren"]').hidden = !indeling().blokken().includes("papieren") || !papieren().regels($("#dagPapieren"));
-    const { agenda: na, taken: nt, mail: nm, thuis: nh, notities: nn } = verdeel(), morgen = new Date(); morgen.setHours(24, 0, 0, 0);
-    const leeg = (d, tekst) => `<li class="dag-leeg">${esc(d.fout ?? tekst)}</li>`;
-    const meer = (naam, over) => { const a = $(`[data-meer="${naam}"]`); a.textContent = over > 0 ? `Nog ${over}` : "Alles"; };
-    const vandaag = st.agenda.items.filter((e) => dagGrens(e)[0] < morgen).length;
-    lijst.agenda.innerHTML = (vandaag || !st.agenda.items.length ? "" : leeg({}, "Vandaag niets meer.")) + st.agenda.items.slice(0, na).map((e, i) => {
-      const [van, tot] = dagGrens(e), wanneer = e.all_day ? "Hele dag" : van <= Date.now() ? `Nu, tot ${tijd(tot)}` : `${tijd(van)} tot ${tijd(tot)}`;
-      return `<li><button type="button" class="file-row" data-afspraak="${i}"><i class="dag-kleur" style="background:${esc(st.kleur.get(e.calendar_id) ?? "var(--accent)")}"></i><span class="grow"><b>${omgevingen().stip("agenda", e.calendar_id)}${esc(e.title)}</b><small>${van >= morgen ? "Morgen, " : ""}${van >= morgen ? wanneer.toLowerCase() : wanneer}${e.location ? ` · ${esc(e.location)}` : ""}</small></span></button></li>`;
+    const blok = (n) => tab.querySelector(`[data-blok="${n}"]`), gekozen = indeling().blokken(), zien = (n, iets) => { blok(n).hidden = !gekozen.includes(n) || !iets; };
+    zien("thuis", st.thuis.items.length); zien("herinnering", gekozen.includes("herinnering") && herinneringen().regel($("#dagHerinnering"), st.herinnering)); // niets te laten zien: geen leeg blok
+    ochtendBlok.style.removeProperty("--regels"); ochtendBlok.hidden = !gekozen.includes("ochtend") || !ochtend().teken();
+    zien("papieren", gekozen.includes("papieren") && papieren().regels(lijst.papieren));
+    // Notities en foto's staan er standaard bij, maar pas als je ze hebt. Zette je het blok er zelf neer, dan staat er altijd iets.
+    const zelf = indeling().zelf("vandaag"); zien("notities", zelf || st.notities.items.length || st.notities.fout); zien("fotos", zelf || st.fotos.items.length || st.fotos.fout);
+    const telefoon = phoneScreen(), max = (n) => (telefoon ? REGELS.telefoon[n] : beeld.staat() ? REGELS.naast : REGELS.onder);
+    const leeg = (d, tekst) => `<li class="dag-leeg">${esc(d.fout ?? tekst)}</li>`, tel = (n, aantal) => { blok(n).querySelector(".tel").textContent = aantal || ""; };
+    tekenAgenda(max("agenda"), leeg);
+    lijst.taken.innerHTML = st.taken.items.slice(0, max("taken")).map((t, i) => taakRegel({ ...t, kop: t.datum === dagVan(new Date()) }, i, esc, "", omgevingen().stip("takenlijst", t.lijst))).join("") || leeg(st.taken, "Niets te doen voor vandaag.");
+    lijst.mail.previousElementSibling.innerHTML = [...new Map(st.mail.items.map((m) => [m.from_addr, m])).values()].slice(0, 4).map((m) => post.rondje(m)).join("");
+    lijst.mail.innerHTML = st.mail.items.slice(0, max("mail")).map((m, i) => `<li><button type="button" class="file-row" data-mail="${i}">${post.rondje(m)}<span class="grow"><b>${omgevingen().stip("postvak", m.postvak)}${esc(m.from_name || m.from_addr)}</b><small>${esc(m.subject || "(geen onderwerp)")}</small></span></button></li>`).join("") || leeg(st.mail, "Geen nieuwe mail.");
+    lijst.thuis.innerHTML = st.thuis.items.slice(0, max("thuis")).map((x, i) => (x.klus ? `<li><button type="button" class="vinkje" role="checkbox" aria-checked="false" aria-label="${esc(x.tekst)}" data-klus="${i}">${icoon("vink")}</button><button type="button" class="file-row" data-naar="klusjes"><span class="grow"><b>${esc(x.tekst)}</b><small>Klusje voor vandaag</small></span></button></li>` : `<li><button type="button" class="file-row" data-naar="${x.naar}"><span class="tegel">${icoon(x.icoon)}</span><span class="grow"><b>${esc(x.tekst)}</b>${x.sub ? `<small>${x.sub}</small>` : ""}</span></button></li>`)).join("");
+    lijst.notities.innerHTML = st.notities.items.slice(0, max("notities")).map((n, i) => `<li><button type="button" class="file-row" data-notitie="${i}"><span class="grow"><b>${esc(n.titel || n.begin || "Notitie")}</b>${n.titel && n.begin ? `<small>${esc(n.begin)}</small>` : ""}</span></button></li>`).join("") || leeg(st.notities, "Nog geen notities.");
+    lijst.fotos.innerHTML = st.fotos.items.slice(0, telefoon ? 4 : 6).map((p, i) => `<li><button type="button" data-foto="${i}" aria-label="Foto openen"><img src="/api/photos/${Number(p.id)}/thumb" alt="" loading="lazy"></button></li>`).join("") || leeg(st.fotos, "Nog geen foto's.");
+    tel("taken", st.taken.totaal ?? st.taken.items.length); tel("mail", st.mail.items.length === 50 ? "50+" : st.mail.items.length); tel("thuis", st.thuis.items.length);
+    // Een tegel die alleen op zijn rij staat, wordt breed.
+    const half = [...tab.querySelectorAll(".dag-tegel:not([hidden], [data-blok=agenda])")]; half.forEach((el, i) => el.classList.toggle("breed", half.length % 2 === 1 && i === half.length - 1));
+    pas();
+  }
+
+  /** De agenda: wat eerst komt groot, met de tijd, en de rest ernaast. Een hele dag komt na wat een tijd heeft. */
+  function tekenAgenda(max, leeg) {
+    const nu = Date.now(), morgen = new Date(nu).setHours(24, 0, 0, 0), dag = (e) => Number(dagGrens(e)[0] >= morgen), rij = st.agenda.items.map((e, i) => ({ e, i })).sort((a, b) => dag(a.e) - dag(b.e) || Number(!!a.e.all_day) - Number(!!b.e.all_day)), eerste = rij[0]?.e;
+    const kopje = lijst.agenda.previousElementSibling, loopt = (e) => !!e && !e.all_day && dagGrens(e)[0] <= nu, straks = !!eerste && !dag(eerste) && !eerste.all_day && !loopt(eerste);
+    kopje.querySelector("h3").textContent = !eerste ? "Agenda" : dag(eerste) ? "Morgen" : loopt(eerste) ? "Nu, tot" : straks ? "Straks" : "Vandaag";
+    kopje.querySelector(".tel").textContent = straks ? overHoelang(dagGrens(eerste)[0] - nu) : "";
+    lijst.agenda.innerHTML = rij.slice(0, max).map(({ e, i }, n) => {
+      const [van, tot] = dagGrens(e), uur = e.all_day ? "Hele dag" : tijd(!n && loopt(e) ? tot : van);
+      const sub = n ? (dag(e) && !dag(eerste) ? "Morgen" : "") : [e.all_day || loopt(e) ? "" : `Tot ${tijd(tot)}`, esc(e.location ?? "")].filter(Boolean).join(" · ");
+      return `<li><button type="button" class="file-row" data-afspraak="${i}" style="--agenda:${esc(st.kleur.get(e.calendar_id) ?? "var(--accent)")}"><span class="uur${e.all_day ? " woord" : ""}">${uur}</span><span class="grow"><b>${omgevingen().stip("agenda", e.calendar_id)}${esc(e.title)}</b>${sub ? `<small>${sub}</small>` : ""}</span></button></li>`;
     }).join("") || leeg(st.agenda, "Geen afspraken, vandaag en morgen.");
-    lijst.taken.innerHTML = st.taken.items.slice(0, nt).map((t, i) => taakRegel(t, i, esc, "", omgevingen().stip("takenlijst", t.lijst))).join("") || leeg(st.taken, "Niets te doen voor vandaag.");
-    lijst.mail.innerHTML = st.mail.items.slice(0, nm).map((m, i) => `<li><button type="button" class="file-row" data-mail="${i}">${post.rondje(m)}<span class="grow"><b>${omgevingen().stip("postvak", m.postvak)}${esc(m.from_name || m.from_addr)}</b><small>${esc(m.subject || "(geen onderwerp)")}</small></span></button></li>`).join("") || leeg(st.mail, "Geen nieuwe mail.");
-    lijst.thuis.innerHTML = st.thuis.items.slice(0, nh).map((x, i) => (x.klus ? `<li><button type="button" class="vinkje" role="checkbox" aria-checked="false" aria-label="${esc(x.tekst)}" data-klus="${i}">${icoon("vink")}</button><button type="button" class="file-row" data-naar="klusjes"><span class="grow"><b>${esc(x.tekst)}</b><small>Klusje voor vandaag</small></span></button></li>` : `<li><button type="button" class="file-row" data-naar="${x.naar}"><span class="tegel">${icoon(x.icoon)}</span><span class="grow"><b>${esc(x.tekst)}</b>${x.sub ? `<small>${x.sub}</small>` : ""}</span></button></li>`)).join("");
-    lijst.notities.innerHTML = st.notities.items.slice(0, nn).map((n, i) => `<li><button type="button" class="file-row" data-notitie="${i}"><span class="grow"><b>${esc(n.titel || n.begin || "Notitie")}</b>${n.titel && n.begin ? `<small>${esc(n.begin)}</small>` : ""}</span></button></li>`).join("") || leeg(st.notities, "Nog geen notities.");
-    lijst.fotos.innerHTML = st.fotos.items.slice(0, phoneScreen() ? 4 : 6).map((p, i) => `<li><button type="button" data-foto="${i}" aria-label="Foto openen"><img src="/api/photos/${Number(p.id)}/thumb" alt="" loading="lazy"></button></li>`).join("") || leeg(st.fotos, "Nog geen foto's.");
-    meer("agenda", vandaag - na); meer("taken", (st.taken.totaal ?? 0) - nt); meer("mail", st.mail.items.length - nm); meer("thuis", st.thuis.items.length - nh);
-    if (phoneScreen()) for (let n = 5; n > 1 && !ochtendBlok.hidden && tab.scrollHeight > tab.clientHeight + 1; n--) ochtendBlok.style.setProperty("--regels", n); // past het nog niet, dan minder regels van het overzicht
   }
 
   lijst.agenda.onclick = async (e) => {
@@ -151,7 +168,7 @@ export function createVandaag({ api, esc, taken, agenda, post, metTerugknop, pos
   uitleg.onclick = async (e) => {
     const p = plan();
     if (e.target.closest("[data-wissel]")) { andere = p.soort === "taak" ? "afspraak" : "taak"; toonPlan(); veld.focus(); }
-    if (e.target.closest("[data-aanpassen]")) aanpassen(p, leegmaken);
+    if (e.target.closest("[data-aanpassen]")) void aanpassen(p, leegmaken);
   };
   async function aanpassen(p, bewaard) {
     try { if (p.soort === "taak") metTerugknop(await taken.open(alsTaak(p), bewaard)); else await agenda.nieuw(alsAfspraak(p), bewaard); } catch (err) { melding(err.message); }
@@ -171,14 +188,14 @@ export function createVandaag({ api, esc, taken, agenda, post, metTerugknop, pos
     bezig = true;
     try {
       await voegToe(p);
-      leegmaken();
+      leegmaken(); form.dispatchEvent(new Event("toegevoegd")); // het vel van de plusknop gaat dan dicht (plus.js)
     } catch (err) { melding(err.message); } finally { bezig = false; }
   };
 
   setInterval(refresh, 60_000);
   document.addEventListener("visibilitychange", () => { if (!document.hidden) refresh(); });
   addEventListener("resize", () => { if (!tab.hidden) teken(); });
-  return { refresh, ververs: refresh, teken, voegToe, aanpassen, show() { teken(); void openstaand().bij().then(teken); return refresh(); } };
+  return { refresh, ververs: refresh, teken, voegToe, aanpassen, /** Wat er in het veld staat eerst aanpassen. */ pasAan: () => aanpassen(plan(), leegmaken), show() { teken(); void openstaand().bij().then(teken); return refresh(); } };
 }
 
 /** Hoe dit onderdeel in de app komt: zie index.js. */

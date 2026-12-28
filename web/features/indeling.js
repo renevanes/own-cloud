@@ -32,7 +32,7 @@ const PER_BLAD = 10;
 const STANDAARD = {
   telefoon: ["vandaag", "mail", "agenda", "fotos", "bestanden"],
   computer: KNOPPEN.filter((k) => !k.deel && !k.adres && !k.doe && !k.smal && k.id !== "nodes").map((k) => k.id),
-  vandaag: ["snel", "ochtend", "agenda", "taken", "mail", "thuis", "papieren", "herinnering"],
+  vandaag: ["snel", "ochtend", "agenda", "taken", "mail", "thuis", "papieren", "herinnering", "fotos", "notities"],
 };
 
 /**
@@ -80,6 +80,7 @@ export function createIndeling({ api, esc, me, section }, vandaag, apps, chat) {
     }
     for (const k of KNOPPEN) if (k.deel || k.doe) knop(k.id).hidden = !kan(k);
     for (const id of aan) balk.append(knop(id));
+    balk.toggleAttribute("data-vol", balk.querySelectorAll("button:not(.uit-balk, [hidden])").length > 5); // dan past de naam er niet bij (shared/mozaiek.css)
     chat().toon(); // het aantal nieuwe berichten op de knop
   }
   function zet(nieuw) { bewaard = nieuw ?? {}; balkBij(); }
@@ -198,6 +199,8 @@ export function createIndeling({ api, esc, me, section }, vandaag, apps, chat) {
       if (erin && vol(deel)) return ruil(deel, id, klaar);
       const klaarMee = kies(deel, erin ? [...aan, id] : aan.filter((x) => x !== id)); klaar(); await klaarMee; klaar();
     },
+    /** Koos je dit deel zelf, of staat het zoals bij iedereen? */
+    zelf: (deel) => !!bewaard[deel],
     vanVandaag() { fold.open = "Blokken op Vandaag"; },
   };
 }

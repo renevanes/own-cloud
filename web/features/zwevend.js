@@ -19,11 +19,12 @@ export function createZwevend({ assistent }) {
   paneel.append(vak, sluit); app.append(knop); document.body.append(achter, paneel); zetZwevend(zwevendAan());
 
   const eigenStap = () => history.state?.venster === "aiPaneel";
-  function open() {
+  /** Het gesprek openen, eventueel meteen met een vraag. */
+  async function open(tekst = "") {
     if (!paneel.hidden) return;
     assistent.verplaats(vak); paneel.hidden = false;
     if (phoneScreen()) { achter.hidden = false; app.inert = true; history.pushState({ venster: "aiPaneel" }, ""); }
-    paneel.focus({ preventScroll: true }); return assistent.toon();
+    paneel.focus({ preventScroll: true }); await assistent.toon(); if (tekst) assistent.vraag(tekst);
   }
   function dicht() {
     if (paneel.hidden) return;
@@ -36,7 +37,7 @@ export function createZwevend({ assistent }) {
     if (eigenStap()) { const klaar = new Promise((r) => { window.addEventListener("popstate", r, { once: true }); }); history.back(); await klaar; }
     dicht();
   }
-  knop.onclick = open; sluit.onclick = weg; achter.onclick = weg;
+  knop.onclick = () => open(); sluit.onclick = weg; achter.onclick = weg;
   paneel.addEventListener("keydown", (e) => { if (e.key === "Escape") weg(); });
   // Terug van een venster dat boven het gesprek openging (een afspraak aanpassen) houdt het gesprek open.
   window.addEventListener("popstate", () => { if (!achter.hidden && !eigenStap()) dicht(); });

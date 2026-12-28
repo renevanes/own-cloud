@@ -67,10 +67,18 @@ export function createProfiel({ api, esc, section, me, houdBij }) {
       <p class="muted">Per soort gegevens kiezen, prijzen en uitleg: <a href="#instellingen/opslagsoorten">Soorten opslag</a>.</p>`;
   }
 
+  /** Bovenaan in één oogopslag: hoe het ervoor staat, met welk profiel, wat het kost en waar je servers staan. */
+  function stand(g, bezig) {
+    const [ic, zin] = bezig ? ["ververs", "Je cloud is aan het verhuizen"] : !p.plan ? ["let-op", "Dit past niet binnen je grens"] : ietsTeDoen(p.plan) ? ["verhuis", "Er is een betere plek voor je cloud"] : ["goed", "Alles staat op de beste plek"];
+    const nu = p.plan ? [...p.plan.servers.filter((s) => s.nodeId), ...p.plan.weg] : [];
+    return `<section class="held" data-nofold><p class="held-kop">${icoon(ic)}${esc(g.naam)}${aangepast() ? ", door jou bijgesteld" : ""}</p><b>${zin}</b>${p.plan ? `<small>Nu ${eur(p.plan.nu)} per maand</small>` : ""}
+      ${nu.length ? `<ul class="held-vakken">${nu.map((s) => `<li>${icoon(s.kind === "data" ? "server" : "recht")}<b>${esc(s.stad || s.naam)}</b><small>${esc(s.stad ? s.naam : servernaam(s))}</small></li>`).join("")}</ul>` : ""}</section>`;
+  }
+
   function teken() {
     const v = p.voorkeur, g = v && gekozen(), bezig = !!FASE[p.werk?.fase];
     root.innerHTML = `<h2>Profiel</h2>
-      ${v ? `<p data-nofold><b>${esc(g.naam)}</b>${aangepast() ? ", door jou bijgesteld" : ""}${p.plan ? ` · nu ${eur(p.plan.nu)} per maand` : ""}</p>` : `<p class="muted">Kies wat je belangrijk vindt. Je cloud kijkt dan steeds opnieuw welke plek daar het beste bij past.</p>`}
+      ${v ? stand(g, bezig) : `<p class="muted">Kies wat je belangrijk vindt. Je cloud kijkt dan steeds opnieuw welke plek daar het beste bij past.</p>`}
       <button type="button" class="ghost pf-knop" data-bijstellen data-nofold ${bezig ? "disabled" : ""}>Zelf bijstellen met schuiven</button>
       ${v ? `<h3 data-state="${bezig ? "Bezig" : ietsTeDoen(p.plan) ? "Er is iets te doen" : p.plan ? "Alles goed" : "Lukt niet"}">Advies</h3>${advies()}` : ""}
       ${p.gevolgen ? `<h3>Wat dit betekent</h3>${gevolgen(p.gevolgen)}` : ""}

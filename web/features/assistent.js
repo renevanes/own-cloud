@@ -306,7 +306,7 @@ export function createAssistent({ api, esc, section, vandaag, openers, gedrag })
     async toon() { teken(); await laad(); if (!st.bezig) teken(false); volg(); if (plek() && matchMedia("(hover: hover)").matches) veld.focus(); },
     /** Met één tik een mail, notitie of gesprek laten samenvatten (samenvatten.js). */
     samenvat(over, tekst) { if (!plek()) return; if (st.bezig) stop(); const b = { vraag: tekst, over }; st.beurten.push(b); beantwoord(b); },
-    schrijf,
+    schrijf, vraag,
     /** Is er een model dat nu kan schrijven? */
     async kan() { if (!st.cloud) await laad(); return !!plek(); },
     async settings(name) { if (name !== "assistent") return; await laad(); tekenInstellingen(); volg(); },

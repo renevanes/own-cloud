@@ -1,0 +1,87 @@
+/**
+ * Vandaag (features/vandaag.js): elk blok een tegel, met de kleur van zijn onderwerp. Op de telefoon staan ze met twee naast elkaar, de agenda over de
+ * hele breedte. De kleur is `--ik` (de plek op de kleurencirkel, dezelfde als bij de iconen in icoonkleur.css) en `--ic` (hoe sterk); de helderheid ligt
+ * vast, zodat tekst erop altijd leesbaar is (test/browser/skins.spec.ts). Een blok erbij: een regel in index.html en zijn kleur hieronder.
+ */
+.dag-tegel { --ik: 165; --ic: .05; --vlak: light-dark(oklch(.93 var(--ic) var(--ik)), oklch(.31 calc(var(--ic) * .75) var(--ik))); position: relative; display: flex; flex-direction: column; min-width: 0; padding: 14px 16px; border-radius: var(--hoek-vak, 16px); background: var(--vlak); color: var(--inkt); overflow: clip; }
+.dag-tegel[hidden] { display: none; }
+.dag-tegel[data-blok=taken] { --ik: 88; --ic: .1; }
+.dag-tegel[data-blok=mail] { --ik: 259; --ic: .045; }
+.dag-tegel[data-blok=thuis] { --ik: 5; --ic: .045; }
+.dag-tegel[data-blok=papieren] { --ik: 48; --ic: .045; }
+.dag-tegel[data-blok=notities] { --vlak: var(--kaart, var(--panel)); box-shadow: inset 0 0 0 1px var(--line); }
+
+/* Het kopje is de weg naar de app; ook een tik op een leeg stuk van de tegel. */
+.dag-kopje { display: flex; align-items: center; gap: 8px; min-height: 28px; color: inherit; text-decoration: none; }
+.dag-kopje::after { content: ""; position: absolute; inset: 0; }
+.dag-kopje h3 { flex: 1; min-width: 0; margin: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 14.5px; font-weight: 600; }
+.dag-kopje .ic { flex: none; width: 20px; height: 20px; }
+.dag-kopje .tel { flex: none; font-size: 26px; font-weight: 680; line-height: 1; letter-spacing: -.03em; font-variant-numeric: tabular-nums; }
+.dag-kopje:focus-visible { outline: 0; } .dag-kopje:focus-visible::after { outline: 2px solid var(--accent); outline-offset: -4px; border-radius: inherit; }
+
+[data-skin] .dag-tegel .file-list.file-list { padding: 0; margin: auto 0 0; border-radius: 0; background: none; } .dag-tegel .file-list { margin: auto 0 0; }
+.dag-tegel .file-list > li { border: 0; }
+.dag-tegel .file-list > li > button, .dag-tegel .file-list > li > a { position: relative; z-index: 1; }
+.dag-tegel .file-row { min-height: 44px; padding: 4px 0; border-radius: 10px; }
+.dag-tegel .file-row:hover { background: color-mix(in srgb, var(--inkt) 5%, transparent); }
+.dag-tegel .file-row small, .dag-tegel .dag-leeg { color: color-mix(in srgb, var(--inkt) 74%, var(--vlak)); }
+.dag-tegel .dag-leeg { min-height: 0; padding: 8px 0 2px; font-size: 14px; line-height: 1.35; }
+.dag-tegel .vinkje { margin-left: -10px; } .dag-tegel .vinkje .ic { border-radius: 32%; border-color: color-mix(in srgb, var(--inkt) 70%, var(--vlak)); }
+.dag-tegel .laat { color: light-dark(color-mix(in srgb, var(--danger), #000 18%), var(--danger)); font-weight: 600; }
+.stapel { display: none; }
+
+/* De agenda: de eerstvolgende afspraak groot, de rest ernaast. */
+.dag-tegel[data-blok=agenda] { --vlak: var(--held); --inkt: #fff; padding: 16px 18px; }
+[data-blok=agenda] .dag-kopje .tel { font-size: 13.5px; font-weight: 550; letter-spacing: 0; color: var(--held-zacht); }
+#dagAgenda { display: grid; grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr); gap: 6px 14px; align-content: end; padding-top: 6px; }
+#dagAgenda > li { display: grid; min-width: 0; }
+#dagAgenda > li:first-child { grid-row: 1 / span 6; align-content: end; } #dagAgenda > li:only-child { grid-column: 1 / -1; }
+#dagAgenda .file-row { display: grid; gap: 1px; align-content: center; justify-items: start; padding: 6px 12px; border-radius: min(14px, var(--hoek-vak, 14px)); background: rgb(255 255 255 / .13); color: #fff; text-align: left; }
+#dagAgenda .file-row:hover { background: rgb(255 255 255 / .2); }
+#dagAgenda .file-row .grow { width: 100%; }
+#dagAgenda .uur { font-size: 13px; font-weight: 600; font-variant-numeric: tabular-nums; color: var(--held-zacht); }
+#dagAgenda .file-row small { color: var(--held-zacht); }
+#dagAgenda li:first-child .file-row { padding: 0; background: none; }
+#dagAgenda li:first-child .uur { margin-left: -2px; font-size: 50px; font-weight: 700; line-height: 1.05; letter-spacing: -.045em; color: #fff; } #dagAgenda li:first-child .uur.woord { font-size: 32px; }
+#dagAgenda li:first-child b { font-size: 17px; line-height: 1.25; white-space: normal; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; }
+#dagAgenda .dag-leeg { color: #fff; font-size: 16px; font-weight: 600; }
+.dag-tegel[data-blok=agenda] .dag-kopje:focus-visible::after { outline-color: #fff; }
+
+/* Een tegel die uit foto's bestaat: de foto vult hem, en de naam staat erop. */
+.dag-tegel.beeld { min-height: 128px; padding: 0; background: var(--sunk); }
+.dag-tegel.beeld .file-list.file-list { position: absolute; inset: 0; margin: 0; } .dag-tegel.beeld .file-list > li { height: 100%; }
+.beeld .file-row { width: 100%; height: 100%; padding: 0; }
+.beeld .tegel.album { position: absolute; inset: 0; width: 100%; height: 100%; border-radius: 0; } .beeld .tegel.album img { width: 100%; height: 100%; object-fit: cover; }
+.beeld .file-row .grow, .beeld .dag-kopje { position: absolute; left: 8px; bottom: 8px; z-index: 2; max-width: calc(100% - 16px); min-height: 0; padding: 6px 12px; border-radius: 999px; background: var(--vol-panel); color: var(--text); line-height: 1.25; }
+.beeld .file-row .grow { flex: none; border-radius: 14px; } .beeld .file-row .grow small { color: var(--muted); }
+.beeld .dag-kopje { gap: 6px; } .beeld .dag-kopje::after { content: none; } .beeld .dag-kopje .ic { width: 17px; height: 17px; } .beeld .dag-kopje h3 { font-size: 13.5px; } .beeld .dag-kopje .tel { display: none; }
+#dagFotos { position: absolute; inset: 0; grid-template-columns: 1fr 1fr; grid-auto-rows: minmax(0, 1fr); gap: 3px; }
+#dagFotos > li { min-height: 0; } #dagFotos > li:only-child { grid-column: 1 / -1; } #dagFotos > li:nth-child(3):last-child { grid-column: 1 / -1; }
+#dagFotos button { height: 100%; aspect-ratio: auto; border-radius: 0; }
+#dagFotos .dag-leeg { padding: 14px 16px; align-items: start; }
+
+/* Wie wacht op antwoord. */
+.ochtend:not(:has(.ochtend-tekst)) [data-wacht] { margin: 0; padding: 8px 14px; border-radius: 999px; background: var(--kaart, var(--panel)); }
+
+/* Snel toevoegen: één veld met de knop erin. */
+#snelForm { position: relative; margin: 0; } #snelForm input { padding-right: 52px; } #snelForm .icoonknop { position: absolute; right: 3px; top: 50%; width: 38px; min-height: 38px; translate: 0 -50%; }
+
+@media (max-width: 900px) {
+  #tab-vandaag:not([hidden]) { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); grid-auto-flow: row dense; grid-auto-rows: max-content; align-content: start; gap: 10px; padding: 0 12px 10px; }
+  #tab-vandaag > * { width: 100%; max-width: none; margin: 0; grid-row-end: auto !important; /* het schuiven van de computer (metsel) geldt hier niet */ } #tab-vandaag > :is(:not(.dag-tegel), [data-blok=agenda], .breed) { grid-column: 1 / -1; }
+  .dag-kop { align-items: center; min-height: 34px; padding: 0 4px 0 8px; } .dag-kop #dagTitel { margin: 0; font-size: 15px; font-weight: 500; color: var(--muted); }
+  .dag-tegel:not([data-blok=agenda]) { min-height: clamp(118px, 19dvh, 176px); padding: 12px 14px; }
+  .dag-tegel .file-row :is(.ava, .tegel:not(.album)) { display: none; }
+  .dag-tegel .file-row b { font-size: 14.5px; line-height: 1.3; }
+  .dag-tegel:not(.breed, [data-blok=agenda], .beeld) .file-row b { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; white-space: normal; overflow-wrap: anywhere; }
+  .dag-tegel[data-blok=mail]:not(.breed) .file-row b { -webkit-line-clamp: 1; } .dag-tegel[data-blok=taken]:not(.breed) .file-row b { -webkit-line-clamp: 3; }
+  .dag-tegel .vinkje { width: 38px; margin-left: -7px; }
+  /* Wie er schreven, als een stapeltje. */
+  .stapel { display: flex; margin: 8px 0 6px; } .stapel:empty { display: none; }
+  .stapel .ava { display: grid; width: 32px; height: 32px; font-size: 13px; box-shadow: 0 0 0 2px var(--vlak); } .stapel .ava + .ava { margin-left: -7px; }
+}
+@media (min-width: 901px) { .dag-tegel { margin-bottom: 14px; } .dag-tegel .file-list { margin-top: 8px; } .dag-tegel.beeld { min-height: 220px; } #dagFotos { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+@media (min-width: 1100px) { #tab-vandaag[data-aanzicht=naast] { gap: 0 14px; } #tab-vandaag[data-aanzicht=naast] > .dag-tegel { margin-bottom: 0; } }
+
+/* Thema's met één kleur: geen gekleurde tegels. */
+:root[data-kleuren=een] .dag-tegel:not([data-blok=agenda], .beeld) { --vlak: var(--kaart, var(--panel)); box-shadow: inset 0 0 0 1px var(--line); }

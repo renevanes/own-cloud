@@ -44,7 +44,7 @@ export function switchTab(target) {
   if (album) showAlbum(album).then(() => { if (!ph.album) melding("Dit album is er niet meer."); });
   features.verversen.open(tab); features.cijfers.open(tab, sub);
   if (tab === "instellingen") showSettings(sub || "begin");
-  features.bovenbalk.open(tab); features.menu.tandwiel(tab); features.vantelefoon.open(tab);
+  features.bovenbalk.open(tab); features.menu.tandwiel(tab); features.plus.open(tab); features.vantelefoon.open(tab);
   wijs($("#zoekKnop"), tab === "zoeken");
   wijs($("#belKnop"), tab === "meldingen");
   wijs($("#assistentKnop"), tab === "assistent");
