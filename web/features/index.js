@@ -25,6 +25,7 @@ export function createFeatures(context) {
   namen.forEach(geef);
   return Object.assign(Object.create(delen), {
     boot: () => { delen.meldingen.aantal(); void delen.chat.begin(); delen.uitbreidingen.bewaar(); delen.telefoonbestand.kijk(); return delen.offline.start().catch(() => {}); }, clearOffline: delen.offline.clear,
-    settings: (naam, blokken = []) => { for (const n of namen) gevonden[n].instellingen?.(delen[n], blokken.find((b) => van.get(n).has(b)) ?? naam); },
+    /** Klaar zodra elk scherm dat zegt: `instellingen` mag een belofte teruggeven. */
+    settings: (naam, blokken = []) => Promise.allSettled(namen.map((n) => gevonden[n].instellingen?.(delen[n], blokken.find((b) => van.get(n).has(b)) ?? naam))),
   });
 }

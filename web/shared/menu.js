@@ -7,7 +7,7 @@
  *   sec   opent #instellingen/<sec>: een scherm van een onderdeel, of een lijst uit MENU zelf
  *   naar  een ander adres in de app; klik: knop om daar te gebruiken; plek: waar het scherm naartoe schuift
  *   doe   een handeling (features/menu.js)
- *   als   voor wie: eigenaar, lid (juist niet de eigenaar), kosten, logboek (eigenaar en controleur), groep (zit in een groep), noodhulp (aangewezen door de eigenaar), vertrek (gevraagd om over te dragen), gevraagd (om eigenaar te worden), regels (er geldt een regel voor je), bedrijf (eigenaar, met bedrijf als soort gebruik), klant (abonnement bij een aanbieder), cluster (servers in eigen beheer), app, browser, aanbieder, deel-<id> (dat onderdeel staat aan, src/gebruik)
+ *   als   voor wie: eigenaar, lid (juist niet de eigenaar), kosten, logboek (eigenaar en controleur), groep (zit in een groep), kinderen (is ouder in een gezin), noodhulp (aangewezen door de eigenaar), vertrek (gevraagd om over te dragen), gevraagd (om eigenaar te worden), regels (er geldt een regel voor je), bedrijf (eigenaar, met bedrijf als soort gebruik), klant (abonnement bij een aanbieder), cluster (servers in eigen beheer), app, browser, aanbieder, deel-<id> (dat onderdeel staat aan, src/gebruik)
  *   kaart hier begint een nieuw blokje regels
  *   deel  welk uitklapblok bij Telefoon open gaat. Achter elk tandwiel heet die regel "Op je telefoon" (test/cloudoftelefoon.test.ts)
  *   ook   dit scherm heeft zijn vaste plek ergens anders; dit is een tweede weg erheen
@@ -32,9 +32,7 @@ export const MENU = {
   ] },
   ik: { naam: "Jouw account", onder: "begin", regels: [
     { sec: "account", naam: "Account", sub: "Je naam en wachtwoord", icoon: "persoon" },
-    { sec: "beveiliging", naam: "Beveiliging", sub: "Telefoon, passkeys, tweede stap", icoon: "slot" },
-    { sec: "veiligheid", naam: "Veiligheidscheck", sub: "Wat goed staat en wat er gebeurde", icoon: "beveiligd" },
-    { sec: "toestellen", naam: "Toestellen", sub: "Waar je bent ingelogd, en er een afsluiten", icoon: "computer" },
+    { sec: "veilig", naam: "Beveiliging", sub: "Inloggen, toestellen en wat beter kan", icoon: "beveiligd" },
     { sec: "versleuteling", naam: "Versleuteling", sub: "Wat op slot zit en wie de sleutel heeft", icoon: "sleutel" },
     { sec: "namens", naam: "Namens jou", sub: "Iemand je mail of agenda laten doen", icoon: "persoon-erbij" },
     { sec: "meekijken", naam: "Laten meekijken", sub: "Even hulp van iemand, zolang jij wilt", icoon: "oog" },
@@ -53,6 +51,12 @@ export const MENU = {
     { sec: "iedereen", naam: "Ieders veiligheid", sub: "Wie nog geen tweede inlogstap heeft", icoon: "vingerafdruk", als: ["lid", "logboek"], ook: true },
     { sec: "noodhulp", naam: "Noodhulp", sub: "Helpen met het beheer van deze cloud", icoon: "hulp", als: ["lid", "noodhulp"], ook: true },
     { doe: "uit", naam: "Uitloggen", icoon: "uit" },
+  ] },
+  veilig: { naam: "Beveiliging", onder: "ik", regels: [
+    { sec: "veiligheid", naam: "Veiligheidscheck", sub: "Wat goed staat en wat er gebeurde", icoon: "beveiligd", binnen: "koppen" },
+    { sec: "toestellen", naam: "Toestellen", sub: "Waar je bent ingelogd, en er een afsluiten", icoon: "computer", binnen: "blok" },
+    { sec: "beveiliging", naam: "Inloggen", sub: "Tweede stap, passkeys, telefoon en andere apps", icoon: "slot", binnen: "koppen" },
+    { sec: "ieders", naam: "Toestellen van je kinderen", sub: "Een telefoon of computer afsluiten", icoon: "computer", als: ["lid", "kinderen"], ook: true },
   ] },
   uiterlijk: { naam: "Weergave en indeling", onder: "begin", regels: [
     { sec: "thema", naam: "Thema en stijl", sub: "Kleuren, vorm en letters", icoon: "palet" },
@@ -129,7 +133,7 @@ export const MENU = {
   beschermen: { naam: "Veiligheid en toegang", onder: "mijncloud", als: ["eigenaar"], regels: [
     { sec: "afspraken", naam: "Regels", sub: "Wat iedereen mag of moet", icoon: "regels" },
     { sec: "iedereen", naam: "Ieders veiligheid", sub: "Wie nog geen tweede inlogstap heeft", icoon: "vingerafdruk" },
-    { sec: "toestellen", naam: "Ieders toestellen", sub: "Een telefoon of computer afsluiten", icoon: "computer", ook: true },
+    { sec: "ieders", naam: "Ieders toestellen", sub: "Een telefoon of computer afsluiten", icoon: "computer" },
     { sec: "toegang", naam: "Wie heeft toegang", sub: "Rollen, delen en links, en intrekken", icoon: "delen" },
     { sec: "inloggen", naam: "Inloggen", sub: "Bedrijfsaccount en andere programma's", icoon: "inloggen" },
     { sec: "logboek", naam: "Logboek van de cloud", sub: "Wat er gebeurde en door wie", icoon: "logboek" },

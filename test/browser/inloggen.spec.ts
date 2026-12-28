@@ -29,7 +29,7 @@ test("een lijst mensen erbij, een bedrijfsaccount instellen, en ermee inloggen",
   // De eigenaar koppelt zelf, met wachtwoord.
   await request.post("/__test/bedrijf", { data: { sub: "baas", email: "baas@bedrijf.test", email_verified: true } });
   await page.goto("/#instellingen/beveiliging"); await page.locator("summary:visible", { hasText: "Bedrijfsaccount" }).first().click(); await page.locator("[data-bedrijf]").click(); await f.locator("[name=password]").fill("browser-test-password"); await f.locator("button.primary").click();
-  await expect(page.locator("body")).toContainText("Je bedrijfsaccount is gekoppeld"); await page.locator("summary:visible", { hasText: "Bedrijfsaccount" }).first().click(); await expect(page.locator("#bedrijfLijst")).toContainText("baas@bedrijf.test");
+  await expect(page.locator("body")).toContainText("Je bedrijfsaccount is gekoppeld"); await expect(page.locator("#bedrijfLijst")).toBeVisible(); await expect(page.locator("#bedrijfLijst")).toContainText("baas@bedrijf.test"); // dat blok staat dan open
   await ctx.close(); expect(errors).toEqual([]);
 });
 

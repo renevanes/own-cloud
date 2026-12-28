@@ -59,6 +59,7 @@ function maak({ esc, me, section, gezond, logUit, klapTelefoon }, delen) {
     eigenaar: () => !!me()?.owner, lid: () => !me()?.owner, kosten: () => !!me()?.costs, logboek: () => !!me()?.logboek, gasten: () => !!me()?.gasten, klant: () => !!me()?.klant && !!info.console, app: () => !!phone, browser: () => !phone,
     noodhulp: () => !!me()?.noodhulp,
     groep: () => !!me()?.groepen?.length,
+    kinderen: () => !!me()?.kinderen,
     vertrek: () => !!me()?.vertrek,
     gevraagd: () => !!me()?.eigenaarGevraagd,
     regels: () => !!me()?.regels,
@@ -143,11 +144,18 @@ function maak({ esc, me, section, gezond, logUit, klapTelefoon }, delen) {
     /** Het adres van een blok: dat blok open, of het eerste kopje ervan. */
     openBlok(sec) {
       const vak = $(`[data-blok="${sec}"]`); if (!vak || BINNEN.get(sec).r.binnen === "heel") return;
-      const d = vak.matches("details") ? vak : vak.querySelector("details[open]") ?? vak.querySelector("details");
+      const d = vak.matches("details") ? vak : vak.querySelector(":scope > details.fold[open]") ?? vak.querySelector(":scope > details.fold");
       // Eerst de rest dicht: anders sluit het blok dat nog open stond straks dit blok (zijn seintje komt later).
       for (const o of vak.closest(".settings-sec").querySelectorAll("details.fold[open]")) if (o !== d && !o.contains(d)) o.open = false;
       if (d) d.open = true;
       (d ?? vak.querySelector("h3") ?? vak).scrollIntoView({ block: d ? "nearest" : "start" });
+    },
+    /** Hetzelfde, en nog een keer als alles op het scherm er staat (`klaar`): kopjes worden vaak eerst opgehaald, en wat erboven komt schuift het weg. Niet als je zelf al verder ging. */
+    async naarBlok(sec, klaar) {
+      const adres = location.hash, los = new AbortController(); let zelf = false;
+      for (const s of ["pointerdown", "wheel", "keydown"]) addEventListener(s, () => { zelf = true; }, { capture: true, passive: true, signal: los.signal });
+      menu.openBlok(sec); await klaar; los.abort();
+      if (!zelf && location.hash === adres) menu.openBlok(sec);
     },
     /** Een scherm dat niet voor jou is (via een oude link of het adres) opent niet. */
     mag: (sec) => !plekken.has(sec) || !!voorMij(sec),

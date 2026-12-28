@@ -55,7 +55,7 @@ export function punten(id: number, now = Date.now()): Punt[] {
     if (over < 3) zet({ id: "herstelcodes", status: "warn", titel: over ? `Nog maar ${over} ${over === 1 ? "herstelcode" : "herstelcodes"}` : "Je herstelcodes zijn op", uitleg: "Zet de tweede stap uit en weer aan voor nieuwe codes. Zonder codes kom je er niet in als je je telefoon kwijt bent.", naar: "beveiliging" });
   }
   const oud = db.prepare("SELECT COUNT(*) FROM auth_sessions WHERE user_id=? AND revoked=0 AND generation=? AND expires>? AND last_used<?").pluck().get(id, gen, now, now - OUD_MS) as number;
-  zet(oud ? { id: "apparaten", status: "warn", titel: `${oud} ${oud === 1 ? "apparaat" : "apparaten"} lang niet gebruikt`, uitleg: "Al twee maanden niet gebruikt, maar nog wel ingelogd. Log uit wat je niet meer kent.", naar: "beveiliging" }
+  zet(oud ? { id: "apparaten", status: "warn", titel: `${oud} ${oud === 1 ? "apparaat" : "apparaten"} lang niet gebruikt`, uitleg: "Al twee maanden niet gebruikt, maar nog wel ingelogd. Sluit af wat je niet meer kent.", naar: "toestellen" }
     : { id: "apparaten", status: "ok", titel: "Geen vergeten apparaten", uitleg: "Alles wat is ingelogd, gebruik je ook." });
   const apps = db.prepare("SELECT COUNT(*) FROM app_credentials WHERE user_id=? AND generation=? AND expires>?").pluck().get(id, gen, now) as number;
   if (apps) zet({ id: "apps", status: "ok", titel: `${apps} ${apps === 1 ? "andere app heeft" : "andere apps hebben"} een eigen wachtwoord`, uitleg: "Trek een wachtwoord in als je die app niet meer gebruikt.", naar: "beveiliging" });

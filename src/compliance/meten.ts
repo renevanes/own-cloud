@@ -74,7 +74,7 @@ export function feitenVan(m: Meting): Record<string, Feit[]> {
   zet("beheer", m.eigenaarStap ? { stand: "goed", tekst: "Wie de cloud beheert, heeft een tweede inlogstap." } : { stand: "let", tekst: "Wie de cloud beheert, heeft nog geen tweede inlogstap.", naar: "beveiliging" },
     m.noodhulp ? { stand: "goed", tekst: "Iemand anders kan het beheer overnemen als dat nodig is." } : m.mensen > 1 && { stand: "let", tekst: "Er is nog niemand die het beheer kan overnemen.", naar: "noodhulp" });
 
-  zet("toestellen", m.toestellenOud ? { stand: "let", tekst: m.toestellenOud === 1 ? "Eén toestel is al twee maanden niet gebruikt, maar nog wel ingelogd." : `${m.toestellenOud} toestellen zijn al twee maanden niet gebruikt, maar nog wel ingelogd.`, naar: "toestellen" } : { stand: "goed", tekst: "Er zijn geen vergeten toestellen." });
+  zet("toestellen", m.toestellenOud ? { stand: "let", tekst: m.toestellenOud === 1 ? "Eén toestel is al twee maanden niet gebruikt, maar nog wel ingelogd." : `${m.toestellenOud} toestellen zijn al twee maanden niet gebruikt, maar nog wel ingelogd.`, naar: "ieders" } : { stand: "goed", tekst: "Er zijn geen vergeten toestellen." });
 
   zet("delen", !m.linksAan ? { stand: "goed", tekst: "Delen met een link staat uit." } : { stand: "info", tekst: m.links === 1 ? "Delen met een link staat aan. Er werkt nu één link." : `Delen met een link staat aan. Er werken nu ${m.links} links.`, naar: "toegang" },
     m.linksAan && { stand: "goed", tekst: m.linkDagen === 1 ? "Een nieuwe link werkt hooguit een dag." : `Een nieuwe link werkt hooguit ${m.linkDagen} dagen.` });

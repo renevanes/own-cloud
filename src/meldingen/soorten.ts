@@ -90,7 +90,7 @@ registreerSoort({ id: "cloud.gezondheid", onderdeel: "cloud", naam: "Er is iets 
 registreerSoort({ id: "cloud.storing", onderdeel: "cloud", naam: "Je cloud is of was niet bereikbaar", uitleg: "Je telefoon merkt zelf dat je cloud langer dan een half uur niet te bereiken is. Werkt hij weer, dan lees je hoe lang het duurde.", eigenaar: true,
   doen: ["Je hoeft niets te doen. Je cloud werkt weer.", "Gebeurt dit vaker? Kijk bij Bewaking hoe druk hij het had op dat moment, of bij Gezondheid of er iets mis is."], knop: "Naar Bewaking" });
 registreerSoort({ id: "veilig.nieuw", onderdeel: "cloud", naam: "Bericht over je beveiliging", uitleg: "Er is ingelogd op een nieuw apparaat of een nieuwe plek, of je beveiliging is gewijzigd. Het komt ook altijd in je postvak.", standaard: { belang: "dringend", altijd: true },
-  doen: ["Was jij dit? Dan hoef je niets te doen.", "Was jij dit niet? Open de Veiligheidscheck en kies Overal uitloggen.", "Wijzig daarna je wachtwoord bij Account."], knop: "Naar Veiligheidscheck" });
+  doen: ["Was jij dit? Dan hoef je niets te doen.", "Was jij dit niet? Open Beveiliging, kies Toestellen en dan Overal uitloggen.", "Wijzig daarna je wachtwoord bij Account."], knop: "Naar Beveiliging" });
 registreerSoort({ id: "cloud.vertrek", onderdeel: "cloud", naam: "Een account wordt gesloten en overgedragen", uitleg: "Een vraag over jouw gegevens, of het antwoord van een ander.", standaard: { belang: "dringend", altijd: true },
   doen: (m) => (m.link === "instellingen/vertrek" ? ["Kijk wat er naar wie gaat.", "Tik op Dit is goed, of op Niets overdragen."]
     : m.link === "instellingen/eigenaar" && m.user_id !== OWNER_ID ? ["Lees wat er verandert als jij de eigenaar wordt.", "Zeg daarna ja of nee. Tot dan verandert er niets."]

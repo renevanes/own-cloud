@@ -785,7 +785,6 @@ dialog::backdrop { background: rgb(8 16 13 / .45); }
 .gezond-nu button[data-fix] { margin-top: 10px; background: var(--panel); }
 .gezond-dns { margin-top: 8px; font-size: 14px; }
 .gezond-dns > summary { cursor: pointer; font-weight: 600; min-height: 32px; }
-#veiligUit { margin-top: 14px; }
 .records { grid-column: 2 / span 2; display: grid; gap: 6px; margin-top: 8px; }
 .records .rec { display: grid; grid-template-columns: auto auto 1fr auto; gap: 8px; align-items: center; background: var(--sunk); border-radius: var(--radius-s); padding: 6px 8px; font-size: 13px; }
 .records code { font-family: inherit; overflow-wrap: anywhere; }

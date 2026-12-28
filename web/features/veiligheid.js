@@ -1,9 +1,9 @@
 /**
  * Veiligheidscheck: wat er goed staat, wat beter kan, en wat er de laatste tijd gebeurde met je account.
- * Kort scherm: alleen wat aandacht vraagt staat open, de rest zit dichtgeklapt.
+ * Staat bovenaan Beveiliging (`veilig` in shared/menu.js): alleen wat aandacht vraagt staat open, tot je een ander blok opent.
  */
 import { datumTijd } from "/shared/weergave.js";
-import { oneOpen } from "./fold.js";
+import { foldSections, oneOpen, phoneScreen } from "./fold.js";
 
 const PER_PAGINA = 8;
 const SOORT = {
@@ -27,32 +27,30 @@ export async function overalUit(api) {
 }
 
 export function createVeiligheid({ api, esc, section }) {
-  const root = section("veiligheid", "Veiligheidscheck"), keep = {};
+  const root = section("veiligheid", "Veiligheidscheck"), BETER = "Wat beter kan", keep = {};
   let check = null, regels = [], tonen = PER_PAGINA, laatste = 0;
 
   const aanmelding = (a) => `<li>${esc([a.apparaat, a.keer > 1 && `${a.keer} keer`, a.plekken > 1 ? `${a.plekken} plekken` : a.ip && `adres ${a.ip}`, datumTijd(a.at)].filter(Boolean).join(" · "))}</li>`;
   const wie = (p) => p.wie?.length ? `<ul class="detail">${p.wie.slice(0, 3).map(aanmelding).join("")}</ul>${p.wie.length > 3 ? `<span class="detail">Alles staat bij Wat er gebeurde.</span>` : ""}` : "";
-  const punt = (p) => `<li class="${p.status}"><span class="glyph" aria-hidden="true">${GLYPH[p.status]}</span><span class="title">${esc(p.titel)}</span>${p.uitleg ? `<span class="detail">${esc(p.uitleg)}</span>` : ""}${wie(p)}${p.actie === "bekend" ? `<span class="act"><button type="button" class="ghost" data-gezien="${Number(p.tot)}">Dat was ik</button></span>` : ""}${p.naar ? `<span class="act"><a class="ghost" href="#instellingen/${esc(p.naar)}" aria-label="${esc(p.titel)}: bekijken">Bekijken</a></span>` : ""}</li>`;
+  const punt = (p) => `<li class="${p.status}"><span class="glyph" aria-hidden="true">${GLYPH[p.status]}</span><span class="title">${esc(p.titel)}</span>${p.uitleg ? `<span class="detail">${esc(p.uitleg)}</span>` : ""}${wie(p)}${p.actie === "bekend" ? `<span class="act"><button type="button" class="ghost" data-gezien="${Number(p.tot)}">Dat was ik</button><button type="button" class="ghost danger" id="veiligUit">Overal uitloggen</button></span>` : ""}${p.naar ? `<span class="act"><a class="ghost" href="#instellingen/${esc(p.naar)}" aria-label="${esc(p.titel)}: bekijken">Bekijken</a></span>` : ""}</li>`;
   const regel = (r) => `<li><span class="grow">${LET_OP.has(r.soort) ? `<b>${esc(SOORT[r.soort])}</b>` : esc(SOORT[r.soort] ?? r.soort)}${r.aantal > 1 ? ` (${r.aantal} keer)` : ""}<small>${esc([datumTijd(r.at), r.apparaat, r.ip && `adres ${r.ip}`, r.detail].filter(Boolean).join(" · "))}</small></span></li>`;
 
   function teken(melding = "") {
     const alle = check?.punten ?? [], open = alle.filter((p) => p.status !== "ok"), goed = alle.filter((p) => p.status === "ok"), dicht = check?.geblokkeerd ?? [];
     root.innerHTML = `<h2>Veiligheidscheck</h2>
-      <p>${open.length ? (open.length === 1 ? "Eén punt kan beter." : `${open.length} punten kunnen beter.`) : "Alles staat goed."}</p>
-      ${open.length ? `<ul class="checks">${open.map(punt).join("")}</ul>` : ""}
-      <details class="fold" data-fold="goed"><summary>Wat goed staat<span class="fold-state">${goed.length}</span></summary><ul class="checks">${goed.map(punt).join("")}</ul></details>
+      ${open.length ? `<h3 data-state="${open.length}">${BETER}</h3><ul class="checks">${open.map(punt).join("")}</ul>` : "<p data-nofold>Alles staat goed.</p>"}
+      <details class="fold" data-fold="goed" data-nofold><summary>Wat goed staat<span class="fold-state">${goed.length}</span></summary><ul class="checks">${goed.map(punt).join("")}</ul></details>
       <details class="fold" data-fold="log"><summary>Wat er gebeurde</summary>${regels.length ? `<ul class="feature-list">${regels.slice(0, tonen).map(regel).join("")}</ul>${regels.length > tonen ? '<button type="button" class="ghost" id="veiligMeer">Meer laten zien</button>' : ""}` : "<p>Er is nog niets gebeurd sinds deze lijst bestaat.</p>"}</details>
       ${dicht.length ? `<details class="fold" data-fold="dicht"><summary>Geblokkeerde bezoekers<span class="fold-state">${dicht.length}</span></summary><p>Deze adressen deden te veel verkeerde pogingen. De blokkade gaat vanzelf weer weg.</p><ul class="feature-list">${dicht.slice(0, 20).map((b) => `<li><span class="grow">${esc(b.ip)}<small>Tot ${esc(datumTijd(b.tot))}</small></span></li>`).join("")}</ul><button type="button" class="ghost" id="veiligVrij">Iedereen weer toelaten</button></details>` : ""}
-      <div class="row-actions"><button type="button" class="ghost danger" id="veiligUit">Overal uitloggen</button></div>
       <p class="form-msg" role="status">${esc(melding)}</p>`;
-    oneOpen([...root.querySelectorAll("details.fold")], keep);
+    if (phoneScreen()) foldSections(root, keep); else oneOpen([...root.querySelectorAll("details.fold")], keep);
     const doe = (id, f) => { const b = root.querySelector(id); if (b) b.onclick = async () => { b.disabled = true; try { await f(); } catch (e) { teken(e.message); } }; };
     doe("#veiligMeer", async () => { tonen += 20; teken(); });
     doe("[data-gezien]", async () => { await api("/api/security/gezien", { method: "POST", body: { tot: Number(root.querySelector("[data-gezien]").dataset.gezien) } }); await laad("Genoteerd. Bij iets nieuws hoor je het weer."); });
     doe("#veiligVrij", async () => { await api("/api/security/deblokkeer", { method: "POST", body: {} }); await laad("Iedereen mag weer inloggen."); });
     doe("#veiligUit", async () => {
       if (!(await overalUit(api))) return teken();
-      await laad("Alle andere apparaten zijn uitgelogd.");
+      await laad("Alle andere apparaten zijn uitgelogd."); dispatchEvent(new CustomEvent("beveiliging", { detail: "veiligheid" }));
     });
   }
   async function laad(melding) {
@@ -63,7 +61,8 @@ export function createVeiligheid({ api, esc, section }) {
       check = c; regels = l.regels; teken(melding);
     } catch (e) { if (deze === laatste) root.innerHTML = `<h2>Veiligheidscheck</h2><p class="error" role="alert">${esc(e.message)}</p>`; }
   }
-  return { show: (name) => { if (name === "veiligheid") { tonen = PER_PAGINA; if (!check) root.innerHTML = "<h2>Veiligheidscheck</h2><p>Bezig met laden…</p>"; laad(); } } };
+  addEventListener("beveiliging", (e) => { if (e.detail !== "veiligheid" && check) { keep.open = null; void laad(); } });
+  return { show: (name) => { if (name === "veiligheid") { tonen = PER_PAGINA; keep.open = /\/veilig(heid)?$/.test(location.hash) ? BETER : null; if (!check) root.innerHTML = "<h2>Veiligheidscheck</h2><p>Bezig met laden…</p>"; return laad(); } } };
 }
 
 /** Hoe dit onderdeel in de app komt: zie index.js. */

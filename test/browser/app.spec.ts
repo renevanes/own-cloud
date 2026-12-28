@@ -137,9 +137,9 @@ test("Instellingen: one grouped list on a phone, every part opens with a way bac
   await expect(page.locator("#beginList")).toContainText("Mijn cloud");
   await expect(page.locator("#settingsNav")).toBeHidden();
   // Ook de lijst zelf is kort: wat bij elkaar hoort, staat een laag dieper.
-  await expect(page.locator('#beginList a[href="#instellingen/beveiliging"]')).toHaveCount(0);
+  await expect(page.locator('#beginList a[href="#instellingen/veilig"]')).toHaveCount(0);
   await page.locator('#beginList a[href="#instellingen/ik"]').click();
-  await page.locator('.settings-sec:not([hidden]) a[href="#instellingen/beveiliging"]').click();
+  await page.locator('.settings-sec:not([hidden]) a[href="#instellingen/veilig"]').click();
   // Op de telefoon is elk onderdeel een uitklapblok; er staat er hooguit één open.
   await expect(page.locator("#mfaForm")).toBeHidden();
   await page.locator("details.fold summary", { hasText: "Tweede inlogstap" }).click();

@@ -108,6 +108,6 @@ export function waarschuw(userId: number, onderwerp: string, wat: string, now = 
   const tijd = new Date(now).toLocaleString(streek(taalVoor(userId)), { timeZone: "Europe/Amsterdam", dateStyle: "full", timeStyle: "short" });
   void (async () => {
     const { meld } = await import("../meldingen/index.js");
-    if (await inPostvak(userId, onderwerp, `${wat}\nTijd: ${tijd}\n\nWas jij dit? Dan hoef je niets te doen.\n\nWas jij dit niet? Open dan Instellingen, tik op je naam, open Veiligheidscheck en kies "Overal uitloggen". Wijzig daarna je wachtwoord bij Account.`)) meld(userId, "veilig.nieuw", { titel: onderwerp, tekst: wat, link: "instellingen/veiligheid" }, now);
+    if (await inPostvak(userId, onderwerp, `${wat}\nTijd: ${tijd}\n\nWas jij dit? Dan hoef je niets te doen.\n\nWas jij dit niet? Open dan Instellingen, tik op je naam en open Beveiliging. Kies bij Toestellen "Overal uitloggen". Wijzig daarna je wachtwoord bij Account.`)) meld(userId, "veilig.nieuw", { titel: onderwerp, tekst: wat, link: "instellingen/veiligheid" }, now);
   })().catch((e) => console.error("beveiligingsbericht:", (e as Error).message));
 }

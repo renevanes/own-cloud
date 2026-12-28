@@ -1,6 +1,7 @@
 import { icoon } from "/shared/iconen.js";
 import { foldSections } from "./fold.js";
 import { melding } from "./melding.js";
+import { wijsAan } from "./wijzen.js";
 
 /**
  * Inloggen met een bedrijfsaccount (src/inloggen/bedrijf.ts) en met deze cloud bij andere programma's (src/inloggen/programmas.ts):
@@ -34,7 +35,7 @@ function createInloggen({ api, esc, me, section }) {
     if (!q.get("code")) throw new Error(q.get("error") === "access_denied" ? "Je hebt het inloggen met je bedrijfsaccount afgebroken." : "Inloggen met je bedrijfsaccount lukte niet. Probeer het opnieuw.");
     try {
       const r = await stuur("/api/login/bedrijf", "POST", { code: q.get("code"), state: q.get("state") ?? "" });
-      if (r.gekoppeld) { melding("Je bedrijfsaccount is gekoppeld."); location.hash = "instellingen/beveiliging"; return false; }
+      if (r.gekoppeld) { melding("Je bedrijfsaccount is gekoppeld."); void wijsAan({ naar: "#instellingen/beveiliging", plek: ["Bedrijfsaccount"] }); return false; }
       return true;
     } catch (err) { if (!err.vraag) throw err; return tweede(err.vraag); }
   }
