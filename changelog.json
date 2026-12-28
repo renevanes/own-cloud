@@ -1,5 +1,13 @@
 [
   {
+    "version": "1.294",
+    "date": "2026-12-28",
+    "changes": [
+      "Een vraagteken brengt je nu naar de uitleg over het scherm waar je bent. Op je computer staat het links onderin, op je telefoon bovenaan in de instellingen van elke app. Ook bij een app in Meer en bij het inloggen staat een link naar hulp.",
+      "Op de openbare site staat een hulpdeel met zoeken, in het Nederlands en Engels: ruim zestig onderwerpen, een woordenlijst en acht korte filmpjes, van je inbox opruimen tot een kwijtgeraakt toestel afsluiten."
+    ]
+  },
+  {
     "version": "1.293",
     "date": "2026-12-28",
     "changes": [
