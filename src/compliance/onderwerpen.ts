@@ -115,7 +115,7 @@ export const ONDERWERPEN: Onderwerp[] = [
     maanden: 12, iso: "8.7 8.23", avg: "32", cbw: "g", soc2: "CC6.8", privacy: "A.3" },
 
   { id: "leveranciers", groep: "anderen", naam: "Leveranciers", wat: "Bedrijven waar je gegevens staan of langskomen. Met elk daarvan heb je een contract, en je weet hoe goed ze het doen.",
-    lijst: "leveranciers", naar: ["soevereiniteit", "Soevereiniteit"], iso: "5.19 5.20 5.21 5.22 5.23", avg: "28 44", cbw: "d", soc2: "CC9.2", privacy: "A.1 A.2", cloud: "5.38 5.39" },
+    lijst: "leveranciers", naar: ["beoordeling", "Beoordeling"], iso: "5.19 5.20 5.21 5.22 5.23", avg: "28 44", cbw: "d", soc2: "CC9.2", privacy: "A.1 A.2", cloud: "5.38 5.39" },
   { id: "gebouw", groep: "anderen", naam: "Gebouwen en apparaten", wat: "De servers staan in datacenters van je aanbieder. Voor je eigen kantoor en apparaten zorg je zelf.",
     vraag: "Hoe is je kantoor beveiligd, en wat doe je met oude apparaten?",
     voorstel: "Ons kantoor gaat op slot als er niemand is. Bezoek loopt niet alleen rond. Er staan geen servers op kantoor. Een oude computer of telefoon wissen we voordat hij weggaat.",
