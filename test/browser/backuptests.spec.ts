@@ -17,7 +17,7 @@ async function open(page: Page, tests: object[], o: object = {}) {
   await page.request.post("/__test/reset");
   await page.route("**/api/backuptests*", (r) => {
     const voor = Number(new URL(r.request().url()).searchParams.get("voor") ?? Infinity), l = stand.tests as { id: number; ok: boolean; at: number }[], gelukt = l.find((t) => t.ok)?.at ?? null;
-    return r.fulfill({ json: { cluster: true, elkeDagen: 7, aantal: l.length, mislukt: l.filter((t) => !t.ok).length, gelukt, bezig: stand.bezig, volgende: gelukt && gelukt + 7 * DAG, tests: l.filter((t) => t.id < voor).slice(0, 20), ...o } });
+    return r.fulfill({ json: { cluster: true, elkeDagen: 7, aantal: l.length, mislukt: l.filter((t) => !t.ok).length, gelukt, bezig: stand.bezig, volgende: l[0] ? l[0].at + (l[0].ok ? 7 * DAG : 3600e3) : null, tests: l.filter((t) => t.id < voor).slice(0, 20), ...o } });
   });
   await page.goto("/"); await page.locator("#password").fill("browser-test-password"); await page.locator("#loginForm button.primary").click(); await expect(page.locator("#app")).toBeVisible();
   await page.goto("/#instellingen/backuptests");
@@ -50,12 +50,12 @@ test("nu testen: hij loopt, en de uitslag komt er vanzelf bij", async ({ page })
   await root.getByRole("button", { name: "Nu testen" }).click();
   await expect(root.getByRole("button", { name: "Bezig met testen" })).toBeDisabled(); await expect(root.locator('[role="status"]')).toContainText("De test is gestart"); await expect(root).toContainText("Er loopt nu een test, sinds vandaag om"); expect(gevraagd).toBe("drill:run"); await shot(page, "backuptests-loopt");
   stand.bezig = null; stand.tests = [{ id: 1001, at: Date.now(), ok: false, plekken: MIS }, ...stand.tests];
-  await expect(root.locator(".meer-status.fail")).toContainText("De laatste test mislukte", { timeout: 15_000 }); await expect(root.getByRole("button", { name: "Nu testen" })).toBeEnabled(); await expect(root.locator("summary", { hasText: "Per opslagplaats" })).toContainText("1 van 3"); await shot(page, "backuptests-net-mislukt");
+  await expect(root.locator(".meer-status.fail")).toContainText("De laatste test mislukte", { timeout: 15_000 }); await expect(root.getByRole("button", { name: "Nu testen" })).toBeEnabled(); await expect(root).toContainText(/De volgende poging is .* om \d\d:\d\d\. Mislukt die ook, dan wacht je cloud steeds langer\./); expect(await schermen(page)).toBeLessThanOrEqual(1.3); await expect(root.locator("summary", { hasText: "Per opslagplaats" })).toContainText("1 van 3"); await shot(page, "backuptests-net-mislukt");
   await root.locator(".meer-status").click(); await expect(page.locator("#backuptestDlg")).toContainText("Test mislukt");
 });
 
 test("nog nooit getest, een losse server, en de weg erheen", async ({ page }) => {
-  const { root } = await open(page, []); await expect(root.locator(".meer-status.warn")).toContainText("Nog niet getest"); await expect(root).toContainText("De volgende test begint binnen een uur."); await expect(root.locator("summary")).toHaveCount(1);
+  const { root } = await open(page, []); await expect(root.locator(".meer-status.warn")).toContainText("Nog niet getest"); await expect(root).toContainText("De volgende test begint binnen een kwartier."); await expect(root.locator("summary")).toHaveCount(1);
   await page.unroute("**/api/backuptests*"); await page.reload(); await expect(root).toContainText("Deze cloud draait op één losse server.");
 });
 
