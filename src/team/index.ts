@@ -19,7 +19,7 @@ import { akkoordRoutes, openAkkoorden } from "./akkoord.js";
 import { lijstjesRoutes } from "./lijstjes.js";
 import { mededelingRoutes, openMededelingen } from "./mededelingen.js";
 import { vrijeDagenRoutes } from "./vrijedagen.js";
-import { beheerdeGroepen, DEEL, leidt, magBeslissen, mensen, teamDicht } from "./mensen.js";
+import { beheerdeGroepen, DEEL, leidt, magBeslissen, mensen, rooster, teamDicht } from "./mensen.js";
 
 registreerOnderdeel({ id: DEEL, naam: "Team", uitleg: "Wie er is, verlof, mededelingen en akkoord vragen op een bestand.", voor: ["bedrijf"], icoon: "personen", scherm: true,
   kan: ["Zien wie er vandaag is", "Verlof aanvragen en goedkeuren", "Akkoord vragen op een bestand"],
@@ -37,7 +37,7 @@ export async function teamRoutes(app: FastifyInstance) {
   app.addHook("preHandler", async (req, reply) => { const why = req.method === "GET" ? null : teamDicht(); if (why) return reply.code(503).header("Retry-After", "30").send({ error: why }); });
 
   app.get<{ Querystring: { tz?: string } }>("/api/team", { schema: { querystring: object({ tz: string(60) }) } }, async (req) => {
-    const ik = uid(req), tz = checkZone(req.query.tz || "Europe/Amsterdam"), vandaag = today(tz), nu = Date.now(), weg = afwezigTussen(vandaag, vandaag);
+    const ik = uid(req), tz = checkZone(req.query.tz || "Europe/Amsterdam"), vandaag = today(tz), nu = Date.now(), weg = afwezigTussen(vandaag, vandaag), werkt = rooster.dag(vandaag);
     // Alleen taken die in een lijst van jou staan of die jij uitdeelde.
     const taken = new Map((db.prepare(`SELECT k.wie, COUNT(*) AS open, SUM(t.due < ?) AS laat FROM taak_team k JOIN tasks t ON t.id = k.task_id
       WHERE (t.user_id = ? OR k.door = ?) AND k.wie IS NOT NULL AND t.done_at IS NULL AND t.deleted_at IS NULL GROUP BY k.wie`).all(vandaag, ik, ik) as { wie: number; open: number; laat: number }[]).map((t) => [t.wie, t]));
@@ -47,7 +47,7 @@ export async function teamRoutes(app: FastifyInstance) {
       mensen: mensen().map((m) => {
         const a = weg.filter((x) => x.user_id === m.id), heel = a.find((x) => !x.half) ?? a[0], t = taken.get(m.id), mag = m.id === ik || magBeslissen(ik, m.id);
         return { ...m, ik: m.id === ik, groepen: groepenVan(m.id).map((g) => g.id), weg: heel ? { half: !!heel.half, tot: heel.tot, ...(mag ? { soort: heel.soort } : {}) } : null,
-          bezetTot: heel && !heel.half ? null : bezetNu(m.id, nu, tz), taken: t ? { open: t.open, laat: t.laat ?? 0 } : null };
+          werkt: werkt.get(m.id) ?? null, bezetTot: heel && !heel.half ? null : bezetNu(m.id, nu, tz), taken: t ? { open: t.open, laat: t.laat ?? 0 } : null };
       }),
     };
   });

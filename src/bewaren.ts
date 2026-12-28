@@ -15,6 +15,8 @@ registreerInstelling({ id: "meldingen-bewaren", naam: "Hoe lang meldingen in de 
   soort: "getal", vak: "bewaren", standaard: 30, strengst: langst, keuzes: [[30, "30 dagen"], [60, "60 dagen"], [90, "90 dagen"], [180, "Een half jaar"], [365, "Een jaar"]] });
 registreerInstelling({ id: "chat-bewaren", naam: "Hoe lang berichten in Chat blijven", uitleg: "Daarna gaan ze vanzelf weg, bij iedereen. Iedereen ziet in het gesprek hoe lang dat is.",
   soort: "getal", vak: "bewaren", standaard: 0, alleenCloud: true, keuzes: [[0, "Altijd"], [1825, "Vijf jaar"], [730, "Twee jaar"], [365, "Een jaar"], [90, "90 dagen"], [30, "30 dagen"]] });
+registreerInstelling({ id: "rooster-bewaren", naam: "Hoe lang oude roosters blijven", uitleg: "Daarna gaan de diensten van toen vanzelf weg. Een werkgever moet de uren een jaar kunnen laten zien.",
+  soort: "getal", vak: "bewaren", standaard: 730, alleenCloud: true, keuzes: [[0, "Altijd"], [1825, "Vijf jaar"], [730, "Twee jaar"], [365, "Een jaar"]] });
 registreerInstelling({ id: "cloudlogboek", naam: "Hoe lang het logboek van de cloud blijft", uitleg: "Wie wat wijzigde aan de cloud. Voor een bedrijf kan langer nodig zijn.",
   soort: "getal", vak: "bewaren", standaard: 365, alleenCloud: true, keuzes: [[365, "Een jaar"], [730, "Twee jaar"], [1095, "Drie jaar"], [1825, "Vijf jaar"]] });
 registreerInstelling({ id: "centraallog", naam: "Hoe lang het centrale logboek blijft", uitleg: "Wat er met je servers, de achtergrondtaken en de app gebeurde. Uitslagen van back-uptests blijven altijd.",
@@ -40,6 +42,7 @@ export const eldersUren = () => cloudGeldt("elders-kopie") as number;
 export const linkDuur = (userId: number) => geldt("link-duur", userId).waarde as number;
 /** 0 = altijd. */
 export const chatDagen = () => cloudGeldt("chat-bewaren") as number;
+export const roosterDagen = () => cloudGeldt("rooster-bewaren") as number;
 export const logboekDagen = () => cloudGeldt("cloudlogboek") as number;
 export const centraallogDagen = () => cloudGeldt("centraallog") as number;
 export const prijzenDagen = () => cloudGeldt("prijzen-bewaren") as number;

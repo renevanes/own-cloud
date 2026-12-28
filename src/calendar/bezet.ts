@@ -8,7 +8,7 @@ const DAG = 864e5;
 /** `volgt` = ook agenda's op internet die je volgt. Ruim genomen, omdat een hele dag in elke tijdzone ergens anders begint. */
 export function staatErIn(userId: number, van: number, tot: number, volgt = false): Occurrence[] {
   // Twee losse vragen, elk met een eigen index: zo telt niet mee hoeveel afspraken iemand in totaal heeft (scripts/proef-team.ts).
-  const agendas = db.prepare(`SELECT c.id FROM calendars c LEFT JOIN agenda_volgen v ON v.calendar_id = c.id WHERE c.user_id = ? AND (v.calendar_id IS NULL OR v.soort = 'feestdagen' OR (v.soort = 'dienst' AND v.bron = 'eigen') OR (? AND v.soort IN ('adres','dienst')))`).pluck().all(userId, Number(volgt)) as number[];
+  const agendas = db.prepare(`SELECT c.id FROM calendars c LEFT JOIN agenda_volgen v ON v.calendar_id = c.id WHERE c.user_id = ? AND (v.calendar_id IS NULL OR v.soort IN ('feestdagen','rooster') OR (v.soort = 'dienst' AND v.bron = 'eigen') OR (? AND v.soort IN ('adres','dienst')))`).pluck().all(userId, Number(volgt)) as number[];
   const rijen = agendas.flatMap((id) => [
     ...db.prepare("SELECT * FROM events WHERE calendar_id = ? AND rrule IS NULL AND end > ? AND start < ?").all(id, van - 2 * DAG, tot + 2 * DAG) as EventRow[],
     ...db.prepare("SELECT * FROM events WHERE calendar_id = ? AND rrule IS NOT NULL AND start < ?").all(id, tot + 2 * DAG) as EventRow[],

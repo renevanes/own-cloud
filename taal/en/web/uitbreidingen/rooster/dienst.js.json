@@ -1,0 +1,20 @@
+{
+ "{0} vroeg voor die dag verlof aan.": "{0} asked for leave on that day.",
+ "Dienst wijzigen": "Edit shift",
+ "Open dienst": "Open shift",
+ "Loopt door tot {0}.": "Runs on until {0}.",
+ "{0} heeft die dag een halve dag vrij.": "{0} has half a day off that day.",
+ "Tussen twee diensten zit maar {0}. De wet vraagt 11 uur rust.": "There are only {0} between two shifts. Dutch law requires 11 hours of rest.",
+ "Bij deze dienst hoort minstens {0} minuten pauze.": "This shift needs a break of at least {0} minutes.",
+ "Nieuwe dienst": "New shift",
+ "Pauze (min)": "Break (min)",
+ "Bijvoorbeeld balie of avonddienst": "For example desk or late shift",
+ "{0} komt die week op {1}. De wet staat hooguit 60 uur toe.": "{0} reaches {1} that week. Dutch law allows 60 hours at most.",
+ "Vaker gebruikt": "Used often",
+ "{0} is dan ziek gemeld.": "{0} is reported sick then.",
+ "Dienst weggehaald.": "Shift removed.",
+ "{0} werkt dan al.": "{0} is already working then.",
+ "Dit is {0} werk. De wet staat hooguit 12 uur per dienst toe.": "This is {0} of work. Dutch law allows 12 hours per shift at most.",
+ "{0} kan dan niet.": "{0} is not available then.",
+ "{0} heeft dan verlof.": "{0} is on leave then."
+}
