@@ -32,7 +32,9 @@ test("de laatste test, de uitslag per plek en de hele geschiedenis", async ({ pa
   expect(await schermen(page)).toBeLessThanOrEqual(1.3); expect(await past(page, '.settings-sec[data-sec="backuptests"]')).toEqual([]); await shot(page, "backuptests");
 
   await root.locator("summary", { hasText: "Alle tests" }).click(); const rijen = root.locator(".meer-group [data-test]");
-  await expect(root).toContainText("25 keer getest, waarvan 1 keer mislukt."); await expect(rijen).toHaveCount(5); expect(await schermen(page)).toBeLessThanOrEqual(1.3); await shot(page, "backuptests-alle");
+  await expect(root).toContainText("25 keer getest, waarvan 1 keer mislukt."); await expect(rijen).toHaveCount(5); await expect(rijen.first()).toBeVisible();
+  // Het vorige blok gaat een tel later dicht (het bericht "toggle" komt na de tik): pas dan is het scherm zo lang als het blijft.
+  await expect(root.locator("details.fold[open]")).toHaveCount(1); expect(await schermen(page)).toBeLessThanOrEqual(1.3); await shot(page, "backuptests-alle");
   await rijen.nth(3).click(); await expect(dlg).toContainText("Test mislukt"); await expect(dlg).toContainText("78.415 bestanden nagekeken. Ontbreekt: 2. Beschadigd: 1."); await expect(dlg).toContainText("Melding: socket hang up"); await expect(dlg).toContainText("Terug te halen: 76.720 mails, 812 afspraken, 1.340 foto's en 355 bestanden.");
   expect(await past(page, "#backuptestDlg")).toEqual([]); await shot(page, "backuptests-mislukt"); await dlg.getByRole("button", { name: "Sluiten" }).click();
   // De rest komt in stukken; ook de oudste is te openen.
