@@ -7,6 +7,7 @@ import http from "node:http";
 
 type Version = { id: string; body: Buffer | null; lockedUntil: number; klasse?: string; at?: number; terug?: boolean };
 type Bucket = { lock: boolean; versioning: boolean; retentionDays: number; objects: Map<string, Version[]> };
+const esc = (s: string) => s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
 
 export function fakeS3() {
   const buckets = new Map<string, Bucket>();
@@ -50,7 +51,7 @@ export function fakeS3() {
         if (!b) return err(404, "NoSuchBucket");
         if (req.method === "GET" && u.searchParams.get("list-type") === "2") {
           const pfx = u.searchParams.get("prefix") ?? "";
-          const items = [...b.objects].filter(([k, vs]) => k.startsWith(pfx) && k > (u.searchParams.get("start-after") ?? "") && vs[vs.length - 1]?.body).map(([k, vs]) => `<Contents><Key>${k}</Key><Size>${vs[vs.length - 1].body!.length}</Size><StorageClass>${vs[vs.length - 1].klasse ?? "STANDARD"}</StorageClass><LastModified>${new Date(vs[vs.length - 1].at ?? Date.now()).toISOString()}</LastModified></Contents>`);
+          const items = [...b.objects].filter(([k, vs]) => k.startsWith(pfx) && k > (u.searchParams.get("start-after") ?? "") && vs[vs.length - 1]?.body).map(([k, vs]) => `<Contents><Key>${esc(k)}</Key><Size>${vs[vs.length - 1].body!.length}</Size><StorageClass>${vs[vs.length - 1].klasse ?? "STANDARD"}</StorageClass><LastModified>${new Date(vs[vs.length - 1].at ?? Date.now()).toISOString()}</LastModified></Contents>`);
           return send(200, `<ListBucketResult>${items.join("")}<IsTruncated>false</IsTruncated></ListBucketResult>`);
         }
         if (req.method === "GET" && u.searchParams.has("versioning")) return send(200, `<VersioningConfiguration>${b.versioning ? "<Status>Enabled</Status>" : ""}</VersioningConfiguration>`);

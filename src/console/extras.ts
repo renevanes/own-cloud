@@ -627,11 +627,3 @@ export async function dienstSetUsers(c: AdminConfig, count: number) {
   c.console.maxUsers = kit.users ?? 0;
   return { ...r, maxUsers: c.console.maxUsers };
 }
-
-/** Voor de cloud: waar hij zijn technische gezondheid meldt (alleen bij een abonnement bij een aanbieder). */
-export function dienstReport(c: AdminConfig) {
-  const d = c.console.dienst;
-  const token = c.dns.find((x) => x.type === "desec" && x.name === "dienst")?.token;
-  if (!d?.orderId || !d.applied || !token) return null;
-  return { url: baseOf(c), orderId: d.orderId, token };
-}

@@ -70,41 +70,48 @@ async function snapshotIn(base: string, db: Database.Database, dbKey: Buffer) {
  */
 export const snapshotNodig = (oudMs: number, wijzigingen: number, elkeUren: number) => oudMs > elkeUren * 3600e3 || (wijzigingen > 10_000 && oudMs > 3600e3);
 
+const SNAP = /^db\/snapshots\/(\d+)-(\d+)-(\d+)\.snap$/, SEG = /^db\/segments\/(\d+)-(\d+)-(\d+)-(\d+)\.seg$/;
+/** De nieuwste eerst. */
+function snapshotsIn(lijst: { key: string }[]): SnapshotRef[] {
+  return lijst.flatMap((o) => { const m = SNAP.exec(o.key); return m ? [{ key: o.key, seq: +m[1], term: +m[2], ts: +m[3] }] : []; }).sort((a, b) => b.seq - a.seq || b.ts - a.ts);
+}
+/** Alleen de volledige back-ups. Losse wijzigingen worden in een back-up nooit opgeruimd: dat zijn er na een tijd honderdduizenden, en 1000 per vraag. */
+export const listSnapshots = async (store: ObjectStore) => snapshotsIn(await store.list("db/snapshots/"));
+
 /** `vanaf` (uit `pad`): alleen wat bij die wijziging of later begint. Een back-up van jaren hoeft dan niet helemaal doorzocht te worden. */
 export async function listChain(store: ObjectStore, vanaf?: string) {
-  const snapshots: SnapshotRef[] = [];
-  const segments: SegmentRef[] = [];
   const lijst = vanaf === undefined ? await store.list("db/")
     : (await Promise.all(["db/snapshots/", "db/segments/"].map((map) => store.list(map, map + vanaf)))).flat();
+  const segments: SegmentRef[] = [];
   for (const o of lijst) {
-    let m = /^db\/snapshots\/(\d+)-(\d+)-(\d+)\.snap$/.exec(o.key);
-    if (m) { snapshots.push({ key: o.key, seq: +m[1], term: +m[2], ts: +m[3] }); continue; }
-    m = /^db\/segments\/(\d+)-(\d+)-(\d+)-(\d+)\.seg$/.exec(o.key);
+    const m = SEG.exec(o.key);
     if (m) segments.push({ key: o.key, start: +m[1], end: +m[2], termMin: +m[3], termMax: +m[4] });
   }
-  snapshots.sort((a, b) => b.seq - a.seq || b.ts - a.ts);
   segments.sort((a, b) => a.start - b.start);
-  return { snapshots, segments };
+  return { snapshots: snapshotsIn(lijst), segments };
 }
+export type Keten = Awaited<ReturnType<typeof listChain>>;
 
-/** Hoogste seq die een opslag zeker aaneengesloten heeft (voor hervatten van uploads door een nieuwe leider). */
-export async function storedUpTo(store: ObjectStore): Promise<number> {
-  const { snapshots, segments } = await listChain(store);
-  let best = 0;
+/** Hoogste seq die een opslag zeker aaneengesloten heeft, uit een lijst die er al is (`listChain`). */
+export function aaneenTot({ snapshots, segments }: Keten): number {
   for (const snap of snapshots) {
     if (segments.some((s) => s.end <= snap.seq && s.termMax > snap.term)) continue;
     let through = snap.seq;
-    for (const s of segments) if (s.start <= through + 1 && s.end > through) through = s.end;
-    best = Math.max(best, through);
+    for (const s of segments) { if (s.start > through + 1) break; if (s.end > through) through = s.end; }
+    return through; // een oudere back-up komt nooit verder: vanaf hier volgt hij dezelfde wijzigingen
   }
-  return best;
+  return 0;
 }
+/** Hetzelfde, en vraagt de lijst zelf op (voor hervatten van uploads door een nieuwe leider). */
+export const storedUpTo = async (store: ObjectStore) => aaneenTot(await listChain(store));
+
+/** Nooit `Math.max(...lijst)`: boven ongeveer 125.000 delen past die lijst niet in één aanroep, en dat haalt een back-up. */
+const hoogste = (lijst: number[]) => lijst.reduce((a, b) => Math.max(a, b), 0);
 
 export async function chainHealth(store: ObjectStore) {
-  const { snapshots, segments } = await listChain(store);
-  const recoverable = await storedUpTo(store);
-  const advertised = Math.max(0, ...snapshots.map((s) => s.seq), ...segments.map((s) => s.end));
-  return { recoverable, advertised, gap: advertised > recoverable, lastSnapshotAt: Math.max(0, ...snapshots.map((s) => s.ts)), snapshots: snapshots.length, segments: segments.length };
+  const keten = await listChain(store), { snapshots, segments } = keten, recoverable = aaneenTot(keten);
+  const advertised = Math.max(hoogste(snapshots.map((s) => s.seq)), hoogste(segments.map((s) => s.end)));
+  return { recoverable, advertised, gap: advertised > recoverable, lastSnapshotAt: hoogste(snapshots.map((s) => s.ts)), snapshots: snapshots.length, segments: segments.length };
 }
 
 export async function readSegment(store: ObjectStore, dbKey: Buffer, ref: SegmentRef): Promise<Entry[]> {
@@ -258,8 +265,8 @@ export async function restoreFromAny(stores: ObjectStore[], dbKey: Buffer, dest:
     // Eerst alleen de lijsten: de opslag die het verst kan komen gaat voor. Kan een andere niet verder komen dan wat we dan hebben, dan slaan we die over.
     const grens = await Promise.all(stores.map(async (store) => {
       try {
-        const { snapshots, segments } = await listChain(store), hoogst = (xs: number[]) => xs.reduce((a, b) => Math.max(a, b), 0);
-        return { store, term: hoogst([...snapshots.map((s) => s.term), ...segments.map((s) => s.termMax)]), seq: hoogst([...snapshots.map((s) => s.seq), ...segments.map((s) => s.end)]) };
+        const { snapshots, segments } = await listChain(store);
+        return { store, term: hoogste([...snapshots.map((s) => s.term), ...segments.map((s) => s.termMax)]), seq: hoogste([...snapshots.map((s) => s.seq), ...segments.map((s) => s.end)]) };
       } catch { return { store, term: Infinity, seq: Infinity }; } // hieronder nog eens, en dan telt de fout
     }));
     grens.sort((a, b) => (b.term === a.term ? 0 : b.term - a.term) || (b.seq === a.seq ? 0 : b.seq - a.seq));

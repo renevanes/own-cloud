@@ -4,7 +4,7 @@
  * later alsnog, dan telt hij vanaf dat moment weer mee.
  */
 import { sleep } from "./adapters/http.js";
-import { listChain, storedUpTo } from "./backup.js";
+import { aaneenTot, listChain } from "./backup.js";
 import type { ClusterService } from "./service.js";
 import type { ObjectStore } from "./stores.js";
 
@@ -14,7 +14,7 @@ const GEDULD = 15_000;
 export async function hoeVer(svc: ClusterService, mijn: number, geduld = GEDULD): Promise<boolean> {
   let back = false, laat = false;
   const kijk = async (s: ObjectStore) => {
-    const { snapshots } = await listChain(s), tot = Math.min(await storedUpTo(s), mijn);
+    const keten = await listChain(s), { snapshots } = keten, tot = Math.min(aaneenTot(keten), mijn);
     if (!svc.raft.isLeader()) return;
     if (snapshots.length) {
       back = true;

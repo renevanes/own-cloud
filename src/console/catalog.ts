@@ -80,9 +80,6 @@ export const serverOffers = (withTest = false): ServerOffer[] => adapters().filt
 /** DNS-aanbiedingen uit de registry (handmatig beheer is geen aanbieder; de console voegt dat zelf toe). */
 export const dnsOffers = (withTest = false): DnsOffer[] => adapters().filter((a) => a.dns && visible(a, withTest)).map(dnsOfferOf);
 
-/** Momentopname van de ingebouwde aanbieders (bestaande namen; gebruik bij voorkeur de functies hierboven). */
-export const SERVER_OFFERS: ServerOffer[] = serverOffers();
-
 /** Live formaten en prijzen bij een aanbieder in een regio ([] als de aanbieder geen servers heeft). */
 export async function fetchSizes(provider: string, cfg: Record<string, string>, region: string): Promise<SizeOption[]> {
   const a = getAdapter(provider);

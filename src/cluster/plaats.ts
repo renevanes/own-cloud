@@ -10,7 +10,7 @@ import os from "node:os";
 import path from "node:path";
 import { kijkHier, wisHier } from "../ingepakt.js";
 import { schijfmeter } from "../schijfruimte.js";
-import { listChain, readSegment, storedUpTo } from "./backup.js";
+import { aaneenTot, listChain, readSegment } from "./backup.js";
 import type { Entry } from "./changelog.js";
 import { encryptedSize } from "./crypto.js";
 import { laatsteWijziging } from "./keuren.js";
@@ -63,10 +63,10 @@ export async function ruimOpzijGezet(map: string, stores: ObjectStore[], dbKey: 
   return n;
 }
 async function staatErin(s: ObjectStore, dbKey: Buffer, e: Entry): Promise<boolean> {
-  const { segments } = await listChain(s);
-  if (await storedUpTo(s) < e.seq) return false;
+  const keten = await listChain(s);
+  if (aaneenTot(keten) < e.seq) return false;
   let zelfde = false;
-  for (const x of segments) if (x.start <= e.seq && (x.end >= e.seq || x.termMax > e.term)) {
+  for (const x of keten.segments) if (x.start <= e.seq && (x.end >= e.seq || x.termMax > e.term)) {
     const daar = await readSegment(s, dbKey, x);
     // Een latere leider schreef hier overheen: dan telt deze wijziging bij het terughalen niet mee, en is dit misschien de enige plek.
     if (daar.some((y) => y.seq <= e.seq && y.term > e.term)) return false;

@@ -12,7 +12,7 @@ import { keysFor, writeClusterConfig, type ClusterConfig, type Keys, type Member
 import { BestandEerst } from "./bestandeerst.js";
 import { haalIn } from "./inhalen.js";
 import { Zoektocht, telling } from "./kwijt.js";
-import { snapshotNodig, listChain, prune, storedUpTo } from "./backup.js";
+import { snapshotNodig, listSnapshots, prune, storedUpTo } from "./backup.js";
 import { hoeVer } from "./hoever.js";
 import { makeStore, type ObjectStore, type StoreConfig } from "./stores.js";
 import { RaftNode, type DataLog } from "./raft.js";
@@ -129,7 +129,6 @@ export class ClusterService {
   private firewallRunning = false;
   /** Bytes per opslag (voor de kostenschatting), hooguit eens per 6 uur gemeten. */
   storeBytes = new Map<string, { at: number; bytes: number | null; /** Gemiddeld per GB, als er ook goedkopere klassen in gebruik zijn. */ prijs: number | null; archief: boolean }>();
-  /** Prijzen per formaat van de aanbieder zelf ("aanbieder/regio"), en verbruik en tegoed ("aanbieder/maand"). */
   /** Laatste stand van de kosten (null: nog niet berekend). */
   costs: Stand | null = null;
   /** Per opslag wat erin staat en wat dat kost, van dezelfde meting als `costs`. */
@@ -533,8 +532,8 @@ export class ClusterService {
     if (lastSeq(db) === 0) {
       // Vangnet: nooit leiden met een lege database terwijl er al een back-up bestaat.
       for (const s of this.stores) {
-        const chain = await listChain(s).catch(() => null);
-        if (chain?.snapshots.some((x) => x.seq > 0)) return this.requestRestore("lege database terwijl er een back-up bestaat");
+        const volledig = await listSnapshots(s).catch(() => null);
+        if (volledig?.some((x) => x.seq > 0)) return this.requestRestore("lege database terwijl er een back-up bestaat");
       }
     }
     const a = this.cfg.advertise;

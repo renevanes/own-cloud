@@ -8,7 +8,7 @@ import { defaultCalendar } from "../users.js";
 import { childByName, createFolder, freeName, pathOf } from "../bestanden/store.js";
 import { config } from "../config.js";
 import { db } from "../db.js";
-import { listChain, restoreFromAny } from "./backup.js";
+import { listSnapshots, restoreFromAny } from "./backup.js";
 import type { ClusterService } from "./service.js";
 import { lijstenTerug, lijstenVerschil, type Gekozen } from "./tijdmachine-lijsten.js";
 import { blocked as takenBlocked } from "../taken/store.js";
@@ -82,10 +82,10 @@ export function timeMachineRoutes(app: FastifyInstance) {
     if (!svc) return { available: false, reason: "De tijdmachine werkt zodra je cloud back-ups buiten je server bewaart. De eigenaar regelt dat in Beheer." };
     for (const s of svc.stores) {
       try {
-        const chain = await listChain(s);
-        if (!chain.snapshots.length) continue;
+        const volledig = await listSnapshots(s);
+        if (!volledig.length) continue;
         // Naar boven op hele seconden: het invoerveld kent geen milliseconden, en net vóór de eerste back-up is er niets.
-        return { available: true, oldest: Math.ceil(Math.min(...chain.snapshots.map((x) => x.ts)) / 1000) * 1000, newest: Date.now(), store: s.name };
+        return { available: true, oldest: Math.ceil(Math.min(...volledig.map((x) => x.ts)) / 1000) * 1000, newest: Date.now(), store: s.name };
       } catch { /* volgende */ }
     }
     return { available: false, reason: "Er is nog geen back-up gevonden. De eerste wordt binnen enkele minuten gemaakt." };
