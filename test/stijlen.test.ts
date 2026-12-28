@@ -57,6 +57,8 @@ test("kiezen: de beschrijving komt met je account mee, en alles staat onder een 
   // Het inlogscherm heeft je stijl ook, dus zonder inloggen. De opmaak is klaar voor oudere toestellen.
   const css = await haal(`${pakket.pad}/stijl.css`, false); assert.equal(css.statusCode, 200); assert.match(css.headers["cache-control"] as string, /immutable/); assert.match(css.headers["content-type"] as string, /text\/css/); assert.doesNotMatch(css.body, /&/, "geen geneste regels");
   assert.equal((await haal(`${pakket.pad}/letter.woff2`, false)).headers["content-type"], "font/woff2");
+  // Een bestand in een waarde (`--kop-vlak: url("lijnen.svg")`) zoekt de browser naast de opmaak van de app: daarom staat overal het hele adres.
+  for (const { id, beelden } of stijlen) { const pad = beelden.vandaag.replace(/\/[^/]+$/, ""), blad = (await haal(`${pad}/stijl.css`, false)).body; for (const [, adres] of blad.matchAll(/url\("?([^")]+)"?\)/g)) assert.ok(adres.startsWith(`${pad}/`) || /^(data:|#)/.test(adres), `${id}: ${adres}`); }
   // Een ander adres dan nu: wel geven (tijdens een update hebben servers verschillende versies), niet laten bewaren.
   assert.equal((await haal("/stijlen/rapport/1-anders/stijl.css", false)).headers["cache-control"], "no-store");
   for (const weg of ["/stijlen/bestaatniet/1-x/stijl.css", `${pakket.pad}/stijl.json`, `${pakket.pad}/..%2f..%2fpackage.json`, `${pakket.pad}/geheim.css`]) assert.equal((await haal(weg, false)).statusCode, 404, weg);

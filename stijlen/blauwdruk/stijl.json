@@ -1,0 +1,28 @@
+{
+  "id": "blauwdruk",
+  "naam": "Blauwdruk",
+  "versie": 1,
+  "bouwstenen": 2,
+  "over": {
+    "nl": "Een bouwtekening: witte lijnen op diepblauw. Elke afspraak is een kamer, met de maten eronder.",
+    "en": "A technical drawing: white lines on deep blue. Every appointment is a room, with its dimensions below."
+  },
+  "kleur": {
+    "h": 245,
+    "c": 0.7,
+    "kleur": "#1d4e86",
+    "tweede": "#ff7a59"
+  },
+  "held": {
+    "l": 0.31,
+    "c": 0.08
+  },
+  "boven": true,
+  "hoeken": "recht",
+  "letter": "Barlow",
+  "vormen": {
+    "dag": "plan",
+    "cijfers": "maten",
+    "post": "maten"
+  }
+}

@@ -90,11 +90,15 @@ function opPlank(id: string, taal: string) {
   return { ...kort(van), over: zin(van.stijl.over), ...(van.stijl.nieuw ? { nieuw: zin(van.stijl.nieuw) } : {}), heeft: !!p, beelden: Object.fromEntries(beelden.map((b) => [b, `${pad}/${b}.webp`])), ...(p && u ? { nieuwer: { versie: u.stijl.versie, nieuw: zin(u.stijl.nieuw) } } : {}) };
 }
 
-/** Opmaak mag genest geschreven zijn; oudere toestellen kennen dat niet, dus dat rekenen we hier uit. */
+/**
+ * Opmaak mag genest geschreven zijn; oudere toestellen kennen dat niet, dus dat rekenen we hier uit. Bestanden krijgen hun hele adres: staat er een in een waarde
+ * (`--kop-vlak: url("lijnen.svg")`), dan zoekt een browser hem anders naast de opmaak die de waarde gebruikt, en dat is die van de app.
+ */
 const klaar = new Map<string, Promise<string>>();
+const metAdres = (p: Pakket) => p.bestanden.get("stijl.css")!.toString().replace(/url\(\s*(["']?)([a-z0-9-]+\.[a-z0-9]+)\1\s*\)/gi, `url("${p.pad}/$2")`);
 function opmaak(p: Pakket) {
   let css = klaar.get(p.pad);
-  if (!css) klaar.set(p.pad, (css = metEsbuild(({ transform }) => transform(p.bestanden.get("stijl.css")!.toString(), { loader: "css", minify: true, target: DOELEN, charset: "utf8", logLevel: "silent" })).then((r) => r.code)));
+  if (!css) klaar.set(p.pad, (css = metEsbuild(({ transform }) => transform(metAdres(p), { loader: "css", minify: true, target: DOELEN, charset: "utf8", logLevel: "silent" })).then((r) => r.code)));
   css.catch(() => klaar.delete(p.pad)); return css;
 }
 

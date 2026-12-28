@@ -1,0 +1,23 @@
+{
+  "id": "courant",
+  "naam": "Courant",
+  "versie": 1,
+  "bouwstenen": 2,
+  "over": {
+    "nl": "Een financiële krant: zalmkleurig papier, een sterke kopletter en je dag als koersgrafiek.",
+    "en": "A financial newspaper: salmon paper, a strong headline typeface and your day as a market chart."
+  },
+  "kleur": {
+    "h": 55,
+    "c": 2.6,
+    "kleur": "#0f4c5c",
+    "tweede": "#b3224a"
+  },
+  "hoeken": "recht",
+  "letter": "Libre Franklin",
+  "vormen": {
+    "dag": "koers",
+    "cijfers": "lijntjes",
+    "post": "koers"
+  }
+}

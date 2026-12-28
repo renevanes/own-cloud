@@ -1,0 +1,48 @@
+/* Blauwdruk: witte lijnen op diepblauw ruitjespapier, maten in een smalle schrijfmachineletter en één rood potlood. */
+@font-face { font-family: "Barlow"; font-weight: 400; font-display: swap; src: url("letter-400.woff2") format("woff2"); }
+@font-face { font-family: "Barlow"; font-weight: 500; font-display: swap; src: url("letter-500.woff2") format("woff2"); }
+@font-face { font-family: "Barlow"; font-weight: 600 800; font-display: swap; src: url("letter-600.woff2") format("woff2"); }
+@font-face { font-family: "Martian Mono"; font-weight: 200 600; font-display: swap; src: url("cijfers.woff2") format("woff2"); }
+:root[data-skin=blauwdruk] {
+  --maat: "Martian Mono", ui-monospace, monospace; --potlood: var(--tweede, var(--accent)); --ruit: url("raster.svg") 0 0 / 80px 80px; --fijn: 1px solid color-mix(in srgb, var(--accent) 45%, transparent); --wit: 1px solid color-mix(in srgb, var(--held-inkt) 38%, transparent); --shadow: none;
+  & body {
+    --blad: var(--vol-panel); --kaart: var(--vol-panel); --kaart-rand: var(--fijn); --kaart-schaduw: none; --veld: var(--vol-panel); --veld-rand: 1px solid var(--vol-line);
+    --kop-vlak: var(--ruit) var(--held); --kop-rand: 0; --balk-vlak: var(--ruit) var(--held); --balk-rand: 0;
+  }
+  & :is(h1, h2, h3) { font-weight: 600; letter-spacing: 0; }
+  & .fab { border-radius: 0; background: var(--potlood); color: #24100a; } & #aiZweef { border: 1px solid var(--accent); border-radius: 0; background: var(--vol-panel); }
+  & :is(.file-list > li, .messages li[data-id], .contact-rijen li) { border-radius: 0; }
+
+  /* Een icoon staat tussen vier hoekjes, zoals een detail op een tekening. */
+  & .tegel { --l: linear-gradient(var(--accent) 0 0); border-radius: 0; background: var(--l) 0 0 / 9px 1.5px, var(--l) 0 0 / 1.5px 9px, var(--l) 100% 0 / 9px 1.5px, var(--l) 100% 0 / 1.5px 9px, var(--l) 0 100% / 9px 1.5px, var(--l) 0 100% / 1.5px 9px, var(--l) 100% 100% / 9px 1.5px, var(--l) 100% 100% / 1.5px 9px; background-repeat: no-repeat; color: var(--accent); } & .tegel .v { fill: var(--potlood); fill-opacity: .55; } & .tegel .ic { stroke-width: 1.3; }
+  & .ava { border-radius: 0; background: none; border: 1px solid var(--accent); color: var(--accent); font: 500 14px/1 var(--maat); } & .messages li.unread .ava { background: var(--accent); color: var(--accent-ink); } & .messages li.gekozen .ava.ava { background: var(--accent); color: var(--accent-ink); }
+  & .messages li[data-id] { border-bottom: 1px dashed var(--vol-line); } & .messages li.unread::before { border-radius: 0; background: var(--potlood); } & .messages .date { font: 400 11.5px/1.7 var(--maat); }
+
+  /* Je dag als plattegrond. */
+  & .held { background: var(--ruit) var(--held); } & .held-eerst b { margin: 0 0 6px -2px; font: 300 46px/1 var(--maat); letter-spacing: -.07em; } & .held-eerst span { font-size: 21px; line-height: 1.25; } & .held .held-rest .num { font: 400 12px/1 var(--maat); }
+  & .bs text { font-family: var(--maat); font-size: 10.5px; letter-spacing: -.03em; } & .bs .bs-naam { font-weight: 500; } & .held .bs-muur { fill: none; stroke-width: 1.2; } & .held rect.bs-kamer { fill: color-mix(in srgb, var(--held), #fff 9%); }
+  & .held circle.bs-nu { fill: var(--held-inkt); } & .bs-pijl { fill: var(--held); }
+
+  /* Je cijfers staan op hetzelfde vel, met een maatlijn eronder. */
+  & .cijfers { background: var(--ruit) color-mix(in srgb, var(--held), #000 14%); border-block: var(--wit); --inkt-op: var(--held-inkt); --zacht-op: var(--held-zacht); --op: var(--held); } & .cijfer { padding: 9px 12px 9px 16px; color: var(--held-inkt); } & .cijfer + .cijfer { border-left: var(--wit); } & .cijfer small { color: var(--held-zacht); }
+  & .cijfer > .ic { position: absolute; right: 10px; top: 11px; width: 17px; height: 17px; stroke-width: 1.3; color: var(--held-zacht); } & .cijfer b { font: 300 25px/1.2 var(--maat); letter-spacing: -.06em; } & .cijfer span { font-weight: 600; } & .cijfer .bs text { font-size: 13px; }
+
+  & #postHeld b { font: 300 44px/1 var(--maat); letter-spacing: -.08em; }
+  & .node-map { background: var(--ruit) var(--held); border: 0; border-radius: 0; } & .eu-land { fill: none; stroke: var(--held-zacht); stroke-width: .8; } & .eu-trail { stroke: var(--potlood); stroke-width: 1.3; stroke-dasharray: 9 3 2 3; } & .eu-node circle { fill: var(--held); stroke: #fff; } & .eu-node.leader circle:last-child { fill: var(--potlood); } & .eu-home rect { fill: var(--held-zacht); }
+
+  @media (max-width: 900px) {
+    & .bovenbalk { --text: #fff; --muted: var(--held-zacht); --accent: #fff; color: #fff; } & #schermTitel:not(.lang) { font-size: 26px; font-weight: 600; }
+    & .dag-kop { --text: #fff; --muted: var(--held-zacht); --accent: #fff; align-items: center; background: var(--ruit) var(--held); color: var(--held-zacht); } & .dag-kop .btn { min-height: 36px; margin-block: 0; background: none; } & #dagTitel { margin: 0; font: 400 12.5px/1.4 var(--maat); letter-spacing: -.03em; }
+    & .dag-kop:has(+ #dagHeld[hidden]) { margin: 0 -14px 12px; padding: 4px 18px 10px; } & #tab-vandaag { padding-top: 0; } & #dagHeld { padding: 6px 0 8px; }
+    & #postHeld { flex-wrap: wrap; gap: 6px 14px; padding: 6px 18px 6px; } & #postHeld .bs { width: 100%; max-width: none; }
+    & #tab-meer { padding-top: 0; } & #meerThuis > form { max-width: none; margin: 0 -14px 14px; padding: 2px 14px 14px; background: var(--ruit) var(--held); } & #meerZoek { border: 0; }
+    & .cal-head { --text: #fff; --muted: var(--held-zacht); --accent: #fff; position: relative; padding-bottom: 10px; background: var(--held); color: #fff; isolation: isolate; } & .cal-head::before { content: ""; position: absolute; z-index: -1; inset: -60px -40px 0; background: var(--ruit) var(--held); } & .cal-head h2 { font-size: 19px; } & .cal-head .ghost { background: none; color: #fff; } & #newEvent { background: var(--potlood); color: #24100a; }
+    /* De balk is het titelblok onder aan de tekening. */
+    & #app > .topbar { --text: #fff; --muted: var(--held-zacht); --accent: #fff; padding: 0 0 env(safe-area-inset-bottom); border-top: 1px solid color-mix(in srgb, var(--held-inkt) 45%, transparent); color: #fff; } & .tabs button { min-height: 58px; border-radius: 0; } & .tabs button + button { border-left: var(--wit); } & .tabs button.active { box-shadow: inset 0 3px var(--potlood); } & .tabs button.active .ic { background: none; } & .tabs .active .v { fill: var(--potlood); }
+  }
+  @media (min-width: 901px) {
+    & #app { background: var(--ruit) var(--held); } & #app > .topbar { --text: #fff; --muted: var(--held-zacht); --accent: #fff; --bg: var(--held); --sunk: rgb(255 255 255 / .1); --panel: transparent; color: #fff; } & .topbar .merk rect { fill: rgb(255 255 255 / .16); } & .health-banner { box-shadow: none; }
+    & .tabs button { border-radius: 0; } & .tabs button.active { background: rgb(255 255 255 / .1); box-shadow: inset 3px 0 var(--potlood); } & .tabs .active .v { fill: var(--potlood); } & .tab:not(#x) { border-radius: 0; }
+    & #dagHeld { margin-bottom: 0; border-radius: 0; } & .cijfer { padding: 14px 18px; } & .cijfer > .ic { display: none; } & #postHeld { flex-wrap: wrap; padding: 12px 16px 6px; } & #postHeld .bs { width: 100%; max-width: none; }
+  }
+}

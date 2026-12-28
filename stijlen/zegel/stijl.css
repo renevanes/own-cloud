@@ -1,0 +1,42 @@
+/* Zegel: ivoor papier en brons, fijn gegraveerde lijnen, cijfers in een drukletter met dunne schreven, en een zegel om elke letter. */
+@font-face { font-family: "Albert Sans"; font-weight: 400 800; font-display: swap; src: url("letter.woff2") format("woff2"); }
+@font-face { font-family: "Bodoni Moda"; font-weight: 400 600; font-display: swap; src: url("kop.woff2") format("woff2"); }
+:root[data-skin=zegel] {
+  --druk: "Bodoni Moda", Didot, serif; --goud: var(--tweede, var(--accent)); --golf: url("golven.svg") 0 0 / 96px 48px; --brons: light-dark(color-mix(in srgb, var(--goud), #000 45%), color-mix(in srgb, var(--goud), #fff 20%)); --fijn: 1px solid color-mix(in srgb, var(--brons) 45%, var(--vol-panel));
+  & body {
+    --blad: color-mix(in srgb, var(--vol-bg) 50%, var(--vol-panel)); --vel: var(--blad); --kaart: var(--vol-panel); --kaart-rand: var(--fijn); --kaart-schaduw: inset 0 0 0 3px var(--vol-panel), inset 0 0 0 4px color-mix(in srgb, var(--brons) 28%, var(--vol-panel)); --veld: var(--vol-panel); --veld-rand: 1px solid var(--vol-line);
+    --kop-vlak: var(--golf) var(--held); --kop-rand: 0; --balk-vlak: var(--vol-panel); --balk-rand: var(--fijn);
+  }
+  & :is(h1, h2) { font-family: var(--druk); font-weight: 500; letter-spacing: -.01em; } & h3 { font-weight: 650; letter-spacing: 0; }
+  & .fab { border-radius: 50%; background: var(--goud); color: #2a1f05; } & :is(#aiZweef, .icoonknop) { border-radius: 50%; } & #aiZweef { border: var(--fijn); background: var(--vol-panel); }
+
+  /* Een icoon staat op een zegel met een gekartelde rand. */
+  & .menu-apps .tegel, & .winkel-app .tegel, & .meer-row .tegel, & .app-kop .tegel { border: 0; border-radius: 0; background: var(--held); color: var(--held-inkt); mask: url("zegel.svg") 50% / 100% 100% no-repeat; } & .tegel .v { fill: var(--goud); fill-opacity: .75; } & .menu-apps .tegel { width: 56px; height: 56px; } & .menu-apps .tegel .ic { width: 25px; height: 25px; stroke-width: 1.4; }
+  & .ava { border-radius: 0; background: color-mix(in srgb, var(--brons) 20%, var(--vol-panel)); color: var(--text); font: 600 18px/1 var(--druk); mask: url("zegel.svg") 50% / 100% 100% no-repeat; } & .messages li.unread .ava { background: var(--held); color: var(--held-inkt); } & .messages li.gekozen .ava.ava { background: var(--accent); color: var(--accent-ink); }
+  & #mailSearch { background: var(--blad); } & .messages li.unread::before { display: none; } & .messages li.unread .date { color: var(--brons); } & .messages li[data-id] { border-bottom: 1px solid var(--vol-line); border-radius: 0; }
+
+  /* Je dag is een lint van gegraveerde lijnen. */
+  & .held { background: linear-gradient(transparent, var(--held) 46px, color-mix(in srgb, var(--held), #000 18%)), var(--golf) var(--held); } & .held-eerst b { margin: 0 0 5px -2px; font: 400 62px/.95 var(--druk); letter-spacing: -.035em; } & .held-eerst span { font-size: 19px; font-weight: 600; }
+  & .held .bs-lint { stroke: color-mix(in srgb, var(--goud) 35%, var(--held-inkt)); stroke-opacity: .7; } & .held .bs-lint.bs-geweest { stroke-opacity: .3; } & .held .bs-lint.bs-eerst { stroke: var(--goud); stroke-opacity: 1; } & .held path.bs-nu { stroke: #fff; stroke-width: 1.4; } & .held circle.bs-nu { fill: #fff; }
+
+  /* Je cijfers: een rozet met zoveel blaadjes als het getal. */
+  & .cijfers { border-bottom: var(--fijn); background: var(--vol-panel); } & .cijfer { justify-items: center; padding: 10px 8px 9px; text-align: center; } & .cijfer .rozet { order: -1; grid-area: auto; width: 86px; margin: 0 0 4px; } & .cijfer > .ic { display: none; } & .cijfer b { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+  & .cijfer span { font-size: 15px; font-weight: 600; line-height: 1.25; } & .rozet .bs-lint { stroke: var(--brons); stroke-width: .75; stroke-opacity: .9; } & .rozet .bs-hart { fill: none; } & .rozet .bs-getal { font: 500 38px/1 var(--druk); } & .cijfer:nth-child(2) .bs-lint { stroke: var(--goud); }
+
+  & #postHeld b { font: 400 58px/1 var(--druk); letter-spacing: -.04em; }
+  & .node-map { background: var(--golf) var(--held); border: 0; } & .eu-land { fill: var(--tek-land); fill-opacity: .7; stroke: var(--tek-lijn); } & .eu-trail { stroke: var(--goud); stroke-width: 1.3; stroke-dasharray: none; } & .eu-node circle { fill: var(--held-inkt); stroke: var(--held); } & .eu-node.leader circle:last-child { fill: var(--goud); } & .eu-home rect { fill: var(--held-zacht); }
+
+  @media (max-width: 900px) {
+    & .bovenbalk { --text: #fff; --muted: var(--held-zacht); --accent: #fff; color: #fff; } & #schermTitel:not(.lang) { font-size: 29px; font-weight: 500; }
+    & .dag-kop { --text: #fff; --muted: var(--held-zacht); --accent: #fff; align-items: center; background: var(--golf) var(--held); color: var(--held-zacht); } & .dag-kop .btn { min-height: 36px; margin-block: 0; background: none; } & #dagTitel { margin: 0; font: 500 15px/1.3 var(--font); letter-spacing: 0; }
+    & .dag-kop:has(+ #dagHeld[hidden]) { margin: 0 -14px 12px; padding: 4px 18px 10px; } & #tab-vandaag { padding-top: 0; } & #dagHeld { padding: 6px 0 4px; } & #dagHeld .held-beeld { margin-top: -12px; }
+    & #postHeld { flex-wrap: wrap; gap: 0 14px; padding: 4px 0 4px; } & #postHeld .held-tekst { padding-inline: 18px; } & #postHeld .bs { width: 100%; max-width: none; }
+    & #tab-meer { padding-top: 0; } & #meerThuis > form { max-width: none; margin: 0 -14px 14px; padding: 2px 14px 14px; background: var(--golf) var(--held); } & #meerZoek { border: 0; }
+    & .cal-head { --text: #fff; --muted: var(--held-zacht); --accent: #fff; position: relative; padding-bottom: 10px; background: var(--held); color: #fff; isolation: isolate; } & .cal-head::before { content: ""; position: absolute; z-index: -1; inset: -60px -40px 0; background: var(--golf) var(--held); } & .cal-head h2 { font-size: 21px; } & .cal-head .ghost { background: none; color: #fff; } & #newEvent { background: var(--goud); color: #2a1f05; }
+    & .tabs button.active .ic { background: none; } & .tabs button.active { color: var(--accent); font-weight: 700; } & .tabs .active .v { fill: var(--goud); } & #app > .topbar { box-shadow: 0 -3px 0 var(--vol-panel), 0 -4px 0 color-mix(in srgb, var(--brons) 45%, var(--vol-panel)); }
+  }
+  @media (min-width: 901px) {
+    & #app { background: var(--golf) var(--held); } & #app > .topbar { --text: #fff; --muted: var(--held-zacht); --accent: #fff; --bg: var(--held); --sunk: rgb(255 255 255 / .1); --accent-soft: rgb(255 255 255 / .14); --panel: transparent; color: #fff; } & .topbar .merk rect { fill: rgb(255 255 255 / .16); } & .health-banner { box-shadow: none; } & .tabs .active .v { fill: var(--goud); }
+    & .cijfers { border: var(--fijn); border-radius: var(--hoek-vak, 16px); } & .cijfer { grid-template-columns: 1fr; padding: 14px; } & .cijfer .rozet { width: 118px; } & #postHeld { flex-wrap: wrap; gap: 0 14px; padding: 10px 0 4px; } & #postHeld .held-tekst { padding-inline: 16px; } & #postHeld .bs { width: 100%; max-width: none; }
+  }
+}

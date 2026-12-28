@@ -20,13 +20,24 @@
 .bs-dek { fill: var(--op); }
 .bs-stop1, .bs-stop2 { stop-color: var(--zacht-op); stop-opacity: .5; } .bs-stop2 { stop-opacity: .04; }
 .bs-stop3, .bs-stop4 { stop-color: var(--spring); } .bs-stop4 { stop-opacity: .25; }
-path.bs-geweest { stroke: var(--zacht-op); stroke-width: 2; stroke-opacity: .55; } path.bs-komt { stroke: var(--inkt-op); stroke-width: 2.2; }
+path.bs-geweest { stroke: var(--zacht-op); stroke-width: 2; stroke-opacity: .55; } path.bs-komt { stroke: var(--inkt-op, var(--text)); stroke-width: 2.2; }
 path.bs-nu { stroke: var(--inkt-op); stroke-width: 2.5; stroke-linecap: round; } circle.bs-nu { fill: var(--inkt-op); } .bs-nu-in { fill: var(--op); }
 rect.bs-eerst { fill: var(--spring, var(--tweede, var(--accent))); } rect.bs-later { fill: var(--zacht-op, var(--accent)); } rect.bs-geweest { fill: var(--zacht-op); opacity: .4; } rect.bs-leeg { fill: var(--zacht-op, var(--line)); opacity: .4; }
 .bs-gravure { stroke: var(--line); stroke-width: .7; } .bs-streep { stroke: var(--text); stroke-width: 2; stroke-linecap: round; }
 .bs-rand { fill: var(--line); } :is(.bs-plaat, .bs-hart) { fill: var(--panel); } .bs-baan { stroke: var(--sunk); stroke-width: 17; }
 .bs-boog { stroke-width: 13; stroke-linecap: round; } .bs-ring { stroke-width: 7; stroke-linecap: round; } .bs-straal { stroke-width: 4; stroke-linecap: round; }
 path:is(.bs-boog, .bs-ring, .bs-straal) { stroke-opacity: 1; } path:is(.bs-boog, .bs-ring, .bs-straal).bs-eerst { stroke: var(--tweede, var(--accent)); } path:is(.bs-boog, .bs-ring, .bs-straal).bs-later { stroke: var(--text); } path.bs-boog.bs-geweest { stroke: var(--trail); } path:is(.bs-ring, .bs-straal).bs-leeg { stroke: var(--line); }
+
+/* De zakelijke tekeningen (shared/bouwstenen-zakelijk.js): koers, halten, plan en maten, guilloche en rozetten, ramen. */
+.bs :is(.bs-spoor, .bs-lint, .bs-maat, .bs-tik, .bs-muur, .bs-kamer, .bs-omtrek, .bs-arceer, .bs-eind, .bs-raster, .bs-sprong, .bs-snede, .bs-nu-lijn) { stroke: var(--inkt-op, var(--text)); }
+.bs-raster { stroke-dasharray: 1 4; stroke-opacity: .45; } .bs-vlak { fill: var(--spring, var(--tweede, var(--accent))); fill-opacity: .12; } .bs path.bs-sprong { stroke: var(--spring, var(--accent)); stroke-width: 3.5; } .bs-nu-lijn { stroke-dasharray: 2 3; stroke-opacity: .6; }
+.bs-stip { fill: var(--inkt-op, var(--text)); } .bs-stip.bs-eerst { fill: var(--spring, var(--tweede, var(--accent))); } .bs-stip.bs-geweest { fill: var(--zacht-op); }
+.bs path.bs-spoor { stroke: var(--spring, var(--accent)); stroke-width: 6; stroke-opacity: 1; stroke-linejoin: round; stroke-linecap: round; } .bs path.bs-spoor.bs-geweest { stroke: var(--trail, var(--line)); } .bs path.bs-eind { stroke: var(--spring, var(--accent)); stroke-width: 6; stroke-linecap: round; }
+.bs-halte { fill: var(--op, var(--panel)); stroke: var(--inkt-op, var(--text)); stroke-width: 2.6; } .bs-halte.bs-eerst { fill: var(--inkt-op, var(--text)); } .bs-halte.bs-geweest { stroke: var(--zacht-op); } .bs-zone { fill: var(--sunk); } .bs-tussen { fill: var(--op, var(--panel)); }
+.bs-muur { stroke-width: 1.1; } .bs-kamer { stroke-width: 1.4; } rect.bs-kamer { fill: var(--op); opacity: 1; } rect.bs-kamer.bs-eerst { stroke: var(--spring); stroke-width: 2; } rect.bs-kamer.bs-geweest { stroke-opacity: .5; } .bs-arceer { stroke-width: .8; stroke-opacity: .55; } .bs path.bs-arceer.bs-eerst { stroke: var(--spring); stroke-width: 1.4; stroke-opacity: 1; }
+.bs-maat { stroke-width: .8; stroke-opacity: .6; } .bs-tik { stroke-width: 1.3; } .bs-snede { stroke-width: 1.2; stroke-dasharray: 9 3 2 3; } .bs-pijl { fill: var(--op); } .bs-omtrek { stroke-width: 1.2; } rect.bs-omtrek { fill: none; } .bs rect.bs-omtrek.bs-eerst { fill: var(--spring, var(--tweede, var(--accent))); fill-opacity: .25; stroke: var(--spring, var(--tweede, var(--accent))); stroke-width: 1.8; }
+.bs-lint { stroke-width: .7; stroke-opacity: .85; } .bs .bs-lint.bs-geweest { stroke-opacity: .35; } .bs .bs-lint.bs-eerst { stroke: var(--spring, var(--tweede, var(--accent))); stroke-width: 1.1; stroke-opacity: 1; } .bs .bs-getal { fill: var(--inkt-op, var(--text)); font-size: 30px; font-weight: 600; }
+.bs .bs-gevel { fill: var(--gevel, color-mix(in srgb, var(--op, var(--panel)), var(--inkt-op, var(--text)) 14%)); opacity: 1; } .bs .bs-raam { fill: var(--inkt-op, var(--accent)); fill-opacity: .75; opacity: 1; } .bs .bs-raam.bs-eerst { fill: var(--spring, var(--tweede, var(--accent))); fill-opacity: 1; } .bs .bs-raam.bs-geweest { fill-opacity: .3; } .bs .bs-raam.bs-leeg { fill-opacity: .12; }
 
 .cijfers { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); }
 .cijfer { position: relative; display: grid; grid-template-columns: minmax(0, 1fr); align-content: start; min-width: 0; color: var(--text); text-decoration: none; }
