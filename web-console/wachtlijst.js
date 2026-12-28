@@ -5,13 +5,13 @@ import { beheerKeuze } from "./beheer.js";
 const link = (info) => `<a href="${esc(info.wachtlijst)}" target="_blank" rel="noopener">Zet jezelf op de wachtlijst</a>`;
 /** Boven de pakketten, als niet iedereen kan bestellen. */
 export const wachtlijstRegel = (info) => (info.bestellen !== false ? "" : `<p class="note warn">${info.wie === "wachtlijst"
-  ? `Hier bestel je als je aan de beurt bent. Ben je dat? Kies dan een pakket en log in met het e-mailadres van je inschrijving.${info.wachtlijst ? ` Nog niet? ${link(info)}.` : ""}`
+  ? `Hier bestel je als je aan de beurt bent. Ben je dat? Log dan in met het e-mailadres van je inschrijving.${info.wachtlijst ? ` Nog niet? ${link(info)}.` : ""}`
   : `Je kunt hier nog niet bestellen. We maken eerst alles goed af.${info.wachtlijst ? ` ${link(info)}, dan krijg je bericht.` : ""}`}</p>`);
 
-/** Na het inloggen, voordat iemand alles invult: gewoon door naar bestellen (`verder`, met wie de cloud gaat beheren als je dat al koos), of zien waar je staat. `toon` zet het op het scherm. */
+/** Na het inloggen, voordat iemand alles invult: gewoon door naar bestellen (`verder`, met wat je op de wachtlijst al koos), of zien waar je staat. `toon` zet het op het scherm. */
 export async function eerstWachtlijst(info, bundel, toon, verder) {
   const s = info?.bestellen === false ? await api("/api/dienst/mag").catch(() => null) : null;
-  if (!s || s.mag) return verder(s?.hoe);
+  if (!s || s.mag) return verder(s);
   const { open, stand } = s.wachtlijst, opnieuw = () => eerstWachtlijst(info, bundel, toon, verder), naam = esc(info.name), aan = open && !stand;
   const [kop, tekst] = stand === "wacht" ? ["Je staat op de wachtlijst", `Je krijgt bericht op ${esc(s.email)} als je aan de beurt bent. Daarna ga je hier verder.`]
     : stand === "toegelaten" ? ["Je bent aan de beurt", `Bestellen bij ${naam} gaat bijna open. Je krijgt bericht op ${esc(s.email)}.`]

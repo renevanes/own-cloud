@@ -1,5 +1,7 @@
 /** Terug en vooruit: de pijl bovenin, de terugknop van Android en de link naar je dienst. */
 import { $, api, NATIVE, root } from "./basis.js";
+import { huurt } from "./dashboard.js";
+import { alsKlant } from "./klant.js";
 import { render } from "./scherm.js";
 import { config } from "./stand.js";
 
@@ -38,7 +40,8 @@ export async function updateDienstLink() {
     l.textContent = a.hub ? `${a.company?.name || "Je dienst"} beheren` : a.started ? "Je dienst opzetten" : "Aanbieder worden";
     l.title = l.textContent;
     // Zonder eigen cloud is "Je dienst" het beginscherm; dan alleen bij "Eigen cloud maken" een weg terug.
-    l.hidden = !!config?.alleenDienst && location.hash.slice(1) !== "jij";
+    // Wie zijn cloud bij een aanbieder huurt, heeft niets aan die knop; met een eigen Dienst wel.
+    l.hidden = alsKlant() || (huurt() && !a.hub && !a.started) || !!config?.alleenDienst && location.hash.slice(1) !== "jij";
     rememberDienst(a);
   } catch { l.hidden = true; }
 }

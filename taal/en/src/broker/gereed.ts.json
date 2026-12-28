@@ -13,6 +13,7 @@
  "Stuur vanuit een klantcloud een mail naar Gmail en naar Outlook. Kijk of hij in het gewone postvak staat, en antwoord terug.": "Send an email from a customer cloud to Gmail and to Outlook. Check that it is in the normal inbox, and reply to it.",
  "De Dienst kan zelf mail versturen": "The service can send mail itself",
  "Terugzetten werkt": "Restoring works",
+ "Let op: je geeft nog geen adressen uit. Een klant heeft dan een eigen domeinnaam nodig en moet die zelf instellen": "Note: you don't hand out addresses yet. A customer then needs a domain name of their own and has to set it up themselves",
  "Zet een cloud terug op een andere telefoon, met alleen de herstelsleutel.": "Restore a cloud on another phone, with only the recovery key.",
  "Rustige updates": "Calm updates",
  "Klanten krijgen een versie pas als hij een week goed draait. Kijk of een klantcloud dat echt zo doet.": "Customers only get a version once it has run well for a week. Check that a customer cloud really does this.",

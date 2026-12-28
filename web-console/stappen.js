@@ -6,6 +6,7 @@ import { zoekLijst } from "/shared/zoeklijst.js";
 import { $, api, busy, checkButton, checkItems, DEVICE, esc, eur, fieldInputs, FLAGS, formMsg, root } from "./basis.js";
 import { storeFields, wireStoreFields } from "./beginnen.js";
 import { renderDash } from "./dashboard.js";
+import { alsKlant, renderKlant, toon } from "./klant.js";
 import { vouw, vouwKaders } from "./kort.js";
 import { stepJij, stepRegelen } from "./regelen.js";
 import { boot } from "./scherm.js";
@@ -14,14 +15,18 @@ import { stepDns, stepMail } from "./stap-domein.js";
 import { goHash } from "./terug.js";
 import { pwLink } from "./wachtwoorden.js";
 
+/** "Stap 2 van 4" met de streep eronder. */
+export function stappenbalk(nr, namen) {
+  const pct = Math.round((nr + 1) * 100 / namen.length);
+  return `<div class="stepbar"><p class="steptitle">Stap ${nr + 1} van ${namen.length} · ${esc(namen[nr] ?? "")}</p>
+      <div class="stepline" role="progressbar" aria-label="Hoe ver je bent" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${pct}"><i style="width:${pct}%"></i></div></div>`;
+}
+
 export function wizardShell(current, inner) {
   // Na het starten (domein of mail later regelen): geen stappen, wel een weg terug naar het overzicht.
   if (state?.done) return `<div class="wizard solo"><section class="pane"><p><a class="link" href="#" data-back>Terug naar het overzicht</a></p>${inner}</section></div>`;
-  const idx = MAIN_STEPS.findIndex(([id]) => id === mainOf(current));
-  const pct = Math.round(((idx < 0 ? MAIN_STEPS.length - 1 : idx) + 1) * 100 / MAIN_STEPS.length);
   return `<div class="wizard solo"><section class="pane">
-    <div class="stepbar"><p class="steptitle">Stap ${idx + 1} van ${MAIN_STEPS.length} · ${esc(MAIN_STEPS[idx]?.[1] ?? "")}</p>
-      <div class="stepline" role="progressbar" aria-label="Hoe ver je bent" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${pct}"><i style="width:${pct}%"></i></div></div>
+    ${stappenbalk(MAIN_STEPS.findIndex(([id]) => id === mainOf(current)), MAIN_STEPS.map(([, naam]) => naam))}
     ${inner}
     ${state?.vault && !config?.alleenDienst ? `<nav class="wiz-nav">${prevOf(current) ? `<button type="button" class="link" data-wiz="prev">Vorige stap</button>` : "<span></span>"}<button type="button" class="link quiet" data-wiz="reset">Opnieuw beginnen</button></nav>` : ""}
   </section></div>`;
@@ -82,12 +87,12 @@ export function renderStep(id) {
  * `dienst`: kluis alleen voor een Dienst (daarna naar "Je dienst").
  */
 export async function stepKey(dienst = false, mode = "show") {
-  const k = await api("/api/key");
-  const wrap = (inner) => { root.innerHTML = dienst || state.done ? `<section class="center keypage">${inner}</section>` : wizardShell("sleutel", inner); };
+  const k = await api("/api/key"), klant = alsKlant();
+  const wrap = (inner) => { if (klant) return toon(3, inner); root.innerHTML = dienst || state.done ? `<section class="center keypage">${inner}</section>` : wizardShell("sleutel", inner); };
   if (mode === "check") return keyCheck(dienst, k, wrap);
   wrap(`
-    <h1>Je herstelsleutel</h1>
-    <p class="lead">${dienst ? "Hiermee haal je het beheer van je Dienst terug op een ander toestel. De console bewaart een versleutelde kopie bij de back-ups van je Dienst; alleen deze sleutel opent hem." : "Alles wat je cloud opslaat, wordt hiermee versleuteld. Zonder deze sleutel kan niemand je back-ups lezen — ook jij niet."}</p>
+    <h1>${klant ? "Bewaar je herstelsleutel" : "Je herstelsleutel"}</h1>
+    <p class="lead">${klant ? "Je betaling is binnen en we zetten alles klaar. Intussen bewaar jij je sleutel. Raak je je telefoon kwijt, dan haal je hiermee alles terug. Alleen jij hebt hem: ook wij kunnen hem niet terugvinden." : dienst ? "Hiermee haal je het beheer van je Dienst terug op een ander toestel. De console bewaart een versleutelde kopie bij de back-ups van je Dienst; alleen deze sleutel opent hem." : "Alles wat je cloud opslaat, wordt hiermee versleuteld. Zonder deze sleutel kan niemand je back-ups lezen — ook jij niet."}</p>
     <div class="key">${k.groups.map((g, i) => `<div>${g}<small>groep ${i + 1}</small></div>`).join("")}</div>
     <p class="muted">Controlegetal ${k.check}</p>
     ${state?.keyLock ? `<p><b>Je hebt geen wachtwoordzin, dus dit is ook de reservesleutel van ${DEVICE}.</b> Werkt je vingerafdruk een keer niet, dan ontgrendel je hiermee.</p>` : ""}
@@ -164,6 +169,7 @@ async function afterKey(dienst) {
     if (state.step === "sleutel") { await api("/api/step", { method: "POST", body: { step: "dienst" } }); state.step = "dienst"; }
     return goHash("aanbieder");
   }
+  if (alsKlant()) return location.hash.slice(1) === "klant" ? renderKlant() : goHash("klant");
   if (state.done) return goHash("");
   if (state.step === "sleutel") return go("regelen");
   goHash(state.step);

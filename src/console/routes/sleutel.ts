@@ -31,7 +31,7 @@ function sanitized(c: AdminConfig) {
     domainMode: c.console.domainMode ?? "own",
     desec: c.console.desec ? { email: c.console.desec.email, at: c.console.desec.at } : null,
     quick: c.console.quick ?? null,
-    dienst: c.console.dienst ? { url: c.console.dienst.url ?? null, invite: c.console.dienst.invite ?? null, email: c.console.dienst.email ?? null, loggedIn: !!c.console.dienst.token, orderId: c.console.dienst.orderId ?? null, bundle: c.console.dienst.bundle ?? null, applied: !!c.console.dienst.applied, alleenHulp: heeftHulp(c) } : null,
+    dienst: c.console.dienst ? { url: c.console.dienst.url ?? null, invite: c.console.dienst.invite ?? null, email: c.console.dienst.email ?? null, loggedIn: !!c.console.dienst.token, orderId: c.console.dienst.orderId ?? null, bundle: c.console.dienst.bundle ?? null, mode: c.console.dienst.mode ?? null, applied: !!c.console.dienst.applied, alleenHulp: heeftHulp(c) } : null,
     maxUsers: c.console.maxUsers ?? 0,
     overstap: c.console.overstap ? { naar: c.console.overstap.naar, stap: c.console.overstap.stap } : null,
     alleenDienst: !!c.console.alleenDienst,

@@ -51,13 +51,15 @@ export function registerWachtlijst(app: FastifyInstance, ctx: Ctx, admin: AdminH
     setSetting(ctx.db, "wachtlijst", n); audit(ctx, s, "wachtlijst-instelling", null, n);
     return beeld();
   }));
+  /** Iemand erbij zetten. Met `toelaten` is hij meteen aan de beurt, ook als hij al op de lijst stond; `id` is dan de weg naar het bericht. */
   app.post<{ Body: any }>("/v1/admin/wachtlijst", admin<{ Body: any }>("invites", async (s, req) => {
-    const b = inhoud(req), g = lees(ctx, b, isTaal(b.taal) ? b.taal : "nl");
+    const b = inhoud(req), g = lees(ctx, b, isTaal(b.taal) ? b.taal : "nl"), meteen = b.toelaten === true;
     if (g.fout) throw new UserError(400, g.fout);
     const { rij, nieuw } = schrijfIn(ctx, g, "beheer");
-    if (!nieuw) throw new UserError(409, "Dit adres staat al op de lijst");
-    audit(ctx, s, "wachtlijst-erbij", rij.id);
-    return beeld();
+    if (!nieuw && !meteen) throw new UserError(409, "Dit adres staat al op de lijst");
+    if (nieuw) audit(ctx, s, "wachtlijst-erbij", rij.id);
+    if (meteen && zetStand(ctx, s, [rij.id], "toegelaten").length) { audit(ctx, s, "wachtlijst-toegelaten", rij.id); ctx.track(wachtlijstBij(ctx)); }
+    return { id: rij.id, ...beeld() };
   }));
   /** `ids` voor deze mensen, `eerste` voor de zoveel die het langst wachten. */
   app.post<{ Body: any }>("/v1/admin/wachtlijst/toelaten", admin<{ Body: any }>("invites", async (s, req) => {
@@ -108,7 +110,7 @@ export function registerWachtlijstApp(app: FastifyInstance, ctx: Ctx, needAuth: 
   const limiet = new RateLimit(10, 3600_000);
   const stand = (c: CustomerRow) => {
     const reden = bestelSlot(ctx, c.email);
-    return { mag: !reden, reden, wachtlijst: { open: inschrijvenOpen(ctx), stand: standVan(ctx, c.email) }, hoe: eerderGekozen(ctx, c.email) ?? null };
+    return { mag: !reden, reden, wachtlijst: { open: inschrijvenOpen(ctx), stand: standVan(ctx, c.email) }, hoe: eerderGekozen(ctx, c.email) ?? null, bundel: ctx.db.prepare("SELECT bundel FROM wachtlijst WHERE email = ?").pluck().get(c.email) ?? null };
   };
   app.get("/v1/bestellen", async (req, reply) => { const c = needAuth(req, reply); return c ? stand(c) : undefined; });
   app.post<{ Body: Record<string, unknown> }>("/v1/wachtlijst", async (req, reply) => {

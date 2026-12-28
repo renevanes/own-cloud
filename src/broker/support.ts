@@ -9,8 +9,7 @@ import { type CustomerRow, type OrderRow, getOrder, getCustomer, event, sha256 }
 import { type Ctx, bundleOf } from "./context.js";
 import { mailKlant, trySend } from "./mail.js";
 import { RateLimit } from "./codes.js";
-import { vertaalOm } from "../taal/berichten.js";
-import { taalVan } from "../taal/index.js";
+import { esc, openPagina } from "./openpagina.js";
 import { publicBundle } from "./brand.js";
 import { checkHealth } from "./bewaking.js";
 import { type HealthRow, when } from "./gezondrij.js";
@@ -251,26 +250,22 @@ export function registerCustomerSupport(app: FastifyInstance, ctx: Ctx, httpErro
     return { valid: st.valid, ...(st.valid ? { code: i!.code } : { reason: st.reason }), brand: merkVoor(ctx, i && vanCode(ctx.db, i.code)), ...(b ? { bundle: publicBundle(b) } : {}) };
   });
 
-  // Pagina achter de uitnodigingslink: uitleg, de app downloaden, en een knop die de app met deze aanbieder opent.
+  // Pagina achter de uitnodigingslink: de app erop zetten, en een knop die hem bij deze aanbieder opent.
   app.get<{ Params: { code: string } }>("/uitnodiging/:code", async (req, reply) => {
-    const i = getInvite(ctx, req.params.code);
-    const st = inviteState(i);
-    const brand = merkVoor(ctx, i && vanCode(ctx.db, i.code)), leverancier = "leverancier" in brand ? brand.leverancier : undefined;
-    const e = (v: string) => v.replace(/[&<>"']/g, (ch) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[ch]!);
+    const i = getInvite(ctx, req.params.code), st = inviteState(i), brand = merkVoor(ctx, i && vanCode(ctx.db, i.code)), leverancier = "leverancier" in brand ? brand.leverancier : undefined, mail = brand.contact.email;
     const app = `eigencloud://uitnodiging?dienst=${encodeURIComponent(ctx.cfg.publicUrl)}&code=${encodeURIComponent(i?.code ?? "")}`;
-    const accent = brand.accentColor && /^#[0-9a-f]{6}$/i.test(brand.accentColor) ? brand.accentColor : "#0c6b4e";
-    reply.header("content-type", "text/html; charset=utf-8").header("referrer-policy", "no-referrer");
-    return vertaalOm(taalVan(req), (vast) => `<!doctype html><html lang="nl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Uitnodiging van ${vast(e(brand.name))}</title>
-<style>body{font:17px/1.55 system-ui,sans-serif;margin:0;background:#f3f5f2;color:#1d2b24}main{max-width:520px;margin:8vh auto;padding:0 20px}h1{font-size:30px;line-height:1.15}.btn{display:inline-block;background:${accent};color:#fff;padding:14px 22px;border-radius:12px;text-decoration:none;font-weight:700}.muted{color:#5d6b63}ol{padding-left:22px}code{font-size:20px;letter-spacing:.06em}img{max-height:56px}</style></head>
-<body><main>${brand.logoUrl ? `<img src="${e(brand.logoUrl)}" alt="">` : ""}
-${st.valid ? `<h1>Je bent uitgenodigd door ${vast(e(brand.name))}</h1>
-<p>Met Eigen Cloud heb je je eigen mail, agenda en foto's, op servers in Europa en versleuteld met jouw sleutel. ${vast(e(leverancier ?? brand.name))} regelt de techniek.</p>${leverancier ? `<p>${vast(e(brand.name))} helpt je op weg en beantwoordt je vragen. Je abonnement sluit je bij ${vast(e(leverancier))}.</p>` : ""}
-<ol><li>Installeer de app Eigen Cloud: <a href="https://github.com/renevanes/own-cloud/releases/latest/download/Eigen-Cloud.apk">downloaden voor Android</a>.</li>
-<li>Kom terug naar deze pagina en tik op de knop:</li></ol>
-<p><a class="btn" href="${e(app)}">Openen in de app</a></p>
-<p class="muted">Lukt dat niet? Kies in de app <i>Nieuwe Eigen Cloud opzetten</i> en vul bij het kiezen van een aanbieder deze code in: <code>${e(i!.code)}</code></p>`
-: `<h1>Deze uitnodiging werkt niet meer</h1><p>${e(st.reason ?? "")}. Vraag ${vast(e(brand.name))} om een nieuwe uitnodiging${brand.contact.email ? `: <a href="mailto:${e(brand.contact.email)}">${e(brand.contact.email)}</a>` : ""}.</p>`}
-</main></body></html>`, { html: true });
+    return openPagina(ctx, req, reply, 200, "Uitnodiging", (vast) => {
+      const naam = vast(brand.name), post = mail ? ` <a href="mailto:${esc(mail)}">${vast(mail)}</a>` : "";
+      if (!st.valid) return `<h1>Deze uitnodiging werkt niet meer</h1><p>${esc(st.reason ?? "")}. Vraag ${naam} om een nieuwe uitnodiging${post && `:${post}`}.</p>`;
+      return `<h1>Je bent uitgenodigd door ${naam}</h1>
+<p>Je krijgt je eigen mail, agenda en foto's, op servers in Europa. ${vast(leverancier ?? brand.name)} regelt de techniek.</p>${leverancier ? `<p>${naam} helpt je op weg en beantwoordt je vragen. Je abonnement sluit je bij ${vast(leverancier)}.</p>` : ""}
+<ol class="weg"><li><b>Zet de app op je Android-telefoon</b><a class="knop" href="https://github.com/renevanes/own-cloud/releases/latest/download/Eigen-Cloud.apk">App downloaden</a>
+<small>Vraagt je telefoon of je deze bron vertrouwt? Dat is normaal bij een app van buiten de Play Store. Tik op Instellingen, zet de schakelaar aan en ga terug.</small></li>
+<li><b>Kom terug en open de app</b><a class="knop" href="${esc(app)}">Openen in de app</a>
+<small>Vraagt de app om een code? Vul dan in: <code>${vast(i!.code)}</code></small></li>
+<li><b>Volg de app</b><small>Je logt in met je e-mailadres, kiest je adres en je pakket, en betaalt met iDEAL. Daarna start je cloud vanzelf.</small></li></ol>
+<p><small>Je telefoon heb je alleen nodig om te beginnen. Daarna werkt je cloud ook op je computer of iPhone, in de browser. Heb je geen Android-telefoon, vraag dan ${naam} om hulp${post && `:${post}`}.</small></p>`;
+    }, undefined, brand);
   });
 
   // ── Hulpvragen ──

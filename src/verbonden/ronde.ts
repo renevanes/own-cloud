@@ -86,7 +86,10 @@ function begin(m: Mens, nu: number) {
 
 export function verbondenRonde(nu = Date.now()) {
   if (!runtime.isLeader() || dicht()) return;
-  for (const m of db.prepare("SELECT * FROM verbonden_mensen ORDER BY id").all() as Mens[]) { if (bezig.size >= TEGELIJK) break; if (!bezig.has(m.id)) begin(m, nu); }
+  for (const m of db.prepare("SELECT * FROM verbonden_mensen ORDER BY id").all() as Mens[]) {
+    // Uitzetten werkt meteen, ook als er met deze cloud nog iets loopt of als er al genoeg tegelijk loopt.
+    if (bezig.size >= TEGELIJK || bezig.has(m.id)) pauzeer(m, magMet(m)); else begin(m, nu);
+  }
 }
 /** Meteen bijwerken en wachten tot het klaar is (de knop op het scherm, en de tests). */
 export async function werkMensBij(id: string) {

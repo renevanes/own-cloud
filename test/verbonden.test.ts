@@ -9,7 +9,7 @@ import { tweedeCloud, type Cloud } from "./helpers/tweede-cloud.js";
 const tmp = fs.mkdtempSync(path.join(os.tmpdir(), "verbonden-"));
 Object.assign(process.env, { DATA_DIR: tmp, MAIL_DOMAINS: "rene.test", MAIL_FROM: "rene@rene.test", SESSION_SECRET: "geheim-van-rene" });
 const { buildApp } = await import("../src/server.js"), { setPassword, createToken } = await import("../src/auth.js"), { db } = await import("../src/db.js"), { lokaalVoorTests } = await import("../src/veiligophalen.js");
-const { werkMensBij, verbondenRonde } = await import("../src/verbonden/ronde.js"), { onderteken, klopt, zorgSleutel, openbareSleutel } = await import("../src/verbonden/sleutel.js"), { purgeTaken } = await import("../src/taken/store.js");
+const { werkMensBij, verbondenRonde } = await import("../src/verbonden/ronde.js"), { onderteken, klopt, zorgSleutel, openbareSleutel } = await import("../src/verbonden/sleutel.js"), { purgeTaken } = await import("../src/taken/store.js"), { zetBeleid } = await import("../src/beleid/index.js");
 let app: Awaited<ReturnType<typeof buildApp>>, token = "", adres = "", anna: Cloud, ikBijAnna = "", annaBijMij = "";
 const doe = async (method: string, url: string, body?: unknown, code = 200, t = token) => { const r = await fetch(adres + url, { method, headers: { authorization: `Bearer ${t}`, ...(body === undefined ? {} : { "content-type": "application/json" }) }, body: body === undefined ? undefined : JSON.stringify(body) }), s = await r.text(); assert.equal(r.status, code, `${method} ${url}: ${s}`); return s && JSON.parse(s); };
 const bij = async () => { for (const id of db.prepare("SELECT id FROM verbonden_mensen").pluck().all() as string[]) await werkMensBij(id); };
@@ -143,6 +143,12 @@ test("de beheerder zet het uit: meteen dicht, de kopie verdwijnt, en weer aan ko
   verbondenRonde(); assert.ok(!titels(await doe("GET", zoek())).includes("Feest")); assert.deepEqual((await doe("GET", "/api/sharing/people")).filter((p: { cloud?: string }) => p.cloud), []); await doe("POST", "/api/verbonden/link", undefined, 403);
   await anna.bij(); assert.equal((await anna.doe("GET", "/api/verbonden")).mensen[0].fout, "Daar staat delen met andere clouds uit");
   await doe("PUT", "/api/beleid", { id: "delen-clouds", stand: "vrij" }); await samen(); assert.ok(titels(await doe("GET", zoek())).includes("Feest")); assert.equal((await anna.doe("GET", "/api/verbonden")).mensen[0].fout, null);
+});
+
+test("uitzetten werkt ook meteen als er net iets met die cloud loopt", async () => {
+  const ziet = () => db.prepare("SELECT COUNT(*) FROM resource_shares WHERE owner_id = (SELECT schaduw FROM verbonden_mensen WHERE id = ?) AND status = 'accepted'").pluck().get(annaBijMij) as number;
+  assert.ok(ziet()); const loopt = werkMensBij(annaBijMij); zetBeleid("cloud", { "delen-clouds": { stand: "verplicht", waarde: false } }); verbondenRonde(); assert.equal(ziet(), 0);
+  await loopt; verbondenRonde(); assert.equal(ziet(), 0, "wat er nog liep zet het niet terug"); zetBeleid("cloud", { "delen-clouds": null }); await samen(); assert.ok(ziet());
 });
 
 test("de verbinding verbreken: hier meteen klaar, en de ander ziet dat het gestopt is", async () => {

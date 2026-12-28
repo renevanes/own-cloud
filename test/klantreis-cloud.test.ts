@@ -31,14 +31,15 @@ test("een draaiende cloud verandert mee met het abonnement", { timeout: 600_000 
   let id = "";
 
   await t.test("bestellen, betalen en starten", async () => {
-    await c.ok("POST", "/api/setup/create", { domain: "vanes.test", domainMode: "own", mailbox: "rene", appPassword: WACHTWOORD, alertEmail: KLANT, passphrase: ZIN });
-    const { groups } = await c.ok("GET", "/api/key");
-    await c.ok("POST", "/api/key/confirm", { g3: groups[2], g7: groups[6] });
-    await c.ok("POST", "/api/dienst/select", { url: A.PUBLIC });
+    // Dezelfde volgorde als op het scherm (web-console/klant.js): inloggen, adres, pakket, betalen, en dan pas de herstelsleutel.
+    await c.ok("POST", "/api/setup/klant", { url: A.PUBLIC, passphrase: ZIN });
     await c.ok("POST", "/api/dienst/login", { email: KLANT });
     await c.ok("POST", "/api/dienst/verify", { code: await w.code(A, KLANT) });
+    await c.ok("POST", "/api/setup/cloud", { domain: "vanes.test", domainMode: "own", mailbox: "rene", appPassword: WACHTWOORD, bij: "aanbieder" });
     id = (await c.ok("POST", "/api/dienst/order", { bundle: "compleet", mode: "own", acceptTerms: true })).orderId;
     await m.rondAf(id);
+    const { groups } = await c.ok("GET", "/api/key");
+    await c.ok("POST", "/api/key/confirm", { g3: groups[2], g7: groups[6] });
     await w.until("alles staat klaar", async () => (await c.ok("GET", "/api/dienst/status")).status === "ready");
     await c.ok("POST", "/api/dienst/apply");
     await c.ok("POST", "/api/launch");

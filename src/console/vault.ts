@@ -32,7 +32,7 @@ export interface ConsoleState {
   desec?: { email: string; password: string; at: number };
   /** Eigen Cloud Dienst (centrale betaalde dienst). */
   /** url = de gekozen aanbieder (zijn Eigen Cloud Dienst); invite = uitnodigingscode van die aanbieder. */
-  dienst?: { url?: string; invite?: string; email?: string; token?: string; orderId?: string; bundle?: string; applied?: boolean; transferCode?: string; hulp?: string;
+  dienst?: { url?: string; invite?: string; email?: string; token?: string; orderId?: string; bundle?: string; mode?: string; applied?: boolean; transferCode?: string; hulp?: string;
     /** Een ander pakket gekozen: de draaiende cloud moet nog servers bijbouwen of weghalen (bundel.ts). */
     serversAanpassen?: boolean;
     /** Welke toegang de cloud heeft; na opschorten geeft de Dienst een nieuwe. */
@@ -42,6 +42,8 @@ export interface ConsoleState {
   /** Aantal gebruikers in de cloud volgens het abonnement (0 = onbeperkt). */
   maxUsers?: number;
   preset?: string;
+  /** Sinds wanneer er gestart wordt; weg zodra de eerste server er is of het mislukte. */
+  startPoging?: number;
   firstLaunch?: { at: number; nodeId: string; provider: string; region: string; clusterUrl?: string; apiUrl?: string };
   appPasswordHash?: string;
   /** Wachtwoorden die de console maakte en bewaart (zie wachtwoorden.ts), later op te vragen. */

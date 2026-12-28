@@ -115,14 +115,15 @@ export function uitnodiging(ctx: Ctx) {
 
 /** Het bericht dat iemand is toegelaten, in zijn eigen taal. Voor de mail van de Dienst, en om zelf te versturen. */
 export function bericht(ctx: Ctx, r: Rij) {
-  const b = getBrand(ctx), link = uitnodiging(ctx);
-  if (r.hoe === "beheerd") return {
-    onderwerp: (vast: (s: string) => string) => `Je bent aan de beurt bij ${vast(b.name)}`,
-    tekst: (vast: (s: string) => string) => `Hallo ${vast(r.naam)},\n\nJe stond op de wachtlijst van ${vast(b.name)}. Je bent aan de beurt: je kunt nu je eigen cloud bestellen. Wij beheren hem daarna voor je.\n\n1. Open deze pagina op je telefoon en zet de app erop:\n${vast(link)}\n\n2. Schrijf je herstelsleutel op als de app erom vraagt. Alleen jij hebt hem. Ben je hem kwijt, dan kunnen ook wij je gegevens niet terughalen.\n\n3. Kies je pakket en log in met dit e-mailadres:\n${vast(r.email)}\n\n4. Betaal en start je cloud. Daarna houden wij hem in de gaten en helpen we je als er iets is.\n\nKies je liever niet, dan hoef je niets te doen. Je betaalt pas als je zelf bestelt.\n\nGroet,\n${vast(b.name)}`,
-  };
+  const b = getBrand(ctx), link = uitnodiging(ctx), zelfIngeschreven = r.via !== "beheer";
   return {
-    onderwerp: (vast: (s: string) => string) => `Je bent aan de beurt bij ${vast(b.name)}`,
-    tekst: (vast: (s: string) => string) => `Hallo ${vast(r.naam)},\n\nJe stond op de wachtlijst van ${vast(b.name)}. Je bent aan de beurt: je kunt nu je eigen cloud bestellen.\n\n1. Open deze pagina op je telefoon en zet de app erop:\n${vast(link)}\n\n2. Kies je pakket en log in met dit e-mailadres:\n${vast(r.email)}\n\n3. Betaal, en je cloud wordt klaargezet.\n\nKies je liever niet, dan hoef je niets te doen. Je betaalt pas als je zelf bestelt.\n\nGroet,\n${vast(b.name)}`,
+    onderwerp: (vast: (s: string) => string) => zelfIngeschreven ? `Je bent aan de beurt bij ${vast(b.name)}` : `Je uitnodiging voor een eigen cloud bij ${vast(b.name)}`,
+    tekst: (vast: (s: string) => string) => {
+      const naam = vast(b.name);
+      const begin = zelfIngeschreven ? `Je stond op de wachtlijst van ${naam} en je bent aan de beurt. Je kunt nu je eigen cloud bestellen.` : `${naam} nodigt je uit voor een eigen cloud: je eigen mail, agenda en foto's, op servers in Europa.`;
+      const daarna = r.hoe === "beheerd" ? "Daarna start je cloud vanzelf. Wij houden hem in de gaten en helpen je als er iets is." : "Daarna start je cloud vanzelf.";
+      return `Hallo ${vast(r.naam)},\n\n${begin}\n\n1. Open deze pagina op je Android-telefoon. Daar staat hoe je de app erop zet:\n${vast(link)}\n\n2. Log in de app in met dit e-mailadres:\n${vast(r.email)}\n\n3. Kies je adres en je pakket, en betaal met iDEAL.\n\n4. Schrijf je herstelsleutel op als de app erom vraagt. Alleen jij hebt hem. Ben je hem kwijt, dan kunnen ook wij je gegevens niet terughalen.\n\n${daarna}\n\nKies je liever niet, dan hoef je niets te doen. Je betaalt pas als je zelf bestelt.\n\nGroet,\n${naam}`;
+    },
   };
 }
 export function berichtTekst(ctx: Ctx, r: Rij) {

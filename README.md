@@ -54,9 +54,11 @@ Techniek: Node.js 26 + TypeScript, Fastify, SQLite (één bestand, makkelijk te 
    - **Starten** — één klik. Binnen ±10 minuten draait je cloud op drie servers.
 4. Open je cloud, ga naar **Instellingen → Importeren** en sleep je Takeout-bestanden erin.
 
-**Waar draait je cloud?** In stap 3 kies je hoe: *Wij regelen alles* (de Eigen Cloud Dienst: geen accounts en geen sleutels, met een gratis adres of je eigen domein, betalen met iDEAL), of *één sleutel bij Scaleway*: je maakt zelf een account, kopieert één API-sleutel, en de console zet opslag, servers en mail klaar. Wie aanbieders wil combineren kiest *Zelf per onderdeel*. In elke stap kun je terug, of opnieuw beginnen (desgewenst ruimt de console dan ook op wat al bij de aanbieder is aangemaakt).
+**Liever niet zelf?** Kies op het eerste scherm *Een cloud die voor je geregeld wordt*. Je logt in met je e-mailadres, kiest je adres en je pakket, betaalt met iDEAL en bewaart je herstelsleutel. Je cloud start dan vanzelf.
 
-**Geen domein of accounts?** Kies in de eerste stap *Gratis adres*: de console maakt dan zelf een gratis account bij [deSEC](https://desec.io) (open source, non-profit) met een naam als `vanes.dedyn.io` — je typt alleen een plaatje over en klikt op de link in je mail. Wil je niets zelf afsluiten, kies dan in de stap *Waar je cloud draait* een abonnement bij de **Eigen Cloud Dienst**: die regelt je domein, DNS, servers, opslag en mail-relay in één bedrag per maand, betaald met iDEAL. Je herstelsleutel blijft ook dan alleen bij jou. Zie [BROKER.md](BROKER.md) voor wie de dienst aanbiedt.
+**Waar draait je cloud?** Regel je het zelf, dan begin je met *één sleutel bij Scaleway*: je maakt een account, kopieert één API-sleutel, en de console zet opslag, servers en mail klaar. Wie aanbieders wil combineren kiest *Zelf per onderdeel*. In elke stap kun je terug, of opnieuw beginnen (desgewenst ruimt de console dan ook op wat al bij de aanbieder is aangemaakt).
+
+**Geen domein of accounts?** Kies in de eerste stap *Gratis adres*: de console maakt dan zelf een gratis account bij [deSEC](https://desec.io) (open source, non-profit) met een naam als `vanes.dedyn.io` — je typt alleen een plaatje over en klikt op de link in je mail. Wil je niets zelf afsluiten, kies dan een abonnement bij de **Eigen Cloud Dienst**: die regelt je domein, DNS, servers, opslag en mail-relay in één bedrag per maand, betaald met iDEAL. Je herstelsleutel blijft ook dan alleen bij jou. Zie [BROKER.md](BROKER.md) voor wie de dienst aanbiedt.
 
 **Zelf iets bouwen op Eigen Cloud?** Apps, sleutels en seintjes staan in [BOUWEN.md](BOUWEN.md) (ook in het Engels).
 

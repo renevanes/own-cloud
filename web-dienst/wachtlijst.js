@@ -1,5 +1,5 @@
 /** De wachtlijst: wie klant wil worden, wie je toelaat, en het bericht dat daarbij hoort. */
-import { $, busy, confirmDlg, day, esc, formDlg, formObj, me, root, toast } from "./basis.js";
+import { $, busy, confirmDlg, day, esc, formDlg, me, root, toast } from "./basis.js";
 import { icoon } from "./iconen.js";
 import { counts, renderNav, rerender } from "./navigatie.js";
 import { api } from "./sessie.js";
@@ -25,20 +25,27 @@ export async function wachtlijst(id) {
     : r.wie === "wachtlijst" ? "Wie je toelaat, kan meteen bestellen en betalen. De rest wacht nog."
     : "Bestellen is nog dicht. Je kunt mensen al toelaten; ze kunnen bestellen zodra je het opent voor de wachtlijst.";
   root.innerHTML = `<h1>Wachtlijst</h1><p class="lead">${uitleg}${eigenaar() && r.wie !== "iedereen" ? ` <a class="link" href="#/gereed">Wie mag bestellen</a>` : ""}</p>
+    <div class="actions" style="margin-bottom:14px"><button class="btn primary" id="nodig">Iemand uitnodigen</button></div>
     <nav class="tabs" aria-label="Filter">${tabs.map(([k, l]) => `<a href="#/wachtlijst?stand=${k}"${k === r.stand ? ' aria-current="page"' : ""}>${l} ${n[k]}</a>`).join("")}</nav>
     <ul class="list">${r.rijen.map((x) => `<li><a href="#/wachtlijst/${esc(x.id)}"><span class="title">${esc(x.naam)}</span><span class="sub">${esc(x.email)}<br>${HOE[x.hoe]} · ${day(x.sinds)}${x.bundel ? ` · ${esc(x.bundel)}` : ""}</span><span class="end">${merk(x)}</span></a></li>`).join("")
       || `<li class="empty">${r.stand === "wacht" ? "Er wacht niemand." : "Nog niemand."}</li>`}</ul>
-    ${r.stand === "wacht" && n.wacht ? `<div class="actions"><button class="btn primary" id="eersten">De eersten toelaten</button></div>` : ""}
-    ${eigenaar() ? instelling(r) : ""}
-    <h2>Iemand toevoegen</h2><form class="panel fields" id="erbij"><label>Naam<input name="naam" required maxlength="100"></label><label>E-mailadres<input name="email" type="email" required maxlength="254"></label>
-      <label>Beheer<select name="hoe"><option value="beheerd">${HOE.beheerd}</option><option value="zelf">${HOE.zelf}</option></select></label>
-      <label>Taal<select name="taal"><option value="nl">Nederlands</option><option value="en">Engels</option></select></label><p class="hint">Vraag eerst of dat goed is.</p><div class="row"><button class="btn">Toevoegen</button></div></form>`;
+    ${r.stand === "wacht" && n.wacht ? `<div class="actions"><button class="btn" id="eersten">De eersten toelaten</button></div>` : ""}
+    ${eigenaar() ? instelling(r) : ""}`;
   const e = $("#eersten");
   if (e) e.onclick = async () => {
     const v = await formDlg("Hoeveel mensen laat je toe?", "Wie het langst wacht, is het eerst aan de beurt.", `<label>Aantal<input name="n" type="number" min="1" max="${Math.min(n.wacht, 500)}" value="${Math.min(n.wacht, 5)}" required></label>`, "Toelaten");
     if (v) busy(e, async () => { const u = await api(`${PAD}/toelaten`, { body: { eerste: Number(v.n) } }); toast(u.aantal === 1 ? "1 persoon toegelaten" : `${u.aantal} mensen toegelaten`); rerender(); });
   };
-  $("#erbij").onsubmit = (ev) => { ev.preventDefault(); busy(ev.submitter, async () => { await api(PAD, { body: formObj(ev.target) }); toast("Staat op de lijst"); rerender(); }); };
+  $("#nodig").onclick = async (ev) => {
+    const v = await formDlg("Iemand uitnodigen", "Daarna krijg je het bericht dat je kunt sturen. Vraag eerst of je iemands gegevens mag invullen.", `<label>Naam<input name="naam" required maxlength="100"></label><label>E-mailadres<input name="email" type="email" required maxlength="254"></label>
+      <label>Beheer<select name="hoe"><option value="beheerd">${HOE.beheerd}</option><option value="zelf">${HOE.zelf}</option></select></label>
+      <label>Taal<select name="taal"><option value="nl">Nederlands</option><option value="en">Engels</option></select></label>
+      <label class="check"><input type="checkbox" name="toelaten" checked> Meteen aan de beurt</label>`, "Verder");
+    if (v) busy(ev.target, async () => {
+      const u = await api(PAD, { body: { ...v, toelaten: !!v.toelaten } });
+      if (v.toelaten) location.hash = `#/wachtlijst/${u.id}`; else { toast("Staat op de lijst"); rerender(); }
+    });
+  };
   const f = $("#inst");
   if (f) f.onsubmit = (ev) => {
     ev.preventDefault();

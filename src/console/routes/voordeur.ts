@@ -2,7 +2,7 @@
 import { findAdminConfig } from "../../cluster/admin.js";
 import type { StoreConfig } from "../../cluster/stores.js";
 import * as extras from "../extras.js";
-import { bewaarLogin, cloudConfig, dienstConfig, type CloudInput } from "../nieuwekluis.js";
+import { bewaarLogin, cloudConfig, dienstConfig, klantConfig, type CloudInput } from "../nieuwekluis.js";
 import type { AdminConfig } from "../vault.js";
 import type { Aanbod, Antwoord, Routes, Verzoek } from "./basis.js";
 import { brandCached } from "./dienst.js";
@@ -88,6 +88,13 @@ export function voordeurRoutes(s: Routes, v: Voordeur) {
   nieuw<{ Body: CloudInput & Slot }>("/api/setup/create", "Er is al een kluis. Ontgrendel hem.", (b) => { const c = cloudConfig(b); bewaarLogin(c, b); return c; });
   // Aanbieder worden zonder eigen cloud: een kluis alleen voor de Dienst (herstelsleutel zoals bij een cloud).
   nieuw("/api/setup/aanbieder", "Er is al een kluis. Ontgrendel hem.", () => dienstConfig());
+
+  // Een cloud nemen bij een aanbieder: eerst alleen de kluis en bij wie; inloggen, je adres en je pakket komen daarna (web-console/klant.js).
+  nieuw<{ Body: Slot & { url?: string; invite?: string } }>("/api/setup/klant", "Er is al een kluis. Ontgrendel hem.", async (b) => {
+    const c = klantConfig();
+    await extras.dienstSelect(c, b.url ?? "", b.invite || undefined);
+    return c;
+  });
 
   const BEZET = "Er is al een kluis op dit apparaat";
   nieuw<{ Body: Slot & { masterKey?: string; store: StoreConfig } }>("/api/setup/recover", BEZET, async (b) => {

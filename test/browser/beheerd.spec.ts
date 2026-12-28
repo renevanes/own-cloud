@@ -4,6 +4,7 @@ import { getOrder, orderState, setSetting, sha256 } from "../../src/broker/db.js
 import { PUNTEN } from "../../src/broker/gereed.js";
 import { meet, volgLaden } from "../helpers/kaders.js";
 import { klantConsole, mollie, ZIN } from "../helpers/klantreis.js";
+import { alleenDeze, klantscherm } from "../helpers/klantscherm.js";
 import { twoDiensten } from "../helpers/two-diensten.js";
 // Een cloud die de aanbieder beheert, op een smalle telefoon: de klant kiest het, bestelt en betaalt in de app; de aanbieder volgt het in zijn beheer.
 // Wat er achter de schermen gebeurt staat in test/beheerd.test.ts.
@@ -14,8 +15,7 @@ for (const [taal, locale] of [["nl", "nl-NL"], ["en", "en-GB"]] as const) test.d
   test.use({ locale });
   test(`een cloud die de aanbieder beheert (${taal})`, async ({ page, browser }) => {
     test.setTimeout(120_000);
-    Object.assign(process.env, Object.fromEntries(["EIGEN_DESEC_URL", "EIGEN_DIENST_URL", "EIGEN_AANBIEDERS_URL", "EIGEN_GITHUB_API", "EIGEN_DOH_URLS"].map((k) => [k, "http://127.0.0.1:9"])));
-    const nl = taal === "nl", w = await twoDiensten(), { A } = w, { ctx } = A.broker, { db } = ctx, c = await klantConsole(), fout: string[] = [], echt = PUNTEN.map((p) => p.feiten);
+    const nl = taal === "nl", w = await twoDiensten(), { A } = w, { ctx } = A.broker, { db } = ctx, c = await klantConsole(), sluit = await alleenDeze(A), fout: string[] = [], echt = PUNTEN.map((p) => p.feiten);
     const kijk = async (p: Page, naam: string) => {
       if (process.env.KIJK) await p.screenshot({ path: `${process.env.KIJK}/${taal}-beheerd-${naam}.png`, fullPage: true });
       for (const x of await p.evaluate(meet) as string[]) fout.push(`${naam}: ${x}`);
@@ -42,16 +42,10 @@ for (const [taal, locale] of [["nl", "nl-NL"], ["en", "en-GB"]] as const) test.d
       const url = `http://127.0.0.1:${(c.app.server.address() as { port: number }).port}`;
       await page.addInitScript(volgLaden); await page.addInitScript(() => { window.open = () => null; });
       const doe = (pad: string, data: object = {}) => page.evaluate(async ([pad, data]) => { const r = await fetch(pad as string, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(data) }); if (!r.ok) throw new Error(await r.text()); }, [pad, data] as const);
-      await page.goto(url);
-      await doe("/api/setup/create", { domain: "vanes.test", domainMode: "own", mailbox: "rene", appPassword: "mijn-cloud-wachtwoord", alertEmail: ADRES, passphrase: ZIN });
-      await doe("/api/key/later"); await doe("/api/dienst/select", { url: A.PUBLIC });
-      await page.goto("about:blank"); await page.goto(`${url}/#regelen`); await page.locator("[data-bundle=compleet]").click();
-      await page.locator("[data-inlog=adres] button").click(); await page.locator("[name=code]").fill(await w.code(A, ADRES)); await page.locator("[data-inlog=code] button.primary").click();
-      await expect(page.locator("[name=beheerd]")).toBeChecked(); await page.locator("[name=dmode][value=own]").check(); await kijk(page, "bestellen");
-      await page.locator("[name=terms]").check(); await page.locator(".next button.primary").click(); await expect(page.locator("#betaal")).toBeVisible();
-      const id = (await (await page.request.get(`${url}/api/config`)).json()).dienst.orderId as string;
+      const k = klantscherm(page, url, w); await k.begin(); await k.inloggen(ADRES); await k.eigenDomein("vanes.test");
+      await expect(page.locator("[name=beheerd]")).toBeChecked(); await kijk(page, "bestellen"); const id = await k.bestel();
       await naar("clouds"); await openen(`a[href="#/klant/${id}"]`); await expect(beheer.locator("#root")).toContainText(nl ? "Heeft besteld, nog niet betaald" : "Ordered, not paid yet");
-      await mollie(w).rondAf(id); await expect(page.locator("#nx")).toBeVisible();
+      await mollie(w).rondAf(id); await expect(page.locator("#kNext")).toBeVisible();
       // Doen alsof de cloud draait en zich meldt.
       db.prepare("INSERT INTO health (order_id, healthy, problems, nodes, version, reported_at) VALUES (?, 1, '[]', '[]', '1.240', ?)").run(id, Date.now());
       await naar("clouds?toon=beheerd"); await expect(beheer.locator("nav.tabs [aria-current]")).toHaveText(nl ? "Wij beheren (1)" : /\(1\)/); await expect(beheer.locator(`a[href="#/klant/${id}"]`)).toHaveCount(1); await kijk(beheer, "clouds");
@@ -65,7 +59,7 @@ for (const [taal, locale] of [["nl", "nl-NL"], ["en", "en-GB"]] as const) test.d
       expect(w.up.calls.some((x) => x.path.endsWith("/srv-1/action") && x.body.action === "reboot")).toBe(true);
 
       // De klant ziet bij Abonnement wat het inhoudt, en kan het zelf gaan doen.
-      await page.goto("about:blank"); await page.goto(url); await doe("/api/lock");
+      await page.goto("about:blank"); await page.goto(`${url}/#wachtwoorden`); await doe("/api/lock");
       const kluis = new Vault(process.env.EIGEN_VAULT!); kluis.unlock(ZIN); Object.assign(kluis.config!.console, { done: true, step: "klaar" }); kluis.save();
       await doe("/api/unlock", { passphrase: ZIN }); await page.goto("about:blank"); await page.goto(url);
       const abo = page.locator("#abo"); await abo.locator("details.fold summary").first().click();
@@ -76,6 +70,6 @@ for (const [taal, locale] of [["nl", "nl-NL"], ["en", "en-GB"]] as const) test.d
       await naar(`klant/${id}`); await openen("#beheerWissel"); await beheer.locator("#beheerWissel").click(); await beheer.locator("#confirmYes").click();
       await expect.poll(() => orderState(getOrder(db, id)!).beheerd).toBe(true);
       expect([...new Set(fout)]).toEqual([]);
-    } finally { PUNTEN.forEach((p, i) => { p.feiten = echt[i]; }); await c.stop(); await w.close(); }
+    } finally { PUNTEN.forEach((p, i) => { p.feiten = echt[i]; }); sluit(); await c.stop(); await w.close(); }
   });
 });

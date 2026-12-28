@@ -220,8 +220,15 @@ test("de wachtlijst van begin tot eind", { timeout: 120_000 }, async (t) => {
     const dirk = rij("dirk@klant.test"); assert.equal(dirk.hoe, "beheerd");
     await adm(beheer, "POST", "wachtlijst/toelaten", { ids: [dirk.id] });
     const b = (await adm(beheer, "GET", `wachtlijst/${dirk.id}`)).json.bericht;
-    assert.match(b.tekst, /Wij beheren hem daarna voor je/); assert.match(b.tekst, /Alleen jij hebt hem/); assert.match(b.tekst, /\/uitnodiging\//);
+    assert.match(b.tekst, /nodigt je uit voor een eigen cloud/); assert.match(b.tekst, /Wij houden hem in de gaten/); assert.match(b.tekst, /Alleen jij hebt hem/); assert.match(b.tekst, /\/uitnodiging\//);
     assert.equal((await adm(beheer, "POST", "wachtlijst", { naam: "Dirk", email: "dirk@klant.test" })).status, 409);
+    // In één stap: erbij en meteen aan de beurt. Wie al wachtte, schuift door.
+    const eva = await adm(beheer, "POST", "wachtlijst", { naam: "Eva", email: "eva@klant.test", hoe: "beheerd", taal: "en", toelaten: true });
+    assert.equal(eva.status, 200); assert.equal(rij("eva@klant.test").stand, "toegelaten"); assert.equal(eva.json.id, rij("eva@klant.test").id);
+    const en = (await adm(beheer, "GET", `wachtlijst/${eva.json.id}`)).json.bericht;
+    assert.match(en.onderwerp, /^Your invitation/); assert.match(en.tekst, /invites you[^]*Sign in to the app with this email address[^]*Your cloud then starts by itself/); assert.doesNotMatch(en.tekst, /\b(je|jouw|hem)\b/);
+    assert.equal((await adm(beheer, "POST", "wachtlijst", { naam: "Fred", email: "fred@klant.test" })).status, 200); assert.equal(rij("fred@klant.test").stand, "wacht");
+    assert.equal((await adm(beheer, "POST", "wachtlijst", { naam: "Fred", email: "fred@klant.test", toelaten: true })).json.id, rij("fred@klant.test").id); assert.equal(rij("fred@klant.test").stand, "toegelaten");
     for (const [q, wie] of [["dïrk", ["Dirk"]], ["DIRK@klant", ["Dirk"]], ["%", []]] as const) assert.deepEqual((await adm(beheer, "GET", `wachtlijst?stand=toegelaten&q=${encodeURIComponent(q)}`)).json.rijen.map((r: any) => r.naam), wie, q);
     assert.equal((await adm(beheer, "DELETE", `wachtlijst/${id}`)).status, 200);
     assert.equal((await adm(beheer, "DELETE", `wachtlijst/${id}`)).status, 404);
