@@ -112,6 +112,14 @@ test("een bestand dat stuk of weg is, wordt opnieuw neergezet; is er nergens een
   await zetNeer(een, [verloren]); fs.rmSync(svc.dataDir, { recursive: true, force: true });
 });
 
+test("kwam een bestand bij een test niet goed terug, dan bekijkt je cloud het meteen zelf en zet het zo nodig opnieuw neer", async () => {
+  const { kijkNa } = await import("../src/cluster/backupheel.js"); await zetNeer(een, paden.slice(0, 4)); const [goed, stuk, nergens] = paden;
+  await een.put(`blobs/${stuk}`, Buffer.from("rommel")); await een.delete(`blobs/${nergens}`);
+  const f = path.join(svc.dataDir, stuk); fs.mkdirSync(path.dirname(f), { recursive: true }); fs.writeFileSync(f, inhoud.get(stuk)!); fs.rmSync(path.join(svc.dataDir, nergens), { force: true });
+  assert.deepEqual(await kijkNa(svc, een, [{ p: goed, uit: "stil" }, { p: stuk, uit: "stuk" }, { p: nergens, uit: "weg" }, { p: "mail/raw/weggegooid.eml", uit: "weg" }]), { goed: 2, hersteld: 1, mis: 1, stil: 0 });
+  assert.equal((await kijkNa(svc, een, [{ p: stuk, uit: "stuk" }])).goed, 1, "nu staat het er goed"); await zetNeer(een, [nergens]);
+});
+
 test("elke dag de lichte tests, en na iets wat misging eerder; een nieuwe opslagplaats wacht nergens op", () => {
   const nu = Date.now(); assert.equal(volgende(svc, "compleet"), 0); zet("proef.compleet", nu - UUR, { een: "goed", twee: "goed" });
   assert.equal(volgende(svc, "compleet"), nu - UUR + DAG); svc.stores = [een, twee, drie]; assert.equal(volgende(svc, "compleet"), 0);

@@ -101,7 +101,7 @@ export function maakDoelvenster({ api, esc, haal, kijkMee }) {
     const { bezig: b, waarom, prijs, plek, grens, grenzen } = oefen;
     if (b) {
       const nu = STAPPEN.findIndex(([f]) => f.includes(b.fase));
-      return `<p>Begonnen ${esc(moment(b.begin))}, in ${esc(b.plek)}. Je cloud komt terug uit ${esc(b.bron)}.</p><ul class="feature-list" data-stappen>${STAPPEN.map(([, t], i) => `<li><span class="grow">${t}${i === nu && DEEL[b.stap] ? `<small>${DEEL[b.stap]}${b.van ? `: ${nf(b.gedaan ?? 0)} van ${nf(b.van)}` : ""}</small>` : ""}</span>${i < nu ? `<span class="sv-merk goed">Klaar</span>` : i === nu ? `<span class="sv-merk">Bezig</span>` : ""}</li>`).join("")}</ul>`;
+      return `<p>Begonnen ${esc(moment(b.begin))}, in ${esc(b.plek)}. Je cloud komt terug uit ${esc(b.bron)}.${prijs ? ` Dit kost hooguit ${geld(prijs)}.` : ""}</p><ul class="feature-list" data-stappen>${STAPPEN.map(([, t], i) => `<li><span class="grow">${t}${i === nu && DEEL[b.stap] ? `<small>${DEEL[b.stap]}${b.van ? `: ${nf(b.gedaan ?? 0)} van ${nf(b.van)}` : ""}</small>` : ""}</span>${i < nu ? `<span class="sv-merk goed">Klaar</span>` : i === nu ? `<span class="sv-merk">Bezig</span>` : ""}</li>`).join("")}</ul>`;
     }
     const kost = waarom === "grens" ? `Een oefening kost nu ongeveer ${geld(prijs)}. Dat is meer dan je grens.` : waarom ? WAAROM[waarom] : `Een oefening kost nu ongeveer ${geld(prijs)}, in ${esc(plek)}.`;
     return `<p>${kost}</p><label>Hooguit per keer<select name="grens">${grenzen.map((n) => `<option value="${n}" ${n === grens ? "selected" : ""}>${geld(n)}</option>`).join("")}</select></label>`;

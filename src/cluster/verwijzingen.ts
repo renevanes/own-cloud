@@ -52,5 +52,11 @@ export async function verwijzingen(db: Database.Database, tussendoor?: () => Pro
   return uit;
 }
 
+/** Wat de database van dit ene bestand weet; null = er verwijst niets meer naar. */
+export function verwijzing(db: Database.Database, p: string): Verwijzing | null {
+  for (const plek of plekkenIn(db)) { const r = db.prepare(`SELECT ${kolommen(plek)} FROM ${plek.tabel} WHERE ${plek.kolom} = ? LIMIT 1`).get(p) as Verwijzing | undefined; if (r) return r; }
+  return null;
+}
+
 /** De hash die de inhoud moet hebben, als we hem kennen. */
 export const verwachteHash = (r: Verwijzing) => r.hash ?? (r.thumbnail ? null : /([0-9a-f]{64})(?:\.[a-z0-9]+)?$/.exec(r.p)?.[1] ?? null);

@@ -22,7 +22,7 @@ import { lastSeqTerm } from "../changelog.js";
 import { keysFor, writeClusterConfig, type ClusterConfig } from "../config.js";
 import { maakStil } from "../herstelproef.js";
 import { sluitNetwerk } from "../netdicht.js";
-import { verifyRestoredBlobs } from "../recovery.js";
+import { misZin, verifyRestoredBlobs } from "../recovery.js";
 import type { ClusterService } from "../service.js";
 import { makeStore, type ObjectStore } from "../stores.js";
 import { telInhoud } from "../testuitslag.js";
@@ -34,7 +34,7 @@ const slaap = (ms: number) => new Promise<void>((r) => setTimeout(r, ms));
 const tot = async (kan: () => boolean, ms = 500) => { while (!kan()) await slaap(ms); };
 /** Deze server doet verder niets, dus veel bestanden tegelijk. */
 const TEGELIJK = 24;
-/** In de database van de oefening: het getal waarmee de eerste doortelt, en hoeveel bestanden hij zelf niet had (die staan in het archief). */
+/** In de database van de oefening: het getal waarmee de eerste doortelt, en hoeveel bestanden hij zelf niet had (in het archief, of niet goed teruggekomen). */
 const TEL = "oefening_tel", MIST = "oefening_mist";
 
 /** Zet steeds in de tijdelijke map hoe ver deze server is. */
@@ -87,9 +87,11 @@ async function haalTerug(cfg: ClusterConfig, cfgFile: string, dataDir: string, m
     melder.zet({ stap: "bestanden", seq: r.seq, lastTs: r.lastTs, gedaan, van: alles.size });
     const b = await verifyRestoredBlobs(db, store, Buffer.from(blobKey, "hex"), dataDir, TEGELIJK, async () => { melder.zet({ gedaan: Math.min(gedaan++, alles.size) }); });
     const { failures, ...blobs } = b;
-    melder.duurde({ bestanden: Date.now() - begin }); mist = b.archief;
+    melder.duurde({ bestanden: Date.now() - begin }); mist = b.archief + b.missing + b.damaged;
     melder.zet({ blobs, inhoud: telInhoud(db) });
-    if (b.missing || b.damaged) { console.error(failures.join("\n")); throw new Error(`${b.missing} bestanden ontbreken en ${b.damaged} zijn beschadigd`); }
+    if (failures.length) console.error(failures.join("\n"));
+    // Een paar bestanden houden de rest van de oefening niet tegen: de uitslag wordt dan wel "mislukt", maar je weet ook of alles opent en de reserve het overneemt.
+    if (b.missing + b.damaged > Math.max(20, b.total / 100)) throw new Error(misZin(b));
   } finally { db.close(); }
   const term = maakLos(file);
   if (mist) { const w = new Database(file); try { w.prepare("INSERT INTO settings (key, value) VALUES (?, ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value").run(MIST, String(mist)); } finally { w.close(); } }

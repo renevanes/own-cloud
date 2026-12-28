@@ -1,10 +1,12 @@
 {
  "de oefening duurde langer dan {0} uur": "the exercise took longer than {0} hours",
+ "De oefening zonder je servers mislukte: {0}. De rest lukte wel: alles opende, en de reserve nam het over": "The exercise without your servers failed: {0}. The rest did work: everything opened, and the standby took over",
  "De oefening zonder je servers is gelukt: alles kwam terug uit {0}, en de reserve nam het na {1} seconden over": "The exercise without your servers passed: everything was restored from {0}, and the standby took over after {1} seconds",
  "het bestellen van een server werd onderbroken": "ordering a server was interrupted",
  "De aanbieder in {0} is losgekoppeld terwijl er een oefening liep. Kijk daar of er nog een tijdelijke server staat, want dan kost hij geld": "The provider in {0} was disconnected while an exercise was running. Check there whether a temporary server is still running, because then it costs money",
  "de laatste wijzigingen ontbraken in deze back-up": "the latest changes were missing from this backup",
  "de opslagplaats is intussen losgekoppeld": "the storage location was disconnected in the meantime",
+ "De tijdelijke servers van de oefening zijn weg. De versleutelde bestanden ervan blijven in {0} staan, want daar mag je cloud niets wissen": "The temporary servers of the exercise are gone. Their encrypted files stay in {0}, because your cloud isn't allowed to delete anything there",
  "De oefening is gestopt. De tijdelijke servers gaan weg": "The exercise was stopped. The temporary servers are being removed",
  "de reserve miste {0} bevestigde wijzigingen": "the standby was missing {0} confirmed changes",
  "de tijdelijke server kwam niet op gang": "the temporary server did not get going",

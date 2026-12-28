@@ -13,7 +13,7 @@ import { request } from "../verkeer.js";
 import { restoreFromStore } from "./backup.js";
 import { removeReplicationTriggers } from "./changelog.js";
 import { deriveKey, openJson, sealJson } from "./crypto.js";
-import { verifyRestoredBlobs } from "./recovery.js";
+import { misZin, verifyRestoredBlobs } from "./recovery.js";
 import { sluitNetwerk } from "./netdicht.js";
 import { telInhoud, type Inhoud } from "./testuitslag.js";
 import { fetchUrl, makeStore, type StoreConfig } from "./stores.js";
@@ -25,7 +25,7 @@ export interface ProefUitkomst {
   fout?: string;
   /** Tijd van de laatste wijziging die in de back-up zat. */
   lastTs?: number | null;
-  bestanden?: { total: number; missing: number; damaged: number; bytes?: number; /** Welke, hooguit twintig. */ mis?: string[] };
+  bestanden?: { total: number; missing: number; damaged: number; stil?: number; bytes?: number; /** Welke, hooguit twintig. */ mis?: string[] };
   /** Tot en met deze wijziging is alles terug; gelijk aan de stand van je echte cloud als er niets ontbreekt. */
   seq?: number;
   /** Zoveel is er per onderdeel terug, geteld zoals het scherm Opslag dat doet. */
@@ -70,11 +70,11 @@ export async function herstelproef(o: ProefOpdracht, dataDir: string): Promise<P
     const db = new Database(file, { readonly: true });
     try {
       const b = await verifyRestoredBlobs(db, store, Buffer.from(o.blobKey, "hex"), dataDir, TEGELIJK);
-      uit.bestanden = { total: b.total, missing: b.missing, damaged: b.damaged, bytes: b.bytes, mis: b.failures };
+      uit.bestanden = { total: b.total, missing: b.missing, damaged: b.damaged, ...(b.stil ? { stil: b.stil } : {}), bytes: b.bytes, mis: b.failures };
       uit.inhoud = telInhoud(db);
     } finally { db.close(); }
     uit.duur!.bestanden = Date.now() - begin;
-    if (uit.bestanden.missing || uit.bestanden.damaged) throw new Error(`${uit.bestanden.missing} bestanden ontbreken en ${uit.bestanden.damaged} zijn beschadigd`);
+    if (uit.bestanden.missing || uit.bestanden.damaged) throw new Error(misZin(uit.bestanden));
 
     stap = "starten";
     maakStil(file);

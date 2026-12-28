@@ -1,6 +1,12 @@
 {
+ "op 1 bestand gaf de opslag geen antwoord": "the storage gave no answer for 1 file",
+ "Geen antwoord": "No answer",
+ "op {0} bestanden gaf de opslag geen antwoord": "the storage gave no answer for {0} files",
  "Ongeldig bestandspad": "Invalid file path",
+ "{0} bestanden ontbreken": "{0} files are missing",
+ "1 bestand is beschadigd": "1 file is damaged",
  "Ontbreekt: {0}": "Missing: {0}",
- "Inhoud of grootte klopt niet": "Contents or size do not match",
- "Beschadigd: {0}": "Damaged: {0}"
+ "{0} bestanden zijn beschadigd": "{0} files are damaged",
+ "1 bestand ontbreekt": "1 file is missing",
+ "Inhoud of grootte klopt niet": "Contents or size do not match"
 }

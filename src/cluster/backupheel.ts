@@ -17,11 +17,12 @@ import { pakUit } from "../ingepakt.js";
 import { tegelijk, type Ronde } from "./backupcontrole.js";
 import { perPlek, ritme, type DoelRij } from "./backupdoelen.js";
 import { GeenAntwoord, haalEnVergelijk, raarPad } from "./bestandproef.js";
+import type { Gemist } from "./recovery.js";
 import type { ClusterService } from "./service.js";
 import { isReferenced, zetBlob } from "./service/bestanden.js";
 import { InArchief, kenmerk, type ObjectStore } from "./stores.js";
 import { heeftInhoud } from "./testuitslag.js";
-import { verwachteHash, verwijzingen, type Verwijzing } from "./verwijzingen.js";
+import { verwachteHash, verwijzing, verwijzingen, type Verwijzing } from "./verwijzingen.js";
 
 export const VAKKEN = 360;
 const DAG = 864e5, TEGELIJK = 6;
@@ -112,6 +113,20 @@ async function een(svc: ClusterService, s: ObjectStore, r: Verwijzing, rij: Doel
   // Intussen weggegooid, of nog onderweg: dan is er niets mis.
   if (!isReferenced(svc, r.p) || (uit === "weg" && svc.db!.prepare("SELECT 1 FROM blob_queue WHERE rel = ?").get(r.p))) return "goed";
   if ((rij.hersteld ?? 0) < HERSTEL && await herstel(svc, s, r).catch(() => false)) { rij.hersteld = (rij.hersteld ?? 0) + 1; return "goed"; }
+  return uit;
+}
+
+/** Wat er bleek toen je cloud een mislukt bestand zelf nog eens ophaalde: gewoon goed, opnieuw neergezet, nog steeds mis, of geen antwoord. */
+export interface Nagekeken { goed: number; hersteld: number; mis: number; stil: number }
+/** Kwam een bestand bij een test niet goed terug, dan kijkt je cloud meteen zelf naar dat bestand en zet het zo nodig opnieuw neer. */
+export async function kijkNa(svc: ClusterService, s: ObjectStore, gemist: Gemist[]): Promise<Nagekeken> {
+  const uit: Nagekeken = { goed: 0, hersteld: 0, mis: 0, stil: 0 };
+  for (const { p } of gemist) {
+    if (raarPad(p)) { uit.mis++; continue; }
+    const r = verwijzing(svc.db!, p); if (!r) { uit.goed++; continue; } // intussen weggegooid
+    const rij: DoelRij = { store: s.name, kenmerk: "", ok: false, stand: "stil", durationMs: 0, totaal: 0, mist: 0, stuk: 0, bytes: 0 }, u = await een(svc, s, r, rij, async () => {});
+    if (u === "goed") uit[rij.hersteld ? "hersteld" : "goed"]++; else uit[u === "stil" ? "stil" : "mis"]++;
+  }
   return uit;
 }
 

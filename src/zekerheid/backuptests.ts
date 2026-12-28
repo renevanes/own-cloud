@@ -7,6 +7,7 @@ import type { FastifyInstance } from "fastify";
 import { integer, object } from "../apiContract.js";
 import { requireOwner } from "../auth.js";
 import type { Toen } from "../cluster/backupdoelen.js";
+import type { Nagekeken } from "../cluster/backupheel.js";
 import { testStand, type PlekProef } from "../cluster/backuptest.js";
 import { BUITEN } from "../cluster/buitentest.js";
 import { clusterService } from "../cluster/routes.js";
@@ -29,7 +30,7 @@ export interface PlekUitslag {
   naam: string; land: string | null; weg?: boolean; ok: boolean; /** Er kwam niets terug, en er was ook niets. */ leeg: boolean; reden: Reden | null; melding: string | null;
   /** Tijd van de laatste wijziging in deze back-up. */
   tot: number | null;
-  duur: number | null; totaal: number | null; goed: number | null; mist: number | null; stuk: number | null; archief: number; bytes: number | null; inhoud: Inhoud | null;
+  duur: number | null; totaal: number | null; goed: number | null; mist: number | null; stuk: number | null; /** Daar gaf de opslag geen antwoord op. */ stil?: number; /** Wat je cloud zelf vond toen hij die bestanden daarna nog eens ophaalde. */ nagekeken?: Nagekeken; archief: number; bytes: number | null; inhoud: Inhoud | null; /** Van een oefening of proef: waarom die bestanden niet goed waren, zonder namen. */ fouten?: string[];
 }
 /** Van een oefening zonder je servers: waar, hoe lang elk deel duurde en hoe lang er niets kon worden opgeslagen toen de eerste server uitviel (ms), en wat het ongeveer kostte. */
 export interface OefenUitslag { plek: string | null; server: number | null; terug: number | null; reserve: number | null; stil: number | null; kosten: number | null }
@@ -65,7 +66,7 @@ export function leesUitslag(rij: Rij, plek: PlekNaam): Uitslag {
         : /^hersteld tot seq/.test(detail) || r.stap === "achter" ? "achter" : OEFEN.includes(r.stap) ? r.stap : "anders";
       return {
         ...plek(String(r.store ?? "")), ok: !!r.ok, leeg: plekLeeg(r), reden, melding: reden && ["anders", "server", "reserve", "overname"].includes(reden) ? detail.slice(0, 300) || null : null,
-        tot: getal(r.lastTs), duur: getal(r.durationMs), totaal: getal(b?.total), goed: getal(b?.checked), mist: getal(b?.missing), stuk: getal(b?.damaged), archief: getal(b?.archief) ?? 0, bytes: getal(b?.bytes),
+        tot: getal(r.lastTs), duur: getal(r.durationMs), totaal: getal(b?.total), goed: getal(b?.checked), mist: getal(b?.missing), stuk: b?.stil ? b.damaged - b.stil : getal(b?.damaged), ...(b?.stil ? { stil: b.stil } : {}), ...(r.nagekeken ? { nagekeken: r.nagekeken } : {}), ...(b?.mis?.some((m: any) => m.fout) ? { fouten: [...new Set(b.mis.map((m: any) => m.fout).filter(Boolean))].slice(0, 5) as string[] } : {}), archief: getal(b?.archief) ?? 0, bytes: getal(b?.bytes),
         inhoud: inhoudVan(r),
       };
     }),
