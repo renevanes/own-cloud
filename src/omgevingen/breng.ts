@@ -3,7 +3,8 @@
  *
  * Een foto, notitie, album of iets dat bovenaan in Bestanden staat krijgt alleen een andere plek in `omgeving_plek`, en een mailgesprek ook
  * (gesprek.ts). Een afspraak, taak of contact gaat naar een agenda, lijst of adresboek van die omgeving; een bestand uit een map komt bovenaan
- * te staan, of in een map die je kiest. Van alles onthouden we wat het was: terugzetten kan zolang iemand dat bij Regels koos (bewaren.ts).
+ * te staan, of in een map die je kiest. Een heel postvak of een hele agenda gaat in één keer (geheel.ts), en alle mail zonder zoekwoord dus ook.
+ * Van alles onthouden we wat het was: terugzetten kan zolang iemand dat bij Regels koos (bewaren.ts).
  *
  * Alles gaat in stukken, zodat de cloud intussen gewoon antwoordt; elk stuk staat er meteen helemaal of helemaal niet.
  */
@@ -26,8 +27,10 @@ import { zetTeam } from "../taken/team.js";
 import { reserveSpace } from "../work.js";
 import { thuisIn } from "./binnen.js";
 import { DINGEN } from "./dingen.js";
+import { apart, brengApart, brengHeel, gesprekkenVan, HEEL, heelDicht, heelNaam, heelTerug, houd, isHeel, ruimApart, vakkenIn, type Heel } from "./geheel.js";
 import { gesprek, losDicht, plekGesprek, zetGesprek } from "./gesprek.js";
 import { omgevingen, plekVan, zetPlek, type DingSoort, type Omgeving } from "./index.js";
+import { legPlek, naarPlek, plekNu, plekTerug, type Stap } from "./leg.js";
 import { alleLos, toonLos, type Filter, type Los } from "./kiezen.js";
 
 const STUK = 250, MAX_KOPIE = 1000, DAG = 864e5;
@@ -36,21 +39,13 @@ const even = () => new Promise<void>((r) => setImmediate(r));
 /** Waar het precies in komt: het nummer van een agenda, takenlijst, adresboek (0 = zonder) of map. Zonder keuze zoeken we een goede plek. */
 export type Plek = { afspraak?: number; taak?: number; contact?: number; bestand?: number };
 /** Zelf aangewezen dingen, of alles wat bij de vraag past behalve `niet`. */
-export type Wat = { soort: Los; ids: (number | string)[] } | { soort: Los; alles: true; niet?: (number | string)[] };
-export interface Opdracht { naar: Omgeving; van?: number; keuze: Wat[]; filter?: Filter; plek?: Plek; kopie?: boolean }
-/** Wat het was en wat het werd. Bij een kopie: het nieuwe nummer, en wanneer hij gemaakt is (dan zien we of er iets aan gewijzigd is). */
-type Stap = [ding: number | string, was: number, nu: number, ...rest: (number | string)[]];
+export type Wat = { soort: Los | Heel; ids: (number | string)[] } | { soort: Los; alles: true; niet?: (number | string)[] };
+/** `mee`: bij een heel postvak ook de gesprekken die iemand zelf ergens anders zette. */
+export interface Opdracht { naar: Omgeving; van?: number; keuze: Wat[]; filter?: Filter; plek?: Plek; kopie?: boolean; mee?: boolean }
 interface Werk { me: number; naar: Omgeving; plek: Plek; kopie: boolean; /** Alles van deze soort in deze opdracht: wat in een gekozen map zit gaat al mee. */ alle: Set<string>; mis: (reden: string) => void; foto: Stap[] }
 
 const KIJKEN = "Dit mag je alleen bekijken", ERBIJ_AL = "Dit staat daar al", WEG = "Dit is er niet meer";
-const plekNu = (me: number, soort: DingSoort, ding: number | string) => (db.prepare("SELECT omgeving_id FROM omgeving_plek WHERE user_id = ? AND soort = ? AND ding = ?").pluck().get(me, soort, String(ding)) as number | undefined) ?? 0;
-/** 0 = staat nergens apart. */
-const legPlek = (me: number, soort: DingSoort, ding: number | string, omgeving: number) => { if (omgeving && omgevingen(me).some((o) => o.id === omgeving)) zetPlek(me, soort, ding, omgeving); else db.prepare("DELETE FROM omgeving_plek WHERE user_id = ? AND soort = ? AND ding = ?").run(me, soort, String(ding)); };
-const opPlek = (soort: DingSoort) => ({ me, naar }: Werk, id: number | string, eigenaar?: number): Stap[] => {
-  if (plekVan(me, soort, id, eigenaar)?.id === naar.id) return [];
-  const was = plekNu(me, soort, id); zetPlek(me, soort, id, naar.id); return [[id, was, naar.id]];
-};
-const plekTerug = (me: number, soort: DingSoort, [id, was, nu]: Stap) => { if (plekNu(me, soort, id) !== nu) return false; legPlek(me, soort, id, was); return true; };
+const opPlek = (soort: DingSoort) => ({ me, naar }: Werk, id: number | string, eigenaar?: number) => naarPlek(me, soort, id, naar.id, eigenaar);
 /** Waar een afspraak, taak of contact in komt. 0 = Mijn taken of Mijn contacten. */
 const doel = (w: Werk, los: "afspraak" | "taak" | "contact", soort: DingSoort) => (w.plek[los] ??= thuisIn(w.me, w.naar, soort));
 
@@ -206,7 +201,9 @@ const SOORT: Record<Los, Soort> = {
 const magLezen = (me: number, contact: string) => { try { return magWijzigen(contact, me) !== null ? db.prepare("SELECT vcard FROM contacts WHERE id = ?").pluck().get(contact) as string : null; } catch { return db.prepare("SELECT vcard FROM contacts WHERE id = ?").pluck().get(contact) as string; } };
 export const kanKopie = (soort: Los) => !!SOORT[soort].kopie;
 
-const bewaarStappen = (id: string, me: number, soort: Los, stappen: Stap[]) => { if (stappen.length) db.prepare("INSERT INTO omgeving_verhuis_stap (verhuis_id, nr, user_id, soort, stappen) VALUES (?, (SELECT COALESCE(MAX(nr), 0) + 1 FROM omgeving_verhuis_stap WHERE verhuis_id = ?), ?, ?, ?)").run(id, id, me, soort, JSON.stringify(stappen)); };
+/** "gesprek" = wat er bij een heel postvak aan aparte gesprekken veranderde. */
+type StapSoort = Los | Heel | "gesprek";
+const bewaarStappen = (id: string, me: number, soort: StapSoort, stappen: Stap[]) => { if (stappen.length) db.prepare("INSERT INTO omgeving_verhuis_stap (verhuis_id, nr, user_id, soort, stappen) VALUES (?, (SELECT COALESCE(MAX(nr), 0) + 1 FROM omgeving_verhuis_stap WHERE verhuis_id = ?), ?, ?, ?)").run(id, id, me, soort, JSON.stringify(stappen)); };
 /** Mag je hier iets in zetten, en hoort het bij de omgeving waar je het heen brengt? */
 function controleerPlek(me: number, naar: Omgeving, plek: Plek) {
   for (const [los, soort, deel] of [["afspraak", "agenda", "calendar"], ["taak", "takenlijst", "tasklist"], ["contact", "adresboek", "addressbook"]] as const) {
@@ -216,32 +213,44 @@ function controleerPlek(me: number, naar: Omgeving, plek: Plek) {
   if (plek.bestand) { const f = getFile(plek.bestand); if (!f || f.user_id !== me || !f.is_folder || f.deleted_at || plekVan(me, "bestand", pathOf(db, f.id)[0].id, me)?.id !== naar.id) throw fail(400, "Kies een andere map. Hier kan het niet in."); }
 }
 
-export interface Uitkomst { id: string | null; aantal: Partial<Record<Los, number>>; over: { reden: string; aantal: number }[] }
+type Geteld = Partial<Record<Los | Heel, number>>;
+export interface Uitkomst { id: string | null; aantal: Geteld; over: { reden: string; aantal: number }[]; /** Is het er één, hoe die heet. */ naam: string }
 export async function breng(me: number, o: Opdracht): Promise<Uitkomst> {
-  const { naar, kopie = false, filter = {} } = o, plek = { ...o.plek }; controleerPlek(me, naar, plek);
+  const { naar, kopie = false, filter = {}, mee = false } = o, plek = { ...o.plek }; controleerPlek(me, naar, plek);
   if (o.keuze.some((k) => "alles" in k) && !omgevingen(me).some((x) => x.id === o.van)) throw fail(400, "Kies uit welke omgeving het komt");
-  const werk = o.keuze.map((k) => { const niet = new Set("alles" in k ? (k.niet ?? []).map(String) : []); return { soort: k.soort, ids: [...new Set("alles" in k ? alleLos(me, o.van!, k.soort, filter).filter((id) => !niet.has(String(id))) : k.ids)] }; }).filter((k) => k.ids.length);
-  const totaal = werk.reduce((n, k) => n + k.ids.length, 0); if (!totaal) throw fail(400, "Kies eerst wat je wilt verplaatsen");
-  if (kopie && werk.some((k) => !kanKopie(k.soort))) throw fail(400, "Van mail, foto's en albums kun je geen kopie maken. Die kun je wel verplaatsen.");
+  const heel = o.keuze.flatMap((k) => (!("alles" in k) && isHeel(k.soort) && k.ids.length ? [{ soort: k.soort, ids: [...new Set(k.ids)] }] : [])), dicht = heelDicht(); if (heel.length && dicht) throw fail(503, dicht);
+  // Alle mail, zonder zoekwoord of tijd: dan gaan de postvakken zelf, en niet tienduizenden gesprekken elk apart. Wat iemand uitvinkte, blijft.
+  const mail = !kopie && !dicht && filter.q === undefined && filter.van === undefined && filter.tot === undefined ? o.keuze.find((k): k is Extract<Wat, { alles: true }> => "alles" in k && k.soort === "bericht") : undefined, van = mail ? o.van! : undefined;
+  const blijft = mail ? gesprekkenVan(mail.niet ?? []) : new Set<string>(), vakken = van ? vakkenIn(me, van) : []; if (vakken.length) heel.push({ soort: "postvak", ids: vakken });
+  const werk = o.keuze.flatMap((k) => { if (k === mail || isHeel(k.soort)) return []; const soort = k.soort, niet = new Set("alles" in k ? (k.niet ?? []).map(String) : []); return [{ soort, ids: [...new Set("alles" in k ? alleLos(me, o.van!, soort, filter).filter((id) => !niet.has(String(id))) : k.ids)] }]; }).filter((k) => k.ids.length);
+  const los = werk.reduce((n, k) => n + k.ids.length, 0), totaal = los + heel.reduce((n, k) => n + k.ids.length, 0); if (!totaal && !mail) throw fail(400, "Kies eerst wat je wilt verplaatsen");
+  if (kopie && (heel.length || werk.some((k) => !kanKopie(k.soort)))) throw fail(400, "Van mail, foto's en albums kun je geen kopie maken. Die kun je wel verplaatsen.");
   if (kopie && totaal > MAX_KOPIE) throw fail(400, `Je kunt hooguit ${MAX_KOPIE} dingen tegelijk kopiëren`);
-  const id = crypto.randomUUID(), aantal: Partial<Record<Los, number>> = {}, over = new Map<string, number>(), naam = totaal === 1 ? toonLos(me, werk[0].soort, werk[0].ids)[0]?.titel ?? "" : "";
+  const id = crypto.randomUUID(), aantal: Geteld = {}, over = new Map<string, number>(), naam = totaal !== 1 ? "" : heel.length ? heelNaam(me, heel[0].soort, heel[0].ids[0]) ?? "" : toonLos(me, werk[0].soort, werk[0].ids)[0]?.titel ?? "";
   let begonnen = false;
+  /** Eén stuk: alles erin staat er meteen helemaal, met erbij hoe het terug kan. Wat bij `gesprek` staat hoort bij zijn postvak en telt niet apart. */
+  async function stuk(soort: StapSoort, doe: (w: Werk) => Stap[], alle = new Set<string>()) {
+    if (!omgevingen(me).some((x) => x.id === naar.id)) throw fail(404, "Deze omgeving bestaat niet meer");
+    db.transaction(() => {
+      const w: Werk = { me, naar, plek, kopie, alle, mis: (r) => over.set(r, (over.get(r) ?? 0) + 1), foto: [] }, stappen = doe(w); if (!stappen.length && !w.foto.length) return;
+      if (soort !== "gesprek") aantal[soort] = (aantal[soort] ?? 0) + stappen.length;
+      if (!begonnen) db.prepare("INSERT INTO omgeving_verhuis (id, user_id, van, naar, kopie, naam, aantal, op) VALUES (?,?,?,?,?,?,?,?)").run(id, me, o.van ?? null, naar.id, Number(kopie), naam.slice(0, 200), JSON.stringify(aantal), Date.now());
+      else db.prepare("UPDATE omgeving_verhuis SET aantal = ? WHERE id = ?").run(JSON.stringify(aantal), id);
+      begonnen = true; bewaarStappen(id, me, soort, stappen); bewaarStappen(id, me, "foto", w.foto);
+    })();
+    await even();
+  }
+  const uit = new Map(heel.flatMap((k) => (k.soort === "postvak" ? k.ids.map((p) => [Number(p), plekVan(me, "postvak", p, Number(p))?.id] as const) : [])));
+  // Eerst wat achterblijft, dan het postvak zelf: zo staat er nooit even iets op de verkeerde plek. En het postvak gaat als laatste terug.
+  if (blijft.size) await stuk("gesprek", () => houd(me, [...blijft].filter((g) => vakken.some((p) => g.startsWith(`${p}:`))), van!));
+  for (const { soort, ids } of heel) await stuk(soort, (w) => ids.flatMap((x) => brengHeel(me, soort, x, naar.id) ?? (w.mis(WEG), [])));
+  for (const [p, was] of uit) if (plekVan(me, "postvak", p, p)?.id === naar.id) for (const rijen of apart(me, p)) await stuk("gesprek", () => ruimApart(me, rijen, naar.id, was, mee, blijft));
+  if (van) for (const p of mijnPostvakken(me)) if (!uit.has(p)) for (const rijen of apart(me, p)) await stuk("bericht", () => brengApart(me, rijen, van, naar, blijft));
   for (const { soort, ids } of werk) {
     const alle = new Set(soort === "bestand" ? ids.map(String) : []);
-    for (let i = 0; i < ids.length; i += STUK) {
-      if (!omgevingen(me).some((x) => x.id === naar.id)) throw fail(404, "Deze omgeving bestaat niet meer");
-      db.transaction(() => {
-        const w: Werk = { me, naar, plek, kopie, alle, mis: (r) => over.set(r, (over.get(r) ?? 0) + 1), foto: [] }, stuk = ids.slice(i, i + STUK);
-        const stappen = kopie ? stuk.flatMap((x) => SOORT[soort].kopie!(w, x)) : SOORT[soort].breng(w, stuk); if (!stappen.length && !w.foto.length) return;
-        aantal[soort] = (aantal[soort] ?? 0) + stappen.length;
-        if (!begonnen) db.prepare("INSERT INTO omgeving_verhuis (id, user_id, van, naar, kopie, naam, aantal, op) VALUES (?,?,?,?,?,?,?,?)").run(id, me, o.van ?? null, naar.id, Number(kopie), naam.slice(0, 200), JSON.stringify(aantal), Date.now());
-        else db.prepare("UPDATE omgeving_verhuis SET aantal = ? WHERE id = ?").run(JSON.stringify(aantal), id);
-        begonnen = true; bewaarStappen(id, me, soort, stappen); bewaarStappen(id, me, "foto", w.foto);
-      })();
-      await even();
-    }
+    for (let i = 0; i < ids.length; i += STUK) { const deel = ids.slice(i, i + STUK); await stuk(soort, (w) => (kopie ? deel.flatMap((x) => SOORT[soort].kopie!(w, x)) : SOORT[soort].breng(w, deel)), alle); }
   }
-  return { id: begonnen ? id : null, aantal, over: [...over].map(([reden, n]) => ({ reden, aantal: n })) };
+  return { id: begonnen ? id : null, aantal, over: [...over].map(([reden, n]) => ({ reden, aantal: n })), naam };
 }
 
 interface Rij { id: string; van: number | null; naar: number; kopie: number; naam: string; aantal: string; op: number }
@@ -255,8 +264,8 @@ export function verplaatst(me: number, nu = Date.now()) {
 export async function zetVerplaatstTerug(me: number, id: string): Promise<{ terug: number; blijft: number }> {
   const v = db.prepare("SELECT kopie FROM omgeving_verhuis WHERE id = ? AND user_id = ? AND op > ?").get(id, me, Date.now() - verhuisDagen(me) * DAG) as { kopie: number } | undefined; if (!v) throw fail(409, "Dit kan niet meer terug");
   const pak = db.prepare("SELECT nr, soort, stappen FROM omgeving_verhuis_stap WHERE verhuis_id = ? ORDER BY nr DESC LIMIT 1"), uit = { terug: 0, blijft: 0 };
-  for (let r = pak.get(id) as { nr: number; soort: Los; stappen: string } | undefined; r; r = pak.get(id) as typeof r) {
-    const { nr, soort, stappen } = r, werk = v.kopie ? SOORT[soort].kopieWeg! : SOORT[soort].terug;
+  for (let r = pak.get(id) as { nr: number; soort: StapSoort; stappen: string } | undefined; r; r = pak.get(id) as typeof r) {
+    const { nr, soort, stappen } = r, werk = soort === "gesprek" || isHeel(soort) ? (wie: number, s: Stap) => heelTerug(wie, soort, s) : v.kopie ? SOORT[soort].kopieWeg! : SOORT[soort].terug;
     // Mag iets niet terug, bijvoorbeeld omdat je cloud het moet bewaren, dan gaat de rest gewoon door.
     const doe = (s: Stap) => { try { return db.transaction(() => werk(me, s))(); } catch (e) { if (!(e as { statusCode?: number }).statusCode) throw e; return false; } };
     db.transaction(() => { for (const s of (JSON.parse(stappen) as Stap[]).reverse()) { if (doe(s)) uit.terug++; else uit.blijft++; } db.prepare("DELETE FROM omgeving_verhuis_stap WHERE verhuis_id = ? AND nr = ?").run(id, nr); })();

@@ -1,5 +1,6 @@
 {
  "Mijn postvak": "My mailbox",
+ "Bijvoorbeeld van privé naar zakelijk": "For example from private to business",
  "Alle postvakken": "All mailboxes",
  "mijn postvak": "my mailbox",
  "Zoeken in {0}": "Search in {0}",
@@ -18,6 +19,7 @@
  "Bijvoorbeeld Club": "For example Club",
  "Dit is een kopie. Antwoorden gaan vanuit je eigen adres.": "This is a copy. Replies are sent from your own address.",
  "Alle mail in dit postvak gaat weg, voor iedereen. Dit kun je niet terugdraaien.": "All mail in this mailbox is deleted, for everyone. You can't undo this.",
+ "Hele postvak naar een andere omgeving": "Whole mailbox to another space",
  "Typ ter bevestiging {0}": "Type {0} to confirm",
  "{0} is verwijderd.": "{0} has been deleted.",
  "kopie": "copy",
