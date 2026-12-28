@@ -1,0 +1,14 @@
+/* Compliance (web/features/compliance.js): het venster van een onderwerp, een lijst of een norm. Alles staat er onder elkaar met overal evenveel ruimte. */
+#complianceDlg[open] { display: grid; grid-template-columns: minmax(0, 1fr); gap: 12px; align-content: start; }
+#complianceDlg > :is(p, h3, h4, ul, form, blockquote, details), #complianceDlg > [data-geschiedenis] > * { margin: 0; }
+#complianceDlg > h4 { margin-top: 6px; }
+#complianceDlg > ul:not([class]) { padding-left: 20px; }
+#complianceDlg .feature-list li:last-child { border-bottom: 0; }
+#complianceDlg .feature-list button.link { display: block; margin-top: 6px; }
+#complianceDlg :is(.error, .form-msg):empty, #complianceDlg [data-geschiedenis]:empty { display: none; }
+#complianceDlg .cp-velden { display: grid; grid-template-columns: minmax(0, 1fr); gap: 12px; margin: 0; padding: 0; border: 0; background: none; }
+#complianceDlg .cp-tekst { white-space: pre-line; overflow-wrap: anywhere; }
+#complianceDlg blockquote { padding-left: 12px; border-left: 3px solid var(--line); }
+[data-sec="compliance"] > .meer-status { margin-top: 12px; }
+[data-sec="compliance"] .form-msg:empty { display: none; }
+[data-sec="compliance"] :is(.meer-group, .meer-status) { max-width: 900px; }

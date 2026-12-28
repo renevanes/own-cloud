@@ -7,6 +7,9 @@ mail naar **support@esape.nl**. Schrijf erbij om welke versie het gaat, wat er k
 - Geef ons tijd om het op te lossen voordat je erover schrijft. We houden je op de hoogte.
 - Probeer het alleen op je eigen cloud, en kijk niet in gegevens van anderen.
 
+Hetzelfde adres staat op elke cloud en op de Dienst in `/.well-known/security.txt` (`src/meldadres.ts`; `test/meldadres.test.ts`
+kijkt of ze gelijk zijn). Bij elke uitgave zit `softwarelijst.cdx.json`: alle onderdelen van anderen met hun versie en licentie, als CycloneDX.
+
 Alleen de nieuwste versie krijgt herstel. De app, clouds en diensten werken zichzelf bij; clouds van klanten bij een aanbieder
 krijgen een herstel voor een ernstige fout meteen (BROKER.md, "Rustige updates").
 

@@ -177,6 +177,8 @@ en `kern/OVERSTAPPEN.md`.
 - **Centraal logboek** (`src/centraallog`): `console.warn` en `console.error` komen er vanzelf in, van elke server. Iets wat de eigenaar moet kunnen lezen schrijf je met
   `noteer(niveau, "taak", zin)` (`vang.ts`), of met `service.event` als het om de servers gaat. Zet er nooit een onderwerp, naam of tekst van iemand in. Wacht iets, zeg dan waarop.
 - **Meer mensen in een cloud**: rollen, groepen, gasten, logboek en soort gebruik staan vast in FUNDAMENT.md. Gebruik die, maak geen eigen versie.
+- **Compliance** (`src/compliance`, COMPLIANCE.md): bewaart je onderdeel gegevens van mensen, geef het dan een regel in `VERWERKINGEN` (`registers.ts`), anders in `GEEN_VERWERKING`. Schrijf nergens dat
+  Eigen Cloud een certificaat heeft of aan een norm "voldoet", en zet open zwakke plekken nooit in deze openbare repository.
 - **Rollende updates.** Servers met verschillende versies draaien tegelijk: nieuwe instellingen moeten oude servers
   kunnen negeren, nieuwe tabellen volgen de migratieregels (RELEASE-1.17.md).
 - **Externe API's** (aanbieders, Mollie, deSEC, …): volg de officiële documentatie en test tegen een nagebootste API
