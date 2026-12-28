@@ -1,16 +1,18 @@
 /**
- * Skins: de vorm van alles, los van de kleuren van het thema. `data-skin` staat op <html> (begin.js); zonder skin doet dit bestand niets.
+ * Stijlen, in de code skins: de vorm van alles, los van de kleuren van het thema. `data-skin` staat op <html> (begin.js); zonder doet dit bestand niets.
+ * Hier staan de zes die in de app zelf zitten. Alle andere zijn losse pakketten (stijlen/LEESMIJ.md): die gebruiken dezelfde waarden en vullen aan.
  *
  * Een skin is vooral een blok waarden: hoe een vlak, een knop, een veld en de balken eruitzien. Bovenaan staat waar die waarden gebruikt worden.
- * Het voorbeeld bij Thema en skins krijgt hetzelfde blok, dus dat klopt vanzelf. Kleuren komen altijd uit het thema: `--vol-…` zijn die van het
- * thema zelf, ook waar een skin `--panel` of `--bg` doorzichtig maakt. Tekst in de kleur van een vlak (licht op donker) is daarom altijd
- * `var(--vol-bg)` of `var(--vol-panel)`; anders is hij bij Glas onzichtbaar (test/thema.test.ts). Een skin erbij: een blok hier en een regel in stijl.js, features/thema.js
- * en src/thema.ts. test/browser/skins.spec.ts meet of alles leesbaar blijft en binnen zijn kader past.
+ * Kleuren komen altijd uit het thema: `--vol-…` zijn die van het thema zelf, ook waar een skin `--panel` of `--bg` doorzichtig maakt. Tekst in de kleur
+ * van een vlak (licht op donker) is daarom altijd `var(--vol-bg)` of `var(--vol-panel)`; anders is hij bij Glas onzichtbaar (test/thema.test.ts). Een nieuwe
+ * stijl is een pakket in stijlen/ en geen blok hier. test/browser/skins.spec.ts meet of alles leesbaar blijft en binnen zijn kader past.
  */
 :root { --vol-panel: var(--panel); --vol-bg: var(--bg); --vol-sunk: var(--sunk); --vol-line: var(--line); --kop: var(--accent); --kop-inkt: var(--accent-ink); --kop-zacht: var(--accent-soft); --inkt: var(--text); }
 
 /* ───────── Waar de waarden gebruikt worden ───────── */
 
+/* Wat een stijl niet zelf invult, en wat er staat zolang de opmaak van een los pakket nog niet binnen is: gewoon zoals Strak. */
+:where([data-skin]) body { --behang: var(--vol-bg); --blad: var(--vol-bg); --kaart: var(--vol-panel); --kaart-rand: 1px solid var(--vol-line); --kaart-schaduw: none; --venster-schaduw: var(--shadow-l); --knop-rand: 0; --knop-schaduw: none; --veld: var(--vol-panel); --veld-rand: 1px solid var(--vol-line); --veld-schaduw: none; --kop-vlak: var(--vol-bg); --kop-rand: 1px solid var(--vol-line); --balk-vlak: var(--vol-panel); --balk-rand: 1px solid var(--vol-line); }
 [data-skin] body { background: var(--behang); }
 [data-skin] :is(.meer-group, .start-tegel, .uitnodiging, .ai-kaart, .cal-grid, .week, .node, .store, .policy, .form fieldset:not(.kaal, .folded), .ps-kaart, .werk-klok, .werk-tegel, .werk-doel, .choice, .contact-kaart, .update-box) { background-color: var(--kaart); border: var(--kaart-rand); box-shadow: var(--kaart-schaduw); }
 [data-skin] :is(.day-list .item, .bord-kaart, .uploads li, .user-list li, .log li) { background-color: var(--kaart); box-shadow: var(--kaart-schaduw); }
@@ -38,17 +40,11 @@
   [data-skin] .dlg.vol, [data-skin] .vol > form > .row:last-child > button { border: 0; box-shadow: none; }
   [data-skin] .vol > form > .row:last-child > button { border-bottom: 1px solid var(--line); }
 }
-.skin-beeld { display: grid; grid-template-columns: minmax(0, 1fr); align-content: start; gap: 8px; height: 82px; padding: 0 0 9px; border: 1px solid var(--vol-line); border-radius: var(--radius); background: var(--behang); overflow: hidden; }
-.skin-beeld i { height: 14px; background: var(--kop-vlak); border-bottom: var(--kop-rand); }
-.skin-beeld b { height: 20px; margin: 0 10px; border: var(--kaart-rand); border-radius: min(9px, var(--radius)); background: var(--kaart); box-shadow: var(--kaart-schaduw); }
-.skin-beeld u { justify-self: end; width: 34px; height: 17px; margin-right: 10px; border: var(--knop-rand); border-radius: min(9px, var(--hoek-knop, 7px)); background: var(--knop-kleur, var(--kop)); box-shadow: var(--knop-schaduw); }
 
 /* ───────── De skins ───────── */
 
-[data-voorbeeld=strak] { --behang: var(--vol-bg); --blad: var(--vol-bg); --kaart: var(--vol-panel); --kaart-rand: 1px solid var(--vol-line); --kaart-schaduw: none; --knop-rand: 0; --knop-schaduw: none; --kop-vlak: var(--vol-bg); --kop-rand: 1px solid var(--vol-line); }
-
 /* Vlak: geen lijnen en geen schaduwen, alleen kleurvlakken en ronde knoppen. */
-[data-skin=vlak] body, [data-voorbeeld=vlak] {
+[data-skin=vlak] body {
   --behang: var(--vol-panel); --blad: var(--vol-panel); --kaart: color-mix(in srgb, var(--vol-sunk), var(--kop-zacht) 35%); --kaart-rand: 0; --kaart-schaduw: none; --venster-schaduw: var(--shadow-l);
   --knop-rand: 0; --knop-schaduw: none; --veld: var(--vol-sunk); --veld-rand: 1px solid transparent; --veld-schaduw: none;
   --kop-vlak: var(--vol-panel); --kop-rand: 0; --balk-vlak: color-mix(in srgb, var(--vol-sunk), var(--kop-zacht) 35%); --balk-rand: 0;
@@ -60,7 +56,7 @@
 [data-skin=vlak] #aiZweef { background: var(--vol-sunk); }
 
 /* Glas: een kleurverloop achter matglas. */
-[data-skin=glas] body, [data-voorbeeld=glas] {
+[data-skin=glas] body {
   --behang: radial-gradient(75% 55% at 0% 0%, light-dark(color-mix(in srgb, var(--vol-bg), var(--kop) 44%), color-mix(in srgb, var(--vol-bg), var(--kop) 34%)), transparent), radial-gradient(70% 50% at 100% 12%, light-dark(color-mix(in srgb, var(--vol-bg), var(--warn) 34%), color-mix(in srgb, var(--vol-bg), var(--warn) 28%)), transparent), radial-gradient(90% 50% at 60% 100%, light-dark(color-mix(in srgb, var(--vol-bg), var(--kop) 38%), color-mix(in srgb, var(--vol-bg), var(--kop) 32%)), transparent), var(--vol-bg);
   --blad: color-mix(in srgb, var(--vol-panel) 76%, transparent); --kaart: color-mix(in srgb, var(--vol-panel) 62%, transparent); --kaart-rand: 1px solid color-mix(in srgb, var(--vol-panel) 70%, transparent); --kaart-schaduw: 0 6px 20px -10px color-mix(in srgb, var(--kop) 45%, transparent); --venster-schaduw: var(--shadow-l);
   --knop-rand: 1px solid color-mix(in srgb, #fff 26%, transparent); --knop-schaduw: 0 6px 16px -8px color-mix(in srgb, var(--kop) 70%, transparent); --veld: color-mix(in srgb, var(--vol-panel) 60%, transparent); --veld-rand: 1px solid color-mix(in srgb, var(--inkt) 16%, transparent); --veld-schaduw: none;
@@ -73,7 +69,7 @@
 @media (max-width: 900px) { [data-skin=glas] .tab { border-radius: 22px; } [data-skin=glas] .tab:not([hidden]) { border: 1px solid color-mix(in srgb, var(--vol-panel) 60%, transparent); } }
 
 /* Reliëf: alles van hetzelfde materiaal, knoppen liggen erbovenop en velden erin. */
-[data-skin=relief] body, [data-voorbeeld=relief] {
+[data-skin=relief] body {
   --klei: light-dark(var(--vol-bg), var(--vol-panel)); --schijn: light-dark(color-mix(in srgb, var(--vol-panel), #fff 60%), color-mix(in srgb, var(--vol-panel), #fff 11%)); --diep: light-dark(color-mix(in srgb, var(--vol-bg), #000 22%), color-mix(in srgb, var(--vol-bg), #000 80%));
   --behang: var(--klei); --blad: var(--klei); --vel: var(--klei); --vel-schaduw: none; --kaart: var(--klei); --kaart-rand: 1px solid transparent; --kaart-schaduw: 5px 5px 12px var(--diep), -5px -5px 12px var(--schijn); --venster-schaduw: var(--shadow-l);
   --knop-rand: 1px solid transparent; --knop-schaduw: 3px 3px 7px var(--diep), -3px -3px 7px var(--schijn); --knop-in: inset 3px 3px 6px color-mix(in srgb, #000 24%, transparent), inset -2px -2px 5px color-mix(in srgb, #fff 16%, transparent);
@@ -83,7 +79,7 @@
 }
 
 /* Strip: dikke lijnen, harde schaduwen en een stippelraster, als een stripboek. */
-[data-skin=strip] body, [data-voorbeeld=strip] {
+[data-skin=strip] body {
   --rand: color-mix(in srgb, var(--inkt) 88%, var(--vol-bg));
   --behang: radial-gradient(color-mix(in srgb, var(--kop) 18%, transparent) 1px, transparent 1.5px) 0 0 / 11px 11px, var(--vol-bg); --blad: none; --kaart: var(--vol-panel); --kaart-rand: 2px solid var(--rand); --kaart-schaduw: 3px 3px 0 var(--rand); --venster-schaduw: 6px 6px 0 var(--rand);
   --knop-rand: 2px solid var(--rand); --knop-schaduw: 2px 2px 0 var(--rand); --knop-in: 0 0 0 var(--rand); --veld: var(--vol-panel); --veld-rand: 1px solid var(--rand); --veld-schaduw: inset 0 0 0 1px var(--rand); /* even breed als anders, dus de tekst past nog */
@@ -98,7 +94,7 @@
 @media (max-width: 900px) { [data-skin=strip] .tabs button.active .ic { box-shadow: 0 0 0 2px var(--rand); } }
 
 /* Klassiek: schuine randjes, een titelbalk en grijze knoppen, zoals computers er vroeger uitzagen. */
-[data-skin=klassiek] body, [data-voorbeeld=klassiek] {
+[data-skin=klassiek] body {
   --schijn: light-dark(#fff, color-mix(in srgb, var(--vol-sunk), #fff 24%)); --diep: light-dark(color-mix(in srgb, var(--vol-sunk), #000 45%), #000); --op: inset 1px 1px 0 var(--schijn), inset -1px -1px 0 var(--diep); --in: inset 1px 1px 0 var(--diep), inset -1px -1px 0 var(--schijn);
   --behang: var(--vol-sunk); --blad: var(--vol-sunk); --kaart: var(--vol-panel); --kaart-rand: 1px solid transparent; --kaart-schaduw: var(--in); --venster-schaduw: var(--op), 3px 3px 0 #0005;
   --knop-rand: 1px solid transparent; --knop-schaduw: var(--op); --knop-in: var(--in); --veld: var(--vol-panel); --veld-rand: 1px solid transparent; --veld-schaduw: var(--in);

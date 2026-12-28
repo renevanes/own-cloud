@@ -102,7 +102,7 @@ import { snoozeRoutes } from "./mail/snooze.js";
 import { inviteRoutes } from "./mail/invites.js";
 import { sharingRoutes } from "./sharing.js";
 import { filterRoutes } from "./mail/filter.js";
-import { contactRoutes, davRoutes } from "./dav.js";
+import { contactRoutes, davRoutes } from "./dav.js"; import { meldadresRoute } from "./meldadres.js";
 import { nabestaandenRoutes } from "./nabestaanden/index.js";
 import { nabestaandenPaginas } from "./nabestaanden/paginas.js";
 import { adresboekRoutes } from "./contacten/boeken.js";
@@ -127,13 +127,14 @@ import { taalSchermen } from "./taal/index.js";
 import { taalBerichten } from "./taal/berichten.js";
 import { webSchilRoutes } from "./webschil.js";
 import { huisstijlOpenbaar, huisstijlRoutes } from "./huisstijl/index.js";
+import { stijlRoutes } from "./stijlen/index.js";
 import { ondertekeningRoutes } from "./ondertekening/index.js";
 import { machtigRoutes } from "./machtigen/index.js";
 import { zoekRoutes } from "./zoeken.js";
 import { assistentRoutes } from "./assistent/index.js";
 import { bewerkenRoutes } from "./bestanden/bewerken.js";
 import { plaatjesRoutes } from "./bestanden/plaatjes.js";
-import { zekerheidRoutes } from "./zekerheid/routes.js"; import { versleutelingRoutes } from "./zekerheid/versleuteling.js"; import { backuptestRoutes } from "./zekerheid/backuptests.js"; import { centraallogRoutes } from "./centraallog/routes.js";
+import { zekerheidRoutes } from "./zekerheid/routes.js"; import { complianceRoutes } from "./compliance/index.js"; import { versleutelingRoutes } from "./zekerheid/versleuteling.js"; import { backuptestRoutes } from "./zekerheid/backuptests.js"; import { centraallogRoutes } from "./centraallog/routes.js";
 import { thuisDavRoutes, thuiskopieRoutes } from "./zekerheid/thuiskopie.js";
 import { bestandenDavRoutes } from "./bestanden/dav.js"; import { computerDavRoutes } from "./computers/routes.js"; import { computerRoutes } from "./computers/scherm.js";
 import { delenRoutes, linkRoutes } from "./bestanden/delen.js";
@@ -205,7 +206,7 @@ export async function buildApp() {
   installCloudlog(app);
   taalBerichten(app); await installProblemen(app);
   await app.register(fastifyStatic, { root: path.resolve(here, "../web"), prefix: "/" });
-  huisstijlOpenbaar(app, path.resolve(here, "../web"));
+  huisstijlOpenbaar(app, path.resolve(here, "../web")); stijlRoutes(app);
   // iPhone en iPad zoeken dit icoon als je de webapp op het beginscherm zet (SVG kennen ze daar niet).
   app.get("/apple-touch-icon.png", async (_req, reply) => {
     const png = await touchIcon();
@@ -316,7 +317,7 @@ export async function buildApp() {
   await app.register(async (s) => eigenaarRoutes(s));
   await app.register(async (s) => domeinRoutes(s)); await app.register(mailprogrammas);
   await app.register(async (s) => beleidRoutes(s));
-  await app.register(async (s) => bewakingRoutes(s)); await app.register(async (s) => achtergrondRoutes(s)); await app.register(async (s) => zekerheidRoutes(s)); await app.register(async (s) => versleutelingRoutes(s)); await app.register(async (s) => backuptestRoutes(s)); await app.register(async (s) => centraallogRoutes(s)); await app.register(async (s) => thuiskopieRoutes(s));
+  await app.register(async (s) => bewakingRoutes(s)); await app.register(async (s) => achtergrondRoutes(s)); await app.register(async (s) => zekerheidRoutes(s)); await app.register(async (s) => complianceRoutes(s)); await app.register(async (s) => versleutelingRoutes(s)); await app.register(async (s) => backuptestRoutes(s)); await app.register(async (s) => centraallogRoutes(s)); await app.register(async (s) => thuiskopieRoutes(s));
   await app.register(async (s) => accountSecurityRoutes(s));
   await app.register(async (s) => passkeyRoutes(s));
   await app.register(async (s) => telefoonRoutes(s));
@@ -348,7 +349,7 @@ export async function buildApp() {
   await app.register(async (s) => filterRoutes(s));
   await app.register(async (s) => contactRoutes(s));
   await app.register(async (s) => adresboekRoutes(s)); await app.register(async (s) => dubbelRoutes(s)); await app.register(async (s) => contactFotoRoutes(s)); await app.register(async (s) => telefoonContactRoutes(s)); await app.register(async (s) => contactLijstRoutes(s));
-  await app.register(davRoutes);
+  await app.register(davRoutes); meldadresRoute(app);
   await app.register(async (s) => exportRoutes(s));
   await app.register(async (s) => photoToolRoutes(s));
   await app.register(async (s) => faceRoutes(s));

@@ -4,6 +4,7 @@ import { requireAuth, uid } from "./auth.js";
 import { getSetting, setSetting } from "./db.js";
 import { previousHealth } from "./health.js";
 import { bedrijfOpen } from "./bedrijfinrichten.js";
+import { teDoen } from "./compliance/stand.js";
 import { nogOpen } from "./inrichten/index.js";
 import { noodhulpVraagt } from "./noodhulp/index.js";
 import { openPunten } from "./overzetten.js";
@@ -35,6 +36,9 @@ function alles(userId: number): Ding[] {
   if (kiezen) uit.push({ id: "mij:inrichten", soort: "mij", titel: "Stel je werkomgeving in", uitleg: kiezen === 1 ? "Nog één keuze, al ingevuld." : `Nog ${kiezen} keuzes, al ingevuld.`, naar: "inrichten", weg: true });
   const stappen = userId === OWNER_ID ? bedrijfOpen() : 0;
   if (stappen) uit.push({ id: "cloud:bedrijf", soort: "cloud", titel: "Je bedrijf inrichten", uitleg: stappen === 1 ? "Nog één stap, zoals mensen toevoegen of teams maken." : `Nog ${stappen} stappen, zoals mensen toevoegen en teams maken.`, naar: "bedrijfinrichten", weg: true });
+  const naloop = userId === OWNER_ID ? teDoen() : null;
+  if (naloop?.lek) uit.unshift({ id: "cloud:datalek", soort: "cloud", titel: "Er staat een datalek open", uitleg: "Meld het binnen 72 uur, of leg uit waarom dat niet hoeft.", naar: "compliance", weg: false });
+  if (naloop?.opnieuw) uit.push({ id: "cloud:compliance", soort: "cloud", titel: "Tijd om je afspraken na te lopen", uitleg: naloop.opnieuw === 1 ? "Eén afspraak bij Compliance is langer geleden nagekeken dan je wilde." : `${naloop.opnieuw} afspraken bij Compliance zijn langer geleden nagekeken dan je wilde.`, naar: "compliance", weg: true });
   const helper = userId === OWNER_ID && noodhulpVraagt();
   if (helper) uit.unshift({ id: "veilig:noodhulp", soort: "veilig", titel: `${helper} wil je helpen met het beheer`, uitleg: "Zeg ja of nee. Reageer je niet, dan gaat het beheer na 7 dagen vanzelf open.", naar: "noodhulp", weg: false });
   if (vertrekOpen(userId)) uit.push({ id: "cloud:vertrek", soort: "cloud", titel: "Je account wordt gesloten en overgedragen", uitleg: "Bekijk wat er overgaat en zeg of het goed is.", naar: "vertrek", weg: false });

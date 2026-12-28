@@ -2,6 +2,7 @@
 import { consoleSettings, findLeader, provisionFirstNode } from "../cluster/admin.js";
 import { keysFor } from "../cluster/config.js";
 import { rpc } from "../cluster/transport.js";
+import { GeenVoorraad } from "../cluster/voorraad.js";
 import { request } from "../verkeer.js";
 import * as extras from "./extras.js";
 import type { Kluis } from "./routes/basis.js";
@@ -71,14 +72,20 @@ let wakker: (url: string) => void = () => {};
 /** Wie het wil weten als een gestarte cloud bereikbaar is: de app opent hem dan zelf. */
 export const opWakker = (f: (url: string) => void) => { wakker = f; };
 
+/** De plekken om mee te beginnen: de gevraagde, en daarna de andere uit het pakket, voor als er daar even geen server over is. */
+const plekken = <T extends { provider: string; region: string }>(c: AdminConfig, first: T) =>
+  [first, ...c.policy.placement.filter((p) => p.kind !== "witness" && !(p.provider === first.provider && p.region === first.region))];
+
 export async function startLaunch(k: Kluis, c: AdminConfig, first: { provider: string; region: string; size: string; country?: string }, term: number, adminOverride?: { settings: Record<string, string> }) {
-  const offer = k.serverOffers().find((o) => o.id === first.provider);
-  const region = offer?.regions.find((r) => r.id === first.region);
+  const label = (p: { provider: string; region: string }) => {
+    const offer = k.serverOffers().find((o) => o.id === p.provider), region = offer?.regions.find((r) => r.id === p.region);
+    return `Server aanmaken bij ${offer?.name ?? p.provider}${region ? ` in ${region.city}` : ""}`;
+  };
   const gen = ++launchGen, want = c.policy.minDataNodes + c.policy.witnesses;
   launch = {
     startedAt: Date.now(), done: false, appUrl: null,
     steps: [
-      { id: "server", label: `Server aanmaken bij ${offer?.name ?? first.provider}${region ? ` in ${region.city}` : ""}`, state: "busy" },
+      { id: "server", label: label(first), state: "busy" },
       { id: "boot", label: "Opstarten", state: "wait" },
       { id: "start", label: term ? "Gegevens terugzetten" : "Je cloud inrichten", state: "wait" },
       ...(want > 1 ? [{ id: "grow", label: "De andere servers erbij", state: "wait" as const }] : []),
@@ -98,7 +105,13 @@ export async function startLaunch(k: Kluis, c: AdminConfig, first: { provider: s
     const cs = consoleSettings(c, extras.DIENST_URL());
     if (cs.max_users !== "0") initialSettings.max_users = cs.max_users;
     if (cs.dienst_report) initialSettings.dienst_report = cs.dienst_report;
-    const r = await provisionFirstNode(c, { ...first, term, initialSettings: term ? undefined : initialSettings, ...(adminOverride ? { adminOverride } : {}) });
+    let r: Awaited<ReturnType<typeof provisionFirstNode>> | null = null, op: unknown = null;
+    for (const plek of plekken(c, first)) {
+      launch.steps[0].label = label(plek);
+      try { r = await provisionFirstNode(c, { ...plek, term, initialSettings: term ? undefined : initialSettings, ...(adminOverride ? { adminOverride } : {}) }); first = plek; break; }
+      catch (e) { if (!(e instanceof GeenVoorraad)) throw e; op ??= e; }
+    }
+    if (!r) throw op;
     setStep("server", "done", r.info.ipv4 ? `IP-adres ${r.info.ipv4}` : "");
     c.console.firstLaunch = { at: Date.now(), nodeId: r.nodeId, provider: first.provider, region: first.region, clusterUrl: r.clusterUrl, apiUrl: r.info.apiUrl };
     c.console.done = true;

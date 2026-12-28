@@ -10,6 +10,8 @@ import { landkaart } from "./landkaart.js";
  * plek naast hun stip. Wat een tik doet, regelt zekerheid.js (data-meer: de plekken in die stad, data-rol: de uitleg van een rol).
  */
 const KLEUR = { zee: "#0a4a37", land: "#3a9a79", grens: "#0a4a37" };
+/** Met een stijl die een eigen vlak heeft, krijgt de kaart die kleur (web/shared/stijl.js). */
+const kleuren = () => { const css = getComputedStyle(document.documentElement), zee = css.getPropertyValue("--tek").trim(); return zee ? { zee, land: css.getPropertyValue("--tek-land").trim(), grens: zee } : KLEUR; };
 /** Landnamen, met vanaf welke zoom ze passen. */
 const LANDEN = { NO: [9, 61.3], SE: [15.2, 62.6], FI: [26, 62.8], DK: [9.2, 56.1, 4.4], GB: [-1.6, 52.7], IE: [-8, 53.2, 4], FR: [2.4, 46.7], ES: [-3.7, 40.2], PT: [-8.2, 39.6, 4.6], DE: [10.3, 51.4], NL: [5.8, 52.5, 5.2], BE: [4.7, 50.6, 5.2],
   CH: [8.2, 46.8, 4.4], AT: [14.4, 47.5, 4], IT: [12.4, 43], PL: [19.3, 52.1], CZ: [15.3, 49.8, 4], SK: [19.5, 48.7, 4.4], HU: [19.3, 47.1, 4], RO: [24.9, 45.8], BG: [25.2, 42.7, 4], GR: [22, 39.4], HR: [16.4, 45.5, 5], SI: [14.8, 46.1, 5.4], RS: [20.8, 44.1, 4.4],
@@ -64,7 +66,7 @@ export function cloudKaart(el, plekken, { api, waar, esc, land, stand, groot }) 
   let steden = [], hoofd = null, letter = "", vers = true, plaatsen = [], beurt = 0;
 
   const k = landkaart(vlak, doek, {
-    kleuren: () => KLEUR, fijn: 6, minZoom: () => 2, maxZoom: 11, actief: () => vlak.isConnected && vlak.clientWidth > 0,
+    kleuren, fijn: 6, minZoom: () => 2, maxZoom: 11, actief: () => vlak.isConnected && vlak.clientWidth > 0,
     bewogen: () => { stand.zelf = true; alles.hidden = false; },
     inRust: () => { vers = true; Object.assign(stand, { x: k.st.x, y: k.st.y, zoom: k.st.zoom }); k.teken(); void haalPlaatsen(); },
     naar: () => { const m = [k.st.breed / 2, k.st.hoog / 2], ver = (s) => Math.hypot(s.x - m[0], s.y - m[1]), s = steden.filter((x) => x.zicht).sort((a, b) => ver(a) - ver(b))[0]; return s ? [s.x, s.y] : null; },
@@ -115,7 +117,7 @@ export function cloudKaart(el, plekken, { api, waar, esc, land, stand, groot }) 
   function namen(g) {
     const vol = steden.filter((s) => s.zicht).flatMap((s) => [{ x: s.x + s.af[0], y: s.y + s.af[1], w: s.w, h: s.h }, { x: s.x - 9, y: s.y - 9, w: 18, h: 18 }]);
     for (const el of [knoppen, bron]) vol.push({ x: el.offsetLeft, y: el.offsetTop, w: el.offsetWidth, h: el.offsetHeight });
-    g.font = `600 12px ${letter}`; g.textAlign = "center"; g.textBaseline = "middle"; g.lineJoin = "round"; g.lineWidth = 3; g.strokeStyle = KLEUR.land; g.fillStyle = "#06291d";
+    g.font = `600 12px ${letter}`; g.textAlign = "center"; g.textBaseline = "middle"; g.lineJoin = "round"; g.lineWidth = 3; g.strokeStyle = kleuren().land; g.fillStyle = "#06291d";
     for (const [cc, [lon, lat, vanaf = 3]] of Object.entries(LANDEN)) {
       if (k.st.zoom < vanaf) continue;
       const naam = land(cc), [x, y] = k.scherm(naarX(lon), naarY(lat)), w = g.measureText(naam).width, vak = { x: x - w / 2 - 3, y: y - 9, w: w + 6, h: 18 };

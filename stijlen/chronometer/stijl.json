@@ -1,0 +1,23 @@
+{
+  "id": "chronometer",
+  "naam": "Chronometer",
+  "versie": 1,
+  "bouwstenen": 1,
+  "over": {
+    "nl": "Een licht precisie-instrument: je dag op een klok van 24 uur, je cijfers op metertjes, met één oranje wijzer.",
+    "en": "A light precision instrument: your day on a 24-hour dial, your figures on gauges, with one orange hand."
+  },
+  "kleur": {
+    "h": 235,
+    "c": 0.6,
+    "kleur": "#b8380c",
+    "tweede": "#f0501a"
+  },
+  "hoeken": "rond",
+  "letter": "Jost",
+  "vormen": {
+    "dag": "wijzerplaat",
+    "cijfers": "klokjes",
+    "post": "wijzerplaat"
+  }
+}

@@ -11,6 +11,7 @@ import { isNotLeader } from "./fence.js";
 import type { Placement } from "./config.js";
 import { opvolger } from "./opvolger.js";
 import { place, role } from "./places.js";
+import { maakServer } from "./voorraad.js";
 import { magVervangen } from "../onderhoud/ingreep.js";
 import { leesKeuzes, toegestaan } from "./aanbiederkeuze.js";
 import { plekkenAan } from "./aanbiedereigen.js";
@@ -178,10 +179,8 @@ const STEPS: Record<JobType, Step> = {
       const store = await startOpslag(svc.stores, n.id, svc.opslagStil);
       const key = `bootstrap/${n.id}.enc`;
       const prov = svc.provider(p.provider);
-      const info = await prov.create({
-        cluster: svc.cfg.cluster, nodeId: n.id, kind: p.kind, region: p.region, size: p.size, ...(p.disk ? { disk: p.disk } : {}),
-        userData: userData(svc.cfg, { nodeId: n.id, kind: p.kind, bootstrapUrl: store.presignGet(key, 7200), joinToken: s.token, ...(await imageSource(svc, store)) }),
-      });
+      const script = userData(svc.cfg, { nodeId: n.id, kind: p.kind, bootstrapUrl: store.presignGet(key, 7200), joinToken: s.token, ...(await imageSource(svc, store)) });
+      const info = await maakServer(n, () => prov.create({ cluster: svc.cfg.cluster, nodeId: n.id, kind: p.kind, region: p.region, size: p.size, ...(p.disk ? { disk: p.disk } : {}), userData: script }));
       updateNode(svc, n.id, {
         server_id: info.serverId, ipv4: info.ipv4 ?? null, ipv6: info.ipv6 ?? null, country: info.country ?? p.country ?? prov.country(p.region),
         cluster_url: info.clusterUrl ?? `http://${info.ipv4}:${svc.cfg.clusterPort}`, api_url: info.apiUrl ?? `https://${info.ipv4}`,

@@ -13,6 +13,7 @@ import { melding } from "./melding.js";
  *   #meer            je apps, en ontdekken per soort
  *   #meer/<id>       de pagina van één app: openen, toevoegen, in de balk zetten, weghalen
  *   #meer/anderen    apps van anderen
+ *   #meer/stijlen    hoe de app eruitziet (features/stijlen.js)
  *
  * Instellingen is een eigen scherm (features/menu.js) en hoort hier niet bij.
  */
@@ -20,10 +21,10 @@ import { melding } from "./melding.js";
 const RIJEN = 10, PER_BLAD = 4;
 const LABEL = { proef: ["Proef", "Deze app werkt, maar kan nog veranderen."], prive: ["Privé", "Alleen voor deze cloud gemaakt."] };
 const BASIS = "basis", MIJN = "mijn";
-const KOP = `<div class="meer-kop"><h3>Ontdekken</h3><a href="#meer/anderen">Apps van anderen</a></div>`;
+const KOP = `<div class="meer-kop"><h3>Ontdekken</h3><a href="#meer/stijlen">Stijlen</a><a href="#meer/anderen">Apps van anderen</a></div>`;
 
 function maak({ api, esc, me }, delen) {
-  const $ = (s) => document.querySelector(s), tab = $("#tab-meer"), thuis = $("#meerThuis"), een = $("#meerApp"), anderen = $("#meerAnderen");
+  const $ = (s) => document.querySelector(s), tab = $("#tab-meer"), thuis = $("#meerThuis"), een = $("#meerApp"), anderen = $("#meerAnderen"), stijlen = $("#meerStijlen");
   let stand = null, fout = "", soort = "", blad = 0, alles = false, vraag = "", hier = "", volgorde = [], bezig = false;
 
   // ───────── Welke apps er zijn ─────────
@@ -143,14 +144,14 @@ function maak({ api, esc, me }, delen) {
 
   return {
     async show(sub = "") {
-      const ander = sub === "anderen"; hier = ander ? "" : sub;
-      thuis.hidden = !!sub; een.hidden = !hier; anderen.hidden = !ander; delen.terug.pijl($("#meerTerug"), sub && `meer/${sub}`);
-      if (!sub) { orden(); blad = 0; } tab.scrollTop = 0; if (!ander) teken();
+      const ander = sub === "anderen", vorm = delen.stijlen.past(sub); hier = ander || vorm ? "" : sub;
+      thuis.hidden = !!sub; een.hidden = !hier; anderen.hidden = !ander; stijlen.hidden = !vorm; delen.terug.pijl($("#meerTerug"), sub && `meer/${sub}`);
+      if (!sub) { orden(); blad = 0; } tab.scrollTop = 0; if (vorm) return delen.stijlen.show(sub); if (!ander) teken();
       if (ander) return delen.apps.show();
       await haal(); if (!volgorde.length || !hier && !vraag) orden(); teken();
     },
     /** De balk veranderde, of er kwam een app bij. */
-    bij() { if (!tab.hidden && anderen.hidden) teken(); },
+    bij() { if (!tab.hidden && anderen.hidden && stijlen.hidden) teken(); },
   };
 }
 

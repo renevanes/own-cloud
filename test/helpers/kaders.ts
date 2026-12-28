@@ -4,10 +4,10 @@ import { onhoorbaar } from "./voorlezen.js";
  * Zoekt tekst, knoppen en plaatjes die buiten hun kader vallen: over de rand van een kaart, knop of venster, afgeknipt zonder puntjes,
  * of buiten het scherm. Draait in de pagina (page.evaluate(buitenKader)) en gebruikt daarom niets van buiten de functie.
  * Een strook die je met je vinger opzij schuift (tabbladen, filters) mag langer zijn dan het scherm; een heel scherm of venster niet.
- * Een tekening waarop je inzoomt of iets versleept staat in VRIJ.
+ * Een tekening waarop je inzoomt of iets versleept staat in VRIJ, net als een tekening die met opzet tot de rand van het scherm loopt.
  */
 export function buitenKader(): string[] {
-  const VRIJ = ".pdf-om, .pb-om, .viewer-media, .bw-vlak, .kaart-vlak, .vel, .boek-vak";
+  const VRIJ = ".pdf-om, .pb-om, .viewer-media, .bw-vlak, .kaart-vlak, .vel, .boek-vak, .held-beeld";
   const uit = new Set<string>(), speling = 1.5;
   const naam = (e: Element) => e.tagName.toLowerCase() + (e.id ? `#${e.id}` : "") + (typeof e.className === "string" && e.className ? `.${e.className.trim().split(/\s+/).join(".")}` : "");
   const px = (s: string) => parseFloat(s) || 0;

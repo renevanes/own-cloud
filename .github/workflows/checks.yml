@@ -1,8 +1,9 @@
-# De beschrijving van de wijziging, en de Node-tests. Een voorstel dat alleen de openbare site raakt, controleert pages.yml.
+# De beschrijving van de wijziging, en de Node-tests. Een voorstel dat alleen de openbare site raakt, controleert pages.yml, en een voorstel met alleen stijlen stijlen.yml.
 name: Voorstel controleren
 on:
   pull_request:
     paths-ignore:
+      - "stijlen/**"
       - "site/**"
       - "taal/*/site/**"
       - scripts/site.ts

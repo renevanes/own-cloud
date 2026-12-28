@@ -460,6 +460,9 @@ Zo gaat de Dienst ermee om:
   gaat de bestelling later vanzelf verder. Antwoordt een aanbieder drie keer niet, dan krijgt hij een minuut rust.
 - **Een volle grens** (`src/broker/grenzen.ts`): een betaalde bestelling mislukt niet, maar wacht. De klant leest dat we ruimte maken, en jij krijgt één mail per
   dag met wat je moet aanvragen.
+- **Even geen servers over** (`src/cluster/voorraad.ts`): volgens status.hetzner.com had Hetzner dat in 2026 maandenlang bij sommige klanten. De app begint dan op een andere plek uit
+  het pakket. Is er nergens een over, dan leest de klant dat wachten genoeg is en probeert de app het om de paar minuten opnieuw. Jij krijgt één mail per dag.
+  Een pakket met één server (Klein) heeft maar één plek; kies in het beheer bij *Aanbod* een andere als het lang duurt.
 - **DNS**: een cloud stuurt alleen wat verandert (`src/cluster/dnsgezet.ts`), en de Dienst stuurt niet door wat er al zo staat (`dnsdoor.ts`,
   `dnsgezien.ts`). Eén cloud kan hooguit 100 keer per dag lezen en 100 keer schrijven, zodat hij de vragen van de rest niet opmaakt.
 - **De bewaker** vraagt de servers en projecten van alle klanten in één lijst op, niet per klant.
@@ -754,7 +757,7 @@ Wie zijn cloud laat regelen, ziet niets van sleutels, servers of DNS (`web-conso
    domeinnaam over, en die moet de klant zelf instellen. Bij *Klaar voor klanten* staat dan een waarschuwing.
 3. **Je pakket**, met wat hij op de wachtlijst koos al ingevuld, en betalen met iDEAL.
 4. **Je cloud.** Na het betalen bewaart hij zijn herstelsleutel, en daarna start de cloud zonder dat hij nog iets doet. Gaat de app onderweg dicht, dan
-   gaat hij verder waar hij was. Sluit hij hem tijdens het starten, dan komt er geen tweede server (`console.startPoging`).
+   gaat hij verder waar hij was. Heeft de aanbieder even geen servers over, dan wacht de app en probeert hij het opnieuw. Sluit hij hem tijdens het starten, dan komt er geen tweede server (`console.startPoging`).
 
 Wie zo'n cloud huurt, krijgt een eenvoudig overzicht (`web-console/huur.js`): openen, abonnement, hulp en inloggen op de computer. Servers en back-ups
 staan bij elkaar onder *Techniek*. Wijst een eigen domeinnaam nog niet naar de Dienst, dan staan daar de twee nameservers met uitleg.

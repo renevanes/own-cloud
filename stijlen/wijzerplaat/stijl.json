@@ -1,0 +1,28 @@
+{
+  "id": "wijzerplaat",
+  "naam": "Wijzerplaat",
+  "versie": 1,
+  "bouwstenen": 1,
+  "over": {
+    "nl": "Donker wijnrood met een koperen rand. Je dag op een klok van 24 uur, boven een warm wit blad.",
+    "en": "Deep wine red with a copper rim. Your day on a 24-hour dial, above a warm white sheet."
+  },
+  "kleur": {
+    "h": 5,
+    "c": 0.7,
+    "kleur": "#8a2c4a",
+    "tweede": "#f4694f"
+  },
+  "held": {
+    "l": 0.25,
+    "c": 0.062
+  },
+  "boven": true,
+  "hoeken": "rond",
+  "letter": "Jost",
+  "vormen": {
+    "dag": "wijzerplaat",
+    "cijfers": "klokjes",
+    "post": "wijzerplaat"
+  }
+}

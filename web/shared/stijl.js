@@ -7,8 +7,10 @@
  * van elk vlak ligt vast, en elke kleur schuift op tot tekst erin overal genoeg afsteekt. Zo is ook een zelfgekozen kleur leesbaar.
  * Een thema erbij: een regel hier, zijn naam in web/features/thema.js en src/thema.ts (test/thema.test.ts vergelijkt ze).
  *
- * Een skin is de vorm van vlakken, knoppen en balken, en past bij elk thema. Die staat in web/shared/skins.css; hier alleen de hoeken
- * die erbij horen. Wat iemand zelf kiest gaat altijd voor.
+ * Een stijl (in de code: skin) is de vorm van vlakken, knoppen en balken, en past bij elk thema. Een paar staan er in web/shared/skins.css; hier
+ * alleen de hoeken die erbij horen. De rest zijn losse pakketten (stijlen/, src/stijlen): hun beschrijving komt mee als `keuze.pakket`, met eigen
+ * kleuren en letters. Die kleuren gelden bij het thema Standaard; kiest iemand een thema, dan krijgt de stijl die kleuren. Wat iemand zelf kiest gaat
+ * altijd voor.
  */
 export const THEMAS = {
   standaard: { h: 165, c: 0.25 },
@@ -98,30 +100,53 @@ function kleuren(soort, { h, c, eis = 4.5 }, knop) {
   return uit;
 }
 
-/** Wat er geldt: de eigen aanpassing, anders wat bij het thema hoort. `huis` is de kleur uit de huisstijl van de cloud. */
+/** De beschrijving van het gekozen pakket, of null bij een stijl die in de app zelf zit. */
+const pakketVan = (keuze) => (keuze?.skin && !Object.hasOwn(SKINS, keuze.skin) && keuze.pakket?.id === keuze.skin ? keuze.pakket : null);
+
+/** Wat er geldt: de eigen aanpassing, anders wat bij het thema of de stijl hoort. `huis` is de kleur uit de huisstijl van de cloud. */
 export function ingevuld(keuze, huis) {
-  const naam = Object.hasOwn(THEMAS, keuze?.thema) ? keuze.thema : "standaard", t = THEMAS[naam], skin = Object.hasOwn(SKINS, keuze?.skin) ? keuze.skin : "strak", s = SKINS[skin], eigen = (k, lijst) => (lijst.includes(keuze?.[k]) && keuze[k] !== "thema" ? keuze[k] : null);
+  const naam = Object.hasOwn(THEMAS, keuze?.thema) ? keuze.thema : "standaard", pakket = pakketVan(keuze), skin = pakket?.id ?? (Object.hasOwn(SKINS, keuze?.skin) ? keuze.skin : "strak");
+  const s = pakket ?? SKINS[skin], t = pakket && naam === "standaard" ? pakket.kleur : THEMAS[naam], eigen = (k, lijst) => (lijst.includes(keuze?.[k]) && keuze[k] !== "thema" ? keuze[k] : undefined);
   const kleur = keuze?.kleur === "huis" ? huis ?? GROEN : /^#[0-9a-f]{6}$/.test(keuze?.kleur ?? "") ? keuze.kleur : null;
-  return { thema: naam, skin, kleur: kleur ?? t.kleur ?? huis ?? GROEN, eigenKleur: kleur !== null, tint: eigen("tint", TINTEN), hoeken: eigen("hoeken", HOEKEN) ?? s.hoeken ?? t.hoeken ?? "gewoon", letter: eigen("letter", LETTERS) ?? t.letter ?? "geist" };
+  return { thema: naam, skin, pakket, vlak: t, kleur: kleur ?? t.kleur ?? huis ?? GROEN, eigenKleur: kleur !== null, tint: eigen("tint", TINTEN), hoeken: eigen("hoeken", HOEKEN) ?? s.hoeken ?? t.hoeken ?? "gewoon", letter: eigen("letter", LETTERS) ?? t.letter ?? (pakket?.letter ? "pakket" : "geist") };
 }
 
-const vlakVan = (k) => { if (k.tint === "neutraal") return { h: 0, c: 0 }; if (!k.tint) return THEMAS[k.thema]; const mee = naarOklch(k.kleur); return { h: mee.h, c: !mee.c ? 0 : k.tint === "vol" ? 2.6 : 1.1 }; };
+const vlakVan = (k) => { if (k.tint === "neutraal") return { h: 0, c: 0 }; if (!k.tint) return k.vlak; const mee = naarOklch(k.kleur); return { h: mee.h, c: !mee.c ? 0 : k.tint === "vol" ? 2.6 : 1.1 }; };
 function vorm(k) {
-  const r = HOEK[k.hoeken];
-  return { ...(LETTER[k.letter] ? { "--font": LETTER[k.letter] } : {}), ...(r ? { "--radius-s": `${r.s}px`, "--radius": `${r.m}px`, "--radius-l": `${r.l}px`, "--hoek-knop": `${r.knop}px`, "--hoek-vak": `${r.vak}px` } : {}) };
+  const r = HOEK[k.hoeken], letter = k.letter === "pakket" ? `"${k.pakket.letter}", "Geist", system-ui, sans-serif` : LETTER[k.letter];
+  return { ...(letter ? { "--font": letter } : {}), ...(r ? { "--radius-s": `${r.s}px`, "--radius": `${r.m}px`, "--radius-l": `${r.l}px`, "--hoek-knop": `${r.knop}px`, "--hoek-vak": `${r.vak}px` } : {}) };
 }
-const maak = (soort, k) => kleuren(soort, { ...vlakVan(k), eis: THEMAS[k.thema].eis }, k.kleur);
+/** Donker genoeg voor zachte letters erop, dus niet alleen voor wit. */
+function donkerGenoeg(hex) { let k = hex; while (contrast(k, "#ffffff") < 7) k = schrijf(meng(lees(k), ZWART, 0.06)); return k; }
+/**
+ * De kleuren die alleen een los pakket heeft: het vlak bovenaan (`--held`, met de letters erop) en een tweede kleur voor wat er in een tekening uitspringt.
+ * Bij een ander thema of een eigen kleur schuiven die mee.
+ */
+function kleurenBij(soort, k, uit) {
+  if (!k.pakket) return uit;
+  const { held, kleur: { tweede } } = k.pakket, eigen = k.thema === "standaard" && !k.eigenKleur, basis = naarOklch(k.kleur), donker = soort !== "licht", scherp = THEMAS[k.thema].eis > 4.5;
+  if (held) uit["--held"] = held === "kleur" ? donkerGenoeg(donker ? schrijf(meng(lees(uit["--merk"]), ZWART, 0.22)) : uit["--merk"]) : oklch(donker ? held.l * 0.8 : held.l, basis.c ? held.c : 0, basis.h);
+  if (held) uit["--held-inkt"] = "#ffffff";
+  if (k.pakket.boven) uit["--rand"] = uit["--held"]; // de statusbalk van de telefoon (begin.js, Rand.java)
+  if (held) uit["--held-zacht"] = scherp ? "#ffffff" : schrijf(meng(lees(uit["--held"]), lees(oklch(0.97, basis.c ? 0.03 : 0, basis.h)), 0.8));
+  // Voor de tekening en de kaart van je cloud (features/cloudtekening.js): dat vlak met lichtere en donkerdere tinten ervan.
+  const vlak = lees(uit["--held"] ?? oklch(donker ? 0.24 : 0.29, basis.c ? 0.014 : 0, k.vlak.h ?? 0)), tint = (naar, deel) => schrijf(meng(vlak, naar, deel));
+  Object.assign(uit, { "--tek": schrijf(vlak), "--tek-in": tint(WIT, 0.09), "--tek-lijn": tint(WIT, 0.5), "--tek-licht": tint(WIT, 0.6), "--tek-zacht": tint(WIT, 0.76), "--tek-land": tint(WIT, 0.4), "--tek-diep": tint(ZWART, 0.5) });
+  // Wat eruit springt is lichter dan dat vlak, met verschil genoeg om het te zien.
+  let l = donker ? 0.74 : 0.62; const springt = () => oklch(l, Math.min(basis.c, 0.17), basis.h); while (held && l < 0.9 && contrast(springt(), uit["--held"]) < 2.5) l += 0.02;
+  uit["--tweede"] = eigen && tweede ? tweede : springt();
+  return uit;
+}
+const maak = (soort, k) => kleurenBij(soort, k, kleuren(soort, { ...vlakVan(k), eis: THEMAS[k.thema].eis }, k.kleur));
 
 /**
  * De tokens voor deze keuze, of null als alles standaard is: dan gelden tokens.css en de huisstijl van de cloud zoals altijd. Koos iemand bij
  * Standaard alleen andere hoeken of letters, dan blijven de kleuren er ook af.
  */
 export function maakStijl(keuze, huis) {
-  const k = ingevuld(keuze, huis), samen = vorm(k), metKleur = k.thema !== "standaard" || k.eigenKleur || !!k.tint;
+  const k = ingevuld(keuze, huis), samen = vorm(k), metKleur = !!k.pakket || k.thema !== "standaard" || k.eigenKleur || !!k.tint;
   if (!metKleur && !Object.keys(samen).length && k.skin === "strak") return null;
-  return { ...(k.skin === "strak" ? {} : { skin: k.skin }), ...Object.fromEntries(["licht", "donker", "zwart"].map((soort) => [soort, { ...(metKleur ? maak(soort, k) : {}), ...samen }])) };
+  return { ...(k.skin === "strak" ? {} : { skin: k.skin }), ...(k.pakket ? { blad: `${k.pakket.pad}/stijl.css` } : {}), ...Object.fromEntries(["licht", "donker", "zwart"].map((soort) => [soort, { ...(metKleur ? maak(soort, k) : {}), ...samen }])) };
 }
 /** Een thema in het klein, los van wat er nu geldt: dus ook Standaard met alle kleuren, letters en hoeken erbij. */
 export const voorbeeld = (keuze, soort, huis) => { const k = ingevuld(keuze, huis); return { ...maak(soort, k), "--font": '"Geist", system-ui, sans-serif', "--radius-s": "8px", "--radius": "12px", "--hoek-knop": "10px", ...vorm(k) }; };
-/** De hoeken die een skin bij deze keuze heeft, voor zijn voorbeeld. */
-export const hoekenVan = (keuze) => ({ "--radius-s": "8px", "--radius": "12px", "--hoek-knop": "10px", ...vorm(ingevuld(keuze, null)) });

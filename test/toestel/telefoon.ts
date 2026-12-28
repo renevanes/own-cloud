@@ -481,10 +481,8 @@ await step("Kluis: uit de app zelf, versleuteld naar de cloud, en na terugkomen 
   // Je thema geldt ook hier, al komt dit scherm uit de app en niet van je cloud (ThemaRegel.java).
   const thema = async (id: string, kleur: string, skin: string) => {
     await page.evaluate(() => { location.hash = "#instellingen/thema"; });
-    for (const [kop, keuze] of [["Thema", `[data-kies=${id}]`], ["Skin", `[data-skinkeuze=${skin}]`]]) {
-      await page.locator(keuze).waitFor({ state: "attached" }); if (!(await page.locator(keuze).isVisible())) await page.locator("summary:visible", { hasText: kop }).click();
-      await page.locator(keuze).click();
-    }
+    const keuze = page.locator(`[data-kies=${id}]`); await keuze.waitFor({ state: "attached" }); if (!(await keuze.isVisible())) await page.locator("summary:visible", { hasText: "Thema" }).click(); await keuze.click();
+    await page.evaluate((s) => { location.hash = `#meer/stijl-${s}`; }, skin); await page.locator("[data-gebruik]").click(); await page.locator(".stijl-aan").waitFor();
     await until(`thema ${id}`, async () => (await page.evaluate(() => getComputedStyle(document.documentElement).getPropertyValue("--merk").trim())) === kleur);
     await page.evaluate(() => { location.hash = "#instellingen/meer"; });
   };

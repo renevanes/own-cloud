@@ -7,9 +7,11 @@ import { ApiError } from "./aanroep.js";
 import type { Ctx } from "./context.js";
 import { getSetting, setSetting } from "./db.js";
 import { trySend } from "./mail.js";
+import { isOp } from "../cluster/voorraad.js";
 
 const UUR = 3600_000;
-export interface Grens { bij: string; wat: string; wachtMs: number; vol: boolean }
+/** `op`: geen grens van je account, maar de aanbieder heeft zelf even niets over. */
+export interface Grens { bij: string; wat: string; wachtMs: number; vol: boolean; op?: boolean }
 
 const RAAD: Record<string, string> = {
   Scaleway: "Vraag bij Scaleway een hogere grens aan (console.scaleway.com, onder je organisatie bij Quotas).",
@@ -28,6 +30,7 @@ export function grensVan(e: unknown): Grens | null {
   if (e.service === "Scaleway" && (b?.type === "quotas_exceeded" || /quota exceeded/i.test(e.message))) return vol(b?.details?.[0]?.resource ? [b.details[0].resource, b.details[0].quota].filter(Boolean).join(", ") : "het aantal onderdelen in je organisatie");
   if (e.service === "deSEC" && e.status === 403 && /domain limit/i.test(e.message)) return vol("het aantal domeinen in je account");
   if (e.service === "Hetzner" && b?.error?.code === "resource_limit_exceeded") return vol("het aantal servers in je project");
+  if (e.service === "Hetzner" && isOp(b?.error?.code)) return { ...vol("geen servers over"), op: true };
   if (e.service === "UpCloud" && /LIMIT_REACHED/.test(b?.error?.error_code ?? "")) return vol("wat je account aan servers mag hebben");
   return null;
 }
@@ -38,6 +41,7 @@ export async function meldGrens(ctx: Ctx, g: Grens) {
   const sleutel = `${g.bij}:${g.wat}`, gemeld = getSetting<Record<string, number>>(ctx.db, "grens_gemeld") ?? {}, nu = Date.now();
   if (nu - (gemeld[sleutel] ?? 0) < 24 * UUR) return;
   setSetting(ctx.db, "grens_gemeld", { ...Object.fromEntries(Object.entries(gemeld).filter(([, t]) => nu - t < 24 * UUR)), [sleutel]: nu });
+  if (g.op) return trySend(ctx.mail, ctx.cfg.adminEmail, `Even geen servers over bij ${g.bij}`, `${g.bij} heeft nu geen server over van het formaat en op de plek die een klant nodig heeft.\n\nJe hoeft niets te doen: de cloud van je klant probeert het vanzelf opnieuw, zo nodig op een andere plek uit zijn pakket. Duurt het langer dan een dag, kies dan in het beheer bij Aanbod een andere plek of een ander formaat.`);
   const n = (ctx.db.prepare("SELECT COUNT(*) AS n FROM orders WHERE status IN ('paid','provisioning')").get() as { n: number }).n;
   const wachten = n ? `Betaalde bestellingen die hierop wachten: ${n}. Ze gaan vanzelf verder zodra het kan.` : "Er wacht nu geen betaalde bestelling op.";
   const raad = g.vol ? RAAD[g.bij] ?? "Vraag de aanbieder om een hogere grens." : `Over ongeveer ${Math.ceil(g.wachtMs / UUR)} uur mag het weer. Je hoeft niets te doen, maar gebeurt dit vaker, vraag dan om een hogere grens.`;
