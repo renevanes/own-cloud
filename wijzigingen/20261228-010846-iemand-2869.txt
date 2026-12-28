@@ -1,3 +1,0 @@
-Je cloud merkt nu zelf dat een taak echt vastzit en lost dat op: je reserve neemt het over en de server start opnieuw. Er wordt niets gewist, en je hoort het alleen als het niet hielp
-Loopt een back-up achter, dan staat er nu bij waarom, en of je er zelf iets aan moet doen
-Tijdens een back-uptest blijft je cloud vlot
