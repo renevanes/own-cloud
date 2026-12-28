@@ -19,7 +19,10 @@ import { runtime } from "./cluster/runtime.js";
 import { config } from "./config.js";
 import { db } from "./db.js";
 import { OWNER_ID } from "./users.js";
+import { taalVan } from "./taal/index.js";
 import { VERSION } from "./version.js";
+import { plekken } from "./webbundel.js";
+import { schilVan } from "./webschil.js";
 
 export interface Probleem { kenmerk: string; at: number; versie: string; /** "POST /api/health/fix" */ wat: string; status: number; keer: number; tekst: string }
 export const MAX = 100;
@@ -81,6 +84,11 @@ export async function installProblemen(app: FastifyInstance) {
 }
 
 export function probleemRoutes(app: FastifyInstance) {
+  /** De app komt als één bestand op een toestel. Een fout in een scherm vraagt hier in welk los bestand en op welke regel het was (web/features/fouten.js). */
+  app.get<{ Querystring: { app: string; waar: string } }>("/api/probleem/plek", { preHandler: requireAuth, schema: { querystring: object({ app: string(12), waar: { ...string(300), pattern: "^\\d+:\\d+(,\\d+:\\d+)*$" } }, ["app", "waar"]) } }, async (req, reply) => {
+    const schil = await schilVan(taalVan(req));
+    return schil.app && schil.app === req.query.app ? { plekken: plekken(schil.kaart, req.query.waar.split(",")) } : reply.code(404).send({ error: "Deze app hoort bij een andere versie van je cloud." });
+  });
   /** Wat het rapport over de cloud vertelt. Een ander dan de eigenaar krijgt alleen de versie: de rest gaat over de servers. */
   app.get<{ Querystring: { kenmerk?: string } }>("/api/probleem", { preHandler: requireAuth, schema: { querystring: object({ kenmerk: string(20) }) } }, async (req) => {
     const nu = Date.now(), eigenaar = uid(req) === OWNER_ID, basis = { versie: VERSION(), eigenaar };

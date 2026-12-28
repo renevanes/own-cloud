@@ -27,6 +27,8 @@ const kijkVersie = async () => {
 };
 
 export async function showLogin() {
+  // Wat de pagina alvast vroeg (VOORUIT in src/webschil.ts) is van vóór het inloggen: ophalen en weggooien, anders krijgt de app dat straks alsnog als antwoord.
+  for (const l of $$('link[rel="preload"][as="fetch"]')) { l.remove(); fetch(l.href).catch(() => {}); }
   $("#loginApp").hidden = !(linking && canOpenApp);
   $("#loginKeuzes").hidden = !window.EigenPhone; // in de app: terug naar de keuzes van het startscherm
   $("#app").hidden = true; $("#invite").hidden = true; $("#login").hidden = false;

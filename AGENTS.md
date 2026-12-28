@@ -76,6 +76,8 @@ Lijsten waar iedereen iets aan toevoegt, ontstaan uit de bestanden zelf. Werk er
   `web/shared/plat.js`. Dus geen `LIKE` en geen `toLowerCase().includes`. Zet je scherm erbij in `test/zoeken-accenten.test.ts` of `test/browser/zoeken-accenten.spec.ts`.
 - **Offline (`web/sw.js`)**: de lijst met bestanden en de naam van de verzameling maakt de server uit de inhoud
   (`src/webschil.ts`). Alles in `web/schermen`, `web/features`, `web/shared` en `web/fonts` hoort er vanzelf bij. Niets ophogen of bijhouden.
+  Op een toestel is dat één `app.js` en twee bestanden met opmaak: de server plakt ze aan elkaar (`src/webbundel.ts`), jij schrijft gewoon losse bestanden. Een browserproef die in de
+  pagina iets inlaadt met een eigen stand (`vak`, `lade`) neemt `/bundel/shared/…`: dat is dezelfde als die van de app. Staat er in een foutmelding `/app.js:12:345`, dan zegt `scripts/plek.ts` waar dat is.
   Wat alvast klaargezet wordt om zonder verbinding te openen staat per onderdeel in `web/sw-voorraad.js`.
   Moet een nieuw onderdeel ook zonder verbinding te vinden zijn, geef het dan een regel in `ZOEK` (`web/sw-zoeken.js`), naast de zoekbron op de
   server. Kan er iets nieuws in een lijst of agenda staan die iemand zonder verbinding maakt, dan hoort het in `WIJST` (`web/sw-wachtrij.js`).

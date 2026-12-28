@@ -47,6 +47,18 @@ test("een fout in een scherm na een tik staat onderin, met de knop", async ({ pa
   const t = await klembord(page); expect(t).toContain("TypeError: Cannot read properties of undefined"); expect(t).toContain("Plek in de code:");
 });
 
+test("de app is op je toestel één bestand, en het rapport noemt toch het losse bestand met de regel", async ({ page }) => {
+  await openOp(page, "contacten");
+  await page.evaluate(async () => {
+    const zin = "Dit album is er niet meer.", code = (await (await fetch("/app.js")).text()).split("\n"), regel = code.findIndex((r) => r.includes(zin)), waar = `${regel + 1}:${code[regel].indexOf(zin) + 1}`;
+    const b = document.createElement("button"); b.id = "stuk"; b.textContent = "Stuk"; b.style.cssText = "position:fixed;top:0;left:0;z-index:99"; document.body.append(b);
+    b.onclick = () => { const e = new TypeError("proef in een scherm"); e.stack = `TypeError: proef in een scherm\n    at switchTab (${location.origin}/app.js:${waar})`; throw e; };
+  });
+  const gevraagd = page.waitForResponse((r) => r.url().includes("/api/probleem/plek")); await page.locator("#stuk").click(); expect((await gevraagd).status()).toBe(200);
+  const m = page.locator("#melding"); await m.getByRole("button", { name: "Probleem kopiëren" }).click(); await expect(m).toContainText("Gekopieerd.");
+  expect(await klembord(page)).toMatch(/at switchTab \(\/schermen\/tabs\.js:\d+\)/);
+});
+
 test("Probleem doorgeven bij Hulp: een kort scherm, met je eigen woorden erbij", async ({ page }) => {
   await openOp(page, "instellingen/hulp"); await page.locator('.settings-sec:not([hidden]) a[href="#instellingen/probleem"]').click();
   const root = page.locator('.settings-sec[data-sec="probleem"]'); await expect(root.locator("select")).toHaveCount(0);
