@@ -142,8 +142,8 @@ export function maakGesprek(kit, vak, op) {
       const doel = rond || (!eind && (r.later || r.gesprek.nieuw > 5) ? st.grens : 0); st.onder = !doel;
       tekenKop(); teken();
       if (doel) naarNr(doel, !!rond); meetOnder(); void gelezen(); for (const o of st.gemist.splice(0)) hoor(o);
-      // Op een trage telefoon duurt het klad even. Typte je intussen al, dan blijft dat staan.
-      klad ??= await haal(KLAD, {}); if (mijn === beurt) { const t = veld(); if (t.value || st.wijzigt) bewaarKlad(); else t.value = klad[id] ?? ""; groei(); if (!matchMedia("(max-width: 900px)").matches) $("textarea").focus({ preventScroll: true }); }
+      // Op een trage telefoon duurt het klad even. Typte je intussen al, dan blijft dat staan. Typ je ergens anders, zoals in het zoekveld, dan blijft de cursor daar.
+      klad ??= await haal(KLAD, {}); if (mijn === beurt) { const t = veld(); if (t.value || st.wijzigt) bewaarKlad(); else t.value = klad[id] ?? ""; groei(); if (!matchMedia("(max-width: 900px)").matches && !document.activeElement?.matches("input, textarea, select")) $("textarea").focus({ preventScroll: true }); }
     } catch (err) {
       if (mijn !== beurt) return; st.fout = true; st.laadt = false;
       $(".chat-naam").innerHTML = "<b>Chat</b>"; $(".chat-invoer").hidden = true; $(".chat-leeg").hidden = false;
