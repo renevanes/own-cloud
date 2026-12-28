@@ -1,5 +1,12 @@
 [
   {
+    "version": "1.261",
+    "date": "2026-12-28",
+    "changes": [
+      "De bouwstenen waarmee je cloud mail ophaalt en verstuurt zijn bijgewerkt naar een nieuwere versie, net als een bouwsteen van het programma op je computer."
+    ]
+  },
+  {
     "version": "1.260",
     "date": "2026-12-28",
     "changes": [
