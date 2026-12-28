@@ -27,7 +27,7 @@ esac
   return Object.fromEntries(fs.readFileSync(uit, "utf8").trim().split("\n").map((r) => { const i = r.indexOf("="); return [r.slice(0, i), JSON.parse(r.slice(i + 1))]; }));
 }
 const goed = (proef: string, description: string, login = "github-actions[bot]", state = "success") => ({ context: `getest/${proef}`, description, state, creator: { login } });
-const ALLES = { node: ["lang", "kort"], browser: ["1", "2"], core: ["java"] };
+const ALLES = { node: ["lang", "kort"], browser: ["1", "2", "3"], core: ["java"] };
 
 test("versienummer en beschreven wijzigingen tellen niet mee, al het andere wel", () => {
   git("init", "-q"); zet("src/a.ts", "1"); zet("VERSION", "1"); zet("wijzigingen/x.txt", "x");
@@ -40,9 +40,15 @@ test("versienummer en beschreven wijzigingen tellen niet mee, al het andere wel"
 
 test("alleen wat met deze code slaagde wordt overgeslagen; bij twijfel alles", () => {
   const nu = afdruk();
-  assert.deepEqual(nodig([goed("node-lang", nu), goed("browser-2", nu)]), { node: ["kort"], browser: ["1"], core: ["java"] });
-  assert.deepEqual(nodig(["node-lang", "node-kort", "browser-1", "browser-2", "core-java"].map((p) => goed(p, nu))), { node: [], browser: [], core: [] });
+  assert.deepEqual(nodig([goed("node-lang", nu), goed("browser-2", nu)]), { node: ["kort"], browser: ["1", "3"], core: ["java"] });
+  assert.deepEqual(nodig(["node-lang", "node-kort", "browser-1", "browser-2", "browser-3", "core-java"].map((p) => goed(p, nu))), { node: [], browser: [], core: [] });
   assert.deepEqual(nodig([goed("node-lang", "0".repeat(64)), goed("node-kort", nu, "iemand"), goed("core-java", nu, undefined, "failure")]), ALLES);
   assert.deepEqual(nodig([]), ALLES);
   assert.deepEqual(nodig(null), ALLES, "GitHub antwoordt niet");
+});
+
+test("een voorstel en een uitgave verdelen de browserproeven in evenveel delen, zodat er geen deel ongetest blijft", () => {
+  const lees = (f: string) => fs.readFileSync(f, "utf8"), voorstel = lees(".github/workflows/webapp.yml"), n = ALLES.browser.length;
+  assert.ok(voorstel.includes(`matrix: { deel: [${ALLES.browser.join(", ")}] }`), "elk deel draait bij een voorstel");
+  for (const w of [voorstel, lees(".github/workflows/ci.yml")]) assert.deepEqual([...w.matchAll(/--shard=\$\{\{ matrix\.deel \}\}\/(\d+)/g)].map((m) => Number(m[1])), [n]);
 });

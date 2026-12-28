@@ -21,7 +21,7 @@ case "${1:-}" in
       done
     done
     lijst() { local naam=$1 uit=""; shift; for D in "$@"; do [[ " $KLAAR " == *" getest/$naam-$D "* ]] || uit+="${uit:+,}\"$D\""; done; echo "[$uit]"; }
-    NODE=$(lijst node lang kort); BROWSER=$(lijst browser 1 2); CORE=$(lijst core java)
+    NODE=$(lijst node lang kort); BROWSER=$(lijst browser 1 2 3); CORE=$(lijst core java)
     printf 'node=%s\nbrowser=%s\ncore=%s\n' "$NODE" "$BROWSER" "$CORE" >> "${GITHUB_OUTPUT:-/dev/stdout}"
     echo "Nog te doen: node $NODE, browser $BROWSER, Java-kern $CORE" >&2 ;;
   *) sed -n '2,8p' "$0" >&2; exit 2 ;;
