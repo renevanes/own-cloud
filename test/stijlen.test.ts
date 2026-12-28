@@ -10,8 +10,8 @@ process.env.DATA_DIR = path.join(tmp, "data"); process.env.MAIL_DOMAINS = "stijl
 const { buildApp } = await import("../src/server.js");
 const { setPassword, createToken } = await import("../src/auth.js");
 const { db } = await import("../src/db.js");
-const { fout, VORMEN } = await import("../src/stijlen/pakket.js");
-const { lees, stijl: kort, stijlnamen } = await import("../src/stijlen/index.js");
+const { fout, leesMap, VORMEN } = await import("../src/stijlen/pakket.js");
+const { stijl: kort, stijlnamen } = await import("../src/stijlen/index.js");
 const kleur = await import("../web/shared/stijl.js" as string), tekening = await import("../web/shared/bouwstenen.js" as string);
 const MAPPEN = fs.readdirSync("stijlen", { withFileTypes: true }).filter((d) => d.isDirectory()).map((d) => d.name).sort();
 let app: Awaited<ReturnType<typeof buildApp>>, token: string;
@@ -24,7 +24,7 @@ after(async () => { await app.close(); db.close(); fs.rmSync(tmp, { recursive: t
 test("elke map in stijlen/ is een goed pakket, met plaatjes, een licentie bij het lettertype en uitleg in elke taal", () => {
   assert.ok(MAPPEN.length >= 3); assert.deepEqual(stijlnamen().map(([id]) => id), MAPPEN);
   for (const id of MAPPEN) {
-    const { stijl, bestanden } = lees(id); assert.ok(stijl.over.en, `${id}: over in het Engels`);
+    const { stijl, bestanden } = leesMap("stijlen", id); assert.ok(stijl.over.en, `${id}: over in het Engels`);
     for (const b of ["vandaag", "mail", "agenda"]) assert.ok(bestanden.has(`${b}.webp`), `node scripts/stijlbeelden.mjs ${id}`);
     if (stijl.letter) assert.match(bestanden.get("letter.txt")!.toString(), /SIL Open Font License/i, id);
   }
@@ -40,7 +40,7 @@ test("elke stijl is leesbaar met zijn eigen kleuren en met elk thema, ook op het
 });
 
 test("een pakket dat iets van buiten haalt, andere schermen raakt of vormen vraagt die niet bestaan, doet niet mee", () => {
-  const goed = lees("atlas"), met = (s: object, css?: string, extra: [string, Buffer][] = []) => fout("atlas", { ...goed.stijl, ...s } as typeof goed.stijl, new Map([...goed.bestanden, ...(css === undefined ? [] : [["stijl.css", Buffer.from(css)] as [string, Buffer]]), ...extra]));
+  const goed = leesMap("stijlen", "atlas"), met = (s: object, css?: string, extra: [string, Buffer][] = []) => fout("atlas", { ...goed.stijl, ...s } as typeof goed.stijl, new Map([...goed.bestanden, ...(css === undefined ? [] : [["stijl.css", Buffer.from(css)] as [string, Buffer]]), ...extra]));
   assert.equal(met({}), null); const in_ = (r: string) => `:root[data-skin=atlas] { ${r} }`; assert.equal(met({}, in_("& a { color: red; }")), null);
   for (const css of [in_("& a { background: url(https://elders.test/x.png); }"), in_("& a { background: url('//elders.test/x.png'); }"), in_("& a { background: url(/api/me); }"), in_("& a { background: url(../rapport/lijnen.svg); }"), '@import "x.css";', in_("& a { background: image-set('https://x.test/a' 1x); }"), "a { color: red; }", `${in_("")} body { display: none; }`, ":root[data-skin=rapport] { color: red; }", in_("& a {"), in_("} }")]) assert.ok(met({}, css), css);
   for (const s of [{ id: "rapport" }, { naam: "<b>" }, { versie: 0 }, { kleur: { h: 1, c: 1, kleur: "red" } }, { held: { l: 0.9, c: 0 } }, { letter: 'x"; }' }, { vormen: { dag: "iets" } }, { vormen: { iets: "rug" } }, { over: {} }, { hoeken: "scheef" }]) assert.ok(met(s), JSON.stringify(s));
@@ -48,7 +48,7 @@ test("een pakket dat iets van buiten haalt, andere schermen raakt of vormen vraa
 });
 
 test("kiezen: de beschrijving komt met je account mee, en alles staat onder een adres dat bij de inhoud hoort", async () => {
-  const { stijlen } = (await haal("/api/stijlen")).json(); assert.deepEqual(stijlen.map((s: { id: string }) => s.id), MAPPEN); assert.deepEqual(stijlen[0].beelden, ["vandaag", "mail", "agenda"]);
+  const { stijlen } = (await haal("/api/stijlen")).json(); assert.deepEqual(stijlen.map((s: { id: string }) => s.id), MAPPEN); assert.deepEqual(Object.keys(stijlen[0].beelden), ["vandaag", "mail", "agenda"]);
   assert.equal((await haal("/api/stijlen", false)).statusCode, 401);
   const en = (await haal("/api/stijlen", true, { "accept-language": "en" })).json().stijlen; assert.notEqual(en[0].over, stijlen[0].over);
   assert.equal((await kies({ skin: "rapport" })).pakket.pad, stijlen.find((s: { id: string }) => s.id === "rapport").pad);

@@ -1,10 +1,22 @@
 # Stijlen
 
 Een stijl bepaalt hoe de app eruitziet: de vorm van knoppen, kaarten en balken, het lettertype, de kleuren en welke tekeningen er op een scherm staan. Je kiest
-er een bij Meer, Stijlen. Elke map hier is één stijl. Maak er gerust een bij: het kost de cloud niets, want een toestel haalt alleen de stijl op die iemand gebruikt.
+er een bij Meer, Stijlen. Elke map hier is één stijl. Maak er gerust een bij: het kost niets, want een cloud en een toestel halen alleen de stijl op die iemand gebruikt.
 
 Een stijl is **opmaak en geen code**. Hij kan dus niet bij je gegevens, en gaat niet stuk als een scherm verandert: de app tekent, de stijl zegt welke vorm en
 geeft hem kleur. De zes stijlen die in de app zelf zitten (Strak, Vlak, Glas, Reliëf, Strip en Klassiek) staan in `web/shared/skins.css`.
+
+## Los uitgegeven
+
+Een stijl hoort niet bij een versie van de cloud. Voeg je een voorstel samen met alleen wijzigingen in `stijlen/`, dan komt er geen nieuwe versie: `.github/workflows/stijlen.yml`
+kijkt het voorstel na en zet daarna elk gewijzigd pakket bij de uitgave [stijlen](https://github.com/renevanes/own-cloud/releases/tag/stijlen), met een lijst die ondertekend is met de
+sleutel van Eigen Cloud. Een cloud kijkt daar elke dag, en als iemand de plank opent (`src/stijlen/winkel.ts`). Kiest iemand een stijl, dan haalt de cloud het pakket op, kijkt
+het na en bewaart het in de database. Een nieuwe versie van een stijl die iemand gebruikt komt vanzelf mee; de eigenaar kan dat uitzetten bij Regels.
+
+- Zet bij elke wijziging `versie` hoger en schrijf bij `nieuw` in één zin wat er beter is. Een versie die uit is verandert nooit meer; de controle let daarop.
+- Fout uitgegeven? Zet hem goed met een hogere versie. Terug naar een lagere kan niet.
+- Heeft de stijl iets nodig wat een oudere app niet heeft, zet dan `bouwstenen` hoger: een cloud die dat nog niet kan, krijgt hem niet te zien en houdt de versie die hij had.
+- Wat hier staat zit ook in de servers, zodat de stijlen er zonder internet meteen zijn. Van dezelfde stijl telt de hoogste versie.
 
 ## Wat erin zit
 
@@ -24,6 +36,7 @@ Samen hooguit 400 kB. De opmaak haalt alleen bestanden uit de eigen map. `src/st
 {
   "id": "atlas", "naam": "Atlas", "versie": 1, "bouwstenen": 1,
   "over": { "nl": "Eén zin over de stijl.", "en": "One sentence about the style." },
+  "nieuw": { "nl": "Wat deze versie beter maakt.", "en": "What this version improves." },
   "kleur": { "h": 165, "c": 0.55, "kleur": "#17493f", "tweede": "#e0703a" },
   "held": { "l": 0.302, "c": 0.044 }, "boven": true,
   "hoeken": "gewoon", "letter": "Hanken Grotesk",
@@ -32,7 +45,7 @@ Samen hooguit 400 kB. De opmaak haalt alleen bestanden uit de eigen map. `src/st
 ```
 
 - `id`: alleen kleine letters, 3 tot 12, gelijk aan de naam van de map.
-- `versie`: een hoger getal bij elke wijziging. Heeft niets met de versie van de cloud te maken.
+- `versie`: een hoger getal bij elke wijziging. Heeft niets met de versie van de cloud te maken. `nieuw` mag weg zolang er maar één versie is.
 - `bouwstenen`: wat de app minstens moet kunnen (`BOUWSTENEN` in `pakket.ts`).
 - `kleur`: zoals een thema in `web/shared/stijl.js`: `h` en `c` zijn de tint van de vlakken, `kleur` is die van knoppen, `tweede` is wat er in een tekening uitspringt.
   Kiest iemand een thema, dan krijgt de stijl die kleuren. Schrijf daarom in de opmaak nooit een kleur die bij het thema hoort, maar gebruik de tokens.

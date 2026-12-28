@@ -23,7 +23,14 @@ const { verversEigenaar } = await import("../../src/users.js");
 const { resetRateLimitsForTests } = await import("../../src/security/rateLimit.js");
 const { postvakOpAdres } = await import("../../src/postvakken/toegang.js");
 const { vraag } = await import("../../src/gezin/kinderen.js");
+const { bron: stijlbron } = await import("../../src/stijlen/winkel.js"), { stijlwinkel } = await import("../helpers/stijlwinkel.js");
 const app = await buildApp();
+/** De winkel met stijlen is dicht, behalve in de proef die er een opent; `null` sluit hem weer. */
+stijlbron.adres = "uit"; let stijlen: Awaited<ReturnType<typeof stijlwinkel>> | null = null;
+app.post<{ Body: { versie: number | null; nieuw?: string; stuk?: boolean } }>("/__test/stijlwinkel", async (req) => {
+  const { versie, nieuw, stuk = false } = req.body; if (versie === null) { stijlen?.dicht(); stijlen = null; db.prepare("DELETE FROM stijlen").run(); return { ok: true }; }
+  stijlen ??= await stijlwinkel(); stijlen.st.stuk = stuk; stijlen.geefUit("proef", { versie, ...(nieuw ? { nieuw: { nl: nieuw, en: nieuw } } : {}) }, `--proef: ${versie};`); stijlen.vergeet(); return { ok: true };
+});
 // De app op je telefoon geeft de service worker zelf antwoord op dit adres (OfflineSleutel.java); in een proef met window.EigenPhone doet deze server dat.
 let appSleutel = 7; // 0 = een oude app, die dit nog niet kan; -1 = de telefoon hapert
 app.get("/eigen-app/sleutel", async (req, reply) => (!appSleutel || req.headers["x-eigen-slot"] !== "1" ? reply.code(404).send() : reply.header("x-eigen-slot", "app").code(appSleutel < 0 ? 503 : 200).send(appSleutel < 0 ? {} : { sleutel: Buffer.alloc(32, appSleutel).toString("base64") })));

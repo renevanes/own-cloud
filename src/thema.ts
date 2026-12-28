@@ -10,20 +10,20 @@ import { persoon, requireAuth } from "./auth.js";
 import { geldt } from "./beleid/index.js";
 import { registreerInstelling } from "./beleid/lijst.js";
 import { getSetting, setSetting } from "./db.js";
-import { stijl, stijlnamen, type Kort } from "./stijlen/index.js";
+import { neem, stijl, stijlnamen, type Kort } from "./stijlen/index.js";
 
 /** Dezelfde als THEMAS in web/shared/stijl.js (test/thema.test.ts). */
 export const THEMAS = [["standaard", "Standaard"], ["zee", "Zee"], ["bos", "Bos"], ["zand", "Zand"], ["bes", "Bes"], ["lavendel", "Lavendel"], ["inkt", "Inkt"], ["boek", "Boek"], ["contrast", "Hoog contrast"]] as const;
 /** De vormen die in de app zelf zitten, dezelfde als SKINS in web/shared/stijl.js. */
 export const VORMEN = [["strak", "Strak"], ["vlak", "Vlak"], ["glas", "Glas"], ["relief", "Reliëf"], ["strip", "Strip"], ["klassiek", "Klassiek"]] as const;
-/** Alles wat iemand als stijl kan kiezen: die vormen en de losse pakketten (src/stijlen). In de opslag en op de lijn heet dit `skin`, zoals altijd. */
-const SKINS: readonly (readonly [string, string])[] = [...VORMEN, ...stijlnamen()];
+/** Alles wat iemand als stijl kan kiezen: die vormen en de losse pakketten (src/stijlen), en daar kunnen er elke dag bij komen. In de opslag en op de lijn heet dit `skin`, zoals altijd. */
+const vorm = (id: string) => VORMEN.some(([v]) => v === id), skins = (): readonly (readonly [string, string])[] => [...VORMEN, ...stijlnamen()];
 registreerInstelling({ id: "thema", naam: "Thema", uitleg: "Kleuren, hoeken en letters van de app. Licht of donker kiest iedereen altijd zelf.", soort: "keuze", standaard: "standaard", keuzes: THEMAS, elders: true });
-registreerInstelling({ id: "skin", naam: "Stijl", uitleg: "Hoe de schermen, knoppen, kaarten en balken eruitzien. Elke stijl past bij elk thema.", soort: "keuze", standaard: "strak", keuzes: SKINS, elders: true });
+registreerInstelling({ id: "skin", naam: "Stijl", uitleg: "Hoe de schermen, knoppen, kaarten en balken eruitzien. Elke stijl past bij elk thema.", soort: "keuze", standaard: "strak", get keuzes() { return skins(); }, elders: true });
 
 const keuze = (...waarden: string[]) => ({ enum: [...waarden, null] });
 const properties = {
-  thema: keuze(...THEMAS.map(([id]) => id)), skin: keuze(...SKINS.map(([id]) => id)), tint: keuze("neutraal", "zacht", "vol"), hoeken: keuze("recht", "gewoon", "rond"), letter: keuze("geist", "leesbaar", "schreef", "apparaat"),
+  thema: keuze(...THEMAS.map(([id]) => id)), skin: { type: ["string", "null"], pattern: "^[a-z]{3,12}$" }, tint: keuze("neutraal", "zacht", "vol"), hoeken: keuze("recht", "gewoon", "rond"), letter: keuze("geist", "leesbaar", "schreef", "apparaat"),
   /** #rrggbb, of "huis": de kleur uit de huisstijl van de cloud. */
   kleur: { type: ["string", "null"], pattern: "^(#[0-9a-f]{6}|huis)$" },
 };
@@ -40,7 +40,7 @@ export const kiesThema = (userId: number, thema: string) => zetThema(userId, { .
 
 /** Wat er geldt. `vast` en `skinVast`: welke laag het thema of de skin voor je bepaalt. */
 export function themaVan(userId: number): Thema & { vast?: string; skinVast?: string; pakket?: Kort } {
-  const { skin, ...eigen } = eigenThema(userId), t = geldt("thema", userId), s = geldt("skin", userId), pakket = stijl(s.stand === "verplicht" ? String(s.waarde) : skin ?? (s.stand === "vrij" ? undefined : String(s.waarde)));
+  const { skin, ...eigen } = eigenThema(userId), t = geldt("thema", userId), s = geldt("skin", userId), welke = s.stand === "verplicht" ? String(s.waarde) : skin ?? String(s.waarde), pakket = vorm(welke) ? undefined : stijl(welke);
   return {
     ...(t.stand === "vrij" ? {} : { thema: String(t.waarde) }), ...(t.stand === "verplicht" ? { vast: t.laag } : eigen),
     ...(s.stand === "vrij" ? {} : { skin: String(s.waarde) }), ...(s.stand === "verplicht" ? { skinVast: s.laag } : skin ? { skin } : {}), ...(pakket ? { pakket } : {}),
@@ -57,6 +57,7 @@ export const thema = {
       const dicht = (id: string) => geldt(id, wie).stand === "verplicht", velden = Object.keys(req.body);
       if (velden.includes("skin") && dicht("skin")) return reply.code(403).send({ error: "De stijl is voor je vastgezet. Vraag het aan wie je cloud beheert." });
       if (velden.some((v) => v !== "skin") && dicht("thema")) return reply.code(403).send({ error: "Het thema is voor je vastgezet. Vraag het aan wie je cloud beheert." });
+      if (req.body.skin && !vorm(req.body.skin)) await neem(req.body.skin); // staat hij nog in de winkel, dan haalt de cloud hem nu op
       zetThema(wie, req.body);
       return { ok: true, thema: themaVan(wie) };
     });

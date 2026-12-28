@@ -45,15 +45,19 @@ export const echtTag = (versie: string) => `echt-${versie}`;
 export const doelVan = (tekst: string) => `eigen-cloud-uitgave:${crypto.createHash("sha256").update(tekst).digest("hex")}`;
 export const vingerafdruk = (s: Sleutel) => crypto.createHash("sha256").update(Buffer.from(s.n, "base64url")).digest("hex").slice(0, 16);
 
+/** Met welke van onze sleutels deze tekst ondertekend is (handtekening in base64), of niets. */
+export const ondertekendMet = (tekst: string, handtekening: string, sleutels = SLEUTELS): Sleutel | undefined => {
+  const teken = Buffer.from(handtekening, "base64"); if (!teken.length) return undefined;
+  return sleutels.find((s) => crypto.verify("sha256", Buffer.from(tekst), crypto.createPublicKey({ key: { kty: "RSA", ...s }, format: "jwk" }), teken));
+};
+
 /** Klopt het kenmerk (de annotaties uit de registry)? Gooit NietEcht als geen van de twee bewijzen klopt. */
 export async function keurKenmerk(a: Record<string, string> | undefined, u: Uitgever): Promise<Echt> {
   const tekst = a?.[KOP] ?? "", m = VORM.exec(tekst);
   if (!m) throw new NietEcht("Het echtheidskenmerk van deze versie is niet te lezen");
   const wat = { versie: m[1], commit: m[2], server: m[3], webserver: m[4], gemaakt: Date.parse(m[5]) };
-  const teken = Buffer.from(a![`${KOP}.handtekening`] ?? "", "base64");
-  for (const s of u.sleutels) {
-    if (teken.length && crypto.verify("sha256", Buffer.from(tekst), crypto.createPublicKey({ key: { kty: "RSA", ...s }, format: "jwk" }), teken)) return { ...wat, door: "sleutel", sleutel: vingerafdruk(s) };
-  }
+  const sleutel = ondertekendMet(tekst, a![`${KOP}.handtekening`] ?? "", u.sleutels);
+  if (sleutel) return { ...wat, door: "sleutel", sleutel: vingerafdruk(sleutel) };
   const nee = await keurUitgavePas(a![`${KOP}.github`], { mag: u.github, bestand: u.github.bestand, doel: doelVan(tekst), gemaakt: wat.gemaakt });
   if (nee) throw new NietEcht("Het echtheidskenmerk van deze versie klopt niet");
   return { ...wat, door: "github" };

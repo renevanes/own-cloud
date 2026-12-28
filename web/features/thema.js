@@ -28,9 +28,11 @@ function maak({ api, esc, me, section }) {
   const huis = () => /^#[0-9a-f]{6}$/.exec(getComputedStyle(root).getPropertyValue("--huis-kleur").trim())?.[0] ?? null;
   /** Wat er geldt. Het thema en de stijl kunnen elk apart zijn vastgezet. */
   const nu = () => { const eigen = hier ?? account, { skin, pakket } = account.skinVast ? account : eigen; return { ...(account.vast ? account : eigen), skin, pakket }; };
-  /** De losse stijlen die je cloud heeft, met hun beschrijving. Eén keer halen is genoeg: een nieuwe versie van de cloud laadt de app opnieuw. */
+  /** De losse stijlen (stijlen/ en de winkel, src/stijlen). `plank` haalt ze opnieuw op: er kan er een bij zijn gekomen, los van een nieuwe versie van de cloud. */
   let pakketten = null;
-  const haalStijlen = async () => (pakketten ??= (await api("/api/stijlen")).stijlen);
+  const plank = async () => { const r = await api("/api/stijlen"); pakketten = r.stijlen; return r; }, haalStijlen = async () => pakketten ?? (await plank()).stijlen;
+  /** Zorgt dat de nieuwste versie van een stijl in je cloud staat; pas dan kan een toestel hem gebruiken. */
+  async function neem(id) { if (id in SKINNAMEN) return; const { stijl } = await api(`/api/stijlen/${id}`, { method: "POST" }); pakketten = [...(pakketten ?? []).filter((p) => p.id !== id), stijl]; }
 
   function pas() {
     const stijl = maakStijl(nu(), huis());
@@ -114,12 +116,12 @@ function maak({ api, esc, me, section }) {
   window.addEventListener("nacht", () => teken());
   window.addEventListener("huisstijl", pas);
   /** Bewaarde dit toestel een eigen keuze, dan kan de stijl intussen een nieuwe versie hebben. */
-  async function ververs() { if (!hier?.pakket) return; try { const p = (await haalStijlen()).find((x) => x.id === hier.skin); if (p && p.pad !== hier.pakket.pad) { hier.pakket = p; pas(); } } catch { /* zonder verbinding: wat er staat blijft werken */ } }
+  async function ververs() { if (!hier?.pakket) return; try { const p = (await haalStijlen()).find((x) => x.id === hier.skin); if (p?.heeft && p.pad !== hier.pakket.pad) { hier.pakket = p; pas(); } } catch { /* zonder verbinding: wat er staat blijft werken */ } }
   return {
     /** Welke tekeningen de gekozen stijl gebruikt (features/bouwstenen.js). */
     vormen: () => ingevuld(nu()).pakket?.vormen ?? {},
     /** Voor de plank met stijlen (features/stijlen.js). */
-    stijlen: haalStijlen, stijl: () => ingevuld(nu()).skin, kiesStijl: (id) => zet({ skin: id }), stijlVast: () => (account.skinVast ? STIJLDOOR[account.skinVast] ?? STIJLDOOR.cloud : ""), alleenHier: () => !!hier,
+    plank, stijl: () => ingevuld(nu()).skin, kiesStijl: async (id) => { try { await neem(id); } catch (err) { return void melding(err.message); } await zet({ skin: id }); }, stijlVast: () => (account.skinVast ? STIJLDOOR[account.skinVast] ?? STIJLDOOR.cloud : ""), alleenHier: () => !!hier,
     /** Wat je cloud zegt (/api/me): na het inloggen en na een keuze op een ander scherm. */
     zet(t) { account = t ?? {}; pas(); void ververs(); },
     /** Eerst de stijlen: Terug naar standaard kan dan ook weer ongedaan worden gemaakt met een los pakket. */
