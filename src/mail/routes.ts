@@ -51,7 +51,7 @@ function tellingOf(me: number, alleen?: string) {
   const later = db.prepare(`SELECT COUNT(*) AS total, COALESCE(SUM(m.is_read = 0), 0) AS unread FROM mail_snooze s JOIN messages m ON m.id = s.message_id WHERE s.user_id = ? AND s.returned IS NULL AND m.folder = 'archive'${alleen ? ` AND m.id IN (${alleen})` : ""}`).get(me) as { total: number; unread: number };
   const archive = rows.find((r) => r.folder === "archive");
   if (archive) { archive.total -= later.total; archive.unread -= later.unread; }
-  return { snoozed: later.total, folders: FOLDERS.map((f) => ({ folder: f, total: 0, unread: 0, ...rows.find((r) => r.folder === f) })), labels: alleen ? db.prepare(`SELECT DISTINCT value FROM messages, json_each(labels) WHERE labels <> '[]' AND messages.id IN (${alleen})`).pluck().all() as string[] : labelsOf(me) };
+  return { snoozed: later.total, folders: FOLDERS.map((f) => ({ folder: f, total: 0, unread: 0, ...rows.find((r) => r.folder === f) })), labels: labelsOf(me, alleen) };
 }
 
 interface ListQuery { folder?: string; q?: string; label?: string; starred?: string; before?: string; beforeId?: string; limit?: string; postvak?: string; team?: Keuze }

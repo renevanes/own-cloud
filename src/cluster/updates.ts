@@ -646,7 +646,9 @@ export async function updateStep(svc: ClusterService, p: S, s: S, job?: { id: st
     }
     if (!queue.length) {
       // Bijwerken geeft de leiding door; daarna gaat hij terug naar de server die je als hoofdcloud koos. Lukt dat niet, dan is dat geen fout.
-      const thuis = vasteHoofd(svc) ?? (s.extra?.id === svc.self.id ? node(s.extra.van) : undefined), keer = Number(s.terug ?? 0);
+      // Behalve als die nog een oudere versie heeft dan de server die nu leidt.
+      const wie = vasteHoofd(svc) ?? (s.extra?.id === svc.self.id ? node(s.extra.van) : undefined), keer = Number(s.terug ?? 0);
+      const thuis = wie && !p.terug && compareVersions(versionOf(svc, wie) ?? "?", VERSION()) === -1 ? undefined : wie;
       if (thuis && thuis.id !== svc.self.id && keer < 3) {
         svc.event("update", "Je hoofdcloud neemt de leiding weer over");
         bewaarStand(svc, { ...s, queue, terug: keer + 1 });
@@ -693,6 +695,11 @@ export async function updateStep(svc: ClusterService, p: S, s: S, job?: { id: st
     if (!info && nodeInfos(svc)[n.id]?.updater) {
       if (!s.geenAntwoord) return { state: { ...s, queue, geenAntwoord: Date.now() } };
       return Date.now() - s.geenAntwoord < Math.min(timeout, 5 * 60_000) ? undefined : { fail: `${place(n)} antwoordt niet; de update is uitgesteld` };
+    }
+    // Wat we van een server onthielden kan van een vorige leider zijn. Draait hij intussen iets nieuwers, dan is hij klaar.
+    if (info && !p.terug && compareVersions(info.version, p.version) === 1) {
+      setSetting(svc, "node_info", { ...nodeInfos(svc), [n.id]: { ...info, at: Date.now() } });
+      return { state: { ...s, queue: queue.slice(1), geenAntwoord: null } };
     }
     if (info?.updater) {
       const reqId = `${p.version}-${n.id}-${Date.now().toString(36)}`;
