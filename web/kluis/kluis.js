@@ -11,7 +11,7 @@ import { bytes, datumTijd } from "/shared/weergave.js";
 import { api as netApi, bewaar, inApp, kopieer, oudeApp, vinger, weg, wekkers } from "./brug.js";
 import * as delen from "./delen.js";
 import { aantalDelen, alleenFysiek, bestandSleutel, DEEL, fysiekErbij, fysiekWeg, hoofdsleutel, inhoud, maakKluis, maakWachtwoord, metFysiek, nieuwWachtwoord, nieuweCode, openKluis, teZwak } from "./geheim.js";
-import { alles, api, stand as voorraad, vanCloud, verstuur, vulAan } from "./voorraad.js";
+import { alles, api, apiVeel, stand as voorraad, vanCloud, verstuur, vulAan } from "./voorraad.js";
 import { voegSamen } from "./samenvoegen.js";
 import { doelen, inhoudVan, isMap, mapVan } from "./mappen.js";
 import { maakNaast } from "./naast.js";
@@ -245,6 +245,13 @@ const k = {
     if (kluis === mijn) items.set(i.id, i); return i;
   },
   async wis(i) { await api("DELETE", `/api/kluis/items/${i.id}`); items.set(i.id, { ...i, weg: Date.now() }); },
+  /** Veel items tegelijk, zoals bij het binnenhalen van wachtwoorden: [{ oud, inhoud, id? }]. Geeft hoeveel er niet lukten (intussen ergens anders gewijzigd). */
+  async schrijfVeel(lijst, voortgang) {
+    const mijn = kluis, nu = Date.now(), klaar = await Promise.all(lijst.map(async ({ oud, inhoud, id = oud?.id ?? crypto.randomUUID() }) => { const versie = (oud?.versie ?? 0) + 1, delen = oud?.delen ?? 0, i = { ...inhoud, gewijzigd: nu }; return { i: { ...i, id, versie, delen, weg: null }, dicht: { id, kop: await mijn.kop(id, versie, i), versie, delen } }; }));
+    const op = new Map(klaar.map((x) => [x.i.id, x.i])), uit = await apiVeel(klaar.map((x) => x.dicht), { doorgaan: () => kluis === mijn, voortgang: (n) => { laatst = Date.now(); voortgang?.(n); } });
+    if (kluis === mijn) for (const x of uit) if (!x.fout) items.set(x.id, op.get(x.id)); return lijst.length - uit.filter((x) => !x.fout).length;
+  },
+  async wisVeel(lijst, voortgang) { const mijn = kluis, op = new Map(lijst.map((i) => [i.id, i])); for (const x of await apiVeel(lijst.map(({ id }) => ({ id })), { weg: true, voortgang, doorgaan: () => kluis === mijn })) if (!x.fout && kluis === mijn) items.set(x.id, { ...op.get(x.id), weg: Date.now() }); },
   haal: (i, voortgang) => haal(i, voortgang), bekijk: (i) => bekijk(i),
   /** Een blob als bestand in de kluis; `extra` komt mee in de kop, bijvoorbeeld { bij: <id> }. */
   bewaarBestand: (blob, naam, extra = {}, voortgang) => zetErin(blob, naam, extra, voortgang),
