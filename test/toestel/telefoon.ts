@@ -62,6 +62,15 @@ async function tap(re: RegExp, ms = 20_000) {
   const n = await until(`"${re.source}" op het scherm`, () => screen().find((x) => re.test(x.text)), ms);
   sh(`input tap ${Math.round(n.x)} ${Math.round(n.y)}`); await sleep(800);
 }
+/** Ja op een toestemmingsvraag van Android. Een tik terwijl die vraag nog opkomt gaat op een druk toestel wel eens verloren; dan nog een keer, zoals iemand dat ook doet. */
+async function toestaan(re = /^allow$/i) {
+  await tap(re);
+  await until("de toestemmingsvraag is weg", () => {
+    if (!/permissioncontroller/.test(/ResumedActivity.*/.exec(sh("dumpsys activity activities"))?.[0] ?? "")) return true;
+    const n = screen().find((x) => re.test(x.text)); if (n) { console.log("  De vraag om toestemming stond er nog; nog een keer getikt"); sh(`input tap ${Math.round(n.x)} ${Math.round(n.y)}`); }
+    return false;
+  }, 15_000);
+}
 /**
  * De meldingen openschuiven. Een druk toestel mist die opdracht wel eens; dan nog een keer, tot de melding er echt staat. Android 16 bundelt
  * alles van één app, en een tik op de bundel opent alleen de app. Dus eerst de bundel uitvouwen en dan de melding zelf, zoals iemand dat ook doet.
@@ -194,7 +203,7 @@ await step("Agenda: van de cloud naar de telefoon, met herinnering", async () =>
   const start = Math.ceil(Date.now() / 36e5) * 36e5 + 864e5;
   await api("POST", "/api/events", { title: "Uit de cloud", start, end: start + 36e5, reminder_min: 25 });
   await phoneSection("Agenda"); await flag("calendar").click({ force: true });
-  await tap(/^allow$/i);
+  await toestaan();
   const row = await until("afspraak op de telefoon", () => rows("content://com.android.calendar/events", "_id:title:hasAlarm", "title='Uit de cloud'")[0]);
   need(/hasAlarm=1/.test(row), "herinnering ontbreekt: " + row);
 });
@@ -262,7 +271,7 @@ await step("Contacten: van de cloud naar de telefoon", async () => {
   const foto = (await sharp({ create: { width: 200, height: 200, channels: 3, background: "#3377aa" } }).jpeg().toBuffer()).toString("base64");
   await api("POST", "/api/contacts", { name: "Anna Wolk", email: "anna@elders.test", phone: "+31612345678", foto });
   await phoneSection("Contacten"); await flag("contacts").click({ force: true });
-  await tap(/^allow$/i);
+  await toestaan();
   await until("contact op de telefoon", () => rows("content://com.android.contacts/raw_contacts", "display_name:account_type", "account_type='nl.eigencloud.app' AND deleted=0").some((r) => r.includes("Anna Wolk")));
   // Vanaf Android 17 staat het account niet meer bij de gegevens zelf, alleen nog bij het contact.
   const anna = /_id=(\d+)/.exec(rows("content://com.android.contacts/raw_contacts", "_id:display_name", "account_type='nl.eigencloud.app' AND deleted=0").find((r) => r.includes("Anna Wolk"))!)![1];
@@ -372,7 +381,7 @@ await step("Foto's: back-up met datum en plaats, en een nieuwe foto gaat vanzelf
   sh("mkdir -p /sdcard/DCIM/Camera"); toPhone(await make("een.jpg", "#884422"), "IMG_een.jpg");
   await phoneSection("Foto"); await flag("backupPhotos").click({ force: true });
   await page.locator("[data-scope=all]").click();
-  await tap(/^(allow all|allow)$/i); await until("toegang tot foto's", async () => (await info()).backup.permitted); await opWifi();
+  await toestaan(/^(allow all|allow)$/i); await until("toegang tot foto's", async () => (await info()).backup.permitted); await opWifi();
   const p = await until("foto in de cloud", async () => (await api("GET", "/api/photos")).find((x: any) => x.filename === "IMG_een.jpg"), 90_000);
   need(Math.abs(p.lat - 52.3667) < 0.01 && Math.abs(p.lon - 4.9) < 0.01, `plaats ontbreekt: ${p.lat}, ${p.lon}`);
   need(new Date(p.taken_at).getUTCFullYear() === 2026 && new Date(p.taken_at).getUTCMonth() === 4, "opnamedatum klopt niet: " + new Date(p.taken_at).toISOString());
@@ -524,7 +533,7 @@ await step("Melding bij de eerste mail; oude mail die binnenkomt meldt niets", a
     await flag("updates").click({ force: true }); await until("bijwerken weer aan", async () => (await info()).updates.on, 10_000); await sleep(1000);
     need(!ziet(/send you notifications/i) && !(await info()).notify.permitted, "bijwerken vroeg om meldingen");
     await phoneSection("Meldingen"); need(!(await flag("notify").isChecked()), "de schakelaar staat aan terwijl Android geen meldingen toestaat");
-    await flag("notify").click({ force: true }); await tap(/^allow$/i);
+    await flag("notify").click({ force: true }); await toestaan();
   }
   await sleep(3000); sh("input keyevent KEYCODE_HOME");
   await api("POST", "/__test/mail", { subject: "Heel oud bericht", date: Date.now() - 90 * 864e5 });
@@ -747,7 +756,7 @@ await step("Twee clouds: allebei bijgewerkt, elk met zijn eigen gegevens, wissel
     if (Number(sh("getprop ro.build.version.sdk")) >= 37) {
       await tap(/^Niet nu$/i);
       await page.locator("#connect .msg", { hasText: "thuisnetwerk" }).waitFor(); shot("thuisnetwerk-nee");
-      await page.locator("#connect button").click(); await tap(/^Verder$/i); shot("thuisnetwerk-vraag"); await tap(/^allow$/i);
+      await page.locator("#connect button").click(); await tap(/^Verder$/i); shot("thuisnetwerk-vraag"); await toestaan();
     }
     await page.locator("#password").fill(wachtwoord); await page.locator("#loginForm button.primary").click(); await page.locator("#app").waitFor();
     need((await info()).cloud === adres && (await clouds()).length === 2, "niet erbij gezet: " + JSON.stringify(await clouds()));

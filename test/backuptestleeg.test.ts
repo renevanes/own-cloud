@@ -75,14 +75,14 @@ test("onderweg: welke opslag, hoe ver, en na een herstart verder", async () => {
     db.prepare("INSERT INTO messages(message_id,thread_key,folder,labels,to_addrs,cc_addrs,subject,date,raw_path,size,user_id) VALUES (?,?,'inbox','[]','[]','[]','test',1,?,?,1)").run(`t-${i}`, `t-${i}`, rel, raw.length);
     const dicht = await encryptBuffer(keys.blobs, raw); for (const s of svc.stores) await s.put(`blobs/${rel}`, dicht);
   }
-  await back(); const id = vraag(); let klaar = 0;
+  await back(); const id = vraag();
   assert.deepEqual(testStand(svc), { stores: ["een", "twee"], sinds: testStand(svc)!.sinds, klaar: [], nu: null });
-  s3.st.traag = (m, _b, key) => (m === "GET" && key.startsWith("blobs/") ? new Promise((r) => { klaar++; setTimeout(r, 100); }) : null);
+  s3.st.traag = (m, _b, key) => (m === "GET" && key.startsWith("blobs/") ? new Promise((r) => setTimeout(r, 100)) : null);
   const nu = () => testStand(svc)?.nu;
   ronde(id); await waitFor("hij telt mee", () => (nu()?.gedaan ?? 0) > 210, 20_000, 20); // elke 200 bestanden bewaart hij wat al goed is
   assert.deepEqual([nu()!.store, nu()!.keer, nu()!.van, nu()!.eerder], ["een", 1, 500, 0]); assert.ok(nu()!.gedaan! < 500);
   // De server stopt halverwege. Daarna gaat hij hier verder, en dat is te zien.
-  leidt = false; await waitFor("gestopt", async () => { const was = klaar; await new Promise((r) => setTimeout(r, 300)); return klaar === was; }, 20_000);
+  leidt = false; await waitFor("gestopt", () => nu()!.gedaan === undefined, 20_000, 20); // pas als hij echt weg is staat er weer wat in de opdracht staat
   leidt = true; ronde(id); await waitFor("hij is weer op gang", () => nu()?.keer === 2 && nu()!.eerder !== undefined, 20_000, 20);
   assert.ok(nu()!.eerder! >= 200, "wat al goed was telt meteen mee"); assert.ok(nu()!.gedaan! >= nu()!.eerder!);
   s3.st.traag = () => null; assert.equal(await doe(id), "gelukt"); assert.equal(testStand(svc), null);
