@@ -48,6 +48,9 @@ test("de knop haalt meteen alles op, en je blijft staan waar je was", async ({ p
   for (let i = 41; i <= 46; i++) await foto(request, i);
   await knop.click(); await expect(page.locator("#photoGrid .ph")).toHaveCount(46, { timeout: 5000 }); await expect(page.locator("#melding")).toContainText("bijgewerkt");
   expect(Math.abs(await plek() - was)).toBeLessThan(3);
+  // Ook als ze één voor één vanzelf binnenkomen: elke rij van drie erbij schuift niets weg.
+  for (let i = 47; i <= 55; i++) { await foto(request, i); await expect(page.locator("#photoGrid .ph")).toHaveCount(i, { timeout: 15_000 }); }
+  expect(Math.abs(await plek() - was)).toBeLessThan(3);
   // Mail: ook daar, en op een scherm zonder lijst is de knop er niet.
   await page.locator('[data-tab="mail"]').click(); await expect(page.locator("#messages li").first()).toBeVisible();
   await request.post("/__test/mail", { data: { subject: "Net binnen" } });
