@@ -54,6 +54,14 @@ test("van een plek in app.js terug naar het losse bestand en de regel", async ()
   assert.equal((await app.inject({ url: `/api/probleem/plek?app=${app_}&waar=${waar}` })).statusCode, 401);
 });
 
+test("de app in een andere taal maken houdt de rest van de cloud niet op", async () => {
+  await webSchil("web", "en"); // de eerste keer laadt de woordenlijst en warmt Node op
+  let laatst = performance.now(), langst = 0; const begin = laatst, kijk = () => { const nu = performance.now(); langst = Math.max(langst, nu - laatst); laatst = nu; }, klok = setInterval(kijk, 2);
+  await webSchil("web", "en"); kijk(); clearInterval(klok);
+  // Eén bestand tegelijk; alles achter elkaar was twee derde van de tijd.
+  assert.ok(langst < (laatst - begin) / 3, `${Math.round(langst)} van ${Math.round(laatst - begin)} ms stond alles stil`);
+});
+
 test("de server zet de lijst boven sw.js, en browsers vragen steeds of er een nieuwe is", async () => {
   const r = await app.inject({ url: "/sw.js" }), { schil } = await webSchil("web");
   assert.match(String(r.headers["content-type"]), /^text\/javascript/); assert.equal(r.headers["cache-control"], "public, max-age=0");

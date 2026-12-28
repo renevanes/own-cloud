@@ -14,28 +14,36 @@ import type { FastifyInstance, FastifyReply } from "fastify";
 import { alsBlok } from "./alsblok.js";
 import { tokenFrom, tokenUser } from "./auth.js";
 import { regels } from "./inlogregels.js";
-import { BASIS, taalVan, vertaalBestand } from "./taal/index.js";
+import { BASIS, TALEN, taalVan, vertaalBestand } from "./taal/index.js";
 import { bundel, type Bestanden, type Bundel } from "./webbundel.js";
 
 const VAST = ["/index.html", "/style.css", "/app.js", "/icon.svg", "/yjs/yjs.mjs"];
+const WERKER = ["/sw.js", "/sw-voorraad.js", "/sw-wachtrij.js", "/sw-zoeken.js"], SLOT = "/sw-slot.js";
 const LIJST = "/features/lijst.js", UIT = "/uitbreidingen/";
 /** Wat de app bij het openen altijd vraagt (boot in web/schermen/inloggen.js). Alleen op "/": /index.html moet voor iedereen gelijk zijn (`heel`). */
 const VOORUIT = ["/api/me", "/api/postvakken", "/api/omgevingen", "/api/stand"].map((u) => `<link rel="preload" href="${u}" as="fetch" crossorigin>`).join("");
 
 export async function webSchil(root: string, taal = BASIS) {
   const map = (naam: string, soort: RegExp) => fs.readdirSync(path.join(root, naam)).filter((f) => soort.test(f)).sort().map((f) => `/${naam}/${f}`);
-  const lees = (bestand: string) => {
-    const data = fs.readFileSync(path.join(root, bestand));
-    return taal !== BASIS && /\.(js|html)$/.test(bestand) ? Buffer.from(vertaalBestand(taal, `web${bestand}`, data.toString())) : data;
-  };
-  const features = map("features", /\.js$/);
-  const lijst = features.filter((f) => /^export const onderdeel\b/m.test(lees(f).toString()))
-    .map((f) => { const naam = path.basename(f, ".js"); return `export { onderdeel as ${naam} } from "./${naam}.js";\n`; }).join("");
-  const letters = map("fonts", /\.woff2$/), alles: Bestanden = new Map([...VAST, ...map("schermen", /\.js$/), ...features, ...map("shared", /\.(js|css)$/), ...letters].map((f) => [f, lees(f)]));
-  alles.set(LIJST, lijst);
+  const features = map("features", /\.js$/), letters = map("fonts", /\.woff2$/), app = [...VAST, ...map("schermen", /\.js$/), ...features, ...map("shared", /\.(js|css)$/), ...letters];
   // Uitbreidingen laden pas als ze aan staan (web/features/uitbreidingen.js); per onderdeel staat hier wat er dan bewaard wordt.
   const extra = !fs.existsSync(path.join(root, UIT)) ? [] : (fs.readdirSync(path.join(root, UIT), { recursive: true }) as string[]).map((f) => UIT + f.replaceAll(path.sep, "/"))
     .filter((f) => /\.(js|css|json|wasm)$/.test(f)).sort();
+  // Alles vertalen kost een kleine server 4 tot 6 seconden. Elk bestand daarom één keer, en met een adempauze ertussen: anders staat de cloud zolang stil voor iedereen.
+  const gelezen = new Map<string, Buffer>(), lees = (bestand: string) => {
+    const data = gelezen.get(bestand); if (!data) throw new Error(`${bestand} is niet ingelezen`);
+    return data;
+  };
+  let begin = performance.now();
+  for (const f of new Set([...app, ...extra, ...WERKER, SLOT])) {
+    const data = fs.readFileSync(path.join(root, f));
+    gelezen.set(f, taal !== BASIS && /\.(js|html)$/.test(f) ? Buffer.from(vertaalBestand(taal, `web${f}`, data.toString())) : data);
+    if (performance.now() - begin > 15) { await new Promise((r) => setImmediate(r)); begin = performance.now(); }
+  }
+  const lijst = features.filter((f) => /^export const onderdeel\b/m.test(lees(f).toString()))
+    .map((f) => { const naam = path.basename(f, ".js"); return `export { onderdeel as ${naam} } from "./${naam}.js";\n`; }).join("");
+  const alles: Bestanden = new Map(app.map((f) => [f, lees(f)]));
+  alles.set(LIJST, lijst);
   const uitbreidingen: Record<string, string[]> = {};
   for (const f of extra) (uitbreidingen[/^[a-z-]+/.exec(f.slice(UIT.length))?.[0] ?? ""] ??= []).push(f);
   // Lukt samenvoegen niet, dan gaat de app zoals hij in web/ staat: trager, maar hij opent.
@@ -50,8 +58,8 @@ export async function webSchil(root: string, taal = BASIS) {
   // Waaraan een toestel ziet dat zijn verzameling heel is: tijdens een update kan een andere server er een ouder bestand tussen hebben gestopt.
   const heel = crypto.createHash("sha256"); for (const data of inhoud.values()) heel.update(data);
   const schil = { naam: `eigen-shell-${hash.digest("hex").slice(0, 16)}`, bestanden: ["/", ...inhoud.keys()], heel: heel.digest("hex"), uitbreidingen };
-  const werker = ["/sw.js", "/sw-voorraad.js", "/sw-wachtrij.js", "/sw-zoeken.js"].map(lees).join("\n"), blok = (...f: string[]) => alsBlok(f.map((naam) => lees(`/shared/${naam}.js`)).join("\n"));
-  return { lijst, schil, begin: String(inhoud.get("/index.html")), app: b.app, kaart: b.kaart, gemaakt: new Map([...b.bestanden, ...b.uitbreidingen]), sw: `self.EIGEN_SCHIL = ${JSON.stringify(schil)};\n${werker}\n${blok("verschil", "tekstverschil")}\n${blok("slotvak")}\n${lees("/sw-slot.js")}` };
+  const werker = WERKER.map(lees).join("\n"), blok = (...f: string[]) => alsBlok(f.map((naam) => lees(`/shared/${naam}.js`)).join("\n"));
+  return { lijst, schil, begin: String(inhoud.get("/index.html")), app: b.app, kaart: b.kaart, gemaakt: new Map([...b.bestanden, ...b.uitbreidingen]), sw: `self.EIGEN_SCHIL = ${JSON.stringify(schil)};\n${werker}\n${blok("verschil", "tekstverschil")}\n${blok("slotvak")}\n${lees(SLOT)}` };
 }
 
 type Schil = Awaited<ReturnType<typeof webSchil>>;
@@ -66,11 +74,14 @@ export function schilVan(taal: string, root = WEB): Promise<Schil> {
   return schil;
 }
 
+/** De app in elke taal alvast maken, één voor één. */
+async function klaarzetten(root: string) { for (const taal of TALEN) await schilVan(taal, root).catch(() => {}); }
+
 const SOORT: Record<string, string> = { ".html": "text/html", ".js": "text/javascript", ".css": "text/css" };
 /** Aanroepen vóór taalSchermen: de pagina en alles wat is samengevoegd komt altijd hiervandaan. */
 export function webSchilRoutes(app: FastifyInstance, root: string) {
   const kop = (reply: FastifyReply) => reply.header("Cache-Control", "public, max-age=0").header("Vary", "Accept-Language, Cookie");
-  if (process.env.NODE_ENV === "production") app.addHook("onReady", async () => { void schilVan(BASIS, root).catch(() => {}); }); // dan hoeft de eerste bezoeker er niet op te wachten
+  if (process.env.NODE_ENV === "production") app.addHook("onReady", async () => { void klaarzetten(root); }); // dan hoeft de eerste bezoeker er niet op te wachten
   for (const [url, welke] of [[LIJST, "lijst"], ["/sw.js", "sw"]] as const)
     app.get(url, async (req, reply) => kop(reply).type("text/javascript; charset=utf-8").send((await schilVan(taalVan(req), root))[welke]));
   app.addHook("onRequest", async (req, reply) => {
