@@ -16,6 +16,7 @@ import { vervangReserve } from "./reservevervangen.js";
 import { schoneSchijf } from "./reserveschijf.js";
 import { oudeSchijf } from "../cluster/zelfdeserver.js";
 import { hoofdBijwerken } from "./hoofdbijwerken.js";
+import { serversBijwerken } from "./serversbijwerken.js";
 import { herstelServer, poorten, verslagWeg } from "./reserveherstellen.js";
 import { resolveImage, type NodeInfo } from "../cluster/updates.js";
 import { keysFor } from "../cluster/config.js";
@@ -49,7 +50,7 @@ const NAAM = { upcloud: "UpCloud", scaleway: "Scaleway" };
 const CLUSTER = "mijn-cloud", ZONE = "nl-ams-1";
 const stad = (region: string | null) => ["scaleway", "hetzner", "upcloud"].flatMap((a) => getAdapter(a)!.servers!.regions).find((r) => r.id === region)?.city ?? "Amsterdam";
 /** Alles wat met een reserve ernaast nog kan. */
-const MET_RESERVE: Actie[] = ["status", "reserve-herstarten", "reserve-herstellen", "reserve-vervangen", "reserve-schone-schijf", "oude-schijf-weg", "hoofd-bijwerken", "reserve", "reserve-upcloud", "tweede-opslag", "kopie-upcloud", "overname-proef", "adres-volgt", "dns-vergelijken", "opslagsoorten", "verbruik-lezen", "pasje-aan", "noodsleutel-aan"];
+const MET_RESERVE: Actie[] = ["status", "reserve-herstarten", "reserve-herstellen", "reserve-vervangen", "reserve-schone-schijf", "oude-schijf-weg", "hoofd-bijwerken", "servers-bijwerken", "reserve", "reserve-upcloud", "tweede-opslag", "kopie-upcloud", "overname-proef", "adres-volgt", "dns-vergelijken", "opslagsoorten", "verbruik-lezen", "pasje-aan", "noodsleutel-aan"];
 type Uitkomst = { domein: string | null; draait: boolean; wachtOpDns?: boolean; ip?: string; reserveIp?: string; gezondheid?: string[] };
 
 /** Staat er in de kopie bij Scaleway meer dan één server? Dan kan de hoofdcloud ook bij UpCloud staan. */
@@ -181,6 +182,10 @@ export async function wissel(actie: Actie, o: Opties): Promise<Uitkomst | null> 
     }
     if (actie === "hoofd-bijwerken") {
       await hoofdBijwerken({ c, met, stores: c.stores.map((st) => makeStore(st)), zoek: o.nieuwste, log: o.log, wachtMs: wacht, maxWachtMs: o.maxWachtMs ?? 15 * 60_000 });
+      return { domein, draait: await leeft(oudIp), ip: oudIp! };
+    }
+    if (actie === "servers-bijwerken") {
+      await serversBijwerken({ c, met, zoek: o.nieuwste, log: o.log, wachtMs: wacht, maxWachtMs: o.maxWachtMs ?? 15 * 60_000, rustMs: o.wachtMs === undefined ? undefined : 0 });
       return { domein, draait: await leeft(oudIp), ip: oudIp! };
     }
     if (actie === "oude-schijf-weg") {

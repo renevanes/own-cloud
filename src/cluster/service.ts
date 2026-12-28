@@ -28,6 +28,7 @@ import { schijfRonde } from "./schijfwacht.js";
 import { ruimExtraOp } from "./extraserver.js";
 import { terugRonde } from "./terug.js";
 import { ingreepRonde } from "../onderhoud/ingreep.js";
+import { Doorloop } from "./doorloop.js";
 import { runJobs, autoHeal, createJob, choosePlacement, type JobType } from "./jobs.js";
 import { verifyAdminProof } from "./admin.js";
 import { isNotLeader } from "./fence.js";
@@ -92,6 +93,11 @@ export class ClusterService {
   leaderInit = false;
   timers: Record<string, number> = {};
   private looping = false;
+  /** Een stap die lang duurt of blijft hangen, houdt de rest niet op (doorloop.ts). */
+  readonly doorloop = new Doorloop((s, wat) => {
+    if (wat === "los") this.event("doorloop", `${s.titel} duurt langer dan normaal. De rest van je cloud gaat gewoon door`);
+    else this.event("doorloop", `${s.titel} is klaar, na ${Math.max(1, Math.round((Date.now() - s.sinds) / 60_000))} min`);
+  });
   fetchQueue = new Set<string>();
   zoektocht = new Zoektocht();
   /** Bestanden die expres niet op deze server staan (verdelen.ts), en hoe alles nu verdeeld is. */
@@ -349,11 +355,11 @@ export class ClusterService {
     this.looping = true;
     try {
       if (this.db) {
-        if (this.due("adminCfg", 5000)) await this.applyAdminConfig().catch((e) => console.error("config:", e.message));
+        if (this.due("adminCfg", 5000)) await this.doorloop.stap("config", "Instellingen overnemen", () => this.applyAdminConfig()).catch((e) => console.error("config:", e.message));
         if (this.due("caddy", 10_000)) this.schrijfCaddy();
         bestanden.verdeel(this);
         if (this.due("schijf", process.env.CLUSTER_FAST === "1" ? 3000 : 5 * 60_000)) void schijfRonde(this).catch((e) => console.error("schijf:", (e as Error).message));
-        await spool.flushSpool(this).catch((e) => console.error("spool:", e.message));
+        await this.doorloop.stap("spool", "Binnengekomen mail doorgeven", () => spool.flushSpool(this)).catch((e) => console.error("spool:", e.message));
         if (this.raft.isLeader()) await this.leaderLoop();
         else { const eind = Date.now() + 700; do await bestanden.fetchSome(this); while (this.fetchQueue.size && this.fetchPause < Date.now() && Date.now() < eind); }
       }
@@ -418,31 +424,34 @@ export class ClusterService {
     if (!this.leaderInit) await this.initLeadership();
     if (!this.raft.isLeader()) return;
     const pol = this.policy();
+    // Elke stap waar iets van buiten bij komt (opslag, aanbieder, andere server) gaat via `stap`: hangt er een, dan gaat de rest door.
+    const stap = async (naam: string, titel: string, werk: () => Promise<unknown>) => { if (this.raft.isLeader()) await this.doorloop.stap(naam, titel, werk); };
 
-    if (this.due("segments", pol.segmentEverySec * 1000)) await this.uploadSegments();
-    if (this.due("snapshotCheck", 60_000) && !geremd("backup") && snapshotNodig(Date.now() - this.lastSnapshotAt, lastSeq(db) - this.lastSnapshotSeq, pol.snapshotEveryHours)) await volg("backup", () => this.snapshot()).catch((e) => opslag.backupMislukt(this, e));
-    await bestanden.fetchSome(this); // na terughalen: ook de leider haalt ontbrekende bestanden op, zodat elke opslag weer compleet wordt
+    // Elke opslag apart: een trage houdt de andere niet op.
+    if (this.due("segments", pol.segmentEverySec * 1000)) await Promise.all(this.stores.map((s) => stap(`opslag:${s.name}`, `Wijzigingen naar opslag ${s.name} brengen`, () => opslag.uploadSegments(this, undefined, [s]))));
+    if (this.due("snapshotCheck", 60_000) && !geremd("backup") && snapshotNodig(Date.now() - this.lastSnapshotAt, lastSeq(db) - this.lastSnapshotSeq, pol.snapshotEveryHours)) await stap("backup", "Een volledige back-up maken", () => volg("backup", () => this.snapshot()).catch((e) => opslag.backupMislukt(this, e)));
+    await stap("ophalen", "Ontbrekende bestanden ophalen", () => bestanden.fetchSome(this)); // na terughalen: ook de leider haalt ontbrekende bestanden op, zodat elke opslag weer compleet wordt
     this.promoteSyncing();
     if (this.due("trim", 60_000)) this.trimLog();
     await runJobs(this);
-    if (this.due("heal", 5_000)) await autoHeal(this);
-    if (this.due("terug", 5_000)) await terugRonde(this);
-    if (this.due("extraserver", process.env.CLUSTER_FAST === "1" ? 1000 : 30_000)) await ruimExtraOp(this);
+    if (this.due("heal", 5_000)) await stap("herstel", "Kapotte servers vervangen", () => autoHeal(this));
+    if (this.due("terug", 5_000)) await stap("terug", "De leiding teruggeven", () => terugRonde(this));
+    if (this.due("extraserver", process.env.CLUSTER_FAST === "1" ? 1000 : 30_000)) await stap("extraserver", "De extra server opruimen", () => ruimExtraOp(this));
     if (this.due("eigen", 5_000)) void eigenRonde(this).catch((e) => { if (!isNotLeader(e)) console.error("eigen server:", (e as Error).message); });
     if (this.due("eigenopslag", 5_000)) void opslagRonde(this).catch((e) => { if (!isNotLeader(e)) console.error("eigen opslag:", (e as Error).message); });
     if (this.due("stil", 5_000)) void stilRonde(this).catch((e) => { if (!isNotLeader(e)) console.error("stille servers:", (e as Error).message); });
     if (this.due("ingreep", 5 * 60_000)) void ingreepRonde(this).catch((e) => { if (!isNotLeader(e)) console.error("onderhoud:", (e as Error).message); });
     if (this.due("prijzen", 60_000)) void prijsRonde(this).catch((e) => { if (!isNotLeader(e)) console.error("prijzen:", (e as Error).message); });
     if (this.due("verbruik", 3600e3)) void verbruikRonde(this).catch((e) => { if (!isNotLeader(e)) console.error("verbruik:", (e as Error).message); });
-    if (this.due("profiel", 5_000)) await profielRonde(this).catch((e) => { if (isNotLeader(e)) throw e; console.error("profiel:", (e as Error).message); });
+    if (this.due("profiel", 5_000)) await stap("profiel", "Je profiel uitvoeren", () => profielRonde(this)).catch((e) => { if (isNotLeader(e)) throw e; console.error("profiel:", (e as Error).message); });
     // Valt er een server uit of komt er een terug, dan meteen; lukte het bij een aanbieder niet, dan na een minuut opnieuw.
     if (this.cfg.dns.length && JSON.stringify(this.dnsAdressen()) !== this.dnsStand) this.dnsDirty = true;
-    if (this.dnsDirty ? Date.now() > this.dnsNa : this.due("dns", 10 * 60_000)) await this.syncDns();
-    if (this.manifestDirty || this.due("manifest", 60_000)) await this.writeManifest();
-    if (this.due("prune", 6 * 3600e3)) for (const s of this.stores) await prune(s, pol.retentionDays).catch((e) => console.error(`oude back-ups opruimen (${s.name}):`, (e as Error).message));
-    if (this.due("reconcile", 12 * 3600e3)) await bestanden.reconcileBlobs(this);
+    if (this.dnsDirty ? Date.now() > this.dnsNa : this.due("dns", 10 * 60_000)) await stap("dns", "De adressen van je cloud bijwerken", () => this.syncDns());
+    if (this.manifestDirty || this.due("manifest", 60_000)) await stap("manifest", "De stand van je cloud opslaan", () => this.writeManifest());
+    if (this.due("prune", 6 * 3600e3)) await stap("prune", "Oude back-ups opruimen", async () => { for (const s of this.stores) await prune(s, pol.retentionDays).catch((e) => console.error(`oude back-ups opruimen (${s.name}):`, (e as Error).message)); });
+    if (this.due("reconcile", 12 * 3600e3)) await stap("reconcile", "Je bestanden in de opslag nakijken", () => bestanden.reconcileBlobs(this));
     if (this.due("purge", 3600e3)) bestanden.purgeTrash(this);
-    if (this.due("zombies", 30 * 60_000)) await this.cleanupZombies();
+    if (this.due("zombies", 30 * 60_000)) await stap("zombies", "Vergeten servers opruimen", () => this.cleanupZombies());
     if (!this.healthRunning && this.due("health", 15 * 60_000)) {
       // Niet blokkeren: DNS-controles kunnen even duren.
       this.healthRunning = true;
@@ -456,7 +465,7 @@ export class ClusterService {
     const fast = process.env.CLUSTER_FAST === "1";
     // Is er net een server bij gekomen, dan kijken we eerder: zolang zijn versie onbekend is, blijven importeren en meer dicht.
     const onbekend = this.nodes("kind='data' AND status IN ('syncing','ready')").some((n) => !updates.nodeInfos(this)[n.id]?.at);
-    if (this.due("nodeInfo", fast ? 3000 : onbekend ? 15_000 : 5 * 60_000)) await updates.pollNodeInfo(this).then(() => updates.noteerVersie(this)).catch((e) => console.error("versies:", e.message));
+    if (this.due("nodeInfo", fast ? 3000 : onbekend ? 15_000 : 5 * 60_000)) await stap("versies", "De versies van je servers opvragen", () => updates.pollNodeInfo(this).then(() => updates.noteerVersie(this))).catch((e) => console.error("versies:", e.message));
     // Firewall van oudere servers: poort 993/465 voor mailprogramma's (zie mailports.ts).
     if (this.due("mailPorts", Number(process.env.EIGEN_MAILPORTS_MS ?? 6 * 3600e3))) void pollMailPorts(this).catch((e) => console.error("mailpoorten:", e.message));
     // De firewall van de aanbieder: elke minuut kijken of er een nieuwe server is (zie firewall.ts).
@@ -466,7 +475,7 @@ export class ClusterService {
     }
     if (!this.timers.release) this.timers.release = Date.now() - updates.RELEASE_CHECK_MS + (fast ? 5000 : 2 * 60_000); // eerste keer kort na de start
     if (this.due("release", Number(process.env.EIGEN_RELEASE_CHECK_MS ?? updates.RELEASE_CHECK_MS))) void updates.checkForUpdates(this).catch((e) => console.error("updates:", e.message));
-    else if (this.due("updateWindow", 10 * 60_000)) await updates.maybeStartUpdate(this).catch((e) => { if (!isNotLeader(e)) console.error("bijwerken:", (e as Error).message); });
+    else if (this.due("updateWindow", 10 * 60_000)) await stap("bijwerken", "Kijken of er een nieuwe versie is", () => updates.maybeStartUpdate(this)).catch((e) => { if (!isNotLeader(e)) console.error("bijwerken:", (e as Error).message); });
     if (this.due("drillCheck", 3600e3)) {
       const last = db.prepare("SELECT MAX(ts) AS ts FROM cluster_events WHERE kind = 'drill' AND level = 'info'").get() as { ts: number | null };
       const pending = db.prepare("SELECT 1 FROM cluster_jobs WHERE type = 'drill' AND status IN ('pending','running')").get();

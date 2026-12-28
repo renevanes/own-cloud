@@ -22,7 +22,10 @@ const TAAK = {
   uitschrijven: { naam: "Opnames uitschrijven", uitleg: "Maakt van een gesprek tekst, op je eigen server.", icoon: "microfoon" },
   inpakken: { naam: "Opslag opruimen", uitleg: "Slaat bestanden zuiniger op. Er gaat niets weg.", icoon: "opslag", naar: ["opslaggebruik", "Opslag"] },
   backup: { naam: "Volledige back-up", uitleg: "Dit gaat altijd door. Zo raak je bij pech niets kwijt.", icoon: "beveiligd", naar: ["bewaking", "Bewaking"] },
+  backuptest: { naam: "Back-uptest", uitleg: "Haalt je gegevens op een aparte plek terug uit elke back-up en kijkt elk bestand na. Met veel foto's duurt dat uren.", icoon: "beveiligd", naar: ["backuptests", "Back-uptests"] },
 };
+/** Loopt er nog geen, dan begint "Nu doen" een nieuwe. */
+const BEGIN = { backup: "snapshot:run", backuptest: "drill:run" };
 const OPDRACHT = { spawn: "Nieuwe server", remove: "Server weghalen", move: "Server verhuizen", sleep: "Gaan slapen", drill: "Back-uptest", snapshot: "Back-up", update: "Bijwerken" };
 const nf = (n) => n.toLocaleString("nl-NL");
 
@@ -94,7 +97,7 @@ function maak({ api, esc, section, houdBij }) {
   }
 
   async function stuur(id, body) {
-    if (id === "backup") { await api("/api/health/fix", { method: "POST", body: { action: "snapshot:run" } }); d = await api("/api/achtergrond"); } else d = await api(`/api/achtergrond/${id}`, { method: "POST", body });
+    if (body.doe === "nu" && BEGIN[id] && !d.taken.find((t) => t.id === id)?.over) { await api("/api/health/fix", { method: "POST", body: { action: BEGIN[id] } }); d = await api("/api/achtergrond"); } else d = await api(`/api/achtergrond/${id}`, { method: "POST", body });
     teken(); if (dialog.open) dialog.close(); kijkMee();
     melding(body.doe === "stil" ? "Stilgezet. Wat al klaar is blijft staan." : body.doe === "nu" ? "Je cloud begint er zo aan." : "Het gaat weer verder.");
   }

@@ -435,7 +435,7 @@ async function stap(svc: ClusterService, w: Werk) {
       if (svc.dnsDirty || (!hand && Date.now() - w.sinds < ADRES_MS()) || await wachtOp(svc, w)) return;
       // Ook vlak voor het weghalen nog eens: wie zijn DNS intussen terugzette, houdt zijn server.
       if (hand && !await adresOver(svc, w)) return;
-      if (!w.drill) return zet(svc, "plaats_werk", { ...w, drill: createJob(svc, "drill", {}) });
+      if (!w.drill) return zet(svc, "plaats_werk", { ...w, drill: createJob(svc, "drill", { vers: true }) });
       if (drill !== "done") return;
     }
     // De getuige eerst, de leider als laatste. Elke volgende wacht op de vorige.
@@ -453,7 +453,7 @@ async function stap(svc: ClusterService, w: Werk) {
       const mis = (reden: string) => { naar("mislukt", { fout: reden }); return bericht("Je cloud aanpassen is niet helemaal gelukt", reden, `mis:${w.begonnen}`); };
       if (Date.now() - w.sinds > KIJK_MAX) return mis("Een deel van je back-ups loskoppelen lukte niet op tijd. Wat nog gekoppeld is, blijft gewoon werken.");
       if (overig(svc, w).length === 1 && svc.elders.lijst.length) { svc.verdeelNu(); return; }
-      if (!w.drill) return zet(svc, "plaats_werk", { ...w, drill: createJob(svc, "drill", {}) });
+      if (!w.drill) return zet(svc, "plaats_werk", { ...w, drill: createJob(svc, "drill", { vers: true }) });
       if (wachtOpLos(svc, w)) return;
       if (!getest(svc, w)) return mis("De hersteltest van de back-up die blijft lukte niet. Daarom gebruikt je cloud alle back-ups nog.");
       const s = nog[0], bewaard = lees<Los[]>(svc, "plaats_los") ?? [];

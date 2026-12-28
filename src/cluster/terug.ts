@@ -86,8 +86,8 @@ export async function terugRonde(svc: ClusterService, nu = Date.now()) {
     return;
   }
   if (nu - stand.sinds < wacht * factor) return;
-  // Niet midden in een update, verhuizing of back-uptest.
-  if (svc.db!.prepare("SELECT 1 FROM cluster_jobs WHERE status IN ('pending','running')").get()) return;
+  // Niet midden in een update of verhuizing. Een back-uptest duurt uren en gaat bij de nieuwe leider verder waar hij was.
+  if (svc.db!.prepare("SELECT 1 FROM cluster_jobs WHERE status IN ('pending','running') AND type != 'drill'").get()) return;
   stand.sinds = null; // mislukt het, dan begint het wachten opnieuw
   svc.event(KIND, `${place(thuis)} is weer stabiel en neemt de leiding terug`);
   if (!(await svc.raft.transferTo(thuis.id).catch(() => false)) && svc.raft.isLeader()) svc.event("leader", `${place(thuis)} kon de leiding niet overnemen; later opnieuw`, "warn");
