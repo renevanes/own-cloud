@@ -139,7 +139,8 @@ export function createNotities({ api, esc, gezin, vandaag, samenvatten, omgeving
       Object.assign(n, r, now, { queued: !!r.queued });
       if (cur !== n) return;
       if (first || copy) { history.replaceState(null, "", `#notities/${r.id}`); begin(); }
-      say(copy ? "Deze notitie was ook ergens anders gewijzigd. Jouw versie is als kopie bewaard." : dirty() ? "" : "Opgeslagen"); paint(); // typte je intussen door, dan is dat er nog niet
+      // Typte je intussen door, dan is dat nog niet bewaard: "Opgeslagen" komt dan pas na de volgende keer.
+      say(copy ? "Deze notitie was ook ergens anders gewijzigd. Jouw versie is als kopie bewaard." : dirty() ? "" : "Opgeslagen"); paint();
     })();
     try { await busy; } finally { busy = null; }
     load();

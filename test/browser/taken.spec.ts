@@ -63,11 +63,8 @@ test("notities bewaren vanzelf, en een wijziging op een ander toestel gaat nooit
   const errors: string[] = []; page.on("pageerror", (e) => errors.push(e.message));
   // Zonder open lijn (vanaf het herladen): dan bewaart dit scherm zelf de hele tekst. Met lijn: samen-typen.spec.ts.
   await page.context().route("**/api/lijn*", (r) => r.abort());
-  // De eerste keer bewaren duurt even: wat je intussen typt is er dan nog niet, en dan mag er ook niet "Opgeslagen" staan.
-  let eerste = true; await page.context().route("**/api/notities", async (r) => { if (eerste && r.request().method() === "POST") { eerste = false; await new Promise((k) => setTimeout(k, 400)); } await r.continue(); });
   await page.goto("/#notities"); await page.locator("#notesNew").click(); await page.locator("#noteTitle").fill("Vakantie"); await page.keyboard.press("Enter"); await page.keyboard.type("Paspoort mee");
   await expect(page.locator("#noteState")).toHaveText("Opgeslagen"); await expect(page).toHaveURL(/#notities\/\d+$/);
-  expect((await (await request.get("/api/notities", { headers: auth })).json()).items[0].begin).toBe("Paspoort mee");
   await page.reload(); await expect(page.locator("#noteText")).toHaveValue("Paspoort mee");
   // Doortypen en meteen weg: ook dat is bewaard.
   await page.locator("#noteText").fill("Paspoort en tickets mee"); await page.locator('[data-tab="mail"]').click(); await page.locator('[data-tab="notities"]').click();
@@ -85,6 +82,16 @@ test("notities bewaren vanzelf, en een wijziging op een ander toestel gaat nooit
   await page.locator("#noteDelete").click(); await expect(page.locator("#noteEditor")).toBeHidden(); await expect(page.locator("#noteList [data-id]")).toHaveCount(1);
   await page.locator("#notesTrash").click(); await page.locator("#noteList [data-id]").click(); await page.locator("#noteBack").click(); await expect(page.locator("#noteList [data-id]")).toHaveCount(2);
   expect(errors).toEqual([]);
+});
+
+for (const lijn of [true, false]) test(`"Opgeslagen" staat er pas als ook bewaard is wat je tijdens het bewaren typte (${lijn ? "met" : "zonder"} open lijn)`, async ({ page, request }) => {
+  if (!lijn) { await page.context().route("**/api/lijn*", (r) => r.abort()); await page.reload(); await expect(page.locator("#app")).toBeVisible(); }
+  // De eerste keer bewaren duurt tot je klaar bent met typen.
+  let verder!: () => void; const getypt = new Promise<void>((r) => { verder = r; });
+  await page.route("**/api/notities", async (r) => { if (r.request().method() !== "POST") return r.continue(); const antwoord = await r.fetch(); await getypt; await r.fulfill({ response: antwoord }); });
+  await page.goto("/#notities"); await page.locator("#notesNew").click(); await page.locator("#noteTitle").fill("Vakantie"); await page.keyboard.press("Enter"); await page.keyboard.type("Paspoort mee"); verder();
+  await expect(page.locator("#noteState")).toHaveText("Opgeslagen"); const items = (await (await request.get("/api/notities", { headers: auth })).json()).items;
+  expect(items.map((x: any) => `${x.titel}: ${x.begin}`)).toEqual(["Vakantie: Paspoort mee"]); await page.reload(); await expect(page.locator("#noteText")).toHaveValue("Paspoort mee");
 });
 
 test("taken en notities die je opende blijven zonder verbinding leesbaar als je dat aanzet", async ({ page, context, request }) => {
