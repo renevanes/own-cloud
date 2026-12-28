@@ -18,7 +18,7 @@ test("een andere fout telt meteen, en we blijven niet eeuwig proberen", () => {
 });
 test("ook bij het bijwerken van de tabellen: vragen of iets al gedaan is, en het doen", () => {
   const db = new Database(":memory:"), echt = db.prepare.bind(db), wacht = new Map([["SELECT 1 FROM _schema_migrations", 2], ["INSERT INTO _schema_migrations", 1]]); let botsingen = 0;
-  db.exec("CREATE TABLE users (id INTEGER PRIMARY KEY); CREATE TABLE messages (id INTEGER PRIMARY KEY, user_id, folder, thread_key, is_read); CREATE TABLE events (id INTEGER PRIMARY KEY); CREATE TABLE calendars (id INTEGER PRIMARY KEY); CREATE TABLE photos (id INTEGER PRIMARY KEY)");
+  db.exec("CREATE TABLE users (id INTEGER PRIMARY KEY); CREATE TABLE messages (id INTEGER PRIMARY KEY); CREATE TABLE events (id INTEGER PRIMARY KEY); CREATE TABLE calendars (id INTEGER PRIMARY KEY); CREATE TABLE photos (id INTEGER PRIMARY KEY)");
   db.prepare = ((sql: string) => {
     for (const [begin, n] of wacht) if (sql.startsWith(begin) && n) { wacht.set(begin, n - 1); botsingen++; throw Object.assign(new Error("database schema has changed"), { code: "SQLITE_SCHEMA" }); }
     return echt(sql);
