@@ -24,7 +24,8 @@ async function begin(page: any, request: any, w: { beheerd?: boolean; voorkeur?:
   await page.goto("/#instellingen/beoordeling");
   const root = page.locator('.settings-sec[data-sec="beoordeling"]'), dlg = page.locator("dialog[open]"), hoog = () => page.evaluate(() => document.querySelector("#tab-instellingen")!.scrollHeight / innerHeight);
   const shot = async (naam: string) => { if (process.env.SCHERM) await page.waitForTimeout(400), await page.screenshot({ path: `${process.env.SCHERM}/${naam}.png` }); };
-  return { root, dlg, st, errors, hoog, shot, open: (kop: string) => root.locator("summary", { hasText: kop }).first().click() };
+  return { root, dlg, st, errors, hoog, shot, /** Het vorige blok gaat pas dicht als de browser meldt dat dit open is. */
+    open: async (kop: string) => { await root.locator("summary", { hasText: kop }).first().click(); await expect(root.locator(":scope > details[open]")).toHaveCount(1); } };
 }
 const GEWOON = { profiel: "gewoon", uitval: 2, kopie: 2, eigendom: 1, prijs: 1, rust: 1, backup: 1, opslag: 2, kracht: 0, ruimte: 0, kleiner: 0, max: 30, zelf: false, eisen: {} };
 
