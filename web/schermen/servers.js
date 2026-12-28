@@ -1,6 +1,7 @@
 /** Servers: je servers, de kaart en de software. */
 import { europeMap } from "/shared/europe.js";
 import { icoon } from "/shared/iconen.js";
+import { rolZin } from "/shared/serverindeling.js";
 import { foldSections, phoneScreen } from "../features/fold.js";
 import { melding } from "../features/melding.js";
 import { $, $$, ago, api, esc, eur, fmtDate } from "./basis.js";
@@ -51,7 +52,7 @@ async function loadCluster() {
   if ($("#nodeMap")) $("#nodeMap").innerHTML = europeMap(active.map((n) => ({ ...n, status: n.status })));
   $("#nodeCards").innerHTML = active.map((n) => {
     const nooit = n.status === "ready" && !n.isSelf && !n.lastContact, stale = n.status === "ready" && !n.isSelf && (nooit || Date.now() - n.lastContact > 15000);
-    const roleText = n.kind === "witness" ? "Scheidsrechter · beslist mee bij storingen" : n.isLeader ? "Hoofdcloud" : "Reserve · houdt alles bij en neemt het over bij een storing";
+    const roleText = rolZin(n.kind, n.isLeader, data, witness);
     return `<div class="node ${n.isLeader ? "leader" : ""} ${stale ? "down" : ""}">
       <div class="top"><span class="flag">${FLAGS[n.country] || icoon("server")}</span><span class="name">${esc(n.place || n.id)}</span></div>
       <div class="meta"><span class="dot ${stale ? "stale" : n.status}"></span>${stale ? nooit ? "nog geen contact" : "onbereikbaar" : STATUS_NL[n.status] || n.status} · ${roleText}<br>

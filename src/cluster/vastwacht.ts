@@ -14,13 +14,14 @@ import { grenzen } from "../onderhoud/grenzen.js";
 import { mag, vertel } from "../onderhoud/keuze.js";
 import { OWNER_ID } from "../users.js";
 import { isNotLeader } from "./fence.js";
+import { opvolger } from "./opvolger.js";
 import { place } from "./places.js";
 import { loopt, type Proef } from "./proef.js";
 import type { ClusterService } from "./service.js";
 
 const MIN = 60_000, UUR = 60 * MIN, ETMAAL = 24 * UUR;
 /** Zo lang mag een stap duren, naar het begin van zijn naam. Een volledige back-up van een grote cloud kan een uur kosten, alle bestanden nakijken nog langer. */
-const HOOGUIT: [string, number][] = [["reconcile", 12 * UUR], ["prune", 6 * UUR], ["ophalen", 6 * UUR], ["backup", 4 * UUR], ["opslag:", 4 * UUR], ["opdracht:snapshot", 4 * UUR], ["opdracht:update", 4 * UUR], ["", UUR]];
+const HOOGUIT: [string, number][] = [["reconcile", 12 * UUR], ["prune:", 6 * UUR], ["ophalen", 6 * UUR], ["backup", 4 * UUR], ["opslag:", 4 * UUR], ["opdracht:snapshot", 4 * UUR], ["opdracht:update", 4 * UUR], ["", UUR]];
 export const hooguit = (naam: string) => HOOGUIT.find(([begin]) => naam.startsWith(begin))![1];
 /** Eén ronde van de hoofdlus wacht nergens lang op. Is hij zo lang niet rond, dan staat hij stil. */
 const LUS = 30 * MIN;
@@ -87,8 +88,8 @@ async function losOp(svc: ClusterService, v: Vast, nu: number, factor: number) {
   if (!mag(svc, "herstarten", { sleutel: `vast:${v.naam}:${v.sinds}`, titel: "Je cloud opnieuw starten?", tekst: `Een taak zit al ${uren} uur vast: ${v.titel}. Er wordt niets gewist.` }, nu)) return;
   // Eerst onthouden, dan doen: ook de volgende leider telt mee.
   svc.setSettingRaw(SETTING, JSON.stringify({ ...stand, keren: [...keren, nu] }));
-  const last = svc.raft.status().lastSeq;
-  const reserve = svc.nodes("status = 'ready' AND kind = 'data'").find((n) => { const p = svc.raft.peers.get(n.id); return n.id !== svc.self.id && !!p && nu - p.lastContact < 10_000 && p.ackSeq >= last - 100; });
+  const last = svc.raft.status().lastSeq, beste = opvolger(svc, { alleenLevend: true, nu });
+  const reserve = beste && (svc.raft.peers.get(beste.id)?.ackSeq ?? 0) >= last - 100 ? beste : undefined;
   svc.event("vast", `${v.titel} zat al ${uren} uur vast. ${reserve ? `${place(reserve)} neemt het over en deze server start opnieuw` : "Je cloud start opnieuw"}`, "warn");
   vertel(svc, "herstarten", { sleutel: `vast:${nu}`, titel: "Je cloud is opnieuw gestart", tekst: `Een taak zat vast: ${v.titel}. Er is niets gewist en je hoeft niets te doen.` });
   if (reserve) await svc.raft.transferTo(reserve.id).catch(() => false);

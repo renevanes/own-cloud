@@ -12,6 +12,7 @@ import { bereikCheck } from "./meldingen/bereik.js";
 import { mailSettings, ownAddress } from "./mail/instellingen.js";
 import { domain } from "./adres.js";
 import type { OpslagFout } from "./cluster/opslagfout.js";
+import { neemtOver } from "./cluster/stemmers.js";
 
 /** Gmail-koppeling: "naast" = proefperiode, mail komt nog bij Google binnen. */
 export function gmailMode(): "uit" | "naast" | "vangnet" {
@@ -350,7 +351,7 @@ export async function runChecks(cluster: ClusterInfo | null): Promise<Check[]> {
   // Servers
   const nodesOk = cluster.dataReady >= cluster.wantData && cluster.witnessReady >= cluster.wantWitness && !cluster.unreachable.length;
   checks.push({ id: "cluster.nodes", group: "Servers", title: "Genoeg servers actief", status: nodesOk ? "ok" : cluster.dataReady >= 1 ? "warn" : "fail",
-    detail: `${cluster.dataReady}/${cluster.wantData} data, ${cluster.witnessReady}/${cluster.wantWitness} witness${cluster.unreachable.length ? ` — onbereikbaar: ${cluster.unreachable.join(", ")}` : ""}${!nodesOk && cluster.autoHeal ? " · wordt automatisch hersteld" : ""}` });
+    detail: serversZin(cluster, nodesOk) });
   const lang = cluster.lang?.[0];
   if (lang) { const min = Math.round((Date.now() - lang.sinds) / 60_000), duur = min < 120 ? `${min} minuten` : `${Math.round(min / 60)} uur`;
     checks.push({ id: "cluster.lang", group: "Servers", title: "Een taak duurt lang", status: "warn", detail: `${lang.titel}: al ${duur} bezig. De rest van je cloud gaat gewoon door.` }); }
@@ -451,3 +452,13 @@ export function previousHealth(): Record<string, Status> {
   try { return JSON.parse(getSetting("health_last") ?? "{}"); } catch { return {}; }
 }
 
+/** Hoeveel servers er meedoen, wat er nog bij hoort te komen en of een ander het kan overnemen: bij elke indeling klopt de zin. */
+function serversZin(c: ClusterInfo, ok: boolean): string {
+  const zin = [c.dataReady < c.wantData ? `${c.dataReady} van de ${c.wantData} servers met je gegevens` : c.dataReady === 1 ? "1 server met je gegevens" : `${c.dataReady} servers met je gegevens`];
+  if (c.witnessReady < c.wantWitness) zin.push(c.witnessReady ? `${c.witnessReady} van de ${c.wantWitness} scheidsrechters` : "nog geen scheidsrechter");
+  else if (c.witnessReady) zin.push(c.witnessReady === 1 ? "1 scheidsrechter erbij" : `${c.witnessReady} scheidsrechters erbij`);
+  if (c.unreachable.length) zin.push(`${c.unreachable.join(", ")} antwoordt nu niet`);
+  if (!ok) { if (c.autoHeal) zin.push("Je cloud herstelt dit zelf"); }
+  else if (c.dataReady > 1 && !neemtOver([...Array(c.dataReady).fill({ kind: "data" }), ...Array(c.witnessReady).fill({ kind: "witness" })])) zin.push("Zonder scheidsrechter neemt je reserve het niet vanzelf over");
+  return zin.join(" · ");
+}

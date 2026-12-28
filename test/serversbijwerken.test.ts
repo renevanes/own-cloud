@@ -50,3 +50,10 @@ test("gaat het bij de eerste mis, dan blijft de server die leidt zoals hij is", 
   const twee = cloud(); twee.st.blijftWeg = true;
   await assert.rejects(serversBijwerken(twee.o), /niet alle servers weer helemaal mee/); assert.deepEqual(twee.st.volgorde, ["ams"], "komt de reserve niet bij, dan geen tweede server");
 });
+
+test("is er maar één server met gegevens, dan gaat die op zijn plek bij, na een verse back-up", async () => {
+  const { st, o } = cloud(), bericht = o.bericht;
+  o.bericht = async (url: string, m: any) => { const r = await bericht(url, m); return m.type === "status" ? { ...r, members: r.members.filter((x: any) => x.id !== "ams") } : r; };
+  o.met.opdracht = async () => ({ ok: false });
+  await assert.rejects(serversBijwerken({ ...o, stores: [] }), /verse volledige back-up lukte niet/); assert.deepEqual(st.volgorde, []);
+});

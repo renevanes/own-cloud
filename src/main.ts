@@ -97,7 +97,8 @@ async function restoreIfNeeded(cfg: import("./cluster/config.js").ClusterConfig)
       return undefined;
     });
     // Een opslag gaf even geen antwoord en kan nieuwer zijn dan wat we nu hebben: een halve minuut volhouden, dan verder met wat er is.
-    if (r?.errors && attempt < 10) { await new Promise((res) => setTimeout(res, 3000)); continue; }
+    // Leidt er al een andere server, dan geeft die de rest door en is kort proberen genoeg: elke keer haalt alles opnieuw op.
+    if (r?.errors && attempt < (cfg.bootstrapLeader ? 10 : 3)) { await new Promise((res) => setTimeout(res, 3000)); continue; }
     if (r) {
       console.log(`♻️  Hersteld uit ${r.store}: snapshot ${r.snapshot} + ${r.applied} wijzigingen → seq ${r.seq}`);
       break;
