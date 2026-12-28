@@ -118,6 +118,7 @@ public final class DienstActivity extends Scherm {
             return;
         }
         dienst = Uri.parse(base);
+        currentUrl = base; // de pagina kan de brug al aanroepen voordat onPageStarted langs is
         setTitle(Taal.t(this, "Beheer " + dienst.getHost()));
         web = Assets.webView(this);
         web.setWebChromeClient(new WebChromeClient());
