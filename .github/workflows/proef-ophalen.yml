@@ -1,0 +1,21 @@
+# Tijdelijk: bewijst dat checkout de grens doorgeeft aan git en het zelf nog eens probeert. Gaat weg voor het voorstel.
+name: Proef ophalen
+on:
+  push: { branches: [claude/project-thread-0ni72l] }
+permissions:
+  contents: read
+jobs:
+  streng:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    env: { GIT_HTTP_LOW_SPEED_LIMIT: 2000000000, GIT_HTTP_LOW_SPEED_TIME: 1 }
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        continue-on-error: true
+  gewoon:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    env: { GIT_HTTP_LOW_SPEED_LIMIT: 250000, GIT_HTTP_LOW_SPEED_TIME: 20 }
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with: { fetch-depth: 0 }
