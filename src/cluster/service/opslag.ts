@@ -128,7 +128,7 @@ async function maakSnapshot(cluster: ClusterService, stores: ClusterService["sto
     const mb = snap.plainSize / 1e6;
     cluster.event("snapshot", `Volledige back-up gemaakt (${mb < 1 ? Math.max(1, Math.round(snap.plainSize / 1024)) + " kB" : mb.toFixed(1).replace(".", ",") + " MB"}) in ${ok === 1 ? "1 opslagplaats" : `${ok} opslagplaatsen`}`, "info", { seq: snap.seq, size: snap.size });
   }
-  snap.cleanup();
+  await snap.cleanup();
   cluster.uploadedSeq = Math.min(...cluster.stores.map((s) => cluster.storeProgress.get(s.name) ?? 0));
   return snap;
 }
