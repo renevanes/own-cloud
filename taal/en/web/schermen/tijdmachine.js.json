@@ -9,6 +9,7 @@
  "Vorige maand": "Last month",
  "Terug tot {0}.": "Back to {0}.",
  "Back-up van dat moment wordt opgehaald en vergeleken…": "Fetching and comparing the backup from that moment…",
+ "De laatste back-up van vóór dat moment is van {0}.": "The last backup from before that moment is from {0}.",
  "Op {0} was alles hetzelfde als nu. Er is niets terug te halen.": "On {0} everything was the same as now. There is nothing to restore.",
  "Mails": "Messages",
  "Afspraken": "Appointments",

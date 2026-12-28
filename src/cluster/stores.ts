@@ -10,7 +10,7 @@ import { request } from "../verkeer.js";
 export interface StoreConfig {
   name: string;
   type: "s3" | "fs";
-  /** replica = werkopslag (mag opruimen), backup = alleen toevoegen, nooit verwijderen (zet versiebeheer/object-lock aan bij de aanbieder). */
+  /** replica = werkopslag (mag opruimen), backup = alleen toevoegen, en alleen uitdunnen als de eigenaar dat kiest (uitdunnen.ts). Zet versiebeheer/object-lock aan bij de aanbieder. */
   purpose: "replica" | "backup";
   country?: string;
   // s3
@@ -50,8 +50,8 @@ export interface ObjectStore {
   /** Een object dat er al staat in een andere klasse zetten. Niet in een opslag met versiebeheer: daar blijft de oude versie staan. */
   zetKlasse?(key: string, klasse: string): Promise<void>;
   versiebeheer?(): Promise<boolean>;
-  /** Alles in een tijdelijke map echt weg, ook de oude versies. Wat op slot staat blijft tot het slot eraf is; false = dat kan nu nog niet. */
-  wisVersies?(prefix: string): Promise<boolean>;
+  /** Alles in een map echt weg, ook de oude versies, of alleen de bestanden in `alleen`. Wat op slot staat blijft tot het slot eraf is; false = dat kan nu nog niet. */
+  wisVersies?(prefix: string, alleen?: Set<string>): Promise<boolean>;
   /** Een object uit het archief laten halen; het is na een paar uur weer te lezen. */
   uitArchief?(key: string, dagen: number): Promise<void>;
   /** Tijdelijke download-URL zonder inloggegevens (voor het opstarten van nieuwe nodes). */
@@ -285,13 +285,13 @@ export class S3Store implements ObjectStore {
     const text = await r.body.text();
     return r.statusCode >= 300 || /<Status>/.test(text);
   }
-  async wisVersies(prefix: string): Promise<boolean> {
+  async wisVersies(prefix: string, alleen?: Set<string>): Promise<boolean> {
     if (!/^[^/]+\/./.test(prefix)) throw new Error("Kies een map");
     const voor = this.voor, heel = voor + prefix, per = new Map<string, Versie[]>();
     for (let q: Record<string, string> | null = { versions: "", prefix: heel }; q;) {
       const r = await this.req("GET", "", q), xml = await r.body.text(), deel = (naam: string) => ontsnap(new RegExp(`<${naam}>([\\s\\S]*?)</${naam}>`).exec(xml)?.[1] ?? "");
       if (r.statusCode >= 300) throw new Error(`${this.name}: versies opvragen → ${r.statusCode}`);
-      for (const v of versiesIn(xml)) if (v.key.startsWith(heel) && v.id) per.set(v.key, [...(per.get(v.key) ?? []), v]);
+      for (const v of versiesIn(xml)) if (v.key.startsWith(heel) && v.id && (!alleen || alleen.has(v.key.slice(voor.length)))) per.set(v.key, [...(per.get(v.key) ?? []), v]);
       const sleutel = deel("IsTruncated") === "true" && deel("NextKeyMarker"), versie = deel("NextVersionIdMarker");
       q = sleutel ? { versions: "", prefix: heel, "key-marker": sleutel, ...(versie ? { "version-id-marker": versie } : {}) } : null;
     }

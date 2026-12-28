@@ -15,6 +15,7 @@ import type { Policy } from "./config.js";
 import type { ClusterService } from "./service.js";
 import { kenmerk, type StoreConfig } from "./stores.js";
 import { heeftInhoud, plekLeeg } from "./testuitslag.js";
+import type { Dun } from "./uitdunnen.js";
 
 export const DOELEN = ["compleet", "heel", "terug", "ramp"] as const;
 export type Doel = (typeof DOELEN)[number];
@@ -61,6 +62,7 @@ export interface DoelRij {
   /** Zoveel bestanden zijn vergeleken of nagekeken. */ totaal: number;
   mist: number; stuk: number; /** Weer goed neergezet, en daarna nog eens nagekeken. */ hersteld?: number; /** Nog onderweg naar deze opslag; dat is gewoon. */ onderweg?: number;
   /** Zoveel wijzigingen liep hij achter. */ achter?: number; /** In het archief van de aanbieder, dus nu niet te lezen. */ archief?: number; bytes?: number; melding?: string;
+  /** Bij `compleet`: de back-ups van de database zelf, en wat er bij uitdunnen weg zou gaan. */ dun?: Dun;
 }
 export const niveau = (rijen: Pick<DoelRij, "stand">[]) => (rijen.some((r) => r.stand === "mis") ? "error" : rijen.length && rijen.every((r) => r.stand === "goed") ? "info" : "warn");
 export function toen(svc: Pick<ClusterService, "nodes" | "stores" | "getSetting">): Toen {
