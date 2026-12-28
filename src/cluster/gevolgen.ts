@@ -4,7 +4,7 @@
  */
 import { TREDEN, trede, type PlanServer, type Trede, type Voorkeur } from "./afweging.js";
 
-export interface Regels { snapshotEveryHours: number; drillEveryDays: number; retentionDays: number; /** Trede van oude bestanden. */ opslag: number; /** Per opslagplaats het bedrijf. */ kopieen: string[]; /** Haalt een NAS ook zelf een kopie op (thuiskopie.ts)? */ thuis?: boolean }
+export interface Regels { snapshotEveryHours: number; /** Elke hoeveel dagen een volledige proef (backupdoelen.ts). */ proefDagen: number; retentionDays: number; /** Trede van oude bestanden. */ opslag: number; /** Per opslagplaats het bedrijf. */ kopieen: string[]; /** Haalt een NAS ook zelf een kopie op (thuiskopie.ts)? */ thuis?: boolean }
 export interface Gevolg { naam: string; waarde: string; /** Hoe het nu is, als dat anders is. */ nu?: string }
 
 const uniek = (l: string[]) => [...new Set(l.filter(Boolean))];
@@ -23,7 +23,7 @@ const bedrijven = (s: PlanServer[]) => uniek(s.map((x) => x.naam));
 export const inHetKort = (s: PlanServer[], kopieen?: number) => [aantal.servers(s.length), aantal.steden(Math.max(1, steden(s).length)), aantal.bedrijven(bedrijven(s).length), ...(kopieen ? [aantal.kopieen(kopieen)] : [])];
 
 const UITVAL = ["Even offline, dan terug uit je back-up", "De reserve neemt het over", "Werkt door, ook als een stad uitvalt", "Werkt door, ook als de cloud onder je hoofdserver uitvalt", "Werkt door, ook als een hele cloud uitvalt"];
-const elkeDagen = (n: number) => (n === 1 ? "Elke dag" : n === 7 ? "Elke week" : n === 14 ? "Elke twee weken" : `Elke ${n} dagen`);
+const HELEMAAL: Record<number, string> = { 14: "Elke dag een deel, en elke twee weken helemaal", 30: "Elke dag een deel, en elke maand helemaal", 60: "Elke dag een deel, en elke twee maanden helemaal", 90: "Elke dag een deel, en elk kwartaal helemaal", 180: "Elke dag een deel, en elk half jaar helemaal" };
 
 function maten(s: PlanServer[]) {
   const data = s.filter((x) => x.kind === "data"), laagste = (k: "cpus" | "ram" | "schijf") => (data.length && data.every((x) => x[k] !== undefined) ? Math.min(...data.map((x) => x[k]!)) : null);
@@ -41,7 +41,7 @@ function regel(s: PlanServer[], r: Regels): [string, string][] {
     ["Schijf per server", m.schijf === null ? "Nog niet bekend" : `${m.schijf} GB`],
     ["Back-ups", (r.kopieen.length ? (r.kopieen.length === 1 ? `1 kopie buiten je servers, bij ${kopie[0]}` : `${r.kopieen.length} kopieën buiten je servers, bij ${kopie.join(", ")}`) : "Geen") + (r.thuis ? ", en je kopie thuis" : "")],
     ["Volledige back-up", r.snapshotEveryHours === 24 ? "Elke dag, en wijzigingen steeds tussendoor" : `Elke ${r.snapshotEveryHours} uur, en wijzigingen steeds tussendoor`],
-    ["Back-up getest", elkeDagen(r.drillEveryDays)],
+    ["Back-up getest", HELEMAAL[r.proefDagen]],
     ["Terug in de tijd", `Tot ${r.retentionDays} dagen`],
     ["Oude bestanden", optie("opslag", r.opslag)],
   ];

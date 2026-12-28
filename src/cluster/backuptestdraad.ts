@@ -13,9 +13,10 @@ import path from "node:path";
 import Database from "better-sqlite3";
 import { restoreFromStore } from "./backup.js";
 import { Tussenstand } from "./backuptesttussenstand.js";
-import { telBestanden, verifyRestoredBlobs, type BlobProof } from "./recovery.js";
+import { verifyRestoredBlobs, type BlobProof } from "./recovery.js";
 import { makeStore, type StoreConfig } from "./stores.js";
 import { heeftInhoud, telInhoud, type Inhoud } from "./testuitslag.js";
+import { telBestanden } from "./verwijzingen.js";
 
 const MERK = "eigen-backuptest";
 /** Zoveel bestanden tegelijk. Ze gaan in stukjes door het geheugen, dus ook twaalf grote tegelijk passen op een kleine server. */

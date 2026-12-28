@@ -7,6 +7,9 @@ import { entriesAfter, lastSeq } from "../changelog.js";
 import { lijsten } from "../verdelen.js";
 import { laagVan } from "../lagen.js";
 import { SEGMENT_MAX } from "../inhalen.js";
+import { perPlek } from "../backupdoelen.js";
+import { createJob } from "../jobs.js";
+import { heeftInhoud } from "../testuitslag.js";
 import { makeSnapshot, uploadSegment } from "../backup.js";
 import { totWaar } from "../snoeien.js";
 import { eisPlaatsVoorBackup } from "../schijfwacht.js";
@@ -34,9 +37,10 @@ export async function linkBackup(cluster: ClusterService, store: StoreConfig) {
 
 /**
  * Een opslagplaats niet meer gebruiken. Er wordt niets gewist, en het kan alleen als alles al in minstens twee andere staat. Koos de
- * eigenaar in het profiel voor één back-up, dan is één andere genoeg (`over`); dan staat ook elk bestand nog op deze server.
+ * eigenaar in het profiel voor één back-up, dan is één andere genoeg (`over`); dan staat ook elk bestand nog op deze server. Uit minstens één
+ * die blijft moet je cloud bewezen terug te halen zijn; een test buiten je cloud telt daarvoor niet.
  */
-export async function unlinkStore(cluster: ClusterService, name: string, over: 1 | 2 = 2) {
+export async function unlinkStore(cluster: ClusterService, name: string, over: 1 | 2 = 2): Promise<{ ok: boolean; /** Er loopt eerst een test van een back-up die blijft. */ test?: boolean }> {
   if (!cluster.raft.isLeader() || !cluster.db) throw geenLeider();
   if (!cluster.cfg.stores.some((s) => s.name === name)) return { ok: true };
   // Een bestand telt pas als het in álle opslag staat; de lijst met wachtende bestanden is dus streng genoeg.
@@ -46,6 +50,11 @@ export async function unlinkStore(cluster: ClusterService, name: string, over: 1
   // Er moet een opslag overblijven die alles meteen kan geven.
   const lijst = await lijsten(cluster);
   if (!vol.some((s) => { const l = lijst.get(s.name); return l && ![...l.values()].some((o) => laagVan(o.klasse) === "archief"); })) return { ok: false };
+  // En eentje waaruit echt alles een keer terugkwam. Is dat nog niet zo, dan is die test nu aan de beurt.
+  if (heeftInhoud(cluster.db)) {
+    const proef = perPlek(cluster, "terug").filter((p) => vol.some((s) => s.name === p.store));
+    if (!proef.some((p) => p.laatst?.uit === "goed")) { createJob(cluster, "drill", { stores: [proef[0].store] }); return { ok: false, test: true }; }
+  }
   await cluster.zetBeheer({ stores: cluster.cfg.stores.filter((s) => s.name !== name) });
   cluster.manifestDirty = true;
   cluster.event("config", "Een opslagplaats wordt niet meer gebruikt");

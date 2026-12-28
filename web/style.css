@@ -712,6 +712,7 @@ dialog::backdrop { background: rgb(8 16 13 / .45); }
 /* Bewaking en beheer (features/bewaking.js) */
 :is([data-sec="bewaking"], [data-sec="backuptests"]) :is(.error, .form-msg):empty { display: none; }
 :is([data-sec="bewaking"], [data-sec="backuptests"]) > .meer-status { margin-top: 12px; }
+[data-sec="backuptests"] [data-doelen] { margin-top: 10px; }
 .bewaak-meters { display: grid; grid-template-columns: repeat(3, 1fr); gap: 20px; margin: 14px 0; }
 .bewaak-meter p { display: flex; justify-content: space-between; gap: 8px; margin: 0; }
 .bewaak-meter p b { font-variant-numeric: tabular-nums; }
