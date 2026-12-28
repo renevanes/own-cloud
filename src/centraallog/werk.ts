@@ -58,5 +58,5 @@ export function werkRonde(nu = Date.now()) {
 /** Gebeurtenissen in de database van je cloud, na de gekozen tijd. In kleine stukjes, want elke regel gaat ook naar de andere servers. Uitslagen van back-uptests blijven. */
 export function ruimGebeurtenissen(nu = Date.now()) {
   if (!runtime.isLeader()) return 0;
-  return db.prepare("DELETE FROM cluster_events WHERE id IN (SELECT id FROM cluster_events WHERE ts < ? AND kind != 'drill' ORDER BY id LIMIT 200)").run(nu - centraallogDagen() * 864e5).changes;
+  return db.prepare("DELETE FROM cluster_events WHERE id IN (SELECT id FROM cluster_events WHERE ts < ? AND kind NOT IN ('drill', 'drill-buiten') ORDER BY id LIMIT 200)").run(nu - centraallogDagen() * 864e5).changes;
 }

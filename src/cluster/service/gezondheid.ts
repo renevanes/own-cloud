@@ -9,6 +9,7 @@ import { kostenControles, kostenRonde, overzicht } from "../../kosten.js";
 import { firewalls, protectable } from "../firewall.js";
 import { domain } from "../../adres.js";
 import { createJob } from "../jobs.js";
+import { laatsteTest } from "../testuitslag.js";
 import { request } from "../../verkeer.js";
 import { VERSION } from "../../version.js";
 import { ips } from "./dns.js";
@@ -19,7 +20,7 @@ export function healthInfo(cluster: ClusterService): health.ClusterInfo {
   const db = cluster.db!;
   const ready = cluster.nodes("status = 'ready'");
   const last = lastSeq(db);
-  const drill = db.prepare("SELECT ts, level, message FROM cluster_events WHERE kind = 'drill' ORDER BY ts DESC LIMIT 1").get() as { ts: number; level: string; message: string } | undefined;
+  const drill = laatsteTest(db);
   const peers = cluster.raft.peers;
   return {
     ...(cluster.cfg.dns.length ? cluster.dnsAdressen() : ips(cluster)),
@@ -30,7 +31,7 @@ export function healthInfo(cluster: ClusterService): health.ClusterInfo {
     snapshotEveryH: pol.snapshotEveryHours,
     stores: cluster.stores.map((s) => ({ name: s.name, country: s.config.country, purpose: s.purpose, lag: cluster.storeProgress.has(s.name) ? Math.max(0, last - cluster.storeProgress.get(s.name)!) : null, fout: cluster.storeFout.get(s.name) ?? null, traag: cluster.doorloop.los().some((x) => x.naam === `opslag:${s.name}`) })),
     lang: cluster.doorloop.los().filter((s) => Date.now() - s.sinds > 30 * 60_000).map((s) => ({ titel: s.titel, sinds: s.sinds })),
-    lastDrill: drill ? { ts: drill.ts, ok: drill.level === "info", message: drill.message } : null,
+    lastDrill: drill ? { ts: drill.ts, ok: drill.oordeel === "goed", leeg: drill.oordeel === "leeg", message: drill.message } : null,
     recovery: cluster.recoveryInfo(),
     drillEveryDays: pol.drillEveryDays,
     eenBackup: voorkeur(cluster)?.kopie === 0,

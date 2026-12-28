@@ -7,6 +7,7 @@ import { BACKUP_ROUTE, adminProof, recoverAdminConfig } from "../cluster/admin.j
 import { sleep } from "../cluster/adapters/http.js";
 import { type StoreConfig, makeStore, S3Store } from "../cluster/stores.js";
 import type { AdminConfig } from "./vault.js";
+import type { Buitenuitslag } from "../cluster/buitentest.js";
 import { sleutelWerkt, eigenSleutel } from "./extraopslag.js";
 
 export type Actie = "opzetten" | "status" | "bijwerken" | "herstarten" | "reserve-herstarten" | "reserve-herstellen" | "reserve-vervangen" | "reserve-schone-schijf" | "hoofd-bijwerken" | "servers-bijwerken" | "opnieuw" | "back-up" | "hersteltest" | "hersteltest-upcloud" | "terug-uit-upcloud" | "firewall-open" | "firewall-dicht" | "vernieuwen" | "oude-schijf-weg" | "naar-scaleway" | "naar-upcloud" | "oude-server-weg" | "formaat" | "tweede-opslag" | "kopie-upcloud" | "reserve" | "reserve-upcloud" | "overname-proef" | "adres-volgt" | "dns-vergelijken" | "opslagsoorten" | "verbruik-lezen" | "pasje-aan" | "noodsleutel-aan";
@@ -37,6 +38,8 @@ export interface Opties {
   log: (regel: string) => void;
   /** Bij status ook ophalen wat er bij Gezondheid niet in orde is. */
   metGezondheid?: boolean;
+  /** Na een back-uptest op een tijdelijke server: de uitslag naar je cloud, zodat hij ook in de app staat. */
+  meld?: (u: Omit<Buitenuitslag, "run">) => Promise<unknown>;
   /** Voor tests. */
   opslagUrl?: (adres: string) => string;
   backupUrl?: string;
