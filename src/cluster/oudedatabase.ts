@@ -64,11 +64,11 @@ export async function bekijkOude(svc: { dataDir: string; stores: ObjectStore[]; 
       const uit = await zoekRest(db, svc.stores, svc.keys.db!); if (!uit || !svc.db) continue;
       const alles = uit.rest, mist = watMist(svc.db, alles), per: Record<string, number> = {}; for (const e of mist) per[e.tbl] = (per[e.tbl] ?? 0) + 1;
       fs.writeFileSync(`${rest}.nieuw`, JSON.stringify({ gemaakt: nu, alles: alles.length, mist }), { mode: 0o600 }); fs.renameSync(`${rest}.nieuw`, rest);
-      noteer("info", "techniek", `Oude database van ${new Date((alles.at(-1) ?? uit.samen).ts).toISOString().slice(0, 16).replace("T", " ")} UTC bekeken: ${alles.length} wijzigingen kwamen niet bij de andere servers, waarvan er ${mist.length} nu ook niet in de cloud staan${mist.length ? ` (${Object.entries(per).map(([t, n]) => `${t} ${n}`).join(", ")}). Ze staan apart` : ""}.`);
+      noteer("info", "taak", `Oude database van ${new Date((alles.at(-1) ?? uit.samen).ts).toISOString().slice(0, 16).replace("T", " ")} UTC bekeken: ${alles.length} wijzigingen kwamen niet bij de andere servers, waarvan er ${mist.length} nu ook niet in de cloud staan${mist.length ? ` (${Object.entries(per).map(([t, n]) => `${t} ${n}`).join(", ")}). Ze staan apart` : ""}.`);
     }
     if (!oudeDatabasesWeg()) continue;
     const { mist } = JSON.parse(fs.readFileSync(rest, "utf8")) as { mist: Entry[] };
     if (mist.length) for (const e of ["", "-wal", "-shm"]) fs.rmSync(db + e, { force: true }); else fs.rmSync(map, { recursive: true });
-    noteer("info", "techniek", mist.length ? `Oude database opgeruimd. De ${mist.length} wijzigingen die nergens anders staan zijn bewaard.` : "Oude database opgeruimd: alles erin staat ook in de nieuwe.");
+    noteer("info", "taak", mist.length ? `Oude database opgeruimd. De ${mist.length} wijzigingen die nergens anders staan zijn bewaard.` : "Oude database opgeruimd: alles erin staat ook in de nieuwe.");
   } catch { /* niet te lezen: laten staan */ }
 }

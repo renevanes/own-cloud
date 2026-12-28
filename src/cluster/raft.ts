@@ -10,6 +10,9 @@ import { bevestigdOp, meerderheid, stemmers, voorbij, type EerdereGroep } from "
  * - Eén leider per term; stemmen vereist een meerderheid van de stemgerechtigde leden. Wie dat zijn hangt af van de indeling (stemmers.ts).
  *   Verandert die groep, dan telt de vorige mee tot genoeg daarvan de nieuwe kennen: zo kiest een afgesneden deel nooit een tweede leider.
  * - Een kandidaat krijgt alleen stemmen als zijn log minstens zo actueel is (witness: ≥ wat hij als duurzaam kent).
+ * - Eerst peilen, dan pas kiezen: wie een tijd niets hoorde, vraagt eerst of de anderen de leider ook kwijt zijn, zonder iets te veranderen. Anders zet
+ *   een server die net herstart is of even stilstond een gezonde leider af, en is alles weg wat die nog niet had doorgegeven. Heeft een ander meer
+ *   wijzigingen, dan krijgt die eerst de kans.
  * - Leider-lease: de leider mag schrijven tot (verzendtijd van de laatste heartbeat die een meerderheid bevestigde) + LEASE.
  *   Leden weigeren te stemmen zolang ze binnen STICKY van een leider hebben gehoord (STICKY > LEASE),
  *   dus er zijn nooit twee schrijvende leiders tegelijk.
@@ -75,6 +78,10 @@ export class RaftNode {
   private waiters: { seq: number; resolve: (ok: boolean) => void; until: number }[] = [];
   private t = timings();
   private leaderSince = 0;
+  private peilt = false;
+  private volgendePeiling = 0;
+  /** Sinds wanneer we een ander met meer wijzigingen voor laten gaan. */
+  private laatVoor = 0;
   private lastMajority = 0;
   private transferring = false;
   /** Heeft deze leider alles wat al bevestigd was? Tot dan houdt hij wel de leiding, maar schrijft hij niet. */
@@ -164,7 +171,7 @@ export class RaftNode {
     if (this.role === "leader") {
       this.leaderTick(now);
     } else if (this.self.kind === "data" && this.isVoter(this.self.id) && now - this.lastHeard > this.electionTimeout) {
-      void this.startElection(false);
+      if (now >= this.volgendePeiling) void this.peil();
     }
     this.flushWaiters();
   }
@@ -380,7 +387,37 @@ export class RaftNode {
 
   // ───────── Verkiezing ─────────
 
+  /** Zouden genoeg servers nu voor ons stemmen? Een server met een oudere versie kent `peil` niet en stemt dan echt; dat geldt straks gewoon. */
+  private async peil() {
+    if (this.peilt) return;
+    this.peilt = true;
+    const term = this.term, gehoord = this.lastHeard, last = this.log?.last() ?? { seq: 0, term: 0 };
+    const ja = new Set([this.self.id]), groepen = this.groepen(), genoeg = () => groepen.every((g) => meerderheid(g, (id) => ja.has(id)));
+    let hoogste = term, achter = false;
+    try {
+      const vragen = [...new Map(groepen.flat().map((v) => [v.id, v])).values()].filter((v) => v.id !== this.self.id).map(async (v) => {
+        try {
+          const r = await rpc<VoteResp>(this.key, v.clusterUrl, { type: "vote", peil: true, term: term + 1, candidateId: this.self.id, lastSeq: last.seq, lastTerm: last.term }, this.t.rpcTimeout);
+          hoogste = Math.max(hoogste, r.term); achter ||= !!r.achter;
+          if (r.granted) ja.add(v.id);
+        } catch { /* geen antwoord */ }
+      });
+      // Een server die weg is, laat het niet langer duren dan een paar tellen; de meeste antwoorden meteen.
+      const alles = Promise.all(vragen), even = new Promise((r) => setTimeout(r, this.t.heartbeat));
+      await Promise.race([alles, even]);
+      if (!genoeg()) await alles;
+    } finally { this.peilt = false; }
+    if (this.role === "leader" || this.term !== term || this.lastHeard !== gehoord) return; // intussen is er een leider, of gaven we een ander onze stem
+    const nu = Date.now();
+    if (genoeg()) {
+      if (achter) this.laatVoor ||= nu;
+      if (!achter || nu - this.laatVoor > 2 * this.t.electionMin) return void this.startElection(false);
+    } else if (hoogste > term + 1) { this.term = hoogste; this.votedFor = null; this.persist(); }
+    this.volgendePeiling = nu + (1 + Math.random()) * 2 * this.t.heartbeat; // niet allemaal tegelijk
+  }
+
   private async startElection(transfer: boolean) {
+    this.laatVoor = 0;
     // Bij een tweede poging blijft staan wie er als eerste stil werd.
     if (transfer) this.stilte = null;
     else if (this.leaderId && this.leaderId !== this.self.id) this.stilte = { van: this.leaderId, sinds: this.lastHeard };
@@ -399,7 +436,7 @@ export class RaftNode {
     if (gekozen()) return this.becomeLeader();
     await Promise.all([...new Map(groepen.flat().map((v) => [v.id, v])).values()].filter((v) => v.id !== this.self.id).map(async (v) => {
       try {
-        const r = await rpc<{ term: number; granted: boolean }>(this.key, v.clusterUrl,
+        const r = await rpc<VoteResp>(this.key, v.clusterUrl,
           { type: "vote", term, candidateId: this.self.id, lastSeq: last.seq, lastTerm: last.term, transfer }, this.t.rpcTimeout);
         if (r.term > this.term) return this.stepDown(r.term);
         if (r.granted && this.role === "candidate" && this.term === term) {
@@ -434,6 +471,7 @@ export class RaftNode {
     if (this.role !== "follower") this.stepDown();
     this.leaderId = req.leaderId;
     this.stilte = null;
+    this.laatVoor = 0;
     this.lastHeard = Date.now();
     let dirty = false;
     if (JSON.stringify(req.members) !== JSON.stringify(this.members) || this.eerder.length) { this.members = req.members; this.eerder = []; dirty = true; }
@@ -460,25 +498,21 @@ export class RaftNode {
     }
   }
 
-  private onVote(req: VoteReq) {
-    const deny = () => ({ term: this.term, granted: false });
+  private onVote(req: VoteReq): VoteResp {
+    const my = this.log?.last();
+    const upToDate = my ? req.lastTerm > my.term || (req.lastTerm === my.term && req.lastSeq >= my.seq) : req.lastSeq >= this.knownDurable;
+    const deny = () => ({ term: this.term, granted: false, achter: !!my && !upToDate });
     if (req.term < this.term) return deny();
-    // Lease-respect: zolang we recent van een leider hoorden, geen stem (behalve bij een geplande overdracht).
-    if (!req.transfer && this.leaderId && Date.now() - this.lastHeard < this.t.sticky) return deny();
+    // Lease-respect: zolang we recent van een leider hoorden, geen stem (behalve bij een geplande overdracht). Wie net startte weet dat niet meer.
+    if (!req.transfer && Date.now() - (this.leaderId ? this.lastHeard : this.gestart) < this.t.sticky) return deny();
     if (this.role === "leader" && this.leaseUntil > Date.now() && !req.transfer) return deny();
     if (this.members.length && !this.voters().some((v) => v.id === req.candidateId)) return deny();
+    if (req.peil) return upToDate ? { term: this.term, granted: true } : deny();
     if (req.term > this.term) {
       this.term = req.term;
       this.votedFor = null;
       if (this.role !== "follower") this.stepDown();
       this.persist();
-    }
-    let upToDate: boolean;
-    if (this.log) {
-      const my = this.log.last();
-      upToDate = req.lastTerm > my.term || (req.lastTerm === my.term && req.lastSeq >= my.seq);
-    } else {
-      upToDate = req.lastSeq >= this.knownDurable;
     }
     if ((this.votedFor === null || this.votedFor === req.candidateId) && upToDate) {
       this.votedFor = req.candidateId;
@@ -509,4 +543,5 @@ interface AppendReq {
   term: number; leaderId: string; prevSeq: number; prevTerm: number; entries: Entry[];
   durableSeq: number; uploadedSeq: number; members: Member[]; needsRestore?: boolean;
 }
-interface VoteReq { term: number; candidateId: string; lastSeq: number; lastTerm: number; transfer?: boolean }
+interface VoteReq { term: number; candidateId: string; lastSeq: number; lastTerm: number; transfer?: boolean; /** Alleen vragen: er verandert niets. */ peil?: boolean }
+interface VoteResp { term: number; granted: boolean; /** Deze server heeft wijzigingen die de vrager mist. */ achter?: boolean }

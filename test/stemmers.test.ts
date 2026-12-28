@@ -43,7 +43,7 @@ const SNEL: typeof GEWOON = { heartbeat: 20, lease: 240, sticky: 320, electionMi
 const wacht = (ms: number) => new Promise((r) => setTimeout(r, ms));
 const alle: Server[] = [];
 class Server {
-  raft!: RaftNode; server!: http.Server; lid!: Member; aan = false; afgesneden = new Set<string>(); private seq = 0; private lease = 0;
+  raft!: RaftNode; server!: http.Server; lid!: Member; aan = false; afgesneden = new Set<string>(); seq = 0; private lease = 0;
   constructor(readonly net: Net, readonly id: string, readonly kind: "data" | "witness") {}
   async open() {
     this.server = http.createServer((req, res) => {
@@ -101,6 +101,24 @@ test("met een scheidsrechter erbij neemt de reserve het vanzelf over, en weer zo
   // De scheidsrechter gaat eruit terwijl de andere dataserver ook weg is: de leider mag door zodra de scheidsrechter het weet.
   een.stop(); n.eruit(der); await wacht(500); assert.equal(twee.raft.wisselt, false); der.stop(); await n.blijft(twee);
   een.start(); await n.blijft(twee, 700); n.eruit(een); await wacht(100); een.stop(); await n.blijft(twee, 500);
+});
+
+test("een server die de leider even niet hoort, zet hem niet af: ook niet als de scheidsrechter net herstart is", async () => {
+  const n = new Net("gezond"), een = await n.erbij("a"), twee = await n.erbij("b"), der = await n.erbij("w", "witness"); await n.leider(); await wacht(500);
+  const term = een.raft.term;
+  een.afgesneden.add("b"); twee.afgesneden.add("a"); await n.blijft(een, 3000);
+  for (let i = 0; i < 4; i++) { der.stop(); der.start(); await n.blijft(een, 300); }
+  een.afgesneden.clear(); twee.afgesneden.clear(); await n.blijft(een, 1500);
+  assert.equal(een.raft.term, term, "er is geen verkiezing geweest");
+});
+
+test("wie wijzigingen mist, laat de server die ze wel heeft voorgaan; kan die het niet worden, dan neemt hij het toch over", async () => {
+  const n = new Net("voorgaan"), een = await n.erbij("a"), twee = await n.erbij("b"); await n.erbij("w", "witness"); await n.leider(); await wacht(500);
+  /** Beide dataservers herstarten; de laatste wijzigingen van a kwamen nergens anders aan, en b is er steeds als eerste bij. */
+  const herstart = async () => { een.stop(); twee.stop(); await wacht(GEWOON.sticky + 100); een.seq = twee.seq + 5; een.start(); twee.start(); geduld(twee, 0); };
+  const geduld = (s: Server, ms: number) => { (s.raft as unknown as { electionTimeout: number }).electionTimeout = ms; };
+  await herstart(); assert.equal(await n.leider(), een);
+  await wacht(300); await herstart(); geduld(een, 1e9); assert.equal(await n.leider(), twee, "a neemt zijn kans niet");
 });
 
 test("één server met scheidsrechters: die kunnen gewoon uitvallen", async () => {

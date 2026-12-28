@@ -1,0 +1,1 @@
+Een server die net herstart is of je hoofdserver even niet hoort, neemt de leiding niet meer onnodig over. Eerder kon je cloud daardoor kort haperen en haalde een server alles opnieuw op.
