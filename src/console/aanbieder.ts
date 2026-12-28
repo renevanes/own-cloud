@@ -23,6 +23,7 @@ import { makeProvider, scwApi, type Provider } from "../cluster/providers.js";
 import { prepareStore, type StepResult } from "../cluster/admin.js";
 import { S3Store, type StoreConfig } from "../cluster/stores.js";
 import { dienstUserData } from "../cluster/cloudinit.js";
+import { vasteImages } from "../cluster/uitgave.js";
 import { decryptBuffer, deriveKey, randomKeyHex, sealJson } from "../cluster/crypto.js";
 import { keysFor } from "../cluster/config.js";
 import { getAdapter } from "../cluster/adapters.js";
@@ -704,13 +705,16 @@ export function adressenEnv(a: AanbiederState): [string, string][] {
   return [["ADRES_ZONE", x.zone], ["ADRES_DESEC_TOKEN", x.desecToken], ["ADRES_PUBLIC_URL", `https://${x.host}`], ["ADRES_LOKAAL_DIENST", a.url!]];
 }
 
-/** Het opstartscript voor de server van de Dienst (met dezelfde images als je cloud). */
-export function serverUserData(c: AdminConfig, a: AanbiederState) {
+const nieuwsteVan = (r: string) => r.replace(/@sha256:[0-9a-f]{64}$/, ":latest");
+/** Met welke images de server van de Dienst begint: dezelfde als je cloud. */
+function dienstImages(c: AdminConfig) {
   const img = c.image as { ref?: string; caddyRef?: string };
-  const appImage = img.ref || "ghcr.io/renevanes/eigen-cloud:latest";
-  const caddyImage = img.caddyRef || "ghcr.io/renevanes/eigen-caddy:latest";
-  const latest = (r: string) => r.replace(/@sha256:[0-9a-f]{64}$/, ":latest");
-  return dienstUserData({ host: hostOf(a.url)!, email: a.company!.email, env: dienstEnv(c, a), appImage, caddyImage, appRef: latest(appImage), caddyRef: latest(caddyImage),
+  return { ref: img.ref || "ghcr.io/renevanes/eigen-cloud:latest", caddyRef: img.caddyRef || "ghcr.io/renevanes/eigen-caddy:latest" };
+}
+/** Het opstartscript voor de server van de Dienst (met dezelfde images als je cloud). `vast`: precies welke versie, nagekeken (cluster/uitgave.ts). */
+export function serverUserData(c: AdminConfig, a: AanbiederState, vast: { appImage?: string; caddyImage?: string } = {}) {
+  const img = dienstImages(c), appImage = vast.appImage ?? img.ref, caddyImage = vast.caddyImage ?? img.caddyRef;
+  return dienstUserData({ host: hostOf(a.url)!, email: a.company!.email, env: dienstEnv(c, a), appImage, caddyImage, appRef: nieuwsteVan(img.ref), caddyRef: nieuwsteVan(img.caddyRef),
     ...(a.adressen ? { adressen: { host: a.adressen.host, env: adressenEnv(a) } } : {}) });
 }
 
@@ -846,10 +850,10 @@ export async function opzetten(c: AdminConfig, deps: Deps) {
       const h = await handover(a);
       steps.push({ label: "Laatste back-up van de huidige server", ok: h.ok, detail: h.detail });
     }
-    const nodeId = `dienst-${crypto.randomBytes(3).toString("hex")}`;
+    const nodeId = `dienst-${crypto.randomBytes(3).toString("hex")}`, vast = await vasteImages(dienstImages(c));
     // dienst.env van deze server is nieuwer dan instellingen die eerder met "Toepassen" zijn gestuurd.
     a.envAt = Date.now();
-    const info = await providerFor(c, a, hosting.provider).create({ cluster: PROJECT_NAME, nodeId, kind: "data", region: hosting.region, size: hosting.size, userData: serverUserData(c, a) });
+    const info = await providerFor(c, a, hosting.provider).create({ cluster: PROJECT_NAME, nodeId, kind: "data", region: hosting.region, size: hosting.size, userData: serverUserData(c, a, vast) });
     a.deployed = deployedHashes(c, a);
     const old = a.server;
     a.server = { provider: hosting.provider, region: hosting.region, size: hosting.size, serverId: info.serverId, ...(info.ipv4 ? { ipv4: info.ipv4 } : {}), ...(info.ipv6 ? { ipv6: info.ipv6 } : {}), createdAt: Date.now() };

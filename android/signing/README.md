@@ -45,4 +45,16 @@ de ondertekening raakt.
 - De sleutel hoort nooit in de repository, een log, een gesprek of een projectmap. Ook niet versleuteld.
 - Is hij uitgelekt: maak een nieuwe en breid de opvolging uit met `apksigner rotate --in eigen/overstap.lineage`.
 
+## Dezelfde sleutel voor de servers en het computerprogramma
+
+Met deze sleutel ondertekent de CI ook elke serverversie (TRUST.md, "Is een versie echt?") en het programma op je computer (`computer/pak`). Een andere
+sleutel betekent voor de servers:
+
+1. Zet het nieuwe secret `ANDROID_SLEUTEL` en het nieuwe `eigen/certificaat.pem` erin, en zet de openbare helft bovenaan in `SLEUTELS` in
+   `src/cluster/uitgave.ts` (`node -e 'console.log(new (require("crypto").X509Certificate)(fs.readFileSync("android/signing/eigen/certificaat.pem")).publicKey.export({format:"jwk"}))'`).
+   Laat de oude staan, behalve als die is uitgelekt.
+2. Doe dat in één voorstel. Servers kennen de nieuwe sleutel dan nog niet, maar nemen deze ene versie aan op de verklaring van GitHub. Daarna kennen
+   ze hem. Het computerprogramma heeft die tweede weg niet: dat moet iemand dan één keer opnieuw installeren.
+3. Bij het uitgeven staat er één keer een waarschuwing dat de vorige versie onze handtekening niet herkent. Dat hoort zo; daarna is hij weg.
+
 De sleutel van vóór versie 1.17 is ooit openbaar geworden en die van 1.17 is nooit gebruikt. Gebruik geen van beide.

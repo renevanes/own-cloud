@@ -13,7 +13,8 @@
  *    werkende server juist de versie niet die het probleem oplost. De stille server volgt zodra hij weer antwoordt;
  *  - kiest de eigenaar daarvoor, dan draait de bijgewerkte reserve eerst een tijd als hoofdserver, terwijl de oude hoofdserver nog op de
  *    vorige versie staat (proef.ts). Gaat dat mis, dan neemt die het weer over;
- *  - valt een versie tegen, dan kan de eigenaar terug naar een eerdere (vorige.ts), met dezelfde update-job.
+ *  - valt een versie tegen, dan kan de eigenaar terug naar een eerdere (vorige.ts), met dezelfde update-job;
+ *  - alleen een echte versie komt erop (uitgave.ts). De leider kijkt dat na bij het zoeken, en elke server zelf nog eens voor hij hem ophaalt.
  */
 import { schijfmeter, type Ruimte } from "../schijfruimte.js";
 import fs from "node:fs";
@@ -24,7 +25,9 @@ import { config } from "../config.js";
 import { VERSION, compareVersions } from "../version.js";
 import { apparaat } from "../processor.js";
 import { parseRef, RUSTIG, rustigeLijn } from "./rustig.js";
-export { parseRef, rustigeLijn };
+import { keurVersie, NietEcht, resolveImage, vanOns, zoekImage, type Echt } from "./uitgave.js";
+import { bewijs, onthoudBewijs, type Bewijs } from "./bewijs.js";
+export { parseRef, resolveImage, rustigeLijn };
 import { lastSeq } from "./changelog.js";
 import { herkomst } from "../onderhoud/herkomst.js";
 import { PAST_BIJ, beurt, isDringend, onthoud, plan as tijden, rijp, wanneer, type Gezien } from "./bijwerktijd.js";
@@ -40,10 +43,10 @@ import { sluitAlles, SLOTEN_FEATURE } from "../sloten.js";
 import { erbij, gedraaid, keuzes, magVersie, slotOveral, DRINGEND_LABEL, TERUG_LABEL, terugWacht, WACHT_MS } from "./vorige.js";
 import type { ClusterService, NodeRow } from "./service.js";
 
-export interface Release { version: string; image: string; caddyImage?: string | null; /** Gevonden op de rustige lijn. */ rustig?: boolean; /** Tot welke versie een cloud terug mag (vorige.ts). */ terug?: string | null; /** Wie deze versie of een oudere draait, werkt zo snel mogelijk bij (bijwerktijd.ts). */ dringend?: string | null }
+export interface Release { version: string; image: string; caddyImage?: string | null; /** Gevonden op de rustige lijn. */ rustig?: boolean; /** Tot welke versie een cloud terug mag (vorige.ts). */ terug?: string | null; /** Wie deze versie of een oudere draait, werkt zo snel mogelijk bij (bijwerktijd.ts). */ dringend?: string | null; /** Nagekeken (uitgave.ts); null bij een eigen bouw. */ echt?: Echt | null }
 /** Hoe groot een server is, zoals hij het zelf ziet: geheugen en schijf in GB. */
 export interface Maat { cpus: number; ram: number; schijf?: number }
-export interface NodeInfo { version: string; updater: boolean; result: UpdateResult | null; features?: string[]; /** Bestanden die deze server nog moet ophalen. */ mist?: number; /** Daarvan nergens te vinden (kwijt.ts). */ kwijt?: number; /** Bestanden die nog alleen op deze server staan (service/eerstekopie.ts). */ alleenHier?: number; maat?: Maat; /** Bytes op de schijf van deze server. */ ruimte?: Ruimte; /** Hoe dicht de server zelf zit (hostlevel.ts). */ dicht?: number | null; /** De gegevens staan in een map met ons eigen slot (cloudinit.ts). */ slot?: boolean; /** "x64" of "arm64". */ soort?: string; /** Bijvoorbeeld "Raspberry Pi 5". */ apparaat?: string; /** Sinds wanneer de machine zelf aan staat (ms). */ aan?: number }
+export interface NodeInfo { version: string; updater: boolean; result: UpdateResult | null; features?: string[]; /** Bestanden die deze server nog moet ophalen. */ mist?: number; /** Daarvan nergens te vinden (kwijt.ts). */ kwijt?: number; /** Bestanden die nog alleen op deze server staan (service/eerstekopie.ts). */ alleenHier?: number; maat?: Maat; /** Bytes op de schijf van deze server. */ ruimte?: Ruimte; /** Hoe dicht de server zelf zit (hostlevel.ts). */ dicht?: number | null; /** De gegevens staan in een map met ons eigen slot (cloudinit.ts). */ slot?: boolean; /** "x64" of "arm64". */ soort?: string; /** Bijvoorbeeld "Raspberry Pi 5". */ apparaat?: string; /** Sinds wanneer de machine zelf aan staat (ms). */ aan?: number; /** Wat deze server zelf naging over de versie die hij draait (bewijs.ts). */ echt?: Bewijs }
 
 /**
  * Wat deze versie kan, voor de andere servers. "users" = kent de tabel users en de kolom user_id (meerdere gebruikers).
@@ -63,7 +66,7 @@ const file = (name: string) => path.join(config.dataDir, name);
 export function localNodeInfo(): NodeInfo {
   let result: UpdateResult | null = null;
   try { result = JSON.parse(fs.readFileSync(file("update-result.json"), "utf8")); } catch { /* nog geen update gehad */ }
-  return { version: VERSION(), updater: fs.existsSync(file("updater.json")), result, features: FEATURES, maat: maat(), ruimte: schijfmeter.ruimte(config.dataDir) ?? undefined, dicht: hostLevel(), slot: eigenSlot(), soort: process.arch, apparaat: apparaat(), aan: Math.round(Date.now() - os.uptime() * 1000) };
+  return { version: VERSION(), updater: fs.existsSync(file("updater.json")), result, features: FEATURES, maat: maat(), ruimte: schijfmeter.ruimte(config.dataDir) ?? undefined, dicht: hostLevel(), slot: eigenSlot(), soort: process.arch, apparaat: apparaat(), aan: Math.round(Date.now() - os.uptime() * 1000), echt: bewijs(config.dataDir, VERSION()) };
 }
 
 export function maat(): Maat {
@@ -79,82 +82,30 @@ const vrijeRuimte = () => { try { const s = fs.statfsSync(config.dataDir); retur
 /** Verzoek voor de updater op deze server (zie updaterScript in cloudinit.ts). Is de schijf te vol, dan meteen de uitslag "mislukt". */
 export function writeUpdateRequest(req: { id: string; app: string; caddy?: string | null; version: string; saveApp?: string | null; saveCaddy?: string | null }, vrij = vrijeRuimte()) {
   if (!fs.existsSync(file("updater.json"))) throw new Error("deze server kan zichzelf niet bijwerken");
-  if (vrij < UPDATE_RUIMTE) {
-    const res: UpdateResult = { id: req.id, version: req.version, ok: false, rolledBack: false, error: `te weinig ruimte op de schijf: ${(vrij / 1e9).toFixed(1).replace(".", ",")} GB vrij, er is 3 GB nodig`, at: Date.now() };
-    fs.writeFileSync(file("update-result.json.tmp"), JSON.stringify(res));
-    fs.renameSync(file("update-result.json.tmp"), file("update-result.json"));
-    return;
-  }
+  if (vrij < UPDATE_RUIMTE) return schrijfUitslag(req, `te weinig ruimte op de schijf: ${(vrij / 1e9).toFixed(1).replace(".", ",")} GB vrij, er is 3 GB nodig`);
   const tmp = file("update-request.json.tmp");
   fs.writeFileSync(tmp, JSON.stringify(req), { mode: 0o600 });
   fs.renameSync(tmp, file("update-request.json"));
 }
 
+/** Het ging niet door voordat de updater begon: die uitslag schrijven we zelf. */
+function schrijfUitslag(req: { id: string; version: string }, error: string) {
+  const res: UpdateResult = { id: req.id, version: req.version, ok: false, rolledBack: false, error, at: Date.now() };
+  fs.writeFileSync(file("update-result.json.tmp"), JSON.stringify(res));
+  fs.renameSync(file("update-result.json.tmp"), file("update-result.json"));
+}
+
 // ───────── Nieuwste versie opzoeken ─────────
 
-const ACCEPT = [
-  "application/vnd.oci.image.index.v1+json", "application/vnd.docker.distribution.manifest.list.v2+json",
-  "application/vnd.oci.image.manifest.v1+json", "application/vnd.docker.distribution.manifest.v2+json",
-].join(", ");
-
-/** "ghcr.io/renevanes/eigen-cloud:latest" → registry, repository, tag. */
-
-async function registryGet(url: string, accept: string, token: { v?: string }): Promise<{ status: number; headers: Record<string, string | string[] | undefined>; body: string }> {
-  for (let i = 0; i < 2; i++) {
-    let r = await request(url, { headers: { accept, ...(token.v ? { authorization: `Bearer ${token.v}` } : {}) }, headersTimeout: 15_000, bodyTimeout: 15_000 });
-    // Blobs staan vaak elders (omleiding); daar geen token meesturen.
-    for (let hop = 0; hop < 3 && r.statusCode >= 300 && r.statusCode < 400 && r.headers.location; hop++) {
-      await r.body.dump();
-      r = await request(new URL(String(r.headers.location), url).toString(), { headers: { accept }, headersTimeout: 15_000, bodyTimeout: 15_000 });
-    }
-    const body = await r.body.text();
-    if (r.statusCode === 401 && !token.v) {
-      // Anoniem token halen volgens WWW-Authenticate (werkt voor openbare pakketten op ghcr.io, Docker Hub, …).
-      const h = String(r.headers["www-authenticate"] ?? "");
-      const realm = /realm="([^"]+)"/.exec(h)?.[1], service = /service="([^"]+)"/.exec(h)?.[1], scope = /scope="([^"]+)"/.exec(h)?.[1];
-      if (!realm) return { status: 401, headers: r.headers, body };
-      const t = await request(`${realm}?${new URLSearchParams({ ...(service ? { service } : {}), ...(scope ? { scope } : {}) })}`, { headersTimeout: 15_000 });
-      const tj = (await t.body.json().catch(() => ({}))) as { token?: string; access_token?: string };
-      token.v = tj.token ?? tj.access_token;
-      if (!token.v) return { status: 401, headers: r.headers, body };
-      continue;
-    }
-    return { status: r.statusCode, headers: r.headers, body };
-  }
-  throw new Error("registry weigert toegang");
-}
-
-/** Vaste verwijzing (repo@sha256:…) en versie (label org.opencontainers.image.version) van een tag. */
-export async function resolveImage(ref: string): Promise<{ pinned: string; version: string | null; terug?: string | null; dringend?: string | null }> {
-  const p = parseRef(ref);
-  if (!p) throw new Error(`onbekende image-verwijzing ${ref}`);
-  const token: { v?: string } = {};
-  const base = `https://${p.registry}/v2/${p.repo}`;
-  const top = await registryGet(`${base}/manifests/${p.digest ?? p.tag}`, ACCEPT, token);
-  if (top.status === 401) throw new Error(`${p.registry} geeft geen toegang tot ${p.repo}. Staat het pakket op openbaar?`);
-  if (top.status !== 200) throw Object.assign(new Error(`${p.registry} antwoordt ${top.status} voor ${p.repo}:${p.tag}`), { status: top.status });
-  const digest = String(top.headers["docker-content-digest"] ?? "");
-  if (!/^sha256:[0-9a-f]{64}$/.test(digest)) throw new Error("registry gaf geen digest terug");
-  let manifest = JSON.parse(top.body) as { manifests?: { digest: string; platform?: { os: string; architecture: string } }[]; config?: { digest: string } };
-  if (manifest.manifests) {
-    const pick = manifest.manifests.find((m) => m.platform?.os === "linux" && m.platform?.architecture === "amd64") ?? manifest.manifests.find((m) => m.platform?.os !== "unknown");
-    if (!pick) throw new Error("geen bruikbaar platform in het image");
-    const sub = await registryGet(`${base}/manifests/${pick.digest}`, ACCEPT, token);
-    manifest = JSON.parse(sub.body);
-  }
-  let version: string | null = null, terug: string | null = null, dringend: string | null = null;
-  if (manifest.config?.digest) {
-    const cfg = await registryGet(`${base}/blobs/${manifest.config.digest}`, "application/json", token);
-    try {
-      const labels = (JSON.parse(cfg.body) as { config?: { Labels?: Record<string, string> } }).config?.Labels;
-      version = labels?.["org.opencontainers.image.version"] ?? null; terug = labels?.[TERUG_LABEL] ?? null; dringend = labels?.[DRINGEND_LABEL] ?? null;
-    } catch { /* geen labels */ }
-  }
-  return { pinned: `${p.registry}/${p.repo}@${digest}`, version, terug, dringend };
-}
-
-/** Nieuwste uitgave voor deze cloud: uit EIGEN_RELEASE_URL (JSON, ook file://) of uit de registry. null = nog geen rustige versie. */
+/** Nieuwste uitgave voor deze cloud: uit EIGEN_RELEASE_URL (JSON, ook file://) of uit de registry. null = nog geen rustige versie. Gooit NietEcht als hij niet van ons is. */
 export async function latestRelease(svc: ClusterService): Promise<Release | null> {
+  const rel = await zoekUitgave(svc);
+  if (!rel) return null;
+  try { return { ...rel, echt: magToch(svc, rel.image) ? null : await keurVersie(rel.version, [rel.image, rel.caddyImage]) }; }
+  catch (e) { if (e instanceof NietEcht) e.uitgave = { version: rel.version, image: rel.image, caddyImage: rel.caddyImage }; throw e; }
+}
+
+async function zoekUitgave(svc: ClusterService): Promise<Release | null> {
   const rustig = rustigeLijn(svc);
   const src = process.env.EIGEN_RELEASE_URL;
   if (src) {
@@ -169,8 +120,8 @@ export async function latestRelease(svc: ClusterService): Promise<Release | null
   if (!appRef) throw new Error("geen image ingesteld");
   const p = rustig ? parseRef(appRef) : null;
   if (rustig && !p) throw new Error("geen image uit een registry ingesteld");
-  let app: Awaited<ReturnType<typeof resolveImage>>;
-  try { app = await resolveImage(p ? `${p.registry}/${p.repo}:${RUSTIG}` : appRef.replace(/@sha256:[0-9a-f]{64}$/, ":latest")); }
+  let app: Awaited<ReturnType<typeof zoekImage>>;
+  try { app = await zoekImage(p ? `${p.registry}/${p.repo}:${RUSTIG}` : appRef.replace(/@sha256:[0-9a-f]{64}$/, ":latest")); }
   catch (e) { if (p && (e as { status?: number }).status === 404) return null; throw e; }
   if (!app.version) throw new Error("het image heeft geen versielabel");
   return { version: app.version, image: app.pinned, caddyImage: await caddyVan(svc, app.version), terug: app.terug, ...(app.dringend ? { dringend: app.dringend } : {}), ...(rustig ? { rustig } : {}) };
@@ -179,9 +130,75 @@ export async function latestRelease(svc: ClusterService): Promise<Release | null
 async function caddyVan(svc: ClusterService, version: string) {
   const caddyRef = (svc.cfg.image as { caddyRef?: string }).caddyRef;
   const caddyRepo = caddyRef ? parseRef(caddyRef) : null;
-  const caddy = caddyRepo ? await resolveImage(`${caddyRepo.registry}/${caddyRepo.repo}:v${version}`) : null;
+  const caddy = caddyRepo ? await zoekImage(`${caddyRepo.registry}/${caddyRepo.repo}:v${version}`) : null;
   if (caddy && caddy.version !== version) throw new Error("De server en webserver horen niet bij dezelfde uitgave");
   return caddy?.pinned ?? null;
+}
+
+// ───────── Alleen echte versies (uitgave.ts) ─────────
+
+const TOCH = "echt_toch", ONECHT = "release_onecht";
+/** Een gevonden versie die niet echt is. Hij wordt niet geïnstalleerd. */
+export interface Onecht { version: string; image: string; waarom: string; sinds: number }
+export const onecht = (svc: Pick<ClusterService, "getSetting">) => j<Onecht>(svc.getSetting(ONECHT));
+/** Bewaart wat er mis was, zolang er een server is die deze versie anders had gekregen. */
+function zetOnecht(svc: ClusterService, e: NietEcht) {
+  const u = e.uitgave, was = onecht(svc);
+  if (!u || !draait(svc).some((v) => compareVersions(v, u.version) === -1)) return setSetting(svc, ONECHT, "");
+  if (was?.image === u.image && was.waarom === e.message) return;
+  setSetting(svc, ONECHT, { version: u.version, image: u.image, waarom: e.message, sinds: Date.now() });
+  svc.event("update", `Versie ${u.version} is niet geïnstalleerd. ${e.message}`, "error");
+}
+/** Liet de eigenaar precies deze versie toe, zonder geldig kenmerk? */
+const magToch = (svc: Pick<ClusterService, "getSetting">, image: string) => j<{ image: string }>(svc.getSetting(TOCH))?.image === image;
+/** Hoeft een server deze versie niet na te kijken? Ook wat hier al goed draaide mag terug: het is dan precies dezelfde inhoud. */
+export const zonderKenmerk = (svc: Pick<ClusterService, "getSetting">, image: string) => magToch(svc, image) || (j<{ image: string | null }[]>(svc.getSetting("versies_gedraaid")) ?? []).some((g) => g.image === image);
+
+/** De eigenaar laat één versie toe waarvan het kenmerk niet klopt: de uitweg als er met de ondertekening zelf iets mis is. Geldt alleen voor deze inhoud. */
+export async function laatToch(svc: ClusterService, versie: string) {
+  const o = onecht(svc);
+  if (!o || o.version !== versie) throw Object.assign(new Error("Deze versie staat niet meer klaar. Kijk opnieuw."), { statusCode: 409 });
+  setSetting(svc, TOCH, { version: o.version, image: o.image, at: Date.now() });
+  setSetting(svc, ONECHT, "");
+  svc.event("update", `Je liet versie ${o.version} toe zonder geldig echtheidskenmerk`, "warn");
+  await startNu(svc);
+}
+
+const EVEN = (ms: number) => new Promise((r) => setTimeout(r, process.env.CLUSTER_FAST === "1" ? ms / 100 : ms));
+/** Een server kijkt zelf na wat hij gaat installeren. Geeft null als het goed is, anders waarom niet. Een storing krijgt een paar kansen. */
+export async function kijkNa(req: { app: string; caddy?: string | null; version: string }): Promise<string | null> {
+  for (let keer = 1; ; keer++) {
+    try { onthoudBewijs(config.dataDir, req.version, req.app, await keurVersie(req.version, [req.app, req.caddy])); return null; }
+    catch (e) {
+      if (e instanceof NietEcht) return `${e.message}. Hij is niet geïnstalleerd`;
+      if (keer === 4) return `het echtheidskenmerk was niet op te halen (${(e as Error).message})`;
+      await EVEN(keer * 5000);
+    }
+  }
+}
+
+type Verzoek = Parameters<typeof writeUpdateRequest>[0];
+/** Het verzoek van de leider. Het nakijken vraagt het internet, dus de leider hoort meteen dat het is aangekomen en later de uitslag. */
+export function neemVerzoek(req: Verzoek, zonder: boolean): Promise<void> | void {
+  if (!vanOns(req.app)) return writeUpdateRequest(req);
+  if (zonder) { onthoudBewijs(config.dataDir, req.version, req.app, "toch"); return writeUpdateRequest(req); }
+  if (!fs.existsSync(file("updater.json"))) throw new Error("deze server kan zichzelf niet bijwerken");
+  return kijkNa(req).then((fout) => (fout ? schrijfUitslag(req, fout) : writeUpdateRequest(req))).catch((e) => console.error("bijwerken:", (e as Error).message));
+}
+
+/** Draait een server een versie die nog door een oudere versie is opgehaald, dan gaat hij alsnog na of die echt is. Er verandert niets aan wat er draait. */
+export async function kijkZelfNa(): Promise<boolean> {
+  if (bewijs(config.dataDir, VERSION())) return true;
+  try {
+    const req = JSON.parse(fs.readFileSync(file("update-request.json"), "utf8")) as Verzoek, res = JSON.parse(fs.readFileSync(file("update-result.json"), "utf8")) as UpdateResult;
+    if (!res.ok || res.id !== req.id || req.version !== VERSION() || !vanOns(req.app)) return false;
+    onthoudBewijs(config.dataDir, req.version, req.app, await keurVersie(req.version, [req.app, req.caddy]));
+    return true;
+  } catch { return false; } // geen update gehad, geen internet, of een versie van vóór de kenmerken
+}
+/** Kort na de start, en daarna elk uur tot het gelukt is. */
+export function houdBewijsBij(na = 30_000) {
+  setTimeout(() => void kijkZelfNa().then((klaar) => { if (!klaar) houdBewijsBij(3600_000); }), na).unref();
 }
 
 // ───────── Instellingen en toestand (in de gerepliceerde settings-tabel) ─────────
@@ -243,7 +260,7 @@ export async function pollNodeInfo(svc: ClusterService) {
     const info = n.id === svc.self.id ? localNodeInfo() : await fetchNodeInfo(svc, n).catch(() => null);
     next[n.id] = info ? { ...info, at: Date.now() } : cur[n.id] ?? { version: "?", updater: false, result: null, at: 0 };
   }
-  const strip = (o: Record<string, { version: string; updater: boolean; result: unknown; features?: string[]; maat?: Maat; ruimte?: Ruimte; dicht?: number | null; slot?: boolean; soort?: string }>) => JSON.stringify(Object.fromEntries(Object.entries(o).map(([k, v]) => [k, [v.version, v.updater, v.result, v.features ?? [], v.maat ?? null, v.ruimte ? Math.round((100 * v.ruimte.vrij) / v.ruimte.totaal) : null, v.dicht ?? null, v.slot ?? null, v.soort ?? null]])));
+  const strip = (o: Record<string, { version: string; updater: boolean; result: unknown; features?: string[]; maat?: Maat; ruimte?: Ruimte; dicht?: number | null; slot?: boolean; soort?: string; echt?: Bewijs }>) => JSON.stringify(Object.fromEntries(Object.entries(o).map(([k, v]) => [k, [v.version, v.updater, v.result, v.features ?? [], v.maat ?? null, v.ruimte ? Math.round((100 * v.ruimte.vrij) / v.ruimte.totaal) : null, v.dicht ?? null, v.slot ?? null, v.soort ?? null, v.echt ? `${v.echt.versie} ${v.echt.door}` : null]])));
   if (strip(next) !== strip(cur)) setSetting(svc, "node_info", next);
   return next;
 }
@@ -264,8 +281,10 @@ export async function checkForUpdates(svc: ClusterService, opts: { force?: boole
     const erbij = rel && onthoud(gezien(svc), rel, Date.now());
     if (erbij) setSetting(svc, GEZIEN, erbij);
     setSetting(svc, "release_error", "");
+    setSetting(svc, ONECHT, "");
   } catch (e) {
-    setSetting(svc, "release_error", (e as Error).message);
+    setSetting(svc, "release_error", e instanceof NietEcht ? "" : (e as Error).message);
+    if (e instanceof NietEcht) zetOnecht(svc, e);
     return null;
   }
   if (rel && !opts.alleenKijken) await maybeStartUpdate(svc);
@@ -427,6 +446,8 @@ export async function startNu(svc: ClusterService, akkoord: (versie: string) => 
   await checkForUpdates(svc, { force: true, alleenKijken: true });
   if (openUpdateJob(svc)) throw fout(409, "Er loopt al een update");
   const rel = updateAvailable(svc);
+  const vals = rel ? null : onecht(svc);
+  if (vals) throw fout(409, `Versie ${vals.version} is niet geïnstalleerd. ${vals.waarom}`);
   if (!rel) throw fout(400, svc.getSetting("release_error") || (rustigeLijn(svc) ? "Je servers draaien al de nieuwste versie die een week goed draait" : "Je servers draaien al de nieuwste versie"));
   if (!akkoord(rel.version)) return { versie: rel.version, vraag: true };
   setSetting(svc, "update_failed", "");
@@ -599,7 +620,8 @@ async function stap(svc: ClusterService, p: S, s: S, job?: { id: string }): Prom
     }
     if (!svc.raft.isLeader()) return;
     if (!p.terug) setSetting(svc, "terug_wacht", "");
-    setSetting(svc, "update_target", { version: p.version, image: p.image, caddyImage: p.caddyImage ?? null });
+    const bekend = latestKnown(svc);
+    setSetting(svc, "update_target", { version: p.version, image: p.image, caddyImage: p.caddyImage ?? null, ...(bekend?.image === p.image && bekend?.echt ? { echt: bekend.echt } : {}) });
     if (!p.naProef) setSetting(svc, "update_failed", "");
     svc.event("update", p.terug ? `Je servers gaan terug naar versie ${p.version}, één voor één` : `Je servers worden bijgewerkt naar versie ${p.version}, één voor één`);
     if (!mee.gezond) {
@@ -733,6 +755,7 @@ async function stap(svc: ClusterService, p: S, s: S, job?: { id: string }): Prom
         type: "applyUpdate", id: reqId, app: p.image, caddy: p.caddyImage ?? null, version: p.version,
         saveApp: save ? store!.presignPut!("images/eigen-cloud.tar.gz", 3600) : null,
         saveCaddy: save ? store!.presignPut!("images/eigen-caddy.tar.gz", 3600) : null,
+        ...(zonderKenmerk(svc, p.image) ? { zonder: true } : {}),
       }, 5000);
       svc.event("update", `${n.id} wordt bijgewerkt (op de plek zelf)`);
       return { state: { ...s, queue, geenAntwoord: null, step: "waiting", fase: "ophalen", current: n.id, reqId, saving: !!save, started: Date.now() } };
@@ -808,6 +831,17 @@ export function updateSummary(svc: ClusterService) {
     terug: terugKeuzes(svc).map((g) => ({ version: g.version, laatst: g.laatst })),
     volgt: updateAvailable(svc) && !job ? volgtLater(svc, updateAvailable(svc)!.version) : null,
     wacht: updateAvailable(svc) && !job ? updateWacht(svc) : null,
-    nodes: Object.fromEntries(svc.nodes("status IN ('syncing','ready')").map((n) => [n.id, { version: n.id === svc.self.id ? VERSION() : infos[n.id]?.version ?? null, updater: n.id === svc.self.id ? localNodeInfo().updater : infos[n.id]?.updater ?? null }])),
+    nodes: Object.fromEntries(svc.nodes("status IN ('syncing','ready')").map((n) => { const i = n.id === svc.self.id ? localNodeInfo() : infos[n.id]; return [n.id, { version: i?.version ?? null, updater: i?.updater ?? null, echt: bewijsVan(svc, i) }]; })),
+    echt: { eigen: !vanOns(svc.cfg.image?.ref), onecht: onecht(svc) },
   };
+}
+
+/**
+ * Hoe zeker is het dat een server een echte versie draait? Meestal ging hij dat zelf na. Een nieuwe server begon met de versie die je cloud al had
+ * nagekeken. Weten we het niet, dan zeggen we dat ook.
+ */
+function bewijsVan(svc: ClusterService, i: NodeInfo | undefined) {
+  if (i?.echt && i.echt.versie === i.version) return { door: i.echt.door, at: i.echt.at, gemaakt: i.echt.gemaakt ?? null, sleutel: i.echt.sleutel ?? null, commit: i.echt.commit ?? null, zelf: true };
+  const doel = updateTarget(svc), e = doel && doel.version === i?.version ? doel.echt : null;
+  return e ? { door: e.door, at: null, gemaakt: e.gemaakt, sleutel: e.sleutel ?? null, commit: e.commit, zelf: false } : null;
 }

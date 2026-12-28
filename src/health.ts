@@ -89,7 +89,7 @@ export interface ClusterInfo {
   unreachable: string[];
   /** De schijven van de andere servers; de eigen meten we hier zelf. */
   schijven?: { id: string; naam: string; totaal: number; vrij: number }[];
-  update?: { current?: string; window?: [number, number]; komt?: { version: string; om: number } | null; available: string | null; mode: string; rustig?: boolean; failed: { version: string; node: string; error: string; terug?: boolean; backup?: boolean; proef?: boolean } | null; running: boolean; proef?: { tot: number; op: string; van: string } | null; naar?: string | null; terug?: boolean; teruggegaan?: { van: string; tot: number } | null; checkError: string | null };
+  update?: { current?: string; window?: [number, number]; komt?: { version: string; om: number } | null; available: string | null; mode: string; rustig?: boolean; failed: { version: string; node: string; error: string; terug?: boolean; backup?: boolean; proef?: boolean } | null; running: boolean; proef?: { tot: number; op: string; van: string } | null; naar?: string | null; terug?: boolean; teruggegaan?: { van: string; tot: number } | null; checkError: string | null; /** Zijn de versies echt (cluster/uitgave.ts)? `na`: zoveel servers weten het zeker, van de `van`. */ echt?: { onecht: { version: string; waarom: string } | null; na: number; van: number } | null };
   /** Firewall van de aanbieder per server die er een heeft; null = nog niet geprobeerd. */
   firewall?: ("dicht" | "open" | "proef" | "fout" | null)[];
   /** Controles op budget en tegoed (src/kosten.ts). */
@@ -375,7 +375,11 @@ export async function runChecks(cluster: ClusterInfo | null): Promise<Check[]> {
     else if (u.teruggegaan) checks.push({ ...base, status: "ok", detail: `Je ging terug naar versie ${u.current}. Automatisch bijwerken wacht nog.`, ...(u.available ? { fix: { action: "update:run", label: "Nu bijwerken" } } : {}) });
     else if (u.available) checks.push({ ...base, status: u.mode === "auto" ? "ok" : "warn", detail: `Versie ${u.available} is beschikbaar${u.mode === "auto" ? `; ${u.komt && u.komt.om - Date.now() > 10 * 60_000 ? `versie ${u.komt.version} komt vanzelf ${new Date(u.komt.om).toLocaleString("nl-NL", { weekday: "long", day: "numeric", month: "long", hour: "2-digit", minute: "2-digit", timeZone: "Europe/Amsterdam" })}` : "wordt vanzelf geïnstalleerd, binnen een paar minuten"}` : ""}`, fix: { action: "update:run", label: "Nu bijwerken" } });
     else if (u.checkError && u.mode !== "uit") checks.push({ ...base, status: "warn", detail: `Kon niet kijken of er een nieuwe versie is: ${u.checkError}` });
+    else if (u.echt?.onecht && u.mode !== "uit") checks.push({ ...base, status: "ok", detail: `Je cloud draait versie ${u.current}. Versie ${u.echt.onecht.version} is tegengehouden.` });
     else checks.push({ ...base, status: "ok", detail: u.mode === "uit" ? `Automatisch bijwerken staat uit${u.current ? `. Je cloud draait versie ${u.current}` : ""}` : u.rustig ? `Je cloud draait versie ${u.current}. Een nieuwe versie komt vanzelf zodra die een week goed draait.` : `Je cloud draait de nieuwste versie${u.current ? `, ${u.current}` : ""}` });
+    const e = u.echt, echt = { id: "echtheid", group: "Servers" as const, title: "Alleen echte versies" };
+    if (e?.onecht) checks.push({ ...echt, status: "warn", detail: `Versie ${e.onecht.version} is niet geïnstalleerd. ${e.onecht.waarom}. Je cloud draait gewoon door. Bij Software staat wat je kunt doen.` });
+    else if (e && e.van > 0 && e.na === e.van) checks.push({ ...echt, status: "ok", detail: e.van === 1 ? "Je server draait een versie die echt van Eigen Cloud is" : "Al je servers draaien een versie die echt van Eigen Cloud is" });
   }
   checks.push(...(cluster.costs ?? []));
   return checks;

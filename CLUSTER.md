@@ -307,7 +307,8 @@ er een volledige back-up, dan gaan de servers één voor één terug, met dezelf
 Zo gaat een update:
 
 1. Alleen als alle servers gezond zijn, of als er een al een half uur stil is (zie "Storingen"). De doelversie ligt vast als `image@sha256:…`, zodat elke server precies
-   hetzelfde krijgt, ook servers die tijdens de update nieuw worden aangemaakt.
+   hetzelfde krijgt, ook servers die tijdens de update nieuw worden aangemaakt. Is de versie niet aantoonbaar van ons, dan begint de update niet;
+   elke server kijkt dat voor het ophalen zelf ook nog na (TRUST.md, "Is een versie echt?").
 2. Eén server tegelijk: eerst de witness, dan de andere dataservers, de leider als laatste (na het overdragen van
    de leiding). Je cloud blijft al die tijd werken.
    Heeft je cloud maar één dataserver, dan werkt die zichzelf bij en is je cloud een paar minuten weg.

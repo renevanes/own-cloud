@@ -21,6 +21,9 @@ export const MET_PASJE = ["status", "bijwerken", ...INGREEP];
 export const ZONDER_SLEUTELS = [...MET_PASJE, "uitslag-melden"];
 const PAD = "/api/onderhoud/github";
 
+/** Of een server een echte versie draait (cluster/uitgave.ts). Een oudere versie van je cloud zegt daar niets over. */
+const echtZin = (e: { door: string; zelf: boolean } | null | undefined) => e === undefined ? "" : !e ? ", echtheid nog niet nagekeken" : e.door === "toch" ? ", toegelaten zonder echtheidskenmerk" : `, echt (${e.door === "sleutel" ? "onze sleutel" : "verklaring van GitHub"}${e.zelf ? ", zelf nagekeken" : ""})`;
+
 /** Vraagt GitHub om een pasje; alleen in een taak met `id-token: write`. */
 export async function haalPasje(aud: string, env = process.env): Promise<string | null> {
   const url = env.ACTIONS_ID_TOKEN_REQUEST_URL, sleutel = env.ACTIONS_ID_TOKEN_REQUEST_TOKEN;
@@ -60,7 +63,8 @@ export async function metPasje(actie: string, o: PasOpties): Promise<{ draait: b
   const u = begin.cluster.update;
   if (actie === "status") {
     for (const n of begin.cluster.nodes.filter((x: { status: string }) => x.status !== "removed"))
-      o.log(`  ${n.isLeader ? "Hoofdcloud" : n.kind === "witness" ? "Getuige" : "Reserve"} in ${n.place}: ${n.status !== "ready" ? "wordt aangesloten" : n.isLeader || Date.now() - (n.lastContact ?? 0) < 60_000 ? "doet mee" : "antwoordt niet"}, versie ${u?.nodes?.[n.id]?.version ?? "onbekend"}`);
+      o.log(`  ${n.isLeader ? "Hoofdcloud" : n.kind === "witness" ? "Getuige" : "Reserve"} in ${n.place}: ${n.status !== "ready" ? "wordt aangesloten" : n.isLeader || Date.now() - (n.lastContact ?? 0) < 60_000 ? "doet mee" : "antwoordt niet"}, versie ${u?.nodes?.[n.id]?.version ?? "onbekend"}${echtZin(u?.nodes?.[n.id]?.echt)}`);
+    if (u?.echt?.onecht) o.log(`○ Versie ${u.echt.onecht.version} is tegengehouden: ${u.echt.onecht.waarom}`);
     const mis = (begin.gezondheid?.checks ?? []).filter((c: { status: string }) => c.status === "fail" || c.status === "warn").length;
     o.log(mis ? `○ ${mis} ${mis === 1 ? "punt vraagt" : "punten vragen"} aandacht bij Gezondheid` : "✓ Bij Gezondheid is alles in orde");
     return { draait: true, ...(o.lees ? { gezondheid: regelsVanStand(begin.cluster, begin.gezondheid, begin.bewaking, begin.opslag, begin.logboek) } : {}) };
