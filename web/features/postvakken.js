@@ -130,10 +130,11 @@ export function createPostvakken({ api, esc, me, section, reloadMail, gekozen, o
     root.innerHTML = `<h2>Postvakken</h2><p class="muted">Een tweede adres, of een adres dat je samen leest en beantwoordt.</p><p class="form-msg ok" role="status">${esc(tekst)}</p>
       <ul class="meer-group">${data.boxes.map((b) => `<li><button type="button" class="meer-row" data-open="${b.id}">${icoon(b.members.length > 1 ? "personen" : "mail")}<span class="grow">${esc(b.name)}<small>${esc(uitleg(b))}</small></span>${icoon("rechts", "chev")}</button></li>`).join("") || '<li class="muted postvak-leeg">Je hebt alleen je eigen postvak.</li>'}</ul>
       ${samen().map((s) => `<p class="muted">Mail van ${esc(s.address)} staat tussen je eigen mail.</p>`).join("")}${samen().length ? '<div class="row-actions"><button type="button" class="ghost" data-apart>Apart zetten</button></div>' : ""}
-      ${data.manage ? `${data.reason ? `<p class="muted">${esc(data.reason)}</p>` : ""}<div class="row-actions"><button type="button" class="primary" data-nieuw ${data.reason ? "disabled" : ""}>Nieuw postvak</button><button type="button" class="ghost" data-elders>Mail van elders erbij</button></div>` : ""}`;
+      ${data.manage ? `${data.reason ? `<p class="muted">${esc(data.reason)}</p>` : ""}<div class="row-actions"><button type="button" class="primary" data-nieuw ${data.reason ? "disabled" : ""}>Nieuw postvak</button></div>` : ""}
+      <ul class="meer-group">${[["mailstart", "ophalen", "Oude mail ophalen", "Van je vorige mailadres"], ["namens", "persoon-erbij", "Namens een ander mailen", "Iemand je mail laten doen, of andersom"]].map(([sec, i, naam, sub]) => `<li><a class="meer-row" href="#instellingen/${sec}">${icoon(i)}<span class="grow">${naam}<small>${sub}</small></span>${icoon("rechts", "chev")}</a></li>`).join("")}</ul>`;
     root.onclick = (e) => {
       const b = e.target.closest("button"); if (!b) return;
-      if ("nieuw" in b.dataset) nieuw(); else if ("apart" in b.dataset) zetApart(b).then(() => render()); else if ("elders" in b.dataset) location.hash = "instellingen/mailkopie"; else if (b.dataset.open) toon(data.boxes.find((x) => x.id === Number(b.dataset.open)));
+      if ("nieuw" in b.dataset) nieuw(); else if ("apart" in b.dataset) zetApart(b).then(() => render()); else if (b.dataset.open) toon(data.boxes.find((x) => x.id === Number(b.dataset.open)));
     };
   }
   /** Bewaart, werkt Mail bij en laat het overzicht weer zien. */

@@ -2,6 +2,7 @@
  "Notities zoeken op betekenis": "Search notes by meaning",
  "{0} van je {1} notities zijn gelezen. Dit gaat vanzelf verder.": "{0} of your {1} notes have been read. This continues by itself.",
  "Al je notities zijn gelezen.": "All your notes have been read.",
+ "Aan": "On",
  "Je kunt notities ook vinden als je andere woorden gebruikt.": "You can also find notes when you use other words.",
  "Je cloud haalt eerst een zoekmodel op ({0}). Daarna leest hij op de achtergrond alle notities.": "Your cloud first downloads a search model ({0}). Then it reads all notes in the background.",
  "Zet je het uit, dan wissen we het zoekmodel en wat het van je notities onthield. Je notities blijven staan.": "If you turn it off, we erase the search model and what it remembered about your notes. Your notes stay.",

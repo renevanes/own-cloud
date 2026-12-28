@@ -1,3 +1,4 @@
+import { blokStand } from "/shared/binnen.js";
 import { bytes } from "/shared/weergave.js";
 
 /**
@@ -28,7 +29,7 @@ export function createBetekenis({ api, esc, section }) {
   function tekenScherm() {
     if (!scherm) return;
     if (!s) { root.innerHTML = "<h3>Notities zoeken op betekenis</h3><p>Je servers worden nog bijgewerkt. Dit kan daarna.</p>"; return; }
-    const uit = s.stand === "uit";
+    const uit = s.stand === "uit"; blokStand(root, uit ? "Uit" : "Aan");
     root.innerHTML = `<h3>Notities zoeken op betekenis</h3>
       <p>Zoek je op cadeau voor mijn vader, dan vind je ook je notitie over papa's verjaardag. Je cloud leest je notities zelf; ze gaan nergens anders heen. De assistent vindt ze zo ook beter. Notities in de Kluis doen niet mee.</p>
       ${uit ? "" : `<p role="status">${esc(ver())}</p>`}

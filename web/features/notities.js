@@ -19,7 +19,7 @@ export function createNotities({ api, esc, gezin, vandaag, samenvatten, omgeving
   const $ = (s, el = document) => el.querySelector(s), tab = $("#tab-notities"), list = $("#noteList"), pager = $("#notePager"), zoek = $("#noteSearch"), volgorde = $("#noteSort"), state = $("#noteState"), titel = $("#noteTitle"), tekst = $("#noteText");
   const st = { items: [], total: 0, page: 0, trash: false, days: 30, sort: "" };
   const beeld = weergaveVan({ id: "notities", weergaven: WEERGAVEN, standaard: "lijst", vast: () => gedrag().weergave() });
-  const kiezer = maakWeergavekiezer({ knop: $("#noteWeergave"), id: "noteWeergaveDlg", weergaven: WEERGAVEN, meer: { href: "#instellingen/notitiegedrag", tekst: "Hoe Notities werkt" } });
+  const kiezer = maakWeergavekiezer({ knop: $("#noteWeergave"), id: "noteWeergaveDlg", weergaven: WEERGAVEN, meer: { href: "#instellingen/notitiegedrag", tekst: "Instellingen van Notities" } });
   /** De open notitie. basis = het moment van de versie waar je op verder schrijft; id null = nog niet bewaard. */
   let cur = null, turn = 0, wait, busy = null;
   /** Samen typen in de open notitie. Zolang dat loopt gaat elke wijziging vanzelf weg. */

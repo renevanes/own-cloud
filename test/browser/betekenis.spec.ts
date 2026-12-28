@@ -14,8 +14,8 @@ test("telefoon: aanzetten, zoeken in andere woorden, en uitzetten", async ({ pag
   await regel.getByRole("button", { name: "Aanzetten" }).click(); await expect(regel.getByRole("button")).toHaveCount(0);
   await request.post("/__test/lees-notities");
   await page.locator("#noteSearch").fill("een cadeau"); await expect(items).toHaveCount(1); await foto(page, "betekenis-aan");
-  await page.evaluate(() => { location.hash = "#instellingen/notitiekeuzes"; }); await page.getByRole("link", { name: "Notities zoeken op betekenis" }).click();
-  const scherm = page.locator('[data-sec="betekenis"].settings-sec'); await expect(scherm.getByRole("status")).toHaveText("Al je notities zijn gelezen."); await foto(page, "betekenis-scherm");
+  await page.evaluate(() => { location.hash = "#instellingen/notitiekeuzes"; }); await page.locator("summary", { hasText: "Notities zoeken op betekenis" }).click();
+  const scherm = page.locator('[data-blok="betekenis"]'); await expect(scherm.getByRole("status")).toHaveText("Al je notities zijn gelezen."); await foto(page, "betekenis-scherm");
   expect(await schermen(page)).toBeLessThan(1.01);
   await scherm.getByRole("button", { name: "Uitzetten" }).click(); await expect(scherm.getByRole("button", { name: "Aanzetten" })).toBeVisible();
   expect(errors).toEqual([]);
