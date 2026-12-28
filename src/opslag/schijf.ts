@@ -17,6 +17,8 @@ export interface Schijf { totaal: number; vrij: number; gebruikt: number; delen:
 const DAG = 864e5, OUD_NA = 30 * DAG;
 /** Alleen namen die de cloud zelf aan de inhoud geeft (SHA-256): al het andere laten we met rust. */
 const INHOUD = /^(?:mail\/(?:raw|attachments|outbox)|photos\/(?:originals|thumbs)|files)\/(?:.*\/)?[0-9a-f]{64}(?:\.[a-z0-9]{1,5})?$/;
+/** Zo'n bestand dat nog niet af was: stopt de server tijdens het ophalen, in- of uitpakken, dan blijft dit liggen en maakt niemand het af. */
+const HALF = /^(?:mail\/(?:raw|attachments|outbox)|photos\/(?:originals|thumbs)|files)\/(?:.*\/)?[0-9a-f]{64}(?:\.[a-z0-9]{1,5})?(?:\.gz|\.[0-9a-f]{8}|\.koppel)\.part$/;
 
 /** Elk bestand onder een map, een paar tegelijk en zonder de cloud op te houden. `slaOver` krijgt elke map te zien. */
 export async function loop(dir: string, zie: (file: string, st: fs.Stats) => void, slaOver: (dir: string, st: fs.Stats) => boolean = () => false) {
@@ -81,7 +83,7 @@ async function meetGegevens(now: number) {
     if (!id) return; // instellingen van de server: een paar kB, telt mee bij het systeem
     // Pas na een dag een rest: een bestand staat altijd even eerder op de schijf dan in de database.
     const jong = Math.max(st.mtimeMs, st.ctimeMs) >= now - DAG;
-    if (INHOUD.test(rel) && (ingepakt || !jong)) los.push({ rel, bytes, id, ingepakt, jong }); else tel(id, bytes);
+    if (INHOUD.test(rel) ? ingepakt || !jong : !jong && HALF.test(rel)) los.push({ rel, bytes, id, ingepakt, jong }); else tel(id, bytes);
   });
   const { gebruikt, video, kluis, apps } = await inGebruik(); let nr = 0;
   for (const r of los) {
