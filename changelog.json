@@ -1,5 +1,83 @@
 [
   {
+    "version": "1.272",
+    "date": "2026-12-28",
+    "changes": [
+      "Chat: wat je meteen na het openen van een gesprek typt, verdwijnt niet meer op een trage telefoon",
+      "Chat: een bericht dat net binnenkomt terwijl je een gesprek opent of je verbinding hapert, zie je nu altijd, ook als gast",
+      "Wat je telefoon zelf onthoudt, zoals een half getypt bericht of een boodschappenlijst, kan bij het openen niet meer zoekraken",
+      "Vandaag verspringt niet meer net als je een taak of mail opzij wilt vegen",
+      "Vandaag past weer op één scherm als het ochtendoverzicht lang is; een tik op de tekst laat alles lezen",
+      "Open je Mail terwijl de app nog laadt, dan gelden je eigen keuzes voor de lijst nu meteen",
+      "Sluit je een toestel af, dan wist het zich altijd helemaal, ook als iemand de pagina halverwege ververst of sluit"
+    ]
+  },
+  {
+    "version": "1.271",
+    "date": "2026-12-28",
+    "changes": [
+      "Nieuw bij Meer: de Wachtwoordkluis. Al je wachtwoorden, notities en herstelcodes versleuteld in je kluis, met een wachtwoordmaker, mappen, eerdere versies en een controle op zwakke en dubbele wachtwoorden",
+      "Nieuw bij Meer: de Authenticator. De codes die je bij het inloggen moet invullen, op al je apparaten; toevoegen gaat met een foto of schermafbeelding van de QR-code",
+      "Je haalt alles binnen uit je back-up van René Tools, KeePass, Bitwarden, 1Password, je browser of een andere authenticator. Nog een keer binnenhalen geeft niets dubbel",
+      "Wat je in de app uit je Wachtwoordkluis of Authenticator kopieert, gaat na 45 seconden vanzelf van het klembord",
+      "Wat je bewaart in de eerste tellen na het inloggen op een nieuw toestel, kan daarna niet meer onleesbaar worden"
+    ]
+  },
+  {
+    "version": "1.270",
+    "date": "2026-12-28",
+    "changes": [
+      "Nieuw: het scherm Voortgang van updates (Mijn cloud, Onderhoud en back-ups). Je ziet welke server nu wordt bijgewerkt, wat hij doet, hoeveel procent klaar is en hoelang het ongeveer nog duurt",
+      "Duurt een stap langer dan normaal, of mist een server nog wijzigingen, dan staat dat erbij",
+      "Van elke update blijft bewaard hoelang elke stap duurde, zodat je ziet waar de tijd in zit",
+      "De balk onderin zegt tijdens een update hoelang het nog duurt en brengt je met één tik naar dat scherm"
+    ]
+  },
+  {
+    "version": "1.269",
+    "date": "2026-12-28",
+    "changes": [
+      "Een server die al verder is, wordt bij het bijwerken nooit meer teruggezet naar een oudere versie",
+      "Mail opent sneller als je gesprekken naar een andere omgeving bracht: het tellen van labels houdt je cloud niet meer op"
+    ]
+  },
+  {
+    "version": "1.268",
+    "date": "2026-12-28",
+    "changes": [
+      "Bij een notitie staat \"Opgeslagen\" er pas als alles wat je typte ook echt bewaard is"
+    ]
+  },
+  {
+    "version": "1.267",
+    "date": "2026-12-28",
+    "changes": [
+      "Nieuw: het centrale logboek, bij Mijn cloud, Onderhoud en back-ups. Daar staat op volgorde van tijd wat al je servers, de taken op de achtergrond en de app op je telefoon melden.",
+      "Valt een server uit, dan lees je bij de andere nog wat hij het laatst liet weten.",
+      "Wacht een taak, zoals een back-uptest, dan staat in het logboek waarop en hoelang. Je kunt filteren, zoeken en kopiëren.",
+      "Je kiest bij Regels hoelang het logboek blijft en of Claude het versleuteld kan meelezen als je om hulp vraagt. Vanzelf gaat er niets naar buiten."
+    ]
+  },
+  {
+    "version": "1.266",
+    "date": "2026-12-28",
+    "changes": [
+      "Gaat er iets mis, dan staat er een knop Probleem kopiëren naast de foutmelding. Je krijgt een leesbaar verslag op je klembord, met wat er misging en waar, om te plakken in je gesprek met Claude of te sturen aan wie je helpt.",
+      "De knop staat ook bij Gezondheid, bij meldingen, in Beheer en op het scherm dat je cloud niet bereikbaar is. Bij Instellingen, Hulp, Probleem doorgeven kun je er zelf iets bij schrijven en eerst bekijken wat erin staat.",
+      "Wachtwoorden, sleutels, mailadressen en namen van bestanden gaan niet mee, en er wordt niets vanzelf verstuurd.",
+      "Er is een app Chat. Je praat met iemand in je cloud, met meer mensen, met een groep, of over een bestand, klant of project. Zet hem aan bij Meer.",
+      "In Chat stuur je foto's en bestanden mee, zoek je alles terug en maak je van een bericht een taak of afspraak.",
+      "Een gast praat alleen mee als je die zelf bij een gesprek zet. In de app opent alleen wie in een gesprek zit het, ook de eigenaar van de cloud niet.",
+      "Meldingen voor Chat staan uit tot je ze zelf aanzet. Op de knop zie je wel hoeveel er nieuw is.",
+      "Zonder verbinding lees en zoek je je gesprekken gewoon door. Wat je dan schrijft, gaat later vanzelf weg.",
+      "Bij Regels kies je hoe lang berichten blijven. Vooraf blijven ze staan.",
+      "Foto's blijven staan waar je kijkt, ook als er veel nieuwe na elkaar binnenkomen",
+      "Je cloud merkt nu zelf dat een taak echt vastzit en lost dat op: je reserve neemt het over en de server start opnieuw. Er wordt niets gewist, en je hoort het alleen als het niet hielp",
+      "Loopt een back-up achter, dan staat er nu bij waarom, en of je er zelf iets aan moet doen",
+      "Tijdens een back-uptest blijft je cloud vlot"
+    ]
+  },
+  {
     "version": "1.265",
     "date": "2026-12-28",
     "changes": [

@@ -55,6 +55,9 @@
   <link rel="stylesheet" href="shared/thema.css">
   <link rel="stylesheet" href="/huisstijl.css">
   <link rel="stylesheet" href="shared/noodhulp.css">
+  <link rel="stylesheet" href="shared/voortgang.css">
+  <link rel="stylesheet" href="shared/probleem.css">
+  <link rel="stylesheet" href="shared/centraallog.css">
   <link rel="stylesheet" href="shared/verbonden.css">
   <link rel="stylesheet" href="shared/googleknop.css">
   <link rel="stylesheet" href="shared/omgevingen.css">
@@ -433,7 +436,7 @@
 
       <section class="settings-sec" data-sec="gezondheid">
         <header class="sec-head"><h2>Gezondheid</h2><p id="healthSummary" class="muted"></p>
-          <button class="ghost" id="healthRefresh">Opnieuw controleren</button></header>
+          <div class="row-actions"><button class="ghost" id="healthRefresh">Opnieuw controleren</button><button type="button" class="ghost" id="healthKopie" data-probleem aria-label="Problemen kopiëren" hidden>Kopiëren</button></div></header>
         <div id="healthList" class="checklist"></div>
       </section>
 

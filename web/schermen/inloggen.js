@@ -1,5 +1,5 @@
 /** Inloggen, uitloggen, een uitnodiging, en het opstarten van de app daarna. */
-import { afgeslotenTekst, weerIngelogd } from "/shared/afgesloten.js";
+import { afgeslotenTekst, maaktAf, weerIngelogd } from "/shared/afgesloten.js";
 import { loginWithPasskey, passkeySupported } from "../features/passkey.js";
 import { taalVanAccount } from "../features/taal.js";
 import { loginMetTelefoon, telefoonWeg } from "../features/telefoon.js";
@@ -53,6 +53,7 @@ function cloudWeg() {
 }
 export let booted = false;
 export async function boot() {
+  if (maaktAf()) return;
   let r;
   try { r = await api("/api/me"); me = r.user; features.bijwerken.versie(r.version); kijkVersie(); } catch (err) { return err.status === undefined || err.status >= 502 ? cloudWeg() : showLogin(); }
   if (await taalVanAccount(r.taal)) return;

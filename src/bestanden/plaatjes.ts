@@ -25,6 +25,16 @@ const vorm = (naam: string) => (/\.png$/i.test(naam) ? "png" : /\.webp$/i.test(n
 const ZELFDE = /\.(jpe?g|png|webp)$/i;
 const MINI_MAX = 25e6;
 
+export const isPlaatje = (f: { name: string }) => KAN.test(f.name);
+/** Klein, voor in een lijst; null als dat niet kan. Een heel groot plaatje slaan we over: dat zou voor een klein voorbeeld van ver opgehaald moeten worden. */
+export const miniVan = async (f: FileRow): Promise<string | null> => ((f.size ?? 0) > MINI_MAX ? null : bewaard(`${f.sha256}-bestand-mini.webp`, async (doel) => {
+  const bron = f.path ? await ensureLocal(f.path, { stil: true }) : null; if (!bron) throw new Error("geen inhoud");
+  await maakBeeld(bron, null, "mini", doel, f.name);
+}).catch(() => null));
+
+/** Op schermformaat, ook van een soort die de browser zelf niet kent (HEIC, TIFF). */
+export const grootVan = (f: FileRow, bron: string) => bewaard(`${f.sha256}-bestand.webp`, (doel) => maakBeeld(bron, null, "groot", doel, f.name));
+
 export function plaatjesRoutes(app: FastifyInstance) {
   app.addHook("preHandler", requireAuth);
   const pak = (req: FastifyRequest): { file: FileRow; write: boolean } => {
@@ -36,20 +46,16 @@ export function plaatjesRoutes(app: FastifyInstance) {
   const lokaal = async (f: FileRow) => (f.path ? await ensureLocal(f.path) : null) ?? (() => { throw fail(404, "De inhoud van dit bestand is nu niet beschikbaar"); })();
   const mis = () => fail(415, "Dit plaatje kan je cloud niet lezen. Downloaden kan wel.");
 
-  /** Op schermformaat, ook van een soort die de browser zelf niet kent (HEIC, TIFF). In de kop staat welke inhoud dit is. */
+  /** In de kop staat welke inhoud dit is. */
   app.get("/api/bestanden/:id/beeld", async (req, reply) => {
     const { file } = pak(req), bron = await lokaal(file);
-    const f = await bewaard(`${file.sha256}-bestand.webp`, (doel) => maakBeeld(bron, null, "groot", doel, file.name)).catch(() => { throw mis(); });
+    const f = await grootVan(file, bron).catch(() => { throw mis(); });
     return sendFileRange(req, reply.header("X-Versie", file.sha256!), f, "image/webp", "private, no-cache");
   });
 
-  /**
-   * Klein, voor in de lijst. Een heel groot plaatje slaan we over: dat zou voor een klein voorbeeld van ver opgehaald moeten worden.
-   * Het telt niet als openen, anders blijft alles wat je langsbladert in de snelle opslag (opslag/gebruik.ts).
-   */
+  /** Klein, voor in de lijst. Het telt niet als openen, anders blijft alles wat je langsbladert in de snelle opslag (opslag/gebruik.ts). */
   app.get("/api/bestanden/:id/mini", async (req, reply) => {
-    const { file } = pak(req); if ((file.size ?? 0) > MINI_MAX) return reply.code(404).send();
-    const f = await bewaard(`${file.sha256}-bestand-mini.webp`, async (doel) => maakBeeld((file.path ? await ensureLocal(file.path, { stil: true }) : null) ?? (() => { throw mis(); })(), null, "mini", doel, file.name)).catch(() => null);
+    const f = await miniVan(pak(req).file);
     return f ? sendFileRange(req, reply, f, "image/webp", "private, max-age=604800") : reply.code(404).send();
   });
 

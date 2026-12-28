@@ -8,7 +8,8 @@ import { bytes, tijd } from "/shared/weergave.js";
  */
 const DAGEN = [[7, "Een week"], [30, "30 dagen"], [90, "90 dagen"], [365, "Een jaar"], [0, "Tot ik het stop"]];
 
-function createGasten({ api, esc, me, section }) {
+function createGasten(kit, delen) {
+  const { api, esc, me, section } = kit;
   const root = section("gasten", "Gasten"), dialog = document.createElement("dialog"); dialog.className = "dlg"; dialog.id = "gastDlg"; document.body.append(dialog);
   const $ = (s) => dialog.querySelector(s), dag = (ms) => new Date(ms).toLocaleDateString("nl-NL", { day: "numeric", month: "long", year: "numeric" });
   const kop = (t) => `<div class="row"><h3 class="grow">${esc(t)}</h3><button type="button" class="ghost icoonknop" data-dicht aria-label="Sluiten">${icoon("sluit")}</button></div>`;
@@ -43,7 +44,7 @@ function createGasten({ api, esc, me, section }) {
 
   // ───────── Beheren ─────────
 
-  const stand = (g) => [g.email, g.verlopen ? "toegang voorbij" : g.tot ? `tot en met ${dag(g.tot)}` : "zonder einddatum", g.status === "invited" ? "nog niet binnen geweest" : "", g.gedeeld === 1 ? "ziet 1 ding" : `ziet ${g.gedeeld} dingen`, g.door ? `uitgenodigd door ${g.door}` : ""].filter(Boolean).join(" · ");
+  const stand = (g) => [g.email, g.verlopen ? "toegang voorbij" : g.tot ? `tot en met ${dag(g.tot)}` : "zonder einddatum", g.status === "invited" ? "nog niet binnen geweest" : "", g.gedeeld === 1 ? "ziet 1 ding" : `ziet ${g.gedeeld} dingen`, g.gesprekken ? (g.gesprekken === 1 ? "praat mee in 1 gesprek" : `praat mee in ${g.gesprekken} gesprekken`) : "", g.door ? `uitgenodigd door ${g.door}` : ""].filter(Boolean).join(" · ");
   function teken(gasten, tekst = "") {
     root.innerHTML = `<h2>Gasten</h2><p>Laat iemand van buiten meewerken, zoals een klant. Een gast ziet alleen wat je deelt, en telt niet mee als gebruiker.</p><p class="form-msg ok" role="status">${esc(tekst)}</p>
       ${gasten.length ? `<ul class="feature-list">${gasten.map((g, i) => `<li><button type="button" class="meer-row" data-gast="${i}"><span class="grow">${esc(g.naam)}<small>${esc(stand(g))}</small></span>${icoon("rechts", "chev")}</button></li>`).join("")}</ul>` : '<p class="muted">Er zijn nog geen gasten.</p>'}
@@ -70,17 +71,34 @@ function createGasten({ api, esc, me, section }) {
     main.innerHTML = `<header class="row"><h1 class="grow">Met jou gedeeld</h1><button type="button" class="ghost" data-uit>${icoon("uit")} Uitloggen</button></header><p class="muted">${me().gast.tot ? `Je bent hier te gast tot en met ${dag(me().gast.tot)}.` : "Je bent hier te gast."}</p><p class="error" role="alert"></p><div id="gastInhoud"></div>`;
     const vak = main.querySelector("#gastInhoud"), fout = main.querySelector(".error"); main.querySelector("[data-uit]").onclick = () => document.querySelector("#logout").click();
     const probeer = async (f) => { fout.textContent = ""; try { await f(); } catch (err) { fout.textContent = err.message; } };
-    let nu = () => begin();
+    let nu = begin;
     const toon = (titel, html, terug) => { vak.innerHTML = `<div class="row">${terug ? `<button type="button" class="ghost" data-terug>${icoon("links")} Terug</button>` : ""}${titel ? `<h2 class="grow">${esc(titel)}</h2>` : ""}</div>${html}`; const t = vak.querySelector("[data-terug]"); if (t) t.onclick = () => { nu = terug; probeer(terug); }; };
     const rij = (attr, ic, naam, klein) => `<li><button type="button" class="meer-row" ${attr}>${icoon(ic)}<span class="grow">${esc(naam)}<small>${esc(klein)}</small></span>${icoon("rechts", "chev")}</button></li>`;
     const naar = (f) => { nu = f; return probeer(f); };
 
     async function begin() {
-      const [bestanden, delen] = await Promise.all([api("/api/bestanden/gedeeld"), api("/api/sharing")]), mee = delen.filter((d) => d.status === "accepted" && d.member_id === me().id), van = (soort) => mee.filter((d) => d.kind === soort);
-      const agendas = van("calendar"), dingen = [...bestanden.items.map((f) => ({ doe: () => (f.isMap ? map(f.id) : bekijk(f)), icoon: f.isMap ? "map" : "bestand", naam: f.naam, van: f.eigenaar })), ...van("tasklist").map((d) => ({ doe: () => taken(d), icoon: "taken", naam: d.name, van: d.owner })),
+      const [bestanden, gedeeld, chat] = await Promise.all([api("/api/bestanden/gedeeld"), api("/api/sharing"), delen.chat.kan() ? api("/api/chat") : { items: [] }]), mee = gedeeld.filter((d) => d.status === "accepted" && d.member_id === me().id), van = (soort) => mee.filter((d) => d.kind === soort);
+      if (nu !== begin) return; // intussen iets geopend
+      const agendas = van("calendar"), dingen = [...chat.items.map((g) => ({ doe: () => praten(g.id), icoon: "gesprek", naam: g.naam || g.mensen.map((m) => m.naam).join(", ") || "Gesprek", onder: g.nieuw ? (g.nieuw === 1 ? "1 nieuw bericht" : `${g.nieuw} nieuwe berichten`) : "Gesprek" })), ...bestanden.items.map((f) => ({ doe: () => (f.isMap ? map(f.id) : bekijk(f)), icoon: f.isMap ? "map" : "bestand", naam: f.naam, van: f.eigenaar })), ...van("tasklist").map((d) => ({ doe: () => taken(d), icoon: "taken", naam: d.name, van: d.owner })),
         ...(agendas.length ? [{ doe: () => agenda(), icoon: "agenda", naam: agendas.map((d) => d.name).join(", "), van: agendas[0].owner }] : []), ...van("album").map((d) => ({ doe: () => album(d), icoon: "foto", naam: d.name, van: d.owner }))];
-      toon("", dingen.length ? `<ul class="files-acts">${dingen.map((d, i) => rij(`data-i="${i}"`, d.icoon, d.naam, `van ${d.van}`)).join("")}</ul>` : "<p>Er is nu niets met je gedeeld.</p>");
+      toon("", dingen.length ? `<ul class="files-acts">${dingen.map((d, i) => rij(`data-i="${i}"`, d.icoon, d.naam, d.onder ?? `van ${d.van}`)).join("")}</ul>` : "<p>Er is nu niets met je gedeeld.</p>");
       vak.querySelectorAll("[data-i]").forEach((b) => (b.onclick = () => { const d = dingen[b.dataset.i]; naar(d.doe); }));
+    }
+    /** Een gesprek waar iemand je bij zette: hetzelfde scherm als in de app, maar alleen dat ene gesprek (web/uitbreidingen/chat.js). */
+    let chat = null;
+    async function praten(id) {
+      if (!chat) {
+        const onderdeel = await delen.uitbreidingen.code("chat"), root = document.createElement("section"); root.dataset.deel = "chat"; main.append(root);
+        chat = { root, ...onderdeel.maak({ ...kit, delen, root, gast: true, terug: () => { chat.leave(); root.hidden = true; naar(begin); } }) };
+      }
+      nu = bijPraten; chat.root.hidden = false; await chat.show(String(id));
+    }
+    // Een gast hoort over de open lijn dat er iets is. Ook een nieuwe stand telt, want die komt zodra de lijn (weer) opengaat; en zonder lijn kijken we zelf.
+    const bijPraten = () => chat.ververs();
+    if (delen.chat.kan()) {
+      let zo, stand, laatst = Date.now(); const stil = () => { clearTimeout(zo); zo = setTimeout(() => { if (document.hidden || nu !== begin && nu !== bijPraten) return; laatst = Date.now(); nu().catch(() => {}); }, 500); };
+      void delen.chat.begin(); delen.lijn.start(); delen.lijn.bij("chat", (o) => { if (!o.typt && nu === begin) stil(); }); delen.lijn.bij("stand", (s) => { if (s.chat !== stand) stil(); stand = s.chat; });
+      delen.verversen.houdBij(() => nu === begin || nu === bijPraten, () => { if (!delen.lijn.id() || Date.now() - laatst > 60_000) stil(); });
     }
     const adres = (f, download) => `/api/bestanden/${f.id}/inhoud/${encodeURIComponent(f.naam)}${download ? "?download=1" : ""}`;
     /** Kan de browser het niet laten zien, dan wordt het vanzelf een download. */

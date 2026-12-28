@@ -82,3 +82,13 @@ test("kleine dingen, zoals een route die nog loopt: een oude komt mee en gaat op
   await inloggen(page); expect(await lade("haal")).toEqual({ punten: ["Kluiscode", "links 3"] });
   await page.evaluate(() => document.querySelector<HTMLButtonElement>("#logout")!.click()); await expect(page.locator("#loginForm")).toBeVisible(); expect(await page.evaluate(() => caches.has("eigen-private-lade"))).toBe(false);
 });
+
+test("vragen op een nieuw toestel meer onderdelen tegelijk om de sleutel, dan krijgen ze dezelfde: anders gaat het eerste wat je bewaart nooit meer open", async ({ browser }) => {
+  const context = await browser.newContext(), page = await context.newPage(); await page.goto("/");
+  const sleutels = await page.evaluate(async () => {
+    await navigator.serviceWorker.register("/sw.js"); const sw = (await navigator.serviceWorker.ready).active!;
+    const vraag = () => new Promise<string>((klaar) => { const k = new MessageChannel(); k.port1.onmessage = (e) => klaar(e.data.error ?? [...new Uint8Array(e.data.value)].join()); sw.postMessage({ type: "slot-vak", naam: "eigen-private-proef", app: false }, [k.port2]); });
+    return [...(await Promise.all([vraag(), vraag(), vraag()])), await vraag()];
+  });
+  expect(sleutels[0]!.split(",")).toHaveLength(32); expect(new Set(sleutels).size).toBe(1); await context.close();
+});

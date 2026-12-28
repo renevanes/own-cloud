@@ -21,7 +21,7 @@ const NL: [string, string][] = [
   ["gezinslid toevoegen", "gebruikers|groepen"], ["map delen", "bestanden|delen"], ["agenda delen", "agenda|delen"],
   ["foto's automatisch opslaan", "telefoon"], ["foto back-up", "telefoon"], ["back-up maken", "nodes|onderhoud"],
   ["back-up terugzetten", "tijdmachine|nodes"], ["verwijderde mail terughalen", "tijdmachine|mail"],
-  ["prullenbak", "bestanden|fotos|mail|tijdmachine"], ["updates", "nodes|onderhoud|telefoon"], ["versie", "telefoon|nodes"],
+  ["prullenbak", "bestanden|fotos|mail|tijdmachine"], ["updates", "voortgang|nodes|onderhoud|telefoon"], ["versie", "telefoon|nodes"],
   ["hoeveel ruimte heb ik nog", "opslaggebruik"], ["opslag vol", "opslaggebruik"], ["wat kost mijn cloud", "kosten"],
   ["server toevoegen", "plekken|nodes|clouds"], ["domein koppelen", "adressen|mail"], ["nieuw mailadres", "adressen|postvakken|mailstart"],
   ["alias", "adressen|mail|wegwerp"], ["spam", "mail|opslag"], ["afzender blokkeren", "mail"], ["meldingen uit", "meldingen"],
@@ -38,7 +38,7 @@ const NL: [string, string][] = [
   ["trage cloud", "bewaking"], ["webhook", "seintjes"], ["api", "sleutels"], ["document scannen", "bestanden"],
   ["pdf samenvoegen", "pdf|bestanden|uitbreidingen"], ["herinnering", "taken|agenda|agendagedrag|meldingen"], ["boodschappenlijst", "taken|notities"],
   ["verjaardagen", "agenda|contacten"], ["werk en privé scheiden", "omgevingen"], ["cloud pauzeren", "achtergrond|onderhoud|nodes"],
-  ["probleem melden", "fouten|hulp"], ["help", "hulp"], ["nieuw wachtwoord voor mijn vrouw", "gebruikers"], ["printen", "agenda|mail|bestanden"],
+  ["probleem melden", "probleem"], ["foutmelding doorgeven", "probleem"], ["help", "hulp"], ["nieuw wachtwoord voor mijn vrouw", "gebruikers"], ["printen", "agenda|mail|bestanden"],
   ["assistent uitzetten", "assistent"], ["gezichtsherkenning uit", "fotos"], ["wifi", "telefoon"],
 ];
 const EN: [string, string][] = [
@@ -46,7 +46,7 @@ const EN: [string, string][] = [
   ["out of office", "mailgemak"], ["add user", "gebruikers"], ["make a backup", "nodes|onderhoud"], ["restore backup", "tijdmachine"],
   ["add server", "plekken|nodes|clouds"], ["connect domain", "adressen"], ["do not disturb", "meldingen"], ["lock the app", "telefoon"],
   ["2fa", "beveiliging"], ["lost phone", "toestellen"], ["app password", "beveiliging|gmail"], ["storage full", "opslaggebruik"],
-  ["encryption", "versleuteling"], ["recovery key", "onderhoud"], ["work offline", "offline"], ["report a problem", "hulp"],
+  ["encryption", "versleuteling"], ["recovery key", "onderhoud"], ["work offline", "offline"], ["report a problem", "probleem"],
 ];
 
 const eigenaar = { eigenaar: true, kosten: true, logboek: true, app: true, taal: "nl", delen: [] };

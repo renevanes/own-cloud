@@ -33,6 +33,7 @@ function createOchtend({ api, esc, post, metTerugknop, me }, delen) {
     return true;
   }
   async function tik(e) {
+    if (e.target.closest(".ochtend-tekst")) return void blok().classList.toggle("alles"); // op de telefoon past niet altijd alles: een tik laat de rest lezen
     const b = e.target.closest("button"); if (!b) return;
     if ("wacht" in b.dataset) return toonLijst();
     const zetWeg = async (weg) => { await zet(naam(), { dag: nu.dag, weg }); delen.vandaag.teken(); };

@@ -1,0 +1,11 @@
+{
+ "Alles als tabel": "Everything as a table",
+ "wachtwoorden-{0}.csv": "passwords-{0}.csv",
+ "Je kluis zelf zit al in de back-ups van je cloud, en daar staat hij wel versleuteld in.": "Your vault itself is already in your cloud's backups, and it is encrypted there.",
+ "Alleen de inlogcodes": "Only the login codes",
+ "Voor een andere authenticator (txt)": "For another authenticator (txt)",
+ "Voor een browser of een ander wachtwoordprogramma (csv)": "For a browser or another password program (csv)",
+ "Bewaard. Dit bestand is niet versleuteld.": "Saved. This file is not encrypted.",
+ "inlogcodes-{0}.txt": "login-codes-{0}.txt",
+ "Dit bestand is niet versleuteld. Wie het heeft, kan overal bij. Gooi het weg zodra je het niet meer nodig hebt.": "This file is not encrypted. Whoever has it can get into everything. Delete it as soon as you no longer need it."
+}

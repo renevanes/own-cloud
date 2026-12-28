@@ -1,5 +1,6 @@
 /** Kleine hulpjes voor alle schermen van de app: vragen aan de cloud, tijden, bedragen en de brug naar de telefoon. */
 import { isAfgesloten } from "/shared/afgesloten.js";
+import { misluktVerzoek } from "/shared/probleem.js";
 import { bytes, datumTijd, tijd } from "/shared/weergave.js";
 import { booted, showLogin } from "./inloggen.js";
 import { features } from "./onderdelen.js";
@@ -23,12 +24,12 @@ export async function api(path, opts = {}) {
     pendingRequests.set(fingerprint, headers.get("Idempotency-Key"));
   }
   if (method !== "GET") headers.set("X-Omgeving", features.omgevingen.open()?.id ?? 0); // iets nieuws hoort in wat er open staat, ook als het pas later aankomt
-  const res = await fetch(features.omgevingen.pad(features.postvakken.pad(path), method), { ...opts, headers, body });
+  const res = await fetch(features.omgevingen.pad(features.postvakken.pad(path), method), { ...opts, headers, body }).catch((e) => { if (e.name !== "AbortError") misluktVerzoek(method, path, e); throw e; });
   if (res.status === 401 && !path.startsWith("/api/login")) { pendingRequests.clear(); if (!(await isAfgesloten(res))) showLogin(); throw Object.assign(new Error("Niet ingelogd"), { status: 401 }); }
   const data = res.headers.get("content-type")?.includes("json") ? await res.json() : await res.text();
   if (fingerprint && (res.ok || res.status < 500 && !data?.uncertain)) pendingRequests.delete(fingerprint);
   if (data?.tweedeStap && res.status === 403 && booted) location.reload(); // het uitstel is voorbij terwijl de app openstond
-  if (!res.ok) throw Object.assign(new Error(data?.error || res.statusText), { status: res.status, ...data });
+  if (!res.ok) { const e = Object.assign(new Error(data?.error || res.statusText || `Je cloud gaf geen goed antwoord (${res.status}).`), { status: res.status, ...data }); misluktVerzoek(method, path, e); throw e; }
   return data;
 }
 

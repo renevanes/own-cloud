@@ -56,8 +56,11 @@ export function foldPhone(root, skip = []) {
   }
 }
 
+/** Doorgeven wat er mis is; web-console/probleem.js doet de rest. */
+const KOPIE = `<button type="button" class="probleem-knop" data-probleem>Probleem kopiëren</button>`;
+
 export function launchView(l) {
-  return `<ol class="progress">${l.steps.map((s) => `<li class="${s.state}"><span class="pip">${s.state === "done" ? icoon("vink", "klein") : s.state === "fail" ? "!" : ""}</span><span class="lbl">${esc(s.label)}</span>${s.detail ? `<span class="det">${esc(s.detail)}</span>` : ""}</li>`).join("")}</ol>`;
+  return `<ol class="progress">${l.steps.map((s) => `<li class="${s.state}"><span class="pip">${s.state === "done" ? icoon("vink", "klein") : s.state === "fail" ? "!" : ""}</span><span class="lbl">${esc(s.label)}</span>${s.detail ? `<span class="det">${esc(s.detail)}</span>` : ""}</li>`).join("")}</ol>${l.steps.some((s) => s.state === "fail") ? KOPIE : ""}`;
 }
 
 /** Op het overzicht: alle gekoppelde sleutels (servers, DNS, opslag), elk met "Sleutels controleren". */
@@ -167,7 +170,7 @@ export async function renderDash() {
         <a class="btn" href="#opslag">Instellingen</a>
       </div>
       ${s.launch && (!s.launch.done || s.state !== "awake") ? `<h2>Opstarten</h2>${launchView(s.launch)}` : ""}
-      ${s.live ? `<div class="healthline ${bad ? "fail" : warn ? "warn" : ""}">${bad ? `${bad} ${bad === 1 ? "probleem" : "problemen"} en ${warn} ${warn === 1 ? "aandachtspunt" : "aandachtspunten"}` : warn ? `${warn} ${warn === 1 ? "aandachtspunt" : "aandachtspunten"}` : "Alle controles in orde"}${s.appUrl && (bad || warn) ? ` · <a href="${esc(s.appUrl)}/#instellingen/gezondheid" target="_blank" rel="noopener">bekijken</a>` : ""}</div>` : ""}
+      ${s.live ? `<div class="healthline ${bad ? "fail" : warn ? "warn" : ""}">${bad ? `${bad} ${bad === 1 ? "probleem" : "problemen"} en ${warn} ${warn === 1 ? "aandachtspunt" : "aandachtspunten"}` : warn ? `${warn} ${warn === 1 ? "aandachtspunt" : "aandachtspunten"}` : "Alle controles in orde"}${s.appUrl && (bad || warn) ? ` · <a href="${esc(s.appUrl)}/#instellingen/gezondheid" target="_blank" rel="noopener">bekijken</a>` : ""}</div>` : ""}${bad || s.state === "unreachable" ? KOPIE : ""}
       ${tel ? `<p class="msg" id="dmsg"></p>` : versies}
       <h2>Servers</h2>
       <ul class="items">${nodes.length ? nodes.map((n) => `<li><span class="flag">${FLAGS[n.country] ?? icoon("server")}</span><b>${esc(placeName(n))}</b>

@@ -25,7 +25,7 @@ test.describe("zonder opslag op het toestel", () => {
     await expect(page.locator("#reader h2")).toHaveText("Bericht Twee"); await expect(page.locator("#messages li.active")).toHaveAttribute("data-id", String(ids[1]));
 
     await page.route("**/api/mail/messages?*", (r) => r.fulfill(mis)); await page.locator('#folders [data-folder="archive"]').click();
-    await expect(page.locator("#messages")).toHaveText("Je cloud is even druk."); await expect(melding(page)).toContainText("Je cloud is even druk."); await expect(page.locator('#folders [data-folder="archive"]')).toHaveClass(/active/);
+    await expect(page.locator("#messages")).toHaveText("Je cloud is even druk.Probleem kopiëren"); await expect(melding(page)).toContainText("Je cloud is even druk."); await expect(page.locator('#folders [data-folder="archive"]')).toHaveClass(/active/);
     await page.unroute("**/api/mail/messages?*"); await page.locator('#folders [data-folder="inbox"]').click(); await expect(rij(ids[1])).toBeVisible();
   });
 

@@ -29,6 +29,8 @@ import { ruimExtraOp } from "./extraserver.js";
 import { terugRonde } from "./terug.js";
 import { ingreepRonde } from "../onderhoud/ingreep.js";
 import { Doorloop } from "./doorloop.js";
+import { antwoord as logboekVoor, startDelen } from "../centraallog/delen.js"; import { TAAKSOORTEN } from "../centraallog/soorten.js"; import { alleenHier, noteer } from "../centraallog/vang.js";
+import { vastRonde } from "./vastwacht.js";
 import { runJobs, autoHeal, createJob, choosePlacement, type JobType } from "./jobs.js";
 import { testNodig } from "./proefritme.js";
 import { verifyAdminProof } from "./admin.js";
@@ -58,7 +60,7 @@ import * as kosten from "./service/kosten.js";
 import * as gezondheid from "./service/gezondheid.js";
 import * as bestanden from "./service/bestanden.js";
 import { EersteKopie } from "./service/eerstekopie.js";
-import * as opslag from "./service/opslag.js";
+import * as opslag from "./service/opslag.js"; import { waaromNiet, type OpslagFout } from "./opslagfout.js";
 import * as dns from "./service/dns.js"; import { mailnamen } from "../mailprogramma/namen.js";
 import * as spool from "./service/spool.js";
 
@@ -94,6 +96,8 @@ export class ClusterService {
   leaderInit = false;
   timers: Record<string, number> = {};
   private looping = false;
+  /** Sinds wanneer de hoofdlus aan deze ronde bezig is; 0 als hij rust. */
+  lusSinds = 0;
   /** Een stap die lang duurt of blijft hangen, houdt de rest niet op (doorloop.ts). */
   readonly doorloop = new Doorloop((s, wat) => {
     if (wat === "los") this.event("doorloop", `${s.titel} duurt langer dan normaal. De rest van je cloud gaat gewoon door`);
@@ -171,7 +175,9 @@ export class ClusterService {
     this.raft.start({ seeds: this.cfg.seeds, bootstrapLeader: this.cfg.bootstrapLeader, bootstrapTerm: this.cfg.bootstrapTerm });
     this.wireRuntime();
     setInterval(() => void this.loop(), 1000);
+    if (this.db) startDelen({ self: this.self, members: () => this.raft.members, vraag: (m, bericht) => rpc(this.keys.cluster, m.clusterUrl, bericht, 8000) });
     if (this.db) setInterval(() => this.brengWeg(), 1000);
+    if (this.db) setInterval(() => void vastRonde(this), 30_000);
     if (this.cfg.joinToken) void this.joinLoop();
     if (this.db) setTimeout(() => void bestanden.scanMissingBlobs(this).catch((e) => console.error("bestanden:", (e as Error).message)).finally(() => { this.gezien = true; }), 2000);
   }
@@ -325,11 +331,13 @@ export class ClusterService {
   }
 
   event(kind: string, message: string, level: "info" | "warn" | "error" = "info", data?: unknown) {
-    console.log(`[${level}] ${kind}: ${message}`);
-    if (!this.db || !this.raft?.isLeader()) return;
-    try {
+    alleenHier(() => console.log(`[${level}] ${kind}: ${message}`));
+    if (this.db && this.raft?.isLeader()) try {
       this.db.prepare("INSERT INTO cluster_events (ts, level, kind, message, data) VALUES (?, ?, ?, ?, ?)").run(Date.now(), level, kind, message, data ? JSON.stringify(data) : null);
+      return;
     } catch (e) { if (!isNotLeader(e)) throw e; }
+    // Wie niet leidt mag niets in de database zetten: dan alleen in het centrale logboek.
+    noteer(level, TAAKSOORTEN.has(kind) ? "taak" : "cloud", message);
   }
 
   provider(name: string): Provider {
@@ -353,7 +361,7 @@ export class ClusterService {
 
   private async loop() {
     if (this.looping) return;
-    this.looping = true;
+    this.looping = true; this.lusSinds = Date.now();
     try {
       if (this.db) {
         if (this.due("adminCfg", 5000)) await this.doorloop.stap("config", "Instellingen overnemen", () => this.applyAdminConfig()).catch((e) => console.error("config:", e.message));
@@ -367,7 +375,7 @@ export class ClusterService {
     } catch (e) {
       if (!isNotLeader(e)) console.error("Clusterlus:", e);
     } finally {
-      this.looping = false;
+      this.looping = false; this.lusSinds = 0;
     }
   }
 
@@ -588,7 +596,9 @@ export class ClusterService {
   /** Opslag die net een fout gaf, slaan we op de achtergrond even over: zo houdt een storing daar de andere opslag niet op. */
   private storePause = new Map<string, number>();
   retryAt() { return Date.now() + (process.env.CLUSTER_FAST === "1" ? 1000 : 60_000); }
-  pauseStore(name: string) { this.storePause.set(name, this.retryAt()); }
+  pauseStore(name: string, fout?: Error) { this.storePause.set(name, this.retryAt()); if (fout) this.storeFout.set(name, waaromNiet(fout.message)); }
+  /** Waarom een opslag nu niets aanneemt, voor Gezondheid. Weg zodra het weer lukt. */
+  storeFout = new Map<string, OpslagFout>();
   paused(name: string) { return (this.storePause.get(name) ?? 0) > Date.now(); }
 
   /** `upTo`: stop zodra één opslag tot en met deze wijziging bij is (voor het bevestigen van een schrijfactie). */
@@ -748,6 +758,8 @@ export class ClusterService {
       }
       case "nodeInfo":
         return { ...updates.localNodeInfo(), mist: this.ontbreekt(), kwijt: this.kwijt().length, alleenHier: this.db ? this.kopie.aantal() : 0 };
+      case "logboek":
+        return logboekVoor(m.heeft);
       case "kwijt":
         return { lijst: this.kwijt() };
       case "applyUpdate": {

@@ -11,11 +11,11 @@
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
-import Database from "better-sqlite3";
+import type Database from "better-sqlite3";
 import { adem, zwaar } from "../druk.js";
-import { restoreFromStore } from "./backup.js";
+import { testApart } from "./backuptestdraad.js";
 import { isNotLeader } from "./fence.js";
-import { verifyRestoredBlobs, type BlobProof } from "./recovery.js";
+import type { BlobProof } from "./recovery.js";
 import type { ClusterService } from "./service.js";
 import type { ObjectStore } from "./stores.js";
 
@@ -67,21 +67,13 @@ const rond = (ok: boolean, results: PlekProef[]) => (ok ? { done: true, state: {
 async function testOpslag(svc: ClusterService, st: ObjectStore): Promise<PlekProef> {
   const stop = () => !svc.raft.isLeader(), t0 = Date.now();
   // Vooraf: intussen gaan er gewoon nieuwe wijzigingen naar deze opslag.
-  const verwacht = svc.storeProgress.get(st.name) ?? 0, tmp = fs.mkdtempSync(path.join(os.tmpdir(), "drill-")), file = path.join(tmp, "drill.sqlite");
+  const verwacht = svc.storeProgress.get(st.name) ?? 0, tmp = fs.mkdtempSync(path.join(os.tmpdir(), "drill-"));
   let even: Promise<void> | null = null;
   const tussendoor = async () => { await (even ??= adem(stop).finally(() => { even = null; })); if (stop()) throw new Afgebroken(); };
   try {
-    const r = await restoreFromStore(st, svc.keys.db!, file);
-    if (!r) throw new Error("geen bruikbare snapshot");
-    if (r.seq < verwacht) throw new Error(`hersteld tot seq ${r.seq}, verwacht minstens ${verwacht}`);
-    const rdb = new Database(file, { readonly: true });
-    let blobs: BlobProof, counts: Record<string, number>;
-    try {
-      counts = Object.fromEntries(["messages", "events", "photos", "files"].map((t) => [t, rdb.prepare(`SELECT COUNT(*) FROM ${t}`).pluck().get() as number]));
-      blobs = await verifyRestoredBlobs(rdb, st, svc.keys.blobs!, undefined, TEGELIJK, tussendoor);
-    } finally { rdb.close(); }
-    return { store: st.name, ok: blobs.missing === 0 && blobs.damaged === 0, seq: r.seq, lastTs: r.lastTs, durationMs: Date.now() - t0, blobs, inhoud: { mails: counts.messages, afspraken: counts.events, fotos: counts.photos, bestanden: counts.files },
-      detail: `seq ${r.seq}, ${counts.messages} mails, ${counts.events} afspraken, ${counts.photos} foto's, ${counts.files} in Bestanden, ${blobs.checked}/${blobs.total} bestanden gecontroleerd${blobs.archief ? `, ${blobs.archief} in het archief` : ""}; ${blobs.missing} ontbreken, ${blobs.damaged} beschadigd` };
+    const r = await testApart({ store: st.config, db: svc.keys.db!, blobs: svc.keys.blobs!, map: tmp, verwacht, tegelijk: TEGELIJK }, tussendoor), { blobs, aantal } = r;
+    return { store: st.name, ok: blobs.missing === 0 && blobs.damaged === 0, seq: r.seq, lastTs: r.lastTs, durationMs: Date.now() - t0, blobs, inhoud: { mails: aantal.messages, afspraken: aantal.events, fotos: aantal.photos, bestanden: aantal.files },
+      detail: `seq ${r.seq}, ${aantal.messages} mails, ${aantal.events} afspraken, ${aantal.photos} foto's, ${aantal.files} in Bestanden, ${blobs.checked}/${blobs.total} bestanden gecontroleerd${blobs.archief ? `, ${blobs.archief} in het archief` : ""}; ${blobs.missing} ontbreken, ${blobs.damaged} beschadigd` };
   } catch (e) {
     if (e instanceof Afgebroken || stop()) throw new Afgebroken();
     return { store: st.name, ok: false, detail: (e as Error).message, durationMs: Date.now() - t0 };

@@ -58,8 +58,8 @@ export const sharedWith = (user: number, status: "accepted" | "invited") => (db.
   .filter((f) => getUser(f.user_id)?.status === "active");
 
 const nu = () => (linksOn() ? Date.now() : Number.MAX_SAFE_INTEGER);
-/** Kan een ander dit lezen (ook op een klantpagina), of is iemand daarvoor uitgenodigd? */
-export const kijktMee = (id: number) => !!db.prepare("SELECT 1 FROM resource_shares WHERE kind='file' AND resource_id=? AND status!='declined' UNION ALL SELECT 1 FROM file_links WHERE file_id=? AND expires>? UNION ALL SELECT 1 FROM klant_pagina_dingen d JOIN klant_paginas p ON p.id=d.pagina_id WHERE d.soort='bestand' AND d.ding=? AND p.token_hash IS NOT NULL AND p.expires>?").get(id, id, nu(), String(id), nu());
+/** Kan een ander dit lezen (ook op een klantpagina of in een gesprek), of is iemand daarvoor uitgenodigd? */
+export const kijktMee = (id: number) => !!db.prepare("SELECT 1 FROM resource_shares WHERE kind='file' AND resource_id=? AND status!='declined' UNION ALL SELECT 1 FROM file_links WHERE file_id=? AND expires>? UNION ALL SELECT 1 FROM klant_pagina_dingen d JOIN klant_paginas p ON p.id=d.pagina_id WHERE d.soort='bestand' AND d.ding=? AND p.token_hash IS NOT NULL AND p.expires>? UNION ALL SELECT 1 FROM chat_bijlagen WHERE soort='bestand' AND ding=?").get(id, id, nu(), String(id), nu(), id);
 /** Voor de eigenaar: staat hier een uitnodiging of een werkende link op? Met een ontvanglink kan iemand er alleen iets in zetten. */
 export const isShared = (id: number) => kijktMee(id) || !!db.prepare("SELECT 1 FROM ontvang_links WHERE file_id=? AND expires>?").get(id, nu());
 

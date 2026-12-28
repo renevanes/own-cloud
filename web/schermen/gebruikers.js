@@ -1,5 +1,6 @@
 /** Gebruikers, voor de eigenaar. */
 import { oneOpen, phoneScreen } from "../features/fold.js";
+import { melding } from "../features/melding.js";
 import { $, $$, api, esc, fmtBytes, msg } from "./basis.js";
 import { features } from "./onderdelen.js";
 
@@ -53,7 +54,7 @@ export function initUsers() {
       else if (b.dataset.act === "vertrek") return await features.vertrek.vraag(u, loadUsers);
       else if (b.dataset.act === "remove") return removeUser(u);
       loadUsers();
-    } catch (err) { alert(err.message); }
+    } catch (err) { melding(err.message); }
   };
 }
 

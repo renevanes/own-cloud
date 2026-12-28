@@ -5,12 +5,14 @@ import { volgKnoppen } from "/shared/knopiconen.js";
 import { SOEV_CSS } from "/shared/soevereiniteit.js";
 import { $, api, root } from "./basis.js";
 import { NODIG_CSS } from "./nodig.js";
+import { startProbleem } from "./probleem.js";
 import { boot, render } from "./scherm.js";
 import { state } from "./stand.js";
 import { goBack, updateBackBtn } from "./terug.js";
 
 vulIconen();
 volgKnoppen();
+startProbleem();
 document.head.insertAdjacentHTML("beforeend", `<style>${MAP_CSS}${NODIG_CSS}${SOEV_CSS}</style>`);
 
 // Weergave en regio (licht of donker, zwart, tekstgrootte, klok …), zelfde als in de cloud: web/shared/weergave.js.

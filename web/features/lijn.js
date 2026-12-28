@@ -8,7 +8,7 @@ export function createLijn() {
   const luisteraars = new Map(), bijBegin = new Set(), bijEinde = new Set();
   let id = null, stop = null, gestart = false, wacht, straks, keer = 0;
 
-  const mag = () => gestart && !document.querySelector("#app").hidden && navigator.onLine !== false;
+  const mag = () => gestart && (!document.querySelector("#app").hidden || !!document.querySelector("#gast")) && navigator.onLine !== false;
   /** Alles wat over de lijn komt, is één object; elk onderdeel luistert naar zijn eigen naam daarin. */
   function kreeg(o) {
     if (o.lijn) { id = o.lijn; for (const f of bijBegin) f(id); }

@@ -22,14 +22,15 @@ export async function standVoorEigenaar(vraag: Vraag, ip: string, host: string, 
   }
   try {
     const lees = async (pad: string) => (await vraag(ip, host, pad, undefined, token).catch(() => null))?.json;
-    const s = await lees("/api/cluster/status"), h = await lees("/api/health?fresh=1"), b = await lees("/api/bewaking"), o = await lees("/api/opslag");
-    return regelsVanStand(s, h, b, o, nu);
+    const s = await lees("/api/cluster/status"), h = await lees("/api/health?fresh=1"), b = await lees("/api/bewaking"), o = await lees("/api/opslag"), l = await lees("/api/centraallog?aantal=150");
+    return regelsVanStand(s, h, b, o, l?.meelezen ? l : null, nu);
   } finally { await vraag(ip, host, "/api/logout", {}, token).catch(() => {}); }
 }
 
 const tijd = (ts: number) => new Date(ts).toISOString().slice(5, 19);
+const logregel = (r: any) => `${tijd(r.tot)} ${r.niveau === "info" ? "" : `${r.niveau} `}${r.waar ? `[${r.waar}] ` : ""}${r.keer > 1 ? `${r.keer}x sinds ${tijd(r.at)} ` : ""}${r.tekst}${r.niveau === "info" || !r.detail ? "" : ` | ${r.detail.split("\n").slice(1, 4).map((x: string) => x.trim()).join(" | ")}`}`.slice(0, 400);
 /** Dezelfde regels, ook als de stand met het pasje van GitHub is opgehaald (metpasje.ts). */
-export function regelsVanStand(s: any, h: any, b: any, o: any, nu = Date.now()): string[] {
+export function regelsVanStand(s: any, h: any, b: any, o: any, l: any = null, nu = Date.now()): string[] {
     return [
       `nu ${tijd(nu)}, stand ${s?.lastSeq}, ronde ${s?.term}`,
       ...(s?.nodes ?? []).filter((n: any) => n.status !== "removed").map((n: any) => `${n.place} ${n.id}: ${n.status}${n.isLeader ? ", leidt" : ""}, versie ${s.update?.nodes?.[n.id]?.version ?? "?"}, contact ${n.lastContact ? `${Math.round((nu - n.lastContact) / 1000)} s geleden` : "nog niet"}, achter ${n.lag ?? "?"}`),
@@ -41,6 +42,8 @@ export function regelsVanStand(s: any, h: any, b: any, o: any, nu = Date.now()):
       ...(b?.dagen ?? []).slice(-7).map((d: any) => `dag ${d.dag}: schijf ${d.schijf ?? "?"}%, geheugen ${d.memMax}% op de piek, processor ${d.cpuMax}% op de piek`),
       ...(h?.checks ?? []).filter((c: any) => c.status === "fail" || c.status === "warn").map((c: any) => `${c.status} ${c.id}: ${c.title}. ${c.detail}`),
       ...(s?.jobs ?? []).slice(0, 8).map((j: any) => `taak ${tijd(j.created)}-${tijd(j.updated)} ${j.type} ${j.status}${j.error ? ` ${j.error}` : ""}`),
-      ...(s?.events ?? []).map((e: any) => `${tijd(e.ts)} ${e.level === "info" ? "" : `${e.level} `}${e.message}${e.traag ? ` ${e.traag}` : ""}`),
+      // Het centrale logboek (src/centraallog), of zonder dat alleen wat de cloud zelf meldde.
+      ...(l?.regels?.length ? l.regels.map(logregel)
+        : (s?.events ?? []).map((e: any) => `${tijd(e.ts)} ${e.level === "info" ? "" : `${e.level} `}${e.message}${e.traag ? ` ${e.traag}` : ""}`)),
     ];
 }

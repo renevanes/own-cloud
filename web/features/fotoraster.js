@@ -35,12 +35,15 @@ export function tekenRaster(raster, fotos, { esc, leeg, stip = () => "", vanaf =
   if (vanaf) return raster.append(...nieuw);
   const blijft = new Set(nieuw), scherm = raster.closest(".tab"), boven = scherm.getBoundingClientRect().top;
   // Bovenaan wil je het nieuwste juist zien; anders houden we de eerste foto in beeld op zijn plek. Een kop telt niet mee: die blijft bovenaan hangen.
-  const anker = scherm.scrollTop > 80 ? [...raster.children].find((el) => el.tagName !== "H3" && blijft.has(el) && el.getBoundingClientRect().bottom > boven) : null, was = anker?.getBoundingClientRect().top;
+  // Bladerde je sinds de vorige keer niet, dan blijft het dezelfde foto: steeds een andere kiezen laat alles langzaam wegschuiven als er veel foto's na elkaar binnenkomen.
+  const top = (el) => el.getBoundingClientRect().top, vast = raster.anker, stil = vast && blijft.has(vast.el) && vast.el.isConnected && Math.abs(top(vast.el) - vast.top) < 1;
+  const anker = scherm.scrollTop <= 80 ? null : stil ? vast.el : [...raster.children].find((el) => el.tagName !== "H3" && blijft.has(el) && el.getBoundingClientRect().bottom > boven), was = anker && top(anker);
   klas();
   for (const el of [...raster.childNodes]) if (!blijft.has(el)) el.remove();
   let hier = raster.firstChild;
   for (const el of nieuw) if (el === hier) hier = hier.nextSibling; else raster.insertBefore(el, hier);
-  if (anker) scherm.scrollTop += anker.getBoundingClientRect().top - was;
+  if (anker) scherm.scrollTop += top(anker) - was;
+  raster.anker = anker ? { el: anker, top: top(anker) } : null;
 }
 /** Een bewerkte foto heeft een andere vorm dan het origineel: bij hele foto's nemen we die over zodra hij er is. */
 export function volgVorm(raster) {

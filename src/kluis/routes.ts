@@ -12,6 +12,7 @@ import "./onderdelen.js";
 import { bronRoutes } from "./bron.js";
 import { uitRoutes } from "./uit.js";
 import { plekRoutes } from "./plekRoutes.js";
+import { toolsBackupRoutes } from "./toolsbackup.js";
 import { bewaarPlekken } from "./plek.js";
 import crypto from "node:crypto";
 import fs from "node:fs";
@@ -32,11 +33,12 @@ import { fsyncFile, reserveSpace } from "../work.js";
 
 export const KLUIS_FEATURE = "kluis-v1";
 /** 2 MB plus het echtheidskenmerk van 16 bytes (web/kluis/geheim.js: DEEL). */
-const MAX_PART = 2 * 1024 ** 2 + 16, MAX_PARTS = 500, MAX_HEAD = 200_000, MAX_ITEMS = 5000, PAGE_BYTES = 2_000_000, DAY = 864e5;
+const MAX_PART = 2 * 1024 ** 2 + 16, MAX_PARTS = 500, MAX_HEAD = 200_000, MAX_ITEMS = 5000, PAGE_BYTES = 2_000_000, MAX_VEEL = 4_000_000, DAY = 864e5;
 const fail = (statusCode: number, message: string) => Object.assign(new Error(message), { statusCode });
 const blocked = () => runtime.featuresBlocked() ?? (runtime.featureMissing(KLUIS_FEATURE) ? "Je servers worden nog bijgewerkt. De kluis kan zodra alle dataservers de nieuwste versie draaien." : null);
 
 interface VaultRow { user_id: number; id: string; sleutels: string; bewijs: string; versie: number }
+interface Kop { kop: string; versie: number; delen: number }
 interface ItemRow { id: string; user_id: number; kop: string; versie: number; delen: number; klaar: number; created: number; updated: number; deleted_at: number | null }
 
 const b64 = (maxLength: number, minLength = 1) => ({ type: "string", minLength, maxLength, pattern: "^[A-Za-z0-9_-]+$" });
@@ -123,7 +125,7 @@ export function kluisRoutes(app: FastifyInstance) {
     return { ok: true };
   });
 
-  bronRoutes(app); uitRoutes(app); plekRoutes(app);
+  bronRoutes(app); uitRoutes(app); plekRoutes(app); toolsBackupRoutes(app);
 
   // ───────── Wat erin zit ─────────
 
@@ -141,24 +143,44 @@ export function kluisRoutes(app: FastifyInstance) {
    * Een item maken (versie 1) of de kop vervangen (de versie die je had + 1). Is hij intussen elders gewijzigd, dan 409 en
    * blijft alles zoals het is. Hetzelfde verzoek nog een keer sturen mag altijd.
    */
-  app.put<{ Params: { id: string }; Body: { kop: string; versie: number; delen: number } }>("/api/kluis/items/:id", {
-    schema: { params, body: object({ kop: b64(MAX_HEAD, 40), versie: integer(1), delen: integer(0, MAX_PARTS) }, ["kop", "versie", "delen"]) },
-  }, async (req) => {
-    const me = uid(req), { kop, versie, delen } = req.body, now = Date.now(), old = find(req.params.id);
-    vault(req);
+  const zet = (me: number, id: string, { kop, versie, delen }: Kop) => {
+    const now = Date.now(), old = find(id);
     if (old && old.user_id !== me) throw fail(409, "Dit nummer is al in gebruik");
     if (old && old.versie === versie && old.kop === kop && old.delen === delen) return stamp(old);
     if (!old && versie !== 1) throw fail(404, "Dit staat niet meer in je kluis");
     if (old && (old.versie !== versie - 1 || old.delen !== delen || old.deleted_at)) throw fail(409, "Dit is intussen ergens anders gewijzigd");
-    const release = reserveSpace(me, kop.length);
+    if (old) db.prepare("UPDATE kluis_items SET kop = ?, versie = ?, updated = ? WHERE id = ?").run(kop, versie, now, old.id);
+    else {
+      if ((db.prepare("SELECT COUNT(*) FROM kluis_items WHERE user_id = ?").pluck().get(me) as number) >= MAX_ITEMS) throw fail(400, "Je kluis is vol. Verwijder eerst iets.");
+      db.prepare("INSERT INTO kluis_items (id, user_id, kop, versie, delen, klaar, created, updated) VALUES (?,?,?,1,?,?,?,?)").run(id, me, kop, delen, delen ? 0 : 1, now, now);
+    }
+    return stamp(find(id)!);
+  };
+  app.put<{ Params: { id: string }; Body: Kop }>("/api/kluis/items/:id", {
+    schema: { params, body: object({ kop: b64(MAX_HEAD, 40), versie: integer(1), delen: integer(0, MAX_PARTS) }, ["kop", "versie", "delen"]) },
+  }, async (req) => {
+    vault(req); const release = reserveSpace(uid(req), req.body.kop.length);
+    try { return zet(uid(req), req.params.id, req.body); } finally { release(); }
+  });
+  /**
+   * Veel koppen tegelijk, zoals bij het binnenhalen van honderden wachtwoorden: één voor één zou minuten duren. Elk item telt apart: wat niet kan
+   * (elders gewijzigd) komt terug met `fout`, de rest staat er dan gewoon.
+   */
+  app.put<{ Body: { items: (Kop & { id: string })[] } }>("/api/kluis/items", {
+    bodyLimit: MAX_VEEL, schema: { body: object({ items: { type: "array", minItems: 1, maxItems: 200, items: object({ id: uuid, kop: b64(MAX_HEAD, 40), versie: integer(1), delen: integer(0, MAX_PARTS) }, ["id", "kop", "versie", "delen"]) } }, ["items"]) },
+  }, async (req) => {
+    vault(req); const release = reserveSpace(uid(req), req.body.items.reduce((n, i) => n + i.kop.length, 0));
     try {
-      if (old) db.prepare("UPDATE kluis_items SET kop = ?, versie = ?, updated = ? WHERE id = ?").run(kop, versie, now, old.id);
-      else {
-        if ((db.prepare("SELECT COUNT(*) FROM kluis_items WHERE user_id = ?").pluck().get(me) as number) >= MAX_ITEMS) throw fail(400, "Je kluis is vol. Verwijder eerst iets.");
-        db.prepare("INSERT INTO kluis_items (id, user_id, kop, versie, delen, klaar, created, updated) VALUES (?,?,?,1,?,?,?,?)").run(req.params.id, me, kop, delen, delen ? 0 : 1, now, now);
-      }
+      return { items: db.transaction(() => req.body.items.map((i) => {
+        try { return zet(uid(req), i.id, i); } catch (err) { const { statusCode, message } = err as Error & { statusCode?: number }; if (![404, 409].includes(statusCode ?? 0)) throw err; return { id: i.id, fout: statusCode, error: message }; }
+      }))() };
     } finally { release(); }
-    return stamp(find(req.params.id)!);
+  });
+  /** Veel items in één keer naar de prullenbak. */
+  app.post<{ Body: { ids: string[] } }>("/api/kluis/items/weg", { schema: { body: object({ ids: { type: "array", minItems: 1, maxItems: 5000, items: uuid } }, ["ids"]) } }, async (req) => {
+    const doe = db.prepare("UPDATE kluis_items SET deleted_at = ? WHERE id = ? AND user_id = ? AND klaar = 1 AND deleted_at IS NULL"), nu = Date.now();
+    db.transaction(() => { for (const id of req.body.ids) doe.run(nu, id, uid(req)); })();
+    return { ok: true };
   });
 
   /** Eén versleuteld deel. Met het laatste deel erbij is het bestand klaar; daarna verandert de inhoud nooit meer. */

@@ -36,7 +36,8 @@ test("tegelijk typen: alles komt erin, je cursor blijft staan en je ziet waar de
   await expect(ik.locator("#noteState")).toHaveText("Opgeslagen"); await expect(sanne.locator("#noteState")).toHaveText("Opgeslagen");
   // De cursor van Sanne staat aan het eind van de derde regel, met haar naam erbij.
   await expect(ik.locator(".meetypen .cursor")).toHaveCount(1); await expect(ik.locator(".meetypen .cursor")).toContainText("Sanne");
-  const vak = (await tekst(ik).boundingBox())!, plek = (await ik.locator(".meetypen .cursor").boundingBox())!, regel = await tekst(ik).evaluate((el) => parseFloat(getComputedStyle(el).lineHeight));
+  // In één keer meten: bij elk bericht over de open lijn wordt de cursor opnieuw getekend, en de oude heeft dan geen plek meer.
+  const { plek, vak, regel } = await tekst(ik).evaluate((el) => ({ plek: document.querySelector(".meetypen .cursor")!.getBoundingClientRect().toJSON(), vak: el.getBoundingClientRect().toJSON(), regel: parseFloat(getComputedStyle(el).lineHeight) }));
   expect(plek.y).toBeGreaterThan(vak.y + 2 * regel); expect(plek.y).toBeLessThan(vak.y + 3 * regel + 8); expect(plek.x).toBeGreaterThan(vak.x + 100);
   // Ongedaan maken gaat alleen over wat jij zelf deed.
   await ik.keyboard.press("Control+z"); await expect(tekst(ik)).toHaveValue(/Zaklamp en batterijen$/); await expect(tekst(ik)).not.toHaveValue(alles); await ik.keyboard.press("Control+Shift+z"); await expect(tekst(ik)).toHaveValue(alles); await expect(tekst(sanne)).toHaveValue(alles);

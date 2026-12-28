@@ -1,0 +1,16 @@
+{
+ "René Tools": "René Tools",
+ "2FA: {0}": "2FA: {0}",
+ "rt-herstel-check:{0}": "rt-herstel-check:{0}",
+ "KeePass": "KeePass",
+ "Dit herstelbestand komt uit een nieuwere versie van René Tools dan Eigen Cloud kent": "This recovery file comes from a newer version of René Tools than Eigen Cloud knows",
+ "Dit herstelbestand is leeg of beschadigd": "This recovery file is empty or damaged",
+ "Deze back-up komt uit een nieuwere versie van René Tools dan Eigen Cloud kent": "This backup comes from a newer version of René Tools than Eigen Cloud knows",
+ "Bitwarden": "Bitwarden",
+ "Deze back-up van René Tools is beschadigd of niet compleet": "This René Tools backup is damaged or incomplete",
+ "In deze back-up van René Tools zitten geen wachtwoorden. Staan ze daar wel in de Wachtwoordkluis, maak dan eerst een nieuwe back-up.": "There are no passwords in this René Tools backup. If they are in the Password vault there, make a new backup first.",
+ "Deze herstelcode past niet bij dit bestand": "This recovery code doesn't match this file",
+ "Er zit een tikfout in deze herstelcode": "There is a typo in this recovery code",
+ "Herstelbestand van René Tools": "René Tools recovery file",
+ "Appgegevens/geheim/wachtwoorden.json": "Appgegevens/geheim/wachtwoorden.json"
+}

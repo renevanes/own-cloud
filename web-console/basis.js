@@ -1,5 +1,6 @@
 /** Kleine hulpjes voor alle schermen van de console: vragen aan de server, bedragen, tijden en meldingen in een formulier. */
 import { icoon } from "/shared/iconen.js";
+import { misluktVerzoek } from "/shared/probleem.js";
 import { koppelSoev } from "/shared/soevereiniteit.js";
 import { renderLock } from "./kluis.js";
 import { telefoon } from "./kort.js";
@@ -59,7 +60,16 @@ export async function api(path, opts = {}) {
     if (state) { state.unlocked = false; clearInterval(timer); $("#lockBtn").hidden = true; renderLock(); }
     throw new Error("De kluis is op slot");
   }
-  if (!r.ok) throw Object.assign(new Error(j?.error ?? r.statusText), { data: j });
+  // Hier gaat bijna elke weigering over een aanbieder of een server: de knop om het door te geven staat er dan meteen bij (probleem.js).
+  const mis = (message) => misluktVerzoek(opts.method ?? "GET", path, { message, status: r.status, stappen: stappen?.map((x) => `${x.ok ? "Gelukt" : x.ok === false ? "Mislukt" : "Onbekend"}: ${x.label}${x.detail ? `, ${x.detail}` : ""}`) }, true);
+  const stappen = [j?.steps, j?.checks].find(Array.isArray);
+  if (!r.ok) {
+    const e = Object.assign(new Error(j?.error ?? r.statusText), { data: j });
+    mis(e.message); throw e;
+  }
+  // Een test bij een aanbieder geeft gewoon antwoord, met per stap of het lukte. De knop komt dan onder die lijst.
+  const eerste = opts.method && stappen?.find((x) => x.ok === false);
+  if (eerste) mis(eerste.label);
   return j;
 }
 

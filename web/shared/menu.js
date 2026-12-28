@@ -149,10 +149,12 @@ export const MENU = {
     { sec: "backuptests", naam: "Back-uptests", sub: "Wanneer getest, en of terughalen lukte", icoon: "goed", als: ["cluster"] },
     { naar: "nodes", plek: "#runDrill", naam: "Back-up maken of testen", icoon: "herhaal", als: ["cluster"] },
     { sec: "thuiskopie", naam: "Kopie thuis", sub: "Je NAS haalt zelf alles op", icoon: "huis" },
+    { sec: "voortgang", naam: "Voortgang van updates", sub: "Hoe ver hij is, en hoelang het nog duurt", icoon: "klok", als: ["cluster"] },
     { naar: "nodes", plek: "#software", naam: "Je cloud bijwerken", sub: "Vanzelf, of wanneer jij het wilt", icoon: "download", als: ["cluster"] },
     { doe: "beheer", naam: "Beheer: servers en back-ups", sub: "Starten, laten slapen en wakker maken", icoon: "server", als: ["app"] },
     { sec: "telefoon", naam: "Beheer staat in de app", sub: "Starten, slapen en sleutels", icoon: "telefoon", als: ["browser"], ook: true },
     { sec: "achtergrond", naam: "Op de achtergrond", sub: "Wat er loopt, stilzetten of meteen doen", icoon: "ververs" },
+    { sec: "centraallog", naam: "Centraal logboek", sub: "Wat servers, taken en de app melden", icoon: "logboek" },
   ] },
   nieuw: { naam: "Nog een cloud", onder: "mijncloud", uitleg: "Dit heb je maar zelden nodig. Je cloud van nu blijft gewoon werken.", regels: [
     { doe: "andere", naam: "Een andere cloud openen", sub: "Erbij in deze app, met een adres of een uitnodiging", icoon: "wissel", als: ["app"] },
@@ -161,6 +163,7 @@ export const MENU = {
     { sec: "telefoon", naam: "Dit doe je in de app", sub: "Zet de app op je telefoon om te beginnen", icoon: "telefoon", als: ["browser"], ook: true },
   ] },
   hulp: { naam: "Hulp", onder: "begin", regels: [
+    { sec: "probleem", naam: "Probleem doorgeven", sub: "Klaar om te plakken bij Claude of wie je helpt", icoon: "kopieer" },
     { sec: "doen", naam: "Wat moet er nog", sub: "Alles wat openstaat in één lijst", icoon: "taken" },
     { naar: "zoeken", naam: "Hoe doe ik dat?", sub: "Zoek op wat je wilt doen", icoon: "zoek" },
     { naar: "assistent", naam: "Vraag het de assistent", sub: "Die kent de weg in de app", icoon: "assistent" },

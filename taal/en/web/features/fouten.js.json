@@ -1,10 +1,11 @@
 {
  "App liep vast": "App crashed",
  "App reageerde niet": "App did not respond",
+ "Er ging iets mis in dit scherm. Probeer het nog eens.": "Something went wrong on this screen. Please try again.",
  "Fout op de achtergrond": "Error in the background",
+ "versie {0}, {1}, Android {2}": "version {0}, {1}, Android {2}",
  "Fout in een scherm": "Error on a screen",
  "Scherm: {0}": "Screen: {0}",
- "{0}, {1}×, laatst {2}\nVersie {3}, {4}, Android {5}\n\n{6}": "{0}, {1}×, last {2}\nVersion {3}, {4}, Android {5}\n\n{6}",
  "Eén melding wacht": "One report is waiting",
  "{0} meldingen wachten": "{0} reports are waiting",
  "{0} nog op versturen.": "{0} to be sent.",

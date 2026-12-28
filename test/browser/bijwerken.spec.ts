@@ -50,25 +50,31 @@ test("de cloud die zichzelf bijwerkt: hoe ver, hoe lang nog, bereikbaar of niet,
   const { token } = await (await request.post(`${URL}/__test/reset`)).json();
   const context = await browser.newContext({ serviceWorkers: "block", viewport: { width: 360, height: 740 } }); await context.addCookies([{ name: "session", value: token, url: URL }]);
   const page = await context.newPage(), M = 60_000, beeld = async (naam: string) => { if (process.env.BEELD) await page.screenshot({ path: `${process.env.BEELD}/${naam}.png` }); };
-  const stap = (bezig: number, extra = {}) => ({ multiUser: false, version: "1.0", bijwerken: { versie: "1.1", bezig, meestal: 5 * M, klaar: 1, totaal: 3, reserve: true, servers: [{ naam: "Hetzner Helsinki", stand: "klaar" }, { naam: "UpCloud Frankfurt", stand: "bezig" }, { naam: "Scaleway Amsterdam", stand: "wacht" }], ...extra } });
+  const stap = (bezig: number, extra = {}) => ({ multiUser: false, version: "1.0", bijwerken: { versie: "1.1", bezig, meestal: 5 * M, klaar: 1, totaal: 3, procent: 40, nog: 4 * M, reserve: true, ...extra } });
   let antwoord: object | null = stap(2 * M);
   await page.clock.install(); // de pagina loopt gewoon door, maar de tijd kan ook vooruit
   await page.route("**/api/login/info", (r) => (antwoord ? r.fulfill({ json: antwoord }) : r.fulfill({ status: 502, body: "weg" })));
   await page.goto(URL);
   const balk = page.locator("#bijwerkBalk"), details = page.locator("#bijwerkDetails"), knop = balk.locator("[data-details]");
-  await expect(balk).toContainText("Je cloud installeert versie 1.1. Je kunt gewoon doorwerken."); await expect(balk.locator("progress")).toHaveAttribute("value", "1"); await expect(details).toHaveCount(0);
+  await expect(balk).toContainText("Je cloud installeert versie 1.1, nog ongeveer 4 minuten. Je kunt gewoon doorwerken."); await expect(balk.locator("progress")).toHaveAttribute("value", "40"); await expect(details).toHaveCount(0);
   await beeld("cloud-dicht"); await knop.click();
-  for (const t of ["Ja, gekeken om", "2 minuten bezig", "5 minuten", "UpCloud Frankfurt", "Nog niet begonnen", "Niets."]) await expect(details).toContainText(t);
+  for (const t of ["Ja, gekeken om", "2 minuten bezig", "5 minuten", "1 van 3 klaar", "Niets."]) await expect(details).toContainText(t);
   await expect(balk).toBeInViewport({ ratio: 1 }); expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(360);
   await beeld("cloud-details");
   antwoord = stap(16 * M); await page.clock.runFor(6000); await expect(balk).toContainText("duurt langer dan normaal. Je cloud werkt wel"); await expect(details).toContainText("blijft je cloud op de oude versie");
   antwoord = null; await page.clock.runFor(6000); await expect(balk).toContainText("antwoordt heel even niet"); await expect(details).toContainText("Nu niet, laatste antwoord om");
   await page.clock.runFor(4 * M); await expect(balk).toContainText("Je cloud antwoordt al 4 minuten niet"); await expect(details).toContainText("Controleer eerst je eigen internet"); await beeld("cloud-weg");
+  // De eigenaar gaat naar het scherm met elke stap; staat dat open, dan is de strook weg.
+  const eigenaar = { servers: [{ naam: "UpCloud Frankfurt", stand: "bezig" }], nu: { fase: "ophalen", naam: "UpCloud Frankfurt", sinds: 1 } };
+  antwoord = stap(2 * M, eigenaar); await page.clock.runFor(6000); await expect(balk).toContainText("nog ongeveer 4 minuten. Je kunt gewoon doorwerken."); await expect(knop).toHaveCount(0); await beeld("cloud-eigenaar");
+  await balk.getByRole("link", { name: "Voortgang" }).click(); await expect(page.locator('.settings-sec[data-sec="voortgang"]')).toBeVisible(); await expect(balk).toBeHidden();
+  await page.evaluate(() => { location.hash = "vandaag"; }); await expect(balk).toContainText("Je cloud installeert versie 1.1");
   // Verbergen geldt tot er iets anders is.
   antwoord = stap(2 * M); await page.clock.runFor(6000); await expect(balk).toContainText("Je kunt gewoon doorwerken");
   await balk.getByRole("button", { name: "Verbergen" }).click(); await expect(balk).toBeHidden(); await page.clock.runFor(6000); await expect(balk).toBeHidden();
   antwoord = null; await page.clock.runFor(6000); await expect(balk).toContainText("antwoordt heel even niet");
-  // Gestopt: hij draait nog de oude versie.
+  // Gestopt: hij draait nog de oude versie. Dat ziet alleen de eigenaar, ook als hij de strook had weggetikt.
+  antwoord = stap(2 * M, eigenaar); await page.clock.runFor(6000); await expect(balk).toBeHidden();
   antwoord = { multiUser: false, version: "1.0" }; await page.clock.runFor(6000); await expect(balk).toContainText("kon versie 1.1 niet installeren. Hij werkt gewoon door op versie 1.0"); await expect(balk.getByRole("link", { name: "Waarom?" })).toBeVisible();
   antwoord = { multiUser: false, version: "1.1" }; await page.clock.runFor(61_000); await expect(balk).toContainText("Versie 1.1 staat klaar"); await expect(balk).not.toContainText("kon versie");
   await context.close();

@@ -38,10 +38,10 @@ test("Gezin: zeven dagen naast elkaar, ook bij Eten", async ({ page, request }) 
   await page.goto("/"); await page.locator("#loginUser").fill("owner"); await page.locator("#password").fill("browser-test-password"); await page.locator("#loginForm button.primary").click(); await expect(page.locator("#app")).toBeVisible();
   await naar(page, "thuis"); const dagen = page.locator("#thuisVak .thuis-week > li"); await expect(dagen).toHaveCount(7);
   const rijen = async () => new Set(await dagen.evaluateAll((e) => e.map((x) => Math.round(x.getBoundingClientRect().top)))).size;
-  expect(await rijen()).toBe(1); await past(page, "week naast elkaar");
-  await naar(page, "thuis/eten"); await expect(page.locator(".thuis-maal")).toHaveCount(7); expect(await rijen()).toBe(1); await past(page, "eten naast elkaar");
-  await kies(page, "#thuisWeergave", "Onder elkaar"); expect(await rijen()).toBe(7); await naar(page, "thuis/klusjes"); await expect(page.locator("#thuisWeergave")).toBeHidden();
-  await naar(page, "thuis"); await expect(dagen).toHaveCount(7); expect(await rijen()).toBe(7); await past(page, "week onder elkaar");
+  await expect.poll(rijen).toBe(1); await past(page, "week naast elkaar");
+  await naar(page, "thuis/eten"); await expect(page.locator(".thuis-maal")).toHaveCount(7); await expect.poll(rijen).toBe(1); await past(page, "eten naast elkaar");
+  await kies(page, "#thuisWeergave", "Onder elkaar"); await expect.poll(rijen).toBe(7); await naar(page, "thuis/klusjes"); await expect(page.locator("#thuisWeergave")).toBeHidden();
+  await naar(page, "thuis"); await expect(dagen).toHaveCount(7); await expect.poll(rijen).toBe(7); await past(page, "week onder elkaar");
 });
 
 test("Werk: de uren van de week in zeven kolommen, of alleen de dagen met uren", async ({ page, request }) => {

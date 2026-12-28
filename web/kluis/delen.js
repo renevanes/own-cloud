@@ -12,6 +12,8 @@
  *   scherm; terug = de terugknop, true als je hem zelf afhandelde; dicht = de kluis gaat op slot, gooi alles weg wat leesbaar is.
  * Een kop mag hooguit zo'n 150 kB zijn en een kluis heeft hooguit 5000 items: bundel dus kleine metingen.
  */
+export { deel as wachtwoorden } from "./wachtwoord/scherm.js";
+export { deel as authenticator } from "./wachtwoord/authenticator.js";
 export { deel as stamgegevens } from "./stam/scherm.js";
 export { deel as formulieren } from "./formulier/scherm.js";
 export { deel as idKopie } from "./idkopie/scherm.js";

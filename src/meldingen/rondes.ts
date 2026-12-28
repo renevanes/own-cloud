@@ -2,6 +2,7 @@
 import { db } from "../db.js";
 import { meldingenGrens } from "../bewaren.js";
 import { runtime } from "../cluster/runtime.js";
+import { logGezondheid } from "../centraallog/gezondheid.js";
 import { expand, utcToWall, wallToUtc, type EventRow } from "../calendar/recurrence.js";
 import { listUsers, OWNER_ID, storageLimit, storageUsage } from "../users.js";
 import type { Check, Status } from "../health.js";
@@ -125,6 +126,7 @@ export function meldRonde(now = Date.now()) {
 
 /** Na elke gezondheidscontrole. `eerder` = de uitkomst van de vorige keer. */
 export function meldGezondheid(eerder: Record<string, Status>, checks: Check[]) {
+  logGezondheid(eerder, checks);
   const mis = checks.filter((c) => c.status === "fail");
   if (!mis.length) return afgehandeld("cloud.gezondheid");
   const nieuw = mis.filter((c) => eerder[c.id] !== "fail");

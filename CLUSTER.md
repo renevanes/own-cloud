@@ -139,6 +139,12 @@ Zware acties mogen de cloud niet laten omvallen, en valt er toch een server om, 
 - **Tijdens het terughalen** antwoordt een server met `src/cluster/opstart.ts` dat hij bezig is, zodat niemand hem voor stil aanziet.
 - **Stille server** (`src/cluster/stil.ts`): na 5 minuten een melding, na 10 minuten een herstart bij de aanbieder. Hooguit eens per half uur en
   drie keer per dag, en er wordt niets gewist. Dit kan bij Hetzner, Scaleway en UpCloud, ook via de Dienst; bij andere aanbieders blijft het bij de melding.
+- **Vastzitten** (`src/cluster/doorloop.ts`, `vastwacht.ts`): een lange stap houdt de rest niet op. Loopt een stap veel langer dan hij ooit nodig heeft
+  (een uur, een volledige back-up vier uur), of staat de hoofdlus zelf een half uur stil, dan geeft de leider de leiding aan een reserve die bij is en start
+  hij opnieuw; jobs gaan verder waar ze waren. Verandert er aan een job zes uur niets, dan stopt die en mag een nieuwe beginnen. Met minstens twee uur
+  ertussen en hooguit zo vaak per etmaal als bij Onderhoud gekozen is; helpt het niet, dan hoort de eigenaar het. Loopt een opslag achter, dan zegt
+  Gezondheid waarom: de aanbieder weigert, antwoordt niet, is traag, of je cloud haalt het in.
+- **Back-uptest apart** (`src/cluster/backuptestdraad.ts`): terughalen en ontsleutelen gebeurt in een eigen draad, die vóór elk bestand ruimte vraagt.
 - **Bijwerken** gaat pas door naar de volgende server als de vorige weer gezond en helemaal bij is.
 - **Geen patstelling** (`wieDoetMee` in `src/cluster/updates.ts`): een update wacht een half uur op een server die niet antwoordt. Daarna maakt de cloud
   een volledige back-up en werken de andere servers zich bij, ook als er geen reserve is; de cloud is dan een paar minuten weg. Vanzelf hooguit eens per
@@ -162,6 +168,11 @@ Zware acties mogen de cloud niet laten omvallen, en valt er toch een server om, 
   vóór de schijf vol is. Past het niet, dan wacht de server, krijgt de eigenaar bericht en gaat hij verder zodra er ruimte is.
 - **Haperen opsporen** (`src/tragevragen.ts`): duurt een vraag aan de database langer dan een seconde, dan staat hij met naam in het logboek (zonder de
   waarden), en bij een overname ook bij de gebeurtenis. Een hele database lezen gebeurt in een eigen draad (`src/cluster/keuren.ts`).
+- **Centraal logboek** (`src/centraallog`, scherm Centraal logboek): elke server, ook de getuige, houdt zijn regels bij in een eigen bestandje naast de database
+  (`logboek.sqlite`), dus ook als de database of de leider hapert. Alles wat via `console.warn` en `console.error` gaat en elke `service.event` komt er vanzelf in, zonder
+  wachtwoorden en mailadressen; dezelfde fout is één regel met een aantal. Elke dataserver haalt elke minuut op wat hij van de andere nog niet heeft. Valt er een uit, dan
+  staan zijn laatste regels dus bij de rest. Er gaat niets naar buiten. Het onderhoud vanuit GitHub krijgt de laatste regels alleen versleuteld mee, en niet als dat bij Regels uit
+  staat. Hoe lang alles blijft is ook een keuze bij Regels.
 - **Eén fout blijft klein** (`src/afronden.ts`, `src/stroom.ts`, `src/grens.ts`): een vergeten fout of een verbroken verbinding komt in het logboek en de rest gaat
   door; een fout in lopende code laat het programma wel opnieuw beginnen. Vragen aan aanbieders stoppen na 30 seconden. Bij het stoppen gaat de deur dicht en
   mag wat bezig is nog af (hooguit 7 seconden, Docker wacht er tien). Doorsturen naar de hoofdserver wacht op een trage ontvanger, zodat een groot bestand het
@@ -292,6 +303,9 @@ Zo gaat een update:
    (`web/features/verloop.js`; verander je de volgorde, pas die dan ook aan) en wie elke keuze maakte, wanneer en waarom
    (`src/onderhoud/herkomst.ts`). Wie een instelling voor de eigenaar wijzigt, geeft `reden` mee. Ook de wachttijden zijn een keuze: na
    elke server en op een stille server (`bijwerktijd.ts`), en tot bericht, opnieuw starten en vervangen (`src/onderhoud/grenzen.ts`).
+   **Voortgang** (`src/cluster/updateverloop.ts` en `voortgang.ts`, *Voortgang van updates*, `web/features/voortgang.js`): de update-taak onthoudt in zijn stand wanneer
+   elk onderdeel begon (`verloop`), per server: ophalen, opnieuw starten, bijhalen, kijken. Dat gaat mee als de leiding wisselt en blijft na afloop
+   staan. Hoelang het nog duurt komt uit de laatste vijf updates. Komt er een stap bij in `updateStep`, geef hem dan een `Fase` en een zin in `FASE`.
 4. Servers van vóór deze functie (zonder updater) worden **vervangen** door een nieuwe server met de nieuwe versie.
 5. De eerste dataserver bewaart de nieuwe images ook in je eigen opslag (`images/…`), zodat nieuwe servers ook
    zonder de registry kunnen starten.

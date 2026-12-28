@@ -135,6 +135,14 @@ const ZOEK = [
     haal: ({ later }) => later.map((x) => ({ x, t: [x.titel, x.site, x.map, x.uitleg, ...(x.tekst ?? []).map((b) => b.t)].join(" ").slice(0, 5 * MAX_TEKST) })),
     volgorde: (a, b) => b.x.datum - a.x.datum,
     maak: ({ x }, woorden) => { const w = woorden.find((v) => !plat(`${x.titel} ${x.site}`).includes(v)), blok = w && (x.tekst ?? []).find((b) => plat(b.t).includes(w)); return { id: x.id, titel: x.titel, sub: [x.site, x.map].filter(Boolean).join(" · "), datum: x.datum, naar: `#deel/later-lezen/p${x.id}`, ...(blok ? { tekst: rondom(blok.t, w) } : {}) }; } },
+  { soort: "chat", titel: "Chat", icoon: "gesprek",
+    haal: ({ vak }) => {
+      const uit = new Map(); // het nieuwste telt: wat intussen weggehaald is, vind je hier ook niet meer
+      for (const { data: { gesprek: g, berichten, namen } } of uitVak(vak, /^\/api\/chat\/\d+$/)) for (const b of berichten) if (!uit.has(`${g.id}-${b.nr}`)) uit.set(`${g.id}-${b.nr}`, { g, b, van: [...namen, ...g.mensen].find((m) => m.id === b.van)?.naam ?? "" });
+      return [...uit.values()].filter(({ b }) => !b.wat && !b.weg).map((x) => { const mee = (x.b.bijlagen ?? []).map((f) => f.naam).join(", "); return { ...x, tekst: x.b.tekst || mee, t: `${x.b.tekst} ${mee}` }; });
+    },
+    volgorde: (a, b) => b.b.op - a.b.op,
+    maak: ({ g, b, van, tekst }, woorden) => ({ id: `${g.id}-${b.nr}`, titel: rondom(tekst, woorden[0]), sub: [van, g.soort === "mens" ? "" : g.naam].filter(Boolean).join(" · "), datum: b.op, naar: `#deel/chat/${g.id}/${b.nr}` }) },
   { soort: "klanten", zakelijk: true, titel: "Klanten", icoon: "bedrijf",
     haal: ({ vak }) => [...regelsVan(uitVak(vak, "/api/klanten").slice(0, 1)).values()].map((x) => ({ x, zaak: x.bedrijf, t: [x.naam, ...(x.adressen ?? []), x.telefoon, x.plaats, x.kvk, x.btw, x.nummer, x.notitie].join(" ") })),
     volgorde: (a, b) => a.x.naam.localeCompare(b.x.naam, "nl"),
@@ -147,7 +155,7 @@ const vergeetZoeklijst = () => { zoeklijst = { merk: "" }; };
 async function alles(c, vers) {
   const kast = await zoekKast(c), sleutels = await kast.keys(), wacht = vers ? await wachtend(c) : [], bewaard = await kept(), merk = JSON.stringify([c.identity, vers, sleutels.length, bewaardTeller, bewaard.map((f) => f.id), wacht.map((r) => [r.id, r.status, r.velden, r.naam, r.map])]);
   if (zoeklijst.merk === merk) return zoeklijst;
-  const nodig = /^\/api\/(contacts|adresboeken|events|calendars|taken(\/lijsten)?|notities(\/\d+)?|mail\/messages(\/\d+)?|bestanden(\/gedeeld)?|photos|klanten|zoeken\/wijzer)$/, vak = [], later = [];
+  const nodig = /^\/api\/(contacts|adresboeken|events|calendars|taken(\/lijsten)?|notities(\/\d+)?|mail\/messages(\/\d+)?|bestanden(\/gedeeld)?|photos|klanten|chat\/\d+|zoeken\/wijzer)$/, vak = [], later = [];
   // Na een week zonder je cloud is wat je bekeek niet meer te lezen; wat je zelf offline bewaarde wel.
   if (vers) for (const sleutel of sleutels) { const url = new URL(sleutel.url); if (!nodig.test(url.pathname)) continue; const r = await kast.match(sleutel); if (r) vak.push({ url, op: Number(r.headers.get("X-Eigen-Cached-At")), data: await r.json() }); }
   if (await caches.has(PRIVATE + "later-lezen")) { const lees = await leesKast(); for (const sleutel of await lees.keys()) if (/^\/later-lezen-bewaard\/\d+$/.test(new URL(sleutel.url).pathname)) later.push(await (await lees.match(sleutel)).json()); }

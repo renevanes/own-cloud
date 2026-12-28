@@ -13,18 +13,20 @@ function maak(kit, delen) {
 
   const van = (id) => me()?.uitbreidingen?.find((u) => u.id === id);
 
+  /** De code en de opmaak van een onderdeel, voor wie het zelf ergens neerzet (het scherm van een gast, gasten.js). */
+  async function code(id) {
+    const { onderdeel } = await import(`/uitbreidingen/${id}.js`);
+    if (onderdeel.stijl) await new Promise((klaar) => {
+      const l = document.createElement("link"); l.rel = "stylesheet"; l.href = `/uitbreidingen/${id}.css`; l.onload = l.onerror = klaar; document.head.append(l);
+    });
+    return onderdeel;
+  }
   function laad(id) {
     if (!/^[a-z][a-z-]*$/.test(id) || !me()?.onderdelen?.includes(id)) return Promise.reject(new Error("Dit onderdeel staat uit. Zet het aan bij Meer."));
     let bezig = geladen.get(id);
     if (!bezig) {
       const vak = document.createElement("section"); vak.className = "deel"; vak.dataset.deel = id; vak.hidden = true; tab.append(vak);
-      bezig = (async () => {
-        const { onderdeel } = await import(`/uitbreidingen/${id}.js`);
-        if (onderdeel.stijl) await new Promise((klaar) => {
-          const l = document.createElement("link"); l.rel = "stylesheet"; l.href = `/uitbreidingen/${id}.css`; l.onload = l.onerror = klaar; document.head.append(l);
-        });
-        return { ...await onderdeel.maak({ ...kit, delen, root: vak }), vak };
-      })();
+      bezig = (async () => ({ ...await (await code(id)).maak({ ...kit, delen, root: vak }), vak }))();
       geladen.set(id, bezig);
       // Lukte het niet (geen verbinding), dan mag het later opnieuw.
       bezig.catch(() => { geladen.delete(id); vak.remove(); });
@@ -52,7 +54,7 @@ function maak(kit, delen) {
   /** Wat aan staat ook bewaren voor als er geen verbinding is (web/sw.js). */
   const bewaar = () => navigator.serviceWorker?.ready.then((r) => r.active?.postMessage({ type: "uitbreidingen", ids: me()?.onderdelen ?? [] })).catch(() => {});
 
-  return { laad, show, leave, bewaar, ververs: () => open?.ververs?.() };
+  return { laad, code, show, leave, bewaar, ververs: () => open?.ververs?.() };
 }
 
 /** Hoe dit onderdeel in de app komt: zie index.js. */

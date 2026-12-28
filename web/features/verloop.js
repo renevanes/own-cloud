@@ -1,6 +1,7 @@
 /**
  * Hoe een update en een storing bij deze cloud verlopen, stap voor stap en met de echte servers en keuzes. De volgorde hoort bij
  * src/cluster/updates.ts, proef.ts en extraserver.ts, en bij src/cluster/stil.ts en jobs.ts. Verandert daar iets, dan ook hier.
+ * Hoe ver een update echt is, staat in voortgang.js.
  */
 import { duur } from "./herkomst.js";
 
