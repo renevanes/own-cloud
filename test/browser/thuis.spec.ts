@@ -1,4 +1,5 @@
 import { test, expect, type Page } from "@playwright/test";
+import { vensterDicht } from "../helpers/vensterdicht.js";
 // Thuis rekent met de dag in Nederland. Op een server die op UTC loopt is het daar na middernacht nog een uur of twee gisteren.
 test.use({ timezoneId: "Europe/Amsterdam" });
 const phone = { width: 390, height: 780 };
@@ -63,7 +64,7 @@ test("afspraken met een kind: niveau kiezen, een vraag beantwoorden en een adres
   await page.goto("/#thuis/leden"); await page.locator("[data-lid]").click(); await page.locator("#thuisDlg .seg label", { hasText: "Jong" }).click(); await expect(page.locator("#thuisDlg [name=goed]")).toBeChecked(); await foto(page, "afspraken"); await page.locator("#thuisDlg button.primary").click();
   await expect(page.locator("[data-lid]")).toContainText("stil van 19:30 tot 07:00"); await request.post("/__test/mail", { data: { subject: "x" } });
   await page.locator("[data-lid]").click(); await page.locator("[data-adressen]").click(); await page.locator("#thuisDlg [name=adres]").fill("opa@outside.test"); await page.locator("#thuisDlg button.primary").click(); await expect(page.locator("#thuisDlg .thuis-regel")).toContainText("opa@outside.test"); await page.locator("#thuisDlg [data-draai]").click(); await expect(page.locator("#thuisDlg .thuis-regel")).toContainText("Mag niet"); await page.locator("#thuisDlg [data-close]").first().click();
-  await request.post("/__test/kindvraag"); await page.goto("/#thuis"); await page.locator('#thuisVak [data-ga="leden"]').click(); await expect(page.locator(".thuis-wacht")).toContainText("tante@outside.test"); await foto(page, "leden");
+  await request.post("/__test/kindvraag"); await vensterDicht(page); await page.goto("/#thuis"); await page.locator('#thuisVak [data-ga="leden"]').click(); await expect(page.locator(".thuis-wacht")).toContainText("tante@outside.test"); await foto(page, "leden");
   await page.getByRole("button", { name: "Ja", exact: true }).click(); await expect(page.locator(".thuis-wacht")).toHaveCount(0);
 });
 

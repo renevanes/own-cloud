@@ -1,4 +1,5 @@
 import { test, expect, type Page } from "@playwright/test";
+import { vensterDicht } from "../helpers/vensterdicht.js";
 
 const errors: string[] = [];
 async function login(page: Page, user?: string) {
@@ -34,7 +35,7 @@ test("team: akkoord vragen vanuit Bestanden, mededeling bevestigen, verlof en in
   await expect(haar).toContainText("Wacht op antwoord");
   await sanne.locator("[data-vraag]").click(); await sdlg.locator("[value=ziek]").check(); await expect(sdlg.locator("[data-notitie]")).toBeHidden(); await expect(sdlg.locator("[data-uitleg]")).toContainText("Schrijf niet op wat je hebt"); await sdlg.locator("[data-dicht]").click();
 
-  await page.goto("/#deel/team/verlof"); await expect(vak).toContainText("Verhuizen"); await beeld(page, "verlof"); await vak.locator("[data-ja]").click(); await expect(vak.locator("[data-ja]")).toHaveCount(0);
+  await vensterDicht(page); await page.goto("/#deel/team/verlof"); await expect(vak).toContainText("Verhuizen"); await beeld(page, "verlof"); await vak.locator("[data-ja]").click(); await expect(vak.locator("[data-ja]")).toHaveCount(0);
   await vak.locator("a", { hasText: "Dagen per persoon" }).click(); await vak.locator("[data-recht]").last().click(); await dlg.locator("[name=dagen]").fill("25"); await dlg.locator("button.primary").click(); await expect(vak).toContainText("van de 25"); await beeld(page, "tegoed");
   await vak.locator("a", { hasText: "Wie is er weg" }).click(); await expect(vak).toContainText("Sanne <b>");
   await page.locator(".team-tabs a", { hasText: "Vandaag" }).click(); await expect(vak).toContainText("1 van de 2 zijn er vandaag."); await beeld(page, "vandaag");

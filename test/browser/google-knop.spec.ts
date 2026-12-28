@@ -1,5 +1,6 @@
 import { test, expect } from "@playwright/test";
 import { meet, volgLaden } from "../helpers/kaders.js";
+import { vensterDicht } from "../helpers/vensterdicht.js";
 
 test.use({ serviceWorkers: "block" });
 test.beforeEach(({ page }) => page.addInitScript(volgLaden));
@@ -25,7 +26,7 @@ test("agenda's, contacten en taken van Google: alleen inloggen, met de knop van 
   await kop.locator("[name=code]").fill(code); await kop.locator("button.primary").click(); await expect(kop).toBeHidden(); await expect(scherm).toContainText("Gevonden: 2 agenda's, 1 adresboek, 2 takenlijsten.");
 
   // Drive hoort er niet bij: daarvoor blijft de gedeelde map, of een eigen project.
-  await page.goto("/#instellingen/koppelingen"); const lijst = page.locator('.settings-sec[data-sec="koppelingen"]'); await lijst.locator("[data-open]").click(); await expect(kop.locator("[name=_terug]")).toHaveCount(0); await foto("gekoppeld"); expect(await buiten()).toEqual([]);
+  await vensterDicht(page); await page.goto("/#instellingen/koppelingen"); const lijst = page.locator('.settings-sec[data-sec="koppelingen"]'); await lijst.locator("[data-open]").click(); await expect(kop.locator("[name=_terug]")).toHaveCount(0); await foto("gekoppeld"); expect(await buiten()).toEqual([]);
   await kop.locator('[data-act="weg"]').click(); await expect(lijst).toContainText("Verwijderd."); await expect(lijst).toContainText("Je hebt nog niets gekoppeld."); await expect(lijst).not.toContainText("Google reageerde niet");
 
   // De eigenaar kan ook een eigen project gebruiken; de poging met de knop blijft dan niet half staan.

@@ -1,4 +1,5 @@
 import { test, expect, type Page } from "@playwright/test";
+import { vensterDicht } from "../helpers/vensterdicht.js";
 
 /** Je bedrijf inrichten, en wat daarbij hoort: veel mensen met een groep, klaarzetten voor een groep, iets van een groep delen, wanneer dicht en een groep plannen. */
 const login = async (page: Page, user = "", password = "browser-test-password") => { await page.goto("/"); await page.evaluate(([u, p]) => fetch("/api/login", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ ...(u ? { user: u } : {}), password: p }) }), [user, password]); };
@@ -29,13 +30,13 @@ test("een bedrijf inrichten, van de stappen tot delen namens een groep", async (
   // Delen namens de groep, en een los bestand van jezelf.
   await page.goto("/#bestanden/gedeeld"); const lijst = page.locator("#fileList"); await expect(lijst).toContainText("Verkoop"); await lijst.locator("[data-more]").first().click(); const dlg = page.locator("dialog[open]"); await dlg.locator('[data-act="share"]').click();
   await dlg.locator("[name=member]").selectOption({ label: "Tim (tim@browser.test)" }).catch(() => dlg.locator("[name=member]").selectOption({ index: 0 })); await beeld(page, "delen"); await dlg.locator("button.primary").click(); await expect(dlg.locator(".deel-rij")).toContainText("Tim"); await dlg.locator("[data-close]").first().click();
-  await page.goto("/#instellingen/delen"); await expect(page.locator('.settings-sec[data-sec="delen"]')).toContainText("gedeeld met Tim door Verkoop");
+  await vensterDicht(page); await page.goto("/#instellingen/delen"); await expect(page.locator('.settings-sec[data-sec="delen"]')).toContainText("gedeeld met Tim door Verkoop");
   await page.evaluate(async () => { const f = new FormData(); f.append("file", new Blob(["prijs"], { type: "text/plain" }), "prijs.txt"); await fetch("/api/bestanden/upload", { method: "POST", body: f }); });
   await page.goto("/#bestanden"); await page.reload(); await lijst.locator("li", { hasText: "prijs.txt" }).locator("[data-more]").click(); await dlg.locator('[data-act="share"]').click(); await dlg.locator('[data-wie="mensen"]').click(); await expect(dlg.locator("[name=member]")).toBeVisible(); await dlg.locator("[data-close]").first().click();
-  await page.goto("/#taken"); await page.reload(); await page.locator("#taskView").selectOption({ label: await page.locator("#taskView option", { hasText: "Verkoop" }).first().innerText() }); await page.locator("#taskListEdit").click(); await dlg.locator("[data-deel]").click(); await expect(dlg.locator("[name=member]")).toBeVisible(); await dlg.locator("[data-close]").first().click();
+  await vensterDicht(page); await page.goto("/#taken"); await page.reload(); await page.locator("#taskView").selectOption({ label: await page.locator("#taskView option", { hasText: "Verkoop" }).first().innerText() }); await page.locator("#taskListEdit").click(); await dlg.locator("[data-deel]").click(); await expect(dlg.locator("[name=member]")).toBeVisible(); await dlg.locator("[data-close]").first().click();
 
   // Wanneer dicht: feestdagen en een eigen dag.
-  await page.goto("/#deel/team/verlof/dicht"); const vak = page.locator('[data-deel="team"] .team-vak'), venster = page.locator("#teamVenster"); await expect(vak).toContainText("Koningsdag"); await expect(vak).not.toContainText("Bevrijdingsdag");
+  await vensterDicht(page); await page.goto("/#deel/team/verlof/dicht"); const vak = page.locator('[data-deel="team"] .team-vak'), venster = page.locator("#teamVenster"); await expect(vak).toContainText("Koningsdag"); await expect(vak).not.toContainText("Bevrijdingsdag");
   await vak.locator("[data-feest]").click(); await venster.locator('[value="Bevrijdingsdag"]').check(); await beeld(page, "feestdagen"); await venster.locator("button.primary").click(); await expect(venster).toBeHidden();
   const jaar = new Date().getFullYear(); await vak.locator("[data-dag]").click(); await venster.locator("[name=dag]").fill(`${jaar}-05-11`); await venster.locator("[name=naam]").fill("Brugdag"); await venster.locator("button.primary").click(); await expect(vak).toContainText("Brugdag"); await beeld(page, "dicht");
 
