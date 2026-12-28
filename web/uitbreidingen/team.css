@@ -1,7 +1,7 @@
 [data-deel=team] .team-tabs { display: flex; gap: 4px; margin: 0 -4px 14px; padding: 0 4px; overflow-x: auto; scrollbar-width: none; border-bottom: 1px solid var(--line); }
 [data-deel=team] .team-tabs a { flex: none; display: inline-flex; align-items: center; gap: 6px; min-height: 44px; padding: 0 12px; color: var(--muted); text-decoration: none; border-bottom: 2px solid transparent; }
 [data-deel=team] .team-tabs a[aria-current] { color: var(--accent); border-color: var(--accent); font-weight: 600; }
-[data-deel=team] .team-tabs b { min-width: 20px; padding: 1px 6px; border-radius: 999px; background: var(--accent); color: var(--panel); font-size: 12px; text-align: center; }
+[data-deel=team] .team-tabs b { min-width: 20px; padding: 1px 6px; border-radius: 999px; background: var(--accent); color: var(--vol-panel); font-size: 12px; text-align: center; }
 [data-deel=team] .chips { margin: 0 0 12px; }
 [data-deel=team] .chips a, [data-deel=team] .chips button { display: inline-flex; align-items: center; min-height: 36px; border: 1px solid var(--line); border-radius: 999px; padding: 0 14px; color: var(--text); background: var(--panel); font-size: 14px; text-decoration: none; }
 [data-deel=team] .chips .active { background: var(--accent-soft); color: var(--accent); border-color: transparent; font-weight: 600; }

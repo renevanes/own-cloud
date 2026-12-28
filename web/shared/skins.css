@@ -3,7 +3,8 @@
  *
  * Een skin is vooral een blok waarden: hoe een vlak, een knop, een veld en de balken eruitzien. Bovenaan staat waar die waarden gebruikt worden.
  * Het voorbeeld bij Thema en skins krijgt hetzelfde blok, dus dat klopt vanzelf. Kleuren komen altijd uit het thema: `--vol-…` zijn die van het
- * thema zelf, ook waar een skin `--panel` of `--bg` doorzichtig maakt. Een skin erbij: een blok hier en een regel in stijl.js, features/thema.js
+ * thema zelf, ook waar een skin `--panel` of `--bg` doorzichtig maakt. Tekst in de kleur van een vlak (licht op donker) is daarom altijd
+ * `var(--vol-bg)` of `var(--vol-panel)`; anders is hij bij Glas onzichtbaar (test/thema.test.ts). Een skin erbij: een blok hier en een regel in stijl.js, features/thema.js
  * en src/thema.ts. test/browser/skins.spec.ts meet of alles leesbaar blijft en binnen zijn kader past.
  */
 :root { --vol-panel: var(--panel); --vol-bg: var(--bg); --vol-sunk: var(--sunk); --vol-line: var(--line); --kop: var(--accent); --kop-inkt: var(--accent-ink); --kop-zacht: var(--accent-soft); --inkt: var(--text); }
@@ -23,8 +24,7 @@
 [data-skin] .seg label:has(input:checked) { border-color: var(--accent); }
 [data-skin] .dlg { border: var(--kaart-rand); box-shadow: var(--venster-schaduw); background: var(--vol-panel); }
 /* Een venster en alles wat over iets anders heen ligt is nooit doorzichtig. */
-[data-skin] :is(dialog, #aiPaneel, .side.open, .aanvullen, .veegt, .foto-balk) { --panel: var(--vol-panel); --bg: var(--vol-bg); --sunk: var(--vol-sunk); }
-[data-skin] :is(button.primary.danger, .veeg-achter.weg.ver, .tegel.klaar) { color: var(--vol-panel); }
+[data-skin] :is(dialog, #aiPaneel, #trekVerversen, .side.open, .aanvullen, .veegt, .foto-balk, .bewaak-plot .tip, .bord-pijlen, .kaart-melding, .chat-nieuwste, .chat.voorgast, .boek-kies, .pb-balk) { --panel: var(--vol-panel); --bg: var(--vol-bg); --sunk: var(--vol-sunk); }
 [data-skin] .switch input::after { background: var(--vol-panel); }
 /* De winkel bij Meer: op de computer is elke app een kaart, op de telefoon de hele lijst. */
 @media (min-width: 901px) { [data-skin] .winkel li { background-color: var(--kaart); border: var(--kaart-rand); box-shadow: var(--kaart-schaduw); } }
@@ -69,7 +69,7 @@
 }
 [data-skin=glas] :is(.bovenbalk, .topbar) { --muted: color-mix(in srgb, var(--inkt) 88%, transparent); }
 [data-skin=glas] #aiZweef { background: var(--vol-panel); }
-[data-skin=glas] :is(.search, #photoGrid h3, .contact-rijen.met-letter h3, .settings-nav, .reader .actions, .tm-actions, .blad th) { background: none; backdrop-filter: blur(18px); -webkit-backdrop-filter: blur(18px); }
+[data-skin=glas] :is(.search, #photoGrid h3, .contact-rijen.met-letter h3, .settings-nav, .reader .actions, .tm-actions, .pa-form > .pa-knoppen, .ww-plakt, .blad th) { background: none; backdrop-filter: blur(18px); -webkit-backdrop-filter: blur(18px); }
 @media (max-width: 900px) { [data-skin=glas] .tab { border-radius: 22px; } [data-skin=glas] .tab:not([hidden]) { border: 1px solid color-mix(in srgb, var(--vol-panel) 60%, transparent); } }
 
 /* Reliëf: alles van hetzelfde materiaal, knoppen liggen erbovenop en velden erin. */

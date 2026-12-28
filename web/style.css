@@ -20,7 +20,7 @@ button:disabled { opacity: .5; cursor: default; transform: none; }
 .icoonknop { width: 40px; padding: 0; flex: none; }
 .danger { color: var(--danger); }
 .ghost.danger:hover { background: var(--danger-soft); }
-button.primary.danger { background: var(--danger); color: var(--panel); }
+button.primary.danger { background: var(--danger); color: var(--vol-panel); }
 .block { width: 100%; }
 .muted { color: var(--muted); }
 .error { color: var(--danger); min-height: 1em; }
@@ -432,8 +432,8 @@ div.files-empty { display: grid; justify-items: center; gap: 12px; padding: 40px
 .veegbaar li.veeg-achter { position: absolute; left: 0; right: 0; z-index: 0; display: flex; align-items: center; gap: 10px; margin: 0; padding: 0 20px; border: 0; border-radius: 0; font-size: 14px; font-weight: 600; background: var(--sunk); color: var(--muted); }
 .veegbaar li.veeg-achter.links { flex-direction: row-reverse; }
 .veegbaar li.veeg-achter.goed.ver { background: var(--accent); color: var(--accent-ink); }
-.veegbaar li.veeg-achter.weg.ver { background: var(--danger); color: var(--panel); }
-#melding { position: fixed; z-index: 7; left: 50%; bottom: 24px; transform: translateX(-50%); display: flex; align-items: center; gap: 12px; width: max-content; max-width: min(480px, 100vw - 28px); min-height: 48px; padding: 4px 8px 4px 18px; border-radius: var(--hoek-vak, 14px); background: var(--text); color: var(--bg); box-shadow: var(--shadow-l); font-size: 14px; }
+.veegbaar li.veeg-achter.weg.ver { background: var(--danger); color: var(--vol-panel); }
+#melding { position: fixed; z-index: 7; left: 50%; bottom: 24px; transform: translateX(-50%); display: flex; align-items: center; gap: 12px; width: max-content; max-width: min(480px, 100vw - 28px); min-height: 48px; padding: 4px 8px 4px 18px; border-radius: var(--hoek-vak, 14px); background: var(--text); color: var(--vol-bg); box-shadow: var(--shadow-l); font-size: 14px; }
 #melding button { flex: none; padding: 8px 10px; color: inherit; font-weight: 600; text-decoration: underline; text-underline-offset: 3px; }
 @media (max-width: 900px) {
   #melding { left: 14px; right: 14px; bottom: calc(76px + env(safe-area-inset-bottom)); transform: none; width: auto; max-width: none; }
