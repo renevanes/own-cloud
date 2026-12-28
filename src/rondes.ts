@@ -14,6 +14,7 @@ import { drainScans } from "./bestanden/scannen.js";
 import { purgeTrash } from "./bestanden/store.js";
 import { purgeVersies } from "./bestanden/versies.js";
 import { bijhoudenRonde } from "./bijhouden/index.js";
+import { verloopRonde } from "./compliance/stand.js";
 import { ruimGebeurtenissen, werkRonde } from "./centraallog/werk.js";
 import { drainBoekhouden } from "./boekhouden/index.js";
 import { volgRonde } from "./calendar/volgen.js";
@@ -54,6 +55,7 @@ import { drainMedia } from "./photos/tools.js";
 import { seintjesRonde } from "./platform/seintjes.js";
 import { installSeintjes } from "./platform/veranderd.js";
 import { openLijstjes } from "./taken/herhaal.js";
+import { stijlRonde } from "./stijlen/index.js";
 import { drainReminders, purgeTaken } from "./taken/store.js";
 import { zetKlaar } from "./wegwijzer/index.js";
 import { verbondenRonde } from "./verbonden/ronde.js";
@@ -91,11 +93,12 @@ export function vasteRondes(app: FastifyInstance) {
   elke(app, 5 * MIN, "boekhouden", () => drainBoekhouden());
   elke(app, 5 * MIN, "centraal logboek", () => werkRonde());
   elke(app, UUR, "aanmeldingen", () => houdAangemeld());
+  elke(app, UUR, "stijlen", () => stijlRonde());
   elke(app, UUR, "prullenbak", () => purgeTrash());
   elke(app, UUR, "oude roosters", () => roosterRonde());
   elke(app, UUR, "oude versies", () => purgeVersies());
   elke(app, UUR, "deellinks", () => purgeLinks());
-  elke(app, UUR, "oude gebeurtenissen", () => ruimGebeurtenissen());
+  elke(app, UUR, "oude gebeurtenissen", () => ruimGebeurtenissen()); elke(app, UUR, "compliance", () => verloopRonde());
   elke(app, UUR, "taken opruimen", () => purgeTaken());
   elke(app, UUR, "kluis opruimen", () => purgeKluis());
   elke(app, UUR, "chat opruimen", () => ruimChat());
@@ -114,7 +117,7 @@ export function vasteRondes(app: FastifyInstance) {
   elke(app, UUR, "abonnementen", () => abonnementRonde());
   elke(app, UUR, "kinderen", () => kindRonde());
 
-  // De lijst met schermen en instellingen maken kost even: niet pas bij de eerste zoekvraag.
-  const wijzer = setTimeout(() => { void zetKlaar().catch((e) => console.error("wegwijzer:", (e as Error).message)); }, 20 * SEC);
+  // De lijst met schermen en instellingen maken kost even, en in de winkel met stijlen kijken ook: niet pas bij de eerste zoekvraag of op de plank.
+  const wijzer = setTimeout(() => { void stijlRonde().catch((e) => console.error("stijlen:", (e as Error).message)); void zetKlaar().catch((e) => console.error("wegwijzer:", (e as Error).message)); }, 20 * SEC);
   wijzer.unref(); app.addHook("onClose", async () => { clearTimeout(wijzer); });
 }

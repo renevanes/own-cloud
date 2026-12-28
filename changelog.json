@@ -1,5 +1,26 @@
 [
   {
+    "version": "1.292",
+    "date": "2026-12-28",
+    "changes": [
+      "Vandaag haalt bij het openen alles nog maar één keer op, in plaats van een paar tellen later nog eens. En een scherm dat even uit de bewaarde gegevens kwam omdat je cloud haperde, werkt zichzelf daarna altijd bij.",
+      "Je kunt nu een heel postvak in één keer naar een andere omgeving verplaatsen, bijvoorbeeld van privé naar zakelijk. Alle mail staat er meteen, en nieuwe mail komt er ook.",
+      "Een hele agenda, takenlijst, map, adresboek of album gaat op dezelfde manier, en met één tik zet je alles weer terug.",
+      "Het kan bij Omgevingen, bij Postvakken en vanuit een mail. Gesprekken die je zelf ergens anders zette, gaan alleen mee als je dat aanvinkt."
+    ]
+  },
+  {
+    "version": "1.291",
+    "date": "2026-12-28",
+    "changes": [
+      "Aanbieder worden: bij Wat je nodig hebt staat nu Servers voor klanten. De app leidt je in drie stappen naar een sleutel van Hetzner, zodat een klant minder kost dan hij opbrengt. Bewaren bestelt niets.",
+      "Klaar voor klanten waarschuwt als een pakket je meer kost dan het opbrengt.",
+      "Klanten kunnen een adres krijgen onder een stukje van een domein dat je al hebt. De app laat zien welke regels je daarvoor toevoegt; je website en mail blijven zoals ze zijn.",
+      "Veiliger: een andere cloud onder hetzelfde domein kan niets doen met jouw aanmelding.",
+      "De knop Probleem kopiëren staat in Beheer nu naast de juiste zin."
+    ]
+  },
+  {
     "version": "1.290",
     "date": "2026-12-28",
     "changes": [

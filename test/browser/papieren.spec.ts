@@ -1,5 +1,7 @@
 import { test, expect, type Page } from "@playwright/test";
 
+// Met een service worker ervoor ziet page.route de vragen van de pagina niet, en die komt er pas na een paar tellen: dan ging het soms mis.
+test.use({ serviceWorkers: "block" });
 const fouten: string[] = [], DAG = 864e5;
 const dag = (n: number) => new Date(Date.now() + n * DAG).toISOString().slice(0, 10), nl = (d: string) => d.split("-").reverse().join("-");
 const polis = (nr: string, eind: string, datum = dag(-20)) => `Zonneveld Verzekeringen N.V.\nKvK 12345678\nDatum: ${nl(datum)}\nPolisblad woonverzekering\nPolisnummer: ${nr}\nIngangsdatum: ${nl(dag(-320))}\nEinddatum: ${nl(eind)}\nDe verzekering wordt daarna stilzwijgend verlengd met 12 maanden. Opzeggen kan met een opzegtermijn van één maand.\nPremie: € 18,45 per maand\n`;

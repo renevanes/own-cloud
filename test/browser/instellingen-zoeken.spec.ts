@@ -20,6 +20,8 @@ for (const [naam, maat] of [["telefoon", { width: 390, height: 780 }], ["compute
   await expect(page).toHaveURL(/#instellingen\/meldingen$/); await expect(plek).toHaveCount(0, { timeout: 5000 });
   await page.goBack(); await expect(page.locator("#zoekQ")).toHaveValue("stille uren");
   await zoek(page, "taal"); await instelling(page, "Taal").click(); await expect(plek).toContainText("Taal"); await expect(plek).toBeInViewport();
+  // Een onderwerp van Compliance staat op de server en niet in de code van het scherm.
+  await zoek(page, "register van verwerkingen"); await instelling(page, "Register van verwerkingen").click(); await expect(page.locator(".aangewezen[data-onderwerp=privacy]")).toBeInViewport();
   expect(errors).toEqual([]);
 });
 

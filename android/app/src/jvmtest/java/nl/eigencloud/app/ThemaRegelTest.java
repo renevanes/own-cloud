@@ -27,6 +27,8 @@ public final class ThemaRegelTest {
             check(ThemaRegel.donker(leeg, true) && !ThemaRegel.donker(leeg, false), "donker bij " + leeg);
         }
         check(ThemaRegel.achtergrond(null, false) == null && ThemaRegel.achtergrond("{}", true) == null, "achtergrond");
+        String stijl = "{\"stand\":\"auto\",\"licht\":{\"--bg\":\"#fafafa\",\"--rand\":\"#17352c\"},\"donker\":{\"--bg\":\"#101010\",\"--rand\":\"red\"}}";
+        check(ThemaRegel.boven(stijl, false) == 0xff17352c && ThemaRegel.boven(stijl, true) == null && ThemaRegel.boven(null, false) == null, "de statusbalk bij een stijl met een donkere bovenbalk");
     }
 
     private static void deTelefoonBepaaltLichtOfDonker() {

@@ -61,15 +61,16 @@ export async function api(path, opts = {}) {
     throw new Error("De kluis is op slot");
   }
   // Hier gaat bijna elke weigering over een aanbieder of een server: de knop om het door te geven staat er dan meteen bij (probleem.js).
-  const mis = (message) => misluktVerzoek(opts.method ?? "GET", path, { message, status: r.status, stappen: stappen?.map((x) => `${x.ok ? "Gelukt" : x.ok === false ? "Mislukt" : "Onbekend"}: ${x.label}${x.detail ? `, ${x.detail}` : ""}`) }, true);
+  const mis = (message, naast) => misluktVerzoek(opts.method ?? "GET", path, { message, naast, status: r.status, stappen: stappen?.map((x) => `${x.ok ? "Gelukt" : x.ok === false ? "Mislukt" : "Onbekend"}: ${x.label}${x.detail ? `, ${x.detail}` : ""}`) }, true);
   const stappen = [j?.steps, j?.checks].find(Array.isArray);
   if (!r.ok) {
-    const e = Object.assign(new Error(j?.error ?? r.statusText), { data: j });
+    const e = Object.assign(new Error(j?.error ?? r.statusText), { data: j, status: r.status });
     mis(e.message); throw e;
   }
-  // Een test bij een aanbieder geeft gewoon antwoord, met per stap of het lukte. De knop komt dan onder die lijst.
+  // Een test bij een aanbieder geeft gewoon antwoord, met per stap of het lukte. De knop komt dan onder die lijst. Zoeken op de
+  // uitleg: de naam van een stap ("Hetzner") staat vaak ook ergens anders op het scherm.
   const eerste = opts.method && stappen?.find((x) => x.ok === false);
-  if (eerste) mis(eerste.label);
+  if (eerste) mis(eerste.label, eerste.detail);
   return j;
 }
 

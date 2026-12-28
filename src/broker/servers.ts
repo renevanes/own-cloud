@@ -213,7 +213,7 @@ async function relay(ctx: Ctx, reply: Reply, fn: () => Promise<{ status: number;
   } catch (e) {
     const grens = grensVan(e);
     if (grens) ctx.track(meldGrens(ctx, grens));
-    if (e instanceof ApiError && e.status >= 400 && e.status < 500) return reply.code(e.status).send(e.body ?? { error: { message: e.message } });
+    if (e instanceof ApiError && e.status >= 400 && (e.status < 500 || grens?.op)) return reply.code(e.status).send(e.body ?? { error: { message: e.message } });
     return fail(reply, p, 502, `${providerName(p)} niet bereikbaar: ${(e as Error).message}`);
   }
 }

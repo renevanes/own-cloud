@@ -16,6 +16,7 @@ on:
       - "test/*.test.ts"
       - "test/browser/**"
       - "test/toestel/**"
+      - "stijlen/**"
       - "site/**"
       - "taal/*/site/**"
       - scripts/site.ts

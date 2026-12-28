@@ -77,23 +77,24 @@ export const rolBadge = (soort) => `<button type="button" class="ct-badge ct-r-$
 export const rolBeeld = (soort) => `<svg class="ct-los" viewBox="${soort === "getuige" ? "-34 -34 68 68" : "-56 -56 112 112"}" aria-hidden="true">${VORM[soort]}</svg>`;
 
 /** Vaste kleuren, net als het filmpje: het toneel is in licht en donker hetzelfde. */
+/** De kleuren gaan mee met een stijl die zijn eigen vlak heeft (`--tek…`, web/shared/stijl.js); anders het groen van de film. */
 export const TEKENING_CSS = `
 .ct { display: block; width: 100%; max-width: 440px; margin: 0 auto; }
-.ct-toneel { background: #0a4a37; border-radius: var(--radius-l); overflow: hidden; }
+.ct-toneel { background: var(--tek, #0a4a37); border-radius: var(--radius-l); overflow: hidden; }
 .ct text { font-family: var(--font); fill: #f4fbf8; text-anchor: middle; }
-.ct .ct-naam { font-size: 14.5px; font-weight: 600; } .ct .ct-waar { font-size: 13px; fill: #b9dccf; } .ct .ct-links { text-anchor: start; }
-.ct .ct-stad { font-size: 14px; font-weight: 600; fill: #07301f; text-anchor: start; } .ct .ct-rol { font-size: 12.5px; fill: #3c5d51; text-anchor: start; } .ct .ct-plus { font-size: 16px; font-weight: 600; }
-.ct-wit, .ct-label { fill: #f4fbf8; } .ct-in { fill: #0f5a44; } .ct-vol { fill: #7fd6b5; } .ct-lamp, .ct-geel { fill: #ffd45e; } .ct-rood { fill: #ff7a66; } .ct-donker { fill: #2a2100; } .ct-rand { fill: #07301f; } .ct-regel { fill: #d5e9e1; }
-.ct-kluis { fill: #8fc9b3; } .ct-poot { fill: #5f9c86; } .ct-achter { fill: #0a4a37; } .ct-raak { fill: transparent; }
-.ct-wiel { stroke: #0f5a44; stroke-width: 3; } .ct-streep { stroke: #7fd6b5; stroke-width: 4; stroke-linecap: round; } .ct-kruis { stroke: #3d0d05; stroke-width: 4; stroke-linecap: round; } .ct-dak { fill: none; stroke: #8fc9b3; stroke-width: 9; stroke-linecap: round; stroke-linejoin: round; }
-.ct-leeg { fill: #0a4a37; stroke: #7fb8a3; stroke-width: 2.5; stroke-dasharray: 7 7; } .ct-knop { fill: #115c46; stroke: #7fb8a3; stroke-width: 1.5; } .ct-knop.ct-mis { stroke: #ff7a66; stroke-width: 3; }
-.ct-lijn { fill: none; stroke: #5fae93; stroke-width: 2.5; stroke-dasharray: 2 8; stroke-linecap: round; } .ct-nu, .ct-spoor { stroke: #ffd45e; } .ct-uit { opacity: .3; } .ct-weg { display: none; } .ct-draad { stroke: #f4fbf8; stroke-width: 1.5; }
-.ct-badge { flex: none; min-height: 28px; padding: 3px 11px; border: 0; border-radius: 999px; font-size: 12.5px; font-weight: 600; white-space: nowrap; cursor: pointer; } .ct-los { width: 64px; height: 64px; padding: 8px; border-radius: 14px; background: #0a4a37; }
+.ct .ct-naam { font-size: 14.5px; font-weight: 600; } .ct .ct-waar { font-size: 13px; fill: var(--tek-zacht, #b9dccf); } .ct .ct-links { text-anchor: start; }
+.ct .ct-stad { font-size: 14px; font-weight: 600; fill: var(--tek-diep, #07301f); text-anchor: start; } .ct .ct-rol { font-size: 12.5px; fill: #3c5d51; text-anchor: start; } .ct .ct-plus { font-size: 16px; font-weight: 600; }
+.ct-wit, .ct-label { fill: #f4fbf8; } .ct-in { fill: var(--tek-in, #0f5a44); } .ct-vol { fill: var(--tek-licht, #7fd6b5); } .ct-lamp, .ct-geel { fill: #ffd45e; } .ct-rood { fill: #ff7a66; } .ct-donker { fill: #2a2100; } .ct-rand { fill: var(--tek-diep, #07301f); } .ct-regel { fill: #d5e9e1; }
+.ct-kluis { fill: var(--tek-licht, #8fc9b3); } .ct-poot { fill: var(--tek-lijn, #5f9c86); } .ct-achter { fill: var(--tek, #0a4a37); } .ct-raak { fill: transparent; }
+.ct-wiel { stroke: var(--tek-in, #0f5a44); stroke-width: 3; } .ct-streep { stroke: var(--tek-licht, #7fd6b5); stroke-width: 4; stroke-linecap: round; } .ct-kruis { stroke: #3d0d05; stroke-width: 4; stroke-linecap: round; } .ct-dak { fill: none; stroke: var(--tek-licht, #8fc9b3); stroke-width: 9; stroke-linecap: round; stroke-linejoin: round; }
+.ct-leeg { fill: var(--tek, #0a4a37); stroke: var(--tek-lijn, #7fb8a3); stroke-width: 2.5; stroke-dasharray: 7 7; } .ct-knop { fill: var(--tek-in, #115c46); stroke: var(--tek-lijn, #7fb8a3); stroke-width: 1.5; } .ct-knop.ct-mis { stroke: #ff7a66; stroke-width: 3; }
+.ct-lijn { fill: none; stroke: var(--tek-lijn, #5fae93); stroke-width: 2.5; stroke-dasharray: 2 8; stroke-linecap: round; } .ct-nu, .ct-spoor { stroke: #ffd45e; } .ct-uit { opacity: .3; } .ct-weg { display: none; } .ct-draad { stroke: #f4fbf8; stroke-width: 1.5; }
+.ct-badge { flex: none; min-height: 28px; padding: 3px 11px; border: 0; border-radius: 999px; font-size: 12.5px; font-weight: 600; white-space: nowrap; cursor: pointer; } .ct-los { width: 64px; height: 64px; padding: 8px; border-radius: 14px; background: var(--tek, #0a4a37); }
 ${Object.entries(KLEUR).map(([r, [vlak, inkt]]) => `.ct-badge.ct-r-${r} { background: ${vlak}; color: ${inkt}; } rect.ct-r-${r} { fill: ${vlak}; } .ct text.ct-r-${r} { fill: ${inkt}; }`).join("\n")}
-.ct-pil { cursor: pointer; } .ct-pil text { font-size: 12px; font-weight: 600; } .ct-pil:focus { outline: none; } .ct-pil:focus-visible > rect + rect { stroke: #07301f; stroke-width: 2.5; } .ct-pil-uit { opacity: .75; }
-.ck { position: relative; height: calc(100dvh / var(--zoom, 1) - 316px); min-height: 400px; max-height: 720px; margin-bottom: 10px; border-radius: var(--radius-l); background: #0a4a37; }
-.ck .ck-laag { position: absolute; inset: 0; width: 100%; height: 100%; max-width: none; pointer-events: none; } .ck-laag :is(.ct-ding, .ct-pil) { pointer-events: auto; } .ck-stip { stroke: #0a4a37; stroke-width: 2; }
-.ck .kaart-bron, [data-sec="zekerheid"] .ck .kaart-bron a { color: #f4fbf8; } .ck .kaart-zoom { right: 8px; bottom: 8px; gap: 6px; } .ck .kaart-zoom button { width: 40px; height: 40px; min-height: 0; padding: 0; display: grid; place-items: center; background: #f4fbf8; color: #0a4a37; } .ck .kaart-zoom [hidden] { display: none; }
+.ct-pil { cursor: pointer; } .ct-pil text { font-size: 12px; font-weight: 600; } .ct-pil:focus { outline: none; } .ct-pil:focus-visible > rect + rect { stroke: var(--tek-diep, #07301f); stroke-width: 2.5; } .ct-pil-uit { opacity: .75; }
+.ck { position: relative; height: calc(100dvh / var(--zoom, 1) - 316px); min-height: 400px; max-height: 720px; margin-bottom: 10px; border-radius: var(--radius-l); background: var(--tek, #0a4a37); }
+.ck .ck-laag { position: absolute; inset: 0; width: 100%; height: 100%; max-width: none; pointer-events: none; } .ck-laag :is(.ct-ding, .ct-pil) { pointer-events: auto; } .ck-stip { stroke: var(--tek, #0a4a37); stroke-width: 2; }
+.ck .kaart-bron, [data-sec="zekerheid"] .ck .kaart-bron a { color: #f4fbf8; } .ck .kaart-zoom { right: 8px; bottom: 8px; gap: 6px; } .ck .kaart-zoom button { width: 40px; height: 40px; min-height: 0; padding: 0; display: grid; place-items: center; background: #f4fbf8; color: var(--tek, #0a4a37); } .ck .kaart-zoom [hidden] { display: none; }
 .ck-om { flex: 1; min-height: 0; display: flex; } .ck-om .ck { flex: 1; } .kaart-dlg .ck { height: auto; max-height: none; margin: 0; border-radius: 0; }
 @media (max-width: 900px) { [data-sec="zekerheid"] .ck { margin-inline: -8px; } }
 .ct-ding { cursor: pointer; } .ct-ding:focus { outline: none; } .ct-ding:focus-visible > :is(.ct-raak, .ct-knop, .ct-label) { stroke: #ffd45e; stroke-width: 3; }

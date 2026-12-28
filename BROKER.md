@@ -460,6 +460,9 @@ Zo gaat de Dienst ermee om:
   gaat de bestelling later vanzelf verder. Antwoordt een aanbieder drie keer niet, dan krijgt hij een minuut rust.
 - **Een volle grens** (`src/broker/grenzen.ts`): een betaalde bestelling mislukt niet, maar wacht. De klant leest dat we ruimte maken, en jij krijgt één mail per
   dag met wat je moet aanvragen.
+- **Even geen servers over** (`src/cluster/voorraad.ts`): volgens status.hetzner.com had Hetzner dat in 2026 maandenlang bij sommige klanten. De app begint dan op een andere plek uit
+  het pakket. Is er nergens een over, dan leest de klant dat wachten genoeg is en probeert de app het om de paar minuten opnieuw. Jij krijgt één mail per dag.
+  Een pakket met één server (Klein) heeft maar één plek; kies in het beheer bij *Aanbod* een andere als het lang duurt.
 - **DNS**: een cloud stuurt alleen wat verandert (`src/cluster/dnsgezet.ts`), en de Dienst stuurt niet door wat er al zo staat (`dnsdoor.ts`,
   `dnsgezien.ts`). Eén cloud kan hooguit 100 keer per dag lezen en 100 keer schrijven, zodat hij de vragen van de rest niet opmaakt.
 - **De bewaker** vraagt de servers en projecten van alle klanten in één lijst op, niet per klant.
@@ -505,11 +508,12 @@ mail via Scaleway**).
 | DNS | Koppelt de DNS-aanbieder (ook Openprovider DNS), zet de records; staat het domein bij Openprovider, dan zet hij de nameservers en (bij deSEC) DNSSEC (`PUT /domains/{id}` met `name_servers`, `is_dnssec_enabled`, `dnssec_keys`) | Anders: nameservers (en DS) bij je registrar invullen; de app laat ze zien, met de naam van je huidige DNS-aanbieder, en kijkt elke halve minuut opnieuw |
 | Server en back-ups | Alles (zie hierboven) | Kiezen waar |
 | Scaleway | Met één persoonlijke sleutel: organisatie opzoeken, IAM-applicatie `eigen-cloud-dienst`, een policy met twee regels voor de hele organisatie (`ProjectManager`, `IAMManager`; en `InstancesFullAccess`, `ObjectStorageFullAccess`, `TransactionalEmailFullAccess`), een sleutel voor die applicatie, en (aangevinkt, standaard aan) je persoonlijke sleutel weggooien. Opnieuw proberen maakt niets dubbel; rechten die zijn veranderd zet hij terug | Account maken (naam, betaalmethode) en één API-sleutel voor jezelf |
+| Servers voor klanten | Controleert de Hetzner-sleutel en kijkt of er in dat project al andere servers staan (dan raadt hij een apart project aan). Daarna staan de standaardpakketten bij Hetzner. Bewaren bestelt niets | Een account bij Hetzner, een apart project voor klanten, en één sleutel met lezen en schrijven |
 | Mollie | Sleutel controleren, profiel en status (`GET /v2/profiles/me`), welke betaalmethoden aan staan voor de eerste betaling en de incasso (`GET /v2/methods?sequenceType=first|recurring`), en zegt wat er nog moet (bijv. "iDEAL staat nog niet aan") met een link naar het dashboard. Test of live staat er groot bij; live gaat in met *Wijzigingen toepassen* | Account maken en de ID-controle bij Mollie; methoden aanzetten in het dashboard. Hoe ver de aanmelding is (`/v2/onboarding/me`) kan alleen met OAuth; dat leest de app niet |
 | Mail van je Dienst | *Via Scaleway*: het adres van je Dienst (`dienst.jouwbedrijf.nl`) als maildomein bij Transactional Email in het project `eigen-cloud-dienst`, SPF, DKIM en DMARC via je DNS-koppeling (alleen namen onder dat adres; de mail van je eigen domein verandert niet), SMTP-instellingen (gebruiker = project-ID, wachtwoord = de sleutel van de Dienst, afzender `noreply@dienst.…`), en de controle bij Scaleway. Ook: via de mail van je eigen cloud, of een eigen SMTP-server | Niets (zonder DNS-koppeling: de drie records zelf zetten; de app laat ze zien) |
 | deSEC | Account maken (plaatje overtypen: `POST /api/v1/captcha/`, `POST /api/v1/auth/`), en na de bevestigingslink inloggen (`POST /api/v1/auth/login/`; dat token mag tokens maken) en een token dat zones mag maken en weghalen (`POST /api/v1/auth/tokens/` met `perm_create_domain`, `perm_delete_domain`); desgewenst een tweede token voor de adressendienst dat ook tokens mag beheren (`perm_manage_tokens`; die maakt per gratis adres een token met een beperkende policy). Geen policies op deze twee tokens: ze moeten alle zones van het account kunnen beheren | Op de link in de mail klikken |
 | Openprovider (optioneel) | Inloggen controleren en het IP-adres van de server op de lijst van je API-gebruiker zetten (`GET /contacts?username_pattern=`, `PUT /contacts/{id}` met `api_client_ip_list.allow`, "API access IP whitelist"; de rest van de contactpersoon gaat ongewijzigd mee, `rcp_client_ip_list` voor het controlepaneel blijft zoals hij is). Is die lijst leeg (alles mag), dan blijft hij leeg. Daarna controleert de server van je Dienst zelf (`GET /v1/status/check/openprovider`) | Reseller-account met tegoed; API-toegang aanzetten. Lukt het niet via de API: het IP-adres staat er met een kopieerknop en een link |
-| Gratis-adressendienst (optioneel, beheerders) | Zone bij deSEC aanmaken (met het adressen-token), domein kopen of de nameservers en DNSSEC goedzetten bij Openprovider | Aanzetten bij Adressendienst |
+| Gratis-adressendienst (optioneel, beheerders) | Zone bij deSEC aanmaken (met het adressen-token), domein kopen of de nameservers en DNSSEC goedzetten bij Openprovider. Is het een stukje van een domein dat je al hebt (`eigen.jouwbedrijf.nl`, de standaard), dan laat hij de NS- en DS-regels zien met kopieerknoppen (`src/console/deeldomein.ts`) | Aanzetten bij Adressendienst; bij een stukje van je domein: die regels bij je DNS-aanbieder zetten |
 | Voorwaarden en privacy | Alleen status, dezelfde als `GET /api/aanbieder/juridisch`: ✓ als `termsUrl` en `privacyUrl` er allebei zijn | Maken in *Voorwaarden en privacy* (**Regelen** → `#aanbieder/voorwaarden`) |
 | Op de lijst | Alleen status, dezelfde als `GET /api/aanbieder/lijst`: ✓ als je Dienst in de openbare lijst staat (met de sleutel van je Dienst); ! als je voorstel op GitHub nog open is | Aanmelden bij *Op de lijst* (**Regelen** → `#aanbieder/lijst`) |
 
@@ -522,7 +526,7 @@ applicatie, verwijderd}`), `POST /api/aanbieder/mollie {key?}` (→ `{ok, mode, 
 todo: [{tekst, link}], test, links, onboarding, pending}`), `POST /api/aanbieder/desec/register {captchaId, solution,
 email?}` (het plaatje: `POST /api/desec/captcha`), `POST /api/aanbieder/desec/finish {adressen?}` (→ `{ok, pending,
 email, tokens}`), `POST /api/aanbieder/domein {voor?: "dienst"|"adressen", zone?}` (→ `{zone, voor, geregistreerd,
-nameservers, bij, doel, goed, ds, dnssec, openprovider: {gekoppeld, domeinId, vrij, premium, prijs, fout}, kanDelegeren,
+nameservers, bij, doel, goed, ds, dnssec, deel?: {van, naam, bestaat, bij, regels}, openprovider: {gekoppeld, domeinId, vrij, premium, prijs, fout}, kanDelegeren,
 uitleg}`), `POST /api/aanbieder/domein/delegeren {voor?, zone?}`, `POST /api/aanbieder/domein/kopen {voor?, zone, prijs,
 akkoord: true, houder?}`, `GET|POST /api/aanbieder/mail {manier: "scaleway"|"cloud"|"smtp", smtpUrl?, mailFrom?}` en
 `GET|POST /api/aanbieder/openprovider {gebruiker?, wachtwoord?}`. De toestand staat in de kluis onder
@@ -638,7 +642,8 @@ de console zegt dat (`wijzigingen: "opnieuw"`). Het adres, `BROKER_SECRET` en de
 Staat er geen `<datamap>/bundles.json`, dan gelden voorbeeldbundels. De verkoopprijzen koos Rene op 24-12-2026;
 wie zelf een Dienst draait, past ze aan in het beheer of in dit bestand.
 Heeft de Dienst een `HETZNER_TOKEN`, dan staan de servers bij Hetzner en is er ook een instappakket met één server.
-Zonder dat token staat alles bij Scaleway, en dan leveren Compleet en Ruim verlies op. Geschatte kosten per klant per maand,
+Zonder dat token staat alles bij Scaleway, en dan leveren Compleet en Ruim verlies op. Bij *Klaar voor klanten* staat dan een waarschuwing per
+pakket dat meer kost dan het opbrengt (`metVerlies` in `src/broker/gereed.ts`); die houdt bestellen niet tegen. Geschatte kosten per klant per maand,
 excl. btw, met de prijzen van 1 januari 2027 (bronnen en rekenwijze bij `DEFAULT_COSTS` in `src/broker/config.ts`):
 
 | Pakket | Servers | Verkoopprijs nu (excl. btw) | Kosten met Hetzner | Kosten met alleen Scaleway |
@@ -752,7 +757,7 @@ Wie zijn cloud laat regelen, ziet niets van sleutels, servers of DNS (`web-conso
    domeinnaam over, en die moet de klant zelf instellen. Bij *Klaar voor klanten* staat dan een waarschuwing.
 3. **Je pakket**, met wat hij op de wachtlijst koos al ingevuld, en betalen met iDEAL.
 4. **Je cloud.** Na het betalen bewaart hij zijn herstelsleutel, en daarna start de cloud zonder dat hij nog iets doet. Gaat de app onderweg dicht, dan
-   gaat hij verder waar hij was. Sluit hij hem tijdens het starten, dan komt er geen tweede server (`console.startPoging`).
+   gaat hij verder waar hij was. Heeft de aanbieder even geen servers over, dan wacht de app en probeert hij het opnieuw. Sluit hij hem tijdens het starten, dan komt er geen tweede server (`console.startPoging`).
 
 Wie zo'n cloud huurt, krijgt een eenvoudig overzicht (`web-console/huur.js`): openen, abonnement, hulp en inloggen op de computer. Servers en back-ups
 staan bij elkaar onder *Techniek*. Wijst een eigen domeinnaam nog niet naar de Dienst, dan staan daar de twee nameservers met uitleg.

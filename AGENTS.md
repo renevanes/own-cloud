@@ -96,7 +96,8 @@ Lijsten waar iedereen iets aan toevoegt, ontstaan uit de bestanden zelf. Werk er
   regel, naast iets wat erbij hoort en niet onderaan de lijst. Herschik geen regels van anderen.
 - **Kleuren, hoeken en letters** komen altijd uit de tokens (`web/shared/tokens.css`: `var(--accent)`, `var(--panel)`, `var(--radius)`, en voor een knop of kaart met een eigen maat
   `var(--hoek-knop, 10px)` of `var(--hoek-vak, 16px)`), nooit een vaste kleur: iedereen kiest zelf een thema. Tekst in de kleur van een vlak (licht op donker) is `var(--vol-bg)` of `var(--vol-panel)`: bij de skin Glas is `--bg` doorzichtig. Een thema erbij: een regel in `web/shared/stijl.js`, met zijn naam in `web/features/thema.js` en
-  `src/thema.ts`. Een skin (de vorm van vlakken, knoppen en balken) is een blok in `web/shared/skins.css`; geef een nieuwe soort kaart of knop daar een plek in de lijst bovenaan.
+  `src/thema.ts`. Een stijl (in de code `skin`: de vorm van vlakken, knoppen en balken) is een los pakket in `stijlen/`
+  zonder code, met een eigen versie, en komt zonder nieuwe versie van de cloud bij mensen (`stijlen/LEESMIJ.md`): een voorstel met alleen `stijlen/` krijgt geen `wijzigingen/`. Een paar zitten in de app zelf (`web/shared/skins.css`). Geef een nieuwe soort kaart of knop een plek in de lijst bovenaan `skins.css`, dan klopt hij in elke stijl. Veranderde Vandaag, Mail of Agenda zichtbaar, maak dan de plaatjes opnieuw (`node scripts/stijlbeelden.mjs`) en zet `versie` van die stijlen hoger.
   `test/thema.test.ts` en `test/browser/skins.spec.ts` meten of alles leesbaar blijft.
 - **Een voorbeeld in een invoerveld** begint met "Bijvoorbeeld " of in een smal veld "Bijv. ": het staat dan vanzelf schuin en lijkt niet op iets dat al is ingevuld
   (`test/voorbeeldtekst.test.ts`). `kaders.ts` meet of het in het veld past.
@@ -178,6 +179,8 @@ en `kern/OVERSTAPPEN.md`.
 - **Centraal logboek** (`src/centraallog`): `console.warn` en `console.error` komen er vanzelf in, van elke server. Iets wat de eigenaar moet kunnen lezen schrijf je met
   `noteer(niveau, "taak", zin)` (`vang.ts`), of met `service.event` als het om de servers gaat. Zet er nooit een onderwerp, naam of tekst van iemand in. Wacht iets, zeg dan waarop.
 - **Meer mensen in een cloud**: rollen, groepen, gasten, logboek en soort gebruik staan vast in FUNDAMENT.md. Gebruik die, maak geen eigen versie.
+- **Compliance** (`src/compliance`, COMPLIANCE.md): bewaart je onderdeel gegevens van mensen, geef het dan een regel in `VERWERKINGEN` (`registers.ts`), anders in `GEEN_VERWERKING`. Schrijf nergens dat
+  Eigen Cloud een certificaat heeft of aan een norm "voldoet", en zet open zwakke plekken nooit in deze openbare repository.
 - **Rollende updates.** Servers met verschillende versies draaien tegelijk: nieuwe instellingen moeten oude servers
   kunnen negeren, nieuwe tabellen volgen de migratieregels (RELEASE-1.17.md).
 - **Externe API's** (aanbieders, Mollie, deSEC, …): volg de officiële documentatie en test tegen een nagebootste API

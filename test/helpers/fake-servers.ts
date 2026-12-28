@@ -62,6 +62,8 @@ export function fakeServers(token = "dienst-token", extra: { bucket?: (naam: str
     return [201, k];
   };
 
+  /** Plekken bij Hetzner waar even geen server over is, en met welke code dat gaat (die staat niet in de documentatie, dus elke 4xx of 5xx kan). */
+  const op = new Map<string, number>();
   const handle = (c: FakeCall, url: URL): [number, unknown] => {
     if (c.auth !== `Bearer ${token}`) return [401, { error: { code: "unauthorized", message: "invalid token" } }];
     const p = url.pathname;
@@ -79,6 +81,7 @@ export function fakeServers(token = "dienst-token", extra: { bucket?: (naam: str
       return [200, { servers: list.slice((page - 1) * per, page * per), meta: { pagination: { page, per_page: per, next_page: page * per < list.length ? page + 1 : null, total_entries: list.length } } }];
     }
     if (p === "/hz/servers" && c.method === "POST") {
+      if (op.has(c.body.location)) return [op.get(c.body.location)!, { error: { code: "resource_unavailable", message: "the requested resource is currently unavailable" } }];
       const id = String(++n);
       const s = { id: Number(id), name: c.body.name, status: "initializing", labels: c.body.labels ?? {}, created: new Date().toISOString(), datacenter: { location: { name: c.body.location } },
         server_type: { name: c.body.server_type, prices: [{ location: c.body.location, price_monthly: { gross: "4.0000" } }] }, image: c.body.image, user_data: c.body.user_data, ssh_keys: c.body.ssh_keys,
@@ -194,5 +197,5 @@ export function fakeServers(token = "dienst-token", extra: { bucket?: (naam: str
     });
   });
   const listening = new Promise<number>((r) => server.listen(0, "127.0.0.1", () => r((server.address() as { port: number }).port)));
-  return { calls, hz, upc, schijven, diensten, templates, listening, close: () => new Promise<void>((r) => server.close(() => r())) };
+  return { calls, op, hz, upc, schijven, diensten, templates, listening, close: () => new Promise<void>((r) => server.close(() => r())) };
 }

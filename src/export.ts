@@ -133,9 +133,10 @@ export function exportPreview(user: number) {
 /**
  * Het wachtwoord voor een download die op slot gaat. De download zelf is een gewone link, want zo haalt ook de telefoon hem op; een wachtwoord hoort
  * niet in een adres (logboeken, geschiedenis). Daarom eerst een bon, die alleen voor jou geldt en na een kwartier verloopt. Alleen in het geheugen.
+ * Het dossier voor een auditor (src/compliance) gebruikt dezelfde bon.
  */
 const bonnen = new Map<string, { user: number; wachtwoord: string; tot: number }>(), KWARTIER = 15 * 60_000;
-function geldig(bon: string, user: number) {
+export function geldig(bon: string, user: number) {
   for (const [k, b] of bonnen) if (b.tot < Date.now()) bonnen.delete(k);
   const b = bonnen.get(bon); return b?.user === user ? b.wachtwoord : null;
 }

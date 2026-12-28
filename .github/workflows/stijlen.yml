@@ -1,0 +1,49 @@
+# De stijlen (stijlen/): bij een voorstel nakijken, en na het samenvoegen los uitgeven, elk met een eigen versie. Een push die alleen stijlen wijzigt
+# maakt geen nieuwe versie van de cloud (ci.yml slaat hem over); clouds halen een nieuwe of betere stijl zelf op (src/stijlen/winkel.ts).
+name: Stijlen
+on:
+  workflow_dispatch: {}
+  pull_request:
+    paths: ["stijlen/**", "scripts/stijlen*", "src/stijlen/pakket.ts", .github/workflows/stijlen.yml]
+  push:
+    branches: [main]
+    paths: ["stijlen/**", "scripts/stijlen*", "src/stijlen/pakket.ts", .github/workflows/stijlen.yml]
+permissions:
+  contents: read
+concurrency:
+  group: stijlen-${{ github.event.pull_request.number || 'main' }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+jobs:
+  nakijken:
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with: { fetch-depth: 0, persist-credentials: false }
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
+        with: { node-version: 26, cache: npm }
+      - name: Heeft elke gewijzigde stijl een hogere versie?
+        env: { BASIS: "${{ github.event.pull_request.base.sha }}" }
+        run: |
+          node scripts/stijlen.mjs nagaan "$BASIS"
+          # Zit er meer in het voorstel dan stijlen, dan draaien de andere proeven ook, en hoeft de browser hier niet nog eens.
+          git diff --name-only "$BASIS"...HEAD | grep -qv '^stijlen/' || echo "ALLEEN=ja" >> "$GITHUB_ENV"
+      - run: npm ci || npm ci   # één keer opnieuw als het netwerk hapert
+      - run: npm test -- test/stijlen.test.ts test/stijlwinkel.test.ts
+      - name: Leesbaar en binnen de kaders op elk scherm, in elke stijl
+        if: env.ALLEEN == 'ja' && !github.event.pull_request.draft
+        run: npx playwright install --with-deps chromium && npm run test:browser -- skins bouwstenen stijlwinkel
+  # Hier is de sleutel van Eigen Cloud. Daarom draait er niets anders dan ons eigen script: geen npm.
+  uitgeven:
+    if: github.ref == 'refs/heads/main' && (github.event_name == 'push' || github.event_name == 'workflow_dispatch')
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
+        with: { node-version: 26 }
+      - run: scripts/stijlen-uitgeven.sh
+        env: { ANDROID_SLEUTEL: "${{ secrets.ANDROID_SLEUTEL }}", GH_TOKEN: "${{ github.token }}" }

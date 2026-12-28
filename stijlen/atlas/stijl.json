@@ -1,0 +1,27 @@
+{
+  "id": "atlas",
+  "naam": "Atlas",
+  "versie": 1,
+  "bouwstenen": 1,
+  "over": {
+    "nl": "Diep groen met hoogtelijnen en koper. Je dag is een bergrug, elke afspraak een top.",
+    "en": "Deep green with contour lines and copper. Your day is a ridge, every appointment a peak."
+  },
+  "kleur": {
+    "h": 165,
+    "c": 0.55,
+    "kleur": "#17493f",
+    "tweede": "#e0703a"
+  },
+  "held": {
+    "l": 0.302,
+    "c": 0.044
+  },
+  "boven": true,
+  "letter": "Hanken Grotesk",
+  "vormen": {
+    "dag": "rug",
+    "cijfers": "staafjes",
+    "post": "staafjes"
+  }
+}
