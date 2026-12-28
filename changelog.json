@@ -1,5 +1,12 @@
 [
   {
+    "version": "1.304",
+    "date": "2026-12-28",
+    "changes": [
+      "Na een overname blijft er geen grote oude database meer op je servers staan. Je cloud bewaart eerst wat nergens anders staat en wist daarna de rest. Wil je dat niet, zet het dan uit bij Regels."
+    ]
+  },
+  {
     "version": "1.303",
     "date": "2026-12-28",
     "changes": [
