@@ -17,7 +17,7 @@ test("telefoon: aanzetten, zoeken op wat je ziet, en uitzetten", async ({ page, 
   await page.locator("#photoTextSearch").fill("olifant"); await expect(fotos).toHaveCount(0);
   await page.evaluate(() => { location.hash = "#zoeken"; }); await page.locator("#zoekQ").fill("astronaut"); await expect(page.locator(".zoek-foto")).toHaveCount(3);
   await page.evaluate(() => { location.hash = "#instellingen/fotozoeken"; });
-  const scherm = page.locator('[data-sec="fotozoeken"].settings-sec'); await expect(scherm.getByRole("status")).toHaveText("Al je foto's zijn bekeken."); await foto(page, "fotozoek-scherm");
+  const scherm = page.locator('[data-blok="fotozoeken"]'); await expect(scherm.getByRole("status")).toHaveText("Al je foto's zijn bekeken."); await foto(page, "fotozoek-scherm");
   expect(await schermen(page)).toBeLessThan(1.01);
   await scherm.getByRole("button", { name: "Uitzetten" }).click(); await expect(scherm.getByRole("button", { name: "Aanzetten" })).toBeVisible();
   expect(errors).toEqual([]);

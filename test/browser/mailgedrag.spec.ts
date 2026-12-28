@@ -2,7 +2,7 @@ import { test, expect, type Page } from "@playwright/test";
 import { ADRES } from "./adres.js";
 import { antwoord, bewaard } from "./toestel.js";
 
-/** Mail zoals jij het kiest: het scherm Hoe Mail werkt, en wat er dan verandert. */
+/** Mail zoals jij het kiest: de keuzes achter het tandwiel, en wat er dan verandert. */
 let kop: Record<string, string>;
 const zet = (page: Page, data: object) => page.request.put("/api/settings/mailgedrag", { headers: kop, data });
 const rij = (page: Page, onderwerp: string) => page.locator("#messages li", { hasText: onderwerp });
@@ -15,7 +15,7 @@ test.beforeEach(async ({ request, page }) => {
 });
 
 test("een geopende mail blijft ongelezen tot je zelf op het vinkje tikt", async ({ page }) => {
-  await page.locator("#kopTandwiel").click(); await page.locator(".settings-sec:not([hidden]) a[href='#instellingen/mailgedrag']").click();
+  await page.locator("#kopTandwiel").click();
   await page.locator("[data-sec=mailgedrag] summary", { hasText: "Lezen" }).click(); await expect(veld(page, "gelezen")).toHaveValue("meteen"); await veld(page, "gelezen").selectOption("zelf"); await expect(page.locator("[data-sec=mailgedrag] [role=status]")).toHaveText("Opgeslagen.");
   // Kort scherm: dicht past alles zonder lang te schuiven.
   expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(0);
@@ -80,7 +80,7 @@ for (const [keuze, gelezen] of [["zelf", 0], ["meteen", 1]] as const) test(`zond
   const storing = (soort: "" | "fout") => page.request.post("/__test/storing", { data: { soort } });
   await page.context().addCookies([{ name: "taal", value: "nl", url: ADRES }]);
   await page.addInitScript(() => { (window as unknown as Record<string, unknown>).EigenPhone = { info: () => "null" }; }); // de app zet je mail vast klaar
-  await page.goto("/#instellingen/mailgedrag"); await page.reload(); await page.locator("[data-sec=mailgedrag] summary", { hasText: "Lezen" }).click(); await veld(page, "gelezen").selectOption("3"); await veld(page, "gelezen").selectOption(keuze); await expect(page.locator("[data-sec=mailgedrag] [role=status]")).toHaveText("Opgeslagen.");
+  await page.goto("/#instellingen/mailgedrag"); await page.reload(); await veld(page, "gelezen").selectOption("3"); await veld(page, "gelezen").selectOption(keuze); await expect(page.locator("[data-sec=mailgedrag] [role=status]")).toHaveText("Opgeslagen.");
   await expect.poll(async () => (await antwoord(page, "/api/me"))?.user.mailgedrag?.gelezen === keuze && (await bewaard(page)).filter((url) => /\/api\/mail\/messages\/\d+$/.test(url)).length > 1, { timeout: 30_000 }).toBe(true);
   await storing("fout");
   try {

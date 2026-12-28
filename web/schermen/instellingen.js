@@ -1,4 +1,5 @@
 /** Instellingen: de schermen zelf en hoe je mail verstuurt. */
+import { BINNEN, schermVan } from "/shared/binnen.js";
 import { formulier as weergaveFormulier, koppel as weergaveKoppel } from "/shared/weergave.js";
 import { foldFieldsets, foldSections, phoneScreen } from "../features/fold.js";
 import { puntKnoppen } from "../features/gezondheid.js";
@@ -32,7 +33,10 @@ export function showSettings(sec) {
   // Beheer van de cloud (gezondheid, mail-instellingen, Gmail, gebruikers) is alleen voor de eigenaar.
   if (!isOwner() && $(`#settingsNav a[data-sec="${sec}"]`)?.hasAttribute("data-owner") || !features.menu.mag(sec)) sec = "begin";
   if (sec === "werkprive") sec = "omgevingen"; // zo heette het eerst
+  // Een blok in een lijst: open die lijst, met dat blok open.
+  const blok = BINNEN.has(sec) ? sec : null; sec = schermVan(sec);
   if (!$(`.settings-sec[data-sec="${sec}"]`)) sec = "begin";
+  features.menu.zetBlokken(sec); // voor het tekenen: een blok op een verborgen scherm slaat dat over
   // Een ander scherm begint bovenaan, ook als je in het vorige naar beneden schoof.
   if ($(".settings-sec:not([hidden])")?.dataset.sec !== sec) $("#tab-instellingen").scrollTop = 0;
   $$("#settingsNav a").forEach((a) => a.classList.toggle("active", a.dataset.sec === sec));
@@ -52,7 +56,8 @@ export function showSettings(sec) {
   if (sec === "gebruikers") { foldFieldsets($("#userForm")); loadUsers(); }
   if (sec === "account") loadAccount();
   if (sec === "weergave") { const box = $("#weergaveBox"); box.innerHTML = weergaveFormulier({ metTaal: true }); weergaveKoppel(box); }
-  features.settings(sec);
+  features.settings(sec, [...BINNEN].filter(([, b]) => b.lijst === sec).map(([id]) => id));
+  if (blok) features.menu.openBlok(blok);
 }
 
 export function initSettings() {

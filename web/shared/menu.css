@@ -6,6 +6,25 @@
 .menu-apps button { min-height: 0; font-weight: 400; background: none; }
 .menu-apps :is(a, button):hover { background: var(--sunk); }
 .menu-apps .tegel { width: 48px; height: 48px; border-radius: var(--hoek-knop, 14px); }
+/* Schermen die een blok zijn in een lijst (shared/binnen.js): eerst die blokken, dan de regels, en "Terug naar standaard" onder alle blokken. */
+.menu > div:not(:empty, [hidden]) ~ div:not(:empty) { margin-top: 12px; }
+.menu > .menu-binnen:not([hidden]) { display: flex; flex-direction: column; gap: 0; }
+.menu-binnen:not(.heel) > .binnen { display: contents; }
+.menu-binnen > .binnen > :is(.sec-head, h2:first-child), .menu-binnen [data-blok] > .binnen > :is(h2, h3):first-child, .menu-binnen [data-blok] > .binnen > .sec-head > h2, .menu-binnen .form-msg:empty, .menu-binnen .error:empty { display: none; }
+.menu-binnen p:has(> [data-standaard]) { order: 1; margin: 8px 0 0; }
+.menu-binnen [data-blok]:not(.binnen) .sec-head:has(~ .meer-group) { display: none; } /* gekoppeld: dan is de uitleg niet meer nodig */
+.menu-binnen h3 > .fold-state { margin-left: 10px; }
+.menu-binnen details.fold > summary { font-size: inherit; font-weight: 500; }
+@media (min-width: 901px) { .menu:has(> .menu-binnen:not([hidden])) { display: flex; flex-direction: column; } .menu > .menu-binnen:not(.heel) { order: 1; } } /* op de computer staat alles open: dan eerst de regels, anders vind je ze niet */
+@media (max-width: 900px) {
+  .menu > .menu-binnen:not(.heel) { padding: 0 14px; background: var(--panel); border: 1px solid var(--line); border-radius: var(--hoek-vak, 16px); }
+  .menu > .menu-binnen p:has(> [data-standaard]) { margin: 0; border-top: 1px solid var(--line); }
+  .menu-binnen [data-standaard] { min-height: 46px; padding: 0; font-weight: 400; color: var(--muted); background: none; }
+  .menu-binnen details.fold { border-bottom: 0; }
+  .menu-binnen [data-blok]:not(.binnen) .meer-group { padding: 0; border: 0; background: none; } .menu-binnen [data-blok]:not(.binnen) .meer-row { padding-inline: 0; } /* geen kaart in een kaart */
+  .menu:has(> .menu-binnen details[open]) > .menu-binnen ~ div { display: none; } /* staat er een blok open, dan even alleen dat: anders wordt het scherm te lang */
+  .menu-binnen > :first-child:is(.fold), .menu-binnen > .binnen:first-child > .sec-head + .form-msg + details.fold { border-top: 0; }
+}
 .menu-uitleg { margin: 0 4px; font-size: 13.5px; }
 .menu-voet { justify-self: center; display: inline-flex; align-items: center; min-height: 44px; padding: 4px 14px; font-size: 13.5px; text-align: center; color: var(--muted); }
 .menu .val.nieuw { color: var(--danger); }

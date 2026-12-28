@@ -13,7 +13,7 @@ test("agenda en contacten bijhouden: inloggen bij Google, kiezen, overnemen en o
   await request.post("/__test/reset"); const { geheim } = await (await request.post("/__test/drive")).json(); await request.post("/__test/google-account"); await page.setViewportSize({ width: 390, height: 780 });
   await page.addInitScript(() => { Object.defineProperty(navigator, "clipboard", { value: { writeText: async (t: string) => { (window as unknown as { geplakt: string }).geplakt = t; } } }); });
   await page.goto("/#instellingen/bijhouden"); await page.locator("#password").fill("browser-test-password"); await page.locator("#loginForm button.primary").click();
-  const scherm = page.locator('.settings-sec[data-sec="bijhouden"]'), dlg = page.locator("#bijhoudenDlg"), geplakt = () => page.evaluate(() => (window as unknown as { geplakt: string }).geplakt);
+  const scherm = page.locator('[data-blok="bijhouden"]'), dlg = page.locator("#bijhoudenDlg"), geplakt = () => page.evaluate(() => (window as unknown as { geplakt: string }).geplakt);
   const foto = async (n: string) => { if (process.env.KIJK) { await page.waitForTimeout(400); await page.screenshot({ path: `${process.env.KIJK}/bij-${n}.png` }); } };
   await foto("leeg"); await scherm.locator("[data-koppel]").click(); await expect(dlg.locator("[data-dienst]")).toHaveCount(10); await foto("diensten");
   await dlg.locator("[data-telefoon]").click(); await expect(page).toHaveURL(/instellingen\/telefoon$/); await page.goBack(); await scherm.locator("[data-koppel]").click();
@@ -31,7 +31,7 @@ test("agenda en contacten bijhouden: inloggen bij Google, kiezen, overnemen en o
   await scherm.locator("[data-lijst]").click(); await foto("lijst"); await dlg.locator("[data-plek]", { hasText: "Privé" }).click(); await expect(dlg).toContainText("3 afspraken"); await foto("plek"); await dlg.locator("[data-overnemen]").click(); await expect(dlg).toBeHidden({ timeout: 15_000 });
   await expect(page.locator("body")).toContainText("Dit is nu je eigen agenda"); await expect(scherm.locator("[data-kies]")).toContainText("1 adresboek, 2 takenlijsten");
   // Drive er later bij: de app bij Google is er al, dus alleen inloggen.
-  await vensterDicht(page); await page.goto("/#instellingen/googledrive"); const drive = page.locator('.settings-sec[data-sec="googledrive"]'); await drive.locator("[data-koppel]").click(); await page.locator("#gdriveDlg [data-app]").click(); await expect(kop.locator("a.google-knop")).toBeVisible(); await foto("inloggen"); await toestemming();
+  await vensterDicht(page); await page.goto("/#instellingen/googledrive"); const drive = page.locator('[data-blok="googledrive"]'); await drive.locator("[data-koppel]").click(); await page.locator("#gdriveDlg [data-app]").click(); await expect(kop.locator("a.google-knop")).toBeVisible(); await foto("inloggen"); await toestemming();
   await expect(drive).toContainText("Er komen 4 bestanden mee", { timeout: 15_000 }); expect(fouten).toEqual([]);
 });
 
@@ -39,7 +39,7 @@ test("agenda en contacten bijhouden: Nextcloud met een adres en een wachtwoord",
   const fouten: string[] = []; page.on("pageerror", (e) => fouten.push(e.message));
   await request.post("/__test/reset"); const { adres } = await (await request.post("/__test/nextcloud")).json(); await page.setViewportSize({ width: 390, height: 780 });
   await page.goto("/#instellingen/bijhouden"); await page.locator("#password").fill("browser-test-password"); await page.locator("#loginForm button.primary").click();
-  const scherm = page.locator('.settings-sec[data-sec="bijhouden"]'), dlg = page.locator("#bijhoudenDlg"), kop = page.locator("#koppelDlg"), foto = async (n: string) => { if (process.env.KIJK) { await page.waitForTimeout(400); await page.screenshot({ path: `${process.env.KIJK}/nc-${n}.png` }); } };
+  const scherm = page.locator('[data-blok="bijhouden"]'), dlg = page.locator("#bijhoudenDlg"), kop = page.locator("#koppelDlg"), foto = async (n: string) => { if (process.env.KIJK) { await page.waitForTimeout(400); await page.screenshot({ path: `${process.env.KIJK}/nc-${n}.png` }); } };
   await scherm.locator("[data-koppel]").click(); await dlg.locator("[data-dienst=dav-nextcloud]").click(); await expect(kop.locator("[name=adres]")).toBeVisible(); await foto("formulier");
   await kop.locator("[name=adres]").fill(adres); await kop.locator("button.primary").click(); await expect(kop.locator("a.btn")).toHaveAttribute("href", /login\/v2\/flow/); await foto("inloggen"); await kop.locator('[data-act="sluit"]').click();
   // Nog niet ingelogd: weghalen, en het met een eigen app-wachtwoord doen.

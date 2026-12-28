@@ -10,7 +10,7 @@ test("agenda's, contacten en taken van Google: alleen inloggen, met de knop van 
   await request.post("/__test/reset"); await request.post("/__test/drive"); await request.post("/__test/google-account"); const { dienst } = await (await request.post("/__test/google-knop")).json(); await page.setViewportSize({ width: 360, height: 740 });
   const buiten = () => page.evaluate(`(async () => await ${meet})()`), foto = async (n: string) => { if (process.env.KIJK) { await page.waitForTimeout(400); await page.screenshot({ path: `${process.env.KIJK}/knop-${n}.png` }); } };
   await page.goto("/#instellingen/bijhouden"); await page.locator("#password").fill("browser-test-password"); await page.locator("#loginForm button.primary").click();
-  const scherm = page.locator('.settings-sec[data-sec="bijhouden"]'), kop = page.locator("#koppelDlg"), knop = kop.locator("a.google-knop");
+  const scherm = page.locator('[data-blok="bijhouden"]'), kop = page.locator("#koppelDlg"), knop = kop.locator("a.google-knop");
   await scherm.locator("[data-koppel]").click(); await expect(page.locator("#bijhoudenDlg [data-dienst=google-agenda]")).toContainText("Inloggen bij Google"); await page.locator("#bijhoudenDlg [data-dienst=google-agenda]").click();
   await expect(knop).toContainText("Doorgaan met Google"); await expect(kop.locator("[name=id]")).toHaveCount(0); await expect(kop.locator('a[href="https://aanbieder.test/privacy"]')).toBeVisible(); await foto("licht");
   await kop.locator("summary").click(); await expect(kop.locator("details li")).toHaveCount(4); await expect(kop.locator("details li").first()).toBeVisible(); await foto("rechten"); expect(await buiten()).toEqual([]);

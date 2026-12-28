@@ -1,3 +1,4 @@
+import { schermVan } from "/shared/binnen.js";
 import { melding } from "./melding.js";
 
 const ELKE = 10_000, EVEN = 2_000, SNEL = 3_000, MET_LIJN = 60_000, NET = 5_000;
@@ -60,7 +61,7 @@ export function createVerversen({ api, ververs }, delen) {
   let sectie = null;
   function houdBij(waar, haal) {
     const v = { waar, haal, gezien: false, vanaf: 0, loopt: false };
-    if (typeof waar === "string") { plekken[waar] = v; v.waar = () => tab === "instellingen" && sectie === waar; }
+    if (typeof waar === "string") { const scherm = schermVan(waar); (plekken[scherm] ??= []).push(v); v.blok = scherm !== waar; v.waar = () => tab === "instellingen" && sectie === scherm; }
     volgers.push(v);
     return () => { v.vanaf = 0; };
   }
@@ -82,7 +83,7 @@ export function createVerversen({ api, ververs }, delen) {
     knoppen.forEach((k) => k.classList.add("draait"));
     const naam = tab, klaar = new Promise((r) => setTimeout(r, 600)); // zo zie je dat er iets gebeurt
     try {
-      if (tab === "instellingen") { await plekken[sectie]?.haal(true); await klaar; return melding("Alles is bijgewerkt.", null, 2000); }
+      if (tab === "instellingen") { await Promise.all((plekken[sectie] ?? []).map((v) => v.haal(true))); await klaar; return melding("Alles is bijgewerkt.", null, 2000); }
       await bezig; await haalStand();
       const wil = SCHERMEN[naam] && nu(naam);
       if (naam === "zoeken") await delen.zoeken.show(); else if (await doe(naam) !== false || await doe(naam) !== false) gezien[naam] = wil;
@@ -108,8 +109,8 @@ export function createVerversen({ api, ververs }, delen) {
     houdBij,
     /** Er is een andere omgeving gekozen: elk scherm haalt alles opnieuw op, dat wat je nu ziet meteen. */
     alles() { for (const k of Object.keys(gezien)) gezien[k] = null; aangeraakt = 0; vinger = false; return Promise.resolve(bezig).then(() => (stand || !SCHERMEN[tab] ? kijk(!stand) : doe(tab))); }, // zonder verbinding is er geen stand
-    /** Je opent een scherm bij Instellingen. */
-    sectie(naam) { sectie = naam; knoppen.forEach((k) => k.classList.toggle("weg", !plekken[naam])); },
+    /** Je opent een scherm bij Instellingen. Een blok in een lijst loopt vanzelf mee, zonder knop erbij. */
+    sectie(naam) { sectie = naam; knoppen.forEach((k) => k.classList.toggle("weg", !plekken[naam]?.some((v) => !v.blok))); },
     /** Je opent een scherm. Haalt het zijn gegevens nu zelf op, dan is dat genoeg; anders kijken we meteen of er iets nieuws is. */
     open(naam) {
       const zelfLaden = !(naam in gezien) || !ververs[naam] && naam !== "contacten";

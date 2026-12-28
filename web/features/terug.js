@@ -1,3 +1,4 @@
+import { schermVan } from "/shared/binnen.js";
 import { phoneScreen } from "./fold.js";
 
 /**
@@ -14,7 +15,7 @@ export function createTerug({ naarScherm }, delen) {
   let wacht = false;
 
   // Een melding of taak in het adres opent iets; terug hoort dan naar de lijst te gaan en niet nog eens te openen.
-  const schoon = (h) => h.replace(/^#/, "").replace(/^(meldingen|taken)\/.*/, "$1").replace(/^instellingen\/begin$/, "instellingen");
+  const schoon = (h) => h.replace(/^#/, "").replace(/^(meldingen|taken)\/.*/, "$1").replace(/^instellingen\/begin$/, "instellingen").replace(/^(instellingen\/)(\w+)$/, (_, voor, sec) => voor + schermVan(sec));
   function open(hash) {
     const h = schoon(hash), i = pad.lastIndexOf(h);
     if (i < 0) pad.push(h); else pad.length = i + 1;

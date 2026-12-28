@@ -7,7 +7,7 @@ const STANDAARD = { weergave: "laatst", kopjes: "passend", rand: "rond", opfoto:
 
 /** Hoe Foto's werkt: hoe groot je ze ziet, met welke kopjes en wat erop staat, door iedereen zelf te kiezen. */
 function createFotogedrag({ api, esc, me, section, fotolijst }) {
-  const root = section("fotogedrag", "Hoe Foto's werkt"), fold = { open: "Weergave" };
+  const root = section("fotogedrag", "Hoe Foto's werkt"), fold = {};
   function teken(tekst) {
     root.innerHTML = `<header class="sec-head"><h2>Hoe Foto's werkt</h2><p class="muted">Zo zie je je foto's, op al je apparaten.</p></header><p class="form-msg ok" role="status" data-nofold>${esc(tekst)}</p>
       <h3>Weergave</h3><div class="form">

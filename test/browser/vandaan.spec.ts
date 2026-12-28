@@ -4,7 +4,7 @@ test("Waar kom je vandaan: Dropbox koppelen, en contacten uit een lijst van Outl
   const fouten: string[] = []; page.on("pageerror", (e) => fouten.push(e.message)); await request.post("/__test/reset"); await request.post("/__test/dropbox"); await page.setViewportSize({ width: 390, height: 780 });
   const foto = async (n: string) => { if (process.env.KIJK) { await page.waitForTimeout(300); await page.screenshot({ path: `${process.env.KIJK}/van-${n}.png` }); } };
   await page.goto("/#instellingen/vandaan"); await page.locator("#password").fill("browser-test-password"); await page.locator("#loginForm button.primary").click();
-  const scherm = page.locator('.settings-sec[data-sec="vandaan"]'), van = page.locator("#vandaanDlg"), opslag = page.locator('.settings-sec[data-sec="opslagdienst"]'), dlg = page.locator("#opslagdienstDlg"), kop = page.locator("#koppelDlg"), lijst = page.locator("#contactlijstDlg");
+  const scherm = page.locator('.settings-sec[data-sec="vandaan"]'), van = page.locator("#vandaanDlg"), opslag = page.locator('[data-blok="opslagdienst"]'), dlg = page.locator("#opslagdienstDlg"), kop = page.locator("#koppelDlg"), lijst = page.locator("#contactlijstDlg");
   await expect(scherm.locator("[data-van]")).toHaveCount(8); await expect.poll(() => page.locator("#schermTitel").evaluate((t) => t.scrollWidth <= t.clientWidth)).toBe(true); await foto("diensten");
   await scherm.locator("[data-van=google]").click(); await expect(van.locator("[data-wat]")).toHaveCount(5); await foto("google"); await page.goBack(); await expect(van).toBeHidden(); await expect(page).toHaveURL(/#instellingen\/vandaan$/);
 

@@ -5,7 +5,7 @@ test("OneDrive bijhouden: koppelen, een omgeving kiezen, en alleen daar staan de
   await request.post("/__test/onedrive"); await request.post("/api/omgevingen/begin", { headers }); await page.setViewportSize({ width: 390, height: 780 });
   const foto = async (n: string) => { if (process.env.KIJK) { await page.waitForTimeout(300); await page.screenshot({ path: `${process.env.KIJK}/od-${n}.png` }); } };
   await page.goto("/#instellingen/onedrive"); await page.locator("#password").fill("browser-test-password"); await page.locator("#loginForm button.primary").click();
-  const scherm = page.locator('.settings-sec[data-sec="onedrive"]'), dlg = page.locator("#onedriveDlg"), kop = page.locator("#koppelDlg");
+  const scherm = page.locator('[data-blok="onedrive"]'), dlg = page.locator("#onedriveDlg"), kop = page.locator("#koppelDlg");
   await foto("leeg"); await scherm.locator("[data-koppel]").click(); await expect(kop.locator(".howto li")).toHaveCount(4); await expect(kop.locator("[name=_gedeeld], [name=_bedrijf]")).toHaveCount(0); await expect(kop.locator("button.primary")).toBeHidden(); await foto("stappen"); await kop.locator("[data-app] summary").click(); await foto("stappen-open");
   await kop.locator("[name=id]").fill("app-1"); await kop.locator("button.primary").click();
   await expect(kop.locator("#koppelCode")).toBeVisible(); await request.post("/__test/onedrive-ja"); await expect(kop).toBeHidden({ timeout: 15_000 }); await expect(page).toHaveURL(/#instellingen\/onedrive$/);
