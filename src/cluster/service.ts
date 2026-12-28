@@ -33,6 +33,7 @@ import { antwoord as logboekVoor, startDelen } from "../centraallog/delen.js"; i
 import { vastRonde } from "./vastwacht.js";
 import { runJobs, autoHeal, createJob, choosePlacement, type JobType } from "./jobs.js";
 import { testNodig } from "./proefritme.js";
+import { laatsteTest, laatsteTestKort, laatstGelukt } from "./testuitslag.js";
 import { verifyAdminProof } from "./admin.js";
 import { isNotLeader } from "./fence.js";
 import * as health from "../health.js";
@@ -644,12 +645,11 @@ export class ClusterService {
   recoveryInfo() {
     const kwijt = this.kwijt();
     const pending = this.db!.prepare("SELECT COUNT(*) AS count, MIN(added) AS oldest FROM blob_queue").get() as { count: number; oldest: number | null };
-    const drill = this.db!.prepare("SELECT ts,level,data FROM cluster_events WHERE kind='drill' ORDER BY id DESC LIMIT 1").get() as { ts: number; level: string; data: string | null } | undefined;
+    const drill = laatsteTest(this.db!);
     let results: { store: string; ok: boolean; seq: number | null; lastTs: number | null; durationMs: number | null; checked: number | null; missing: number | null; damaged: number | null }[] = [];
     try { results = JSON.parse(drill?.data ?? "[]").map((r: any) => ({ store: r.store, ok: !!r.ok, seq: r.seq ?? null, lastTs: r.lastTs ?? null, durationMs: r.durationMs ?? null, checked: r.blobs?.checked ?? null, missing: r.blobs?.missing ?? null, damaged: r.blobs?.damaged ?? null })); } catch { /* older events have no proof */ }
-    const successful = this.db!.prepare("SELECT MAX(ts) AS ts FROM cluster_events WHERE kind='drill' AND level='info'").get() as { ts: number | null };
-    return { kwijt: kwijt.length ? { aantal: kwijt.length, wat: telling(kwijt) } : null, pendingBlobs: pending.count, alleenHier: this.kopie.aantal(), oldestPendingAt: pending.oldest, lastSuccessfulRestoreAt: successful.ts,
-      verifiedAt: drill?.ts ?? null, verified: drill?.level === "info" && results.length > 0 && results.every((r) => r.checked !== null), results,
+    return { kwijt: kwijt.length ? { aantal: kwijt.length, wat: telling(kwijt) } : null, pendingBlobs: pending.count, alleenHier: this.kopie.aantal(), oldestPendingAt: pending.oldest, lastSuccessfulRestoreAt: laatstGelukt(this.db!),
+      verifiedAt: drill?.ts ?? null, verified: drill?.oordeel === "goed" && results.length > 0 && results.every((r) => r.checked !== null), results,
       stores: this.stores.map((s) => ({ name: s.name, contiguousSeq: this.storeProgress.get(s.name) ?? null, lag: this.storeProgress.has(s.name) ? Math.max(0, lastSeq(this.db!) - this.storeProgress.get(s.name)!) : null })) };
   }
 
@@ -750,7 +750,7 @@ export class ClusterService {
           sleeping: this.getSetting("cluster_mode") === "sleeping",
           health: health.previousHealth(), healthCheckedAt: Number(this.getSetting("health_checked_at") ?? 0) || null,
           lastSnapshotAt: this.lastSnapshotAt || null,
-          lastDrill: this.db.prepare("SELECT ts, level, message FROM cluster_events WHERE kind = 'drill' ORDER BY ts DESC LIMIT 1").get() ?? null,
+          lastDrill: laatsteTestKort(this.db),
           jobs: this.db.prepare("SELECT id, type, status, error, created FROM cluster_jobs ORDER BY created DESC LIMIT 10").all(),
           update: updates.updateSummary(this),
           events: this.db.prepare("SELECT ts, level, kind, message FROM cluster_events WHERE kind != 'job' ORDER BY id DESC LIMIT 30").all(),

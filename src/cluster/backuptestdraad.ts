@@ -13,8 +13,9 @@ import path from "node:path";
 import Database from "better-sqlite3";
 import { restoreFromStore } from "./backup.js";
 import { Tussenstand } from "./backuptesttussenstand.js";
-import { verifyRestoredBlobs, type BlobProof } from "./recovery.js";
+import { telBestanden, verifyRestoredBlobs, type BlobProof } from "./recovery.js";
 import { makeStore, type StoreConfig } from "./stores.js";
+import { heeftInhoud, telInhoud, type Inhoud } from "./testuitslag.js";
 
 const MERK = "eigen-backuptest";
 /** Zoveel bestanden tegelijk. Ze gaan in stukjes door het geheugen, dus ook twaalf grote tegelijk passen op een kleine server. */
@@ -26,11 +27,13 @@ const WACHT_MS = 250;
 export interface Werk { store: StoreConfig; db: Uint8Array; blobs: Uint8Array; map: string; verwacht: number; tussenstand: string }
 /** Waar de tijd in ging zitten, in ms. `gewacht` hoort bij `bestanden`; `eerder` is van vóór een herstart. */
 export interface Duur { database: number; bestanden: number; gewacht: number; eerder: number }
-export interface Gelezen { duur: Duur; /** Zoveel bestanden waren al vóór een herstart nagekeken. */ eerder: number; seq: number; lastTs: number | null; blobs: BlobProof; aantal: { messages: number; events: number; photos: number; files: number } }
-type Bericht = { vraag: true } | { klaar: Gelezen } | { fout: string };
+export interface Gelezen { duur: Duur; /** Zoveel bestanden waren al vóór een herstart nagekeken. */ eerder: number; seq: number; lastTs: number | null; blobs: BlobProof; inhoud: Inhoud; /** Er kwam niets terug van iemand. */ leeg: boolean }
+/** Zoveel bestanden zijn nagekeken, en zoveel zijn het er. `eerder`: hoeveel daarvan al vóór een herstart; pas bekend als hij op gang is. */
+export interface Voortgang { gedaan: number; van: number; eerder?: number }
+type Bericht = { vraag: true } | { voortgang: Voortgang } | { klaar: Gelezen } | { fout: string };
 
-/** `ruimte`: vóór elk bestand. Gooit die een fout, dan stopt de draad meteen. */
-export function testApart(werk: Werk, ruimte: () => Promise<void>): Promise<Gelezen> {
+/** `ruimte`: vóór elk bestand. Gooit die een fout, dan stopt de draad meteen. `ver`: hoe ver hij is, hooguit eens per seconde. */
+export function testApart(werk: Werk, ruimte: () => Promise<void>, ver?: (v: Voortgang) => void): Promise<Gelezen> {
   return new Promise((goed, mis) => {
     const w = new Worker(new URL(import.meta.url), { workerData: { merk: MERK, werk }, resourceLimits: { maxOldGenerationSizeMb: 512 } });
     let uitslag: (() => void) | null = null, gewacht = 0, geteldTot = 0;
@@ -41,6 +44,7 @@ export function testApart(werk: Werk, ruimte: () => Promise<void>): Promise<Gele
     };
     w.on("message", (b: Bericht) => {
       if ("vraag" in b) { const sinds = Date.now(); return void ruimte().then(() => door(sinds), (e: Error) => { uitslag = () => mis(e); void w.terminate(); }); }
+      if ("voortgang" in b) return ver?.(b.voortgang);
       uitslag = "klaar" in b ? () => goed({ ...b.klaar, duur: { ...b.klaar.duur, gewacht } }) : () => mis(new Error(b.fout));
     });
     w.once("error", (e) => { uitslag ??= () => mis(e); });
@@ -60,11 +64,13 @@ async function lees(w: Werk): Promise<Gelezen> {
   if (r.seq < w.verwacht) throw new Error(`hersteld tot seq ${r.seq}, verwacht minstens ${w.verwacht}`);
   const db = new Database(file, { readonly: true });
   try {
-    const tel = (t: string) => db.prepare(`SELECT COUNT(*) FROM ${t}`).pluck().get() as number;
-    const aantal = { messages: tel("messages"), events: tel("events"), photos: tel("photos"), files: tel("files") };
-    const stand = new Tussenstand(w.tussenstand), database = Date.now() - begin;
-    const blobs = await verifyRestoredBlobs(db, st, Buffer.from(w.blobs), undefined, TEGELIJK, door, stand);
-    return { seq: r.seq, lastTs: r.lastTs, aantal, blobs, eerder: stand.overgeslagen, duur: { database, bestanden: Date.now() - begin - database, gewacht: 0, eerder: stand.eerderMs } };
+    const stand = new Tussenstand(w.tussenstand), database = Date.now() - begin, van = telBestanden(db);
+    let begonnen = 0, gemeld = 0;
+    // Er zijn er `TEGELIJK` onderweg; alles daarvoor is klaar.
+    const meld = () => { gemeld = Date.now(); parentPort!.postMessage({ voortgang: { gedaan: stand.overgeslagen + Math.max(0, begonnen - TEGELIJK), van, ...(begonnen > TEGELIJK ? { eerder: stand.overgeslagen } : {}) } } satisfies Bericht); };
+    const volgende = () => { begonnen++; if (Date.now() - gemeld >= 1000) meld(); return door(); };
+    const blobs = await verifyRestoredBlobs(db, st, Buffer.from(w.blobs), undefined, TEGELIJK, volgende, stand);
+    return { seq: r.seq, lastTs: r.lastTs, inhoud: telInhoud(db), leeg: !blobs.total && !heeftInhoud(db), blobs, eerder: stand.overgeslagen, duur: { database, bestanden: Date.now() - begin - database, gewacht: 0, eerder: stand.eerderMs } };
   } finally { db.close(); }
 }
 

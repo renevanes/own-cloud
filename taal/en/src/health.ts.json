@@ -72,6 +72,7 @@
  "Software bijgewerkt": "Software up to date",
  "Bijwerken naar {0} lukte niet op {1} ({2}); de vorige versie draait gewoon door.": "Updating to {0} failed on {1} ({2}); the previous version just keeps running.",
  "de nieuwste versie": "the newest version",
+ "Je cloud was bij de laatste test nog leeg. Er viel niets terug te halen, dus dat bewijst nog niets.": "Your cloud was still empty at the last test. There was nothing to restore, so that proves nothing yet.",
  "Wordt nu bijgewerkt naar {0}": "Now being updated to {0}",
  "Versie {0} is beschikbaar{1}": "Version {0} is available{1}",
  "Kon niet kijken of er een nieuwe versie is: {0}": "Could not check for a new version: {0}",

@@ -76,7 +76,8 @@ const mail = async (n: number) => {
 const manifest = (over = {}) => makeStore(kopie).put("manifest.enc", sealJson(keys.manifest!, { cluster: "mijn-cloud", state: "awake", term: 1, lastSeq: lastSeq(db), updated: Date.now(), leader: "n-1", nodes: [], topology: [], ...over }, "manifest"));
 
 const regels: string[] = [];
-const o = { upcloudToken: "up-tok", wachtwoord: "", noodsleutel: NOOD, wachtMs: 50, maxWachtMs: 60_000, log: (s: string) => { regels.push(s); }, opslagUrl: () => s3Url,
+const gemeld: any[] = [];
+const o = { meld: async (u: any) => { gemeld.push(u); }, upcloudToken: "up-tok", wachtwoord: "", noodsleutel: NOOD, wachtMs: 50, maxWachtMs: 60_000, log: (s: string) => { regels.push(s); }, opslagUrl: () => s3Url,
   vraag: async () => { throw new Error("de echte cloud mag niets merken"); } };
 /** Alles wat er staat, met de versie erbij: een bestand dat opnieuw geschreven is valt ook op. */
 const inhoud = (b: string) => [...s3.buckets.get(b)!.objects].map(([k, v]) => `${k} ${v.map((x) => x.id)}`).sort();
@@ -120,6 +121,8 @@ test("je cloud komt terug uit alleen de kopie bij UpCloud", { timeout: 180_000 }
     assert.equal(s.zone, "de-fra1", "naast de opslag"); assert.ok(s.storage_devices.storage_device[0].size >= 50);
     assert.ok(!s.labels.label.some((l: any) => l.value === "mijn-cloud"), "hoort niet bij je cloud");
     const tekst = r.gezondheid!.join("\n");
+    // De uitslag voor in de app, met de aantallen erbij; die staan niet in het openbare logboek.
+    const [u] = gemeld; assert.deepEqual([gemeld.length, u.opslag, u.ok, u.stap, u.totaal, u.mist, u.stuk, u.inhoud], [1, "upcloud-kopie", true, "klaar", 42, 0, 0, { mails: 41, afspraken: 0, fotos: 1, bestanden: 0 }]); assert.ok(u.eind > u.begin && u.tot <= u.eind && !("run" in u));
     assert.match(tekst, new RegExp(`stand ${lastSeq(db)},`)); assert.match(tekst, /bestanden 42, ontbreken 0, beschadigd 0/); assert.match(tekst, /^mail: 41$/m);
     assert.ok(regels.some((x) => /Alles wat je echte cloud om .* had, zit erin/.test(x)));
     assert.ok(!regels.join("\n").replace(/\d+:\d+:\d+/g, "").match(/\b42\b|\b41\b|voorbeeld/), "geen aantallen en adressen in het openbare logboek");
@@ -137,10 +140,10 @@ test("je cloud komt terug uit alleen de kopie bij UpCloud", { timeout: 180_000 }
       assert.match(e.details.join("\n"), new RegExp(`Ontbreekt: ${weg.slice(6)}`)); return true;
     });
     opgeruimd();
-    objecten.set(weg, bewaard);
+    objecten.set(weg, bewaard); assert.deepEqual([gemeld.length, gemeld[1].ok, gemeld[1].stap, gemeld[1].mist], [2, false, "bestanden", 1]);
 
     await manifest({ lastSeq: lastSeq(db) + 5 });
-    await assert.rejects(mijnCloud("hersteltest-upcloud", o), /laatste wijzigingen ontbreken/); opgeruimd();
+    await assert.rejects(mijnCloud("hersteltest-upcloud", o), /laatste wijzigingen ontbreken/); opgeruimd(); assert.deepEqual([gemeld[2].ok, gemeld[2].stap, gemeld[2].mist], [false, "achter", 0]);
   });
 
   await t.test("alles weg: je cloud komt met de noodsleutel terug uit de kopie, maar nooit naast een die nog leeft", async () => {

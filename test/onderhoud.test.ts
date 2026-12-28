@@ -21,7 +21,7 @@ const { db, getSetting, setSetting } = await import("../src/db.js");
 const { setClusterService } = await import("../src/cluster/routes.js");
 const { keurPasje, vergeetSleutels } = await import("../src/onderhoud/githubpas.js");
 const k = await import("../src/onderhoud/keuze.js");
-const { metPasje } = await import("../src/console/metpasje.js");
+const { meldUitslag, metPasje } = await import("../src/console/metpasje.js");
 const app = await buildApp();
 (await import("../src/auth.js")).setPassword("wachtwoord-van-de-eigenaar");
 after(async () => { await app.close(); github.closeAllConnections(); github.close(); db.close(); fs.rmSync(tmp, { recursive: true, force: true }); });
@@ -93,6 +93,13 @@ test("de routes: losser vraagt het wachtwoord, en het pasje opent niets anders",
   for (const url of ["/api/mail-start", "/api/contacts", "/api/bestanden", "/api/onderhoud", "/api/cluster/status", "/api/bewaking"]) for (const h of [{ "x-eigen-pasje": pas() }, { authorization: `Bearer ${pas()}` }]) assert.equal((await app.inject({ url, headers: h as Record<string, string> })).statusCode, 401, url);
   assert.equal((await app.inject({ method: "POST", url: "/api/onderhoud", headers: { "x-eigen-pasje": pas() }, payload: { stand: "alles" } })).statusCode, 401);
   assert.deepEqual(db.prepare("SELECT detail FROM cloud_log WHERE soort = 'onderhoud' ORDER BY at").pluck().all(), ["keuze", "keuze", "github-aan"]);
+  // De uitslag van een back-uptest op een tijdelijke server: alleen getallen en vaste woorden, en alleen met het pasje.
+  const uit = { run: 42, opslag: "upcloud-kopie", ok: true, stap: "klaar", begin: Date.now() - 9e5, eind: Date.now() - 1e5, totaal: 7, mist: 0, stuk: 0, bytes: 70 };
+  const meld = (uitslag: object | undefined, p?: string) => app.inject({ method: "POST", url: "/api/onderhoud/github", headers: p ? { "x-eigen-pasje": p } : {}, payload: { actie: "uitslag", uitslag } });
+  assert.equal((await meld(uit)).statusCode, 403); assert.equal((await meld(uit, pas({ repository: "ander/cloud" }))).statusCode, 403);
+  for (const fout of [undefined, { ...uit, opslag: "<b>x</b>" }, { ...uit, stap: "anders" }, { ...uit, totaal: -1 }, { ...uit, run: undefined }, { ...uit, eind: 1 }]) assert.equal((await meld(fout, pas())).statusCode, 400, JSON.stringify(fout));
+  const buiten = () => db.prepare("SELECT level, data FROM cluster_events WHERE kind = 'drill-buiten'").all() as { level: string; data: string }[]; assert.equal(buiten().length, 0);
+  assert.equal((await meld(uit, pas())).statusCode, 200); assert.equal(buiten().length, 1); const [rij] = JSON.parse(buiten()[0].data); assert.deepEqual([rij.store, rij.run, rij.repo, rij.blobs.total], ["upcloud-kopie", 42, REPO.repo, 7]);
   // Wie wat koos, en de wachttijden.
   const h = na.json().herkomst; assert.equal(h.wie["onderhoud.stand"], undefined, "weer de standaard"); assert.deepEqual(h.laatst.map((w: any) => [w.wat, w.was, w.nu, w.door]), [["onderhoud.stand", "alles", "regel", "jij"], ["onderhoud.stand", "regel", "alles", "jij"]]);
   assert.equal((await zet({ grenzen: { herstart: 11 } })).statusCode, 400);
@@ -114,5 +121,10 @@ test("Mijn cloud op GitHub: met pasje, langs een oud adres in de DNS, en anders 
   assert.deepEqual(await metPasje("status", { ...met, vraag: cloud([stand("1.9")], { status: 0, json: null }) }), { draait: true }); assert.ok(regels.some((r) => /Hoofdcloud in Amsterdam: doet mee, versie 1\.9/.test(r)));
   await metPasje("bijwerken", { ...met, vraag: cloud([stand("1.9"), stand("1.9", { running: { id: "x" } }), stand("2.0")], { status: 200, json: { versie: "2.0" } }) }); assert.match(regels.at(-1)!, /nu versie 2\.0/);
   await metPasje("bijwerken", { ...met, vraag: cloud([stand("1.9")], { status: 200, json: { versie: "2.0", vraag: true } }) }); assert.match(regels.at(-1)!, /zeg ja in de app/);
+  // De uitslag van een hersteltest. Lukt het niet, dan staat er waarom, en gaat er niets stuk.
+  let kreeg: any = null; const uitslag = { run: 1 } as any;
+  assert.equal(await meldUitslag({ ...met, vraag: async (ip, _h, _p, body) => { if (ip === "1.1.1.1") throw new Error("weg"); kreeg = body; return { status: 200, json: { ok: true } }; } }, uitslag), true); assert.deepEqual(kreeg, { actie: "uitslag", uitslag }); assert.match(regels.at(-1)!, /staat nu ook in je app/);
+  assert.equal(await meldUitslag({ ...met, vraag: async () => ({ status: 400, json: { error: "Deze uitslag kan niet worden bewaard: de tijden kloppen niet" } }) }, uitslag), false); assert.match(regels.at(-1)!, /de tijden kloppen niet/);
+  assert.equal(await meldUitslag({ ...met, pasje: async () => null }, uitslag), false); assert.match(regels.at(-1)!, /antwoordt niet, of kent dit nog niet/);
   assert.equal(await metPasje("status", { ...met, vraag: async () => ({ status: 403, json: {} }) }), null); assert.equal(await metPasje("status", { ...met, pasje: async () => null }), null); assert.equal(await metPasje("vernieuwen", met), null);
 });

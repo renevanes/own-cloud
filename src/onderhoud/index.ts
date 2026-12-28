@@ -2,13 +2,15 @@
  * Onderhoud: wat je cloud zelf doet en wat hij eerst vraagt (keuze.ts), en onderhoud vanuit GitHub zonder wachtwoord (githubpas.ts).
  *
  * Losser zetten vraagt het wachtwoord van de eigenaar, strenger zetten niet. Vanuit GitHub kan alleen: kijken hoe de cloud ervoor staat,
- * bijwerken, en vragen om een reserve te herstarten, te vervangen of een schone schijf te geven (ingreep.ts). Dat pasje is nergens anders
+ * bijwerken, vragen om een reserve te herstarten, te vervangen of een schone schijf te geven (ingreep.ts), en de uitslag melden van een back-uptest
+ * die op een tijdelijke server liep (cluster/buitentest.ts). Dat pasje is nergens anders
  * geldig, dus mail, foto's, bestanden en instellingen blijven dicht. Alles houdt zich aan de keuze van de eigenaar.
  */
 import type { FastifyInstance } from "fastify";
 import { object, string } from "../apiContract.js";
 import { passwordHashOf, requireOwner, uid, verifyPassword } from "../auth.js";
 import { magMeelezen } from "../centraallog/routes.js";
+import { bewaarBuitentest, UITSLAG, type Buitenuitslag } from "../cluster/buitentest.js";
 import { clusterService } from "../cluster/routes.js";
 import type { ClusterService } from "../cluster/service.js";
 import { startNu } from "../cluster/updates.js";
@@ -95,7 +97,7 @@ export function onderhoudRoutes(app: FastifyInstance) {
   });
 
   /** Geen sessie: alleen het pasje, en alleen voor deze handelingen. Zegt niet waarom iets geweigerd wordt; dat staat in het logboek van de server. */
-  app.post<{ Body: { actie: (typeof KIJKEN)[number] | (typeof VANUIT_GITHUB)[number] } }>(GITHUB_ROUTE, { bodyLimit: 1024, schema: { body: object({ actie: { type: "string", enum: [...KIJKEN, ...VANUIT_GITHUB] } }, ["actie"]) } }, async (req, reply) => {
+  app.post<{ Body: { actie: (typeof KIJKEN)[number] | (typeof VANUIT_GITHUB)[number] | "uitslag"; uitslag?: Buitenuitslag } }>(GITHUB_ROUTE, { bodyLimit: 1024, schema: { body: object({ actie: { type: "string", enum: [...KIJKEN, ...VANUIT_GITHUB, "uitslag"] }, uitslag: UITSLAG }, ["actie"]) } }, async (req, reply) => {
     checkRateLimit(`githubpas:${visitorKey(req.ip)}`, 200);
     const svc = clusterService(), mee = svc?.db ? repo(svc) : null;
     const waarom = !svc || !mee || !svc.cfg.domain ? "staat uit" : await keurPasje(req.headers["x-eigen-pasje"], { mag: mee, domein: svc.cfg.domain });
@@ -105,6 +107,10 @@ export function onderhoudRoutes(app: FastifyInstance) {
     if (actie === "bijwerken") {
       s.event("onderhoud", "Vanuit GitHub is gevraagd om bij te werken");
       return { ok: true, ...(await startNu(s, (versie) => mag(s, "bijwerken", vraagBijwerken(versie)))) };
+    }
+    if (actie === "uitslag") {
+      const niet = req.body.uitslag ? bewaarBuitentest(s, req.body.uitslag, mee!.repo) : "de uitslag ontbreekt";
+      return niet ? reply.code(400).send({ error: `Deze uitslag kan niet worden bewaard: ${niet}` }) : { ok: true };
     }
     if (actie !== "status") {
       s.event("onderhoud", `Vanuit GitHub is gevraagd om onderhoud: ${actie}`);

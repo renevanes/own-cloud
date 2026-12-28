@@ -4,6 +4,7 @@
  */
 import { resolve4 } from "node:dns/promises";
 import { sleep } from "../cluster/adapters/http.js";
+import type { Buitenuitslag } from "../cluster/buitentest.js";
 import { publiek } from "../onderhoud/githubpas.js";
 import { regelsVanStand } from "./standeigenaar.js";
 import { vraagServer, type Antwoord } from "./mijncloud-basis.js";
@@ -16,6 +17,8 @@ export interface PasOpties {
 const INGREEP = ["reserve-herstarten", "reserve-vervangen", "reserve-schone-schijf", "hoofd-schone-schijf"];
 /** Al het andere heeft de sleutels nodig, en die geeft GitHub pas na goedkeuring (mijn-cloud.yml). */
 export const MET_PASJE = ["status", "bijwerken", ...INGREEP];
+/** En dit doet scripts/mijn-cloud.ts met `meldUitslag`. */
+export const ZONDER_SLEUTELS = [...MET_PASJE, "uitslag-melden"];
 const PAD = "/api/onderhoud/github";
 
 /** Of een server een echte versie draait (cluster/uitgave.ts). Een oudere versie van je cloud zegt daar niets over. */
@@ -29,19 +32,29 @@ export async function haalPasje(aud: string, env = process.env): Promise<string 
   return r.ok ? ((await r.json()) as { value?: string }).value ?? null : null;
 }
 
+/** Er kunnen adressen in de DNS staan waar je cloud niet meer draait: daar klopt het certificaat niet, dus het volgende. Elke vraag krijgt een nieuw pasje. */
+async function stuurMetPas(o: PasOpties, body: unknown): Promise<Antwoord | null> {
+  const host = `cloud.${o.domein}`, vraag = o.vraag ?? ((ip, h, pad, b, pas) => vraagServer(ip, h, pad, b, undefined, undefined, pas));
+  for (const ip of await (o.zoekAdres ?? resolve4)(host).catch(() => [] as string[])) {
+    const pas = await o.pasje(publiek(o.domein)).catch(() => null);
+    if (!pas) return null;
+    const a = await vraag(ip, host, PAD, body, pas).catch(() => null);
+    if (a && a.status < 500 && a.status !== 404) return a;
+  }
+  return null;
+}
+
+/** Zet de uitslag van een back-uptest op een tijdelijke server ook in je app. Lukt dat niet, dan verandert dat niets aan de test zelf. */
+export async function meldUitslag(o: PasOpties, uitslag: Buitenuitslag): Promise<boolean> {
+  const a = o.domein ? await stuurMetPas(o, { actie: "uitslag", uitslag }) : null, goed = a?.status === 200;
+  o.log(goed ? "✓ De uitslag staat nu ook in je app, bij Back-uptests"
+    : `○ De uitslag kon niet in je app worden gezet. ${a?.status === 400 && /^Deze uitslag/.test(a.json?.error ?? "") ? a.json.error : "Je cloud antwoordt niet, of kent dit nog niet."} Aan de test zelf verandert dat niets`);
+  return goed;
+}
+
 export async function metPasje(actie: string, o: PasOpties): Promise<{ draait: boolean; gezondheid?: string[] } | null> {
   if (!MET_PASJE.includes(actie) || !o.domein) return null;
-  const host = `cloud.${o.domein}`, vraag = o.vraag ?? ((ip, h, pad, body, pas) => vraagServer(ip, h, pad, body, undefined, undefined, pas)), wacht = o.wachtMs ?? 10_000;
-  /** Er kunnen adressen in de DNS staan waar je cloud niet meer draait: daar klopt het certificaat niet, dus het volgende. Elke vraag krijgt een nieuw pasje. */
-  const stuur = async (wat: string): Promise<Antwoord | null> => {
-    for (const ip of await (o.zoekAdres ?? resolve4)(host).catch(() => [] as string[])) {
-      const pas = await o.pasje(publiek(o.domein)).catch(() => null);
-      if (!pas) return null;
-      const a = await vraag(ip, host, PAD, { actie: wat }, pas).catch(() => null);
-      if (a && a.status < 500 && a.status !== 404) return a;
-    }
-    return null;
-  };
+  const wacht = o.wachtMs ?? 10_000, stuur = (wat: string) => stuurMetPas(o, { actie: wat });
   const stand = async () => { const a = await stuur("status"); return a?.status === 200 && a.json?.cluster ? a.json : null; };
 
   const begin = await stand();

@@ -13,7 +13,7 @@ import path from "node:path";
 import type { Actie } from "../src/console/mijncloud-basis.js";
 
 process.env.DATA_DIR = fs.mkdtempSync(path.join(os.tmpdir(), "mijn-cloud-"));
-const { mijnCloud } = await import("../src/console/mijncloud.js"), { haalPasje, metPasje } = await import("../src/console/metpasje.js");
+const { mijnCloud } = await import("../src/console/mijncloud.js"), { haalPasje, meldUitslag, metPasje } = await import("../src/console/metpasje.js");
 
 const env = (k: string) => process.env[k]?.trim() || "";
 const actie = process.argv[2] ?? "status";
@@ -50,12 +50,19 @@ function leesbaarVoorEigenaar(naam: string, regels: string[]) {
 }
 let code = 0;
 try {
-  const acties: string[] = ["opzetten", "status", "bijwerken", "herstarten", "reserve-herstarten", "reserve-herstellen", "reserve-vervangen", "reserve-schone-schijf", "hoofd-schone-schijf", "hoofd-bijwerken", "servers-bijwerken", "opnieuw", "back-up", "hersteltest", "hersteltest-upcloud", "terug-uit-upcloud", "firewall-open", "firewall-dicht", "vernieuwen", "oude-schijf-weg", "naar-scaleway", "naar-upcloud", "oude-server-weg", "formaat", "tweede-opslag", "kopie-upcloud", "reserve", "reserve-upcloud", "overname-proef", "adres-volgt", "dns-vergelijken", "opslagsoorten", "verbruik-lezen", "pasje-aan", "noodsleutel-aan"];
+  const acties: string[] = ["opzetten", "status", "bijwerken", "herstarten", "reserve-herstarten", "reserve-herstellen", "reserve-vervangen", "reserve-schone-schijf", "hoofd-schone-schijf", "hoofd-bijwerken", "servers-bijwerken", "opnieuw", "back-up", "hersteltest", "hersteltest-upcloud", "uitslag-melden", "terug-uit-upcloud", "firewall-open", "firewall-dicht", "vernieuwen", "oude-schijf-weg", "naar-scaleway", "naar-upcloud", "oude-server-weg", "formaat", "tweede-opslag", "kopie-upcloud", "reserve", "reserve-upcloud", "overname-proef", "adres-volgt", "dns-vergelijken", "opslagsoorten", "verbruik-lezen", "pasje-aan", "noodsleutel-aan"];
   if (!acties.includes(actie)) throw new Error(`Kies ${acties.join(", ")}`);
   if (!env("SCALEWAY_ACCESS_KEY") !== !env("SCALEWAY_SECRET_KEY")) throw new Error("Zet SCALEWAY_ACCESS_KEY en SCALEWAY_SECRET_KEY allebei, of geen van beide");
   const backup = env("SCALEWAY_ACCESS_KEY") && env("SCALEWAY_SECRET_KEY") ? { accessKey: env("SCALEWAY_ACCESS_KEY"), secretKey: env("SCALEWAY_SECRET_KEY") } : undefined;
+  const pas = { domein: env("CLOUD_DOMEIN"), pasje: haalPasje, log: (s: string) => console.log(verberg(s)) };
+  // De uitslag van een eerdere hersteltest alsnog in de app zetten. Uit het bestand van GitHub en niet uit de omgeving: die staat in het openbare logboek.
+  const eerder = async () => {
+    const uitslag = JSON.parse(JSON.parse(fs.readFileSync(env("GITHUB_EVENT_PATH"), "utf8")).inputs?.uitslag || "null");
+    if (!uitslag) throw new Error("Vul bij 'uitslag' in wat er uit de test kwam; zie MIJN-CLOUD.md");
+    return { draait: await meldUitslag(pas, uitslag) };
+  };
   // Eerst zonder wachtwoord. Kent je cloud het pasje nog niet, dan zoals het altijd ging. NOOD: meteen met de sleutels, na goedkeuring in GitHub.
-  const zonder = env("NOOD") === "true" ? null : await metPasje(actie, { domein: env("CLOUD_DOMEIN"), pasje: haalPasje, lees: !!env("LEES_SLEUTEL"), log: (s) => console.log(verberg(s)) });
+  const zonder = actie === "uitslag-melden" ? await eerder() : env("NOOD") === "true" ? null : await metPasje(actie, { ...pas, lees: !!env("LEES_SLEUTEL") });
   if (!zonder && actie === "hoofd-schone-schijf") throw new Error("Je cloud antwoordt niet, neemt het pasje niet aan of kent dit nog niet. Er is niets veranderd.");
   if (!zonder && !env("NOODSLEUTEL") && !env("CLOUD_WACHTWOORD")) throw new Error("Je cloud antwoordt niet of neemt het pasje niet aan. Kies het opnieuw met 'noodgeval' aangevinkt; GitHub vraagt dan eerst de goedkeuring van de eigenaar.");
   const r = zonder ? { domein: null, wachtOpDns: false, ip: undefined, reserveIp: undefined, ...zonder } : await mijnCloud(actie as Actie, {
@@ -65,6 +72,7 @@ try {
     dnsSleutels: env("DNS_DESEC") && env("DNS_OVH") ? { desec: env("DNS_DESEC"), ovh: env("DNS_OVH") } : undefined,
     domein: env("CLOUD_DOMEIN"), naam: env("CLOUD_NAAM"), regio: env("CLOUD_REGIO"),
     log: (s) => console.log(verberg(s)), metGezondheid: ["status", "reserve-herstellen"].includes(actie) && !!env("LEES_SLEUTEL"),
+    ...(Number(env("GITHUB_RUN_ID")) ? { meld: (u) => meldUitslag(pas, { ...u, run: Number(env("GITHUB_RUN_ID")) }) } : {}),
   });
   if (r.gezondheid) leesbaarVoorEigenaar("gezondheid", r.gezondheid);
   if (env("LEES_SLEUTEL") && r.ip && r.domein) await dnsGegevens(r.ip, r.domein, r.reserveIp);

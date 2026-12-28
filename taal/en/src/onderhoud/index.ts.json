@@ -1,6 +1,8 @@
 {
  "Deze cloud draait op één losse server. Onderhoud regel je daar zelf.": "This cloud runs on a single separate server. You handle maintenance there yourself.",
  "Vul je wachtwoord in. Je cloud mag hierna meer zonder het jou te vragen.": "Enter your password. After this, your cloud may do more without asking you.",
+ "de uitslag ontbreekt": "the result is missing",
+ "Deze uitslag kan niet worden bewaard: {0}": "This result cannot be saved: {0}",
  "Deze vraag is al beantwoord of speelt niet meer": "This question has already been answered or no longer applies",
  "staat uit": "off",
  "Vanuit GitHub is gevraagd om bij te werken": "An update was requested from GitHub",

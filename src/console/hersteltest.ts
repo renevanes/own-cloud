@@ -5,10 +5,11 @@
  *
  * 'hersteltest-upcloud' doet dat met de kopie bij UpCloud, zoals het zou gaan als al je servers en alles bij Scaleway weg zijn: met alleen het token
  * van UpCloud en de noodsleutel. De tijdelijke server krijgt een sleutel die alleen kan lezen, dus de kopie kan er niet door veranderen; de uitkomst
- * komt in een eigen bucket, die daarna weg is. Je echte cloud wordt nergens naar gevraagd.
+ * komt in een eigen bucket, die daarna weg is. Je echte cloud wordt nergens naar gevraagd; hij krijgt alleen na afloop de uitslag (`meld`), voor in de app.
  */
 import crypto from "node:crypto";
 import { getAdapter } from "../cluster/adapters.js";
+import type { Buitenuitslag } from "../cluster/buitentest.js";
 import { sleep } from "../cluster/adapters/http.js";
 import { keysFor } from "../cluster/config.js";
 import { openUitkomst, type ProefUitkomst, proefUserData, verpakOpdracht } from "../cluster/herstelproef.js";
@@ -48,6 +49,8 @@ export async function oefen(x: {
   /** Voor de opdracht en de uitkomst. De server krijgt hiervan alleen tijdelijke links. */
   post: ObjectStore;
   schijfGb?: number; maxMs?: number;
+  /** Tot en met deze wijziging hoort alles erin te zitten. */
+  minstens?: number;
 }): Promise<ProefUitkomst> {
   const { o, post } = x, stap = (s: string) => o.log(`✓ ${s}`), wacht = o.wachtMs ?? 5000;
   const servers = makeProvider("upcloud", x.velden), keys = keysFor({ masterKey: x.masterKey });
@@ -58,7 +61,8 @@ export async function oefen(x: {
   const id = crypto.randomBytes(6).toString("hex"), token = crypto.randomBytes(32).toString("hex");
   // Deze server krijgt je hele cloud te zien, dus alleen met software die echt van ons is.
   const ref = x.image ?? "ghcr.io/renevanes/eigen-cloud:latest", image = (await vasteImages({ ref })).appImage ?? ref;
-  const opdracht = `proef/${id}.enc`, uitkomst = `proef/${id}-uit.enc`, logboek = `proef/${id}-log.txt`;
+  const opdracht = `proef/${id}.enc`, uitkomst = `proef/${id}-uit.enc`, logboek = `proef/${id}-log.txt`, begin = Date.now();
+  let uitslag: Omit<Buitenuitslag, "run"> | null = null;
   try {
     await post.put(opdracht, verpakOpdracht(token, { store: x.bron, dbKey: keys.db!.toString("hex"), blobKey: keys.blobs!.toString("hex"), uitkomstUrl: post.presignPut!(uitkomst, 7200)! }));
     await servers.create({ cluster: PROEF, nodeId: `p-${id}`, kind: "data", region: x.regio, size: maat.size, disk: x.schijfGb,
@@ -75,7 +79,8 @@ export async function oefen(x: {
       if (Date.now() > eind) throw new Error("De tijdelijke server gaf geen uitkomst. Probeer het later opnieuw; je echte cloud is niet veranderd.");
       await sleep(wacht);
     }
-    const u = openUitkomst(token, buf);
+    const u = openUitkomst(token, buf), b = u.bestanden, achter = u.ok && (u.seq ?? 0) < (x.minstens ?? 0);
+    uitslag = { opslag: x.bron.name, ok: u.ok && !achter, stap: achter ? "achter" : u.stap, begin, eind: Date.now(), ...(u.lastTs ? { tot: u.lastTs } : {}), ...(b ? { totaal: b.total, mist: b.missing, stuk: b.damaged, bytes: b.bytes ?? 0 } : {}), ...(u.inhoud ? { inhoud: u.inhoud } : {}) };
     if (!u.ok) throw new ProefFout(`Terughalen uit ${x.wat} lukte niet: ${{ database: "de back-up van de gegevens is niet te lezen", bestanden: "er ontbreken bestanden of ze zijn beschadigd", starten: "de app werkt niet met de teruggehaalde gegevens", klaar: "het ging aan het eind mis" }[u.stap]}`, verslag(u)); // u.fout kan namen uit je bestanden bevatten: niet in het openbare logboek
     stap(`Gegevens teruggehaald${u.lastTs ? `, bijgewerkt tot ${tijd(u.lastTs)}` : ""}`);
     stap("Alle bestanden zijn compleet en onbeschadigd");
@@ -84,6 +89,7 @@ export async function oefen(x: {
   } finally {
     await opruimen().then(() => stap("Tijdelijke server weggehaald"), () => o.log("! De tijdelijke server kon niet worden weggehaald. Haal hem weg in UpCloud Hub (de naam begint met herstelproef), want hij kost geld."));
     for (const k of [opdracht, uitkomst, logboek]) await post.delete(k).catch(() => {});
+    if (uitslag) await o.meld?.(uitslag);
   }
 }
 
@@ -93,7 +99,7 @@ export async function hersteltestKopie(o: Opties): Promise<{ domein: string; dra
     await opslag.zorgVoorBucket(plek.uuid, POSTVAK);
     const post = makeStore(k.bij(POSTVAK, await opslag.nieuweSleutel(plek.uuid, "proef-post")));
     await tot(() => post.list(""), wacht);
-    const u = await oefen({ o, velden: { token: o.upcloudToken }, regio: k.regio, image: k.c.image.ref, masterKey: k.masterKey, bron: k.bron, wat: "de kopie bij UpCloud", post, maxMs: 60 * 60_000, schijfGb: k.schijfGb });
+    const u = await oefen({ o, velden: { token: o.upcloudToken }, regio: k.regio, image: k.c.image.ref, masterKey: k.masterKey, bron: k.bron, wat: "de kopie bij UpCloud", post, maxMs: 60 * 60_000, schijfGb: k.schijfGb, minstens: manifest.lastSeq });
     const details = [`in de kopie ${k.gb.toFixed(2)} GB aan bestanden; je cloud was bij stand ${manifest.lastSeq} om ${tijd(manifest.updated)}`, ...verslag(u)];
     // Een volledige back-up kan heel zijn terwijl de wijzigingen erna ontbreken. De stand is van vóór de proef (hooguit een uur), dus die moet er helemaal in zitten.
     if ((u.seq ?? 0) < manifest.lastSeq) throw new ProefFout("Je cloud komt terug uit de kopie bij UpCloud, maar de laatste wijzigingen ontbreken. Je echte cloud is niet veranderd.", details);

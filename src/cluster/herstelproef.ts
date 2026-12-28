@@ -15,6 +15,7 @@ import { removeReplicationTriggers } from "./changelog.js";
 import { deriveKey, openJson, sealJson } from "./crypto.js";
 import { verifyRestoredBlobs } from "./recovery.js";
 import { sluitNetwerk } from "./netdicht.js";
+import { telInhoud, type Inhoud } from "./testuitslag.js";
 import { fetchUrl, makeStore, type StoreConfig } from "./stores.js";
 
 export interface ProefOpdracht { store: StoreConfig; dbKey: string; blobKey: string; uitkomstUrl: string }
@@ -29,6 +30,8 @@ export interface ProefUitkomst {
   seq?: number;
   /** Zoveel is er per onderdeel terug, geteld zoals het scherm Opslag dat doet. */
   delen?: { id: string; aantal: number }[];
+  /** Hoeveel mails, afspraken, foto's en bestanden er terug zijn. */
+  inhoud?: Inhoud;
   /** Hoe lang het terugzetten en het nakijken van de bestanden duurden, in ms. */
   duur?: { database?: number; bestanden?: number };
 }
@@ -68,6 +71,7 @@ export async function herstelproef(o: ProefOpdracht, dataDir: string): Promise<P
     try {
       const b = await verifyRestoredBlobs(db, store, Buffer.from(o.blobKey, "hex"), dataDir, TEGELIJK);
       uit.bestanden = { total: b.total, missing: b.missing, damaged: b.damaged, bytes: b.bytes, mis: b.failures };
+      uit.inhoud = telInhoud(db);
     } finally { db.close(); }
     uit.duur!.bestanden = Date.now() - begin;
     if (uit.bestanden.missing || uit.bestanden.damaged) throw new Error(`${uit.bestanden.missing} bestanden ontbreken en ${uit.bestanden.damaged} zijn beschadigd`);

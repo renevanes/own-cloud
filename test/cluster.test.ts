@@ -290,16 +290,18 @@ test("de slak: vermenigvuldigen, repliceren, failover, zelfherstel, fencing, bac
     assert.equal(r.status, 200, r.text);
     const ev = await waitFor("drill-resultaat", async () => {
       const s = await api(leader.api_url, "/api/cluster/status", { token });
-      return s.json?.events?.find((e: { kind: string }) => e.kind === "drill");
+      return s.json?.events?.find((e: { kind: string; ts: number }) => e.kind === "drill" && e.ts >= sinds);
     }, 30_000);
     assert.match(ev.message, /geslaagd/, ev.message);
-    // En de uitslag van deze test staat leesbaar op het scherm Back-uptests. Vlak na de start testte de cloud zichzelf ook al, toen er nog niets in stond.
-    const laatste = await waitFor("uitslag op het scherm", async () => {
+    // En de uitslag van deze test staat leesbaar op het scherm Back-uptests.
+    const scherm = await waitFor("uitslag op het scherm", async () => {
       const s = (await api(leader.api_url, "/api/backuptests", { token })).json;
-      return s?.bezig === null && s.tests[0]?.at > sinds && s.tests[0];
-    }, 30_000);
-    assert.equal(laatste.ok, true); assert.equal(laatste.plekken.length, 2);
+      return s?.bezig === null && s.laatste?.at >= sinds && s;
+    }, 30_000), { laatste } = scherm;
+    assert.equal(laatste.uit, "goed"); assert.equal(laatste.plekken.length, 2);
     for (const p of laatste.plekken) { assert.ok(p.goed > 0 && p.goed === p.totaal, JSON.stringify(p)); assert.ok(p.inhoud.mails > 0 && p.duur >= 0 && p.tot > 0, JSON.stringify(p)); }
+    // Vlak na de start testte de cloud zichzelf ook al, toen er nog niets in stond: dat bewees niets.
+    for (const t of scherm.tests.slice(1)) assert.equal(t.uit, "leeg", JSON.stringify(t)); assert.equal(scherm.leeg, scherm.tests.length - 1);
   });
 
   await t.test("10a. tijdmachine: verwijderde afspraak en foto terughalen", async () => {
