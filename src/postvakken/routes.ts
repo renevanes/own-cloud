@@ -1,5 +1,5 @@
 import type { FastifyInstance } from "fastify";
-import { hierSql, mailHier } from "../omgevingen/gesprek.js";
+import { hierGesprekSql, mailHier } from "../omgevingen/gesprek.js";
 import { omgevingen } from "../omgevingen/index.js";
 import { db } from "../db.js";
 import { requireAuth, requireOwner, uid } from "../auth.js";
@@ -54,11 +54,12 @@ const bronVan = (id: number) => bronnen().find((b) => b.postvak === id)?.address
 
 export function postvakRoutes(app: FastifyInstance) {
   app.addHook("preHandler", requireAuth);
-  const unread = (id: number) => db.prepare("SELECT COUNT(*) FROM messages WHERE user_id = ? AND folder = 'inbox' AND is_read = 0").pluck().get(id) as number;
+  // Met de index erbij genoemd: anders kan de database er een kiezen waarin ook alles staat wat al gelezen is.
+  const unread = (id: number, hier = "1") => db.prepare(`SELECT COUNT(*) FROM messages INDEXED BY messages_ongelezen WHERE user_id = ? AND folder = 'inbox' AND is_read = 0 AND ${hier}`).pluck().get(id) as number;
   /** Staan er gesprekken uit dit postvak in een andere omgeving (src/omgevingen/gesprek.ts), dan ook per omgeving hoeveel er ongelezen is. */
   const perOmgeving = (me: number, id: number) => {
     const alle = omgevingen(me), hier = alle.map((o) => mailHier(me, o, id)); if (!hier.some((h) => h?.los)) return {};
-    return { per: Object.fromEntries(alle.map((o, i) => { const h = hier[i]; return [o.id, h ? db.prepare(`SELECT COUNT(*) FROM messages WHERE user_id = ? AND folder = 'inbox' AND is_read = 0 AND ${hierSql(h)}`).pluck().get(id) as number : 0]; })) };
+    return { per: Object.fromEntries(alle.map((o, i) => { const h = hier[i]; return [o.id, h ? unread(id, hierGesprekSql(h)) : 0]; })) };
   };
   function overview(me: number) {
     const mine = new Set(postvakkenVan(me).map((p) => p.id)), owner = me === OWNER_ID, self = getUser(me)!, usage = owner ? storageUsage() : null;

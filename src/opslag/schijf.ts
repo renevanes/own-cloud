@@ -32,18 +32,39 @@ export async function loop(dir: string, zie: (file: string, st: fs.Stats) => voi
 }
 const opSchijf = (st: fs.Stats) => (st.blocks ?? 0) * 512;
 
-/** Alles waar de database nog naar verwijst, plus wat nog naar de back-up moet. Met de grootte, voor wat ingepakt kan zijn. */
-function inGebruik(): Map<string, number> {
-  const uit = new Map<string, number>();
-  // Twee keer uit een index: de tabel met berichten zelf lezen (met alle teksten) zou een grote cloud lang stilzetten.
-  const maat = new Map(db.prepare("SELECT id, size FROM messages INDEXED BY messages_ruimte").raw().all() as [number, number | null][]);
-  for (const [id, p] of db.prepare("SELECT id, raw_path FROM messages INDEXED BY messages_raw_path WHERE raw_path IS NOT NULL").raw().iterate() as Iterable<[number, string]>) uit.set(p, Math.max(uit.get(p) ?? 0, maat.get(id) ?? 0));
-  const wachtrij = db.prepare("SELECT 1 FROM sqlite_master WHERE type='table' AND name='blob_queue'").get() ? " UNION ALL SELECT rel, 0 FROM blob_queue" : "";
-  for (const { p, n } of db.prepare(`SELECT path AS p, size AS n FROM attachments
-    UNION ALL SELECT path, 0 FROM photos UNION ALL SELECT thumb_path, 0 FROM photos WHERE thumb_path IS NOT NULL
-    UNION ALL SELECT raw_path, 0 FROM mail_outbox UNION ALL SELECT raw_path, 0 FROM mail_wacht UNION ALL SELECT path, 0 FROM import_chunks UNION ALL SELECT path, 0 FROM kluis_delen UNION ALL SELECT path, 0 FROM appbackup_delen UNION ALL SELECT path, size FROM file_versions
-    UNION ALL SELECT path, size FROM files WHERE path IS NOT NULL${wachtrij}`).iterate() as Iterable<{ p: string; n: number | null }>) if (n || !uit.has(p)) uit.set(p, n ?? 0);
-  return uit;
+const PER = 2000, adem = () => new Promise<void>((r) => setImmediate(r));
+/**
+ * Alles waar de database nog naar verwijst, plus wat nog naar de back-up moet. Met de grootte, voor wat ingepakt kan zijn. In stukjes: in een grote
+ * cloud zijn het er honderdduizenden, en als de schijf het druk heeft stond je cloud daar tellen lang van stil.
+ */
+async function inGebruik() {
+  const uit = new Map<string, number>(), video = new Set<string>(), kluis = new Set<string>(), apps = new Set<string>();
+  const bij = (p: string | null, n: number | null) => { if (p && (n || !uit.has(p))) uit.set(p, Math.max(uit.get(p) ?? 0, n ?? 0)); };
+  // Mail uit de index waar de plek en de grootte in staan: de tabel met berichten zelf lezen (met alle teksten) zou een grote cloud lang stilzetten.
+  const mail = (waar: string) => db.prepare(`SELECT size, raw_path, id FROM messages INDEXED BY messages_inpakken WHERE raw_path IS NOT NULL AND ${waar} LIMIT ${PER}`).raw();
+  const zonder = mail("size IS NULL AND (raw_path, id) > (?, ?) ORDER BY raw_path, id"), met = mail("(size, raw_path, id) > (?, ?, ?) ORDER BY size, raw_path, id");
+  for (const [q, begin] of [[zonder, ["", 0]], [met, [-1, "", 0]]] as const) for (let na: readonly unknown[] | null = begin; na;) {
+    const l = q.all(...na) as [number | null, string, number][], laatste = l.at(-1);
+    for (const [n, p] of l) bij(p, n);
+    na = laatste && l.length === PER ? laatste.slice(-begin.length) : null; await adem();
+  }
+  const langs = async (tabel: string, kolommen: string[], zie: (p: string | null, n: number | null) => void) => {
+    const q = db.prepare(`SELECT rowid, ${kolommen.join(", ")} FROM ${tabel} WHERE rowid > ? ORDER BY rowid LIMIT ${PER}`).raw();
+    for (let na: number | null = 0; na !== null;) {
+      const l = q.all(na) as [number, string | null, number | null][];
+      for (const [, p, n] of l) zie(p, n);
+      na = l.length === PER ? l.at(-1)![0] : null; await adem();
+    }
+  };
+  for (const t of ["attachments", "files", "file_versions"]) await langs(t, ["path", "size"], bij);
+  await langs("photos", ["path", "is_video"], (p, film) => { bij(p, 0); if (p && film) video.add(p); });
+  await langs("photos", ["thumb_path"], (p) => bij(p, 0));
+  await langs("kluis_delen", ["path"], (p) => { bij(p, 0); if (p) kluis.add(p); });
+  await langs("appbackup_delen", ["path"], (p) => { bij(p, 0); if (p) apps.add(p); });
+  await langs("import_chunks", ["path"], (p) => bij(p, 0));
+  for (const t of ["mail_outbox", "mail_wacht"]) await langs(t, ["raw_path"], (p) => bij(p, 0));
+  if (db.prepare("SELECT 1 FROM sqlite_master WHERE type='table' AND name='blob_queue'").get()) await langs("blob_queue", ["rel"], (p) => bij(p, 0));
+  return { gebruikt: uit, video, kluis, apps };
 }
 
 interface Rest { rel: string; bytes: number; ingepakt: boolean; jong: boolean }
@@ -61,9 +82,9 @@ async function meetGegevens(now: number) {
     const jong = Math.max(st.mtimeMs, st.ctimeMs) >= now - DAG;
     if (INHOUD.test(rel) && (ingepakt || !jong)) los.push({ rel, bytes, id, ingepakt, jong }); else tel(id, bytes);
   });
-  const gebruikt = inGebruik();
-  const video = new Set(db.prepare("SELECT path FROM photos WHERE is_video = 1").pluck().all() as string[]), kluis = new Set(db.prepare("SELECT path FROM kluis_delen").pluck().all() as string[]), apps = new Set(db.prepare("SELECT path FROM appbackup_delen").pluck().all() as string[]);
+  const { gebruikt, video, kluis, apps } = await inGebruik(); let nr = 0;
   for (const r of los) {
+    if (++nr % PER === 0) await adem();
     if (r.ingepakt) gespaard += Math.max(0, Math.ceil((gebruikt.get(r.rel) ?? 0) / 4096) * 4096 - r.bytes);
     if (!gebruikt.has(r.rel) && !r.jong) { resten.push(r); tel("resten", r.bytes); }
     else tel(video.has(r.rel) ? "videos" : kluis.has(r.rel) ? "kluis" : apps.has(r.rel) ? "appbackups" : r.id, r.bytes);
@@ -109,7 +130,7 @@ export async function wisResten(now = Date.now()): Promise<number> {
     const weg = deel.filter((r) => !nodig.has(r.rel));
     removeUnreferencedFiles(weg.map((r) => r.rel));
     for (const r of weg) if (!staatHier(path.join(config.dataDir, r.rel))) n += r.bytes;
-    await new Promise((r) => setImmediate(r));
+    await adem();
   }
   vergeet();
   return n;

@@ -54,6 +54,7 @@ function cloudWeg() {
 export let booted = false;
 export async function boot() {
   if (maaktAf()) return;
+  clearTimeout(straksWeer); // logde je intussen zelf in, dan zou de app straks onder je handen opnieuw laden
   let r;
   try { r = await api("/api/me"); me = r.user; features.bijwerken.versie(r.version); kijkVersie(); } catch (err) { return err.status === undefined || err.status >= 502 ? cloudWeg() : showLogin(); }
   if (await taalVanAccount(r.taal)) return;
