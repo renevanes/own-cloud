@@ -61,7 +61,7 @@ test("klaarzetten voor onderweg: na één nieuwe taak alleen de taken opnieuw, e
   const { headers, open } = await begin(page, request); await page.addInitScript(() => { (window as any).EigenPhone = { info: () => "null" }; }); await open(); await klaargezet(page);
   const vragen: string[] = []; context.on("request", (r) => { if (r.serviceWorker()) vragen.push(new URL(r.url()).pathname + new URL(r.url()).search); });
   const vul = async () => { vragen.length = 0; await page.evaluate(() => navigator.serviceWorker.controller!.postMessage({ type: "voorraad", mail: {} })); await expect.poll(() => vragen.includes("/api/stand")).toBe(true); await page.waitForTimeout(300); await klaargezet(page); return vragen.filter((v) => v !== "/api/stand"); };
-  expect(await vul()).toEqual([]);
+  await expect.poll(vul, { timeout: 20_000 }).toEqual([]); // ververste Vandaag net zelf, dan staan die vragen er ook bij: nog eens kijken
   await request.post("/api/taken", { headers, data: { titel: "Band plakken" } }); const na = await vul();
   expect(na).toContain("/api/taken?aantal=200"); expect(na.filter((v) => /events|photos|contacts|bestanden|mail\/messages|notities|wijzer/.test(v))).toEqual([]);
   // Dezelfde versie: alleen de pagina zelf komt van de cloud, de rest van de app staat hier al.
