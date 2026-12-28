@@ -29,6 +29,7 @@ import { ruimExtraOp } from "./extraserver.js";
 import { terugRonde } from "./terug.js";
 import { ingreepRonde } from "../onderhoud/ingreep.js";
 import { Doorloop } from "./doorloop.js";
+import { antwoord as logboekVoor, startDelen } from "../centraallog/delen.js"; import { TAAKSOORTEN } from "../centraallog/soorten.js"; import { alleenHier, noteer } from "../centraallog/vang.js";
 import { vastRonde } from "./vastwacht.js";
 import { runJobs, autoHeal, createJob, choosePlacement, type JobType } from "./jobs.js";
 import { testNodig } from "./proefritme.js";
@@ -174,6 +175,7 @@ export class ClusterService {
     this.raft.start({ seeds: this.cfg.seeds, bootstrapLeader: this.cfg.bootstrapLeader, bootstrapTerm: this.cfg.bootstrapTerm });
     this.wireRuntime();
     setInterval(() => void this.loop(), 1000);
+    if (this.db) startDelen({ self: this.self, members: () => this.raft.members, vraag: (m, bericht) => rpc(this.keys.cluster, m.clusterUrl, bericht, 8000) });
     if (this.db) setInterval(() => this.brengWeg(), 1000);
     if (this.db) setInterval(() => void vastRonde(this), 30_000);
     if (this.cfg.joinToken) void this.joinLoop();
@@ -329,11 +331,13 @@ export class ClusterService {
   }
 
   event(kind: string, message: string, level: "info" | "warn" | "error" = "info", data?: unknown) {
-    console.log(`[${level}] ${kind}: ${message}`);
-    if (!this.db || !this.raft?.isLeader()) return;
-    try {
+    alleenHier(() => console.log(`[${level}] ${kind}: ${message}`));
+    if (this.db && this.raft?.isLeader()) try {
       this.db.prepare("INSERT INTO cluster_events (ts, level, kind, message, data) VALUES (?, ?, ?, ?, ?)").run(Date.now(), level, kind, message, data ? JSON.stringify(data) : null);
+      return;
     } catch (e) { if (!isNotLeader(e)) throw e; }
+    // Wie niet leidt mag niets in de database zetten: dan alleen in het centrale logboek.
+    noteer(level, TAAKSOORTEN.has(kind) ? "taak" : "cloud", message);
   }
 
   provider(name: string): Provider {
@@ -754,6 +758,8 @@ export class ClusterService {
       }
       case "nodeInfo":
         return { ...updates.localNodeInfo(), mist: this.ontbreekt(), kwijt: this.kwijt().length, alleenHier: this.db ? this.kopie.aantal() : 0 };
+      case "logboek":
+        return logboekVoor(m.heeft);
       case "kwijt":
         return { lijst: this.kwijt() };
       case "applyUpdate": {

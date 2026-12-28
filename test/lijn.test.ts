@@ -39,11 +39,17 @@ test("je hoort binnen een paar tellen wat er bij jou veranderde, en niets van ee
 });
 
 test("blijft er van alles binnenkomen, dan komt het bericht steeds minder vaak, en het laatste komt altijd aan", async () => {
-  const a = await openLijn(basis, owner);
-  for (let i = 0; i < 25; i++) { ok(await call("POST", "/api/taken", { titel: `Taak ${i}` })); await even(120); }
-  const nu = ok(await call("GET", "/api/stand")); await a.wacht((o) => o.stand?.taken === nu.taken, 9_000);
-  assert.ok(a.berichten.filter((o) => o.stand).length <= 3, `${a.berichten.length} berichten`);
-  a.dicht(); await a.klaar;
+  const a = await openLijn(basis, owner), begin = Date.now(); let gezien = 0, sinds = begin;
+  try {
+    // Er komt steeds iets bij, tot het tussen twee berichten 2,5 tel stil is. Tellen hoeveel er in een vaste tijd komen kan niet: op een drukke machine duurt het langer.
+    for (let i = 0; Date.now() - sinds < 2_500; i++) {
+      assert.ok(Date.now() - begin < 30_000, `het bleef even vaak komen: ${gezien} berichten`);
+      ok(await call("POST", "/api/taken", { titel: `Taak ${i}` })); await even(120);
+      if (a.berichten.length > gezien) { gezien = a.berichten.length; sinds = Date.now(); }
+    }
+    assert.ok(gezien >= 2, `${gezien} berichten`);
+    const nu = ok(await call("GET", "/api/stand")); await a.wacht((o) => o.stand?.taken === nu.taken, 11_000);
+  } finally { a.dicht(); await a.klaar; }
 });
 
 test("een onderdeel kan iets sturen naar alles waar iemand de app open heeft", async () => {

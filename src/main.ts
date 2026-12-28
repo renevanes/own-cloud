@@ -10,6 +10,7 @@ import path from "node:path";
 import { maakPlaats, nodigVoorHerstel, ruimKopieen } from "./cluster/plaats.js";
 import { houdVrij, schijfmeter } from "./schijfruimte.js";
 import { stopNetjes, vangFouten } from "./afronden.js";
+import { logdoos, startLogboek } from "./centraallog/vang.js";
 import { onthoudGezond, redJezelf, ruimDubbele, ruimHalveKopieen } from "./cluster/redding.js";
 
 const DATA_DIR = path.resolve(process.env.DATA_DIR ?? "./data");
@@ -114,6 +115,7 @@ async function restoreIfNeeded(cfg: import("./cluster/config.js").ClusterConfig)
 async function main() {
   // Docker vraagt met SIGTERM om te stoppen. Zonder antwoord wacht hij tien seconden, en lijkt het bij het opstarten op een storing (druk.ts).
   vangFouten();
+  await startLogboek(DATA_DIR);
   process.on("SIGTERM", () => void stopNetjes());
   if (process.env.NODE_ID && !process.env.CLUSTER_CONFIG) delete process.env.CLUSTER_CONFIG;
   const cfgFile = process.env.CLUSTER_CONFIG || path.join(DATA_DIR, "cluster.json");
@@ -162,6 +164,7 @@ async function main() {
   const { loadClusterConfig, keysFor } = await import("./cluster/config.js");
   const { deriveKey } = await import("./cluster/crypto.js");
   const cfg = loadClusterConfig(cfgFile);
+  logdoos()?.heet(cfg.nodeId);
   const keys = keysFor(cfg);
   if (keys.master) {
     process.env.SESSION_SECRET ||= deriveKey(keys.master, "session").toString("hex");

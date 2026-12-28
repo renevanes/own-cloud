@@ -34,19 +34,21 @@ before(async () => {
     await ok("POST", "/api/events", { title: naam, start: dag, end: dag + 36e5 });
     db.prepare("INSERT INTO bedrijf_over_mens (koppeling_id, extern, naam, adres) VALUES ('b', ?, ?, ?)").run(`${nr}`, naam, `mens${nr}@bedrijf.test`); db.prepare("INSERT INTO bedrijf_over_schijf (koppeling_id, extern, naam) VALUES ('b', ?, ?)").run(`${nr}`, naam);
   }
+  for (const [nr, naam] of [MET, ZONDER, LOS, "Iets anders"].entries()) db.prepare("INSERT INTO cluster_events (ts, level, kind, message) VALUES (?, 'info', 'node', ?)").run(Date.now() - nr, naam);
   db.prepare("INSERT INTO bedrijf_over (koppeling_id, user_id, naam, stand, delen, tot, gemaakt) VALUES ('b', 1, 'bedrijf.test', 'gestopt', '{}', 1, 1)").run();
 });
 after(async () => { await app.close(); db.close(); fs.rmSync(tmp, { recursive: true, force: true }); });
 
 test("in elk scherm vindt een woord zonder accenten ook wat er met accenten staat, en andersom", async () => {
   const plekken: [string, string, number][] = [
+    ["Centraal logboek", "/api/centraallog?zoek=", 3],
     ["Bedrijf overzetten: mensen", "/api/bedrijfover/mensen?zoek=", 3], ["Bedrijf overzetten: schijven", "/api/bedrijfover/schijven?zoek=", 3],
     ["Taken", "/api/taken?q=", 6], ["Notities", "/api/notities?q=", 6], ["Bestanden", "/api/bestanden?q=", 3], ["Foto's", "/api/photos?q=", 3], ["Chat", "/api/chat/zoek?q=", 3], ["Agenda", `/api/events?from=${dag - 864e5}&to=${dag + 864e5}&q=`, 3],
     ["Mail", "/api/mail/messages?q=", 3], ["Mail van", "/api/mail/messages?q=van:", 3], ["Mail aan", "/api/mail/messages?q=aan:", 3], ["Mail onderwerp", "/api/mail/messages?q=onderwerp:", 3],
     ...["contacten", "mail", "agenda", "bestanden", "fotos", "chat"].map((s): [string, string, number] => [`Alles: ${s}`, `/api/zoeken?soort=${s}&q=`, 3]), ...["taken", "notities"].map((s): [string, string, number] => [`Alles: ${s}`, `/api/zoeken?soort=${s}&q=`, 6]),
   ];
   for (const [naam, url, aantal] of plekken) for (const q of [MET, ZONDER, LOS, "IDEEËN", "ideeen"]) {
-    const r = await ok("GET", url + encodeURIComponent(q)), n = Array.isArray(r) ? r.length : r.schijven ? r.schijven.length : r.groepen ? r.groepen.reduce((t: number, g: any) => t + g.totaal, 0) : r.totaal ?? (r.items ?? r.mensen).length;
+    const r = await ok("GET", url + encodeURIComponent(q)), n = Array.isArray(r) ? r.length : r.schijven ? r.schijven.length : r.groepen ? r.groepen.reduce((t: number, g: any) => t + g.totaal, 0) : r.totaal ?? (r.items ?? r.mensen ?? r.regels).length;
     assert.equal(n, aantal, `${naam}, zoeken op ${q}`);
   }
   for (const q of ["%", "_", "100%"]) for (const url of ["/api/taken?q=", "/api/notities?q=", "/api/bestanden?q=", "/api/photos?q="]) { const r = await ok("GET", url + encodeURIComponent(q)); assert.equal(Array.isArray(r) ? r.length : r.totaal, 0, `${url}${q} is geen jokerteken`); }

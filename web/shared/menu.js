@@ -154,6 +154,7 @@ export const MENU = {
     { doe: "beheer", naam: "Beheer: servers en back-ups", sub: "Starten, laten slapen en wakker maken", icoon: "server", als: ["app"] },
     { sec: "telefoon", naam: "Beheer staat in de app", sub: "Starten, slapen en sleutels", icoon: "telefoon", als: ["browser"], ook: true },
     { sec: "achtergrond", naam: "Op de achtergrond", sub: "Wat er loopt, stilzetten of meteen doen", icoon: "ververs" },
+    { sec: "centraallog", naam: "Centraal logboek", sub: "Wat servers, taken en de app melden", icoon: "logboek" },
   ] },
   nieuw: { naam: "Nog een cloud", onder: "mijncloud", uitleg: "Dit heb je maar zelden nodig. Je cloud van nu blijft gewoon werken.", regels: [
     { doe: "andere", naam: "Een andere cloud openen", sub: "Erbij in deze app, met een adres of een uitnodiging", icoon: "wissel", als: ["app"] },

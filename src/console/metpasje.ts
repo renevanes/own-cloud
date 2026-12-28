@@ -50,7 +50,7 @@ export async function metPasje(actie: string, o: PasOpties): Promise<{ draait: b
       o.log(`  ${n.isLeader ? "Hoofdcloud" : n.kind === "witness" ? "Getuige" : "Reserve"} in ${n.place}: ${n.status !== "ready" ? "wordt aangesloten" : n.isLeader || Date.now() - (n.lastContact ?? 0) < 60_000 ? "doet mee" : "antwoordt niet"}, versie ${u?.nodes?.[n.id]?.version ?? "onbekend"}`);
     const mis = (begin.gezondheid?.checks ?? []).filter((c: { status: string }) => c.status === "fail" || c.status === "warn").length;
     o.log(mis ? `○ ${mis} ${mis === 1 ? "punt vraagt" : "punten vragen"} aandacht bij Gezondheid` : "✓ Bij Gezondheid is alles in orde");
-    return { draait: true, ...(o.lees ? { gezondheid: regelsVanStand(begin.cluster, begin.gezondheid, begin.bewaking, begin.opslag) } : {}) };
+    return { draait: true, ...(o.lees ? { gezondheid: regelsVanStand(begin.cluster, begin.gezondheid, begin.bewaking, begin.opslag, begin.logboek) } : {}) };
   }
   if (INGREEP.includes(actie)) {
     const r = await stuur(actie);

@@ -13,6 +13,8 @@ import type { FastifyInstance, FastifyRequest } from "fastify";
 import { foutHaak } from "./afronden.js";
 import { string, object } from "./apiContract.js";
 import { requireAuth, uid } from "./auth.js";
+import { regels } from "./centraallog/routes.js";
+import { noteer } from "./centraallog/vang.js";
 import { runtime } from "./cluster/runtime.js";
 import { config } from "./config.js";
 import { db } from "./db.js";
@@ -52,13 +54,14 @@ function uitleg(e: unknown): string {
   return stukken.join("\n");
 }
 
-/** Bewaart de fout en geeft het kenmerk. Dezelfde fout op dezelfde plek binnen tien minuten houdt zijn kenmerk. */
-export function bewaarProbleem(wat: string, status: number, fout: unknown, nu = Date.now()): string {
+/** Bewaart de fout en geeft het kenmerk. Dezelfde fout op dezelfde plek binnen tien minuten houdt zijn kenmerk. `alGenoteerd`: staat al in het centrale logboek. */
+export function bewaarProbleem(wat: string, status: number, fout: unknown, nu = Date.now(), alGenoteerd = false): string {
   const tekst = schoon(uitleg(fout), 3000), l = alles(), oud = l.find((p) => p.wat === wat && p.tekst === tekst && nu - p.at < SAMEN_MS);
   if (oud) { oud.keer++; oud.at = nu; }
   const p = oud ?? { kenmerk: nieuwKenmerk(), at: nu, versie: VERSION(), wat, status, keer: 1, tekst };
   lijst = [p, ...l.filter((x) => x !== oud)].slice(0, MAX);
   wacht ??= setTimeout(schrijf, SCHRIJF_MS).unref();
+  if (!alGenoteerd) { const [een, ...rest] = tekst.split("\n"); noteer("error", "techniek", [`${wat}, antwoord ${status}: ${een} (${p.kenmerk})`, ...rest].join("\n")); }
   return p.kenmerk;
 }
 /** Welk verzoek: de route zoals hij in de code staat, dus zonder namen of nummers. */
@@ -67,7 +70,7 @@ export const verzoek = (req: FastifyRequest) => `${req.method} ${req.routeOption
 /** Aanroepen vóór de routes. Elk antwoord met een storing (500 en hoger) krijgt een kenmerk, ook als de route zelf de zin maakte. */
 export async function installProblemen(app: FastifyInstance) {
   ({ schoon } = await import(new URL("../web/shared/schoon.js", import.meta.url).href) as { schoon: typeof schoon });
-  foutHaak.bewaar = (soort, e, stopt) => { bewaarProbleem(soort, 500, e); if (stopt) schrijf(); };
+  foutHaak.bewaar = (soort, e, stopt) => { bewaarProbleem(soort, 500, e, Date.now(), true); if (stopt) schrijf(); };
   // Zonder async, om dezelfde reden als in src/taal/berichten.ts.
   app.addHook("preSerialization", (req, reply, inhoud, klaar) => {
     const x = inhoud as { error?: unknown; kenmerk?: unknown } | null;
@@ -84,16 +87,17 @@ export function probleemRoutes(app: FastifyInstance) {
     if (!eigenaar) return basis;
     const l = alles(), gezocht = l.find((p) => p.kenmerk === req.query.kenmerk);
     const kort = (s: string | null) => schoon(s ?? "", 400);
+    // Een andere server maakte het kenmerk: dan staat het in het centrale logboek.
+    const elders = gezocht || !req.query.kenmerk ? undefined : regels({ welke: "techniek", aantal: 1, zoek: req.query.kenmerk }, uid(req)).regels.find((r) => r.tekst.includes(`(${req.query.kenmerk})`));
     return {
       ...basis, gestart: Math.round(nu - process.uptime() * 1000), server: runtime.server || null,
       servers: (db.prepare("SELECT name, id, kind, provider, region, status, last_error FROM nodes WHERE status != 'removed' ORDER BY created").all() as { name: string | null; id: string; kind: string; provider: string; region: string | null; status: string; last_error: string | null }[])
         .map((n) => ({ naam: n.name || n.id, soort: n.kind, waar: [n.provider, n.region].filter(Boolean).join(" "), stand: n.status, mis: kort(n.last_error) || null })),
-      probleem: gezocht ?? null,
+      probleem: gezocht ?? (elders ? { kenmerk: req.query.kenmerk!, at: elders.tot, versie: "?", wat: elders.waar ?? "?", status: 500, keer: elders.keer, tekst: elders.detail ?? elders.tekst } satisfies Probleem : null),
       eerder: l.filter((p) => p !== gezocht && nu - p.at < 2 * DAG).slice(0, 4).map((p) => ({ ...p, tekst: p.tekst.split("\n").slice(0, 4).join("\n") })),
-      gebeurd: [
-        ...(db.prepare("SELECT ts, message FROM cluster_events WHERE level != 'info' AND ts > ? ORDER BY id DESC LIMIT 6").all(nu - 2 * DAG) as { ts: number; message: string }[]).map((e) => ({ at: e.ts, tekst: kort(e.message) })),
-        ...(db.prepare("SELECT updated, type, error FROM cluster_jobs WHERE status = 'failed' AND updated > ? ORDER BY updated DESC LIMIT 4").all(nu - 2 * DAG) as { updated: number; type: string; error: string | null }[]).map((j) => ({ at: j.updated, tekst: `${j.type}: ${kort(j.error)}` })),
-      ].sort((a, b) => b.at - a.at),
+      // Van alle servers en taken samen; wat de app zelf meldde staat hieronder.
+      gebeurd: regels({ welke: "mis", aantal: 20 }, uid(req), nu).regels.filter((r) => r.soort !== "app" && r.tot > nu - 2 * DAG).slice(0, 12)
+        .map((r) => ({ at: r.tot, tekst: `${r.waar ? `${r.waar}: ` : ""}${kort(r.tekst)}${r.keer > 1 ? ` (${r.keer} keer)` : ""}` })),
       app: (db.prepare("SELECT at, version, soort, text FROM app_errors WHERE user_id = ? AND at > ? ORDER BY at DESC LIMIT 2").all(uid(req), nu - 2 * DAG) as { at: number; version: string; soort: string; text: string }[])
         .map((f) => ({ at: f.at, versie: f.version, soort: f.soort, tekst: schoon(f.text.split("\n").slice(0, 8).join("\n"), 1200) })),
     };
