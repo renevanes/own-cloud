@@ -161,6 +161,7 @@ export const MENU = {
     { sec: "telefoon", naam: "Dit doe je in de app", sub: "Zet de app op je telefoon om te beginnen", icoon: "telefoon", als: ["browser"], ook: true },
   ] },
   hulp: { naam: "Hulp", onder: "begin", regels: [
+    { sec: "probleem", naam: "Probleem doorgeven", sub: "Klaar om te plakken bij Claude of wie je helpt", icoon: "kopieer" },
     { sec: "doen", naam: "Wat moet er nog", sub: "Alles wat openstaat in één lijst", icoon: "taken" },
     { naar: "zoeken", naam: "Hoe doe ik dat?", sub: "Zoek op wat je wilt doen", icoon: "zoek" },
     { naar: "assistent", naam: "Vraag het de assistent", sub: "Die kent de weg in de app", icoon: "assistent" },

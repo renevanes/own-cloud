@@ -56,6 +56,7 @@ import { bedrijfInrichtRoutes } from "./bedrijfinrichten.js";
 import { noodhulpRoutes } from "./noodhulp/index.js";
 import { GITHUB_ROUTE, onderhoudRoutes } from "./onderhoud/index.js";
 import { foutenRoutes } from "./fouten.js";
+import { bewaarProbleem, installProblemen, probleemRoutes, verzoek } from "./problemen.js";
 import { installBlokkade } from "./security/blokkade.js";
 import { veiligheidRoutes } from "./security/veiligheid.js";
 import { eisenRoutes } from "./security/eisen.js";
@@ -197,7 +198,7 @@ export async function buildApp() {
   installOperations(app); installKindgrens(app);
   installBewaking(app);
   installCloudlog(app);
-  taalBerichten(app);
+  taalBerichten(app); await installProblemen(app);
   await app.register(fastifyStatic, { root: path.resolve(here, "../web"), prefix: "/" });
   huisstijlOpenbaar(app, path.resolve(here, "../web"));
   // iPhone en iPad zoeken dit icoon als je de webapp op het beginscherm zet (SVG kennen ze daar niet).
@@ -238,11 +239,12 @@ export async function buildApp() {
   // Na alles wat iemand kan tegenhouden: deze twee geven zelf al antwoord.
   webSchilRoutes(app, path.resolve(here, "../web")); taalSchermen(app, path.resolve(here, "../web"), "web");
 
-  app.setErrorHandler((err, _req, reply) => {
+  app.setErrorHandler((err, req, reply) => {
     if (isNotLeader(err)) return reply.code(503).header("retry-after", "3").send({ error: "Even geduld: het cluster wisselt van leider. Probeer het zo opnieuw." });
     const code = (err as { statusCode?: number }).statusCode ?? 500;
-    if (code >= 500) console.error(err);
-    return reply.code(code).send({ error: code >= 500 && code !== 507 ? "Er ging iets mis aan onze kant. Probeer het later opnieuw." : (err as Error).message });
+    const kenmerk = code >= 500 ? bewaarProbleem(verzoek(req), code, err) : undefined;
+    if (kenmerk) console.error(kenmerk, err);
+    return reply.code(code).send({ error: code >= 500 && code !== 507 ? "Er ging iets mis aan onze kant. Probeer het later opnieuw." : (err as Error).message, ...(kenmerk ? { kenmerk } : {}) });
   });
 
   // Een computer probeert een groot bestand niet vanzelf opnieuw: daar wachten we langer tot de tweede kopie er staat.
@@ -317,7 +319,7 @@ export async function buildApp() {
   await app.register(async (s) => pushRoutes(s));
   await app.register(async (s) => meldingRoutes(s));
   await app.register(async (s) => standRoutes(s)); await app.register(async (s) => lijnRoutes(s));
-  await app.register(async (s) => foutenRoutes(s));
+  await app.register(async (s) => foutenRoutes(s)); probleemRoutes(app);
   await app.register(async (s) => veiligheidRoutes(s)); await app.register(async (s) => eisenRoutes(s)); await app.register(async (s) => gastenBeheer(s)); await app.register(async (s) => noodhulpRoutes(s)); await app.register(async (s) => onderhoudRoutes(s)); await app.register(toestelRoutes);
   await app.register(async (s) => outboxRoutes(s));
   await app.register(async (s) => gemakRoutes(s));

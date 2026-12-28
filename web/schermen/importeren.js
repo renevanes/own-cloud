@@ -1,5 +1,6 @@
 /** Mail en agenda uit een bestand halen. */
 import { phoneScreen } from "../features/fold.js";
+import { melding } from "../features/melding.js";
 import { $, $$, api, esc, fmtSize } from "./basis.js";
 import { features } from "./onderdelen.js";
 
@@ -19,7 +20,7 @@ export async function loadUploads() {
   // Heb je de export al, dan hoeft de uitleg op de telefoon niet meer open.
   if (ups.length) uitlegDicht();
   $("#startImport").disabled = !ups.length || ups.some((u) => u.received < u.size);
-  $("#uploadList").onclick = async (e) => { const b = e.target.closest("[data-remove-upload]"); if (!b || !confirm("Deze upload verwijderen?")) return; try { await api(`/api/import/uploads/${b.dataset.removeUpload}`, { method: "DELETE" }); await loadUploads(); } catch (err) { alert(err.message); } };
+  $("#uploadList").onclick = async (e) => { const b = e.target.closest("[data-remove-upload]"); if (!b || !confirm("Deze upload verwijderen?")) return; try { await api(`/api/import/uploads/${b.dataset.removeUpload}`, { method: "DELETE" }); await loadUploads(); } catch (err) { melding(err.message); } };
   const st = await api("/api/import/status");
   if (st.progress) renderImport(st);
   const { vrij } = await api("/api/import/ruimte");
@@ -61,7 +62,7 @@ export function initImport() {
     if (!list.length) return alert("Kies de zip-bestanden van Google of Apple (of .mbox, .eml, .ics, .vcf of .csv).");
     for (const f of list) pending.set(f.name + "|" + f.size, f);
     await loadUploads();
-    for (const f of list) { try { await uploadFile(f); } catch (e) { alert(`${f.name}: ${e.message}`); } }
+    for (const f of list) { try { await uploadFile(f); } catch (e) { melding(`${f.name}: ${e.message}`); } }
     loadUploads();
   };
   $("#takeoutInput").onchange = (e) => take(e.target.files);
@@ -70,7 +71,7 @@ export function initImport() {
   dz.addEventListener("drop", (e) => { e.preventDefault(); dz.classList.remove("over"); take(e.dataTransfer.files); });
   $("#startImport").onclick = async () => {
     try { await api("/api/import/start", { method: "POST", body: { map: $("#importMap").value, omgeving: Number($("#importOmgeving select").value) || undefined } }); await kijkImport(); }
-    catch (e) { alert(e.message); }
+    catch (e) { melding(e.message); }
   };
 }
 
@@ -103,7 +104,7 @@ function renderImport(st) {
     ${!p.log.length ? "" : phoneScreen() ? `<details class="import-mis" data-log><summary>Wat er gebeurde</summary>${log(p)}</details>` : log(p)}
     ${st.running ? '<button class="ghost danger" data-import-action="cancel">Import stoppen</button>' : ['paused', 'cancelled'].includes(st.status) ? '<button class="ghost" data-import-action="resume">Opnieuw proberen</button>' : ""}`;
   for (const wat of open) el.querySelector(`.import-mis${wat}`)?.setAttribute("open", "");
-  el.querySelector("[data-import-action]")?.addEventListener("click", async (e) => { try { await api(`/api/import/jobs/${st.id}/${e.target.dataset.importAction}`, { method: "POST", body: {} }); renderImport(await api("/api/import/status")); } catch (err) { alert(err.message); } });
+  el.querySelector("[data-import-action]")?.addEventListener("click", async (e) => { try { await api(`/api/import/jobs/${st.id}/${e.target.dataset.importAction}`, { method: "POST", body: {} }); renderImport(await api("/api/import/status")); } catch (err) { melding(err.message); } });
 }
 
 /** De knoppen op dit scherm; app.js roept dit één keer aan. */
