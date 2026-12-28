@@ -143,12 +143,21 @@ test("een hele omgeving verhuizen of weghalen neemt losse gesprekken mee, en opr
   await doe("POST", `/api/omgevingen/${werk}/verhuis`, { naar: club }); assert.ok((await inbox(`omgeving=${club}`)).includes("Losse vraag")); await doe("POST", "/api/omgevingen/terug"); assert.ok((await inbox(`omgeving=${werk}`)).includes("Losse vraag"));
   // Hoeveel er ongelezen is, telt per omgeving.
   const vak = (await doe("GET", "/api/postvakken")).own; assert.ok(vak.per[werk] >= 1); assert.equal(vak.per[prive] + vak.per[werk] + (vak.per[club] ?? 0), vak.unread);
-  const over = (await doe("GET", "/api/omgevingen/verplaatst")).length; assert.ok(over > 0); ruimVerplaatst(); assert.equal((await doe("GET", "/api/omgevingen/verplaatst")).length, over);
-  db.prepare("DELETE FROM messages WHERE id = ?").run(id); ruimVerplaatst(Date.now() + 40 * 864e5); assert.deepEqual(await doe("GET", "/api/omgevingen/verplaatst"), []); assert.equal(db.prepare("SELECT COUNT(*) FROM omgeving_verhuis_stap").pluck().get(), 0); assert.ok(!(await inbox(`omgeving=${werk}`)).includes("Losse vraag"));
+  const over = (await doe("GET", "/api/omgevingen/verplaatst")).length; assert.ok(over > 0); await ruimVerplaatst(); assert.equal((await doe("GET", "/api/omgevingen/verplaatst")).length, over);
+  db.prepare("DELETE FROM messages WHERE id = ?").run(id); await ruimVerplaatst(Date.now() + 40 * 864e5); assert.deepEqual(await doe("GET", "/api/omgevingen/verplaatst"), []); assert.equal(db.prepare("SELECT COUNT(*) FROM omgeving_verhuis_stap").pluck().get(), 0); assert.ok(!(await inbox(`omgeving=${werk}`)).includes("Losse vraag"));
   await doe("DELETE", `/api/omgevingen/${club}`, { naar: prive }); assert.equal(db.prepare("SELECT COUNT(*) FROM omgeving_plek WHERE omgeving_id = ?").pluck().get(club), 0);
 });
 
 test("zolang een server nog bijgewerkt wordt verplaatsen we niets", async () => {
   const was = runtime.featureMissing; runtime.featureMissing = (f) => f === "omgevingen-los-v1";
   try { await doe("POST", `/api/omgevingen/${werk}/breng`, { keuze: [{ soort: "foto", ids: [20] }] }, 503); await doe("GET", `/api/omgevingen/${prive}/los?soort=foto`); } finally { runtime.featureMissing = was; }
+});
+
+test("opruimen gaat in stukjes, en alleen gesprekken zonder mail gaan weg", async () => {
+  const plek = db.prepare("INSERT INTO omgeving_plek (user_id, soort, ding, omgeving_id) VALUES (1, 'gesprek', ?, ?)"), bericht = db.prepare("INSERT INTO messages (message_id, thread_key, date, user_id) VALUES (?, ?, 1, 1)");
+  db.exec("DELETE FROM omgeving_plek WHERE soort = 'gesprek'");
+  db.transaction(() => { for (let i = 0; i < 900; i++) { plek.run(`1:<stuk:${i}@x.test>`, werk); if (i % 3) bericht.run(`stuk${i}`, `<stuk:${i}@x.test>`); } })();
+  const tel = () => db.prepare("SELECT COUNT(*) FROM omgeving_plek WHERE soort = 'gesprek'").pluck().get();
+  const klaar = ruimVerplaatst(); assert.ok((tel() as number) > 600, "nog niet alles in één keer"); await klaar;
+  assert.equal(tel(), 600); assert.equal(db.prepare("SELECT COUNT(*) FROM omgeving_plek p WHERE soort = 'gesprek' AND NOT EXISTS (SELECT 1 FROM messages WHERE thread_key = substr(p.ding, 3))").pluck().get(), 0);
 });

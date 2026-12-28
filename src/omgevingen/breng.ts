@@ -266,10 +266,21 @@ export async function zetVerplaatstTerug(me: number, id: string): Promise<{ teru
   return uit;
 }
 
-/** Wat te oud is om nog terug te zetten, en gesprekken waarvan alle mail weg is. */
-export function ruimVerplaatst(nu = Date.now()) {
+/** Is alle mail van dit gesprek weg? */
+const LEEG = "NOT EXISTS (SELECT 1 FROM messages m WHERE m.user_id = CAST(ding AS INTEGER) AND m.thread_key = substr(ding, instr(ding, ':') + 1))";
+/**
+ * Wat te oud is om nog terug te zetten, en gesprekken waarvan alle mail weg is. Die gesprekken in stukjes: alles in één vraag duurde op een
+ * koude schijf ruim vier seconden, en zolang wacht iedereen.
+ */
+export async function ruimVerplaatst(nu = Date.now()) {
   if (!runtime.isLeader() || losDicht()) return;
   for (const me of db.prepare("SELECT DISTINCT user_id FROM omgeving_verhuis").pluck().all() as number[]) db.prepare("DELETE FROM omgeving_verhuis WHERE user_id = ? AND op <= ?").run(me, nu - verhuisDagen(me) * DAG);
   db.prepare("DELETE FROM omgeving_verhuis_stap WHERE verhuis_id NOT IN (SELECT id FROM omgeving_verhuis)").run();
-  db.prepare("DELETE FROM omgeving_plek WHERE soort = 'gesprek' AND NOT EXISTS (SELECT 1 FROM messages m WHERE m.user_id = CAST(ding AS INTEGER) AND m.thread_key = substr(ding, instr(ding, ':') + 1))").run();
+  const lees = db.prepare(`SELECT rowid AS nr, ${LEEG} AS leeg FROM omgeving_plek WHERE soort = 'gesprek' AND rowid > ? ORDER BY rowid LIMIT 200`), weg = db.prepare(`DELETE FROM omgeving_plek WHERE rowid = ? AND soort = 'gesprek' AND ${LEEG}`);
+  for (let na = 0; ;) {
+    const stuk = lees.all(na) as { nr: number; leeg: number }[]; if (!stuk.length) return;
+    for (const r of stuk) if (r.leeg) weg.run(r.nr);
+    na = stuk.at(-1)!.nr; await even();
+    if (!runtime.isLeader()) return;
+  }
 }
