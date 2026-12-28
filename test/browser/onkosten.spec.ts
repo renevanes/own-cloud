@@ -1,6 +1,7 @@
 import { test, expect, type Page } from "@playwright/test";
 import { meet, volgLaden } from "../helpers/kaders.js";
 import { ADRES } from "./adres.js";
+import { inTaal } from "./toestel.js";
 import { vensterDicht } from "../helpers/vensterdicht.js";
 
 const fouten: string[] = [];
@@ -74,9 +75,10 @@ test("onkosten: invullen, beslissen en uitbetalen passen op een smalle telefoon,
   const zonder = { bedrag: 1234567, winkel: LANG }, rit = { van: LANG, naar: LANG, meters: 1234500, retour: true }, a = await maak("zonder", zonder), b = await maak("km", rit), c = await maak("zonder", zonder), d = await maak("km", { ...rit, retour: false }), e = await maak("zonder", { bedrag: null }, false);
   for (const [id, goed] of [[a, true], [c, false]] as const) await stuur(baas, "POST", `/api/onkosten/${id}/besluit`, { goed, reden: goed ? undefined : `Vraag het even aan ${LANG}` }); await stuur(ander, "PUT", "/api/onkosten/rekening", { iban: "NL91ABNA0417164300", naam: LANG });
   const wie = (await (await baas.request.get("/api/onkosten/uitbetalen")).json()).items[0].wie.id;
-  for (const taal of ["nl", "en"]) for (const [p, delen] of [[baas, ["beslissen", b, "uitbetalen", `uitbetalen/${wie}`]], [ander, ["", a, b, c, d, e]]] as [Page, string[]][]) {
-    if (taal === "en") await p.context().addCookies([{ name: "taal", value: "en", url: ADRES }]);
-    for (const deel of delen) { await p.goto(`/#deel/onkosten/${deel}`); await p.reload(); await expect(p.locator("[data-deel=onkosten] .ds-vak > *").first()).toBeVisible(); if (process.env.SCHERM) await p.screenshot({ path: `${process.env.SCHERM}/lang-${taal}-${p === baas ? "baas" : "ander"}-${delen.indexOf(deel)}.png` }); for (const f of await p.evaluate(meet) as string[]) fout.push(`${taal} ${delen.indexOf(deel)} ${p === baas ? "baas" : "ander"}: ${f}`); }
+  for (const taal of ["nl", "en"]) for (const [wiens, delen] of [[baas, ["beslissen", b, "uitbetalen", `uitbetalen/${wie}`]], [ander, ["", a, b, c, d, e]]] as [Page, string[]][]) {
+    const p = taal === "nl" ? wiens : await inTaal(wiens, taal);
+    for (const deel of delen) { await p.goto(`/#deel/onkosten/${deel}`); await p.reload(); await expect(p.locator("[data-deel=onkosten] .ds-vak > *").first()).toBeVisible(); if (process.env.SCHERM) await p.screenshot({ path: `${process.env.SCHERM}/lang-${taal}-${wiens === baas ? "baas" : "ander"}-${delen.indexOf(deel)}.png` }); for (const f of await p.evaluate(meet) as string[]) fout.push(`${taal} ${delen.indexOf(deel)} ${wiens === baas ? "baas" : "ander"}: ${f}`); }
+    if (p !== wiens) await p.context().close();
   }
   await baas.close(); await ander.close(); expect(fout).toEqual([]);
 });
