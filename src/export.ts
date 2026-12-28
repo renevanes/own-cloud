@@ -70,6 +70,8 @@ const selections = {
   signers: "SELECT id,stuk_id,naam,mail,ik,status,op,tekende,reden,ip,toestel,code FROM teken_mensen WHERE user_id=? ORDER BY stuk_id,nr",
   signingLog: "SELECT stuk_id,op,wat,wie FROM teken_log WHERE user_id=? ORDER BY op",
   contractTexts: "SELECT naam,soort,taal,tekst,gemaakt FROM teken_teksten WHERE user_id=? ORDER BY gemaakt",
+  expenses: "SELECT id,soort,stand,file_id,naam,winkel,datum,bedrag,btw,meters,tarief,van,naar,retour,categorie,omschrijving,project,met,gevraagd,besluit,reden,betaald,gemaakt FROM onkosten WHERE user_id=? ORDER BY gemaakt",
+  expenseAccount: "SELECT iban,naam FROM onkosten_rekening WHERE user_id=?",
   questionnaires: "SELECT id,titel,uitleg,vragen,status,tot,anoniem,samen,gemaakt FROM vragenlijsten WHERE user_id=? ORDER BY gemaakt",
   // Van een anonieme lijst pas vanaf drie antwoorden, net als op het scherm (src/vragenlijsten).
   questionnaireAnswers: "SELECT a.lijst_id,a.naam,a.antwoorden,a.gemaakt FROM vragenlijst_antwoorden a JOIN vragenlijsten l ON l.id=a.lijst_id WHERE l.user_id=? AND (l.anoniem=0 OR (SELECT COUNT(*) FROM vragenlijst_antwoorden x WHERE x.lijst_id=l.id)>=3)",

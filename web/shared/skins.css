@@ -69,7 +69,7 @@
 }
 [data-skin=glas] :is(.bovenbalk, .topbar) { --muted: color-mix(in srgb, var(--inkt) 88%, transparent); }
 [data-skin=glas] #aiZweef { background: var(--vol-panel); }
-[data-skin=glas] :is(.search, #photoGrid h3, .contact-rijen.met-letter h3, .settings-nav, .reader .actions, .tm-actions, .pa-form > .pa-knoppen, .ww-plakt, .blad th) { background: none; backdrop-filter: blur(18px); -webkit-backdrop-filter: blur(18px); }
+[data-skin=glas] :is(.search, #photoGrid h3, .contact-rijen.met-letter h3, .settings-nav, .reader .actions, .tm-actions, .pa-form > .pa-knoppen, .ok-form > .ok-knoppen, .ww-plakt, .blad th) { background: none; backdrop-filter: blur(18px); -webkit-backdrop-filter: blur(18px); }
 @media (max-width: 900px) { [data-skin=glas] .tab { border-radius: 22px; } [data-skin=glas] .tab:not([hidden]) { border: 1px solid color-mix(in srgb, var(--vol-panel) 60%, transparent); } }
 
 /* Reliëf: alles van hetzelfde materiaal, knoppen liggen erbovenop en velden erin. */
