@@ -1,6 +1,8 @@
 /** Staat de cloud stil doordat hij rekent, dan zegt het logboek welk stuk van het programma dat was (src/stilstandplek.ts). */
 import { test } from "node:test";
 import assert from "node:assert/strict";
+import { spawnSync } from "node:child_process";
+import path from "node:path";
 import { letOpStilstand, zwaarstePad, type Knoop } from "../src/stilstandplek.js";
 
 const k = (id: number, functionName: string, url: string, children: number[] = [], lineNumber = 9): Knoop => ({ id, callFrame: { functionName, url, lineNumber }, children });
@@ -20,4 +22,13 @@ test("een echte stilstand: de draad ernaast ziet welke functie het was, en zwijg
   await wacht(2500); assert.deepEqual(paden, []);
   houdtOp(5000); for (let i = 0; i < 100 && !paden.length; i++) await wacht(100);
   clearInterval(tik); l.stop(); assert.equal(paden.length, 1); assert.match(paden[0], /^\d+% in .*stilstandplek\.test\.ts/);
+});
+
+test("de draad houdt het programma niet open, ook niet na een stilstand", { timeout: 30_000 }, () => {
+  const code = `import { letOpStilstand } from ${JSON.stringify(path.resolve("src/stilstandplek.ts"))};
+    const l = letOpStilstand((p) => console.log(p)); setInterval(l.tik, 200).unref(); await new Promise((r) => setTimeout(r, 1000));
+    for (const tot = Date.now() + 4000; Date.now() < tot; ) for (let i = 0, n = 0; i < 1e6; i++) n += Math.sqrt(n + i);
+    await new Promise((r) => setTimeout(r, 1500)); console.log("klaar");`;
+  const r = spawnSync(process.execPath, ["--import", path.resolve("scripts/ts.mjs"), "--input-type=module", "-e", code], { encoding: "utf8", timeout: 20_000 });
+  assert.equal(r.status, 0, `${r.signal ?? ""} ${r.stderr}`); assert.match(r.stdout, /^\d+% in .*\nklaar/s);
 });

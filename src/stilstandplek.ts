@@ -12,7 +12,7 @@ export interface Plek { functionName: string; url: string; lineNumber: number }
 export interface Knoop { id: number; callFrame: Plek; children?: number[] }
 export interface Meting { nodes: Knoop[]; samples: number[] }
 
-const RUST = new Set(["(idle)", "(program)", "(root)"]);
+const RUST = new Set(["(idle)", "(root)"]); // "(program)" telt mee: dat is werk van Node zelf, zonder een functie van ons
 /** Van een heel adres naar iets korts: "werk/klanten.js", "node_modules/ical/lees.js", "node:fs". `eigen`: van Eigen Cloud zelf. */
 function waarvan(url: string) {
   const pakket = /\/node_modules\/(.+)$/.exec(url), eigen = pakket ? null : /\/(?:dist|src)\/(.+)$/.exec(url);
@@ -62,7 +62,8 @@ setInterval(() => {}, 60000); // wachten op een antwoord van de hoofddraad houdt
 export function letOpStilstand(meld: (pad: string) => void) {
   const tikken = new SharedArrayBuffer(4), t = new Int32Array(tikken);
   const w = new Worker(WERK, { eval: true, workerData: tikken, execArgv: [], resourceLimits: { maxOldGenerationSizeMb: 64 } });
-  w.unref(); w.on("error", () => { /* zonder deze draad werkt alles gewoon */ });
+  w.on("error", () => { /* zonder deze draad werkt alles gewoon */ });
   w.on("message", (m: Meting) => { const pad = zwaarstePad(m); if (pad) meld(pad); });
+  w.unref(); // pas na `on`: luisteren houdt het programma anders weer open
   return { tik: () => void Atomics.add(t, 0, 1), stop: () => void w.terminate() };
 }
