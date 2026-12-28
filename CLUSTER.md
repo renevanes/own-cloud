@@ -196,6 +196,9 @@ Zware acties mogen de cloud niet laten omvallen, en valt er toch een server om, 
   op wat zeker weg kan: kopieën van een afgebroken back-up, opzij gezette databases die in twee opslagplaatsen staan, en resten. Onder 5% gaan ook grote
   bestanden die op twee andere plekken staan van de schijf; wie er een opent krijgt hem uit de opslag. Terughalen begint pas als het past en stopt
   vóór de schijf vol is. Past het niet, dan wacht de server, krijgt de eigenaar bericht en gaat hij verder zodra er ruimte is.
+- **Oude databases na een overname** (`src/cluster/oudedatabase.ts`): de vorige leider haalt alles opnieuw op en zet zijn eigen database opzij, want daar kan iets in staan
+  wat niemand anders kreeg. Staat alles ook in de opslag, dan gaat hij vanzelf weg. Anders zoekt de cloud uit welke wijzigingen nergens anders staan en legt die
+  apart (`orphans/<tijd>/rest.json`); in het centrale logboek staat hoeveel het er zijn. De grote database gaat alleen weg als de eigenaar dat bij Regels kiest.
 - **Haperen opsporen** (`src/tragevragen.ts`): duurt een vraag aan de database langer dan een seconde, dan staat hij met naam in het logboek (zonder de
   waarden), en bij een overname ook bij de gebeurtenis. Een hele database lezen gebeurt in een eigen draad (`src/cluster/keuren.ts`).
   Staat een server langer dan drie tellen stil, dan staat erbij waar de tijd bleef: vragen aan de database, rekenen of wachten (`src/stilstand.ts`).

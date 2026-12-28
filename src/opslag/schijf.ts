@@ -149,7 +149,7 @@ export function oudeDatabases(now = Date.now()): { map: string; bytes: number }[
   let namen: string[]; try { namen = fs.readdirSync(base); } catch { return []; }
   return namen.flatMap((n) => {
     const map = path.join(base, n), st = fs.lstatSync(map);
-    if (!st.isDirectory() || st.mtimeMs > now - OUD_NA) return [];
+    if (!st.isDirectory() || st.mtimeMs > now - OUD_NA || !fs.existsSync(path.join(map, "eigen-cloud.sqlite"))) return []; // zonder database staat er alleen nog een klein uittreksel (cluster/oudedatabase.ts)
     return [{ map, bytes: fs.readdirSync(map).reduce((s, f) => s + opSchijf(fs.lstatSync(path.join(map, f))), 0) }];
   });
 }
