@@ -63,11 +63,11 @@ test("Wat je nodig hebt: van niets tot alles klaar", { timeout: 60_000 }, async 
 
   // Een lege kluis: niets geregeld, wel de uitleg en de kosten.
   let l = await nodig.benodigdheden(c, true);
-  assert.deepEqual(l.items.map((x) => x.id), ["domein", "dns", "server", "scaleway", "mollie", "mail", "desec", "openprovider", "adressendienst", "voorwaarden", "lijst"]);
+  assert.deepEqual(l.items.map((x) => x.id), ["domein", "dns", "server", "scaleway", "klantservers", "mollie", "mail", "desec", "openprovider", "adressendienst", "voorwaarden", "lijst"]);
   assert.ok(l.items.every((x) => x.status === "open"));
   // Om te beginnen: domein, DNS en server. Scaleway, Mollie, mail, deSEC en voorwaarden zijn voor klanten (later).
-  assert.deepEqual([l.klaar, l.totaal, l.klanten], [0, 3, { klaar: 0, totaal: 5 }]);
-  assert.deepEqual(l.items.filter((x) => x.later).map((x) => x.id), ["scaleway", "mollie", "mail", "desec", "voorwaarden"]);
+  assert.deepEqual([l.klaar, l.totaal, l.klanten], [0, 3, { klaar: 0, totaal: 6 }]);
+  assert.deepEqual(l.items.filter((x) => x.later).map((x) => x.id), ["scaleway", "klantservers", "mollie", "mail", "desec", "voorwaarden"]);
   assert.deepEqual(l.items[0], { id: "domein", label: "Domein", status: "open", uitleg: "Het adres van je Dienst, bijvoorbeeld dienst.jouwbedrijf.nl. Je klanten en de app vinden je daar.", kosten: "ongeveer € 10 per jaar", detail: "Nog geen adres gekozen", optioneel: false, actie: { label: "Regelen", soort: "paneel", doel: "domein" }, later: false });
   assert.equal(l.items.find((x) => x.id === "voorwaarden")!.actie.soort, "hub");
 
@@ -238,7 +238,7 @@ test("Wat je nodig hebt: van niets tot alles klaar", { timeout: 60_000 }, async 
   assert.equal(oc.dienst!.ok, false);
 
   l = await nodig.benodigdheden(c, true);
-  assert.deepEqual(statuses(l), { domein: "ok", dns: "ok", server: "ok", scaleway: "ok", mollie: "ok", mail: "ok", desec: "ok", openprovider: "bijna", adressendienst: "open", voorwaarden: "bijna", lijst: "open" });
+  assert.deepEqual(statuses(l), { domein: "ok", dns: "ok", server: "ok", scaleway: "ok", klantservers: "open", mollie: "ok", mail: "ok", desec: "ok", openprovider: "bijna", adressendienst: "open", voorwaarden: "bijna", lijst: "open" });
   const det = (x: typeof l, id: string) => x.items.find((y) => y.id === id)!.detail;
   assert.deepEqual([det(l, "voorwaarden"), det(l, "lijst")], ["Nog niet gepubliceerd", "Nog niet op de lijst"]);
   // Een voorstel op GitHub (github.ts) dat nog open is; en een regel met een oude sleutel.
@@ -278,7 +278,7 @@ test("Wat je nodig hebt: van niets tot alles klaar", { timeout: 60_000 }, async 
   l = await nodig.benodigdheden(c);
   assert.equal(statuses(l).voorwaarden, "bijna", "uit het geheugen (een minuut)");
   l = await nodig.benodigdheden(c, true);
-  assert.deepEqual([statuses(l).voorwaarden, statuses(l).lijst, statuses(l).openprovider, l.klaar, l.totaal, l.klanten], ["ok", "ok", "ok", 3, 3, { klaar: 5, totaal: 5 }]);
+  assert.deepEqual([statuses(l).voorwaarden, statuses(l).lijst, statuses(l).openprovider, l.klaar, l.totaal, l.klanten], ["ok", "ok", "ok", 3, 3, { klaar: 5, totaal: 6 }]);
   // Geen geheimen in het antwoord.
   const json = JSON.stringify(l);
   for (const s of [a.accounts.scalewaySecretKey, "live_xyz789", a.accounts.desecToken, "geheim"]) assert.ok(!json.includes(s));
