@@ -5,8 +5,6 @@ import android.app.ActivityManager;
 import android.app.AlertDialog;
 import android.app.ApplicationExitInfo;
 import android.app.Notification;
-import android.content.ClipData;
-import android.content.ClipboardManager;
 import android.content.Context;
 import android.os.Build;
 import android.util.Log;
@@ -142,19 +140,24 @@ final class Foutlogboek {
         Notify.show(c, Notify.ID_ERRORS, n);
     }
 
-    /** Het logboek van deze telefoon bekijken en kopiëren, ook zonder cloud (Over Eigen Cloud). Nieuwste bovenaan. */
-    static void toon(Activity a) {
+    /** De laatste meldingen, nieuwste bovenaan. */
+    static String laatste(Context c, int aantal) {
         String log;
-        try { log = lees(a); } catch (IOException e) { log = ""; }
+        try { log = lees(c); } catch (IOException e) { log = ""; }
         List<String> m = Logboek.meldingen(log);
         StringBuilder b = new StringBuilder();
-        for (int i = m.size() - 1; i >= 0 && i >= m.size() - 10; i--) b.append(m.get(i)).append("\n\n");
-        String tekst = b.toString().trim();
+        for (int i = m.size() - 1; i >= 0 && i >= m.size() - aantal; i--) b.append(m.get(i)).append("\n\n");
+        return b.toString().trim();
+    }
+
+    /** Het logboek van deze telefoon bekijken en kopiëren, ook zonder cloud (Over Eigen Cloud). */
+    static void toon(Activity a) {
+        String tekst = laatste(a, 10), kop = Taal.t(a, "Probleem in Eigen Cloud") + "\nApp: " + Klembord.toestel(a) + "\n\n";
         AlertDialog.Builder d = new AlertDialog.Builder(a, android.R.style.Theme_DeviceDefault_Light_Dialog_Alert)
                 .setTitle(Taal.t(a, "Foutlogboek"))
                 .setMessage(tekst.isEmpty() ? Taal.t(a, "Er ging nog niets mis op deze telefoon.") : tekst)
                 .setPositiveButton(Taal.t(a, "Sluiten"), null);
-        if (!tekst.isEmpty()) d.setNeutralButton(Taal.t(a, "Kopiëren"), (x, w) -> a.getSystemService(ClipboardManager.class).setPrimaryClip(ClipData.newPlainText("Foutlogboek", tekst)));
+        if (!tekst.isEmpty()) d.setNeutralButton(Taal.t(a, "Kopiëren"), (x, w) -> Klembord.zet(a, kop + tekst));
         if (!a.isFinishing()) d.show();
     }
 }

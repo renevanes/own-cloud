@@ -2,6 +2,7 @@
 import { europeMap } from "/shared/europe.js";
 import { icoon } from "/shared/iconen.js";
 import { foldSections, phoneScreen } from "../features/fold.js";
+import { melding } from "../features/melding.js";
 import { $, $$, ago, api, esc, eur, fmtDate } from "./basis.js";
 import { features } from "./onderdelen.js";
 
@@ -115,7 +116,7 @@ function choosePlacement(title, kind) {
 
 async function startJob(type, params = {}) {
   try { await api("/api/cluster/jobs", { method: "POST", body: { type, params } }); await loadCluster(); }
-  catch (e) { alert(e.message); }
+  catch (e) { melding(e.message); }
 }
 
 export async function initNodes() {
@@ -131,7 +132,7 @@ export async function initNodes() {
     if (hf) {
       const n = cluster.nodes.find((x) => x.id === hf);
       if (n && confirm(`${n.place || hf} de hoofdcloud maken?\n\nJe cloud is een paar tellen niet te gebruiken. De huidige hoofdcloud wordt de reserve.`)) {
-        try { await api("/api/cluster/hoofd", { method: "POST", body: { nodeId: hf } }); } catch (err) { alert(err.message); }
+        try { await api("/api/cluster/hoofd", { method: "POST", body: { nodeId: hf } }); } catch (err) { melding(err.message); }
         setTimeout(() => loadCluster().catch(() => {}), 5000);
       }
     }

@@ -246,6 +246,8 @@ app.post("/__test/bewaking", async () => {
 });
 await (await import("./luisteren.js")).luisterProef(app);
 app.get("/__test/herstarts", async () => ({ herstarts }));
+// Een storing in de cloud zelf, met de oorzaak erbij zoals hij in het echt bewaard wordt; de proef geeft het kenmerk aan de browser.
+app.post("/__test/probleem", async () => ({ kenmerk: (await import("../../src/problemen.js")).bewaarProbleem("POST /api/contacts", 500, new Error("Bram Vermeer (bram@outside.test) past niet", { cause: new Error("SQLITE_FULL: database or disk is full") })) }));
 // De cloud ligt eruit: "fout" = de webserver ervoor geeft een kale 502, "stil" = er komt helemaal geen antwoord.
 let storing = "", wachten: (() => void)[] = [];
 app.post<{ Body: { soort: string } }>("/__test/storing", async (req) => { storing = req.body.soort; for (const weg of wachten.splice(0)) weg(); return { ok: true }; });

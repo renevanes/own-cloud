@@ -53,6 +53,10 @@ export async function stopNetjes(code = 0) {
 const VERBINDING = new Set(["ECONNRESET", "EPIPE", "ETIMEDOUT", "ECONNREFUSED", "ECONNABORTED", "EHOSTUNREACH", "ENETUNREACH", "ENOTFOUND", "EAI_AGAIN", "ERR_STREAM_PREMATURE_CLOSE", "ERR_STREAM_WRITE_AFTER_END", "UND_ERR_SOCKET", "UND_ERR_ABORTED", "UND_ERR_BODY_TIMEOUT", "UND_ERR_HEADERS_TIMEOUT", "UND_ERR_CONNECT_TIMEOUT"]);
 export const alleenVerbinding = (e: unknown) => VERBINDING.has(String((e as { code?: unknown } | null)?.code ?? ""));
 
+/** Hier haakt problemen.ts op in: ook een fout buiten een verzoek om is dan door te geven. */
+export const foutHaak: { bewaar?: (soort: string, e: unknown, stopt: boolean) => void } = {};
+const onthoud = (soort: string, e: unknown, stopt = false) => { try { foutHaak.bewaar?.(soort, e, stopt); } catch { /* het melden mag zelf niets stukmaken */ } };
+
 let geschreven = 0, sinds = 0;
 const schrijf = (soort: string, e: unknown) => {
   // Een fout die steeds terugkomt mag het logboek niet laten vollopen: hooguit twintig per minuut.
@@ -65,9 +69,9 @@ const schrijf = (soort: string, e: unknown) => {
  * lopende code laat het programma nog wel opnieuw beginnen, want dan is niet meer zeker wat er in het geheugen klopt.
  */
 export function vangFouten() {
-  process.on("unhandledRejection", (e) => schrijf("vergeten-fout", e));
+  process.on("unhandledRejection", (e) => { schrijf("vergeten-fout", e); onthoud("op de achtergrond", e); });
   process.on("uncaughtException", (e) => {
     if (alleenVerbinding(e)) return schrijf("verbinding-weg", e);
-    console.error(e); process.exit(1);
+    console.error(e); onthoud("de server stopte", e, true); process.exit(1);
   });
 }

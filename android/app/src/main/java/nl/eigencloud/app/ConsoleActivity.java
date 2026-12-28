@@ -222,6 +222,14 @@ public final class ConsoleActivity extends Scherm {
             }
         }
 
+        /** Een rapport over een probleem op het klembord (web-console/probleem.js); er staan geen sleutels in. */
+        @JavascriptInterface
+        public boolean kopieer(String tekst) { return onOurPage() && Klembord.zet(ConsoleActivity.this, tekst); }
+
+        /** Welke app op welk toestel, voor datzelfde rapport. */
+        @JavascriptInterface
+        public String toestel() { return onOurPage() ? Klembord.toestel(ConsoleActivity.this) : ""; }
+
         /** Een wachtwoord naar het klembord, gemarkeerd als gevoelig (Android 13+ toont het dan niet in beeld). */
         @JavascriptInterface
         public void copySecret(String text) {

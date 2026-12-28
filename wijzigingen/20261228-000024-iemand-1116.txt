@@ -1,0 +1,3 @@
+Gaat er iets mis, dan staat er een knop Probleem kopiëren naast de foutmelding. Je krijgt een leesbaar verslag op je klembord, met wat er misging en waar, om te plakken in je gesprek met Claude of te sturen aan wie je helpt.
+De knop staat ook bij Gezondheid, bij meldingen, in Beheer en op het scherm dat je cloud niet bereikbaar is. Bij Instellingen, Hulp, Probleem doorgeven kun je er zelf iets bij schrijven en eerst bekijken wat erin staat.
+Wachtwoorden, sleutels, mailadressen en namen van bestanden gaan niet mee, en er wordt niets vanzelf verstuurd.

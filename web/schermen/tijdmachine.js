@@ -1,4 +1,5 @@
 /** Terug naar hoe het eerder was. */
+import { melding } from "../features/melding.js";
 import { $, $$, api, esc, fmtDate, fmtFull, fmtSize, toInput } from "./basis.js";
 import { features } from "./onderdelen.js";
 
@@ -57,7 +58,7 @@ function renderTm() {
       try {
         const r = await api("/api/timemachine/restore", { method: "POST", body: { id, messages: pick("m").map(Number), events: pick("e"), photos: pick("p").map(Number), files: pick("b").map(Number), contacts: pick("c"), notes: pick("n").map(Number), tasks: pick("t").map(Number) } });
         out.innerHTML = `<p class="form-msg ok">${esc(features.tijdmachine.verslag(r.restored))}</p>`;
-      } catch (err) { e.target.disabled = false; e.target.textContent = "Opnieuw proberen"; alert(err.message); }
+      } catch (err) { e.target.disabled = false; e.target.textContent = "Opnieuw proberen"; melding(err.message); }
     }
   };
 }

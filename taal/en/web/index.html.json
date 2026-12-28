@@ -229,6 +229,7 @@
  "<a>Gezondheid</a> <a>Mailadres en verzenden</a> <a>Gmail koppelen</a> <a>Importeren</a> <a>Tijdmachine</a> <a>Telefoon</a> <a>Gebruikers</a> <a>Account</a> <a>Weergave en regio</a>": "<a>Health</a> <a>Mail address and sending</a> <a>Connect Gmail</a> <a>Import</a> <a>Time machine</a> <a>Phone</a> <a>Users</a> <a>Account</a> <a>Display and region</a>",
  "Google laat sinds 2025 geen andere apps meer bij je foto's, dus die kunnen niet doorlopend mee. Haal ze over via <a>Importeren</a>. Bij Google Takeout kun je kiezen voor een export elke 2 maanden; importeer die dan gewoon opnieuw.": "Since 2025 Google no longer lets other apps access your photos, so they can't be kept in sync. Bring them over via <a>Import</a>. In Google Takeout you can choose an export every 2 months; simply import it again then.",
  "Haal alles uit je Google-account of je foto's bij Apple in één keer over. Wat er al staat wordt overgeslagen, dus opnieuw importeren kan altijd.": "Bring over everything from your Google account, or your photos from Apple, in one go. What is already here is skipped, so you can always import again.",
+ "Problemen kopiëren": "Copy problems",
  "Zo haal je je foto's uit iCloud": "How to get your photos out of iCloud",
  "Ga naar <a>privacy.apple.com</a>, log in en vraag een kopie van je gegevens aan. Vink alleen <b>iCloud-foto's</b> aan en kies <b>10 GB</b> per bestand.": "Go to <a>privacy.apple.com</a>, sign in and request a copy of your data. Tick only <b>iCloud Photos</b> and choose <b>10 GB</b> per file.",
  "Apple mailt je als alles klaarstaat. Dat duurt vaak een paar dagen.": "Apple emails you when everything is ready. That often takes a few days.",
@@ -243,6 +244,5 @@
  "Vorige maand": "Previous month",
  "Papieren": "Papers",
  "Zoek een app": "Find an app",
- "Ochtendoverzicht": "Morning overview",
- "Papieren": "Papers"
+ "Ochtendoverzicht": "Morning overview"
 }
