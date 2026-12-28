@@ -13,6 +13,7 @@ import { migrateFeatures } from "../migrations.js";
 import { keurDatabase } from "./keuren.js";
 import type { ObjectStore } from "./stores.js";
 import { SchijfVol, eisRuimte } from "../schijfruimte.js";
+import { inBeurten, kopieerDatabase, rustigWeg } from "../schijfbeurten.js";
 
 const gzip = promisify(zlib.gzip);
 const gunzip = promisify(zlib.gunzip);
@@ -48,18 +49,18 @@ export async function makeSnapshot(db: Database.Database, dbKey: Buffer, tmpDir 
   try { return await snapshotIn(base, db, dbKey); } catch (e) { for (const s of [".sqlite", ".sqlite-journal", ".enc"]) fs.rmSync(base + s, { force: true }); throw e; }
 }
 async function snapshotIn(base: string, db: Database.Database, dbKey: Buffer) {
-  await db.backup(base + ".sqlite");
+  await kopieerDatabase(db, base + ".sqlite");
   const copy = new Database(base + ".sqlite", { readonly: true });
   const { seq, term } = lastSeqTerm(copy);
   copy.close();
   const plainSize = fs.statSync(base + ".sqlite").size;
-  await pipeline(fs.createReadStream(base + ".sqlite"), zlib.createGzip({ level: 6 }), new EncryptStream(dbKey), fs.createWriteStream(base + ".enc"));
-  fs.rmSync(base + ".sqlite", { force: true });
+  await pipeline(fs.createReadStream(base + ".sqlite"), zlib.createGzip({ level: 6 }), new EncryptStream(dbKey), inBeurten(base + ".enc"), fs.createWriteStream(base + ".enc"));
+  await rustigWeg(base + ".sqlite");
   const file = base + ".enc";
   return {
     key: `db/snapshots/${pad(seq)}-${term}-${Date.now()}.snap`, file, size: fs.statSync(file).size, seq, term, plainSize,
     open: () => fs.createReadStream(file),
-    cleanup: () => fs.rmSync(file, { force: true }),
+    cleanup: () => rustigWeg(file),
   };
 }
 
@@ -194,7 +195,8 @@ export async function restoreFromStore(store: ObjectStore, dbKey: Buffer, dest: 
     if (!snapStream) continue;
     fs.mkdirSync(path.dirname(dest), { recursive: true });
     for (const suffix of ["", "-wal", "-shm"]) fs.rmSync(dest + suffix, { force: true });
-    await pipeline(snapStream, new DecryptStream(dbKey), zlib.createGunzip(), metRuimte(map), fs.createWriteStream(dest));
+    // Stopt ruim voordat de schijf echt vol is: anders valt ook om wat er verder op de server draait.
+    await pipeline(snapStream, new DecryptStream(dbKey), zlib.createGunzip(), inBeurten(dest, () => eisRuimte(map)), fs.createWriteStream(dest));
 
     const db = new Database(dest);
     try {
@@ -244,11 +246,6 @@ export async function restoreFromStore(store: ObjectStore, dbKey: Buffer, dest: 
 }
 
 const isVol = (e: unknown) => /^(ENOSPC|SQLITE_FULL)/.test((e as { code?: string }).code ?? "");
-/** Stopt ruim voordat de schijf echt vol is: anders valt ook om wat er verder op de server draait. */
-const metRuimte = (map: string) => {
-  let n = 0;
-  return async function* (bron: AsyncIterable<Buffer>) { for await (const c of bron) { if ((n += c.length) >= 32 * 1024 ** 2) { n = 0; eisRuimte(map); } yield c; } };
-};
 
 /** Probeert opslagplaatsen op volgorde (meest recente eerst) tot herstel lukt. */
 export async function restoreFromAny(stores: ObjectStore[], dbKey: Buffer, dest: string, opts: { until?: number } = {}) {
