@@ -4,7 +4,7 @@ import fs from "node:fs";
 import type { StoreConfig } from "../stores.js";
 import { geenLeider } from "../fence.js";
 import { entriesAfter, lastSeq } from "../changelog.js";
-import { lijsten } from "../verdelen.js";
+import { lijsten, tempo } from "../verdelen.js";
 import { laagVan } from "../lagen.js";
 import { SEGMENT_MAX } from "../inhalen.js";
 import { perPlek } from "../backupdoelen.js";
@@ -16,18 +16,18 @@ import { eisPlaatsVoorBackup } from "../schijfwacht.js";
 import type { ClusterService } from "../service.js";
 
 /**
- * Een extra back-up koppelen (of de sleutel ervan vernieuwen), met behoud van alle andere opslag. Nog eens met dezelfde
+ * Een extra back-up of werkopslag koppelen (of de sleutel ervan vernieuwen), met behoud van alle andere opslag. Nog eens met dezelfde
  * gegevens: dan verandert er niets en zie je alleen hoe ver de back-up is.
  */
 export async function linkBackup(cluster: ClusterService, store: StoreConfig) {
   if (!cluster.raft.isLeader() || !cluster.db) throw geenLeider();
   const cur = cluster.cfg.stores.find((s) => s.name === store.name);
-  if (cur && cur.purpose !== "backup") throw new Error("Er is al een andere opslag met deze naam");
+  if (cur && cur.purpose !== store.purpose) throw new Error("Er is al een andere opslag met deze naam");
   if (!cur || JSON.stringify(Object.entries(cur).sort()) !== JSON.stringify(Object.entries(store).sort())) {
     const stores = [...cluster.cfg.stores.filter((s) => s.name !== store.name), store];
     await cluster.zetBeheer({ stores });
     cluster.manifestDirty = true;
-    cluster.event("config", cur ? "Extra back-up bijgewerkt" : "Extra back-up gekoppeld");
+    cluster.event("config", store.purpose === "replica" ? (cur ? "Werkopslag bijgewerkt" : "Werkopslag gekoppeld") : cur ? "Extra back-up bijgewerkt" : "Extra back-up gekoppeld");
   }
   const lag = Math.max(0, lastSeq(cluster.db) - (cluster.storeProgress.get(store.name) ?? 0));
   // Wacht een bestand alleen nog op een andere opslag, dan is deze back-up wel compleet.
@@ -47,9 +47,9 @@ export async function unlinkStore(cluster: ClusterService, name: string, over: 1
   const vol = cluster.cfg.stores.filter((s) => s.name !== name && !cluster.toCheck.has(s.name) && (cluster.storeProgress.get(s.name) ?? 0) >= lastSeq(cluster.db!));
   const bestanden = cluster.blobQueueLength() ? await blobsElders(cluster, name) : true;
   if (vol.length < over || (over === 1 && cluster.elders.lijst.length > 0) || !bestanden || cluster.fetchQueue.size) return { ok: false };
-  // Er moet een opslag overblijven die alles meteen kan geven.
-  const lijst = await lijsten(cluster);
-  if (!vol.some((s) => { const l = lijst.get(s.name); return l && ![...l.values()].some((o) => laagVan(o.klasse) === "archief"); })) return { ok: false };
+  // Er moet een opslag overblijven die alles meteen kan geven, op wat iemand zelf in het diepe archief zette na.
+  const lijst = await lijsten(cluster), keus = tempo(cluster);
+  if (!vol.some((s) => { const l = lijst.get(s.name); return l && ![...l].some(([rel, o]) => laagVan(o.klasse) === "archief" && !keus(rel)?.diep); })) return { ok: false };
   // En eentje waaruit echt alles een keer terugkwam. Is dat nog niet zo, dan is die test nu aan de beurt.
   if (heeftInhoud(cluster.db)) {
     const proef = perPlek(cluster, "terug").filter((p) => vol.some((s) => s.name === p.store));

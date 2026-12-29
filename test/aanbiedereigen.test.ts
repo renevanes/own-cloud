@@ -164,6 +164,13 @@ test("opslag koppelen: alleen als hij werkt, zichtbaar in de app, en een push va
   await mis("DELETE", `/api/security/clouds/scaleway/opslag/scaleway-nl-ams`, undefined, /niet in de app gekoppeld/);
   await goed("DELETE", `/api/security/clouds/${ID}/opslag/${naam}`);
   assert.deepEqual(losgemaakt, [naam]); assert.equal(s3.buckets.size, 1, "er wordt niets gewist");
+
+  // Als werkopslag: alleen waar een goedkopere soort is, en zonder slot of versies.
+  const geen = await zet({ doel: "werk" }); assert.equal(geen.code, 400); assert.match(geen.json.error, /geen goedkopere soort/);
+  assert.deepEqual([(await cloud(ID)).opslagPlekken[0].zuinig, (await cloud("scaleway")).opslagPlekken.find((p: { id: string }) => p.id === "fr-par").zuinig], [false, true]);
+  const werk = await vraag("PUT", "/api/security/clouds/scaleway/opslag", { plek: "fr-par", doel: "werk", adres: s3Adres, toegang: "SLEUTEL", geheim: "heel-geheim", password: PW }); assert.equal(werk.code, 200, werk.tekst);
+  const w = svc.cfg.stores.find((x) => x.name === "scaleway-fr-par")!; assert.deepEqual([w.purpose, w.uitApp, s3.buckets.get(w.bucket!)!.versioning], ["replica", true, false]); assert.match(w.bucket!, /-werk-/);
+  await goed("DELETE", "/api/security/clouds/scaleway/opslag/scaleway-fr-par"); svc.cfg.stores = svc.cfg.stores.filter((x) => x !== w);
 });
 
 test("maakt de aanbieder zelf sleutels, dan hoef je bij het koppelen niets in te vullen", async () => {

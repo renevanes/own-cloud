@@ -5,7 +5,7 @@ export const SCW = { accessKey: "SCWEIGENAAR000000000", secretKey: "11111111-222
 /** Alleen wat Mijn cloud gebruikt van de API van Scaleway: sleutels, projecten en servers met hun IP-adres en schijf. */
 export function fakeScaleway() {
   let n = 0;
-  const st = { servers: [] as any[], ips: [] as any[], schijven: [] as string[], kopieen: [] as any[], namen: {} as Record<string, string>, maten: {} as Record<string, number>, adresWeigert: false, vol: false, apps: [] as any[], policies: [] as any[], keys: [] as any[], weiger: false };
+  const st = { servers: [] as any[], ips: [] as any[], schijven: [] as string[], kopieen: [] as any[], namen: {} as Record<string, string>, maten: {} as Record<string, number>, adresWeigert: false, vol: false, apps: [] as any[], projecten: [] as any[], policies: [] as any[], keys: [] as any[], weiger: false };
   const server = http.createServer((req, res) => {
     let raw = "";
     req.on("data", (d) => { raw += d; });
@@ -15,6 +15,11 @@ export function fakeScaleway() {
       if (!p.startsWith("/product-catalog/") && req.headers["x-auth-token"] !== SCW.secretKey && !((p.startsWith("/instance/") || p.startsWith("/billing/")) && st.keys.some((k) => k.secret_key === req.headers["x-auth-token"]))) return uit(401, {});
       if (p === `/iam/v1alpha1/api-keys/${SCW.accessKey}`) return uit(200, { access_key: SCW.accessKey, default_project_id: "proj-1" });
       if (p === "/account/v3/projects/proj-1") return uit(200, { id: "proj-1", organization_id: "org-1" });
+      if (p === "/account/v3/projects") {
+        if (req.method === "GET") return uit(200, { projects: st.projecten.filter((x) => !u.searchParams.get("name") || x.name === u.searchParams.get("name")) });
+        if (st.weiger) return uit(403, { message: "insufficient permissions" });
+        const x = { id: `proj-${st.projecten.length + 2}`, ...b }; st.projecten.push(x); return uit(200, x);
+      }
       // Pas te lezen als er een beleid met BillingReadOnly voor de hele organisatie bij die sleutel hoort.
       if (p === "/billing/v2beta1/consumptions") return st.policies.some((x) => x.rules.some((r: any) => r.organization_id === "org-1" && r.permission_set_names.includes("BillingReadOnly"))) ? uit(200, { consumptions: [], total_count: 0 }) : uit(403, { type: "permissions_denied" });
       const z = /^\/instance\/v1\/zones\/[a-z]+-[a-z]+-\d/.exec(p)?.[0] ?? "-";
@@ -72,8 +77,8 @@ export function fakeScaleway() {
       if (vm && req.method === "PATCH") { st.namen[vm[1]] = b.name; return uit(200, { id: vm[1], name: b.name }); }
       if (vm) { st.schijven = st.schijven.filter((x) => x !== vm[1]); res.writeHead(204); return res.end(); }
       if (st.weiger) return uit(403, { message: "insufficient permissions" });
-      if (p === "/iam/v1alpha1/applications") { if (req.method === "GET") return uit(200, { applications: st.apps }); const x = { id: "app-1", ...b }; st.apps.push(x); return uit(200, x); }
-      if (p === "/iam/v1alpha1/policies") { if (req.method === "GET") return uit(200, { policies: st.policies }); const x = { id: "pol-1", ...b }; st.policies.push(x); return uit(200, x); }
+      if (p === "/iam/v1alpha1/applications") { if (req.method === "GET") return uit(200, { applications: st.apps }); const x = { id: `app-${st.apps.length + 1}`, ...b }; st.apps.push(x); return uit(200, x); }
+      if (p === "/iam/v1alpha1/policies") { if (req.method === "GET") return uit(200, { policies: st.policies }); const x = { id: `pol-${st.policies.length + 1}`, ...b }; st.policies.push(x); return uit(200, x); }
       if (p === "/iam/v1alpha1/api-keys") {
         if (req.method === "GET") return uit(200, { api_keys: st.keys });
         const x = { access_key: `SCWCLOUD${String(st.keys.length + 1).padStart(12, "0")}`, secret_key: "99999999-2222-3333-4444-555555555555", ...b }; st.keys.push(x); return uit(200, x);
