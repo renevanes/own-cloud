@@ -28,6 +28,7 @@ import { elke, MIN, SEC, UUR } from "./elke.js";
 import { herhaalRonde } from "./facturen/herhalen.js";
 import { klantpaginaRonde } from "./klantpagina/index.js";
 import { bestelRonde } from "./bestellen/opslag.js";
+import { geheimRonde } from "./geheimlink/opslag.js";
 import { tekenRonde } from "./tekenen/klaar.js";
 import { startGdrive } from "./gdrive/routes.js";
 import { aanleverRonde } from "./geld/aanleveren.js";
@@ -89,6 +90,7 @@ export function vasteRondes(app: FastifyInstance) {
   elke(app, 30 * SEC, "bedrijf overzetten", () => bedrijfRonde());
   elke(app, 30 * SEC, "bijhouden", () => bijhoudenRonde());
   elke(app, MIN, "ondertekende pdf's", () => tekenRonde());
+  elke(app, MIN, "geheimen met een link", () => geheimRonde());
   elke(app, MIN, "agenda volgen", () => volgRonde());
   elke(app, 5 * MIN, "boekhouden", () => drainBoekhouden());
   elke(app, 5 * MIN, "centraal logboek", () => werkRonde());

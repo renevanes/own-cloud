@@ -1,0 +1,13 @@
+{
+ "Geef deze link zelf door": "Pass on this link yourself",
+ "Uit je kluis": "From your vault",
+ "Versturen: {0}%": "Sending: {0}%",
+ "Maak de link": "Create the link",
+ "Links naar buiten staan in je cloud nog uit. De eigenaar zet ze aan bij de app Geheim versturen.": "Links to outside are still off in your cloud. The owner turns them on in the app Send a secret.",
+ "Je ziet hem alleen nu. Hij werkt tot {0}. Stoppen kan bij de app Geheim versturen.": "You only see it now. It works until {0}. You can stop it in the app Send a secret.",
+ "Kies wat je wilt versturen.": "Choose what you want to send.",
+ "Geef het wachtwoord apart door, niet in hetzelfde bericht.": "Pass on the password separately, not in the same message.",
+ "Kopiëren lukte niet. Selecteer de link hierboven.": "Copying didn't work. Select the link above.",
+ "Kopieer de link": "Copy the link",
+ "Versturen met een link": "Send with a link"
+}

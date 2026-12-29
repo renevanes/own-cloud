@@ -108,7 +108,7 @@ export const VERWERKINGEN: Voorstel[] = [
   { id: "vragenlijsten", als: "vragenlijsten", waarden: () => ({ naam: "Vragenlijsten", doel: "Vragen wat mensen vinden of nodig hebben", wie: "Wie de vragen invult", gegevens: "De antwoorden, en de naam als je daarom vraagt", grondslag: "toestemming", ontvangers: "Niemand", bewaren: TOT, buiten: "nee" }) },
 ];
 /** Onderdelen die iemand voor zichzelf gebruikt, die geen gegevens van anderen bewaren of die alleen iets tonen of wijzigen wat elders al staat. */
-export const GEEN_VERWERKING = ["pdf", "thuis", "stamgegevens", "formulieren", "id-kopie", "wachtwoorden", "authenticator", "ereader", "spotify", "later-lezen", "toiletten", "mijn-auto", "mijn-routes", "klembord", "reisverzoek", "checkin", "signalen", "muziek", "uitschrijven", "veilig-openen", "pakketten"];
+export const GEEN_VERWERKING = ["pdf", "thuis", "stamgegevens", "formulieren", "id-kopie", "wachtwoorden", "authenticator", "ereader", "spotify", "later-lezen", "toiletten", "mijn-auto", "mijn-routes", "klembord", "reisverzoek", "checkin", "signalen", "muziek", "uitschrijven", "veilig-openen", "pakketten", "geheimlink"];
 
 /** `bij`: de onderwerpen waarin je cloud of jij hier iets tegen doet. Het scherm laat hun stand erbij zien. */
 interface RisicoVoorstel { id: string; bij: string[]; naam: string; gevolg: string; kans: 1 | 2 | 3; ernst: 1 | 2 | 3 }
