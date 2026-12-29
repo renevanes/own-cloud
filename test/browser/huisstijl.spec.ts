@@ -41,6 +41,12 @@ test.describe("op de telefoon", () => {
     await page.goto("/#instellingen/huisstijl"); await page.locator("[data-terugzetten]").click();
     await expect(page.locator(".kop-naam small")).toBeHidden(); await expect.poll(() => accent(page)).toBe(groen);
   });
+  test("een logo dat je kiest terwijl de naam nog bewaard wordt, komt ook aan", async ({ page }) => {
+    await page.goto("/"); await inloggen(page); await page.goto("/#instellingen/huisstijl"); await page.locator("[name=naam]:visible").fill("Bouwadvies");
+    const [kiezer] = await Promise.all([page.waitForEvent("filechooser"), page.locator(".huis-logo label").click()]); // de tik bewaart ook de naam
+    await expect(page.locator("[data-terugzetten]")).toBeVisible(); // het scherm is opnieuw getekend
+    await kiezer.setFiles({ name: "logo.png", mimeType: "image/png", buffer: await logo() }); await expect(page.locator("[data-logo-weg]")).toBeVisible();
+  });
 });
 
 test("op de computer: een eigen kop, het inlogscherm en ook in het donker", async ({ page, request }) => {
