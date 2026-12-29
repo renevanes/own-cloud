@@ -366,6 +366,7 @@ class Session {
     } catch (e) {
       if (e instanceof ImapError) this.send(`${tag} ${e.kind} ${e.code ? `[${e.code}] ` : ""}${e.message}`);
       else if (isNotLeader(e)) { this.send(`${tag} NO [UNAVAILABLE] Even niet beschikbaar, probeer het zo opnieuw`); }
+      else if ((e as { statusCode?: number }).statusCode === 423) this.send(`${tag} NO [CANNOT] ${(e as Error).message}`); // ligt vast (src/bewaartermijn)
       else { console.error("IMAP:", (e as Error).message); this.send(`${tag} NO [SERVERBUG] Er ging iets mis`); }
     }
   }

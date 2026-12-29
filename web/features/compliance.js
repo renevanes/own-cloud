@@ -1,19 +1,20 @@
 import { koppelSlot, SLOT_UITLEG, slotVelden } from "/shared/slotvelden.js";
 import { dag, nf } from "./backupdoelen.js";
+import { maakHulp } from "./compliancehulp.js";
 import { knopRij, maakLijsten, merk } from "./compliancelijsten.js";
 import { icoonVan } from "/shared/keuzeiconen.js";
 import { foldSections } from "./fold.js";
 
 /**
  * Compliance (src/compliance): hoe je cloud ervoor staat bij een controle. Per onderwerp wat je cloud zelf ziet en wat de eigenaar vastlegt, de lijsten waar
- * een controle om vraagt (compliancelijsten.js) en een dossier voor een auditor. De controleur ziet hetzelfde, zonder knoppen om iets te wijzigen.
+ * een controle om vraagt (compliancelijsten.js), wat je cloud uit handen neemt (compliancehulp.js) en een dossier voor een auditor. De controleur ziet hetzelfde, zonder knoppen om iets te wijzigen.
  */
 const FEIT = { goed: ["goed", "In orde"], let: ["slecht", "Let op"], jij: ["matig", "Aan jou"], info: ["", ""] };
 const KEUZE = { gedaan: "Zo doen we het", aanvaard: "Bewust zo gelaten", nvt: "Niet van toepassing" };
 const KLAAR = ["goed", "aanvaard", "nvt"];
 
-function maak({ api, esc, section }) {
-  const root = section("compliance", "Compliance"), fold = { open: null };
+function maak({ api, esc, section }, delen) {
+  const root = section("compliance", "Compliance"), fold = { open: null }, groep = { open: null };
   const dialog = document.createElement("dialog"); dialog.className = "dlg"; dialog.id = "complianceDlg"; document.body.append(dialog);
   let d = null;
 
@@ -26,12 +27,13 @@ function maak({ api, esc, section }) {
     const l = telt(), klaar = l.filter((o) => KLAAR.includes(o.stand)).length, let_op = l.filter((o) => o.stand === "let").length;
     const open = d.lijsten.reduce((n, x) => n + x.open, 0), gekozen = d.normen.filter((n) => n.gekozen);
     root.innerHTML = `<h2>Compliance</h2>
-      <div class="meer-status ${klaar === l.length ? "ok" : "warn"}"><i></i><span class="grow"><b>${nf(klaar)} van ${nf(l.length)} onderwerpen geregeld</b><small>${let_op ? (let_op === 1 ? "Bij één onderwerp kan er nu iets beter." : `Bij ${nf(let_op)} onderwerpen kan er nu iets beter.`) : klaar === l.length ? "Je bent klaar voor een controle." : "De rest vul je zelf in. Er staat overal een voorstel klaar."}</small></span></div>
+      <div class="meer-status ${klaar === l.length ? "ok" : "warn"}"><i></i><span class="grow"><b>${nf(klaar)} van ${nf(l.length)} onderwerpen geregeld</b><small>${let_op ? (let_op === 1 ? "Bij één onderwerp kan er nu iets beter." : `Bij ${nf(let_op)} onderwerpen kan er nu iets beter.`) : klaar === l.length ? "Je bent klaar voor een controle." : "Hieronder staat wat je nu het beste kunt doen."}</small></span></div>${hulp.eerste()}
       <p class="form-msg ${fout ? "error" : "ok"}" role="status">${esc(melding)}</p>
       ${d.dicht ? `<p class="muted">${esc(d.dicht)}</p>` : ""}
-      ${d.groepen.map((g) => { const in_ = l.filter((o) => o.groep === g.id); return in_.length ? `<h3 data-state="${in_.filter((o) => KLAAR.includes(o.stand)).length} van ${in_.length}">${esc(g.naam)}</h3><ul class="meer-group">${in_.map((o) => knopRij(`data-onderwerp="${o.id}"`, esc(o.naam), esc(kort(o)), merk(o.stand), icoonVan(o.naam) ?? "goed")).join("")}</ul>` : ""; }).join("")}
-      <h3 data-state="${open ? `Nog ${nf(open)}` : "Klaar"}">Lijsten</h3><ul class="meer-group">${d.lijsten.map((x) => knopRij(`data-lijst="${x.id}"`, esc(x.naam), x.open ? (x.open === 1 ? "Nog één om na te kijken" : `Nog ${nf(x.open)} om na te kijken`) : x.aantal === 1 ? "1 regel" : `${nf(x.aantal)} regels`, "", icoonVan(x.naam) ?? "lijst")).join("")}
+      <h3 data-state="${nf(klaar)} van ${nf(l.length)}">Onderwerpen</h3>${d.groepen.map((g) => { const in_ = l.filter((o) => o.groep === g.id); return in_.length ? `<h4 data-state="${in_.filter((o) => KLAAR.includes(o.stand)).length} van ${in_.length}">${esc(g.naam)}</h4><ul class="meer-group">${in_.map((o) => knopRij(`data-onderwerp="${o.id}"`, esc(o.naam), esc(kort(o)), merk(o.stand), icoonVan(o.naam) ?? "goed")).join("")}</ul>` : ""; }).join("")}
+      <h3 data-state="${open ? `Nog ${nf(open)}` : "Klaar"}">Lijsten en stukken</h3><ul class="meer-group">${knopRij(`data-stuk="privacyverklaring"`, "Privacyverklaring", !d.privacy.at ? "Er staat een tekst klaar" : d.privacy.anders ? "Loopt achter op je lijsten" : `Vastgelegd op ${dag(d.privacy.at)}`, "", "beveiligd")}${d.lijsten.map((x) => knopRij(`data-lijst="${x.id}"`, esc(x.naam), x.open ? (x.open === 1 ? "Nog één om na te kijken" : `Nog ${nf(x.open)} om na te kijken`) : x.aantal === 1 ? "1 regel" : `${nf(x.aantal)} regels`, "", icoonVan(x.naam) ?? "lijst")).join("")}
         ${knopRij("data-iso", "Maatregelen van ISO 27001", `${nf(d.maatregelen.klaar)} van ${nf(d.maatregelen.aantal)} geregeld`, "", "medaille")}</ul>
+      <h3>Wat je cloud zelf doet</h3><p class="muted">Kies per soort werk hoe zelfstandig je cloud is. Vastleggen doe jij altijd zelf.</p><ul class="meer-group">${hulp.zelfRijen()}</ul>
       <h3 data-state="${gekozen.length ? esc(gekozen.map((n) => n.naam).join(", ")) : "Geen"}">Normen en wetten</h3>
         <p class="muted">Kies waar je mee te maken hebt. Dan zie je alleen wat daarvoor nodig is.</p>
         <ul class="meer-group">${d.normen.map((n) => knopRij(`data-norm="${n.id}"`, esc(n.naam), esc(n.kort), n.gekozen ? `<span class="sv-merk goed">Gekozen</span>` : n.kies ? "" : `<span class="sv-merk">Voor de maker</span>`, "medaille")).join("")}</ul>
@@ -42,7 +44,7 @@ function maak({ api, esc, section }) {
         <li>Je cloud meet zelf wat hij kan meten, elke keer dat je dit scherm opent. De rest weet alleen jij.</li>
         <li>Gebruik je je cloud alleen privé, dan hoef je hier niets mee.</li>
         <li>Een norm of wet kan veranderen. Wat hier staat is nagekeken op ${esc(dag(Date.parse(d.nagekeken)))}. Bij twijfel vraag je het een jurist of auditor.</li></ul>`;
-    foldSections(root, fold);
+    foldSections(root, fold); const o = root.querySelector("details.fold:has(> h4)"); if (o) foldSections(o, groep, "H4");
   }
 
   // ───────── Het venster ─────────
@@ -50,7 +52,8 @@ function maak({ api, esc, section }) {
   const knoppen = (midden = "") => `<div class="row">${midden}<span class="grow"></span><button type="button" class="ghost" data-close>Sluiten</button></div>`;
   const toon = (html) => { dialog.innerHTML = html; if (!dialog.open) dialog.showModal(); dialog.scrollTop = 0; };
   const mis = (err) => { const p = dialog.querySelector("[role=alert]"); if (p) p.textContent = err.message; else toon(`<p class="error" role="alert">${esc(err.message)}</p>${knoppen()}`); };
-  const lijsten = maakLijsten({ api, esc, toon, mis, dialog, knoppen, ververs: async () => { await haal(); teken(); }, naarOnderwerp: (id) => onderwerp(id) });
+  const lijsten = maakLijsten({ api, esc, toon, mis, dialog, knoppen, ververs: async () => { await haal(); teken(); }, naarOnderwerp: (id) => onderwerp(id), hulp: () => hulp });
+  const hulp = maakHulp({ api, esc, toon, mis, dialog, knoppen, ververs: async () => { await haal(); teken(); }, lijsten, onderwerp: (id) => onderwerp(id), delen, stand: () => d });
 
   function feit(f) {
     const [klas, tekst] = FEIT[f.stand];
@@ -62,7 +65,7 @@ function maak({ api, esc, section }) {
     if (!d.beheer) return "";
     const keuzes = Object.entries(KEUZE).filter(([k]) => eigen || k !== "gedaan"), maanden = v?.maanden ?? o.maanden ?? 12;
     const form = `<form class="form" data-verklaring><label>${eigen ? esc(o.vraag) : "Waarom laten jullie dit zo?"}<textarea name="tekst" rows="${eigen ? 7 : 3}" maxlength="8000" required>${esc(v?.tekst ?? o.voorstel ?? "")}</textarea></label>
-      ${eigen && !v && o.voorstel ? `<p class="muted">Dit is een voorstel. Pas het aan tot het klopt met wat jullie echt doen.</p>` : ""}
+      ${eigen && !v && o.voorstel ? `<p class="muted">Dit is een voorstel. Pas het aan tot het klopt met wat jullie echt doen.</p>` : ""}${eigen ? hulp.aiBlok() : ""}
       <label>Wat geldt er?<select name="stand">${keuzes.map(([k, t]) => `<option value="${k}" ${k === v?.stand ? "selected" : ""}>${t}</option>`).join("")}</select></label>
       <label>Opnieuw nakijken<select name="maanden">${d.maanden.map((m) => `<option value="${m}" ${m === maanden ? "selected" : ""}>${{ 3: "Over drie maanden", 6: "Over een half jaar", 12: "Over een jaar", 24: "Over twee jaar" }[m]}</option>`).join("")}</select></label>
       <p class="error" role="alert"></p><div class="row">${v ? `<button type="button" class="ghost danger" data-leeg>Weghalen</button>` : ""}<span class="grow"></span><button class="primary" ${d.dicht ? "disabled" : ""}>${v ? "Opnieuw vastleggen" : "Vastleggen"}</button></div></form>`;
@@ -80,7 +83,7 @@ function maak({ api, esc, section }) {
       ${eisen.length ? `<details class="fold"><summary>Waar dit bij hoort</summary><ul>${eisen.map((e) => `<li><b>${esc(d.normen.find((n) => n.id === e.norm).naam)}</b>: ${esc(e.delen.join(", "))}</li>`).join("")}</ul></details>` : ""}
       <div data-geschiedenis></div>${knoppen(`<button type="button" class="ghost" data-eerder>Geschiedenis</button>`)}`);
     const opslaan = async (body) => { try { await api(`/api/compliance/onderwerp/${id}`, { method: "POST", body }); await haal(); teken(); onderwerp(id, "Opgeslagen."); } catch (err) { mis(err); } };
-    const form = dialog.querySelector("[data-verklaring]");
+    const form = dialog.querySelector("[data-verklaring]"); if (form) hulp.koppelAi(id, form.tekst);
     if (form) form.onsubmit = (e) => { e.preventDefault(); void opslaan({ stand: form.stand.value, tekst: form.tekst.value, maanden: Number(form.maanden.value) }); };
     dialog.querySelector("[data-leeg]")?.addEventListener("click", () => { if (confirm("Wat jullie hier vastlegden weghalen? In de geschiedenis blijft het staan.")) void opslaan({ stand: "leeg" }); });
     dialog.querySelector("[data-eerder]").onclick = async (e) => {
@@ -111,13 +114,16 @@ function maak({ api, esc, section }) {
   dialog.addEventListener("click", async (e) => {
     if (e.target === dialog || e.target.closest("[data-close]")) return dialog.close();
     if (e.target.closest("a[href^='#']")) return dialog.close();
-    const b = e.target.closest("[data-regel], [data-lijst]"); if (!b) return;
+    const b = e.target.closest("[data-regel], [data-lijst], [data-taak]"); if (!b) return;
+    if (b.dataset.taak) return hulp.doe(b.dataset.taak);
     if (b.dataset.lijst) return lijsten.open(b.dataset.lijst);
     const o = d.onderwerpen.find((x) => x.feiten.some((f) => f.regel?.id === b.dataset.regel)), { id, waarde } = o.feiten.find((f) => f.regel?.id === b.dataset.regel).regel; b.disabled = true;
     try { await api("/api/beleid", { method: "PUT", body: { id, stand: "verplicht", waarde } }); await haal(); teken(); onderwerp(o.id, "Opgeslagen. Terugdraaien kan bij Regels."); } catch (err) { b.disabled = false; mis(err); }
   });
   root.addEventListener("click", (e) => {
-    const b = e.target.closest("[data-onderwerp], [data-lijst], [data-iso], [data-norm], [data-dossier]"); if (!b) return;
+    const b = e.target.closest("[data-onderwerp], [data-lijst], [data-iso], [data-norm], [data-dossier], [data-taak], [data-taken], [data-zelf], [data-ai], [data-gedaan], [data-stuk]"); if (!b) return;
+    if (b.dataset.taak) return hulp.doe(b.dataset.taak); if (b.dataset.zelf) return hulp.zelf(b.dataset.zelf); if (b.dataset.stuk) return hulp.stuk(b.dataset.stuk);
+    if ("taken" in b.dataset) return hulp.alles(); if ("ai" in b.dataset) return hulp.aiKeuze(); if ("gedaan" in b.dataset) return hulp.log();
     if (b.dataset.onderwerp) onderwerp(b.dataset.onderwerp); else if (b.dataset.lijst) lijsten.open(b.dataset.lijst); else if (b.dataset.norm) norm(b.dataset.norm); else if ("iso" in b.dataset) lijsten.iso(d); else dossier();
   });
 

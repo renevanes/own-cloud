@@ -1,12 +1,17 @@
 {
+ "1 punt open": "1 item open",
  "{0} gasten": "{0} guests",
  "{0} regels": "{0} rules",
  "{0} mensen": "{0} people",
+ "1 groep": "1 group",
  "Tweede stap aan": "Second step on",
  "{0} servers, 1 back-up": "{0} servers, 1 backup",
  "Nog geen regels": "No rules yet",
  "Tweede stap uit": "Second step off",
+ "Niets open": "Nothing open",
  "Staat uit": "Off",
+ "1 lijst om te bekijken": "1 list to review",
+ "{0} punten open": "{0} items open",
  "1 server, 1 back-up": "1 server, 1 backup",
  "1 in gebruik": "1 in use",
  "1 gast": "1 guest",
@@ -19,6 +24,7 @@
  "1 server, {0} back-ups": "1 server, {0} backups",
  "Gelukt, gisteren": "Succeeded yesterday",
  "Via je aanbieder": "Through your provider",
+ "{0} lijsten om te bekijken": "{0} lists to review",
  "Gelukt, vandaag nog": "Succeeded today",
  "Nog niet gelukt": "Not yet succeeded"
 }

@@ -7,6 +7,8 @@ import { registreerInstelling } from "./beleid/lijst.js";
 
 const langst = (a: number, b: number) => Math.max(a, b), kortst = (a: number, b: number) => Math.min(a, b), DAG = 864e5;
 
+registreerInstelling({ id: "mail-weg-bewaren", naam: "Hoe lang weggegooide mail en spam blijven", icoon: "prullenbak", uitleg: "Daarna wist je cloud ze voorgoed. De tijd begint te lopen als je dit kiest, dus er is nooit meteen iets weg.",
+  soort: "getal", vak: "bewaren", standaard: 0, strengst: (a: number, b: number) => (a && b ? Math.max(a, b) : 0), keuzes: [[0, "Tot iemand het leegt"], [365, "Een jaar"], [90, "90 dagen"], [60, "60 dagen"], [30, "30 dagen"]] });
 registreerInstelling({ id: "oude-versies", naam: "Hoe lang oude versies blijven", icoon: "klok", uitleg: "Zo haal je terug wat er eerst in een bestand of notitie stond. Is je ruimte bijna op, dan gaan de oudste eerder weg.",
   soort: "getal", vak: "bewaren", standaard: 30, strengst: langst, keuzes: [[30, "30 dagen"], [60, "60 dagen"], [90, "90 dagen"], [180, "Een half jaar"], [365, "Een jaar"]] });
 registreerInstelling({ id: "oude-versies-aantal", naam: "Hoeveel oude versies per bestand of notitie", icoon: "lagen", uitleg: "Meer dan dit, dan gaat de oudste weg.",
@@ -38,6 +40,8 @@ registreerInstelling({ id: "mail-per-uur", naam: "Mail naar buiten per uur", ico
 registreerInstelling({ id: "mail-per-dag", naam: "Mail naar buiten per dag", icoon: "verzonden", uitleg: "Zoveel ontvangers buiten je cloud mag iemand hooguit per dag mailen.",
   soort: "getal", vak: "server", standaard: 300, alleenCloud: true, keuzes: [[25, "25 ontvangers"], [50, "50 ontvangers"], [100, "100 ontvangers"], [200, "200 ontvangers"], [300, "300 ontvangers"]] });
 
+/** 0 = tot iemand de prullenbak zelf leegt. */
+export const mailWegDagen = (userId: number) => geldt("mail-weg-bewaren", userId).waarde as number;
 export const versieDagen = (userId: number) => geldt("oude-versies", userId).waarde as number;
 export const versieAantal = (userId: number) => geldt("oude-versies-aantal", userId).waarde as number;
 export const meldingenGrens = (userId: number, nu: number) => nu - (geldt("meldingen-bewaren", userId).waarde as number) * DAG;

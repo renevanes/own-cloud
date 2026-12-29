@@ -18,10 +18,12 @@ import { VERSION } from "../version.js";
 import { csv } from "../werk/basis.js";
 import { leesUitslag } from "../zekerheid/backuptests.js";
 import { plekNaam } from "../zekerheid/opslagplek.js";
+import { maanden } from "./bewijs.js";
+import { gedaan, WIE } from "./gedaan.js";
 import { NORMEN } from "./normen.js";
 import { GROEPEN, type Lijst, verwijst } from "./onderwerpen.js";
 import { REGISTERS, type Rij, type Veld, zwaarte } from "./registers.js";
-import { type Alles, maatregelen, normen, type Stand, verloop, type Verklaring } from "./stand.js";
+import { type Alles, maatregelen, normen, type Stand, verloop, type Verklaring, verklaringen } from "./stand.js";
 
 export const HEET_STAND: Record<Stand, string> = { goed: "Geregeld", let: "Let op", jij: "Nog invullen", aanvaard: "Aanvaard", nvt: "Niet van toepassing" };
 const KEUZE: Record<string, string> = { gedaan: "Zo doen we het", aanvaard: "Bewust zo gelaten", nvt: "Niet van toepassing" };
@@ -49,6 +51,16 @@ function register(soort: Lijst, rijen: Rij[], t: Zeg): Tabel {
   return [[...velden.map((v) => (v.soort === "moment" ? `${t(v.naam)} (UTC)` : t(v.naam))), ...(r ? [t("Hoe groot is het risico?")] : []), t("Nagekeken op"), t("Nagekeken door"), t("Goed om te weten")],
     ...rijen.map((x) => [...velden.map((v) => waarde(v, x, t)), ...(r ? [t(ZWAARTE[zwaarte(x.waarden)])] : []), x.nagekeken ? dag(x.nagekeken) : t("Nog niet"), x.door ?? "", x.weetjes.map((w) => t(w.tekst) + (w.bron ? ` (${w.bron})` : "")).join(" ")])];
 }
+
+/** Vragen van mensen: wie het was staat er alleen in als er om namen gevraagd is. */
+const NAAMLOOS = ["naam", "adres", "bericht", "gevonden", "uitkomst"];
+function verzoeken(rijen: Rij[], t: Zeg, namen: boolean): Tabel {
+  const velden = REGISTERS.verzoeken.velden.filter((v) => namen || !NAAMLOOS.includes(v.id));
+  return [velden.map((v) => t(v.naam)), ...rijen.map((r) => velden.map((v) => waarde(v, r, t)))];
+}
+/** Wat je cloud elke maand zag. Het controlegetal telt de maand ervoor mee, dus een regel die later is aangepast valt op. */
+const bewijs = (naamVan: Map<string, string>, t: Zeg): Tabel => [["Maand", "Onderwerp", "Stand", "Wat je cloud zag", "Versie", "Klopt het controlegetal?", "Controlegetal"].map(t),
+  ...maanden().flatMap((m) => m.inhoud.onderwerpen.map((o) => [m.maand, naamVan.get(o.id) ?? o.id, t(HEET_STAND[o.stand]), o.feiten.map((f) => `${t(FEIT[f.stand])}: ${t(f.tekst)}`).join(" "), m.inhoud.versie, t(m.klopt ? "Ja" : "Nee"), m.som]))];
 
 function backuptests(t: Zeg): Tabel | null {
   const svc = clusterService(); if (!svc?.db) return null;
@@ -80,10 +92,13 @@ export function dossier(a: Alles, o: { t: Zeg; taal: string; mensen: boolean }, 
     ["ISO 27001, maatregelen", [["Nummer", "Maatregel", "Van toepassing", "Stand", "Waarom", "Vastgelegd door", "Vastgelegd op", "Staat bij"].map(t),
       ...m.map((x) => [x.nr, t(x.naam), t(x.stand === "nvt" ? "Nee" : "Ja"), t(HEET_STAND[x.stand]), x.verklaring?.tekst ?? "", x.verklaring?.naam ?? "", x.verklaring ? dag(x.verklaring.at) : "", x.onderwerpen.map((id) => naamVan.get(id)).join(", ")])]],
     ...(["verwerkingen", "risicos", "voorvallen", "leveranciers"] as const).map((l): [string, Tabel] => [REGISTERS[l].naam, register(l, a.lijsten[l], t)]),
+    ["Vragen van mensen", verzoeken(a.lijsten.verzoeken, t, o.mensen)],
     ["Verloop", [["Wanneer (UTC)", "Onderwerp", "Stand"].map(t), ...verloop().map((v) => [dag(v.at), naamVan.get(v.onderwerp) ?? v.onderwerp, t(HEET_STAND[v.stand])])]],
+    ["Bewijs per maand", bewijs(naamVan, t)], ["Wat er vanzelf gebeurde", [["Wanneer (UTC)", "Wie", "Wat", "Bijzonderheid"].map(t), ...gedaan(5000).map((g) => [moment(g.at), g.wie === "jij" ? g.naam : t(WIE[g.wie]), t(g.wat), o.mensen ? t(g.detail) : ""])]],
     ...(tests ? [["Back-uptests", tests] as [string, Tabel]] : []), ...(o.mensen ? mensen(t, nu) : []),
   ];
   const stukken: Stuk[] = tabellen.map(([naam, tabel], i) => ({ naam: `${String(i + 1).padStart(2, "0")} ${t(naam)}.csv`, inhoud: csv(tabel) }));
+  for (const [id, v] of verklaringen(nu)) if (id.startsWith("doc:")) { const r = a.lijsten.verwerkingen.find((x) => `doc:dpia:${x.id}` === id); if (id === "doc:privacyverklaring" || r) stukken.push({ naam: `${String(stukken.length + 1).padStart(2, "0")} ${t(r ? "Onderzoek naar de risico's" : "Privacyverklaring")}${r ? `, ${String(r.waarden.naam).replace(/[\\/:*?"<>|\p{C}]/gu, " ").slice(0, 60)}` : ""}.txt`, inhoud: `${v.tekst}\n\n${t("Vastgelegd door")} ${v.naam}, ${dag(v.at)}. ${t("Opnieuw nakijken")}: ${dag(v.tot)}.\n` }); }
   if (software) stukken.push({ naam: `${String(stukken.length + 1).padStart(2, "0")} ${t("Onderdelen van anderen")}.cdx.json`, inhoud: software });
   stukken.unshift({ naam: `00 ${t("Overzicht")}.html`, inhoud: overzichtHtml(a, stukken.map((s) => s.naam), van, o, nu) });
   // Hiermee is later na te gaan dat er niets aan de bestanden is veranderd (sha256sum -c).

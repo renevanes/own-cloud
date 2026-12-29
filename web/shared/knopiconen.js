@@ -56,6 +56,8 @@ const REGELS = [
   ["schrijf", /^(hernoemen|bijstellen|zelf bijstellen)/],
   ["gezond", /^nakijken$/],
   ["vink", /^(clouds|onderdelen|klanten) kiezen$/],
+  ["vink", /^(dit klopt|de rest is goed zo|gemeld|verteld|in één keer nalopen)$/], ["assistent", /^(schrijven|wat mist er nog\?)$/], ["zoek", /^(opzoeken en antwoorden|onderzoek naar de risico's)$/],
+  ["schrijf", /^(zet dit in het veld|neem over)$/], ["terugdraai", /^geldt toch wel$/], ["sluit", /^niet van toepassing$/], ["slot", /^afsluiten$/],
   ["hulp", /^vragen$/],
   ["vingerafdruk", /vingerafdruk/],
   ["ververs", /^(bezig|even |even…|in postvak uit zetten|opnieuw|ververs|vernieuw|hervat|heropen|\d+%)|opnieuw proberen|^nieuwe (link|herstelcode)/],

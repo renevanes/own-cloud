@@ -12,6 +12,7 @@ import { punten } from "./security/veiligheid.js";
 import { aanvraagLoopt } from "./nabestaanden/index.js";
 import { OWNER_ID } from "./users.js";
 import { eigenaarGevraagd } from "./eigenaar/index.js";
+import { wachtOpJa } from "./bewaartermijn/stand.js";
 import { vertrekOpen } from "./vertrek/overdracht.js";
 
 /**
@@ -38,11 +39,14 @@ function alles(userId: number): Ding[] {
   if (stappen) uit.push({ id: "cloud:bedrijf", soort: "cloud", titel: "Je bedrijf inrichten", uitleg: stappen === 1 ? "Nog één stap, zoals mensen toevoegen of teams maken." : `Nog ${stappen} stappen, zoals mensen toevoegen en teams maken.`, naar: "bedrijfinrichten", weg: true });
   const naloop = userId === OWNER_ID ? teDoen() : null;
   if (naloop?.lek) uit.unshift({ id: "cloud:datalek", soort: "cloud", titel: "Er staat een datalek open", uitleg: "Meld het binnen 72 uur, of leg uit waarom dat niet hoeft.", naar: "compliance", weg: false });
+  if (naloop?.vraag) uit.push({ id: "cloud:gegevensvraag", soort: "cloud", titel: "Iemand wacht op antwoord over eigen gegevens", uitleg: "Je antwoordt binnen een maand. Je cloud zoekt op wat je hebt en zet een antwoord klaar.", naar: "compliance", weg: false });
   if (naloop?.opnieuw) uit.push({ id: "cloud:compliance", soort: "cloud", titel: "Tijd om je afspraken na te lopen", uitleg: naloop.opnieuw === 1 ? "Eén afspraak bij Compliance is langer geleden nagekeken dan je wilde." : `${naloop.opnieuw} afspraken bij Compliance zijn langer geleden nagekeken dan je wilde.`, naar: "compliance", weg: true });
   const helper = userId === OWNER_ID && noodhulpVraagt();
   if (helper) uit.unshift({ id: "veilig:noodhulp", soort: "veilig", titel: `${helper} wil je helpen met het beheer`, uitleg: "Zeg ja of nee. Reageer je niet, dan gaat het beheer na 7 dagen vanzelf open.", naar: "noodhulp", weg: false });
   if (vertrekOpen(userId)) uit.push({ id: "cloud:vertrek", soort: "cloud", titel: "Je account wordt gesloten en overgedragen", uitleg: "Bekijk wat er overgaat en zeg of het goed is.", naar: "vertrek", weg: false });
   if (eigenaarGevraagd(userId)) uit.push({ id: "cloud:eigenaar", soort: "cloud", titel: "Je bent gevraagd de cloud over te nemen", uitleg: "Bekijk wat dat betekent en zeg ja of nee.", naar: "eigenaar", weg: false });
+  const lijsten = wachtOpJa(userId);
+  if (lijsten) uit.push({ id: "mij:bewaren", soort: "mij", titel: lijsten === 1 ? "Er ligt een lijst klaar met wat weg mag" : `Er liggen ${lijsten} lijsten klaar met wat weg mag`, uitleg: "De bewaartermijn is voorbij. Bekijk wat het is en zeg wat weg mag.", naar: "bewaartermijnen", weg: true });
   // Wat bij Gezondheid hoort staat hierboven al.
   for (const p of punten(userId)) if (p.status !== "ok" && p.naar !== "gezondheid") uit.push({ id: `veilig:${p.id}`, soort: "veilig", titel: p.titel, uitleg: p.uitleg, naar: p.naar ?? "veiligheid", weg: !p.moet });
   const over = openPunten(userId);
@@ -53,6 +57,8 @@ function lijst(userId: number) {
   const weg = new Set(weggehaald(userId)), alle = alles(userId), eraf = (d: Ding) => d.weg && weg.has(d.id);
   return { items: alle.filter((d) => !eraf(d)), eraf: alle.filter(eraf).length };
 }
+/** Hoeveel er nog openstaat, voor wie alleen het aantal nodig heeft (src/verband.ts). */
+export const nogTeDoen = (userId: number) => lijst(userId).items.length;
 
 export function doenRoutes(app: FastifyInstance) {
   app.addHook("preHandler", requireAuth);
