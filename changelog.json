@@ -1,5 +1,18 @@
 [
   {
+    "version": "1.315",
+    "date": "2026-12-29",
+    "changes": [
+      "Bestanden archiveren: tik bij een bestand of map op de drie puntjes en kies Archiveren. Je ziet eerst hoeveel ruimte en geld het scheelt. Er blijven altijd minstens twee kopieën, en de naam en het voorbeeld zie je gewoon.",
+      "Kies zelf tussen het archief, dat meteen opent, en het diepe archief. Dat is het goedkoopst, maar terughalen kan een dag duren. Je ziet vooraf wat dat kost en daarna hoe ver het is.",
+      "In Bestanden zie je aan een icoontje wat in het archief staat. Bij Waar het bewaard wordt staat nu ook wat het per maand kost en hoe snel het opent.",
+      "Kies in Bestanden meer tegelijk: houd er één ingedrukt, of klik met Ctrl of Shift. Zo archiveer, verplaats of verwijder je ze in één keer.",
+      "De app stelt nu zelf voor wat naar het archief kan: bestanden en mappen die je een jaar niet opende. Je ziet wat het oplevert en keurt het in één keer goed. Zonder jouw ja gebeurt er niets.",
+      "Maak in Archief je eigen regels, voor een map of een soort zoals filmpjes: na een maand, een jaar of vijf jaar, eerst voorstellen, vanzelf of nooit. Je ziet erbij wat wij kozen en wat jij kiest.",
+      "Koppel in Mijn cloud, bij een aanbieder, een werkopslag voor je archief. Daar worden ook bestanden die er al staan goedkoper zodra je ze archiveert. Je ziet vooraf wat het per maand kost, en je back-ups blijven ernaast staan."
+    ]
+  },
+  {
     "version": "1.314",
     "date": "2026-12-29",
     "changes": [
