@@ -35,6 +35,14 @@ export const kiesWeergave = async (page: Page, knop: string, naam: string) => { 
 /** Aanmelden en meteen naar een scherm. */
 export const openOp = async (page: Page, hash: string) => { await page.goto("/"); await page.locator("#password").fill("browser-test-password"); await page.locator("#loginForm button.primary").click(); await expect(page.locator("#app")).toBeVisible(); await naar(page, hash); };
 export const naar = (page: Page, hash: string) => page.evaluate((h) => { location.hash = h; }, hash);
+/**
+ * Naar een scherm, en verder zodra daar niets meer binnenkomt en verandert. Zet eerst `volgLaden` klaar (test/helpers/kaders.ts). Neem dit in plaats van een
+ * vaste tijd wachten: op een rustige machine is dat te lang, op een drukke te kort. Een kleur of venster dat nog beweegt, staat meteen op zijn eind.
+ */
+export const naarRust = (page: Page, hash: string) => page.evaluate(async (h) => {
+  if (location.hash !== h) { const om = new Promise((r) => addEventListener("hashchange", r, { once: true })); location.hash = h; await om; }
+  await (window as any).stil(); for (const a of document.getAnimations()) try { a.finish(); } catch { /* draait eindeloos */ }
+}, hash);
 /** Een stijl op de plank bij Meer. Op de telefoon staan ze per blad: blader door tot hij er is. */
 export const opPlank = async (page: Page, id: string) => { const tegel = page.locator(`#meerStijlen .stijl-plank a[href="#meer/stijl-${id}"]`); await expect(page.locator("#meerStijlen .stijl-plank a").first()).toBeVisible(); for (const kant of ["-1", "1"]) { const knop = page.locator(`#meerStijlen [data-blad="${kant}"]:enabled`); while (!await tegel.count() && await knop.count()) await knop.click(); } return tegel; };
 /** Niets buiten zijn kader, ook met langere teksten. Zet eerst `volgLaden` klaar (test/helpers/kaders.ts). */
