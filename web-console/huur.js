@@ -15,6 +15,7 @@ const ZIN = {
   asleep: "Al je gegevens zijn bewaard. Maak je cloud wakker om hem weer te gebruiken.",
   "falling-asleep": "Alles wordt bewaard. Daarna gaan de servers uit.",
   unreachable: "Vaak gaat dit vanzelf over. Duurt het langer dan een kwartier, vraag dan je aanbieder om hulp.",
+  blocked: "Je cloud draait en openen kan gewoon. Alleen Beheer komt er via dit netwerk niet bij.",
   new: "",
 };
 

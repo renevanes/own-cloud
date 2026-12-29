@@ -40,4 +40,15 @@ test("kiezen waar je cloud verdergaat als alles weg is", async ({ page }) => {
   // Draait je cloud gewoon, dan valt er niets te kiezen.
   await page.unroute("**/api/verder"); await page.route("**/api/verder", (r) => r.fulfill({ json: { toestand: "draait", gezien: null, opslag: [], aanbieders: [] } })); await page.goto(`${beheer}/#verder`);
   await expect(page.locator(".lead")).toContainText("Je cloud draait gewoon"); await expect(page.locator("#f")).toHaveCount(0); await page.locator("#back").click(); await expect(page).not.toHaveURL(/verder/);
+  // Beheer komt er niet bij, maar je cloud antwoordt gewoon: ook dan begint er niets.
+  await page.unroute("**/api/verder"); await page.route("**/api/verder", (r) => r.fulfill({ json: { toestand: "dicht", gezien, opslag: [], aanbieders: [] } })); await page.goto(`${beheer}/#verder`);
+  await expect(page.locator(".lead")).toContainText("Probeer een ander netwerk"); await expect(page.locator("#f")).toHaveCount(0); await past(page, "dicht");
+  // In het overzicht kun je hem dan nog wel openen, en niet per ongeluk opnieuw starten.
+  await page.route("**/api/state", async (r) => { const a = await r.fetch(); await r.fulfill({ json: { ...(await a.json()), done: true, step: "klaar" } }); });
+  const nodes = [{ id: "n-a", kind: "data", provider: "upcloud", region: "de-fra1", country: "DE", status: "ready" }]; let staat: object = { state: "blocked" };
+  await page.route("**/api/status", (r) => r.fulfill({ json: { domain: "verder.test", appUrl: "https://cloud.verder.test", live: null, launch: null, adres: null, manifest: { updated: gezien, nodes }, ...staat } }));
+  await page.goto(`${beheer}/#`); await page.reload(); await expect(page.locator("h1")).toHaveText("Beheer kan niet bij je cloud"); await expect(page.getByRole("link", { name: "Open mijn cloud" })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Wakker maken" })).toHaveCount(0); await expect(page.getByRole("link", { name: "Ergens anders verder" })).toHaveCount(0); await past(page, "overzicht-dicht");
+  staat = { state: "unreachable", half: true }; await page.reload(); await expect(page.locator(".state")).toContainText("Er reageert nog een server"); await expect(page.getByRole("link", { name: "Ergens anders verder" })).toBeVisible(); await past(page, "overzicht-half");
+  await page.unrouteAll({ behavior: "ignoreErrors" });
 });

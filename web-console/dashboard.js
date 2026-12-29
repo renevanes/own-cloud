@@ -114,7 +114,7 @@ async function renderKosten(msg) {
 
 // ───────── Stukken van het overzicht, ook voor wie zijn cloud bij een aanbieder heeft (huur.js) ─────────
 
-export const TITEL = { awake: "Je cloud draait", asleep: "Je cloud slaapt", "falling-asleep": "Je cloud gaat slapen", starting: "Je cloud start op", unreachable: "Je cloud is niet bereikbaar", new: "Nog niet gestart" };
+export const TITEL = { awake: "Je cloud draait", asleep: "Je cloud slaapt", "falling-asleep": "Je cloud gaat slapen", starting: "Je cloud start op", unreachable: "Je cloud is niet bereikbaar", blocked: "Beheer kan niet bij je cloud", new: "Nog niet gestart" };
 /** De servers, zoals de cloud ze nu meldt of zoals ze het laatst bekend waren. */
 export const serversVan = (s) => s.live?.nodes ?? s.manifest?.nodes?.map((n) => ({ ...n, status: s.state === "asleep" ? "asleep" : n.status })) ?? [];
 function zin(s, nodes) {
@@ -123,11 +123,13 @@ function zin(s, nodes) {
   const op = waar ? (n === 1 ? `Op 1 server in ${waar}${prijs}.` : `Op ${n} servers in ${waar}${prijs}.`) : n === 1 ? `Op 1 server${prijs}.` : `Op ${n} servers${prijs}.`;
   return s.state === "awake" ? op
     : s.state === "asleep" ? "Alles staat versleuteld in je opslag. Je betaalt nu alleen voor opslag. Mail die binnenkomt, wordt door de afzenders een paar dagen opnieuw aangeboden."
+    : s.state === "blocked" ? "Je cloud draait, maar Beheer komt er via dit netwerk niet bij. Openen kan gewoon. Probeer voor Beheer een ander netwerk, bijvoorbeeld de mobiele verbinding van je telefoon."
+    : s.half ? "Er reageert nog een server, maar die kan niet alleen verder. Dat kan een storing zijn. Je kunt je cloud vanuit de back-up opnieuw starten."
     : s.state === "unreachable" ? `Geen enkele server reageert${s.manifest ? ` (laatst gezien ${time(s.manifest.updated)})` : ""}. Dat kan een storing zijn. Je kunt je cloud vanuit de back-up opnieuw starten.`
     : s.state === "starting" ? "Even geduld; dit duurt meestal 5 à 10 minuten."
     : s.state === "falling-asleep" ? "Alles wordt weggeschreven en gecontroleerd. Daarna gaan de servers uit." : "";
 }
-export const openKnop = (s) => (s.state === "awake" && s.appUrl ? `<a class="btn primary" href="${esc(s.appUrl)}" target="_blank" rel="noopener" data-cloud>Open mijn cloud</a>` : "");
+export const openKnop = (s) => (["awake", "blocked"].includes(s.state) && s.appUrl ? `<a class="btn primary" href="${esc(s.appUrl)}" target="_blank" rel="noopener" data-cloud>Open mijn cloud</a>` : "");
 export const wekKnop = (s) => (s.state === "asleep" || s.state === "unreachable" ? `<button class="btn primary" id="wake">Wakker maken</button>` : "");
 export const opstarten = (s) => (s.launch && (!s.launch.done || s.state !== "awake") ? `<h2>Opstarten</h2>${launchView(s.launch)}` : "");
 export const onderhoud = (s) => `${s.state === "awake" ? `<button class="btn" id="drillNow">Back-up testen</button><button class="btn" id="sleep">Laten slapen</button>${s.live?.update?.terug?.length && !s.live.update.running ? `<button class="btn" id="terug" data-versie="${esc(s.live.update.terug[0].version)}">Terug naar versie ${esc(s.live.update.terug[0].version)}</button>` : ""}` : ""}

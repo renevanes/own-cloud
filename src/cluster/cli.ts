@@ -18,7 +18,8 @@ import fs from "node:fs";
 import path from "node:path";
 import { openJson, randomKeyHex } from "./crypto.js";
 import { DEFAULT_POLICY, keysFor, loadClusterConfig, writeClusterConfig, type ClusterConfig } from "./config.js";
-import { provisionFirstNode } from "./admin.js";
+import { provisionFirstNode, type Manifest } from "./admin.js";
+import { bereik } from "./bereik.js";
 import { makeStore } from "./stores.js";
 import { restoreFromStore, restoreFromAny, listChain } from "./backup.js";
 import { grens } from "../grens.js";
@@ -46,17 +47,6 @@ async function readManifest(c: ClusterConfig) {
     }
   }
   return best;
-}
-
-async function probeCluster(c: ClusterConfig, m: Record<string, any>): Promise<string[]> {
-  const { rpc } = await import("./transport.js");
-  const keys = keysFor(c);
-  const urls: { id: string; url: string }[] = (m.nodes ?? []).filter((n: { status: string }) => n.status !== "removed").map((n: { id: string; ipv4: string; clusterUrl?: string }) => ({ id: n.id, url: n.clusterUrl ?? `http://${n.ipv4}:${c.clusterPort}` }));
-  const alive: string[] = [];
-  await Promise.all(urls.map(async ({ id, url }) => {
-    try { await rpc(keys.cluster, url, { type: "status" }, 3000); alive.push(id); } catch { /* weg */ }
-  }));
-  return alive;
 }
 
 function fmt(ts: number) {
@@ -122,10 +112,10 @@ async function main() {
       const m = await readManifest(c);
       if (m && m.state !== "asleep") {
         // Nooit een tweede leider starten naast een levend cluster: eerst alle bekende nodes proberen.
-        const alive = await probeCluster(c, m);
-        if (alive.length) throw new Error(`Het cluster is wakker (${alive.join(", ")} bereikbaar). Wekken is niet nodig.`);
-        if (!args.includes("--force")) throw new Error(`Manifest zegt 'wakker' maar geen enkele node reageert (laatst bijgewerkt ${fmt(m.updated)}). Weet je zeker dat alles weg is? Gebruik dan: eigen wake --force`);
-        console.warn("⚠️  Geen node bereikbaar; geforceerd wekken.");
+        const nu = await bereik(c, m as Manifest, c.domain ? `https://cloud.${c.domain}` : null, 30_000);
+        if (nu === "draait" || nu === "dicht") throw new Error(nu === "draait" ? "Het cluster is wakker. Wekken is niet nodig." : `Het cluster antwoordt op cloud.${c.domain}, maar poort ${c.clusterPort} is vanaf hier niet te bereiken. Probeer een ander netwerk.`);
+        if (!args.includes("--force")) throw new Error(`Manifest zegt 'wakker' maar er is geen leider (laatst bijgewerkt ${fmt(m.updated)}). Weet je zeker dat alles weg is? Gebruik dan: eigen wake --force`);
+        console.warn("⚠️  Geen leider; geforceerd wekken.");
       }
       const first = m?.topology?.find((t: { kind: string }) => t.kind === "data");
       const pos = args.filter((a) => !a.startsWith("--"));
