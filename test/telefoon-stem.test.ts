@@ -99,7 +99,8 @@ test("nooit twee leiders, ook niet met telefoons die komen en gaan", { timeout: 
       else if (x < 0.8 && l && !l.raft.wisselt) { const der = n.register[2]; gedaan.push(der ? `-${der.id}` : "+derde"); if (der && der !== l) n.eruit(der); else if (!der) await n.erbij(`s${++nr}`, kans() < 0.5 ? "data" : "witness"); }
       else if (x < 0.95) { for (const q of [...n.servers, ...n.telefoons]) q.afgesneden.clear(); for (const q of n.telefoons) q.start(); }
     };
-    for (const tot = Date.now() + duur; Date.now() < tot; ) {
+    // Het toeval bepaalt wat er gebeurt, en ongeveer één op de vijftig keer nam in die tijd niemand het over (29-12-2026 in de CI). Dan gaat de proef door tot het wel gebeurt.
+    for (const tot = Date.now() + duur; Date.now() < tot || (!over && Date.now() < tot + 20_000); ) {
       rust = 0; await doe();
       for (const even = Date.now() + rust + 60 + kans() * 700; Date.now() < even; await wacht(4)) {
         const l = n.leiders(); assert.ok(l.length < 2, `twee leiders (${l.map((s) => s.id)}), zaad ${begin}, na: ${gedaan.slice(-14).join(", ")}`);
