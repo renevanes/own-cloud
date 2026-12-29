@@ -120,8 +120,10 @@ function maak({ api, esc, me, section }) {
   return {
     /** Welke tekeningen de gekozen stijl gebruikt (features/bouwstenen.js). */
     vormen: () => ingevuld(nu()).pakket?.vormen ?? {},
+    /** De hele beschrijving van een los pakket, met de opbouw van schermen (features/opbouw.js). */
+    pakket: () => ingevuld(nu()).pakket,
     /** Voor de plank met stijlen (features/stijlen.js). */
-    plank, stijl: () => ingevuld(nu()).skin, kiesStijl: async (id) => { try { await neem(id); } catch (err) { return void melding(err.message); } await zet({ skin: id }); }, stijlVast: () => (account.skinVast ? STIJLDOOR[account.skinVast] ?? STIJLDOOR.cloud : ""), alleenHier: () => !!hier,
+    plank, stijlen: haalStijlen, stijl: () => ingevuld(nu()).skin, kiesStijl: async (id) => { try { await neem(id); } catch (err) { return void melding(err.message); } await zet({ skin: id }); }, stijlVast: () => (account.skinVast ? STIJLDOOR[account.skinVast] ?? STIJLDOOR.cloud : ""), alleenHier: () => !!hier,
     /** Wat je cloud zegt (/api/me): na het inloggen en na een keuze op een ander scherm. */
     zet(t) { account = t ?? {}; pas(); void ververs(); },
     /** Eerst de stijlen: Terug naar standaard kan dan ook weer ongedaan worden gemaakt met een los pakket. */

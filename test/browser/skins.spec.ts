@@ -111,7 +111,8 @@ for (const naam of ALLE.filter((s) => s !== "strak")) test(`niets valt buiten zi
   await request.put("/api/settings/thema", { headers: kop, data: { skin: naam, thema: "contrast" } });
   await openOp(page, "vandaag"); expect(await skin(page)).toBe(naam);
   for (const scherm of ["vandaag", "mail", "agenda", "taken", "bestanden", "contacten", "meer", "instellingen", "instellingen/thema", "instellingen/ondertekening", "instellingen/meldingen"]) { await naar(page, `#${scherm}`); await page.waitForTimeout(250); await past(page, `${naam}: ${scherm}`); await foto(page, `kader-${naam}-${scherm.replace("/", "-")}`); }
-  await naar(page, "#agenda"); await page.locator("#newEvent").click(); await expect(page.locator("#eventDlg")).toBeVisible(); await past(page, `${naam}: afspraak`); await foto(page, `kader-${naam}-afspraak`);
+  await naar(page, "#agenda"); if (await page.locator("#balkNieuw").isVisible()) { await page.locator("#balkNieuw").click(); await past(page, `${naam}: nieuw`); await page.locator("[data-nieuw=agenda]").click(); } else await page.locator("#newEvent").click();
+  await expect(page.locator("#eventDlg")).toBeVisible(); await past(page, `${naam}: afspraak`); await foto(page, `kader-${naam}-afspraak`);
 });
 
 for (const naam of LOS) test(`een losse stijl op echte schermen: ${naam}, met zijn eigen kleuren en met een thema`, async ({ page, request }) => {
@@ -120,7 +121,7 @@ for (const naam of LOS) test(`een losse stijl op echte schermen: ${naam}, met zi
   const slecht: string[] = []; await openOp(page, "vandaag");
   for (const thema of ["standaard", "contrast"]) for (const [licht, w] of Object.entries({ licht: { thema: "licht" }, donker: { thema: "donker" }, zwart: { thema: "donker", zwart: true } })) {
     await request.put("/api/settings/thema", { headers: kop, data: { skin: naam, thema } }); await page.evaluate((w) => localStorage.setItem("eigen-weergave", w), JSON.stringify(w));
-    await page.goto("/#vandaag"); await page.reload(); await expect(page.locator("#dagHeld svg").first()).toBeVisible();
+    await page.goto("/#vandaag"); await page.reload(); await expect(page.locator("#dagHeld svg:visible, .opbouw svg:visible").first()).toBeVisible();
     for (const scherm of ["vandaag", "mail", "agenda", "meer", "instellingen", "instellingen/thema"]) { await naar(page, `#${scherm}`); await page.waitForTimeout(250); slecht.push(...(await onleesbaar(page)).map((t) => `${thema} ${licht} ${scherm}: ${t}`)); }
   }
   expect(slecht).toEqual([]);

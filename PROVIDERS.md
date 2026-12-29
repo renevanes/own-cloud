@@ -151,10 +151,33 @@ Het overzicht van de console toont bij **Kosten** wat de cloud ongeveer per maan
   niets; is hij onbereikbaar, dan tellen de servers uit het manifest nog mee.
 - **Opslag**: de bytes in elke bucket (de console telt ze hooguit eens per uur, het cluster eens per 6 uur) maal
   `storage.pricePerGbMonth` van de aanbieder van die opslag (herkend aan de naam `<id>-<regio>`). UpCloud rekent per
-  aangebroken 250 GB (`storage.priceStep`); alle opslag daar telt als één instantie. Oude versies bij versiebeheer en het
-  basisbedrag van een abonnement (Hetzner) tellen niet mee.
-- **Niet meegeteld**: uitgaand verkeer (bij gewoon gebruik klein en vaak inbegrepen), btw-verschillen (Hetzner geeft
-  serverprijzen inclusief btw, de rest exclusief), DNS en mail-relay.
+  aangebroken 250 GB en Hetzner per 1000 GB (`storage.priceStep`); alle opslag daar telt als één instantie.
+- **Oude versies** (alleen het cluster): een back-up met versiebeheer bewaart ook wat is gewijzigd of gewist, en aanbieders rekenen dat mee.
+  Eens per dag telt `S3Store.oudeVersies` ze, per klasse. Mag de sleutel het niet zien, dan zegt het scherm dat.
+- **Verkeer** (alleen het cluster): elke server telt wat zijn netwerkkaart verstuurt en wat hij met de eigen opslag en andere servers uitwisselt
+  (`verkeermeter.ts`; van andere adressen onthoudt hij niets). De leider telt dat elk uur op per maand (`verkeerstand.ts`, tabel `netverkeer`) en rekent het
+  door naar een hele maand zodra er een week gemeten is. Wat het kost en wat gratis is staat in `tarieven.ts`, met bron en datum; geeft de aanbieder het zelf
+  door, dan gaat dat voor (`servers.fetchVerkeer` bij Hetzner, `storage.fetchPrijzen` bij Scaleway). Een prijs die ontbreekt of in dollars is, is "onbekend".
+  Niet te zien: een nieuwe server die bij zijn start de database uit de opslag haalt.
+
+  | Aanbieder | Uit een server | Uit de opslag |
+  | --- | --- | --- |
+  | Scaleway | gratis | 75 GB per maand gratis, daarna € 0,01 per GB, ook tussen Amsterdam en Parijs; gratis naar een server op dezelfde plek |
+  | UpCloud | gratis, bij heel veel verkeer langzamer | gratis |
+  | Hetzner | 20 TB per server gratis, daarna € 1 per TB | 1 TB gratis, daarna € 1 per TB |
+  | OVHcloud | gratis | gratis |
+  | Exoscale | 1,42 GiB per uur per server gratis, daarna € 0,02 per GiB | € 0,02 per GiB |
+  | IONOS | 2 TB per maand gratis voor alles samen, daarna € 0,03 per GB | telt samen met de servers |
+  | Azure | 100 GB gratis, daarna een prijs in dollars | telt samen met de servers |
+  | TransIP, Cyso | onbekend | € 0,01 en € 0,055 per GB |
+  | Contabo, Impossible Cloud, Safespring | onbekend | gratis |
+
+- **Tijdelijke servers** (`tijdelijk.ts`): de extra server bij een update en die van de oefening tellen niet als hele maand, maar voor wat ze de afgelopen
+  30 dagen echt kostten.
+- **Btw**: alle bedragen zijn zonder btw, ook die van Hetzner (die geeft beide). In de app kan de eigenaar een percentage kiezen (`cost_btw`). Dat komt er pas op
+  het scherm en bij het budget bij; bewaren gebeurt zonder.
+- **Niet meegeteld**: losse schijven, kopieën en adressen die ergens zijn achtergebleven (`onderdeelprijs.ts` kent er wel de prijs van), en wat je bij Vaste kosten
+  zelf invult, zoals een domeinnaam of mail-relay. De console toont alleen servers en opslag.
 - **Eigen prijslijst** (`src/cluster/prijzen.ts`, scherm *Prijzen*): de leider haalt de prijzen van elke aanbieder waar je cloud een sleutel van
   heeft op de achtergrond op en bewaart ze in `prijslijsten`: elke 6 uur, elke dag (standaard) of elke week, en na een fout elk uur opnieuw. Schermen lezen
   alleen die lijst. Verandert er iets, dan komt het in `prijs_wijzigingen` (bewaartijd bij Regels) en, als je het gebruikt, bij de meldingen
@@ -193,7 +216,7 @@ Lijstprijzen voor opslag (`pricePerGbMonth`), nagekeken op 12-10-2026:
 | Aanbieder | Prijs per GB per maand | Bron |
 |---|---|---|
 | Scaleway | € 0,01606 excl. btw (Standard Multi-AZ, € 0,000022 per GB per uur; prijslijst toont Parijs) | [scaleway.com/en/pricing/storage](https://www.scaleway.com/en/pricing/storage/) |
-| Hetzner | onbekend: vast basisbedrag per maand met 1 TB opslag en 1 TB verkeer, daarboven per TB-uur; het bedrag staat niet leesbaar op de pagina | [hetzner.com/storage/object-storage](https://www.hetzner.com/storage/object-storage/) |
+| Hetzner | € 6,49 per maand met 1 TB opslag en 1 TB verkeer (`priceStep`, nagekeken op 29-12-2026); daarboven per TB-uur | [hetzner.com/storage/object-storage](https://www.hetzner.com/storage/object-storage/) |
 | Exoscale | onbekend: de prijs wordt op de pagina met JavaScript geladen (prijzen zijn excl. btw) | [exoscale.com/pricing](https://www.exoscale.com/pricing/) |
 | OVHcloud | onbekend: prijslijst niet op te halen | [ovhcloud.com/nl/public-cloud/prices](https://www.ovhcloud.com/nl/public-cloud/prices/) |
 | UpCloud | € 5 per aangebroken 250 GB (`priceStep`, nagekeken op 23-12-2026) | [upcloud.com/pricing](https://upcloud.com/pricing/) |

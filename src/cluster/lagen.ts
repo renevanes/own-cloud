@@ -176,7 +176,7 @@ export function teVerplaatsen(tempo: TempoVan, s: Plek, lijsten: Lijsten, gebrui
 }
 
 /** Wat er per laag staat, en wat de opslag per maand kost en zonder verdeling zou kosten (null: prijs onbekend). */
-export function telOp(s: Plek, objecten: Iterable<Object_>, gewonePrijs: number | null) {
+export function telOp(s: Plek, objecten: Iterable<Pick<Object_, "size" | "klasse">>, gewonePrijs: number | null) {
   const bytes: Record<Laag, number> = { gewoon: 0, zuinig: 0, archief: 0 };
   for (const o of objecten) bytes[laagVan(o.klasse)] += o.size;
   const prijs = (l: Laag) => (l === "gewoon" ? gewonePrijs : klasse(s, l)?.prijs ?? null);
