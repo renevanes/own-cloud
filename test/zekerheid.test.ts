@@ -81,7 +81,11 @@ after(async () => { setClusterService(null as never); await app.close(); fs.rmSy
 test("het scherm vertelt waar alles staat, zonder adressen, en dat een andere server het werk doet", async () => {
   const r = await vraag("GET", "/api/zekerheid");
   assert.equal(r.code, 200); assert.deepEqual(r.json.plekken.map((p: Plek) => [p.soort, p.stad, p.werkt]), [["reserve", "Amsterdam", true], ["hoofd", "Frankfurt", true], ["kopie", "Amsterdam", true]]);
-  assert.deepEqual(r.json.wissel, { nu: "Frankfurt", anders: "Amsterdam" }); assert.doesNotMatch(r.tekst, /192\.0\.2|n-1|bucket|accessKey/);
+  assert.deepEqual(r.json.wissel, { nu: "Frankfurt", anders: "Amsterdam" }); assert.doesNotMatch(r.tekst, /192\.0\.2|bucket|accessKey/);
+  // De eigenaar kan van een plek naar de gegevens van die server; een ander in de cloud ziet niet eens welke het is.
+  assert.equal(r.json.plekken[0].onderdeel, "n-1"); db.prepare("INSERT INTO users (id,localpart,name,password_hash,status,created,updated) VALUES (2,'bram','Bram','x','active',0,0)").run();
+  const bram = await app.inject({ url: "/api/zekerheid", headers: { authorization: `Bearer ${createToken({ id: 2, sessionGen: 0 } as never)}` } }); assert.equal(bram.statusCode, 200); assert.doesNotMatch(bram.body, /onderdeel|192\.0\.2|n-1|bucket|accessKey/);
+  db.prepare("DELETE FROM users WHERE id = 2").run();
   assert.equal(r.json.gevolgen.stad[0].uitslag, "stil", "twee servers zonder derde: valt de hoofdserver weg, dan neemt niemand het over");
   assert.equal((await app.inject({ url: "/api/zekerheid" })).statusCode, 401);
 });

@@ -1,0 +1,3 @@
+Bij Alle onderdelen kun je een server nu ook aanpassen: een andere naam geven, opnieuw starten of groter maken. Je ziet eerst wat er gebeurt en wat het kost.
+Staat er bij je aanbieder nog een oude schijf, kopie of adres die niets gebruikt, dan kun je die daar met je wachtwoord weghalen.
+Bij Kosten telt nu mee wat er van je cloud is achtergebleven bij je aanbieder, zoals een oude schijf. Je kunt van daar meteen door om het te bekijken of weg te halen.

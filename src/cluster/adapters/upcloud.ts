@@ -2,6 +2,8 @@ import type { AccountCosts, CreateSpec, Provider, ProviderAdapter, ServerInfo } 
 import { api, getJson } from "./http.js";
 import { L, RIGHTS_HIDDEN, failText, good, look, loginFailed, row, type KeyCheck } from "./check.js";
 import { telPosten } from "./rekening.js";
+import { WEG } from "../onderdelen/bij/weg.js";
+import { leesUpcloud } from "../onderdelen/bij/upcloud.js";
 
 // ───────── UpCloud (Finland, met zones in o.a. Amsterdam en Frankfurt) ─────────
 
@@ -319,6 +321,8 @@ export const upcloud: ProviderAdapter = {
       { id: "se-sto1", label: "Stockholm", country: "SE", city: "Stockholm" },
     ],
     create: (f) => new UpCloudProvider(f as never),
+    opruimen: { plek: WEG.upcloud, weg: (f, plek) => api(`${upcBase(f)}${plek}`, { method: "DELETE", headers: { authorization: upcAuth(f) } }) },
+    onderdelen: (f, lees) => leesUpcloud((pad) => getJson(`${upcBase(f)}${pad}`, { authorization: upcAuth(f) }), lees),
     async fetchSizes(cfg, region) {
       const [j, prices] = await Promise.all([getJson(`${upcBase(cfg)}/plan`, { authorization: upcAuth(cfg) }), upcloudPrices(cfg, region)]);
       return (j.plans.plan as any[])

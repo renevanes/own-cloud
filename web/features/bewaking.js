@@ -96,7 +96,7 @@ export function createBewaking({ api, esc, section, houdBij }, delen) {
     root.innerHTML = `<h2>Bewaking</h2><p class="form-msg ${fout ? "error" : "ok"}" role="status">${esc(melding)}</p>
       <div id="bewaakVraag"></div>${status()}
       <div class="bewaak-meters">${meter("Processor", n.cpu, `${n.kernen} ${n.kernen === 1 ? "kern" : "kernen"}`, 90, 101)}${meter("Werkgeheugen", n.mem, `van ${bytes(n.memTotaal)}`, 90, 97)}${meter("Schijf", n.schijf, n.schijfVrij == null ? "" : `${bytes(n.schijfVrij)} vrij`)}</div>
-      ${b.servers > 1 ? `<p class="muted">Dit is de server die nu het werk doet. De andere zie je bij <a href="#nodes">Servers</a>.</p>` : ""}
+      ${b.servers > 1 ? `<p class="muted">Dit is de server die nu het werk doet. De andere zie je bij <a href="#nodes">Servers</a>, en alles over elke server bij <a href="#instellingen/onderdelen">Alle onderdelen</a>.</p>` : ""}
       <h3>Verloop</h3>
       <div class="bewaak-keuze"><select id="bewaakPeriode" aria-label="Periode"><option value="dag">24 uur</option><option value="maand">30 dagen</option></select><select id="bewaakMaat" aria-label="Wat je ziet">${Object.entries(MATEN).map(([k, v]) => `<option value="${k}">${v}</option>`).join("")}</select></div><div id="bewaakGrafiek"></div>
       <p class="muted">Laatste 24 uur: ${b.gebruikers.actief} van ${b.gebruikers.totaal} gebruikers actief en ${getal(verzoeken)} verzoeken, waarvan ${getal(fouten)} misgingen.${verzoeken ? ` Een verzoek duurde gemiddeld ${getal(Math.round(ms))} milliseconden.` : ""}</p>

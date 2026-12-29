@@ -40,6 +40,7 @@
  "die worden": "which will be",
  "{0} {1} van vóór het bijwerken op de plek zelf; {2} bij een update vervangen door een nieuwe server.": "{0} {1} from before in-place updates; {2} replaced by a new server at the next update.",
  "Versie {0}": "Version {0}",
+ "Alle gegevens: {0}": "All details: {0}",
  "Automatisch (spreiden over aanbieders en landen)": "Automatic (spread across providers and countries)",
  "De nieuwe server haalt zelf de versleutelde data op en sluit aan. Dat duurt meestal een paar minuten.": "The new server fetches the encrypted data itself and joins. This usually takes a few minutes.",
  "Nieuwe data-node": "New data node",

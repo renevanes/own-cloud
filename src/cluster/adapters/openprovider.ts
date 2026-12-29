@@ -2,6 +2,7 @@ import crypto from "node:crypto";
 import type { DnsProvider, ProviderAdapter } from "./types.js";
 import { parseMx, unquoteTxt } from "./http.js";
 import { L, loginFailed, row, type KeyCheck } from "./check.js";
+import { leesOpenproviderDns } from "../onderdelen/bij/dns.js";
 
 /**
  * Openprovider (registrar, Nederland): alleen DNS. Voor domeinen die bij Openprovider staan, zodat je de DNS niet hoeft
@@ -158,6 +159,7 @@ export const openprovider: ProviderAdapter = {
       return { nameservers: [...OP_NAMESERVERS] };
     },
     create: (name, f, zone) => new OpenproviderDns(name, { username: f.username, password: f.password, zone }),
+    onderdelen: (f, lees) => { const op = new OpenproviderApi(f); leesOpenproviderDns((pad) => op.req("GET", pad), lees); },
     check: opCheck,
   },
 };

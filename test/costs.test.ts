@@ -22,6 +22,7 @@ const { ClusterService } = await import("../src/cluster/service.js");
 const { default: Database } = await import("better-sqlite3");
 const { default: prijstabellen } = await import("../src/migraties/202612271633-prijzen.js");
 const { default: netverkeer } = await import("../src/migraties/202612290053-netverkeer.js");
+const { default: onderdeeltabel } = await import("../src/migraties/202612291015-onderdelen.js");
 
 test("rekenregels: servers, opslag, onbekend en afronden", () => {
   const e = costs.estimate(
@@ -94,7 +95,7 @@ test("cluster: schatting met prijzen van de aanbieder, verbruik en tegoed (refre
       account: async () => { accounts++; if (stuk) throw new Error("stuk"); return { spent: 3.21, balance: 10 }; } },
     storage: { name: "Nepwolk", regions: [], keyHelp: "", pricePerGbMonth: null, priceStep: { gb: 250, price: 5 } } });
   try {
-    const settings: Record<string, string> = {}, db = new Database(":memory:"); db.exec(prijstabellen.sql + netverkeer.sql);
+    const settings: Record<string, string> = {}, db = new Database(":memory:"); db.exec(prijstabellen.sql + netverkeer.sql + onderdeeltabel.sql);
     const fake = Object.assign(Object.create(ClusterService.prototype), {
       db, setSettingRaw: (k: string, v: string) => { settings[k] = v; },
       cfg: { providers: { nepwolk: { token: "t" } }, stores: [] },

@@ -2,6 +2,7 @@ import { blokStand } from "/shared/binnen.js";
 import { icoon } from "/shared/iconen.js";
 import { tijd } from "/shared/weergave.js";
 import { foldSections } from "./fold.js";
+import { onderdeelLink } from "/shared/onderdeellink.js";
 
 /**
  * Updates (src/cluster/voortgang.ts), een blok op het scherm Bewaking en onderhoud: hoe ver je cloud is met een nieuwe versie, per server en per stap, en hoelang het nog
@@ -35,7 +36,7 @@ function maak({ api, esc, section, houdBij }, delen) {
   /** weg: sinds wanneer de cloud niet antwoordt terwijl hij zich bijwerkt. */
   let d = null, toon = PER_PAGINA, eerder = [], weg = 0, bezig = false;
 
-  const stapNaam = (s) => ({ begin: "Voorbereiden", extra: "Extra server klaarzetten", wissel: `${esc(s.naam ?? "")} neemt het over`, proef: `${esc(s.naam ?? "")} draait proef`, terug: `${esc(s.naam ?? "")} neemt het weer over` })[s.soort] ?? esc(s.naam ?? "");
+  const stapNaam = (s) => ({ begin: "Voorbereiden", extra: "Extra server klaarzetten", wissel: `${esc(s.naam ?? "")} neemt het over`, proef: `${esc(s.naam ?? "")} draait proef`, terug: `${esc(s.naam ?? "")} neemt het weer over` })[s.soort] ?? (s.server ? `<a href="${esc(onderdeelLink(s.server))}" data-close>${esc(s.naam ?? "")}</a>` : esc(s.naam ?? ""));
 
   // ───────── De update die loopt ─────────
   function stapRij(s, v) {

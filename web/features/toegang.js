@@ -156,6 +156,9 @@ export function createToegang({ api, esc, me, section }) {
       case "veilig-links-open": return `${a} zette delen met een link aan`;
       case "veilig-links-dicht": return `${a} zette delen met een link uit`;
       case "veilig-server-bij": return `${a} maakte een opdracht om een eigen server toe te voegen`;
+      case "veilig-server-herstart": return `${a} startte de server ${r.detail} opnieuw`;
+      case "veilig-server-groter": return `${a} maakte de server ${r.detail} groter`;
+      case "veilig-resten-weg": return `${a} haalde ${r.detail} weg bij een aanbieder, omdat niets het meer gebruikte`;
       case "veilig-cloud-bij": return `${a} vulde een sleutel van een aanbieder in`;
       case "veilig-cloud-weg": return `${a} haalde een sleutel van een aanbieder weg`;
       case "namens-bij": case "namens-weg": case "namens-mail": case "namens-lezen": case "namens-agenda": return NAMENS[r.soort](a, b, r.detail);

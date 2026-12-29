@@ -68,7 +68,7 @@ export function createTerug({ naarScherm }, delen) {
     return knop ? () => knop.click() : null;
   }
   /** Waar een scherm onder hangt: bij Instellingen de lijst waar het in staat (menu.js), anders het onderdeel zelf. */
-  const hoger = (nu) => { const [deel, sec] = nu.split("/"); return !sec ? null : deel === "instellingen" ? delen.menu.boven(sec) : deel; };
+  const hoger = (nu) => { const [deel, sec, ding] = nu.split("/"); return !sec ? null : ding && deel === "instellingen" ? `${deel}/${sec}` : deel === "instellingen" ? delen.menu.boven(sec) : deel; };
   function vorigScherm() {
     const nu = schoon(location.hash), deel = nu.split("/")[0], begin = delen.indeling.start(), naar = pad.at(-2) ?? hoger(nu) ?? (nu !== begin ? begin : null);
     return naar === null ? null : () => { pad.pop(); naarScherm(naar); };
@@ -91,9 +91,9 @@ export function createTerug({ naarScherm }, delen) {
   const strook = document.createElement("nav"); strook.id = "menuPad"; strook.className = "menu-pad"; strook.setAttribute("aria-label", "Plek in het menu"); strook.hidden = true;
   function menupad(nu) {
     const [deel, sec] = nu.split("/"), vorige = pad.at(-2), [vorigDeel, vorigSec] = vorige?.split("/") ?? [];
-    const plek = deel === "nodes" ? deel : deel === "instellingen" ? sec : null, weg = plek ? delen.menu.weg(plek) : [];
+    const plek = deel === "nodes" ? deel : deel === "instellingen" ? sec : null, ding = deel === "instellingen" && schoon(location.hash).startsWith(`${nu}/`), weg = plek ? [...delen.menu.weg(plek), ...(ding ? [nu] : [])] : [];
     const viaMenu = !vorige || vorige === weg.at(-1) || vorigDeel === "instellingen" && (!vorigSec || delen.menu.isLijst(vorigSec));
-    strook.hidden = !plek || viaMenu; if (strook.hidden) return;
+    strook.hidden = !plek || viaMenu; strook.classList.toggle("diep", !!ding); if (strook.hidden) return;
     strook.replaceChildren(...weg.map((naar, i) => {
       const a = document.createElement("a"); a.href = `#${naar}`; a.textContent = naam(naar);
       a.onclick = (e) => {
@@ -112,7 +112,7 @@ export function createTerug({ naarScherm }, delen) {
   /** De pijl terug op een scherm: `link` staat op de computer boven het scherm, op de telefoon staat hij in de kop. Zonder `hier` is dit al het begin. */
   function pijl(link, hier) {
     link.hidden = !hier; if (!hier) return;
-    const naar = pad.at(-2) ?? hoger(hier) ?? "instellingen"; link.querySelector("span").textContent = naam(naar);
+    const nu = schoon(location.hash), naar = pad.at(-2) ?? hoger(nu.startsWith(`${hier}/`) ? nu : hier) ?? "instellingen"; link.querySelector("span").textContent = naam(naar);
     for (const a of [$("#kopTerug"), link]) { a.href = `#${naar}`; a.onclick = (e) => { e.preventDefault(); (vorigScherm() ?? (() => naarScherm(naar)))(); }; }
   }
   return { open, kop, pijl };

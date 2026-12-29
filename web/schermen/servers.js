@@ -6,6 +6,7 @@ import { foldSections, phoneScreen } from "../features/fold.js";
 import { melding } from "../features/melding.js";
 import { $, $$, ago, api, esc, eur, fmtDate } from "./basis.js";
 import { features } from "./onderdelen.js";
+import { onderdeelLink } from "/shared/onderdeellink.js";
 
 const FLAGS = { NL: "🇳🇱", DE: "🇩🇪", FI: "🇫🇮", FR: "🇫🇷", PL: "🇵🇱", SE: "🇸🇪", ES: "🇪🇸", AT: "🇦🇹", CH: "🇨🇭", BE: "🇧🇪", DK: "🇩🇰", NO: "🇳🇴", IT: "🇮🇹" };
 const STATUS_NL = { provisioning: "wordt aangemaakt", syncing: "synchroniseert", ready: "actief", removing: "wordt verwijderd", removed: "verwijderd", failed: "mislukt" };
@@ -55,16 +56,16 @@ async function loadCluster() {
     const nooit = n.status === "ready" && !n.isSelf && !n.lastContact, stale = n.status === "ready" && !n.isSelf && (nooit || Date.now() - n.lastContact > 15000);
     const roleText = rolZin(n.kind, n.isLeader, data, witness);
     return `<div class="node ${n.isLeader ? "leader" : ""} ${stale ? "down" : ""}">
-      <div class="top"><span class="flag">${FLAGS[n.country] || icoon("server")}</span><span class="name">${esc(n.place || n.id)}</span></div>
+      <div class="top"><span class="flag">${FLAGS[n.country] || icoon("server")}</span><a class="name" href="${esc(onderdeelLink(n.id))}">${esc(n.place || n.id)}</a></div>
       <div class="meta"><span class="dot ${stale ? "stale" : n.status}"></span>${stale ? nooit ? "nog geen contact" : "onbereikbaar" : STATUS_NL[n.status] || n.status} · ${roleText}<br>
         ${n.monthly_cost != null ? eur(n.monthly_cost) + " per maand · " : ""}${nooit && n.kind === "data" ? "loopt misschien achter" : `contact ${n.isSelf ? "nu (deze server)" : ago(n.lastContact)}`}${n.kind === "data" && n.lag ? ` · ${n.lag} wijzigingen achter` : ""}</div>
       <div class="tech">${esc(n.id)} · ${esc(n.size ?? "")}${n.ipv4 ? " · " + esc(n.ipv4) : ""}${c.update?.nodes?.[n.id]?.version ? " · versie " + esc(c.update.nodes[n.id].version) : ""}</div>
       ${n.mailPortsClosed ? `<p class="warn-text"><small>Mailprogramma's (zoals Thunderbird of Outlook) kunnen deze server niet bereiken: de firewall van deze oudere server laat poort 993 en 465 nog niet door. Vernieuwen zet een nieuwe server op dezelfde plek, met die poorten open; je gegevens gaan vanzelf mee.</small></p>` : ""}
-      ${n.status === "ready" ? `<div class="acts">${n.mailPortsClosed ? `<button class="ghost" data-renew="${n.id}">${icoon("ververs")}Vernieuwen</button>` : ""}${n.kind === "data" && !n.isLeader && !stale ? `<button class="ghost" data-hoofd="${n.id}">${icoon("server")}Hoofdcloud maken</button>` : ""}<button class="ghost" data-move="${n.id}" aria-label="Verhuizen: ${esc(n.place || n.id)}">${icoon("verhuis")}Verhuizen</button><button class="ghost danger" data-remove="${n.id}" aria-label="Opheffen: ${esc(n.place || n.id)}">Opheffen</button></div>` : ""}
+      ${n.status === "ready" ? `<div class="acts"><a class="btn ghost" href="${esc(onderdeelLink(n.id))}" aria-label="Alle gegevens: ${esc(n.place || n.id)}">${icoon("info")}<span>Gegevens</span></a>${n.mailPortsClosed ? `<button class="ghost" data-renew="${n.id}">${icoon("ververs")}Vernieuwen</button>` : ""}${n.kind === "data" && !n.isLeader && !stale ? `<button class="ghost" data-hoofd="${n.id}">${icoon("server")}Hoofdcloud maken</button>` : ""}<button class="ghost" data-move="${n.id}" aria-label="Verhuizen: ${esc(n.place || n.id)}">${icoon("verhuis")}Verhuizen</button><button class="ghost danger" data-remove="${n.id}" aria-label="Opheffen: ${esc(n.place || n.id)}">Opheffen</button></div>` : ""}
     </div>`;
   }).join("");
 
-  $("#storeList").innerHTML = c.stores.map((s) => `<div class="store"><span>${FLAGS[s.country] || icoon("opslag")} <b>${esc(s.name)}</b> · ${s.purpose === "backup" ? "back-up (onveranderbaar)" : "werkkopie"}</span>
+  $("#storeList").innerHTML = c.stores.map((s) => `<div class="store"><span>${FLAGS[s.country] || icoon("opslag")} <a href="${esc(onderdeelLink(s.name))}"><b>${esc(s.name)}</b></a> · ${s.purpose === "backup" ? "back-up (onveranderbaar)" : "werkkopie"}</span>
     <span class="${s.uploadedSeq != null && c.lastSeq - s.uploadedSeq > 50 ? "error" : "muted"}">${s.uploadedSeq == null ? "?" : c.lastSeq - s.uploadedSeq === 0 ? "bij" : `${c.lastSeq - s.uploadedSeq} achter`}</span></div>`).join("");
 
   const f = $("#policyForm");

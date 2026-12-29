@@ -29,6 +29,8 @@ registreerInstelling({ id: "verplaatst-terug", naam: "Hoe lang verplaatsen naar 
   soort: "getal", vak: "bewaren", standaard: 30, strengst: langst, keuzes: [[30, "30 dagen"], [90, "90 dagen"], [180, "Een half jaar"], [365, "Een jaar"]] });
 registreerInstelling({ id: "prijzen-bewaren", naam: "Hoe lang je ziet wat er bij aanbieders veranderde", icoon: "verloop", uitleg: "Je cloud onthoudt wanneer een aanbieder een prijs wijzigde of anders beoordeeld werd. Je ziet het bij Prijzen en bij Beoordeling.",
   soort: "getal", vak: "bewaren", standaard: 730, alleenCloud: true, keuzes: [[365, "Een jaar"], [730, "Twee jaar"], [1825, "Vijf jaar"]] });
+registreerInstelling({ id: "onderdelen-bewaren", naam: "Hoe lang je ziet wat er aan je servers veranderde", icoon: "verloop", uitleg: "Je cloud onthoudt per server, schijf, adres en opslag wat er wanneer veranderde. Je ziet het bij Alle onderdelen.",
+  soort: "getal", vak: "bewaren", standaard: 730, alleenCloud: true, keuzes: [[365, "Een jaar"], [730, "Twee jaar"], [1825, "Vijf jaar"]] });
 registreerInstelling({ id: "elders-kopie", naam: "Hoe lang een tijdelijke kopie van elders blijft", icoon: "stekker", uitleg: "Open je iets wat bij Google Drive, OneDrive of andere opslag blijft staan, dan opent het daarna sneller. Het telt niet mee in je ruimte.",
   soort: "getal", vak: "bewaren", standaard: 1, alleenCloud: true, keuzes: [[1, "Een uur"], [24, "Een dag"], [168, "Een week"]] });
 registreerInstelling({ id: "oude-databases", naam: "Oude databases zelf opruimen", icoon: "prullenbak", uitleg: "Neemt een andere server het over, dan blijft de database van daarvoor staan. Je cloud bewaart dan alleen wat er nog niet in de nieuwe staat, en wist de rest.",
@@ -63,4 +65,5 @@ export const oudeDatabasesWeg = () => cloudGeldt("oude-databases") as boolean;
 /** 0 = altijd alles. */
 export const backupDagen = () => cloudGeldt("back-ups-bewaren") as number;
 export const prijzenDagen = () => cloudGeldt("prijzen-bewaren") as number;
+export const onderdelenDagen = () => cloudGeldt("onderdelen-bewaren") as number;
 export const mailGrens = () => ({ uur: cloudGeldt("mail-per-uur") as number, dag: cloudGeldt("mail-per-dag") as number });

@@ -60,8 +60,10 @@ test("op een echte server: vooraf zien, archiveren, terughalen en er weer uit", 
   const token: string = await waitFor("inloggen", async () => { await zetWachtwoord(h, PW); return (await api(url, "/api/login", { method: "POST", body: { password: PW } })).json?.token; }, 60_000, 1000);
   const vraag = (pad: string, body?: unknown, method = body ? "POST" : "GET") => api(url, pad, { method, token, timeout: 60_000, body }), doe = async (pad: string, body?: unknown, method?: string) => { const r = await vraag(pad, body, method); assert.equal(r.status, 200, r.text); return r.json; };
   const stuur = async (naam: string, inhoud: Buffer, map?: number) => {
-    const f = new FormData(); f.append("file", new Blob([new Uint8Array(inhoud)]), naam);
-    const j = await (await fetch(`${url}/api/bestanden/upload${map ? `?map=${map}` : ""}`, { method: "POST", headers: { authorization: `Bearer ${token}`, "idempotency-key": crypto.randomUUID() }, body: f })).json() as any;
+    // Nog niet bevestigd op een drukke machine: hetzelfde verzoek nog eens, met hetzelfde nummer (net als `api`).
+    const nummer = crypto.randomUUID(), zet = async () => { const f = new FormData(); f.append("file", new Blob([new Uint8Array(inhoud)]), naam);
+      return await (await fetch(`${url}/api/bestanden/upload${map ? `?map=${map}` : ""}`, { method: "POST", headers: { authorization: `Bearer ${token}`, "idempotency-key": nummer }, body: f })).json() as any; };
+    let j = await zet(); for (const tot = Date.now() + 20_000; j.uncertain && Date.now() < tot; j = await zet()) await new Promise((klaar) => setTimeout(klaar, 300));
     assert.ok(j[0]?.id, JSON.stringify(j)); return { id: j[0].id as number, rel: `files/${sha(inhoud).slice(0, 2)}/${sha(inhoud)}`, inhoud };
   };
   const obj = (bucket: string, rel: string) => s3.buckets.get(bucket)!.objects.get(`blobs/${rel}`)?.at(-1), hier = (rel: string) => fs.existsSync(path.join(data, rel)), A = "/api/bestanden/archief";

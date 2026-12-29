@@ -1,0 +1,18 @@
+{
+ "{0} geeft nu geen antwoord.": "{0} is not responding right now.",
+ "{0} neemt het werk over, zodat {1} opnieuw kan starten": "{0} is taking over the work so that {1} can restart",
+ "{0} Er is niets opnieuw gestart.": "{0} Nothing was restarted.",
+ "{0} start opnieuw, omdat je daarom vroeg": "{0} is restarting because you asked for it",
+ "De aanbieder kon de server niet opnieuw starten. {0}": "The provider could not restart the server. {0}",
+ "{0} nam de leiding niet over. Er is niets opnieuw gestart.": "{0} did not take over. Nothing was restarted.",
+ "De sleutel van je aanbieder mag geen servers opnieuw starten.": "The key for your provider is not allowed to restart servers.",
+ "Je cloud kan deze server niet zelf opnieuw starten. Doe het bij de aanbieder.": "Your cloud cannot restart this server itself. Do it at the provider.",
+ "{0} is nog niet klaar om het over te nemen.": "{0} is not ready to take over yet.",
+ "Je cloud kan deze server niet zelf opnieuw starten.": "Your cloud cannot restart this server itself.",
+ "De aanbieder startte {0} niet opnieuw. De server werkt gewoon door.": "The provider did not restart {0}. The server just keeps working.",
+ "Deze server doet niet meer mee.": "This server is no longer part of your cloud.",
+ "Dit kan zodra al je servers zijn bijgewerkt.": "You can do this once all your servers are up to date.",
+ "{0} geeft na een kwartier nog geen antwoord. Je cloud probeert hem zelf weer op gang te helpen.": "{0} has not responded for fifteen minutes. Your cloud is trying to get it going again by itself.",
+ "{0} geeft nu geen antwoord. Wacht tot die server weer meedoet.": "{0} is not responding right now. Wait until that server is back.",
+ "Deze server doet nog niet mee. Wacht tot hij klaar is.": "This server is not taking part yet. Wait until it is ready."
+}

@@ -23,6 +23,7 @@ import { aanbiederRoutes } from "./aanbiederroutes.js";
 import { zelfLijst } from "./aanbiedereigen.js";
 import { profielRoutes } from "./profiel.js";
 import { soortenRoutes } from "./soortenroutes.js";
+import { onderdelenRoutes } from "./onderdelen/routes.js";
 import { prijzenRoutes } from "./prijzen.js";
 import { toetsRoutes } from "./toets/routes.js";
 
@@ -63,6 +64,7 @@ export function clusterRoutes(app: FastifyInstance) {
   aanbiederRoutes(app, () => svc);
   profielRoutes(app, () => svc);
   soortenRoutes(app, () => svc);
+  onderdelenRoutes(app, () => svc);
   prijzenRoutes(app, () => svc);
   toetsRoutes(app, () => svc);
   eigenServerRoutes(app, () => svc);

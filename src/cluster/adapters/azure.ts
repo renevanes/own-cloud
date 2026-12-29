@@ -3,6 +3,8 @@ import type { AccountCosts, CreateSpec, Provider, ProviderAdapter, RegionInfo, S
 import { OPEN_PORTS, getJson, send, sleep } from "./http.js";
 import { eindeMaand, telPosten } from "./rekening.js";
 import { L, RIGHTS_HIDDEN, good, look, loginFailed, row, type KeyCheck } from "./check.js";
+import { WEG } from "../onderdelen/bij/weg.js";
+import { leesAzure } from "../onderdelen/bij/groot.js";
 
 /**
  * Microsoft Azure: servers via Azure Resource Manager (learn.microsoft.com/rest/api/resources). Alleen regio's in de EU.
@@ -77,6 +79,17 @@ async function arm(f: AzCfg, method: string, path: string, body?: unknown, okSta
     throw new AzureError(`Azure: ${e.message || `fout ${r.status}`}${e.code ? ` [${e.code}]` : ""}`, r.status, e.code);
   }
   return { status: r.status, json: r.json ?? {} };
+}
+
+/** Alle bladzijden van een lijst. De volgende alleen bij Azure zelf ophalen: het token gaat mee. */
+async function alles(f: AzCfg, pad: string) {
+  const uit: any[] = [], voor = `${azureUrls().api}/subscriptions/${encodeURIComponent(f.subscriptionId)}`;
+  for (let path = pad; path;) {
+    const { json } = await arm(f, "GET", path), next = String(json.nextLink ?? "");
+    uit.push(...(json.value ?? []));
+    path = next.toLowerCase().startsWith(`${voor}/`.toLowerCase()) ? next.slice(voor.length) : "";
+  }
+  return uit;
 }
 
 const GROUPS = "2021-04-01", COMPUTE = "2024-07-01", NETWORK = "2024-05-01", SKUS = "2021-07-01";
@@ -281,6 +294,8 @@ export const azure: ProviderAdapter = {
   servers: {
     regions: AZURE_REGIONS,
     create: (f) => new AzureProvider(f as never),
+    opruimen: { plek: WEG.azure, weg: (f, plek) => arm(f as never, "DELETE", plek) },
+    onderdelen: (f, lees) => leesAzure((pad) => alles(f as never, pad), lees),
     fetchSizes: (f, region) => azureSizes(f as never, region),
     check: azureCheck,
     account: azureAccount,

@@ -8,6 +8,7 @@
  "Van {0} zijn de prijzen nu niet bekend.": "The prices of {0} aren't known right now.",
  "Zet het adres van de nieuwe reserve er daarna zelf bij in je DNS. Zonder dat adres kan hij het niet overnemen.": "Afterwards, add the address of the new reserve to your DNS yourself. Without that address it can't take over.",
  "Je cloud slaapt. Maak hem eerst wakker.": "Your cloud is asleep. Wake it up first.",
+ "Je cloud maakt een server groter": "Your cloud is making a server bigger",
  "Je cloud is al aan het verhuizen.": "Your cloud is already moving.",
  "Je cloud past zich vanzelf aan je profiel aan": "Your cloud is adapting itself to your profile",
  "Je cloud wordt aangepast aan je profiel": "Your cloud is being adapted to your profile",
@@ -35,6 +36,7 @@
  "Je profiel is gewijzigd": "Your profile has been changed",
  "Dit advies komt door de beoordeling van een aanbieder. Daarom beslis jij.": "This advice comes from the rating of a provider. That is why you decide.",
  "Kies eerst een profiel.": "Choose a profile first.",
+ "Je server is groter": "Your server is bigger now",
  "Het advies is net veranderd. Bekijk het nog eens.": "The advice has just changed. Take another look.",
  "De oude servers worden al weggehaald. Stoppen kan niet meer; terugdraaien kan zodra het klaar is.": "The old servers are already being removed. You can't stop anymore; you can undo it once it's done.",
  "Je hebt het zelf gestopt.": "You stopped it yourself.",
@@ -77,6 +79,7 @@
  "Pas nu je DNS aan": "Change your DNS now",
  "Je cloud is klaar om een server weg te halen. Eerst moet je DNS naar de server wijzen die blijft. Bij Profiel staat precies wat je aanpast. Tot die tijd blijft alles werken.": "Your cloud is ready to remove a server. First your DNS must point to the server that stays. Profile shows exactly what to change. Until then everything keeps working.",
  "De nieuwe server heeft nog geen geldig certificaat voor je adres.": "The new server does not have a valid certificate for your address yet.",
+ "Alles draait nu op de grotere server, voor ongeveer {0} per maand. Terugdraaien kan nog {1} dagen bij Profiel.": "Everything now runs on the bigger server, for about {0} per month. You can undo this for another {1} days under Profile.",
  "Je DNS is niet op tijd aangepast. Daarom is er geen server weggehaald.": "Your DNS was not changed in time. That is why no server was removed.",
  "Zet het adres van je nieuwe server nog in je DNS. Bij Profiel staat welk.": "You still need to add the address of your new server to your DNS. Profile shows which one.",
  "Alles draait nu op de plek die bij je profiel past, voor ongeveer {0} per maand.{1}{2}": "Everything now runs in the place that suits your profile, for about {0} per month.{1}{2}",
@@ -84,5 +87,6 @@
  "Je DNS wijst al naar je nieuwe server. Zet hem eerst terug naar {0}, en stop daarna.": "Your DNS already points to your new server. First set it back to {0}, and then stop.",
  "Je hebt maar één back-up gekoppeld. Koppel er een bij in Aanbieders, of op een eigen machine bij Eigen servers.": "You have linked only one backup. Link another one in Providers, or on your own machine under Own servers.",
  "De losgekoppelde back-up {0} is nu niet te lezen: {1}": "The disconnected backup {0} cannot be read right now: {1}",
+ "De server is groter": "The server is bigger now",
  "Een back-up die je eerder loskoppelde geeft geen antwoord. Je cloud laat hem nu weg uit het advies. Bekijk het nog eens.": "A backup you disconnected earlier does not respond. Your cloud now leaves it out of the advice. Have another look."
 }

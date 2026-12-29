@@ -26,6 +26,7 @@ export const BEPAALT = [
   ["beoordeling", "profiel", "Wat jij van aanbieders eist, bepaalt wie er in het advies van je profiel mag staan."],
   ["clouds", "profiel", "Het advies van je profiel kiest alleen uit aanbieders waarvan je cloud een sleutel heeft."],
   ["prijzen", "profiel", "Het advies van je profiel rekent met de prijzen van je aanbieders."],
+  ["onderdelen", "profiel", "Maak je een server groter, dan zie je bij Profiel hoe ver het is en kun je het terugdraaien."],
   ["nodes", "zekerheid", "Een server erbij of eraf verandert wat er gebeurt als er iets uitvalt."],
   ["thuiskopie", "zekerheid", "Een kopie thuis telt mee als eigen plek, los van elke cloud."],
   ["eigenserver", "zekerheid", "Een eigen server telt mee als plek waar je cloud draait."],
@@ -34,6 +35,8 @@ export const BEPAALT = [
   ["clouds", "prijzen", "Je ziet prijzen van aanbieders waarvan je cloud een sleutel heeft."],
   ["clouds", "zekerheid", "Met een aanbieder erbij kan er ook een kopie op een tweede plek staan."],
   ["nodes", "kosten", "Elke server telt mee in wat je per maand betaalt."],
+  ["clouds", "onderdelen", "Van een aanbieder met een sleutel zie je alles wat er in je account staat."],
+  ["afspraken", "onderdelen", "Een regel bepaalt hoe lang je terugziet wat er aan je servers veranderde."],
   ["prijzen", "kosten", "Je kosten worden geschat met de prijzen van je aanbieders."],
   ["opslagsoorten", "kosten", "Oude bestanden goedkoper bewaren verlaagt wat je voor opslag betaalt."],
   ["archief", "opslaggebruik", "Wat je archiveert gaat van je server af en maakt daar ruimte vrij."],
@@ -203,6 +206,10 @@ export const VOLGT = [
   ["probleem", "meekijken", "Kom je er samen niet uit, dan laat je iemand even meekijken."],
 ];
 export const ERBIJ = [
+  ["nodes", "onderdelen", "Bij Servers zet je er een bij of verhuis je hem, bij Alle onderdelen zie je er alles van."],
+  ["zekerheid", "onderdelen", "Bij Waar alles staat zie je de plekken, bij Alle onderdelen wat er precies draait."],
+  ["kosten", "onderdelen", "Bij Alle onderdelen zie je wat misschien onnodig geld kost."],
+  ["voortgang", "onderdelen", "Van elke server zie je bij Alle onderdelen welke versie hij heeft."],
   ["archief", "bewaartermijnen", "Een bewaartermijn telt gewoon door voor wat in het archief staat."],
   ["opslagsoorten", "archief", "Bij Soorten opslag staat wat elke soort kost, ook het diepe archief."],
   ["rechten", "afspraken", "Wat je bij Rechten voor iemand kiest, gaat voor op een regel voor iedereen."],

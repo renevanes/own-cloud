@@ -95,6 +95,7 @@ import { onkostenRoutes } from "./onkosten/index.js";
 import { bewaartermijnRoutes } from "./bewaartermijn/index.js";
 import { roosterRoutes } from "./rooster/index.js";
 import { vragenlijstRoutes } from "./vragenlijsten/index.js";
+import "./cluster/onderdelen/zoek.js";
 import { papierRoutes } from "./papieren/index.js";
 import { setsRoutes } from "./sets/index.js";
 import { inrichtenRoutes } from "./inrichten/index.js";
