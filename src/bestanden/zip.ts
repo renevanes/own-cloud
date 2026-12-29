@@ -1,7 +1,7 @@
 /** Een hele map in één keer downloaden, als zipbestand. Het wordt gemaakt terwijl het verstuurd wordt; er komt niets extra's op de schijf. */
 import { ZipArchive } from "archiver";
 import type { FastifyReply } from "fastify";
-import { ensureLocal } from "../blobs.js";
+import { blobSlot, ensureLocal } from "../blobs.js";
 import { db } from "../db.js";
 import { boundedWork } from "../work.js";
 import { fail, type FileRow } from "./basis.js";
@@ -36,6 +36,8 @@ export async function stuurZip(reply: FastifyReply, naam: string, rijen: Rij[], 
         if (r.is_folder) zip.append("", { name: `${r.pad}/`, date: new Date(r.updated) });
         else if (r.tekst !== undefined) zip.append(r.tekst, { name: r.pad, date: new Date(r.updated) });
         else {
+          // Een besmet bestand houdt de rest van de map niet tegen: daar komt een briefje voor in de plaats.
+          const slot = r.path ? blobSlot.waarom?.(r.path) : null; if (slot) { zip.append(slot, { name: `${r.pad}.op-slot.txt`, date: new Date(r.updated) }); await Promise.race([klaar, dicht]); continue; }
           const lokaal = r.maak ? await r.maak() : r.path ? await ensureLocal(r.path) : null;
           if (!lokaal) throw new Error(`bestand ${r.id} ontbreekt`);
           zip.file(lokaal, { name: r.pad, date: new Date(r.updated) });

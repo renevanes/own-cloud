@@ -138,6 +138,7 @@ export const MENU = {
     { sec: "ieders", naam: "Ieders toestellen", sub: "Een telefoon of computer afsluiten", icoon: "computer" },
     { sec: "toegang", naam: "Wie heeft toegang", sub: "Rollen, delen en links, en intrekken", icoon: "delen" },
     { sec: "inloggen", naam: "Inloggen", sub: "Bedrijfsaccount en andere programma's", icoon: "inloggen" },
+    { sec: "virusscanner", naam: "Virusscanner", sub: "Bijlagen en bestanden nakijken", icoon: "spam" },
     { sec: "logboek", naam: "Logboek van de cloud", sub: "Wat er gebeurde en door wie", icoon: "logboek" },
     { sec: "compliance", naam: "Compliance", sub: "Klaar voor een controle, zoals ISO 27001", icoon: "goed" },
   ] },

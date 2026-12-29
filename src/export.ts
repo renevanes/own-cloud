@@ -9,7 +9,7 @@ import { ZipArchive } from "archiver";
 import type { FastifyInstance } from "fastify";
 import { db } from "./db.js";
 import { requireAuth, uid } from "./auth.js";
-import { ensureLocal } from "./blobs.js";
+import { blobSlot, ensureLocal } from "./blobs.js";
 import { exportIcs } from "./calendar/ics.js";
 import type { EventRow } from "./calendar/recurrence.js";
 import { getUser } from "./users.js";
@@ -191,6 +191,8 @@ export function exportRoutes(app: FastifyInstance) {
       const appendFile = async (rel: string, name: string) => {
         if (archive.destroyed) throw new Error("Export afgebroken");
         const local = await ensureLocal(rel, { stil: true }); if (!local) throw new Error("Een bestand ontbreekt; controleer eerst je back-up");
+        // Alles hoort erin, maar een besmet bestand mag thuis niet met één tik openen.
+        if (blobSlot.waarom?.(rel)) name += ".op-slot";
         const h = crypto.createHash("sha256"); for await (const b of fs.createReadStream(local)) h.update(b);
         manifest.push({ name, bytes: fs.statSync(local).size, sha256: h.digest("hex") }); archive.file(local, { name });
       };

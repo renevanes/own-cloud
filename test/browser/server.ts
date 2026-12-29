@@ -6,6 +6,7 @@ const tmp = fs.mkdtempSync(path.join(os.tmpdir(), "eigen-browser-"));
 process.env.DATA_DIR = path.join(tmp, "data"); process.env.MAIL_FROM = "owner@browser.test"; process.env.MAIL_DOMAINS = "browser.test";
 process.env.TLS_CERT_FILE = path.join(tmp, "certificaat"); fs.writeFileSync(process.env.TLS_CERT_FILE, ""); // er is een certificaat, dus mailprogramma's kunnen erbij
 process.env.EIGEN_AI_MOTOR = path.resolve("test/helpers/nep-motor.mjs");
+process.env.EIGEN_CLAMD = "/bestaat/niet"; // overal hetzelfde: alleen de lichte controle
 process.env.EIGEN_SPRAAK_MOTOR = path.resolve("test/helpers/nep-spraak.mjs");
 import { lokaalVoorTests } from "../../src/veiligophalen.js";
 const { fakePostvak, fakeMicrosoft } = await import("../helpers/fake-postvak.js");
@@ -163,6 +164,13 @@ app.post<{ Body: { soort: string; titel: string; tekst: string; link: string } }
 // Een mail aan meerdere mensen, met een bijlage en een eigen antwoordadres.
 app.post("/__test/nieuwsbrief", async () => { const id = await storeRawMessage(Buffer.from(["From: Tuinwinkel <nieuws@tuin.test>", "To: owner@browser.test", "Subject: Winteraanbieding", `Message-ID: <nieuws-${Date.now()}@browser.test>`, "List-Unsubscribe: <https://tuin.test/afmelden>", "Content-Type: text/plain", "", "Alles voor de tuin.", ""].join("\r\n"))); await leesNieuwsbrieven(); await leesNieuwsbrieven(); return { id }; });
 // Binnengekomen zoals van een vreemde: met de proefzin gaat hij naar Spam.
+app.post("/__test/virusmail", async () => { // één bijlage op slot, één met een waarschuwing, één gewone
+  const n = Date.now(), exe = Buffer.alloc(300); exe.write("MZ"); exe.writeUInt32LE(128, 0x3c); exe.write("PE", 128); exe.writeDoubleLE(n, 200);
+  const deel = (naam: string, b: Buffer) => ["--grens", "Content-Type: application/octet-stream", "Content-Transfer-Encoding: base64", `Content-Disposition: attachment; filename="${naam}"`, "", b.toString("base64").replace(/.{76}/g, "$&\r\n")];
+  await (await import("../../src/mail/inbound.js")).deliverInbound(Buffer.from(["From: Een leverancier <info@leverancier.test>", "To: owner@browser.test", "Subject: Rekening van deze maand", `Message-ID: <virus-${n}@browser.test>`, `Date: ${new Date(n).toUTCString()}`, "MIME-Version: 1.0", "Content-Type: multipart/mixed; boundary=grens", "",
+    "--grens", "Content-Type: text/plain", "", "De rekening zit erbij.", ...deel("rekening-van-deze-maand.pdf", exe), ...deel("bestelling.html", Buffer.from("<html><form>")), ...deel("voorwaarden.txt", Buffer.from("tekst")), "--grens--", ""].join("\r\n")), { ip: "127.0.0.1", helo: "mail.test", sender: "info@leverancier.test", recipients: ["owner@browser.test"] });
+  return { ok: true };
+});
 app.post<{ Body: { spam: boolean } }>("/__test/nepmail", async (req) => { const n = Date.now(); await (await import("../../src/mail/inbound.js")).deliverInbound(Buffer.from(["From: Je bank <info@bank-nl.test>", "To: owner@browser.test", `Subject: ${req.body.spam ? "Laatste waarschuwing" : "Je pas verloopt"}`, `Message-ID: <nep-${n}@browser.test>`, `Date: ${new Date(n).toUTCString()}`, "Content-Type: text/html; charset=utf-8", "", `<p>Je pas verloopt morgen.</p><p><a href="https://kwaad.test/pas">www.ing.nl</a></p><p><a href="https://bank-nl.test/over">Over ons</a></p>${req.body.spam ? "<p>XJS*C4JDBQADN1.NSBN3*2IDNEN*GTUBE-STANDARD-ANTI-UBE-TEST-EMAIL*C.34X</p>" : ""}`].join("\r\n"))); return { ok: true }; });
 app.post("/__test/groep", async () => ({ id: await storeRawMessage(Buffer.from(["From: Anna de Vries <anna@outside.test>", "Reply-To: anna.werk@outside.test", "To: owner@browser.test, Piet <piet@outside.test>", "Cc: Klaas <klaas@outside.test>", "Subject: Etentje", "Message-ID: <groep@browser.test>", "MIME-Version: 1.0", 'Content-Type: multipart/mixed; boundary="g"', "", "--g", "Content-Type: text/plain", "", "Wie komt er?", "--g", 'Content-Type: text/plain; name="menu.txt"', 'Content-Disposition: attachment; filename="menu.txt"', "", "Soep", "--g--", ""].join("\r\n"))) }));
 // Gezichtsherkenning: een nagebootste herkenner (iedere foto toont dezelfde persoon) en foto's op verzoek.
