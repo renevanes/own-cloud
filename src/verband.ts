@@ -12,10 +12,12 @@ import { runtime } from "./cluster/runtime.js";
 import { clusterService } from "./cluster/routes.js";
 import { laatstGelukt } from "./cluster/testuitslag.js";
 import { db } from "./db.js";
-import { gast } from "./groepen/index.js";
+import { nogTeDoen } from "./doen.js";
+import { alleGroepen, gast } from "./groepen/index.js";
 import { keuzesNu } from "./inrichten/index.js";
 import { heeftTweedeStap } from "./security/eisen.js";
 import { countUsers, OWNER_ID } from "./users.js";
+import { ECHTE_GAST } from "./verbonden/schaduw.js";
 import { plekkenVan } from "./zekerheid/routes.js";
 import { thuisStand } from "./zekerheid/thuiskopie.js";
 
@@ -37,10 +39,12 @@ export function nuVan(me: number): Record<string, string> {
   const uit: Record<string, string> = { beveiliging: heeftTweedeStap(me) ? "Tweede stap aan" : "Tweede stap uit" };
   // Wat ook bij Werkomgeving staat komt daarvandaan, dan zeggen ze altijd hetzelfde.
   for (const k of keuzesNu(me)) if (["thema", "gebruik"].includes(k.id) && k.nu) uit[k.id] = k.nu;
+  const open = nogTeDoen(me); uit.doen = open === 0 ? "Niets open" : open === 1 ? "1 punt open" : `${open} punten open`;
   if (me !== OWNER_ID) return uit;
-  const regels = Object.keys(beleidVan("cloud")).length, mensen = countUsers(), gasten = tel("SELECT COUNT(*) FROM gasten"), svc = clusterService();
+  const regels = Object.keys(beleidVan("cloud")).length, mensen = countUsers(), gasten = tel(`SELECT COUNT(*) FROM gasten WHERE ${ECHTE_GAST}`), groepen = alleGroepen().length, svc = clusterService();
   uit.afspraken = regels === 0 ? "Nog geen regels" : regels === 1 ? "1 regel" : `${regels} regels`;
   uit.gebruikers = mensen === 1 ? "Alleen jij" : `${mensen} mensen`;
+  if (groepen) uit.groepen = groepen === 1 ? "1 groep" : `${groepen} groepen`;
   if (gasten) uit.gasten = gasten === 1 ? "1 gast" : `${gasten} gasten`;
   if (!svc?.db || !runtime.enabled) return uit;
   const v = voorkeur(svc);
