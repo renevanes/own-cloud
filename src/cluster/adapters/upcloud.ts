@@ -4,13 +4,12 @@ import { L, RIGHTS_HIDDEN, failText, good, look, loginFailed, row, type KeyCheck
 import { telPosten } from "./rekening.js";
 import { WEG } from "../onderdelen/bij/weg.js";
 import { leesUpcloud } from "../onderdelen/bij/upcloud.js";
+import { upcAuth, upcBase } from "./upcloud-api.js";
+import { upcloudMaakt } from "./upcloud-opslag.js";
+
+export { upcApi, upcAuth, upcBase } from "./upcloud-api.js";
 
 // ───────── UpCloud (Finland, met zones in o.a. Amsterdam en Frankfurt) ─────────
-
-/** Basisadres van de UpCloud-API (in tests een nepserver via EIGEN_UPCLOUD_API). */
-export const upcApi = () => (process.env.EIGEN_UPCLOUD_API ?? "https://api.upcloud.com/1.3").replace(/\/+$/, "");
-/** Basisadres voor deze velden: `api` (de serverproxy van een Eigen Cloud Dienst) of de echte API. */
-export const upcBase = (f: { api?: string }) => (f.api ? f.api.replace(/\/+$/, "") : upcApi());
 
 /** Rust na het uitzetten; tegen een nagebootste API is dat niet nodig. */
 const UPC_REST_MS = () => (process.env.EIGEN_UPCLOUD_API ? 0 : 15_000);
@@ -278,9 +277,6 @@ async function upcloudAccount(f: Record<string, string>, month: string): Promise
   };
 }
 
-/** Token (Bearer) of gebruikersnaam en wachtwoord (Basic), zoals UpCloudProvider. */
-export const upcAuth = (f: Record<string, string>) => f.token ? `Bearer ${f.token}` : "Basic " + Buffer.from(`${f.username}:${f.password}`).toString("base64");
-
 
 /**
  * GET /account (inloggen), /server (servers bekijken) en /plan (formaten; de prijzen staan in /price, zie upcloudPrices).
@@ -340,6 +336,7 @@ export const upcloud: ProviderAdapter = {
     regions: [{ id: "europe-1", label: "Eigen endpoint (zie UpCloud-console)", country: "FI", endpoint: "" }],
     customEndpoint: true,
     keyHelp: "Maak een Object Storage-instantie; kopieer de endpoint-URL en een toegangssleutel.",
+    maken: upcloudMaakt,
     // Afgerekend per instantie in stappen van 250 GB. We tellen alle opslag bij UpCloud als één instantie.
     pricePerGbMonth: null,
     priceStep: { gb: 250, price: 5 },

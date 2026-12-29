@@ -1,4 +1,6 @@
 {
+ "UpCloud weigert deze sleutel voor opslag. Vul een token in van je hoofdaccount. Er is niets gekoppeld.": "UpCloud refuses this key for storage. Enter a token from your main account. Nothing has been connected.",
+ "UpCloud heeft op deze plek geen opslag voor je account. Kies een andere locatie.": "UpCloud has no storage for your account at this location. Choose another location.",
  "UpCloud heeft geen opslag in de EU voor dit account": "UpCloud has no storage in the EU for this account",
  "De opslag bij UpCloud is nog niet klaar (stand: {0}). Probeer het later opnieuw.": "The storage at UpCloud is not ready yet (state: {0}). Try again later."
 }

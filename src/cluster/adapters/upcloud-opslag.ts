@@ -1,5 +1,6 @@
 import { api, sleep } from "./http.js";
-import { upcAuth, upcBase } from "./upcloud.js";
+import type { OpslagMaken } from "./types.js";
+import { upcAuth, upcBase } from "./upcloud-api.js";
 
 /**
  * Managed Object Storage bij UpCloud aanmaken met alleen het API-token (developers.upcloud.com/1.3/21-managed-object-storage):
@@ -39,15 +40,15 @@ export class UpCloudOpslag {
     return (json as Dienst[]).find((d) => d.name === naam && !/^delete/.test(d.operational_state)) ?? null;
   }
 
-  /** De instantie met deze naam, zo nodig nieuw; wacht tot hij draait en een openbaar adres heeft. */
-  async zorgVoor(naam: string, maxMs = 35 * 60_000) {
+  /** De instantie met deze naam, zo nodig nieuw (in `wens`, anders waar het kan); wacht tot hij draait en een openbaar adres heeft. */
+  async zorgVoor(naam: string, maxMs = 35 * 60_000, wens?: string) {
     let d = await this.zoek(naam);
     const nieuw = !d;
     if (!d) {
       const { json } = await this.call("GET", "/regions");
       const er = new Set((json as { name: string }[]).map((r) => r.name));
-      const regio = REGIOS.find(([r]) => er.has(r));
-      if (!regio) throw new Error("UpCloud heeft geen opslag in de EU voor dit account");
+      const regio = REGIOS.find(([r]) => er.has(r) && (!wens || r === wens));
+      if (!regio) throw new Error(wens ? "UpCloud heeft op deze plek geen opslag voor je account. Kies een andere locatie." : "UpCloud heeft geen opslag in de EU voor dit account");
       d = (await this.call("POST", "", {
         name: naam, region: regio[0], configured_status: "started", termination_protection: false,
         networks: [{ name: "openbaar", type: "public", family: "IPv4" }], labels: [{ key: "gemaakt-door", value: "eigen-cloud" }],
@@ -95,3 +96,21 @@ export class UpCloudOpslag {
     if (status !== 404) for (const k of json as { access_key_id: string }[]) await this.call("DELETE", `${pad}/${encodeURIComponent(k.access_key_id)}`, undefined, [404]);
   }
 }
+
+/** Een eigen instantie per plek, met een gebruiker die alleen daar iets mag. Het token voor je servers mag dit bij UpCloud ook. */
+export const upcloudMaakt: OpslagMaken = {
+  velden: [{ key: "token", label: "API-token", secret: true }],
+  metServers: true, traag: true,
+  plekken: [["europe-2", "Frankfurt", "DE"], ["europe-1", "Helsinki", "FI"], ["europe-3", "Stockholm", "SE"], ["europe-4", "Kopenhagen", "DK"]].map(([id, label, country]) => ({ id, label, country, endpoint: "" })),
+  async maak(velden, w) {
+    const opslag = new UpCloudOpslag(velden, w.wachtMs);
+    try {
+      const p = await opslag.zorgVoor(w.naam, undefined, w.plek.id), sleutel = await opslag.nieuweSleutel(p.uuid, "eigen-cloud");
+      await opslag.zorgVoorBucket(p.uuid, w.bucket);
+      return { endpoint: `https://${p.adres}`, region: p.regio, ...sleutel };
+    } catch (e) {
+      if (/ → 40[13] /.test((e as Error).message)) throw new Error("UpCloud weigert deze sleutel voor opslag. Vul een token in van je hoofdaccount. Er is niets gekoppeld.");
+      throw e;
+    }
+  },
+};

@@ -1,0 +1,6 @@
+{
+ "De nieuwe sleutel bij {0} werkt nog niet. Er is niets gekoppeld. Probeer het over een paar minuten opnieuw.": "The new key at {0} doesn't work yet. Nothing has been connected. Try again in a few minutes.",
+ "De nieuwe opslag bij {0} werkt nog niet: {1}{2}. Er is niets gekoppeld. Probeer het over een paar minuten opnieuw.": "The new storage at {0} doesn't work yet: {1}{2}. Nothing has been connected. Try again in a few minutes.",
+ "Bij deze opslag kan een bestand niet goedkoper worden gezet. Er is niets gekoppeld.": "With this storage a file can't be moved to a cheaper kind. Nothing has been connected.",
+ "Bij deze aanbieder kan je cloud geen opslag maken.": "Your cloud can't create storage at this provider."
+}

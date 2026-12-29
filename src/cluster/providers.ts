@@ -10,7 +10,8 @@ import type { Provider } from "./adapters/types.js";
 
 export type { CreateSpec, ServerInfo, Provider } from "./adapters/types.js";
 export { HetznerProvider } from "./adapters/hetzner.js";
-export { ScalewayProvider, scwApi } from "./adapters/scaleway.js";
+export { scwApi } from "./adapters/scaleway-api.js";
+export { ScalewayProvider } from "./adapters/scaleway.js";
 export { UpCloudProvider } from "./adapters/upcloud.js";
 export { ExoscaleProvider } from "./adapters/exoscale.js";
 export { OvhProvider } from "./adapters/ovh.js";

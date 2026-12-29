@@ -1,0 +1,4 @@
+{
+ "Opslag klaarzetten bij {0} lukte niet": "Setting up storage at {0} failed",
+ "Je cloud begon intussen opnieuw of wisselde van server. Er is niets gekoppeld. Begin nog een keer, dan gaat hij verder met wat er al staat.": "Your cloud restarted in the meantime or switched servers. Nothing has been connected. Start again and it will continue with what is already there."
+}

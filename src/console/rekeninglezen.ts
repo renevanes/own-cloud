@@ -8,7 +8,7 @@
  */
 import { sleep } from "../cluster/adapters/http.js";
 import { good, look } from "../cluster/adapters/check.js";
-import { scwApi } from "../cluster/adapters/scaleway.js";
+import { scwApi } from "../cluster/adapters/scaleway-api.js";
 import { scw } from "./extras.js";
 
 export const VERBRUIK = "eigen-cloud-verbruik";

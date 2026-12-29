@@ -1,0 +1,10 @@
+{
+ "Bij Scaleway heet dit Access key.": "Scaleway calls this Access key.",
+ "Bij Scaleway heet dit Secret key.": "Scaleway calls this Secret key.",
+ "Toegangssleutel": "Access key",
+ "Scaleway gaf geen project terug. Er is niets gekoppeld.": "Scaleway did not return a project. Nothing has been connected.",
+ "Deze sleutel mag bij Scaleway geen project en geen eigen sleutel maken. Maak hem voor jezelf en niet voor een toepassing. Er is niets gekoppeld.": "This key may not create a project or its own key at Scaleway. Create it for yourself and not for an application. Nothing has been connected.",
+ "Back-up van je eigen cloud": "Backup of your own cloud",
+ "Alleen de werkopslag, niet de back-ups": "Only the working storage, not the backups",
+ "Werkopslag van je eigen cloud": "Working storage of your own cloud"
+}

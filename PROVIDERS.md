@@ -269,6 +269,11 @@ In de app, bij *Aanbieders*, zet de eigenaar een aanbieder naar zijn hand (`src/
 - **Zelf toevoegen**: een aanbieder met OpenStack en/of S3. De id begint met `zelf-`.
 - **Opslag koppelen**: een extra back-up bij elke aanbieder met opslag, met wachtwoord en alleen als schrijven en teruglezen lukt. Heeft de locatie een goedkopere soort, dan kan het ook als
   werkopslag (`purpose: "replica"`): zonder versies en slot, zodat wat er al staat later goedkoper kan worden gezet.
+- **Opslag maken**: bij Scaleway en UpCloud maakt je cloud de opslag helemaal zelf (`storage.maken`, `src/cluster/opslagmaken.ts`). De eigenaar vult één keer een sterke sleutel in. Bij Scaleway
+  komt er een eigen project met een sleutel die alleen daar iets mag, en bij een back-up niets mag wissen; UpCloud kan het met het token voor de servers. De sterke sleutel staat alleen in
+  het geheugen van de server die bezig is (`opslagbezig.ts`), nooit in een instelling, taak of logboek. De kern gebruikt niets van een server, zodat de console in de app hem ook kan draaien.
+  De bucket krijgt per plek steeds dezelfde naam: wie later terugkomt, gebruikt wat er nog staat.
+- **Loskoppelen** kan met elke opslag, ook als die niet in de app is gekoppeld: alleen als alles in genoeg andere staat en daaruit bewezen terug te halen is. Bij de aanbieder wordt niets gewist.
 
 Alles staat in één gedeelde instelling (`aanbieders_eigen`) die over de ingebouwde adapters heen gaat. `getAdapter` geeft dus altijd de aangepaste
 versie. Iets wat uit staat krijgt `uit: true` in plaats van te verdwijnen: het telt niet mee voor iets nieuws, maar een server die er al staat houdt zijn

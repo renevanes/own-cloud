@@ -14,7 +14,7 @@ import { provisionFirstNode, readManifest, saveAdminCopy } from "../cluster/admi
 import { oudeSchijf } from "../cluster/zelfdeserver.js";
 import { makeStore } from "../cluster/stores.js";
 import { pickSize } from "./catalog.js";
-import { sleutelWerkt } from "./extraopslag.js";
+import { sleutelWerkt } from "../cluster/opslagmaken.js";
 import { KOPIE, openKopie } from "./kopie.js";
 import { metGeduld, SLEUTEL, slot, vraagServer, webserverKlaar, type Opties, verpakSleutel } from "./mijncloud-basis.js";
 

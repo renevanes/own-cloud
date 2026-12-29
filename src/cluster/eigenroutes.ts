@@ -85,8 +85,9 @@ export function eigenServerRoutes(app: FastifyInstance, kern: () => ClusterServi
   });
   /** Zonder id: een opdracht die nog niet gebruikt is intrekken. Met id: een back-up niet meer gebruiken; op de machine blijft alles staan. */
   app.delete<{ Querystring: { id?: string } }>("/api/security/eigen-opslag", { preHandler: requireOwner }, async (req) => {
-    const svc = klaarSvc();
-    if (req.query.id) await haalWeg(svc, String(req.query.id)); else stopOpslag(svc);
+    const svc = klaarSvc(), id = req.query.id;
+    if (id && !eigenOpslag(svc).some((s) => s.name === id)) throw fout(404, "Deze back-up is er niet meer.");
+    if (id) await haalWeg(svc, id); else stopOpslag(svc);
     return { ok: true };
   });
 

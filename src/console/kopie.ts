@@ -7,7 +7,7 @@ import { sleep } from "../cluster/adapters/http.js";
 import { ALLEEN_LEZEN, UpCloudOpslag } from "../cluster/adapters/upcloud-opslag.js";
 import { adminProof, prepareStore, readManifest, recoverAdminConfig, saveAdminCopy } from "../cluster/admin.js";
 import { makeStore, type StoreConfig } from "../cluster/stores.js";
-import { sleutelWerkt } from "./extraopslag.js";
+import { sleutelWerkt } from "../cluster/opslagmaken.js";
 import type { AdminConfig } from "./vault.js";
 import { openSleutel, SLEUTEL, verpakSleutel, type Antwoord, type Opties } from "./mijncloud-basis.js";
 

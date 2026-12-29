@@ -192,6 +192,8 @@ export interface StorageCapability {
   keyHelp: string;
   /** Maakt met de inloggegevens van de servers een S3-sleutel in hetzelfde account, zodat de eigenaar dat niet zelf hoeft te doen. */
   maakSleutel?(fields: Record<string, string>): Promise<{ toegang: string; geheim: string }>;
+  /** De opslag helemaal klaarzetten met een sterke sleutel van de eigenaar (../opslagmaken.ts). */
+  maken?: OpslagMaken;
   /** Anders dan de signupUrl van de adapter (leeg = geen). */
   signupUrl?: string;
   /**
@@ -206,6 +208,24 @@ export interface StorageCapability {
   fetchPrijzen?(region: string): Promise<OpslagPrijzen>;
   priceInfo?: StoragePriceInfo;
 }
+
+/**
+ * Een aanbieder waar je cloud zelf een opslagplaats kan maken. Daar is een sterke sleutel voor nodig, die ook bij je back-ups zou kunnen. Die wordt
+ * één keer gebruikt; bewaard wordt alleen de beperkte sleutel die eruit komt. Geen bestanden of instellingen: dit moet ook op de telefoon kunnen draaien.
+ */
+export interface OpslagMaken {
+  /** De sterke sleutel. Hoe de eigenaar die maakt staat in web/shared/cloudstappen.js. */
+  velden: Field[];
+  /** Locaties, als dat er meer of andere zijn dan bij `regions`. */
+  plekken?: StorageRegion[];
+  /** Kan de sleutel die je cloud al heeft voor zijn servers dit ook? */
+  metServers?: boolean;
+  /** Duurt het klaarzetten bij de aanbieder zelf lang? */
+  traag?: boolean;
+  /** Nog eens met dezelfde gegevens gebruikt wat er al staat. */
+  maak(velden: Record<string, string>, w: { doel: "backup" | "replica"; plek: StorageRegion; bucket: string; naam: string; wachtMs: number }): Promise<NieuweOpslag>;
+}
+export interface NieuweOpslag { endpoint: string; region: string; accessKey: string; secretKey: string; /** Mag de beperkte sleutel geen bucket maken of instellen, dan gaat dat hiermee. */ beheer?: { accessKey: string; secretKey: string } }
 
 export interface StoragePriceInfo {
   /** Afgerekend in stappen van zoveel GB, met minstens één stap (UpCloud: per 250 GB). */

@@ -4,12 +4,11 @@ import { L, RIGHTS_HIDDEN, failText, good, look, loginFailed, row, type KeyCheck
 import { grens } from "../../grens.js";
 import { telPosten } from "./rekening.js";
 import { slotSleutel } from "./slot.js";
+import { scalewayMaakt } from "./scaleway-opslag.js";
+import { scwApi } from "./scaleway-api.js";
 import { WEG } from "../onderdelen/bij/weg.js";
 import { leesScaleway, leesScalewayDns } from "../onderdelen/bij/scaleway.js";
 import { scalewaySchijf } from "../tarieven.js";
-
-/** Basisadres van de Scaleway-API (in tests een nepserver via EIGEN_SCW_API). */
-export const scwApi = () => (process.env.EIGEN_SCW_API ?? "https://api.scaleway.com").replace(/\/$/, "");
 
 // ───────── Scaleway (Frankrijk, Nederland, Polen) ─────────
 
@@ -461,6 +460,7 @@ export const scaleway: ProviderAdapter = {
       { id: "pl-waw", label: "Warschau", country: "PL", endpoint: "https://s3.pl-waw.scw.cloud" },
     ],
     keyHelp: "Console → IAM → API-sleutels. Toegangssleutel en geheime sleutel.",
+    maken: scalewayMaakt,
     // Standard Multi-AZ (de standaardklasse): € 0,000022 per GB per uur ≈ € 0,01606 per GB per maand, excl. btw.
     // Nagekeken op 12-10-2026 (prijslijst toont Parijs; Amsterdam en Warschau gaan we uit van hetzelfde).
     pricePerGbMonth: 0.01606,

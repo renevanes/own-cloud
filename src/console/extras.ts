@@ -7,7 +7,7 @@ import crypto from "node:crypto";
 import type { AdminConfig } from "./vault.js";
 import { DEFAULT_POLICY, type Placement } from "../cluster/config.js";
 import { temRecords, subnameOf } from "../tem.js";
-import { scwApi } from "../cluster/providers.js";
+import { scw, scwKeys, scwProject } from "../cluster/adapters/scaleway-api.js";
 import { grens } from "../grens.js";
 import * as meegeleverd from "./meegeleverd.js";
 
@@ -370,42 +370,7 @@ export async function applyKit(c: AdminConfig, kit: Kit, addStore: AddStoreFn) {
 export const SCW_SIGNUP_URL = "https://account.scaleway.com/register";
 export const SCW_KEYS_URL = "https://console.scaleway.com/iam/api-keys";
 
-/** Verzoek aan de Scaleway-API met een geheime sleutel; fouten als Nederlandse melding (met `status`). Ook voor aanbieder worden. */
-export async function scw(method: string, pathname: string, secretKey: string, body?: unknown) {
-  let r: Response;
-  try {
-    r = await fetch(`${scwApi()}${pathname}`, { method, headers: { "x-auth-token": secretKey, "content-type": "application/json" }, body: body === undefined ? undefined : JSON.stringify(body), signal: AbortSignal.timeout(20_000) });
-  } catch (e) {
-    throw new Error(`Scaleway is niet bereikbaar (${(e as Error).message})`);
-  }
-  const j = await json(r);
-  if (r.status === 401) throw Object.assign(new Error("Scaleway accepteert deze sleutel niet. Kopieer de geheime sleutel opnieuw (hij wordt maar één keer getoond)."), { status: 401 });
-  if (r.status === 403) throw Object.assign(new Error(`Deze sleutel mag dit niet bij Scaleway (${String((j as { message?: string })?.message ?? "geen toegang")})`), { status: 403 });
-  if (!r.ok) throw Object.assign(new Error(`Scaleway antwoordt ${r.status}: ${String((j as { message?: string })?.message ?? JSON.stringify(j)).slice(0, 160)}`), { status: r.status });
-  return j as any;
-}
-
-/** Sleutels uit wat de gebruiker plakte: spaties en aanhalingstekens eraf, en de vorm controleren. */
-export function scwKeys(b: { accessKey?: string; secretKey?: string }) {
-  const clean = (v?: string) => (v ?? "").trim().replace(/^["']|["']$/g, "").replace(/\s+/g, "");
-  const accessKey = clean(b.accessKey).toUpperCase(), secretKey = clean(b.secretKey).toLowerCase();
-  if (!/^SCW[A-Z0-9]{17}$/.test(accessKey)) throw new Error("De toegangssleutel begint met SCW en heeft 20 tekens");
-  if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/.test(secretKey)) throw new Error("De geheime sleutel ziet eruit als 8-4-4-4-12 tekens met streepjes");
-  return { accessKey, secretKey };
-}
-
-/** Het project waar de sleutel bij hoort (het standaardproject van de sleutel). */
-export async function scwProject(accessKey: string, secretKey: string, projectId?: string) {
-  if (projectId && /^[0-9a-f-]{36}$/.test(projectId.trim())) return projectId.trim();
-  const k = await scw("GET", `/iam/v1alpha1/api-keys/${encodeURIComponent(accessKey)}`, secretKey).catch((e) => {
-    if ((e as { status?: number }).status === 403 || (e as { status?: number }).status === 404) throw new Error("Kon het project van deze sleutel niet opzoeken. Maak de sleutel aan voor jezelf (niet voor een applicatie), of vul het project-ID in.");
-    throw e;
-  });
-  if (k?.secret_key && k.secret_key !== secretKey) throw new Error("Deze geheime sleutel hoort niet bij deze toegangssleutel");
-  const id = k?.default_project_id as string | undefined;
-  if (!id) throw new Error("Deze sleutel heeft geen standaardproject. Vul het project-ID in (Scaleway-console → Project → Instellingen).");
-  return id;
-}
+export { scw, scwKeys, scwProject };
 
 /** Mail versturen via Scaleway: maildomein aanmelden, relay instellen, DKIM-record voor de cloud klaarzetten. */
 export const TEM_DOMAINS = "/transactional-email/v1alpha1/regions/fr-par/domains";

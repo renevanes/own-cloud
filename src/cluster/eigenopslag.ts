@@ -84,7 +84,7 @@ const eenBackup = (svc: ClusterService) => { try { return (JSON.parse(svc.getSet
 
 /** Een back-up niet meer gebruiken. Er blijft er altijd één over; koos je niet zelf voor één, dan minstens twee, tenzij je er nooit meer had. */
 export async function haalWeg(svc: ClusterService, naam: string) {
-  const s = svc.cfg.stores.find((x) => x.name === naam && (x.eigen || x.uitApp));
+  const s = svc.cfg.stores.find((x) => x.name === naam);
   if (!s) throw fout(404, "Deze back-up is er niet meer.");
   if (svc.cfg.stores.length < 2) throw fout(409, "Dit is je enige back-up. Koppel eerst een andere.");
   const over = eenBackup(svc) || svc.cfg.stores.length === 2 ? 1 : 2;
