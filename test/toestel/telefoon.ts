@@ -676,6 +676,36 @@ if (ntfy) await step("Direct melden via ntfy, ook als de telefoon stilligt", asy
   finally { sh("dumpsys deviceidle unforce; dumpsys battery reset; input keyevent KEYCODE_WAKEUP; wm dismiss-keyguard"); }
 });
 
+voor(3);
+await step("Meebeslissen: een slapende telefoon houdt contact met twee servers, en laat de reserve het overnemen", async () => {
+  const { tweeServers } = await import("./scheids.js"), cloud = await tweeServers();
+  const doet = () => sh(`dumpsys activity services ${PKG} | grep -c 'ServiceRecord.*ScheidsDienst' || true`) !== "0", ik = async () => (await cloud.stand()).telefoons[0];
+  const wakker = () => /PARTIAL_WAKE_LOCK\s+'eigencloud:scheids'/.test(sh("dumpsys power"));
+  try {
+    need(!doet(), "de dienst liep al voordat iemand hem aanzette");
+    await page.evaluate(() => (window as any).EigenPhone.scheidsVrij()); await tap(/^allow$/i);
+    const scheids = () => within(page.evaluate(() => JSON.parse((window as any).EigenPhone.scheids())), 15_000, "scheids");
+    await until("Android laat de app contact houden", async () => (await scheids()).vrij);
+    const k = await cloud.koppel("Proeftelefoon");
+    need(await page.evaluate((j) => (window as any).EigenPhone.scheidsAan(j), JSON.stringify(k)), "koppelen lukte niet");
+    await until("hij stemt mee", async () => (await ik())?.stemt, 180_000);
+    await until("en weet dat zelf", async () => (await scheids()).stand.stemt, 30_000);
+    sh("input keyevent KEYCODE_HOME"); sh("input keyevent KEYCODE_SLEEP"); sh("dumpsys battery unplug; dumpsys deviceidle force-idle");
+    need(/IDLE/.test(sh("dumpsys deviceidle get deep")), "de telefoon slaapt niet");
+    // Een minuut slapen: hij blijft meetellen, en houdt de telefoon niet wakker.
+    const eerst = cloud.vragen(); let keer = 0, op = 0;
+    for (; keer < 20; keer++) { if (wakker()) op++; need((await ik())?.stemt, "in slaapstand telt hij niet meer mee"); await sleep(3000); }
+    console.log(`  in ruim een minuut ${cloud.vragen() - eerst} berichten, ${op} van de ${keer} keer wakker`); need(op <= 2, "hij houdt de telefoon wakker");
+    // De app wordt weggegooid: Android start hem vanzelf weer, zonder dat iemand iets doet.
+    sh(`kill -9 $(pidof ${PKG})`); await until("de dienst loopt weer", doet, 60_000); await until("en hij stemt weer mee", async () => (await ik())?.stemt, 120_000);
+    const t0 = Date.now(); cloud.hoofdserverWeg();
+    await until("de reserve neemt het over", cloud.reserveLeidt, 90_000); console.log(`  overgenomen na ${Math.round((Date.now() - t0) / 1000)} s, terwijl de telefoon sliep`);
+    await until("en bewaart weer", () => cloud.bewaart("na het overnemen"), 60_000);
+    cloud.hoofdserverTerug(); await cloud.ontkoppel(k.id);
+    await until("losgekoppeld: de dienst stopt vanzelf", () => !doet(), 90_000);
+  } finally { sh("dumpsys deviceidle unforce; dumpsys battery reset; input keyevent KEYCODE_WAKEUP; wm dismiss-keyguard"); cloud.stop(); open(); await sleep(500); if (page.isClosed()) await attach(); }
+});
+
 voor(1);
 await step("Sessie ingetrokken: de app logt zelf weer in", async () => {
   token = (await api("POST", "/api/security/sessions/revoke-others")).token;
