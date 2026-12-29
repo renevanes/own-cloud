@@ -3,7 +3,8 @@ import fs from "node:fs";
 import { rpc } from "./transport.js";
 import { ConflictError, type Entry } from "./changelog.js";
 import { timings, type Member } from "./config.js";
-import { bevestigdOp, meerderheid, stemmers, voorbij, type EerdereGroep } from "./stemmers.js";
+import { bevestigdOp, meerderheid, metTelefoon, stemmers, voorbij, type EerdereGroep } from "./stemmers.js";
+import { TelefoonStem } from "./telefoon/stem.js";
 
 /**
  * Leiderverkiezing en replicatie, gebaseerd op Raft:
@@ -50,9 +51,18 @@ export interface RaftHooks {
   voorOverdracht?: () => Promise<void>;
   /** Wordt in elke heartbeat meegestuurd (bijv. tot waar de opslag bijgewerkt is). */
   leaderExtras?: () => { uploadedSeq: number };
+  /** De lijnen met telefoons die mee kunnen stemmen (telefoon/lijn.ts). */
+  telefoons?: Telefoonlijnen;
+}
+export interface Telefoonlijnen {
+  vraag<T>(id: string, bericht: unknown, maxMs: number): Promise<T>;
+  /** Telefoons die nu een lijn met deze server open hebben, met sinds wanneer. */
+  open(): Map<string, number>;
+  /** Meldde deze telefoon zich net zelf? Dan kost een bericht hem niets extra. */
+  net(id: string): boolean;
 }
 
-interface PeerState { nextSeq: number; ackSeq: number; lastAckSentAt: number; lastContact: number; inflight: boolean; needsRestoreSent: number }
+interface PeerState { nextSeq: number; ackSeq: number; lastAckSentAt: number; lastContact: number; inflight: boolean; needsRestoreSent: number; /** Welke telefoons deze server bereikt. */ telefoons?: string[]; /** De groep die hij het laatst van ons kreeg. */ kent?: Member[] }
 
 interface Persisted { term: number; votedFor: string | null; members: Member[]; knownDurable: number; eerder?: EerdereGroep[] }
 
@@ -93,6 +103,7 @@ export class RaftNode {
   private vorigeTik = Date.now();
   /** De laatste keren dat dit proces zelf stilstond (te druk, of de server stond even stil). */
   private haperingen: { ts: number; ms: number; wat?: string }[] = [];
+  private telefoon: TelefoonStem;
 
   constructor(
     readonly self: Member,
@@ -100,7 +111,7 @@ export class RaftNode {
     private stateFile: string,
     private log: DataLog | null,
     private hooks: RaftHooks = {},
-  ) {}
+  ) { this.telefoon = new TelefoonStem(() => this.t); }
 
   start(opts: { seeds: Member[]; bootstrapLeader?: boolean; bootstrapTerm?: number }) {
     const st = this.load();
@@ -137,6 +148,17 @@ export class RaftNode {
 
   voters() {
     return this.members.filter((m) => m.voter);
+  }
+
+  /** Alle leden die een server zijn, dus zonder telefoon. */
+  get servers() { return this.members.filter((m) => !m.telefoon); }
+  /** De telefoon die nu meestemt, of null. */
+  get stemtTelefoon() { return this.members.find((m) => m.telefoon && m.voter)?.id ?? null; }
+
+  /** Een bericht aan een ander lid. Een telefoon is niet te bellen: die hangt zelf aan de lijn, en heeft soms even nodig om wakker te worden. */
+  private vraag<T>(m: Member, bericht: unknown): Promise<T> {
+    if (!m.telefoon) return rpc<T>(this.key, m.clusterUrl, bericht, this.t.rpcTimeout);
+    return this.hooks.telefoons ? this.hooks.telefoons.vraag<T>(m.id, bericht, 3 * this.t.rpcTimeout) : Promise.reject(new Error("geen lijn met een telefoon"));
   }
 
   /** Is de groep stemmers net veranderd en weten nog niet genoeg servers dat? Haal dan nog geen server weg. */
@@ -230,7 +252,7 @@ export class RaftNode {
 
   private leaderTick(now: number) {
     if (this.hooks.leaderMembers) {
-      const next = stemmers(this.hooks.leaderMembers(), this.self.id, this.doel);
+      const leden = this.hooks.leaderMembers(), next = stemmers(leden, this.self.id, this.doel, this.kiesTelefoon(leden, now));
       if (!next.some((m) => m.id === this.self.id)) {
         // Wij zijn uit het cluster gehaald.
         this.members = next;
@@ -247,9 +269,27 @@ export class RaftNode {
       }
     }
     // Ook wie net uit de groep ging: die hoort het zo nog.
-    for (const m of new Map([...this.eerder.flatMap((g) => g.leden), ...this.members].map((m) => [m.id, m])).values()) if (m.id !== this.self.id) void this.sendAppend(m);
+    for (const m of new Map([...this.eerder.flatMap((g) => g.leden), ...this.members].map((m) => [m.id, m])).values()) if (m.id !== this.self.id && (!m.telefoon || this.telefoonNodig(m, now))) void this.sendAppend(m);
     this.updateLease(now);
     if (now - this.lastMajority > this.t.electionMax) this.stepDown();
+  }
+
+  /** Welke telefoon nu mee kan stemmen (telefoon/stem.ts). Zolang de vorige wisseling nog loopt, verandert er niets. */
+  private kiesTelefoon(leden: Member[], nu: number): string | null {
+    const mag = leden.filter((m) => m.telefoon).map((m) => m.id);
+    if (!mag.length || !metTelefoon(leden)) return this.telefoon.geen();
+    if (this.eerder.length) return this.telefoon.stemt;
+    const r = this.peers.get(leden.find((m) => !m.telefoon && m.voter && m.id !== this.self.id)?.id ?? ""), hier = this.hooks.telefoons?.open() ?? new Map<string, number>();
+    return this.telefoon.kies({ nu, reserve: { gehoord: r?.lastContact ?? 0, bij: !!r && r.ackSeq >= (this.log?.last().seq ?? 0) - 50 }, lijnen: mag.filter((id) => r?.telefoons?.includes(id)).flatMap((id) => (hier.has(id) ? [{ id, sinds: hier.get(id)! }] : [])) });
+  }
+
+  /**
+   * Moet de telefoon nu iets horen? Elke vraag maakt hem wakker en kost batterij. Dus alleen als de reserve stil is (dan telt zijn stem), als de groep
+   * verandert, en verder als hij zich toch al meldt.
+   */
+  private telefoonNodig(m: Member, nu: number): boolean {
+    const p = this.peer(m.id), stil = this.voters().some((v) => !v.telefoon && v.id !== this.self.id && nu - this.peer(v.id).lastAckSentAt > this.t.lease / 3);
+    return stil || this.eerder.length > 0 || (m.voter && p.kent !== this.members) || (nu - p.lastAckSentAt > 60 * this.t.lease && !!this.hooks.telefoons?.net(m.id));
   }
 
   private peer(id: string): PeerState {
@@ -284,13 +324,14 @@ export class RaftNode {
           entries = this.log.entriesAfter(prevSeq, 500);
         }
       }
-      const resp = await rpc<{ term: number; ok: boolean; accepted: boolean; lastSeq: number; conflict?: boolean }>(this.key, m.clusterUrl, {
+      const kent = this.members;
+      const resp = await this.vraag<{ term: number; ok: boolean; accepted: boolean; lastSeq: number; conflict?: boolean; telefoons?: string[] }>(m, {
         type: "append", term, leaderId: this.self.id, prevSeq, prevTerm, entries, needsRestore,
-        durableSeq: this.durableSeq, members: this.members, ...(this.hooks.leaderExtras?.() ?? { uploadedSeq: 0 }),
-      }, this.t.rpcTimeout);
+        durableSeq: this.durableSeq, members: kent, ...(this.hooks.leaderExtras?.() ?? { uploadedSeq: 0 }),
+      });
       if (resp.term > this.term) return this.stepDown(resp.term);
       if (this.role !== "leader" || term !== this.term) return;
-      if (resp.accepted) { p.lastAckSentAt = Math.max(p.lastAckSentAt, sentAt); p.lastContact = Date.now(); }
+      if (resp.accepted) { p.lastAckSentAt = Math.max(p.lastAckSentAt, sentAt); p.lastContact = Date.now(); p.telefoons = resp.telefoons; p.kent = kent; }
       if (resp.ok) {
         p.ackSeq = resp.lastSeq;
         p.nextSeq = resp.lastSeq + 1;
@@ -397,7 +438,7 @@ export class RaftNode {
     try {
       const vragen = [...new Map(groepen.flat().map((v) => [v.id, v])).values()].filter((v) => v.id !== this.self.id).map(async (v) => {
         try {
-          const r = await rpc<VoteResp>(this.key, v.clusterUrl, { type: "vote", peil: true, term: term + 1, candidateId: this.self.id, lastSeq: last.seq, lastTerm: last.term }, this.t.rpcTimeout);
+          const r = await this.vraag<VoteResp>(v, { type: "vote", peil: true, term: term + 1, candidateId: this.self.id, lastSeq: last.seq, lastTerm: last.term });
           hoogste = Math.max(hoogste, r.term); achter ||= !!r.achter;
           if (r.granted) ja.add(v.id);
         } catch { /* geen antwoord */ }
@@ -436,8 +477,7 @@ export class RaftNode {
     if (gekozen()) return this.becomeLeader();
     await Promise.all([...new Map(groepen.flat().map((v) => [v.id, v])).values()].filter((v) => v.id !== this.self.id).map(async (v) => {
       try {
-        const r = await rpc<VoteResp>(this.key, v.clusterUrl,
-          { type: "vote", term, candidateId: this.self.id, lastSeq: last.seq, lastTerm: last.term, transfer }, this.t.rpcTimeout);
+        const r = await this.vraag<VoteResp>(v, { type: "vote", term, candidateId: this.self.id, lastSeq: last.seq, lastTerm: last.term, transfer });
         if (r.term > this.term) return this.stepDown(r.term);
         if (r.granted && this.role === "candidate" && this.term === term) {
           stemmen.add(v.id);
@@ -465,6 +505,11 @@ export class RaftNode {
   }
 
   private onAppend(req: AppendReq) {
+    const uit = this.verwerk(req), telefoons = [...(this.hooks.telefoons?.open().keys() ?? [])];
+    return telefoons.length ? { ...uit, telefoons } : uit;
+  }
+
+  private verwerk(req: AppendReq): { term: number; ok: boolean; accepted: boolean; lastSeq: number; conflict?: boolean } {
     const lastSeq = () => this.log?.last().seq ?? 0;
     if (req.term < this.term) return { term: this.term, ok: false, accepted: false, lastSeq: lastSeq() };
     if (req.term > this.term) { this.term = req.term; this.votedFor = null; this.persist(); }
@@ -529,7 +574,8 @@ export class RaftNode {
       id: this.self.id, kind: this.self.kind, role: this.role, term: this.term, leaderId: this.leaderId,
       lastSeq: last.seq, lastTerm: last.term, durableSeq: this.durableSeq, leaseUntil: this.leaseUntil,
       leaderSince: this.role === "leader" ? this.leaderSince : null,
-      members: this.members,
+      members: this.servers,
+      telefoon: this.stemtTelefoon,
       draaitMs: Date.now() - this.gestart as number | undefined, // oudere versies sturen dit niet mee
       haperingen: this.haperingen.map((h) => ({ geleden: Date.now() - h.ts, ms: h.ms, ...(h.wat ? { wat: h.wat } : {}) })) as { geleden: number; ms: number; wat?: string }[] | undefined,
       peers: Object.fromEntries([...this.peers].map(([id, p]) => [id, { ackSeq: p.ackSeq, lastContact: p.lastContact }])),
