@@ -23,6 +23,8 @@ export interface Plek {
   werkt: boolean;
   /** Een scheidsrechter die een telefoon is (cluster/telefoon). */
   telefoon?: boolean;
+  /** Een scheidsrechter die je eigen opslag is (cluster/opslagstem). De back-up die daar ook staat, is een aparte plek in de lijst. */
+  opslag?: boolean;
 }
 /** door = werkt verder; stil = alles staat er nog, maar de cloud wacht; terug = opnieuw opbouwen uit een back-up; thuis = alleen de kopie thuis is over. */
 export type Uitslag = "door" | "stil" | "terug" | "thuis" | "weg";
@@ -30,14 +32,16 @@ export const ERNST: Uitslag[] = ["door", "stil", "terug", "thuis", "weg"];
 
 /** De telefoon van de eigenaar, als die meebeslist. Waar hij is weten we niet, en hoeft ook niet: hij reist met iemand mee. */
 export const telefoonPlek = (werkt: boolean): Plek => ({ soort: "getuige", telefoon: true, stad: null, land: null, cloud: null, naam: "je telefoon", werkt });
+/** Je eigen opslag die meebeslist: op dezelfde plek als waar je back-up staat. */
+export const opslagGetuige = (p: Plek, werkt: boolean): Plek => ({ ...p, soort: "getuige", opslag: true, werkt });
 const STEMT = new Set<Soort>(["hoofd", "reserve", "getuige"]);
 /** Plekken met een volledige kopie. De derde server beslist alleen mee en heeft geen gegevens. */
 export const metGegevens = (p: Plek[]) => p.filter((x) => x.soort !== "getuige");
 
 /** Wat er over is als alles waarvoor `weg` geldt tegelijk wegvalt. Wat het nu al niet doet, telt nergens mee. */
 export function uitval(plekken: Plek[], weg: (p: Plek) => boolean): Uitslag {
-  // Een telefoon die er niet is, stemt ook niet mee: dan beslist de hoofdserver alleen.
-  const alle = plekken.filter((p) => STEMT.has(p.soort) && !(p.telefoon && !p.werkt)), over = plekken.filter((p) => p.werkt && !weg(p));
+  // Een telefoon of opslag die er niet is, stemt ook niet mee: dan beslist de hoofdserver alleen.
+  const alle = plekken.filter((p) => STEMT.has(p.soort) && !((p.telefoon || p.opslag) && !p.werkt)), over = plekken.filter((p) => p.werkt && !weg(p));
   const servers = over.filter((p) => STEMT.has(p.soort)), data = servers.some((p) => p.soort !== "getuige");
   if (data && !neemtOver(alle.map((p) => ({ kind: p.soort === "getuige" ? "witness" : "data" })))) return servers.some((p) => p.soort === "hoofd") ? "door" : "stil";
   if (data) return servers.length > alle.length / 2 ? "door" : "stil";

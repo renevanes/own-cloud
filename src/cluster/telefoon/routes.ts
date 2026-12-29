@@ -9,6 +9,7 @@ import { toestelVan } from "../../toestellen/index.js";
 import { runtime } from "../runtime.js";
 import { FEATURES } from "../updates.js";
 import type { ClusterService } from "../service.js";
+import { opslagOverzicht } from "../opslagstem/leden.js";
 import { metTelefoon } from "../stemmers.js";
 import { bijSleutel, GEMETEN_UREN, GOED, hash, HOOGSTENS, meting, telefoons, TELEFOON_FEATURE, zetTelefoons, type Telefoon } from "./leden.js";
 import type { Antwoord } from "./lijn.js";
@@ -32,6 +33,7 @@ export function stand(svc: ClusterService) {
     /** Wanneer een telefoon goed genoeg bereikbaar was om een scheidsrechter te vervangen: zoveel procent, zoveel uur lang. */
     eis: { procent: GOED, uren: GEMETEN_UREN },
     telefoons: telefoons(svc).map(({ id, naam, sinds }) => ({ id, naam, sinds, stemt: svc.raft.stemtTelefoon === id, er: er.has(id), ...meting(svc, id) })),
+    opslag: opslagOverzicht(svc),
   };
 }
 
@@ -43,7 +45,7 @@ export function telefoonRoutes(app: FastifyInstance, kern: () => ClusterService 
     return svc;
   };
   const pad = "/api/cluster/telefoon";
-  app.get(pad, async () => { const svc = kern(); return svc?.db ? stand(svc) : { nodig: false, waarom: "geen-reserve" as const, hoogstens: 0, eis: { procent: GOED, uren: GEMETEN_UREN }, telefoons: [] }; });
+  app.get(pad, async () => { const svc = kern(); return svc?.db ? stand(svc) : { nodig: false, waarom: "geen-reserve" as const, hoogstens: 0, eis: { procent: GOED, uren: GEMETEN_UREN }, telefoons: [], opslag: { aan: false, lijst: [] } }; });
 
   app.post<{ Body: { naam: string; vorige?: string } }>(pad, { bodyLimit: 4096, schema: { body: object({ naam: string(60), vorige: string(64) }, ["naam"]) } }, async (req) => {
     const svc = leider(), toestel = toestelVan(req);

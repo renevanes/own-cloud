@@ -9,7 +9,7 @@ import { createAanbieders } from "./profielaanbieders.js";
 import { adresHtml } from "./profieladres.js";
 import { createSchuiven, eur } from "./profielschuiven.js";
 
-const MEER = ["snel", "ruim"];
+const MEER = ["opslag", "telefoon", "snel", "ruim"];
 const TREDEN = ["uitval", "beslist", "kopie", "eigendom", "prijs", "rust", "backup", "opslag", "kracht", "ruimte", "kleiner"];
 const LAAG = { gewoon: (x) => `Gewoon: ${x}`, zuinig: (x) => `Goedkoper: ${x}`, archief: (x) => `Archief: ${x}` };
 const gb = (b) => (b >= 1e9 ? `${(b / 1e9).toLocaleString("nl-NL", { maximumFractionDigits: 1 })} GB` : `${Math.round(b / 1e6)} MB`);
@@ -79,7 +79,7 @@ export function createProfiel({ api, esc, section, me, houdBij }) {
       <p class="muted">Per soort gegevens kiezen, prijzen en uitleg: <a href="#instellingen/opslagsoorten">Soorten opslag</a>.</p>`;
   }
 
-  /** De profielen om uit te kiezen. Wat vooral over snelheid en schijf gaat staat apart, dan blijft de lijst kort. */
+  /** De profielen om uit te kiezen. Wat over snelheid en schijf gaat staat apart, net als een reserve zonder derde server: dan blijft de lijst kort. */
   const keuzes = (l) => { const v = p.voorkeur, bezig = !!FASE[p.werk?.fase]; return `<ul class="sv-lijst">${l.map((x) => `<li><button type="button" data-profiel="${x.id}" ${bezig ? "disabled" : ""}><span class="sv-naam"><span class="pf-kop"><b>${esc(x.naam)}</b>${v?.profiel === x.id ? `<span class="sv-merk goed">Gekozen</span>` : x.aanrader && !v ? `<span class="sv-merk goed">Aanrader</span>` : ""}</span><small>${x.bedrag === null ? "Past niet binnen je grens" : x.gehaald ? `${eur(x.bedrag)} per maand` : `${eur(x.bedrag)} per maand, lukt nog niet helemaal`}</small>${x.kort ? `<small>${x.kort.map(esc).join(", ")}</small>` : ""}</span></button></li>`).join("")}</ul>`; };
 
   function teken() {
@@ -89,10 +89,10 @@ export function createProfiel({ api, esc, section, me, houdBij }) {
       ${v ? `<p class="pf-nu" data-nofold>${tegel(icoonVan(g.naam) ?? "recht")}<span><b>${esc(g.naam)}</b>${aangepast() ? ", door jou bijgesteld" : ""}${p.plan ? ` · nu ${eur(p.plan.nu)} per maand` : ""}</span></p>` : `<p class="muted">Kies wat je belangrijk vindt. Je cloud kijkt dan steeds opnieuw welke plek daar het beste bij past.</p>`}
       <button type="button" class="ghost pf-knop" data-bijstellen data-nofold ${bezig ? "disabled" : ""}>Zelf bijstellen met schuiven</button>
       ${!v && (bezig || p.terug || p.werk?.fase === "mislukt") ? `<h3 data-state="${bezig ? "Bezig" : ""}">Laatste aanpassing</h3>${advies()}` : ""}
-      ${v ? `<h3 data-state="${bezig ? "Bezig" : ietsTeDoen(p.plan) ? "Er is iets te doen" : p.plan ? "Alles goed" : "Lukt niet"}">Advies</h3>${advies()}${v.beslist ? `<p><a href="#instellingen/meebeslissen">Je telefoon koppelen, en zien hoe vaak hij bereikbaar is</a></p>` : ""}` : ""}
+      ${v ? `<h3 data-state="${bezig ? "Bezig" : ietsTeDoen(p.plan) ? "Er is iets te doen" : p.plan ? "Alles goed" : "Lukt niet"}">Advies</h3>${advies()}${v.beslist ? `<p><a href="#instellingen/meebeslissen">${v.beslist === 2 ? "Je opslag aanzetten, en zien hoe het ermee gaat" : "Je telefoon koppelen, en zien hoe vaak hij bereikbaar is"}</a></p>` : ""}` : ""}
       ${p.gevolgen ? `<h3>Wat dit betekent</h3>${gevolgen(p.gevolgen)}<p><a href="#instellingen/thuiskopie">Een eigen kopie, op je telefoon of thuis</a></p>` : ""}
       <h3 data-state="${v ? esc(g.naam) : ""}">Kies een profiel</h3>
-      ${keuzes(p.profielen.filter((x) => !MEER.includes(x.id)))}<details class="fold" data-nofold ${MEER.includes(v?.profiel) ? "open" : ""}><summary>Sneller, of meer ruimte</summary>${keuzes(p.profielen.filter((x) => MEER.includes(x.id)))}</details>
+      ${keuzes(p.profielen.filter((x) => !MEER.includes(x.id)))}<details class="fold" data-nofold ${MEER.includes(v?.profiel) ? "open" : ""}><summary>Meer profielen</summary>${keuzes(p.profielen.filter((x) => MEER.includes(x.id)))}</details>
       ${v && p.eisen ? `<h3 data-state="${eigenEisen() ? "Door jou bijgesteld" : esc(g.naam)}">Eisen aan aanbieders</h3>${eisen.html(p)}<div class="row wrap"><button type="button" class="ghost" data-eisen ${bezig ? "disabled" : ""}>Eisen aanpassen</button><a href="#instellingen/beoordeling">Alle beoordelingen</a></div>` : ""}
       ${p.aanbieders?.length ? `<h3 data-state="${wie.stand(p.aanbieders)}">Aanbieders</h3>${wie.html(p.aanbieders, bezig)}` : ""}
       ${v ? `<h3 data-state="${oud() ? "Aan" : "Uit"}">Oude bestanden</h3>${bestanden()}` : ""}

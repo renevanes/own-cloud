@@ -25,7 +25,7 @@ test("de telefoon beslist mee: de hoofdserver valt weg, de reserve neemt het ove
   const leidt = (id: string) => waitFor(`${id} leidt`, async () => ((await vraag("/api/cluster/status")).json.nodes as { id: string; isLeader?: boolean }[]).find((n) => n.id === id)?.isLeader, 60_000, 200);
   const bewaart = (titel: string) => waitFor(`opslaan: ${titel}`, async () => (await vraag("/api/notities", { titel, tekst: "x" })).status < 300, 30_000);
 
-  assert.deepEqual(await stand(), { nodig: true, waarom: null, hoogstens: 3, eis: { procent: 90, uren: 24 }, telefoons: [] });
+  assert.partialDeepStrictEqual(await stand(), { nodig: true, waarom: null, hoogstens: 3, eis: { procent: 90, uren: 24 }, telefoons: [], opslag: { aan: false } });
   assert.equal((await api(hier, "/api/cluster/telefoon", { method: "POST", body: { naam: "x" } })).status, 401, "alleen wie is ingelogd");
   const k = await vraag("/api/cluster/telefoon", { naam: "Mijn telefoon" }); assert.equal(k.status, 200, k.text); assert.equal(k.json.host, "cloud.test.nl");
   assert.deepEqual(k.json.servers.map((s: { id: string }) => s.id).sort(), adressen.map((x) => x.id).sort());

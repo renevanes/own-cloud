@@ -24,6 +24,7 @@
  "hash klopt niet": "hash does not match",
  "Controle {0} mislukt: {1}": "Check of {0} failed: {1}",
  "{0} bestanden worden naar {1} gekopieerd": "{0} files are being copied to {1}",
+ "{0} doet niet meer wat nodig is om mee te beslissen, en telt daarom niet meer mee": "{0} no longer does what is needed to help decide, so it no longer counts",
  "{0} bestanden ontbraken in {1}; worden opnieuw geüpload": "{0} files were missing in {1}; uploading them again",
  "Nieuwe {0} in {1} is klaar": "New {0} in {1} is ready",
  "onbekende node of token": "unknown node or token",

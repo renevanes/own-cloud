@@ -1,0 +1,7 @@
+{
+ "Je opslag gaf geen antwoord bij de test. Probeer het straks nog eens.": "Your storage didn't answer during the test. Try again later.",
+ "Je eigen opslag beslist niet meer mee": "Your own storage no longer helps decide",
+ "Je opslag kwam niet goed door de test. Bij elke opslag staat waarom.": "Your storage didn't pass the test. Each storage place shows why.",
+ "Je eigen opslag mag meebeslissen als een server uitvalt": "Your own storage may help decide if a server fails",
+ "Geen van je opslagplaatsen kan meebeslissen. Bij elke opslag staat waarom.": "None of your storage places can help decide. Each storage place shows why."
+}

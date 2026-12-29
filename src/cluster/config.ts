@@ -11,6 +11,10 @@ export interface Member {
   voter: boolean;
   /** Geen server maar de telefoon van de eigenaar (telefoon/): stemt alleen, en houdt zelf een lijn open. clusterUrl is dan niet te bellen. */
   telefoon?: boolean;
+  /** Ook geen server, maar je eigen opslag met deze naam (opslagstem/). Voor de verkiezing is dat hetzelfde als een telefoon: `telefoon` staat dan ook aan. */
+  opslag?: string;
+  /** Van wat meestemt zonder server te zijn: de laagste gaat voor. */
+  rang?: number;
 }
 
 export interface Placement {

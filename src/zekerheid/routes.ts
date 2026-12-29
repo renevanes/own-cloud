@@ -9,13 +9,12 @@ import { place } from "../cluster/places.js";
 import { programmaStaat } from "../cluster/programmaronde.js";
 import { clusterService } from "../cluster/routes.js";
 import type { ClusterService } from "../cluster/service.js";
-import { metTelefoon } from "../cluster/stemmers.js";
-import { telefoons } from "../cluster/telefoon/leden.js";
 import { HOOFD } from "../cluster/updates.js";
 import { gast } from "../groepen/index.js";
 import { OWNER_ID } from "../users.js";
 import { opslagPlek } from "./opslagplek.js";
-import { blijftWerken, gevolgenVan, nietsKwijt, telefoonPlek, type Plek } from "./plekken.js";
+import { buitenstem } from "./meebeslist.js";
+import { blijftWerken, gevolgenVan, nietsKwijt, type Plek } from "./plekken.js";
 import { besteTelefoon, telefoonKopieVers, VERS_MS } from "./kopiestand.js";
 import { thuisStand } from "./thuiskopie.js";
 
@@ -44,9 +43,10 @@ export function zekerheidRoutes(app: FastifyInstance) {
     if (!svc?.db) return { cluster: false, plekken: [] };
     const plekken = plekkenVan(svc, now), thuis = thuisStand();
     if (thuis.aan) plekken.push({ soort: "thuis", stad: null, land: null, cloud: null, naam: "thuis", werkt: !thuis.verlopen && !!thuis.heel && now - thuis.heel < VERS_MS });
-    if (telefoons(svc).length && metTelefoon(svc.raft.servers.map((m) => ({ ...m, voter: true })))) plekken.push(telefoonPlek(!!svc.raft.stemtTelefoon));
+    const mee = buitenstem(svc); if (mee) plekken.push(mee.plek);
     // Alleen de eigenaar ziet welke server het precies is, en kan daar naar de gegevens.
-    const wijst = uid(req) === OWNER_ID ? [...svc.nodes("status = 'ready'").map((n) => n.id), ...svc.cfg.stores.map((s) => s.name)] : [];
+    const eigenaar = uid(req) === OWNER_ID, wijst = eigenaar ? [...svc.nodes("status = 'ready'").map((n) => n.id), ...svc.cfg.stores.map((s) => s.name)] : [];
+    if (eigenaar && mee?.wie === "opslag") wijst[plekken.indexOf(mee.plek)] = mee.opslag;
     const beleid = svc.policy(), test = svc.recoveryInfo();
     const getest = !!test.lastSuccessfulRestoreAt && now - test.lastSuccessfulRestoreAt < ritme(svc, "terug") * 2 * DAG;
     const gevolgen = gevolgenVan(plekken), stad = (id: string | undefined) => { const n = svc.nodes("status = 'ready'").find((x) => x.id === id); return n ? adapters().find((a) => a.id === n.provider)?.servers?.regions.find((r) => r.id === n.region)?.city ?? null : null; };

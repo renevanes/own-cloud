@@ -103,6 +103,30 @@ Het staat uit tot de eigenaar een telefoon koppelt bij Meebeslissen.
 - **Tests**: `test/telefoon-stem.test.ts` (toeval, met telefoons die wegvallen, opnieuw starten en traag zijn), `test/telefoon-cloud.test.ts` (echte servers), `ScheidsTest.java`,
   `scripts/android-scheids.ts` (de Java-code tegen echte servers), en "Meebeslissen" in `test/toestel/telefoon.ts` (een slapende telefoon).
 
+## Je eigen opslag beslist mee
+
+Ook je eigen opslag kan de derde stem zijn (`src/cluster/opslagstem`): dan is er geen derde server nodig, en hoeft er geen telefoon aan te staan. In de opslag ligt één klein versleuteld
+bestand (`stem.enc`) met wie de leiding heeft, in welke termijn en wie er meestemmen. Het staat uit tot de eigenaar het aanzet bij Meebeslissen.
+
+- **Hoe een opslag kan stemmen.** Een opslag kan niet nadenken, maar bijna elke S3-opslag kan "schrijf dit alleen als er nog staat wat ik las" (`If-Match` en `If-None-Match`). De server die
+  een stem vraagt past zelf de regels van een scheidsrechter toe op wat er staat, en schrijft het onder die voorwaarde terug. Schrijven er twee tegelijk, dan lukt het er één.
+- **Nooit twee leiders.** De leider mag schrijven tot een vaste tijd na het moment waarop hij een wijziging verstuurde die lukte. Een ander krijgt de stem pas als hij op zijn eigen klok
+  langer dan die tijd zag dat het bestand hetzelfde bleef, en zijn eigen wijziging dan nog lukt. Er worden dus geen klokken van verschillende servers vergeleken. Verdwijnt het bestand
+  terwijl de opslag meestemt, dan valt die opslag af; opnieuw neerzetten kan alleen de leider, en alleen als de opslag niet meetelt.
+- **Twee keer bewezen.** De aanbieder moet het in zijn uitleg beloven (`beloofd.ts`, met bron en datum; nu AWS, Exoscale, OVHcloud, Scaleway en UpCloud), en elke server probeert het zelf op
+  een eigen proefbestand (`proef.ts`): ook met acht tegelijk. Dat gebeurt bij het aanzetten en daarna elke week. Gaat er één ding mis, dan doet die opslag niet mee, en het scherm zegt waarom.
+  Een back-up op een eigen machine doet hetzelfde (`src/opslag/s3.ts`) en hoeft alleen de proef te halen. Een map op een server kan niet meedoen.
+- **Welke opslag** (`plaats.ts`). Je cloud kiest zelf: het liefst een plek waar geen server staat, anders bij de hoofdserver. Nooit bij de reserve: valt die plek uit, dan zijn er twee van de
+  drie stemmen tegelijk weg en staat een gezonde hoofdserver stil. Wisselt de leiding, dan wisselt zo nodig de opslag mee. Is er ook een telefoon gekoppeld, dan gaat de opslag voor.
+- **Wanneer hij telt.** Net als een telefoon: alleen met precies twee dataservers en zonder scheidsrechter, en alleen zolang de hoofdserver én de reserve hem bereiken. Geeft de opslag geen
+  antwoord, dan werkt alles door en neemt de reserve het zolang niet vanzelf over.
+- **Weinig schrijven.** In rust leest elke server één keer per minuut en wordt er hooguit eens per uur geschreven; in opslag met een slot blijft elke versie namelijk staan. Alleen als de
+  reserve stil is schrijft de hoofdserver vaker, om de leiding te houden.
+- **In Profiel** is het de derde keuze van de trede `beslist`, en het profiel "Reserve met je opslag". Staat er al een scheidsrechter, dan blijft die tot de opslag klaarstaat, en hij gaat nooit
+  vanzelf weg. Kan de opslag niet leveren wat je bij uitval wilt, dan rekent Profiel gewoon met een derde server.
+- **Tests**: `test/opslag-stem.test.ts` (de regels en de proef, met opslag die het fout doet), `test/opslag-verkiezing.test.ts` (toeval: servers en opslag die wegvallen, traag zijn of
+  afgesneden raken), `test/opslag-cloud.test.ts` (echte servers), `test/profiel-opslag.test.ts` (plek en advies). Alleen tegen nagebootste opslag, nog niet bij een echte aanbieder.
+
 ## Afhankelijkheden: wat kan wegvallen?
 
 | Wegvallend | Gevolg | Opvang |
@@ -508,7 +532,7 @@ weggehaald als geen enkele rij het meer gebruikt.
 - **De DNS bijhouden**: de hoofdserver kijkt elke tien minuten of de adressen kloppen, en stuurt alleen wat anders is (`src/cluster/dnsgezet.ts`). Alles gaat opnieuw na
   een wissel van hoofdserver, één keer per dag, en met de knop DNS-records bijwerken bij Gezondheid. Gaat het mis, dan wacht hij steeds langer, of zo lang als de aanbieder vraagt.
 - **deSEC** hanteert standaard een minimale TTL van 1 uur. Dat is geen probleem voor failover (die hangt niet van DNS af), alleen voor het toevoegen van nieuwe IP-adressen.
-- **Scheidsrechter**: je telefoon kan het zijn (zie [Je telefoon beslist mee](#je-telefoon-beslist-mee)), en elke server die stemt maar geen gegevens heeft volstaat, dus ook een kleine machine thuis, zoals een Raspberry Pi (zie Eigen servers).
+- **Scheidsrechter**: je eigen opslag kan het zijn (zie [Je eigen opslag beslist mee](#je-eigen-opslag-beslist-mee)) of je telefoon (zie [Je telefoon beslist mee](#je-telefoon-beslist-mee)), en elke server die stemt maar geen gegevens heeft volstaat, dus ook een kleine machine thuis, zoals een Raspberry Pi (zie Eigen servers).
 - **De aanbieder van een draaiende server** kan in theorie altijd bij het geheugen. Versleuteling beschermt je opslag, je back-ups en de perioden waarin alles slaapt.
 - **Tijd**: de nodes vergelijken tijdstempels (±60 s), dus NTP moet aan staan. Cloud-init installeert chrony.
 

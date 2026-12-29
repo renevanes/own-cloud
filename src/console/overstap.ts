@@ -18,7 +18,7 @@ import { clusterStatus, consoleSettings, findLeader, probeCluster, readManifest,
 import { doorgaan } from "./bezig.js";
 import * as extras from "./extras.js";
 import { pushAdminConfig } from "./gelijk.js";
-import { copyStores } from "./transferCopy.js";
+import { copyStores, SKIP } from "./transferCopy.js";
 import { transferPreview } from "./transferPreview.js";
 import { grens } from "../grens.js";
 
@@ -97,8 +97,6 @@ const wait = (t: number) => new Promise((r) => setTimeout(r, t));
 export const WAIT_RELEASE = "Wacht tot je vorige aanbieder je DNS vrijgeeft";
 const FASES = ["voorbereiden", "slapen", "dns", "nieuw", "kopieren", "omzetten", "wekken", "opruimen"] as const;
 const TERUG = ["servers", "instellingen", "dns", "wekken"] as const;
-/** Niet kopiëren: eenmalige opstartgegevens van servers en schrijftests. */
-const SKIP = ["bootstrap/", "test/"];
 
 const NS = ["ns1.desec.io", "ns2.desec.org"];
 

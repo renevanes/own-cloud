@@ -2,7 +2,8 @@ import type { ObjectStore } from "../cluster/stores.js";
 import { zetOver } from "./transferFile.js";
 
 export interface CopyProgress { objects: number; bytes: number; done: number; doneBytes: number; skipped: number; verified: number }
-const skip = (key: string) => key.startsWith("bootstrap/") || key.startsWith("test/");
+/** Niet kopiëren: eenmalige opstartgegevens van servers, schrijftests, en wie er de leiding heeft (cluster/opslagstem): dat zet de nieuwe cloud er zelf neer. */
+export const SKIP = ["bootstrap/", "test/", "stem.enc", "stemproef/"], skip = (key: string) => SKIP.some((p) => key.startsWith(p));
 /** Content checks cover copied and skipped encrypted objects; file-size equality alone is insufficient. */
 export async function copyStores(from: ObjectStore[], to: ObjectStore[], onProgress: (p: CopyProgress) => void = () => {}) {
   if (!from.length || !to.length) throw new Error("Kies een bron en doel voor je gegevens");
