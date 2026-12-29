@@ -1,0 +1,1 @@
+Een nieuwe reserveserver heeft je bestanden sneller binnen: op een trage schijf wacht hij niet meer op elk bestand apart
