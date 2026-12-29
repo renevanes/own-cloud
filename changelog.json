@@ -1,5 +1,21 @@
 [
   {
+    "version": "1.345",
+    "date": "2026-12-29",
+    "changes": [
+      "Nieuw bij Meer: Webtaken. Doe iets één keer voor op een website, zoals inloggen en een factuur ophalen, en je cloud doet het daarna zelf op de dag die jij kiest.",
+      "Webtaken kunnen ook een getal of tekst van een website bijhouden, zoals je verbruik of tegoed. Je kunt de lijst als rekenblad ophalen.",
+      "Een webtaak verstuurt, bestelt of wijzigt nooit iets uit zichzelf: dat gebeurt alleen als jij erbij bent en ja zegt. Je wachtwoord wordt niet bewaard, en bij banken, betalen en DigiD doet hij niets."
+    ]
+  },
+  {
+    "version": "1.344",
+    "date": "2026-12-29",
+    "changes": [
+      "De tijdelijke servers van een oefening krijgen nu ook bij UpCloud altijd de firewall van de aanbieder. Vlak na het maken lukte dat daar soms nog niet"
+    ]
+  },
+  {
     "version": "1.343",
     "date": "2026-12-29",
     "changes": [

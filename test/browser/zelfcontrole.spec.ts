@@ -36,7 +36,12 @@ async function telefoon(browser: any, request: any, extra = {}) {
 test("alles nalopen: wat goed is, wat je zelf doet, wat niet goed is, en dezelfde uitslag op je computer", async ({ browser, request }) => {
   const { context, page, fouten, token } = await telefoon(browser, request, { serviceWorkers: "block" });
   const deel = (id: string) => page.locator(`[data-deel=${id}]`), blok = (naam: string) => page.locator("#tab-instellingen .settings-sec:not([hidden]) summary", { hasText: naam }), kort = page.locator("[data-kort]");
-  const toon = async (naam: string) => { const b = blok(naam); if (!await b.evaluate((x) => (x.parentElement as HTMLDetailsElement).open)) await b.click(); };
+  // Gaat een blok open, dan klappen de andere iets later dicht (fold.js). Daar eerst op wachten: anders lijkt het volgende blok nog open, en klapt het daarna alsnog dicht.
+  const open = page.locator("#tab-instellingen .settings-sec:not([hidden]) details[open] > summary");
+  const toon = (naam: string) => expect(async () => {
+    const b = blok(naam); if (!await b.evaluate((x) => (x.parentElement as HTMLDetailsElement).open)) await b.click();
+    await expect(open).toHaveCount(1, { timeout: 2000 }); await expect(open).toContainText(naam, { timeout: 500 });
+  }).toPass({ timeout: 15_000 });
   await page.goto(`${ADRES}/#instellingen/zelfcontrole`); await expect(kort).toHaveText("Dit duurt ongeveer een minuut."); await past(page, "begin");
   await page.evaluate(() => { (window as any).hou = true; }); await page.getByRole("button", { name: "Alles nalopen" }).click(); await expect(kort).toContainText("Laat de app even open"); await past(page, "bezig");
   await page.evaluate(() => { const w = window as any; for (const [id, stand, code, n] of w.app.delen) w.meld({ deel: { id, stand, code, n } }); w.meld({ klaar: true }); w.hou = false; });

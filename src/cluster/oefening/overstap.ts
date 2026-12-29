@@ -30,6 +30,7 @@ import { makeStore, type StoreConfig } from "../stores.js";
 import { noteerTijdelijk } from "../tijdelijk.js";
 import { rpc } from "../transport.js";
 import { GeenVoorraad } from "../voorraad.js";
+import { zetDicht } from "./dicht.js";
 import { overstapgroep } from "./groep.js";
 import { bedrag, kanOverstap, type KanOverstap, type Plek, type WaaromOverstap } from "./overstapkeuze.js";
 import { geheim, kiesMap, onthoudRest, tijdelijk, wis } from "./regie.js";
@@ -229,7 +230,7 @@ const STAPPEN: Record<Exclude<FaseOverstap, "opruimen">, (svc: ClusterService, s
       return void bewaar({ servers: s.servers.slice(0, s.nr), keus: s.route[s.nr].indexOf(plek) + 1 }); // even niets over: de volgende ronde ergens anders
     }
     naar("wacht");
-    await svc.provider(plek.provider).protect?.(x.serverId!, [svc.cfg.clusterPort]).catch((e) => console.error("oefening met overstappen, firewall van de aanbieder:", (e as Error).message));
+    void zetDicht(svc.provider(plek.provider), x.serverId!, svc.cfg.clusterPort, () => { const er = lees(svc); return er?.id === s.id && er.fase !== "opruimen" && svc.raft.isLeader(); });
   },
 
   async wacht(svc, s, bewaar, naar) {
