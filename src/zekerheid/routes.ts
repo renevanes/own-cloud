@@ -16,6 +16,7 @@ import { gast } from "../groepen/index.js";
 import { OWNER_ID } from "../users.js";
 import { opslagPlek } from "./opslagplek.js";
 import { blijftWerken, gevolgenVan, nietsKwijt, telefoonPlek, type Plek } from "./plekken.js";
+import { besteTelefoon, telefoonKopieVers } from "./telefoonkopie.js";
 import { thuisStand, VERS_MS } from "./thuiskopie.js";
 
 /** Zo lang mag een server stil zijn (bijwerken, herstarten) voordat we zeggen dat hij het niet doet. */
@@ -49,7 +50,7 @@ export function zekerheidRoutes(app: FastifyInstance) {
     const beleid = svc.policy(), test = svc.recoveryInfo();
     const getest = !!test.lastSuccessfulRestoreAt && now - test.lastSuccessfulRestoreAt < ritme(svc, "terug") * 2 * DAG;
     const gevolgen = gevolgenVan(plekken), stad = (id: string | undefined) => { const n = svc.nodes("status = 'ready'").find((x) => x.id === id); return n ? adapters().find((a) => a.id === n.provider)?.servers?.regions.find((r) => r.id === n.region)?.city ?? null : null; };
-    const vast = svc.getSetting(HOOFD), leider = svc.raft.status().leaderId ?? undefined;
+    const vast = svc.getSetting(HOOFD), leider = svc.raft.status().leaderId ?? undefined, tel = besteTelefoon();
     return {
       cluster: true, zelf: zelfLijst(svc), plekken: plekken.map((p, i) => (wijst[i] ? { ...p, onderdeel: wijst[i] } : p)), gevolgen, blijft: blijftWerken(gevolgen), kwijt: nietsKwijt(plekken, getest),
       getest: test.lastSuccessfulRestoreAt, terugDagen: beleid.retentionDays, vanzelf: beleid.autoHeal,
@@ -57,6 +58,8 @@ export function zekerheidRoutes(app: FastifyInstance) {
       wissel: vast && leider && vast !== leider && stad(vast) && stad(leider) ? { nu: stad(leider), anders: stad(vast) } : null,
       /** Staat het programma zelf ook in je eigen opslag? Dan kan een nieuwe server beginnen zonder GitHub. */
       programma: programmaStaat(svc),
+      /** De versleutelde kopie op de telefoon van de eigenaar. Er staat ook in wat anderen hier hebben, dus iedereen mag weten dat hij er is. */
+      opTelefoon: tel ? { heel: tel.heel ?? null, vers: telefoonKopieVers(now), deels: !!tel.rest || !tel.delen?.includes("fotos") } : null,
       adres: svc.cfg.domain ?? null, adresBij: new Set(svc.cfg.dns.map((d) => d.type)).size,
       eigenaar: uid(req) === OWNER_ID,
     };

@@ -33,6 +33,8 @@ export const BEPAALT = [
   ["onderdelen", "profiel", "Maak je een server groter, dan zie je bij Profiel hoe ver het is en kun je het terugdraaien."],
   ["nodes", "zekerheid", "Een server erbij of eraf verandert wat er gebeurt als er iets uitvalt."],
   ["thuiskopie", "zekerheid", "Een kopie thuis telt mee als eigen plek, los van elke cloud."],
+  ["telefoon", "thuiskopie", "Bij Telefoon zet je een kopie op je telefoon aan. Bij Kopie thuis zie je op welke telefoons er een staat."],
+  ["toestellen", "thuiskopie", "Sluit je een telefoon af, dan gooit de app ook de kopie op die telefoon weg."],
   ["eigenserver", "zekerheid", "Een eigen server telt mee als plek waar je cloud draait."],
   ["backuptests", "zekerheid", "Pas na een gelukte test weet je zeker dat je niets kwijtraakt."],
   ["clouds", "nodes", "Een nieuwe server komt bij een aanbieder waarvan je cloud een sleutel heeft."],

@@ -14,6 +14,7 @@ import java.io.File;
 import java.io.FileNotFoundException;
 import java.io.FileOutputStream;
 import java.io.IOException;
+import java.io.OutputStream;
 import java.util.Locale;
 
 /**
@@ -25,8 +26,13 @@ public final class GmailFiles extends ContentProvider {
 
     private static File base(Context c) { return new File(c.getCacheDir(), "gmail-open"); }
 
+    interface Inhoud { void schrijf(OutputStream uit) throws IOException; }
+
     /** Copies {@code data} under a fresh random folder and returns its content:// address. */
-    static Uri share(Context c, String name, byte[] data) throws IOException {
+    static Uri share(Context c, String name, byte[] data) throws IOException { return share(c, name, o -> o.write(data)); }
+
+    /** Hetzelfde voor iets dat niet in het geheugen past. */
+    static Uri share(Context c, String name, Inhoud inhoud) throws IOException {
         File root = base(c);
         // old copies go first (they were only needed while the other app opened them)
         File[] old = root.listFiles();
@@ -37,7 +43,7 @@ public final class GmailFiles extends ContentProvider {
         if (!dir.mkdirs()) throw new IOException("Kon geen tijdelijke map maken");
         String safe = name.replaceAll("[\\\\/\\x00-\\x1f]", "_");
         if (safe.isEmpty() || safe.startsWith(".")) safe = "bijlage" + safe;
-        try (FileOutputStream o = new FileOutputStream(new File(dir, safe))) { o.write(data); }
+        try (FileOutputStream o = new FileOutputStream(new File(dir, safe))) { inhoud.schrijf(o); } catch (IOException | RuntimeException e) { deleteDir(dir); throw e; }
         return new Uri.Builder().scheme("content").authority(AUTHORITY).appendPath(token).appendPath(safe).build();
     }
 

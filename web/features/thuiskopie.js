@@ -11,7 +11,10 @@ const NAS = {
 const dag = (t) => new Date(t).toLocaleDateString("nl-NL", { day: "numeric", month: "long" });
 const groot = (b) => (b < 1e9 ? `${Math.max(1, Math.round(b / 1e6))} MB` : `${(b / 1e9).toLocaleString("nl-NL", { maximumFractionDigits: 1 })} GB`);
 
-/** Kopie thuis: je NAS haalt zelf een versleutelde kopie op (src/zekerheid/thuiskopie.ts). Het wachtwoord zie je één keer. */
+/**
+ * Kopie thuis: je NAS haalt zelf een versleutelde kopie op (src/zekerheid/thuiskopie.ts). Het wachtwoord zie je één keer. Daaronder de telefoons met een
+ * kopie (telefoonkopie.js); aanzetten gaat in de app zelf, weghalen kan ook hier.
+ */
 export function createThuiskopie({ api, esc, section, houdBij }) {
   const root = section("thuiskopie", "Kopie thuis"), fold = {};
 
@@ -19,9 +22,18 @@ export function createThuiskopie({ api, esc, section, houdBij }) {
     : `<ul class="sv-lijst"><li><div><span class="sv-naam"><b>${s.heel ? `Compleet tot ${dag(s.heel)}` : s.gezien ? "De eerste keer ophalen loopt nog" : "Klaar voor je NAS"}</b><small>${s.gezien ? `Je NAS was hier voor het laatst op ${dag(s.gezien)}.` : "Je NAS is hier nog niet geweest."}</small></span></div></li>
       ${s.bestanden ? `<li><div><span class="sv-naam"><b>${groot(s.bytes ?? 0)} opgehaald</b><small>In je back-up staan nu ${(s.totaal ?? 0).toLocaleString("nl-NL")} bestanden.</small></span></div></li>` : ""}</ul>`);
 
-  function teken(s) {
+  /** Op welke telefoons een kopie staat. */
+  function telefoons(l) {
+    const rij = (t) => `<li data-teken="telefoon"><div><span class="sv-naam"><b>${esc(t.naam)}</b><small>${t.heel ? `Bijgewerkt tot ${dag(t.heel)}, ${groot(t.bytes ?? 0)}.` : "De eerste keer ophalen loopt nog."}${t.rest ? " Niet alles paste; het nieuwste staat erop." : ""}${t.reden === "vol" ? " Er is te weinig ruimte." : ""}</small></span></div>
+      <button type="button" class="ghost" data-telefoon="${esc(t.id)}" aria-label="Weghalen: ${esc(t.naam)}">Weghalen</button></li>`;
+    return `<h3 data-state="${l.length ? "Aan" : "Uit"}">Op je telefoon</h3>${l.length ? `<ul class="sv-lijst">${l.map(rij).join("")}</ul>`
+      : `<p>De app op Android kan ook een versleutelde kopie bijhouden. Je kiest zelf wat erin gaat en hoeveel ruimte die mag nemen. Dat kost niets extra.</p>`}
+      <p><a href="#instellingen/telefoon">${window.EigenPhone ? "Naar de kopie op deze telefoon" : "Aanzetten doe je in de app, bij Instellingen, Telefoon"}</a></p>`;
+  }
+
+  function teken(s, l) {
     root.innerHTML = `<h2>Kopie thuis</h2>
-      <p>Je NAS haalt elke nacht zelf een kopie van je hele cloud op. Ook als alle clouds wegvallen, heb jij dan alles nog.</p>
+      <p>Je NAS of je telefoon haalt zelf een kopie van je cloud op. Ook als alle clouds wegvallen, heb jij dan je gegevens nog.</p>
       ${!s.kan ? `<p class="muted">Deze cloud heeft nog geen back-up buiten de server. Regel dat eerst; daarna kun je hier een kopie thuis instellen.</p>` : `${stand(s)}
       <h3>${s.aan ? "Nieuw wachtwoord voor je NAS" : "Instellen"}</h3>
       <form class="form narrow-form"><label>Je eigen wachtwoord<input name="password" type="password" required maxlength="1024" autocomplete="current-password"></label>
@@ -31,8 +43,13 @@ export function createThuiskopie({ api, esc, section, houdBij }) {
       <ul><li>De kopie is versleuteld. Wie je NAS steelt, kan er niets mee zonder je herstelsleutel.</li><li>Je NAS haalt, je cloud brengt niets. Je hoeft thuis niets open te zetten.</li><li>Bewaar je herstelsleutel ergens anders dan bij je NAS, bijvoorbeeld op papier bij familie.</li></ul>
       <h3>Terughalen</h3>
       <p>In de map op je NAS staat LEESMIJ.txt, met twee opdrachten om je cloud thuis te openen. Het programma zit in de kopie, dus dat werkt ook als er geen enkele cloud meer is. Probeer het één keer per jaar.</p>
-      ${s.aan ? `<h3>Stoppen</h3><p>Je NAS kan er dan niet meer bij. Wat er al op staat, blijft staan.</p><p><button type="button" class="ghost danger" data-stop>Stoppen met de kopie thuis</button></p>` : ""}`}`;
+      ${s.aan ? `<h3>Stoppen</h3><p>Je NAS kan er dan niet meer bij. Wat er al op staat, blijft staan.</p><p><button type="button" class="ghost danger" data-stop>Stoppen met de kopie thuis</button></p>` : ""}${telefoons(l)}`}`;
     foldSections(root, fold);
+    for (const b of root.querySelectorAll("[data-telefoon]")) b.onclick = async () => {
+      const t = l.find((x) => x.id === b.dataset.telefoon);
+      if (!confirm(`${t.naam} weghalen?\n\nJe cloud werkt die kopie dan niet meer bij. Wat er al op de telefoon staat, haal je weg in de app. Ben je de telefoon kwijt, sluit hem dan af bij Toestellen.`)) return;
+      try { await api(`/api/telefoonkopie/${encodeURIComponent(t.id)}`, { method: "DELETE" }); melding("Weggehaald."); await render(); } catch (err) { melding(err.message); }
+    };
     const form = root.querySelector("form"); if (!form) return;
     form.onsubmit = async (e) => {
       e.preventDefault(); const f = form.elements;
@@ -61,7 +78,7 @@ export function createThuiskopie({ api, esc, section, houdBij }) {
   }
 
   async function render() {
-    try { teken(await api("/api/thuiskopie")); } catch (e) { root.innerHTML = `<h2>Kopie thuis</h2><p class="error" role="alert">${esc(e.message)}</p>`; }
+    try { const [s, t] = await Promise.all([api("/api/thuiskopie"), api("/api/telefoonkopie")]); teken(s, t.telefoons); } catch (e) { root.innerHTML = `<h2>Kopie thuis</h2><p class="error" role="alert">${esc(e.message)}</p>`; }
   }
   houdBij("thuiskopie", (knop) => (knop ? render() : false));
   return { show: (naam) => (naam === "thuiskopie" ? render() : undefined) };

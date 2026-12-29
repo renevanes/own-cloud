@@ -1,0 +1,297 @@
+package nl.eigencloud.app;
+
+import android.app.KeyguardManager;
+import android.content.ActivityNotFoundException;
+import android.content.Context;
+import android.content.Intent;
+import android.hardware.biometrics.BiometricManager;
+import android.hardware.biometrics.BiometricPrompt;
+import android.net.Uri;
+import android.os.Build;
+import android.os.Bundle;
+import android.os.CancellationSignal;
+import android.os.Handler;
+import android.os.Looper;
+import android.webkit.JavascriptInterface;
+import android.webkit.WebResourceRequest;
+import android.webkit.WebResourceResponse;
+import android.webkit.WebView;
+import android.webkit.WebViewClient;
+
+import java.io.ByteArrayInputStream;
+import java.io.ByteArrayOutputStream;
+import java.io.File;
+import java.io.FileInputStream;
+import java.io.FileOutputStream;
+import java.io.IOException;
+import java.io.OutputStream;
+import java.io.RandomAccessFile;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Map;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.concurrent.RejectedExecutionException;
+
+import nl.eigencloud.core.Json;
+import nl.eigencloud.core.kopie.KopieRonde;
+import nl.eigencloud.core.kopie.Leesslot;
+
+/**
+ * De kopie op deze telefoon bekijken ({@link Kopie}): mail, agenda, contacten, taken, notities en bestanden, zonder dat er een cloud bij nodig is. Eerst je
+ * vingerafdruk of de pincode van je telefoon, of je herstelsleutel. De database wordt dan leesbaar klaargezet op een plek waar alleen deze app bij kan,
+ * en gaat weg zodra dit scherm dichtgaat. Er is niets te wijzigen. De pagina zelf (www/kopie.html) zit in de app.
+ */
+public final class KopieActivity extends Scherm {
+    private static final int REQ_SCHERMSLOT = 1;
+    /** Zoveel laten we in het scherm zelf zien; iets groters open je in een andere app. */
+    private static final long MAX_BEELD = 40_000_000;
+
+    private final ExecutorService werk = Executors.newSingleThreadExecutor();
+    private final Handler main = new Handler(Looper.getMainLooper());
+    private WebView web;
+    private volatile String currentUrl = "";
+    private volatile KopieDb db;
+    private volatile Leesslot.Sleutels sleutels;
+    private volatile Context cloud;
+    private volatile boolean weg;
+    /** Wat er moet gebeuren als je jezelf hebt laten zien. */
+    private Runnable daarna;
+    private int vraagNr;
+
+    @Override
+    protected void onCreate(Bundle b) {
+        super.onCreate(b);
+        web = Assets.webView(this);
+        web.setWebViewClient(new WebViewClient() {
+            @Override public WebResourceResponse shouldInterceptRequest(WebView v, WebResourceRequest r) {
+                Uri u = r.getUrl();
+                if (Assets.ours(u) && "/kopie/beeld".equals(u.getPath())) return beeld(u);
+                // Alles komt uit de app; een ander adres bestaat hier niet, dus een mail kan niets ophalen.
+                return Assets.serve(KopieActivity.this, Assets.ours(u) ? u : Uri.parse(Assets.ORIGIN + "/bestaat-niet"));
+            }
+
+            @Override public void onPageStarted(WebView v, String url, android.graphics.Bitmap icon) { currentUrl = url == null ? "" : url; }
+
+            @Override public boolean shouldOverrideUrlLoading(WebView v, WebResourceRequest r) {
+                Uri u = r.getUrl();
+                if (Assets.ours(u)) return false;
+                // Alleen als je er zelf op tikt; een mail mag je niet ongevraagd ergens heen sturen.
+                if (r.hasGesture() && u.getScheme() != null && u.getScheme().matches("https?|mailto|tel")) toon(new Intent(Intent.ACTION_VIEW, u));
+                return true;
+            }
+        });
+        web.addJavascriptInterface(new Bridge(), "EigenKopie");
+        currentUrl = Assets.ORIGIN + "/kopie.html";
+        web.loadUrl(currentUrl); // bewust geen restoreState: na een herstart begint hij altijd op slot
+    }
+
+    @Override
+    @SuppressWarnings("deprecation") // zie Rand
+    public void onBackPressed() { Assets.terug(web, super::onBackPressed); }
+
+    @Override
+    protected void onDestroy() {
+        weg = true;
+        werk.execute(this::dicht);
+        werk.shutdown();
+        web.destroy();
+        super.onDestroy();
+    }
+
+    private void toon(Intent i) {
+        try { startActivity(i); } catch (ActivityNotFoundException e) { /* geen app die dit kan openen */ }
+    }
+
+    private boolean trusted() {
+        Uri u = Uri.parse(currentUrl);
+        return Assets.ours(u) && "/kopie.html".equals(u.getPath());
+    }
+
+    private void antwoord(int nr, Object wat, String fout) {
+        String js = "window.dispatchEvent(new CustomEvent('eigenkopie',{detail:" + Json.stringify(Json.obj("nr", nr, "antwoord", wat, "fout", fout == null ? null : Taal.t(this, fout))) + "}))";
+        main.post(() -> { if (!weg) web.evaluateJavascript(js, null); });
+    }
+
+    private final class Bridge {
+        /** Eén vraag van de pagina; het antwoord komt als gebeurtenis "eigenkopie" met hetzelfde nummer. */
+        @JavascriptInterface
+        public void stuur(int nr, String wat, String json) {
+            if (!trusted() || wat == null || json == null || json.length() > 200_000) return;
+            Map<String, Object> m = Json.parseObject(json);
+            if ("open".equals(wat)) { main.post(() -> open(nr, m)); return; }
+            doe(nr, () -> {
+                switch (wat) {
+                    case "stand": return stand();
+                    case "vraag": {
+                        KopieDb d = db;
+                        if (d == null) throw new IOException("De kopie is dicht");
+                        Number max = Json.num(m, "max");
+                        return d.vraag(Json.str(m, "sql"), Json.listAt(m, "waarden"), max == null ? 200 : max.intValue());
+                    }
+                    case "bestand": return bestand(m);
+                    case "dicht": dicht(); return true;
+                    default: throw new IOException("Dat kan niet");
+                }
+            });
+        }
+    }
+
+    private interface Klus { Object doe() throws IOException; }
+
+    private void doe(int nr, Klus k) {
+        try {
+            werk.execute(() -> {
+                try { antwoord(nr, k.doe(), null); } catch (IOException | RuntimeException e) { antwoord(nr, null, reden(e)); }
+            });
+        } catch (RejectedExecutionException e) { /* het scherm is al dicht */ }
+    }
+
+    private static String reden(Exception e) {
+        String s = String.valueOf(e.getMessage());
+        return s.contains("ENOSPC") || s.contains("No space") ? "Er is te weinig ruimte op je telefoon om de kopie te openen" : e instanceof IOException || e instanceof IllegalArgumentException ? s : "Openen lukte niet: " + e.getClass().getSimpleName();
+    }
+
+    /** Welke kopieën er zijn: een per cloud op deze telefoon. */
+    private Object stand() {
+        List<Object> uit = new ArrayList<>();
+        for (int nr : Clouds.alle(this)) {
+            Context c = Clouds.in(this, nr);
+            List<Object> tijden = new ArrayList<>();
+            for (String s : KopieRonde.snapshots(Kopie.map(c))) tijden.add(KopieRonde.tijd(s));
+            if (!tijden.isEmpty()) uit.add(Json.obj("nr", nr, "naam", Clouds.naam(c), "tijden", tijden, "sleutel", Kopie.heeftSleutel(c) && Appslot.kan(c), "info", Kopie.info(c)));
+        }
+        return Json.obj("kopieen", uit);
+    }
+
+    // ───────── Openen ─────────
+
+    private void open(int nr, Map<String, Object> m) {
+        Number welke = Json.num(m, "cloud"), tijd = Json.num(m, "tijd");
+        String getypt = Json.str(m, "sleutel");
+        if (welke == null || tijd == null || !Clouds.bestaat(this, welke.intValue())) { antwoord(nr, null, "Deze kopie is er niet meer"); return; }
+        Context c = Clouds.in(this, welke.intValue());
+        if (getypt != null && !getypt.isEmpty()) {
+            doe(nr, () -> openMet(c, tijd.longValue(), Leesslot.uitHerstelsleutel(getypt)));
+            return;
+        }
+        laatZien(nr, () -> doe(nr, () -> {
+            Leesslot.Sleutels s = Kopie.sleutels(c);
+            if (s == null) throw new IOException("De sleutel staat niet meer op deze telefoon. Gebruik je herstelsleutel.");
+            return openMet(c, tijd.longValue(), s);
+        }));
+    }
+
+    private Object openMet(Context c, long tijd, Leesslot.Sleutels s) throws IOException {
+        dicht();
+        String naam = null;
+        for (String x : KopieRonde.snapshots(Kopie.map(c))) if (KopieRonde.tijd(x) == tijd) naam = x;
+        if (naam == null) throw new IOException("Deze kopie is er niet meer");
+        File map = Kopie.open(this), f = new File(map, "kopie.sqlite");
+        if (!map.isDirectory() && !map.mkdirs()) throw new IOException("Er is te weinig ruimte op je telefoon om de kopie te openen");
+        boolean goed = false;
+        try {
+            try (FileInputStream in = new FileInputStream(new File(KopieRonde.kopieIn(Kopie.map(c)), naam)); OutputStream uit = new FileOutputStream(f)) { Leesslot.lees(in, s.db, true, uit); }
+            // Uit de stand voor meer lezers tegelijk: die heeft twee hulpbestanden nodig die er bij een kopie niet zijn.
+            try (RandomAccessFile r = new RandomAccessFile(f, "rw")) { r.seek(18); r.write(new byte[] {1, 1}); }
+            db = new KopieDb(f);
+            sleutels = s;
+            cloud = c;
+            goed = true;
+            return Json.obj("naam", Clouds.naam(c), "tijd", tijd);
+        } finally {
+            if (!goed) dicht();
+        }
+    }
+
+    private void dicht() {
+        KopieDb d = db;
+        db = null;
+        sleutels = null;
+        cloud = null;
+        if (d != null) d.close();
+        KopieRonde.weg(Kopie.open(this));
+    }
+
+    // ───────── Bestanden ─────────
+
+    private File blob(String pad) throws IOException {
+        Context c = cloud;
+        String naam = "blobs/" + pad;
+        if (c == null) throw new IOException("De kopie is dicht");
+        if (pad == null || !KopieRonde.goed(naam)) throw new IOException("Dit bestand staat niet in je kopie");
+        File f = new File(KopieRonde.kopieIn(Kopie.map(c)), naam);
+        if (!f.isFile()) throw new IOException("Dit bestand staat niet in je kopie");
+        return f;
+    }
+
+    private void lees(File f, OutputStream uit) throws IOException {
+        Leesslot.Sleutels s = sleutels;
+        if (s == null) throw new IOException("De kopie is dicht");
+        try (FileInputStream in = new FileInputStream(f)) { Leesslot.lees(in, s.bestanden, false, uit); }
+    }
+
+    /** Een bijlage of bestand openen in een andere app. */
+    private Object bestand(Map<String, Object> m) throws IOException {
+        File f = blob(Json.str(m, "pad"));
+        String naam = Json.str(m, "naam"), mime = Json.str(m, "mime");
+        Uri u = GmailFiles.share(this, naam == null || naam.isEmpty() ? "bestand" : naam, uit -> lees(f, uit));
+        Intent i = new Intent(Intent.ACTION_VIEW).setDataAndType(u, mime != null && mime.contains("/") ? mime : GmailFiles.mimeFor(u.getLastPathSegment())).addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
+        main.post(() -> toon(Intent.createChooser(i, null).addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)));
+        return true;
+    }
+
+    /** Een foto in het scherm zelf. */
+    private WebResourceResponse beeld(Uri u) {
+        try {
+            File f = blob(u.getQueryParameter("pad"));
+            if (f.length() > MAX_BEELD) throw new IOException("Te groot");
+            ByteArrayOutputStream uit = new ByteArrayOutputStream((int) f.length());
+            lees(f, uit);
+            return new WebResourceResponse("image/*", null, new ByteArrayInputStream(uit.toByteArray()));
+        } catch (IOException | RuntimeException e) {
+            return Assets.serve(this, Uri.parse(Assets.ORIGIN + "/bestaat-niet"));
+        }
+    }
+
+    // ───────── Laat zien dat jij het bent ─────────
+
+    private void laatZien(int nr, Runnable ok) {
+        if (!Appslot.kan(this)) { antwoord(nr, null, "Zet eerst een schermvergrendeling op je telefoon, of gebruik je herstelsleutel."); return; }
+        daarna = ok;
+        vraagNr = nr;
+        if (Build.VERSION.SDK_INT < 29) { schermslot(); return; }
+        BiometricPrompt.Builder b = new BiometricPrompt.Builder(this).setTitle(Taal.t(this, "Kopie openen")).setConfirmationRequired(false);
+        if (Build.VERSION.SDK_INT >= 30) b.setAllowedAuthenticators(BiometricManager.Authenticators.BIOMETRIC_STRONG | BiometricManager.Authenticators.DEVICE_CREDENTIAL);
+        else b.setDeviceCredentialAllowed(true);
+        try {
+            b.build().authenticate(new CancellationSignal(), getMainExecutor(), new BiometricPrompt.AuthenticationCallback() {
+                @Override public void onAuthenticationSucceeded(BiometricPrompt.AuthenticationResult r) { klaar(true); }
+
+                @Override public void onAuthenticationError(int code, CharSequence melding) { klaar(false); }
+            });
+        } catch (RuntimeException e) { // een telefoon die deze vraag niet kent
+            schermslot();
+        }
+    }
+
+    @SuppressWarnings("deprecation") // de opvolger is BiometricPrompt, en dit is juist de uitweg daarvoor
+    private void schermslot() {
+        Intent i = getSystemService(KeyguardManager.class).createConfirmDeviceCredentialIntent(Taal.t(this, "Kopie openen"), null);
+        try {
+            if (i == null) klaar(false); else startActivityForResult(i, REQ_SCHERMSLOT);
+        } catch (RuntimeException e) { klaar(false); }
+    }
+
+    @Override
+    protected void onActivityResult(int req, int result, Intent data) {
+        if (req == REQ_SCHERMSLOT) klaar(result == RESULT_OK); else super.onActivityResult(req, result, data);
+    }
+
+    private void klaar(boolean ok) {
+        Runnable r = daarna;
+        daarna = null;
+        if (r == null) return;
+        if (ok) r.run(); else antwoord(vraagNr, null, "Niet geopend");
+    }
+}

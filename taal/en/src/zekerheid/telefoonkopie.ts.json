@@ -1,0 +1,13 @@
+{
+ "De eerste keer ophalen is niet klaar gekomen. Leg {0} een nacht aan de lader, op wifi.": "The first fetch did not finish. Leave {0} on the charger for a night, on Wi-Fi.",
+ "Er staat al op tien telefoons een kopie. Zet er eerst een uit.": "Ten phones already hold a copy. Turn one off first.",
+ "{0}, en niet alles past. Het nieuwste staat erop.": "{0}, and not everything fits. The newest is on it.",
+ "Deze telefoon houdt geen kopie bij": "This phone does not keep a copy",
+ "Staat aan. De eerste keer ophalen is nog niet klaar.": "Turned on. The first fetch is not finished yet.",
+ "De kopie op {0} is {1} dagen oud. Leg je telefoon een nacht aan de lader, op wifi.": "The copy on {0} is {1} days old. Leave your phone on the charger for a night, on Wi-Fi.",
+ "Deze server heeft de sleutels van de back-up niet. Probeer het zo nog eens.": "This server does not have the backup keys. Try again in a moment.",
+ "Er is te weinig ruimte voor de kopie op {0}. Maak ruimte vrij, of geef de kopie meer ruimte.": "There is not enough room for the copy on {0}. Free up space, or give the copy more room.",
+ "Dit bestand staat niet meer in de back-up": "This file is no longer in the backup",
+ "Dit nummer van je telefoon klopt niet": "This number of your phone is not correct",
+ "Kopie op je telefoon": "Copy on your phone"
+}

@@ -268,6 +268,9 @@
   function offlineUpdate() { $("#offlineUpdate").hidden = !((info.updates || {}).status || {}).available; }
   if (home === "offline") {
     $("#offlineToestel").hidden = typeof phone.openOnPhone !== "function";
+    // Staat er een kopie op deze telefoon (Kopie.java), dan kun je daar ook zonder cloud in kijken.
+    $("#offlineKopie").hidden = !(info.kopie && info.kopie.er);
+    $("#kopieOpenen").addEventListener("click", function () { phone.kopieOpen(); });
     offlineUpdate();
     if (phone.checkUpdate) phone.checkUpdate();
     $("#offlineUpdate").addEventListener("click", function (e) { e.target.disabled = true; $("#offlineStand").textContent = "Bezig met bijwerken…"; phone.installUpdate(); });

@@ -33,7 +33,7 @@ test("waar je gegevens staan: kort, en eerlijk over wat niet sterk is", async ({
   await root.locator("summary", { hasText: "Wat delen de plekken nog?" }).click(); await expect(root).toContainText("Eén herstelsleutel"); await expect(root).toContainText("Eén adres: wolk.voorbeeld"); await shot(page, "zekerheid-delen");
   await root.locator("summary", { hasText: /^Servers en back-ups/ }).click(); await shot(page, "zekerheid-plekken");
   await root.locator("summary", { hasText: "Kan ik weg als ik wil?" }).click(); await expect(root.locator("li", { hasText: "Ook als GitHub weg is" })).toContainText("Het programma staat in 2 van je 3 opslagplaatsen. Een nieuwe server kan daarmee beginnen. De code staat er ook bij. Nu versie 1.330 van 28 december."); await shot(page, "zekerheid-weg");
-  await root.locator("summary", { hasText: "Raak ik niets kwijt?" }).click(); await root.getByRole("link", { name: "Een kopie thuis instellen" }).click(); await expect(page).toHaveURL(/#instellingen\/thuiskopie$/);
+  await root.locator("summary", { hasText: "Raak ik niets kwijt?" }).click(); await root.getByRole("link", { name: "Een kopie op je telefoon of thuis" }).click(); await expect(page).toHaveURL(/#instellingen\/thuiskopie$/);
   expect(errors).toEqual([]);
 });
 
@@ -133,7 +133,7 @@ test("kopie thuis: wachtwoord maken, stappen per merk en weer stoppen", async ({
     aan = true; return r.fulfill({ json: { gebruiker: "ik@wolk.voorbeeld", wachtwoord: "abcd-efgh" } });
   });
   const root = await open(page, "thuiskopie");
-  await expect(root).toContainText("Je NAS haalt elke nacht zelf een kopie"); expect(await hoogte(page)).toBeLessThan(1.3); await shot(page, "thuiskopie");
+  await expect(root).toContainText("Je NAS of je telefoon haalt zelf een kopie"); expect(await hoogte(page)).toBeLessThan(1.3); await shot(page, "thuiskopie");
   if (!(await root.locator("input[name=password]").isVisible())) await root.locator("summary", { hasText: "Instellen" }).click();
   await root.locator("input[name=password]").fill("fout"); await root.getByRole("button", { name: "Wachtwoord voor je NAS maken" }).click(); await expect(root.locator(".error")).toHaveText("Dat wachtwoord klopt niet");
   await root.locator("input[name=password]").fill("goed"); await root.getByRole("button", { name: "Wachtwoord voor je NAS maken" }).click();
@@ -142,6 +142,12 @@ test("kopie thuis: wachtwoord maken, stappen per merk en weer stoppen", async ({
   await dlg.getByRole("button", { name: "Klaar" }).click(); await expect(root).toContainText("Je NAS is hier nog niet geweest"); await shot(page, "thuiskopie-aan");
   page.on("dialog", (d) => d.accept()); await root.locator("summary", { hasText: "Stoppen" }).click(); await root.getByRole("button", { name: "Stoppen met de kopie thuis" }).click();
   await expect(root).not.toContainText("Je NAS is hier nog niet geweest");
+
+  // Een kopie op een telefoon: hoe het ermee gaat, en weghalen als je de telefoon niet meer hebt.
+  let telefoons: object[] = [{ id: "ab".repeat(16), naam: "Pixel 9", sinds: 1, heel: Date.UTC(2026, 11, 28, 12), bytes: 9.8e9, rest: 12 }]; const weg: string[] = [];
+  await page.route("**/api/telefoonkopie", (r) => r.fulfill({ json: { kan: true, telefoons } })); await page.route("**/api/telefoonkopie/*", (r) => { weg.push(r.request().url().split("/").at(-1)!); telefoons = []; return r.fulfill({ json: { ok: true } }); });
+  await page.reload(); await root.locator("summary", { hasText: "Op je telefoon" }).click(); await expect(root).toContainText("Bijgewerkt tot 28 december, 9,8 GB. Niet alles paste; het nieuwste staat erop."); await shot(page, "thuiskopie-telefoon");
+  await root.getByRole("button", { name: "Weghalen: Pixel 9" }).click(); await expect(root).toContainText("Je kiest zelf wat erin gaat en hoeveel ruimte die mag nemen"); expect(weg).toEqual(["ab".repeat(16)]);
 });
 
 test("beslist je telefoon mee, dan staat hij in de tekening, ook als hij even weg is", async ({ page, request }) => {

@@ -263,6 +263,17 @@
             android:name=".FactuurJob"
             android:exported="false"
             android:permission="android.permission.BIND_JOB_SERVICE" />
+        <!-- De kopie van je cloud op deze telefoon: bijhouden en bekijken -->
+        <service
+            android:name=".KopieJob"
+            android:exported="false"
+            android:permission="android.permission.BIND_JOB_SERVICE" />
+        <activity
+            android:name=".KopieActivity"
+            android:exported="false"
+            android:launchMode="singleTop"
+            android:configChanges="orientation|screenSize|screenLayout|keyboardHidden|uiMode|smallestScreenSize"
+            android:windowSoftInputMode="adjustResize" />
         <provider
             android:name=".GmailFiles"
             android:authorities="nl.eigencloud.app.gmailfiles"

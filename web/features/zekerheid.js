@@ -168,14 +168,15 @@ export function createZekerheid({ api, esc, section, me, houdBij }) {
       <h3 data-state="${z.plekken.length}">Servers en back-ups</h3>
       <ul class="sv-lijst">${[...z.plekken].sort((a, b) => ROLLEN.indexOf(a.soort) - ROLLEN.indexOf(b.soort)).map((p) => rij(p.soort === "thuis" ? "Bij jou thuis" : `${vlag(p.land)} ${p.onderdeel ? `<a href="${esc(onderdeelLink(p.onderdeel))}">${esc(plek(p))}</a>` : esc(plek(p))}${p.cloud || p.stad ? ` · ${esc(p.naam)}` : ""}`, ROL[p.soort], `<span class="zk-rechts">${rolBadge(p.soort)}${p.werkt ? "" : chip(p.soort === "thuis" ? ["Nog niet bij", "matig"] : p.telefoon ? ["Niet bereikbaar", "matig"] : ["Reageert niet", "slecht"])}</span>`, p.telefoon ? "telefoon" : TEKEN[p.soort])).join("")}</ul>
       ${kop("Blijft het werken?", z.blijft)}
-      <ul class="sv-lijst">${val("stad")}${val("land")}${val("cloud")}${rij("Als jouw internet uitvalt", "Op je telefoon blijft staan wat je bij Offline hebt gekozen.")}</ul>
+      <ul class="sv-lijst">${val("stad")}${val("land")}${val("cloud")}${rij("Als jouw internet uitvalt", z.opTelefoon?.heel && me()?.owner ? "De kopie op je telefoon gaat ook open zonder internet." : "Op je telefoon blijft staan wat je bij Offline hebt gekozen.")}</ul>
       ${z.blijft === "sterk" ? "" : z.gevolgen.land[0]?.uitslag !== "door" && z.gevolgen.cloud[0]?.uitslag === "door" ? link("clouds", "Sterker maken: verhuis een server naar een ander land") : link("clouds", "Sterker maken: zet een server bij een andere cloud")}
       ${kop("Raak ik niets kwijt?", z.kwijt)}
       <ul class="sv-lijst">${rij(n === 1 ? "Eén volledige kopie" : `${n} volledige kopieën`, clouds.length === 1 ? "Bij één cloudbedrijf." : `Verdeeld over ${clouds.length} cloudbedrijven.`, "", "kopieer")}
         ${rij("Terughalen getest", z.getest ? `Voor het laatst gelukt op ${new Date(z.getest).toLocaleDateString("nl-NL", { day: "numeric", month: "long" })}.` : "Nog niet gelukt. Tot die tijd is een back-up een belofte.", chip(z.getest ? ["Gelukt", "goed"] : ["Nog niet", "matig"]))}
         ${rij("Iets weggegooid of gehackt", `Je cloud kan tot ${z.terugDagen} dagen terug in de tijd.`)}
-        ${rij("Kopie thuis", thuis ? "Ook als alle clouds wegvallen, heb jij alles nog." : "De enige kopie die van geen enkele cloud afhangt.", thuis ? "" : chip(["Nog niet", "matig"]))}</ul>
-      ${link("backuptests", "Alle back-uptests bekijken")}${thuis ? "" : link("thuiskopie", "Een kopie thuis instellen")}
+        ${rij("Kopie thuis", thuis ? "Ook als alle clouds wegvallen, heb jij alles nog." : "De enige kopie die van geen enkele cloud afhangt.", thuis ? "" : chip(["Nog niet", "matig"]))}
+        ${z.opTelefoon ? rij(me()?.owner ? "Kopie op je telefoon" : "Kopie op de telefoon van de eigenaar", `${z.opTelefoon.heel ? `Bijgewerkt op ${new Date(z.opTelefoon.heel).toLocaleDateString("nl-NL", { day: "numeric", month: "long" })}` : "De eerste keer ophalen loopt nog"}, versleuteld${z.opTelefoon.deels ? ", met een deel van de bestanden" : ""}.`, z.opTelefoon.vers ? "" : chip(["Niet bij", "matig"]), "telefoon") : ""}</ul>
+      ${link("backuptests", "Alle back-uptests bekijken")}${thuis && z.opTelefoon ? "" : link("thuiskopie", thuis ? "Ook een kopie op je telefoon" : z.opTelefoon ? "Ook een kopie thuis" : "Een kopie op je telefoon of thuis")}
       ${kop("Van wie hangt het af?", vrij)}
       <ul class="sv-lijst">${alleClouds.map((id, i) => rij(esc(AANBIEDERS[id]?.naam ?? id), AANBIEDERS[id] ? esc(KLASSEN[klassen[i]].uitleg) : "Deze aanbieder is nog niet beoordeeld", AANBIEDERS[id] ? merkKnop(id) : "", "wolk")).join("")}</ul>
       ${link("beoordeling", "Hoe goed zijn je aanbieders?")}
