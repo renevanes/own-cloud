@@ -14,6 +14,7 @@ import { registreerVertrek } from "../vertrek/index.js";
 import { blocked, deelSetup, fail, luisterDeel } from "./basis.js";
 import { alles, beginKoppelen, isWeg, koppelingVan, maakKoppeling, OPNIEUW, spotify, vergeet, type Koppeling } from "./spotifyapi.js";
 import { regel } from "./tekst.js";
+import { alsBytes, alsTekst } from "../bytes.js";
 
 /** Spotify-backup: elke dag je afspeellijsten en bibliotheek bewaren, met oude versies, en terugzetten als er iets kwijt is. */
 export const SPOTIFY_FEATURE = "spotify-v1";
@@ -41,7 +42,7 @@ function nummer(x: Json, toegevoegd = "", lokaal = false): Nummer {
   const isrc = regel(String(x.external_ids?.isrc ?? ""), 20);
   return { u: String(x.uri ?? "").slice(0, 300), n: regel(String(x.name ?? ""), 300), a: regel(namen(x.artists) || namen(x.authors) || String(x.publisher ?? x.show?.name ?? ""), 300), al: regel(String(x.album?.name ?? x.show?.name ?? ""), 300), d: Math.max(0, Math.round(Number(x.duration_ms) || 0)), t: String(toegevoegd ?? "").slice(0, 30), ...(isrc ? { i: isrc } : {}), ...(lokaal || x.is_local ? { l: 1 as const } : {}) };
 }
-const pak = (l: Nummer[]) => zlib.gzipSync(JSON.stringify(l)), uitgepakt = (b: Buffer) => JSON.parse(zlib.gunzipSync(b, { maxOutputLength: 200e6 }).toString()) as Nummer[];
+const pak = (l: Nummer[]) => alsTekst(zlib.gzipSync(JSON.stringify(l))), uitgepakt = (b: string | Buffer) => JSON.parse(zlib.gunzipSync(alsBytes(b), { maxOutputLength: 200e6 }).toString()) as Nummer[];
 const sleutelVan = (x: Nummer) => (x.l || !x.u ? `${x.n}|${x.a}`.toLowerCase() : x.u);
 /** Wat kwam erbij en wat ging eraf. Een nummer dat er twee keer in stond en nu één keer, telt als één eraf. */
 export function verschil(voor: Nummer[], na: Nummer[]) {
@@ -63,7 +64,7 @@ async function lijstenBij(me: number, k: Koppeling, nu: number) {
     if (!snap || !bewaard || oud?.snap !== snap) try {
       nummers = (await alles(me, `/playlists/${id}/items?limit=${BLAD}&additional_types=track,episode`, 20_000)).flatMap((e) => { const x = e.item ?? e.track; return x ? [nummer(x, e.added_at, e.is_local)] : []; });
     } catch (e) { if (!isWeg(e)) throw e; if (eigen && e.code === 404) { gezien.delete(id); continue; } /* van een ander en niet te lezen: dan alleen de naam */ }
-    const laatste = nummers && (db.prepare("SELECT inhoud FROM spotify_versies WHERE user_id = ? AND lijst_id = ? ORDER BY op DESC, id DESC LIMIT 1").pluck().get(me, id) as Buffer | undefined), vorige = laatste && uitgepakt(laatste);
+    const laatste = nummers && (db.prepare("SELECT inhoud FROM spotify_versies WHERE user_id = ? AND lijst_id = ? ORDER BY op DESC, id DESC LIMIT 1").pluck().get(me, id) as string | Buffer | undefined), vorige = laatste ? uitgepakt(laatste) : undefined;
     db.transaction(() => {
       db.prepare(`INSERT INTO spotify_lijsten (user_id, id, naam, eigenaar, eigen, tekst, beeld, snap, aantal, volgorde) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
         ON CONFLICT DO UPDATE SET naam = excluded.naam, eigenaar = excluded.eigenaar, eigen = excluded.eigen, tekst = excluded.tekst, beeld = excluded.beeld, snap = excluded.snap, aantal = excluded.aantal, volgorde = excluded.volgorde, weg = NULL`)
@@ -139,7 +140,7 @@ const webadresVan = (u: string) => { const p = /^spotify:(\w+):([A-Za-z0-9]+)$/.
 const klok = (ms: number) => `${Math.floor(ms / 60_000)}:${String(Math.floor(ms / 1000) % 60).padStart(2, "0")}`;
 const csv = (l: Nummer[]) => `\ufeffNr;Titel;Artiest;Album;Duur;Toegevoegd;Link;ISRC\r\n${l.map((x, i) => [String(i + 1), x.n, x.a, x.al, x.d ? klok(x.d) : "", x.t.slice(0, 10), webadresVan(x.u), x.i ?? ""].map(netjesCel).join(";")).join("\r\n")}\r\n`;
 const mijnLijst = (me: number, id: string) => { const l = db.prepare("SELECT id, naam, eigenaar, eigen, tekst, beeld, aantal, weg FROM spotify_lijsten WHERE user_id = ? AND id = ?").get(me, id) as Json | undefined; if (!l) throw fail(404, "Deze lijst staat niet in je backup"); return l; };
-const mijnVersie = (me: number, id: string, versie?: number) => db.prepare(`SELECT id, op, aantal, inhoud FROM spotify_versies WHERE user_id = ? AND lijst_id = ? ${versie ? "AND id = ?" : ""} ORDER BY op DESC, id DESC LIMIT 1`).get(...[me, id, ...(versie ? [versie] : [])]) as { id: number; op: number; aantal: number; inhoud: Buffer } | undefined;
+const mijnVersie = (me: number, id: string, versie?: number) => db.prepare(`SELECT id, op, aantal, inhoud FROM spotify_versies WHERE user_id = ? AND lijst_id = ? ${versie ? "AND id = ?" : ""} ORDER BY op DESC, id DESC LIMIT 1`).get(...[me, id, ...(versie ? [versie] : [])]) as { id: number; op: number; aantal: number; inhoud: string | Buffer } | undefined;
 const biebLijst = (me: number, soort: string, weg: boolean) => (db.prepare(`SELECT uri, naam, maker, album, duur, toegevoegd FROM spotify_bieb WHERE user_id = ? AND soort = ? AND weg IS ${weg ? "NOT " : ""}NULL ORDER BY volgorde`).all(me, soort) as Json[]).map((x): Nummer => ({ u: x.uri, n: x.naam, a: x.maker, al: x.album, d: x.duur, t: x.toegevoegd }));
 const terugAdres = (req: Parameters<typeof publicHost>[0]) => { const { host, port } = publicHost(req); return `https://${host}${port === 443 ? "" : `:${port}`}/api/spotify/terug`; };
 
@@ -149,7 +150,7 @@ const bladVan = (l: Nummer[], v: { q?: string; vanaf?: number; aantal?: number }
 /** Je hele backup als tekst; ook voor "Al je gegevens downloaden" (src/export.ts), dat uit een kopie van de database leest. */
 export function alsBestand(me: number, bron: Pick<typeof db, "prepare"> = db): string {
   const nieuwste = bron.prepare("SELECT inhoud FROM spotify_versies WHERE user_id = ? AND lijst_id = ? ORDER BY op DESC, id DESC LIMIT 1").pluck();
-  const lijsten = (bron.prepare("SELECT id, naam, eigenaar, eigen, tekst, weg FROM spotify_lijsten WHERE user_id = ? ORDER BY volgorde").all(me) as Json[]).map((l) => { const v = nieuwste.get(me, l.id) as Buffer | undefined; return { ...l, nummers: v ? uitgepakt(v) : null }; });
+  const lijsten = (bron.prepare("SELECT id, naam, eigenaar, eigen, tekst, weg FROM spotify_lijsten WHERE user_id = ? ORDER BY volgorde").all(me) as Json[]).map((l) => { const v = nieuwste.get(me, l.id) as string | Buffer | undefined; return { ...l, nummers: v ? uitgepakt(v) : null }; });
   return JSON.stringify({ soort: "spotify-backup", gemaakt: new Date().toISOString(), lijsten, bibliotheek: bron.prepare("SELECT soort, uri, naam, maker, album, toegevoegd, weg FROM spotify_bieb WHERE user_id = ? ORDER BY soort, volgorde").all(me), geluisterd: bron.prepare("SELECT op, uri, naam, maker FROM spotify_geluisterd WHERE user_id = ? ORDER BY op DESC").all(me) });
 }
 

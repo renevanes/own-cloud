@@ -7,6 +7,7 @@ import { gunzipSync, gzipSync } from "node:zlib";
 import type { FastifyInstance } from "fastify";
 import { regels as logregels } from "../centraallog/routes.js";
 import { requireOwner, uid } from "../auth.js";
+import { alsBytes, alsTekst } from "../bytes.js";
 import { db } from "../db.js";
 import { HEET, lees } from "../rollen/logboek.js";
 import { vertaalBericht } from "../taal/berichten.js";
@@ -32,7 +33,7 @@ function verzamel(van: number, nu: number): string[] {
 /** Vanaf drie dagen voor het ontdekken tot nu. */
 export function zetVast(voorval: string, ontdekt: number, door: number | undefined, nu = Date.now()): Vast {
   const van = Math.min(ontdekt, nu) - DAGEN * DAG, l = verzamel(van, nu), inhoud = Buffer.from(l.join("\n"), "utf8"), v: Vast = { id: crypto.randomUUID(), voorval, at: nu, van, naam: door === undefined ? "" : getUser(door)?.name ?? "", aantal: l.length, som: som(inhoud) };
-  db.prepare("INSERT INTO compliance_vastgezet (id, voorval, at, van, naam, aantal, inhoud, som) VALUES (?,?,?,?,?,?,?,?)").run(v.id, voorval, nu, van, v.naam, v.aantal, gzipSync(inhoud), v.som);
+  db.prepare("INSERT INTO compliance_vastgezet (id, voorval, at, van, naam, aantal, inhoud, som) VALUES (?,?,?,?,?,?,?,?)").run(v.id, voorval, nu, van, v.naam, v.aantal, alsTekst(gzipSync(inhoud)), v.som);
   schrijfOp(door === undefined ? "cloud" : "jij", "Bewijs vastgezet bij een voorval", `${l.length}`, door, nu); return v;
 }
 /** Meteen als een voorval wordt opgeschreven, tenzij de eigenaar bewijs zelf bijhoudt. Lukt het niet, dan staat het voorval er wel. */
@@ -43,8 +44,8 @@ export function bijNieuw(voorval: string, ontdekt: unknown, nu = Date.now()) {
 /** Zo lang een certificaat geldt, net als de rest van het bewijs. */
 export const ruimVastOp = (nu: number) => void db.prepare("DELETE FROM compliance_vastgezet WHERE at < ?").run(houdTot(nu));
 export function inhoudVan(id: string): { v: Vast; tekst: string; klopt: boolean } | null {
-  const r = db.prepare("SELECT * FROM compliance_vastgezet WHERE id = ?").get(id) as (Vast & { inhoud: Buffer }) | undefined; if (!r) return null;
-  let b = Buffer.alloc(0); try { b = gunzipSync(r.inhoud); } catch { /* dan klopt het niet */ }
+  const r = db.prepare("SELECT * FROM compliance_vastgezet WHERE id = ?").get(id) as (Vast & { inhoud: string | Buffer }) | undefined; if (!r) return null;
+  let b = Buffer.alloc(0); try { b = gunzipSync(alsBytes(r.inhoud)); } catch { /* dan klopt het niet */ }
   const { inhoud: _i, ...v } = r; return { v, tekst: b.toString("utf8"), klopt: som(b) === r.som };
 }
 
