@@ -1,1 +1,0 @@
-De tijdelijke servers van een oefening krijgen nu ook bij UpCloud altijd de firewall van de aanbieder. Vlak na het maken lukte dat daar soms nog niet
