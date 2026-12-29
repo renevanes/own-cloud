@@ -107,12 +107,12 @@ export function eigenServerRoutes(app: FastifyInstance, kern: () => ClusterServi
       try { vulAdres(svc, x.n.id, ip); } catch (e) { return nee(t((e as Error).message)); }
     }
     const store = opVolgorde(svc.stores, svc.opslagStil)[0];
-    const im: Partial<Awaited<ReturnType<typeof imageSource>>> = store ? await imageSource(svc, store) : {};
+    const im: Partial<Awaited<ReturnType<typeof imageSource>>> = store ? await imageSource(svc, store, x.n.id) : {};
     const vast = svc.cfg.image as { url?: string; ref?: string; caddyUrl?: string; caddyRef?: string }, kind = soortVan(x.l.rol);
     const appImage = im.appImage ?? vast.ref ?? "eigen-cloud:latest", caddyImage = im.caddyImage ?? vast.caddyRef ?? "eigen-caddy:latest";
     zet(svc, { ...x.l, gestart: Date.now(), dicht: false });
     return installScript({ nodeId: x.n.id, rol: x.l.rol, code: String(req.headers["x-code"]), basis: b, eis: eisen(gebruikt(), svc.cfg.clusterPort).find((e) => e.rol === x.l.rol)!, clusterPort: svc.cfg.clusterPort,
-      compose: composeVan(svc.cfg, kind, appImage, caddyImage), prefix: updatePrefix(vast.ref), app: appImage, caddy: caddyImage, appUrl: im.imageUrl ?? vast.url, caddyUrl: im.caddyUrl ?? vast.caddyUrl, register: im.register ?? { app: vast.ref, caddy: vast.caddyRef }, t });
+      compose: composeVan(svc.cfg, kind, appImage, caddyImage), prefix: updatePrefix(vast.ref), app: appImage, caddy: caddyImage, appUrl: im.imageUrl ?? vast.url, caddyUrl: im.caddyUrl ?? vast.caddyUrl, register: im.register ?? { app: vast.ref, caddy: vast.caddyRef }, kopie: im.kopie, t });
   });
 
   app.get("/api/aansluiten/instelling", async (req, reply) => {

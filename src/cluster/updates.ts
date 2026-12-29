@@ -761,10 +761,11 @@ async function stap(svc: ClusterService, p: S, s: S, job?: { id: string }): Prom
     }
     if (info?.updater) {
       const reqId = `${p.version}-${n.id}-${Date.now().toString(36)}`;
-      // Eén dataserver bewaart de nieuwe images ook in je eigen opslag, zodat je niet van de registry afhangt. Een ARM-machine niet: hij heeft
+      // Bij een eigen bouw bewaart één dataserver de nieuwe images ook in je eigen opslag, zodat je niet van de registry afhangt; onze eigen uitgaven
+      // bewaart programmaronde.ts in elke opslagplaats, in losse delen. Een ARM-machine doet dit niet: hij heeft
       // alleen het image voor zijn eigen soort processor, en daar start een server bij een aanbieder niet mee.
       const store = opVolgorde(svc.stores, svc.opslagStil)[0];
-      const save = n.kind === "data" && info.soort !== "arm64" && !s.saved && store?.presignPut && store.config.type !== "fs" && !store.config.eigen;
+      const save = !vanOns(p.image) && n.kind === "data" && info.soort !== "arm64" && !s.saved && store?.presignPut && store.config.type !== "fs" && !store.config.eigen;
       if (save) setSetting(svc, "image_tar", "");
       await rpc(svc.keys.cluster, n.cluster_url!, {
         type: "applyUpdate", id: reqId, app: p.image, caddy: p.caddyImage ?? null, version: p.version,

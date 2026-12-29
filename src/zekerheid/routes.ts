@@ -6,6 +6,7 @@ import { ritme } from "../cluster/backupdoelen.js";
 import { eigenPlek } from "../cluster/eigeneisen.js";
 import { zelfLijst } from "../cluster/aanbiedereigen.js";
 import { place } from "../cluster/places.js";
+import { programmaStaat } from "../cluster/programmaronde.js";
 import { clusterService } from "../cluster/routes.js";
 import type { ClusterService } from "../cluster/service.js";
 import { HOOFD } from "../cluster/updates.js";
@@ -51,6 +52,8 @@ export function zekerheidRoutes(app: FastifyInstance) {
       getest: test.lastSuccessfulRestoreAt, terugDagen: beleid.retentionDays, vanzelf: beleid.autoHeal,
       /** Doet een andere server het werk dan je als hoofdcloud koos? */
       wissel: vast && leider && vast !== leider && stad(vast) && stad(leider) ? { nu: stad(leider), anders: stad(vast) } : null,
+      /** Staat het programma zelf ook in je eigen opslag? Dan kan een nieuwe server beginnen zonder GitHub. */
+      programma: programmaStaat(svc),
       adres: svc.cfg.domain ?? null, adresBij: new Set(svc.cfg.dns.map((d) => d.type)).size,
       eigenaar: uid(req) === OWNER_ID,
     };

@@ -39,6 +39,7 @@ export class NietEcht extends Error { constructor(tekst: string, /** De versie w
 
 const VORM = /^eigen-cloud-servers 1\nversie (\d+(?:\.\d+)+)\ncommit ([0-9a-f]{40})\nserver (sha256:[0-9a-f]{64})\nwebserver (sha256:[0-9a-f]{64})\ngemaakt (\d{4}-\d\d-\d\dT\d\d:\d\d:\d\dZ)\n$/;
 const KOP = "nl.eigencloud.echt";
+export type Kenmerk = Record<string, string>;
 /** Zo heet het kenmerk van een versie in de registry, naast de versie zelf. */
 export const echtTag = (versie: string) => `echt-${versie}`;
 /** Waar het pasje van GitHub voor gemaakt is: precies deze tekst en niets anders. */
@@ -51,13 +52,21 @@ export const ondertekendMet = (tekst: string, handtekening: string, sleutels = S
   return sleutels.find((s) => crypto.verify("sha256", Buffer.from(tekst), crypto.createPublicKey({ key: { kty: "RSA", ...s }, format: "jwk" }), teken));
 };
 
-/** Klopt het kenmerk (de annotaties uit de registry)? Gooit NietEcht als geen van de twee bewijzen klopt. */
-export async function keurKenmerk(a: Record<string, string> | undefined, u: Uitgever): Promise<Echt> {
+function leesKenmerk(a: Kenmerk | undefined) {
   const tekst = a?.[KOP] ?? "", m = VORM.exec(tekst);
   if (!m) throw new NietEcht("Het echtheidskenmerk van deze versie is niet te lezen");
-  const wat = { versie: m[1], commit: m[2], server: m[3], webserver: m[4], gemaakt: Date.parse(m[5]) };
-  const sleutel = ondertekendMet(tekst, a![`${KOP}.handtekening`] ?? "", u.sleutels);
-  if (sleutel) return { ...wat, door: "sleutel", sleutel: vingerafdruk(sleutel) };
+  return { tekst, wat: { versie: m[1], commit: m[2], server: m[3], webserver: m[4], gemaakt: Date.parse(m[5]) } };
+}
+/** Alleen met onze eigen handtekening, dus zonder iemand iets te vragen: zo is een versie ook na te kijken als GitHub er niet is. */
+export function keurZonderNet(a: Kenmerk | undefined, u: Uitgever): Echt {
+  const { tekst, wat } = leesKenmerk(a), sleutel = ondertekendMet(tekst, a![`${KOP}.handtekening`] ?? "", u.sleutels);
+  if (!sleutel) throw new NietEcht("Onze handtekening staat niet onder deze versie", wat.versie);
+  return { ...wat, door: "sleutel", sleutel: vingerafdruk(sleutel) };
+}
+/** Klopt het kenmerk (de annotaties uit de registry)? Gooit NietEcht als geen van de twee bewijzen klopt. */
+export async function keurKenmerk(a: Kenmerk | undefined, u: Uitgever): Promise<Echt> {
+  const { tekst, wat } = leesKenmerk(a);
+  try { return keurZonderNet(a, u); } catch (e) { if (!(e instanceof NietEcht)) throw e; }
   const nee = await keurUitgavePas(a![`${KOP}.github`], { mag: u.github, bestand: u.github.bestand, doel: doelVan(tekst), gemaakt: wat.gemaakt });
   if (nee) throw new NietEcht("Het echtheidskenmerk van deze versie klopt niet");
   return { ...wat, door: "github" };
@@ -75,7 +84,8 @@ const kop = (h: Koppen, naam: string) => String(Object.entries(h).find(([k]) => 
 const basis = (registry: string) => process.env.EIGEN_REGISTRY || `https://${registry}`;
 
 interface Pas { v?: string }
-async function haal(url: string, accept: string, token: Pas): Promise<{ status: number; headers: Koppen; body: string }> {
+/** Eén vraag aan de registry; de inhoud is nog niet gelezen. */
+async function vraag(url: string, accept: string, token: Pas) {
   for (let i = 0; i < 2; i++) {
     let r = await request(url, { headers: { accept, ...(token.v ? { authorization: `Bearer ${token.v}` } : {}) }, headersTimeout: 15_000, bodyTimeout: 15_000 });
     // Blobs staan vaak elders (omleiding); daar geen token meesturen.
@@ -83,21 +93,34 @@ async function haal(url: string, accept: string, token: Pas): Promise<{ status: 
       await r.body.dump();
       r = await request(new URL(kop(r.headers, "location"), url).toString(), { headers: { accept }, headersTimeout: 15_000, bodyTimeout: 15_000 });
     }
-    const body = await r.body.text();
-    if (r.statusCode === 401 && !token.v) {
+    if (r.statusCode === 401) {
+      await r.body.dump(); // zonder toegang staat er niets bruikbaars in
+      if (token.v) return r;
       // Anoniem token halen volgens WWW-Authenticate (werkt voor openbare pakketten op ghcr.io, Docker Hub, …).
       const h = kop(r.headers, "www-authenticate");
       const realm = /realm="([^"]+)"/.exec(h)?.[1], service = /service="([^"]+)"/.exec(h)?.[1], scope = /scope="([^"]+)"/.exec(h)?.[1];
-      if (!realm) return { status: 401, headers: r.headers, body };
+      if (!realm) return r;
       const t = await request(`${realm}?${new URLSearchParams({ ...(service ? { service } : {}), ...(scope ? { scope } : {}) })}`, { headersTimeout: 15_000 });
       const tj = (await t.body.json().catch(() => ({}))) as { token?: string; access_token?: string };
       token.v = tj.token ?? tj.access_token;
-      if (!token.v) return { status: 401, headers: r.headers, body };
+      if (!token.v) return r;
       continue;
     }
-    return { status: r.statusCode, headers: r.headers, body };
+    return r;
   }
   throw new Error("registry weigert toegang");
+}
+async function haal(url: string, accept: string, token: Pas): Promise<{ status: number; headers: Koppen; body: string }> {
+  const r = await vraag(url, accept, token);
+  return { status: r.statusCode, headers: r.headers, body: r.statusCode === 401 ? "" : await r.body.text() };
+}
+/** Eén stuk van een image, op zijn vingerafdruk: een manifest (JSON) of een laag. De ontvanger kijkt zelf na of het klopt (programma.ts). */
+export async function haalStuk(image: string, soort: "manifests" | "blobs", digest: string) {
+  const p = parseRef(image);
+  if (!p) throw new Error(`onbekende image-verwijzing ${image}`);
+  const r = await vraag(`${basis(p.registry)}/v2/${p.repo}/${soort}/${digest}`, soort === "manifests" ? ACCEPT : "*/*", {});
+  if (r.statusCode !== 200) { if (r.statusCode !== 401) await r.body.dump(); throw new Error(`${p.registry} antwoordt ${r.statusCode} voor een deel van ${p.repo}`); }
+  return r.body;
 }
 
 export interface Gevonden { pinned: string; version: string | null; terug?: string | null; dringend?: string | null; /** Alleen na controle: null bij een eigen bouw. */ echt?: Echt | null }
@@ -133,7 +156,7 @@ export async function zoekImage(ref: string): Promise<Gevonden> {
 // ───────── Is hij echt? ─────────
 
 /** Alleen onze eigen twee pakketten: een andere naam in dezelfde map is niet van ons ondertekend. */
-const waar = (ref: string) => {
+export const waar = (ref: string) => {
   const p = parseRef(ref), u = p && UITGEVERS.find((x) => ref.startsWith(x.voor));
   const soort = u && p ? (["server", "webserver"] as const).find((s) => `${p.registry}/${p.repo}` === u.voor + u[s]) : undefined;
   return u && p && soort ? { u, p, soort } : null;
@@ -144,15 +167,17 @@ export const vanOns = (ref: string | null | undefined) => !!ref && !!waar(ref);
 /** Wat al goed bevonden is; een versie verandert nooit meer. Een server kijkt elke paar minuten. */
 const gezien = new Map<string, Echt>();
 export const vergeetEcht = () => gezien.clear();
-async function haalEcht(u: Uitgever, versie: string): Promise<Echt> {
-  const al = gezien.get(u.voor + versie);
-  if (al) return al;
+/** De annotaties van een versie uit de registry, nog niet nagekeken. */
+export async function haalKenmerk(u: Uitgever, versie: string): Promise<Kenmerk | undefined> {
   const p = parseRef(u.voor + u.server)!, r = await haal(`${basis(p.registry)}/v2/${p.repo}/manifests/${echtTag(versie)}`, ACCEPT, {});
   if (r.status === 404) throw new NietEcht("Deze versie heeft geen echtheidskenmerk", versie);
   if (r.status !== 200) throw new Error(`${p.registry} antwoordt ${r.status} voor het echtheidskenmerk van versie ${versie}`);
-  let a: Record<string, string> | undefined;
-  try { a = (JSON.parse(r.body) as { annotations?: Record<string, string> }).annotations; } catch { /* hieronder: niet te lezen */ }
-  const echt = await keurKenmerk(a, u).catch((e) => { if (e instanceof NietEcht) e.versie = versie; throw e; });
+  try { return (JSON.parse(r.body) as { annotations?: Kenmerk }).annotations; } catch { return undefined; /* niet te lezen: dat zegt wie het nakijkt */ }
+}
+async function haalEcht(u: Uitgever, versie: string): Promise<Echt> {
+  const al = gezien.get(u.voor + versie);
+  if (al) return al;
+  const echt = await keurKenmerk(await haalKenmerk(u, versie), u).catch((e) => { if (e instanceof NietEcht) e.versie = versie; throw e; });
   if (echt.versie !== versie) throw new NietEcht("Het echtheidskenmerk hoort bij een andere versie", versie);
   gezien.set(u.voor + versie, echt);
   if (gezien.size > 50) gezien.delete(gezien.keys().next().value!);

@@ -16,7 +16,7 @@ const NAAM: Record<Taak, string> = {
   import: "Gegevens importeren", mailkopie: "Andere mail kopiëren", gmail: "Gmail ophalen", bedrijfover: "Een bedrijf overzetten", bijhouden: "Agenda en contacten bijhouden",
   gdrive: "Google Drive, OneDrive en andere opslag bijhouden", fototekst: "Tekst zoeken in foto's", scans: "Scans lezen", documenten: "Documenten doorzoekbaar maken", gezichten: "Gezichten herkennen",
   fotoinhoud: "Foto's bekijken", kleinefotos: "Kleine foto's maken", fototijd: "Tijd van foto's nakijken", notities: "Notities doorzoekbaar maken", uitschrijven: "Opnames uitschrijven", virusscan: "Nakijken op virussen", inpakken: "Opslag opruimen",
-  backup: "Volledige back-up", backuptest: "Back-uptest",
+  backup: "Volledige back-up", backuptest: "Back-uptest", programma: "Het programma bewaren",
 };
 /** Zo lang moet iets wachten voordat het een regel waard is. Om de beurt gaan is gewoon; een half uur in de rij niet. */
 export const WACHT_MS = { vol: 0, tweede: 10 * MIN, beurt: 30 * MIN };

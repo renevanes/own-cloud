@@ -30,7 +30,7 @@ export function createThuiskopie({ api, esc, section, houdBij }) {
       <h3>Is dat veilig?</h3>
       <ul><li>De kopie is versleuteld. Wie je NAS steelt, kan er niets mee zonder je herstelsleutel.</li><li>Je NAS haalt, je cloud brengt niets. Je hoeft thuis niets open te zetten.</li><li>Bewaar je herstelsleutel ergens anders dan bij je NAS, bijvoorbeeld op papier bij familie.</li></ul>
       <h3>Terughalen</h3>
-      <p>In de map op je NAS staat LEESMIJ.txt, met één opdracht om je cloud thuis te openen. Dat werkt ook als er geen enkele cloud meer is. Probeer het één keer per jaar.</p>
+      <p>In de map op je NAS staat LEESMIJ.txt, met twee opdrachten om je cloud thuis te openen. Het programma zit in de kopie, dus dat werkt ook als er geen enkele cloud meer is. Probeer het één keer per jaar.</p>
       ${s.aan ? `<h3>Stoppen</h3><p>Je NAS kan er dan niet meer bij. Wat er al op staat, blijft staan.</p><p><button type="button" class="ghost danger" data-stop>Stoppen met de kopie thuis</button></p>` : ""}`}`;
     foldSections(root, fold);
     const form = root.querySelector("form"); if (!form) return;

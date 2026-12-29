@@ -6,7 +6,8 @@
  * Alles is alleen te lezen en staat er zoals in de opslag: versleuteld met een sleutel uit de herstelsleutel. Het wachtwoord op de
  * NAS geeft dus alleen onleesbare bestanden. Terughalen: terughalen.ts.
  *
- * Wat erin staat: LEESMIJ.txt, manifest.enc, db/ (de laatste volledige back-ups en de wijzigingen daarna) en blobs/ (alle bestanden).
+ * Wat erin staat: LEESMIJ.txt, manifest.enc, db/ (de laatste volledige back-ups en de wijzigingen daarna), blobs/ (alle bestanden) en programma/
+ * (het programma zelf met de code, cluster/programma.ts), zodat terughalen ook lukt als GitHub er niet meer is.
  */
 import crypto from "node:crypto";
 import fs from "node:fs";
@@ -18,6 +19,7 @@ import { passwordHashOf, requireOwner, uid, verifyPassword } from "../auth.js";
 import { listChain } from "../cluster/backup.js";
 import { EncryptStream } from "../cluster/crypto.js";
 import { ingepakt } from "../cluster/klein.js";
+import { leesKopie, PROGRAMMA, sleutelsVan, wisselt } from "../cluster/programma.js";
 import { clusterService } from "../cluster/routes.js";
 import type { ClusterService } from "../cluster/service.js";
 import { kennis } from "../cluster/verdelen.js";
@@ -120,7 +122,10 @@ async function haalLijst(svc: ClusterService): Promise<Boom> {
       if (!houd.length) continue;
       const vanaf = Math.min(...houd.map((x) => x.seq)), db_ = new Set([...houd.map((x) => x.key), ...segments.filter((x) => x.end > vanaf).map((x) => x.key)]);
       const alles = [...(await s.list("db/")).filter((o) => db_.has(o.key)), ...await s.list("blobs/"), ...(await s.list("manifest.enc")).filter((o) => o.key === "manifest.enc")];
-      return maakBoom([{ key: "LEESMIJ.txt", size: Buffer.byteLength(LEESMIJ), at: Date.UTC(2026, 11, 25) }, ...alles]);
+      // Lukt dit niet, dan zonder het programma: je gegevens gaan voor.
+      const p = await leesKopie(s).catch(() => null), hoort = p && sleutelsVan(p);
+      if (hoort) alles.push(...(await s.list(PROGRAMMA)).filter((o) => hoort.has(o.key)));
+      return maakBoom([{ key: "LEESMIJ.txt", size: Buffer.byteLength(LEESMIJ), at: Date.UTC(2026, 11, 29) }, ...alles]);
     } catch (e) { fout = e; }
   }
   if (fout) console.error("kopie thuis:", (fout as Error).message);
@@ -155,7 +160,9 @@ async function haal(svc: ClusterService, sleutel: string): Promise<Readable | nu
 
 const xml = (s: string) => s.replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&apos;" })[c]!);
 const adres = (pad: string, map: boolean) => ROOT + pad.split("/").filter(Boolean).map(encodeURIComponent).join("/") + (map && pad ? "/" : "");
-const etag = (i: Item) => `"${crypto.createHash("sha256").update(`${i.sleutel}|${i.size}|${i.sleutel === "manifest.enc" ? i.at : ""}`).digest("hex").slice(0, 32)}"`;
+/** Verandert van inhoud onder dezelfde naam. */
+const vers = (sleutel: string) => sleutel === "manifest.enc" || wisselt(sleutel);
+const etag = (i: Item) => `"${crypto.createHash("sha256").update(`${i.sleutel}|${i.size}|${vers(i.sleutel!) ? i.at : ""}`).digest("hex").slice(0, 32)}"`;
 const regel = (pad: string, i: Item) => `<D:response><D:href>${xml(adres(pad, !i.sleutel))}</D:href><D:propstat><D:prop><D:displayname>${xml(i.naam)}</D:displayname><D:getlastmodified>${new Date(i.at).toUTCString()}</D:getlastmodified>${i.sleutel ? `<D:resourcetype/><D:getcontentlength>${i.size}</D:getcontentlength><D:getetag>${xml(etag(i))}</D:getetag><D:getcontenttype>application/octet-stream</D:getcontenttype>` : "<D:resourcetype><D:collection/></D:resourcetype>"}</D:prop><D:status>HTTP/1.1 200 OK</D:status></D:propstat></D:response>`;
 
 export async function thuisDavRoutes(app: FastifyInstance) {
@@ -210,8 +217,8 @@ export async function thuisDavRoutes(app: FastifyInstance) {
     if (item.sleutel === "LEESMIJ.txt") return reply.type("text/plain; charset=utf-8").send(LEESMIJ);
     const bron = await haal(svc, item.sleutel);
     if (!bron) return reply.code(503).header("Retry-After", "3600").send("Dit bestand is nu niet op te halen");
-    // Het manifest verandert steeds: dat gaat in één keer, met zijn echte grootte.
-    if (item.sleutel === "manifest.enc") { const l: Buffer[] = []; for await (const c of bron) l.push(c as Buffer); return reply.send(Buffer.concat(l)); }
+    // Het manifest verandert steeds, en de lijst van het programma bij een nieuwe versie: dat gaat in één keer, met zijn echte grootte.
+    if (vers(item.sleutel)) { const l: Buffer[] = []; for await (const c of bron) l.push(c as Buffer); return reply.send(Buffer.concat(l)); }
     const { size, sleutel } = item;
     let n = 0;
     const telt = new Transform({

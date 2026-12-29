@@ -7,6 +7,8 @@ import { config } from "./config.js";
 import { getSetting, setSetting } from "./db.js";
 import { bronnen, stand } from "./mail/kopie.js";
 import { bewakingControles } from "./bewaking.js";
+import { programmaCheck } from "./cluster/programmaronde.js";
+import { clusterService } from "./cluster/routes.js";
 import { thuisCheck } from "./zekerheid/thuiskopie.js";
 import { bereikCheck } from "./meldingen/bereik.js";
 import { mailSettings, ownAddress } from "./mail/instellingen.js";
@@ -342,6 +344,7 @@ export async function runChecks(cluster: ClusterInfo | null): Promise<Check[]> {
       detail: `Op geen enkele server en in geen enkele back-up: ${r.kwijt.wat}. Je cloud blijft zoeken. Gooi geen oude schijf of oude server weg voordat dit is opgelost.` });
   }
   const thuis = thuisCheck(); if (thuis) checks.push(thuis);
+  const svc = clusterService(), programma = svc?.db ? programmaCheck(svc) : null; if (programma) checks.push(programma);
   const drillToen = Math.round(drillAge! * 24) < 24 ? "vandaag" : `${Math.round(drillAge!)} dagen geleden`;
   const drillOk = !!cluster.lastDrill?.ok && drillAge! < cluster.drillEveryDays * 2;
   checks.push({ id: "backup.drill", group: "Back-up", title: "Herstel getest (brandoefening)", status: cluster.lastDrill && !cluster.lastDrill.ok && !cluster.lastDrill.leeg ? "fail" : drillOk ? "ok" : "warn",
