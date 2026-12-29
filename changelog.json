@@ -1,5 +1,16 @@
 [
   {
+    "version": "1.342",
+    "date": "2026-12-29",
+    "changes": [
+      "Rechtsboven staan nu op elk scherm en in elke stijl dezelfde vier knoppen op dezelfde plek: zoeken, assistent, meldingen en instellingen. Het tandwiel opent altijd de instellingen van je hele cloud",
+      "De instellingen van een app vind je achter zijn naam linksboven: tik op Mail en je ziet Instellingen van Mail, Verversen en Uitleg over Mail. Dat werkt bij elke app hetzelfde, op je telefoon en op je computer",
+      "De assistent zweeft niet meer over je scherm, want hij staat nu vast rechtsboven. Wil je het zwevende knopje terug, zet het dan aan bij Instellingen, Assistent",
+      "Op de computer staan links alleen nog je apps. Uitloggen staat onderaan bij Instellingen",
+      "In Beheer schuift een scherm dat traag laadt niet meer over het scherm dat je daarna opende"
+    ]
+  },
+  {
     "version": "1.341",
     "date": "2026-12-29",
     "changes": [
