@@ -318,7 +318,7 @@ export async function wissel(actie: Actie, o: Opties): Promise<Uitkomst | null> 
       return { domein, draait: ok };
     }
     if (actie === "opslagsoorten") return { domein, draait: await kijkOpslagsoorten(c.stores, o.log) };
-    if (actie === "back-ups-uitdunnen") return { domein, draait: await dunBackupsUit({ stores: c.stores, eigenaar: sleutel, dagen: manifest.backupDagen ?? 0, log: o.log }) };
+    if (actie === "back-ups-uitdunnen") return { domein, draait: await dunBackupsUit({ stores: c.stores, eigenaar: sleutel, opruimen: manifest.opruimen, log: o.log }) };
     if (actie === "overname-proef") {
       const data = actief.filter((n) => n.kind === "data" && n.ipv4 && n.status === "ready"), thuis = data.find((n) => n.provider === "scaleway"), ander = data.find((n) => n !== thuis);
       const [server] = await bijScaleway();

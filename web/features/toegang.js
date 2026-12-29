@@ -145,6 +145,9 @@ export function createToegang({ api, esc, me, section }) {
       case "termijn-op": return r.wie ? `${a} ruimde op wat over zijn bewaartermijn heen was: ${r.detail}` : `Je cloud ruimde op wat over zijn bewaartermijn heen was: ${r.detail}`;
       case "vast-bij": return `${a} zette iets vast tot en met ${r.detail}`;
       case "vast-weg": return `${a} liet iets los dat vastlag tot en met ${r.detail}`;
+      case "backup-schema": return `${a} wijzigde hoe lang back-ups blijven`;
+      case "backup-bij": return `${a} vroeg om de losse back-up ${r.detail}`;
+      case "backup-weg": return `${a} haalde de losse back-up ${r.detail} weg`;
       case "veilig-nieuw": return `${a} logde in op een nieuw apparaat of een nieuwe plek`;
       case "veilig-mislukt": return `Inloggen als ${a} mislukte`;
       case "veilig-geblokkeerd": return `Een bezoeker is geblokkeerd na pogingen bij ${a}`;

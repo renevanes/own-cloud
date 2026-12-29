@@ -171,8 +171,8 @@ export const MENU = {
   ] },
   onderhoud: { naam: "Onderhoud en back-ups", onder: "mijncloud", als: ["eigenaar"], regels: [
     { sec: "loopt", naam: "Bewaking en onderhoud", sub: "Drukte, updates en wat er nu loopt", icoon: "gezond" },
+    { sec: "backups", naam: "Back-ups", sub: "Hoe lang ze blijven, losse en waar ze staan", icoon: "archief", als: ["cluster"] },
     { sec: "backuptests", naam: "Back-uptests", sub: "Wanneer getest, en of terughalen lukte", icoon: "goed", als: ["cluster"] },
-    { naar: "nodes", plek: "#runDrill", naam: "Back-up maken of testen", icoon: "herhaal", als: ["cluster"] },
     { sec: "thuiskopie", naam: "Kopie thuis", sub: "Je NAS haalt zelf alles op", icoon: "huis" },
     { naar: "nodes", plek: "#software", naam: "Je cloud bijwerken", sub: "Vanzelf, of wanneer jij het wilt", icoon: "download", als: ["cluster"] },
     { doe: "beheer", naam: "Beheer: servers en back-ups", sub: "Starten, laten slapen en wakker maken", icoon: "server", als: ["app"] },

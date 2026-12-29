@@ -19,7 +19,7 @@ const NL: [string, string][] = [
   ["wachtwoord wijzigen", "account|beveiliging"], ["donkere modus", "weergave|thema"], ["taal engels", "weergave"], ["lettergrootte", "weergave"],
   ["handtekening", "mailgemak"], ["vakantie melding", "mailgemak"], ["afwezig", "mailgemak"], ["iemand toevoegen", "gebruikers"],
   ["gezinslid toevoegen", "gebruikers|groepen"], ["map delen", "bestanden|delen"], ["agenda delen", "agenda|delen"],
-  ["foto's automatisch opslaan", "telefoon"], ["foto back-up", "telefoon"], ["back-up maken", "nodes|onderhoud"],
+  ["foto's automatisch opslaan", "telefoon"], ["foto back-up", "telefoon"], ["back-up maken", "backups|nodes"],
   ["back-up terugzetten", "tijdmachine|nodes"], ["verwijderde mail terughalen", "tijdmachine|mail"],
   ["prullenbak", "bestanden|fotos|mail|tijdmachine"], ["updates", "voortgang|nodes|onderhoud|telefoon"], ["versie", "telefoon|nodes"],
   ["hoeveel ruimte heb ik nog", "opslaggebruik"], ["opslag vol", "opslaggebruik"], ["wat kost mijn cloud", "kosten"],
@@ -43,7 +43,7 @@ const NL: [string, string][] = [
 ];
 const EN: [string, string][] = [
   ["change password", "account|beveiliging"], ["dark mode", "weergave|thema"], ["change theme", "thema"], ["skin", "stijlen|thema"], ["background colour", "thema"], ["font size", "weergave"], ["signature", "mailgemak"],
-  ["out of office", "mailgemak"], ["add user", "gebruikers"], ["make a backup", "nodes|onderhoud"], ["restore backup", "tijdmachine"],
+  ["out of office", "mailgemak"], ["add user", "gebruikers"], ["make a backup", "backups|nodes"], ["restore backup", "tijdmachine"],
   ["add server", "plekken|nodes|clouds"], ["connect domain", "adressen"], ["do not disturb", "meldingen"], ["lock the app", "telefoon"],
   ["2fa", "beveiliging"], ["lost phone", "toestellen"], ["app password", "beveiliging|gmail"], ["storage full", "opslaggebruik"],
   ["encryption", "versleuteling"], ["recovery key", "onderhoud"], ["work offline", "offline"], ["report a problem", "probleem"],

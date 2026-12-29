@@ -139,6 +139,7 @@ import { zoekRoutes } from "./zoeken.js";
 import { assistentRoutes } from "./assistent/index.js";
 import { bewerkenRoutes } from "./bestanden/bewerken.js";
 import { plaatjesRoutes } from "./bestanden/plaatjes.js";
+import { backupsRoutes } from "./backups/routes.js";
 import { verbandRoutes } from "./verband.js"; import { zekerheidRoutes } from "./zekerheid/routes.js"; import { complianceRoutes } from "./compliance/index.js"; import { privacyPagina } from "./compliance/pagina.js"; import { veiligwerkenRoutes } from "./compliance/samen.js"; import { versleutelingRoutes } from "./zekerheid/versleuteling.js"; import { backuptestRoutes } from "./zekerheid/backuptests.js"; import { centraallogRoutes } from "./centraallog/routes.js";
 import { thuisDavRoutes, thuiskopieRoutes } from "./zekerheid/thuiskopie.js";
 import { bestandenDavRoutes } from "./bestanden/dav.js"; import { computerDavRoutes } from "./computers/routes.js"; import { computerRoutes } from "./computers/scherm.js";
@@ -326,6 +327,7 @@ export async function buildApp() {
   await app.register(async (s) => eigenaarRoutes(s));
   await app.register(async (s) => domeinRoutes(s)); await app.register(mailprogrammas);
   await app.register(async (s) => beleidRoutes(s));
+  await app.register(async (s) => backupsRoutes(s));
   await app.register(async (s) => bewakingRoutes(s)); await app.register(async (s) => achtergrondRoutes(s)); await app.register(async (s) => zekerheidRoutes(s)); await app.register(async (s) => verbandRoutes(s)); await app.register(async (s) => complianceRoutes(s)); await app.register(privacyPagina); await app.register(async (s) => veiligwerkenRoutes(s)); await app.register(async (s) => versleutelingRoutes(s)); await app.register(async (s) => backuptestRoutes(s)); await app.register(async (s) => centraallogRoutes(s)); await app.register(async (s) => thuiskopieRoutes(s));
   await app.register(async (s) => accountSecurityRoutes(s));
   await app.register(async (s) => passkeyRoutes(s));

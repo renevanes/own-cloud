@@ -8,7 +8,8 @@ import { defaultCalendar } from "../users.js";
 import { childByName, createFolder, freeName, pathOf } from "../bestanden/store.js";
 import { config } from "../config.js";
 import { db } from "../db.js";
-import { listSnapshots, restoreFromAny } from "./backup.js";
+import { betereInArchief } from "../backups/archief.js";
+import { listAlle, restoreFromAny } from "./backup.js";
 import type { ClusterService } from "./service.js";
 import { lijstenTerug, lijstenVerschil, type Gekozen } from "./tijdmachine-lijsten.js";
 import { blocked as takenBlocked } from "../taken/store.js";
@@ -82,7 +83,7 @@ export function timeMachineRoutes(app: FastifyInstance) {
     if (!svc) return { available: false, reason: "De tijdmachine werkt zodra je cloud back-ups buiten je server bewaart. De eigenaar regelt dat in Beheer." };
     for (const s of svc.stores) {
       try {
-        const volledig = await listSnapshots(s);
+        const volledig = await listAlle(s);
         if (!volledig.length) continue;
         // Naar boven op hele seconden: het invoerveld kent geen milliseconden, en net vóór de eerste back-up is er niets.
         return { available: true, oldest: Math.ceil(Math.min(...volledig.map((x) => x.ts)) / 1000) * 1000, newest: Date.now(), store: s.name };
@@ -101,7 +102,9 @@ export function timeMachineRoutes(app: FastifyInstance) {
     const dir = path.join(config.dataDir, "tmp");
     fs.mkdirSync(dir, { recursive: true });
     const file = path.join(dir, `tijdmachine-${id}.sqlite`);
-    const r = await restoreFromAny(svc.stores, svc.keys.db!, file, { until: at });
+    const archief = { error: "De back-up van toen staat in het archief. De eigenaar haalt hem daar uit bij Back-ups; dat duurt een paar minuten tot een dag." };
+    const r = await restoreFromAny(svc.stores, svc.keys.db!, file, { until: at }).catch(async (e) => { if (await betereInArchief(svc, at, null)) return "archief" as const; throw e; });
+    if (r === "archief" || await betereInArchief(svc, at, r?.snapshot ?? null)) { fs.rmSync(file, { force: true }); return reply.code(409).send(archief); }
     if (!r) return reply.code(404).send({ error: "Van dat moment is geen back-up. Kies een later tijdstip." });
     const p: Preview = { id, file, at, created: Date.now(), restoredTo: r.lastTs, userId: uid(req) };
     previews.set(id, p);

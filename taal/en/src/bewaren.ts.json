@@ -1,7 +1,6 @@
 {
  "Meer dan dit, dan gaat de oudste weg.": "With more than this, the oldest goes.",
  "Je cloud onthoudt wanneer een aanbieder een prijs wijzigde of anders beoordeeld werd. Je ziet het bij Prijzen en bij Beoordeling.": "Your cloud remembers when a provider changed a price or got a different rating. You see it under Prices and under Ratings.",
- "Hoe lang elke back-up blijft": "How long every backup is kept",
  "Je cloud onthoudt per server, schijf, adres en opslag wat er wanneer veranderde. Je ziet het bij Alle onderdelen.": "Your cloud remembers for each server, disk, address and storage what changed and when. You see it under All parts.",
  "Antwoorden op je vragenlijsten, afspraken die iemand zelf maakte, aanvragen en vragen van klanten. De tijd telt vanaf dat het voorbij is. Daarna gaat het voorgoed weg, voor het eerst twee weken nadat je dit kiest.": "Answers to your questionnaires, appointments someone made themselves, requests and questions from clients. The time counts from when it is over. After that it is gone for good, for the first time two weeks after you choose this.",
  "Oude databases zelf opruimen": "Clean up old databases automatically",
@@ -17,7 +16,6 @@
  "Twee jaar": "Two years",
  "Drie jaar": "Three years",
  "Vijf jaar": "Five years",
- "Zo lang kun je naar elk moment terug. Van daarvoor blijft er één back-up per maand, de rest gaat voorgoed weg. Bij Back-uptests zie je eerst wat dat is.": "You can go back to any moment for this long. From before that, one backup per month is kept and the rest is removed for good. See Restore tests first for what that is.",
  "Drie maanden": "Three months",
  "Hoe lang een nieuwe link werkt": "How long a new link works",
  "Hoe lang je ziet wat er aan je servers veranderde": "How long you see what changed on your servers",

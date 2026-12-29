@@ -33,6 +33,7 @@ import { adapters, getAdapter, opslagIds } from "./adapters.js";
 import { adresDomein, adresStand, adresVanzelf, inDns, type AdresStand } from "./adreshand.js";
 import type { ServersCapability } from "./adapters/types.js";
 import { eigenRitme, standaard } from "./backupdoelen.js";
+import { keuzes } from "./backupkeuzes.js";
 import { BACKUP, KRACHT, PROFIELEN, RUIMTE, RUSTDAGEN, TREDEN, kenmerk, kiesOpslag, kiesWeer, weeg, type Kandidaat, type Opslagplek, type Plan, type PlanServer, type Soort, type Staat, type Voorkeur } from "./afweging.js";
 import type { Policy } from "./config.js";
 import { bereikbaar } from "./extraserver.js";
@@ -298,7 +299,7 @@ function regels(svc: ClusterService, v: Voorkeur | null, plan?: Pick<Plan, "los"
   const pol = svc.policy(), oud = v ?? voorkeur(svc);
   const bedrijf = (s: StoreConfig) => { const id = opslagBij(s); return id ? getAdapter(id)?.name ?? id : s.eigen ? `Eigen machine ${s.eigen}` : s.name; };
   const beleid = v ? BACKUP[v.backup] : pol;
-  return { snapshotEveryHours: beleid.snapshotEveryHours, proefDagen: eigenRitme(svc).terug ?? standaard("terug", beleid), retentionDays: pol.retentionDays,
+  return { snapshotEveryHours: keuzes(svc).uren ?? beleid.snapshotEveryHours, proefDagen: eigenRitme(svc).terug ?? standaard("terug", beleid), retentionDays: pol.retentionDays,
     opslag: oud?.kopie === 0 ? 0 : oud?.opslag ?? 0, kopieen: [...svc.cfg.stores.filter((s) => !plan?.los.some((l) => l.naam === s.name)).map(bedrijf), ...(plan?.weer ?? []).map((s) => s.bedrijf)], thuis };
 }
 

@@ -9,6 +9,7 @@ import { requireAuth, uid } from "./auth.js";
 import { beleidVan } from "./beleid/index.js";
 import { wachtOpJa } from "./bewaartermijn/stand.js";
 import { PROFIELEN } from "./cluster/afweging.js";
+import { keuzes } from "./cluster/backupkeuzes.js";
 import { voorkeur } from "./cluster/profiel.js";
 import { runtime } from "./cluster/runtime.js";
 import { clusterService } from "./cluster/routes.js";
@@ -33,6 +34,7 @@ function plekken(svc: NonNullable<ReturnType<typeof clusterService>>) {
   const alles = !kopieen ? s : servers === 1 ? (kopieen === 1 ? "1 server, 1 back-up" : `1 server, ${kopieen} back-ups`) : kopieen === 1 ? `${servers} servers, 1 back-up` : `${servers} servers, ${kopieen} back-ups`;
   return { servers: s, alles, clouds: new Set(p.map((x) => x.cloud).filter(Boolean)).size };
 }
+const blijft = (dagen: number) => (dagen ? `Alles van ${dagen} dagen, daarna minder` : "Alles blijft");
 function getest(op: number | null, nu = Date.now()) {
   const dagen = op === null ? null : Math.floor((nu - op) / DAG);
   return dagen === null ? "Nog niet gelukt" : dagen < 1 ? "Gelukt, vandaag nog" : dagen === 1 ? "Gelukt, gisteren" : `Gelukt, ${dagen} dagen geleden`;
@@ -57,7 +59,7 @@ export function nuVan(me: number): Record<string, string> {
   const v = voorkeur(svc);
   uit.profiel = Object.values(svc.cfg.providers).some((x) => x.api) ? "Via je aanbieder" : PROFIELEN.find((x) => x.id === v?.profiel)?.naam ?? "Nog niet gekozen";
   const p = plekken(svc), thuis = thuisStand();
-  uit.zekerheid = p.alles; uit.nodes = p.servers; uit.thuiskopie = thuis.aan && !thuis.verlopen ? "Staat aan" : "Staat uit"; uit.backuptests = getest(laatstGelukt(svc.db));
+  uit.zekerheid = p.alles; uit.nodes = p.servers; uit.thuiskopie = thuis.aan && !thuis.verlopen ? "Staat aan" : "Staat uit"; uit.backuptests = getest(laatstGelukt(svc.db)); uit.backups = blijft(keuzes(svc).standaard.alles);
   const los = losse(svc); if (los !== null) uit.onderdelen = los === 0 ? "Alles in gebruik" : los === 1 ? "1 ding misschien onnodig" : `${los} dingen misschien onnodig`;
   if (p.clouds) uit.clouds = p.clouds === 1 ? "1 in gebruik" : `${p.clouds} in gebruik`;
   return uit;

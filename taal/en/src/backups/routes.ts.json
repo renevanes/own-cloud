@@ -1,0 +1,20 @@
+{
+ "Deze back-up staat daar niet in het archief": "This backup is not in the archive there",
+ "Kies een einddatum vanaf morgen": "Choose an end date from tomorrow",
+ "Op slot zetten kan alleen met een einddatum": "Locking only works with an end date",
+ "Deze losse back-up is er niet meer": "This single backup is no longer there",
+ "Je aanbieder regelt de back-ups van deze cloud": "Your provider takes care of this cloud's backups",
+ "Deze back-up houd je al vast": "You are already holding this backup",
+ "Je servers worden nog bijgewerkt. Probeer het over een paar minuten opnieuw.": "Your servers are still being updated. Try again in a few minutes.",
+ "Geef deze back-up een naam": "Give this backup a name",
+ "Kies een einddatum binnen zestien jaar, of bewaar hem altijd": "Choose an end date within sixteen years, or keep it forever",
+ "Deze back-up staat in het archief. Haal hem daar eerst uit.": "This backup is in the archive. Get it out first.",
+ "Deze back-up staat er niet meer": "This backup is no longer there",
+ "Je hebt al {0} losse back-ups. Haal er eerst een weg.": "You already have {0} single backups. Remove one first.",
+ "Deze opslagplaats is er niet, of ruimt zelf op": "This storage location does not exist, or cleans up by itself",
+ "Deze back-up staat op slot. Hij kan pas weg na zijn einddatum.": "This backup is locked. It can only be removed after its end date.",
+ "Deze losse back-up wordt al weggehaald": "This single backup is already being removed",
+ "Deze opslagplaats is er niet, of is geen back-up": "This storage location does not exist, or is not a backup",
+ "Deze back-up staat langer op slot. Eerder weghalen kan niet.": "This backup is locked for longer. It can't be removed earlier.",
+ "Deze cloud bewaart nog geen back-ups buiten je server": "This cloud does not keep backups outside your server yet"
+}

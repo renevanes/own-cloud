@@ -91,13 +91,13 @@ bij: Scaleway in Amsterdam. Eenmalig nodig:
 Kies dan **back-up**. Je cloud draait gewoon door. De workflow maakt met jouw sleutel een aparte sleutel voor de cloud, die kan lezen en
 toevoegen maar niets kan wissen. Zo kan ook iemand die op je server inbreekt de back-up niet weggooien. Mag jouw sleutel dat niet maken, dan
 zegt de workflow dat en gebruikt de cloud jouw sleutel. Daarna gaat elke wijziging vanzelf naar beide plekken. De extra back-up
-bewaart van alles ook de vorige versies, en houdt per ongeluk wissen 30 dagen tegen. Hij wordt vanzelf nooit opgeruimd en groeit dus langzaam: elke
+bewaart van alles ook de vorige versies, en houdt per ongeluk wissen 30 dagen tegen. Kies je niets, dan ruimt niemand hem op en groeit hij langzaam: elke
 dag komt er een volledige kopie van de database bij (foto's en bijlagen staan er maar één keer in).
 
-**back-ups-uitdunnen** haalt oude back-ups van de database weg bij Scaleway, waar je cloud dat zelf bewust niet mag. Kies eerst in de app bij Regels hoe
-lang elke back-up blijft; zonder die keuze doet deze actie niets. Bij Back-uptests zie je vooraf wat er weg zou gaan. Van vóór die tijd blijft de laatste back-up
-van elke maand. GitHub vraagt je elke keer om goedkeuring. Eens per kwartaal is genoeg. Code: `src/console/backupsuitdunnen.ts` en `src/cluster/uitdunnen.ts`,
-test: `test/uitdunnen.test.ts`.
+**back-ups-uitdunnen** haalt oude back-ups van de database weg bij Scaleway, waar je cloud dat zelf bewust niet mag. Kies eerst in de app bij Mijn cloud,
+Onderhoud en back-ups, Back-ups hoe lang ze blijven; bewaar je daar alles, dan doet deze actie niets. Je ziet er ook vooraf wat er weg zou gaan. Losse back-ups
+gaan pas weg na hun einddatum, of als je ze zelf weghaalde. GitHub vraagt je elke keer om goedkeuring. Eens per kwartaal is genoeg. Code:
+`src/console/backupsuitdunnen.ts` en `src/cluster/uitdunnen.ts`, test: `test/uitdunnen.test.ts`.
 
 **hersteltest** bewijst dat terughalen werkt, met alleen `CLOUD_WACHTWOORD` en wat er bij Scaleway staat: de database wordt teruggezet,
 elk bestand nagekeken, en de cloud gestart; daarna opent de test je mail, je agenda en een foto. De tijdelijke server doet niets naar buiten en je echte cloud verandert niet. Het duurt
