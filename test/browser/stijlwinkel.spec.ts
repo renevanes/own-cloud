@@ -1,6 +1,6 @@
 import { test, expect, type Page } from "@playwright/test";
 import { volgLaden } from "../helpers/kaders.js";
-import { naar, openOp, past } from "./toestel.js";
+import { naar, openOp, opPlank, past } from "./toestel.js";
 // Een stijl uit de winkel: op de plank zien, ophalen en gebruiken, bijwerken, en wat er staat als de winkel niet antwoordt.
 
 let kop: { authorization: string };
@@ -11,7 +11,7 @@ test.afterEach(async ({ request }) => { await request.post("/__test/stijlwinkel"
 
 test("een stijl uit de winkel ophalen, gebruiken en bijwerken", async ({ page, request }) => {
   await request.post("/__test/stijlwinkel", { data: { versie: 1 } }); await request.put("/api/beleid", { headers: kop, data: { id: "stijlen-bijwerken", stand: "verplicht", waarde: false } });
-  await openOp(page, "meer/stijlen"); const tegel = page.locator('a[href="#meer/stijl-proef"]'); await expect(tegel).toContainText("Proefstijl");
+  await openOp(page, "meer/stijlen"); const tegel = await opPlank(page, "proef"); await expect(tegel).toContainText("Proefstijl");
   await tegel.scrollIntoViewIfNeeded(); await expect.poll(() => tegel.locator("img").evaluate((i: HTMLImageElement) => i.naturalWidth)).toBeGreaterThan(300); await past(page, "plank");
   // Komt de lijst nog eens binnen en is er niets anders, dan blijft de tegel dezelfde: hij verdwijnt niet onder je vinger.
   await tegel.evaluate((el) => { (window as any).tegel = el; dispatchEvent(new Event("stijl")); }); expect(await page.evaluate(() => (window as any).tegel.isConnected)).toBe(true);
@@ -27,5 +27,5 @@ test("antwoordt de winkel niet, dan staat er wat je cloud al heeft, en je oude s
   await request.post("/__test/stijlwinkel", { data: { versie: 1 } }); await openOp(page, "meer/stijl-proef"); const vak = page.locator("#meerStijlen"); await expect(vak.locator("[data-gebruik]")).toBeVisible();
   await request.post("/__test/stijlwinkel", { data: { versie: 1, stuk: true } }); await vak.locator("[data-gebruik]").click();
   await expect(page.locator("#melding")).toContainText("De winkel met stijlen is nu niet te bereiken"); expect((await uit(page)).skin).toBeUndefined();
-  await naar(page, "meer/stijlen"); await expect(vak).toContainText("Nieuwe stijlen zijn nu niet op te halen."); await expect(page.locator('a[href="#meer/stijl-atlas"]')).toBeVisible(); await past(page, "winkel dicht");
+  await naar(page, "meer/stijlen"); await expect(vak).toContainText("Nieuwe stijlen zijn nu niet op te halen."); await expect(await opPlank(page, "atlas")).toBeVisible(); await past(page, "winkel dicht");
 });

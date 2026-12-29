@@ -13,6 +13,7 @@
  "label:has(> :is(select, [type=time]))": "label:has(> :is(select, [type=time]))",
  "Beleid en afspraken": "Policy and agreements",
  "Regels": "Lines",
+ "Jouw stijl": "Your style",
  "Pakketten": "Parcels",
  "Meekijken": "Looking along",
  "Plek": "Location"

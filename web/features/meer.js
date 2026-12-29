@@ -8,25 +8,25 @@ import { phoneScreen } from "./fold.js";
 import { melding } from "./melding.js";
 
 /**
- * Meer: al je apps, en eronder een winkel met wat er nog bij kan. Een app is een vast onderdeel van je cloud (shared/basisapps.js), een onderdeel dat
+ * Meer, in drie bladen: je apps, de winkel met wat er nog bij kan, en je stijl. Een app is een vast onderdeel van je cloud (shared/basisapps.js), een onderdeel dat
  * je zelf aanzet (src/gebruik, met zijn uitleg erbij) of een app van een ander (features/apps.js).
  *
- *   #meer            je apps, en ontdekken per soort
+ *   #meer            je apps, je stijl met een rij andere om op te tikken, en hoeveel er nog in de winkel staat
+ *   #meer/winkel     alle apps, per soort
  *   #meer/<id>       de pagina van één app: openen, toevoegen, in de balk zetten, weghalen
  *   #meer/anderen    apps van anderen
- *   #meer/stijlen    hoe de app eruitziet (features/stijlen.js)
+ *   #meer/stijlen    hoe de app eruitziet (features/stijlen.js), en #meer/foto de foto erachter (features/achterfoto.js)
  *
  * Instellingen is een eigen scherm (features/menu.js) en hoort hier niet bij.
  */
-/** Zoveel tegelijk op de telefoon: twee rijen apps en een kort blad van de winkel zijn samen niet veel langer dan het scherm. */
-const RIJEN = 10, PER_BLAD = 4;
+/** Zoveel tegelijk op de telefoon, zodat elk blad op het scherm past. */
+const RIJEN = 10, PER_BLAD = 6;
 const LABEL = { proef: ["Proef", "Deze app werkt, maar kan nog veranderen."], prive: ["Privé", "Alleen voor deze cloud gemaakt."] };
 const BASIS = "basis", MIJN = "mijn";
-const KOP = `<div class="meer-kop"><h3>Ontdekken</h3><a href="#meer/stijlen">Stijlen</a><a href="#meer/anderen">Apps van anderen</a></div>`;
 
 function maak({ api, esc, me }, delen) {
-  const $ = (s) => document.querySelector(s), tab = $("#tab-meer"), thuis = $("#meerThuis"), een = $("#meerApp"), anderen = $("#meerAnderen"), stijlen = $("#meerStijlen");
-  let stand = null, fout = "", soort = "", blad = 0, alles = false, vraag = "", hier = "", volgorde = [], bezig = false;
+  const $ = (s) => document.querySelector(s), tab = $("#tab-meer"), begin = $("#meerBegin"), thuis = $("#meerThuis"), een = $("#meerApp"), anderen = $("#meerAnderen"), stijlen = $("#meerStijlen"), foto = $("#meerFoto");
+  let stand = null, fout = "", soort = "", blad = 0, alles = false, vraag = "", hier = "", winkelt = false, volgorde = [], bezig = false;
 
   // ───────── Welke apps er zijn ─────────
 
@@ -54,10 +54,15 @@ function maak({ api, esc, me }, delen) {
     if (!soorten.some(([id]) => id === soort)) soort = ""; // de laatste van die soort is weg
     const lijst = volgorde.map(vind).filter((a) => a && (!soort || (soort === MIJN ? a.extra && a.aan : a.soort === soort)));
     const bladen = phoneScreen() ? Math.ceil(lijst.length / PER_BLAD) : 1; blad = Math.max(0, Math.min(blad, bladen - 1));
-    return `${KOP}
-      <div class="winkel-soorten" role="tablist" aria-label="Soort">${soorten.map(([id, naam]) => `<button type="button" role="tab" data-soort="${esc(id)}" data-geen-icoon aria-selected="${id === soort}">${esc(naam)}</button>`).join("")}</div>
+    return `<div class="winkel-soorten" role="tablist" aria-label="Soort">${soorten.map(([id, naam]) => `<button type="button" role="tab" data-soort="${esc(id)}" data-geen-icoon aria-selected="${id === soort}">${esc(naam)}</button>`).join("")}</div>
       <ul class="winkel">${(bladen > 1 ? lijst.slice(blad * PER_BLAD, (blad + 1) * PER_BLAD) : lijst).map(regel).join("")}</ul>
-      ${bladen > 1 ? `<div class="files-pager"><button type="button" class="ghost" data-blad="-1" ${blad ? "" : "disabled"}>Vorige</button><span class="muted">${blad + 1} van ${bladen}</span><button type="button" class="ghost" data-blad="1" ${blad < bladen - 1 ? "" : "disabled"}>Volgende</button></div>` : ""}`;
+      ${bladen > 1 ? `<div class="files-pager"><button type="button" class="ghost" data-blad="-1" ${blad ? "" : "disabled"}>Vorige</button><span class="muted">${blad + 1} van ${bladen}</span><button type="button" class="ghost" data-blad="1" ${blad < bladen - 1 ? "" : "disabled"}>Volgende</button></div>` : ""}
+      <p class="winkel-voet"><a href="#meer/anderen">Apps van anderen</a></p>`;
+  }
+  /** Wat er in de winkel ligt, in één regel. */
+  function wenk() {
+    const erbij = apps().filter((a) => a.extra && !a.aan && !a.vast); if (!erbij.length) return "";
+    return `<a class="winkel-wenk" href="#meer/winkel"><span class="wenk-iconen" aria-hidden="true">${erbij.slice(0, 3).map((a) => `<span class="tegel">${icoon(a.icoon)}</span>`).join("")}</span><span class="grow"><b>${erbij.length === 1 ? "Nog 1 app om toe te voegen" : `Nog ${erbij.length} apps om toe te voegen`}</b><small>${esc(erbij.slice(0, 3).map((a) => a.naam).join(", "))}</small></span>${icoon("rechts", "chev")}</a>`;
   }
   function gevonden() {
     const woorden = plat(vraag).split(/\s+/).filter(Boolean), past = (...s) => { const t = plat(s.join(" ")); return woorden.every((w) => t.includes(w)); };
@@ -69,9 +74,11 @@ function maak({ api, esc, me }, delen) {
   function vul() {
     // Op de telefoon eerst Chat als daar iets nieuws is (dat staat dan ook op de knop Meer), en daarna wat je onderin nog niet ziet staan.
     const mijn = knoppen(), eerst = (k) => (k.id === "deel-chat" && !k.inBalk && delen.chat.nieuw() ? 0 : k.inBalk ? 2 : 1), rij = phoneScreen() ? mijn.toSorted((a, b) => eerst(a) - eerst(b)) : mijn, kort = phoneScreen() && !alles && rij.length > RIJEN;
-    $("#meerList").innerHTML = vraag ? gevonden() : `<div class="meer-kop"><h3>Jouw apps</h3>${kort ? `<button type="button" class="ghost" data-alles data-geen-icoon>${esc(`Alle ${rij.length}`)}</button>` : ""}<a href="#instellingen/indeling">Balk aanpassen</a></div>
-      <nav class="menu-apps" aria-label="Apps">${(kort ? rij.slice(0, RIJEN) : rij).map(tegel).join("")}</nav>
-      ${stand?.pakketten.length ? winkel() : `${KOP}${fout ? `<p class="error" role="alert">${esc(fout)}</p>` : ""}`}`;
+    const mis = fout ? `<p class="error" role="alert">${esc(fout)}</p>` : "";
+    $("#meerList").innerHTML = vraag ? gevonden() : winkelt ? (stand?.pakketten.length ? winkel() : mis || `<p class="muted">Laden…</p>`) : `<section class="meer-apps"><div class="meer-kop"><h3>Jouw apps</h3>${kort ? `<button type="button" class="ghost" data-alles data-geen-icoon>${esc(`Alle ${rij.length}`)}</button>` : ""}<a href="#instellingen/indeling">Balk aanpassen</a></div>
+      <nav class="menu-apps" aria-label="Apps">${(kort ? rij.slice(0, RIJEN) : rij).map(tegel).join("")}</nav></section>
+      <section class="meer-stijl"><div class="meer-kop"><h3>Jouw stijl</h3>${delen.stijlen.metFoto() ? `<a href="#meer/foto">Foto kiezen</a>` : ""}<a href="#meer/stijlen">Alle stijlen</a></div>${delen.stijlen.rij()}</section>
+      ${stand?.pakketten.length ? wenk() : mis}`;
     delen.chat.toon(); // hoeveel berichten er nieuw zijn
     // De gekozen soort in beeld, ook als de rij breder is dan het scherm.
     const gekozen = $("#meerList .winkel-soorten [aria-selected=true]"), rijtje = gekozen?.parentElement;
@@ -119,7 +126,7 @@ function maak({ api, esc, me }, delen) {
   }
 
   tab.addEventListener("click", async (e) => {
-    const b = e.target.closest("button"); if (!b) return; const d = b.dataset;
+    const b = e.target.closest(":is(#meerList, #meerApp) button"); if (!b) return; const d = b.dataset; // de stijlen en de foto regelen hun eigen knoppen
     if (d.app) return delen.indeling.open(d.app);
     if ("alles" in d) { alles = true; vul(); return $(`#meerList .menu-apps > :nth-child(${RIJEN + 1})`).focus(); }
     if ("soort" in d) { soort = d.soort; blad = 0; orden(); vul(); return $(`[data-soort="${soort}"]`).focus(); }
@@ -145,14 +152,16 @@ function maak({ api, esc, me }, delen) {
 
   return {
     async show(sub = "") {
-      const ander = sub === "anderen", vorm = delen.stijlen.past(sub); hier = ander || vorm ? "" : sub;
-      thuis.hidden = !!sub; een.hidden = !hier; anderen.hidden = !ander; stijlen.hidden = !vorm; delen.terug.pijl($("#meerTerug"), sub && `meer/${sub}`);
-      if (!sub) { orden(); blad = 0; } tab.scrollTop = 0; if (vorm) return delen.stijlen.show(sub); if (!ander) teken();
+      const ander = sub === "anderen", vorm = delen.stijlen.past(sub), beeld = sub === "foto", blad1 = ["", "winkel", "stijlen"].includes(sub); winkelt = sub === "winkel"; hier = ander || vorm || beeld || blad1 ? "" : sub;
+      begin.hidden = !blad1; thuis.hidden = !blad1 || vorm; een.hidden = !hier; anderen.hidden = !ander; stijlen.hidden = !vorm; foto.hidden = !beeld; delen.terug.pijl($("#meerTerug"), !blad1 && `meer/${sub}`);
+      for (const a of begin.querySelectorAll("nav a")) if (a.hash === (sub ? `#meer/${sub}` : "#meer")) a.setAttribute("aria-current", "page"); else a.removeAttribute("aria-current");
+      if (blad1) { orden(); blad = 0; } tab.scrollTop = 0; if (vorm) return delen.stijlen.show(sub); if (beeld) return delen.achterfoto.show(); if (!ander) teken();
       if (ander) return delen.apps.show();
+      if (!sub) void delen.stijlen.haal().then(() => { if (!thuis.hidden && !winkelt && !vraag) teken(); });
       await haal(); if (!volgorde.length || !hier && !vraag) orden(); teken();
     },
     /** De balk veranderde, of er kwam een app bij. */
-    bij() { if (!tab.hidden && anderen.hidden && stijlen.hidden) teken(); },
+    bij() { if (!tab.hidden && anderen.hidden && stijlen.hidden && foto.hidden) teken(); },
   };
 }
 

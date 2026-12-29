@@ -1,7 +1,7 @@
 import { kies } from "/shared/gedrag.js";
 import { icoon } from "/shared/iconen.js";
 import { tegel as beeld } from "/shared/keuzeiconen.js";
-import { GROEN, HOEKEN, ingevuld, LETTERS, maakStijl, THEMAS, TINTEN, voorbeeld } from "/shared/stijl.js";
+import { GROEN, HOEKEN, ingevuld, LETTERS, maakStijl, naarOklch, THEMAS, TINTEN, voorbeeld } from "/shared/stijl.js";
 import { bewaar as bewaarWeergave, weergave } from "/shared/weergave.js";
 import { foldSections } from "./fold.js";
 import { melding } from "./melding.js";
@@ -22,13 +22,15 @@ const BEWAARD = "eigen-stijl", root = document.documentElement;
  * Het thema (de kleuren): kiezen uit een lijst en zelf aanpassen. De stijl (de vorm, in de code skin) kies je op de plank in Meer (stijlen.js), en ook die
  * keuze loopt hierlangs. src/thema.ts bewaart alles bij je account. Wat je kiest zie je meteen. Op één toestel kan het anders: dat staat alleen daar. De uitgerekende kleuren blijven op het toestel klaarstaan, voor begin.js en het inlogscherm.
  */
-function maak({ api, esc, me, section }) {
+function maak({ api, esc, me, section }, delen) {
   const scherm = section("thema", "Thema en stijl"), fold = { open: "Thema" };
   let account = {}, hier = null, bezig = Promise.resolve(), open = 0, vorigeStijl = "";
   try { hier = JSON.parse(localStorage.getItem(BEWAARD))?.hier ?? null; } catch { /* nog niets bewaard */ }
   const huis = () => /^#[0-9a-f]{6}$/.exec(getComputedStyle(root).getPropertyValue("--huis-kleur").trim())?.[0] ?? null;
+  /** Staat er een foto achter de app, dan horen de kleuren van de stijl bij die foto. */
+  const metFoto = (pakket) => { const f = pakket?.opbouw?.achter === "foto" ? delen.achterfoto.van((hier ?? account).foto) : null; return f ? { ...pakket, kleur: { ...pakket.kleur, h: naarOklch(f.kleur).h, kleur: f.kleur } } : pakket; };
   /** Wat er geldt. Het thema en de stijl kunnen elk apart zijn vastgezet. */
-  const nu = () => { const eigen = hier ?? account, { skin, pakket } = account.skinVast ? account : eigen; return { ...(account.vast ? account : eigen), skin, pakket }; };
+  const nu = () => { const eigen = hier ?? account, { skin, pakket } = account.skinVast ? account : eigen; return { ...(account.vast ? account : eigen), skin, pakket: metFoto(pakket), foto: eigen.foto }; };
   /** De losse stijlen (stijlen/ en de winkel, src/stijlen). `plank` haalt ze opnieuw op: er kan er een bij zijn gekomen, los van een nieuwe versie van de cloud. */
   let pakketten = null;
   const plank = async () => { const r = await api("/api/stijlen"); pakketten = r.stijlen; return r; }, haalStijlen = async () => pakketten ?? (await plank()).stijlen;
@@ -38,7 +40,7 @@ function maak({ api, esc, me, section }) {
   function pas() {
     const stijl = maakStijl(nu(), huis());
     try { localStorage.setItem(BEWAARD, JSON.stringify({ nu: stijl, hier })); } catch { /* geen opslag: alleen voor nu */ }
-    window.eigenBegin(weergave(), stijl); naarApp(stijl);
+    window.eigenBegin(weergave(), stijl); naarApp(stijl); delen.achterfoto.bij();
     const wie = stijl?.blad ?? stijl?.skin ?? ""; if (wie !== vorigeStijl) { vorigeStijl = wie; window.dispatchEvent(new Event("stijl")); }
   }
   /**
@@ -123,6 +125,8 @@ function maak({ api, esc, me, section }) {
     vormen: () => ingevuld(nu()).pakket?.vormen ?? {},
     /** De hele beschrijving van een los pakket, met de opbouw van schermen (features/opbouw.js). */
     pakket: () => ingevuld(nu()).pakket,
+    /** De foto achter de app (features/achterfoto.js). */
+    foto: () => nu().foto, kiesFoto: (id) => zet({ foto: id }), stijlOpnieuw: pas,
     /** Voor de plank met stijlen (features/stijlen.js). */
     plank, stijlen: haalStijlen, stijl: () => ingevuld(nu()).skin, kiesStijl: async (id) => { try { await neem(id); } catch (err) { return void melding(err.message); } await zet({ skin: id }); }, stijlVast: () => (account.skinVast ? STIJLDOOR[account.skinVast] ?? STIJLDOOR.cloud : ""), alleenHier: () => !!hier,
     /** Wat je cloud zegt (/api/me): na het inloggen en na een keuze op een ander scherm. */

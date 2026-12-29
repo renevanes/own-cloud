@@ -1,7 +1,7 @@
 # Stijlen
 
 Een stijl bepaalt hoe de app eruitziet: de vorm van knoppen, kaarten en balken, het lettertype, de kleuren en welke tekeningen er op een scherm staan. Je kiest
-er een bij Meer, Stijlen. Elke map hier is één stijl. Maak er gerust een bij: het kost niets, want een cloud en een toestel halen alleen de stijl op die iemand gebruikt.
+er een bij Meer, Stijl. Elke map hier is één stijl. Maak er gerust een bij: het kost niets, want een cloud en een toestel halen alleen de stijl op die iemand gebruikt.
 
 Een stijl is **opmaak en geen code**. Hij kan dus niet bij je gegevens, en gaat niet stuk als een scherm verandert: de app tekent, de stijl zegt welke vorm en
 geeft hem kleur. De zes stijlen die in de app zelf zitten (Strak, Vlak, Glas, Reliëf, Strip en Klassiek) staan in `web/shared/skins.css`.
@@ -81,6 +81,7 @@ Standaard verandert een stijl alleen hoe iets eruitziet. Met `opbouw` in `stijl.
   - `{ "rol": [...] }`: een deel dat zelf schuift, terwijl de rest blijft staan;
   - `{ "la": [...] }`: een la die je van onderaf omhoog trekt (alleen op de telefoon).
   Ze mogen in elkaar, tot drie diep.
+- `vandaag.boven` (5): op de computer een rij over de hele breedte, met de kolommen eronder. Hoe hoog hij is bepaalt de opmaak (`.op-boven` en `.op-kolommen`).
 - `vandaag.telefoon` is samen precies één scherm hoog. `vandaag.computer` zijn kolommen, met `breed` hoeveel ruimte elk krijgt. `vandaag.titel` zet op de telefoon de datum bovenaan in plaats van "Vandaag": `"datum"` (dinsdag 29 december) of `"dag"` (di 29 dec).
 - `mail.naast`: een kolom naast je mail, vanaf 1560 punten breed. `mail.boven`: boven je inbox. `bericht.onder`: wat onder een geopende mail blijft staan.
 - `balk`: de vorm van de balk, apart voor telefoon en computer.
@@ -90,7 +91,12 @@ Standaard verandert een stijl alleen hoe iets eruitziet. Met `opbouw` in `stijl.
   - `"boven"` (computer): een rij bovenaan, met je scherm eronder over de volle breedte;
   - `"zoek"`: met één veld om te zoeken en te doen (`web/features/doebalk.js`), op de computer ook met Ctrl+K.
 - `achter: "licht"`: het licht van de dag achter alle schermen. De kleuren staan dan op `body` als `--lucht-boven`, `--lucht-midden` en `--lucht-zon`; de stijl maakt er zelf een `--behang` van.
-- `bouwstenen` is dan minstens 3, en 4 voor alles wat Focus, Lucht en Blokken erbij brachten (`naast`, `rol`, `titel`, `boven`, `achter`, `stand`, de andere balken en de stukken met een 4 in de tabel).
+- `achter: "foto"` (5): een foto achter de hele app (`web/features/achterfoto.js`). Iemand kiest zelf welke, of laat hem met de dag meelopen; de kleur van de knoppen gaat mee, tenzij iemand een thema koos.
+  - De opmaak maakt de vlakken: glas, of een vel. `--foto-klein` is de foto heel klein en wazig, voor een vel in de kleuren van de foto; een vaste kleur eroverheen houdt alles te lezen.
+  - Staat er iets los op de foto, zeg dat dan met `--op-foto: ja` op dat stuk of op de bovenbalk, en geef het `color: var(--foto-inkt)`. De app legt er schaduw onder waar de foto te licht of te donker is.
+    Een knop (`.btn`) heeft zijn eigen ondergrond: `color-mix(in srgb, var(--foto-tegen) 62%, transparent)`.
+  - `test/browser/achterfoto.spec.ts` meet elke letter op elke foto.
+- `bouwstenen` is dan minstens 3, en 4 voor alles wat Focus, Lucht en Blokken erbij brachten (`naast`, `rol`, `titel`, `boven`, `achter`, `stand`, de andere balken en de stukken met een 4 in de tabel). Wat met een 5 begint kwam met Panorama.
 
 Los van de opbouw kan een stijl met `"stand": "donker"` uit zichzelf donker zijn. Kiest iemand zelf licht of donker, dan geldt dat.
 
@@ -101,6 +107,7 @@ Los van de opbouw kan een stijl met `"stand": "donker"` uit zichzelf donker zijn
 | `tijdlijn` | vandaag, mail | één dag per uur, met de vrije tijd ertussen |
 | `wacht` | vandaag | mail, taken en klusjes die op je wachten, elk met één knop |
 | `rest` | vandaag | de gewone blokken die iemand zelf koos en die nog in geen ander stuk zitten. Laat je hem weg, dan komt hij er vanzelf onderaan bij: niemand raakt iets kwijt |
+| `zicht` (5) | vandaag | los op de foto: goedemorgen, en de afspraak die nu is of zo komt, met de kaart of het gesprek |
 | `antwoord` | bericht | snelle antwoorden en een veld om te beantwoorden |
 | `zin` (4) | vandaag | je dag in één zin: wat er nu is of zo komt, en wat daarna. Zet de kleur van die afspraak in `--dag-kleur` |
 | `groet` (4) | vandaag | goedemorgen, goedemiddag of goedenavond |

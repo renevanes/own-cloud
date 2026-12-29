@@ -1,0 +1,8 @@
+/* De foto achter de app (features/achterfoto.js), met schaduw waar er letters op staan. */
+#achterFoto { position: fixed; z-index: -1; inset: 0; height: 100lvh; overflow: hidden; background: #1b2530; } #achterFoto[hidden] { display: none; }
+#achterFoto img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; filter: brightness(var(--foto-dim, 1)); } .af-klein { transform: scale(1.1); } .af-foto { opacity: 0; } .klaar > .af-foto { opacity: 1; transition: opacity .5s; }
+#achterFoto canvas { position: absolute; inset: 0; width: 100%; height: 100%; }
+
+/* Los op de foto: een groet en waar het nu om gaat. */
+[data-stuk=zicht] { --op-foto: ja; flex: none; color: var(--foto-inkt, var(--text)); }
+.zi-open { display: grid; grid-template-columns: minmax(0, 1fr); justify-items: start; justify-content: start; gap: 2px; width: 100%; min-height: 0; padding: 0; border: 0; background: none; box-shadow: none; color: inherit; font-weight: 450; text-align: left; } .zi-open:hover { background: none; } .zi-open > * { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } .zi-open b { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; white-space: normal; overflow-wrap: anywhere; }

@@ -1,0 +1,29 @@
+{
+  "id": "panorama",
+  "naam": "Panorama",
+  "versie": 1,
+  "bouwstenen": 5,
+  "over": {
+    "nl": "Een landschap achter je hele app, met je dag er als glas op. Je kiest zelf de foto.",
+    "en": "A landscape behind your whole app, with your day on it like glass. You choose the photo."
+  },
+  "kleur": { "h": 235, "c": 0.5, "kleur": "#2c6a94" },
+  "hoeken": "rond",
+  "vormen": {},
+  "opbouw": {
+    "vandaag": {
+      "titel": "datum",
+      "telefoon": ["zicht", { "naast": ["postgetal", "takengetal"] }, { "la": ["wacht", "later", "rest"] }],
+      "boven": ["zicht"],
+      "computer": [
+        { "breed": 5, "stukken": [["programma"]] },
+        { "breed": 6, "stukken": [["postlijst"]] },
+        { "breed": 5, "stukken": [["wacht"], { "rol": ["rest"] }] }
+      ]
+    },
+    "mail": { "naast": ["programma"] },
+    "bericht": { "onder": ["antwoord"] },
+    "balk": { "telefoon": "zweeft", "computer": "plus" },
+    "achter": "foto"
+  }
+}

@@ -1,0 +1,42 @@
+/* Panorama: een foto achter alles. Op Vandaag ligt je dag er als glas op; op de schermen waar je werkt ligt een rustig vel over de foto. */
+:root[data-skin=panorama] {
+  --glas: light-dark(rgb(255 255 255 / .91), rgb(16 24 33 / .8)); --glasrand: inset 0 0 0 1px light-dark(rgb(255 255 255 / .7), rgb(255 255 255 / .09)); --vel-tint: light-dark(rgb(255 255 255 / .92), rgb(17 24 33 / .93)); --vel-dicht: linear-gradient(var(--vel-tint), var(--vel-tint)), var(--foto-klein, none) center / cover var(--vol-panel); --diepte: 0 18px 44px -22px rgb(4 14 26 / .55);
+  & body {
+    --behang: none; --blad: transparent; --vel: transparent; --vel-schaduw: none; --kaart: light-dark(rgb(255 255 255 / .8), rgb(255 255 255 / .05)); --kaart-rand: 1px solid light-dark(rgb(20 40 60 / .08), rgb(255 255 255 / .07)); --kaart-schaduw: none; --veld: light-dark(rgb(18 40 60 / .055), rgb(255 255 255 / .07)); --veld-rand: 1px solid transparent;
+    --kop-vlak: none; --kop-rand: 0; --balk-vlak: none; --balk-rand: 0; --balk-waas: transparent;
+  }
+  & :is(h1, h2) { font-weight: 640; letter-spacing: -.028em; } & h3 { font-weight: 620; letter-spacing: -.012em; }
+  & :is(.ava, .tegel) { border-radius: 50%; } & .ava { background: oklch(.5 .075 var(--tint)); color: #fff; font-weight: 600; } & .tegel { background: var(--accent-soft); color: var(--accent); }
+  & #balkNieuw { background: var(--accent); color: var(--accent-ink); }
+
+  /* Los op de foto. */
+  & [data-stuk=zicht] .groet-groot { font-size: 46px; font-weight: 380; line-height: 1.08; letter-spacing: -.045em; } & .zi-nu { display: flex; align-items: flex-end; gap: 12px; margin-top: 18px; } & .zi-open { flex: 1; min-width: 0; } & .zi-open > span { font-size: 15px; line-height: 1.5; } & .zi-open b { font-size: 23px; font-weight: 620; line-height: 1.22; letter-spacing: -.024em; } & .zi-over { font-weight: 600; }
+  & .zi-knop { flex: none; min-height: 42px; margin: 0; padding: 0 16px; border: 0; border-radius: 999px; background: color-mix(in srgb, var(--foto-tegen) 62%, transparent); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--foto-inkt) 40%, transparent); color: var(--foto-inkt); backdrop-filter: blur(16px); } & .zi-knop .ic { color: inherit; }
+
+  /* Glas. */
+  & .op-vel, & #dagInrichten, & .opbouw :is([data-stuk=postgetal], [data-stuk=takengetal]), & .op-rol > [data-stuk=rest]:not([hidden]) { border: 0; border-radius: 24px; background: var(--glas); box-shadow: var(--glasrand), var(--diepte); backdrop-filter: blur(26px) saturate(1.7); } & .tg-label { font-weight: 560; } & .tg-label .ic { color: var(--accent); } & .tg-getal { font-weight: 420; }
+  & .op-vel :is(.pl-rij li, .wacht-rij > li[data-i]) { background: none; } & .op-vel :is(.pl-rij li.veegt, .wacht-rij > li.veegt) { background: var(--vol-panel); } & .wacht-knop { background: var(--accent-soft); border-color: transparent; color: var(--accent); }
+  & .pr-vak { border-radius: 14px; background: color-mix(in srgb, var(--k) 13%, light-dark(rgb(255 255 255 / .75), rgb(255 255 255 / .05))); } & .pr-kaart.klaar .pr-vak { background: color-mix(in srgb, var(--k) 6%, light-dark(rgb(255 255 255 / .4), transparent)); }
+  & .op-la { background: var(--glas); box-shadow: var(--glasrand), 0 -18px 44px -22px rgb(4 14 26 / .5); backdrop-filter: blur(26px) saturate(1.7); border-radius: 28px; }
+
+   & .messages li.unread :is(.from, .subj) { font-weight: 660; } & .messages li.active { background: var(--accent-soft); }
+  & .reader h2 { text-wrap: balance; } & .reader .actions { border-bottom: 0; } & .bijlage { border-radius: 16px; }
+
+  @media (max-width: 900px) {
+    & #app > .bovenbalk { --op-foto: ja; --text: var(--foto-inkt); --muted: var(--foto-inkt); --accent: var(--foto-inkt); color: var(--foto-inkt); padding-top: calc(4px + env(safe-area-inset-top)); padding-bottom: 4px; }
+    & #schermTitel:not(.lang) { font-size: 30px; font-weight: 420; letter-spacing: -.035em; } & #app:has(> #tab-vandaag:not([hidden])) #schermTitel#schermTitel { font-size: 15.5px; font-weight: 520; letter-spacing: 0; }
+    & .tab:not(#tab-vandaag) { background: var(--vel-dicht) !important; border-radius: 28px 28px 0 0; padding-top: 14px; }
+    & .opbouw { --op-kier: 10px; --op-rand: 12px; } & [data-stuk=zicht] { flex: 1; padding: 10px 8px 0; } & .opbouw:has(> .op-la) { --la-dicht: 152px; padding-bottom: calc(var(--la-dicht) + 10px); } & .op-la { inset-inline: 12px; }
+    & .zi-knop { width: 46px; min-height: 46px; padding: 0; justify-content: center; } & .zi-knop span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+    & .tegelknop { padding: 12px 16px; } & .tg-getal { font-size: 34px; }
+    & #app[data-zweeft] .tabs { background: var(--glas); box-shadow: var(--glasrand), var(--diepte); backdrop-filter: blur(26px) saturate(1.7); } & #app[data-zweeft] > .topbar { padding-top: 10px; }
+  }
+  @media (min-width: 901px) {
+    & #app { background: none; --balk-grond: transparent; grid-template-columns: 104px minmax(0, 1fr); } & #app > .topbar { margin: 14px 4px 14px 14px; padding: 14px 6px 10px; border-radius: 26px; background: var(--glas); box-shadow: var(--glasrand), var(--diepte); backdrop-filter: blur(26px) saturate(1.7); } & .tabs button.active { background: var(--accent); color: var(--accent-ink); }
+    & #balkNieuw { flex: none; width: 50px; min-height: 50px; padding: 0; border-radius: 50%; } & #balkNieuw span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+    & #tab-vandaag > .opbouw { flex-direction: column; gap: 0; padding: 26px 14px 0 22px; } & .op-boven { flex: 1 1 40%; min-height: 0; } & [data-stuk=zicht] .groet-groot { font-size: 68px; } & .zi-nu { width: fit-content; max-width: 640px; margin-top: 26px; gap: 28px; } & .zi-open b { font-size: 27px; } & .zi-open > span { font-size: 16.5px; }
+    & .op-kolommen { display: flex; flex: 1 1 60%; gap: 16px; min-height: 0; } & .op-vel { padding: 18px 20px; }
+    & [data-stuk=zicht] .dag-kop :is(#dagTitel, .btn, .btn *) { color: var(--foto-inkt); } & [data-stuk=zicht] .dag-kop .btn { border: 0; border-radius: 50%; background: color-mix(in srgb, var(--foto-tegen) 62%, transparent); } & #tab-vandaag#tab-vandaag { border: 0; background: none; box-shadow: none; }
+    & .tab:not(#tab-vandaag) { background: var(--vel-dicht) !important; border-color: transparent !important; border-radius: 24px; box-shadow: var(--diepte) !important; }
+  }
+}

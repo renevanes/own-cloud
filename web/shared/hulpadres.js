@@ -22,7 +22,7 @@ const SCHERM = {
 /** Schermen buiten Instellingen die anders heten dan hun pagina. */
 const TAB = { nodes: "servers", meer: "apps", inloggen: "inloggen" };
 /** Schermen onder Meer die geen app zijn; de rest van "#meer/…" is de pagina van een app. */
-const MEER = { anderen: "apps", stijlen: "weergave" };
+const MEER = { winkel: "apps", anderen: "apps", stijlen: "weergave", foto: "weergave" };
 /** De delen van de Kluis die ook een eigen app zijn. */
 const IN_KLUIS = ["wachtwoorden", "authenticator", "stamgegevens", "formulieren", "id-kopie", "reisverzoek"];
 

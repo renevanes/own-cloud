@@ -60,6 +60,9 @@ public final class MainActivity extends Scherm {
     /** De kleur die de webpagina achter de statusbalk wil, of null. Alleen op de hoofddraad. */
     Integer lucht;
     private void zetLucht(Integer kleur) { if (!java.util.Objects.equals(kleur, lucht)) { lucht = kleur; Rand.kleur(this); } }
+    /** En achter de knoppen van de telefoon onderaan: staat er een foto achter de app, dan loopt die daar door. */
+    Integer grond;
+    private void zetGrond(Integer kleur) { if (!java.util.Objects.equals(kleur, grond)) { grond = kleur; Rand.kleur(this); } }
     /** Zolang de app in beeld is: vraagt er iemand om inloggen goed te keuren? */
     private final Runnable vragen = new Runnable() {
         @Override public void run() {
@@ -351,7 +354,7 @@ public final class MainActivity extends Scherm {
             return Assets.ours(r.getUrl()) ? Assets.serve(MainActivity.this, r.getUrl()) : null;
         }
 
-        @Override public void onPageStarted(WebView v, String url, android.graphics.Bitmap icon) { currentUrl = url == null ? "" : url; zetLucht(null); }
+        @Override public void onPageStarted(WebView v, String url, android.graphics.Bitmap icon) { currentUrl = url == null ? "" : url; zetLucht(null); zetGrond(null); }
 
         @Override public void onPageFinished(WebView v, String url) {
             if (vergeetTerug && url != null && (Prefs.cloudUrl(MainActivity.this) == null || isCloud(Uri.parse(url)))) { vergeetTerug = false; v.clearHistory(); }
@@ -581,6 +584,12 @@ public final class MainActivity extends Scherm {
         @JavascriptInterface
         public void rand(String kleur) {
             if (trusted()) main.post(() -> zetLucht(ThemaRegel.kleur(kleur)));
+        }
+
+        /** En de kleur onderaan, achter de knoppen van de telefoon: de onderkant van de foto achter de app. */
+        @JavascriptInterface
+        public void randOnder(String kleur) {
+            if (trusted()) main.post(() -> zetGrond(ThemaRegel.kleur(kleur)));
         }
 
         @JavascriptInterface

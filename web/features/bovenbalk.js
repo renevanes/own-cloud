@@ -19,7 +19,7 @@ function maak(_, delen) {
 
   function bij() {
     if (!tab) return;
-    const sec = tab === "instellingen" ? instellingen.querySelector(".settings-sec:not([hidden])") : null, diep = sec ? sec.dataset.sec !== "begin" : tab === "meer" && $("#meerThuis").hidden;
+    const sec = tab === "instellingen" ? instellingen.querySelector(".settings-sec:not([hidden])") : null, diep = sec ? sec.dataset.sec !== "begin" : tab === "meer" && $("#meerBegin").hidden;
     const kop = sec ? sec.querySelector(":scope > h2, :scope > .sec-head h2") : [...$(`#tab-${tab}`).querySelectorAll(":scope > h2, .files-head h2, .deel h2, .deel-bericht h2, .meer-deel > h2")].find((h) => !h.closest("[hidden]"));
     const naam = sec && diep ? tekst(kop) || tekst($(`#settingsNav a[data-sec="${sec.dataset.sec}"]`)) : tab === "deel" || diep && kop ? tekst(kop) : tekst($(`.tabs [data-tab="${tab}"] span`));
     const toon = delen.opbouw?.titel(tab) ?? naam; heet = naam; if (vol !== toon) { vol = toon; past(); } // een stijl kan boven Vandaag een groet of de datum zetten

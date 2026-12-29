@@ -88,7 +88,7 @@ export const stijlnamen = (): [string, string][] => [...new Map([...winkel().map
 function opPlank(id: string, taal: string) {
   const p = beste(id), u = nieuwer(id), van = p ?? u!, zin = (z?: Record<string, string>) => z?.[taal] ?? z?.nl;
   const pad = (p ?? u!).pad, beelden = p ? BEELDEN.filter((b) => p.bestanden.has(`${b}.webp`)) : BEELDEN;
-  return { ...kort(van), over: zin(van.stijl.over), ...(van.stijl.nieuw ? { nieuw: zin(van.stijl.nieuw) } : {}), heeft: !!p, beelden: Object.fromEntries(beelden.map((b) => [b, `${pad}/${b}.webp`])), ...(p && u ? { nieuwer: { versie: u.stijl.versie, nieuw: zin(u.stijl.nieuw) } } : {}) };
+  return { ...kort(van), bouwstenen: van.stijl.bouwstenen, over: zin(van.stijl.over), ...(van.stijl.nieuw ? { nieuw: zin(van.stijl.nieuw) } : {}), heeft: !!p, beelden: Object.fromEntries(beelden.map((b) => [b, `${pad}/${b}.webp`])), ...(p && u ? { nieuwer: { versie: u.stijl.versie, nieuw: zin(u.stijl.nieuw) } } : {}) };
 }
 
 /**

@@ -64,7 +64,7 @@ export const TEKENS = {
 
   // Beeld en indeling
   weergave: ["Weergave", "Onder de naam", "Meer keuzes", "Kies een profiel", "Wat er op je scherm staat", "Opslag tonen in", "Contacten tonen als"],
-  palet: ["Thema", "Achtergrond", "Kleur", "Logo en kleur"],
+  palet: ["Thema", "Jouw stijl", "Achtergrond", "Kleur", "Logo en kleur"],
   verloop: ["Kijk naar", "Wat er veranderde", "Wat er veranderd is", "Letten op gebruik en grootte", "Stand en kosten", "Verloop", "Wat er dan verhuist", "Laatst veranderd"],
   hoeken: ["Hoeken"],
   letters: ["Lettertype", "Tekstgrootte", "Letters en bladeren", "Letters naast de lijst", "Rondje met de eerste letter"],

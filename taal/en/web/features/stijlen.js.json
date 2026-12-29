@@ -1,10 +1,12 @@
 {
  "Versie {0}. {1} {2}": "Version {0}. {1} {2}",
  "Knoppen en kaarten liggen als een zacht kussen op het scherm.": "Buttons and cards lie on the screen like a soft cushion.",
+ "{0} van {1}": "{0} of {1}",
  "Stijlen": "Styles",
  "Deze stijl is er niet in jouw cloud.": "This style is not in your cloud.",
  "Je cloud haalt hem op zodra je hem kiest.": "Your cloud fetches it as soon as you choose it.",
  "Dikke lijnen en harde schaduwen, zoals in een stripboek.": "Thick lines and hard shadows, like in a comic book.",
+ "Kleuren": "Colours",
  "Alle stijlen": "All styles",
  "Zachte vlakken en ronde knoppen, zonder lijnen en schaduwen.": "Soft surfaces and round buttons, without lines or shadows.",
  "Zo ziet de app er dan uit": "This is how the app will look",
@@ -12,11 +14,11 @@
  "Er is een nieuwe versie. {0}": "There is a new version. {0}",
  "Matglas over een zacht verloop van kleur.": "Frosted glass over a soft blend of colours.",
  "Kleuren en letters aanpassen": "Adjust colours and fonts",
+ "Jouw stijl": "Your style",
  "Rechte hoeken en randen, zoals programma's er vroeger uitzagen.": "Square corners and edges, the way programs used to look.",
  "Je gebruikt deze stijl": "You are using this style",
  "{0} staat aan op dit apparaat.": "{0} is on, on this device.",
  "{0} staat aan, op al je apparaten.": "{0} is on, on all your devices.",
  "Nieuwe stijlen zijn nu niet op te halen. Hieronder staat wat je cloud al heeft.": "New styles can't be fetched right now. Below is what your cloud already has.",
- "Tik op een stijl om hem te bekijken. Er komen er vanzelf bij. De kleuren kies je apart, bij <a>Thema</a>.": "Tap a style to look at it. New ones appear by themselves. You choose the colours separately, under <a>Theme</a>.",
  "Rustig en licht, met dunne lijnen. Zo ziet de app eruit als je niets kiest.": "Calm and light, with thin lines. This is how the app looks if you choose nothing."
 }

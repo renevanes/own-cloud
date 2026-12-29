@@ -29,7 +29,7 @@ test("zoeken let nergens op accenten: notities, contacten, klanten, recepten, be
   await context.route("**/api/cluster/onderdelen", (r) => r.fulfill({ json: lijst({ lijst: ["Cadeau-ideeën", "Iets anders"].map((naam, i) => ({ ...LIJST[i], naam, anders: 0 })), laatst: [] }) }));
   await zoek("instellingen/onderdelen", '[data-ond="zoek"]', "[data-lijst] .ond-rij");
   // De apps bij Meer: ook in wat je ermee kunt ("Eén tik als je geparkeerd hebt").
-  await page.evaluate(() => { location.hash = "meer"; }); await expect(page.locator("#meerList .winkel li").first()).toBeVisible();
+  await page.evaluate(() => { location.hash = "meer/winkel"; }); await expect(page.locator("#meerList .winkel li").first()).toBeVisible();
   for (const q of ["EEN TIK GEPARKEERD", "één tik geparkeerd"]) { await page.locator("#meerZoek").fill(q); await expect(page.locator("#meerList .winkel li"), q).toHaveCount(1); await expect(page.locator("#meerList .winkel li")).toContainText("Mijn auto"); }
   // Een groep als ontvanger van een mail.
   await page.evaluate(() => { location.hash = "mail"; }); await page.locator("#composeFab").click(); await page.locator("#composeForm [name=to]").pressSequentially("groep cadeau-ideeen"); await expect(page.locator(".aanvullen li").first()).toContainText("Groep Cadeau-ideeën");
