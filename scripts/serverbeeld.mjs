@@ -18,6 +18,7 @@ async function proef(naam, werk) {
   try { console.log(`goed   ${naam}: ${await werk()}`); } catch (e) { fout++; console.log(`FOUT   ${naam}: ${String(e.stderr || e.message).trim().slice(0, 600)}`); }
 }
 const moet = (klopt, wat) => { if (!klopt) throw new Error(wat); return wat; };
+const INSTELLING = { SESSION_SECRET: "geheim-alleen-voor-deze-proef-van-het-image", MAIL_DOMAINS: "proef.test" };
 
 if (process.argv[2] === "lijst") { await proef("virusscanner met de echte lijst", () => virusscanner(true)); process.exit(fout ? 1 : 0); }
 await proef("basis", () => `Node ${process.version}, ${fs.readFileSync("/etc/os-release", "utf8").match(/PRETTY_NAME="(.*)"/)[1]}`);
@@ -38,7 +39,7 @@ await proef("spraak naar tekst", () => moet(/usage/i.test(spawnVersie(`spraak/wh
 // Een Raspberry Pi 5 deelt zijn geheugen in blokken van 16 kB in plaats van 4. Een programma dat daar niet op gebouwd is, start er niet.
 if (process.arch === "arm64") await proef("grote geheugenblokken", () => { const { aantal, klein } = blokken(["/app/node_modules", "/app/motor/jni", "/app/spraak", "/usr/local/bin", "/usr/bin", "/usr/lib"]); return moet(aantal > 50 && !klein.length, klein.length ? `te klein: ${klein.slice(0, 5).join(", ")}` : `${aantal} programma's en bibliotheken in orde`); });
 await proef("de cloud start", async () => {
-  const p = spawn("node", ["dist/main.js"], { env: { ...process.env, DATA_DIR: path.join(tmp, "data"), SESSION_SECRET: "geheim-alleen-voor-deze-proef-van-het-image", MAIL_DOMAINS: "proef.test" }, stdio: ["ignore", "pipe", "pipe"] });
+  const p = spawn("node", ["dist/main.js"], { env: { ...process.env, ...INSTELLING, DATA_DIR: path.join(tmp, "data") }, stdio: ["ignore", "pipe", "pipe"] });
   let log = ""; p.stdout.on("data", (d) => (log += d)); p.stderr.on("data", (d) => (log += d));
   try {
     for (let i = 0; i < 60 && p.exitCode === null; i++) { await new Promise((r) => setTimeout(r, 500)); if (await fetch("http://127.0.0.1:3000/healthz").then((r) => r.ok, () => false)) return "antwoordt"; }
@@ -51,7 +52,7 @@ process.exit(fout ? 1 : 0);
 
 /** De virusscanner zoals de cloud hem gebruikt. Zonder internet met een lijst van één nepvirus; de echte lijst moet dan alleen op het internet stuklopen. */
 async function virusscanner(echt) {
-  process.env.DATA_DIR = path.join(tmp, "virus"); const mis = [], warn = console.warn; console.warn = (...a) => mis.push(a.join(" "));
+  Object.assign(process.env, INSTELLING, { DATA_DIR: path.join(tmp, "virus") }); const mis = [], warn = console.warn; console.warn = (...a) => mis.push(a.join(" "));
   const { bron, kanNiet, werkLijstBij, lijst, kijkNa, stop } = await import("/app/dist/virus/clamav.js"), { Readable } = await import("node:stream");
   bron.geheugen = () => ({ vrij: 3000, totaal: 3900 }); moet(kanNiet() === null, "programma aanwezig");
   try {
