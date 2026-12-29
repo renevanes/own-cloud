@@ -18,8 +18,8 @@ interface Verband { sec: string; kant: string; zin: string }
 const web = (f: string) => import(new URL(`../web/shared/${f}`, import.meta.url).href);
 const { MENU } = await web("menu.js") as { MENU: Record<string, { regels: Regel[] }> };
 const { schermVan } = await web("binnen.js") as { schermVan: (sec: string) => string };
-const { BEPAALT, ERBIJ, verbandVan } = await web("verband.js") as { BEPAALT: string[][]; ERBIJ: string[][]; verbandVan: (scherm: string) => Verband[] };
-const alle = Object.values(MENU).flatMap((m) => m.regels), rijen = [...BEPAALT, ...ERBIJ];
+const { BEPAALT, VOLGT, ERBIJ, verbandVan } = await web("verband.js") as { BEPAALT: string[][]; VOLGT: string[][]; ERBIJ: string[][]; verbandVan: (scherm: string) => Verband[] };
+const alle = Object.values(MENU).flatMap((m) => m.regels), rijen = [...BEPAALT, ...VOLGT, ...ERBIJ];
 const bestaat = (sec: string) => sec === "meer" || sec in MENU || alle.some((r) => r.sec === sec || r.naar === sec);
 
 test("elke relatie gaat over twee schermen die er zijn, en staat er één keer", () => {
@@ -42,6 +42,20 @@ test("allebei de schermen laten het zien, elk vanaf zijn eigen kant", () => {
   // Een lijst met blokken krijgt wat bij zijn blokken hoort: de tweede stap is een blok van Beveiliging.
   assert.equal(schermVan("beveiliging"), "veilig"); assert.equal(van("veilig", "afspraken"), "van"); assert.equal(van("veilig", "offline"), "naar");
   assert.deepEqual(verbandVan("bestaat-niet"), []);
+  // Wat op elkaar volgt: op het eerste scherm de volgende stap, op het tweede wat ervoor komt.
+  assert.equal(van("importeren", "overzetten"), "daarna"); assert.equal(van("overzetten", "importeren"), "eerst");
+  // Een lijst wijst niet naar een scherm dat er al als regel in staat, dat scherm wel naar de lijst.
+  assert.equal(van("mailkeuzes", "mailgemak"), undefined); assert.equal(van("mailgemak", "mailgedrag"), "van");
+});
+
+test("elk scherm met keuzes hangt ergens mee samen, en wat op elkaar volgt loopt nooit rond", () => {
+  // Hier valt niets te koppelen: alleen een teller aan of uit, of een lijst met wegen naar een nieuwe cloud.
+  const LOS = ["cijfers", "nieuw"], schermen = new Set(alle.flatMap((r) => (r.sec && !(r.sec in MENU) ? [schermVan(r.sec)] : [])));
+  // In een lijst met blokken staan de schermen die erbij horen al als regel.
+  const alleen = [...schermen].filter((s) => !(s in MENU) && !LOS.includes(s) && !verbandVan(s).length);
+  assert.deepEqual(alleen, [], "zet in web/shared/verband.js waar dit scherm mee samenhangt, of wat de volgende stap is");
+  const volgt = (sec: string, langs: string[]): void => { assert.ok(!langs.includes(sec), `loopt rond: ${[...langs, sec].join(" → ")}`); for (const [a, b] of VOLGT) if (a === sec) volgt(b, [...langs, sec]); };
+  for (const [a] of VOLGT) volgt(a, []);
 });
 
 let app: Awaited<ReturnType<typeof buildApp>>;
@@ -54,7 +68,8 @@ test("hoe het nu staat: kort, en wat van de cloud is alleen voor de eigenaar", a
   assert.equal(ik.has("zekerheid"), false, "zonder cluster valt er over servers niets te zeggen");
   for (const [sec, t] of ik) { assert.ok(bestaat(sec as string), `${sec} staat niet in menu.js`); assert.ok((t as string).length <= 30, `${sec}: ${t}`); }
   db.prepare("INSERT INTO users (id,localpart,name,password_hash,status,created,updated) VALUES (2,'kim','Kim','x','active',0,0)").run();
-  assert.deepEqual([...(await nu(2)).keys()].filter((s) => !["beveiliging", "thema"].includes(s as string)), []);
+  assert.deepEqual([...(await nu(2)).keys()].filter((s) => !["beveiliging", "thema", "doen"].includes(s as string)), []);
+  assert.match(String(ik.get("doen")), /^(Niets open|1 punt open|\d+ punten open)$/); assert.equal(ik.has("groepen"), false);
   assert.equal((await nu()).get("gebruikers"), "2 mensen"); assert.equal((await nu(undefined, "en")).get("gebruikers"), "2 people");
   assert.equal((await app.inject({ url: "/api/verband" })).statusCode, 401);
 });

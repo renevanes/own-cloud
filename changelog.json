@@ -1,5 +1,15 @@
 [
   {
+    "version": "1.310",
+    "date": "2026-12-29",
+    "changes": [
+      "Onder veel meer schermen van Instellingen zie je nu welke andere instellingen ermee te maken hebben. Bijvoorbeeld bij Account: na een nieuw wachtwoord heeft ook de kopie op je NAS een nieuw wachtwoord nodig",
+      "Volgt er een stap na wat je net deed, dan staat die eronder bij Dit doe je hierna. Na Importeren ga je bijvoorbeeld meteen naar Wat mist er nog, en op dat scherm zie je wat ervoor komt",
+      "Bij Hangt samen met zie je ook hoeveel punten er nog openstaan en hoeveel groepen er zijn",
+      "Mensen uit een andere cloud tellen bij Hangt samen met niet meer mee als gast"
+    ]
+  },
+  {
     "version": "1.309",
     "date": "2026-12-29",
     "changes": [

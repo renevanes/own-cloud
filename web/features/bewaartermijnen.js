@@ -106,12 +106,12 @@ export function createBewaartermijnen({ api, esc, section, melding, reloadMail, 
   }
   function kiezen(r) {
     const map = r.soort === "map", vast = map ? VAST : r.ding === "inbox" && r.soort === "mailmap" ? { 0: VAST[0] } : { 0: VAST[0], 1: VAST[1] };
-    open(`<form>${kop("Bewaartermijn")}<p><b>${esc(heet(r))}</b></p>${r.waarom ? `<p class="muted">${r.waarom}</p>` : ""}
+    open(`<form>${kop("Bewaartermijn")}<p><b>${esc(heet(r))}</b></p>${r.waarom ? `<p class="muted">${r.waarom} <button type="button" class="link" data-niet>Niet nodig</button></p>` : ""}
       ${kies("termijn", "Hoe lang blijft het?", TERMIJN, r.termijn)}${kies("vanaf", "Vanaf wanneer telt dat?", map ? VANAF : VANAF_MAIL, r.vanaf)}
       ${kies("vast", "Tot die tijd", vast, r.vast)}
       ${kies("daarna", "En daarna", DAARNA, r.daarna, "Vanzelf betekent: het staat eerst twee weken op de lijst, en gaat dan naar de prullenbak.")}
       ${map ? `<p class="muted">Dit geldt voor alles in deze map. Heeft een map daarbinnen een eigen termijn, dan telt die.</p>` : ""}
-      <p class="error" role="alert"></p><div class="row">${r.id ? `<button type="button" class="ghost danger" data-weg>Weghalen</button>` : r.waarom ? `<button type="button" class="ghost" data-niet>Niet nodig</button>` : ""}<span class="grow"></span><button type="button" class="ghost" data-close>Annuleren</button><button class="primary">Opslaan</button></div></form>`);
+      <p class="error" role="alert"></p><div class="row">${r.id ? `<button type="button" class="ghost danger" data-weg>Weghalen</button>` : ""}<span class="grow"></span><button type="button" class="ghost" data-close>Annuleren</button><button class="primary">Opslaan</button></div></form>`);
     const form = $("form"), losser = (b) => r.id && r.vast > b.vast;
     form.onsubmit = async (e) => {
       e.preventDefault(); const f = form.elements, b = { termijn: f.termijn.value, vanaf: f.vanaf.value, vast: Number(f.vast.value), daarna: f.daarna.value };

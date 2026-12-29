@@ -56,6 +56,8 @@ function lijst(userId: number) {
   const weg = new Set(weggehaald(userId)), alle = alles(userId), eraf = (d: Ding) => d.weg && weg.has(d.id);
   return { items: alle.filter((d) => !eraf(d)), eraf: alle.filter(eraf).length };
 }
+/** Hoeveel er nog openstaat, voor wie alleen het aantal nodig heeft (src/verband.ts). */
+export const nogTeDoen = (userId: number) => lijst(userId).items.length;
 
 export function doenRoutes(app: FastifyInstance) {
   app.addHook("preHandler", requireAuth);

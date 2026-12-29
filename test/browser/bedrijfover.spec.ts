@@ -6,7 +6,8 @@ test.use({ serviceWorkers: "block", viewport: { width: 360, height: 740 } }); //
 test.beforeEach(({ page }) => page.addInitScript(volgLaden));
 const buiten = (page: Page) => page.evaluate(`(async () => await ${meet})()`), LANG = "Coöperatieve Vereniging van Burgemeester van der Heijden-Oosterhuis";
 const foto = async (page: Page, n: string) => { if (process.env.KIJK) { await page.waitForTimeout(400); await page.screenshot({ path: `${process.env.KIJK}/bedrijf-${n}.png` }); } };
-const kort = async (page: Page) => { expect(await schermen(page)).toBeLessThanOrEqual(1.3); expect(await buiten(page)).toEqual([]); };
+/** Hoe lang het scherm is zoals je het opent. `buiten` klapt alles open, en "Hangt samen met" blijft dan open staan als het scherm zelf zich opnieuw tekent. */
+const kort = async (page: Page) => { await page.locator(".verband details").evaluateAll((l) => { for (const d of l) (d as HTMLDetailsElement).open = false; }); expect(await schermen(page)).toBeLessThanOrEqual(1.3); expect(await buiten(page)).toEqual([]); };
 const logIn = async (page: Page) => { await page.goto("/#instellingen/bedrijfover"); await page.locator("#password").fill("browser-test-password"); await page.locator("#loginForm button.primary").click(); await expect(page.locator("#app")).toBeVisible(); };
 /** Een venster dat dichtgaat doet een stap terug in de geschiedenis: wacht daarop voordat je zelf ergens heen gaat of opnieuw laadt. */
 const rust = (page: Page) => expect.poll(() => page.evaluate(() => history.state?.venster ?? null)).toBeNull();

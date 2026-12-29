@@ -2,7 +2,7 @@ import { icoon } from "/shared/iconen.js";
 import { verbandVan } from "/shared/verband.js";
 import { phoneScreen } from "./fold.js";
 
-const KANT = { van: "Dit bepaalt mee", naar: "Dit verandert mee", erbij: "Dit hoort erbij" }, EERST = 6;
+const KANT = { van: "Dit bepaalt mee", naar: "Dit verandert mee", eerst: "Dit komt ervoor", daarna: "Dit doe je hierna", erbij: "Dit hoort erbij" }, EERST = 6;
 
 /**
  * "Hangt samen met": onder elk scherm van Instellingen (en Servers) de andere schermen die ermee te maken hebben, met één zin waarom en hoe het daar nu staat.
