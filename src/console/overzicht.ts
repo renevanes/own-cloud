@@ -5,6 +5,7 @@
 import { clusterStatus } from "../cluster/admin.js";
 import { getAdapter } from "../cluster/adapters.js";
 import type { StoreOffer } from "./catalog.js";
+import { adreswijzer } from "./adreswijzer.js";
 import * as costs from "./costs.js";
 import type { AdminConfig } from "./vault.js";
 
@@ -16,7 +17,7 @@ export async function status<L extends { done: boolean }>(c: AdminConfig, launch
   const state = launch && !launch.done ? "starting"
     : st.live?.leader ? (st.live.sleeping ? "falling-asleep" : "awake")
     : st.manifest?.state === "asleep" ? "asleep" : st.manifest ? "unreachable" : "new";
-  return { state, domain: c.domain, appUrl, manifest: st.manifest, live: st.live, launch };
+  return { state, domain: c.domain, appUrl, manifest: st.manifest, live: st.live, launch, adres: st.live?.leader && !st.live.sleeping ? await adreswijzer(c, st.live.nodes) : null };
 }
 
 export const kosten = async (c: AdminConfig, stores: StoreOffer[], vers: boolean) =>

@@ -1,0 +1,2 @@
+Draait je cloud ergens anders verder en regel je je domein zelf, dan zegt Beheer precies welk adres je bij je domein zet en welk oud adres weg moet.
+Je cloud kan zijn adres ook zelf bijhouden, zonder aan je regels voor mail te komen. Je kiest dat in Beheer, bij Domein koppelen.

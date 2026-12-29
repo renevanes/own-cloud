@@ -45,6 +45,7 @@ test("op de telefoon: vooraf zien, archiveren, ongedaan maken, en iets uit het d
   await rij("Vakantie 2019").locator("[data-open]").click(); await expect(sel.locator("b")).toHaveText("2"); await foto(page, "telefoon-kiezen");
   await sel.getByRole("button", { name: "Archiveren" }).click(); await expect(dlg).toContainText("2 gekozen"); await dlg.locator("button.primary").click(); await vensterDicht(page); await expect(sel).toBeHidden(); expect(gevraagd.at(-1).ids).toHaveLength(2);
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390); expect(errors).toEqual([]);
+  await page.context().unrouteAll({ behavior: "ignoreErrors" }); // na het archiveren ververst de lijst nog een keer; dat antwoord mag de proef niet laten vallen
 });
 
 test("op de computer: met Ctrl en Shift kiezen, verplaatsen en weggooien, en dat ongedaan maken", async ({ page }) => {

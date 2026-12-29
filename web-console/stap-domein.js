@@ -5,6 +5,12 @@ import { $, api, busy, checkButton, checkItems, esc, fieldInputs, FLAGS, formMsg
 import { afterLaterStep, config, state, zetConfig } from "./stand.js";
 import { wizardShell } from "./stappen.js";
 
+/** Draait je cloud al en regel je je domein zelf, dan begint hij niet ongevraagd aan de regels voor je mail. */
+const alleenAdres = () => (config.dns.length ? config.dns.some((x) => x.alleenAdressen) : !!state.done);
+
+/** Wat er op het scherm is gekozen, ook als er intussen een account bij deSEC wordt gemaakt. */
+const alleenAan = () => $("#f")?.alleen?.checked ?? alleenAdres();
+
 export async function stepDns() {
   const d = config.domain;
   if (config.dnsMode === "dienst") {
@@ -34,6 +40,7 @@ export async function stepDns() {
       </fieldset>
       <p class="desecNew" style="margin:0"><button type="button" class="btn" id="newDesec">Nog geen deSEC-account? Laat de console er een maken</button></p>
       <div class="dnsFields"></div>
+      <label class="check alleenAdres"><input type="checkbox" name="alleen" ${alleenAdres() ? "checked" : ""}> <span>Alleen het adres bijhouden<small>Je cloud blijft dan van je regels voor mail af. Verhuist hij, dan verhuist je adres vanzelf mee.</small></span></label>
       <p class="muted hint" style="margin:0"></p>
       <ul class="results" id="dres"></ul>
       <p class="msg"></p>
@@ -43,7 +50,7 @@ export async function stepDns() {
     <div id="signup"></div>
     <div id="nsBox"></div>
     <div class="next"><button class="btn primary" id="nx" ${config.dnsMode ? "" : "disabled"}>Verder</button>${config.dnsMode ? "" : `<button type="button" class="link quiet" id="dLater">Later doen</button>`}</div>
-    ${config.dnsMode ? "" : `<p class="muted" style="margin:0"><small>Je cloud kan ook zonder starten. Je mail en je adres werken pas als het domein gekoppeld is; dat regel je later bij Instellingen.</small></p>`}`);
+    ${config.dnsMode || state.done ? "" : `<p class="muted" style="margin:0"><small>Je cloud kan ook zonder starten. Je mail en je adres werken pas als het domein gekoppeld is; dat regel je later bij Instellingen.</small></p>`}`);
   $("#dLater")?.addEventListener("click", afterLaterStep);
   const done = (r) => { $("#nx").disabled = false; nsPanel(r, d, "deSEC"); };
   if (free) {
@@ -60,6 +67,7 @@ export async function stepDns() {
       $(".dnsFields", f).innerHTML = o ? fieldInputs(o.fields, { optional: known, placeholder: (k) => prev?.[k] ?? prev?.fields?.[k] ?? config.providers[o.id]?.[k] ?? "" }) : "";
       $(".desecNew", f).hidden = m !== "desec" || !!config.dnsMode;
       $(".hint", f).innerHTML = o ? `${esc(o.keyHelp)}${known && !prev ? " Je sleutel van Servers wordt gebruikt; je hoeft niets in te vullen." : ""}${o.signupUrl ? ` <a href="${esc(o.signupUrl)}" target="_blank" rel="noopener">Naar ${esc(whoOf(o.id))}</a>` : ""}` : "";
+      $(".alleenAdres", f).hidden = !o;
       $("form#f > div > button", f).textContent = m === "manual" ? "Opslaan" : "Koppelen";
     };
     f.onchange = (e) => { if (e.target.name === "mode") upd(); };
@@ -73,7 +81,7 @@ export async function stepDns() {
       const fields = Object.fromEntries((o?.fields ?? []).map((fl) => [fl.key, f[fl.key]?.value ?? ""]));
       $("#dres").innerHTML = "";
       try {
-        const r = await busy($("form#f > div > button", f), () => api("/api/dns", { method: "POST", body: { mode: m, token: fields.token, fields } }));
+        const r = await busy($("form#f > div > button", f), () => api("/api/dns", { method: "POST", body: { mode: m, token: fields.token, fields, alleen: !!o && alleenAan() } }));
         zetConfig(await api("/api/config"));
         formMsg(f, m === "manual" ? "Opgeslagen." : "Gekoppeld.", true);
         $("#nx").disabled = false;
@@ -89,11 +97,15 @@ export async function stepDns() {
   $("#nx").onclick = afterLaterStep;
 }
 
+/** "mijn.jansen.nl" hangt onder "jansen.nl": daar komen regels bij en blijft de rest zoals het is. "jansen.co.uk" is zelf een domein. */
+const onderdeelVan = (d) => { const p = d.split("."); return p.length > 2 && !(p.length === 3 && p[2].length === 2 && /^(co|com|net|org|gov|ac|or|ne)$/.test(p[1])) ? p.slice(1).join(".") : null; };
+
 /** Waar je domein naar moet wijzen, en of dat al zo is. */
 function nsPanel(r, d, who) {
   if (!r?.ns) return;
   $("#nsBox").innerHTML = `<div class="panel"><b>${r.delegated ? `${esc(d)} wijst naar ${esc(who)}` : "Nog één ding bij je registrar"}</b>
-    ${r.delegated ? "" : `<p style="margin:0">Log in bij de partij waar je ${esc(d)} hebt geregistreerd en vervang de nameservers door:</p><div class="ns">${r.ns.map((n) => `<code>${esc(n)}</code>`).join("")}</div>
+    ${r.delegated ? "" : `<p style="margin:0">${onderdeelVan(d) ? `${esc(d)} is een deel van ${esc(onderdeelVan(d))}. Open de DNS van ${esc(onderdeelVan(d))}, haal de regels voor <b>${esc(d.split(".")[0])}</b> weg en zet er voor die naam deze regels van het soort NS bij:` : `Log in bij de partij waar je ${esc(d)} hebt geregistreerd en vervang de nameservers door:`}</p><div class="ns">${r.ns.map((n) => `<code>${esc(n)}</code>`).join("")}</div>
+    ${r.alleen ? `<p style="margin:0"><b>Eerst overzetten:</b> staan er bij ${esc(d)} nog andere regels, zoals voor mail? Zet die dan eerst over naar ${esc(who)}, anders werken ze niet meer.</p>` : ""}
     <p class="muted" style="margin:0"><small>Dat kan tot een dag duren. Je kunt intussen gewoon verder; je cloud controleert het zelf.</small></p><div><button class="btn" id="chk">Nu controleren</button></div>`}</div>`;
   $("#chk")?.addEventListener("click", async (e) => { const c = await busy(e.target, () => api("/api/dns/check")); nsPanel(c, d, who); });
 }
@@ -137,7 +149,7 @@ function desecWait(box, done) {
   const msg = $("#wmsg", box);
   $("#clicked").onclick = async (e) => {
     try {
-      const r = await busy(e.target, () => api("/api/desec/finish", { method: "POST" }));
+      const r = await busy(e.target, () => api("/api/desec/finish", { method: "POST", body: { alleen: !free && alleenAan() } }));
       if (r.pending) { msg.textContent = "Nog niet bevestigd. Duurt het lang? Kijk ook in je spammap."; msg.className = "msg err"; const rn = $("#rename", box); if (rn) rn.hidden = false; return; }
       zetConfig(await api("/api/config"));
       box.innerHTML = `<p class="msg ok">${icoon("vink", "klein")} Account aangemaakt en gekoppeld.</p>`;

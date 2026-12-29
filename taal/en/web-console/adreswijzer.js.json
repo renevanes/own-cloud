@@ -1,0 +1,8 @@
+{
+ "Nieuwe adres kopiëren": "Copy new address",
+ "Je cloud draait op een andere plek dan je domein zegt. Open de DNS van je domein en laat <b>{0}</b> en <b>{1}</b> hiernaar wijzen:": "Your cloud runs in a different place than your domain says. Open the DNS of your domain and point <b>{0}</b> and <b>{1}</b> here:",
+ "Laat je cloud dit zelf doen": "Let your cloud do this itself",
+ "Zet het nieuwe adres bij je domein": "Set the new address for your domain",
+ "Daarna kan het een paar uur duren tot iedereen je cloud weer vindt. Dit bericht verdwijnt vanzelf.": "After that it can take a few hours before everyone finds your cloud again. This message disappears by itself.",
+ "Dit staat er nu nog en moet weg:": "This is still there and has to go:"
+}

@@ -53,14 +53,17 @@ async function followLaunch(c: AdminConfig, clusterUrl: string, apiUrl: string |
   set("grow", "done", `${wantNodes} servers actief`);
   set("https", "busy", c.domain ? `Wachten tot cloud.${c.domain} bereikbaar is (DNS en certificaat)` : "");
   const url = launch!.appUrl ?? apiUrl;
-  while (alive() && url) {
+  // Regelt de eigenaar zijn DNS zelf, dan moet hij het adres eerst nog aanpassen (adreswijzer.ts). Daar mag hij de tijd voor nemen.
+  const wacht = Math.max(end, Date.now() + (c.dns.length ? 15 * 60_000 : 6 * 3600e3)); let er = !url;
+  while (!er && gen === launchGen && Date.now() < wacht) {
     const r = await request(`${url}/healthz`, { signal: AbortSignal.timeout(5000) }).catch(() => null);
-    if (r) { await r.body.dump(); if (r.statusCode === 200) break; }
-    await wait(5000);
+    if (r) { await r.body.dump(); er = r.statusCode === 200; }
+    if (!er) await wait(5000);
   }
   if (gen !== launchGen) return;
-  set("https", "done", "");
   launch!.done = true;
+  if (!er) return set("https", "fail", `Je cloud draait, maar cloud.${c.domain} geeft nog geen antwoord. Kijk of het adres bij je domein klopt.`);
+  set("https", "done", "");
   if (url) wakker(url);
 }
 

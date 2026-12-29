@@ -780,7 +780,7 @@ export class ClusterService {
         if (!this.raft.isLeader() || !this.db) return { leader: false, leaderId: this.raft.leaderId };
         const pol = this.policy();
         const nodes = this.nodes().map((n) => ({
-          id: n.id, kind: n.kind, provider: n.provider, region: n.region, country: n.country, size: n.size, status: n.status, ipv4: n.ipv4,
+          id: n.id, kind: n.kind, provider: n.provider, region: n.region, country: n.country, size: n.size, status: n.status, ipv4: n.ipv4, ipv6: n.ipv6,
           monthly_cost: n.monthly_cost, isLeader: n.id === this.self.id,
           lastContact: n.id === this.self.id ? Date.now() : this.raft.peers.get(n.id)?.lastContact ?? null,
         }));
