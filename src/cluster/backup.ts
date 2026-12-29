@@ -22,12 +22,13 @@ export const pad = (n: number) => String(n).padStart(12, "0");
 /**
  * Indeling in de object-opslag (alles versleuteld met sleutels afgeleid van de hoofdsleutel):
  *   db/snapshots/<seq>-<term>-<ts>.snap          volledige database
+ *   db/lang, db/los                                 hetzelfde, in een andere soort opslag of tot een eigen datum (bewaarschema.ts, lossebackups.ts)
  *   db/segments/<start>-<end>-<tmin>-<tmax>.seg   wijzigingen (seq start..end)
  *   blobs/<pad>                                    bestanden (mail, bijlagen, foto's)
  *   manifest.enc                                   waar draait wat
  */
 
-export interface SnapshotRef { key: string; seq: number; term: number; ts: number; size: number }
+export interface SnapshotRef { key: string; seq: number; term: number; ts: number; size: number; /** De soort opslag, zoals de aanbieder hem noemt. */ klasse?: string }
 export interface SegmentRef { key: string; start: number; end: number; termMin: number; termMax: number; size: number }
 
 export async function uploadSegment(stores: ObjectStore[], dbKey: Buffer, entries: Entry[]): Promise<Map<string, Error | null>> {
@@ -70,13 +71,15 @@ async function snapshotIn(base: string, db: Database.Database, dbKey: Buffer) {
  */
 export const snapshotNodig = (oudMs: number, wijzigingen: number, elkeUren: number) => oudMs > elkeUren * 3600e3 || (wijzigingen > 10_000 && oudMs > 3600e3);
 
-const SNAP = /^db\/snapshots\/(\d+)-(\d+)-(\d+)\.snap$/, SEG = /^db\/segments\/(\d+)-(\d+)-(\d+)-(\d+)\.seg$/;
+const SNAP = /^db\/snapshots\/(\d+)-(\d+)-(\d+)\.snap$/, APART = /^db\/(?:lang|los)\/(\d+)-(\d+)-(\d+)\.snap$/, SEG = /^db\/segments\/(\d+)-(\d+)-(\d+)-(\d+)\.seg$/;
 /** De nieuwste eerst. */
-function snapshotsIn(lijst: { key: string; size: number }[]): SnapshotRef[] {
-  return lijst.flatMap((o) => { const m = SNAP.exec(o.key); return m ? [{ key: o.key, seq: +m[1], term: +m[2], ts: +m[3], size: o.size }] : []; }).sort((a, b) => b.seq - a.seq || b.ts - a.ts);
+function snapshotsIn(lijst: { key: string; size: number; klasse?: string }[], naam = SNAP): SnapshotRef[] {
+  return lijst.flatMap((o) => { const m = naam.exec(o.key); return m ? [{ key: o.key, seq: +m[1], term: +m[2], ts: +m[3], size: o.size, ...(o.klasse ? { klasse: o.klasse } : {}) }] : []; }).sort((a, b) => b.seq - a.seq || b.ts - a.ts);
 }
 /** Alleen de volledige back-ups. Van de losse wijzigingen zijn er in een back-up na een tijd honderdduizenden, en je krijgt er 1000 per vraag. */
 export const listSnapshots = async (store: ObjectStore) => snapshotsIn(await store.list("db/snapshots/"));
+/** Ook die van langer geleden en de losse, in elke soort opslag. */
+export const listAlle = async (store: ObjectStore) => { const l = (await Promise.all(["db/snapshots/", "db/lang/", "db/los/"].map((map) => store.list(map)))).flat(); return [...snapshotsIn(l), ...snapshotsIn(l, APART)]; };
 
 /** `vanaf` (uit `pad`): alleen wat bij die wijziging of later begint. Een back-up van jaren hoeft dan niet helemaal doorzocht te worden. */
 export async function listChain(store: ObjectStore, vanaf?: string) {
@@ -88,12 +91,12 @@ export async function listChain(store: ObjectStore, vanaf?: string) {
     if (m) segments.push({ key: o.key, start: +m[1], end: +m[2], termMin: +m[3], termMax: +m[4], size: o.size });
   }
   segments.sort((a, b) => a.start - b.start);
-  return { snapshots: snapshotsIn(lijst), segments };
+  return { snapshots: snapshotsIn(lijst), /** Van langer geleden en losse (niet bij `vanaf`). */ apart: snapshotsIn(lijst, APART), segments };
 }
 export type Keten = Awaited<ReturnType<typeof listChain>>;
 
 /** Hoogste seq die een opslag zeker aaneengesloten heeft, uit een lijst die er al is (`listChain`). */
-export function aaneenTot({ snapshots, segments }: Keten): number {
+export function aaneenTot({ snapshots, segments }: Pick<Keten, "snapshots" | "segments">): number {
   for (const snap of snapshots) {
     if (segments.some((s) => s.end <= snap.seq && s.termMax > snap.term)) continue;
     let through = snap.seq;
@@ -108,7 +111,7 @@ export const storedUpTo = async (store: ObjectStore) => aaneenTot(await listChai
 /** Nooit `Math.max(...lijst)`: boven ongeveer 125.000 delen past die lijst niet in één aanroep, en dat haalt een back-up. */
 const hoogste = (lijst: number[]) => lijst.reduce((a, b) => Math.max(a, b), 0);
 
-export function ketenStand(keten: Keten) {
+export function ketenStand(keten: Pick<Keten, "snapshots" | "segments">) {
   const { snapshots, segments } = keten, recoverable = aaneenTot(keten);
   const advertised = Math.max(hoogste(snapshots.map((s) => s.seq)), hoogste(segments.map((s) => s.end)));
   return { recoverable, advertised, gap: advertised > recoverable, lastSnapshotAt: hoogste(snapshots.map((s) => s.ts)), snapshots: snapshots.length, segments: segments.length };
@@ -145,8 +148,9 @@ export interface RestoreResult { seq: number; term: number; snapshot: string; sn
  */
 export async function restoreFromStore(store: ObjectStore, dbKey: Buffer, dest: string, opts: { until?: number } = {}): Promise<RestoreResult | null> {
   const until = opts.until ?? Infinity;
-  const { snapshots, segments } = await listChain(store);
-  const candidates = snapshots.filter((s) => s.ts <= until);
+  const { snapshots, apart, segments } = await listChain(store);
+  // Staat dezelfde ook apart, dan eerst die uit de gewone map: die is altijd meteen te lezen.
+  const candidates = [...snapshots, ...apart].filter((s) => s.ts <= until).sort((a, b) => b.seq - a.seq || b.ts - a.ts);
   if (!candidates.length) return null;
   // De tijd in de naam is van na het inpakken, vandaar een dag erbij.
   const later = [...snapshots].reverse().find((s) => s.ts > until + 864e5 && !segments.some((x) => x.end <= s.seq && x.termMax > s.term))?.seq;

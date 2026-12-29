@@ -1,0 +1,6 @@
+{
+ "{0}: de losse back-up staat er niet goed": "{0}: the single backup was not stored correctly",
+ "Een losse back-up staat klaar in {0}": "A single backup is ready in {0}",
+ "Een losse back-up is over zijn einddatum en is weggehaald": "A single backup passed its end date and was removed",
+ "Een losse back-up is weggehaald, zoals gevraagd": "A single backup was removed, as requested"
+}

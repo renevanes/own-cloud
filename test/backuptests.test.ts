@@ -61,7 +61,7 @@ test("mislukt: de reden in een vast woord", async () => {
 });
 
 test("nog nooit getest, en een test die nu loopt", async () => {
-  const { doelen, ...leeg } = (await haal()).json; assert.deepEqual(leeg, { cluster: true, aantal: 0, mislukt: 0, leeg: 0, bezig: null, gevuld: false, bewaren: { dagen: 0, plekken: [] }, tests: [] }); assert.deepEqual(doelen.map((d: any) => [d.id, d.stand]), [["compleet", "nooit"], ["heel", "nooit"], ["terug", "nooit"], ["ramp", "nooit"]]);
+  const { doelen, ...leeg } = (await haal()).json; assert.deepEqual(leeg, { cluster: true, aantal: 0, mislukt: 0, leeg: 0, bezig: null, gevuld: false, tests: [] }); assert.deepEqual(doelen.map((d: any) => [d.id, d.stand]), [["compleet", "nooit"], ["heel", "nooit"], ["terug", "nooit"], ["ramp", "nooit"]]);
   db.prepare("INSERT INTO cluster_jobs (id, type, status, created, updated) VALUES ('d', 'drill', 'pending', ?, ?)").run(NU, NU);
   const plek = [{ naam: "Amsterdam · Scaleway", land: "NL" }, { naam: "Parijs · Scaleway", land: "FR" }], bezig = async () => (await haal()).json.bezig;
   assert.deepEqual(await bezig(), { sinds: NU, wacht: null, plekken: plek.map((p) => ({ ...p, stand: "straks" })) });
@@ -71,16 +71,6 @@ test("nog nooit getest, en een test die nu loopt", async () => {
   // Waarom hij even niets doet: de rem na een onverwachte stop, of stilgezet door de eigenaar.
   setSetting("druk_rem", JSON.stringify({ backuptest: { n: 2, tot: NU + DAG, laatst: NU } })); assert.deepEqual((await bezig()).wacht, { om: "rem", tot: NU + DAG });
   setSetting("druk_pauze", JSON.stringify({ backuptest: { van: NU, tot: 0 } })); assert.deepEqual((await bezig()).wacht, { om: "stil", tot: 0 }); setSetting("druk_rem", "{}"); setSetting("druk_pauze", "{}");
-});
-
-test("hoe lang back-ups blijven: per opslagplaats wat er staat en wat er weg zou gaan, uit de laatste controle", async () => {
-  const niets = { volledig: 0, los: 0, bytes: 0 }, dun = { bytes: 5e9, volledig: 120, sinds: NU - 120 * DAG, weg: { 92: { volledig: 26, los: 900, bytes: 1e9 }, 183: niets, 365: niets } };
-  const rij = (store: string, o = {}) => ({ store, kenmerk: `k-${store}`, ok: true, stand: "goed", durationMs: 1, totaal: 1, mist: 0, stuk: 0, ...o }), zetRij = db.prepare("INSERT INTO cluster_events (ts, level, kind, message, data) VALUES (?, 'info', 'proef.compleet', 'x', ?)");
-  zetRij.run(NU - DAG, JSON.stringify([rij("scaleway-fr-par", { dun })]));
-  zetRij.run(NU, JSON.stringify([rij("scaleway-nl-ams", { dun }), rij("scaleway-fr-par"), rij("al-weg", { dun })])); // zonder `dun`: een werkopslag of een eigen machine
-  const was = svc.getSetting; svc.getSetting = (k: string) => (k === "backup_dicht" ? JSON.stringify(["k-scaleway-nl-ams"]) : was(k));
-  try { assert.deepEqual((await haal()).json.bewaren, { dagen: 0, plekken: [{ naam: "Amsterdam · Scaleway", land: "NL", dicht: true, ...JSON.parse(JSON.stringify(dun)) }] }); }
-  finally { svc.getSetting = was; }
 });
 
 test("een lege test telt niet als gelukt, ook niet uit een oudere versie", async () => {

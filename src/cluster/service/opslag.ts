@@ -11,6 +11,9 @@ import { perPlek } from "../backupdoelen.js";
 import { createJob } from "../jobs.js";
 import { heeftInhoud } from "../testuitslag.js";
 import { makeSnapshot, uploadSegment } from "../backup.js";
+import { vergeetInhoud } from "../backupkaart.js";
+import { keuzes, schemaVoor } from "../backupkeuzes.js";
+import { soortNaam } from "../bewaarschema.js";
 import { totWaar } from "../snoeien.js";
 import { eisPlaatsVoorBackup } from "../schijfwacht.js";
 import type { ClusterService } from "../service.js";
@@ -109,24 +112,32 @@ export function backupMislukt(cluster: ClusterService, e: Error & { code?: strin
 
 /** Eén tegelijk: elke volledige back-up zet eerst een kopie van de hele database op de schijf. */
 const bezig = new WeakMap<ClusterService, Promise<unknown>>();
-export async function snapshot(cluster: ClusterService, stores = cluster.stores) {
-  const vorige = bezig.get(cluster) ?? Promise.resolve(), deze = vorige.catch(() => {}).then(() => maakSnapshot(cluster, stores));
+export async function eenTegelijk<T>(cluster: ClusterService, doe: () => Promise<T>): Promise<T> {
+  const vorige = bezig.get(cluster) ?? Promise.resolve(), deze = vorige.catch(() => {}).then(doe);
   bezig.set(cluster, deze);
   return deze;
 }
+export const snapshot = (cluster: ClusterService, stores = cluster.stores) => eenTegelijk(cluster, () => maakSnapshot(cluster, stores));
 
-async function maakSnapshot(cluster: ClusterService, stores: ClusterService["stores"]) {
+/** Een volledige back-up op de schijf van deze server, voor zolang `doe` ermee bezig is. */
+export async function verseBackup<T>(cluster: ClusterService, doe: (snap: Awaited<ReturnType<typeof makeSnapshot>>) => Promise<T>): Promise<T> {
   await eisPlaatsVoorBackup(cluster);
   const tmpDir = path.join(cluster.dataDir, "tmp");
   fs.mkdirSync(tmpDir, { recursive: true });
   const snap = await makeSnapshot(cluster.db!, cluster.keys.db!, tmpDir);
   // Een server die hiervan terugkomt moet alle bestanden kunnen vinden: eerst die, dan de back-up. Lukt dat niet, dan liever deze dan geen.
   if (!(await cluster.kopie.alles(60_000))) console.warn("back-up: nog niet elk bestand staat op een tweede plek");
+  try { return await doe(snap); } finally { await snap.cleanup(); }
+}
+
+const maakSnapshot = (cluster: ClusterService, stores: ClusterService["stores"]) => verseBackup(cluster, async (snap) => {
+  const keuze = keuzes(cluster);
   let ok = 0;
   // Wat het nu doet eerst: hangt er een, dan staat de back-up intussen al op de andere plekken.
   for (const s of [...stores].sort((a, b) => Number(cluster.storeFout.has(a.name)) - Number(cluster.storeFout.has(b.name)))) {
     try {
-      await s.put(snap.key, snap.open(), snap.size);
+      // De soort opslag die de eigenaar voor nieuwe back-ups koos; in een werkopslag altijd de gewone.
+      await s.put(snap.key, snap.open(), snap.size, s.purpose === "backup" ? soortNaam(s.config, schemaVoor(keuze, s.config).kort) : undefined);
       cluster.storeProgress.set(s.name, Math.max(cluster.storeProgress.get(s.name) ?? 0, snap.seq));
       cluster.metSnapshot.add(s.name); cluster.storeFout.delete(s.name);
       ok++;
@@ -141,7 +152,7 @@ async function maakSnapshot(cluster: ClusterService, stores: ClusterService["sto
     const mb = snap.plainSize / 1e6;
     cluster.event("snapshot", `Volledige back-up gemaakt (${mb < 1 ? Math.max(1, Math.round(snap.plainSize / 1024)) + " kB" : mb.toFixed(1).replace(".", ",") + " MB"}) in ${ok === 1 ? "1 opslagplaats" : `${ok} opslagplaatsen`}`, "info", { seq: snap.seq, size: snap.size });
   }
-  await snap.cleanup();
+  vergeetInhoud(cluster);
   cluster.uploadedSeq = totWaar(cluster.stores.map((s) => cluster.storeProgress.get(s.name) ?? 0), lastSeq(cluster.db!));
   return snap;
-}
+});

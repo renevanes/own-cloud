@@ -31,8 +31,6 @@ registreerInstelling({ id: "elders-kopie", naam: "Hoe lang een tijdelijke kopie 
   soort: "getal", vak: "bewaren", standaard: 1, alleenCloud: true, keuzes: [[1, "Een uur"], [24, "Een dag"], [168, "Een week"]] });
 registreerInstelling({ id: "oude-databases", naam: "Oude databases zelf opruimen", uitleg: "Neemt een andere server het over, dan blijft de database van daarvoor staan. Je cloud bewaart dan alleen wat er nog niet in de nieuwe staat, en wist de rest.",
   soort: "aan", vak: "bewaren", standaard: true, alleenCloud: true });
-registreerInstelling({ id: "back-ups-bewaren", naam: "Hoe lang elke back-up blijft", uitleg: "Zo lang kun je naar elk moment terug. Van daarvoor blijft er één back-up per maand, de rest gaat voorgoed weg. Bij Back-uptests zie je eerst wat dat is.",
-  soort: "getal", vak: "bewaren", standaard: 0, alleenCloud: true, keuzes: [[0, "Altijd"], [365, "Een jaar"], [183, "Een half jaar"], [92, "Drie maanden"]] });
 registreerInstelling({ id: "link-duur", naam: "Hoe lang een nieuwe link werkt", uitleg: "Dit staat klaar als je iets met een link deelt. Per link kun je iets anders kiezen.",
   soort: "getal", vak: "delen", standaard: 7, strengst: kortst, keuzes: [[1, "1 dag"], [7, "7 dagen"], [30, "30 dagen"], [90, "90 dagen"]] });
 registreerInstelling({ id: "mail-per-uur", naam: "Mail naar buiten per uur", uitleg: "Zoveel ontvangers buiten je cloud mag iemand hooguit per uur mailen. Lager beperkt de schade als een account gestolen wordt.",
@@ -54,7 +52,5 @@ export const roosterDagen = () => cloudGeldt("rooster-bewaren") as number;
 export const logboekDagen = () => cloudGeldt("cloudlogboek") as number;
 export const centraallogDagen = () => cloudGeldt("centraallog") as number;
 export const oudeDatabasesWeg = () => cloudGeldt("oude-databases") as boolean;
-/** 0 = altijd alles. */
-export const backupDagen = () => cloudGeldt("back-ups-bewaren") as number;
 export const prijzenDagen = () => cloudGeldt("prijzen-bewaren") as number;
 export const mailGrens = () => ({ uur: cloudGeldt("mail-per-uur") as number, dag: cloudGeldt("mail-per-dag") as number });
