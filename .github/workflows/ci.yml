@@ -135,7 +135,7 @@ jobs:
       - run: npm run build
         if: matrix.groep == 'kort'
       - run: npx playwright install --only-shell chromium   # voor de proeven met webtaken: een echte browser in het hok
-        if: matrix.groep == 'kort'
+        if: matrix.groep == 'lang'
       - run: npm test -- ${{ matrix.groep }}
 
   browser:
