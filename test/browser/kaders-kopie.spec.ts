@@ -30,7 +30,9 @@ test.afterAll(() => { db?.close(); rmSync(map, { recursive: true, force: true })
 
 for (const [taal, locale] of [["nl", "nl-NL"], ["en", "en-GB"]]) test(`de kopie openen zonder cloud, en alles erin vinden (${taal})`, async ({ browser }) => {
   const context = await browser.newContext({ locale, viewport: { width: 360, height: 780 }, serviceWorkers: "block", deviceScaleFactor: process.env.BEELD ? 2 : 1 }), page = await context.newPage(), fout: string[] = [], buiten: string[] = [], geopend: any[] = [];
-  page.on("pageerror", (e) => fout.push(e.message)); page.on("request", (r) => { if (!r.url().startsWith(ORIGIN) && !/^(about|data|blob):/.test(r.url())) buiten.push(r.url()); });
+  page.on("pageerror", (e) => fout.push(e.message));
+  // Wat echt naar buiten gaat. Niet page.on("request"): de browser op GitHub meldt daar ook wat de pagina zelf al tegenhield.
+  await context.route((u) => /^https?:$/.test(u.protocol) && u.origin !== ORIGIN, (r) => { buiten.push(r.request().url()); return r.abort(); });
   await page.route(`${ORIGIN}/**`, (route) => {
     const pad = new URL(route.request().url()).pathname, file = pad === "/herhaling.js" ? bundel : [`android/app/src/main/www${pad}`, `web-console${pad}`, `web${pad}`].find((f) => existsSync(f));
     if (!file) return route.fulfill({ status: 404 });
