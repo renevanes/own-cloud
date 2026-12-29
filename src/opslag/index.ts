@@ -22,6 +22,7 @@ import { alleGroepen } from "../groepen/index.js";
 import { allePostvakken, mijnPostvakken } from "../postvakken/toegang.js";
 import { listUsers, OWNER_ID, removeUnreferencedFiles, storageLimit, storageUsage } from "../users.js";
 import { vastTot } from "../bestanden/bewaard.js";
+import { slotOp } from "../bewaartermijn/vast.js";
 import { VEEG } from "./inpakken.js";
 import { oudeDatabases, schijf, vergeet, wisResten } from "./schijf.js";
 import { blocked, fail, getFile } from "../bestanden/basis.js";
@@ -68,13 +69,13 @@ export async function vanPersoon(me: number) {
 const DUBBEL = `SELECT id, name, size, sha256, parent_id FROM files WHERE user_id = ? AND deleted_at IS NULL AND is_folder = 0 AND size > 0
     AND sha256 IN (SELECT sha256 FROM files WHERE user_id = ? AND deleted_at IS NULL AND is_folder = 0 GROUP BY sha256 HAVING COUNT(*) > 1) ORDER BY size DESC, sha256, created, id`;
 interface DubbelRij { id: number; name: string; size: number; sha256: string; parent_id: number | null }
-const dubbel = async (me: number) => groepeer(await ernaast<DubbelRij>(DUBBEL).all(me, me));
-function groepeer(rijen: DubbelRij[]) {
+const dubbel = async (me: number) => groepeer(await ernaast<DubbelRij>(DUBBEL).all(me, me), me);
+function groepeer(rijen: DubbelRij[], me: number) {
   const groepen = new Map<string, DubbelRij[]>();
   for (const r of rijen) { const g = groepen.get(r.sha256); if (g) g.push(r); else groepen.set(r.sha256, [r]); }
   return [...groepen.values()].map((g) => {
     const gedeeld = new Set(g.filter((r) => isShared(r.id)).map((r) => r.id)), houd = g.find((r) => gedeeld.has(r.id)) ?? g[0]; // wat vastligt in de bewaarmap (bestanden/bewaard.ts) blijft altijd staan
-    return { sha256: g[0].sha256, size: g[0].size, houd, weg: g.filter((r) => r !== houd && !gedeeld.has(r.id) && !vastTot(r.id)) };
+    return { sha256: g[0].sha256, size: g[0].size, houd, weg: g.filter((r) => r !== houd && !gedeeld.has(r.id) && !vastTot(r.id) && !slotOp({ id: r.id, user_id: me })) };
   }).filter((g) => g.weg.length).sort((a, b) => b.size * b.weg.length - a.size * a.weg.length);
 }
 
@@ -114,7 +115,7 @@ export function opslagRoutes(app: FastifyInstance) {
   /** Overtollige exemplaren naar de prullenbak: van één groep, of van allemaal. */
   app.post<{ Body: { sha256?: string } }>("/api/opslag/dubbel", { schema: { body: object({ sha256: { type: "string", pattern: "^[0-9a-f]{64}$" } }) } }, async (req) => {
     let aantal = 0, bytes = 0;
-    db.transaction(() => { for (const g of groepeer(db.prepare(DUBBEL).all(uid(req), uid(req)) as DubbelRij[])) if (!req.body.sha256 || g.sha256 === req.body.sha256) for (const w of g.weg) { trash(getFile(w.id)!); aantal++; bytes += g.size; } })();
+    db.transaction(() => { for (const g of groepeer(db.prepare(DUBBEL).all(uid(req), uid(req)) as DubbelRij[], uid(req))) if (!req.body.sha256 || g.sha256 === req.body.sha256) for (const w of g.weg) { trash(getFile(w.id)!); aantal++; bytes += g.size; } })();
     return { ok: true, aantal, bytes };
   });
 

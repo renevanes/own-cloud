@@ -1,0 +1,23 @@
+{
+ "Kies wat je wilt houden.": "Choose what you want to keep.",
+ "Kies een dag die nog komt.": "Choose a day that is still to come.",
+ "Uit Postvak IN verplaats je mail vaak. Zet mail liever vast in Archief of Verzonden, of met een label.": "You often move mail out of the Inbox. Lock mail in Archive or Sent instead, or with a label.",
+ "Bewaartermijn korter of weg": "Retention period shortened or removed",
+ "Slot eerder eraf": "Lock removed early",
+ "Dit label bestaat niet meer.": "This label no longer exists.",
+ "Je cloud is deze lijst al aan het opruimen.": "Your cloud is already cleaning up this list.",
+ "Je kunt hooguit {0} bewaartermijnen hebben.": "You can have at most {0} retention periods.",
+ "Je servers worden nog bijgewerkt. Bewaartermijnen kan zodra alle dataservers de nieuwste versie draaien.": "Your servers are still being updated. Retention periods will work once all data servers run the latest version.",
+ "Bij mail telt de datum van het bericht.": "For mail, the date of the message counts.",
+ "De lijst is intussen veranderd. Kijk hem nog eens na.": "The list has changed in the meantime. Please check it again.",
+ "Bewaartermijn gekozen": "Retention period chosen",
+ "Dit ligt niet vast.": "This is not locked.",
+ "Dit bestand of deze map bestaat niet meer.": "This file or folder no longer exists.",
+ "Vastgezet tot een datum": "Locked until a date",
+ "Kies wat er na die tijd gebeurt, of dat het tot die tijd niet weg mag.": "Choose what happens after that time, or that it can't be removed until then.",
+ "Hier staat al een bewaartermijn op.": "This already has a retention period.",
+ "Opgeruimd na de bewaartermijn": "Cleaned up after the retention period",
+ "Deze bewaartermijn bestaat niet meer.": "This retention period no longer exists.",
+ "Daar kun je geen bewaartermijn voor kiezen.": "You can't choose a retention period for that.",
+ "Bewaartermijnen": "Retention periods"
+}

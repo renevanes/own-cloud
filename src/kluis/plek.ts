@@ -7,6 +7,7 @@
  */
 import { fail, getFile, type FileRow } from "../bestanden/basis.js";
 import { vastTot } from "../bestanden/bewaard.js";
+import { slotOp } from "../bewaartermijn/vast.js";
 import { pathOf } from "../bestanden/store.js";
 import { db, getSetting, setSetting } from "../db.js";
 import { eenmaal, vergeet } from "../momentopname.js";
@@ -68,7 +69,7 @@ export interface Wacht { f: FileRow; /** de Kluismap waar het in staat */ map: n
  * halen we het niet bij ze weg. `kanNiet` = wat in een Kluismap staat maar er niet in past, of nog bewaard moet blijven.
  */
 export function wachtrij(user: number, gedeeld: (id: number) => boolean): { items: Wacht[]; kanNiet: string[] } {
-  const items = new Map<number, Wacht>(), kanNiet: string[] = [], kan = (f: FileRow) => f.size <= MAX_BESTAND && !!f.sha256 && !vastTot(f.id);
+  const items = new Map<number, Wacht>(), kanNiet: string[] = [], kan = (f: FileRow) => f.size <= MAX_BESTAND && !!f.sha256 && !vastTot(f.id) && !slotOp(f);
   for (const map of kluismappen(user))
     for (const f of db.prepare(`${ERIN} SELECT f.* FROM files f JOIN t ON t.id = f.id WHERE f.is_folder = 0 AND f.deleted_at IS NULL ORDER BY f.id`).all(map.id) as FileRow[]) {
       if (items.has(f.id)) continue; // een Kluismap in een Kluismap
