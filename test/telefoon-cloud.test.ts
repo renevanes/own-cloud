@@ -47,8 +47,11 @@ test("de telefoon beslist mee: de hoofdserver valt weg, de reserve neemt het ove
   tel.stop(); await waitFor("zonder telefoon", async () => { await bewaart("telefoon uit"); return (await stand()).telefoons[0]?.stemt === false; }, 60_000, 500);
   process.kill(-pidOf(h, "n-first")!, "SIGSTOP"); await new Promise((r) => setTimeout(r, 6000)); await bewaart("zonder telefoon en reserve"); process.kill(-pidOf(h, "n-first")!, "SIGCONT");
 
-  // Loskoppelen: zijn sleutel doet niets meer.
-  assert.deepEqual((await waitFor("loskoppelen", async () => { const r = await vraag(`/api/cluster/telefoon/${k.json.id}`, undefined, "DELETE"); return r.status === 200 && r; })).json.telefoons, []);
-  if (process.env.TELEFOON_JAVA) { const na = new JavaTelefoon(process.env.TELEFOON_JAVA, k.json, basis); try { await waitFor("de app vergeet het zelf", () => na.regels.includes("geweigerd"), 40_000); } finally { na.stop(); } return; }
-  const na = new Telefoonlijn(k.json, 1000); try { await waitFor("geweigerd", () => na.laatste.get(reserve.id) === 401 && na.laatste.get("n-first") === 401, 20_000); } finally { na.stop(); }
+  // Loskoppelen terwijl hij met allebei contact heeft: ook de server die er niet over gaat laat hem snel los, en zijn sleutel doet niets meer.
+  const java = process.env.TELEFOON_JAVA, na = java ? new JavaTelefoon(java, k.json, basis) : new Telefoonlijn(k.json, 60_000);
+  try {
+    await waitFor("contact met de cloud", () => (na instanceof JavaTelefoon ? na.regels.some((r) => /"op":[12]/.test(r)) : na.vraagt.size === 2), 90_000); await new Promise((r) => setTimeout(r, 2000));
+    assert.deepEqual((await waitFor("loskoppelen", async () => { const r = await vraag(`/api/cluster/telefoon/${k.json.id}`, undefined, "DELETE"); return r.status === 200 && r; })).json.telefoons, []);
+    await waitFor("geweigerd", () => (na instanceof JavaTelefoon ? na.regels.includes("geweigerd") : na.laatste.get(reserve.id) === 401 && na.laatste.get("n-first") === 401), 30_000);
+  } finally { na.stop(); }
 });

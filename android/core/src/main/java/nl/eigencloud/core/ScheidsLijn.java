@@ -115,6 +115,13 @@ public final class ScheidsLijn {
         start();
     }
 
+    /** Eén server kent deze telefoon niet meer: laat de lijnen die stil liggen het ook meteen vragen, in plaats van pas na hun pauze. */
+    private void vraagAnderen(Een mij) {
+        List<Een> l;
+        synchronized (this) { l = new ArrayList<>(lijnen.values()); }
+        for (Een e : l) if (e != mij && !e.open) e.kom();
+    }
+
     private synchronized boolean allesGeweigerd() {
         for (String id : servers.keySet()) { Een e = lijnen.get(id); if (e == null || e.nee < WEIGERINGEN) return false; }
         return !stop;
@@ -156,7 +163,12 @@ public final class ScheidsLijn {
                         toestel.wakker(server, false);
                         Http.Response r;
                         try { r = v.lees((int) wacht + SPELING); } finally { toestel.wakker(server, true); tot = 0; }
-                        if (r.status == 401) { nee++; if (allesGeweigerd()) { ScheidsLijn.this.stop(); toestel.geweigerd(); return; } throw new IOException("geweigerd"); }
+                        if (r.status == 401) {
+                            nee++;
+                            if (allesGeweigerd()) { ScheidsLijn.this.stop(); toestel.geweigerd(); return; }
+                            if (nee == 1) vraagAnderen(this);
+                            throw new IOException("geweigerd");
+                        }
                         if (r.status != 200) throw new IOException("status " + r.status);
                         mis = 0; nee = 0;
                         zet(true);
@@ -172,7 +184,9 @@ public final class ScheidsLijn {
                         if (v != null) v.dicht();
                         v = null;
                         zet(false);
-                        rust(PAUZE[Math.min(mis++, PAUZE.length - 1)]);
+                        // Geweigerd: tel de pauzes opnieuw vanaf het begin, ook als deze server er lang niet was. Zo weet hij snel of hij echt is losgekoppeld.
+                        rust(PAUZE[Math.min(nee > 0 ? nee - 1 : mis, PAUZE.length - 1)]);
+                        mis++;
                     }
                 }
             } finally {
@@ -186,7 +200,7 @@ public final class ScheidsLijn {
         private void rust(long ms) {
             synchronized (rust) {
                 if (!kom) {
-                    toestel.wakker(server, false);
+                    if (nee == 0 || nee > WEIGERINGEN) toestel.wakker(server, false);
                     try { rust.wait(ms); } catch (InterruptedException e) { interrupt(); }
                     toestel.wakker(server, true);
                 }

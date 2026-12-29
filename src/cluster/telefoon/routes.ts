@@ -79,10 +79,12 @@ export function telefoonRoutes(app: FastifyInstance, kern: () => ClusterService 
     if (!t) { strafpunt(req.ip); return reply.code(401).send({ error: "Deze telefoon beslist niet mee" }); }
     const weg = new AbortController(), stop = () => weg.abort();
     req.raw.socket.once("close", stop);
+    // Loskoppelen gebeurt op de leider; ook op de andere servers hoort zijn lijn dan snel dicht te gaan, en niet pas als deze vraag na minuten verloopt.
+    const kijk = setInterval(() => { try { if (svc.db?.open && !telefoons(svc).some((x) => x.id === t.id)) stop(); } catch { /* de database wordt net vervangen */ } }, 5000);
     try {
       const berichten = await svc.lijnen.meld(t.id, req.body.antwoorden, req.body.wacht, weg.signal);
       return { berichten, stemt: svc.raft.stemtTelefoon === t.id, servers: servers(svc), host: runtime.apiServername ?? null };
-    } finally { req.raw.socket.off("close", stop); }
+    } finally { clearInterval(kijk); req.raw.socket.off("close", stop); }
   });
   app.addHook("preClose", async () => { kern()?.lijnen?.sluit(); }); // een proef kan een kern zonder lijnen meegeven
 }
