@@ -19,7 +19,7 @@ import type { Alles, OnderwerpNu, Verklaring } from "./stand.js";
 import { datumIn } from "./voorstellen.js";
 import { niveau } from "./zelf.js";
 
-export type Doe = { hoe: "rij"; lijst: Lijst; id: string } | { hoe: "akkoord" | "bijwerken" | "lijst"; lijst: Lijst } | { hoe: "onderwerp" | "stuk"; id: string } | { hoe: "toestellen" | "samen" | "toegang" | "lekken" } | { hoe: "signaal"; id: string } | { hoe: "regel"; onderwerp: string; id: string; waarde: boolean | number } | { hoe: "scherm"; naar: string };
+export type Doe = { hoe: "rij"; lijst: Lijst; id: string } | { hoe: "akkoord" | "bijwerken" | "lijst"; lijst: Lijst } | { hoe: "onderwerp" | "stuk"; id: string } | { hoe: "toestellen" | "samen" | "toegang" | "lekken" } | { hoe: "signaal"; id: string } | { hoe: "regel"; onderwerp: string; id: string; waarde: boolean | number | string } | { hoe: "scherm"; naar: string };
 /** `rang` bepaalt de volgorde: 0 en 1 kunnen niet wachten. */
 export interface Taak { id: string; wie: "klaar" | "jij"; titel: string; uitleg: string; knop: string; rang: number; tot: number | null; doe: Doe }
 

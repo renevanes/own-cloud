@@ -153,7 +153,8 @@ export const isLijst = (s: string): s is Lijst => Object.hasOwn(REGISTERS, s);
 // ───────── Wat er al klaarstaat ─────────
 
 /** `als`: alleen als dit onderdeel aan staat. */
-interface Voorstel { id: string; als?: string; waarden: () => Waarden }
+/** `als`: hoort bij dit onderdeel. `mits`: alleen als deze keuze bij Regels zo staat. */
+interface Voorstel { id: string; als?: string; mits?: () => boolean; waarden: () => Waarden }
 const TOT = "Tot iemand het weggooit", dagen = (id: string) => { const n = cloudGeldt(id) as number; return n ? `${n} dagen` : TOT; };
 /** Wat een ander bij je invult (bewaartermijn/buiten.ts). */
 const ingevuld = () => { const n = cloudGeldt("buiten-bewaren") as number; return n ? `${n} dagen na afloop` : TOT; };
@@ -161,10 +162,10 @@ export const VERWERKINGEN: Voorstel[] = [
   { id: "mail", waarden: () => ({ naam: "Mail", doel: "Berichten sturen en ontvangen", wie: "Klanten, leveranciers en andere contacten", gegevens: "Naam, mailadres en alles wat iemand schrijft of meestuurt", grondslag: "belang", ontvangers: "De mailserver van wie je mailt", bewaren: TOT, buiten: "nee" }) },
   { id: "agenda", waarden: () => ({ naam: "Agenda en contacten", doel: "Afspraken maken en mensen kunnen bereiken", wie: "Klanten, leveranciers en andere contacten", gegevens: "Naam, adres, telefoonnummer, mailadres, verjaardag en afspraken", grondslag: "belang", ontvangers: "Wie je voor een afspraak uitnodigt", bewaren: TOT, buiten: "nee" }) },
   { id: "bestanden", waarden: () => ({ naam: "Bestanden, notities en taken", doel: "Het gewone werk bewaren en delen", wie: "Iedereen die erin voorkomt", gegevens: "Wat er in de bestanden staat", grondslag: "belang", ontvangers: "Met wie je iets deelt", bewaren: TOT, buiten: "nee" }) },
-  { id: "gezien", waarden: () => ({ naam: "Wie iets opende wat je deelt", doel: "Kunnen nagaan of iemand een bestand kreeg, en wie het zag", wie: "Met wie je iets deelt", gegevens: "Naam of welke link het was, en wanneer iemand iets opende of ophaalde", grondslag: "belang", ontvangers: "Alleen wie het deelde", bewaren: dagen("gezien-bewaren"), buiten: "nee" }) },
   { id: "fotos", waarden: () => ({ naam: "Foto's", doel: "Foto's bewaren en delen", wie: "Wie op de foto staat", gegevens: "De foto, en de plaats en tijd waarop hij gemaakt is", grondslag: "belang", ontvangers: "Met wie je een album deelt", bewaren: TOT, buiten: "nee" }) },
   { id: "gezichten", als: "gezichten", waarden: () => ({ naam: "Gezichten herkennen op foto's", doel: "Foto's van dezelfde persoon bij elkaar zoeken", wie: "Wie op de foto staat", gegevens: "Een berekening van het gezicht. Dat is een bijzonder gegeven (artikel 9).", grondslag: "toestemming", ontvangers: "Niemand, het gebeurt op je eigen server", bewaren: "Tot je het herkennen uitzet", buiten: "nee", hoog: "zoek" }) },
   { id: "accounts", waarden: () => ({ naam: "Accounts en logboek", doel: "Mensen laten inloggen, en kunnen nagaan wat er gebeurde", wie: "Medewerkers en gasten", gegevens: "Naam, mailadres, toestellen, netwerkadres, wat iemand aan de cloud wijzigde, en of iemand de afspraken en lessen over veilig werken deed", grondslag: "belang", ontvangers: "Niemand", bewaren: `Een account tot het gesloten wordt, het logboek ${logboekDagen()} dagen`, buiten: "nee" }) },
+  { id: "gezien", mits: () => cloudGeldt("gezien-bijhouden") === true, waarden: () => ({ naam: "Wie iets opende wat je deelt", doel: "Kunnen nagaan of een gedeeld bestand is aangekomen, en wie erbij was", wie: "Medewerkers, gasten en wie een link kreeg", gegevens: "Welk bestand, wanneer, en wie het opende. Bij een link alleen welke link het was.", grondslag: "belang", ontvangers: "Wie het bestand deelde", bewaren: dagen("gezien-bewaren"), buiten: "nee" }) },
   { id: "werk", als: "werk", waarden: () => ({ naam: "Klanten, uren en facturen", doel: "Werk uitvoeren, rekeningen sturen en de administratie bijhouden", wie: "Klanten en leveranciers", gegevens: "Naam, adres, KVK-nummer, rekeningnummer, gewerkte uren en bedragen", grondslag: "overeenkomst", ontvangers: "De Belastingdienst en je boekhouder", bewaren: "Zeven jaar, dat vraagt de Belastingdienst", buiten: "nee" }) },
   { id: "team", als: "team", waarden: () => ({ naam: "Personeel en verlof", doel: "Afspraken met medewerkers en verlof bijhouden", wie: "Medewerkers", gegevens: "Naam, functie, werkdagen en verlof", grondslag: "overeenkomst", ontvangers: "Niemand", bewaren: "Twee jaar na het vertrek", buiten: "nee" }) },
   { id: "rooster", als: "rooster", waarden: () => ({ naam: "Rooster", doel: "Plannen wie wanneer werkt", wie: "Medewerkers", gegevens: "Naam, diensten en wanneer iemand niet kan", grondslag: "overeenkomst", ontvangers: "Collega's in hetzelfde rooster", bewaren: dagen("rooster-bewaren"), buiten: "nee" }) },
@@ -247,7 +248,7 @@ export function lijst(soort: Lijst, { leveranciers, bezittingen, kansen } = NIET
   const uit: (Rij | null)[] = [];
   if (soort === "verwerkingen") {
     const aan = new Set([...onderdelenAan(), ...(gezichten() ? ["gezichten"] : [])]);
-    for (const v of VERWERKINGEN) if (!v.als || aan.has(v.als) || bewaard.has(v.id)) uit.push(maak(v.id, false, v.waarden(), v.als && !aan.has(v.als) ? [{ tekst: "Dit onderdeel staat nu uit." }] : []));
+    for (const v of VERWERKINGEN) { const nu = (!v.als || aan.has(v.als)) && (v.mits?.() ?? true); if (nu || bewaard.has(v.id)) uit.push(maak(v.id, false, v.waarden(), nu ? [] : [{ tekst: "Dit onderdeel staat nu uit." }])); }
   }
   if (soort === "risicos") for (const r of RISICOS) uit.push(maak(r.id, false, { naam: r.naam, gevolg: r.gevolg, kans: String(kansen[r.id] ?? r.kans), ernst: String(r.ernst), doen: "kleiner" }));
   if (soort === "leveranciers") for (const l of leveranciers) uit.push(maak(l.id, false, { naam: l.naam, doet: l.doet, land: l.land, contract: l.contract, belang: l.belang }, l.weetjes));

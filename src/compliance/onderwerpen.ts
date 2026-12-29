@@ -61,7 +61,7 @@ export const ONDERWERPEN: Onderwerp[] = [
   { id: "gegevens", groep: "gegevens", naam: "Wat gevoelig is", wat: "Je kunt pas beschermen wat je kent. Spreek af welke gegevens gevoelig zijn en waar die horen.",
     vast: ["De Kluis gaat op je toestel op slot. Je cloud kan niet lezen wat erin zit."],
     vraag: "Welke gegevens zijn gevoelig, en waar horen die te staan?",
-    voorstel: "Openbaar: wat op onze website staat. Intern: ons gewone werk, dat staat in Bestanden. Vertrouwelijk: contracten, personeel en geld, dat staat in een map die alleen gedeeld is met wie het nodig heeft. Geheim: identiteitsbewijzen, wachtwoorden en medische gegevens, die staan in de Kluis.",
+    voorstel: "Openbaar: wat op onze website staat. Intern: ons gewone werk, dat staat in Bestanden. Vertrouwelijk: contracten, personeel en geld, dat staat in een map met het label Vertrouwelijk, die alleen gedeeld is met wie het nodig heeft. Geheim: identiteitsbewijzen, wachtwoorden en medische gegevens, die staan in de Kluis.",
     maanden: 12, naar: ["versleuteling", "Versleuteling"], iso: "5.9 5.12 5.13 8.11", avg: "9 25 32", cbw: "i", soc2: "CC6.1,C1.1", privacy: "A.3" },
   { id: "privacy", groep: "gegevens", naam: "Register van verwerkingen", wat: "Welke gegevens van mensen je hebt, waarvoor en hoe lang. De AVG vraagt om deze lijst. Wat je cloud al weet staat klaar.",
     lijst: "verwerkingen", iso: "5.34", avg: "5 6 13 14 25 30", soc2: "P1.1,P2.1,P3.1", privacy: "A.1 A.2", cloud: "Toestemming en doel (27018)" },
