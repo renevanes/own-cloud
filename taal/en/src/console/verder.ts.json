@@ -1,6 +1,7 @@
 {
  "{0} heeft nu geen geschikte server. Kies een andere aanbieder.": "{0} has no suitable server right now. Choose another provider.",
  "In je opslag staat geen back-up, of geen enkele opslag antwoordt. Zonder back-up kan je cloud niet verder.": "There is no backup in your storage, or none of your storage answers. Your cloud can't continue without a backup.",
+ "Je cloud antwoordt op zijn eigen adres, maar Beheer komt er via dit netwerk niet bij. Probeer een ander netwerk, bijvoorbeeld de mobiele verbinding van je telefoon.": "Your cloud answers at its own address, but Management can't reach it over this network. Try another network, for example your phone's mobile connection.",
  "Je cloud draait gewoon. Verhuizen doe je in je cloud, bij Profiel.": "Your cloud is running normally. You move it in your cloud, under Profile.",
  "{0} heeft nu geen server met {1} GB schijf, en dat heeft je cloud nodig. Kies een andere aanbieder.": "{0} has no server with a {1} GB disk right now, and your cloud needs that. Choose another provider.",
  "Kies een aanbieder uit de lijst.": "Choose a provider from the list.",
