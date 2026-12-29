@@ -39,6 +39,8 @@ function tikBevestiging() {
   if (n) { console.log("  Android vroeg om een tik"); sh(`input tap ${(+n[1] + +n[3]) / 2} ${(+n[2] + +n[4]) / 2}`); }
 }
 const open = () => sh(`am start -W -a android.intent.action.MAIN -c android.intent.category.LAUNCHER -n ${PKG}/.MainActivity`);
+/** Met de terugknop, zoals iemand dat doet. (Het pictogram opent zonder cloud het startscherm opnieuw.) */
+async function terug() { sh("input keyevent KEYCODE_BACK"); await until("terug in de app", () => voor().includes(PKG), 15_000); }
 let page: Page;
 const stand = () => page.evaluate(() => JSON.parse((window as any).EigenPhone.info()).updates.status);
 
@@ -66,10 +68,10 @@ try {
   await page.getByRole("button", { name: "Waarom lukt dat niet?" }).click();
   const venster = page.locator("#weigeringDlg"); await venster.waitFor(); await sleep(700); shot("1-uitleg"); await kijk("1-uitleg");
   await venster.locator("summary").click(); await venster.locator("[data-scherm=toestel]").click();
-  await until("Over de telefoon", () => /settings/i.test(voor())); await sleep(1500); shot("2-over-de-telefoon"); await kijk("2-over-de-telefoon"); console.log("  ", voor()); open();
+  await until("Over de telefoon", () => /settings/i.test(voor())); await sleep(1500); shot("2-over-de-telefoon"); await kijk("2-over-de-telefoon"); console.log("  ", voor()); await terug();
   sh("settings put global development_settings_enabled 1");
   await venster.locator("[data-scherm=ontwikkelaar]").click();
-  await until("Opties voor ontwikkelaars", () => /settings/i.test(voor())); await sleep(1500); shot("3-ontwikkelaar"); await kijk("3-ontwikkelaar"); console.log("  ", voor()); open();
+  await until("Opties voor ontwikkelaars", () => /settings/i.test(voor())); await sleep(1500); shot("3-ontwikkelaar"); await kijk("3-ontwikkelaar"); console.log("  ", voor()); await terug();
   klopt(await venster.isVisible(), "terug in de app staat de uitleg er nog");
 
   // De maker is bekend (antwoord 1): dezelfde knop werkt de app nu gewoon bij.
