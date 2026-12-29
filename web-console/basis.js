@@ -126,6 +126,12 @@ export async function readClipboard() {
   try { return await navigator.clipboard.readText(); } catch { return ""; }
 }
 
+/** Naar het klembord; in de app als gevoelig gemarkeerd (Android toont het dan niet in de melding). */
+export async function kopieer(text) {
+  try { if (NATIVE?.copySecret) { NATIVE.copySecret(text); return true; } } catch { /* oude app */ }
+  try { await navigator.clipboard.writeText(text); return true; } catch { return false; }
+}
+
 export const resultItems = (steps) => steps.map((x) => `<li class="${x.ok ? "" : "bad"}">${esc(x.label)}${x.detail ? `<small>${esc(x.detail)}</small>` : ""}</li>`).join("");
 
 /** Invoervelden voor inloggegevens van een aanbieder (uit de registry: label, geheim, uitleg, optioneel). */

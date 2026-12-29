@@ -1,3 +1,7 @@
 {
+ "<b>Eerst overzetten:</b> staan er bij {0} nog andere regels, zoals voor mail? Zet die dan eerst over naar {1}, anders werken ze niet meer.": "<b>Move these first:</b> are there other records at {0}, such as for mail? Then move them to {1} first, otherwise they stop working.",
+ "Alleen het adres bijhouden": "Only keep the address up to date",
+ "Je cloud blijft dan van je regels voor mail af. Verhuist hij, dan verhuist je adres vanzelf mee.": "Your cloud then leaves your mail records alone. If it moves, your address moves along by itself.",
+ "{0} is een deel van {1}. Open de DNS van {2}, haal de regels voor <b>{3}</b> weg en zet er voor die naam deze regels van het soort NS bij:": "{0} is part of {1}. Open the DNS of {2}, remove the records for <b>{3}</b> and add these records of type NS for that name:",
  "Bijvoorbeeld include:spf.brevo.com": "For example include:spf.brevo.com"
 }

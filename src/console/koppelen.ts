@@ -5,10 +5,13 @@
 import crypto from "node:crypto";
 import dnsp from "node:dns/promises";
 import path from "node:path";
+import { CentralDesec } from "../adressen/desec.js";
 import { getAdapter } from "../cluster/adapters.js";
 import { checkStorage, genericServersCheck, row, type KeyCheck } from "../cluster/adapters/check.js";
+import { desecApi } from "../cluster/adapters/desec.js";
 import { prepareStore } from "../cluster/admin.js";
-import type { Placement } from "../cluster/config.js";
+import { adresNamen } from "../cluster/adresvolgt.js";
+import type { DnsConfig, Placement } from "../cluster/config.js";
 import { dnsFields } from "../cluster/dns.js";
 import { makeProvider } from "../cluster/providers.js";
 import type { StoreConfig } from "../cluster/stores.js";
@@ -40,6 +43,10 @@ export function normalizeDomain(input: string | undefined, mode: string) {
   if (!/^[a-z0-9-]+(\.[a-z0-9-]+)+$/.test(d)) throw new Error(mode === "sub" ? "Kies eerst een vrije naam" : "Vul een domeinnaam in, zoals vanes.nl");
   return d;
 }
+
+/** Een token dat bij deSEC alleen het adres van je cloud kan wijzigen. Mag de sleutel van de eigenaar er geen maken, dan die sleutel zelf. */
+const alleenAdres = (token: string, domein: string) => new CentralDesec({ token, url: desecApi() })
+  .scopedToken(domein, "eigen cloud", adresNamen().flatMap((subname) => ["A", "AAAA"].map((type) => ({ subname, type })))).then((t) => t.token, (e: { status?: number }) => { if (e.status === 403) return token; throw e; });
 
 export async function delegated(domain: string, ns: string[]) {
   const cur = (await dnsp.resolveNs(domain).catch(() => [] as string[])).map((x) => x.toLowerCase().replace(/\.$/, ""));
@@ -151,8 +158,10 @@ export function koppelaar(k: Kluis) {
    * DNS koppelen bij een aanbieder met DNS uit de registry (deSEC, Hetzner, Scaleway, Exoscale, OVHcloud, …) of
    * handmatig. Inloggegevens: de sleutel van dezelfde aanbieder bij Servers, daarover wat eerder voor DNS gekoppeld
    * was, daarover wat de gebruiker nu invult (gemaskeerde waarden "••…" tellen niet).
+   * `alleen`: je cloud houdt alleen zijn eigen adres bij en blijft van de andere regels af, zoals die voor mail. Bij deSEC krijgt hij dan een sleutel die ook niet
+   * meer kan, als het token van de eigenaar er een mag maken.
    */
-  async function configureDns(c: AdminConfig, mode: string, tokenIn?: string, fieldsIn?: Record<string, string>) {
+  async function configureDns(c: AdminConfig, mode: string, tokenIn?: string, fieldsIn?: Record<string, string>, alleen = false) {
     const d = c.domain!;
     if (mode === "manual") {
       c.dns = [];
@@ -165,14 +174,18 @@ export function koppelaar(k: Kluis) {
     const fields = dnsFieldsFor(c, mode, { ...(fieldsIn ?? {}), ...(tokenIn ? { token: tokenIn } : {}) });
     const missing = want.filter((f) => !f.optional && !fields[f.key]);
     if (missing.length) throw new Error(missing.length === 1 && missing[0].key === "token" ? "Vul je API-token in" : `Vul in: ${missing.map((f) => f.label).join(", ")}`);
+    const eerder = c.dns.find((x) => x.type === mode);
+    if (!alleen && eerder?.alleenAdressen && dnsFields(eerder).token && ![tokenIn, fieldsIn?.token].some((x) => x?.trim() && !x.startsWith("••"))) throw new Error("De sleutel van nu mag alleen het adres wijzigen. Vul een nieuwe in, dan kan je cloud ook de regels voor mail zetten.");
     const { nameservers: ns } = await a.dns!.connect(fields, d);
-    const { token, ...rest } = fields;
-    c.dns = [{ type: mode, name: mode, ...(token ? { token } : {}), zone: d, ...(Object.keys(rest).length ? { fields: rest } : {}) }];
+    const { token: gegeven, ...rest } = fields, token = alleen && mode === "desec" && !(eerder?.alleenAdressen && gegeven === eerder.token) ? await alleenAdres(gegeven, d) : gegeven;
+    const nieuw: DnsConfig = { type: mode, name: mode, ...(token ? { token } : {}), zone: d, ...(Object.keys(rest).length ? { fields: rest } : {}), ...(alleen ? { alleenAdressen: true } : {}) };
+    // Houdt je cloud het adres al bij een andere aanbieder bij, dan blijft dat zo: met twee werkt het ook als er een uitligt.
+    c.dns = [nieuw, ...(alleen ? c.dns.filter((x) => x.alleenAdressen && x.type !== mode) : [])];
     c.console.dnsMode = mode;
     c.console.nameservers = ns;
     k.save();
     // dedyn.io-namen staan meteen goed: deSEC beheert dedyn.io zelf.
-    return { ok: true, ns, delegated: d.endsWith(".dedyn.io") ? true : await delegated(d, ns) };
+    return { ok: true, ns, delegated: d.endsWith(".dedyn.io") ? true : await delegated(d, ns), alleen };
   }
 
   function dnsAdapter(mode: string) {

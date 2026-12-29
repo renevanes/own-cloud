@@ -10,8 +10,8 @@ export function domeinRoutes(s: Routes, k: Kluis) {
   const { configureDns, keyChecks, checksAfter } = koppelaar(k);
 
   // ── DNS ──
-  s.post<{ Body: { mode: string; token?: string; fields?: Record<string, string> } }>("/api/dns", async (req, reply) => {
-    try { return await configureDns(k.cfg(), req.body.mode, req.body.token, req.body.fields); } catch (e) {
+  s.post<{ Body: { mode: string; token?: string; fields?: Record<string, string>; alleen?: boolean } }>("/api/dns", async (req, reply) => {
+    try { return await configureDns(k.cfg(), req.body.mode, req.body.token, req.body.fields, req.body.alleen === true); } catch (e) {
       const a = getAdapter(req.body.mode);
       const extra = a?.dns && !/^Vul /.test((e as Error).message) ? await checksAfter({ kind: "dns", id: req.body.mode, fields: { ...(req.body.fields ?? {}), ...(req.body.token ? { token: req.body.token } : {}) } }) : {};
       return reply.code(400).send({ error: (e as Error).message, ...extra });
@@ -24,7 +24,7 @@ export function domeinRoutes(s: Routes, k: Kluis) {
   });
   s.get("/api/dns/check", async () => {
     const c = k.cfg();
-    return { ns: c.console.nameservers ?? null, delegated: c.console.nameservers ? await delegated(c.domain!, c.console.nameservers) : null, current: await dnsp.resolveNs(c.domain!).catch(() => []) };
+    return { ns: c.console.nameservers ?? null, delegated: c.console.nameservers ? await delegated(c.domain!, c.console.nameservers) : null, alleen: c.dns.some((d) => d.alleenAdressen), current: await dnsp.resolveNs(c.domain!).catch(() => []) };
   });
 
   // ── Domein wijzigen (vóór de start) ──
@@ -50,13 +50,13 @@ export function domeinRoutes(s: Routes, k: Kluis) {
   s.post<{ Body: { captchaId: string; solution: string; email?: string } }>("/api/desec/register", async (req, reply) => {
     try { const r = await extras.desecRegister(k.cfg(), req.body); k.save(); return r; } catch (e) { return reply.code(400).send({ error: (e as Error).message }); }
   });
-  s.post("/api/desec/finish", async (_req, reply) => {
+  s.post<{ Body?: { alleen?: boolean } }>("/api/desec/finish", async (req, reply) => {
     const c = k.cfg();
     try {
       const token = await extras.desecFinish(c);
       if (!token) return { pending: true, email: c.console.desec?.email };
       k.save();
-      return await configureDns(c, "desec", token);
+      return await configureDns(c, "desec", token, undefined, req.body?.alleen === true);
     } catch (e) { k.save(); return reply.code(400).send({ error: (e as Error).message }); }
   });
 

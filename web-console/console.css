@@ -130,8 +130,12 @@ label small { color: var(--muted); }
 .preset .price { font-weight: 600; font-variant-numeric: tabular-nums; }
 .preset p { margin: 0; font-size: 14px; color: var(--muted); }
 
-.ns { display: grid; gap: 6px; margin: 8px 0; }
-.ns code { font: inherit; font-weight: 600; background: var(--sunk); padding: 6px 10px; border-radius: var(--radius-s); }
+.ns { display: grid; grid-template-columns: minmax(0, 1fr); gap: 6px; margin: 8px 0; }
+.ns code { font: inherit; font-weight: 600; background: var(--sunk); padding: 6px 10px; border-radius: var(--radius-s); overflow-wrap: anywhere; }
+.alleenAdres small { display: block; color: var(--muted); }
+#adresNoot p { margin: 8px 0; }
+#adresNoot code { background: var(--panel); }
+#adresNoot .actions { margin: 12px 0 0; }
 
 /* Voortgang */
 .progress { list-style: none; margin: 8px 0 0; padding: 0; position: relative; }
@@ -176,7 +180,7 @@ label small { color: var(--muted); }
   .trail li:not(.now) span.t, .trail li:not(.now) a { display: none; }
   .presets { grid-template-columns: 1fr; }
   .key { grid-template-columns: repeat(2, 1fr); }
-  .dash { grid-template-columns: 1fr; padding: 8px 16px 40px; gap: 16px; }
+  .dash { grid-template-columns: minmax(0, 1fr); padding: 8px 16px 40px; gap: 16px; }
   .dash .mapwrap { position: static; max-width: 340px; }
 }
 

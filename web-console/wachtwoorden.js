@@ -1,6 +1,6 @@
 /** Wachtwoorden laten maken, bewaren en kopiëren. */
 import { icoon } from "/shared/iconen.js";
-import { $, api, busy, esc, formMsg, NATIVE, root } from "./basis.js";
+import { $, api, busy, esc, formMsg, kopieer, NATIVE, root } from "./basis.js";
 import { fingerVault } from "./kluis.js";
 
 /** Zonder tekens die op elkaar lijken (I/l/1, O/0): 24 + 24 + 8 = 56 tekens. */
@@ -55,12 +55,6 @@ export function makePassword() {
   }
 }
 
-/** Naar het klembord; in de app als gevoelig gemarkeerd (Android toont het dan niet in de melding). */
-async function copySecret(text) {
-  try { if (NATIVE?.copySecret) { NATIVE.copySecret(text); return true; } } catch { /* oude app */ }
-  try { await navigator.clipboard.writeText(text); return true; } catch { return false; }
-}
-
 /** Link "Wachtwoord laten maken" naast een "Account maken": opent het venster met de naam al ingevuld. */
 export const pwLink = (naam) => `<a class="link" href="#" data-pwnew="${esc(naam)}">Wachtwoord laten maken</a>`;
 document.addEventListener("click", (e) => {
@@ -86,7 +80,7 @@ function pwDialog(w, id, vast, onChange) {
   dlg.onclick = async (e) => {
     const r = e.target.dataset?.r;
     if (r === "close") dlg.close();
-    if (r === "copy") { const ok = await copySecret(w.wachtwoord); m.textContent = ok ? "Gekopieerd." : "Kopiëren lukte niet; selecteer het wachtwoord en kopieer het zelf."; m.className = "msg " + (ok ? "ok" : "err"); }
+    if (r === "copy") { const ok = await kopieer(w.wachtwoord); m.textContent = ok ? "Gekopieerd." : "Kopiëren lukte niet; selecteer het wachtwoord en kopieer het zelf."; m.className = "msg " + (ok ? "ok" : "err"); }
     if (r === "del") {
       if (!confirm(`Het wachtwoord van ${w.naam} wissen? Weet je het zelf niet meer, dan kun je het niet meer opvragen.`)) return;
       try { await api("/api/wachtwoorden/wissen", { method: "POST", body: { id } }); dlg.close(); onChange?.(); } catch (err) { m.textContent = err.message; m.className = "msg err"; }

@@ -122,6 +122,9 @@ Na de start blijft de console nuttig:
 - **Wakker maken** als alles slaapt (de console is dan het enige dat nog "leeft" — draai hem eventueel op een Raspberry Pi thuis).
 - **Ergens anders verder** (`src/console/verder.ts`, `web-console/verder.js`): geeft geen enkele server antwoord, of slaapt je cloud, dan kies je zelf een aanbieder, een plek en een grootte, ook bij een aanbieder waar je
   nog niets had. De cloud begint daar met één server en de laatste back-up; meer servers kies je daarna bij Profiel. Hoeveel schijf je cloud nodig heeft staat in `manifest.enc` (`schijf`), dus een server waar niet alles op past valt af. Beheer begint er nooit uit zichzelf mee.
+- **Het adres bij een verhuizing** (`src/console/adreswijzer.ts`). Houdt je cloud de DNS bij, dan verhuist het adres vanzelf mee. Regel je de DNS zelf, dan zegt het overzicht welk adres er bij `cloud.` en `mail.` moet
+  staan en welk oud adres weg moet, tot het klopt. Bij *Domein koppelen* kan je cloud het overnemen met *Alleen het adres bijhouden* (`alleenAdressen`): hij blijft dan van de regels voor mail af, en bij deSEC krijgt hij
+  een eigen sleutel die alleen die vier regels kan wijzigen. Mag jouw token geen sleutels maken, dan gebruikt hij dat token zelf.
 - **Back-up testen vanaf je eigen computer**: herstel uit elke opslag, buiten het cluster om.
 - **Database downloaden** (ook naar een eerder moment).
 - **Instellingen**: wijzigingen in opslag, aanbieders, DNS of relay worden ondertekend naar het draaiende cluster gestuurd.
