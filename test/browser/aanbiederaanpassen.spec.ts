@@ -62,7 +62,7 @@ test("aanbieder aanpassen, zelf toevoegen en opslag koppelen op de telefoon", as
   await dlg.getByText("Werkopslag voor je archief").click(); await dlg.locator("[name=plek]").selectOption("nl-ams"); maken = { aanbieder: "scaleway", plek: "nl-ams", doel: "werk", sinds: 1 }; await vul();
   await expect(page.locator("dialog[open]")).toHaveCount(0); expect(gestuurd.at(-1)).toEqual(["POST", "scaleway/opslag/maken", { plek: "nl-ams", doel: "werk", velden: SLEUTEL, password: "browser-test-password", code: "" }]);
   await expect(root.locator(".note[role=status]")).toContainText("Je cloud maakt opslag bij Scaleway in Amsterdam"); await shot("bezig");
-  maken = { ...maken, fout: "Deze sleutel mag bij Scaleway geen project maken." }; await page.reload(); await expect(root.locator("[role=alert]")).toContainText("mag bij Scaleway geen project maken"); await shot("mislukt");
+  maken = { ...maken, fout: "Deze sleutel mag bij Scaleway geen project maken." }; await page.reload(); await expect(root.locator("[role=alert]")).toContainText("mag bij Scaleway geen project maken"); await shot("mislukt"); expect(await root.locator("[data-vergeet]").evaluate((b) => b.getBoundingClientRect().right <= innerWidth), "Verbergen staat in beeld").toBe(true);
   await root.locator("[data-nogeens]").click(); await expect(dlg.locator("[name=doel][value=werk]")).toBeChecked(); await dlg.locator("[data-dicht]").click();
   await root.locator("[data-vergeet]").click(); await expect(root.locator("[data-vergeet]")).toHaveCount(0); expect(gestuurd.at(-1)).toEqual(["DELETE", "opslag-maken", null]);
 
