@@ -1,18 +1,21 @@
 /** De kosten van je cloud: meten wat er in de opslag staat, en dat naast de eigen prijslijst en het verbruik bij de aanbieders leggen. */
 import { adapters, getAdapter } from "../adapters.js";
-import { estimate, storeOfferId } from "../costs.js";
+import { estimate, metErbij, storeOfferId, type Erbij } from "../costs.js";
+import { extraServers } from "../extraserver.js";
 import { isNotLeader } from "../fence.js";
 import { aanbieder, laagVan, telOp } from "../lagen.js";
-import { TOON, lijst, prijsBij, serverPrijs } from "../prijzen.js";
+import { TOON, lijst, ophaalPrijs, prijsBij, serverPrijs } from "../prijzen.js";
+import { tijdelijkeKosten } from "../tijdelijk.js";
+import { verkeerErbij, verkeerNu } from "../verkeerstand.js";
 import { ditVerbruik, maandTotaal, schat } from "../verbruik.js";
 import { type Stand } from "../../kosten.js";
 import type { ClusterService } from "../service.js";
 
 /** Wat er in elke opslag staat, bewaard: na een herstart hoeft een scherm dan niet te wachten tot alles opnieuw geteld is. */
-const MATEN = "cost_maten", METEN = 6 * 3600e3;
+const MATEN = "cost_maten", METEN = 6 * 3600e3, OUD_METEN = 24 * 3600e3;
 
 /** Een server met zijn vaste adres en schijf, zoals Profiel hem ook telt. */
-function metBij(cluster: ClusterService, n: { provider: string; region: string | null; size: string | null; monthly_cost?: number | null }) {
+export function metBij(cluster: ClusterService, n: { provider: string; region: string | null; size: string | null; monthly_cost?: number | null }) {
   const p = serverPrijs(cluster, n);
   return p === null ? null : p + prijsBij(cluster, n.provider, n.region);
 }
@@ -22,34 +25,52 @@ function metBij(cluster: ClusterService, n: { provider: string; region: string |
  * aanbieder zelf als verbruik en tegoed opgeeft als hij dat laat zien. src/kosten.ts maakt er budgetten en meldingen van.
  */
 export async function refreshCosts(cluster: ClusterService, vers = false) {
-  const nodes = cluster.nodes("status IN ('provisioning','syncing','ready')").filter((n) => n.provider !== "manual");
+  const extra = extraServers(cluster), nodes = cluster.nodes("status IN ('provisioning','syncing','ready')").filter((n) => n.provider !== "manual" && !extra.has(n.id));
   // Een prijs die nog niemand kent: eerst de prijslijst van die plek ophalen.
   for (const n of nodes) if (n.region && serverPrijs(cluster, n) === null && cluster.cfg.providers[n.provider] && getAdapter(n.provider)?.servers) await lijst(cluster, n.provider, n.region, TOON);
   const servers = nodes.map((n) => ({ provider: n.provider, monthly: metBij(cluster, n), created: n.created ?? 0 }));
   const ids = adapters().filter((a) => a.storage).map((a) => a.id);
   if (!cluster.storeBytes.size) try { for (const [naam, m] of Object.entries(JSON.parse(cluster.getSetting(MATEN) || "{}"))) cluster.storeBytes.set(naam, m as never); } catch { /* opnieuw meten */ }
-  const stores = [];
+  const stores: ClusterService["opslagMaten"] = [];
   let gemeten = false;
   for (const s of cluster.stores) {
     let m = cluster.storeBytes.get(s.name);
-    if (!m || Date.now() - m.at > METEN) {
+    const telt = !s.config?.eigen && !!s.oudeVersies;
+    if (!m || Date.now() - m.at > METEN || (telt && !m.oud)) {
       const l = await s.list("").catch(() => null);
       const bytes = l ? l.reduce((a, o) => a + o.size, 0) : m?.bytes ?? null, kosten = l ? telOp(s.config, l, cluster.gewonePrijs(s.name)).kosten : null, archief = l ? l.some((o) => laagVan(o.klasse) === "archief") : m?.archief ?? false;
-      m = { at: Date.now(), bytes, prijs: l ? (kosten !== null && bytes ? (kosten / bytes) * 1e9 : null) : m?.prijs ?? null, archief };
+      // Oude versies ziet een gewone lijst niet, maar een aanbieder rekent ze wel. Alles opvragen duurt langer, dus eens per dag.
+      let oud = m?.oud;
+      if (telt && (!oud || Date.now() - oud.at > OUD_METEN)) {
+        const v = l && await s.oudeVersies!().catch(() => null);
+        // Lukt het een keer niet, dan blijft staan wat we wisten.
+        oud = { at: Date.now(), ...(v ? { bytes: v.reduce((a, o) => a + o.size, 0), kosten: telOp(s.config, v, cluster.gewonePrijs(s.name)).kosten } : { bytes: oud?.bytes ?? null, kosten: oud?.kosten ?? null }) };
+      }
+      m = { at: Date.now(), oud, bytes, prijs: l ? (kosten !== null && bytes ? (kosten / bytes) * 1e9 : null) : m?.prijs ?? null, archief };
       cluster.storeBytes.set(s.name, m); gemeten = true;
     }
     const provider = storeOfferId(s.name, ids) ?? (s.config ? aanbieder(s.config) : null), offer = provider ? getAdapter(provider)?.storage : undefined;
-    stores.push({ name: s.name, provider, bytes: m.bytes, pricePerGbMonth: s.config?.eigen ? 0 : m.prijs ?? (offer ? cluster.gewonePrijs(s.name) : null), step: offer?.priceStep ?? null, archief: m.archief });
+    stores.push({ name: s.name, provider, bytes: m.bytes, pricePerGbMonth: s.config?.eigen ? 0 : m.prijs ?? (offer ? cluster.gewonePrijs(s.name) : null), step: offer?.priceStep ?? null, archief: m.archief, oud: m.oud?.bytes != null ? { bytes: m.oud.bytes, kosten: m.oud.kosten } : null });
   }
   if (gemeten) try { cluster.setSettingRaw(MATEN, JSON.stringify(Object.fromEntries(cluster.stores.map((s) => [s.name, cluster.storeBytes.get(s.name)])))); } catch (e) { if (!isNotLeader(e)) throw e; }
   cluster.opslagMaten = stores;
-  const e = estimate(servers, stores, (id) => getAdapter(id)?.name ?? id);
-  const now = Date.now();
+  const naam = (id: string) => getAdapter(id)?.name ?? id, kaal = estimate(servers, stores, naam), now = Date.now();
+  const verkeer = verkeerNu(cluster, now), tijdelijk = tijdelijkeKosten(cluster, now), erbij: Erbij = verkeerErbij(verkeer);
+  for (const t of tijdelijk) { const x = erbij.get(t.aanbieder) ?? {}; erbij.set(t.aanbieder, { ...x, tijdelijk: (x.tijdelijk ?? 0) + t.bedrag }); }
+  const e = metErbij(kaal, erbij, naam);
+  // Wat de oude versies kosten: het verschil met een schatting zonder.
+  const zonder = estimate(servers, stores.map((s) => ({ ...s, oud: null })), naam), som = (x: typeof e) => x.providers.reduce((a, p) => a + (p.storage ?? 0), 0);
+  const archief = cluster.stores.flatMap((s, i) => { const p = stores[i].archief && stores[i].provider ? ophaalPrijs(cluster, stores[i].provider!, s.config.region ?? "") : null; return p === null ? [] : [p]; });
+  const delen = {
+    servers: servers.length, opslagen: stores.filter((s) => !cluster.cfg.stores.find((c) => c.name === s.name)?.eigen).length, verkeer, tijdelijk,
+    oud: { bytes: stores.reduce((a, s) => a + (s.oud?.bytes ?? 0), 0), bedrag: som(kaal) - som(zonder), onbekend: cluster.stores.some((s) => cluster.storeBytes.get(s.name)?.oud?.bytes === null) },
+    ophalen: archief.length ? Math.max(...archief) : null,
+  };
   const providers = await Promise.all(e.providers.map(async (p) => {
     const { spent, balance, uitleg } = await ditVerbruik(cluster, p.id, vers ? 60e3 : 3600e3, now);
     return { ...p, spent, balance, uitleg: uitleg ?? null, totNu: spent ?? schat(cluster, p, servers.filter((s) => s.provider === p.id), now) };
   }));
-  cluster.costs = { providers, total: e.total, complete: e.complete, sleeping: cluster.getSetting("cluster_mode") === "sleeping", at: now };
+  cluster.costs = { delen, providers, total: e.total, complete: e.complete, sleeping: cluster.getSetting("cluster_mode") === "sleeping", at: now };
   return cluster.costs;
 }
 

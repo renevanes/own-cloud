@@ -7,7 +7,12 @@
  *   opslag   = bytes in de bucket (10^9 bytes = 1 GB) × de lijstprijs per GB per maand van die aanbieder
  *              (StorageCapability.pricePerGbMonth), of een prijs per aangebroken stap (priceStep; alle opslag van die
  *              aanbieder samen). Onbekende prijs: null ("onbekend"); telt dan niet mee.
- *   uitgaand verkeer telt niet mee (bij gewoon gebruik klein en vaak inbegrepen).
+ *   oude    = wat een back-up aan oude versies bewaart; aanbieders tellen die gewoon mee.
+ *   verkeer = wat er naar buiten gaat, ook tussen je clouds, boven wat gratis is (tarieven.ts). Alleen het cluster meet dat
+ *             (verkeerstand.ts); de beheerconsole weet het niet.
+ *   tijdelijk = extra servers bij een update of de oefening: wat ze de afgelopen 30 dagen echt kostten (tijdelijk.ts).
+ *
+ * Alles is zonder btw. De btw komt er pas op het scherm bij (src/kosten.ts).
  *
  * Pure functies: de console (src/console/costs.ts) en het cluster
  * (src/cluster/service.ts, src/kosten.ts) rekenen hiermee op dezelfde manier.
@@ -63,6 +68,10 @@ export interface ProviderCost {
   storage: number | null;
   /** Bytes in de opslag van deze aanbieder (null: niet te meten). */
   bytes: number | null;
+  /** Verkeer naar buiten per maand, of null als de prijs onbekend is. Ontbreekt het, dan is het niet gemeten. */
+  verkeer?: number | null;
+  /** Tijdelijke servers van de afgelopen 30 dagen. */
+  tijdelijk?: number;
   /** Wat bekend is, opgeteld. */
   total: number;
   source: "geschat" | "aanbieder";
@@ -77,7 +86,7 @@ export interface Estimate { providers: ProviderCost[]; total: number; complete: 
  */
 export function estimate(
   servers: { provider: string; monthly: number | null }[],
-  stores: { name: string; provider: string | null; bytes: number | null; pricePerGbMonth: number | null; step?: { gb: number; price: number } | null }[],
+  stores: { name: string; provider: string | null; bytes: number | null; pricePerGbMonth: number | null; step?: { gb: number; price: number } | null; /** Oude versies: hoeveel, en wat dat kost (null = de prijs is onbekend). */ oud?: { bytes: number; kosten: number | null } | null }[],
   nameOf: (id: string) => string,
 ): Estimate {
   const map = new Map<string, { servers: number | null; storage: number | null; bytes: number | null; step?: { gb: number; price: number }; stepBytes: number }>();
@@ -93,8 +102,9 @@ export function estimate(
   for (const s of stores) {
     const p = get(s.provider ?? s.name);
     p.bytes = s.bytes === null || p.bytes === null ? null : p.bytes + s.bytes;
-    if (s.step && s.bytes !== null) { p.step = s.step; p.stepBytes += s.bytes; continue; }
-    p.storage = s.bytes === null || s.pricePerGbMonth === null || p.storage === null ? null : p.storage + (s.bytes / 1e9) * s.pricePerGbMonth;
+    const oud = s.oud?.bytes ?? 0;
+    if (s.step && s.bytes !== null) { p.step = s.step; p.stepBytes += s.bytes + oud; continue; }
+    p.storage = s.bytes === null || s.pricePerGbMonth === null || p.storage === null ? null : p.storage + (s.bytes / 1e9) * s.pricePerGbMonth + (oud ? s.oud!.kosten ?? (oud / 1e9) * s.pricePerGbMonth : 0);
   }
   let total = 0;
   let complete = true;
@@ -109,6 +119,32 @@ export function estimate(
     providers.push({ id, name: nameOf(id), servers: sv, storage: st, bytes: p.bytes, total: t, source: "geschat" });
   }
   return { providers, total: r2(total), complete };
+}
+
+/** Wat er per aanbieder nog bij komt. `verkeer`: null = de prijs is onbekend. */
+export type Erbij = Map<string, { verkeer?: number | null; tijdelijk?: number }>;
+export function metErbij(e: Estimate, erbij: Erbij, nameOf: (id: string) => string): Estimate {
+  const rest = new Map(erbij), providers = e.providers.map((p) => ({ ...p }));
+  for (const [id] of rest) if (!providers.some((p) => p.id === id)) providers.push({ id, name: nameOf(id), servers: 0, storage: 0, bytes: 0, total: 0, source: "geschat" });
+  let complete = e.complete;
+  for (const p of providers) {
+    const x = rest.get(p.id);
+    if (!x) continue;
+    if (x.verkeer !== undefined) p.verkeer = x.verkeer === null ? null : r2(x.verkeer);
+    if (x.verkeer === null) complete = false;
+    if (x.tijdelijk) p.tijdelijk = r2(x.tijdelijk);
+    p.total = r2(p.total + (p.verkeer ?? 0) + (p.tijdelijk ?? 0));
+  }
+  return { providers, total: r2(providers.reduce((a, p) => a + p.total, 0)), complete };
+}
+
+/** Wat het verkeer van een paar servers of opslagplaatsen samen kost. `gb`: naar buiten in een maand. null = de prijs is onbekend. */
+export function verkeerKost(delen: { gb: number; vrij?: number }[], t: { gb: number | null; vrij?: number; per?: string } | undefined): number | null {
+  const samen = delen.reduce((a, d) => a + d.gb, 0);
+  if (!samen || t?.gb === 0) return 0;
+  if (!t) return null;
+  const over = t.per === "server" ? delen.reduce((a, d) => a + Math.max(0, d.gb - (d.vrij ?? t.vrij ?? 0)), 0) : Math.max(0, samen - (t.vrij ?? 0));
+  return over === 0 ? 0 : t.gb === null ? null : over * t.gb;
 }
 
 /** Budget uit een instelling of invoer: een positief bedrag (op centen), anders null (geen budget). */

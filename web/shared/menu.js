@@ -206,6 +206,7 @@ export const MENU = {
     { sec: "mailgemak", naam: "Handtekening en afwezigheid", icoon: "schrijf" },
     { sec: "postvakken", naam: "Postvakken", sub: "Extra adressen, en oude mail erbij", icoon: "mail" },
     { sec: "mailprogramma", naam: "Mailprogramma's", sub: "Outlook, Thunderbird en Apple Mail", icoon: "computer", recht: "eigen-programmas" },
+    { sec: "spam", naam: "Spam en nepmail", sub: "Een filter dat van jou leert", icoon: "spam" },
     { naar: "mail", klik: "[data-kind=rules]", naam: "Mailregels", sub: "Nieuwe mail vanzelf sorteren", icoon: "regels" },
     { naar: "mail", klik: "[data-kind=nieuws]", naam: "Nieuwsbrieven", sub: "Afmelden en afzenders blokkeren", icoon: "verboden" },
     { sec: "bewaartermijnen", naam: "Bewaartermijnen", sub: "Hoe lang iets blijft, en wat vastligt", icoon: "klok", ook: true },

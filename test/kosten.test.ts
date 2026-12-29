@@ -55,6 +55,16 @@ test("de eigenaar ziet alles, met vaste kosten en budget; verkeerde invoer wordt
   assert.equal(ok(await call("GET", "/api/kosten")).bedrag, 42.5);
 });
 
+test("btw: bij alles van aanbieders, niet bij vaste kosten en tegoed; bewaren gebeurt zonder", async () => {
+  const p = { ...basis().providers[0], verkeer: 2, tijdelijk: 0.1, total: 20.1 }, s = { ...basis(), providers: [p], total: 20.1 }; k.kostenBron.stand = async () => s;
+  ok(await call("PUT", "/api/kosten", { btw: 21, budget: 30, posten: [{ naam: "Domein", bedrag: 2, per: "maand" }] })); await k.kostenRonde(s, DEC);
+  const o = ok(await call("GET", "/api/kosten")), a = o.aanbieders[0];
+  assert.deepEqual([o.btw, o.bedrag, o.vast, o.verbruikt, o.niveau], [21, 26.32, 2, 5.45, "bijna"]); assert.deepEqual([a.servers, a.opslag, a.verkeer, a.tijdelijk, a.bedrag, a.tegoed, a.dagen], [15.73, 6.05, 2.42, 0.12, 24.32, 30, 44]);
+  assert.deepEqual(JSON.parse(getSetting("cost_history")!)["2026-12"].total, 22.1); assert.equal(o.maanden[0].bedrag, 26.32);
+  ok(await call("PUT", "/api/kosten", { btw: 40 }), 400); ok(await call("PUT", "/api/kosten", { btw: null }));
+  const z = ok(await call("GET", "/api/kosten")); assert.deepEqual([z.btw, z.bedrag, z.maanden[0].bedrag], [null, 22.1, 22.1], "ook een oude maand rekent mee met wat je nu kiest");
+});
+
 test("het budget van de beheerconsole geldt tot je er in de app een kiest", () => {
   const zet = (key: string, v: string) => db.prepare("INSERT OR REPLACE INTO settings (key,value) VALUES (?,?)").run(key, v);
   zet("budget_month", "20"); assert.equal(k.totaalBudget(), 20);

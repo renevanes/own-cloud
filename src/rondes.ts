@@ -45,6 +45,8 @@ import { purgeKluis } from "./kluis/routes.js";
 import { ruimChat } from "./chat/index.js";
 import { houdAangemeld } from "./koppelingen/aanmelden.js";
 import { leesNieuwsbrieven } from "./mail/nieuwsbrieven.js";
+import { leerRonde } from "./mail/spam/leren.js";
+import { ruimNepmail } from "./mail/spam/routes.js";
 import { drainOutbox } from "./mail/outbox.js";
 import { drainSnoozed } from "./mail/snooze.js";
 import { meldRonde } from "./meldingen/rondes.js";
@@ -75,6 +77,7 @@ export function vasteRondes(app: FastifyInstance) {
   elke(app, 10 * SEC, "lijstjes", () => openLijstjes());
   elke(app, 10 * SEC, "automatisch", () => automatischRonde());
   elke(app, 10 * SEC, "nieuwsbrieven", () => leesNieuwsbrieven());
+  elke(app, 10 * SEC, "spamfilter", () => leerRonde());
   elke(app, 10 * SEC, "import", () => drainImports());
   elke(app, 10 * SEC, "andere clouds", () => verbondenRonde());
   elke(app, 10 * SEC, "fotoverwerking", () => zwaarRonde("fototekst", () => drainMedia()));
@@ -100,6 +103,7 @@ export function vasteRondes(app: FastifyInstance) {
   elke(app, UUR, "prullenbak", () => purgeTrash()); elke(app, UUR, "bewaartermijnen", () => bewaarRonde());
   elke(app, UUR, "oude roosters", () => roosterRonde());
   elke(app, UUR, "oude versies", () => purgeVersies());
+  elke(app, UUR, "oude nepmail", () => ruimNepmail());
   elke(app, UUR, "deellinks", () => purgeLinks());
   elke(app, UUR, "oude gebeurtenissen", () => ruimGebeurtenissen()); elke(app, UUR, "compliance", () => complianceRonde());
   elke(app, UUR, "taken opruimen", () => purgeTaken());

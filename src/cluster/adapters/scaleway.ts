@@ -4,6 +4,7 @@ import { L, RIGHTS_HIDDEN, failText, good, look, loginFailed, row, type KeyCheck
 import { grens } from "../../grens.js";
 import { telPosten } from "./rekening.js";
 import { slotSleutel } from "./slot.js";
+import { scalewaySchijf } from "../tarieven.js";
 
 /** Basisadres van de Scaleway-API (in tests een nepserver via EIGEN_SCW_API). */
 export const scwApi = () => (process.env.EIGEN_SCW_API ?? "https://api.scaleway.com").replace(/\/$/, "");
@@ -357,7 +358,7 @@ async function uurprijzen(base: string, zone: string): Promise<Map<string, numbe
 
 /**
  * Wat elke soort opslag nu kost, uit dezelfde openbare prijslijst (scaleway.com/en/developers/api/product-catalog/public-catalog-api),
- * omgerekend naar GB per maand. Er staan ook prijzen in voor ophalen en verkeer; die horen hier niet bij.
+ * omgerekend naar GB per maand. Verkeer naar internet en ophalen uit het archief zijn per GB, zonder tijd erbij.
  */
 const OPSLAG_SOORT: Record<string, keyof OpslagPrijzen> = { standard: "gewoon", onezone_ia: "zuinig", glacier: "archief" };
 async function opslagprijzen(region: string): Promise<OpslagPrijzen> {
@@ -366,9 +367,12 @@ async function opslagprijzen(region: string): Promise<OpslagPrijzen> {
     const { products = [] } = await getJson(`${scwApi()}/product-catalog/v2alpha1/public-catalog/products?product_types=object_storage&region=${region}&page_size=100&page=${p}`, {});
     n = products.length;
     for (const x of products) {
-      const g = x.price?.retail_price, prijs = (Number(g?.units) || 0) + (Number(g?.nanos) || 0) / 1e9, laag = OPSLAG_SOORT[x.properties?.object_storage?.class?.storage_class];
+      const g = x.price?.retail_price, prijs = (Number(g?.units) || 0) + (Number(g?.nanos) || 0) / 1e9, o = x.properties?.object_storage, laag = OPSLAG_SOORT[o?.class?.storage_class];
       const keer = { gigabyte_hour: 730, gigabyte_day: 365 / 12, gigabyte_month: 1 }[x.unit_of_measure?.unit as string], per = Number(x.unit_of_measure?.size) || 1;
-      if (laag && keer && prijs > 0 && g.currency_code === "EUR") uit[laag] = Math.max(uit[laag] ?? 0, (prijs * keer) / per);
+      if (!(prijs > 0) || g.currency_code !== "EUR") continue;
+      if (laag && keer) uit[laag] = Math.max(uit[laag] ?? 0, (prijs * keer) / per);
+      const los = o?.internet_traffic?.traffic_type === "egress" ? "verkeer" : o?.restore ? "ophalen" : null;
+      if (los && x.unit_of_measure?.unit === "gigabyte") uit[los] = Math.max(uit[los] ?? 0, prijs / per);
     }
   }
   return uit;
@@ -441,8 +445,7 @@ export const scaleway: ProviderAdapter = {
       return lijst.map(([name, s]) => ({ size: name, label: `${s.ncpus} vCPU, ${Math.round(s.ram / 1024 ** 3)} GB`, ramGb: Math.round(s.ram / 1024 ** 3), cpus: s.ncpus, monthly: s.monthly_price || perMaand(s.hourly_price || prijs.get(name)) }))
         .sort((a, b) => (a.monthly ?? 999) - (b.monthly ?? 999));
     },
-    // Block Storage 5K: € 0,000118 per GB per uur, nagekeken 24-12-2026.
-    schijf: { kies: true, prijsGb: 0.000118 * 730 },
+    schijf: { kies: true, get prijsGb() { return scalewaySchijf(); } },
     check: scalewayCheck,
     account: scalewayAccount,
   },

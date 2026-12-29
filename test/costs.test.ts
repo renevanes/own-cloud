@@ -21,6 +21,7 @@ const { storeOffers } = await import("../src/console/catalog.js");
 const { ClusterService } = await import("../src/cluster/service.js");
 const { default: Database } = await import("better-sqlite3");
 const { default: prijstabellen } = await import("../src/migraties/202612271633-prijzen.js");
+const { default: netverkeer } = await import("../src/migraties/202612290053-netverkeer.js");
 
 test("rekenregels: servers, opslag, onbekend en afronden", () => {
   const e = costs.estimate(
@@ -93,7 +94,7 @@ test("cluster: schatting met prijzen van de aanbieder, verbruik en tegoed (refre
       account: async () => { accounts++; if (stuk) throw new Error("stuk"); return { spent: 3.21, balance: 10 }; } },
     storage: { name: "Nepwolk", regions: [], keyHelp: "", pricePerGbMonth: null, priceStep: { gb: 250, price: 5 } } });
   try {
-    const settings: Record<string, string> = {}, db = new Database(":memory:"); db.exec(prijstabellen.sql);
+    const settings: Record<string, string> = {}, db = new Database(":memory:"); db.exec(prijstabellen.sql + netverkeer.sql);
     const fake = Object.assign(Object.create(ClusterService.prototype), {
       db, setSettingRaw: (k: string, v: string) => { settings[k] = v; },
       cfg: { providers: { nepwolk: { token: "t" } }, stores: [] },
@@ -117,6 +118,15 @@ test("cluster: schatting met prijzen van de aanbieder, verbruik en tegoed (refre
     assert.equal((await fake.refreshCosts()).total, 18, "de eigen prijslijst is nieuwer dan de console");
     db.exec("DELETE FROM prijslijsten");
     assert.equal((await fake.refreshCosts()).total, 14, "zonder eigen prijs geldt die van de console");
+    // Oude versies tellen mee voor het volgende blok, een extra server bij een update niet als hele maand, en verkeer staat erbij.
+    let versies = 0; Object.assign(fake.stores[0], { config: { type: "s3", name: "nepwolk-nl" }, oudeVersies: async () => { if (++versies > 1) throw new Error("403"); return [{ size: 250e9 }]; } });
+    db.exec("CREATE TABLE cluster_jobs (id TEXT, state TEXT); INSERT INTO cluster_jobs VALUES ('j', '{\"nodeId\":\"extra\"}')");
+    fake.nodes = () => [{ id: "a", provider: "nepwolk", region: "nl", size: "klein", monthly_cost: 9 }, { id: "extra", provider: "nepwolk", region: "nl", size: "klein", monthly_cost: 9 }];
+    settings.update_extra = JSON.stringify({ taken: ["j"] }); settings.cost_tijdelijk = JSON.stringify([{ at: Date.now(), aanbieder: "nepwolk", wat: "oefening", bedrag: 0.05 }]);
+    db.prepare("INSERT INTO netverkeer (maand, soort, id, aanbieder, uit, sinds, bij) VALUES (?, 'server', 'a', 'nepwolk', 5000000000, 1, 1)").run(new Date().toISOString().slice(0, 7));
+    const met = await fake.refreshCosts();
+    assert.deepEqual([met.total, met.complete, met.delen.servers, met.delen.oud, met.delen.verkeer.length], [19.05, false, 1, { bytes: 250e9, bedrag: 5, onbekend: false }, 1], "wat deze aanbieder voor verkeer rekent weten we niet");
+    for (const m of fake.storeBytes.values()) { m.at = 0; m.oud.at = 0; } assert.equal((await fake.refreshCosts()).delen.oud.bytes, 250e9, "even niet te lezen: de vorige meting blijft"); assert.equal(versies, 2);
   } finally { undo(); }
 });
 

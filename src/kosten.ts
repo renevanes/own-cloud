@@ -6,6 +6,7 @@
  * Alles staat in settings, zodat er geen nieuwe tabel nodig is en oudere servers het gewoon doorgeven:
  *   cost_budget        budget per maand uit de app ("" = geen); ontbreekt het, dan geldt budget_month van de beheerconsole
  *   cost_budget:<id>   budget per maand van één gebruiker
+ *   cost_btw           btw in procenten die bij de bedragen van aanbieders komt ("" = zonder). Opslaan gebeurt altijd zonder
  *   cost_items         vaste kosten [{ naam, bedrag, per: "maand" | "jaar" }]
  *   cost_show_users    "1": gebruikers zien hun eigen deel en krijgen er een bericht over
  *   cost_history       per maand { total, spent, users } (KEEP_MONTHS maanden)
@@ -18,6 +19,8 @@ import { integer, list, object, string } from "./apiContract.js";
 import { euro, parseBudget, r2, type ProviderCost } from "./cluster/costs.js";
 import { runtime } from "./cluster/runtime.js";
 import { db, getSetting, setSetting } from "./db.js";
+import type { Tijdelijk } from "./cluster/tijdelijk.js";
+import type { Verkeersregel } from "./cluster/verkeerstand.js";
 import type { Check } from "./health.js";
 import { blocked, meld } from "./meldingen/index.js";
 import { OWNER_ID, getUser, listUsers, storageUsage } from "./users.js";
@@ -28,7 +31,9 @@ export type Aanbieder = ProviderCost & { spent: number | null; balance: number |
 /** Eén maand bij één aanbieder. `geschat`: zelf uitgerekend, omdat de aanbieder het niet laat zien. */
 export interface Maandverbruik { maand: string; naam: string; bedrag: number; geschat: boolean }
 export interface AanbiederRekening { naam: string; tegoed: number | null; gelezen: number | null; uitleg: string | null; url: string | null; maanden: { maand: string; bedrag: number; geschat: boolean; posten: { naam: string; bedrag: number }[] }[] }
-export interface Stand { providers: Aanbieder[]; total: number; complete: boolean; sleeping: boolean; at: number }
+/** Waar het totaal uit bestaat, voor de lijst "Wat er meetelt". Bedragen zonder btw. */
+export interface Delen { servers: number; opslagen: number; verkeer: Verkeersregel[]; tijdelijk: Tijdelijk[]; oud: { bytes: number; bedrag: number; /** Ergens mag de sleutel het niet zien. */ onbekend: boolean }; /** Een GB uit het archief halen, als daar iets staat. */ ophalen: number | null }
+export interface Stand { delen?: Delen; providers: Aanbieder[]; total: number; complete: boolean; sleeping: boolean; at: number }
 
 /** Koppeling naar het cluster (alleen gezet in clustermodus). */
 export const kostenBron: {
@@ -55,6 +60,7 @@ export const maandVan = (ts: number) => new Date(ts).toISOString().slice(0, 7);
 export const posten = () => json<Post[]>("cost_items", []);
 const perMaand = (p: Post) => (p.per === "jaar" ? p.bedrag / 12 : p.bedrag);
 export const totaalBudget = () => parseBudget(getSetting("cost_budget") ?? getSetting("budget_month") ?? "");
+export const btwProcent = () => parseBudget(getSetting("cost_btw") ?? "");
 export const eigenBudget = (id: number) => parseBudget(getSetting(`cost_budget:${id}`) ?? "");
 export const gebruikersZien = () => getSetting("cost_show_users") === "1";
 
@@ -82,11 +88,12 @@ export function dagenTegoed(p: { balance: number | null; total: number }): numbe
   return Math.max(0, Math.floor(p.balance / (p.total / 30)));
 }
 
-/** Alles bij elkaar; zonder cluster alleen de vaste kosten. */
-export function overzicht(stand: Stand | null) {
+/** Alles bij elkaar; zonder cluster alleen de vaste kosten. Vaste kosten zijn wat iemand echt betaalt, dus daar komt geen btw bij. */
+export function overzicht(stand: Stand | null, btw = btwProcent()) {
   const items = posten(), vast = r2(items.reduce((a, p) => a + perMaand(p), 0));
-  const providers = stand?.providers ?? [];
-  const geschat = r2((stand?.total ?? 0) + vast);
+  const keer = 1 + (btw ?? 0) / 100, met = <T extends number | null | undefined>(n: T) => (typeof n === "number" ? r2(n * keer) : n) as T;
+  const providers = (stand?.providers ?? []).map((p) => ({ ...p, servers: met(p.servers), storage: met(p.storage), verkeer: met(p.verkeer), tijdelijk: met(p.tijdelijk), total: met(p.total), spent: met(p.spent), totNu: met(p.totNu), dagen: dagenTegoed(p) }));
+  const geschat = r2(met(stand?.total ?? 0) + vast);
   const bekend = providers.filter((p) => p.spent !== null);
   const verbruikt = bekend.length ? r2(bekend.reduce((a, p) => a + p.spent!, 0)) : null;
   const nu = providers.map((p) => p.totNu ?? p.spent), totNu = nu.some((x) => x !== null) ? r2(nu.reduce<number>((a, x) => a + (x ?? 0), 0)) : null;
@@ -99,8 +106,8 @@ export function overzicht(stand: Stand | null) {
   const deel = verdeel(bedrag - opslag, opslag, users);
   return {
     maand: maandVan(Date.now()), bedrag, geschat, verbruikt, totNu, totNuGeschat: totNu !== null && providers.some((p) => p.spent === null && !!p.totNu), vast, compleet: stand?.complete ?? true, slaapt: stand?.sleeping ?? false, gemeten: stand?.at ?? null,
-    budget, niveau: niveau(bedrag, budget),
-    aanbieders: providers.map((p) => ({ id: p.id, naam: p.name, servers: p.servers, opslag: p.storage, bytes: p.bytes, bedrag: p.total, verbruikt: p.spent, totNu: p.totNu ?? p.spent, tegoed: p.balance, dagen: dagenTegoed(p), uitleg: p.uitleg ?? null })),
+    budget, niveau: niveau(bedrag, budget), btw, delen: stand?.delen ?? null,
+    aanbieders: providers.map((p) => ({ id: p.id, naam: p.name, servers: p.servers, opslag: p.storage, verkeer: p.verkeer, tijdelijk: p.tijdelijk ?? 0, bytes: p.bytes, bedrag: p.total, verbruikt: p.spent, totNu: p.totNu ?? p.spent, tegoed: p.balance, dagen: p.dagen, uitleg: p.uitleg ?? null })),
     posten: items,
     gebruikers: users.map((u) => { const d = deel.get(u.id)!, b = eigenBudget(u.id); return { ...u, ...d, budget: b, niveau: niveau(d.totaal, b) }; }),
   };
@@ -144,7 +151,8 @@ export async function kostenRonde(stand: Stand | null, now = Date.now()) {
   const o = overzicht(stand), maand = maandVan(now);
   const hist = json<Record<string, Maand>>("cost_history", {});
   if (!hist[maand] || now - bewaard > 6 * 3600e3) {
-    hist[maand] = { total: o.bedrag, spent: o.verbruikt, vast: o.vast, users: Object.fromEntries(o.gebruikers.map((u) => [u.id, u.totaal])) };
+    const kaal = o.btw ? overzicht(stand, null) : o;
+    hist[maand] = { total: kaal.bedrag, spent: kaal.verbruikt, vast: kaal.vast, users: Object.fromEntries(kaal.gebruikers.map((u) => [u.id, u.totaal])) };
     // De vorige maand is voorbij: nu is bekend wat er echt verbruikt is.
     const vorige = Object.keys(hist).filter((m) => m < maand && !hist[m].klaar).sort().pop();
     if (vorige && kostenBron.verbruik) {
@@ -190,13 +198,16 @@ export function kostenRoutes(app: FastifyInstance) {
    * komen erbij, want die kent geen aanbieder. `van` en `geschat`: van wie het bedrag komt en van wie we het zelf uitrekenden.
    */
   const maanden = () => {
-    const per = new Map<string, Maandverbruik[]>(), hist = json<Record<string, Maand>>("cost_history", {});
+    const per = new Map<string, Maandverbruik[]>(), hist = json<Record<string, Maand>>("cost_history", {}), btw = keer();
     for (const m of kostenBron.maanden?.() ?? []) per.set(m.maand, [...(per.get(m.maand) ?? []), m]);
     return [...new Set([...Object.keys(hist), ...per.keys()])].sort().reverse().map((maand) => {
       const l = per.get(maand), h = hist[maand], som = l ? l.reduce((a, x) => a + x.bedrag, 0) : h?.spent ?? null;
-      return { maand, bedrag: h?.total ?? null, verbruikt: som === null ? null : r2(som + (l ? h?.vast ?? 0 : 0)), van: (l ?? []).filter((x) => !x.geschat).map((x) => x.naam), geschat: (l ?? []).filter((x) => x.geschat).map((x) => x.naam) };
+      return { maand, bedrag: h ? metBtw(h) : null, verbruikt: som === null ? null : r2(som * btw + (l ? h?.vast ?? 0 : 0)), van: (l ?? []).filter((x) => !x.geschat).map((x) => x.naam), geschat: (l ?? []).filter((x) => x.geschat).map((x) => x.naam) };
     });
   };
+  const keer = () => 1 + (btwProcent() ?? 0) / 100;
+  /** Bewaard is zonder btw. */
+  const metBtw = (h: Maand) => r2((h.total - (h.vast ?? 0)) * keer() + (h.vast ?? 0));
   const geschiedenis = () => Object.entries(json<Record<string, Maand>>("cost_history", {})).sort(([a], [b]) => b.localeCompare(a));
 
   /** De eigenaar en een betaler zien alles; een gebruiker alleen zijn eigen deel, en alleen als de eigenaar dat aanzet. */
@@ -207,21 +218,22 @@ export function kostenRoutes(app: FastifyInstance) {
     if (eigenaar) return { eigenaar, zichtbaar: true, ...o, gebruikersZien: gebruikersZien(), cluster: runtime.enabled, maanden: maanden() };
     const u = o.gebruikers.find((x) => x.id === id);
     return { eigenaar, zichtbaar: !!u, maand: o.maand, compleet: o.compleet, ...(u ? { bedrag: u.totaal, vast: u.vast, opslag: u.opslag, bytes: u.bytes, budget: u.budget, niveau: u.niveau } : {}),
-      maanden: geschiedenis().filter(([, m]) => m.users[id] !== undefined).map(([maand, m]) => ({ maand, bedrag: m.users[id] })) };
+      maanden: geschiedenis().filter(([, m]) => m.users[id] !== undefined).map(([maand, m]) => ({ maand, bedrag: m.total ? r2((m.users[id] * metBtw(m)) / m.total) : m.users[id] })) };
   });
 
   /** Eén aanbieder: wat er per maand verbruikt is en waaraan, het tegoed, en waarom iets er niet bij staat. */
   app.get<{ Params: { id: string } }>("/api/kosten/aanbieders/:id", { preHandler: requireRecht("kosten"), schema: { params: object({ id: string(80) }, ["id"]) } }, async (req, reply) =>
     kostenBron.rekening?.(req.params.id) ?? reply.code(404).send({ error: "Van deze aanbieder is nog niets bekend." }));
 
-  app.put<{ Body: { budget?: number | null; posten?: Post[]; gebruikersZien?: boolean } }>("/api/kosten", {
+  app.put<{ Body: { budget?: number | null; btw?: number | null; posten?: Post[]; gebruikersZien?: boolean } }>("/api/kosten", {
     preHandler: requireRecht("kosten"),
-    schema: { body: object({ budget: nullableBedrag, gebruikersZien: { type: "boolean" },
+    schema: { body: object({ budget: nullableBedrag, btw: { type: ["number", "null"], minimum: 0, maximum: 30 }, gebruikersZien: { type: "boolean" },
       posten: list(object({ naam: { ...string(60), minLength: 1 }, bedrag: { type: "number", exclusiveMinimum: 0, maximum: 100_000 }, per: { type: "string", enum: ["maand", "jaar"] } }, ["naam", "bedrag", "per"]), MAX_ITEMS) }) },
   }, async (req) => {
     const b = req.body;
     db.transaction(() => {
       if (b.budget !== undefined) setSetting("cost_budget", String(parseBudget(b.budget) ?? ""));
+      if (b.btw !== undefined) setSetting("cost_btw", String(parseBudget(b.btw) ?? ""));
       if (b.posten) setSetting("cost_items", JSON.stringify(b.posten.map((p) => ({ naam: p.naam.trim() || "Vaste kosten", bedrag: r2(p.bedrag), per: p.per }))));
       if (b.gebruikersZien !== undefined) setSetting("cost_show_users", b.gebruikersZien ? "1" : "");
     })();

@@ -34,6 +34,8 @@ import type { ClusterService } from "../service.js";
 import { opVolgorde } from "../startopslag.js";
 import { kenmerk, makeStore, type ObjectStore } from "../stores.js";
 import { heeftInhoud } from "../testuitslag.js";
+import { noteerTijdelijk } from "../tijdelijk.js";
+import { telGelezen } from "../verkeerstand.js";
 import { pakUit, VAK, verpak, type Lid, type Melding, type Oefening } from "./soort.js";
 import { magNieuw } from "../toets/eisen.js";
 
@@ -311,6 +313,8 @@ function uitslag(svc: ClusterService, s: Stand, fout: Mis | null, eind?: Melding
     ...(t?.blobs ? { blobs: t.blobs } : {}), ...(s.na ? { nagekeken: s.na } : {}), ...(t?.inhoud ? { inhoud: t.inhoud } : {}), toen: toen(svc), plek: place(s.plek), kosten: kosten(Math.ceil((nu - s.begin) / UUR), s.uurprijs),
     tijden: { ...s.tijden, ...(t?.duur ?? {}), ...(eind?.stil ? { stil: eind.stil } : {}) } };
   svc.db!.transaction(() => {
+    noteerTijdelijk(svc, { at: nu, aanbieder: s.plek.provider, wat: "oefening", bedrag: rij.kosten ?? 0 });
+    if (bron && t?.blobs) telGelezen(svc, bron.config, t.blobs.bytes, s.plek, nu);
     svc.event(SOORT.ramp, fout ? eind ? `De oefening zonder je servers mislukte: ${fout.message}. De rest lukte wel: alles opende, en de reserve nam het over` : `De oefening zonder je servers mislukte: ${fout.message}` : `De oefening zonder je servers is gelukt: alles kwam terug uit ${s.bron}, en de reserve nam het na ${Math.round((eind?.stil ?? 0) / 1000)} seconden over`, fout ? "error" : "info", [rij]);
     svc.setSettingRaw(INST, JSON.stringify({ ...s, fase: "opruimen", sinds: nu }));
   })();
