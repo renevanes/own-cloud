@@ -175,6 +175,8 @@ export interface OrderInput {
   beheerd?: boolean;
   /** Een jaar vast: twaalf maanden in één keer betalen. Weggelaten: per maand. */
   termijn?: "maand" | "jaar";
+  /** Wat een domeinnaam per maand extra kost, zoals de klant het zag; alleen als de aanbieder die apart rekent. */
+  domeinPrijs?: string;
 }
 
 export async function dienstOrder(c: AdminConfig, b: OrderInput) {
@@ -185,7 +187,7 @@ export async function dienstOrder(c: AdminConfig, b: OrderInput) {
   const mode = c.console.domainMode === "sub" ? "sub" : b.mode;
   const r = await dienst("/v1/orders", {
     token, base: baseOf(c),
-    body: { bundle: b.bundle, domain: { mode, name: c.domain, authCode: b.authCode || undefined }, registrant: mode === "register" || mode === "transfer" ? b.registrant : undefined, acceptTerms: true, ...(b.termijn === "jaar" ? { termijn: "jaar" } : {}), ...(typeof b.beheerd === "boolean" ? { beheerd: b.beheerd } : {}), ...(c.console.dienst?.invite ? { invite: c.console.dienst.invite } : {}) },
+    body: { bundle: b.bundle, domain: { mode, name: c.domain, authCode: b.authCode || undefined }, registrant: mode === "register" || mode === "transfer" ? b.registrant : undefined, acceptTerms: true, ...(b.domeinPrijs && (mode === "register" || mode === "transfer") ? { domeinPrijs: b.domeinPrijs } : {}), ...(b.termijn === "jaar" ? { termijn: "jaar" } : {}), ...(typeof b.beheerd === "boolean" ? { beheerd: b.beheerd } : {}), ...(c.console.dienst?.invite ? { invite: c.console.dienst.invite } : {}) },
   });
   c.console.dienst = { ...(c.console.dienst ?? {}), orderId: r.orderId, bundle: b.bundle, mode, applied: false };
   return { ok: true, orderId: r.orderId, checkoutUrl: r.checkoutUrl };
@@ -300,7 +302,7 @@ export interface Kit {
   provider: { id: string; fields: Record<string, string> };
   /** Alle aanbieders met servers in de bundel (UpCloud en Hetzner via de serverproxy van de Dienst); ontbreekt bij oudere diensten. */
   providers?: { id: string; fields: Record<string, string> }[];
-  storage: { offer: string; region: string; accessKey: string; secretKey: string; purpose: "replica" | "backup"; dir?: string }[];
+  storage: KitStoreInput[];
   placement: Placement[];
   policy: { minDataNodes: number; witnesses: number };
   dns: { type: "desec"; name: string; token: string; zone: string; api: string; acme?: { username: string; password: string; subdomain: string; server_url: string }; transferCode?: string };
@@ -316,7 +318,7 @@ export interface Kit {
  * Het pakket van de dienst overnemen: aanbieder, opslag (buckets worden hier aangemaakt en ingesteld), plekken,
  * DNS via de dienst en de mail-relay. Je herstelsleutel blijft bij jou; de dienst kent hem niet.
  */
-export type KitStoreInput = { offer: string; region: string; accessKey: string; secretKey: string; purpose: "replica" | "backup"; dir?: string };
+export type KitStoreInput = { offer: string; region: string; accessKey: string; secretKey: string; purpose: "replica" | "backup"; zuinig?: boolean; dir?: string };
 export type AddStoreFn = (b: KitStoreInput) => Promise<{ ok: boolean; steps: { label: string; ok: boolean; detail?: string }[]; name: string }>;
 
 /** Alleen in tests: het pakket op deze computer laten draaien (server.ts). */
@@ -341,7 +343,7 @@ export async function applyKit(c: AdminConfig, kit: Kit, addStore: AddStoreFn) {
   for (const p of [kit.provider, ...(kit.providers ?? [])]) c.providers[p.id] = { ...p.fields };
   const results: string[] = [];
   for (const st of kit.storage) {
-    const r = await addStore({ offer: st.offer, region: st.region, accessKey: st.accessKey, secretKey: st.secretKey, purpose: st.purpose, ...(st.dir ? { dir: st.dir } : {}) });
+    const r = await addStore({ offer: st.offer, region: st.region, accessKey: st.accessKey, secretKey: st.secretKey, purpose: st.purpose, ...(st.zuinig ? { zuinig: true } : {}), ...(st.dir ? { dir: st.dir } : {}) });
     results.push(r.name);
     if (!r.ok) throw new Error(`Opslag ${r.name} klaarzetten lukte niet: ${r.steps.filter((x) => !x.ok).map((x) => x.label + (x.detail ? ` (${x.detail})` : "")).join(", ")}`);
   }
@@ -551,7 +553,7 @@ export async function dienstBrand(base: string) {
       if (r.ok && /^image\/(png|svg\+xml|jpeg|webp)/.test(type) && buf.length <= 200 * 1024) logo = `data:${type.split(";")[0]};base64,${buf.toString("base64")}`;
     } catch { /* zonder logo */ }
   }
-  return { url: base, name: brand.name ?? info?.name ?? "Eigen Cloud Dienst", accentColor: brand.accentColor ?? null, contact: brand.contact ?? {}, termsUrl: brand.termsUrl ?? info?.termsUrl ?? null, privacyUrl: brand.privacyUrl ?? info?.privacyUrl ?? null, logo, bundles: info?.bundles ?? [], freeZone: info?.freeZone ?? null, domeinen: info?.domeinen !== false, bestellen: info?.bestellen ?? null, wie: info?.wie ?? null, wachtlijst: /^https?:\/\//.test(info?.wachtlijst ?? "") ? info.wachtlijst : null, alleenHulp: info?.alleenHulp ?? null, beheer: info?.beheer === true };
+  return { url: base, name: brand.name ?? info?.name ?? "Eigen Cloud Dienst", accentColor: brand.accentColor ?? null, contact: brand.contact ?? {}, termsUrl: brand.termsUrl ?? info?.termsUrl ?? null, privacyUrl: brand.privacyUrl ?? info?.privacyUrl ?? null, logo, bundles: info?.bundles ?? [], freeZone: info?.freeZone ?? null, domeinen: info?.domeinen !== false, domeinPrijs: info?.domeinPrijs ?? null, bestellen: info?.bestellen ?? null, wie: info?.wie ?? null, wachtlijst: /^https?:\/\//.test(info?.wachtlijst ?? "") ? info.wachtlijst : null, alleenHulp: info?.alleenHulp ?? null, beheer: info?.beheer === true };
 }
 
 export async function dienstInvite(base: string, code: string) {

@@ -25,6 +25,8 @@ export interface StoreConfig {
   eigen?: string;
   /** Gekoppeld in de app (aanbiederroutes.ts). De beheerconsole kent hem niet; stuurt die zijn lijst, dan blijft hij staan. */
   uitApp?: boolean;
+  /** Bestanden in deze back-up komen meteen in de goedkopere soort opslag, als de aanbieder die heeft (lagen.ts). Zo rekende de Dienst je pakket. */
+  zuinig?: boolean;
   // fs (NAS, USB-schijf, tests)
   dir?: string;
 }

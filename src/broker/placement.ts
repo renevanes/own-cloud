@@ -9,7 +9,7 @@
 import { getAdapter } from "../cluster/adapters.js";
 import type { SizeOption } from "../cluster/adapters/types.js";
 import type { Ctx } from "./context.js";
-import { SERVER_PROVIDERS, type BundlePlacement, type ServerProviderId } from "./config.js";
+import { SERVER_PROVIDERS, type Bundle, type BundlePlacement, type ServerProviderId } from "./config.js";
 import { hasProvider, isProxied, providerName } from "./servers.js";
 import { setSetting } from "./db.js";
 import { catalogus, formaten } from "./ovh/winkel.js";
@@ -127,14 +127,14 @@ export function checkPlacement(raw: unknown, sizes: Partial<Record<ServerProvide
 /** Kan de Dienst servers bij deze aanbieder maken? (Scaleway altijd: het project van de klant.) */
 export const providerReady = (ctx: Ctx) => (p: ServerProviderId) => p === "scaleway" || (isProxied(p) && hasProvider(ctx, p));
 
-/** Werkkopie (replica) en back-up: elk één keer, op een plek van Scaleway Object Storage, niet op dezelfde plek. */
-export function checkStorage(raw: unknown): { region: string; purpose: "replica" | "backup" }[] {
+/** Werkkopie (replica) en back-up: elk één keer, op een plek van Scaleway Object Storage, niet op dezelfde plek. De back-up mag in de goedkope soort. */
+export function checkStorage(raw: unknown): Bundle["storage"] {
   if (!Array.isArray(raw)) throw new Error("Kies waar de opslag komt");
   const out = raw.map((x: any) => {
     const r = storageRegions().find((y) => y.id === String(x?.region ?? ""));
     if (!r) throw new Error("Kies een plek voor de opslag");
     if (x?.purpose !== "replica" && x?.purpose !== "backup") throw new Error("Opslag is een werkkopie of een back-up");
-    return { region: r.id, purpose: x.purpose as "replica" | "backup" };
+    return { region: r.id, purpose: x.purpose as "replica" | "backup", ...(x.purpose === "backup" && x.zuinig === true ? { zuinig: true } : {}) };
   });
   const rep = out.filter((x) => x.purpose === "replica"), bk = out.filter((x) => x.purpose === "backup");
   if (rep.length !== 1 || bk.length !== 1) throw new Error("Kies één plek voor de werkkopie en één voor de back-up");

@@ -22,6 +22,8 @@ import { adapters, getAdapter } from "../cluster/adapters.js";
 import { UserError } from "./fout.js";
 import { getInstelling } from "./wachtlijst/stand.js";
 import { jaarInstelling } from "./prijs/jaarstand.js";
+import { domeinApart, domeinPrijs } from "./prijs/domeinnaam.js";
+import { fromCents } from "./bedrag.js";
 import { beheerAan } from "./beheerd/kern.js";
 import { type StaffRow, audit, getStaff } from "./verslag.js";
 import { getAfspraken } from "./afspraken.js";
@@ -252,6 +254,8 @@ function gegevens(ctx: Ctx) {
     gratis: !!(ctx.cfg.adresUrl || ctx.cfg.freeZone),
     wachtlijst: ((n) => (n === 1 ? "1 maand" : `${n} maanden`))(getInstelling(ctx).maanden),
     openprovider: !!ctx.cfg.openprovider.username,
+    /** Per maand, met btw; null als een domeinnaam in de prijs van een pakket zit. */
+    domeinPrijs: domeinApart(ctx) ? fromCents(domeinPrijs(ctx)) : null,
   };
 }
 
@@ -333,7 +337,7 @@ ${wieWijZijn(g)}
 Met een abonnement regelen wij alles wat je cloud nodig heeft en wat geld kost:
 - de servers, de opslag en het versturen van mail, met een eigen project bij Scaleway alleen voor jou;
 - de DNS van je adres, met DNSSEC;
-${g.openprovider ? "- als je dat kiest: een domeinnaam op jouw naam (registreren of verhuizen);\n" : ""}${g.gratis ? "- als je dat kiest: een gratis adres, zonder eigen domeinnaam;\n" : ""}- een abonnement en facturen die je zelf beheert in de app.
+${g.openprovider ? `- als je dat kiest: een domeinnaam op jouw naam (registreren of verhuizen)${g.domeinPrijs ? `, voor ${euro(g.domeinPrijs)} per maand extra` : ""};\n` : ""}${g.gratis ? "- als je dat kiest: een gratis adres, zonder eigen domeinnaam;\n" : ""}- een abonnement en facturen die je zelf beheert in de app.
 
 De app of de beheerconsole op jouw apparaat bouwt daarmee je cloud. De opslag en de back-ups zijn versleuteld met jouw hoofdsleutel. Die sleutel wordt op jouw apparaat gemaakt en wij krijgen hem niet. De servers van je cloud werken zelf met leesbare gegevens; hoe wij daarmee omgaan, staat in de verwerkersovereenkomst. Wat je in de Kluis zet, kan alleen jij openen.
 

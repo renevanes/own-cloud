@@ -75,7 +75,7 @@ function placementEditor(box, b, o) {
   const rows = b.placement.map((p) => ({ kind: p.kind, provider: p.provider ?? "scaleway", region: p.region, size: p.size }));
   const provs = o.providers ?? [{ id: "scaleway", name: o.name, ready: true, error: o.error, regions: o.regions }];
   const provOf = (id) => provs.find((x) => x.id === id);
-  const store = { replica: b.storage.find((x) => x.purpose === "replica")?.region ?? "nl-ams", backup: b.storage.find((x) => x.purpose === "backup")?.region ?? "fr-par" };
+  const store = { replica: b.storage.find((x) => x.purpose === "replica")?.region ?? "nl-ams", backup: b.storage.find((x) => x.purpose === "backup")?.region ?? "fr-par", zuinig: !!b.storage.find((x) => x.purpose === "backup")?.zuinig };
   const sizesOf = (row) => provOf(row.provider)?.regions.find((x) => x.id === row.region)?.sizes ?? null;
   const fits = (s, kind) => kind !== "data" || s.ramGb >= o.rules.dataRamGb;
   const priceOf = (row) => sizesOf(row)?.find((s) => s.size === row.size)?.monthly ?? null;
@@ -97,6 +97,8 @@ function placementEditor(box, b, o) {
       <div class="row"><button type="button" class="btn small" data-add="data">Server met gegevens erbij</button><button type="button" class="btn small" data-add="witness">Witness erbij</button></div>
       <div class="row"><label>Werkkopie<select data-store="replica">${o.storage.map((g) => `<option value="${esc(g.id)}" ${g.id === store.replica ? "selected" : ""}>${FLAG(g.country)} ${esc(g.label)}</option>`).join("")}</select></label>
         <label>Back-up<select data-store="backup">${o.storage.map((g) => `<option value="${esc(g.id)}" ${g.id === store.backup ? "selected" : ""}>${FLAG(g.country)} ${esc(g.label)}</option>`).join("")}</select></label></div>
+      <label class="check"><input type="checkbox" data-zuinig ${store.zuinig ? "checked" : ""}> Back-ups in goedkopere opslag</label>
+      <p class="hint">Die opslag staat op één plek binnen de regio in plaats van op meerdere. De werkkopie blijft in gewone opslag. Dit geldt voor nieuwe klanten.</p>
       <p class="hint">${total === null ? "Van een deel is de prijs onbekend." : `Servers samen ongeveer ${euro(total.toFixed(2))} per maand (excl. btw), plus opslag.`}</p>
       <div class="row"><button type="button" class="btn primary" data-save>Servers en opslag bewaren</button></div><p class="msg" data-msg></p>`;
     $$(".prow", box).forEach((el) => {
@@ -121,9 +123,10 @@ function placementEditor(box, b, o) {
       draw();
     });
     $$("[data-store]", box).forEach((x) => x.onchange = () => { store[x.dataset.store] = x.value; });
+    $("[data-zuinig]", box).onchange = (e) => { store.zuinig = e.target.checked; };
     $("[data-save]", box).onclick = (e) => busy(e.target, async () => {
       try {
-        await api(`/v1/admin/bundles/${encodeURIComponent(b.id)}`, { method: "PUT", body: { placement: rows, storage: [{ region: store.replica, purpose: "replica" }, { region: store.backup, purpose: "backup" }] } });
+        await api(`/v1/admin/bundles/${encodeURIComponent(b.id)}`, { method: "PUT", body: { placement: rows, storage: [{ region: store.replica, purpose: "replica" }, { region: store.backup, purpose: "backup", ...(store.zuinig ? { zuinig: true } : {}) }] } });
         toast("Servers en opslag bewaard"); rerender();
       } catch (err) { setMsg($("[data-msg]", box), err.message); }
     });

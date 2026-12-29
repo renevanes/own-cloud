@@ -3,13 +3,18 @@ import type { Bundle } from "../config.js";
 import type { Ctx } from "../context.js";
 import { getSetting, setSetting } from "../db.js";
 import { fromCents, toCents, vatSplit } from "../bedrag.js";
+import { domeinApart } from "./domeinnaam.js";
+import { perGb } from "./tarief.js";
 
-/** Wat de kosten bepaalt: de servers en de opslag. */
-export type Plek = Pick<Bundle, "placement" | "storage" | "includes">;
+/** Wat de kosten bepaalt: de servers en de opslag, en of er een domeinnaam bij hoort. */
+export type Plek = Pick<Bundle, "placement" | "storage" | "includes" | "domein">;
 
+/** Rekenen we een domeinnaam apart, dan telt hij alleen mee voor wie er een via ons heeft. */
+const zonderDomein = (ctx: Ctx, b: Plek) => !b.domein && domeinApart(ctx);
+const klantMaand = (ctx: Ctx, b: Plek) => Math.max(0, toCents(ctx.cfg.costs.customerMonthly) - (zonderDomein(ctx, b) ? toCents(ctx.cfg.costs.domeinMonthly ?? "0") : 0));
 /** Wat twaalf maanden één klant kosten aan betalingen en een domeinnaam: per maand betaald, of in één keer. In centen. */
-const klantJaar = (ctx: Ctx, vast: boolean) => {
-  const per = toCents(ctx.cfg.costs.customerMonthly);
+const klantJaar = (ctx: Ctx, vast: boolean, b: Plek) => {
+  const per = klantMaand(ctx, b);
   return per * 12 - (vast ? Math.min(per, toCents(ctx.cfg.costs.perBetaling ?? "0")) * 11 : 0);
 };
 
@@ -23,9 +28,9 @@ export function estimateCost(ctx: Ctx, b: Plek | undefined, vast = false) {
     const each = table.servers[size];
     return { size, count, each: each ?? null, monthly: each ? fromCents(toCents(each) * count) : null };
   });
-  const storageCents = Math.round(b.includes.storageGb * Number(table.storageGbMonthly) * 100 * b.storage.length);
+  const storageCents = Math.round(b.includes.storageGb * perGb(table, b.storage) * 100);
   // Het IP-adres en de schijf bij Scaleway, en wat elke klant kost aan betalingen en een domeinnaam.
-  const overig = b.placement.filter((p) => p.provider === "scaleway").length * toCents(table.scalewayServerMonthly) + Math.round(klantJaar(ctx, vast) / 12);
+  const overig = b.placement.filter((p) => p.provider === "scaleway").length * toCents(table.scalewayServerMonthly) + Math.round(klantJaar(ctx, vast, b) / 12);
   const total = lines.reduce((n, l) => n + (l.monthly ? toCents(l.monthly) : 0), 0) + storageCents + overig;
   return { other: fromCents(overig), lines, storage: { gb: b.includes.storageGb, copies: b.storage.length, monthly: fromCents(storageCents) }, total: fromCents(total), unknownSizes: lines.filter((l) => !l.each).map((l) => l.size) };
 }
@@ -39,24 +44,24 @@ export function kostenVan(ctx: Ctx, b: Plek | undefined): number | null {
 /** Wat een heel jaar kost als het vooruit is betaald, in centen. Los van estimateCost, zodat er per maand niets wordt weggerond. */
 export function kostenJaar(ctx: Ctx, b: Plek | undefined): number | null {
   const k = estimateCost(ctx, b, true);
-  if (!k || k.unknownSizes.length) return null;
-  return (toCents(k.total) - Math.round(klantJaar(ctx, true) / 12)) * 12 + klantJaar(ctx, true);
+  if (!b || !k || k.unknownSizes.length) return null;
+  return (toCents(k.total) - Math.round(klantJaar(ctx, true, b) / 12)) * 12 + klantJaar(ctx, true, b);
 }
 
 /** Bedragen als "12.34", excl. btw behalve `totaal`. De regels tellen precies op tot het totaal. */
-export interface Verdeling { servers: string; opslag: string; betaling: string; vergoeding: string; btw: string; btwProcent: number; totaal: string }
+export interface Verdeling { servers: string; opslag: string; betaling: string; vergoeding: string; btw: string; btwProcent: number; totaal: string; /** Er zit geen domeinnaam in dit bedrag. */ zonderDomein?: true }
 
 /** De verdeling van een bedrag incl. btw, over een aantal maanden of een vooruitbetaald jaar. Null als de kosten onbekend zijn of er geld bij moet. */
 export function verdeling(ctx: Ctx, bedrag: string, b: Plek | undefined, periode: number | "jaar" = 1): Verdeling | null {
   const vast = periode === "jaar", maanden = vast ? 12 : periode, k = estimateCost(ctx, b, vast);
-  if (!k || k.unknownSizes.length) return null;
+  if (!b || !k || k.unknownSizes.length) return null;
   const totaal = toCents(bedrag), { excl, vat } = vatSplit(totaal, ctx.cfg.vatPercent);
   const kosten = vast ? kostenJaar(ctx, b)! : toCents(k.total) * maanden, opslag = toCents(k.storage.monthly) * maanden;
-  const betaling = vast ? klantJaar(ctx, true) : toCents(ctx.cfg.costs.customerMonthly) * maanden;
+  const betaling = vast ? klantJaar(ctx, true, b) : klantMaand(ctx, b) * maanden;
   if (excl < kosten) return null;
   return {
     servers: fromCents(kosten - opslag - betaling), opslag: fromCents(opslag), betaling: fromCents(betaling), vergoeding: fromCents(excl - kosten),
-    btw: fromCents(vat), btwProcent: ctx.cfg.vatPercent, totaal: fromCents(totaal),
+    btw: fromCents(vat), btwProcent: ctx.cfg.vatPercent, totaal: fromCents(totaal), ...(zonderDomein(ctx, b) ? { zonderDomein: true as const } : {}),
   };
 }
 

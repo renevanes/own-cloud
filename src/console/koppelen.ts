@@ -59,7 +59,7 @@ export function checklist(c: AdminConfig) {
   ];
 }
 
-export type StoreInput = { offer: string; region: string; endpoint?: string; accessKey?: string; secretKey?: string; bucket?: string; purpose: "replica" | "backup"; dir?: string };
+export type StoreInput = { offer: string; region: string; endpoint?: string; accessKey?: string; secretKey?: string; bucket?: string; purpose: "replica" | "backup"; zuinig?: boolean; dir?: string };
 
 /** Het koppelen zelf, op de open kluis `k`. Met een andere configuratie t (overstappen) blijft de kluis zoals hij is. */
 export function koppelaar(k: Kluis) {
@@ -83,7 +83,7 @@ export function koppelaar(k: Kluis) {
         name, type: "s3", purpose: b.purpose, country: region.country, endpoint, region: region.id === "eigen" ? "us-east-1" : region.id,
         // Zelfde plek opnieuw koppelen (bijv. de assistent nog eens doorlopen): dezelfde bucket houden.
         bucket: b.bucket || (existing?.endpoint === endpoint ? existing?.bucket : undefined) || `${t.cluster}-${b.purpose === "backup" ? "backup" : "data"}-${crypto.randomBytes(3).toString("hex")}`,
-        accessKey: b.accessKey || existing?.accessKey, secretKey: b.secretKey || existing?.secretKey,
+        accessKey: b.accessKey || existing?.accessKey, secretKey: b.secretKey || existing?.secretKey, ...(b.zuinig && b.purpose === "backup" ? { zuinig: true } : {}),
       };
       if (!store.accessKey || !store.secretKey) throw new Error("Vul de toegangssleutel en geheime sleutel in");
     }

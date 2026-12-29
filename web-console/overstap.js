@@ -3,6 +3,7 @@ import { bedenktijdRegel, renderAbo } from "./abonnement.js";
 import { $, api, busy, day, DEVICE, esc, eurStr, mbStr, NATIVE, openCheckout } from "./basis.js";
 import { launchView, renderDash } from "./dashboard.js";
 import { aanbiederBrands, aanbiederChoice, brandLine } from "./aanbieders.js";
+import { domeinRegel, metDomeinnaam } from "./prijs.js";
 import { config, overstapTimer, state, zetConfig, zetOverstapTimer } from "./stand.js";
 
 /** Kiezen waar je cloud heen gaat: een andere aanbieder van de lijst, of zelf beheren. */
@@ -67,8 +68,8 @@ export async function renderOverstap(msg) {
       <form class="fields" id="og" hidden><label>Code uit de mail<input name="code" inputmode="numeric" autocomplete="one-time-code" maxlength="7" required></label><div><button class="btn primary">Inloggen</button></div></form>`;
   } else if (v.stap === "bestellen") {
     const reg = v.van.mode === "register" || v.van.mode === "transfer";
-    inner = `${overstapUitleg(v)}<form class="fields" id="of"><fieldset class="radios">${(brand?.bundles ?? []).map((x, i) => `<label class="check"><input type="radio" name="bundle" value="${esc(x.id)}" ${i === 0 ? "checked" : ""}><span>${esc(x.title)} — ${eurStr(x.monthly)} per maand</span></label>`).join("")}</fieldset>
-      ${reg ? `<div class="reg"><h3 style="margin:0">Houder van het domein</h3><p class="muted" style="margin:0"><small>Nodig om je domein te verhuizen.</small></p>
+    inner = `${overstapUitleg(v)}<form class="fields" id="of"><fieldset class="radios">${metDomeinnaam(brand?.bundles ?? [], reg ? "transfer" : "own").map((x, i) => `<label class="check"><input type="radio" name="bundle" value="${esc(x.id)}" ${i === 0 ? "checked" : ""}><span>${esc(x.title)} — ${eurStr(x.monthly)} per maand</span></label>`).join("")}</fieldset>
+      ${reg ? `<div class="reg"><h3 style="margin:0">Houder van het domein</h3><p class="muted" style="margin:0"><small>Nodig om je domein te verhuizen.</small>${domeinRegel(brand, "transfer")}</p>
         <div class="row"><label>Voornaam<input name="firstName" required></label><label>Achternaam<input name="lastName" required></label></div>
         <label>Bedrijf (optioneel)<input name="company"></label>
         <div class="row"><label>Straat<input name="street" required></label><label style="flex:0 0 110px">Nummer<input name="number" required></label></div>
@@ -147,7 +148,7 @@ export async function renderOverstap(msg) {
       e.preventDefault();
       const reg = f.firstName ? Object.fromEntries(["firstName", "lastName", "company", "street", "number", "zipcode", "city", "country", "phone", "email"].map((k) => [k, f[k].value.trim()])) : undefined;
       try {
-        const r = await busy($("button.primary", f), () => api("/api/overstap/order", { method: "POST", body: { bundle: f.bundle?.value, acceptTerms: f.terms.checked, ...(reg ? { registrant: reg } : {}) } }));
+        const r = await busy($("button.primary", f), () => api("/api/overstap/order", { method: "POST", body: { bundle: f.bundle?.value, acceptTerms: f.terms.checked, ...(reg ? { registrant: reg, domeinPrijs: brand?.domeinPrijs ?? undefined } : {}) } }));
         openCheckout(r.checkoutUrl);
         renderOverstap();
       } catch (err) { fail(err); }

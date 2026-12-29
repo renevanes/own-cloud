@@ -686,7 +686,7 @@ In plaats van een lijst mag het bestand ook een object zijn: `{ "bundles": [ …
 `costs` zijn je geschatte kosten (excl. btw, per maand) per serverformaat, per GB opslag per kopie, per server bij Scaleway
 (IP-adres en schijf) en per klant (Mollie en domeinnaam); het beheer
 zet die naast de prijs van de klant (marge). Hoeft niet: `serversJaar` (per formaat de prijs per maand als je een jaar vooruit betaalt) en `perBetaling`
-(wat één betaling bij Mollie kost, een deel van `customerMonthly`); die tellen mee bij een jaar vast. Niet opgegeven formaten krijgen de plaatshouders uit `DEFAULT_COSTS` in
+(wat één betaling bij Mollie kost, een deel van `customerMonthly`); die tellen mee bij een jaar vast. `storageZuinigGbMonthly` en `domeinMonthly` staan bij *Goedkopere opslag en een domeinnaam apart*. Niet opgegeven formaten krijgen de plaatshouders uit `DEFAULT_COSTS` in
 `src/broker/config.ts`. **Controleer ze met je eigen facturen.**
 
 **Aanbod en kosten in het beheer.** Bundels die je in het beheer (Aanbod) wijzigt of toevoegt, en de geschatte kosten
@@ -776,6 +776,21 @@ In het beheer onder **Prijs en herziening** (`src/broker/prijs`, `web-dienst/pri
 - **Prijs bij gelijke vergoeding** (`prijs/vast.ts`). Per pakket onthoudt de Dienst wat hij overhoudt. Koopt hij goedkoper in en past hij de kosten aan, dan
   zegt het scherm welke prijs daarbij hoort. De eigenaar neemt hem over voor nieuwe klanten; wie al klant is gaat mee met de herziening. Kiest hij zelf een
   prijs bij Aanbod, dan is de vergoeding die daarbij hoort de nieuwe vaste.
+
+### Goedkopere opslag en een domeinnaam apart
+
+Twee keuzes waarmee de kosten van een pakket omlaag gaan. Het scherm *Prijs en herziening* zegt daarna welke prijs bij dezelfde vergoeding hoort.
+
+- **Back-ups in goedkopere opslag** (per pakket, Aanbod, *Servers en opslag wijzigen*; `zuinig` bij de opslag van de bundel). De cloud van een nieuwe klant
+  schrijft zijn back-ups dan in de goedkope soort van Scaleway (één plek binnen de regio in plaats van meerdere). De werkkopie, de database en kleine bestanden blijven
+  in gewone opslag, en een cloud met maar één opslag gebruikt het nooit (`laagBijSchrijven` in `src/cluster/lagen.ts`). Wie al klant is houdt wat hij heeft.
+  De prijs per GB staat bij Kosten (`storageZuinigGbMonthly`, standaard 0.0088). Dat bedrag is een aanname voor 2027: vergelijk het met je factuur.
+- **Domeinnaam apart** (`src/broker/prijs/domeinnaam.ts`, instelling `domein_apart`, standaard uit). De kosten per klant (`customerMonthly`) bevatten een domeinnaam
+  (`domeinMonthly`, standaard 1.00), ook voor wie een gratis adres of een eigen domeinnaam gebruikt. Staat dit aan, dan telt die alleen mee bij wie er een via ons
+  registreert of naar ons verhuist, en die betaalt hem bovenop zijn pakket: wat hij ons kost met btw, of een hogere prijs die de eigenaar kiest.
+  `GET /v1/info` geeft per pakket `metDomein` (de hele prijs, ook bij een jaar vast) en `domeinPrijs`; een bestelling met een domeinnaam stuurt dat bedrag als
+  `domeinPrijs` mee, anders weigert de Dienst (een oudere app laat het niet zien). Wie al klant was met een domeinnaam via ons, betaalt hem al: zijn bedrag blijft gelijk.
+  Wie er geen heeft, gaat bij de volgende herziening omlaag.
 
 ### Een jaar vast
 

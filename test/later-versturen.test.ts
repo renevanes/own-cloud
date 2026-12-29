@@ -37,9 +37,12 @@ test("gaat pas weg op het gekozen moment, met die datum", async () => {
 });
 
 test("na een paar tellen gaat het vanzelf, en /send blijft meteen versturen", async () => {
-  await ok("POST", "/api/mail/later", { to: ["lid@huis.test"], subject: "Zo", text: "x", sendAt: Date.now() + 300 });
+  const sendAt = Date.now() + 300;
+  await ok("POST", "/api/mail/later", { to: ["lid@huis.test"], subject: "Zo", text: "x", sendAt });
   assert.equal((await ok("POST", "/api/mail/send", { to: ["lid@huis.test"], subject: "Nu", text: "x" })).status, "sent");
-  assert.deepEqual(inbox().map((m) => m.subject), ["Nu"]);
+  // Op een drukke machine duurt "Nu" soms langer dan die 300 ms; dan mag "Zo" er al zijn.
+  const er = inbox().map((m) => m.subject), teVroeg = Date.now() < sendAt;
+  assert.ok(er.includes("Nu")); if (teVroeg) assert.deepEqual(er, ["Nu"]);
   for (let i = 0; i < 50 && inbox().length < 2; i++) await new Promise((r) => setTimeout(r, 50));
   assert.equal(inbox().length, 2);
 });

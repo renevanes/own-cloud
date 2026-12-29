@@ -11,7 +11,7 @@ import { launchView, renderDash } from "./dashboard.js";
 import { inlogVak } from "./inloggen.js";
 import { jaarKeuze } from "./jaar.js";
 import { enrollAfterCreate, vaultBody, vaultFields } from "./kluis.js";
-import { geldHtml } from "./prijs.js";
+import { domeinRegel, geldHtml, metDomeinnaam } from "./prijs.js";
 import { boot, render } from "./scherm.js";
 import { config, dienstTimer, state, zetConfig, zetDienstTimer } from "./stand.js";
 import { go, stappenbalk, stepKey } from "./stappen.js";
@@ -254,13 +254,13 @@ function houder() {
 
 const HOE = { sub: "", register: "Wordt op jouw naam geregistreerd.", transfer: "Verhuist mee.", own: "Je past zelf één instelling aan. We laten zien welke." };
 function pakket() {
-  const m = { sub: "sub", buy: "register", own: keuze.verhuis ? "transfer" : "own" }[config.domainMode], b = info.bundles, nu = b.find((x) => x.id === keuze.bundel) ?? b[0], een = b.length === 1;
+  const m = { sub: "sub", buy: "register", own: keuze.verhuis ? "transfer" : "own" }[config.domainMode], b = metDomeinnaam(info.bundles, m), nu = b.find((x) => x.id === keuze.bundel) ?? b[0], een = b.length === 1;
   const link = (url, tekst) => (url ? `<a href="${esc(url)}" target="_blank" rel="noopener">${tekst}</a>` : tekst);
   toon(2, `<h1>${een ? "Klopt dit?" : "Kies je pakket"}</h1>
     <form class="fields" id="f">
       <fieldset class="radios onder" aria-label="Pakket">${b.map((x) => `<label class="check pakket"><input type="radio" name="bundel" value="${esc(x.id)}"${x === nu ? " checked" : ""}><span><b>${esc(x.title)}</b> · ${eurStr(x.monthly)} per maand<small>${esc(x.description)}${x.nietErbij?.length ? ` Zonder ${esc(x.nietErbij.join(", "))}.` : ""}</small></span></label>`).join("")}</fieldset>
       <div id="termijn">${jaarKeuze(nu, keuze.jaar)}</div>
-      <p class="note" style="margin:0">Je adres: <b>${esc(config.domain)}</b> <button type="button" class="link" id="wijzig">Wijzigen</button>${HOE[m] ? `<br><small>${HOE[m]}</small>` : ""}</p>
+      <p class="note" style="margin:0">Je adres: <b>${esc(config.domain)}</b> <button type="button" class="link" id="wijzig">Wijzigen</button>${HOE[m] ? `<br><small>${HOE[m]}</small>` : ""}${domeinRegel(info, m)}</p>
       ${info.beheer ? beheerKeuze(keuze.beheerd) : ""}
       <label class="check"><input type="checkbox" name="terms" required><span>Ik ga akkoord met de ${link(info.termsUrl, "voorwaarden")} en heb de ${link(info.privacyUrl, "privacyverklaring")} gelezen</span></label>
       ${bedenktijdRegel(info.url)}
@@ -277,7 +277,7 @@ function pakket() {
   f.onsubmit = async (e) => {
     e.preventDefault();
     try {
-      const r = await busy($("button.primary", f), () => api("/api/dienst/order", { method: "POST", body: { bundle: f.bundel.value, termijn: f.termijn?.value, mode: m, authCode: keuze.authCode, registrant: keuze.houder, acceptTerms: f.terms.checked, beheerd: f.beheerd?.checked } }));
+      const r = await busy($("button.primary", f), () => api("/api/dienst/order", { method: "POST", body: { bundle: f.bundel.value, termijn: f.termijn?.value, mode: m, domeinPrijs: info.domeinPrijs, authCode: keuze.authCode, registrant: keuze.houder, acceptTerms: f.terms.checked, beheerd: f.beheerd?.checked } }));
       await vernieuw();
       openCheckout(r.checkoutUrl);
       volg();

@@ -22,7 +22,8 @@ test("echt cluster: zelfde adres, schone schijf, alles terug, en de hoofdcloud w
   t.after(() => killAll(h));
   const url = `http://127.0.0.1:${h.first.http}`;
   const cfg = { ...h.cfg, seeds: [] } as any;
-  const stand = async () => (await clusterStatus(cfg)).live as any;
+  // Wisselt de leider net tussen zoeken en vragen, dan komt er een antwoord zonder stand ({ leader: false }).
+  const stand = async () => { const l = (await clusterStatus(cfg)).live as any; return l?.leader ? l : null; };
   const klaar = await waitFor("reserve en getuige", async () => { const l = await stand().catch(() => null); return l && l.nodes.filter((n: any) => n.status === "ready").length === 3 && !l.jobs.some((j: any) => ["pending", "running"].includes(j.status)) && l; }, 120_000, 500);
   const oud = klaar.nodes.find((n: any) => n.kind === "data" && n.id !== "n-first");
   const mapOud = nodeDirs(h)[oud.id], aantal = Object.keys(servers(h.base)).length;
@@ -36,7 +37,7 @@ test("echt cluster: zelfde adres, schone schijf, alles terug, en de hoofdcloud w
     assert.notEqual(taak?.status, "failed", taak?.error); return taak?.status === "done";
   }, 90_000, 500);
   assert.equal(weg, 0);
-  const na = (await stand()).nodes, nieuw = na.find((n: any) => n.kind === "data" && n.id !== "n-first" && n.status === "ready");
+  const na = (await waitFor("stand", () => stand().catch(() => null), 20_000)).nodes, nieuw = na.find((n: any) => n.kind === "data" && n.id !== "n-first" && n.status === "ready");
   assert.ok(nieuw && nieuw.id !== oud.id);
   assert.equal(nieuw.cluster_url ?? nieuw.clusterUrl, oud.cluster_url ?? oud.clusterUrl, "zelfde adres");
   assert.equal(Object.keys(servers(h.base)).length, aantal, "geen server erbij en geen weg");

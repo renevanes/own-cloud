@@ -179,7 +179,7 @@ const waarheen = (v: Verdeling, bedrag: (v: string) => string) => `<section clas
 <table class="totals" style="margin-left:0">
   <tr><td>Servers</td><td class="num">${bedrag(v.servers)}</td></tr>
   <tr><td>Opslag</td><td class="num">${bedrag(v.opslag)}</td></tr>
-  <tr><td>Betaling en domeinnaam</td><td class="num">${bedrag(v.betaling)}</td></tr>
+  <tr><td>${v.zonderDomein ? "Betaling" : "Betaling en domeinnaam"}</td><td class="num">${bedrag(v.betaling)}</td></tr>
   <tr><td>Onze vergoeding</td><td class="num">${bedrag(v.vergoeding)}</td></tr>
   <tr><td>Btw</td><td class="num">${bedrag(v.btw)}</td></tr>
 </table><p class="muted">De kosten zijn een schatting van de dag waarop je betaalde.</p></section>`;
