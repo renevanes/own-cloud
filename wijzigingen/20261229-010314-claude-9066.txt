@@ -1,4 +1,0 @@
-Je cloud leest elke dag het nieuws over lekken van het Nationaal Cyber Security Centrum. Gaat er een over iets wat jullie gebruiken, dan staat het bij Compliance bij je taken
-Schrijft iemand een voorval op, dan bewaart je cloud meteen wat er rond die tijd in de logboeken stond. Zo kun je later laten zien wat er gebeurde
-Probeert iemand opvallend vaak in te loggen, dan legt je cloud dat bij Compliance aan je voor. Jij zegt dat het klopt, of schrijft het op als voorval
-Voor een klant van wie je gegevens bewaart, staat er een verwerkersovereenkomst klaar. Je cloud vult in hoe je beveiligt en welke bedrijven je helpen, en je klant ondertekent met een link
