@@ -103,6 +103,7 @@ import { snoozeRoutes } from "./mail/snooze.js";
 import { inviteRoutes } from "./mail/invites.js";
 import { sharingRoutes } from "./sharing.js";
 import { filterRoutes } from "./mail/filter.js";
+import { spamRoutes } from "./mail/spam/routes.js";
 import { contactRoutes, davRoutes } from "./dav.js"; import { meldadresRoute } from "./meldadres.js";
 import { nabestaandenRoutes } from "./nabestaanden/index.js";
 import { nabestaandenPaginas } from "./nabestaanden/paginas.js";
@@ -351,6 +352,7 @@ export async function buildApp() {
   await app.register(async (s) => inviteRoutes(s));
   await app.register(async (s) => sharingRoutes(s)); await app.register(async (s) => verbondenRoutes(s)); await app.register(ocmRoutes); await app.register(mappenDav); await app.register(fotosUit); await app.register(kennisPaginas);
   await app.register(async (s) => filterRoutes(s));
+  await app.register(async (s) => spamRoutes(s));
   await app.register(async (s) => contactRoutes(s));
   await app.register(async (s) => adresboekRoutes(s)); await app.register(async (s) => dubbelRoutes(s)); await app.register(async (s) => contactFotoRoutes(s)); await app.register(async (s) => telefoonContactRoutes(s)); await app.register(async (s) => contactLijstRoutes(s));
   await app.register(davRoutes); meldadresRoute(app);

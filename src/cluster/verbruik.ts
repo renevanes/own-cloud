@@ -91,7 +91,8 @@ export function schat(svc: ClusterService, p: ProviderCost, gemaakt: { monthly: 
   // De eerste keer: elke server vanaf dat hij er staat, of vanaf het begin van de maand.
   const servers = r ? had("Servers") + (p.servers ?? 0) * deel(r.gehaald) : gemaakt.reduce((a, s) => a + (s.monthly ?? 0) * deel(Math.max(van, s.created)), 0);
   const opslag = had("Opslag") + (p.storage ?? 0) * deel(r?.gehaald ?? van);
-  const posten = [{ naam: "Servers", bedrag: servers }, { naam: "Opslag", bedrag: opslag }].filter((x) => x.bedrag > 0), bedrag = servers + opslag;
+  const verkeer = had("Netwerk en verkeer") + (p.verkeer ?? 0) * deel(r?.gehaald ?? van), tijdelijk = had("Tijdelijke servers") + (p.tijdelijk ?? 0) * deel(r?.gehaald ?? van);
+  const posten = [{ naam: "Servers", bedrag: servers }, { naam: "Opslag", bedrag: opslag }, { naam: "Netwerk en verkeer", bedrag: verkeer }, { naam: "Tijdelijke servers", bedrag: tijdelijk }].filter((x) => x.bedrag > 0), bedrag = posten.reduce((a, x) => a + x.bedrag, 0);
   schrijf(() => zetMaand(svc, { aanbieder: p.id, maand, bedrag, posten, geschat: 1, gehaald: nu, klaar: 0 }));
   return bedrag;
 }
