@@ -1,4 +1,0 @@
-Zelfcontrole: je telefoon loopt zelf na of alles echt werkt. Hij kijkt of je nieuwste foto's in je cloud staan, of je agenda en contacten aan twee kanten gelijk zijn, of je mail opengaat en of de app ook werkt als hij dicht is. Je vindt het in de app bij Instellingen, Hulp
-Drie dingen doe je zelf even: de vliegtuigstand aan (gaat alles dan nog open?), je vingerafdruk voor de kopie op je telefoon, en je herstelblad erbij pakken
-Er verandert niets aan je gegevens en er gaat niets aan. Wat niet goed is, staat bovenaan met wat je kunt doen. De uitslag zie je ook op je computer
-In Beheer kun je nakijken of je herstelblad klopt: met een foto van het blad haalt Beheer je instellingen op, zoals een nieuwe telefoon dat zou doen
