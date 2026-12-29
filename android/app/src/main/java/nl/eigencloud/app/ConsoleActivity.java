@@ -38,13 +38,14 @@ public final class ConsoleActivity extends Scherm {
 
     /** Route van de console om mee te openen, bijv. "#aanbieder" (Je dienst / aanbieder worden). */
     static final String EXTRA_HASH = "consoleHash";
+    private static final String ROUTES = "^#(aanbieder(/[a-z]{1,20})?|jij|abonnement|hulpvraag|ophalen/[a-z0-9.:-]{3,120}/[A-Z0-9]{10})$";
 
     static void open(Context c) { c.startActivity(new Intent(c, ConsoleActivity.class)); }
 
-    /** De console op een route openen; alleen "#aanbieder", "#aanbieder/<onderdeel>", "#jij" (toch een eigen cloud), "#abonnement" en "#hulpvraag". */
+    /** De console op een route openen; alleen "#aanbieder", "#aanbieder/<onderdeel>", "#jij" (toch een eigen cloud), "#abonnement", "#hulpvraag" en "#ophalen/<adres>/<code>" (je draaiende cloud in Beheer). */
     static void open(Context c, String hash) {
         Intent i = new Intent(c, ConsoleActivity.class);
-        if (hash != null && hash.matches("^#(aanbieder(/[a-z]{1,20})?|jij|abonnement|hulpvraag)$")) i.putExtra(EXTRA_HASH, hash);
+        if (hash != null && hash.matches(ROUTES)) i.putExtra(EXTRA_HASH, hash);
         c.startActivity(i);
     }
 
@@ -89,7 +90,7 @@ public final class ConsoleActivity extends Scherm {
         if (b != null) web.restoreState(b);
         else {
             String hash = getIntent().getStringExtra(EXTRA_HASH);
-            web.loadUrl(Assets.ORIGIN + "/index.html" + (hash != null && hash.matches("^#(aanbieder(/[a-z]{1,20})?|jij|abonnement|hulpvraag)$") ? hash : ""));
+            web.loadUrl(Assets.ORIGIN + "/index.html" + (hash != null && hash.matches(ROUTES) ? hash : ""));
         }
     }
 

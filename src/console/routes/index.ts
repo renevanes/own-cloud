@@ -8,8 +8,9 @@ import { overstapRoutes } from "./overstap.js";
 import { overzichtRoutes } from "./overzicht.js";
 import { sleutelRoutes } from "./sleutel.js";
 import { startRoutes } from "./starten.js";
+import { sterkRoutes } from "./sterk.js";
 
 /** Alles achter het slot dat op de computer en in de app hetzelfde is; wat zonder open kluis werkt staat in voordeur.ts. */
 export function gedeeld(s: Routes, k: Kluis) {
-  for (const f of [overzichtRoutes, sleutelRoutes, bladRoutes, koppelRoutes, domeinRoutes, dienstRoutes, aanbiederRoutes, startRoutes, overstapRoutes]) f(s, k);
+  for (const f of [overzichtRoutes, sleutelRoutes, bladRoutes, koppelRoutes, sterkRoutes, domeinRoutes, dienstRoutes, aanbiederRoutes, startRoutes, overstapRoutes]) f(s, k);
 }

@@ -25,6 +25,8 @@ import { geremd, volg } from "../druk.js";
 import { schijfVol } from "../schijfruimte.js";
 import { runtime } from "./runtime.js";
 import { eigenRonde } from "./eigenserver.js";
+import { beheerNu, beheerRonde } from "./beheerkopie.js";
+import { afdruk, standVan, type Beheer } from "./beheerstand.js";
 import { metEigen, opslagRonde, uitDeApp } from "./eigenopslag.js";
 import { stilRonde } from "./stil.js";
 import { schijfRonde } from "./schijfwacht.js";
@@ -519,6 +521,7 @@ export class ClusterService {
     else if (this.due("updateWindow", 10 * 60_000)) await stap("bijwerken", "Kijken of er een nieuwe versie is", () => updates.maybeStartUpdate(this)).catch((e) => { if (!isNotLeader(e)) console.error("bijwerken:", (e as Error).message); });
     if (this.due("drillCheck", 10 * 60_000)) backupRonde(this);
     if (process.uptime() > 600 && this.due("programma", 15 * 60_000)) void programmaRonde(this).catch((e) => { if (!isNotLeader(e)) console.error("programma bewaren:", (e as Error).message); });
+    if (this.due("beheerkopie", fast ? 2000 : 60_000)) void beheerRonde(this).catch((e) => { if (!isNotLeader(e)) console.error("kopie van je instellingen:", (e as Error).message); });
     if (this.due("oefening", fast ? 1000 : 10_000)) void oefenRonde(this).catch((e) => { if (!isNotLeader(e)) console.error("oefening:", (e as Error).message); });
   }
 
@@ -819,15 +822,28 @@ export class ClusterService {
         }
         return { ok: true, id: createJob(this, job.type, job.params) };
       }
+      case "beheerStand": {
+        // De kluis op je telefoon of computer vraagt hoe het er nu voor staat. Op slot met de hoofdsleutel: een scheidsrechter heeft die niet.
+        if (!this.raft.isLeader() || !this.db) return { ok: false, error: "geen leider" };
+        if (!this.cfg.masterKey || !verifyAdminProof(this.cfg.masterKey, m.vraag, m.proof as { ts: number; mac: string })) return { ok: false, error: "niet ondertekend" };
+        return { ok: true, inhoud: sealJson(this.keys.manifest!, { at: Date.now(), beheer: beheerNu(this) }, "beheerstand").toString("base64") };
+      }
       case "adminConfig": {
         // Wijzigingen uit de beheerconsole (opslag, aanbieders, DNS, plaatsing, mailinstellingen).
         if (!this.raft.isLeader() || !this.db) return { ok: false, error: "geen leider" };
         if (!this.cfg.masterKey || !verifyAdminProof(this.cfg.masterKey, m.update, m.proof as { ts: number; mac: string })) return { ok: false, error: "niet ondertekend" };
-        const u = m.update as { stores?: unknown; providers?: unknown; dns?: unknown; placement?: unknown; settings?: Record<string, string> };
+        const u = m.update as { stores?: unknown; providers?: unknown; dns?: unknown; placement?: unknown; settings?: Record<string, string>; /** Van welke stand de kluis uitging. */ basis?: string; policy?: Beheer["policy"] };
+        const beleid = this.policy() as unknown as Record<string, unknown>;
+        // Veranderde er intussen hier iets, dan kijkt de kluis eerst opnieuw; zo gaat er nooit iets terug naar vroeger.
+        if (u.basis !== undefined && u.basis !== standVan(beheerNu(this))) return { ok: false, veranderd: true };
         const up = this.db.prepare("INSERT INTO settings (key, value) VALUES (?, ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value");
         this.db.transaction(() => {
-          up.run("admin_config", JSON.stringify({ v: Date.now(), stores: metEigen(this.cfg.stores, u.stores), providers: uitDeApp(this.cfg.providers, u.providers), dns: u.dns }));
-          if (u.placement) {
+          up.run("admin_config", JSON.stringify({ v: Date.now(), ...(u.basis !== undefined ? { stores: u.stores, providers: u.providers } : { stores: metEigen(this.cfg.stores, u.stores), providers: uitDeApp(this.cfg.providers, u.providers) }), dns: u.dns }));
+          if (u.basis !== undefined && u.policy) {
+            // Alleen wat echt anders is: de rest blijft volgen wat je in de app kiest.
+            const nieuw = Object.entries(u.policy).filter(([k, v]) => afdruk(v) !== afdruk(beleid[k]));
+            if (nieuw.length) up.run("cluster_policy", JSON.stringify({ ...JSON.parse(this.getSetting("cluster_policy") ?? "{}"), ...Object.fromEntries(nieuw) }));
+          } else if (u.placement) {
             const cur = JSON.parse(this.getSetting("cluster_policy") ?? "{}");
             cur.placement = u.placement;
             up.run("cluster_policy", JSON.stringify(cur));

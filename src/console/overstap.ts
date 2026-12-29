@@ -14,8 +14,10 @@ import { makeStore } from "../cluster/stores.js";
 import { makeProvider } from "../cluster/providers.js";
 import { rpc } from "../cluster/transport.js";
 import { keysFor } from "../cluster/config.js";
-import { clusterStatus, consoleSettings, findLeader, probeCluster, pushAdminConfig, readManifest, saveAdminCopy, sendJob } from "../cluster/admin.js";
+import { clusterStatus, consoleSettings, findLeader, probeCluster, readManifest, saveAdminCopy, sendJob } from "../cluster/admin.js";
+import { doorgaan } from "./bezig.js";
 import * as extras from "./extras.js";
+import { pushAdminConfig } from "./gelijk.js";
 import { copyStores } from "./transferCopy.js";
 import { transferPreview } from "./transferPreview.js";
 import { grens } from "../grens.js";
@@ -413,10 +415,6 @@ async function doelZelf(deps: Deps, c: AdminConfig, o: OverstapState) {
 
 /** De overstap die nu loopt. In de app krijgt elke vraag een eigen kopie van de kluis; deze is dan verder dan die kopie. */
 let running: OverstapState | null = null;
-export const busy = () => !!running;
-let opBezig: (aan: boolean) => void = () => {};
-/** De app wil weten of er een overstap loopt: dan gaat de kluis niet vanzelf op slot. */
-export const meldBezig = (f: (aan: boolean) => void) => { opBezig = f; };
 
 /** Overzetten starten (of na een fout opnieuw proberen). Het werk loopt op de achtergrond; volg het via view(). */
 export function overzetten(deps: Deps, confirm: unknown) {
@@ -436,8 +434,7 @@ export function ensureRunning(deps: Deps) {
   if (running || !o || o.fout || (o.stap !== "overzetten" && o.stap !== "terug")) return;
   const c = deps.cfg();
   running = o;
-  opBezig(true);
-  void (o.stap === "terug" ? runTerug(deps, c) : runOver(deps, c)).catch(() => {}).finally(() => { running = null; opBezig(false); }); // op slot gedaan: na het openen gaat hij verder
+  void doorgaan(() => (o.stap === "terug" ? runTerug(deps, c) : runOver(deps, c)).catch(() => {}).finally(() => { running = null; })); // op slot gedaan: na het openen gaat hij verder
 }
 
 async function runOver(deps: Deps, c: AdminConfig) {

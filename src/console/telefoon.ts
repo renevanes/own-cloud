@@ -6,7 +6,8 @@
  * het antwoord nog doorloopt (starten, overstappen).
  */
 import * as catalog from "./catalog.js";
-import { zetTaalDienst } from "./extras.js";
+import { DIENST_URL, zetTaalDienst } from "./extras.js";
+import { zorgBasis } from "./gelijk.js";
 import { werkBij } from "./herstelkopie.js";
 import { opslagAanbod } from "./koppelen.js";
 import type { Aanbod, Antwoord, Kluis, Routes, Verzoek } from "./routes/basis.js";
@@ -56,10 +57,13 @@ export async function vraag(v: Vraag, bewaar: (b: Bewaard) => AdminConfig): Prom
   const lijst = verdeler((s) => {
     voordeurRoutes(s, { ...aanbod, open: () => c, bestaat: () => v.kluis?.vault === true, kluis: () => v.kluis ?? {}, maak: (_reply, _zin, nieuw) => { extra.maak = nieuw; } });
     if (!c) return;
-    let was = JSON.stringify(c);
+    let k = c, was = JSON.stringify(c);
+    zorgBasis(k, DIENST_URL());
     /** Wat er nu in de kluis staat: met ook wat een andere vraag intussen veranderde. */
-    const zet = () => { const nu = JSON.stringify(c); if (nu === was) return c; const alles = bewaar({ was: JSON.parse(was) as AdminConfig, nieuw: c }); was = nu; return alles; };
-    gedeeld(s, { ...aanbod, cfg: () => c, bewaar: () => { zet(); }, save: () => werkBij(zet()), wis: () => { extra.wis = true; }, appUrl: (x) => (x.domain ? `https://cloud.${x.domain}` : null) });
+    const zet = () => { const nu = JSON.stringify(k); if (nu === was) return k; const alles = bewaar({ was: JSON.parse(was) as AdminConfig, nieuw: k }); was = nu; return alles; };
+    /** Verder werken met de kluis zoals hij nu is. Zonder dit zou werk dat lang duurt een lijst terugzetten zoals die bij de vraag was. */
+    const nu = () => { zet(); const toen = JSON.parse(was) as AdminConfig; k = bewaar({ was: toen, nieuw: toen }); was = JSON.stringify(k); return k; };
+    gedeeld(s, { ...aanbod, cfg: () => k, nu, bewaar: () => { zet(); }, save: () => werkBij(zet(), (toen, nieuw) => { bewaar({ was: toen, nieuw }); }), wis: () => { extra.wis = true; }, appUrl: (x) => (x.domain ? `https://cloud.${x.domain}` : null) });
   });
   const reply: Antwoord = { code(n) { status = n; return reply; }, send(body) { verstuurd = { body }; return undefined; } };
   const klaar = (body: unknown): Uitkomst => ({ status, body, ...extra });

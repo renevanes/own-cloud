@@ -1,8 +1,9 @@
 /** Wat er in de draaiende cloud verandert als je bij een aanbieder een ander pakket kiest, of na opschorten weer verdergaat. */
-import { adminProof, clusterStatus, pushAdminConfig, sendJob } from "../cluster/admin.js";
+import { adminProof, clusterStatus, sendJob } from "../cluster/admin.js";
 import { keysFor } from "../cluster/config.js";
 import { rpc } from "../cluster/transport.js";
 import { DIENST_URL } from "./extras.js";
+import { pushAdminConfig } from "./gelijk.js";
 import { bekend } from "./overzicht.js";
 import type { AdminConfig } from "./vault.js";
 

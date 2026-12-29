@@ -1,4 +1,5 @@
 {
+ "Code gemaakt om je cloud in Beheer te zetten": "Code made to add your cloud to Management",
  "Persoon toegevoegd": "Person added",
  "Persoon uitgeschakeld": "Person disabled",
  "Persoon weer aangezet": "Person enabled again",
@@ -14,6 +15,7 @@
  "Domein toegevoegd": "Domain added",
  "Server opnieuw gestart": "Server restarted",
  "Domein weggehaald": "Domain removed",
+ "Cloud opgehaald in Beheer": "Cloud added to Management",
  "Adres toegevoegd": "Address added",
  "Telefoon beslist niet meer mee": "Phone no longer helps decide",
  "Adres weggehaald": "Address removed",

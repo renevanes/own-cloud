@@ -1,0 +1,14 @@
+{
+ "De code werkt één keer, tot {0}. Geef hem aan niemand: wie hem heeft, krijgt de sleutels van je cloud.": "The code works once, until {0}. Give it to nobody: whoever has it gets the keys to your cloud.",
+ "Vul dit in bij Beheer op je telefoon of computer.": "Enter this in Management on your phone or computer.",
+ "Beheer krijgt de sleutels waarmee je cloud zijn servers en back-ups regelt. Daarna druk je een herstelblad af, voor als je telefoon weg is.": "Management gets the keys your cloud uses to run its servers and backups. After that you print a recovery sheet, in case your phone is gone.",
+ "Verder in Beheer": "Continue in Management",
+ "Beheer is geopend. Ging dat niet vanzelf goed, vul dan dit in.": "Management is open. If that did not fill in by itself, enter this.",
+ "Zet je cloud in Beheer op je telefoon. Dan regel je vandaar je servers, je opslag en je sleutels, ook als er van je cloud niets meer over is.": "Add your cloud to Management on your phone. From there you manage your servers, your storage and your keys, even if nothing is left of your cloud.",
+ "Maak een code": "Make a code",
+ "Kies Ik heb al een Eigen Cloud, en daarna Mijn cloud draait nog.": "Choose I already have an Eigen Cloud, and then My cloud is still running.",
+ "Deze cloud draait op één eigen server, zonder opslag en aanbieders om te beheren.": "This cloud runs on one server of your own, without storage or providers to manage.",
+ "Open Beheer. In de app staat dat bij Meer, Mijn cloud, Onderhoud en back-ups.": "Open Management. In the app you find it under More, My cloud, Maintenance and backups.",
+ "Je aanbieder regelt de servers van deze cloud voor je. Daar hoef je zelf geen sleutels van te bewaren.": "Your provider manages this cloud's servers for you. You don't have to keep any keys for them.",
+ "Beheer in de app": "Management in the app"
+}

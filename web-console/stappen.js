@@ -183,6 +183,7 @@ const AFDRUKKEN = `<a class="btn" href="/api/recovery-sheet" target="_blank" rel
 const BLAD = {
   geen: ["Je hebt nog geen herstelblad", "Met dat ene blad haal je op een nieuwe telefoon alles terug.", AFDRUKKEN],
   opslag: ["Druk je herstelblad opnieuw af", "De toegang tot je opslag is veranderd. Op je oude blad staat die nog niet goed.", AFDRUKKEN],
+  elders: ["Je maakte op een ander toestel een nieuwer blad", "Alleen dat blad haalt alles terug. Heb je het niet meer, maak dan hier een nieuw.", `<a class="btn" href="#nieuwblad">Nieuw blad</a>`],
   vroeger: ["Er is een beter herstelblad", "Je scant het op een nieuwe telefoon, en alles is terug. Op je oude blad staat alleen de sleutel.", `<a class="btn" href="#nieuwblad">Nieuw blad</a>`],
 };
 const herinner = (titel, tekst, knop) => `<div class="panel keyremind"><div><b>${titel}</b><br><span class="muted">${tekst}</span></div><div>${knop}</div></div>`;
@@ -212,8 +213,9 @@ function stepStores() {
       <span class="end">${s.type === "s3" ? `${checkButton("storage", s.name, s.name)} ` : ""}<button class="link" data-del="${esc(s.name)}">Verwijderen</button></span></li>`).join("")}</ul>` : ""}
     <div id="checkBox"></div>
     <p class="verdict ${v.good ? "good" : ""}">${esc(v.text)}</p>
-    <form class="panel" id="f" data-titel="Opslag toevoegen">
-      <b class="kop">Opslag toevoegen</b>
+    <p><a class="btn" href="#opslagmaken">Opslag laten maken</a></p>
+    <form class="panel" id="f" data-titel="Zelf gemaakte opslag koppelen">
+      <b class="kop">Zelf gemaakte opslag koppelen</b>
       ${storeFields(offers)}
       <fieldset class="radios">
         <label class="check"><input type="radio" name="purpose" value="replica" ${config.stores.some((s) => s.purpose === "replica") ? "" : "checked"}> Werkkopie</label>

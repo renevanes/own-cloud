@@ -49,6 +49,14 @@ export interface ConsoleState {
   appPasswordHash?: string;
   /** De sleutel op het herstelblad, als die een andere is dan de hoofdsleutel (herstelsleutel.ts). Alleen hier; je servers kennen hem niet. */
   herstel?: import("./herstelsleutel.js").Herstel;
+  /** Hoe het stond toen deze kluis en de cloud voor het laatst gelijk waren (gelijk.ts). */
+  gelijk?: import("../cluster/beheerstand.js").Basis;
+  /** Alleen in de kopie in de opslag: met welk herstelblad de kluis daar op slot zit. */
+  kluisVan?: { id: string; at: number };
+  /** Op een ander toestel kwam er een nieuwer herstelblad; het blad van dit toestel opent de kluis in de opslag niet meer. */
+  bladElders?: boolean;
+  /** Sleutels waarmee Beheer bij een aanbieder iets kan maken (sterk.ts). Alleen hier; je cloud krijgt ze nooit. */
+  sterk?: Record<string, import("./sterk.js").Sterk>;
   /** Een nieuw herstelblad dat al gemaakt is, maar nog niet bevestigd. */
   herstelNieuw?: import("./herstelsleutel.js").Klaargezet;
   /** Wachtwoorden die de console maakte en bewaart (zie wachtwoorden.ts), later op te vragen. */

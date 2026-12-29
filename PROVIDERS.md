@@ -273,6 +273,8 @@ In de app, bij *Aanbieders*, zet de eigenaar een aanbieder naar zijn hand (`src/
   komt er een eigen project met een sleutel die alleen daar iets mag, en bij een back-up niets mag wissen; UpCloud kan het met het token voor de servers. De sterke sleutel staat alleen in
   het geheugen van de server die bezig is (`opslagbezig.ts`), nooit in een instelling, taak of logboek. De kern gebruikt niets van een server, zodat de console in de app hem ook kan draaien.
   De bucket krijgt per plek steeds dezelfde naam: wie later terugkomt, gebruikt wat er nog staat.
+  In Beheer kan hetzelfde (*Opslag*, *Opslag laten maken*; `src/console/opslaglaten.ts`), zonder dat de sterke sleutel langs je cloud gaat. Wie wil, bewaart hem daar in de kluis (`console.sterk`):
+  dan staat hij ook in `kluis.enc`, maar nooit in `admin-config.enc` of op een server. Werk dat na het antwoord doorloopt, gebruikt `doorgaan` (`src/console/bezig.ts`) en `nu()` van de kluis.
 - **Loskoppelen** kan met elke opslag, ook als die niet in de app is gekoppeld: alleen als alles in genoeg andere staat en daaruit bewezen terug te halen is. Bij de aanbieder wordt niets gewist.
 
 Alles staat in één gedeelde instelling (`aanbieders_eigen`) die over de ingebouwde adapters heen gaat. `getAdapter` geeft dus altijd de aangepaste
