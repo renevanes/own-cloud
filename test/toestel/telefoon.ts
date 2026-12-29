@@ -837,6 +837,23 @@ await step("Twee clouds: allebei bijgewerkt, elk met zijn eigen gegevens, wissel
 });
 
 voor(1);
+await step("Zelfcontrole: een foto die mist valt op, en daarna is alles echt gelijk", async () => {
+  await opWifi(); await page.evaluate(() => { location.hash = "#instellingen/zelfcontrole"; }); const knop = page.locator("[data-doe=alles]"); await knop.waitFor();
+  const loop = async () => {
+    const t = Date.now(); await knop.click();
+    const l = await until("alles nagelopen", async () => (await api("GET", "/api/zelfcontrole")).uitslagen.find((u: any) => u.op > t)?.delen, 180_000);
+    return (id: string) => l.find((d: any) => d.id === id) ?? {};
+  };
+  // Deze foto van "twee maanden geleden" ging nooit mee (het onderdeel over ruimte vrijmaken zette hem neer).
+  const oud = /_id=(\d+)/.exec(rows("content://media/external/images/media", "_id", "_display_name='oud_niet.jpg'")[0] ?? "")?.[1]; need(oud, "de foto die mist staat niet op de telefoon");
+  const eerst = (await loop())("fotos"); shot("zelfcontrole-mis"); need(eerst.stand === "mis" && eerst.n?.mis === 1 && eerst.n.er > 2, "de foto die mist valt niet op: " + JSON.stringify(eerst));
+  sh(`content delete --uri content://media/external/images/media/${oud}`);
+  const d = await loop(); shot("zelfcontrole"); for (const id of ["verbinding", "fotos", "agenda", "contacten"]) need(d(id).stand === "goed", `${id}: ${JSON.stringify(d(id))}`);
+  need(d("agenda").n.n > 2 && d("contacten").n.n > 1, "er is te weinig vergeleken: " + JSON.stringify([d("agenda"), d("contacten")]));
+  for (const id of ["achtergrond", "mail", "bijwerken"]) need(["goed", "later", "uit", "let"].includes(d(id).stand), `${id}: ${JSON.stringify(d(id))}`);
+});
+
+voor(1);
 await step("Koppeling uit: agenda en contacten weg van de telefoon, niet uit de cloud", async () => {
   const before = (await events()).length;
   await phoneSection("Agenda"); await schakel("calendar", false);
