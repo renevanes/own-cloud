@@ -4,6 +4,8 @@ import { adem } from "../druk.js";
 import { nieuweMail } from "../meldingen/mail.js";
 import { eigenId, storeRawMessage, type StoreOptions } from "./store.js";
 import { applyRules } from "./regels.js";
+import { bewaarOordeel, naarSpam } from "./spam/nieuw.js";
+import { dicht } from "./spam/stand.js";
 import { noteReply } from "../calendar/gasten.js";
 import { isNotLeader } from "../cluster/fence.js";
 import { storageFull } from "../work.js";
@@ -194,12 +196,15 @@ async function batch(client: ImapFlow, o: PullOptions, uids: number[], advance: 
           const place = o.options(labelsOf(o, m));
           // Wat aan de andere kant al uit de inbox is (gearchiveerd, spam), blijft daar buiten de regels.
           const rule = !archive && (place.folder ?? "inbox") === "inbox" ? await applyRules(m.source, into) : null;
-          const folder = rule?.folder ?? place.folder ?? "inbox";
+          const oordeel = rule && !rule.folder ? await naarSpam(m.source, into, { echt: () => null, opgehaald: true }) : null;
+          const folder = oordeel ? "spam" : rule?.folder ?? place.folder ?? "inbox";
           const id = await storeRawMessage(m.source, { ...place, datum: m.internalDate ? new Date(m.internalDate).getTime() : undefined, userId: into, folder, labels: [...new Set([...(place.labels ?? []), ...(rule?.labels ?? [])])],
             isRead: !!m.flags?.has("\\Seen") || !!rule?.isRead, isStarred: !!m.flags?.has("\\Flagged") || !!m.labels?.has("\\Starred") || !!rule?.isStarred });
           if (id) o.counts.imported++;
+          if (id && oordeel && !dicht()) bewaarOordeel(id, into, oordeel);
+          msgs.delete(uid); // al bewaard: niet twee keer in het geheugen tot de portie klaar is
           // Het andere postvak heeft de afzender al gecontroleerd voordat dit in de inbox kwam.
-          if (id && rule) await noteReply(m.source, 1, () => true);
+          if (id && rule && folder !== "spam") await noteReply(m.source, 1, () => true);
           // Alleen wat er na de eerste keer bij komt: het ophalen van je bestaande mail is geen nieuws.
           if (id && fresh && folder === "inbox") nieuweMail([{ userId: into, id }]);
         } catch (e) {
