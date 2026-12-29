@@ -109,7 +109,7 @@ export const BEPAALT = [
   ["iedereen", "compliance", "Hoeveel mensen een tweede inlogstap hebben, telt mee bij Compliance."],
   ["backuptests", "compliance", "De uitslag van je back-uptests telt mee bij Compliance."],
   ["logboek", "compliance", "Bij een controle laat het logboek zien wie wat wijzigde."],
-  ["afspraken", "compliance", "Bewaartijden en een verplichte tweede inlogstap tellen mee bij Compliance."],
+  ["afspraken", "compliance", "Bewaartijden, een verplichte tweede inlogstap en opletten bij gevoelige gegevens tellen mee bij Compliance."],
   ["ieders", "compliance", "Toestellen die niemand meer gebruikt, maar nog wel zijn ingelogd, tellen mee bij Compliance."],
   ["noodhulp", "compliance", "Of iemand het beheer kan overnemen, telt mee bij Compliance."],
   ["versleuteling", "compliance", "Of de schijven van je servers versleuteld zijn, telt mee bij Compliance."],
