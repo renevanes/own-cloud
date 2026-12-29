@@ -69,7 +69,7 @@ export interface ObjectStore {
   presignPut?(key: string, seconds: number): string | null;
 }
 
-async function toBuffer(r: Readable): Promise<Buffer> {
+export async function toBuffer(r: Readable): Promise<Buffer> {
   const out: Buffer[] = [];
   for await (const c of r) out.push(c as Buffer);
   return Buffer.concat(out);

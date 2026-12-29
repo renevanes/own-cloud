@@ -9,7 +9,8 @@ import { makeProvider } from "./providers.js";
 import { makeStore, S3Store, type StoreConfig } from "./stores.js";
 import { imageUrls, userData } from "./cloudinit.js";
 import { rustigeImages } from "./rustig.js";
-import { vasteImages } from "./uitgave.js";
+import { zetKlaar } from "./programma.js";
+import { vanOns, vasteImages } from "./uitgave.js";
 import { rpc } from "./transport.js";
 import type { ServerInfo } from "./adapters/types.js";
 import { parseBudget, serverPrices } from "./costs.js";
@@ -112,9 +113,10 @@ export async function provisionFirstNode(c: ClusterConfig, opts: { vernieuw?: (n
   const store = await startOpslag(c.stores.map(makeStore), nodeId);
   const key = `bootstrap/${nodeId}.enc`;
   const prov = makeProvider(opts.provider, c.providers[opts.provider] ?? {}); // met `vernieuw` hoeft de sleutel niet in de configuratie
-  // Eerst nagaan of de software echt van ons is (uitgave.ts), dan pas iets bestellen.
-  const lijn = rustigeImages(c.image, opts.initialSettings), vast = await vasteImages(lijn.appImage ? { ref: lijn.appImage, caddyRef: lijn.caddyImage } : c.image);
-  const script = userData(c, { nodeId, kind: "data", bootstrapUrl: store.presignGet(key, 7200), joinToken: token, ...lijn, ...(vast.appImage ? vast : await imageUrls(store)) });
+  // Eerst nagaan of de software echt van ons is (uitgave.ts), dan pas iets bestellen. Antwoordt GitHub niet, dan uit je eigen opslag (programma.ts).
+  const lijn = rustigeImages(c.image, opts.initialSettings), kopie = vanOns(c.image.ref) ? await zetKlaar(c.stores.map(makeStore), store, nodeId).catch(() => null) : null;
+  const vast = await vasteImages(lijn.appImage ? { ref: lijn.appImage, caddyRef: lijn.caddyImage } : c.image).catch((e) => { if (!kopie) throw e; return { appImage: kopie.app, caddyImage: kopie.caddy }; });
+  const script = userData(c, { nodeId, kind: "data", bootstrapUrl: store.presignGet(key, 7200), joinToken: token, ...lijn, ...(vast.appImage ? { ...vast, kopie } : await imageUrls(store)) });
   // `vernieuw`: geen nieuwe server, maar een bestaande opnieuw inrichten (die houdt dan zijn IP-adres).
   const info = opts.vernieuw ? await opts.vernieuw(nodeId, script) : await maakServer(opts, () => prov.create({ cluster: c.cluster, nodeId, kind: "data", region: opts.region, size: opts.size, userData: script }));
   const nodeCfg: ClusterConfig = {

@@ -1,0 +1,28 @@
+{
+  "id": "omslag",
+  "naam": "Omslag",
+  "versie": 1,
+  "bouwstenen": 6,
+  "over": {
+    "nl": "Als een mooi blad: een grote foto als omslag, sierlijke koppen en daaronder rustig wit. Je kiest zelf de foto.",
+    "en": "Like a fine magazine: a large photo as the cover, elegant headings and calm white below. You choose the photo."
+  },
+  "kleur": { "h": 235, "c": 0.35, "kleur": "#2c6a94" },
+  "hoeken": "gewoon",
+  "vormen": {},
+  "opbouw": {
+    "vandaag": {
+      "titel": "datum",
+      "telefoon": ["zicht", { "rol": [{ "naast": ["postgetal", "takengetal", "vrij"] }, "later", "wacht", "rest"] }],
+      "computer": [
+        { "breed": 6, "stukken": ["zicht"] },
+        { "breed": 5, "stukken": [{ "naast": ["postgetal", "takengetal", "vrij"] }, ["programma"]] },
+        { "breed": 5, "stukken": [["postlijst"], { "rol": ["wacht", "rest"] }] }
+      ]
+    },
+    "mail": { "naast": ["programma"] },
+    "bericht": { "onder": ["antwoord"] },
+    "balk": { "telefoon": "plus", "computer": "plus" },
+    "achter": "foto"
+  }
+}

@@ -13,6 +13,8 @@ process.env.TZ = "Europe/Amsterdam"; // de afspraken staan op vaste uren
 const eigen = ["strak", "vlak", "glas", "relief", "strip", "klassiek"], los = fs.readdirSync("stijlen", { withFileTypes: true }).filter((d) => d.isDirectory()).map((d) => d.name);
 const kies = process.argv.slice(2), alle = [...los, ...eigen].filter((id) => !kies.length || kies.includes(id));
 const map = (id, scherm) => (eigen.includes(id) ? `web/beelden/stijlen/${id}-${scherm}.webp` : `stijlen/${id}/${scherm}.webp`);
+/** Bij een stijl met een foto: welke er op het voorbeeld staat. Zonder is het die van de ochtend of de dag. */
+const FOTO = { omslag: "avondrood", schemer: "aarde", venster: "sherburne", duotoon: "zonnester" };
 const { chromium } = createRequire(import.meta.url)("@playwright/test");
 const poort = await new Promise((klaar) => { const s = net.createServer().listen(0, "127.0.0.1", () => { const { port } = s.address(); s.close(() => klaar(port)); }); });
 const server = spawn(process.execPath, ["--import", "tsx", "test/browser/server.ts"], { env: { ...process.env, BROWSER_POORT: String(poort) }, stdio: ["ignore", "ignore", "inherit"] });
@@ -42,7 +44,7 @@ try {
   const tien = new Date(); tien.setHours(10, 12, 0, 0); await page.clock.setFixedTime(tien);
   await page.goto(B); await page.evaluate(() => fetch("/api/login", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ password: "browser-test-password" }) }));
   for (const id of alle) {
-    await page.evaluate((skin) => fetch("/api/settings/thema", { method: "PUT", headers: { "content-type": "application/json" }, body: JSON.stringify({ skin }) }), id);
+    await page.evaluate((keuze) => fetch("/api/settings/thema", { method: "PUT", headers: { "content-type": "application/json" }, body: JSON.stringify(keuze) }), { skin: id, foto: FOTO[id] ?? null });
     await page.goto(`${B}/#vandaag`); await page.reload(); await page.waitForSelector("#app:visible");
     // Wat een lege proefcloud te melden heeft, hoort niet op een voorbeeld.
     await page.addStyleTag({ content: "#dagInrichten, #dagDoen, #healthBanner, #aiZweef, .health-dot, [data-blok=ochtend] { display: none !important; }" });

@@ -7,6 +7,7 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { freePort } from "../src/cluster/adapters/local.js";
+import { maakSleutel, NAAM, uitgaven } from "./helpers/uitgaven.js";
 
 const tmp = fs.mkdtempSync(path.join(os.tmpdir(), "zekerheid-")), root = path.resolve(import.meta.dirname, "..");
 Object.assign(process.env, { DATA_DIR: path.join(tmp, "data"), MAIL_DOMAINS: "zeker.test", MAIL_FROM: "rene@zeker.test", SMTP_PORT: "0", SESSION_SECRET: "geheim-voor-de-test" });
@@ -25,6 +26,7 @@ const { storeRawMessage } = await import("../src/mail/store.js");
 const { blijftWerken, gevolgenVan, nietsKwijt, uitval } = await import("../src/zekerheid/plekken.js");
 const { thuisCheck, vergeetLijst, SNAPSHOTS } = await import("../src/zekerheid/thuiskopie.js");
 const { terughalen } = await import("../src/zekerheid/terughalen.js");
+const { bronnen, compleet, haalCode, leesKopie, samenstellen, zetIn } = await import("../src/cluster/programma.js"), { SLEUTELS } = await import("../src/cluster/uitgave.js");
 type Plek = import("../src/zekerheid/plekken.js").Plek;
 
 const plek = (soort: Plek["soort"], stad: string, land: string, cloud: string, werkt = true): Plek => ({ soort, stad, land, cloud, naam: cloud, werkt });
@@ -74,6 +76,10 @@ before(async () => {
   // Tien oude back-ups met dezelfde inhoud: alleen de nieuwste horen klaar te staan.
   for (let i = 9; i >= 0; i--) await store.put(snap.key.replace(/-\d+\.snap$/, `-${Date.now() - i * DAG}.snap`), snap.open());
   snap.cleanup(); await store.put("manifest.enc", Buffer.from("manifest")); await store.put("config/geheim.enc", Buffer.from("niet voor de nas"));
+  // Het programma staat er ook, met de code; ondertekend met een weggooisleutel (helpers/uitgaven.ts).
+  const w = await uitgaven(), sleutel = maakSleutel(w.map, "zeker"); SLEUTELS.splice(0, 9, sleutel.open); await w.geefUit("1.301", sleutel);
+  const p = await samenstellen("1.301", `${NAAM}/eigen-cloud:latest`), { code, inhoud } = await haalCode(p); await zetIn(store, { ...p, code }, bronnen([], inhoud)); w.dicht();
+  await store.put("programma/blobs/sha256/oud", Buffer.from("van een vorige versie"));
   setClusterService(svc);
 });
 after(async () => { setClusterService(null as never); await app.close(); fs.rmSync(tmp, { recursive: true, force: true }); });
@@ -117,6 +123,10 @@ test("een NAS haalt alles op, en met alleen de herstelsleutel komt je cloud teru
   };
   await loop("/dav/thuis/");
   assert.equal(gezien.filter((x) => x.includes("/snapshots/")).length, SNAPSHOTS); assert.ok(gezien.includes("/dav/thuis/LEESMIJ.txt"));
+  // Ook het programma zelf, compleet en na te kijken, zonder wat er van een vorige versie nog stond.
+  const thuis = new FsStore({ name: "thuis", type: "fs", purpose: "backup", dir: kopie }), p = (await leesKopie(thuis))!; assert.equal(p.versie, "1.301"); assert.equal(await compleet(thuis, p), true);
+  assert.equal(fs.existsSync(path.join(kopie, "programma/blobs/sha256/oud")), false); assert.ok(gezien.some((x) => /programma\/code\/[0-9a-f]{64}\.tar\.gz$/.test(x)));
+  assert.match(fs.readFileSync(path.join(kopie, "LEESMIJ.txt"), "utf8"), /tar -C \S+ -cf - oci-layout index\.json manifest\.json blobs \| docker load/);
   assert.ok(!fs.readFileSync(path.join(kopie, "db/snapshots", fs.readdirSync(path.join(kopie, "db/snapshots"))[0])).includes("Bewaar mij"), "versleuteld");
   const s = (await vraag("GET", "/api/thuiskopie")).json; assert.equal(s.totaal, 1); assert.ok(Date.now() - s.backup < DAG, "de nieuwste back-up telt");
 

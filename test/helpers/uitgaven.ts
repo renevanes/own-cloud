@@ -9,6 +9,7 @@ import http from "node:http";
 import type { AddressInfo } from "node:net";
 import os from "node:os";
 import path from "node:path";
+import { gzipSync } from "node:zlib";
 
 export const NAAM = "ghcr.io/renevanes", COMMIT = "c".repeat(40);
 const BESTAND = "renevanes/own-cloud/.github/workflows/ci.yml@refs/heads/main";
@@ -38,6 +39,7 @@ export async function uitgaven() {
       const t = Math.floor(Date.now() / 1000), d = `${b64({ alg: "RS256", kid: "g1" })}.${b64({ iss: process.env.EIGEN_GITHUB_PAS, aud: u.searchParams.get("audience"), iat: t, nbf: t, exp: t + 300, jti: crypto.randomUUID(), repository: "renevanes/own-cloud", repository_id: "1132910077", ref: "refs/heads/main", workflow_ref: BESTAND, job_workflow_ref: BESTAND, event_name: "push", ...st.pas })}`;
       return json({ value: `${d}.${crypto.sign("sha256", Buffer.from(d), paar.privateKey).toString("base64url")}` });
     }
+    if (u.pathname === `/renevanes/own-cloud/tar.gz/${COMMIT}`) return st.github ? stuur(200, "de code") : stuur(503);
     if (u.pathname === "/token") return json({ token: "anoniem" });
     st.vragen++;
     if (st.stuk) return stuur(502);
@@ -47,13 +49,21 @@ export async function uitgaven() {
   });
   await new Promise<void>((r) => srv.listen(0, "127.0.0.1", r));
   const basis = `http://127.0.0.1:${(srv.address() as AddressInfo).port}`;
-  Object.assign(process.env, { EIGEN_REGISTRY: basis, EIGEN_GITHUB_PAS: basis }); delete process.env.EIGEN_ECHTHEID;
+  Object.assign(process.env, { EIGEN_REGISTRY: basis, EIGEN_GITHUB_PAS: basis, EIGEN_CODE: basis }); delete process.env.EIGEN_ECHTHEID;
 
   const zet = (repo: string, tag: string, x: unknown) => { const b = Buffer.from(JSON.stringify(x)); manifesten.set(`${repo}:${tag}`, b); manifesten.set(`${repo}:${sha(b)}`, b); return sha(b); };
-  /** Een pakket in de registry, met de namen `v<versie>` en wat erbij hoort. */
+  /** Een echte laag met één bestand erin, zodat Docker het pakket ook kan inladen. */
+  function laag(bestand: string, inhoud: string) {
+    const m = path.join(map, "laag"); fs.rmSync(m, { recursive: true, force: true }); fs.mkdirSync(m); fs.writeFileSync(path.join(m, bestand), inhoud);
+    const tar = spawnSync("tar", ["--sort=name", "--mtime=@0", "--owner=0", "--group=0", "--numeric-owner", "-cf", "-", "-C", m, bestand]).stdout, gz = gzipSync(tar);
+    blobs.set(sha(gz), gz);
+    return { diff: sha(tar), deel: { mediaType: "application/vnd.oci.image.layer.v1.tar+gzip", digest: sha(gz), size: gz.length } };
+  }
+  /** Een pakket in de registry, met de namen `v<versie>` en wat erbij hoort: één laag die nooit verandert en één van deze versie. */
   function pakket(naam: string, versie: string, tags: string[] = [], extra = "") {
-    const cfg = Buffer.from(JSON.stringify({ config: { Labels: { "org.opencontainers.image.version": versie } }, extra })); blobs.set(sha(cfg), cfg);
-    const repo = `renevanes/${naam}`, sub = zet(repo, `sub-${versie}${extra}`, { config: { digest: sha(cfg) }, layers: [] });
+    const lagen = [laag("vast", naam), laag("versie", versie + extra)];
+    const cfg = Buffer.from(JSON.stringify({ architecture: "amd64", os: "linux", config: { Labels: { "org.opencontainers.image.version": versie } }, rootfs: { type: "layers", diff_ids: lagen.map((l) => l.diff) }, extra })); blobs.set(sha(cfg), cfg);
+    const repo = `renevanes/${naam}`, sub = zet(repo, `sub-${versie}${extra}`, { schemaVersion: 2, mediaType: "application/vnd.oci.image.manifest.v1+json", config: { mediaType: "application/vnd.oci.image.config.v1+json", digest: sha(cfg), size: cfg.length }, layers: lagen.map((l) => l.deel) });
     const x = { manifests: [{ digest: sub, platform: { os: "linux", architecture: "amd64" } }], annotations: { "org.opencontainers.image.version": versie, "org.opencontainers.image.revision": COMMIT } };
     for (const t of [`v${versie}`, ...tags]) zet(repo, t, x);
     return `${NAAM}/${naam}@${sha(Buffer.from(JSON.stringify(x)))}`;
@@ -80,5 +90,5 @@ export async function uitgaven() {
     const k = await onderteken(versie, sleutel, o); plaats(versie, k.a);
     return { version: versie, image, caddyImage, ...k };
   }
-  return { st, map, basis, pakket, onderteken, plaats, geefUit, draai, dicht: () => { srv.closeAllConnections(); srv.close(); fs.rmSync(map, { recursive: true, force: true }); } };
+  return { st, map, basis, blobs, pakket, onderteken, plaats, geefUit, draai, dicht: () => { srv.closeAllConnections(); srv.close(); fs.rmSync(map, { recursive: true, force: true }); } };
 }

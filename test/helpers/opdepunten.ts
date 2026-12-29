@@ -31,7 +31,7 @@ export async function slechtOpDePunten(page: Page, binnen: string, korrel = 0): 
     return uit;
   }, binnen);
   // Dezelfde pagina zonder letters, tekens en lijntekeningen (een boog of een paar sterren maakt een letter niet onleesbaar): wat er dan staat is de ondergrond.
-  const foto = async () => { const kaal = await page.addStyleTag({ content: "*, *::before, *::after { color: transparent !important; text-shadow: none !important; animation: none !important; transition: none !important; } svg { opacity: 0 !important; }" });
+  const foto = async () => { const kaal = await page.addStyleTag({ content: "*, *::before, *::after { -webkit-text-fill-color: transparent !important; text-decoration-color: transparent !important; text-shadow: none !important; animation: none !important; transition: none !important; } svg { opacity: 0 !important; }" });
     const beeld = await page.screenshot({ scale: "css" }); await kaal.evaluate((s) => (s as HTMLElement).remove()); return beeld; };
   // Komt er tussen het lezen en de foto nog een lijst binnen, dan horen die twee niet bij elkaar. Dus pas tellen als alles daarna nog op zijn plek staat.
   let letters = await vind(), beeld = await foto();

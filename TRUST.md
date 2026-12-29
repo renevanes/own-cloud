@@ -178,8 +178,8 @@ Teruggaan naar een versie van vóór de kenmerken kan als die inhoud hier al een
   dan komt de uitgave er niet. In nood: start de CI met de hand met `zonder_echtheid`; elke eigenaar moet hem dan zelf toelaten.
 
 **Wat het niet doet.** Het bewijst waar een versie vandaan komt, niet dat er geen fout in zit. Wie code op `main` kan zetten, kan een echte versie maken.
-Wie een server al helemaal in handen heeft, kan de controle daar uitzetten. De kopie van een versie in je eigen opslag, waarmee nieuwe servers sneller
-starten, wordt niet nog eens nagekeken. En maak je de software zelf (een andere registry), dan ondertekenen wij niets en zegt de app dat.
+Wie een server al helemaal in handen heeft, kan de controle daar uitzetten. De kopie van het programma in je eigen opslag, waarmee
+een nieuwe server ook zonder GitHub begint, wordt nagekeken op onze handtekening, elke keer dat hij gebruikt wordt (CLUSTER.md, *Het programma in je eigen opslag*). En maak je de software zelf (een andere registry), dan ondertekenen wij niets en zegt de app dat.
 
 ## Wie er inlogt en wie er aanklopt
 

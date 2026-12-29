@@ -91,12 +91,15 @@ Standaard verandert een stijl alleen hoe iets eruitziet. Met `opbouw` in `stijl.
   - `"boven"` (computer): een rij bovenaan, met je scherm eronder over de volle breedte;
   - `"zoek"`: met één veld om te zoeken en te doen (`web/features/doebalk.js`), op de computer ook met Ctrl+K.
 - `achter: "licht"`: het licht van de dag achter alle schermen. De kleuren staan dan op `body` als `--lucht-boven`, `--lucht-midden` en `--lucht-zon`; de stijl maakt er zelf een `--behang` van.
-- `achter: "foto"` (5): een foto achter de hele app (`web/features/achterfoto.js`). Iemand kiest zelf welke, of laat hem met de dag meelopen; de kleur van de knoppen gaat mee, tenzij iemand een thema koos.
+- `achter: "foto"` (5), of `foto-donker`, `foto-tint` en `foto-vak` (6): een foto achter de hele app (`web/features/achterfoto.js`). Iemand kiest zelf welke, of laat hem met de dag meelopen; de kleur van de knoppen gaat mee, tenzij iemand een thema koos.
+  - `foto` is de foto zoals hij is, en in het donker gedimd. `foto-donker`: altijd wat gedimd, met witte letters. `foto-tint`: in één kleur, die van het thema (`--tint-licht` en `--tint-diep` zijn zelf te
+    kiezen); de letters zijn wit en de knoppen houden de kleur van de stijl. `foto-vak`: scherp in het vak van het stuk `zicht`, met effen kleur eromheen.
+  - De opmaak mag `#achterFoto` kleiner maken of ergens anders zetten, ook per scherm: bovenaan als omslag (Omslag), of met een `mask-image` die hem laat overlopen (Schemer). De app kijkt waar hij staat.
   - De opmaak maakt de vlakken: glas, of een vel. `--foto-klein` is de foto heel klein en wazig, voor een vel in de kleuren van de foto; een vaste kleur eroverheen houdt alles te lezen.
   - Staat er iets los op de foto, zeg dat dan met `--op-foto: ja` op dat stuk of op de bovenbalk, en geef het `color: var(--foto-inkt)`. De app legt er schaduw onder waar de foto te licht of te donker is.
-    Een knop (`.btn`) heeft zijn eigen ondergrond: `color-mix(in srgb, var(--foto-tegen) 62%, transparent)`.
+    Een letter die in de andere kleur staat (donker, op een foto met witte letters) telt niet mee: die staat op een vlak. Een gevulde knop (`.btn`) heeft zijn eigen ondergrond: `color-mix(in srgb, var(--foto-tegen) 62%, transparent)`.
   - `test/browser/achterfoto.spec.ts` meet elke letter op elke foto.
-- `bouwstenen` is dan minstens 3, en 4 voor alles wat Focus, Lucht en Blokken erbij brachten (`naast`, `rol`, `titel`, `boven`, `achter`, `stand`, de andere balken en de stukken met een 4 in de tabel). Wat met een 5 begint kwam met Panorama.
+- `bouwstenen` is dan minstens 3, en 4 voor alles wat Focus, Lucht en Blokken erbij brachten (`naast`, `rol`, `titel`, `boven`, `achter`, `stand`, de andere balken en de stukken met een 4 in de tabel). Wat met een 5 begint kwam met Panorama, met een 6 met Omslag, Schemer, Venster en Duotoon.
 
 Los van de opbouw kan een stijl met `"stand": "donker"` uit zichzelf donker zijn. Kiest iemand zelf licht of donker, dan geldt dat.
 
@@ -108,6 +111,7 @@ Los van de opbouw kan een stijl met `"stand": "donker"` uit zichzelf donker zijn
 | `wacht` | vandaag | mail, taken en klusjes die op je wachten, elk met één knop |
 | `rest` | vandaag | de gewone blokken die iemand zelf koos en die nog in geen ander stuk zitten. Laat je hem weg, dan komt hij er vanzelf onderaan bij: niemand raakt iets kwijt |
 | `zicht` (5) | vandaag | los op de foto: goedemorgen, en de afspraak die nu is of zo komt, met de kaart of het gesprek |
+| `datum` (6) | vandaag | de dag als één heel groot getal, met de naam van de dag en de week; een tik opent Agenda |
 | `antwoord` | bericht | snelle antwoorden en een veld om te beantwoorden |
 | `zin` (4) | vandaag | je dag in één zin: wat er nu is of zo komt, en wat daarna. Zet de kleur van die afspraak in `--dag-kleur` |
 | `groet` (4) | vandaag | goedemorgen, goedemiddag of goedenavond |

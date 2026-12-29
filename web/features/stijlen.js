@@ -40,7 +40,7 @@ function maak({ esc }, { thema }) {
   const beeld = (s, scherm, alt) => (s.beelden[scherm] ? `<img src="${esc(s.beelden[scherm])}" alt="${alt}" width="390" height="760" loading="lazy" decoding="async">` : "");
 
   const kaart = (s, nu) => `<li><a href="#meer/stijl-${esc(s.id)}" ${s.id === nu ? 'aria-current="true"' : ""}><span class="stijl-beeld">${beeld(s, "vandaag", "")}</span><b>${esc(s.naam)}</b>${s.id === nu ? `<small>${icoon("vink", "klein")} In gebruik</small>` : ""}</a></li>`;
-  const metFoto = () => thema.pakket()?.opbouw?.achter === "foto";
+  const metFoto = () => !!thema.pakket()?.opbouw?.achter?.startsWith("foto");
   /** Die van jou vooraan, en daarna een paar andere: één tik en je ziet hoe zo'n stijl is. */
   function rij() {
     const nu = thema.stijl(), l = lijst ?? eigen(), mijn = l.find((s) => s.id === nu);

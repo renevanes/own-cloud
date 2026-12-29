@@ -39,6 +39,7 @@ import { vastRonde } from "./vastwacht.js";
 import { testHier } from "./backuptestreserve.js";
 import { runJobs, autoHeal, createJob, choosePlacement, type JobType } from "./jobs.js";
 import { backupRonde } from "./backupronde.js";
+import { programmaRonde } from "./programmaronde.js";
 import { oefenRonde } from "./oefening/regie.js";
 import { laatsteTest, laatsteTestKort, laatstGelukt } from "./testuitslag.js";
 import { verifyAdminProof } from "./admin.js";
@@ -517,6 +518,7 @@ export class ClusterService {
     if (this.due("release", Number(process.env.EIGEN_RELEASE_CHECK_MS ?? updates.RELEASE_CHECK_MS))) void updates.checkForUpdates(this).catch((e) => console.error("updates:", e.message));
     else if (this.due("updateWindow", 10 * 60_000)) await stap("bijwerken", "Kijken of er een nieuwe versie is", () => updates.maybeStartUpdate(this)).catch((e) => { if (!isNotLeader(e)) console.error("bijwerken:", (e as Error).message); });
     if (this.due("drillCheck", 10 * 60_000)) backupRonde(this);
+    if (process.uptime() > 600 && this.due("programma", 15 * 60_000)) void programmaRonde(this).catch((e) => { if (!isNotLeader(e)) console.error("programma bewaren:", (e as Error).message); });
     if (this.due("oefening", fast ? 1000 : 10_000)) void oefenRonde(this).catch((e) => { if (!isNotLeader(e)) console.error("oefening:", (e as Error).message); });
   }
 
