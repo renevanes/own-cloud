@@ -1,0 +1,19 @@
+{
+ "Er zijn letters vervangen door letters die erop lijken": "Letters were replaced by letters that look like them",
+ "Een link gebruikt vreemde letters in het adres": "A link uses strange letters in its address",
+ "Een link gaat naar een server zonder naam": "A link goes to a server without a name",
+ "Het bericht vraagt om een wachtwoord in te vullen": "The message asks you to enter a password",
+ "Er staat geen datum in het bericht": "The message has no date",
+ "Er staan zinnen in die vaak in spam voorkomen": "It contains sentences that are common in spam",
+ "Er staat een zin in die vaak in spam voorkomt": "It contains a sentence that is common in spam",
+ "De afzender is niet te controleren": "The sender cannot be verified",
+ "Het bericht is alleen een plaatje met een link": "The message is only a picture with a link",
+ "Er staat niet aan wie het bericht gericht is": "It does not say who the message is for",
+ "Het onderwerp staat helemaal in hoofdletters": "The subject is all in capitals",
+ "Een antwoord zou naar een heel ander adres gaan": "A reply would go to a completely different address",
+ "Er zitten onzichtbare tekens tussen de letters": "There are invisible characters between the letters",
+ "Een link laat een ander adres zien dan waar hij heen gaat": "A link shows a different address than where it goes",
+ "In de naam van de afzender staat een ander mailadres dan het echte": "The sender's name shows a different email address than the real one",
+ "Het bericht mist gegevens die elk gewoon mailprogramma meestuurt": "The message lacks details that every normal mail program includes",
+ "Dit is de proefmail waarmee je een spamfilter test": "This is the test email for checking a spam filter"
+}
