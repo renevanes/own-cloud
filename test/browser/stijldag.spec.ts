@@ -10,7 +10,8 @@ const stuk = (page: Page, naam: string) => page.locator(`.opbouw [data-stuk=${na
 const schuift = (page: Page) => page.evaluate(() => { const v = document.querySelector("#tab-vandaag")!; return v.scrollHeight - v.clientHeight; });
 const beginMet = (skin: string) => test.beforeEach(async ({ request, page }) => { fouten.length = 0; page.on("pageerror", (e) => fouten.push(e.message)); dag = await werkdag(request, page, skin); });
 test.afterEach(() => expect(fouten).toEqual([]));
-test.use({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true, colorScheme: "light" });
+// Zonder binnenschuiven: hier wordt gemeten waar iets staat, en op een drukke machine is het dan nog onderweg.
+test.use({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true, colorScheme: "light", contextOptions: { reducedMotion: "reduce" } });
 
 test.describe("Focus", () => {
   beginMet("focus");
