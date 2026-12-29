@@ -80,7 +80,7 @@ export function maakHulp({ api, esc, toon, mis, dialog, knoppen, ververs, lijste
 
   // ───────── AI die meeschrijft ─────────
   /** Onder een tekstveld. `lang`: een stuk dat te lang is om door een klein model te laten herschrijven; dat kan alleen zeggen wat er mist. */
-  const aiBlok = (lang = false) => (stand().ai.keuze === "uit" || !stand().beheer ? "" : `<details class="fold cp-ai"><summary>${icoon("assistent", "klein")} Hulp van AI</summary>${lang ? "" : `<label>Wat moet erin of anders?<input name="wens" maxlength="1000" placeholder="Bijvoorbeeld dat we ook met papier werken"></label>`}
+  const aiBlok = (lang = false) => (stand().ai.keuze === "uit" || !stand().beheer ? "" : `<details class="fold cp-ai"><summary>${icoon("assistent", "klein")} Hulp van AI</summary>${lang ? "" : `<label>Wat moet erin of anders?<input name="wens" maxlength="1000" placeholder="Bijvoorbeeld ons papieren archief"></label>`}
       <div class="row">${lang ? "" : `<button type="button" class="ghost" data-schrijf>Schrijven</button>`}<button type="button" class="ghost" data-mist>Wat mist er nog?</button></div><div data-uit aria-live="polite"></div></details>`);
   function koppelAi(id, veld) {
     const blok = $(".cp-ai"); if (!blok) return; let rem = null;

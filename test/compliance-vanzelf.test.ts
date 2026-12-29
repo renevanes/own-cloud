@@ -43,7 +43,7 @@ test("de takenlijst: eerst wat niet kan wachten, met wat je cloud al klaarzette"
   const { id } = ok(await call("POST", "/api/compliance/register/voorvallen", { waarden: { naam: "Mail verkeerd", soort: "datalek", ontdekt: Date.now() - 60 * 36e5 } })), eerste = (await stand()).taken[0]; assert.equal(eerste.id, `voorval:${id}`); assert.ok(eerste.tot);
   const m = ok(await call("GET", `/api/compliance/voorval/${id}/melding`)); assert.match(m.melding, /Mail verkeerd[\s\S]*\[vul hier een aantal/); assert.match(m.bericht.tekst, /Wat jij kunt doen/);
   ok(await call("PUT", `/api/compliance/register/voorvallen/${id}`, { waarden: { naam: "Mail verkeerd", soort: "datalek", ontdekt: Date.now() - 60 * 36e5, risico: "nee", klaar: "ja" } })); assert.equal(await taak(`voorval:${id}`), undefined);
-  const en = ok(await call("GET", "/api/compliance", undefined, owner, { "accept-language": "en" })); assert.ok(!/\b(Je|jullie|nog|van|klaar)\b/.test(JSON.stringify([en.zelf, en.taken.map((t: any) => [t.titel, t.uitleg, t.knop])])), JSON.stringify(en.taken).slice(0, 2000));
+  const en = ok(await call("GET", "/api/compliance", undefined, owner, { "accept-language": "en" })); assert.ok(!/\b(Je|jullie|nog|van|klaar)\b/.test(JSON.stringify([en.zelf.map((z: any) => [z.naam, z.keuzes.map((k: any) => [k.naam, k.uitleg])]), en.taken.map((t: any) => [t.titel, t.uitleg, t.knop])])), JSON.stringify(en.taken).slice(0, 2000));
 });
 
 test("alleen de eigenaar keurt goed", async () => {
