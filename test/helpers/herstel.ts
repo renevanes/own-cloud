@@ -19,7 +19,7 @@ type Inhoud = { tabellen: Record<string, string[]>; bestanden: Record<string, st
 export interface Verloren { cfg: ClusterConfig; voor: Inhoud; geheim: string; foto: { id: number; sha: string }; kluis: { id: string; tekst: string } }
 
 /** Wat elke server voor zichzelf bijhoudt, of wat vanzelf opnieuw ontstaat. De rest moet regel voor regel terug zijn. */
-const EIGEN = /^(_|sqlite_|nodes$|cluster_|settings$|media_jobs$|blob_|api_operations$|auth_sessions$|face_scans$|security_events$|imap_uids$|telefoon_sleutels$|app_errors$|prijslijsten$|aanbieder_rekening$|aanbieder_wijzigingen$)|_(fts|data|idx|content|docsize|config)$/;
+const EIGEN = /^(_|sqlite_|nodes$|cluster_|settings$|media_jobs$|blob_|api_operations$|auth_sessions$|face_scans$|security_events$|imap_uids$|telefoon_sleutels$|app_errors$|prijslijsten$|aanbieder_rekening$|netverkeer$|aanbieder_wijzigingen$)|_(fts|data|idx|content|docsize|config)$/;
 const INSTELLING = /^(password_hash|mail_from|storage_limit|storage_limit:\d+|alert_email)$/;
 const sha = (b: Buffer) => crypto.createHash("sha256").update(b).digest("hex");
 

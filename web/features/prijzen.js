@@ -8,7 +8,7 @@ import { eur as bedrag } from "./profielschuiven.js";
  * cloud het nakijkt. De lijst zelf houdt de server bij (src/cluster/prijzen.ts); dit scherm vraagt niets aan een aanbieder.
  */
 const HOE_VAAK = { 6: "Elke 6 uur", 24: "Elke dag", 168: "Elke week" };
-const LAAG = { gewoon: "Snel", zuinig: "Goedkoop", archief: "Archief" };
+const LAAG = { gewoon: "100 GB opslag (Snel)", zuinig: "100 GB opslag (Goedkoop)", archief: "100 GB opslag (Archief)", verkeer: "100 GB verkeer uit je opslag", ophalen: "100 GB uit het archief halen" };
 const moment = (ts) => new Date(ts).toLocaleString("nl-NL", { day: "numeric", month: "long", hour: "2-digit", minute: "2-digit" });
 const dag = (ts) => new Date(ts).toLocaleDateString("nl-NL", { day: "numeric", month: "long", year: "numeric" });
 const BLAD = 8;
@@ -33,7 +33,7 @@ function maak({ api, esc, section, me, houdBij }) {
     return l.length ? `<ul class="meer-group">${l.map((a) => `<li><button type="button" class="meer-row" data-aanbieder="${esc(a.id)}">${icoon("wolk")}<span class="grow">${esc(a.naam)}<small>${a.plekken[0].vanaf === null ? "Deze aanbieder geeft geen prijzen in euro's" : `Server vanaf ${eur(a.plekken[0].vanaf)} per maand, in ${esc(a.plekken[0].plek)}`}</small></span>${icoon("rechts", "chev")}</button></li>`).join("")}</ul>
       <p class="muted">Dit zijn de aanbieders waar je cloud een sleutel van heeft. Een andere voeg je toe bij <a href="#instellingen/clouds">Aanbieders</a>.</p>` : `<p class="muted">Je cloud heeft nog geen prijzen opgehaald. Tik op Nu nakijken.</p>`;
   };
-  const anders = () => (d.wijzigingen.length ? `<ul class="feature-list">${d.wijzigingen.slice(0, 10).map((w) => regel(esc(`${w.naam}, ${w.plek}`), w.soort === "servers" ? `Server ${esc(w.wat)}, sinds ${dag(w.at)}. Was ${eur(w.oud)}.` : `100 GB opslag (${LAAG[w.wat]}), sinds ${dag(w.at)}. Was ${eur(w.oud)}.`, eur(w.nieuw))).join("")}</ul>` : `<p class="muted">Sinds je cloud dit bijhoudt is er geen prijs veranderd.</p>`);
+  const anders = () => (d.wijzigingen.length ? `<ul class="feature-list">${d.wijzigingen.slice(0, 10).map((w) => regel(esc(`${w.naam}, ${w.plek}`), w.soort === "servers" ? `Server ${esc(w.wat)}, sinds ${dag(w.at)}. Was ${eur(w.oud)}.` : `${LAAG[w.wat]}, sinds ${dag(w.at)}. Was ${eur(w.oud)}.`, eur(w.nieuw))).join("")}</ul>` : `<p class="muted">Sinds je cloud dit bijhoudt is er geen prijs veranderd.</p>`);
 
   function teken() {
     if (!d.enabled) { root.innerHTML = `<h2>Prijzen</h2><p class="muted">${d.beheerd ? "Je aanbieder regelt waar je cloud draait. Wat je betaalt staat bij Abonnement." : "Deze cloud draait op een eigen server. Er zijn geen prijzen om bij te houden."}</p>`; return; }
@@ -46,7 +46,7 @@ function maak({ api, esc, section, me, houdBij }) {
       <h3 data-state="${d.wijzigingen.length || ""}">Wat er veranderde</h3>${anders()}
       <h3 data-state="${HOE_VAAK[d.uren]}">Hoe vaak nakijken</h3><label class="narrow-form">Je cloud kijkt vanzelf naar nieuwe prijzen<select name="uren">${d.keuzes.map((u) => `<option value="${u}" ${u === d.uren ? "selected" : ""}>${HOE_VAAK[u]}</option>`).join("")}</select></label>
         <p class="muted">Verandert de prijs van iets wat je gebruikt, dan staat het bij je meldingen. Voor je cloud een server koopt, kijkt hij de prijs altijd nog eens na.</p>
-      <p class="muted" data-nofold>Bij de meeste aanbieders zonder btw, bij Hetzner met btw. Wat je echt betaalt staat bij <a href="#instellingen/kosten">Kosten</a>.</p>`;
+      <p class="muted" data-nofold>Alle prijzen zijn zonder btw. Wat je echt betaalt staat bij <a href="#instellingen/kosten">Kosten</a>.</p>`;
     foldSections(root, fold);
     const nu = root.querySelector("[data-nu]");
     nu.onclick = async () => { nu.disabled = true; nu.lastChild.textContent = "Bezig met nakijken…"; try { d = await api(`${pad}/nu`, { method: "POST", body: {} }); teken(); melding(d.mis.length ? "Niet alles lukte. Je ziet bovenaan bij wie." : "De prijzen zijn nagekeken."); } catch (e) { melding(e.message); teken(); } };
@@ -59,7 +59,7 @@ function maak({ api, esc, section, me, houdBij }) {
     const dlg = document.createElement("dialog"); dlg.className = "dlg files-dlg clouds-dlg"; document.body.append(dlg); dlg.onclose = () => dlg.remove();
     const hier = a.servers[0]?.plek;
     dlg.innerHTML = `<h3>${esc(a.naam)}</h3><label>Plek<select>${a.plekken.map((p) => `<option value="${esc(p.id)}" ${p.plek === hier ? "selected" : ""}>${esc(p.plek)}${p.vanaf === null ? "" : `, vanaf ${eur(p.vanaf)}`}</option>`).join("")}</select></label><div data-lijst><p class="muted">Bezig met laden…</p></div>
-      <p class="muted">${a.btw ? "Per maand, met een vast adres, een gewone schijf en btw." : "Per maand, met een vast adres en een gewone schijf, meestal zonder btw."}</p><p class="error" role="alert"></p><div class="row"><span class="grow"></span><button type="button" class="ghost" data-dicht>Sluiten</button></div>`;
+      <p class="muted">Per maand, met een vast adres en een gewone schijf, zonder btw.</p><p class="error" role="alert"></p><div class="row"><span class="grow"></span><button type="button" class="ghost" data-dicht>Sluiten</button></div>`;
     const kies = dlg.querySelector("select"), vak = dlg.querySelector("[data-lijst]"), nu = new Set(a.servers.map((s) => `${s.plek}/${s.size}`));
     let blad = 1;
     const toon = (l) => {
