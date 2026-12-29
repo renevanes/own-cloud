@@ -18,7 +18,7 @@
 .lucht-tekst { position: relative; display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: end; gap: 6px 12px; }
 .lucht-tekst h3 { grid-column: 1 / -1; margin: 0; font-size: clamp(38px, 12vw, 46px); font-weight: 650; line-height: 1; letter-spacing: -.045em; font-variant-numeric: tabular-nums; white-space: nowrap; }
 /* De regels zijn de knop; hij vangt een tik op het hele vlak. */
-.lucht-tekst :is(p, .lucht-open) { display: block; min-width: 0; min-height: 44px; margin: 0; padding: 0; background: none; box-shadow: none; border: 0; color: inherit; font-size: 16px; font-weight: 400; line-height: 22px; text-align: left; transform: none; } .lucht-tekst :is(p, .lucht-open) > span { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } .lucht-tekst span + span { opacity: .88; } .lucht-open::after { content: ""; position: absolute; inset: 0; border-radius: 12px; } .lucht-open:hover { background: none; } .lucht-open:focus-visible { outline: 0; } .lucht-open:focus-visible::after { outline: 2px solid; outline-offset: -2px; }
+.lucht-tekst :is(p, .lucht-open) { display: block; min-width: 0; min-height: 44px; margin: 0; padding: 0; background: none; box-shadow: none; border: 0; color: inherit; font-size: 16px; font-weight: 400; line-height: 22px; text-align: left; transform: none; } .lucht-tekst :is(p, .lucht-open) > span { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } .lucht-open::after { content: ""; position: absolute; inset: 0; border-radius: 12px; } .lucht-open:hover { background: none; } .lucht-open:focus-visible { outline: 0; } .lucht-open:focus-visible::after { outline: 2px solid; outline-offset: -2px; }
 .lucht-tekst .lucht-knop { position: relative; z-index: 1; min-height: 40px; padding: 0 16px; border: 0; border-radius: 999px; background: var(--lucht-inkt); box-shadow: none; color: var(--lucht-papier); font-size: 14px; font-weight: 600; } .lucht-tekst .lucht-knop .ic { color: inherit; }
 
 /* ───────── De week ───────── */
@@ -48,7 +48,7 @@
 
 /* ───────── Wacht op jou ───────── */
 .wacht-rij { position: relative; display: grid; margin: 0; padding: 0; list-style: none; overflow: hidden; }
-.wacht-rij > li[data-i] { position: relative; display: flex; align-items: center; gap: 12px; min-height: 56px; padding: 5px 0; background: var(--vol-panel); transition: opacity .2s, transform .2s; } .wacht-rij > li.gaat { opacity: 0; transform: translateX(40px); }
+.wacht-rij > li[data-i] { position: relative; display: flex; align-items: center; gap: 12px; min-height: 56px; padding: 5px 0; transition: opacity .2s, transform .2s; } .wacht-rij > li.veegt { background: var(--vol-panel); } .wacht-rij > li.gaat { opacity: 0; transform: translateX(40px); }
 .wacht-rij :is(.ava, .tegel) { flex: none; width: 36px; height: 36px; font-size: 15px; } .wacht-rij .tegel .ic { width: 18px; height: 18px; }
 .wacht-open { display: grid; flex: 1; gap: 1px; justify-items: start; justify-content: stretch; grid-template-columns: minmax(0, 1fr); min-width: 0; min-height: 44px; align-content: center; padding: 0; border: 0; background: none; box-shadow: none; color: var(--text); text-align: left; } .wacht-open:hover { background: none; } .wacht-open > * { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .wacht-open b { font-size: 15px; font-weight: 580; line-height: 1.3; } .wacht-open small { color: var(--muted); font-size: 13.5px; line-height: 1.35; } .laat .wacht-open small { color: var(--danger); }

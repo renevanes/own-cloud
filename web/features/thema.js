@@ -50,7 +50,7 @@ function maak({ api, esc, me, section }) {
     if (!window.EigenPhone?.thema) return;
     const w = weergave(), standaard = !stijl && !huis() && !w.zwart && !["licht", "donker"].includes(w.thema), css = getComputedStyle(root);
     const lees = (thema) => { window.eigenBegin({ ...w, thema }, stijl); return Object.fromEntries(TOKENS.map((t) => [t, css.getPropertyValue(t).trim()]).filter(([, v]) => v)); };
-    const uit = standaard ? "" : JSON.stringify({ stand: w.thema, skin: stijl?.skin, licht: lees("licht"), donker: lees("donker") });
+    const uit = standaard ? "" : JSON.stringify({ stand: ["licht", "donker"].includes(w.thema) ? w.thema : stijl?.stand ?? w.thema, skin: stijl?.skin, licht: lees("licht"), donker: lees("donker") });
     if (!standaard) window.eigenBegin(w, stijl);
     if (uit !== gestuurd) window.EigenPhone.thema(gestuurd = uit);
   }

@@ -168,8 +168,8 @@ export const tegel = (naam) => `<span class="tegel">${icoon(naam)}</span>`;
 
 const KOP = "summary, h3, legend", KEUZE = "label.check, .seg label, label.switch", VELD = "label:has(> :is(select, [type=time]))", FEIT = ".pf-gevolg dt, .pf-schuif", LIJST = ".sv-lijst";
 const ALLES = [KOP, KEUZE, VELD, FEIT, LIJST].join(", ");
-/** Hier hoort niets vanzelf bij te komen: teksten van iemand zelf, en wat al een plaatje heeft. */
-const NIET = "[data-geen-icoon], [contenteditable], .reader, .kn", VOL = "svg:not(.kk), img, i, .ava, .swatch, .omg-stip, .tegel, .glyph";
+/** Hier hoort niets vanzelf bij te komen: teksten van iemand zelf, een Vandaag met een eigen indeling (die stijl kiest zelf), en wat al een plaatje heeft. */
+const NIET = "[data-geen-icoon], [contenteditable], .reader, .kn, .opbouw", VOL = "svg:not(.kk), img, i, .ava, .swatch, .omg-stip, .tegel, .glyph";
 const TERZIJDE = "small, .fold-state, .muted, .pill, .sv-merk, svg, button, select, input, textarea, output";
 /** In een formulier waar je vooral iets invult (naam, adres) staan geen iconen voor de velden, ook niet voor een keuzelijst ertussen. */
 const INVULLEN = "label > :is(input:not([type=checkbox], [type=radio], [type=range], [type=time], [type=date], [type=number], [type=color]), textarea)";
@@ -203,10 +203,11 @@ function geefLijst(ul) {
 }
 
 function geef(el) {
-  if (el.closest(NIET)) return;
-  if (el.matches(LIJST)) return geefLijst(el);
-  if (el.querySelector(VOL)) return;
-  const oud = el.querySelector(":scope > .kk"), naam = naamVoor(el);
+  const oud = el.querySelector(":scope > .kk"), niet = el.closest(NIET); // een blok van Vandaag verhuist soms naar een eigen indeling, met icoon en al
+  if (niet && !oud) return;
+  if (!niet && el.matches(LIJST)) return geefLijst(el);
+  if (!niet && el.querySelector(VOL)) return;
+  const naam = niet ? undefined : naamVoor(el);
   if (oud?.dataset.naam === naam) return;
   oud?.remove(); el.classList.toggle("met-kk", !!naam);
   if (!naam) return;
