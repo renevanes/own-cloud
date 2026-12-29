@@ -2,7 +2,7 @@
 import { aanbod } from "./aanbod.js";
 import { account } from "./account.js";
 import { adressen } from "./adressen.js";
-import { $, $$, busy, bytes, can, confirmDlg, dt, errorBox, esc, euro, formDlg, formObj, loading, me, monthName, root, toast, token, zetMe } from "./basis.js";
+import { $, $$, busy, bytes, can, confirmDlg, dateStr, dt, errorBox, esc, euro, formDlg, formObj, loading, me, monthName, root, setMsg, toast, token, zetMe } from "./basis.js";
 import { berichten } from "./berichten.js";
 import { clouds } from "./clouds.js";
 import { datalek, datalekken } from "./datalekken.js";
@@ -100,7 +100,7 @@ export const rerender = () => route();
 /** De pagina's van een wederverkoper. */
 const EIGEN = Object.fromEntries(Object.entries({ eigen, "eigen-klant": eigenKlant, "eigen-vragen": eigenVragen, "eigen-vraag": eigenVraag, "eigen-uitnodigingen": eigenUitnodigingen, "eigen-berichten": eigenBerichten, "eigen-aandeel": eigenAandeel }).map(([id, f]) => [id, (arg) => f(gereedschap, arg)]));
 /** Voor de pagina's in een eigen bestand. */
-export const gereedschap = { $, $$, esc, root, api, can, busy, toast, confirmDlg, formDlg, formObj, euro, dt, bytes, icoon, monthName, rerender, me: () => me };
+export const gereedschap = { $, $$, esc, root, api, can, busy, toast, confirmDlg, formDlg, formObj, setMsg, euro, dt, dateStr, bytes, icoon, monthName, rerender, me: () => me };
 
 /** De knoppen op dit scherm; app.js roept dit één keer aan. */
 export function startNavigatie() {

@@ -44,7 +44,7 @@ export const AUDIT = {
   "invite-create": "Uitnodiging gemaakt", "invite-revoke": "Uitnodiging ingetrokken",
   "ticket-reply": "Hulpvraag beantwoord", "ticket-close": "Hulpvraag gesloten", "ticket-reopen": "Hulpvraag heropend",
   "announcement-create": "Bericht geplaatst", "announcement-end": "Bericht beëindigd",
-  "order-adres": "Gratis adres teruggegeven", "order-afboeken": "Achterstand afgeboekt", bewaker: "Bewaker gedraaid", "costs-change": "Kosten gewijzigd", "prijs-jaar": "Een jaar vast ingesteld", "prijs-tonen": "Verdeling van de prijs getoond of verborgen", "prijs-herzien": "Prijsherziening aangekondigd", "prijs-ingetrokken": "Prijsherziening ingetrokken",
+  "order-adres": "Gratis adres teruggegeven", "order-afboeken": "Achterstand afgeboekt", bewaker: "Bewaker gedraaid", "costs-change": "Kosten gewijzigd", "ovh-kopen": "Servers kopen bij OVHcloud aangepast", "ovh-nakijken": "Server bij OVHcloud nagekeken", "prijs-jaar": "Een jaar vast ingesteld", "prijs-tonen": "Verdeling van de prijs getoond of verborgen", "prijs-herzien": "Prijsherziening aangekondigd", "prijs-ingetrokken": "Prijsherziening ingetrokken",
   "extra-opslag": "Extra opslag ingesteld", ruimte: "Ruimte van klant gewijzigd",
   "klus-instelling": "Klussen ingesteld", "klus-nieuw": "Klus gemaakt van hulpvraag", "klus-voorstel": "Voorstel voor klus gedaan", "klus-uren": "Tijd bij klus geschreven", "klus-uren-weg": "Tijd bij klus verwijderd", "klus-meer": "Meer tijd voor klus gevraagd", "klus-klaar": "Klus afgerond", "klus-afgewezen": "Klus afgewezen",
   "collectief-instelling": "Collectief ingesteld", "wens-nieuw": "Wens toegevoegd", "wens-gewijzigd": "Wens gewijzigd", jaarcijfers: "Jaarcijfers gepubliceerd",

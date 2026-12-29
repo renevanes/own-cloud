@@ -5,6 +5,8 @@ import { newApiKey, saveKit, provisionOrder, isCentral } from "./provision.js";
 import { mailKlant, trySend } from "./mail.js";
 import type { Bundle, ServerProviderId } from "./config.js";
 import { type OrderServer, PROXIED, hasProvider, isProxied, proxiedServers, revokeServerToken, serverApi, providerName } from "./servers.js";
+import { vanOrder } from "./ovh/stand.js";
+import { geefVrij } from "./ovh/werk.js";
 import { ApiError } from "./aanroep.js";
 import { todayNl } from "./dag.js";
 import { isApart, nietApart } from "./apart/soort.js";
@@ -104,7 +106,7 @@ export async function suspendOrder(ctx: Ctx, orderId: string) {
     if (st.serverTokenHash) {
       revokeServerToken(ctx, o.id);
       writeSecrets(ctx, o.id, { serverToken: undefined });
-      log.push("Toegang tot servers bij UpCloud en Hetzner ingetrokken");
+      log.push("Toegang tot servers via de Dienst ingetrokken");
     }
     const uitgezet: Pick<ProjectServer, "provider" | "zone" | "id" | "name">[] = [];
     for (const s of await projectServers(ctx, o)) {
@@ -176,10 +178,12 @@ export async function cleanupOrder(ctx: Ctx, orderId: string, sure: boolean) {
   if (st.applicationId) plan.push(`IAM-applicatie ${st.applicationId} verwijderen (met alle API-sleutels)`);
   if (st.temDomainId) plan.push(`Maildomein ${st.temDomainId} intrekken`);
   plan.push("DNS-toegang van het cluster intrekken");
-  if (st.serverTokenHash) plan.push("Toegang tot servers bij UpCloud en Hetzner intrekken");
+  if (st.serverTokenHash) plan.push("Toegang tot servers via de Dienst intrekken");
   const servers = await projectServers(ctx, o).catch(() => [] as ProjectServer[]);
+  const gehuurd = vanOrder(ctx.db, o.id);
+  if (gehuurd.length) plan.push(gehuurd.length === 1 ? "Eén server bij OVHcloud wissen en vrijgeven" : `${gehuurd.length} servers bij OVHcloud wissen en vrijgeven`);
   const manual = [
-    ...servers.map((s) => s.provider === "scaleway"
+    ...servers.filter((s) => s.provider !== "ovh").map((s) => s.provider === "scaleway"
       ? `Server ${s.name || s.id} (${s.zone}, ${s.state}) — zelf verwijderen in de Scaleway-console (met volumes)`
       : `Server ${s.name || s.id} (${providerName(s.provider)} ${s.zone}, ${s.state}) — zelf verwijderen in de ${providerName(s.provider)}-console (label eigen-order=${o.id}, met schijven)`),
     ...(st.projectId ? [`Buckets in project ${st.projectId} — eerst leegmaken (object-lock!), daarna het project verwijderen`] : []),
@@ -193,6 +197,8 @@ export async function cleanupOrder(ctx: Ctx, orderId: string, sure: boolean) {
     if (st.policyId) { await scw.reqOr404("DELETE", `/iam/v1alpha1/policies/${st.policyId}`); done.push("IAM-policy verwijderd"); }
     if (st.applicationId) { await scw.reqOr404("DELETE", `/iam/v1alpha1/applications/${st.applicationId}`); done.push("IAM-applicatie en sleutels verwijderd"); }
     if (st.temDomainId) { await scw.reqOr404("POST", `/transactional-email/v1alpha1/regions/fr-par/domains/${st.temDomainId}/revoke`, {}); done.push("Maildomein ingetrokken"); }
+    for (const s of gehuurd) await geefVrij(ctx, s.id);
+    if (gehuurd.length) done.push("Servers bij OVHcloud vrijgegeven");
     ctx.db.prepare("UPDATE orders SET dns_token_hash = NULL, kit_enc = NULL WHERE id = ?").run(o.id);
     revokeServerToken(ctx, o.id);
     writeSecrets(ctx, o.id, { apiKey: undefined, dnsToken: undefined, serverToken: undefined });

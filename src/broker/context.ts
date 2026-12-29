@@ -37,6 +37,15 @@ export function initSteps(db: Db, orderId: string, mode: OrderRow["domain_mode"]
   STEP_LABELS(mode).forEach(([id, label], i) => ins.run(orderId, id, i, label, Date.now()));
 }
 
+/** Een stap die alleen bij sommige pakketten hoort, net voor een andere. */
+export function extraStap(db: Db, orderId: string, id: string, label: string, voor: string) {
+  if (db.prepare("SELECT 1 FROM steps WHERE order_id = ? AND id = ?").get(orderId, id)) return;
+  const pos = (db.prepare("SELECT pos FROM steps WHERE order_id = ? AND id = ?").get(orderId, voor) as { pos: number } | undefined)?.pos;
+  if (pos === undefined) return;
+  db.prepare("UPDATE steps SET pos = pos + 1 WHERE order_id = ? AND pos >= ?").run(orderId, pos);
+  db.prepare("INSERT INTO steps (order_id, id, pos, label, state, updated_at) VALUES (?, ?, ?, ?, 'busy', ?)").run(orderId, id, pos, label, Date.now());
+}
+
 export function setStep(db: Db, orderId: string, id: string, state: StepView["state"], detail?: string | null) {
   db.prepare("UPDATE steps SET state = ?, detail = ?, updated_at = ? WHERE order_id = ? AND id = ?").run(state, detail ?? null, Date.now(), orderId, id);
 }

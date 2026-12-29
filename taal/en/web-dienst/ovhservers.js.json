@@ -1,0 +1,23 @@
+{
+ "Verder met dit nummer": "Continue with this number",
+ "Nog {0} servers": "{0} more servers",
+ "Je Dienst koopt dan vanzelf een server bij OVHcloud als een betaalde bestelling erom vraagt, en betaalt met de betaalmethode die daar als voorkeur staat. OVHcloud levert meteen, dus je ziet af van je bedenktijd bij hen.": "Your Service will then buy a server at OVHcloud by itself when a paid order needs one, and pay with the payment method set as preferred there. OVHcloud delivers right away, so you give up your withdrawal period with them.",
+ "Bestelnummer bij OVHcloud": "Order number at OVHcloud",
+ "We kijken of hij geleverd is": "We are checking whether it has been delivered",
+ "Deze klant ligt een jaar vast. Leg de server bij OVHcloud ook een jaar vast: dat scheelt {0} per maand. <a>OVHcloud openen</a>": "This customer committed for a year. Commit the server at OVHcloud for a year too: that saves {0} a month. <a>Open OVHcloud</a>",
+ "Er staan nog geen servers.": "There are no servers yet.",
+ "betaald tot {0}": "paid until {0}",
+ "Mijn Dienst mag servers kopen als een betaalde bestelling erom vraagt": "My Service may buy servers when a paid order needs one",
+ "Is er niets gekocht?": "Was nothing bought?",
+ "Weggehaald": "Removed",
+ "Nakijken bij OVHcloud": "Check at OVHcloud",
+ "ligt vast tot {0}": "committed until {0}",
+ "Kijk dit eerst na bij OVHcloud. Staat er toch een bestelling, dan betaal je voor een server die je Dienst niet meer kent.": "Check this at OVHcloud first. If there is an order after all, you pay for a server your Service no longer knows about.",
+ "Er is niets gekocht": "Nothing was bought",
+ "Servers laten kopen?": "Allow buying servers?",
+ "Hooguit zoveel nieuwe servers in dertig dagen": "At most this many new servers in thirty days",
+ "Je Dienst huurt hier servers voor klanten, op jouw rekening bij OVHcloud. Stopt een klant, dan wordt zijn server gewist. De volgende klant krijgt hem, of de huur loopt af.": "Your Service rents servers for customers here, on your OVHcloud account. When a customer stops, their server is wiped. The next customer gets it, or the rental ends.",
+ "In de afgelopen dertig dagen: {0}.": "In the past thirty days: {0}.",
+ "stopt op {0}": "ends on {0}",
+ "Nog niet gekoppeld. In de app bij <b>Je dienst</b>, onder <b>Servers voor klanten</b>, vul je de sleutels van OVHcloud in.": "Not connected yet. In the app, go to <b>Your service</b> and enter the OVHcloud keys under <b>Servers for customers</b>."
+}

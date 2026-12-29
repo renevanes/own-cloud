@@ -1,0 +1,11 @@
+{
+ "Bij OVHcloud afgelopen terwijl een klant hem nog had": "Expired at OVHcloud while a customer still had it",
+ "OVHcloud doet lang over het leveren": "OVHcloud is taking a long time to deliver",
+ "OVHcloud heeft deze bestelling geannuleerd": "OVHcloud cancelled this order",
+ "OVHcloud heeft geen {0} voor deze server": "OVHcloud has no {0} for this server",
+ "OVHcloud heeft de betaling nog niet": "OVHcloud has not received the payment yet",
+ "Inrichten mislukte bij OVHcloud ({0})": "Setting up failed at OVHcloud ({0})",
+ "Deze server hoeft niet nagekeken te worden": "This server does not need to be checked",
+ "We weten niet of deze bestelling is geplaatst": "We do not know whether this order was placed",
+ "Je hebt al {0} servers bij OVHcloud, en meer kan niet in je pakket": "You already have {0} servers at OVHcloud, and your plan does not allow more"
+}

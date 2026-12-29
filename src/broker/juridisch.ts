@@ -148,7 +148,7 @@ ${opts.older ? `<p class="old">Dit is een eerdere versie. <a href="/${kind}">Naa
 
 // ───────── Voorbeeldteksten uit de gegevens van de Dienst ─────────
 
-/** De plek van een server: elke aanbieder heeft zijn eigen regio's (Scaleway, UpCloud of Hetzner). */
+/** De plek van een server: elke aanbieder heeft zijn eigen regio's (Scaleway, UpCloud, Hetzner of OVHcloud). */
 const serverPlek = (p: { provider: string; region: string }) => getAdapter(p.provider)?.servers?.regions.find((r) => r.id === p.region);
 /** Bedrijven, buiten Scaleway, waar servers van klanten staan. */
 const serverBedrijven = (ctx: Ctx) => [...new Set(ctx.cfg.bundles.flatMap((b) => b.placement.map((p) => p.provider)))].filter((p) => p !== "scaleway");
@@ -453,7 +453,7 @@ Onze dienst gebruikt geen cookies voor reclame of om je te volgen.
 Als we deze verklaring wijzigen, zie je dat aan de datum en het versienummer bovenaan. Een belangrijke wijziging melden we in de app.
 ${googleAangemeld(ctx) ? overGoogle(g) : ""}${microsoftAangemeld(ctx) ? overMicrosoft(g, googleAangemeld(ctx) ? 11 : 10) : ""}`;
   }
-  const inhoudSubs = subverwerkers(ctx).filter((s) => /Scaleway|Hetzner|UpCloud|deSEC|adressendienst/.test(s.naam)).map((s) => `- **${s.naam}**: ${opsomming(s.doel)}.`);
+  const inhoudSubs = subverwerkers(ctx).filter((s) => /Scaleway|Hetzner|UpCloud|OVH|deSEC|adressendienst/.test(s.naam)).map((s) => `- **${s.naam}**: ${opsomming(s.doel)}.`);
   return `# Verwerkersovereenkomst
 
 Deze verwerkersovereenkomst hoort bij de algemene voorwaarden van ${g.naam} ("wij", de verwerker). Hij geldt voor iedereen die bij ons een Eigen Cloud-abonnement heeft ("jij", de verwerkingsverantwoordelijke). Door te bestellen ga je ermee akkoord.

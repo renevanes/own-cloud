@@ -8,7 +8,7 @@ import crypto from "node:crypto";
 import { NAMESERVERS } from "./config.js";
 import { type Desec } from "./apis.js";
 import { type OrderRow, getOrder, getCustomer, orderState, patchState, setStatus, event, sha256 } from "./db.js";
-import { type Ctx, bundleOf, setStep, getSteps, withLock } from "./context.js";
+import { type Ctx, bundleOf, extraStap, setStep, getSteps, withLock } from "./context.js";
 import { mailKlant, trySend } from "./mail.js";
 import { ensureServerToken, hasProvider, providerName, proxiedIn, proxyUrl } from "./servers.js";
 
@@ -73,6 +73,7 @@ import { readInput, readSecrets, writeSecrets } from "./invoer.js";
 import { metRuimte } from "./ruimte/stand.js";
 import { BezetError, claimZone, eigenDomein, kentZone } from "./eigendom.js";
 import { grensVan, meldGrens } from "./grenzen.js";
+import { reserveer } from "./ovh/werk.js";
 import { stuurPost, voorBeheer } from "./post.js";
 import { type Rrset, vergeetDns } from "./dnsgezien.js";
 import { maxTegelijk } from "./tegelijk.js";
@@ -84,7 +85,8 @@ import { maxTegelijk } from "./tegelijk.js";
  * hem vrijgeeft. Tijdelijk (geen mislukte bestelling) en zonder oplopende wachttijd; zie provisionOrder.
  */
 export class WaitError extends ApiError {
-  constructor(readonly detail: string) { super("deSEC", 409, detail); }
+  /** `dns`: wachten op een andere aanbieder. Anders op iets van onszelf, zoals een server die geleverd wordt. */
+  constructor(readonly detail: string, readonly dns = true) { super("deSEC", 409, detail); }
   override get permanent() { return false; }
 }
 export const WAIT_RELEASE = "Wacht tot je vorige aanbieder je DNS vrijgeeft";
@@ -296,6 +298,14 @@ const STEPS: [string, StepFn][] = [
     return undefined;
   }],
 
+  // Alleen bij OVHcloud: die levert een server pas na een half uur tot een uur. Zo staat hij er al als de klant zijn cloud start.
+  ["servers", async (ctx, o) => {
+    if (!bundleOf(ctx, o.bundle)?.placement.some((p) => p.provider === "ovh")) return undefined;
+    extraStap(ctx.db, o.id, "servers", "Servers klaarzetten", "ready");
+    if (!(await reserveer(ctx, o))) throw new WaitError("Je servers zijn besteld. Dat duurt meestal een half uur tot een uur; je hoeft niets te doen", false);
+    return undefined;
+  }],
+
   ["ready", async (ctx, o) => {
     saveKit(ctx, o.id);
     return undefined;
@@ -357,7 +367,7 @@ export function saveKit(ctx: Ctx, orderId: string): Kit {
 }
 
 /** Stappen die de DNS-zone niet nodig hebben: die lopen alvast door terwijl we op de vorige aanbieder wachten. */
-const ZONE_FREE_STEPS = new Set(["scaleway-project", "scaleway-iam"]);
+const ZONE_FREE_STEPS = new Set(["scaleway-project", "scaleway-iam", "servers"]);
 
 const LABEL_FAIL: Record<string, string> = {
   "dns-zone": "De DNS-zone kon niet worden aangemaakt",
@@ -366,6 +376,7 @@ const LABEL_FAIL: Record<string, string> = {
   "scaleway-iam": "De toegangssleutel kon niet worden gemaakt",
   mail: "Mail versturen kon niet worden ingesteld",
   "dns-token": "De DNS-toegang kon niet worden gemaakt",
+  servers: "De servers konden niet worden klaargezet",
   ready: "Het pakket kon niet worden samengesteld",
 };
 
@@ -398,6 +409,12 @@ export function provisionOrder(ctx: Ctx, orderId: string) {
         if (e instanceof WaitError) {
           // Geen fout: snel opnieuw kijken, zonder oplopende wachttijd en zonder mail na 10 keer.
           const ws = orderState(o);
+          if (!e.dns) {
+            setStep(ctx.db, o.id, id, "busy", e.detail);
+            if (!waiting) ctx.db.prepare("UPDATE orders SET next_attempt_at = ? WHERE id = ?").run(Date.now() + ctx.cfg.loopMs, o.id);
+            waiting ??= e.detail;
+            continue;
+          }
           if (!ws.waitingSince) { patchState(ctx.db, o.id, { waitingSince: Date.now() }); event(ctx.db, o.id, "wacht-op-dns", msg); }
           else if (!ws.waitMailed && Date.now() - ws.waitingSince > 24 * 3600_000) {
             patchState(ctx.db, o.id, { waitMailed: true });

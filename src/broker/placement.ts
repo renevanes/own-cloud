@@ -1,6 +1,6 @@
 /**
  * Waar de servers en opslag van een bundel komen ("Aanbod en prijzen" in het beheer). Servers kunnen bij Scaleway (eigen
- * project van de klant, src/broker/provision.ts) en bij UpCloud en Hetzner (via de serverproxy, src/broker/servers.ts),
+ * project van de klant, src/broker/provision.ts) en bij UpCloud, Hetzner en OVHcloud (via de serverproxy, src/broker/servers.ts),
  * ook gemengd. De keuzes komen uit de adapters in de registry: regio's met de formaten en live prijzen (`fetchSizes`, met
  * de sleutel van de Dienst). Opslag blijft bij Scaleway.
  * Controle bij het bewaren: bekende regio's en formaten, één server, of minstens twee met gegevens (≥ 2 GB geheugen) en een
@@ -12,6 +12,7 @@ import type { Ctx } from "./context.js";
 import { SERVER_PROVIDERS, type BundlePlacement, type ServerProviderId } from "./config.js";
 import { hasProvider, isProxied, providerName } from "./servers.js";
 import { setSetting } from "./db.js";
+import { catalogus, formaten } from "./ovh/winkel.js";
 
 /** Te vervangen in tests: formaten en prijzen in een regio bij een aanbieder (met de sleutel van de Dienst). */
 export const placementNet = {
@@ -24,13 +25,15 @@ type Sizes = Record<string, SizeOption[]>;
 const cache = new Map<ServerProviderId, { at: number; key: string; sizes: Sizes }>();
 
 const adapter = (p: ServerProviderId) => getAdapter(p)!;
-export const serverRegions = (p: ServerProviderId = "scaleway") => adapter(p).servers!.regions;
+/** Bij OVHcloud alleen plekken in de EU, net als bij de andere. */
+export const serverRegions = (p: ServerProviderId = "scaleway") => adapter(p).servers!.regions.filter((r) => p !== "ovh" || r.country !== "GB");
 /** Opslag blijft bij Scaleway Object Storage (eigen project van de klant, met een sleutel die alleen daar werkt). */
 export const storageRegions = () => adapter("scaleway").storage!.regions;
 
 /** Sleutel van de Dienst voor een aanbieder (velden zoals de adapter ze kent), of null als hij er geen heeft. */
 function dienstFields(ctx: Ctx, p: ServerProviderId): Record<string, string> | null {
   if (p === "scaleway") return ctx.cfg.scaleway.secretKey ? { secretKey: ctx.cfg.scaleway.secretKey, api: ctx.cfg.scaleway.url } : null;
+  if (p === "ovh") return hasProvider(ctx, p) ? { sleutel: ctx.cfg.ovh.appKey, api: ctx.cfg.ovh.url } : null;
   return hasProvider(ctx, p) ? { token: ctx.cfg[p].token, api: ctx.cfg[p].url } : null;
 }
 
@@ -44,7 +47,7 @@ export async function providerSizes(ctx: Ctx, p: ServerProviderId): Promise<Size
   const out: Sizes = {};
   let any = false;
   await Promise.all(serverRegions(p).map(async (r) => {
-    try { out[r.id] = await placementNet.sizes(p, f, r.id); any = true; } catch { /* deze regio niet */ }
+    try { out[r.id] = p === "ovh" ? await formaten(ctx, r.id) : await placementNet.sizes(p, f, r.id); any = true; } catch { /* deze regio niet */ }
   }));
   if (!any) throw new Error(`Prijzen ophalen bij ${providerName(p)} lukt niet`);
   cache.set(p, { at: Date.now(), key, sizes: out });
@@ -60,13 +63,13 @@ export async function placementSizes(ctx: Ctx): Promise<Partial<Record<ServerPro
 
 /**
  * Voor de editor: per aanbieder de regio's met formaten en prijzen (of een foutmelding), en de plekken voor opslag.
- * UpCloud en Hetzner staan erbij met `ready: false` zolang de Dienst er geen token voor heeft.
+ * UpCloud, Hetzner en OVHcloud staan erbij met `ready: false` zolang de Dienst er geen token voor heeft.
  */
 export async function placementOptions(ctx: Ctx) {
   const providers = await Promise.all(SERVER_PROVIDERS.map(async (p) => {
     const ready = !!dienstFields(ctx, p);
     let sizes: Sizes | null = null, error: string | null = null;
-    if (!ready) error = p === "scaleway" ? "De Dienst heeft geen Scaleway-sleutel" : `Vul eerst het ${providerName(p)}-token van de Dienst in`;
+    if (!ready) error = p === "scaleway" ? "De Dienst heeft geen Scaleway-sleutel" : p === "ovh" ? "Koppel eerst je account bij OVHcloud" : `Vul eerst het ${providerName(p)}-token van de Dienst in`;
     else try { sizes = await providerSizes(ctx, p); } catch (e) { error = (e as Error).message; }
     return {
       id: p, name: adapter(p).name, ready, error,
@@ -96,7 +99,8 @@ export function checkPlacement(raw: unknown, sizes: Partial<Record<ServerProvide
     const kind = p?.kind === "witness" ? "witness" : p?.kind === "data" ? "data" : null;
     if (!kind) throw new Error(`${n}: kies "gegevens" of "witness"`);
     const provider = (p?.provider ?? "scaleway") as ServerProviderId;
-    if (!SERVER_PROVIDERS.includes(provider)) throw new Error(`${n}: kies Scaleway, UpCloud of Hetzner`);
+    if (!SERVER_PROVIDERS.includes(provider)) throw new Error(`${n}: kies Scaleway, UpCloud, Hetzner of OVHcloud`);
+    if (!ready(provider) && provider === "ovh") throw new Error(`${n}: koppel eerst je account bij OVHcloud`);
     if (!ready(provider)) throw new Error(`${n}: vul eerst het ${providerName(provider)}-token van de Dienst in`);
     const r = serverRegions(provider).find((x) => x.id === String(p?.region ?? ""));
     if (!r) throw new Error(`${n}: kies een regio van ${providerName(provider)}`);
@@ -139,15 +143,19 @@ export function checkStorage(raw: unknown): { region: string; purpose: "replica"
 }
 
 /** Ontbrekende formaten in de kostentabel aanvullen met de live prijs (voor de marge in het beheer). */
-export function fillCosts(ctx: Ctx, placement: BundlePlacement[], sizes: Partial<Record<ServerProviderId, Sizes>>) {
+export async function fillCosts(ctx: Ctx, placement: BundlePlacement[], sizes: Partial<Record<ServerProviderId, Sizes>>) {
   let changed = false;
-  const servers = { ...ctx.cfg.costs.servers };
+  const servers = { ...ctx.cfg.costs.servers }, serversJaar = { ...ctx.cfg.costs.serversJaar };
+  // OVHcloud heeft ook een prijs met een jaar vooruit betaald.
+  const vps = placement.some((p) => p.provider === "ovh") ? await catalogus(ctx).catch(() => []) : [];
   for (const p of placement) {
+    const jaar = p.provider === "ovh" ? vps.find((v) => v.code === p.size)?.jaar : null;
+    if (jaar && !serversJaar[p.size]) { serversJaar[p.size] = (jaar / 100).toFixed(2); changed = true; }
     if (servers[p.size]) continue;
     const s = sizes[p.provider]?.[p.region]?.find((x) => x.size.toUpperCase() === p.size.toUpperCase());
     if (s?.monthly != null) { servers[p.size] = s.monthly.toFixed(2); changed = true; }
   }
   if (!changed) return;
-  ctx.cfg.costs = { ...ctx.cfg.costs, servers };
+  ctx.cfg.costs = { ...ctx.cfg.costs, servers, serversJaar };
   setSetting(ctx.db, "costs", ctx.cfg.costs);
 }

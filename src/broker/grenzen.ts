@@ -18,6 +18,7 @@ const RAAD: Record<string, string> = {
   deSEC: "Mail support@desec.io vanaf het adres van je account en vraag om meer domeinen. In de app staat die mail klaar bij Je dienst.",
   Hetzner: "Vraag bij Hetzner een hogere grens aan (console.hetzner.com, bij Limits van je project).",
   UpCloud: "Vraag bij UpCloud een hogere grens aan (hub.upcloud.com, bij je account).",
+  OVHcloud: "Kijk in het beheer bij Aanbod, onder Servers bij OVHcloud. Daar zet je kopen aan en kies je hoeveel servers er in dertig dagen bij mogen.",
 };
 
 /** Is deze fout een grens van een aanbieder? Dan hoelang wachten, en of iemand er iets aan moet doen. */
@@ -31,6 +32,8 @@ export function grensVan(e: unknown): Grens | null {
   if (e.service === "deSEC" && e.status === 403 && /domain limit/i.test(e.message)) return vol("het aantal domeinen in je account");
   if (e.service === "Hetzner" && b?.error?.code === "resource_limit_exceeded") return vol("het aantal servers in je project");
   if (e.service === "Hetzner" && isOp(b?.error?.code)) return { ...vol("geen servers over"), op: true };
+  if (e.service === "OVHcloud" && isOp(b?.error?.code)) return { ...vol("geen servers over"), op: true };
+  if (e.service === "OVHcloud" && b?.error?.code === "kopen_dicht") return vol(e.message);
   if (e.service === "UpCloud" && /LIMIT_REACHED/.test(b?.error?.error_code ?? "")) return vol("wat je account aan servers mag hebben");
   return null;
 }

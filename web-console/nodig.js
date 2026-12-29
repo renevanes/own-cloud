@@ -4,6 +4,7 @@
 
 import { icoon } from "/shared/iconen.js";
 import { telefoon, vouw } from "./kort.js";
+import { ovhSleutels } from "./ovhsleutels.js";
 
 export const NODIG_CSS = `
 .nodig { display: grid; gap: 14px; }
@@ -653,6 +654,7 @@ function pKlantservers(body, ctx, again) {
   };
   f.onsubmit = (e) => { e.preventDefault(); bewaar(f.querySelector("button.primary"), f.token.value); };
   body.querySelector("#nWeg")?.addEventListener("click", (e) => bewaar(e.target, ""));
+  ovhSleutels(body.appendChild(document.createElement("div")), ctx, { linkBtn, wireLinks, again });
 }
 
 /** Per onderdeel het paneel onder "Regelen". */

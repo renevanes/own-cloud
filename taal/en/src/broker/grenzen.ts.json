@@ -14,6 +14,7 @@
  "het aantal onderdelen in je organisatie": "the number of resources in your organisation",
  "Vraag bij UpCloud een hogere grens aan (hub.upcloud.com, bij je account).": "Ask UpCloud for a higher limit (hub.upcloud.com, at your account).",
  "Grens bereikt bij {0}": "Limit reached at {0}",
+ "Kijk in het beheer bij Aanbod, onder Servers bij OVHcloud. Daar zet je kopen aan en kies je hoeveel servers er in dertig dagen bij mogen.": "Go to Plans in the admin, under Servers at OVHcloud. There you turn buying on and choose how many servers may be added in thirty days.",
  "Even geen servers over bij {0}": "No servers left at {0} for now",
  "wat je account aan servers mag hebben": "the servers your account may have",
  "Vraag bij Scaleway een hogere grens aan (console.scaleway.com, onder je organisatie bij Quotas).": "Ask Scaleway for a higher limit (console.scaleway.com, under your organisation at Quotas)."

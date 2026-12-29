@@ -26,6 +26,7 @@ import * as aanStand from "./aanbieder-stand.js";
 import { DESEC_URL, desecError, scw, scwKeys, temDomain, TEM_DOMAINS, SCW_SIGNUP_URL, SCW_KEYS_URL } from "./extras.js";
 import { temRecords, txtRecord } from "../tem.js";
 import { getAdapter } from "../cluster/adapters.js";
+import { OVH_VPS_SLEUTEL_URL } from "../cluster/adapters/ovh.js";
 import { OpenproviderApi, splitDomain } from "../cluster/adapters/openprovider.js";
 import { dohLookup, nsMatch, nsProvider } from "./doh.js";
 import { deelInfo, deelVan } from "./deeldomein.js";
@@ -194,12 +195,13 @@ export async function benodigdheden(c: AdminConfig, fresh = false, deps: { save:
   }
   // Servers van klanten: bij Hetzner of UpCloud; zonder sleutel staan ze bij Scaleway
   {
-    const uitleg = "Bij Hetzner zijn de servers van je klanten het goedkoopst. Opslag en mail blijven bij Scaleway.";
+    const uitleg = "Bij Scaleway zijn servers duur. Bij Hetzner kosten ze minder, en bij OVHcloud nog minder. Opslag en mail blijven bij Scaleway.";
     const kosten = "wat je klanten gebruiken (zit in je prijs)", label = "Servers voor klanten", R = (status: Status, detail: string) => items.push(item("klantservers", label, status, uitleg, kosten, detail, false, "paneel", "klantservers"));
-    const naam = acc.hetznerToken ? "Hetzner" : "UpCloud";
-    if (!acc.hetznerToken && !acc.upcloudToken) R("open", "Nu alleen bij Scaleway. Met de standaardprijzen kost een klant dan meer dan hij opbrengt");
-    else if (ch[acc.hetznerToken ? "hetzner" : "upcloud"] !== true) R("bijna", `${naam} accepteert de sleutel niet`);
-    else R("ok", acc.hetznerToken ? "Bij Hetzner" : "UpCloud is gekoppeld. Kies bij Aanbod per pakket waar de servers staan");
+    const waar = ([["hetzner", "Hetzner", acc.hetznerToken], ["ovh", "OVHcloud", acc.ovhAppKey], ["upcloud", "UpCloud", acc.upcloudToken]] as const).filter(([, , sleutel]) => sleutel), mis = waar.find(([id]) => ch[id] !== true);
+    if (!waar.length) R("open", "Nu alleen bij Scaleway. Met de standaardprijzen kost een klant dan meer dan hij opbrengt");
+    else if (mis) R("bijna", `${mis[1]} accepteert de sleutel niet`);
+    else if (waar.length === 1 && acc.hetznerToken) R("ok", "Bij Hetzner");
+    else R("ok", `Gekoppeld: ${waar.map(([, naam]) => naam).join(", ")}. Kies bij Aanbod per pakket waar de servers staan`);
   }
   // Mollie
   {
@@ -978,4 +980,4 @@ export async function openproviderCheck(c: AdminConfig, deps: Pick<NodigDeps, "s
 }
 
 /** Links voor de begeleide stappen (aanmelden en sleutels), voor de console. */
-export const LINKS = { scaleway: { aanmelden: SCW_SIGNUP_URL, sleutels: SCW_KEYS_URL }, mollie: MOLLIE_LINKS, openprovider: OP_PANEL_URL, desec: "https://desec.io", hetzner: "https://console.hetzner.com" };
+export const LINKS = { scaleway: { aanmelden: SCW_SIGNUP_URL, sleutels: SCW_KEYS_URL }, mollie: MOLLIE_LINKS, openprovider: OP_PANEL_URL, desec: "https://desec.io", hetzner: "https://console.hetzner.com", ovh: OVH_VPS_SLEUTEL_URL };

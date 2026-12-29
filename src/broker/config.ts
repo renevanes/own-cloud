@@ -6,15 +6,17 @@ import crypto from "node:crypto";
 import fs from "node:fs";
 import path from "node:path";
 import { backupTarget, type BackupTarget } from "./backup.js";
+import type { OvhToegang } from "./ovh/api.js";
 
 export interface Money { currency: "EUR"; value: string }
 
 /**
  * Waar de servers van een bundel staan. Scaleway: in het eigen project van de klant (met een eigen sleutel); UpCloud en
- * Hetzner: in het account van de Dienst, via de serverproxy (src/broker/servers.ts) die alleen de eigen servers toont.
+ * Hetzner: in het account van de Dienst, via de serverproxy (src/broker/servers.ts) die alleen de eigen servers toont. OVHcloud: VPS'en die de
+ * Dienst per maand of per jaar huurt en uitdeelt (src/broker/ovh).
  */
-export type ServerProviderId = "scaleway" | "upcloud" | "hetzner";
-export const SERVER_PROVIDERS: ServerProviderId[] = ["scaleway", "upcloud", "hetzner"];
+export type ServerProviderId = "scaleway" | "upcloud" | "hetzner" | "ovh";
+export const SERVER_PROVIDERS: ServerProviderId[] = ["scaleway", "upcloud", "hetzner", "ovh"];
 export interface BundlePlacement { provider: ServerProviderId; region: string; size: string; country: string; kind: "data" | "witness" }
 
 export interface Bundle {
@@ -82,6 +84,8 @@ export interface BrokerConfig {
   /** Servers bij UpCloud en Hetzner (optioneel): het API-token van de Dienst; klanten komen er alleen via de serverproxy bij. */
   upcloud: { token: string; url: string };
   hetzner: { token: string; url: string };
+  /** VPS'en bij OVHcloud (optioneel): de sleutels van de Dienst (src/broker/ovh). */
+  ovh: OvhToegang;
   smtpUrl: string | null;
   mailFrom: string;
   adminEmail: string | null;
@@ -330,6 +334,10 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): BrokerConfig {
     },
     upcloud: { token: env.UPCLOUD_TOKEN?.trim() || "", url: trim(env.UPCLOUD_API_URL || "https://api.upcloud.com/1.3") },
     hetzner: { token: env.HETZNER_TOKEN?.trim() || "", url: trim(env.HETZNER_API_URL || "https://api.hetzner.cloud/v1") },
+    ovh: {
+      appKey: env.OVH_APP_KEY?.trim() || "", appSecret: env.OVH_APP_SECRET?.trim() || "", consumerKey: env.OVH_CONSUMER_KEY?.trim() || "",
+      url: trim(env.OVH_API_URL || "https://eu.api.ovh.com/1.0"), land: env.OVH_LAND?.trim().toUpperCase() || "NL",
+    },
     smtpUrl: env.BROKER_SMTP_URL || null,
     mailFrom: env.BROKER_MAIL_FROM || "Eigen Cloud Dienst <noreply@localhost>",
     adminEmail: env.BROKER_ADMIN_EMAIL || null,

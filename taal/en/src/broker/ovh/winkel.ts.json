@@ -1,0 +1,15 @@
+{
+ "{0} vCPU, {1} GB, {2} GB schijf": "{0} vCPU, {1} GB, {2} GB disk",
+ "Servers kopen bij OVHcloud staat uit": "Buying servers at OVHcloud is turned off",
+ "{0} kost nu {1} per maand, en jij rekent met {2}. Pas eerst je kosten aan": "{0} now costs {1} a month, and you calculate with {2}. Change your costs first",
+ "Kijk naar een server bij OVHcloud": "Look at a server at OVHcloud",
+ "Het hoogste aantal nieuwe servers in dertig dagen is bereikt ({0})": "The maximum number of new servers in thirty days has been reached ({0})",
+ "OVHcloud zei niet wat de server kost": "OVHcloud did not say what the server costs",
+ "Een server van je Dienst bij OVHcloud vraagt je aandacht.\n\nServer: {0} ({1}, {2})\nWat er is: {3}\n\nJe ziet hem in het beheer bij Aanbod, onder Servers bij OVHcloud. Daar staat wat je kunt doen.": "A server of your Service at OVHcloud needs your attention.\n\nServer: {0} ({1}, {2})\nWhat is going on: {3}\n\nYou can see it in the admin at Plans, under Servers at OVHcloud. It says there what you can do.",
+ "We weten niet of deze bestelling is geplaatst": "We do not know whether this order was placed",
+ "OVHcloud gaf geen bestelnummer terug": "OVHcloud did not return an order number",
+ "OVHcloud heeft in {0} geen {1} meer over": "OVHcloud has no {1} left in {0}",
+ "OVHcloud vraagt {0} voor {1}, meer dan de {2} uit zijn prijslijst": "OVHcloud asks {0} for {1}, more than the {2} in its price list",
+ "OVHcloud verkoopt {0} niet meer": "OVHcloud no longer sells {0}",
+ "OVHcloud gaf geen prijslijst voor VPS terug": "OVHcloud did not return a price list for VPS"
+}

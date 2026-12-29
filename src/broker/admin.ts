@@ -39,6 +39,7 @@ import { registerWederverkoop } from "./wederverkoop/index.js";
 import { registerMeekijken } from "./meekijken.js";
 import { registerRegels } from "./regels/index.js";
 import { registerPrijs } from "./prijs/index.js";
+import { registerOvh } from "./ovh/beheer.js";
 import { estimateCost } from "./prijs/kosten.js";
 import { registerRuimte } from "./ruimte/index.js";
 import { registerSamen } from "./samen/index.js";
@@ -227,7 +228,7 @@ export function registerAdmin(app: FastifyInstance, ctx: Ctx, httpError: HttpErr
   registerWerkplek(app, ctx, admin, httpError, (o) => orderMargin(ctx, o));
   registerWederverkoop(app, ctx, admin, httpError);
   registerMeekijken(app, ctx, admin, httpError);
-  registerRegels(app, ctx, admin); registerPrijs(app, ctx, admin); registerSamen(app, ctx, admin); registerRuimte(app, ctx, admin); registerApart(app, ctx, admin); registerBeheerd(app, ctx, admin); registerGoogle(app, ctx, admin, httpError); registerMicrosoft(app, ctx, admin, httpError);
+  registerRegels(app, ctx, admin); registerPrijs(app, ctx, admin); registerOvh(app, ctx, admin); registerSamen(app, ctx, admin); registerRuimte(app, ctx, admin); registerApart(app, ctx, admin); registerBeheerd(app, ctx, admin); registerGoogle(app, ctx, admin, httpError); registerMicrosoft(app, ctx, admin, httpError);
 
   // ── Adressendienst op deze server (alleen als de console hem hier opzette; zie ADRESSEN.md) ──
   const adresBeheer = () => {
@@ -483,7 +484,7 @@ export function registerAdmin(app: FastifyInstance, ctx: Ctx, httpError: HttpErr
     bundles: ctx.cfg.bundles.map((b) => ({ ...b, ...priceAndMargin(ctx, b.monthly.value, b), orders: (db.prepare("SELECT COUNT(*) AS n FROM orders WHERE bundle = ? AND status NOT IN ('cancelled','failed','awaiting_payment')").get(b.id) as { n: number }).n })),
     costs: ctx.cfg.costs, vatPercent: ctx.cfg.vatPercent,
   })));
-  // Waar de servers van een bundel komen: regio's van Scaleway, UpCloud en Hetzner (uit de registry) met formaten en prijzen.
+  // Waar de servers van een bundel komen: regio's van Scaleway, UpCloud, Hetzner en OVHcloud (uit de registry) met formaten en prijzen.
   app.get("/v1/admin/placement", admin("offering", async () => placementOptions(ctx)));
   app.put<{ Params: { id: string }; Body: any }>("/v1/admin/bundles/:id", admin("offering", async (s, req) => {
     legVast(ctx); onthoudVergoeding(ctx);
@@ -495,7 +496,7 @@ export function registerAdmin(app: FastifyInstance, ctx: Ctx, httpError: HttpErr
       const sizes = await placementSizes(ctx).catch(() => null);
       raw.placement = input(() => checkPlacement(body.placement, sizes, providerReady(ctx)));
       raw.includes = { ...raw.includes, dataServers: raw.placement.filter((p: any) => p.kind === "data").length, witnesses: raw.placement.filter((p: any) => p.kind === "witness").length };
-      if (sizes) fillCosts(ctx, raw.placement, sizes);
+      if (sizes) await fillCosts(ctx, raw.placement, sizes);
     }
     if (body.storage !== undefined) raw.storage = input(() => checkStorage(body.storage));
     if (!body.placement && before) raw.placement = before.placement;

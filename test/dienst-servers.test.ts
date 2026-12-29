@@ -53,7 +53,7 @@ test("Dienst: servers bij UpCloud en Hetzner via de serverproxy, per klant afges
 
   // ── Aanbod: alle drie de aanbieders, met formaten (en prijzen bij Hetzner) ──
   const opts = await pl.placementOptions(ctx);
-  assert.deepEqual(opts.providers.map((p) => [p.id, p.ready, p.error]), [["scaleway", true, null], ["upcloud", true, null], ["hetzner", true, null]]);
+  assert.deepEqual(opts.providers.map((p) => [p.id, p.ready, p.error]), [["scaleway", true, null], ["upcloud", true, null], ["hetzner", true, null], ["ovh", false, "Koppel eerst je account bij OVHcloud"]]);
   assert.deepEqual(opts.providers[2].regions.find((r) => r.id === "fsn1")!.sizes!.map((s) => [s.size, s.monthly]), [["cx23", 4], ["cx33", 7]]);
   const sizes = await pl.placementSizes(ctx);
   assert.deepEqual(pl.checkPlacement([
