@@ -15,6 +15,7 @@ import { viewType } from "../bestanden/store.js";
 import { gezien, houdtBij, ZEG } from "../bestanden/gezien.js";
 import { sendContent } from "../bestanden/stuur.js";
 import { stuurMap } from "../bestanden/zip.js";
+import { zegBewaard } from "../bewaartermijn/buiten.js";
 import { exportIcs } from "../calendar/ics.js";
 import { utcToWall } from "../calendar/recurrence.js";
 import { runtime } from "../cluster/runtime.js";
@@ -171,7 +172,7 @@ export async function klantpaginaPaginas(app: FastifyInstance) {
     const o = open(req), { p, k, pad } = o, z = zegIn(reply), f = opmaak(reply), l = vragenVan(k.id, 30); if (achterSlot(o, req)) return reply.redirect(pad, 303);
     if (!p.vragen && !l.length) throw fail(404, MIS);
     return html(reply, z("Vragen"), `<h1>${z("Vragen")}</h1>${req.query.klaar ? `<p class="goed" role="status">${z("Je vraag is verstuurd. Het antwoord komt op deze pagina te staan; je krijgt er geen mail over.")}</p>` : ""}
-      ${p.vragen ? `<form method="post" action="${pad}/vraag"><label>${z("Je naam")}<input name="naam" required maxlength="100" autocomplete="name"></label><label>${z("Je vraag")}<textarea name="tekst" required maxlength="2000" rows="4"></textarea></label><label class="vang" aria-hidden="true">Website<input name="website" tabindex="-1" autocomplete="off"></label><button>${z("Versturen")}</button></form>` : ""}
+      ${p.vragen ? `<form method="post" action="${pad}/vraag"><label>${z("Je naam")}<input name="naam" required maxlength="100" autocomplete="name"></label><label>${z("Je vraag")}<textarea name="tekst" required maxlength="2000" rows="4"></textarea></label><label class="vang" aria-hidden="true">Website<input name="website" tabindex="-1" autocomplete="off"></label><button>${z("Versturen")}</button></form>${zegBewaard(o.p.user_id) && `<p class="klein">${z(zegBewaard(o.p.user_id))}</p>`}` : ""}
       ${l.map((v) => `<article><p><b>${esc(v.naam)}</b> <small>${f.moment(v.gemaakt)}</small></p><p class="welkom">${esc(v.tekst)}</p>${v.antwoord ? `<p><b>${esc(afzender(o))}</b> <small>${f.moment(v.beantwoord!)}</small></p><p class="welkom">${esc(v.antwoord)}</p>` : `<p class="klein">${z("Nog geen antwoord.")}</p>`}</article>`).join("")}${terug(pad, z)}`, "klant");
   });
   app.post<Vraag>(`${PAD}/:token/vraag`, { ...quiet, bodyLimit: 16_384 }, async (req, reply) => {
