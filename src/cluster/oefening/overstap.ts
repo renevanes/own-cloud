@@ -15,8 +15,9 @@
  */
 import crypto from "node:crypto";
 import { getAdapter } from "../adapters.js";
-import { findLeader, probeCluster, provisionFirstNode, readManifest } from "../admin.js";
+import { findLeader, provisionFirstNode, readManifest } from "../admin.js";
 import { naOefening, ritme, SOORT, toen, uitslagen, type Toen } from "../backupdoelen.js";
+import { bereik } from "../bereik.js";
 import { DEFAULT_POLICY, keysFor, type ClusterConfig } from "../config.js";
 import { deriveKey, openJson, sealJson } from "../crypto.js";
 import { isNotLeader } from "../fence.js";
@@ -267,7 +268,8 @@ const STAPPEN: Record<Exclude<FaseOverstap, "opruimen">, (svc: ClusterService, s
     if (p.power && !x.uit) { await p.power(x.serverId!, false); x.uit = Date.now(); bewaar(); }
     // Pas nu lezen: tot het laatste moment kan er nog iets bevestigd zijn.
     const m = await hoor(c, s, s.nr, Date.now(), bewaar), stand = await readManifest(c);
-    if (x.uit && stand && (await probeCluster(c, stand)).length) { if (Date.now() - x.uit > STIL()) throw new Mis("uit", `de server in ${place(x)} bleef antwoorden terwijl hij uit staat`); return; }
+    // Zoals Beheer het ziet voordat het ergens anders verdergaat.
+    if (x.uit && stand && (await bereik(c, stand, null)) !== "weg") { if (Date.now() - x.uit > STIL()) throw new Mis("uit", `de server in ${place(x)} bleef antwoorden terwijl hij uit staat`); return; }
     x.tel = m?.tel ?? 0;
     naar("begin", { nr: s.nr + 1, keus: 0 });
   },
