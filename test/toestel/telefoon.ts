@@ -942,7 +942,7 @@ await step("Webtaken: iets voordoen op een website, en daarna doet de telefoon h
     await page.reload(); await page.locator("#app").waitFor(); await page.evaluate(() => { location.hash = "#deel/webtaken"; });
     await page.locator("[data-doe=nieuw]").click(); await dlg.locator("[name=adres]").fill(`${adres}/overzicht`); await dlg.locator("button.primary").click();
     // Zelf inloggen op de website, en dan met echte tikken voordoen.
-    const w = await website(); w.setDefaultTimeout(20_000); await w.locator("[name=email]").fill("jan@huis.test"); await w.locator("[name=wachtwoord]").fill("geheim-123"); await w.locator("form button").click(); await w.locator("h1", { hasText: "Welkom" }).waitFor();
+    const w = await website(); w.setDefaultTimeout(20_000); await w.locator("#cookiemelding button", { hasText: "Weigeren" }).click({ timeout: 5_000 }).catch(() => {}); await w.locator("[name=email]").fill("jan@huis.test"); await w.locator("[name=wachtwoord]").fill("geheim-123"); await w.locator("form button").click(); await w.locator("h1", { hasText: "Welkom" }).waitFor();
     await tap(/^Begin met voordoen$/i); await staat(/Doe nu voor/); await tap(/^Mijn facturen$/); await staat(/Tikt op “Mijn facturen”/); await tap(/^Factuur december 2026$/); await staat(/haalt hij voortaan voor je op/); await tap(/^Klaar$/i);
     await dlg.locator("[name=elke]").waitFor({ timeout: 30_000 }); await dlg.locator("button.primary").click(); let t = await taak();
     need(t.waar === "telefoon" && t.stappen.map((s: any) => s.doe + (s.welke ?? "")).join() === "open,klik,downloadeerste" && t.schema?.elke === "maand", `de stappen: ${JSON.stringify(t.stappen)}`);
