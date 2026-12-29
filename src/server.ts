@@ -139,6 +139,7 @@ import { verbandRoutes } from "./verband.js"; import { zekerheidRoutes } from ".
 import { thuisDavRoutes, thuiskopieRoutes } from "./zekerheid/thuiskopie.js";
 import { bestandenDavRoutes } from "./bestanden/dav.js"; import { computerDavRoutes } from "./computers/routes.js"; import { computerRoutes } from "./computers/scherm.js";
 import { delenRoutes, linkRoutes } from "./bestanden/delen.js";
+import { gezienRoutes } from "./bestanden/gezien.js";
 import { ontvangPaginas, ontvangRoutes } from "./bestanden/ontvangen.js";
 import { scanRoutes } from "./bestanden/scannen.js";
 import { persoonlijkRondes, persoonlijkRoutes } from "./persoonlijk/index.js";
@@ -365,7 +366,7 @@ export async function buildApp() {
   await app.register(async (s) => bestandenRoutes(s));
   await app.register(async (s) => bewerkenRoutes(s)); await app.register(async (s) => plaatjesRoutes(s));
   await app.register(async (s) => versieRoutes(s));
-  await app.register(async (s) => delenRoutes(s));
+  await app.register(async (s) => delenRoutes(s)); await app.register(async (s) => gezienRoutes(s));
   await app.register(async (s) => scanRoutes(s));
   await app.register(linkRoutes);
   await app.register(async (s) => nabestaandenRoutes(s)); await app.register(nabestaandenPaginas);

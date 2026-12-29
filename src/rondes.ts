@@ -10,6 +10,7 @@ import { installAutomatisch } from "./automatisch/gebeurd.js";
 import { automatischRonde } from "./automatisch/uitvoeren.js";
 import { bedrijfRonde } from "./bedrijfover/index.js";
 import { purgeLinks } from "./bestanden/delen.js";
+import { ruimGezien } from "./bestanden/gezien.js";
 import { bewaarRonde } from "./bewaartermijn/index.js";
 import { drainScans } from "./bestanden/scannen.js";
 import { purgeTrash } from "./bestanden/store.js";
@@ -100,7 +101,7 @@ export function vasteRondes(app: FastifyInstance) {
   elke(app, UUR, "prullenbak", () => purgeTrash()); elke(app, UUR, "bewaartermijnen", () => bewaarRonde());
   elke(app, UUR, "oude roosters", () => roosterRonde());
   elke(app, UUR, "oude versies", () => purgeVersies());
-  elke(app, UUR, "deellinks", () => purgeLinks());
+  elke(app, UUR, "deellinks", () => { purgeLinks(); ruimGezien(); });
   elke(app, UUR, "oude gebeurtenissen", () => ruimGebeurtenissen()); elke(app, UUR, "compliance", () => complianceRonde());
   elke(app, UUR, "taken opruimen", () => purgeTaken());
   elke(app, UUR, "kluis opruimen", () => purgeKluis());

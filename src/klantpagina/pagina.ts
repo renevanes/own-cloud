@@ -12,6 +12,7 @@ import { binnen, inhoudAdres, toonDeling } from "../bestanden/linkmap.js";
 import { linksOn } from "../bestanden/linksaan.js";
 import { ask, esc, html, linkPaginas, linksMag, ontgrendel, sha, size, unlocked, zegIn, type Slot } from "../bestanden/linkslot.js";
 import { viewType } from "../bestanden/store.js";
+import { gezien, houdtBij, ZEG } from "../bestanden/gezien.js";
 import { sendContent } from "../bestanden/stuur.js";
 import { stuurMap } from "../bestanden/zip.js";
 import { exportIcs } from "../calendar/ics.js";
@@ -144,19 +145,19 @@ export async function klantpaginaPaginas(app: FastifyInstance) {
   const bestand = (o: Open, req: Verzoek): FileRow => ding(o, "bestand", req.params.id!).bestand!, deel = (o: Open, req: Verzoek) => `${o.pad}/bestand/${req.params.id}`;
   const map = async (req: Verzoek, reply: FastifyReply) => {
     const o = open(req); if (achterSlot(o, req)) return reply.redirect(o.pad, 303);
-    const root = bestand(o, req); return toonDeling(reply, { base: deel(o, req), root, at: req.params.in ? binnen(root, req.params.in) : root, onder: "", terug: o.pad });
+    const root = bestand(o, req); return toonDeling(reply, { base: deel(o, req), root, at: req.params.in ? binnen(root, req.params.in) : root, onder: houdtBij(o.p.user_id) ? `<p class="klein">${zegIn(reply)(ZEG)}</p>` : "", terug: o.pad });
   };
   app.get<Vraag>(`${PAD}/:token/bestand/:id`, quiet, map);
   app.get<Vraag>(`${PAD}/:token/bestand/:id/:in`, quiet, map);
   const zip = async (req: Verzoek, reply: FastifyReply) => {
     checkRateLimit(`deelzip:${visitorKey(req.ip)}`, 30); const o = open(req); if (achterSlot(o, req)) return reply.redirect(o.pad, 303);
-    const root = bestand(o, req), at = req.params.in ? binnen(root, req.params.in) : root; if (!at.is_folder) throw fail(404, MIS); return stuurMap(reply, at, "ziplink");
+    const root = bestand(o, req), at = req.params.in ? binnen(root, req.params.in) : root; if (!at.is_folder) throw fail(404, MIS); if (!o.proef) gezien(at, { klant: o.p.id, naam: o.k.naam }, true); return stuurMap(reply, at, "ziplink");
   };
   app.get<Vraag>(`${PAD}/:token/bestand/:id/zip`, quiet, zip);
   app.get<Vraag>(`${PAD}/:token/bestand/:id/:in/zip`, quiet, zip);
   app.get<Vraag>(`${PAD}/:token/bestand/:id/:in/inhoud/*`, quiet, async (req, reply) => {
     const o = open(req); if (achterSlot(o, req)) return reply.redirect(o.pad, 303);
-    const f = binnen(bestand(o, req), req.params.in!); if (f.is_folder) throw fail(404, MIS); return sendContent(req, reply, f, !!req.query.download);
+    const f = binnen(bestand(o, req), req.params.in!); if (f.is_folder) throw fail(404, MIS); if (!o.proef) gezien(f, { klant: o.p.id, naam: o.k.naam }, !!req.query.download); return sendContent(req, reply, f, !!req.query.download);
   });
   app.get<Vraag>(`${PAD}/:token/afspraak/:id/afspraak.ics`, quiet, async (req, reply) => {
     const o = open(req); if (achterSlot(o, req)) return reply.redirect(o.pad, 303);

@@ -92,14 +92,14 @@ test("delen: een map met iemand in je cloud en een link met wachtwoord voor iema
   await expect(dlg).toContainText("nog niet aangenomen"); await dlg.locator("button[data-close]").click(); await expect(row(page, "Vakantie")).toContainText("gedeeld");
 
   await more(page, "Vakantie", "Delen"); await dlg.getByText("Met een link").click(); await dlg.locator("[name=password]").fill("browser-test-password"); await dlg.getByText("Aanzetten").click();
-  await dlg.locator("[name=wachtwoord]").fill("zomer2026"); await dlg.getByText("Link maken").click();
+  await dlg.locator("[name=voor]").fill("de buren"); await dlg.locator("[name=wachtwoord]").fill("zomer2026"); await dlg.getByText("Link maken").click();
   const url = await dlg.locator("input[readonly]").inputValue(); expect(url).toMatch(/\/d\/[\w-]{43}$/);
 
   await dlg.locator("[data-close]").first().click(); await page.getByLabel("Meer voor Vakantie").click();
   const [eigen] = await Promise.all([page.waitForEvent("download"), dlg.getByText("Alles downloaden").click()]); expect(eigen.suggestedFilename()).toBe("Vakantie.zip"); expect(await eigen.failure()).toBeNull();
   const guest = await (await browser.newContext()).newPage(); await guest.goto(url);
   await guest.locator("input[type=password]").fill("zomer2026"); await guest.getByRole("button", { name: "Openen" }).click();
-  await expect(guest.locator("h1")).toHaveText("Vakantie"); 
+  await expect(guest.locator("h1")).toHaveText("Vakantie"); await expect(guest.locator("body")).toContainText("ziet dat en wanneer je het opent"); await expect(guest.locator("body")).not.toContainText("de buren");
   const [zip] = await Promise.all([guest.waitForEvent("download"), guest.getByText("Alles downloaden").click()]); expect(zip.suggestedFilename()).toBe("Vakantie.zip"); expect(await zip.failure()).toBeNull();
   await guest.getByText("route.txt").click(); await expect(guest.locator("body")).toContainText("naar het zuiden");
 
@@ -108,7 +108,10 @@ test("delen: een map met iemand in je cloud en een link met wachtwoord voor iema
   await other.goto("/#bestanden"); await other.reload();
   await other.locator("[data-shared]").click(); await other.getByText("Aannemen").click(); await row(other, "Vakantie").click();
   await expect(other.locator("#filesNote")).toContainText("alleen kijken"); await expect(other.locator("#filesUpload")).toBeHidden();
-  await row(other, "route.txt").click(); await expect(other.locator("#fileViewer pre")).toHaveText("naar het zuiden");
+  await expect(other.locator("#filesNote")).toContainText("ziet wanneer je iets opent"); await row(other, "route.txt").click(); await expect(other.locator("#fileViewer pre")).toHaveText("naar het zuiden");
+  // De eigenaar ziet wie er iets mee deed, en met welke link.
+  await more(page, "Vakantie", "Delen"); await dlg.getByText("Wie heeft dit geopend?").click(); await expect(dlg.locator(".deel-rij", { hasText: "Sanne" })).toContainText("route.txt"); await expect(dlg.locator(".deel-rij", { hasText: "Link voor de buren" }).first()).toBeVisible();
+  await expect(dlg).toContainText("1 keer gedownload"); if (process.env.SCHERM) { await page.setViewportSize({ width: 390, height: 780 }); await page.waitForTimeout(300); await page.screenshot({ path: `${process.env.SCHERM}/gezien.png` }); }
 });
 
 test("op je computer: een apart wachtwoord en uitleg voor de netwerkmap", async ({ page, request }) => {
