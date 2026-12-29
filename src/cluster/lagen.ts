@@ -78,12 +78,12 @@ export function rijp(t: Tempo, grootte: number, g: Gebruik | undefined, anders: 
 interface Klasse { naam: string; /** Euro per GB per maand, of null als we hem niet zeker weten. */ prijs: number | null; regios?: string[] }
 /**
  * De klassen per aanbieder. Wie hier niet staat heeft er één (Hetzner, UpCloud) of geeft de andere nog niet vrij (Exoscale, 24-12-2026).
- * Scaleway nagekeken op 24-12-2026: https://www.scaleway.com/en/pricing/storage/ (excl. btw; uit het archief halen € 0,009 per GB) en
+ * Scaleway nagekeken op 29-12-2026: https://www.scaleway.com/en/pricing/storage/ (excl. btw; uit het archief halen € 0,009 per GB) en
  * https://www.scaleway.com/en/docs/object-storage/concepts/ (Glacier alleen in Parijs en Amsterdam). OVHcloud en AWS rekenen ook voor
  * lezen uit de zuinige klasse.
  */
 const KLASSEN: Record<string, Partial<Record<Exclude<Laag, "gewoon">, Klasse>>> = {
-  scaleway: { zuinig: { naam: "ONEZONE_IA", prijs: 0.00752 }, archief: { naam: "GLACIER", prijs: 0.00254, regios: ["nl-ams", "fr-par"] } },
+  scaleway: { zuinig: { naam: "ONEZONE_IA", prijs: 0.012045 }, archief: { naam: "GLACIER", prijs: 0.00254, regios: ["nl-ams", "fr-par"] } },
   ovh: { zuinig: { naam: "STANDARD_IA", prijs: null } },
   aws: { zuinig: { naam: "STANDARD_IA", prijs: null }, archief: { naam: "GLACIER", prijs: null } },
 };
