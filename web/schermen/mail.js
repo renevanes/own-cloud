@@ -194,7 +194,7 @@ export async function openMessage(id, opmaak = false) {
       ? `${VAN_BUITEN.test(m.body_html) ? `<p class="muted" id="imgNote"><small>Externe afbeeldingen zijn geblokkeerd. <a href="#" id="loadImgs">Toch laden</a></small></p>` : ""}<iframe sandbox="allow-popups allow-popups-to-escape-sandbox" referrerpolicy="no-referrer"></iframe>`
       : `<pre>${esc(m.body_text)}</pre>`}`;
 
-  void features.postteam.vul(m); void features.mailideeen.vul(m);
+  features.opbouw.bericht(m); void features.postteam.vul(m); void features.mailideeen.vul(m);
   $("#metOpmaak")?.addEventListener("click", (e) => { e.preventDefault(); openMessage(m.id, true); });
   if (m.body_html && !features.mailgedrag.alsTekst(m)) {
     const frame = $("iframe", r);

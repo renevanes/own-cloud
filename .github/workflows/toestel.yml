@@ -87,7 +87,10 @@ jobs:
           kill -0 "$EMU" || { echo "::error::De emulator stopte meteen"; tail -40 toestel-uitvoer/emulator.log; exit 1; }
       - name: App bouwen
         working-directory: android
-        run: gradle --no-daemon -q :app:assembleDebug
+        # Met een nummer dat hoger is dan elke uitgave. Komt er tijdens de proef een versie uit, dan vindt de app die anders en staat de vraag "Nieuwe versie" voor het scherm dat hier getest wordt.
+        run: |
+          sed -i 's/^VERSION_CODE=.*/VERSION_CODE=2099999999/' ../VERSION
+          gradle --no-daemon -q :app:assembleDebug
       # ntfy is de app die directe meldingen aflevert; F-Droid geeft de versie die zij zelf bouwen. Lukt dat niet, dan zonder.
       - name: ntfy ophalen
         if: matrix.deel == 3
