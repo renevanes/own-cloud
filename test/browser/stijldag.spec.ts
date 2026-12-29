@@ -35,7 +35,7 @@ test.describe("Focus", () => {
     await veld.fill("morgen 15 uur kapper"); await expect(eerste).toContainText(/Afspraak: kapper/i); await expect(eerste).toHaveClass(/nu/); await veld.press("Enter"); await expect(dlg).toBeHidden(); await vensterDicht(page);
     await expect.poll(async () => (await (await page.request.get(`/api/events?from=${om(1, 0)}&to=${om(2, 0)}`, { headers: dag.kop })).json()).map((e: { title: string }) => e.title.toLowerCase())).toContain("kapper");
     // Zonder tijd zoekt hij eerst: Enter opent wat er gevonden is en voegt niets toe.
-    await page.locator("#doeBalk").click(); await veld.fill("fase 2"); await expect(eerste).toContainText("Offerte fase 2"); await veld.press("Enter"); await expect(page.locator(".bericht-onder")).toBeVisible(); await expect(dlg).toBeHidden();
+    await page.locator("#doeBalk").click(); await veld.fill("fase 2"); await expect(eerste).toContainText("Offerte fase 2"); await veld.press("Enter"); await expect(page.locator(".bericht-onder")).toBeVisible(); await expect(dlg).toBeHidden(); await vensterDicht(page);
     expect((await (await page.request.get("/api/taken", { headers: dag.kop })).json()).taken?.some((t: { titel: string }) => /fase 2/.test(t.titel)) ?? false).toBe(false);
     // Terug sluit eerst het venster.
     await naar(page, "#vandaag"); await page.locator("#doeBalk").click(); await expect(veld).toBeFocused(); await page.goBack(); await expect(dlg).toBeHidden(); await expect(page).toHaveURL(/#vandaag$/);
@@ -87,7 +87,7 @@ test.describe("op een breed scherm", () => {
     await openOp(page, "vandaag"); const balk = (await page.locator("#app > .topbar").boundingBox())!, blad = (await page.locator("#tab-vandaag").boundingBox())!; expect(balk.width).toBeGreaterThan(1500); expect(balk.height).toBeLessThan(90); expect(blad.y).toBeGreaterThanOrEqual(balk.y + balk.height - 1); expect(blad.width).toBeGreaterThan(1500);
     await expect(page.locator(".op-kolom")).toHaveCount(3); await naar(page, "#mail"); await expect(page.locator("#mailBoven .ee-vraag")).toBeVisible(); await expect(page.locator("#mailNaast [data-stuk=programma]")).toBeVisible();
     await dag.zet("thema", { skin: "focus" }); await page.reload(); await expect(page.locator("#doeBalk")).toBeVisible(); await page.keyboard.press("Control+k"); const dlg = page.locator("#doeDlg"); await expect(dlg.locator("input")).toBeFocused();
-    const n = await dlg.locator("[data-i]").count(); await page.keyboard.press("ArrowUp"); await expect(dlg.locator(`[data-i='${n - 1}']`)).toHaveClass(/nu/); await page.keyboard.press("Escape"); await expect(dlg).toBeHidden();
+    const n = await dlg.locator("[data-i]").count(); await page.keyboard.press("ArrowUp"); await expect(dlg.locator(`[data-i='${n - 1}']`)).toHaveClass(/nu/); await page.keyboard.press("Escape"); await expect(dlg).toBeHidden(); await vensterDicht(page);
     // Een stijl zonder die balk: dan opent dezelfde toets gewoon Zoeken.
     await dag.zet("thema", { skin: "lucht" }); await page.reload(); await expect(page.locator("#mailNaast [data-stuk=programma]")).toBeVisible(); await expect(page.locator("#doeBalk")).toHaveCount(0); await page.keyboard.press("Control+k"); await expect(page.locator("#zoekQ")).toBeFocused();
   });

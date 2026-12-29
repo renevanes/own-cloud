@@ -7,7 +7,7 @@ import sharp from "sharp";
 
 /** De tekst binnen `binnen` die te slecht te lezen is, met de verhouding erbij: minder dan 4,5 of bij grote letters minder dan 3. */
 export async function slechtOpDePunten(page: Page, binnen: string): Promise<string[]> {
-  const letters = await page.evaluate((binnen) => {
+  const vind = () => page.evaluate((binnen) => {
     const vlak = document.createElement("canvas").getContext("2d", { willReadFrequently: true })!, uit: { wat: string; x: number; y: number; x2: number; y2: number; groot: boolean; inkt: number[]; dicht: number }[] = [];
     const lees = (kleur: string) => { vlak.clearRect(0, 0, 1, 1); vlak.fillStyle = kleur; vlak.fillRect(0, 0, 1, 1); return [...vlak.getImageData(0, 0, 1, 1).data]; };
     for (const wortel of document.querySelectorAll(binnen)) {
@@ -28,8 +28,12 @@ export async function slechtOpDePunten(page: Page, binnen: string): Promise<stri
     return uit;
   }, binnen);
   // Dezelfde pagina zonder letters, tekens en lijntekeningen (een boog of een paar sterren maakt een letter niet onleesbaar): wat er dan staat is de ondergrond.
-  const kaal = await page.addStyleTag({ content: "*, *::before, *::after { color: transparent !important; text-shadow: none !important; animation: none !important; transition: none !important; } svg { opacity: 0 !important; }" });
-  const { data, info } = await sharp(await page.screenshot({ scale: "css" })).removeAlpha().raw().toBuffer({ resolveWithObject: true }); await kaal.evaluate((s) => (s as HTMLElement).remove());
+  const foto = async () => { const kaal = await page.addStyleTag({ content: "*, *::before, *::after { color: transparent !important; text-shadow: none !important; animation: none !important; transition: none !important; } svg { opacity: 0 !important; }" });
+    const beeld = await page.screenshot({ scale: "css" }); await kaal.evaluate((s) => (s as HTMLElement).remove()); return beeld; };
+  // Komt er tussen het lezen en de foto nog een lijst binnen, dan horen die twee niet bij elkaar. Dus pas tellen als alles daarna nog op zijn plek staat.
+  let letters = await vind(), beeld = await foto();
+  for (let keer = 1; ; keer++) { const nu = await vind(); if (JSON.stringify(nu) === JSON.stringify(letters)) break; if (keer === 20) throw new Error("Het scherm komt niet tot rust, dus er is niets te meten."); letters = nu; beeld = await foto(); }
+  const { data, info } = await sharp(beeld).removeAlpha().raw().toBuffer({ resolveWithObject: true });
   const licht = (k: number[]) => { const [r, g, b] = k.map((n) => { const s = n / 255; return s <= 0.04045 ? s / 12.92 : ((s + 0.055) / 1.055) ** 2.4; }); return 0.2126 * r + 0.7152 * g + 0.0722 * b; };
   return letters.flatMap((l) => {
     let min = 21;
