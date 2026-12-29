@@ -1,6 +1,6 @@
 /** Het herstelblad: de code lezen van een foto, en een nieuw blad maken in plaats van het oude. */
 import { drukAf } from "./afdrukken.js";
-import { $, api, busy, DEVICE, formMsg, root } from "./basis.js";
+import { $, api, busy, DEVICE, formMsg, NATIVE, root } from "./basis.js";
 import { enrollAfterCreate } from "./kluis.js";
 import { state, zetConfig } from "./stand.js";
 import { keyCheck, sleutelVakken } from "./stappen.js";
@@ -65,4 +65,41 @@ async function klaar() {
     <ul><li>Je oude blad opent de kluis op ${DEVICE} niet meer.</li><li>De back-ups van je cloud gaan er nog wel mee open. Verscheur het oude blad dus.</li></ul>
     <div class="next"><button class="btn primary" id="ok">Klaar</button></div>`);
   $("#ok").onclick = () => goHash("");
+}
+
+// ───────── Klopt je blad? ─────────
+
+/** De uitslag in gewone woorden: kop, uitleg, en of er een nieuw blad nodig is (proefBlad in src/console/herstelsleutel.ts). */
+const PROEF = {
+  ok: () => ["Je blad klopt", "Met alleen dit blad haalden we net je instellingen uit je opslag. Op een nieuwe telefoon is alles dus zo terug.", false],
+  deels: ({ open, plekken }) => ["Je blad werkt, maar niet overal", `Het opent ${open} van de ${plekken} opslagplaatsen. Met een nieuw afgedrukt blad werken ze allemaal.`, true],
+  opslag: () => ["De sleutel klopt, de opslag niet", "We kwamen met dit blad niet bij je back-ups. Heb je verbinding? Druk het blad dan opnieuw af, want de toegang tot je opslag is veranderd.", true],
+  ander: () => ["Dit is een ander blad", "Dit is het blad van een andere cloud, of een oud blad. Pak je nieuwste, of maak hier een nieuw blad.", false],
+};
+/** Doet wat een nieuwe telefoon zou doen, zonder iets te veranderen. Vanuit de zelfcontrole in je cloud, of vanaf je herstelsleutel. */
+export function renderBladProef() {
+  pagina(`<h1>Klopt je herstelblad?</h1>
+    <p class="lead">Pak het blad erbij. We halen er je instellingen mee op, zoals een nieuwe telefoon dat zou doen. Er verandert niets.</p>
+    <form class="fields" id="f">
+      <input type="file" id="foto" accept="image/*" capture="environment" hidden>
+      <div class="actions" style="margin:0"><button type="button" class="btn primary" id="maak">${NATIVE ? "Maak een foto van de code" : "Kies een foto van de code"}</button><button type="button" class="btn quiet" id="typ">Liever overtypen</button></div>
+      <p class="muted" style="margin:0"><small>De foto blijft op ${DEVICE}, en gaat daarna weg.</small></p>
+      <div class="fields" id="zelf" hidden><label>Herstelsleutel<input name="key" placeholder="8 groepen van 8 tekens" autocomplete="off" autocapitalize="off" spellcheck="false"><small>Spaties maken niet uit.</small></label>
+        <div><button class="btn">Controleren</button></div></div>
+      <p class="msg" role="status"></p>
+    </form>`);
+  const f = $("#f"), foto = $("#foto"), knop = $("#maak");
+  const proef = async (bij, wat) => { try { toonProef(await busy(bij, async () => api("/api/blad/proef", { method: "POST", body: await wat() }))); } catch (err) { formMsg(f, err.message); } };
+  knop.onclick = () => foto.click();
+  foto.onchange = () => { const b = foto.files[0]; foto.value = ""; if (b) { formMsg(f, "", true); void proef(knop, async () => ({ blad: await leesBlad(b) })); } };
+  $("#typ").onclick = () => { $("#zelf").hidden = false; f.key.focus(); };
+  f.onsubmit = (e) => { e.preventDefault(); void proef($("button.btn:not([type])", f), async () => ({ sleutel: f.key.value })); };
+}
+async function toonProef(r) {
+  const [kop, zin, nieuw] = PROEF[r.code](r.n), sluit = typeof window.EigenNative?.sluit === "function";
+  zetConfig(await api("/api/config"));
+  pagina(`<h1>${kop}</h1><p class="lead">${zin}</p>
+    <div class="next">${nieuw ? `<a class="btn primary" href="/api/recovery-sheet" target="_blank" rel="noopener">Blad opnieuw afdrukken</a>` : ""}<button class="btn ${nieuw ? "" : "primary"}" id="ok">${sluit ? "Terug naar je cloud" : "Klaar"}</button>${r.stand === "goed" ? "" : `<button class="btn quiet" id="weer">Nog een keer</button>`}</div>`);
+  $("#ok").onclick = () => (sluit ? window.EigenNative.sluit() : goHash(""));
+  if ($("#weer")) $("#weer").onclick = () => renderBladProef();
 }

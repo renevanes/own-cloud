@@ -75,3 +75,24 @@ test("op een nieuwe telefoon: de foto is genoeg, en met een nieuw blad gaat ook 
   expect((await kluis(nieuw)).masterKey).toBe(c.masterKey); await expect(kluis(c.console.herstel!.sleutel)).rejects.toThrow(/niet je herstelsleutel/);
   expect(await page.evaluate(() => sessionStorage.getItem("keren"))).toBe("2");
 });
+
+test("klopt het blad: met een foto nakijken, en daarna terug naar je cloud", async ({ page }) => {
+  const { c, foto } = await blad(page, "proef"); await page.addInitScript(volgLaden);
+  await page.addInitScript(() => { const w = window as any; w.gesloten = 0; w.EigenNative = new Proxy({
+    call: async (id: number, method: string, pad: string, body: string) => {
+      if (pad === "/api/biometric/enroll") { sessionStorage.setItem("vinger", "ja"); return w.__eigenReply(id, 200, "{}"); }
+      const r = await fetch(pad, { method, headers: body ? { "content-type": "application/json" } : {}, body: body || undefined }), t = await r.text();
+      w.__eigenReply(id, r.status, pad === "/api/state" ? JSON.stringify({ ...JSON.parse(t), phone: true, biometric: { available: true, enrolled: sessionStorage.getItem("vinger") === "ja", auto: false } }) : t); },
+    sluit: () => { w.gesloten++; } }, { get: (o: any, k) => o[k] ?? (() => "") }); });
+  await page.goto(`${adres}/#herstellen`); await page.locator("#foto").setInputFiles(foto); await expect(page.locator(".keyremind")).toBeVisible();
+  await page.goto(`${adres}/#bladproef`); await expect(page.locator("h1")).toHaveText("Klopt je herstelblad?"); await past(page, "proef-begin");
+  await page.getByRole("button", { name: "Liever overtypen" }).click(); await page.locator("[name=key]").fill("c".repeat(64)); await past(page, "proef-typen");
+  await page.getByRole("button", { name: "Controleren" }).click(); await expect(page.locator("h1")).toHaveText("Dit is een ander blad"); await past(page, "proef-ander");
+  await page.getByRole("button", { name: "Nog een keer" }).click(); await page.locator("#foto").setInputFiles(foto);
+  // Op het blad staan twee opslagplaatsen, en één daarvan is er niet meer: dat zegt de proef erbij.
+  await expect(page.locator("h1")).toHaveText("Je blad werkt, maar niet overal"); await past(page, "proef-deels");
+  await page.getByRole("button", { name: "Nog een keer" }).click(); await page.getByRole("button", { name: "Liever overtypen" }).click();
+  await page.locator("[name=key]").fill(c.console.herstel!.sleutel.match(/.{8}/g)!.join(" ")); await page.getByRole("button", { name: "Controleren" }).click();
+  await expect(page.locator("h1")).toHaveText("Je blad klopt"); await past(page, "proef-goed");
+  await page.getByRole("button", { name: "Terug naar je cloud" }).click(); expect(await page.evaluate(() => (window as any).gesloten)).toBe(1);
+});

@@ -38,11 +38,11 @@ public final class ConsoleActivity extends Scherm {
 
     /** Route van de console om mee te openen, bijv. "#aanbieder" (Je dienst / aanbieder worden). */
     static final String EXTRA_HASH = "consoleHash";
-    private static final String ROUTES = "^#(aanbieder(/[a-z]{1,20})?|jij|abonnement|hulpvraag|ophalen/[a-z0-9.:-]{3,120}/[A-Z0-9]{10})$";
+    private static final String ROUTES = "^#(aanbieder(/[a-z]{1,20})?|jij|abonnement|hulpvraag|bladproef|ophalen/[a-z0-9.:-]{3,120}/[A-Z0-9]{10})$";
 
     static void open(Context c) { c.startActivity(new Intent(c, ConsoleActivity.class)); }
 
-    /** De console op een route openen; alleen "#aanbieder", "#aanbieder/<onderdeel>", "#jij" (toch een eigen cloud), "#abonnement", "#hulpvraag" en "#ophalen/<adres>/<code>" (je draaiende cloud in Beheer). */
+    /** De console op een route openen; alleen "#aanbieder", "#aanbieder/<onderdeel>", "#jij" (toch een eigen cloud), "#abonnement", "#hulpvraag", "#bladproef" (klopt je herstelblad?) en "#ophalen/<adres>/<code>" (je draaiende cloud in Beheer). */
     static void open(Context c, String hash) {
         Intent i = new Intent(c, ConsoleActivity.class);
         if (hash != null && hash.matches(ROUTES)) i.putExtra(EXTRA_HASH, hash);
@@ -184,6 +184,7 @@ public final class ConsoleActivity extends Scherm {
                 if ("GET".equals(method) && "/api/state".equals(path)) { updateBiometricState(autoBio); autoBio = false; }
                 ConsoleApi.Reply r = backend.handle(method, path, body);
                 reply(id, r.status, r.body);
+                if (r.status == 200 && "/api/blad/proef".equals(path)) Prefs.setStr(ConsoleActivity.this, Zelfcontrole.BLAD, r.body); // voor de zelfcontrole in je cloud
                 CloudLogin.applyPending(ConsoleActivity.this, backend); // een in de app gewijzigd wachtwoord ook in Wachtwoorden
             });
         }
@@ -250,6 +251,10 @@ public final class ConsoleActivity extends Scherm {
                 return ""; // geen focus of geen toestemming (Android 10+): niets
             }
         }
+
+        /** Klaar met wat je vanuit je cloud kwam doen, zoals je herstelblad nakijken: terug daarheen. */
+        @JavascriptInterface
+        public void sluit() { if (onOurPage()) main.post(ConsoleActivity.this::finish); }
 
         /** Een rapport over een probleem op het klembord (web-console/probleem.js); er staan geen sleutels in. */
         @JavascriptInterface

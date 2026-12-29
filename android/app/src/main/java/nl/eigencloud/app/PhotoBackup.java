@@ -26,6 +26,9 @@ import nl.eigencloud.core.Json;
 final class PhotoBackup {
     private PhotoBackup() {}
 
+    /** Sinds wanneer foto's meegaan, in seconden: 1 = alles, 0 = dat koos je voordat de app dit onthield. */
+    static final String VANAF = "backup.vanaf";
+
     interface Cancel { boolean cancelled(); }
 
     static final class Result {
@@ -65,12 +68,14 @@ final class PhotoBackup {
             Prefs.setNum(c, "mark." + kind + ".added", now);
             Prefs.setNum(c, "mark." + kind + ".id", Long.MAX_VALUE);
         }
+        Prefs.setNum(c, VANAF, now);
         FotoMappen.opnieuw(c, now, Long.MAX_VALUE);
     }
 
     /** "Alles": ook wat al op de telefoon staat. */
     static void startFromAll(Context c) {
         for (String k : new String[]{"mark.images.added", "mark.images.id", "mark.video.added", "mark.video.id"}) Prefs.setNum(c, k, 0);
+        Prefs.setNum(c, VANAF, 1);
         FotoMappen.opnieuw(c, 0, 0);
     }
 
@@ -98,6 +103,15 @@ final class PhotoBackup {
         for (String map : inhalen) for (String kind : kinds(c)) if (canReadKind(c, kind)) l.add(new Ronde(kind, FotoMappen.merk(map, kind), map));
         for (String kind : kinds(c)) if (canReadKind(c, kind)) l.add(new Ronde(kind, "mark." + kind, null));
         return l;
+    }
+
+    /** De foto's die al in je cloud horen te staan, de nieuwste eerst: nummer, toegevoegd, grootte, gewijzigd ({@link Zelfcontrole}). */
+    static Cursor gedaan(Context c) {
+        java.util.Set<String> niet = new java.util.LinkedHashSet<>(FotoMappen.uit(c));
+        niet.addAll(FotoMappen.inhalen(c));
+        FotoKeuze k = FotoKeuze.gedaan(Prefs.num(c, "mark.images.added"), Prefs.num(c, "mark.images.id"), niet);
+        return c.getContentResolver().query(collection("images"), new String[]{MediaStore.MediaColumns._ID, MediaStore.MediaColumns.DATE_ADDED, MediaStore.MediaColumns.SIZE, MediaStore.MediaColumns.DATE_MODIFIED},
+                k.where, k.args, MediaStore.MediaColumns.DATE_ADDED + " DESC, " + MediaStore.MediaColumns._ID + " DESC");
     }
 
     /** Aantal nog niet geback-upte foto's en video's. */

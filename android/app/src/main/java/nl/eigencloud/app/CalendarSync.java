@@ -183,10 +183,8 @@ final class CalendarSync {
         return handled;
     }
 
-    /** Haalt de afspraken op en past alleen de verschillen toe. Geeft het aantal afspraken terug. */
-    static int run(Context c, CloudApi api) throws IOException {
-        if (!Prefs.flag(c, Prefs.CALENDAR) || !permitted(c)) return -1;
-        long now = System.currentTimeMillis();
+    /** Wat er volgens je cloud in de agenda Eigen Cloud op deze telefoon hoort te staan. */
+    private static List<Object> afspraken(Context c, CloudApi api, long now) throws IOException {
         // Wat van deze telefoon zelf komt (TelefoonAgenda) staat al in de agenda-app en hoeft er niet nog eens bij.
         String pad = "/api/events?from=" + (now - PAST) + "&to=" + (now + FUTURE) + (Prefs.num(c, "calendarIn.last") > 0 ? "&toestel=" + TelefoonContacten.toestel(c) : "");
         List<Object> events = Json.asList(api.getJson(pad));
@@ -206,6 +204,52 @@ final class CalendarSync {
             for (Object o : events) if (!skip.contains(Json.jsString(Json.path(o, "calendar_id")))) kept.add(o);
             events = kept;
         }
+        return events;
+    }
+
+    // ───────── Zelfcontrole: staat aan twee kanten hetzelfde? ─────────
+
+    /** Een dag speling aan de randen: wat daar net in of uit schuift, zegt niets. */
+    private static boolean binnen(long start, long now) { return start > now - PAST + 86_400_000L && start < now + FUTURE - 86_400_000L; }
+
+    /** Bij een hele dag alleen het begin: het eind zet elke telefoon net anders neer. */
+    private static String inhoud(String titel, long start, long eind, boolean heleDag) { return titel + "\n" + start + (heleDag ? "" : "\n" + eind); }
+
+    static Map<String, String> inCloud(Context c, CloudApi api, long now) throws IOException {
+        Map<String, String> uit = new HashMap<>();
+        for (Object o : afspraken(c, api, now)) {
+            Number start = Json.num(o, "occurrence_start"), eind = Json.num(o, "occurrence_end");
+            if (start == null || eind == null || !binnen(start.longValue(), now)) continue;
+            uit.put(Json.jsString(Json.path(o, "id")) + ":" + Json.jsString(Json.path(o, "occurrence_start")),
+                    inhoud(Json.jsString(Json.path(o, "title")), start.longValue(), eind.longValue(), Json.truthy(Json.path(o, "all_day"))));
+        }
+        return uit;
+    }
+
+    /** Wat er echt in de agenda-app staat, niet wat we denken dat we erin zetten. */
+    static Map<String, String> hier(Context c, long now) {
+        Map<String, String> uit = new HashMap<>();
+        ContentResolver cr = c.getContentResolver();
+        long cal = calendarId(cr, Clouds.rekening(c), false);
+        try (Cursor cur = cr.query(CalendarContract.Events.CONTENT_URI, new String[]{CalendarContract.Events._SYNC_ID, CalendarContract.Events.TITLE, CalendarContract.Events.DTSTART, CalendarContract.Events.DTEND,
+                CalendarContract.Events.ALL_DAY}, CalendarContract.Events.CALENDAR_ID + " = ? AND " + CalendarContract.Events.DELETED + " = 0 AND " + CalendarContract.Events.DIRTY + " = 0", new String[]{String.valueOf(cal)}, null)) {
+            while (cur != null && cur.moveToNext()) if (!cur.isNull(0) && binnen(cur.getLong(2), now)) uit.put(cur.getString(0), inhoud(cur.getString(1), cur.getLong(2), cur.getLong(3), cur.getInt(4) == 1));
+        }
+        return uit;
+    }
+
+    /** Hoeveel je in de agenda-app wijzigde dat nog niet naar je cloud is. */
+    static int wacht(Context c) {
+        ContentResolver cr = c.getContentResolver();
+        long cal = calendarId(cr, Clouds.rekening(c), false);
+        return cal < 0 ? 0 : dirty(cr, Clouds.rekening(c), cal).size();
+    }
+
+    /** Haalt de afspraken op en past alleen de verschillen toe. Geeft het aantal afspraken terug. */
+    static int run(Context c, CloudApi api) throws IOException {
+        if (!Prefs.flag(c, Prefs.CALENDAR) || !permitted(c)) return -1;
+        long now = System.currentTimeMillis();
+        List<Object> events = afspraken(c, api, now);
         ContentResolver cr = c.getContentResolver();
         if (Clouds.weg(c)) return -1; // intussen losgekoppeld: de agenda niet opnieuw maken
         String rekening = Clouds.rekening(c);
@@ -215,15 +259,7 @@ final class CalendarSync {
         ContentValues access = new ContentValues();
         access.put(CalendarContract.Calendars.CALENDAR_ACCESS_LEVEL, CalendarContract.Calendars.CAL_ACCESS_OWNER);
         cr.update(asSync(ContentUris.withAppendedId(CalendarContract.Calendars.CONTENT_URI, cal), rekening), access, null, null);
-        if (pushLocal(c, api, cr, rekening, cal) > 0) {
-            events = Json.asList(api.getJson(pad));
-            if (events == null) throw new IOException("Onverwacht antwoord van /api/events");
-            if (!skip.isEmpty()) {
-                List<Object> kept = new ArrayList<>();
-                for (Object o : events) if (!skip.contains(Json.jsString(Json.path(o, "calendar_id")))) kept.add(o);
-                events = kept;
-            }
-        }
+        if (pushLocal(c, api, cr, rekening, cal) > 0) events = afspraken(c, api, now);
 
         // Wat staat er al? sleutel (SYNC_DATA1) → [rij-id, inhoud-hash (SYNC_DATA2)]
         Map<String, long[]> have = new HashMap<>();

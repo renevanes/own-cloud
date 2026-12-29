@@ -24,14 +24,19 @@ final class FotoKeuze {
     }
 
     /** Alles na het merk, behalve uit de mappen die uit staan. */
-    static FotoKeuze gewoon(long added, long id, Collection<String> uit) {
+    static FotoKeuze gewoon(long added, long id, Collection<String> uit) { return zonder(NA, added, id, uit); }
+
+    /** Alles tot en met het merk: wat er al hoort te staan. */
+    static FotoKeuze gedaan(long added, long id, Collection<String> uit) { return zonder(TOT, added, id, uit); }
+
+    private static FotoKeuze zonder(String waar, long added, long id, Collection<String> uit) {
         List<String> args = new ArrayList<>();
         merk(args, added, id);
-        if (uit.isEmpty()) return new FotoKeuze(NA, args);
+        if (uit.isEmpty()) return new FotoKeuze(waar, args);
         StringBuilder in = new StringBuilder();
         for (String map : uit) { in.append(in.length() == 0 ? "?" : ",?"); args.add(map); }
         // Een bestand buiten elke map heeft geen bucket_id; dat hoort er gewoon bij.
-        return new FotoKeuze(NA + " AND (bucket_id IS NULL OR bucket_id NOT IN (" + in + "))", args);
+        return new FotoKeuze(waar + " AND (bucket_id IS NULL OR bucket_id NOT IN (" + in + "))", args);
     }
 
     /** Een map die weer aan staat: alleen wat erbij kwam terwijl hij uit stond. Vanaf het gewone merk neemt {@link #gewoon} het over. */

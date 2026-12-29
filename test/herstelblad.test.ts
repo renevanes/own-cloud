@@ -12,7 +12,7 @@ import { keysFor } from "../src/cluster/config.js";
 import { openJson } from "../src/cluster/crypto.js";
 import type { StoreConfig } from "../src/cluster/stores.js";
 import { codeBeeld, herstelblad } from "../src/console/herstelblad.js";
-import { bewaarKluis, bladCode, bladOud, hoofdUit, KLUIS, leesBladCode, noteerBlad, opBlad, openKluis, zoekMetBlad } from "../src/console/herstelsleutel.js";
+import { bewaarKluis, bladCode, bladOud, hoofdUit, KLUIS, leesBladCode, noteerBlad, opBlad, openKluis, proefBlad, zoekMetBlad } from "../src/console/herstelsleutel.js";
 import { cloudConfig } from "../src/console/nieuwekluis.js";
 import { Vault, type AdminConfig } from "../src/console/vault.js";
 
@@ -107,6 +107,31 @@ test("we weten of het blad dat je hebt nog klopt", () => {
   c.stores[0]!.secretKey = "vervangen"; assert.equal(bladOud(c), "opslag", "een nieuwe sleutel");
   assert.equal(bladOud(vroeger()), "vroeger");
   const klant = nieuweKluis(); klant.console.dienst = { orderId: "o1" } as never; assert.equal(bladOud(klant), null, "met een pakket is de sleutel genoeg");
+});
+
+test("klopt je blad echt: met alleen wat erop staat je instellingen ophalen, zonder iets te veranderen", async () => {
+  const c = nieuweKluis(), a = map("proef-a"), b = map("proef-b"); c.stores = [a]; c.console.done = true;
+  await bewaarKluis(c);
+  const { app, doe } = await beheer(), zin = "vier losse woorden hier", proef = async (body: object) => (await doe("POST", "/api/blad/proef", body)).json;
+  assert.equal((await doe("POST", "/api/blad/proef", { blad: bladCode(c) })).status, 401, "alleen met een open kluis");
+  assert.equal((await doe("POST", "/api/setup/recover", { blad: bladCode(c), passphrase: zin })).status, 200);
+  await proef({ blad: bladCode(c) }); await new Promise((r) => setTimeout(r, 300)); // de eerste keer onthoudt je kluis dat je het blad hebt
+  const voor = lees(a, KLUIS), goed = await proef({ blad: bladCode(c) });
+  assert.deepEqual([goed.stand, goed.code, goed.n, goed.cloud], ["goed", "ok", { open: 1, plekken: 1 }, "blad.test"]);
+  assert.ok(!JSON.stringify(goed).includes(c.console.herstel!.sleutel), "de sleutel komt niet terug");
+  const typ = c.console.herstel!.sleutel.match(/.{8}/g)!.join(" ").toUpperCase();
+  assert.equal((await proef({ sleutel: typ })).code, "ok");
+  assert.match((await doe("POST", "/api/blad/proef", { sleutel: "1234" })).json.error, /geen herstelsleutel/);
+  assert.match((await doe("POST", "/api/blad/proef", { blad: "https://voorbeeld.nl" })).json.error, /geen code van een herstelblad/);
+  assert.equal((await proef({ sleutel: "c".repeat(64) })).code, "ander");
+  assert.equal((await proef({ blad: bladCode(nieuweKluis()) })).stand, "mis", "het blad van een andere cloud");
+  assert.ok(lees(a, KLUIS).equals(voor), "de kopie in de opslag is nog dezelfde");
+  // Er kwam een tweede opslag bij: het oude blad opent er maar één. En is de opslag weg, dan zegt de proef dat.
+  const met = { ...c, stores: [a, s3("weg", "bestaatniet.invalid")] };
+  assert.deepEqual(await proefBlad(met, c.console.herstel!.sleutel, [a]).then((r) => [r.stand, r.code, r.n]), ["let", "deels", { open: 1, plekken: 2 }]);
+  assert.equal((await proefBlad({ ...c, stores: [b] }, c.console.herstel!.sleutel, [b])).code, "opslag");
+  assert.equal((await doe("POST", "/api/vault/forget", { confirm: true })).status, 200);
+  await app.close();
 });
 
 test("een nieuw blad bij een kluis van vroeger: pas na de controle geldt het, en dan opent het oude de kluis niet meer", async () => {

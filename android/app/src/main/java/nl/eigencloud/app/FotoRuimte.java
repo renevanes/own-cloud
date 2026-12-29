@@ -178,16 +178,17 @@ final class FotoRuimte {
         }
     }
 
-    private static String som(ContentResolver cr, Uri uri) {
-        try (InputStream in = cr.openInputStream(uri)) {
-            if (in == null) return null;
-            MessageDigest d = MessageDigest.getInstance("SHA-256");
-            byte[] buf = new byte[256 * 1024];
-            for (int n; (n = in.read(buf)) > 0; ) d.update(buf, 0, n);
-            return Bytes.hex(d.digest());
-        } catch (IOException | RuntimeException | java.security.NoSuchAlgorithmException e) {
-            return null; // niet te lezen: dan blijft hij gewoon staan
-        }
+    /** De SHA-256 van een foto, of null als hij niet te lezen is: dan blijft hij gewoon staan. */
+    static String som(ContentResolver cr, Uri uri) {
+        try (InputStream in = cr.openInputStream(uri)) { return in == null ? null : som(in); } catch (IOException | RuntimeException e) { return null; }
+    }
+
+    static String som(InputStream in) throws IOException {
+        MessageDigest d;
+        try { d = MessageDigest.getInstance("SHA-256"); } catch (java.security.NoSuchAlgorithmException e) { throw new IllegalStateException(e); }
+        byte[] buf = new byte[256 * 1024];
+        for (int n; (n = in.read(buf)) > 0; ) d.update(buf, 0, n);
+        return Bytes.hex(d.digest());
     }
 
     // De uitkomst per bestand bewaren: een volgende keer is het dan zo klaar.

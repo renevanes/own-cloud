@@ -1,6 +1,6 @@
 /** Het herstelblad: afdrukken, en een nieuw blad maken dat het oude vervangt. */
 import { herstelblad } from "../herstelblad.js";
-import { metNieuw, neemNieuw, noteerBlad, zetKlaar } from "../herstelsleutel.js";
+import { leesBladCode, metNieuw, neemNieuw, noteerBlad, proefBlad, zetKlaar } from "../herstelsleutel.js";
 import type { Kluis, Routes } from "./basis.js";
 import { keyCheckCode, keyGroups, normGroup } from "./sleutel.js";
 
@@ -10,6 +10,17 @@ export function bladRoutes(s: Routes, k: Kluis) {
     const html = herstelblad(k.cfg(), false);
     noteerBlad(k.cfg()); k.save();
     return { html };
+  });
+
+  /** Haalt het blad dat je hebt echt alles terug? Met de gescande code, of met de overgetypte sleutel. */
+  s.post<{ Body: { blad?: string; sleutel?: string } }>("/api/blad/proef", async (req, reply) => {
+    let wat: { sleutel: string; stores?: ReturnType<typeof leesBladCode>["stores"] };
+    try { wat = req.body?.blad ? leesBladCode(req.body.blad) : { sleutel: normGroup(String(req.body?.sleutel ?? "").replace(/-/g, "")) }; } catch (e) { return reply.code(400).send({ error: (e as Error).message }); }
+    if (!/^[0-9a-f]{64}$/.test(wat.sleutel)) return reply.code(400).send({ error: "Dit is geen herstelsleutel. Hij bestaat uit 8 groepen van 8 tekens." });
+    const c = k.cfg(), voor = JSON.stringify(c.console), r = await proefBlad(c, wat.sleutel, wat.stores);
+    if (r.stand !== "mis") { c.console.keyConfirmed = true; delete c.console.keyCheckLater; delete c.console.keyAsk; }
+    if (JSON.stringify(c.console) !== voor) k.save();
+    return r;
   });
 
   // ── Een nieuw blad ── Eerst klaarzetten en afdrukken; het oude geldt tot je een groep van het nieuwe hebt overgetypt.
