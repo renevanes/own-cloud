@@ -37,7 +37,7 @@ function proef(t: { after: (f: () => void) => void }) {
   t.after(registerAdapter({ id: "zones", name: "Zones", owner: "", home: "NL", signupUrl: "", keyHelp: "", fields: [], testOnly: true, dns: {
     connect: async () => ({ nameservers: [] }), create: () => { throw new Error("niet echt"); }, onderdelen: (_f, lees) => void lees("dns", async () => [{ soort: "dns", nummer: "77", naam: "x.nl", stand: "goed", feiten: { records: ["cloud A 1.1.1.1"] } }]),
   } }));
-  const inst = new Map<string, string>(), nodes = [{ id: "n1", name: "Thuisserver", kind: "data", provider: "proef", region: "a", size: "klein", server_id: "s1", ipv4: "1.1.1.1", ipv6: null, api_url: "https://1.1.1.1", status: "ready", monthly_cost: 5 }];
+  const inst = new Map<string, string>(), nodes = [{ id: "n1", name: "n1", kind: "data", provider: "proef", region: "a", size: "klein", server_id: "s1", ipv4: "1.1.1.1", ipv6: null, api_url: "https://1.1.1.1", status: "ready", monthly_cost: 5 }];
   const svc = { db, raft: { isLeader: () => true, status: () => ({ leaderId: "n1" }) }, opslagMaten: [], getSetting: (k: string) => inst.get(k), setSettingRaw: (k: string, v: string) => void inst.set(k, v), nodes: () => nodes,
     cfg: { cluster: "thuis", domain: "x.nl", providers: { proef: { token: TOKEN } }, dns: [{ type: "zones", name: "dns", token: "y" }], stores: [{ name: "nas", type: "fs", purpose: "backup", dir: "/mnt/nas" }] } } as any;
   net.certificaat = async () => ({ namen: ["cloud.x.nl"], uitgever: "Let's Encrypt", van: NU - 30 * 24 * UUR, tot: NU + 60 * 24 * UUR, nummer: "AA:BB" });
@@ -54,14 +54,14 @@ test("wat bij je cloud hoort, wat ervan is overgebleven, en wat van iets anders 
   assert.deepEqual(["d2", "s3"].map(hoort), ["rest los", "rest los"], "draagt onze naam, maar niets gebruikt het");
   assert.deepEqual(["s2", "d4", "d3", "a2"].map(hoort), ["account", "account", "account los", "account los"], "een andere server op hetzelfde netwerk is niet van ons");
   // Een server heet zoals in je cloud, en je komt er ook met zijn nummer daar.
-  assert.equal(vind("s1").naam, "Thuisserver");
+  assert.equal(vind("s1").naam, "Proef Aa");
   // Het adres hing volgens de aanbieder nergens aan, maar is wel van deze server. Een DNS-regel wijst ook naar hem.
   const aan = vind("s1").aan.map((id) => alles(svc).find((x) => x.id === id)!.nummer).sort();
   assert.deepEqual(aan, ["77", "a1", "d1", "k1", "net"]);
   assert.deepEqual(vind("cloud.x.nl").aan, [vind("77").id], "certificaat bij het domein");
   assert.equal(vind("/mnt/nas").hier!.wie, "nas");
   // Voor Kosten: alleen uit de tabel, en een prijs alleen als de aanbieder hem noemt.
-  assert.deepEqual(onderdelen(svc).find((x) => x.naam === "Thuisserver"), { id: vind("s1").id, soort: "server", aanbieder: "proef", regio: "a", naam: "Thuisserver", type: "klein", gb: null, los: false, hoort: "cloud", maand: 5 });
+  assert.deepEqual(onderdelen(svc).find((x) => x.naam === "Proef Aa"), { id: vind("s1").id, soort: "server", aanbieder: "proef", regio: "a", naam: "Proef Aa", type: "klein", gb: null, los: false, hoort: "cloud", maand: 5 });
   assert.equal(db.prepare("SELECT COUNT(*) FROM onderdeel_log").pluck().get(), 0, "de eerste keer is alles nieuw voor ons, maar niet echt nieuw");
 });
 
@@ -126,7 +126,7 @@ test("het scherm: de lijst, en één onderdeel via zijn eigen nummer, dat van de
   db.prepare("INSERT INTO cluster_jobs (id, type, params, state, status, created, updated) VALUES ('j', 'spawn', '{}', '{\"nodeId\":\"n1\"}', 'done', ?, ?)").run(NU - 9 * UUR, NU - 8 * UUR);
   await onderdelenRonde(svc, NU);
   const l = (await app.inject("/api/cluster/onderdelen")).json(), s = l.lijst.find((x: any) => x.wie === "n1");
-  assert.partialDeepStrictEqual(s, { naam: "Thuisserver", van: "Proef", plek: "Aa 1", ip: "1.1.1.1", rol: "hoofd", hoort: "cloud", type: "klein" });
+  assert.partialDeepStrictEqual(s, { naam: "Proef Aa", van: "Proef", plek: "Aa 1", ip: "1.1.1.1", rol: "hoofd", hoort: "cloud", type: "klein" });
   for (const id of [vind("s1").id, "n1"]) {
     const r = await app.inject(`/api/cluster/onderdelen/${id}`), d = r.json(); assert.equal(r.statusCode, 200);
     assert.partialDeepStrictEqual(d, { nummer: "s1", daar: { feiten: { ipv4: ["1.1.1.1"] } }, hier: { feiten: { rol: "hoofd" } }, taken: [{ type: "spawn", status: "done" }], ruw: [["id", "s1"], ["notitie", "(verborgen)"]] });

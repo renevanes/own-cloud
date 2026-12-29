@@ -22,7 +22,7 @@ export const winkelVan = (s: StoreConfig) => (s.type === "fs" || s.eigen ? "manu
 export function eigenServer(svc: ClusterService, n: NodeRow): Eigen {
   const info = nodeInfos(svc)[n.id], leider = svc.raft.status().leaderId, hand = n.provider === "manual";
   return {
-    aanbieder: n.provider, soort: "server", nummer: n.server_id ? serverNummer(n.server_id) : n.id, wie: n.id, naam: n.name || place(n), regio: n.region, type: n.size, ipv4: n.ipv4, stand: n.status === "ready" ? "aan" : "bezig", gb: info?.maat?.schijf ?? null,
+    aanbieder: n.provider, soort: "server", nummer: n.server_id ? serverNummer(n.server_id) : n.id, wie: n.id, naam: hand && n.name ? n.name : place(n), regio: n.region, type: n.size, ipv4: n.ipv4, stand: n.status === "ready" ? "aan" : "bezig", gb: info?.maat?.schijf ?? null,
     feiten: bekend({ rol: n.kind === "witness" ? "getuige" : n.id === leider ? "hoofd" : "reserve", status: n.status, versie: info?.version, "mail-open": n.kind === "data" ? mailPorts(svc)[n.id]?.state : null, "fw-stand": firewalls(svc)[n.id]?.state,
       "eigen-machine": hand || undefined, ipv4: teksten(n.ipv4), ipv6: teksten(n.ipv6), cloudadres: host(n.api_url ?? undefined) }),
   };
