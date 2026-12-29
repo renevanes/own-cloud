@@ -10,6 +10,7 @@ import { gesprek, hierSql, mailHier, plekGesprek, type Hier } from "../omgevinge
 import { enqueueMail, processOutbox } from "./outbox.js";
 import { viewType } from "../bestanden/store.js";
 import { isMediaFile } from "../photos/store.js";
+import { mailOpSlot, virusBij } from "../virus/stand.js";
 import { ensureLocal, leesLokaal } from "../blobs.js";
 import { wisBerichten } from "./store.js";
 import { isNotLeader } from "../cluster/fence.js";
@@ -145,7 +146,7 @@ export function mailRoutes(app: FastifyInstance) {
     // Voordat de plaatjes erin staan: dan is er minder om door te zoeken.
     const nieuws = nieuwsbriefVan(me, msg.id as number, msg.from_addr as string | null), spam = bijBericht(me, msg as unknown as Parameters<typeof bijBericht>[1], !!nieuws.nieuwsbrief);
     const { html, erin } = await metBeelden(msg.id as number, msg.body_html as string | null); msg.body_html = html;
-    const attachments = (db.prepare("SELECT id, filename, mime, size FROM attachments WHERE message_id = ?").all(msg.id) as { id: number; filename: string | null }[]).filter((a) => !erin.has(a.id)).map((a) => ({ ...a, soort: viewType(a.filename ?? ""), foto: isMediaFile(a.filename ?? "") }));
+    const attachments = (db.prepare("SELECT id, filename, mime, size, path FROM attachments WHERE message_id = ? ORDER BY id").all(msg.id) as { id: number; filename: string | null; path: string }[]).filter((a) => !erin.has(a.id)).map(({ path: pad, ...a }) => ({ ...a, ...virusBij(pad), soort: viewType(a.filename ?? ""), foto: isMediaFile(a.filename ?? "") }));
     const thread = db.prepare(`SELECT ${LIST_COLS} FROM messages WHERE thread_key = ? AND user_id = ? ORDER BY date`).all(msg.thread_key, me) as { id: number; sent_by?: string }[];
     // In een gedeeld postvak: wie van jullie dit antwoord stuurde.
     const by = db.prepare("SELECT user_id FROM mail_sent_by WHERE message_id = ?").pluck();
@@ -199,6 +200,7 @@ export function mailRoutes(app: FastifyInstance) {
 
   app.get<{ Params: { id: string } }>("/api/mail/messages/:id/raw", async (req, reply) => {
     const m = db.prepare("SELECT raw_path FROM messages WHERE id = ? AND user_id = ?").get(req.params.id, uid(req)) as { raw_path: string } | undefined;
+    const slot = m && mailOpSlot(Number(req.params.id)); if (slot) return reply.code(423).send({ error: slot });
     const raw = m?.raw_path ? await leesLokaal(m.raw_path) : null;
     if (!raw) return reply.code(404).send({ error: "Niet gevonden" });
     reply.header("Content-Type", "message/rfc822");

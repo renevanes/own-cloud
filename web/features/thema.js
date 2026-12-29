@@ -1,5 +1,6 @@
 import { kies } from "/shared/gedrag.js";
 import { icoon } from "/shared/iconen.js";
+import { tegel as beeld } from "/shared/keuzeiconen.js";
 import { GROEN, HOEKEN, ingevuld, LETTERS, maakStijl, THEMAS, TINTEN, voorbeeld } from "/shared/stijl.js";
 import { bewaar as bewaarWeergave, weergave } from "/shared/weergave.js";
 import { foldSections } from "./fold.js";
@@ -49,7 +50,7 @@ function maak({ api, esc, me, section }) {
     if (!window.EigenPhone?.thema) return;
     const w = weergave(), standaard = !stijl && !huis() && !w.zwart && !["licht", "donker"].includes(w.thema), css = getComputedStyle(root);
     const lees = (thema) => { window.eigenBegin({ ...w, thema }, stijl); return Object.fromEntries(TOKENS.map((t) => [t, css.getPropertyValue(t).trim()]).filter(([, v]) => v)); };
-    const uit = standaard ? "" : JSON.stringify({ stand: w.thema, skin: stijl?.skin, licht: lees("licht"), donker: lees("donker") });
+    const uit = standaard ? "" : JSON.stringify({ stand: ["licht", "donker"].includes(w.thema) ? w.thema : stijl?.stand ?? w.thema, skin: stijl?.skin, licht: lees("licht"), donker: lees("donker") });
     if (!standaard) window.eigenBegin(w, stijl);
     if (uit !== gestuurd) window.EigenPhone.thema(gestuurd = uit);
   }
@@ -72,8 +73,8 @@ function maak({ api, esc, me, section }) {
     if (scherm.hidden) return;
     const k = ingevuld(nu(), huis()), soort = window.eigenBegin(weergave(), maakStijl(nu(), huis())), licht = weergave().thema;
     scherm.innerHTML = `<header class="sec-head"><h2>Thema en stijl</h2><p class="muted">Kies hoe de app eruitziet, op al je apparaten.</p></header>
-      <div class="seg thema-licht" role="radiogroup" aria-label="Licht of donker">${LICHT.map(([w, naam]) => `<label><input type="radio" name="licht" value="${w}" ${licht === w ? "checked" : ""}> ${naam}</label>`).join("")}</div>
-      ${account.skinVast ? op(STIJLDOOR, account.skinVast) : `<ul class="meer-group thema-stijl" data-nofold><li><a class="meer-row" href="#meer/stijlen"><span class="grow">Stijl<small>${esc(naamVan(k))}</small></span>${icoon("rechts", "chev")}</a></li></ul>`}
+      <div class="seg thema-licht" role="radiogroup" aria-label="Licht of donker">${LICHT.map(([w, naam]) => `<label${w === "auto" ? ' data-teken="schemer"' : ""}><input type="radio" name="licht" value="${w}" ${licht === w ? "checked" : ""}> ${naam}</label>`).join("")}</div>
+      ${account.skinVast ? op(STIJLDOOR, account.skinVast) : `<ul class="meer-group thema-stijl" data-nofold><li><a class="meer-row" href="#meer/stijlen">${beeld("lagen")}<span class="grow">Stijl<small>${esc(naamVan(k))}</small></span>${icoon("rechts", "chev")}</a></li></ul>`}
       <h3 data-state="${NAMEN[k.thema]}">Thema</h3>${account.vast ? op(DOOR, account.vast) : `<div class="thema-lijst" role="group" aria-label="Thema">${Object.keys(THEMAS).map((id) => tegel(id, soort)).join("")}</div>`}
       ${account.vast ? "" : aanpassen(k)}
       ${account.vast && account.skinVast ? "" : `<div class="thema-voet" data-nofold><label class="check"><input type="checkbox" name="hier" ${hier ? "checked" : ""}> Alleen op dit apparaat</label><button type="button" class="ghost" data-standaard>Terug naar standaard</button></div>`}

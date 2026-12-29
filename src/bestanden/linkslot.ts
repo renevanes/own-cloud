@@ -24,7 +24,7 @@ import { linksOn } from "./linksaan.js";
 const MAX_DAYS = 90, MAX_LINKS = 100;
 export const sha = (s: string) => crypto.createHash("sha256").update(s).digest("hex");
 registreerInstelling({
-  id: "delen-buiten", naam: "Delen met een link naar buiten", uitleg: "Links naar bestanden en albums, bestanden ontvangen en boekingspagina's. Staat dit uit, dan werken ook de links die er al zijn niet meer.",
+  id: "delen-buiten", naam: "Delen met een link naar buiten", icoon: "link", uitleg: "Links naar bestanden en albums, bestanden ontvangen en boekingspagina's. Staat dit uit, dan werken ook de links die er al zijn niet meer.",
   soort: "aan", vak: "delen", standaard: true, strengst: (a, b) => a && b, alleenBeheer: true,
 });
 /** Mag deze persoon van de cloud en de groepen met een link delen (src/beleid)? */

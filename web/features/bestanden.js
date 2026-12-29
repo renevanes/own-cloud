@@ -20,8 +20,11 @@ import { createElders } from "./elders.js";
 import { kluisActies, kluisNoot, kluisRij, naarKluis } from "./kluisbij.js";
 import { schermHoogte } from "/shared/schermhoogte.js";
 
+/** Wat je nog kunt met een bestand waar een virus in zit. De rest heeft de inhoud nodig, en die gaat niet open. */
+const MAG_OP_SLOT = ["vast", "rename", "move", "versions", "plek", "forget", "leave", "trash", "restore", "destroy"];
+
 /** Bestanden: mappen en documenten in je cloud (src/bestanden), en wat bij een andere dienst blijft staan (elders.js). De map waarin je bent staat in het adres: #bestanden/12. */
-export function createBestanden({ api, esc, me, offline, mailen, akkoord, bijlage, foto, afdrukken, omgevingen, papieren, tekenen, onkosten, kiesMap, bewaren, gedrag, houdBij, chat }) {
+export function createBestanden({ api, esc, me, offline, mailen, akkoord, bijlage, foto, afdrukken, omgevingen, papieren, tekenen, onkosten, kiesMap, bewaren, gedrag, houdBij, chat, virusscanner }) {
   const $ = (s, el = document) => el.querySelector(s), tab = $("#tab-bestanden"), list = $("#fileList"), pager = $("#filesPager"), busy = $("#filesBusy"), note = $("#filesNote");
   const st = { map: null, /** ergens anders: { bron, map } */ daar: null, trash: false, shared: false, from: null, invites: [], count: 0, q: "", page: 0, total: 0, items: [], path: [], days: 30 };
   let turn = 0, zoekDaar = "";
@@ -78,7 +81,7 @@ export function createBestanden({ api, esc, me, offline, mailen, akkoord, bijlag
     const vorm = beeld.nu(), o = { vorm, beeld: !st.offline && gedrag().is("voorbeeld", "ja"), regel: gedrag().alles().regel, weg: st.trash };
     kiezer.toon(vorm); list.dataset.aanzicht = vorm;
     list.innerHTML = nog + (st.items.length && vorm === "details" && !phoneScreen() && !st.trash && !st.shared ? kolomKoppen($("#filesSort").value) : "") + (st.items.map((f, i) => bestandRij(f, i, esc, { ...o, stip: omgevingen().stipVan(f.omgeving),
-      extra: [f.eigenaar ? `van ${esc(f.eigenaar)}` : "", f.vertrouwelijk && (f.vertrouwelijk.eigen || st.q) ? "vertrouwelijk" : "", f.gedeeld ? "gedeeld" : "", st.q && !st.offline ? "in " + esc(f.in || "Bestanden") : "", offline.has(f.id) && !st.offline ? "offline bewaard" : ""].filter(Boolean) })).join("")
+      extra: [f.eigenaar ? `van ${esc(f.eigenaar)}` : "", f.vertrouwelijk && (f.vertrouwelijk.eigen || st.q) ? "vertrouwelijk" : "", f.gedeeld ? "gedeeld" : "", f.virus?.slot ? "op slot" : f.virus ? "kijk uit" : "", st.q && !st.offline ? "in " + esc(f.in || "Bestanden") : "", offline.has(f.id) && !st.offline ? "offline bewaard" : ""].filter(Boolean) })).join("")
       || (st.rijen && (st.q || st.daar || st.shared) ? "" : `<li class="files-empty">${icoon(st.trash ? "prullenbak" : st.q ? "zoek" : "map")}${st.trash ? "De prullenbak is leeg." : st.shared ? "Er is nu niets met je gedeeld." : st.q ? "Niets gevonden." : st.map || st.daar ? "Deze map is leeg." : `Nog geen bestanden. Tik op Uploaden${phoneScreen() ? "" : " of sleep ze hierheen"}.`}</li>`));
     if (st.invites.length && !st.items.length) $(".files-empty", list)?.remove();
     const pages = Math.ceil(st.total / perPage());
@@ -118,7 +121,7 @@ export function createBestanden({ api, esc, me, offline, mailen, akkoord, bijlag
     if (f.adres) return bijlage(f);
     const act = (id, icon, label, cls = "") => `<li><button type="button" class="meer-row ${cls}" data-act="${id}">${icoon(icon)}<span class="grow">${label}</span></button></li>`;
     const label = (f) => (f.vertrouwelijk && !f.vertrouwelijk.eigen ? "" : act("label", "beveiligd", f.vertrouwelijk ? "Niet meer vertrouwelijk" : "Vertrouwelijk maken<small>Dan gaat het niet zomaar naar buiten</small>"));
-    open(`<div class="row"><h3 class="grow">${esc(f.naam)}</h3><button type="button" class="ghost icoonknop" data-close aria-label="Sluiten">${icoon("sluit")}</button></div>
+    open(`<div class="row"><h3 class="grow">${esc(f.naam)}</h3><button type="button" class="ghost icoonknop" data-close aria-label="Sluiten">${icoon("sluit")}</button></div>${virusscanner().zin(f.virus)}
       ${f.vertrouwelijk?.map ? `<p class="muted">Vertrouwelijk, want het zit in de map ${esc(f.vertrouwelijk.map)}.</p>` : ""}<ul class="files-acts">${st.trash ? act("restore", "herhaal", "Terugzetten") + act("destroy", "prullenbak", "Definitief verwijderen", "danger") : [
         f.kluis ? "" : f.isMap ? (st.offline ? "" : `<li><a class="meer-row" href="/api/bestanden/${f.id}/zip" download="${esc(f.naam)}.zip" data-close>${icoon("download")}<span class="grow">Alles downloaden</span></a></li>`) : `<li><a class="meer-row" href="${esc(url(f, true))}" download="${esc(f.naam)}" data-close>${icoon("download")}<span class="grow">Downloaden</span></a></li>`,
         f.isMap || st.offline ? "" : act("mail", "mail", "Mailen"),
@@ -130,6 +133,7 @@ export function createBestanden({ api, esc, me, offline, mailen, akkoord, bijlag
         st.offline || st.trash || !(st.shared || f.map === null) ? "" : omgevingen().regel("bestand", f.id, f.omgeving),
         st.offline || st.trash || st.shared || f.map === null || st.from || !omgevingen().meer() ? "" : act("omgeving", "wissel", "Naar een andere omgeving"),
         ...(st.offline || st.from?.schrijven === false ? [] : st.shared ? [f.beheer ? act("share", "delen", "Delen") + label(f) : "", f.delen ? act("leave", "sluit", "Niet meer met mij delen", "danger") : ""] : [st.from && !st.from.beheer || f.kluis || st.kluismap ? "" : act("share", "delen", "Delen") + label(f), act("rename", "schrijf", "Naam wijzigen"), f.isMap ? "" : act("versions", "klok", "Oude versies"), st.from ? "" : act("plek", "opslag", "Waar het bewaard wordt"), bewerken.kanSjabloon(f) ? act("template", "kopieer", "Bewaren als sjabloon") : "", f.isMap || !me().onderdelen?.includes("team") ? "" : act("akkoord", "goed", "Akkoord vragen"), act("move", "map-in", "Verplaatsen"), st.from && !st.from.beheer || f.kluis || st.kluismap ? "" : act("vast", "slot", "Vastzetten tot een datum"), st.from || st.kluismap ? "" : kluisActies(f, me()?.onderdelen?.includes("formulieren")), act("trash", "prullenbak", "Naar de prullenbak", "danger")])].join("")}</ul><p class="error" role="alert"></p>`);
+    if (f.virus?.slot) for (const li of dialog.querySelectorAll(".files-acts > li")) if (!MAG_OP_SLOT.includes(li.firstElementChild.dataset.act)) li.remove();
     $("ul", dialog).onclick = async (e) => {
       const a = e.target.closest("[data-act]")?.dataset.act; if (!a) return;
       try {
@@ -203,13 +207,13 @@ export function createBestanden({ api, esc, me, offline, mailen, akkoord, bijlag
   $("[data-shut]", viewer).onclick = closeViewer; $("[data-more]", viewer).onclick = () => actions(shown);
 
   async function view(f, meteen = false) {
-    if (f.dicht) return actions(f);
+    if (f.dicht || f.virus?.slot) return actions(f);
     const box = $(".viewer-media", viewer), src = url(f);
     shown = f; $(".files-name", viewer).textContent = f.naam;
     const dl = $("[data-download]", viewer); dl.href = url(f, true); dl.download = f.naam;
     box.className = "viewer-media";
     if (!viewer.open) { viewer.showModal(); history.pushState({ bestand: f.id }, ""); }
-    const failed = (text) => { if (shown === f) box.innerHTML = `<div class="files-geen">${icoon(kind(f))}<p>${esc(text)}</p><a class="btn primary" href="${esc(url(f, true))}" download="${esc(f.naam)}">Downloaden</a></div>`; };
+    const failed = (text) => { if (shown === f) box.innerHTML = `<div class="files-geen">${icoon(kind(f))}<p>${esc(text)}</p>${virusscanner().zin(f.virus)}<a class="btn primary" href="${esc(url(f, true))}" download="${esc(f.naam)}">Downloaden</a></div>`; };
     stopLezen();
     if (f.elders) {
       box.innerHTML = `<div class="files-geen" role="status">${icoon(kind(f))}<p>Wordt opgehaald…</p></div>`;
@@ -359,4 +363,4 @@ export function createBestanden({ api, esc, me, offline, mailen, akkoord, bijlag
 }
 
 /** Hoe dit onderdeel in de app komt: zie index.js. */
-export const onderdeel = { maak: (c, delen) => createBestanden({ ...c, chat: () => delen.chat, omgevingen: () => delen.omgevingen, papieren: () => delen.papieren, tekenen: () => delen.tekenen, onkosten: () => delen.onkosten, bewaren: () => delen.bewaartermijnen, gedrag: () => delen.bestandengedrag, kiesMap: (o) => delen.bijlagen.kiesMap(o), offline: delen.offline.files, mailen: (f) => delen.bijlagen.mailen([f]), akkoord: async (f) => (await delen.uitbreidingen.laad("team")).vraagAkkoord(f), bijlage: (f) => delen.bijlagen.acties(f), afdrukken: (...a) => delen.afdrukken.print(...a), foto: (f, klaar) => delen.fotobewerken.openBestand(f, klaar) }) };
+export const onderdeel = { maak: (c, delen) => createBestanden({ ...c, chat: () => delen.chat, virusscanner: () => delen.virusscanner, omgevingen: () => delen.omgevingen, papieren: () => delen.papieren, tekenen: () => delen.tekenen, onkosten: () => delen.onkosten, bewaren: () => delen.bewaartermijnen, gedrag: () => delen.bestandengedrag, kiesMap: (o) => delen.bijlagen.kiesMap(o), offline: delen.offline.files, mailen: (f) => delen.bijlagen.mailen([f]), akkoord: async (f) => (await delen.uitbreidingen.laad("team")).vraagAkkoord(f), bijlage: (f) => delen.bijlagen.acties(f), afdrukken: (...a) => delen.afdrukken.print(...a), foto: (f, klaar) => delen.fotobewerken.openBestand(f, klaar) }) };

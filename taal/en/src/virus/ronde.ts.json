@@ -1,0 +1,12 @@
+{
+ "Een bijlage staat op slot": "An attachment is locked",
+ "Laat zien": "Show",
+ "virusscanner: er staat een bestand op slot, omdat er een virus in zit of omdat het zich voordoet als iets anders": "virus scanner: a file is locked, because there is a virus in it or because it pretends to be something else",
+ "Opende je het eerder al op je computer? Laat die computer dan nakijken.": "Did you already open it on your computer? Then have that computer checked.",
+ "Je hoeft niets te doen. Het bestand staat op slot en kan geen kwaad.": "You don't have to do anything. The file is locked and can do no harm.",
+ "Er staat een bestand op slot": "A file is locked",
+ "Er zit een virus in, of het doet zich voor als iets anders.": "There is a virus in it, or it pretends to be something else.",
+ "de lijst met virussen is er nog niet": "the list of viruses is not there yet",
+ "In een bijlage of een bestand zit een virus.": "There is a virus in an attachment or a file.",
+ "Een bestand staat op slot": "A file is locked"
+}

@@ -133,6 +133,8 @@ export function createToegang({ api, esc, me, section }) {
       case "nabestaande-binnen": return `${a} opende als nabestaande de gegevens van ${b}`;
       case "eigenaar-vraag": return `${a} vroeg ${b} om de cloud over te nemen`;
       case "eigenaar": return `${a} droeg de cloud over aan ${b}`;
+      case "slot-eraf": return `${a} haalde een bestand van het slot van de virusscanner`;
+      case "slot-erop": return `${a} zette een bestand weer op slot bij de virusscanner`;
       case "logboek-mee": return `${a} sloeg het logboek op als lijst`;
       case "label-bij": return `${a} zette het label Vertrouwelijk op een bestand of map`;
       case "label-weg": return `${a} haalde het label Vertrouwelijk van een bestand of map`;

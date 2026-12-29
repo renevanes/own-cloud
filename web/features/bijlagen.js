@@ -24,14 +24,15 @@ export function createBijlagen({ api, esc, melding }, delen) {
 
   // ───────── Bij een bericht ─────────
 
-  let hier = [];
+  let hier = []; const vrij = () => hier.filter((a) => !a.virus?.slot);
   function rij(m) {
     hier = m.attachments; if (!hier.length) return "";
-    return `<div class="atts">${hier.map((a, i) => `<span class="bijlage"><a href="/api/mail/attachments/${a.id}" ${a.soort || TEZIEN(a.filename ?? "") ? `data-bijlage="${i}"` : ""}>${icoon("bijlage", "klein")} ${esc(a.filename)} <small>${bytes(a.size)}</small></a><button type="button" class="ghost icoonknop" data-bijlage-meer="${i}" aria-label="Meer voor ${esc(a.filename)}">${icoon("puntjes")}</button></span>`).join("")}${hier.length > 1 ? `<button type="button" class="ghost" data-bijlage-alles>${icoon("map-in")}Alles bewaren</button>` : ""}</div>`;
+    // Op slot (src/virus): wel te zien, niet te openen.
+    return `<div class="atts">${hier.map((a, i) => a.virus?.slot ? `<span class="bijlage dicht">${icoon("slot", "klein")} ${esc(a.filename)}</span>` : `<span class="bijlage"><a href="/api/mail/attachments/${a.id}" ${a.soort || TEZIEN(a.filename ?? "") ? `data-bijlage="${i}"` : ""}>${icoon("bijlage", "klein")} ${esc(a.filename)} <small>${bytes(a.size)}</small></a><button type="button" class="ghost icoonknop" data-bijlage-meer="${i}" aria-label="Meer voor ${esc(a.filename)}">${icoon("puntjes")}</button></span>`).join("")}${vrij().length > 1 ? `<button type="button" class="ghost" data-bijlage-alles>${icoon("map-in")}Alles bewaren</button>` : ""}</div>${hier.filter((a) => a.virus).map((a) => delen.virusscanner.zin(a.virus, hier.length > 1 ? a.filename : "")).join("")}`;
   }
   function tik(e) {
     const b = e.target.closest("[data-bijlage],[data-bijlage-meer],[data-bijlage-alles]"); if (!b) return false;
-    if ("bijlageAlles" in b.dataset) bewaar(hier.map(alsBestand));
+    if ("bijlageAlles" in b.dataset) bewaar(vrij().map(alsBestand));
     else if (b.dataset.bijlageMeer) acties(alsBestand(hier[b.dataset.bijlageMeer]));
     else { e.preventDefault(); delen.bestanden.view(alsBestand(hier[b.dataset.bijlage])); }
     return true;

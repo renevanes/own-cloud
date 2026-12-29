@@ -93,7 +93,7 @@ export const vastgezet = (id: string, userId: number) => { meldInstellingenAan()
 function meldInstellingenAan() {
   for (const o of onderdelen.values()) if (!aangemeld.has(o.id)) {
     aangemeld.add(o.id);
-    registreerInstelling({ id: instellingVan(o.id), naam: o.naam, uitleg: o.uitleg, soort: "aan", standaard: true, elders: true, pakket: PAKKETTEN.find(([id]) => id === o.pakket)?.[1], strengst: (a, b) => a && b });
+    registreerInstelling({ id: instellingVan(o.id), naam: o.naam, icoon: o.icoon ?? "pakket", uitleg: o.uitleg, soort: "aan", standaard: true, elders: true, pakket: PAKKETTEN.find(([id]) => id === o.pakket)?.[1], strengst: (a, b) => a && b });
   }
 }
 export function kiesOnderdeel(id: string, keuze: { aan?: boolean; anderen?: boolean }) {

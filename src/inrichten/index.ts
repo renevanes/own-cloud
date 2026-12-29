@@ -27,8 +27,8 @@ import { lagen, RUST, type Rust } from "./lagen.js";
 
 const RUSTKEUZES = [["altijd", "Altijd een seintje"], ["nacht", "Stil in de nacht, van 22 tot 7 uur"], ["avond", "Stil in de avond en nacht, van 19 tot 8 uur"]] as const;
 const STARTKEUZES = [["vandaag", "Vandaag"], ["mail", "Mail"], ["agenda", "Agenda"], ["fotos", "Foto's"], ["bestanden", "Bestanden"], ["taken", "Taken"], ["notities", "Notities"]] as const;
-registreerInstelling({ id: "rust", naam: "Balans tussen rust en bereikbaar", uitleg: "Wanneer meldingen stil zijn op telefoon en computer. Herinneringen gaan gewoon door.", soort: "keuze", standaard: "altijd", keuzes: RUSTKEUZES, elders: true });
-registreerInstelling({ id: "startscherm", naam: "Openen met", uitleg: "Het scherm dat je als eerste ziet.", soort: "keuze", standaard: "vandaag", keuzes: STARTKEUZES, elders: true });
+registreerInstelling({ id: "rust", naam: "Balans tussen rust en bereikbaar", icoon: "bel", uitleg: "Wanneer meldingen stil zijn op telefoon en computer. Herinneringen gaan gewoon door.", soort: "keuze", standaard: "altijd", keuzes: RUSTKEUZES, elders: true });
+registreerInstelling({ id: "startscherm", naam: "Openen met", icoon: "overzicht", uitleg: "Het scherm dat je als eerste ziet.", soort: "keuze", standaard: "vandaag", keuzes: STARTKEUZES, elders: true });
 // De eigen keuze staat bij Meldingen, bij Indeling en bij Thema zelf; hier komt alleen wat de lagen erboven zeggen.
 const vooraf = (id: string, userId: number) => { const g = geldt(id, userId); return g.stand === "vrij" ? null : { waarde: g.waarde as never, vast: g.stand === "verplicht" }; };
 lagen.rust = (id) => vooraf("rust", id);

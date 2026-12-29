@@ -4,6 +4,7 @@
  */
 import { begin, kort, uitVelden, velden } from "/shared/geheimkeuze.js";
 import { maakGeheim, vanBestand } from "/shared/geheimlink.js";
+import { icoon } from "/shared/iconen.js";
 
 /** Staat het aan? Een cloud van vóór deze functie kent hem niet. */
 export const kanVersturen = (slot) => !!slot?.onderdelen?.includes("geheimlink");
@@ -20,9 +21,9 @@ export async function verstuur(k, { titel, stukken = [], bestand }) {
   if (!stand.linksAan) return k.venster(`<h2>Versturen met een link</h2><p>${stand.linksRegel ? "Een regel van je cloud of je groep staat links naar buiten niet toe." : "Links naar buiten staan in je cloud nog uit. De eigenaar zet ze aan bij de app Geheim versturen."}</p><div class="rij"><span class="grow"></span><button type="button" data-dicht>Sluiten</button></div>`);
   let keuze = begin(stand); const metTekst = !bestand;
   k.venster(`<form class="vs"><h2>Versturen met een link</h2><p class="muted">${esc(titel)}</p>${kies ? `<div>${stukken.map((s) => `<label class="vink"><input type="checkbox" name="stuk" value="${s.id}" ${s.aan ? "checked" : ""}> ${s.label}</label>`).join("")}</div>` : ""}
-    <details><summary>${kort(keuze)}</summary><div class="vs-velden">${velden(stand, keuze, { tekst: metTekst, naam: false, esc }).replaceAll('class="check"', 'class="vink"')}</div></details>
+    <details><summary>${icoon("instellingen", "klein")} <span>${kort(keuze)}</span></summary><div class="vs-velden">${velden(stand, keuze, { tekst: metTekst, naam: false, esc }).replaceAll('class="check"', 'class="vink"')}</div></details>
     <p class="fout" role="alert"></p><div class="rij vs-rij"><button type="button" data-dicht>Annuleren</button><button class="primary grow">Maak de link</button></div></form>`);
-  const form = $("form"); form.onchange = () => { keuze = uitVelden(form.elements, keuze); $("summary").textContent = kort(keuze); };
+  const form = $("form"); form.onchange = () => { keuze = uitVelden(form.elements, keuze); $("summary span").textContent = kort(keuze); };
   k.formulier(form, async () => {
     keuze = uitVelden(form.elements, keuze); const gekozen = kies ? [...form.querySelectorAll("[name=stuk]:checked")].map((x) => stukken.find((s) => s.id === x.value)) : stukken, zeg = (t) => { if (form.isConnected) $(".fout").textContent = t; };
     if (!bestand && !gekozen.length) throw new Error("Kies wat je wilt versturen."); const hier = () => k.isOpen() && form.isConnected && dialoog.open;

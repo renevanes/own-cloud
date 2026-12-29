@@ -20,7 +20,7 @@ import type { Niveau, Soort } from "./opslag.js";
 import { TAAKSOORTEN } from "./soorten.js";
 import { bewaar, logdoos } from "./vang.js";
 
-registreerInstelling({ id: "logboek-meelezen", naam: "Meelezen in het centrale logboek bij onderhoud", uitleg: "Vraag je Claude om hulp, dan kan die via het onderhoud vanuit GitHub meelezen. Het gaat versleuteld, en alleen op dat moment.",
+registreerInstelling({ id: "logboek-meelezen", naam: "Meelezen in het centrale logboek bij onderhoud", icoon: "gereedschap", uitleg: "Vraag je Claude om hulp, dan kan die via het onderhoud vanuit GitHub meelezen. Het gaat versleuteld, en alleen op dat moment.",
   soort: "aan", vak: "server", standaard: true, alleenCloud: true });
 bewaar.dagen = centraallogDagen;
 

@@ -1,0 +1,25 @@
+/* Iconen die kopjes en keuzes vanzelf krijgen (keuzeiconen.js). */
+.kk { color: var(--accent); }
+:is(summary, h3, legend) > .kk { margin-right: 10px; }
+:is(.regel, .verband > .fold) > summary > .kk { margin-right: 0; } /* daar staat al ruimte tussen */
+.met-kk > .kk { pointer-events: none; }
+label.met-kk > .kk, .pf-gevolg .kk { width: 18px; height: 18px; }
+/* Een keuze met uitleg eronder: het icoon in een vakje, zoals de rijen van Meer. */
+label.check:has(> [type=radio]) > .kk { width: 36px; height: 36px; padding: 8px; border-radius: var(--hoek-knop, 11px); background: var(--accent-soft); }
+label.check.met-kk:has(> [type=radio]) + label.check { margin-top: 10px; }
+/* Een rij knoppen waar je er één van kiest: het icoon komt op de plek van het rondje. */
+.seg:has(> .met-kk) > label { position: relative; }
+.seg:has(> .met-kk) input { position: absolute; opacity: 0; }
+.seg:has(> .met-kk) label:has(input:focus-visible) { outline: 2px solid var(--accent); outline-offset: 2px; }
+label.switch.met-kk { grid-template-columns: auto minmax(0, 1fr) auto; }
+/* Een veld: het icoon voor de naam, het veld zelf over de volle breedte eronder. */
+label.met-kk:has(> :is(select, [type=time])) { display: grid; grid-template-columns: auto minmax(0, 1fr); column-gap: 8px; align-items: center; }
+label.met-kk:has(> :is(select, [type=time])) > :not(.kk) { grid-column: 1 / -1; }
+.pf-schuif.met-kk { grid-template-columns: auto minmax(0, 1fr); column-gap: 8px; align-items: center; }
+.pf-schuif.met-kk > :not(.kk) { grid-column: 1 / -1; }
+.pf-gevolg dt.met-kk { display: flex; align-items: flex-start; gap: 8px; }
+.pf-kop { display: flex; flex-wrap: wrap; align-items: center; gap: 0 8px; } /* naast de naam, dan houdt de regel eronder de hele breedte */
+.pf-nu { display: flex; align-items: center; gap: 10px; }
+.pf-schuiven .seg label.met-kk { flex-direction: column; gap: 3px; border-radius: var(--hoek-vak, 14px); }
+.pa-lijst label.met-kk { grid-template-columns: auto minmax(0, 1fr) minmax(0, 170px); }
+.pa-lijst label.met-kk > :not(.kk) { grid-column: auto; }

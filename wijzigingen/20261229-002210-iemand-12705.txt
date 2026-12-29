@@ -1,3 +1,0 @@
-Mail heeft een eigen spamfilter dat van jou leert. Tik bij spam op Spam en bij een goede mail op Geen spam; dat gebeurt in je eigen cloud. Bij een mail in Spam staat waarom hij daar staat, en hoe streng het filter is kies je bij Instellingen van Mail, Spam en nepmail.
-Een link die ergens anders heen gaat dan er staat, gaat in je mail uit, met een waarschuwing erboven. Je zet hem zelf weer aan als je hem vertrouwt.
-Nieuwe knop Nepmail melden bij een mail. De mail gaat naar Spam, en wie in je cloud een mail met dezelfde link krijgt wordt gewaarschuwd.

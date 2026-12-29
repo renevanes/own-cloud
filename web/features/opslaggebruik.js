@@ -36,7 +36,7 @@ export function createOpslaggebruik({ api, esc, section, openers, melding, reloa
       const [naam, uitleg] = NAAM[d.id] ?? [d.naam, ""];
       return `<li><p><span class="grow">${esc(naam)}${uitleg ? `<small>${uitleg}</small>` : ""}</span><b>${bytes(d.bytes)}</b><span class="deel">${deel(d.bytes, totaal)}</span></p><div class="kosten-meter" aria-hidden="true"><i style="width:${(d.bytes / totaal) * 100}%"></i></div></li>`;
     }).join("")}</ul>`;
-    return `${lijst(rij)}${klein.length ? `<details class="opslag-klein"><summary>Nog ${klein.length} kleinere, samen ${bytes(klein.reduce((n, d) => n + d.bytes, 0))}</summary>${lijst(klein)}</details>` : ""}`;
+    return `${lijst(rij)}${klein.length ? `<details class="opslag-klein"><summary data-teken="puntjes">Nog ${klein.length} kleinere, samen ${bytes(klein.reduce((n, d) => n + d.bytes, 0))}</summary>${lijst(klein)}</details>` : ""}`;
   }
   function kop() {
     const s = o.schijf, [in_, van] = s ? [s.gebruikt, s.totaal] : [o.telt, o.limiet], pct = van ? (in_ / van) * 100 : 0;

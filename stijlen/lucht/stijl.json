@@ -1,0 +1,29 @@
+{
+  "id": "lucht",
+  "naam": "Lucht",
+  "versie": 1,
+  "bouwstenen": 4,
+  "over": {
+    "nl": "Eén grote kaart voor wat er straks komt, op zacht daglicht dat meeloopt met de tijd. De balk zweeft los van de rand.",
+    "en": "One large card for what comes next, on soft daylight that moves with the time. The bar floats free of the edge."
+  },
+  "kleur": { "h": 245, "c": 0.7, "kleur": "#0b5cd7", "tweede": "#e35d7c" },
+  "hoeken": "rond",
+  "letter": "Red Hat Text",
+  "vormen": {},
+  "opbouw": {
+    "vandaag": {
+      "titel": "datum",
+      "telefoon": ["groet", { "rol": ["straks", { "naast": ["postgetal", "takengetal"] }, ["later"], "rest"] }],
+      "computer": [
+        { "breed": 5, "stukken": ["groet", "straks", { "naast": ["postgetal", "takengetal"] }, { "rol": [["wacht"], "rest"] }] },
+        { "breed": 6, "stukken": [["postlijst"]] },
+        { "breed": 4, "stukken": [["programma"]] }
+      ]
+    },
+    "mail": { "naast": ["programma"] },
+    "bericht": { "onder": ["antwoord"] },
+    "balk": { "telefoon": "zweeft", "computer": "plus" },
+    "achter": "licht"
+  }
+}

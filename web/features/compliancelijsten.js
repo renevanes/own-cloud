@@ -1,4 +1,5 @@
 import { icoon } from "/shared/iconen.js";
+import { tegel } from "/shared/keuzeiconen.js";
 import { lokaal } from "/shared/persoonlijk.js";
 import { dag, moment, nf } from "./backupdoelen.js";
 
@@ -9,7 +10,7 @@ import { dag, moment, nf } from "./backupdoelen.js";
 const STAND = { goed: ["goed", "Geregeld"], let: ["slecht", "Let op"], jij: ["matig", "Nog invullen"], aanvaard: ["goed", "Aanvaard"], nvt: ["", "Niet van toepassing"] };
 export const merk = (s) => `<span class="sv-merk ${STAND[s][0]}">${STAND[s][1]}</span>`;
 /** Een knop in een lijst, met rechts hoe het ervoor staat. */
-export const knopRij = (attr, naam, klein, rechts = "") => `<li><button type="button" class="meer-row" ${attr}><span class="grow">${naam}${klein ? `<small>${klein}</small>` : ""}</span>${rechts}${icoon("rechts", "chev")}</button></li>`;
+export const knopRij = (attr, naam, klein, rechts = "", beeld = "") => `<li><button type="button" class="meer-row" ${attr}>${beeld ? tegel(beeld) : ""}<span class="grow">${naam}${klein ? `<small>${klein}</small>` : ""}</span>${rechts}${icoon("rechts", "chev")}</button></li>`;
 const ZWAARTE = { laag: ["goed", "Laag"], middel: ["matig", "Middel"], hoog: ["slecht", "Hoog"] };
 const HOOFDSTUK = { 5: "Organisatie", 6: "Mensen", 7: "Gebouw en apparaten", 8: "Techniek" };
 

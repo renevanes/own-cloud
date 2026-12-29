@@ -16,7 +16,7 @@ import { DOELEN, metEsbuild } from "../webbundel.js";
 import { BOUWSTENEN, inpakken, leesMap, mappen, SOORT, uitpakken, type Pakket, type Stijl } from "./pakket.js";
 import { dicht, inWinkel, kijk, pakketUit, winkel } from "./winkel.js";
 
-registreerInstelling({ id: "stijlen-bijwerken", naam: "Stijlen vanzelf bijwerken", uitleg: "Je cloud kijkt elke dag bij GitHub, waar wij de stijlen uitgeven, of er een nieuwe versie is van een stijl die iemand gebruikt. Zet je dit uit, dan kies je zelf wanneer.",
+registreerInstelling({ id: "stijlen-bijwerken", naam: "Stijlen vanzelf bijwerken", icoon: "ophalen", uitleg: "Je cloud kijkt elke dag bij GitHub, waar wij de stijlen uitgeven, of er een nieuwe versie is van een stijl die iemand gebruikt. Zet je dit uit, dan kies je zelf wanneer.",
   soort: "aan", vak: "server", standaard: true, alleenCloud: true });
 
 /** De schermen waar een stijl een plaatje van heeft, voor de plank in Meer (scripts/stijlbeelden.mjs maakt ze). */
@@ -76,8 +76,8 @@ export async function stijlRonde() { if (cloudGeldt("stijlen-bijwerken")) await 
 // ───────── Voor de app ─────────
 
 /** Wat een toestel nodig heeft om de stijl te gebruiken. */
-export interface Kort extends Pick<Stijl, "id" | "naam" | "versie" | "kleur" | "held" | "boven" | "hoeken" | "letter" | "vormen" | "opbouw"> { pad: string }
-const kort = ({ stijl: { id, naam, versie, kleur, held, boven, hoeken, letter, vormen, opbouw }, pad }: Pick<Pakket, "stijl" | "pad">): Kort => ({ id, naam, versie, kleur, ...(held ? { held } : {}), ...(boven ? { boven } : {}), ...(hoeken ? { hoeken } : {}), ...(letter ? { letter } : {}), vormen, ...(opbouw ? { opbouw } : {}), pad });
+export interface Kort extends Pick<Stijl, "id" | "naam" | "versie" | "kleur" | "held" | "boven" | "stand" | "hoeken" | "letter" | "vormen" | "opbouw"> { pad: string }
+const kort = ({ stijl: { id, naam, versie, kleur, held, boven, stand, hoeken, letter, vormen, opbouw }, pad }: Pick<Pakket, "stijl" | "pad">): Kort => ({ id, naam, versie, kleur, ...(held ? { held } : {}), ...(boven ? { boven } : {}), ...(stand ? { stand } : {}), ...(hoeken ? { hoeken } : {}), ...(letter ? { letter } : {}), vormen, ...(opbouw ? { opbouw } : {}), pad });
 /** De stijl die iemand koos. */
 export function stijl(id: string): Kort | undefined { const p = beste(id); houdBij(id, !!p); return p && kort(p); }
 /** Alles wat er te kiezen is, als [id, naam], ook wat nog in de winkel staat: zo staan ze ook bij Regels en bij de gewone vormen (src/thema.ts). */
