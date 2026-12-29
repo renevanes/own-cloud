@@ -28,7 +28,7 @@ function maak({ api, esc, me, section }, delen) {
   try { hier = JSON.parse(localStorage.getItem(BEWAARD))?.hier ?? null; } catch { /* nog niets bewaard */ }
   const huis = () => /^#[0-9a-f]{6}$/.exec(getComputedStyle(root).getPropertyValue("--huis-kleur").trim())?.[0] ?? null;
   /** Staat er een foto achter de app, dan horen de kleuren van de stijl bij die foto. */
-  const metFoto = (pakket) => { const f = pakket?.opbouw?.achter === "foto" ? delen.achterfoto.van((hier ?? account).foto) : null; return f ? { ...pakket, kleur: { ...pakket.kleur, h: naarOklch(f.kleur).h, kleur: f.kleur } } : pakket; };
+  const metFoto = (pakket) => { const f = /^foto(-donker|-vak)?$/.test(pakket?.opbouw?.achter) ? delen.achterfoto.van((hier ?? account).foto) : null; return f ? { ...pakket, kleur: { ...pakket.kleur, h: naarOklch(f.kleur).h, kleur: f.kleur } } : pakket; };
   /** Wat er geldt. Het thema en de stijl kunnen elk apart zijn vastgezet. */
   const nu = () => { const eigen = hier ?? account, { skin, pakket } = account.skinVast ? account : eigen; return { ...(account.vast ? account : eigen), skin, pakket: metFoto(pakket), foto: eigen.foto }; };
   /** De losse stijlen (stijlen/ en de winkel, src/stijlen). `plank` haalt ze opnieuw op: er kan er een bij zijn gekomen, los van een nieuwe versie van de cloud. */

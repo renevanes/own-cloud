@@ -1,5 +1,6 @@
 /** De foto achter de app, bij een stijl die daarom vraagt: zelf kiezen, met de dag mee, en elke letter te lezen op elke foto. */
 import { test, expect, type Page } from "@playwright/test";
+import fs from "node:fs";
 import { FOTOS } from "../../web/shared/achterfotos.js";
 import { slechtOpDePunten } from "../helpers/opdepunten.js";
 import { naar, openOp } from "./toestel.js";
@@ -10,6 +11,9 @@ test.beforeEach(async ({ request, page }) => { fouten.length = 0; page.on("pagee
 test.afterEach(() => expect(fouten).toEqual([]));
 const TELEFOON = { viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true, contextOptions: { reducedMotion: "reduce" } } as const, COMPUTER = { viewport: { width: 1440, height: 900 }, contextOptions: { reducedMotion: "reduce" } } as const;
 const klaar = (page: Page, id: string) => expect(page.locator(`#achterFoto.klaar .af-foto[src*="/${id}"]`)).toBeAttached();
+
+/** Elke stijl met een foto; wat hij met de foto doet staat in `achter`. Een nieuwe doet vanzelf mee. */
+const STIJLEN = fs.readdirSync("stijlen", { withFileTypes: true }).filter((d) => d.isDirectory()).map((d) => JSON.parse(fs.readFileSync(`stijlen/${d.name}/stijl.json`, "utf8"))).filter((s) => s.opbouw?.achter?.startsWith("foto")) as { id: string; opbouw: { achter: string } }[];
 
 test.describe("kiezen", () => {
   test.use(TELEFOON);
@@ -34,20 +38,32 @@ test.describe("kiezen", () => {
     await expect.poll(() => page.evaluate(async () => (await (await caches.open("eigen-achterfoto")).keys()).map((k) => new URL(k.url).pathname))).toEqual(["/beelden/achterfotos/matterhorn-tel.webp"]);
     await context.setOffline(true); expect(await page.evaluate(async () => (await fetch("/beelden/achterfotos/matterhorn-tel.webp")).ok)).toBe(true);
   });
+  test("elke stijl doet iets anders met de foto: achter alles, als omslag, donker, in een vak of in één kleur", async ({ page }) => {
+    const hoe: Record<string, unknown> = {}; await dag.zet("thema", { foto: "sherburne" }); await openOp(page, "vandaag");
+    for (const { id } of STIJLEN) {
+      await dag.zet("thema", { skin: id }); await page.reload(); await expect(page.locator("html")).toHaveAttribute("data-skin", id); await klaar(page, "sherburne");
+      hoe[id] = await page.evaluate(() => { const f = document.querySelector<HTMLElement>("#achterFoto")!, r = f.getBoundingClientRect(); return [f.dataset.soort, r.height >= innerHeight ? "heel" : "deel", f.parentElement === document.body ? "achter" : "vak"]; });
+    }
+    expect(hoe).toEqual({ panorama: ["vol", "heel", "achter"], omslag: ["vol", "deel", "achter"], schemer: ["donker", "deel", "achter"], venster: ["vak", "deel", "vak"], duotoon: ["tint", "deel", "achter"] });
+    // Van een foto in een vak terug naar een stijl zonder foto, en weer naar een foto achter alles.
+    for (const [id, waar] of [["strak", ""], ["venster", "zicht"], ["omslag", "body"]] as const) { await dag.zet("thema", { skin: id }); await page.reload(); if (waar) await klaar(page, "sherburne"); await expect.poll(() => page.evaluate(() => { const f = document.querySelector<HTMLElement>("#achterFoto"); return !f || f.hidden ? "" : f.parentElement!.dataset.stuk ?? f.parentElement!.localName; })).toBe(waar); }
+  });
   test("een stijl zonder foto zegt waar het wel kan", async ({ page }) => {
     await dag.zet("thema", { skin: "strak" }); await openOp(page, "meer/foto"); await expect(page.locator("#achterFoto")).toBeHidden(); await expect(page.locator("#meerFoto")).toContainText("Panorama"); await page.getByRole("link", { name: "Panorama bekijken" }).click(); await expect(page).toHaveURL(/#meer\/stijl-panorama$/);
   });
 });
 
-for (const [waar, toestel] of [["telefoon", TELEFOON], ["computer", COMPUTER]] as const) for (const stand of ["light", "dark"] as const) test.describe(`${waar}, ${stand}`, () => {
+/** Panorama krijgt ze allemaal. De andere stijlen de moeilijkste: heel licht, scherpe randen, druk, en puntjes licht in het donker. FOTOS=alle neemt ze overal. */
+const MOEILIJK = ["duin", "pastelzee", "sherburne", "aarde"], fotosVan = (stijl: string) => FOTOS.filter((f) => stijl === "panorama" || process.env.FOTOS === "alle" || MOEILIJK.includes(f.id));
+for (const { id: stijl } of STIJLEN) for (const [waar, toestel] of [["telefoon", TELEFOON], ["computer", COMPUTER]] as const) for (const stand of ["light", "dark"] as const) test.describe(`${stijl}, ${waar}, ${stand}`, () => {
   test.use({ ...toestel, colorScheme: stand });
   test("elke letter is te lezen, op elke foto", async ({ page }) => {
-    test.setTimeout(120_000); await openOp(page, "vandaag"); const mis: string[] = [];
-    for (const { id } of FOTOS) {
-      await dag.zet("thema", { foto: id }); await page.reload(); await klaar(page, id); await expect(page.locator("[data-stuk=zicht]")).toContainText("Offerte De Vries");
+    test.setTimeout(120_000); await dag.zet("thema", { skin: stijl }); if (stand === "light") await page.addInitScript(() => localStorage.setItem("eigen-weergave", JSON.stringify({ thema: "licht" }))); await openOp(page, "vandaag"); const mis: string[] = [];
+    for (const { id } of fotosVan(stijl)) {
+      await dag.zet("thema", { foto: id }); await page.reload(); await klaar(page, id); await expect(page.locator("#tab-vandaag .opbouw")).toContainText("Offerte De Vries");
       mis.push(...(await slechtOpDePunten(page, "#app", 2)).map((m) => `${id}: ${m}`));
     }
-    await naar(page, "#mail"); await expect(page.locator(".messages li[data-id]").first()).toBeVisible(); mis.push(...(await slechtOpDePunten(page, "#app", 2)).map((m) => `mail: ${m}`));
+    for (const scherm of ["mail", "agenda", "meer"]) { await naar(page, `#${scherm}`); await expect(page.locator(`#tab-${scherm}`)).toBeVisible(); mis.push(...(await slechtOpDePunten(page, "#app", 2)).map((m) => `${scherm}: ${m}`)); }
     expect(mis).toEqual([]);
   });
 });

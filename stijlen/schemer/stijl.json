@@ -1,0 +1,28 @@
+{
+  "id": "schemer",
+  "naam": "Schemer",
+  "versie": 1,
+  "bouwstenen": 6,
+  "over": {
+    "nl": "Als een filmscherm: je foto loopt over in het donker, met je dag in één zin erop. Je kiest zelf de foto.",
+    "en": "Like a cinema screen: your photo fades into the dark, with your day in one sentence on it. You choose the photo."
+  },
+  "stand": "donker",
+  "kleur": { "h": 235, "c": 0.35, "kleur": "#2c6a94" },
+  "hoeken": "gewoon",
+  "vormen": {},
+  "opbouw": {
+    "vandaag": {
+      "titel": "datum",
+      "telefoon": ["zin", "dagbalk", { "rol": ["wacht", "rest"] }],
+      "computer": [
+        { "breed": 9, "stukken": ["zin", "dagbalk", { "rol": ["wacht", "rest"] }] },
+        { "breed": 4, "stukken": [["programma"]] }
+      ]
+    },
+    "mail": { "naast": ["dagbalk", "programma"] },
+    "bericht": { "onder": ["acties"] },
+    "balk": { "telefoon": "zoek", "computer": "zoek" },
+    "achter": "foto-donker"
+  }
+}

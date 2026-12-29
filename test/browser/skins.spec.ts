@@ -122,7 +122,7 @@ for (const naam of LOS) test(`een losse stijl op echte schermen: ${naam}, met zi
   const om = (uur: number) => new Date().setHours(uur, 0, 0, 0);
   for (const [pad, data] of [["events", { title: "Overleg", start: om(9), end: om(10) }], ["events", { title: "Avondeten", start: om(23), end: om(23) + 18e5 }], ["taken", { titel: "Offerte nakijken", datum: new Date().toISOString().slice(0, 10) }]] as const) expect((await request.post(`/api/${pad}`, { headers: kop, data })).ok(), pad).toBe(true);
   // Staat er een foto achter, dan zegt de opmaak niet hoe goed iets te lezen is: dan meten we op het beeld zelf. Dat duurt langer.
-  const opFoto = /"achter": "(foto|tint)"/.test(fs.readFileSync(`stijlen/${naam}/stijl.json`, "utf8")), slecht: string[] = []; if (opFoto) { test.setTimeout(150_000); await page.emulateMedia({ reducedMotion: "reduce" }); } await openOp(page, "vandaag");
+  const opFoto = /"achter": "foto/.test(fs.readFileSync(`stijlen/${naam}/stijl.json`, "utf8")), slecht: string[] = []; if (opFoto) { test.setTimeout(150_000); await page.emulateMedia({ reducedMotion: "reduce" }); } await openOp(page, "vandaag");
   for (const thema of ["standaard", "contrast"]) for (const [licht, w] of Object.entries({ licht: { thema: "licht" }, donker: { thema: "donker" }, zwart: { thema: "donker", zwart: true } })) {
     await request.put("/api/settings/thema", { headers: kop, data: { skin: naam, thema } }); await page.evaluate((w) => localStorage.setItem("eigen-weergave", w), JSON.stringify(w));
     await page.goto("/#vandaag"); await page.reload(); await expect(page.locator("#dagHeld svg:visible, .opbouw svg:visible").first()).toBeVisible();

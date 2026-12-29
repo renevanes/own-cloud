@@ -1,0 +1,33 @@
+/* Schemer: de foto als filmbeeld dat overloopt in het donker. Daarop je dag in één zin; eronder rijen met alleen dunne lijnen. */
+:root[data-skin=schemer] {
+  --nacht: light-dark(var(--vol-bg), color-mix(in srgb, var(--vol-bg), #05080c 45%)); --haar: 1px solid light-dark(var(--vol-line), rgb(255 255 255 / .1)); --rook: light-dark(rgb(255 255 255 / .97), rgb(12 17 23 / .82)); --rookrand: inset 0 0 0 1px light-dark(rgb(20 40 60 / .08), rgb(255 255 255 / .1));
+  & body {
+    --behang: var(--nacht); --blad: transparent; --vel: transparent; --vel-schaduw: none; --kaart: light-dark(var(--vol-panel), rgb(255 255 255 / .045)); --kaart-rand: var(--haar); --kaart-schaduw: none; --veld: light-dark(var(--vol-panel), rgb(255 255 255 / .07)); --veld-rand: var(--haar);
+    --kop-vlak: none; --kop-rand: 0; --balk-vlak: none; --balk-rand: 0;
+  }
+  & :is(h1, h2) { font-weight: 540; letter-spacing: -.03em; } & h3 { font-weight: 540; letter-spacing: -.012em; } & :is(.ava, .tegel) { border-radius: 50%; } & .tegel { background: light-dark(var(--vol-sunk), rgb(255 255 255 / .08)); color: var(--text); }
+  & .ava { background: light-dark(oklch(.93 .04 var(--tint)), oklch(.32 .05 var(--tint))); color: light-dark(oklch(.4 .1 var(--tint)), oklch(.88 .07 var(--tint))); font-weight: 580; }
+
+  /* Op de foto. */
+  & #app :is([data-stuk=zin], .op-rol > .stuk, .bovenbalk) { --op-foto: ja; } & .zin-tekst > * { color: rgb(255 255 255 / .84); font-size: clamp(30px, 9.2vw, 37px); font-weight: 420; line-height: 1.13; letter-spacing: -.036em; } & .zin-tekst b { color: #fff; font-weight: 580; } & [data-stuk=zin] :is(#dagTitel, .dag-kop .btn, .dag-kop .btn *) { color: #fff; }
+  & [data-stuk=dagbalk] { border-radius: 18px; background: var(--rook); box-shadow: var(--rookrand); backdrop-filter: blur(24px) saturate(1.5); } & .opbouw [data-stuk=dagbalk] { padding: 8px 12px 6px; } & .db-balk { height: 34px; border: 0; background: none; } & .db-balk:hover { background: none; } & .db-balk u { box-shadow: none; }
+
+  & .stuk-kop h3, & [data-stuk=programma] h3 { font-size: 16px; font-weight: 560; } & .wacht-rij > li[data-i] { background: none; } & .wacht-rij > li.veegt { background: var(--nacht); } & .wacht-rij > li + li { border-top: var(--haar); } & .wacht-knop { border-radius: 999px; border-color: transparent; background: light-dark(var(--vol-sunk), rgb(255 255 255 / .1)); color: var(--text); } & .wacht-rij > li:first-child .wacht-knop { background: var(--text); color: var(--vol-bg); }
+  & .op-vel { border: 0; border-radius: 22px; background: var(--rook); box-shadow: var(--rookrand); backdrop-filter: blur(30px) saturate(1.5); } & .pr-vak { background: color-mix(in srgb, var(--k) 20%, light-dark(var(--vol-panel), rgb(255 255 255 / .04))); } & .pr-kaart.klaar .pr-vak { background: none; box-shadow: var(--rookrand); }
+
+  & .messages li[data-id] { padding-block: 12px; border-radius: 0; } & .messages li[data-id] + li[data-id]:not([data-kop])::after { content: ""; position: absolute; top: 0; left: 14px; right: 14px; border-top: var(--haar); } & .messages li.active { background: var(--vol-sunk); } & .messages li.unread :is(.from, .subj) { font-weight: 640; } & .reader .actions { border-bottom: 0; } & .bijlage { border: var(--haar); border-radius: 14px; }
+
+  @media (max-width: 900px) {
+    & #achterFoto { bottom: auto; height: calc(66px + env(safe-area-inset-top)); mask-image: linear-gradient(#000 42%, light-dark(#000, transparent)); } & body:has(#tab-vandaag:not([hidden])) #achterFoto { --tot: calc(38dvh + 150px + env(safe-area-inset-top)); height: 66lvh; mask-image: linear-gradient(#000 44lvh, light-dark(#000, rgb(0 0 0 / .62)) var(--tot), light-dark(transparent, rgb(0 0 0 / .62)) var(--tot), transparent 66lvh); }
+    & #app > .bovenbalk { --text: var(--foto-inkt); --muted: var(--foto-inkt); --accent: var(--foto-inkt); color: var(--foto-inkt); padding-top: calc(4px + env(safe-area-inset-top)); } & #schermTitel:not(.lang) { font-size: 27px; font-weight: 500; letter-spacing: -.034em; } & #app:has(> #tab-vandaag:not([hidden])) #schermTitel#schermTitel { font-size: 15.5px; font-weight: 500; letter-spacing: 0; }
+    & .opbouw { --op-kier: 14px; } & [data-stuk=zin] { display: flex; flex-direction: column; justify-content: flex-end; height: 38dvh; padding: 8px 6px 4px; } & .opbouw .stuk-kop { padding: 0 6px; } & .wacht-rij > li[data-i] { padding-inline: 6px; }
+    & .tab:not(#tab-vandaag) { background: var(--nacht) !important; } & .tabs button.active .ic { background: none; } & .tabs button.active { color: var(--text); } & .tabs .active .v { fill: currentColor; fill-opacity: .92; }
+  }
+  @media (min-width: 901px) {
+    & #achterFoto { left: 0; opacity: .5; mask-image: linear-gradient(250deg, #000, transparent 46%); transition: opacity .5s; } & body:has(#tab-vandaag:not([hidden])) #achterFoto { left: 208px; opacity: 1; mask-image: linear-gradient(90deg, light-dark(#000, transparent), #000 34%), linear-gradient(#000 48%, light-dark(#000, rgb(0 0 0 / .5)) calc(46vh + 90px), light-dark(transparent, rgb(0 0 0 / .5)) calc(46vh + 90px), transparent 70%); mask-composite: intersect; }
+    & #app { background: none; --balk-grond: transparent; } & .tabs button { font-weight: 470; } & .tabs button.active { background: light-dark(var(--vol-panel), rgb(255 255 255 / .1)); color: var(--text); font-weight: 560; }
+    & #tab-vandaag#tab-vandaag { border: 0; background: none; box-shadow: none; } & #tab-vandaag > .opbouw { gap: 40px; padding: 26px 26px 26px 20px; } & .op-kolom { --op-kier: 20px; gap: 20px; }
+    & [data-stuk=zin] { display: flex; flex-direction: column; flex: 0 0 46%; padding: 0; } & [data-stuk=zin] .stuk-kopdag { margin-bottom: auto; } & .zin-tekst > * { max-width: 17ch; font-size: 60px; line-height: 1.06; } & .op-kolom > :is([data-stuk=dagbalk], .op-rol) { max-width: 760px; }
+    & .tab:not(#tab-vandaag) { background: light-dark(var(--vol-panel), color-mix(in srgb, var(--nacht) 90%, transparent)) !important; border: 0 !important; border-radius: 22px; box-shadow: var(--rookrand) !important; }
+  }
+}

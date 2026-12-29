@@ -1,8 +1,21 @@
 /* De foto achter de app (features/achterfoto.js), met schaduw waar er letters op staan. */
 #achterFoto { position: fixed; z-index: -1; inset: 0; height: 100lvh; overflow: hidden; background: #1b2530; } #achterFoto[hidden] { display: none; }
 #achterFoto img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; filter: brightness(var(--foto-dim, 1)); } .af-klein { transform: scale(1.1); } .af-foto { opacity: 0; } .klaar > .af-foto { opacity: 1; transition: opacity .5s; }
+/* In één kleur (`foto-tint`): zonder eigen kleur, maal het licht, en het donker erbij. Een stijl kan de twee kleuren zelf kiezen. */
+#achterFoto i { display: none; position: absolute; inset: 0; } #achterFoto[data-soort=tint] i { display: block; } #achterFoto[data-soort=tint] img { filter: grayscale(1) brightness(var(--foto-dim, 1)); } .af-licht { background: var(--tint-licht, oklch(from var(--accent) .8 .11 h)); mix-blend-mode: multiply; } .af-diep { background: var(--tint-diep, oklch(from var(--accent) .24 .07 h)); mix-blend-mode: screen; }
+/* In het vak van `zicht` (`foto-vak`). */
+#achterFoto[data-soort=vak] { position: absolute; height: 100%; border-radius: inherit; } [data-stuk=zicht]:has(> #achterFoto) { position: relative; isolation: isolate; overflow: hidden; }
 #achterFoto canvas { position: absolute; inset: 0; width: 100%; height: 100%; }
 
 /* Los op de foto: een groet en waar het nu om gaat. */
 [data-stuk=zicht] { --op-foto: ja; flex: none; color: var(--foto-inkt, var(--text)); }
 .zi-open { display: grid; grid-template-columns: minmax(0, 1fr); justify-items: start; justify-content: start; gap: 2px; width: 100%; min-height: 0; padding: 0; border: 0; background: none; box-shadow: none; color: inherit; font-weight: 450; text-align: left; } .zi-open:hover { background: none; } .zi-open > * { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } .zi-open b { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; white-space: normal; overflow-wrap: anywhere; }
+
+/* De knoppen van je dag staan daar ook op. */
+:is([data-stuk=zicht], [data-stuk=datum]) .dag-kop :is(#dagTitel, .btn, .btn *) { color: inherit; }
+
+/* De dag als één groot getal. */
+[data-stuk=datum] { flex: none; } [data-stuk=datum] #dagTitel { display: none; } [data-stuk=datum] .dag-kop { justify-content: flex-end; } .dt-open { display: grid; grid-template: 1fr auto / auto minmax(0, 1fr); justify-content: start; align-items: end; column-gap: 14px; width: 100%; min-height: 0; margin: 0; padding: 0; border: 0; background: none; box-shadow: none; color: inherit; font-weight: 450; text-align: left; transform: none; } .dt-open:hover { background: none; } .dt-getal { grid-row: 1 / 3; font-size: 132px; font-weight: 700; line-height: .8; letter-spacing: -.07em; } .dt-dag { font-size: 24px; font-weight: 640; line-height: 1.2; letter-spacing: -.02em; } .dt-maand { font-size: 15px; line-height: 1.3; }
+
+/* Het getal bij de bel staat in de balk op de foto: de kleur van de letters, met daarin de kleur erachter. */
+#achterFoto:not([data-soort=vak], [hidden]) ~ #app > .bovenbalk .bel-aantal { background: var(--foto-inkt); color: var(--foto-tegen); }
