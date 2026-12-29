@@ -11,6 +11,7 @@ import { verwerkBetaling } from "./samen/klussen.js";
 import { vergoedingVan } from "./wederverkoop/vergoeding.js";
 import { todayNl } from "./dag.js";
 import { toCents, fromCents } from "./bedrag.js";
+import { eersteMaanden } from "./prijs/jaarstand.js";
 import { APART, isApart } from "./apart/soort.js";
 import { alBetaald, betaalStand, boekAf, incassoStil, kijkNa, MISLUKT, startIncasso, weerInOrde } from "./incasso.js";
 import { pickMandate } from "./machtiging.js";
@@ -30,7 +31,8 @@ export async function ensureSubscription(ctx: Ctx, orderId: string) {
   // Bestaat er al een (bijv. aangemaakt vlak voor een crash)? Dan die gebruiken.
   const list = await ctx.apis.mollie.req("GET", `/customers/${encodeURIComponent(cust.mollie_customer_id)}/subscriptions?limit=250`);
   const existing = (list?._embedded?.subscriptions ?? []).find((s: any) => s.metadata?.orderId === o.id && s.status !== "canceled");
-  const startDate = addMonths(todayNl(new Date(o.paid_at)), 1);
+  // Met een jaar vast is het hele jaar al betaald: de eerste maandbetaling komt daarna.
+  const startDate = addMonths(todayNl(new Date(o.paid_at)), eersteMaanden(ctx, o.id));
   const sub = existing ?? await ctx.apis.mollie.createSubscription(cust.mollie_customer_id, {
     amount: { currency: "EUR", value: o.amount },
     interval: "1 month",

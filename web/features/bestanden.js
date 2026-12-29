@@ -60,7 +60,7 @@ export function createBestanden({ api, esc, me, offline, mailen, akkoord, bijlag
     }
     if (mine !== turn) return;
     if (!r.items.length && st.page) { st.page--; return load(); }
-    Object.assign(st, { items: r.items, total: r.totaal, path: r.pad, days: r.bewaarDagen, offline: !!r.offline, from: r.van ?? null, count: r.gedeeld ?? 0, invites: r.uitnodigingen ?? [], rijen: r.rijen ?? rijen, uitleg: r.uitleg ?? "", kluis: r.kluis ?? null, kluismap: r.kluismap ?? null, bron: r.bron ?? null });
+    Object.assign(st, { items: r.items, total: r.totaal, path: r.pad, days: r.bewaarDagen, offline: !!r.offline, from: r.van ?? null, ziet: !!r.ziet, count: r.gedeeld ?? 0, invites: r.uitnodigingen ?? [], rijen: r.rijen ?? rijen, uitleg: r.uitleg ?? "", kluis: r.kluis ?? null, kluismap: r.kluismap ?? null, bron: r.bron ?? null });
     draw();
     const before = st.items.map((f) => offline.has(f.id)).join(); offline.kept().then(() => { if (mine === turn && before !== st.items.map((f) => offline.has(f.id)).join()) draw(); }).catch(() => {});
   }
@@ -74,7 +74,7 @@ export function createBestanden({ api, esc, me, offline, mailen, akkoord, bijlag
     $("#filesNew").hidden = $("#filesUpload").hidden = !canAdd(); $("#filesScan").hidden = !canAdd() || !!st.daar; $(".files-tools", tab).hidden = st.trash || st.shared || !!st.daar && !st.daar.bron;
     // Kruimels: alleen nuttig als je dieper dan één map zit.
     $("#filesPath").innerHTML = st.path.length > 1 && !st.q ? [st.from ? { id: "gedeeld", name: "Gedeeld met mij" } : { id: "", name: "Bestanden" }, ...st.path.slice(0, -1)].map((p) => `<a href="#bestanden${p.id ? "/" + p.id : ""}">${esc(p.name)}</a>`).join(icoon("rechts", "klein")) : "";
-    say(st.offline ? "Geen verbinding met je cloud. Dit zijn de bestanden die je hier hebt bewaard." : st.from ? `Van ${st.from.naam}.${st.from.schrijven ? "" : " Je kunt hier alleen kijken."}` : st.trash && st.total ? `Na ${st.days} dagen gaat het vanzelf definitief weg.` : "");
+    say(st.offline ? "Geen verbinding met je cloud. Dit zijn de bestanden die je hier hebt bewaard." : st.from ? `Van ${st.from.naam}.${st.from.schrijven ? "" : " Je kunt hier alleen kijken."}${st.from.ziet ? ` ${st.from.naam} ziet wanneer je iets opent.` : ""}` : st.shared && st.ziet ? "Wie iets met je deelt, ziet wanneer je het opent." : st.trash && st.total ? `Na ${st.days} dagen gaat het vanzelf definitief weg.` : "");
     if (st.uitleg || st.kluismap) { note.hidden = false; note.innerHTML = st.uitleg || kluisNoot(st.kluismap); }
     const extra = top && !st.page && st.count ? `<li><button type="button" class="file-row" data-shared><span class="tegel map">${icoon("personen")}</span><span class="grow"><b>Gedeeld met mij</b><small>Van anderen</small></span></button></li>`
       : st.invites.map((v) => `<li class="deel-rij"><span class="grow"><b>${esc(v.naam)}</b><small>${esc(v.eigenaar)} wil dit met je delen</small></span><button type="button" class="ghost" data-nee="${esc(v.id)}">Nee</button><button type="button" class="primary" data-ja="${esc(v.id)}">Aannemen</button></li>`).join(""), nog = (st.page || st.offline ? "" : kluisRij(st.kluis, st.q, esc)) + extra + (st.page ? "" : st.rijen ?? "");

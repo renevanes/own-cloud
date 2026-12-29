@@ -4,11 +4,12 @@
  * nooit iets geblokkeerd en nooit vanzelf iets bijgekocht.
  */
 import type { FastifyInstance } from "fastify";
-import { type Ctx, bundleOf, paidThrough, withLock } from "../context.js";
+import { type Ctx, bundleOf, withLock } from "../context.js";
 import { type OrderRow, event, getCustomer, getOrder, setSetting } from "../db.js";
 import { bestelSlot } from "../gereed.js";
 import { mailKlant } from "../mail.js";
 import { ruimteErbij, zelfGekozen } from "../prijs/kern.js";
+import { betaaldTot, nietInJaar } from "../prijs/jaarstand.js";
 import { saveKit } from "../provision.js";
 import { UserError } from "../fout.js";
 import { dateNl, euro, fromCents, toCents } from "../bedrag.js";
@@ -30,7 +31,7 @@ export async function zetOpslag(ctx: Ctx, orderId: string, ruw: unknown) {
     const o = getOrder(ctx.db, orderId)!, b = bundleOf(ctx, o.bundle), r = ruimteVan(ctx, orderId), gb = Number(ruw), stappen = gb / STAP;
     if (!Number.isInteger(stappen) || stappen < 0 || stappen > MAX_STAPPEN) throw new UserError(400, `Kies extra opslag in stappen van ${STAP} GB`);
     if (!b) throw new UserError(409, "Je bundel wordt niet meer aangeboden. Kies eerst een andere bundel.");
-    nietApart(o);
+    nietApart(o); nietInJaar(ctx, o);
     if (stappen === r.stappen) throw new UserError(400, "Dit heb je al");
     if (o.status !== "ready") throw new UserError(409, "Je kunt je opslag alleen aanpassen als je cloud klaar is en je betalingen in orde zijn");
     const klant = getCustomer(ctx.db, o.customer_id)!;
@@ -46,7 +47,7 @@ export async function zetOpslag(ctx: Ctx, orderId: string, ruw: unknown) {
     const cents = stappen > r.stappen ? r.cents + (stappen - r.stappen) * stapPrijs(ctx, b) : Math.round((r.cents * stappen) / r.stappen);
     const amount = bedragVoor(ctx, orderId, b, o.extra_users, cents);
     const sub = await ctx.apis.mollie.updateSubscription(klant.mollie_customer_id, o.mollie_subscription_id, { amount: { currency: "EUR", value: amount }, description: subscriptionDescription(b.title, o) });
-    const effective: string = sub?.nextPaymentDate ?? paidThrough(o.subscription_start);
+    const effective: string = sub?.nextPaymentDate ?? betaaldTot(ctx, o);
     ctx.db.transaction(() => { zet(ctx, orderId, { stappen, cents, gemeld: 0 }); ctx.db.prepare("UPDATE orders SET amount = ? WHERE id = ?").run(amount, orderId); zelfGekozen(ctx, orderId); })();
     event(ctx.db, orderId, "storage-changed", { from: r.stappen * STAP, to: gb, amount, effective });
     const nu = metRuimte(ctx, orderId, b).includes.storageGb;

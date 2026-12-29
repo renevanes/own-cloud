@@ -9,6 +9,7 @@ import {
   INVITE_DAYS, OWNER_ID, countUsers, deleteUserData, getUser, limitMessage, listUsers, mailDomain, maxUsers,
   newInviteCode, sha256, storageLimit, storageUsage, userRow, usersBlocked,
 } from "./users.js";
+import { accountVast } from "./bewaartermijn/vast.js";
 import { postvak } from "./postvakken/toegang.js";
 import { ROLLEN, rolVan, rollenDicht, type Rol } from "./rollen/index.js";
 import { alleGroepen, gast, groep } from "./groepen/index.js";
@@ -150,12 +151,15 @@ export function usersRoutes(app: FastifyInstance) {
   });
 
   /** Verwijderen: alle mail, agenda's en foto's van deze gebruiker. Ter bevestiging moet het adres meekomen. */
-  app.delete<{ Params: { id: string }; Body: { confirm?: string } }>("/api/users/:id", { preHandler: requireOwner }, async (req, reply) => {
+  app.delete<{ Params: { id: string }; Body: { confirm?: string; toch?: boolean } }>("/api/users/:id", { preHandler: requireOwner }, async (req, reply) => {
     const t = target(req.params.id);
     if (!t.row) return reply.code(400).send({ error: t.error });
     const u = getUser(t.row.id)!;
     const confirm = String(req.body?.confirm ?? "").trim().toLowerCase();
     if (confirm !== u.address && confirm !== u.localpart) return reply.code(400).send({ error: `Typ ter bevestiging het adres ${u.address}` });
+    const vast = accountVast(u.id);
+    if (vast && req.body.toch !== true) return reply.code(409).send({ error: `Van ${u.name} ligt nog iets vast tot een datum. Kies liever Overdragen en sluiten, dan blijft het bewaard bij een ander.` });
+    if (vast) schrijf(uid(req), { soort: "vast-weg", over: u.id });
     const deleted = deleteUserData(u.id);
     db.prepare(`UPDATE users SET status = 'removed', localpart = NULL, name = '', password_hash = NULL, invite_hash = NULL, invite_expires = NULL,
       session_gen = session_gen + 1, updated = ? WHERE id = ?`).run(Date.now(), u.id);

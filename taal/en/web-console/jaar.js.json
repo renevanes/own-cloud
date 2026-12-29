@@ -1,0 +1,10 @@
+{
+ "Je hebt opgezegd, dus daarna stopt het.": "You have cancelled, so it stops after that.",
+ "Je hebt een jaar vast tot {0} en betaalde daarvoor {1}. {2}": "You have committed for a year until {0} and paid {1} for it. {2}",
+ "Je abonnement opzeggen?\n\nJe jaar loopt door tot {0}. Tot die dag blijft alles werken, en je krijgt geen geld terug. Daarna blijft je cloud nog 30 dagen staan. In die tijd kun je je bedenken, of alles downloaden wat je wilt houden. Daarna wissen we hem.": "Cancel your subscription?\n\nYour year runs until {0}. Everything keeps working until that day, and you get no money back. After that your cloud stays for another 30 days. In that time you can change your mind, or download everything you want to keep. Then we erase it.",
+ "Je betaalt nu {0} voor twaalf maanden. Tussentijds stoppen kan niet en je krijgt geen geld terug. Na het jaar betaal je {1} per maand en kun je elke maand opzeggen.": "You pay {0} now for twelve months. You cannot stop during the year and get no money back. After the year you pay {1} per month and can cancel every month.",
+ "<b>Een jaar vast</b> · {0} per maand": "<b>One-year commitment</b> · {0} per month",
+ "Daarna betaal je {0} per maand en kun je elke maand opzeggen. Heb je eerder meer nodig, vraag het dan bij Hulp vragen.": "After that you pay {0} per month and can cancel every month. If you need more before then, ask for it under Ask for help.",
+ "Elke maand opzegbaar.": "Cancel any month.",
+ "<b>Per maand</b> · {0} per maand": "<b>Monthly</b> · {0} per month"
+}

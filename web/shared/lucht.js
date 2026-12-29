@@ -36,6 +36,14 @@ export function luchtkleuren(ms, { zone = 60, donker = false } = {}) {
   return { hoog, boven: goed(boven, 5), midden: goed(midden, 5.6), onder: goed(onder, inkt === "#ffffff" ? 4.6 : 5), zon: oklch(...zon), inkt, papier: inkt === "#ffffff" ? "#0d1626" : "#ffffff" };
 }
 
+/** Staat het scherm op donker? */
+export const isDonker = () => { const { colorScheme } = getComputedStyle(document.documentElement), { thema } = document.documentElement.dataset; return colorScheme.includes("dark") && !colorScheme.includes("light") || thema === "donker" || thema !== "licht" && matchMedia("(prefers-color-scheme: dark)").matches; };
+/** Zet de lucht van dit moment als `--lucht-…` op een element, en geeft de kleuren terug. */
+export function zetLucht(el, nu) {
+  const kleuren = luchtkleuren(nu, { zone: winterzone(), donker: isDonker() }), { hoog: _, ...k } = kleuren, wit = k.inkt === "#ffffff"; for (const [naam, kleur] of Object.entries(k)) el.style.setProperty(`--lucht-${naam}`, kleur);
+  el.style.setProperty("--lucht-gloed", wit ? "50%" : "72%"); el.style.setProperty("--lucht-val", wit ? ".19" : ".6"); return kleuren; // onder witte letters dooft de gloed snel, anders zijn ze niet te lezen
+}
+
 /** De boog over de volle breedte: waar een uur erop ligt, en een stukje van uur tot uur. `hoog` is hoe ver hij boven zijn uiteinden uitkomt. */
 export function boog({ breed, hoog, top, van, tot }) {
   const r = (breed * breed) / (8 * hoog) + hoog / 2, x0 = breed / 2, y0 = top + r, half = Math.asin(breed / 2 / r), uur = (u) => ((Math.min(tot, Math.max(van, u)) - van) / (tot - van)) * 2 * half - half, rond = (n) => Math.round(n * 10) / 10;

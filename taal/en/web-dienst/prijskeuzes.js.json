@@ -1,0 +1,21 @@
+{
+ "Een klant betaalt twaalf maanden in één keer, kan niet tussentijds stoppen en krijgt geen geld terug. De korting is hooguit wat wij zelf besparen: servers die per jaar goedkoper zijn, en elf betalingen minder.": "A customer pays twelve months at once, cannot stop during the year and gets no money back. The discount is at most what we save ourselves: servers that are cheaper per year, and eleven fewer payments.",
+ "{0}: prijs per maand bij een jaar vast (€)": "{0}: price per month with a one-year commitment (€)",
+ "Laat je een prijs leeg, dan geldt de laagste die kan. Wat een server per jaar kost, vul je in bij <a>Kosten</a>.": "If you leave a price empty, the lowest possible one applies. What a server costs per year is entered under <a>Costs</a>.",
+ "Nu {0}, dus {1} in één keer. Los is het {2} per maand.": "Now {0}, so {1} at once. Without commitment it is {2} per month.",
+ "Klanten kunnen een jaar vastleggen": "Customers can commit for a year",
+ "Nieuwe klanten betalen voor {0} dan {1} per maand. Wie al klant is, gaat mee als je de prijs herziet.": "New customers will then pay {1} per month for {0}. Existing customers follow when you revise the price.",
+ "Klanten zien de keuze nog niet. Publiceer eerst de nieuwe voorbeeldtekst bij <a>Voorwaarden en privacy</a>, en laat een jurist hem nakijken.": "Customers do not see the choice yet. First publish the new sample text under <a>Terms and privacy</a>, and have a lawyer check it.",
+ "Dit is niet lager dan de gewone prijs van {0}, dus klanten zien het niet.": "This is not lower than the regular price of {0}, so customers do not see it.",
+ "Nieuwe prijs overnemen?": "Adopt the new price?",
+ "{0} Lager dan {1} kan niet.": "{0} Lower than {1} is not possible.",
+ "Alleen een eigenaar kan dit wijzigen.": "Only an owner can change this.",
+ "Je houdt net als nu {0} per maand over, zonder btw.": "You keep {0} per month, just like now, excluding VAT.",
+ "{0}: {1} wordt {2}": "{0}: {1} becomes {2}",
+ "Een jaar vast": "One-year commitment",
+ "Niet mogelijk bij {0}: daar scheelt een jaar ons niets, of we kennen de kosten niet.": "Not possible for {0}: a year saves us nothing there, or we do not know the costs.",
+ "Overgenomen": "Adopted",
+ "Prijs bij gelijke vergoeding": "Price with the same fee",
+ "De prijzen passen bij de kosten van nu. Koop je goedkoper in, vul dat dan in bij <a>Kosten</a>. Hier zie je dan welke prijs daarbij hoort.": "The prices match the current costs. If you buy cheaper, enter that under <a>Costs</a>. You will then see here which price goes with it.",
+ "Overnemen": "Adopt"
+}

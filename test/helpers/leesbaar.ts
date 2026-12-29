@@ -16,6 +16,8 @@ export const onleesbaar = (page: Page, eis = 4.5) => page.evaluate((eis) => {
     if (!el) return [[255, 255, 255, 1]];
     // De lucht boven Vandaag (web/stukken/lucht.js) ligt op de telefoon achter de hele app. De gloed van de zon meet test/browser/opbouw.spec.ts op het beeld zelf.
     if (el.matches("#app[data-lucht]") && !document.querySelector<HTMLElement>("#tab-vandaag")!.hidden && innerWidth <= 900) return ["--lucht-boven", "--lucht-midden"].map((n) => { const k = parseInt(getComputedStyle(el).getPropertyValue(n).trim().slice(1), 16); return [k >> 16, (k >> 8) & 255, k & 255, 1] as Kleur; });
+    // Het licht achter alle schermen (`achter` in stijl.json) ligt in lagen: hier telt alleen de dichte onderste, de gloed erop meet test/browser/stijldag.spec.ts op het beeld zelf.
+    if (el === document.body && document.querySelector("#app[data-licht]")) return lees(getComputedStyle(el).backgroundImage).filter((k) => k[3] === 1);
     const s = getComputedStyle(el), verloop = lees(s.backgroundImage.replace(/url\("[^"]*"\)/g, "")).filter((k) => k[3] > 0), vlak = lees(s.backgroundColor).filter((k) => k[3] > 0);
     const eigen = verloop.length ? verloop : vlak; if (!eigen.length) return achter(el.parentElement);
     if (eigen.every((k) => k[3] === 1)) return eigen;
