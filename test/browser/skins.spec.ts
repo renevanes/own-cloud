@@ -3,7 +3,7 @@ import fs from "node:fs";
 import { volgLaden } from "../helpers/kaders.js";
 import { onleesbaar } from "../helpers/leesbaar.js";
 import { slechtOpDePunten } from "../helpers/opdepunten.js";
-import { naar, openOp, opPlank, past } from "./toestel.js";
+import { naar, naarRust, openOp, opPlank, past } from "./toestel.js";
 // Een stijl (in de code: skin) verandert de vorm van knoppen, kaarten en balken, bij elk thema. Een paar zitten in de app (web/shared/skins.css), de rest zijn
 // losse pakketten (stijlen/). Een nieuwe stijl doet hier vanzelf mee.
 const { SKINS } = await import("../../web/shared/stijl.js" as string) as { SKINS: Record<string, object> };
@@ -113,20 +113,20 @@ for (const naam of ALLE.filter((s) => s !== "strak")) test(`niets valt buiten zi
   for (const [pad, data] of [["events", { title: lang, start: morgen, end: morgen + 36e5 }], ["taken", { titel: lang }], ["bestanden/map", { naam: lang }], ["contacts", { name: lang, email: "penningmeester.oudercommissie@basisscholengemeenschap.voorbeeld.test" }]] as const) expect((await request.post(`/api/${pad}`, { headers: kop, data })).ok(), pad).toBe(true);
   await request.put("/api/settings/thema", { headers: kop, data: { skin: naam, thema: "contrast" } });
   await openOp(page, "vandaag"); expect(await skin(page)).toBe(naam);
-  for (const scherm of ["vandaag", "mail", "agenda", "taken", "bestanden", "contacten", "meer", "instellingen", "instellingen/thema", "instellingen/ondertekening", "instellingen/meldingen"]) { await naar(page, `#${scherm}`); await page.waitForTimeout(250); await past(page, `${naam}: ${scherm}`); await foto(page, `kader-${naam}-${scherm.replace("/", "-")}`); }
+  for (const scherm of ["vandaag", "mail", "agenda", "taken", "bestanden", "contacten", "meer", "instellingen", "instellingen/thema", "instellingen/ondertekening", "instellingen/meldingen"]) { await naarRust(page, `#${scherm}`); await past(page, `${naam}: ${scherm}`); await foto(page, `kader-${naam}-${scherm.replace("/", "-")}`); }
   await naar(page, "#agenda"); if (await page.locator("#balkNieuw").isVisible()) { await page.locator("#balkNieuw").click(); await past(page, `${naam}: nieuw`); await page.locator("[data-nieuw=agenda]").click(); } else if (await page.locator("#doeBalk").isVisible()) { await page.locator("#doeBalk").click(); await past(page, `${naam}: zoek of doe iets`); await page.locator("#doeDlg [data-i]", { hasText: "Afspraak" }).click(); } else await page.locator("#newEvent").click();
   await expect(page.locator("#eventDlg")).toBeVisible(); await past(page, `${naam}: afspraak`); await foto(page, `kader-${naam}-afspraak`);
 });
 
 for (const naam of LOS) test(`een losse stijl op echte schermen: ${naam}, met zijn eigen kleuren en met een thema`, async ({ page, request }) => {
-  const om = (uur: number) => new Date().setHours(uur, 0, 0, 0);
+  await page.addInitScript(volgLaden); const om = (uur: number) => new Date().setHours(uur, 0, 0, 0);
   for (const [pad, data] of [["events", { title: "Overleg", start: om(9), end: om(10) }], ["events", { title: "Avondeten", start: om(23), end: om(23) + 18e5 }], ["taken", { titel: "Offerte nakijken", datum: new Date().toISOString().slice(0, 10) }]] as const) expect((await request.post(`/api/${pad}`, { headers: kop, data })).ok(), pad).toBe(true);
   // Staat er een foto achter, dan zegt de opmaak niet hoe goed iets te lezen is: dan meten we op het beeld zelf. Dat duurt langer.
   const opFoto = /"achter": "foto/.test(fs.readFileSync(`stijlen/${naam}/stijl.json`, "utf8")), slecht: string[] = []; if (opFoto) { test.setTimeout(150_000); await page.emulateMedia({ reducedMotion: "reduce" }); } await openOp(page, "vandaag");
   for (const thema of ["standaard", "contrast"]) for (const [licht, w] of Object.entries({ licht: { thema: "licht" }, donker: { thema: "donker" }, zwart: { thema: "donker", zwart: true } })) {
     await request.put("/api/settings/thema", { headers: kop, data: { skin: naam, thema } }); await page.evaluate((w) => localStorage.setItem("eigen-weergave", w), JSON.stringify(w));
     await page.goto("/#vandaag"); await page.reload(); await expect(page.locator("#dagHeld svg:visible, .opbouw svg:visible").first()).toBeVisible();
-    for (const scherm of ["vandaag", "mail", "agenda", "meer", "instellingen", "instellingen/thema"]) { await naar(page, `#${scherm}`); await page.waitForTimeout(250); slecht.push(...(opFoto ? await slechtOpDePunten(page, "body", 2) : await onleesbaar(page)).map((t) => `${thema} ${licht} ${scherm}: ${t}`)); }
+    for (const scherm of ["vandaag", "mail", "agenda", "meer", "instellingen", "instellingen/thema"]) { await naarRust(page, `#${scherm}`); slecht.push(...(opFoto ? await slechtOpDePunten(page, "body", 2) : await onleesbaar(page)).map((t) => `${thema} ${licht} ${scherm}: ${t}`)); }
   }
   expect(slecht).toEqual([]);
 });
