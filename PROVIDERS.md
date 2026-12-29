@@ -216,7 +216,7 @@ kopieën, adressen, netwerken, firewalls, opslag, SSH-sleutels, domeinen en cert
 - **Geheimen**: alles wat de aanbieder teruggeeft gaat eerst langs `schoon.ts`. Van een sleutel of wachtwoord blijft alleen over dat hij er is.
 - **Bij elkaar leggen** (`samen.ts`): wat je cloud zelf weet naast wat de aanbieder zegt, waar het aan vastzit, van wie het is, en wat er anders staat. "Kost
   misschien onnodig geld" staat er alleen bij iets wat nergens aan hangt, of wat van je cloud was en niet meer gebruikt wordt.
-- **Wanneer**: de leider kijkt elk uur, na werk aan je servers, en als iemand op verversen tikt (hooguit eens per vijf minuten per aanbieder). Alleen een echte
+- **Wanneer**: de leider kijkt elk uur, na werk aan je servers, en als iemand op verversen tikt (hooguit eens per minuut). Alleen een echte
   wijziging gaat naar de tabellen. Hoe lang de wijzigingen blijven staat bij Regels.
 - **Prijzen** staan er alleen als de aanbieder ze bij het onderdeel zelf geeft of als je cloud de prijs van een server al wist. Al het andere staat bij *Kosten*.
 
