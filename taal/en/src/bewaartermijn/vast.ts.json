@@ -1,0 +1,13 @@
+{
+ "Dit bericht ligt vast tot en met {0}. Daarom kan het niet weg.": "This message is locked until {0}. That is why it can't be removed.",
+ "Door dit label ligt deze mail vast. Daarom kan het label er niet af.": "This mail is locked because of this label. That is why the label can't be removed.",
+ "{0} van deze berichten liggen vast, het langst tot en met {1}. Haal die uit je keuze.": "{0} of these messages are locked, the longest until {1}. Remove them from your selection.",
+ "Dit bestand ligt vast tot en met {0}. Daarom kan het niet weg.": "This file is locked until {0}. That is why it can't be removed.",
+ "Dit ligt vast tot en met {0}, door de map waar het in staat. Verplaatsen kan alleen binnen die map.": "This is locked until {0}, because of the folder it is in. You can only move it within that folder.",
+ "Dit bestand ligt vast tot en met {0}. Tot die tijd kan er niets anders in komen. Bij Bewaartermijnen zie je waarom.": "This file is locked until {0}. Until then its contents can't change. Under Retention periods you see why.",
+ "Mail in deze map ligt vast, dit bericht tot en met {0}. Tot die tijd kan het niet naar een andere map.": "Mail in this folder is locked, this message until {0}. Until then it can't go to another folder.",
+ "Dit label heeft een bewaartermijn waardoor mail vastligt. Haal eerst die termijn weg bij Bewaartermijnen.": "This label has a retention period that locks mail. First remove that period under Retention periods.",
+ "Dit bestand ligt vast tot en met {0}, door de map waar het in staat. Daarom kan het niet weg.": "This file is locked until {0}, because of the folder it is in. That is why it can't be removed.",
+ "In deze map ligt iets vast tot en met {0}. Daarom kan hij niet weg. Bij Bewaartermijnen zie je waarom.": "Something in this folder is locked until {0}. That is why it can't be removed. Under Retention periods you see why.",
+ "Eén van deze berichten ligt vast tot en met {0}. Haal die uit je keuze.": "One of these messages is locked until {0}. Remove it from your selection."
+}
