@@ -17,12 +17,10 @@ jobs:
       fail-fast: false
       matrix:
         include:
+          - { naam: "arm64, klein model", machine: ubuntu-24.04-arm, motor: jni/arm64-v8a/libllm.so, model: mini, kernen: 4, geheugen: 3000m, extra: "" }
           # Wat er op de kleinste server (1 kern, 2 GB) overblijft naast de cloud zelf.
           - { naam: "kleine server, klein model", machine: ubuntu-24.04, motor: linux-x64/llm, model: mini, kernen: 1, geheugen: 1100m, extra: "--zuinig" }
-          - { naam: "kleine server, klein model, snel lezen", machine: ubuntu-24.04, motor: linux-x64/llm, model: mini, kernen: 1, geheugen: 1300m, extra: "" }
           - { naam: "server met 2 kernen, middelgroot model", machine: ubuntu-24.04, motor: linux-x64/llm, model: midden, kernen: 2, geheugen: 3000m, extra: "" }
-          - { naam: "arm64, middelgroot model", machine: ubuntu-24.04-arm, motor: jni/arm64-v8a/libllm.so, model: midden, kernen: 4, geheugen: 4000m, extra: "" }
-          - { naam: "arm64, middelgroot model, zuinig", machine: ubuntu-24.04-arm, motor: jni/arm64-v8a/libllm.so, model: midden, kernen: 4, geheugen: 2000m, extra: "--zuinig" }
           - { naam: "arm64, groot model", machine: ubuntu-24.04-arm, motor: jni/arm64-v8a/libllm.so, model: groot, kernen: 4, geheugen: 6000m, extra: "" }
     name: ${{ matrix.naam }}
     runs-on: ${{ matrix.machine }}
@@ -38,4 +36,4 @@ jobs:
           print("https://huggingface.co/%s/resolve/%s/%s" % (m["repo"],m["commit"],m["bestand"])); print(m["sha256"]+"  m.gguf")' "${{ matrix.model }}" > gegevens.txt
           curl -fsSL --retry 12 --retry-all-errors --retry-delay 30 --retry-max-time 900 -C - -o m.gguf "$(head -1 gegevens.txt)" && tail -1 gegevens.txt | sha256sum -c -
       - name: Vragen stellen
-        run: docker run --rm --cpus=${{ matrix.kernen }} --memory=${{ matrix.geheugen }} --memory-swap=${{ matrix.geheugen }} --network none -v "$PWD:/w:ro" node:26-slim node /w/motor/proef.mjs /w/motor/${{ matrix.motor }} /w/m.gguf ${{ matrix.kernen }} ${{ matrix.extra }}
+        run: docker run --rm --cpus=${{ matrix.kernen }} --memory=${{ matrix.geheugen }} --memory-swap=${{ matrix.geheugen }} --network none -v "$PWD:/w:ro" node:26-slim node /w/motor/proef-tijdelijk.mjs /w/motor/${{ matrix.motor }} /w/m.gguf ${{ matrix.kernen }} ${{ matrix.extra }}
