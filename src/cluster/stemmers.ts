@@ -6,7 +6,7 @@
  * stond de hele cloud stil. Dan stemt alleen de leider. Een cloud met een reserve en zonder scheidsrechter werkt dus door als de reserve wegvalt.
  *
  * In plaats van een scheidsrechter kan een telefoon meestemmen (telefoon/stem.ts). Die is er niet altijd, dus hij telt alleen zolang hij er is:
- * gaat hij weg, of valt de reserve weg, dan stemt alleen de leider weer.
+ * gaat hij weg, of valt de reserve weg, dan stemt alleen de leider weer. Voor je eigen opslag (opslagstem/) geldt precies hetzelfde.
  */
 import type { Member } from "./config.js";
 

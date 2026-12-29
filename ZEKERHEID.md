@@ -58,3 +58,23 @@ de eigen gegevens wil, bijvoorbeeld met één server. Het staat uit tot de eigen
 - Het is een extra, geen vervanging van de back-up: een telefoon raakt sneller stuk of kwijt dan een server. In "Waar alles staat" telt hij dus niet mee als plek.
 - **Tests**: `test/telefoonkopie.test.ts` (met de echte Java-code tegen een cloud), `KopieRegelTest.java`, `test/browser/telefoonkopie.spec.ts`. Niet geprobeerd
   op een echte telefoon.
+
+## Zelfcontrole
+
+De app loopt zelf na of alles op je telefoon echt werkt (Instellingen, Hulp, Zelfcontrole). Er wordt alleen gekeken: er verandert niets, en wat uit staat gaat niet aan.
+
+| Wat | Hoe | Waar |
+| --- | --- | --- |
+| Verbinding, op de achtergrond | De weg die de app zelf neemt, en de tijden waarop Android hem liet werken | `Zelfcontrole.java`, `ZelfRegels.java` |
+| Foto's | De SHA-256 van de 40 nieuwste tegen de cloud, en er één terughalen: byte voor byte gelijk | idem, `POST /api/zelfcontrole/fotos` |
+| Agenda, contacten | Na een gewone ronde: staat aan twee kanten hetzelfde? | `CalendarSync.inCloud`/`hier`, `ContactsSync` |
+| Mail, meebeslissen, bijwerken, meldingen | Wat de pagina zelf kan vragen | `web/features/zelfcontrole.js` (`KIJK`) |
+| Kopie | Vingerafdruk, de database nalopen en de inhoud van een paar bestanden | `KopieActivity.java` (`NAKIJKEN`) |
+| Zonder internet | Vliegtuigstand aan, en alles openen via de service worker; daarna kijken of de cloud terugkomt | `web/features/zelfcontrole.js` (`proefZonder`) |
+| Herstelblad | In Beheer: met wat op het blad staat de kluis uit de opslag halen, zonder iets te veranderen | `proefBlad` in `src/console/herstelsleutel.ts`, `#bladproef` |
+
+- Elke uitkomst is een stand (goed, let, mis, uit, doen, later) met een code en getallen. De webapp maakt er een zin van, dus een onderdeel erbij is een regel in `DELEN`, de zinnen in `ZINNEN`, en
+  een functie in `KIJK` of een uitkomst uit de app. `test/zelfcontrole.test.ts` faalt als een code geen zin heeft.
+- De cloud bewaart de laatste uitslag per toestel (`src/zelfcontrole`), alleen voor die persoon. In het logboek komt alleen welke onderdelen niet goed zijn, en alleen als dat veranderde.
+- Grenzen: video's en foto's boven 200 MB worden niet nagekeken. Weten we niet sinds wanneer foto's meegaan (een app van voor deze versie), dan telt niet mee wat ouder is dan de oudste gevonden foto.
+

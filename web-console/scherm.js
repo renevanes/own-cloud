@@ -1,7 +1,7 @@
 /** Welk scherm bij welk adres hoort, en het begin. */
 import { $, api } from "./basis.js";
 import { renderCreate } from "./beginnen.js";
-import { renderNieuwBlad } from "./blad.js";
+import { renderBladProef, renderNieuwBlad } from "./blad.js";
 import { renderDash } from "./dashboard.js";
 import { renderRecover, renderRecoverDienst } from "./herstel.js";
 import { renderHub } from "./hub.js";
@@ -57,6 +57,7 @@ export async function render() {
   // De herstelsleutel bekijken of controleren (ook vanaf de herinnering op het overzicht).
   if (hash === "sleutelcontrole" || hash === "herstelsleutel") return stepKey(!!config.alleenDienst, hash === "sleutelcontrole" ? "check" : "show");
   if (hash === "nieuwblad") return renderNieuwBlad();
+  if (hash === "bladproef") return renderBladProef();
   if (hash === "opslagmaken") return renderOpslagMaken();
   if (hash === "opruimen") return renderOpruimen();
   if (hash === "verder") return renderVerder();

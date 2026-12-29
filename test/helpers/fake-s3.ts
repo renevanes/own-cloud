@@ -16,7 +16,10 @@ export function fakeS3() {
   /** `hangt`: geen antwoord geven, zoals bij een storing. `ingetrokken`: toegangssleutels die niet meer werken.
    *  `bestandMs`: zo lang duurt het voordat een bestand (mail, foto) is aangenomen. Wijzigingen in de database gaan gewoon door.
    *  `traag`: waar hij met dit verzoek op wacht. */
-  const st = { /** Wie wat deed: "PUT bucket sleutel". */ wie: new Set<string>(), hangt: false, /** Buckets die een slot per bestand weigeren, zoals een aanbieder zonder object-lock. */ geenSlot: new Set<string>(), /** Buckets waar de sleutel mag lezen en toevoegen, maar niets wissen. */ nietWissen: new Set<string>(), /** Wie daar toch mag wissen: de sleutel van de eigenaar. */ eigenaar: new Set<string>(), /** Zoveel oude versies per antwoord op ListObjectVersions. */ versiesPerBlad: 1000, bestandMs: 0, /** Zo lang duurt het voordat iets uit het archief te lezen is. */ terugMs: 0, ingetrokken: new Set<string>(), traag: (_methode: string, _bucket: string, _key: string): Promise<void> | null => null };
+  const st = { /** Wie wat deed: "PUT bucket sleutel". */ wie: new Set<string>(), hangt: false, /** Buckets die een slot per bestand weigeren, zoals een aanbieder zonder object-lock. */ geenSlot: new Set<string>(), /** Buckets waar de sleutel mag lezen en toevoegen, maar niets wissen. */ nietWissen: new Set<string>(), /** Wie daar toch mag wissen: de sleutel van de eigenaar. */ eigenaar: new Set<string>(), /** Zoveel oude versies per antwoord op ListObjectVersions. */ versiesPerBlad: 1000, bestandMs: 0, /** Zo lang duurt het voordat iets uit het archief te lezen is. */ terugMs: 0, ingetrokken: new Set<string>(), traag: (_methode: string, _bucket: string, _key: string): Promise<void> | null => null,
+    /** Alleen schrijven als er nog staat wat je las: `goed`, `negeert` (schrijft altijd, zoals een aanbieder die het niet kent) of `los` (kijkt wel, maar twee tegelijk lukken allebei). */
+    voorwaarde: "goed" as "goed" | "negeert" | "los", /** Wil het merk zonder aanhalingstekens. */ kaal: false };
+  const merk = (b: Buffer) => crypto.createHash("md5").update(b).digest("hex");
   const server = http.createServer((req, res) => {
     const chunks: Buffer[] = [];
     req.on("data", (d) => chunks.push(d));
@@ -91,14 +94,22 @@ export function fakeS3() {
         // Zoals het echte S3: een Content-MD5 moet kloppen, en is verplicht in een bucket met object-lock.
         const md5 = req.headers["content-md5"];
         if (md5 ? md5 !== crypto.createHash("md5").update(body).digest("base64") : b.lock) return err(400, "BadDigest");
-        const v = { id: b.versioning ? `v${++n}` : "null", body, lockedUntil: slot, klasse, at: Date.now() };
-        b.objects.set(key, b.versioning ? [...vs, v] : [v]);
-        return send(200);
+        const v = { id: b.versioning ? `v${++n}` : "null", body, lockedUntil: slot, klasse, at: Date.now() }, zetNeer = () => {
+          b.objects.set(key, b.versioning ? [...(b.objects.get(key) ?? []), v] : [v]);
+          res.writeHead(200, { etag: `"${merk(body)}"` }); res.end();
+        };
+        const als = req.headers["if-match"], nieuw = req.headers["if-none-match"];
+        if (st.voorwaarde !== "negeert" && (als || nieuw)) {
+          const er = b.objects.get(key)?.at(-1)?.body ?? null;
+          if (nieuw ? er : !er || als !== (st.kaal ? merk(er) : `"${merk(er)}"`)) return err(er || nieuw ? 412 : 404, "PreconditionFailed");
+          if (st.voorwaarde === "los") return void setTimeout(zetNeer, 15);
+        }
+        return zetNeer();
       }
       const cur = vs[vs.length - 1];
       if (req.method === "POST" && u.searchParams.has("restore")) { if (!cur?.body) return err(404, "NoSuchKey"); if ((cur.terug ?? 0) > Date.now()) return err(409, "RestoreAlreadyInProgress"); cur.terug = Date.now() + st.terugMs; return send(202); }
       if (req.method === "GET" && cur?.body && dicht(cur)) return err(403, "InvalidObjectState");
-      if (req.method === "GET" || req.method === "HEAD") return cur?.body ? (res.writeHead(200, cur.lockedUntil ? { "x-amz-object-lock-mode": "GOVERNANCE", "x-amz-object-lock-retain-until-date": new Date(cur.lockedUntil).toISOString() } : {}), res.end(req.method === "GET" ? cur.body : undefined)) : err(404, "NoSuchKey");
+      if (req.method === "GET" || req.method === "HEAD") return cur?.body ? (res.writeHead(200, { etag: `"${merk(cur.body)}"`, ...(cur.lockedUntil ? { "x-amz-object-lock-mode": "GOVERNANCE", "x-amz-object-lock-retain-until-date": new Date(cur.lockedUntil).toISOString() } : {}) }), res.end(req.method === "GET" ? cur.body : undefined)) : err(404, "NoSuchKey");
       if (req.method === "DELETE") {
         if (st.nietWissen.has(bucketName) && !(wie && st.eigenaar.has(wie))) return err(403, "AccessDenied");
         const vid = u.searchParams.get("versionId");

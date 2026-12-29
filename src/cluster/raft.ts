@@ -51,7 +51,7 @@ export interface RaftHooks {
   voorOverdracht?: () => Promise<void>;
   /** Wordt in elke heartbeat meegestuurd (bijv. tot waar de opslag bijgewerkt is). */
   leaderExtras?: () => { uploadedSeq: number; opvolging?: number };
-  /** De lijnen met telefoons die mee kunnen stemmen (telefoon/lijn.ts). */
+  /** De lijnen met telefoons die mee kunnen stemmen (telefoon/lijn.ts), en met je eigen opslag (opslagstem/stemmen.ts). */
   telefoons?: Telefoonlijnen;
 }
 export interface Telefoonlijnen {
@@ -60,6 +60,8 @@ export interface Telefoonlijnen {
   open(): Map<string, number>;
   /** Meldde deze telefoon zich net zelf? Dan kost een bericht hem niets extra. */
   net(id: string): boolean;
+  /** De leider is stil: kijk alvast. Je opslag telt pas mee voor een ander als die lang genoeg zag dat er niets veranderde (opslagstem/stem.ts). */
+  alvast?(id: string): void;
 }
 
 interface PeerState { nextSeq: number; ackSeq: number; lastAckSentAt: number; lastContact: number; inflight: boolean; needsRestoreSent: number; /** Welke telefoons deze server bereikt. */ telefoons?: string[]; /** De groep die hij het laatst van ons kreeg. */ kent?: Member[] }
@@ -81,6 +83,8 @@ export class RaftNode {
   knownDurable = 0;
   durableSeq = 0;
   lastHeard = Date.now();
+  /** Bij welke stilte we al in de opslag keken. */
+  private keekAl = 0;
   leaseUntil = 0;
   peers = new Map<string, PeerState>();
   private electionTimeout = 0;
@@ -156,9 +160,13 @@ export class RaftNode {
   /** Alle leden die een server zijn, dus zonder telefoon. */
   get servers() { return this.members.filter((m) => !m.telefoon); }
   /** De telefoon die nu meestemt, of null. */
-  get stemtTelefoon() { return this.members.find((m) => m.telefoon && m.voter)?.id ?? null; }
+  get stemtTelefoon() { return this.members.find((m) => m.telefoon && !m.opslag && m.voter)?.id ?? null; }
+  /** De naam van je eigen opslag die nu meestemt (opslagstem/), of null. */
+  get stemtOpslag() { return this.members.find((m) => m.opslag && m.voter)?.opslag ?? null; }
+  /** Telt dit lid mee bij het kiezen van een leider, of nog mee sinds een wisseling die loopt? */
+  telt(id: string) { return this.groepen().some((g) => g.some((m) => m.id === id)); }
 
-  /** Een bericht aan een ander lid. Een telefoon is niet te bellen: die hangt zelf aan de lijn, en heeft soms even nodig om wakker te worden. */
+  /** Een bericht aan een ander lid. Een telefoon is niet te bellen: die hangt zelf aan de lijn, en heeft soms even nodig om wakker te worden. Je opslag ook niet (opslagstem/). */
   private vraag<T>(m: Member, bericht: unknown): Promise<T> {
     if (!m.telefoon) return rpc<T>(this.key, m.clusterUrl, bericht, this.t.rpcTimeout);
     return this.hooks.telefoons ? this.hooks.telefoons.vraag<T>(m.id, bericht, 3 * this.t.rpcTimeout) : Promise.reject(new Error("geen lijn met een telefoon"));
@@ -195,8 +203,10 @@ export class RaftNode {
     if (stil > 2000) this.haperingen = [...this.haperingen, { ts: now, ms: stil, wat: watWasTraag(now - stil, now) }].slice(-20);
     if (this.role === "leader") {
       this.leaderTick(now);
-    } else if (this.self.kind === "data" && this.isVoter(this.self.id) && now - this.lastHeard > this.electionTimeout) {
-      if (now >= this.volgendePeiling) void this.peil();
+    } else if (this.self.kind === "data" && this.isVoter(this.self.id)) {
+      const wacht = now - this.lastHeard, opslag = this.members.find((m) => m.opslag && m.voter);
+      if (opslag && wacht > this.t.electionMin - this.t.sticky && this.keekAl !== this.lastHeard) { this.keekAl = this.lastHeard; this.hooks.telefoons?.alvast?.(opslag.id); }
+      if (wacht > this.electionTimeout && now >= this.volgendePeiling) void this.peil();
     }
     this.flushWaiters();
   }
@@ -292,11 +302,10 @@ export class RaftNode {
 
   /** Welke telefoon nu mee kan stemmen (telefoon/stem.ts). Zolang de vorige wisseling nog loopt, verandert er niets. */
   private kiesTelefoon(leden: Member[], nu: number): string | null {
-    const mag = leden.filter((m) => m.telefoon).map((m) => m.id);
-    if (this.gesloten || !mag.length || !metTelefoon(leden)) return this.telefoon.geen(); // op slot: je telefoon hoort bij de cloud die verderging
+    if (this.gesloten || !leden.some((m) => m.telefoon) || !metTelefoon(leden)) return this.telefoon.geen(); // op slot: je telefoon hoort bij de cloud die verderging
     if (this.eerder.length) return this.telefoon.stemt;
     const r = this.peers.get(leden.find((m) => !m.telefoon && m.voter && m.id !== this.self.id)?.id ?? ""), er = this.telefoonsEr();
-    return this.telefoon.kies({ nu, reserve: { gehoord: r?.lastContact ?? 0, bij: !!r && r.ackSeq >= (this.log?.last().seq ?? 0) - 50 }, lijnen: mag.flatMap((id) => (er.has(id) ? [{ id, sinds: er.get(id)! }] : [])) });
+    return this.telefoon.kies({ nu, reserve: { gehoord: r?.lastContact ?? 0, bij: !!r && r.ackSeq >= (this.log?.last().seq ?? 0) - 50 }, lijnen: leden.flatMap((m) => (m.telefoon && er.has(m.id) ? [{ id: m.id, sinds: er.get(m.id)!, rang: m.rang }] : [])) });
   }
 
   /**
@@ -305,6 +314,8 @@ export class RaftNode {
    */
   private telefoonNodig(m: Member, nu: number): boolean {
     const p = this.peer(m.id), stil = this.voters().some((v) => !v.telefoon && v.id !== this.self.id && nu - this.peer(v.id).lastAckSentAt > this.t.lease / 3);
+    // Schrijven in je opslag: niet vaker dan nodig om de leiding te houden.
+    if (m.opslag && nu - p.lastAckSentAt < this.t.lease / 4 && p.kent === this.members) return false;
     return stil || this.eerder.length > 0 || (m.voter && p.kent !== this.members) || (nu - p.lastAckSentAt > 60 * this.t.lease && !!this.hooks.telefoons?.net(m.id));
   }
 
@@ -591,7 +602,7 @@ export class RaftNode {
       lastSeq: last.seq, lastTerm: last.term, durableSeq: this.durableSeq, leaseUntil: this.leaseUntil,
       leaderSince: this.role === "leader" ? this.leaderSince : null,
       members: this.servers,
-      telefoon: this.stemtTelefoon,
+      telefoon: this.stemtTelefoon, opslag: this.stemtOpslag,
       gehoord: (this.role === "leader" ? 0 : Date.now() - this.lastHeard) as number | undefined, // zo lang geleden de laatste keer van een leider (bereik.ts)
       ...(this.gesloten ? { opgevolgd: true } : {}),
       draaitMs: Date.now() - this.gestart as number | undefined, // oudere versies sturen dit niet mee

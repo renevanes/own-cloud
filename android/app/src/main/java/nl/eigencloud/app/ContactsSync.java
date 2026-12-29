@@ -125,6 +125,49 @@ final class ContactsSync {
         return changed.size();
     }
 
+    /** Wat al onder een ander account op deze telefoon staat (TelefoonContacten), hoeft niet nog eens onder Eigen Cloud: dat is {@code bekend}. */
+    private static List<Object> contacten(Context c, CloudApi api) throws IOException {
+        List<Object> l = Json.asList(api.getJson(Prefs.flag(c, Prefs.CONTACTS_IN) ? "/api/contacts?toestel=" + TelefoonContacten.toestel(c) : "/api/contacts"));
+        if (l == null) throw new IOException("Onverwacht antwoord van /api/contacts");
+        return l;
+    }
+
+    // ───────── Zelfcontrole: staat aan twee kanten hetzelfde? ─────────
+
+    static Map<String, String> inCloud(Context c, CloudApi api) throws IOException {
+        Map<String, String> uit = new HashMap<>();
+        for (Object o : contacten(c, api)) {
+            Map<String, Object> e = Json.asMap(o);
+            if (e != null && e.get("id") != null && !Boolean.TRUE.equals(e.get("bekend"))) uit.put(Json.jsString(e.get("id")), str(e.get("name")) + "\n" + str(e.get("email")) + "\n" + str(e.get("phone")));
+        }
+        return uit;
+    }
+
+    /** Wat er echt in de contacten-app staat, onder het account van deze cloud. */
+    static Map<String, String> hier(Context c) {
+        ContentResolver cr = c.getContentResolver();
+        String[] wie = {ACCOUNT_TYPE, Clouds.rekening(c)};
+        Map<Long, String> id = new HashMap<>();
+        Map<Long, String[]> velden = new HashMap<>();
+        try (Cursor cur = cr.query(RawContacts.CONTENT_URI, new String[]{RawContacts._ID, RawContacts.SOURCE_ID}, RawContacts.ACCOUNT_TYPE + " = ? AND " + RawContacts.ACCOUNT_NAME + " = ? AND " + RawContacts.DELETED + " = 0 AND " + RawContacts.DIRTY + " = 0", wie, null)) {
+            while (cur != null && cur.moveToNext()) if (!cur.isNull(1)) { id.put(cur.getLong(0), cur.getString(1)); velden.put(cur.getLong(0), new String[] {"", "", ""}); }
+        }
+        try (Cursor cur = cr.query(Data.CONTENT_URI, new String[]{Data.RAW_CONTACT_ID, Data.MIMETYPE, Data.DATA1}, RawContacts.ACCOUNT_TYPE + " = ? AND " + RawContacts.ACCOUNT_NAME + " = ?", wie, null)) {
+            while (cur != null && cur.moveToNext()) {
+                String[] v = velden.get(cur.getLong(0));
+                String mime = cur.getString(1);
+                int plek = StructuredName.CONTENT_ITEM_TYPE.equals(mime) ? 0 : Email.CONTENT_ITEM_TYPE.equals(mime) ? 1 : Phone.CONTENT_ITEM_TYPE.equals(mime) ? 2 : -1;
+                if (v != null && plek >= 0 && !cur.isNull(2)) v[plek] = cur.getString(2).trim();
+            }
+        }
+        Map<String, String> uit = new HashMap<>();
+        for (Map.Entry<Long, String> e : id.entrySet()) uit.put(e.getValue(), String.join("\n", velden.get(e.getKey())));
+        return uit;
+    }
+
+    /** Hoeveel je in de contacten-app wijzigde dat nog niet naar je cloud is. */
+    static int wacht(Context c) { return dirty(c.getContentResolver(), Clouds.rekening(c)).size(); }
+
     static int run(Context c, CloudApi api) throws IOException {
         if (!Prefs.flag(c, Prefs.CONTACTS) || !permitted(c)) return -1;
         if (Clouds.weg(c)) return -1; // intussen losgekoppeld
@@ -132,9 +175,7 @@ final class ContactsSync {
         String rekening = Clouds.rekening(c);
         ContentResolver cr = c.getContentResolver();
         pushLocal(c, api, cr, rekening);
-        // Wat al onder een ander account op deze telefoon staat (TelefoonContacten), hoeft niet nog eens onder Eigen Cloud.
-        List<Object> contacts = Json.asList(api.getJson(Prefs.flag(c, Prefs.CONTACTS_IN) ? "/api/contacts?toestel=" + TelefoonContacten.toestel(c) : "/api/contacts"));
-        if (contacts == null) throw new IOException("Onverwacht antwoord van /api/contacts");
+        List<Object> contacts = contacten(c, api);
 
         // Wat staat er al? cloud-id (SOURCE_ID) → rij, en de inhoud-hash (SYNC2).
         Map<String, Long> have = new HashMap<>();

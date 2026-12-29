@@ -45,7 +45,7 @@ public final class MainActivity extends Scherm {
     static final String EXTRA_HASH = "hash";
     /** Bij welke cloud een melding hoort ({@link Clouds}). */
     static final String EXTRA_CLOUD = "cloud";
-    private static final int REQ_FILES = 1, REQ_PERMS = 2, REQ_CAMERA = 3;
+    private static final int REQ_FILES = 1, REQ_PERMS = 2, REQ_CAMERA = 3, REQ_KOPIE = 4;
 
     private WebView web;
     private WebView vel; // vasthouden tot het afdrukken klaar is
@@ -419,6 +419,11 @@ public final class MainActivity extends Scherm {
             fileCallback = null;
             return;
         }
+        if (req == REQ_KOPIE) {
+            String deel = result == RESULT_OK && data != null ? data.getStringExtra(KopieActivity.DEEL) : null;
+            event(Json.obj("type", "zelfcontrole", "deel", deel == null ? ZelfRegels.deel("kopie", "doen", "vinger") : Json.parseObject(deel)));
+            return;
+        }
         if (req != REQ_FILES || fileCallback == null) { super.onActivityResult(req, result, data); return; }
         List<Uri> uris = new ArrayList<>();
         if (result == RESULT_OK && data != null) {
@@ -743,6 +748,26 @@ public final class MainActivity extends Scherm {
         /** De kopie bekijken, ook als er geen cloud is. */
         @JavascriptInterface
         public void kopieOpen() { if (trusted()) main.post(() -> startActivity(new Intent(MainActivity.this, KopieActivity.class))); }
+
+        /** Zelfcontrole (web/features/zelfcontrole.js): elke uitkomst komt als gebeurtenis "zelfcontrole", zie {@link Zelfcontrole}. */
+        @JavascriptInterface
+        public void zelfcontrole() { if (trusted() && isCloud(Uri.parse(currentUrl))) Zelfcontrole.start(Clouds.vast(MainActivity.this), MainActivity.this::event); }
+
+        /** Doet de kopie op deze telefoon het? Eerst je vingerafdruk of pincode; de uitslag komt als dezelfde gebeurtenis. */
+        @JavascriptInterface
+        public void zelfcontroleKopie() {
+            if (trusted()) main.post(() -> startActivityForResult(new Intent(MainActivity.this, KopieActivity.class).putExtra(KopieActivity.NAKIJKEN, Clouds.nr(MainActivity.this)), REQ_KOPIE));
+        }
+
+        /** Wat Beheer over je herstelblad zei toen je het daar het laatst nakeek, of "null". */
+        @JavascriptInterface
+        public String zelfcontroleBlad() { String s = trusted() ? Prefs.str(MainActivity.this, Zelfcontrole.BLAD) : null; return s == null ? "null" : s; }
+
+        /** De instellingen van Android voor deze app: batterij, toestemmingen, meldingen. */
+        @JavascriptInterface
+        public void appInstellingen() {
+            if (trusted()) main.post(() -> startActivity(new Intent(android.provider.Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.fromParts("package", getPackageName(), null))));
+        }
 
         /** Voorlezen (web/shared/voorlezen.js), als json; {} = stil. */
         @JavascriptInterface

@@ -141,3 +141,20 @@ export function bladOud(c: AdminConfig): "geen" | "opslag" | "vroeger" | "elders
   const nu = opBlad(c).map(afdruk);
   return h.blad.opslag.every((x) => nu.includes(x)) && h.blad.opslag.length >= nu.length ? null : "opslag";
 }
+
+// ───────── Klopt het blad echt? ─────────
+
+export interface BladProef { op: number; stand: "goed" | "let" | "mis"; code: "ok" | "deels" | "opslag" | "ander"; n: { open: number; plekken: number }; /** Van welke cloud het blad is. */ cloud: string }
+/**
+ * Doet wat een nieuwe telefoon zou doen: met alleen wat er op het blad staat je instellingen uit de opslag halen, en kijken of het die van deze cloud zijn.
+ * Ze gaan meteen weer weg, en in de opslag verandert niets. Zonder `stores` (de sleutel is overgetypt) nemen we de opslag die nu op het blad hoort.
+ */
+export async function proefBlad(c: AdminConfig, sleutel: string, stores?: StoreConfig[], nu = Date.now()): Promise<BladProef> {
+  const horen = opBlad(c), op = stores ?? horen, cloud = c.domain ?? "";
+  if (sleutel !== opPapier(c)) return { op: nu, stand: "mis", code: "ander", n: { open: 0, plekken: op.length }, cloud };
+  const open = (await Promise.all(op.map((s) => leesMetBlad(sleutel, s).then((x) => x.masterKey === c.masterKey, () => false)))).filter(Boolean).length;
+  const plekken = Math.max(op.length, horen.length);
+  // Iemand heeft het in handen, en er staat precies op wat er nu op hoort.
+  if (stores && open === plekken && bladOud(c) && JSON.stringify(stores) === JSON.stringify(leesBladCode(bladCode(c)).stores)) noteerBlad(c, nu);
+  return { op: nu, ...(!open ? { stand: "mis", code: "opslag" } : open < plekken ? { stand: "let", code: "deels" } : { stand: "goed", code: "ok" }), n: { open, plekken }, cloud };
+}

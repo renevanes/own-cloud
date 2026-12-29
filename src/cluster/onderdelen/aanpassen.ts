@@ -25,7 +25,7 @@ export function kan(svc: ClusterService, r: Bewaard) {
   return {
     // Een telefoon geef je een naam bij Toestellen.
     naam: r.weg || r.soort === "apparaat" ? null : { eigen: eigenVan(svc, r) },
-    herstart: n && kanHerstart(svc, n) ? { niet: waaromNiet(svc, n), data: tel("data"), beslist: tel("witness") + (svc.raft.stemtTelefoon ? 1 : 0) } : null,
+    herstart: n && kanHerstart(svc, n) ? { niet: waaromNiet(svc, n), data: tel("data"), beslist: tel("witness") + (svc.raft.stemtTelefoon || svc.raft.stemtOpslag ? 1 : 0) } : null,
     groter: !!n && kanGroter(svc, n) && !beheerd(svc),
     weg: isRest(svc, r) && !beheerd(svc) ? { niet: waaromBlijft(svc, r) } : null,
   };

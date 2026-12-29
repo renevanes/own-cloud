@@ -14,7 +14,7 @@ import { voorkeur } from "./cluster/profiel.js";
 import { runtime } from "./cluster/runtime.js";
 import { clusterService } from "./cluster/routes.js";
 import { losse } from "./cluster/onderdelen/bewaard.js";
-import { telefoonGezond } from "./cluster/telefoon/leden.js";
+import { buitenstem } from "./zekerheid/meebeslist.js";
 import { laatstGelukt } from "./cluster/testuitslag.js";
 import { db } from "./db.js";
 import { nogTeDoen } from "./doen.js";
@@ -26,6 +26,7 @@ import { ECHTE_GAST } from "./verbonden/schaduw.js";
 import { plekkenVan } from "./zekerheid/routes.js";
 import { telefoonKopieen } from "./zekerheid/kopiestand.js";
 import { thuisStand } from "./zekerheid/thuiskopie.js";
+import { uitslagenVan } from "./zelfcontrole/index.js";
 
 const DAG = 864e5;
 const tel = (sql: string) => db.prepare(sql).pluck().get() as number;
@@ -50,6 +51,7 @@ export function nuVan(me: number): Record<string, string> {
   uit.archief = ligtKlaar(me) ? "Er ligt een voorstel klaar" : !archief ? "Leeg" : archief === 1 ? "1 map of bestand" : `${archief} mappen en bestanden`;
   const klaar = wachtOpJa(me); if (klaar) uit.bewaartermijnen = klaar === 1 ? "1 lijst om te bekijken" : `${klaar} lijsten om te bekijken`;
   const open = nogTeDoen(me); uit.doen = open === 0 ? "Niets open" : open === 1 ? "1 punt open" : `${open} punten open`;
+  const zelf = uitslagenVan(me).map((u) => u.delen.filter((d) => d.stand === "mis").length), mis = zelf.reduce((n, m) => n + m, 0); if (zelf.length) uit.zelfcontrole = mis === 0 ? "Alles werkt" : mis === 1 ? "1 ding niet goed" : `${mis} dingen niet goed`;
   if (me !== OWNER_ID) return uit;
   const regels = Object.keys(beleidVan("cloud")).length, mensen = countUsers(), gasten = tel(`SELECT COUNT(*) FROM gasten WHERE ${ECHTE_GAST}`), groepen = alleGroepen().length, svc = clusterService();
   uit.afspraken = regels === 0 ? "Nog geen regels" : regels === 1 ? "1 regel" : `${regels} regels`;
@@ -62,7 +64,7 @@ export function nuVan(me: number): Record<string, string> {
   uit.profiel = Object.values(svc.cfg.providers).some((x) => x.api) ? "Via je aanbieder" : PROFIELEN.find((x) => x.id === v?.profiel)?.naam ?? "Nog niet gekozen";
   const p = plekken(svc), thuis = thuisStand();
   uit.zekerheid = p.alles; uit.nodes = p.servers; const nas = thuis.aan && !thuis.verlopen, mobiel = telefoonKopieen().length > 0; uit.thuiskopie = nas && mobiel ? "Op je NAS en je telefoon" : nas ? "Op je NAS" : mobiel ? "Op je telefoon" : "Staat uit"; uit.backuptests = getest(laatstGelukt(svc.db)); uit.backups = blijft(keuzes(svc).standaard.alles);
-  const mee = telefoonGezond(svc), derde = svc.nodes("status = 'ready' AND kind = 'witness'").length; uit.meebeslissen = mee ? (mee.stemt ? "Je telefoon beslist mee" : "Je telefoon is niet bereikbaar") : derde ? "Een scheidsrechter beslist mee" : "Niemand";
+  const mee = buitenstem(svc), derde = svc.nodes("status = 'ready' AND kind = 'witness'").length; uit.meebeslissen = mee?.wie === "opslag" ? (mee.stemt ? "Je opslag beslist mee" : "Je opslag beslist nu niet mee") : mee ? (mee.stemt ? "Je telefoon beslist mee" : "Je telefoon is niet bereikbaar") : derde ? "Een scheidsrechter beslist mee" : "Niemand";
   const los = losse(svc); if (los !== null) uit.onderdelen = los === 0 ? "Alles in gebruik" : los === 1 ? "1 ding misschien onnodig" : `${los} dingen misschien onnodig`;
   if (p.clouds) uit.clouds = p.clouds === 1 ? "1 in gebruik" : `${p.clouds} in gebruik`;
   return uit;

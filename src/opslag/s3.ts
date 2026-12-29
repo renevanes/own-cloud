@@ -21,6 +21,7 @@ export interface OpslagOpties { dir: string; bucket: string; accessKey: string; 
 
 export const STAND = ".stand";
 export const OUD = ".oud", OUD_DAGEN = 30;
+const MET_MERK = 64 * 1024;
 const BEZIG = ".bezig", SPELING_MS = 15 * 60_000, PER_KEER = 1000;
 
 class Nee extends Error { constructor(readonly status: number, readonly code: string, bericht: string) { super(bericht); } }
@@ -121,13 +122,31 @@ export function maakOpslag(o: OpslagOpties): http.Server {
       if (n !== groot) throw new Nee(400, "IncompleteBody", "Niet alles is aangekomen");
       if ((req.headers["content-md5"] && req.headers["content-md5"] !== som.toString("base64")) || (sha256 && sha.digest("hex") !== sha256)) throw new Nee(400, "BadDigest", "De inhoud is onderweg veranderd");
       await naarSchijf(tmp);
-      await fs.promises.mkdir(path.dirname(doel), { recursive: true, mode: 0o700 });
-      await vorigeBewaren(key, doel);
-      await fs.promises.rename(tmp, doel);
-      await naarSchijf(path.dirname(doel));
+      await omDeBeurt(key, async () => {
+        await alsHetKlopt(req, doel);
+        await fs.promises.mkdir(path.dirname(doel), { recursive: true, mode: 0o700 });
+        await vorigeBewaren(key, doel);
+        await fs.promises.rename(tmp, doel);
+        await naarSchijf(path.dirname(doel));
+      });
       res.writeHead(200, { etag: `"${som.toString("hex")}"` }).end();
     } finally { await fs.promises.rm(tmp, { force: true }); }
   }
+  /** Per bestand één tegelijk: tussen kijken wat er staat en het vervangen mag er niets anders bij komen. */
+  const beurten = new Map<string, Promise<unknown>>();
+  async function omDeBeurt(key: string, f: () => Promise<void>) {
+    const p = (beurten.get(key) ?? Promise.resolve()).then(f, f), stil = p.catch(() => {}); beurten.set(key, stil);
+    try { await p; } finally { if (beurten.get(key) === stil) beurten.delete(key); }
+  }
+  /** "Alleen als er nog staat wat ik las", of "alleen als er nog niets staat". Daarmee kan deze machine meebeslissen (cluster/opslagstem). */
+  async function alsHetKlopt(req: IncomingMessage, doel: string) {
+    const als = req.headers["if-match"], nieuw = req.headers["if-none-match"], nee = () => new Nee(412, "PreconditionFailed", "Er staat intussen iets anders");
+    if (nieuw !== undefined && nieuw !== "*") throw new Nee(501, "NotImplemented", "Dit kan hier niet");
+    if (nieuw && fs.existsSync(doel)) throw nee();
+    if (als !== undefined && (!fs.existsSync(doel) || (await merk(doel)) !== als.replace(/^"|"$/g, ""))) throw nee();
+  }
+  /** Alleen van kleine bestanden, zoals dat van de stem: van een video zou het minuten rekenen zijn. */
+  async function merk(f: string) { const { size } = await fs.promises.stat(f); return size > MET_MERK ? null : crypto.createHash("md5").update(await fs.promises.readFile(f)).digest("hex"); }
   /** Van elke dag blijft de eerste vorige inhoud staan; die kan niemand daarna nog vervangen. */
   async function vorigeBewaren(key: string, doel: string) {
     if (!fs.existsSync(doel)) return;
@@ -158,7 +177,13 @@ export function maakOpslag(o: OpslagOpties): http.Server {
     if (m !== "GET" && m !== "HEAD") throw new Nee(405, "MethodNotAllowed", "Dit kan hier niet");
     const f = await fs.promises.open(padVoor(dir, key), "r").catch(() => null), st = await f?.stat();
     if (!f || !st?.isFile()) { await f?.close(); throw new Nee(404, "NoSuchKey", "Dit bestand is er niet"); }
-    res.writeHead(200, { "content-length": st.size, "content-type": "application/octet-stream", "last-modified": st.mtime.toUTCString() });
+    const kop = { "content-length": st.size, "content-type": "application/octet-stream", "last-modified": st.mtime.toUTCString() };
+    if (st.size <= MET_MERK) {
+      // De inhoud en het merk uit dezelfde lezing: ook als het bestand net vervangen wordt horen ze bij elkaar.
+      const inhoud = await f.readFile().finally(() => f.close());
+      return void res.writeHead(200, { ...kop, "content-length": inhoud.length, etag: `"${crypto.createHash("md5").update(inhoud).digest("hex")}"` }).end(m === "HEAD" ? undefined : inhoud);
+    }
+    res.writeHead(200, kop);
     if (m === "HEAD") { await f.close(); return void res.end(); }
     // Valt het lezen halverwege stil, dan breekt de verbinding: nooit een half bestand dat er heel uitziet.
     await pipeline(f.createReadStream(), res).catch(() => { res.destroy(); });

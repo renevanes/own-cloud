@@ -23,6 +23,8 @@ import java.util.concurrent.Executors;
  */
 public final class SyncJob extends JobService {
     static final int PERIODIC = 1, MEDIA = 2, NOW = 3, PUSH = 4, VINK = 5, UPDATE = 6, SHARE_BASE = 100;
+    /** Tot wanneer agenda en contacten het laatst helemaal zijn langsgeweest ({@link Zelfcontrole}). */
+    static final String KLAAR = "sync.klaar";
     private static final ExecutorService POOL = Executors.newSingleThreadExecutor();
     private volatile boolean stopped, updateStop;
 
@@ -120,6 +122,7 @@ public final class SyncJob extends JobService {
     @Override
     public boolean onStartJob(JobParameters params) {
         Context c = getApplicationContext();
+        if (params.getJobId() == PERIODIC) Zelfcontrole.ronde(c);
         if (params.getJobId() == PUSH || params.getJobId() == VINK) { // niet achter een lange foto-back-up aansluiten
             new Thread(() -> {
                 try {
@@ -265,6 +268,7 @@ public final class SyncJob extends JobService {
         } catch (IOException | RuntimeException e) {
             Prefs.setStr(c, "contacts.error", e.getMessage());
         }
+        Prefs.setNum(c, KLAAR, System.currentTimeMillis());
         return api;
     }
 

@@ -16,6 +16,7 @@ public final class FotoKeuzeTest {
         String na = "(date_added > ? OR (date_added = ? AND _id > ?))";
         gelijk(FotoKeuze.gewoon(5, 7, Collections.<String>emptySet()), na, "5", "5", "7");
         gelijk(FotoKeuze.gewoon(5, 7, Arrays.asList("11", "-22")), na + " AND (bucket_id IS NULL OR bucket_id NOT IN (?,?))", "5", "5", "7", "11", "-22");
+        gelijk(FotoKeuze.gedaan(5, 7, Arrays.asList("11")), "(date_added < ? OR (date_added = ? AND _id <= ?)) AND (bucket_id IS NULL OR bucket_id NOT IN (?))", "5", "5", "7", "11");
         gelijk(FotoKeuze.inhalen("11", 5, 7, 9, Long.MAX_VALUE), na + " AND (date_added < ? OR (date_added = ? AND _id <= ?)) AND bucket_id = ?",
                 "5", "5", "7", "9", "9", String.valueOf(Long.MAX_VALUE), "11");
     }
