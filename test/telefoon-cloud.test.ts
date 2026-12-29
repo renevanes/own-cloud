@@ -1,6 +1,7 @@
 /**
  * Een cloud met een hoofdserver en een reserve, zonder scheidsrechter, en een telefoon die meestemt. Met echte servers en een nagebootste telefoon
- * die net als een echte zelf belt. De regels zelf staan in telefoon-stem.test.ts.
+ * die net als een echte zelf belt. De regels zelf staan in telefoon-stem.test.ts. Met TELEFOON_JAVA (het pad naar de klassen, android/core/test.sh)
+ * is die telefoon de Java-code uit de app.
  */
 import { after, test } from "node:test";
 import assert from "node:assert/strict";
@@ -8,9 +9,9 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { api, killAll, nodeDirs, pidOf, readDb, startFirstNode, waitFor, zetWachtwoord, type Harness } from "./helpers/cluster.js";
-import { Telefoonlijn } from "./helpers/telefoonlijn.js";
+import { JavaTelefoon, Telefoonlijn } from "./helpers/telefoonlijn.js";
 
-const PW = "vier losse woorden achterelkaar", basis = fs.mkdtempSync(path.join(os.tmpdir(), "telefoon-cloud-")); let h: Harness, tel: Telefoonlijn | undefined;
+const PW = "vier losse woorden achterelkaar", basis = fs.mkdtempSync(path.join(os.tmpdir(), "telefoon-cloud-")); let h: Harness, tel: Telefoonlijn | JavaTelefoon | undefined;
 after(() => { tel?.stop(); if (h) killAll(h); fs.rmSync(basis, { recursive: true, force: true }); });
 
 test("de telefoon beslist mee: de hoofdserver valt weg, de reserve neemt het over, en zonder telefoon werkt alles ook", { timeout: 300_000 }, async () => {
@@ -32,9 +33,9 @@ test("de telefoon beslist mee: de hoofdserver valt weg, de reserve neemt het ove
   assert.ok(!Object.values(nodeDirs(h)).some((map) => readDb(map, (d) => String(d.prepare("SELECT value FROM settings WHERE key = 'telefoon_scheids'").pluck().get())).includes(k.json.sleutel)), "de sleutel zelf staat nergens");
   const vreemd = await fetch(`${reserve.api_url}/scheids/lijn`, { method: "POST", headers: { "content-type": "application/json", authorization: `Bearer ${"x".repeat(43)}` }, body: JSON.stringify({ wacht: 0, antwoorden: [] }) }); assert.equal(vreemd.status, 401);
 
-  tel = new Telefoonlijn(k.json); const begin = Date.now();
+  tel = process.env.TELEFOON_JAVA ? new JavaTelefoon(process.env.TELEFOON_JAVA, k.json, basis) : new Telefoonlijn(k.json); const begin = Date.now();
   await waitFor("hij stemt mee", async () => (await stand()).telefoons[0]?.stemt, 60_000, 200); console.log(`# stemt mee na ${Date.now() - begin} ms`);
-  await waitFor("en weet dat zelf", () => tel!.bewaard?.members.filter((m) => m.voter).length === 3, 10_000, 100); await bewaart("met telefoon");
+  await waitFor("en weet dat zelf", () => tel!.bewaard?.members.filter((m) => m.voter).length === 3, 10_000, 100); if (tel instanceof JavaTelefoon) await tel.slaapt(); await bewaart("met telefoon");
   const status = (await vraag("/api/cluster/status")).json; assert.equal(status.nodes.length, 2, "een telefoon is geen server"); assert.ok(!JSON.stringify(status).includes("telefoon:"));
 
   // De hoofdserver valt weg.
@@ -48,5 +49,6 @@ test("de telefoon beslist mee: de hoofdserver valt weg, de reserve neemt het ove
 
   // Loskoppelen: zijn sleutel doet niets meer.
   assert.deepEqual((await waitFor("loskoppelen", async () => { const r = await vraag(`/api/cluster/telefoon/${k.json.id}`, undefined, "DELETE"); return r.status === 200 && r; })).json.telefoons, []);
+  if (process.env.TELEFOON_JAVA) { const na = new JavaTelefoon(process.env.TELEFOON_JAVA, k.json, basis); try { await waitFor("de app vergeet het zelf", () => na.regels.includes("geweigerd"), 40_000); } finally { na.stop(); } return; }
   const na = new Telefoonlijn(k.json, 1000); try { await waitFor("geweigerd", () => na.laatste.get(reserve.id) === 401 && na.laatste.get("n-first") === 401, 20_000); } finally { na.stop(); }
 });

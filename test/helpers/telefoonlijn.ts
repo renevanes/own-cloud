@@ -1,4 +1,8 @@
 /** Een nagebootste telefoon die over het net met echte servers praat, zoals `ScheidsLijn.java`: naar elke server een vraag die blijft openstaan. */
+import { spawn, type ChildProcess } from "node:child_process";
+import fs from "node:fs";
+import path from "node:path";
+import { waitFor } from "./cluster.js";
 import { Telefoonstem, type Bewaard } from "./telefoonstem.js";
 
 export interface Koppeling { id: string; sleutel: string; servers: { id: string; adres: string }[] }
@@ -20,4 +24,18 @@ export class Telefoonlijn {
       } catch { antwoorden = []; await new Promise((r) => setTimeout(r, 300)); }
     }
   }
+}
+
+/** De echte code uit de app (ScheidsProef.java), als eigen proces. */
+export class JavaTelefoon {
+  regels: string[] = []; private p: ChildProcess; private bestand: string;
+  constructor(klassen: string, k: Koppeling, map: string, sticky = 3700) {
+    const koppeling = path.join(map, "koppeling.json"); this.bestand = path.join(map, "telefoon-stand.json"); fs.writeFileSync(koppeling, JSON.stringify(k));
+    this.p = spawn("java", ["-cp", klassen, "nl.eigencloud.core.ScheidsProef", koppeling, this.bestand, String(sticky)], { stdio: ["pipe", "pipe", "inherit"] });
+    this.p.stdout!.on("data", (d) => { for (const r of String(d).split("\n").filter(Boolean)) { this.regels.push(r); console.log(`java: ${r}`); } });
+  }
+  get bewaard(): Bewaard | undefined { return fs.existsSync(this.bestand) ? JSON.parse(fs.readFileSync(this.bestand, "utf8") || "{}") as Bewaard : undefined; }
+  /** In rust houdt geen van de lijnen de telefoon wakker. */
+  async slaapt() { await waitFor("de telefoon mag slapen", async () => { this.regels = this.regels.filter((r) => !r.startsWith("wakker")); this.p.stdin!.write("?"); await new Promise((r) => setTimeout(r, 200)); return this.regels.includes("wakker 0"); }, 10_000, 100); }
+  stop() { this.p.kill("SIGKILL"); }
 }
