@@ -1,2 +1,0 @@
-Houdt Google op je telefoon een nieuwe versie van de app tegen, dan zegt de app dat nu in gewone taal, met wat je kunt doen. Je app en je cloud blijven gewoon werken.
-Lukt bijwerken door Google niet, dan probeert de app het nog maar één keer per dag. Dat scheelt steeds opnieuw ophalen. Met een knop probeer je het zelf meteen.
