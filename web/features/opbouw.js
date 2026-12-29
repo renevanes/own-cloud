@@ -2,6 +2,7 @@ import * as gevonden from "../stukken/lijst.js"; // maakt de server uit de besta
 import { icoon } from "/shared/iconen.js";
 import { trekLa } from "/shared/la.js";
 import { zetLucht } from "/shared/lucht.js";
+import { magNiet } from "/shared/mag.js";
 import { groot } from "/shared/wanneer.js";
 import { melding } from "./melding.js";
 
@@ -88,7 +89,7 @@ function maak({ api, esc, me, post, agenda, metTerugknop, naarScherm }, delen) {
   /** Naast de mail: de dag van vandaag, op een scherm dat breed genoeg is. Haalt alleen je agenda op, en alleen zolang je het ziet. */
   const naast = document.createElement("aside"); naast.id = "mailNaast"; naast.hidden = true; naast.setAttribute("aria-label", "Je dag"); let naastStaat = "", opNaast = [], naastDag = null;
   function bouwNaast() {
-    const hoe = !smal.matches && ruim.matches ? van("mail")?.naast ?? null : null, nu = JSON.stringify(hoe ?? null); if (nu === naastStaat) return !!hoe; naastStaat = nu;
+    const hoe = !smal.matches && ruim.matches && !magNiet(me(), "app-agenda") ? van("mail")?.naast ?? null : null, nu = JSON.stringify(hoe ?? null); if (nu === naastStaat) return !!hoe; naastStaat = nu;
     for (const s of opNaast) s.weg?.(); opNaast = []; naast.replaceChildren(...(hoe ? zet(hoe, opNaast) : [])); naast.hidden = !hoe; if (hoe && !naast.parentElement) $("#tab-mail").append(naast); if (!hoe) naast.remove(); return !!hoe;
   }
   async function toonNaast(opnieuw = false) {
@@ -107,7 +108,7 @@ function maak({ api, esc, me, post, agenda, metTerugknop, naarScherm }, delen) {
   /** Onder een geopende mail; schermen/mail.js roept dit aan als het bericht er staat. */
   function bericht(m) {
     const hoe = van("bericht")?.onder; if (!hoe) return; const onder = document.createElement("div"), stukken = []; onder.className = "bericht-onder"; onder.append(...zet(hoe, stukken));
-    $("#reader").append(onder); for (const s of stukken) s.teken({ bericht: m }); onder.hidden = [...onder.children].every((x) => x.hidden);
+    $("#reader").append(onder); for (const s of stukken) s.teken({ bericht: m, mag: magApp }); onder.hidden = [...onder.children].every((x) => x.hidden);
   }
 
   // ───────── De balk ─────────
@@ -115,6 +116,8 @@ function maak({ api, esc, me, post, agenda, metTerugknop, naarScherm }, delen) {
   Object.assign(nieuwKnop, { type: "button", id: "balkNieuw", innerHTML: `${icoon("plus")}<span>Nieuw</span>` }); nieuwKnop.setAttribute("aria-label", "Nieuw"); nieuwKnop.dataset.geenIcoon = "";
   nieuwDlg.id = "nieuwDlg"; nieuwDlg.className = "dlg"; document.body.append(nieuwDlg);
   const NIEUW = { mail: ["mail", "Bericht", () => delen.mail.open({})], agenda: ["agenda", "Afspraak", () => agenda.nieuw({ start: heelUur() })], taken: ["taken", "Taak", async () => metTerugknop(await delen.taken.open({}))], notities: ["notitie", "Notitie", () => { location.hash = "notities/nieuw"; }] };
+  /** Alleen van een app die je mag gebruiken. */
+  const magApp = (app) => !magNiet(me(), `app-${app}`), nieuw = () => Object.entries(NIEUW).filter(([app]) => magApp(app));
   const heelUur = () => new Date().setHours(new Date().getHours() + 1, 0, 0, 0);
   function bouwBalk() {
     const hoe = balkSoort(), aan = !!hoe && hoe !== "zoek"; for (const [naam, is] of Object.entries({ plus: aan, breed: !smal.matches && ["breed", "zoek"].includes(hoe), boven: hoe === "boven", zweeft: hoe === "zweeft", zoek: hoe === "zoek" })) app.toggleAttribute(`data-${naam}`, is);
@@ -123,7 +126,7 @@ function maak({ api, esc, me, post, agenda, metTerugknop, naarScherm }, delen) {
   }
   nieuwKnop.onclick = () => {
     nieuwDlg.innerHTML = `<div class="row"><h2 class="grow">Nieuw</h2><button type="button" class="ghost icoonknop" data-dicht aria-label="Sluiten">${icoon("sluit")}</button></div><div class="nieuw-snel"></div>
-      <div class="nieuw-rij">${Object.entries(NIEUW).map(([k, [teken, naam]]) => `<button type="button" data-geen-icoon data-nieuw="${k}"><span class="tegel">${icoon(teken)}</span>${naam}</button>`).join("")}</div>`;
+      <div class="nieuw-rij">${nieuw().map(([k, [teken, naam]]) => `<button type="button" data-geen-icoon data-nieuw="${k}"><span class="tegel">${icoon(teken)}</span>${naam}</button>`).join("")}</div>`;
     snel.hidden = false; $(".nieuw-snel", nieuwDlg).append(snel); nieuwDlg.showModal(); metTerugknop(nieuwDlg);
   };
   nieuwDlg.addEventListener("close", () => { snelPlek.after(snel); snel.hidden = !!dagplan()?.dekt.has("snel"); });
@@ -145,7 +148,7 @@ function maak({ api, esc, me, post, agenda, metTerugknop, naarScherm }, delen) {
   setInterval(() => { if (!document.hidden) { achter(); void toonNaast(); } }, 60_000);
 
   return {
-    van, plus, dag: dagplan, teken: tekenDag, berichten, bericht, bij, /** Iets nieuws maken: mail, agenda, taken of notities. */ begin, NIEUW,
+    van, plus, dag: dagplan, teken: tekenDag, berichten, bericht, bij, /** Iets nieuws maken: mail, agenda, taken of notities. */ begin, nieuw, magApp,
     /** Wat er op de telefoon bovenaan Vandaag staat, of null als dat gewoon "Vandaag" is. `kort`: voor als het anders niet past. */
     titel(tab, kort) {
       const soort = tab === "vandaag" && smal.matches ? van("vandaag")?.titel : null, nu = new Date(); dag.dataset.titel = soort ?? ""; if (!soort) return null;

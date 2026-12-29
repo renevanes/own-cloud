@@ -1,6 +1,6 @@
 /**
  * Waar inloggen en delen rekening mee houden, zonder te weten hoe dat bepaald wordt: de eisen van de cloud (src/security/eisen.ts),
- * gasten van buiten (src/gasten/index.ts) en toestellen (src/toestellen/index.ts) vullen het in. Dit bestand haalt zelf niets op, zodat het overal veilig te gebruiken is.
+ * gasten van buiten (src/gasten/index.ts), toestellen (src/toestellen/index.ts) en rechten (src/rechten/poort.ts) vullen het in. Dit bestand haalt zelf niets op, zodat het overal veilig te gebruiken is.
  */
 import type { FastifyReply, FastifyRequest } from "fastify";
 
@@ -40,10 +40,17 @@ export interface Toestelregels {
   zelfInloggen(req: FastifyRequest, user: number): Afgesloten;
   uitgelogd(sessie: Sessie | null): void;
 }
-export const regels: { eisen: Eisen; gasten: Gastregels; toestellen: Toestelregels } = {
+export interface Rechtregels {
+  /** De app waar dit verzoek bij hoort en die deze persoon niet mag gebruiken ("mail"). */
+  dicht(id: number, method: string, route: string): string | null;
+  /** Wat iemand nog mag van wat een app-wachtwoord kan. `eigen`: het gaat om een ander programma, niet om de app zelf. */
+  programma(id: number, scopes: string[], eigen?: boolean): string[];
+}
+export const regels: { eisen: Eisen; gasten: Gastregels; toestellen: Toestelregels; rechten: Rechtregels } = {
   eisen: { dagen: () => SESSION_DAYS, dicht: () => false, nodig: () => false, wacht: () => null },
   gasten: { is: () => false, verlopen: () => false, mag: () => false, magUitnodigen: () => false, wie: () => ({}) },
   toestellen: { koppel: () => {}, stand: () => ({}), zelfInloggen: () => ({}), uitgelogd: () => {} },
+  rechten: { dicht: () => null, programma: (_id, scopes) => scopes },
 };
 /** Wat je met een gast kunt delen. Een notitie of adresboek niet: daar heeft het gastscherm geen plek voor. */
 export const VOOR_GASTEN = ["file", "tasklist", "calendar", "album"];

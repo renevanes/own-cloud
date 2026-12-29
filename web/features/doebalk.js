@@ -21,13 +21,13 @@ function maak({ esc, metTerugknop }, delen) {
 
   /** Wat er kan met wat er staat. De eerste regel is wat Enter doet. */
   function maakRegels() {
-    const q = veld().value.trim(), { NIEUW, begin } = delen.opbouw, uit = [];
-    if (!q) return Object.entries(NIEUW).map(([soort, [teken, naam]]) => ({ kop: "Nieuw", teken, naam, doe: () => begin(soort) }));
+    const q = veld().value.trim(), { nieuw, magApp, begin } = delen.opbouw, uit = [];
+    if (!q) return nieuw().map(([soort, [teken, naam]]) => ({ kop: "Nieuw", teken, naam, doe: () => begin(soort) }));
     const p = planVan(q), duidelijk = !!p.datum || p.start !== null || !!p.herhaal, w = wanneer(p);
     const erbij = [{ kop: "Doen", teken: p.soort === "taak" ? "taken" : "agenda", naam: p.soort === "taak" ? `Taak: ${p.titel}` : `Afspraak: ${p.titel}`, sub: w, doe: () => delen.vandaag.voegToe(p) }, { kop: "Doen", teken: "schrijf", naam: "Eerst aanpassen", doe: () => delen.vandaag.aanpassen(p) }];
-    if (duidelijk && p.titel) uit.push(...erbij);
+    const kan = p.titel && magApp(p.soort === "taak" ? "taken" : "agenda"); if (duidelijk && kan) uit.push(...erbij);
     if (gevonden.q === q) { let over = MEEST; for (let i = 0; i < 3 && over; i++) for (const g of gevonden.groepen) if (g.items[i] && g.soort !== "fotos" && over) { over--; const r = g.items[i]; uit.push({ kop: "Gevonden", orde: gevonden.groepen.indexOf(g), html: delen.zoeken.regel(g, r, i), doe: () => delen.zoeken.open(g, r, q) }); } }
-    uit.push({ kop: "Verder", teken: "zoek", naam: `Alles zoeken met “${q}”`, doe: () => delen.zoeken.alles(q) }); if (!duidelijk && p.titel) uit.push({ ...erbij[0], kop: "Verder" }); return uit;
+    uit.push({ kop: "Verder", teken: "zoek", naam: `Alles zoeken met “${q}”`, doe: () => delen.zoeken.alles(q) }); if (!duidelijk && kan) uit.push({ ...erbij[0], kop: "Verder" }); return uit;
   }
   function teken() {
     regels = maakRegels(); gekozen = Math.min(gekozen, regels.length - 1); let kop = "";

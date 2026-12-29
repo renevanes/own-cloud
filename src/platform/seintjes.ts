@@ -15,6 +15,7 @@ import { openJson, sealJson } from "../cluster/crypto.js";
 import { meld } from "../meldingen/index.js";
 import { registreerSoort } from "../meldingen/soorten.js";
 import { stuur, veiligAdres } from "../veiligophalen.js";
+import { magKoppelen } from "../rechten/doen.js";
 import { registreerVertrek } from "../vertrek/index.js";
 import { blocked as platformDicht, magDit, sleutelsVan } from "./sleutels.js";
 import { SOORTEN } from "./veranderd.js";
@@ -96,6 +97,7 @@ export async function seintjesRonde(nu = Date.now()) {
 async function eenAdres(id: string, nu: number) {
   const r = db.prepare("SELECT * FROM seintjes WHERE id = ?").get(id) as Rij | undefined;
   if (!r) { db.prepare("DELETE FROM seintjes_rij WHERE seintje_id = ?").run(id); return; }
+  if (!magKoppelen(r.user_id)) { db.prepare("DELETE FROM seintjes_rij WHERE seintje_id = ?").run(id); return; }
   // Gemaakt door een programma: zijn sleutel moet nog werken, en nog bij dit onderdeel mogen.
   const sleutel = r.sleutel_id ? sleutelsVan(r.user_id, nu).find((s) => s.id === r.sleutel_id) : null;
   if (r.sleutel_id && !sleutel?.werkt) return verwijder(r);

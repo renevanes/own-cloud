@@ -16,6 +16,7 @@ import { openJson, sealJson } from "../cluster/crypto.js";
 import { runtime } from "../cluster/runtime.js";
 import { db } from "../db.js";
 import type { Recht, Sleutel } from "../platform/sleutels.js";
+import { magKoppelen } from "../rechten/doen.js";
 import { OWNER_ID } from "../users.js";
 import { haalOp } from "../veiligophalen.js";
 import { registreerVertrek } from "../vertrek/index.js";
@@ -33,6 +34,7 @@ registreerInstelling({ id: "apps", naam: "Apps van anderen", icoon: "tegels", ui
   keuzes: [["uit", "Niets"], ["lijst", "Alleen uit de lijst"], ["alles", "Ook van een eigen adres"]], strengst: (a: Beleid, b: Beleid) => STRENG[Math.min(STRENG.indexOf(a), STRENG.indexOf(b))] });
 /** De eigenaar beslist zelf, behalve als de aanbieder het vastzette. */
 export function beleid(userId: number): Beleid {
+  if (!magKoppelen(userId)) return "uit";
   const g = geldt("apps", userId);
   return userId === OWNER_ID && g.laag !== "dienst" ? "alles" : g.waarde as Beleid;
 }

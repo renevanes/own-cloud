@@ -133,7 +133,7 @@ export function createOffline({ api, esc, section }, delen) {
   }
   navigator.serviceWorker?.addEventListener("message", (e) => { if (e.data.type === "offline-status") update(); if (e.data.type === "bijgewerkt" && !root.hidden && !document.querySelector("#tab-instellingen").hidden) render(); });
   window.addEventListener("online", () => { message("sync").catch(() => {}); update(); }); window.addEventListener("offline", update);
-  return { start, files, message, show: (name) => name === "offline" ? render() : undefined, clear: () => message("clear").catch(() => {}),
+  return { start, files, message, show: (name) => name === "offline" ? render() : undefined, clear: () => message("clear").catch(() => {}), /** Een app ging voor jou uit (rechten.js): wat er hier van stond gaat weg, wat nog wacht blijft. */ appDicht: (apps) => (navigator.serviceWorker?.controller ? message("app-dicht", { apps }).catch(() => {}) : undefined),
     /** Mag een wijziging of bestand hier wachten tot er verbinding is? */
     wachtAan: async () => !!navigator.serviceWorker?.controller && !!(await message("status").catch(() => ({}))).config?.queue,
     /** Is je cloud nu niet te bereiken, of wacht er nog iets? Dan is het goed om vaker te kijken of hij er weer is (verversen.js). */

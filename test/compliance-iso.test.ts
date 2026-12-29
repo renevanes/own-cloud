@@ -73,6 +73,11 @@ test("iets melden: het staat bij Voorvallen, de eigenaar ziet het, en de melder 
 test("nalopen wie erbij kan: alles beoordeeld, bewaard als bewijs, en wat weg moet blijft een taak", async () => {
   assert.equal((await taak("toegang")).doe.hoe, "toegang"); const l = ok(await call("GET", "/api/compliance/toegang")), ids = l.groepen.flatMap((g: any) => g.dingen.map((d: any) => d.id)); assert.ok(ids.includes("mens:1") && ids.includes(`mens:${sanneId}`));
   assert.match(l.groepen[0].dingen.find((d: any) => d.id === `mens:${kijkerId}`).detail, /Controleur/);
+  // Een eigen rol heet zoals de eigenaar hem noemde, en wat iemand daarnaast extra mag staat er ook bij.
+  const rol = ok(await call("POST", "/api/rechten/rollen", { naam: "Receptie" })).rol.id, detail = () => wieErbijKan((s) => s, "nl")[0].dingen.find((d) => d.id === `mens:${sanneId}`)!.detail; assert.match(detail(), /^Lid\.(?! Mag)/);
+  ok(await call("PUT", `/api/rechten/van/${sanneId}`, { rol })); ok(await call("PUT", `/api/rechten/van/${sanneId}`, { punt: "recht-kosten", mag: true })); assert.match(detail(), /^Receptie\. Mag ook: Kosten bekijken en regelen\./);
+  assert.match(String(dossier(await alles(), { t: (s) => s, taal: "nl", mensen: true }).find((s) => /Mensen/.test(s.naam))!.inhoud), /Receptie.*Kosten bekijken en regelen/);
+  ok(await call("PUT", `/api/rechten/van/${sanneId}`, { wis: true })); ok(await call("PUT", `/api/rechten/van/${sanneId}`, { rol: "lid" }));
   ok(await call("POST", "/api/compliance/toegang", { goed: ids.slice(1), weg: [] }), 409); ok(await call("POST", "/api/compliance/toegang", { goed: ids, weg: [] }, kijker), 403);
   const weg = ok(await call("POST", "/api/compliance/toegang", { goed: ids.filter((x: string) => x !== `mens:${kijkerId}`), weg: [`mens:${kijkerId}`], notitie: "Karel is klaar met zijn controle" })).weg; assert.deepEqual(weg.map((x: any) => x.naam), ["Karel"]);
   const bij = (wanneer: number) => wieErbijKan((s) => s, "nl", wanneer)[0].dingen.find((d) => d.id === `mens:${sanneId}`)!.let; assert.equal(bij(Date.now()), "Geen tweede inlogstap."); assert.equal(bij(Date.now() + 91 * DAG), "Al 90 dagen niet gebruikt.");

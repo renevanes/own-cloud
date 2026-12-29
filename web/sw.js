@@ -448,6 +448,7 @@ self.addEventListener("message", (event) => {
       else if (message.type === "sync") { await syncQueue(); value = { ok: true }; }
       else if (message.type === "push-aan") { await table("meta", "put", message.push, "push"); value = { ok: true }; }
       else if (message.type === "uitbreidingen") { await bewaarUitbreidingen(message.ids); value = { ok: true }; }
+      else if (message.type === "app-dicht") { await appDicht(message.apps); value = { ok: true }; }
       else if (message.type === "keep-start") value = await keepStart(message.file);
       // Een boek op dit toestel bewaren: dan moet de app zelf ook zonder verbinding open kunnen.
       else if (message.type === "keep-app") { await keepStart({ id: 0, grootte: 0 }); value = { ok: true }; }
