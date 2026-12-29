@@ -13,7 +13,7 @@ const dag = (d) => new Date(d).toLocaleDateString("nl-NL", { day: "numeric", mon
 const CSS = `
 .sv-dlg details { border-bottom: 1px solid var(--line); }
 .sv-dlg details > summary { display: flex; align-items: center; gap: 10px; min-height: 48px; cursor: pointer; font-weight: 600; }
-.sv-dlg details > summary > :first-child { flex: 1; min-width: 0; }
+.sv-dlg details > summary > span:first-of-type { flex: 1; min-width: 0; }
 .sv-dlg details dl { margin-top: 0; }
 .sv-dlg details label { display: block; margin: 0 0 12px; }
 .bo-kies { display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: center; gap: 10px; margin: 0 0 8px; }

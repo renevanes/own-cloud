@@ -94,6 +94,8 @@ Lijsten waar iedereen iets aan toevoegt, ontstaan uit de bestanden zelf. Werk er
   `web/features/`. Knoppen die er meteen zijn koppel je in de functie `start…` onderaan het bestand, niet los ernaast: bij het laden bestaat de rest nog niet.
 - **`src/server.ts`, `web/style.css`**: zet nieuwe code in een eigen bestand en houd de aansluiting op één
   regel, naast iets wat erbij hoort en niet onderaan de lijst. Herschik geen regels van anderen.
+- **Een kopje of keuze** krijgt vanzelf een icoon naast de tekst: zet de tekst bij het icoon dat past in `web/shared/keuzeiconen.js`, of kies het zelf met `data-teken="naam"` op het kopje, het label of de
+  rij (`<li>`). `test/keuzeiconen.test.ts` en `kaders*.spec.ts` zeggen het als er een mist. Een nieuw icoon haal je met `scripts/iconen.sh`. Knoppen hebben hun eigen lijst (`knopiconen.js`).
 - **Kleuren, hoeken en letters** komen altijd uit de tokens (`web/shared/tokens.css`: `var(--accent)`, `var(--panel)`, `var(--radius)`, en voor een knop of kaart met een eigen maat
   `var(--hoek-knop, 10px)` of `var(--hoek-vak, 16px)`), nooit een vaste kleur: iedereen kiest zelf een thema. Tekst in de kleur van een vlak (licht op donker) is `var(--vol-bg)` of `var(--vol-panel)`: bij de skin Glas is `--bg` doorzichtig. Een thema erbij: een regel in `web/shared/stijl.js`, met zijn naam in `web/features/thema.js` en
   `src/thema.ts`. Een stijl (in de code `skin`: de vorm van vlakken, knoppen en balken) is een los pakket in `stijlen/`

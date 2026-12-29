@@ -5,6 +5,7 @@
  * foto's: daardoor gaan de versleutelde back-up, het kopiëren naar andere servers en de tijdmachine vanzelf goed.
  * Weggooien zet een item met alles erin in de prullenbak (trash_root = het item waarop je op Verwijderen tikte).
  */
+import { bestandBinnen } from "../virus/bij.js";
 import fs from "node:fs";
 import path from "node:path";
 import type Database from "better-sqlite3";
@@ -94,7 +95,7 @@ export function createFolder(owner: number, parent: number | null, input: string
  * de vorige een oude versie (versies.ts). Met "zelfde" niet: dan is het hetzelfde, alleen beter doorzoekbaar.
  * Alles hierin gebeurt in één keer, zodat opruimen nooit tussen het bestand en zijn rij door kan komen.
  */
-export function addFile(tmp: string, meta: { owner: number; parent: number | null; name: string; size: number; sha256: string; updated?: number }, replace: boolean | "zelfde" = false): { file: FileRow; duplicate: boolean; replaced: boolean } {
+export function addFile(tmp: string, meta: { owner: number; parent: number | null; name: string; size: number; sha256: string; updated?: number; /** Van iemand buiten je cloud. */ buiten?: boolean }, replace: boolean | "zelfde" = false): { file: FileRow; duplicate: boolean; replaced: boolean } {
   const { owner, parent, size, sha256 } = meta;
   // Wie nog niet inlogde kan al bestanden hebben: die komen dan mee van het oude bedrijf (bedrijfover).
   if (!doetMee(owner, true)) throw fail(401, "Dit account is niet meer actief");
@@ -119,7 +120,7 @@ export function addFile(tmp: string, meta: { owner: number; parent: number | nul
     return Number(db.prepare("INSERT INTO files (user_id, parent_id, name, size, sha256, path, created, updated) VALUES (?,?,?,?,?,?,?,?)")
       .run(owner, parent, freeName(owner, parent, name), size, sha256, rel, now, updated).lastInsertRowid);
   })();
-  removeUnreferencedFiles(weg);
+  removeUnreferencedFiles(weg); bestandBinnen(rel, name, !!meta.buiten);
   return { file: getFile(id)!, duplicate: false, replaced: !!existing && !!replace };
 }
 

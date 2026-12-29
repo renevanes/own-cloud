@@ -12,7 +12,7 @@ import { integer, object, string } from "../apiContract.js";
 import { magWeg } from "../bestanden/bewaard.js";
 import { isShared } from "../bestanden/delen.js";
 import { destroy, liveFolder, trash, treeIds } from "../bestanden/store.js";
-import { ensureLocal } from "../blobs.js";
+import { blobSlot, ensureLocal } from "../blobs.js";
 import { db } from "../db.js";
 import { blocked, fail, getFile, type FileRow } from "../bestanden/basis.js";
 
@@ -44,6 +44,7 @@ export function bronRoutes(app: FastifyInstance) {
     const f = getFile(req.params.id), { sha, n } = req.params;
     if (!f || f.user_id !== uid(req) || f.is_folder || f.deleted_at) throw fail(404, "Dit bestand staat niet meer in Bestanden");
     if (f.sha256 !== sha) throw fail(409, "Dit bestand is intussen gewijzigd");
+    const slot = f.path && blobSlot.waarom?.(f.path); if (slot) throw fail(423, slot);
     const local = f.path ? await ensureLocal(f.path, { stil: true }) : null;
     if (!local) throw fail(404, "De inhoud van dit bestand is nu niet beschikbaar");
     const stuk = Buffer.alloc(Math.max(0, Math.min(DEEL, f.size - n * DEEL))), h = await fs.promises.open(local);

@@ -2,10 +2,11 @@
 import { viewType } from "./store.js";
 import type { FastifyRequest, FastifyReply } from "fastify";
 import { ensureLocal } from "../blobs.js";
+import { virusBij } from "../virus/stand.js";
 import { sendFileRange } from "../bereik.js";
 import type { FileRow } from "./basis.js";
 
-export const view = (f: FileRow) => ({ id: f.id, map: f.parent_id, isMap: !!f.is_folder, naam: f.name, grootte: f.size, gewijzigd: f.updated, weg: f.deleted_at, soort: f.is_folder ? null : viewType(f.name) });
+export const view = (f: FileRow) => ({ id: f.id, map: f.parent_id, isMap: !!f.is_folder, naam: f.name, grootte: f.size, gewijzigd: f.updated, weg: f.deleted_at, soort: f.is_folder ? null : viewType(f.name), ...virusBij(f.path) });
 /** Zet erbij hoe de browser hiermee om moet gaan, en geeft de soort terug. Ook voor wat bij een andere dienst staat (gdrive/elders.ts). */
 export function veiligeKop(reply: FastifyReply, naam: string, download: boolean): string {
   const type = viewType(naam);

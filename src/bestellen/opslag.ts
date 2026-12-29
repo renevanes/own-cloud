@@ -26,7 +26,7 @@ import type { BestelRegel, Bestelling, Inhoud } from "./formulier.js";
 export const BESTELLEN_FEATURE = "bestellen-v1";
 FEATURES.push(BESTELLEN_FEATURE);
 registreerVertrek({ id: "bestellen", naam: "Bestelformulieren en bestellingen", tabellen: ["bestelformulieren", "bestellingen"], wissen: (wie) => { db.prepare("DELETE FROM settings WHERE key LIKE 'bestelnummer:' || ? || ':%'").run(String(wie)); } });
-registreerInstelling({ id: "bestellingen-bewaren", naam: "Hoe lang bestellingen blijven die niet doorgaan", uitleg: "Wat je afwees, wat een klant introk en wat op spam leek. Daarna gaan ze vanzelf weg. Alles wat wel doorging, blijft.",
+registreerInstelling({ id: "bestellingen-bewaren", naam: "Hoe lang bestellingen blijven die niet doorgaan", icoon: "koop", uitleg: "Wat je afwees, wat een klant introk en wat op spam leek. Daarna gaan ze vanzelf weg. Alles wat wel doorging, blijft.",
   soort: "getal", vak: "bewaren", standaard: 90, keuzes: [[30, "30 dagen"], [90, "90 dagen"], [180, "Een half jaar"], [365, "Een jaar"]] });
 const dagen = (userId: number) => geldt("bestellingen-bewaren", userId).waarde as number;
 

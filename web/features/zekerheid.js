@@ -1,4 +1,5 @@
 import { icoon } from "/shared/iconen.js";
+import { icoonVan } from "/shared/keuzeiconen.js";
 import { alsWeg, neemtOver } from "/shared/serverindeling.js";
 import { CITIES } from "/shared/europe.js";
 import { AANBIEDERS, inEu, klasse, KLASSEN, koppelSoev, merkKnop, SOEV_CSS, venster, vlag, zetZelf, zwakste } from "/shared/soevereiniteit.js";
@@ -11,6 +12,8 @@ const ROL = {
   hoofd: "Doet nu het werk, met al je gegevens", reserve: "Houdt alles bij en neemt het over", getuige: "Beslist mee bij een storing, zonder je gegevens",
   kopie: "Versleutelde kopie van alles", thuis: "Je eigen kopie, los van elke cloud",
 };
+/** Het icoon van elke rol; de hoofdserver heeft in de tekening ook een kroon. */
+const TEKEN = { hoofd: "kroon", reserve: "server", getuige: "recht", kopie: "bewaar", thuis: "huis" };
 const OORDEEL = { sterk: ["Sterk", "goed"], kan: ["Kan sterker", "matig"], zwak: ["Kwetsbaar", "slecht"] };
 const UITSLAG = {
   door: ["Werkt door", "goed", "Hooguit een korte pauze. Je hoeft niets te doen."],
@@ -60,7 +63,7 @@ const uniek = (l) => [...new Set(l.filter(Boolean))];
 export function createZekerheid({ api, esc, section, me, houdBij }) {
   const root = section("zekerheid", "Waar alles staat"), fold = { open: "Servers en back-ups" }, stijl = document.createElement("style");
   stijl.textContent = SOEV_CSS + TEKENING_CSS + CSS; document.head.append(stijl); koppelSoev(root);
-  const rij = (kop, sub, rechts = "") => `<li><div><span class="sv-naam"><b>${kop}</b><small>${sub}</small></span>${rechts}</div></li>`;
+  const rij = (kop, sub, rechts = "", beeld = "") => `<li${beeld ? ` data-teken="${beeld}"` : ""}><div><span class="sv-naam"><b>${kop}</b><small>${sub}</small></span>${rechts}</div></li>`;
   const naamVan = (g, soort) => (soort === "land" ? land(g) : soort === "cloud" ? AANBIEDERS[g]?.naam ?? g : g);
   const link = (sec, tekst) => (me()?.owner ? `<p><a href="#instellingen/${sec}">${tekst}</a></p>` : "");
 
@@ -135,15 +138,15 @@ export function createZekerheid({ api, esc, section, me, houdBij }) {
     const val = (soort) => {
       const l = z.gevolgen[soort], ergst = l[0]; if (!ergst) return "";
       const wie = l.filter((x) => x.uitslag === ergst.uitslag).map((x) => naamVan(x.waar, soort)).join(", ");
-      return rij(VAL[soort], `${ergst.uitslag === "door" ? "" : `${esc(wie)}: `}${UITSLAG[ergst.uitslag][2]}`, chip(UITSLAG[ergst.uitslag]));
+      return rij(VAL[soort], `${ergst.uitslag === "door" ? "" : `${esc(wie)}: `}${UITSLAG[ergst.uitslag][2]}`, chip(UITSLAG[ergst.uitslag]), { stad: "plek", land: "vlag", cloud: "wolk" }[soort]);
     };
     const deelt = [
-      landenData.length === 1 && [`Eén land: ${land(landenData[0])}`, "Alle kopieën van je gegevens vallen onder de regels van dat land."],
-      landen.length > 1 && landen.every(inEu) && ["Europese regels", "Alle plekken liggen in de EU. Dat beschermt je gegevens, maar een nieuwe Europese wet geldt dan ook overal."],
-      clouds.length === 1 && ["Eén cloudbedrijf", "Alle kopieën van je gegevens staan bij hetzelfde bedrijf. Een geschil of een fout daar raakt ze allemaal."],
-      z.adres && [`Eén adres: ${esc(z.adres)}`, "Raak je dat adres kwijt, dan blijven je gegevens veilig, maar heeft je cloud een nieuw adres nodig."],
-      ["Eén herstelsleutel", "Alle back-ups gaan open met dezelfde sleutel. Bewaar hem op papier, op twee plekken."],
-      ["Hetzelfde programma", "Een fout in Eigen Cloud kan overal tegelijk optreden. Daarvoor zijn er de back-ups van eerder."],
+      landenData.length === 1 && [`Eén land: ${land(landenData[0])}`, "Alle kopieën van je gegevens vallen onder de regels van dat land.", "vlag"],
+      landen.length > 1 && landen.every(inEu) && ["Europese regels", "Alle plekken liggen in de EU. Dat beschermt je gegevens, maar een nieuwe Europese wet geldt dan ook overal.", "hamer"],
+      clouds.length === 1 && ["Eén cloudbedrijf", "Alle kopieën van je gegevens staan bij hetzelfde bedrijf. Een geschil of een fout daar raakt ze allemaal.", "wolk"],
+      z.adres && [`Eén adres: ${esc(z.adres)}`, "Raak je dat adres kwijt, dan blijven je gegevens veilig, maar heeft je cloud een nieuw adres nodig.", "wereld"],
+      ["Eén herstelsleutel", "Alle back-ups gaan open met dezelfde sleutel. Bewaar hem op papier, op twee plekken.", "sleutel"],
+      ["Hetzelfde programma", "Een fout in Eigen Cloud kan overal tegelijk optreden. Daarvoor zijn er de back-ups van eerder.", "pakket"],
     ].filter(Boolean);
 
     nu = z;
@@ -163,22 +166,22 @@ export function createZekerheid({ api, esc, section, me, houdBij }) {
       ${wissel ? `<p class="zk-nu">${wissel}</p>` : ""}
       ${weg ? `<p class="zk-nu let">${weg}</p>` : ""}
       <h3 data-state="${z.plekken.length}">Servers en back-ups</h3>
-      <ul class="sv-lijst">${[...z.plekken].sort((a, b) => ROLLEN.indexOf(a.soort) - ROLLEN.indexOf(b.soort)).map((p) => rij(p.soort === "thuis" ? "Bij jou thuis" : `${vlag(p.land)} ${p.onderdeel ? `<a href="${esc(onderdeelLink(p.onderdeel))}">${esc(plek(p))}</a>` : esc(plek(p))}${p.cloud || p.stad ? ` · ${esc(p.naam)}` : ""}`, ROL[p.soort], `<span class="zk-rechts">${rolBadge(p.soort)}${p.werkt ? "" : chip(p.soort === "thuis" ? ["Nog niet bij", "matig"] : ["Reageert niet", "slecht"])}</span>`)).join("")}</ul>
+      <ul class="sv-lijst">${[...z.plekken].sort((a, b) => ROLLEN.indexOf(a.soort) - ROLLEN.indexOf(b.soort)).map((p) => rij(p.soort === "thuis" ? "Bij jou thuis" : `${vlag(p.land)} ${p.onderdeel ? `<a href="${esc(onderdeelLink(p.onderdeel))}">${esc(plek(p))}</a>` : esc(plek(p))}${p.cloud || p.stad ? ` · ${esc(p.naam)}` : ""}`, ROL[p.soort], `<span class="zk-rechts">${rolBadge(p.soort)}${p.werkt ? "" : chip(p.soort === "thuis" ? ["Nog niet bij", "matig"] : ["Reageert niet", "slecht"])}</span>`, TEKEN[p.soort])).join("")}</ul>
       ${kop("Blijft het werken?", z.blijft)}
       <ul class="sv-lijst">${val("stad")}${val("land")}${val("cloud")}${rij("Als jouw internet uitvalt", "Op je telefoon blijft staan wat je bij Offline hebt gekozen.")}</ul>
       ${z.blijft === "sterk" ? "" : z.gevolgen.land[0]?.uitslag !== "door" && z.gevolgen.cloud[0]?.uitslag === "door" ? link("clouds", "Sterker maken: verhuis een server naar een ander land") : link("clouds", "Sterker maken: zet een server bij een andere cloud")}
       ${kop("Raak ik niets kwijt?", z.kwijt)}
-      <ul class="sv-lijst">${rij(n === 1 ? "Eén volledige kopie" : `${n} volledige kopieën`, clouds.length === 1 ? "Bij één cloudbedrijf." : `Verdeeld over ${clouds.length} cloudbedrijven.`)}
+      <ul class="sv-lijst">${rij(n === 1 ? "Eén volledige kopie" : `${n} volledige kopieën`, clouds.length === 1 ? "Bij één cloudbedrijf." : `Verdeeld over ${clouds.length} cloudbedrijven.`, "", "kopieer")}
         ${rij("Terughalen getest", z.getest ? `Voor het laatst gelukt op ${new Date(z.getest).toLocaleDateString("nl-NL", { day: "numeric", month: "long" })}.` : "Nog niet gelukt. Tot die tijd is een back-up een belofte.", chip(z.getest ? ["Gelukt", "goed"] : ["Nog niet", "matig"]))}
         ${rij("Iets weggegooid of gehackt", `Je cloud kan tot ${z.terugDagen} dagen terug in de tijd.`)}
         ${rij("Kopie thuis", thuis ? "Ook als alle clouds wegvallen, heb jij alles nog." : "De enige kopie die van geen enkele cloud afhangt.", thuis ? "" : chip(["Nog niet", "matig"]))}</ul>
       ${link("backuptests", "Alle back-uptests bekijken")}${thuis ? "" : link("thuiskopie", "Een kopie thuis instellen")}
       ${kop("Van wie hangt het af?", vrij)}
-      <ul class="sv-lijst">${alleClouds.map((id, i) => rij(esc(AANBIEDERS[id]?.naam ?? id), AANBIEDERS[id] ? esc(KLASSEN[klassen[i]].uitleg) : "Deze aanbieder is nog niet beoordeeld", AANBIEDERS[id] ? merkKnop(id) : "")).join("")}</ul>
+      <ul class="sv-lijst">${alleClouds.map((id, i) => rij(esc(AANBIEDERS[id]?.naam ?? id), AANBIEDERS[id] ? esc(KLASSEN[klassen[i]].uitleg) : "Deze aanbieder is nog niet beoordeeld", AANBIEDERS[id] ? merkKnop(id) : "", "wolk")).join("")}</ul>
       ${link("beoordeling", "Hoe goed zijn je aanbieders?")}
       <h3 data-state="${deelt.length}">Wat delen de plekken nog?</h3>
       <p class="muted">Helemaal los van elkaar bestaat niet. Dit hebben ze nog gemeen.</p>
-      <ul class="sv-lijst">${deelt.map(([a, b]) => rij(a, b)).join("")}</ul>
+      <ul class="sv-lijst">${deelt.map(([a, b, beeld]) => rij(a, b, "", beeld)).join("")}</ul>
       <h3>Kan ik weg als ik wil?</h3>
       <ul class="sv-lijst">${rij("Van cloud wisselen", "De eigenaar kan elke server naar een ander bedrijf of land verhuizen. Je adres blijft hetzelfde.")}
         ${rij("Alles meenemen", "Iedereen kan zijn eigen gegevens downloaden, in gewone bestanden.")}
@@ -199,6 +202,7 @@ export function createZekerheid({ api, esc, section, me, houdBij }) {
     const zin = p.beheerd ? "Je aanbieder regelt waar je cloud draait." : !gekozen ? "Nog niet gekozen. Zeg wat je belangrijk vindt, dan geeft je cloud advies."
       : ["bij", "kijk", "weg", "los"].includes(p.werk?.fase) ? "Je cloud is aan het verhuizen naar dit profiel." : !p.plan ? "Er past nu geen server bij. Bekijk je keuzes."
         : !iets ? "Alles staat zoals dit profiel het wil." : dan && dan !== nu.blijft ? `Met het advies gaat "Blijft het werken?" van ${OORDEEL[nu.blijft][0]} naar ${OORDEEL[dan][0]}.` : "Er ligt een advies klaar. Bekijk wat er verandert.";
+    if (gekozen) a.querySelector(".tegel").innerHTML = icoon(icoonVan(gekozen) ?? "weergave");
     a.querySelector(".grow").innerHTML = `${gekozen ? `Profiel: ${esc(gekozen)}` : "Profiel"}<small>${esc(zin)}</small>`;
   }
 

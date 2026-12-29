@@ -16,7 +16,7 @@ import { DOELEN, metEsbuild } from "../webbundel.js";
 import { BOUWSTENEN, inpakken, leesMap, mappen, SOORT, uitpakken, type Pakket, type Stijl } from "./pakket.js";
 import { dicht, inWinkel, kijk, pakketUit, winkel } from "./winkel.js";
 
-registreerInstelling({ id: "stijlen-bijwerken", naam: "Stijlen vanzelf bijwerken", uitleg: "Je cloud kijkt elke dag bij GitHub, waar wij de stijlen uitgeven, of er een nieuwe versie is van een stijl die iemand gebruikt. Zet je dit uit, dan kies je zelf wanneer.",
+registreerInstelling({ id: "stijlen-bijwerken", naam: "Stijlen vanzelf bijwerken", icoon: "ophalen", uitleg: "Je cloud kijkt elke dag bij GitHub, waar wij de stijlen uitgeven, of er een nieuwe versie is van een stijl die iemand gebruikt. Zet je dit uit, dan kies je zelf wanneer.",
   soort: "aan", vak: "server", standaard: true, alleenCloud: true });
 
 /** De schermen waar een stijl een plaatje van heeft, voor de plank in Meer (scripts/stijlbeelden.mjs maakt ze). */

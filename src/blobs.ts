@@ -33,11 +33,19 @@ function gebruikt(abs: string, p: string, o?: Lezen) {
   try { const st = fs.statSync(abs), nu = Date.now(); geopendDoorMens(p, st.size, nu); if (nu - st.atimeMs > 3600e3) fs.utimesSync(abs, nu / 1000, st.mtimeMs / 1000); } catch { /* alleen een hulpmiddel */ }
 }
 
+/**
+ * Staat dit bestand op slot omdat er een virus in zit? Dan de zin waarom. Wordt door de virusscanner ingevuld (src/virus/stand.ts). Geldt voor wat een mens
+ * opent, bewaart of doorstuurt; wat de cloud zelf leest (`stil`) gaat door, want een back-up of kopie moet alles hebben.
+ */
+export const blobSlot: { waarom?: (p: string) => string | null } = {};
+const magOpen = (p: string, o?: Lezen) => { const w = o?.stil ? null : blobSlot.waarom?.(p); if (w) throw Object.assign(new Error(w), { statusCode: 423 }); };
+
 /** `stil`: de cloud leest dit zelf (tekst zoeken, gezichten, een kopie), dus het telt niet als gebruik. */
 export interface Lezen { stil?: boolean }
 const LANG_GELEDEN = new Date(Date.UTC(2001, 0, 1));
 
 export async function ensureLocal(p: string, o?: Lezen): Promise<string | null> {
+  magOpen(p, o);
   const abs = absData(p);
   if (await pakUit(abs)) { gebruikt(abs, p, o); geopend(abs); return abs; }
   if (blobFetcher.fetch && !path.isAbsolute(p) && (await blobFetcher.fetch(p).catch(() => false)) && fs.existsSync(abs)) {
@@ -50,6 +58,7 @@ export async function ensureLocal(p: string, o?: Lezen): Promise<string | null> 
 }
 /** De hele inhoud in het geheugen, voor wie geen bestand nodig heeft. Ingepakte mail blijft zo ingepakt op de schijf. */
 export async function leesLokaal(p: string, o?: Lezen): Promise<Buffer | null> {
+  magOpen(p, o);
   const abs = absData(p), hier = kijkHier(abs), inhoud = hier && (await leesHier(abs));
   if (inhoud) { gebruikt(hier.file, p, o); return inhoud; }
   const file = await ensureLocal(p, o);
