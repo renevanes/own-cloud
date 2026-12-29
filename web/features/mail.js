@@ -57,7 +57,7 @@ export function suggestAddresses(input, { api }) {
   box.addEventListener("pointerdown", (e) => e.preventDefault());
   box.addEventListener("click", (e) => { const li = e.target.closest("[data-i]"); if (li) pick(Number(li.dataset.i)); });
 }
-export function createMailTools({ api, esc, reload, signature, bedrijf, labels, pickTime, comesBack, melding, postvakken, metTerugknop, nieuwsbrieven, wegwerp, bijlagen, omgevingen, gedrag }) {
+export function createMailTools({ api, esc, reload, signature, bedrijf, labels, pickTime, comesBack, melding, postvakken, metTerugknop, nieuwsbrieven, wegwerp, bijlagen, omgevingen, gedrag, nakijken }) {
   const form = $("#composeForm"), dialog = $("#composeDlg");
   for (const name of ["to", "cc", "bcc"]) suggestAddresses(form.elements[name], { api });
   const editor = createEditor(form.elements.text, $("#composeTools")), sjablonen = createSjablonen({ api, esc, editor, melding }), onder = regelBijBericht(form, form.elements.text.nextElementSibling, { esc, haal: bedrijf });
@@ -130,11 +130,28 @@ export function createMailTools({ api, esc, reload, signature, bedrijf, labels, 
   $("#saveDraft").onclick = () => { clearTimeout(timer); requestSave().catch((e) => say(e.message)); };
   /** Over een ander postvak dan het eigen: dat staat dan in het adres van het verzoek. */
   const inFrom = (path, box) => (box ? postvakken.metPostvak(path, box) : path);
-  /** Zet het bericht klaar voor het gekozen moment en sluit het venster. */
-  async function dispatch(body, sendAt) {
-    const r = await api(inFrom("/api/mail/later", body.postvak), { method: "POST", body: { ...body, sendAt }, headers: { "Idempotency-Key": sendKey } });
+  /** Zet het bericht klaar voor het gekozen moment en sluit het venster. Vindt je cloud er iets in, dan vragen we dat eerst (nakijken.js); gaat het dan niet weg, dan komt er null terug. */
+  async function dispatch(body, wanneer) {
+    let r; const nagekeken = [];
+    while (!r) {
+      try { r = await api(inFrom("/api/mail/later", body.postvak), { method: "POST", body: { ...body, sendAt: wanneer(), nagekeken }, headers: { "Idempotency-Key": sendKey } }); }
+      catch (err) {
+        if (!err.nakijken) throw err;
+        sendKey = crypto.randomUUID(); // op de vorige gaf de cloud al antwoord
+        const uit = await nakijken().vraag(err.nakijken); if (uit !== "toch") { say(herstel(uit)); return null; }
+        nagekeken.push(...err.nakijken.map((p) => p.id));
+      }
+    }
     await api(`/api/mail/drafts/${draftId}`, { method: "DELETE" }).catch(() => {});
     unsaved = false; dialog.close(); return r;
+  }
+  /** Zet in het bericht goed wat iemand in dat venster koos. Versturen doe je daarna zelf, dan zie je eerst wat er veranderde. */
+  function herstel(uit) {
+    const f = form.elements, velden = ["to", "cc", "bcc"];
+    if (uit.bcc) { f.bcc.value = [...new Set(velden.flatMap((v) => split(f[v].value)))].join(", "); f.cc.value = ""; f.to.value = van || (postvakken.afzenders().find((b) => b.id === from)?.address ?? postvakken.adres()); showCopies(true); }
+    if (uit.naar) for (const v of velden) f[v].value = split(f[v].value).map((a) => ((/<([^>]+)>/.exec(a)?.[1] ?? a).trim().toLowerCase() === uit.van ? uit.naar : a)).join(", ");
+    if (uit !== "terug") form.dispatchEvent(new Event("input"));
+    return uit.bcc ? "De adressen staan nu in Bcc. Klopt het zo, kies dan Versturen." : uit.naar ? "Het adres is gewijzigd. Klopt het zo, kies dan Versturen." : "Nog niet verstuurd.";
   }
   async function backToDraft(id, box) {
     const d = await api(inFrom(`/api/mail/outbox/${id}/concept`, box), { method: "POST", body: {} });
@@ -160,7 +177,7 @@ export function createMailTools({ api, esc, reload, signature, bedrijf, labels, 
     clearTimeout(timer);
     try {
       const body = await ready(); let at; if (!gedrag().magWeg(body, true)) return;
-      let wacht; if (await pickTime("Later versturen", "Tot dat moment kun je het bericht nog aanpassen bij Postvak uit.", async (ms) => { at = ms; const r = await dispatch(body, ms); wacht = r.wacht; return r; })) melding(wacht ? "Je bericht gaat naar je cloud zodra er verbinding is, en daarna op tijd weg." : `Wordt verstuurd op ${comesBack(at)}.`);
+      let r; if (await pickTime("Later versturen", "Tot dat moment kun je het bericht nog aanpassen bij Postvak uit.", async (ms) => { at = ms; r = await dispatch(body, () => ms); }) && r) melding(r.wacht ? "Je bericht gaat naar je cloud zodra er verbinding is, en daarna op tijd weg." : `Wordt verstuurd op ${comesBack(at)}.`);
     } catch (error) { say(error.message); }
   };
   form.addEventListener("submit", async (e) => {
@@ -171,7 +188,7 @@ export function createMailTools({ api, esc, reload, signature, bedrijf, labels, 
       const body = await ready();
       if (!gedrag().magWeg(body)) return;
       const UNDO = gedrag().ongedaan(); // zo lang kun je versturen nog ongedaan maken
-      const na = naVersturen, r = await dispatch(body, Date.now() + UNDO);
+      const na = naVersturen, r = await dispatch(body, () => Date.now() + UNDO); if (!r) return;
       // Zonder verbinding blijft hij hier wachten: dan kun je hem altijd nog terughalen.
       if (r.wacht) return melding("Je bericht gaat vanzelf weg zodra er verbinding is.", () => backToDraft(r.outboxId, body.postvak), (UNDO || 10_000) - 500);
       const terug = async () => { await backToDraft(r.outboxId, body.postvak); if (r.gearchiveerd) { await api(inFrom(`/api/mail/messages/${body.replyToId}`, body.postvak), { method: "PATCH", body: { folder: "inbox" } }); reload(); } };
@@ -272,4 +289,4 @@ export function createMailTools({ api, esc, reload, signature, bedrijf, labels, 
 }
 
 /** Hoe dit onderdeel in de app komt: zie index.js. */
-export const onderdeel = { maak: (c, delen) => createMailTools({ ...c, reload: c.reloadMail, signature: delen.gemak.signature, bedrijf: delen.gemak.bedrijf, pickTime: delen.gemak.pickTime, comesBack: delen.gemak.comesBack, labels: delen.labels, postvakken: delen.postvakken, omgevingen: () => delen.omgevingen, nieuwsbrieven: () => delen.nieuwsbrieven, wegwerp: () => delen.wegwerp, bijlagen: () => delen.bijlagen, gedrag: () => delen.mailgedrag }) };
+export const onderdeel = { maak: (c, delen) => createMailTools({ ...c, reload: c.reloadMail, signature: delen.gemak.signature, bedrijf: delen.gemak.bedrijf, pickTime: delen.gemak.pickTime, comesBack: delen.gemak.comesBack, labels: delen.labels, postvakken: delen.postvakken, omgevingen: () => delen.omgevingen, nakijken: () => delen.nakijken, nieuwsbrieven: () => delen.nieuwsbrieven, wegwerp: () => delen.wegwerp, bijlagen: () => delen.bijlagen, gedrag: () => delen.mailgedrag }) };

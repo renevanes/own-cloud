@@ -11,11 +11,11 @@ const MAX_AANTAL = 10_000;
 /** `pad` is de plek in het zipbestand; `tekst` in plaats van `path` voor iets wat we zelf schrijven, `maak` voor een bestand dat pas gemaakt wordt als het aan de beurt is. */
 export interface Rij { id: number | string; is_folder: number; path: string | null; updated: number; pad: string; tekst?: string; maak?: () => Promise<string | null> }
 
-/** `rij`: bezoekers met een link wachten op elkaar en houden de gebruikers van de cloud zelf niet op. */
-export async function stuurMap(reply: FastifyReply, map: FileRow, rij: "zip" | "ziplink") {
-  const rijen = db.prepare(`WITH RECURSIVE t(id, pad) AS (SELECT id, name FROM files WHERE parent_id=? AND deleted_at IS NULL
-    UNION SELECT f.id, t.pad || '/' || f.name FROM files f JOIN t ON f.parent_id=t.id WHERE f.deleted_at IS NULL)
-    SELECT f.id, f.is_folder, f.path, f.updated, t.pad FROM t JOIN files f ON f.id=t.id ORDER BY t.pad LIMIT ?`).all(map.id, MAX_AANTAL + 1) as Rij[];
+/** `rij`: bezoekers met een link wachten op elkaar en houden de gebruikers van de cloud zelf niet op. `dicht`: wat er niet in mag, met alles wat erin zit. */
+export async function stuurMap(reply: FastifyReply, map: FileRow, rij: "zip" | "ziplink", dicht: ReadonlySet<number> = new Set()) {
+  const rijen = db.prepare(`WITH RECURSIVE dicht AS (SELECT value FROM json_each(?)), t(id, pad) AS (SELECT id, name FROM files WHERE parent_id=? AND deleted_at IS NULL AND id NOT IN dicht
+    UNION SELECT f.id, t.pad || '/' || f.name FROM files f JOIN t ON f.parent_id=t.id WHERE f.deleted_at IS NULL AND f.id NOT IN dicht)
+    SELECT f.id, f.is_folder, f.path, f.updated, t.pad FROM t JOIN files f ON f.id=t.id ORDER BY t.pad LIMIT ?`).all(JSON.stringify([...dicht]), map.id, MAX_AANTAL + 1) as Rij[];
   return stuurZip(reply, map.name, rijen, rij);
 }
 /** Een zipbestand met wat de aanroeper kiest. */

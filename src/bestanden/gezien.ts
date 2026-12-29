@@ -49,6 +49,15 @@ export function gezien(f: Pick<FileRow, "id" | "user_id"> & Partial<FileRow>, wi
       ON CONFLICT(file_id, hoe, wie, dag) DO UPDATE SET keer = keer + excluded.keer, opgehaald = opgehaald + excluded.opgehaald, laatst = excluded.laatst, naam = excluded.naam`).run(f.id, f.user_id, hoe, id, dag, naam, sinds, opgehaald ? 0 : 1, opgehaald ? 1 : 0, nu);
   } catch (e) { console.warn("bijhouden wie een bestand opende:", (e as Error).message); }
 }
+/** Een hele map gedownload. Bleef er iets vertrouwelijks uit (`dicht`, src/lekken/labellink.ts), dan telt alleen wat er echt in zat. */
+export function gezienMap(map: Pick<FileRow, "id" | "user_id">, wie: Wie, dicht: ReadonlySet<number> = new Set()) {
+  const erboven = new Set([...dicht].flatMap((id) => pathOf(db, id).map((p) => p.id).filter((p) => p !== id)));
+  const ga = (f: Pick<FileRow, "id" | "user_id">) => {
+    if (!erboven.has(f.id)) return gezien(f, wie, true);
+    for (const kind of db.prepare("SELECT id, user_id, path FROM files WHERE parent_id=? AND deleted_at IS NULL").all(f.id) as Pick<FileRow, "id" | "user_id" | "path">[]) if (!dicht.has(kind.id)) ga(kind);
+  };
+  ga(map);
+}
 /** Voor wie de maker zei dat een link is, of "". */
 export const linkNaam = (id: string) => (kan() ? (db.prepare("SELECT naam FROM link_voor WHERE link_id=?").pluck().get(id) as string | undefined) ?? "" : "");
 /** Voor wie een link is: alleen voor jezelf, het staat niet op de pagina. */

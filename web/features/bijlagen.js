@@ -18,7 +18,7 @@ export function createBijlagen({ api, esc, melding }, delen) {
     dialog.onclick = (e) => { if (e.target === dialog || e.target.closest("[data-close]")) dialog.close(); };
   }
   const kop = (titel, terug = false) => `<div class="row">${terug ? `<button type="button" class="ghost icoonknop" data-terug aria-label="Terug">${icoon("links")}</button>` : ""}<h3 class="grow">${esc(titel)}</h3><button type="button" class="ghost icoonknop" data-close aria-label="Sluiten">${icoon("sluit")}</button></div>`;
-  const fout = '<p class="error" role="alert"></p>', mis = (err) => { const p = $(".error"); if (p) p.textContent = err.message; };
+  const fout = '<p class="error" role="alert"></p>', mis = (err) => { const p = dialog.open && $(".error"); if (p) p.textContent = err.message; else melding(err.message); };
   /** Zoals Bestanden een bestand kent, maar dan op het adres van de bijlage. */
   const alsBestand = (a) => ({ id: a.id, naam: a.filename || "bijlage", soort: a.soort, foto: a.foto, grootte: a.size, isMap: false, adres: `/api/mail/attachments/${a.id}/bekijk/${encodeURIComponent(a.filename || "bijlage")}` });
 

@@ -136,6 +136,8 @@ export function createToegang({ api, esc, me, section }) {
       case "slot-eraf": return `${a} haalde een bestand van het slot van de virusscanner`;
       case "slot-erop": return `${a} zette een bestand weer op slot bij de virusscanner`;
       case "logboek-mee": return `${a} sloeg het logboek op als lijst`;
+      case "label-bij": return `${a} zette het label Vertrouwelijk op een bestand of map`;
+      case "label-weg": return `${a} haalde het label Vertrouwelijk van een bestand of map`;
       case "compliance-dossier": return `${a} maakte een dossier voor een controle`;
       case "weg": return `${a} verwijderde ${w}`;
       case "termijn-bij": return r.over ? `${a} koos een bewaartermijn bij ${b}` : `${a} koos een bewaartermijn`;
