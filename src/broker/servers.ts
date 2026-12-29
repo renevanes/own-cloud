@@ -1,5 +1,5 @@
 /**
- * Servers bij UpCloud en Hetzner voor klanten van de Dienst ("serverproxy").
+ * Servers bij UpCloud, Hetzner en OVHcloud voor klanten van de Dienst ("serverproxy").
  *
  * Bij Scaleway krijgt elke klant een eigen project met een sleutel die alleen daar werkt (provision.ts). UpCloud en
  * Hetzner kunnen dat niet via hun API (Hetzner-projecten en hun tokens maak je alleen in de console; UpCloud-subaccounts
@@ -14,6 +14,8 @@
  *    (voor verhuizen en vervangen, waarbij de nieuwe server er even naast staat);
  *  - alleen het Ubuntu-image of een openbare template, zonder SSH-sleutels, netwerken of volumes van de Dienst;
  *  - formaten en prijzen lezen (/server_types, /plan) en de openbare templates; verder niets.
+ *
+ * Bij OVHcloud koopt de Dienst de servers zelf, per maand, en houdt hij bij wie welke heeft: src/broker/ovh.
  */
 import crypto from "node:crypto";
 import type { FastifyInstance, FastifyReply, FastifyRequest } from "fastify";
@@ -22,9 +24,14 @@ import { type OrderRow, getOrder, orderState, patchState, sha256 } from "./db.js
 import { type Ctx, bundleOf } from "./context.js";
 import { ApiError, call } from "./aanroep.js";
 import { grensVan, meldGrens } from "./grenzen.js";
+import { type OvhServer, alle, eentje, vanOrder } from "./ovh/stand.js";
+import { stroom } from "./ovh/werk.js";
+import { heeftOvh } from "./ovh/winkel.js";
+import { ovhRoutes } from "./ovh/proxy.js";
 
-export type ProxiedProvider = "upcloud" | "hetzner";
-export const PROXIED: ProxiedProvider[] = ["upcloud", "hetzner"];
+type TokenProvider = "upcloud" | "hetzner";
+export type ProxiedProvider = TokenProvider | "ovh";
+export const PROXIED: ProxiedProvider[] = ["upcloud", "hetzner", "ovh"];
 export const ORDER_LABEL = "eigen-order";
 /** Reserve boven de bundel: bij verhuizen of vervangen staat de nieuwe server er even naast. */
 export const SPARE_SERVERS = 2;
@@ -32,10 +39,11 @@ export const SPARE_SERVERS = 2;
 export const isProxied = (p: ServerProviderId): p is ProxiedProvider => (PROXIED as string[]).includes(p);
 /** De aanbieders in deze bundel die via de proxy gaan. */
 export const proxiedIn = (b: Bundle): ProxiedProvider[] => [...new Set(b.placement.map((p) => p.provider).filter(isProxied))];
-export const providerName = (p: ServerProviderId) => (p === "upcloud" ? "UpCloud" : p === "hetzner" ? "Hetzner" : "Scaleway");
+const NAMEN: Record<ServerProviderId, string> = { scaleway: "Scaleway", upcloud: "UpCloud", hetzner: "Hetzner", ovh: "OVHcloud" };
+export const providerName = (p: ServerProviderId) => NAMEN[p];
 
 /** Heeft de Dienst een token voor deze aanbieder? */
-export const hasProvider = (ctx: Ctx, p: ProxiedProvider) => !!ctx.cfg[p].token;
+export const hasProvider = (ctx: Ctx, p: ProxiedProvider) => (p === "ovh" ? heeftOvh(ctx) : !!ctx.cfg[p].token);
 
 /** Adres van de proxy voor een aanbieder (gaat in het pakket als veld `api`). */
 export const proxyUrl = (ctx: Ctx, p: ProxiedProvider) => `${ctx.cfg.publicUrl}/v1/servers/${p}`;
@@ -60,13 +68,13 @@ export function revokeServerToken(ctx: Ctx, orderId: string) {
 
 // ───────── De aanbieders zelf (met het token van de Dienst) ─────────
 
-/** Eén server van een bestelling bij UpCloud of Hetzner, zoals de Dienst hem ziet. */
+/** Eén server van een bestelling bij een van deze aanbieders, zoals de Dienst hem ziet. */
 export interface OrderServer { provider: ProxiedProvider; id: string; name: string; state: string; running: boolean; region: string; size: string; created: string }
 
 const upcLabels = (s: any): Record<string, string> => Object.fromEntries(((s?.labels?.label ?? []) as { key: string; value: string }[]).map((l) => [l.key, l.value]));
 
 export class ServerApi {
-  constructor(readonly provider: ProxiedProvider, private c: { token: string; url: string }) {}
+  constructor(readonly provider: TokenProvider, private c: { token: string; url: string }) {}
   get service() { return providerName(this.provider); }
   req(method: string, p: string, body?: unknown) {
     if (!this.c.token) throw new ApiError(this.service, 400, `De Dienst heeft geen ${this.service}-token`);
@@ -138,7 +146,19 @@ export class ServerApi {
   }
 }
 
-export function serverApi(ctx: Ctx, p: ProxiedProvider) { return new ServerApi(p, ctx.cfg[p]); }
+const tokenApi = (ctx: Ctx, p: TokenProvider) => new ServerApi(p, ctx.cfg[p]);
+
+/** Bij OVHcloud weten we zelf wie welke server heeft; daar hoeven we het niet te vragen. */
+const vanOvh = (s: OvhServer): { order: string; info: OrderServer } => ({ order: s.order_id!, info: { provider: "ovh", id: s.id, name: s.dienst ?? "", state: s.stand, running: s.stand === "draait", region: s.plek, size: s.formaat, created: new Date(s.gemaakt_at).toISOString() } });
+interface ServerBeheer { orderServers(orderId?: string): Promise<{ order: string; info: OrderServer }[]>; powerOff(id: string): Promise<void>; powerOn(id: string): Promise<void>; restart(id: string): Promise<void> }
+export function serverApi(ctx: Ctx, p: ProxiedProvider): ServerBeheer {
+  if (p !== "ovh") return tokenApi(ctx, p);
+  const doe = async (id: string, wat: "start" | "stop" | "reboot") => { const s = eentje(ctx.db, id); if (s?.dienst) await stroom(ctx, s, wat); };
+  return {
+    orderServers: async (orderId) => (orderId ? vanOrder(ctx.db, orderId) : alle(ctx.db)).filter((s) => s.order_id && s.node).map(vanOvh),
+    powerOff: (id) => doe(id, "stop"), powerOn: (id) => doe(id, "start"), restart: (id) => doe(id, "reboot"),
+  };
+}
 
 /** Servers van een bestelling bij alle proxy-aanbieders in de bundel (voor bewaker, opschorten en opruimen). */
 export async function proxiedServers(ctx: Ctx, o: OrderRow): Promise<OrderServer[]> {
@@ -219,9 +239,9 @@ async function relay(ctx: Ctx, reply: Reply, fn: () => Promise<{ status: number;
 }
 
 function hetznerRoutes(app: FastifyInstance, ctx: Ctx) {
-  const P: ProxiedProvider = "hetzner";
+  const P = "hetzner" as const;
   const base = "/v1/servers/hetzner";
-  const api = () => serverApi(ctx, P);
+  const api = () => tokenApi(ctx, P);
   const auth = (req: FastifyRequest, reply: Reply) => {
     if (!hasProvider(ctx, P)) { fail(reply, P, 503, "Deze Dienst biedt geen servers bij Hetzner aan"); return null; }
     const o = orderFor(ctx, req);
@@ -293,9 +313,9 @@ function hetznerRoutes(app: FastifyInstance, ctx: Ctx) {
 }
 
 function upcloudRoutes(app: FastifyInstance, ctx: Ctx) {
-  const P: ProxiedProvider = "upcloud";
+  const P = "upcloud" as const;
   const base = "/v1/servers/upcloud";
-  const api = () => serverApi(ctx, P);
+  const api = () => tokenApi(ctx, P);
   const auth = (req: FastifyRequest, reply: Reply) => {
     if (!hasProvider(ctx, P)) { fail(reply, P, 503, "Deze Dienst biedt geen servers bij UpCloud aan"); return null; }
     const o = orderFor(ctx, req);
@@ -404,5 +424,6 @@ export function registerServerProxy(app: FastifyInstance, ctx: Ctx) {
     });
     hetznerRoutes(sub, ctx);
     upcloudRoutes(sub, ctx);
+    ovhRoutes(sub, ctx, (req) => orderFor(ctx, req));
   });
 }

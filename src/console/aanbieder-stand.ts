@@ -11,7 +11,7 @@ export interface AanbiederState {
   /** vatPercent (tekst, bijv. "21") en enforce (bewaker zet extra servers uit) alleen als ze zijn ingevuld. */
   company?: { name: string; address: string[]; kvk: string; vat: string; email: string; vatPercent?: string; enforce?: boolean };
   url?: string;
-  accounts?: { scalewaySecretKey?: string; scalewayOrgId?: string; mollieKey?: string; desecToken?: string; smtpUrl?: string; openproviderUser?: string; openproviderPass?: string; adresUrl?: string; mailFrom?: string; upcloudToken?: string; hetznerToken?: string };
+  accounts?: { scalewaySecretKey?: string; scalewayOrgId?: string; mollieKey?: string; desecToken?: string; smtpUrl?: string; openproviderUser?: string; openproviderPass?: string; adresUrl?: string; mailFrom?: string; upcloudToken?: string; hetznerToken?: string; ovhAppKey?: string; ovhAppSecret?: string; ovhConsumerKey?: string };
   checked?: Record<string, boolean>;
   projectId?: string;
   /** Waar de server van de Dienst komt: een aanbieder met servers uit de registry, regio en (kleinste geschikte) formaat. */

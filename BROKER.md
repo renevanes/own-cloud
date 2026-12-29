@@ -109,6 +109,7 @@ en variabelen hieronder zijn voor wie de Dienst zelf met Docker draait; ze laten
 | `SCW_SECRET_KEY`, `SCW_ORGANIZATION_ID` | — | Sleutel van de dienst en je organisatie-id |
 | `SCW_API_URL` | `https://api.scaleway.com` | |
 | `UPCLOUD_TOKEN`, `HETZNER_TOKEN` | — | Optioneel: API-token van de Dienst bij UpCloud of Hetzner, voor bundels met servers daar (zie *Servers bij UpCloud en Hetzner*) |
+| `OVH_APP_KEY`, `OVH_APP_SECRET`, `OVH_CONSUMER_KEY` | — | Optioneel: sleutels van de Dienst bij OVHcloud, voor bundels met servers daar (zie *Servers bij OVHcloud*). `OVH_LAND` (standaard `NL`) is de vestiging waar je account bij hoort |
 | `UPCLOUD_API_URL`, `HETZNER_API_URL` | `https://api.upcloud.com/1.3`, `https://api.hetzner.cloud/v1` | |
 | `SCW_PERMISSION_SETS` | `InstancesFullAccess,BlockStorageFullAccess,ObjectStorageFullAccess,TransactionalEmailFullAccess` | Rechten van de klantsleutel, alleen in het eigen project |
 | `BROKER_SMTP_URL` | — | Bijv. `smtp://gebruiker:wachtwoord@smtp.tem.scaleway.com:587`, of `scwtem://<project-id>:<sleutel>@fr-par` voor Scaleway Transactional Email over HTTPS (voor een server die geen SMTP naar buiten toelaat, zie *Gratis beginnen*). Zonder: mails komen in het logboek (alleen voor ontwikkelen) |
@@ -451,6 +452,7 @@ Nagekeken op 28-12-2026; kijk ze na voordat je groeit.
 | deSEC ([uitleg](https://desec.readthedocs.io/en/latest/rate-limits.html)) | 2000 per dag per account; schrijven per domein 15 per minuut, 100 per uur, 300 per dag | 15 domeinen in een nieuw account | een hogere zonelimiet (hieronder) |
 | Scaleway ([uitleg](https://www.scaleway.com/en/docs/organizations-and-projects/additional-content/organization-quotas/)) | niet gevonden | per organisatie: 25 projecten, 100 IAM-toepassingen, 50 policies, 50 API-sleutels, 2 tot 5 domeinen voor mail, 100 buckets, 10 tot 20 servers per soort | alles wat hier staat: elke klant krijgt een eigen project |
 | Hetzner | 3600 per uur per project (uit ons hoofd, niet nagekeken) | een klein aantal servers per project | meer servers |
+| OVHcloud | niet gevonden | niet gevonden; de Dienst koopt zelf hooguit het aantal dat jij toestaat | een betaalmethode die als voorkeur staat |
 | Mollie ([uitleg](https://docs.mollie.com/reference/rate-limiting)) | ongeveer 60 in één keer, lezen en schrijven apart | niet van toepassing | niets |
 | Let's Encrypt | 50 certificaten per week per domein | niet van toepassing | niets met eigen domeinen; bij gratis adressen telt de gedeelde zone |
 
@@ -723,6 +725,30 @@ het cluster praten daarmee zoals met de aanbieder zelf. De proxy:
 Opschorten trekt het token in en zet de servers uit; hervatten geeft een nieuw token (in het pakket). De bewaker telt
 servers bij alle aanbieders. Na opzeggen verwijder je de servers zelf (label `eigen-order=<bestelling>`), net als bij
 Scaleway. Een oudere console of app kent `providers` niet en kan een bundel met UpCloud of Hetzner niet starten.
+
+### Servers bij OVHcloud
+
+Keuze van Rene, 29-12-2026: servers voor klanten bij OVHcloud, omdat die het goedkoopst zijn. Een VPS-1 (2 vCPU, 4 GB, 40 GB) kostte die dag € 4,49 per maand
+zonder btw, of € 3,81 met twaalf maanden vooruit. OVHcloud verkoopt een VPS per maand via een bestelling, en levert hem na tien minuten tot een uur. Dat past niet
+bij een cloud die zelf een server aanmaakt en weggooit, dus koopt en verdeelt de Dienst ze (`src/broker/ovh`, tabel `ovh_servers`).
+
+- **Kopen staat uit** tot een eigenaar het aanzet (*Aanbod → Servers bij OVHcloud*). Dan nog koopt de Dienst alleen voor een betaalde bestelling, of als een cloud bij verhuizen
+  een server extra nodig heeft, met een hoogste aantal per dertig dagen. Kost een server meer dan 10% boven je kostentabel, dan koopt hij niet, want dan klopt je prijs niet meer.
+  In al die gevallen wacht de bestelling en krijg jij een mail (`grenzen.ts`).
+- **Nooit twee keer.** Valt de verbinding weg op het moment van kopen, dan weet niemand of er gekocht is. De server komt dan op *Kijk hiernaar*, met een mail. Jij vult het bestelnummer
+  in of zegt dat er niets gekocht is.
+- **De klant** merkt alleen de stap *Servers klaarzetten*. Zijn cloud vraagt een server via `/v1/servers/ovh/…` (`proxy.ts`) en ziet alleen zijn eigen servers. Is er een onderweg, dan antwoordt de
+  Dienst `server_onderweg` en vraagt de cloud het elke minuut opnieuw, zes uur lang zonder dat het als mislukt telt. Naast het pakket mag er één server extra zijn, voor verhuizen.
+- **Na een klant** wordt de server opnieuw ingericht en de lege ruimte één keer volgeschreven. Pas daarna gaat hij naar een volgende klant. Zolang niemand hem nodig heeft is hij opgezegd en loopt hij af op de dag
+  tot wanneer betaald is. Bij een opgezegde klant loopt de huur door tot het einde van de nazorg (30 dagen).
+- **Een jaar vast.** Legde een klant een jaar vast, dan zegt het beheer na de bedenktijd bij welke server jij dat bij OVHcloud ook kunt doen, en wat het scheelt. Dat doe je zelf in het beheer van OVHcloud;
+  de Dienst leest elke dag tot wanneer hij vastligt.
+- **Uitgaande mail** over poort 25 houdt OVHcloud tegen. Dat maakt niet uit: clouds van de Dienst versturen via Scaleway.
+- **Geen eigen slot op de schijf.** De schijf van een VPS is niet door ons versleuteld; de back-ups zijn dat wel.
+
+Alles is getest tegen een nagebootste OVHcloud (`test/helpers/nep-ovh.ts`, `test/dienst-ovh.test.ts`), gebouwd volgens developers.eu.ovhcloud.com/reference.
+
+### Plekken en prijzen in `bundles.json`
 
 In `bundles.json`: gebruik alleen regio's die de console kent (`nl-ams-1`, `nl-ams-2`, `nl-ams-3`, `fr-par-1`, `pl-waw-1`) en
 controleer of het formaat in die zone te koop is. Een prijswijziging geldt voor nieuwe bestellingen;
@@ -1258,6 +1284,8 @@ herstart. Weigert de mailserver een adres voorgoed, dan vervalt de mail en staat
 Alles is getest tegen nep-versies van de API's (`test/broker.test.ts`), gebouwd volgens de documentatie.
 Controleer met echte (test)accounts vóór je live gaat:
 
+- **Servers bij OVHcloud**: zet het hoogste aantal op 1 en laat één eigen proefbestelling lopen. Kijk na: de maten en de jaarprijs (`upfront12`) in de prijslijst, de naam van de server in de regels van de
+  bestelling (`domain`), of het opstartscript van een cloud niet te lang is voor `postInstallScript`, het wissen, en het opzeggen (`terminationPolicy`).
 - **Inloggen bij Google**: de hele weg met één proefcloud (*Aanbod → Inloggen bij Google → Alleen één cloud*), ook of Google het bewijs (PKCE, S256)
   aanneemt van een client van het soort Webapplicatie en of afmelden (`/revoke`) de toegang echt weghaalt.
 - **Een bedrijf overzetten**: de hele weg met een eigen proefbedrijf bij Microsoft 365 (*Alleen één cloud*): inloggen, toestemming, de rol in `wids`,

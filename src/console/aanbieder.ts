@@ -29,6 +29,7 @@ import { keysFor } from "../cluster/config.js";
 import { getAdapter } from "../cluster/adapters.js";
 import { upcBase } from "../cluster/adapters/upcloud.js";
 import { hzBase } from "../cluster/adapters/hetzner.js";
+import { ovhVpsCheck } from "../cluster/adapters/ovh.js";
 import { dnsOffers as catalogDnsOffers, fetchSizes, pickSize, type DnsOffer, type ServerOffer, type StoreOffer, type SizeOption } from "./catalog.js";
 import { INSTELBAAR } from "../broker/instelbaar.js";
 import { latestBackup } from "../broker/backuplijst.js";
@@ -114,7 +115,7 @@ const accountsReady = (a: AanbiederState) => ["scaleway", "mollie", "desec", "sm
  */
 const accountsOk = (c: AdminConfig, a: AanbiederState) => {
   const acc = a.accounts ?? {};
-  const filled: Record<string, boolean> = { scaleway: !!acc.scalewaySecretKey, mollie: !!acc.mollieKey, desec: !!acc.desecToken, smtp: !!smtpOf(c, a), upcloud: !!acc.upcloudToken, hetzner: !!acc.hetznerToken };
+  const filled: Record<string, boolean> = { scaleway: !!acc.scalewaySecretKey, mollie: !!acc.mollieKey, desec: !!acc.desecToken, smtp: !!smtpOf(c, a), upcloud: !!acc.upcloudToken, hetzner: !!acc.hetznerToken, ovh: !!ovhVelden(acc) };
   return Object.keys(filled).every((k) => !filled[k] || a.checked?.[k] === true) && a.checked?.adres !== false;
 };
 const companyReady = (a: AanbiederState) => !!(a.company?.name && a.company.email);
@@ -168,7 +169,7 @@ export function view(c: AdminConfig, o: Offers) {
       smtp: smtpDisplay(smtp), smtpFromCloud: !acc.smtpUrl && !!c.console.mailRelay,
       openproviderUser: acc.openproviderUser ?? "", openproviderPass: mask(acc.openproviderPass),
       adresUrl: acc.adresUrl ?? "", mailFrom: mailFromOf(c, a),
-      upcloudToken: mask(acc.upcloudToken), hetznerToken: mask(acc.hetznerToken),
+      upcloudToken: mask(acc.upcloudToken), hetznerToken: mask(acc.hetznerToken), ovhAppKey: acc.ovhAppKey ?? "", ovhAppSecret: mask(acc.ovhAppSecret), ovhConsumerKey: mask(acc.ovhConsumerKey),
     },
     checked: a.checked ?? {},
     ready: { bedrijf: companyReady(a), accounts: accountsOk(c, a), adres: !!a.url, server: serverReady(a), backup: !!a.backup, klanten: accountsReady(a) },
@@ -345,7 +346,14 @@ export function saveBedrijf(c: AdminConfig, b: { name?: string; address?: string
 // ───────── 2. Accounts ─────────
 
 type Check = { id: string; label: string; ok: boolean; detail: string };
-const ACCOUNT_FIELDS = ["scalewaySecretKey", "scalewayOrgId", "mollieKey", "desecToken", "smtpUrl", "openproviderUser", "openproviderPass", "adresUrl", "mailFrom", "upcloudToken", "hetznerToken"] as const;
+const ACCOUNT_FIELDS = ["scalewaySecretKey", "scalewayOrgId", "mollieKey", "desecToken", "smtpUrl", "openproviderUser", "openproviderPass", "adresUrl", "mailFrom", "upcloudToken", "hetznerToken", "ovhAppKey", "ovhAppSecret", "ovhConsumerKey"] as const;
+const ovhVelden = (acc: NonNullable<AanbiederState["accounts"]>) => (acc.ovhAppKey || acc.ovhAppSecret || acc.ovhConsumerKey ? { appKey: acc.ovhAppKey ?? "", appSecret: acc.ovhAppSecret ?? "", consumerKey: acc.ovhConsumerKey ?? "" } : null);
+/** Servers voor klanten bij OVHcloud (src/broker/ovh). Kijkt alleen, bestelt niets. */
+async function checkOvh(v: { appKey: string; appSecret: string; consumerKey: string }): Promise<Check> {
+  const c = { id: "ovh", label: "OVHcloud" };
+  if (!v.appKey || !v.appSecret || !v.consumerKey) return { ...c, ok: false, detail: "Vul alle drie de sleutels in" };
+  try { return { ...c, ...(await ovhVpsCheck(v)) }; } catch { return { ...c, ok: false, detail: "OVHcloud is niet bereikbaar" }; }
+}
 
 async function http(url: string, init: RequestInit = {}, ms = 15_000) {
   const r = await fetch(url, { ...init, signal: AbortSignal.timeout(ms) });
@@ -481,6 +489,7 @@ export async function saveAccounts(c: AdminConfig, b: Record<string, unknown>) {
     smtp ? checkSmtp(smtp) : null,
     acc.upcloudToken ? checkServerToken("upcloud", acc.upcloudToken) : null,
     acc.hetznerToken ? checkServerToken("hetzner", acc.hetznerToken) : null,
+    ovhVelden(acc) ? checkOvh(ovhVelden(acc)!) : null,
   ])).filter((x): x is Check => !!x);
   if (acc.openproviderUser || acc.openproviderPass) checks.push(await checkOpenprovider(acc.openproviderUser ?? "", acc.openproviderPass ?? ""));
   if (acc.adresUrl) checks.push(checkAdres(acc.adresUrl));
@@ -694,6 +703,7 @@ export function dienstEnv(c: AdminConfig, a: AanbiederState): [string, string][]
   // Servers voor klanten ook bij UpCloud of Hetzner (alleen als ingevuld: oudere Diensten kennen deze namen niet).
   if (acc.upcloudToken) env.push(["UPCLOUD_TOKEN", acc.upcloudToken]);
   if (acc.hetznerToken) env.push(["HETZNER_TOKEN", acc.hetznerToken]);
+  if (acc.ovhAppKey && acc.ovhAppSecret && acc.ovhConsumerKey) env.push(["OVH_APP_KEY", acc.ovhAppKey], ["OVH_APP_SECRET", acc.ovhAppSecret], ["OVH_CONSUMER_KEY", acc.ovhConsumerKey]);
   // De adressendienst op deze server gaat voor een ingevuld adres: de Dienst praat er rechtstreeks mee.
   if (a.adressen) env.push(["BROKER_ADRES_URL", ADRESSEN_LOCAL], ["BROKER_ADRES_PUBLIEK", `https://${a.adressen.host}`], ["BROKER_BACKUP_ADRESSEN", "/adressen/adressen.sqlite"]);
   else if (acc.adresUrl) env.push(["BROKER_ADRES_URL", acc.adresUrl]);

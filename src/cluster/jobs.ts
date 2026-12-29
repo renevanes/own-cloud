@@ -13,7 +13,7 @@ import { opvolger } from "./opvolger.js";
 import { herstartStap } from "./herstart.js";
 import { neemNaamMee } from "./onderdelen/namen.js";
 import { place, role } from "./places.js";
-import { maakServer } from "./voorraad.js";
+import { Onderweg, maakServer } from "./voorraad.js";
 import { magVervangen } from "../onderhoud/ingreep.js";
 import { toegestaan } from "./aanbiederkeuze.js";
 import { plekkenAan } from "./aanbiedereigen.js";
@@ -71,8 +71,8 @@ export async function runJobs(svc: ClusterService) {
         if (dep?.status === "failed") { finish(svc, job, "failed", "afhankelijke job mislukt"); continue; }
         if (dep && dep.status !== "done") continue;
       }
-      // Terugvallen na fouten: wacht 5 s × aantal pogingen.
-      if (job.error && Date.now() - job.updated < Math.min(60_000, 5000 * job.attempts)) continue;
+      // Terugvallen na fouten: wacht 5 s × aantal pogingen. Een fout zonder poging is een server die nog onderweg is: elke minuut kijken.
+      if (job.error && Date.now() - job.updated < Math.min(60_000, 5000 * (job.attempts || 12))) continue;
       // Duurt een stap lang, dan gaan de andere opdrachten en de rest van de hoofdlus door. Alleen gaan slapen niet: dan moet alles stil liggen.
       if (job.type === "sleep") await voer(svc, job); else await svc.doorloop.stap(`opdracht:${job.id}`, TITEL[job.type], () => voer(svc, job));
     }
@@ -82,6 +82,9 @@ export async function runJobs(svc: ClusterService) {
 }
 
 const minuten = (ms: number) => Math.round(ms / 60_000);
+
+/** Zo lang mag een aanbieder over het leveren van een server doen. */
+const LEVEREN_MS = 6 * 3600_000;
 
 /** Eén stap van één opdracht, en opslaan hoe ver hij is. */
 async function voer(svc: ClusterService, job: Job) {
@@ -96,7 +99,8 @@ async function voer(svc: ClusterService, job: Job) {
       db.prepare("UPDATE cluster_jobs SET status = 'running', state = ?, error = NULL, updated = ? WHERE id = ?").run(newState, Date.now(), job.id);
   } catch (e) {
     if (isNotLeader(e)) return;
-    const attempts = job.attempts + 1;
+    // Een bestelde server die nog geleverd wordt, is geen mislukte poging.
+    const attempts = e instanceof Onderweg && Date.now() - job.created < LEVEREN_MS ? job.attempts : job.attempts + 1;
     const msg = (e as Error).message;
     if (attempts >= 30) finish(svc, job, "failed", msg);
     else {
@@ -198,7 +202,8 @@ const STEPS: Record<JobType, Step> = {
         monthly_cost: info.monthlyCost ?? null,
       });
       if (p.kind === "data" && svc.cfg.domain && prov.setPtr) await prov.setPtr(info, `mail.${svc.cfg.domain}`).catch((e) => svc.event("ptr", `PTR instellen mislukt: ${e.message}`, "warn"));
-      return { state: { ...s, step: "bootstrap", storeName: store.name } };
+      // Vanaf hier telt de wachttijd: een aanbieder die eerst nog moet leveren, heeft daarvan al een deel op.
+      return { state: { ...s, step: "bootstrap", storeName: store.name, started: Date.now() } };
     }
 
     if (s.step === "bootstrap") {

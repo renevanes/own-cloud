@@ -54,6 +54,7 @@ import { zetOpslag } from "./ruimte/index.js";
 import { samenDoen, samenView } from "./samen/index.js";
 import { startPrijs, voerDoor } from "./prijs/kern.js";
 import { getoond } from "./prijs/kosten.js";
+import { ovhRonde } from "./ovh/werk.js";
 import { jaarAanbod, jaarHerinnering, jaarVoorApp } from "./prijs/jaar.js";
 import { legJaarVast } from "./prijs/jaarstand.js";
 import { onthoudVergoeding } from "./prijs/vast.js";
@@ -567,7 +568,7 @@ export async function createBroker(cfg: BrokerConfig, deps: { apis?: Apis; mail?
   // ── DNS van klanten, via het account van de Dienst bij deSEC ──
   registerDnsDoor(app, ctx, httpError);
 
-  // ── Serverproxy: servers bij UpCloud en Hetzner op het account van de Dienst, per klant afgeschermd (servers.ts) ──
+  // ── Serverproxy: servers bij UpCloud, Hetzner en OVHcloud op het account van de Dienst, per klant afgeschermd (servers.ts) ──
   registerServerProxy(app, ctx);
 
   // ── Aanbieder: medewerkers, beheer-API, hulpvragen, berichten, gezondheid ──
@@ -616,6 +617,7 @@ export async function createBroker(cfg: BrokerConfig, deps: { apis?: Apis; mail?
     prijs: () => voerDoor(ctx), jaar: () => jaarHerinnering(ctx),
     klaarzetten: () => provisionDue(ctx),
     gezondheid: () => checkHealth(ctx),
+    ovh: () => ovhRonde(ctx),
   });
   const bewaker = losseRonden({ bewaker: () => runGuard(ctx) });
 

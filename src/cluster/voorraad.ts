@@ -15,9 +15,18 @@ export class GeenVoorraad extends Error {
   constructor(waar: string) { super(`Bij ${waar} zijn nu geen servers van dit formaat over`); }
 }
 
+/** De server is besteld en komt eraan. Bij de meeste aanbieders staat hij er meteen; OVHcloud levert hem na een half uur tot een uur. */
+export class Onderweg extends Error {
+  readonly statusCode = 503;
+  constructor(waar: string) { super(`Je server bij ${waar} is besteld en wordt nu geleverd. Dat duurt meestal een half uur tot een uur`); }
+}
+/** De code waarmee een Dienst dat zegt (src/broker/ovh/proxy.ts). */
+export const ONDERWEG = "server_onderweg";
+
 /** Een server laten maken. Is er daar geen over, dan een GeenVoorraad in plaats van het ruwe antwoord van de aanbieder. */
 export async function maakServer<T>(plek: { provider: string; region?: string | null }, maak: () => Promise<T>): Promise<T> {
   try { return await maak(); } catch (e) {
+    if ((e as Error).message.includes(`"${ONDERWEG}"`)) throw new Onderweg(place(plek));
     throw new RegExp(`"(?:code|type)"\\s*:\\s*"(?:${CODES})"`).test((e as Error).message) ? new GeenVoorraad(place(plek)) : e;
   }
 }

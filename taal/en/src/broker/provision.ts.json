@@ -10,7 +10,9 @@
  "Je adres werkt": "Your address works",
  "Gratis adressen staan uit bij deze dienst": "Free addresses are turned off at this service",
  "Je adres werkt, met DNSSEC": "Your address works, with DNSSEC",
+ "Servers klaarzetten": "Prepare servers",
  "Verhuizing aangevraagd. Je huidige registrar moet die nog goedkeuren; dat duurt meestal een paar dagen": "Transfer requested. Your current registrar still has to approve it; this usually takes a few days",
+ "Je servers zijn besteld. Dat duurt meestal een half uur tot een uur; je hoeft niets te doen": "Your servers have been ordered. This usually takes half an hour to an hour; you do not need to do anything",
  "Geregistreerd": "Registered",
  "Gegevens van de houder ontbreken": "Details of the holder are missing",
  "Telefoonnummer van de houder klopt niet": "Phone number of the holder is not correct",
@@ -44,5 +46,6 @@
  "Bestelling {0} lukt al 10 keer niet bij stap '{1}':\n\n{2}": "Order {0} has failed 10 times at step '{1}':\n\n{2}",
  "Je cloud staat klaar om te starten": "Your cloud is ready to start",
  "Hallo,\n\nAlles voor {0} is geregeld: servers, opslag, DNS en mail.\n\nOpen de Eigen Cloud-app of je beheerconsole en kies \"Starten\". Je cloud wordt dan in een paar minuten gebouwd. Je hoofdsleutel maak je zelf aan; die komt nooit bij ons.\n\nGroet,\nEigen Cloud Dienst": "Hello,\n\nEverything for {0} has been arranged: servers, storage, DNS and mail.\n\nOpen the Eigen Cloud app or your management console and choose \"Start\". Your cloud will then be built in a few minutes. You create your master key yourself; it never reaches us.\n\nKind regards,\nEigen Cloud Service",
+ "De servers konden niet worden klaargezet": "The servers could not be prepared",
  "Zet bij je eigen registrar de nameservers op {0} en {1}": "At your own registrar, set the nameservers to {0} and {1}"
 }

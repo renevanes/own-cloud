@@ -4,6 +4,7 @@ import { api, sleep } from "./http.js";
 import { L, failText, good, look, loginFailed, row, ruleCovers, type KeyCheck } from "./check.js";
 import { eindeMaand, telPosten } from "./rekening.js";
 import { metSleutel } from "./slot.js";
+import { OvhViaDienst, dienstCheck, dienstFormaten } from "./ovhdienst.js";
 import { WEG } from "../onderdelen/bij/weg.js";
 import { leesOvh, leesOvhDns } from "../onderdelen/bij/ovh.js";
 
@@ -30,6 +31,14 @@ export const OVH_ACCESS_RULES = (projectId = "{projectId}", zone = "{zone}") => 
 
 /** Pagina van OVHcloud waar je in één keer een sleutel met precies deze rechten maakt. */
 export const OVH_CREATE_TOKEN_URL = "https://eu.api.ovh.com/createToken/?GET=/cloud/project/*&POST=/cloud/project/*/instance&DELETE=/cloud/project/*/instance/*&GET=/domain/zone/*&POST=/domain/zone/*&DELETE=/domain/zone/*/record/*";
+
+/** Wat de sleutel van een Dienst moet mogen: VPS'en bestellen, inrichten en opzeggen voor zijn klanten (src/broker/ovh). */
+const VPS_RECHTEN: [string, string, string][] = [
+  ["GET", "/me", "/me"], ["GET", "/me/order/1/details", "/me/order/*"], ["GET", "/order/cart/1/checkout", "/order/*"], ["POST", "/order/cart/1/checkout", "/order/*"], ["DELETE", "/order/cart/1", "/order/*"],
+  ["GET", "/vps/x/serviceInfos", "/vps/*"], ["POST", "/vps/x/rebuild", "/vps/*"], ["PUT", "/vps/x/ips/1", "/vps/*"], ["PUT", "/services/1", "/services/*"],
+];
+/** De pagina van OVHcloud die een sleutel met precies deze rechten maakt. */
+export const OVH_VPS_SLEUTEL_URL = `https://eu.api.ovh.com/createToken/?${[...new Set(VPS_RECHTEN.map(([m, , p]) => `${m}=${p}`))].join("&")}`;
 
 export const ovhBase = () => (process.env.EIGEN_OVH_API ?? "https://eu.api.ovh.com/1.0").replace(/\/$/, "");
 
@@ -96,7 +105,11 @@ async function ovhVerbruik(f: Record<string, string>, month: string): Promise<Ac
   return { ...telPosten(alles.flatMap((x) => ovhBedragen(x))), balance: null };
 }
 
+/** Huur je je cloud bij een Dienst, dan staat in de velden zijn adres: de servers lopen dan via hem (ovhdienst.ts). */
+const viaDienst = (f: Record<string, string>) => !!f.api;
 const COUNTRY: [RegExp, string][] = [[/^(GRA|SBG|RBX|EU-WEST-PAR)/, "FR"], [/^DE/, "DE"], [/^WAW/, "PL"], [/^UK/, "GB"], [/^(BHS|CA)/, "CA"]];
+
+const landVan = (region: string) => COUNTRY.find(([re]) => re.test(region.toUpperCase()))?.[1] ?? "FR";
 
 type OvhInstance = { id: string; name: string; region?: string; status?: string; ipAddresses?: { ip: string; type: string; version: number }[] };
 
@@ -108,9 +121,7 @@ export class OvhProvider implements Provider {
     this.c = new OvhClient(cfg);
   }
   private get p() { return `/cloud/project/${encodeURIComponent(this.cfg.projectId!)}`; }
-  country(region: string) {
-    return COUNTRY.find(([re]) => re.test(region.toUpperCase()))?.[1] ?? "FR";
-  }
+  country(region: string) { return landVan(region); }
   private async image(region: string) {
     const want = this.cfg.image ?? "Ubuntu 24.04";
     const { json } = await this.c.call("GET", `${this.p}/image?osType=linux&region=${encodeURIComponent(region)}`);
@@ -248,6 +259,14 @@ function ovhMissing(rules: Rule[], need: [string, string, string][], label: stri
     : row("rights", label, true, "Alle benodigde rechten staan op de sleutel");
 }
 
+/** Kan een Dienst met deze sleutels servers voor klanten huren? Kijkt alleen; er wordt niets besteld. */
+export async function ovhVpsCheck(f: Record<string, string>): Promise<{ ok: boolean; detail: string }> {
+  const get = await ovhLooker(f as unknown as OvhCfg), login = await ovhLogin(get);
+  if ("fail" in login) return { ok: false, detail: login.fail };
+  const mist = [...new Set(VPS_RECHTEN.filter(([m, p]) => !ruleCovers(login.rules, m, p)).map(([m, , p]) => `${m} ${p}`))];
+  return mist.length ? { ok: false, detail: `Deze rechten ontbreken: ${mist.join(", ")}. Maak nieuwe sleutels met de knop hierboven; daar staan ze al in` } : { ok: true, detail: "De sleutels werken: je Dienst kan servers bij OVHcloud huren" };
+}
+
 /** Sleutel, project, servers bekijken, formaten (GRA11) en de rechten uit de sleutel zelf (rules). */
 async function ovhCheck(f: Record<string, string>): Promise<KeyCheck[]> {
   const cfg = f as unknown as OvhCfg;
@@ -318,12 +337,12 @@ export const ovh: ProviderAdapter = {
       { id: "WAW1", label: "Warschau", country: "PL", city: "Warschau" },
       { id: "UK1", label: "Londen", country: "GB", city: "Londen" },
     ],
-    create: (f) => new OvhProvider(f as never),
+    create: (f) => (viaDienst(f) ? new OvhViaDienst(f as never, landVan) : new OvhProvider(f as never)),
     opruimen: { plek: WEG.ovh, weg: (f, plek) => new OvhClient(f as never).call("DELETE", `/cloud/project/${encodeURIComponent(f.projectId ?? "")}${plek}`) },
     onderdelen: (f, lees) => { const c = new OvhClient(f as never); return leesOvh(async (pad) => (await c.call("GET", pad)).json, lees, f.projectId ?? ""); },
-    fetchSizes: (f, region) => ovhSizes(f as never, region),
-    schijf: { inbegrepen: async (f, region) => Object.fromEntries(((await new OvhClient(f as never).call("GET", `/cloud/project/${encodeURIComponent(f.projectId ?? "")}/flavor?region=${encodeURIComponent(region)}`)).json as { name: string; disk: number }[]).map((x) => [x.name, x.disk])) },
-    check: ovhCheck,
+    fetchSizes: (f, region) => (viaDienst(f) ? dienstFormaten(f as never, region) : ovhSizes(f as never, region)),
+    schijf: { inbegrepen: async (f, region) => viaDienst(f) ? {} : Object.fromEntries(((await new OvhClient(f as never).call("GET", `/cloud/project/${encodeURIComponent(f.projectId ?? "")}/flavor?region=${encodeURIComponent(region)}`)).json as { name: string; disk: number }[]).map((x) => [x.name, x.disk])) },
+    check: (f) => (viaDienst(f) ? dienstCheck(f as never) : ovhCheck(f)),
     account: ovhAccount,
   },
   storage: {

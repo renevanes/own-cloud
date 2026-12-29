@@ -11,6 +11,7 @@ import { wachtlijstTabellen } from "./wachtlijst/tabel.js";
 import { meekijkTabellen } from "./meekijktabel.js";
 import { regelTabellen } from "./regels/tabel.js";
 import { prijsTabellen } from "./prijs/tabel.js";
+import { ovhTabel } from "./ovh/tabel.js";
 import { dnsTabel } from "./dnsgezien.js";
 import { postTabel } from "./posttabel.js";
 
@@ -189,7 +190,7 @@ export function openDb(dataDir: string) {
       created_by TEXT, created_at INTEGER NOT NULL, closed_at INTEGER);
   `);
   werkplekTabellen(db);
-  wederverkoopTabellen(db); meekijkTabellen(db); regelTabellen(db); prijsTabellen(db); samenTabellen(db); ruimteTabellen(db); wachtlijstTabellen(db); dnsTabel(db); postTabel(db);
+  wederverkoopTabellen(db); meekijkTabellen(db); regelTabellen(db); prijsTabellen(db); ovhTabel(db); samenTabellen(db); ruimteTabellen(db); wachtlijstTabellen(db); dnsTabel(db); postTabel(db);
   // Waarop het vaakst gezocht wordt; zonder deze leest elk scherm van het beheer alle betalingen en gebeurtenissen van alle klanten.
   db.exec(`
     CREATE INDEX IF NOT EXISTS payments_order ON payments(order_id, kind, status);

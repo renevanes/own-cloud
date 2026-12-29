@@ -1,0 +1,8 @@
+{
+ "Naam of soort klopt niet": "Name or kind is not valid",
+ "Er is nu geen server over": "There is no server available right now",
+ "Je server is besteld en wordt nu geleverd": "Your server has been ordered and is being delivered",
+ "Deze plek hoort niet bij je bundel: {0} in {1}": "This location is not part of your plan: {0} in {1}",
+ "OVHcloud antwoordt nu niet zoals het hoort": "OVHcloud is not answering as it should right now",
+ "Deze Dienst biedt geen servers bij OVHcloud aan": "This Service does not offer servers at OVHcloud"
+}

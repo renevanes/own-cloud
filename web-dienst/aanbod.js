@@ -5,6 +5,7 @@ import { googleAanbod } from "./google.js";
 import { microsoftAanbod } from "./microsoft.js";
 import { $, $$, busy, confirmDlg, esc, euro, formObj, root, setMsg, toast } from "./basis.js";
 import { gereedschap, rerender } from "./navigatie.js";
+import { ovhServers } from "./ovhservers.js";
 import { opslagAanbod } from "./ruimte.js";
 import { api } from "./sessie.js";
 
@@ -22,13 +23,13 @@ export async function aanbod() {
     <div class="placement" id="pl-${esc(b.id)}" hidden></div></form>`;
   root.innerHTML = `<h1>Aanbod</h1><p class="lead">Je bundels en prijzen. Een nieuwe prijs geldt voor nieuwe bestellingen; bestaande klanten houden hun bedrag tot ze zelf iets wijzigen, of tot je het herziet bij <a class="link" href="#/prijs">Prijs en herziening</a>.</p>
     <div class="fields">${r.bundles.map(bundleForm).join("")}</div>
-    <h2>Clouds beheren voor klanten</h2><div id="beheerAanbod"></div><h2>Extra opslag</h2><div id="opslagExtra"></div><h2>Alleen hulp</h2><div id="alleenHulp"></div><h2>Inloggen bij Google</h2><div id="googleKnop"></div><h2>Een bedrijf overzetten van Microsoft 365</h2><div id="microsoftBedrijf"></div>
+    <h2>Clouds beheren voor klanten</h2><div id="beheerAanbod"></div><h2>Servers bij OVHcloud</h2><div id="ovhServers"></div><h2>Extra opslag</h2><div id="opslagExtra"></div><h2>Alleen hulp</h2><div id="alleenHulp"></div><h2>Inloggen bij Google</h2><div id="googleKnop"></div><h2>Een bedrijf overzetten van Microsoft 365</h2><div id="microsoftBedrijf"></div>
     <h2>Nieuwe bundel</h2><form class="panel fields" id="nb">
       <div class="row"><label>Code <small>(kleine letters, bijv. gezin)</small><input name="id" pattern="[a-z0-9][a-z0-9-]{0,31}" required></label><label>Naam<input name="title" required></label><label>Prijs (€ p/m)<input name="monthly" required inputmode="decimal"></label></div>
       <div class="row"><label>Gebruikers<input name="users" type="number" min="1" value="1"></label><label>Prijs extra gebruiker<input name="extra" inputmode="decimal"></label>
         <label>Servers en opslag zoals<select name="like">${r.bundles.map((b) => `<option value="${esc(b.id)}">${esc(b.title)}</option>`).join("")}</select></label></div>
       <div class="row"><button class="btn primary">Toevoegen</button></div><p class="msg" id="nbm"></p></form>`;
-  await beheerAanbod(gereedschap, $("#beheerAanbod")); await opslagAanbod(gereedschap, $("#opslagExtra")); await hulpAanbod(gereedschap, $("#alleenHulp")); await googleAanbod(gereedschap, $("#googleKnop")); await microsoftAanbod(gereedschap, $("#microsoftBedrijf"));
+  await beheerAanbod(gereedschap, $("#beheerAanbod")); await ovhServers(gereedschap, $("#ovhServers")); await opslagAanbod(gereedschap, $("#opslagExtra")); await hulpAanbod(gereedschap, $("#alleenHulp")); await googleAanbod(gereedschap, $("#googleKnop")); await microsoftAanbod(gereedschap, $("#microsoftBedrijf"));
   const money = (v) => String(v ?? "").trim().replace(",", ".").replace(/^(\d+)$/, "$1.00").replace(/^(\d+\.\d)$/, "$10");
   $$("form.bundle").forEach((f) => f.onsubmit = async (e) => {
     e.preventDefault();
@@ -62,12 +63,12 @@ export async function aanbod() {
   };
 }
 
-export const PROVIDER_NAME = { scaleway: "Scaleway", upcloud: "UpCloud", hetzner: "Hetzner" };
+export const PROVIDER_NAME = { scaleway: "Scaleway", upcloud: "UpCloud", hetzner: "Hetzner", ovh: "OVHcloud" };
 
 /**
  * Waar de servers en de opslag van een bundel komen: per server de soort (gegevens of witness), de regio en het formaat
- * met de live prijs, bij Scaleway, UpCloud of Hetzner (ook gemengd; UpCloud en Hetzner zodra de Dienst er een token voor
- * heeft). Geldt voor nieuwe bestellingen; bestaande clouds blijven waar ze staan.
+ * met de live prijs, bij Scaleway, UpCloud, Hetzner of OVHcloud (ook gemengd; de laatste drie zodra de Dienst er een token
+ * voor heeft). Geldt voor nieuwe bestellingen; bestaande clouds blijven waar ze staan.
  */
 function placementEditor(box, b, o) {
   const FLAG = (cc) => (/^[A-Z]{2}$/.test(cc ?? "") ? String.fromCodePoint(...[...cc].map((c) => 0x1f1e6 + c.charCodeAt(0) - 65)) : "");
