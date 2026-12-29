@@ -12,6 +12,7 @@ import android.print.PrintAttributes;
 import android.print.PrintManager;
 import android.view.WindowManager;
 import android.webkit.JavascriptInterface;
+import android.webkit.ValueCallback;
 import android.webkit.WebResourceRequest;
 import android.webkit.WebResourceResponse;
 import android.webkit.WebView;
@@ -56,7 +57,21 @@ public final class ConsoleActivity extends Scherm {
         backend.taal = Taal.nu(this);
         updateBiometricState(true);
         web = Assets.webView(this);
-        web.setWebChromeClient(new WebChromeClient());
+        web.setWebChromeClient(new WebChromeClient() {
+            /** Een foto van de code op het herstelblad (web-console/blad.js). */
+            @Override public boolean onShowFileChooser(WebView v, ValueCallback<Uri[]> cb, FileChooserParams params) {
+                fotoKlaar(null);
+                fotoVraag = cb;
+                if (params.isCaptureEnabled() && (foto = ScanFoto.maak(ConsoleActivity.this, REQ_CAMERA)) != null) return true; // zonder camera-app: gewoon een foto kiezen
+                try {
+                    startActivityForResult(params.createIntent(), REQ_FOTO);
+                } catch (RuntimeException e) {
+                    fotoVraag = null;
+                    return false;
+                }
+                return true;
+            }
+        });
         web.setWebViewClient(new WebViewClient() {
             @Override public WebResourceResponse shouldInterceptRequest(WebView v, WebResourceRequest r) {
                 return Assets.ours(r.getUrl()) ? Assets.serve(ConsoleActivity.this, r.getUrl()) : null;
@@ -84,7 +99,17 @@ public final class ConsoleActivity extends Scherm {
         web.saveState(out);
     }
 
-    private static final int REQ_PAY = 7;
+    private static final int REQ_PAY = 7, REQ_FOTO = 8, REQ_CAMERA = 9;
+    private ValueCallback<Uri[]> fotoVraag;
+    /** De foto van het herstelblad: er staat alles op om je cloud te openen, dus hij gaat weg zodra dit scherm sluit of er een nieuwe komt. */
+    private Uri foto;
+
+    private void fotoKlaar(Uri u) {
+        if (fotoVraag != null) fotoVraag.onReceiveValue(u == null ? null : new Uri[] { u });
+        fotoVraag = null;
+        if (u == null && foto != null) { ScanFoto.weg(this, foto); foto = null; }
+    }
+
     private volatile boolean wasUnlocked, autoBio = true;
     private WebView printView;
 
@@ -99,6 +124,8 @@ public final class ConsoleActivity extends Scherm {
     protected void onActivityResult(int req, int result, Intent data) {
         super.onActivityResult(req, result, data);
         if (req == REQ_PAY) paid();
+        if (req == REQ_CAMERA) fotoKlaar(result == RESULT_OK && foto != null && ScanFoto.gemaakt(this, foto) ? foto : null);
+        if (req == REQ_FOTO) fotoKlaar(result == RESULT_OK && data != null ? data.getData() : null);
     }
 
     /** Terug van betalen (in de app of via een bank-app en de browser): de console werkt de status bij. */
@@ -126,6 +153,7 @@ public final class ConsoleActivity extends Scherm {
 
     @Override
     protected void onDestroy() {
+        if (foto != null) ScanFoto.weg(this, foto);
         pool.shutdown();
         web.destroy();
         super.onDestroy();

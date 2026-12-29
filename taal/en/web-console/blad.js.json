@@ -1,0 +1,15 @@
+{
+ "Nieuw blad maken": "Make a new sheet",
+ "Je oude blad opent de kluis op {0} niet meer.": "Your old sheet no longer opens the vault on {0}.",
+ "Druk het af, of schrijf de sleutel over. Bewaar het op papier op twee plekken.": "Print it, or copy the key by hand. Keep it on paper in two places.",
+ "Bewaar je nieuwe blad": "Keep your new sheet",
+ "Je nieuwe blad geldt": "Your new sheet is now in use",
+ "Er komt een nieuwe sleutel op, die alleen jij hebt. Ook je servers kennen hem niet. Je oude blad blijft gelden tot je het nieuwe hebt gecontroleerd.": "It gets a new key that only you have. Not even your servers know it. Your old sheet stays valid until you have checked the new one.",
+ "De code is niet te lezen. Houd de camera recht boven het blad, dichtbij de code, met genoeg licht.": "The code can't be read. Hold the camera straight above the sheet, close to the code, with enough light.",
+ "Klopt. Vanaf nu geldt je nieuwe blad.": "Correct. From now on your new sheet is the one to use.",
+ "Een nieuw herstelblad": "A new recovery sheet",
+ "De back-ups van je cloud gaan er nog wel mee open. Verscheur het oude blad dus.": "It still opens the backups of your cloud. So tear up the old sheet.",
+ "Met dit blad haal je op een andere telefoon alles terug.": "With this sheet you get everything back on another phone.",
+ "Op één blad staat alles om je cloud op een nieuwe telefoon terug te halen. Je scant het, of je typt het over.": "One sheet has everything to get your cloud back on a new phone. You scan it, or type it in.",
+ "Dit is een andere code. Neem de code op je herstelblad van Eigen Cloud.": "This is a different code. Use the code on your Eigen Cloud recovery sheet."
+}

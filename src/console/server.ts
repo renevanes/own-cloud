@@ -21,6 +21,7 @@ import { eigenPagina } from "./eigenpagina.js";
 import * as extras from "./extras.js";
 import { herstelblad } from "./herstelblad.js";
 import { werkBij } from "./herstelkopie.js";
+import { noteerBlad } from "./herstelsleutel.js";
 import { opslagAanbod } from "./koppelen.js";
 import { busy } from "./overstap.js";
 import type { Kluis, Routes, Verzoek } from "./routes/basis.js";
@@ -107,6 +108,7 @@ export async function buildConsole() {
   app.addHook("onRequest", async (req) => { if (req.url.startsWith("/api/")) extras.zetTaalDienst(taalVan(req)); });
   await app.register(fastifyStatic, { root: path.resolve(here, "../../web-console"), prefix: "/" });
   await app.register(fastifyStatic, { root: path.resolve(here, "../../web/shared"), prefix: "/shared/", decorateReply: false });
+  await app.register(fastifyStatic, { root: path.resolve(here, "../../web/kluis/hulp"), prefix: "/kluis/hulp/", decorateReply: false }); // leest de code op het herstelblad
   await app.register(fastifyStatic, { root: path.resolve(here, "../../web/fonts"), prefix: "/fonts/", decorateReply: false });
   app.setErrorHandler((err, _req, reply) => reply.code((err as { statusCode?: number }).statusCode ?? 500).send({ error: (err as Error).message }));
 
@@ -138,8 +140,10 @@ export async function buildConsole() {
     gedeeld(s as unknown as Routes, kluis);
     s.post("/api/lock", async () => { vault.lock(); session = null; return { ok: true }; });
     s.get("/api/recovery-sheet", async (req, reply) => {
+      const blad = herstelblad(cfg());
+      noteerBlad(cfg()); save();
       reply.header("content-type", "text/html; charset=utf-8");
-      return vertaalPagina(taalVan(req), herstelblad(cfg()));
+      return vertaalPagina(taalVan(req), blad);
     });
 
     s.post("/api/drill", async () => {

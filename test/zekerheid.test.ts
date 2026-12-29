@@ -133,6 +133,12 @@ test("een NAS haalt alles op, en met alleen de herstelsleutel komt je cloud teru
   await assert.rejects(terughalen(kopie, path.join(tmp, "x"), "a".repeat(64)), /Klopt de herstelsleutel/); assert.ok(!fs.existsSync(path.join(tmp, "x", "eigen-cloud.sqlite")));
   await assert.rejects(terughalen(tmp, path.join(tmp, "x"), MASTER), /LEESMIJ/); await assert.rejects(terughalen(kopie, path.join(tmp, "x"), "te kort"), /8 groepen/);
 
+  // Met een nieuw blad: de sleutel daarop opent de kluis in de kopie, en daar staat de sleutel van de back-ups in. Of die volgt eruit.
+  const { bewaarKluis } = await import("../src/console/herstelsleutel.js"), blad = "ab".repeat(32);
+  await assert.rejects(terughalen(kopie, path.join(tmp, "y"), blad), /Klopt de herstelsleutel/);
+  assert.equal(await bewaarKluis({ masterKey: MASTER, stores: [{ name: "thuis", type: "fs", purpose: "backup", dir: kopie }], console: { herstel: { sleutel: blad, at: 1 } } } as never), 1);
+  assert.equal((await terughalen(kopie, path.join(tmp, "y"), blad)).bestanden.total, 1);
+
   // Het echte programma, met de sleutel zoals iemand hem van papier overtypt; daarna inloggen en de mail lezen.
   const poort = await freePort(), naar = path.join(tmp, "terug"), getypt = MASTER.match(/.{8}/g)!.join(" ").toUpperCase().replace(/0/g, "O");
   const kind = spawn(process.execPath, ["--import", "./scripts/ts.mjs", "src/zekerheid/terughalen.ts", kopie, naar], { cwd: root, env: { ...process.env, HERSTELSLEUTEL: getypt, HTTP_PORT: String(poort) }, stdio: ["ignore", "pipe", "pipe"] });

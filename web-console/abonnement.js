@@ -1,6 +1,7 @@
 /** Je abonnement bij de dienst, met facturen en betalen. */
 import { icoon } from "/shared/iconen.js";
-import { $, api, busy, day, esc, eurStr, NATIVE, openCheckout, PAY_STATUS } from "./basis.js";
+import { drukAf } from "./afdrukken.js";
+import { $, api, busy, day, esc, eurStr, openCheckout, PAY_STATUS } from "./basis.js";
 import { beheerPaneel, beheerRegel } from "./beheer.js";
 import { foldPhone, renderHulp } from "./dashboard.js";
 import { inlogVak } from "./inloggen.js";
@@ -17,15 +18,7 @@ window.__eigenPaid = () => { if (config?.dienst?.orderId) (config.dienst.alleenH
 
 async function showInvoice(id) {
   const { html } = await api(`/api/dienst/invoice?id=${encodeURIComponent(id)}`);
-  if (NATIVE?.printHtml) return NATIVE.printHtml(`Factuur ${id}`, html);
-  const dlg = document.createElement("dialog");
-  dlg.className = "invoice";
-  dlg.innerHTML = `<iframe title="Factuur" sandbox="allow-same-origin allow-modals"></iframe><div class="row"><button class="btn primary" id="ip">Afdrukken of opslaan als pdf</button><button class="btn" id="ic">Sluiten</button></div>`;
-  document.body.append(dlg);
-  dlg.querySelector("iframe").srcdoc = html;
-  dlg.querySelector("#ip").onclick = () => dlg.querySelector("iframe").contentWindow.print();
-  dlg.querySelector("#ic").onclick = () => { dlg.close(); dlg.remove(); };
-  dlg.showModal();
+  drukAf(`Factuur ${id}`, html);
 }
 
 /** Vóór het bestellen: dat je je kunt bedenken en waar de knop daarvoor staat (verplicht). */

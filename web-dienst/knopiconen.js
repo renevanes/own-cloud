@@ -19,6 +19,7 @@ const REGELS = [
   ["vergroot", /^inzoomen$/],
   ["notitie", /^als notitie$/],
   ["bestand", /^uit een bestand$/],
+  ["camera", /^maak een foto/],
   ["plek", /^(zelf een plek kiezen|op de kaart)$/],
   ["kosten", /^toezeggen$/],
   ["schrijf", /^opschrijven$/],

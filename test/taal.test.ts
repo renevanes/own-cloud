@@ -125,8 +125,8 @@ test("de console: schermen, antwoorden en het herstelblad in de taal van de brow
   const r = await haal("/api/setup/create", "en", "POST", { passphrase: "vier losse woorden hier", domain: "vanes.nl", mailbox: "rene", appPassword: "inlogwachtwoord123" });
   assert.equal(r.statusCode, 200, r.body); koek = String(r.headers["set-cookie"]).split(";")[0];
   const blad = (await haal("/api/recovery-sheet")).body;
-  assert.match(blad, /<h1>Recovery sheet<\/h1>/); assert.match(blad, /Eigen Cloud of vanes\.nl · created on \d+ \w+ 20\d\d/); assert.match(blad, /<b>Keep this sheet in two places<\/b>/); assert.doesNotMatch(blad, /\b(het|een|van|sleutel)\b/);
-  assert.match((await haal("/api/recovery-sheet", "nl")).body, /Bewaar dit blad op twee plekken/);
+  assert.match(blad, /<h1>Recovery sheet<\/h1>/); assert.match(blad, /Eigen Cloud of vanes\.nl · created on \d+ \w+ 20\d\d/); assert.match(blad, /<b>Keep it like your passport\.<\/b>/); assert.doesNotMatch(blad, /\b(het|een|van|sleutel)\b/);
+  assert.match((await haal("/api/recovery-sheet", "nl")).body, /Leg het op twee plekken/);
   await app.close(); fs.rmSync(tmp, { recursive: true, force: true });
 });
 

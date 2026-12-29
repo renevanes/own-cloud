@@ -3,6 +3,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { open, seal } from "../cluster/crypto.js";
 import type { ClusterConfig } from "../cluster/config.js";
+import { opPapier } from "./herstelsleutel.js";
 
 /**
  * De kluis: de beheerconfiguratie (hoofdsleutel, tokens) versleuteld met een wachtwoordzin.
@@ -46,6 +47,10 @@ export interface ConsoleState {
   startPoging?: number;
   firstLaunch?: { at: number; nodeId: string; provider: string; region: string; clusterUrl?: string; apiUrl?: string };
   appPasswordHash?: string;
+  /** De sleutel op het herstelblad, als die een andere is dan de hoofdsleutel (herstelsleutel.ts). Alleen hier; je servers kennen hem niet. */
+  herstel?: import("./herstelsleutel.js").Herstel;
+  /** Een nieuw herstelblad dat al gemaakt is, maar nog niet bevestigd. */
+  herstelNieuw?: import("./herstelsleutel.js").Klaargezet;
   /** Wachtwoorden die de console maakte en bewaart (zie wachtwoorden.ts), later op te vragen. */
   wachtwoorden?: import("./wachtwoorden.js").Wachtwoord[];
   alertEmail?: string;
@@ -65,7 +70,7 @@ export interface ConsoleState {
 
 export type AdminConfig = ClusterConfig & { console: ConsoleState };
 
-/** `lock: "herstelsleutel"`: de kluis gaat open met de herstelsleutel (en in de app met je vingerafdruk), niet met een wachtwoordzin. */
+/** `lock: "herstelsleutel"`: de kluis gaat open met de sleutel op je herstelblad (en in de app met je vingerafdruk), niet met een wachtwoordzin. */
 interface VaultFile { v: 1; salt: string; N: number; r: number; p: number; data: string; lock?: "herstelsleutel" }
 
 /** Een herstelsleutel zoals iemand hem overtypt (spaties, hoofdletters, o/i/l) → 64 tekens 0–9 en a–f. */
@@ -86,6 +91,8 @@ export class Vault {
   private salt: Buffer | null = null;
   private params = PARAMS;
   private keyLock = false;
+  /** Met welke herstelsleutel hij nu op slot gaat (alleen bij keyLock). */
+  private slotzin = "";
   config: AdminConfig | null = null;
   constructor(readonly file: string) {}
 
@@ -96,9 +103,9 @@ export class Vault {
     return !!this.config;
   }
 
-  /** `keyLock`: de herstelsleutel (cfg.masterKey) is de sleutel van de kluis; er is geen wachtwoordzin. */
+  /** `keyLock`: de sleutel op het herstelblad is de sleutel van de kluis; er is geen wachtwoordzin. */
   create(pass: string, cfg: AdminConfig, keyLock = false) {
-    if (keyLock) pass = normKey(cfg.masterKey ?? "");
+    if (keyLock) pass = this.slotzin = normKey(opPapier(cfg) ?? "");
     if (pass.length < 12) throw new Error("Kies een wachtwoordzin van minstens 12 tekens");
     this.keyLock = keyLock;
     this.salt = crypto.randomBytes(16);
@@ -131,6 +138,7 @@ export class Vault {
       throw new Error(keyLock ? "Dat is niet je herstelsleutel" : "Wachtwoordzin klopt niet");
     }
     this.keyLock = keyLock;
+    this.slotzin = keyLock ? normKey(opPapier(this.config!)) : "";
     this.key = key;
     this.salt = salt;
     this.params = { N: f.N, r: f.r, p: f.p };
@@ -143,6 +151,9 @@ export class Vault {
 
   save() {
     if (!this.key || !this.salt || !this.config) throw new Error("Kluis is op slot");
+    // Een nieuw herstelblad: voortaan gaat hij daarmee open.
+    const zin = this.keyLock ? normKey(opPapier(this.config)) : "";
+    if (zin !== this.slotzin) { this.slotzin = zin; this.salt = crypto.randomBytes(16); this.params = PARAMS; this.key = derive(zin, this.salt); }
     const f: VaultFile = { v: 1, salt: this.salt.toString("base64"), ...this.params, data: seal(this.key, JSON.stringify(this.config), "vault").toString("base64"), ...(this.keyLock ? { lock: "herstelsleutel" as const } : {}) };
     fs.mkdirSync(path.dirname(this.file), { recursive: true });
     const tmp = this.file + ".tmp";
