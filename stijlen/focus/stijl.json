@@ -1,0 +1,24 @@
+{
+  "id": "focus",
+  "naam": "Focus",
+  "versie": 1,
+  "bouwstenen": 4,
+  "over": {
+    "nl": "Donker en stil: je dag in één zin, met een gloed in de kleur van je volgende afspraak. Zoeken en doen zit onder je duim.",
+    "en": "Dark and quiet: your day in one sentence, with a glow in the colour of what comes next. Search and act under your thumb."
+  },
+  "stand": "donker",
+  "kleur": { "h": 265, "c": 0.35, "kleur": "#3b82f6", "tweede": "#ff8fa3" },
+  "hoeken": "gewoon",
+  "vormen": {},
+  "opbouw": {
+    "vandaag": {
+      "titel": "datum",
+      "telefoon": ["zin", "dagbalk", { "rol": ["wacht", "rest"] }],
+      "computer": [{ "breed": 7, "stukken": ["zin", "dagbalk", { "rol": ["wacht", "rest"] }] }, { "breed": 4, "stukken": [["programma"]] }]
+    },
+    "mail": { "naast": ["dagbalk", "programma"] },
+    "bericht": { "onder": ["acties"] },
+    "balk": { "telefoon": "zoek", "computer": "zoek" }
+  }
+}

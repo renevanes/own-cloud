@@ -20,7 +20,7 @@
     document.head.append(blad);
   }
   self.eigenBegin = (weergave = lees("eigen-weergave"), stijl = lees("eigen-stijl").nu) => {
-    const thema = ["licht", "donker"].includes(weergave.thema) ? weergave.thema : "auto", donker = thema === "donker" || (thema === "auto" && nacht.matches);
+    const thema = ["licht", "donker"].includes(weergave.thema) ? weergave.thema : stijl?.stand ?? "auto", donker = thema === "donker" || (thema === "auto" && nacht.matches);
     const soort = !donker ? "licht" : weergave.zwart ? "zwart" : "donker", tokens = stijl?.[soort] ?? {};
     root.dataset.thema = thema; root.toggleAttribute("data-zwart", !!weergave.zwart); const skin = stijl?.skin ?? vanApp; if (skin) root.dataset.skin = skin; else delete root.dataset.skin;
     opmaak(stijl?.blad);
