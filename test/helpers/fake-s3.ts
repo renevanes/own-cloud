@@ -5,8 +5,9 @@
 import crypto from "node:crypto";
 import http from "node:http";
 
-type Version = { id: string; body: Buffer | null; lockedUntil: number; klasse?: string; at?: number; terug?: boolean };
+type Version = { id: string; body: Buffer | null; lockedUntil: number; klasse?: string; at?: number; /** Vanaf dan is het uit het archief te lezen. */ terug?: number };
 type Bucket = { lock: boolean; versioning: boolean; retentionDays: number; objects: Map<string, Version[]> };
+const dicht = (v: Version) => v.klasse === "GLACIER" && (v.terug === undefined || v.terug > Date.now());
 const esc = (s: string) => s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
 
 export function fakeS3() {
@@ -15,7 +16,7 @@ export function fakeS3() {
   /** `hangt`: geen antwoord geven, zoals bij een storing. `ingetrokken`: toegangssleutels die niet meer werken.
    *  `bestandMs`: zo lang duurt het voordat een bestand (mail, foto) is aangenomen. Wijzigingen in de database gaan gewoon door.
    *  `traag`: waar hij met dit verzoek op wacht. */
-  const st = { hangt: false, /** Buckets die een slot per bestand weigeren, zoals een aanbieder zonder object-lock. */ geenSlot: new Set<string>(), /** Buckets waar de sleutel mag lezen en toevoegen, maar niets wissen. */ nietWissen: new Set<string>(), /** Zoveel oude versies per antwoord op ListObjectVersions. */ versiesPerBlad: 1000, bestandMs: 0, ingetrokken: new Set<string>(), traag: (_methode: string, _bucket: string, _key: string): Promise<void> | null => null };
+  const st = { hangt: false, /** Buckets die een slot per bestand weigeren, zoals een aanbieder zonder object-lock. */ geenSlot: new Set<string>(), /** Buckets waar de sleutel mag lezen en toevoegen, maar niets wissen. */ nietWissen: new Set<string>(), /** Zoveel oude versies per antwoord op ListObjectVersions. */ versiesPerBlad: 1000, bestandMs: 0, /** Zo lang duurt het voordat iets uit het archief te lezen is. */ terugMs: 0, ingetrokken: new Set<string>(), traag: (_methode: string, _bucket: string, _key: string): Promise<void> | null => null };
   const server = http.createServer((req, res) => {
     const chunks: Buffer[] = [];
     req.on("data", (d) => chunks.push(d));
@@ -78,7 +79,7 @@ export function fakeS3() {
       if (req.method === "PUT" && bron) {
         const o = buckets.get(bron.split("/")[1])?.objects.get(decodeURIComponent(bron.split("/").slice(2).join("/")))?.at(-1);
         if (!o?.body) return err(404, "NoSuchKey");
-        if (o.klasse === "GLACIER" && !o.terug) return err(403, "ObjectNotInActiveTierError");
+        if (dicht(o)) return err(403, "ObjectNotInActiveTierError");
         const v = { id: b.versioning ? `v${++n}` : "null", body: o.body, lockedUntil: slot, klasse, at: Date.now() };
         b.objects.set(key, b.versioning ? [...vs, v] : [v]);
         return send(200, "<CopyObjectResult/>");
@@ -94,8 +95,8 @@ export function fakeS3() {
         return send(200);
       }
       const cur = vs[vs.length - 1];
-      if (req.method === "POST" && u.searchParams.has("restore")) { if (!cur?.body) return err(404, "NoSuchKey"); cur.terug = true; return send(202); }
-      if (req.method === "GET" && cur?.body && cur.klasse === "GLACIER" && !cur.terug) return err(403, "InvalidObjectState");
+      if (req.method === "POST" && u.searchParams.has("restore")) { if (!cur?.body) return err(404, "NoSuchKey"); if ((cur.terug ?? 0) > Date.now()) return err(409, "RestoreAlreadyInProgress"); cur.terug = Date.now() + st.terugMs; return send(202); }
+      if (req.method === "GET" && cur?.body && dicht(cur)) return err(403, "InvalidObjectState");
       if (req.method === "GET" || req.method === "HEAD") return cur?.body ? (res.writeHead(200, cur.lockedUntil ? { "x-amz-object-lock-mode": "GOVERNANCE", "x-amz-object-lock-retain-until-date": new Date(cur.lockedUntil).toISOString() } : {}), res.end(req.method === "GET" ? cur.body : undefined)) : err(404, "NoSuchKey");
       if (req.method === "DELETE") {
         if (st.nietWissen.has(bucketName)) return err(403, "AccessDenied");

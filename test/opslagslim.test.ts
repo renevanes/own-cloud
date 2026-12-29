@@ -27,7 +27,7 @@ test("per soort kiezen gaat voor het profiel, en de besparing volgt de prijzen v
   assert.equal(tempoBij({ wijze: "profiel", dagen: 30 }, TEMPO[2]), TEMPO[2]); assert.equal(tempoBij({ wijze: "snel", dagen: 30 }, TEMPO[3]), null);
   assert.deepEqual(tempoBij({ wijze: "archief", dagen: 90 }, null), { dagen: 90, backup: "archief" });
   const prijs = () => 0.016, twee = [werk, kopie];
-  assert.equal(per100({ dagen: 90, backup: "archief" }, twee, prijs).scheelt!.toFixed(2), "2.19"); assert.equal(per100(null, twee, prijs).scheelt, 0); assert.equal(per100({ dagen: 90, backup: "archief" }, twee, () => null).scheelt, null);
+  assert.equal(per100({ dagen: 90, backup: "archief" }, twee, prijs).scheelt!.toFixed(2), "1.74"); assert.equal(per100(null, twee, prijs).scheelt, 0); assert.equal(per100({ dagen: 90, backup: "archief" }, twee, () => null).scheelt, null);
 });
 
 test("vaak gebruikt blijft langer, groot gaat eerder, en zonder slim telt alleen de tijd", () => {

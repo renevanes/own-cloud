@@ -14,6 +14,8 @@ import { aanvraagLoopt } from "./nabestaanden/index.js";
 import { OWNER_ID } from "./users.js";
 import { eigenaarGevraagd } from "./eigenaar/index.js";
 import { wachtOpJa } from "./bewaartermijn/stand.js";
+import { ligtKlaar } from "./opslag/archief/regels.js";
+import { size } from "./bestanden/linkslot.js";
 import { vertrekOpen } from "./vertrek/overdracht.js";
 
 /**
@@ -51,6 +53,8 @@ function alles(userId: number): Ding[] {
   if (eigenaarGevraagd(userId)) uit.push({ id: "cloud:eigenaar", soort: "cloud", titel: "Je bent gevraagd de cloud over te nemen", uitleg: "Bekijk wat dat betekent en zeg ja of nee.", naar: "eigenaar", weg: false });
   const lijsten = wachtOpJa(userId);
   if (lijsten) uit.push({ id: "mij:bewaren", soort: "mij", titel: lijsten === 1 ? "Er ligt een lijst klaar met wat weg mag" : `Er liggen ${lijsten} lijsten klaar met wat weg mag`, uitleg: "De bewaartermijn is voorbij. Bekijk wat het is en zeg wat weg mag.", naar: "bewaartermijnen", weg: true });
+  const klaar = ligtKlaar(userId);
+  if (klaar) uit.push({ id: "mij:archief", soort: "mij", titel: "Er kan iets naar je archief", uitleg: `Samen ${size(klaar.bytes)} heb je lang niet geopend. Bekijk het voorstel en keur het in één keer goed.`, naar: "archief", weg: true });
   // Wat bij Gezondheid hoort staat hierboven al.
   for (const p of punten(userId)) if (p.status !== "ok" && p.naar !== "gezondheid") uit.push({ id: `veilig:${p.id}`, soort: "veilig", titel: p.titel, uitleg: p.uitleg, naar: p.naar ?? "veiligheid", weg: !p.moet });
   const over = openPunten(userId);

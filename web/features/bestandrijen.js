@@ -13,6 +13,9 @@ export function soortVan(f) {
   const s = SOORTEN.find(([naam]) => naam.test(f.naam)); if (s) return s.slice(1);
   return /^image/.test(f.soort) ? SOORTEN[0].slice(1) : /^video/.test(f.soort) ? SOORTEN[1].slice(1) : /^audio/.test(f.soort) ? SOORTEN[2].slice(1) : IETS;
 }
+/** Waar het bewaard wordt, als dat iets bijzonders is (src/opslag/archief/merk.ts): het icoontje, wat het betekent, en het woord eronder. */
+export const plekVan = (o) => (!o ? null : o.komt ? ["klok", "Wordt teruggehaald uit het diepe archief", "wordt teruggehaald"] : o.wijze === "diep" ? ["koud", o.ver ? "Diep archief. Eerst terughalen, dat kan een dag duren" : "Diep archief", "diep archief"]
+  : o.wijze ? ["archief", o.ver ? "Archief. Opent iets later" : "Archief", "archief"] : ["wolk", "Niet op je server, wel in je opslag. Opent iets later", ""]);
 /** Hiervan maakt je cloud een klein voorbeeld (src/bestanden/plaatjes.ts). */
 const BEELD = /\.(jpe?g|png|webp|avif|bmp|gif|tiff?|heic|heif)$/i;
 export const dag = (ms) => new Date(ms).toLocaleDateString("nl-NL", { day: "numeric", month: "short", year: "numeric" });
@@ -35,7 +38,8 @@ export function bestandRij(f, i, esc, { vorm, beeld, regel, weg, extra, stip }) 
   const [naam, tint, soort] = soortVan(f), kan = beeld && !weg && BEELD.test(f.naam) && f.id > 0 && !f.elders && !f.adres && !f.data && !f.wacht;
   const vak = kan ? `<span class="tegel beeld"><img loading="lazy" decoding="async" src="/api/bestanden/${Number(f.id)}/mini?v=${Number(f.gewijzigd)}" alt=""></span>` : `<span class="tegel${f.isMap ? " map" : tint === null ? " grijs" : " tint"}"${tint === null ? "" : ` style="--tint:${tint}"`}>${icoon(naam)}</span>`;
   const grootte = f.isMap || f.dicht || f.elders && !f.grootte ? "" : maat(f.grootte), wanneer = weg ? `weggegooid ${dag(f.weg)}` : f.isMap ? "" : dag(f.gewijzigd), dicht = f.dicht ? "Alleen daar te openen" : "";
-  const meer = `<button type="button" class="ghost icoonknop" data-more="${i}" aria-label="Meer voor ${esc(f.naam)}">${icoon("puntjes")}</button>`, titel = `<b>${stip}${vorm === "tegels" ? esc(f.naam).replace(/\.[^.]{1,5}$/, "<wbr>$&") : esc(f.naam)}</b>`;
+  const meer = `<button type="button" class="ghost icoonknop" data-more="${i}" aria-label="Meer voor ${esc(f.naam)}">${icoon("puntjes")}</button>`, plek = weg ? null : plekVan(f.opslag), titel = `<b>${stip}${plek ? `<span class="plek-merk" role="img" aria-label="${plek[1]}" title="${plek[1]}">${icoon(plek[0])}</span>` : ""}${vorm === "tegels" ? esc(f.naam).replace(/\.[^.]{1,5}$/, "<wbr>$&") : esc(f.naam)}</b>`;
+  if (plek?.[2]) extra = [plek[2], ...extra];
   const rij = (binnen) => `<li><button type="button" class="file-row" data-open="${i}"${vorm === "lijst" ? "" : ` title="${esc(f.naam)}"`}>${vak}${binnen}</button>${meer}</li>`;
   if (vorm === "details") return rij(`<span class="grow">${titel}${extra.length ? `<small>${extra.join(" · ")}</small>` : ""}</span><span class="kol soort">${dicht || soort}</span><span class="kol grootte">${grootte}</span><span class="kol datum">${weg ? wanneer : moment(f.gewijzigd)}</span>`);
   const onder = [f.isMap && !weg ? (f.kluis ? "Kluismap" : regel === "niets" ? "" : "Map") : "", dicht, regel === "beide" || regel === "grootte" ? grootte : "", weg || regel === "beide" || regel === "datum" ? wanneer : "", ...extra].filter(Boolean).join(" · ");

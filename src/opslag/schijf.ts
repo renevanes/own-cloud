@@ -64,6 +64,7 @@ async function inGebruik() {
   await langs("photos", ["thumb_path"], (p) => bij(p, 0));
   await langs("kluis_delen", ["path"], (p) => { bij(p, 0); if (p) kluis.add(p); });
   await langs("appbackup_delen", ["path"], (p) => { bij(p, 0); if (p) apps.add(p); });
+  await langs("archief_beeld", ["path"], (p) => bij(p, 0));
   await langs("import_chunks", ["path"], (p) => bij(p, 0));
   for (const t of ["mail_outbox", "mail_wacht"]) await langs(t, ["raw_path"], (p) => bij(p, 0));
   if (db.prepare("SELECT 1 FROM sqlite_master WHERE type='table' AND name='blob_queue'").get()) await langs("blob_queue", ["rel"], (p) => bij(p, 0));

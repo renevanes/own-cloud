@@ -86,7 +86,7 @@ const REGELS = [
   ["antwoord", /^(beantwoord|antwoord)/],
   ["allen", /^allen beantwoord/],
   ["doorsturen", /^doorstur/],
-  ["archief", /archiv/],
+  ["archief", /archiv/], ["ophalen", /^terughalen$/], ["terugdraai", /^voorgoed uit het archief$/], ["sluit", /^laten staan$/],
   ["inbox", /naar (de )?inbox|geen spam/],
   ["spam", /^spam$/],
   ["goed", /gelezen en akkoord|^zo klopt het$/], ["lijst", /^de afspraken lezen$/],

@@ -238,6 +238,7 @@ export const MENU = {
   bestandkeuzes: { naam: "Instellingen van Bestanden", tab: "bestanden", regels: [
     { sec: "bestandengedrag", naam: "Hoe Bestanden werkt", sub: "Weergave, volgorde en voorbeelden", icoon: "instellingen", binnen: "koppen" },
     { sec: "kluisgedrag", naam: "Bestanden en Kluis", sub: "Wat op slot hoort en wat niet", icoon: "slot" },
+    { sec: "archief", naam: "Archief", sub: "Wat je zelden opent, uit de weg", icoon: "archief" },
     { sec: "opslaggebruik", naam: "Opslag", sub: "Waar de ruimte aan opgaat, en opruimen", icoon: "opslag", ook: true },
     { sec: "bewaartermijnen", naam: "Bewaartermijnen", sub: "Hoe lang iets blijft, en wat vastligt", icoon: "klok", ook: true },
     { sec: "overstap", naam: "Bestanden van een ander", sub: "Google Drive, OneDrive, Dropbox en meer", icoon: "verhuis", ook: true },

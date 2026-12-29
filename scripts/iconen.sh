@@ -33,7 +33,7 @@ stekker=plug los=unplug aanuit=power persoon-erbij=user-plus terugdraai=undo-2 h
 verboden=ban koop=shopping-cart betaal=credit-card beveiligd=shield-check wekker=alarm-clock vergroot=maximize
 bewaar=save opmaak=type vet=bold cursief=italic opsomming=list
 vraagteken=circle-question-mark info=info bord=square-kanban deur=door-open tabel=table
-microfoon=mic rekenblad=file-spreadsheet presentatie=presentation tegels=layout-grid compact=align-justify kolommen=columns-3 groot=grid-2x2 heel=gallery-vertical-end gesprek=messages-square toetsen=keyboard
+microfoon=mic rekenblad=file-spreadsheet presentatie=presentation tegels=layout-grid compact=align-justify kolommen=columns-3 groot=grid-2x2 heel=gallery-vertical-end gesprek=messages-square toetsen=keyboard koud=snowflake
 munt=coins spaarpot=piggy-bank paraplu=umbrella bliksem=zap altijd=infinity kroon=crown lamp=lightbulb meter=gauge
 lagen=layers hand=hand hart=heart taal=languages letters=a-large-small sorteer=arrow-down-a-z gereedschap=wrench hamer=gavel medaille=award
 handtekening=signature zandloper=hourglass werk=briefcase-business route=route dubbel=combine schemer=sun-moon minder=trending-down
