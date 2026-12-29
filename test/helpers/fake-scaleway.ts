@@ -84,6 +84,7 @@ export function fakeScaleway() {
         const x = { access_key: `SCWCLOUD${String(st.keys.length + 1).padStart(12, "0")}`, secret_key: "99999999-2222-3333-4444-555555555555", ...b }; st.keys.push(x); return uit(200, x);
       }
       const m = /^\/iam\/v1alpha1\/api-keys\/(.+)$/.exec(p);
+      const van = m && req.method === "GET" && st.keys.find((k) => k.access_key === m[1]); if (van) return uit(200, { ...van, secret_key: undefined });
       if (m && req.method === "DELETE") { st.keys = st.keys.filter((k) => k.access_key !== m[1]); res.writeHead(204); return res.end(); }
       return uit(404, {});
     });

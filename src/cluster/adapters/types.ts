@@ -224,6 +224,11 @@ export interface OpslagMaken {
   traag?: boolean;
   /** Nog eens met dezelfde gegevens gebruikt wat er al staat. */
   maak(velden: Record<string, string>, w: { doel: "backup" | "replica"; plek: StorageRegion; bucket: string; naam: string; wachtMs: number }): Promise<NieuweOpslag>;
+  /**
+   * Bij een opslagplaats waar je cloud niets mag wissen: de sleutel van de eigenaar in de vorm die daar werkt. Alleen Beheer vraagt dit, om oude back-ups weg te
+   * halen (console/opruimen.ts). `sleutel`: de toegangssleutel die je cloud er heeft.
+   */
+  eigenaar?(velden: Record<string, string>, sleutel: string): Promise<{ accessKey: string; secretKey: string }>;
 }
 export interface NieuweOpslag { endpoint: string; region: string; accessKey: string; secretKey: string; /** Mag de beperkte sleutel geen bucket maken of instellen, dan gaat dat hiermee. */ beheer?: { accessKey: string; secretKey: string } }
 

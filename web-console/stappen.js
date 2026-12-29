@@ -213,7 +213,7 @@ function stepStores() {
       <span class="end">${s.type === "s3" ? `${checkButton("storage", s.name, s.name)} ` : ""}<button class="link" data-del="${esc(s.name)}">Verwijderen</button></span></li>`).join("")}</ul>` : ""}
     <div id="checkBox"></div>
     <p class="verdict ${v.good ? "good" : ""}">${esc(v.text)}</p>
-    <p><a class="btn" href="#opslagmaken">Opslag laten maken</a></p>
+    <p><a class="btn" href="#opslagmaken">Opslag laten maken</a>${config.opruimen ? ` <a class="btn" href="#opruimen">Back-ups opruimen</a>` : ""}</p>
     <form class="panel" id="f" data-titel="Zelf gemaakte opslag koppelen">
       <b class="kop">Zelf gemaakte opslag koppelen</b>
       ${storeFields(offers)}

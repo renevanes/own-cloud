@@ -60,3 +60,5 @@ export function kies(id: string): ProviderAdapter {
   if (!a || !kunnen().includes(a)) throw new Error("Kies een aanbieder");
   return a;
 }
+/** Wat een aanbieder terugzegt mag de sleutel niet meenemen. */
+export const zonderSleutel = (velden: Record<string, string>, tekst: string) => Object.values(velden).filter((v) => v.length > 5).reduce((t, v) => t.replaceAll(v, "…"), tekst);

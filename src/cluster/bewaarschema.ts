@@ -11,7 +11,7 @@
  *  - Er wordt geteld vanaf de nieuwste back-up. Staat je cloud een jaar uit, dan gaat er dus niets weg.
  *  - De laatste back-up van vóór de eerste `alles` dagen blijft ook: zonder die kun je niet terug naar de eerste dagen erna.
  */
-import type { SnapshotRef } from "./backup.js";
+import type { SnapshotRef } from "./keten.js";
 import { klasse, laagVan, type Laag } from "./lagen.js";
 import type { StoreConfig } from "./stores.js";
 

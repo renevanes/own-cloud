@@ -3,6 +3,7 @@ import crypto from "node:crypto";
 import { isSecretField } from "../../cluster/adapters.js";
 import { bladOud, opPapier } from "../herstelsleutel.js";
 import { heeftHulp } from "../hulp.js";
+import { waar } from "../opruimen.js";
 import type { AdminConfig } from "../vault.js";
 import * as wachtwoorden from "../wachtwoorden.js";
 import type { Kluis, Routes } from "./basis.js";
@@ -38,6 +39,8 @@ function sanitized(c: AdminConfig) {
     alleenDienst: !!c.console.alleenDienst,
     keyCheck: c.console.keyConfirmed ? "ok" : c.console.keyCheckLater ? "later" : "open",
     blad: bladOud(c),
+    /** Is er een back-up waar alleen jij oude dingen weg kunt halen? */
+    opruimen: !!waar(c),
   };
 }
 
