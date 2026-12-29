@@ -47,6 +47,7 @@ export function nuVan(me: number): Record<string, string> {
   if (me !== OWNER_ID) return uit;
   const regels = Object.keys(beleidVan("cloud")).length, mensen = countUsers(), gasten = tel(`SELECT COUNT(*) FROM gasten WHERE ${ECHTE_GAST}`), groepen = alleGroepen().length, svc = clusterService();
   uit.afspraken = regels === 0 ? "Nog geen regels" : regels === 1 ? "1 regel" : `${regels} regels`;
+  const apart = tel("SELECT (SELECT COUNT(*) FROM rollen) + (SELECT COUNT(*) FROM rechten)"); uit.rechten = apart ? "Aangepast" : "Voor iedereen gelijk";
   uit.gebruikers = mensen === 1 ? "Alleen jij" : `${mensen} mensen`;
   if (groepen) uit.groepen = groepen === 1 ? "1 groep" : `${groepen} groepen`;
   if (gasten) uit.gasten = gasten === 1 ? "1 gast" : `${gasten} gasten`;

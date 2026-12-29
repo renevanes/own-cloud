@@ -12,6 +12,7 @@ export const PROFIEL = {
   zuinig: ["Zuinig", "14 dagen alles, 4 weken en 3 maanden, in goedkope opslag."],
   eigen: ["Zelf samenstellen", "Kies zelf hoeveel dagen, weken, maanden, kwartalen en jaren."],
 };
+const TEKEN = { alles: "altijd", generaties: "personen", jaar: "agenda", maanden: "herhaal", administratie: "bon", zuinig: "spaarpot", eigen: "instellingen", mee: "opslag" };
 export const LAAG = { gewoon: "Snel", zuinig: "Goedkoop", archief: "Archief" };
 const TREDEN = ["dag", "week", "maand", "kwartaal", "jaar"];
 const TREDE = { dag: ["Dagen", "1 dag", (n) => `${n} dagen`], week: ["Weken", "1 week", (n) => `${n} weken`], maand: ["Maanden", "1 maand", (n) => `${n} maanden`], kwartaal: ["Kwartalen", "1 kwartaal", (n) => `${n} kwartalen`], jaar: ["Jaren", "1 jaar", (n) => `${n} jaar`] };
@@ -39,7 +40,7 @@ const kies = (naam, lijst, nu) => `<select name="${naam}">${lijst.map(([w, t]) =
 export function kiesSchema({ api, esc, d, plek, klaar }) {
   const mee = !!plek && !plek.anders, begin = plek?.schema ?? d.schema, dlg = document.createElement("dialog"); dlg.className = "dlg files-dlg clouds-dlg"; dlg.id = "backupSchemaDlg"; document.body.append(dlg); dlg.onclose = () => dlg.remove();
   const heeft = (laag) => (plek ? [plek] : d.plekken.filter((p) => p.schema && !p.anders)).some((p) => p.soorten[laag]), soort = (l) => `${LAAG[l]}${l === "gewoon" || heeft(l) ? "" : " (heeft jouw opslag niet)"}`;
-  const optie = (id, [naam, uitleg], aan) => `<label class="check os-wijze"><input type="radio" name="profiel" value="${id}" ${aan ? "checked" : ""}><span>${naam}<small>${uitleg}</small></span></label>`;
+  const optie = (id, [naam, uitleg], aan) => `<label class="check os-wijze" data-teken="${TEKEN[id]}"><input type="radio" name="profiel" value="${id}" ${aan ? "checked" : ""}><span>${naam}<small>${uitleg}</small></span></label>`;
   dlg.innerHTML = `<form><h3>${plek ? esc(plek.naam) : "Hoe lang back-ups blijven"}</h3>
     ${plek ? optie("mee", ["Zoals de andere opslagplaatsen", esc(PROFIEL[d.profiel][0])], mee) : ""}
     ${Object.keys(PROFIEL).map((id) => optie(id, PROFIEL[id], !mee && id === (plek?.profiel ?? d.profiel))).join("")}

@@ -58,10 +58,10 @@ function maak({ api, esc, section, me, houdBij }) {
   function teken() {
     if (!d.enabled) { root.innerHTML = `<h2>Back-ups</h2><p class="muted">${d.beheerd ? "Je aanbieder regelt de back-ups van deze cloud." : "Deze cloud draait op één losse server en bewaart nog geen back-ups op een andere plek. Dat regel je bij Aanbieders."}</p>`; return; }
     root.innerHTML = `<h2>Back-ups</h2>${kop()}
-      <h3 data-state="${PROFIEL[d.profiel][0]}">Hoe lang ze blijven</h3>${schema()}
-      <h3 data-state="${d.los.length}">Losse back-ups</h3>${los()}
-      <h3 data-state="${d.plekken.length}">Waar ze staan</h3>${plekken()}
-      <h3${lijst && !alleen ? ` data-state="${nf(lijst.aantal)}"` : ""}>Alle back-ups</h3>${alles()}
+      <h3 data-teken="klok" data-state="${PROFIEL[d.profiel][0]}">Hoe lang ze blijven</h3>${schema()}
+      <h3 data-teken="bewaar" data-state="${d.los.length}">Losse back-ups</h3>${los()}
+      <h3 data-teken="plek" data-state="${d.plekken.length}">Waar ze staan</h3>${plekken()}
+      <h3 data-teken="lijst"${lijst && !alleen ? ` data-state="${nf(lijst.aantal)}"` : ""}>Alle back-ups</h3>${alles()}
       <h3>Hoe het werkt</h3>${hoe}`;
     foldSections(root, fold);
   }

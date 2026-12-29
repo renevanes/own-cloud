@@ -8,6 +8,7 @@ import { db } from "../db.js";
 import { runtime } from "../cluster/runtime.js";
 import { isNotLeader } from "../cluster/fence.js";
 import { getUser } from "../users.js";
+import { magKoppelen } from "../rechten/doen.js";
 import { registreerVertrek } from "../vertrek/index.js";
 
 export const PLATFORM_FEATURE = "platform-v1";
@@ -53,7 +54,7 @@ export function maakSleutel(userId: number, naam: string, rechten: Recht[], verl
 export function vindSleutel(token: string | undefined, nu = Date.now()): Sleutel | null {
   if (!token || !/^ec_[A-Za-z0-9_-]{43}$/.test(token)) return null;
   const r = db.prepare("SELECT * FROM koppelsleutels WHERE hash = ?").get(hash(token)) as Rij | undefined;
-  if (!r || !werkt(r, nu)) return null;
+  if (!r || !werkt(r, nu) || !magKoppelen(r.user_id)) return null;
   // Voor "laatst gebruikt" is om de vijf minuten genoeg.
   if ((r.laatst ?? 0) < nu - 5 * 60_000) try { db.prepare("UPDATE koppelsleutels SET laatst = ? WHERE id = ?").run(nu, r.id); } catch (e) { if (!isNotLeader(e)) throw e; }
   return { id: r.id, userId: r.user_id, naam: r.naam, rechten: rechtenVan(r) };

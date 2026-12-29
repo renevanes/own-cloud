@@ -10,7 +10,7 @@ export const stuk = {
     return {
       teken(d) {
         m = d.bericht; el.hidden = !["inbox", "archive"].includes(m.folder); if (el.hidden) return;
-        el.innerHTML = `${snelRij(m, delen)}<div class="ac-rij">${m.folder === "inbox" ? knop(`data-act="archive"`, "vink", "Klaar") : ""}${m.snoozed_until ? "" : knop(`data-act="later"`, "klok", "Later")}${knop("data-plan", "agenda", "Inplannen")}<button type="button" class="primary ac-groot" data-geen-icoon data-act="reply">${icoon("antwoord")}<span>Antwoord</span></button></div>`;
+        el.innerHTML = `${snelRij(m, delen)}<div class="ac-rij">${m.folder === "inbox" ? knop(`data-act="archive"`, "vink", "Klaar") : ""}${m.snoozed_until ? "" : knop(`data-act="later"`, "klok", "Later")}${d.mag("agenda") ? knop("data-plan", "agenda", "Inplannen") : ""}<button type="button" class="primary ac-groot" data-geen-icoon data-act="reply">${icoon("antwoord")}<span>Antwoord</span></button></div>`;
       },
     };
   },
