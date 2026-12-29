@@ -735,7 +735,7 @@ await step("Voorlezen gaat door met het scherm uit", async () => {
   } finally { sh("input keyevent KEYCODE_WAKEUP"); await sleep(500); sh("input keyevent 82"); await page.evaluate(() => { const p = (window as any).EigenPhone; p.voorlezen("{}"); p.speler("{}"); }); }
 });
 
-voor(3);
+voor(1);
 await step("Assistent op de telefoon: model ophalen, controleren en antwoorden", async () => {
   const ai = () => within(page.evaluate(() => JSON.parse((window as any).EigenPhone.aiInfo())), 15_000, "assistent");
   const eerst = await ai(); need(eerst.kan, `kan niet: ${eerst.reden}`);
@@ -1123,7 +1123,7 @@ await step("Uitgelogd: niets van je cloud meer op het beginscherm", async () => 
   open(); await until("de sleutel van wat er stond is weg", async () => !(await offlineStand()).slot.soort, 30_000);
 });
 
-voor(3);
+voor(2);
 await step("Beheer: het overzicht met de code van de computer, ook als de cloud helemaal weg is", async () => {
   const { overzichtDecor } = await import("../helpers/overzicht-decor.js"), overzicht = await import("../../src/console/overzicht.js"), { storeOffers } = await import("../../src/console/catalog.js");
   const decor = await overzichtDecor(), zin = "een lange wachtwoordzin", zout = crypto.randomBytes(16), rond = 310_000;
