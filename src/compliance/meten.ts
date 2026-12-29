@@ -4,6 +4,7 @@
  */
 import { cloudGeldt, geldt } from "../beleid/index.js";
 import { linksOn } from "../bestanden/linksaan.js";
+import { bewaarFeiten } from "../bewaartermijn/stand.js";
 import { logboekDagen } from "../bewaren.js";
 import { hostLevel, HOST_LEVEL } from "../cluster/hostlevel.js";
 import { clusterService } from "../cluster/routes.js";
@@ -29,6 +30,8 @@ import { LESSEN } from "./lessen.js";
 export interface Meting {
   mensen: number; zonderStap: number; eigenaarStap: boolean; eis: boolean; ingelogd: number; stil: number; gasten: number; noodhulp: boolean;
   toestellenOud: number; /** Hoeveel daarvan de eigenaar zelf kan afsluiten, en wie het zelf moet doen. */ toestellenMag: number; toestellenAnderen: string[]; linksAan: boolean; links: number; linkDagen: number; prullenbak: number; chat: number; logDagen: number; logRegels: number;
+  /** null = nog niet alle servers kennen bewaartermijnen. */
+  bewaar: ReturnType<typeof bewaarFeiten>;
   /** Veilig werken (samen.ts): wie akkoord ging, wie de lessen deed, en wie allebei. */
   samen: { aan: boolean; lessen: boolean; mensen: number; gelezen: number; geleerd: number; klaar: number };
   gezond: Record<string, Status>; niveau: number | null; spamfilter: boolean; mailStreng: boolean; versie: string;
@@ -46,7 +49,7 @@ export const meet = (nu = Date.now()): Meting => inEenKeer(() => {
     toestellenOud: oud.mag.length + oud.anderen.length, toestellenMag: oud.mag.length, toestellenAnderen: oud.anderen,
     linksAan: linksOn(), links: tel("SELECT (SELECT COUNT(*) FROM file_links WHERE expires > ?) + (SELECT COUNT(*) FROM album_links WHERE expires > ?) + (SELECT COUNT(*) FROM ontvang_links WHERE expires > ?)", nu, nu, nu), linkDagen: geldt("link-einddatum", OWNER_ID).waarde as number,
     prullenbak: geldt("prullenbak", OWNER_ID).waarde as number, chat: cloudGeldt("chat-bewaren") as number, logDagen: logboekDagen(), logRegels: tel("SELECT COUNT(*) FROM cloud_log WHERE at > ?", nu - 30 * DAG),
-    samen: samenNu(nu), gezond: previousHealth(), niveau: hostLevel(), spamfilter: !!(getSetting("rspamd_url") ?? process.env.RSPAMD_URL), mailStreng: mailStreng(), versie: VERSION(),
+    bewaar: bewaarFeiten(), samen: samenNu(nu), gezond: previousHealth(), niveau: hostLevel(), spamfilter: !!(getSetting("rspamd_url") ?? process.env.RSPAMD_URL), mailStreng: mailStreng(), versie: VERSION(),
     cluster: !svc?.db ? null : {
       schijven: nodes.map((n, i) => ({ p: plekken[i], n })).filter(({ p }) => p.soort !== "getuige").map(({ p, n }) => schijfVan(p.cloud, infos[n.id]?.dicht, infos[n.id]?.slot)),
       doelen: Object.fromEntries(doelenNu(svc, nu).map((d) => [d.id, d.stand])), plekken: metGegevens(plekken).length, werkt: blijftWerken(gevolgenVan(plekken)),
@@ -93,6 +96,10 @@ export function feitenVan(m: Meting): Record<string, Feit[]> {
     m.linksAan && { stand: "goed", tekst: m.linkDagen === 1 ? "Een nieuwe link werkt hooguit een dag." : `Een nieuwe link werkt hooguit ${m.linkDagen} dagen.` });
 
   zet("bewaren", { stand: "info", tekst: `Wat iemand weggooit, blijft nog ${m.prullenbak} dagen in de prullenbak.` }, { stand: "info", tekst: m.chat ? `Berichten in Chat verdwijnen na ${m.chat} dagen.` : "Berichten in Chat blijven staan tot iemand ze weghaalt.", naar: "afspraken" });
+
+  const b = m.bewaar;
+  if (b) zet("bewaren", b.termijnen ? { stand: "goed", tekst: b.termijnen === 1 ? "Voor één map of label is gekozen hoe lang het blijft." : `Voor ${b.termijnen} mappen en labels is gekozen hoe lang het blijft.`, naar: "bewaartermijnen" } : { stand: "info", tekst: "Nog voor geen enkele map is gekozen hoe lang het blijft.", naar: "bewaartermijnen" },
+    b.wacht > 0 && { stand: "let", tekst: b.wacht === 1 ? "Er ligt een lijst klaar met wat weg mag. Kijk hem na." : `Er liggen ${b.wacht} lijsten klaar met wat weg mag. Kijk ze na.`, naar: "bewaartermijnen" }, b.vastgezet + b.vastDoorTermijn > 0 && { stand: "info", tekst: "Er liggen bestanden vast. Die kan niemand weggooien tot de datum voorbij is.", naar: "bewaartermijnen" });
 
   const c = m.cluster, open = c?.schijven.filter((s) => s === "nee").length ?? 0, onbekend = c?.schijven.filter((s) => s === "onbekend").length ?? 0;
   zet("versleuteling", gezond("tls", "Het certificaat van je cloud klopt.", "Er is iets met het certificaat van je cloud."),

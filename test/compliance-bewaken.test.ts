@@ -11,7 +11,7 @@ const tmp = fs.mkdtempSync(path.join(os.tmpdir(), "eigen-bewaken-"));
 Object.assign(process.env, { DATA_DIR: path.join(tmp, "data"), MAIL_DOMAINS: "norm.test", MAIL_FROM: "owner@norm.test" });
 const { buildApp } = await import("../src/server.js"), { setPassword, createToken } = await import("../src/auth.js"), { db, getSetting, setSetting } = await import("../src/db.js"), { lokaalVoorTests } = await import("../src/veiligophalen.js");
 const { BRON, inGebruik, korter, leesStand, openLekken } = await import("../src/compliance/lekken.js"), { complianceRonde } = await import("../src/compliance/ronde.js"), { alles } = await import("../src/compliance/stand.js"), { dossier } = await import("../src/compliance/dossier.js");
-const { inhoudVan, vastgezet } = await import("../src/compliance/vastzetten.js"), { bijlageVoor } = await import("../src/compliance/verwerker.js"), { vul, woorden } = await import("../src/tekenen/contract.js");
+const { feitenVan, meet } = await import("../src/compliance/meten.js"), { inhoudVan, vastgezet } = await import("../src/compliance/vastzetten.js"), { bijlageVoor } = await import("../src/compliance/verwerker.js"), { vul, woorden } = await import("../src/tekenen/contract.js");
 
 const DAG = 864e5, CHROME = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/140.0 Safari/537.36";
 let app: Awaited<ReturnType<typeof buildApp>>, owner = "", sanne = "", sanneId = 0, kijker = "", bron: http.Server, feed: string | null = "", gevraagd: http.IncomingHttpHeaders[] = [];
@@ -73,6 +73,11 @@ test("iets opvallends: je cloud legt het voor, en iemand zegt wat het is", async
   ok(await call("POST", `/api/compliance/signaal/${encodeURIComponent(s[0].id)}`, { besluit: "klopt" }, kijker), 403);
   const { voorval } = ok(await call("POST", `/api/compliance/signaal/${encodeURIComponent(s[0].id)}`, { besluit: "voorval" })); assert.equal(vastgezet(voorval).length, 1); assert.ok(await taak(`voorval:${voorval}`)); ok(await call("POST", `/api/compliance/signaal/${encodeURIComponent(s[0].id)}`, { besluit: "klopt" }), 404);
   ok(await call("POST", `/api/compliance/signaal/${encodeURIComponent(s[1].id)}`, { besluit: "klopt" })); assert.deepEqual((await stand()).signalen, []);
+});
+
+test("bewaartermijnen tellen mee bij Bewaren en weggooien", async () => {
+  const zeg = (b: object | null) => feitenVan({ ...meet(), bewaar: b && { termijnen: 0, metLijst: 0, vastDoorTermijn: 0, vastgezet: 0, wacht: 0, laatst: null, ...b } }).bewaren.map((f) => `${f.stand}: ${f.tekst}`).join("\n");
+  assert.doesNotMatch(zeg(null), /map/); assert.match(zeg({}), /info: Nog voor geen enkele map/); assert.match(zeg({ termijnen: 3, wacht: 1, vastgezet: 2 }), /goed: Voor 3 mappen en labels[\s\S]*let: Er ligt een lijst klaar[\s\S]*info: Er liggen bestanden vast/); assert.ok(meet().bewaar);
 });
 
 test("in het dossier: wat er met het nieuws, het bewijs en de signalen is gedaan, met namen alleen als je dat vraagt", async () => {
