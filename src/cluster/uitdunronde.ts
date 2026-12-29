@@ -7,12 +7,17 @@ import type { ClusterService } from "./service.js";
 import type { ObjectStore } from "./stores.js";
 import { dunUit, naarLang, som } from "./uitdunnen.js";
 
-const gb = (n: number) => `${(n / 1e9).toFixed(1).replace(".", ",")} GB`;
+export const gb = (n: number) => `${(n / 1e9).toFixed(1).replace(".", ",")} GB`;
 const DICHT = "backup_dicht";
 /** Opslagplaatsen (kenmerk) waar je cloud niets mag wissen, voor zover dat gebleken is. */
 export const dichtePlekken = (svc: Pick<ClusterService, "getSetting">): string[] => { try { return JSON.parse(svc.getSetting(DICHT) || "[]"); } catch { return []; } };
 /** Hoeveel er aan losse wijzigingen weg gaat bij deze keuze; null = nog niet geteld. */
 export const wijzigingenWeg = (k: Keuze, w: Wijzigingen | null) => (!k.tot ? { aantal: 0, bytes: 0 } : w?.tot.get(k.tot) ?? null);
+
+/** Bleek net dat je cloud hier wel of niets mag wissen? */
+export function zetDicht(svc: ClusterService, kenmerk: string, dicht: boolean) {
+  const was = dichtePlekken(svc); if (was.includes(kenmerk) !== dicht) svc.setSettingRaw(DICHT, JSON.stringify(dicht ? [...was, kenmerk] : was.filter((k) => k !== kenmerk)));
+}
 
 /** Na de dagelijkse controle (backupronde.ts); `rijen` is de uitslag daarvan, en wat er staat is dan net geteld (backupkaart.ts). */
 export async function dunRonde(svc: ClusterService, rijen: DoelRij[], nu = Date.now()) {
@@ -28,8 +33,7 @@ export async function dunRonde(svc: ClusterService, rijen: DoelRij[], nu = Date.
     const bytes = som(plan.weg) + (wijzigingenWeg(plan, i.wijzigingen)?.bytes ?? 0); if (bytes) beurt.push({ s, schema, rij, bytes });
   }
   for (const { s, schema, rij: r } of beurt.sort((a, b) => b.bytes - a.bytes)) {
-    const uit = await dunUit(s, schema, nu), was = dichtePlekken(svc), nuDicht = [...was.filter((x) => x !== r.kenmerk), ...(uit === "dicht" ? [r.kenmerk] : [])];
-    if (nuDicht.length !== was.length) svc.setSettingRaw(DICHT, JSON.stringify(nuDicht));
+    const uit = await dunUit(s, schema, nu); zetDicht(svc, r.kenmerk, uit === "dicht");
     if (uit === "dicht") continue;
     vergeetInhoud(svc);
     if (uit.snapshots.length || uit.segments.length) return svc.event("backup.uitgedund", `Oude back-ups uitgedund bij ${s.name}: ${uit.snapshots.length} volledige back-ups en ${uit.segments.length} losse wijzigingen weg, samen ${gb(som(uit.snapshots) + som(uit.segments))}`, "info");

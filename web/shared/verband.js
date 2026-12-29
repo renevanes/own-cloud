@@ -60,7 +60,7 @@ export const BEPAALT = [
   ["afspraken", "achtergrond", "Een regel bepaalt of zwaar werk op de achtergrond meteen mag, of alleen 's nachts."],
   ["afspraken", "logboek", "Een regel bepaalt hoe lang het logboek van de cloud blijft."],
   ["afspraken", "centraallog", "Een regel bepaalt hoe lang het centrale logboek blijft."],
-  ["backups", "afspraken", "Bij Regels kies je hoe lang iets in je cloud blijft. In je back-up staat het zolang als je bij Back-ups kiest."],
+  ["afspraken", "backups", "Bij Regels kies je hoe lang wat je weggooit in je back-ups blijft. De rest kies je bij Back-ups."],
   ["afspraken", "opslaggebruik", "Regels bepalen hoe lang de prullenbak en oude versies ruimte blijven gebruiken."],
   ["afspraken", "bewaartermijnen", "Regels bepalen hoe lang iets in de prullenbak ligt, en hoe lang blijft wat anderen bij je invullen."],
   ["bewaartermijnen", "opslaggebruik", "Wat over zijn bewaartermijn heen is en weg mag, maakt ruimte vrij."],

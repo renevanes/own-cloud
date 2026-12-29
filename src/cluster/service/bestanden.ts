@@ -39,6 +39,9 @@ function naarElkeOpslag(cluster: ClusterService, rel: string) {
   if (!cluster.safeBlobs.has(rel)) { cluster.safeBlobs.add(rel); cluster.opServer.add(rel); }
 }
 
+/** Dit bestand kan in een opslag ontbreken: het gaat er opnieuw heen. */
+export const opnieuwBrengen = (cluster: ClusterService, rel: string) => { cluster.db!.prepare("INSERT OR IGNORE INTO blob_queue (rel, added) VALUES (?, ?)").run(rel, Date.now()); };
+
 /** Een bestand naar één opslag. Loopt dat al, dan wachten we daarop in plaats van het nog eens te sturen. Lukt het niet, dan rust die opslag even. */
 export function naarOpslag(cluster: ClusterService, s: ObjectStore, rel: string, abs: string, size: number): Promise<void> {
   const naam = `${s.name}/${rel}`, loopt = cluster.zetten.get(naam);
@@ -295,8 +298,8 @@ export function purgeTrash(cluster: ClusterService) {
   const rows = verlopen(db.prepare("SELECT id, user_id, deleted_at, path, thumb_path FROM photos WHERE deleted_at IS NOT NULL AND deleted_at < ?").all(eersteGrens(nu)) as { id: number; user_id: number; deleted_at: number; path: string; thumb_path: string | null }[], nu);
   for (const r of rows) {
     db.prepare("DELETE FROM photos WHERE id = ?").run(r.id);
-    // Lokale kopie weg (tenzij een andere gebruiker dezelfde foto heeft); in de back-upopslag blijft het bestand
-    // bewaard (bewaartermijn bij de aanbieder).
+    // Lokale kopie weg (tenzij een andere gebruiker dezelfde foto heeft); in de opslag blijft het bestand
+    // staan (weggegooid.ts).
     const inUse = (p: string) => !!db.prepare("SELECT 1 FROM photos WHERE path = ? OR thumb_path = ? LIMIT 1").get(p, p);
     if (!inUse(r.path)) fs.rmSync(path.join(cluster.dataDir, r.path), { force: true });
     if (r.thumb_path && !inUse(r.thumb_path)) fs.rmSync(path.join(cluster.dataDir, r.thumb_path), { force: true });

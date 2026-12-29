@@ -8,6 +8,7 @@ import type { ClusterService } from "../cluster/service.js";
 import { kenmerk, type ObjectStore } from "../cluster/stores.js";
 import { metDagen, slotVan, som } from "../cluster/uitdunnen.js";
 import { dichtePlekken, wijzigingenWeg } from "../cluster/uitdunronde.js";
+import { weggegooid } from "../cluster/weggegooidronde.js";
 import { taakStand } from "../druk.js";
 import { getUser } from "../users.js";
 import { plekNaam } from "../zekerheid/opslagplek.js";
@@ -74,6 +75,7 @@ export async function overzicht(svc: ClusterService, nu = Date.now()) {
     laatste: svc.lastSnapshotAt || null, volgende: svc.lastSnapshotAt ? svc.lastSnapshotAt + pol.snapshotEveryHours * UUR : null,
     bezig: !!t.bezig || t.inRij || !!svc.db!.prepare("SELECT 1 FROM cluster_jobs WHERE type = 'snapshot' AND status IN ('pending','running')").get(),
     plekken: await Promise.all(svc.stores.map((s) => plek(svc, s, k))), los: losse(svc.db!).map((r) => losBeeld(svc, r, nu)), hooguit: HOOGUIT,
+    weggegooid: weggegooid(svc, plekNaam(svc)),
   };
 }
 /** Wat dit schema zou doen, voor alle opslagplaatsen die het volgen of voor die ene. */
