@@ -1,0 +1,6 @@
+{
+ "Kijk je bericht nog even na. Open het en kies opnieuw Versturen.": "Please check your message once more. Open it and choose Send again.",
+ "Je cloud houdt dit bericht tegen: iedereen kan alle adressen zien. Zet ze in Bcc.": "Your cloud is stopping this message: everyone can see all addresses. Put them in Bcc.",
+ "Je cloud houdt dit bericht tegen: in een bijlage zitten verborgen gegevens.": "Your cloud is stopping this message: an attachment contains hidden data.",
+ "Je cloud houdt dit bericht tegen: er staan gevoelige gegevens in, zoals een burgerservicenummer of een wachtwoord.": "Your cloud is stopping this message: it contains sensitive data, such as a citizen service number or a password."
+}

@@ -17,6 +17,7 @@ import { enqueuePrepared, processOutbox } from "./outbox.js";
 import { IMAP_FEATURE } from "./imap/server.js";
 import { openVoordeur } from "./voordeur.js";
 import { mailSettings, ownAddress } from "./instellingen.js";
+import { kijkNa, oordeel } from "../lekken/mail.js";
 
 /**
  * Versturen vanuit een mailprogramma (Thunderbird, Apple Mail, Outlook, K-9/FairEmail): SMTP met inloggen
@@ -53,6 +54,11 @@ export async function submitRaw(userId: number, envelopeFrom: string, rcpts: str
   // Precies één afzender, en die ben jij: met een tweede erbij zou een bericht van een ander kunnen lijken.
   const van = m.headerLines.filter((h) => h.key === "from"), afzenders = list(m.from), from = afzenders[0]?.toLowerCase() ?? "";
   if (van.length !== 1 || afzenders.length !== 1 || m.from?.value.length !== 1 || !allowed.has(from)) throw fail("Gebruik je eigen adres als afzender (Van)", 553);
+  // Een mailprogramma kan niets vragen: hier geldt alleen wat bij Regels op Tegenhouden staat.
+  const zichtbaar = [...list(m.to), ...list(m.cc)], zien = new Set(zichtbaar.map((a) => a.toLowerCase()));
+  const nee = oordeel(await kijkNa(by, userId, { aan: zichtbaar, bcc: rcpts.filter((r) => !zien.has(r.toLowerCase())), subject: m.subject ?? "", text: m.text ?? "", html: typeof m.html === "string" ? m.html : undefined,
+    bijlagen: m.attachments.map((a) => ({ filename: a.filename ?? "bijlage", content: a.content })) }, { vragen: false }), undefined);
+  if (nee) throw fail(nee.error, 550);
   let messageId = m.messageId;
   if (!messageId) {
     messageId = `<${crypto.randomUUID()}@${config.hostname}>`;

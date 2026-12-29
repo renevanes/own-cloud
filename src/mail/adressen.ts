@@ -86,6 +86,19 @@ export async function suggest(userId: number, q: string, limit = 6, person = use
   return uit;
 }
 
+/** Met wie deze persoon al mailde of wie in de contacten staat, in kleine letters. Alleen de laatste paar duizend; wie er niet in staat vraag je na met `oudeOntvanger`. */
+export async function bekenden(userId: number, person = userId): Promise<Set<string>> {
+  const uit = new Set((db.prepare(`SELECT lower(email) FROM contacts c WHERE ${contactAccessSql("c")} AND email != ''`).pluck().all(person, person) as string[]));
+  for (const r of await ernaast<Row>("SELECT to_addrs, cc_addrs FROM messages WHERE user_id=? AND folder='sent' ORDER BY date DESC LIMIT 3000").all(userId)) for (const a of [...parse(r.to_addrs), ...parse(r.cc_addrs)]) uit.add(a.address.toLowerCase());
+  for (const a of await ernaast<string>("SELECT DISTINCT lower(from_addr) FROM (SELECT from_addr FROM messages WHERE user_id=? AND folder='inbox' ORDER BY date DESC LIMIT 2000) WHERE from_addr IS NOT NULL").pluck<string>().all(userId)) uit.add(a);
+  return uit;
+}
+/** Mailde dit adres ooit iets wat je niet weggooide, of ging er iets naartoe via Bcc? */
+export async function oudeOntvanger(userId: number, adres: string): Promise<boolean> {
+  return !!db.prepare("SELECT 1 FROM messages WHERE user_id = ? AND lower(from_addr) = ? AND folder NOT IN ('spam', 'trash') LIMIT 1").get(userId, adres)
+    || !!await ernaast("SELECT 1 FROM mail_delivery d JOIN mail_outbox o ON o.id = d.outbox_id WHERE o.user_id = ? AND lower(d.address) = ? AND d.status = 'sent' LIMIT 1").get(userId, adres);
+}
+
 /** De groepen uit je contacten, met van iedereen het eerste adres: zo mail je een hele groep in één keer. */
 export function groepen(person: number): { naam: string; adressen: string[] }[] {
   const uit = new Map<string, { naam: string; adressen: string[] }>();

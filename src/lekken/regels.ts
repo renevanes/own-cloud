@@ -1,0 +1,18 @@
+/** Wat er bij Regels te kiezen is om te voorkomen dat gegevens per ongeluk naar buiten gaan. Los van het nakijken zelf, zodat elk onderdeel het kan vragen. */
+import { registreerInstelling } from "../beleid/lijst.js";
+
+const STRENG = ["niet", "vragen", "tegenhouden"];
+/** Tegenhouden wint van vragen, vragen van niets doen. */
+export const strengste = (a: string, b: string) => (STRENG.indexOf(b) > STRENG.indexOf(a) ? b : a);
+const KEUZE = [["niet", "Niet op letten"], ["vragen", "Eerst vragen"], ["tegenhouden", "Tegenhouden"]] as const;
+
+registreerInstelling({ id: "lek-gevoelig", naam: "Gevoelige gegevens in mail", uitleg: "Een burgerservicenummer, bankpas, pincode, wachtwoord, geheime sleutel of paspoortnummer in een mail naar buiten, ook in een bijlage. Je cloud kijkt dit zelf na, op je eigen server. Bij twijfel vraagt hij het eerst, ook als je Tegenhouden kiest.",
+  soort: "keuze", vak: "lekken", standaard: "vragen", strengst: strengste, keuzes: KEUZE });
+registreerInstelling({ id: "lek-verborgen", naam: "Verborgen gegevens in een bijlage", uitleg: "Een verborgen werkblad of rij in Excel, opmerkingen of oude tekst in Word, een notitie in PowerPoint. De ontvanger kan ze gewoon openen.",
+  soort: "keuze", vak: "lekken", standaard: "vragen", strengst: strengste, keuzes: KEUZE });
+registreerInstelling({ id: "lek-adressen", naam: "Veel zichtbare adressen", uitleg: "Een mail naar veel mensen in Aan of Cc: iedereen ziet dan alle adressen. In Bcc ziet niemand die van een ander.",
+  soort: "keuze", vak: "lekken", standaard: "vragen", strengst: strengste, keuzes: KEUZE });
+registreerInstelling({ id: "lek-adressen-vanaf", naam: "Vanaf hoeveel zichtbare adressen", uitleg: "Zoveel adressen in Aan en Cc samen tellen als veel. Collega's van hetzelfde bedrijf tellen niet mee.",
+  soort: "getal", vak: "lekken", standaard: 10, strengst: (a, b) => Math.min(a, b), keuzes: [[5, "5"], [10, "10"], [15, "15"], [25, "25"], [50, "50"]] });
+registreerInstelling({ id: "lek-nieuw", naam: "Nieuwe en verkeerde adressen", uitleg: "Vragen of een adres klopt. Dat gebeurt als het erg op een ander adres lijkt, zoals gmial.com, of als je iemand voor het eerst mailt en er een bijlage bij zit.",
+  soort: "keuze", vak: "lekken", standaard: "slim", strengst: (a: string, b: string) => { const s = ["niet", "slim", "altijd"]; return s.indexOf(b) > s.indexOf(a) ? b : a; }, keuzes: [["niet", "Niet op letten"], ["slim", "Bij twijfel vragen"], ["altijd", "Bij elk nieuw adres vragen"]] });

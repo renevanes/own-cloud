@@ -1,4 +1,5 @@
 {
+ "De adressen staan nu in Bcc. Klopt het zo, kies dan Versturen.": "The addresses are now in Bcc. If this is right, choose Send.",
  "Wacht op verzending": "Waiting to be sent",
  "Wordt opnieuw geprobeerd": "Being retried",
  "Wordt verstuurd": "Being sent",
@@ -28,6 +29,7 @@
  "Concept niet bewaard: {0}": "Draft not saved: {0}",
  "Postvak uit": "Outbox",
  "Mailregels van {0}": "Mail rules of {0}",
+ "Het adres is gewijzigd. Klopt het zo, kies dan Versturen.": "The address has been changed. If this is right, choose Send.",
  "Mailregels": "Mail rules",
  "Geen bewaarde concepten.": "No saved drafts.",
  "Dit concept verwijderen?": "Delete this draft?",

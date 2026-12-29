@@ -1,0 +1,17 @@
+{
+ "Eerst vragen": "Ask first",
+ "Gevoelige gegevens in mail": "Sensitive data in mail",
+ "Zoveel adressen in Aan en Cc samen tellen als veel. Collega's van hetzelfde bedrijf tellen niet mee.": "This many addresses in To and Cc together count as many. Colleagues at the same company do not count.",
+ "Een verborgen werkblad of rij in Excel, opmerkingen of oude tekst in Word, een notitie in PowerPoint. De ontvanger kan ze gewoon openen.": "A hidden sheet or row in Excel, comments or old text in Word, a note in PowerPoint. The recipient can simply open them.",
+ "Vragen of een adres klopt. Dat gebeurt als het erg op een ander adres lijkt, zoals gmial.com, of als je iemand voor het eerst mailt en er een bijlage bij zit.": "Ask whether an address is right. This happens when it looks a lot like another address, such as gmial.com, or when you mail someone for the first time with an attachment.",
+ "Bij twijfel vragen": "Ask when in doubt",
+ "Bij elk nieuw adres vragen": "Ask for every new address",
+ "Een burgerservicenummer, bankpas, pincode, wachtwoord, geheime sleutel of paspoortnummer in een mail naar buiten, ook in een bijlage. Je cloud kijkt dit zelf na, op je eigen server. Bij twijfel vraagt hij het eerst, ook als je Tegenhouden kiest.": "A citizen service number, bank card, PIN, password, secret key or passport number in a mail to the outside, also in an attachment. Your cloud checks this itself, on your own server. When in doubt it asks first, even if you choose Stop it.",
+ "Nieuwe en verkeerde adressen": "New and wrong addresses",
+ "Vanaf hoeveel zichtbare adressen": "From how many visible addresses",
+ "Tegenhouden": "Hold back",
+ "Verborgen gegevens in een bijlage": "Hidden data in an attachment",
+ "Veel zichtbare adressen": "Many visible addresses",
+ "Een mail naar veel mensen in Aan of Cc: iedereen ziet dan alle adressen. In Bcc ziet niemand die van een ander.": "A mail to many people in To or Cc: everyone then sees all addresses. In Bcc nobody sees anyone else's.",
+ "Niet op letten": "Ignore"
+}
