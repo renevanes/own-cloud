@@ -37,6 +37,7 @@ import { kenmerk, makeStore, type ObjectStore } from "../stores.js";
 import { heeftInhoud } from "../testuitslag.js";
 import { noteerTijdelijk } from "../tijdelijk.js";
 import { telGelezen } from "../verkeerstand.js";
+import { zetDicht } from "./dicht.js";
 import { oefengroep } from "./groep.js";
 import { pakUit, VAK, verpak, type Lid, type Melding, type Oefening } from "./soort.js";
 import { magNieuw } from "../toets/eisen.js";
@@ -242,7 +243,7 @@ async function bestel(svc: ClusterService, s: Stand, wie: "eerste" | "tweede", {
   } catch (e) { throw new Mis("server", `de aanbieder maakte geen server: ${(e as Error).message.slice(0, 200)}`); }
   Object.assign(x, { serverId: info.serverId, clusterUrl: info.clusterUrl ?? `http://${info.ipv4}:${svc.cfg.clusterPort}` });
   bewaar();
-  await p.protect?.(info.serverId, [svc.cfg.clusterPort]).catch((e) => console.error("oefening, firewall van de aanbieder:", (e as Error).message));
+  void zetDicht(p, info.serverId, svc.cfg.clusterPort, () => { const er = lees(svc); return er?.id === s.id && er.fase !== "opruimen" && svc.raft.isLeader(); });
 }
 
 /** Wat een tijdelijke server krijgt: het gewone programma, een eigen naam en sleutel, en niets waarmee hij bij je echte servers of adres kan. */
