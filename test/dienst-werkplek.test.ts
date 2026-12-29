@@ -4,7 +4,7 @@ import assert from "node:assert/strict";
 import { cloudsView } from "../src/broker/werkplek/clouds.js";
 import { hulpCijfers } from "../src/broker/werkplek/hulp.js";
 import { proefDienst } from "./helpers/dienst.js";
-import { telDag } from "../src/broker/werkplek/dagen.js";
+import { dagVan, telDag } from "../src/broker/werkplek/dagen.js";
 
 const DAG = 86400_000;
 
@@ -36,7 +36,7 @@ test("alle clouds: cijfers, redenen en rechten", async (t) => {
   assert.deepEqual(r.versies, [{ versie: "1.150", aantal: 2 }, { versie: "1.140", aantal: 1 }]);
   assert.equal(r.groei.perMaand, "144.42"); // 5 × € 34,95, min 21% btw
   assert.equal(r.groei.maanden.reduce((n: number, m: any) => n + m.nieuw, 0), 6, "ook wie later opzegde, was ooit nieuw");
-  assert.equal(r.groei.maanden.find((m: any) => m.maand === new Date(now - 90 * DAG).toISOString().slice(0, 7)).nieuw, 1);
+  assert.equal(r.groei.maanden.find((m: any) => m.maand === dagVan(now - 90 * DAG).slice(0, 7)).nieuw, 1);
   assert.ok(van(goed.order).marge);
 
   // Support ziet de techniek, geen geld.

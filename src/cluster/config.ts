@@ -115,7 +115,7 @@ export interface ClusterConfig {
  * Waarmee de startgegevens van een nieuwe server op slot gaan. Ging je cloud terug naar een eerder moment (gat.ts), dan is dat iets anders: een server met een
  * versie die dat nog niet kent zou zonder iets te zeggen de laatste back-up terugzetten. Nu kan hij de startgegevens niet openen en begint hij niet.
  */
-export const startvak = (c: Pick<ClusterConfig, "stores">) => (c.stores.some((s) => s.over?.length) ? "bootstrap-gat" : "bootstrap");
+export const startvak = (c: Partial<Pick<ClusterConfig, "stores">>) => (c.stores?.some((s) => s.over?.length) ? "bootstrap-gat" : "bootstrap");
 /** Een nieuwe server weet van tevoren niet welke van de twee het is. */
 export const STARTVAKKEN = ["bootstrap", "bootstrap-gat"];
 
