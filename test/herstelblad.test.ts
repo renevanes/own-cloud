@@ -131,3 +131,11 @@ test("een nieuw blad bij een kluis van vroeger: pas na de controle geldt het, en
   assert.equal((await zoekMetBlad(nieuw, plek)).config.masterKey, hoofd, "en de hele kluis staat met de nieuwe sleutel op slot in de opslag");
   await app.close();
 });
+
+test("opnieuw beginnen na een kluis met een blad: de nieuwe kluis gaat open met je eigen wachtwoordzin, ook na een herstart", () => {
+  const bestand = path.join(base, "opnieuw.json"), v = new Vault(bestand), ZIN = "vier losse woorden hier", open = (zin: string) => { const w = new Vault(bestand); w.unlock(zin); return w.config!; };
+  v.create("", nieuweKluis(), true); v.destroy(); v.create(ZIN, nieuweKluis());
+  assert.equal(open(ZIN).domain, "blad.test"); assert.throws(() => open(""), /Wachtwoordzin klopt niet/);
+  // Ook als het bestand buiten de console om verdween, zonder eerst op slot te gaan.
+  v.destroy(); v.create("", nieuweKluis(), true); fs.rmSync(bestand); v.create(ZIN, nieuweKluis()); v.config!.budget = 5; v.save(); assert.equal(open(ZIN).budget, 5);
+});

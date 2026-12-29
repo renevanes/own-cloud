@@ -115,3 +115,14 @@ test("je cloud antwoordt niet: de app kijkt zelf opnieuw, gaat vanzelf verder en
   await meld({ type: "bereikbaar", ok: true, internet: true });
   expect(await keren("retry")).toBe(1);
 });
+
+test("houdt Google de nieuwe versie tegen, dan staat ook op het startscherm wat je kunt doen", async ({ page }) => {
+  await start(page, { version: "1.0", cloud: PRESET, updates: { on: true, status: { available: "9.9", geweigerd: "maker", error: "Google houdt de nieuwe versie tegen. Je app en je cloud blijven gewoon werken." } } }, "#over");
+  await expect(page.locator("#upd")).toHaveText("Google houdt de nieuwe versie tegen. Je app en je cloud blijven gewoon werken.");
+  await page.getByRole("button", { name: "Waarom lukt dat niet?" }).click();
+  await expect(page.locator("#weigeringDlg")).toContainText("Haal de app niet van je telefoon"); expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390);
+  if (process.env.BEELD) await page.screenshot({ path: `${process.env.BEELD}/geweigerd-startscherm.png` });
+  await page.locator("#weigeringDlg").getByRole("button", { name: "Nu proberen" }).click(); expect(await calls(page)).toEqual([["installUpdate"]]);
+  await page.goto("about:blank"); await start(page, { version: "1.0", cloud: PRESET, updates: { on: true, status: { available: "9.9" } } }, "#over");
+  await expect(page.locator("#install")).toBeVisible(); await expect(page.locator("[data-weigering]").first()).toBeHidden();
+});

@@ -1,4 +1,5 @@
 /** Instellingen → Telefoon: wat alleen in de Android-app kan. */
+import { houdtTegen, weigering, weigerZin } from "/shared/updateweigering.js";
 import { foldSections, phoneScreen } from "../features/fold.js";
 import { $, api, esc, phone } from "./basis.js";
 import { phoneFold } from "./gezondheid.js";
@@ -28,6 +29,8 @@ export function renderPhone() {
   let i;
   try { phoneWas = phone.info(); i = JSON.parse(phoneWas); } catch { return; }
   if (!i) return;
+  // Nam de telefoon de nieuwe versie niet aan, dan staat hier waarom (shared/updateweigering.js).
+  const niet = i.updates.status.available ? weigering(i.updates.status) : null, updateFout = phoneUpdateMsg || (niet ? weigerZin(niet, i.updates.status.available) : i.updates.status.error);
   // Aan is pas aan als Android het ook toestaat; anders lijkt het of er meldingen komen.
   const meldt = i.notify.all && i.notify.permitted !== false;
   const b = i.backup, sw = (flag, on, label, sub = "") =>
@@ -100,7 +103,7 @@ export function renderPhone() {
       </div>` : ""}
       ${i.updates.status.checked ? `<p class="phone-state">Laatst gekeken: ${when(i.updates.status.checked)}</p>` : ""}
       <div class="row-actions">${i.updates.status.available ? `<button class="primary" id="phoneInstall">Nu bijwerken</button>` : `<button class="ghost" id="phoneCheck">Zoeken naar nieuwe versie</button>`}${typeof phone.whatsNew === "function" ? `<button class="ghost" id="phoneNews">Wat is er nieuw</button>` : ""}</div>
-      ${phoneUpdateMsg || i.updates.status.error ? `<p class="phone-state${i.updates.status.error && !phoneUpdateMsg ? " warn" : ""}">${esc(phoneUpdateMsg || i.updates.status.error)}</p>` : ""}
+      ${updateFout ? `<p class="phone-state${phoneUpdateMsg ? "" : " warn"}">${esc(updateFout)}${houdtTegen(niet) ? ` <button type="button" class="link" id="phoneWatNu">Wat nu?</button>` : ""}</p>` : ""}
       <p><button class="link danger" id="phoneForget">Deze telefoon loskoppelen</button>${typeof phone.resetApp === "function" ? ` · <a href="https://appassets.androidplatform.net/start.html#over">Over deze app en opnieuw instellen</a>` : ""}</p>
     </div>`;
   if (phoneScreen()) {
@@ -123,6 +126,7 @@ export function renderPhone() {
   box.querySelectorAll("[data-widget]").forEach((el) => el.onclick = () => phone.widget(el.dataset.widget));
   $("#phoneCheck")?.addEventListener("click", (e) => { e.target.textContent = "Bezig…"; e.target.disabled = true; phoneUpdateMsg = ""; phone.checkUpdate(); });
   $("#phoneInstall")?.addEventListener("click", (e) => { e.target.textContent = "Bezig…"; e.target.disabled = true; phone.installUpdate(); });
+  $("#phoneWatNu")?.addEventListener("click", () => features.bijwerken.watNu());
   $("#phoneAllow")?.addEventListener("click", () => phone.allowInstalls());
   $("#phoneNews")?.addEventListener("click", () => phone.whatsNew());
   $("#phoneForget").onclick = () => { if (features.wissel.loskoppelen()) phone.forget(); };

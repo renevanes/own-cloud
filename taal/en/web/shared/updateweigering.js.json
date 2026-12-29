@@ -1,0 +1,18 @@
+{
+ "De controle van Google op je telefoon liet de nieuwe versie niet door. Meestal komt dat doordat de maker van de app nog niet bij Google is aangemeld.": "Google's check on your phone did not let the new version through. Usually that is because the maker of the app is not registered with Google yet.",
+ "Kom terug op hetzelfde scherm en kies voor zeven dagen of voor altijd.": "Come back to the same screen and choose seven days or always.",
+ "Volg de stappen. Je telefoon start opnieuw op en je wacht een dag.": "Follow the steps. Your phone restarts and you wait a day.",
+ "Kies je voor altijd, dan houdt Google ook andere onbekende apps niet meer tegen. Vraagt iemand je om dit te doen, aan de telefoon of in een bericht? Doe het niet: zo werken oplichters.": "If you choose always, Google no longer stops other unknown apps either. Is someone asking you to do this, on the phone or in a message? Don't: that is how scammers work.",
+ "Tik hier op Nu proberen en daarna op Toch installeren.": "Tap Try now here and then Install anyway.",
+ "Niet wachten: zelf toestaan": "Don't wait: allow it yourself",
+ "<b>Je app en je cloud blijven gewoon werken.</b> Haal de app niet van je telefoon, want opnieuw installeren houdt Google dan ook tegen.": "<b>Your app and your cloud keep working.</b> Don't remove the app from your phone, because Google will then block installing it again too.",
+ "Open Over de telefoon en tik zeven keer op Buildnummer. Bij Samsung staat dat onder Software-informatie.{0}": "Open About phone and tap Build number seven times. On Samsung it is under Software information.{0}",
+ "Google laat je telefoon alleen nog apps bijwerken van makers die zich bij Google hebben aangemeld. Voor deze app is dat nog niet rond.": "Google now only lets your phone update apps from makers who have registered with Google. For this app that is not finished yet.",
+ "<b>Wat moet je doen?</b> Niets. De app probeert het elke dag opnieuw. Is de aanmelding rond, dan gaat het vanzelf goed.": "<b>What should you do?</b> Nothing. The app tries again every day. Once the registration is finished, it will work by itself.",
+ "Google houdt de update tegen": "Google is blocking the update",
+ "Dit duurt een dag, want zo lang laat Google je wachten.": "This takes a day, because that is how long Google makes you wait.",
+ "Google kon versie {0} van de app nu niet controleren.": "Google could not check version {0} of the app just now.",
+ "Open Opties voor ontwikkelaars en sta apps van niet-geverifieerde ontwikkelaars toe.{0}": "Open Developer options and allow apps from unverified developers.{0}",
+ "Google kon versie {0} van de app niet controleren, want je telefoon had geen internet.": "Google could not check version {0} of the app, because your phone had no internet.",
+ "Google houdt versie {0} van de app tegen. Alles blijft gewoon werken.": "Google is blocking version {0} of the app. Everything keeps working."
+}
