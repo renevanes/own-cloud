@@ -1,6 +1,6 @@
 /**
- * De eigen AI-assistent. Het model draait op je eigen server of op je telefoon; er gaat nooit een vraag of antwoord naar een
- * AI-dienst van een ander. Gesprekken worden niet bewaard: het scherm stuurt mee wat er al gezegd is.
+ * De eigen AI-assistent. Het model draait op je eigen server of op je telefoon; er gaat van hieruit nooit een vraag of antwoord naar een
+ * AI-dienst van een ander (alleen Compliance kan dat, als de eigenaar er zelf een koppelt: src/compliance/ai.ts). Gesprekken worden niet bewaard: het scherm stuurt mee wat er al gezegd is.
  *
  *   /vraag     maakt van een vraag wat het model moet lezen; de telefoon rekent daarna zelf
  *   /antwoord  doet dat ook, en laat het model op deze server antwoorden (als stroom, stukje voor stukje)
@@ -10,6 +10,7 @@ import { Readable } from "node:stream";
 import type { FastifyInstance, FastifyRequest } from "fastify";
 import { getSetting, setSetting } from "../db.js";
 import { requireAuth, uid } from "../auth.js";
+import { HOE_LANG, opdracht as schrijfhulp, type Vraag as Schrijfhulp, vraagBody as schrijfhulpBody } from "../compliance/ai.js";
 import { onderdeelAan } from "../gebruik/index.js";
 import { getUser } from "../users.js";
 import { integer, list, object, string } from "../apiContract.js";
@@ -26,6 +27,7 @@ import { openOmgeving } from "../omgevingen/index.js";
 import { klaarBody, klaarRoutes } from "./klaarzet.js";
 import { MAX_DELEN, samenvatting, STUKKEN, type Over } from "./samenvatten.js";
 import { voorstel, type Wens } from "./voorstel.js";
+import { zegIn } from "./zin.js";
 import { spraakRonde, spraakRoutes, spraakStand, stopSpraak } from "./spraak.js";
 
 const boolean = { type: "boolean" };
@@ -54,9 +56,9 @@ function onthouden(l: string[]): string {
   return uit.join("\n");
 }
 
-type Vraag = { vraag: string; gesprek?: { rol: "ik" | "assistent"; tekst: string }[]; tz?: string; over?: Over; klaar?: Wens };
+type Vraag = { vraag: string; gesprek?: { rol: "ik" | "assistent"; tekst: string }[]; tz?: string; over?: Over; klaar?: Wens; compliance?: Schrijfhulp };
 const vraagBody = object({ vraag: { ...string(4000), minLength: 1 }, tz: string(100), gesprek: list(object({ rol: { enum: ["ik", "assistent"] }, tekst: string(8000) }, ["rol", "tekst"]), 40),
-  over: object({ soort: { enum: STUKKEN }, id: string(60), deel: integer(0, MAX_DELEN), punten: list(string(2000), MAX_DELEN) }, ["soort", "id"]), klaar: klaarBody }, ["vraag"]);
+  over: object({ soort: { enum: STUKKEN }, id: string(60), deel: integer(0, MAX_DELEN), punten: list(string(2000), MAX_DELEN) }, ["soort", "id"]), klaar: klaarBody, compliance: schrijfhulpBody }, ["vraag"]);
 
 /** Alles wat het model te lezen krijgt. Hoe minder, hoe sneller: een kleine server leest maar een paar woorden per seconde. */
 export async function opstellen(me: number, b: Vraag, ruimte: number, nu?: number, taal = "nl", app = false, over: number[] = [], omgeving?: number) {
@@ -80,6 +82,10 @@ Je kunt alleen lezen en schrijven in dit gesprek: je kunt niets versturen, wijzi
 
 /** Een vraag over al je gegevens, of (met `over`) een samenvatting van één stuk, of (met `klaar`) een voorstel voor een antwoord op een mail. `snel`: mag het model per keer wat meer lezen? */
 async function klaarzetten(req: FastifyRequest, b: Vraag, snel: boolean) {
+  if (b.compliance) {
+    if (!getUser(uid(req))?.owner) throw fail(403, "Alleen de eigenaar van de cloud kan dit");
+    return { berichten: schrijfhulp(zegIn(taalVan(req)), b.compliance), bronnen: [], max: HOE_LANG[b.compliance.wat], temp: 0.2, bron: "", voor: "", na: "" };
+  }
   if (b.klaar) return voorstel(uid(req), b.klaar, { taal: taalVan(req), ruimte: snel ? 5000 : 2500, stijl: mijn(uid(req)).stijl });
   if (b.over) return samenvatting(uid(req), b.over, { tz: checkZone(b.tz || "Europe/Amsterdam"), ruimte: snel ? 6000 : 3000, taal: taalVan(req) });
   const over = await notitiesOverBinnen(uid(req), b.vraag, 4000);

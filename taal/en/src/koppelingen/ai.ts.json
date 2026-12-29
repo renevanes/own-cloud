@@ -1,0 +1,22 @@
+{
+ "Maak bij Scaleway een sleutel met alleen recht op Generative APIs.": "At Scaleway, create a key with access to Generative APIs only.",
+ "Laat je dit leeg, dan kiest je cloud een klein model dat goed Nederlands schrijft.": "If you leave this empty, your cloud chooses a small model that writes well.",
+ "Mistral": "Mistral",
+ "Plak de sleutel hier.": "Paste the key here.",
+ "Scaleway zegt dat het je vragen niet bewaart en er niets mee traint. Bij een fout blijft een vraag tot twee weken staan.": "Scaleway says it does not keep your questions and does not train on them. If something goes wrong, a question is kept for up to two weeks.",
+ "Plak het geheime deel van de sleutel hier.": "Paste the secret part of the key here.",
+ "Eigen AI-adres": "Own AI address",
+ "Een Franse AI die meeschrijft bij Compliance.": "A French AI that helps write in Compliance.",
+ "{0} heeft geen model voor je klaarstaan": "{0} has no model available for you",
+ "AI-modellen in een datacenter in Europa, die meeschrijven bij Compliance.": "AI models in a data centre in Europe that help write in Compliance.",
+ "Maak een sleutel aan bij Mistral.": "Create a key at Mistral.",
+ "{0} gaf een leeg antwoord": "{0} gave an empty answer",
+ "{0} heeft het nu te druk, of je tegoed is op": "{0} is too busy right now, or your credit has run out",
+ "{0} gaf geen antwoord. Probeer het later opnieuw.": "{0} did not answer. Try again later.",
+ "Bij Mistral zet je zelf uit dat ze je gegevens gebruiken om hun modellen te verbeteren.": "At Mistral you turn off yourself that they use your data to improve their models.",
+ "Scaleway AI": "Scaleway AI",
+ "{0} kent het model {1} niet": "{0} does not know the model {1}",
+ "Zet bij Privacy uit dat Mistral je gegevens gebruikt om te verbeteren.": "Under Privacy, turn off that Mistral uses your data for improvement.",
+ "Een andere AI-dienst of een eigen AI-server, die via internet te bereiken is en werkt zoals die van OpenAI.": "Another AI service or an AI server of your own that can be reached over the internet and works like OpenAI's.",
+ "{0} neemt deze sleutel niet aan": "{0} does not accept this key"
+}

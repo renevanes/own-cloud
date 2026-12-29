@@ -11,7 +11,7 @@ Object.assign(process.env, { DATA_DIR: path.join(tmp, "data"), APP_DIST_DIR: pat
 const { buildApp } = await import("../src/server.js"), { setPassword, createToken } = await import("../src/auth.js"), { db, setSetting } = await import("../src/db.js");
 const { alleOnderdelen } = await import("../src/gebruik/index.js"), { MAATREGELEN } = await import("../src/compliance/iso.js"), { GROEPEN, isoVan, ONDERWERPEN, verwijst } = await import("../src/compliance/onderwerpen.js");
 const { KIESBAAR, NORMEN } = await import("../src/compliance/normen.js"), { bewaar, GEEN_VERWERKING, meldenVoor, REGISTERS, RISICOS, VERWERKINGEN, zwaarte } = await import("../src/compliance/registers.js");
-const { alles, maatregelen, standVan, teDoen, verklaar, verloop, verloopRonde } = await import("../src/compliance/stand.js"), { feitenVan, meet } = await import("../src/compliance/meten.js"), { dossier } = await import("../src/compliance/dossier.js");
+const { alles, maatregelen, standVan, teDoen, verklaar, verloop } = await import("../src/compliance/stand.js"), { complianceRonde } = await import("../src/compliance/ronde.js"), { feitenVan, meet } = await import("../src/compliance/meten.js"), { dossier } = await import("../src/compliance/dossier.js");
 const { MENU } = await import(new URL("../web/shared/menu.js", import.meta.url).href);
 
 const UUR = 36e5, DAG = 864e5;
@@ -76,7 +76,7 @@ test("vastleggen, opnieuw nakijken en de geschiedenis", async () => {
   const nu = Date.now(), zoek = async (t = nu) => (await alles(undefined, t)).onderwerpen.find((o) => o.id === "kader")!;
   ok(await call("POST", "/api/compliance/onderwerp/kader", { stand: "gedaan", tekst: " " }), 400); ok(await call("POST", "/api/compliance/onderwerp/bestaat-niet", { stand: "gedaan", tekst: "Zo doen we het" }), 404);
   assert.equal((await zoek()).stand, "jij"); ok(await call("POST", "/api/compliance/onderwerp/kader", { stand: "gedaan", tekst: "Zo doen we het", maanden: 6 }));
-  assert.equal((await zoek(Date.now() + DAG)).stand, "goed"); assert.equal((await zoek(nu + 200 * DAG)).stand, "jij"); assert.deepEqual(teDoen(nu + 200 * DAG), { lek: false, opnieuw: 1 }); assert.equal(teDoen(Date.now())!.opnieuw, 0);
+  assert.equal((await zoek(Date.now() + DAG)).stand, "goed"); assert.equal((await zoek(nu + 200 * DAG)).stand, "jij"); assert.deepEqual(teDoen(nu + 200 * DAG), { lek: false, vraag: false, opnieuw: 1 }); assert.equal(teDoen(Date.now())!.opnieuw, 0);
   ok(await call("POST", "/api/compliance/onderwerp/kader", { stand: "leeg" })); assert.equal((await zoek()).verklaring, null);
   assert.deepEqual(ok(await call("GET", "/api/compliance/onderwerp/kader")).eerder.map((v: any) => v.stand), ["leeg", "gedaan"], "wat er stond blijft te zien");
 });
@@ -107,9 +107,9 @@ test("de lijsten: een voorstel telt pas als iemand hem nakeek, en wat weg is kom
 });
 
 test("het verloop groeit alleen als er iets verandert", async () => {
-  const nu = Date.now(); await verloopRonde(nu); const n = verloop().length; assert.equal(n, ONDERWERPEN.length); await verloopRonde(nu + UUR / 60); await verloopRonde(nu + DAG); assert.equal(verloop().length, n);
-  verklaar("kader", { stand: "nvt", tekst: "Alleen privé", maanden: 24 }, 1, nu + DAG); await verloopRonde(nu + 2 * DAG); assert.deepEqual(verloop("kader").map((v) => v.stand), ["nvt", "jij"]);
-  await verloopRonde(nu + 1500 * DAG); assert.ok(verloop("kader").length >= 1, "de laatste stand blijft altijd"); setSetting("compliance_ronde", "");
+  const nu = Date.now(); await complianceRonde(nu); const n = verloop().length; assert.equal(n, ONDERWERPEN.length); await complianceRonde(nu + UUR / 60); await complianceRonde(nu + DAG); assert.equal(verloop().length, n);
+  verklaar("kader", { stand: "nvt", tekst: "Alleen privé", maanden: 24 }, 1, nu + DAG); await complianceRonde(nu + 2 * DAG); assert.deepEqual(verloop("kader").map((v) => v.stand), ["nvt", "jij"]);
+  await complianceRonde(nu + 1500 * DAG); assert.ok(verloop("kader").length >= 1, "de laatste stand blijft altijd"); setSetting("compliance_ronde", "");
 });
 
 test("het dossier: leesbaar, te controleren, en zonder namen tenzij je erom vraagt", async () => {

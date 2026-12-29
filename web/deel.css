@@ -42,7 +42,7 @@ input[type="file"] { padding: 9px; width: 100%; }
 .dagen a::first-letter { text-transform: uppercase; }
 .tijden { display: grid; grid-template-columns: repeat(auto-fill, minmax(84px, 1fr)); gap: 8px; }
 .tijden .knop { padding: 12px 0; text-align: center; }
-textarea { padding: 11px 12px; border: 1px solid var(--line); border-radius: var(--radius); background: var(--bg); color: var(--text); font: 16px var(--font); resize: vertical; }
+:is(textarea, .vraag select) { padding: 11px 12px; border: 1px solid var(--line); border-radius: var(--radius); background: var(--bg); color: var(--text); font: 16px var(--font); resize: vertical; }
 button.licht { background: var(--sunk); color: var(--text); }
 .vang { position: absolute; left: -9999px; }
 /* Meekijken met toestemming (src/meekijken/paginas.ts). */
@@ -103,3 +103,7 @@ main.tekenen { width: min(100%, 720px); align-self: start; } .tekenen h1 { margi
 .tekstknop { padding: 8px 0; min-height: 36px; background: none; color: var(--accent); font-weight: 500; text-align: left; }
 .tekenen details { margin-top: 12px; border-top: 1px solid var(--line); } .tekenen summary { padding: 13px 0; cursor: pointer; color: var(--text); font-weight: 600; } .tekenen details p { font-size: var(--fs-small); } .tekenen details form { padding-bottom: 14px; }
 @media (max-width: 600px) { body:has(main.tekenen) { padding: 0; place-items: stretch; } main.tekenen { min-height: 100vh; padding: 20px 16px; border: 0; border-radius: 0; box-shadow: none; } body:has(.voorbeeld) main.tekenen { padding-top: 64px; } .tekenen > .logo { width: 36px; height: 36px; } }
+/* Een geheim met een link (src/geheimlink/pagina.ts, web/geheim.js). */
+.geheimtekst { white-space: pre-wrap; overflow-wrap: anywhere; max-height: 55vh; overflow: auto; padding: 14px; border-radius: var(--radius); background: var(--sunk); color: var(--text); font-size: var(--fs-1); }
+.geheimnaam b { display: block; color: var(--text); overflow-wrap: anywhere; } main.geheim progress { width: 100%; accent-color: var(--accent); } .geheim [hidden] { display: none; }
+.melding { padding: 10px 12px; border-radius: var(--radius); background: var(--accent-soft); color: var(--text); font-size: var(--fs-small); }
