@@ -1,6 +1,7 @@
 /** De vragenlijst voor wie de link heeft. Werkt zonder scripts en zonder account; er gaat nooit mail uit. */
 import type { FastifyInstance, FastifyReply, FastifyRequest } from "fastify";
 import { esc, html, linkPaginas, zegIn } from "../bestanden/linkslot.js";
+import { zegBewaard } from "../bewaartermijn/buiten.js";
 import { runtime } from "../cluster/runtime.js";
 import { db } from "../db.js";
 import { visitorKey } from "../net.js";
@@ -54,7 +55,7 @@ export function vragenPaginas(app: FastifyInstance) {
       ${l.anoniem ? "" : `<label class="vraag"><span>${z("Je naam")}</span><input name="naam" required maxlength="100" autocomplete="name" value="${esc(b.naam ?? "")}"></label>`}
       ${vragenVan(l).map((v, i) => veld(v, i, b, z)).join("")}
       <label class="vang" aria-hidden="true">Website<input name="website" tabindex="-1" autocomplete="off"></label><button>${z("Versturen")}</button></form>
-      <p class="klein">${z(l.anoniem ? "Dit is anoniem: we bewaren niet wie je bent of wanneer je antwoordde." : "Alleen degene die dit vraagt ziet je naam en je antwoorden.")}${l.samen ? ` ${z("Na het versturen zie je de uitslag tot nu toe, zonder namen.")}` : ""}</p>`, "vragen");
+      <p class="klein">${z(l.anoniem ? "Dit is anoniem: we bewaren niet wie je bent of wanneer je antwoordde." : "Alleen degene die dit vraagt ziet je naam en je antwoorden.")}${l.samen ? ` ${z("Na het versturen zie je de uitslag tot nu toe, zonder namen.")}` : ""}${zegBewaard(l.user_id) && ` ${z(zegBewaard(l.user_id))}`}</p>`, "vragen");
   }
   function balken(u: Uitslag, z: (s: string) => string, taal: string) {
     const deel = (n: number) => (u.aantal ? Math.round((n / u.aantal) * 100) : 0);

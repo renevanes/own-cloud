@@ -19,11 +19,13 @@ const WAAROM = {
   "uit-dienst": "De meeste gegevens van iemand die uit dienst is, bewaar je hooguit twee jaar.",
   administratie: "Je administratie moet je van de Belastingdienst zeven jaar bewaren. Gaat het om een pand, kies dan tien jaar.",
 };
+/** Wat anderen bij je invullen (src/bewaartermijn/buiten.ts), in het verslag van wat er weg ging. */
+const BUITEN = { antwoorden: "Antwoorden op vragenlijsten", boekingen: "Afspraken die iemand zelf maakte", aanvragen: "Aanvragen", klantvragen: "Vragen van klanten" };
 const getal = (n) => Number(n).toLocaleString("nl-NL");
 const dag = (d) => new Date(typeof d === "string" ? `${d}T12:00:00` : d).toLocaleDateString("nl-NL", { day: "numeric", month: "long", year: "numeric" });
 const bestanden = (n) => (n === 1 ? "1 bestand" : `${getal(n)} bestanden`), berichten = (n) => (n === 1 ? "1 bericht" : `${getal(n)} berichten`);
 const tel = (soort, n) => (soort === "map" ? bestanden(n) : berichten(n));
-const heet = (r) => (r.soort === "mailmap" ? MAILMAP[r.naam] ?? r.naam : r.naam);
+const heet = (r) => (r.soort === "mailmap" ? MAILMAP[r.naam] ?? r.naam : r.soort === "buiten" ? BUITEN[r.naam] ?? r.naam : r.naam);
 const PER_BLAD = () => (phoneScreen() ? 6 : 25);
 
 export function createBewaartermijnen({ api, esc, section, melding, reloadMail, houdBij }, delen) {
@@ -47,14 +49,17 @@ export function createBewaartermijnen({ api, esc, section, melding, reloadMail, 
   const lijstRij = (r) => knopRij(`data-lijst="${esc(r.id)}"`, esc(heet(r)), r.daarna === "vanzelf" ? `${tel(r.soort, r.open)}. Gaat na twee weken op deze lijst vanzelf weg.` : `${tel(r.soort, r.open)} om te bekijken`);
   const vastRij = (v) => knopRij(`data-los="${v.bestand}"`, esc(v.naam), wieEn(v, `Tot en met ${dag(v.tot)}${v.reden ? `<br>${esc(v.reden)}` : ""}`));
   const voorstelRij = (v, i) => knopRij(`data-neem="${i}"`, esc(v.naam), WAAROM[v.voorbeeld]);
-  const verslagRij = (v) => `<li><span class="grow"><b>${esc(heet(v))}</b><small>${tel(v.soort, v.aantal)}, ${bytes(v.bytes)}. ${v.oudste === v.nieuwste ? dag(v.oudste) : `Van ${dag(v.oudste)} tot ${dag(v.nieuwste)}`}.</small><small>${v.door === null ? `Vanzelf op ${dag(v.op)}` : v.door ? `Op ${dag(v.op)}, goedgekeurd door ${esc(v.door)}` : `Op ${dag(v.op)}`}</small></span></li>`;
+  /** Kiezen gaat bij Regels: daar kan ook je cloud of je groep het voor je regelen. */
+  const buitenRij = (b) => knopRij("data-buiten", "Wat anderen bij je invullen", `Antwoorden op vragenlijsten, afspraken, aanvragen en vragen van klanten.<br>${!b.dagen ? "Blijft altijd." : `Gaat ${b.dagen} dagen na afloop voorgoed weg.`}${b.op ? ` ${b.aantal === 1 ? `Op ${dag(b.op)} is 1 ding aan de beurt.` : `Op ${dag(b.op)} zijn ${getal(b.aantal)} dingen aan de beurt.`}` : ""}`);
+  const verslagRij = (v) => `<li><span class="grow"><b>${esc(heet(v))}</b><small>${v.soort === "buiten" ? getal(v.aantal) : `${tel(v.soort, v.aantal)}, ${bytes(v.bytes)}`}. ${v.oudste === v.nieuwste ? dag(v.oudste) : `Van ${dag(v.oudste)} tot ${dag(v.nieuwste)}`}.</small><small>${v.door === null ? `Vanzelf op ${dag(v.op)}` : v.door ? `Op ${dag(v.op)}, goedgekeurd door ${esc(v.door)}` : `Op ${dag(v.op)}`}</small></span></li>`;
   function teken() {
     const lijsten = d.regels.filter((r) => r.open), voor = d.voorstellen.slice(0, phoneScreen() ? 2 : 5), wacht = lijsten.reduce((n, r) => n + r.open, 0);
     root.innerHTML = `<h2>Bewaartermijnen</h2>
       <p class="muted">Kies hoe lang iets blijft, en wat tot een datum niet weg mag. Je cloud gooit niets weg zonder dat jij dat koos.</p>
       <h3 data-state="${wacht ? getal(wacht) : "Niets"}">Mag nu weg</h3>${lijsten.length ? `<ul class="meer-group">${lijsten.map(lijstRij).join("")}</ul>` : `<p class="muted">Er is nu niets over zijn bewaartermijn heen.</p>`}
       <h3 data-state="${d.regels.length ? getal(d.regels.length) : "Geen"}">Je termijnen</h3>
-        ${d.regels.length ? `<ul class="meer-group">${d.regels.map(regelRij).join("")}</ul>` : `<p class="muted">Je koos nog geen termijn. Alles blijft tot iemand het weggooit.</p>`}
+        ${d.regels.length ? `<ul class="meer-group">${d.regels.map(regelRij).join("")}</ul>` : `<p class="muted">Voor je mappen en mail koos je nog geen termijn. Alles daarin blijft tot iemand het weggooit.</p>`}
+        ${d.buiten ? `<ul class="meer-group">${buitenRij(d.buiten)}</ul>` : ""}
         <p class="row"><button type="button" class="ghost" data-nieuw="map">Voor een map</button><button type="button" class="ghost" data-nieuw="mail">Voor mail</button></p>
         ${voor.length ? `<h4>Voorstellen</h4><ul class="meer-group">${voor.map(voorstelRij).join("")}</ul>` : ""}
       <h3 data-state="${d.vast.length ? getal(d.vast.length) : "Niets"}">Vastgezet tot een datum</h3>
@@ -80,6 +85,7 @@ export function createBewaartermijnen({ api, esc, section, melding, reloadMail, 
   root.addEventListener("click", (e) => {
     const b = e.target.closest("button"); if (!b) return; const s = b.dataset;
     if (s.lijst) return void lijst(s.lijst);
+    if ("buiten" in s) return void (location.hash = "instellingen/afspraken");
     if (s.regel) return kiezen(d.regels.find((r) => r.id === s.regel));
     if (s.los) { const v = d.vast.find((x) => String(x.bestand) === s.los); return void vastzetten({ id: v.bestand, naam: v.naam, isMap: v.isMap }).catch(mis); }
     if (s.nieuw === "map") return delen.bijlagen.kiesMap({ titel: "Voor welke map?", knop: "Deze map", klaar: async (map, naam) => { if (!Number(map)) throw new Error("Open eerst een map"); setTimeout(() => voorMap(map, naam)); } });

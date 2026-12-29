@@ -63,6 +63,13 @@ export function magVerhuizen(f: { id: number; user_id: number }, naar: number | 
   throw fout(423, `Dit ligt vast tot en met ${datum(s.tot)}, door de map waar het in staat. Verplaatsen kan alleen binnen die map.`);
 }
 
+/** Iemand gaat weg. Ligt er nog iets vast van de bestanden of mail die dan gewist worden? `mee`: wat naar een ander gaat, en daar vast blijft liggen. */
+export function accountVast(user: number, mee: Set<string> = new Set()): boolean {
+  if (!kan()) return false;
+  const mail = !!db.prepare("SELECT 1 FROM bewaarregels WHERE user_id = ? AND vast > 0 AND soort <> 'map'").get(user), vandaag = dagHier();
+  const bestanden = () => db.prepare("SELECT 1 FROM vastgezet v JOIN files f ON f.id = v.file_id WHERE v.user_id = ? AND v.tot >= ? LIMIT 1").get(user, vandaag) || regelsVan(user, "map").some((r, _i, alle) => r.vast && nogVast(r, Number(r.ding), alle, vandaag));
+  return (!mee.has("mail") && mail) || (!mee.has("bestanden") && !!bestanden());
+}
 /** Iemand gaat weg en zijn bestanden of mail gaan naar een ander: wat vastligt blijft dat, en de termijnen gaan mee. Binnen een transactie aanroepen. */
 export function termijnenMee(wat: "bestanden" | "mail", van: number, naar: number) {
   if (!kan()) return;

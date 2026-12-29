@@ -44,3 +44,16 @@ test("een termijn op een label: het bericht dat eroverheen is komt op de lijst",
   await expect(dlg.locator("[name=vanaf] option")).toHaveCount(2); await dlg.locator("[name=vast]").selectOption("1"); await dlg.getByRole("button", { name: "Opslaan" }).click(); await vensterDicht(page);
   await expect(root.locator("[data-regel]")).toContainText("Label in je mail"); await expect(root.locator("[data-regel]")).toContainText("Ligt vast");
 });
+
+test("wat anderen bij je invullen: je ziet wanneer het weggaat, ook bij de vragenlijst zelf", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 780 }); const put = (url: string, data: object) => page.request.put(url, { data }), post = (url: string, data: object) => page.request.post(url, { data });
+  expect((await put("/api/uitbreidingen/vragenlijsten", { aan: true, anderen: true })).ok()).toBe(true);
+  const l = await (await post("/api/vragenlijsten", { titel: "Enquête", vragen: [{ soort: "keuze", tekst: "Kom je?", verplicht: true, opties: ["Ja", "Nee"] }] })).json(), ik = (await (await page.request.get("/api/me")).json()).id ?? 1;
+  await put(`/api/vragenlijsten/${l.id}/delen`, { wie: [ik], dagen: null }); const { versie } = await (await page.request.get(`/api/vragenlijsten/${l.id}/invullen`)).json();
+  expect((await post(`/api/vragenlijsten/${l.id}/antwoord`, { antwoorden: [0], versie })).ok()).toBe(true); await post(`/api/vragenlijsten/${l.id}/status`, { open: false });
+  await page.goto("/#instellingen/bewaartermijnen"); const root = page.locator('.settings-sec[data-sec="bewaartermijnen"]'), rij = root.locator("[data-buiten]");
+  await root.locator("summary", { hasText: "Je termijnen" }).click(); await expect(rij).toContainText("Blijft altijd"); await rij.click(); await expect(page).toHaveURL(/#instellingen\/afspraken/);
+  expect((await put("/api/beleid/mij", { id: "buiten-bewaren", waarde: 30 })).ok()).toBe(true);
+  await page.goto("/#instellingen/bewaartermijnen"); await page.reload(); await root.locator("summary", { hasText: "Je termijnen" }).click(); await expect(rij).toContainText("30 dagen na afloop"); await foto(page, "telefoon-buiten");
+  await page.goto(`/#deel/vragenlijsten/${l.id}`); await expect(page.getByText("De antwoorden gaan op")).toBeVisible(); await foto(page, "telefoon-vragenlijst");
+});

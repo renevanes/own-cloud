@@ -13,6 +13,8 @@ test("een stijl uit de winkel ophalen, gebruiken en bijwerken", async ({ page, r
   await request.post("/__test/stijlwinkel", { data: { versie: 1 } }); await request.put("/api/beleid", { headers: kop, data: { id: "stijlen-bijwerken", stand: "verplicht", waarde: false } });
   await openOp(page, "meer/stijlen"); const tegel = page.locator('a[href="#meer/stijl-proef"]'); await expect(tegel).toContainText("Proefstijl");
   await tegel.scrollIntoViewIfNeeded(); await expect.poll(() => tegel.locator("img").evaluate((i: HTMLImageElement) => i.naturalWidth)).toBeGreaterThan(300); await past(page, "plank");
+  // Komt de lijst nog eens binnen en is er niets anders, dan blijft de tegel dezelfde: hij verdwijnt niet onder je vinger.
+  await tegel.evaluate((el) => { (window as any).tegel = el; dispatchEvent(new Event("stijl")); }); expect(await page.evaluate(() => (window as any).tegel.isConnected)).toBe(true);
   await tegel.click(); const vak = page.locator("#meerStijlen"); await expect(vak).toContainText("Versie 1."); await expect(vak).toContainText("Je cloud haalt hem op zodra je hem kiest."); await past(page, "nog in de winkel");
   await vak.locator("[data-gebruik]").click(); await expect(vak.locator(".stijl-aan")).toBeVisible(); await expect(page.locator("#melding")).toContainText("Proefstijl staat aan"); await expect.poll(() => uit(page)).toEqual({ skin: "proef", proef: "1" });
   await expect(vak).not.toContainText("haalt hem op"); await page.reload(); await expect.poll(() => uit(page)).toEqual({ skin: "proef", proef: "1" });

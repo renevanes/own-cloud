@@ -2,6 +2,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import fs from "node:fs";
+import http from "node:http";
 import os from "node:os";
 import path from "node:path";
 import { config } from "../src/config.js";
@@ -55,4 +56,28 @@ test("weigert de ene DNS-aanbieder, dan krijgt de andere een nieuw adres toch me
   await syncDns(cluster); assert.deepEqual(adres(), ["192.0.2.1"]); assert.ok(cluster.dnsDirty && cluster.dnsNa > Date.now());
   st.ips4 = ["192.0.2.2"]; await syncDns(cluster); assert.deepEqual(adres(), ["192.0.2.2"]);
   assert.equal(st.regels.length, 1, "niet bij elke poging een regel in het logboek");
+});
+
+test("twee rondes tegelijk zetten een adres niet dubbel", async (t) => {
+  const was = config.mailFrom; config.mailFrom = "ik@voorbeeld.test"; t.after(() => { config.mailFrom = was; });
+  // Zoals OVHcloud: eerst kijken wat er staat, dan pas de regel erbij; elk antwoord duurt even.
+  const bij: { id: number; subDomain: string; fieldType: string; target: string; ttl: number }[] = [];
+  const server = http.createServer((req, res) => {
+    let raw = ""; req.on("data", (d) => { raw += d; }); req.on("end", () => setTimeout(() => {
+      const u = new URL(req.url!, "http://x"), id = Number(/\/record\/(\d+)$/.exec(u.pathname)?.[1]), uit = (j: unknown) => { res.writeHead(200, { "content-type": "application/json" }); res.end(JSON.stringify(j)); };
+      if (u.pathname === "/auth/time") return uit(Math.floor(Date.now() / 1000));
+      if (id) return uit(bij.find((r) => r.id === id));
+      if (u.pathname.endsWith("/refresh")) return uit(null);
+      if (req.method === "POST") { const r = { id: bij.length + 1, ...JSON.parse(raw) }; bij.push(r); return uit(r); }
+      uit(bij.filter((r) => r.fieldType === u.searchParams.get("fieldType") && r.subDomain === u.searchParams.get("subDomain")).map((r) => r.id));
+    }, 10));
+  });
+  await new Promise<void>((r) => server.listen(0, "127.0.0.1", r));
+  const oud = process.env.EIGEN_OVH_API; process.env.EIGEN_OVH_API = `http://127.0.0.1:${(server.address() as { port: number }).port}`;
+  t.after(() => { server.close(); if (oud === undefined) delete process.env.EIGEN_OVH_API; else process.env.EIGEN_OVH_API = oud; });
+  const cluster = { cfg: { dns: [{ name: "ovh", type: "ovh", fields: { appKey: "a", appSecret: "b", consumerKey: "c" }, zone: "voorbeeld.test", alleenAdressen: true }] }, dnsAdressen: () => ({ ips4: ["192.0.2.1"], ips6: [] }), dnsGezet: new DnsGezet(), dnsDirty: true, dnsNa: 0,
+    raft: { status: () => ({ leaderSince: 1 }) }, due: () => true, event: () => {} } as unknown as ClusterService;
+  await Promise.all([syncDns(cluster), syncDns(cluster, true), syncDns(cluster)]);
+  assert.deepEqual(bij.filter((r) => r.fieldType === "A").map((r) => `${r.subDomain}=${r.target}`).sort(), ["cloud=192.0.2.1", "mail=192.0.2.1"]);
+  assert.ok(!cluster.dnsDirty);
 });
