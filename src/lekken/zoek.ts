@@ -54,14 +54,17 @@ const isKaart = (n: string, woord: boolean) => isLuhn(n) && (/^4\d{15}$|^5[1-5]\
 /** Bij een uitnodiging voor een vergadering staat vaak een pincode of wachtwoord dat juist mee moet. */
 const VERGADERING = /zoom\.us|teams\.(?:microsoft|live)|meet\.google|webex|jitsi|(?:meeting|vergader(?:ing)?)[ -]?(?:id|code|nummer)|join (?:the|zoom|by)|deelnemen aan/i;
 const PIN = /\b(?:pin ?-?code|puk ?-?code|pin|toegangscode|alarmcode|cvc2?|cvv2?)\b[^\n\d]{0,24}(?<!\d)\d{3,8}(?!\d|[.,:/-]\d)/gi;
-const WACHTWOORD = /\b(?:wacht ?woord(?:en)?|wachtzin|paswoord|password|passwd|passphrase|passcode|ww|pwd?|herstelcodes?|recovery codes?)\b(?: (?:voor|van|for|of|bij|op) [^\n:=]{1,40}?)?(?: (?:is|wordt|luidt)(?: nu)?:?|[ \t]*[:=])[ \t]*\n?[ \t]*["'“”‘’`<]*([^\s"“”<>]{4,80})([ \t]*(?:\n|$))?/gi;
+// Elk stuk heeft een grens: anders kost een bericht met duizenden tabs of aanhalingstekens achter elkaar seconden.
+const WACHTWOORD = /\b(?:wacht ?woord(?:en)?|wachtzin|paswoord|password|passwd|passphrase|passcode|ww|pwd?|herstelcodes?|recovery codes?)\b(?: (?:voor|van|for|of|bij|op) [^\n:=]{1,40}?)?(?: (?:is|wordt|luidt)(?: nu)?:?|[ \t]{0,40}[:=])[ \t]{0,40}(?:\n[ \t]{0,40})?["'“”‘’`<]{0,8}([^\s"“”<>]{4,80})([ \t]{0,200}(?:\n|$))?/gi;
 /** "wachtwoord: vergeten", "wachtwoord is verlopen": daar staat geen wachtwoord. */
 const GEEN = /^(?:vergeten|volgt|gewijzigd|veranderd|verlopen|verstuurd|onbekend|hetzelfde|dezelfde|opgeslagen|nodig|verplicht|correct|onjuist|fout|geldig|ongeldig|geblokkeerd|ingesteld|aangepast|hersteld|leeg|zelf|stuur|vraag|niet|geen|apart|telefonisch|via|instellen|herstellen|wijzigen|kiezen|forgotten|expired|changed|required|unknown|same|reset|incorrect|invalid|sent|none|separately|minimaal|minstens|maximaal|tekst|text|string|null|true|false|undefined)\b/i;
-const SLEUTEL = /-----BEGIN (?:[A-Z0-9]+ )*PRIVATE KEY(?: BLOCK)?-----|PuTTY-User-Key-File-\d|\b(?:AKIA[A-Z\d]{16}|gh[opsu]_[A-Za-z\d]{36}|github_pat_\w{22,}|glpat-[\w-]{20}|xox[abprs]-[A-Za-z\d-]{20,}|sk_live_[A-Za-z\d]{16,}|sk-(?:ant-|proj-)?(?=[\w-]*\d)[\w-]{30,}|AIza[\w-]{35})\b/g;
+const SLEUTEL = /-----BEGIN (?:[A-Z0-9]+ )*PRIVATE KEY(?: BLOCK)?-----|PuTTY-User-Key-File-\d|\b(?:AKIA[A-Z\d]{16}|gh[opsu]_[A-Za-z\d]{36}|github_pat_\w{22,}|glpat-[\w-]{20}|xox[abprs]-[A-Za-z\d-]{20,}|sk_live_[A-Za-z\d]{16,}|sk-(?:ant-|proj-)?(?=[\w-]{0,60}\d)[\w-]{30,}|AIza[\w-]{35})\b/g;
 const IDENTITEIT = /\b(paspoort|passport|identiteits(?:kaart|bewijs)|id-? ?(?:kaart|bewijs|card)|identity card|rijbewijs|driving licen[cs]e|driver'?s licen[cs]e|documentnummer)/gi;
 /** Een Nederlands paspoort of identiteitskaart: twee letters (nooit een O), zes letters of cijfers en een cijfer. Een rijbewijs: tien cijfers. */
 const DOCUMENT = /(?<![\p{L}\d])[A-NP-Z]{2}[A-NP-Z\d]{6}\d(?![\p{L}\d])/u, RIJBEWIJS = /(?<!\d)\d{10}(?!\d)/;
 
+/** Leestekens achter een woord horen er niet bij. */
+const zonderEind = (s: string) => { let n = s.length; while (n && ".,;:)'’`".includes(s[n - 1])) n--; return s.slice(0, n); };
 const lijktGeheim = (s: string) => (/\d/.test(s) && /\p{L}/u.test(s)) || /\p{Ll}\p{Lu}/u.test(s) || /[!@#$%^&*+=?~_]\S/.test(s) || /^\d{4,}$/.test(s);
 /** "De WW is 70% van je loon" gaat niet over een wachtwoord: een afkorting telt alleen met een dubbele punt erachter. */
 const AFKORTING = /^(?:ww|pwd?)\b[^:=]*$/i;
@@ -84,9 +87,9 @@ export function zoekGevoelig(rauw: string, { document = false } = {}): Vondst[] 
   const vergadering = (plek: number) => VERGADERING.test(rauw.slice(Math.max(0, plek - 500), plek + 300));
   bij("pin", [...tekst.matchAll(PIN)].filter((m) => !vergadering(m.index)).map((m) => m[0]), true);
   const woorden = [...tekst.matchAll(WACHTWOORD)].flatMap((m) => {
-    const w = m[1].replace(/[.,;:)'’`]+$/, ""), eind = m[2] !== undefined;
-    if (w.length < 4 || w.includes(LEEG) || GEEN.test(w) || /^[*•.xX_-]+$/.test(w) || /^[[{(%]/.test(w) || AFKORTING.test(m[0].slice(0, m[0].indexOf(m[1]))) || vergadering(m.index)) return [];
-    return lijktGeheim(w) ? [{ w, zeker: true }] : eind && !document && /[:=]\s*["'“”‘’`<]*\S+\s*$/.test(m[0]) ? [{ w, zeker: false }] : [];
+    const w = zonderEind(m[1]), eind = m[2] !== undefined, voor = m[0].slice(0, m[0].length - (m[2]?.length ?? 0) - m[1].length);
+    if (w.length < 4 || w.includes(LEEG) || GEEN.test(w) || /^[*•.xX_-]+$/.test(w) || /^[[{(%]/.test(w) || AFKORTING.test(voor) || vergadering(m.index)) return [];
+    return lijktGeheim(w) ? [{ w, zeker: true }] : eind && !document && /[:=]/.test(voor) ? [{ w, zeker: false }] : [];
   });
   bij("wachtwoord", woorden.map((x) => x.w), woorden.some((x) => x.zeker));
   bij("sleutel", [...rauw.matchAll(SLEUTEL)].map((m) => m[0].slice(0, 200)), true);

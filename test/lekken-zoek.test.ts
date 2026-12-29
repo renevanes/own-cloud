@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { bedoelde, verschil } from "../src/lekken/adres.js";
+import { telVerborgen } from "../src/lekken/verborgen.js";
 import { isBsn, isLuhn, zoekGevoelig } from "../src/lekken/zoek.js";
 
 /** Verzonnen nummers die het controlecijfer wel halen. */
@@ -45,7 +46,7 @@ test("een bankpas of creditcard wordt herkend, een rekeningnummer niet", () => {
 
 test("een pincode en een wachtwoord worden herkend", () => {
   for (const t of ["De pincode is 4921", "pin: 4921", "Alarmcode van kantoor: 88213"]) assert.equal(soorten(t), "pin!", t);
-  for (const t of ["Wachtwoord: Zomer2026!", "het wachtwoord voor de wifi is hallo123", "password=Tr0ub4dor", "ww: Welkom01", "Je wachtwoord wordt nu: aB_cdefg", "Wachtwoord:\nZomer2026", "wachtwoord is “Zomer2026”."]) assert.equal(soorten(t), "wachtwoord!", t);
+  for (const t of ["Wachtwoord: Zomer2026!", "het wachtwoord voor de wifi is hallo123", "password=Tr0ub4dor", "ww: Welkom01", "Je wachtwoord wordt nu: aB_cdefg", "Wachtwoord:\nZomer2026", "wachtwoord is “Zomer2026”.", "Wachtwoord:\t\tZomer2026", "Wachtwoord :\n  'Zomer2026'"]) assert.equal(soorten(t), "wachtwoord!", t);
   assert.equal(soorten("Gebruiker: jan\nWachtwoord: zomerfeest\n"), "wachtwoord", "een gewoon woord is niet zeker");
 });
 
@@ -65,7 +66,12 @@ test("geheime sleutels en nummers van een paspoort worden herkend", () => {
 
 test("een lange lap tekst is zo klaar", () => {
   const begin = Date.now();
-  for (const t of ["a".repeat(300_000), "1 ".repeat(150_000), "wachtwoord ".repeat(30_000), "-----BEGIN ".repeat(20_000), "A1 ".repeat(100_000), "123456782 ".repeat(20_000), "NL91".repeat(50_000)]) zoekGevoelig(t);
+  for (const t of ["a".repeat(300_000), "1 ".repeat(150_000), "wachtwoord ".repeat(30_000), "-----BEGIN ".repeat(20_000), "A1 ".repeat(100_000), "123456782 ".repeat(20_000), "NL91".repeat(50_000),
+    `wachtwoord is${"\t".repeat(100_000)}`, `wachtwoord:${'"'.repeat(100_000)}`, `wachtwoord is ${"'".repeat(100_000)}`, "sk-".repeat(60_000)]) zoekGevoelig(t);
+  // Een document van een vreemde kan met opzet kapot zijn gemaakt.
+  for (const [soort, naam, stuk] of [["docx", "word/comments.xml", "<w:comment "], ["docx", "word/document.xml", "<w:ins "], ["xlsx", "xl/workbook.xml", "<sheet "], ["xlsx", "xl/worksheets/sheet1.xml", "<row "], ["ods", "content.xml", '<style:style style:name="a" style:family="table"'],
+    ["ods", "content.xml", "<table:table-row "]]) telVerborgen(soort, [[naam, stuk.repeat(20_000)]]);
+  telVerborgen("pptx", [["ppt/notesSlides/notesSlide1.xml", `<a:t>${"a".repeat(200_000)}`]]);
   assert.ok(Date.now() - begin < 5000, `${Date.now() - begin} ms`);
 });
 
