@@ -279,6 +279,7 @@ export class ClusterService {
     if (!this.db) return true;
     if (!this.raft.isLeader()) return false;
     const seq = lastSeq(this.db);
+    this.eerst.isAf(); // hier is deze wijziging af: komt er zo meteen een bij die op een bestand wacht, dan houdt die deze niet op
     const pending = (this.db.prepare("SELECT rel FROM blob_queue").all() as { rel: string }[]).map((x) => x.rel);
     let waarom = "duurde te lang";
     const persist = async () => {
