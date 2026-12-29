@@ -118,7 +118,8 @@ export function feitenVan(m: Meting): Record<string, Feit[]> {
 
   const b = m.bewaar;
   if (b) zet("bewaren", b.termijnen ? { stand: "goed", tekst: b.termijnen === 1 ? "Voor één map of label is gekozen hoe lang het blijft." : `Voor ${b.termijnen} mappen en labels is gekozen hoe lang het blijft.`, naar: "bewaartermijnen" } : { stand: "info", tekst: "Nog voor geen enkele map is gekozen hoe lang het blijft.", naar: "bewaartermijnen" },
-    b.wacht > 0 && { stand: "let", tekst: b.wacht === 1 ? "Er ligt een lijst klaar met wat weg mag. Kijk hem na." : `Er liggen ${b.wacht} lijsten klaar met wat weg mag. Kijk ze na.`, naar: "bewaartermijnen" }, b.vastgezet + b.vastDoorTermijn > 0 && { stand: "info", tekst: "Er liggen bestanden vast. Die kan niemand weggooien tot de datum voorbij is.", naar: "bewaartermijnen" });
+    b.wacht > 0 && { stand: "let", tekst: b.wacht === 1 ? "Er ligt een lijst klaar met wat weg mag. Kijk hem na." : `Er liggen ${b.wacht} lijsten klaar met wat weg mag. Kijk ze na.`, naar: "bewaartermijnen" }, b.vastgezet + b.vastDoorTermijn > 0 && { stand: "info", tekst: "Er liggen bestanden vast. Die kan niemand weggooien tot de datum voorbij is.", naar: "bewaartermijnen" },
+    m.cluster && (b.inBackups ? { stand: "goed", tekst: `Wat uit de prullenbak is, gaat na ${b.inBackups} dagen ook uit je back-ups.`, naar: "backups" } : { stand: "info", tekst: "Wat uit de prullenbak is, blijft in je back-ups staan. Bij Regels kies je hoe lang.", naar: "afspraken" }));
 
   const c = m.cluster, open = c?.schijven.filter((s) => s === "nee").length ?? 0, onbekend = c?.schijven.filter((s) => s === "onbekend").length ?? 0;
   zet("versleuteling", gezond("tls", "Het certificaat van je cloud klopt.", "Er is iets met het certificaat van je cloud."),

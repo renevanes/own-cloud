@@ -11,29 +11,20 @@ import type Database from "better-sqlite3";
 import { geremd, volg } from "../druk.js";
 import { vergeetInhoud } from "./backupkaart.js";
 import { MAP, soortNaam } from "./bewaarschema.js";
-import { laagVan, type Laag } from "./lagen.js";
+import { laagVan } from "./lagen.js";
+import { lijst, magWeg, type Los, type LosPlek } from "./losselijst.js";
 import { eenTegelijk, verseBackup } from "./service/opslag.js";
 import type { ClusterService } from "./service.js";
 import { InArchief, kenmerk, type ObjectStore } from "./stores.js";
 import { haalWeg, zetNeer } from "./uitdunnen.js";
 
+export * from "./losselijst.js";
+
 const MIN = 60_000, UUR = 3600e3;
 /** Zoveel losse back-ups hooguit tegelijk. Elke is een volledige kopie van de database. */
 export const HOOGUIT = 50;
-/** wacht = wordt gemaakt of nog eens geprobeerd; klaar; dicht = hij mag weg, maar je cloud mag hier niets weghalen; weg. */
-export interface LosPlek { naam: string; stand: "wacht" | "klaar" | "dicht" | "weg"; laag?: Laag; /** Op slot tot; 0 = gevraagd, maar deze opslagplaats bevestigt het niet. */ slotTot?: number; keer?: number; na?: number; fout?: "archief" | "weg" | "stil" }
-export interface Los { id: string; naam: string; reden: string; door: number | null; gevraagd: number; bron: string; bestand: string; moment: number; grootte: number; tot: number; laag: Laag; slot: boolean; weg: number; plekken: Record<string, LosPlek> }
-
-type Rij = Omit<Los, "slot" | "plekken"> & { slot: number; plekken: string };
-export function lijst(db: Database.Database): Los[] {
-  try { return (db.prepare("SELECT * FROM losse_backups ORDER BY gevraagd DESC").all() as Rij[]).map((r) => ({ ...r, slot: !!r.slot, plekken: JSON.parse(r.plekken) as Los["plekken"] })); } catch { return []; } // nog geen tabel
-}
 const bewaar = (svc: ClusterService, r: Los) => svc.db!.prepare("UPDATE losse_backups SET bestand = ?, moment = ?, grootte = ?, plekken = ? WHERE id = ?").run(r.bestand, r.moment, r.grootte, JSON.stringify(r.plekken), r.id);
 export const doel = (bestand: string) => `${MAP.los}${bestand}.snap`;
-/** Mag weg: verlopen, of iemand haalde hem weg. */
-export const magWeg = (r: Pick<Los, "tot" | "weg">, nu = Date.now()) => !!r.weg || (r.tot > 0 && r.tot <= nu);
-/** Hoort een bestand dat er van `van` (0 = altijd al) tot `weg` was bij een losse back-up die er nog is? Dan mag het nog niet uit de back-up: iemand hield die stand met opzet vast. */
-export const losHoudtVast = (db: Database.Database, van: number, weg: number, nu = Date.now()) => lijst(db).some((r) => !magWeg(r, nu) && (r.moment || r.gevraagd) >= van && (r.moment || r.gevraagd) <= weg);
 /** Voor de sleutel van de eigenaar (console/backupsuitdunnen.ts): deze mogen weg en staan er nog. */
 export const teWissen = (db: Database.Database, nu = Date.now()) => lijst(db).filter((r) => r.bestand && magWeg(r, nu)).map((r) => doel(r.bestand));
 

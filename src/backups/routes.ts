@@ -15,6 +15,7 @@ import { runtime } from "../cluster/runtime.js";
 import type { ClusterService } from "../cluster/service.js";
 import { kenmerk } from "../cluster/stores.js";
 import { FEATURES } from "../cluster/updates.js";
+import { weggegooid } from "../cluster/weggegooidronde.js";
 import { plekNaam } from "../zekerheid/opslagplek.js";
 import { ontdooi } from "./archief.js";
 import { lijst, overzicht, voorbeeld } from "./overzicht.js";
@@ -54,7 +55,7 @@ export function backupsRoutes(app: FastifyInstance) {
   app.get("/api/backups", async () => {
     const svc = clusterService();
     if (!svc?.db || !svc.stores.length) return { enabled: false };
-    return beheerd(svc) ? { enabled: false, beheerd: true } : overzicht(svc);
+    return beheerd(svc) ? { enabled: false, beheerd: true, weggegooid: weggegooid(svc, plekNaam(svc)) } : overzicht(svc);
   });
   app.get<{ Querystring: { voor?: number; alleen?: "ouder" | "los"; plek?: string } }>("/api/backups/lijst", { schema: { querystring: object({ voor: integer(1), alleen: { type: "string", enum: ["ouder", "los"] }, plek: PLEK }) } }, async (req) => lijst(eis(), req.query));
   app.post<{ Body: { schema: unknown; plek?: string } }>("/api/backups/voorbeeld", { schema: { body: object({ schema: SCHEMA, plek: PLEK }, ["schema"]) } }, async (req) => voorbeeld(eis(), leesSchema(req.body.schema)!, req.body.plek ?? null));
@@ -81,6 +82,7 @@ export function backupsRoutes(app: FastifyInstance) {
     const id = crypto.randomUUID();
     svc.db!.prepare("INSERT INTO losse_backups (id, naam, reden, door, gevraagd, bron, tot, laag, slot, plekken) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)")
       .run(id, naam, (b.reden ?? "").trim(), uid(req), nu, b.bron ?? "", tot, b.laag ?? "gewoon", b.slot ? 1 : 0, JSON.stringify(Object.fromEntries(plekken.map((p) => [p.id, { naam: p.s.name, stand: "wacht" }]))));
+    if (b.bron) svc.manifestDirty = true; // ook wie met zijn eigen sleutel opruimt weet dan meteen dat deze blijft
     void losRonde(svc).catch((e: Error) => console.error("losse back-ups:", e.message)); // meteen, niet pas bij de volgende ronde
     return { ok: true, id, plekken: plekken.map((p) => noem(p.s.name).naam) };
   });

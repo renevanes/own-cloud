@@ -39,6 +39,7 @@ import { sleutelWerkt } from "./extraopslag.js";
 import { KOPIE, koppelKopie } from "./kopie.js";
 import { laatAdresVolgen, vergelijkDns } from "./adresvolgt.js";
 import { dunBackupsUit } from "./backupsuitdunnen.js";
+import { wisWeggegooid } from "./weggegooidwissen.js";
 import { kijkOpslagsoorten } from "./opslagsoorten.js";
 import { proefOvername } from "./overname.js";
 import { laatVerbruikLezen } from "./rekeninglezen.js";
@@ -318,7 +319,10 @@ export async function wissel(actie: Actie, o: Opties): Promise<Uitkomst | null> 
       return { domein, draait: ok };
     }
     if (actie === "opslagsoorten") return { domein, draait: await kijkOpslagsoorten(c.stores, o.log) };
-    if (actie === "back-ups-uitdunnen") return { domein, draait: await dunBackupsUit({ stores: c.stores, eigenaar: sleutel, opruimen: manifest.opruimen, log: o.log }) };
+    if (actie === "back-ups-uitdunnen") {
+      const uitgedund = await dunBackupsUit({ stores: c.stores, eigenaar: sleutel, opruimen: manifest.opruimen, log: o.log });
+      return { domein, draait: await wisWeggegooid({ stores: c.stores, eigenaar: sleutel, sleutel: keysFor(c).manifest!, keuze: manifest.weggegooid, log: o.log }) && uitgedund };
+    }
     if (actie === "overname-proef") {
       const data = actief.filter((n) => n.kind === "data" && n.ipv4 && n.status === "ready"), thuis = data.find((n) => n.provider === "scaleway"), ander = data.find((n) => n !== thuis);
       const [server] = await bijScaleway();

@@ -1,4 +1,5 @@
 /** Van wie iemand de bewaartermijnen mag kiezen, en wat er op hem wacht. Klein gehouden: ook "Wat moet er nog" (src/doen.ts) en Compliance vragen het hier. */
+import { wegDagen } from "../bewaren.js";
 import { runtime } from "../cluster/runtime.js";
 import { dagHier } from "../dag.js";
 import { db } from "../db.js";
@@ -28,6 +29,7 @@ export function bewaarFeiten() {
   const een = (sql: string, ...p: unknown[]) => db.prepare(sql).pluck().get(...p) as number;
   return { termijnen: een("SELECT COUNT(*) FROM bewaarregels"), metLijst: een("SELECT COUNT(*) FROM bewaarregels WHERE daarna <> 'niets'"), vastDoorTermijn: een("SELECT COUNT(*) FROM bewaarregels WHERE vast > 0"),
     vastgezet: een("SELECT COUNT(*) FROM vastgezet WHERE tot >= ?", dagHier()), wacht: een("SELECT COUNT(*) FROM bewaarregels WHERE daarna = 'vraag' AND open > 0"),
+    /** Zoveel dagen blijft wat weggegooid is nog in de back-ups; 0 = altijd. */ inBackups: wegDagen(),
     laatst: db.prepare("SELECT MAX(op) FROM bewaar_verslag").pluck().get() as number | null };
 }
 export const regelVan = (ik: number, id: string): Regel | undefined => { const r = db.prepare("SELECT * FROM bewaarregels WHERE id = ?").get(id) as Regel | undefined; return r && eigenaren(ik).some((e) => e.id === r.user_id && (r.soort === "map" ? e.bestanden : e.mail)) ? r : undefined; };

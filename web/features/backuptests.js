@@ -3,6 +3,7 @@ import { vlag } from "/shared/soevereiniteit.js";
 import { bytes } from "/shared/weergave.js";
 import { begin, dag, doelRijen, geld, hoelang, maakDoelvenster, moment, nf, samen, toenZin } from "./backupdoelen.js";
 import { foldSections } from "./fold.js";
+import { kiesProef, weggegooid } from "./weggegooid.js";
 
 /** Back-uptests (src/zekerheid/backuptests.ts): de vier vragen (backupdoelen.js), de proef die nu loopt, en alle volledige proeven tot nu toe. */
 const PER_PAGINA = 4;

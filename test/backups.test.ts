@@ -55,7 +55,7 @@ after(async () => { setClusterService(null as never); timeMachine.svc = undefine
 
 test("alleen de eigenaar; een losse server en een cloud via een aanbieder zeggen waarom er niets te kiezen is", async () => {
   for (const [m, u] of [["GET", "/api/backups"], ["GET", "/api/backups/lijst"], ["POST", "/api/backups/los"], ["PUT", "/api/backups/schema"]] as const) assert.equal((await vraag(m, u, m === "GET" ? undefined : {}, sanne)).code, 403, u);
-  setClusterService({ ...svc, cfg: { ...svc.cfg, providers: { x: { api: "https://dienst.test" } } } }); assert.deepEqual(await overzicht(), { enabled: false, beheerd: true }); assert.equal((await vraag("PUT", "/api/backups/schema", ALLES)).code, 409);
+  setClusterService({ ...svc, cfg: { ...svc.cfg, providers: { x: { api: "https://dienst.test" } } } }); assert.deepEqual(await overzicht(), { enabled: false, beheerd: true, weggegooid: { dagen: 0, plekken: [] } }); assert.equal((await vraag("PUT", "/api/backups/schema", ALLES)).code, 409);
   setClusterService(null as never); assert.deepEqual(await overzicht(), { enabled: false }); assert.equal((await vraag("PUT", "/api/backups/schema", ALLES)).code, 400);
 });
 
