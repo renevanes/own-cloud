@@ -17,10 +17,11 @@ import crypto from "node:crypto";
 import dnsp from "node:dns/promises";
 import zlib from "node:zlib";
 import nodemailer from "nodemailer";
+import { KLUIS, kluisKopie } from "./herstelsleutel.js";
 import type { AdminConfig } from "./vault.js";
 import { DESEC_URL } from "./extras.js";
 import { makeProvider, scwApi, type Provider } from "../cluster/providers.js";
-import { prepareStore, type StepResult } from "../cluster/admin.js";
+import { prepareStore, zonderSterk, type StepResult } from "../cluster/admin.js";
 import { S3Store, type StoreConfig } from "../cluster/stores.js";
 import { dienstUserData } from "../cluster/cloudinit.js";
 import { vasteImages } from "../cluster/uitgave.js";
@@ -1095,7 +1096,9 @@ export async function saveDienstCopy(c: AdminConfig) {
   if (stable.console.aanbieder) delete stable.console.aanbieder.lastHealth;
   const h = sha(stable);
   if (h === lastCopy) return false;
-  await backupStoreOf(bk).put("admin-config.enc", sealJson(keysFor(c).manifest!, c, "admin-config"));
+  const op = backupStoreOf(bk), kluis = kluisKopie(c);
+  await op.put("admin-config.enc", sealJson(keysFor(c).manifest!, zonderSterk(c), "admin-config"));
+  if (kluis) await op.put(KLUIS, kluis);
   lastCopy = h;
   return true;
 }

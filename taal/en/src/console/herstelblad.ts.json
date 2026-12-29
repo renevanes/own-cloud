@@ -1,0 +1,17 @@
+{
+ "Er is nog geen opslag gekoppeld. Druk dit blad opnieuw af zodra je cloud draait: dan staat ook de toegang tot je opslag erop.": "No storage is linked yet. Print this sheet again once your cloud is running: then it also has the access to your storage.",
+ "De toegang tot je opslag": "The access to your storage",
+ "Je herstelsleutel": "Your recovery key",
+ "Scan de code, of typ over wat hieronder staat.": "Scan the code, or type in what is written below.",
+ "Eén is genoeg.": "One is enough.",
+ "<b>Bewaar het zoals je paspoort.</b> Wie dit blad heeft, kan bij alles. Leg het op twee plekken, bijvoorbeeld thuis en bij iemand die je vertrouwt. Maak er geen foto van.": "<b>Keep it like your passport.</b> Whoever has this sheet can reach everything. Keep it in two places, for example at home and with someone you trust. Don't take a photo of it.",
+ "Installeer de Eigen Cloud-app op een telefoon, of de beheerconsole op een computer.": "Install the Eigen Cloud app on a phone, or the admin console on a computer.",
+ "Slaapt je cloud of is hij niet bereikbaar? Kies <b>Wakker maken</b>. Meestal draait hij binnen een kwartier weer.": "Is your cloud asleep or can't it be reached? Choose <b>Wake up</b>. It's usually running again within fifteen minutes.",
+ "Met alleen dit blad krijg je op een nieuwe telefoon alles terug: je mail, agenda, foto's en bestanden, en het beheer van je cloud.": "With just this sheet you get everything back on a new phone: your mail, calendar, photos and files, and the management of your cloud.",
+ "Met alleen dit blad krijg je op een nieuwe telefoon het beheer van je Dienst terug.": "With just this sheet you get the management of your Dienst back on a new phone.",
+ "Werken de sleutels van je opslag niet meer? Log in bij die aanbieder en maak een nieuwe. Zorg dus dat je daar zonder je oude telefoon kunt inloggen.{0}": "Do the keys of your storage no longer work? Log in to that provider and create a new one. So make sure you can log in there without your old phone.{0}",
+ "Heb je een pakket bij een aanbieder van Eigen Cloud, dan zijn je e-mailadres en de herstelsleutel op dit blad genoeg.": "If you have a plan with a provider of Eigen Cloud, your email address and the recovery key on this sheet are enough.",
+ "Er zijn nog geen back-ups van je Dienst. Druk dit blad opnieuw af zodra je die hebt ingesteld: dan staat ook de toegang daartoe erop.": "There are no backups of your Dienst yet. Print this sheet again once you have set them up: then it also has the access to them.",
+ "Je gegevens staan ook bij: {0}.": "Your data is also at: {0}.",
+ "Bucket": "Bucket"
+}

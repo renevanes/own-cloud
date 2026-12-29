@@ -89,15 +89,15 @@ export function renderStep(id) {
 export async function stepKey(dienst = false, mode = "show") {
   const k = await api("/api/key"), klant = alsKlant();
   const wrap = (inner) => { if (klant) return toon(3, inner); root.innerHTML = dienst || state.done ? `<section class="center keypage">${inner}</section>` : wizardShell("sleutel", inner); };
-  if (mode === "check") return keyCheck(dienst, k, wrap);
+  if (mode === "check") return keyCheck(k, wrap, { dienst });
   wrap(`
     <h1>${klant ? "Bewaar je herstelsleutel" : "Je herstelsleutel"}</h1>
     <p class="lead">${klant ? "Je betaling is binnen en we zetten alles klaar. Intussen bewaar jij je sleutel. Raak je je telefoon kwijt, dan haal je hiermee alles terug. Alleen jij hebt hem: ook wij kunnen hem niet terugvinden." : dienst ? "Hiermee haal je het beheer van je Dienst terug op een ander toestel. De console bewaart een versleutelde kopie bij de back-ups van je Dienst; alleen deze sleutel opent hem." : "Alles wat je cloud opslaat, wordt hiermee versleuteld. Zonder deze sleutel kan niemand je back-ups lezen — ook jij niet."}</p>
-    <div class="key">${k.groups.map((g, i) => `<div>${g}<small>groep ${i + 1}</small></div>`).join("")}</div>
-    <p class="muted">Controlegetal ${k.check}</p>
+    ${sleutelVakken(k)}
     ${state?.keyLock ? `<p><b>Je hebt geen wachtwoordzin, dus dit is ook de reservesleutel van ${DEVICE}.</b> Werkt je vingerafdruk een keer niet, dan ontgrendel je hiermee.</p>` : ""}
     <p class="muted">Bewaar hem op papier op twee plekken, niet als foto op je telefoon. Geen printer? Kies "Opslaan als pdf".</p>
     <div class="next"><a class="btn primary" href="/api/recovery-sheet" target="_blank" rel="noopener">Herstelblad opslaan of afdrukken</a><button class="btn" id="kNext">${k.confirmed ? "Verder" : "Ik heb hem bewaard"}</button></div>
+    ${state.done ? `<p class="muted">Is je blad weg, of heeft iemand anders het gezien? <a class="link" href="#nieuwblad">Maak een nieuw blad</a></p>` : ""}
     ${k.confirmed ? "" : `<p class="muted">Controleren of je hem goed hebt bewaard kan later; tot dan herinnert de app je eraan. <button type="button" class="link" id="kCheck">Nu controleren</button></p>`}`);
   // "Ik heb hem bewaard": gewoon verder. De controle (één groep overtypen) komt later, met een herinnering op het overzicht.
   $("#kNext").onclick = async (e) => {
@@ -108,8 +108,11 @@ export async function stepKey(dienst = false, mode = "show") {
   $("#kCheck")?.addEventListener("click", () => goHash("sleutelcontrole"));
 }
 
-/** Even controleren: de sleutel is niet in beeld; de server kiest welke groep we vragen. */
-function keyCheck(dienst, k, wrap) {
+export const sleutelVakken = (k) => `<div class="key">${k.groups.map((g, i) => `<div>${g}<small>groep ${i + 1}</small></div>`).join("")}</div>
+    <p class="muted">Controlegetal ${k.check}</p>`;
+
+/** Even controleren: de sleutel is niet in beeld; de server kiest welke groep we vragen. Bij een nieuw blad (blad.js) gaat het antwoord ergens anders heen. */
+export function keyCheck(k, wrap, { dienst = false, stuur, goed = "Klopt. Je herstelsleutel is goed bewaard.", klaar = () => afterKey(dienst), terug } = {}) {
   const ask = k.ask;
   wrap(`
     <h1>Even controleren</h1>
@@ -118,7 +121,7 @@ function keyCheck(dienst, k, wrap) {
       <label>Groep ${ask}<input name="v" class="keyinput" maxlength="8" inputmode="text" enterkeyhint="done" autocapitalize="off" autocorrect="off" autocomplete="off" spellcheck="false" aria-describedby="kmsg"><small>8 tekens: cijfers en de letters a tot en met f.</small></label>
       <p class="msg" id="kmsg" role="status"></p>
       <p id="kBackRow" hidden><button type="button" class="link" id="kBack">Sleutel nog eens bekijken</button></p>
-      <div class="next"><button class="btn primary">Controleren</button>${k.confirmed ? "" : `<button type="button" class="link quiet" id="kLater">Later controleren</button>`}</div>
+      <div class="next"><button class="btn primary">Controleren</button>${k.confirmed || stuur ? "" : `<button type="button" class="link quiet" id="kLater">Later controleren</button>`}</div>
     </form>`);
   const f = $("#f"), inp = f.v, msg = $("#kmsg");
   const clean = (x) => x.replace(/\s/g, "").toLowerCase().replace(/o/g, "0").replace(/[il]/g, "1").slice(0, 8);
@@ -128,13 +131,13 @@ function keyCheck(dienst, k, wrap) {
     if (clean(inp.value).length < 8) { msg.textContent = "Vul alle 8 tekens van de groep in."; msg.className = "msg err"; inp.focus(); return; }
     busyCheck = true;
     try {
-      await api("/api/key/confirm", { method: "POST", body: { group: ask, value: inp.value } });
-      msg.textContent = "Klopt. Je herstelsleutel is goed bewaard.";
+      await (stuur ? stuur(inp.value) : api("/api/key/confirm", { method: "POST", body: { group: ask, value: inp.value } }));
+      msg.textContent = goed;
       msg.className = "msg ok";
       $("#kBackRow").hidden = true;
       inp.disabled = true;
       $(".next", f).style.visibility = "hidden";
-      setTimeout(() => afterKey(dienst), 900);
+      setTimeout(klaar, 900);
     } catch (err) {
       busyCheck = false;
       msg.textContent = err.message;
@@ -155,7 +158,7 @@ function keyCheck(dienst, k, wrap) {
     if (v.length === 8) check();
   });
   f.onsubmit = (e) => { e.preventDefault(); check(); };
-  $("#kBack").onclick = async () => { await api("/api/key/new-group", { method: "POST" }).catch(() => {}); goHash("herstelsleutel"); };
+  $("#kBack").onclick = async () => { if (terug) return terug(); await api("/api/key/new-group", { method: "POST" }).catch(() => {}); goHash("herstelsleutel"); };
   $("#kLater")?.addEventListener("click", async (e) => {
     try { await busy(e.target, () => api("/api/key/later", { method: "POST" })); zetConfig(await api("/api/config")); afterKey(dienst); }
     catch (err) { msg.textContent = err.message; msg.className = "msg err"; }
@@ -175,10 +178,19 @@ async function afterKey(dienst) {
   goHash(state.step);
 }
 
-/** Herinnering op het overzicht en bij "Je dienst" zolang de herstelsleutel niet gecontroleerd is. */
-export const keyReminder = () => config && config.keyCheck && config.keyCheck !== "ok" ? `<div class="panel keyremind">
-    <div><b>Herstelsleutel nog niet gecontroleerd</b><br><span class="muted">Pak je herstelblad erbij en vul één groep in. Zo weet je zeker dat je ${config.alleenDienst ? "het beheer van je Dienst" : "je cloud"} altijd kunt terughalen.</span></div>
-    <div><a class="btn" href="#sleutelcontrole">Nu controleren</a></div></div>` : "";
+const AFDRUKKEN = `<a class="btn" href="/api/recovery-sheet" target="_blank" rel="noopener" data-bladaf>Afdrukken</a>`;
+/** Wat er met het blad moet gebeuren (bladOud in src/console/herstelsleutel.ts). */
+const BLAD = {
+  geen: ["Je hebt nog geen herstelblad", "Met dat ene blad haal je op een nieuwe telefoon alles terug.", AFDRUKKEN],
+  opslag: ["Druk je herstelblad opnieuw af", "De toegang tot je opslag is veranderd. Op je oude blad staat die nog niet goed.", AFDRUKKEN],
+  vroeger: ["Er is een beter herstelblad", "Je scant het op een nieuwe telefoon, en alles is terug. Op je oude blad staat alleen de sleutel.", `<a class="btn" href="#nieuwblad">Nieuw blad</a>`],
+};
+const herinner = (titel, tekst, knop) => `<div class="panel keyremind"><div><b>${titel}</b><br><span class="muted">${tekst}</span></div><div>${knop}</div></div>`;
+/** Herinnering op het overzicht en bij "Je dienst": het blad klopt niet meer, of de herstelsleutel is nog niet gecontroleerd. */
+export const keyReminder = () => (config?.blad ? herinner(...BLAD[config.blad]) : config?.keyCheck && config.keyCheck !== "ok"
+  ? herinner("Herstelsleutel nog niet gecontroleerd", `Pak je herstelblad erbij en vul één groep in. Zo weet je zeker dat je ${config.alleenDienst ? "het beheer van je Dienst" : "je cloud"} altijd kunt terughalen.`, `<a class="btn" href="#sleutelcontrole">Nu controleren</a>`) : "");
+// Afgedrukt: dan is de herinnering klaar.
+document.addEventListener("click", (e) => { const a = e.target.closest?.("[data-bladaf]"); if (a) setTimeout(() => a.closest(".keyremind")?.remove(), 1500); });
 
 function storeVerdict(stores) {
   const countries = new Set(stores.map((s) => s.country));

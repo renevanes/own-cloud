@@ -935,8 +935,8 @@ button.link { padding: 0; min-height: 24px; text-decoration: underline; text-und
 .feature-list button.grow { display: grid; justify-items: start; justify-content: stretch; gap: 0; }
 .feature-list button.grow b { font-weight: 600; }
 .wide-dialog { width: min(900px, calc(100vw - 24px)); max-height: 90vh; overflow-y: auto; }
-.photo-annotations { padding: 12px 24px; color: #fff; background: #161c1a; max-height: 36vh; overflow-y: auto; }
-.photo-annotations .row + .row { margin-top: 10px; align-items: center; }
+.photo-annotations { --veld: #ffffff14; --veld-rand: 1px solid #ffffff2e; --veld-schaduw: none; padding: 12px 24px; color: #fff; background: #161c1a; max-height: 36vh; overflow-y: auto; }
+.photo-annotations .row + .row { margin-top: 10px; align-items: center; } .foto-doen { flex-wrap: wrap; }
 .photo-annotations label, .photo-annotations .muted { color: #c3ccc8; }
 .photo-annotations .ghost { background: #ffffff1c; color: #fff; }
 .photo-annotations .ghost:hover { background: #ffffff30; }

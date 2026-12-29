@@ -30,8 +30,18 @@ public final class Vault {
     private byte[] salt;
     private int iterations = ITERATIONS;
     private Map<String, Object> config;
-    /** The recovery key (config masterKey) opens this vault instead of a passphrase: file field {@code "lock":"herstelsleutel"}. */
+    /** The key on the recovery sheet opens this vault instead of a passphrase: file field {@code "lock":"herstelsleutel"}. */
     private boolean keyLock;
+    /** The recovery key this vault is locked with now (only with keyLock). */
+    private String lockedBy = "";
+
+    /** The key on the recovery sheet: {@code console.herstel.sleutel}, or the master key in an older vault. Same as opPapier in the console. */
+    static String onPaper(Map<String, Object> cfg) {
+        Map<String, Object> console = Json.asMap(cfg.get("console"));
+        Map<String, Object> herstel = console == null ? null : Json.asMap(console.get("herstel"));
+        String own = herstel == null ? null : Json.str(herstel, "sleutel");
+        return normKey(own != null ? own : Json.str(cfg, "masterKey"));
+    }
 
     /** A recovery key as someone types it (spaces, capitals, o/i/l) → 64 characters 0–9 and a–f. Same as the console. */
     public static String normKey(String x) {
@@ -66,9 +76,9 @@ public final class Vault {
     /** Creates a new vault file (passphrase ≥ 12 characters). */
     public void create(String passphrase, Map<String, Object> cfg) throws IOException { create(passphrase, cfg, false); }
 
-    /** {@code keyLock}: the recovery key (cfg masterKey) is the vault's key; there is no passphrase. */
+    /** {@code keyLock}: the key on the recovery sheet is the vault's key; there is no passphrase. */
     public void create(String passphrase, Map<String, Object> cfg, boolean keyLock) throws IOException {
-        if (keyLock) passphrase = normKey(Json.str(cfg, "masterKey"));
+        if (keyLock) passphrase = lockedBy = onPaper(cfg);
         if (passphrase == null || passphrase.length() < 12) throw new IllegalArgumentException("Kies een wachtwoordzin van minstens 12 tekens");
         this.keyLock = keyLock;
         this.salt = Bytes.random(16);
@@ -126,6 +136,7 @@ public final class Vault {
         this.iterations = iter;
         this.config = cfg;
         this.keyLock = "herstelsleutel".equals(f.get("lock"));
+        this.lockedBy = keyLock ? onPaper(cfg) : "";
     }
 
     /** The derived 32-byte vault key (copy), to be wrapped by the Android Keystore. */
@@ -139,6 +150,7 @@ public final class Vault {
         if (key != null) Arrays.fill(key, (byte) 0);
         key = null;
         config = null;
+        lockedBy = "";
     }
 
     /** Opnieuw beginnen: kluisbestand weg (de herstelsleutel is daarmee ook van dit toestel weg). */
@@ -155,6 +167,14 @@ public final class Vault {
     /** Encrypts and writes the config atomically (tmp file + rename), readable only by the owner. One at a time: savers share the tmp file. */
     public synchronized void save() throws IOException {
         requireUnlocked();
+        String paper = keyLock ? onPaper(config) : "";
+        if (!paper.equals(lockedBy)) { // a new recovery sheet: from now on that one opens it
+            if (paper.length() < 12) throw new IllegalStateException("Herstelsleutel ontbreekt");
+            lockedBy = paper;
+            salt = Bytes.random(16);
+            iterations = ITERATIONS;
+            key = deriveKey(paper, salt, iterations);
+        }
         Map<String, Object> f = Json.obj("v", 1L, "kdf", "pbkdf2", "iter", (long) iterations, "salt", Bytes.base64(salt),
                 "data", Bytes.base64(EigenCrypto.seal(key, Bytes.utf8(Json.stringify(config)), AAD)));
         if (keyLock) f.put("lock", "herstelsleutel");

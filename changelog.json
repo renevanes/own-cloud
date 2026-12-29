@@ -1,5 +1,22 @@
 [
   {
+    "version": "1.329",
+    "date": "2026-12-29",
+    "changes": [
+      "Het herstelblad heeft nu een code. Op een nieuwe telefoon maak je er een foto van, en een cloud die je met de app maakte is weer terug. Je hoeft niets meer over te typen.",
+      "Je herstelsleutel staat niet meer op je servers. Alleen jij hebt hem, op je blad en in je kluis. Heb je een ouder blad, dan maak je in Beheer een nieuw.",
+      "Bij Beheer hoor je het als je herstelblad niet meer klopt, bijvoorbeeld na een nieuwe opslag."
+    ]
+  },
+  {
+    "version": "1.328",
+    "date": "2026-12-29",
+    "changes": [
+      "Bij een stijl met een foto kun je nu ook een eigen foto achter de app zetten: kies hem bij Meer, Foto kiezen, of open een foto in Foto's en kies Achter de app. De kleuren van de letters en de knoppen passen zich vanzelf aan je foto aan.",
+      "Bij een foto is het veld voor tags weer te zien in elke stijl, en de knoppen eronder passen op het scherm."
+    ]
+  },
+  {
     "version": "1.327",
     "date": "2026-12-29",
     "changes": [

@@ -1,6 +1,7 @@
 /** Welk scherm bij welk adres hoort, en het begin. */
 import { $, api } from "./basis.js";
 import { renderCreate } from "./beginnen.js";
+import { renderNieuwBlad } from "./blad.js";
 import { renderDash } from "./dashboard.js";
 import { renderRecover, renderRecoverDienst } from "./herstel.js";
 import { renderHub } from "./hub.js";
@@ -46,6 +47,7 @@ export async function render() {
   if (hash === "wachtwoorden") return renderWachtwoorden();
   // De herstelsleutel bekijken of controleren (ook vanaf de herinnering op het overzicht).
   if (hash === "sleutelcontrole" || hash === "herstelsleutel") return stepKey(!!config.alleenDienst, hash === "sleutelcontrole" ? "check" : "show");
+  if (hash === "nieuwblad") return renderNieuwBlad();
   if (alsKlant()) return renderKlant();
   if (config.alleenDienst) {
     // Kluis alleen voor een Dienst: eerst de herstelsleutel, daarna "Je dienst". "#jij": toch een eigen cloud erbij.

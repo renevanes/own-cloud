@@ -1,6 +1,6 @@
-/** Je cloud starten of wekken, en wat er vlak daarvoor bij hoort: het herstelblad en een cloud bij een kluis die er alleen voor een Dienst was. */
+/** Je cloud starten of wekken, en wat er vlak daarvoor bij hoort: een cloud bij een kluis die er alleen voor een Dienst was. */
 import { probeCluster, readManifest, saveAdminCopy } from "../../cluster/admin.js";
-import { herstelblad } from "../herstelblad.js";
+import { bewaarKluis } from "../herstelsleutel.js";
 import { checklist } from "../koppelen.js";
 import { bewaarLogin, cloudConfig, type CloudInput } from "../nieuwekluis.js";
 import { bezig, stand, startLaunch } from "../starten.js";
@@ -8,8 +8,6 @@ import type { AdminConfig } from "../vault.js";
 import type { Kluis, Routes } from "./basis.js";
 
 export function startRoutes(s: Routes, k: Kluis) {
-  s.get("/api/herstelblad", async () => ({ html: herstelblad(k.cfg()) }));
-
   // Er is al een kluis, maar nog zonder cloud: die van een Dienst, of van een klant die zijn adres kiest (`bij: "aanbieder"`).
   s.post<{ Body: CloudInput & { bij?: string } }>("/api/setup/cloud", async (req, reply) => {
     const c = k.cfg();
@@ -36,7 +34,7 @@ export function startRoutes(s: Routes, k: Kluis) {
       if (Date.now() - c.console.startPoging < 15 * 60_000) return reply.code(409).send({ error: "Je cloud wordt al gestart. Dat duurt een paar minuten." });
     }
     c.appEnv.SMTP_RELAY = "";
-    await saveAdminCopy(c);
+    await Promise.all([saveAdminCopy(c), bewaarKluis(c)]);
     return startLaunch(k, c, c.policy.placement.find((p) => p.kind !== "witness")!, 0);
   });
 

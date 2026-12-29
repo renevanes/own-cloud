@@ -78,6 +78,27 @@ public class VaultTest {
             T.eq(1L, kv.config().get("extra"), "fingerprint key still opens it");
             T.eq("0a1b1c1d", Vault.normKey(" OA-iB Lc ld "), "normKey");
 
+            // A new recovery sheet with a key of its own: from then on that one opens the vault, the old one no longer does
+            String paper = mk.replaceAll("[0-7]", "8").replaceAll("[a-c]", "d");
+            T.check(!paper.equals(mk), "another key");
+            Map<String, Object> console = Json.asMap(kv.config().get("console"));
+            if (console == null) kv.config().put("console", console = Json.obj());
+            console.put("herstel", Json.obj("sleutel", paper, "at", 1L));
+            kv.save();
+            T.check(!java.util.Arrays.equals(kkey, kv.exportKey()), "the fingerprint has to be linked again");
+            kv.lock();
+            T.throwsWith("niet je herstelsleutel", () -> kv.unlock(mk), "the old sheet no longer opens it");
+            kv.unlock(paper);
+            T.eq(mk, Json.str(kv.config(), "masterKey"), "same cloud, new sheet");
+            byte[] pkey = kv.exportKey();
+            kv.save();
+            T.check(java.util.Arrays.equals(pkey, kv.exportKey()), "an ordinary save keeps the key");
+            Vault nv = new Vault(new File(dir, "kluis-blad.json"));
+            nv.create(null, Json.copy(kv.config()), true);
+            nv.lock();
+            nv.unlock(paper);
+            T.check(nv.isUnlocked(), "a vault made with a sheet opens with that sheet");
+
             // Een kluis zoals die nu op telefoons staat, blijft te openen (gemaakt met Node, scripts/golden.ts)
             Map<String, Object> vast = Json.map(T.golden(), "kluis");
             File vf = new File(dir, "kluis-vast.json");

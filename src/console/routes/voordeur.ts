@@ -1,7 +1,7 @@
 /** Wat zonder open kluis werkt: hoe ver je bent, een aanbieder uitzoeken, en een kluis maken (nieuw, of terughalen met je herstelsleutel). */
-import { findAdminConfig } from "../../cluster/admin.js";
 import type { StoreConfig } from "../../cluster/stores.js";
 import * as extras from "../extras.js";
+import { leesBladCode, zoekMetBlad } from "../herstelsleutel.js";
 import { bewaarLogin, cloudConfig, dienstConfig, klantConfig, type CloudInput } from "../nieuwekluis.js";
 import type { AdminConfig } from "../vault.js";
 import type { Aanbod, Antwoord, Routes, Verzoek } from "./basis.js";
@@ -34,6 +34,15 @@ function sleutelVan(x?: string) {
   const key = (x ?? "").replace(/[^0-9a-f]/gi, "").toLowerCase();
   if (key.length !== 64) throw new Error("De sleutel bestaat uit 64 tekens (0–9 en a–f)");
   return key;
+}
+
+/** Alles van het blad: de eerste opslag die antwoordt. Lukt er geen, dan de fout van de eerste. */
+async function metCode(code: string): Promise<AdminConfig> {
+  const { sleutel, stores } = leesBladCode(code);
+  if (!stores.length) throw new Error("Op dit blad staat nog geen opslag. Vul hem hieronder zelf in.");
+  let mis: unknown;
+  for (const st of stores) try { return (await zoekMetBlad(sleutel, st)).config; } catch (e) { mis ??= e; }
+  throw mis;
 }
 
 export function voordeurRoutes(s: Routes, v: Voordeur) {
@@ -97,9 +106,9 @@ export function voordeurRoutes(s: Routes, v: Voordeur) {
   });
 
   const BEZET = "Er is al een kluis op dit apparaat";
-  nieuw<{ Body: Slot & { masterKey?: string; store: StoreConfig } }>("/api/setup/recover", BEZET, async (b) => {
+  nieuw<{ Body: Slot & { masterKey?: string; store?: StoreConfig; /** De gescande code van het herstelblad, in plaats van overtypen. */ blad?: string } }>("/api/setup/recover", BEZET, async (b) => {
     // Bucketnaam vergeten? Dan zoeken we hem op met de sleutel van de opslag.
-    const c = (await findAdminConfig(sleutelVan(b.masterKey), b.store)).config as AdminConfig;
+    const c = b.blad ? await metCode(b.blad) : (await zoekMetBlad(sleutelVan(b.masterKey), b.store!)).config;
     // Een kluis alleen voor een Dienst (herstelkopie uit zijn back-upbucket) heeft geen cloud om "klaar" te zijn.
     return { ...c, console: { ...c.console, ...(c.console?.alleenDienst ? {} : { step: "klaar", done: true }), keyConfirmed: true } };
   });
@@ -125,7 +134,7 @@ export function voordeurRoutes(s: Routes, v: Voordeur) {
       const region = v.storeOffers().find((o) => o.id === st.offer)?.regions.find((r) => r.id === st.region);
       if (!region) continue;
       try {
-        c = (await findAdminConfig(key, { name: `${st.offer}-${st.region}`, type: "s3", purpose: st.purpose, country: region.country, endpoint: region.endpoint, region: st.region, accessKey: st.accessKey, secretKey: st.secretKey })).config as AdminConfig;
+        c = (await zoekMetBlad(key, { name: `${st.offer}-${st.region}`, type: "s3", purpose: st.purpose, country: region.country, endpoint: region.endpoint, region: st.region, accessKey: st.accessKey, secretKey: st.secretKey })).config;
         break;
       } catch (e) { mis = e as Error; }
     }

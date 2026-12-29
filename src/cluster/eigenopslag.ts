@@ -143,21 +143,25 @@ export async function opslagRonde(svc: ClusterService, nu = Date.now()): Promise
   } finally { bezig.delete(svc); }
 }
 
-/** Het versleutelde blad waarmee de console je cloud opnieuw opbouwt, gaat ook naar de eigen machine en naar wat je in de app koppelde. Je cloud kan het niet zelf maken, wel doorgeven. */
-const blad = new WeakMap<ClusterService, number>();
+/**
+ * De instellingen waarmee de console je cloud opnieuw opbouwt, en de kluis die alleen met je herstelblad opengaat (console/herstelsleutel.ts), gaan ook naar
+ * de eigen machine en naar wat je in de app koppelde. Je cloud kan ze niet zelf maken, wel doorgeven.
+ */
+const BLADEN = ["admin-config.enc", "kluis.enc"], blad = new WeakMap<ClusterService, number>();
 async function kopieSleutelblad(svc: ClusterService, nu: number) {
   const eigen = svc.stores.filter((s) => s.config.eigen || s.config.uitApp), ander = svc.stores.filter((s) => !eigen.includes(s));
   if (!eigen.length || !ander.length || nu - (blad.get(svc) ?? 0) < 6 * 3600e3) return;
   blad.set(svc, nu);
-  for (const a of ander) {
-    const b: Buffer | null = await a.getBuffer("admin-config.enc").catch(() => null);
+  for (const naam of BLADEN) {
+    let b: Buffer | null = null;
+    for (const a of ander) if ((b = await a.getBuffer(naam).catch(() => null))) break;
     if (!b) continue;
+    const goed = b;
     for (const e of eigen) {
       // Antwoordt de machine niet, dan is het de volgende keer goed.
-      const daar: Buffer | null = await e.getBuffer("admin-config.enc").catch((): Buffer => b);
-      if (!daar?.equals(b)) await e.put("admin-config.enc", b).catch(() => {});
+      const daar = await e.getBuffer(naam).catch((): Buffer => goed);
+      if (!daar?.equals(goed)) await e.put(naam, goed).catch(() => {});
     }
-    return;
   }
 }
 

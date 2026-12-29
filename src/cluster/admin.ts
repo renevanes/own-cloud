@@ -134,9 +134,16 @@ export async function provisionFirstNode(c: ClusterConfig, opts: { vernieuw?: (n
 
 // ───────── Beheerconfiguratie in de opslag ─────────
 
+/** Zonder wat alleen in de kluis van de eigenaar hoort (console/herstelsleutel.ts): de sleutel op zijn blad. */
+export function zonderSterk<T extends ClusterConfig>(c: T): T {
+  const { herstel: _h, herstelNieuw: _n, ...console } = (c as { console?: Record<string, unknown> }).console ?? {};
+  return "console" in c ? { ...c, console } : c;
+}
+
+/** De instellingen in elke opslagplaats. Je servers kunnen deze kopie openen, dus er staat niets in wat zij niet mogen weten. */
 export async function saveAdminCopy(c: ClusterConfig) {
   const keys = keysFor(c);
-  const body = sealJson(keys.manifest!, c, "admin-config");
+  const body = sealJson(keys.manifest!, zonderSterk(c), "admin-config");
   let ok = 0;
   for (const s of c.stores.map(makeStore)) await s.put("admin-config.enc", body).then(() => ok++, () => {});
   return ok;
@@ -172,15 +179,16 @@ async function metNieuweSleutel(c: ClusterConfig, st: StoreConfig): Promise<Clus
 /**
  * Herstellen als je de bucketnaam niet (meer) weet: alle buckets van de sleutel langslopen. Past er meer dan één bij deze sleutel (een bucket van
  * vroeger en die van nu), dan de laatst bijgewerkte: de eerste de beste kan je maanden terugzetten. Geeft de configuratie en de opslag terug.
+ * `lees` opent de instellingen in één bucket (console/herstelsleutel.ts kan ook met de sleutel van het blad overweg).
  */
-export async function findAdminConfig(masterKeyHex: string, store: StoreConfig): Promise<{ config: ClusterConfig; store: StoreConfig }> {
-  if (store.type !== "s3" || store.bucket) return { config: await metNieuweSleutel(await recoverAdminConfig(masterKeyHex, store), store), store };
+export async function findAdminConfig(masterKeyHex: string, store: StoreConfig, lees: typeof recoverAdminConfig = recoverAdminConfig): Promise<{ config: ClusterConfig; store: StoreConfig }> {
+  if (store.type !== "s3" || store.bucket) return { config: await metNieuweSleutel(await lees(masterKeyHex, store), store), store };
   const buckets = await (makeStore({ ...store, bucket: "x" }) as S3Store).listBuckets();
   if (!buckets.length) throw new Error("Met deze sleutel zijn geen buckets te zien");
   let wrongKey = false, best: { config: ClusterConfig; store: StoreConfig; updated: number } | null = null;
   for (const bucket of buckets) {
     try {
-      const st = { ...store, bucket }, config = await recoverAdminConfig(masterKeyHex, st);
+      const st = { ...store, bucket }, config = await lees(masterKeyHex, st);
       const updated = (await readManifest({ ...config, stores: [st] }))?.updated ?? 0;
       if (!best || updated > best.updated) best = { config, store: st, updated };
     } catch (e) { if (/past niet/.test((e as Error).message)) wrongKey = true; }
