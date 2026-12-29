@@ -149,6 +149,14 @@
             android:configChanges="orientation|screenSize|screenLayout|keyboardHidden|uiMode|smallestScreenSize"
             android:windowSoftInputMode="adjustResize" />
 
+        <!-- Een webtaak voordoen op de website zelf, of meekijken terwijl de app hem nadoet -->
+        <activity
+            android:name=".WebtaakActivity"
+            android:exported="false"
+            android:label="@string/naam_webtaak"
+            android:configChanges="orientation|screenSize|screenLayout|keyboard|keyboardHidden|uiMode|smallestScreenSize"
+            android:windowSoftInputMode="adjustResize" />
+
         <!-- "Delen met Eigen Cloud" vanuit de galerij of een andere app -->
         <activity
             android:name=".ShareActivity"
@@ -261,6 +269,10 @@
             android:permission="android.permission.BIND_JOB_SERVICE" />
         <service
             android:name=".FactuurJob"
+            android:exported="false"
+            android:permission="android.permission.BIND_JOB_SERVICE" />
+        <service
+            android:name=".WebtaakJob"
             android:exported="false"
             android:permission="android.permission.BIND_JOB_SERVICE" />
         <!-- De kopie van je cloud op deze telefoon: bijhouden en bekijken -->

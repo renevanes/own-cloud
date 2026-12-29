@@ -58,3 +58,31 @@ test("webtaken passen op een smalle telefoon met lange namen en in het Engels, e
   await doe("stappen").click(); await kiek(page, "smal-stappen"); await dlg.locator("[data-stap='1']").click(); await dlg.locator("[name=dag]").selectOption("vorige-begin"); await kiek(page, "smal-veld"); await dlg.locator("button.primary").click(); await expect(dlg.locator("li").nth(1)).not.toContainText("31-12-2026"); await dlg.locator("[data-close]").click();
   for (const d of ["planning", "wijzig", "map", "gelezen"]) { await doe(d).click(); await kiek(page, `smal-${d}`); await dlg.locator("[data-close]").click(); } expect(fouten).toEqual([]);
 });
+
+test("in de app doet je telefoon het: daar voordoen, daarna plannen, en zelf laten inloggen", async ({ page }) => {
+  await page.addInitScript(() => {
+    const w = window as unknown as Record<string, unknown>, st = (w.st = { hier: [] as string[], inlog: [] as string[], bezig: null as string | null, open: [] as unknown[], dicht: false });
+    Object.defineProperty(document, "hidden", { get: () => st.dicht }); w.EigenPhone = { info: () => "null", webtaken: () => JSON.stringify(st), webtaakOpen: (id: string, doen: boolean) => { st.open.push([id, doen]); st.dicht = true; }, webtaakVergeet: (id: string, alles: boolean) => { st.inlog = []; if (alles) st.hier = []; },
+      webtaakInlog: (id: string) => { st.inlog.push(id); window.dispatchEvent(new CustomEvent("eigenphone", { detail: { type: "webtaak", id } })); } };
+  });
+  const { fouten, deel, dlg, doe, zend } = await begin(page, false), id = async () => (await page.evaluate(() => location.hash)).split("/").pop()!, stand = () => page.evaluate(() => (window as any).st);
+  /** Terug van de website op de telefoon. */
+  const terug = (hier: string[]) => page.evaluate((h) => { const st = (window as any).st; st.dicht = false; st.hier = h; document.dispatchEvent(new Event("visibilitychange")); }, hier);
+  await openOp(page, "deel/webtaken"); await expect(deel.locator(".wt-let")).toHaveCount(0); await doe("nieuw").click(); await dlg.locator("[name=adres]").fill("mijn.energie.nl/facturen"); await expect(dlg.locator("[name=waar]")).toHaveCount(0); await dlg.locator("button.primary").click();
+  await expect.poll(async () => (await stand()).open.length).toBe(1); const taak = await id(); expect((await stand()).open).toEqual([[taak, false]]);
+  // Voorgedaan op de telefoon: meteen de vraag wanneer het moet.
+  const wat = { rol: "link", plek: "a<li<ul", nr: 0, tekst: "Factuur december 2026" }; await zend("patch", `/api/webtaken/${taak}`, { stappen: [{ doe: "open", adres: "https://mijn.energie.nl/facturen" }, { doe: "download", wat, welke: "eerste" }], domeinen: ["mijn.energie.nl", "inlog.nl"] });
+  await terug([taak]); await expect(dlg.locator("[name=elke]")).toHaveValue("maand"); await expect(dlg).toContainText("als hij aanstaat"); await kiek(page, "telefoon-wanneer"); await dlg.locator("button.primary").click(); await expect(deel).toContainText("Elke maand op dag 1 om 08:00");
+  await expect(doe("nu")).toBeVisible(); await expect(doe("inlog")).toContainText("Uit"); await doe("inlog").click(); await expect(doe("inlog")).toContainText("Deze telefoon vult je wachtwoord in"); await kiek(page, "telefoon-taak"); expect(await schermen(page)).toBeLessThanOrEqual(1.3);
+  await doe("inlog").click(); await kiek(page, "telefoon-inlog"); await dlg.locator("button.primary").click(); await expect(doe("inlog")).toContainText("Uit");
+  await doe("nu").click(); expect((await stand()).open.at(-1)).toEqual([taak, true]);
+  // De website wilde een nieuwe inlog: dan is dat de knop die telt.
+  await zend("post", `/api/webtaken/${taak}/klaar`, { reden: "inloggen", stap: 1, nieuw: 0, begon: Date.now() - 5000, duur: 4000, door: "vanzelf", gelezen: {} }); await terug([taak]); await expect(doe("inloggen")).toHaveClass(/primary/); await expect(doe("nu")).toHaveCount(0); await expect(deel.locator(".wt-let")).toContainText("opnieuw in te loggen");
+  // Op een andere telefoon is hij nog niet voorgedaan; in de browser zegt het scherm waar het wel kan.
+  await terug([]); await expect(deel.locator(".wt-let").first()).toContainText("nog niet op deze telefoon"); await expect(doe("voordoen")).toHaveClass(/primary/); await expect(doe("inlog")).toHaveCount(0); await kiek(page, "telefoon-andere"); await zend("post", "/__test/webtaken/uit", {}); expect(fouten).toEqual([]);
+});
+
+test("zonder de app zegt een taak van je telefoon waar je hem voordoet", async ({ page }) => {
+  const { deel, doe, zend } = await begin(page, false), { id } = await zend("post", "/api/webtaken", { naam: "Energie", adres: "mijn.energie.nl", waar: "telefoon" });
+  await openOp(page, "deel/webtaken"); await expect(deel.locator(".wt-let")).toContainText("Je telefoon kan het wel"); await naar(page, `deel/webtaken/${id}`); await expect(deel.locator(".wt-let")).toContainText("Open Webtaken in de app"); await expect(doe("voordoen")).toHaveCount(0); await kiek(page, "zonder-app");
+});

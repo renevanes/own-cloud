@@ -224,6 +224,11 @@ final class CloudApi {
         return upload(path, null, filename, "application/pdf", System.currentTimeMillis(), in, size);
     }
 
+    /** Wat een webtaak op deze telefoon ophaalde ({@link WebtaakRun}). */
+    Map<String, Object> uploadBestand(String path, String filename, InputStream in, long size) throws IOException {
+        return upload(path, null, filename, null, System.currentTimeMillis(), in, size);
+    }
+
     private Map<String, Object> upload(String path, String map, String filename, String mime, long lastModified, InputStream in, long size) throws IOException {
         String boundary = "eigen" + Bytes.hex(Bytes.random(12));
         String safeName = filename.replaceAll("[\"\\r\\n]", "_");

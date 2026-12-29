@@ -811,6 +811,27 @@ public final class MainActivity extends Scherm {
             });
         }
 
+        /** Welke webtaken op deze telefoon zijn voorgedaan, en bij welke de app zelf inlogt ({@link WebtaakRun}). */
+        @JavascriptInterface
+        public String webtaken() {
+            if (!trusted()) return "null";
+            WebtaakRun r = WebtaakRun.LOPEND.get();
+            return Json.stringify(Json.obj("hier", FactuurSites.taken(MainActivity.this, false), "inlog", FactuurSites.taken(MainActivity.this, true), "bezig", r == null ? null : r.id));
+        }
+
+        /** Voordoen, of nu doen met de website in beeld. */
+        @JavascriptInterface
+        public void webtaakOpen(String id, boolean doen) { if (trusted() && id != null) main.post(() -> startActivity(WebtaakActivity.intent(MainActivity.this, id, doen))); }
+
+        /** Het venster voor je gebruikersnaam en wachtwoord. De pagina krijgt ze niet te zien, alleen dat het klaar is. */
+        @JavascriptInterface
+        public void webtaakInlog(String id, String naam) {
+            if (trusted() && id != null) main.post(() -> FactuurSites.vraagInlog(MainActivity.this, id, String.valueOf(naam), () -> event(Json.obj("type", "webtaak", "id", id))));
+        }
+
+        @JavascriptInterface
+        public void webtaakVergeet(String id, boolean alles) { if (trusted() && id != null) FactuurSites.vergeetTaak(MainActivity.this, id, alles); }
+
         /** Een bericht afdrukken of als pdf bewaren. Het vel laadt niets van buiten en voert niets uit. */
         @JavascriptInterface
         public void printHtml(String titel, String html) {

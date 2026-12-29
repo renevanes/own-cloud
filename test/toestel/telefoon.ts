@@ -931,6 +931,34 @@ await step("Terugvegen: een veeg vanaf de rand gaat één stap terug, en pas van
   await terug(); await until("app op de achtergrond", () => !voorop().includes(PKG), 10_000);
 });
 
+voor(3);
+await step("Webtaken: iets voordoen op een website, en daarna doet de telefoon het zelf", async () => {
+  const { nepWebsite } = await import("../helpers/nep-website.js"), site = await nepWebsite(), adres = `http://localhost:${site.poort}`, dlg = page.locator("#webtakenDlg");
+  const website = () => until("de website in de app", async () => { for (const w of device.webViews()) for (const p of (await w.page()).context().pages()) if (!p.isClosed() && p.url().startsWith(adres)) return p; return null; });
+  const taak = async () => api("GET", `/api/webtaken/${(await api("GET", "/api/webtaken")).items[0].id}`), staat = (re: RegExp) => until(`"${re.source}" onder de website`, () => ziet(re), 30_000);
+  const keer = async (n: number, wat: string) => { const t = await until(wat, async () => { const x = await taak(); return x.keren.length === n ? x : null; }, 120_000); need(t.keren[0].reden === "", `${wat}: ${JSON.stringify(t.keren[0])}, website: ${site.log.slice(-6).join(" / ")}`); return t; };
+  try {
+    adb("reverse", `tcp:${site.poort}`, `tcp:${site.poort}`); await api("PUT", "/api/uitbreidingen/webtaken", { aan: true });
+    await page.reload(); await page.locator("#app").waitFor(); await page.evaluate(() => { location.hash = "#deel/webtaken"; });
+    await page.locator("[data-doe=nieuw]").click(); await dlg.locator("[name=adres]").fill(`${adres}/overzicht`); await dlg.locator("button.primary").click();
+    // Zelf inloggen op de website, en dan met echte tikken voordoen.
+    const w = await website(); w.setDefaultTimeout(20_000); await w.locator("[name=email]").fill("jan@huis.test"); await w.locator("[name=wachtwoord]").fill("geheim-123"); await w.locator("form button").click(); await w.locator("h1", { hasText: "Welkom" }).waitFor();
+    await tap(/^Begin met voordoen$/i); await staat(/Doe nu voor/); await tap(/^Mijn facturen$/); await staat(/Tikt op “Mijn facturen”/); await tap(/^Factuur december 2026$/); await staat(/haalt hij voortaan voor je op/); await tap(/^Klaar$/i);
+    await dlg.locator("[name=elke]").waitFor({ timeout: 30_000 }); await dlg.locator("button.primary").click(); let t = await taak();
+    need(t.waar === "telefoon" && t.stappen.map((s: any) => s.doe + (s.welke ?? "")).join() === "open,klik,downloadeerste" && t.schema?.elke === "maand", `de stappen: ${JSON.stringify(t.stappen)}`);
+    // Een maand later, terwijl je meekijkt.
+    site.stand.maand = 12; await page.locator("[data-doe=nu]").click(); t = await keer(1, "de factuur van een maand later"); need(t.keren[0].nieuw === 1 && site.log.some((l) => l.includes("/2026-1.pdf")), "er kwam geen nieuwe factuur"); await tap(/^Sluiten$/i);
+    // Uitgelogd: de telefoon logt zelf in, zonder dat er iemand kijkt. Het wachtwoord staat nergens leesbaar.
+    await page.evaluate((id) => (window as any).EigenPhone.webtaakInlog(id, "Energie"), t.id); await tap(/^Gebruikersnaam of mailadres$/); sh("input text jan@huis.test"); await tap(/^Wachtwoord$/); sh("input text geheim-123"); await tap(/^Bewaren$/i);
+    await until("de telefoon kan zelf inloggen", () => page.evaluate((id) => JSON.parse((window as any).EigenPhone.webtaken()).inlog.includes(id), t.id)); need(!leesbaarIn("geheim-123"), `het wachtwoord is leesbaar in ${leesbaarIn("geheim-123")}`);
+    Object.assign(site.stand, { maand: 13, uit: true }); await api("POST", "/__test/webtaak-beurt", { id: t.id }); sh(`cmd jobscheduler run -f ${PKG} 7303`); t = await keer(2, "op de achtergrond, met zelf inloggen"); need(t.keren[0].door === "vanzelf" && t.keren[0].nieuw === 1, `op de achtergrond: ${JSON.stringify(t.keren[0])}`);
+    // Iets bestellen: bij het voordoen alleen onthouden, en daarna pas na een ja.
+    await page.locator("[data-doe=voordoen]").click(); await website(); await tap(/^Begin met voordoen$/i); await tap(/^Bestelling plaatsen$/); await tap(/^Alleen onthouden$/i); await staat(/Tikt op “Bestelling plaatsen”/); await tap(/^Klaar$/i);
+    await until("de bestelling als stap", async () => (await taak()).vraagtJa); need(site.besteld === 0, "er is al besteld bij het voordoen");
+    await page.locator("[data-doe=nu]").click(); await tap(/^Ja, doe het$/i, 40_000); await keer(3, "bestellen na een ja"); need(site.besteld === 1, `besteld: ${site.besteld}`); await tap(/^Sluiten$/i);
+  } finally { await site.sluit(); await api("PUT", "/api/uitbreidingen/webtaken", { aan: false }).catch(() => {}); }
+});
+
 voor(2);
 const PIN = "4826", voorop = () => /ResumedActivity.*/.exec(sh("dumpsys activity activities"))?.[0] ?? "", opSlot = () => voorop().includes("SlotActivity");
 const typ = async () => { await sleep(3000); sh(`input text ${PIN}`); sh("input keyevent KEYCODE_ENTER"); };
